@@ -58,6 +58,8 @@ class St:
         # the frame addresses this block's own `frameAddr`s filed unwritten: each is materialized before the block
         # ends and before a `ret` (`St.fas`)
         self.fas = []
+        # the enclosing blocks' pending frame addresses, which a `ret` also needs written (`St.fasOut`)
+        self.fas_out = []
         self.may, self.must, self.bad = w, w, 0
 
 
@@ -378,9 +380,12 @@ class Emitter:
             fpc = (s['cells'] or [0])[0]
             if run and self.fp_ok(sc, fpc) and run == list(range(run[0], run[0] + len(run))):
                 f = sc.fa.get(p)
-                if not (f is not None and f[:2] == (fpc, run[0])):
+                if f is None:
                     sc.fa[p] = (fpc, run[0], False)
                     st.fas.append(p)
+                elif f[:2] != (fpc, run[0]):
+                    # a frame address already filed elsewhere would never be materialized
+                    self.push(('fail', 53), st)
             else:
                 self.push(('fail', 16), st)
         elif k == 'hint':
@@ -455,18 +460,19 @@ class Emitter:
         st.sc, st.may, st.must = sc0.copy(), other[0] | st.may, other[1] & st.must
 
     # statements
-    def fas_ok(self, st):
-        return all(st.sc.fa.get(p, (0, 0, False))[2] for p in st.fas)
+    def fas_ok(self, st, ps=None):
+        return all(st.sc.fa.get(p, (0, 0, False))[2] for p in (st.fas if ps is None else ps))
 
     def emit_l(self, stmts, st):
         """A block (`emitB`): its own frame addresses, checked written at its end."""
-        outer, st.fas = st.fas, []
+        outer = (st.fas, st.fas_out)
+        st.fas, st.fas_out = [], st.fas + st.fas_out
         for j, s in enumerate(stmts):
             self.last = j + 1 == len(stmts)
             self.emit_s(s, st)
         self.need(st.chain is None and not st.tail, 45, st)
         self.need(self.fas_ok(st), 48, st)
-        st.fas = outer
+        st.fas, st.fas_out = outer
 
     def emit_s(self, stmt, st):
         s = self.next_site(stmt, st)
@@ -598,7 +604,7 @@ class Emitter:
                                st)
         elif k == 'ret':
             vs = stmt[1]
-            self.need(self.fas_ok(st), 49, st)
+            self.need(self.fas_ok(st, st.fas + st.fas_out), 49, st)
             if self.X.main:
                 if len(s['cells']) < 2:
                     self.push(('fail', 81), st)

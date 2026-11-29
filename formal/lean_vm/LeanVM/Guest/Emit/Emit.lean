@@ -35,7 +35,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
   `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
-  ends and before a `ret`, `St.fas`, `open1`); hints nothing (they write
+  ends and before a `ret`, every enclosing block's too, `St.fas`, `open1`); hints nothing (they write
   their destinations, for freshness).
 * `ite` (`lower_if`): `SET b (pc tB)`, `JUMP c b fp`, the zero block, then, the nonzero block not
   empty, `SET e (pc tJ)`, `JUMP one e fp` and the nonzero block at `tB`; the join at `tJ` (`tB`
@@ -327,16 +327,16 @@ noncomputable def putArith (d : ℕ) (i : EInstr) (st : St) : St :=
   bif bit st.must d then put i st else setAvail d i (put i st)
 
 /-- `p` the frame address of the run from `r0`, at the frame pointer `fpc` (`stack_addr`), kept
-if the scope already has it there (`Scope::mat_cells`). -/
+if the scope already has it there (`Scope::mat_cells`); filed elsewhere, a failure (test 53): the
+first frame address there would never be materialized. -/
 noncomputable def fileFa (p fpc r0 : ℕ) (st : St) : St :=
   match getF st.sc.fa p with
-  | some (b, e, _) => bif Nat.beq b fpc && Nat.beq e r0 then st
-      else { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p }, fas := p :: st.fas }
+  | some (b, e, _) => need (Nat.beq b fpc && Nat.beq e r0) 53 st
   | none => { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p }, fas := p :: st.fas }
 
-/-- The current block's own frame addresses are written (`St.fas`). -/
-noncomputable def fasOk (st : St) : Bool :=
-  st.fas.all fun p ↦ match getF st.sc.fa p with
+/-- The frame addresses `ps` are written. -/
+noncomputable def fasOk (st : St) (ps : List ℕ) : Bool :=
+  ps.all fun p ↦ match getF st.sc.fa p with
     | some (_, _, w) => w
     | none => false
 
@@ -461,11 +461,11 @@ def join2 (sc0 : Scope) (other st : St) : St :=
 /-! ## Statements -/
 
 /-- A nested block (a branch's, an arm's) starts with none of its own frame addresses (`St.fas`),
-checked at its end (`emitL`). -/
-def open1 (st : St) : St := { st with fas := [] }
+checked at its end (`emitL`), the enclosing blocks' stacked for a `ret` (`St.fasOut`). -/
+def open1 (st : St) : St := { st with fas := [], fasOut := st.fas ++ st.fasOut }
 
 /-- Past a nested block, the enclosing block's frame addresses again. -/
-def nest (outer st : St) : St := { st with fas := outer.fas }
+def nest (outer st : St) : St := { st with fas := outer.fas, fasOut := outer.fasOut }
 
 /-- A pending chain is entered by a `match` next, never by another statement or a block's end; a
 tail call is followed by `ret []`, never by another statement or a block's end. -/
@@ -477,7 +477,7 @@ def chainOk : Core.Stmt → St → St
 mutual
 /-- **A block.** -/
 noncomputable def emitL (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St
-  | [], st => need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
+  | [], st => need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
   | s :: ss, st => emitL X loc fs np ss (emitS X loc fs np s (chainOk s st))
 
 
@@ -567,7 +567,8 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .ret vs, st =>
       match pop st with
       | (s, st0) =>
-        match X.main, s.cells, (match plumbs X s.pre st0 with | st' => need (fasOk st') 49 st') with
+        match X.main, s.cells,
+            (match plumbs X s.pre st0 with | st' => need (fasOk st' (st'.fas ++ st'.fasOut)) 49 st') with
         | true, d :: one :: _, st1 =>
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
@@ -605,7 +606,7 @@ def init (np : ℕ) (main : Bool) (fp0 : ℕ) (sites : List Site) : St :=
   match bif main then 0 else Nat.sub (Nat.shiftLeft 1 (Nat.add 2 np)) 1 with
   | w =>
     match bif has fp0 then setb w fp0 else w with
-    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, [], false, []⟩
+    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, [], false, [], []⟩
 
 /-- **The emitter's run** over function `cf` at choices `A` in context `X`. -/
 noncomputable def run (X : Ctx) (cf : Core.Fn) (A : Choices) : St :=
