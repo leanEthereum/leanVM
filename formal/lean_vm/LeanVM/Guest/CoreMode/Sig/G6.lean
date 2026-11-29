@@ -11,8 +11,10 @@ module
 
 public import LeanVM.Guest.CoreMode.GlueE.«G6»
 public import LeanVM.Guest.Mode.Abs
+meta import LeanVM.Generated
 
-set_option linter.style.nameCheck false
+generated_module
+
 
 namespace LeanVM.Guest
 
@@ -269,7 +271,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -695,7 +696,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -946,7 +946,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -1284,7 +1283,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -1533,7 +1531,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -1792,7 +1789,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -2020,7 +2016,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -2196,7 +2191,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -2282,7 +2276,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 
@@ -2357,7 +2350,6 @@ end
 end LeanVM.Guest
 
 
-set_option linter.style.nameCheck false
 
 namespace LeanVM.Guest
 

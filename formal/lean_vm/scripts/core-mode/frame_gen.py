@@ -374,7 +374,7 @@ def main(argv):
             files[os.path.join(OUT, p, 'Frame%d.lean' % k)] = (
                 header(mod, 'The kernel\'s checks of compiled functions\' frame walks.') +
                 imports(p, packs, gens, {gen_pack.get(D['fns'][n]['ns'], p) for n in g}, not alone) +
-                '\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
+                '\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
                 '@[expose] public section\n\n' + (POWS if alone else '') + ''.join(body) + 'end\n\nend LeanVM.Guest\n')
         for k, n in enumerate(long_):
             cuts = cutsFor(D, n)
@@ -442,14 +442,12 @@ def main(argv):
         defs = ''.join(fpowsDef(D['fns'][n]['ns']) for n in sorted(names, key=lambda n: D['fns'][n]['ns']))
         f0 = os.path.join(OUT, p, 'Frame0.lean')
         if POWS in files.get(f0, ''):
-            files[f0] = files[f0].replace(POWS, re.sub(r'^(?=noncomputable def |theorem )', 'set_option linter.all false in\n',
-                                                       defs, flags=re.M) + '\n')
+            files[f0] = files[f0].replace(POWS, defs + '\n')
             continue
         files[os.path.join(FD.ROOT, 'CoreMode', 'GlueP', '%s.lean' % p)] = (
             header('LeanVM.Guest.CoreMode.GlueP.«%s»' % p, 'The powers of `g` the code of each function of the pack names, '
                    'code pointers among them.') +
-            'public import LeanVM.Guest.Pow\n\nset_option Elab.async false\nset_option linter.all false\n'
-            'set_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
+            'public import LeanVM.Guest.Pow\n\nset_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
     files = {path: wrap(text) for path, text in files.items()}
     # a window, module or pack no longer written (fewer windows, a function moved, a pack gone)

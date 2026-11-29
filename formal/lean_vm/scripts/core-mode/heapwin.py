@@ -563,7 +563,7 @@ def emit(k, H, sts, cs, po, gen):
     for j, ds in enumerate(parts):
         cd = HEADER(f'{base}.CxD{j}', what=f'Part {j} of the tries of `{k}`\'s heap check context.')
         cd += (f'public import {prev}\n' if prev else head) + DATA + '\nset_option maxRecDepth 100000\n'
-        cd += 'set_option linter.all false\n\n' + opn + '\n' + ''.join(ds) + f'\nend\nend {ns}.{sub}\n'
+        cd += '\n' + opn + '\n' + ''.join(ds) + f'\nend\nend {ns}.{sub}\n'
         mods.append((f'CxD{j}', repack(cd)))
         prev = f'{base}.CxD{j}'
     thm = lambda g: ''.join(f'\ntheorem hcx{f} : {lhs} = cx{f} := by\n  decide +kernel\n' for f, lhs, _ in g)
@@ -581,7 +581,7 @@ def emit(k, H, sts, cs, po, gen):
         cx += f'public import {prev}\n' if prev else head
     sigk = len(gen['names']) >= SIGK
     cx += ('public import LeanVM.Guest.CoreMode.SigIx\n' if sigk else '') + DATA
-    cx += '\nset_option maxRecDepth 100000\nset_option linter.all false\nset_option Elab.async false\n\n' + opn
+    cx += '\nset_option maxRecDepth 100000\nset_option Elab.async false\n\n' + opn
     cx += '\n' + ''.join(cur) if cur else ''
     cx += thm(groups[0]) if len(groups) == 1 else ''
     # past `SIGK` callees, their signatures read by their names' keys (`SigIx.lean`), the keys stated once
@@ -619,7 +619,7 @@ def emit(k, H, sts, cs, po, gen):
         si = HEADER(f'{base}.S{g}', what=f'The states {grp[0][0]} to {grp[-1][0]} of `{k}`\'s '
                            f'windowed heap check.')
         si += f'public import {base}.{"S" + str(g - 1) if g > 1 else "Cx"}\n' + DATA + '\nset_option maxRecDepth 100000\n'
-        si += 'set_option linter.all false\n\n' + opn + '\n' + ''.join(t for _, t in grp)
+        si += '\n' + opn + '\n' + ''.join(t for _, t in grp)
         si += f'\nend\nend {ns}.{sub}\n'
         mods.append((f'S{g}', repack(si)))
         for i, _ in grp:

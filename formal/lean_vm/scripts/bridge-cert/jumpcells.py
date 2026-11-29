@@ -119,4 +119,4 @@ end
 end LeanVM.Guest.Bridge.JumpCells
 ''')
     print(f'bridge-cert: the jump cells of {len(lk)} functions over {len(groups)} data modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

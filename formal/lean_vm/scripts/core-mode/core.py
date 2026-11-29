@@ -752,7 +752,7 @@ def long_loop(k, j, hp, frame_mod, gl):
     base = f'LeanVM.Guest.CoreMode.Gen.«{hp}»'
     files = {}
     hdr = lambda m, w: HEADER(mod=f'{base}.{m}', what=w)
-    ns = lambda body_: (f'\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
+    ns = lambda body_: (f'\nset_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
                         f'@[expose] public section\n\n{body_}\nend\n\nend LeanVM.Guest\n')
     mlt = lst(f'({x}, {y})' for x, y in ml)
     ctx_mod, ctx = align_ctx(k)
@@ -888,7 +888,7 @@ def core_file(ks, parts):
     irr = ' '.join(f'Fn.«{k}».pairO Fn.«{k}».pairS' for k in ks)
     thms = ''.join(t for _, t in parts)
     defs = f'@[expose] public section\n\n{defs}\nend\n\n' if defs else ''
-    return ('set_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n' + defs + 'public section\n\n'
+    return ('\nnamespace LeanVM.Guest\n\n' + defs + 'public section\n\n'
             f'attribute [local irreducible] {irr}\n\n' + thms + '\nend\n\nend LeanVM.Guest\n')
 
 
@@ -1086,7 +1086,7 @@ def main(check=False):
             cwins, rest = cut
             files[os.path.join(GEN, p, 'Defs.lean')] = (
                 HEADER(mod=f'{base}.Defs', what='The core data of `%s` and %d more.' % (ks[0], len(ks) - 1)) + pub(imps) +
-                data + '\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' +
+                data + '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' +
                 ''.join(d for d, _ in body) + '\nend\n\nend LeanVM.Guest\n')
             # the return states computed once (`fa_lit`) beside the windows, read by the windows of the chunks
             if lits:

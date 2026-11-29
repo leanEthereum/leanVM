@@ -19,6 +19,7 @@ import re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles
 
 FIND_CHUNKS = 8  # the modules of the helpers' checks, and of the glue finding them in `coreProgram`
 WHIR = Path("LeanVM/Guest/B1/Whir")
@@ -339,6 +340,7 @@ def main():
             else:
                 p.unlink()
     for mod, text in out.items():
+        text = genfiles.mark(text)
         path = WHIR / f"{mod}.lean"
         if check:
             if not path.exists() or path.read_text() != text:

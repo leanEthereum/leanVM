@@ -1,4 +1,5 @@
 import LeanVM.Guest.Data.Source
+import LeanVM.Generated
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Renumber
 import LeanVM.Guest.Memory.Fresh
@@ -276,7 +277,7 @@ def main (args : List String) : IO UInt32 := do
     for (fn, j) in program.zipIdx do
       IO.println s!"{j} {fn.name} cost {cost fn.body} stmts {fn.body.length}"
     return 0
-  let fs := files program
+  let fs := (files program).map fun (p, t) => (p, LeanVM.Generated.mark t)
   let dir := memDir / "GuestMem"
   let mut bad := false
   if check then

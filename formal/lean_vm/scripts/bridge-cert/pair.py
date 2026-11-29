@@ -172,4 +172,4 @@ end
 end LeanVM.Guest.Bridge.PairChk
 ''')
     print(f'bridge-cert: the computed hints of {len(lk)} functions over {len(groups)} link modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

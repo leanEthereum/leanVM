@@ -367,7 +367,7 @@ def render_pack(pack, fs):
                       "its `load`s paired with its `DEREF`s in order."),
         imports(['LeanVM.Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [genfiles.pack_module('Bridge.Align', f['bpack']) for f in fs]),
-        'set_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
+        'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
         '\nend\n\npublic section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}
 
@@ -550,7 +550,7 @@ def render_align(name, fs):
                what=(f"`{fs[0][0]}` and {len(fs) - 1} more align with their bodies" if len(fs) > 1 else
                      f"`{fs[0][0]}` aligns with its body") + " (what the hint bridge reads), from the pairing."),
         ''.join(f'public import {m}\n' for m in sorted(set(mods))),
-        '\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
+        '\nset_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         'public section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}
 
 

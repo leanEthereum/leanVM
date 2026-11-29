@@ -1,4 +1,5 @@
 import LeanVM.Guest.Data.Source
+import LeanVM.Generated
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Interp
 import LeanVM.Guest.Renumber
@@ -322,7 +323,6 @@ namespace LeanVM.Guest.Fn.«{key}»
 open LeanVM.Guest
 
 set_option maxRecDepth 20000
-set_option linter.all false
 
 @[expose] public section
 
@@ -387,7 +387,6 @@ namespace LeanVM.Guest.Data
 open LeanVM.Guest
 
 set_option maxRecDepth 20000
-set_option linter.all false
 
 @[expose] public section
 
@@ -457,8 +456,6 @@ function changes no proof.
 
 namespace LeanVM.Guest.Data
 
-set_option linter.all false
-
 @[expose] public section
 
 namespace F
@@ -483,8 +480,6 @@ template naming a callee imports. `coreCount` is the number of core functions (`
 -/
 
 namespace LeanVM.Guest.Data
-
-set_option linter.all false
 
 @[expose] public section
 
@@ -513,7 +508,7 @@ def ownSize : Nat := 300000
 def packText (i : Nat) (fs : List (String × String)) : String :=
   header s!"Pack.P{i}.Core" s!"The core IR of the functions of pack {i}." ++
   "public import LeanVM.Guest.Renumber\nmeta import LeanVM.Guest.DataLit\n\n" ++
-  "set_option maxRecDepth 20000\nset_option linter.all false\n" ++
+  "set_option maxRecDepth 20000\n" ++
   String.join (fs.map fun (key, body) => s!"
 namespace LeanVM.Guest.Fn.«{key}»
 
@@ -650,7 +645,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
   let guest : System.FilePath := "LeanVM/Guest"
-  let fs := files P
+  let fs := (files P).map fun (n, t) => (n, LeanVM.Generated.mark t)
   let names := fs.map (·.1)
   let stale := (← existing).filter (!names.contains ·)
   let mut bad := false

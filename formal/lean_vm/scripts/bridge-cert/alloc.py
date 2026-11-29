@@ -673,4 +673,4 @@ end
 end LeanVM.Guest.Bridge.AllocChk
 ''')
     print(f'bridge-cert: the allocation hints of {len(passed)} functions over {len(groups)} link modules')
-    return data.quiet(files), set(glob.glob(os.path.join(OUT, '*.lean')))
+    return files, set(glob.glob(os.path.join(OUT, '*.lean')))

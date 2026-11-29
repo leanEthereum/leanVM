@@ -1107,7 +1107,6 @@ public import LeanVM.Guest.CoreMode.WitOf
 public meta import LeanVM.Guest.DataLit
 
 set_option maxRecDepth 100000
-set_option linter.all false
 """
 
 
@@ -1198,7 +1197,6 @@ SIG_WHAT = ("The heap signatures of the packs' functions that their callers name
 SIG_HEADER = """public import LeanVM.Guest.CoreMode.Defs
 
 set_option maxRecDepth 100000
-set_option linter.all false
 
 namespace LeanVM.Guest.CoreMode.HcSig
 

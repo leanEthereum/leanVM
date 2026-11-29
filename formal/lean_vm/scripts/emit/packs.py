@@ -24,6 +24,9 @@ import cplk as K  # noqa: E402
 import emit as E  # noqa: E402
 import gen as G  # noqa: E402
 
+sys.path.append(os.path.join(HERE, '..'))
+import genfiles  # noqa: E402
+
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
 MAX_FN = 6000
@@ -249,7 +252,7 @@ class Packs:
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
-                        'set_option maxRecDepth 100000\nset_option linter.all false\n\nset_option Elab.async false\n\n' +
+                        'set_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
                         ''.join(self.fn_text(k) for k in ks))
                 out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
                 for k in ks:
@@ -286,7 +289,7 @@ class Packs:
                     'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
-                    '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
+                    '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
                     'open LeanVM.Guest.Check LeanVM.Guest.Checked LeanVM.Guest.Emit\n\n@[expose] public section\n\n' +
                     body + 'end\nend LeanVM.Guest.Emit.Glue\n')
             out[os.path.join(GUEST, 'Emit', 'Glue', 'Fn%d.lean' % b)] = text
@@ -342,7 +345,7 @@ class Packs:
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
                 'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\nimport LeanVM.Guest.B2C.CplcFn\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
-                '\nset_option linter.all false\n\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
+                '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'
                 '/-- The functions on the verified emitter, by index: %d of %d. -/\n' % (len(on), n) +
                 'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) +
@@ -379,7 +382,8 @@ def existing():
 
 def main(argv):
     check = '--check' in argv
-    files = Packs().files()
+    # each module marked generated (`genfiles.mark`): no linter runs on it
+    files = {p: genfiles.mark(t) for p, t in Packs().files().items()}
     stale = [p for p in existing() if p not in files]
     bad = 0
     for p, t in sorted(files.items()):

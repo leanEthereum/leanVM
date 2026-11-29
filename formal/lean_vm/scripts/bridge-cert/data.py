@@ -21,18 +21,6 @@ HALT = _halt()
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import ', re.M)
 
 
-def quiet(files):
-    """`files` (path to text) with the linters off after each module's imports, unless it turns them off itself: they
-    find nothing in a generated module, and each runs in the interpreter on every declaration."""
-    def one(text):
-        ms = list(IMPORT.finditer(text))
-        if 'set_option linter.all false' in text or not ms:
-            return text
-        end = text.index('\n', ms[-1].start()) + 1
-        return text[:end] + '\nset_option linter.all false\n' + text[end:]
-    return {p: one(t) for p, t in files.items()}
-
-
 def sequential(files):
     """`files` with their proofs elaborated one after another (`Elab.async` off after each module's imports): a
     generated module is many proofs, and as parallel tasks they contend for the environment's shared reference counts,
@@ -608,7 +596,7 @@ def fn_thms(thms, ns='LeanVM.Guest'):
             out.append(f'theorem Fn.«{k}».{name} : {stmt} {prf}\n'); continue
         tac = '; '.join(x.strip() for x in prf.strip().split('\n'))
         out.append(f'theorem Fn.«{k}».{name} : {stmt} := by {tac}\n')
-    return (f'set_option linter.style.nameCheck false\n\nnamespace {ns}\n\npublic section\n\n' + ''.join(out) +
+    return (f'\nnamespace {ns}\n\npublic section\n\n' + ''.join(out) +
             f'\nend\n\nend {ns}\n')
 
 

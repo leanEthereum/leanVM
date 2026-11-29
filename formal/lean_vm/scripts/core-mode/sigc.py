@@ -78,7 +78,7 @@ def files(lits):
     out = {}
     D = C.code()
     for p, names in sorted(C.packs().items()):
-        sec = '\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
+        sec = '\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n'
         body = [SIG_HEAD % ('LeanVM.Guest.CoreMode.Sig.«%s»' % p),
                 'public import LeanVM.Guest.Mode.Abs\npublic import LeanVM.Guest.CoreMode.GlueE.«%s»\n' % p, sec]
         glue = [header('LeanVM.Guest.CoreMode.GlueE.«%s»' % p, 'The entry pc of each compiled function of the pack.'),

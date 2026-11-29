@@ -216,7 +216,6 @@ HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public meta import LeanVM.Guest.DataLit
 
 set_option maxRecDepth 100000
-set_option linter.all false
 """
 
 

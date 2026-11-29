@@ -1,4 +1,5 @@
 import LeanVM.Guest.Data.Source
+import LeanVM.Generated
 import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Code
 import LeanVM.Guest.Expand
@@ -5079,7 +5080,6 @@ namespace LeanVM.Guest.Data
 open LeanVM.Guest LeanVM.Guest.Exec
 
 set_option maxRecDepth 100000
-set_option linter.all false
 
 @[expose] public section
 
@@ -5244,7 +5244,7 @@ module
 def coreRef (key : String) : String := s!"Fn.«{key}».core"
 
 /-- The options of a module of generated data: its literals nest deeper than the default allows. -/
-def dataOptions : String := "set_option maxRecDepth 100000\nset_option linter.all false\n\n"
+def dataOptions : String := "set_option maxRecDepth 100000\n\n"
 
 /-- `s` with each numeral outside docstrings, string literals and instructions written `(nat_lit n)`,
 which the elaborator takes as it is, without the `OfNat` instance a numeral costs (the readers of the
@@ -7493,17 +7493,6 @@ noncomputable def certs : List Check.Cert :=
     [sharedIndex P.length shareGlue] ++
     [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed
 
-/-- `text` with the linters off after its imports, unless it turns them off itself: they find nothing
-in a generated module, and each runs in the interpreter on every declaration. -/
-def quiet (text : String) : String :=
-  if (text.splitOn "set_option linter.all false").length > 1 then text else
-  let ls := text.splitOn "\n"
-  let isImport (l : String) : Bool :=
-    ["import ", "public import ", "meta import ", "public meta import "].any fun p => l.startsWith p
-  match (ls.zipIdx.filter fun (l, _) => isImport l).getLast? with
-  | some (_, i) => "\n".intercalate (ls.take (i + 1) ++ ["", "set_option linter.all false"] ++ ls.drop (i + 1))
-  | none => text
-
 /-- A module of the checks the verified emitter replaces (`--replaced`): a pack's `Local.lean`, `Layout.lean` and
 `Cplc*`, `Pack/Cols/`, `Checked/LocalPass*`, `Checked/Static*`, `B2C/CplcFn*`. -/
 def localFamily (p : System.FilePath) : Bool :=
@@ -7809,10 +7798,10 @@ def main (args : List String) : IO UInt32 := do
   let fs ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly emitted with
     | .ok fs => pure fs
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
-  let fs := fs.map fun (p, t) => (p, quiet t)
   let fs ← match mergePacks fs with
     | .ok fs => pure fs
     | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
+  let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
   unless check do
     IO.FS.createDirAll checkedDir
     IO.FS.createDirAll sharedDir
