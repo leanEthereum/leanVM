@@ -321,7 +321,17 @@ def consts(ss):
 
 def const_args(fns):
     """`(callee, parameter, e)` for each call site passing a value its caller sets to the constant `g^e`, or copies from
-    one."""
+    one; found once for the functions `fns` (`gen` runs at many weights over the same functions)."""
+    hit = _CONST_ARGS.get(id(fns))
+    if hit is None or hit[0] is not fns:
+        hit = _CONST_ARGS[id(fns)] = (fns, _const_args(fns))
+    return set(hit[1])
+
+
+_CONST_ARGS = {}
+
+
+def _const_args(fns):
     out = set()
     for fn in fns.values():
         cw = {}

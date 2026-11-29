@@ -150,7 +150,8 @@ part_cert() {
 # The first five read only the core IR, the compiled data and certificates, the alignment and the rule files, and
 # write apart: they run at once, after `cert`, the glue after the bridge's alignment links (`Bridge/ProgAl/Link*`),
 # which the pairings and the route data read too. The bodies with calls and the loop helpers then run at once, then
-# the heap certificates two ways at once, then the rest in turn.
+# the heap certificates two ways at once, then the rest in turn. `res` runs after fnreg, which parses the core IR
+# for every later generator (`coreir.py`'s cache).
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -304,7 +305,8 @@ done
 # file (`pre`); then guest-core (`exes`), then guest-cert and guest-memory (`exes2`), while guest-core runs; then
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
-after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2) after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
+after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
@@ -315,7 +317,7 @@ after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_c
 after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
-after_res=(cert) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
+after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
 after_walk_known=(whir_mat_plan) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
@@ -341,7 +343,7 @@ part_exes2() {
 }
 # with `--early`, the caller's early build too, while the generators run
 part_pre2() {
-  step "pre2: what the tables' and the decoder's builds (and \`--early\`'s targets) import of no file written after the export"
+  step "pre2: what the tables', the decoder's and \`--early\`'s builds import of no file written after the export"
   early_build $(printf '+%s\n' "${targets_tables[@]}" "${targets_decoder[@]}") ${early_of[@]+"${early_of[@]}"}
 }
 
