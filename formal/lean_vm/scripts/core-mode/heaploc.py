@@ -13,13 +13,14 @@ Per certificate: the tables, the stream cut at top-level statements into pieces 
 each piece's items (`HLoc.items`) and walk (`HLoc.pieceOk`, the last `HLoc.walkOk`) checked by the kernel, chained
 into `okBody`, `okLoop` or, for a split, each arm's `okBody` into `okSplit`, or, at a dispatch's selector `x`, each
 arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s monomial `g^r`, its word's row kind 10
-`lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): a pack's functions share
-modules `GenHL/<pack>/Heap<i>.lean`, each of about `BUDGET` units; a function over `BUDGET` has its own,
+`lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): the functions of a group
+of packs (`genfiles.pack_group`) share modules `GenHL/<group>/Heap<i>.lean`, each of about `GROUP_BUDGET` units; a
+function over `BUDGET` has its own,
 `GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units), `Pre.lean`
 (the checks of its data alone, beside the pieces) and `Ok.lean` (the chain).
 
 Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
-[--pack PACK,...] (`--fn` and `--pack` write those functions' modules only, removing none)
+[--pack PACK,...] (`--fn` and `--pack` write the modules of those functions' groups of packs only, removing none)
 """
 import bisect
 import collections
@@ -62,6 +63,8 @@ DISPL = {'verify_tables'}
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
 BUDGET = 15000
+# a module of a group's functions: a module's imports cost as much as a few small functions' checks
+GROUP_BUDGET = 4 * BUDGET
 # a long function's pieces' modules' size: a module's imports cost as much as a few pieces
 PIECES = 45000
 
@@ -2325,16 +2328,21 @@ def lean_mod(*parts, root='GenHL'):
 
 
 def files_of(fns):
-    """The modules of the functions `fns` (`Function`s), by pack."""
+    """The modules of the functions `fns` (`Function`s), by group of packs (`genfiles.pack_group`)."""
     files = {}
     by_pack = collections.defaultdict(list)
     for f in fns:
         by_pack[f.po[0]].append(f)
+    by_group = collections.defaultdict(list)
     for pack, fs in sorted(by_pack.items()):
-        small = [f for f in fs if f.units <= BUDGET]
+        by_group[genfiles.pack_group(pack)] += [f for f in fs if f.units <= BUDGET]
+        for f in fs:
+            if f.units > BUDGET:
+                big(files, pack, f)
+    for pack, small in sorted(by_group.items()):
         groups, cur, acc = [], [], 0
         for f in small:
-            if cur and acc + f.units > BUDGET:
+            if cur and acc + f.units > GROUP_BUDGET:
                 groups.append(cur)
                 cur, acc = [], 0
             cur.append(f)
@@ -2350,9 +2358,6 @@ def files_of(fns):
                 lean_mod(pack, f'Heap{i}'),
                 f'The heap checks by lean items of `{grp[0].k}`' + (f' and {len(grp) - 1} more.' if len(grp) > 1
                                                                      else '.'), imps, parts)
-        for f in fs:
-            if f.units > BUDGET:
-                big(files, pack, f)
     return files
 
 
@@ -2554,6 +2559,12 @@ def main():
         import heap
         packs = set(sys.argv[sys.argv.index('--pack') + 1].split(','))
         only = (only or set()) | {k for k, (pack, _) in heap.pack_of().items() if pack in packs}
+    if only is not None:
+        # their groups' functions, which share their modules
+        import heap
+        po = heap.pack_of()
+        gs = {genfiles.pack_group(po[k][0]) for k in only if k in po}
+        only = {k for k, (pack, _) in po.items() if genfiles.pack_group(pack) in gs}
     fns, why = collect(only)
     files = files_of(fns)
     existing = [] if only else [os.path.join(dp, f) for dp, _, fs in os.walk(OUT) for f in fs]
