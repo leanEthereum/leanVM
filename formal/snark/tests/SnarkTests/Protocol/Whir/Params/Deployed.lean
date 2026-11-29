@@ -14,7 +14,8 @@ import Snark.Pcs.Whir.Params.Iface
   on; the threshold at `(16, 1)` is `A₀ = 1478 − 6 = 1472`.
 * **Queries.** Level 0 of `(16, 1)` passes its checks, and with one query fewer, as at `(30, 4)`,
   its query row fails: the Rust's query counts are the smallest that pass.
-* **Use.** `openingIface` fills the soundness assembly's interface.
+* **Use.** The deployed opening satisfies the statement's contract (`stackedOpeningSound_holds`),
+  and `openingIface D` fills the soundness assembly's interface.
 -/
 
 namespace LeanVMTests.Protocol.Whir.Params
@@ -38,6 +39,9 @@ def dropOne (μ R : ℕ) : Bool :=
   | some (c :: _), lv :: _ => levelChecks 16 lv c
   | _, _ => false
 
-noncomputable example : LeanVM.Protocol.EndToEnd.Sound.OpeningIface := openingIface
+example : LeanVM.Protocol.Pcs.StackedOpeningSound := stackedOpeningSound_holds
+
+noncomputable example (D : LeanVM.Protocol.Whir.Sound.NearDecoder) :
+    LeanVM.Protocol.EndToEnd.Sound.OpeningIface := openingIface D
 
 end LeanVMTests.Protocol.Whir.Params

@@ -10,6 +10,7 @@ module
 
 public import Snark.Statement.Verifier.Lib
 public import Snark.Statement.Prover.Script
+public import Snark.Statement.RoundByRound
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
@@ -115,48 +116,12 @@ noncomputable instance instFintypeKState : Fintype LeanVM.Semantics.KeccakState 
 
 /-! ## The interactive reading -/
 
--- `Word`, a committed matrix (the row at each position), is the statement's
--- (`Snark/Statement/Prover/Script.lean`).
-
-/-- Every row of a word has `width` entries. -/
-def WellShaped (width : ℕ) (word : Word) : Prop := ∀ p, (word p).length = width
-
-/-- An event of an interactive run. -/
-inductive Ev where
-  /-- The prover sent the scalar `x`. -/
-  | read (x : E)
-  /-- The verifier drew the challenge `c`. -/
-  | sample (c : E)
-  /-- The prover passed (or skipped) a proof of work of `bits` bits. -/
-  | grind (bits : ℕ)
-  /-- The prover committed `word`, a matrix of `2^height` rows of `width` words. -/
-  | commit (height width : ℕ) (word : Word)
-  /-- The verifier opened rows and read `rows`. -/
-  | query (rows : List (List K))
-
-/-- The commitments of a history, in order, with their shapes. -/
-def commits : List Ev → List (ℕ × ℕ × Word)
-  | [] => []
-  | Ev.commit h w word :: es => (h, w, word) :: commits es
-  | _ :: es => commits es
-
-/-- The rows the `i`-th commitment of `h` holds at `positions`, if there is such a commitment. -/
-def answer (h : List Ev) (i : ℕ) (positions : List ℕ) : Option (List (List K)) :=
-  (commits h)[i]?.map fun c ↦ positions.map fun p ↦ c.2.2 (p % 2 ^ c.1)
+-- `Word`, the histories (`Ev`, `commits`, `answer`) and `VerifierProgram.after` are the
+-- statement's (`Snark/Statement/RoundByRound.lean`).
 
 namespace VerifierProgram
 
 variable {α : Type}
-
-/-- The program after a history: follow the events, each of the kind the program expects. -/
-def after : VerifierProgram α → List Ev → Option (VerifierProgram α)
-  | p, [] => some p
-  | read k, Ev.read x :: es => (k x).after es
-  | sample k, Ev.sample c :: es => (k c).after es
-  | grind b k, Ev.grind b' :: es => if b = b' then k.after es else none
-  | commit h w k, Ev.commit h' w' _ :: es => if h = h' ∧ w = w' then k.after es else none
-  | query _ _ k, Ev.query rows :: es => (k rows).after es
-  | _, _ :: _ => none
 
 /-- The interactive runs of a program: every prover move the program expects, every challenge,
 every well-shaped commitment, and every opening answered from the words committed so far. -/
@@ -217,12 +182,6 @@ def Boundary : List Ev → Prop
     | some (Ev.grind _) => True
     | some (Ev.commit _ _ _) => True
     | _ => False
-
-/-- The proof-of-work bits of the move that ends a history, `0` if it ends otherwise. -/
-def grindBits (h : List Ev) : ℕ :=
-  match h.getLast? with
-  | some (Ev.grind b) => b
-  | _ => 0
 
 /-- The escape probability of a group: from history `h` at program `p`, the probability over
 the group's uniform challenges that the run reaches the next prover move, or the verdict,

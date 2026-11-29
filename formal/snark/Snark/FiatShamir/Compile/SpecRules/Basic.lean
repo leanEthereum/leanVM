@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.FiatShamir.Compile.Spec
+public import Snark.FiatShamir.Compile.Prog
 
 /-!
 # Runs of a sequenced program

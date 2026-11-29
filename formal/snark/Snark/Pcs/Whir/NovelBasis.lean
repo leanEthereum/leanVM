@@ -60,9 +60,6 @@ open LeanVM.Parameters Polynomial
 
 /-! ## Cube points as integers -/
 
-/-- `⟨u⟩ = Σ_i u_i 2^i`, the integer whose bits are `u`, bit `0` first. -/
-def bitsToNat {κ : ℕ} (u : Fin κ → Bool) : ℕ := ∑ i, (u i).toNat * 2 ^ (i : ℕ)
-
 /-- The bijection `u ↦ ⟨u⟩` between cube points and `Fin (2^κ)`. -/
 def bitsEquiv (κ : ℕ) : (Fin κ → Bool) ≃ Fin (2 ^ κ) :=
   (Equiv.arrowCongr (Equiv.refl _) finTwoEquiv.symm).trans finFunctionFinEquiv
@@ -112,10 +109,6 @@ theorem bitsToNat_testBit {κ j : ℕ} (hj : j < 2 ^ κ) :
 /-- The novel basis polynomial `X_j = ∏_i Ŵ_i^{j_i}`, over the 64 bits a word can have. -/
 noncomputable def novel (j : ℕ) : K[X] :=
   ∏ i ∈ Finset.range 64, if j.testBit i then normVanishing i else 1
-
-/-- `X_j(a)`, computed from the products. -/
-def novelAt (j : ℕ) (a : K) : K :=
-  ∏ i ∈ Finset.range 64, if j.testBit i then normVanishingAt i a else 1
 
 /-- `novelAt` evaluates `novel`. -/
 @[simp] theorem eval_novel (j : ℕ) (a : K) : (novel j).eval a = novelAt j a := by
@@ -175,16 +168,6 @@ def domain (κ R : ℕ) (h : κ + R ≤ 64) : Fin (2 ^ (κ + R)) ↪ E where
     have hle : 2 ^ (κ + R) ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) h
     exact Fin.ext (K.ofBits_injOn (show (a : ℕ) < 2 ^ 64 from lt_of_lt_of_le a.isLt hle)
       (show (b : ℕ) < 2 ^ 64 from lt_of_lt_of_le b.isLt hle) (ofK_injective hab))
-
-/-- `Enc_{κ,R}(g) = (Σ_u g(u)·X_⟨u⟩(x_v))_{v < 2^(κ+R)}`. -/
-def enc (κ R : ℕ) : ((Fin κ → Bool) → E) →ₗ[E] (Fin (2 ^ (κ + R)) → E) where
-  toFun g v := ∑ u, g u * ofK (novelAt (bitsToNat u) (K.ofBits v))
-  map_add' g h := by
-    funext v
-    simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib]
-  map_smul' c g := by
-    funext v
-    simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum, mul_assoc]
 
 /-- The defining sum of `enc`. -/
 theorem enc_apply (κ R : ℕ) (g : (Fin κ → Bool) → E) (v : Fin (2 ^ (κ + R))) :

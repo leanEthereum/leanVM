@@ -12,7 +12,7 @@ module
 public import Snark.FiatShamir.Compile.SpecRules.Grind
 import Snark.Verifier.Phases
 public import Snark.Verifier.KeccakPack
-public import Snark.FiatShamir.Compile.Spec
+public import Snark.FiatShamir.Compile.Prog
 import Snark.ToMathlib.List
 
 /-!

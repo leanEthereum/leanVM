@@ -10,7 +10,8 @@ module
 
 public import Snark.Pcs.Whir.Complete.Tables
 import Snark.Pcs.Whir.ColumnWeight
-public import Snark.EndToEnd.Candidates
+public import Snark.Pcs.Whir.NovelBasis
+public import Snark.Piop.Field
 import Snark.Verifier
 import Snark.Pcs.Whir.SubspaceAt
 
@@ -26,7 +27,7 @@ domain; there the words hold zeros, as the executable prover's arrays read past 
 that the two words are equal (`LeanVM.Prover.Enc.stackWordFast_eq`).
 
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
-  lanes are the stack's `64` blocks (`blockOf`, `Snark.EndToEnd.Candidates`), the
+  lanes are the stack's `64` blocks (`blockOf`, `Snark.Statement.Pcs`), the
   leaf stores their `K`-valued codeword entries in reverse lane order.
 * `levelWord κ k R g`: a deeper level's word, each `E` entry written as its two limbs, the layout
   `ext_row` regroups (`crates/verifier/src/whir.rs`).

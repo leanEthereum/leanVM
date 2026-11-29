@@ -8,7 +8,8 @@
 
 module
 
-import Snark.EndToEnd.Candidates
+import Snark.Pcs.Whir.NovelBasis
+import Snark.Piop.Field
 import Snark.EndToEnd.Front.LayoutArith
 import Snark.Pcs.Proximity.Ood
 import Snark.Pcs.Whir.Sound.Prob

@@ -1,10 +1,10 @@
 module
 
-public import Snark.EndToEnd.Candidates
+public import Snark.Statement.Pcs
+public import Snark.Piop.Field
 import Snark.Pcs.Proximity.Interleaved
 public import Snark.Pcs.Whir.Sound.Prob
 import Snark.Pcs.Proximity.Counting
-import Snark.Piop.Field
 public import Snark.Pcs.Whir.Sound.FoldRound
 public import Snark.Pcs.Whir.Sound.Weights
 public import Snark.Pcs.Whir.Sound.Tuple
@@ -37,7 +37,7 @@ of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
   than `d` points of `K` is over `K`, so a level-0 list member at a threshold above its degree is
   (`Snark.Pcs.Whir.Sound.Spec` reads a candidate off it).
 
-The candidates are `Snark.EndToEnd.Candidates`: the stack's block `u` (cells
+The candidates are `Snark.Statement.Pcs`: the stack's block `u` (cells
 `x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex B "Optimizations".
 -/
 
@@ -2306,7 +2306,7 @@ The opening's input (`verify_whir(log_n, log_inv_rate, target, root, evaluate_ba
 `crates/verifier/src/whir.rs` at leanVM `40f877dc`) is the
 level-0 commitment `W₀`, a weight function `w` (the batched `evaluate_basis`, a function of a point
 of the stack's cube, bit `0` first) and a target `t`. Its relation, in the terms of
-`Snark.EndToEnd.Candidates`: **every candidate `q` of `W₀` at the Johnson threshold
+`Snark.Statement.Pcs`: **every candidate `q` of `W₀` at the Johnson threshold
 violates the claim**, `¬ StackClaim.Holds μ (w, t) q`, i.e. `Σ_j w(j) q_j ≠ t`.
 
 The verifier's sumcheck runs in the order (lanes, message bits): the first `ℓ₀ = 6` variables are
@@ -2846,11 +2846,6 @@ theorem batch_iff {J N : ℕ} (A : Fin J → Fin N → E) (g : Fin N → E) (c :
 
 /-- The batching challenge's escape: `(J − 1)·L₀ / |E|`. -/
 noncomputable def eBatch (J L₀ : ℕ) : ENNReal := (((J - 1) * L₀ : ℕ) : ENNReal) / Fintype.card E
-
-/-- The level-0 commitment is the history's only one: `2^(μ−6+R)` leaves of `2^6` words. -/
-def ShapeOK₀ (μ R : ℕ) (cs : List (ℕ × ℕ × Word)) : Prop :=
-  cs.length = 1 ∧ ∃ W, cs[0]? = some (μ - laneBits + R, 2 ^ laneBits, W) ∧
-    WellShaped (2 ^ laneBits) W
 
 /-- The opening's pooled relation, relativised to the bad stacks `Bad`: the level-0 commitment has
 the right shape and every bad candidate at the threshold `A₀` violates at least one of the

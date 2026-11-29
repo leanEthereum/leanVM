@@ -9,6 +9,7 @@
 module
 
 public import Isa.Parameters.Field
+public import Snark.Statement.Pcs
 public import Snark.Bridges.ToArkLib.InnerProduct
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
@@ -52,14 +53,7 @@ open LeanVM.Parameters CompPoly OracleComp
 
 @[expose] public section
 
-/-! ## Columns -/
-
-/-- A column of height `2^n`: the values of a `K`-multilinear on the cube, low bit first. A
-structure rather than an abbreviation so that its oracle interface below does not overlap
-ArkLib's position-query interface on `Vector`. -/
-structure Column (n : ℕ) where
-  /-- The value table, CompPoly's hypercube representation. -/
-  values : CMlPolynomialEval K n
+-- `Column`, the committed stack, is the statement's (`Snark/Statement/Pcs.lean`).
 
 /-! ## Sampling -/
 

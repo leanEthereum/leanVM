@@ -13,6 +13,7 @@ import Snark.Pcs.Proximity.Counting
 import Snark.Piop.Field
 public import Isa.Parameters.Field
 public import Snark.Statement.Verifier.Lib
+public import Snark.Statement.Pcs
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
@@ -74,10 +75,7 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 
 /-! ## Multiaffine weights -/
 
-/-- `Φ` is affine in each coordinate on lists of length `n`. -/
-def IsMultiaffine (n : ℕ) (Φ : List E → E) : Prop :=
-  ∀ l : List E, l.length = n → ∀ k < n, ∀ X : E,
-    Φ (l.set k X) = (1 - X) * Φ (l.set k 0) + X * Φ (l.set k 1)
+-- `IsMultiaffine` is the statement's (`Snark/Statement/Pcs.lean`).
 
 namespace IsMultiaffine
 

@@ -8,7 +8,8 @@
 module
 
 import Snark.Verifier
-import Snark.EndToEnd.Candidates
+import Snark.Pcs.Whir.NovelBasis
+import Snark.Piop.Field
 public import Snark.EndToEnd.Claims
 public import Snark.EndToEnd.Front.PubEscape
 public import Snark.FiatShamir.Compile.SpecRules.Leaves

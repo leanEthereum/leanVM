@@ -8,6 +8,7 @@
 module
 
 import Snark.FiatShamir.Compile.SpecRules.Basic
+public import Snark.Statement.RoundByRound
 public import Isa.Parameters.Field
 public import Snark.Statement.Verifier.Lib
 import Snark.Piop.Field
@@ -38,9 +39,7 @@ variable {α : Type}
 
 /-! ## The per-message target -/
 
-/-- The round-by-round error every verifier message is held to after its grind,
-`2^-securityBits = 2^-125`. -/
-noncomputable def εmsg : ENNReal := 2⁻¹ ^ securityBits
+-- `εmsg = 2^-securityBits` is the statement's (`Snark/Statement/RoundByRound.lean`).
 
 /-- A message whose error is `N / |E|` grinds enough bits: `N ≤ 2^(grindingBits N + 3)`. -/
 theorem le_two_pow_grindingBits (N : ℕ) : N ≤ 2 ^ (grindingBits N + (128 - securityBits)) := by

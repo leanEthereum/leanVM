@@ -22,6 +22,8 @@ public import Snark.FiatShamir.Compile.SpecRules.Basic
   `p`'s (`retDoom` of `S`), which is what makes `p`'s supermartingale and bound carry over.
 * `Spec.bind'`: the same for `p >>= f`; `Spec.ite`, `Spec.congr`: case splits; `Spec.dead`: any
   program from an unsatisfiable precondition.
+* `Spec.ofMapRet`: a specification of `p.bind (ret ∘ f)` read on `p`; `Spec.atStart`: from one
+  start history `h₀`, the postcondition also gets the run after `h₀` that returned.
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -66,6 +68,18 @@ theorem reach_bind_pos {p : VerifierProgram α} {f : α → VerifierProgram β} 
 theorem retSplit_self {p : VerifierProgram α} {l : List Ev} {a : α} (h : p.after l = some (ret a)) :
     p.retSplit l = some (a, l, []) := by
   simpa using retSplit_of_after p l [] h
+
+/-- A local run of `p` is a local run of `p.bind f`: inside `p`, `p.bind f` is at `p`'s node
+followed by `f`. -/
+theorem reach_bind_of_reach {p : VerifierProgram α} (f : α → VerifierProgram β) {h₀ l : List Ev}
+    (hl : p.Reach h₀ l) : (p.bind f).Reach h₀ l := by
+  induction hl with
+  | nil => exact .nil
+  | read x _ ha ih => exact .read x ih (after_bind_of_after f _ _ ha)
+  | sample c _ ha ih => exact .sample c ih (after_bind_of_after f _ _ ha)
+  | grind _ ha ih => exact .grind ih (after_bind_of_after f _ _ ha)
+  | commit word _ ha hw ih => exact .commit word ih (after_bind_of_after f _ _ ha) hw
+  | query _ ha hans ih => exact .query ih (after_bind_of_after f _ _ ha) hans
 
 end VerifierProgram
 
@@ -458,6 +472,67 @@ theorem bind_D : (S.bind F).D = bindD S F := rfl
 noncomputable def bind' : Spec (p >>= f) Pre Q εmax Lp T := S.bind F
 
 end Bind
+
+/-! ## Reading a returned value, and where the run started -/
+
+/-- **A returned value read through `f`**: a specification of `p.bind (ret ∘ f)` is one of `p`,
+its postcondition read at `f a`. -/
+def ofMapRet (f : α → β) {Q : β → List Ev → Prop}
+    (S : Spec (p.bind fun a ↦ VerifierProgram.ret (f a)) Pre Q εmax L T) :
+    Spec p Pre (fun a h ↦ Q (f a) h) εmax L T where
+  D := S.D
+  V := S.V
+  le_one := S.le_one
+  start_D := S.start_D
+  start_V := S.start_V
+  read x hl ha hD := S.read x (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  grind hl ha hD := S.grind (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  commit word hl ha hw hD :=
+    S.commit word (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hw hD
+  sample hl ha := S.sample (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha)
+  query hl ha hans := S.query (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hans
+  moveEnd hl ha hm hD := S.moveEnd (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha)
+    ((bind_isMove fun a h ↦ by subst h; exact hm).2 hm) hD
+  retEnd hl ha hD := S.retEnd (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  retDoom hl ha hD := S.retDoom (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  post hl ha hD := S.post (reach_bind_of_reach _ hl) (after_bind_of_after _ _ _ ha) hD
+  bound hl hne hm hD := S.bound (reach_bind_of_reach _ hl) hne hm hD
+
+open Classical in
+/-- **Where the run started**: a specification from the one start history `h₀` also gives, where
+the program returns in doom, that the history is `h₀` followed by a run of the program to that
+value. -/
+noncomputable def atStart (h₀ : List Ev) (S : Spec p (fun h ↦ h = h₀ ∧ Pre h) Post εmax L T) :
+    Spec p (fun h ↦ h = h₀ ∧ Pre h)
+      (fun a h ↦ Post a h ∧ ∃ l, h = h₀ ++ l ∧ p.after l = some (.ret a)) εmax L T where
+  D h l := S.D h l ∧ h = h₀
+  V h l := if h = h₀ then S.V h l else 1
+  le_one h l := by split_ifs; exacts [S.le_one h l, le_rfl]
+  start_D h hp := ⟨S.start_D h hp, hp.1⟩
+  start_V h hp := by rw [ite_eq_left hp.1]; exact S.start_V h hp
+  read x hl ha hD := ⟨S.read x hl ha hD.1, hD.2⟩
+  grind hl ha hD := ⟨S.grind hl ha hD.1, hD.2⟩
+  commit word hl ha hw hD := ⟨S.commit word hl ha hw hD.1, hD.2⟩
+  sample {h l k} hl ha := by
+    by_cases h0 : h = h₀
+    · simp only [ite_eq_left h0]; exact S.sample hl ha
+    · simp only [ite_eq_right h0, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
+      rw [ENNReal.inv_mul_cancel (by simp) (ENNReal.natCast_ne_top _)]
+  query {h l i ps k rows} hl ha hans := by
+    by_cases h0 : h = h₀
+    · simp only [ite_eq_left h0]; exact S.query hl ha hans
+    · simp only [ite_eq_right h0, le_refl]
+  moveEnd {h l q} hl ha hm hD := by
+    by_cases h0 : h = h₀
+    · rw [ite_eq_left h0]; exact S.moveEnd hl ha hm fun hd ↦ hD ⟨hd, h0⟩
+    · rw [ite_eq_right h0]
+  retEnd {h l a} hl ha hD := by
+    by_cases h0 : h = h₀
+    · rw [ite_eq_left h0]; exact S.retEnd hl ha fun hd ↦ hD ⟨hd, h0⟩
+    · rw [ite_eq_right h0]
+  retDoom {h l a} hl ha hD := by rw [ite_eq_left hD.2]; exact S.retDoom hl ha hD.1
+  post {h l a} hl ha hD := ⟨S.post hl ha hD.1, l, by rw [hD.2], ha⟩
+  bound {h l} hl hne hm hD := by rw [ite_eq_left hD.2]; exact S.bound hl hne hm hD.1
 
 end Spec
 

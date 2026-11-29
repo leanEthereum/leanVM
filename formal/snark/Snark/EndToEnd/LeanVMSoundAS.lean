@@ -63,15 +63,15 @@ theorem knowledgeSoundnessRomAS (D : NearDecoder) {A : Adversary} {Q : ℕ}
     (hA : A.IsTotalQueryBound Q) :
     Pr{let z ← experiment A}[Breaks (extractorAS D) z] ≤ soundnessErrorAS Q := by
   -- Doom or failure, read off the final log.
-  have h1 := romSound_logG Sound.anyProgram (Sound.anyCert Whir.Params.openingIface)
+  have h1 := romSound_logG Sound.anyProgram (Sound.anyCert (Whir.Params.openingIface D))
     Sound.leanVmSeeds (fun x ↦ Sound.rootOk_stmtHistory x) εmsg
-    (Sound.anyCert_bound Whir.Params.openingIface) A Q hA leanVmQueryBound
+    (Sound.anyCert_bound (Whir.Params.openingIface D)) A Q hA leanVmQueryBound
     Sound.isTotalQueryBound_leanVmFam
     (fun z ℓ ↦ Fail Sound.leanVmSeeds ℓ ∨
       Rom.verify (lookH ℓ) (lookF ℓ)
         (leanVmSeed (bytecodeWords z.1.1) (publicInputDigest z.1.2))
         (leanVmVerifierProgram (bytecodeWords z.1.1) (publicInputDigest z.1.2)) z.2 ≠ some true ∨
-      ¬ Sound.stmtG Whir.Params.openingIface z.1.1 z.1.2 (extractedHistory (lookH ℓ) (lookF ℓ)
+      ¬ Sound.stmtG (Whir.Params.openingIface D) z.1.1 z.1.2 (extractedHistory (lookH ℓ) (lookF ℓ)
         (leanVmSeed (bytecodeWords z.1.1) (publicInputDigest z.1.2))
         (leanVmVerifierProgram (bytecodeWords z.1.1) (publicInputDigest z.1.2)) z.2))
     (fun z ℓ hf hv hb ↦ by
@@ -79,9 +79,9 @@ theorem knowledgeSoundnessRomAS (D : NearDecoder) {A : Adversary} {Q : ℕ}
       rcases hb with hb | hb | hb
       · exact absurd hb hf
       · exact absurd hv hb
-      · exact ⟨Sound.doomed_of_doomedRun Whir.Params.openingIface hv
-          (Sound.doomedRun_of_verify Whir.Params.openingIface z.1.1 z.1.2 hv),
-          Sound.not_anyG_of (c := cacheOf ℓ) Whir.Params.openingIface hv hb⟩)
+      · exact ⟨Sound.doomed_of_doomedRun (Whir.Params.openingIface D) hv
+          (Sound.doomedRun_of_verify (Whir.Params.openingIface D) z.1.1 z.1.2 hv),
+          Sound.not_anyG_of (c := cacheOf ℓ) (Whir.Params.openingIface D) hv hb⟩)
   rw [Sound.logExperiment_eq_logged2, prEvent_map] at h1
   -- A fresh hit of the final proof of work, and a fresh root.
   have h2 := Sound.prEvent_logged2_hit_le A (Rom.verifierFam Sound.leanVmSeeds Sound.anyProgram)
@@ -106,7 +106,7 @@ theorem knowledgeSoundnessRomAS (D : NearDecoder) {A : Adversary} {Q : ℕ}
         w.1.1.2 = some true := by
       by_contra h
       exact hn1 ⟨hacc, Or.inr (Or.inl h)⟩
-    have hG : Sound.stmtG Whir.Params.openingIface w.1.1.1.1 w.1.1.1.2
+    have hG : Sound.stmtG (Whir.Params.openingIface D) w.1.1.1.1 w.1.1.1.2
         (extractedHistory (lookH w.2.2) (lookF w.2.2)
           (leanVmSeed (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
           (leanVmVerifierProgram (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))

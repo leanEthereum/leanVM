@@ -9,7 +9,8 @@
 module
 
 public import Snark.FiatShamir.Compile.SpecRules.Leaves
-public import Snark.EndToEnd.Candidates
+public import Snark.Pcs.Whir.NovelBasis
+public import Snark.Piop.Field
 public import Snark.EndToEnd.Front.LayoutInstance
 public import Snark.EndToEnd.Front.OodBind
 
@@ -83,9 +84,6 @@ theorem CommitDoom.append {prog : LeanIsaProgram} {input : PublicInput}
   exact ⟨s, W₀, hs, firstWord_append hW l, hq⟩
 
 /-! ## The OOD sample after the root -/
-
-/-- The first word of a list of commitments. -/
-def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)
 
 /-- The candidates of the first commitment of a list, on `μ` variables at threshold `A`. -/
 def firstCands (μ R A : ℕ) (cs : List (ℕ × ℕ × Word)) : Set (Column μ) :=

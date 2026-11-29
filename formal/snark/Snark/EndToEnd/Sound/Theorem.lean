@@ -9,6 +9,7 @@ public import Snark.EndToEnd.Front.PubPhase
 public import Snark.EndToEnd.Complete.Public
 import Snark.Verifier.Claims
 import Snark.EndToEnd.Sound.Runs
+import Snark.Pcs.Whir.Params.Opening
 public import Snark.EndToEnd.Front.LayoutSizes
 import Snark.Pcs.Whir.Complete.Opening
 public import Snark.Verifier.Cost
@@ -361,7 +362,9 @@ verifier program and `σ = leanVmSeed …` its Fiat-Shamir seed: the doom certif
 the extractor, and the step from an accepted proof without a witness to doom. The probability
 statements, for an adversary that chooses the statement, are in
 `Snark.EndToEnd.Sound.Statements`. Everything is stated against the stacked opening's
-interface `O : OpeningIface` (`Sound.Assemble`); the front phases' is built (`frontIface`).
+interface `O : OpeningIface` (`Sound.Assemble`: the statement's contract
+`Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor); the front phases' is
+built (`frontIface`).
 
 * `stmtCert_bound`: every escape bound of `stmtCert O prog input` (`leanVmCert` with the front
   phases of `frontIface`), discounted by the proof of work before its group, is at most
@@ -374,8 +377,8 @@ interface `O : OpeningIface` (`Sound.Assemble`); the front phases' is built (`fr
   specification of what is extracted, not an algorithm).
 * `doomed_of_not_extracted`: a proof accepted while the extractor finds no good candidate has a
   doomed boundary prefix: right after the stack's root the certificate's doom is `RootDoom`
-  (`leanVmSpec_D_commit`), "level 0's shape and no good candidate"; the shape is the opening's
-  (`OpeningIface.shape_commitStack`), on the run's well-shaped commitment.
+  (`leanVmSpec_D_commit`), "level 0's shape and no good candidate"; the shape is the root's
+  (`Whir.Params.shape_commitStack`), on the run's well-shaped commitment.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -456,7 +459,7 @@ root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : RootDoom O prog s ρ (commits (h₀ ++ [e]))) :
+    (hpost : RootDoom prog s ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
     ⟨fun _ ↦ ?_, Spec.start_D _ _ hpost⟩
@@ -471,7 +474,7 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
     (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
-    (hpost : RootDoom O prog s ρ (commits (l₁ ++ [e]))) :
+    (hpost : RootDoom prog s ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
   set pd := publicInputDigest input
@@ -615,9 +618,8 @@ theorem goodRun_cand {hist : List Ev}
   obtain ⟨rfl, hdt⟩ := after_ret_eq hrt
   have hrt' : r = (true, (a, tr)) := by rw [← hrd, ← hdt]
   obtain ⟨hadm, hT⟩ := hG (a, tr) (by rw [← hrt']; exact hg)
-  obtain ⟨hlay, hs, hwadm⟩ := hadm.choose_spec
-  have hwadm' : Whir.Admissible (μs prog hadm.choose) a.2 := by rw [μs, ← hlay]; exact hwadm
-  obtain ⟨W, hW, q, hq, hnb⟩ := O.traceGood_cands hwadm' _ tr _ hT
+  obtain ⟨hlay, hs, -⟩ := hadm.choose_spec
+  obtain ⟨W, hW, q, hq, hnb⟩ := O.traceGood_cands hT
   refine ⟨hadm.choose, a.2, W, hs,
     announced_eq prog (by rw [List.append_assoc]; exact List.prefix_append _ _) hl₁ hlay, hW,
     toI prog hadm.choose q, ?_, not_not.mp hnb⟩
@@ -678,10 +680,9 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     refine hws ht w W ?_
     rw [hm, ← hw]
     simp
-  have hshape : O.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
-    rw [hcomm]; exact O.shape_commitStack hadm hwell hce'
-  have hdoom : RootDoom O prog s ρ (commits (l₁ ++ [e])) :=
-    ⟨hshape, O.word₀ (commits (l₁ ++ [e])), O.shape_word hshape⟩
+  have hshape : Whir.Sound.ShapeOK₀ (μs prog s) ρ (commits (l₁ ++ [e])) := by
+    rw [hcomm]; exact Whir.Params.shape_commitStack hadm hwell hce'
+  have hdoom : RootDoom prog s ρ (commits (l₁ ++ [e])) := ⟨hshape, firstWordC_of_shape hshape⟩
   exact ⟨l₁ ++ [e], hpre, by rw [he]; exact boundary_append_commit _ _ _ _,
     leanVmSpec_D_commit O prog input hl₁ ⟨rfl, hs, hadm⟩ hce' hdoom⟩
 

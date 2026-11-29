@@ -48,6 +48,9 @@ free of the dependent transport introduced by the upstream derived instance. -/
 instance instDecidableEqK : DecidableEq K := fun a b ↦
   decidable_of_iff (a.toBitVec = b.toBitVec) BF64.toBitVec_injective.eq_iff
 
+/-- A proof-only enumeration of `K`; executable code uses its explicit bit coordinates. -/
+noncomputable instance instFintypeK : Fintype K := Fintype.ofFinite K
+
 /-- `g = x`, the word `0x2` (`crates/primitives/src/field/gf2_64.rs`, `F64::G = F64(2)`;
 `crates/verifier/src/field.rs`, `GEN = E::new(2, 0)`). Its order `2^64 - 1` is proved
 (`orderOf_g`), not assumed. -/

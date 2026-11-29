@@ -399,7 +399,7 @@ private theorem mem_committed_of_mem_stackOrder (prog : LeanIsaProgram) (s : Siz
 sizes, the block of a committed column starts at the instance's offset of its block. -/
 theorem stackOffsets_getD (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ IsVirtual c) :
     (stackOffsets (committedColumns.map (kappa prog s))).1.getD (committedColumns.idxOf c) 0 =
-      (blocks prog s).offset (blockOf c h) := by
+      (blocks prog s).offset (LeanIsa.blockOf c h) := by
   have hnd := (List.mergeSort_perm (List.range committedColumns.length)
     (fun i j ↦ decide ((committedColumns.map (kappa prog s)).getD j 0 ≤
       (committedColumns.map (kappa prog s)).getD i 0))).nodup_iff.mpr List.nodup_range
@@ -407,10 +407,10 @@ theorem stackOffsets_getD (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ 
   rw [stackOffsets_eq]
   simp only [List.length_map]
   rw [order_eq]
-  have hk : (blockOf (prog := prog) (s := s) c h).val < ((stackOrder prog s).map
+  have hk : (LeanIsa.blockOf (prog := prog) (s := s) c h).val < ((stackOrder prog s).map
       committedColumns.idxOf).length := by
-    rw [List.length_map]; exact (blockOf c h).isLt
-  have hget : ((stackOrder prog s).map committedColumns.idxOf)[(blockOf (prog := prog)
+    rw [List.length_map]; exact (LeanIsa.blockOf c h).isLt
+  have hget : ((stackOrder prog s).map committedColumns.idxOf)[(LeanIsa.blockOf (prog := prog)
       (s := s) c h).val] = committedColumns.idxOf c := by
     rw [List.getElem_map]
     have := stackOrder_blockOf prog s c h
@@ -421,7 +421,7 @@ theorem stackOffsets_getD (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ 
       simpa using List.idxOf_lt_length_of_mem (mem_committed_of_mem_stackOrder prog s ha)) _ hk
   rw [hget] at hfold
   rw [List.getD_eq_getElem?_getD, hfold, Option.getD_some, zero_add, Blocks.offset,
-    offsetNat_eq prog s _ (blockOf c h).isLt.le, ← List.map_take, List.map_map]
+    offsetNat_eq prog s _ (LeanIsa.blockOf c h).isLt.le, ← List.map_take, List.map_map]
   refine congrArg List.sum (List.map_congr_left fun a ha ↦ ?_)
   simp only [Function.comp_apply]
   rw [getD_blockSizes prog s (mem_committed_of_mem_stackOrder prog s
@@ -466,7 +466,7 @@ theorem placementsOf_pyKappas (prog : LeanIsaProgram) (s : Sizes) :
 
 /-- The verifier's offset of a committed column is its block's. -/
 theorem refOffset_pyCol (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ IsVirtual c) :
-    refOffset prog s (refCol c) = (blocks prog s).offset (blockOf c h) := by
+    refOffset prog s (refCol c) = (blocks prog s).offset (LeanIsa.blockOf c h) := by
   unfold refOffset
   simp only [length_pyKappas, blockCols_eq, blockSizes_eq]
   rw [idxOf_blockCols c (mem_committedColumns h), stackOffsets_getD]
@@ -501,7 +501,7 @@ theorem placements_getD (prog : LeanIsaProgram) (s : Sizes) (c : Col) :
 /-- **A committed column's placement**: its log-size, at its block's offset. -/
 theorem placement_committed (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : ¬ IsVirtual c) :
     (verifierLayout prog s).placement (refCol c) =
-      { variableCount := kappa prog s c, index := (blocks prog s).offset (blockOf c h) } := by
+      { variableCount := kappa prog s c, index := (blocks prog s).offset (LeanIsa.blockOf c h) } := by
   have hno : ¬ IsOut c := fun ho ↦ h ho.isVirtual
   have hns : ¬ (IsVirtual c ∧ ¬ IsOut c) := fun h' ↦ h h'.1
   unfold Verifier.Layout.placement
@@ -556,14 +556,14 @@ theorem extend_committed (prog : LeanIsaProgram) (s : Sizes) (c : Col)
     (h : ¬ IsVirtual c) (z : Vector E (kappa prog s c)) :
     ((LeanIsa.layout prog s).extend c z).toList =
       z.toList ++ boolPoint (leanIsaμ prog s - kappa prog s c)
-        ((blocks prog s).offset (blockOf c h) / 2 ^ kappa prog s c) := by
+        ((blocks prog s).offset (LeanIsa.blockOf c h) / 2 ^ kappa prog s c) := by
   have e : (LeanIsa.layout prog s).extend c z =
       (((blocks prog s).layout (blocks_fits prog s)).piecewise
         ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
           (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
           (κ := fun _ ↦ s.τ 5) fun _ ↦ size_keccakBlock prog s)).extend (route prog s c)
         (Vector.cast (route_kappa prog s c).symm z) := rfl
-  have hr : route prog s c = .inl (blockOf c h) := by simp [route, h]
+  have hr : route prog s c = .inl (LeanIsa.blockOf c h) := by simp [route, h]
   rw [e, piecewise_extend_inl _ _ _ _ hr]
   simp only [Blocks.layout, Blocks.extendPoint, Vector.toList_cast, Vector.toList_append,
     toList_boolVec, Blocks.selector_val, size_blockOf]

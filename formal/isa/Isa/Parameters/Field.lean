@@ -66,9 +66,6 @@ open CompPoly.Extension
 
 /-! ## The fields -/
 
-/-- A proof-only enumeration of `K`; executable code uses its explicit bit coordinates. -/
-noncomputable instance instFintypeK : Fintype K := Fintype.ofFinite K
-
 /-- `E` has characteristic two, as its base field does. -/
 instance instCharPE : CharP E 2 := charP_of_injective_algebraMap' (R := K) (A := E) 2
 

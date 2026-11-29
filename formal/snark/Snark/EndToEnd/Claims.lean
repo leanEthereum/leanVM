@@ -38,21 +38,8 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The cube point of index `x` on `μ` coordinates, bit `0` first, with coordinates `0`/`1`
-in `E`. -/
-def boolPoint (μ x : ℕ) : List E :=
-  (List.range μ).map fun i ↦ if x.testBit i then 1 else 0
-
-/-- The meaning of a stack claim: the weight's values on the cube, paired with the stack, give
-the value. -/
-def StackClaim.Holds (μ : ℕ) (c : StackClaim) (q : Column μ) : Prop :=
-  ∑ x : Fin (2 ^ μ), c.1 (boolPoint μ x) * ofK (q.values.getD x 0) = c.2
-
-/-- A weight function is the multilinear extension of its values on the cube: at every point of
-`μ` coordinates it is `Σ_x w(x) · eq(x, point)`. -/
-def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
-  ∀ point : List E, point.length = μ →
-    w point = ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) point
+-- `boolPoint`, `StackClaim.Holds` and `IsMultilinearFn` are the statement's
+-- (`Snark/Statement/Pcs.lean`).
 
 /-- Every column claim of a list holds of the stack, each placed on the stack by the layout. -/
 def ColumnClaimsHold (layout : Layout) (cs : List ColumnClaim) (q : Column layout.stackLog) :

@@ -30,9 +30,10 @@ adversary's part first (`experiment_eq`, `expVerifier_eq`), and the bound on lev
 `knowledgeSoundnessRomAS` (`Snark/EndToEnd/LeanVMSoundAS.lean`); `Snark.EndToEnd.LeanVM` proves
 completeness, and `Snark.EndToEnd.LeanVMRpm` moves both to the random-permutation model.
 
-* The stacked opening's specification enters through the interface `Sound.OpeningIface`
-  (`EndToEnd/Sound/Assemble.lean`), filled by the deployed WHIR opening
-  (`Whir.Params.openingIface`, `Snark/Pcs/Whir/Params/Iface.lean`).
+* The stacked opening enters as the statement's contract `Pcs.StackedOpeningSoundWith`
+  (`Snark/Statement/Pcs.lean`), through the interface `Sound.OpeningIface`
+  (`EndToEnd/Sound/Assemble.lean`), filled by the deployed WHIR opening and its descent
+  extractor (`Whir.Params.openingIface`, `Snark/Pcs/Whir/Params/Iface.lean`).
 * That `verifier` is the Rust verifier is test evidence, not proof.
 * Every theorem depends only on `propext`, `Classical.choice` and `Quot.sound`.
 -/

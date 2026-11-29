@@ -169,7 +169,8 @@ section
   with no hypothesis), the knowledge statement and the execution statement for an adversary that
   chooses the statement, the numeric bound, and the facts that make the statement a family (roots
   are prefix-free; the bytecode and the digest name the program and the public input). The
-  stacked opening enters as the interface `O : OpeningIface`.
+  stacked opening enters as the interface `O : OpeningIface`, the statement's contract
+  `Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor.
 * **The trust audit**: the theorems depend on `propext`, `Classical.choice` and `Quot.sound` only.
 * **What is load-bearing.** The error arithmetic: `8/|E|` is within `2^-125`, `9/|E|` is not.
 -/

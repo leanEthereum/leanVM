@@ -658,15 +658,18 @@ section
 3. every root's word, inverted through `ℓ₀`'s hash answers (`Extraction.committedWord`);
 4. the descent from the final polynomial (`descendTrace`), each round's near tuple decoded by `D`
    on the agreement set;
-5. the stack whose blocks are level 0's tuple's low parts (`tupleStack`), run as the list
-   decoder's candidates are (`candidateExecution`).
+5. the stack whose blocks are level 0's tuple's low parts (`tupleStack`,
+   `Snark/Pcs/Whir/Params/Opening.lean`), run as the list decoder's candidates are
+   (`candidateExecution`).
 
-`extractAS_valid`: without failure, on an accepted proof whose extracted history is a good run,
-when `ℓ₀`'s answers cover the seed and the cut verifier's permutations (`Avail`) and no hash
-entry past `ℓ₀` answers a root the replay reads (`RootsAnswered`), the extractor returns a valid
-execution. The replay is the extracted run's (`replayU_cut`), the words the history's
-(`committedWord_eq`), and the descent of a good trace ends on a stack that is not bad
-(`descend_good`), whose execution is valid (`Halting.candidateExecution_of_extracted`).
+`extractAS_valid`: without failure, on an accepted proof whose extracted history is a good run
+for the deployed opening's interface over `D` (`Whir.Params.openingIface D`), when `ℓ₀`'s answers
+cover the seed and the cut verifier's permutations (`Avail`) and no hash entry past `ℓ₀` answers a
+root the replay reads (`RootsAnswered`), the extractor returns a valid execution. The replay is
+the extracted run's (`replayU_cut`), the words the history's (`committedWord_eq`), and on a good
+run the opening's extractor (`Whir.Params.descentExt D`, the statement's contract) descends the
+replay's trace to a stack that is not bad, whose execution is valid
+(`Halting.candidateExecution_of_extracted`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -680,41 +683,6 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open Polynomial
 
 @[expose] public section
-
-/-! ## Level 0's stack -/
-
-/-- **The stack of a level-0 tuple**: block `u` is the `K`-limb of lane `u`'s low part. -/
-noncomputable def tupleStack {μ : ℕ} (hμ : laneBits ≤ μ) (U : (Fin laneBits → Bool) → E[X]) :
-    Column μ :=
-  stackOf hμ fun u x ↦ (lowMsg (μ - laneBits) (U ((bitsEquiv laneBits).symm u)) x).limb 0
-
-/-- A stack whose blocks are a tuple's low parts is the tuple's stack. -/
-theorem tupleStack_eq {μ : ℕ} (hμ : laneBits ≤ μ) {U : (Fin laneBits → Bool) → E[X]}
-    {q : Column μ} (h : ∀ u, lowMsg (μ - laneBits) (U u) = blockOf q (bitsEquiv laneBits u)) :
-    tupleStack hμ U = q := by
-  refine eq_of_blockOf_eq hμ fun u ↦ ?_
-  rw [tupleStack, blockOf_stackOf]
-  funext x
-  have hx := congrFun (h ((bitsEquiv laneBits).symm u)) x
-  rw [Equiv.apply_symm_apply] at hx
-  rw [hx]
-  simp [EndToEnd.blockOf, limb_ofK]
-
-/-- **The descent of a good trace ends on a good stack** at the deployed parameters: the
-descent returns a tuple of level 0, and its stack is not bad. -/
-theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : NearDecoder)
-    (Bad : Column μ → Prop) (tr : WhirTrace) (cs : List (ℕ × ℕ × Word))
-    (hg : traceGood (codesOf μ R) 0 (lvl0Pred μ Bad) tr cs) :
-    ∃ m T, descendTrace D (codesOf μ R) cs tr 0 = some ⟨m, T⟩ ∧
-      ∃ (hm : m = laneBits) (hμ : laneBits ≤ μ), ¬ Bad (tupleStack hμ (hm ▸ T)) := by
-  obtain ⟨level, rest, F⟩ := level0Facts (shapeOK_of_admissible h)
-  obtain ⟨T, hd, hT, -⟩ := descendTrace_of_traceGood D (codesOf μ R) cs
-    (fun i j h1 h2 ↦ codesOf_thr h i j h1 h2) tr 0 _ hg
-  refine ⟨_, T, hd, ?_⟩
-  simp only [lvl0Pred] at hT
-  push Not at hT
-  obtain ⟨hm, q, hq, hb⟩ := hT
-  exact ⟨hm, F.hμ, by rwa [tupleStack_eq F.hμ hq]⟩
 
 /-! ## The extractor -/
 
@@ -759,14 +727,15 @@ theorem candidateExecution_cast {prog : LeanIsaProgram} {input : PublicInput} {L
 variable {X : Type} {σs : Seeds X}
 
 /-- **The extractor returns a valid execution**: without failure, on an accepted proof whose
-extracted history is a good run, when the adversary's answers cover the seed and the cut
-verifier's permutations and no hash entry past its log answers a root the replay reads. -/
+extracted history is a good run for the deployed opening over `D`, when the adversary's answers
+cover the seed and the cut verifier's permutations and no hash entry past its log answers a root
+the replay reads. -/
 theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProgram}
     {input : PublicInput} {π : Proof} (hf : ¬ Fail σs ℓ) (hpre : ℓ₀ <+: ℓ)
     (hv : Rom.verify (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true)
-    (hG : stmtG openingIface prog input (extractedHistory (lookH ℓ) (lookF ℓ)
+    (hG : stmtG (openingIface D) prog input (extractedHistory (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π))
     (hav : ∀ seed, (leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run
@@ -815,14 +784,17 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
       hroots ⟨x.1, by rw [hRR]; exact List.mem_map_of_mem hx, y, hy⟩
     rw [Extraction.MerkleProofs.committedWordC_eq hinj hkeys, hℓ₀,
       committedWord_eq hf hr x.2.1 x.2.2]
-  rw [hcs] at hT
-  -- The descent.
+  -- The opening's extractor on the good run descends the replay's trace.
+  obtain ⟨claims, h₀, l', hsplit, ha, -, -, q, hq, -, hnb⟩ := hT
+  have hq' : descentExt D (μs prog s0) d.1.2 claims h₀ l' = some q := hq
+  rw [descentExt_of_after D ha, ← hsplit, hcs] at hq'
+  obtain ⟨T, hdesc, hT'⟩ := Option.bind_eq_some_iff.mp hq'
+  obtain ⟨hm, hμ, rfl⟩ : ∃ (hm : T.1 = laneBits) (hμ : laneBits ≤ μs prog s0),
+      tupleStack hμ (hm ▸ T.2) = q := by
+    split_ifs at hT' with hm hμ
+    exact ⟨hm, hμ, Option.some.inj hT'⟩
   have hwadm' : Whir.Admissible (μs prog s0) d.1.2 := by rw [μs, ← hlay]; exact hwadm
-  have hT' : traceGood (codesOf (μs prog s0) d.1.2) 0 (lvl0Pred (μs prog s0) (badOf prog input s0))
-      d.2 (s₁.roots.map fun x ↦
-        (x.2.1, x.2.2, Extraction.committedWordC (lookH ℓ₀) keys x.1 x.2.1 x.2.2)) := hT
-  obtain ⟨m, T, hdesc, hm, hμ, hnb⟩ := descend_good hwadm' D _ d.2 _ hT'
-  have hM : M3Holds (leanIsaInstance prog s0) input (toI prog s0 (tupleStack hμ (hm ▸ T))) :=
+  have hM : M3Holds (leanIsaInstance prog s0) input (toI prog s0 (tupleStack hμ (hm ▸ T.2))) :=
     not_not.mp hnb
   obtain ⟨t, hct, hvt⟩ := Halting.candidateExecution_of_extracted hs hM
   refine ⟨t, ?_, hvt⟩
