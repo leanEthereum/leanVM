@@ -57,3 +57,13 @@ def load():
     os.replace(tmp, CACHE)
     return out
 
+
+def pack_of():
+    """Each function's pack and the module of it that defines its `core` (`Pack/<pack>/Core*.lean`: a split body's
+    parts come first, in no order), `(pack, module)`."""
+    out = {}
+    for k, bs in BD.core_blocks().items():
+        has = [(pack, mod) for pack, mod, text in bs if re.search(r'^noncomputable def core : Core\.Fn', text, re.M)]
+        out[k] = has[0] if has else bs[0][:2]
+    return out
+

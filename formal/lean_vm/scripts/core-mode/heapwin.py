@@ -1,14 +1,14 @@
 """The kernel's heap check of a function in windows (`CoreMode/HeapCWin.lean` for a loop helper, `HeapCWinF.lean`
 otherwise): the one `decide` of `heapOkC` would run past the default heartbeats or the memory a module may take.
 
-`callc.py` and `loopcc.py` window every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
+`heapemit.py` windows every certificate whose check `fn_cost` estimates above `BUDGET` thousand heartbeats
 (`one`). The statements are cut between top-level statements, each window estimated at most `WIN` and at most `ATOMS`
 atoms; a window that is one `match` and still over `WIN` is checked by windows of its arms (`HeapCWinM.lean`).
 `heapc.py`'s pass (the check in Python, step for step) gives the state at each cut, written as data over the previous
 state (`Lits.lstate`: each trie `insL` of its new entries over the previous state's trie, the pass only adding entries;
 the lists the previous state's plus what is new; values, runs, arms and cells' bases that recur shared as `def`s). The
 windows cover a loop helper's body without its tail (`loopBody`), or a function's body before a last part that holds
-its first top-level `ret`. Per function, in `GenW/<fn>/` (`callc.py`) or `GenWL/<fn>/` (`loopcc.py`):
+its first top-level `ret`. Per function, in `GenW/<fn>/` or `GenWL/<fn>/` (a loop helper):
 
 * `Cx.lean` (parts `CxD<j>`, equations `CxH<j>` if long): `sigW` (the callees' signatures as `CFun.sigOf` reads
   them), which the context of a function with at least `SIGK` callees reads by the names' keys (`sigK`, `hsigK`,
@@ -23,8 +23,8 @@ its first top-level `ret`. Per function, in `GenW/<fn>/` (`callc.py`) or `GenWL/
   `arms<i>_<t> : armsOkW ..` (the arms' summaries `sum<i>_<t>`) and `W<i>` the join (`joinOk`) and `win<i>` by
   `winOk_of_arms`;
 * `Ok.lean`: `head_ok`, `tail_ok` (a function: `last_ok`, the statements from the last cut on) and
-  `Fn.«fn».heap_okW`, the check at the callees' signatures, by `heapOkC_of_wins` (`heapOkC_of_winsF`), which
-  `core.py`'s `heap_okC` takes.
+  `Fn.«fn».heap_okW`, the check at the callees' signatures, by `heapOkC_of_wins` (`heapOkC_of_winsF`), which the
+  function's `heap_ok` takes (`heapemit.py`, `HeapAll.heap_of_sigW`).
 """
 import sys, os, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -745,7 +745,8 @@ def emit(k, H, sts, cs, po, splits, gen):
     one = '1' if gen.get('one') else ''
     if one:
         thm = thm.replace('heapOkC', 'heapOkC1')
-    ok += (f'/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : CoreMode.heapOkC{one} Fn.«{k}».pows\n'
+    ok += (f'set_option maxRecDepth 100000 in\n/-- `{k}`: the heap check, in {n} windows. -/\ntheorem {gen["final"]} : '
+           f'CoreMode.heapOkC{one} Fn.«{k}».pows\n'
            f'    {SIGW}\n    core hcert = true :=\n'
            f'  CoreMode.{thm} (l := [{lst}]) {sub}.head_ok\n    {f"⟨{wins}trivial⟩" if n else "trivial"} rfl '
            f'{sub}.{last}\n')

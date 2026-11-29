@@ -232,7 +232,7 @@ def reinfer(c, S, hcsig):
             I.F.clear()
             I.F.update(feats)
             try:
-                return callc.infer_one(c, S, allow=lambda k, res: callcres.res_ok(k, res, S), hcsig=hcsig)
+                return callc.infer_one(c, S, allow=callcres.res_ok, hcsig=hcsig)
             except callc.No as e:
                 err = err or e
         raise err
@@ -279,14 +279,6 @@ def extend(out, why, S, verbose=False):
             out[c] = rc
     for k, r in got.items():
         out[k] = r
-    # every caller's text at the final signatures
-    for k, r in out.items():
-        if k in got or r.get('hcs') or 'text' not in r:
-            try:
-                r['text'] = callc.ldata(k, r)
-            except callc.No:
-                # a callee's copy with auxiliary declarations: named only by the emission's shared copies
-                r['text'] = None
     if verbose:
         print('heap contracts: %d of %d candidates' % (len(got), len(cands)), dict(lost.most_common()))
     return got
