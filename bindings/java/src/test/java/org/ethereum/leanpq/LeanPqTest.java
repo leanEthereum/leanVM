@@ -116,6 +116,7 @@ class LeanPqTest {
         }
         assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 100, 100));
         assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, (1L << 31) + 1));
+        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, 1L << 32));
         assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(new byte[31], 100, 200));
     }
 
