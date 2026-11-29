@@ -1,0 +1,49 @@
+/-
+  Rv64mc.Table.BusP8P6
+
+  `verify_bus_balance`'s leaves at the image (`liftProg Gen.fns`): each functional total theorem at its index with
+  the generated link, the stack `Gen.Needs` gives and its callees' total theorems, and the windowed partial contract
+  from it by `ofT`. Left as hypotheses: the allocator's two facts (`NEXT`'s data reference and the heap's end),
+  environment facts.
+
+  ## Main results
+
+  * `columnClaimF`, `columnClaimW`
+-/
+
+import Rv64mc.Table.RuntimeT
+import Rv64mc.Table.CopyUseT
+import Rv64mc.Proof.Bus.ColumnClaimW
+import Rv64mc.Gen.Link.Verifier.Bus
+
+namespace Rv64mc.Table.BusP8P6
+
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Bus
+
+variable (env : Env) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+  (hend : env.heapEnd = 0x78000000#64)
+include hnext hend
+
+/-- `verify_bus_balance::{closure#0}` (function 155) builds the column claim. -/
+theorem columnClaimF :
+    ColumnClaimW.FnT env (liftProg fns) Idx.Verifier.Bus.VerifyBusBalance.Closure0
+      Needs.Verifier.Bus.VerifyBusBalance.Closure0 :=
+  ColumnClaimW.total env _ _ Verifier.Bus.VerifyBusBalance.Closure0.link
+    Verifier.Bus.VerifyBusBalance.Closure0.tmpl_eq Verifier.Bus.VerifyBusBalance.Closure0.wf (by decide) (by decide)
+    (by decide) (RuntimeT.alloc env hnext hend) (CopyUseT.memcpy env) (RuntimeT.handleError env)
+
+/-- `verify_bus_balance::{closure#0}`'s windowed partial contract. -/
+theorem columnClaimW :
+    ColumnClaimW.specW env (liftProg fns) Idx.Verifier.Bus.VerifyBusBalance.Closure0
+      Needs.Verifier.Bus.VerifyBusBalance.Closure0 :=
+  ColumnClaimW.ofT (columnClaimF env hnext hend)
+
+end Rv64mc.Table.BusP8P6
+
+/-- info: 'Rv64mc.Table.BusP8P6.columnClaimF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BusP8P6.columnClaimF
+
+/-- info: 'Rv64mc.Table.BusP8P6.columnClaimW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BusP8P6.columnClaimW

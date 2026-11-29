@@ -139,7 +139,7 @@ Family totals are `class count/instructions`.
 | 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | - | - |
-| 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | D | - | - |
+| 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | A | Table/BusP8P6 `columnClaimW` (windowed; `ColumnClaimAt` of the claim) | env |
 | 158 | `verifier::bus::verify_bus_balance::{closure#2} @verifier` | 145 | D | - | - |
 
 ### Verifier.Bytecode (A 1/287, C 3/349, D 3/421)
