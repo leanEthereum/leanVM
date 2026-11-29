@@ -1,7 +1,7 @@
 /-
   LeanVM.Dsl.Guest
 
-  Guest functions ported to the embedded language: `selector_run_nibbles`, `is_child`,
+  Guest functions ported to the embedded language: `is_child`,
   `eq_prefix_chain` and its `eq_prefix_run` family, `da_column_offsets`, each as the zkDSL compiles
   it today, and the improved forms the embedding allows.
 -/
@@ -24,7 +24,6 @@ entered unconditionally with a constant exit.
 namespace LeanVM.Dsl.Guest
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
-open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
@@ -39,64 +38,6 @@ def EQ_CHAIN_ARMS : Nat := LeanVM.Guest.Program.EQ_CHAIN_ARMS
 def daVhatColumn (i : Nat) : E :=
   let c := LeanVM.Guest.Program.DA_VHAT_COLUMN.getD i (0, 0)
   word c.1 c.2
-
-/-! ## `selector_run_nibbles` -/
-
-/-- The factor `1 + b·(g^(2^t) + 1)` of a bit `b` of weight `2^t`: `g^(2^t)` at `b = 1`, else `1`. -/
-def bitFactor (b : Var .bit) (t : Nat) : B Word := do
-  let one ← B.const 1
-  let c ← B.const (gen ^ 2 ^ t + 1)
-  let m ← B.mul b c
-  B.add one m
-
-/-- The product of the factors of `bs` from weight `2^t` on, times `acc`. -/
-def bitsProdFrom (acc : Word) : List (Var .bit) → Nat → B Word
-  | [], _ => pure acc
-  | b :: bs, t => do
-      let f ← bitFactor b t
-      let acc' ← B.mul acc f
-      bitsProdFrom acc' bs (t + 1)
-
-/-- `g` to the integer of the bits `bs`, low first (`g_power_of_word`'s product). -/
-def gpowOfBits : List (Var .bit) → B Word
-  | [] => B.const 1
-  | b :: bs => do
-      let f ← bitFactor b 0
-      bitsProdFrom f bs 1
-
-/-- `selector_run_nibbles(len_g)`:
-
-```
-nb = StackBuf(6)
-hint_decompose_bits_exponent(nb, len_g, 6)
-for k in unroll(0, 6):
-    b = nb[k]
-    nb[k] = b * b
-r_g = (1 + nb[0] * (1 + GEN)) * (1 + nb[1] * (1 + GEN ** 2))
-q_g = GEN ** 0
-for k in unroll(2, 6):
-    q_g *= 1 + nb[k] * (1 + GEN ** (2 ** (k - 2)))
-q4 = q_g ** 4
-assert q4 * r_g == len_g
-return q_g
-```
--/
-def selectorRunNibbles : GFn where
-  name := "selector_run_nibbles"
-  arity := 1
-  rets := 1
-  body ps := do
-    let len : Word := ⟨ps.head!⟩
-    let nb ← B.hintBitsExp len 6
-    nb.forM fun h => B.assertBit h >>= fun _ => pure ()
-    let bs : List (Var .bit) := nb.map fun h => ⟨h.v⟩
-    let r ← gpowOfBits (bs.take 2)
-    let q ← gpowOfBits (bs.drop 2)
-    let q2 ← B.mul q q
-    let q4 ← B.mul q2 q2
-    let t ← B.mul q4 r
-    B.assertEq t len
-    return [.v q.v]
 
 /-! ## `is_child`, an `@inline` function -/
 

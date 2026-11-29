@@ -19,7 +19,7 @@ The words certificates (`Count.Words`) give, at the deployed frame sizes: the co
 `keccak_plain_rounds__L6_L0` (`plainName 0`) at most `201`, `keccak_plain_rounds__L4_L1`
 (`plainName 1`) at most `145`; the layers' eight-round loops `374` per iteration and
 remainder loops `77`, and their frames (`LayerCPlacedBW`). So `verify_keccak`'s callees are complete
-within `D.kidsB B2C.fs 17 374 77 201 145` (`kids_completeB_fs`), whose sum is at most
+within `D.kidsB Deployed.fs 17 374 77 201 145` (`kids_completeB_fs`), whose sum is at most
 `3 * ((τ - 4) * 17) + 51 + 547 + 12 * (2242 + (y + 171) + (374 + y / 8 * 374) + (77 + y % 8 * 77) + 60)`
 (`y = τ - 3`), at most `52659` words for `τ ≤ 28` (`kidsB_fs_le`).
 -/
@@ -47,7 +47,7 @@ theorem copyLoop_totalLeOn_fs : ∀ name ∈ [name% «verify_keccak_loop0», nam
   · exact loop_totalLeOn_at (j := idx% «verify_keccak_loop2») (by decide +kernel)
       (by decide +kernel) (by decide +kernel)
 
-/-- **`keccak_plain_rounds__L6_L0`'s words at `B2C.fs`**: at most `201`. -/
+/-- **`keccak_plain_rounds__L6_L0`'s words at `Deployed.fs`**: at most `201`. -/
 theorem plain0_totalLe_fs :
     TotalLe coreProgram LeanVM.Guest.Deployed.fs (plainName 0) fun _ ↦ 201 := by
   have h1 := wSB_totalLe (j := idx% «keccak_plain_rounds__L6_L0») (f :=
@@ -57,7 +57,7 @@ theorem plain0_totalLe_fs :
   exact fun rd t args rets hn hv hb ↦ (h1 rd t args rets hn hv hb).trans
     (show wSBJ (idx% «keccak_plain_rounds__L6_L0») ≤ 201 by decide +kernel)
 
-/-- **`keccak_plain_rounds__L4_L1`'s words at `B2C.fs`**: at most `145`. -/
+/-- **`keccak_plain_rounds__L4_L1`'s words at `Deployed.fs`**: at most `145`. -/
 theorem plain1_totalLe_fs :
     TotalLe coreProgram LeanVM.Guest.Deployed.fs (plainName 1) fun _ ↦ 145 := by
   have h1 := wSB_totalLe (j := idx% «keccak_plain_rounds__L4_L1») (f :=
@@ -71,29 +71,29 @@ namespace VkData
 
 variable {D : VkData} {cert : String → V → ℕ}
 
-/-- **`verify_keccak`'s calls, complete where it places them, within their words at `B2C.fs`.** -/
+/-- **`verify_keccak`'s calls, complete where it places them, within their words at `Deployed.fs`.** -/
 theorem kids_completeB_fs (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE zvE slE tbE stE : ℕ) :
-    KidsGB LeanVM.Guest.B2C.fs cert κ (D.kids LeanVM.Guest.B2C.fs B curE chiE olE zvE slE tbE stE)
-      (D.kidsB LeanVM.Guest.B2C.fs 17 374 77 201 145) :=
+    KidsGB LeanVM.Guest.Deployed.fs cert κ (D.kids LeanVM.Guest.Deployed.fs B curE chiE olE zvE slE tbE stE)
+      (D.kidsB LeanVM.Guest.Deployed.fs 17 374 77 201 145) :=
   kids_completeB h hκ B curE chiE olE zvE slE tbE stE copyLoop_totalLeOn_fs
     (fun _ hf ↦ packLoop_totalLeOn_fs hf) (fun _ hf ↦ remLoop_totalLeOn_fs hf)
-    plain0_totalLe_fs plain1_totalLe_fs B2C.fs_tailKey_le
+    plain0_totalLe_fs plain1_totalLe_fs Deployed.fs_tailKey_le
 
 /-- **The callees' words at `Deployed.fs`, in numbers**: the copy loops `(τ - 4) * 17 + 17` each, the
 openings' rounds `201 + 145 + 201`, each layer (`y = τ - 3`) at most
 `2242 + (y + 171) + (374 + y / 8 * 374) + (77 + y % 8 * 77) + 60`; at most `52659` for `τ ≤ 28`. -/
 theorem kidsB_fs_le (h : D.Ok) :
-    (D.kidsB LeanVM.Guest.B2C.fs 17 374 77 201 145).sum ≤
+    (D.kidsB LeanVM.Guest.Deployed.fs 17 374 77 201 145).sum ≤
       3 * ((D.τ - 4) * 17) + 51 + 547 + 12 * (2242 + (D.τ - 3 + 171) + (374 + (D.τ - 3) / 8 * 374) +
         (77 + (D.τ - 3) % 8 * 77) + 60) ∧
-    (D.kidsB LeanVM.Guest.B2C.fs 17 374 77 201 145).sum ≤ 52659 := by
+    (D.kidsB LeanVM.Guest.Deployed.fs 17 374 77 201 145).sum ≤ 52659 := by
   have hτ := h.2.1
   have hτ1 := h.1
   have hL : ((List.range 12).map (fun s ↦ layerWords LeanVM.Guest.Deployed.fs (firstOf s)
       (D.layer s).y 374 77)).sum ≤
       12 * (2242 + (D.τ - 3 + 171) + (374 + (D.τ - 3) / 8 * 374) + (77 + (D.τ - 3) % 8 * 77) + 60) := by
     have := List.sum_le_length_nsmul ((List.range 12).map (fun s ↦ layerWords
-      LeanVM.Guest.B2C.fs (firstOf s) (D.layer s).y 374 77))
+      LeanVM.Guest.Deployed.fs (firstOf s) (D.layer s).y 374 77))
       (2242 + (D.τ - 3 + 171) + (374 + (D.τ - 3) / 8 * 374) + (77 + (D.τ - 3) % 8 * 77) + 60)
       (fun x hx ↦ ?_)
     · simpa using this
@@ -102,9 +102,9 @@ theorem kidsB_fs_le (h : D.Ok) :
     rw [D.layer_y h (by omega)]
     exact (layerWords_fs_le_y (first := firstOf s) (by unfold firstOf; split <;> omega) _).trans
       (Nat.le_add_right _ _)
-  have hF : LeanVM.Guest.B2C.fs name% «verify_keccak_loop0» + LeanVM.Guest.B2C.fs
+  have hF : LeanVM.Guest.Deployed.fs name% «verify_keccak_loop0» + LeanVM.Guest.Deployed.fs
       name% «verify_keccak_loop1» +
-      LeanVM.Guest.B2C.fs name% «verify_keccak_loop2» ≤ 51 := by
+      LeanVM.Guest.Deployed.fs name% «verify_keccak_loop2» ≤ 51 := by
     rw [fs_idx (j := idx% «verify_keccak_loop0») (f := name% «verify_keccak_loop0»)
         (by decide +kernel),
       fs_idx (j := idx% «verify_keccak_loop1») (f := name% «verify_keccak_loop1»)
