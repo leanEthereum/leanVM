@@ -99,8 +99,8 @@ def ImmIs (X : Emit.Ctx) (w : E) : Imm → Prop
 /-- **What an emitted instruction says of the memory once the run passed it at pc `pc`**, on its
 cells (a `JUMP`'s: that its three words are in `K`). -/
 def ESem (E : Env) (pc : ℕ) : EInstr → Prop
-  | .xor a b c => wd E.L E.fp c = wd E.L E.fp a + wd E.L E.fp b
-  | .mul a b c => wd E.L E.fp c = wd E.L E.fp a * wd E.L E.fp b
+  | .xor a b c => Guest.Holds E.L pc E.fp (.xor a b c)
+  | .mul a b c => Guest.Holds E.L pc E.fp (.mul a b c)
   | .set o k => ∃ w, E.L.read (E.fp * addressOfIndex o) = some w ∧ ImmIs E.X w k
   | .deref o1 o2 o3 m => Guest.Holds E.L pc E.fp (.deref o1 o2 o3 m)
   | .slot x first d => Guest.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
@@ -335,6 +335,12 @@ theorem Grows.congr {st a b : Emit.St} (h : Grows st a) (h1 : b.out = a.out) (h2
     (h3 : b.tbl = a.tbl) : Grows st b := by
   obtain ⟨new, o, p, t, q⟩ := h
   exact ⟨new, h1.trans o, h2.trans p, t, h3.trans q⟩
+
+/-- A state with the output, offset and obligations of `a` grows as `a` does. -/
+theorem Grows.congr_left {a b fin : Emit.St} (h : Grows b fin) (h1 : b.out = a.out) (h2 : b.pc = a.pc)
+    (h3 : b.tbl = a.tbl) : Grows a fin := by
+  obtain ⟨new, o, p, t, q⟩ := h
+  exact ⟨new, by rw [o, h1], by rw [p, h2], t, by rw [q, h3]⟩
 
 theorem grows_emitFa (X : Emit.Ctx) (src k p : ℕ) (st : Emit.St) : Grows st (emitFa X src k p st) := by
   unfold emitFa

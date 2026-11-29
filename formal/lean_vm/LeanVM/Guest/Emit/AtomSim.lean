@@ -96,15 +96,24 @@ theorem instrOk_esem {E : Env} (hp : E.X.pows.Ok) {pc : ℕ} {ins : OffsetInstru
     cases e with
     | xor x y z =>
       obtain ⟨vA, vB, hA, hB, hC⟩ := hh
-      exact perm3_sound h hA hB hC
+      simp only [instrOk, perm3, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+      rcases h with ((((⟨⟨rfl, rfl⟩, rfl⟩ | ⟨⟨rfl, rfl⟩, rfl⟩) | ⟨⟨rfl, rfl⟩, rfl⟩) |
+        ⟨⟨rfl, rfl⟩, rfl⟩) | ⟨⟨rfl, rfl⟩, rfl⟩) | ⟨⟨rfl, rfl⟩, rfl⟩
+      · exact ⟨vA, vB, hA, hB, hC⟩
+      · exact ⟨vB, vA, hB, hA, by rw [add_comm]; exact hC⟩
+      · exact ⟨vA, vA + vB, hA, hC, by rw [char2]; exact hB⟩
+      · exact ⟨vB, vA + vB, hB, hC, by rw [add_comm vA vB, char2]; exact hA⟩
+      · exact ⟨vA + vB, vA, hC, hA, by rw [add_comm (vA + vB) vA, char2]; exact hB⟩
+      · exact ⟨vA + vB, vB, hC, hB, by rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]; exact hA⟩
     | _ => simp [instrOk] at h
   | mul a b c =>
     cases e with
     | mul x y z =>
       simp only [instrOk, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at h
       obtain ⟨rfl, (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)⟩ := h
-      · exact wd_mul (pc := pc) hh
-      · exact (wd_mul (pc := pc) hh).trans (mul_comm _ _)
+      · exact hh
+      · obtain ⟨vA, vB, hA, hB, hC⟩ := hh
+        exact ⟨vB, vA, hB, hA, (mul_comm vA vB) ▸ hC⟩
     | _ => simp [instrOk] at h
   | set o k0 k1 =>
     cases e with
@@ -346,6 +355,145 @@ theorem sim_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st
   rw [put_pc, put_out, hs.pc]
   rfl
 
+theorem Sim.keeps {E : Env} {st st' : Emit.St} {k : ℕ} (h : Sim E st k) (hk : Keeps st st')
+    (hsc : st'.sc = st.sc) : Sim E st' k := by
+  refine ⟨h.le, ?_, hsc ▸ h.scope, by rw [hk.2.1, hk.1]; exact h.pc⟩
+  have hr := h.run
+  unfold RunAt at hr ⊢
+  rw [hk.2.2.2, hk.2.1]
+  exact hr
+
+theorem Sim.withSc {E : Env} {st : Emit.St} {k : ℕ} (h : Sim E st k) {sc : Scope} (hsc : ScopeHolds E sc) :
+    Sim E { st with sc := sc } k :=
+  ⟨h.le, h.run, hsc, h.pc⟩
+
+/-! ## The plumbing -/
+
+theorem cellIs_selfFp {E : Env} {pc pc' q o : ℕ} (h1 : ESem E pc (.deref q 0 0 .fp)) (h2 : ESem E pc' (.deref q 0 o .cell)) :
+    CellIs E.L E.fp o (.fpg 0) := by
+  obtain ⟨p, v3, hp, -, -, hs⟩ := h1
+  obtain ⟨p', v3', hp', -, h3', hs'⟩ := h2
+  obtain rfl : p = p' := Option.some.inj (hp.symm.trans hp')
+  rw [hs] at hs'
+  obtain rfl := Option.some.inj hs'
+  show _ = some (Sym.val _ _)
+  rw [h3', Sym.val, gpow_zero', mul_one]
+  rfl
+
+theorem fpg_mul_gp (fp : K) (e1 e2 : ℕ) :
+    ofK (fp * addressOfIndex e1) * ofK (addressOfIndex e2) = ofK (fp * addressOfIndex (e1 + e2)) := by
+  rw [← ofK_mul, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
+
+/-- A `MUL` of a frame address cell by a power of `g`: a frame address. -/
+theorem cellIs_mulFpg {E : Env} {pc a b c e1 e2 : ℕ} (h : ESem E pc (.mul a b c)) (ha : CellIs E.L E.fp a (.fpg e1))
+    (hb : CellIs E.L E.fp b (.gp e2)) : CellIs E.L E.fp c (.fpg (e1 + e2)) := by
+  obtain ⟨vA, vB, hA, hB, hC⟩ := h
+  have e1' := Option.some.inj (hA.symm.trans ha)
+  have e2' := Option.some.inj (hB.symm.trans hb)
+  show _ = some (Sym.val _ _)
+  rw [hC, e1', e2', Sym.val, Sym.val, Sym.val, fpg_mul_gp]
+
+/-- `emitFa`'s test. -/
+noncomputable def faCond (X : Emit.Ctx) (st : Emit.St) (src k base e : ℕ) : Bool :=
+  (Nat.beq src base && holdsGp X st.sc k e) ||
+    (match getF st.sc.fa src with
+      | some (b', e', w) => w && Nat.beq b' base && Nat.blt e' e && holdsGp X st.sc k (Nat.sub e e')
+      | none => false)
+
+theorem emitFa_some {X : Emit.Ctx} {src k p : ℕ} {st : Emit.St} {base e : ℕ} {w : Bool}
+    (h : getF st.sc.fa p = some (base, e, w)) :
+    emitFa X src k p st = (fun st2 : Emit.St ↦ { st2 with sc := { st2.sc with fa := setF (base, e, true) indexDepth st2.sc.fa p } })
+      (setAvail p (.mul src k p) (put (.mul src k p) (need (faCond X st src k base e) 19 st))) := by
+  unfold emitFa
+  rw [h]
+  rfl
+
+theorem emitFa_none {X : Emit.Ctx} {src k p : ℕ} {st : Emit.St} (h : getF st.sc.fa p = none) :
+    emitFa X src k p st = push (.fail 19) st := by
+  unfold emitFa
+  rw [h]
+
+/-- **One piece of plumbing**: the run passes it, the scope holding after. -/
+theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : ℕ} (hs : Sim E st k)
+    (hc : st.chain = []) (hag : Agrees E fin) (hg : Grows (plumb1 E.X p st) fin) :
+    ∃ k' ≤ k, Sim E (plumb1 E.X p st) k' ∧ (plumb1 E.X p st).chain = [] := by
+  cases p with
+  | const c k0 k1 =>
+    have hg' := (keeps_setAvail c _ _).grows.trans hg
+    obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
+    exact ⟨k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), by
+      show (put _ st).chain = []; rw [put_chain, hc]⟩
+  | gp c e =>
+    have hg' := (keeps_setAvail c _ _).grows.trans hg
+    obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
+    exact ⟨k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), by
+      show (put _ st).chain = []; rw [put_chain, hc]⟩
+  | selfFp q o =>
+    have hs0 := hs.keeps (keeps_freshW q st) (keeps_sc_freshW q st)
+    have hc0 : (freshW q st).chain = [] := by rw [(keeps_freshW q st).2.2.2, hc]
+    have hgB : Grows (put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st))) fin :=
+      hg.congr_left rfl rfl rfl
+    have hgA := (grows_put _ _).trans hgB
+    obtain ⟨k1, rfl, he1, hs1⟩ := sim_put hE rfl hag hgA hs0 hc0
+    have hc1 : (put (.deref q 0 0 .fp) (freshW q st)).chain = [] := by rw [put_chain, hc0]
+    obtain ⟨k2, rfl, he2, hs2⟩ := sim_put hE rfl hag hgB hs1 hc1
+    have hc2 : (put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st))).chain = [] := by
+      rw [put_chain, hc1]
+    refine ⟨k2, by omega, ?_, hc2⟩
+    have ho := cellIs_selfFp he1 he2
+    exact hs2.withSc ⟨fun _ ↦ ho, hs2.scope.avail, hs2.scope.loads, hs2.scope.fa⟩
+  | fa src kc p =>
+    have hp1 : plumb1 E.X (.fa src kc p) st = emitFa E.X src kc p st := rfl
+    rw [hp1] at hg ⊢
+    cases hfa : getF st.sc.fa p with
+    | none =>
+      rw [emitFa_none hfa] at hg
+      exact absurd (by obtain ⟨new, ho, -⟩ := hg; rw [ho]; simp [push]) (hag.no_fail 19)
+    | some v =>
+      obtain ⟨base, e, w⟩ := v
+      rw [emitFa_some hfa] at hg ⊢
+      have hgS : Grows (setAvail p (.mul src kc p) (put (.mul src kc p) (need (faCond E.X st src kc base e) 19 st)))
+          fin := hg.congr_left rfl rfl rfl
+      have hgP := (keeps_setAvail p (.mul src kc p) _).grows.trans hgS
+      have hbt : faCond E.X st src kc base e = true := need_true hag ((grows_put _ _).trans hgP)
+      have hb := hbt
+      rw [hbt] at hgP hgS ⊢
+      have hs0 : Sim E (need true 19 st) k := hs
+      obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hgP hs0 hc
+      have hbase := (hs.scope.fa p base e w hfa).1
+      have hp : CellIs E.L E.fp p (.fpg e) := by
+        simp only [faCond, Bool.or_eq_true, Bool.and_eq_true, Nat.beq_eq] at hb
+        rcases hb with ⟨rfl, hk⟩ | hb
+        · have := cellIs_mulFpg he hbase (hs.scope.holdsGp hE hk)
+          rwa [Nat.zero_add] at this
+        · split at hb
+          · rename_i b' e' w' hsrc
+            simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at hb
+            obtain ⟨⟨⟨rfl, rfl⟩, hlt⟩, hk⟩ := hb
+            have := cellIs_mulFpg he ((hs.scope.fa src b' e' true hsrc).2 rfl) (hs.scope.holdsGp hE hk)
+            rwa [Nat.sub_eq, Nat.add_sub_cancel' (Nat.le_of_lt hlt)] at this
+          · exact absurd hb (by simp)
+      refine ⟨k', by omega, ?_, by show (put _ (need true 19 st)).chain = []; rw [put_chain]; exact hc⟩
+      have hsc := hs'.scope.file (c := p) ⟨_, he⟩
+      refine hs'.withSc ⟨hsc.fp, hsc.avail, hsc.loads, fun p' b2 e2 w2 h2 ↦ ?_⟩
+      have h2' : getF (setF (base, e, true) indexDepth (put (.mul src kc p) (need true 19 st)).sc.fa p) p' =
+          some (b2, e2, w2) := h2
+      rcases getF_setF_cases h2' with ⟨rfl, he2⟩ | h2
+      · cases he2
+        exact ⟨hbase, fun _ ↦ hp⟩
+      · exact hs'.scope.fa p' b2 e2 w2 h2
+
+/-- **The plumbing**: the run passes it, the scope holding after. -/
+theorem sim_plumbs {E : Env} (hE : EnvOk E) : ∀ (ps : List Plumb) {st fin : Emit.St} {k : ℕ}, Sim E st k →
+    st.chain = [] → Agrees E fin → Grows (plumbs E.X ps st) fin →
+    ∃ k' ≤ k, Sim E (plumbs E.X ps st) k' ∧ (plumbs E.X ps st).chain = []
+  | [], _, _, k, hs, hc, _, _ => ⟨k, le_rfl, hs, hc⟩
+  | p :: ps, st, fin, k, hs, hc, hag, hg => by
+    have hg1 : Grows (plumb1 E.X p st) fin := (grows_plumbs E.X ps _).trans hg
+    obtain ⟨k1, hk1, hs1, hc1⟩ := sim_plumb1 hE p hs hc hag hg1
+    obtain ⟨k2, hk2, hs2, hc2⟩ := sim_plumbs hE ps hs1 hc1 hag hg
+    exact ⟨k2, by omega, hs2, hc2⟩
+
 /-! ## The atoms' relations from their instructions' -/
 
 section Atoms
@@ -367,19 +515,20 @@ theorem perm3_wd {x y z p q r : ℕ} (h : perm3 x y z p q r = true)
 
 theorem holds_add {d a b : Core.V} {x y z : ℕ} (hp : perm3 x y z (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d) = true)
     (h : ESem E pc (.xor x y z)) : (Core.Atom.add d a b).Holds E.L.read E.σ :=
-  perm3_wd hp h
+  perm3_wd hp (wd_xor (pc := pc) h)
 
 theorem holds_mul {d a b : Core.V} {x y : ℕ}
     (hp : (x = cellOf E.loc a ∧ y = cellOf E.loc b) ∨ (x = cellOf E.loc b ∧ y = cellOf E.loc a))
     (h : ESem E pc (.mul x y (cellOf E.loc d))) : (Core.Atom.mul d a b).Holds E.L.read E.σ := by
+  have h' := wd_mul (pc := pc) h
   rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact h
-  · exact h.trans (mul_comm _ _)
+  · exact h'
+  · exact h'.trans (mul_comm _ _)
 
 /-- `fp[d] = fp[s] · fp[one]` with `fp[one] = 1`: one word. -/
 theorem wd_copy {s one d : ℕ} (h1 : CellIs E.L E.fp one (.gp 0)) (h : ESem E pc (.mul s one d)) :
     wd E.L E.fp d = wd E.L E.fp s := by
-  have e : wd E.L E.fp d = wd E.L E.fp s * wd E.L E.fp one := h
+  have e := wd_mul (pc := pc) h
   rw [e, wd_one h1, mul_one]
 
 theorem holds_copy {d s : Core.V} {one : ℕ} (h1 : CellIs E.L E.fp one (.gp 0))
@@ -405,7 +554,7 @@ theorem holds_assertEq {a b : Core.V} {x z one : ℕ} (h1 : CellIs E.L E.fp one 
 theorem holds_assertEq_xor {a b : Core.V} {x y z : ℕ} (h0 : CellIs E.L E.fp z .zero)
     (hxy : (x = cellOf E.loc a ∧ y = cellOf E.loc b) ∨ (x = cellOf E.loc b ∧ y = cellOf E.loc a))
     (h : ESem E pc (.xor x y z)) : (Core.Atom.assertEq a b).Holds E.L.read E.σ := by
-  have e : wd E.L E.fp z = wd E.L E.fp x + wd E.L E.fp y := h
+  have e := wd_xor (pc := pc) h
   rw [wd_zero h0] at e
   show wd E.L E.fp _ + wd E.L E.fp _ = 0
   rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -503,6 +652,48 @@ theorem Env.σ_eq_valG {E : Env} {C : Cert} (hloc : E.loc = locTrieFrom C.locs 0
   funext v
   show wd E.L E.fp (cellOf E.loc v) = wd E.L E.fp (C.locs.getD v.idx 0)
   rw [hloc, cellOf_locTrie h]
+
+/-! ## The final state agrees -/
+
+/-- **`lockstep` pairs every emitted instruction with the code's at its offset.** -/
+theorem lockstep_spec {X : Emit.Ctx} : ∀ {code : List OffsetInstruction} {es : List EInstr},
+    lockstep X code es = true → ∀ (i : ℕ) (e : EInstr), es[i]? = some e →
+      ∃ ins : OffsetInstruction, code[i]? = some ins ∧ instrOk X ins e = true
+  | [], [], _, _, _, he => by simp at he
+  | [], _ :: _, h, _, _, _ => by simp [lockstep] at h
+  | _ :: _, [], h, _, _, _ => by simp [lockstep] at h
+  | c :: cs, e :: es, h, i, e', he => by
+    simp only [lockstep, Bool.and_eq_true] at h
+    cases i with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at he
+      subst he
+      exact ⟨c, rfl, h.1⟩
+    | succ i =>
+      simp only [List.getElem?_cons_succ] at he ⊢
+      exact lockstep_spec h.2 i e' he
+
+/-- **The emitter's final state agrees with the code**: its output is the code (`emitOk`), and its
+jump-table obligations hold where the program's table is in memory (`tablesOk`). -/
+theorem agrees_run {E : Env} {cf : Core.Fn} {A : Choices} {jt : Trie ℕ}
+    (hok : emitOk E.X cf A E.code = true) (ht : tablesOk E.X jt cf A = true)
+    (hjt : ∀ s t, jt.get s = some t → E.L.read (addressOfIndex s) = some (ofK (addressOfIndex t))) :
+    Agrees E (Emit.run E.X cf A) := by
+  refine ⟨fun i e he ↦ lockstep_spec hok i e he, fun p hp ↦ ?_⟩
+  have := List.all_eq_true.mp ht p hp
+  split at this
+  · rename_i pc hpc
+    refine ⟨pc, hpc, hjt _ _ ?_⟩
+    rw [← getF_eq]
+    exact beq_iff_eq.mp this
+  · exact absurd this Bool.false_ne_true
+
+/-- The emitter's run is the walk's block run of the body from its initial state. -/
+theorem run_eq_B {E : Env} {cf : Core.Fn} {A : Choices} (hloc : E.loc = locTrieFrom A.locs 0 .nil)
+    (hfs : E.fs = A.fs) (hnp : E.np = cf.params.length) :
+    Emit.run E.X cf A = E.B cf.body (init cf.params.length E.X.main A.fp0 A.sites) := by
+  rw [Env.B, hloc, hfs, hnp]
+  rfl
 
 end
 
