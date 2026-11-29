@@ -296,6 +296,38 @@ theorem two_le_fs (f : String) : 2 ≤ fs f := by
   · omega
   · exact le_rfl
 
+/-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
+fast, its characters slowly). -/
+theorem coreProgram_names_short : coreProgram.all (fun g ↦ Nat.blt g.name.utf8ByteSize 256) = true := by
+  decide +kernel
+
+theorem tailKey_size (f : String) : (tailKey f).utf8ByteSize = 256 + f.utf8ByteSize := by
+  unfold tailKey
+  rw [String.utf8ByteSize_append,
+    show (String.ofList (List.replicate 256 '#')).utf8ByteSize = 256 by decide +kernel]
+
+/-- No function is named a tail key. -/
+theorem indexOf_tailKey (f : String) : coreProgram.indexOf? (tailKey f) = none := by
+  unfold Program.indexOf?
+  rw [List.findIdx?_eq_none_iff]
+  intro g hg
+  have hs := List.all_eq_true.mp coreProgram_names_short g hg
+  rw [Nat.blt_eq] at hs
+  apply beq_false_of_ne
+  intro h
+  rw [h, tailKey_size] at hs
+  omega
+
+/-- A skipped call's phantom frame (`fs (tailKey f)`) is the header: no function is named a tail key. -/
+theorem fs_tailKey (f : String) : fs (tailKey f) = 2 := by
+  unfold fs
+  rw [indexOf_tailKey]
+
+/-- **A skipped call's phantom frame is within its function's frame.** -/
+theorem fs_tailKey_le (f : String) : fs (tailKey f) ≤ fs f := by
+  rw [fs_tailKey]
+  exact two_le_fs f
+
 theorem main_idx : idxOf "main" = some 1 := by decide +kernel
 
 theorem fs_main : fs "main" = mainFrame := by decide +kernel

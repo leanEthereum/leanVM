@@ -15,9 +15,9 @@ public import LeanVM.Guest.WalkWindows
 A function's precondition names tuples of its frame cells in relations by tag:
 
 * `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
-* `1` (`Check.tagNe`): the two words differ, the checker's own (a loop's `x ≠ N`);
+* `1`: the two words differ (a loop's `x ≠ N`);
 * `oqTag kind odd pd = walkTag kind odd pd 0`: the windows `opening_queries`' inline walk
-  dispatches on, at path depth `pd` (`lean_ethereum.py`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
+  dispatches on, at path depth `pd` (`LeanVM/Guest/Program/`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
   deeper loop), `1` `WinWalk2P` on `[t, x, N]` (a level-0 loop), `2` `WinWalkP` from `1` on
   `[t, N]` (a deeper specialization's window pointers and iteration count), `3` `OqStartP` for
   `odd` on `[t, N, odd_g]` (a level-0 specialization, which assumes both `odd`'s);
@@ -31,7 +31,7 @@ A function's precondition names tuples of its frame cells in relations by tag:
   `open_stacked` assumes at the rate's arm of its dispatch (below `2^26`).
 
 `walkSem t` is the relation of a walk tag `2 ≤ t < 2^21`, decoded by `walkKind`, `walkOdd`, `walkD`
-(`walkCd` too for `lqSem`). The certificates' generator (`cli/GuestCert.lean`) writes the tags.
+(`walkCd` too for `lqSem`).
 -/
 
 namespace LeanVM.Guest

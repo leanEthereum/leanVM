@@ -109,13 +109,13 @@ def deployed_parts(W):
              head=(1, 'The children\'s claim lists\' last digests\' words over the name lists of `B1.Main.ccC`.',
                    'public import LeanVM.Guest.Budget.DeployedBudget\n'),
              items=['/-- The children\'s claim lists\' last digests\' frames. -/\n'
-                    'theorem ccl_sum : nameSum (fun g => B2C.fs g) B1.Digest.cclNames %d = %d := by decide +kernel\n'
+                    'theorem ccl_sum : nameSum (fun g => Deployed.fs g) B1.Digest.cclNames %d = %d := by decide +kernel\n'
                     % (group, W.v('ccl')),
                     '/-- The gap walk\'s last digests\' frames. -/\n'
-                    'theorem ccm_sum : nameSum (fun g => B2C.fs g) B1.Digest.mlNames %d = %d := by decide +kernel\n'
+                    'theorem ccm_sum : nameSum (fun g => Deployed.fs g) B1.Digest.mlNames %d = %d := by decide +kernel\n'
                     % (group, W.v('ccm'))]),
         dict(mod='DeployedC', key=1, items=[W.thm(
-            'ccC_eq', 'ccC B2C.fs wSB', W.v('ccC'), 'ccC', ['ccl_sum', 'ccm_sum'],
+            'ccC_eq', 'ccC Deployed.fs wSB', W.v('ccC'), 'ccC', ['ccl_sum', 'ccm_sum'],
             fs=[L('child_claim_list_digest'), L('child_claim_list_any'), L('child_claim_list_mono')] + walk_loops(),
             sb=['list_split'])])]
 
