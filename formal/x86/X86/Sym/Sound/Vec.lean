@@ -476,6 +476,21 @@ result describes, at the pc it says. -/
     (op.interp p m (fun m' => .done ⟨m', p.upper⟩)).All
       (fun st => Match env S' st.data ∧ PcOk env x p.upper st)
 
+/-- The low bits of a vector, flat. -/
+theorem eval_mkVLow (w : AvxWidth) (v : VSym) : (mkVLow w v).eval env = vext w (vlow w (v.eval env)) := by
+  unfold mkVLow
+  split
+  all_goals first
+    | rfl
+    | (rename_i a b c d
+       apply BitVec.eq_of_toNat_eq
+       have ha := (a.eval env).isLt
+       have hb := (b.eval env).isLt
+       have hc := (c.eval env).isLt
+       have hd := (d.eval env).isLt
+       simp only [vext, BitVec.toNat_setWidth, toNat_vlow, toNat_lanes4, Sym.eval, BitVec.toNat_ofNat, AvxWidth.bits]
+       omega)
+
 /-- A move. -/
 theorem vmov_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SState} {x : Exit}
     {m : MachineData} (p : Std.Rco Int64) (hwf : env.WF) (hm : Match env S m)
@@ -485,7 +500,7 @@ theorem vmov_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SS
   simp only [Step.vmov, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨v, hv, S1, hw, hf⟩ := h
   cases hf
-  exact hm.vread hwf hv p (hm.vwrite hwf hw rfl p fun _ h' => done_fall h')
+  exact hm.vread hwf hv p (hm.vwrite hwf hw (eval_mkVLow w v) p fun _ h' => done_fall h')
 
 /-- An aligned move. -/
 theorem vmovA_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : SState} {x : Exit}
@@ -497,7 +512,7 @@ theorem vmovA_ok {w : AvxWidth} (dst : AvxDst w) (src : AvxRegOrMem w) {S S' : S
   simp only [Step.vmovA, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨v, hv, S1, hw, hf⟩ := h
   cases hf
-  exact hm.vreadA hwf hv p (hm.vwriteA hwf hw rfl p fun _ h' => done_fall h')
+  exact hm.vreadA hwf hv p (hm.vwriteA hwf hw (eval_mkVLow w v) p fun _ h' => done_fall h')
 
 /-- A binary operation whose value is `F` of the operands. -/
 theorem vbin_ok (op : VBin) {w : AvxWidth} (F : w.type → w.type → w.type)

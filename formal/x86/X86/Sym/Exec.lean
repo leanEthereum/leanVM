@@ -1002,6 +1002,14 @@ def mkVLane (v : VSym) (k : Nat) : Sym :=
   | .lanes4 _ _ _ d, 3 => d
   | v, k => .vlane v k
 
+/-- The low `w` bits of a vector, zero-extended (`VUn.low`); of `lanes4`, its lanes, the upper two zero at 128 bits, so
+that moves through registers and memory keep a vector's lanes flat. -/
+def mkVLow (w : AvxWidth) (v : VSym) : VSym :=
+  match w, v with
+  | .W256, .lanes4 a b c d => .lanes4 a b c d
+  | .W128, .lanes4 a b _ _ => .lanes4 a b (.lit 0) (.lit 0)
+  | w, v => .un .low w v
+
 /-- The 128-bit lane `j` of a vector of width `w` (`VUn.extract128`); of a 256-bit `lanes4`, moved or not, that
 lane's two lanes. -/
 def mkExtract (j : Nat) (w : AvxWidth) (v : VSym) : VSym :=
@@ -1106,13 +1114,13 @@ variable {w : AvxWidth}
 /-- A move of width `w`, unaligned. -/
 def vmov (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
   let v ← S.vread src
-  let S' ← S.vwrite dst (.un .low w v)
+  let S' ← S.vwrite dst (mkVLow w v)
   fall S'
 
 /-- An aligned move of width `w` (`VMOVDQA`, `VMOVAPS`). -/
 def vmovA (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
   let v ← S.vreadA src
-  let S' ← S.vwriteA dst (.un .low w v)
+  let S' ← S.vwriteA dst (mkVLow w v)
   fall S'
 
 /-- A binary vector operation, `src2` read first as Kraken does. -/

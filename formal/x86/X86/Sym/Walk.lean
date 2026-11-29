@@ -72,6 +72,8 @@ def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
     match stepD d S with
     | some (S', .fall) => goOn cuts (walk code jt cuts fuel) cs (i + 1) ds S'
     | some (S', .jump l) => goTo code jt cuts (walk code jt cuts fuel) cs i l S'
+    | some (S', .cond (.lit true) l) => goTo code jt cuts (walk code jt cuts fuel) cs i l S'
+    | some (S', .cond (.lit false) _) => goOn cuts (walk code jt cuts fuel) cs (i + 1) ds S'
     | some (S', .cond c l) => do
       let a ← goTo code jt cuts (walk code jt cuts fuel) ((c, true) :: cs) i l S'
       let b ← goOn cuts (walk code jt cuts fuel) ((c, false) :: cs) (i + 1) ds S'
@@ -80,10 +82,11 @@ def walk (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) :
     | some (S', .ret a) => some [⟨cs, S', .ret a⟩]
     | none => some [⟨cs, S, .stuck i⟩]
 
-/-- **The walk** from directive `i` of `code` to the cuts. A path longer than `code` loops without a cut. -/
-def run (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i : Nat) (S : SState) :
-    Option (List Leaf) :=
-  walk code jt cuts (code.length + 1) [] i (code.drop i) S
+/-- **The walk** from directive `i` of `code` to the cuts, at most `fuel` directives along a path: a branch whose
+condition the executor folds to a constant takes one side, so loops of constant trip count unroll. -/
+def run (code : List Directive) (jt : List (Nat × Nat)) (cuts : List Nat) (i : Nat) (S : SState)
+    (fuel : Nat := 100000) : Option (List Leaf) :=
+  walk code jt cuts fuel [] i (code.drop i) S
 
 /-- The conditions hold. -/
 def CondsOk [Labels] (env : Env) (cs : List (SBool × Bool)) : Prop := AllOf (fun p => p.1.eval env = p.2) cs
@@ -176,7 +179,16 @@ theorem walk_ok (hp : Placed code k) (hwf : env.WF) :
       · rename_i S' l hd
         exact eventually_trans _ _ _ _ (stepD_ok hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
           goTo_ok hp ih h hret hcs hm1 hpc
-      · rename_i S' c l hd
+      · rename_i S' l hd
+        exact eventually_trans _ _ _ _ (stepD_ok hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ =>
+          goTo_ok hp ih h hret hcs hm1 (by simpa only [PcOk, SBool.eval, ↓reduceIte] using hpc)
+      · rename_i S' l hd
+        refine eventually_trans _ _ _ _ (stepD_ok hk hwf hm hd nofun) fun st ⟨hm1, hpc⟩ => ?_
+        obtain ⟨m1, pc⟩ := st
+        simp only [PcOk, SBool.eval, Bool.false_eq_true, ↓reduceIte] at hpc
+        subst hpc
+        exact goOn_ok ih h hds' hret hcs hm1
+      · rename_i S' c l hc1 hc2 hd
         cases ha : goTo code jt cuts (walk code jt cuts fuel) ((c, true) :: cs) i l S' with
         | none => simp [ha] at h
         | some a =>
