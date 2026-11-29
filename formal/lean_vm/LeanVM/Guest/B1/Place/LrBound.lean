@@ -30,25 +30,23 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-theorem lrSizes_sum_le (q : ℕ) : (lrSizes q).sum ≤ 2 * q + 4 := by
+theorem resSizes_sum_le (q : ℕ) : (resSizes q).sum ≤ 2 * q + 4 := by
   have h1 := Nat.div_add_mod q 8
   have h2 : q / 8 ≤ 8 * (q / 8) := Nat.le_mul_of_pos_left _ (by norm_num)
-  simp only [lrSizes, resBatch, List.sum_cons, List.sum_nil]
+  simp only [resSizes, resBatch, List.sum_cons, List.sum_nil]
   omega
 
-theorem lrLb_within (fs : String → ℕ) (name : String) (q cols nhs hbits : ℕ) (D : ℕ → E)
-    (hsv : List E) (p : ℕ → E) (M : E) (fp : ℕ) :
-    Within (lrLb fs name q cols nhs hbits D hsv p M fp) fp (fs name + (lrSizes q).sum) := by
+theorem resLb_within (fs : String → ℕ) (name : String) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
+    (q fp : ℕ) : Within (resLb fs name F a0 Pos q fp) fp (fs name + (resSizes q).sum) := by
   intro e he
-  simp only [lrLb, List.mem_singleton] at he
+  simp only [resLb, List.mem_singleton] at he
   subst he
-  simp only [lrW_length, lrSizes, List.sum_cons, List.sum_nil]
+  simp only [resW_length, resSizes, List.sum_cons, List.sum_nil]
   omega
 
-theorem lrLb_disj (fs : String → ℕ) (name : String) (q cols nhs hbits : ℕ) (D : ℕ → E)
-    (hsv : List E) (p : ℕ → E) (M : E) (fp : ℕ) :
-    DisjL (lrLb fs name q cols nhs hbits D hsv p M fp) := by
-  simp [lrLb, DisjL]
+theorem resLb_disj (fs : String → ℕ) (name : String) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
+    (q fp : ℕ) : DisjL (resLb fs name F a0 Pos q fp) := by
+  simp [resLb, DisjL]
 
 set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_residual`'s trees is at least its frame and buffer**, frames below
@@ -62,7 +60,7 @@ theorem lr_size_le {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
     (κ : ℕ) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
     (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex (q / resBatch)) ∧
       a.getD 5 0 = ofK (addressOfIndex (q % resBatch))) (fun _ ↦ B)) :
-    fs name + (lrSizes q).sum ≤ B := by
+    fs name + (resSizes q).sum ≤ B := by
   have hsm : cols + nhs ≤ 2 ^ 20 := hF.2.2.2.2.2.2
   have hq : q < ordG := lt_of_le_of_lt hq20 (by decide)
   set posW : List E := List.replicate q 0 with hposW
@@ -118,12 +116,12 @@ theorem lr_size_le {name loop1 loop2 : String} {q cols nhs hbits : ℕ}
       rwa [List.getD_eq_getElem _ _ (by rw [hlH]; exact hc)]
   obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ (D := fun _ ↦ 0) (p := fun _ ↦ 0) hlH hreg
     hmem fp0
-  have hlt : fp0 + (fs name + (lrSizes q).sum) < 2 ^ 64 - 1 := by
+  have hlt : fp0 + (fs name + (resSizes q).sum) < 2 ^ 64 - 1 := by
     have := hfs name
-    have := lrSizes_sum_le q
+    have := resSizes_sum_le q
     omega
-  obtain ⟨rd, hlow, hmm⟩ := fresh_pair κ (lrLb_disj fs name q cols nhs hbits _ _ _ 0 fp0)
-    (lrLb_within fs name q cols nhs hbits _ _ _ 0 fp0) hLD hLW hlt
+  obtain ⟨rd, hlow, hmm⟩ := fresh_pair κ (resLb_disj fs name _ (0, 0) _ q fp0)
+    (resLb_within fs name _ (0, 0) _ q fp0) hLD hLW hlt
   have := relAtIn_leOn (hm rd hlow hmm) hT (by simp [gen_pow_eq_ofK])
   omega
 
@@ -142,16 +140,16 @@ theorem level_residual_completeAtB (fs : String → ℕ) (cert : String → V �
   have hsz := lr_size_le hlr hl1 hl2 hF hqb hq20 fs cert κ hfs hT
   classical
   obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hlen hreg hmem fp
-  have hW := lrLb_within fs e.1 q e.2.1 e.2.2.1 e.2.2.2.1 D hsv p M fp
-  have hD := lrLb_disj fs e.1 q e.2.1 e.2.2.1 e.2.2.2.1 D hsv p M fp
-  by_cases hex : ∃ rd, LowDef κ rd ∧ MemL rd (lrLb fs e.1 q e.2.1 e.2.2.1 e.2.2.2.1 D hsv p M fp ++ Lin)
+  have hW := resLb_within fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv M) (0, 0) p q fp
+  have hD := resLb_disj fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv M) (0, 0) p q fp
+  by_cases hex : ∃ rd, LowDef κ rd ∧ MemL rd (resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv M) (0, 0) p q fp ++ Lin)
   · obtain ⟨rd0, hl0, hm0⟩ := hex
-    refine ⟨fs e.1 + (lrSizes q).sum + m, lrLb fs e.1 q e.2.1 e.2.2.1 e.2.2.2.1 D hsv p M fp,
+    refine ⟨fs e.1 + (resSizes q).sum + m, resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv M) (0, 0) p q fp,
       _, [], ⟨rfl, rfl⟩, by simpa using hW.mono le_rfl (by omega), by simpa using hD,
       fun B' hB' ↦ by cases hB'; exact relAtIn_leOn (hm rd0 hl0 hm0) hT (by simp [gen_pow_eq_ofK]),
       fun rd hl hL ↦ relAtIn_dmono (hm rd hl (by simpa using hL)) (fun i hi ↦ ?_)⟩
     obtain ⟨x, hx, _⟩ := hi; simp at hx
-  · refine ⟨fs e.1 + (lrSizes q).sum, lrLb fs e.1 q e.2.1 e.2.2.1 e.2.2.2.1 D hsv p M fp,
+  · refine ⟨fs e.1 + (resSizes q).sum, resLb fs e.1 (lrF e.2.1 e.2.2.1 e.2.2.2.1 D hsv M) (0, 0) p q fp,
       _, [], ⟨rfl, rfl⟩, by simpa using hW, by simpa using hD,
       fun B' hB' ↦ by cases hB'; exact hsz,
       fun rd hl hL ↦ absurd ⟨rd, hl, by simpa using hL⟩ hex⟩

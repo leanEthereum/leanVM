@@ -703,6 +703,7 @@ theorem carryNzQ_step (hr : r.Ok) :
   rw [← hav]
   exact hpin a hs'
 
+set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
 theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_

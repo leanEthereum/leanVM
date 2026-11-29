@@ -39,7 +39,7 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
   tail : ∀ a r, C "opening_tail_round" a r → MeaningOpeningTailRound rd a r
   ffm : ∀ p ∈ foldFinalMsgNames, ∀ a r, C p.1 a r → MeaningFoldFinalMsg p.2 rd a r
   iz : ∀ a r, C "is_zero" a r → MeaningIsZero a r
-  slow : ∀ e ∈ lrsTable, ∀ a r, C e.1 a r → SlowRet e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 rd a r
+  slow : ∀ e ∈ lrsTable, ∀ a r, C e.1 a r → ∀ Q, resBatch ≤ Q → Q < ordG → SlowRet Q e.2.1 e.2.2.1 e.2.2.2.1 rd a r
 
 /-- A candidate's semantic facts. -/
 structure SemOk (c : OsCfg) : Prop where
@@ -163,11 +163,15 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     obtain ⟨-, -, -, h1, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
       -, -, hlr, -, -, -, -, -, h2, h3, h4, -, -⟩ := hm
     exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2 h1 h2 h3 h4
-      (by decide) hB hR (hle _ _ _ hc)
-  · obtain ⟨e, he, h1, h2, h3, h4, h5⟩ := lsIn_of hsl hi
+      hB hR (hle _ _ _ hc)
+  · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
+    rw [Nat.zero_add] at hm
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+      -, -, hlr, -⟩ := hm
+    obtain ⟨e, he, h1, h2, h3, h4⟩ := lsIn_of hsl hi
     rw [← h1] at hc
-    have := hcal.slow e he a r hc
-    rwa [h2, h3, h4, h5] at this
+    have := hcal.slow e he a r hc _ hlr.2.1 hlr.2.2
+    rwa [h2, h3, h4] at this
 
 end
 end LeanVM.Guest.B1.Whir

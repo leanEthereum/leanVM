@@ -335,7 +335,8 @@ def consts(ss):
 
 def const_args(fns):
     """`(callee, parameter, e)` for each call site passing a value its caller sets to the constant `g^e`, or copies from
-    one; found once for the functions `fns` (`gen` runs at many weights over the same functions)."""
+    one, or a parameter some call site passes so; found once for the functions `fns` (`gen` runs at many weights over
+    the same functions)."""
     hit = _CONST_ARGS.get(id(fns))
     if hit is None or hit[0] is not fns:
         hit = _CONST_ARGS[id(fns)] = (fns, _const_args(fns))
@@ -347,6 +348,7 @@ _CONST_ARGS = {}
 
 def _const_args(fns):
     out = set()
+    passes = []  # (caller, its parameter, callee, argument): a parameter passed on as it is
     for fn in fns.values():
         cw = {}
         for st in walk_atoms(fn['body']):
@@ -360,7 +362,14 @@ def _const_args(fns):
                 for k, a in enumerate(args):
                     for e in cw.get(a, ()):
                         out.add((g, k, e))
-    return out
+                    if a in fn['params']:
+                        passes.append((fn['name'], fn['params'].index(a), g, k))
+    # a constant a caller passes reaches the callees its parameter is passed on to
+    while True:
+        new = {(g, k, e) for (f, j, g, k) in passes for (f2, j2, e) in out if f2 == f and j2 == j} - out
+        if not new:
+            return out
+        out |= new
 
 
 def stmts_all(ss):

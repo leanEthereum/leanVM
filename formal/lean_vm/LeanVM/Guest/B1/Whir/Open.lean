@@ -111,7 +111,6 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
     (hoff0 : (c.levels.headD default).foldsOff = 0)
     (hlane : (cfg.head?.map (·.fold)).getD 0 = (c.levels.headD default).folds)
     (hLOk : LevelsOk rd C σ c μ 0 c.levels cfg) (hFS : FinStaticS rd C c)
-    (hrate : ∀ i < c.levels.length, LvRate σ c i (c.levels.getD i default))
     {fn : Fn} (hfp : fn.params = osParams 11) (hfb : fn.body = osBody c)
     {root : Digest} {sel : E} {fs : List E} {target root0 root1 cur tabs : E} {rets : List E}
     (hfs : fs.length = 5) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
@@ -161,7 +160,7 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
   have hFI : FinishIn rd C σ c (osTail c (osLevels c 0 (lv0 :: rest) (osHead c).2).2).2.2 gs T fold
       recs' := by
     refine ⟨hFS.n2, hFS.yr, hFS.ylog, hFS.ylen, by rw [hrl, hy], fun i hi ↦ ?_, hFS.lv,
-      fun i hi ↦ hrate i (by have := hFS.yr; omega), hFS.res, hFS.nlen,
+      hFS.res, hFS.nlen,
       by rw [hgl, ← hFS.nF, hlv], hfch, hTl, hTr, hfm, by rw [hfl]; omega, hFS.lane,
       hFS.mu40, hFS.ffm, hFS.iz, hFS.slow⟩
     have hi' : i < recs'.length := by rw [hrl, ← hy]; exact hi

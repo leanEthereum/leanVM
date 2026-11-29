@@ -253,8 +253,7 @@ theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       show lqNameB (osResidualName (osLvA (osCfgR m ri) j)) = false
       exact lqNameB_of_lr ((hLv j (by omega)).2.2.1 hjy).1
     · have hjy : j < (osCfgR m ri).yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-      show lqNameB (selName σ (osCfgR m ri) j (osSlowName (osCfgR m ri))) = false
-      rw [selName_rate hri hR]
+      show lqNameB (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) = false
       exact ((armSlow_ok hm hri).2 j hjy).2.2
 
 /-- **An arm's node pops its levels' `level_queries`' honest entries in order**, within a bound. -/

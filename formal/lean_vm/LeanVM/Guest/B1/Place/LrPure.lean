@@ -85,14 +85,14 @@ theorem osPowSteps_pure (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ),
 theorem lrLoop1_pure (cols nhs hbits : ℕ) (name : String) :
     Stmt.pureList [name] (lrLoop1Body cols nhs hbits name) = true := by
   rw [pureList_eq_all]
-  simp only [lrLoop1Body, osBatchPow, List.all_append, osPowSteps_pure, Bool.true_and]
+  simp only [lrLoop1Body, resLoop1Body, osBatchPow, List.all_append, osPowSteps_pure, Bool.true_and]
   simp [Stmt.pure, atomUnplaced, osResSteps_pure, osLoopTail_pure]
 
 /-- **The rest's loop is pure in itself.** -/
 theorem lrLoop2_pure (cols nhs hbits : ℕ) (name : String) :
     Stmt.pureList [name] (lrLoop2Body cols nhs hbits name) = true := by
   rw [pureList_eq_all]
-  simp [lrLoop2Body, Stmt.pure, atomUnplaced, osResQuery_pure, osLoopTail_pure]
+  simp [lrLoop2Body, resLoop2Body, Stmt.pure, atomUnplaced, osResQuery_pure, osLoopTail_pure]
 
 end
 end LeanVM.Guest.B1.Whir

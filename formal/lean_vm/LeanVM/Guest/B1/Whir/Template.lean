@@ -740,17 +740,16 @@ part's length and index bits. -/
 def osResidualName (lv : OsLv) : String :=
   "level_residual__L" ++ natStr lv.logCols ++ "_L" ++ natStr lv.folds ++ "_L" ++ natStr lv.highBits
 
-/-- The name of `level_residual_slow`'s specialization at a level's row: the queries, its prefix's
-length, the tail's and its vanishing offset. -/
+/-- The name of `level_residual_slow`'s specialization at a level's row: its prefix's length, the tail's
+and its vanishing offset. -/
 def osSlowName (c : OsCfg) (lv : OsLv) : String :=
-  "level_residual_slow__L" ++ natStr lv.queries ++ "_L" ++ natStr lv.prefixLen ++ "_L" ++ natStr c.yrLog ++
-    "_L" ++ natStr lv.vanish
+  "level_residual_slow__L" ++ natStr lv.prefixLen ++ "_L" ++ natStr c.yrLog ++ "_L" ++ natStr lv.vanish
 
 /-- Non-final level `lvl`'s residual chains, from `k` and the materializations `mats`: the level's
 slots of `query_positions`, its row of `basis_d` and its high part materialized, `λ⁻¹` read from
 `level_lam_invs`, the dispatch on the rate into `level_residual`; the level's zero flag
-(`is_zero` of `level_after`), its slow sum (the dispatch on the rate into `level_residual_slow`,
-at its positions, its fold challenges, the tail challenges at `tch`, `λ` and the flag); the level's
+(`is_zero` of `level_after`), its slow sum (`level_residual_slow` at its positions, its fold challenges,
+the tail challenges at `tch`, `λ`, the flag and the level's query counts); the level's
 sums into `inner_chain`. The statements, the materializations after it
 and the next free value. -/
 def osResidual (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lvl : ℕ) (lv : OsLv)
@@ -774,7 +773,7 @@ def osResidual (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lvl : ℕ) 
       osLd (j + 3) la lvl, .call "is_zero" [.n (j + 3)] [.n (j + 4)]] ++
     fp.1 ++
     [osLd l osOodSc (lvl + 1),
-      .dispatch (.n osRate) ((c.lvAt lvl).map (osSlowName c)) [.n k, .n fp.2.1, .n tch, .n l, .n (j + 4)]
+      .call (osSlowName c lv) [.n k, .n fp.2.1, .n tch, .n l, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)]
         (osRun s 1),
       osLd a ich (2 * lvl), osLd (a + 1) ls lvl, osMul (a + 2) (a + 1) (j + 1), osAdd (a + 3) a (a + 2),
       osAdd (a + 4) (a + 3) s, osLd (a + 4) ich (2 * lvl + 2), osLd (a + 5) ich (2 * lvl + 1),

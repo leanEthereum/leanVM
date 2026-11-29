@@ -79,9 +79,14 @@ def osPosNames (m : ℕ) : List String :=
 def osResNames (m : ℕ) : List String :=
   (List.range (osCfg m).yrLevel).map fun l ↦ osResidualName (osLvR m 0 l)
 
+/-- The names of arm `m`'s `level_residual_slow` specializations, at every level before the final one. -/
+def osSlowNames (m : ℕ) : List String :=
+  (List.range (osCfg m).yrLevel).map fun l ↦ osSlowName (osCfg m) (osLvR m 0 l)
+
 /-- **What arm `m` passes its callee `f`**: a `level_positions` specialization, the row of some rate `r`'s level
 `l`, gets `g^squeezes` at argument `9`; a `level_residual` one, of a level `l` before the final one, `g^(n / resBatch)`
-and `g^(n % resBatch)` at `4` and `5`, `n` the queries of rate `r`'s row; any other callee anything. -/
+and `g^(n % resBatch)` at `4` and `5`, `n` the queries of rate `r`'s row, and a `level_residual_slow` one at `5` and
+`6`; any other callee anything. -/
 def osArgsOk (m : ℕ) (f : String) (args : List E) : Prop :=
   if f ∈ osPosNames m then
     ∃ r < ligNRates, ∃ l < osNLevels m, f = osPositionsName (osLvR m r l) ∧
@@ -90,6 +95,10 @@ def osArgsOk (m : ℕ) (f : String) (args : List E) : Prop :=
     ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osResidualName (osLvR m 0 l) ∧
       args.getD 4 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
       args.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))
+  else if f ∈ osSlowNames m then
+    ∃ r < ligNRates, ∃ l < (osCfg m).yrLevel, f = osSlowName (osCfg m) (osLvR m 0 l) ∧
+      args.getD 5 0 = ofK (addressOfIndex ((osLvR m r l).queries / resBatch)) ∧
+      args.getD 6 0 = ofK (addressOfIndex ((osLvR m r l).queries % resBatch))
   else True
 
 /-- Rate `r`'s level `l` is `osCfgR m r`'s. -/

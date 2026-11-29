@@ -284,7 +284,7 @@ def finResCalls (c : OsCfg) (st : OsSt) (tch : ℕ) : List (List V × List V) :=
   osResCallsL c st.rts tch (bs.2 + 1) (pts.2 + 1) (pts.2 + 3) (pts.2 + 5) 0 (c.levels.take c.yrLevel) st.mats
     (bs.2 + 3)
 
-/-- The finish's dispatches into `level_residual_slow`, their arguments and returns. -/
+/-- The finish's calls of `level_residual_slow`, their arguments and returns. -/
 def finSlowCalls (c : OsCfg) (st : OsSt) (tch : ℕ) : List (List V × List V) :=
   let pt := st.k + 1
   let pts := osPtBlks c pt (pt + 1) tch 0 pointCap (pt + 2)
@@ -313,12 +313,12 @@ theorem osOodWeights_calls (c : OsCfg) (tch : ℕ) :
       osOodWeights_calls c tch lv.logCols (ol + 1) rest] <;> rfl
 
 /-- **The finish's calls' values**: `fold_final_msg` at `final_msg` (`fm`) and `tail_challenges` (`tc`),
-the basis rows' (`basesCV`) and the residuals' (`resCV`), at the rate's selector `x`, `query_positions`,
+the basis rows' (`basesCV`) and the residuals' (`resCV`), at `query_positions`,
 `level_hs`, `fold_challenges` and `basis_d` (`BD`). -/
-def finCV (c : OsCfg) (G T : List E) (recs : List OsRec) (li : ℕ → E) (fm tc x qp hs fch Y BD : E) :
+def finCV (c : OsCfg) (G T : List E) (recs : List OsRec) (li : ℕ → E) (fm tc qp hs fch Y BD : E) :
     List (List E) :=
   [fm, tc, Y] :: basesCV c (finX G T recs) (c.levels.take c.yrLevel) 0 ++
-    resCV x qp BD hs fch tc li (fun i ↦ (finLaC c G T recs).getD i 0) (fun i ↦ (finRes c G T recs li i).1)
+    resCV qp BD hs fch tc li (fun i ↦ (finLaC c G T recs).getD i 0) (fun i ↦ (finRes c G T recs li i).1)
       (fun i ↦ (finRes c G T recs li i).2) (fun i ↦ (recs.getD i default).lam) (finSlow c G T recs)
       (c.levels.take c.yrLevel) 0
 
@@ -334,7 +334,8 @@ def FinCallV (c : OsCfg) (st : OsSt) (tch : ℕ) (σ σ' : Val) (G T : List E) (
         [(finRes c G T recs li l).1, (finRes c G T recs li l).2] ∧
       ((finSlowCalls c st tch).getD l ([], [])).1.map σ' =
         [σ (.n osQpos) * gen ^ (finLv c l).posOff, σ (.n osFch) * gen ^ (finLv c l).resFoldOff,
-          σ (.n tch), (recs.getD l default).lam, finZ c G T recs l] ∧
+          σ (.n tch), (recs.getD l default).lam, finZ c G T recs l, gen ^ ((finLv c l).queries / resBatch),
+          gen ^ ((finLv c l).queries % resBatch)] ∧
       ((finSlowCalls c st tch).getD l ([], [])).2.map σ' = [finSlow c G T recs l]
 
 /-- **The finish before its return, honestly, what it returns and its loop calls' values**: its
@@ -353,7 +354,7 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         (osFinishA c st tch).2.map σ' = [σ (.n st.claim) + T.prod * recsDeficit recs G, PT, PT1,
           (recs.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((G ++ T).drop g.foldStart)) 0,
           Y]) ∧ FinCallV c st tch σ σ' G T recs li BD ∧
-        cvOf (osFinishA c st tch).1 σ' = finCV c G T recs li (σ (.n osFmsg)) (σ (.n tch)) (σ (.n osRate))
+        cvOf (osFinishA c st tch).1 σ' = finCV c G T recs li (σ (.n osFmsg)) (σ (.n tch))
           (σ (.n osQpos)) (σ (.n osHs)) (σ (.n osFch)) Y BD) := by
   set n := c.levels.length with hn
   set y := c.yrLevel with hy
@@ -457,10 +458,11 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
       ((osSlowCallsL c st.rts tch (B + 1) (P2 + 1) (P2 + 3) (P2 + 5) 0 mid st.mats (B + 3)).getD i ([], [])).1.map σ' =
         [σ (.n osQpos) * gen ^ (mid.getD i default).posOff,
           σ (.n osFch) * gen ^ (mid.getD i default).resFoldOff, σ (.n tch),
-          (recs.getD (0 + i) default).lam, finZ c G T recs (0 + i)] ∧
+          (recs.getD (0 + i) default).lam, finZ c G T recs (0 + i),
+          gen ^ ((mid.getD i default).queries / resBatch), gen ^ ((mid.getD i default).queries % resBatch)] ∧
       ((osSlowCallsL c st.rts tch (B + 1) (P2 + 1) (P2 + 3) (P2 + 5) 0 mid st.mats (B + 3)).getD i ([], [])).2.map σ' =
         [finSlow c G T recs (0 + i)]) ∧
-      cvOf rs.1 σ' = resCV (σ (.n osRate)) (σ (.n osQpos)) BD (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch)) li
+      cvOf rs.1 σ' = resCV (σ (.n osQpos)) BD (σ (.n osHs)) (σ (.n osFch)) (σ (.n tch)) li
         (fun i ↦ (finLaC c G T recs).getD i 0) (fun i ↦ (finRes c G T recs li i).1)
         (fun i ↦ (finRes c G T recs li i).2) (fun i ↦ (recs.getD i default).lam) (finSlow c G T recs) mid 0)
       fun σ5 ha5 hO5 ↦
@@ -493,11 +495,6 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
         have hi' : i < y := by rw [← hmidl]; exact hi
         rw [Nat.zero_add, take_getD hi']
         exact (hrt i hi').agree (by omega) ha5)
-      (fun i hi C rd hH ↦ by
-        have hi' : i < y := by rw [← hmidl]; exact hi
-        obtain ⟨ri, hri, hx, hlen, hlv⟩ := (hm C rd hH).rate i hi'
-        rw [Nat.zero_add, take_getD hi']
-        exact ⟨ri, hri, by rw [ha5 _ (show 0 < k0 by omega)]; exact hx, hlen, hlv⟩)
       (fun i hi C rd hH ↦ by
         have hi' : i < y := by rw [← hmidl]; exact hi
         obtain ⟨⟨⟨⟨-, -⟩, e1, e3, e5, -⟩, -⟩, eI, -⟩ := hO5 C rd hH
@@ -540,10 +537,9 @@ theorem osFinishA_completeC {c : OsCfg} {st : OsSt} {tch : ℕ} {σ : Val} {G T 
           rw [(finLaC_get (G := G) (T := T) (recs := recs) hi' (by omega)).2]; rfl
         rw [Nat.zero_add, take_getD hi', q5, f5, t5, hz]
         exact (hm C rd hH).slow i hi')
-    have r5 : σ5 (.n osRate) = σ (.n osRate) := ha5 _ (by show 0 < k0; omega)
     refine h.mono fun σ' hv ↦ ⟨by
       show AllocsAt σ' (osResiduals c st.rts tch (B + 1) (P2 + 1) (P2 + 3) (P2 + 5) 0 mid st.mats (B + 3)).1 = []
-      simp only [AllocsAt, osResiduals_allocs, List.map_nil], fun i hi ↦ ?_, by rw [hv.2, r5, q5, e1, h5, f5, t5]⟩
+      simp only [AllocsAt, osResiduals_allocs, List.map_nil], fun i hi ↦ ?_, by rw [hv.2, q5, e1, h5, f5, t5]⟩
     have hi' : i < y := by rw [← hmidl]; exact hi
     obtain ⟨v1, v2, v3, v4⟩ := hv.1 i hi
     have hz : zeroOf ((finLaC c G T recs).getD (0 + i) 0) = finZ c G T recs (0 + i) := by

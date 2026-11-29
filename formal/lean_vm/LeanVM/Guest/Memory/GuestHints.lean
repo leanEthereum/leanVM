@@ -34,8 +34,8 @@ open LeanVM.Guest.Core LeanVM.Guest
 /-- **Every function of the guest passes the heap hint check.** -/
 theorem hintsAll : RangeOk chkH 0 coreProgram.length := by
   have h := (((((hintsRange_0.append (m := 264) hintsRange_36).append (m := 47) hintsRange_300).append
-    (m := 213) hintsRange_347).append (m := 520) hintsRange_560).append (m := 260) hintsRange_1080).append
-    (m := core_count% - 1340) hintsRange_1340
+    (m := 213) hintsRange_347).append (m := 220) hintsRange_560).append (m := 140) hintsRange_780).append
+    (m := core_count% - 920) hintsRange_920
   rw [coreProgram_length]; exact h
 
 /-- A function found by name passes the check. -/

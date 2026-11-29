@@ -60,14 +60,15 @@ theorem osAsgs_sound {m : ℕ} {f : String} {args : List E} (h : B1.osArgsOk m f
     refine ⟨[(9, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     simpa using h9
-  · obtain ⟨r, hr, l, hl, hf, h4, h5⟩ := h
+  any_goals
+    obtain ⟨r, hr, l, hl, hf, ha, hb⟩ := h
     refine ⟨_, List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     intro q hq
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl
-    · exact h4
-    · exact h5
+    · exact ha
+    · exact hb
   · exact ⟨[], List.mem_singleton_self _, by simp⟩
 
 /-- **An arm's checked callee within `wSBos`** on the arguments the arm passes it. -/

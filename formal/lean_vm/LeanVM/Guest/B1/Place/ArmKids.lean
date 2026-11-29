@@ -504,15 +504,15 @@ theorem arm_lv_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {cu
 
 /-! ## After the levels -/
 
-/-- The residual frames, each at its level: `is_zero`'s, the dispatches into `level_residual` and
-into `level_residual_slow`. -/
-theorem mem_resFrames (σ : Val) (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
+/-- The residual frames, each at its level: `is_zero`'s, the calls of `level_residual` and
+`level_residual_slow`. -/
+theorem mem_resFrames (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) :
     ∀ (lvl : ℕ) (lvs : List OsLv) (mats : List OsMat) (k : ℕ) (x : Option V × String × List V × List V),
-      x ∈ resFrames σ c rts tch ich bd ls la lvl lvs mats k → x.2.1 = "is_zero" ∨ ∃ j < lvs.length,
+      x ∈ resFrames c rts tch ich bd ls la lvl lvs mats k → x.2.1 = "is_zero" ∨ ∃ j < lvs.length,
         x = (none, osResidualName (lvs.getD j default),
           ((osResCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).1,
           ((osResCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).2) ∨
-        x = (none, selName σ c (lvl + j) (osSlowName c),
+        x = (none, osSlowName c (lvs.getD j default),
           ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).1,
           ((osSlowCallsL c rts tch ich bd ls la lvl lvs mats k).getD j ([], [])).2)
   | _, [], _, _, x, h => by simp [resFrames] at h
@@ -525,14 +525,13 @@ theorem mem_resFrames (σ : Val) (c : OsCfg) (rts : List (List ℕ)) (tch ich bd
       · exact Or.inr ⟨0, by simp, Or.inl (by simp [osResCallsL])⟩
       · exact Or.inl rfl
       · exact Or.inr ⟨0, by simp, Or.inr (by simp [osSlowCallsL])⟩
-    · rcases mem_resFrames σ c rts tch ich bd ls la (lvl + 1) rest _ _ x h with h | ⟨j, hj, h⟩
+    · rcases mem_resFrames c rts tch ich bd ls la (lvl + 1) rest _ _ x h with h | ⟨j, hj, h⟩
       · exact Or.inl h
       refine Or.inr ⟨j + 1, by simp; omega, ?_⟩
-      simp only [osResCallsL, osSlowCallsL, List.getD_cons_succ,
-        show lvl + 1 + j = lvl + (j + 1) by omega] at h ⊢
+      simp only [osResCallsL, osSlowCallsL, List.getD_cons_succ] at h ⊢
       exact h
 
-/-- **The finish's frames**: `fold_final_msg`, `is_zero`'s, then non-final level `j`'s dispatches into
+/-- **The finish's frames**: `fold_final_msg`, `is_zero`'s, then non-final level `j`'s calls of
 `level_residual` and `level_residual_slow`. -/
 theorem mem_finFrames {σ : Val} {c : OsCfg} {x : Option V × String × List V × List V}
     (h : x ∈ finFrames σ c) :
@@ -541,7 +540,7 @@ theorem mem_finFrames {σ : Val} {c : OsCfg} {x : Option V × String × List V �
         [.n (osTail c (osLevels c 0 c.levels (osHead c).2).2).2.1.k]) ∨ x.2.1 = "is_zero" ∨
       ∃ j < (c.levels.take c.yrLevel).length, x = (none, osResidualName (osLvA c j),
         ((osLrCalls c).getD j ([], [])).1, ((osLrCalls c).getD j ([], [])).2) ∨
-        x = (none, selName σ c j (osSlowName c), ((osSlowCalls c).getD j ([], [])).1,
+        x = (none, osSlowName c (osLvA c j), ((osSlowCalls c).getD j ([], [])).1,
           ((osSlowCalls c).getD j ([], [])).2) := by
   unfold finFrames at h
   dsimp only at h
@@ -552,11 +551,11 @@ theorem mem_finFrames {σ : Val} {c : OsCfg} {x : Option V × String × List V �
   rw [List.mem_append] at h
   rcases h with h | h
   · exact Or.inr (Or.inl (osBases_callSF σ c _ _ _ _ 0 _ _ x h))
-  · rcases mem_resFrames σ c _ _ _ _ _ _ 0 _ _ _ x h with h | ⟨j, hj, h⟩
+  · rcases mem_resFrames c _ _ _ _ _ _ 0 _ _ _ x h with h | ⟨j, hj, h⟩
     · exact Or.inr (Or.inl h)
     · refine Or.inr (Or.inr ⟨j, hj, ?_⟩)
       have hj' : j < c.yrLevel := by simp at hj; omega
-      simp only [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_take, hj', ↓reduceIte] at h
+      simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hj', ↓reduceIte] at h
       exact h
 
 theorem tl_sub_body {c : OsCfg} {s : Stmt} (h : s ∈ osTlA c) : s ∈ osBodyPre c := by
@@ -576,7 +575,6 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     (hB : (osBodyPre c).all bodyOkS = true)
     (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
     (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hsel : ∀ l (f : OsLv → String), selName σ c l f = f (osLvA c l))
     (hyr : c.yrLevel < c.levels.length)
     (hLv : ∀ l < c.levels.length, LvFacts c l)
     (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
@@ -611,7 +609,7 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     exact hnm K hK
   · exact hnm .iz (by rw [mkCall_f', hiz]; exact osKindOf_isZero)
   rotate_left
-  · -- a slow dispatch
+  · -- a slow call
     have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
     have hjl : j < c.levels.length := by omega
     obtain ⟨-, -, -, -, hlrv⟩ := hHV j hjl
@@ -619,14 +617,10 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     obtain ⟨-, -, -, hpo, hqS, hper, -⟩ := hLv j hjl
     obtain ⟨hyl, hsl⟩ := hsf
     obtain ⟨hfo, -, -⟩ := hsl j hjy
-    show CompleteAtO fs cert κ (selName σ c j (osSlowName c)) Lk
+    show CompleteAtO fs cert κ (osSlowName c (osLvA c j)) Lk
       (((osSlowCalls c).getD j ([], [])).1.map σ) (Returns (((osSlowCalls c).getD j ([], [])).2.map σ))
-      (Bd.map (· (selName σ c j (osSlowName c))))
-    have hnm : osSlowName c (osLvA c j) ∈ osCalleeNames c := by
-      have := osKids_names hdo _ hin
-      rw [← hsel j (osSlowName c)]
-      exact this
-    rw [hsel, hsa, hsr]
+      (Bd.map (· (osSlowName c (osLvA c j))))
+    rw [hsa, hsr]
     have h2 : 2 < (osSizesL c).length := by omega
     have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
     have htc : osIxTchA c < (osSizesL c).length := by unfold osIxTchA; omega
@@ -641,7 +635,7 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     have hpos : ∀ i < (osLvA c j).queries, (osLvA c j).posOff + i < osPosTotal c :=
       fun i hi ↦ posOff_add_lt hjl hpo (lt_of_lt_of_le hi hqS)
     unfold osSlowRetA
-    refine hls j hjy hnm Lk _ _ _ _ _ _ _ (zeroOf_01 _) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
+    refine hls j hjy (osKids_names hdo _ hin) Lk _ _ _ _ _ _ _ (zeroOf_01 _) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
     · have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
           addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
         rw [osPtrA_mul, limb_ofK_addr, Nat.add_assoc]
@@ -731,7 +725,6 @@ theorem arm_rest_okT {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} 
     (hB : (osBodyPre c).all bodyOkS = true)
     (hex : ∃ rd0, LowDef κ rd0 ∧ MemL rd0 (osLkA c b0 H.own Lin))
     (hHV : OsHelperVals c b0 tabs H.own H.D σ)
-    (hsel : ∀ l (f : OsLv → String), selName σ c l f = f (osLvA c l))
     (hyr : c.yrLevel < c.levels.length)
     (hLv : ∀ l < c.levels.length, LvFacts c l)
     (hnamed : ∀ f ∈ osCalleeNames c, ∀ K, osKindOf f = some K → ∀ (args rets : List E)
@@ -754,7 +747,7 @@ theorem arm_rest_okT {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} 
     (hin : c' ∈ ((osBodyA c).filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (ht : c'.taken = true) :
     CompleteAtDTBR fs cert κ c'.f (osLkA c b0 H.own Lin) (c'.args.map σ) (Returns (c'.rets.map σ)) armXT
       (Bk c'.f) := by
-  have hO := arm_rest_ok H hall hdo hfl hB hex hHV hsel hyr hLv hnamed hlr hffm hsf hls hc' hin ht
+  have hO := arm_rest_ok H hall hdo hfl hB hex hHV hyr hLv hnamed hlr hffm hsf hls hc' hin ht
   obtain rfl : Bd = some Bk := hBk
   have hnm : ∀ K, osKindOf c'.f = some K → CompleteAtDTBR fs cert κ c'.f (osLkA c b0 H.own Lin) (c'.args.map σ)
       (Returns (c'.rets.map σ)) armXT (Bk c'.f) :=
@@ -777,8 +770,7 @@ theorem arm_rest_okT {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} 
   · have hjy : j < c.yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
     refine hO.toB.toDTB.toR.monoN le_rfl fun _ _ hn _ ↦ armXT_of_not ?_
     rw [hn]
-    show armExactS (selName σ c j (osSlowName c)) = false
-    rw [hsel]
+    show armExactS (osSlowName c (osLvA c j)) = false
     exact (hsf.2 j hjy).2.1
 
 end

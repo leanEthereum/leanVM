@@ -180,14 +180,15 @@ def helpers(idx):
     thms, lp, lq, lr, lrs, rs = [], [], [], [], [], []
     for name in sorted(idx, key=lambda n: idx[n]):
         if name.startswith("level_residual_slow__L"):
-            q, pre, yr, vo = nums(name, "level_residual_slow__L")
-            sm = f"level_residual_sum__L{q}_L{pre}_L{yr}_L{vo}"
-            (loop,) = loops(sm)
+            pre, yr, vo = nums(name, "level_residual_slow__L")
+            sm = f"level_residual_sum__L{pre}_L{yr}_L{vo}"
+            l1, l2 = loops(sm)
             rq = f"residual_query_slow__L{pre}_L{yr}_L{vo}"
-            thms.append((name, thm(name, 5, f'lrsBody "{sm}"')))
-            thms.append((sm, thm(sm, 4, f'lsumBody {q} "{loop}"')))
-            thms.append((loop, thm(loop, 8, f'lrsLoopBody "{rq}" "{loop}"')))
-            lrs.append((name, q, pre, yr, vo, sm, loop, rq, inst(name), inst(sm), inst(loop)))
+            thms.append((name, thm(name, 7, f'lrsBody "{sm}"')))
+            thms.append((sm, thm(sm, 6, f'lsumBody "{l1}" "{l2}"')))
+            thms.append((l1, thm(l1, 7, f'lrsLoop1Body "{rq}" "{l1}"')))
+            thms.append((l2, thm(l2, 7, f'lrsLoop2Body "{rq}" "{l2}"')))
+            lrs.append((name, pre, yr, vo, sm, l1, l2, rq, inst(name), inst(sm), inst(l1), inst(l2)))
         elif name.startswith("residual_query_slow__L"):
             pre, yr, vo = nums(name, "residual_query_slow__L")
             thms.append((name, thm(name, 3, f"rqsBody {pre} {yr} {vo}")))
@@ -236,13 +237,14 @@ def helpers(idx):
     lpT = ",\n".join(f"  ({s(n)}, {s(l)}, {d}, {cd})" for n, l, d, cd, *_ in lp)
     lqT = ",\n".join(f"  ({s(n)}, {', '.join(map(str, ps))})" for n, ps, _ in lq)
     lrT = ",\n".join(f"  ({s(n)}, {c}, {h}, {b}, {s(l1)}, {s(l2)})" for n, c, h, b, l1, l2, *_ in lr)
-    lsTy = "String × ℕ × ℕ × ℕ × ℕ × String × String × String"
-    lsT, lsOk = chunked("lrsTable", lsTy, [f"  ({s(n)}, {q}, {p}, {y}, {v}, {s(m)}, {s(l)}, {s(r)})"
-                                          for n, q, p, y, v, m, l, r, *_ in lrs],
-                        [f"⟨{a}, {b}, {c}⟩" for *_, a, b, c in lrs],
-                        "FnIs e.1 (osParams 5) (lrsBody e.2.2.2.2.2.1) ∧\n"
-                        "    FnIs e.2.2.2.2.2.1 (osParams 4) (lsumBody e.2.1 e.2.2.2.2.2.2.1) ∧\n"
-                        "    FnIs e.2.2.2.2.2.2.1 (osParams 8) (lrsLoopBody e.2.2.2.2.2.2.2 e.2.2.2.2.2.2.1)")
+    lsTy = "String × ℕ × ℕ × ℕ × String × String × String × String"
+    lsT, lsOk = chunked("lrsTable", lsTy, [f"  ({s(n)}, {p}, {y}, {v}, {s(m)}, {s(l1)}, {s(l2)}, {s(r)})"
+                                          for n, p, y, v, m, l1, l2, r, *_ in lrs],
+                        [f"⟨{a}, {b}, {c}, {d}⟩" for *_, a, b, c, d in lrs],
+                        "FnIs e.1 (osParams 7) (lrsBody e.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.1 (osParams 6) (lsumBody e.2.2.2.2.2.1 e.2.2.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.2.1 (osParams 7) (lrsLoop1Body e.2.2.2.2.2.2.2 e.2.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.2.2.1 (osParams 7) (lrsLoop2Body e.2.2.2.2.2.2.2 e.2.2.2.2.2.2.1)")
     rsT, rsOk = chunked("rqsTable", "String × ℕ × ℕ × ℕ", [f"  ({s(n)}, {p}, {y}, {v})" for n, p, y, v, _ in rs],
                         [t for *_, t in rs], "FnIs e.1 (osParams 3) (rqsBody e.2.1 e.2.2.1 e.2.2.2)")
     lpOk = nest(f"⟨{a}, {b}⟩" for *_, a, b in lp)
@@ -258,8 +260,8 @@ def helpers(idx):
 (`level_queries`: name, queries, base, folds, leaf cells, depth, cap depth, the final level's
 message log, lane length and index bits, and whether final), `lrTable` (`level_residual`: name,
 columns, high part's length and index bits, its two loops), `lrsTable`
-(`level_residual_slow`: name, queries, prefix, tail rounds, vanishing offset, its
-`level_residual_sum`, that one's loop, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: name, prefix, tail rounds, vanishing
+(`level_residual_slow`: name, prefix, tail rounds, vanishing offset, its
+`level_residual_sum`, that one's two loops, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: name, prefix, tail rounds, vanishing
 offset). `Whir/HelperAll.lean` proves every entry its template's instance.
 -/
 

@@ -40,7 +40,6 @@ structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ
   recl : recs.length = c.yrLevel
   stored : ∀ i < c.yrLevel, RecStored rd σ i (c.levels.getD i default) (recs.getD i default)
   lv : ∀ i < c.yrLevel, LvFin c (c.levels.getD i default) (c.levels.getD (i + 1) default)
-  rate : ∀ i < c.yrLevel, LvRate σ c i (c.levels.getD i default)
   res : ∀ i < c.yrLevel, ∀ a r,
     a.getD 4 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
     a.getD 5 0 = gen ^ ((c.levels.getD i default).queries % resBatch) →
@@ -224,7 +223,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
     have hqd : (lvA i).queries / resBatch < u128Bound := lt_of_le_of_lt (Nat.div_le_self _ _) hL.qu
     have hqm : (lvA i).queries % resBatch < u128Bound :=
       lt_of_lt_of_le (Nat.mod_lt _ (by decide)) (by unfold u128Bound; decide)
-    refine ⟨hF.rate i hi, by rw [hR 0 (by decide)]; exact gw_eq hL.posOff,
+    refine ⟨by rw [hR 0 (by decide)]; exact gw_eq hL.posOff,
       by rw [hR 2 (by decide)]; exact gw_eq hqd, by rw [hR 3 (by decide)]; exact gw_eq hqm,
       hF.res i hi, hF.slow i hi, hF.iz, hL.van,
       ⟨hL.ml1, hL.nhs, hL.b3, hL.bn, fun s hs ↦ ?_, by simp [hsv, hsvOf], fun c' hc ↦ ?_⟩,

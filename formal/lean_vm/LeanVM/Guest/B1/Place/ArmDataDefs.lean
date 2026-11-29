@@ -65,17 +65,18 @@ theorem bodyOkS_call {s : Stmt} (h : bodyOkS s = true) {x : Option V × String �
     exact h
   | _ => simp [Main.Stmt.callS] at hx
 
-/-- A call into a specialization of `level_residual` (the finish's, named by `lrTable`). -/
+/-- A call into a specialization of `level_residual` or `level_residual_slow` (the finish's, named by `lrTable`
+and `lrsTable`). -/
 def isLrCall : Stmt → Bool
-  | .call f _ _ => lrTable.any (·.1 == f)
+  | .call f _ _ => lrTable.any (·.1 == f) || lrsTable.any (·.1 == f)
   | _ => false
 
 /-- The body before the finish: the head, the levels, the closing rounds. -/
 def osBodyPre (c : OsCfg) : List Stmt :=
   (osHead c).1 ⧺ (osLevels c 0 c.levels (osHead c).2).1 ⧺ osTlA c
 
-/-- **The body's decided facts**: every statement placed (a call into `level_residual` aside, which
-only the finish makes), the body before the finish placed, `fold_final_msg` named, no frame
+/-- **The body's decided facts**: every statement placed (a call into `level_residual` or `level_residual_slow`
+aside, which only the finish makes), the body before the finish placed, `fold_final_msg` named, no frame
 address, the final level a level. -/
 def BodyOk (c : OsCfg) : Prop :=
   (osBodyA c).all (fun s ↦ bodyOkS s || isLrCall s) = true ∧ (osBodyPre c).all bodyOkS = true ∧

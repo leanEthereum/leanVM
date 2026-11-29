@@ -64,6 +64,11 @@ def osAsgs (m : ℕ) (f : String) : List (List (ℕ × ℕ)) :=
       if f = osResidualName (osLvR m 0 l) then
         some [(4, (osLvR m r l).queries / resBatch), (5, (osLvR m r l).queries % resBatch)]
       else none
+  else if f ∈ B1.osSlowNames m then
+    (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
+      if f = osSlowName (osCfg m) (osLvR m 0 l) then
+        some [(5, (osLvR m r l).queries / resBatch), (6, (osLvR m r l).queries % resBatch)]
+      else none
   else [[]]
 
 /-- Callee `f` of arm `m`: core function `wIdx f` is `f`, its certificate within `wSBos f` at every assignment. -/

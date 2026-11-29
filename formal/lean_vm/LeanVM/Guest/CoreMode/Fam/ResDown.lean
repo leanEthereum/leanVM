@@ -244,20 +244,26 @@ theorem siteNz_of {T : NTab ℕ} (hT : tabIn carriedNz T id = true) {kv kv' : Li
   | none => exact id
   | some a => exact nzOf_mono hk hs
 
-theorem siteExp_of {L : List (String × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabIn L T id = true) {sp : List Ev}
+theorem siteExp_of {L : List (String × ℕ × ℕ × ℕ)} {T : NTab (ℕ × ℕ × ℕ)} (hT : tabOk L T id = true) {sp : List Ev}
     (hs : ∀ e ∈ sp, e ∈ spineE fn.body) (h : siteExpH T fn sp (encS f) args = true) :
     (L.all fun c ↦ c.1 != f || match args[c.2.1]? with
-      | some a => CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2
+      | some a => CoreMode.valExpB fn.body a c.2.2.1 c.2.2.2 || CoreMode.paramExpB L fn a c.2.2.1 c.2.2.2
       | none => false) = true := by
-  refine tab_all hT (φ := id)
-    (P := fun c ↦ match args[c.1]? with | some a => CoreMode.valExpB fn.body a c.2.1 c.2.2 | none => false)
+  refine tab_all (tabOk.all hT) (φ := id)
+    (P := fun c ↦ match args[c.1]? with
+      | some a => CoreMode.valExpB fn.body a c.2.1 c.2.2 || CoreMode.paramExpB L fn a c.2.1 c.2.2
+      | none => false)
     (fun c hc ↦ ?_) h
   revert hc
   obtain ⟨i, lo, hi⟩ := c
   show (match args[i]? with
-      | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body
+      | some a => CoreMode.constExpS a lo hi sp || CoreMode.armExpB a lo hi fn.body ||
+          (T.at (encS fn.name)).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble lo e'.2.1 &&
+            Nat.ble e'.2.2 hi
       | none => false) = true →
-    (match args[i]? with | some a => CoreMode.valExpB fn.body a lo hi | none => false) = true
+    (match args[i]? with
+      | some a => CoreMode.valExpB fn.body a lo hi || CoreMode.paramExpB L fn a lo hi
+      | none => false) = true
   cases args[i]? with
   | none => exact id
   | some a =>
@@ -265,7 +271,16 @@ theorem siteExp_of {L : List (String × ℕ × ℕ × ℕ)} {T : NTab (ℕ × �
     unfold CoreMode.valExpB
     unfold CoreMode.constExpS at h ⊢
     simp only [Bool.or_eq_true] at h ⊢
-    exact h.imp (any_sub hs) id
+    rcases h with (h | h) | h
+    · exact .inl (.inl (any_sub hs h))
+    · exact .inl (.inr h)
+    · -- a parameter of `fn` whose own bound the table carries
+      obtain ⟨e', he', hb⟩ := List.any_eq_true.mp h
+      obtain ⟨c, hc, h1, h2⟩ := tabOk.mem hT he'
+      refine .inr (List.any_eq_true.mpr ⟨c, hc, ?_⟩)
+      simp only [id] at h2
+      subst h2
+      simpa [h1] using hb
 
 theorem siteG_of {R : List (String × String)} {T : NTab ℕ} (hT : tabIn R T encS = true)
     (h : siteGH T fn (encS fn.name) f (encS f) = true) :
@@ -433,7 +448,7 @@ theorem downH_carryNz (hT : tabOk carriedNz D.cnz id = true) (hU : tabIn nzUp D.
     simp only [Bool.or_eq_true] at hv ⊢
     exact hv.elim (fun h ↦ .inr (selTabB_of hs h)) .inl
 
-theorem downH_carryExp {L : List (String × ℕ × ℕ × ℕ)} (hT : tabIn L D.exp id = true) (h : downH D fn w = true) :
+theorem downH_carryExp {L : List (String × ℕ × ℕ × ℕ)} (hT : tabOk L D.exp id = true) (h : downH D fn w = true) :
     CoreMode.carryExpB L fn = true := by
   unfold CoreMode.carryExpB
   exact sites_of (fun _ _ _ hd ↦ siteExp_of hT (fun _ ↦ mem_pickB) (siteD_parts hd).2.2.1) h

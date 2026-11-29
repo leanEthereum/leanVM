@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Place.ArmSlow
 
-  The facts of `open_stacked`'s dispatches into `level_residual_slow`: their numbers by kernel evaluation, their names
+  The facts of `open_stacked`'s calls of `level_residual_slow`: their numbers by kernel evaluation, their names
   by the family's prefix.
 -/
 
@@ -27,7 +27,7 @@ open LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- The facts of an arm's dispatches into `level_residual_slow`. -/
+/-- The facts of an arm's calls of `level_residual_slow`. -/
 abbrev SlowFacts (c : OsCfg) : Prop :=
   c.yrLog ≤ yrLogCap ∧ ∀ l < c.yrLevel, (osLvA c l).resFoldOff + (osLvA c l).prefixLen ≤ c.nFolds ∧
     armExactS (osSlowName c (osLvA c l)) = false ∧ lqNameB (osSlowName c (osLvA c l)) = false
@@ -36,8 +36,7 @@ abbrev SlowFacts (c : OsCfg) : Prop :=
 def slowPre : String := "level_residual_slow__L"
 
 theorem osSlowName_eq (c : OsCfg) (lv : OsLv) :
-    osSlowName c lv = slowPre ++ (natStr lv.queries ++ "_L" ++ natStr lv.prefixLen ++ "_L" ++ natStr c.yrLog ++
-      "_L" ++ natStr lv.vanish) := by
+    osSlowName c lv = slowPre ++ (natStr lv.prefixLen ++ "_L" ++ natStr c.yrLog ++ "_L" ++ natStr lv.vanish) := by
   simp only [osSlowName, slowPre, String.append_assoc]
 
 /-- The names `armExactS` and `lqNameB` read. -/
@@ -77,7 +76,7 @@ def slowNumB (c : OsCfg) : Bool :=
 /-- Every arm, every rate, by the kernel. -/
 theorem slowNum_all : ∀ m < 11, ∀ ri < 4, slowNumB (osCfgR m ri) = true := by decide +kernel
 
-/-- **Every arm's dispatches into `level_residual_slow` have their facts at every rate.** -/
+/-- **Every arm's calls of `level_residual_slow` have their facts at every rate.** -/
 theorem armSlow_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) : SlowFacts (osCfgR m ri) := by
   have h := slowNum_all m hm ri hri
   simp only [slowNumB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h

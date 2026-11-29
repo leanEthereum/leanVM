@@ -76,7 +76,9 @@ noncomputable def siteNzH (T : NTab ℕ) (kv : List V) (sp : List Ev) (c : ℕ) 
 /-- **`carryExpB`'s check of a site by the table of its list**, over a sub-spine, `c` the callee's code. -/
 noncomputable def siteExpH (T : NTab (ℕ × ℕ × ℕ)) (fn : Fn) (sp : List Ev) (c : ℕ) (args : List V) : Bool :=
   (T.at c).all fun e ↦ match args[e.1]? with
-    | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || CoreMode.armExpB a e.2.1 e.2.2 fn.body
+    | some a => CoreMode.constExpS a e.2.1 e.2.2 sp || CoreMode.armExpB a e.2.1 e.2.2 fn.body ||
+        (T.at (encS fn.name)).any fun e' ↦ decide (fn.params[e'.1]? = some a) && Nat.ble e.2.1 e'.2.1 &&
+          Nat.ble e'.2.2 e.2.2
     | none => false
 
 /-- **`callersG`'s check of a site by the table of its list**: the code `k` of `fn` the code of each caller of the
