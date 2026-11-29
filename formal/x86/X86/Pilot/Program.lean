@@ -4,6 +4,7 @@ public import X86.Pilot.FieldAxpy
 public import X86.Pilot.KeccakF
 public import X86.Pilot.Memset
 public import X86.Pilot.Permute
+public import X86.Sym.Jump
 public import X86.Code.Placed
 
 /-!
@@ -44,6 +45,17 @@ theorem keccakF [Host] (h : Host.prog = X86.Code.prog) :
 theorem permute [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Lanes_permute.offset) Permute.Pre Permute.Post :=
   Permute.spec (X86.Code.F.Lanes_permute.placed h)
+
+/-- `keccak256::keccak_f`, a tail jump to `lanes::permute::<u64>`: its contract at its address in the program. -/
+theorem keccak256KeccakF [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Keccak256_keccak_f.offset) Permute.Pre Permute.Post := by
+  have hpp := X86.Code.F.Lanes_permute.placed h
+  have hperm := permute h
+  rw [← Nat.add_zero X86.Code.F.Lanes_permute.offset, ← hpp.label X86.Code.F.Lanes_permute.entry_at] at hperm
+  have hk := (X86.Code.F.Keccak256_keccak_f.placed h).1
+  rw [show X86.Code.F.Keccak256_keccak_f.code = (.label X86.Code.F.Keccak256_keccak_f.sym : Directive) ::
+    Sym.jmpD "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteyEB4_" :: [] from rfl] at hk
+  exact Sym.Spec.of_tail hk hperm
 
 end
 
