@@ -283,6 +283,183 @@ noncomputable def pairGo (P : PairCtx) (code : List OffsetInstruction) :
   List.rec (motive := fun _ ↦ St → List (ℕ × Zip) → Option (St × List (ℕ × Zip))) (fun st acc ↦ some (st, acc))
     (fun ins _ r st acc ↦ (stepIH P ins st).bind fun p ↦ r p.1 (p.2.toList ++ acc)) code
 
+/-! ## The pass for the kernel
+
+The pass as the kernel runs it (`pairGoK`, equal to `pairGo` by `pairGoK_eq`, `PairKEq.lean`): one small definition a
+case, dispatched by the recursors (`Zip.rec`, `Stmt.casesOn`, `Atom.casesOn`, `OffsetInstruction.casesOn`) and
+branching by `Bool.rec` on raw `Nat` tests, so that a step instantiates only the case it takes, and no `match`,
+`Option.bind` or `cond` is unfolded on the way. -/
+
+
+/-- `!hasB O i && !hasB S i` by the recursor. -/
+noncomputable def kindNoneK (P : PairCtx) (i : ℕ) : Bool := Bool.rec (Bool.rec true false (hasB P.S i)) false (hasB P.O i)
+
+noncomputable def stopLK (a : Atom) : Bool :=
+  Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ _ ↦ true) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) (fun h ↦ coreFlow h) (fun _ _ ↦ false)
+
+noncomputable def normNextK (r : Zip → Option Zip) (up : List (ℕ × ℕ × List Stmt)) (ss : List Stmt) (k : ℕ) : Option Zip :=
+  r ⟨up, k, ss⟩
+
+noncomputable def normAtomK (stop : Atom → Bool) (r : Zip → Option Zip) (up : List (ℕ × ℕ × List Stmt)) (k : ℕ) (s : Stmt)
+    (ss : List Stmt) (a : Atom) : Option Zip :=
+  Bool.rec (natSeq (Nat.succ k) (normNextK r up ss)) (some ⟨up, k, s :: ss⟩) (stop a)
+
+noncomputable def normPopK (r : Zip → Option Zip) (k : ℕ) (up : List (ℕ × ℕ × List Stmt)) : Option Zip :=
+  List.rec (motive := fun _ ↦ Option Zip) (some ⟨[], k, []⟩)
+    (fun e up' _ ↦ Prod.rec (motive := fun _ ↦ Option Zip) (fun k' p ↦ natSeq (Nat.succ k') (normNextK r up' p.2)) e) up
+
+noncomputable def normStepK (stop : Atom → Bool) (r : Zip → Option Zip) (z : Zip) : Option Zip :=
+  Zip.rec (motive := fun _ ↦ Option Zip) (fun up k cur ↦ List.rec (motive := fun _ ↦ Option Zip) (normPopK r k up)
+    (fun s ss _ ↦ Stmt.casesOn (motive_1 := fun _ ↦ Option Zip) s (fun a ↦ normAtomK stop r up k s ss a)
+      (fun _ _ _ ↦ some ⟨up, k, s :: ss⟩) (fun _ _ ↦ some ⟨up, k, s :: ss⟩) (fun _ _ _ ↦ some ⟨up, k, s :: ss⟩)
+      (fun _ _ _ ↦ some ⟨up, k, s :: ss⟩) (fun _ _ _ _ ↦ some ⟨up, k, s :: ss⟩) (fun _ ↦ some ⟨up, k, s :: ss⟩)) cur) z
+
+noncomputable def normK (stop : Atom → Bool) (f : ℕ) : Zip → Option Zip :=
+  Nat.rec (motive := fun _ ↦ Zip → Option Zip) (fun _ ↦ none) (fun _ r ↦ normStepK stop r) f
+
+noncomputable def allKeyK (here : List (ℕ × Zip)) (c : Zip) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun p _ ih ↦ Bool.rec false ih (Zip.keyEq p.2 c)) here
+
+
+noncomputable def plainV (v : V) : Bool := List.rec (motive := fun _ ↦ Bool) (Nat.beq v.tag 0) (fun _ _ _ ↦ false) v.path
+
+noncomputable def findReadB (p off : ℕ) (l : List (ℕ × ℕ × Wit)) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun e _ r ↦ Bool.rec r true (Bool.rec false (Nat.beq off e.2.1) (Nat.beq p e.1))) l
+
+noncomputable def isReadK (R : Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Bool :=
+  Bool.rec false (Bool.rec false (Option.rec (motive := fun _ ↦ Bool) false (findReadB p.idx off) (getF R d.idx)) (plainV p))
+    (plainV d)
+
+noncomputable def stopSK (R : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : Bool :=
+  Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun d p off ↦ Bool.rec true false (isReadK R d p off)) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false)
+    (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) (fun h ↦ coreFlow h) (fun _ _ ↦ false)
+
+noncomputable def cellsAtK (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) : Bool :=
+  Bool.rec false (Bool.rec false (Nat.beq (X.locAt d.idx) o3) (Nat.beq off o2)) (Nat.beq (X.locAt p.idx) o1)
+
+noncomputable def zNext (up : List (ℕ × ℕ × List Stmt)) (k : ℕ) (ss : List Stmt) : Zip := natSeq (Nat.succ k) fun k ↦ ⟨up, k, ss⟩
+
+noncomputable def scanLoadK (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × Bool)) (up : List (ℕ × ℕ × List Stmt))
+    (k : ℕ) (ss : List Stmt) (d p : V) (off : ℕ) : Option (Zip × Bool) :=
+  Bool.rec (Bool.rec none (Option.rec (motive := fun _ ↦ Option (Zip × Bool)) none r (normK stopLK P.X.fuel (zNext up k ss)))
+      (isReadK P.R d p off))
+    (Option.rec (motive := fun _ ↦ Option (Zip × Bool)) none (fun z' ↦ some (z', isReadK P.R d p off))
+      (normK stopLK P.X.fuel (zNext up k ss))) (cellsAtK P.X o1 o2 o3 d p off)
+
+noncomputable def scanStepK (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × Bool)) (z : Zip) : Option (Zip × Bool) :=
+  Zip.rec (motive := fun _ ↦ Option (Zip × Bool)) (fun up k cur ↦ List.rec (motive := fun _ ↦ Option (Zip × Bool)) none
+    (fun s ss _ ↦ Stmt.casesOn (motive_1 := fun _ ↦ Option (Zip × Bool)) s
+      (fun a ↦ Atom.casesOn (motive := fun _ ↦ Option (Zip × Bool)) a (fun _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none)
+        (fun _ _ ↦ none) (fun d p off ↦ scanLoadK P o1 o2 o3 r up k ss d p off) (fun _ _ ↦ none) (fun _ _ _ ↦ none)
+        (fun _ _ _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ ↦ none) (fun _ _ ↦ none))
+      (fun _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ _ ↦ none) (fun _ ↦ none)) cur) z
+
+noncomputable def scanK (P : PairCtx) (o1 o2 o3 : ℕ) (f : ℕ) : Zip → Option (Zip × Bool) :=
+  Nat.rec (motive := fun _ ↦ Zip → Option (Zip × Bool)) (fun _ ↦ none) (fun _ r ↦ scanStepK P o1 o2 o3 r) f
+
+noncomputable def kindK (P : PairCtx) (i : ℕ) (b : Bool) : Bool :=
+  Bool.rec (Bool.rec (hasB P.S i) false (hasB P.O i)) (Bool.rec false (Bool.rec true false (hasB P.S i)) (hasB P.O i)) b
+
+noncomputable def visitDeref (P : PairCtx) (i i' o1 o2 o3 : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))
+    (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip)))
+    (Bool.rec (Bool.rec none (some (⟨i', hs', some z, rest, tabs⟩, some (i, c))) (jtd P.X o1 o2 o3 && !hasB P.S i))
+      (some (⟨i', hs', some z, rest, tabs⟩, some (i, c))) (kindNoneK P i))
+    (fun q ↦ Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip)))
+      (fun z' b ↦ Bool.rec none (some (⟨i', hs', some z', rest, tabs⟩, some (i, c))) (kindK P i b)) q)
+    (scanK P o1 o2 o3 P.X.fuel z)
+
+noncomputable def hintHeadK (P : PairCtx) (r : Zip → Option Zip) (h : Prover.Exec.Hint) (z : Zip) : Option Zip :=
+  Zip.rec (motive := fun _ ↦ Option Zip) (fun up k cur ↦ List.rec (motive := fun _ ↦ Option Zip) none
+    (fun s ss _ ↦ Stmt.casesOn (motive_1 := fun _ ↦ Option Zip) s
+      (fun a ↦ Atom.casesOn (motive := fun _ ↦ Option Zip) a (fun _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none)
+        (fun _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ _ _ ↦ none)
+        (fun _ _ _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ _ _ _ ↦ none) (fun _ _ ↦ none)
+        (fun hc ↦ Bool.rec none (Option.rec (motive := fun _ ↦ Option Zip) none r (normK stopLK P.X.fuel (zNext up k ss)))
+          (compiles P.X.locAt hc h)) (fun _ _ ↦ none))
+      (fun _ _ _ ↦ none) (fun _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ ↦ none) (fun _ _ _ _ ↦ none) (fun _ ↦ none)) cur) z
+
+noncomputable def hintStepK (P : PairCtx) (r : Zip → Option Zip) (h : Prover.Exec.Hint) (z : Zip) : Option Zip :=
+  Bool.rec (r z) (Option.rec (motive := fun _ ↦ Option Zip) none (hintHeadK P r h) (normK (stopSK P.R) P.X.fuel z))
+    (isaFlowHint h)
+
+noncomputable def hintsPK (P : PairCtx) (hs : List Prover.Exec.Hint) : Zip → Option Zip :=
+  List.rec (motive := fun _ ↦ Zip → Option Zip) some (fun h _ r ↦ hintStepK P r h) hs
+
+noncomputable def visitOther (P : PairCtx) (i i' : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))
+    (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
+  Bool.rec none (some (⟨i', hs', some z, rest, tabs⟩, some (i, c))) (kindNoneK P i)
+
+noncomputable def visitJump3 (P : PairCtx) (i i' oc od of : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))
+    (tabs : List (ℕ × Zip × ℕ)) (c z zs : Zip) : Option (St × Option (ℕ × Zip)) :=
+  (jumpStepH P i oc od of tabs z zs).map fun r ↦
+    (⟨i', hs', r.1, mergeP r.2 rest, tabReg P.X i (.jump oc od of) zs r.2 tabs⟩, some (i, c))
+
+noncomputable def visitJump (P : PairCtx) (i i' oc od of : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))
+    (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
+  Bool.rec none (Option.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) none (visitJump3 P i i' oc od of hs' rest tabs c z)
+    (normK (stopSK P.R) P.X.fuel z)) (kindNoneK P i)
+
+noncomputable def visitK2 (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint))
+    (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) ins
+    (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z) (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
+    (fun _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
+    (fun o1 o2 o3 m ↦ DerefMode.casesOn (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) m
+      (visitDeref P i i' o1 o2 o3 hs' rest tabs c z) (visitOther P i i' hs' rest tabs c z) (visitOther P i i' hs' rest tabs c z))
+    (fun oc od of ↦ visitJump P i i' oc od of hs' rest tabs c z)
+    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ visitOther P i i' hs' rest tabs c z)
+
+noncomputable def visitK (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : List Prover.Exec.Hint)
+    (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (c : Zip) :
+    Option (St × Option (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) none (visitK2 P ins i i' hs' rest tabs c)
+    (Option.rec (motive := fun _ ↦ Option Zip) none (hintsPK P h1) (normK stopLK P.X.fuel c))
+
+noncomputable def stepKSome (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : List Prover.Exec.Hint)
+    (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (here : List (ℕ × Zip))
+    (c : Zip) : Option (St × Option (ℕ × Zip)) :=
+  Bool.rec none (visitK P ins i i' h1 hs' rest tabs c) (allKeyK here c)
+
+noncomputable def stepKD (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (cur : Option Zip) (tabs : List (ℕ × Zip × ℕ)) (i' : ℕ)
+    (here rest : List (ℕ × Zip)) (h1 : List Prover.Exec.Hint) (hs' : List (ℕ × List Prover.Exec.Hint)) :
+    Option (St × Option (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip)))
+    (List.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (some (⟨i', hs', none, rest, tabs⟩, none))
+      (fun p _ _ ↦ stepKSome P ins i i' h1 hs' rest tabs here p.2) here)
+    (stepKSome P ins i i' h1 hs' rest tabs here) cur
+
+noncomputable def stepKC (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) (cur : Option Zip)
+    (tabs : List (ℕ × Zip × ℕ)) (i' : ℕ) (here rest : List (ℕ × Zip)) : Option (St × Option (ℕ × Zip)) :=
+  Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKD P ins i cur tabs i' here rest)
+    (hintsAt (Nat.add P.X.entry i) hs)
+
+noncomputable def stepKB (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) (cur : Option Zip)
+    (pend : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (i' : ℕ) : Option (St × Option (ℕ × Zip)) :=
+  Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKC P ins i hs cur tabs i') (spanP i pend)
+
+noncomputable def stepK (P : PairCtx) (ins : OffsetInstruction) (st : St) : Option (St × Option (ℕ × Zip)) :=
+  St.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip)))
+    (fun i hs cur pend tabs ↦ natSeq (Nat.succ i) (stepKB P ins i hs cur pend tabs)) st
+
+noncomputable def goK (P : PairCtx) (ins : OffsetInstruction) (r : St → List (ℕ × Zip) → Option (St × List (ℕ × Zip))) (st : St)
+    (acc : List (ℕ × Zip)) : Option (St × List (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (St × List (ℕ × Zip))) none
+    (fun p ↦ Prod.rec (motive := fun _ ↦ Option (St × List (ℕ × Zip)))
+      (fun st' o ↦ r st' (Option.rec (motive := fun _ ↦ List (ℕ × Zip)) acc (fun x ↦ x :: acc) o)) p) (stepK P ins st)
+
+noncomputable def pairGoK (P : PairCtx) (code : List OffsetInstruction) : St → List (ℕ × Zip) → Option (St × List (ℕ × Zip)) :=
+  List.rec (motive := fun _ ↦ St → List (ℕ × Zip) → Option (St × List (ℕ × Zip))) (fun st acc ↦ some (st, acc))
+    (fun ins _ r ↦ goK P ins r) code
+
+/-- `pairRun` by the kernel's pass (`pairRunK_eq`). -/
+noncomputable def pairRunK (P : PairCtx) (body : List Stmt) (code : List OffsetInstruction)
+    (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Option (List (ℕ × Zip)) :=
+  (pairGoK P code ⟨0, d.2.2, some (Zip.init body), [], []⟩ []).bind fun p ↦ alignEnd p.1 p.2
+
 /-- The zipper at each offset reached, from the body's start at offset `0`. -/
 noncomputable def pairRun (P : PairCtx) (body : List Stmt) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Option (List (ℕ × Zip)) :=
@@ -292,7 +469,7 @@ noncomputable def pairRun (P : PairCtx) (body : List Stmt) (code : List OffsetIn
 reads' `DEREF` offsets `O` and its stores' `S`, the context evaluated first. -/
 noncomputable def pairOk (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
-  (PairCtx.ofH X H O S).seq fun P ↦ alignPre P.X d && (pairRun P body code d).isSome
+  (PairCtx.ofH X H O S).seq fun P ↦ alignPre P.X d && (pairRunK P body code d).isSome
 
 /-- **The body position at offset `off`**, where the pass reaches it. -/
 noncomputable def pairAt (P : PairCtx) (body : List Stmt) (code : List OffsetInstruction)

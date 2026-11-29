@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairRun
+public import LeanVM.Guest.CoreMode.PairKEq
 public import LeanVM.Guest.Bridge.ProgAlSlice
 
 /-!
@@ -84,7 +85,7 @@ noncomputable def winOkHS (X : AlignCtx) (H : HCert) (O S : Trie Unit) (body : L
     (C : List (List OffsetInstruction)) (A : List (List (ℕ × List Prover.Exec.Hint))) (a b ha hb : PCut)
     (Ka Kb : KSt) : Bool :=
   sliceOkK C a b && sliceOkK A ha hb && (PairCtx.ofH X H O S).seq fun P ↦
-    (pairGo P (sliceK C a b) (stOfK body (sliceK A ha hb) Ka) []).any fun p ↦
+    (pairGoK P (sliceK C a b) (stOfK body (sliceK A ha hb) Ka) []).any fun p ↦
       p.1.hs.isEmpty && kstEqK (keyOfSt p.1) Kb
 
 /-- The last cuts and state: at the chunks' end, no hint left, nothing pending. -/
@@ -180,7 +181,7 @@ theorem winOkHS_run {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : List St
     sliceOk C a b = true ∧ sliceOk A ha hb = true ∧ ∃ st acc,
       pairGo (PairCtx.ofH X H O S) (slice C a b) (stOfK body (slice A ha hb) Ka) [] = some (st, acc) ∧
         st.hs = [] ∧ keyOfSt st = Kb := by
-  simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq] at h
+  simp only [winOkHS, Bool.and_eq_true, PairCtx.seq_eq, sliceOkK_eq, sliceK_eq, pairGoK_eq] at h
   obtain ⟨⟨hc, ha⟩, h⟩ := h
   refine ⟨hc, ha, ?_⟩
   generalize pairGo _ _ _ _ = r at h
@@ -266,7 +267,7 @@ theorem pairOk_of_chainS {X : AlignCtx} {H : HCert} {O S : Trie Unit} {body : Li
     {A : List (List (ℕ × List Prover.Exec.Hint))} (hA : A.flatten = d.2.2) {ks : List (PCut × PCut × KSt)}
     (hc : ChainHS X H O S body C A ((0, 0), (0, 0), ⟨0, some ([], 0), [], []⟩) ks) :
     pairOk X H O S body C.flatten d = true := by
-  rw [pairOk, PairCtx.seq_eq]
+  rw [pairOk, PairCtx.seq_eq, pairRunK_eq]
   change (alignPre X d && (pairRun (PairCtx.ofH X H O S) body C.flatten d).isSome) = true
   rw [hpre, Bool.true_and]
   have h0 : stOfK body (restL A (0, 0)) ⟨0, some ([], 0), [], []⟩ = ⟨0, d.2.2, some (Zip.init body), [], []⟩ := by

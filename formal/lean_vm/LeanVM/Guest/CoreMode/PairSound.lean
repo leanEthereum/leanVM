@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairRun
+public import LeanVM.Guest.CoreMode.PairKEq
 public import LeanVM.Guest.Bridge.AlignSound
 
 /-!
@@ -417,7 +418,7 @@ theorem pairOk_iff {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : Lis
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} :
     pairOk X H O S body code d = true ↔
       alignPre X d = true ∧ ∃ l, pairRun (PairCtx.ofH X H O S) body code d = some l := by
-  rw [pairOk, PairCtx.seq_eq]
+  rw [pairOk, PairCtx.seq_eq, pairRunK_eq]
   change (alignPre X d && (pairRun (PairCtx.ofH X H O S) body code d).isSome) = true ↔ _
   simp only [Bool.and_eq_true, Option.isSome_iff_exists]
 
