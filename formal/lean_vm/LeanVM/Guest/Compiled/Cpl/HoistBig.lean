@@ -20,7 +20,10 @@ advice read the hints only, an instruction without hints adding nothing (`stream
 `fnHints_sparse`). `entryOk_of_sparse` gives `entryOk`.
 
 `constsAll p`: every function's constant parameters are those `constTable p` gives, so
-`withConstTable p = p` (`withConstTable_of`).
+`withConstTable p = p` (`withConstTable_of`). `constTable_of` gives `constTable p` from its passes,
+each a fold over the functions the kernel decides in runs (`foldIn`, `foldIn_glue`, `foldIn_all`):
+the calls outside each function (`outsideF`), then four refinements (`seenF`, `keepF`,
+`refineConsts_of`) and the check; `constsAll_of` reads `constsAll` from the table.
 -/
 
 namespace LeanVM.Guest.Compiled.Cpl
@@ -94,6 +97,60 @@ theorem withConstTable_of {p : List TracedFn} (h : constsAll p = true) : withCon
   simp only [decide_eq_true_eq] at this
   rw [this]
   rfl
+
+/-- A fold of `F` over functions `a` to `b - 1` of `ps` from `acc`: `constTable`'s passes in runs the
+kernel decides apart (`foldIn_glue`, `foldIn_all`). -/
+def foldIn (F : Consts → Fn → Consts) (ps : Program) (a b : ℕ) (acc : Consts) : Consts :=
+  ((ps.drop a).take (b - a)).foldl F acc
+
+theorem foldIn_glue {F : Consts → Fn → Consts} {ps : Program} {a b c : ℕ} {acc acc' acc'' : Consts}
+    (h₁ : foldIn F ps a b acc = acc') (h₂ : foldIn F ps b c acc' = acc'') (hab : a ≤ b) (hbc : b ≤ c) :
+    foldIn F ps a c acc = acc'' := by
+  unfold foldIn at *
+  have e : c - a = (b - a) + (c - b) := by omega
+  have hd : (ps.drop a).drop (b - a) = ps.drop b := by
+    rw [List.drop_drop]; congr 1; omega
+  rw [e, List.take_add, List.foldl_append, h₁, hd, h₂]
+
+theorem foldIn_all {F : Consts → Fn → Consts} {ps : Program} {n : ℕ} {acc acc' : Consts}
+    (hn : ps.length = n) (h : foldIn F ps 0 n acc = acc') : ps.foldl F acc = acc' := by
+  unfold foldIn at h
+  rw [List.drop_zero, Nat.sub_zero, ← hn, List.take_of_length_le le_rfl] at h
+  exact h
+
+/-- `constTable`'s first pass: the calls outside each function. -/
+def outsideF (L : Loops) (acc : Consts) (f : Fn) : Consts :=
+  collectBlock L (some f.name) [] acc f.body
+
+/-- `refineConsts`'s pass over the calls, each function's entries in `T` known at its entry. -/
+def seenF (L : Loops) (T acc : Consts) (f : Fn) : Consts :=
+  collectBlock L none (entryKnown T.at f) acc f.body
+
+/-- `refineConsts`'s restriction of `T` to what the calls `seen` met agree on. -/
+def keepF (T seen acc : Consts) (f : Fn) : Consts :=
+  match T[f.name]? with
+  | none => acc
+  | some xs => acc.insert f.name (xs.filter (seen.at f.name).contains)
+
+theorem refineConsts_of {L : Loops} {ps : Program} {T S T' : Consts} (hs : ps.foldl (seenF L T) {} = S)
+    (hk : ps.foldl (keepF T S) {} = T') : refineConsts L ps T = T' := by
+  subst hs hk
+  rfl
+
+/-- **`constTable` from its passes**: the calls outside each function, four refinements, the check. -/
+theorem constTable_of {p : List TracedFn} {L : Loops} {O T₁ T₂ T₃ T₄ : Consts}
+    (hL : loopTable p = L) (hO : (p.map (·.core)).foldl (outsideF L) {} = O)
+    (h₁ : refineConsts L (p.map (·.core)) O = T₁) (h₂ : refineConsts L (p.map (·.core)) T₁ = T₂)
+    (h₃ : refineConsts L (p.map (·.core)) T₂ = T₃) (h₄ : refineConsts L (p.map (·.core)) T₃ = T₄)
+    (hok : ConstsOk T₄.at (p.map (·.core)) = true) : constTable p = T₄ := by
+  subst hL hO h₁ h₂ h₃ h₄
+  exact ite_eq_left hok
+
+theorem constsAll_of {p : List TracedFn} {T : Consts} (hT : constTable p = T)
+    (h : p.all (fun tf => decide (T.at tf.core.name = tf.consts)) = true) : constsAll p = true := by
+  unfold constsAll
+  rw [hT]
+  exact h
 
 /-! ## Runs of entries -/
 

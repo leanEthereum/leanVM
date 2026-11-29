@@ -3,7 +3,7 @@ module
 public import LeanVM.Cli.GuestKernelM
 public import LeanVM.Guest.Data.Functions
 public import Statement.Data.AdviceHints
-public import LeanVM.Guest.Compiled.Cpl.HoistAt
+public import LeanVM.Guest.Compiled.Cpl.HoistBig
 
 /-!
 # `guest-kernel`, the pipeline's checks: the `T*` modules
@@ -22,7 +22,11 @@ back end's pipeline `compileTraced` runs past `lowerProgram` (`Guest/Compiled/Cp
   (`entryOk_of_sparse`);
 * `TOff{k}.lean`: the frame offsets of the statement's functions (`offsetsIn`), runs of at most
   `maxOff` instructions a declaration;
-* `TConsts.lean`: the guest's input holds its constant parameters (`constsAll`);
+* `TCD.lean`, `TCO.lean`, `TCS{k}.lean`, `TCK.lean`, `TConsts.lean`: the guest's input holds the
+  constant parameters `constTable` gives (`constsAll`), from its passes (`constTable_of`): the
+  tables after each run of at most `maxConsts` instructions of each pass written out (`TCD`), the
+  calls outside each function (`TCO`, `foldIn (outsideF loopsG)`), the four refinements (`TCS{k}`,
+  `seenF` and `keepF`), the check of the last table (`TCK`, `constsIn`);
 * `TAll.lean`: their composition, `KEval.guest_compileTraced_ok : compileTraced guestTraced =
   .ok guestAssembled`, its size, its program and its advice (`main`'s frame, the hints by pc).
 
@@ -47,6 +51,9 @@ def maxOff : Nat := 25000
 
 /-- An offsets module's budget of instructions. -/
 def maxOffModule : Nat := 100000
+
+/-- A declaration's budget of instructions of a pass of `constTable` (`foldIn`, `constsIn`). -/
+def maxConsts : Nat := 60000
 
 def modBase : String := GuestKernelM.modBase
 
@@ -123,6 +130,93 @@ def chainLines (step : String) (parts : List (Nat × Nat × String)) (n : Nat) :
   if tot != n then throw s!"runs cover {tot} of {n}"
   return lines.toList
 
+/-- A trie as a term. -/
+def pTrie {α : Type} (pa : α → String) : Trie α → String
+  | .nil => "Trie.nil"
+  | .node v l r => s!"(Trie.node {GuestKernelM.pOpt pa v} {pTrie pa l} {pTrie pa r})"
+
+/-- A table of constant parameters as a term. -/
+def pConsts (T : Consts) : String :=
+  let pEntry (q : String × List (Nat × E)) : String :=
+    s!"({q.1.quote}, {GuestKernelM.pList (q.2.map fun (k, c) => s!"({k}, {GuestKernelM.pE c})")})"
+  s!"⟨{pTrie (fun b => GuestKernelM.pList (b.map pEntry)) T.t}⟩"
+
+/-- The proof of `foldIn F coreProgram 0 b acc = acc'` (or `constsIn`'s, `glue` its lemma) from the
+theorems of runs `[a, b)`, `name a b` naming them. -/
+def glueRuns (glue : String) (name : Nat → Nat → String) (runs : List (Nat × Nat)) : String :=
+  match runs with
+  | [] => "rfl"
+  | (a, b) :: rest => rest.foldl (init := name a b) fun t (c, d) =>
+      s!"({glue} {t}\n      {name c d} (by decide) (by decide))"
+
+/-- The modules of the constant parameters' check (`TCD`, `TCO`, `TCS1` to `TCS4`, `TCK`,
+`TConsts`), the passes of `constTable` run natively on `P` in runs of `sizes`. -/
+def constsFiles (P : List TracedFn) (sizes : Array Nat) : Except String (List (String × String)) := do
+  let core := P.map (·.core)
+  let loops := loopTable P
+  let n := core.length
+  let runs := runsBy maxConsts [] sizes
+  -- the tables after each run of a pass, from the empty one
+  let pass (F : Consts → Fn → Consts) : List Consts :=
+    (runs.foldl (fun (acc, out) (a, b) =>
+      let acc' := ((core.drop a).take (b - a)).foldl F acc
+      (acc', out ++ [acc'])) (({} : Consts), [])).2
+  let mut data : Array String := #[]
+  let mut files : List (String × String) := []
+  let prevOf (l : String) (a : Nat) : String := if a == 0 then "{}" else s!"c{l}_{a}"
+  -- a pass's data, its runs' theorems and their composition, `F` as a term
+  let passText (l F what : String) (accs : List Consts) : Array String × String :=
+    let ds := (runs.zip accs).toArray.map fun ((_, b), T) =>
+      s!"\n/-- {what}: the table after function {b - 1}. -/\ndata_lit c{l}_{b} : Consts :=\n  {pConsts T}\n"
+    let thms := String.join (runs.map fun (a, b) =>
+      s!"{GuestKernelM.unbounded}\nkernel_rfl f{l}_{a}_{b} :\n    foldIn ({F}) coreProgram {a} {b} {prevOf l a} = c{l}_{b}\n")
+    let all := s!"\n/-- **{what}**, over every function. -/\ntheorem pass{l} : (guestTraced.map (·.core)).foldl ({F}) \{} = c{l}_{n} := by\n" ++
+      s!"  rw [guestTraced_core]\n  exact foldIn_all coreProgram_length\n    {glueRuns "foldIn_glue" (fun a b => s!"f{l}_{a}_{b}") runs}\n"
+    (ds, thms ++ all)
+  let imp := s!"public import {modBase}.TCD\npublic import LeanVM.Guest.Compiled.Cpl.HoistBig\npublic import LeanVM.Compiler.KernelLit\n"
+  -- the calls outside each function
+  let accO := pass (Compiled.Cpl.outsideF loops)
+  let some tO := accO.getLast? | throw "no functions"
+  let (dO, bO) := passText "O" "outsideF loopsG" "The calls outside each function" accO
+  data := data ++ dO
+  files := files ++ [("TCO", header "TCO" "constTable's first pass: the calls outside each function, by runs." ++
+    imp ++ opening ++ bO ++ closing)]
+  -- the refinements
+  let mut T := tO
+  let mut tName := s!"cO_{n}"
+  for k in [1:5] do
+    let accS := pass (Compiled.Cpl.seenF loops T)
+    let some tS := accS.getLast? | throw "no functions"
+    let T' := core.foldl (Compiled.Cpl.keepF T tS) {}
+    let (dS, bS) := passText s!"S{k}" s!"seenF loopsG {tName}" s!"The calls of refinement {k}" accS
+    data := data ++ dS ++ #[s!"\n/-- The table after refinement {k}. -/\ndata_lit cT{k} : Consts :=\n  {pConsts T'}\n"]
+    let keep := s!"{GuestKernelM.unbounded}\nkernel_rfl keep{k} : coreProgram.foldl (keepF {tName} cS{k}_{n}) \{} = cT{k}\n" ++
+      s!"\n/-- **Refinement {k}** of the table. -/\ntheorem refine{k} : refineConsts loopsG (guestTraced.map (·.core)) {tName} = cT{k} :=\n" ++
+      s!"  refineConsts_of passS{k} (by rw [guestTraced_core]; exact keep{k})\n"
+    files := files ++ [(s!"TCS{k}", header s!"TCS{k}" s!"constTable's refinement {k}, by runs." ++
+      imp ++ opening ++ bS ++ keep ++ closing)]
+    T := T'
+    tName := s!"cT{k}"
+  if pConsts T != pConsts (constTable P) then throw "constTable's passes differ from constTable"
+  unless ConstsOk T.at core do throw "constTable's check fails"
+  -- the check of the last table
+  let ck := String.join (runs.map fun (a, b) =>
+    s!"{GuestKernelM.unbounded}\ntheorem ck_{a}_{b} : constsIn cT4.at coreProgram {a} {b} = true := by\n  decide +kernel\n")
+  files := files ++ [("TCK", header "TCK" "constTable's check of its last table, by runs." ++
+    imp ++ "public import LeanVM.Compiler.Sound.Compiles\n" ++ opening ++ ck ++
+    "\n/-- **The last table is right of the guest's functions.** -/\ntheorem constsOk4 : ConstsOk cT4.at (guestTraced.map (·.core)) = true := by\n" ++
+    "  rw [guestTraced_core]\n  refine constsOk_of_in (by decide +kernel) ?_\n  rw [coreProgram_length]\n" ++
+    s!"  exact {glueRuns "constsIn_glue" (fun a b => s!"ck_{a}_{b}") runs}\n" ++ closing)]
+  files := files ++ [("TCD", header "TCD" "The tables of constTable's passes on the guest, after each run of functions." ++
+    "public import LeanVM.Compiler.Consts\npublic meta import LeanVM.Compiler.DataLit\n" ++ GuestKernelM.openingD ++
+    String.join data.toList ++ closing)]
+  files := files ++ [("TConsts", header "TConsts" "The guest's input holds the constant parameters constTable gives." ++
+    String.join ((["TCO", "TCS1", "TCS2", "TCS3", "TCS4", "TCK"]).map fun m => s!"public import {modBase}.{m}\n") ++ opening ++
+    s!"{GuestKernelM.unbounded}\ntheorem consts_all : guestTraced.all (fun tf => decide (cT4.at tf.core.name = tf.consts)) = true := by\n  decide +kernel\n" ++
+    "\n/-- **The guest's input holds its constant parameters.** -/\ntheorem consts_ok : constsAll guestTraced = true :=\n" ++
+    "  constsAll_of (constTable_of loopsG_eq passO refine1 refine2 refine3 refine4 constsOk4) consts_all\n" ++ closing)]
+  return files
+
 /-- **The pipeline run natively** on the guest's input, against the statement's data. -/
 def check (P : List TracedFn) : Except String Unit := do
   unless (P.all fun tf => decide ((constTable P).at tf.core.name = tf.consts)) do
@@ -181,9 +275,7 @@ def files (P : List TracedFn) (pls : List Placed) : Except String (List (String 
     files := files ++ [(s!"TOff{k}", header s!"TOff{k}" "The frame offsets of the statement's functions, by runs." ++
       "public import LeanVM.Guest.Compiled.Cpl.HoistAt\n" ++ functionsImports ++ opening ++ body ++ closing)]
   -- the constant parameters
-  files := files ++ [("TConsts", header "TConsts" "The guest's input holds the constant parameters constTable gives." ++
-    "public import LeanVM.Guest.Compiled.Cpl.HoistBig\n" ++ opening ++
-    "\n/-- **The guest's input holds its constant parameters.** -/\ntheorem consts_ok : constsAll guestTraced = true := by\n  decide +kernel\n" ++ closing)]
+  files := files ++ (← constsFiles P sizes)
   -- the collection
   let mut parts : List (Nat × Nat × String) := small.map fun (a, b) => (a, b, s!"hoist_{a}_{b}")
   for j in bigEntries do
