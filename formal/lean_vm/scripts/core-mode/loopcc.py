@@ -50,7 +50,8 @@ def candidates(S=None):
     return out
 
 
-def infer_one(k, S):
+def infer_one(k, S, hcsig=None):
+    """`hcsig`: callees whose own heap signature their callers name (`callc.infer_one`'s), by stable name."""
     EM = callc._em()
     params, body = CORE[k]
     np = len(params)
@@ -95,6 +96,12 @@ def infer_one(k, S):
             raise No('callee without mode signature')
         if I.callee(f) == k:
             raise No('recursive')
+        if hcsig and I.callee(f) in hcsig:
+            h = hcsig[I.callee(f)].clone()
+            if f in cs and cs[f].key() != h.key():
+                raise No('callee arity')
+            cs[f] = h
+            continue
         # `CoreMode.fitBL`: `callc.py`'s `fitB`; no pointer cell guaranteed (`calleePtrOk`)
         h = callc.callee_sig(Gf, len(s[2]), len(s[3]), ext=False)
         # `fitBL` and `callChk`: no returned word's monomial at a loop's call
@@ -162,7 +169,7 @@ def infer_one(k, S):
     import callcres
     if H.res and not callcres.res_ok(k, H.res, S):
         raise No('residuals')
-    return dict(cert=H, cs=hs)
+    return dict(cert=H, cs=hs, own=own)
 
 
 def results(verbose=False):

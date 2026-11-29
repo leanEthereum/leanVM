@@ -1,8 +1,8 @@
 /-
   LeanVM.Compiler.Complete.ExecPrologue
 
-  The jump tables' prologue (`PrologueStmt`): `__jump_tables`' `SET`s run on the honest memory
-  from the initial registers to `main`'s entry, counted and tracked.
+  The jump tables' prologue (`PrologueStmt`): `__jump_tables`' `SET`s run on any memory covering
+  the honest writes from the initial registers to `main`'s entry, counted and tracked.
 -/
 
 module
@@ -14,8 +14,8 @@ public import LeanVM.Compiler.Sound.Main
 # The prologue
 
 `jt_fetch_all`: instruction `s` of a compiled program, `s` below the number of slots, is the
-`SET` of slot `s`'s word (`World.slotWordB`) to cell `tablesBase + s` of `main`'s frame; the honest
-memory holds that word there (`jt_honest_all`). So from `(g^0, 1)` the `SET`s run, one step each,
+`SET` of slot `s`'s word (`World.slotWordB`) to cell `tablesBase + s` of `main`'s frame; a memory
+covering the honest writes holds that word there (`jt_covers_all`). So from `(g^0, 1)` the `SET`s run, one step each,
 to `main`'s entry (`W.ent "main" = W.slots.size`), and with no hint at them each step writes its
 cell on the track (`prologue`).
 -/
@@ -95,13 +95,13 @@ theorem jt_fetch_all (hW : W.Compiled) :
 
 /-- **The prologue.** -/
 theorem prologue : PrologueStmt := by
-  intro κ₀ W hW hdr rd T hT hH
+  intro κ₀ W hW hdr rd T hT hH κ L hL
   obtain ⟨hent, hpc, hfetch⟩ := jt_fetch_all hW
-  have hjt := jt_honest_all hW hT hH
-  have hset : ∀ s (hs : s < W.slots.size), Holds (W.honestB hdr T) s (addressOfIndex 0)
+  have hjt := jt_covers_all hW hT hH hL
+  have hset : ∀ s (hs : s < W.slots.size), Holds L s (addressOfIndex 0)
       (slotSet W s W.slots[s]) := by
     intro s hs
-    show (W.honestB hdr T).read (addressOfIndex 0 * addressOfIndex (W.layout.tablesBase + s)) = _
+    show L.read (addressOfIndex 0 * addressOfIndex (W.layout.tablesBase + s)) = _
     rw [show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul]
     exact (hjt s _ (Array.getElem?_eq_some_iff.mpr ⟨hs, rfl⟩)).1
   have hf : ∀ s (hs : s < W.slots.size), W.prog.fetch (addressOfIndex s) =
@@ -109,7 +109,7 @@ theorem prologue : PrologueStmt := by
     fun s hs => hfetch (Array.getElem?_eq_some_iff.mpr ⟨hs, rfl⟩)
   have h1 : (1 : K) = addressOfIndex 0 := by rw [addressOfIndex, pow_zero]
   refine ⟨?_, ?_⟩
-  · have hwalk : ∀ i ≤ W.slots.size, Core.RunC W.prog (W.honestB hdr T) Registers.initial
+  · have hwalk : ∀ i ≤ W.slots.size, Core.RunC W.prog L Registers.initial
         ⟨addressOfIndex i, 1⟩ (fun op => if op = .setConstant then i else 0) := by
       intro i
       induction i with
@@ -149,7 +149,7 @@ theorem prologue : PrologueStmt := by
       congr
       funext c
       exact propext (hw c)
-    have key : ∀ i ≤ W.slots.size, TSeg W.prog (W.honestB hdr T) C i 0 0 a i 0
+    have key : ∀ i ≤ W.slots.size, TSeg W.prog L C i 0 0 a i 0
         (a.addRun W.layout.tablesBase i) := by
       intro i
       induction i with
@@ -184,7 +184,7 @@ theorem prologue : PrologueStmt := by
           have hoeq : o = W.layout.tablesBase + i :=
             gpow_injOn (show o ∈ Set.Iio (2 ^ 64 - 1) by simp only [Set.mem_Iio]; omega)
               (show W.layout.tablesBase + i ∈ Set.Iio (2 ^ 64 - 1) by simp only [Set.mem_Iio]; omega) ho
-          have hstep : LeanVM.Semantics.step W.prog (W.honestB hdr T) ⟨g ^ i, g ^ 0⟩ =
+          have hstep : LeanVM.Semantics.step W.prog L ⟨g ^ i, g ^ 0⟩ =
               some ⟨g ^ (i + 1), g ^ 0⟩ := by
             rw [step_of_fetch_eq_some (hf i hi')]
             exact (execute_iff_holds rfl).mpr ⟨hset i hi', rfl⟩

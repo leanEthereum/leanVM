@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Mem
 passing the per-function conditions. -/
 theorem program_complete_core : ProgramCompleteCoreStmt := by
   intro κ₀ W hW hC keyed hdr T M hT hv hb hp hl h0 h1 hs ha
-  obtain ⟨ν, rd, hH⟩ := honestAt_of_core hW hC hv hb hp hl h0 h1 hs ha
+  obtain ⟨ν, rd, hH⟩ := honestAt_of_core hW hC (hdrB_keeps W) hv hb hp hl h0 h1 hs ha
   obtain ⟨c, hc, hle⟩ := program_complete W hW hC keyed hdr rd _ (by rw [name_retemp]; exact hT) hH
   exact ⟨ν, c, hc, hle⟩
 

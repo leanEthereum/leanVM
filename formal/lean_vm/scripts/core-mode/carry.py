@@ -398,7 +398,7 @@ def render():
         t = [header(mod, 'The carried and nonzero facts\' checks, functions %d to %d.' % (a, a + m - 1))]
         one = keys[a] if m == 1 and keys[a] in F and len(F[keys[a]]['body']) > NZ_MIN else None
         # the nonzero facts by the indexed check (`Fam/CarryIdx.lean`), equal to `carryNzG`
-        t.append('public import LeanVM.Guest.CoreMode.Fam.CarryIdx\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Core.Memory\n\n'
+        t.append('public import LeanVM.Guest.CoreMode.Fam.CarryIdx\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
                  'public section\n\ntheorem carry_%d : RangeOk (fun _ fn => carryG fn) %d %d := by\n'
                  '  unfold RangeOk; decide +kernel\n\n' % (a, a, m))
         if one:
@@ -422,7 +422,7 @@ def render():
     t = [header(mod, 'The carried and nonzero facts\' checks, every function.')]
     t.append(''.join('public import %s\n' % m for m in mods))
     t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n')
-    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core.Memory\n\npublic section\n\n')
+    t.append('\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n')
     for name, chk, what in (('carry', 'carryG', 'carried'), ('carryNz', 'carryNzG', 'nonzero')):
         app = '%s_0' % name
         for a, m in ranges[1:]: app = '(%s.append %s_%d)' % (app, name, a)

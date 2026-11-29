@@ -62,9 +62,7 @@ end LeanVM.Guest.Res
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (Wit expFacts dimFacts
   claimPairs busPairs tabPairs TermFront)
 open LeanVM.Protocol.Verifier (gen Layout BusResult ColumnClaim)
@@ -222,13 +220,9 @@ variable {r : Ref}
 
 section
 
-variable {A : String → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 section
-
-variable {A : String → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

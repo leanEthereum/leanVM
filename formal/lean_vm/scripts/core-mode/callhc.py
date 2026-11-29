@@ -111,7 +111,7 @@ def infer_hc(k, eqs=False):
         raise callc.No('recheck')
     if H.res:
         raise callc.No('residuals')
-    return dict(cert=H, cs={}, dsp=None, hc=True, hcs=[]), G0
+    return dict(cert=H, cs={}, hc=True, hcs=[]), G0
 
 
 def arity(body, f):
@@ -212,7 +212,7 @@ def infer_hc_calls(k, S, hcsig):
                 G0, H = G1, H1
             else:
                 i += 1
-    return dict(cert=H, cs={f: sigs[I.callee(f)] for f in cs}, dsp=callc.dsp_of(k, body), hc=True,
+    return dict(cert=H, cs={f: sigs[I.callee(f)] for f in cs}, hc=True,
                 hcs=sorted(hcs)), G0
 
 
@@ -273,6 +273,7 @@ def extend(out, why, S, verbose=False):
             lost['caller ' + str(e).split(':')[0]] += 1
             continue
         hcsig = trial
+        r['own'] = G0
         got[k] = r
         for c, rc in new.items():
             out[c] = rc

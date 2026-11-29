@@ -299,10 +299,10 @@ theorem Ok.call_res (hX : X.Ok) (hE : X.Env ck) {en : List Ev} {e : Ev} {cl : Ca
   have hkk := kidsB_kids hk
   have hkp := kidPos_get (fs := X.W.fsB) (lp := X.W.core.loop) (p := (X.I.fp, X.I.cur)) (f := X.f)
     (bufs := X.bufs) (by unfold kidsB at hk; exact hk)
-  have hlr := loopRes_of_checked hW hH hE.log28 hE.inst hX.node htf hname hpa hX.walk hcj hkk hkp hcs hcf
+  have hlr := loopRes_of_checked hW hH hE.covers hE.log28 hE.inst hX.node htf hname hpa hX.walk hcj hkk hkp hcs hcf
     hcl hargs
   rw [nxtOf_all] at hnfp ⊢
-  exact (hE.hC X.W hW X.hdr rd0 X.T hE.main hH hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids hX.node X.tf htf
+  exact (hE.hC X.W hW X.hdr rd0 X.T hE.main hH X.L hE.covers hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids hX.node X.tf htf
     hname X.pf hpa X.es X.vs hX.walk).2 (calls en).length cl k _ hcj hkk hkp |>.1 c hcs hcf hcl htk
     (by unfold kidsB at hnfp; exact hnfp) hargs hlr
 
@@ -853,7 +853,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       intro off src mode hmem hH
       have hlt := (Ok.tail_store hX htl hatP hseg hkf hkle (off := off) (src := src) (mode := mode) hmem).2.1
       exact hI4.minv.H c.nfp off hH (J.fp + off) (by rw [hnfpM]; simp [pow_add]) (by omega)
-    have hpreJ : InstPre X.W X.hdr X.T X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a4 := {
+    have hpreJ : InstPre X.W X.T X.L X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a4 := {
       next := by rw [hI4.next, hJcur, nxtOf_all]; rfl
       cur := hI4.cur
       entry := by
@@ -887,7 +887,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
             (hsto _ (Or.inr (Or.inr (Or.inl ⟨hls, rfl⟩))))
       tables := hI4.tables
       written := hpre'
-      ret := fun _ => ⟨X.pc0 + (pos + (callPre c).length + 1), X.fp, by rw [show retRegs (X.W.honestB X.hdr X.T) (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
+      ret := fun _ => ⟨X.pc0 + (pos + (callPre c).length + 1), X.fp, by rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
         by have := hX.next_lt hatJ; omega, hX.fp_lt⟩ }
     obtain ⟨post1, hplace⟩ := hX.kid_place he hpfx1 hkk
     obtain ⟨post2, hpplace⟩ := hX.kid_pplace he hpfx1 hkk

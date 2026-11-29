@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Count.VsWordsOs
 public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.B2C.RunsConsec
 public import LeanVM.Guest.B1.Whir.CRecHos
 public import LeanVM.Guest.B1.Place.ArmPops
 public import LeanVM.Guest.B1.Place.OsFinal
@@ -44,7 +43,7 @@ def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
   ∀ hc : c < w.children.length,
     (childShape bytecode w.children[c]).1 - B1.Whir.minOpenLog < B1.Whir.openArms ∧
       (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
-        vsTsAny B2C.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
+        vsTsAny Deployed.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
 
 end
@@ -103,19 +102,19 @@ noncomputable def mainPopsD (seed : Digest) (s : NodeStatement) (w : NodeWitness
 
 /-- **Each child's claim lists' digests within `ccBM`, by trees of honest shape popping their slots' pushes**, at
 the deployed frame sizes. -/
-def ChildListPopsHyp : Prop :=
+def ChildListPopsHyp (cert : String → V → ℕ) : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w →
-    ChildListGoalsTBR B2C.fs B2C.cert 0 seed s w
+    ChildListGoalsTBR Deployed.fs cert 0 seed s w
       (fun rd c t => B1.Main.ccHonest (hKid s w c).ex (hMonoX s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun rd c t => B1.Main.ccHonest (hKid s w c).es (hMonoS s w c) t ∧
         t.pops coreProgram rd = Hints.childSlotPushes ((sPlan s w).childSlots.getD c []))
-      (fun c => B1.Digest.ccBM B2C.fs Count.wSB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM B2C.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
+      (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => B1.Digest.ccBM Deployed.fs Count.wSB (hMonoS s w c) (hKid s w c).es)
 
 /-- **`ChildListPopsHyp` holds** (`childListGoalsTBR_honest`). -/
-theorem childListPopsHyp : ChildListPopsHyp := fun _ _ _ _ hl =>
-  B1.Main.childListGoalsTBR_honest B2C.cert hl Count.mainStatics.ls
+theorem childListPopsHyp (cert : String → V → ℕ) : ChildListPopsHyp cert := fun _ _ _ _ hl =>
+  B1.Main.childListGoalsTBR_honest cert hl Count.mainStatics.ls
 
 end
 end LeanVM.Guest.Budget

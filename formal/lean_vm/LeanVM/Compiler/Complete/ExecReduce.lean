@@ -13,12 +13,12 @@ public import LeanVM.Core.RunCount
 /-!
 # The executor's completeness from its pieces
 
-`program_exec_complete_of`: `TrackedRunStmt` gives, at some temporaries, a counted run of the
-program on the honest memory from the initial registers to the final ones and the tracked
-reference run; the honest memory holds the header, so the run is a valid execution
-(`HoldsPublicInput`, `run`), of at most `maxSteps` steps by the budget; `execute_of_track` makes
-the executor return an execution of the reference's opcode counts (`count_eq_of_runC`: the
-counted run's) and at most its memory, valid by `execute_sound`.
+`program_exec_complete_of`: `TrackedRunStmt` gives, at some temporaries, a memory (the honest
+memory extended by the hints' words) and a counted run of the program on it from the initial
+registers to the final ones and the tracked reference run; the memory holds the header, so the run
+is a valid execution (`HoldsPublicInput`, `run`), of at most `maxSteps` steps by the budget;
+`execute_of_track` makes the executor return an execution of the reference's opcode counts
+(`count_eq_of_runC`: the counted run's) and at most its memory, valid by `execute_sound`.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -53,15 +53,15 @@ theorem program_exec_complete_of (hB : HintTableStmt) (hC : ReserveStmt) (hD : H
     (hA : TrackedRunStmt) : ProgramExecCompleteStmt := by
   intro p a hp κ₀ W hWp hW hs keyed hdr T M hR streams hE input h0 h1
   have hdec := (hB p a hp W hWp hW hs).1
-  obtain ⟨ν, c, hc, hcle, hr0, hr1, hmf, ht⟩ :=
+  obtain ⟨ν, L, c, hc, hcle, hr0, hr1, hmf, ht⟩ :=
     hA hB hC hD p a hp W hWp hW hs keyed hdr T M hR streams hE
   have htot : (reT W T ν).total W.fsB = T.total W.fsB := total_retemp _ _
-  obtain ⟨-, -, -, -, -, hbud⟩ := hE ν
+  have hbud := hE.budget ν
   obtain ⟨n, hn, hcn⟩ := hc
   have hκ28 : logMem ((reT W T ν).total W.fsB) ≤ 28 := by rw [htot]; exact hR.log28
   have hκ23 : 23 ≤ logMem ((reT W T ν).total W.fsB) := le_max_left _ _
   have hval : ValidExecution (a.program W.logSize W.hl) input
-      ⟨logMem ((reT W T ν).total W.fsB), W.honestB hdr (reT W T ν), n⟩ := by
+      ⟨logMem ((reT W T ν).total W.fsB), L, n⟩ := by
     refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩
     · show minLogMem ≤ logMem _
       unfold minLogMem; omega

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Core.Memory.Eval
-public import LeanVM.Guest.Check
+public import LeanVM.Guest.CoreMode.HeapBase
 public import LeanVM.Core.Renumber
 
 /-!

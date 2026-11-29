@@ -66,9 +66,9 @@ def count_parts(g, OPS):
 # ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`Deployed.fs (tailKey stable)`: `tailKey` names no core function, so `Deployed.fs` gives it the header, `2`."""
-    assert W.L(stable) in W.g.by
-    return 2
+    """`Deployed.fs (tailKey stable)`: the words the back end's skipped call reserves (`Deployed.tailN`), its
+    header, its arguments and a loop helper's own pointer."""
+    return 2 + len(W.g.fns[W.g.by[W.L(stable)]]['params']) + 1
 
 
 def deployed_value(W, name):
@@ -159,8 +159,9 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loop\'s and `aggregate_claims`\' words.',
                    'public import LeanVM.Guest.Count.DeployedA2\n'),
-             items=['theorem l5A0_eq : l5A0 Deployed.fs = %d := by\n  unfold l5A0\n  exact Deployed.fs_tailKey _\n'
-                    % W.v('l5A0')]),
+             items=['theorem l5A0_eq : l5A0 Deployed.fs = %d := by\n  unfold l5A0\n'
+                    '  rw [Deployed.fs_tailKey (f := "%s") (i := %d) (by decide +kernel)]\n  decide +kernel\n'
+                    % (W.v('l5A0'), l4, W.g.by[l4])]),
         dict(mod='DeployedC', key=4, items=[
             W.thm('l5A1_eq', 'l5A1 Deployed.fs wSB', W.v('l5A1'), 'l5A1', ['ccC_eq'], fs=[l4], sb=['statement_digest'])]),
         dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 Deployed.fs', W.v('l5A2'), 'l5A2 ccS', [],

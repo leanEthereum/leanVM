@@ -26,7 +26,7 @@ indexed pass's slice (`allBSlice_nzStmtI`): what the generated `Gen/CarryCallers
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie)
 open LeanVM.Guest.Check (getF setF)
 

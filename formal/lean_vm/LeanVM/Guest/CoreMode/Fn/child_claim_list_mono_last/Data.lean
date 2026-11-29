@@ -25,8 +25,8 @@ open LeanVM.Guest LeanVM.Core
 def nzs : List (String × V) := [(name% «child_claim_list_mono_last__L0», .n (valf% «child_claim_list_mono_last» "region"))]
 
 /-- **Its ghost family's reads** (`CoreMode.mlSub`): claim `jj`'s entry `[ent]·Π_{i ≤ jj}[gap + 10i]^4`, below the
-exponent of `limit_g`, each specialization's values, named in `L1`; and its links (`CoreMode.mlGl`): its caller's
-cell `2` (the entries) its one ghost slot, after its four parameters, cell `5` its parameter `limit_g`. -/
+exponent of `limit_g`, each specialization's values, named in `L1`; its caller's cell `2` (the entries)
+its one ghost slot, after its four parameters (`CoreMode.ghostDs`). -/
 def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
   (val% «child_claim_list_mono_last__L1» "s1.e.s2#1",
     val% «child_claim_list_mono_last__L1» "s1.e.s2.i2:child_claims_mono.s0.u0.s0#0", 10,

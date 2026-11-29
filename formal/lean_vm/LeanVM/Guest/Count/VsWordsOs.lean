@@ -30,11 +30,18 @@ theorem fs_lt (f : String) : Deployed.fs f < 2 ^ 32 := by
     | none => simp
     | some x =>
       simpa using of_decide_eq_true (List.all_eq_true.mp hall x (List.mem_of_getElem? hj))
+  have hN : ∀ j, Deployed.fsN j < 2 ^ 32 := fun j ↦ by
+    unfold Deployed.fsN
+    cases Nat.beq j 1
+    · exact max_lt (by norm_num) (hat _)
+    · unfold Deployed.mainFrame; norm_num
   unfold Deployed.fs
   split
   · unfold Deployed.mainFrame; norm_num
   · exact max_lt (by norm_num) (hat _)
-  · norm_num
+  · rcases Deployed.tailFs_le f with h | ⟨i, -, h⟩
+    · rw [h]; norm_num
+    · exact lt_of_le_of_lt h (hN _)
 
 /-- **`verify_sub`'s callees' words with `open_stacked`'s, at `Deployed.fs`.** -/
 noncomputable def vsWordsOs : B1.VerifySub.VsWordsOs Deployed.fs where

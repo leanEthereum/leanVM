@@ -18,7 +18,7 @@ public import LeanVM.Compiler.Complete.ExecOpStep
 
 `ok_of_env`: an instance in its run (`IW.Env`) at its place in the run's steps and pops holds
 `IW.Ok`: the hoisted code laid out (`code_table`), the executor's table and hints (B), the frame
-words (the frame family of the honest memory, `famB_ok`, `frame_honestB`; a heap pointer kept
+words (the frame family on the memory covering the honest writes, `famB_ok`, `frame_covers`; a heap pointer kept
 shifted has its `frameAddr` on the path before it, `ptrsB_path`, so its cell holds the frame's
 address, `famB_addrShift`), C's reservations, D/E, the instance's steps and pops woven with its
 callees'.
@@ -26,7 +26,7 @@ callees'.
 `fn_tracked_of`: from the track at the instance's entry (`InstPre`) the walk's state at the body's
 start holds (`At` at `entryS`), its `HeapBuf` hints pair with its path's (`bufs_pair`), the body
 runs tracked (`block_tracked`, `kret` its frame's return but in `main`, `khalt` `main`'s end) on
-the instructions' meaning on the honest memory (`CplBody` of the frame family, its callees
+the instructions' meaning on the memory (`CplBody` of the frame family, its callees
 counted by their runs, `inst_runsW`), and the run done (`IW.Fin`) is `InstPost`.
 -/
 
@@ -286,9 +286,9 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
   obtain ⟨hload, hoff⟩ := code_table hp hWp hW hs hpa hl
   have hL := hload X.L
   have hI := hE.inst
-  -- the instance's evaluation on the honest memory
+  -- the instance's evaluation on the memory
   obtain ⟨args, rets, hv⟩ : ∃ args rets, X.I.t.Valid X.W.core X.rd args rets := by
-    rcases hH.toHonest.inst_good hI with hg | ⟨f', σ', hph⟩
+    rcases hE.covers.inst_good hH.toHonest hI with hg | ⟨f', σ', hph⟩
     · exact hg
     · rw [hE.node] at hph; cases hph
   rw [hE.node] at hv
@@ -318,7 +318,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hfo2)
   rw [hE.walk] at hw2
   obtain ⟨rfl, rfl⟩ : X.es = es2 ∧ X.vs = vs2 := by simpa using hw2
-  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_honestB hWc hCond X.hdr rd0 X.T hE.main hH X.I hI X.f
+  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_covers hWc hCond X.hdr rd0 X.T hE.main hH X.L hE.covers X.I hI X.f
     X.σ X.bufs X.kids hE.node hmain0 X.tf htf rfl X.es X.vs hE.walk
   rw [hE.fnOf] at hfo3
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hfo3)
@@ -474,7 +474,7 @@ theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     cstreams := ctx_streams hCtx
     heapRuns := hE.heapRuns
     words := hE.hD
-    bufRes := (hE.hC X.W hW X.hdr rd0 X.T hE.main hH hE.log28 X.I hI X.f X.σ X.bufs X.kids hE.node
+    bufRes := (hE.hC X.W hW X.hdr rd0 X.T hE.main hH X.L hE.covers hE.log28 X.I hI X.f X.σ X.bufs X.kids hE.node
       X.tf htf rfl X.pf hpa X.es X.vs hE.walk).1
     dyn := by
       intro k ch sz hk hsz d s hch
@@ -532,7 +532,7 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.name ≠ "main") {k : ℕ} (h
 /-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
 (`CtlStmt`). -/
 theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
-  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T streams C hT hH h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
+  intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T L streams C hT hH hLc h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
     bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
   have hl0 := (compileChecked_ok hW).1
   obtain ⟨hsz, -⟩ := compileTraced_program hp hWp hl0
@@ -540,8 +540,8 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
   have hCond := (compileChecked_ok hW).2 W rfl
   have hnd := nodup_of_checked hW
   -- the instance's function and path
-  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core (W.honestB hdr T).read args rets := by
-    rcases hH.toHonest.inst_good hI with hg | ⟨f', σ', hph⟩
+  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core L.read args rets := by
+    rcases hLc.inst_good hH.toHonest hI with hg | ⟨f', σ', hph⟩
     · exact hg
     · rw [hIt] at hph; cases hph
   rw [hIt] at hv
@@ -565,22 +565,22 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     rw [hf] at hf0
     obtain rfl := Option.some.inj hf0
     exact List.map_eq_nil_iff.mp hpar0
-  -- the frame of the honest memory
-  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_honestB hWc hCond hdr rd T hT hH I hI tf.core.name σ bufs kids
-    hIt hfm tf htf rfl es vs hw
+  -- the frame on the memory
+  obtain ⟨tf3, pf3, hfo3, hfok, haddr⟩ := frame_covers hWc hCond hdr rd T hT hH L hLc I hI tf.core.name σ
+    bufs kids hIt hfm tf htf rfl es vs hw
   rw [hfo] at hfo3
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hfo3)
   -- the callees' runs, counted
   have hComp : ComposeHyps W (FHB W) (fun f σ op => W.fnCost (fun _ => false) f σ op) W.fsB W.hdrB W.cellsB
       W.cellB :=
-    ⟨cplRun_B hWc hCond (fun _ => false), frame_honestB hWc hCond, fun _ _ _ hT' hH' => jt_honestB hWc hT' hH',
-      fun _ htf' _ _ _ hw' => no_main_call hWc htf' hw'⟩
+    ⟨cplRun_B hWc hCond (fun _ => false), frame_covers hWc hCond,
+      fun _ _ _ hT' hH' _ _ hL' => jt_covers hWc hT' hH' hL', fun _ htf' _ _ _ hw' => no_main_call hWc htf' hw'⟩
   have hkv2 := kidsValid_getW hkv
   have hex : ∀ i' : ℕ, ∃ ci : Opcode → ℕ, ∀ (c : Call) (kfp : ℕ), (calls es)[i']? = some c →
       I.kidFps[i']? = some kfp → c.taken = true →
-        (∃ r, KidRuns W.prog (W.honestB hdr T) (W.ent c.f) kfp ci r) ∧
+        (∃ r, KidRuns W.prog L (W.ent c.f) kfp ci r) ∧
         ∀ k (hk : k < c.rets.length),
-          (W.honestB hdr T).read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k]) := by
+          L.read (addressOfIndex (kfp + (2 + c.args.length + k))) = some (σ c.rets[k]) := by
     intro i'
     cases hc : (calls es)[i']? with
     | none => exact ⟨0, fun c _ h' => absurd h' (by simp)⟩
@@ -590,7 +590,7 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
       · obtain ⟨J, hJ, hJt, hJfp, -⟩ := honest_kid hI (k := k) (by rw [hIt]; exact hk')
         have hne : c.f ≠ "main" := no_main_call hWc htf hw c (List.mem_of_getElem? hc)
         have hJn : J.t.name = c.f := by rw [hJt, hkn]
-        obtain ⟨r, ci, hr, hrun, -, hrets'⟩ := inst_runsW hComp hT hH _ J hJ (Nat.lt_succ_self _)
+        obtain ⟨r, ci, hr, hrun, -, hrets'⟩ := inst_runsW hComp hT hH hLc _ J hJ (Nat.lt_succ_self _)
           (fun hm' => absurd (hJn ▸ hm') hne) _ _ (hJt ▸ hkval htk)
         refine ⟨ci, fun c' kfp hc' hkfp _ => ?_⟩
         obtain rfl : c' = c := (Option.some.inj hc').symm
@@ -605,20 +605,21 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
         exact absurd ht' htk
   choose cf hcf using hex
   set ck := (List.range (calls es).length).map cf with hck
-  have hK : World.KidsRunP (World.withL W (W.honestB hdr T)) σ es I.kidFps ck := by
+  have hK : World.KidsRunP (World.withL W L) σ es I.kidFps ck := by
     refine ⟨by simp [hck], fun i' c kfp hc hkfp ht => ?_⟩
     have hi' : i' < (calls es).length := (List.getElem?_eq_some_iff.mp hc).1
     have hget : ck.getD i' 0 = cf i' := by simp [hck, hi']
     rw [hget]
     exact hcf i' c kfp hc hkfp ht
   -- the instance's walk
-  let X : IW := ⟨κ₀, W, hdr, T, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops⟩
+  let X : IW := ⟨κ₀, W, hdr, T, L, C, streams, I, σ, bufs, kids, tf, pf, l, es, vs, id, pre, pops⟩
   have hlp := compileChecked_loop hW W rfl tf htf
   have hE : X.Env ck := {
     hB := hB, hC := hC, hD := hD
     comp := ⟨p, a, hp, hWp, hW, hs, hCtx⟩
     main := hT
     honest := ⟨rd, hH⟩
+    covers := hLc
     log28 := h28
     total28 := ht28
     moded := hm
@@ -641,10 +642,10 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     kids := hkids
     ret := fun h => hpre.ret (by rw [hIt]; exact h) }
   have hX : X.Ok := IW.ok_of_env hE hplace hpplace hpreId
-  -- the instructions' meaning on the honest memory
-  have hcb : World.CplBody (World.withL W (W.honestB hdr T)) tf pf I.fp σ (I.kidFps.zip ck) :=
-    ((famB_ok hWc htf (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 (W.honestB hdr T) ck hfok
-      hholds (jt_honestB hWc hT hH) hK
+  -- the instructions' meaning on the memory
+  have hcb : World.CplBody (World.withL W L) tf pf I.fp σ (I.kidFps.zip ck) :=
+    ((famB_ok hWc htf (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 L ck hfok
+      hholds (jt_covers hWc hT hH hLc) hK
   -- the check of the body from the entry state
   have hmod := compileChecked_moded hW W rfl tf htf pf hpa
   simp only [modedB, hl, Bool.and_eq_true, beq_iff_eq] at hmod
@@ -746,9 +747,9 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     (fun v hv => by simp only [IW.reads, readsP, List.mem_append]; exact Or.inr hv)
   -- the run done
   have hname : I.t.name = tf.core.name := by rw [hIt]; rfl
-  have hpost : ∀ a', LeanVM.Compiler.Grows a0 a' → X.Fin a' → InstPost W hdr T I id pre pops a0 a' := by
+  have hpost : ∀ a', LeanVM.Compiler.Grows a0 a' → X.Fin a' → InstPost W T L I id pre pops a0 a' := by
     intro a' hg hF
-    have hip : I.t.pops W.core (W.honestB hdr T).read = X.popsOf X.es := hX.ipops
+    have hip : I.t.pops W.core L.read = X.popsOf X.es := hX.ipops
     have histeps : I.t.steps W.core id = X.stepsOf X.es := hX.steps
     refine ⟨fun c h => hg c h, hF.1, fun s => by rw [hF.2.1 s, hip], fun x b hx hxb hb => ?_, ?_⟩
     · rw [histeps] at hx
