@@ -7486,6 +7486,88 @@ def quiet (text : String) : String :=
   | some (_, i) => "\n".intercalate (ls.take (i + 1) ++ ["", "set_option linter.all false"] ++ ls.drop (i + 1))
   | none => text
 
+/-! ## Packs by groups
+
+A pack's module of a small family costs Lake and `lean` a fixed price, its imports' closure listed and loaded, above
+its pack's part. The families `groupedFams` are written by groups of packs, as `scripts/genfiles.py`'s `group_packs`
+writes the core route's: pack `dir`'s part of family `fam` sits in `Pack/«G<i>»/<fam>.lean`, `i` its `packGroup`, so
+an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already; so
+does a pack's sharing checks when they fit one module (`Shared0`, no `Shared1`), in `Pack/«G<i>»/Shared.lean`. -/
+
+/-- The families written by groups of packs. -/
+def groupedFams : List String := ["Sig", "Layout", "Local", "Cplc", "CplcOk", "CplcSk", "CplcSkFn"]
+
+/-- Whether `s` is an import line, and the module it names. -/
+def importOf? (s : String) : Option String :=
+  if ["import ", "public import ", "meta import ", "public meta import "].any (s.startsWith ·) then
+    (s.splitOn " ").getLast?
+  else none
+
+/-- Pack `dir` and family `fam` of a file `Pack/<dir>/<fam>.lean`. -/
+def packFileOf? (p : System.FilePath) : Option (String × String) :=
+  match (p.toString.splitOn "/").reverse with
+  | f :: dir :: "Pack" :: "Guest" :: "LeanVM" :: [] =>
+    if f.endsWith ".lean" then some (dir, ((f.dropEnd 5).toString)) else none
+  | _ => none
+
+/-- A generated module's head (to its `module` line and the blank line after), its import lines and the rest. -/
+def splitModule (t : String) : List String × List String × List String :=
+  let ls := t.splitOn "\n"
+  match ls.findIdx? (· == "module") with
+  | none => (ls, [], [])
+  | some i =>
+    let rest := ls.drop (i + 2)
+    let k := rest.takeWhile (importOf? · |>.isSome) |>.length
+    (ls.take (i + 2), rest.take k, rest.drop k)
+
+/-- The group and family of the module holding pack `dir`'s module `fam`, if merged, among the files `paths`. -/
+def packTarget? (paths : List System.FilePath) (dir fam : String) : Option (String × String) :=
+  if dir.startsWith "G" && (dir.drop 1).all Char.isDigit then none
+  else if groupedFams.contains fam then some (packGroup dir, fam)
+  else if fam == "Shared0" && !paths.contains (packPath dir "Shared1") then some (packGroup dir, "Shared")
+  else none
+
+/-- `fs` with the modules of the families `groupedFams`, and the packs' single sharing modules, merged by group: each
+group's module holds its packs' parts (their imports, but each other, then their bodies in order), and an import of a
+merged module names its group's. -/
+def mergePacks (fs : List (System.FilePath × String)) : Except String (List (System.FilePath × String)) := do
+  let paths := fs.map (·.1)
+  let mut tgt : Std.HashMap String String := {}
+  for (p, _) in fs do
+    if let some (dir, fam) := packFileOf? p then
+      if let some (g, f) := packTarget? paths dir fam then tgt := tgt.insert (packMod dir fam) (packMod g f)
+  let fix (own : Option String) (imps : List String) : Except String (List String) := do
+    let mut out : Array String := #[]
+    for l in imps do
+      let m := (importOf? l).getD ""
+      let l' := match tgt.get? m with
+        | some g => if own == some g then none else some ((l.dropEnd m.length).toString ++ g)
+        | none => some l
+      if let some l' := l' then
+        if !out.contains l' then
+          if out.any fun o => importOf? o == importOf? l' then throw s!"{own}: {m} imported twice, differently"
+          out := out.push l'
+    return out.toList
+  let mut groups : Std.HashMap (String × String) (Array (String × List String × List String)) := {}
+  let mut order : Array (String × String) := #[]
+  let mut out : Array (System.FilePath × String) := #[]
+  for (p, t) in fs do
+    let (head, imps, rest) := splitModule t
+    if let some (dir, fam) := packFileOf? p then
+      if let some gf := packTarget? paths dir fam then
+        if !groups.contains gf then order := order.push gf
+        groups := groups.alter gf fun v => some ((v.getD #[]).push (s!"{dir}/{fam}", imps, rest))
+        continue
+    let imps' ← fix none imps
+    out := out.push (p, if imps' == imps then t else "\n".intercalate (head ++ imps' ++ rest))
+  for (g, fam) in order do
+    let parts := groups.getD (g, fam) #[]
+    let imps ← fix (some (packMod g fam)) (parts.toList.flatMap (·.2.1))
+    let what := s!"The modules {", ".intercalate (parts.toList.map (·.1))} of `Pack/`, one module (`mergePacks`)."
+    out := out.push (packPath g fam, packHeader g fam what ++ "\n".intercalate (imps.mergeSort (· ≤ ·)) ++ "\n" ++
+      "\n".intercalate (parts.toList.map fun (_, _, rest) => "\n".intercalate rest))
+  return out.toList
+
 /-- The generated files on disk. -/
 def existing : IO (List System.FilePath) := do
   let gen (pre : String) (n : String) : Bool :=
@@ -7665,6 +7747,9 @@ def main (args : List String) : IO UInt32 := do
     | .ok fs => pure fs
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
   let fs := fs.map fun (p, t) => (p, quiet t)
+  let fs ← match mergePacks fs with
+    | .ok fs => pure fs
+    | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
   unless check do
     IO.FS.createDirAll checkedDir
     IO.FS.createDirAll sharedDir
