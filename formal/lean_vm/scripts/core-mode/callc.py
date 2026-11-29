@@ -15,6 +15,7 @@ import genfiles  # noqa: E402
 import infer as I  # noqa: E402
 sys.modules.setdefault('infer', I)
 import route  # noqa: E402
+import callcres  # noqa: E402,F401  (its core IR index built before the workers fork)
 from pmap import pmap  # noqa: E402
 
 CORE, STABLE = I.CORE, I.STABLE

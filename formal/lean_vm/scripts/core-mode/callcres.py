@@ -203,6 +203,23 @@ def exp_m(atoms, f, x):
     return pow_of(_consts(atoms).get(x))
 
 
+def _by_fn(f):
+    """`f(k, ...)`, a function of the core IR and the rule files alone, found once for each arguments."""
+    memo = {}
+
+    def g(*args):
+        try:
+            return memo[args]
+        except KeyError:
+            r = memo[args] = f(*args)
+            return r
+        except TypeError:
+            return f(*args)
+    g.__doc__ = f.__doc__
+    return g
+
+
+@_by_fn
 def addr_bound(k, x):
     """`e(x) < expM + 1` (`addr`)."""
     M = exp_m(top_atoms(I.CORE[k][1]), EXP_FUEL, x)
@@ -217,6 +234,7 @@ def expq0(k, x):
     return next((b for f, v, b in EXP_VALS if f == k and v == x), None)
 
 
+@_by_fn
 def expq_bound(k, x):
     """`CoreMode.expQB`: `expq0`, or the first top-level atom defining `x` of a product `x = a·w` of such a value `a`
     and a constant `g^c` (bound plus `c`) or a copy of such a value."""
@@ -351,6 +369,7 @@ def neg_pair(body, k, x, v, off, n):
     return False
 
 
+@_by_fn
 def arm_m(k, c, x):
     """`CoreMode.armM`: `x`'s exponent bound in the arm `c ≠ 0` takes: a range check's `N - 1`, else `exp_m`."""
     at = nz_atoms(c, I.CORE[k][1])
@@ -358,11 +377,24 @@ def arm_m(k, c, x):
     return N - 1 if N is not None else exp_m(at, EXP_FUEL, x)
 
 
+_EXPM = {}
+
+
+def exp_m_top(body, x):
+    """`exp_m(top_atoms(body), EXP_FUEL, x)`, a core IR block's (`_kept`) found once."""
+    if id(body) not in _kept():
+        return exp_m(top_atoms(body), EXP_FUEL, x)
+    key = (id(body), x)
+    if key not in _EXPM:
+        _EXPM[key] = exp_m(top_atoms(body), EXP_FUEL, x)
+    return _EXPM[key]
+
+
 def top_prod(body, bs):
     """`CoreMode.topProd`: `Σ a·M` over the bases `(x, a)`, `M` the bound the top-level atoms give (`exp_m`)."""
     t = 0
     for x, a in bs:
-        M = exp_m(top_atoms(body), EXP_FUEL, x)
+        M = exp_m_top(body, x)
         if M is None:
             return None
         t += a * M
@@ -600,6 +632,7 @@ def sel_facts(EM):
     return base, fact
 
 
+@_by_fn
 def tab_of(k, x):
     """`CoreMode.tabOf`: `x` loaded at offset `0` through a top-level product `T·J`, `J` range checked below `g^N`:
     `(T, J, N)`."""
@@ -900,3 +933,6 @@ def extend(out, why, S, verbose=False):
         print('calls with residuals: %d of %d candidates' % (len(got), len(cands)), dict(lost.most_common()))
     return got
 
+
+# the core IR's blocks listed at import, before any worker process forks (`pmap.py`)
+_kept()
