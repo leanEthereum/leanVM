@@ -431,7 +431,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       obtain ⟨b1, b2, op, hop, hOA, hg⟩ := hops3 j (by rw [hloop] at hjl; simpa using hjl)
       have := hX.nf_write hE hc hop hOA
       exact ⟨fun x y z e' => hg _ (this.1 x y z e'), fun z c0 c1 e' => hg _ (this.2 z c0 c1 e')⟩
-    have hpreJ : InstPre X.W X.hdr X.T X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a3 := {
+    have hpreJ : InstPre X.W X.T X.L X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a3 := {
       next := by
         rw [hI4.next, hJcur, hnb1, nxtOf_all]
         unfold kidsB
@@ -465,7 +465,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       written := fun x b hx hxb hb => hI4.written x b (by rw [dsteps_all hX hcur3 hnbE.le]; exact hx) hxb hb
       ret := fun _ => by
         obtain ⟨rpc, rfp, hr, hrpc, hrfp⟩ := hE.ret hkret
-        exact ⟨rpc, rfp, by rw [hJk, show retRegs (X.W.honestB X.hdr X.T) (addressOfIndex kfp) = some r from hkr.1,
+        exact ⟨rpc, rfp, by rw [hJk, show retRegs X.L (addressOfIndex kfp) = some r from hkr.1,
           ← show retRegs X.L (addressOfIndex X.fp) = some r from hrr, hr], hrpc, hrfp⟩ }
     have hkk' : X.kids[(calls en1).length]? = some (.node X.f σ' bufs' kids') := by rw [hcl1]; exact hkk
     obtain ⟨post1, hplace⟩ := hX.kid_place he hpfx1 hkk'

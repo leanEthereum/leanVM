@@ -15,15 +15,17 @@ public import LeanVM.Compiler.Complete.Program
 A program's per-function runs compose into one run of `main`; this is that composition at any
 `World`. `CplRunW W FH ω tf`: function `tf` runs, counted by `ω` besides its
 callees, on any memory holding the jump tables and a frame holding what `FH` asks. `ComposeHyps`
-asks it of every function, `FH` of every running instance of the honest memory
-`honest W.core fs H C hdr T`, the jump tables in that memory, and no path calling `main`. Then
-`main_runW`: on the honest memory, `main` runs from its entry at frame `g^0` to the final
-registers within the call tree's cost.
+asks it of every function, `FH` of every running instance on any memory covering the honest
+writes (`Guest.Memory.Covers`: the honest memory `honest W.core fs H C hdr T`, or an extension of
+it), the jump tables in such a memory, and no path calling `main`. Then `main_runW`: on any such
+memory, `main` runs from its entry at frame `g^0` to the final registers within the call tree's
+cost.
 -/
 
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -53,20 +55,21 @@ def CplRunW {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : String → Val �
         L.read (addressOfIndex (fp + (2 + tf.core.params.length + k))) = some (σ vs[k])
 
 /-- **What the composition rests on**: every function runs on a frame holding `FH`, every
-running instance's frame of the honest memory holds it, the honest memory holds the jump
-tables, and no path calls `main`. -/
+running instance's frame holds it on every memory covering the honest writes, such a memory holds
+the jump tables, and no path calls `main`. -/
 structure ComposeHyps {κ₀ : ℕ} (W : World κ₀) (FH : FrameP) (ω : String → Val → Opcode → ℕ)
     (fs : String → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
     (cert : String → V → ℕ) : Prop where
   run : ∀ tf ∈ W.p, CplRunW W FH ω tf
   frame : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
-    HonestAt W.core fs H C hdr T cert rd [] [] → ∀ I ∈ honestInsts W.core fs H hdr T,
+    HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+    Covers W.core fs H C hdr T L → ∀ I ∈ honestInsts W.core fs H hdr T,
     ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = "main" → I.fp = 0) → ∀ tf ∈ W.p,
     tf.core.name = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
-      FH (honest W.core fs H C hdr T) f I.fp σ es vs I.kidFps I.hdr
+      FH L f I.fp σ es vs I.kidFps I.hdr
   jt : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
-    HonestAt W.core fs H C hdr T cert rd [] [] →
-    JTHolds (honest W.core fs H C hdr T) W.layout W.slots
+    HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+    Covers W.core fs H C hdr T L → JTHolds L W.layout W.slots
   noMain : ∀ tf ∈ W.p, ∀ σ es vs, walk σ tf.core.body = .ret es vs → ∀ c ∈ calls es,
     c.f ≠ "main"
 
@@ -165,22 +168,21 @@ section Insts
 variable {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : String → Val → Opcode → ℕ} {fs : String → ℕ}
   {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : String → V → ℕ}
   (h : ComposeHyps W FH ω fs H C cert) {hdr : E × E} {rd : Reader} {T : Tree}
-  (hname : T.name = "main") (hH : HonestAt W.core fs H C hdr T cert rd [] [])
-include h hname hH
+  (hname : T.name = "main") (hH : HonestAt W.core fs H C hdr T cert rd [] []) {κ : ℕ}
+  {L : MemoryImage κ} (hL : Covers W.core fs H C hdr T L)
+include h hname hH hL
 
 /-- **Every instance that runs runs**, by induction on the words its subtree allocates. -/
 theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total fs < n →
     (I.t.name = "main" → I.fp = 0) → ∀ args rets,
-      I.t.Valid W.core (honest W.core fs H C hdr T).read args rets →
-        InstRunsW W ω (honest W.core fs H C hdr T) I args rets
+      I.t.Valid W.core L.read args rets → InstRunsW W ω L I args rets
   | 0, _, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
   | n + 1, I, hI, hn, hm, args, rets, hv => by
-    set L := honest W.core fs H C hdr T with hL
     rcases hti : I.t with ⟨f, σ, bufs, kids⟩ | ⟨f, σ⟩
     · rw [hti] at hv
       obtain ⟨fn, hf, hpar, es, vs, hw, hrets, hev, hk⟩ := hv
       obtain ⟨tf, htf, rfl, hnm⟩ := core_find hf
-      have hF := h.frame hdr rd T hname hH I hI f σ bufs kids hti
+      have hF := h.frame hdr rd T hname hH L hL I hI f σ bufs kids hti
         (fun h1 => hm (by rw [hti]; exact h1)) tf htf hnm es vs hw
       have hkv := kidsValid_getW hk
       have hkids : I.t.kids = kids := by rw [hti]; rfl
@@ -231,7 +233,7 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
         have hget : ck.getD i' 0 = cf i' := by simp [hck, hi']
         rw [hget]
         exact (hcf i').1 c kfp hc hkfp ht
-      have hjt : JTHolds L W.layout W.slots := h.jt hdr rd T hname hH
+      have hjt : JTHolds L W.layout W.slots := h.jt hdr rd T hname hH L hL
       have hmain : tf.core.name = "main" → I.fp = 0 := fun h1 =>
         hm (by rw [hti]; exact hnm ▸ h1)
       obtain ⟨r, c, hr, hrun, hle, hrets'⟩ := h.run tf htf L hjt I.fp hmain σ es vs hw hev
@@ -263,21 +265,21 @@ theorem inst_runsW : ∀ n, ∀ I ∈ honestInsts W.core fs H hdr T, I.t.total f
 
 end Insts
 
-/-- **The composition**: on the honest memory, `main` runs from its entry at frame `g^0` to the
-final registers, within the call tree's cost. -/
+/-- **The composition**: on any memory covering the honest writes, `main` runs from its entry at
+frame `g^0` to the final registers, within the call tree's cost. -/
 theorem main_runW {κ₀ : ℕ} {W : World κ₀} {FH : FrameP} {ω : String → Val → Opcode → ℕ}
     {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)} {cert : String → V → ℕ}
     (h : ComposeHyps W FH ω fs H C cert) : ∀ (hdr : E × E) (rd : Reader) (T : Tree),
-    T.name = "main" → HonestAt W.core fs H C hdr T cert rd [] [] →
-    ∃ c : Opcode → ℕ, RunC W.prog (honest W.core fs H C hdr T)
-      ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
+    T.name = "main" → HonestAt W.core fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+    Covers W.core fs H C hdr T L →
+    ∃ c : Opcode → ℕ, RunC W.prog L ⟨addressOfIndex (W.ent "main"), 1⟩ (Registers.final W.prog) c ∧
       ∀ op, c op ≤ treeCost (fun f σ => ω f σ op) T := by
-  intro hdr rd T hname hH
+  intro hdr rd T hname hH κ L hL
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := fs) (H := H) (hdr := hdr) (T := T)
-  have hv : I.t.Valid W.core (honest W.core fs H C hdr T).read [] [] := by
-    rw [hIt]; exact hH.toHonest.valid_image
+  have hv : I.t.Valid W.core L.read [] [] := by
+    rw [hIt]; exact hL.valid hH.toHonest
   obtain ⟨r, c, hr, hrun, hle, -⟩ :=
-    inst_runsW h hname hH _ I hI (Nat.lt_succ_self _) (fun _ => hfp) [] [] hv
+    inst_runsW h hname hH hL _ I hI (Nat.lt_succ_self _) (fun _ => hfp) [] [] hv
   rw [hIt] at hr hrun hle
   rw [hname] at hr hrun
   simp only [↓reduceIte] at hr

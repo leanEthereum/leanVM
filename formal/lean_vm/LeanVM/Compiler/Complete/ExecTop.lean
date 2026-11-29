@@ -13,8 +13,10 @@ public import LeanVM.Compiler.Complete.ProgramCoreDone
 /-!
 # The whole tracked run
 
-`tracked_run_of`: the re-chosen run of `honestAt_of_core` is honest; `program_complete` runs
-`main` on its honest memory and the prologue (`__jump_tables`' `SET`s, `PrologueStmt`) before it,
+`tracked_run_of`: the run's temporaries re-chosen with the words `X` of `ExecHyps` joining the words
+they read (`honestAt_of_coreX`), the re-chosen run is honest and its honest memory extended by `X`
+(`Guest.Memory.honestX`) covers its honest writes; `program_complete_covers` runs `main` on that
+memory and the prologue (`__jump_tables`' `SET`s, `PrologueStmt`) before it,
 counted; the reference run from the initial registers is the prologue's tracked segment, which
 writes the tables' cells, then `main`'s instance's (`inst_tracked`) from the track the prologue
 leaves, which holds `InstPre` at the root (the bump pointer at `main`'s frame, which is
@@ -28,18 +30,17 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 
 @[expose] public section
 
-/-- **The jump tables' prologue**: on the honest memory of a run, `__jump_tables`' `SET`s run from
-the initial registers to `main`'s entry at frame `g^0`, counted, and, with no hint at them, as a
-tracked segment writing the tables' cells from any track. -/
+/-- **The jump tables' prologue**: on any memory covering the honest writes of a run,
+`__jump_tables`' `SET`s run from the initial registers to `main`'s entry at frame `g^0`, counted,
+and, with no hint at them, as a tracked segment writing the tables' cells from any track. -/
 def PrologueStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), W.Compiled → ∀ (hdr : E × E) (rd : Reader) (T : Tree),
     T.name = "main" → HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
-    Core.RunC W.prog (W.honestB hdr T) Registers.initial ⟨addressOfIndex (W.ent "main"), 1⟩
-      (prologueOps W) ∧
+    ∀ {κ : ℕ} (L : MemoryImage κ), LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
+    Core.RunC W.prog L Registers.initial ⟨addressOfIndex (W.ent "main"), 1⟩ (prologueOps W) ∧
     ∀ (adv : Advice) (C : LeanVM.Prover.Exec.Ctx), LeanVM.Prover.Exec.Ctx.of W.prog adv = .ok C →
       (∀ i < W.slots.size, C.hints[i]? = some []) → ∀ a : Track,
-      TSeg W.prog (W.honestB hdr T) C W.slots.size 0 0 a (W.ent "main") 0
-        (a.addRun W.layout.tablesBase W.slots.size)
+      TSeg W.prog L C W.slots.size 0 0 a (W.ent "main") 0 (a.addRun W.layout.tablesBase W.slots.size)
 
 section Lemmas
 
@@ -106,21 +107,26 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
   have hP' : a.program W.logSize W.hl = W.prog := hprog W.logSize W.hl
   have hWc : W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
   have hCond := (compileChecked_ok hW).2 W rfl
-  obtain ⟨ν, rd, hH⟩ := honestAt_of_core hWc hCond hR.valid hR.bufs hR.placed hR.loads hR.hdr0
-    hR.hdr1 hR.size hR.eqns
+  obtain ⟨X, hXw, hXe⟩ := hE.ext
+  obtain ⟨ν, rd, hH, hHX⟩ := honestAt_of_coreX hWc hCond hR.valid hR.bufs hR.placed hR.loads hR.hdr0
+    hR.hdr1 hR.size hR.eqns X hXw
+  set L := honestXT W hdr T ν X with hLdef
+  have hL : LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) L := hHX.covers
   have hT' : (reT W T ν).name = "main" := by rw [reT, name_retemp]; exact hR.main
   have htot : (reT W T ν).total W.fsB = T.total W.fsB := total_retemp _ _
-  obtain ⟨c1, hc1, hle1⟩ := program_complete W hWc hCond keyed hdr rd (reT W T ν) hT' hH
-  obtain ⟨hc0, hseg0⟩ := hP W hWc hdr rd (reT W T ν) hT' hH
-  obtain ⟨hm, hx, hst, hhr, hdy, -⟩ := hE ν
+  obtain ⟨c1, hc1, hle1⟩ := program_complete_covers W hWc hCond keyed hdr rd (reT W T ν) hT' hH L hL
+  obtain ⟨hc0, hseg0⟩ := hP W hWc hdr rd (reT W T ν) hT' hH L hL
+  obtain ⟨hx, hst⟩ := hXe ν rd hHX
+  have hm := hE.moded ν
+  have hhr := hE.heapRuns ν
+  have hdy := hE.dynBufs ν
   -- the root instance
   obtain ⟨I, rest, hins, hIt, hIfp, hIcur, hIhdr⟩ := head_insts (fs := W.fsB) (lp := W.core.loop)
     (H := W.hdrB) (reT W T ν) (0, (reT W T ν).block W.fsB W.core.loop) hdr
   have hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr (reT W T ν) := by
     rw [honestInsts, hins]; exact List.mem_cons_self
-  have hread : (W.honestB hdr (reT W T ν)).read (addressOfIndex 0) = some hdr.1 ∧
-      (W.honestB hdr (reT W T ν)).read (addressOfIndex 1) = some hdr.2 := by
-    have := hH.toHonest.read_hdr hI
+  have hread : L.read (addressOfIndex 0) = some hdr.1 ∧ L.read (addressOfIndex 1) = some hdr.2 := by
+    have := hL.read_hdr hH.toHonest hI
     rw [hIfp, hIhdr] at this
     simpa only [addressOfIndex, ← pow_add, Nat.zero_add] using this
   -- `main` and its frame
@@ -145,7 +151,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
     have hU := le_two_pow_logMem ((reT W T ν).total W.fsB)
     have hκ : logMem ((reT W T ν).total W.fsB) ≤ 28 := by rw [htot]; exact hR.log28
     have hU28 : 2 ^ logMem ((reT W T ν).total W.fsB) ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
-    refine ⟨ν, prologueOps W + c1, ?_, fun op => ?_, hread.1, hread.2, ?_, ?_⟩
+    refine ⟨ν, L, prologueOps W + c1, ?_, fun op => ?_, hread.1, hread.2, ?_, ?_⟩
     · rw [hP']; exact hc0.trans hc1
     · have := hle1 op
       simp only [Pi.add_apply]
@@ -161,10 +167,10 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
       have hseg := hseg0 (advOf a streams) C hCtx hpro a0
       have hIt' : I.t = .node "main" σ bufs kids := by rw [hIt, hTc]
       have hIT := inst_tracked (T := reT W T ν) hA hB hC hD hp hWp hW hs
-        (by rw [reT, name_retemp]; exact hR.main) hH hκ (by rw [htot]; exact hR.total28) hm hx hst
+        (by rw [reT, name_retemp]; exact hR.main) hH hL hκ (by rw [htot]; exact hR.total28) hm hx hst
         (by rw [htot]; exact hhr) hdy (by rw [hP']; exact hCtx) _ I hI (Nat.lt_succ_self _) "main" σ bufs
         kids hIt' [] [] []
-      have hpre : InstPre W hdr (reT W T ν) C I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
+      have hpre : InstPre W (reT W T ν) L C I [] [] (a0.addRun W.layout.tablesBase W.slots.size) := by
         refine ⟨?_, fun _ => rfl, ?_, ?_, ?_, fun hn => absurd (by rw [hIt']; rfl) hn⟩
         · show a.mainFrame = I.cur
           rw [hIcur, hmf]
@@ -192,7 +198,7 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
             · exact absurd hm' (List.not_mem_nil)
           exact Or.inl hb2
       obtain ⟨m, pc', fp', a', hsegI, hfin, -⟩ := hIT (fun _ hs => absurd hs List.not_mem_nil)
-        ⟨[], by rw [hIt, hTc]; simp⟩ ⟨[], by rw [hIt, hTc]; simp⟩ _ hpre
+        ⟨[], by rw [hIt, hTc]; simp⟩ ⟨[], by rw [hIt]; simp⟩ _ hpre
       rw [hIt', hIfp] at hsegI hfin
       simp only [Tree.name, ↓reduceIte] at hsegI hfin
       have hall := hseg.trans hsegI

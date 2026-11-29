@@ -13,13 +13,15 @@ public import LeanVM.Compiler.Complete.ProgPlace
 
 `cellsB_node`, `cellsB_phantom`, `hdrB_node`: the cells and headers `World.cellsB`, `World.hdrB`
 give an instance by its tree. `mem_frameB`: a candidate in `[2, n)` whose offset no other
-candidate has is a cell. `jt_honestB`: on the honest memory of a run of `main`, the jump tables are
-written, `main`'s frame at word `0` holding them from `tablesBase` past its placed frame.
+candidate has is a cell. `jt_covers`: on any memory covering the honest writes of a run of `main`,
+the jump tables are written, `main`'s frame at word `0` holding them from `tablesBase` past its
+placed frame.
 -/
 
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -146,10 +148,10 @@ theorem tableB_off {q : ℕ × E} (hq : q ∈ W.tableB) :
   obtain rfl : k' = k := Option.some.inj (hs'.symm.trans hs)
   exact Prod.ext (by omega) (hw'.symm.trans hw)
 
-/-- **The jump tables are written** on the honest memory of a run of `main`. -/
-theorem jt_honestB (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
-    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) :
-    JTHolds (W.honestB hdr T) W.layout W.slots := by
+/-- **The jump tables are written** on any memory covering the honest writes of a run of `main`. -/
+theorem jt_covers (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
+    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) : JTHolds L W.layout W.slots := by
   intro s k w hs hw
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
   have hv := hH.toHonest.valid
@@ -181,14 +183,16 @@ theorem jt_honestB (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT
       omega
     · obtain ⟨-, -, -, hu⟩ := tableB_off hq
       exact hu q' hq' he
-  have := hH.toHonest.read_C hI hc
+  have := hL.read_C hH.toHonest hI hc
   rwa [hfp, show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul] at this
 
-/-- **Every slot's `SET` word is in the honest memory** of a run of `main`, at its table cell. -/
-theorem jt_honest_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
-    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) :
+/-- **Every slot's `SET` word is in any memory covering the honest writes** of a run of `main`, at
+its table cell. -/
+theorem jt_covers_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} (hT : T.name = "main")
+    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L) :
     ∀ s k, W.slots[s]? = some k →
-      (W.honestB hdr T).read (addressOfIndex (W.layout.tablesBase + s)) = some (W.slotWordB k) ∧
+      L.read (addressOfIndex (W.layout.tablesBase + s)) = some (W.slotWordB k) ∧
         W.layout.tablesBase + s < 2 ^ 30 := by
   intro s k hs
   obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := W.core) (fs := W.fsB) (H := W.hdrB) (hdr := hdr) (T := T)
@@ -222,7 +226,7 @@ theorem jt_honest_all (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree} 
     · obtain ⟨-, -, -, hu⟩ := tableB_off hq
       exact hu q' hq' he
   refine ⟨?_, ?_⟩
-  · have := hH.toHonest.read_C hI hc
+  · have := hL.read_C hH.toHonest hI hc
     rwa [hfp, show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero], one_mul] at this
   · have hlt := hH.toHonest.cells.cell_lt hI (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hc))
     have hw := honest_within hI (by simp only at hlt; omega)

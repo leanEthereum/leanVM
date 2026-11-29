@@ -14,8 +14,8 @@ public import LeanVM.Core.Memory.StaticSound
 /-!
 # The reservations of a checked program's calls
 
-`loopRes_of_checked`: in the context of `ReserveStmt`'s call clause (an instance of a run on the
-honest memory, the `j`-th call of its path, taken or not, into the callee run `k`, a call site of
+`loopRes_of_checked`: in the context of `ReserveStmt`'s call clause (an instance of a run on a
+memory covering the honest writes, the `j`-th call of its path, taken or not, into the callee run `k`, a call site of
 that callee whose argument cells hold the call's arguments), the call site's loop count is `k`'s
 (`LoopRes`). `dispatch_static`: a fused dispatch's callees are no loop helpers, at most `maxCells`
 of them. `loop_last_self`: a loop helper's path ends at its closing call.
@@ -578,6 +578,8 @@ theorem dispatch_static (hc : compileChecked W.p = .ok (W.fns, W.slots)) {tf : T
 call taken or not (an untaken call's callee run is its phantom, of no iterations). -/
 theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr : E × E}
     {rd : Reader} {T : Tree} (h : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
+    {L : MemoryImage (logMem (T.total W.fsB))}
+    (hL : LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     (h28 : logMem (T.total W.fsB) ≤ 28) {I : Memory.Inst}
     (hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {tf : TracedFn} (htf : tf ∈ W.p)
@@ -589,11 +591,11 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
     {cs : CallSite} (hcs : cs ∈ callSites pf.fn.body) (hcf : cs.callee = c.f)
     (hcl : cs.args.length = c.args.length)
     (hargs : ∀ i (hi : i < c.args.length) (hi' : i < cs.args.length),
-      LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + cs.args[i]) = σ c.args[i]) :
-    LoopRes W.core.loop (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) I.fp cs k := by
+      LeanVM.Prover.Exec.refMem L (I.fp + cs.args[i]) = σ c.args[i]) :
+    LoopRes W.core.loop (LeanVM.Prover.Exec.refMem L) I.fp cs k := by
   -- the instance runs `tf`'s body on the path `es`, its events holding
-  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core (W.honestB hdr T).read args rets := by
-    rcases h.toHonest.inst_good hI with hg | ⟨f', σ', hp⟩
+  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core L.read args rets := by
+    rcases hL.inst_good h.toHonest hI with hg | ⟨f', σ', hp⟩
     · exact hg
     · rw [ht] at hp; cases hp
   rw [ht] at hv
@@ -646,14 +648,14 @@ theorem loopRes_of_checked (hc : compileChecked W.p = .ok (W.fns, W.slots)) {hdr
   obtain ⟨pre, hpre⟩ := Option.isSome_iff_exists.mp hfn
   -- a taken call's start
   have hrun : c.taken = true → ∀ st, startL c.f st [] tf.core.body = true → StartP σ st c.args :=
-    fun htk st hst => startL_sound (rd := (W.honestB hdr T).read) tf.core.body []
+    fun htk st hst => startL_sound (rd := L.read) tf.core.body []
       (fun _ h => (List.not_mem_nil h).elim) hst (by rw [hw]; exact hes) c.args c.rets
       (by rw [hw]; exact call_mem_of_calls hcj htk)
   -- an untaken call's end, its start
   have hskip : c.taken = false → ∀ st, skipL c.f st [] [] tf.core.body = true →
       ∃ s, st = some s ∧ ∃ a0 a1 rest, c.args = a0 :: a1 :: rest ∧
         σ a1 = ofK (addressOfIndex s) ∧ s < 2 ^ 20 :=
-    fun htk st hst => skipL_sound (rd := (W.honestB hdr T).read) tf.core.body [] []
+    fun htk st hst => skipL_sound (rd := L.read) tf.core.body [] []
       (fun _ h => (List.not_mem_nil h).elim) (fun _ h => (List.not_mem_nil h).elim) hst
       (by rw [hw]; exact hes) c.args (by rw [hw]; exact skip_mem_of_calls hcj htk)
   have hstart : ∀ st, StartP σ st c.args →
