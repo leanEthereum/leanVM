@@ -267,7 +267,7 @@ def pair_mod(g, n):
     if os.path.exists(os.path.join(gen, g, n, 'Ok.lean')):
         # its oracle only (`pairO`, `pairS`), not its windows' checks
         return 'LeanVM.Guest.CoreMode.Gen.«%s».«%s».Ctx' % (g, n)
-    return 'LeanVM.Guest.CoreMode.Gen.«%s».Pair' % g
+    return genfiles.pack_module('CoreMode.GenPair', g)
 
 
 def ns(n, body):

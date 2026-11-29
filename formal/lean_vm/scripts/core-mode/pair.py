@@ -349,16 +349,16 @@ def data_mod(pack, f):
     """The module of the function's heap certificate: the check without calls' (with its check), or the check with
     calls'."""
     kind = {'c': 'CoreMode.GenDataC', 'lc': 'CoreMode.GenDataLC'}.get(f.get('kind'))
-    return genfiles.pack_module(kind, pack) if kind else f'LeanVM.Guest.CoreMode.Gen.«{pack}».Ok'
+    return genfiles.pack_module(kind or 'CoreMode.GenOk', pack)
 
 
 def render_pack(pack, fs):
-    mod = f'LeanVM.Guest.CoreMode.Gen.«{pack}».Pair'
+    mod = f'LeanVM.Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
                    f'advice = true := by decide +kernel\n' for f in fs)
-    return {os.path.join(GEN, pack, 'Pair.lean'): ''.join([
+    return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
@@ -535,7 +535,7 @@ end
 def render_align(name, fs):
     """The alignments (`Bridge.Aligned`) of the functions `fs`, at their pairings' positions (`CoreMode.aligned_of_pairOk`)."""
     mods = ['LeanVM.Guest.CoreMode.PairSpec'] + [
-        f'LeanVM.Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'LeanVM.Guest.CoreMode.Gen.«{p}».Pair' for k, p, w in fs]
+        f'LeanVM.Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'LeanVM.Guest.CoreMode.GenPair.«{p}»' for k, p, w in fs]
     thms = ''.join(f'theorem Fn.«{k}».aligned :\n    Bridge.Aligned Fn.«{k}».alignCtx Fn.«{k}».core.body Fn.«{k}».code.code '
                    f'Fn.«{k}».advice :=\n  CoreMode.aligned_of_pairOk Fn.«{k}».pair_ok\n'
                    for k, _, _ in fs)
@@ -568,12 +568,17 @@ def emit(out, check):
         aligns[k if own else out[k]['bpack']].append((k, po[k][0], bool(out[k]['states'])))
     for name, fs in sorted(aligns.items()):
         files.update(render_align(name, fs))
+    # the pairings by groups of packs (`genfiles.pack_module`), as the heap data they read
+    files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'GenPair'), 'CoreMode.GenPair', HEADER,
+                                 "The kernel's pairing checks of the functions of the group's packs: each function's "
+                                 "`pairO` and `pairS`, its `load`s paired with its `DEREF`s in order.")
     # by groups of the bridge's packs, as its contexts (`genfiles.pack_module`), a context of its own apart
     files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'AlignOk'), 'CoreMode.AlignOk', HEADER,
                                  'The functions of the packs align with their bodies (what the hint bridge reads), '
                                  'from the pairing.',
                                  skip={k for k in out if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', k))})
     existing = set(glob.glob(os.path.join(GEN, '*', 'Pair.lean'))) | set(glob.glob(os.path.join(GEN, '*', '*', '*.lean'))) | \
+        set(glob.glob(os.path.join(GUEST, 'CoreMode', 'GenPair', '*.lean'))) | \
         set(glob.glob(os.path.join(GUEST, 'CoreMode', 'AlignOk', '*.lean')))
     stale = genfiles.sync(files, existing, check)
     lines = sum(t.count('\n') for t in files.values())

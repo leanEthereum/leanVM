@@ -35,8 +35,9 @@ def index(pattern, files):
 
 def quote(mod):
     """A module name with `«»` around a pack or function component that needs it."""
-    return '.'.join(('«%s»' % p) if (p[0].isdigit() or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', p) or
-                                     re.fullmatch(r'P\d+', p)) else p for p in mod.split('.'))
+    return '.'.join(('«%s»' % p) if not p.startswith('«') and (p[0].isdigit() or
+                                    not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', p) or re.fullmatch(r'P\d+', p))
+                    else p for p in mod.split('.'))
 
 
 def frame_term(mod):
@@ -50,7 +51,7 @@ def pair_mod(g, n):
     """The module of function `n`'s pairing in pack `g`: the pack's, or a long function's own (windows)."""
     if os.path.exists(os.path.join(GEN, g, n, 'Ok.lean')):
         return 'LeanVM.Guest.CoreMode.Gen.%s.%s.Ok' % (g, n)
-    return 'LeanVM.Guest.CoreMode.Gen.%s.Pair' % g
+    return genfiles.pack_module('CoreMode.GenPair', g)
 
 
 # a body of more statements (nested ones included) than `SPLIT` has its longest passes over the body checked apart
@@ -1040,8 +1041,8 @@ def main(check=False):
             imps.add(genfiles.pack_module('CoreMode.Pows', po[k][0]))
             if R[k].get('kind') != 'lc':
                 imps |= {'LeanVM.Guest.CoreMode.FaRetSplit', 'LeanVM.Guest.CoreMode.NzrNil'}
-            if os.path.exists(os.path.join(GEN, po[k][0], 'Ok.lean')):
-                imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % po[k][0])
+            if os.path.exists(genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenOk'), po[k][0])):
+                imps.add(genfiles.pack_module('CoreMode.GenOk', po[k][0]))
             if R[k].get('kind') == 'lc':
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
                 imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
@@ -1065,7 +1066,7 @@ def main(check=False):
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 body.append(cfun_c(k, j, frame_term(frames[k])))
                 continue
-            imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % p)
+            imps.add(genfiles.pack_module('CoreMode.GenOk', p))
             body.append(cfun_m(k, j, frame_term(frames[k])))
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'

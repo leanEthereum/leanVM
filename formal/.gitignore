@@ -123,8 +123,11 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Bridge/IdxData.lean
 /lean_vm/LeanVM/Guest/CoreMode/AlignOk/
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
+/lean_vm/LeanVM/Guest/CoreMode/GenCert/
 /lean_vm/LeanVM/Guest/CoreMode/GenDataC/
 /lean_vm/LeanVM/Guest/CoreMode/GenDataLC/
+/lean_vm/LeanVM/Guest/CoreMode/GenOk/
+/lean_vm/LeanVM/Guest/CoreMode/GenPair/
 /lean_vm/LeanVM/Guest/CoreMode/GenSig/
 /lean_vm/LeanVM/Guest/CoreMode/GenHL/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
