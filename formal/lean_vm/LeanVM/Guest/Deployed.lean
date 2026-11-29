@@ -830,15 +830,15 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val
 
 mutual
 theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (t : Tree) (fp : ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν fp) =
+    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
-  | .node f σ bufs kids, fp => by
+  | .node f σ bufs kids, pos => by
       rw [retemp_node, weightV, weightV, pathCountN_retemp hfr, weightVKids_retempKids hfr ν op kids _
         (by rw [length_kidPos, List.length_map])]
-  | .phantom .., fp => by rw [retemp_phantom]
+  | .phantom .., pos => by rw [retemp_phantom]
 
 theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (ks : List Tree) (ps : List ℕ), ps.length = ks.length →
+    ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
       weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs ν ps ks) =
         weightVKids (fun f σ ↦ pathCountN f σ op) ks
   | [], _, _ => by rw [retempKids_nil]
@@ -850,7 +850,8 @@ end
 
 /-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
-    ∀ (ν : ℕ → String → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν 0) = cnt t := by
+    ∀ (ν : ℕ → String → Val → V → E) (t : Tree),
+      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t := by
   intro ν t
   funext op
   simp only [cnt, weightV_retemp hfr]

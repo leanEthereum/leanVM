@@ -49,11 +49,11 @@ theorem kuSKFast_eq : kuSKFast = kuSK := by
 /-- The xmss arm's frame weights, by the tree where the frame has the name (`main_loop2` aside). -/
 noncomputable def ωArmFast (op : Opcode) (f : String) : ℕ :=
   match wNameIdx f with
-  | some j => if f = name% main_loop2 then B2C.ωArm B2C.xmssArmC op f
-      else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
-  | none => B2C.ωArm B2C.xmssArmC op f
+  | some j => if f = name% main_loop2 then Deployed.ωArm Deployed.xmssArmC op f
+      else (Deployed.pmaxOf (j + 1)).getD (Deployed.opIdx op) 0
+  | none => Deployed.ωArm Deployed.xmssArmC op f
 
-theorem ωArmFast_eq : ωArmFast = B2C.ωArm B2C.xmssArmC := by
+theorem ωArmFast_eq : ωArmFast = Deployed.ωArm Deployed.xmssArmC := by
   funext op f
   unfold ωArmFast
   rcases h : wNameIdx f with _ | j

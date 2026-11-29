@@ -77,8 +77,8 @@ def cert128B : Cert → Bool
   | _ => false
 
 /-- **A blob's cell loop's words** from its first cell. -/
-theorem cell_le : TotalLeOn coreProgram B2C.fs name% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
-    (fun _ => B1.Da.cellB B2C.fs wSK) := by
+theorem cell_le : TotalLeOn coreProgram Deployed.fs name% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
+    (fun _ => B1.Da.cellB Deployed.fs wSK) := by
   have hn : (coreProgram[idx% «da_verify_blob_loop0»]?).map Fn.name = some name% «da_verify_blob_loop0» := by
     decide +kernel
   have hb : cert128B (Data.wcertJ idx% «da_verify_blob_loop0») = true := by decide +kernel
@@ -90,7 +90,7 @@ theorem cell_le : TotalLeOn coreProgram B2C.fs name% «da_verify_blob_loop0» (f
     simp only [cert128B, Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at hb
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hb
     have hf : wcertOf name% «da_verify_blob_loop0» = .loop (some 128) [] ⟨K, []⟩ ks := hc.trans hw
-    have hk : B1.Main.iterK B2C.fs wSK name% «da_verify_blob_loop0» = K := by
+    have hk : B1.Main.iterK Deployed.fs wSK name% «da_verify_blob_loop0» = K := by
       unfold B1.Main.iterK; simp only [wSK, hf]; omega
     intro rd t args rets hnm ha hv hbo
     have := fs_total_le_of_loop hf hnm hv hbo (a := 0) (e := 128)
@@ -100,18 +100,18 @@ theorem cell_le : TotalLeOn coreProgram B2C.fs name% «da_verify_blob_loop0» (f
     rw [hk]
     simpa [Aff.eval] using this
 
-theorem blob_le : B2C.fs name% «da_verify_loop0» + (B2C.fs "da_verify_blob" + 641 +
-    (B1.Da.cellB B2C.fs wSK + wSB "da_levels__L128_L7")) ≤
-      B1.Main.iterK B2C.fs wSK name% «da_verify_loop0» := by
+theorem blob_le : Deployed.fs name% «da_verify_loop0» + (Deployed.fs "da_verify_blob" + 641 +
+    (B1.Da.cellB Deployed.fs wSK + wSB "da_levels__L128_L7")) ≤
+      B1.Main.iterK Deployed.fs wSK name% «da_verify_loop0» := by
   unfold B1.Da.cellB B1.Main.iterK
   decide +kernel
 
-theorem ws_le : B2C.fs "da_weights" + 128 + 128 * B2C.fs "da_expand__L6_L7" ≤ wSB "da_weights" := by
+theorem ws_le : Deployed.fs "da_weights" + 128 + 128 * Deployed.fs "da_expand__L6_L7" ≤ wSB "da_weights" := by
   decide +kernel
 
 /-- **`da_verify`'s static bounds**, at the deployed frame sizes. -/
-theorem dvStatic : B1.Da.DvStaticB B2C.fs wSB wSK where
-  tk := B2C.fs_tailKey_le
+theorem dvStatic : B1.Da.DvStaticB Deployed.fs wSB wSK where
+  tk := Deployed.fs_tailKey_le
   pad := iterK_totalLeOn (j := idx% da_pad_loop0) (by decide +kernel)
   cell := cell_le
   blob := blob_le
