@@ -165,8 +165,8 @@ theorem fire_spec {cx : MCx} {st st2 : MSt} {hs : List LHint} (h : fire cx st hs
       · cases h
     · cases h
 
-theorem pairQ_len {locs : VMap Loc} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
-    pairQ locs bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
+theorem pairQ_len {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} : ∀ {bq : List RHint} {cq : List Core.Hint} {q},
+    pairQ locs sets bq cq = some q → bq.length + q.2.length = cq.length + q.1.length
   | [], _, q, h => by simp [pairQ] at h; subst h; simp
   | _ :: _, [], q, h => by simp [pairQ] at h; subst h; simp
   | rh :: bq, ch :: cq, q, h => by
@@ -181,6 +181,11 @@ theorem pairBufs_eq {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') :
   unfold pairBufs at h
   obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨rfl, rfl, rfl, rfl, rfl, pairQ_len hq⟩
+
+theorem pairBufs_sets {cx : MCx} {st st' : MSt} (h : pairBufs cx st = some st') : st'.sets = st.sets := by
+  unfold pairBufs at h
+  obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.mp h
+  rfl
 
 /-- Two check states with the same queues and atom. -/
 def SameQ (st st' : MSt) : Prop := st'.hq = st.hq ∧ st'.cur = st.cur ∧ st'.bq = st.bq ∧ st'.cq = st.cq
@@ -438,8 +443,8 @@ structure FQ (X : IW) (a : Track) (qs : List Core.Hint) (en : List Ev) (nb nxt j
     vcell X.pf.locs v = some c → aj.W (X.fp + c)
   heap : ∀ i < jc, ∀ ch, qs[i]? = some ch → ∀ p off len, Memory.Hint.heapDest ch = some (p, off, len) →
     ∀ k < len, ∀ b, Memory.cellAt X.σ p (off + k) = addressOfIndex b → b < X.U → aj.W b
-  bufn : ∀ k < jb, ∀ h, (bufHints X.es)[nb + k]? = some h → ∀ v ∈ hintUses h, ∀ c : ℕ,
-    vcell X.pf.locs v = some c → aj.W (X.fp + c)
+  bufn : ∀ k < jb, ∀ h, (bufHints X.es)[nb + k]? = some h → ∀ c : ℕ,
+    vcell X.pf.locs (bufDst h) = some c → aj.W (X.fp + c)
 
 theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb : ℕ} {st st' : MSt}
     {aj aj' : Track} (h : X.FQ a qs en nb nxt jc jb st aj) (hg : LeanVM.Compiler.Grows aj aj')
@@ -448,7 +453,7 @@ theorem FQ.mono {a : Track} {qs : List Core.Hint} {en : List Ev} {nb nxt jc jb :
   ⟨hm, fun c hc' => hg _ (h.grows c hc'), hn.trans h.next, fun s => (hc s).trans (h.cur s),
     fun i hi ch hch v hv c hvc => hg _ (h.names i hi ch hch v hv c hvc),
     fun i hi ch hch p off len hd k hk b hb hbU => hg _ (h.heap i hi ch hch p off len hd k hk b hb hbU),
-    fun k hk hh hb v hv c hvc => hg _ (h.bufn k hk hh hb v hv c hvc)⟩
+    fun k hk hh hb c hvc => hg _ (h.bufn k hk hh hb c hvc)⟩
 
 theorem hintsAt_eq (X : IW) {pos : ℕ} (hpos : pos < X.l.code.size) :
     hintsAt X.cx pos = X.l.code[pos].hints := by
@@ -542,7 +547,7 @@ theorem fold_core {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Trac
     (fun ptr nbits hfd hcq b hb hbl j hj =>
       hq.grows _ (hbits ptr nbits hfd (by rw [← hsq.1, ← hsq.2]; exact hcq) b hb hbl j hj))
   refine ⟨am, hat, ⟨hm, fun c h => hg _ (hq.grows c h), hnx'.trans hq.next, ?_, ?_, ?_,
-    fun k hk' h hh v hv c hvc => hg _ (hq.bufn k hk' h hh v hv c hvc)⟩⟩
+    fun k hk' h hh c hvc => hg _ (hq.bufn k hk' h hh c hvc)⟩⟩
   · intro s
     rw [hcur s, hpops, List.take_add_one, hch]
     simp [List.flatMap_append, List.append_assoc]
@@ -591,11 +596,11 @@ theorem fold_buf {hs1 hs2 : List LHint} {rh : RHint} {stj stm : MSt} {aj : Track
       simp only [List.getElem_drop]
       exact (List.getElem?_eq_some_iff.mp hsz).2
     rw [hn', hq.next, sum_take_succ' _ _ (by simp; omega), h2, Nat.add_assoc]
-  · intro k hk' h hh v hv c hvc
+  · intro k hk' h hh c hvc
     rcases Nat.lt_succ_iff_lt_or_eq.mp hk' with hk' | rfl
-    · exact hg _ (hq.bufn k hk' h hh v hv c hvc)
+    · exact hg _ (hq.bufn k hk' h hh c hvc)
     · rw [hch] at hh; cases hh
-      exact hm.S c (hint_names (cx := X.cx) hf e v hv c hvc)
+      exact hm.S c (bufDst_written (cx := X.cx) hf hb e hvc)
 
 set_option linter.unusedSectionVars false in
 /-- **The hints at an instruction fire in order** on the track. -/
@@ -844,7 +849,7 @@ theorem Ok.fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : 
   rw [hfired] at hfold hok
   have hFQ0 : X.FQ a (as.flatMap qOf) en nb nxt (([] : List LHint).countP isCoreHint)
       (IW.bufsOf ([] : List LHint)).length st1 a :=
-    ⟨hI.minv.congr hp.S hp.H hp.ones, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
+    ⟨hI.minv.congr hp.S hp.H hp.ones hp.sets, fun _ h => h, by rw [hI.next]; simp [IW.bufsOf],
       fun s => by rw [hI.cur s]; simp,
       fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp),
       fun k hk => absurd hk (by simp [IW.bufsOf])⟩
@@ -859,7 +864,7 @@ theorem Ok.fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : 
     have hm : g ∈ as.flatMap qOf := List.mem_flatMap.mpr ⟨.hint g, hg, by simp [qOf, hb]⟩
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     exact ⟨i, by rw [hk]; exact (List.getElem?_eq_some_iff.mp hi).1, hi⟩
-  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO) hF.next
+  refine ⟨a2, hats, hF.grows, hI.extend hX hpfx hd2 hF.grows (hF.minv.congr pS pH pO (by rw [pairBufs_sets hpb]; rfl)) hF.next
     ?_ ?_ hq2 ?_ ?_ ?_ ?_⟩
   · intro s
     rw [hF.cur s, hk, List.take_length, popsOf_atoms, flatMap_pops_qOf, List.append_assoc]
@@ -882,12 +887,14 @@ theorem Ok.fire_tracked (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 st2 : 
     · obtain ⟨g, rfl⟩ := hh
       have hbg : isHeapBufB g = false := by simpa [isBufEv] using hb
       obtain ⟨i, hi, hqi⟩ := hgq g (hys2 _ hy g rfl) hbg
-      exact hF.names i hi g hqi v (by simpa [atomNames, atomUses] using hv) c hc
+      exact hF.names i hi g hqi v (by
+        cases g <;> simp only [isHeapBufB, Bool.true_eq_false] at hbg <;>
+          simpa [atomNames, atomUses] using hv) c hc
     · rcases hys1 y hy with hf' | ⟨g, rfl, -⟩
       · exact hF.grows _ (hI.minv.S c (FinOk.names (hp.done y hf') (fun g e => hh ⟨g, e⟩) v hv c hc))
       · exact absurd ⟨g, rfl⟩ hh
-  · intro k h1 h2 h hh v hv c hc
-    exact hF.bufn (k - nb) (by omega) h (by rw [Nat.add_sub_cancel' h1]; exact hh) v hv c hc
+  · intro k h1 h2 h hh c hc
+    exact hF.bufn (k - nb) (by omega) h (by rw [Nat.add_sub_cancel' h1]; exact hh) c hc
   · intro s hs _ x hw b hxb hb
     obtain ⟨y, hy, hev⟩ := weave_atoms_ev _ _ _ ys _ _ s hs
     have hσ := (weave_mem_atoms _ _ _ ys _ _ s hs).2.1

@@ -91,5 +91,47 @@ def isHeapBufB : Core.Hint → Bool
   | .allocDyn .. => true
   | _ => false
 
+/-- A `HeapBuf` hint's pointer. -/
+def bufDst : Core.Hint → V
+  | .alloc d _ => d
+  | .allocDyn d _ => d
+  | _ => default
+
+/-- **A placed `HeapBuf` hint is its core `HeapBuf` atom**: as `hintForB` says, or a dynamic size
+the hoisting pass folded into the constant `k` (`sizedBy`), the size's cell `n` holding `g^k` by
+`pw n k`. -/
+def bufForB (locs : VMap Loc) (pw : Cell → Nat → Bool) : Core.Hint → RHint → Bool
+  | .allocDyn d s, .alloc c k =>
+      cellIs locs d c && decide (k < u32Bound) &&
+        (match locs[s]? with
+          | some (.cell n) => pw n k
+          | _ => false)
+  | ch, rh => hintForB locs ch rh
+
+theorem bufForB_of_hintForB {locs : VMap Loc} {pw : Cell → Nat → Bool} {ch : Core.Hint} {rh : RHint}
+    (h : hintForB locs ch rh = true) : bufForB locs pw ch rh = true := by
+  cases ch <;> cases rh <;> simp only [bufForB] <;> first | exact h | simp [hintForB] at h
+
+/-- A `HeapBuf` pairing of `bufForB`: as `hintForB`, or the folded constant size. -/
+theorem bufForB_cases {locs : VMap Loc} {pw : Cell → Nat → Bool} {ch : Core.Hint} {rh : RHint}
+    (h : bufForB locs pw ch rh = true) :
+    hintForB locs ch rh = true ∨ ∃ d s c k n, ch = .allocDyn d s ∧ rh = .alloc c k ∧
+      cellIs locs d c = true ∧ k < u32Bound ∧ locs[s]? = some (.cell n) ∧ pw n k = true := by
+  cases ch <;> cases rh <;> simp only [bufForB] at h <;> try exact Or.inl h
+  rename_i d s c k
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hc, hk⟩, hs⟩ := h
+  split at hs
+  · next n hn => exact Or.inr ⟨d, s, c, k, n, rfl, rfl, hc, hk, hn, hs⟩
+  · cases hs
+
+theorem bufForB_mono {locs : VMap Loc} {pw pw' : Cell → Nat → Bool} {ch : Core.Hint} {rh : RHint}
+    (h : bufForB locs pw ch rh = true) (hp : ∀ n k, k < u32Bound → pw n k = true → pw' n k = true) :
+    bufForB locs pw' ch rh = true := by
+  rcases bufForB_cases h with h | ⟨d, s, c, k, n, rfl, rfl, hc, hk, hn, hp'⟩
+  · exact bufForB_of_hintForB h
+  · simp only [bufForB, hc, hn, Bool.true_and, hk]
+    exact hp n k hk hp'
+
 end
 end LeanVM.Compiler

@@ -23,7 +23,7 @@ body and the core body together and keeps, at each instruction, the cells it has
 (`MSt.S`), the heap slots `(ptr cell, offset)` it has surely written through a pointer cell
 (`MSt.H`), and the cells holding `1` (`MSt.ones`), by the executor's rules:
 
-* `SET` writes its cell; `XOR` needs both inputs and writes its output; `MUL` needs two of its
+* `SET` writes its cell (a constant's limbs recorded, `MSt.sets`); `XOR` needs both inputs and writes its output; `MUL` needs two of its
   three cells, a solve for a factor only by a nonzero other factor: the cell of `1` (a copy, an
   `assert ==`), a range check's pointer (in `K`), or a core `mul`'s own factor, which hypothesis
   (a) (`Core.Memory.Tree.Moded`) makes nonzero whenever the solved factor is not known;
@@ -80,6 +80,8 @@ structure MSt where
   res : Bool := false
   /-- The core `HeapBuf` atoms passed and not yet paired with their hint, in order. -/
   cq : List Core.Hint := []
+  /-- Frame cells a `SET` of a constant wrote, by the constant's limbs. -/
+  sets : NMap (Nat × Nat) := {}
 
 namespace MSt
 
@@ -92,6 +94,8 @@ def add (st : MSt) (c : Cell) : MSt := { st with S := st.S.insert c (), aS := c 
 def addH (st : MSt) (o k : Nat) : MSt := { st with H := st.H.insert (o, k) (), aH := (o, k) :: st.aH }
 
 def addOne (st : MSt) (c : Cell) : MSt := { st with ones := st.ones.insert c (), aO := c :: st.aO }
+
+def addSet (st : MSt) (c : Cell) (l : Nat × Nat) : MSt := { st with sets := st.sets.insert c l }
 
 def addRun (st : MSt) (b len : Nat) : MSt := (List.range len).foldl (fun st k => st.add (b + k)) st
 
@@ -255,15 +259,21 @@ def bufHint? : LHint → Option RHint
   | .resolved h@(.allocDyn ..) => some h
   | _ => none
 
+/-- Cell `n` holds `g^k` by a `SET` the walk ran. -/
+def setPow (sets : NMap (Nat × Nat)) (n k : Nat) : Bool :=
+  sets.get? n == some ((gpowK k).toBitVec.toNat, 0)
+
 /-- Pair the `HeapBuf` hints fired with the core `HeapBuf` atoms passed, first with first, each
-pair placed as its core hint (`hintForB`); what is left of either. -/
-def pairQ (locs : VMap Loc) : List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
-  | rh :: bq, ch :: cq => if hintForB locs ch rh then pairQ locs bq cq else none
+pair placed as its core hint (`bufForB`, a folded constant size's cell among `sets`); what is left
+of either. -/
+def pairQ (locs : VMap Loc) (sets : NMap (Nat × Nat)) :
+    List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
+  | rh :: bq, ch :: cq => if bufForB locs (setPow sets) ch rh then pairQ locs sets bq cq else none
   | bq, cq => some (bq, cq)
 
 /-- The state with its `HeapBuf` queues paired. -/
 def pairBufs (cx : MCx) (st : MSt) : Option MSt :=
-  (pairQ cx.locs st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
+  (pairQ cx.locs st.sets st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
 
 /-- The core hints firing with the hints `hs` are those they place: each core hint among `hs`,
 in order, is the next of `fired` placed (`hintForB`). -/
@@ -345,7 +355,8 @@ def opIn (cx : MCx) (cur : Option Atom) (st : MSt) : LOp → Option MSt
   | .set o k =>
       let st := st.add o
       match k with
-      | .const 1 0 => some (st.addOne o)
+      | .const 1 0 => some ((st.addOne o).addSet o (1, 0))
+      | .const c0 c1 => some (st.addSet o (c0, c1))
       | _ => some st
   | .xor a b c => need (st.has a && st.has b) (st.add c)
   | .mul x y z =>
@@ -527,6 +538,21 @@ def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
       some hs.dropLast else none
   | none => none
 
+/-- An arm leaving through the next stage's table: its exit reads slot `x` of the table at
+`first`, `x` the cell of the next `match`'s selector `xv`. -/
+def exitTied (cx : MCx) (xv : V) (first : Nat) (pa : List PStmt) : Bool :=
+  match pa.reverse with
+  | _ :: .op _ (.slot x f _) :: _ => isCell cx xv x && f == first
+  | _ => false
+
+/-- The stages of a chain, from the core statements from its first `match` on, each tied to the
+next: every arm of a stage but the last leaves through the next `match`'s table (`exitTied`). -/
+def chainTied (cx : MCx) : List Nat → List (List (List PStmt)) → List Stmt → Bool
+  | _ :: f :: fs, pas :: sts@(_ :: _), _ :: cs@(.match_ xv _ :: _) =>
+      pas.all (exitTied cx xv f) && chainTied cx (f :: fs) sts cs
+  | [_], [_], _ => true
+  | _, _, _ => false
+
 mutual
 /-- **A placed statement** at instruction `pos`, the core statements from here `cs`; `exit`: an
 arm's exit instruction (no source entry). The hints are the function's at each instruction
@@ -566,13 +592,14 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               | none => none
           | none => none
       | _ => none
-  | .chain _ join x entry one sfp _ stages, pos, _, cs, st =>
+  | .chain _ join x entry one sfp firsts stages, pos, _, cs, st =>
       if !noHints cx (pos + 1) 2 then none else
       match drain cx st cs with
-      | some (st, cs@(.match_ _ _ :: _)) =>
+      | some (st, cs@(.match_ xv _ :: _)) =>
           match fireH cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has x && st.has one && st.has sfp) then none else
+              if !(st.has x && st.has one && st.has sfp && isCell cx xv x &&
+                  chainTied cx firsts stages cs) then none else
               chkStages cx stages (pos + 3) cs ((st.add join).add entry)
           | none => none
       | _ => none
@@ -592,7 +619,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
                     args.length == c.args.length && rets.length == c.rets.length
                 | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
-                    args.length == c.args.length && c.rets.isEmpty
+                    args.length == c.args.length && c.rets.isEmpty && c.loop.isSome
                 | _ => false
               if !ok then none else
               match fireH cx (st.add c.entry) moved with
@@ -631,10 +658,10 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !(noHints cx (pos + 1) (args.length + 4 + rets.length) &&
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
-      | some (st, .dispatch _ fs as rs :: rest) =>
+      | some (st, .dispatch xv fs as rs :: rest) =>
           match fireHD cx st (hintsAt cx pos) with
           | some st =>
-              if !(fs == callees && cellsIn cx st as && as.length == args.length &&
+              if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
               match storeArgs st nfp args with
               | some st =>
