@@ -226,6 +226,10 @@ theorem adv_pop (st : St) : Adv st (pop st).2 := by
   · exact Adv.refl _
   · exact adv_same rfl rfl rfl rfl rfl
 
+theorem pop_snd {st st0 : St} {s : Site} (h : pop st = (s, st0)) :
+    st0.pc = st.pc ∧ st0.out = st.out ∧ st0.sc = st.sc ∧ st0.may = st.may ∧ st0.tbl = st.tbl := by
+  unfold pop at h; split at h <;> cases h <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
 theorem adv_pop' {st st0 : St} {s : Site} (h : pop st = (s, st0)) : Adv st st0 := by
   have := adv_pop st; rw [h] at this; exact this
 

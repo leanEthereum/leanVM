@@ -330,7 +330,7 @@ theorem seg_emitTail (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
     (h0 : ∃ w, L.read (addressOfIndex fp * addressOfIndex 0) = some w ∧
       L.read (addressOfIndex (fp + fs') * addressOfIndex 0) = some w) :
     ∃ T, emitTail X fs' f mid scale nfp en fpc oc A st = put (.jump oc en nfp) T ∧ Seg X L fp st T 0 ∧
-      (fpOk X st.sc fpc && has oc) = true := by
+      Adv st T ∧ (fpOk X st.sc fpc && has oc) = true := by
   unfold emitTail at hg ⊢
   refine ⟨_, rfl, ?_⟩
   set N0 := need (fpOk X st.sc fpc && has oc) 60 st with hN0
@@ -362,7 +362,8 @@ theorem seg_emitTail (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
   have g1 : Grows T1 fin := a12.gr.trans g2
   have g0 : Grows N0 fin := a01.gr.trans g1
   have hok := need_true g0 hnf
-  refine ⟨?_, hok⟩
+  refine ⟨?_, (adv_need _ _ _).trans (a01.trans (a12.trans (a23.trans (a34.trans (a45.trans (a56.trans (a67.trans
+    a78))))))), hok⟩
   intro hsc0
   have hfpc := fpOk_sound hsc0 hm ((Bool.and_eq_true _ _).mp hok).1
   rw [← rd_add'] at hfpc

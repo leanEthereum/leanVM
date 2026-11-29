@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Call
+public import LeanVM.Guest.Emit.Cpl.Hook
 public import LeanVM.Guest.B2C.FnIdx
 
 /-!
@@ -36,8 +37,8 @@ def Concl (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (p p' : St
   ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
     MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp p.1.sc →
     ∃ (r : Registers K) (c : Opcode → ℕ), RunC guestProgram L (reg X fp p.1.pc) r c ∧
-      (∀ op, p.2.cnt.f op + kS ck (calls pre).length op + c op ≤
-        p'.2.cnt.f op + kS ck (calls (pre ++ o.evs)).length op) ∧
+      (∀ op, Eff p.2 p.1 op + kS ck (calls pre).length op + c op ≤
+        Eff p'.2 p'.1 op + kS ck (calls (pre ++ o.evs)).length op) ∧
       (Done j L fp σ vs r ∨ ((∃ e, o = .fall e) ∧ r = reg X fp p'.1.pc ∧ ScOk X L fp p'.1.sc))
 
 section
