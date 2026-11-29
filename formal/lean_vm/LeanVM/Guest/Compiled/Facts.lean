@@ -12,6 +12,7 @@ public import LeanVM.Guest.NameIndex
 public import LeanVM.Guest.CoreNames
 public import LeanVM.Guest.Compiled.World
 public import Mathlib.Data.List.GetD
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # The guest's world, by function index
