@@ -1,0 +1,388 @@
+module
+
+public import X86.Pilot.Memset
+public import X86.Pilot.PermuteAvx2
+public import X86.Code.F.New_call_9
+public meta import X86.Code.F.New_call_9
+public meta import X86.Sym
+
+/-!
+# Pilot: a group step of `tables::keccak_outputs`'s task
+
+The pool task of `keccak_outputs` (`crates/stable_prover/lean_vm_core/src/tables.rs`, `keccak_f_many` on each chunk of
+64 states, `crates/keccak256/src/lanes.rs`) permutes four states at a time: it zeroes a 25-lane buffer (`memset`),
+gathers lane `j` of the four states into it, runs `lanes::permute::<Avx2>` and scatters the lanes back. A group step
+is three walks around the two calls, each callee's contract applied at its call (`group_step`): the four states, 200
+bytes apart from R12, become Keccak-f[1600] of themselves.
+-/
+
+namespace X86.Pilot.KeccakOutputs
+
+open X86.Sym X86.Model.Keccak X86.Code.F.New_call_9
+open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
+open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
+
+@[expose] public section
+
+def cutsG : List Nat := [53, 114]
+
+/-- A group step's state: the four states (region 0), the frame from 1024 below RSP (region 1), 32-byte aligned;
+R14, RBX and R13 as the loop holds them. -/
+def SG : SState :=
+  (init [800, 2080] [(.rsp, .ptr 1 1024), (.r12, .ptr 0 0), (.r14, .ptr 0 200), (.rbx, .ptr 1 1184),
+    (.r13, .ptr 1 1160)]).withAlign 1 5
+
+-- To `memset`'s call: the buffer at RSP + 224, 800 bytes.
+sym_walk gA := run code jumps cutsG 53 SG
+
+-- To `permute`'s call: lane `j` of state `s` gathered at RSP + 224 + 32 j + 8 s.
+sym_walk gB := run code jumps cutsG 59 SG
+
+-- Back to the head or past the groups: the lanes scattered back.
+sym_walk gC := run code jumps cutsG 83 SG
+
+def permL : Label := "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
+
+theorem gA_ok : gA.S0.reg .rdi == some (.ptr 1 1248) && gA.S0.reg .rsi == some (.lit 0) &&
+    gA.S0.reg .rdx == some (.lit 800) && gA.S0.reg .rsp == some (.ptr 1 1016) &&
+    gA.S0.reg .r12 == some (.ptr 0 0) && gA.S0.reg .r14 == some (.ptr 0 200) &&
+    gA.S0.reg .rbx == some (.ptr 1 1184) && gA.S0.reg .r13 == some (.ptr 1 1160) &&
+    gA.S0.reg .rbp == some (.reg .rbp) && gA.S0.reg .r15 == some (.reg .r15) &&
+    writesBelow gA.S0 [(1, 2080)] = true := by decide +kernel
+
+theorem gB_loads : ((List.range 25).all fun j => (List.range 4).all fun s =>
+      loadSym gB.S0.mem 1 (1248 + (32 * j + 8 * s)) 8 == .load 0 (200 * s + 8 * j) 8) = true := by decide +kernel
+
+theorem gB_ok : gB.S0.reg .rdi == some (.ptr 1 1248) && gB.S0.reg .rsp == some (.ptr 1 1016) &&
+    gB.S0.reg .r12 == some (.ptr 0 0) && gB.S0.reg .r14 == some (.ptr 0 200) &&
+    gB.S0.reg .rbx == some (.ptr 1 1184) && gB.S0.reg .r13 == some (.ptr 1 1160) &&
+    gB.S0.reg .rbp == some (.reg .rbp) && gB.S0.reg .r15 == some (.reg .r15) &&
+    writesBelow gB.S0 [(1, 2080)] = true := by decide +kernel
+
+theorem gC_loads : ((List.range 25).all fun j => (List.range 4).all fun s =>
+      loadSym gC.S0.mem 0 (200 * s + 8 * j) 8 == .load 1 (1248 + (32 * j + 8 * s)) 8) = true := by decide +kernel
+
+theorem gC_ok : (gC.S0.reg .r12 == some (.ptr 0 800) && gC.S0.reg .r14 == some (.ptr 0 1000) &&
+    gC.S0.reg .rsp == some (.ptr 1 1024) && gC.S0.reg .rbx == some (.ptr 1 1184) &&
+    gC.S0.reg .r13 == some (.ptr 1 1160) && gC.S0.reg .rbp == some (.reg .rbp) &&
+    gC.S0.reg .r15 == some (.bin .add .W64 (.lit 18446744073709551612) (.reg .r15))) = true := by decide +kernel
+
+theorem gC_wb : writesBelow gC.S0 [(0, 800), (1, 2080)] = true := by decide +kernel
+
+section
+variable [Host]
+
+/-- What a group step needs of the frame `F`, the group `gp` and the tables, in memory `d`: data memory, apart, not
+wrapping; the frame 32-byte aligned; the tables' bytes. -/
+structure Mem (F gp : BitVec 64) (d : DataMem) : Prop where
+  gMap : Mapped d gp 800
+  gNw : NoWrap gp 800
+  fMap : Mapped d F 2080
+  fNw : NoWrap F 2080
+  fAl : F.toNat % 2 ^ 5 = 0
+  gF : Apart gp 800 F 2080
+  rcAt : BytesAt d (tbl rcL) rcBytes
+  rcNw : NoWrap (tbl rcL) 192
+  m0At : BytesAt d (tbl m0L) (maskBytes 1)
+  m0Nw : NoWrap (tbl m0L) 32
+  m0Al : (tbl m0L).toNat % 2 ^ 5 = 0
+  m1At : BytesAt d (tbl m1L) (maskBytes 7)
+  m1Nw : NoWrap (tbl m1L) 32
+  m1Al : (tbl m1L).toNat % 2 ^ 5 = 0
+  gRc : Apart gp 800 (tbl rcL) 192
+  gM0 : Apart gp 800 (tbl m0L) 32
+  gM1 : Apart gp 800 (tbl m1L) 32
+  fRc : Apart F 2080 (tbl rcL) 192
+  fM0 : Apart F 2080 (tbl m0L) 32
+  fM1 : Apart F 2080 (tbl m1L) 32
+  rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
+  rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
+  m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+
+/-- The registers at a group's head: RSP 1024 above `F`, R12 the group, R14 its second state, RBX and R13 into the
+frame. -/
+structure Regs (F gp : BitVec 64) (d : MachineData) : Prop where
+  rsp : rspOf d = F + BitVec.ofNat 64 1024
+  r12 : d.regs.get64 .r12 = gp
+  r14 : d.regs.get64 .r14 = gp + BitVec.ofNat 64 200
+  rbx : d.regs.get64 .rbx = F + BitVec.ofNat 64 1184
+  r13 : d.regs.get64 .r13 = F + BitVec.ofNat 64 1160
+  df : d.df = false
+
+/-- The environment of a group step's walk, returning to `ret`. -/
+abbrev EG (F gp : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
+  Env.ofMachine d [(gp, 800), (F, 2080)] (fun _ => 0) ret
+
+theorem wf_EG {F gp : BitVec 64} {m : MachineData} (hM : Mem F gp m.dmem) (ret : BitVec 64) : (EG F gp m ret).WF :=
+  Env.wf_of ⟨⟨hM.gMap, hM.gNw⟩, ⟨hM.fMap, hM.fNw⟩, trivial⟩ (by simp [hM.gF])
+
+theorem match_SG {F gp : BitVec 64} {m : MachineData} (hM : Mem F gp m.dmem) (hR : Regs F gp m) (ret : BitVec 64) :
+    Match (EG F gp m ret) SG m := by
+  have h0 : Match (EG F gp m ret) (init [800, 2080] [(.rsp, .ptr 1 1024), (.r12, .ptr 0 0), (.r14, .ptr 0 200),
+      (.rbx, .ptr 1 1184), (.r13, .ptr 1 1160)]) m :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩
+      ⟨hR.rsp.trans (by rfl), hR.r12.trans (BitVec.add_zero _).symm, hR.r14.trans (by rfl), hR.rbx.trans (by rfl),
+        hR.r13.trans (by rfl), trivial⟩ trivial trivial trivial
+  exact h0.withAlign (r := 1) (k := 5) hM.fAl
+
+theorem mem_of_sameOutside {F gp : BitVec 64} {d d' : DataMem} (hM : Mem F gp d)
+    (hs : SameOutside d d' fun p => InRange gp 800 p ∨ InRange F 2080 p) (hk : Kept d d') : Mem F gp d' := by
+  have g0 := hM.gNw
+  have f0 := hM.fNw
+  have r0 := hM.rcNw
+  have h0 := hM.m0Nw
+  have h1 := hM.m1Nw
+  have a1 := hM.gRc
+  have a2 := hM.gM0
+  have a3 := hM.gM1
+  have a4 := hM.fRc
+  have a5 := hM.fM0
+  have a6 := hM.fM1
+  unfold NoWrap at g0 f0 r0 h0 h1
+  unfold Apart at a1 a2 a3 a4 a5 a6
+  refine { hM with gMap := hM.gMap.of_kept hk, fMap := hM.fMap.of_kept hk, rcAt := ?_, m0At := ?_, m1At := ?_ }
+  · exact hM.rcAt.of_sameOutside hs fun i hi => by
+      rw [rcBytes_length] at hi; range_omega
+  · exact hM.m0At.of_sameOutside hs fun i hi => by
+      rw [show (maskBytes 1).length = 32 by decide] at hi; range_omega
+  · exact hM.m1At.of_sameOutside hs fun i hi => by
+      rw [show (maskBytes 7).length = 32 by decide] at hi; range_omega
+
+omit [Host] in
+theorem add_ofNat (x : BitVec 64) (a b : Nat) :
+    x + BitVec.ofNat 64 a + BitVec.ofNat 64 b = x + BitVec.ofNat 64 (a + b) := by
+  rw [BitVec.add_assoc, BitVec.ofNat_add]
+
+theorem ptr_EG0 {F gp : BitVec 64} {d : MachineData} {ret : BitVec 64} (n : Nat) :
+    (Sym.ptr 0 (n : Int)).eval (EG F gp d ret) = gp + BitVec.ofNat 64 n := by
+  show (EG F gp d ret).base 0 + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq (b := gp) (n := 800) rfl, BitVec.ofInt_natCast]
+
+theorem ptr_EG1 {F gp : BitVec 64} {d : MachineData} {ret : BitVec 64} (n : Nat) :
+    (Sym.ptr 1 (n : Int)).eval (EG F gp d ret) = F + BitVec.ofNat 64 n := by
+  show (EG F gp d ret).base 1 + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq (b := F) (n := 2080) rfl, BitVec.ofInt_natCast]
+
+/-- A walk that writes only the frame changes only the frame. -/
+theorem frame_of_walk1 {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret : BitVec 64}
+    (hM : Mem F gp d.dmem) (hm : Match (EG F gp d ret) S d') (hw : writesBelow S [(1, 2080)] = true) :
+    SameOutside d.dmem d'.dmem (InRange F 2080) := by
+  have f0 := hM.fNw
+  unfold NoWrap at f0
+  refine (hm.sameOutside_below (wf_EG hM ret) hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  subst hp
+  simp only [EG, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+    Prod.mk.injEq] at hbq
+  obtain ⟨rfl, rfl⟩ := hbq
+  exact (inRange_iff (by omega)).mpr ⟨h1, h2⟩
+
+/-- The frame's writes of a walk stay in the frame. -/
+theorem frame_of_walk {F gp : BitVec 64} {d d' : MachineData} {S : SState} {ret : BitVec 64}
+    (hM : Mem F gp d.dmem) (hm : Match (EG F gp d ret) S d') (hw : writesBelow S [(0, 800), (1, 2080)] = true) :
+    SameOutside d.dmem d'.dmem fun p => InRange gp 800 p ∨ InRange F 2080 p := by
+  have g0 := hM.gNw
+  have f0 := hM.fNw
+  unfold NoWrap at g0 f0
+  refine (hm.sameOutside_below (wf_EG hM ret) hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl
+  · simp only [EG, Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
+    obtain ⟨rfl, rfl⟩ := hbq
+    exact .inl ((inRange_iff (by omega)).mpr ⟨h1, h2⟩)
+  · simp only [EG, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      Prod.mk.injEq] at hbq
+    obtain ⟨rfl, rfl⟩ := hbq
+    exact .inr ((inRange_iff (by omega)).mpr ⟨h1, h2⟩)
+
+omit [Host] in
+theorem writesBelow_mono {S : SState} (h : writesBelow S [(1, 2080)] = true) :
+    writesBelow S [(0, 800), (1, 2080)] = true := by
+  simp only [writesBelow, List.all_eq_true, List.any_eq_true] at h ⊢
+  intro w hw
+  obtain ⟨p, hp, hpw⟩ := h w hw
+  exact ⟨p, List.mem_cons_of_mem _ hp, hpw⟩
+
+omit [Host] in
+theorem gB_wb : writesBelow gB.S0 [(1, 2080)] = true := by decide +kernel
+
+theorem gB_frame {F gp : BitVec 64} {d d' : MachineData} {ret : BitVec 64} (hM : Mem F gp d.dmem)
+    (hm : Match (EG F gp d ret) gB.S0 d') : SameOutside d.dmem d'.dmem (InRange F 2080) :=
+  frame_of_walk1 hM hm gB_wb
+
+/-- **A group step**: from the group loop's head, the four states 200 bytes apart from R12 become Keccak-f[1600] of
+themselves; R12 and R14 move to the next group, R15 four down; only the group and the frame change. -/
+theorem group_step {k : Nat} (hp : Placed code k)
+    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
+    (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
+    {F gp : BitVec 64} (st : MachineState) (hpc : st.pc = Host.addrOf (k + 53))
+    (hM : Mem F gp st.data.dmem) (hR : Regs F gp st.data) :
+    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 53) ∨ st'.pc = Host.addrOf (k + 114)) ∧
+      (∀ s < 4, ∀ j < 25, word st'.data.dmem (gp + BitVec.ofNat 64 (200 * s + 8 * j)) =
+        (lane (keccakF1600 (lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)))) j).toBitVec) ∧
+      Regs F (gp + BitVec.ofNat 64 800) st'.data ∧
+      st'.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st.data.regs.get64 .r15 ∧
+      st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp ∧
+      SameOutside st.data.dmem st'.data.dmem (fun p => InRange gp 800 p ∨ InRange F 2080 p) ∧
+      Kept st.data.dmem st'.data.dmem) st := by
+  have g0 := hM.gNw
+  have f0 := hM.fNw
+  have gF := hM.gF
+  have fal := hM.fAl
+  unfold NoWrap at g0 f0
+  unfold Apart at gF
+  -- To `memset`'s call.
+  have hwfA := wf_EG hM (Host.addrOf (k + 59)).toBitVec
+  have hA := gA_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hA1, hA2⟩, hA3⟩, hA4⟩, hA5⟩, hA6⟩, hA7⟩, hA8⟩, hA9⟩, hA15⟩, hA10⟩ := hA
+  refine walk_then hp gA hwfA (by walk_ret) hpc (match_SG hM hR _) ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwfA
+  have hf1 := frame_of_walk1 hM hm1 hA10
+  have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1016 := (hm1.regs .rsp _ hA4).trans (ptr_EG1 1016)
+  have hpreS : Memset.Pre st1.data := by
+    have hd : Memset.dst st1.data = F + BitVec.ofNat 64 1248 := (hm1.regs .rdi _ hA1).trans (ptr_EG1 1248)
+    have hn : Memset.len st1.data = 800 := by
+      unfold Memset.len; rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hA3]; rfl
+    have hz : Memset.zone st1.data = F + BitVec.ofNat 64 976 := by
+      unfold Memset.zone
+      rw [hsp1, show BitVec.ofNat 64 1016 = BitVec.ofNat 64 976 + BitVec.ofNat 64 40 by decide, ← BitVec.add_assoc,
+        BitVec.add_sub_cancel]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hm1.df.trans hR.df⟩ <;> try simp only [hd, hn, hz]
+    · exact (hM.fMap.shift (by omega)).of_kept hk1
+    · exact hM.fNw.shift (by omega) (by omega)
+    · exact (hM.fMap.shift (by omega)).of_kept hk1
+    · exact hM.fNw.shift (by omega) (by omega)
+    · range_omega
+    · rw [hsp1, toNat_add_ofNat _ _ (by omega)]; omega
+  refine call_leaf hpc1 hms hpreS fun st2 hpc2 hsp2 hQ => ?_
+  obtain ⟨-, -, hf2, hsv2⟩ := hQ
+  have hd1 : Memset.dst st1.data = F + BitVec.ofNat 64 1248 := (hm1.regs .rdi _ hA1).trans (ptr_EG1 1248)
+  have hn1 : Memset.len st1.data = 800 := by
+    unfold Memset.len; rw [show reg st1.data .rdx = _ from hm1.regs .rdx _ hA3]; rfl
+  have hz1 : Memset.zone st1.data = F + BitVec.ofNat 64 976 := by
+    unfold Memset.zone
+    rw [hsp1, show BitVec.ofNat 64 1016 = BitVec.ofNat 64 976 + BitVec.ofNat 64 40 by decide, ← BitVec.add_assoc,
+      BitVec.add_sub_cancel]
+  rw [hd1, hn1, hz1] at hf2
+  have hk2 : Kept st.data.dmem st2.data.dmem := hk1.trans hsv2.2.1
+  have hfA : SameOutside st.data.dmem st2.data.dmem (InRange F 2080) :=
+    (hf1.trans hf2).mono fun q h => h.elim id fun h => h.elim
+      (fun h => h.widen (by omega) hM.fNw (by omega)) (fun h => h.widen (by omega) hM.fNw (by omega))
+  have hM2 := mem_of_sameOutside hM (hfA.mono fun q h => .inr h) hk2
+  have hR2 : Regs F gp st2.data :=
+    ⟨hsp2.trans (by rw [hsp1, add_ofNat]), (hsv2.1 .r12 rfl).trans ((hm1.regs .r12 _ hA5).trans (ptr_EG0 0) |>.trans
+      (BitVec.add_zero _)), (hsv2.1 .r14 rfl).trans ((hm1.regs .r14 _ hA6).trans (ptr_EG0 200)),
+      (hsv2.1 .rbx rfl).trans ((hm1.regs .rbx _ hA7).trans (ptr_EG1 1184)),
+      (hsv2.1 .r13 rfl).trans ((hm1.regs .r13 _ hA8).trans (ptr_EG1 1160)), hsv2.2.2.trans (hm1.df.trans hR.df)⟩
+  have h15_2 : st2.data.regs.get64 .r15 = st.data.regs.get64 .r15 := (hsv2.1 .r15 rfl).trans (hm1.regs .r15 _ hA15)
+  have hbp2 : st2.data.regs.get64 .rbp = st.data.regs.get64 .rbp := (hsv2.1 .rbp rfl).trans (hm1.regs .rbp _ hA9)
+  -- To `permute`'s call.
+  have hwfB := wf_EG hM2 (Host.addrOf (k + 83)).toBitVec
+  have hB := gB_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hB
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hB1, hB2⟩, hB3⟩, hB4⟩, hB5⟩, hB6⟩, hB7⟩, hB15⟩, hB8⟩ := hB
+  have hBl := gB_loads
+  simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hBl
+  refine walk_then hp gB hwfB (by walk_ret) hpc2 (match_SG hM2 hR2 _) ⟨fun st3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
+  have hk3 : Kept st.data.dmem st3.data.dmem := hk2.trans (hm3.kept hwfB)
+  have hf3 : SameOutside st2.data.dmem st3.data.dmem (InRange F 2080) := gB_frame hM2 hm3
+  have hM3 := mem_of_sameOutside hM2 (hf3.mono fun q h => .inr h) (hm3.kept hwfB)
+  have hsp3 : rspOf st3.data = F + BitVec.ofNat 64 1016 := (hm3.regs .rsp _ hB2).trans (ptr_EG1 1016)
+  have ha3 : X86.Pilot.KeccakF.a st3.data = F + BitVec.ofNat 64 1248 := (hm3.regs .rdi _ hB1).trans (ptr_EG1 1248)
+  have hG3 : PermuteAvx2.G st3.data = F + BitVec.ofNat 64 176 := by
+    unfold PermuteAvx2.G
+    rw [hsp3, show BitVec.ofNat 64 1016 = BitVec.ofNat 64 176 + BitVec.ofNat 64 840 by decide, ← BitVec.add_assoc,
+      BitVec.add_sub_cancel]
+  have r0 := hM.rcNw
+  have h0n := hM.m0Nw
+  have h1n := hM.m1Nw
+  have a4 := hM.fRc
+  have a5 := hM.fM0
+  have a6 := hM.fM1
+  unfold NoWrap at r0 h0n h1n
+  unfold Apart at a4 a5 a6
+  have hpreP : PermuteAvx2.Pre st3.data := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hM3.rcAt, hM3.rcNw, hM3.m0At, hM3.m0Nw, hM3.m0Al, hM3.m1At, hM3.m1Nw, hM3.m1Al,
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, hM3.rcM0, hM3.rcM1, hM3.m0M1⟩ <;> try simp only [ha3, hG3]
+    · exact hM3.fMap.shift (by omega)
+    · exact hM3.fNw.shift (by omega) (by omega)
+    · rw [toNat_add_ofNat _ _ (by omega)]; omega
+    · rw [hsp3, toNat_add_ofNat _ _ (by omega)]; omega
+    · exact hM3.fMap.shift (by omega)
+    · exact hM3.fNw.shift (by omega) (by omega)
+    all_goals range_omega
+  refine call_leaf hpc3 hpm hpreP fun st4 hpc4 hsp4 hQ => ?_
+  obtain ⟨hout, hf4, hsv4⟩ := hQ
+  rw [ha3, hG3] at hf4
+  simp only [ha3] at hout
+  have hAt : ∀ s < 4, PermuteAvx2.At st3.data s = lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)) := by
+    intro s hs
+    unfold PermuteAvx2.At lanesAt
+    congr 1
+    funext j
+    congr 1
+    rw [ha3, add_ofNat, add_ofNat, hm3.word hwfB (r := 1) rfl rfl (by have := j.isLt; omega),
+      hBl j.val j.isLt s hs, show (Sym.load 0 (200 * s + 8 * j.val) 8).eval (EG F gp st2.data _) =
+        (EG F gp st2.data (Host.addrOf (k + 83)).toBitVec).load 0 (200 * s + 8 * j.val) 8 from rfl,
+      load_eq (r := 0) rfl hM2.gMap (by have := j.isLt; omega)]
+    exact hfA.word fun t ht => by have := j.isLt; range_omega
+  have hk4 : Kept st.data.dmem st4.data.dmem := hk3.trans hsv4.2.1
+  have hf34 : SameOutside st3.data.dmem st4.data.dmem (InRange F 2080) :=
+    hf4.mono fun q h => h.elim (fun h => h.widen (by omega) hM.fNw (by omega))
+      (fun h => h.widen (by omega) hM.fNw (by omega))
+  have hM4 := mem_of_sameOutside hM3 (hf34.mono fun q h => .inr h) hsv4.2.1
+  have hR4 : Regs F gp st4.data :=
+    ⟨hsp4.trans (by rw [hsp3, add_ofNat]), (hsv4.1 .r12 rfl).trans ((hm3.regs .r12 _ hB3).trans (ptr_EG0 0) |>.trans
+      (BitVec.add_zero _)), (hsv4.1 .r14 rfl).trans ((hm3.regs .r14 _ hB4).trans (ptr_EG0 200)),
+      (hsv4.1 .rbx rfl).trans ((hm3.regs .rbx _ hB5).trans (ptr_EG1 1184)),
+      (hsv4.1 .r13 rfl).trans ((hm3.regs .r13 _ hB6).trans (ptr_EG1 1160)), hsv4.2.2.trans (hm3.df.trans hR2.df)⟩
+  have h15_4 : st4.data.regs.get64 .r15 = st.data.regs.get64 .r15 :=
+    (hsv4.1 .r15 rfl).trans ((hm3.regs .r15 _ hB15).trans h15_2)
+  have hbp4 : st4.data.regs.get64 .rbp = st.data.regs.get64 .rbp :=
+    (hsv4.1 .rbp rfl).trans ((hm3.regs .rbp _ hB7).trans hbp2)
+  -- Back to the head or past the groups.
+  have hwfC := wf_EG hM4 0
+  have hC := gC_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hC
+  obtain ⟨⟨⟨⟨⟨⟨hC1, hC2⟩, hC3⟩, hC4⟩, hC5⟩, hC6⟩, hC7⟩ := hC
+  have hCl := gC_loads
+  simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hCl
+  have fin : ∀ st5 : MachineState, Match (EG F gp st4.data 0) gC.S0 st5.data →
+      (st5.pc = Host.addrOf (k + 53) ∨ st5.pc = Host.addrOf (k + 114)) →
+      (st5.pc = Host.addrOf (k + 53) ∨ st5.pc = Host.addrOf (k + 114)) ∧
+      (∀ s < 4, ∀ j < 25, word st5.data.dmem (gp + BitVec.ofNat 64 (200 * s + 8 * j)) =
+        (lane (keccakF1600 (lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)))) j).toBitVec) ∧
+      Regs F (gp + BitVec.ofNat 64 800) st5.data ∧
+      st5.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st.data.regs.get64 .r15 ∧
+      st5.data.regs.get64 .rbp = st.data.regs.get64 .rbp ∧
+      SameOutside st.data.dmem st5.data.dmem (fun p => InRange gp 800 p ∨ InRange F 2080 p) ∧
+      Kept st.data.dmem st5.data.dmem := by
+    intro st5 hm5 hpc5
+    have hf5 := frame_of_walk hM4 hm5 gC_wb
+    refine ⟨hpc5, fun s hs j hj => ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, hk4.trans (hm5.kept hwfC)⟩
+    · rw [hm5.word hwfC (r := 0) rfl rfl (by omega), hCl j hj s hs,
+        show (Sym.load 1 (1248 + (32 * j + 8 * s)) 8).eval (EG F gp st4.data 0) =
+          (EG F gp st4.data 0).load 1 (1248 + (32 * j + 8 * s)) 8 from rfl,
+        load_eq (r := 1) rfl hM4.fMap (by omega), ← add_ofNat, hout s hs j hj, hAt s hs]
+    · exact (hm5.regs .rsp _ hC3).trans (ptr_EG1 1024)
+    · exact (hm5.regs .r12 _ hC1).trans (ptr_EG0 800)
+    · exact (hm5.regs .r14 _ hC2).trans ((ptr_EG0 1000).trans (by rw [add_ofNat]))
+    · exact (hm5.regs .rbx _ hC4).trans (ptr_EG1 1184)
+    · exact (hm5.regs .r13 _ hC5).trans (ptr_EG1 1160)
+    · exact hm5.df.trans hR4.df
+    · rw [hm5.regs .r15 _ hC7, ← h15_4]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, EG, Env.ofMachine]
+    · exact (hm5.regs .rbp _ hC6).trans hbp4
+    · have h4 : SameOutside st.data.dmem st4.data.dmem (InRange F 2080) :=
+        ((hfA.trans hf3).trans hf34).mono fun q h => h.elim (fun h => h.elim id id) id
+      exact (h4.trans hf5).mono fun q h => h.elim .inr id
+  refine walk_then hp gC hwfC (by walk_ret) hpc4 (match_SG hM4 hR4 0)
+    ⟨fun st5 ⟨hm5, _, hpc5⟩ => .done _ (fin st5 hm5 (.inl hpc5)),
+      fun st5 ⟨hm5, _, hpc5⟩ => .done _ (fin st5 hm5 (.inr hpc5)), trivial⟩
+
+end
+
+end
+
+end X86.Pilot.KeccakOutputs
