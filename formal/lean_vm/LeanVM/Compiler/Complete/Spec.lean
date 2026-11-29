@@ -128,6 +128,7 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
   | .call _ c, cs, pos, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
+          Γ.L.read (fp * addressOfIndex c.nfp) = some (ofK (addressOfIndex kfp)) ∧
           SegHolds Γ fp (callPre c) pos ∧
           JumpAt Γ fp c.oc c.entry c.nfp
             (¬ callTaken σ s ∧
@@ -143,6 +144,7 @@ def cplS : PStmt → List Stmt → ℕ → List Kid → (List Stmt → List Kid 
   | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (kfp, ck) :: ks' =>
+          Γ.L.read (fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp)) ∧
           SegHolds Γ fp (loopPre callee nfp entry one args consts) pos ∧
           JumpAt Γ fp oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ d = ofK (addressOfIndex (Γ.ent callee)) ∧
@@ -545,6 +547,12 @@ def FpW (p : ℕ) : Prop :=
   ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
     L.read (addressOfIndex (fp + p)) = some (ofK (addressOfIndex (fp + (p + 1))))
 
+/-- A call's next frame pointer cell `n` holds its callee frame `kfp`'s address on every memory
+`Ag` admits, the call entered or not. -/
+def KfW (n kfp : ℕ) : Prop :=
+  ∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L →
+    L.read (addressOfIndex (fp + n)) = some (ofK (addressOfIndex kfp))
+
 /-- A `JUMP` on frame words: its three cells hold their frame words on every memory `Ag` admits. -/
 def JW (oc od of : ℕ) (fall : Prop) (taken : E → E → Prop) : Prop :=
   (∀ (κ : ℕ) (L : MemoryImage κ), Ag κ L → ∀ n ∈ [oc, od, of],
@@ -600,7 +608,7 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
   | .call _ c, cs, pos, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          SegW Γ fp Ag (callPre c) pos ∧
+          KfW fp Ag c.nfp kfp ∧ SegW Γ fp Ag (callPre c) pos ∧
           JW fp hdr FS Ag c.oc c.entry c.nfp
             (¬ callTaken σ s ∧
               SegW Γ fp Ag (callRets c.nfp c.args.length c.rets) (pos + (callPre c).length + 1) ∧
@@ -615,7 +623,7 @@ def wS : PStmt → List Stmt → ℕ → List (ℕ × ℕ) → (List Stmt → Li
   | .loopNext _ callee nfp entry oc one args consts, cs, pos, ks, next, _, kret, _ =>
       match ctrlSplit cs, ks with
       | some (s, rest), (i, kfp) :: ks' =>
-          SegW Γ fp Ag (loopPre callee nfp entry one args consts) pos ∧
+          KfW fp Ag nfp kfp ∧ SegW Γ fp Ag (loopPre callee nfp entry one args consts) pos ∧
           JW fp hdr FS Ag oc entry nfp (¬ callTaken σ s ∧ next rest ks')
             (fun d f => callTaken σ s ∧ CallW Γ FS cl callee kfp i hdr d f ∧ kret)
       | _, _ => False
