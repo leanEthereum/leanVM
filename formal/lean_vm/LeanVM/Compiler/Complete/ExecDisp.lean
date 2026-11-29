@@ -312,7 +312,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
   have hsel : X.SelIn x first := ⟨j, hMx, by omega⟩
   -- the reservation (C)
   obtain ⟨rd0, hH0⟩ := hE.honest
-  have hresv := ((hE.hC X.W hW0 X.hdr rd0 X.T hE.main hH0 hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids hX.node X.tf
+  have hresv := ((hE.hC X.W hW0 X.hdr rd0 X.T hE.main hH0 X.L hE.covers hE.log28 X.I hE.inst X.f X.σ X.bufs X.kids hX.node X.tf
     htfX hname X.pf hpa X.es X.vs hX.walk).2 nc cl k _ hcj hkk hkp).2 rfl (callees, nfp, x) hds j
     (List.getElem?_eq_getElem hj) (hstat.1 _ (List.getElem_mem hj)) (by have := hstat.2; simp only at this; omega)
     (by rw [← hJfp]; exact hnfpM) hMx
@@ -392,7 +392,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     have hp' := (hX.readF hsmS.1 hpR).2
     rw [hMx] at hp'
     subst hp'
-    have hjt := jt_honestB hWc hE.main hH0 (first + j) _ _ hslot rfl
+    have hjt := jt_covers hWc hE.main hH0 hE.covers (first + j) _ _ hslot rfl
     have e : (ofK (g ^ j)).limb 0 * addressOfIndex (X.Γ.l.tablesBase + first) =
         addressOfIndex (X.W.layout.tablesBase + (first + j)) := by
       simp only [limb_ofK, addressOfIndex, ← pow_add]
@@ -479,7 +479,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     apply hI4.written x' b _ hxb hb
     rw [dsteps_all hX hcur5 (by omega)]
     exact hx
-  have hpreJ : InstPre X.W X.hdr X.T X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a4 := {
+  have hpreJ : InstPre X.W X.T X.L X.C J (X.pre ++ X.stepsOf en1) (X.pops ++ X.popsOf en1) a4 := {
     next := by rw [hn4, hn3, hJcur, nxtOf_all]; rfl
     cur := hI4.cur
     entry := by
@@ -509,7 +509,7 @@ theorem ts_disp (hX : X.Ok) (hE : X.Env ck) {kret khalt : Prop} {h : List LHint}
     tables := hI4.tables
     written := hpre'
     ret := fun _ => ⟨X.pc0 + (pos + args.length + 5), X.fp, by
-        rw [show retRegs (X.W.honestB X.hdr X.T) (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
+        rw [show retRegs X.L (addressOfIndex J.fp) = some r from hkr.1, hrr]; rfl,
       by have := hX.next_lt hatJ; omega, hX.fp_lt⟩ }
   obtain ⟨post1, hplace⟩ := hX.kid_place he hpfx1 (by rw [hcl1]; exact hkk)
   obtain ⟨post2, hpplace⟩ := hX.kid_pplace he hpfx1 (by rw [hcl1]; exact hkk)

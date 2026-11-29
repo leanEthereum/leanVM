@@ -1,7 +1,7 @@
 /-
   LeanVM.Compiler.Complete.Reserve
 
-  Piece C of the executor's completeness (`ReserveStmt`): on the honest memory, every reservation
+  Piece C of the executor's completeness (`ReserveStmt`): on a memory covering the honest writes, every reservation
   an instance makes finds its base cell holding the bump pointer the allocator gives it and
   reserves the words the allocator gives it.
 -/
@@ -193,13 +193,13 @@ theorem uses_of_bufHints {es : List Ev} {ch : Core.Hint} (h : ch ∈ bufHints es
 
 /-- **C. The reservations.** -/
 theorem reserve_stmt : ReserveStmt := by
-  intro κ₀ W hc hdr rd T _ h h28 I hI f σ bufs kids ht tf htf hname pf _ es vs hw
+  intro κ₀ W hc hdr rd T _ h L hL h28 I hI f σ bufs kids ht tf htf hname pf _ es vs hw
   have hU : 2 ^ logMem (T.total W.fsB) ≤ LeanVM.Prover.Exec.maxCells :=
     (Nat.pow_le_pow_right (by norm_num) h28).trans (by unfold LeanVM.Prover.Exec.maxCells; rfl)
   have hTU := le_two_pow_logMem (T.total W.fsB)
   -- the instance runs `tf`'s body on the path `es`
-  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core (W.honestB hdr T).read args rets := by
-    rcases h.toHonest.inst_good hI with hg | ⟨f', σ', hp⟩
+  obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid W.core L.read args rets := by
+    rcases hL.inst_good h.toHonest hI with hg | ⟨f', σ', hp⟩
     · exact hg
     · rw [ht] at hp; cases hp
   rw [ht] at hv

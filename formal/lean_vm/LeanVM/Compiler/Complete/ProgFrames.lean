@@ -1,8 +1,8 @@
 /-
   LeanVM.Compiler.Complete.ProgFrames
 
-  Every running instance's frame of the honest memory at the back end's data holds what its
-  function's frame family asks (`FrameOK`), its callees' frames included.
+  Every running instance's frame, on any memory covering the honest writes at the back end's
+  data, holds what its function's frame family asks (`FrameOK`), its callees' frames included.
 -/
 
 module
@@ -18,7 +18,8 @@ public import LeanVM.Compiler.Complete.Consts
 `FHB W`: an instance of `f` at frame `fp` holds the frame its placement's frame family `famB`
 asks (`FrameOK`), and its `frameAddr`s point at their cells. `famB_ok`: under the per-function
 conditions, `famB` is a frame family `FrameConsistentStmt` gives (`frameConsistent_of_words
-frameWords`). `frame_honestB`: on the honest memory at the back end's data, every running
+frameWords`). `frame_covers`: on any memory covering the honest writes at the back end's data (the
+honest memory, or an extension of it), every running
 instance holds `FHB`: its own cells are the family's words, its header the caller's `hdrB` (of
 `K` but for `main`), each callee's frame its header, its arguments (a running callee's family
 words at its parameters' cells, a phantom's written ones) and a registered loop helper's own
@@ -28,6 +29,7 @@ pointer, and a loop helper's last callee frame right after its own.
 namespace LeanVM.Compiler.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Guest.Memory (Covers)
 
 @[expose] public section
 
@@ -113,15 +115,16 @@ theorem frame_le_fsB (hW : W.Compiled) {tf : TracedFn} {pf : Placed} (htf : tf �
     omega
   · rw [fsB_fn hW htf hpa hm]
 
-/-- **A running instance's own cells hold its frame family's words.** -/
+/-- **A running instance's own cells hold its frame family's words**, on any memory covering the
+honest writes. -/
 theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
-    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
+    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     {I : Memory.Inst} (hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {tf : TracedFn} {pf : Placed} (htf : tf ∈ W.p)
     (ht : I.t = .node tf.core.name σ bufs kids) (hfo : W.fnOf tf.core.name = some (tf, pf))
     (hpa : World.PlacedAs W tf pf) {n : ℕ} (h2 : 2 ≤ n) (hn : n < pf.fn.frameSize) :
-    (W.honestB hdr T).read (addressOfIndex (I.fp + n)) =
-      some ((W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n) := by
+    L.read (addressOfIndex (I.fp + n)) = some ((W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n) := by
   have hle := frame_le_fsB hW htf hpa
   have hc : (n, (W.famB tf pf I.fp I.kidFps I.hdr σ).Ψ n) ∈ W.cellsB I := by
     rw [cellsB_node ht hfo]
@@ -139,19 +142,20 @@ theorem own_cell (hW : W.Compiled) {hdr : E × E} {rd : Reader} {T : Tree}
         simp only at he
         omega
       · exact absurd hq' List.not_mem_nil
-  have := hH.toHonest.read_C hI hc
+  have := hL.read_C hH.toHonest hI hc
   rwa [← addr_add] at this
 
 /-- A phantom's written cells. -/
 theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
-    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [])
+    (hH : HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] []) {κ : ℕ} {L : MemoryImage κ}
+    (hL : Covers W.core W.fsB W.hdrB W.cellsB hdr T L)
     {J : Memory.Inst} (hJ : J ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val}
     (ht : J.t = .phantom f σ) {tf : TracedFn} {pf : Placed} (hfo : W.fnOf f = some (tf, pf))
     (hsz : 2 + tf.core.params.length ≤ W.fsB (tailKey f))
     (hreg : registered (loopTable W.p) f → 2 + tf.core.params.length < W.fsB (tailKey f)) :
-    (∀ k (hk : k < tf.core.params.length), (W.honestB hdr T).read
+    (∀ k (hk : k < tf.core.params.length), L.read
       (addressOfIndex (J.fp + (2 + k))) = some (σ tf.core.params[k])) ∧
-    (registered (loopTable W.p) f → (W.honestB hdr T).read
+    (registered (loopTable W.p) f → L.read
       (addressOfIndex (J.fp + (2 + tf.core.params.length))) = some (ofK (addressOfIndex J.fp))) := by
   have hmem : ∀ q ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
       (if ((loopTable W.p)[f]?).any (·.registered) then
@@ -159,12 +163,12 @@ theorem phantom_cell {hdr : E × E} {rd : Reader} {T : Tree}
       2 ≤ q.1 → q.1 < W.fsB (tailKey f) → (∀ q' ∈ (tf.core.params.mapIdx (fun k v => (2 + k, σ v)) ++
       (if ((loopTable W.p)[f]?).any (·.registered) then
         [(2 + tf.core.params.length, ofK (addressOfIndex J.fp))] else [])), q'.1 = q.1 → q' = q) →
-      (W.honestB hdr T).read (addressOfIndex (J.fp + q.1)) = some q.2 := by
+      L.read (addressOfIndex (J.fp + q.1)) = some q.2 := by
     intro q hq h2 hlt hu
     have hc : q ∈ W.cellsB J := by
       rw [cellsB_phantom ht hfo]
       exact mem_frameB hq h2 hlt hu
-    have := hH.toHonest.read_C hJ hc
+    have := hL.read_C hH.toHonest hJ hc
     rwa [← addr_add] at this
   have hparam : ∀ q' ∈ tf.core.params.mapIdx (fun k v => (2 + k, σ v)),
       ∃ (k : ℕ) (hk : k < tf.core.params.length), q' = (2 + k, σ tf.core.params[k]) := by
@@ -224,23 +228,23 @@ theorem kidsValid_full {P : Core.Program} {rd : Reader} {σ : Val} :
       simp only [List.getElem?_cons_succ] at hc ⊢
       exact kidsValid_full h i c' hc
 
-/-- **Every running instance's frame of the honest memory holds `FHB`.** -/
-theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
+/-- **Every running instance's frame holds `FHB`** on any memory covering the honest writes. -/
+theorem frame_covers (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
-    HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
-    ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T,
+    HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
+    Covers W.core W.fsB W.hdrB W.cellsB hdr T L → ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T,
     ∀ f σ bufs kids, I.t = .node f σ bufs kids → (f = "main" → I.fp = 0) → ∀ tf ∈ W.p,
     tf.core.name = f → ∀ es vs, walk σ tf.core.body = .ret es vs →
-      FHB W (W.honestB hdr T) f I.fp σ es vs I.kidFps I.hdr := by
-  intro hdr rd T hT hH I hI f σ bufs kids ht hm tf htf hnm es vs hw
+      FHB W L f I.fp σ es vs I.kidFps I.hdr := by
+  intro hdr rd T hT hH κ L hL I hI f σ bufs kids ht hm tf htf hnm es vs hw
   subst hnm
   obtain ⟨pf, hfo, hpa⟩ := fnOf_of_mem hW htf
   have hnd := (placed_names hW).2
   have hval : ∀ {J : Memory.Inst}, J ∈ honestInsts W.core W.fsB W.hdrB hdr T →
       ∀ {g : String} {σ' : Val} {bufs' : List ℕ} {kids' : List Tree},
-      J.t = .node g σ' bufs' kids' → ∃ args rets, J.t.Valid W.core (W.honestB hdr T).read args rets := by
+      J.t = .node g σ' bufs' kids' → ∃ args rets, J.t.Valid W.core L.read args rets := by
     intro J hJ g σ' bufs' kids' hJt
-    rcases hH.toHonest.inst_good hJ with h | ⟨f', σ'', h⟩
+    rcases hL.inst_good hH.toHonest hJ with h | ⟨f', σ'', h⟩
     · exact h
     · rw [hJt] at h; cases h
   -- the instance's facts, at any running instance
@@ -248,8 +252,8 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       ∀ {σ' : Val} {bufs' : List ℕ} {kids' : List Tree} {tf' : TracedFn}, tf' ∈ W.p →
       J.t = .node tf'.core.name σ' bufs' kids' → tf'.core.name ≠ "main" ∨ J.fp = 0 →
       ∀ {pf' : Placed}, W.fnOf tf'.core.name = some (tf', pf') → World.PlacedAs W tf' pf' →
-      ∃ es' vs', walk σ' tf'.core.body = .ret es' vs' ∧ (∀ e ∈ es', e.Holds (W.honestB hdr T).read σ') ∧
-        Tree.KidsValid W.core (W.honestB hdr T).read σ' (calls es') kids' ∧
+      ∃ es' vs', walk σ' tf'.core.body = .ret es' vs' ∧ (∀ e ∈ es', e.Holds L.read σ') ∧
+        Tree.KidsValid W.core L.read σ' (calls es') kids' ∧
         (∀ q ∈ addrs es', σ' q.1 = ofK (addressOfIndex (J.fp + (cellP pf'.locs q.2).getD 0))) ∧
         FrameClauses (loopTable W.p) tf' pf' J.fp σ' es' vs' J.hdr
           (W.famB tf' pf' J.fp J.kidFps J.hdr σ') := by
@@ -283,11 +287,11 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     exact (kidsValid_getW hk).1
   have hhK : tf.core.name ≠ "main" → IsInK I.hdr.1 ∧ IsInK I.hdr.2 := fun hn =>
     honest_hdrB hT hI (by rw [ht]; exact hn)
-  refine ⟨tf, pf, hfo, ⟨?_, ?_, hhK, fun n h2 hn => own_cell hW hH hI htf ht hfo hpa h2 hn, hlen,
+  refine ⟨tf, pf, hfo, ⟨?_, ?_, hhK, fun n h2 hn => own_cell hW hH hL hI htf ht hfo hpa h2 hn, hlen,
     ?_, ?_, ?_⟩, hadd⟩
-  · have := (hH.toHonest.read_hdr hI).1
+  · have := (hL.read_hdr hH.toHonest hI).1
     rwa [← addr_add] at this
-  · have := (hH.toHonest.read_hdr hI).2
+  · have := (hL.read_hdr hH.toHonest hI).2
     rwa [← addr_add] at this
   · intro i c kfp hc hkfp
     obtain ⟨k, hk', hkn, hkval, hkph⟩ := hkv i c hc
@@ -297,7 +301,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     have hKI := hcl.khK i c hc hhK
     have hJhdr : J.hdr = (W.famB tf pf I.fp I.kidFps I.hdr σ).kh i := by
       rw [hJh]; exact hdrB_node ht hfo i hKI
-    have hJh0 := (hH.toHonest.read_hdr hJ)
+    have hJh0 := (hL.read_hdr hH.toHonest hJ)
     rw [← addr_add, ← addr_add, hJhdr] at hJh0
     refine ⟨hJh0.1, hJh0.2, ?_⟩
     cases htk : c.taken with
@@ -320,7 +324,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
         have hsz := placed_size hW htf' hpa'
         refine ⟨fun k' hk'' => ?_, fun hreg => ?_⟩
         · have hk3 : k' < tf'.core.params.length := hal ▸ hk''
-          rw [own_cell hW hH hJ htf' hJt' hfo' hpa' (by omega) (by omega)]
+          rw [own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (by omega)]
           have hcell := (hclJ.cell tf'.core.params[k'] (by simp [readsP])
             (2 + k') (placed_params hW htf' hpa' k' hk3)).2.2
           rw [hcell]
@@ -330,7 +334,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
           simpa using this
         · have hreg' : registered (loopTable W.p) tf'.core.name := by
             rw [hcore', hfn']; exact hreg
-          rw [hal, own_cell hW hH hJ htf' hJt' hfo' hpa' (by omega) (hsz.2 hreg')]
+          rw [hal, own_cell hW hH hL hJ htf' hJt' hfo' hpa' (by omega) (hsz.2 hreg')]
           rw [hclJ.self hreg']
       · rw [hJt'] at hv
         exact hv.elim
@@ -347,7 +351,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
       have htl : W.fsB (tailKey c.f) = World.tailB tf' := by
         rw [← hname]
         exact fsB_tailKey hnd (fun g hg => (hC g hg).short) htf'
-      obtain ⟨hpc, hsc⟩ := phantom_cell hH hJ hJt hfo'
+      obtain ⟨hpc, hsc⟩ := phantom_cell hH hL hJ hJt hfo'
         (by rw [htl, World.tailB]; omega) (fun _ => by rw [htl, World.tailB]; omega)
       rw [← hcore'] at hpar'
       have hal : c.args.length = tf'.core.params.length := by
@@ -403,7 +407,7 @@ theorem frame_honestB (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) :
     subst htt
     have hkn : KnownHolds σ (entryKnown (constsOf (loopTable W.p)) fn) :=
       entryKnown_holds rfl (by rw [hfn]; exact hpar fn hf)
-    have hcalls := walk_consts (rd := (W.honestB hdr T).read) fn.body hkn
+    have hcalls := walk_consts (rd := L.read) fn.body hkn
       (List.all_eq_true.mp (Bool.and_eq_true_iff.mp hCo).2 fn
         (by rw [← hcore]; exact List.mem_map_of_mem htf))
       (by rw [← hcore, hw]; exact hev)

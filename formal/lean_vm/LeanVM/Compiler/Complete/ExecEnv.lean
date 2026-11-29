@@ -15,7 +15,8 @@ public import LeanVM.Compiler.Complete.ExecFin
 # An instance's walk in its run
 
 `IW.Env X ck`: the instance `X` is a running instance of a run of an accepted program, with the
-hypotheses of `FnTrackedStmt` (B, C, D/E, the run moded, exact, its pops the streams), its
+hypotheses of `FnTrackedStmt` (B, C, D/E, its memory covering the honest writes, the run moded,
+exact, its pops the streams), its
 function checked (`modedB`), its callees counted by `ck` running (`KidsRunP`), each entered
 callee tracked at any place (`FnTrackedStmt`'s callee hypothesis), and (but `main`) its return
 registers within the program and the cells.
@@ -44,6 +45,8 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
     LeanVM.Prover.Exec.Ctx.of (a.program X.W.logSize X.W.hl) (advOf a X.streams) = .ok X.C
   main : X.T.name = "main"
   honest : ∃ rd, HonestAt X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.W.cellB rd [] []
+  /-- The memory covers the honest writes. -/
+  covers : LeanVM.Guest.Memory.Covers X.W.core X.W.fsB X.W.hdrB X.W.cellsB X.hdr X.T X.L
   log28 : logMem (X.T.total X.W.fsB) ≤ 28
   total28 : X.T.total X.W.fsB < 2 ^ 28
   moded : X.T.Moded X.W.core
@@ -57,7 +60,7 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   checked : modedB X.tf X.pf = true
   node : X.I.t = .node X.f X.σ X.bufs X.kids
   walk : walk X.σ X.tf.core.body = .ret X.es X.vs
-  /-- The frame of the honest memory: its header, cells and callee frames. -/
+  /-- The frame on the memory: its header, cells and callee frames. -/
   frame : FrameOK X.L (loopTable X.W.p) X.tf X.pf.fn.frameSize X.fp
     (X.W.famB X.tf X.pf X.fp X.I.kidFps X.I.hdr X.σ) X.σ X.es X.I.kidFps X.I.hdr
   loopFn : loopFnB (loopTable X.W.p) X.tf = true
@@ -69,7 +72,7 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   kids : ∀ (i : ℕ) (k : Tree) (J : Memory.Inst), X.kids[i]? = some k →
     J ∈ honestInsts X.W.core X.W.fsB X.W.hdrB X.hdr X.T → J.t = k → X.I.kidFps[i]? = some J.fp →
     (∃ g σ' bufs' kids', k = .node g σ' bufs' kids') →
-    ∀ pre' pops', InstTracked X.W X.hdr X.T X.C J (X.id ++ [i]) pre' pops'
+    ∀ pre' pops', InstTracked X.W X.T X.L X.C J (X.id ++ [i]) pre' pops'
   /-- Its return registers (but `main`'s). -/
   ret : X.f ≠ "main" → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) = some ⟨g ^ rpc, g ^ rfp⟩ ∧
     rpc < X.C.ops.size ∧ rfp < maxCells

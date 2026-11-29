@@ -3,8 +3,8 @@
 
   The executor's completeness on the back end's programs (`ProgramExecCompleteStmt`): the trusted
   executor runs every program the checked back end accepts on the advice the back end assembles,
-  for every core run that is moded, exact and whose streams are its pops. And the pieces its
-  proof is cut into, as statements.
+  for every core run that is moded, exact and whose streams are its pops on the honest memory
+  extended by the words its hints write. And the pieces its proof is cut into, as statements.
 -/
 
 module
@@ -14,31 +14,35 @@ public import LeanVM.Compiler.HintFor
 public import LeanVM.Compiler.ModedSound
 public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Core.Memory.Moded
+public import LeanVM.Core.Memory.Regions
 public import LeanVM.Guest.Exact.Defs
+public import LeanVM.Guest.Memory.HonestX
 
 /-!
 # The executor's completeness on the back end's programs
 
 `ProgramExecCompleteStmt`: for a program `p` the back end's pipeline accepts (`compileTraced p =
 .ok a`, its world `withConstTable p` accepted by the checked back end, so every function passes
-`fnCheck`'s modedness check), and every core run `T` of `main` with the hypotheses of
-`program_complete_traced`, if, for each choice `ν` of the range checks' temporaries, the re-chosen
-run `T'` is
+`fnCheck`'s modedness check), and every core run `T` of `main` valid on a memory `M` with the
+hypotheses of `program_complete_traced`, if there are words `X` (`ExecHyps`), each at a word of the
+run's data or header and `M`'s word there (the words its hints write: the executor writes every one,
+read later or not, where the honest memory holds only what something reads), such that for each
+choice `ν` of the range checks' temporaries at which the honest memory extended by `X` is
+consistent (`Guest.Memory.HonestX`), the re-chosen run `T'` is
 
 * (a) moded (`Tree.Moded`),
-* (b) exact (`Tree.Exact`) on the honest memory,
-* (c) its pops grouped by stream are the advice's streams (`StreamsOf`),
+* (b) exact (`Tree.Exact`) on the extended memory (`Guest.Memory.honestX`),
+* (c) its pops on it grouped by stream are the advice's streams (`StreamsOf`),
 * (d) its heap hint runs within the memory (`HeapRunsIn`),
+* (e) its dynamic `HeapBuf` sizes powers of `g` (`DynBufsPow`),
 * within `maxSteps` instructions at its budget,
-
-then the executor (`Statement/Prover/Execute.lean`) on the assembled program, the public input of
-its header and the advice `advOf a streams` returns a valid execution, of at most the budget of
-each opcode (and the jump tables' `SET`s) and of at most `2^logMem (T.total)` words.
 
 ## The cut
 
 The proof is `Prover/ExecuteTrack.lean`'s `execute_of_track` on a tracked reference run (`TRun`)
-of the honest memory of `program_complete_traced`. Building the `TRun` is cut into statements:
+of the extended honest memory: the temporaries re-chosen with `X` joining the words they read
+(`honestAt_of_coreX`), `program_complete_covers` runs the program on it. Building the `TRun` is
+cut into statements, each on any memory covering the honest writes (`Guest.Memory.Covers`):
 
 * **B** `HintTableStmt`: the assembled program decodes, and the executor's table of hints at a
   function's instruction is that of the function's hoisted code, resolved.
@@ -119,20 +123,31 @@ noncomputable abbrev reT {κ₀ : ℕ} (W : World κ₀) (T : Tree) (ν : ℕ �
     Tree :=
   T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)
 
-/-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice of
-the temporaries: (a) moded, (b) exact on the honest memory, (c) its pops the streams, (d) its heap
-hint runs within the memory, (e) its dynamic `HeapBuf` sizes powers of `g`, and its budget
-within `maxSteps`. -/
-def ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hdr : E × E) (T : Tree)
-    (streams : List (String × List (List E))) : Prop :=
-  ∀ ν, (reT W T ν).Moded W.core ∧
-    (reT W T ν).Exact W.core (W.honestB hdr (reT W T ν)).read ∧
-    StreamsOf ((reT W T ν).pops W.core (W.honestB hdr (reT W T ν)).read) streams ∧
-    HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB)) ∧ DynBufsPow W.core (reT W T ν) ∧
-    W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
-      W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
-      W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
-      LeanVM.Prover.Exec.maxSteps
+/-- The honest memory of the re-chosen run at `ν`, extended by the words `X`. -/
+noncomputable abbrev honestXT {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
+    (ν : ℕ → String → Val → V → E) (X : List Write) : MemoryImage (logMem ((reT W T ν).total W.fsB)) :=
+  LeanVM.Guest.Memory.honestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) X
+
+/-- **What the executor needs of the run beyond `program_complete_traced`**, for each choice `ν`
+of the temporaries: (a) moded, (d) its heap hint runs within the memory, (e) its dynamic `HeapBuf`
+sizes powers of `g`, its budget within `maxSteps`; and words `X`, each at a word of the run's data
+or header and the word of `M` (the memory the run is valid on) there, such that at each `ν` at
+which the honest memory extended by `X` is consistent the run is (b) exact on the extended memory
+and (c) its pops on it are the streams. -/
+structure ExecHyps {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) (hdr : E × E) (T : Tree)
+    (M : MemoryImage (logMem (T.total W.fsB))) (streams : List (String × List (List E))) : Prop where
+  moded : ∀ ν, (reT W T ν).Moded W.core
+  heapRuns : ∀ ν, HeapRunsIn W.core (reT W T ν) (2 ^ logMem (T.total W.fsB))
+  dynBufs : ∀ ν, DynBufsPow W.core (reT W T ν)
+  budget : ∀ ν, W.progCost keyed (reT W T ν) .xor + W.progCost keyed (reT W T ν) .mulNative +
+    W.progCost keyed (reT W T ν) .setConstant + W.progCost keyed (reT W T ν) .deref +
+    W.progCost keyed (reT W T ν) .jump + W.progCost keyed (reT W T ν) .keccak + W.slots.size ≤
+    LeanVM.Prover.Exec.maxSteps
+  ext : ∃ X : List Write, (∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
+      (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) ∧
+    ∀ ν (rd : Reader), LeanVM.Guest.Memory.HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
+      (reT W T ν).Exact W.core (honestXT W hdr T ν X).read ∧
+      StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) streams
 
 /-- The hypotheses of `program_complete_traced` on the run, a memory of at most `2^28` words, and
 `main`'s frame short of it. -/
@@ -161,7 +176,7 @@ def ProgramExecCompleteStmt : Prop :=
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
     ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
-    ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T streams →
+    ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →
     ∀ input : PublicInput, input.word0 = hdr.1 → input.word1 = hdr.2 →
       ∃ ν t, LeanVM.Prover.Exec.execute (a.program W.logSize W.hl) input (advOf a streams) = .ok t ∧
         ValidExecution (a.program W.logSize W.hl) input t ∧
@@ -308,7 +323,7 @@ def LoopRes (lp : String → Bool) (M : ℕ → E) (fp : ℕ) (cs : CallSite) (k
   | some (.bound cell st) => lp cs.callee = true ∧ ∃ L, chainLen cs.callee k = some L ∧
       M (fp + cell) = ofK (g ^ (st + L)) ∧ st + L < LeanVM.Prover.Exec.maxCells
 
-/-- **C. The reservations**: on the honest memory of a run, at an instance of `f` placed as `pf`
+/-- **C. The reservations**: on a memory `L` covering the honest writes of a run, at an instance of `f` placed as `pf`
 on its path `es`: its `k`-th `HeapBuf` hint, placed as `rh`, a dynamic one's size word `g^sz`,
 finds its base cell holding its base `bases I.cur bufs` and reserves its size; the reservation of
 the frame of its `j`-th callee, by a call site (taken, or with a loop count) or a fused dispatch of `pf` of that callee,
@@ -320,35 +335,37 @@ hypotheses (the frame family's). -/
 def ReserveStmt : Prop :=
   ∀ {κ₀ : ℕ} (W : World κ₀), compileChecked W.p = .ok (W.fns, W.slots) →
     ∀ (hdr : E × E) (rd : Reader) (T : Tree), T.name = "main" →
-    HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] → logMem (T.total W.fsB) ≤ 28 →
+    HonestAt W.core W.fsB W.hdrB W.cellsB hdr T W.cellB rd [] [] →
+    ∀ L : MemoryImage (logMem (T.total W.fsB)), LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr T L →
+    logMem (T.total W.fsB) ≤ 28 →
     ∀ I ∈ honestInsts W.core W.fsB W.hdrB hdr T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
     ∀ tf ∈ W.p, tf.core.name = f → ∀ pf, World.PlacedAs W tf pf →
     ∀ es vs, walk σ tf.core.body = .ret es vs →
       (∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints es)[k]? = some ch →
         bufForB pf.locs (constPow tf.core.body) ch rh = true →
         (∀ v ∈ hintUses ch, ∀ c, cellP pf.locs v = some c →
-          LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + c) = σ v) →
+          LeanVM.Prover.Exec.refMem L (I.fp + c) = σ v) →
         (∀ d s, ch = .allocDyn d s → σ s = ofK (g ^ sz)) →
         (bases I.cur bufs)[k]? = some n → bufs[k]? = some sz →
-        ResVal (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) (2 ^ logMem (T.total W.fsB)) I.fp n sz
+        ResVal (LeanVM.Prover.Exec.refMem L) (2 ^ logMem (T.total W.fsB)) I.fp n sz
           (execHint rh)) ∧
       ∀ (j : ℕ) (c : Call) (k : Tree) (kp : ℕ × ℕ), (calls es)[j]? = some c → kids[j]? = some k →
         (kidPos W.fsB W.core.loop (I.fp, I.cur) f bufs (kids.map (Tree.sz W.fsB W.core.loop)))[j]? =
           some kp →
         (∀ cs ∈ callSites pf.fn.body, cs.callee = c.f → cs.args.length = c.args.length →
           (c.taken = true ∨ cs.loop.isSome = true) →
-          LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + cs.nfp) = ofK (g ^ kp.1) →
+          LeanVM.Prover.Exec.refMem L (I.fp + cs.nfp) = ofK (g ^ kp.1) →
           (∀ i (hi : i < c.args.length) (hi' : i < cs.args.length),
-            LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + cs.args[i]) = σ c.args[i]) →
-          LoopRes W.core.loop (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) I.fp cs k →
-          ResVal (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) (2 ^ logMem (T.total W.fsB)) I.fp
+            LeanVM.Prover.Exec.refMem L (I.fp + cs.args[i]) = σ c.args[i]) →
+          LoopRes W.core.loop (LeanVM.Prover.Exec.refMem L) I.fp cs k →
+          ResVal (LeanVM.Prover.Exec.refMem L) (2 ^ logMem (T.total W.fsB)) I.fp
             kp.1 (k.block W.fsB W.core.loop)
             (execHint (resolveHint W.layout (W.layout.frame.getD f 0) (callRes cs)))) ∧
         (c.taken = true → ∀ d ∈ dispatchSites pf.fn.body, ∀ i, d.1[i]? = some c.f → W.core.loop c.f = false →
           i < LeanVM.Prover.Exec.maxCells →
-          LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + d.2.1) = ofK (g ^ kp.1) →
-          LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + d.2.2) = ofK (g ^ i) →
-          ResVal (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) (2 ^ logMem (T.total W.fsB)) I.fp
+          LeanVM.Prover.Exec.refMem L (I.fp + d.2.1) = ofK (g ^ kp.1) →
+          LeanVM.Prover.Exec.refMem L (I.fp + d.2.2) = ofK (g ^ i) →
+          ResVal (LeanVM.Prover.Exec.refMem L) (2 ^ logMem (T.total W.fsB)) I.fp
             kp.1 (k.block W.fsB W.core.loop)
             (execHint (resolveHint W.layout (W.layout.frame.getD f 0)
               (.allocFrameSel d.2.1 d.2.2 d.1))))
@@ -377,10 +394,11 @@ def HintWordsStmt : Prop :=
     WordVal C M U fp cur (execHint rh)
 
 /-- **A/F. The tracked run**: given B, C and D/E, for an accepted program and a run with the
-executor's hypotheses there are temporaries `ν` at which the program runs, counted, from the
-initial registers to the final ones on the honest memory, which holds the header, `main`'s frame
-within it, and every run of the reference from the initial registers to the final ones is tracked
-from the public input's cells, the bump pointer at `main`'s frame and the streams' starts. -/
+executor's hypotheses there are temporaries `ν` and a memory `L` (the honest memory extended by
+the words of `ExecHyps`) on which the program runs, counted, from the initial registers to the
+final ones, which holds the header, `main`'s frame within it, and every run of the reference from
+the initial registers to the final ones is tracked from the public input's cells, the bump pointer
+at `main`'s frame and the streams' starts. -/
 def TrackedRunStmt : Prop :=
   HintTableStmt → ReserveStmt → HintWordsStmt →
   ∀ (p : List TracedFn) (a : Assembled), compileTraced p = .ok a →
@@ -388,18 +406,18 @@ def TrackedRunStmt : Prop :=
     compileChecked W.p = .ok (W.fns, W.slots) → a.size = 2 ^ W.logSize →
     ∀ (keyed : String → Bool) (hdr : E × E) (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W hdr T M →
-    ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T streams →
-      ∃ ν c, Core.RunC (a.program W.logSize W.hl) (W.honestB hdr (reT W T ν)) Registers.initial
+    ∀ (streams : List (String × List (List E))), ExecHyps W keyed hdr T M streams →
+      ∃ ν, ∃ L : MemoryImage (logMem ((reT W T ν).total W.fsB)), ∃ c,
+        Core.RunC (a.program W.logSize W.hl) L Registers.initial
           (Registers.final (a.program W.logSize W.hl)) c ∧
         (∀ op, c op ≤ W.progCost keyed (reT W T ν) op + prologueOps W op) ∧
-        (W.honestB hdr (reT W T ν)).read (addressOfIndex 0) = some hdr.1 ∧
-        (W.honestB hdr (reT W T ν)).read (addressOfIndex 1) = some hdr.2 ∧
+        L.read (addressOfIndex 0) = some hdr.1 ∧ L.read (addressOfIndex 1) = some hdr.2 ∧
         a.mainFrame < 2 ^ logMem (T.total W.fsB) ∧
         ∀ (C : LeanVM.Prover.Exec.Ctx) (n : ℕ),
           LeanVM.Prover.Exec.Ctx.of (a.program W.logSize W.hl) (advOf a streams) = .ok C →
-          run (a.program W.logSize W.hl) (W.honestB hdr (reT W T ν)) n Registers.initial =
+          run (a.program W.logSize W.hl) L n Registers.initial =
             some (Registers.final (a.program W.logSize W.hl)) →
-          LeanVM.Prover.Exec.TRun (a.program W.logSize W.hl) (W.honestB hdr (reT W T ν)) C n 0 0
+          LeanVM.Prover.Exec.TRun (a.program W.logSize W.hl) L C n 0 0
             ⟨(· < 2), a.mainFrame, fun _ ↦ 0⟩
 
 /-! ## A hint on the track -/

@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Compiler.Complete.Spec
 public import LeanVM.Core.Memory
+public import LeanVM.Guest.Memory.HonestX
 
 /-!
 # Whole-program completeness
@@ -55,20 +56,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 variable {P : Core.Program} {fs : String → ℕ} {H : Inst → ℕ → E × E} {C : Inst → List (ℕ × E)}
   {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E}
 
-/-- Every memory equation reads back. -/
-theorem Honest.read_eqn (h : Honest P fs H C hdr T rd args rets) {q : Write}
-    (hq : q ∈ T.eqns P) : (honest P fs H C hdr T).read q.1 = some q.2 :=
-  image_read h.lt_64 h.consistent (List.mem_append_right _ hq) (h.addr q hq)
-
-/-- **The evaluation is valid on the honest memory.** -/
-theorem Honest.valid_image (h : Honest P fs H C hdr T rd args rets) :
-    T.Valid P (honest P fs H C hdr T).read args rets :=
-  h.valid.transfer T fun _ hq => h.read_eqn hq
-
-/-- **Every instance is valid on the honest memory**, or a phantom. -/
-theorem Honest.inst_good (h : Honest P fs H C hdr T rd args rets) {I : Inst}
-    (hI : I ∈ honestInsts P fs H hdr T) : I.Good P (honest P fs H C hdr T).read :=
-  insts_good T _ hdr h.valid_image I hI
+/-- **Every instance is valid on a memory covering the honest writes** (the honest memory, or an
+extension of it), or a phantom. -/
+theorem _root_.LeanVM.Guest.Memory.Covers.inst_good (h : Honest P fs H C hdr T rd args rets) {κ : ℕ}
+    {L : MemoryImage κ} (hL : LeanVM.Guest.Memory.Covers P fs H C hdr T L) {I : Inst}
+    (hI : I ∈ honestInsts P fs H hdr T) : I.Good P L.read :=
+  insts_good T _ hdr (hL.valid h) I hI
 
 end
 end LeanVM.Core.Memory
