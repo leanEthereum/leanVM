@@ -142,8 +142,9 @@ structure Pre (m : MachineData) : Prop where
   rhoPi : Apart (tbl rhoL) 100 (tbl piL) 200
 
 /-- The postcondition: in bounds, `Ok` with the scalar, the offset one more, the sponge the model's `absorb` of it
-with the observe tag; past the end, `Err(StreamExhausted)` and only the result's and the pushes' bytes written; every
-other byte as it was but the result, the transcript and the stack; the callee-saved registers kept. -/
+with the observe tag; past the end, `Err(StreamExhausted)` and only the result's and the pushes' bytes written; the
+ground word kept, every other byte as it was but the result, the sponge, the offset and the stack; the callee-saved
+registers kept. -/
 def Post (m m' : MachineData) : Prop :=
   ((offOf m).toNat < lenOf m → word m'.dmem (outOf m) = 0 ∧
     word m'.dmem (outOf m + BitVec.ofNat 64 8) = c0Of m ∧ word m'.dmem (outOf m + BitVec.ofNat 64 16) = c1Of m ∧
@@ -151,7 +152,9 @@ def Post (m m' : MachineData) : Prop :=
     spongeOf m'.dmem (tsOf m) = absorb (spongeOf m.dmem (tsOf m)) (c0Of m) (c1Of m) 1) ∧
   (lenOf m ≤ (offOf m).toNat → word m'.dmem (outOf m) = 1 ∧ word m'.dmem (outOf m + BitVec.ofNat 64 8) = 2 ∧
     SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 16 p ∨ InRange (Fr m + BitVec.ofNat 64 8) 24 p)) ∧
-  SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 24 p ∨ InRange (tsOf m) 344 p ∨ InRange (F m) 1000 p) ∧
+  word m'.dmem (tsOf m) = word m.dmem (tsOf m) ∧
+  SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 24 p ∨ InRange (tsOf m) 328 p ∨
+    InRange (tsOf m + BitVec.ofNat 64 336) 8 p ∨ InRange (F m) 1000 p) ∧
   Saved m m'
 
 /-- The return. -/
@@ -278,7 +281,8 @@ theorem early {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     have hw2 : ∀ o, o + 8 ≤ 24 → word st.data.dmem (outOf m + BitVec.ofNat 64 o) =
         (loadSym wA.S0.mem 2 o 8).eval EA := fun o ho => hm'.word hwf (r := 2) (by rw [hr0]; rfl) rfl ho
     refine ⟨by rw [hpc', hret]; rfl, (hm'.regs .rsp _ hsp0).trans ((eval_ptr rfl 40).trans (fr40 m)),
-      fun h => absurd h h0, fun _ => ⟨?_, ?_, hf⟩, hf.mono fun p h => ?_, hm'.calleeSaved hcs0, hm'.kept hwf, hm'.df⟩
+      fun h => absurd h h0, fun _ => ⟨?_, ?_, hf⟩, hf.word fun i hi => by rintro (h | h) <;> revert h <;> range_omega,
+      hf.mono fun p h => ?_, hm'.calleeSaved hcs0, hm'.kept hwf, hm'.df⟩
     · rw [show outOf m = outOf m + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm, hw2 0 (by decide), ho0]
       rfl
     · rw [hw2 8 (by decide), ho8]
@@ -287,7 +291,7 @@ theorem early {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       · exact .inl (h.mono (by omega))
       · unfold Fr at h
         rw [← add_ofNat_add] at h
-        exact .inr (.inr (h.widen (by omega) (hpre.fNw.mono (by omega)) (by omega)))
+        exact .inr (.inr (.inr (h.widen (by omega) (hpre.fNw.mono (by omega)) (by omega))))
   · -- In bounds.
     have h0 : decide ((offOf m).toNat < lenOf m) = true := by
       have h : (!(CmpOp.apply .ult .W64 ((Sym.load 0 336 8).eval EA) ((Sym.load 3 16 8).eval EA))) = _ := hc.1
@@ -545,7 +549,9 @@ structure AtB (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r14S : word st.data.dmem (Fr m + BitVec.ofNat 64 16) = m.regs.get64 .r14
   r15S : word st.data.dmem (Fr m + BitVec.ofNat 64 24) = m.regs.get64 .r15
   retS : word st.data.dmem (Fr m + BitVec.ofNat 64 32) = word m.dmem (rspOf m)
-  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (tsOf m) 344 p ∨ InRange (F m) 1000 p)
+  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (tsOf m) 328 p ∨
+    InRange (tsOf m + BitVec.ofNat 64 336) 8 p ∨ InRange (F m) 1000 p)
+  gnd : word st.data.dmem (tsOf m) = word m.dmem (tsOf m)
   kptm : Kept m.dmem st.data.dmem
   df : st.data.df = m.df
 
@@ -565,7 +571,18 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineStat
     rw [h.rsp]
     unfold Fr
     exact BitVec.add_sub_cancel _ _
-  have hspec := X86.Pilot.SpongeModel.absorb_spec (absPre hpre h) hQ
+  have hpA := absPre hpre h
+  have hg : word st2.data.dmem (tsOf m) = word m.dmem (tsOf m) := by
+    have key : word st2.data.dmem (X86.Pilot.Duplex.selfOf st1.data + BitVec.ofNat 64 0) =
+        word st1.data.dmem (X86.Pilot.Duplex.selfOf st1.data + BitVec.ofNat 64 0) := by
+      rcases Nat.lt_or_ge (X86.Pilot.Duplex.nOf st1.data) 4 with hn | hn
+      · exact X86.Pilot.SpongeModel.keep_lt hpA hn (hQ.1 hn).2.2.2.2 (by omega)
+      · exact X86.Pilot.SpongeModel.keep_eq hpA (hQ.2.1 (by have := hpA.n4; omega)).2.2.2.2.2 (by omega)
+    have h0 := h.sponge 0 (by decide)
+    rw [hs1] at key
+    rw [BitVec.add_zero] at key h0
+    exact key.trans h0
+  have hspec := X86.Pilot.SpongeModel.absorb_spec hpA hQ
   obtain ⟨-, -, hf2, hsv⟩ := hQ
   simp only [hs1, hFA] at hf2
   rw [hs1, show SpongeAbsorb.c0Of st1.data = c0Of m from h.rsi, show SpongeAbsorb.c1Of st1.data = c1Of m from h.rdx,
@@ -578,7 +595,7 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineStat
     fun a ha => hf2.word ha
   have hlen : (spongeOf m.dmem (tsOf m)).pending.length ≤ 4 := by rw [len_pending]; exact hpre.n4
   refine ⟨hpc, h.lt, hsp.trans (by rw [h.rsp]), (hsv.1 .rbx rfl).trans h.rbx, (hsv.1 .r14 rfl).trans h.r14,
-    (hsv.1 .r15 rfl).trans h.r15, fun q hq => ?_, hspec, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.kptm.trans hsv.2.1,
+    (hsv.1 .r15 rfl).trans h.r15, fun q hq => ?_, hspec, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hg, h.kptm.trans hsv.2.1,
     hsv.2.2.trans h.df⟩
   · have hc : calleeSaved q = true := by
       simp only [kept3, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -593,11 +610,11 @@ theorem atB_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineStat
   · rw [hst _ fun i hi => by range_omega]; exact h.retS
   · refine (h.frame.trans hf2).mono fun p hp => ?_
     rcases hp with (hp | hp) | (hp | hp)
-    · exact .inl (hp.widen (by omega) hpre.sNw (by omega))
-    · exact .inr ((show InRange (F m + BitVec.ofNat 64 968) 32 p from hp).widen (by omega)
-        (hpre.fNw.mono (by omega)) (by omega))
-    · exact .inl (hp.mono (by omega))
-    · exact .inr (hp.mono (by omega))
+    · exact .inr (.inl hp)
+    · exact .inr (.inr ((show InRange (F m + BitVec.ofNat 64 968) 32 p from hp).widen (by omega)
+        (hpre.fNw.mono (by omega)) (by omega)))
+    · exact .inl hp
+    · exact .inr (.inr (hp.mono (by omega)))
 
 /-- **The end**: the result written, the pushes popped. -/
 theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
@@ -636,14 +653,23 @@ theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (
       word st.data.dmem (tsOf m + BitVec.ofNat 64 o) := fun o ho => hf3.word fun i hi => by range_omega
   have hpc3' : st3.pc = Int64.ofBitVec ((Sym.load 1 32 8).eval EB) := hpc3
   refine ⟨by rw [hpc3', hL1 32 (by decide), hB.retS]; rfl, (hm3.regs .rsp _ hsp3).trans ((eval_ptr rfl 40).trans
-    (fr40 m)), fun _ => ⟨?_, ?_, ?_, ?_, ?_⟩, fun h => absurd hB.lt (by omega), ?_, ?_⟩
+    (fr40 m)), fun _ => ⟨?_, ?_, ?_, ?_, ?_⟩, fun h => absurd hB.lt (by omega), ?_, ?_, ?_⟩
   · rw [show outOf m = outOf m + BitVec.ofNat 64 0 from (BitVec.add_zero _).symm, hw 0 (by decide), hw0]
     rfl
   · rw [hw 8 (by decide), hw8]; exact hB.r14
   · rw [hw 16 (by decide), hw16]; exact hB.r15
   · rw [hts 336 (by decide)]; exact hB.off
   · rw [spongeOf_congr hB.cnt fun i hi => hf3 _ fun hp => by revert hp; range_omega]; exact hB.spg
-  · exact (hB.frame.trans hf3).mono fun p h => h.elim (fun h => .inr h) fun h => .inl h
+  · have h0 := hts 0 (by decide)
+    rw [BitVec.add_zero] at h0
+    rw [h0]
+    exact hB.gnd
+  · refine (hB.frame.trans hf3).mono fun p h => ?_
+    rcases h with (h | h | h) | h
+    · exact .inr (.inl h)
+    · exact .inr (.inr (.inl h))
+    · exact .inr (.inr (.inr h))
+    · exact .inl h
   · refine ⟨fun r hr => ?_, hk.trans (hm3.kept hwf), hm3.df.trans hB.df⟩
     have hcases : r = .rbx ∨ r = .r14 ∨ r = .r15 ∨ r ∈ kept3 := by cases r <;> simp_all [calleeSaved, kept3]
     rcases hcases with rfl | rfl | rfl | hmem

@@ -54,6 +54,7 @@ public import X86.Pilot.HasherUpdate
 public import X86.Pilot.Memmove
 public import X86.Pilot.CommitStatesTask
 public import X86.Pilot.F64Inv
+public import X86.Pilot.SkipScalars
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -440,6 +441,15 @@ theorem commitStatesTask [Host] (h : Host.prog = X86.Code.prog) :
 theorem f64Inv [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Inv.offset) F64Inv.Pre F64Inv.Post :=
   F64Inv.spec (X86.Code.F.Inv.placed h)
+
+/-- `verifier::transcript::Transcript::skip_scalars`: its contract at its address in the program, `next_scalar`'s
+contract discharged. -/
+theorem skipScalars [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Skip_scalars.offset) SkipScalars.Pre SkipScalars.Post := by
+  have hns := nextScalar h
+  have hnp := X86.Code.F.Next_scalar.placed h
+  rw [← Nat.add_zero X86.Code.F.Next_scalar.offset, ← hnp.label X86.Code.F.Next_scalar.entry_at] at hns
+  exact SkipScalars.spec (X86.Code.F.Skip_scalars.placed h) hns
 
 end
 
