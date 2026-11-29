@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Selectors.SharedVals
 
   `shared_selector_tables`' loop end and dispatch selector on every valuation satisfying its body:
-  functions of its length arguments alone.
+  functions of its length argument alone.
 -/
 
 module
@@ -16,9 +16,10 @@ import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
 # `shared_selector_tables`' loop end
 
 On every valuation satisfying the body's atoms before its loop (`ssA`; any memory, any call
-relation), with `len_g = g^n`, `n < 64`, and `q_g = g^(n / 4)` (`σ 6`, the end
-`shared_selector_tables_loop0` runs to): `r_g = len_g / q_g^4 = g^(n % 4)` (`σ 9`, the dispatch's
-selector), the loop's condition is `1 + g^(n / 4)` and its start `1` (`ss_body_vals`).
+relation), with `len_g = g^n`, `n < 64`: the hinted bits rebuild `q_g = g^(n / 4)` (`σ 39`, the
+end `shared_selector_tables_loop0` runs to) and `r_g = g^(n % 4)` (`σ 20`, the dispatch's selector),
+the loop's condition is `1 + g^(n / 4)` and its start `1` (`ss_body_vals`). No load or unpinned hint
+enters: the bits are pinned Boolean and their value by `q_g^4·r_g = len_g`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -133,9 +134,9 @@ def ssDispV : Stmt := .dispatch (.n (val% «shared_selector_tables» "r_g")) ["s
 
 theorem ssPre_eq_disp : ssPre = ssS ++ [ssDispV] := rfl
 
-theorem ssA_eq_take : ssS.take 6 = ssA := rfl
+theorem ssA_eq_take : ssS.take 42 = ssA := rfl
 
-/-- **The selector and the loop's ends are the lengths'.** -/
+/-- **The loop end and the selector are the length's.** -/
 theorem ss_body_vals {C : CallRel} {rd : Reader} {σ : Val} {next : Prop}
     {kret : List E → Prop} (h : Stmt.HoldsList C rd σ ssA next kret) {n : ℕ} (hn : n < 64)
     (h5 : σ (.n (val% «shared_selector_tables» "len_g")) = gen ^ n) :

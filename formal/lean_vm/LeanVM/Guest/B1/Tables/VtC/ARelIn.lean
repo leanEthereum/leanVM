@@ -39,7 +39,7 @@ caller's and the own buffers.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (RegionL)
@@ -99,11 +99,7 @@ def pwCall (t : ℕ) : Stmt :=
 /-- The `plus_one_run` dispatch. -/
 def porCall : Stmt := .dispatch (.n (val% «verify_tables» "g_bus_mu")) plusOneRunNames [.n (val% «verify_tables» "zeta1"), .n (val% «verify_tables» "zeta")] [.n (val% «verify_tables» "zeta1_done")]
 
-/-- Table `t`'s `selector_run_nibbles` call. -/
-def srnCall (t : ℕ) : Stmt := .call "selector_run_nibbles" [.n (vtShLen t)] [.n (vtShQ t)]
-
-/-- Table `t`'s `shared_selector_tables` call: its two buffers, `zeta`, `zeta1`, the exponent
-table at `g^τ`, the run length and its split. -/
+/-- Table `t`'s `shared_selector_tables` call. -/
 def shCall (t : ℕ) : Stmt :=
   .call "shared_selector_tables" [.n (vtEqV t), .n (vtGV t), .n (vtShZ t), .n (vtShZ t + 1),
     .n (vtShZ t + 2), .n (vtShLen t)] []
@@ -160,11 +156,6 @@ theorem vt_sh_muls : ∀ t < 6, stmtsEqb [.atom (.mul (.n (vtShZ t)) (.n (val% �
     .atom (.mul (.n (vtShZ t + 2)) (.n (val% «verify_tables» "g_squares")) (.n ((val% «verify_tables» "kb[2]") + t)))]
     ((vtPre.drop (vtShC t)).take 3) = true := by
   simp only [vtPre_drop]; decide +kernel
-
-set_option maxRecDepth 100000 in
-/-- The run splits' calls. -/
-theorem vt_srn_at : ∀ t < 6, tbStmtsEqb [srnCall t] ((vtAt (699 + 20 * t)).take 1) = true := by
-  decide +kernel
 
 set_option maxRecDepth 100000 in
 /-- A framework block's pointers. -/
@@ -687,13 +678,13 @@ theorem vt_relIn_complete {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBase
   have hv := hV s hs'
   cases hp : plainStB s
   · have hc := vt_call_mem hs' hp
-    simp only [vtCalls, List.mem_append, List.mem_map, List.mem_range, List.mem_flatMap,
-      List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with (((((⟨t, ht, rfl⟩ | rfl) | ⟨t, ht, rfl | rfl⟩) |
-      (rfl | rfl | rfl | rfl | rfl)) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩) | (rfl | rfl | rfl | rfl | rfl)
+    simp only [vtCalls, List.mem_append, List.mem_map, List.mem_range, List.mem_cons,
+      List.not_mem_nil, or_false] at hc
+    obtain ⟨hP, hC⟩ := vt_sel_shapes
+    rcases hc with (((((⟨t, ht, rfl⟩ | rfl) | ⟨t, ht, rfl⟩) | (rfl | rfl | rfl | rfl | rfl)) |
+      ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩) | (rfl | rfl | rfl | rfl | rfl)
     · exact vt_pw_up I ht hv
     · exact vt_por_up I hv
-    · exact vt_srn_up hv
     · exact vt_sh_up I ht hv
     · exact vt_fw_up I (b := 0) (by norm_num) hv
     · exact vt_fw_up I (b := 1) (by norm_num) hv

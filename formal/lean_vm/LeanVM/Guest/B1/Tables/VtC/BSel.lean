@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SBase
-public import LeanVM.Guest.B1.Tables.Vt.SelBlock
+public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
 public import LeanVM.Guest.B1.Tables.Vt.SelMath
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTabComplete
@@ -156,9 +156,9 @@ theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option �
     simp [vtSelT]
   have hrets : ∀ v ∈ [V.n (vtSelE w t), .n (vtSelE w t + 1)], σv v = wo v.idx :=
     vt_goodS (rd := rd) (w := wo) hl (hmem _ hdm)
-  have e0 : σv (.n (w + 1)) = Placement.eqAbove ⟨τ, off⟩ point := by
+  have e0 : σv (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point := by
     rw [hrets _ (by simp), ← hw0]
-  have e1 : σv (.n (w + 2)) = gen ^ off := by rw [hrets _ (by simp), ← hw1]
+  have e1 : σv (.n (vtSelE w t + 1)) = gen ^ off := by rw [hrets _ (by simp), ← hw1]
   -- the callee
   set bs := selBitsOf off τ d with hbs
   have hbl : bs.length = d := selBitsOf_length off τ d
@@ -172,24 +172,24 @@ theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option �
   rw [vt_eqAbove (κ := τ) hbl (by omega), hval, vt_bitsPow_sq (κ := τ) hbl (by omega), hval]
     at hrel
   -- the tail
-  have hT : ∀ s ∈ vtSelTail w prev, GoodS rd vtSL wo σv (fixNe s) :=
+  have hT : ∀ s ∈ vtSelTail w t prev, GoodS rd vtSL wo σv (fixNe s) :=
     fun s hs ↦ hG s (by simp only [vtSelT, List.mem_append]; exact Or.inr hs)
-  have hcopy : σv (.n (vtSelCopy w prev)) = σv (.n (w + 1)) := by
+  have hcopy : σv (.n (vtSelCopy w t prev)) = σv (.n (vtSelE w t)) := by
     cases prev with
     | none =>
-      have := hT (.atom (.copy (.n (w + 3)) (.n (w + 1)))) (by simp [vtSelTail])
+      have := hT (.atom (.copy (.n (vtSelE w t + 2)) (.n (vtSelE w t)))) (by simp [vtSelTail])
       simpa [vtSelCopy, fixNe, GoodS, Good] using this
     | some p =>
-      have := hT (.atom (.copy (.n (w + 4)) (.n (w + 1)))) (by simp [vtSelTail])
+      have := hT (.atom (.copy (.n (vtSelE w t + 3)) (.n (vtSelE w t)))) (by simp [vtSelTail])
       simpa [vtSelCopy, fixNe, GoodS, Good] using this
   refine ⟨?_, e0, hcopy, ?_⟩
   swap
   · cases prev with
     | none =>
-      show σv (.n (w + 1)) = 0 + _
+      show σv (.n (vtSelE w t)) = 0 + _
       rw [zero_add]
     | some p =>
-      have := hT (.atom (.add (.n (w + 3)) (.n p) (.n (w + 1)))) (by simp [vtSelTail])
+      have := hT (.atom (.add (.n (vtSelE w t + 2)) (.n p) (.n (vtSelE w t)))) (by simp [vtSelTail])
       simpa [vtSelSum, fixNe, GoodS, Good] using this
   -- every statement
   refine vt_blockAt hl pos _ hcheck fun s hs ha ↦ ?_

@@ -65,9 +65,9 @@ theorem vtc_sels (hl : args.length = 21) (hlow : LowDefB 14 rd) {point : List E}
       (offDigits ((stackOffsets (vtSizesC τ)).1.getD i 0) (τ (vtCountSel.getD i default).2.2.2.1)))
     (hwF : ∀ b < 3, wo (vtFwW b + 10) = blockSel (vtSizesP lm τ) point.length b point ∧
       wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP lm τ)).1.getD b 0)
-    (hwP : ∀ i < 51, wo ((vtPushSel.getD i default).2.2.1 + 1) =
+    (hwP : ∀ i < 51, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
         blockSel (vtSizesP lm τ) point.length (3 + i) point ∧
-      wo ((vtPushSel.getD i default).2.2.1 + 2) =
+      wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
         gen ^ (stackOffsets (vtSizesP lm τ)).1.getD (3 + i) 0)
     (hwC : ∀ i < 45, wo (vtSelE (vtCountSel.getD i default).2.2.1
         (vtCountSel.getD i default).2.2.2.1) = blockSel (vtSizesC τ) point.length i point ∧

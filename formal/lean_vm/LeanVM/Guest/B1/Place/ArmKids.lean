@@ -40,7 +40,7 @@ public import LeanVM.Guest.B1.Place.Ls
 
 namespace LeanVM.Guest.B1.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
@@ -92,7 +92,7 @@ theorem osSizesL_length {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) :
 theorem osSizesL_hi {c : OsCfg} (h : c.yrLevel ≤ c.levels.length) (j : ℕ) :
     (osSizesL c).getD (12 + c.yrLevel + j) 0 =
       [c.yrLen + (c.levels.getD c.yrLevel default).folds, yrLogCap, pointCap, pointCap,
-        c.colsTotal, c.levels.length, c.levels.length, 2 * c.levels.length].getD j 0 := by
+        c.levels.length * ligColsCap, c.levels.length, c.levels.length, 2 * c.levels.length].getD j 0 := by
   unfold osSizesL
   dsimp only
   rw [List.getD_append_right _ _ _ _ (by simp [Nat.min_eq_left h]; omega)]
@@ -674,11 +674,11 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
   have h6 : 6 < (osSizesL c).length := by omega
   have h9 : osIxQposA < (osSizesL c).length := by simp only [osIxQposA]; omega
   have hbd : osIxBdA c < (osSizesL c).length := by unfold osIxBdA; omega
-  have hlen6 : (osOwnA H.own 6).length = c.nFolds := by
+  have hlen6 : (osOwnA H.own 6).length = c.levels.length * hsStride := by
     rw [osOwnA, forall₂_getD_len H.own_len h6]; rfl
   have hlen9 : (osOwnA H.own osIxQposA).length = osPosTotal c := by
     rw [osOwnA, forall₂_getD_len H.own_len h9]; rfl
-  have hlenB : (osOwnA H.own (osIxBdA c)).length = c.colsTotal := by
+  have hlenB : (osOwnA H.own (osIxBdA c)).length = c.levels.length * ligColsCap := by
     rw [osOwnA, forall₂_getD_len H.own_len hbd, osIxBdA,
       show 16 + c.yrLevel = 12 + c.yrLevel + 4 by omega, osSizesL_hi hyr.le 4]
     rfl
@@ -692,7 +692,7 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     (osPtrA c b0 (osIxBdA c) * gen ^ (j * ligColsCap)) (osPtrA c b0 osIxHsA * gen ^ (j * hsStride))
     (H.D j).mu (fun s ↦ (osOwnA H.own (osIxBdA c)).getD (j * ligColsCap + s) 0)
     (fun i ↦ (osOwnA H.own osIxQposA).getD ((osLvA c j).posOff + i) 0)
-    ((List.range (osLvA c j).folds).map fun i ↦ (osOwnA H.own osIxHsA).getD ((osLvA c j).foldsOff + i) 0)
+    ((List.range (osLvA c j).folds).map fun i ↦ (osOwnA H.own osIxHsA).getD (j * hsStride + i) 0)
     (by simp) (fun q hq' t ht ↦ ?_) (fun rd hlow hm ↦ ?_)
   · have hptr : ∀ e o t, (osPtrA c b0 e * gen ^ o).limb 0 * addressOfIndex t =
         addressOfIndex (baseA c b0 e + (o + t)) := fun e o t ↦ by
@@ -702,22 +702,22 @@ theorem arm_rest_ok {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {
     · exact ⟨_, hptr osIxQposA _ t, regionL_lkA_buf hlen h9 (by decide)
         (by rw [← osOwnA, hlen9]; exact hpos t ht)⟩
     · exact ⟨_, hptr (osIxBdA c) _ t, regionL_lkA_buf hlen hbd (by simp only [osIxBdA, osIxQbpA]; omega)
-        (by rw [← osOwnA, hlenB]; omega)⟩
+        (by rw [← osOwnA, hlenB]; exact hstep _ _ hjl _ (lt_of_lt_of_le ht hcols))⟩
     · exact ⟨_, hptr osIxHsA _ t, regionL_lkA_buf hlen h6 (by decide)
-        (by rw [← osOwnA, hlen6]; omega)⟩
+        (by rw [← osOwnA, hlen6]; exact hstep _ _ hjl _ (lt_of_lt_of_le ht hfolds))⟩
   · have hM := osMemA_of_lk hlen hm
     refine ⟨fun i hi ↦ ?_, fun s hs ↦ ?_, fun t ht ↦ ?_⟩
     · exact osMemA_load_mul hM h9 (by decide) (by rw [hlen9]; exact hpos i hi)
     · exact osMemA_load_mul hM hbd (by simp only [osIxBdA, osIxQbpA]; omega)
         (by rw [hlenB]; exact hstep _ _ hjl _ (lt_of_lt_of_le hs hcols))
     · have hv : ((List.range (osLvA c j).folds).map fun i ↦
-          (osOwnA H.own osIxHsA).getD ((osLvA c j).foldsOff + i) 0).getD t 0 =
-          (osOwnA H.own osIxHsA).getD ((osLvA c j).foldsOff + t) 0 := by
+          (osOwnA H.own osIxHsA).getD (j * hsStride + i) 0).getD t 0 =
+          (osOwnA H.own osIxHsA).getD (j * hsStride + t) 0 := by
         rw [List.getD_eq_getElem _ _ (by simpa using ht)]
         simp
-      have ht' : t < (osLvA c j).folds := by simpa using ht
       rw [hv]
-      exact osMemA_load_mul hM h6 (by decide) (by rw [hlen6]; omega)
+      exact osMemA_load_mul hM h6 (by decide)
+        (by rw [hlen6]; exact hstep _ _ hjl _ (lt_of_lt_of_le (by simpa using ht) hfolds))
 
 /-- **The frames after the levels are placed within a bound by trees satisfying `armXT`.** -/
 theorem arm_rest_okT {Bd : Option (String → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}

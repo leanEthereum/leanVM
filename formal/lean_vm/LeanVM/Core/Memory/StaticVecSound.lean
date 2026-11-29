@@ -20,7 +20,7 @@ only if each coordinate's does (`chkFnV_proj`).
 
 namespace LeanVM.Core.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

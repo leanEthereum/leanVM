@@ -37,7 +37,7 @@ takes its honest rounds from the specification's run (`vt_bc_honest`, `vt_spec`)
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
 open LeanVM.Guest.B1.Fwd
@@ -153,7 +153,7 @@ theorem ownW_length (H : VtHonest) (B : VtBases) : (H.ownW B).length = 122 := by
   simp [VtHonest.ownW, shW_length]
 
 theorem ownB_length (H : VtHonest) (B : VtBases) : (H.ownB B).length = 122 := by
-  simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]
+  simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Core.Memory.length_bases]
 
 /-- The own buffers' honest words fill their allocations. -/
 theorem ownW_lengths (H : VtHonest) (B : VtBases) : (H.ownW B).map List.length = H.sizes := by
@@ -279,7 +279,7 @@ theorem loadsInBuf_mono {σ : Val} {b1 b2 : List (E × ℕ)} {blk : List Stmt}
   exact ⟨q', hq', j, by rw [e1]; exact hp, by omega⟩
 
 theorem vt_alloc_vals {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) :
-    ∀ x ∈ vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
+    ∀ x ∈ vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
   intro x hx
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
   have hg := vt_goodS (rd := rd) (w := w) hl hs
@@ -346,7 +346,7 @@ theorem forall_vtPre {P : Stmt → Prop} (h1 : ∀ s ∈ (vtPre.drop 0).take (po
   exact hs
 
 set_option maxRecDepth 100000 in
-theorem vt_allocSz : (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.2) =
+theorem vt_allocSz : (vtPre.filterMap LeanVM.Core.Memory.Stmt.allocSz).map (fun x ↦ x.2) =
     ([.inl 24, .inl 24, .inl 24, .inl 24] : List (ℕ ⊕ V)) ++
       ((List.range 6).flatMap fun t ↦ ([.inr (.n (vtShV t + 10)), .inr (.n (vtShV t + 14))] : List (ℕ ⊕ V))) ++
       ([.inl 34, .inr (.n (val% «verify_tables» "g_bus_mu")), .inl 153,
@@ -729,14 +729,14 @@ theorem vt_rel_completeF {H : VtHonest} (h : H.Ok) (hs : VtShape H) (B : VtBases
     rw [hm1, vt_allocSz]
     obtain ⟨c1', c2', c3'⟩ := vt_bits_consts
     have hb : ∀ (v n : ℕ), stmtsEqb [.atom (.const (.n v) (word 17179869184 0))]
-        ((vtPre.drop n).take 1) = true → LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) (.n v)) = 34 := by
+        ((vtPre.drop n).take 1) = true → LeanVM.Core.Memory.logG ((vtσ rd w (H.args B)) (.n v)) = 34 := by
       intro v n hc
       have g := (vt_goodL (rd := rd) (w := w) hl _ _ hc).1
       simp only [GoodS, fixNe, Good] at g
       rw [g, word_g34, logG_gen_pow (by norm_num)]
     have hsh : ((List.range 6).flatMap fun t ↦ [(Sum.inr (V.n (vtShV t + 10)) : ℕ ⊕ V),
         Sum.inr (V.n (vtShV t + 14))]).map (fun y ↦ y.elim id fun s ↦
-          LeanVM.Guest.Memory.logG ((vtσ rd w (H.args B)) s)) = H.shSizes := by
+          LeanVM.Core.Memory.logG ((vtσ rd w (H.args B)) s)) = H.shSizes := by
       rw [List.map_flatMap, VtHonest.shSizes]
       refine List.flatMap_congr fun t ht ↦ ?_
       have ht6 := List.mem_range.mp ht

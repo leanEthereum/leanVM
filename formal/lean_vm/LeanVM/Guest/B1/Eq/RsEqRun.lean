@@ -368,7 +368,7 @@ theorem rs_eq_run_sound (rd : Reader) (args rets : List E)
     rw [h23, h18, h13, h17, h22, h12, h16, h21, h10, h14, h19, h11, h15, h20, w3, w5, w17, word_one]
   have qg : σ (.n (val% «rs_eq_run» "q_g@3")) = ∏ j ∈ Finset.range 3, (1 + σ (.n ((val% «rs_eq_run» "bits[3]") + j)) * (gen ^ 2 ^ j + 1)) := by
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-    rw [h36, h31, h26, h30, h35, h25, h29, h34, h23, h27, h32, h24, h28, h33, w3, w5, w17, word_one]
+    rw [h37, h32, h27, h31, h36, h26, h30, h35, h24, h28, h33, h25, h29, h34, w3, w5, w17, word_one]
   rw [prod_gen_pow_of_bool hbr] at rg
   rw [prod_gen_pow_of_bool hbq] at qg
   set r := bitsVal (fun j ↦ decide (σ (.n ((val% «rs_eq_run» "bits[0]") + j)) = 1)) 3 with hrdef
@@ -380,8 +380,8 @@ theorem rs_eq_run_sound (rd : Reader) (args rets : List E)
       ← pow_add]
     congr 1; ring
   -- the loop over the full chunks
-  rw [h115, h114, word_one] at hK hcall
-  rw [h116, word_one] at hcall
+  rw [h43, h42, word_one] at hK hcall
+  rw [h44, word_one] at hcall
   obtain ⟨m, hm, hm', hB⟩ := (guarded_loop_rel_iff
     (fun d x ↦ loop5_sound rd (σ (.n (val% «rs_eq_run» "q_g@3"))) (σ (.n (val% «rs_eq_run» "chain"))) (σ (.n (val% «rs_eq_run» "z_vals"))) (σ (.n (val% «rs_eq_run» "point1"))) d x)
     (fun x hb hk hn ↦ loop5_complete rd _ _ _ _ x hb hk hn)).mp ⟨hK, hcall⟩

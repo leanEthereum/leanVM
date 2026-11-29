@@ -55,7 +55,7 @@ configuration `c`:
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
@@ -85,14 +85,14 @@ def osPtrA (c : OsCfg) (b j : ℕ) : E := ofK (addressOfIndex ((bases b (osSizes
 /-- Buffer `j`'s words. -/
 def osOwnA (own : List (List E)) (j : ℕ) : List E := own.getD j []
 
-/-- Level `l`'s row. -/
-abbrev osLvA (c : OsCfg) (l : ℕ) : OsLv := c.levels.getD l default
-
 /-- The high part level `l`'s queries read: the final lane, or the level's row of `level_hs`. -/
 def osHsPtrA (c : OsCfg) (b l : ℕ) : E :=
-  if l = c.yrLevel then osPtrA c b (osIxLaneA c) else osPtrA c b osIxHsA * gen ^ (osLvA c l).foldsOff
+  if l = c.yrLevel then osPtrA c b (osIxLaneA c) else osPtrA c b osIxHsA * gen ^ (l * hsStride)
 
 /-! ## The helpers' dispatches -/
+
+/-- Level `l`'s row. -/
+abbrev osLvA (c : OsCfg) (l : ℕ) : OsLv := c.levels.getD l default
 
 /-- The state entering level `l`. -/
 def osLvSt (c : OsCfg) (l : ℕ) : OsSt := (osLevels c 0 (c.levels.take l) (osHead c).2).2
@@ -188,9 +188,9 @@ positions from the level's offset of `query_positions`, its row of `basis_d`, it
 `level_hs`. -/
 def osLrRetA (c : OsCfg) (own : List (List E)) (l : ℕ) (mu : E) : E × E :=
   let lv := osLvA c l
-  resFold (lrP lv.logCols fun s ↦ (osOwnA own (osIxBdA c)).getD (lv.colsOff + s) 0)
+  resFold (lrP lv.logCols fun s ↦ (osOwnA own (osIxBdA c)).getD (l * ligColsCap + s) 0)
     (lrH lv.logCols lv.folds lv.highBits
-      ((List.range lv.folds).map fun i ↦ (osOwnA own osIxHsA).getD (lv.foldsOff + i) 0))
+      ((List.range lv.folds).map fun i ↦ (osOwnA own osIxHsA).getD (l * hsStride + i) 0))
     mu (0, 0) ((List.range lv.queries).map fun k ↦ (osOwnA own osIxQposA).getD (lv.posOff + k) 0)
 
 /-- `level_after`'s index. -/

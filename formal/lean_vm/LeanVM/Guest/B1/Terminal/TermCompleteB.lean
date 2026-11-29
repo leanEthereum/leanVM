@@ -42,7 +42,7 @@ namespace LeanVM.Guest.B1.VerifySub
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.B1
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Core.Memory
+open LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
@@ -122,7 +122,7 @@ def termRswChain : ℕ := 64 * 35
 /-- **The terminal's callees' bounds**: the four prefix chains `Beqc`,
 `check_opening_terminal_loop0` `32·K15` and its frame (its frame alone when skipped),
 `selector_tables` its frame and buffers, each column selector `Bcs`,
-`ring_switch_weight` its frame and `rs_eq_run`'s `Brs`, its chain included. -/
+`ring_switch_weight` its frame, its chain (`64·35`) and `rs_eq_run`'s `Brs`. -/
 def termBs (fs : String → ℕ) (Beqc K15 Bcs Brs : ℕ) : List ℕ :=
   [Beqc, Beqc, (32 * K15 + fs name% «check_opening_terminal_loop0»), fs "selector_tables" + 512] ++
     List.replicate Tables.nCommittedCols Bcs ++ [Beqc, fs "ring_switch_weight" + lit% termRswChain + Brs, Beqc]

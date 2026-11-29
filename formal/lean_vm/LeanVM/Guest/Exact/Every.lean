@@ -22,7 +22,7 @@ satisfies `Q`. Then every valid tree of a function of `S` satisfies `Every Q` (`
 hypothesis on the instance.
 -/
 
-namespace LeanVM.Guest.Memory
+namespace LeanVM.Core.Memory
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
@@ -39,10 +39,6 @@ def Tree.EveryKids (Q : String → Val → Prop) : List Tree → Prop
   | [] => True
   | k :: ks => k.Every Q ∧ Tree.EveryKids Q ks
 end
-
-/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
-def ExactAt (P : Core.Program) (rd : Reader) (f : String) (σ : Val) : Prop :=
-  ∀ e ∈ (Tree.node f σ [] []).events P, e.Exact rd σ
 
 variable {Q Q' : String → Val → Prop}
 
@@ -93,6 +89,21 @@ theorem Tree.everyKids_true : ∀ (ks : List Tree), Tree.EveryKids (fun _ _ => T
   | [] => by rw [Tree.EveryKids]; trivial
   | k :: ks => by rw [Tree.EveryKids]; exact ⟨Tree.every_true k, Tree.everyKids_true ks⟩
 end
+
+end
+end LeanVM.Core.Memory
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+/-- A node's events are exact: the node predicate of `Tree.Exact`. -/
+def ExactAt (P : Core.Program) (rd : Reader) (f : String) (σ : Val) : Prop :=
+  ∀ e ∈ (Core.Memory.Tree.node f σ [] []).events P, e.Exact rd σ
+
+variable {Q : String → Val → Prop}
 
 /-! ## Free on a call-closed set -/
 

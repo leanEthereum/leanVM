@@ -119,7 +119,7 @@ theorem outAg_seq {a' a b' b : Out} (ha : OutAg a' a) (hb : OutAg b' b) : OutAg 
     | stuck => exact Or.inl rfl
   · exact Or.inr rfl
 
-theorem Out.seq_assoc : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
+theorem _root_.LeanVM.Core.Memory.Out.seq_assoc : ∀ (o k l : Out), (o.seq k).seq l = o.seq (k.seq l)
   | .fall es, .fall es', l => by cases l <;> simp [Out.seq, Out.pre, List.append_assoc]
   | .fall es, .ret es' vs, l => by simp [Out.seq, Out.pre]
   | .fall es, .stuck, l => by simp [Out.seq, Out.pre]

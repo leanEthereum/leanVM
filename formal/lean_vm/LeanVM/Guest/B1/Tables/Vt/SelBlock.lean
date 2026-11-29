@@ -26,10 +26,11 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- The running sum after a block: the eq weight at the side's first block, else the sum. -/
-def vtSelSum (w : ℕ) (prev : Option ℕ) : ℕ := if prev.isNone then w + 1 else w + 3
+def vtSelSum (w t : ℕ) (prev : Option ℕ) : ℕ := if prev.isNone then vtSelE w t else vtSelE w t + 2
 
 /-- The block's copy of its eq weight. -/
-def vtSelCopy (w : ℕ) (prev : Option ℕ) : ℕ := if prev.isNone then w + 3 else w + 4
+def vtSelCopy (w t : ℕ) (prev : Option ℕ) : ℕ :=
+  if prev.isNone then vtSelE w t + 2 else vtSelE w t + 3
 
 section
 variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
@@ -44,10 +45,10 @@ theorem vt_selblock {σ : Val} (h : VtH Lm.read σ) {w b t pos : ℕ} {prev : Op
     (hrun : RunTables Lm.read (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
       (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d))
     {off : ℕ} (hoff : σ (.n (vtBoffV b)) = gen ^ off) (hob : off < 2 ^ 62) :
-    σ (.n (w + 1)) = Placement.eqAbove ⟨τ, off⟩ point ∧
-      σ (.n (vtSelCopy w prev)) = σ (.n (w + 1)) ∧
-      σ (.n (vtSelSum w prev)) = (match prev with | none => 0 | some p => σ (.n p)) +
-        σ (.n (w + 1)) := by
+    σ (.n (vtSelE w t)) = Placement.eqAbove ⟨τ, off⟩ point ∧
+      σ (.n (vtSelCopy w t prev)) = σ (.n (vtSelE w t)) ∧
+      σ (.n (vtSelSum w t prev)) = (match prev with | none => 0 | some p => σ (.n p)) +
+        σ (.n (vtSelE w t)) := by
   obtain ⟨k, hs⟩ := h.sliceAt pos _ hcheck
   simp only [vtSelT, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, List.map_cons,
     List.map_nil] at hs

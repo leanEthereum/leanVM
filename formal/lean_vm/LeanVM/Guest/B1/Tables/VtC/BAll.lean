@@ -130,13 +130,14 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hwF : ∀ b < 3, wo (vtFwW b + 10) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length b D.point ∧
     wo (vtFwW b + 11) = gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD b 0
-  hwP : ∀ i < 51, wo ((vtPushSel.getD i default).2.2.1 + 1) =
+  hwP : ∀ i < 51, wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length (3 + i) D.point ∧
-    wo ((vtPushSel.getD i default).2.2.1 + 2) =
+    wo (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesP D.lm (vtHt D.rows))).1.getD (3 + i) 0
-  hwC : ∀ i < 45, wo ((vtCountSel.getD i default).2.2.1 + 1) =
+  hwC : ∀ i < 45, wo (vtSelE (vtCountSel.getD i default).2.2.1
+      (vtCountSel.getD i default).2.2.2.1) =
       blockSel (vtSizesC (vtHt D.rows)) D.point.length i D.point ∧
-    wo ((vtCountSel.getD i default).2.2.1 + 2) =
+    wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
   hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take D.lm) ∧ wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
   /-- The tail rounds' returns: each round's capacity, cursor, claim and challenge. -/

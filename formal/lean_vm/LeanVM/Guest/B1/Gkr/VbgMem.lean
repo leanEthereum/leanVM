@@ -149,8 +149,15 @@ theorem vbg_memLay {rd : Reader} (hd : depth ≤ 32) (hcl : cap0.length = 5)
     intro q hq
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hq
     have hi' : i < depth / 2 + depth % 2 := by simpa using hi
-    have := hLb i (by omega)
+    have := hLb (2 * (i + 1 - depth % 2) + depth % 2) (by omega)
     rw [tb_ofK_gpow_mul] at this
+    unfold vbgLayBlock at this
+    have hc : (2 * (i + 1 - depth % 2) + depth % 2) % 2 = depth % 2 ∧
+        1 ≤ 2 * (i + 1 - depth % 2) + depth % 2 ∧ 2 * (i + 1 - depth % 2) + depth % 2 ≤ depth :=
+      ⟨by omega, by omega, by omega⟩
+    simp only [hc, and_self, ↓reduceIte,
+      show (2 * (i + 1 - depth % 2) + depth % 2 - depth % 2) / 2 = i + 1 - depth % 2 by omega]
+      at this
     exact this
   · -- the point rows
     intro q hq

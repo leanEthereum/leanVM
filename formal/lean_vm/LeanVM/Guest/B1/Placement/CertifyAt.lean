@@ -26,7 +26,7 @@ total and the offsets' pointer, and its returned layout is `cpOwn` there (`cpOut
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout gpow
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
