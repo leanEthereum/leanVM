@@ -1,8 +1,8 @@
 size 128
 main_frame 23
 F main 0 33
-F __loop0 33 19
-F __loop1 52 15
+F __loop0_main 33 19
+F __loop1_main 52 15
 S 3 32768 0
 D 2 0 5 0
 M 2 4 3
