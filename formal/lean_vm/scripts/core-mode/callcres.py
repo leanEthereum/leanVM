@@ -758,8 +758,6 @@ def extend(out, why, S, verbose=False):
                 err = err or e
         I.F.clear()
         I.F.update(FEATURES)
-        if r is not None:
-            r['text'] = callc.ldata(k, r)
         return r, err
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]

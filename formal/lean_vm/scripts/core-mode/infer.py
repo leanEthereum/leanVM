@@ -284,6 +284,11 @@ class Sig:
         G.retIn, G.narrow = dict(self.retIn), dict(self.narrow)
         G.retP = dict(self.retP)
         G.noptr = set(self.noptr)
+        # the heap signature's fields `callc.own_sig` sets besides (own parameter words, guarantees over the body's
+        # values)
+        for f in ('gw', 'nv', 'postN', 'postRN'):
+            if hasattr(self, f):
+                setattr(G, f, list(getattr(self, f)))
         return G
 
     def size(self):
