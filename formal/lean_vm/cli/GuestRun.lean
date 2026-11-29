@@ -99,8 +99,10 @@ def main (args : List String) : IO UInt32 := do
   let seed : Digest := fiatShamirIv bytecode
   let ops := LeanVM.Cli.opsOf guestArray
   let mut ok := true
+  let mut named : List String := []
   for path in cases do
     let c ← readCase path
+    named := c.name :: named
     let prove := proveAll || proveNames.contains c.name
     if c.seed != seed then
       IO.println s!"{c.name}: FAIL: the seed is not deployedSeed guestProgram"
@@ -129,6 +131,11 @@ def main (args : List String) : IO UInt32 := do
           IO.println s!"  verified: {if v then "accepted" else "REJECTED"} ({time} s)"
           ok := ok && v
     (← IO.getStdout).flush
+  -- a `--prove-case` naming no case would prove nothing
+  for n in proveNames do
+    if !named.contains n then
+      IO.println s!"{n}: FAIL: no such case to prove"
+      ok := false
   return if ok then 0 else 1
 
 end GuestRun

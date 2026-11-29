@@ -419,14 +419,20 @@ jobs:
       # Each check's output is printed when all are done; any failure fails the step.
       - name: Regenerate, build and check (check-all.sh lean_vm vectors)
         working-directory: formal
-        run: ./check-all.sh lean_vm vectors
+        run: CHECK_ALL_BUILT="$RUNNER_TEMP/lean_vm-built" ./check-all.sh lean_vm vectors
+      - name: Whether lean_vm's build completed
+        id: built
+        if: success() || failure()
+        run: test -e "$RUNNER_TEMP/lean_vm-built" && echo "done=true" >> "$GITHUB_OUTPUT" || true
       # The regeneration and the checks wrote only ignored files: they changed nothing committed (the
       # generated regions of hand-written files are current), and `formal/.gitignore` covers every file written.
       - name: The regeneration changed nothing committed
         run: |
           ! git status --porcelain --untracked-files=all | grep .
+      # Also when a check after the build failed, so a failing check does not leave the next runs cold; never from a
+      # build that did not complete (`CHECK_ALL_BUILT`).
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: (success() || failure()) && github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && steps.built.outputs.done == 'true'
         uses: actions/cache/save@v4
         with:
           path: |

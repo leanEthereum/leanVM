@@ -143,7 +143,8 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 # part `cert_local`; part `cert` ends once the first set is written, so that what reads only it starts then.
 part_cert() {
   step "cert: the certificates (guest-cert's first set)"
-  until [ -e "$tmp/cert-first" ] || [ -e "$tmp/cert-run.end" ]; do sleep 0.2; done
+  # `cert_local.failed` too: a part it waits on that failed leaves guest-cert unrun
+  until [ -e "$tmp/cert-first" ] || [ -e "$tmp/cert-run.end" ] || [ -e "$tmp/cert_local.failed" ]; do sleep 0.2; done
   [ -e "$tmp/cert-first" ]
 }
 
