@@ -125,6 +125,7 @@ public import X86.Pilot.LeafCoord
 public import X86.Pilot.HashMany
 public import X86.Pilot.NC28Spec
 public import X86.Pilot.Coord
+public import X86.Pilot.NC5Spec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1086,6 +1087,14 @@ theorem coord [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
   Coord.spec (X86.Code.F.Coord.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
       (rustAllocNN h hmal hpm))
+
+/-- The pool task of `stable_keccak_gkr::open::slices`: its contract at its address in the program, `memcpy`'s and
+`transpose64`'s contracts discharged. -/
+theorem slicesTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_5.offset) NC5Model.Pre NC5Model.Post :=
+  NC5Model.spec (X86.Code.F.New_call_5.placed h)
+    ⟨memcpy h, Spec.at_entry (X86.Code.F.Witness_transpose64.placed h) X86.Code.F.Witness_transpose64.entry_at
+      (transpose64 h)⟩
 
 end
 
