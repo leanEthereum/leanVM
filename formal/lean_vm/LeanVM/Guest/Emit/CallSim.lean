@@ -293,7 +293,7 @@ theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w)
 contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
 words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known and the call's scope
 holding. -/
-def CalleeOk (E : Env) (Kn : Prop) (f : String) (na nr : ℕ) : Prop :=
+@[expose] def CalleeOk (E : Env) (Kn : Prop) (f : String) (na nr : ℕ) : Prop :=
   ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
     (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
     ∀ (sc : Scope) (nfp : ℕ) (args : List ℕ) (loop : Bool) (pv : K), Kn → ScopeHolds E sc →
