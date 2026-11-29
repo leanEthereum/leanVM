@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Compiler.Complete.ExecCtl
 public import LeanVM.Compiler.Complete.ExecOpStep
+public import LeanVM.Compiler.Complete.ExecChainSel
 
 namespace LeanVM.Compiler.Complete
 
@@ -201,13 +202,14 @@ theorem arms_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop} {xv
     nb + (pbArms X.cx X.σ xv pas arms j pos).length + Fpost.length = X.bufs.length →
     ((opsArms X.σ xv pas arms j).2 = true → ∀ w ∈ ws, w.res = true → Fpost = []) →
     ((opsArms X.σ xv pas arms j).2 = false → Fpost = []) →
-    (∀ pa ∈ pas, X.SelExit pa 2) →
+    ((opsArms X.σ xv pas arms j).2 = true → ∀ pa ∈ pas, X.SelExit pa (if more then 2 else 1)) →
+    (∀ v ∈ armSels X.σ xv j arms, v ∈ X.reads) →
     X.AOut ck kret khalt xv pas arms j pos ws kj nb K pc1 fp1 a
   | [], _, arms, j, pos, n, more, base, ws, kj, d, f, pc1, fp1, en, nb, nc, a, K, Fpost, _, _, _, hcpl, _, _, _,
-      _, _, _, _, _, _, _, _, _ => by
+      _, _, _, _, _, _, _, _, _, _ => by
       simp [cplArms] at hcpl
   | pa :: pas, hT, arms, j, pos, n, more, base, ws, kj, d, f, pc1, fp1, en, nb, nc, a, K, Fpost, hat, hle, hc,
-      hcpl, hkb, e1, e2, hpc, hfp, hA, hp, hpr, hlen, hF1, hF2, hsel => by
+      hcpl, hkb, e1, e2, hpc, hfp, hA, hp, hpr, hlen, hF1, hF2, hsel, hsk => by
       cases arms with
       | nil => simp [cplArms] at hcpl
       | cons ar as =>
@@ -235,7 +237,8 @@ theorem arms_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop} {xv
         rw [eo] at hF1 hF2
         have T := hT pa (by simp) pos _ ar ar base.fresh w _ kj en nb nc a K Fpost hat.1 hw hb hkb ⟨[], rfl⟩ hA
           (hp.hit hx) hpr hlen (fun h1 h2 => hF1 h1 w (by simp) h2) hF2
-          ((hsel pa (by simp)).mono (by split <;> [omega; split <;> omega]))
+          (fun h => (hsel (by rw [eo]; exact h) pa (by simp)).mono (by cases more <;> simp; split <;> omega))
+          (fun v hv => hsk v (by simp only [armSels, hx, ↓reduceIte]; exact hv))
         obtain ⟨m, pc', fp', a', hs, hg, hxo⟩ := T
         refine ⟨m, pc', fp', a', hs, hg, ?_⟩
         rw [eo, ep]
@@ -254,7 +257,9 @@ theorem arms_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop} {xv
         obtain ⟨m, pc', fp', a', hs, hg, hxo⟩ := arms_tr hX hne pas (fun pa' h => hT pa' (by simp [h])) as
           (j + 1) (pos + blockSize pa) n more base ws' kj d f pc1 fp1 en nb nc a K Fpost hat.2
           (by simp [armsSize] at hle; omega) hws hcpl hkb e1 e2 hpc hfp hA (hp.miss hx) hpr hlen
-          (fun h1 w' hw' h2 => hF1 h1 w' (by simp [hw']) h2) hF2 (fun pa' h => hsel pa' (by simp [h]))
+          (fun h1 w' hw' h2 => hF1 h1 w' (by simp [hw']) h2) hF2
+          (fun h pa' hpa' => hsel (by rw [eo]; exact h) pa' (by simp [hpa']))
+          (fun v hv => hsk v (by simp only [armSels, hx, ↓reduceIte]; exact hv))
         refine ⟨m, pc', fp', a', hs, hg, ?_⟩
         rw [eo, ep]
         rcases hxo with ⟨w', hw', d', f', e1', e2', hk⟩ | hr | hh
@@ -280,8 +285,8 @@ def SOut (X : IW) (ck : List (Opcode → ℕ)) (kret khalt : Prop) (sts : List (
 theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
     (hne : 0 < (blockOps X.pf.fn.body 0).length) :
     ∀ (sts : List (List (List PStmt))), (∀ pas ∈ sts, ∀ pa ∈ pas, X.TL ck X.Fin kret khalt pa) →
-    ∀ (cms : List Stmt) (pos : ℕ) (next : List Kid → Prop) (st st' : MSt) (cs' : List Stmt) (d f : E)
-      (pc1 fp1 : ℕ) (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
+    ∀ (fs : List ℕ) (cms : List Stmt) (pos : ℕ) (next : List Kid → Prop) (st st' : MSt) (cs' : List Stmt)
+      (d f : E) (pc1 fp1 : ℕ) (en : List Ev) (nb nc : ℕ) (a : Track) (K : List Ev) (Fpost : List RHint),
     CodeAt (blockOps X.pf.fn.body 0) pos (stagesOps sts pos) →
     pos + stagesSize sts ≤ (blockOps X.pf.fn.body 0).length →
     chkStages X.cx sts pos cms st = some (st', cs') →
@@ -293,10 +298,12 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
     nb + (pbStages X.cx X.σ sts (cms.take sts.length) pos).length + Fpost.length = X.bufs.length →
     ((opsStages X.σ sts (cms.take sts.length)).2 = true → st'.res = true → Fpost = []) →
     ((opsStages X.σ sts (cms.take sts.length)).2 = false → Fpost = []) →
-    (∀ pas ∈ sts, ∀ pa ∈ pas, X.SelExit pa 2) →
+    (sts ≠ [] → chainTied X.cx fs sts cms = true) →
+    (∀ i (hi : i < sts.length), fs.getD i 0 + sts[i].length ≤ X.W.slots.size) →
+    X.SelsK cms →
     X.SOut ck kret khalt sts cms pos next st' cs' nb K pc1 fp1 a
-  | [], _, cms, pos, next, st, st', cs', d, f, pc1, fp1, en, nb, nc, a, K, Fpost, _, hle, hc, hcpl, e1, e2,
-      hpc, hfp, hA, _, _, hp, _, _, _, _, _ => by
+  | [], _, _, cms, pos, next, st, st', cs', d, f, pc1, fp1, en, nb, nc, a, K, Fpost, _, hle, hc, hcpl, e1, e2,
+      hpc, hfp, hA, _, _, hp, _, _, _, _, _, _, _ => by
       simp only [chkStages, Option.some.injEq, Prod.mk.injEq] at hc
       obtain ⟨rfl, rfl⟩ := hc
       simp only [cplStages] at hcpl
@@ -304,10 +311,10 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
       obtain ⟨rfl, rfl⟩ := hX.land hne (q := pos) (by simp [stagesSize] at hle; omega) hd hf e1 e2 hpc hfp
       exact ⟨0, _, _, a, .refl, grows_refl a, Or.inl ⟨by simp [stagesSize], rfl, by simp [opsStages],
         by simp, en, nc, by simpa [pbStages] using hA, by simpa using hp, hn⟩⟩
-  | pas :: sts, hT, cms, pos, next, st, st', cs', d, f, pc1, fp1, en, nb, nc, a, K, Fpost, hat, hle, hc, hcpl,
-      e1, e2, hpc, hfp, hA, hcur, hhq, hp, hpr, hlen, hF1, hF2, hsel => by
-      match cms, hc, hcpl, hp, hpr, hlen, hF1, hF2 with
-      | .match_ xv arms :: cms0, hc, hcpl, hp, hpr, hlen, hF1, hF2 =>
+  | pas :: sts, hT, fs, cms, pos, next, st, st', cs', d, f, pc1, fp1, en, nb, nc, a, K, Fpost, hat, hle, hc, hcpl,
+      e1, e2, hpc, hfp, hA, hcur, hhq, hp, hpr, hlen, hF1, hF2, hti, hbd, hsk => by
+      match cms, hc, hcpl, hp, hpr, hlen, hF1, hF2, hti, hsk with
+      | .match_ xv arms :: cms0, hc, hcpl, hp, hpr, hlen, hF1, hF2, hti, hsk =>
         simp only [stagesOps, codeAt_append, armsOps_length] at hat
         simp only [chkStages] at hc
         split at hc
@@ -343,6 +350,54 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
           rw [hwc, ns_pre] at hns0; exact hns0
         have hlook := look_arms (cx := X.cx) (σ := X.σ) pas xv arms pos 0 arms.length (!sts.isEmpty) st ws
           hws hpa.ns
+        have hti0 := chainTied_cons (hti (List.cons_ne_nil _ _))
+        have hskA : ∀ v ∈ armSels X.σ xv 0 arms, v ∈ X.reads := fun v hv =>
+          hsk v (sels1_pathSels X.σ _ _ v (by simp only [sels1]; exact List.mem_cons_of_mem _ hv))
+        have hfall : ∀ E, walkArms X.σ xv 0 arms = .fall E → X.SelsK cms0 := fun E hE v hv =>
+          hsk v (by
+            rw [pathSels_fall_cons X.σ (show walk1 X.σ (.match_ xv arms) = .fall E by rw [walk1]; exact hE)]
+            exact List.mem_append_right _ hv)
+        have hselS : (opsArms X.σ xv pas arms 0).2 = true →
+            ∀ pa ∈ pas, X.SelExit pa (if (!sts.isEmpty) = true then 2 else 1) := by
+          intro hfA' pa hpa
+          by_cases hs : sts = []
+          · subst hs
+            exact exitLast_sel (List.all_eq_true.mp (hti0.1 rfl) pa hpa)
+          · obtain ⟨f1, fs', xv1, arms1, rest1, hfs, hcms0, hall1, -⟩ := hti0.2 hs
+            have hsts : (!sts.isEmpty) = true := by
+              cases sts with
+              | nil => exact absurd rfl hs
+              | cons _ _ => rfl
+            simp only [hsts, ↓reduceIte]
+            refine exitTied_sel (List.all_eq_true.mp hall1 pa hpa) (fun x1 hx1 => ?_)
+            obtain ⟨_, _, E, hE, _⟩ := hlook.1 hfA'
+            have hr : xv1 ∈ X.reads :=
+              hfall E hE xv1 (by rw [hcms0]; exact sels1_pathSels X.σ _ _ xv1 (by simp [sels1]))
+            have hns1 : NS (walkArms X.σ xv1 0 arms1) := by
+              have h1 := hnsA E hE
+              rw [hcms0] at h1
+              have h2 := ns_head h1
+              rwa [walk1] at h2
+            obtain ⟨s1, sts', rfl⟩ := List.exists_cons_of_ne_nil hs
+            have hl1 : s1.length = arms1.length := by
+              obtain ⟨_, _, _, he, hl⟩ := chkStages_len hc
+              rw [hcms0] at he
+              simp only [List.cons.injEq, Stmt.match_.injEq] at he
+              rw [hl, he.1.2]
+            have hf1 : fs.getD 1 0 = f1 := by
+              cases fs with
+              | nil => simp at hfs
+              | cons _ t => simp only [List.tail_cons] at hfs; simp [hfs]
+            have hb := hbd 1 (by simp)
+            simp only [List.getElem_cons_succ, List.getElem_cons_zero, hf1, hl1] at hb
+            exact hX.selIn hr hx1 hns1 hb
+        have hti' : sts ≠ [] → chainTied X.cx fs.tail sts cms0 = true := fun hs => by
+          obtain ⟨f1, fs', _, _, _, hfs, -, -, htie⟩ := hti0.2 hs
+          rw [hfs]; exact htie
+        have hbd' : ∀ i (hi : i < sts.length), fs.tail.getD i 0 + sts[i].length ≤ X.W.slots.size := by
+          intro i hi
+          have := hbd (i + 1) (by simp; omega)
+          cases fs <;> simpa using this
         have hle1 : pos + armsSize pas ≤ (blockOps X.pf.fn.body 0).length := by
           simp [stagesSize] at hle; omega
         have hle2 : pos + armsSize pas + stagesSize sts ≤ (blockOps X.pf.fn.body 0).length := by
@@ -366,7 +421,7 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
             cases ho : (opsStages X.σ sts (cms0.take sts.length)).2
             · obtain ⟨E2, vs2, -, hq2⟩ := hsr ho
               rw [hq2.2 hjr, hF2 ho]; rfl
-            · obtain ⟨-, E2, -, hb2⟩ := hsf ho
+            · obtain ⟨-, -, E2, -, hb2⟩ := hsf ho
               obtain ⟨e1, r2⟩ := hb2.2 hjr
               rw [e1, hF1 ho r2]; rfl
           obtain ⟨m, pc', fp', a', hs, hg, hxo⟩ := arms_tr hX hne pas (hT pas (by simp)) arms 0 pos
@@ -374,7 +429,7 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
             (pbStages X.cx X.σ sts (cms0.take sts.length) (pos + armsSize pas) ++ Fpost) hat.1 hle1 hws hcpl
             hkb e1 e2 hpc hfp hA.fresh hpa (by rwa [List.append_assoc] at hpr)
             (by rw [List.length_append] at hlen ⊢; omega) (fun _ => hFa1) (fun h => absurd hfA (by simp [h]))
-            (hsel pas (by simp))
+            hselS hskA
           rcases hxo with ⟨w, hw, d', f', e1', e2', -, en', nc', hAw, hpw, hk⟩ | hr | hh
           · obtain ⟨_, _, E, hE, _⟩ := hlook.1 hfA
             have hpc0 := hcont E hE en' hpw.nil_eq
@@ -382,11 +437,11 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
             have hAj := hAw.join (hA.inv.minv.mono hg) hw (hall w hw) (by rw [hwc, hcur]) hhq
             have hb := TSeg.bound' hs hpc hfp
             obtain ⟨m2, pc'', fp'', a'', hs2, hg2, hx2⟩ := stages_tr hX hne sts
-              (fun pas' h => hT pas' (by simp [h])) cms0 (pos + armsSize pas) next (joinAll st ws) st' cs' d' f'
+              (fun pas' h => hT pas' (by simp [h])) fs.tail cms0 (pos + armsSize pas) next (joinAll st ws) st' cs' d' f'
               pc' fp' en' (nb + (pbArms X.cx X.σ xv pas arms 0 pos).length) nc' a' K Fpost hat.2 hle2 hc hk
               e1' e2' hb.1 hb.2 hAj (by cases ws <;> exact hcur) (by cases ws <;> exact hhq) hpc0
               (by rw [List.append_assoc] at hpr; exact hpr.drop)
-              (by rw [List.length_append] at hlen; omega) hF1 hF2 (fun pas' h => hsel pas' (by simp [h]))
+              (by rw [List.length_append] at hlen; omega) hF1 hF2 hti' hbd' (hfall E hE)
             refine ⟨m + m2, pc'', fp'', a'', hs.trans hs2, grows_trans hg hg2, ?_⟩
             rcases hx2 with ⟨h1, h2, h3, h4, h5⟩ | hr | hh
             · refine Or.inl ⟨by rw [h1]; simp [stagesSize]; omega, h2, h3, h4, ?_⟩
@@ -404,18 +459,18 @@ theorem stages_tr (hX : X.Ok) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
           obtain ⟨m, pc', fp', a', hs, hg, hxo⟩ := arms_tr hX hne pas (hT pas (by simp)) arms 0 pos
             arms.length (!sts.isEmpty) st ws _ d f pc1 fp1 en nb nc a Kb Fpost hat.1 hle1 hws hcpl
             hkb e1 e2 hpc hfp hA.fresh hpa hpr hlen (fun h => absurd h (by simp [hfA']))
-            (fun _ => hF2 eo2) (hsel pas (by simp))
+            (fun _ => hF2 eo2) hselS hskA
           rcases hxo with ⟨w, hw, d', f', e1', e2', hfa, -⟩ | hr | hh
           · exact absurd hfa hfA
           · exact ⟨m, pc', fp', a', hs, hg, Or.inr (Or.inl hr)⟩
           · exact ⟨m, pc', fp', a', hs, hg, Or.inr (Or.inr hh)⟩
-      | [], hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .atom _ :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .ite .. :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .call .. :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .callIf .. :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .dispatch .. :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
-      | .ret _ :: _, hc, _, _, _, _, _, _ => simp [chkStages] at hc
+      | [], hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .atom _ :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .ite .. :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .call .. :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .callIf .. :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .dispatch .. :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
+      | .ret _ :: _, hc, _, _, _, _, _, _, _, _ => simp [chkStages] at hc
 
 /-- One piece, then another entered by its jump, the landing within the program and the cells. -/
 theorem TOut.bindJB {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj : E → E → Track → Prop}
@@ -440,15 +495,15 @@ theorem TOut.bindJB {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj
 
 /-! ## The chain -/
 
-/-- **A chain of `match`es runs tracked**, given its arms' blocks and its jump-table reads'
-selectors in the table. -/
+/-- **A chain of `match`es runs tracked**, given its arms' blocks and its stages' tables within
+the slots. -/
 theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)} {kret khalt : Prop}
     {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ} {stages : List (List (List PStmt))}
     (hT : ∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin kret khalt pa)
-    (hsel0 : X.SelIn x (firsts.headD 0)) (hselA : ∀ pas ∈ stages, ∀ pa ∈ pas, X.SelExit pa 2) :
+    (hbnd : ∀ i (hi : i < stages.length), firsts.getD i 0 + stages[i].length ≤ X.W.slots.size) :
     X.TS ck X.Fin kret khalt (.chain h join x entry one sfp firsts stages) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
-    hF2 hex hsl
+    hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
   rw [stmtOps_length] at hall
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons] at hat
@@ -475,6 +530,26 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
     unfold fireH at h2f; simpa using (ite_none h2f).1
   obtain ⟨as', hcsk', hbd⟩ := drain_bq h1d
   have hcskE : ctrlSplit csk = some (.match_ xv arms, rest) := by rw [hcsk', ctrlSplit_atoms]; rfl
+  have hcnd2 : isCell X.cx xv x = true ∧ chainTied X.cx firsts stages (.match_ xv arms :: rest) = true := by
+    revert hcnd; cases isCell X.cx xv x <;> cases chainTied X.cx firsts stages (.match_ xv arms :: rest) <;> simp
+  have hskM : X.SelsK (.match_ xv arms :: rest) := fun v hv => hsk v (by rw [hcsk', pathSels_atoms]; exact hv)
+  have hsel0 : X.SelIn x (firsts.headD 0) := by
+    have hne0 : stages ≠ [] := fun he => chainTied_ne (he ▸ hcnd2.2)
+    obtain ⟨pas0, sts0, rfl⟩ := List.exists_cons_of_ne_nil hne0
+    have hl0 : pas0.length = arms.length := by
+      obtain ⟨_, _, _, he, hl⟩ := chkStages_len hcS
+      simp only [List.cons.injEq, Stmt.match_.injEq] at he
+      rw [hl, he.1.2]
+    have hb0 := hbnd 0 (by simp)
+    have e : firsts.getD 0 0 = firsts.headD 0 := by cases firsts <;> rfl
+    have hns : NS (walkArms X.σ xv 0 arms) := by
+      have h1 := hp.ns
+      rw [hcsk', walk_atoms, ns_pre] at h1
+      have h2 := ns_head h1
+      rwa [walk1] at h2
+    refine hX.selIn (hskM xv (sels1_pathSels X.σ _ _ xv (by simp [sels1]))) hcnd2.1 hns ?_
+    simp only [List.getElem_cons_zero, e, hl0] at hb0
+    exact hb0
   have hpbS : pbS X.cx X.σ (.chain h join x entry one sfp firsts stages) csk pos =
       bufsAt X.cx pos ++ pbStages X.cx X.σ stages ((Stmt.match_ xv arms :: rest).take stages.length) (pos + 3) := by
     simp only [pbS, hcskE]
@@ -542,13 +617,14 @@ theorem ts_chain (hX : X.Ok) (hH : HeadTrackedStmt) {ck : List (Opcode → ℕ)}
   have hA4 : X.At (en ++ as.map .atom) (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc
       ((st2.add join).add entry) a4 :=
     ⟨hI4, by rw [calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1, hA.lastU⟩
-  obtain ⟨m, pc', fp', a', hs, hg, hx⟩ := stages_tr hX hne stages hT _ (pos + 3) _
+  obtain ⟨m, pc', fp', a', hs, hg, hx⟩ := stages_tr hX hne stages hT firsts _ (pos + 3) _
     ((st2.add join).add entry) st' csk' d f pc1 fp1 (en ++ as.map .atom)
     (nb + (IW.bufsOf (hintsAt X.cx pos)).length) nc a4 K Fpost
     (by simpa using hsat) (by simp [stmtSize] at hall; omega) hcS hk e1 e2 hpc hfp hA4 hcur2 hhq2 hp.atoms
     (by rw [hpbS, List.append_assoc] at hpr; exact hpr.drop)
     (by rw [hpbS, List.length_append] at hlen; simp only [bufsAt] at hlen; omega)
-    (fun ho hr => hF1 (by rw [hopsS]; exact ho) hr) (fun ho => hF2 (by rw [hopsS]; exact ho)) hselA
+    (fun ho hr => hF1 (by rw [hopsS]; exact ho) hr) (fun ho => hF2 (by rw [hopsS]; exact ho))
+    (fun _ => hcnd2.2) hbnd hskM
   refine ⟨m, pc', fp', a', hs, hg, ?_⟩
   rcases hx with ⟨h1', h2', h3', h4', h5'⟩ | hr | hh
   · refine Or.inl ⟨by rw [h1']; simp [stmtSize]; omega, h2', by rw [hopsS]; exact h3',

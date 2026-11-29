@@ -207,7 +207,7 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     (hmem : callee ∈ loopNexts X.pf.fn.body) :
     X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
-    hex hsl
+    hex hsl _
   obtain ⟨st1, cv, as1, st2, hnh, h1, hrn, h2, hcin, hal, rfl, hargsOk, hnfpS, honeS, h0S, h1S, hocS, hbdS⟩ :=
     loop_parse hc
   obtain ⟨rfl, hlpX⟩ : callee = X.tf.core.name ∧ X.tf.core.loop = true := by

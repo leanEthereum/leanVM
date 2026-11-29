@@ -32,7 +32,7 @@ theorem ts_halt (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : 
     (hh : List LHint) (one dest : Cell) :
     X.TS ck X.Fin kret khalt (.halt hh one dest) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
-    hlen hF1 hF2 hex hsl
+    hlen hF1 hF2 hex hsl _
   simp only [stmtOps, codeAt_cons] at hat
   obtain ⟨h0, h1, -⟩ := hat
   obtain ⟨hpos, -⟩ := hX.code h0
