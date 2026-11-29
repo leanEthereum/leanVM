@@ -39,6 +39,9 @@ import LeanVM.Guest.B1.Sig.SpWotsLinks
 import LeanVM.Guest.B1.Sig.SpWotsLinks0
 import LeanVM.Guest.B1.Sig.SpWotsLinks1
 import LeanVM.Guest.B1.Sig.SpWotsLinks2
+import LeanVM.Guest.B1.Sig.SpWotsLinks3
+import LeanVM.Guest.B1.Sig.SpWotsLinks4
+import LeanVM.Guest.B1.Sig.SpWotsLinks5
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.B1.Sig.SpWotsRef
 import LeanVM.Guest.B1.Sig.SpWotsSound

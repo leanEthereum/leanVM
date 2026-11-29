@@ -10,12 +10,15 @@ module
 public import LeanVM.Guest.B1.Sig.SpWotsLinks0
 public import LeanVM.Guest.B1.Sig.SpWotsLinks1
 public import LeanVM.Guest.B1.Sig.SpWotsLinks2
+public import LeanVM.Guest.B1.Sig.SpWotsLinks3
+public import LeanVM.Guest.B1.Sig.SpWotsLinks4
+public import LeanVM.Guest.B1.Sig.SpWotsLinks5
 
 /-!
 # `sp_wots`, linked
 
 `sp_wots_fwd`, `sp_wots_bwd` and `sp_wots_sem_iff` are what the pieces of `SpWotsLinks0` to
-`SpWotsLinks2` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`).
+`SpWotsLinks5` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
