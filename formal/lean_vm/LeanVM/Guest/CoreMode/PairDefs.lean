@@ -108,12 +108,13 @@ end PairCtx
 
 /-! ## The pass -/
 
-/-- The zippers of a `match`'s arms from `j` on, at their targets from slot `base + j`. -/
-noncomputable def armZsH (P : PairCtx) (i : ℕ) (z : Zip) (s : Stmt) (ss : List Stmt) (base : ℕ) :
+/-- The zippers of a `match`'s arms from `j` on, at their targets from slot `base + j`, each arm entered as
+it is walked. -/
+noncomputable def armZsH (P : PairCtx) (i : ℕ) (z : Zip) (ss : List Stmt) (base : ℕ) :
     ℕ → List (List Stmt) → Option (List (ℕ × Zip))
   | _, [] => some []
-  | j, _ :: as => match getF P.X.jt (Nat.add base j), P.nL (z.enter s ss j) with
-    | some t, some c => match P.X.fwdOff i t, armZsH P i z s ss base (j + 1) as with
+  | j, a :: as => match getF P.X.jt (Nat.add base j), P.nL ⟨(z.k, j, ss) :: z.up, 0, a⟩ with
+    | some t, some c => match P.X.fwdOff i t, natSeq (Nat.succ j) fun j ↦ armZsH P i z ss base j as with
       | some o, some l => some ((o, c) :: l)
       | _, _ => none
     | _, _ => none
@@ -128,11 +129,11 @@ noncomputable def headStepH (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ �
       | some t, some cz, some cn => (P.X.fwdOff i t).map fun o ↦ (some cz, [(o, cn)])
       | _, _, _ => none
     else none
-  | s@(.match_ x arms) :: ss =>
+  | .match_ x arms :: ss =>
     bif P.X.nzAt oc && P.X.selfAt of then
       match getF P.X.arms od with
       | some a => bif Nat.beq a.1 x.idx then
-          bif tabHit tabs a.2 z i then some (none, []) else (armZsH P i z s ss a.2 0 arms).map fun l ↦ (none, l)
+          bif tabHit tabs a.2 z i then some (none, []) else (armZsH P i z ss a.2 0 arms).map fun l ↦ (none, l)
         else none
       | none => none
     else none
@@ -244,15 +245,26 @@ noncomputable def visitH (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h
       else none
     | _ => (plainStep P i ins z).map fun z' ↦ (⟨i', hs', some z', rest, tabs⟩, some (i, c))
 
-/-- **One offset of the pass**: the zipper falling in, or else the first arrival pending. -/
-noncomputable def stepIH (P : PairCtx) (ins : OffsetInstruction) (st : St) : Option (St × Option (ℕ × Zip)) :=
-  natSeq (Nat.succ st.i) fun i' ↦
-  match spanP st.i st.pend, hintsAt (Nat.add P.X.entry st.i) st.hs with
+/-- **One offset of the pass** from the state's fields: the zipper falling in, or else the first arrival
+pending. -/
+noncomputable def stepIK (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (hs : List (ℕ × List Prover.Exec.Hint))
+    (cur : Option Zip) (pend : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) : Option (St × Option (ℕ × Zip)) :=
+  natSeq (Nat.succ i) fun i' ↦
+  match spanP i pend, hintsAt (Nat.add P.X.entry i) hs with
   | (here, rest), (h1, hs') =>
-    match st.cur, here with
-    | some c, _ => bif allKey here c then visitH P ins st.i i' h1 hs' rest st.tabs c else none
-    | none, [] => some (⟨i', hs', none, rest, st.tabs⟩, none)
-    | none, p :: _ => bif allKey here p.2 then visitH P ins st.i i' h1 hs' rest st.tabs p.2 else none
+    match cur, here with
+    | some c, _ => bif allKey here c then visitH P ins i i' h1 hs' rest tabs c else none
+    | none, [] => some (⟨i', hs', none, rest, tabs⟩, none)
+    | none, p :: _ => bif allKey here p.2 then visitH P ins i i' h1 hs' rest tabs p.2 else none
+
+/-- **One offset of the pass**, the state taken apart first: a field it does not change is handed on as it is,
+not as a projection of the state before. -/
+noncomputable def stepIH (P : PairCtx) (ins : OffsetInstruction) : St → Option (St × Option (ℕ × Zip))
+  | ⟨i, hs, cur, pend, tabs⟩ => stepIK P ins i hs cur pend tabs
+
+theorem stepIH_eqK (P : PairCtx) (ins : OffsetInstruction) (st : St) :
+    stepIH P ins st = stepIK P ins st.i st.hs st.cur st.pend st.tabs := by
+  cases st; rfl
 
 /-- **The forward pass** over the instructions from the state's offset, recording each offset
 reached with its zipper. -/

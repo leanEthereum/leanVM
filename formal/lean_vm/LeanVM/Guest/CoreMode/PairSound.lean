@@ -80,7 +80,8 @@ theorem stepIH_eq {P : PairCtx} {ins : OffsetInstruction} {st : St} {p : St × O
       allKey (spanP st.i st.pend).1 c = true ∧
       visitH P ins st.i (st.i + 1) (hintsAt (Nat.add P.X.entry st.i) st.hs).1 (hintsAt (Nat.add P.X.entry st.i) st.hs).2
         (spanP st.i st.pend).2 st.tabs c = some p := by
-  unfold stepIH at h
+  rw [stepIH_eqK] at h
+  unfold stepIK at h
   rw [natSeq_eq] at h
   generalize spanP st.i st.pend = S at h ⊢
   generalize hintsAt (Nat.add P.X.entry st.i) st.hs = H at h ⊢
@@ -174,12 +175,12 @@ structure PInvH (P : PairCtx) (body : List Stmt) (hs0 : List (ℕ × List Prover
   hs : HsInv P.X hs0 st
 
 theorem armZsH_arr (P : PairCtx) (i : ℕ) (z : Zip) (s : Stmt) (ss : List Stmt) (base : ℕ) :
-    ∀ (as : List (List Stmt)) (j : ℕ) {l : List (ℕ × Zip)}, armZsH P i z s ss base j as = some l →
+    ∀ (as : List (List Stmt)) (j : ℕ) {l : List (ℕ × Zip)}, ArmsFrom s j as → armZsH P i z ss base j as = some l →
       ∀ k < as.length, ∃ t c, getF P.X.jt (base + (j + k)) = some t ∧ P.nL (z.enter s ss (j + k)) = some c ∧
         (t - P.X.entry, c) ∈ l ∧ P.X.entry + i < t
-  | [], _, _, _, k, hk => absurd hk (Nat.not_lt_zero _)
-  | _ :: as, j, l, h, k, hk => by
-    simp only [armZsH] at h
+  | [], _, _, _, _, k, hk => absurd hk (Nat.not_lt_zero _)
+  | _ :: as, j, l, has, h, k, hk => by
+    simp only [armZsH, natSeq_eq] at h
     split at h
     · rename_i t c ht hc
       split at h
@@ -187,11 +188,12 @@ theorem armZsH_arr (P : PairCtx) (i : ℕ) (z : Zip) (s : Stmt) (ss : List Stmt)
         cases h
         cases k with
         | zero =>
+          rw [has.enter] at hc
           refine ⟨t, c, ht, hc, ?_, (fwdOff_eq ho).2⟩
           rw [← (fwdOff_eq ho).1]
           exact List.mem_cons_self
         | succ k =>
-          obtain ⟨t', c', h1, h2, h3, h4⟩ := armZsH_arr P i z s ss base as (j + 1) hl k (by simpa using hk)
+          obtain ⟨t', c', h1, h2, h3, h4⟩ := armZsH_arr P i z s ss base as (j + 1) has.tail hl k (by simpa using hk)
           refine ⟨t', c', by rw [← h1]; congr 1; omega, by rw [← h2]; congr 2; omega, List.mem_cons_of_mem _ h3, h4⟩
       · cases h
     · cases h
@@ -203,7 +205,7 @@ theorem jumpH_match {P : PairCtx} {i oc od of : ℕ} {tabs : List (ℕ × Zip ×
     (hzero : P.X.zeroAt oc = false) (hfwd : fwdJ P.X i oc od of = false) (ha : getF P.X.arms od = some a) :
     P.X.nzAt oc = true ∧ P.X.selfAt of = true ∧ a.1 = x.idx ∧
       ((tabHit tabs a.2 zs i = true ∧ r = (none, [])) ∨
-        (tabHit tabs a.2 zs i = false ∧ armZsH P i zs (.match_ x arms) ss a.2 0 arms = some r.2 ∧ r.1 = none)) := by
+        (tabHit tabs a.2 zs i = false ∧ armZsH P i zs ss a.2 0 arms = some r.2 ∧ r.1 = none)) := by
   simp only [jumpStepH, hzero, hfwd, Bool.cond_false, headStepH, hz] at h
   cases hs : (P.X.nzAt oc && P.X.selfAt of) <;> simp only [hs, Bool.cond_true, Bool.cond_false, ha] at h
   · cases h
@@ -253,7 +255,7 @@ theorem stepIH_inv {P : PairCtx} {body : List Stmt} {hs0 : List (ℕ × List Pro
           rcases hc with ⟨-, rfl⟩ | ⟨-, hl, -⟩
           · exact absurd rfl hne
           refine ⟨x, arms, ss, hz, fun j hj ↦ ?_⟩
-          obtain ⟨t, c, h1, h2, h3, -⟩ := armZsH_arr P _ zs _ ss a.2 arms 0 hl j hj
+          obtain ⟨t, c, h1, h2, h3, -⟩ := armZsH_arr P _ zs (.match_ _ arms) ss a.2 arms 0 (ArmsFrom.match_ _ _) hl j hj
           simp only [Nat.zero_add] at h1 h2
           exact ⟨t, c, h1, h2, minOff_le _ h3, mem_mergeP _ _ (Or.inl h3)⟩
       · intro t ht hle
@@ -363,7 +365,7 @@ theorem pairRun_step {P : PairCtx} {body : List Stmt} {code : List OffsetInstruc
       rcases spanP_split sti.i sti.pend h4 with ⟨-, he⟩ | h5
       · simp only at he; omega
       · exact h5
-    · obtain ⟨t, c', h1, h2, h3, h4⟩ := armZsH_arr P _ zs _ ss a.2 arms 0 hl j hj
+    · obtain ⟨t, c', h1, h2, h3, h4⟩ := armZsH_arr P _ zs (.match_ _ arms) ss a.2 arms 0 (ArmsFrom.match_ _ _) hl j hj
       simp only [Nat.zero_add] at h1 h2
       exact ⟨t, c', h1, h2, hpend _ (mem_mergeP _ _ (Or.inl h3)), h4⟩
   · exact Or.inr ⟨hnj, z', hz', hcur z' rfl⟩
