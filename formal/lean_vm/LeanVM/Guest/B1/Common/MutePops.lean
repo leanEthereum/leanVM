@@ -200,9 +200,22 @@ theorem calls_mem_of_mute {σ : Val} {es : List Ev} (h : ∀ e ∈ es, Ev.Mute r
   obtain ⟨e, he, hc⟩ := List.mem_filterMap.mp hc
   exact (h e he).2 c hc
 
+end Trees
+
+end
+end LeanVM.Guest.Memory
+
+namespace LeanVM.Core.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
+
+@[expose] public section
+
+variable {P : Core.Program} {rd : Reader} {S : String → Bool}
+
 mutual
 /-- **A valid tree of a function of a mute set pops nothing.** -/
-theorem _root_.LeanVM.Core.Memory.Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
+theorem Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
     S t.name = true → t.pops P rd = []
   | .node f σ bufs kids, _, _, ⟨fn, hf, _, es, vs, hw, _, _, hk⟩, hn => by
       have hm : ∀ e ∈ es, Ev.Mute rd σ S e := by
@@ -214,7 +227,7 @@ theorem _root_.LeanVM.Core.Memory.Tree.pops_mute (hS : MuteIn P S) : ∀ (t : Tr
   | .phantom .., _, _, h, _ => h.elim
 
 /-- `Tree.pops_mute` for the callees. -/
-theorem _root_.LeanVM.Core.Memory.Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks : List Tree) (σ : Val) (cs : List Call),
+theorem Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks : List Tree) (σ : Val) (cs : List Call),
     Tree.KidsValid P rd σ cs ks → (∀ c ∈ cs, S c.f = true) → ∀ p ∈ Tree.popsKids P rd ks, p = []
   | [], _, _, _, _ => fun _ h => (List.not_mem_nil h).elim
   | k :: ks, σ, c :: cs, ⟨hn, hc, hks⟩, hS' => by
@@ -230,6 +243,19 @@ theorem _root_.LeanVM.Core.Memory.Tree.popsKids_mute (hS : MuteIn P S) : ∀ (ks
       · exact Tree.popsKids_mute hS ks σ cs hks (fun c' h => hS' c' (List.mem_cons_of_mem _ h)) p hp
   | _ :: _, _, [], h, _ => h.elim
 end
+
+end
+end LeanVM.Core.Memory
+
+namespace LeanVM.Guest.Memory
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
+
+@[expose] public section
+
+section Trees
+
+variable {P : Core.Program} {rd : Reader} {S : String → Bool}
 
 /-- **Callees of a mute set pop nothing.** -/
 theorem popsKids_flatten_mute (hS : MuteIn P S) {σ : Val} {cs : List Call} {ks : List Tree}
