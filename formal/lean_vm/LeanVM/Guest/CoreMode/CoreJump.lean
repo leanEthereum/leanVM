@@ -205,10 +205,39 @@ theorem matchLens_mem {body : List Stmt} {x : V} {arms : List (List Stmt)} (h : 
     (x.idx, arms.length) ∈ matchLens body := by
   rw [matchLens, stmtsFM_eq]; exact List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
+theorem slotsAt_spec {X : AlignCtx} {e b : ℕ} : ∀ {ts : List ℕ} {j : ℕ}, slotsAt X e b ts j = true →
+    ∀ i (hi : i < ts.length), getF X.jt (b + (j + i)) = some (e + ts[i]) ∧ e + ts[i] < 2 ^ 30
+  | [], _, _, i, hi => absurd hi (Nat.not_lt_zero _)
+  | t :: ts, j, h, i, hi => by
+    change ((match getF X.jt (Nat.add b j) with
+      | some t' => Nat.beq t' (Nat.add e t) && Nat.blt (Nat.add e t) (2 ^ 30)
+      | none => false) && Exec.natSeq (Nat.succ j) (slotsAt X e b ts)) = true at h
+    rw [Bool.and_eq_true, Exec.natSeq_eq] at h
+    cases i with
+    | zero =>
+      obtain ⟨h1, -⟩ := h
+      split at h1
+      · rename_i t' ht
+        simp only [Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h1
+        exact ⟨by rw [Nat.add_zero]; exact ht.trans (by rw [h1.1]; rfl), h1.2⟩
+      · cases h1
+    | succ i =>
+      have := slotsAt_spec h.2 i (by simpa using hi)
+      rw [show j + (i + 1) = Nat.succ j + i by omega]
+      exact this
+
 theorem armsCover_at {X : AlignCtx} {e : ℕ} {ml : List (ℕ × ℕ)} {a : ℕ × ℕ} {ts : List ℕ}
     (h : armsCover X e ml a ts = true) {p : ℕ × ℕ} (hp : p ∈ ml) (hpa : p.1 = a.1) {j : ℕ} (hj : j < p.2) :
     ∃ t, getF X.jt (a.2 + j) = some t ∧ e ≤ t ∧ t < 2 ^ 30 ∧ t - e ∈ ts := by
-  rw [armsCover, Exec.Trie.seq_eq] at h
+  rw [armsCover, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with ⟨hl, hs⟩ | h
+  · have h1 := List.all_eq_true.mp hl p hp
+    simp only [hpa, Nat.beq_refl, Bool.not_true, Bool.false_or, Nat.ble_eq] at h1
+    have hjt : j < ts.length := by omega
+    obtain ⟨hg, h30⟩ := slotsAt_spec hs j hjt
+    rw [Nat.zero_add] at hg
+    exact ⟨e + ts[j], hg, Nat.le_add_right _ _, h30, by rw [Nat.add_sub_cancel_left]; exact List.getElem_mem hjt⟩
+  rw [Exec.Trie.seq_eq] at h
   have h1 := List.all_eq_true.mp h p hp
   simp only [hpa, Nat.beq_refl, Bool.not_true, Bool.false_or, List.all_eq_true, List.mem_range] at h1
   have h2 := h1 j hj

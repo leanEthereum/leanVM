@@ -1230,9 +1230,17 @@ noncomputable def dspLens (body : List Stmt) : List (V × ℕ × List ℕ × Lis
     | .dispatch x fs args rets => some (x, fs.length, args.map (·.idx), rets.map (·.idx))
     | _ => none) body
 
+/-- Slots `b + j`, `b + j + 1`, … of the jump table at the offsets of `ts` in order past the entry `e`, below `2^30`. -/
+noncomputable def slotsAt (X : AlignCtx) (e b : ℕ) (ts : List ℕ) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun t _ ih j ↦
+    (match Check.getF X.jt (Nat.add b j) with
+      | some t' => Nat.beq t' (Nat.add e t) && Nat.blt (Nat.add e t) (2 ^ 30)
+      | none => false) && Exec.natSeq (Nat.succ j) ih) ts
+
 /-- The slots of table `a` that every `match` of the selector it reads has, at offsets of `ts` past
-the entry `e`, looked up among `ts`'s keys (`keysT`). -/
+the entry `e`: the slots at `ts` in order (`slotsAt`), or each looked up among `ts`'s keys (`keysT`). -/
 noncomputable def armsCover (X : AlignCtx) (e : ℕ) (ml : List (ℕ × ℕ)) (a : ℕ × ℕ) (ts : List ℕ) : Bool :=
+  (ml.all (fun p ↦ !Nat.beq p.1 a.1 || Nat.ble p.2 ts.length) && slotsAt X e a.2 ts 0) ||
   (keysT ts .nil).seq fun T ↦ ml.all fun p ↦ !Nat.beq p.1 a.1 || (List.range p.2).all fun j ↦
     match Check.getF X.jt (a.2 + j) with
     | some t => decide (e ≤ t) && decide (t < 2 ^ 30) && (getF T (t - e)).isSome
