@@ -274,6 +274,17 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : String} {nfp en oc : ℕ} 
 
 /-! ## Plumbing, pops and the call's claim -/
 
+/-- **A statement's plumbing**, its frame addresses written after it (test 54). -/
+theorem sim_plumbsS (hE : EnvOk E) (ps : List Plumb) {st fin : Emit.St} {k : ℕ} (hs : Sim E st k)
+    (hc : st.chain = []) (hA : Agrees E fin) (hg : Grows (plumbsS E.X ps st) fin) :
+    ∃ k' ≤ k, Sim E (plumbsS E.X ps st) k' ∧ (plumbsS E.X ps st).chain = [] := by
+  have hg' : Grows (plumbs E.X ps st) fin := (grows_need _ _ _).trans hg
+  obtain ⟨k', hk', hs', hc'⟩ := sim_plumbs hE ps hs hc hA hg'
+  have h := need_true hA hg
+  show ∃ k' ≤ k, Sim E (need _ 54 (plumbs E.X ps st)) k' ∧ (need _ 54 (plumbs E.X ps st)).chain = []
+  rw [need_eq h]
+  exact ⟨k', hk', hs', hc'⟩
+
 /-- A state that emitted a `fail` agrees with no code. -/
 theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w) st)) : False :=
   hA.no_fail w (by simp [push])
@@ -314,9 +325,9 @@ theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : String} {args rets : List C
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
   have hpl0 : ∀ (fin : Emit.St) (k : ℕ), Sim E st0 k → st0.chain = [] → Agrees E fin →
-      Grows (plumbs E.X s.pre st0) fin → ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
-    fun _ _ h hc ha hg ↦ sim_plumbs hE s.pre h hc ha hg
-  generalize plumbs E.X s.pre st0 = st1 at hpl0
+      Grows (plumbsS E.X s.pre st0) fin → ∃ k' ≤ k, Sim E (plumbsS E.X s.pre st0) k' ∧ (plumbsS E.X s.pre st0).chain = [] :=
+    fun _ _ h hc ha hg ↦ sim_plumbsS hE s.pre h hc ha hg
+  generalize plumbsS E.X s.pre st0 = st1 at hpl0
   cases hc : s.cells with
   | nil => intro hA; exact (push_fail_absurd hA).elim
   | cons nfp cs =>
@@ -416,7 +427,7 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   intro hA
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
-  generalize hs0 : plumbs E.X s.pre st0 = s0 at hA
+  generalize hs0 : plumbsS E.X s.pre st0 = s0 at hA
   generalize hs1 : need (fasOk s0 (s0.fas ++ s0.fasOut)) 49 s0 = s1 at hA
   generalize hs2 : retCopies (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) s1 = s2 at hA
   generalize hs3 : plumbs E.X s.mid s2 = s3 at hA
@@ -425,7 +436,7 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   have g2 : Grows s2 _ := (show Grows s2 s3 by rw [← hs3]; exact grows_plumbs _ _ _).trans g3
   have g1 : Grows s1 _ := (show Grows s1 s2 by rw [← hs2]; exact grows_retCopies _ _ _ _).trans g2
   have g0 : Grows s0 _ := (show Grows s0 s1 by rw [← hs1]; exact grows_need _ _ _).trans g1
-  obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbs hE s.pre hS0 hc0 hA (by rw [hs0]; exact g0)
+  obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbsS hE s.pre hS0 hc0 hA (by rw [hs0]; exact g0)
   rw [hs0] at hS1 hc1
   rw [need_eq (need_true hA (by rw [hs1]; exact g1))] at hs1
   subst hs1
@@ -739,10 +750,10 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
   dsimp only
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
-  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
-      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
-    fun _ ha hg ↦ sim_plumbs hE s.pre hS0 hc0 ha hg
-  generalize plumbs E.X s.pre st0 = st1 at hpl0
+  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbsS E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbsS E.X s.pre st0) k' ∧ (plumbsS E.X s.pre st0).chain = [] :=
+    fun _ ha hg ↦ sim_plumbsS hE s.pre hS0 hc0 ha hg
+  generalize plumbsS E.X s.pre st0 = st1 at hpl0
   have hσ : ∀ {x}, E.L.read (E.fp * addressOfIndex (cellOf E.loc c)) = some x → E.σ c = x := fun h ↦ wd_of h
   have hcr : ∀ pv, Q pv → (cellsOf E.loc args).map (wd E.L E.fp) = frameWords E.L pv 2 (cellsOf E.loc args).length →
       E.CR f (args.map E.σ) [] := fun pv hQ ha ↦ by
@@ -982,10 +993,10 @@ theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L 
   dsimp only
   have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
-  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
-      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
-    fun _ ha hg ↦ sim_plumbs hE s.pre hS0 hc0 ha hg
-  generalize plumbs E.X s.pre st0 = st1 at hpl0
+  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbsS E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbsS E.X s.pre st0) k' ∧ (plumbsS E.X s.pre st0).chain = [] :=
+    fun _ ha hg ↦ sim_plumbsS hE s.pre hS0 hc0 ha hg
+  generalize plumbsS E.X s.pre st0 = st1 at hpl0
   cases hc : s.cells with
   | nil => intro hA; exact (push_fail_absurd hA).elim
   | cons nfp cs =>
