@@ -5,17 +5,19 @@
   bounds checks are refuted: the segment against the segments' length (`p210B`: the segment is below the count, at
   most that length) and the slot `25 (first + segment) + lane` against the slots' length (`p238B`: at most
   `25 + 24 < 64`). The loops' invariants carry, besides `OpenT`'s, the frame words those read (`FW`: `first`, `first
-  + count ≤ 2`, the count within the segments' length, the claim's weights' length `1600`) and the lane's registers
-  (`LW`: `x9 = 25 (first + segment)`, the lane `x8` with `64 x8 + r = 1600`, the slots' length `x22` at least `64`).
+  + count ≤ 2`, the count within the segments' length, the claim's weights' length `1600`; and, for `open`'s
+  postcondition, the slot's length `6` at `sp + 0x30` and the ground tag `0`, carried to the exit by `F326B`) and the
+  lane's registers (`LW`: `x9 = 25 (first + segment)`, the lane `x8` with `64 x8 + r = 1600`, the slots' length `x22`
+  at least `64`).
 
   ## Main definitions
 
-  * `FW`, `LW`, `OInvB`, `MInvB`, `IInvB`, `IXB`
+  * `FW`, `LW`, `F326B`, `OInvB`, `MInvB`, `IInvB`, `IXB`
 
   ## Main results
 
-  * `fw_keep`, `slot_lt`, `p210B`, `p238B`, `p250B`, `p262B`, `p284B`, `p288B`, `innerB`, `p314B`, `middleB`,
-    `outerB`
+  * `fw_keep`, `tag_lt`, `tag_store`, `slot_lt`, `p210B`, `p238B`, `p250B`, `p262B`, `p284B`, `p288B`, `innerB`,
+    `p314B`, `middleB`, `outerB`
 -/
 
 import Rv64mc.Proof.Keccak.OpenT.Inner
@@ -37,17 +39,24 @@ set_option hygiene false in
 local macro "tn" : tactic => `(tactic| (rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))
 
 /-- The frame words the loops' bounds read: `first` (`a5`) at `sp + 0x60`, `first + count ≤ 2`, the count within
-    the segments' length (`sp + 0x50`), the claim's weights' length (`sp + 0x58`) `1600`. -/
+    the segments' length (`sp + 0x50`), the claim's weights' length (`sp + 0x58`) `1600`; and what `open`'s
+    postcondition reads after the loops: the slot's length (`sp + 0x30`) `6`, the transcript's ground tag `0`. -/
 def FW (top : Word) (regs : Reg → Word) (M : MachineState) : Prop :=
   M.getMem (top + 18446744073709550416#64) = regs .x15 ∧ (regs .x15).toNat + (regs .x16).toNat ≤ 2 ∧
     (regs .x16).toNat ≤ (M.getMem (top + 18446744073709550400#64)).toNat ∧
-    (M.getMem (top + 18446744073709550408#64)).toNat = 1600
+    (M.getMem (top + 18446744073709550408#64)).toNat = 1600 ∧
+    M.getMem (top + 18446744073709550368#64) = 6#64 ∧ M.getMem (regs .x11) = 0#64
 
 /-- The lane's registers: `x9 = 25 (first + s)`, the lane `x8` with `64 x8 + r = 1600 + 64 d` (`d = 1` once the
     lane's scale is taken), the slots' length `x22` at least `64`. -/
 def LW (regs : Reg → Word) (s r : Word) (d : Nat) (R : Reg → Word) : Prop :=
   R .x9 = BitVec.ofNat 64 (25 * ((regs .x15).toNat + s.toNat)) ∧ (R .x8).toNat * 64 + r.toNat = 1600 + 64 * d ∧
     64 ≤ (R .x22).toNat
+
+/-- `OpenT.F326`, the slot's length (`sp + 0x30`) `6`, the ground tag `0`. -/
+def F326B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
+    Prop :=
+  F326 env ret top regs m R M ∧ M.getMem (top + 18446744073709550368#64) = 6#64 ∧ M.getMem (regs .x11) = 0#64
 
 /-- `OpenT.OInv`, `FW`, the slots' length at least `64`. -/
 def OInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (s : Word) (R : Reg → Word)
@@ -70,17 +79,38 @@ def IXB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (s
   IX env ret top regs m s r R M ∧ FW top regs M ∧ LW regs s r 1 R
 
 /-- **`FW` kept** by changes outside its frame words (`rd`: every frame word outside `[top - 1128, top - 104)` as
-    before). -/
+    before) and the ground tag (`hg`). -/
 theorem fw_keep {top : Word} {regs : Reg → Word} {M X : MachineState} (h : FW top regs M) (htop : 1296 ≤ top.toNat)
     (rd : ∀ a : Word, top.toNat - 1296 ≤ a.toNat → (a.toNat < top.toNat - 1128 ∨ top.toNat - 104 ≤ a.toNat) →
-      X.getMem a = M.getMem a) : FW top regs X := by
+      X.getMem a = M.getMem a) (hg : X.getMem (regs .x11) = M.getMem (regs .x11)) : FW top regs X := by
   have r : ∀ (c : Word) (k : Nat), c.toNat + k = 18446744073709551616 → 1128 + 8 ≤ k → k ≤ 1296 →
       X.getMem (top + c) = M.getMem (top + c) := fun c k hck hk1 hk =>
     rd _ (by rw [fr (top := top) hck (by omega)]; omega) (by rw [fr (top := top) hck (by omega)]; omega)
-  obtain ⟨h1, h2, h3, h4⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨(r 18446744073709550416#64 1200 (by decide) (by decide) (by decide)).trans h1, h2,
     by rw [r 18446744073709550400#64 1216 (by decide) (by decide) (by decide)]; exact h3,
-    by rw [r 18446744073709550408#64 1208 (by decide) (by decide) (by decide)]; exact h4⟩
+    by rw [r 18446744073709550408#64 1208 (by decide) (by decide) (by decide)]; exact h4,
+    (r 18446744073709550368#64 1248 (by decide) (by decide) (by decide)).trans h5, hg.trans h6⟩
+
+/-- The transcript lies below `NEXT` (owned, so below it at the entry) or at or above `top`. -/
+theorem tag_lt {env : Env} {ret top : Word} {regs : Reg → Word} {m M : MachineState} (hC : Ctx env top regs m)
+    (hB : BaseM env ret top regs m M) (htop : 1296 ≤ top.toNat) :
+    (regs .x11).toNat < (env.next M).toNat ∨ (top + 18446744073709550320#64).toNat ≤ (regs .x11).toNat := by
+  have hn0 := hB.1.1.1
+  have h1 := hC.tO.1.1
+  rw [fr (top := top) (k := 1296) (by decide) htop]
+  simp only [Layouts.Transcript.byteSize] at h1
+  omega
+
+/-- The transcript's ground tag through a store into the frame. -/
+theorem tag_store {env : Env} {ret top c v : Word} {regs : Reg → Word} {m M X : MachineState}
+    (hC : Ctx env top regs m) (hB : BaseM env ret top regs m M) (hlim : env.stackLimit.toNat + 1296 ≤ top.toNat)
+    (hc : 18446744073709550320 ≤ c.toNat) : (X.setMem (top + c) v).getMem (regs .x11) = X.getMem (regs .x11) := by
+  have hlay := env.layout
+  have hnx := le_trans hB.1.1.1 hB.1.1.2.1
+  have h1 := hC.tO.1.1
+  simp only [Layouts.Transcript.byteSize] at h1
+  exact OpenT.getMem_setMem_frame hc (by omega) (by omega)
 
 /-- **The slot's index is below `64`**: `x8 + x9 = lane + 25 (first + s)` with `lane ≤ 24` (`64 lane + r = 1600`,
     `r ≠ 0`) and `first + s ≤ 1`. -/
@@ -136,10 +166,12 @@ theorem p210B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have e50 := hk 18446744073709550400#64 (by decide)
   have e58 := hk 18446744073709550408#64 (by decide)
   have e60 := hk 18446744073709550416#64 (by decide)
-  obtain ⟨f1, f2, f3, f4⟩ := hFW
+  have e30 := hk 18446744073709550368#64 (by decide)
+  obtain ⟨f1, f2, f3, f4, f5, f6⟩ := hFW
   refine hok _ _ ⟨⟨rfl, Field.ESumWinT.TabW.entry hsg hW hlt, by rw [e58]; rfl, by rw [e58]; exact hw0,
     by rw [e58], by rw [e48, e58, Nat.sub_self, Nat.mul_zero, BitVec.add_zero]; rfl, hsl, ?_⟩,
-    ⟨by rw [e60]; exact f1, f2, by rw [e50]; exact f3, by rw [e58]; exact f4⟩, ?_, ?_, h22⟩
+    ⟨by rw [e60]; exact f1, f2, by rw [e50]; exact f3, by rw [e58]; exact f4, by rw [e30]; exact f5,
+      (tag_store hC hB hlim (by decide)).trans f6⟩, ?_, ?_, h22⟩
   · refine ⟨hsc, by rw [e50]; exact hlt, MachineState.getMem_setMem_eq, by rw [e40, e50]; exact hsg,
       by rw [e48, e58]; exact hwt, by rw [e58]; exact hw0, by rw [e58]; exact hwl,
       base_slot' hB hC.tO hlim hnx (by tn) (by tn), (hk _ (by decide)).trans hK, (hk _ (by decide)).trans hS,
@@ -267,7 +299,8 @@ theorem p262B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   have hr1 : 0 < r.toNat := Nat.pos_of_ne_zero fun h => hr0 (BitVec.eq_of_toNat_eq (by simpa using h))
   apply hok
   refine ⟨⟨rfl, he, hr0, by rw [e58]; exact hrl, ?_, by omega, ?_, ?_, ?_, ?_, hsl, hF1⟩,
-    fw_keep hFW (by omega) fun a h1 _ => rd a h1, ?_, ?_, ?_⟩
+    fw_keep hFW (by omega) (fun a h1 _ => rd a h1) (keep1_2 _ (tag_lt hC hF.2.2.2.2.2.2.2.1 (by omega))), ?_, ?_,
+    ?_⟩
   · show (r - R .x14).toNat = _
     rw [BitVec.toNat_sub_of_le (BitVec.le_def.2 (by rw [h14]; omega)), h14]
   · rw [e48, e58]; exact c1
@@ -376,10 +409,17 @@ theorem p288B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
           (top + 18446744073709550496#64 + BitVec.ofNat 64 (16 * e)) X0) := fun X8 X0 =>
       frk_keep' hF (base_slot' (base_slot' hB1 hC.tO hlim hnx (by omega) (by omega)) hC.tO hlim hnx (by omega)
         (by omega)) htop (hn2 X8 X0) (rd2 X8 X0)
+    have hg := keep1_2 _ (tag_lt hC hF.2.2.2.2.2.2.2.1 htop)
+    have h1 := hC.tO.1.1
+    have hlay := env.layout
+    simp only [Layouts.Transcript.byteSize] at h1
     have bW : ∀ X8 X0 : Word, FW top regs
         ((m1.setMem (top + 18446744073709550496#64 + BitVec.ofNat 64 (16 * e) + 18446744073709551608#64) X8).setMem
           (top + 18446744073709550496#64 + BitVec.ofNat 64 (16 * e)) X0) := fun X8 X0 =>
-      fw_keep hFW htop (rd2 X8 X0)
+      fw_keep hFW htop (rd2 X8 X0) (by
+        rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+          MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+        exact hg)
   · apply hloop
     have hne : e + 1 ≠ min r.toNat 64 := fun h => hc (by
       rw [step16, show 16 * ((M.getMem (top + 18446744073709550408#64)).toNat - r.toNat + e) + 8 + 16 =
@@ -438,7 +478,7 @@ theorem p314B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 238, ret, top⟩ :: rest, R, M⟩)
     (hnext : ∀ R M, OInvB env ret top regs m (s + 1#64) R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩)
-    (hfin : ∀ R M, F326 env ret top regs m R M →
+    (hfin : ∀ R M, F326B env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, IXB env ret top regs m s r R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 314, ret, top⟩ :: rest, R, M⟩ := by
@@ -474,7 +514,7 @@ theorem p314B (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     show M.getMem _ = _
     exact h70
   · apply hfin
-    exact ⟨rfl, hB, hS, h1⟩
+    exact ⟨⟨rfl, hB, hS, h1⟩, hFW.2.2.2.2.1, hFW.2.2.2.2.2⟩
 
 set_option rv_sym.heap true in
 /-- **The loop over the claim's lanes** with no abort (`OpenT.middle`). -/
@@ -487,7 +527,7 @@ theorem middleB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     (hC : Ctx env top regs m) {s : Word}
     (hnext : ∀ R M, OInvB env ret top regs m (s + 1#64) R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩)
-    (hfin : ∀ R M, F326 env ret top regs m R M →
+    (hfin : ∀ R M, F326B env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, (∃ r, MInvB env ret top regs m s r R M ∧ r.toNat = k) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 238, ret, top⟩ :: rest, R, M⟩ := by
@@ -508,7 +548,7 @@ theorem outerB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
     (hstop : ∀ fr st r' m', False → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hal : top.toNat % 16 = 0) (hW : Windows env top m)
     (hC : Ctx env top regs m)
-    (hfin : ∀ R M, F326 env ret top regs m R M →
+    (hfin : ∀ R M, F326B env ret top regs m R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 326, ret, top⟩ :: rest, R, M⟩) :
     ∀ k R M, (∃ s, OInvB env ret top regs m s R M ∧ (regs .x16).toNat - s.toNat = k) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 210, ret, top⟩ :: rest, R, M⟩ := by
