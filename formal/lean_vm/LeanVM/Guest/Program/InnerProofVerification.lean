@@ -18,8 +18,6 @@ namespace LeanVM.Guest.Program
 
 open LeanVM.Parameters LeanVM.Core LeanVM.Dsl
 
-set_option linter.unusedVariables false
-
 @[expose] public section
 
 /-- The trees' claims `vals` batched by powers of the combiner `lam`, tree t at lam^t: returns the sum, by Horner from the top tree. -/
@@ -128,8 +126,24 @@ guest_fn gkrLayer (par odd : Nat) (layers rounds gkrPts xM xJ startG gBusMu tabs
   let evals ← B.stackBuf (4 * N_GKR_TREES)  -- the four children of each tree, in tree order
   let (tailSp, rate, tailCur) ← gkrChildren sp cur evals 4
   gkrProductCheck evals layerLam claim 4
-  -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles. `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS` in every configuration, so every layer grinds at GKR_Y_GRIND_BITS; the zkDSL guest dispatched here on the last layer to `gkr_y_grind`, which was never written in Lean.
-  let (tailSp, c0, tailCur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
+  -- y's grind: the last layer's coordinates are also zeta's, which the table sumcheck's zerocheck reads, so its numerator doubles. While `GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS`, as in every configuration, every layer grinds at GKR_Y_GRIND_BITS.
+  let (tailSp, c0, tailCur) ← if GKR_Y_GRIND_BITS = GKR_Y_LAST_GRIND_BITS then
+      fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
+    else do
+      -- Otherwise the last layer, the one whose start leaves two binary levels (g_bus_mu = x_layer g^2), grinds at GKR_Y_LAST_GRIND_BITS, as the zkDSL guest's `gkr_y_grind` did: the sponge into `ySp`, the cursor into `yCur`.
+      let ySp ← B.stackBuf KECCAK_STATE
+      let yCur ← B.stackBuf 1
+      vm_if gBusMu == xLayer * GEN ^ 2 then
+        let (nxt, _, cur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_LAST_GRIND_BITS
+        for j in [0:KECCAK_STATE] do
+          ySp[j] := nxt[j]
+        yCur[0] := cur
+      else
+        let (nxt, _, cur) ← fsGrindSqueeze tailSp rate ((4 * N_GKR_TREES + 3) % 4 + 1) tailCur (Shifted.of tabs) GKR_Y_GRIND_BITS
+        for j in [0:KECCAK_STATE] do
+          ySp[j] := nxt[j]
+        yCur[0] := cur
+      pure (ySp, ySp[0], Shifted.of yCur[0])
   let noRate ← B.stackBuf 8
   let (tailSp, c1) ← squeeze tailSp noRate 0
   nextrow[GEN ^ 0] := c0
@@ -412,20 +426,20 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
       groupKey[GEN ^ gi_k] := rankKeys[kappaG] * INV_GEN ^ b0
       groupSize[GEN ^ gi_k] := gSquares[kappaG] ^ (arrInt BLOCK_GROUP_START (gi_k + 1) - b0)
     let mut gOff : FW := 1
-    let mut prevKey : Word := default
+    let mut prevKey : Option Word := none
     for r in [first:stop] do
       let gi ← val groupOrder[GEN ^ r]
       assert log gi < N_BLOCK_GROUPS  -- a valid group...
       let side ← val (lit s)  -- ...of THIS side
       groupSideTab[gi] := side
       let key ← val groupKey[gi]
-      if r ≠ first then
-        assert log (prevKey / key * INV_GEN) < RANK_KEY_BOUND
+      if let some prev := prevKey then
+        assert log (prev / key * INV_GEN) < RANK_KEY_BOUND
       -- write-once: a repeat collides (g_off has grown since), so the side's ranks name as many distinct groups of the side as it has, omitting none
       let base ← val gOff
       groupBase[gi] := base
       gOff ← fold (gOff * groupSize[gi])
-      prevKey := key
+      prevKey := some key
     for gi_k in [first:stop] do
       let b0 := arrInt BLOCK_GROUP_START gi_k
       let step ← val gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b0) * kb[arrInt BLOCK_KAPPA_SRC b0]]
@@ -580,15 +594,11 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
   let mut bfs3 := sp[11]
   let mut bfs4 := sp[12]
   for x in [1:N_TUPLE_BITS] do
-    let outs ← callN openingTailRound [bfs0, bfs1, bfs2, bfs3, bfs4, cursor, bcClaim, tabs] 8
-    bfs0 := outs[0]!
-    bfs1 := outs[1]!
-    bfs2 := outs[2]!
-    bfs3 := outs[3]!
-    bfs4 := outs[4]!
-    cursor := Shifted.of outs[5]!
-    bcClaim := outs[6]!
-    bcPoint[GEN ^ x] := outs[7]!  -- the round's challenge
+    let (f0, f1, f2, f3, f4, next, nextClaim, r) ← openingTailRound.call bfs0 bfs1 bfs2 bfs3 bfs4 cursor bcClaim tabs
+    (bfs0, bfs1, bfs2, bfs3, bfs4) := (f0, f1, f2, f3, f4)
+    cursor := Shifted.of next
+    bcClaim := nextClaim
+    bcPoint[GEN ^ x] := r  -- the round's challenge
   -- It ends on fp_w's multilinear at bc_point times P(ζ_lo, bc_point), the value read next, which the deferred claim pins. fp_w folds a round at a time: round j's 2^(3 - j) values from offset N_TUPLE_SLOTS - 2^(4 - j).
   sp ← fsCap bfs0 bfs1 bfs2 bfs3 bfs4
   rate ← B.stackBuf 8
@@ -706,7 +716,7 @@ guest_fn verifyTables (fs0 fs1 fs2 fs3 fs4 : Word) (cursor : Shifted) (pi0 pi1 z
   -- peq[g^tau] = eq(zeta[..tau], chi[..tau]), as a prefix chain.
   let zcPeq ← B.heapBuf (SIZE_BITS + 1)
   -- chi[i]: the variable round n - 1 - i binds, written in the order chi is read
-  call eqPrefixChainRev [zcPeq, chi, zcRk, zeta1, gZcN]
+  eqPrefixChainRev.call zcPeq chi zcRk zeta1 gZcN
   -- Per table: every committed column's evaluation (pooled), its AIR constraint at its own reduced point chi[..tau_t], weighted into the batch's final claim.
   let mut airAcc : FW := 0
   -- The column evaluations stay where the stream holds them, N_COL_EVALS consecutive words that fs_next bound: the pool's slots from N_BUS_CLAIMS on are read there rather than copied.
@@ -1328,7 +1338,7 @@ guest_fn ringSwitchTarget (slices mapChallenges : Word) : Ex := do
 
 /-- One ring-switched claim's transparent weight at the opening point: sum_k c_k eq-run_k, the map's Frobenius coefficients `cTable` against `rs_eq_run`'s products over the slot point at `zVals` (`point1` = 1 + the opening point, `qkeccakvG` the q_keccak column's coordinate count in the exponent). Returns the weight. -/
 guest_fn ringSwitchWeight (zVals point1 cTable qkeccakvG : Word) : Ex := do
-  let prodFinal ← call1 rsEqRun [zVals, point1, qkeccakvG]
+  let prodFinal ← rsEqRun.call zVals point1 qkeccakvG
   let mut rsWeight : FW := 0
   for k in [0:BASE_FIELD_BITS] do
     rsWeight ← fold (rsWeight + cTable[GEN ^ k] * prodFinal[GEN ^ k])
@@ -1421,9 +1431,9 @@ Takes the exponent tables `gSquares`, the points `zeta` (GKR), `chi` (table sumc
 guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKeccakG kappaBase lamCl colOffsets
     zVals cTable point point1 innerTotal yrAtTail sumcheckTarget oodZ gmv : Word) : Unit := do
   let zetaEqChain ← B.heapBuf 35
-  call eqPrefixChain [zetaEqChain, 1, zeta, point1, gBusMu]
+  eqPrefixChain.call zetaEqChain 1 zeta point1 gBusMu
   let chiEqChain ← B.heapBuf 35
-  call eqPrefixChain [chiEqChain, 1, chi, point1, gZcN]
+  eqPrefixChain.call chiEqChain 1 chi point1 gZcN
   let slotPoint ← val (point * tauKeccakG)
   let slotPoint1 ← val (point1 * tauKeccakG)
   let piChain ← B.heapBuf 35
@@ -1480,18 +1490,18 @@ guest_fn checkOpeningTerminal (gSquares zeta chi rm gBusMu gZcN gLogMem tauKecca
   if arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL ≠ TABLE_KECCAK + 2 ∨ arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL ≠ QKECCAK_SLOT_LOG then
     assert qkeccakvG == Ex.v kb[arrInt COL_KAPPA_SRC QKECCAK_COMMITTED_COL] * GEN ^ (arrInt COL_KAPPA_ADJ QKECCAK_COMMITTED_COL)
   let outEqChain ← B.heapBuf 41
-  call eqPrefixChain [outEqChain, 1, zVals, point1, qkeccakvG]
+  eqPrefixChain.call outEqChain 1 zVals point1 qkeccakvG
   let rsWeight ← ringSwitchWeight.call (zVals * GEN ^ QKECCAK_VARS_CAP) point1 cTable qkeccakvG
   innerSum ← val (innerSum + (rsWeight + lamOut * outEqChain[GEN ^ qkeccakvG.exp * qkeccakvG.base]) * selectors[QKECCAK_COMMITTED_COL])
   -- The OOD sample's claim, after the output word's: eq(z, .) over the stack's m variables.
   let oodChain ← B.heapBuf 31
-  call eqPrefixChain [oodChain, lamOut * lamCl, oodZ, point1, gmv]
+  eqPrefixChain.call oodChain (lamOut * lamCl) oodZ point1 gmv
   assert (innerSum + oodChain[gmv]) * yrAtTail == sumcheckTarget
 
 /-- The bus's grind at a push depth of BUS_MIN_MU + d: checks the grind nonce's proof of work `word` against the tables `tabs`, and returns zero (a dispatch needs a target). -/
-guest_fn busGrindCheck (d : Nat) (word tabs : Word) : Ret := do
+guest_fn busGrindCheck (d : Nat) (word tabs : Word) : Ex := do
   grindCheck word (Shifted.of tabs) (arrInt BUS_GRIND_BITS (BUS_MIN_MU + d))
-  return .c 0
+  return 0
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 10000000 in
@@ -1528,10 +1538,10 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
     rate ← B.stackBuf 8
   let (logInvRate, cur) ← fsNext rate ((N_TABLES + 1) % 4) cursor
   cursor := cur
-  let rateSel ← val (call1 gPowerOfWord [logInvRate] / GEN)
+  let rateSel ← val (gPowerOfWord.call logInvRate / GEN)
   assert log rateSel < LIG_N_RATES
   let dimsG ← B.heapBuf 7  -- [g^log_mem, g^tau_0 .. g^tau_{N_TABLES-1}]
-  let gLogMem ← call1 gPowerOfWord [logMemWord]
+  let gLogMem ← gPowerOfWord.call logMemWord
   assert log gLogMem < 31  -- native log_mem <= MAX_LOG_MEM
   assert log (gLogMem / GEN ^ MIN_LOG_MEM) < COUNT_BITS  -- native MIN_LOG_MEM <= log_mem
   dimsG[GEN ^ 0] := gLogMem
@@ -1549,7 +1559,7 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
   let mut pushTotal : FW := 1
   for b in [arrInt SIDE_BLOCK_START PUSH_SIDE:arrInt SIDE_BLOCK_START (PUSH_SIDE + 1)] do
     pushTotal ← fold (pushTotal * gSquares[GEN ^ (arrInt BLOCK_KAPPA_ADJ b) * kb[arrInt BLOCK_KAPPA_SRC b]])  -- g^(sum of 2^kappa)
-  let gBusMu ← call1 (log2CeilInTheExponent 0 SIZE_BITS) [pushTotal, gSquares]
+  let gBusMu ← log2CeilInTheExponent.call 0 SIZE_BITS pushTotal gSquares
   let zeta ← B.heapBuf SIZE_BITS  -- the ONE shared GKR point: its first mu coords, mu <= SIZE_BITS
   -- ---- commitment root (2 words), kept for the opening phase ---- The announcement's N_TABLES + 2 words, then the root's two, wait as one run.
   if (N_TABLES + 2) % 4 = 0 then
@@ -1564,7 +1574,7 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
   cursor := cur
   -- ---- the committed size: placement, then g^m, m = max(log2_ceil(sum_cols 2^kappa), PCS_MIN_MU) ---- g_total is g^(sum 2^kappa) from the certified placement walk.
   let (gTotal, colOffsets) ← certifyPlacement.call kappaBase gSquares
-  let gmv ← call1 (log2CeilInTheExponent PCS_MIN_MU SIZE_BITS) [gTotal, gSquares]  -- g^m
+  let gmv ← log2CeilInTheExponent.call PCS_MIN_MU SIZE_BITS gTotal gSquares  -- g^m
   let sizeSel ← val (gmv * LIG_MIN_SHIFT_INV)  -- g^(m - MIN)
   assert log sizeSel < LIG_N_LOG_SIZES
   -- ---- the level-0 OOD sample (verifier read_ood) ---- A grind, then z of the stack's m variables, the first drawn by the grind's permutation, then the stack's value at z.
@@ -1576,17 +1586,15 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
   vm_dispatch log sizeSel into oodFs = [_, _, _, _, _] with
     arm < 11 => squeezePointFrom (LIG_MIN_LOG_SIZE + arm) (sp[8], sp[9], sp[10], sp[11], sp[12], zFirst, oodZ)
   let oodValue ← B.heapBuf 1
-  -- The bus's grind nonce joins the value: its permutation draws the first weight. `message` is the first weight, the nonce's proof-of-work word, the capacity (cells 2 .. 6) and the cursor.
-  let message ← callN (openingMessage 1 1) [oodFs[0], oodFs[1], oodFs[2], oodFs[3], oodFs[4], cursor, oodValue] 8
-  let word0 := message[0]!
-  let powWord := message[1]!
-  cursor := Shifted.of message[7]!
+  -- The bus's grind nonce joins the value: its permutation draws the first weight, `word0`; then the nonce's proof-of-work word, the capacity and the cursor.
+  let (word0, powWord, mfs0, mfs1, mfs2, mfs3, mfs4, next) ← openingMessage.call 1 1 oodFs[0] oodFs[1] oodFs[2] oodFs[3] oodFs[4] cursor oodValue
+  cursor := Shifted.of next
   -- ---- bus challenges ---- They fail with probability at most 2^mu / |E| (verifier::bus), so a grind of BUS_GRIND_BITS[mu] comes first, mu the push side's depth: at least BUS_MIN_MU, its least over executions of this bytecode. A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc sec:gp).
   let busGrind ← val (gBusMu * INV_GEN ^ BUS_MIN_MU)
   assert log busGrind < BUS_GRIND_ARMS
   vm_dispatch log busGrind into [_] with  -- a match needs a target
     arm < BUS_GRIND_ARMS => busGrindCheck arm (powWord, tabs)
-  sp ← fsCap message[2]! message[3]! message[4]! message[5]! message[6]!
+  sp ← fsCap mfs0 mfs1 mfs2 mfs3 mfs4
   let noRate ← B.stackBuf 8
   let fpW ← B.heapBuf N_TUPLE_SLOTS
   fpW[GEN ^ 0] := word0
@@ -1597,23 +1605,18 @@ guest_fn verifySub (pi0 pi1 seed0 seed1 gSquares deferOut : Word) : Unit := do
   let (spNext, beta) ← squeeze sp noRate 0
   sp := spNext
   -- ---- ONE GKR grand product: every tree batched ----
-  let gkr ← callN verifyBusGkr [sp[8], sp[9], sp[10], sp[11], sp[12], cursor, gBusMu, zeta, tabs, stream] 7
-  cursor := Shifted.of gkr[5]!
-  let gkrLeaves := gkr[6]!
+  let (gfs0, gfs1, gfs2, gfs3, gfs4, next, gkrLeaves) ← verifyBusGkr.call sp[8] sp[9] sp[10] sp[11] sp[12] cursor gBusMu zeta tabs stream
+  cursor := Shifted.of next
   -- ---- the bus leaves, the table sumcheck, and the public-input claim ----
   let chi ← B.heapBuf SIZE_BITS  -- chi[i] = the challenge that bound variable i
   let bcPoint ← B.heapBuf N_TUPLE_BITS
-  let tables ← callN verifyTables [gkr[0]!, gkr[1]!, gkr[2]!, gkr[3]!, gkr[4]!, cursor, pi0, pi1, zeta, gBusMu, dimsG, tableRows, gSquares, fpW, beta, claimPool, chi, gkrLeaves, tabs, bcPoint, stream] 10
-  cursor := Shifted.of tables[5]!
-  let gZcN := tables[6]!
-  let bcValue := tables[7]!
-  let rm := tables[8]!
-  let colEvalWords := tables[9]!
+  let (tfs0, tfs1, tfs2, tfs3, tfs4, next, gZcN, bcValue, rm, colEvalWords) ← verifyTables.call gfs0 gfs1 gfs2 gfs3 gfs4 cursor pi0 pi1 zeta gBusMu dimsG tableRows gSquares fpW beta claimPool chi gkrLeaves tabs bcPoint stream
+  cursor := Shifted.of next
   -- ---- KECCAK validity, by GKR over the rounds ----
   let tauKeccakG ← val dimsG[GEN ^ 6]  -- the KECCAK table's certified tau
   let zVals ← B.heapBuf 78
   let slices ← B.heapBuf BASE_FIELD_BITS
-  let (fs0, fs1, fs2, fs3, fs4, cursorW, keccakWord) ← verifyKeccak.call tables[0]! tables[1]! tables[2]! tables[3]! tables[4]! cursor tauKeccakG chi (colEvalWords * GEN ^ 101) zVals slices tabs stream
+  let (fs0, fs1, fs2, fs3, fs4, cursorW, keccakWord) ← verifyKeccak.call tfs0 tfs1 tfs2 tfs3 tfs4 cursor tauKeccakG chi (colEvalWords * GEN ^ 101) zVals slices tabs stream
   cursor := Shifted.of cursorW
   sp ← fsCap fs0 fs1 fs2 fs3 fs4
   -- ---- stacked mixed opening: ring-switch front + claim combination ---- The input opening's slices were read and bound above; this block only binds them to the commitment. Phi(v) = sum_p f_p Psi(v)^(2^(8p)), Psi(v) = sum_b g_b v^(2^b):
