@@ -21,7 +21,9 @@ sends the table of the half `F` and of `X F` against the weight (`mulXA`, `round
 the lanes to `G + α F + β X F`, one coefficient longer, and the weight by the same `α`. A level's
 word is the additive NTT of the folded lane's low part (`levelWordFast`), its query table the
 queries' tensor products `∏_c (1, Ŵ_c(x_q))` summed (`queryTableA`). The prover's messages do not
-depend on the running claim, which it does not track.
+depend on the running claim, which it does not track. `openingByWeights` is the same opening on
+stack claims given by their weights (`weightTableA`), the scheme's honest opener in its
+completeness (`Snark/Statement/Pcs.lean`).
 -/
 
 @[expose] public section
@@ -317,6 +319,23 @@ def openingFast (μ R : ℕ) (stack : Array K) (claims : List ClaimDesc) : Scrip
   match Whir.ladder μ R with
   | none => return ()
   | some config => levelsA μ config (stackTableA μ stack) (basisTableA μ scales claims)
+
+/-- The weight table of stack claims given by their weights, `Σ_k s_k·w_k` at the rotated cube
+point: entry `i` the batched weight at the cube point of the stack position
+`⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`, each weight evaluated (as `basisTableA` does for a claim of no
+other shape). -/
+def weightTableA (μ : ℕ) (scales : List E) (claims : List StackClaim) : Array E :=
+  ((List.range (2 ^ μ)).map fun i ↦
+    dot scales (claims.map fun c ↦ c.1 ((cubePoint μ i).drop 6 ++ (cubePoint μ i).take 6))).toArray
+
+/-- **The honest prover of the stacked opening on stack claims** given by their weights: as
+`openingFast`, the weight table `weightTableA`. -/
+def openingByWeights (μ R : ℕ) (stack : Array K) (claims : List StackClaim) : Script Unit := do
+  let c ← Script.sampleE
+  let scales := powers c claims.length
+  match Whir.ladder μ R with
+  | none => return ()
+  | some config => levelsA μ config (stackTableA μ stack) (weightTableA μ scales claims)
 
 end LeanVM.Prover
 

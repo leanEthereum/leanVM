@@ -2,13 +2,14 @@
   Snark.Statement.Pcs
 
   The stacked polynomial commitment scheme leanVM's verifier opens: the committed stack, its
-  claims, the stacks a commitment binds, and the opening's round-by-round soundness by list
-  decoding.
+  claims, the stacks a commitment binds, the opening's completeness, and its round-by-round
+  soundness by list decoding.
 -/
 
 module
 
 public import Snark.Statement.RoundByRound
+public import Snark.Statement.Prover.Whir
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Data.Set.Card
@@ -63,6 +64,24 @@ bound `listMax μ R` and an extractor reading the opening's transcript such that
 
 The extractor sees the history `h₀` before the opening and the opening's own transcript `l`, the
 local history the specification walks (the contract is stated for each start history `h₀`).
+
+## Completeness
+
+`StackedOpeningComplete`: for admissible sizes, a stack `q` and at most `maxStackedClaims` claims
+with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
+(`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
+`Snark/Statement/Prover/Whir.lean`) makes `commitStack μ R` followed by
+`verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
+`Snark/Statement/RoundByRound.lean`) for every choice of the challenges.
+
+## Knowledge soundness as a game
+
+The round-by-round contract is what the PIOP's proof composes. Its consequence for the scheme
+alone, a knowledge-soundness game in which an adversary outputs sizes, evaluation claims and a
+proof of the compiled `commitStack >>= verifyStackedOpening`, and an extractor reading the oracles'
+answers and the proof returns a stack, is stated and proved proof-side, in the two-oracle
+random-oracle model the end-to-end proof passes through (`Snark/Pcs/Game/Statement.lean`,
+`Snark/Pcs/Game/Sound.lean`); no random-permutation form of it is stated.
 -/
 
 @[expose] public section
@@ -291,6 +310,27 @@ structure StackedOpeningSoundWith (thr listMax : ℕ → ℕ → ℕ) (ext : Ope
 `StackedOpeningSoundWith`. -/
 def StackedOpeningSound : Prop :=
   ∃ (thr listMax : ℕ → ℕ → ℕ) (ext : OpeningExtractor), StackedOpeningSoundWith thr listMax ext
+
+/-! ## Completeness -/
+
+open LeanVM.Prover (Script stackWordFast openingByWeights)
+
+/-- **The honest prover of the scheme** on the stack `q`: commit the stack's level-0 word
+(`stackWordFast`, the statement prover's), then open the claims (`openingByWeights`). -/
+def honestStackedProver (μ R : ℕ) (q : Column μ) (claims : List StackClaim) : Script Unit := do
+  Script.commitS (stackWordFast μ R q.values.toArray)
+  openingByWeights μ R q.values.toArray claims
+
+/-- **The stacked opening is complete**: for admissible sizes `μ R`, a stack `q` and at most
+`maxStackedClaims` claims with multilinear weights that all hold of `q`, the honest prover makes
+the commitment (`commitStack μ R`) followed by the opening (`verifyStackedOpening μ R claims`)
+accept in the interactive run, every committed word well shaped, whatever the challenges. -/
+def StackedOpeningComplete : Prop :=
+  ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ (q : Column μ) (claims : List StackClaim),
+    claims.length ≤ maxStackedClaims → (∀ c ∈ claims, StackClaim.Holds μ c q) →
+    (∀ c ∈ claims, IsMultilinearFn μ c.1) → ∀ chal : List Ev → E,
+    (commitStack μ R >>= fun _ ↦ verifyStackedOpening μ R claims).interact chal
+      (honestStackedProver μ R q claims) [] = some ()
 
 end LeanVM.Protocol.Pcs
 

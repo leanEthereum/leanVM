@@ -36,6 +36,8 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
 * `runFrom_of_follows`: if `H` follows `P` from the commitments of a history `h`, every strategy
   that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
   every challenge function, and commits well-shaped words on the way.
+* `interact_of_follows`: if `H` follows `P` from the commitments of `h`, the interactive run
+  `P.interact chal H h` (`Snark/Statement/RoundByRound.lean`) returns, for every `chal`.
 
 Nothing here is specific to WHIR: the module is generic over verifier programs and is a candidate
 for `LeanVM.Protocol.Compile`, next to `Strategy`, for the honest provers of the other phases.
@@ -409,6 +411,61 @@ theorem runFrom_of_follows' {α β : Type} {R : Commits → α → β → Prop} 
     (∃ b, S.runFrom chal P h₀ = some b ∧ ∃ cs a, R cs a b) ∧ S.ShapedFrom chal P h₀ := by
   have := runFrom_of_follows S chal H h₀ hS H P [] rfl (by simpa using hf)
   simpa using this
+
+/-- **A followed program accepts in the interactive run**: if `H` follows `P` from the
+commitments of the history `h`, the interactive run of `P` against `H` after `h` returns, for
+every challenge function. -/
+theorem interact_of_follows {α β : Type} {R : Commits → α → β → Prop} (chal : List Ev → E) :
+    ∀ (H : Script α) (P : VerifierProgram β) (h : List Ev), Follows R H P (commits h) →
+      ∃ b, P.interact chal H h = some b := by
+  intro H
+  induction H with
+  | ret a =>
+    intro P h hf
+    cases P <;> simp only [Follows] at hf
+    simp [VerifierProgram.interact]
+  | send x k ih =>
+    intro P h hf
+    cases P with
+    | read k' =>
+      simp only [Follows] at hf
+      simp only [VerifierProgram.interact]
+      exact ih (k' x) _ (by simpa [commits_append, commits] using hf)
+    | _ => simp [Follows] at hf
+  | sample k ih =>
+    intro P h hf
+    cases P with
+    | sample k' =>
+      simp only [Follows] at hf
+      simp only [VerifierProgram.interact]
+      exact ih (chal h) (k' (chal h)) _ (by simpa [commits_append, commits] using hf (chal h))
+    | _ => simp [Follows] at hf
+  | grind o k ih =>
+    intro P h hf
+    cases P with
+    | grind b k' =>
+      simp only [Follows] at hf
+      simp only [VerifierProgram.interact]
+      exact ih k' _ (by simpa [commits_append, commits] using hf)
+    | _ => simp [Follows] at hf
+  | commit W k ih =>
+    intro P h hf
+    cases P with
+    | commit ht w k' =>
+      simp only [Follows] at hf
+      simp only [VerifierProgram.interact, hf.1, ↓reduceIte]
+      exact ih k' _ (by simpa [commits_append, commits] using hf.2)
+    | _ => simp [Follows] at hf
+  | query k ih =>
+    intro P h hf
+    cases P with
+    | query i ps k' =>
+      simp only [Follows] at hf
+      obtain ⟨rows, hrows, hf⟩ := hf
+      have ha : answer h i ps = some rows := hrows
+      simp only [VerifierProgram.interact, ha]
+      exact ih rows (k' rows) _ (by simpa [commits_append, commits] using hf)
+    | _ => simp [Follows] at hf
 
 end
 end LeanVM.Protocol.Whir.Complete

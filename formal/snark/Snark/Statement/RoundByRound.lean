@@ -28,6 +28,9 @@ round-by-round soundness contract on it.
   program expects; `VerifierProgram.Reach p h₀ l`: `l` is a local run of `p` started after the
   history `h₀`, every opening answered from the words committed so far and every committed word
   well shaped (`WellShaped`).
+* `VerifierProgram.interact chal p S h`: the interactive run of `p` against a prover's script `S`
+  (`Snark/Statement/Prover/Script.lean`) after the history `h`, the challenge drawn after a history
+  `h'` being `chal h'`; completeness statements quantify over every `chal`.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
   It carries a doom predicate `D h₀ l` on the local history ("the prover has lost") and an
   escape potential `V h₀ l ≤ 1`, an upper bound on the probability, over the challenges still to
@@ -130,6 +133,28 @@ inductive Reach (p : VerifierProgram α) (h₀ : List Ev) : List Ev → Prop whe
       WellShaped w word → Reach p h₀ (l ++ [Ev.commit ht w word])
   | query {l i ps k rows} : Reach p h₀ l → p.after l = some (query i ps k) →
       answer (h₀ ++ l) i ps = some rows → Reach p h₀ (l ++ [Ev.query rows])
+
+open Classical in
+/-- **The interactive run** of `p` against the prover's script `S` after the history `h`, the
+verifier's challenge after a history `h'` being `chal h'`: a `read` meets a `send`, a `sample` a
+`sample` (both receive `chal`), a proof of work a proof of work, a commitment a well-shaped
+commitment, an opening the rows `answer` reads from the history. The program's result, or `none`
+where the moves differ, a committed word is not well shaped, an opening reads no commitment, or
+`p` fails. -/
+noncomputable def interact {β : Type} (chal : List Ev → E) :
+    VerifierProgram α → LeanVM.Prover.Script β → List Ev → Option α
+  | ret a, _, _ => some a
+  | read k, .send x S, h => interact chal (k x) S (h ++ [Ev.read x])
+  | sample k, .sample S, h =>
+    interact chal (k (chal h)) (S (chal h)) (h ++ [Ev.sample (chal h)])
+  | grind b k, .grind _ S, h => interact chal k S (h ++ [Ev.grind b])
+  | commit ht w k, .commit word S, h =>
+    if WellShaped w word then interact chal k S (h ++ [Ev.commit ht w word]) else none
+  | query i ps k, .query S, h =>
+    match answer h i ps with
+    | some rows => interact chal (k rows) (S rows) (h ++ [Ev.query rows])
+    | none => none
+  | _, _, _ => none
 
 end VerifierProgram
 
