@@ -66,6 +66,7 @@ public import X86.Pilot.MulUnreduced
 public import X86.Pilot.XmssTh
 public import X86.Pilot.WotsMessageDigest
 public import X86.Pilot.F128Inv
+public import X86.Pilot.DaDigest
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -561,6 +562,27 @@ theorem f128Inv [Host] (h : Host.prog = X86.Code.prog) :
   have hip := X86.Code.F.Inv.placed h
   rw [← Nat.add_zero X86.Code.F.Inv.offset, ← hip.label X86.Code.F.Inv.entry_at] at hi
   exact F128Inv.spec (X86.Code.F.Inv_2.placed h) hi
+
+/-- `verifier::da::digest`, LeanDA's root digest: its contract at its address in the program, `keccak_hash`'s,
+`Sponge::new`'s, `memcpy`'s, `Sponge::absorb`'s, `Sponge::duplex`'s and `Sponge::sample`'s contracts discharged. -/
+theorem daDigest [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Da_digest.offset) DaDigest.Pre DaDigest.Post := by
+  have hkh := keccakHash h
+  have hkp := X86.Code.F.Hash_keccak_hash.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_keccak_hash.offset, ← hkp.label X86.Code.F.Hash_keccak_hash.entry_at] at hkh
+  have hnw := spongeNew h
+  have hnp := X86.Code.F.New_5.placed h
+  rw [← Nat.add_zero X86.Code.F.New_5.offset, ← hnp.label X86.Code.F.New_5.entry_at] at hnw
+  have hab := spongeAbsorb h
+  have hap := X86.Code.F.Absorb_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
+  have hdx := duplex h
+  have hdp := X86.Code.F.Duplex.placed h
+  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  have hsm := spongeSample h
+  have hsp := X86.Code.F.Sample_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hsm
+  exact DaDigest.spec (X86.Code.F.Da_digest.placed h) hkh hnw (memcpy h) hab hdx hsm
 
 end
 
