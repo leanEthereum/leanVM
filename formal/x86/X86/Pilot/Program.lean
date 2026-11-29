@@ -91,6 +91,7 @@ public import X86.Pilot.Realloc
 public import X86.Pilot.DropVec2
 public import X86.Pilot.DropFields
 public import X86.Pilot.InduceBasisSpec
+public import X86.Pilot.PairSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -747,6 +748,16 @@ theorem induceBasisTask [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
       (mulBaseUnreducedS h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `stable_keccak_gkr::table::Summand::pair`: its contract at its address in the program, `kernels::along`'s,
+`F128x8::mul_unreduced`'s, `Acc8::reduce`'s and `memcpy`'s contracts discharged. -/
+theorem summandPair [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Pair.offset) (fun m => PairModel.Pre m ∧ PairSteps.Apt m) PairModel.Post :=
+  PairSpec.spec (X86.Code.F.Pair.placed h)
+    (Spec.at_entry (X86.Code.F.Kernels_along.placed h) X86.Code.F.Kernels_along.entry_at (along h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+    (memcpy h)
 
 end
 
