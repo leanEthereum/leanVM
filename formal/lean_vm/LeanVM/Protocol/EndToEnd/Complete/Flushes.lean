@@ -72,7 +72,7 @@ theorem termsEval_exprTerms {n : ℕ} (row : Fin n → K) (e : Expression K) :
     simp only [exprTerms, termsEval_append, ha, hb, Expression.toCMvPolynomial,
       CMvPolynomial.eval_add]
   | mul a b ha hb =>
-    simp only [exprTerms, termsEval_termsMul, ha, hb, Expression.toCMvPolynomial,
+    simp only [exprTerms, termsMulK_eq, termsEval_termsMul, ha, hb, Expression.toCMvPolynomial,
       CMvPolynomial.eval_mul]
 
 /-- Slot `k` of an interaction's flush polynomials, evaluated on a row, is the value of its

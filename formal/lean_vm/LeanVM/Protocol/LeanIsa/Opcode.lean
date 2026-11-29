@@ -65,7 +65,7 @@ def exprTerms : Expression K → Terms K
   | .var v => [([v.index], 1)]
   | .const c => [([], c)]
   | .add a b => exprTerms a ++ exprTerms b
-  | .mul a b => termsMul (exprTerms a) (exprTerms b)
+  | .mul a b => termsMulK (exprTerms a) (exprTerms b)
 
 /-- Slot `k` of an interaction's flush, as terms: the separator, then the message. -/
 def coordTerms (i : AbstractInteraction K) (k : ℕ) : Terms K :=
