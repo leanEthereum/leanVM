@@ -162,7 +162,7 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       | ret _ =>
         simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         have := List.all_eq_true.mp h.2 _ hm
-        simp at this
+        simp [CoreMode.notDsp] at this
       | match_ _ _ | ite _ _ _ =>
         simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         rw [walk] at hw

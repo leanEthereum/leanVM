@@ -825,7 +825,7 @@ def long_loop(k, j, hp, frame_mod, gl):
         a, b = lb[i], lb[i + 1]
         bw, mlw = f'Fn.«{k}».bw{i}', lst(f'({x}, {y})' for x, y in ml_w[i])
         text = (f'theorem {bw} : ({sel(a, b)} && CoreMode.cellsWinL Fn.«{k}».idx cfun {sl(a, b)} '
-                f'{mlw}) = true := by\n{hc}  rw [CoreMode.selGo_cell hc, CoreMode.cellsWinL_cell hc]\n  decide +kernel\n'
+                f'{mlw}) = true := by\n{hc}  rw [CoreMode.selGo_cell hc, CoreMode.selGoK_eq_F, CoreMode.cellsWinL_cell hc]\n  decide +kernel\n'
                 f'theorem Fn.«{k}».selw{i} : {sel(a, b)} = true := (CoreMode.bodyWin_spec {bw}).1\n'
                 f'theorem Fn.«{k}».lw{i} : CoreMode.winL cfun {sl(a, b)} {mlw} = true :=\n'
                 f'  (CoreMode.bodyWin_spec {bw}).2.1\n'
@@ -833,7 +833,7 @@ def long_loop(k, j, hp, frame_mod, gl):
                 f'  (CoreMode.bodyWin_spec {bw}).2.2\n')
         if i == m - 1:
             text += (f'theorem Fn.«{k}».selw{m} : {sel(n - 2, n - 1)} = true := by\n{hc}'
-                     f'  rw [CoreMode.selGo_cell hc]\n  decide +kernel\n'
+                     f'  rw [CoreMode.selGo_cell hc, CoreMode.selGoK_eq_F]\n  decide +kernel\n'
                      f'theorem Fn.«{k}».rw{m} : CoreMode.cellsB Fn.«{k}».idx {sl(n - 2, n)} = true := by\n{hc}'
                      '  rw [CoreMode.cellsB_cell hc]\n  decide +kernel\n')
         what = (f'Window {i} of `{k}`\'s body: statements {a} to {b - 1}, its selectors, loop checks and cells' +
@@ -1225,7 +1225,7 @@ def main(check=False):
                        'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
-                              f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by decide +kernel), Bool.true_or]',
+                              f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',
                        'rest': f'CoreMode.honRest_of_L {lanes} (by decide +kernel)'}
                 for nm, st, doc in parts:
                     hons.append(f'theorem hon{i}_{nm} : {st} = true := {prf.get(nm, "by decide +kernel")}\n')

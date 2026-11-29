@@ -53,7 +53,7 @@ theorem noRetList_append : ∀ (a b : List Stmt),
 theorem noMatch_mem {l : List Stmt} (h : noMatch l = true) {x : V} {arms : List (List Stmt)}
     (hm : Stmt.match_ x arms ∈ l) : False := by
   have := List.all_eq_true.mp h _ hm
-  simp at this
+  simp [notMatch] at this
 
 theorem mem_seenF {a : Atom} : ∀ {seen : List Atom} {l : List Stmt}, a ∈ seenF seen l → a ∈ seen ∨ Stmt.atom a ∈ l
   | _, [], h => Or.inl h

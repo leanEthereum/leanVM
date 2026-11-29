@@ -77,17 +77,21 @@ noncomputable def faCellB (j : ℕ) : Stmt → Bool
 /-- Where frame run cells are guaranteed (`faNeed`), the frame runs' first values at their cells (`HonB.fa`). -/
 noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool := !faNeed Cf || stmtsAll (faCellB j) Cf.fn.body
 
+/-- Not a `match`. -/
+def notMatch : Stmt → Bool
+  | .match_ .. => false
+  | _ => true
+
+/-- Not a `dispatch`. -/
+def notDsp : Stmt → Bool
+  | .dispatch .. => false
+  | _ => true
+
 /-- No `match` among the statements. -/
-def noMatch (l : List Stmt) : Bool :=
-  l.all fun s ↦ match s with
-    | .match_ .. => false
-    | _ => true
+def noMatch (l : List Stmt) : Bool := l.all notMatch
 
 /-- No `dispatch` among the statements. -/
-def noDsp (l : List Stmt) : Bool :=
-  l.all fun s ↦ match s with
-    | .dispatch .. => false
-    | _ => true
+def noDsp (l : List Stmt) : Bool := l.all notDsp
 
 /-- Statement `s` is the atom `b`. -/
 def isAtom (b : Atom) : Stmt → Bool
@@ -135,6 +139,47 @@ def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List A
   | seen, .callIf .. :: ss => selGoK ok ps B up seen ss
   | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
       selGoK ok ps B up seen ss
+
+/-- **`selBrK` for the kernel**: the nested statements walked by the recursor (`stmtsAll`, `armsAll`), not listed by
+`Bridge.stmtsOf` (`selBrK_eq_F`). -/
+noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selBrF ok B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      armsAll notMatch arms && onceAfter B ss && selBrF ok B up seen ss
+  | seen, .ite _ z n :: ss => stmtsAll notMatch z && stmtsAll notMatch n && selBrF ok B up seen ss
+  | seen, .ret _ :: ss => selBrF ok B up seen ss
+  | seen, .call .. :: ss => selBrF ok B up seen ss
+  | seen, .callIf .. :: ss => selBrF ok B up seen ss
+  | seen, .dispatch .. :: ss => selBrF ok B up seen ss
+
+/-- **`selGoK` for the kernel** (`selGoK_eq_F`). -/
+noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    List Atom → List Stmt → Bool
+  | _, [] => true
+  | seen, .atom a :: ss => selGoF ok ps B up (up a seen) ss
+  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      armsAll notMatch arms && selGoF ok ps B up seen ss
+  | seen, .ite _ z n :: ss => selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss
+  | _, .ret _ :: ss => stmtsAll notMatch ss && stmtsAll notDsp ss
+  | seen, .call .. :: ss => selGoF ok ps B up seen ss
+  | seen, .callIf .. :: ss => selGoF ok ps B up seen ss
+  | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+      selGoF ok ps B up seen ss
+
+theorem selBrK_eq_F (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    ∀ (seen : List Atom) (l : List Stmt), selBrK ok B up seen l = selBrF ok B up seen l
+  | _, [] => rfl
+  | seen, s :: ss => by
+    cases s <;> simp only [selBrK, selBrF, armsAll_eq, stmtsAll_eq, noMatch, selBrK_eq_F ok B up _ ss]
+
+theorem selGoK_eq_F (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
+    ∀ (seen : List Atom) (l : List Stmt), selGoK ok ps B up seen l = selGoF ok ps B up seen l
+  | _, [] => rfl
+  | seen, s :: ss => by
+    cases s <;> simp only [selGoK, selGoF, armsAll_eq, stmtsAll_eq, noMatch, noDsp, selBrK_eq_F,
+      selGoK_eq_F ok ps B up _ ss]
 
 /-- `selBrK` remembering every top-level atom. -/
 noncomputable abbrev selBr (j : ℕ) (B : List Stmt) : List Atom → List Stmt → Bool := selBrK (cellB j) B List.cons
