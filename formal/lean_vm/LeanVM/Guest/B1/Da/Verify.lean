@@ -19,6 +19,7 @@ import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
+import LeanVM.Guest.Value.KeccakConst
 
 /-!
 # `da_verify`, sound
@@ -38,7 +39,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Core.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main LeanVM.Guest.Value.Keccak
 
 @[expose] public section
 
