@@ -23,7 +23,9 @@ The back end places the guest (`placeProgram guestTraced`) and `lake exe guest-t
 numbers by compiled function index `j` (`Deployed.Data`). From them:
 
 * `fs f`: function `f`'s frame size, at least the header; `main`'s holds the jump table after its
-  own cells (`mainFrame`). `fsN j` is `fs` by index.
+  own cells (`mainFrame`); at the tail key of a function (a skipped call's phantom), the words the
+  back end's skipped call reserves (`tailN`: header, arguments, a loop helper's own pointer).
+  `fsN j` is `fs` by index.
 * `pathMax f op`: the most instructions of opcode `op` one path through `f`'s placed code runs
   (`pmaxOf`), `main_loop2`'s separately counted arms (`Data.arms`) excluded. `cnt T op` counts, per
   instance of `T` that runs, its path's count (`pathCount`: `pathMax` and the counted arms its
@@ -56,12 +58,26 @@ theorem frameSizes_length : Data.frameSizes.length = fn_count% := by decide +ker
 /-- `main`'s frame: its cells and the jump table after them. -/
 def mainFrame : ℕ := Data.mainCells + Data.jtSlots
 
-/-- **The frame sizes**: the back end's, `main`'s holding the jump table, at least the header. -/
+/-- **The words a skipped call of compiled function `j` reserves**: the back end's
+(`Compiler.World.tailB`, `emitCall`'s `allocLoopFrames` tail), its header, its arguments and a
+loop helper's own pointer. -/
+noncomputable def tailN (j : ℕ) : ℕ := 2 + (coreOf j).params.length + 1
+
+/-- **A phantom's frame** at a name: at the tail key of a function (`Memory.tailKey`), the words
+its skipped call reserves (`tailN`); `2` at any other name. -/
+noncomputable def tailFs (f : String) : ℕ :=
+  match coreProgram.findIdx? (fun g => tailKey g.name == f) with
+  | some i => tailN (i + 1)
+  | none => 2
+
+/-- **The frame sizes**: the back end's, `main`'s holding the jump table, at least the header; at
+the tail key of a function, the words its skipped call reserves, as the back end's
+(`Compiler.World.fsB`). -/
 noncomputable def fs (f : String) : ℕ :=
   match coreProgram.indexOf? f with
   | some 0 => mainFrame
   | some i => max 2 (fsAt (i + 1))
-  | none => 2
+  | none => tailFs f
 
 /-- The frame size of compiled function `j`, `fs` by index. -/
 def fsN (j : ℕ) : ℕ := bif Nat.beq j 1 then mainFrame else max 2 (fsAt j)
@@ -289,12 +305,16 @@ theorem fn_of_idx {f : String} {j : ℕ} (h : idxOf f = some j) :
     | zero => rfl
     | succ i => simp
 
+theorem two_le_tailFs (f : String) : 2 ≤ tailFs f := by
+  unfold tailFs tailN
+  split <;> omega
+
 theorem two_le_fs (f : String) : 2 ≤ fs f := by
   unfold fs
   split
   · decide
   · omega
-  · exact le_rfl
+  · exact two_le_tailFs f
 
 /-- Every function's name is shorter than a tail key, in bytes (the kernel reads a string's bytes
 fast, its characters slowly). -/
@@ -318,15 +338,59 @@ theorem indexOf_tailKey (f : String) : coreProgram.indexOf? (tailKey f) = none :
   rw [h, tailKey_size] at hs
   omega
 
-/-- A skipped call's phantom frame (`fs (tailKey f)`) is the header: no function is named a tail key. -/
-theorem fs_tailKey (f : String) : fs (tailKey f) = 2 := by
-  unfold fs
-  rw [indexOf_tailKey]
+theorem tailKey_inj {a b : String} : tailKey a = tailKey b ↔ a = b := by
+  unfold tailKey; exact String.append_right_inj _
+
+theorem tailKey_pred (f : String) :
+    (fun g : Fn ↦ tailKey g.name == tailKey f) = (fun g ↦ g.name == f) := by
+  funext g
+  exact Bool.eq_iff_iff.mpr (by rw [beq_iff_eq, beq_iff_eq]; exact tailKey_inj)
+
+/-- **A skipped call's phantom frame** is the words the back end's skipped call of `f` reserves. -/
+theorem fs_tailKey {f : String} {i : ℕ} (hi : coreProgram.indexOf? f = some i) :
+    fs (tailKey f) = tailN (i + 1) := by
+  unfold fs tailFs
+  rw [indexOf_tailKey, tailKey_pred]
+  unfold Program.indexOf? at hi
+  rw [hi]
+
+/-- At the tail key of a name of no function, a phantom's frame is the header. -/
+theorem fs_tailKey_none {f : String} (hi : coreProgram.indexOf? f = none) : fs (tailKey f) = 2 := by
+  unfold fs tailFs
+  rw [indexOf_tailKey, tailKey_pred]
+  unfold Program.indexOf? at hi
+  rw [hi]
+
+/-- Every function's skipped call reserves at most its frame. -/
+theorem tailN_le_all :
+    (List.range coreProgram.length).all (fun i => decide (tailN (i + 1) ≤ fsN (i + 1))) = true := by
+  decide +kernel
+
+/-- A phantom's frame at a name: the header, or within some function's frame. -/
+theorem tailFs_le (f : String) : tailFs f = 2 ∨ ∃ i < coreProgram.length, tailFs f ≤ fsN (i + 1) := by
+  unfold tailFs
+  split
+  · next i hi =>
+    have hlt : i < coreProgram.length := (List.findIdx?_eq_some_iff_getElem.mp hi).1
+    exact Or.inr ⟨i, hlt, of_decide_eq_true (List.all_eq_true.mp tailN_le_all i (List.mem_range.mpr hlt))⟩
+  · exact Or.inl rfl
 
 /-- **A skipped call's phantom frame is within its function's frame.** -/
 theorem fs_tailKey_le (f : String) : fs (tailKey f) ≤ fs f := by
-  rw [fs_tailKey]
-  exact two_le_fs f
+  cases hi : coreProgram.indexOf? f with
+  | none => rw [fs_tailKey_none hi]; exact two_le_fs f
+  | some i =>
+    rw [fs_tailKey hi]
+    obtain ⟨hlt, -⟩ := indexOf?_spec hi
+    have h := List.all_eq_true.mp tailN_le_all i (List.mem_range.mpr hlt)
+    have hfs : fs f = fsN (i + 1) := by
+      unfold fs fsN
+      rw [hi]
+      cases i with
+      | zero => rfl
+      | succ i => simp
+    rw [hfs]
+    exact of_decide_eq_true h
 
 theorem main_idx : idxOf "main" = some 1 := by decide +kernel
 
@@ -829,17 +893,19 @@ theorem pathCountN_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val
   · rfl
 
 mutual
-theorem weightV_retemp (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
-    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs ν pos) =
+theorem weightV_retemp {fs₀ : String → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E)
+    (op : Opcode) :
+    ∀ (t : Tree) (pos : ℕ × ℕ), weightV (fun f σ ↦ pathCountN f σ op) (t.retemp coreProgram fs₀ ν pos) =
       weightV (fun f σ ↦ pathCountN f σ op) t
   | .node f σ bufs kids, pos => by
       rw [retemp_node, weightV, weightV, pathCountN_retemp hfr, weightVKids_retempKids hfr ν op kids _
         (by rw [length_kidPos, List.length_map])]
   | .phantom .., pos => by rw [retemp_phantom]
 
-theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E) (op : Opcode) :
+theorem weightVKids_retempKids {fs₀ : String → ℕ} (hfr : coreProgram.Fresh) (ν : ℕ → String → Val → V → E)
+    (op : Opcode) :
     ∀ (ks : List Tree) (ps : List (ℕ × ℕ)), ps.length = ks.length →
-      weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs ν ps ks) =
+      weightVKids (fun f σ ↦ pathCountN f σ op) (Tree.retempKids coreProgram fs₀ ν ps ks) =
         weightVKids (fun f σ ↦ pathCountN f σ op) ks
   | [], _, _ => by rw [retempKids_nil]
   | _ :: _, [], h => absurd h (by simp)
@@ -848,13 +914,18 @@ theorem weightVKids_retempKids (hfr : coreProgram.Fresh) (ν : ℕ → String �
         weightVKids_retempKids hfr ν op ks ps (by simpa using h)]
 end
 
+/-- **The instruction counts do not see the temporaries' values**, whatever the frame sizes and the
+position the re-chosen tree is placed from. -/
+theorem cnt_retemp (hfr : coreProgram.Fresh) (fs₀ : String → ℕ) (ν : ℕ → String → Val → V → E)
+    (t : Tree) (pos : ℕ × ℕ) : cnt (t.retemp coreProgram fs₀ ν pos) = cnt t := by
+  funext op
+  simp only [cnt, weightV_retemp hfr]
+
 /-- **The instruction counts do not see the temporaries' values** (`End.CntRetemp`). -/
 theorem cntRetemp (hfr : coreProgram.Fresh) :
     ∀ (ν : ℕ → String → Val → V → E) (t : Tree),
-      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t := by
-  intro ν t
-  funext op
-  simp only [cnt, weightV_retemp hfr]
+      cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t :=
+  fun ν t => cnt_retemp hfr fs ν t _
 
 end
 end LeanVM.Guest.Deployed

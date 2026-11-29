@@ -50,19 +50,20 @@ theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : String → 
 
 /-- **Each child's `verify_sub` call at the deployed instance, exact at every node**, within
 `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints,
-given `VsKidsExact` at `B2C.fs`. -/
-theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : NodeWitness}
-    (hK : VsKidsExact LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
+given `VsKidsExact` at `Deployed.fs` and cells `cert` fitting the frame runs. -/
+theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : NodeWitness} {cert : String → V → ℕ}
+    (hrf : Lift.RunsFit LeanVM.Guest.Deployed.fs cert) (hcons : RunsConsec cert)
+    (hK : VsKidsExact LeanVM.Guest.Deployed.fs cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
     (hr : NodeRelation bytecode seed s w) (hok : ChildrenOk bytecode seed w) :
-    VerifySubGoalsTBR LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 0 seed s w
+    VerifySubGoalsTBR LeanVM.Guest.Deployed.fs cert 0 seed s w
       (fun rd c t ↦ (deployedVsT w c t ∧ SameStreams (t.pops coreProgram rd) (pvH bytecode seed w c)) ∧
         t.Every (ExactAt coreProgram rd))
       (childBv (vsBoundAt LeanVM.Guest.Count.vsWordsOs vkBound) w) := by
   intro c hc
   have hmem := List.getElem_mem hc
-  set e := etB LeanVM.Guest.B2C.fs (mK0 (hData seed s w) LeanVM.Guest.B2C.fs 0) with he
-  set outE := hP LeanVM.Guest.B2C.fs 0 seed s w 6 + 24 * c with hout
-  have h := vs_completeRE bytecode_length LeanVM.Guest.B2C.runsFit LeanVM.Guest.B2C.runsConsec
+  set e := etB LeanVM.Guest.Deployed.fs (mK0 (hData seed s w) LeanVM.Guest.Deployed.fs 0) with he
+  set outE := hP LeanVM.Guest.Deployed.fs 0 seed s w 6 + 24 * c with hout
+  have h := vs_completeRE bytecode_length hrf hcons
     LeanVM.Guest.Count.vsWordsOs le_rfl hK seed w.children[c] e outE
     (vsExpLin e ++ [(outE, DeferredBytecodeClaim.cells w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
@@ -80,11 +81,11 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
   have hbc := bytecode_length
   have hlen : ∀ a ∈ w.children, (DeferredBytecodeClaim.cells a.freshClaim).length = 24 := fun a ha => by
     simp [DeferredBytecodeClaim.cells, (kid_shapes hbc hr a ha).1, bytecodeVars]
-  have e1 : (hm LeanVM.Guest.B2C.fs 0 seed s w).et = ofK (addressOfIndex e) := gen_pow_eq_ofK _
-  have e3 : (hm LeanVM.Guest.B2C.fs 0 seed s w).a400 * gen ^ (24 * c) = ofK (addressOfIndex outE) := by
+  have e1 : (hm LeanVM.Guest.Deployed.fs 0 seed s w).et = ofK (addressOfIndex e) := gen_pow_eq_ofK _
+  have e3 : (hm LeanVM.Guest.Deployed.fs 0 seed s w).a400 * gen ^ (24 * c) = ofK (addressOfIndex outE) := by
     rw [hout, ← gen_pow_eq_ofK, pow_add]; rfl
-  show CompleteAtDTBR _ _ _ _ _ [_, _, _, _, (hm LeanVM.Guest.B2C.fs 0 seed s w).et,
-    (hm LeanVM.Guest.B2C.fs 0 seed s w).a400 * gen ^ (24 * c)] _ _ _
+  show CompleteAtDTBR _ _ _ _ _ [_, _, _, _, (hm LeanVM.Guest.Deployed.fs 0 seed s w).et,
+    (hm LeanVM.Guest.Deployed.fs 0 seed s w).a400 * gen ^ (24 * c)] _ _ _
   rw [e1, e3]
   refine completeAtDTBR_lin_mono (fun rd hM q hq => ?_) (fun i hi => ?_) (h.lowMono (by norm_num))
   · rcases List.mem_append.mp hq with hq | hq
@@ -92,7 +93,7 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
       exact hM q (List.mem_append_right _ hq)
     · rw [List.mem_singleton] at hq
       subst hq
-      have r7 := reads_hLmain LeanVM.Guest.B2C.fs 0 seed s w hM (i := 6) (by omega)
+      have r7 := reads_hLmain LeanVM.Guest.Deployed.fs 0 seed s w hM (i := 6) (by omega)
       simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r7
       have := B1.Main.readsAt_flatMap_of w.children hlen r7 c hc
       rw [← gen_pow_eq_ofK, pow_add]
@@ -109,8 +110,8 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
         rw [length_flatMap_const _ _ 24 hlen]
         have : c + 1 ≤ w.children.length := hc
         omega
-      have := region_buf LeanVM.Guest.B2C.fs 0 seed s w (i := 6) (by omega) hk
-      rwa [show hP LeanVM.Guest.B2C.fs 0 seed s w 6 + (24 * c + (i - outE)) = i by omega] at this
+      have := region_buf LeanVM.Guest.Deployed.fs 0 seed s w (i := 6) (by omega) hk
+      rwa [show hP LeanVM.Guest.Deployed.fs 0 seed s w 6 + (24 * c + (i - outE)) = i by omega] at this
 
 end
 end LeanVM.Guest.B1.Main
