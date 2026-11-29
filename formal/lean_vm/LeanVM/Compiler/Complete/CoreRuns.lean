@@ -220,7 +220,8 @@ theorem blockFa : ∀ (ss : List Stmt) (st : St) (p : V) (run : List V),
       · exact wp_pass fun _ _ => wp_pass fun _ _ => blockFa rest _ p run h
 
 theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List V),
-    Atom.frameAddr p run ∈ atomsOfS s → wpP (placeStmt s rest) ctx st fun _ s => RunIn p run s.locs
+    Atom.frameAddr p run ∈ atomsOfS s →
+      wpP (placeStmt s rest) ctx st fun _ s => RunIn p run s.locs
   | .atom a, rest, st, p, run, h => by
       simp only [atomsOfS, List.mem_singleton] at h
       subst h

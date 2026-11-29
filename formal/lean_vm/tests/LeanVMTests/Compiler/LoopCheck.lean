@@ -39,4 +39,15 @@ def loopCall (f : String) : PStmt :=
 #guard programs.all fun t => (placed t).all fun (tf, pf) =>
   !Complete.loopB (loops t) tf { pf with fn := { pf.fn with body := loopCall "f" :: pf.fn.body } }
 
+/-- A conditional call of each callee of a loop count of `pf`, its guard no sum of its start and
+its end. -/
+def badSkips (pf : Placed) : List Stmt :=
+  (Complete.callSites pf.fn.body).filterMap fun cs =>
+    cs.loop.map fun _ => .callIf (V.param 0) cs.callee [V.param 0, V.param 1]
+
+-- An untaken loop call the check cannot bound is rejected.
+#guard programs.any fun t => (placed t).any fun (_, pf) => !(badSkips pf).isEmpty
+#guard programs.all fun t => (placed t).all fun (tf, pf) => (badSkips pf).isEmpty ||
+  !Complete.loopB (loops t) { tf with core := { tf.core with body := badSkips pf ++ tf.core.body } } pf
+
 end LeanVMTests.Compiler.LoopCheck

@@ -634,7 +634,8 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           | some st =>
               let ok := match s with
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
-                    args.length == c.args.length && rets.length == c.rets.length
+                    args.length == c.args.length && rets.length == c.rets.length &&
+                    (rets.zip c.rets).all fun q => isCell cx q.1 q.2
                 | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
                     args.length == c.args.length && c.rets.isEmpty && c.loop.isSome
                 | _ => false
@@ -679,7 +680,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           match fireHD cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
-                  rs.length == rets.length) then none else
+                  rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) then none else
               match storeArgs st nfp args with
               | some st =>
                   let st := ((st.addH nfp 1).add joinCell).addH nfp 0
