@@ -108,6 +108,7 @@ __pycache__/
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
 /lean_vm/LeanVM/Cost/Decoder/GuestLanes.lean
+/lean_vm/LeanVM/Guest/Sites/Cells.lean
 /lean_vm/LeanVM/Guest/Bridge/Align/
 /lean_vm/LeanVM/Guest/Bridge/AlignCtx/
 /lean_vm/LeanVM/Guest/Bridge/AllocChk/

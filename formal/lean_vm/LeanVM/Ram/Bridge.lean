@@ -19,7 +19,8 @@ price `c` on the compiler's machine, and `heapBound P n c` has at most `a` limbs
 
 The prelude's memory is followed through `Agrees img m b`: `m` holds `img`'s values at `rZero`,
 `rOne` and the cells from `regEnd` below `b`, which grows as the prelude writes the static cells
-and the input (`preImg`).
+and the input (`preImg`), and `0` from `b + 3` on, so the prelude leaves the dictionary empty
+(`Ram/Output.lean`).
 -/
 
 namespace LeanVM.Ram
@@ -83,34 +84,38 @@ local macro "rd" : tactic =>
 
 /-! ## The prelude's memory -/
 
-/-- `m` holds `img`'s values at `rZero`, `rOne` and the cells from `regEnd` below `b`. -/
+/-- `m` holds `img`'s values at `rZero`, `rOne` and the cells from `regEnd` below `b`, and `0`
+past the registers from `b + 3` on (the dictionary's cells, `Ram/Output.lean`). -/
 def Agrees (img m : ℕ → ℕ) (b : ℕ) : Prop :=
-  ∀ x, (x < 2 ∨ (regEnd ≤ x ∧ x < b)) → m x = img x
+  (∀ x, (x < 2 ∨ (regEnd ≤ x ∧ x < b)) → m x = img x) ∧
+    ∀ x, b + 3 ≤ x → regEnd ≤ x → m x = 0
 
 /-- A write to a scratch register. -/
 theorem Agrees.reg {img m : ℕ → ℕ} {b r w : ℕ} (h : Agrees img m b)
     (hr : 2 ≤ r ∧ r < regEnd := by decide) : Agrees img (Function.update m r w) b :=
-  fun x hx ↦ by
-    rw [Function.update_of_ne (by unfold regEnd at *; omega)]; exact h x hx
+  ⟨fun x hx ↦ by rw [Function.update_of_ne (by unfold regEnd at *; omega)]; exact h.1 x hx,
+    fun x hx hx' ↦ by rw [Function.update_of_ne (by omega)]; exact h.2 x hx hx'⟩
 
-/-- A write from `b` on. -/
+/-- A write from `b` on, below `b + 3`. -/
 theorem Agrees.above {img m : ℕ → ℕ} {b y w : ℕ} (h : Agrees img m b) (hy : regEnd ≤ y)
-    (hb : b ≤ y) : Agrees img (Function.update m y w) b :=
-  fun x hx ↦ by
-    rw [Function.update_of_ne (by unfold regEnd at *; omega)]; exact h x hx
+    (hb : b ≤ y) (hb' : y < b + 3) : Agrees img (Function.update m y w) b :=
+  ⟨fun x hx ↦ by rw [Function.update_of_ne (by unfold regEnd at *; omega)]; exact h.1 x hx,
+    fun x hx hx' ↦ by rw [Function.update_of_ne (by omega)]; exact h.2 x hx hx'⟩
 
 /-- The write of `img b` at `b`. -/
 theorem Agrees.push {img m : ℕ → ℕ} {b w : ℕ} (h : Agrees img m b) (hb : regEnd ≤ b)
-    (hw : w = img b) : Agrees img (Function.update m b w) (b + 1) := fun x hx ↦ by
-  by_cases e : x = b
-  · subst e; rw [Function.update_self, hw]
-  · rw [Function.update_of_ne e]; exact h x (by unfold regEnd at *; omega)
+    (hw : w = img b) : Agrees img (Function.update m b w) (b + 1) := by
+  refine ⟨fun x hx ↦ ?_, fun x hx hx' ↦ ?_⟩
+  · by_cases e : x = b
+    · subst e; rw [Function.update_self, hw]
+    · rw [Function.update_of_ne e]; exact h.1 x (by unfold regEnd at *; omega)
+  · rw [Function.update_of_ne (by omega)]; exact h.2 x (by omega) hx'
 
 theorem Agrees.zero {img m : ℕ → ℕ} {b : ℕ} (h : Agrees img m b) : m rZero = img rZero :=
-  h _ (.inl (by decide))
+  h.1 _ (.inl (by decide))
 
 theorem Agrees.one {img m : ℕ → ℕ} {b : ℕ} (h : Agrees img m b) : m rOne = img rOne :=
-  h _ (.inl (by decide))
+  h.1 _ (.inl (by decide))
 
 /-- The cells the prelude writes: `rOne`, the pool, the tag records, the static data, the input
 array (its length at `heapBase`, its numbers after). -/
@@ -366,7 +371,7 @@ theorem callSeq_spec {q ret e F : ℕ} (cE : CodeAt Q q [.const rV L.heapBase])
     fun j hj hi ↦ by
       have e : L.poolBase + j ≠ rV := by unfold rV; omega
       rw [m₁, Function.update_of_ne e,
-        hA (L.poolBase + j) (.inr ⟨by unfold regEnd; omega, by omega⟩), hi]
+        hA.1 (L.poolBase + j) (.inr ⟨by unfold regEnd; omega, by omega⟩), hi]
   have hHP₁ : s₁.m rHP = F := by rw [m₁]; rd; exact hHP
   have hV₁ : s₁.m rV = L.heapBase := by rw [m₁, Function.update_self]
   obtain ⟨s₂, w₂, pc₂, m₂⟩ := fwdI_spec (s := s₁) (X := rHP) (j := 2) (R := rV) (a := a) cF
@@ -410,8 +415,9 @@ theorem callSeq_spec {q ret e F : ℕ} (cE : CodeAt Q q [.const rV L.heapBase])
   · rw [m₈, m₇, m₆, m₅, m₄, m₃, m₂]; rd
   · rw [m₈, m₇, m₆, m₅, m₄, m₃, m₂, m₁]
     exact (((((((hA.reg (r := rV)).reg (r := rT)).above (by unfold regEnd; omega)
-      (by omega)).above (by unfold regEnd; omega) (by omega)).reg (r := rT)).reg
-      (r := rV)).above (by unfold regEnd; omega) (by omega)).reg (r := rFP) |>.reg (r := rT)
+      (by omega) (by omega)).above (by unfold regEnd; omega) (by omega) (by omega)).reg
+      (r := rT)).reg (r := rV)).above (by unfold regEnd; omega) (by omega) (by omega)).reg
+      (r := rFP) |>.reg (r := rT)
 
 end Prelude
 
@@ -452,12 +458,13 @@ theorem static_spec (P : MachineProgram) (l : List ℕ) :
   clear hc hc'
   obtain ⟨s₁, w₁, pc₁, m₁⟩ := const_spec (s := initState l) cA rfl
   have hA₁ : Agrees (preImg L l) s₁.m L.poolBase := by
-    intro x hx
-    rw [hpb] at hx
-    unfold regEnd at hx
-    obtain rfl | rfl : x = 0 ∨ x = 1 := by omega
-    · rw [m₁, Function.update_of_ne (by decide)]; exact i0.symm
-    · rw [m₁]; exact (Function.update_self _ _ _).trans i1.symm
+    refine ⟨fun x hx ↦ ?_, fun x _ hx ↦ ?_⟩
+    · rw [hpb] at hx
+      unfold regEnd at hx
+      obtain rfl | rfl : x = 0 ∨ x = 1 := by omega
+      · rw [m₁, Function.update_of_ne (by decide)]; exact i0.symm
+      · rw [m₁]; exact (Function.update_self _ _ _).trans i1.symm
+    · rw [m₁, Function.update_of_ne (by unfold rOne regEnd at *; omega)]; rfl
   obtain ⟨s₂, w₂, pc₂, hA₂⟩ := constRun_spec (by rw [hpb]; decide) L.poolSize s₁ cB
     (by rw [pc₁]) ipool hA₁
   obtain ⟨s₃, w₃, pc₃, hA₃⟩ := constRun_spec (b := L.tagBase) (by unfold regEnd; omega)
@@ -471,7 +478,7 @@ theorem static_spec (P : MachineProgram) (l : List ℕ) :
 
 /-- **The prelude**: from the initial state, the static cells and the input array at `heapBase`
 written, at function `0`'s entry, its frame at `F = heapBase + n + 1` holding the array's
-pointer and the return address, the epilogue's. -/
+pointer and the return address, the epilogue's; the cells from `F + 3` on not written. -/
 theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
     (hF : (layoutOf P).heapBase + l.length + 1 + 2 ≤ Hmax) (ha : limbs Hmax ≤ a) :
     ∃ s, ReadsWithin (compile P) (initState l) s ((3 * a + 5) * l.length +
@@ -480,7 +487,8 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
       Inv (layoutOf P) (fun x ↦ regEnd ≤ x ∧ x < (layoutOf P).heapBase + l.length + 1) s Hmax ∧
       CallFrame (layoutOf P) (fun x ↦ regEnd ≤ x ∧ x < (layoutOf P).heapBase + l.length + 1) s 0
         [encodeValue l.toArray] (s.m ((layoutOf P).heapBase + l.length + 1))
-        (preludeLen (layoutOf P)) := by
+        (preludeLen (layoutOf P)) ∧
+      ∀ x, (layoutOf P).heapBase + l.length + 1 + 3 ≤ x → s.m x = 0 := by
   have hps := three_le_poolSize P
   have hac := one_le_argCap (P := P)
   obtain ⟨i0, i1, ipool, itag, idata, iH, il⟩ := preImg_facts (L := layoutOf P) (l := l)
@@ -523,8 +531,9 @@ theorem prelude_spec {P : MachineProgram} {l : List ℕ} {a Hmax : ℕ}
   set H := L.heapBase with hH
   set n := l.length with hn
   have hcell : ∀ x, regEnd ≤ x → x < H + n + 1 → s₃.m x = preImg L l x := fun x h₁ h₂ ↦
-    hA x (.inr ⟨h₁, h₂⟩)
-  refine ⟨s₃, ((w₁.reads.trans w₂).trans w₃.reads).mono (by omega), pc₃, hHP₃, ?_, ?_⟩
+    hA.1 x (.inr ⟨h₁, h₂⟩)
+  refine ⟨s₃, ((w₁.reads.trans w₂).trans w₃.reads).mono (by omega), pc₃, hHP₃, ?_, ?_,
+    fun x hx ↦ hA.2 x hx (by unfold regEnd; omega)⟩
   · -- the invariant
     refine ⟨(hA.zero).trans i0, (hA.one).trans i1, ⟨fun j hj ↦ ?_, fun k hk ↦ ?_, fun i hi ↦ ?_⟩,
       fun x hx ↦ hx.1, fun x hx hD ↦ by rw [hHP₃] at hx; omega, ⟨by omega, by omega⟩⟩
@@ -692,7 +701,7 @@ theorem compile_runs {P : MachineProgram} (hP : RamSupported P = true) {l out : 
       s'.cost ≤ ramPrice P a l.length out.length c := by
   have hW : 2 * 1 ≤ ((layoutOf P).maxFrame + 2) * (c + 1) :=
     Nat.mul_le_mul (Nat.le_add_left 2 _) (Nat.le_add_left 1 c)
-  obtain ⟨s₁, w₁, pc₁, hHP₁, h₁, hf₁⟩ := prelude_spec (P := P) (l := l)
+  obtain ⟨s₁, w₁, pc₁, hHP₁, h₁, hf₁, -⟩ := prelude_spec (P := P) (l := l)
     (Hmax := heapBound P l.length c) (by simp only [heapBound]; omega) ha
   obtain ⟨s₂, D₂, st₂, pc₂, -, h₂, -, -, hv₂, -, -, cost₂, -, out₂⟩ :=
     (simulate_all hP ha).2.2 0 _ _ c h pc₁ h₁ hf₁
