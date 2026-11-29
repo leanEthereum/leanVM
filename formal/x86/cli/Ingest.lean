@@ -279,6 +279,19 @@ def run (asm : String) (out : System.FilePath) : IO Unit := do
                 else l).toList.map fun c => if c.isAlphanum then c else '_')
             facts := facts ++ s!"theorem {nm}_at : code[{k}]? = some (.label {l.quote}) :=\n" ++
               s!"  b{b}_in_code.getElem? (i := {k - starts[b]}) rfl\n\n"
+    -- Each branch's target label, by directive index: a hint for `X86.Sym.run`, which checks it.
+    let mut first : Std.HashMap String Nat := {}
+    for h : k in [0:f.prog.size] do
+      if let .label l := f.prog[k] then
+        unless first.contains l do first := first.insert l k
+    let mut jumps : Array String := #[]
+    for h : k in [0:f.prog.size] do
+      let tgt := match f.prog[k] with
+        | .instr (.regular _ _ (.jcc _ l)) => some l
+        | .instr (.regular _ _ (.jmp (.rel (.sub (.label l) _)))) => some l
+        | _ => none
+      if let some j := tgt >>= first.get? then jumps := jumps.push s!"({k}, {j})"
+    facts := facts ++ s!"/-- Each branch's target, by directive index. -/\ndef jumps : List (Nat × Nat) := [{", ".intercalate jumps.toList}]\n\n"
     let text := header s!"`{f.demangled}` (`{f.sym}`), written by `lake exe ingest`."
         ["Kraken.X64.Syntax", "X86.Infix"] ++
       s!"namespace {mod}\n\n@[expose] public section\n\n/-- The symbol. -/\ndef sym : String := {f.sym.quote}\n\n" ++
