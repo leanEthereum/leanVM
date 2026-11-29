@@ -29,6 +29,7 @@ public import X86.Pilot.LayerState
 public import X86.Pilot.Partial
 public import X86.Pilot.Partial16
 public import X86.Pilot.Sample
+public import X86.Pilot.HintName
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -227,6 +228,11 @@ theorem sample [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Keccak256_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
   exact Sample.spec (X86.Code.F.Sample.placed h) hkf
+
+/-- `cpu::execute::hint_name`, a hint's name: its contract at its address in the program. -/
+theorem hintName [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Execute_hint_name.offset) HintName.Pre HintName.Post :=
+  HintName.spec (X86.Code.F.Execute_hint_name.placed h)
 
 end
 
