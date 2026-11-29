@@ -527,8 +527,15 @@ theorem grows_pop {st : Emit.St} {s : Site} {st0 : Emit.St} (h : pop st = (s, st
   rw [h] at this
   exact this.grows
 
+theorem keeps_withTail (st : Emit.St) (b : Bool) : Keeps st { st with tail := b } := ⟨rfl, rfl, rfl, rfl⟩
+
 theorem grows_chainOk (s : Core.Stmt) (st : Emit.St) : Grows st (chainOk s st) := by
-  cases s <;> first | exact Grows.refl _ | exact grows_need _ _ _
+  cases s with
+  | ret vs =>
+    cases vs with
+    | nil => exact (keeps_withTail st false).grows.need _ _
+    | cons => exact grows_need _ _ _
+  | _ => exact grows_need _ _ _
 
 mutual
 theorem grows_emitL (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
@@ -655,7 +662,11 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       | cons nfp cs =>
         cases cs with
         | nil => dsimp only; exact h1.push _
-        | cons en cs' => dsimp only; exact h1.trans (grows_emitCall _ _ _ _ _ _ _ _)
+        | cons en cs' =>
+          dsimp only
+          cases Nat.beq (Nat.land s.form 2) 2
+          · exact h1.trans (grows_emitCall _ _ _ _ _ _ _ _)
+          · exact ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)).trans (keeps_withTail _ true).grows
     | false =>
       cases hc : s.cells with
       | nil => dsimp only; exact h1.push _
@@ -668,7 +679,9 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
           | cons en cs'' =>
             cases cs'' with
             | nil => dsimp only; exact h1.push _
-            | cons fpc cs''' => dsimp only; exact h1.trans (grows_emitTail _ _ _ _ _ _ _ _ _ _ _)
+            | cons fpc cs''' =>
+              dsimp only
+              exact ((h1.need _ _).trans (grows_emitTail _ _ _ _ _ _ _ _ _ _ _)).trans (keeps_withTail _ true).grows
   | .dispatch x fs' args rets, st => by
     simp only [emitS]
     generalize hp : pop st = p
