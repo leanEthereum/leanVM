@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Shapes
+public import LeanVM.ToMathlib.Prod
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -184,6 +185,40 @@ def sForsTree (c b : Nat) : List Stmt × Nat × V :=
   let lv := sForsLevels pad pp a0 a1 bit val c 10 0 (.n (a.2.1 + 1)) (a.2.1 + 2)
   ([hintW "sp_fors_secrets" [.n b]] ++ a.1 ++ k64 pad pp a0 a.2.2 (.n b) a.2.1 (a.2.1 + 1) ++ lv.1,
     lv.2.1, lv.2.2)
+
+/-- `sForsTree` as its triple. Its projections below are rewritten by, never reduced: the kernel
+compares a projection of the unfolded triple with the levels' argument first, evaluating both. -/
+theorem sForsTree_eq (c b : Nat) :
+    sForsTree pad pp a0 a1 bit val c b =
+      ([hintW "sp_fors_secrets" [.n b]] ++ (sForsAt a1 val c 0 (b + 1)).1 ++
+          k64 pad pp a0 (sForsAt a1 val c 0 (b + 1)).2.2 (.n b) (sForsAt a1 val c 0 (b + 1)).2.1
+            ((sForsAt a1 val c 0 (b + 1)).2.1 + 1) ++
+          (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+            ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).1,
+        (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+          ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).2.1,
+        (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+          ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).2.2) :=
+  rfl
+
+theorem sForsTree_fst (c b : Nat) :
+    (sForsTree pad pp a0 a1 bit val c b).1 =
+      [hintW "sp_fors_secrets" [.n b]] ++ (sForsAt a1 val c 0 (b + 1)).1 ++
+        k64 pad pp a0 (sForsAt a1 val c 0 (b + 1)).2.2 (.n b) (sForsAt a1 val c 0 (b + 1)).2.1
+          ((sForsAt a1 val c 0 (b + 1)).2.1 + 1) ++
+        (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+        ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).1 :=
+  (congrArg (·.1) (sForsTree_eq pad pp a0 a1 bit val c b)).trans (Prod.fst_mk _ _)
+
+theorem sForsTree_next (c b : Nat) : (sForsTree pad pp a0 a1 bit val c b).2.1 =
+    (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+        ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).2.1 :=
+  (congrArg (·.2.1) (sForsTree_eq pad pp a0 a1 bit val c b)).trans (Prod.fst_snd_mk _ _ _)
+
+theorem sForsTree_root (c b : Nat) : (sForsTree pad pp a0 a1 bit val c b).2.2 =
+    (sForsLevels pad pp a0 a1 bit val c 10 0 (.n ((sForsAt a1 val c 0 (b + 1)).2.1 + 1))
+        ((sForsAt a1 val c 0 (b + 1)).2.1 + 2)).2.2 :=
+  (congrArg (·.2.2) (sForsTree_eq pad pp a0 a1 bit val c b)).trans (Prod.snd_snd_mk _ _ _)
 
 /-- FORS trees `c ..< c + m` from base `b`: the statements, the next base, the roots. -/
 def sForsTrees : Nat → Nat → Nat → List Stmt × Nat × List V
