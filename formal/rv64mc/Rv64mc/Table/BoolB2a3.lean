@@ -1,0 +1,71 @@
+/-
+  Rv64mc.Table.BoolB2a3
+
+  `MainSpecB`'s second contracts of wave 8's track B2a, batch 3, at the image, each over every `env` with
+  environment facts that do not read the heap's end, with its `within` corollary:
+
+  * `frobenius8W`: `frobenius_8`'s safety keeps `NEXT` (budget `0`), `Frobenius8SafeT.frobSafe` through
+    `HoldsT.within`.
+  * `ringCoefficientsB`, `ringCoefficientsW`: `ring_coefficients` with no abort, to its total postcondition, budget
+    `rcBudget`.
+
+  ## Main results
+
+  * the theorems above
+-/
+
+import Rv64mc.Table.BoolB2a2
+import Rv64mc.Table.BoolB1c4
+import Rv64mc.Proof.Whir.RingCoefficientsB
+
+namespace Rv64mc.Table.BoolB2a3
+
+open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof.Whir Rv64mc.Proof.Runtime
+
+variable (env : Env)
+
+theorem frobenius8W :
+    RingCoefficientsB.FrobW env (liftProg fns) Idx.Verifier.RingSwitch.Frobenius8
+      Needs.Verifier.RingSwitch.Frobenius8 :=
+  HoldsT.within (Pre := fun _ (regs : RiscvZkvm.Rv64.Reg → Word) _ => 8 * (regs .x12).toNat < 2 ^ 64)
+    (B := fun _ _ => 0) (Frobenius8SafeT.frobSafe (WhirT.frobenius8 env))
+    (fun hE => Frobenius8SafeT.frobSafe (WhirT.frobenius8 (env.lowerHeap hE)))
+    fun _ _ _ _ _ ⟨⟨_, _, _, _, h, _⟩, _⟩ _ => h
+
+variable (hd : FieldT.ClmulTable env)
+  (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = env.nextAddr)
+include hd hnext
+
+theorem ringCoefficientsB :
+    RingCoefficientsB.specB env (liftProg fns) Idx.Verifier.RingSwitch.RingCoefficients
+      Needs.Verifier.RingSwitch.RingCoefficients :=
+  RingCoefficientsB.total env _ _ _ Verifier.RingSwitch.RingCoefficients.tmpl_eq
+    Verifier.RingSwitch.RingCoefficients.wf
+    (needR := Needs.Alloc.Vec.VecE.Reserve) (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc)
+    (needH := Needs.Alloc.RawVec.HandleError) (needU := Needs.Verifier.Field.E.AsMul.Mul)
+    (needF := Needs.Verifier.RingSwitch.Frobenius8) (needM := Needs.Memcpy)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (BoolB1a.reserveEW env hnext) (BoolB1a.allocW env hnext) (RuntimeT.handleError env) (BoolB1c4.eMulW env hd)
+    (frobenius8W env) (BoolB0.memcpyW env)
+
+theorem ringCoefficientsW :
+    HoldsT env (liftProg fns) Idx.Verifier.RingSwitch.RingCoefficients Needs.Verifier.RingSwitch.RingCoefficients
+      (RingCoefficientsB.PreB env)
+      (fun regs m r' m' => RingCoefficientsT.PostT env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + RingCoefficientsB.rcBudget regs m)
+      (Spec.Whir.SretOut Layouts.Vec.byteSize) :=
+  RingCoefficientsB.within (ringCoefficientsB env hd hnext) fun hE => ringCoefficientsB (env.lowerHeap hE) hd hnext
+
+end Rv64mc.Table.BoolB2a3
+
+/-- info: 'Rv64mc.Table.BoolB2a3.frobenius8W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.frobenius8W
+
+/-- info: 'Rv64mc.Table.BoolB2a3.ringCoefficientsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.ringCoefficientsB
+
+/-- info: 'Rv64mc.Table.BoolB2a3.ringCoefficientsW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.ringCoefficientsW
