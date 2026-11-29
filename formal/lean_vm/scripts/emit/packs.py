@@ -8,8 +8,9 @@
   check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
 
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
-pc) and its code is at most `MAX_FN` instructions (the larger ones wait for windows, `Emit/Win.lean`). Nothing here
-is trusted: a wrong choice fails the kernel's check.
+pc), its code is at most `MAX_FN` instructions (the larger ones wait for windows, `Emit/Win.lean`) and its callees'
+contracts are ones its calls establish (`Emit.calleesOk`: no bounds, memory or tagged tuples, a loop callee's own
+pointer). Nothing here is trusted: a wrong choice fails the kernel's check.
 
 Usage: python3 -I scripts/emit/packs.py [--check]"""
 import os
@@ -205,7 +206,7 @@ class Packs:
         return lst(out)
 
     def callees(self, k):
-        return sorted(_callees(self.prog.D['core'][k][1], set()))
+        return sorted(G.callees(self.prog.D['core'][k][1]))
 
     def on(self, k):
         if k == 'main' or (self.prog.D['comp'][k]['count'] > MAX_FN and k not in WINDOWS):
@@ -215,7 +216,15 @@ class Packs:
         on = ok and not det[1] and k not in self.post
         if on != (self.strict(k) and k not in self.post):
             raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
-        return on
+        return on and self.callees_ok(k)
+
+    def callees_ok(self, k):
+        """`Emit.calleesOk` of function `k`'s certificate's callees: their contracts ones the emitter's calls establish
+        (a callee with bounds, memory or tagged tuples keeps the caller on the local pass)."""
+        D = self.prog.D
+        byns = {s['ns']: s for s in D['sig'].values()}
+        loops = self.prog.ctx(k).loops
+        return all(G.callee_ok(byns[self.order[i - 1]], loops) for i in self.cidx.get(k, []))
 
     def strict(self, k):
         """Function `k`'s choices reproduce its code and tables with every test strict (no selector set aside)."""
@@ -240,8 +249,8 @@ class Packs:
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base))
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s⟩\n\n' % (
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst('"%s"' % f for f in X.loops)))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -441,7 +450,8 @@ class Packs:
                          '  emitAt_of (ss := %s)\n' % sigs +
                          '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
-                         '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n\n' % (j, j))
+                         '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
+                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n\n' % j)
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
                     'public import LeanVM.Guest.Emit.Glue\n' +
@@ -495,22 +505,6 @@ class Packs:
                 'pass, the local check elsewhere. -/\n'
                 'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n'
                 '  have h2 : j < %d := h2\n  %s\n\nend\nend LeanVM.Guest.Emit\n' % (n + 1, top(0, nb)))
-
-
-def _callees(body, out):
-    for s in body:
-        if s[0] == 'call':
-            out.add(s[1])
-        elif s[0] == 'callIf':
-            out.add(s[2])
-        elif s[0] == 'dispatch':
-            out.update(s[2])
-        elif s[0] == 'ite':
-            _callees(s[2], out), _callees(s[3], out)
-        elif s[0] == 'match':
-            for a in s[2]:
-                _callees(a, out)
-    return out
 
 
 def existing():

@@ -38,10 +38,64 @@ def load():
             if m:
                 D['pre'][k] = [(int(a), int(b)) for a, b in
                                re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
+    D['sig'] = sigs()
     order = sorted(D['comp'], key=lambda k: D['comp'][k]['entry'])
     # index 0 is the jump tables' prologue, then the functions by entry
     D['fs'] = {k: sizes[i + 1] for i, k in enumerate(order)}
     return D
+
+
+def _fields(s):
+    """The comma-separated fields of a literal's body, nested brackets kept whole."""
+    out, depth, cur = [], 0, ''
+    for ch in s:
+        depth += ch in '[(⟨'
+        depth -= ch in '])⟩'
+        if ch == ',' and depth == 0:
+            out.append(cur.strip())
+            cur = ''
+        else:
+            cur += ch
+    return out + [cur.strip()]
+
+
+def sigs():
+    """Each compiled function's signature (`Fn.«k».sig`, `Pack/*/Sig.lean`) by its name: `nargs`, and its entry
+    environment, bounds, memory and tagged tuples as their literals, and `ns` its namespace."""
+    out = {}
+    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Sig.lean')):
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
+        for ns, seg in zip(parts[1::2], parts[2::2]):
+            m = re.search(r'def sig : Check\.Sig :=\s*⟨(.*?)⟩\s*\nend', seg, re.S)
+            if m:
+                f = _fields(m.group(1))
+                out[f[0].strip('"')] = dict(name=f[0].strip('"'), ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], mem=f[7], sem=f[8])
+    return out
+
+
+def callee_ok(s, loops):
+    """`Emit.calleeOk loops s`: no bounds, memory or tagged tuples, no entry environment but a loop callee's own
+    pointer at `2 + n`, the callee among `loops`."""
+    return (s['pre'] == s['mem'] == s['sem'] == '[]' and
+            (s['env'] == '[]' or (s['env'] == '[(%d, (.fpg 0))]' % (2 + s['nargs']) and s['name'] in loops)))
+
+
+def callees(body, out=None):
+    """The names a body's calls, conditional calls and dispatches name."""
+    out = set() if out is None else out
+    for s in body:
+        if s[0] == 'call':
+            out.add(s[1])
+        elif s[0] == 'callIf':
+            out.add(s[2])
+        elif s[0] == 'dispatch':
+            out.update(s[2])
+        elif s[0] == 'ite':
+            callees(s[2], out), callees(s[3], out)
+        elif s[0] == 'match':
+            for a in s[2]:
+                callees(a, out)
+    return out
 
 
 class Prog:
@@ -67,8 +121,10 @@ class Prog:
 
     def ctx(self, k):
         c = self.D['comp'][k]
+        # the callees whose signature has an entry environment: loop helpers, whose calls store their own pointer
+        loops = sorted(f for f in callees(self.D['core'][k][1]) if f in self.D['sig'] and self.D['sig'][f]['env'] != '[]')
         return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base,
-                     self.D['pre'].get(k, []))
+                     self.D['pre'].get(k, []), loops)
 
 
 def k_exp(X, k0, k1):

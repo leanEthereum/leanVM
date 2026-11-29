@@ -183,6 +183,16 @@ end
 as the statement, which the emitter does not test and the callee's contract reads. -/
 def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 
+/-- A callee's contract that the emitter's calls establish: no bounds, memory or tagged tuples,
+and no entry environment but a loop callee's own pointer at `2 + n`, the callee among `loops`
+(whose calls store it, `loopOk`). -/
+def calleeOk (loops : List String) (s : Sig) : Bool :=
+  s.pre.isEmpty && s.mem.isEmpty && s.sem.isEmpty &&
+    (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && loops.contains s.name))
+
+/-- **The callees' contracts**: each of the signatures `ss` one the emitter's calls establish. -/
+def calleesOk (X : Ctx) (ss : List Sig) : Bool := ss.all (calleeOk X.loops)
+
 /-- **Freshness** of the emitted code on every path (completeness's and sharing's). -/
 noncomputable def freshOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool := Nat.beq (run X cf A).bad 0
 

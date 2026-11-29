@@ -119,8 +119,9 @@ structure Choices where
 /-- **What resolves a function's symbolic immediates**: its entry pc, whether it is `main` (its
 frame pointer is the cell holding `1`), the powers of `g` the constants name (`Exec.PowTree`,
 checked once, `Checked.powTree_ok`), its callees' entries by name, the halting pc and the jump
-tables' base, and the function's precondition bounds, which the selector-bound test reads
-(`selOk`). The glue checks it against the program (`Emit/Spec.lean`, `CtxOf`). -/
+tables' base, the function's precondition bounds, which the selector-bound test reads
+(`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`). The glue checks
+it against the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
 structure Ctx where
   entry : ℕ
   main : Bool
@@ -129,6 +130,7 @@ structure Ctx where
   halt : ℕ
   tblBase : ℕ
   pre : List (ℕ × ℕ) := []
+  loops : List String := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote

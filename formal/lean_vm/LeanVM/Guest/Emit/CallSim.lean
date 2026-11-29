@@ -292,12 +292,23 @@ theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w)
 /-- **What a call of `f` with `na` arguments and `nr` returns may assume of its callee**: a
 contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
 words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known and the call's scope
-holding. -/
+holding, the frame holding its own pointer if `f` is a loop callee (`loopOk`, `noLoops`). -/
 @[expose] def CalleeOk (E : Env) (Kn : Prop) (f : String) (na nr : ℕ) : Prop :=
   ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
     (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
     ∀ (sc : Scope) (nfp : ℕ) (args : List ℕ) (loop : Bool) (pv : K), Kn → ScopeHolds E sc →
-      args.length = na → CallFrame E nfp args loop pv → P pv
+      args.length = na → (E.X.loops.contains f = true → loop = true) → CallFrame E nfp args loop pv → P pv
+
+/-- A loop callee's call stores its own pointer. -/
+theorem loopOk_loop {X : Emit.Ctx} {f : String} {form : ℕ} (h : loopOk X f form = true) (hc : X.loops.contains f = true) :
+    Nat.beq (Nat.land form 1) 1 = true := by
+  unfold loopOk at h
+  rw [hc, Bool.not_true, Bool.false_or] at h
+  exact h
+
+theorem land_one_one (x : ℕ) : Nat.land (Nat.land x 1) 1 = Nat.land x 1 := by
+  show (x &&& 1) &&& 1 = x &&& 1
+  rw [Nat.and_assoc, show (1 &&& 1 : ℕ) = 1 from rfl]
 
 theorem land_one_two (x : ℕ) : Nat.beq (Nat.land (Nat.land x 1) 2) 2 = false := by
   show Nat.beq ((x &&& 1) &&& 2) 2 = false
@@ -342,10 +353,12 @@ theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : String} {args rets : List C
       obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ k hS0 hc0 hA ((grows_need _ 52 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
       have hone := need_true hA (grows_emitCall _ _ _ _ _ _ _ _)
       rw [need_eq hone] at hA hN
+      rw [Bool.and_eq_true] at hone
       obtain ⟨c, k', hc, -, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) (land_one_two s.form) hspec
-        fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+        fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _)
+          (fun hl ↦ by rw [land_one_one]; exact loopOk_loop hone.2 hl) hf
       have hc0 : c ≠ 0 := by
-        have h1 := hS1.scope.one hone
+        have h1 := hS1.scope.one hone.1
         unfold CellIs at h1
         rw [Option.some.inj (hc.symm.trans h1)]
         exact gp_ne_zero 0 E.fp
@@ -773,9 +786,11 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
         cases hb2 : Nat.beq (Nat.land s.form 2) 2
         · simp only [Bool.cond_false]
           intro hA hnext _
-          obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA (grows_emitCall _ _ _ _ _ _ _ _)
+          obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 63 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
+          have hl := need_true hA (grows_emitCall _ _ _ _ _ _ _ _)
+          rw [need_eq hl] at hA hnext
           obtain ⟨cv, k', hcv, hcK, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) hb2 hspec
-            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (loopOk_loop hl) hf
           rw [hσ hcv]
           refine ⟨hcK, fun h0 ↦ ?_, hnext k' hSf⟩
           obtain ⟨pv, hQ, ha, -⟩ := hcall h0
@@ -786,8 +801,9 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
           obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hAc ((grows_need _ 62 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
           have hm := need_true hAc (grows_emitCall _ _ _ _ _ _ _ _)
           rw [need_eq hm] at hAc hnext
+          rw [Bool.and_eq_true] at hm
           obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitCallTail_sim hE hS1 hc1 hAc (Grows.refl _) hb2 hspec
-            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (loopOk_loop hm.2) hf
           rw [hσ hcv]
           refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
           · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
@@ -816,7 +832,7 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
         have hm := need_true hAc (grows_emitTail _ _ _ _ _ _ _ _ _ _ _)
         rw [need_eq hm] at hAc hnext
         obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitTail_sim hE hS1 hc1 hAc (Grows.refl _) hspec
-          fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+          fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (fun _ ↦ rfl) hf
         rw [hσ hcv]
         refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
         · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
@@ -977,7 +993,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp
   exact ⟨v, hv, h4⟩
 
 /-- **A dispatch's claim**: the selector-bound test (73) read with the function's bounds, each
-callee's contract given (`CalleeOk`). -/
+callee's contract given (`CalleeOk`), none a loop callee. -/
 theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L E.fp E.X.pre) {x : Core.V}
     {fs : List String} {args rets : List Core.V}
     (hcal : ∀ j (hj : j < fs.length), CalleeOk E Kn fs[j] args.length rets.length) :
@@ -1017,13 +1033,16 @@ theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L 
     obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 73 st1).trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _))
     have hs := need_true hA (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
     rw [need_eq hs] at hA hN
-    have hsel := hS1.scope.sel hE (hpre hKn) hs
+    rw [Bool.and_eq_true] at hs
+    have hsel := hS1.scope.sel hE (hpre hKn) hs.1
     obtain ⟨k', hSf, -, j, hj, hxj, pv, hR, ha, hr⟩ := emitDispatch_sim (R := fun j pv ↦ ∀ hj : j < fs.length,
         E.CR fs[j] (frameWords E.L pv 2 args.length) (frameWords E.L pv (2 + args.length) rets.length))
       hE hS1 hc1 hA (Grows.refl _) hsel fun j hj e he pv k1 hk1 hf hs1 ↦ by
         obtain ⟨P, Q, hspec, hrel, hpre'⟩ := hcal j hj
         obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ :=
-          hspec e he pv k1 hk1 (hpre' st1.sc nfp _ false pv hKn hS1.scope (cellsOf_length _ _) hf) hs1
+          hspec e he pv k1 hk1 (hpre' st1.sc nfp _ false pv hKn hS1.scope (cellsOf_length _ _) (fun hl ↦ by
+            have := List.all_eq_true.mp hs.2 _ (List.getElem_mem hj)
+            simp only [hl, Bool.not_true, Bool.false_eq_true] at this) hf) hs1
         exact ⟨k2, hk2, r, hr, fun _ ↦ hrel pv hQ, hs2⟩
     refine ⟨⟨j, hj, hxj, ?_⟩, hN k' hSf⟩
     rw [map_σ, map_σ, ha, hr, cellsOf_length, cellsOf_length]

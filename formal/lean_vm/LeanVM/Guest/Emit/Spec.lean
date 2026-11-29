@@ -28,7 +28,8 @@ certificate's cuts and contracts kept as they are), and the certificate's window
 checks (`staticFast`: cells consecutive, insertions, the parameters at cells `2, 3, …`), and
 every `ret` returns the certificate's number of words, with no bounds after (`retOk`), and every
 call names one of its certificate's callees of its arity (`arityOk`), and its entry's cells are the
-certificate's (`entryOk`: the parameters, a loop helper's own frame pointer).
+certificate's (`entryOk`: the parameters, a loop helper's own frame pointer), and its callees are
+functions the program checks, with contracts the emitter's calls establish (`calleesOk`).
 `FreshAt j X A` adds the freshness walk and the frame size, for completeness and sharing.
 
 **The targets**, each implying an interface a consumer reads today:
@@ -70,7 +71,8 @@ def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
   CtxOf j X ∧ emitOk X (coreOf j) A (fnOf j).code = true ∧ tablesOk X glob.jt (coreOf j) A = true ∧
     A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1) ∧ staticFast (coreOf j) (certOf j) = true ∧
     retOk (coreOf j) (certOf j) = true ∧ arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true ∧
-    entryOk (coreOf j) (certOf j) A = true
+    entryOk (coreOf j) (certOf j) A = true ∧ calleesOk X ((certOf j).callees.map glob.sig) = true ∧
+    (certOf j).callees.all good = true
 
 /-- **Function `j`'s freshness**, for completeness and sharing. -/
 def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=

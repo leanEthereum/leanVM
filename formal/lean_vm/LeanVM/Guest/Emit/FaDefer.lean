@@ -445,7 +445,7 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
         | cons en cs' =>
           dsimp only
           exact grows_cond (Grows.congr ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)) rfl rfl rfl)
-            (h1.trans (grows_emitCall _ _ _ _ _ _ _ _))
+            ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _))
     | false =>
       cases hc : s.cells with
       | nil => dsimp only; exact h1.push _

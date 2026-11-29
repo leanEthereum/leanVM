@@ -58,17 +58,18 @@ theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.m
     · exact h
 
 /-- **`EmitAt` from a pack's checks**: the context, the code, tables, windows' static and returns'
-checks and the calls' arities at the callees' signatures `ss` (one `Bool`), `ss` the program's, the cells the certificate's, and whether the frame is
-`main`'s. -/
+checks and the calls' arities at the callees' signatures `ss` (one `Bool`), `ss` the program's, the cells the certificate's, whether the frame is
+`main`'s, and the callees' contracts (`calleesOk`) and indices. -/
 theorem emitAt_of {j : ℕ} {X : Ctx} {A : Choices} {ss : List Sig} (hX : CtxOf j X)
     (h : (emitOk X (coreOf j) A (fnOf j).code && tablesOk X glob.jt (coreOf j) A &&
       staticFast (coreOf j) (certOf j) && retOk (coreOf j) (certOf j) &&
       (arityOk (coreOf j) ss && entryOk (coreOf j) (certOf j) A)) = true)
     (hs : (certOf j).callees.map glob.sig = ss)
-    (hl : A.locs = (certOf j).locs) (hf : (certOf j).facts.fpOne = (j == 1)) : EmitAt j X A := by
+    (hl : A.locs = (certOf j).locs) (hf : (certOf j).facts.fpOne = (j == 1)) (hc : calleesOk X ss = true)
+    (hg : (certOf j).callees.all good = true) : EmitAt j X A := by
   simp only [Bool.and_eq_true] at h
   subst hs
-  exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2⟩
+  exact ⟨hX, h.1.1.1.1, h.1.1.1.2, hl, hf, h.1.1.2, h.1.2, h.2.1, h.2.2, hc, hg⟩
 
 /-- **Every function's `RunSound`, from the local checks.** -/
 theorem runSound_local : ∀ j, 1 ≤ j → j < nFns → RunSound j :=

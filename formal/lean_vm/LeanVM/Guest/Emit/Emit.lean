@@ -52,7 +52,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, or
   a dominating range check the site's `sel` names).
 * `call` (`lower_call`): `SET entry`, the arguments stored through the callee frame pointer `nfp`
-  (hinted), `form` bit `1` (a loop callee) its own pointer stored at `2 + n`, the return
+  (hinted), `form` bit `1` (a loop callee, which a callee of `X.loops` must be, `loopOk`) its own
+  pointer stored at `2 + n`, the return
   registers written by `DEREF .fp` / `.pc` (only a `callIf` may be a tail call, bit `2`, its
   registers copied), `JUMP one entry nfp`, the returns loaded.
 * `callIf`: `form` bit `4` a conditional call (`call` on the condition, no returns); else the loop
@@ -61,7 +62,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   the next frame's (`fs + 2 + k`), the frame pointer and return registers, `JUMP c entry nfp`.
   A tail call (the loop tail, or bit `2`), whose callee returns to this function's caller, is
   outside `main` and followed by `ret []` (`St.tail`, `chainOk`).
-* `dispatch` (`lower_dispatched_call`): the arguments stored, `DEREF nfp 1 0 .fp`, `SET join`,
+* `dispatch` (`lower_dispatched_call`), into callees outside `X.loops`: the arguments stored, `DEREF nfp 1 0 .fp`, `SET join`,
   `DEREF nfp 0 join`, the slot read, `JUMP one entry nfp`, the returns loaded at the join.
 * `ret` (`lower_return`): the returned values copied into the return area unless already there,
   the `mid` plumbing, `JUMP one 0 1`; `main` halts, `SET d halt`, `JUMP one d one`.
@@ -405,6 +406,12 @@ noncomputable def storesNext (nfp fs : ℕ) : ℕ → List ℕ → St → St
   | o, a :: as, st =>
       storesNext nfp fs (Nat.succ o) as (bif Nat.beq a (Nat.add fs o) then st else put (.deref nfp o a .cell) st)
 
+/-- A call of `f` with site form `form` stores a loop callee's own pointer (bit `1`). -/
+def loopOk (X : Ctx) (f : String) (form : ℕ) : Bool := !X.loops.contains f || Nat.beq (Nat.land form 1) 1
+
+/-- A dispatch's callees are no loop callees. -/
+def noLoops (X : Ctx) (fs : List String) : Bool := fs.all fun f ↦ !X.loops.contains f
+
 /-- **A call** of `f` on condition cell `oc` (`one` for a plain call), callee frame pointer `nfp`
 (hinted) and entry cell `en`. `form` bit `1`: a loop callee; bit `2`: a tail call. -/
 noncomputable def emitCall (form : ℕ) (f : String) (nfp en oc : ℕ) (args rets : List ℕ) (st : St) : St :=
@@ -547,7 +554,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
         match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
             emitCall (Nat.land s.form 1) f nfp en one (cellsOf loc args) (cellsOf loc rets)
-              (need (holds st1.sc one 1) 52 st1)
+              (need (holds st1.sc one 1 && loopOk X f s.form) 52 st1)
         | _, st1 => push (.fail 50) st1
   | .callIf c f args, st =>
       match pop st with
@@ -555,9 +562,10 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
         match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbsS X s.pre st0 with
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
-              { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (!X.main) 62 st1) with
+              { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) []
+                  (need (!X.main && loopOk X f s.form) 62 st1) with
                 tail := true }
-            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] st1
+            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (loopOk X f s.form) 63 st1)
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
             { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) (need (!X.main) 62 st1) with
               tail := true }
@@ -568,7 +576,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
         match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets)
-              (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel) 73 st1)
+              (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel && noLoops X fs') 73 st1)
         | _, _, st1 => push (.fail 72) st1
   | .ret vs, st =>
       match pop st with

@@ -20,11 +20,15 @@ DEFAULT_SITE = site()
 
 class Ctx:
     """`Emit.Ctx`: the entry, whether `main`, the powers of `g` (bits to exponent), the callees' entries by name, the
-    halting pc, the jump tables' base and the precondition's bounds `(cell, n)`."""
+    halting pc, the jump tables' base, the precondition's bounds `(cell, n)` and the loop callees' names."""
 
-    def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=()):
+    def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=(), loops=()):
         self.entry, self.main, self.pows, self.entries = entry, main, pows, entries
-        self.halt, self.tbl_base, self.pre = halt, tbl_base, list(pre)
+        self.halt, self.tbl_base, self.pre, self.loops = halt, tbl_base, list(pre), list(loops)
+
+    def loop_ok(self, f, form):
+        """`Emit.loopOk`: a call of a loop callee stores its own pointer (`form` bit `1`)."""
+        return f not in self.loops or form & 1 == 1
 
 
 class Scope:
@@ -577,7 +581,7 @@ class Emitter:
                 self.push(('fail', 50), st)
                 return
             nfp, en, one = s['cells'][:3]
-            self.need(self.holds(st.sc, one, 1), 52, st)
+            self.need(self.holds(st.sc, one, 1) and self.X.loop_ok(f, s['form']), 52, st)
             # only a `callIf` may be a tail call (bit `2`)
             self.emit_call(s['form'] & 1, f, nfp, en, one, self.cs(args), self.cs(rets), st)
         elif k == 'callIf':
@@ -585,7 +589,9 @@ class Emitter:
             # a tail call (bit `2`, or the loop tail) is outside `main` and followed by `ret []`
             if s['form'] & 4 and len(s['cells']) >= 2:
                 if s['form'] & 2:
-                    self.need(not self.X.main, 62, st)
+                    self.need(not self.X.main and self.X.loop_ok(f, s['form']), 62, st)
+                else:
+                    self.need(self.X.loop_ok(f, s['form']), 63, st)
                 self.emit_call(s['form'], f, s['cells'][0], s['cells'][1], self.c(cv), self.cs(args), [], st)
                 if s['form'] & 2:
                     st.tail = True
@@ -602,7 +608,8 @@ class Emitter:
                 self.push(('fail', 72), st)
                 return
             nfp, jn, en, one = s['cells'][:4]
-            self.need(self.sel_ok(st.sc, self.c(xv), len(fs_), s['sel'], st), 73, st)
+            self.need(self.sel_ok(st.sc, self.c(xv), len(fs_), s['sel'], st) and
+                      all(g not in self.X.loops for g in fs_), 73, st)
             self.emit_dispatch(self.c(xv), fs_, s['tbl'], nfp, jn, en, one, s['tgts'][0], self.cs(args), self.cs(rets),
                                st)
         elif k == 'ret':

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.Emit.SoundGlue
 
-  The emitter's soundness on the guest: `RunSound j` of a function whose emitter checks pass and
-  whose callees' contracts ask nothing of a call's frame but what its run gives.
+  The emitter's soundness on the guest: `RunSound j` of a function whose emitter checks pass.
 -/
 
 module
@@ -13,15 +12,15 @@ public import LeanVM.Guest.Emit.Spec
 /-!
 # `RunSound` from the emitter's checks
 
-`runSound_of_emit`: function `j`'s emitter checks (`EmitAt`) and its callees' contracts trivial
-(`simpleCallees`: callees the program checks, with no self frame pointer cells, bounds, memory or
-tagged tuples) give `RunSound j`. The walk's environment is the function's (`walkEnv`, its `kret`
+`emit_sound`: function `j`'s emitter checks (`EmitAt`) give `RunSound j`; its callees are
+functions the program checks, with no bounds, memory or tagged tuples, and no self frame pointer
+cell but a loop callee's, which its calls store (`calleesOk`). The walk's environment is the function's (`walkEnv`, its `kret`
 the return words `Local.RetW`, `Q := True`); `blockSim_body` gives the body's claim from the run at
 its entry (`sim_init`) and the code agreeing (`agrees_run`), under `BodyHyps`:
 
-* the callees' contracts (`calleeOk_triv`): the callee a call names with its arity (`arityOk`) is
+* the callees' contracts (`calleeOk_of`): the callee a call names with its arity (`arityOk`) is
   the one its entry is (`sig_name_inj`), its contract `RunSound`'s premise, its precondition
-  trivial;
+  empty but a loop callee's own pointer, which the call's frame holds (`CallFrame`);
 * the return's continuation (`RetFacts` to `RetW`, `retOk`: the arity, none in `main`, no bounds
   after), a tail call's `kret []`;
 * the cells' bound (`entryOk`).
@@ -36,13 +35,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
   LeanVM.Guest.Local LeanVM.Guest.EmitFacts
 
 public section
-
-/-- A signature asking nothing of a call's frame: no self frame pointer cells, bounds, memory or
-tagged tuples. -/
-@[expose] def trivSig (s : Sig) : Bool := s.env.isEmpty && s.pre.isEmpty && s.mem.isEmpty && s.sem.isEmpty
-
-/-- **Every callee a function names** is one the program checks, with a trivial contract. -/
-@[expose] noncomputable def simpleCallees (C : Cert) : Bool := C.callees.all fun i ↦ good i && trivSig (glob.sig i)
 
 /-- The walk's environment of function `j` at frame `fp`. -/
 @[expose] noncomputable def walkEnv (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ)
@@ -66,38 +58,45 @@ theorem sigIs_spec {ss : List Sig} {f : String} {na nr : ℕ} (h : sigIs ss f na
   simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq] at he
   exact ⟨s, hs, he.1.1, he.1.2, he.2⟩
 
-/-- **A trivial callee's contract** as the walk reads it. -/
-theorem calleeOk_triv {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {fp : K} {k : ℕ}
+/-- **A callee's contract** as the walk reads it. -/
+theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {fp : K} {k : ℕ}
     {Prog : Core.Program} {cert : String → Cert} {A' : String → K → List E → List E → Prop} {Kn : Prop}
-    (hX : CtxOf j X) (hs : simpleCallees (certOf j) = true)
+    (hX : CtxOf j X) (hs : calleesOk X ((certOf j).callees.map glob.sig) = true)
+    (hg : (certOf j).callees.all good = true)
     (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
     (hjt : JTHolds glob L) {f : String} {na nr : ℕ}
     (hsig : sigIs ((certOf j).callees.map glob.sig) f na nr = true) :
     CalleeOk (walkEnv j X A L fp k Prog cert A') Kn f na nr := by
   obtain ⟨s, hsm, hname, hna, hnr⟩ := sigIs_spec hsig
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hsm
-  have hgt := List.all_eq_true.mp hs i hi
-  simp only [Bool.and_eq_true] at hgt
-  obtain ⟨hgood, htriv⟩ := hgt
-  have hg := hgood
-  simp only [good, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hg
-  simp only [trivSig, Bool.and_eq_true, List.isEmpty_iff] at htriv
-  obtain ⟨⟨⟨henv, hpre⟩, hmem⟩, hsem⟩ := htriv
+  have hgood := List.all_eq_true.mp hg i hi
+  have hg' := hgood
+  simp only [good, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hg'
+  have hok := List.all_eq_true.mp hs _ (List.mem_map_of_mem hi)
+  simp only [calleeOk, Bool.and_eq_true, Bool.or_eq_true] at hok
+  obtain ⟨⟨⟨hpre, hmem⟩, hsem⟩, henv⟩ := hok
   unfold CalleeOk
-  refine ⟨Pre glob L i, Post Prog glob L cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_, fun _ _ _ _ pv _ _ _ _ ↦ ?_⟩
+  refine ⟨Pre glob L i, Post Prog glob L cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_,
+    fun _ _ args loop pv _ _ hlen hloop hf ↦ ⟨hgood, hjt, ?_, ?_, ?_, ?_⟩⟩
   · obtain ⟨i', h1, h2, hn, he'⟩ := hX.2.2.2.1 f e he
-    have : i = i' := End.sig_name_inj (by omega) hg.2 h1 h2 (by rw [hname]; exact hn.symm)
+    have : i = i' := End.sig_name_inj (by omega) hg'.2 h1 h2 (by rw [hname]; exact hn.symm)
     subst this
     rw [← he']
     exact hC i
   · have := hQ.rl
     rw [hname, hna, hnr] at this
     exact this
-  · refine ⟨hgood, hjt, ?_, ?_, ?_, ?_⟩
-    · rw [henv]; exact EnvHolds.nil
-    · rw [hpre]; intro p hp; simp at hp
-    · rw [hmem]; intro p hp; simp at hp
-    · rw [hsem]; intro p hp; simp at hp
+  · rcases henv with h | ⟨h, hl⟩
+    · rw [List.isEmpty_iff.mp h]; exact EnvHolds.nil
+    · rw [beq_iff_eq.mp h]
+      obtain ⟨w, hw, hwK, hwl, hself⟩ := hf.ptr
+      refine envHolds_single (show L.read (pv * addressOfIndex (2 + (glob.sig i).nargs)) = _ from ?_)
+      have h2 : L.read (pv * addressOfIndex (2 + args.length)) = some w := hself (hloop (hname ▸ hl))
+      rw [hna, ← hlen, h2, Core.eq_ofK_limb hwK, hwl]
+      simp [Sym.val, addressOfIndex]
+  · rw [List.isEmpty_iff.mp hpre]; intro p hp; simp at hp
+  · rw [List.isEmpty_iff.mp hmem]; intro p hp; simp at hp
+  · rw [List.isEmpty_iff.mp hsem]; intro p hp; simp at hp
 
 /-- **The run at a function's entry** simulates the emitter's initial state. -/
 theorem sim_init {E : Env} {np : ℕ} {fp0 : ℕ} {sites : List Site} {k : ℕ} (hk : k ≤ E.Kb)
@@ -108,10 +107,9 @@ theorem sim_init {E : Env} {np : ℕ} {fp0 : ℕ} {sites : List Site} {k : ℕ} 
   refine ⟨hk, RunAt.of_safe rfl (by simpa using hs), ⟨hfp0, fun c e h ↦ ?_, fun d l h ↦ ?_, fun p b e w h ↦ ?_⟩, rfl⟩
   all_goals simp [getF] at h
 
-/-- **A function's `RunSound` from the emitter's checks**, its callees' contracts trivial. -/
-theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : EmitAt j X A)
-    (hs : simpleCallees (certOf j) = true) : RunSound j := by
-  obtain ⟨hX, hok, htab, hlocs, hfp1, -, hret, har, hent⟩ := h
+/-- **A function's `RunSound` from the emitter's checks.** -/
+theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : EmitAt j X A) : RunSound j := by
+  obtain ⟨hX, hok, htab, hlocs, hfp1, -, hret, har, hent, hs, hg⟩ := h
   refine ⟨hfp1, fun L fp k Prog cert A' hfind hpows hκ hfp hcert hC hjt henv hpre hmem hsem hknown hsafe ↦ ?_⟩
   simp only [retOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.isEmpty_iff, Nat.beq_eq] at hret
   obtain ⟨⟨⟨hlast, hrets⟩, hpost⟩, hmainret⟩ := hret
@@ -128,7 +126,7 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
     · exact h
   have hB : BodyHyps E True ((certOf j).callees.map glob.sig) (certOf j).nret := by
     refine ⟨hEok, fun _ ↦ by rw [show E.X.pre = (certOf j).pre from hX.2.2.2.2.2]; exact hpre,
-      fun f na nr h ↦ calleeOk_triv hX hs hC hjt h, fun vs hl ↦ ⟨fun hm st k' hR ↦ ?_, fun hm ↦ ?_⟩,
+      fun f na nr h ↦ calleeOk_of hX hs hg hC hjt h, fun vs hl ↦ ⟨fun hm st k' hR ↦ ?_, fun hm ↦ ?_⟩,
       fun h0 k' hk' r hr hs' ↦ ?_, fun p ↦ ?_⟩
     · refine ⟨by rw [hR.words, hl]; rfl, fun _ ↦ ?_, by rw [hpost]; intro p hp; simp at hp⟩
       obtain ⟨k'', hk'', r, hr, hs'⟩ := hR.back
@@ -163,10 +161,9 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
   rw [← cellOf_locTrie hlen]
   exact runAt_sound hrun m hm
 
-/-- **The emitter's soundness, phase 1** (`EmitSound` on the functions whose callees' contracts are
-trivial, `simpleCallees`): the others keep today's local check (`runSound_of_localPass`). -/
-theorem emit_sound : ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → simpleCallees (certOf j) = true → RunSound j :=
-  fun _ _ hj _ _ h hs ↦ runSound_of_emit hj h hs
+/-- **The emitter's soundness**: the functions whose emitter checks fail keep today's local check
+(`runSound_of_localPass`, `Emit/All.lean`). -/
+theorem emit_sound : EmitSound := fun _ _ hj _ _ h ↦ runSound_of_emit hj h
 
 end
 
