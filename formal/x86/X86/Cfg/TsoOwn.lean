@@ -193,7 +193,10 @@ structure Coupled (O : Oracle) (τ : TState) (σ : CState) (g : Ghost) : Prop wh
   /-- A dirty thread is one whose buffer holds a shared store. -/
   dirty : ∀ i, g.dirty i = false → ownedPrefix g i (τ.buf i) = τ.buf i
 
-/-- **The reduction theorem** (to prove; stated): for a disciplined program, every x86-TSO execution is coupled to a
+/-- SUPERSEDED: this statement is false (flushes may be delayed forever, the dirty flag cannot be set when a lag
+starts, a goal reading the ghost, a non-local oracle); `TsoReduction2` in `X86/Cfg/TsoRed2.lean` replaces it.
+
+**The reduction theorem** (stated): for a disciplined program, every x86-TSO execution is coupled to a
 disciplined SC one; so what the SC machine inevitably reaches, the TSO machine inevitably reaches up to the coupling.
 Its hypotheses: Kraken's frame property and Kraken never unmapping a byte (`KrakenKeeps`), both theorems about
 Kraken's definitions to prove. -/
