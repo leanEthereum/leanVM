@@ -36,6 +36,24 @@ theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → 
   rw [loadInt_of_get? _ _ 8 _ hget, hb]
   rfl
 
+/-- The `n` bytes at `a`, little-endian (a narrow load). -/
+def wordN (d : DataMem) (a : BitVec 64) (n : Nat) : BitVec 64 := BitVec.ofInt 64 ((Mem.loadInt d a n).getD 0)
+
+/-- The environment's `w` bytes of a mapped region, as the machine's. -/
+theorem load_eqN {m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat}
+    {b : BitVec 64} {n off w : Nat} (hr : R[r]? = some (b, n)) (hmap : Mapped m.dmem b n) (hoff : off + w ≤ n) :
+    (Env.ofMachine m R vars ret).load r off w = wordN m.dmem (b + BitVec.ofNat 64 off) w := by
+  have hb : (Env.ofMachine m R vars ret).base r = b := Env.base_eq hr
+  have hget : ∀ i < w, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 i) =
+      some ((m.dmem.get? (b + BitVec.ofNat 64 (off + i))).getD 0) := fun i hi => by
+    rw [← add_ofNat_add]
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hmap (off + i) (by omega))
+    rw [hy]
+    rfl
+  unfold wordN Env.load
+  rw [loadInt_of_get? _ _ w _ hget, hb]
+  rfl
+
 /-- **A word of a region after a block**: the symbolic value the block leaves there. -/
 theorem Sym.Match.word [Labels] {env : Env} {S : SState} {m : MachineData} (hm : Match env S m) (hwf : env.WF)
     {r o sz sz' : Nat} {b : BitVec 64} (hr : S.regions[r]? = some sz) (hb : env.regions[r]? = some (b, sz'))

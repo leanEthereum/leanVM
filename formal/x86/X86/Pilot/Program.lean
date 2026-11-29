@@ -42,6 +42,7 @@ public import X86.Pilot.GrindCheck
 public import X86.Pilot.LayerRead
 public import X86.Pilot.FoldedCount
 public import X86.Pilot.LanesCount
+public import X86.Pilot.WordMapSlot
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -345,6 +346,11 @@ theorem lanesCount [Host] (h : Host.prog = X86.Code.prog) :
   have hfp := X86.Code.F.Count_2.placed h
   rw [← Nat.add_zero X86.Code.F.Count_2.offset, ← hfp.label X86.Code.F.Count_2.entry_at] at hfc
   exact LanesCount.spec (X86.Code.F.Count.placed h) hfc
+
+/-- `stable_lean_vm_core::cpu::hints::WordMap::slot`, linear probing: its contract at its address in the program. -/
+theorem wordMapSlot [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Slot.offset) WordMapSlot.Pre WordMapSlot.Post :=
+  WordMapSlot.spec (X86.Code.F.Slot.placed h)
 
 end
 
