@@ -85,6 +85,8 @@ else
 
 **Placement only.** Two things the back end needs about a `match` change where its values are placed, never what the program computes, and the notation infers both from the program's shape (`Dsl/Placement.lean`): a `match` followed in its block by another `match`, nothing emitted between them, is chained into it (each arm ends in the next dispatch); and the arms of a `match` that hash read the Keccak padding constants from cells set before the `match`, unless it is chained from the one before. A reviewer can ignore both; a rewrite that moves a statement between two matches changes the placement (and so the bytecode), not the meaning.
 
+One shape the inference does not cover: a `match` whose arms do not hash but which sets the Keccak constants before its arms all the same (`open_stacked`'s `level_rate` match). It stays builder calls, `let t ← B.targets [...]`, `Keccak.inlineArms`, `discard <| B.matchArms x arms`, with a comment saying why.
+
 ### Loops
 
 ```lean
