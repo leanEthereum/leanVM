@@ -188,7 +188,7 @@ theorem loopQ_step (hr : r.Ok) :
   rw [hfL] at hfn
   obtain rfl : fn = fl := Option.some.inj (hfn.symm.trans hfl)
   rw [hpl] at hpar
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   -- the counter below the bound, at the callee
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 17 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧

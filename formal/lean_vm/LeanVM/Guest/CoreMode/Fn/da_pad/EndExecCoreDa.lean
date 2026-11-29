@@ -63,7 +63,7 @@ theorem daV_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
       σ (.n (val% «da_verify» "gap_g")) = Protocol.Verifier.gen ^ (guest_const% DA_MAX_ROWS - n) := by
   obtain ⟨hbody, hflat, hpd, -⟩ := dv_shape
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv B1.Da.find_da_verify
   rw [B1.stmtsEqb_sound hbody, holdsList_append] at hb
   obtain ⟨hallC, -⟩ := B1.Digest.holdsList_flat B1.Da.dvP hflat _ _ hb
@@ -118,7 +118,7 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   obtain ⟨-, -, h2, -⟩ := hpar
   -- `da_padding`'s return
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [B1.stmtsEqb_sound hbody, holdsList_append] at hb
   obtain ⟨hallC, -⟩ := B1.Digest.holdsList_flat B1.Da.dvP hflat _ _ hb

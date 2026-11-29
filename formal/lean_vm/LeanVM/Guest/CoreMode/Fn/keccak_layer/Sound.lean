@@ -45,7 +45,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
   obtain rfl : fn = fL := Option.some.inj (hf.symm.trans hfL)
   obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := layQ_all hr I hI _ σ bufs kids ht first hfi rfl
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
   obtain ⟨hcur, -⟩ := layer_cur hfi (fun _ _ _ h ↦ Res.KidRel.rel h) hy h9 h10 hbL hb
   refine ⟨p, y, h9, h10, hy, ?_, by omega⟩

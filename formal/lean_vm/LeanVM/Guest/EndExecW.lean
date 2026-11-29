@@ -137,7 +137,7 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs
     simp only [Tree.name] at hn'
     subst hn'
     exact absurd this (by decide)
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨p0, prest, e1, hps, hσ0, -⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot I hI
     f σ bufs kids fn hn hf hl
   exact ⟨p0, prest, e1, hps, hσ0⟩

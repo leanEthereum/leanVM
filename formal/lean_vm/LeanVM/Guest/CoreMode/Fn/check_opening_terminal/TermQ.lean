@@ -112,7 +112,7 @@ theorem termQ_step (hr : r.Ok) :
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hfs := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := hr.log28
