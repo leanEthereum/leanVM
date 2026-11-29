@@ -20,7 +20,9 @@ computes it here, at elaboration, and writes it into a definition as literal dat
 
 * `decFn n`: the core function the constant `n` holds, read off its definition's term (the
   generated packs' constructors, lists, appends and the definitions they name);
-* `mapE`: the term of a map, its entries in chunks (`Map.e`).
+* `mapE`: the term of a map, its entries in chunks (`Map.e`);
+* `cmdE`: the term of a reference function's command, so that a large one's pieces are literals
+  checked equal to it once each (`B1/Sig/SpWotsLinks.lean`).
 
 Nothing here is trusted: the kernel checks the map written, and a wrong entry can only make a
 check fail.
@@ -115,6 +117,24 @@ def tmE {X : Type} [ToExpr X] : Tm X → Expr
 /-- The term of a list of type `ty`. -/
 def listE (ty : Expr) (l : List Expr) : Expr :=
   l.foldr (mkApp3 (mkConst ``List.cons [.zero]) ty) (mkApp (mkConst ``List.nil [.zero]) ty)
+
+/-- The term of a command over names. -/
+partial def cmdE {X : Type} [ToExpr X] : Cmd X → Expr
+  | .load d p off => mkApp4 (mkConst ``Cmd.load) (toTypeExpr X) (tmE d) (tmE p) (mkNatLit off)
+  | .hash2 l0 l1 r0 r1 o0 o1 =>
+      mkAppN (mkConst ``Cmd.hash2) #[toTypeExpr X, tmE l0, tmE l1, tmE r0, tmE r1, tmE o0, tmE o1]
+  | .ifNz c z n => mkAppN (mkConst ``Cmd.ifNz) #[toTypeExpr X, tmE c, cmdsE z, cmdsE n]
+  | .eq a b => mkApp3 (mkConst ``Cmd.eq) (toTypeExpr X) (tmE a) (tmE b)
+  | .range x y t1 t2 k =>
+      mkAppN (mkConst ``Cmd.range) #[toTypeExpr X, tmE x, tmE y, tmE t1, tmE t2, tmE k]
+  | .keccak ins outs i o =>
+      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, toExpr i, toExpr o]
+  | .match_ c arms => mkApp3 (mkConst ``Cmd.match_) (toTypeExpr X) (tmE c)
+      (listE (mkApp (mkConst ``List [.zero]) (mkApp (mkConst ``Cmd) (toTypeExpr X)))
+        (arms.map cmdsE))
+where
+  tmsE (ts : List (Tm X)) : Expr := listE (mkApp (mkConst ``Tm) (toTypeExpr X)) (ts.map tmE)
+  cmdsE (cs : List (Cmd X)) : Expr := listE (mkApp (mkConst ``Cmd) (toTypeExpr X)) (cs.map cmdE)
 
 /-- The term of a map, its entries in chunks of `256` (`Map.e`). -/
 def mapE {X : Type} [ToExpr X] (m : Map X) : Expr :=

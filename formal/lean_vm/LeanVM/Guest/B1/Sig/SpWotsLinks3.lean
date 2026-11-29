@@ -17,9 +17,12 @@ open LeanVM.Guest.Ref
 
 public section
 
-theorem sp_piece_12 : spPiece 12 = true := by decide +kernel
-theorem sp_piece_13 : spPiece 13 = true := by decide +kernel
-theorem sp_piece_14 : spPiece 14 = true := by decide +kernel
+theorem sp_piece_12 : spPiece 12 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_13 : spPiece 13 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_14 : spPiece 14 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
 
 /-- No two values own one name. -/
 theorem sp_distinct : distinct spMap.ent 0 = true := by decide +kernel

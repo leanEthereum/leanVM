@@ -14,10 +14,14 @@ namespace LeanVM.Guest.B1.Sig
 
 public section
 
-theorem sp_piece_4 : spPiece 4 = true := by decide +kernel
-theorem sp_piece_5 : spPiece 5 = true := by decide +kernel
-theorem sp_piece_6 : spPiece 6 = true := by decide +kernel
-theorem sp_piece_7 : spPiece 7 = true := by decide +kernel
+theorem sp_piece_4 : spPiece 4 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_5 : spPiece 5 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_6 : spPiece 6 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_7 : spPiece 7 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Sig
