@@ -233,6 +233,18 @@ theorem walk_then (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (
   exact Eventually.bind (walk_ok hp hwf _ [] i _ S lv hw rfl (fun _ h => mem_of_allOf hret h) trivial d hm)
     fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
+/-- **A walk run, its leaves by a property**: as `walk_then`, the continuation given for every leaf at once, for a walk
+whose leaves are not known one by one (one walk of a decided family). -/
+theorem walk_cases (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
+    (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
+    (cont : ∀ lf ∈ lv, ∀ st', lf.Holds env k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st := by
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  exact Eventually.bind (walk_ok hp hwf _ [] i _ S lv hw rfl hret trivial d hm) fun st ⟨lf, hlf, h⟩ => cont lf hlf st h
+
 /-- **A walk's leaves, reached**: from a state `S` describes at directive `i`, the machine reaches one of them. -/
 theorem run_reaches (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} {fuel : Nat}
     (hw : run code jt cuts i S fuel = some lv) (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)

@@ -111,6 +111,11 @@ theorem Match.sameOutside_range (hm : Match env S m) (hwf : env.WF) {lim : List 
   rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
+/-- A leaf's branch condition, by membership. -/
+theorem CondsOk.of_mem {cs : List (SBool × Bool)} (h : CondsOk env cs) {c : SBool} {b : Bool} (hm : (c, b) ∈ cs) :
+    c.eval env = b :=
+  mem_of_allOf h hm
+
 /-- The callee-saved registers as at the walk's start. -/
 def csOk (S : SState) : Bool := ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun q => S.reg q == some (.reg q)
 
