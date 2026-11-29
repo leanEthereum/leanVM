@@ -57,7 +57,7 @@ def main(check=False):
         for k in sorted(fns):
             pairs = sorted((x, G[x]) for x in fns[k] if x in G)
             out.append(f'noncomputable def Fn.«{k}».pows : Exec.PowTree := {tree(pairs)}\n'
-                       f'theorem Fn.«{k}».pows_ok : pows.OkW := Exec.PowTree.okW_of_okWB (by decide +kernel)\n')
+                       f'theorem Fn.«{k}».pows_ok : pows.OkW := Exec.PowTree.okW_of_okMB (by decide +kernel)\n')
         out.append('\nend\n\nend LeanVM.Guest\n')
         want[os.path.join(OUT, pack + '.lean')] = ''.join(out)
     want = genfiles.group_packs(want, OUT, 'CoreMode.Pows', genfiles.header('core-mode/pows.py'),

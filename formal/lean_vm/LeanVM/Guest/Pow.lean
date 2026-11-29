@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Pow
 
-  Powers of `g` for the kernel: `g^e` as the product of five table entries, one per hexadecimal
-  digit of `e`, and the check of a search tree of powers by it.
+  Powers of `g` for the kernel: `g^e` as the product of two table entries, and the check of a
+  search tree of powers by it.
 -/
 
 module
@@ -49,8 +49,9 @@ theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
 
 The kernel evaluates a product of `K` bit by bit, through `BitVec` and a well-founded fold.
 `mulN` is the product on the words of `K` as `ℕ`, by the loop of `BF64.mulShift`
-(`FastFields.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`), and
-`gpowN` is `gpowW` by it (`ofBits_gpowN`). -/
+(`FastFields.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`): `mulShiftN`,
+and for the kernel `mulShiftK`, the same loop by the recursor on the native operations themselves
+(`mulShiftK_eq`). -/
 
 /-- `2^64`. -/
 def w64 : ℕ := 18446744073709551616
@@ -169,16 +170,6 @@ theorem ofBits_gwN (w d : ℕ) : K.ofBits (gwN w d) = gw w d := by
   rw [gwN, elemR_eq, elemR_eq]
   rfl
 
-/-- `gpowW` on words in `ℕ`. -/
-def gpowN (e : ℕ) : ℕ :=
-  mulN (mulN (mulN (mulN (gwN 0 (e % 16)) (gwN 1 (e / 16 % 16))) (gwN 2 (e / 256 % 16)))
-    (gwN 3 (e / 4096 % 16))) (gwN 4 (e / 65536 % 16))
-
-/-- **`gpowN` is `gpowW`.** -/
-theorem ofBits_gpowN (e : ℕ) : K.ofBits (gpowN e) = gpowW e := by
-  simp only [gpowN, ofBits_mulN, ofBits_gwN]
-  rfl
-
 /-! ## Powers by one product
 
 `gpowM e` is `g^e` for `e < 2^20` by one product, of `g^(e % 1024)` and `g^(1024·(e / 1024))` from
@@ -269,35 +260,24 @@ def PowTree.decOkW : (t : PowTree) → Decidable t.OkW
 
 instance (t : PowTree) : Decidable t.OkW := PowTree.decOkW t
 
-/-- `PowTree.OkW` as a `Bool`, on words in `ℕ` (`gpowN`). -/
-def PowTree.okWB : PowTree → Bool
-  | .leaf => true
-  | .node k e l r => Nat.blt e 1048576 && Nat.beq k (gpowN e) && l.okWB && r.okWB
-
 /-- A pair checked on words is a power of `g` by digits. -/
-theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowN e) = true) : K.ofBits k = gpowW e := by
-  rw [Nat.eq_of_beq_eq_true h, ofBits_gpowN]
+theorem gpowW_of_beq {k e : ℕ} (h : Nat.beq k (gpowM e) = true) (he : e < 2 ^ 20 := by decide) :
+    K.ofBits k = gpowW e := by
+  rw [Nat.eq_of_beq_eq_true h, ofBits_gpowM he, gpowW_eq he]
 
-/-- **`PowTree.OkW`, decided on words.** -/
-theorem PowTree.okW_of_okWB : ∀ {t : PowTree}, t.okWB = true → t.OkW
-  | .leaf, _ => trivial
-  | .node _ _ _ _, h => by
-    simp only [okWB, Bool.and_eq_true, Nat.blt_eq] at h
-    obtain ⟨⟨⟨he, hk⟩, hl⟩, hr⟩ := h
-    exact ⟨he, gpowW_of_beq hk, okW_of_okWB hl, okW_of_okWB hr⟩
-
-/-- `PowTree.OkW` as a `Bool`, one product a pair (`gpowM`). -/
-def PowTree.okMB : PowTree → Bool
-  | .leaf => true
-  | .node k e l r => Nat.blt e 1048576 && Nat.beq k (gpowM e) && l.okMB && r.okMB
+/-- `PowTree.OkW` as a `Bool`, one product a pair (`gpowM`), walked by the recursor. -/
+noncomputable def PowTree.okMB (t : PowTree) : Bool :=
+  PowTree.rec (motive := fun _ ↦ Bool) true
+    (fun k e _ _ rl rr ↦ Nat.blt e 1048576 && Nat.beq k (gpowM e) && rl && rr) t
 
 /-- **`PowTree.OkW`, decided by one product a pair.** -/
 theorem PowTree.okW_of_okMB : ∀ {t : PowTree}, t.okMB = true → t.OkW
   | .leaf, _ => trivial
-  | .node _ _ _ _, h => by
-    simp only [okMB, Bool.and_eq_true, Nat.blt_eq, Nat.beq_eq] at h
-    obtain ⟨⟨⟨he, rfl⟩, hl⟩, hr⟩ := h
-    exact ⟨he, (ofBits_gpowM he).trans (gpowW_eq he).symm, okW_of_okMB hl, okW_of_okMB hr⟩
+  | .node k e l r, h => by
+    have h' : (Nat.blt e 1048576 && Nat.beq k (gpowM e) && l.okMB && r.okMB) = true := h
+    simp only [Bool.and_eq_true, Nat.blt_eq] at h'
+    obtain ⟨⟨⟨he, hk⟩, hl⟩, hr⟩ := h'
+    exact ⟨he, gpowW_of_beq hk he, okW_of_okMB hl, okW_of_okMB hr⟩
 
 theorem PowTree.ok_of_okW : ∀ {t : PowTree}, t.OkW → t.Ok
   | .leaf, _ => trivial

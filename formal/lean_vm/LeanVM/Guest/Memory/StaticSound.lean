@@ -67,7 +67,7 @@ theorem constOk_spec {w : E} {e : ℕ} (h : constOk w e = true) : w = ofK (addre
       rw [decide_eq_true_eq] at h0
       rw [h0, Parameters.addressOfIndex, g_pow_eq_ofBits h64]
     · rw [decide_eq_true_eq] at h0
-      rw [h0, Pow.ofBits_gpowN, Pow.gpowW_eq he]
+      rw [h0, Pow.ofBits_gpowM he]
   refine ⟨E.ext fun i => ?_, he⟩
   rw [limb_ofK]
   fin_cases i
