@@ -76,7 +76,7 @@ class W:
         return self._v[name]
 
     def idx_rw(self, fs=(), sb=(), sk=()):
-        """Rewrites of `B2C.fs`, `wSB`, `wSK` at the named functions by their core indices."""
+        """Rewrites of `Deployed.fs`, `wSB`, `wSK` at the named functions by their core indices."""
         g = self.g
         out = ['fs_idx (j := %d) (f := "%s") (by decide +kernel)' % (g.by[n], n) for n in dict.fromkeys(fs)]
         out += ['wSB_idx (j := %d) (f := "%s") (by decide +kernel)' % (g.by[n], n) for n in dict.fromkeys(sb)]
