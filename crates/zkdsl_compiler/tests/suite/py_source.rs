@@ -81,6 +81,14 @@ fn all_py_programs() {
     }
 }
 
+#[test]
+fn function_calls_in_the_language_guide_compile() {
+    let (_, functions) = include_str!("../../zkDSL.md").split_once("## Functions\n").unwrap();
+    let (_, example) = functions.split_once("```python\n").unwrap();
+    let (source, _) = example.split_once("```").unwrap();
+    compile(&parse(source).unwrap());
+}
+
 /// Both documented import spellings are tolerated (and skipped).
 #[test]
 fn snark_lib_import_forms() {
