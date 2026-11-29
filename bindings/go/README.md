@@ -6,7 +6,7 @@ Go bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation
 
 <!-- x-release-please-start-version -->
 ```sh
-go get leanvm.org/go@v0.19.1
+go get leanvm.org/go@v0.19.2
 ```
 <!-- x-release-please-end -->
 
@@ -68,6 +68,7 @@ func main() {
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.Bytes()` and never sign two different messages at the same index.
 - leanSPHINCS keys are stateless and deterministic, and sign at most 2^30 messages.
 - `CacheBytes()` returns an `XmssSecretKey`'s trees, which are not secret; `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF
 

@@ -31,6 +31,14 @@ pub const BATCH_GRINDING_BITS: u32 = 13;
 /// Before every commitment's OOD point.
 pub const OOD_GRINDING_BITS: u32 = 15;
 
+// A fold raises the rate by its size minus the domain's reduction (`derive_config`).
+const _: () = assert!(RS_DOMAIN_INITIAL_REDUCTION_FACTOR <= INITIAL_FOLDING_FACTOR);
+const _: () = assert!(RS_DOMAIN_SUBSEQUENT_REDUCTION_FACTOR <= SUBSEQUENT_FOLDING_FACTOR);
+// The recursion guest rotates the terminal point left by the lane fold to index it by witness coordinate, and the
+// residual segment is what the last lane challenges rotate past, so the residual may never be longer than that fold
+// (`aggregation`'s placeholder emitter re-checks this per derived candidate).
+const _: () = assert!(RESIDUAL_MAX_LOG <= INITIAL_FOLDING_FACTOR);
+
 #[rustfmt::skip]
 const WHIR_QUERIES: [[&[usize]; MAX_STACKED_LOG - MIN_STACKED_LOG + 1]; MAX_LOG_INV_RATE - MIN_LOG_INV_RATE + 1] = [
     [&[230,60,42], &[225,58,38], &[222,57,35], &[220,56,34], &[219,55,33,27], &[218,55,32,25], &[218,55,32,24], &[218,55,32,23], &[218,55,32,23,20], &[218,55,32,23,19], &[218,55,32,23,18], &[218,55,32,23,18], &[218,55,32,23,18,16], &[218,55,32,23,18,15], &[218,55,32,23,18,15]],

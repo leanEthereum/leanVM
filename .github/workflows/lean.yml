@@ -397,7 +397,9 @@ jobs:
       # registry dependencies cached, as in rust.yml; only `main` saves.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: formal/lean_vm/scripts
+          workspaces: |
+            formal/lean_vm/scripts
+            . -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The gate's lean_vm part, as `check-all.sh` schedules it: the files derived from the guest (not
       # committed, `formal/.gitignore`) written by `regen-guest.sh`, with the modules that read none of them

@@ -12,8 +12,8 @@ and its file, with its path at its first citation. The Lean is the Rust's checke
 transcribed. It is split as `crates/verifier/src` is, in reading order:
 
 * this file: the WHIR parameters, the security target and the grinding rule, the stacked claims'
-  cap (`whir.rs`, `transcript.rs`, `lib.rs`); the Rust test `whir_query_table.rs`
-  (`crates/experimental_prover/lean_vm_core/tests/verifiers/`) reads `queryTable` and these
+  cap (`whir.rs`, `transcript.rs`, `lib.rs`); the Rust test `query_table.rs`
+  (`crates/verifier/tests/whir_table/`) reads `queryTable` and these
   constants from this file by path;
 * `Verifier/Transcript.lean`: the duplex sponge, and a program `VerifierProgram` of a small
   language, which `runProof` reads on a proof over a permutation `π : KeccakState → m KeccakState`
@@ -39,10 +39,10 @@ aggregate's in-circuit verifier of its children does
 ## The WHIR parameters
 
 The Rust verifier carries its WHIR constants, the ladder geometry (`derive_config`) and the query
-counts (`WHIR_QUERIES`) itself (`crates/verifier/src/whir.rs`); they are the prover's
-(`crates/pcs/src/whir_config.rs`, its ladder `derive_ladder` and `derive_ladder_shape`), as the tests `whir_query_table_matches_the_search` and
-`grinding_constants_match_the_prover` (`crates/lean_vm_core/tests/verifiers/whir_query_table.rs`)
-check, the latter on this file's constants too. The stacking window is `MIN_STACKED_LOG` and
+counts (`WHIR_QUERIES`) itself (`crates/verifier/src/whir.rs`); they are the parameter search's
+(`crates/verifier/tests/whir_table/search.rs`, its ladder `derive_ladder`), as the test
+`whir_query_table_matches_the_search` (`query_table.rs` beside it) checks, and
+`lean_constants_match_rust` checks this file's constants. The stacking window is `MIN_STACKED_LOG` and
 `MAX_STACKED_LOG` (`crates/verifier/src/layout.rs`). The specification describes the protocol these
 parameters instantiate (Annex B, `fig:protocol`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`)
 and gives no numbers.
@@ -59,16 +59,14 @@ every commitment, the stack's and each level's, takes one out-of-domain point af
 `oodGrindingBits = 15` bits (`read_ood`, `crates/verifier/src/lib.rs`), and the stacked
 opening's batching grinds `batchGrindingBits = 13` bits.
 
-The query counts are the Rust's *output*, not its derivation: the prover's search (`search_level`,
-`whir_config.rs`) minimises the queries of each level subject to the round-by-round target
+The query counts are the Rust's *output*, not its derivation: the parameter search (`search_level`,
+`crates/verifier/tests/whir_table`) minimises the queries of each level subject to the round-by-round target
 `2^-125` of Annex B's Theorem `thm:rbr`, through an exact integer check of each count
-(`query_count`, `whir_config.rs`), and this module does not restate that search. The table is the Rust
+(`query_count`), and this module does not restate that search. The table is the Rust
 verifier's `WHIR_QUERIES` (`whir.rs`), indexed by rate exponent `1..4` and stack size
 `16..30`; outside that window `ladder` is `none`, as the verifier rejects (`whir_queries`,
-`whir.rs`; the prover's `validate_log_inv_rate`, `whir_config.rs`). `ladder` takes
-the stack size `μ`, as the verifier's `derive_config` does (the PCS crate's API takes
-`m = μ + LOG_PACKING`, `crates/pcs/src/pack.rs`), and the rate exponent is announced with the
-sizes.
+`whir.rs`). `ladder` takes the stack size `μ`, as the verifier's `derive_config` does, and the rate
+exponent is announced with the sizes.
 -/
 
 namespace LeanVM.Parameters.Whir
@@ -130,7 +128,7 @@ structure Level where
 /-- The levels after the first, as pairs (fold, rate exponent): while more than `residualMaxLog`
 variables remain, fold `subsequentFold` of them (or all that remain) at the rate exponent the
 previous level's fold and the pending domain reduction give (`derive_config`, `whir.rs`;
-the prover's `derive_ladder`, `whir_config.rs`, with `derive_ladder_shape`'s rate rule). `fuel` bounds the
+the parameter search's `derive_ladder`, `crates/verifier/tests/whir_table`). `fuel` bounds the
 recursion; every level folds at least one variable, so `remaining` fuel is enough. -/
 def levelsFrom : (fuel remaining prevFold prevRate reduction : ℕ) → List (ℕ × ℕ)
   | 0, _, _, _, _ => []
@@ -168,7 +166,7 @@ def queryTable : List (List (List ℕ)) := [
    [55, 32, 23, 18, 16, 14]]]
 
 /-- The window the parameters are defined on: the stacking window and the rate range `1..4`
-(`whir_queries`, `whir.rs`; the rate also `lib.rs` and `whir_config.rs`). -/
+(`whir_queries`, `whir.rs`; the rate also `lib.rs`). -/
 def Admissible (μ logInvRate : ℕ) : Prop :=
   minLogStack ≤ μ ∧ μ ≤ maxLogStack ∧ 1 ≤ logInvRate ∧ logInvRate ≤ 4
 
@@ -212,7 +210,7 @@ end LeanVM.Protocol.Compile
 namespace LeanVM.Protocol.Verifier
 
 /-- `MAX_STACKED_CLAIMS`: the stacked opening's batching is accounted for up to this many claims,
-the ring-switched one included (`lib.rs`; the prover's `whir_config.rs`). -/
+the ring-switched one included (`lib.rs`, which the parameter search reads). -/
 def maxStackedClaims : ℕ := 512
 
 end LeanVM.Protocol.Verifier

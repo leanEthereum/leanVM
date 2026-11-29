@@ -17,33 +17,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "experimental_parallel"
-version = "0.1.0"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "experimental_pcs"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "experimental_primitives",
- "fiat_shamir_prover",
- "tracing",
- "verifier",
-]
-
-[[package]]
-name = "experimental_primitives"
-version = "0.1.0"
-dependencies = [
- "experimental_parallel",
- "fiat_shamir_prover",
- "keccak256",
-]
-
-[[package]]
 name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
@@ -147,14 +120,6 @@ dependencies = [
  "fiat_shamir_prover",
  "keccak256",
  "verifier",
-]
-
-[[package]]
-name = "leanvm-whir-fold-table"
-version = "0.0.0"
-dependencies = [
- "experimental_pcs",
- "keccak256",
 ]
 
 [[package]]
