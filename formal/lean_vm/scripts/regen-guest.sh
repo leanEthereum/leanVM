@@ -4,7 +4,7 @@
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
-#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core changes vt memory deployed whir count tables decoder backend traced pieces cpleval
+#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #
@@ -21,7 +21,8 @@
 # WHIR's folding). The `programs` step writes the Lean back end's compilation of the test programs
 # (`tests/LeanVMTests/Programs/`): the compiler's, the verifiers' fixture program, the VM's and the prover's (a
 # template at each of its counts) and the aggregation tests' snippets, which the Rust tests, the Fibonacci
-# benchmark and the fixtures load. The `backend`
+# benchmark and the fixtures load. The `core-mode` step writes the core route's families and every function's heap
+# certificate checked (`scripts/core-mode/`, `LeanVM/Guest/CoreMode/Gen/`). The `backend`
 # step writes the Lean back end's guest data: the soundness obligations' tables and evaluation modules
 # (`guest-oblgen`); the `traced`, `pieces` and `cpleval` steps its kernel-checked compilation of the
 # guest (`guest-traced`, `guest-pieces`, `guest-pieces test`) and the completeness checks' evaluation
@@ -40,13 +41,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-steps=(export programs core changes vt memory deployed whir count tables decoder backend traced pieces cpleval)
+steps=(export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-# The core IR's parse, shared by the core-mode generators; their pairings, computed once while what they
+# The core IR's parse, shared by the core-mode generators; their heap certificates, computed once while what they
 # read is unchanged (`scripts/core-mode/memo.py`).
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
 
@@ -75,12 +76,14 @@ in_place() {
 parts_export=(export) targets_export=()
 parts_programs=(programs) targets_programs=(guest-backend)
 parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_term core_mode_mono
+  core_mode_carry core_mode) targets_core_mode=()
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_deployed=(deployed) targets_deployed=(guest-tables)
 parts_memory=(count_callees memory) targets_memory=(guest-memory)
 parts_whir=(whir_data whir_mat_plan whir_queries) targets_whir=(guest-core)
-parts_count=(count_gen count_vsos) targets_count=()
+parts_count=(count_gen count_vsos count_loops) targets_count=()
 parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
   LeanVM.Guest.Memory.GuestCallees)
 parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Cost.Decoder.GuestPlaces guest-tables)
@@ -156,12 +159,11 @@ part_deployed() {
   gen guest-tables
 }
 
-# The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame
-# walks and route data. Every function keeps its signature (its contract, by hand in its rule file
-# `scripts/core-mode/fn/<f>.py`, or as written) and its frame walk takes its facts from the frame layout and its own
-# walk. A function's own routing rules are in its rule file (`scripts/core-mode/fnrules.py`).
-# After `bridge`: the route data reads the bridge's alignment links (`Bridge/ProgAl/Link*`). The first five read only
-# the core IR, the compiled data, the alignment and the rule files, and write apart: they run at once, the rest after.
+# The core route (`formal/notes/core-mode.md`): its functions' own facts and families registered, their contracts
+# checked against the core calling convention, their powers of `g`, the families' checks over the whole program, and
+# every function's heap certificate with its checks (`heapall.py --emit`). A function's own rules are in its rule file
+# `scripts/core-mode/fn/<f>.py` (`scripts/core-mode/fnrules.py`). Each reads the core IR and the rule files; the heap
+# certificates read the claim list's links (`anylink.py`) and the names' modulus (`CoreNamesMod.lean`).
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -173,7 +175,7 @@ part_core_mode_anylink() {
 }
 
 part_core_mode_sigc() {
-  step "core-mode: each function's signature (scripts/core-mode/sigc.py)"
+  step "core-mode: each function's contract against the core calling convention (scripts/core-mode/sigc.py)"
   python3 -I scripts/core-mode/sigc.py ${check[@]+"${check[@]}"}
 }
 
@@ -182,39 +184,24 @@ part_core_mode_pows() {
   python3 -I scripts/core-mode/pows.py ${check[@]+"${check[@]}"}
 }
 
-part_core_mode_glue() {
-  step "core-mode: the functions' ties to their global index (scripts/core-mode/glue.py)"
-  python3 -I scripts/core-mode/glue.py ${check[@]+"${check[@]}"}
+part_core_mode_term() {
+  step "core-mode: the callers' termination and carried exponent checks (scripts/core-mode/termcall.py)"
+  python3 -I scripts/core-mode/termcall.py ${check[@]+"${check[@]}"}
+}
+
+part_core_mode_mono() {
+  step "core-mode: the mono chain's callers and gap walk checks (scripts/core-mode/monocall.py)"
+  python3 -I scripts/core-mode/monocall.py ${check[@]+"${check[@]}"}
+}
+
+part_core_mode_carry() {
+  step "core-mode: the carried and nonzero facts' checks (scripts/core-mode/carry.py)"
+  python3 -I scripts/core-mode/carry.py ${check[@]+"${check[@]}"}
 }
 
 part_core_mode() {
-  step "core-mode: bodies with calls (scripts/core-mode/callc.py)"
-  python3 -I scripts/core-mode/callc.py --emit ${check[@]+"${check[@]}"}
-  step "core-mode: loop helpers (scripts/core-mode/loopcc.py)"
-  python3 -I scripts/core-mode/loopcc.py --emit ${check[@]+"${check[@]}"}
-  step "core-mode: heap certificates (scripts/core-mode/heap.py)"
-  python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/Gen ${check[@]+"${check[@]}"}
-  step "core-mode: pairings (scripts/core-mode/pair.py)"
-  python3 -I scripts/core-mode/pair.py --emit ${check[@]+"${check[@]}"}
-  step "core-mode: frame walks (scripts/core-mode/frame_gen.py)"
-  in_place core-mode/frame_gen.py python3 -I scripts/core-mode/frame_gen.py
-  step "core-mode: route data (scripts/core-mode/core.py)"
-  python3 -I scripts/core-mode/core.py ${check[@]+"${check[@]}"}
-  step "core-mode: the core route's certificates, the end theorem's assembly (scripts/core-mode/certs.py)"
-  python3 -I scripts/core-mode/certs.py ${check[@]+"${check[@]}"}
-}
-
-# What the core route reads of the bridge (`core-mode`'s glue, pairings and route data): its alignment.
-part_bridge_align() {
-  step "bridge: the hint bridge's alignment checks (scripts/bridge-cert/align.py)"
-  python3 -I scripts/bridge-cert/align.py ${check[@]+"${check[@]}"}
-  step "bridge: the program's alignment assembled (scripts/bridge-cert/progal.py)"
-  python3 -I scripts/bridge-cert/progal.py ${check[@]+"${check[@]}"}
-}
-
-part_bridge_checks() {
-  step "bridge: the jump cells, computed, witness and allocation hints checked (scripts/bridge-cert/checks.py)"
-  python3 -I scripts/bridge-cert/checks.py ${check[@]+"${check[@]}"}
+  step "core-mode: every function's heap certificate and its checks (scripts/core-mode/heapall.py --emit)"
+  python3 -I scripts/core-mode/heapall.py --emit ${check[@]+"${check[@]}"}
 }
 
 part_memory() {
@@ -320,9 +307,13 @@ done
 # first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
 after_exes=(export) after_programs=(export) after_core_ir=(exes)
 after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir) after_changes=(core_ir)
+after_core_mode_fnreg=(core_ir) after_core_mode_anylink=(core_ir) after_core_mode_sigc=(core_ir)
+after_core_mode_pows=(core_ir) after_core_mode_term=(core_ir) after_core_mode_mono=(core_ir)
+after_core_mode_carry=(core_ir) after_core_mode=(core_names core_mode_anylink)
 after_vt=(core_names core_vsat core_valnames changes) after_count_callees=(vt) after_memory=(count_callees)
 after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_data) after_whir_queries=(whir_mat_plan)
-after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_tables=(count_vsos) after_decoder=(tables)
+after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_count_loops=(count_gen) after_tables=(count_vsos)
+after_decoder=(tables)
 after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
 after_cpleval=(pieces_test)
 

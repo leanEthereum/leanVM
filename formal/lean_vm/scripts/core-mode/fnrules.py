@@ -17,7 +17,6 @@ Tables (each a dict by core name, or a list of entries whose first field is a co
   SPLITS       `g`-power splits (`CoreMode.splitsC`)
   CTR_PRE      loops whose run preconditions may be over the counter (`infer.py`)
   CONTRACTS    contracts given by hand (`sigc.py`), as `Mode.Sig` literal fields past the entry
-  CORE_WIN, PAIR_WIN, FRAME_WIN: functions checked in windows of their own sizes, and the sizes (`windows.py`)
   The counts (`scripts/count`, by stable name; `gen.py`, `vscount.py` name no function):
   STATIC       the entry's statically bounded callees `Count/Static.lean` bounds: `(order, kind, Lean name)`, kind
                `const`, `loop` or one its `count_static` writes
