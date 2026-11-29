@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.SpongeModel
+public import X86.Spec.Kit
 public import X86.Code.F.Skip_samples
 public meta import X86.Code.F.Skip_samples
 public meta import X86.Sym
@@ -68,7 +69,7 @@ theorem b_eq (m : MachineData) : B m = F m + BitVec.ofNat 64 936 := by
   simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
 
-theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 32 = rspOf m := BitVec.sub_add_cancel _ _
+theorem b_add (m : MachineData) : B m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
 variable [Host]
@@ -130,15 +131,8 @@ structure LHead (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop
   sp : spongeOf st.data.dmem (selfOf m) = skip t (spongeOf m.dmem (selfOf m))
 
 theorem fb_nat {m : MachineData} (hpre : Pre m) :
-    (F m).toNat = (rspOf m).toNat - 968 ∧ (B m).toNat = (rspOf m).toNat - 32 := by
-  have h := hpre.sp
-  constructor
-  · unfold F
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-    omega
-  · unfold B
-    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
-    omega
+    (F m).toNat = (rspOf m).toNat - 968 ∧ (B m).toNat = (rspOf m).toNat - 32 :=
+  ⟨toNat_below hpre.sp, toNat_below (by have := hpre.sp; omega)⟩
 
 /-- The tables keep their bytes through a frame of `self`, the stack and `sample`'s return slot. -/
 theorem tables {m : MachineData} (hpre : Pre m) {d : DataMem}
@@ -209,9 +203,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) Spon
   have hwf : EL.WF := Env.wf_of ⟨⟨hBk, hnB⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match EL SL st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hH.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
-  have hok := wL_ok
-  simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨hdi1, hsp1⟩, hbx1⟩, h141⟩, hk41⟩, hww1⟩, hr1⟩ := hok
+  ok_split wL_ok with hdi1 hsp1 hbx1 h141 hk41 hww1 hr1
   refine walk_then hp wL hwf (by walk_ret) hH.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
   have hf1 : SameOutside st.data.dmem st1.data.dmem (InRange (B m) 8) := by
     have h := hm1.sameOutside_range hwf hww1 (r := 0) (sz := 40) (lo := 0) (hi := 8) rfl (hnB.mono (by decide))
@@ -219,7 +211,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) Spon
     simp only [BitVec.add_zero, Nat.sub_zero] at h
     exact h
   have hs1 : selfOf st1.data = selfOf m := (hm1.regs .rdi _ hdi1).trans hH.r14
-  have hsp1' : rspOf st1.data = B m := (hm1.regs .rsp _ hsp1).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _))
+  have hsp1' : rspOf st1.data = B m := (hm1.regs .rsp _ hsp1).trans (ptr0 rfl)
   have hfr1 : Fr m st1.data.dmem := (hH.frame.trans hf1).mono fun p h => by
     rcases h with h | h
     · exact h
@@ -255,9 +247,7 @@ theorem turn {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) Spon
     (List.pairwise_singleton _ _)
   have hm2 : Match ER SL st2.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hsp2'.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
-  have hok := wR_ok
-  simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hsp3, hbx3⟩, h143⟩, hk43⟩, hm3⟩, hsp4⟩, hbx4⟩, h144⟩, hk44⟩, hm4⟩ := hok
+  ok_split wR_ok with hsp3 hbx3 h143 hk43 hm3 hsp4 hbx4 h144 hk44 hm4
   -- The stack words above `sample`'s return slot survive the call.
   have hstk : ∀ o, 8 ≤ o → o + 8 ≤ 40 → word st2.data.dmem (B m + BitVec.ofNat 64 o) =
       word st.data.dmem (B m + BitVec.ofNat 64 o) := fun o h1 h2 => by
@@ -349,9 +339,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) Spon
   have hwf : E.WF := Env.wf_of ⟨⟨hBk, hnB⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match E S0 m :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨((eval_ptr rfl 32).trans (b_add m)).symm, trivial⟩ trivial trivial trivial
-  have hok := wA_ok
-  simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hsp0, hcs0⟩, hm0⟩, hsp1⟩, hbx1⟩, h141⟩, hk41⟩, hwbx⟩, hw14⟩, hww1⟩, hr1⟩ := hok
+  ok_split wA_ok with hsp0 hcs0 hm0 hsp1 hbx1 h141 hk41 hwbx hw14 hww1 hr1
   have hret : (Sym.load 0 32 8).eval E = word m.dmem (rspOf m) := by
     show E.load 0 32 8 = _
     rw [load_eq (r := 0) rfl hBk (by decide), b_add]

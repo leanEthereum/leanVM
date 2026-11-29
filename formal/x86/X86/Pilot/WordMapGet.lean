@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.WordMapSlot
 public import X86.Spec.Frame
+public import X86.Spec.Kit
 public import X86.Code.F.Get
 public meta import X86.Code.F.Get
 public meta import X86.Sym
@@ -112,7 +113,7 @@ def Post (m m' : MachineData) : Prop :=
     m'.regs.get64 .rdx = wordN m.dmem (slotA m + BitVec.ofNat 64 16) 4) ∧
   SameOutside m.dmem m'.dmem (InRange (F m) 32) ∧ Saved m m'
 
-theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 32 = rspOf m := BitVec.sub_add_cancel _ _
+theorem fk_add (m : MachineData) : F m + BitVec.ofNat 64 32 = rspOf m := below_add _ _
 
 section
 variable [Host]
@@ -126,10 +127,7 @@ theorem spec {k : Nat} (hp : Placed code k)
   have hwf : E.WF := Env.wf_of ⟨⟨hpre.kMap, hpre.kNw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match E SA m :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨((eval_ptr rfl 32).trans (fk_add m)).symm, trivial⟩ trivial trivial trivial
-  have hok := wA_ok
-  simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hax0, hsp0⟩, hcs0⟩, hww0⟩, hr0⟩, hdi1⟩, hsi1⟩, hdx1⟩, hsp1⟩, hbx1⟩, h141⟩, hk41⟩,
-    hwbx⟩, hw14⟩, hww1⟩, hr1⟩ := hok
+  ok_split wA_ok with hax0 hsp0 hcs0 hww0 hr0 hdi1 hsi1 hdx1 hsp1 hbx1 h141 hk41 hwbx hw14 hww1 hr1
   have hframe : ∀ (S : SState) (st' : MachineState), Match E S st'.data → writesWithin S [(0, 0, 32)] = true →
       S.regions = [40] → SameOutside m.dmem st'.data.dmem (InRange (F m) 32) := by
     intro S st' hm' hww hr
@@ -165,7 +163,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     have hn : 0 < lenOf m := by have := ht.two; omega
     have hf1 := hframe _ st1 hm1 hww1 hr1
     have hk1 : Kept m.dmem st1.data.dmem := hm1.kept hwf
-    have hsp1' : rspOf st1.data = F m := (hm1.regs .rsp _ hsp1).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _))
+    have hsp1' : rspOf st1.data = F m := (hm1.regs .rsp _ hsp1).trans (ptr0 rfl)
     have hsl1 : slotsOf st1.data = slotsOf m := hm1.regs .rdi _ hdi1
     have hln1 : lenOf st1.data = lenOf m := congrArg BitVec.toNat (hm1.regs .rsi _ hsi1)
     have hky1 : keyOf st1.data = keyOf m := hm1.regs .rdx _ hdx1
@@ -207,7 +205,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     have hwf2 : EB.WF := Env.wf_of ⟨⟨hmK, hnK⟩, ⟨hmS, hnS⟩, trivial⟩ (by simp [EB, hsF])
     have hm2 : Match EB SB st2.data := by
       have h0 : Match EB (init [32, 24] [(.rsp, .ptr 0 0)]) st2.data :=
-        match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp2'.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, trivial⟩
+        match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp2'.trans (ptr0 rfl).symm, trivial⟩
           trivial trivial trivial
       refine h0.withAlias ?_
       show BinOp.apply .add .W64 (st2.data.regs.get64 .rbx) (BinOp.apply .mul .W64 (BinOp.apply .add .W64
@@ -220,9 +218,7 @@ theorem spec {k : Nat} (hp : Placed code k)
       simp only [slotA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofInt, Width.bits]
       generalize idxOf m = t at hidx ⊢
       omega
-    have hok := wB_ok
-    simp only [Bool.and_eq_true, beq_iff_eq] at hok
-    obtain ⟨⟨⟨⟨⟨⟨hax3, hdx3⟩, hsp3⟩, hbx3⟩, h143⟩, hk43⟩, hmem3⟩ := hok
+    ok_split wB_ok with hax3 hdx3 hsp3 hbx3 h143 hk43 hmem3
     have hst : ∀ o, 8 ≤ o → o + 8 ≤ 40 → word st2.data.dmem (F m + BitVec.ofNat 64 o) =
         (loadSym wA.S1.mem 0 o 8).eval E := fun o h1 h2 => by
       rw [hd2]
