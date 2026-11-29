@@ -4,9 +4,9 @@ own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`
 concatenation, and its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
 The shared checks and theorems read the registries only, so no shared file names a function, and a guest edit to one
 function changes that function's own modules at most (`formal/notes/core-mode.md`).
-`FnCodes.lean` holds the codes (`encS`) of the names of every function of a source function with a ghost family's
-loops (`CoreMode.glCodesOk`, which the kernel checks), so that the route checks any other by its name's code
-(`CoreMode.glByCode`). `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also
+`FnCodes.lean` holds the indices (`coreOf`) of every function of a source function with a ghost family's loops
+(`CoreMode.glIdxOk`, which the kernel checks), so that the route checks any other by its index (`CoreMode.glByIdx`),
+never reading its name. `Gen/Own/<f>.lean` holds a function's own generated data, from its rule file's `own_gen`. It also
 checks each rule file's `OWN` (`own_files`): the hand files a change to that function alone may change.
 `--check` writes nothing and fails when a file differs.
 Usage: python3 -I scripts/core-mode/fnreg.py [--check]"""
@@ -14,7 +14,6 @@ import ast, os, re, sys, glob
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
 import coredata  # noqa: E402
-import packed  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LV = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -175,20 +174,20 @@ def render():
             what[0].upper() + what[1:].split(' (`')[0], pred, k, k, pred, proof))
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnSound.lean')] = ''.join(t)
-    # the codes of the ghost families' functions' names, every specialization and loop of their source functions
+    # the indices of the ghost families' functions, every specialization and loop of their source functions
     sys.path.insert(0, HERE)
     import fnrules
     srcs = {f for f, got in fns.items() if got.get('Data', set()) & {'stLoops', 'mlLoops', 'cmLoops'}}
     names = coredata.name_strings(os.path.join(GUEST, 'Data'))[0]
-    codes = sorted(packed.enc(s) for k, s in names if fnrules.src(k) in srcs)
+    idxs = [j + 1 for j, (k, _) in enumerate(names) if fnrules.src(k) in srcs]
     m = 'LeanVM.Guest.CoreMode.Gen.FnCodes'
     files[os.path.join(OUT, 'FnCodes.lean')] = (
-        header(m, 'The codes of the ghost families\' functions\' names (`CoreMode.glCodesOk`).') +
+        header(m, 'The indices of the ghost families\' functions (`CoreMode.glIdxOk`).') +
         'public import LeanVM.Guest.CoreMode.CoreResG\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
-        '@[expose] public section\n\n/-- The codes of the names of %s\'s functions. -/\n'
-        'def glCodes : List ℕ :=\n  [%s]\n\nend\n\npublic section\n\n'
-        'theorem glCodes_ok : glCodesOk glCodes = true := by decide +kernel\n\nend\n\n'
-        'end LeanVM.Guest.CoreMode.FnReg\n' % (', '.join('`%s`' % f for f in sorted(srcs)), ', '.join(map(str, codes))))
+        '@[expose] public section\n\n/-- The indices of %s\'s functions. -/\n'
+        'def glIdx : List ℕ :=\n  [%s]\n\nend\n\npublic section\n\n'
+        'theorem glIdx_ok : glIdxOk glIdx = true := by decide +kernel\n\nend\n\n'
+        'end LeanVM.Guest.CoreMode.FnReg\n' % (', '.join('`%s`' % f for f in sorted(srcs)), ', '.join(map(str, idxs))))
     # each function's own generated data (`own_gen`)
     for h in fnrules.hooks('own_gen'):
         for f, (what, body) in h().items():

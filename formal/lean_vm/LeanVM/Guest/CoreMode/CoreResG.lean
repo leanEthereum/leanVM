@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Gen.FnFams
+meta import LeanVM.Guest.CoreRef
 
 namespace LeanVM.Guest.CoreMode
 
@@ -107,47 +108,72 @@ noncomputable def glOk (Cf : CFun) : Bool :=
   bif (stK Cf.fn).isSome then stGl Cf && Cf.H.sig.gw.isEmpty else
   bif (mlK Cf.fn).isSome then mlGl Cf && Cf.H.sig.gw.isEmpty else glTail Cf
 
-/-! ## A function no ghost family names, by its name's code -/
+/-! ## A function no ghost family names, by its index -/
 
-/-- **The codes `cs` hold the names of every function of a ghost family** (`cmLoops`, `stLoops`, `mlLoops`, by `encS`). -/
-def glCodesOk (cs : List ℕ) : Bool :=
-  (FnReg.cmLoops.all fun p ↦ cs.contains (encS p.1)) && (stLoops.all fun p ↦ cs.contains (encS p.1)) &&
-    FnReg.mlLoops.all fun p ↦ cs.contains (encS p.1)
+/-- **A function at an index of `is` has the name `n`** (`coreOf`, indices from `1`). -/
+noncomputable def idxIn (is : List ℕ) (n : String) : Bool :=
+  is.any fun i ↦ Nat.ble 1 i && Nat.ble i coreProgram.length && (coreOf i).name == n
 
-/-- **`glOk` by its name's code**: a function whose name's code is not among `cs` is of no ghost family, so `glTail`
-alone, its name converted once rather than compared with each family's names. -/
-noncomputable def glByCode (cs : List ℕ) (Cf : CFun) : Bool :=
-  bif cs.contains (encS Cf.fn.name) then glOk Cf else glTail Cf
+/-- **The indices `is` hold every function a ghost family names** (`cmLoops`, `stLoops`, `mlLoops`). -/
+noncomputable def glIdxOk (is : List ℕ) : Bool :=
+  (FnReg.cmLoops.all fun p ↦ idxIn is p.1) && (stLoops.all fun p ↦ idxIn is p.1) &&
+    FnReg.mlLoops.all fun p ↦ idxIn is p.1
+
+/-- **`glOk` of function `j`** (`coreOf j`): at an index outside `is` (`glIdxOk`), a function of no ghost family, so
+`glTail` alone, its name never read: the kernel encodes a name it compares, once a declaration. -/
+noncomputable def glByIdx (is : List ℕ) (j : ℕ) (Cf : CFun) : Bool :=
+  bif Nat.ble 1 j && Nat.ble j core_count% && !is.contains j then glTail Cf else glOk Cf
 
 end
 
 public section
 
-theorem lookup_none_of_code {β : Type} {cs : List ℕ} {s : String} (h : cs.contains (encS s) = false) :
-    ∀ {L : List (String × β)}, (L.all fun p ↦ cs.contains (encS p.1)) = true → L.lookup s = none
-  | [], _ => rfl
-  | (k, b) :: L, hcs => by
-    rw [List.all_cons, Bool.and_eq_true] at hcs
-    have hne : s ≠ k := by
-      rintro rfl
-      rw [h] at hcs
-      exact Bool.false_ne_true hcs.1
-    simp only [List.lookup, beq_eq_false_iff_ne.mpr hne]
-    exact lookup_none_of_code h hcs.2
+private theorem led_getElem {α : Type} : ∀ (l : List α) (n : ℕ) (d : α) (h : n < l.length),
+    listElementOrDefault l n d = l[n]
+  | [], _, _, h => absurd h (Nat.not_lt_zero _)
+  | _ :: _, 0, _, _ => rfl
+  | _ :: l, n + 1, d, h => led_getElem l n d (by simp at h; omega)
 
-theorem glOk_of_code {cs : List ℕ} (hcs : glCodesOk cs = true) {Cf : CFun} (h : glByCode cs Cf = true) :
-    glOk Cf = true := by
-  unfold glByCode at h
-  cases hc : cs.contains (encS Cf.fn.name)
+/-- **Functions of one name have one index.** -/
+theorem coreOf_name_inj {i j : ℕ} (hi : 1 ≤ i ∧ i ≤ coreProgram.length) (hj : 1 ≤ j ∧ j ≤ coreProgram.length)
+    (h : (coreOf i).name = (coreOf j).name) : i = j := by
+  unfold coreOf at h
+  rw [led_getElem _ _ _ (by omega), led_getElem _ _ _ (by omega)] at h
+  have := (List.Nodup.getElem_inj_iff coreProgram_names_nodup (i := i - 1) (j := j - 1)
+    (hi := by simp; omega) (hj := by simp; omega)).mp (by simpa using h)
+  omega
+
+theorem lookup_none_of_idx {β : Type} {is : List ℕ} {j : ℕ} (hj : 1 ≤ j ∧ j ≤ coreProgram.length)
+    (hn : is.contains j = false) :
+    ∀ {L : List (String × β)}, (L.all fun p ↦ idxIn is p.1) = true → L.lookup (coreOf j).name = none
+  | [], _ => rfl
+  | (k, b) :: L, hs => by
+    rw [List.all_cons, Bool.and_eq_true] at hs
+    have hne : (coreOf j).name ≠ k := by
+      rintro rfl
+      obtain ⟨i, hi, hc⟩ := List.any_eq_true.mp hs.1
+      simp only [Bool.and_eq_true, Nat.ble_eq, beq_iff_eq] at hc
+      obtain rfl := coreOf_name_inj ⟨hc.1.1, hc.1.2⟩ hj hc.2
+      rw [List.contains_iff_mem.mpr hi] at hn
+      exact Bool.noConfusion hn
+    simp only [List.lookup, beq_eq_false_iff_ne.mpr hne]
+    exact lookup_none_of_idx hj hn hs.2
+
+theorem glOk_of_idx {is : List ℕ} (hs : glIdxOk is = true) {j : ℕ} {Cf : CFun} (hj : coreOf j = Cf.fn)
+    (h : glByIdx is j Cf = true) : glOk Cf = true := by
+  unfold glByIdx at h
+  cases hc : (Nat.ble 1 j && Nat.ble j core_count% && !is.contains j)
   · rw [hc] at h
-    simp only [glCodesOk, Bool.and_eq_true] at hcs
-    have hcm : cmK Cf.fn = none := lookup_none_of_code hc hcs.1.1
-    have hst : stK Cf.fn = none := lookup_none_of_code hc hcs.1.2
-    have hml : mlK Cf.fn = none := lookup_none_of_code hc hcs.2
-    unfold glOk
-    rw [hcm, hst, hml]
     exact h
   · rw [hc] at h
+    simp only [Bool.and_eq_true, Nat.ble_eq, Bool.not_eq_true'] at hc
+    have hv : 1 ≤ j ∧ j ≤ coreProgram.length := ⟨hc.1.1, by rw [coreProgram_length]; exact hc.1.2⟩
+    simp only [glIdxOk, Bool.and_eq_true] at hs
+    have hcm : cmK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.1.1
+    have hst : stK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.1.2
+    have hml : mlK Cf.fn = none := by rw [← hj]; exact lookup_none_of_idx hv hc.2 hs.2
+    unfold glOk
+    rw [hcm, hst, hml]
     exact h
 
 end
