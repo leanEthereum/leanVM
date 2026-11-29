@@ -460,7 +460,7 @@ theorem adv_sCallIf (c : Core.V) (f : String) (args : List Core.V) (st : St) :
   · simp only [Bool.cond_eq_ite]
     split
     · exact (h1.trans ((adv_need _ _ _).trans (adv_emitCall _ _ _ _ _ _ _ _))).congr rfl rfl rfl rfl rfl
-    · exact h1.trans (adv_emitCall _ _ _ _ _ _ _ _)
+    · exact h1.trans ((adv_need _ _ _).trans (adv_emitCall _ _ _ _ _ _ _ _))
   · exact (h1.trans ((adv_need _ _ _).trans (adv_emitTail _ _ _ _ _ _ _ _ _ _ _))).congr rfl rfl rfl rfl rfl
   · exact h1.trans (adv_push _ _)
 
