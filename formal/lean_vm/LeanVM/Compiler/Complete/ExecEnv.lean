@@ -57,6 +57,11 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   checked : modedB X.tf X.pf = true
   node : X.I.t = .node X.f X.σ X.bufs X.kids
   walk : walk X.σ X.tf.core.body = .ret X.es X.vs
+  /-- The frame of the honest memory: its header, cells and callee frames. -/
+  frame : FrameOK X.L (loopTable X.W.p) X.tf X.pf.fn.frameSize X.fp
+    (X.W.famB X.tf X.pf X.fp X.I.kidFps X.I.hdr X.σ) X.σ X.es X.I.kidFps X.I.hdr
+  loopFn : loopFnB (loopTable X.W.p) X.tf = true
+  loopOk : loopB (loopTable X.W.p) X.tf X.pf = true
   kidsValid : Tree.KidsValid X.W.core X.rd X.σ (calls X.es) X.kids
   ckLen : ck.length = (calls X.es).length
   kidsRun : World.KidsRunP (World.withL X.W X.L) X.σ X.es X.I.kidFps ck
