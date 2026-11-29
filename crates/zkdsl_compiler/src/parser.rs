@@ -22,8 +22,8 @@ pub(crate) use consts::const_int_expr;
 use consts::{apply_replacements, eval_const_int, gpow_bound, is_int_arith, parse_gpow_bound};
 pub use consts::{f128_literal, parse_const};
 use expr::{
-    binding_name, call_args, is_ident, not_reserved, parse_expr, split_assign, split_aug, split_once_top, split_top,
-    string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
+    binding_name, call_args, is_ident, non_ascii_code, not_reserved, parse_expr, split_assign, split_aug,
+    split_once_top, split_top, string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
 };
 pub(crate) use subst::{subst_all, subst_stmts, subst_var};
 /// Parse zkDSL source (the Python-shaped surface syntax of `zkDSL.md`) into an
@@ -72,12 +72,39 @@ pub fn parse_with_constants(
     // skipped, so the index into this vector is NOT it.
     let mut lines: Vec<Line> = Vec::new();
     for (src_line, raw) in src.lines().enumerate() {
+        // `lines` ends a line at `\n` and `\r\n` only, where Python also ends one at a lone `\r`: a statement after
+        // one in a comment was read as part of the comment, and dropped. And `trim` counts a form feed in the
+        // indentation, where Python restarts the count after one: a statement Python reads after an `if` was read
+        // in its body. Python rejects the other control characters.
+        if let Some(c) = raw.chars().find(|&c| c.is_ascii_control() && c != '\t') {
+            return Err(locate(
+                src_line + 1,
+                format!(
+                    "control character {c:?}, which Python reads otherwise: a lone carriage return ends a line, a \
+                     form feed restarts the indentation"
+                ),
+            ));
+        }
         let no_comment = strip_comment(raw);
+        if let Some(c) = non_ascii_code(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("non-ASCII `{c}` outside a comment or string literal: Python reads a name NFKC-normalized"),
+            ));
+        }
         if no_comment.trim().is_empty() {
             continue;
         }
         let t = no_comment.trim();
         let indent = no_comment.len() - no_comment.trim_start().len();
+        // A tab is one column here and four or eight in an editor, so it could put a statement in a block the source
+        // does not show it in.
+        if no_comment[..indent].contains('\t') {
+            return Err(locate(
+                src_line + 1,
+                "a tab in the indentation: indent with spaces".to_string(),
+            ));
+        }
         let mut words = t.split_whitespace();
         if let Some(kw @ ("import" | "from")) = words.next() {
             if words.next() != Some("snark_lib") {
