@@ -100,6 +100,8 @@ def BinOp.apply : BinOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 6
   | .merge, w, x, y => x.replaceLow (low w y)
   | .bzhi, w, x, y => ext w (if (low .W8 y).toNat < w.bits
     then low w x &&& (((1 : w.type) <<< (low .W8 y).toNat) - 1) else low w x)
+  | .udiv, w, x, y => ext w (low w x / low w y)
+  | .umod, w, x, y => ext w (low w x % low w y)
 
 /-- A double-precision shift's value: the destination when the count is zero. -/
 def TernOp.apply : TernOp → (w : Width) → BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64

@@ -32,6 +32,8 @@ inductive BinOp
   | merge
   /-- The first operand with its bits from the second's low byte up cleared (`BZHI`). -/
   | bzhi
+  /-- The unsigned quotient and remainder (`DIV` with RDX zero); zero for a zero divisor, which `DIV` faults on. -/
+  | udiv | umod
   deriving DecidableEq, Repr, Lean.ToExpr
 
 /-- A double-precision shift (`SHLD`, `SHRD`): destination, source, count. -/
