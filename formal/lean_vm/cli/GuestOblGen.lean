@@ -1,4 +1,5 @@
 import LeanVMTests.Guest.CoreDataCheck
+import LeanVM.Compiler.Sound.Obl.Check
 
 /-!
 # `guest-oblgen`: the guest's data of the soundness obligations
@@ -9,13 +10,15 @@ program (`Data.coreFunctions`, read from the `.olean`s of `LeanVM.Guest.CoreData
 functions' stable names (`Data/Names.lean`), what of that depends on the guest's numbering:
 
 * `Obl/GuestXTab.lean`: the `ext` families, `mainTab` (the `opening_queries` specializations, their
-  shapes from B1's `openingQueriesShapes` and the loop helper each body calls), `loopTab` (those
-  loop helpers), `lqTab` (the `level_queries` specializations and the specialization each calls),
-  `osTab` (`open_stacked__L{m}` and their pairs of sites: each top-level dispatch into
-  `level_queries` with the last dispatch into `level_positions` before it);
+  shapes and loop helpers from B1's `openingQueriesLoops`, each body checked to call its loop),
+  `loopTab` (those loop helpers), `lqTab` (the `level_queries` specializations, the specialization
+  each calls and the statement of the call), `osTab` (`open_stacked__L{m}` and their sites: each
+  top-level dispatch into `level_queries` with the last dispatch into `level_positions` before it,
+  the last `match` on the same selector before that, and each arm's squeeze count, the `g^S` that
+  arm copies into `level_positions`' argument `9`);
 * in `Obl/GuestX.lean` the list `xTab`, and in `Obl/GuestTab.lean` the lists `guestXIdx` (the
-  families' indices with `verify_bus_gkr` and `verify_bus_gkr_loop0`) and `vsIdx` (`verify_sub`):
-  each declaration replaced whole, up to the blank line after it, the rest of the file untouched;
+  families' indices) and `vsIdx` (`verify_sub`): each declaration replaced whole, up to the blank
+  line after it, the rest of the file untouched;
 * `Obl/Eval/E{kk}.lean`: the analysis over runs of functions, the runs starting at the functions
   `anchors` names by stable name;
 * `Obl/Eval/XMain.lean`, `XLoop0/1`, `XLq`, `XOs0/1`: the families' checks over runs of entries;
@@ -30,11 +33,12 @@ A run's anchor the guest no longer has merges its run into the one before, and i
 
 `lake exe guest-oblgen --check` writes nothing and fails when a file differs, or when `Eval/` holds
 a file not written here. Run under `lake env` (as `lake exe` does) after the core data and
-`B1.Opening.Interface` are built (`scripts/regen-guest.sh`, step `backend`).
+`B1.Opening.QueriesLoops` are built (`scripts/regen-guest.sh`, step `backend`).
 -/
 
 open Lean LeanVM.Core
 open LeanVMTests.Guest.CoreData (R list fn nat str app bad unfold)
+open LeanVM.Compiler.Obl (lowBits log2Exact)
 
 namespace GuestOblGen
 
@@ -44,8 +48,7 @@ def evalDir : System.FilePath := oblDir / "Eval"
 /-- The hand-written facts' functions, by stable name, with what each fact is. -/
 def handFacts : List (String × String) := [
   ("verify_sub", "`vsIdx`, `vsFacts` (GuestTab), `evalVs`, `vs_fn`, `vs_xpre` (Eval/Misc), GuestB1"),
-  ("verify_bus_gkr", "`gkrBus_obl` (Gkr), `guestXIdx`"),
-  ("verify_bus_gkr_loop0", "`gkrLoop_obl` (Gkr), `xTab`'s `.gkr`, `guestXIdx`"),
+  ("verify_bus_gkr", "`lookTab` (Lookup), `guestXIdx`"),
   ("exponent_tables", "`guestTab_xpost` (Eval/Misc), `ExpPost` (Guest)"),
   ("main_loop2", "`guestTab.pows`, its range checks' bound"),
   ("list_split", "`postNames` (Eval/Misc)"),
@@ -55,34 +58,27 @@ def handFacts : List (String × String) := [
 def postNames : List String := ["list_split", "log2_ceil_in_the_exponent__L0_L34"]
 
 /-- The families of which every function has an entry in `guestTab` (by its name). -/
-def tabFamilies : List String := ["level_positions__L", "walk_path__L", "open_stacked__L"]
+def tabFamilies : List String := ["level_positions__L", "open_stacked__L"]
 
 /-- The runs of `Eval/E{kk}`, module by module, by the stable name of each run's first function:
-the costly functions alone (`verify_tables`, `main_loop2`), the others in runs of a few seconds. -/
+the costly functions alone (`sp_wots`, `main_loop2`), the others in runs of a few seconds. -/
 def anchors : List (List String) := [
-  ["main", "verify_tables", "verify_keccak", "main_loop2", "main_loop3", "eq_prefix_run__L23",
-    "rs_eq_rows__L6"],
-  ["padding_weight__L16", "plus_one_run__L10", "block_selector__L1", "block_selector__L26",
-    "index_mle__L17", "block_selector_tab__L8", "block_selector_tab__L33"],
-  ["column_selector__L14", "squeeze_point_from__L25", "claim_list_last__L1",
-    "child_claim_list_last__L7", "child_claim_list_mono_last__L13", "da_column_offsets_loop1",
-    "grind_check__L19"],
-  ["level_positions__L4_L13_L7", "level_positions__L10_L19_L7", "level_positions__L16_L18_L6",
-    "squeeze_point_from__L17", "level_residual__L25_L9_L4_L2", "level_residual__L19_L6_L4_L2",
-    "level_residual__L19_L7_L4_L2"],
-  ["level_residual__L18_L8_L4_L2", "level_positions__L22_L24_L6", "level_residual__L16_L6_L4_L2",
-    "level_residual__L18_L11_L4_L2", "level_residual__L21_L12_L4_L2"],
-  ["level_positions__L5_L16_L4_loop0", "level_residual__L44_L10_L4_L2_loop1",
-    "level_residual__L109_L15_L6_L3_loop0", "opening_queries__L0_L1_L6_L32_L17_L5_L0_L0_L0_L0_L0",
-    "level_residual__L25_L8_L4_L2_loop1", "level_residual__L44_L13_L4_L2_loop1",
-    "level_residual__L109_L18_L6_L3_loop1"],
-  ["level_positions__L37_L20_L8_loop0", "level_residual__L37_L15_L4_L2_loop1",
-    "opening_queries__L0_L0_L4_L16_L18_L6_L4_L10_L20_L5_L1", "level_residual__L18_L8_L4_L2_loop0",
-    "level_residual__L37_L17_L4_L2_loop1", "level_positions__L3_L22_L4_loop0",
-    "level_residual__L19_L10_L4_L2_loop1"],
-  ["level_residual__L55_L23_L6_L3_loop0", "level_positions__L28_L26_L2_loop0",
-    "level_residual__L32_L20_L4_L2_loop0",
-    "opening_queries__L1_L1_L6_L32_L23_L5_L0_L0_L0_L0_L0_loop0"]]
+  ["main", "exponent_tables", "g_power_of_word", "verify_tables", "verify_keccak",
+    "ring_switch_target"],
+  ["sp_wots"],
+  ["verify_sig_lean_sphincs", "statement_digest"],
+  ["main_loop2"],
+  ["main_loop3", "eq_prefix_run_rev__L7", "rs_eq_rows__L3", "rs_eq_rows__L7", "padding_weight__L22"],
+  ["plus_one_run__L32", "block_selector__L28", "index_mle__L28", "keccak_layer__L0",
+    "squeeze_point_from__L28"],
+  ["child_claim_list_any_loop0", "child_claim_list_last__L13", "child_claim_list_mono_last__L9",
+    "da_factors__L6_L7_L128", "level_residual_slow__L44_L8_L2_L55"],
+  ["gkr_layer__L3_L0", "decode_query_windows__L14_L2", "level_residual__L6_L4_L2_loop0",
+    "level_residual__L16_L6_L3_loop0", "level_residual__L13_L4_L2_loop0"],
+  ["decode_query_windows__L20_L8", "level_residual__L19_L6_L3_loop1",
+    "level_residual__L21_L6_L3_loop0", "level_residual__L18_L4_L2_loop0",
+    "level_residual_sum__L21_L8_L3_L66", "gkr_layer__L0_L1_loop0",
+    "level_residual_sum__L17_L4_L4_L36_loop0"]]
 
 /-- `XMain`'s entries per run, `XLoop0/1`'s, `XLq`'s runs, `XOs0/1`'s entries per run. -/
 def mainRun : Nat := 10
@@ -92,7 +88,7 @@ def osRun : Nat := 1
 
 /-! ## Reading the guest -/
 
-/-- B1's `OqShape`: its eleven numbers and `vs`. -/
+/-- B1's `OqShape`: its nine numbers and `vs`. -/
 structure Shape where
   ps : List Nat
   vs : List Nat
@@ -115,13 +111,17 @@ partial def zlist {α : Type} (f : Expr → R α) (e : Expr) : R (List α) := do
 def shape (e : Expr) : R Shape := do
   match ← app e with
   | (`LeanVM.Guest.B1.OqShape.mk, args) =>
-      if args.size != 12 then bad "an OqShape" e
-      else return ⟨← (args.extract 0 11).toList.mapM (nat ∘ zeta), ← zlist nat args[11]!⟩
+      if args.size != 10 then bad "an OqShape" e
+      else return ⟨← (args.extract 0 9).toList.mapM (nat ∘ zeta), ← zlist nat args[9]!⟩
   | _ => bad "an OqShape" e
 
-def namedShape (e : Expr) : R (String × Shape) := do
+/-- An entry of `openingQueriesLoops`: the specialization's name, its loop helper's, its shape. -/
+def loopEntry (e : Expr) : R (String × String × Shape) := do
   match ← app e with
-  | (``Prod.mk, #[_, _, a, b]) => return (← str (zeta a), ← shape (zeta b))
+  | (``Prod.mk, #[_, _, a, b]) =>
+    match ← app (zeta b) with
+    | (``Prod.mk, #[_, _, l, s]) => return (← str (zeta a), ← str (zeta l), ← shape (zeta s))
+    | _ => bad "a pair" b
   | _ => bad "a pair" e
 
 /-- The guest as the generator reads it. -/
@@ -129,15 +129,15 @@ structure Guest where
   fns : Array Fn
   /-- Each function's stable name, by index. -/
   stable : Array String
-  /-- B1's shapes of the `opening_queries` specializations, by name. -/
-  shapes : List (String × Shape)
+  /-- B1's specializations of `opening_queries`: name, loop helper, shape. -/
+  loops : List (String × String × Shape)
 
 def defValue (env : Environment) (n : Name) : Except String Expr :=
   match env.find? n with
   | some (.defnInfo d) => .ok d.value
   | _ => .error s!"no definition {n}"
 
-/-- The guest, from the environment of `CoreData` and `B1.Opening.Interface`. -/
+/-- The guest, from the environment of `CoreData` and `B1.Opening.QueriesLoops`. -/
 def readGuest (env : Environment) : Except String Guest := do
   let fns ← (list fn (← defValue env `LeanVM.Guest.Data.coreFunctions)).run env
   let count ← (nat (← defValue env `LeanVM.Guest.Data.coreCount)).run env
@@ -157,8 +157,8 @@ def readGuest (env : Environment) : Except String Guest := do
   let stable ← slots.mapIdxM fun j s? => match s? with
     | some s => pure s
     | none => throw s!"function {j} has no stable name"
-  let shapes ← (zlist namedShape (← defValue env `LeanVM.Guest.B1.openingQueriesShapes)).run env
-  return ⟨fns.toArray, stable, shapes⟩
+  let loops ← (zlist loopEntry (← defValue env `LeanVM.Guest.B1.openingQueriesLoops)).run env
+  return ⟨fns.toArray, stable, loops⟩
 
 /-! ## The families -/
 
@@ -181,9 +181,8 @@ def nums (pre name : String) : Option (List Nat) :=
     ((name.drop (pre.length + 3)).toString.splitOn "_L").mapM String.toNat?
   else none
 
-/-- The walk's shape of a specialization's shape: depth, cap depth, `odd`, `base`. -/
-def walkOf (s : Shape) : String :=
-  s!"⟨{s.ps.getD 4 0}, {s.ps.getD 5 0}, {s.ps.getD 0 0}, {s.ps.getD 1 0}⟩"
+/-- A shape's path depth and `base`, the walk's keys. -/
+def pdBase (s : Shape) : String := s!"{s.ps.getD 3 0} {s.ps.getD 0 0}"
 
 def pShape (s : Shape) : String :=
   s!"⟨{", ".intercalate (s.ps.map toString)}, [{", ".intercalate (s.vs.map toString)}]⟩"
@@ -199,21 +198,35 @@ structure Lq where
   idx : Nat
   name : String
   main : String
-  n : Nat
-  walk : String
+  /-- The statement calling `main`. -/
+  site : Nat
+  /-- `XSpec.lq`'s numbers: `n odd base d cd`. -/
+  spec : String
+
+/-- An `open_stacked` site: the dispatch into `level_queries`, the one into `level_positions`, the
+rate's `match`, each arm's squeeze count. -/
+abbrev OsSite := Nat × Nat × Nat × List Nat
 
 structure Tables where
   mains : List Main
   loops : List Main
   lqs : List Lq
-  os : List (Nat × String × List (Nat × Nat))
-  gkrBus : Nat
-  gkrLoop : Nat
-  gkrLoopName : String
+  os : List (Nat × String × List OsSite)
   vs : Nat
   xIdx : List Nat
 
 def sortBy {α : Type} (f : α → Nat) (l : List α) : List α := l.mergeSort fun a b => f a ≤ f b
+
+/-- The squeeze count arm `arm` copies into `sv`: `S` with the constant `g^S`. -/
+def armSqueezes (arm : List Stmt) (sv : V) : Option Nat :=
+  arm.findSome? fun
+    | .atom (.copy a c) =>
+      if a == sv then
+        arm.findSome? fun
+          | .atom (.const d x) => if d == c then (lowBits x).bind log2Exact else none
+          | _ => none
+      else none
+    | _ => none
 
 def tables (G : Guest) : Except String Tables := do
   let idxOf : Std.HashMap String Nat := G.fns.foldl (init := {}) fun m f => m.insert f.name m.size
@@ -225,50 +238,71 @@ def tables (G : Guest) : Except String Tables := do
   let named (pre : String) : List (Nat × Fn) :=
     (List.range G.fns.size).filterMap fun j =>
       if G.fns[j]!.name.startsWith (pre ++ "__L") then some (j, G.fns[j]!) else none
-  let shapeOf (name : String) : Except String Shape := do
-    let some s := G.shapes.lookup name | throw s!"{name} has no shape in openingQueriesShapes"
+  let entryOf (name : String) : Except String (String × Shape) := do
+    let some (l, s) := G.loops.lookup name | throw s!"{name} has no entry in openingQueriesLoops"
     unless nums "opening_queries" name == some s.ps do throw s!"{name}'s shape {pShape s}"
-    return s
+    return (l, s)
   let mains ← (named "opening_queries").mapM fun (j, f) => do
-    let s ← shapeOf f.name
-    match (calls f.body).filter (·.startsWith "__loop") |>.eraseDups with
-    | [l] =>
-      let some li := idxOf[l]? | throw s!"{f.name} calls {l}, not a core function"
-      return { idx := j, name := f.name, shape := s, loop := l, loopIdx := li : Main }
-    | ls => throw s!"{f.name} calls the loop helpers {ls}, not one"
+    let (l, s) ← entryOf f.name
+    unless (calls f.body).contains l do throw s!"{f.name} does not call its loop helper {l}"
+    let some li := idxOf[l]? | throw s!"{f.name}'s loop helper {l} is not a core function"
+    return { idx := j, name := f.name, shape := s, loop := l, loopIdx := li : Main }
+  unless mains.length == G.loops.length do
+    throw s!"{mains.length} opening_queries specializations, {G.loops.length} in openingQueriesLoops"
   let loops := sortBy (·.loopIdx) mains
   unless (loops.map (·.loopIdx)).eraseDups.length == loops.length do
     throw "two opening_queries specializations share a loop helper"
-  let lqs ← (named "level_queries").mapM fun (j, f) => do
-    match (calls f.body).filter (·.startsWith "opening_queries__L") |>.eraseDups with
-    | [m] =>
-      let s ← shapeOf m
-      let some q := (nums "level_queries" f.name).bind (·.head?) | throw s!"{f.name}: no count"
-      let (odd, base) := (s.ps.getD 0 0, s.ps.getD 1 0)
-      unless base != 1 || (q - odd) % 2 == 0 && odd ≤ q do throw s!"{f.name}: odd count at level 0"
-      let n := if base == 1 then (q - odd) / 2 else q
-      return { idx := j, name := f.name, main := m, n := n, walk := walkOf s : Lq }
-    | ms => throw s!"{f.name} calls the specializations {ms}, not one"
-  let os ← (named "open_stacked").mapM fun (j, f) => do
+  let lqs : List Lq ← (named "level_queries").mapM fun (j, f) => do
+    let isCall : Stmt → Bool
+      | .call g _ _ => g.startsWith "opening_queries__L"
+      | _ => false
+    match (List.range f.body.length).filter (fun i => isCall (f.body.getD i (.ret []))) with
+    | [i] =>
+      let m := match f.body.getD i (.ret []) with
+        | .call g _ _ => g
+        | _ => ""
+      let some ns := nums "level_queries" f.name | throw s!"{f.name}: not a specialization"
+      let (q, base, d, cd) := (ns.getD 0 0, ns.getD 1 0, ns.getD 4 0, ns.getD 5 0)
+      let (n, odd) := if base == 1 then (q / 2, q % 2) else (q, 0)
+      let (_, s) ← entryOf m
+      unless s.ps.getD 3 0 == d - cd && s.ps.getD 0 0 == base do
+        throw s!"{f.name} calls {m}, not of its path depth and base"
+      let spec := s!"{n} {odd} {base} {d} {cd}"
+      return ({ idx := j, name := f.name, main := m, site := i, spec } : Lq)
+    | is => throw s!"{f.name} calls opening_queries at {is.length} statements, not one"
+  let os : List (Nat × String × List OsSite) ← (named "open_stacked").mapM fun (j, f) => do
     let callsInto (pre : String) : Stmt → Bool
       | .dispatch _ fs _ _ => !fs.isEmpty && fs.all (·.startsWith pre)
       | _ => false
     let body := f.body.toArray
-    let sites := (List.range body.size).filterMap fun i =>
-      if callsInto "level_queries__L" body[i]! then
-        ((List.range i).reverse.find? fun k => callsInto "level_positions__L" body[k]!).map (i, ·)
-      else none
-    let nq := (List.range body.size).countP fun i => callsInto "level_queries__L" body[i]!
-    unless nq == sites.length && nq > 0 do throw s!"{f.name}: a level_queries dispatch with no level_positions dispatch before it"
+    let mut sites : List OsSite := []
+    for i in List.range body.size do
+      let .dispatch x fsQ _ _ := body[i]! | continue
+      unless callsInto "level_queries__L" body[i]! do continue
+      let some k := (List.range i).reverse.find? fun k => callsInto "level_positions__L" body[k]!
+        | throw s!"{f.name}: the level_queries dispatch at {i} has no level_positions dispatch before it"
+      let .dispatch _ _ argsP _ := body[k]! | throw s!"{f.name}: statement {k}"
+      let isMatch : Stmt → Bool
+        | .match_ y _ => y == x
+        | _ => false
+      let some m := (List.range k).reverse.find? fun m => isMatch body[m]!
+        | throw s!"{f.name}: the level_positions dispatch at {k} has no match on its selector before it"
+      let .match_ _ arms := body[m]! | throw s!"{f.name}: statement {m}"
+      let sv := argsP.getD 9 default
+      let Ss ← (List.range fsQ.length).mapM fun r =>
+        match armSqueezes (arms.getD r []) sv with
+        | some S => pure S
+        | none => throw s!"{f.name}: arm {r} of the match at {m} sets no squeeze count"
+      sites := sites ++ [(i, k, m, Ss)]
+    if sites.isEmpty then throw s!"{f.name}: no level_queries dispatch"
     return (j, f.name, sites)
-  let gkrBus ← byStable "verify_bus_gkr"
-  let gkrLoop ← byStable "verify_bus_gkr_loop0"
   let vs ← byStable "verify_sub"
+  let look ← byStable "verify_bus_gkr"
   if mains.isEmpty || lqs.isEmpty || os.isEmpty then throw "a family of ext functions is empty"
-  let xIdx := (gkrBus :: gkrLoop :: os.map (·.1) ++ lqs.map (·.idx) ++ mains.map (·.idx) ++
+  let xIdx := (look :: os.map (·.1) ++ lqs.map (·.idx) ++ mains.map (·.idx) ++
     loops.map (·.loopIdx)).mergeSort
   unless xIdx.eraseDups.length == xIdx.length do throw "a function is in two ext families"
-  return { mains, loops, lqs, os, gkrBus, gkrLoop, gkrLoopName := G.fns[gkrLoop]!.name, vs, xIdx }
+  return { mains, loops, lqs, os, vs, xIdx }
 
 /-! ## The text -/
 
@@ -287,16 +321,17 @@ def items (xs : List String) : String :=
 
 def guestXTab (T : Tables) : String :=
   header "GuestXTab" "The guest's functions the analysis checks with `ext` sites, by family, with their shapes." ++
-  "public import LeanVM.Guest.B1.Opening.Interface
+  "public import LeanVM.Guest.B1.Opening.QueriesT
 
 /-!
 # The `ext` sites' functions
 
 By index in `coreProgram` and name: the `opening_queries` specializations with their template's
 shape (B1's `OqShape`, the name's numbers and the folding's `vs`) and loop helper, the loop helpers
-with their shape and `odd`, the `level_queries` specializations with the specialization they call,
-and `open_stacked__L0` to `__L10` with their pairs of sites (`level_queries`' dispatch,
-`level_positions`' before it). The checks (`mainOk`, `loopOk`, `lqOk`, `osOk`) decide each entry.
+with their shape, the `level_queries` specializations with the specialization they call and the
+statement calling it, and `open_stacked__L0` to `__L10` with their sites (`level_queries`'
+dispatch, `level_positions`' before it, the rate's `match` before that, each arm's squeeze count).
+The checks (`mainOk`, `loopOk`, `lqOk`, `osOk`) decide each entry.
 -/
 
 namespace LeanVM.Guest.Compiled.Obl
@@ -308,25 +343,25 @@ open LeanVM.Guest.B1
 /-- The `opening_queries` specializations: index, name, shape, loop helper. -/
 def mainTab : List (Nat × String × OqShape × String) := [
 " ++ items (T.mains.map fun m => s!"({m.idx}, {m.name.quote}, {pShape m.shape}, {m.loop.quote})") ++ "
-/-- The loop helpers: index, name, shape, `odd`. -/
-def loopTab : List (Nat × String × OqShape × Nat) := [
-" ++ items (T.loops.map fun m =>
-    s!"({m.loopIdx}, {m.loop.quote}, {pShape m.shape}, {m.shape.ps.getD 0 0})") ++ "
-/-- The `level_queries` specializations: index, name, the specialization it calls. -/
-def lqTab : List (Nat × String × String) := [
-" ++ items (T.lqs.map fun l => s!"({l.idx}, {l.name.quote}, {l.main.quote})") ++ "
-/-- `open_stacked__L0` to `__L10`: index, the pairs of sites. -/
-def osTab : List (Nat × List (Nat × Nat)) := [
+/-- The loop helpers: index, name, shape. -/
+def loopTab : List (Nat × String × OqShape) := [
+" ++ items (T.loops.map fun m => s!"({m.loopIdx}, {m.loop.quote}, {pShape m.shape})") ++ "
+/-- The `level_queries` specializations: index, name, the specialization it calls, the call's
+statement. -/
+def lqTab : List (Nat × String × String × Nat) := [
+" ++ items (T.lqs.map fun l => s!"({l.idx}, {l.name.quote}, {l.main.quote}, {l.site})") ++ "
+/-- `open_stacked__L0` to `__L10`: index, the sites. -/
+def osTab : List (Nat × List (Nat × Nat × Nat × List Nat)) := [
 " ++ items (T.os.map fun (j, _, ps) =>
-    s!"({j}, [{", ".intercalate (ps.map fun (i, k) => s!"({i}, {k})")}])") ++ closing
+    s!"({j}, [{", ".intercalate (ps.map fun (i, k, m, Ss) =>
+      s!"({i}, {k}, {m}, [{", ".intercalate (Ss.map toString)}])")}])") ++ closing
 
 /-- `xTab`, the declaration in `GuestX.lean`. -/
 def xTabDecl (T : Tables) : String :=
   "def xTab : List (String × XSpec) := [\n" ++ items (
-    s!"({T.gkrLoopName.quote}, .gkr)" ::
-    T.mains.map (fun m => s!"({m.name.quote}, .main {walkOf m.shape})") ++
-    T.loops.map (fun m => s!"({m.loop.quote}, .loop {walkOf m.shape})") ++
-    T.lqs.map fun l => s!"({l.name.quote}, .lq {l.n} {l.walk})")
+    T.mains.map (fun m => s!"({m.name.quote}, .main {pdBase m.shape})") ++
+    T.loops.map (fun m => s!"({m.loop.quote}, .loop {pdBase m.shape})") ++
+    T.lqs.map fun l => s!"({l.name.quote}, .lq {l.spec})")
 
 /-- Numbers as a list literal, broken at 100 columns. -/
 def wrapNats (xs : List Nat) : String := Id.run do
@@ -369,8 +404,8 @@ structure Fam where
   check : String
 
 def mainFam : Fam := ⟨"mainTab", "evalMain", "mainOk e.1 e.2.1 e.2.2.1 e.2.2.2"⟩
-def loopFam : Fam := ⟨"loopTab", "evalLoop", "loopOk e.1 e.2.1 e.2.2.1 e.2.2.2"⟩
-def lqFam : Fam := ⟨"lqTab", "evalLq", "lqOk e.1 e.2.1 e.2.2"⟩
+def loopFam : Fam := ⟨"loopTab", "evalLoop", "loopOk e.1 e.2.1 e.2.2"⟩
+def lqFam : Fam := ⟨"lqTab", "evalLq", "lqOk e.1 e.2.1 e.2.2.1 e.2.2.2"⟩
 def osFam : Fam := ⟨"osTab", "evalOs", "osOk e.1 e.2"⟩
 
 def xModule (m what imp : String) (F : Fam) (runs : List Run) : String :=
@@ -468,11 +503,11 @@ module
 public import LeanVM.Compiler.Sound.Obl.Steps
 " ++ String.join (mods.map fun m => s!"public import LeanVM.Guest.Compiled.Obl.Eval.{m}\n") ++
   opening ++ "\n" ++ chkAll count eRuns ++ "\n" ++
-  tabOk mainFam "mainOk e.1 e.2.1 e.2.2.1 e.2.2.2" mainRuns T.mains.length ++ "\n" ++
-  tabOk loopFam "loopOk e.1 e.2.1 e.2.2.1 e.2.2.2" loopRuns T.loops.length ++
+  tabOk mainFam mainFam.check mainRuns T.mains.length ++ "\n" ++
+  tabOk loopFam loopFam.check loopRuns T.loops.length ++
   "\nset_option maxRecDepth 4000 in\n" ++
-  tabOk lqFam "lqOk e.1 e.2.1 e.2.2" lqRuns' T.lqs.length ++ "\n" ++
-  tabOk osFam "osOk e.1 e.2" osRuns T.os.length ++ closing
+  tabOk lqFam lqFam.check lqRuns' T.lqs.length ++ "\n" ++
+  tabOk osFam osFam.check osRuns T.os.length ++ closing
 
 /-- Declaration `decl` replaced in `text`: its lines from the one starting with `start` to the
 blank line after it. -/
@@ -507,7 +542,7 @@ set_option compiler.extract_closed false in
 def run (check : Bool) : IO UInt32 := do
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := `LeanVM.Guest.CoreData },
-    { module := `LeanVM.Guest.B1.Opening.Interface }] {} 0 (loadExts := false)
+    { module := `LeanVM.Guest.B1.Opening.QueriesLoops }] {} 0 (loadExts := false)
   let G ← IO.ofExcept (readGuest env)
   let count := G.fns.size
   let stableSet : Std.HashSet String := G.stable.foldl (init := {}) (·.insert ·)
