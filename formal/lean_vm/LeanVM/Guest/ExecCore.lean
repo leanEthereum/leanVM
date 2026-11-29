@@ -119,11 +119,18 @@ namespace Trie
 
 variable {α β : Type}
 
-/-- `k t`, `t` evaluated first. -/
-def seq (t : Trie α) (k : Trie α → β) : β :=
+/-- `k t`, `t` evaluated first, by the recursor (`seqC` compiled). -/
+noncomputable def seq (t : Trie α) (k : Trie α → β) : β :=
+  Trie.rec (motive := fun _ ↦ β) (k nil) (fun v l r _ _ ↦ k (node v l r)) t
+
+/-- `seq` by a `match`. -/
+def seqC (t : Trie α) (k : Trie α → β) : β :=
   match t with
   | nil => k nil
   | node v l r => k (node v l r)
+
+@[csimp] theorem seq_eq_seqC : @seq = @seqC := by
+  funext α β t k; cases t <;> rfl
 
 theorem seq_eq (t : Trie α) (k : Trie α → β) : t.seq k = k t := by cases t <;> rfl
 
