@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Packed.Lanes
+public import LeanVM.Guest.ExecCore
 
 /-!
 # Range trees
@@ -32,10 +33,13 @@ inductive RTree where
 
 namespace RTree
 
-/-- Leaf `i` of a tree whose left subtree holds `h` leaves (`h` halved at each level). -/
+/-- Leaf `i` of a tree whose left subtree holds `h` leaves (`h` halved at each level). The halved `h` and the
+index into the right subtree are evaluated before they are handed down (`Exec.natSeq`): left as terms, each
+level's comparison would evaluate the chains of divisions and subtractions above it again. -/
 noncomputable def chunk (t : RTree) : ℕ → ℕ → ℕ :=
   RTree.rec (motive := fun _ ↦ ℕ → ℕ → ℕ) (fun v _ _ ↦ v)
-    (fun _ _ rl rr h i ↦ Bool.rec (rr (Nat.div h 2) (Nat.sub i h)) (rl (Nat.div h 2) i) (Nat.blt i h)) t
+    (fun _ _ rl rr h i ↦ Exec.natSeq (Nat.div h 2) fun h' ↦
+      Bool.rec (Exec.natSeq (Nat.sub i h) (rr h')) (rl h' i) (Nat.blt i h)) t
 
 /-- Lane `i` of the vector of chunks of `c` lanes of `w` bits. -/
 noncomputable def get (w c h : ℕ) (t : RTree) (i : ℕ) : ℕ := lane (chunk t h (Nat.div i c)) w (Nat.mod i c)
@@ -59,8 +63,9 @@ theorem leaves_length : ∀ (d : ℕ) (t : RTree), Complete d t → (leaves t).l
 
 theorem chunk_node (l r : RTree) (h i : ℕ) :
     chunk (node l r) h i = if i < h then chunk l (h / 2) i else chunk r (h / 2) (i - h) := by
-  show Bool.rec (motive := fun _ ↦ ℕ) (chunk r (Nat.div h 2) (Nat.sub i h)) (chunk l (Nat.div h 2) i)
-    (Nat.blt i h) = _
+  show Exec.natSeq (Nat.div h 2) (fun h' ↦ Bool.rec (motive := fun _ ↦ ℕ)
+    (Exec.natSeq (Nat.sub i h) (chunk r h')) (chunk l h' i) (Nat.blt i h)) = _
+  simp only [Exec.natSeq_eq]
   by_cases hi : i < h
   · rw [ite_eq_left hi, show Nat.blt i h = true from Nat.blt_eq.mpr hi]; rfl
   · have : Nat.blt i h = false := by rw [Bool.eq_false_iff]; intro hb; exact hi (Nat.blt_eq.mp hb)
