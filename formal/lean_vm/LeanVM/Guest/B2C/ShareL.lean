@@ -473,6 +473,42 @@ noncomputable def fnK (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : B
 noncomputable def paramsOk (K : FnK) (params : List V) : Option ℕ :=
   occsOk K (.ret params) 0 ⟨K.T.e, 0, 0⟩ params 0 0
 
+/-! ## Lists by the recursors -/
+
+/-- `l.drop n`, by the recursor. -/
+noncomputable def dropR {α : Type} (n : ℕ) (l : List α) : List α :=
+  List.rec (motive := fun _ ↦ ℕ → List α) (fun _ ↦ [])
+    (fun a t r n ↦ Nat.casesOn (motive := fun _ ↦ List α) n (a :: t) fun m ↦ r m) l n
+
+/-- `l.take n`, by the recursor. -/
+noncomputable def takeR {α : Type} (n : ℕ) (l : List α) : List α :=
+  List.rec (motive := fun _ ↦ ℕ → List α) (fun _ ↦ [])
+    (fun a _ r n ↦ Nat.casesOn (motive := fun _ ↦ List α) n [] fun m ↦ a :: r m) l n
+
+/-- `l == l'` on numbers, by the recursor. -/
+noncomputable def eqNL (l l' : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ List ℕ → Bool) (fun l' ↦ List.casesOn (motive := fun _ ↦ Bool) l' true fun _ _ ↦ false)
+    (fun a _ r l' ↦ List.casesOn (motive := fun _ ↦ Bool) l' false fun b t ↦ Nat.beq a b && r t) l l'
+
+theorem dropR_eq {α : Type} : ∀ (n : ℕ) (l : List α), dropR n l = l.drop n
+  | _, [] => by cases ‹ℕ› <;> rfl
+  | 0, _ :: _ => rfl
+  | n + 1, _ :: t => dropR_eq n t
+
+theorem takeR_eq {α : Type} : ∀ (n : ℕ) (l : List α), takeR n l = l.take n
+  | _, [] => by cases ‹ℕ› <;> rfl
+  | 0, _ :: _ => rfl
+  | n + 1, a :: t => congrArg (a :: ·) (takeR_eq n t)
+
+theorem eqNL_eq : ∀ (l l' : List ℕ), eqNL l l' = (l == l')
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | a :: t, b :: t' => by
+      show (Nat.beq a b && eqNL t t') = _
+      rw [eqNL_eq t t', List.cons_beq_cons]
+      congr 1
+
 /-! ## Pieces of a walk
 
 A large function's walk is checked in pieces, each in its own kernel evaluation: statements
@@ -483,14 +519,14 @@ each from the position, state and arm end the previous one reaches. -/
 and arm end `ea`, reaches position `p'`, state `st'` and arm end `eb`. -/
 noncomputable def segL (K : FnK) (ss : List Stmt) (cx : Ctx) (a b p : ℕ) (st : ℕ × ℕ) (ea p' : ℕ)
     (st' : ℕ × ℕ) (eb : ℕ) : Bool :=
-  match Local.foldL (step K) ((ss.drop a).take (b - a)) cx p st (K.T.ends.drop ea) with
-  | some r => Nat.beq r.1 p' && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
+  match Local.foldL (step K) (takeR (b - a) (dropR a ss)) cx p st (dropR ea K.T.ends) with
+  | some r => Nat.beq r.1 p' && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && eqNL r.2.2 (dropR eb K.T.ends)
   | none => false
 
 /-- Statement `m` of block `ss` is a `match`, and its own step at position `p` takes `st` to
 `st'`. -/
 noncomputable def segHead (K : FnK) (ss : List Stmt) (cx : Ctx) (m p : ℕ) (st st' : ℕ × ℕ) : Bool :=
-  match (ss.drop m).head? with
+  match (dropR m ss).head? with
   | some (.match_ x arms) => match step K st p (.match_ x arms) cx with
     | some r => Nat.beq r.1 st'.1 && Nat.beq r.2 st'.2
     | none => false
@@ -501,18 +537,52 @@ from position `pa`, state `st` and arm end `ea`, reaches position `pb`, state `s
 `eb`. -/
 noncomputable def segArms (K : FnK) (ss : List Stmt) (m t a b pa : ℕ) (st : ℕ × ℕ) (ea pb : ℕ)
     (st' : ℕ × ℕ) (eb : ℕ) : Bool :=
-  match (ss.drop m).head? with
+  match (dropR m ss).head? with
   | some (.match_ _ arms) =>
-    match Local.foldA (step K) ((arms.drop a).take (b - a)) t pa st (K.T.ends.drop ea) with
-    | some r => Nat.beq r.1 pb && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
+    match Local.foldA (step K) (takeR (b - a) (dropR a arms)) t pa st (dropR ea K.T.ends) with
+    | some r => Nat.beq r.1 pb && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && eqNL r.2.2 (dropR eb K.T.ends)
     | none => false
   | _ => false
 
 /-- Statement `m` of block `ss` is a `match` of `n` arms. -/
 noncomputable def segArity (ss : List Stmt) (m n : ℕ) : Bool :=
-  match (ss.drop m).head? with
+  match (dropR m ss).head? with
   | some (.match_ _ arms) => Nat.beq arms.length n
   | _ => false
+
+/-! ### The pieces in their list form -/
+
+theorem segL_def (K : FnK) (ss : List Stmt) (cx : Ctx) (a b p : ℕ) (st : ℕ × ℕ) (ea p' : ℕ) (st' : ℕ × ℕ)
+    (eb : ℕ) : segL K ss cx a b p st ea p' st' eb =
+      match Local.foldL (step K) ((ss.drop a).take (b - a)) cx p st (K.T.ends.drop ea) with
+      | some r => Nat.beq r.1 p' && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
+      | none => false := by
+  simp only [segL, dropR_eq, takeR_eq, eqNL_eq]
+
+theorem segHead_def (K : FnK) (ss : List Stmt) (cx : Ctx) (m p : ℕ) (st st' : ℕ × ℕ) :
+    segHead K ss cx m p st st' =
+      match (ss.drop m).head? with
+      | some (.match_ x arms) => match step K st p (.match_ x arms) cx with
+        | some r => Nat.beq r.1 st'.1 && Nat.beq r.2 st'.2
+        | none => false
+      | _ => false := by
+  simp only [segHead, dropR_eq]
+
+theorem segArms_def (K : FnK) (ss : List Stmt) (m t a b pa : ℕ) (st : ℕ × ℕ) (ea pb : ℕ) (st' : ℕ × ℕ)
+    (eb : ℕ) : segArms K ss m t a b pa st ea pb st' eb =
+      match (ss.drop m).head? with
+      | some (.match_ _ arms) =>
+        match Local.foldA (step K) ((arms.drop a).take (b - a)) t pa st (K.T.ends.drop ea) with
+        | some r => Nat.beq r.1 pb && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
+        | none => false
+      | _ => false := by
+  simp only [segArms, dropR_eq, takeR_eq, eqNL_eq]
+
+theorem segArity_def (ss : List Stmt) (m n : ℕ) :
+    segArity ss m n = match (ss.drop m).head? with
+      | some (.match_ _ arms) => Nat.beq arms.length n
+      | _ => false := by
+  simp only [segArity, dropR_eq]
 
 /-- The once-per-function parts of the check. -/
 noncomputable def staticL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) : Bool :=

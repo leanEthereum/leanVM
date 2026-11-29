@@ -41,7 +41,7 @@ theorem res_eq {r : FoldR (ℕ × ℕ)} {p : ℕ} {st : ℕ × ℕ} {es : List �
 theorem segL_spec {K : FnK} {ss : List Stmt} {cx : Ctx} {a b p : ℕ} {st : ℕ × ℕ} {ea p' : ℕ}
     {st' : ℕ × ℕ} {eb : ℕ} (h : segL K ss cx a b p st ea p' st' eb = true) :
     Local.foldL (step K) ((ss.drop a).take (b - a)) cx p st (K.T.ends.drop ea) = some (p', st', K.T.ends.drop eb) := by
-  unfold segL at h
+  rw [segL_def] at h
   split at h
   · rename_i r hr; rw [hr, res_eq h]
   · cases h
@@ -50,7 +50,7 @@ theorem segL_of {K : FnK} {ss : List Stmt} {cx : Ctx} {a b p : ℕ} {st : ℕ ×
     {st' : ℕ × ℕ} {eb : ℕ}
     (h : Local.foldL (step K) ((ss.drop a).take (b - a)) cx p st (K.T.ends.drop ea) = some (p', st', K.T.ends.drop eb)) :
     segL K ss cx a b p st ea p' st' eb = true := by
-  unfold segL; rw [h]; simp
+  rw [segL_def, h]; simp
 
 /-- **Consecutive statements' walks join.** -/
 theorem segL_join {K : FnK} {ss : List Stmt} {cx : Ctx} {a b c p p1 p2 : ℕ} {st st1 st2 : ℕ × ℕ}
@@ -64,7 +64,7 @@ theorem segArms_spec {K : FnK} {ss : List Stmt} {m t a b pa : ℕ} {st : ℕ × 
     {eb : ℕ} (h : segArms K ss m t a b pa st ea pb st' eb = true) :
     ∃ x arms, (ss.drop m).head? = some (.match_ x arms) ∧
       Local.foldA (step K) ((arms.drop a).take (b - a)) t pa st (K.T.ends.drop ea) = some (pb, st', K.T.ends.drop eb) := by
-  unfold segArms at h
+  rw [segArms_def] at h
   split at h
   · rename_i x arms hx
     split at h
@@ -82,7 +82,7 @@ theorem segArms_join {K : FnK} {ss : List Stmt} {m t a b c p p1 p2 : ℕ} {st st
   rw [hx] at hx'
   obtain ⟨rfl, rfl⟩ : x = x' ∧ arms = arms' := by
     simp only [Option.some.injEq, Stmt.match_.injEq] at hx'; exact hx'
-  unfold segArms
+  rw [segArms_def]
   rw [hx]
   simp only
   rw [take_drop_join arms hab hbc, Local.foldA_append, f1, Local.bindO_some, f2]
@@ -93,8 +93,8 @@ theorem seg_match {K : FnK} {ss : List Stmt} {cx : Ctx} {m n p p' : ℕ} {st st1
     (hh : segHead K ss cx m p st st1 = true) (ha : segArms K ss m p 0 n (p + 1) st1 ea p' st' eb = true)
     (hn : segArity ss m n = true) : segL K ss cx m (m + 1) p st ea p' st' eb = true := by
   obtain ⟨x, arms, hx, f⟩ := segArms_spec ha
-  unfold segHead at hh
-  unfold segArity at hn
+  rw [segHead_def] at hh
+  rw [segArity_def] at hn
   rw [hx] at hh hn
   dsimp only at hh hn
   have hn' := Nat.eq_of_beq_eq_true hn

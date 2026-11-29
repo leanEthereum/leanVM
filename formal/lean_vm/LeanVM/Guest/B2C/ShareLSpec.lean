@@ -187,7 +187,7 @@ theorem walkL_spec (h : shareCheckL cf C P fs main mc T = true) : WalkL cf C P f
   unfold walkL at h
   split at h
   · rename_i n0 hn0
-    unfold segL at h
+    rw [segL_def] at h
     rw [List.drop_zero, Nat.sub_zero, List.take_length] at h
     split at h
     · rename_i r hr
