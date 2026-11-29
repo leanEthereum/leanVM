@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Wire.Encoding
+public import LeanVM.Cli.WireRead
 
 /-!
 # What the drivers share
