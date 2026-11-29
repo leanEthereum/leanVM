@@ -437,7 +437,8 @@ def seek (cx : MCx) (p : Atom → Bool) (st : MSt) (cs : List Stmt) : Option (MS
 /-- An instruction, run: one that only a core atom justifies (a `DEREF` writing an unwritten
 destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. The
 atom's tie holds only when every core hint passed has fired and every `HeapBuf` atom passed has
-its hint fired (so the steps before the atom are all on the executor's track). -/
+its hint fired (so the steps before the atom are all on the executor's track). A jump table read
+runs only at an arm's exit, where its selector is the next `match`'s. -/
 def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List Stmt) :=
   let plain := (opIn cx none st o).map (·, cs)
   let atom (p : Atom → Bool) := match seek cx p st cs with
@@ -456,6 +457,7 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
           !(st.has y && st.ones.contains y) && !(st.has x && st.ones.contains x) then
         atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
       else plain
+  | .slot .. => none
   | _ => plain
 
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints

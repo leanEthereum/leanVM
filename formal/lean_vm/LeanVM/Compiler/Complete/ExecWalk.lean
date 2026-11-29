@@ -287,8 +287,8 @@ end IW
 
 /-- **One instruction of the placed body** (`PStmt.op`), its hints firing first (`stepOp`), or an
 arm's exit (`exit`): from the track `a` holding `WInv` and the instructions' meaning on the honest
-memory (`OpSem`, a taken jump's target in the table, a jump table read's selector in range), a
-tracked segment to the next instruction (or the jump's words), the check's atoms passed `as`
+memory (`OpSem`, a taken jump's target in the table, an exit's jump table read's selector in
+range), a tracked segment to the next instruction (or the jump's words), the check's atoms passed `as`
 entered, its `HeapBuf` hints fired (paired with the path's, the bump pointer at the instance's
 next `HeapBuf`, no callee reserved yet). -/
 def OpTrackedStmt : Prop :=
@@ -299,7 +299,7 @@ def OpTrackedStmt : Prop :=
     ∀ (P : Prop) (KJ : E → E → Prop), OpSem X.Γ (addressOfIndex X.fp) o pos P KJ →
     (∀ d fv, KJ d fv → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = fv.limb 0 ∧
       pc' < X.C.ops.size ∧ fp' < maxCells) →
-    (∀ x first dst, o = .slot x first dst → X.SelIn x first) →
+    (exit = true → ∀ x first dst, o = .slot x first dst → X.SelIn x first) →
     ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
       en ++ (IW.leadAtoms cs).map .atom <+: X.es → X.PairsAt pos nb →
       (IW.bufsOf (hintsAt X.cx pos) ≠ [] → nxt = X.I.cur + (X.bufs.take nb).sum) →
