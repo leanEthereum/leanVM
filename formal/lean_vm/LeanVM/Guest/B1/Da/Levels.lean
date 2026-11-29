@@ -79,7 +79,7 @@ def off (k lvl : ℕ) : ℕ := 4 * 2 ^ k - 4 * 2 ^ (k - lvl)
 
 /-- **A level loop's body, checked**: the four cells loaded through `tree·g^offA·x^4`, hashed,
 the digest written through `tree·g^offB·x^2`. -/
-def lvlOk (fn : Fn) (f : String) (offA offB : ℕ) : Bool :=
+noncomputable def lvlOk (fn : Fn) (f : String) (offA offB : ℕ) : Bool :=
   let A := atomsIn (loopPre fn)
   let pa := if offA = 0 then 5 else 7
   let pb := if offA = 0 then 9 else 11

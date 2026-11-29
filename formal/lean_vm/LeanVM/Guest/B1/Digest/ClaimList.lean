@@ -182,7 +182,7 @@ theorem big_ok : grpOk (coreProgram.getD idx% «claim_list_chain_loop0» default
     interval_cases i
     exacts [bigWin_0, bigWin_1, bigWin_2, bigWin_3, bigWin_4, bigWin_5, bigWin_6, bigWin_7,
       bigWin_8, bigWin_9, bigWin_10, bigWin_11, bigWin_12, bigWin_13, bigWin_14, bigWin_15]
-  simp only [bigWin, bigSpec, bigAtoms, Bool.and_eq_true] at hw
+  simp only [bigWin, bigSpec, ← bigAtoms_eq, Bool.and_eq_true] at hw
   exact grpOk_of_parts (w := 4) (W := 16) (v := 34) (U := 16) big_head (by rw [big_nb])
     (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num)
     (fun i hi => loadsWin_of_from (hw i hi).2)

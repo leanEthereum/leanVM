@@ -123,11 +123,11 @@ theorem l4_idx : coreProgram.indexOf? name% «main_loop3» = some idx% «main_lo
 /-! ## A two-digest hash in a block -/
 
 /-- The chain of `keccak([a, b], [c, d], out)`: four cells, `64` bytes, from the zero state. -/
-def pairSpec (a b c d : V) (atoms : List Atom) : ChainSpec :=
+noncomputable def pairSpec (a b c d : V) (atoms : List Atom) : ChainSpec :=
   ⟨[some a, some b, some c, some d], 64, true, none, keccakBlocks atoms⟩
 
 /-- `keccak([a, b], [c, d], out)` with the digest's two cells loaded into `p[0]`, `p[1]`. -/
-def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
+noncomputable def pairHashOk (atoms : List Atom) (a b c d p : V) : Bool :=
   (pairSpec a b c d atoms).check atoms &&
     atoms.any (isLoadAt ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 0) p 0) &&
     atoms.any (isLoadAt ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 1) p 1)

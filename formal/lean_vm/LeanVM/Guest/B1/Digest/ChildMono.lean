@@ -158,7 +158,7 @@ theorem monoClaim_sound {rd : Reader} (hm : MemOk rd) {σ : Val} {atoms : List A
 
 theorem monoWin_holds {rd : Reader} {σ : Val} {atoms : List Atom}
     (hat : ∀ a ∈ atoms, a.Holds rd σ) (p0 j : ℕ) : ∀ a ∈ monoWin atoms p0 j, a.Holds rd σ :=
-  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take ha))
+  fun a ha => hat a (List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq atoms p0 j ▸ ha)))
 
 theorem mCov_succ (g0 cov0 j : ℕ) : mCov g0 cov0 (j + 1) = g0 + 10 * j + 2 := by
   simp [mCov]
@@ -397,7 +397,7 @@ theorem mono136_ok :
     exacts [monoWin_0, monoWin_1, monoWin_2, monoWin_3, monoWin_4, monoWin_5, monoWin_6,
       monoWin_7, monoWin_8, monoWin_9, monoWin_10, monoWin_11, monoWin_12, monoWin_13, monoWin_14,
       monoWin_15]
-  simp only [monoWinOk, mono136Spec, mono136Atoms, Bool.and_eq_true] at hw
+  simp only [monoWinOk, mono136Spec, ← mono136Atoms_eq, Bool.and_eq_true] at hw
   exact monoOk_of_parts (w := 4) (W := 16) (v := 9) (U := 16) mono136_head (by rw [mono136_nb])
     (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num) (fun i hi => (hw i hi).2)
 

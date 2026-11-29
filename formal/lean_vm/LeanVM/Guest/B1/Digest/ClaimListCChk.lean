@@ -73,7 +73,7 @@ def clcOk (k : ℕ) (f : Fn) : Bool :=
 /-- **A frame loop of `m` claims, evaluated** (`grpOk`'s loop): in order, its atoms `loopAtoms`, its
 stores the next state's cells at `.n 9` from offset `13`, its other side conditions the loads of the
 state and the cells (`.n c0 …` through `.n ep`), its offsets and pointers products of pure atoms. -/
-def grpcOk (fn : Fn) (f : String) (m c0 st0 ep : ℕ) : Bool :=
+noncomputable def grpcOk (fn : Fn) (f : String) (m c0 st0 ep : ℕ) : Bool :=
   let A := loopAtoms fn
   let S := storesOf 4 fn.body
   let F := A.filter fun a => decide (a ∉ S)

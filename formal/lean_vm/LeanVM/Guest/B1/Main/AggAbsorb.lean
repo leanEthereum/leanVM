@@ -164,7 +164,7 @@ noncomputable def l25Words (rd : Reader) (cpi cfresh ccarried x : E) : List E :=
 /-! ## The check -/
 
 /-- **`aggregate_claims_loop0`'s body, checked.** -/
-def l25Ok (fn : Fn) : Bool :=
+noncomputable def l25Ok (fn : Fn) : Bool :=
   let A := atomsIn (loopPre fn)
   let s : DupSpec := ⟨keccakBlocks A, packsOf A⟩
   loopShapeF fn name% «aggregate_claims_loop0» && decide (fn.params.length = 8) && s.check A &&

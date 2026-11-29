@@ -53,10 +53,21 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
     simp [splitBody] at h
 
 /-- The blocks of the `KECCAK` atoms of a list, in order. -/
-def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
-  atoms.filterMap fun a => match a with
+noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
+  List.rec (motive := fun _ => List (List V × List V)) []
+    (fun a _ r => match a with
+      | .keccak i o _ _ => (i, o) :: r
+      | _ => r) atoms
+
+theorem keccakBlocks_eq (atoms : List Atom) : keccakBlocks atoms = atoms.filterMap fun a =>
+    match a with
     | .keccak i o _ _ => some (i, o)
-    | _ => none
+    | _ => none := by
+  induction atoms with
+  | nil => rfl
+  | cons a l ih =>
+    change (match a with | .keccak i o _ _ => (i, o) :: keccakBlocks l | _ => keccakBlocks l) = _
+    rw [ih]; cases a <;> rfl
 
 /-! ## Loads -/
 
@@ -97,7 +108,7 @@ theorem loads_sound {rd : Reader} {σ : Val} {atoms : List Atom} {p : V} {msg : 
 /-! ## Straight-line digests -/
 
 /-- The returned values are copies of the chain's digest cells. -/
-def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
+noncomputable def retOk (atoms : List Atom) (s : ChainSpec) (r0 r1 : V) : Bool :=
   atoms.any (isCopyAt r0 (s.outV (s.nb - 1) 0)) && atoms.any (isCopyAt r1 (s.outV (s.nb - 1) 1))
 
 /-- **A straight-line padded chain from the zero state returns the digest of its cells.** -/

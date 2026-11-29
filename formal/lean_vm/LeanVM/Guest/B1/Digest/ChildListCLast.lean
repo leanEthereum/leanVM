@@ -271,7 +271,8 @@ theorem any136c_recs : ∀ i < 136,
       exacts [anycWin_0, anycWin_1, anycWin_2, anycWin_3, anycWin_4, anycWin_5, anycWin_6,
         anycWin_7, anycWin_8, anycWin_9, anycWin_10, anycWin_11, anycWin_12, anycWin_13,
         anycWin_14, anycWin_15]
-    exact hw i hi
+    have h := hw i hi
+    rwa [anycWin, ← any136Atoms_eq] at h
 
 theorem any17c_parts : anycHead (coreProgram.getD idx% «child_claim_list_any_loop1» default)
     name% «child_claim_list_any_loop1» = true ∧

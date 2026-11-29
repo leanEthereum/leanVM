@@ -82,7 +82,7 @@ def dpadBody : List Stmt :=
 def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g"), .n (val% «da_pad» "gap_g")]) && stmtsEqb fn.body dpadBody
 
 /-- `keccak([a, b], [c, d])`, its digest's two cells `o0`, `o1`. -/
-def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
+noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
   (pairSpec a b c d atoms).check atoms &&
     decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 0 = o0) &&
     decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 1 = o1)

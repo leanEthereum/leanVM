@@ -348,7 +348,9 @@ theorem mc136_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop0» d
     exacts [mcWin_0, mcWin_1, mcWin_2, mcWin_3, mcWin_4, mcWin_5, mcWin_6, mcWin_7, mcWin_8,
       mcWin_9, mcWin_10, mcWin_11, mcWin_12, mcWin_13, mcWin_14, mcWin_15]
   simp only [mcOk, mc136_head, mc136_edge, Bool.true_and]
-  exact mRecs_of_wins (w := 9) (W := 16) (by norm_num) fun i hi => hw i hi
+  exact mRecs_of_wins (w := 9) (W := 16) (by norm_num) fun i hi => by
+    have h := hw i hi
+    rwa [mcWin, ← mono136Atoms_eq] at h
 
 end
 end LeanVM.Guest.B1.Digest
