@@ -8,13 +8,17 @@
 
   ## Main results
 
-  * `columnClaimF`, `columnClaimW`, `claimsFromF`, `claimsFromW`
+  * `columnClaimF`, `columnClaimW`, `claimsFromF`, `claimsFromW`, `onStackW`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Bus.ColumnClaimW
 import Rv64mc.Proof.Bus.ClaimsFromW
+import Rv64mc.Proof.Bus.OnStackW
+import Rv64mc.Table.BusT7c
+import Rv64mc.Table.Runtime
+import Rv64mc.Table.MultilinearP8P6
 import Rv64mc.Gen.Link.Verifier.Bus
 
 namespace Rv64mc.Table.BusP8P6
@@ -54,6 +58,14 @@ theorem claimsFromW :
       Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From :=
   ClaimsFromW.ofT (claimsFromF env hnext hend)
 
+/-- `ColumnClaim::on_stack` (function 130) writes `Model.onStackRust`'s answer, windowed, over `stack_point`'s
+    windowed contract (`MultilinearP8P6.stackPointW`). -/
+theorem onStackW :
+    OnStackW.specW env (liftProg fns) Idx.Verifier.Bus.ColumnClaim.OnStack Needs.Verifier.Bus.ColumnClaim.OnStack :=
+  OnStackW.ofT (BusT7c.onStack env hnext hend)
+    (OnStackW.okW env _ _ _ Verifier.Bus.ColumnClaim.OnStack.tmpl_eq Verifier.Bus.ColumnClaim.OnStack.wf (by decide)
+      (MultilinearP8P6.stackPointW env hnext hend) (Table.Runtime.panicBoundsCheck env))
+
 end Rv64mc.Table.BusP8P6
 
 /-- info: 'Rv64mc.Table.BusP8P6.columnClaimF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -71,3 +83,7 @@ end Rv64mc.Table.BusP8P6
 /-- info: 'Rv64mc.Table.BusP8P6.claimsFromW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BusP8P6.claimsFromW
+
+/-- info: 'Rv64mc.Table.BusP8P6.onStackW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BusP8P6.onStackW
