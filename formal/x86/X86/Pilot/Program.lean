@@ -61,6 +61,8 @@ public import X86.Pilot.HashHasher
 public import X86.Pilot.ClmulLow
 public import X86.Pilot.NttButterfly
 public import X86.Pilot.GrindTask
+public import X86.Pilot.AccReduce
+public import X86.Pilot.MulUnreduced
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -506,6 +508,17 @@ theorem grindTask [Host] (h : Host.prog = X86.Code.prog) :
   have hfp := X86.Code.F.Lanes_first_nonce.placed h
   rw [← Nat.add_zero X86.Code.F.Lanes_first_nonce.offset, ← hfp.label X86.Code.F.Lanes_first_nonce.entry_at] at hf
   exact GrindTask.spec (X86.Code.F.New_call_29.placed h) hb hf
+
+/-- `stable_primitives::field::lanes::x86::Acc8::reduce`: its contract at its address in the program. -/
+theorem accReduce [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Reduce.offset) AccReduce.Pre AccReduce.Post :=
+  AccReduce.spec (X86.Code.F.Reduce.placed h)
+
+/-- `stable_primitives::field::lanes::x86::F128x8::mul_unreduced`, eight Karatsuba products: its contract at its
+address in the program. -/
+theorem mulUnreduced [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Mul_unreduced.offset) MulUnreduced.Pre MulUnreduced.Post :=
+  MulUnreduced.spec (X86.Code.F.Mul_unreduced.placed h)
 
 end
 
