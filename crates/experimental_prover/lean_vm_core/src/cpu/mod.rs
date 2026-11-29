@@ -626,4 +626,56 @@ mod tests {
         let exec = execute(&program, &[], pi).unwrap();
         assert_eq!(exec.mem.word(4), x * y, "MUL computes the E product");
     }
+
+    /// A program whose one hint, before pc 1, writes frame cells 4 and 5 from the value in cell 3, `g^60`.
+    fn hinted(hint: isa::RHint) -> Program {
+        let mut prog = vec![set(3, F128::from(g_pow(60)))];
+        prog.resize(4, set(7, F128::ZERO));
+        Program::from(isa::CompiledProgram {
+            prog,
+            hints: [(1, vec![hint])].into(),
+            main_frame: 8,
+            fn_ranges: Vec::new(),
+            src_lines: Vec::new(),
+        })
+    }
+
+    /// A digit's first bit is the hint's start plus the digits before it, an integer: past the
+    /// word's 128 bits it reads none, as `formal/Statement/Prover/Execute.lean`'s
+    /// `digitDecomposeExp` reads none, however close the start is to `2^32`.
+    #[test]
+    fn digit_start_past_the_word_reads_no_bit() {
+        let digits = |start| {
+            let program = hinted(isa::RHint::DigitDecomposeExp {
+                value: 3,
+                dst: isa::BitsDest::Stack(4),
+                nbits: 8,
+                ndigits: 2,
+                digit_bits: 4,
+                start,
+                start_cell: None,
+            });
+            let exec = execute(&program, &[], [F128::ZERO; 2]).unwrap();
+            [exec.mem.word(4), exec.mem.word(5)]
+        };
+        let digit = |d| F128::from(g_pow(d));
+        // 60 = 0x3c: digits 0xc and 0x3 from bit 0, then 0xf and 0x0 from bit 2.
+        assert_eq!(digits(2), [digit(15), digit(0)]);
+        assert_eq!(digits(u32::MAX - 1), [digit(0), digit(0)]);
+    }
+
+    /// A window past the word's 128 bits is refused, however close its start is to `2^32`.
+    #[test]
+    #[should_panic(expected = "a machine word has 128 bits")]
+    fn windows_past_the_word_are_refused() {
+        let program = hinted(isa::RHint::WindowsExp {
+            value: 3,
+            dest: isa::BitsDest::Stack(4),
+            at: 0,
+            start: u32::MAX - 3,
+            width: 2,
+            count: 2,
+        });
+        let _ = execute(&program, &[], [F128::ZERO; 2]);
+    }
 }
