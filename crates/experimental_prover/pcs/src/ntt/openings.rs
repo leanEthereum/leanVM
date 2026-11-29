@@ -7,7 +7,7 @@ use super::plan::Plan;
 use super::scratch::with_scratch;
 use super::source::Lanes;
 use super::stage::{BATCH, Stage};
-use super::twiddles::AdditiveNttF64;
+use super::twiddles::{AdditiveNttF64, Domain};
 
 /// The rows at the sorted `positions` of a codeword kept whole, `row_words` words each, back to back.
 fn gather_rows(words: &[F64], row_words: usize, positions: &[usize]) -> Vec<F64> {
@@ -77,7 +77,7 @@ impl AdditiveNttF64 {
                 let log_sub = plan.log_sub();
                 let mut subs: Vec<usize> = positions.iter().map(|q| q >> log_sub).collect();
                 subs.dedup();
-                let built = Rebuild::new(&plan, Lanes { words: msg, n_lanes }, &subs).run(self);
+                let built = Rebuild::new(&plan, Lanes { words: msg, n_lanes }, &subs).run(self.domain(plan.log_d));
                 let sub_len = plan.sub_len();
                 self.finished_rows(&plan, positions, |i, _| &built[i * sub_len..][..sub_len])
             }
@@ -100,9 +100,10 @@ impl AdditiveNttF64 {
             deep_start,
             ..
         } = *plan;
+        let domain = self.domain(log_d);
         built_rows(num_ntts, plan.log_sub(), positions, |i, sub_idx, live, sub| {
             let src = Some(src(i, sub_idx));
-            self.run_layers(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live));
+            domain.run_layers(sub, src, log_d, num_ntts, deep_start, deep_start, sub_idx, Some(live));
         })
     }
 }
@@ -163,7 +164,7 @@ impl<'a> Rebuild<'a> {
     }
 
     /// The sub-blocks back to back, before their deep layers.
-    fn run(&self, ntt: &AdditiveNttF64) -> Vec<F64> {
+    fn run(&self, ntt: Domain<'_>) -> Vec<F64> {
         let Plan {
             num_ntts,
             start,

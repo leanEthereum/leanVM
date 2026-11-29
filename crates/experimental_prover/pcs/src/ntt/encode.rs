@@ -138,7 +138,7 @@ impl AdditiveNttF64 {
         let log_d = log2_strict_usize(msg.len() / num_ntts) + log_inv_rate;
         let plan = Plan::new(log_d, num_ntts, log_inv_rate);
         if defer_deep && plan.deep_start == plan.start && plan.fuses_rows() {
-            DeepPass::new(&plan, Some(on_rows), true).with_message(self, None, msg);
+            DeepPass::new(&plan, Some(on_rows), true).with_message(self.domain(log_d), None, msg);
             return Codeword::BeforeDeep(msg.to_vec(), plan);
         }
         let mut done = None;
@@ -205,7 +205,7 @@ impl AdditiveNttF64 {
     ) -> (Plan, bool) {
         // The buffer is 2^log_d rows of `num_ntts` words, or the layer-`start` blocks of a lane-major message.
         let (num_ntts, log_d) = (win.num_ntts(), src.log_d(win, start));
-        assert!(log_d <= self.log_domain_size());
+        let domain = self.domain(log_d);
         assert!(start <= log_d);
 
         // The plan reads the original message, before a lane-major one is transposed.
@@ -225,7 +225,7 @@ impl AdditiveNttF64 {
             src = src.transpose_into(win, log_d - start);
         }
         for (layer, g) in plan.gathered() {
-            GatheredPass::new(&plan, win, layer, g, src.take()).run(self, win);
+            GatheredPass::new(&plan, win, layer, g, src.take()).run(domain, win);
         }
 
         // Phase 2: replicas a deep-only plan cannot build inside its tasks.
@@ -239,7 +239,7 @@ impl AdditiveNttF64 {
 
         // Phase 3: the deep pass, one task per run of contiguous sub-blocks.
         if plan.has_deep() {
-            DeepPass::new(&plan, deep_rows, defer).run(self, win, src);
+            DeepPass::new(&plan, deep_rows, defer).run(domain, win, src);
         }
 
         if let Some(sink) = on_rows.filter(|_| !plan.fuses_rows()) {

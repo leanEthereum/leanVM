@@ -7,7 +7,7 @@ use super::plan::Plan;
 use super::scratch::{Line, with_scratch};
 use super::source::Source;
 use super::stage::{BATCH, Stage};
-use super::twiddles::AdditiveNttF64;
+use super::twiddles::Domain;
 use super::window::Window;
 
 /// One gathered pass: layers `layer..layer + g` in one sweep of the buffer, one row group at a time.
@@ -122,7 +122,7 @@ impl<'a> GatheredPass<'a> {
     }
 
     /// Sweep the buffer once, one task per range of residues.
-    pub(super) fn run(&self, ntt: &AdditiveNttF64, win: &mut Window) {
+    pub(super) fn run(&self, ntt: Domain<'_>, win: &mut Window) {
         let base = win.base();
         let win = &*win;
         parallel::for_each_chunk(self.step / self.batch, |lo, hi| {
@@ -190,7 +190,7 @@ impl<'a> GatheredPass<'a> {
     #[inline(always)]
     fn group(
         &self,
-        ntt: &AdditiveNttF64,
+        ntt: Domain<'_>,
         scratch: &mut [F64],
         stream: Option<&Stream>,
         win: &Window,

@@ -9,7 +9,7 @@ use super::encode::RowSink;
 use super::plan::Plan;
 use super::scratch::with_scratch;
 use super::source::Source;
-use super::twiddles::AdditiveNttF64;
+use super::twiddles::Domain;
 use super::window::Window;
 
 /// The deep pass: layers `deep_start..log_d`, one task of `2^log_task` rows at a time, a run of sub-blocks.
@@ -43,7 +43,7 @@ impl<'s> DeepPass<'s> {
         }
     }
 
-    pub(super) fn run(&self, ntt: &AdditiveNttF64, win: &mut Window, src: Source<'_>) {
+    pub(super) fn run(&self, ntt: Domain<'_>, win: &mut Window, src: Source<'_>) {
         match src {
             Source::Rows(msg) => self.with_message(ntt, Some(win), msg),
             _ => self.in_place(ntt, win),
@@ -53,7 +53,7 @@ impl<'s> DeepPass<'s> {
     /// A separate message: build each task in scratch, hash it, then write it out once into `out`, if given.
     ///
     /// Streamed out whole, the codeword is written without ever being read.
-    pub(super) fn with_message(&self, ntt: &AdditiveNttF64, out: Option<&mut Window>, msg: &[F64]) {
+    pub(super) fn with_message(&self, ntt: Domain<'_>, out: Option<&mut Window>, msg: &[F64]) {
         let Plan {
             log_d,
             num_ntts,
@@ -100,7 +100,7 @@ impl<'s> DeepPass<'s> {
     }
 
     /// The buffer holds the replicas: run the layers where they are, or in scratch when deferred.
-    fn in_place(&self, ntt: &AdditiveNttF64, win: &mut Window) {
+    fn in_place(&self, ntt: Domain<'_>, win: &mut Window) {
         let Plan {
             log_d,
             num_ntts,

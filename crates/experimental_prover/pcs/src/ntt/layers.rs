@@ -5,9 +5,9 @@ use primitives::field::F64;
 use super::kernels::{
     butterfly_interleaved_block, butterfly_interleaved_fused_2layer, butterfly_interleaved_fused_3layer,
 };
-use super::twiddles::AdditiveNttF64;
+use super::twiddles::Domain;
 
-impl AdditiveNttF64 {
+impl Domain<'_> {
     /// Run layers `first_layer..log_d` over one sub-block of the domain.
     ///
     /// - The domain has `2^log_d` rows and splits into `2^outer_log` equal sub-blocks.

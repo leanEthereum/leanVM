@@ -57,6 +57,13 @@ pub struct AdditiveNttF64 {
     tables: Vec<[[F64; 256]; 3]>,
 }
 
+/// The prepared rows needed by a single transform, including its gathered and deep passes.
+#[derive(Clone, Copy)]
+pub(super) struct Domain<'a> {
+    ntt: &'a AdditiveNttF64,
+    dim: usize,
+}
+
 impl AdditiveNttF64 {
     /// Row `i`, which starts after `l + (l - 1) + ... + (l - i + 1)` values.
     fn row(&self, i: usize) -> &[F64] {
@@ -95,8 +102,9 @@ impl AdditiveNttF64 {
         Self::new(&basis)
     }
 
-    pub(super) fn log_domain_size(&self) -> usize {
-        self.tables.len()
+    pub(super) fn domain(&self, dim: usize) -> Domain<'_> {
+        assert!(dim <= self.tables.len());
+        Domain { ntt: self, dim }
     }
 
     /// Twiddle of one block at one layer.
@@ -105,12 +113,19 @@ impl AdditiveNttF64 {
     /// - The normalized `s_i` is F_2-linear, so this is a subset sum of row `i` of the table.
     #[inline]
     pub fn twiddle(&self, layer: usize, block: usize) -> F64 {
-        let row = self.log_domain_size() - layer - 1;
+        self.domain(self.tables.len()).twiddle(layer, block)
+    }
+}
+
+impl Domain<'_> {
+    #[inline]
+    pub(super) fn twiddle(self, layer: usize, block: usize) -> F64 {
+        let row = self.dim - layer - 1;
         if block < 1 << 24 {
-            let t = &self.tables[row];
+            let t = &self.ntt.tables[row];
             t[0][block & 255] + t[1][(block >> 8) & 255] + t[2][(block >> 16) & 255]
         } else {
-            span_get(&self.row(row)[1..], block)
+            span_get(&self.ntt.row(row)[1..], block)
         }
     }
 
@@ -119,9 +134,8 @@ impl AdditiveNttF64 {
     ///
     /// `span_get` is F_2-linear in the block index, so a deeper layer's twiddles are its
     /// first child's plus a fixed offset per child: three lookups instead of seven.
-    pub(super) fn radix8(&self, layer: usize, block: usize) -> [F64; 7] {
-        let l = self.log_domain_size();
-        let (v1, v2) = (self.row(l - layer - 2), self.row(l - layer - 3));
+    pub(super) fn radix8(self, layer: usize, block: usize) -> [F64; 7] {
+        let (v1, v2) = (self.ntt.row(self.dim - layer - 2), self.ntt.row(self.dim - layer - 3));
         // `a` and `c` are the deeper layers' twiddles of this block's first sub-block.
         let t0 = self.twiddle(layer, block);
         let a = self.twiddle(layer + 1, 2 * block);
@@ -129,16 +143,18 @@ impl AdditiveNttF64 {
         let (d, e0, e1) = (v1[1], v2[1], v2[2]);
         [t0, a, a + d, c, c + e0, c + e1, c + e0 + e1]
     }
+}
 
+impl AdditiveNttF64 {
     /// Recover novel-basis coefficients from evaluations with a scalar inverse NTT.
     pub fn inverse_transform(&self, data: &mut [F64]) {
         let log_d = log2_strict_usize(data.len());
-        assert!(log_d <= self.log_domain_size());
+        let domain = self.domain(log_d);
         for layer in (0..log_d).rev() {
             let num_blocks = 1usize << layer;
             let block_size_half = 1usize << (log_d - layer - 1);
             for block in 0..num_blocks {
-                let twiddle = self.twiddle(layer, block);
+                let twiddle = domain.twiddle(layer, block);
                 let block_start = block << (log_d - layer);
                 for idx0 in block_start..(block_start + block_size_half) {
                     let idx1 = idx0 | block_size_half;

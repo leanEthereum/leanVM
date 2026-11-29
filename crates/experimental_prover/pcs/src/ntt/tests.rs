@@ -59,6 +59,17 @@ fn forward_scalar_from_layer(ntt: &AdditiveNttF64, data: &mut [F64], num_ntts: u
     }
 }
 
+#[test]
+fn smaller_standard_domain_evaluates_x_at_its_points() {
+    let ntt = AdditiveNttF64::standard(3);
+    let coefficients = [F64::ZERO, F64::ONE, F64::ZERO, F64::ZERO];
+    let mut values = coefficients;
+    ntt.encode_interleaved_in_place(&mut values, 1, 0);
+    assert_eq!(values, [F64(0), F64(1), F64(2), F64(3)]);
+    ntt.inverse_transform(&mut values);
+    assert_eq!(values, coefficients);
+}
+
 /// Check forward∘inverse = id and scalar == parallel.
 #[test]
 fn inverse_roundtrip_and_variants_agree() {
@@ -69,7 +80,7 @@ fn inverse_roundtrip_and_variants_agree() {
         let orig: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
 
         let mut a = orig.clone();
-        forward_scalar_from_layer(&ntt, &mut a, 1, 0);
+        forward_scalar_from_layer(&AdditiveNttF64::standard(log_d), &mut a, 1, 0);
         let mut c = orig.clone();
         ntt.transform(&mut Window::new(&mut c, 1, 0), 0, Source::Replicas, None, false);
         assert_eq!(a, c, "parallel == scalar at log_d={log_d}");

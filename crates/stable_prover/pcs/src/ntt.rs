@@ -148,7 +148,8 @@ impl AdditiveNttF64 {
         } else {
             (start..log_d).find(|&layer| 1 << layer >= tasks).unwrap_or(log_d)
         };
-        self.top_layers(data, num_ntts << (log_d - split), start, split);
+        let offset = self.dim - log_d;
+        self.top_layers(data, num_ntts << (log_d - split), offset + start, offset + split);
         let rows = 1 << (log_d - split);
         let mut blocks: Vec<_> = data
             .chunks_exact_mut(rows * num_ntts)
@@ -156,7 +157,7 @@ impl AdditiveNttF64 {
             .collect();
         parallel::chunks_mut(&mut blocks, 1, |b, block| {
             let (block, out) = &mut block[0];
-            self.transform_block(block, out, num_ntts, split, b, &done);
+            self.transform_block(block, out, num_ntts, offset + split, b, &done);
         });
     }
 
@@ -255,8 +256,9 @@ impl AdditiveNttF64 {
         let (msg, rest) = data.split_at_mut(data.len() >> log_inv_rate);
         copy_cyclic(msg, 0, rest);
         let (coset, rows) = (msg.len(), msg.len() / num_ntts);
+        let layer = self.dim - log_d + log_inv_rate;
         for (b, block) in data.chunks_exact_mut(coset).enumerate() {
-            self.transform_block(block, &mut vec![(); rows], num_ntts, log_inv_rate, b, &|_, _| {});
+            self.transform_block(block, &mut vec![(); rows], num_ntts, layer, b, &|_, _| {});
         }
     }
 
@@ -309,8 +311,8 @@ impl AdditiveNttF64 {
     pub fn inverse_transform(&self, data: &mut [F64], num_ntts: usize) {
         let log_d = log2_strict_usize(data.len() / num_ntts);
         assert!(log_d <= self.dim);
-        for layer in (0..log_d).rev() {
-            let half = num_ntts << (log_d - layer - 1);
+        for layer in (self.dim - log_d..self.dim).rev() {
+            let half = num_ntts << (self.dim - layer - 1);
             for (b, block) in data.chunks_exact_mut(2 * half).enumerate() {
                 let (top, bot) = block.split_at_mut(half);
                 zip_rows(top, bot, self.twiddle(layer, b), inverse, inverse);
@@ -384,6 +386,17 @@ mod tests {
         }
     }
 
+    #[test]
+    fn smaller_standard_domain_evaluates_x_at_its_points() {
+        let ntt = AdditiveNttF64::standard(3);
+        let coefficients = [F64::ZERO, F64::ONE, F64::ZERO, F64::ZERO];
+        let mut values = coefficients;
+        ntt.encode_interleaved_in_place(&mut values, 1, 0);
+        assert_eq!(values, [F64(0), F64(1), F64(2), F64(3)]);
+        ntt.inverse_transform(&mut values, 1);
+        assert_eq!(values, coefficients);
+    }
+
     /// The transform and the encodes equal the scalar reference on replicated messages, and the inverse undoes it.
     #[test]
     fn encodes_match_the_scalar_transform() {
@@ -406,7 +419,7 @@ mod tests {
             let context = format!("log_d={log_d}, lanes={lanes}, rate={rate}");
             let msg = random(&mut rng, (lanes << log_d) >> rate);
             let mut want: Vec<F64> = msg.iter().copied().cycle().take(msg.len() << rate).collect();
-            forward_scalar(&ntt, &mut want, lanes, rate);
+            forward_scalar(&AdditiveNttF64::standard(log_d), &mut want, lanes, rate);
 
             let mut got = vec![F64::ZERO; msg.len() << rate];
             got[..msg.len()].copy_from_slice(&msg);
