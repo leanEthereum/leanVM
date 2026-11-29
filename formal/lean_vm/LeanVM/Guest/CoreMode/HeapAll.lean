@@ -101,13 +101,14 @@ theorem certOk_of_local {hc : String → HCert} {P pows : PowTree} {C cs : List 
 /-! ## Lookups by name -/
 
 /-- **A function's entry**: its certificate, its powers of `g`, its view of its callees (without
-itself). -/
+itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run). -/
 structure HcEnt where
   hcert : HCert
   pows : PowTree
   csigs : List (String × HSig)
+  mz : List (ℕ × List V × List V)
 
-instance : Inhabited HcEnt := ⟨⟨default, .leaf, []⟩⟩
+instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], []⟩⟩
 
 /-- The entry of a name in a trie keyed by its code modulo `m` (`CoreNames.lean`'s `namesMod`). -/
 noncomputable def nameLook {α : Type} (m : ℕ) (t : Trie α) (d : α) (f : String) : α :=
