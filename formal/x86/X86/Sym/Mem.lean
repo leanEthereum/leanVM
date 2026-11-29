@@ -493,7 +493,10 @@ theorem eval_constSym : ∀ {c : ConstExpr} {x : Sym}, constSym c = some x →
   | .gotSlot _, _, h, _ => by cases h; rfl
   | .before_current_instruction, _, h, _ => by cases h
   | .after_current_instruction, _, h, _ => by cases h
-  | .sub _ _, _, h, _ => by cases h
+  | .sub a b, x, h, p => by
+    simp only [constSym, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨xa, ha, xb, hb, rfl⟩ := h
+    rw [eval_mkSub64, eval_constSym ha p, eval_constSym hb p, ConstExpr.interp, Int64.toBitVec_sub]
 
 /-- **An address operand is Kraken's** (64-bit addresses). -/
 theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a = some x)
