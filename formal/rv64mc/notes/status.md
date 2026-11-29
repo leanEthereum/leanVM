@@ -75,7 +75,7 @@ Family totals are `class count/instructions`.
 | 129 | `<alloc::raw_vec::RawVec<usize>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_usize`; with memcpy: Table/RuntimeP8P1 `growOne_usize` | env |
 | 141 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>> as alloc...` | 74 | A | Table/KeccakP8P2j `pointSomeW` (windowed, `PointSome.Pre` with `FromIterOptT.FromIterPreT`, from the functional total `pointSomeF`, `Proof/Runtime/FromIterOptW`, post `FromIterPostT` and `PointSome.Post`); the first `PointSome.spec` stays unproved | env; data: the builder's bound `d_c8_131d94e1` |
 | 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | C | Spec/Keccak/LaneWeights (`laneWeights`, `nextWeightsRust`'s lanes) | - |
-| 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | C | Spec/Keccak/NextWeights (`products`, `Model.nextWeightsRust` at the image's range) | - |
+| 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | A | Table/KeccakP8P2j `nextWeightsW` (windowed, `NextWeights.Pre` with `FromIterET.PreT`, from the functional total `nextWeightsF`, `Proof/Runtime/FromIterEW`, post `FromIterET.PostT` and `NextWeights.Post`; at the image's range `products_eq` gives `Model.nextWeightsRust`); the first `NextWeights.spec` stays unproved | env; clmul table |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
 | 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
