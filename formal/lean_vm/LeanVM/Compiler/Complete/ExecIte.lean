@@ -173,7 +173,7 @@ theorem fire_cur {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fire cx st hs 
 theorem fireH_cur {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
     st'.cur = st.cur ∧ st'.hq = [] := by
   unfold fireH at h
-  obtain ⟨-, h⟩ := ite_none h
+  replace h := (ite_none (ite_none h).2).2
   split at h
   · next s1 h1 =>
     obtain ⟨hq, rfl⟩ := need_some h

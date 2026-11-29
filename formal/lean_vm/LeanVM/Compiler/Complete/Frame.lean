@@ -259,7 +259,8 @@ def fw (I : Inst) (Ψ : ℕ → E) (n : ℕ) : E :=
   if n = 0 then I.hdr.1 else if n = 1 then I.hdr.2 else Ψ n
 
 /-- **What a straight-line instruction says of the frame words**, on every reader that holds them
-and the path's events. -/
+and the path's events; an fp-`DEREF` (`selfFp`'s, the only one placement emits) also that its
+pointer cell holds the address of the next cell, as its `cellAddress` hint writes it. -/
 def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
   | .set o k => fw I Ψ o = I.kw k
   | .xor a b c => fw I Ψ c = fw I Ψ a + fw I Ψ b
@@ -267,8 +268,8 @@ def OpW (I : Inst) (Ψ : ℕ → E) : LOp → Prop
   | .deref p off d .cell => IsInK (fw I Ψ p) ∧ (I.tc d → I.TL (fw I Ψ p) off d) ∧
       (¬ I.tc d → ∀ rd, FrameRd I Ψ rd → I.Rd rd →
         rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some (fw I Ψ d))
-  | .deref p off _ .fp => IsInK (fw I Ψ p) ∧ ∀ rd, FrameRd I Ψ rd → I.Rd rd →
-      rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some I.fpw
+  | .deref p off _ .fp => IsInK (fw I Ψ p) ∧ fw I Ψ p = ofK (addressOfIndex (I.fp + (p + 1))) ∧
+      ∀ rd, FrameRd I Ψ rd → I.Rd rd → rd ((fw I Ψ p).limb 0 * addressOfIndex off) = some I.fpw
   | .deref _ _ _ .pc => False
   | .jump oc od of => fw I Ψ oc = 0 ∧ IsInK (fw I Ψ od) ∧ IsInK (fw I Ψ of)
   | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oc =>

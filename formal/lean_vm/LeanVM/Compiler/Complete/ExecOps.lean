@@ -77,7 +77,8 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
     subst hnc
     simp [nxtOf]
   obtain ⟨as, rfl, T⟩ := hop X hX h o pos exit csk csk' st st' hc (fun e => hex e ⟨h, o, rfl⟩) hat' _ _
-    hcpl (hkb _) (fun e x first dst ho => hsl e h x first dst (by rw [ho])) en nb (X.nxtOf nb nc) a hA.inv hp.lead hpairs hnxt
+    hcpl.2 hcpl.1 (hkb _) (fun e x first dst ho => hsl e h x first dst (by rw [ho])) en nb
+      (X.nxtOf nb nc) a hA.inv hp.lead hpairs hnxt
   obtain ⟨as0, rfl⟩ := hcur
   have hpk := hp.atoms
   have hres : st.res = true → st'.res = true := fun r => (hb.2 r).2

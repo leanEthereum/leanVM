@@ -265,12 +265,12 @@ theorem op_runs (hL : Loaded prog Γ code) (h : List LHint) (o : LOp) :
   cases o
   case jump oc od of =>
     simp only [cplS, OpSem] at hc
-    rcases jump_runC hL h0 hc with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
+    rcases jump_runC hL h0 hc.2 with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
     · exact Outc.fall hr hn rfl (fun _ => le_rfl)
     · exact ⟨jumpCnt, ks, fun _ => le_rfl, Or.inr (Or.inl ⟨rfl, d, f, hr, hk⟩)⟩
   all_goals
     simp only [cplS, OpSem] at hc
-    obtain ⟨hh, hn⟩ := hc
+    obtain ⟨-, hh, hn⟩ := hc
     exact Outc.fall (op_runC hL h0 rfl hh) hn rfl (fun _ => le_rfl)
 
 /-- **The empty block.** -/
@@ -448,7 +448,7 @@ theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
   rcases ks with _ | ⟨⟨kfp, ck⟩, ks'⟩
   · simp [cplS, hcs] at hc
   simp only [cplS, hcs] at hc
-  obtain ⟨hseg, hjmp⟩ := hc
+  obtain ⟨-, hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
   have hlen := callPre_length c
   have r0 := seg_runC hL (callPre c) pos (callPre_noJump c) hpre hseg
@@ -495,7 +495,7 @@ theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : Stri
   rcases ks with _ | ⟨⟨kfp, ck⟩, ks'⟩
   · simp [cplS, hcs] at hc
   simp only [cplS, hcs] at hc
-  obtain ⟨hseg, hjmp⟩ := hc
+  obtain ⟨-, hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
   have hlen := loopPre_length callee nfp entry one args consts
   have r0 := seg_runC hL _ pos (loopPre_noJump callee nfp entry one args consts) hpre hseg

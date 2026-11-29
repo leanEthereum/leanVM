@@ -134,11 +134,23 @@ theorem op_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (o :
   cases o
   case jump oc od of =>
     simp only [wS] at hw
-    simp only [cplS, OpSem]
+    simp only [cplS, OpSem, FpSem, true_and]
     exact jw_at hx.ag hw (hn _ _ _ hK) (fun d f => hj _ _ d f hK)
+  case deref p off d mode =>
+    cases mode
+    case fp =>
+      simp only [wS, FpW] at hw
+      simp only [cplS, OpSem, FpSem]
+      refine ⟨?_, hw.1 κ L hx.ag, hn _ _ _ hK hw.2.2⟩
+      simp only [onL, idx_mul]
+      exact hw.2.1 κ L hx.ag
+    all_goals
+      simp only [wS] at hw
+      simp only [cplS, OpSem, FpSem, true_and]
+      exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
   all_goals
     simp only [wS] at hw
-    simp only [cplS, OpSem]
+    simp only [cplS, OpSem, FpSem, true_and]
     exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
 
 /-- **The empty block.** -/
@@ -214,8 +226,8 @@ theorem call_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (c
   obtain ⟨ck, kids', rfl, hK', -⟩ := hx.kid i kfp ks' kids hK
   simp only [wS, hcs] at hw
   simp only [cplS, hcs]
-  obtain ⟨hpre, hjw⟩ := hw
-  refine ⟨segW_at hx.ag hpre, jw_at hx.ag hjw
+  obtain ⟨hkf, hpre, hjw⟩ := hw
+  refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre, jw_at hx.ag hjw
     (fun ⟨h0, hr, hnx⟩ => ⟨h0, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩)
     (fun d f ⟨ht, hrest⟩ => ⟨ht, ?_⟩)⟩
   cases htl : c.tail
@@ -244,8 +256,9 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
   obtain ⟨ck, kids', rfl, hK', -⟩ := hx.kid i kfp ks' kids hK
   simp only [wS, hcs] at hw
   simp only [cplS, hcs]
-  obtain ⟨hpre, hjw⟩ := hw
-  refine ⟨segW_at hx.ag hpre, jw_at hx.ag hjw (fun ⟨h0, hnx⟩ => ⟨h0, hn _ _ _ hK' hnx⟩)
+  obtain ⟨hkf, hpre, hjw⟩ := hw
+  refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre,
+    jw_at hx.ag hjw (fun ⟨h0, hnx⟩ => ⟨h0, hn _ _ _ hK' hnx⟩)
     (fun d f ⟨ht, hcw, hk⟩ => ?_)⟩
   obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
   cases he

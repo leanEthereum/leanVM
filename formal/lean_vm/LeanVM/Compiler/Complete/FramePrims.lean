@@ -644,7 +644,7 @@ theorem selfFp_fat (hok : I.Ok) (hmain : ctx.isMain = true → I.fp = 0) (h2 : 2
       rcases hs with rfl | rfl
       · refine ⟨_, _, rfl, fun Ψ hΨ => ?_⟩
         obtain ⟨hk, hr⟩ := hfr Ψ hΨ
-        refine ⟨hk, fun rd hrd _ => ?_⟩
+        refine ⟨hk, by rw [fw_of_two h2]; exact hΨ.1.2, fun rd hrd _ => ?_⟩
         rw [hr rd hrd, fw_of_two (le_trans h2 (Nat.le_succ _)), hΨ.2]
       · refine ⟨_, _, rfl, fun Ψ hΨ => ?_⟩
         obtain ⟨hk, hr⟩ := hfr Ψ hΨ
