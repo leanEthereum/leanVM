@@ -468,7 +468,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **The bound on the guest decoder program's size** (`MachineProgram.size`): the compiled
 decoder's size and a slack of `430`, less than two leanXMSS signatures' encodings. -/
-def guestWitnessDecoderSizeBound : ℕ := 237007
+def guestWitnessDecoderSizeBound : ℕ := 234648
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
 the most the decoder's run may cost, in the machine's price, with `lg = log₂(steps + 1)`,
