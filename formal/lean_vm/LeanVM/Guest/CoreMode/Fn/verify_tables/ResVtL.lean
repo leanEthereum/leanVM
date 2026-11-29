@@ -30,7 +30,7 @@ three words on (`l10_next`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -143,7 +143,7 @@ theorem vtLQ_step (hr : r.Ok) :
   have hmem : (name% «verify_tables_loop0», name% «verify_tables») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   rcases hcal with hL | ⟨hS, hl⟩

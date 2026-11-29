@@ -17,7 +17,7 @@ public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)

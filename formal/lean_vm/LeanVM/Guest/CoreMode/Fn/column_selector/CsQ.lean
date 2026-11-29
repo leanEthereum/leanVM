@@ -31,7 +31,7 @@ is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen columnKappas stackOffsets)
@@ -134,7 +134,7 @@ theorem csQ_step (hr : r.Ok) :
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     (Tables.lName "column_selector" κ, name% «check_opening_terminal»)
     (CoreMode.FnReg.stCallers_of_column_selector _ (List.mem_map.mpr ⟨κ, List.mem_range.mpr hκ, rfl⟩))
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := fn_name_of_find hfI
   rw [hcf, hf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hct : fI = name% «check_opening_terminal» := by

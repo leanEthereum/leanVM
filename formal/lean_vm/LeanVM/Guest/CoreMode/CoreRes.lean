@@ -562,4 +562,22 @@ noncomputable def rcTab (fn : Fn) : CRes → Bool
 
 end
 
+public theorem runSet_const {w : ℕ → E} {q : CRun} {a b : ℕ} (hlo : q.lo = .num a) (hhi : q.hi = .num b)
+    (ha : a < 2 ^ 62) (hb : b < 2 ^ 62) {x : K} :
+    q.Set w x ↔ ∃ j, a ≤ j ∧ j < b ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := by
+  have ha' : a < capE := by rw [capE_eq]; exact ha
+  have hb' : b < capE := by rw [capE_eq]; exact hb
+  unfold CRun.Set RunSet
+  rw [hlo, hhi]
+  simp only [idxC, rep_const ha', rep_const hb', Option.some.injEq]
+  constructor
+  · rintro ⟨ylo, yhi, j, rfl, rfl, h1, h2, h3⟩
+    exact ⟨j, h1, h2, h3⟩
+  · rintro ⟨j, h1, h2, h3⟩
+    exact ⟨a, b, j, rfl, rfl, h1, h2, h3⟩
+
+public theorem runSet_iff {w : ℕ → E} {q : CRun} {x : K} :
+    q.Set w x ↔ ∃ ylo yhi j, rep ((idxC q.lo).valW w) = some ylo ∧ rep ((idxC q.hi).valW w) = some yhi ∧
+      ylo ≤ j ∧ j < yhi ∧ x = (q.base.valW w * ofK (addressOfIndex (q.stride * j))).limb 0 := Iff.rfl
+
 end LeanVM.Guest.CoreMode

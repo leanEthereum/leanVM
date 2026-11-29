@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.ResE
 public import LeanVM.Guest.CoreMode.Fam.MonoChain
 public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import LeanVM.Guest.B1.Terminal.TermFacts
 public import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.B1.VerifySub.SoundOf
 import LeanVM.Guest.ValRef
@@ -31,7 +32,7 @@ exponent tables (`carryQ_all`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen)
 

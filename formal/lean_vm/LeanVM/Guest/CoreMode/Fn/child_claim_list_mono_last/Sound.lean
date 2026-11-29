@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

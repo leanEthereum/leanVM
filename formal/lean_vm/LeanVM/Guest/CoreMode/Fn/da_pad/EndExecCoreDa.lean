@@ -30,7 +30,7 @@ public import LeanVM.Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idxC baseC vw)
 
 @[expose] public section
@@ -96,7 +96,7 @@ theorem daPadQ_step {r : Ref} (hr : r.Ok) :
   have hmem : (name% «da_pad», name% «da_verify») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := B1.Da.fn_name_of_find hfI
+  have hnI := fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hdv : fI = name% «da_verify» := by

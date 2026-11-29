@@ -30,7 +30,7 @@ call keeps the header and steps the counter (`Res.loop_path`); the iteration's s
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.VerifySub
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -203,7 +203,7 @@ theorem loopQ_step (hr : r.Ok) :
     interval_cases first <;> cases rem <;> decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := fn_name_of_find hfI
   rw [hcf, hfL] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   rcases hcal with hL | ⟨hS, hl⟩

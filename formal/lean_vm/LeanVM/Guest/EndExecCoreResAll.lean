@@ -25,7 +25,7 @@ families' (`resFam_inst`, `resQ_inst`, `rcPts_inst`, `rcTab_inst`), the function
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam resOk idxC baseC vw stK stSub setG)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec

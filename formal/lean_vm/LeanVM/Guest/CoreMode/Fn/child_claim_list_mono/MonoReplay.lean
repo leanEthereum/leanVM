@@ -32,7 +32,7 @@ walk's end `O ≤ (136 a + 17 b + c)·2^32` does not wrap; the end equals the ex
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Core.Value LeanVM.Core.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 

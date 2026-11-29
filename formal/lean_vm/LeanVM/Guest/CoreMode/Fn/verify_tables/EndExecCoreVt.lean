@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
+public import LeanVM.Guest.B1.Lmax
+public import LeanVM.Protocol.Whir.Sound.LowMsgC
 public import LeanVM.Guest.B1.Tables.Vt.ZcCert
 public import LeanVM.Guest.B1.Tables.Vt.SelsAll
 public import LeanVM.Guest.CoreMode.CoreRes
@@ -26,7 +28,7 @@ g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_in
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 hiding lmax
 open LeanVM.Guest.B1.Tables
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -652,7 +654,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
     simp only [CoreMode.vw] at e1
     rw [e1]
     simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, CoreMode.vw, pow_one, mul_one,
-      Mode.limb_mul_ofK, hag (V.n (val% «verify_tables» "dims_g")) (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
+      LeanVM.Protocol.Whir.Sound.limb_mul_ofK, hag (V.n (val% «verify_tables» "dims_g")) (by unfold CoreMode.GB; norm_num), hrd, Option.getD_some]
   have hb := vtS_box hE
   have hbase := fun x F (hx : vtBaseN x = some F) ↦ vtBaseN_sound hE hag hg hx
   exact vtExpR_sound hb (vtF_sound hall' hbase hb CoreMode.vtFuel) hbase x [] (by simp) h

@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«certify_placement»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
@@ -35,7 +35,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn0, hfn, hps, hbody⟩ := B1.Tables.cpFound
     obtain rfl : fn = fn0 := Option.some.inj (hf.symm.trans hfn)
-    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.hr.fs_pos hv hfn
+    obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
     rw [hbody, holdsList_append, holdsList_noRet _ B1.Tables.cpPre_noRet] at hb
     have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
       (carryQ_all hr I hI _ σ bufs kids ht fn hfn ("certify_placement", 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
@@ -58,7 +58,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.certify_placement
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section

@@ -13,7 +13,7 @@ public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 
 public section
 

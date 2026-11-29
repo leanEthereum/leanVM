@@ -110,4 +110,17 @@ noncomputable def glOk (Cf : CFun) : Bool :=
 
 end
 
+public theorem lookup_memL {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
+    ∀ {l : List (α × β)}, l.lookup a = some b → (a, b) ∈ l
+  | [], h => by simp at h
+  | (a', b') :: l, h => by
+    simp only [List.lookup] at h
+    split at h
+    · rename_i hab
+      cases h
+      rw [beq_iff_eq] at hab
+      subst hab
+      exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (lookup_memL h)
+
 end LeanVM.Guest.CoreMode
