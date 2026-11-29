@@ -21,6 +21,7 @@ public import LeanVM.Guest.B1.Ring.CompleteB
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Bits.GPower
 public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The plain callees, bounded
@@ -53,7 +54,7 @@ theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)
   exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
 theorem vs_gpw_pure : coreProgram.PureIn ["g_power_of_word"] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInI (js := core_idxs% ["g_power_of_word"]) (by kernel_rfl) (by decide +kernel)
 
 /-- **`g_power_of_word`, placed, within its words.** -/
 theorem vs_gpw_completeAtB (κ : ℕ) (Lin : Main.Layout) {n : ℕ} (hn : n < 2 ^ 6) {Bg : ℕ}

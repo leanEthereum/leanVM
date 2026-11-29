@@ -15,6 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«ring_switch_target»
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.KernelRfl
 
 /-!
 # `ring_switch_target`, placed
@@ -67,7 +68,7 @@ theorem rst_allocs : rstPre.filterMap Main.Stmt.allocSz = [(.n (val% «ring_swit
 theorem rst_not_loop : coreProgram.loop "ring_switch_target" = false := by decide +kernel
 
 theorem l13_pure : coreProgram.PureIn [name% «ring_switch_target_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInI (js := core_idxs% [name% «ring_switch_target_loop0»]) (by kernel_rfl) (by decide +kernel)
 
 theorem rst_chk : chk 2 rstT = some 271 := by decide +kernel
 

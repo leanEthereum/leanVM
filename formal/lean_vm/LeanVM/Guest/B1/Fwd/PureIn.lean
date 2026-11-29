@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.Common.Find
+public meta import Lean.Meta.Basic
+public meta import Lean.Elab.Term
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -71,28 +74,67 @@ theorem memEnc_eq (S : List String) (f : String) :
     rwa [encS_inj (Nat.eq_of_beq_eq_true hb)] at hg
   · exact fun h ↦ List.any_eq_true.mpr ⟨encS f, List.mem_map_of_mem h, Nat.beq_refl _⟩
 
-/-- `Program.find?` by the names' encodings. -/
-theorem findEnc_eq (P : Core.Program) (g : String) :
-    List.find? (fun fn ↦ Nat.beq (encS fn.name) (encS g)) P = P.find? g := by
-  unfold Program.find?
-  congr 1
-  funext fn
-  rw [Bool.eq_iff_iff, beq_iff_eq]
-  exact ⟨fun h ↦ encS_inj (Nat.eq_of_beq_eq_true h), fun h ↦ h ▸ Nat.beq_refl _⟩
-
-/-- `Program.PureIn`, as a check: names compared by their encodings (`encS`), numbers where the kernel
-would decode strings. -/
-def pureInB (P : Core.Program) (S : List String) : Bool :=
-  S.all fun g ↦ match List.find? (fun fn ↦ Nat.beq (encS fn.name) (encS g)) P with
+/-- `Program.PureIn` of the core program, as a check: its functions read at their positions `js`
+(`nthR`), a callee's membership by the names' encodings (`encS`). No name is compared with the
+program's other names: `pureIn_of_pureInI` reads `S` off the positions by a definitional equality,
+which the kernel decides on the string literals as they are. -/
+noncomputable def pureInI (S : List String) (js : List ℕ) : Bool :=
+  js.all fun j ↦ match nthR coreProgram j with
     | some fn => pureListBy (fun f ↦ (S.map encS).any (Nat.beq · (encS f))) fn.body
-    | none => true
+    | none => false
 
-theorem pureIn_of_pureInB {P : Core.Program} {S : List String} (h : pureInB P S = true) :
-    P.PureIn S := by
+theorem pureIn_of_pureInI {S : List String} {js : List ℕ}
+    (hS : js.map (fun j ↦ (nthR coreProgram j).map Fn.name) = S.map some) (h : pureInI S js = true) :
+    coreProgram.PureIn S := by
   intro g hg fn hf
-  have := List.all_eq_true.mp h g hg
-  simp only [findEnc_eq, hf] at this
-  rwa [pureListBy_eq (memEnc_eq S)] at this
+  obtain ⟨j, hj, e⟩ := List.mem_map.mp (hS ▸ List.mem_map_of_mem (f := some) hg)
+  obtain ⟨fn', h1, h2⟩ := Option.map_eq_some_iff.mp e
+  rw [coreProgram_find?_nth h1 h2, Option.some.injEq] at hf
+  subst hf
+  have := List.all_eq_true.mp h j hj
+  rw [h1] at this
+  exact (pureListBy_eq (memEnc_eq S) _).symm.trans this
+
+end
+
+/-! ## The positions of a list of names -/
+
+public meta section
+
+open Lean Meta in
+/-- The string literals of a list term. -/
+partial def strLits (e : Expr) : MetaM (List String) := do
+  match e.consumeMData.getAppFnArgs with
+  | (``List.cons, #[_, h, t]) => match h.consumeMData with
+    | .lit (.strVal s) => return s :: (← strLits t)
+    | h => throwError "core_idxs%: not a string literal: {h}"
+  | (``List.nil, _) => return []
+  | _ => throwError "core_idxs%: not a list: {e}"
+
+open Lean Elab Term Meta in
+/-- `core_idxs% S`: the positions in `coreProgram` of the functions named in `S`, a list of names
+reduced at elaboration, read off the stable names' indices (`Data.N`, `Data.I`). Nothing here is trusted:
+`pureIn_of_pureInI` checks them. -/
+elab:max "core_idxs% " t:term : term => do
+  let e ← instantiateMVars (← elabTermEnsuringType t (mkApp (mkConst ``List [.zero]) (mkConst ``String)))
+  let e ← withTransparency .all <| Meta.reduce e
+  let env ← getEnv
+  let stable : Std.HashMap String Name := env.constants.fold (init := {}) fun m n c =>
+    match n, c with
+    | .str p s, .defnInfo d => if p == `LeanVM.Guest.Data.N then
+        (match d.value.consumeMData with | .lit (.strVal v) => m.insert v (Name.mkSimple s) | _ => m)
+      else m
+    | _, _ => m
+  let js ← (← strLits e).mapM fun s => do
+    let some st := stable.get? s | throwError "core_idxs%: no function {s}"
+    let some (.defnInfo d) := env.find? (`LeanVM.Guest.Data.I ++ st)
+      | throwError "core_idxs%: no index of {s}"
+    let v ← instantiateMVars d.value
+    let some j := (if v.isAppOfArity ``OfNat.ofNat 3 then v.appFn!.appArg!.rawNatLit? else v.rawNatLit?)
+      | throwError "core_idxs%: {s}'s index is not a numeral"
+    return mkNatLit j
+  return js.foldr (fun j l => mkApp3 (mkConst ``List.cons [.zero]) (mkConst ``Nat) j l)
+    (mkApp (mkConst ``List.nil [.zero]) (mkConst ``Nat))
 
 end
 end LeanVM.Guest.B1.Tables

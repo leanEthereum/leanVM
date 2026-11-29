@@ -14,6 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«rs_eq_run»
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.KernelRfl
 
 /-!
 # `rs_eq_run`, placed
@@ -77,7 +78,7 @@ def RsOut (zs ps : List E) (count : ℕ) : List E → Main.Layout → Prop := fu
 /-- The callees' names: `rs_eq_run_loop0` and `rs_eq_rows__L{n}`, `n ≤ 8`. -/
 def rsKidNames : List String := name% «rs_eq_run_loop0» :: rsEqRowsNames
 
-theorem rsKid_pure : coreProgram.PureIn rsKidNames := Tables.pureIn_of_pureInB (by decide +kernel)
+theorem rsKid_pure : coreProgram.PureIn rsKidNames := Tables.pureIn_of_pureInI (js := core_idxs% rsKidNames) (by kernel_rfl) (by decide +kernel)
 
 theorem rsRows_mem {r : ℕ} (hr : r < 8) : rsEqRowsNames.getD r "" ∈ rsKidNames := by
   interval_cases r <;> decide

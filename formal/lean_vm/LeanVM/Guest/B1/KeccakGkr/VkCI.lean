@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 public import LeanVM.Guest.B1.KeccakGkr.CopyLoopIn
 public import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The callees
@@ -42,7 +43,7 @@ def vkKidS : List String := [name% «verify_keccak_loop0», name% «verify_kecca
     name% «verify_keccak_loop2», "keccak_plain_rounds__L6_L0",
   "keccak_plain_rounds__L4_L1"]
 
-theorem vkKidS_pure : coreProgram.PureIn vkKidS := Tables.pureIn_of_pureInB (by decide +kernel)
+theorem vkKidS_pure : coreProgram.PureIn vkKidS := Tables.pureIn_of_pureInI (js := core_idxs% vkKidS) (by kernel_rfl) (by decide +kernel)
 
 theorem scalarCells_inj {x z : E} {t : ℕ} (h : Keccak.scalarCells x t = Keccak.scalarCells z t) :
     x = z := by

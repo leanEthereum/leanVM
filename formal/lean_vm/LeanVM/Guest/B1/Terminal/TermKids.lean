@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Terminal.Loop15Complete
 public import LeanVM.Guest.B1.Ring.WeightComplete
 public import LeanVM.Guest.B1.Terminal.Holds
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The terminal's callees
@@ -218,10 +219,11 @@ theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
 /-! ## Each callee, complete -/
 
 theorem eqc_pure : coreProgram.PureIn ("eq_prefix_chain" :: eqPrefixRunNames) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInI (js := core_idxs% ("eq_prefix_chain" :: eqPrefixRunNames)) (by kernel_rfl) (by decide +kernel)
 
 theorem l15_pure : coreProgram.PureIn [name% «check_opening_terminal_loop0»] :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInI (js := core_idxs% [name% «check_opening_terminal_loop0»]) (by kernel_rfl)
+    (by decide +kernel)
 
 theorem low_rc {κ : ℕ} (hκ : 6 ≤ κ) {rd : Reader} (hl : LowDef κ rd) {n : ℕ} (hn : n ≤ 40) :
     RangeChecked rd (gen ^ n) (gen ^ 40) := by

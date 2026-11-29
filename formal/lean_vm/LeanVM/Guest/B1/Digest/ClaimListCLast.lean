@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The last claims and a group of claims, completely
@@ -306,7 +307,7 @@ theorem tail_rel_of {k : ℕ} (hk : k < 17) {sp blk d0 d1 : E}
 
 /-- `claim_list_tail` and the last groups place nothing and call among themselves. -/
 theorem tail_pure : coreProgram.PureIn ("claim_list_tail" :: clNames) :=
-  Tables.pureIn_of_pureInB (by decide +kernel)
+  Tables.pureIn_of_pureInI (js := core_idxs% ("claim_list_tail" :: clNames)) (by kernel_rfl) (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Digest

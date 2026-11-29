@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Tables.FlatLift
 public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.KernelRfl
 
 namespace LeanVM.Guest.B1.Tables
 
@@ -31,7 +32,7 @@ def vbgKidS : List String :=
     ((List.range 4).flatMap fun p ↦ [glName p 0, glName p 1, glLoopName p 0, glLoopName p 1]) ++
     [name% «verify_bus_gkr_loop0»]
 
-theorem vbg_kids_pure : coreProgram.PureIn vbgKidS := pureIn_of_pureInB (by decide +kernel)
+theorem vbg_kids_pure : coreProgram.PureIn vbgKidS := pureIn_of_pureInI (js := core_idxs% vbgKidS) (by kernel_rfl) (by decide +kernel)
 
 /-- The range check's reads. -/
 def vbgAux (i : ℕ) : Bool := i == val% «verify_bus_gkr» "s3#2" || i == val% «verify_bus_gkr» "s3#3"
