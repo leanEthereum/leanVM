@@ -1215,12 +1215,17 @@ def main(check=False):
                          ('rest', f'CoreMode.honRest {x} {fn}', 'the rest of its frame')]
                 # a pass over the body's statements by the recursor (`StmtWalk.lean`), not over their list
                 walk = 'rw [← CoreMode.stmtsAll_eq]; decide +kernel'
-                # the cells read from a lane vector checked against the certificate's once (`CoreMode.lanesEq`,
-                # `hon<i>_L`), at the data the glue states (`CoreMode.FnV.of_tie`)
-                hons.append(f'noncomputable def hon{i}_cells : ℕ :=\n  {cell_lanes(k)}\n'
-                            f'theorem hon{i}_L : Packed.lanesEq Bridge.cellBits Fn.«{k}».cert.locs hon{i}_cells = true := '
-                            'by decide +kernel\n')
-                lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
+                # the cells read from a lane vector checked against the certificate's (`CoreMode.lanesEq`), at the data
+                # the glue states (`CoreMode.FnV.of_tie`): once (`hon<i>_L`), or in each check where the pack's checks are
+                # cut into windows built side by side (`route_leaf`)
+                if os.path.join(GEN, p, 'Defs.lean') in files:
+                    # (the vector a line of its own: the references after it would be found walking past it)
+                    lanes = f'(L := {cell_lanes(k)})\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)'
+                else:
+                    hons.append(f'noncomputable def hon{i}_cells : ℕ :=\n  {cell_lanes(k)}\n'
+                                f'theorem hon{i}_L : Packed.lanesEq Bridge.cellBits Fn.«{k}».cert.locs hon{i}_cells = true := '
+                                'by decide +kernel\n')
+                    lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
                 prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
                        'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
