@@ -55,6 +55,7 @@ public import X86.Pilot.Memmove
 public import X86.Pilot.CommitStatesTask
 public import X86.Pilot.F64Inv
 public import X86.Pilot.SkipScalars
+public import X86.Pilot.MerklePaths
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -450,6 +451,12 @@ theorem skipScalars [Host] (h : Host.prog = X86.Code.prog) :
   have hnp := X86.Code.F.Next_scalar.placed h
   rw [← Nat.add_zero X86.Code.F.Next_scalar.offset, ← hnp.label X86.Code.F.Next_scalar.entry_at] at hns
   exact SkipScalars.spec (X86.Code.F.Skip_scalars.placed h) hns
+
+/-- `verifier::transcript::Transcript::merkle_paths`, the next opening's paths with their shapes and positions
+checked: its contract at its address in the program. -/
+theorem merklePaths [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Merkle_paths.offset) MerklePaths.Pre MerklePaths.Post :=
+  MerklePaths.spec (X86.Code.F.Merkle_paths.placed h)
 
 end
 
