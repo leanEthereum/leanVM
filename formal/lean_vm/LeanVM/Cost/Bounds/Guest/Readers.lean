@@ -48,7 +48,7 @@ theorem rangeMap_le {β : Type} [MachineEncoding β]
 
 /-- A natural below `2^(64·k)` has at most `k` limbs. -/
 theorem limbs_le_of_lt {x k : ℕ} (hk : 0 < k) (h : x < 2 ^ (64 * k)) : limbCount x ≤ k := by
-  unfold limbCount
+  unfold limbCount LeanVM.Machine.limbs
   rcases Nat.eq_zero_or_pos x with rfl | hx
   · simp; omega
   · have := (Nat.log2_lt (by omega)).2 h

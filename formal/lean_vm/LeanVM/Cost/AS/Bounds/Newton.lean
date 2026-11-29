@@ -96,7 +96,8 @@ theorem eraseIdx_cost (hP : Includes P Auto.List.eraseIdx.c270.costDeps) {α : T
     [MachineEncoding α] : ∀ (l : List α) (i : ℕ), i < 2 ^ 64 →
       machineCost P Auto.List.eraseIdx.c270.costIdx [encodeValue l, encodeValue i] ≤ 19 * l.length + 10
   | [], i, _ => by rw [Auto.List.eraseIdx.c270.costEq P hP]; simp
-  | x :: l, 0, _ => by rw [Auto.List.eraseIdx.c270.costEq P hP]; simp [limbCount]
+  | x :: l, 0, _ => by
+    rw [Auto.List.eraseIdx.c270.costEq P hP]; simp [limbCount, LeanVM.Machine.limbs]
   | x :: l, i + 1, hi => by
     rw [Auto.List.eraseIdx.c270.costEq P hP, limbs_of_lt hi]
     have := eraseIdx_cost hP l i (by omega)

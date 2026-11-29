@@ -360,70 +360,65 @@ namespace LeanVM.Machine
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: a block of tag `0` for each structure, its fields in
-order -/
+/-! ### The encodings of a decoding: a structure as its fields in order -/
 
 instance : Encode HashSig.PublicKey :=
-  ⟨fun k ↦ .block 0 #[encode k.root, encode k.parameter]⟩
+  ⟨fun k ↦ encode k.root ++ encode k.parameter⟩
 
 instance : Encode Sphincs.PublicKey :=
-  ⟨fun k ↦ .block 0 #[encode k.publicSeed, encode k.root]⟩
+  ⟨fun k ↦ encode k.publicSeed ++ encode k.root⟩
 
 instance : Encode LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ .block 0 #[encode σ.randomizer, encode σ.chainValues,
-    encode σ.authenticationPath]⟩
+  ⟨fun σ ↦ encode σ.randomizer ++ encode σ.chainValues ++ encode σ.authenticationPath⟩
 
 instance : Encode LeanXmss.Signature :=
-  ⟨fun σ ↦ .block 0 #[encode σ.leafIndex, encode σ.layers]⟩
+  ⟨fun σ ↦ encode σ.leafIndex ++ encode σ.layers⟩
 
 instance : Encode Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ .block 0 #[encode o.secret, encode o.path]⟩
+  ⟨fun o ↦ encode o.secret ++ encode o.path⟩
 
 instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .block 0 #[encode σ.counter, encode σ.chainValues,
-    encode σ.authenticationPath]⟩
+  ⟨fun σ ↦ encode σ.counter ++ encode σ.chainValues ++ encode σ.authenticationPath⟩
 
-/-- A signature; its layers, a dependent function of the layer, as the array of their values,
-bottom first. -/
+/-- A signature; its layers, a dependent function of the layer, as their values, bottom
+first. -/
 instance : Encode Sphincs.Signature :=
-  ⟨fun σ ↦ .block 0 #[encode σ.randomizer, encode σ.forsOpening,
-    .block 0 (Array.ofFn fun layer ↦ encode (σ.layers layer))]⟩
+  ⟨fun σ ↦ encode σ.randomizer ++ encode σ.forsOpening ++
+    (List.ofFn fun layer ↦ encode (σ.layers layer)).flatten⟩
 
 instance : Encode BytecodeClaim :=
-  ⟨fun c ↦ .block 0 #[encode c.bytecodePoint, encode c.bytecodeValue]⟩
+  ⟨fun c ↦ encode c.bytecodePoint ++ encode c.bytecodeValue⟩
 
 instance : Encode DaClaim :=
-  ⟨fun c ↦ .block 0 #[encode c.daRoot, encode c.membershipChallenge]⟩
+  ⟨fun c ↦ encode c.daRoot ++ encode c.membershipChallenge⟩
 
 instance : Encode Da.MatrixWitness :=
-  ⟨fun m ↦ .block 0 #[encode m.rows]⟩
+  ⟨fun m ↦ encode m.rows⟩
 
 instance : Encode NodeClaims :=
-  ⟨fun c ↦ .block 0 #[encode c.xmss, encode c.sphincs, encode c.daDigest]⟩
+  ⟨fun c ↦ encode c.xmss ++ encode c.sphincs ++ encode c.daDigest⟩
 
 instance : Encode NodeStatement :=
-  ⟨fun s ↦ .block 0 #[encode s.claims, encode s.deferredClaim]⟩
+  ⟨fun s ↦ encode s.claims ++ encode s.deferredClaim⟩
 
 instance : Encode Child :=
-  ⟨fun c ↦ .block 0 #[encode c.statement, encode c.freshClaim, encode c.proof]⟩
+  ⟨fun c ↦ encode c.statement ++ encode c.freshClaim ++ encode c.proof⟩
 
 instance : Encode BatchingHints :=
-  ⟨fun h ↦ .block 0 #[encode h.lambdaGrindNonce, encode h.sumcheckMessages,
-    encode h.finalBytecodeValue]⟩
+  ⟨fun h ↦ encode h.lambdaGrindNonce ++ encode h.sumcheckMessages ++ encode h.finalBytecodeValue⟩
 
 instance : Encode NodeWitness :=
-  ⟨fun w ↦ .block 0 #[encode w.children, encode w.xmssSignatures,
-    encode w.sphincsSignatures, encode w.daMatrix, encode w.batchingHints]⟩
+  ⟨fun w ↦ encode w.children ++ encode w.xmssSignatures ++ encode w.sphincsSignatures ++
+    encode w.daMatrix ++ encode w.batchingHints⟩
 
 instance : Encode Decoding :=
-  ⟨fun decoding ↦ .block 0 #[encode decoding.seed, encode decoding.statement,
-    encode decoding.witness]⟩
+  ⟨fun decoding ↦ encode decoding.seed ++ encode decoding.statement ++ encode decoding.witness⟩
 
 /-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
 words, the steps). -/
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : Value :=
-  .block 0 #[encode program, encode execution]
+    (execution : Execution program) : List ℕ :=
+  encode program ++ encode execution
 
 end LeanVM.Machine
 
@@ -435,7 +430,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **The bound on the guest decoder program's size** (`Machine.Program.size`): the compiled
 decoder's size on this machine and a slack of `430` (`statement.tex`, *Soundness*, says why). -/
-def guestWitnessDecoderSizeBound : ℕ := 240393
+def guestWitnessDecoderSizeBound : ℕ := 787241
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
@@ -447,11 +442,11 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
 the most the decoder's run may cost, in the machine's price,
-`(steps + 2^κ + 2^22)·(2^27 + 2^18·log₂(steps + 1))`. Its constants are the deployed guest
+`(steps + 2^κ + 2^22)·(2^31 + 2^22·log₂(steps + 1))`. Its constants are the deployed guest
 program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   (execution.stepCount + 2 ^ execution.logMemorySize + 2 ^ 22) *
-    (2 ^ 27 + 2 ^ 18 * Nat.log2 (execution.stepCount + 1))
+    (2 ^ 31 + 2 ^ 22 * Nat.log2 (execution.stepCount + 1))
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program

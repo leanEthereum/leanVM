@@ -18,17 +18,17 @@ namespace LeanVM.Cost
 
 /-- A word-sized number is one limb. -/
 theorem limbs_of_lt {n : ℕ} (h : n < 2 ^ 64) : limbCount n = 1 := by
-  unfold limbCount
+  unfold limbCount Machine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · rfl
   · have := (Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)).2 h
     omega
 
-theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount; omega
+theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount Machine.limbs; omega
 
 /-- At most `L` limbs: below `2^(64 L)`. -/
 theorem limbs_le_iff {n L : ℕ} (hL : 1 ≤ L) : limbCount n ≤ L ↔ n < 2 ^ (64 * L) := by
-  unfold limbCount
+  unfold limbCount Machine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · simp only [Nat.log2_zero, Nat.zero_div, Nat.zero_add, hL, Nat.two_pow_pos]
   · rw [← Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)]; omega
@@ -87,13 +87,16 @@ def RunsBody (P : MachineProgram) (f : ℕ) (vs : List MachineValue) (v : Machin
 
 /-! ## More fuel -/
 
-/-- The `case` step on a constructor: the alternative's run, if there is one. -/
+/-- The `case` step on a constructor: the alternative's run, if there is one and the arity is the
+constructor's. -/
 theorem evaluateTerm_case (P : MachineProgram) (n : ℕ) (env : List MachineValue) (t : Term)
-    (alts : List Term) :
-    evaluateTerm P n env (.case t alts) = (evaluateTerm P n env t).bind fun (v, c) ↦
+    (alts : List Term) (ars : List ℕ) :
+    evaluateTerm P n env (.case t alts ars) = (evaluateTerm P n env t).bind fun (v, c) ↦
       match v with
       | .constructor k fs => (alts[k]?).bind fun a ↦
-          (evaluateTerm P n (fs ++ env) a).map fun (w, d) ↦ (w, c + d + fs.length + 1)
+          if ars[k]? = some fs.length then
+            (evaluateTerm P n (fs ++ env) a).map fun (w, d) ↦ (w, c + d + fs.length + 1)
+          else none
       | _ => none := by
   rw [evaluateTerm]
   simp only [Option.bind_eq_bind, Option.pure_def]
@@ -103,7 +106,11 @@ theorem evaluateTerm_case (P : MachineProgram) (n : ℕ) (env : List MachineValu
   | constructor k fs =>
     simp only
     split
-    · next a h => simp only [h, Option.bind_some]; cases evaluateTerm P n (fs ++ env) a <;> rfl
+    · next a h =>
+      simp only [h, Option.bind_some]
+      split
+      · cases evaluateTerm P n (fs ++ env) a <;> rfl
+      · rfl
     · next h => simp [h]
   | _ => rfl
 
@@ -135,7 +142,7 @@ theorem eval_mono (P : MachineProgram) :
       rw [ih _ hl]
       simp only [Option.bind_eq_bind, Option.bind_some]
       simpa using h)
-    (fun n env t alts ih iha r h ↦ by
+    (fun n env t alts ars ih iha r h ↦ by
       rw [evaluateTerm_case] at h ⊢
       obtain ⟨⟨v, c⟩, hl, h⟩ := Option.bind_eq_some_iff.1 h
       rw [ih _ hl]
@@ -144,9 +151,12 @@ theorem eval_mono (P : MachineProgram) :
       | constructor k fs =>
         simp only at h ⊢
         obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        obtain ⟨⟨w, d⟩, hb, h⟩ := Option.map_eq_some_iff.1 h
-        rw [ha, Option.bind_some, iha k fs a ha _ hb]
-        simpa using h
+        by_cases har : ars[k]? = some fs.length
+        · rw [ite_eq_left_of_eq_true _ _ (eq_true har)] at h
+          obtain ⟨⟨w, d⟩, hb, h⟩ := Option.map_eq_some_iff.1 h
+          rw [ha, Option.bind_some, ite_eq_left_of_eq_true _ _ (eq_true har), iha k fs a ha _ hb]
+          simpa using h
+        · rw [ite_eq_right_of_eq_false _ _ (eq_false har)] at h; exact absurd h (by simp)
       | _ => simp at h)
     (fun n env t b ih ihb r h ↦ by
       simp only [evaluateTerm] at h ⊢
@@ -254,25 +264,27 @@ theorem field {i k : ℕ} {t : Term} {fs : List MachineValue} {v : MachineValue}
   obtain ⟨n, h⟩ := h
   exact ⟨n, by simp [evaluateTerm, h, hi]⟩
 
-theorem case {t : Term} {alts : List Term} {k : ℕ} {fs : List MachineValue} {a : Term} {v : MachineValue}
-    {c d : ℕ} (h : Runs P env t (.constructor k fs) c) (ha : alts[k]? = some a)
-    (hb : Runs P (fs ++ env) a v d) : Runs P env (.case t alts) v (c + d + fs.length + 1) := by
+theorem case {t : Term} {alts : List Term} {ars : List ℕ} {k : ℕ} {fs : List MachineValue} {a : Term}
+    {v : MachineValue} {c d : ℕ} (h : Runs P env t (.constructor k fs) c) (ha : alts[k]? = some a)
+    (har : ars[k]? = some fs.length) (hb : Runs P (fs ++ env) a v d) :
+    Runs P env (.case t alts ars) v (c + d + fs.length + 1) := by
   obtain ⟨n, h⟩ := h
   obtain ⟨m, hb⟩ := hb
   refine ⟨max n m, ?_⟩
-  simp [evaluateTerm_case, eval_le (le_max_left n m) h, ha, eval_le (le_max_right n m) hb]
+  simp [evaluateTerm_case, eval_le (le_max_left n m) h, ha, har, eval_le (le_max_right n m) hb]
 
 /-- `case` on a constructor without fields. -/
-theorem case0 {t : Term} {alts : List Term} {k : ℕ} {a : Term} {v : MachineValue}
+theorem case0 {t : Term} {alts : List Term} {ars : List ℕ} {k : ℕ} {a : Term} {v : MachineValue}
     {c d : ℕ} (h : Runs P env t (.constructor k []) c) (ha : alts[k]? = some a)
-    (hb : Runs P env a v d) : Runs P env (.case t alts) v (c + d + 1) :=
-  case h ha hb
+    (har : ars[k]? = some 0) (hb : Runs P env a v d) : Runs P env (.case t alts ars) v (c + d + 1) :=
+  case h ha har hb
 
 /-- `case`, the fields' count `m` added to the alternative's price. -/
-theorem caseAt {t : Term} {alts : List Term} {k : ℕ} {fs : List MachineValue} {a : Term} {v : MachineValue}
-    {c d m : ℕ} (h : Runs P env t (.constructor k fs) c) (ha : alts[k]? = some a)
-    (hb : Runs P (fs ++ env) a v d) (hm : fs.length = m) : Runs P env (.case t alts) v (c + (d + m) + 1) := by
-  have := case h ha hb
+theorem caseAt {t : Term} {alts : List Term} {ars : List ℕ} {k : ℕ} {fs : List MachineValue} {a : Term}
+    {v : MachineValue} {c d m : ℕ} (h : Runs P env t (.constructor k fs) c) (ha : alts[k]? = some a)
+    (har : ars[k]? = some m) (hb : Runs P (fs ++ env) a v d) (hm : fs.length = m) :
+    Runs P env (.case t alts ars) v (c + (d + m) + 1) := by
+  have := case h ha (hm ▸ har) hb
   rw [hm] at this
   rw [show c + (d + m) + 1 = c + d + m + 1 by omega]; exact this
 
@@ -384,20 +396,23 @@ theorem eval_fuel (P : MachineProgram) :
         obtain ⟨x, hx, rfl, rfl⟩ := h
         simp [evaluateTerm, eval_le (m := c₁ + 1) (by omega) (ih _ _ hl), hx]
       | _ => simp at h)
-    (fun n env t alts ih iha v c h ↦ by
+    (fun n env t alts ars ih iha v c h ↦ by
       rw [evaluateTerm_case] at h
       obtain ⟨⟨w, c₁⟩, hl, h⟩ := Option.bind_eq_some_iff.1 h
       cases w with
       | constructor k fs =>
         simp only at h
         obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.1 h
-        obtain ⟨⟨w', d⟩, hb, h⟩ := Option.map_eq_some_iff.1 h
-        simp only [Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        have hb' := iha k fs a ha _ _ hb
-        rw [evaluateTerm_case]
-        simp [eval_le (m := c₁ + d + fs.length + 1) (by omega) (ih _ _ hl), ha,
-          eval_le (m := c₁ + d + fs.length + 1) (by omega) hb']
+        by_cases har : ars[k]? = some fs.length
+        · rw [ite_eq_left_of_eq_true _ _ (eq_true har)] at h
+          obtain ⟨⟨w', d⟩, hb, h⟩ := Option.map_eq_some_iff.1 h
+          simp only [Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          have hb' := iha k fs a ha _ _ hb
+          rw [evaluateTerm_case]
+          simp [eval_le (m := c₁ + d + fs.length + 1) (by omega) (ih _ _ hl), ha, har,
+            eval_le (m := c₁ + d + fs.length + 1) (by omega) hb']
+        · rw [ite_eq_right_of_eq_false _ _ (eq_false har)] at h; exact absurd h (by simp)
       | _ => simp at h)
     (fun n env t b ih ihb v c h ↦ by
       simp only [evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,

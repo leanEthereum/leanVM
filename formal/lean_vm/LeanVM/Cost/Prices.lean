@@ -10,8 +10,9 @@ guest decoder (`Cost/Bounds/`, `Cost/AS/Bounds/`), natural-number formulas only.
 bounds on them: `asBudget` (`Cost/AS/Within.lean`) above the agreement-set extractor's price
 wherever it extracts, at the stack size the proof announces (`asPrice_within`, `Cost/AS/End.lean`),
 and `Cost.decoderBudget` (`Cost/Machine.lean`) above `guestDecoderPriceAt` on every valid execution
-(`decoderPriceWithinBudget`, `Cost/Bounds/Guest/Budget.lean`). The statement's budgets are eight
-times them, on its own machine (`Machine.simulate`).
+(`decTopPrice_le_budget`, `Cost/Bounds/Guest/Budget.lean`). The statement's budgets are `2^7` times
+them, on its own machine: room for the RAM's factor `76` (`Ram.ramPrice`) and the flat programs'
+parse and flattening (`Cost/KnowledgeExtractor.lean`, `Guest/DecoderProgram.lean`).
 -/
 
 /-! ## The extractor's parts

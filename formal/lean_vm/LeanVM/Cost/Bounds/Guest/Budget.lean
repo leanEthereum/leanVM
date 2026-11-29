@@ -15,10 +15,13 @@ public import LeanVM.Cost.Prices
 /-!
 # Bounds on the guest decoder's prices: within the budget
 
-**`decoderPriceWithinBudget : DecoderPriceWithinBudget`**: on every valid execution of the guest,
-the decoder program's price is within `guestDecoderPriceAt (2^κ)` (`Cost/Prices.lean`,
-`decoderPrice_le_exact`), within `Cost.decoderBudget` (`Cost/Machine.lean`;
-`guestDecoderPriceAt_le_budget_add`). The composition (`decTop_cost`, `Bounds/Guest/DecTop.lean`) at:
+**`decTopPrice_le_budget`**: on every valid execution of the guest, the decoder's top's price
+(`decTopPrice`, in any program holding its bodies) is within `guestDecoderPriceAt (2^κ)`
+(`Cost/Prices.lean`, `decoderPrice_le_exact`), within `Cost.decoderBudget` (`Cost/Machine.lean`;
+`guestDecoderPriceAt_le_budget_add`): `decoderPriceWithinBudget` for the value-form program,
+`flatDecoderPriceWithinBudget` for the flat one, whose specification **`flatDecoderProgram_spec`**
+follows (`flatDecoderProgram_spec_of`). The composition (`decTop_cost`, `Bounds/Guest/DecTop.lean`)
+at:
 
 * the reader at `1271` (`readerClosure_cost`), the replay of at most `steps + 1` states
   (`replayStatesOf_length`);
@@ -135,15 +138,15 @@ variable (P : MachineProgram)
 
 /-- **On an execution of the guest whose counts are at most `M` (`ValidCounts`) and which is
 otherwise valid, the decoder program's price is within `guestDecoderPriceAt M`.** -/
-theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
+theorem decoderPrice_le_at (hP : Includes P Decoder.decTopC.costDeps) (M : ℕ) (hM : M ≤ 2 ^ 34)
+    (input : PublicInput)
     (t : Execution LeanVM.Guest.guestProgram)
     (hv : ValidExecution LeanVM.Guest.guestProgram input t)
     (hcv : ValidCounts discreteLogTables (Decoder.mainVal
       (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory))) M) :
-    decoderProgramPrice LeanVM.Guest.guestProgram t ≤
+    decTopPrice P LeanVM.Guest.guestProgram t ≤
       guestDecoderPriceAt M t.logMemorySize LeanVM.Guest.guestProgram.logSize t.stepCount := by
-  unfold decoderProgramPrice guestDecoderPriceAt
-  have hP := decoderProgram_includes
+  unfold decTopPrice guestDecoderPriceAt
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hlen := replayStatesOf_length hv
   have hc : CountsWithin discreteLogTables (Decoder.mainVal
@@ -156,89 +159,99 @@ theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
   set e := guestDecoderEntryTableKeyExponent t.stepCount
   have hn : 2 * states.length < 2 ^ e :=
     lt_of_le_of_lt (by omega) (tableExponent_spec t.stepCount)
-  have hrd := readerClosure_runs compiledGuestWitnessDecoder includes_budget_readerClosure (Decoder.memoryVector t.memory)
-  have hR := readerClosure_cost compiledGuestWitnessDecoder includes_budget_readerClosure hκ (Decoder.memoryVector t.memory)
-  have hLg : ∀ x : K, machineCost compiledGuestWitnessDecoder Decoder.discreteLogWithC.costIdx
+  have hrd := readerClosure_runs P (includes_budget_readerClosure P hP)
+    (Decoder.memoryVector t.memory)
+  have hR := readerClosure_cost P (includes_budget_readerClosure P hP) hκ
+    (Decoder.memoryVector t.memory)
+  have hLg : ∀ x : K, machineCost P Decoder.discreteLogWithC.costIdx
       [encodeValue discreteLogTables, encodeValue x] ≤ 122420 :=
-    fun x ↦ discreteLogWith_cost compiledGuestWitnessDecoder includes_budget_discreteLogWith x
-  have hB : ∀ (w : E) (n : ℕ), n ≤ 34 → machineCost compiledGuestWitnessDecoder
+    fun x ↦ discreteLogWith_cost P (includes_budget_discreteLogWith P hP) x
+  have hB : ∀ (w : E) (n : ℕ), n ≤ 34 → machineCost P
       Decoder.powBelowC.costIdx
       [encodeValue discreteLogTables, encodeValue w, encodeValue n] ≤ 706 :=
-    fun w n hn ↦ powBelow_cost compiledGuestWitnessDecoder includes_budget_powBelow
+    fun w n hn ↦ powBelow_cost P (includes_budget_powBelow P hP)
         discreteLogTables w n hn
-  have hpre : ∀ (j : ℕ) (fp : K), RunsApp compiledGuestWitnessDecoder
+  have hpre : ∀ (j : ℕ) (fp : K), RunsApp P
       (.closure Decoder.decTopStatesC.lam1.costIdx [encodeValue discreteLogTables,
         encodeValue preTable, encodeValue genPows, readerV t.logMemorySize (Decoder.memoryVector t.memory)]) [encodeValue j, encodeValue fp]
       (encodeValue (preTestAt discreteLogTables preTable genPows
         (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)) j fp)) := fun j fp ↦
-    RunsApp.of_spec (Decoder.decTopStatesC.lam1.costSpec compiledGuestWitnessDecoder
-        includes_budget_preTestLam
+    RunsApp.of_spec (Decoder.decTopStatesC.lam1.costSpec P
+        (includes_budget_preTestLam P hP)
       discreteLogTables preTable genPows _ _ hrd j fp)
-  have hPr : ∀ (j : ℕ) (fp : K), j < 2 ^ 64 → appCost compiledGuestWitnessDecoder
+  have hPr : ∀ (j : ℕ) (fp : K), j < 2 ^ 64 → appCost P
       (.closure Decoder.decTopStatesC.lam1.costIdx [encodeValue discreteLogTables,
         encodeValue preTable, encodeValue genPows, readerV t.logMemorySize (Decoder.memoryVector t.memory)]) [encodeValue j, encodeValue fp] ≤
       guestDecoderPreconditionPrice := fun j fp hj ↦ by
     rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.cons_append,
-      List.nil_append, Decoder.decTopStatesC.lam1.costEq compiledGuestWitnessDecoder includes_budget_preTestLam _ _ _ _ _ hrd, List.length_cons, List.length_cons, List.length_cons, List.length_cons, List.length_nil]
-    have := preTestAt_cost_deployed compiledGuestWitnessDecoder includes_budget_preTestAt discreteLogTables _ _ hrd 1271 hR
-      706 hB preTable preTable_shape genPows j hj fp
+      List.nil_append,
+      Decoder.decTopStatesC.lam1.costEq P (includes_budget_preTestLam P hP) _ _ _ _ _ hrd,
+      List.length_cons, List.length_cons, List.length_cons, List.length_cons, List.length_nil]
+    have := preTestAt_cost_deployed P (includes_budget_preTestAt P hP) discreteLogTables _ _ hrd
+      1271 hR 706 hB preTable preTable_shape genPows j hj fp
     unfold guestDecoderPreconditionPrice
     omega
   have he1 := keyExponent_pos t.stepCount
   have hpos := replayStatesOf_length_pos (powTable t.logMemorySize)
-    (powTable LeanVM.Guest.guestProgram.logSize) LeanVM.Guest.guestProgram (Decoder.memoryVector t.memory)
+    (powTable LeanVM.Guest.guestProgram.logSize) LeanVM.Guest.guestProgram
+    (Decoder.memoryVector t.memory)
   rw [← hstates] at hpos
-  have hE := entryArrayT_cost compiledGuestWitnessDecoder _ _ hrd 1271 hR _ _ hpre _ hPr
-    includes_budget_entryArrayT Decoder.pcTableT 2 8313 e pcTableT_getD_lt pcTableT_getD_length
-    (fun k hk ↦ pcTableT_get_cost compiledGuestWitnessDecoder includes_budget_getPc k hk) states hn
+  have hE := entryArrayT_cost P _ _ hrd 1271 hR _ _ hpre _ hPr
+    (includes_budget_entryArrayT P hP) Decoder.pcTableT 2 8313 e pcTableT_getD_lt
+    pcTableT_getD_length
+    (fun k hk ↦ pcTableT_get_cost P (includes_budget_getPc P hP) k hk) states hn
   obtain ⟨hok, hsz⟩ := entryArrayT_ok (Decoder.memReader (powTable t.logMemorySize)
     (Decoder.memoryVector t.memory)) (preTestAt discreteLogTables preTable genPows
     (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)))
     Decoder.pcTableT 2 pcTableT_getD_lt pcTableT_getD_length states
   have hF : ∀ (k : ℕ) (a r : List E) (v : V), k < 2 ^ 64 → a.length + r.length ≤ 16 →
-      machineCost compiledGuestWitnessDecoder Decoder.frameAtAC.costIdx
+      machineCost P Decoder.frameAtAC.costIdx
         [encodeValue (Decoder.entryArrayT Decoder.pcTableT
           (preTestAt discreteLogTables preTable genPows (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)))
           states (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory))), readerV t.logMemorySize (Decoder.memoryVector t.memory), encodeValue k,
           encodeValue a, encodeValue r, encodeValue v] ≤ guestDecoderFramePrice e :=
-    fun k a r v hk hl ↦ (frameAtA_cost compiledGuestWitnessDecoder _ _ hrd 1271 hR
-        includes_budget_frameAtA e _
+    fun k a r v hk hl ↦ (frameAtA_cost P _ _ hrd 1271 hR
+        (includes_budget_frameAtA P hP) e _
       hok (by omega) k hk a r v).trans (frameAtAPrice_le e _ hl)
   have hFp : ∀ (j : ℕ) (args rets : List E), j < 2 ^ 64 → args.length + rets.length ≤ 16 →
-      machineCost compiledGuestWitnessDecoder Decoder.frameFpAC.costIdx
+      machineCost P Decoder.frameFpAC.costIdx
         [encodeValue (Decoder.entryArrayT Decoder.pcTableT
           (preTestAt discreteLogTables preTable genPows (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)))
           states (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory))),
           encodeValue j, encodeValue args, encodeValue rets] ≤ guestDecoderFramePrice e :=
-    fun j args rets hj hl ↦ (frameFpA_cost compiledGuestWitnessDecoder includes_budget_frameFpA e _
+    fun j args rets hj hl ↦ (frameFpA_cost P (includes_budget_frameFpA P hP) e _
       hok (by omega) j hj args rets).trans (frameFpAPrice_le e _ hl)
   have hFp4 : ∀ (args rets : List E), args.length + rets.length ≤ 64 →
-      machineCost compiledGuestWitnessDecoder Decoder.frameFpAC.costIdx
+      machineCost P Decoder.frameFpAC.costIdx
         [encodeValue (Decoder.entryArrayT Decoder.pcTableT
           (preTestAt discreteLogTables preTable genPows (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)))
           states (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory))),
           encodeValue (fn_idx% main_loop2), encodeValue args, encodeValue rets] ≤ 4 * guestDecoderFramePrice e :=
-    fun args rets hl ↦ (frameFpA_cost compiledGuestWitnessDecoder includes_budget_frameFpA e _
+    fun args rets hl ↦ (frameFpA_cost P (includes_budget_frameFpA P hP) e _
       hok (by omega) (fn_idx% main_loop2) (by norm_num) args rets).trans (frameFpAPrice_le64 e _ hl)
-  have hσ : ∀ v : V, RunsApp compiledGuestWitnessDecoder
+  have hσ : ∀ v : V, RunsApp P
       (.closure Decoder.decTopStatesC.lam0.costIdx [readerV t.logMemorySize (Decoder.memoryVector t.memory)]) [encodeValue v]
       (encodeValue (Decoder.mainVal (Decoder.memReader (powTable t.logMemorySize) (Decoder.memoryVector t.memory)) v)) := fun v ↦
-    RunsApp.of_spec (Decoder.decTopStatesC.lam0.costSpec compiledGuestWitnessDecoder includes_budget_mainValLam _ _ hrd v)
-  have hS : ∀ v : V, appCost compiledGuestWitnessDecoder
+    RunsApp.of_spec
+      (Decoder.decTopStatesC.lam0.costSpec P (includes_budget_mainValLam P hP) _ _ hrd v)
+  have hS : ∀ v : V, appCost P
       (.closure Decoder.decTopStatesC.lam0.costIdx [readerV t.logMemorySize (Decoder.memoryVector t.memory)]) [encodeValue v] ≤
         1271 + 1525 := fun v ↦ by
     rw [appCost_fn, List.cons_append, List.nil_append,
-      Decoder.decTopStatesC.lam0.costEq compiledGuestWitnessDecoder includes_budget_mainValLam _ _ hrd, List.length_cons, List.length_nil]
-    have := mainVal_cost compiledGuestWitnessDecoder includes_budget_mainVal hrd hR v; omega
-  have hW := frameWit_cost compiledGuestWitnessDecoder discreteLogTables includes_budget_decWitN includes_budget_frameLam
-    includes_budget_xmssLam includes_budget_sphincsLam includes_budget_cursorLam
-    (gLog_bound compiledGuestWitnessDecoder includes_budget_gLogD) readerTabs readerTabs_ok hrd hR hσ hS
+      Decoder.decTopStatesC.lam0.costEq P (includes_budget_mainValLam P hP) _ _ hrd,
+      List.length_cons, List.length_nil]
+    have := mainVal_cost P (includes_budget_mainVal P hP) hrd hR v; omega
+  have hW := frameWit_cost P discreteLogTables (includes_budget_decWitN P hP)
+    (includes_budget_frameLam P hP) (includes_budget_xmssLam P hP)
+    (includes_budget_sphincsLam P hP) (includes_budget_cursorLam P hP)
+    (gLog_bound P (includes_budget_gLogD P hP)) readerTabs readerTabs_ok hrd hR hσ hS
     _ (guestDecoderFramePrice e) hF hFp (4 * guestDecoderFramePrice e) hFp4 125634
-    (fun p q ↦ cursorLength_cost compiledGuestWitnessDecoder includes_budget_cursorLength discreteLogTables 122420 hLg
+    (fun p q ↦ cursorLength_cost P (includes_budget_cursorLength P hP) discreteLogTables 122420 hLg
       discreteLogWith_lt p q)
     hc 8192 (by norm_num) (fun c hck ↦ valid_cursor hv c hck)
-  have hT := decTop_cost compiledGuestWitnessDecoder hP LeanVM.Guest.guestProgram hκ (Decoder.memoryVector t.memory) _ 22021176 _ _
-    (preTable_cost compiledGuestWitnessDecoder includes_budget_preTable).le (pcTableT_cost compiledGuestWitnessDecoder includes_budget_pcTableT)
+  have hT := decTop_cost P hP LeanVM.Guest.guestProgram hκ (Decoder.memoryVector t.memory) _
+    22021176 _ _ (preTable_cost P (includes_budget_preTable P hP)).le
+    (pcTableT_cost P (includes_budget_pcTableT P hP))
     hE hW hc
   have hk := (topConst_eq_at M (guestDecoderFramePrice e)).le
   rw [addressTablesPrice_eq] at hT
@@ -249,16 +262,17 @@ theorem decoderPrice_le_at (M : ℕ) (hM : M ≤ 2 ^ 34) (input : PublicInput)
   rw [Nat.add_mul]
   omega
 
-/-- **On every valid execution of the guest, the decoder program's price is within its exact
-price at its counts' bound** (`guestDecoderPriceAt`, `Cost/Prices.lean`): `decoderPrice_le_at` at
-the bound a valid execution gives (`valid_counts`: the memory's size `2^κ`). -/
-theorem decoderPrice_le_exact (input : PublicInput) (t : Execution LeanVM.Guest.guestProgram)
+/-- **On every valid execution of the guest, the top's price is within its exact price at its
+counts' bound** (`guestDecoderPriceAt`, `Cost/Prices.lean`): `decoderPrice_le_at` at the bound a
+valid execution gives (`valid_counts`: the memory's size `2^κ`). -/
+theorem decoderPrice_le_exact (hP : Includes P Decoder.decTopC.costDeps) (input : PublicInput)
+    (t : Execution LeanVM.Guest.guestProgram)
     (hv : ValidExecution LeanVM.Guest.guestProgram input t) :
-    decoderProgramPrice LeanVM.Guest.guestProgram t ≤
+    decTopPrice P LeanVM.Guest.guestProgram t ≤
       guestDecoderPriceAt (2 ^ t.logMemorySize) t.logMemorySize LeanVM.Guest.guestProgram.logSize
         t.stepCount := by
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
-  exact decoderPrice_le_at _ (Nat.pow_le_pow_right (by norm_num) (by omega)) input t hv
+  exact decoderPrice_le_at P hP _ (Nat.pow_le_pow_right (by norm_num) (by omega)) input t hv
     (valid_counts hv)
 
 /-- The entry table's key exponent is `log₂(steps + 1) + 2`. -/
@@ -307,13 +321,16 @@ theorem guestDecoderPriceAt_le_budget_add {M κ steps : ℕ} (hκ : κ ≤ 30) (
       rw [e1, e2]
       omega
 
-/-- **On every valid execution of the guest, the decoder program's price is within its
-budget**: within the exact price at counts below `2^κ` (`decoderPrice_le_exact`), within the
-budget (`guestDecoderPriceAt_le_budget_add` at `M = 2^κ`: `κ ≤ 30` and fewer than `2^128` steps on
-a valid execution, each count's share within the budget's `2^24 + 2^15·log₂(steps + 1)` per
-memory word). -/
-theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv ↦ by
-  have h := decoderPrice_le_exact input t hv
+/-- **On every valid execution of the guest, the top's price is within the budget**
+(`Cost.decoderBudget`), in any program holding its bodies: within the exact price at counts below
+`2^κ` (`decoderPrice_le_exact`), within the budget (`guestDecoderPriceAt_le_budget_add` at
+`M = 2^κ`: `κ ≤ 30` and fewer than `2^128` steps on a valid execution, each count's share within the
+budget's `2^24 + 2^15·log₂(steps + 1)` per memory word). -/
+theorem decTopPrice_le_budget (hP : Includes P Decoder.decTopC.costDeps) (input : PublicInput)
+    (t : Execution LeanVM.Guest.guestProgram)
+    (hv : ValidExecution LeanVM.Guest.guestProgram input t) :
+    decTopPrice P LeanVM.Guest.guestProgram t ≤ Cost.decoderBudget t := by
+  have h := decoderPrice_le_exact P hP input t hv
   rw [LeanVM.Guest.guest_logSize] at h
   have h2 := guestDecoderPriceAt_le_budget_add (M := 2 ^ t.logMemorySize) hv.1.2.1
     (steps_lt_of_valid hv)
@@ -327,6 +344,31 @@ theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv �
   have h2 := Nat.mul_le_mul_right lg hM
   nlinarith [Nat.zero_le (lg * M), Nat.zero_le (t.stepCount * lg)]
 
+/-- **On every valid execution of the guest, the value-form decoder program's price is within its
+budget** (`decTopPrice_le_budget`). -/
+theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv ↦
+  decTopPrice_le_budget _ decoderProgram_includes input t hv
+
+/-- **On every valid execution of the guest, the flat decoder's top is within the budget**
+(`decTopPrice_le_budget`). -/
+theorem flatDecoderPriceWithinBudget : FlatDecoderPriceWithinBudget := fun input t hv ↦
+  decTopPrice_le_budget _ flatDecoder_includes_decTop input t hv
+
 end
 
 end LeanVM.Cost.Bounds.Guest
+
+namespace LeanVM.Cost
+
+public section
+
+/-- **The flat decoder program's specification** (`flatDecoderProgram_spec_of`), its top's price
+within the budget (`Bounds.Guest.flatDecoderPriceWithinBudget`). -/
+theorem flatDecoderProgram_spec :
+    LeanVM.Guest.End.DecoderProgramSpec compiledFlatDecoder fun t ↦ LeanVM.Guest.End.decode
+      t.memory :=
+  flatDecoderProgram_spec_of Bounds.Guest.flatDecoderPriceWithinBudget
+
+end
+
+end LeanVM.Cost

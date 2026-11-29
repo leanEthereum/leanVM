@@ -11,7 +11,8 @@ other price independent of the transcript (`traceBound_ok`); the second for the 
 indexes (its first forward answers, and one preimage index every root shares) and every lookup in
 them, per query (`queryPart_le`) and per committed leaf or replayed operation (`fixedPart_le`).
 **`asPrice_le`**: the price where the extraction succeeds, the entry's `14` included, is within it;
-`asBudget_le_statement`: within the statement's budget too.
+`asBudget_le_statement`: `2^7` times it is within the statement's budget, room for the RAM's factor
+`76` and the flat extractor's parse and flattening (`Cost/KnowledgeExtractor.lean`).
 -/
 
 namespace LeanVM.Cost.Bounds.AS
@@ -26,11 +27,10 @@ public section
   2 ^ max 58 (2 * μ + 9) +
     (N + 2 ^ 30) * (Nat.log2 (N + 2) + 3) ^ 2 * (2 ^ 15 + 2 * (Nat.log2 (N + 2) + 1))
 
-/-- **Eight times the budget is within the statement's** (`Machine.leanVmKnowledgeExtractorBudget`,
-the translation's factor, `Machine.simulate`): `2^max(58, 2μ + 9) ≤ 2^58 + 2^(2μ + 9)`, and
-`2D ≤ 2L`. -/
+/-- **`2^7` times the budget is within the statement's** (`Machine.leanVmKnowledgeExtractorBudget`):
+`2^max(58, 2μ + 9) ≤ 2^58 + 2^(2μ + 9)`, and `2D ≤ 2L`. -/
 theorem asBudget_le_statement (μ N : ℕ) :
-    8 * asBudget μ N ≤ Machine.leanVmKnowledgeExtractorBudget μ N := by
+    2 ^ 7 * asBudget μ N ≤ Machine.leanVmKnowledgeExtractorBudget μ N := by
   unfold asBudget Machine.leanVmKnowledgeExtractorBudget
   dsimp only
   generalize Nat.log2 (N + 2) = d
@@ -38,13 +38,25 @@ theorem asBudget_le_statement (μ N : ℕ) :
     rcases le_total 58 (2 * μ + 9) with h | h
     · rw [max_eq_right h]; exact Nat.le_add_left _ _
     · rw [max_eq_left h]; exact Nat.le_add_right _ _
-  have h12 : 2 ^ (2 * μ + 12) = 8 * 2 ^ (2 * μ + 9) := by
-    rw [show 2 * μ + 12 = (2 * μ + 9) + 3 by omega, pow_add]; ring
-  have hD : 8 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) ≤
-      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 18 + 16 * (d + 3)) := by
-    rw [show 8 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) =
-      (N + 2 ^ 30) * (d + 3) ^ 2 * (8 * (2 ^ 15 + 2 * (d + 1))) by ring]
+  have h16 : 2 ^ (2 * μ + 16) = 2 ^ 7 * 2 ^ (2 * μ + 9) := by
+    rw [show 2 * μ + 16 = 7 + (2 * μ + 9) by omega, pow_add]
+  have hD : 2 ^ 7 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) ≤
+      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 22 + 256 * (d + 3)) := by
+    rw [show 2 ^ 7 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) =
+      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 7 * (2 ^ 15 + 2 * (d + 1))) by ring]
     exact Nat.mul_le_mul_left _ (by omega)
+  omega
+
+/-- The budget's floor: `2^58` and `9 · 2^15` per query. -/
+theorem asBudget_ge (μ N : ℕ) : 2 ^ 58 + 9 * 2 ^ 15 * N ≤ asBudget μ N := by
+  unfold asBudget
+  have h1 : 2 ^ 58 ≤ 2 ^ max 58 (2 * μ + 9) := Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
+  have h2 : 9 ≤ (Nat.log2 (N + 2) + 3) ^ 2 :=
+    Nat.pow_le_pow_left (show 3 ≤ Nat.log2 (N + 2) + 3 by omega) 2
+  have h3 : N * 9 * 2 ^ 15 ≤ (N + 2 ^ 30) * (Nat.log2 (N + 2) + 3) ^ 2 *
+      (2 ^ 15 + 2 * (Nat.log2 (N + 2) + 1)) :=
+    Nat.mul_le_mul (Nat.mul_le_mul (by omega) h2) (by omega)
+  have : 9 * 2 ^ 15 * N = N * 9 * 2 ^ 15 := by ring
   omega
 
 /-- An index's price per query. -/

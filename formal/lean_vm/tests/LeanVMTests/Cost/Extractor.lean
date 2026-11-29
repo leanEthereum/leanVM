@@ -195,8 +195,8 @@ section
 * the extractor's program (`compiledKnowledgeExtractor`): `513` bodies, the entry's and the compiled
   agreement-set extractor's, the largest index `542`, its size `25233` (`Cost/AS/ProgramSize.lean`
   proves it, by evaluating the program itself);
-* the axioms of `extractorOf_knowledgeExtractorProgram`, `extractorComputedBy knowledgeExtractorProgram =
-  transcriptExtractor`.
+* the axioms of `extractorComputedBy_eq`, `extractorComputedBy knowledgeExtractorProgram =
+  transcriptExtractor` on bounded inputs.
 -/
 
 namespace LeanVMTests.Cost
@@ -238,9 +238,9 @@ theorem invProgram_size : (MachineProgram.ofList invProgramBodies).size ≤ 2 ^ 
 #guard compiledKnowledgeExtractor.size == 25233
 #guard (LeanVM.Cost.AS.asProgramBodies.map fun p ↦ p.2.size).sum == 25173
 
-/-- info: 'LeanVM.Machine.extractorOf_knowledgeExtractorProgram' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Machine.extractorComputedBy_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Machine.extractorOf_knowledgeExtractorProgram
+#print axioms LeanVM.Machine.extractorComputedBy_eq
 
 end LeanVMTests.Cost
 

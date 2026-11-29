@@ -61,8 +61,10 @@ open LeanVM.Cost LeanVM.Semantics LeanVM.Parameters
 #guard PrimitiveOperation.arrayOfList.apply [.constructor 1 [.nat 1, .nat 2]] == none
 #guard evaluateTerm #[] 5 [] (.position 0) == none
 #guard evaluateTerm #[] 5 [] (.field 2 (.constructor 0 [.literal (.nat 1)])) == none
-#guard evaluateTerm #[] 5 [] (.case (.literal (.nat 1)) [.literal (.nat 2)]) == none
-#guard evaluateTerm #[] 5 [] (.case (.constructor 3 []) [.literal (.nat 2)]) == none
+#guard evaluateTerm #[] 5 [] (.case (.literal (.nat 1)) [.literal (.nat 2)] [0]) == none
+#guard evaluateTerm #[] 5 [] (.case (.constructor 3 []) [.literal (.nat 2)] [0]) == none
+-- A `case` on a constructor of another arity than the alternative's fails.
+#guard evaluateTerm #[] 5 [] (.case (.constructor 0 []) [.literal (.nat 2)] [1]) == none
 #guard evaluateTerm #[] 5 [] (.call 0 []) == none
 #guard evaluateTerm #[] 5 [] (.applyClosure (.literal (.nat 0)) []) == none
 -- A function that calls itself forever runs out of fuel.
@@ -72,7 +74,7 @@ open LeanVM.Cost LeanVM.Semantics LeanVM.Parameters
     0))] 1 (.nat 9) == some (.nat 9, 8)
 -- A `case` costs `1` and the fields it puts in front of the environment; a closure's application
 -- `1` and its captured values.
-#guard runMachineProgram #[.case (.constructor 4 [.position 0, .position 0]) [.position 9, .position 9, .position 9, .position 9, .position 1]] 1 (.nat 9) ==
+#guard runMachineProgram #[.case (.constructor 4 [.position 0, .position 0]) [.position 9, .position 9, .position 9, .position 9, .position 1] [0, 0, 0, 0, 2]] 1 (.nat 9) ==
   some (.nat 9, 9)
 #guard runMachineProgram #[.applyClosure (.closure 1 [.position 0, .position 0]) [.position 0], .position 2] 1 (.nat 9) == some (.nat 9, 10)
 -- The output within a budget and a size bound (the program's size is `6`).
@@ -140,7 +142,7 @@ def keccakProgram : LeanVM.Cost.MachineProgram := #[
   .case (.primitive .lessThan [.position 1, .literal (.nat 24)]) [
     .position 0,
     .call 1 [.call 2 [.position 0, .primitive .arrayGet [.literal (.array (keccakRC.toArray.map (.nat ·.toNat))), .position 1,
-      .literal (.nat 0)]], .primitive .add [.position 1, .literal (.nat 1)]]],
+      .literal (.nat 0)]], .primitive .add [.position 1, .literal (.nat 1)]]] [0, 0],
   roundB 2]
 
 def stateA : KeccakState := Vector.ofFn fun i ↦ (i.val * 0x9E3779B97F4A7C15 + 7).toUInt64

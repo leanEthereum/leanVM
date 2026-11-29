@@ -5,10 +5,10 @@ public import LeanVM.Cost.Spec
 /-!
 # The extractor's program: the entry and programs from lists of bodies
 
-The end statement's extractor program (`LeanVM.extractorComputedBy`), before its translation
-(`Machine.translate`), runs its function `0` on the input `encodeLeanVmKnowledgeExtractorInput prog input T proof` (a
-constructor of four fields): `entryBody j` destructures it, calls function `j` (a compiled
-extractor's top) on the fields and unwraps its optional output. The program is the entry at `0`
+The value-form extractor program (the end statement's, `LeanVM.extractorComputedBy`, takes the flat
+input instead, `Cost/KnowledgeExtractor.lean`) runs its function `0` on the input
+`encodeLeanVmKnowledgeExtractorInput prog input T proof` (a constructor of four fields):
+`entryBody j` destructures it, calls function `j` (a compiled extractor's top) on the fields and unwraps its optional output. The program is the entry at `0`
 and the bodies the top's spec needs (`MachineProgram.ofList`; the compiler allocates indices from
 `1`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`) for the agreement-set
 extractor.
@@ -28,7 +28,7 @@ public section
 unwrapped. -/
 @[expose] def entryBody (j : ℕ) : Term :=
   .case (.position 0) [.case (.call j [.position 0, .position 1, .position 2, .position 3])
-      [.constructor 0 [], .position 0]]
+      [.constructor 0 [], .position 0] [0, 1]] [4]
 
 /-! ## Programs from lists of bodies -/
 
@@ -109,7 +109,7 @@ theorem size_ofList_le (l : List (ℕ × Term)) :
   have hrep : ∀ n, MachineProgram.size (Array.replicate n (Term.literal (.nat 0))) = 2 * n := by
     intro n
     simp only [MachineProgram.size, Array.toList_replicate, List.map_replicate, List.sum_replicate,
-      Term.size, MachineValue.size, limbCount, Nat.log2_zero, smul_eq_mul]
+      Term.size, MachineValue.size, limbCount, LeanVM.Machine.limbs, Nat.log2_zero, smul_eq_mul]
     omega
   have := key l (Array.replicate ((l.map (·.1)).foldr max 0 + 1) (.literal (.nat 0)))
   rw [hrep] at this
@@ -190,7 +190,7 @@ theorem size_ofList_add_length (l : List (ℕ × Term)) (hl : (l.map (·.1)).Nod
   have hrep : ∀ n, MachineProgram.size (Array.replicate n (Term.literal (.nat 0))) = 2 * n := by
     intro n
     simp only [MachineProgram.size, Array.toList_replicate, List.map_replicate, List.sum_replicate,
-      Term.size, MachineValue.size, limbCount, Nat.log2_zero, smul_eq_mul]
+      Term.size, MachineValue.size, limbCount, LeanVM.Machine.limbs, Nat.log2_zero, smul_eq_mul]
     omega
   have := key l (Array.replicate ((l.map (·.1)).foldr max 0 + 1) (.literal (.nat 0))) hl
     (fun p hp ↦ by

@@ -34,7 +34,7 @@ variable (P : LeanVM.Cost.MachineProgram)
 /-- Numbers below `2^192` have at most three limbs. -/
 theorem limbs_le_three {x : ℕ} (h : x < 2 ^ 192) : limbCount x ≤ 3 := by
   have := log2_lt_of (by norm_num) h
-  unfold limbCount
+  unfold limbCount LeanVM.Machine.limbs
   omega
 
 /-- **The replay's rounds** (`statesVecC`): each state replayed at most the step's price `S` and

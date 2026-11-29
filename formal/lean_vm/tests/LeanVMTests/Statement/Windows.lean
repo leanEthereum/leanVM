@@ -1,12 +1,13 @@
 import Statement.Corollaries
 import LeanVM.Protocol.LeanVMRpmAS
+import LeanVM.Ram.Side
 
 /-!
 # The end statements against their capped forms
 
-* **Query counts.** `KnowledgeSoundness` and `AggregateSound` hold for every `Q`; each is
-  equivalent to its form capped at `2^128` queries, past which its bound exceeds `1`
-  (`one_le_knowledgeSoundnessBound`).
+* **Query counts.** `AggregateSound` holds for every `Q`; it is equivalent to its form capped at
+  `2^128` queries, past which its bound exceeds `1` (`one_le_knowledgeSoundnessBound`), as
+  `KnowledgeSoundness` is (`LeanVM.Ram.knowledgeSoundness_iff_capped`).
 -/
 
 open scoped ENNReal
@@ -18,20 +19,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.Batch
 
 /-! ## Query counts -/
-
-/-- `KnowledgeSoundness` capped at `Q ≤ 2^128`. -/
-def KnowledgeSoundnessCapped (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
-        BreaksKnowledgeSoundness extractor outcome] ≤
-      knowledgeSoundnessBound Q
-
-theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
-    KnowledgeSoundnessCapped extractor ↔ KnowledgeSoundness extractor :=
-  ⟨fun h A Q hA ↦ (le_or_gt Q (2 ^ 128)).elim (h A Q hA) fun hQ ↦
-      (prEvent_le_one _).trans (one_le_knowledgeSoundnessBound hQ),
-    fun h A Q hA _ ↦ h A Q hA⟩
 
 /-- `AggregateSound` capped at `Q ≤ 2^128`. -/
 def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Machine.Program)

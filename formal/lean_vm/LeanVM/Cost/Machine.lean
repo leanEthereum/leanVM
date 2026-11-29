@@ -7,9 +7,9 @@ public import Statement.LeanVmGuest
 
 The machine the compiler targets and every cost proof reasons about: a functional language with
 constructors, arrays and closures, priced as the statement's machine is
-(`Statement/CostMachine.lean`, `LeanVM.Machine`). `LeanVM/Machine/` translates its programs to the
-statement's machine at most eight times the price (`Machine.simulate`); the end theorems go through
-that translation. Its encodings, translated, are the statement's (`Machine.Compat`).
+(`Statement/CostMachine.lean`, `LeanVM.Machine`). `LeanVM/Ram/` compiles its programs to the
+statement's machine, a RAM (`Ram.compile`), at most `Ram.priceFactor` times the price
+(`Ram.simulate_all`); the end theorems go through that compilation.
 -/
 
 namespace LeanVM.Cost
@@ -42,7 +42,8 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
   | .constructor 1 [x, xs] => (MachineValue.toList? xs).map (x :: ·)
   | _ => none
 
-export LeanVM.Machine (limbCount)
+/-- A number's 64-bit limbs, the statement's `Machine.limbs`, under the name the cost proofs use. -/
+abbrev limbCount (n : ℕ) : ℕ := Machine.limbs n
 
 /-- The primitive operations, on natural numbers and arrays. -/
 inductive PrimitiveOperation where
@@ -112,9 +113,9 @@ inductive Term where
   | constructor (tag : ℕ) (args : List Term)
   /-- Field `fieldIndex` of a constructor. -/
   | field (fieldIndex : ℕ) (term : Term)
-  /-- A `match`: `term`'s value is a constructor of tag `k`; run alternative `k`, its fields at
-  positions `0, 1, …` and the environment after them. -/
-  | case (term : Term) (alternatives : List Term)
+  /-- A `match`: `term`'s value is a constructor of tag `k` with `arities[k]` fields; run
+  alternative `k`, its fields at positions `0, 1, …` and the environment after them. -/
+  | case (term : Term) (alternatives : List Term) (arities : List ℕ)
   /-- The body with the value of `term` in front of the environment. -/
   | letIn (term body : Term)
   /-- A call of function `functionIndex` on the values of the terms. -/
@@ -147,14 +148,16 @@ def evaluateTerm (program : MachineProgram) :
     match v with
     | .constructor _ fs => fs[i]?.map (·, c + 1)
     | _ => none
-  | n, env, .case t alts => do
+  | n, env, .case t alts ars => do
     let (v, c) ← evaluateTerm program n env t
     match v with
     | .constructor k fs =>
       match _h : alts[k]? with
-      | some a => do
-        let (w, d) ← evaluateTerm program n (fs ++ env) a
-        pure (w, c + d + fs.length + 1)
+      | some a =>
+        if ars[k]? = some fs.length then do
+          let (w, d) ← evaluateTerm program n (fs ++ env) a
+          pure (w, c + d + fs.length + 1)
+        else none
       | none => none
     | _ => none
   | n, env, .letIn t b => do
@@ -179,7 +182,7 @@ def evaluateTerm (program : MachineProgram) :
 termination_by n _ t => (n, sizeOf t)
 decreasing_by
   all_goals
-    (try have := List.sizeOf_lt_of_mem (List.mem_of_getElem? ‹_[_]? = some _›))
+    (try have := List.sizeOf_lt_of_mem (List.mem_of_getElem? ‹(_ : List Term)[_]? = some _›))
     decreasing_tactic
 
 /-- The terms' values, in order, and their total price. -/
@@ -205,7 +208,8 @@ end
 
 /-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it: its
 value and price, the sum of its steps' prices, or `none` when the run misuses a value (a primitive
-on the wrong kind of value, a missing variable, field, alternative or function) or nests deeper. A
+on the wrong kind of value, a missing variable, field, alternative or function, a `case` on a
+constructor of another arity) or nests deeper. A
 misuse is a failure, never undefined behavior. -/
 def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineValue) : Option
     (MachineValue × ℕ) :=
@@ -213,10 +217,10 @@ def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineVa
 
 /-! ## Size
 
-A tag, a position, a field index and a function index count one with their node, whatever their
-number: the machine only looks them up (in the environment, the fields, a `case`'s alternatives,
-the program) or compares a tag with a constant (`nil`, `cons`); no primitive reads one as a
-number. -/
+A tag, a position, a field index, a function index and a `case`'s arities count one with their
+node, whatever their number: the machine only looks them up (in the environment, the fields, a
+`case`'s alternatives, the program) or compares a tag with a constant (`nil`, `cons`); no
+primitive reads one as a number. -/
 
 mutual
 
@@ -242,7 +246,7 @@ def Term.size : Term → ℕ
   | .literal v => v.size + 1
   | .primitive _ ts | .constructor _ ts | .call _ ts | .closure _ ts => Term.sizeList ts + 1
   | .field _ t => t.size + 1
-  | .case t alts => t.size + Term.sizeList alts + 1
+  | .case t alts _ => t.size + Term.sizeList alts + 1
   | .letIn t b => t.size + b.size + 1
   | .applyClosure t ts => t.size + Term.sizeList ts + 1
 
@@ -432,9 +436,9 @@ def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
 
 /-! ### The compiled guest decoder's budget on this machine -/
 
-/-- The compiled guest decoder's budget on this machine,
-`(steps + 2^κ + 2^22)·(2^24 + 2^15·log₂(steps + 1))`; the statement's is eight times it
-(`Machine.simulate`). -/
+/-- The compiled guest decoder's budget on this machine, on the value-form input
+(`encodeGuestWitnessDecoderInput`, `Cost/DecoderSpec.lean`),
+`(steps + 2^κ + 2^22)·(2^24 + 2^15·log₂(steps + 1))`. -/
 def decoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   (execution.stepCount + 2 ^ execution.logMemorySize + 2 ^ 22) *
     (2 ^ 24 + 2 ^ 15 * Nat.log2 (execution.stepCount + 1))

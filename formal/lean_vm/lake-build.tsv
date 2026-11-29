@@ -160,3 +160,5 @@ LeanVM.Guest.Pack.P43.CplcSk4	250.0	130.0	3500	2400
 LeanVM.Guest.Pack.P43.CplcSk5	250.0	130.0	3400	2300
 LeanVM.Guest.Pack.P43.CplcSk6	160.0	80.0	2600	1700
 LeanVM.Protocol.Keccak.Rmfe	30.0	30.0	6900	5600
+LeanVM.Ram.DecoderSize	30.0	30.0	7700	5600
+LeanVM.Ram.ExtractorSize	20.0	20.0	6900	4800

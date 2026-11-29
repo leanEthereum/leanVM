@@ -967,7 +967,7 @@ partial def translateProj (ctx : Ctx) (ctorName : Name) (i : Nat) (s e : Expr) :
   return some (mkApp2 (mkConst ``Term.field) (mkNatLit k) t, ← mkAppM ``HAdd.hAdd #[c, mkNatLit 1], pf)
 
 /-- A case split on `major` (of an inductive type encoded as constructors, without indices),
-its result of type `β` not depending on the value: `.case` of the branches, each run with the
+its result of type `β` not depending on the value: `.case` of the branches (each its constructor's data fields' count as its arity), each run with the
 constructor's data fields in front. `bodyOf j fields` is branch `j`'s Lean expression, `valOf x`
 the split's value at `x` (reducing to `bodyOf j fields` at `x = C_j fields`). -/
 partial def translateCasesCore (ctx : Ctx) (major : Expr) (bodyOf : Nat → Array Expr → MetaM Expr)
@@ -984,6 +984,7 @@ partial def translateCasesCore (ctx : Ctx) (major : Expr) (bodyOf : Nat → Arra
   let mut alts : Array Expr := #[]
   let mut costLams : Array Expr := #[]
   let mut pfLams : Array Expr := #[]
+  let mut arities : Array Nat := #[]
   for ctorName in indVal.ctors, j in [0:nc] do
     let ctorTy ← instantiateForall (← inferType (mkConst ctorName lvls)) params
     let r ← forallTelescopeReducing ctorTy fun fields _ ↦ do
@@ -1000,13 +1001,17 @@ partial def translateCasesCore (ctx : Ctx) (major : Expr) (bodyOf : Nat → Arra
         if cj.containsFVar hx.fvarId! then throwError "translate: a price depends on a match"
         -- the branch's price and the fields `case` puts in front of the environment
         let cj' ← if dataFs.isEmpty then pure cj else mkAppM ``HAdd.hAdd #[cj, mkNatLit dataFs.size]
-        return some (tj, ← mkLambdaFVars fields cj', ← mkLambdaFVars (fields.push hx) pj)
-    let some (tj, cj, pj) := r | return none
+        return some (tj, ← mkLambdaFVars fields cj', ← mkLambdaFVars (fields.push hx) pj,
+          dataFs.size)
+    let some (tj, cj, pj, ar) := r | return none
     alts := alts.push tj
+    arities := arities.push ar
     costLams := costLams.push cj
     pfLams := pfLams.push pj
   let altsE ← alts.foldrM (fun a l ↦ mkAppM ``List.cons #[a, l]) (← mkAppOptM ``List.nil #[mkConst ``Term])
-  let code := mkApp2 (mkConst ``Term.case) t0 altsE
+  let aritiesE ← arities.foldrM (fun a l ↦ mkAppM ``List.cons #[mkNatLit a, l])
+    (← mkAppOptM ``List.nil #[mkConst ``Nat])
+  let code := mkApp3 (mkConst ``Term.case) t0 altsE aritiesE
   let costCases (x : Expr) : MetaM Expr := do
     let m ← withLocalDeclD `x (← inferType major) fun y ↦ mkLambdaFVars #[y] (mkConst ``Nat)
     return mkAppN (mkConst casesOn (Level.one :: lvls)) (params ++ #[m, x] ++ costLams)
@@ -1032,19 +1037,20 @@ partial def translateCasesCore (ctx : Ctx) (major : Expr) (bodyOf : Nat → Arra
         let h0 ← mkExpectedTypeHint h0
           (mkAppN (mkConst ``Runs) #[ctx.P, ctx.env, t0, mkApp2 (mkConst ``MachineValue.constructor) (mkNatLit j) fs, c0])
         let ha ← mkEqRefl (← mkAppM ``Option.some #[alts[j]!])
+        let har ← mkEqRefl (← mkAppM ``Option.some #[mkNatLit dataFs.size])
         let pj := pfLams[j]!.beta (fields.push hx)
         let pjTy ← inferType pj
         let some (_, _, _, w, d) := runsParts? pjTy | throwError "alternative: not a run"
         let env' ← mkAppM ``HAppend.hAppend #[fs, ctx.env]
         let pj ← mkExpectedTypeHint pj (mkAppN (mkConst ``Runs) #[ctx.P, env', alts[j]!, w, d])
         let pf ← if dataFs.isEmpty then
-            pure (mkAppN (mkConst ``Runs.case0) #[ctx.P, ctx.env, t0, altsE, mkNatLit j, alts[j]!,
-              w, c0, d, h0, ha, pj])
+            pure (mkAppN (mkConst ``Runs.case0) #[ctx.P, ctx.env, t0, altsE, aritiesE, mkNatLit j,
+              alts[j]!, w, c0, d, h0, ha, har, pj])
           else
             let m := mkNatLit dataFs.size
             let hm ← mkExpectedTypeHint (← mkEqRefl m) (← mkEq (← mkAppM ``List.length #[fs]) m)
-            pure (mkAppN (mkConst ``Runs.caseAt) #[ctx.P, ctx.env, t0, altsE, mkNatLit j, fs, alts[j]!,
-              w, c0, d, m, h0, ha, pj, hm])
+            pure (mkAppN (mkConst ``Runs.caseAt) #[ctx.P, ctx.env, t0, altsE, aritiesE, mkNatLit j, fs,
+              alts[j]!, w, c0, d, m, h0, ha, har, pj, hm])
         mkLambdaFVars (fields.push hx) pf
     minorPfs := minorPfs.push mp
   let pf := mkApp (mkAppN (mkConst casesOn (Level.zero :: lvls)) (params ++ #[pmotive, major] ++ minorPfs))

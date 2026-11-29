@@ -210,65 +210,65 @@ theorem snd {t : Term} {p : α × β} {c : ℕ} (h : Runs P env t (encodeValue p
 theorem caseOption {t a b : Term} {o : Option α} {e₀ : β} {e₁ : α → β} {c c₀ : ℕ} {c₁ : α → ℕ}
     (h : Runs P env t (encodeValue o) c) (h₀ : o = .none → Runs P env a (encodeValue e₀) c₀)
     (h₁ : ∀ x, o = .some x → Runs P (encodeValue x :: env) b (encodeValue (e₁ x)) (c₁ x)) :
-    Runs P env (.case t [a, b]) (encodeValue (Option.casesOn (motive := fun _ ↦ β) o e₀ e₁))
+    Runs P env (.case t [a, b] [0, 1]) (encodeValue (Option.casesOn (motive := fun _ ↦ β) o e₀ e₁))
       (c + Option.casesOn (motive := fun _ ↦ ℕ) o c₀ (fun x ↦ c₁ x + 1) + 1) := by
   cases o with
-  | none => exact Runs.case0 (k := 0) h rfl (h₀ rfl)
+  | none => exact Runs.case0 (k := 0) h rfl rfl (h₀ rfl)
   | some x =>
-    exact (Runs.case (k := 1) (fs := [encodeValue x]) (alts := [a, b]) h rfl (h₁ x rfl)).cost_eq
+    exact (Runs.case (k := 1) (fs := [encodeValue x]) (alts := [a, b]) (ars := [0, 1]) h rfl rfl (h₁ x rfl)).cost_eq
       (by simp only [List.length_cons, List.length_nil]; omega)
 
 theorem caseList {t a b : Term} {l : List α} {e₀ : β} {e₁ : α → List α → β} {c c₀ : ℕ}
     {c₁ : α → List α → ℕ} (h : Runs P env t (encodeValue l) c) (h₀ : l = [] → Runs P env a (encodeValue e₀) c₀)
     (h₁ : ∀ x xs, l = x :: xs → Runs P (encodeValue x :: encodeValue xs :: env) b (encodeValue (e₁ x xs)) (c₁ x xs)) :
-    Runs P env (.case t [a, b]) (encodeValue (List.casesOn (motive := fun _ ↦ β) l e₀ e₁))
+    Runs P env (.case t [a, b] [0, 2]) (encodeValue (List.casesOn (motive := fun _ ↦ β) l e₀ e₁))
       (c + List.casesOn (motive := fun _ ↦ ℕ) l c₀ (fun x xs ↦ c₁ x xs + 2) + 1) := by
   cases l with
-  | nil => exact Runs.case0 (k := 0) h rfl (h₀ rfl)
+  | nil => exact Runs.case0 (k := 0) h rfl rfl (h₀ rfl)
   | cons x xs =>
-    exact (Runs.case (k := 1) (fs := [encodeValue x, encodeValue xs]) (alts := [a, b]) h rfl (h₁ x xs rfl)).cost_eq
+    exact (Runs.case (k := 1) (fs := [encodeValue x, encodeValue xs]) (alts := [a, b]) (ars := [0, 2]) h rfl rfl (h₁ x xs rfl)).cost_eq
       (by simp only [List.length_cons, List.length_nil]; omega)
 
 theorem casePair {t b : Term} {p : α × β} {e : α → β → γ} {c : ℕ} {c₁ : α → β → ℕ}
     (h : Runs P env t (encodeValue p) c)
     (h₁ : ∀ x y, p = (x, y) → Runs P (encodeValue x :: encodeValue y :: env) b (encodeValue (e x y)) (c₁ x y)) :
-    Runs P env (.case t [b]) (encodeValue (Prod.casesOn (motive := fun _ ↦ γ) p e))
+    Runs P env (.case t [b] [2]) (encodeValue (Prod.casesOn (motive := fun _ ↦ γ) p e))
       (c + Prod.casesOn (motive := fun _ ↦ ℕ) p c₁ + 3) := by
   obtain ⟨x, y⟩ := p
-  exact (Runs.case (k := 0) (fs := [encodeValue x, encodeValue y]) (alts := [b]) h rfl (h₁ x y rfl)).cost_eq
+  exact (Runs.case (k := 0) (fs := [encodeValue x, encodeValue y]) (alts := [b]) (ars := [2]) h rfl rfl (h₁ x y rfl)).cost_eq
     (by simp only [List.length_cons, List.length_nil])
 
 theorem ite {tc ta tb : Term} {p : Prop} [Decidable p] {a b : α} {c ca cb : ℕ}
     (h : Runs P env tc (encodeValue (decide p)) c) (ha : p → Runs P env ta (encodeValue a) ca)
     (hb : ¬p → Runs P env tb (encodeValue b) cb) :
-    Runs P env (.case tc [tb, ta]) (encodeValue (if p then a else b)) (c + (if p then ca else cb) + 1) := by
+    Runs P env (.case tc [tb, ta] [0, 0]) (encodeValue (if p then a else b)) (c + (if p then ca else cb) + 1) := by
   by_cases hp : p
-  · exact Runs.case0 (k := 1) (by simpa [hp] using h) rfl (by simpa [hp] using ha hp)
-  · exact Runs.case0 (k := 0) (by simpa [hp] using h) rfl (by simpa [hp] using hb hp)
+  · exact Runs.case0 (k := 1) (by simpa [hp] using h) rfl rfl (by simpa [hp] using ha hp)
+  · exact Runs.case0 (k := 0) (by simpa [hp] using h) rfl rfl (by simpa [hp] using hb hp)
 
 theorem dite {tc ta tb : Term} {p : Prop} [Decidable p] {a : p → α} {b : ¬p → α} {c : ℕ}
     {ca : p → ℕ} {cb : ¬p → ℕ}
     (h : Runs P env tc (encodeValue (decide p)) c) (ha : ∀ hp : p, Runs P env ta (encodeValue (a hp)) (ca hp))
     (hb : ∀ hp : ¬p, Runs P env tb (encodeValue (b hp)) (cb hp)) :
-    Runs P env (.case tc [tb, ta]) (encodeValue (if hp : p then a hp else b hp))
+    Runs P env (.case tc [tb, ta] [0, 0]) (encodeValue (if hp : p then a hp else b hp))
       (c + (if hp : p then ca hp else cb hp) + 1) := by
   by_cases hp : p
-  · exact Runs.case0 (k := 1) (by simpa [hp] using h) rfl (by simpa [hp] using ha hp)
-  · exact Runs.case0 (k := 0) (by simpa [hp] using h) rfl (by simpa [hp] using hb hp)
+  · exact Runs.case0 (k := 1) (by simpa [hp] using h) rfl rfl (by simpa [hp] using ha hp)
+  · exact Runs.case0 (k := 0) (by simpa [hp] using h) rfl rfl (by simpa [hp] using hb hp)
 
 theorem cond {tc ta tb : Term} {b : Bool} {x y : α} {c ca cb : ℕ}
     (h : Runs P env tc (encodeValue b) c) (ha : b = true → Runs P env ta (encodeValue x) ca)
     (hb : b = false → Runs P env tb (encodeValue y) cb) :
-    Runs P env (.case tc [tb, ta]) (encodeValue (bif b then x else y))
+    Runs P env (.case tc [tb, ta] [0, 0]) (encodeValue (bif b then x else y))
       (c + (bif b then ca else cb) + 1) := by
   cases b
-  · exact Runs.case0 (k := 0) h rfl (by simpa using hb rfl)
-  · exact Runs.case0 (k := 1) h rfl (by simpa using ha rfl)
+  · exact Runs.case0 (k := 0) h rfl rfl (by simpa using hb rfl)
+  · exact Runs.case0 (k := 1) h rfl rfl (by simpa using ha rfl)
 
 theorem caseNat {t a b : Term} {n : ℕ} {e₀ : α} {e₁ : ℕ → α} {c c₀ : ℕ} {c₁ : ℕ → ℕ}
     (h : Runs P env t (encodeValue n) c) (h₀ : n = 0 → Runs P env a (encodeValue e₀) c₀)
     (h₁ : ∀ k, n = k + 1 → Runs P (encodeValue k :: env) b (encodeValue (e₁ k)) (c₁ k)) :
-    Runs P env (.case (.primitive .equal [t, .literal (.nat 0)]) [.letIn (.primitive .truncatedSubtract [t, .literal (.nat 1)]) b, a])
+    Runs P env (.case (.primitive .equal [t, .literal (.nat 0)]) [.letIn (.primitive .truncatedSubtract [t, .literal (.nat 1)]) b, a] [0, 0])
       (encodeValue (Nat.casesOn (motive := fun _ ↦ α) n e₀ e₁))
       (c + 1 + limbCount n +
         Nat.casesOn (motive := fun _ ↦ ℕ) n c₀ (fun k ↦ c + 1 + limbCount n + c₁ k + 1) + 1) := by
@@ -279,7 +279,7 @@ theorem caseNat {t a b : Term} {n : ℕ} {e₀ : α} {e₁ : ℕ → α} {c c₀
       (by simp [PrimitiveOperation.apply, enc_bool, MachineValue.ofBool])).cost_eq
       (by simp only [show limbCount 0 = 1 from rfl, max_limbs_one])
   cases n with
-  | zero => exact Runs.case0 (k := 1) (by simpa using hz : Runs P env _ (.constructor 1 []) (c + 1 + limbCount 0)) rfl (h₀ rfl)
+  | zero => exact Runs.case0 (k := 1) (by simpa using hz : Runs P env _ (.constructor 1 []) (c + 1 + limbCount 0)) rfl rfl (h₀ rfl)
   | succ k =>
     have hs : Runs P env (.primitive .truncatedSubtract [t, .literal (.nat 1)]) (encodeValue k)
         (c + 1 + limbCount (k + 1)) :=
@@ -288,7 +288,7 @@ theorem caseNat {t a b : Term} {n : ℕ} {e₀ : α} {e₁ : ℕ → α} {c c₀
           simp only [enc_nat, PrimitiveOperation.apply]
           exact linearlyPriced_le (limbs_le_max_left (Nat.sub_le (k + 1) 1)))).cost_eq
         (by simp only [show limbCount 1 = 1 from rfl, max_limbs_one])
-    exact Runs.case0 (k := 0) (by simpa using hz : Runs P env _ (.constructor 0 []) (c + 1 + limbCount (k + 1))) rfl
+    exact Runs.case0 (k := 0) (by simpa using hz : Runs P env _ (.constructor 0 []) (c + 1 + limbCount (k + 1))) rfl rfl
       (Runs.letIn hs (h₁ k rfl))
 
 /-- A closure of function `j` with the values of `ts`. -/
@@ -313,26 +313,26 @@ theorem call {f : ℕ} {ts : List Term} {vs : List MachineValue} {w : MachineVal
 /-- `a || b`, short-circuit. -/
 theorem boolOr {t u : Term} {a b : Bool} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
     (hb : a = false → Runs P env u (encodeValue b) d) :
-    Runs P env (.case t [u, .constructor 1 []]) (encodeValue (a
+    Runs P env (.case t [u, .constructor 1 []] [0, 0]) (encodeValue (a
         || b)) (c + (if a then 1 else d) + 1) := by
   cases a
-  · exact Runs.case0 (k := 0) h rfl (by simpa using hb rfl)
-  · exact Runs.case0 (k := 1) h rfl (by simpa using (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil))
+  · exact Runs.case0 (k := 0) h rfl rfl (by simpa using hb rfl)
+  · exact Runs.case0 (k := 1) h rfl rfl (by simpa using (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil))
 
 /-- `a && b`, short-circuit. -/
 theorem boolAnd {t u : Term} {a b : Bool} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
     (hb : a = true → Runs P env u (encodeValue b) d) :
-    Runs P env (.case t [.constructor 0 [], u]) (encodeValue (a && b)) (c + (if a
+    Runs P env (.case t [.constructor 0 [], u] [0, 0]) (encodeValue (a && b)) (c + (if a
         then d else 1) + 1) := by
   cases a
-  · exact Runs.case0 (k := 0) h rfl (by simpa using (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil))
-  · exact Runs.case0 (k := 1) h rfl (by simpa using hb rfl)
+  · exact Runs.case0 (k := 0) h rfl rfl (by simpa using (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil))
+  · exact Runs.case0 (k := 1) h rfl rfl (by simpa using hb rfl)
 
 theorem boolNot {t : Term} {a : Bool} {c : ℕ} (h : Runs P env t (encodeValue a) c) :
-    Runs P env (.case t [.constructor 1 [], .constructor 0 []]) (encodeValue (!a)) (c + 1 + 1) := by
+    Runs P env (.case t [.constructor 1 [], .constructor 0 []] [0, 0]) (encodeValue (!a)) (c + 1 + 1) := by
   cases a
-  · exact Runs.case0 (k := 0) h rfl (by simpa using (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil))
-  · exact Runs.case0 (k := 1) h rfl (by simpa using (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil))
+  · exact Runs.case0 (k := 0) h rfl rfl (by simpa using (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil))
+  · exact Runs.case0 (k := 1) h rfl rfl (by simpa using (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil))
 
 /-! ### Primitives -/
 
@@ -389,18 +389,18 @@ theorem natLt {t u : Term} {a b : ℕ} {c d : ℕ} (h : Runs P env t (encodeValu
 /-- `a ≤ b`: `¬ b < a`. -/
 theorem natLe {t u : Term} {a b : ℕ} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
     (hb : Runs P env u (encodeValue b) d) :
-    Runs P env (.case (.primitive .lessThan [u, t]) [.constructor 1 [], .constructor 0 []]) (encodeValue (decide (a ≤ b)))
+    Runs P env (.case (.primitive .lessThan [u, t]) [.constructor 1 [], .constructor 0 []] [0, 0]) (encodeValue (decide (a ≤ b)))
       (c + d + max (limbCount a) (limbCount b) + 2) := by
   have hlt : Runs P env (.primitive .lessThan [u, t]) (encodeValue (decide (b < a)))
       (d + c + max (limbCount b) (limbCount a)) := op₂ hb h rfl
   by_cases hab : b < a
-  · have := Runs.case0 (k := 1) (alts := [.constructor 1 [], .constructor 0 []])
-      (by simpa [hab] using hlt) rfl
+  · have := Runs.case0 (k := 1) (alts := [.constructor 1 [], .constructor 0 []]) (ars := [0, 0])
+      (by simpa [hab] using hlt) rfl rfl
       (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil)
     refine (by simpa [Nat.not_le.2 hab, enc_bool, MachineValue.ofBool] using this : Runs P env _ _ _).cost_eq ?_
     rw [Nat.max_comm]; omega
-  · have := Runs.case0 (k := 0) (alts := [.constructor 1 [], .constructor 0 []])
-      (by simpa [hab] using hlt) rfl
+  · have := Runs.case0 (k := 0) (alts := [.constructor 1 [], .constructor 0 []]) (ars := [0, 0])
+      (by simpa [hab] using hlt) rfl rfl
       (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil)
     refine (by simpa [Nat.le_of_not_lt hab, enc_bool, MachineValue.ofBool] using this : Runs P env _ _ _).cost_eq ?_
     rw [Nat.max_comm]; omega
@@ -700,7 +700,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
           [.primitive .shiftRight [.position 0, .literal (.nat 64)], .literal (.nat 0x1000000000000001B)], .literal (.nat 64)],
           .literal (.nat 0x1000000000000001B)]],
          .letIn (.primitive .arrayReplicate [.literal (.nat 12), .literal (.nat 0)])
-             (.position 1)]))
+             (.position 1)] [0, 0]))
       (encodeValue (a * b)) (c + d + 24) := by
   have hA := a.lane.toNat_lt
   have hB := b.lane.toNat_lt
@@ -736,7 +736,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
         (.constructor 1 []) (1 + 1 + 2) := by
       rw [show MachineValue.constructor 1 [] = .ofBool (decide (p < 2 ^ 64)) by simp [MachineValue.ofBool, show p < 18446744073709551616 from hlt]]
       exact hcmp
-    refine (Runs.letIn hP (Runs.case0 (k := 1) hc rfl kMulPadding)).cost_eq ?_
+    refine (Runs.letIn hP (Runs.case0 (k := 1) hc rfl rfl kMulPadding)).cost_eq ?_
     rw [limbs_of_lt hlt]
   · have hp1 : limbCount p = 2 := limbs_two (by omega) (by omega)
     have hh1 : 1 ≤ p >>> 64 := by
@@ -790,7 +790,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
     have r5 := nat₂ (o := .bitwiseXor) (e := 2) (Runs.var (P := P) (env := .nat p :: env) (i := 0) rfl) r4 (by
         simp only [PrimitiveOperation.apply, linearlyPricedResult, limbs_of_lt hres, hp1,
           limbs_two hu1 hu2]; rfl)
-    exact (Runs.letIn hP (Runs.case0 (k := 0) hc rfl r5)).cost_eq (by rw [hp1])
+    exact (Runs.letIn hP (Runs.case0 (k := 0) hc rfl rfl r5)).cost_eq (by rw [hp1])
 
 
 /-- The product in `K` as a function, compiled once (`Cost/Library.lean`, `kMulC`): its body is
@@ -805,7 +805,7 @@ def kMulBody : Term :=
           [.primitive .carrylessMultiply
         [.primitive .shiftRight [.position 0, .literal (.nat 64)], .literal (.nat 0x1000000000000001B)], .literal (.nat 64)],
         .literal (.nat 0x1000000000000001B)]],
-       .letIn (.primitive .arrayReplicate [.literal (.nat 12), .literal (.nat 0)]) (.position 1)])
+       .letIn (.primitive .arrayReplicate [.literal (.nat 12), .literal (.nat 0)]) (.position 1)] [0, 0])
 
 theorem kMulBody_runs (a b : K) :
     Runs P [encodeValue a, encodeValue b] kMulBody (encodeValue (a * b)) 26 :=
@@ -886,38 +886,38 @@ theorem decideEqTrue {t : Term} {b : Bool} {c : ℕ} (h : Runs P env t (encodeVa
 /-- `decide (p ∧ q)`, short-circuit. -/
 theorem decideAnd {t u : Term} {p q : Prop} [Decidable p] [Decidable q] {inst : Decidable (p ∧ q)}
     {c d : ℕ} (h : Runs P env t (encodeValue (decide p)) c) (hq : p → Runs P env u (encodeValue (decide q)) d) :
-    Runs P env (.case t [.constructor 0 [], u]) (encodeValue (@decide (p ∧ q) inst))
+    Runs P env (.case t [.constructor 0 [], u] [0, 0]) (encodeValue (@decide (p ∧ q) inst))
       (c + (if p then d else 1) + 1) := by
   by_cases hp : p
-  · have := Runs.case0 (k := 1) (alts := [.constructor 0 [], u]) (by simpa [hp] using h) rfl (hq hp)
+  · have := Runs.case0 (k := 1) (alts := [.constructor 0 [], u]) (ars := [0, 0]) (by simpa [hp] using h) rfl rfl (hq hp)
     simpa [hp] using this
-  · have := Runs.case0 (k := 0) (alts := [.constructor 0 [], u]) (by simpa [hp] using h) rfl
+  · have := Runs.case0 (k := 0) (alts := [.constructor 0 [], u]) (ars := [0, 0]) (by simpa [hp] using h) rfl rfl
       (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil)
     simpa [hp, enc_bool, MachineValue.ofBool] using this
 
 /-- `decide (p ∨ q)`, short-circuit. -/
 theorem decideOr {t u : Term} {p q : Prop} [Decidable p] [Decidable q] {inst : Decidable (p ∨ q)}
     {c d : ℕ} (h : Runs P env t (encodeValue (decide p)) c) (hq : ¬p → Runs P env u (encodeValue (decide q)) d) :
-    Runs P env (.case t [u, .constructor 1 []]) (encodeValue (@decide (p ∨ q) inst))
+    Runs P env (.case t [u, .constructor 1 []] [0, 0]) (encodeValue (@decide (p ∨ q) inst))
       (c + (if p then 1 else d) + 1) := by
   by_cases hp : p
-  · have := Runs.case0 (k := 1) (alts := [u, .constructor 1 []]) (by simpa [hp] using h) rfl
+  · have := Runs.case0 (k := 1) (alts := [u, .constructor 1 []]) (ars := [0, 0]) (by simpa [hp] using h) rfl rfl
       (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil)
     simpa [hp, enc_bool, MachineValue.ofBool] using this
-  · have := Runs.case0 (k := 0) (alts := [u, .constructor 1 []]) (by simpa [hp] using h) rfl (hq hp)
+  · have := Runs.case0 (k := 0) (alts := [u, .constructor 1 []]) (ars := [0, 0]) (by simpa [hp] using h) rfl rfl (hq hp)
     simpa [hp] using this
 
 /-- `decide ¬p`. -/
 theorem decideNot {t : Term} {p : Prop} [Decidable p] {inst : Decidable ¬p} {c : ℕ}
     (h : Runs P env t (encodeValue (decide p)) c) :
-    Runs P env (.case t [.constructor 1 [], .constructor 0 []]) (encodeValue (@decide (¬p) inst)) (c + 1 + 1) := by
+    Runs P env (.case t [.constructor 1 [], .constructor 0 []] [0, 0]) (encodeValue (@decide (¬p) inst)) (c + 1 + 1) := by
   by_cases hp : p
-  · have := Runs.case0 (k := 1) (alts := [.constructor 1 [], .constructor 0 []])
-      (by simpa [hp] using h) rfl
+  · have := Runs.case0 (k := 1) (alts := [.constructor 1 [], .constructor 0 []]) (ars := [0, 0])
+      (by simpa [hp] using h) rfl rfl
       (Runs.ctor (k := 0) (P := P) (env := env) RunsList.nil)
     simpa [hp, enc_bool, MachineValue.ofBool] using this
-  · have := Runs.case0 (k := 0) (alts := [.constructor 1 [], .constructor 0 []])
-      (by simpa [hp] using h) rfl
+  · have := Runs.case0 (k := 0) (alts := [.constructor 1 [], .constructor 0 []]) (ars := [0, 0])
+      (by simpa [hp] using h) rfl rfl
       (Runs.ctor (k := 1) (P := P) (env := env) RunsList.nil)
     simpa [hp, enc_bool, MachineValue.ofBool] using this
 
@@ -963,7 +963,7 @@ theorem arrGetD {t u w : Term} {a : Array α} {i : ℕ} {x : α} {c d e : ℕ}
 
 theorem arrGetElem? {t u : Term} {a : Array α} {i : ℕ} {c d : ℕ} (h : Runs P env t (encodeValue a) c)
     (hi : Runs P env u (encodeValue i) d) :
-    Runs P env (.case (.primitive .lessThan [u, .primitive .arraySize [t]]) [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]])
+    Runs P env (.case (.primitive .lessThan [u, .primitive .arraySize [t]]) [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]] [0, 0])
       (encodeValue a[i]?) (d + (c + 1) + max (limbCount i) (limbCount a.size) +
         (if i < a.size then c + d + 1 + 1 + 2 else 1) + 1) := by
   have hlt := natLt hi (arrSize h)
@@ -971,11 +971,11 @@ theorem arrGetElem? {t u : Term} {a : Array α} {i : ℕ} {c d : ℕ} (h : Runs 
   · have hg : Runs P env (.primitive .arrayGet [t, u, .literal (.constructor 0 [])]) (encodeValue a[i]) (c + d + 1 + 1) :=
       (Runs.op (RunsList.cons h (RunsList.cons hi (RunsList.cons (Runs.val _) RunsList.nil)))
         (v := encodeValue a[i]) (d := 1) (by simp [PrimitiveOperation.apply, hia])).cost_eq (by omega)
-    have := Runs.case0 (k := 1) (alts := [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]])
-      (by simpa [hia] using hlt) rfl (some hg)
+    have := Runs.case0 (k := 1) (alts := [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]]) (ars := [0, 0])
+      (by simpa [hia] using hlt) rfl rfl (some hg)
     simpa [hia, Array.getElem?_eq_getElem hia] using this
-  · have := Runs.case0 (k := 0) (alts := [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]])
-      (by simpa [hia] using hlt) rfl (none (P := P) (env := env) (α := α))
+  · have := Runs.case0 (k := 0) (alts := [.constructor 0 [], .constructor 1 [.primitive .arrayGet [t, u, .literal (.constructor 0 [])]]]) (ars := [0, 0])
+      (by simpa [hia] using hlt) rfl rfl (none (P := P) (env := env) (α := α))
     simpa [hia, Array.getElem?_eq_none (Nat.le_of_not_lt hia)] using this
 
 /-- A subtype's value: the same value. -/

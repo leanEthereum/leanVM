@@ -39,7 +39,7 @@ public section
 
 /-- **A natural at most `2^E` has at most `E/64 + 1` limbs.** -/
 theorem limbs_le_wl {t E : ℕ} (h : t ≤ 2 ^ E) : limbCount t ≤ limbsBelowTwoPow E := by
-  unfold limbCount limbsBelowTwoPow
+  unfold limbCount LeanVM.Machine.limbs limbsBelowTwoPow
   rcases Nat.eq_zero_or_pos t with rfl | ht
   · simp
   · have hlt : t < 2 ^ (E + 1) := by rw [pow_succ]; omega

@@ -24,8 +24,7 @@ public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 public import LeanVM.Cost.KnowledgeExtractor
-public import LeanVM.Machine.DecoderSize
-public import LeanVM.Machine.Injective
+public import LeanVM.Cost.Flat.Parse
 public import LeanVM.Guest.DecoderProgram
 public import LeanVM.Cost.DecoderSpec
 public import LeanVM.Cost.Bounds.Guest.Budget
@@ -47,18 +46,18 @@ every `lean_vm` theorem `statement.tex` cites. -/
 /-- **Every end theorem**, `Statement/Theorems.lean`: the extractor
 `LeanVM.Machine.knowledgeExtractorProgram` (`Cost/KnowledgeExtractor.lean`), and the decoder
 `LeanVM.Machine.guestWitnessDecoderProgram`, which computes `LeanVM.Guest.End.decode` within its size
-bound and budget (`Cost/DecoderSpec.lean`, `Cost/Bounds/Guest/Budget.lean`): the compiled
-programs, translated to the statement's machine (`Machine.translate`, `Machine.simulate`). -/
+bound and budget (`Cost/DecoderSpec.lean`): the compiled programs, compiled to the statement's
+machine (`Ram.compile`, `Ram.simulate_all`). -/
 theorem LeanVM.theorems_hold :
     Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) where
-  leanVmKnowledgeSoundness := by
-    rw [LeanVM.Machine.extractorOf_knowledgeExtractorProgram]
-    exact LeanVM.knowledgeSoundness_holds
+  leanVmKnowledgeSoundness :=
+    LeanVM.Ram.knowledgeSoundness_of_agree (fun _ _ _ _ hN hacc ↦
+      LeanVM.Machine.extractorComputedBy_eq hN hacc) LeanVM.knowledgeSoundness_holds
   leanVmCompleteness := LeanVM.completeness_holds
   guestKnowledgeSoundness := LeanVM.Guest.End.guestKnowledge_of_decode
-    (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
-    LeanVM.Machine.decoderProgram_supported LeanVM.Machine.guestWitnessDecoderProgram_size_le
+    LeanVM.Cost.flatDecoderProgram_spec LeanVM.Machine.flatDecoder_supported
+    LeanVM.Machine.flatDecoder_layout LeanVM.Machine.guestWitnessDecoderProgram_size_le
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batch_sound_holds

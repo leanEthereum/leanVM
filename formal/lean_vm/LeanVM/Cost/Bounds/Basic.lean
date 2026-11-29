@@ -190,7 +190,7 @@ end Meta
 
 theorem limbs_le_add_one (n : ℕ) : limbCount n ≤ n + 1 := by
   have := Nat.log2_le_self n
-  unfold limbCount
+  unfold limbCount LeanVM.Machine.limbs
   omega
 
 @[simp] theorem limbs_zero : limbCount 0 = 1 := rfl
@@ -205,7 +205,7 @@ theorem limbs_shift {k : ℕ} (hk : k < 64) : limbCount (1 <<< k) = 1 := by
 
 /-- Numbers below `2^128` have at most two limbs. -/
 theorem limbs_le_two {x : ℕ} (h : x < 2 ^ 128) : limbCount x ≤ 2 := by
-  unfold limbCount
+  unfold limbCount LeanVM.Machine.limbs
   rcases Nat.eq_zero_or_pos x with rfl | hx
   · simp
   · have := (Nat.log2_lt (by omega)).2 h

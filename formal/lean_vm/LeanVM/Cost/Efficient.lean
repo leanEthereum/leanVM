@@ -7,8 +7,8 @@ public import LeanVM.Cost.Encoding
 /-!
 # The extractor's entry
 
-The extractor of the end statement (`LeanVM.extractorComputedBy`), on the compiled program before
-its translation (`Machine.translate`), runs the program's function `0` on one value,
+The value-form extractor (the end statement's, `LeanVM.extractorComputedBy`, takes the flat input
+instead, `Cost/KnowledgeExtractor.lean`) runs the program's function `0` on one value,
 `encodeLeanVmKnowledgeExtractorInput prog input T proof = .ctor 0 [encodeValue prog,
 encodeValue input, encodeValue qs, encodeValue proof]` with `qs = permutationQueries T`, and decodes
 its output as an execution. The compiled extractor is a function of four encoded arguments whose
@@ -51,18 +51,20 @@ theorem runsBody_entry {P : MachineProgram} {j : ℕ} (hentry : P[0]? = some (en
     have halt : Runs P ([] ++ [a, b, c, d, .constructor 0 [a, b, c, d]]) (.constructor 0 [])
         (.constructor 0 []) 1 :=
       (Runs.ctor RunsList.nil).cost_eq (by simp)
-    have hinner := Runs.case (alts := [.constructor 0 [], .position 0]) hcall' rfl halt
+    have hinner := Runs.case (alts := [.constructor 0 [], .position 0]) (ars := [0, 1]) hcall'
+      rfl rfl halt
     exact ⟨_, by simp only [List.length_cons, List.length_nil]; omega,
-      RunsBody.intro hentry (Runs.case (Runs.var rfl) rfl hinner)⟩
+      RunsBody.intro hentry (Runs.case (Runs.var rfl) rfl rfl hinner)⟩
   | some t =>
     have hcall' : Runs P [a, b, c, d, .constructor 0 [a, b, c, d]]
         (.call j [.position 0, .position 1, .position 2, .position 3]) (.constructor 1 [encodeValue
             t]) (4 + e + 1) := hcall
     have halt : Runs P ([encodeValue t] ++ [a, b, c, d, .constructor 0 [a, b, c, d]]) (.position 0) (encodeValue t) 1 :=
       Runs.var rfl
-    have hinner := Runs.case (alts := [.constructor 0 [], .position 0]) hcall' rfl halt
+    have hinner := Runs.case (alts := [.constructor 0 [], .position 0]) (ars := [0, 1]) hcall'
+      rfl rfl halt
     exact ⟨_, by simp only [List.length_cons, List.length_nil]; omega,
-      RunsBody.intro hentry (Runs.case (Runs.var rfl) rfl hinner)⟩
+      RunsBody.intro hentry (Runs.case (Runs.var rfl) rfl rfl hinner)⟩
 
 end
 

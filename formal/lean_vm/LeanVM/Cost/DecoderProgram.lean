@@ -35,7 +35,8 @@ public section
 /-- **The decoder's entry body**: the input's program, the execution's `κ` and its memory's array
 passed to function `j`, whose output is the program's. -/
 @[expose] def decoderEntryBody (j : ℕ) : Term :=
-  .case (.position 0) [.case (.position 1) [.call j [.position 3, .position 0, .position 1]]]
+  .case (.position 0)
+    [.case (.position 1) [.call j [.position 3, .position 0, .position 1]] [3]] [2]
 
 /-- **The entry runs the top** on the input's fields: at `13` more than the call. -/
 theorem runsBody_decoderEntry {P : MachineProgram} {j : ℕ}
@@ -58,12 +59,12 @@ theorem runsBody_decoderEntry {P : MachineProgram} {j : ℕ}
       (.constructor 0 [encodeValue t.logMemorySize, encodeValue t.memory, encodeValue
           t.stepCount]) 1 :=
     Runs.var rfl
-  have hinner := Runs.case (alts := [.call j [.position 3, .position 0, .position 1]]) ht rfl hcall
+  have hinner := Runs.case (alts := [.call j [.position 3, .position 0, .position 1]]) (ars := [3])
+    ht rfl rfl hcall
   have hx : Runs P [x] (.position 0) (.constructor 0 [encodeValue prog, encodeValue t]) 1 :=
       Runs.var rfl
   have houter := Runs.case (alts := [.case (.position 1) [.call j [.position 3, .position 0,
-      .position 1]]]) hx rfl
-    hinner
+      .position 1]] [3]]) (ars := [2]) hx rfl rfl hinner
   exact RunsBody.intro hentry (houter.cost_eq (by simp only [List.length_cons, List.length_nil]; omega))
 
 /-! ## The program of a compiled top -/
