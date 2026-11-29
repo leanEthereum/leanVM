@@ -19,10 +19,11 @@ value is not named before it (`NamedBy`), so a load the certificate treats as a 
 value named before it, on every path.
 
 `storesNamedB isRead f`: one pass over the body keeping the values surely named (`VMap Unit`):
-the parameters, then each statement's events' names (`stepN`); a branch's blocks start from the
-state before it with its condition named and the pass goes on with that state; a `load d p off`
-that `isRead d p off` does not designate a read needs `d` named. `storesNamedB_sound`: on a path
-the body returns along, every load not designated a read has its value named before it.
+the parameters, then each statement's events' names; a branch's blocks start from the state before
+it with its condition named, and the pass goes on with the values every block of the branch names
+(`snCommon`: a value defined in each arm of a `match` is named after it); a `load d p off` that
+`isRead d p off` does not designate a read needs `d` named. `storesNamedB_sound`: on a path the body
+returns along, every load not designated a read has its value named before it.
 -/
 
 namespace LeanVM.Compiler
@@ -36,43 +37,63 @@ open LeanVM.Core LeanVM.Core.Memory
 /-- The values `vs` added. -/
 def nameAll (N : VMap Unit) (vs : List V) : VMap Unit := vs.foldl (fun N v => N.insert v ()) N
 
-/-- The values named once a statement's events ran. -/
-def stepN (N : VMap Unit) : Stmt → VMap Unit
-  | .atom a => nameAll N (atomNames a)
-  | .ite c _ _ => N.insert c ()
-  | .match_ .. => N
-  | .call _ args rets => nameAll N (args ++ rets)
-  | .callIf c _ args => nameAll (N.insert c ()) args
-  | .dispatch _ _ args rets => nameAll N (args ++ rets)
-  | .ret _ => N
+/-- The values the blocks of a branch all name: those the first names that every other's names hold. -/
+def snCommon (N : VMap Unit) : List (List V) → List V
+  | [] => []
+  | a :: rest => a.filter fun v => (rest.map (nameAll N ·)).all (·.contains v)
+
+/-- A `load` not designated a read stores a value of `N`. -/
+def loadOk (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Atom → Bool
+  | .load d p off => isRead d p off || N.contains d
+  | _ => true
 
 mutual
-/-- A statement's loads not designated reads store named values, `N` named before it. -/
-def storesS (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Stmt → Bool
-  | .atom (.load d p off) => isRead d p off || N.contains d
-  | .atom _ => true
-  | .ite c z n => storesL isRead (N.insert c ()) z && storesL isRead (N.insert c ()) n
-  | .match_ _ arms => storesArms isRead N arms
-  | .call .. => true
-  | .callIf .. => true
-  | .dispatch .. => true
-  | .ret _ => true
+/-- A statement's pass from the named values `N`: whether its loads not designated reads store named values, and
+the values it names on every path that falls through it. -/
+def snS (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Stmt → Bool × List V
+  | .atom a => (loadOk isRead N a, atomNames a)
+  | .ite c z n => match snL isRead (N.insert c ()) z, snL isRead (N.insert c ()) n with
+    | (bz, az), (bn, an) => (bz && bn, c :: snCommon (N.insert c ()) [az, an])
+  | .match_ _ arms => match snA isRead N arms with
+    | (b, as) => (b, snCommon N as)
+  | .call _ args rets => (true, args ++ rets)
+  | .callIf c _ args => (true, c :: args)
+  | .dispatch _ _ args rets => (true, args ++ rets)
+  | .ret _ => (true, [])
 
-/-- A block's. -/
-def storesL (isRead : V → V → ℕ → Bool) : VMap Unit → List Stmt → Bool
-  | _, [] => true
-  | N, s :: ss => storesS isRead N s && storesL isRead (stepN N s) ss
+/-- A block's pass. -/
+def snL (isRead : V → V → ℕ → Bool) (N : VMap Unit) : List Stmt → Bool × List V
+  | [] => (true, [])
+  | s :: ss => match snS isRead N s with
+    | (b1, a1) => match snL isRead (nameAll N a1) ss with
+      | (b2, a2) => (b1 && b2, a1 ++ a2)
 
-/-- Each arm's. -/
-def storesArms (isRead : V → V → ℕ → Bool) (N : VMap Unit) : List (List Stmt) → Bool
-  | [] => true
-  | a :: as => storesL isRead N a && storesArms isRead N as
+/-- Each arm's pass: the checks, the values each names. -/
+def snA (isRead : V → V → ℕ → Bool) (N : VMap Unit) : List (List Stmt) → Bool × List (List V)
+  | [] => (true, [])
+  | a :: as => match snL isRead N a, snA isRead N as with
+    | (b, va), (bs, vs) => (b && bs, va :: vs)
 end
 
 /-- **The check**: every `load` of `f` that `isRead` does not designate a read stores a value
 named before it. -/
 def storesNamedB (isRead : V → V → ℕ → Bool) (f : Fn) : Bool :=
-  storesL isRead (nameAll {} f.params) f.body
+  (snL isRead (nameAll {} f.params) f.body).1
+
+theorem snS_ite (isRead : V → V → ℕ → Bool) (N : VMap Unit) (c : V) (z n : List Stmt) :
+    snS isRead N (.ite c z n) = ((snL isRead (N.insert c ()) z).1 && (snL isRead (N.insert c ()) n).1,
+      c :: snCommon (N.insert c ()) [(snL isRead (N.insert c ()) z).2, (snL isRead (N.insert c ()) n).2]) := rfl
+
+theorem snS_match (isRead : V → V → ℕ → Bool) (N : VMap Unit) (x : V) (arms : List (List Stmt)) :
+    snS isRead N (.match_ x arms) = ((snA isRead N arms).1, snCommon N (snA isRead N arms).2) := rfl
+
+theorem snL_cons (isRead : V → V → ℕ → Bool) (N : VMap Unit) (s : Stmt) (ss : List Stmt) :
+    snL isRead N (s :: ss) = ((snS isRead N s).1 && (snL isRead (nameAll N (snS isRead N s).2) ss).1,
+      (snS isRead N s).2 ++ (snL isRead (nameAll N (snS isRead N s).2) ss).2) := rfl
+
+theorem snA_cons (isRead : V → V → ℕ → Bool) (N : VMap Unit) (a : List Stmt) (as : List (List Stmt)) :
+    snA isRead N (a :: as) = ((snL isRead N a).1 && (snA isRead N as).1, (snL isRead N a).2 :: (snA isRead N as).2) :=
+  rfl
 
 /-! ## Soundness -/
 
@@ -173,46 +194,95 @@ theorem pick_evs {x : V} {args rets : List V} {es : List Ev} :
     · exact ⟨f, rfl⟩
     · exact pick_evs fs (j + 1) h
 
+theorem nameAll_app (N : VMap Unit) (a b : List V) : nameAll N (a ++ b) = nameAll (nameAll N a) b := by
+  simp [nameAll, List.foldl_append]
+
+/-- The values `vs` added to named values, each named. -/
+theorem NInv.nameAllN {N : VMap Unit} {pre : List Ev} (h : NInv N params pre) {vs : List V}
+    (hvs : ∀ v ∈ vs, NamedBy params pre v) : NInv (LeanVM.Compiler.nameAll N vs) params pre := by
+  intro v hv
+  rcases (contains_nameAll vs N v).mp hv with hv | hv
+  · exact hvs v hv
+  · exact h v hv
+
+theorem snCommon_sub {N : VMap Unit} {v : V} : ∀ {as : List (List V)}, v ∈ snCommon N as → ∀ {j : ℕ}
+    {a : List V}, as[j]? = some a → (nameAll N a).contains v = true
+  | [], hv, _, _, _ => by simp [snCommon] at hv
+  | a0 :: rest, hv, 0, a, h => by
+    obtain rfl := Option.some.inj h
+    simp only [snCommon, List.mem_filter] at hv
+    exact (contains_nameAll _ N v).mpr (Or.inl hv.1)
+  | a0 :: rest, hv, j + 1, a, h => by
+    simp only [snCommon, List.mem_filter, List.all_eq_true, List.mem_map] at hv
+    exact hv.2 _ ⟨a, List.mem_of_getElem? h, rfl⟩
+
+theorem snA_get {N : VMap Unit} : ∀ {arms : List (List Stmt)} {j : ℕ} {arm : List Stmt}, arms[j]? = some arm →
+    (snA isRead N arms).2[j]? = some (snL isRead N arm).2
+  | [], _, _, h => by simp at h
+  | a :: as, 0, arm, h => by
+    obtain rfl := Option.some.inj h
+    rw [snA_cons]
+    rfl
+  | a :: as, j + 1, arm, h => by
+    rw [snA_cons]
+    exact snA_get (by simpa using h)
+
 mutual
-theorem walk1_stores : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, storesS isRead N s = true →
+theorem walk1_sn : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, (snS isRead N s).1 = true →
     NInv N params pre → outEvs (walk1 σ s) = some es →
-    GoodEvs isRead params pre es ∧ ∀ es', walk1 σ s = .fall es' → NInv (stepN N s) params (pre ++ es')
+    GoodEvs isRead params pre es ∧ ∀ es', walk1 σ s = .fall es' →
+      NInv (nameAll N (snS isRead N s).2) params (pre ++ es')
   | .atom a, N, pre, es, hs, hN, he => by
     simp only [walk1, outEvs, Option.some.injEq] at he
     subst he
     refine ⟨goodEvs_single fun d p off hd hr => ?_, fun es' h => ?_⟩
     · cases hd
-      simp only [storesS, Bool.or_eq_true, hr, Bool.false_eq_true, false_or] at hs
+      simp only [snS, loadOk, Bool.or_eq_true, hr, Bool.false_eq_true, false_or] at hs
       simpa using hN d hs
     · simp only [walk1, Out.fall.injEq] at h
       subst h
       exact hN.nameAll fun v hv => ⟨.atom a, List.mem_singleton_self _, hv⟩
   | .ite c z n, N, pre, es, hs, hN, he => by
-    simp only [storesS, Bool.and_eq_true] at hs
     have hNc : NInv (N.insert c ()) params (pre ++ [.inK c]) :=
       hN.insert ⟨.inK c, List.mem_singleton_self _, List.mem_singleton_self _⟩
-    have hb : ∀ es', outEvs (if σ c = 0 then walk σ z else walk σ n) = some es' →
-        GoodEvs isRead params (pre ++ [.inK c]) es' := by
-      intro es' h'
-      by_cases h0 : σ c = 0
-      · rw [ite_eq_left h0] at h'; exact walk_stores z hs.1 hNc h'
-      · rw [ite_eq_right h0] at h'; exact walk_stores n hs.2 hNc h'
+    rw [snS_ite] at hs ⊢
+    simp only [Bool.and_eq_true] at hs
     rw [walk1, outEvs_pre] at he
-    obtain ⟨es', h', rfl⟩ := Option.map_eq_some_iff.mp he
-    refine ⟨goodEvs_append (goodEvs_single fun _ _ _ h _ => by cases h) (hb es' h'), fun es'' h => ?_⟩
-    have : es'' = [.inK c] ++ es' := by
-      rw [walk1] at h
-      have := congrArg outEvs h
-      rw [outEvs_pre, h'] at this
-      simpa [outEvs] using this.symm
-    subst this
-    rw [← List.append_assoc]
-    exact hNc.append es'
+    obtain ⟨es1, h1, rfl⟩ := Option.map_eq_some_iff.mp he
+    have hb : GoodEvs isRead params (pre ++ [.inK c]) es1 ∧ ∀ es',
+        (if σ c = 0 then walk σ z else walk σ n) = .fall es' →
+        NInv (nameAll N (c :: snCommon (N.insert c ()) [(snL isRead (N.insert c ()) z).2,
+          (snL isRead (N.insert c ()) n).2])) params (pre ++ [.inK c] ++ es') := by
+      by_cases h0 : σ c = 0
+      · rw [ite_eq_left h0] at h1 ⊢
+        obtain ⟨hg, hf⟩ := walk_sn z hs.1 hNc h1
+        refine ⟨hg, fun es' hw => ?_⟩
+        have hN' := hf es' hw
+        exact NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 0) rfl)
+      · rw [ite_eq_right h0] at h1 ⊢
+        obtain ⟨hg, hf⟩ := walk_sn n hs.2 hNc h1
+        refine ⟨hg, fun es' hw => ?_⟩
+        have hN' := hf es' hw
+        exact NInv.nameAllN (NInv.append hNc es') fun v hv => hN' v (snCommon_sub hv (j := 1) rfl)
+    refine ⟨goodEvs_append (goodEvs_single fun _ _ _ h _ => by cases h) hb.1, fun es' h => ?_⟩
+    rw [walk1] at h
+    cases hw : (if σ c = 0 then walk σ z else walk σ n) with
+    | fall es2 =>
+      rw [hw] at h
+      simp only [Out.pre, Out.fall.injEq] at h
+      subst h
+      have := hb.2 es2 hw
+      simpa [List.append_assoc] using this
+    | ret _ _ => rw [hw] at h; simp [Out.pre] at h
+    | stuck => rw [hw] at h; simp [Out.pre] at h
   | .match_ x arms, N, pre, es, hs, hN, he => by
-    simp only [storesS] at hs
+    rw [snS_match] at hs ⊢
     rw [walk1] at he
-    refine ⟨walkArms_stores x arms 0 hs hN he, fun es' _ => ?_⟩
-    exact hN.append es'
+    obtain ⟨k, arm, hk, hwa, hg, hf⟩ := walkArms_sn x arms 0 hs hN he
+    refine ⟨hg, fun es' h => ?_⟩
+    rw [walk1, hwa] at h
+    have hN' := hf es' h
+    exact NInv.nameAllN (NInv.append hN es') fun v hv => hN' v (snCommon_sub hv (snA_get hk))
   | .call f args rets, N, pre, es, _, hN, he => by
     simp only [walk1, outEvs, Option.some.injEq] at he
     subst he
@@ -236,7 +306,11 @@ theorem walk1_stores : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, stores
     have h1 := hN.insert (c := c) (es := [.inK c]) ⟨.inK c, List.mem_singleton_self _, List.mem_singleton_self _⟩
     have h2 := h1.nameAll (vs := args) (es := [if σ c = 0 then .skip f args else .call f args []])
       fun v hv => ⟨_, List.mem_singleton_self _, by split_ifs <;> simpa [Ev.names, Ev.uses] using hv⟩
-    simpa [stepN] using h2
+    have hp : pre ++ [Ev.inK c, if σ c = 0 then Ev.skip f args else Ev.call f args []] =
+        pre ++ [.inK c] ++ [if σ c = 0 then Ev.skip f args else Ev.call f args []] := by simp
+    simp only [snS]
+    rw [hp]
+    simpa [nameAll] using h2
   | .dispatch x fs args rets, N, pre, es, _, hN, he => by
     rw [walk1] at he
     obtain ⟨f, hf⟩ := pick_evs fs 0 he
@@ -252,38 +326,62 @@ theorem walk1_stores : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, stores
     subst he
     exact ⟨goodEvs_nil pre, fun es' h => by simp [walk1] at h⟩
 
-theorem walk_stores : ∀ (ss : List Stmt) {N : VMap Unit} {pre es : List Ev}, storesL isRead N ss = true →
-    NInv N params pre → outEvs (walk σ ss) = some es → GoodEvs isRead params pre es
-  | [], N, pre, es, _, _, he => by
+theorem walk_sn : ∀ (ss : List Stmt) {N : VMap Unit} {pre es : List Ev}, (snL isRead N ss).1 = true →
+    NInv N params pre → outEvs (walk σ ss) = some es →
+    GoodEvs isRead params pre es ∧ ∀ es', walk σ ss = .fall es' →
+      NInv (nameAll N (snL isRead N ss).2) params (pre ++ es')
+  | [], N, pre, es, _, hN, he => by
     simp only [walk, outEvs, Option.some.injEq] at he
     subst he
-    exact goodEvs_nil pre
+    refine ⟨goodEvs_nil pre, fun es' h => ?_⟩
+    simp only [walk, Out.fall.injEq] at h
+    subst h
+    simpa [snL, nameAll] using hN
   | s :: ss, N, pre, es, hs, hN, he => by
-    simp only [storesL, Bool.and_eq_true] at hs
+    rw [snL_cons] at hs ⊢
+    simp only [Bool.and_eq_true] at hs
     rw [walk] at he
     cases h1 : walk1 σ s with
     | fall es1 =>
       rw [h1, Out.seq, outEvs_pre] at he
       obtain ⟨es2, h2, rfl⟩ := Option.map_eq_some_iff.mp he
-      have hs1 := walk1_stores s hs.1 hN (by rw [h1]; rfl)
-      exact goodEvs_append hs1.1 (walk_stores ss hs.2 (hs1.2 es1 h1) h2)
+      obtain ⟨hg1, hf1⟩ := walk1_sn s hs.1 hN (by rw [h1]; rfl)
+      obtain ⟨hg2, hf2⟩ := walk_sn ss hs.2 (hf1 es1 h1) h2
+      refine ⟨goodEvs_append hg1 hg2, fun es' h => ?_⟩
+      rw [walk, h1, Out.seq] at h
+      cases h3 : walk σ ss with
+      | fall es3 =>
+        rw [h3] at h
+        simp only [Out.pre, Out.fall.injEq] at h
+        subst h
+        rw [nameAll_app, ← List.append_assoc]
+        exact hf2 es3 h3
+      | ret _ _ => rw [h3] at h; simp [Out.pre] at h
+      | stuck => rw [h3] at h; simp [Out.pre] at h
     | ret es1 vs =>
       rw [h1, Out.seq] at he
-      exact (walk1_stores s hs.1 hN (by rw [h1]; exact he)).1
+      refine ⟨(walk1_sn s hs.1 hN (by rw [h1]; exact he)).1, fun es' h => ?_⟩
+      rw [walk, h1, Out.seq] at h
+      cases h
     | stuck =>
       rw [h1, Out.seq] at he
       simp [outEvs] at he
 
-theorem walkArms_stores (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {N : VMap Unit} {pre es : List Ev},
-    storesArms isRead N arms = true → NInv N params pre → outEvs (walkArms σ x j arms) = some es →
-    GoodEvs isRead params pre es
+theorem walkArms_sn (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {N : VMap Unit} {pre es : List Ev},
+    (snA isRead N arms).1 = true → NInv N params pre → outEvs (walkArms σ x j arms) = some es →
+    ∃ (k : ℕ) (arm : List Stmt), arms[k]? = some arm ∧ walkArms σ x j arms = walk σ arm ∧
+      GoodEvs isRead params pre es ∧ ∀ es', walk σ arm = .fall es' →
+        NInv (nameAll N (snL isRead N arm).2) params (pre ++ es')
   | [], _, N, pre, es, _, _, he => by simp [walkArms, outEvs] at he
   | a :: as, j, N, pre, es, hs, hN, he => by
-    simp only [storesArms, Bool.and_eq_true] at hs
-    rw [walkArms] at he
-    split_ifs at he
-    · exact walk_stores a hs.1 hN he
-    · exact walkArms_stores x as (j + 1) hs.2 hN he
+    rw [snA_cons] at hs
+    simp only [Bool.and_eq_true] at hs
+    rw [walkArms] at he ⊢
+    split_ifs at he ⊢ with hx
+    · obtain ⟨hg, hf⟩ := walk_sn a hs.1 hN he
+      exact ⟨0, a, rfl, rfl, hg, hf⟩
+    · obtain ⟨k, arm, hk, hwa, hg, hf⟩ := walkArms_sn x as (j + 1) hs.2 hN he
+      exact ⟨k + 1, arm, by simpa using hk, hwa, hg, hf⟩
 end
 
 /-- **The check is sound**: on a path the body returns along, every `load` not designated a read
@@ -297,7 +395,7 @@ theorem storesNamedB_sound {f : Fn} (h : storesNamedB isRead f = true) {es : Lis
     rcases (contains_nameAll f.params {} v).mp hv with hv | hv
     · exact Or.inl hv
     · simp [KMap.contains] at hv
-  simpa using walk_stores f.body h h0 (by rw [hw]; rfl) pre d p off rest he hr
+  simpa using (walk_sn f.body h h0 (by rw [hw]; rfl)).1 pre d p off rest he hr
 
 end Sound
 

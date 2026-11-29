@@ -1,0 +1,432 @@
+"""The Lean modules of `heapall.py`'s certificates (`heapall.py --emit [--check]`): every function's certificate
+checked as `CoreMode/HeapModed.lean`'s `CertOk` asks, and the guest's lookups by name.
+
+Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/Gen/<pack>/`:
+
+* `Sig.lean`: each function's own heap signature `CoreMode.HcSig.«f».sig`;
+* `DataC.lean`: each function's certificate `Fn.«f».hcert` and its view of its callees `Fn.«f».csigs`, each entry its
+  callee's own signature (`heapall.py`'s round 2: a caller's view is the callee's own signature);
+* `Ok<j>.lean`: `Fn.«f».localOk : HeapAll.LocalOk ..` (`CoreMode/HeapAll.lean`): `heapOkC` in one kernel evaluation, by
+  its windows (`GenW/<f>/`, `GenWL/<f>/` for a loop helper, `heapwin.py`), or, for a certificate split at a selector,
+  `heapOkC_split` with each arm in one evaluation or by its windows (`GenW/<f>/A<r>/`); its stores, hints, frame run
+  cells and callees listed, one evaluation each;
+* `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf (csigsOf n) n Fn.«f».core` (`n` its core name);
+* `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) n Fn.«f».core = true`.
+
+`Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf` (a trie keyed by the name's code modulo `namesMod`,
+`HeapAll.nameLook`), each function's `ent_eq`/`hc_eq`. `Gen/All.lean`: `CoreMode.certOk_all`, `famOk_all` over
+`coreProgram`, `main`'s signature facts and `moded_ref` (`EndExec.moded_of_ref` applied).
+"""
+import os, sys, re, glob, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, '..'))
+import genfiles  # noqa: E402
+import infer as I  # noqa: E402
+sys.modules.setdefault('infer', I)
+import callc  # noqa: E402
+import coreir  # noqa: E402
+
+GUEST = callc.GUEST
+GEN = os.path.join(GUEST, 'CoreMode', 'Gen')
+GENW = os.path.join(GUEST, 'CoreMode', 'GenW')
+GENWL = os.path.join(GUEST, 'CoreMode', 'GenWL')
+head = genfiles.header('core-mode/heapall.py --emit')
+NS = 'LeanVM.Guest.CoreMode.Gen'
+DK = '(by decide +kernel)'
+# the estimated kernel work (thousands of heartbeats, `heapwin.fn_cost`) of the one-piece heap checks one `Ok` module
+# holds at most, and its functions at most
+OK_COST, OK_FNS = 200000, 40
+# the functions of one chunk of `certOk_all`'s and `famOk_all`'s lists
+CHUNK = 100
+
+DATA_HEADER = """public import LeanVM.Guest.CoreMode.Defs
+public import LeanVM.Guest.CoreMode.WitOf
+public meta import LeanVM.Guest.DataLit
+"""
+SIG_HEADER = """public import LeanVM.Guest.CoreMode.Defs
+
+set_option maxRecDepth 100000
+set_option linter.all false
+
+namespace LeanVM.Guest.CoreMode.HcSig
+
+@[expose] public section
+
+"""
+
+
+def sig_ref(k):
+    """A function's own heap signature (`Gen/<pack>/Sig.lean`)."""
+    return f'CoreMode.HcSig.«{k}».sig'
+
+
+def core_name(k):
+    """The name `Fn.«k».core.name` holds."""
+    import heapwin
+    return heapwin.core_name(k)
+
+
+def sig_file(pack, ks, R):
+    """`Gen/<pack>/Sig.lean`: the own heap signatures of the pack's functions `ks`, each with its auxiliary
+    declarations."""
+    EM = callc._em()
+    out = [head(f'{NS}.«{pack}».Sig', "The own heap signatures of the pack's functions (`«f».sig`).") + SIG_HEADER]
+    for k in sorted(ks):
+        ax = EM.Aux()
+        t = EM.lsig(R[k]['cert'].sig, ax)
+        out += [d.replace('def ', f'def «{k}».', 1) for d in ax.defs] + [f'def «{k}».sig : CoreMode.HSig := {t}\n']
+    out.append('\nend\nend LeanVM.Guest.CoreMode.HcSig\n')
+    return ''.join(out)
+
+
+def ldata(k, r, own):
+    """A function's certificate (its signature its own, `Sig.lean`'s) and its view of its callees, each entry its
+    callee's own signature, as Lean: `(text, callees)`."""
+    EM = callc._em()
+    aux, body = EM.lcert(r['cert'], data=True)
+    aux = [d for d in aux if not d.startswith('def sig_')]
+    assert body.startswith('  sig := ')
+    body = f'  sig := {sig_ref(k)}' + body[body.index('\n  reads := '):]
+    used = {k}
+    cs = []
+    for f, h in sorted(r['cs'].items()):
+        c = I.callee(f)
+        if c not in own or callc.lcsigK(h) != own[c]:
+            raise SystemExit(f'heapall --emit: {k}\'s view of {f} is not its own signature')
+        used.add(c)
+        cs.append(f'("{f}", {sig_ref(c)})')
+    cst = ',\n    '.join(cs)
+    sep = ' ' if len(cst) < 60 and '\n' not in cst else '\n  '
+    return (''.join(f'{d}\n' for d in aux) + f'def hcert : CoreMode.HCert where\n{body}\n'
+            f'def csigs : List (String × CoreMode.HSig) :={sep}[{cst}]\n'), used
+
+
+def data_lit(t):
+    """The list literals of a data module built as terms (`data%`, `Guest/DataLit.lean`)."""
+    return re.sub(r'(:=\n  |\n  [a-z][A-Za-z0-9]* := )\[', r'\1data% [', t)
+
+
+def sig_of(k, r):
+    """The callees' signatures as the check reads them, its own included (`HeapAll.sigL_cons_eq`)."""
+    import heapwin
+    sigs = {I.callee(f): h for f, h in r['cs'].items()}
+    sigs[k] = r['cert'].sig
+    return lambda g: sigs.get(I.callee(g), heapwin.C.EMPTY)
+
+
+def costs(R):
+    """Each function's estimated one-piece heap check (`heapwin.fn_cost`): `{k: cost}`, a split certificate's
+    `{k: [arm costs]}`."""
+    import heapwin
+    out = {}
+    for k in sorted(R):
+        H, sigOf = R[k]['cert'], sig_of(k, R[k])
+        if getattr(H, 'arms', None):
+            out[k] = []
+            for r in range(len(H.arms)):
+                with I.at_arm(k, (H.sel, r)):
+                    out[k].append(heapwin.fn_cost(k, callc.arm_cert(H, r), sigOf))
+        else:
+            out[k] = heapwin.fn_cost(k, H, sigOf)
+    return out
+
+
+def arm_def(k, r, sel, po, base, ns):
+    """An arm's namespace for its windows: `core` the function at the arm (`CoreMode.selF`), `hcert` its certificate
+    (`HCert.arm`)."""
+    return (head(base + '.Def', f'Arm {r} of `{k}`\'s heap check: the function at the arm, its certificate.') +
+            'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapC\n'
+            f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
+            f'public import {NS}.«{po[k][0]}».DataC\n\n'
+            f'namespace {ns}\n\n@[expose] public section\n\n'
+            f'/-- The function at arm {r} of its selector. -/\nnoncomputable def core : Core.Fn := '
+            f'CoreMode.selF {sel} {r} Fn.«{k}».core\n\n'
+            f'/-- Arm {r}\'s certificate. -/\ndef hcert : CoreMode.HCert := Fn.«{k}».hcert.arm Fn.«{k}».arm{r}\n\n'
+            f'end\n\nend {ns}\n')
+
+
+def windows(R, po, cost):
+    """The heap checks estimated past `heapwin.BUDGET`, in windows (`heapwin.one`): `GenW/<f>/` (`GenW/<f>/A<r>/` an
+    arm's, `GenWL/<f>/` a loop helper's), its `Ok.lean` stating `Fn.«f».heap_okW` (`Fn.«f».Arm<r>.heap_okW`) at the
+    signatures as `CFun.sigOf` reads them. `(files, {k: module} | {k: {r: module}})`."""
+    import heapwin
+    files, mods = {}, {}
+    for k in sorted(R):
+        H, sigOf = R[k]['cert'], sig_of(k, R[k])
+        pre = sig_ref(k)[:-len('sig')] + 'sig_pre'
+        data = f'{NS}.«{po[k][0]}».DataC'
+        if getattr(H, 'arms', None):
+            for r in range(len(H.arms)):
+                if cost[k][r] <= heapwin.BUDGET:
+                    continue
+                with I.at_arm(k, (H.sel, r)):
+                    base = 'LeanVM.Guest.CoreMode.GenW.«%s».A%d' % (k, r)
+                    ns = 'LeanVM.Guest.Fn.«%s».Arm%d' % (k, r)
+                    gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
+                               lpre='a%d_' % r, one=True, pre=pre, data=[data, base + '.Def'], names=sorted(R[k]['cs']))
+                    d = os.path.join(GENW, k, 'A%d' % r)
+                    arm = {os.path.join(d, 'Def.lean'): arm_def(k, r, H.sel, po, base, ns)}
+                    arm.update((os.path.join(d, name + '.lean'), text)
+                               for name, text in heapwin.one(k, callc.arm_cert(H, r), sigOf, po, gen))
+                    first = 'CxD0' if os.path.join(d, 'CxD0.lean') in arm else 'Cx'
+                    files.update(genfiles.merge(arm, {os.path.join(d, first + '.lean'): (
+                        f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
+                    mods.setdefault(k, {})[r] = base + '.Ok'
+            continue
+        if cost[k] <= heapwin.BUDGET:
+            continue
+        loop = k in I.IS_LOOP
+        root = 'LeanVM.Guest.CoreMode.' + ('GenWL' if loop else 'GenW')
+        gen = dict(root=root, sub='HeapWL' if loop else 'HeapWG', final='heap_okW', pre=pre, data=[data],
+                   names=sorted(R[k]['cs']))
+        for name, text in heapwin.one(k, H, sigOf, po, gen):
+            files[os.path.join(GENWL if loop else GENW, k, name + '.lean')] = text
+        mods[k] = f'{root}.«{k}».Ok'
+    return files, mods
+
+
+def heap_proof(k, H, wins):
+    """`Fn.«k».heap_ok`'s proof: one kernel evaluation, its windows', or a split's shared checks and each arm's."""
+    if getattr(H, 'arms', None):
+        arms = 'CoreMode.selArmsOk_nil'
+        for r in reversed(range(len(H.arms))):
+            prf = f'Fn.«{k}».Arm{r}.heap_okW' if r in wins.get(k, {}) else DK
+            arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
+        return f'HeapAll.heap_of_sigW (CoreMode.heapOkC_split {DK}\n    {arms})'
+    if k in wins:
+        return f'HeapAll.heap_of_sigW Fn.«{k}».heap_okW'
+    return 'by decide +kernel'
+
+
+def ok_text(k):
+    """`Fn.«k».localOk` and its parts."""
+    f = f'Fn.«{k}»'
+    return (f'theorem {f}.heap_ok : CoreMode.heapOkC {f}.pows (HeapModed.sigL (({f}.core.name, {f}.hcert.sig) :: '
+            f'{f}.csigs)) {f}.core {f}.hcert = true :=\n  {{prf}}\n'
+            f'theorem {f}.called_ok : HeapModed.calledInB (({f}.core.name, {f}.hcert.sig) :: {f}.csigs) {f}.core.body = '
+            f'true := by decide +kernel\n'
+            f'theorem {f}.stores_ok : Compiler.storesNamedB (fun d p off ↦ ({f}.hcert.readWit d p off).isSome) {f}.core = '
+            f'true := by decide +kernel\n'
+            f'theorem {f}.hints_ok : HeapModed.hintsLenB {f}.core = true := by decide +kernel\n'
+            f'theorem {f}.fasIn_ok : HeapModed.fasInRunB {f}.hcert {f}.core = true := by decide +kernel\n'
+            f'theorem {f}.localOk : HeapAll.LocalOk {f}.pows {f}.hcert {f}.csigs {f}.core :=\n'
+            f'  ⟨{f}.heap_ok, {f}.called_ok, Exec.PowTree.ok_of_okW {f}.pows_ok, {f}.stores_ok, {f}.hints_ok, '
+            f'{f}.fasIn_ok, rfl⟩\n\n')
+
+
+def groups(ks, cost):
+    """The pack's functions `ks` in `Ok` modules: at most `OK_FNS` each, their one-piece checks at most `OK_COST`."""
+    out, cur, c = [], [], 0
+    for k in ks:
+        x = sum(cost[k]) if isinstance(cost[k], list) else cost[k]
+        if cur and (len(cur) >= OK_FNS or c + x > OK_COST):
+            out.append(cur)
+            cur, c = [], 0
+        cur.append(k)
+        c += x
+    return out + ([cur] if cur else [])
+
+
+def trie(ents):
+    """A `Trie` literal of `{key: text}` (`Exec.Trie`: key `0` at the root, `2m+1` at key `m` of the left child,
+    `2m+2` at key `m` of the right one)."""
+    root = {}
+    for n, t in ents.items():
+        node = root
+        while n:
+            node = node.setdefault('l' if n % 2 else 'r', {})
+            n = n // 2 if n % 2 else n // 2 - 1
+        assert 'v' not in node
+        node['v'] = t
+
+    def lit(node):
+        if not node:
+            return '.nil'
+        v = f'(some {node["v"]})' if 'v' in node else 'none'
+        return f'(.node {v} {lit(node.get("l"))} {lit(node.get("r"))})'
+    return lit(root)
+
+
+def names_mod():
+    """`namesMod` (`CoreNamesMod.lean`)."""
+    t = open(os.path.join(GUEST, 'CoreNamesMod.lean'), encoding='utf-8').read()
+    return int(re.search(r'def namesMod : Nat := (\d+)', t).group(1))
+
+
+def enc(s):
+    """`encS`: the name's UTF-8 bytes as digits in base `2^9`, each shifted by one."""
+    n = 0
+    for b in reversed(s.encode()):
+        n = (b + 1) + 512 * n
+    return n
+
+
+def core_order():
+    """The core functions in `Data.coreFunctions`' order, by key."""
+    t = open(os.path.join(GUEST, 'Data', 'Core.lean'), encoding='utf-8').read()
+    body = t[t.index('noncomputable def coreFunctions'):].split('\n\n', 1)[0]
+    return re.findall(r'Fn\.«([^»]+)»\.core', body)
+
+
+def emit(R, check):
+    po = coreir.pack_of()
+    import compiled
+    home = compiled.fn_pows()[1]
+    order = core_order()
+    if sorted(order) != sorted(R):
+        raise SystemExit('heapall --emit: the certificates are not the core functions\'s (missing: %s)' %
+                         sorted(set(order) - set(R))[:8])
+    names = {k: core_name(k) for k in R}
+    m = names_mod()
+    keys = {k: enc(n) % m for k, n in names.items()}
+    assert len(set(keys.values())) == len(keys)
+    own = {k: callc.self_sig(r) for k, r in R.items()}
+    packs = collections.defaultdict(list)
+    for k in sorted(R):
+        packs[po[k][0]].append(k)
+    files = {}
+    cost = costs(R)
+    wfiles, wins = windows(R, po, cost)
+    files.update(wfiles)
+    for pack, ks in sorted(packs.items()):
+        files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
+        out, used = [], set()
+        for k in ks:
+            t, u = ldata(k, R[k], own)
+            used |= u
+            out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{t}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
+        imps = ''.join(f'public import {NS}.«{q}».Sig\n' for q in sorted({po[c][0] for c in used}))
+        files[os.path.join(GEN, pack, 'DataC.lean')] = data_lit(
+            head(f'{NS}.«{pack}».DataC', f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, their views of '
+                 f'their callees\' heap signatures.') + DATA_HEADER + imps +
+            '\nset_option maxRecDepth 100000\nset_option linter.all false\n' + ''.join(out))
+        oks = []
+        for j, g in enumerate(groups(ks, cost)):
+            mod = f'{NS}.«{pack}».Ok{j}'
+            oks.append(mod)
+            wm = sorted({x for k in g for x in ([wins[k]] if isinstance(wins.get(k), str) else
+                                                 list(wins.get(k, {}).values()))})
+            imps = (f'public import LeanVM.Guest.CoreMode.HeapAll\npublic import {NS}.«{pack}».DataC\n' +
+                    ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in g})) +
+                    ''.join(f'public import LeanVM.Guest.CoreMode.Pows.«{q}»\n' for q in sorted({home[k] for k in g})) +
+                    ''.join(f'public import {w}\n' for w in wm))
+            body = ''.join(ok_text(k).replace('{prf}', heap_proof(k, R[k]['cert'], wins)) for k in g)
+            files[os.path.join(GEN, pack, f'Ok{j}.lean')] = (
+                head(mod, f'The own checks of `{g[0]}` and {len(g) - 1} more (`HeapAll.LocalOk`).') + imps +
+                '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
+                'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + body + 'end\n\nend LeanVM.Guest\n')
+        cert = []
+        for k in ks:
+            f = f'Fn.«{k}»'
+            ag = 'HeapAll.agree_nil'
+            for c in reversed(sorted(R[k]['cs'])):
+                ag = f'(HeapAll.agree_cons (congrArg HCert.sig Fn.«{I.callee(c)}».hc_eq)\n    {ag})'
+            cert.append(f'theorem {f}.certOk : HeapModed.CertOk (powsOf "{names[k]}") hcertOf (csigsOf "{names[k]}") '
+                        f'"{names[k]}" {f}.core :=\n  HeapAll.certOk_of_local {f}.hc_eq (congrArg HeapAll.HcEnt.pows '
+                        f'{f}.ent_eq)\n    (congrArg HeapAll.HcEnt.csigs {f}.ent_eq) rfl {f}.localOk\n    {ag}\n\n')
+        files[os.path.join(GEN, pack, 'Cert.lean')] = (
+            head(f'{NS}.«{pack}».Cert', f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more checked '
+                 '(`HeapModed.CertOk`).') + f'public import {NS}.Hc\n' + ''.join(f'public import {o}\n' for o in oks) +
+            '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
+            'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
+        fam = ''.join(f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf "{names[k]}") "{names[k]}" Fn.«{k}».core = '
+                      'true := by decide +kernel\n' for k in ks)
+        files[os.path.join(GEN, pack, 'Fam.lean')] = (
+            head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
+            f'public import {NS}.Hc\npublic import LeanVM.Guest.EndExecCoreNode\n' +
+            ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in ks})) +
+            '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
+            'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + fam + '\nend\n\nend LeanVM.Guest\n')
+    ent = trie({keys[k]: f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs⟩' for k in R})
+    eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt "{names[k]}" = ⟨Fn.«{k}».hcert, Fn.«{k}».pows, '
+                  f'Fn.«{k}».csigs⟩ :=\n  HeapAll.nameLook_eq (n := {keys[k]}) {DK} rfl\n'
+                  f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf "{names[k]}" = Fn.«{k}».hcert := '
+                  f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n' for k in sorted(R))
+    files[os.path.join(GEN, 'Hc.lean')] = (
+        head(f'{NS}.Hc', 'Every function\'s heap certificate, powers of `g` and view of its callees, by name.') +
+        'public import LeanVM.Guest.CoreMode.HeapAll\npublic import LeanVM.Guest.CoreNames\n'
+        'public import LeanVM.Guest.CoreMode.Gen.FnData\n' +
+        ''.join(f'public import {NS}.«{p}».DataC\n' for p in sorted(packs)) +
+        ''.join(f'public import LeanVM.Guest.CoreMode.Pows.«{p}»\n' for p in sorted(set(home[k] for k in R))) +
+        '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
+        'open LeanVM.Guest.Exec (Trie PowTree)\n\n@[expose] public section\n\n'
+        '/-- Every function\'s entry, keyed by its name\'s code modulo `namesMod`. -/\n'
+        f'noncomputable def hcEntT : Trie HeapAll.HcEnt :=\n  {ent}\n\n'
+        '/-- A function\'s entry. -/\nnoncomputable def hcEnt (f : String) : HeapAll.HcEnt := '
+        'HeapAll.nameLook namesMod hcEntT default f\n\n'
+        '/-- **A function\'s heap certificate.** -/\nnoncomputable def hcertOf (f : String) : HCert := (hcEnt f).hcert\n\n'
+        '/-- A function\'s powers of `g`. -/\nnoncomputable def powsOf (f : String) : PowTree := (hcEnt f).pows\n\n'
+        '/-- A function\'s view of its callees\' signatures, its own first. -/\n'
+        'noncomputable def csigsOf (f : String) : List (String × HSig) := (f, (hcertOf f).sig) :: (hcEnt f).csigs\n\n'
+        '/-- A function\'s frame cells holding parameters whose exponent bounds below `2^62` every call site carries '
+        '(`FnReg.expCarry`, `EndExec.xcB`). -/\n'
+        'noncomputable def xcOf (f : String) : List ℕ :=\n'
+        '  (FnReg.expCarry.filter fun c ↦ c.1 == f && Nat.ble c.2.2.2 (2 ^ 62)).map fun c ↦ 2 + c.2.1\n\n'
+        'end\n\nend LeanVM.Guest.CoreMode\n\nnamespace LeanVM.Guest\n\n@[expose] public section\n\n' + eqs +
+        '\nend\n\nend LeanVM.Guest\n')
+    files[os.path.join(GEN, 'All.lean')] = all_file(order, names, sorted(packs))
+    have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')) +
+            glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GEN, '*', 'Ok*.lean')) +
+            glob.glob(os.path.join(GEN, '*', 'Cert.lean')) + glob.glob(os.path.join(GEN, '*', 'Fam.lean')) +
+            glob.glob(os.path.join(GEN, 'Hc.lean')) + glob.glob(os.path.join(GEN, 'All.lean')) +
+            glob.glob(os.path.join(GENW, '**', '*.lean'), recursive=True) +
+            glob.glob(os.path.join(GENWL, '**', '*.lean'), recursive=True))
+    stale = genfiles.sync(files, have, check)
+    print('heapall: %d functions, %d windowed, %d files, %d lines' % (
+        len(R), len(wins), len(files), sum(t.count('\n') for t in files.values())) +
+          ((', stale: %d' % len(stale)) if check else ''))
+    genfiles.fail_if_stale(stale, check)
+
+
+def all_file(order, names, packs):
+    """`Gen/All.lean`: `certOk_all`, `famOk_all`, `main`'s signature facts, `moded_ref`."""
+    chunks = [order[i:i + CHUNK] for i in range(0, len(order), CHUNK)]
+    out = [head(f'{NS}.All', 'Every function\'s heap certificate and family checks (`certOk_all`, `famOk_all`); the '
+                'guest\'s tree moded (`moded_ref`).') +
+           ''.join(f'public import {NS}.«{p}».Cert\npublic import {NS}.«{p}».Fam\n' for p in packs) +
+           'public import LeanVM.Guest.Data.Core\n'
+           '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
+           '@[expose] public section\n\n']
+    for i, ch in enumerate(chunks):
+        out.append(f'/-- Functions {i * CHUNK} to {i * CHUNK + len(ch) - 1} of the core program. -/\n'
+                   f'noncomputable def coreChunk{i} : List Core.Fn :=\n  [' +
+                   ',\n    '.join(f'Fn.«{k}».core' for k in ch) + ']\n\n')
+    out.append('theorem coreProgram_chunks : coreProgram = ' +
+               ' ++ '.join(f'coreChunk{i}' for i in range(len(chunks))) + ' := rfl\n\n')
+    for what, stmt, thm in (('cert', 'HeapModed.CertOk (powsOf fn.name) hcertOf (csigsOf fn.name) fn.name fn', 'certOk'),
+                            ('fam', 'EndExec.famB hcertOf (xcOf fn.name) fn.name fn = true', 'famOk')):
+        for i, ch in enumerate(chunks):
+            t = 'HeapAll.all_nil'
+            for k in reversed(ch):
+                t = f'(HeapAll.all_cons Fn.«{k}».{thm}\n    {t})'
+            out.append(f'theorem {what}Chunk{i} : ∀ fn ∈ coreChunk{i}, {stmt} :=\n  {t}\n\n')
+        t = f'{what}Chunk{len(chunks) - 1}'
+        for i in reversed(range(len(chunks) - 1)):
+            t = f'HeapAll.all_append {what}Chunk{i} ({t})'
+        out.append(f'theorem {what}Mem : ∀ fn ∈ coreProgram, {stmt} := by\n  rw [coreProgram_chunks]\n  exact {t}\n\n')
+    out.append(
+        '/-- **Every function\'s heap certificate checks** at its view of its callees, their own signatures. -/\n'
+        'theorem certOk_all : ∀ f fn, coreProgram.find? f = some fn →\n'
+        '    HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn :=\n'
+        '  HeapAll.found_of_all (Q := fun f fn ↦ HeapModed.CertOk (powsOf f) hcertOf (csigsOf f) f fn) certMem\n\n'
+        '/-- **Every function\'s family checks** (`EndExec.famB`). -/\n'
+        'theorem famOk_all : ∀ f fn, coreProgram.find? f = some fn → EndExec.famB hcertOf (xcOf f) f fn = true :=\n'
+        '  HeapAll.found_of_all (Q := fun f fn ↦ EndExec.famB hcertOf (xcOf f) f fn = true) famMem\n\n'
+        'theorem main_gw : (hcertOf "main").sig.gw = [] := by decide +kernel\n'
+        '/-- `main` needs the public words `g^0`, `g^1` only (`EndExec.root_of_pub`). -/\n'
+        'theorem main_pre : ∀ c ∈ (hcertOf "main").sig.pre, c.bases = [] ∧ c.off < 2 := by decide +kernel\n'
+        'theorem main_preR : (hcertOf "main").sig.preR = [] := by decide +kernel\n'
+        'theorem main_preP : (hcertOf "main").sig.preP = [] := by decide +kernel\n'
+        'theorem main_prePR : (hcertOf "main").sig.prePR = [] := by decide +kernel\n\n'
+        '/-- **The honest tree is moded** (`EndExec.moded_of_ref` at the guest\'s certificates). -/\n'
+        'theorem moded_ref {r : EndExec.Ref} (hr : r.Ok) : r.T.Moded coreProgram :=\n'
+        '  EndExec.moded_of_ref hr certOk_all famOk_all main_gw main_pre main_preR main_preP main_prePR\n\n'
+        'end\n\nend LeanVM.Guest.CoreMode\n\n'
+        '/-- info: \'LeanVM.Guest.CoreMode.certOk_all\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
+        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.certOk_all\n\n'
+        '/-- info: \'LeanVM.Guest.CoreMode.famOk_all\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
+        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.famOk_all\n\n'
+        '/-- info: \'LeanVM.Guest.CoreMode.moded_ref\' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n'
+        '#guard_msgs in\n#print axioms LeanVM.Guest.CoreMode.moded_ref\n')
+    return ''.join(out)

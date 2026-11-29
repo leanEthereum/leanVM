@@ -9,7 +9,10 @@ fixed. Then every function with calls is inferred again with each callee's own s
 (`hcsig`), the same features tried. A leaf whose contract promises guarantees no path writes (a frame cell past a
 frame run, which the core semantics does not write) keeps the others (`prune`).
 
-`results()` returns `({key: dict(cert, cs, own, hcs, ...)}, {key: reason})` for every function of the guest."""
+`results()` returns `({key: dict(cert, cs, own, hcs, ...)}, {key: reason})` for every function of the guest; `--emit`
+writes their Lean modules (`heapemit.py`), `--check` with it writes nothing and fails when a file differs.
+
+usage (from formal/lean_vm): python3 -I scripts/core-mode/heapall.py --why | --emit [--check]"""
 import os, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -407,3 +410,9 @@ if __name__ == '__main__' and '--why' in sys.argv:
     for k, e in sorted(why.items()):
         print(' ', k, e[:200])
     print(collections.Counter(e.split(':')[0] for e in why.values()))
+elif __name__ == '__main__' and '--emit' in sys.argv:
+    R, why = results()
+    if why:
+        raise SystemExit('heapall: no certificate for %s' % ', '.join(sorted(why)))
+    import heapemit
+    heapemit.emit(R, '--check' in sys.argv)
