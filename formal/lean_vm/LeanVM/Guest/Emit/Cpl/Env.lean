@@ -137,6 +137,13 @@ theorem addN_append (q : Q) (nm : ℕ) (a b : List V) : CplK.addN q nm (a ++ b) 
   | nil => rfl
   | cons v a ih => exact ih _
 
+theorem named_of_pre {params : List V} {pre mid es : List Ev} {vs : List V} {x : V}
+    (h : x ∈ params ++ pre.flatMap Ev.uses) (hes : es = pre ++ mid) : x ∈ namedOf params es vs := by
+  simp only [namedOf, hes, List.flatMap_append, List.mem_append] at h ⊢
+  rcases h with h | h
+  · exact Or.inl (Or.inl h)
+  · exact Or.inl (Or.inr (Or.inl h))
+
 theorem selN_mem {params : List V} {pre : List Ev} {nm : ℕ} (h : NmOk params pre nm) {x : V} (hx : selN nm x = true) :
     x = V.n x.idx ∧ x ∈ params ++ pre.flatMap Ev.uses := by
   simp only [selN, Bool.and_eq_true] at hx
