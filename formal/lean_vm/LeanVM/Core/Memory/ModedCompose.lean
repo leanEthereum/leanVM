@@ -31,7 +31,9 @@ named before has the other factor nonzero, a callee's `Pre` is available at its 
 phantom that its `Post` be within its `Pre` (it runs nothing).
 
 `Tree.moded_of_nodeOk`: a tree every node of which is `NodeOk`, its root's `Pre` within `main`'s
-header, is moded. By induction over the tree along `Tree.steps`' weave (`weave_ok`): whatever is
+header, is moded. Specifications carry a context `C` per node (`HeapSpec.kid`: callee `i`'s from its
+caller's), for facts that depend on the position in the tree (a callee's ghost words, its
+caller's), and `Tree.AllAt` asks `NodeOk` of every node at its context. By induction over the tree along `Tree.steps`' weave (`weave_ok`): whatever is
 available before an event is written by the steps before it, the load's cell of a read because
 the read is moded.
 -/
@@ -46,9 +48,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 
 /-- **A heap specification**: for each subtree, the addresses it needs written before its first
 step, and the addresses written by its last. -/
-structure HeapSpec where
-  Pre : Tree → K → Prop
+structure HeapSpec (C : Type) where
+  Pre : C → Tree → K → Prop
   Post : Tree → K → Prop
+  /-- The context of callee `i` of a node in a context. -/
+  kid : C → Tree → ℕ → C
 
 /-- Named by the parameters or by the events `pre` (`Step.Named` of a step after `pre`). -/
 def NamedBy (params : List V) (pre : List Ev) (v : V) : Prop := v ∈ params ∨ ∃ e ∈ pre, v ∈ e.names
@@ -63,45 +67,50 @@ def Ev.heapW (σ : Val) : Ev → K → Prop
 /-- **Available before the events `pre`** of the instance `t` (parameters `params`, valuation `σ`,
 callees `kids`): its `Pre`, an event's write, a frame run's cell whose value is named, the `Post`
 of the callee of a frame set up (the callee of the frame `i` set up is `kids[i]`). -/
-def Avail (S : HeapSpec) (t : Tree) (params : List V) (σ : Val) (kids : List Tree) (pre : List Ev)
+def Avail {C : Type} (S : HeapSpec C) (pre0 : K → Prop) (params : List V) (σ : Val) (kids : List Tree) (pre : List Ev)
     (x : K) : Prop :=
-  S.Pre t x ∨ (∃ e ∈ pre, e.heapW σ x) ∨
+  pre0 x ∨ (∃ e ∈ pre, e.heapW σ x) ∨
     (∃ p run i v, Ev.atom (.frameAddr p run) ∈ pre ∧ run[i]? = some v ∧ NamedBy params pre v ∧
       x = cellAt σ p i) ∨
     ∃ pre1 e c pre2 t', pre = pre1 ++ e :: pre2 ∧ e.call? = some c ∧
       kids[(calls pre1).length]? = some t' ∧ S.Post t' x
 
 /-- **An instance's heap facts** along its path `es`. -/
-structure InstOk (S : HeapSpec) (t : Tree) (params : List V) (σ : Val) (kids : List Tree)
+structure InstOk {C : Type} (S : HeapSpec C) (pre0 post0 : K → Prop) (kidPre : ℕ → Tree → K → Prop) (params : List V) (σ : Val) (kids : List Tree)
     (es : List Ev) : Prop where
   load : ∀ pre d p off rest, es = pre ++ .atom (.load d p off) :: rest → ¬ NamedBy params pre d →
-    Avail S t params σ kids pre (cellAt σ p off)
+    Avail S pre0 params σ kids pre (cellAt σ p off)
   bits : ∀ pre p off len nbits floor dst rest,
     es = pre ++ .atom (.hint (.log2Ceil (.heap p off len) nbits floor dst)) :: rest →
-    ∀ i < nbits, Avail S t params σ kids pre (cellAt σ p (off + i))
+    ∀ i < nbits, Avail S pre0 params σ kids pre (cellAt σ p (off + i))
   mulL : ∀ pre d a b rest, es = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy params pre a → σ b ≠ 0
   mulR : ∀ pre d a b rest, es = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy params pre b → σ a ≠ 0
   call : ∀ pre e c rest t', es = pre ++ e :: rest → e.call? = some c → kids[(calls pre).length]? = some t' →
-    ∀ x, S.Pre t' x → Avail S t params σ kids pre x
-  post : ∀ x, S.Post t x → Avail S t params σ kids es x
+    ∀ x, kidPre (calls pre).length t' x → Avail S pre0 params σ kids pre x
+  post : ∀ x, post0 x → Avail S pre0 params σ kids es x
 
-/-- **A node's heap facts**: its function found and its path's `InstOk`; a phantom runs nothing,
-so its `Post` is within its `Pre`. -/
-def NodeOk (P : Core.Program) (S : HeapSpec) : Tree → Prop
-  | .node f σ bufs kids => ∃ fn, P.find? f = some fn ∧
-      InstOk S (.node f σ bufs kids) fn.params σ kids (pathEvs σ fn.body)
-  | .phantom f σ => ∀ x, S.Post (.phantom f σ) x → S.Pre (.phantom f σ) x
+/-- **A node's heap facts** in the context `c`: its function found and its path's `InstOk`, its
+own `Pre` and its callees' at their contexts; a phantom runs nothing, so its `Post` is within its
+`Pre`. -/
+def NodeOk (P : Core.Program) {C : Type} (S : HeapSpec C) : C → Tree → Prop
+  | c, .node f σ bufs kids => ∃ fn, P.find? f = some fn ∧
+      InstOk S (S.Pre c (.node f σ bufs kids)) (S.Post (.node f σ bufs kids)) (fun i t' => S.Pre (S.kid c (.node f σ bufs kids) i) t')
+        fn.params σ kids (pathEvs σ fn.body)
+  | c, .phantom f σ => ∀ x, S.Post (.phantom f σ) x → S.Pre c (.phantom f σ) x
 
 mutual
-/-- Every node of a tree satisfies `p`. -/
-def Tree.AllNodes (p : Tree → Prop) : Tree → Prop
-  | .node f σ bufs kids => p (.node f σ bufs kids) ∧ Tree.AllKids p kids
-  | .phantom f σ => p (.phantom f σ)
+/-- Every node of a tree satisfies `p` at its context: the root at `c`, callee `i` of a node at
+`kid c node i`. -/
+def Tree.AllAt {C : Type} (kid : C → Tree → ℕ → C) (p : C → Tree → Prop) : C → Tree → Prop
+  | c, .node f σ bufs kids => p c (.node f σ bufs kids) ∧
+      Tree.AllKidsAt kid p (kid c (.node f σ bufs kids)) 0 kids
+  | c, .phantom f σ => p c (.phantom f σ)
 
-/-- Every node of each tree satisfies `p`. -/
-def Tree.AllKids (p : Tree → Prop) : List Tree → Prop
-  | [] => True
-  | k :: ks => Tree.AllNodes p k ∧ Tree.AllKids p ks
+/-- Every node of the trees `ts`, tree `j` at the context `k (i + j)`. -/
+def Tree.AllKidsAt {C : Type} (kid : C → Tree → ℕ → C) (p : C → Tree → Prop) :
+    (ℕ → C) → ℕ → List Tree → Prop
+  | _, _, [] => True
+  | k, i, t :: ts => Tree.AllAt kid p (k i) t ∧ Tree.AllKidsAt kid p k (i + 1) ts
 end
 
 /-! ## Steps moded after a prefix -/
@@ -172,19 +181,20 @@ theorem split_snoc {pre pre1 pre2 : List Ev} {e e' : Ev} (h : pre ++ [e] = pre1 
     exact Or.inr ⟨L, (List.append_inj' h' rfl).1⟩
 
 /-- What a subtree gives, from its `Pre` written: its steps moded, its `Post` written. -/
-def ComposeClaim (P : Core.Program) (S : HeapSpec) (t : Tree) : Prop :=
-  ∀ (id : List ℕ) (A : List Step), (∀ x, S.Pre t x → Written A x) →
+def ComposeClaim (P : Core.Program) {C : Type} (S : HeapSpec C) (c : C) (t : Tree) : Prop :=
+  ∀ (id : List ℕ) (A : List Step), (∀ x, S.Pre c t x → Written A x) →
     ModedFrom A (t.steps P id) ∧ ∀ x, S.Post t x → Written (A ++ t.steps P id) x
 
 section Weave
 
-variable {P : Core.Program} {S : HeapSpec} {t : Tree} {params : List V} {σ : Val} {kids : List Tree}
+variable {P : Core.Program} {C : Type} {S : HeapSpec C} {pre0 post0 : K → Prop}
+  {kidPre : ℕ → Tree → K → Prop} {params : List V} {σ : Val} {kids : List Tree}
   {es : List Ev} {id : List ℕ}
 
 /-- The step of an event after `pre` is moded after `B0`, where whatever is available is written. -/
-theorem step_moded (hI : InstOk S t params σ kids es) {pre rest : List Ev} {e : Ev}
+theorem step_moded (hI : InstOk S pre0 post0 kidPre params σ kids es) {pre rest : List Ev} {e : Ev}
     (hes : es = pre ++ e :: rest) {B0 : List Step}
-    (hB0 : ∀ x, Avail S t params σ kids pre x → Written B0 x) :
+    (hB0 : ∀ x, Avail S pre0 params σ kids pre x → Written B0 x) :
     Step.Moded B0 ⟨id, σ, params, pre, e⟩ where
   load d p off he hn := hB0 _ (hI.load pre d p off rest (by rw [hes, ← he]) hn)
   bits p off len nbits floor dst he i hi :=
@@ -193,14 +203,14 @@ theorem step_moded (hI : InstOk S t params σ kids es) {pre rest : List Ev} {e :
   mulR d a b he hn := hI.mulR pre d a b rest (by rw [hes, ← he]) hn
 
 /-- **What is available after one more event is written**, by the steps so far and the event's. -/
-theorem avail_step (hI : InstOk S t params σ kids es) {pre rest : List Ev} {e : Ev}
+theorem avail_step (hI : InstOk S pre0 post0 kidPre params σ kids es) {pre rest : List Ev} {e : Ev}
     (hes : es = pre ++ e :: rest) {B0 B1 : List Step}
-    (hB0 : ∀ x, Avail S t params σ kids pre x → Written B0 x) (hsub : ∀ s ∈ B0, s ∈ B1)
+    (hB0 : ∀ x, Avail S pre0 params σ kids pre x → Written B0 x) (hsub : ∀ s ∈ B0, s ∈ B1)
     (hs0 : (⟨id, σ, params, pre, e⟩ : Step) ∈ B1)
     (hown : ∀ pre1 e' pre2, pre = pre1 ++ e' :: pre2 → (⟨id, σ, params, pre1, e'⟩ : Step) ∈ B0)
     (hkid : ∀ c t', e.call? = some c → kids[(calls pre).length]? = some t' → ∀ x, S.Post t' x → Written B1 x) :
-    ∀ x, Avail S t params σ kids (pre ++ [e]) x → Written B1 x := by
-  have hold : ∀ x, Avail S t params σ kids pre x → Written B1 x := fun x h => written_mono (hB0 x h) hsub
+    ∀ x, Avail S pre0 params σ kids (pre ++ [e]) x → Written B1 x := by
+  have hold : ∀ x, Avail S pre0 params σ kids pre x → Written B1 x := fun x h => written_mono (hB0 x h) hsub
   -- every event of `pre ++ [e]` has its step in `B1`
   have hstep : ∀ e' ∈ pre ++ [e], ∃ s ∈ B1, s.id = id ∧ s.params = params ∧ s.σ = σ ∧ s.ev = e' := by
     intro e' he'
@@ -265,12 +275,14 @@ theorem own_snoc {B : List Step} {pre : List Ev} {e : Ev}
 
 /-- **One instance's steps along the weave**: from what is available written, its steps (and its
 callees') are moded, and what is available after its last event is written. -/
-theorem weave_ok (hI : InstOk S t params σ kids es) (hK : ∀ t' ∈ kids, ComposeClaim P S t') :
+theorem weave_ok (hI : InstOk S pre0 post0 kidPre params σ kids es)
+    (hK : ∀ j t', kids[j]? = some t' → ∀ (id : List ℕ) (A : List Step), (∀ x, kidPre j t' x → Written A x) →
+      ModedFrom A (t'.steps P id) ∧ ∀ x, S.Post t' x → Written (A ++ t'.steps P id) x) :
     ∀ (rs pre : List Ev) (c : ℕ) (B : List Step), es = pre ++ rs → c = (calls pre).length →
-      (∀ x, Avail S t params σ kids pre x → Written B x) →
+      (∀ x, Avail S pre0 params σ kids pre x → Written B x) →
       (∀ pre1 e pre2, pre = pre1 ++ e :: pre2 → (⟨id, σ, params, pre1, e⟩ : Step) ∈ B) →
       ModedFrom B (weave id σ params rs pre (Tree.stepsKids P id c (kids.drop c))) ∧
-      ∀ x, Avail S t params σ kids es x →
+      ∀ x, Avail S pre0 params σ kids es x →
         Written (B ++ weave id σ params rs pre (Tree.stepsKids P id c (kids.drop c))) x
   | [], pre, c, B, hes, _, hB, _ => by
     rw [List.append_nil] at hes
@@ -316,10 +328,9 @@ theorem weave_ok (hI : InstOk S t params σ kids es) (hK : ∀ t' ∈ kids, Comp
           have h0 := congrArg (·[0]?) hd
           simp only [List.getElem?_drop, Nat.add_zero, List.getElem?_cons_zero] at h0
           rw [← hc]; exact h0
-        have hmem : t' ∈ kids := List.mem_of_mem_drop (by rw [hd]; exact List.mem_cons_self)
         simp only [Tree.stepsKids, List.headD_cons, List.tail_cons]
         set Lk := t'.steps P (id ++ [c])
-        obtain ⟨hk1, hk2⟩ := hK t' hmem (id ++ [c]) B
+        obtain ⟨hk1, hk2⟩ := hK _ t' hkc (id ++ [c]) B
           (fun x hx => hB x (hI.call pre e cl rs t' hes hcall hkc x hx))
         have hsubk : ∀ s ∈ B, s ∈ B ++ Lk := fun s hs => List.mem_append_left _ hs
         have hsub : ∀ s ∈ B, s ∈ B ++ Lk ++ [⟨id, σ, params, pre, e⟩] :=
@@ -340,15 +351,16 @@ end Weave
 /-! ## The tree -/
 
 mutual
-theorem composeClaim_of {P : Core.Program} {S : HeapSpec} :
-    ∀ t : Tree, t.AllNodes (NodeOk P S) → ComposeClaim P S t
-  | .node f σ bufs kids, h => by
-    simp only [Tree.AllNodes, NodeOk] at h
+theorem composeClaim_of {P : Core.Program} {C : Type} {S : HeapSpec C} :
+    ∀ (c : C) (t : Tree), t.AllAt S.kid (NodeOk P S) c → ComposeClaim P S c t
+  | c, .node f σ bufs kids, h => by
+    simp only [Tree.AllAt, NodeOk] at h
     obtain ⟨⟨fn, hf, hI⟩, hk⟩ := h
     intro id A hA
-    have hK := composeClaim_kids kids hk
+    have hK := composeClaim_kids (S.kid c (.node f σ bufs kids)) kids 0 hk
     simp only [Tree.steps, hf]
-    have := weave_ok (id := id) (P := P) hI hK (pathEvs σ fn.body) [] 0 A (by simp) rfl
+    have := weave_ok (id := id) (P := P) hI (fun j t' hj => by have := hK j t' hj; rw [Nat.zero_add] at this; exact this)
+      (pathEvs σ fn.body) [] 0 A (by simp) rfl
       (fun x hx => by
         rcases hx with hx | ⟨_, h, _⟩ | ⟨_, _, _, _, h, _⟩ | ⟨pre1, _, _, _, _, h, _⟩
         · exact hA x hx
@@ -358,28 +370,35 @@ theorem composeClaim_of {P : Core.Program} {S : HeapSpec} :
       (fun pre1 _ _ h => by simp at h)
     simp only [List.drop_zero] at this
     exact ⟨this.1, fun x hx => this.2 x (hI.post x hx)⟩
-  | .phantom f σ, h => by
-    simp only [Tree.AllNodes, NodeOk] at h
+  | c, .phantom f σ, h => by
+    simp only [Tree.AllAt, NodeOk] at h
     intro id A hA
     simp only [Tree.steps, List.append_nil]
     exact ⟨modedFrom_nil A, fun x hx => hA x (h x hx)⟩
 
-theorem composeClaim_kids {P : Core.Program} {S : HeapSpec} :
-    ∀ ks : List Tree, Tree.AllKids (NodeOk P S) ks → ∀ t ∈ ks, ComposeClaim P S t
-  | [], _, _, h => absurd h List.not_mem_nil
-  | k :: ks, h, t, ht => by
-    simp only [Tree.AllKids] at h
-    rcases List.mem_cons.mp ht with h' | ht
-    · rw [h']; exact composeClaim_of k h.1
-    · exact composeClaim_kids ks h.2 t ht
+theorem composeClaim_kids {P : Core.Program} {C : Type} {S : HeapSpec C} (k : ℕ → C) :
+    ∀ (ks : List Tree) (i : ℕ), Tree.AllKidsAt S.kid (NodeOk P S) k i ks →
+      ∀ j t, ks[j]? = some t → ComposeClaim P S (k (i + j)) t
+  | [], _, _, _, _, h => by simp at h
+  | t' :: ks, i, h, j, t, ht => by
+    simp only [Tree.AllKidsAt] at h
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at ht
+      rw [← ht]
+      exact composeClaim_of (k i) t' h.1
+    | succ j =>
+      simp only [List.getElem?_cons_succ] at ht
+      have := composeClaim_kids k ks (i + 1) h.2 j t ht
+      rwa [show i + 1 + j = i + (j + 1) by omega] at this
 end
 
-/-- **A tree every node of which has its heap facts is moded**, its root given nothing but
-`main`'s header. -/
-theorem Tree.moded_of_nodeOk {P : Core.Program} {S : HeapSpec} {T : Tree}
-    (hT : T.AllNodes (NodeOk P S)) (hroot : ∀ x, S.Pre T x → Written [] x) : T.Moded P := by
+/-- **A tree every node of which has its heap facts is moded**, its root (at the context `c0`)
+given nothing but `main`'s header. -/
+theorem Tree.moded_of_nodeOk {P : Core.Program} {C : Type} {S : HeapSpec C} {c0 : C} {T : Tree}
+    (hT : T.AllAt S.kid (NodeOk P S) c0) (hroot : ∀ x, S.Pre c0 T x → Written [] x) : T.Moded P := by
   intro i s hs
-  have h := (composeClaim_of T hT [] [] hroot).1
+  have h := (composeClaim_of c0 T hT [] [] hroot).1
   unfold ModedFrom at h
   simpa using h i s hs
 

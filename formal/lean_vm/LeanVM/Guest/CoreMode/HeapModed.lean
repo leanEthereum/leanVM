@@ -23,12 +23,13 @@ callee's signature), with no frame run cell guaranteed (`fas = []`) and no word 
 hints' destinations within their counts (`hintsLenB`): `CertOk`.
 
 The heap specification of the certificates (`certSpec`): a node needs its signature's
-preconditions at its parameters' words and its ghost words `gw t`; it guarantees its signature's
+preconditions at its parameters' words and its ghost words (threaded from the root: a callee's are
+its caller's monomials for them, `kidG`); it guarantees its signature's
 guarantees at its parameters' and returned words.
 
 `moded_of_certs`: a valid tree whose every node has its certificate's facts (`NodeFacts`: its
 residuals and its own parameter words at the valuation with its ghost words, its termination facts,
-each call's ghost words its callee's, each back-solved product's other factor nonzero), its root
+each back-solved product's other factor nonzero), its root
 needing nothing but `main`'s header, is moded. Per node, `heapOkC_soundW` (its callees' returned
 words from their own soundness, bottom-up) gives every read written before it among the
 preconditions, the path's writes and the callees' guarantees: the node's `InstOk`.
@@ -38,7 +39,7 @@ namespace LeanVM.Guest.HeapModed
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.CoreMode
 open LeanVM.Guest.Exec (PowTree)
-open LeanVM.Guest.Bridge (stmtsOf walk_atomS evsC)
+open LeanVM.Guest.Bridge (stmtsOf walk_atomS walk_callS evsC)
 
 @[expose] public section
 
@@ -97,18 +98,48 @@ theorem heapDest_of {h : Hint} (hl : hintLenOk h = true) {p : V} {off len : ℕ}
   cases h <;> simp only [hintHeap] at hh <;> (try split at hh) <;>
     simp_all [Memory.Hint.heapDest, hintLenOk]
 
-/-- The program's heap signatures: each function's own. -/
-def sigG (hc : String → HCert) (f : String) : HSig := (hc f).sig
+/-- **The frame run cells a certificate guarantees are within their runs**: each `(kp, i)` of
+`HCert.fas` has `i` below the length of every `frameAddr (V.n kp) run` of the body. -/
+def fasInRunB (H : HCert) (fn : Fn) : Bool :=
+  H.fas.all fun q ↦ (stmtsOf fn.body).all fun s ↦ match s with
+    | .atom (.frameAddr p run) => !(decide (p = V.n q.1)) || Nat.blt q.2 run.length
+    | _ => true
 
-/-- **A function's certificate checks**: `heapOkC` at the program's signatures, its powers' table,
-no frame run cell guaranteed, no word at a cell, its stores of named values, its heap hints within
-their counts. -/
-structure CertOk (pows : PowTree) (hc : String → HCert) (f : String) (fn : Fn) : Prop where
-  heap : heapOkC pows (sigG hc) fn (hc f) = true
+/-- A value a hint or an atom defines in its frame is a value it names. -/
+theorem atomDst_names {a : Atom} {v : V} (h : v ∈ atomDst a) : v ∈ atomNames a := by
+  have hd : ∀ d : Dest, v ∈ destStack d → v ∈ destUses d := fun d hd ↦ by
+    cases d <;> simp_all [destStack, destUses]
+  cases a
+  case hint hh =>
+    cases hh
+    case witness s d => exact hd d h
+    case bits x a n d => exact List.mem_cons_of_mem _ (hd d h)
+    case bitsExp x n d => exact List.mem_cons_of_mem _ (hd d h)
+    case digitsExp x a b c e sc d => exact List.mem_cons_of_mem _ (List.mem_append_right _ (hd d h))
+    case windowsExp x a b c d => exact List.mem_cons_of_mem _ (hd d h)
+    all_goals simp [atomDst] at h
+  all_goals simp_all [atomDst, atomNames, atomUses]
+
+/-- **A caller's view of its callees' signatures**, by name (`CFun.sigOf`'s shape): the first entry
+of `cs` for `g`, or none. -/
+def sigL (cs : List (String × HSig)) (g : String) : HSig := (cs.find? (·.1 == g)).elim .empty (·.2)
+
+/-- `g` is the callee of a call, a conditional call or a dispatch of the body, nested ones included. -/
+def CalledIn (g : String) (body : List Stmt) : Prop := ∃ t ∈ stmtsOf body, ∃ a r, Bridge.CallS g a r t
+
+/-- **A function's certificate checks**: `heapOkC` at its view of its callees' signatures `cs`, which
+are their own (and its own its own), its powers' table,
+its frame run cells within their runs, no word at a cell, its stores of named values, its heap hints
+within their counts. -/
+structure CertOk (pows : PowTree) (hc : String → HCert) (cs : List (String × HSig)) (f : String) (fn : Fn) :
+    Prop where
+  heap : heapOkC pows (sigL cs) fn (hc f) = true
+  self : sigL cs f = (hc f).sig
+  agree : ∀ g, CalledIn g fn.body → sigL cs g = (hc g).sig
   powsOk : pows.Ok
   stores : Compiler.storesNamedB (fun d p off ↦ ((hc f).readWit d p off).isSome) fn = true
   hints : hintsLenB fn = true
-  fas : (hc f).fas = []
+  fasIn : fasInRunB (hc f) fn = true
   ders : (hc f).ders = []
 
 theorem noGhost_of {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
@@ -125,38 +156,46 @@ theorem find_name {P : Core.Program} {f : String} {fn : Fn} (h : P.find? f = som
 
 /-! ## The specification -/
 
-/-- **The certificates' heap specification**, at the ghost words `gw`: a node needs its
-preconditions at its parameters' and ghost words, and guarantees its guarantees at its parameters'
-and returned words. -/
-def certSpec (P : Core.Program) (rd : Reader) (hc : String → HCert) (gw : Tree → List E) : HeapSpec where
-  Pre t x := match t with
-    | .node f σ _ _ => ∃ fn, P.find? f = some fn ∧ PreSet rd (hc f).sig (fn.params.map σ ++ gw t) x
+/-- **The ghost words of callee `i`** of a node with ghost words `g`: the caller's monomials for the
+callee of its `i`-th frame set up (`gargsW`), at its valuation with its ghost words. -/
+noncomputable def kidG (P : Core.Program) (hc : String → HCert) : List E → Tree → ℕ → List E
+  | g, .node f σ _ _, i => match P.find? f with
+    | some fn => match (calls (pathEvs σ fn.body))[i]? with
+      | some c => gargsW (hc f) (withGhosts σ g) c.f c.args
+      | none => []
+    | none => []
+  | _, .phantom .., _ => []
+
+/-- **The certificates' heap specification**, a node's context its ghost words (the root's none,
+a callee's its caller's `gargsW`, `kidG`): a node needs its preconditions at its parameters' and
+ghost words, and guarantees its guarantees at its parameters' and returned words. -/
+noncomputable def certSpec (P : Core.Program) (rd : Reader) (hc : String → HCert) : HeapSpec (List E) where
+  Pre g t x := match t with
+    | .node f σ _ _ => ∃ fn, P.find? f = some fn ∧ PreSet rd (hc f).sig (fn.params.map σ ++ g) x
     | .phantom .. => False
   Post t x := match t with
     | .node f σ _ _ => ∃ fn es vs, P.find? f = some fn ∧ walk σ fn.body = .ret es vs ∧
         PostSet rd (hc f).sig ((fn.params ++ vs).map σ) x
     | .phantom .. => False
+  kid := kidG P hc
 
-/-- **A node's certificate facts** (function `fn`, ghost words `gw t`): its residuals and its own
-parameter words at the valuation with its ghost words, its termination facts, each entered call's
-ghost words its callee's, each back-solved product's other factor nonzero. -/
-structure InstFacts (rd : Reader) (hc : String → HCert) (gw : Tree → List E) (t : Tree) (f : String) (σ : Val)
-    (kids : List Tree) (fn : Fn) : Prop where
-  len : (gw t).length = (hc f).sig.ghosts
-  res : ResF (hc f) (withGhosts σ (gw t))
-  gwOk : GwOk (hc f).sig rd (withGhosts σ (gw t))
+/-- **A node's certificate facts** (function `fn`, ghost words `g`): its residuals and its own
+parameter words at the valuation with its ghost words, its termination facts, each back-solved
+product's other factor nonzero. -/
+structure InstFacts (rd : Reader) (hc : String → HCert) (g : List E) (f : String) (σ : Val) (fn : Fn) : Prop where
+  len : g.length = (hc f).sig.ghosts
+  res : ResF (hc f) (withGhosts σ g)
+  gwOk : GwOk (hc f).sig rd (withGhosts σ g)
   entry : EntryF (hc f) (fn.params.map σ)
-  link : ∀ pre g args rets rest t', pathEvs σ fn.body = pre ++ .call g args rets :: rest →
-    kids[(calls pre).length]? = some t' → gargsW (hc f) (withGhosts σ (gw t)) g args = gw t'
   mulL : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre a →
     σ b ≠ 0
   mulR : ∀ pre d a b rest, pathEvs σ fn.body = pre ++ .atom (.mul d a b) :: rest → ¬ NamedBy fn.params pre b →
     σ a ≠ 0
 
-/-- A node's certificate facts, at its function. -/
-def NodeFacts (P : Core.Program) (rd : Reader) (hc : String → HCert) (gw : Tree → List E) : Tree → Prop
-  | .node f σ bufs kids => ∀ fn, P.find? f = some fn → InstFacts rd hc gw (.node f σ bufs kids) f σ kids fn
-  | .phantom .. => True
+/-- A node's certificate facts at its ghost words, at its function. -/
+def NodeFacts (P : Core.Program) (rd : Reader) (hc : String → HCert) : List E → Tree → Prop
+  | g, .node f σ _ _ => ∀ fn, P.find? f = some fn → InstFacts rd hc g f σ fn
+  | _, .phantom .. => True
 
 /-- A node's returned words' facts at its signature. -/
 def RetOk (P : Core.Program) (rd : Reader) (hc : String → HCert) : Tree → Prop
@@ -175,10 +214,9 @@ theorem preSet_sub {rd : Reader} {W : K → Prop} {G : HSig} {ws : List E}
   · exact h1.2 r hr x hx
   · exact h2 x hx
 
-theorem postSet_sub {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
-    {es : List Ev} {vs : List V} (h : PostOkW sigOf H rd σ ws0 es vs) :
-    ∀ x, PostSet rd H.sig (ws0 ++ vs.map σ) x → WrittenC sigOf H rd σ ws0 es x := by
-  obtain ⟨h1, h2, h3, -⟩ := h
+theorem postSet_sub {rd : Reader} {W : K → Prop} {G : HSig} {ws : List E}
+    (h1 : SigOk W G.post G.postR ws) (h2 : PtrOk W rd G.postP G.postPR ws) (h3 : ∀ x, QSet rd G.postQ ws x → W x) :
+    ∀ x, PostSet rd G ws x → W x := by
   simp only [SigOk, CRun.F, RunF, PtrOk] at h1 h2
   rintro x ((⟨c, hc, rfl⟩ | ⟨r, hr, hx⟩) | hx | hx)
   · exact h1.1 c hc
@@ -218,22 +256,28 @@ theorem calls_at {pre rest : List Ev} {e : Ev} {c : Call} (h : e.call? = some c)
 section Node
 
 variable {P : Core.Program} {rd : Reader} {hc : String → HCert} {pows : String → PowTree}
-  {gw : Tree → List E}
+  {csigs : String → List (String × HSig)}
 
 /-- **A node's heap facts from its certificate**, its callees' returned words given. -/
-theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f fn)
+theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (csigs f) f fn)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} {fn : Fn} (hf : P.find? f = some fn)
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hI : InstFacts rd hc gw (.node f σ bufs kids) f σ kids fn)
+    {g : List E} (hI : InstFacts rd hc g f σ fn)
     (hkid : ∀ {i : ℕ} {c : Call}, (calls es)[i]? = some c → ∃ k, kids[i]? = some k ∧ k.name = c.f ∧
       (c.taken = true → k.Valid P rd (c.args.map σ) (c.rets.map σ) ∧ RetOk P rd hc k) ∧
       (c.taken = false → ∃ f σ', k = .phantom f σ')) :
-    InstOk (certSpec P rd hc gw) (.node f σ bufs kids) fn.params σ kids es ∧
+    InstOk (certSpec P rd hc) ((certSpec P rd hc).Pre g (.node f σ bufs kids))
+        ((certSpec P rd hc).Post (.node f σ bufs kids))
+        (fun i t' ↦ (certSpec P rd hc).Pre (kidG P hc g (.node f σ bufs kids) i) t') fn.params σ kids es ∧
       RetOk P rd hc (.node f σ bufs kids) := by
-  set t : Tree := .node f σ bufs kids with ht
-  set S := certSpec P rd hc gw
+  set S := certSpec P rd hc
+  set A := S.Pre g (.node f σ bufs kids)
   have hC := hcert f fn hf
-  set σ' := withGhosts σ (gw t) with hσ'
+  set sg := sigL (csigs f) with hsg
+  have hag : ∀ gn a r, Ev.call gn a r ∈ es → sg gn = (hc gn).sig := fun gn a r h ↦ by
+    obtain ⟨t, ht, hcs⟩ := walk_callS (σ := σ) fn.body (by rw [hw]; exact h)
+    exact hC.agree gn ⟨t, ht, a, r, hcs⟩
+  set σ' := withGhosts σ g with hσ'
   have hng := noGhost_of hC.heap
   simp only [noGhost, List.all_eq_true, Nat.blt_eq, List.mem_append] at hng
   have hDG : DB < GB := by decide
@@ -257,7 +301,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
   have hh' : ∀ e ∈ es, e.Holds rd σ' := fun e he ↦ (evHolds_congr (hev e he)).mpr (hh e he)
   have hpar : fn.params.map σ' = fn.params.map σ := List.map_congr_left hP
   have hvs : vs.map σ' = vs.map σ := List.map_congr_left fun v hv ↦ hU v (hin3 v hv)
-  have hself : sigG hc fn.name = (hc f).sig := by rw [find_name hf]; rfl
+  have hself : sg fn.name = (hc f).sig := by rw [find_name hf]; exact hC.self
   -- the kid of an entered call is a node of the callee, valid at the call's words
   have hcallKid : ∀ pre g args rets rest, es = pre ++ .call g args rets :: rest →
       ∃ σk bk kk fnk esk vsk, kids[(calls pre).length]? = some (.node g σk bk kk) ∧
@@ -273,7 +317,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
       subst hkn
       obtain ⟨fnk, hfk, hpk, esk, vsk, hwk, hvk, -, -⟩ := hkv
       exact ⟨σk, bk, kk, fnk, esk, vsk, hk, hfk, hpk, hwk, hvk, hkr⟩
-  have hM : ∀ e ∈ es, EvM (sigG hc) rd σ' e := by
+  have hM : ∀ e ∈ es, EvM (sg) rd σ' e := by
     intro e he
     cases e with
     | call g args rets =>
@@ -284,17 +328,15 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
         List.map_congr_left fun v hv ↦ hevu _ he v (by simp [Ev.uses, hv])
       have hr : rets.map σ' = rets.map σ :=
         List.map_congr_left fun v hv ↦ hevu _ he v (by simp [Ev.uses, hv])
-      simp only [EvM, sigG, List.map_append, ha, hr, ← hpk, ← hvk]
+      simp only [EvM, hag g args rets he, List.map_append, ha, hr, ← hpk, ← hvk]
       simp only [List.map_append] at h2 h3
       exact ⟨h1, h2, h3⟩
     | _ => trivial
-  obtain ⟨hreads, -, hretm, hretv, hreteq⟩ := heapOkC_sound hC.powsOk hC.heap hself hw' hh' hM
+  obtain ⟨hreads, hpost, hretm, hretv, hreteq⟩ := heapOkC_sound hC.powsOk hC.heap hself hw' hh' hM
     (by rw [hpar]; exact hI.entry) hI.res (derOk_nil hC.ders rd σ') hI.gwOk
-  have hpost := heapOkC_soundW hC.powsOk hC.heap hself hw' hh' hM (by rw [hpar]; exact hI.entry) hI.res
-    (derOk_nil hC.ders rd σ') hI.gwOk hC.fas
   -- what the certificate's written cells are in the specification
   have hconv : ∀ pre x, (∃ rest, es = pre ++ rest) →
-      WrittenC (sigG hc) (hc f) rd σ' (fn.params.map σ') pre x → Avail S t fn.params σ kids pre x := by
+      WrittenC (sg) (hc f) rd σ' (fn.params.map σ') pre x → Avail S A fn.params σ kids pre x := by
     rintro pre x ⟨rest, hes⟩ (hx | ⟨e, he, hx⟩)
     · rw [ownG_withGhosts hI.len, hpar] at hx
       exact Or.inl ⟨fn, hf, hx⟩
@@ -329,12 +371,12 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
           List.map_congr_left fun v hv ↦ hevu _ hees v (by simp [Ev.uses, hv])
         have hr : rets.map σ' = rets.map σ :=
           List.map_congr_left fun v hv ↦ hevu _ hees v (by simp [Ev.uses, hv])
-        simp only [sigG, List.map_append, ha, hr] at hx
+        simp only [hag g args rets hees, List.map_append, ha, hr] at hx
         simpa only [List.map_append, hpk, hvk] using hx
       | inK _ => simp [EvW] at hx
       | skip _ _ => simp [EvW] at hx
   have hreads' : ∀ pre e rest, es = pre ++ e :: rest →
-      ReqOk (sigG hc) (hc f) rd σ' (WrittenC (sigG hc) (hc f) rd σ' (fn.params.map σ') pre) e :=
+      ReqOk (sg) (hc f) rd σ' (WrittenC (sg) (hc f) rd σ' (fn.params.map σ') pre) e :=
     fun pre e rest he ↦ hreads pre e rest he
   have hpe : pathEvs σ fn.body = es := by simp [pathEvs, hw]
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
@@ -370,8 +412,8 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
     · obtain ⟨f', σ'', rfl⟩ := hkf htk
       exact hx.elim
     · cases e with
-      | call g args rets =>
-        obtain ⟨σk, bk, kk, fnk, esk, vsk, hk2, hfk, hpk, -, -, -⟩ := hcallKid pre g args rets rest hes
+      | call gn args rets =>
+        obtain ⟨σk, bk, kk, fnk, esk, vsk, hk2, hfk, hpk, -, -, -⟩ := hcallKid pre gn args rets rest hes
         rw [hk'] at hk2
         cases hk2
         obtain ⟨fnk', hfk', hx⟩ := hx
@@ -379,12 +421,16 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
         cases hfk'
         have hr := hreads' pre _ rest hes
         simp only [ReqOk, CallReq] at hr
-        have hdd : DerDef (hc f) rd σ' g args := fun k _ c hc ↦ by simp [hC.ders] at hc
+        have hdd : DerDef (hc f) rd σ' gn args := fun k _ c hc ↦ by simp [hC.ders] at hc
         obtain ⟨-, h1, h2⟩ := hr.2 hdd
-        have hees : Ev.call g args rets ∈ es := by rw [hes]; simp
+        have hees : Ev.call gn args rets ∈ es := by rw [hes]; simp
         have ha : args.map σ' = args.map σ :=
           List.map_congr_left fun v hv ↦ hevu _ hees v (by simp [Ev.uses, hv])
-        rw [ha, hI.link pre g args rets rest _ (by rw [hpe]; exact hes) hk', ← hpk] at h1 h2
+        have hkg : kidG P hc g (.node f σ bufs kids) (calls pre).length = gargsW (hc f) σ' gn args := by
+          rw [hσ']
+          simp only [kidG, hf, hpe, hes,
+            calls_at (show (Ev.call gn args rets).call? = some ⟨gn, args, rets, true⟩ from rfl)]
+        rw [ha, ← hkg, ← hpk, hag gn args rets hees] at h1 h2
         exact hconv pre x ⟨_, hes⟩ (preSet_sub h1 h2 x hx)
       | skip g args => simp [Ev.call?] at hc'; subst hc'; simp at htk
       | atom _ => simp [Ev.call?] at hc'
@@ -395,8 +441,17 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f 
     cases hf'
     rw [hw] at hw''
     cases hw''
-    have := postSet_sub hpost x (by rw [hpar, hvs, ← List.map_append]; exact hx)
-    exact hconv es x ⟨[], by simp⟩ this
+    obtain ⟨h1, h2, h3, -⟩ := hpost
+    rcases postSet_sub h1 h2 h3 x (by rw [hpar, hvs, ← List.map_append]; exact hx) with hx | hx
+    · exact hconv es x ⟨[], by simp⟩ hx
+    rcases hx with ⟨p, run, i, v, hfa, hv, ⟨a, ha, hd⟩, rfl⟩ | ⟨kp, i, run, hq, hfa, -, hle, -⟩
+    · refine Or.inr (Or.inr (Or.inl ⟨p, run, i, v, hfa, hv, Or.inr ⟨_, ha, atomDst_names hd⟩, ?_⟩))
+      rw [CoreMode.cellAt, Memory.cellAt, hevu _ hfa p (by simp [Ev.uses, atomUses])]
+    · have hst := walk_atomS (σ := σ) fn.body (by rw [hw]; exact hfa)
+      have h1 := List.all_eq_true.mp hC.fasIn _ hq
+      have h2 := List.all_eq_true.mp h1 _ hst
+      simp only [decide_true, Bool.not_true, Bool.false_or, Nat.blt_eq] at h2
+      omega
   · -- returned words
     intro fn' es' vs' hf' hw''
     rw [hf] at hf'
@@ -414,79 +469,82 @@ end Node
 section Tree
 
 variable {P : Core.Program} {rd : Reader} {hc : String → HCert} {pows : String → PowTree}
-  {gw : Tree → List E}
+  {csigs : String → List (String × HSig)}
 
 mutual
-theorem tree_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f fn) :
-    ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets → t.AllNodes (NodeFacts P rd hc gw) →
-      t.AllNodes (NodeOk P (certSpec P rd hc gw)) ∧ RetOk P rd hc t
-  | .node f σ bufs kids, args, rets, hv, hT => by
+theorem tree_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (csigs f) f fn) :
+    ∀ (g : List E) (t : Tree) {args rets : List E}, t.Valid P rd args rets →
+      t.AllAt (kidG P hc) (NodeFacts P rd hc) g →
+      t.AllAt (certSpec P rd hc).kid (NodeOk P (certSpec P rd hc)) g ∧ RetOk P rd hc t
+  | g, .node f σ bufs kids, args, rets, hv, hT => by
     obtain ⟨fn, hf, -, es, vs, hw, -, hh, hkv⟩ := hv
-    simp only [Tree.AllNodes, NodeFacts] at hT
+    simp only [Tree.AllAt, NodeFacts] at hT
     obtain ⟨hI, hks⟩ := hT
-    obtain ⟨hko, hkid⟩ := kids_ok hcert (calls es) kids hkv hks
-    obtain ⟨hio, hr⟩ := node_ok hcert hf hw hh (hI fn hf) hkid
+    obtain ⟨hko, hkid⟩ := kids_ok hcert (kidG P hc g (.node f σ bufs kids)) (calls es) kids 0 hkv hks
+    obtain ⟨hio, hr⟩ := node_ok hcert hf hw hh (hI fn hf) fun hc' ↦ by simpa using hkid hc'
     refine ⟨?_, hr⟩
-    simp only [Tree.AllNodes, NodeOk]
+    simp only [Tree.AllAt, NodeOk]
     refine ⟨⟨fn, hf, ?_⟩, hko⟩
     have hpe : pathEvs σ fn.body = es := by simp [pathEvs, hw]
     rw [hpe]
     exact hio
-  | .phantom f σ, _, _, hv, _ => by simp [Tree.Valid] at hv
+  | _, .phantom f σ, _, _, hv, _ => by simp [Tree.Valid] at hv
 
-theorem kids_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f fn) {σ : Val} :
-    ∀ (cs : List Call) (ks : List Tree), Tree.KidsValid P rd σ cs ks → Tree.AllKids (NodeFacts P rd hc gw) ks →
-      Tree.AllKids (NodeOk P (certSpec P rd hc gw)) ks ∧
-      ∀ {i : ℕ} {c : Call}, cs[i]? = some c → ∃ k, ks[i]? = some k ∧ k.name = c.f ∧
-        (c.taken = true → k.Valid P rd (c.args.map σ) (c.rets.map σ) ∧ RetOk P rd hc k) ∧
-        (c.taken = false → ∃ f σ', k = .phantom f σ')
-  | [], [], _, _ => ⟨by simp [Tree.AllKids], fun hc ↦ by simp at hc⟩
-  | [], _ :: _, h, _ => by simp [Tree.KidsValid] at h
-  | _ :: _, [], h, _ => by simp [Tree.KidsValid] at h
-  | c :: cs, k :: ks, h, hT => by
+theorem kids_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (csigs f) f fn) {σ : Val} (k : ℕ → List E) :
+    ∀ (cs : List Call) (ks : List Tree) (i : ℕ), Tree.KidsValid P rd σ cs ks →
+      Tree.AllKidsAt (kidG P hc) (NodeFacts P rd hc) k i ks →
+      Tree.AllKidsAt (certSpec P rd hc).kid (NodeOk P (certSpec P rd hc)) k i ks ∧
+      ∀ {j : ℕ} {c : Call}, cs[j]? = some c → ∃ kt, ks[j]? = some kt ∧ kt.name = c.f ∧
+        (c.taken = true → kt.Valid P rd (c.args.map σ) (c.rets.map σ) ∧ RetOk P rd hc kt) ∧
+        (c.taken = false → ∃ f σ', kt = .phantom f σ')
+  | [], [], _, _, _ => ⟨by simp [Tree.AllKidsAt], fun hc ↦ by simp at hc⟩
+  | [], _ :: _, _, h, _ => by simp [Tree.KidsValid] at h
+  | _ :: _, [], _, h, _ => by simp [Tree.KidsValid] at h
+  | c :: cs, kt :: ks, i, h, hT => by
     simp only [Tree.KidsValid] at h
     obtain ⟨hn, hv, hr⟩ := h
-    simp only [Tree.AllKids] at hT
+    simp only [Tree.AllKidsAt] at hT
     obtain ⟨hk1, hk2⟩ := hT
-    obtain ⟨hrest, hget⟩ := kids_ok hcert cs ks hr hk2
-    have hkc : k.AllNodes (NodeOk P (certSpec P rd hc gw)) ∧
-        (c.taken = true → k.Valid P rd (c.args.map σ) (c.rets.map σ) ∧ RetOk P rd hc k) ∧
-        (c.taken = false → ∃ f σ', k = .phantom f σ') := by
+    obtain ⟨hrest, hget⟩ := kids_ok hcert k cs ks (i + 1) hr hk2
+    have hkc : kt.AllAt (certSpec P rd hc).kid (NodeOk P (certSpec P rd hc)) (k i) ∧
+        (c.taken = true → kt.Valid P rd (c.args.map σ) (c.rets.map σ) ∧ RetOk P rd hc kt) ∧
+        (c.taken = false → ∃ f σ', kt = .phantom f σ') := by
       cases ht : c.taken
       · rw [ht] at hv
         simp only [Bool.false_eq_true, ↓reduceIte] at hv
         obtain ⟨⟨f', σ', rfl⟩, -⟩ := hv
         refine ⟨?_, fun h ↦ absurd h (by simp), fun _ ↦ ⟨f', σ', rfl⟩⟩
-        simp only [Tree.AllNodes, NodeOk, certSpec]
+        simp only [Tree.AllAt, NodeOk, certSpec]
         exact fun _ h ↦ h
       · rw [ht] at hv
         simp only [↓reduceIte] at hv
-        have := tree_ok hcert k hv hk1
+        have := tree_ok hcert (k i) kt hv hk1
         exact ⟨this.1, fun _ ↦ ⟨hv, this.2⟩, fun h ↦ absurd h (by simp)⟩
-    refine ⟨by simp only [Tree.AllKids]; exact ⟨hkc.1, hrest⟩, fun {i c'} hc ↦ ?_⟩
-    cases i with
+    refine ⟨by simp only [Tree.AllKidsAt]; exact ⟨hkc.1, hrest⟩, fun {j c'} hc ↦ ?_⟩
+    cases j with
     | zero =>
       simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
       subst hc
-      exact ⟨k, rfl, hn, hkc.2.1, hkc.2.2⟩
-    | succ i =>
+      exact ⟨kt, rfl, hn, hkc.2.1, hkc.2.2⟩
+    | succ j =>
       simp only [List.getElem?_cons_succ] at hc ⊢
       exact hget hc
 end
 
-/-- **A valid tree whose nodes have their certificates' facts is moded**, its root needing
-nothing but `main`'s header. -/
-theorem moded_of_certs (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc f fn)
-    {T : Tree} {args rets : List E} (hv : T.Valid P rd args rets) (hT : T.AllNodes (NodeFacts P rd hc gw))
-    (hroot : ∀ x, (certSpec P rd hc gw).Pre T x → Memory.Written [] x) : T.Moded P :=
-  Tree.moded_of_nodeOk (tree_ok hcert T hv hT).1 hroot
+/-- **A valid tree whose nodes have their certificates' facts is moded**, the ghost words threaded
+from the root (none) down (`kidG`), the root needing nothing but `main`'s header. -/
+theorem moded_of_certs (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (csigs f) f fn)
+    {T : Tree} {args rets : List E} (hv : T.Valid P rd args rets)
+    (hT : T.AllAt (kidG P hc) (NodeFacts P rd hc) [])
+    (hroot : ∀ x, (certSpec P rd hc).Pre [] T x → Memory.Written [] x) : T.Moded P :=
+  Tree.moded_of_nodeOk (tree_ok hcert [] T hv hT).1 hroot
 
 /-- **A root without preconditions needs nothing**: its signature names no precondition cell, run,
 pointer fact or pointer run. -/
 theorem root_of_noPre {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
     (h1 : (hc f).sig.pre = []) (h2 : (hc f).sig.preR = []) (h3 : (hc f).sig.preP = [])
     (h4 : (hc f).sig.prePR = []) :
-    ∀ x, (certSpec P rd hc gw).Pre (.node f σ bufs kids) x → Memory.Written [] x := by
+    ∀ x, (certSpec P rd hc).Pre [] (.node f σ bufs kids) x → Memory.Written [] x := by
   rintro x ⟨fn, -, hx⟩
   simp [PreSet, SigSet, PtrSigSet, h1, h2, h3, h4] at hx
 
