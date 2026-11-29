@@ -116,21 +116,36 @@ theorem fD_ww : writesWithin fD.S0 [(0, 1016, 1024)] = true := by decide +kernel
 /-- Nonce `s` of the four, from RBX. -/
 def nonceS (s : Nat) : Sym := if s = 0 then .reg .rbx else .bin .add .W64 (.reg .rbx) (.lit s)
 
-/-- The nonces' walk for lane `a`: to `permute`'s call, the nonces in lane `a`, nothing else changed but the slots. -/
+/-- The leaf of the nonces' walk for lane `a`: at `permute`'s call, the nonces in lane `a`, nothing else changed but
+the slots. -/
+def fELeaf (a : Nat) (lf : Leaf) : Bool :=
+  lf.stop == .call permL 62 && lf.S.regions == [2752] && lf.S.reg .rdi == some (.ptr 0 1920) &&
+    lf.S.reg .rsp == some (.ptr 0 1016) && lf.S.reg .r13 == some (.ptr 0 1920) &&
+    ([.rbx, .r12, .r14, .r15, .rbp] : List Reg64).all (fun q => lf.S.reg q == some (.reg q)) &&
+    ((List.range 4).all fun s => loadSym lf.S.mem 0 (1920 + 32 * a + 8 * s) 8 == nonceS s) &&
+    writesWithin lf.S [(0, 1016, 1024), (0, 1056, 1120), (0, 1920 + 32 * a, 1952 + 32 * a)]
+
+/-- The nonces' walk for lane `a` has one leaf, `fELeaf`'s. -/
 def fEOk (a : Nat) : Bool :=
   match fE a with
-  | some [lf] => lf.stop == .call permL 62 && lf.S.reg .rdi == some (.ptr 0 1920) &&
-      lf.S.reg .rsp == some (.ptr 0 1016) && lf.S.reg .r13 == some (.ptr 0 1920) &&
-      ([.rbx, .r12, .r14, .r15, .rbp] : List Reg64).all (fun q => lf.S.reg q == some (.reg q)) &&
-      ((List.range 4).all fun s => loadSym lf.S.mem 0 (1920 + 32 * a + 8 * s) 8 == nonceS s) &&
-      writesWithin lf.S [(0, 1016, 1024), (0, 1056, 1120), (0, 1920 + 32 * a, 1952 + 32 * a)]
+  | some [lf] => fELeaf a lf
   | _ => false
 
 theorem fE_ok : ∀ a < 25, fEOk a = true := by decide +kernel
 
+theorem fE_some {a : Nat} (ha : a < 25) : ∃ lf, fE a = some [lf] ∧ fELeaf a lf = true := by
+  have h := fE_ok a ha
+  unfold fEOk at h
+  split at h
+  next lf hlf => exact ⟨lf, hlf, h⟩
+  next => exact absurd h Bool.false_ne_true
+
+/-- The count of states to test: four, or fewer at the range's end. -/
+def minS : Sym := .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.reg .r15) (.reg .rbx)) (.lit 4)))
+  (.lit 4) (.bin .sub .W64 (.reg .r15) (.reg .rbx))
+
 /-- The count of states to test, times 8. -/
-def cntS : Sym := .bin .shl .W32 (.ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.reg .r15) (.reg .rbx)) (.lit 4)))
-  (.lit 4) (.bin .sub .W64 (.reg .r15) (.reg .rbx))) (.lit 3)
+def cntS : Sym := .bin .shl .W32 minS (.lit 3)
 
 theorem fF_ok : (fF.S0.reg .rax == some cntS && fF.S0.reg .rdx == some (.lit 0) &&
     ([.rbx, .r12, .r14, .r15, .rbp] : List Reg64).all (fun q => fF.S0.reg q == some (.reg q)) &&
@@ -139,6 +154,8 @@ theorem fF_ok : (fF.S0.reg .rax == some cntS && fF.S0.reg .rdx == some (.lit 0) 
   decide +kernel
 
 theorem fF_ww : writesWithin fF.S0 [(0, 1056, 1120)] = true := by decide +kernel
+
+theorem fF_reg : fF.S0.regions[0]? = some 2752 := by decide +kernel
 
 /-- The test of state RDX's lane against the mask. -/
 def testS : SBool := .cmp .eq .W64 (.bin .and .W64 (.loadx 0 1056 (.bin .mul .W64 (.reg .rdx) (.lit 8)) 8) (.reg .r14))
@@ -467,6 +484,25 @@ theorem test_turn {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
     · exact hH.none g h1 h
     · obtain rfl : g = f + i := by omega
       exact hc3
+
+omit [Host] in
+/-- A word of a copy is the source's word. -/
+theorem word_of_copy {d d' : DataMem} {x y : BitVec 64} {n : Nat} (h : bytesOf d' x n = bytesOf d y n)
+    (hx : Mapped d' x n) (hy : Mapped d y n) {o : Nat} (ho : o + 8 ≤ n) :
+    word d' (x + BitVec.ofNat 64 o) = word d (y + BitVec.ofNat 64 o) := by
+  have hb : ∀ i < n, (d'.get? (x + BitVec.ofNat 64 i)).getD 0 = (d.get? (y + BitVec.ofNat 64 i)).getD 0 :=
+    fun i hi => by
+      have := congrArg (fun l => l[i]?) h
+      simpa [bytesOf, hi] using this
+  have hsome : ∀ (d : DataMem) (z : BitVec 64), Mapped d z n → ∀ i < n,
+      d.get? (z + BitVec.ofNat 64 i) = some ((d.get? (z + BitVec.ofNat 64 i)).getD 0) := fun d z hz i hi => by
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (hz i hi)
+    rw [hv]; rfl
+  unfold word
+  rw [loadInt_of_get? d' _ 8 (fun i => (d.get? (y + BitVec.ofNat 64 (o + i))).getD 0) fun i hi => by
+      rw [add_ofNat, hsome d' x hx (o + i) (by omega), hb (o + i) (by omega)],
+    loadInt_of_get? d _ 8 (fun i => (d.get? (y + BitVec.ofNat 64 (o + i))).getD 0) fun i hi => by
+      rw [add_ofNat]; exact hsome d y hy (o + i) (by omega)]
 
 end
 
