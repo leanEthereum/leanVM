@@ -253,9 +253,12 @@ class Packs:
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
                 '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
-                '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true :=\n'
+                '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
                 % self.sigs(k) +
-                '  Emit.emitOk_and_of (fresh := false) (by decide +kernel) (by decide +kernel)\n\n'
+                '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
+                '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
+                '  exact Emit.emitOk_and_of h.1\n'
+                '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' % self.sigs(k) +
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):
@@ -286,7 +289,7 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
