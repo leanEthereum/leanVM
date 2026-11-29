@@ -51,6 +51,8 @@ public import X86.Pilot.SkipSamples
 public import X86.Pilot.NextScalar
 public import X86.Pilot.FsAbsorb
 public import X86.Pilot.HasherUpdate
+public import X86.Pilot.Memmove
+public import X86.Pilot.CommitStatesTask
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -421,6 +423,17 @@ theorem hasherUpdate [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Keccak256_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
   exact HasherUpdate.spec (X86.Code.F.Update.placed h) hkf (memcpy h)
+
+/-- `memmove`, the program's own: its contract at its address in the program, `memcpy`'s contract discharged. -/
+theorem memmove [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Memmove.offset) Memmove.Pre Memmove.Post :=
+  Memmove.spec (X86.Code.F.Memmove.placed h) (memcpy h)
+
+/-- The pool task of `stable_keccak_gkr::witness::commit_states` (`parallel::chunks_mut`): its contract at its address
+in the program, `memcpy`'s contract discharged. -/
+theorem commitStatesTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_8.offset) CommitStatesTask.Pre CommitStatesTask.Post :=
+  CommitStatesTask.spec (X86.Code.F.New_call_8.placed h) (memcpy h)
 
 end
 
