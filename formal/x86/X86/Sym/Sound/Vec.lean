@@ -2,6 +2,7 @@ module
 
 public import X86.Sym.Operand
 public import X86.Sym.VecMem
+public import X86.Sym.Sound.Fold
 import all Kraken.Mem
 
 /-!
@@ -526,7 +527,8 @@ theorem vbin_ok (op : VBin) {w : AvxWidth} (F : w.type → w.type → w.type)
   simp only [Step.vbin, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨vb, hb, va, ha, S1, hw, hf⟩ := h
   cases hf
-  exact hm.vread hwf hb p (hm.vread hwf ha p (hm.vwrite hwf hw (hF _ _) p fun _ h' => done_fall h'))
+  exact hm.vread hwf hb p (hm.vread hwf ha p
+    (hm.vwrite hwf hw ((eval_mkVBin _ _ _ _).trans (hF _ _)) p fun _ h' => done_fall h'))
 
 /-- A unary operation whose value is `F` of the operand. -/
 theorem vun_ok (op : VUn) {w : AvxWidth} (F : w.type → w.type)
@@ -538,7 +540,7 @@ theorem vun_ok (op : VUn) {w : AvxWidth} (F : w.type → w.type)
   simp only [Step.vun, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨va, ha, S1, hw, hf⟩ := h
   cases hf
-  exact hm.vread hwf ha p (hm.vwrite hwf hw (hF _) p fun _ h' => done_fall h')
+  exact hm.vread hwf ha p (hm.vwrite hwf hw ((eval_mkVUn _ _ _).trans (hF _)) p fun _ h' => done_fall h')
 
 omit [Labels] in
 theorem get512_foldl_mem (g : BitVec 512 → BitVec 512) (r : RegMm) :

@@ -123,7 +123,7 @@ theorem vunN_ok (op : VUn) (bits : Nat) {w : AvxWidth} (F : BitVec 128 → w.typ
   simp only [Step.vunN, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨va, ha, S1, hw, hf⟩ := h
   cases hf
-  exact hm.vreadN hwf ha p (hm.vwrite hwf hw (hF _) p fun _ h' => done_fall h')
+  exact hm.vreadN hwf ha p (hm.vwrite hwf hw ((eval_mkVUn _ _ _).trans (hF _)) p fun _ h' => done_fall h')
 
 /-- `VBROADCASTI128`, `VBROADCASTF128`. -/
 theorem vbroadcast128_ok {w : AvxWidth} (dst : AvxDst w) (a : AvxRegOrMem .W128) {S S' : SState} {x : Exit}

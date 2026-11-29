@@ -1018,6 +1018,56 @@ def mkExtract (j : Nat) (w : AvxWidth) (v : VSym) : VSym :=
   | .W256, .lanes4 _ _ c d, 1 | .W256, .un .low .W256 (.lanes4 _ _ c d), 1 => .lanes4 c d (.lit 0) (.lit 0)
   | w, v, j => .un (.extract128 j) w v
 
+/-- Whether a binary operation acts on each 64-bit lane alone, as `mkLane2`. -/
+def laneWise : VBin → Bool
+  | .and | .andn | .or | .xor | .addq => true
+  | _ => false
+
+/-- A lane-wise operation on one 64-bit lane. -/
+def mkLane2 : VBin → Sym → Sym → Sym
+  | .and, a, b => .bin .and .W64 a b
+  | .andn, a, b => .bin .and .W64 (.un .not .W64 a) b
+  | .or, a, b => .bin .or .W64 a b
+  | .addq, a, b => .bin .add .W64 a b
+  | _, a, b => .bin .xor .W64 a b
+
+/-- Qword `k` of the `VPSHUFB` index vector rotating each 64-bit lane left by `r` bytes. -/
+def rotMask (r k : Nat) : Nat := (List.range 8).foldl (fun acc t => acc + (8 * k + (t + 8 - r) % 8) * 256 ^ t) 0
+
+/-- The byte rotation of each 64-bit lane a literal `VPSHUFB` index vector makes, if it makes one. -/
+def rotOfMask : Sym → Sym → Sym → Sym → Option Nat
+  | .lit m0, .lit m1, .lit m2, .lit m3 => (List.range 8).find? fun r =>
+    m0 == rotMask r 0 && m1 == rotMask r 1 && m2 == rotMask r 2 && m3 == rotMask r 3
+  | _, _, _, _ => none
+
+/-- A binary vector operation; of two 256-bit `lanes4`, a lane-wise one or a byte rotation of each lane is its
+lanes. -/
+def mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) : VSym :=
+  match op, w, a, b with
+  | .shuffleBytes, .W256, .lanes4 a0 a1 a2 a3, .lanes4 b0 b1 b2 b3 => match rotOfMask b0 b1 b2 b3 with
+    | some r => .lanes4 (.bin .rol .W64 a0 (.lit (8 * r))) (.bin .rol .W64 a1 (.lit (8 * r)))
+      (.bin .rol .W64 a2 (.lit (8 * r))) (.bin .rol .W64 a3 (.lit (8 * r)))
+    | none => .bin .shuffleBytes .W256 (.lanes4 a0 a1 a2 a3) (.lanes4 b0 b1 b2 b3)
+  | op, .W256, .lanes4 a0 a1 a2 a3, .lanes4 b0 b1 b2 b3 =>
+    if laneWise op then .lanes4 (mkLane2 op a0 b0) (mkLane2 op a1 b1) (mkLane2 op a2 b2) (mkLane2 op a3 b3)
+    else .bin op .W256 (.lanes4 a0 a1 a2 a3) (.lanes4 b0 b1 b2 b3)
+  | op, w, a, b => .bin op w a b
+
+/-- A unary vector operation; of a 256-bit `lanes4`, a shift of each lane or the low lane's broadcast is its
+lanes. -/
+def mkVUn (op : VUn) (w : AvxWidth) (a : VSym) : VSym :=
+  match op, w, a with
+  | .shlq n, .W256, .lanes4 a0 a1 a2 a3 =>
+    if n < 64 then .lanes4 (.bin .shl .W64 a0 (.lit n)) (.bin .shl .W64 a1 (.lit n)) (.bin .shl .W64 a2 (.lit n))
+      (.bin .shl .W64 a3 (.lit n))
+    else .lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)
+  | .shrq n, .W256, .lanes4 a0 a1 a2 a3 =>
+    if n < 64 then .lanes4 (.bin .shr .W64 a0 (.lit n)) (.bin .shr .W64 a1 (.lit n)) (.bin .shr .W64 a2 (.lit n))
+      (.bin .shr .W64 a3 (.lit n))
+    else .lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0)
+  | .broadcast 64, .W256, .lanes4 a0 _ _ _ => .lanes4 a0 a0 a0 a0
+  | op, w, a => .un op w a
+
 namespace SState
 
 /-- Vector register `r` set to `v` (`none`: unknown); the list padded to every register. -/
@@ -1127,20 +1177,20 @@ def vmovA (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState �
 def vbin (op : VBin) (dst : AvxDst w) (src1 src2 : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
   let b ← S.vread src2
   let a ← S.vread src1
-  let S' ← S.vwrite dst (.bin op w a b)
+  let S' ← S.vwrite dst (mkVBin op w a b)
   fall S'
 
 /-- A unary vector operation. -/
 def vun (op : VUn) (dst : AvxDst w) (src : AvxRegOrMem w) (S : SState) : Option (SState × Exit) := do
   let a ← S.vread src
-  let S' ← S.vwrite dst (.un op w a)
+  let S' ← S.vwrite dst (mkVUn op w a)
   fall S'
 
 /-- A unary vector operation of width `w` of a narrow operand (`interpNarrow`): broadcasts, widening moves. -/
 def vunN (op : VUn) (bits : Nat) (dst : AvxDst w) (src : AvxRegOrMem .W128) (S : SState) :
     Option (SState × Exit) := do
   let a ← S.vreadN bits src
-  let S' ← S.vwrite dst (.un op w a)
+  let S' ← S.vwrite dst (mkVUn op w a)
   fall S'
 
 /-- `VBROADCASTI128`, `VBROADCASTF128`. -/

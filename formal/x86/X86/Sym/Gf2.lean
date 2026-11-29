@@ -81,6 +81,14 @@ def NF.atom (s : Sym) : NF := ⟨0, [(s, 0)]⟩
 /-- An AND, its operands' normal forms in `key` order. -/
 def andAtom (x y : Sym) : Sym := if key x ≤ key y then .bin .and .W64 x y else .bin .and .W64 y x
 
+/-- An OR of `x << k` and `y >> j`, normal forms `a` and `b`: the rotation of `a` by `k` when `a` and `b` are equal
+and the counts add to 64. -/
+def orRot (a b : NF) (k j : Nat) (s : Sym) : NF :=
+  if 0 < k ∧ k < 64 ∧ k + j = 64 ∧ a = b then a.rot k else .atom s
+
+/-- An OR of `x + x'` and `y >> 63`: the rotation by one when the three normal forms are equal. -/
+def orRot1 (a a' b : NF) (s : Sym) : NF := if a = a' ∧ a = b then a.rot 1 else .atom s
+
 /-- **The normal form of a 64-bit value.** -/
 def norm : Sym → NF
   | .lit k => ⟨k % 2 ^ 64, []⟩
@@ -93,6 +101,14 @@ def norm : Sym → NF
     | none => .atom (.bin .ror .W64 a c)
   | .un .not .W64 a => (norm a).not
   | .bin .and .W64 a b => .atom (andAtom (norm a).toSym (norm b).toSym)
+  | .bin .or .W64 (.bin .shl .W64 x (.lit k)) (.bin .shr .W64 y (.lit j)) =>
+    orRot (norm x) (norm y) k j (.bin .or .W64 (.bin .shl .W64 x (.lit k)) (.bin .shr .W64 y (.lit j)))
+  | .bin .or .W64 (.bin .shr .W64 y (.lit j)) (.bin .shl .W64 x (.lit k)) =>
+    orRot (norm x) (norm y) k j (.bin .or .W64 (.bin .shr .W64 y (.lit j)) (.bin .shl .W64 x (.lit k)))
+  | .bin .or .W64 (.bin .add .W64 x x') (.bin .shr .W64 y (.lit 63)) =>
+    orRot1 (norm x) (norm x') (norm y) (.bin .or .W64 (.bin .add .W64 x x') (.bin .shr .W64 y (.lit 63)))
+  | .bin .or .W64 (.bin .shr .W64 y (.lit 63)) (.bin .add .W64 x x') =>
+    orRot1 (norm x) (norm x') (norm y) (.bin .or .W64 (.bin .shr .W64 y (.lit 63)) (.bin .add .W64 x x'))
   | s => .atom s
 
 section
@@ -261,6 +277,50 @@ theorem eval_andAtom (x y : Sym) : (andAtom x y).eval env = x.eval env &&& y.eva
   split <;> simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   exact BitVec.and_comm _ _
 
+omit [Labels] in
+/-- A rotation as an OR of shifts. -/
+theorem shl_or_shr (x : BitVec 64) {k j : Nat} (hk : k < 64) (hkj : k + j = 64) :
+    x <<< k ||| x >>> j = x.rotateLeft k := by
+  rw [BitVec.rotateLeft_def, Nat.mod_eq_of_lt hk, show 64 - k = j by omega]
+
+theorem eval_orRot {a b : NF} {k j : Nat} {s x y : Sym} (ha : a.eval env = x.eval env)
+    (hb : b.eval env = y.eval env) (hs : s.eval env = (x.eval env <<< (k % 64)) ||| (y.eval env >>> (j % 64))) :
+    (orRot a b k j s).eval env = s.eval env := by
+  unfold orRot
+  split
+  · rename_i h
+    obtain ⟨_, hk, hkj, rfl⟩ := h
+    have hxy : y.eval env = x.eval env := hb.symm.trans ha
+    rw [NF.eval_rot, ha, hs, hxy, Nat.mod_eq_of_lt hk, Nat.mod_eq_of_lt (show j < 64 by omega), shl_or_shr _ hk hkj]
+  · exact NF.eval_atom s
+
+theorem eval_orRot' {a b : NF} {k j : Nat} {s x y : Sym} (ha : a.eval env = x.eval env)
+    (hb : b.eval env = y.eval env) (hs : s.eval env = (y.eval env >>> (j % 64)) ||| (x.eval env <<< (k % 64))) :
+    (orRot a b k j s).eval env = s.eval env :=
+  eval_orRot ha hb (by rw [hs, BitVec.or_comm])
+
+theorem eval_orRot1 {a a' b : NF} {s x x' y : Sym} (ha : a.eval env = x.eval env) (ha' : a'.eval env = x'.eval env)
+    (hb : b.eval env = y.eval env) (hs : s.eval env = (x.eval env + x'.eval env) ||| (y.eval env >>> 63)) :
+    (orRot1 a a' b s).eval env = s.eval env := by
+  unfold orRot1
+  split
+  · rename_i h
+    obtain ⟨rfl, rfl⟩ := h
+    have h1 : x'.eval env = x.eval env := ha'.symm.trans ha
+    have h2 : y.eval env = x.eval env := hb.symm.trans ha
+    have hd : x.eval env + x.eval env = x.eval env <<< 1 := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+      omega
+    rw [NF.eval_rot, ha, hs, h1, h2, hd, shl_or_shr _ (by decide) (by decide)]
+  · exact NF.eval_atom s
+
+theorem eval_orRot1' {a a' b : NF} {s x x' y : Sym} (ha : a.eval env = x.eval env)
+    (ha' : a'.eval env = x'.eval env) (hb : b.eval env = y.eval env)
+    (hs : s.eval env = (y.eval env >>> 63) ||| (x.eval env + x'.eval env)) :
+    (orRot1 a a' b s).eval env = s.eval env :=
+  eval_orRot1 ha ha' hb (by rw [hs, BitVec.or_comm])
+
 /-- **The normal form has the value's value.** -/
 theorem norm_eval (s : Sym) : (norm s).eval env = s.eval env := by
   induction s using norm.induct with
@@ -281,7 +341,23 @@ theorem norm_eval (s : Sym) : (norm s).eval env = s.eval env := by
   | case7 a iha => simp only [norm, NF.eval_not, iha, Sym.eval, UnOp.apply, low_W64, ext_W64]
   | case8 a b iha ihb =>
     simp only [norm, NF.eval_atom, eval_andAtom, NF.eval_toSym, iha, ihb, Sym.eval, BinOp.apply, low_W64, ext_W64]
-  | case9 s _ _ _ _ _ _ => simp only [norm, NF.eval_atom]
+  | case9 x k y j ihx ihy =>
+    simp only [norm]
+    exact eval_orRot ihx ihy (by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit,
+      BitVec.ushiftRight_eq])
+  | case10 y j x k ihx ihy =>
+    simp only [norm]
+    exact eval_orRot' ihx ihy (by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit,
+      BitVec.ushiftRight_eq])
+  | case11 x x' y ihx ihx' ihy =>
+    simp only [norm]
+    exact eval_orRot1 ihx ihx' ihy (by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit,
+      BitVec.ushiftRight_eq, Nat.reduceMod])
+  | case12 y x x' ihx ihx' ihy =>
+    simp only [norm]
+    exact eval_orRot1' ihx ihx' ihy (by simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, shiftCount_lit,
+      BitVec.ushiftRight_eq, Nat.reduceMod])
+  | case13 s => simp only [norm, NF.eval_atom]
 
 /-- **Values with equal normal forms are equal.** -/
 theorem eval_eq_of_norm {s t : Sym} (h : norm s = norm t) : s.eval env = t.eval env := by
