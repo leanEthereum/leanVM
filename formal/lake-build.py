@@ -693,9 +693,16 @@ def dev_config(pkg: Path) -> Path:
 
 def no_huge_pages() -> None:
     """No transparent huge pages for this process and every process it starts (`PR_SET_THP_DISABLE`, inherited across
-    `fork` and kept across `exec`), on Linux: under memory pressure, a `lean` faulting a huge page in compacts memory
-    in the kernel first, synchronously."""
-    if sys.platform == "linux":
+    `fork` and kept across `exec`), on Linux, unless the host's THP `defrag` mode is `defer` or `never`: under the
+    others, a `lean` faulting a huge page into its `MADV_HUGEPAGE` heap compacts memory in the kernel first,
+    synchronously, which stalls on a fragmented host."""
+    if sys.platform != "linux":
+        return
+    try:
+        modes = Path("/sys/kernel/mm/transparent_hugepage/defrag").read_text(encoding="ascii")
+    except OSError:
+        modes = ""
+    if not re.search(r"\[(defer|never)\]", modes):
         import ctypes
 
         ctypes.CDLL(None, use_errno=True).prctl(41, 1, 0, 0, 0)

@@ -74,6 +74,9 @@ jobs:
           lint: false
           use-github-cache: false
           use-mathlib-cache: auto
+      # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
+      - name: Huge pages without synchronous compaction
+        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The generated guest data's modules are heavy: `lake-build.py` admits them by memory. Fails on
       # any warning.
       - name: Build
@@ -228,6 +231,9 @@ jobs:
           lake-package-directory: formal/lean_sphincs
           use-github-cache: false
           build: false
+      # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
+      - name: Huge pages without synchronous compaction
+        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB:
       # `lake-build.py` admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
       # Fails on any warning.
@@ -401,6 +407,9 @@ jobs:
             formal/lean_vm/scripts
             . -> target
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
+      - name: Huge pages without synchronous compaction
+        run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
       # The gate's lean_vm part, as `check-all.sh` schedules it: the files derived from the guest (not
       # committed, `formal/.gitignore`) written by `regen-guest.sh`, with the modules that read none of them
       # built meanwhile; the checks against the Rust started at once in the background, their Lean parts as
