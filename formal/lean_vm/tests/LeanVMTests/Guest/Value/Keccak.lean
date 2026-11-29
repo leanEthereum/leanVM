@@ -1,4 +1,5 @@
 import LeanVM.Guest.Value.Keccak
+import LeanVM.Guest.Value.KeccakConst
 import LeanVM.Core
 import LeanVM.Guest.Batch.Def
 
@@ -24,7 +25,7 @@ import LeanVM.Guest.Batch.Def
 namespace LeanVMTests.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Core.Value.KeccakEval LeanVM.Core.Value.Keccak LeanVM.Core.Value
+open LeanVM.Core.Value.KeccakEval LeanVM.Guest.Value.Keccak LeanVM.Core.Value.Keccak LeanVM.Core.Value
 
 /-! ## The evaluator -/
 
