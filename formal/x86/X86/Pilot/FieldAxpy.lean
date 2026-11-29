@@ -115,6 +115,7 @@ structure Body (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   done : ∀ j < i, word128 d.dmem (yAt m j) = out m j
   frame : SameOutside m.dmem d.dmem fun p => InRange (y m) (16 * i) p ∨ InRange (F m) 64 p
   kept : Kept m.dmem d.dmem
+  df : d.df = m.df
 
 /-- The loop's head, `i` elements done. -/
 structure Head (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -175,6 +176,7 @@ theorem body_entry {m : MachineData} (hpre : Pre m) {S : SState} {d : MachineDat
     obtain ⟨rfl, rfl⟩ := hb
     exact .inr (hin.widen (by omega) (Nat.le_trans (by omega) hpre.fNw) (by omega))
   kept := hm.kept hwf
+  df := hm.df
 
 /-- **The entry**: the saves made, the machine reaches the loop's head with nothing done, or the exit when `y` is
 empty. -/
@@ -262,7 +264,7 @@ theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
       ← BitVec.add_assoc, F_add_64]
   · have hd : st'.data.dmem = d.dmem := Match.dmem_eq hm' hwf rfl
     refine ⟨fun j hj => hd ▸ hb.done j hj, fun p hp => (congrArg (·.get? p) hd).trans (hb.frame p hp),
-      fun r hr => ?_, fun p h => hd ▸ hb.kept p h⟩
+      fun r hr => ?_, fun p h => hd ▸ hb.kept p h, hm'.df.trans hb.df⟩
     cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
     · exact (hm'.regs .rbx _ rfl).trans (hsave (.rbx, 16) (by simp [slots]))
     · exact (hm'.regs .rbp _ rfl).trans (hsave (.rbp, 56) (by simp [slots]))
@@ -344,7 +346,7 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
       exact hB.frame.word128 fun t ht => by unfold xAt; range_omega
     rw [FieldMul.prod, hG, hA, hX]
   -- Back from the call: `y[i] ^= the product`.
-  have hk2 : Kept m.dmem st2.data.dmem := hk1.trans hsv2.2
+  have hk2 : Kept m.dmem st2.data.dmem := hk1.trans hsv2.2.1
   have hkeep : ∀ r, calleeSaved r = true → st1.data.regs.get64 r = st.data.regs.get64 r → reg st2.data r = reg st.data r :=
     fun r hr h => (hsv2.1 r hr).trans h
   have h13 : reg st2.data .r13 = y m := (hkeep .r13 rfl (hm1.regs .r13 _ rfl)).trans hH.r13
@@ -413,7 +415,8 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
         have h0 : ¬(InRange (y m) (16 * i) q ∨ InRange (F m) 64 q) := fun h =>
           hq (h.elim (fun h => .inl (h.mono (by omega))) .inr)
         rw [hf3 q h3, hdm2, hf1 q h1, hB.frame q h0]
-      kept := hk2.trans (hm3.kept hwfA) }
+      kept := hk2.trans (hm3.kept hwfA)
+      df := hm3.df.trans (hsv2.2.2.trans (hm1.df.trans hB.df)) }
   have hsum : BitVec.ofNat 64 16 + BitVec.ofNat 64 (16 * i) = BitVec.ofNat 64 (16 * (i + 1)) := by
     apply BitVec.eq_of_toNat_eq
     rw [BitVec.add_comm, toNat_add_ofNat _ _ (by

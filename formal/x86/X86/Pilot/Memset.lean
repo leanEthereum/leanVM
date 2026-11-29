@@ -317,8 +317,8 @@ theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   unfold Apart at dz
   let RL : List (BitVec 64 × Nat) := [(zone m, 32), (dst m + BitVec.ofNat 64 (32 * i), 32)]
   let EL := Env.ofMachine st.data RL
-  have hwf : EL.WF := Env.wf_of ⟨⟨(hpre.zMap.mono (by omega)).of_kept hI.saved.2, hpre.zNw.mono (by omega)⟩,
-    ⟨(hpre.dMap.shift (by omega)).of_kept hI.saved.2, hpre.dNw.shift (by omega) (by omega)⟩, trivial⟩
+  have hwf : EL.WF := Env.wf_of ⟨⟨(hpre.zMap.mono (by omega)).of_kept hI.saved.2.1, hpre.zNw.mono (by omega)⟩,
+    ⟨(hpre.dMap.shift (by omega)).of_kept hI.saved.2.1, hpre.dNw.shift (by omega) (by omega)⟩, trivial⟩
     (by
       have : Apart (zone m) 32 (dst m + BitVec.ofNat 64 (32 * i)) 32 := by range_omega
       simpa [EL, RL, List.pairwise_cons] using this)
@@ -401,7 +401,7 @@ theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   have dz := hpre.dz
   unfold NoWrap at d0 z0
   unfold Apart at dz
-  have hk := hT.saved.2
+  have hk := hT.saved.2.1
   let n32 := BitVec.ofNat 64 (len m - 32)
   let RT : List (BitVec 64 × Nat) := [(dst m, 32), (dst m + n32, 32), (zone m, 48)]
   let ET := Env.ofMachine st.data RT
@@ -570,7 +570,7 @@ theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     · exact (hm3.regs .rax _ rfl).trans ((hout.regs .rdx (by decide) (by decide)).trans (hm'.regs .rdx _ rfl))
     · intro q hq
       rw [hd3, hout.frame q fun h => hq (.inl h), hd]
-    · refine ⟨fun r hr => ?_, fun q hq => hd3 ▸ hk2 q hq⟩
+    · refine ⟨fun r hr => ?_, fun q hq => hd3 ▸ hk2 q hq, hsv3.2.2.trans (hout.df.trans hm'.df)⟩
       have hr' : r ≠ .rdi ∧ r ≠ .rcx := by cases r <;> simp_all [calleeSaved]
       rw [hsv3.1 r hr, hout.regs r hr'.1 hr'.2]
       exact (Match.saved hm hm' hwf rfl (by decide +kernel)).1 r hr

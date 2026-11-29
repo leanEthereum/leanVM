@@ -120,7 +120,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
     rfl
   · exact (hm'.regs .rsp _ rfl).trans rfl
   · have hd : st.data.dmem = m.dmem := Match.dmem_eq hm' hwf rfl
-    refine ⟨?_, ?_, hd, fun r hr => ?_, fun p h => by rw [hd]; exact h⟩
+    refine ⟨?_, ?_, hd, fun r hr => ?_, fun p h => by rw [hd]; exact h, hm'.df⟩
     · rw [prod, ← hg]
       exact (hm'.regs .rax _ rfl).trans (run_rax run rfl)
     · rw [prod, ← hg]

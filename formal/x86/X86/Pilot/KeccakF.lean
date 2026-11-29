@@ -146,6 +146,7 @@ structure Body (m : MachineData) (r : Nat) (d : MachineData) : Prop where
   saves : ∀ p ∈ slots, word d.dmem (F m + BitVec.ofNat 64 p.2) = reg m p.1
   frame : SameOutside m.dmem d.dmem fun p => InRange (a m) 200 p ∨ InRange (G m) 680 p
   kept : Kept m.dmem d.dmem
+  df : d.df = m.df
 
 /-- The loop's head, `r` rounds done. -/
 structure Head (k : Nat) (m : MachineData) (r : Nat) (st : MachineState) : Prop where
@@ -277,7 +278,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
   refine call_leaf hpc1 hmc hpreC fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨hbytes, -, hf2, hsv2⟩ := hQ
   simp only [hd, hs, hn, hz] at hbytes hf2
-  have hk2 : Kept m.dmem st2.data.dmem := hk1.trans hsv2.2
+  have hk2 : Kept m.dmem st2.data.dmem := hk1.trans hsv2.2.1
   have hsp2' : rspOf st2.data = F m := by
     rw [hsp2, show rspOf st1.data = _ from hm1.regs .rsp _ rfl]
     show G m + BitVec.ofNat 64 40 + BitVec.ofInt 64 0 + 8#64 = G m + BitVec.ofNat 64 48
@@ -294,7 +295,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
     (hm3.regs .rsp _ rfl).trans hsp2', (hm3.regs .rax _ rfl).trans ?_, (hm3.regs .rdi _ rfl).trans ?_,
     (hm3.regs .rsi _ rfl).trans rfl,
     (hm3.regs .rbp _ rfl).trans ((hsv2.1 .rbp rfl).trans (hm1.regs .rbp _ rfl)), (hm3.vregs .mm0 _ rfl).trans (hzero _), (hm3.vregs .mm1 _ rfl).trans (hzero _),
-    ⟨fun j hj => ?_, ?_, fun p hp => ?_, ?_, hd3 ▸ hk2⟩⟩
+    ⟨fun j hj => ?_, ?_, fun p hp => ?_, ?_, hd3 ▸ hk2, hm3.df.trans (hsv2.2.2.trans hm1.df)⟩⟩
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
     rw [show st2.data.regs.get64 .rsp = _ from hsp2']
   · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, Env.ofMachine_regs]
@@ -415,7 +416,7 @@ theorem loop_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
             Option.some.injEq, Prod.mk.injEq] at hb
           obtain ⟨rfl, rfl⟩ := hb
           exact .inr ((inRange_iff (by unfold F; range_omega)).mpr ⟨h1, h2⟩)
-    refine ⟨fun j hj => ?_, ?_, fun p hp => ?_, fun q hq => ?_, hB.kept.trans (hd.kept hwf)⟩
+    refine ⟨fun j hj => ?_, ?_, fun p hp => ?_, fun q hq => ?_, hB.kept.trans (hd.kept hwf), hd.df.trans hB.df⟩
     · rw [hd.word hwf (r := 0) (o := 8 * j) (sz := 200) rfl rfl (by omega), Gf2.eval_eq_of_norm (rnd_lanes j hj),
         eval_roundS hin hrcV hj, rounds_succ _ hr]
     · refine hB.rc.of_sameOutside hfr fun i hi => ?_
@@ -496,7 +497,7 @@ theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     rfl
   · have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf rfl
     refine ⟨fun j hj => ?_, fun p hp => (congrArg (·.get? p) hd).trans (hB.frame p hp), fun r hr => ?_,
-      fun p h => hd ▸ hB.kept p h⟩
+      fun p h => hd ▸ hB.kept p h, hm'.df.trans hB.df⟩
     · rw [hd, hB.lanes j hj, rounds_24]
     · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr
       · exact (hm'.regs .rbx _ rfl).trans (hsave (.rbx, 592) (by simp [slots]))

@@ -477,7 +477,7 @@ environment's memory. -/
 theorem Match.saved {S₀ : SState} {m₀ : MachineData} (hm₀ : Match env S₀ m₀) (hm : Match env S m)
     (hwf : env.WF) (hd : m₀.dmem = env.mem0) (h : keeps S₀ S = true) : Saved m₀ m := by
   simp only [keeps, List.all_eq_true] at h
-  refine ⟨fun r hr => ?_, hd ▸ hm.kept hwf⟩
+  refine ⟨fun r hr => ?_, hd ▸ hm.kept hwf, hm.df.trans hm₀.df.symm⟩
   have := h r (mem_allRegs r)
   simp only [hr, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq,
     Option.isSome_iff_exists] at this
@@ -486,12 +486,12 @@ theorem Match.saved {S₀ : SState} {m₀ : MachineData} (hm₀ : Match env S₀
 
 omit [Labels] in
 theorem _root_.X86.Saved.refl (m : MachineData) : Saved m m :=
-  ⟨fun _ _ => rfl, fun _ h => h⟩
+  ⟨fun _ _ => rfl, fun _ h => h, rfl⟩
 
 omit [Labels] in
 theorem _root_.X86.Saved.trans {m₀ m₁ m₂ : MachineData} (h₁ : Saved m₀ m₁)
     (h₂ : Saved m₁ m₂) : Saved m₀ m₂ :=
-  ⟨fun r hr => (h₂.1 r hr).trans (h₁.1 r hr), fun p hp => h₂.2 p (h₁.2 p hp)⟩
+  ⟨fun r hr => (h₂.1 r hr).trans (h₁.1 r hr), fun p hp => h₂.2.1 p (h₁.2.1 p hp), h₂.2.2.trans h₁.2.2⟩
 
 end
 

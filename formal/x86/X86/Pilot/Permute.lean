@@ -107,6 +107,7 @@ structure Keep (m : MachineData) (r : Nat) (d : MachineData) : Prop where
   rsp : rspOf d = G m + BitVec.ofNat 64 128
   frame : SameOutside m.dmem d.dmem (InRange (G m) 288)
   kept : Kept m.dmem d.dmem
+  df : d.df = m.df
 
 theorem eval_vl {L : KeccakState} {p : BitVec 64} {m : MachineData} {R : List (BitVec 64 × Nat)} {j : Nat}
     (hj : j < 25) : (vl j).eval (Env.ofMachine m R (lvars L p)) = (lane L j).toBitVec := by
@@ -204,7 +205,7 @@ theorem layout_after {m : MachineData} (hpre : Pre m) {L : KeccakState} {r r' : 
         Prod.mk.injEq] at hbq
       obtain ⟨rfl, rfl⟩ := hbq
       exact (inRange_iff (by omega)).mpr ⟨h1, h2⟩
-  refine ⟨⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩, ⟨?_, ?_, fun p hp => ?_, ?_, ?_, ?_⟩⟩
+  refine ⟨⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩, ⟨?_, ?_, fun p hp => ?_, ?_, ?_, ?_, hm'.df.trans hK.df⟩⟩
   · obtain ⟨v, hv, hn⟩ := hL p hp
     exact (hm'.regs p.1 v hv).trans ((Gf2.eval_eq_of_norm hn).trans (hb _ (by simpa using List.all_eq_true.mp hrl p hp)))
   · obtain ⟨v, hv, hn⟩ := hP p hp
@@ -328,7 +329,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq, Option.any_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hL, hP⟩, hS⟩, hc⟩, hpt⟩, hsv⟩, hsp⟩, hwr⟩ := hok
   refine walk_then hp mEntry hwf (by walk_ret) rfl hm ⟨fun st ⟨hm', _, hpc⟩ => .done _ ⟨hpc, by decide,
-    ⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩, ⟨?_, ?_, fun p hp => ?_, ?_, ?_, hm'.kept hwf⟩⟩, trivial⟩
+    ⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩, ⟨?_, ?_, fun p hp => ?_, ?_, ?_, hm'.kept hwf, hm'.df⟩⟩, trivial⟩
   · obtain ⟨v, hv, hn⟩ := hL p hp
     exact (hm'.regs p.1 v hv).trans ((Gf2.eval_eq_of_norm hn).trans (hld _ (by
       simp only [regLanes0, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -418,7 +419,7 @@ theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
           obtain ⟨rfl, rfl⟩ := hbq
           exact .inr ((inRange_iff (by omega)).mpr ⟨h1, h2⟩)
     refine ⟨fun j hj => ?_, fun q hq => (hfr q hq).trans (hK.frame q fun h => hq (.inr h)), fun r hr => ?_,
-      hK.kept.trans (hm'.kept hwf)⟩
+      hK.kept.trans (hm'.kept hwf), hm'.df.trans hK.df⟩
     · rw [hm'.word hwf (r := 0) rfl rfl (by omega), Gf2.eval_eq_of_norm (hL j hj), ha j hj, ← rounds_24]
       rfl
     · have hs : ∀ p ∈ saveSlots, st'.data.regs.get64 p.1 = m.regs.get64 p.1 := fun p hp => by

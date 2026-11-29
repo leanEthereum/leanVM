@@ -49,10 +49,11 @@ def calleeSaved : Reg64 → Bool
 /-- Every byte of data memory of `d` is still data memory in `d'`. -/
 def Kept (d d' : DataMem) : Prop := ∀ p, (d.get? p).isSome → (d'.get? p).isSome
 
-/-- What a function keeps: `m'` holds the callee-saved registers of `m`, and every byte of data
-memory of `m`. (RSP after the return, 8 above `m`'s, is `Spec`'s.) -/
+/-- What a function keeps: `m'` holds the callee-saved registers of `m`, every byte of data memory
+of `m`, and its direction flag, which the ABI has clear at every call and return. (RSP after the
+return, 8 above `m`'s, is `Spec`'s.) -/
 def Saved (m m' : MachineData) : Prop :=
-  (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ Kept m.dmem m'.dmem
+  (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ Kept m.dmem m'.dmem ∧ m'.df = m.df
 
 /-- The `n` bytes from `a` are data memory. -/
 def Mapped (d : DataMem) (a : BitVec 64) (n : Nat) : Prop :=

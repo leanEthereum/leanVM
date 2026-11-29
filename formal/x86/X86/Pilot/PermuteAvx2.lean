@@ -128,6 +128,7 @@ structure Keep (m : MachineData) (r : Nat) (d : MachineData) : Prop where
   saved : ∀ q, calleeSaved q = true → d.regs.get64 q = m.regs.get64 q
   frame : SameOutside m.dmem d.dmem (InRange (G m) 840)
   kept : Kept m.dmem d.dmem
+  df : d.df = m.df
 
 /-- The environment's variables for states `L`: variable `4 j + s` is lane `j` of state `s`. -/
 def lvars (L : Nat → KeccakState) : Nat → BitVec 64 := fun i => (lane (L (i % 4)) (i / 4)).toBitVec
@@ -247,7 +248,7 @@ theorem vals_of_lanesOk {E : Env} {S : SState} {rl rp : List (RegMm × Nat)} {sl
 theorem layout_of_ok {m : MachineData} {d d' : MachineData} (hpre : Pre m) {vars : Nat → BitVec 64}
     (hwf : (Env.ofMachine d (RR m) vars).WF) (hframe : SameOutside m.dmem d.dmem (InRange (G m) 840))
     (hkept : Kept m.dmem d.dmem) (hsaved : ∀ q, calleeSaved q = true → d.regs.get64 q = m.regs.get64 q)
-    {S' : SState} (hm' : Match (Env.ofMachine d (RR m) vars) S' d') {rl rp : List (RegMm × Nat)}
+    (hdf : d.df = m.df) {S' : SState} (hm' : Match (Env.ofMachine d (RR m) vars) S' d') {rl rp : List (RegMm × Nat)}
     {sl : List (Nat × Nat)} (hsl : sl.all (fun p => p.2 < 25 && p.1 + 32 ≤ 840) = true) {L : Nat → KeccakState}
     (hv : LayoutVals rl rp sl L (Env.ofMachine d (RR m) vars) S') {r : Nat} (hrest : restOk r S' = true) :
     Holds rl rp sl L (G m) d' ∧ Keep m r d' := by
@@ -266,7 +267,7 @@ theorem layout_of_ok {m : MachineData} {d d' : MachineData} (hpre : Pre m) {vars
         Prod.mk.injEq] at hbq
       obtain ⟨rfl, rfl⟩ := hbq
       exact (inRange_iff (by omega)).mpr ⟨h1, h2⟩
-  refine ⟨⟨fun p hp => ?_, fun p hp => ?_, fun p hp s hs => ?_⟩, ⟨?_, ?_, ?_, fun q hq => ?_, ?_, ?_⟩⟩
+  refine ⟨⟨fun p hp => ?_, fun p hp => ?_, fun p hp s hs => ?_⟩, ⟨?_, ?_, ?_, fun q hq => ?_, ?_, ?_, hm'.df.trans hdf⟩⟩
   · obtain ⟨u, hu, he⟩ := hL p hp
     exact (hm'.vregs p.1 u hu).trans he
   · obtain ⟨u, hu, he⟩ := hP p hp
@@ -380,7 +381,7 @@ theorem layout_after {m : MachineData} (hpre : Pre m) {L : Nat → KeccakState} 
   unfold Apart at rG
   have hrc : BytesAt d.dmem (tbl rcL) rcBytes :=
     hpre.rcAt.of_sameOutside hK.frame fun i hi => by rw [rcBytes_length] at hi; range_omega
-  refine layout_of_ok hpre (wf_RR hpre hK.kept _) hK.frame hK.kept hK.saved hm' hsl
+  refine layout_of_ok hpre (wf_RR hpre hK.kept _) hK.frame hK.kept hK.saved hK.df hm' hsl
     (vals_of_lanesOk hrl hrp hsl (fun j hj s hs => ?_) hok) hrest
   have hrcs : (rcS i).eval ((Env.ofMachine d (RR m) (lvars L)).shift s) = (keccakRC.getD i 0).toBitVec :=
     rc_eval (L := L) hrc hi
@@ -490,7 +491,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
   refine walk_then hp mEntry hwf (by walk_ret) rfl hm ⟨fun st ⟨hm', _, hpc⟩ => .done _ ?_, trivial⟩
   have hok := entry_ok
   simp only [Bool.and_eq_true] at hok
-  obtain ⟨hH, hK⟩ := layout_of_ok hpre hwf (fun _ _ => rfl) (fun _ h => h) (fun _ _ => rfl) hm' (by decide)
+  obtain ⟨hH, hK⟩ := layout_of_ok hpre hwf (fun _ _ => rfl) (fun _ h => h) (fun _ _ => rfl) rfl hm' (by decide)
     (vals_of_lanesOkAll (by decide) (by decide) (by decide) hld hok.1) hok.2
   exact ⟨hpc, by decide, hH, hK⟩
 
@@ -532,7 +533,7 @@ theorem exit_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
           obtain ⟨rfl, rfl⟩ := hbq
           exact .inr ((inRange_iff (by omega)).mpr ⟨h1, h2⟩)
     refine ⟨fun s hs j hj => ?_, fun q hq => (hfr q hq).trans (hK.frame q fun h => hq (.inr h)), fun q hq => ?_,
-      hK.kept.trans (hm'.kept hwf)⟩
+      hK.kept.trans (hm'.kept hwf), hm'.df.trans hK.df⟩
     · rw [hm'.word hwf (r := 0) rfl rfl (by omega), Gf2.eval_eq_of_norm (hL j hj s hs), eval_vl hs, ← rounds_24]
       rfl
     · exact (hm'.regs q _ (hcs q (mem_saved hq))).trans (hK.saved q hq)

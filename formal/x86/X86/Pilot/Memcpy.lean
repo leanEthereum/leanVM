@@ -366,8 +366,8 @@ theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   unfold Apart at ds
   let RL : List (BitVec 64 × Nat) := [(src m + BitVec.ofNat 64 (32 * i), 32), (dst m + BitVec.ofNat 64 (32 * i), 32)]
   let EL := Env.ofMachine st.data RL
-  have hwf : EL.WF := Env.wf_of ⟨⟨(hpre.sMap.shift (by omega)).of_kept hI.saved.2, hpre.sNw.shift (by omega) (by omega)⟩,
-    ⟨(hpre.dMap.shift (by omega)).of_kept hI.saved.2, hpre.dNw.shift (by omega) (by omega)⟩, trivial⟩
+  have hwf : EL.WF := Env.wf_of ⟨⟨(hpre.sMap.shift (by omega)).of_kept hI.saved.2.1, hpre.sNw.shift (by omega) (by omega)⟩,
+    ⟨(hpre.dMap.shift (by omega)).of_kept hI.saved.2.1, hpre.dNw.shift (by omega) (by omega)⟩, trivial⟩
     (by
       have := (hpre.ds.symm.shift hpre.sNw hpre.dNw (o := 32 * i) (m := 32) (o' := 32 * i) (m' := 32) (by omega)
         (by omega) (by decide) (by decide))
@@ -455,7 +455,7 @@ theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   have sz := hpre.sz
   unfold NoWrap at s0 d0 z0
   unfold Apart at ds dz sz
-  have hk := hT.saved.2
+  have hk := hT.saved.2.1
   let n32 := BitVec.ofNat 64 (len m - 32)
   let RT : List (BitVec 64 × Nat) :=
     [(src m, 32), (src m + n32, 32), (dst m, 32), (dst m + n32, 32), (zone m, 48)]
@@ -653,7 +653,7 @@ theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
         ((hout.regs .rax (by decide) (by decide) (by decide)).trans (hm'.regs .rax _ rfl))
     · intro q hq
       rw [hd3, hout.frame q fun h => hq (.inl h), hd]
-    · refine ⟨fun r hr => ?_, fun q hq => hd3 ▸ hk2 q hq⟩
+    · refine ⟨fun r hr => ?_, fun q hq => hd3 ▸ hk2 q hq, hsv3.2.2.trans (hout.df.trans hm'.df)⟩
       have hr' : r ≠ .rsi ∧ r ≠ .rdi ∧ r ≠ .rcx := by cases r <;> simp_all [calleeSaved]
       rw [hsv3.1 r hr, hout.regs r hr'.1 hr'.2.1 hr'.2.2]
       exact (Match.saved hm hm' hwf rfl (by decide +kernel)).1 r hr
