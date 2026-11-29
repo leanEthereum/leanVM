@@ -618,7 +618,8 @@ def cfun_c(k, j, frame):
     kernel's checks."""
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, hcFlag, hcCallees, {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, heap_proof(k))) +
-            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True, [('core_callsB', 'CoreMode.callsB cfun')]))
+            checks(k, j, frame, '.c heap_okC rfl core_callsB rfl rfl', True,
+                   [('core_callsB', 'CoreMode.callsB cfun', 'CoreMode.callsBK cfun', 'CoreMode.callsB_of_K %s')]))
 
 
 def _win_mod(sub, k, *arm):
@@ -680,7 +681,7 @@ def cfun_lc(k, j, frame):
     fields = [('body', 'loop_body', 'CoreMode.loopBB cfun.fn'),
               ('tgt', 'loop_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
               ('jtd', 'loop_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2'),
-              ('calls', 'loop_calls', 'CoreMode.callsBL cfun'),
+              ('calls', 'loop_calls', 'CoreMode.callsBL cfun', 'CoreMode.callsBLK cfun', 'CoreMode.callsBL_of_K %s'),
               ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk'),
               ('rdFree', 'loop_rd', '(CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body || CoreMode.noPtrL cfun)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
@@ -1097,7 +1098,8 @@ def main(check=False):
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
         imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small', 'LeanVM.Guest.CoreMode.LenFlat',
-                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec', 'LeanVM.Guest.CoreMode.CodeK'}
+                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec', 'LeanVM.Guest.CoreMode.CodeK',
+                'LeanVM.Guest.CoreMode.CallsK'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
         body = []
