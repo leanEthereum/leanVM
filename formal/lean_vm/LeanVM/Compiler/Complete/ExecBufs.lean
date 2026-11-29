@@ -96,22 +96,35 @@ deriving instance ReflBEq, LawfulBEq for BitsDest, RHint, LoopCount, LHint
 
 section Pair
 
-variable {locs : VMap Loc}
+variable {locs : VMap Loc} {sets : NMap (ℕ × ℕ)}
 
-/-- A `HeapBuf` hint placed as a core `HeapBuf` atom. -/
-abbrev PR (locs : VMap Loc) (rh : RHint) (ch : Core.Hint) : Prop := hintForB locs ch rh = true
+/-- A `HeapBuf` hint placed as a core `HeapBuf` atom (a folded constant size's power not kept:
+the pairing the check makes at any constants' state). -/
+abbrev PR (locs : VMap Loc) (rh : RHint) (ch : Core.Hint) : Prop := bufForB locs (fun _ _ => true) ch rh = true
+
+theorem bufForB_top {pw : Cell → ℕ → Bool} {ch : Core.Hint} {rh : RHint} (h : bufForB locs pw ch rh = true) :
+    PR locs rh ch := by
+  unfold PR
+  revert h
+  unfold bufForB
+  split
+  · intro h
+    simp only [Bool.and_eq_true] at h ⊢
+    refine ⟨h.1, ?_⟩
+    split at h <;> simp_all
+  · exact id
 
 /-- `pairQ` strips pairs off the fronts. -/
 theorem pairQ_iff : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint} {c : List Core.Hint},
-    pairQ locs x y = some (b, c) → ∀ KF KA,
+    pairQ locs sets x y = some (b, c) → ∀ KF KA,
       (List.Forall₂ (PR locs) (x ++ KF) (y ++ KA) ↔ List.Forall₂ (PR locs) (b ++ KF) (c ++ KA))
   | [], y, b, c, h, KF, KA => by
-      have e : pairQ locs [] y = some ([], y) := by cases y <;> simp [pairQ]
+      have e : pairQ locs sets [] y = some ([], y) := by cases y <;> simp [pairQ]
       rw [e] at h
       cases h
       exact Iff.rfl
   | rh :: bq, [], b, c, h, KF, KA => by
-      have e : pairQ locs (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
+      have e : pairQ locs sets (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
       rw [e] at h
       cases h
       exact Iff.rfl
@@ -121,7 +134,7 @@ theorem pairQ_iff : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint} {
       · next hr =>
         rw [List.cons_append, List.cons_append, List.forall₂_cons]
         exact ⟨fun hh => (pairQ_iff bq cq h KF KA).mp hh.2,
-          fun hh => ⟨hr, (pairQ_iff bq cq h KF KA).mpr hh⟩⟩
+          fun hh => ⟨bufForB_top hr, (pairQ_iff bq cq h KF KA).mpr hh⟩⟩
       · cases h
 
 /-- **The queues of `st` and `st'` pair up beyond `F` and `A`**: whatever the queues at `st'`
@@ -183,7 +196,7 @@ theorem CQ.qeq_left {s0 s1 : MSt} {F : List RHint} {A : List Core.Hint} (h0 : QE
   simpa using (BQ.of_qeq (locs := locs) h0).close h
 
 /-- Hints firing: the queues pair beyond the `HeapBuf` hints among them. -/
-theorem BQ.of_pair {st st' : MSt} {F : List RHint} (h : pairQ locs (st.bq ++ F) st.cq = some (st'.bq, st'.cq))
+theorem BQ.of_pair {st st' : MSt} {F : List RHint} (h : pairQ locs sets (st.bq ++ F) st.cq = some (st'.bq, st'.cq))
     (hr : st.res = true → F = [] ∧ st'.res = true) : BQ locs st st' F [] := by
   refine ⟨fun KF KA hk => ?_, hr⟩
   have := (pairQ_iff _ _ h KF KA).mpr hk
@@ -521,7 +534,7 @@ theorem fire_bq {st st' : MSt} {hs : List LHint} (h : fire cx st hs = some st') 
         unfold pairBufs at h
         simp only [Option.map_eq_some_iff] at h
         obtain ⟨q, hq, rfl⟩ := h
-        refine BQ.of_pair (st := st) ?_ fun r => ⟨?_, hr r⟩
+        refine BQ.of_pair (st := st) (sets := st1.sets) ?_ fun r => ⟨?_, hr r⟩
         · simp only [firedSt, hb, hc] at hq
           simp only [IW.bufsOf, hq]
         · have : (List.filterMap bufHint? hs).isEmpty = true := by simpa [r] using hres
