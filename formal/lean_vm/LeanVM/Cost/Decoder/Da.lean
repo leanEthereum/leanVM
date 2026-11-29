@@ -80,7 +80,7 @@ theorem dvSymsCell_eq (r : ℕ) (σ : Val) (Vn : NFrames) {i h : ℕ} (hi : i < 
   unfold dvSymsPNAt
   simp only [hi, hh, and_self, ↓reduceIte]
   simp only [dvSymsCell, cellSymsAt, dvCellVW, dvBlobBase, dvBlobLW, dvCellVN, dvBlobVN, dvBlobLVN,
-    LeanVM.Guest.Value.gen_pow_eq_ofK]
+    LeanVM.Core.Value.gen_pow_eq_ofK]
 
 /-- **The staged witness is the unstaged one.** -/
 theorem dvWitNAt_eq (r : ℕ) (σ : Val) (Vn : NFrames) :

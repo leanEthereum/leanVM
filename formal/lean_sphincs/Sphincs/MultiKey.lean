@@ -937,18 +937,86 @@ theorem keyLog_mapLog {k : ℕ} {Req Resp₁ Resp₂ : Type} (j : Fin k) (φ : R
         ↓reduceIte] at ih ⊢
       exact ih
 
+/-- **Key `j`'s transcript has at most its requests' entries**: an adversary that makes at most `n`
+signing requests to key `j` on every path (`signingRequestToKeyCost j`) leaves a log with at most
+`n` entries of key `j` (`Transport.log_length_le`, key by key). -/
+theorem keyLog_length_le {k : ℕ} {Seed PK SK Req Resp F : Type}
+    (S : Scheme Seed PK SK (Fin k × Req) Resp F) (sk : SK) (j : Fin k) {α : Type}
+    (oa : OracleComp (RandomPermutationOracles + (Fin k × Req →ₒ Resp)) α) {n : ℕ}
+    (hn : QueryCostAtMost oa (signingRequestToKeyCost j) n)
+    {z : α × QueryLog (Fin k × Req →ₒ Resp)}
+    (hz : z ∈ support (simulateQ (Transport.statementGameImpl S sk) oa).run) :
+    (keyLog j z.2).length ≤ n := by
+  induction oa using OracleComp.inductionOn generalizing n z with
+  | pure a =>
+    simp at hz
+    subst hz
+    simp [keyLog]
+  | query_bind t cont ih =>
+    unfold QueryCostAtMost at hn
+    rw [isQueryBound_query_bind_iff] at hn
+    obtain ⟨hcost, hrest⟩ := hn
+    rcases t with t | r
+    · have h₂ : (Transport.statementGameImpl S sk (.inl t)).run =
+          (·, ∅) <$> (liftM (RandomPermutationOracles.query t) :
+            OracleComp RandomPermutationOracles _) := rfl
+      simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+        OracleQuery.cont_query, id_map, WriterT.run_bind', h₂, bind_map_left,
+        mem_support_bind_iff, support_map, Set.mem_image] at hz
+      obtain ⟨u, -, z', hz', rfl⟩ := hz
+      have := ih u (hrest u) hz'
+      simpa [signingRequestToKeyCost, keyLog] using this
+    · have h₂ : (Transport.statementGameImpl S sk (.inr r)).run = (fun u ↦ (u, [⟨r, u⟩])) <$>
+          S.sign sk r := by
+        simp [Transport.statementGameImpl]
+      simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
+        OracleQuery.cont_query, id_map, WriterT.run_bind', h₂, bind_map_left,
+        mem_support_bind_iff, support_map, Set.mem_image] at hz
+      obtain ⟨u, -, z', hz', rfl⟩ := hz
+      have := ih u (hrest u) hz'
+      by_cases hr : r.1 = j <;>
+        simp only [signingRequestToKeyCost, hr, ↓reduceIte] at hcost this <;>
+        simp [keyLog, hr] at this ⊢ <;>
+        omega
+
+/-- **Winning conditions that agree on transcripts of at most `n` entries make the same game
+against `k` keys**, for an adversary of at most `n` signing requests to each key on every path
+(`keyLog_length_le`; `Transport.forgeryGame_winningCondition_congr`, key by key). -/
+theorem multiKey_forgeryGame_winningCondition_congr {k : ℕ} {Seed PK SK Req Resp F : Type}
+    (S : Scheme Seed PK SK Req Resp F) (winningCondition : QueryLog (Req →ₒ Resp) → F → Bool)
+    {n : ℕ} (hwin : ∀ log f, log.length ≤ n → winningCondition log f = S.winningCondition log f)
+    (main : (Fin k → PK) →
+      OracleComp (RandomPermutationOracles + (Fin k × Req →ₒ Resp)) (Fin k × F))
+    (hn : ∀ pks j, QueryCostAtMost (main pks) (signingRequestToKeyCost j) n) :
+    forgeryGame ({ S with winningCondition }.multiKey k) main =
+      forgeryGame (S.multiKey k) main := by
+  unfold forgeryGame
+  refine bind_congr fun seed ↦ bind_congr fun keys ↦ ?_
+  rcases keys with ⟨pk, sk⟩
+  dsimp only
+  refine bind_congr_of_forall_mem_support _ fun z hz ↦ ?_
+  rcases z with ⟨forgery, log⟩
+  have hlen := keyLog_length_le ({ S with winningCondition }.multiKey k) sk forgery.1 (main pk)
+    (hn pk forgery.1) hz
+  simp only [Scheme.multiKey, hwin _ forgery.2 hlen]
+
 /-- **The statement's game against `k` keys is the crate's copy's** against the adversary read
-through the maps, key by key. -/
+through the maps, key by key, for an adversary of at most `signatureLimit` requests to each key
+(the statement's winning condition is `limitedScheme`'s on such transcripts). -/
 theorem multiKey_forgeryGame_eq (k : ℕ)
     (main : (Fin k → PublicKey) → OracleComp
-      (RandomPermutationOracles + (Fin k × FORS.Message →ₒ Option Signature)) (Fin k × Forgery)) :
+      (RandomPermutationOracles + (Fin k × FORS.Message →ₒ Option Signature)) (Fin k × Forgery))
+    (hn : ∀ pks j, QueryCostAtMost (main pks) (signingRequestToKeyCost j) signatureLimit) :
     forgeryGame (RandomPermutationModel.sufCmaScheme.multiKey k) main =
       forgeryGame (crateScheme.overPermutation.multiKey k)
         (Transport.mapAdversary (fun pks j ↦ ofModelPublicKey (pks j))
           (Option.map ofModelSignature) (fun f ↦ (f.1, toModelForgery f.2)) main) := by
+  rw [← multiKey_forgeryGame_winningCondition_congr RandomPermutationModel.sufCmaScheme
+    limitedScheme.winningCondition (fun log forgery hlen ↦ by
+      simp [limitedScheme, RandomPermutationModel.sufCmaScheme, hlen]) main hn]
   rw [← multiKey_overPermutation, forgeryGame_overPermutation]
   refine Transport.forgeryGame_eq (crateScheme.multiKey k)
-    (RandomPermutationModel.sufCmaScheme.multiKey k) (fun pks j ↦ ofModelPublicKey (pks j)) id
+    (limitedScheme.multiKey k) (fun pks j ↦ ofModelPublicKey (pks j)) id
     (Option.map ofModelSignature) (fun f ↦ (f.1, toModelForgery f.2)) rfl (fun seeds ↦ ?_)
     (fun sks r ↦ (simulateQ_crateSign (sks r.1) r.2).symm)
     (fun pks f ↦ (simulateQ_verify (ofModelPublicKey (pks f.1)) f.2.message
@@ -956,7 +1024,7 @@ theorem multiKey_forgeryGame_eq (k : ℕ)
     (fun log f ↦ ?_) main
   · simp only [Scheme.multiKey, SchemeWithHash.multiKey, simulateQ_bind, simulateQ_pure,
       LeanXmss.simulateQ_sequenceFin, map_bind, map_pure]
-    have hj : ∀ j, RandomPermutationModel.sufCmaScheme.generateKeys (seeds j) =
+    have hj : ∀ j, limitedScheme.generateKeys (seeds j) =
         (fun keys ↦ (ofModelPublicKey keys.1, keys.2)) <$>
           simulateQ σ (crateScheme.keygen (seeds j)) :=
       fun j ↦ (simulateQ_crateKeygen (seeds j)).symm
@@ -964,10 +1032,10 @@ theorem multiKey_forgeryGame_eq (k : ℕ)
     rw [sequenceFin_map (fun (_ : Fin k) (keys : FORS.PublicKey × FORS.MasterSeed) ↦
       (ofModelPublicKey keys.1, keys.2)), bind_map_left]
     rfl
-  · show RandomPermutationModel.sufCmaScheme.winningCondition
+  · show limitedScheme.winningCondition
         (keyLog f.1 (Transport.mapLog (Option.map ofModelSignature) log)) f.2 =
       crateScheme.win (keyLog f.1 log) (toModelForgery f.2)
-    exact (congrArg (fun l ↦ RandomPermutationModel.sufCmaScheme.winningCondition l f.2)
+    exact (congrArg (fun l ↦ limitedScheme.winningCondition l f.2)
       (keyLog_mapLog f.1 (Option.map ofModelSignature) log)).trans (win_eq (keyLog f.1 log) f.2)
 
 /-- A larger constant is a weaker multi-key bound. -/
@@ -985,7 +1053,7 @@ theorem multiKey_of_model {c : ℕ} (h : AdvBound c) :
     MultiKeyStronglyUnforgeable RandomPermutationModel.sufCmaScheme (2 ^ 32) signatureLimit
       (c + 1) 127 := by
   intro k hk1 hk q main hq hn
-  rw [multiKey_forgeryGame_eq k main]
+  rw [multiKey_forgeryGame_eq k main hn]
   exact crate_multiKey h k hk1 hk q _
     (fun pks ↦ mapAdversary_cost _ _ _ main _ pks (hq _))
     (fun pks j ↦ mapAdversary_cost _ _ _ main _ pks (hn _ j))

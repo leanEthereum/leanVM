@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Cost.Decoder.EntryTable
+public import LeanVM.Cost.Decoder.LanesCheck
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 
 /-!
@@ -53,13 +54,23 @@ theorem canonIndex_lt (j : ℕ) : canonIndex j < nFns := by
     omega
   · omega
 
+/-- A row of the table of place codes for every function. -/
+theorem guestPlacesList_length_nFns : guestPlacesList.length = nFns := by decide +kernel
+
+theorem canonIndex_lt_places (j : ℕ) : canonIndex j < guestPlacesList.length := by
+  rw [guestPlacesList_length_nFns]; exact canonIndex_lt j
+
 /-- **The frame map, restated, is the deployed one** (keyed by index). -/
 theorem frameAt_eq (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
     frameAt (entryTableT pcTableT pre states rd) rd = frameVFastN pre states rd := by
   funext j args rets v
   rw [entryTableT_eq]
   unfold frameAt frameVFastN
-  cases (entryTable pre states rd).get? (callKey (canonIndex j) args rets) <;> rfl
+  cases (entryTable pre states rd).get? (callKey (canonIndex j) args rets) with
+  | none => rfl
+  | some fp =>
+    show placeWith rd fp (placeAt (canonIndex j) v.idx) = _
+    rw [placeAt_eq_places (canonIndex_lt_places j)]
 
 /-! ## The entry table as one sorted array -/
 

@@ -224,6 +224,11 @@ def piecesFn (extra : Option Extra) : String :=
   | some x => s!"piecesInWith {x.name}"
   | none => "piecesIn"
 
+/-- The function table's import: its bodies are not exposed (`Guest/Data/Functions.lean` and the
+statement's blocks), and the kernel evaluates them. -/
+def functionsImport : String :=
+  "public import LeanVM.Guest.Data.Functions\nimport all LeanVM.Guest.Data.Functions\n"
+
 def pieceArgs : String := "loopsG sigsG layG guestTraced outsG Data.functions.tail"
 
 def outsFile (outs : List FnOut) : String :=
@@ -281,14 +286,14 @@ def pieceFile (k : Nat) (rs : List (Nat × Nat)) (names : List String) (sizes : 
     | some x => s!"public import {x.mod}\n"
     | none => ""
   header s!"LeanVM.Guest.Compiled.Piece.P{k}" "The kernel's checks of some of the guest's functions' pieces." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++
   extraImport ++ "\nset_option Elab.async false\nset_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join decls ++ "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 def jtFile (c : Nat) : String :=
   header s!"LeanVM.Guest.Compiled.Piece.Jt{c}" s!"The kernel's checks of chunk {c} of `__jump_tables`." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++ "\n" ++
   "set_option Elab.async false\nset_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   String.join ((List.range jtParts).map fun q =>
@@ -334,7 +339,8 @@ def namesFile : String :=
 
 def checksFile (count logSize : Nat) : String :=
   header "LeanVM.Guest.Compiled.Piece.Checks" "The kernel's checks of the guest's names, slots and sizes." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\npublic import LeanVM.Guest.Data.Functions\n\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++ functionsImport ++
+  "meta import LeanVM.Compiler.KernelLit\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
   "namespace LeanVM.Guest.Compiled.GuestPiece\n\nopen LeanVM.Compiler\n\n@[expose] public section\n\n" ++
   s!"theorem guestTraced_length : guestTraced.length = {count} := by decide +kernel\n\n" ++
@@ -344,7 +350,7 @@ def checksFile (count logSize : Nat) : String :=
   "theorem slots_ne : (tablesEnd outsG).len ≠ 0 := by decide +kernel\n\n" ++
   s!"theorem size_ok : nextPow2 ((tablesEnd outsG).len + (outsG.map (·.size)).sum + 1) = 2 ^ {logSize} := by\n  decide +kernel\n\n" ++
   "theorem jt_head : jtHead slotsG Data.f0 = true := by decide +kernel\n\n" ++
-  "theorem functions_eq : Data.functions = Data.f0 :: Data.functions.tail := rfl\n\n" ++
+  "kernel_rfl functions_eq : Data.functions = Data.f0 :: Data.functions.tail\n\n" ++
   "end\nend LeanVM.Guest.Compiled.GuestPiece\n"
 
 /-- The proof of `piecesIn … 0 n`, gluing the ranges and the big functions' pieces in order. -/
@@ -408,7 +414,7 @@ def compiledFile (n : Nat) (rs : List (Nat × Nat)) (big : List Nat) (cuts : Lis
   let hbigDoc := if big.isEmpty then "every function's piece is checked here, so `guest_compiles` has no hypothesis"
     else s!"the {big.length} functions too large for one piece (`BigPieces`) are a hypothesis"
   header "LeanVM.Guest.Compiled.Compiled" "The back end compiles the guest to the statement's bytecode, from the kernel-checked pieces." ++
-  "\nmodule\n\npublic import LeanVM.Guest.Compiled.World\npublic import LeanVM.Compiler.Sound.Compiles\n" ++
+  "\nmodule\n\npublic import LeanVM.Guest.Compiled.World\npublic import LeanVM.Compiler.Sound.Compiles\n" ++ functionsImport ++
   "public import LeanVM.Guest.Compiled.Piece.Checks\npublic import LeanVM.Guest.Compiled.Piece.Names\n" ++ imports ++
   s!"\n/-!\n# The guest compiled\n\n`guest_compiles`: `GuestCompiles guestFns guestSlots`, by `compiles_of_pieces` from the pieces of\n`Piece/`, the checks of `Piece/Checks.lean` and the constant parameters' check of `Piece/Consts*.lean` (`guest_consts`); {hbigDoc}.\n`guest_program_sound_compiled` is `guest_program_sound` without `GuestCompiles`, and\n`guestWorld_locs` says function `j`'s places in the guest's world are `placedLocs j`, which the\nkernel evaluates; for a function checked in parts, `placedLocs_j` gives them as its walk's last state's.\n-/\n\n" ++
   "set_option maxRecDepth 100000\n\n" ++
@@ -1050,7 +1056,7 @@ def cutFiles (j : Nat) (tf : TracedFn) (t : Tables) (loops : Loops) (plan : CutP
   for m in List.range ((finals.size + chunkGroup - 1) / chunkGroup) do
     groups := groups.push ((finals.toList.drop (m * chunkGroup)).take chunkGroup)
   let checkImports := s!"public import LeanVM.Guest.Compiled.Piece.C{j}\npublic import LeanVM.Guest.Compiled.Piece.Layout\n" ++
-    "public import LeanVM.Guest.Data.Functions\n" ++
+    functionsImport ++
     (match extra with | some x => s!"public import {x.mod}\n" | none => "")
   let checkFiles := groups.toList.zipIdx.map fun (g, m) =>
     (s!"C{j}P{m}.lean", cutHeader s!"LeanVM.Guest.Compiled.Piece.C{j}P{m}"

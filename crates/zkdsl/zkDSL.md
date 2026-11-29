@@ -85,6 +85,8 @@ else
 
 **Placement only.** Two things the back end needs about a `match` change where its values are placed, never what the program computes, and the notation infers both from the program's shape (`Dsl/Placement.lean`): a `match` followed in its block by another `match`, nothing emitted between them, is chained into it (each arm ends in the next dispatch); and the arms of a `match` that hash read the Keccak padding constants from cells set before the `match`, unless it is chained from the one before. A reviewer can ignore both; a rewrite that moves a statement between two matches changes the placement (and so the bytecode), not the meaning.
 
+One shape the inference does not cover: a `match` whose arms do not hash but which sets the Keccak constants before its arms all the same (`open_stacked`'s `level_rate` match). It stays builder calls, `let t ← B.targets [...]`, `Keccak.inlineArms`, `discard <| B.matchArms x arms`, with a comment saying why.
+
 ### Loops
 
 ```lean
@@ -94,7 +96,7 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 ```
 
 - The counter walks `g^lo, g^(lo+1), …` up to the exclusive bound: the start is `1`, `GEN` or `GEN ^ k`; a bound written `GEN ^ k` is a compile-time count, any other bound a runtime word (range-check it first, or the walk need not end). A runtime loop whose bound is a constant is written `mul_range 1 (val (GEN ^ k))`.
-- The body becomes a helper function with a frame of its own. `carrying a, b` lists the values it reads from outside (words, heap buffers, frame runs); they are passed by value and rebound in the body under their own names. A reviewer checks that every runtime name the body reads is carried: a name that is not refers to a value of the enclosing frame, which the helper does not have. Nothing carries a value out of the loop: results go through the heap.
+- The body becomes a helper function with a frame of its own. `carrying a, b` lists the values it reads from outside (words, heap buffers, frame runs, `Shifted` pointers); they are passed by value, their cells made at the call in order, and rebound in the body under their own names (a `Shifted` pointer is materialized at the call, after the entry test, and is a word in the body). A reviewer checks that every runtime name the body reads is carried: a name that is not refers to a value of the enclosing frame, which the helper does not have. Nothing carries a value out of the loop: results go through the heap.
 - A compile-time loop is a Lean `for` (`for node in [1:nLeaves] do`), with no overhead.
 
 ### Keccak
@@ -104,6 +106,8 @@ for i in mul_range 1 (GEN ^ 10) carrying fib do
 ### Constants
 
 A constant is a number (`1`, `tag`, `GEN ^ k`), set by one pooled `SET` where it is lowered; an `FW` accumulator starts as a number (`let mut digitProduct : FW := 1`). The builder folds: `x + 0` and `x * 1` vanish, a constant subexpression is computed by Lean, so code written once serves every compile-time argument.
+
+A number in a product with a runtime value is read as the source's integer (`Ex.nat`): a power of two below `2^64` is the `g`-power `GEN ^ k`, which makes `x * n` the pointer `x·g^k` (`B.shifted`), not a `MUL` by the word `n`. A constant that multiplies a runtime word as a word is written `lit n` (`lvals[0] * lit SP_KEY_MUL_0`); in a sum the two are the same. Likewise a frame cell `r[i]` is a value that a `g`-power product shifts as a pointer: `GEN * r[i]` is `B.shifted`, and `GEN * Ex.v r[i]` multiplies the cell as a value (one `MUL`). A Nat-valued name in a Keccak message `[..]` is a constant message word (`ToMsg Nat`), not a cell: a constant the hash reads from a cell is bound first (`let one ← val SP_COUNTER_ONE`).
 
 ### What a rewrite keeps
 
@@ -125,7 +129,7 @@ To check a function while rewriting it, compare its elaboration with the old one
 
 ### Not covered by the notation
 
-These stay builder calls, read as the builder's docs say: hand-made loop helpers (`B.helper`, a step other than `g`), `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, `B.sliceRt`, `B.rangeCheckK`, `callShapedWith` (calls returning `StackBuf` runs), returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured value that must be materialized at the call (a `Shifted` pointer or a constant) is made a word with `val` before the loop.
+These stay builder calls, read as the builder's docs say: hand-made loop helpers (`B.helper`, a step other than `g`), `B.hintDigitsExp` and `B.hintWindowsExp`, `B.addr`, `B.sliceRt`, `callShapedWith` (calls returning `StackBuf` runs), returned values that are raw `Ret` actions (`.into w`), and a `vm_dispatch` whose family is not a `guest_fn` (its `into` form). A captured constant that must be materialized at the call is made a word with `val` before the loop; a `Shifted` pointer is carried as it is.
 
 ## Programs
 

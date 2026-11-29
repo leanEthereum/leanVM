@@ -337,16 +337,16 @@ end Top
 
 /-! ## `main`'s valuation -/
 
-/-- **`main`'s valuation** (`mainValC`, the places a literal of the program): a word of `main`'s
-frame, for every value, at most `R + 1521`. -/
+/-- **`main`'s valuation** (`mainValC`, its place code off the packed table, `placeAt_cost`): a
+word of `main`'s frame, for every value, at most `R + 1521`. -/
 theorem mainVal_cost (hP : Includes P Decoder.mainValC.costDeps) {rd : Reader} {rdV : MachineValue}
     (hrd : ∀ a : K, RunsApp P rdV [encodeValue a] (encodeValue (rd a)))
     {R : ℕ} (hR : ∀ a : K, appCost P rdV [encodeValue a] ≤ R) (v : V) :
     machineCost P Decoder.mainValC.costIdx [rdV, encodeValue v] ≤ R + 1521 := by
   rw [Decoder.mainValC.costEq P hP rd rdV hrd]
-  have := placeWord_cost P rd rdV hrd R hR (by includes) 1 _ (place_ok 1 v.idx).1
-    (place_ok 1 v.idx).2
-  have hT := Decoder.guestPlacesTableC.costEq P (by includes)
+  have hok := Decoder.placeAt_ok Decoder.one_lt_guestPlacesList_length v.idx
+  have := placeWord_cost P rd rdV hrd R hR (by includes) 1 _ hok.1 hok.2
+  have hT := placeAt_cost P (by includes) 1 v.idx
   omega
 
 end

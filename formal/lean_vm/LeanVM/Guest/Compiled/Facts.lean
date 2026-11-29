@@ -278,9 +278,6 @@ theorem ent_eq (h : GuestCompiles fns slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < 
   rw [← (fn_names h1 h2).1]
   exact ent_fnOf h h2
 
-theorem guestProgram_eq (h : GuestCompiles fns slots) :
-    (guestWorld fns slots L U).prog = guestProgram := guestWorld_prog h
-
 /-- The guest's function names are distinct. -/
 theorem guestTraced_nodup (L : MemoryImage κ) (h : GuestCompiles fns slots) :
     (guestTraced.map (·.core.name)).Nodup :=
