@@ -31,7 +31,7 @@ header too, which the memory holds as the root's frame does (`DischargeHyps.fixe
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ include h
 
 /-- **A word of the tree's data** is a `HeapBuf` word, or a cell of a `frameAddr` run, whose
 equation is the tree's and whose frame cell holds it. -/
-theorem DischargeHyps.data_cases {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i) :
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.data_cases {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i) :
     (∃ K ∈ honestInsts P fs H hdr T, K.Buf i) ∨
       ∃ K ∈ honestInsts P fs H hdr T, ∃ g σK bK kK, K.t = .node g σK bK kK ∧
         ∃ pK r rs, Ev.atom (.frameAddr pK (r :: rs)) ∈ K.t.events P ∧
@@ -80,13 +80,13 @@ theorem DischargeHyps.data_cases {i : ℕ} (hd : T.Data P fs cert (0, T.block fs
     exact Or.inr ⟨K, hK, g, σK, bufsK, kidsK, hKt, pK, r, rs, he, _, hk, hi, heq, hfw⟩
 
 /-- A word of the tree's data is allocated. -/
-theorem DischargeHyps.data_lt {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i) : i < T.total fs := by
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.data_lt {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i) : i < T.total fs := by
   rcases h.data_cases hd with ⟨K, hK, hb⟩ | ⟨K, hK, g, σK, bK, kK, hKt, pK, r, rs, he, k, hk, rfl, -, -⟩
   · exact honest_owns hK (Or.inr hb)
   · exact h.within hK (h.cells.off K hK _ (h.run K hK g σK bK kK hKt pK r rs he k hk).1).2
 
 /-- **A frame write at a word of the data reads back** from the memory the tree is valid on. -/
-theorem DischargeHyps.frame_read {a : Write} (ha : a ∈ frameWrites C (honestInsts P fs H hdr T)) {i : ℕ}
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.frame_read {a : Write} (ha : a ∈ frameWrites C (honestInsts P fs H hdr T)) {i : ℕ}
     (hai : a.1 = addressOfIndex i) (hd : T.Data P fs cert (0, T.block fs P.loop) i) :
     M.read a.1 = some a.2 := by
   rcases h.data_cases hd with ⟨K, hK, hb⟩ | ⟨K, hK, g, σK, bK, kK, hKt, pK, r, rs, he, k, hk, -, heq, hfw⟩
@@ -94,7 +94,7 @@ theorem DischargeHyps.frame_read {a : Write} (ha : a ∈ frameWrites C (honestIn
   · rw [hai, h.valid.eqns_read h.lt_64 T _ heq (h.addr _ heq), h.frames_consistent _ ha _ hfw hai]
 
 /-- **No temporary's cell is a word of the data.** -/
-theorem DischargeHyps.temp_not_data {τ : Inst × V × K} (hτ : TempsOn P fs H hdr T τ) {i : ℕ}
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.temp_not_data {τ : Inst × V × K} (hτ : TempsOn P fs H hdr T τ) {i : ℕ}
     (hd : T.Data P fs cert (0, T.block fs P.loop) i) : tempCell cert τ ≠ addressOfIndex i := by
   intro hx
   obtain ⟨g, σ, bufs, kids, ht, hmem, hcell, hlt, hF⟩ := h.temp_cell hτ
@@ -113,7 +113,7 @@ theorem DischargeHyps.temp_not_data {τ : Inst × V × K} (hτ : TempsOn P fs H 
     exact hrun.2 τ.2.1 hmem (by omega)
 
 /-- **A header word read off the memory** agrees with the fixed words. -/
-theorem DischargeHyps.fixed_hdr {i : ℕ} (hi : i < 2) {w : E}
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.fixed_hdr {i : ℕ} (hi : i < 2) {w : E}
     (hw : FixedW P fs cert H C hdr T (addressOfIndex i) w) : M.read (addressOfIndex i) = some w := by
   rcases hw with ⟨I, hI, q, hq, hx, rfl, -⟩ | ⟨I, hI, ⟨f, σ, bufs, kids, ht⟩, at', he, -, hq⟩
   · obtain ⟨I0, hI0, -, hfp0, hh0⟩ := root_inst (P := P) (fs := fs) (H := H) (hdr := hdr) (T := T)
@@ -135,7 +135,7 @@ theorem DischargeHyps.fixed_hdr {i : ℕ} (hi : i < 2) {w : E}
     exact h.valid.eqns_read h.lt_64 T _ hqT (h.addr _ hqT)
 
 /-- **A word of the data or the header read off the memory** agrees with the fixed words. -/
-theorem DischargeHyps.fixed_read_at {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i ∨ i < 2)
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.fixed_read_at {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i ∨ i < 2)
     {w : E} (hw : FixedW P fs cert H C hdr T (addressOfIndex i) w) : M.read (addressOfIndex i) = some w := by
   rcases hd with hd | hd
   · rcases hw with ⟨I, hI, q, hq, hx, rfl, -⟩ | ⟨I, hI, ⟨f, σ, bufs, kids, ht⟩, at', he, -, hq⟩
@@ -144,14 +144,14 @@ theorem DischargeHyps.fixed_read_at {i : ℕ} (hd : T.Data P fs cert (0, T.block
       exact h.valid.eqns_read h.lt_64 T _ hqT (h.addr _ hqT)
   · exact h.fixed_hdr hd hw
 
-theorem DischargeHyps.two_le_total : 2 ≤ T.total fs := by
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.two_le_total : 2 ≤ T.total fs := by
   obtain ⟨I0, hI0, hI0t, -⟩ := root_inst (P := P) (fs := fs) (H := H) (hdr := hdr) (T := T)
   have h2 := h.cells.two_le I0 hI0
   rw [hI0t] at h2
   exact h2.trans (le_total T)
 
 /-- **No temporary's cell is a header word.** -/
-theorem DischargeHyps.temp_not_hdr {τ : Inst × V × K} (hτ : TempsOn P fs H hdr T τ) {i : ℕ}
+theorem _root_.LeanVM.Core.Memory.DischargeHyps.temp_not_hdr {τ : Inst × V × K} (hτ : TempsOn P fs H hdr T τ) {i : ℕ}
     (hi : i < 2) : tempCell cert τ ≠ addressOfIndex i := by
   intro hx
   obtain ⟨g, σ, bufs, kids, ht, hmem, hcell, hlt, -⟩ := h.temp_cell hτ

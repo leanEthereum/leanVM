@@ -23,7 +23,7 @@ recursion). A body is checked as `allB p body (spineE body)`.
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Core
+open LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Guest.Bridge (noRet noRetArms)
 
 @[expose] public section
