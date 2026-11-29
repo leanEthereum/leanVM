@@ -27,7 +27,7 @@ Everything here unfolds to the builder (`Dsl/Builder`, `Dsl/Control`, `Dsl/Place
 * **Arithmetic** is `Ex` (`LeanVM.Dsl.Fold`): `a + b`, `a * b`, `a ^ k` (`k` a `Nat`) and `a / b` build an expression that `val` lowers (`Ex.lower`), `fold` binds as an `FW` (`Ex.bind`), and a store writes into its cell (`Ex.into`). Its leaves are coerced: a word is `.w`, a numeral or a `Nat` is `Ex.nat` (the source's integer, a `g`-power when it is a power of two), a field constant `E` is `.c`, an `FW` its expression, a `Shifted` pointer `.sh`, a `GPow` its `g`-power, a `HeapBuf` its pointer, an action `B Word` `.act`. `GEN ^ k` is the constant `g^k` (`.g k`) and `GEN` is `g`. An `FW` is also written as a number (`NatCast`, `OfNat`) or a word.
 * **Memory.** `r[i]` is cell `i` of a frame run `r : List V`, `r[lo:hi]` its cells `lo ..< hi`; `p[i]` is the heap word at `p` indexed by the expression `i` (a word, `Shifted` or `HeapBuf`), read where the expression is lowered: the `g`-power factor of `i` folds into the offset and the rest multiplies the pointer, so `p[GEN ^ k]` is `B.load p k` and `p[GEN ^ k * d]` is `B.load (p · d) k`; `p[lo:hi]` is the heap run of words `lo ..< hi` (`HeapRun`). `x[i] := e` writes `e` into the frame cell (`Ex.into`) or stores it in the heap (`B.store`, the address first).
 * **Keccak.** `keccak a b out (tail := t) (len := n) (pad_tail := true)` is `B.keccak`, `keccak_duplex a b out (cap := c) (tail := t)` `B.keccakDuplex`, `keccak_cells cells out (state := s) (len := n) (final := false)` `B.keccakCells`. An operand written `[x, y]` is message words (`ToMsg`, lowered in order before the hash: a word, an `FW`, a number, `0` the padding run's zero, any other term an `Ex`); any other operand is a frame run or a heap run.
-* **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert_gpow x`, `assert_in_k a b`.
+* **Hints** (advice, unconstrained until a check pins them): `hint_witness "s"` (a fresh cell), `hint_witness dest "s"`, `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`. **Checks**: `assert a == b` (`B.assertEq`), `assert a != b` (`B.assertNe`), `assert log x < n` (a range check at the constant bound `n`: the bound set first, then `x` lowered), `assert log x < log b` (at the runtime bound `b`, `B.rangeCheckRt`), `assert log x ≤ log b` (at the runtime bound `b` itself, `B.rangeCheckK`: the bound lowered first, then `x`), `assert_gpow x`, `assert_in_k a b`.
 -/
 
 namespace LeanVM.Dsl
@@ -342,11 +342,16 @@ def assertLog (x : Ex) (n : Nat) : B Unit := do
   let k ← B.const (gpowE (n - 1))
   let _ ← B.rangeCheckK (← x.lower) k
 
+/-- `assert log x ≤ log b`: `x = g^k` with `k ≤ log b`, at the runtime bound `b` itself (`B.rangeCheckK`, the bound lowered first). -/
+def assertLogLe (x b : Ex) : B Unit := do
+  let k ← b.lower
+  let _ ← B.rangeCheckK (← x.lower) k
+
 /-! ## Syntax -/
 
 open Lean Elab Term Meta
 
-/-- The source's `assert`: `a == b`, `a != b`, `log x < n`, `log x < log b`. -/
+/-- The source's `assert`: `a == b`, `a != b`, `log x < n`, `log x < log b`, `log x ≤ log b`. -/
 syntax (name := assertElem) (priority := high) "assert " term : doElem
 
 macro_rules (kind := assertElem)
@@ -354,6 +359,7 @@ macro_rules (kind := assertElem)
   | `(doElem| assert $a != $b) => `(doElem| B.assertNe (← val $a) (← val $b))
   | `(doElem| assert log $x < log $b) => `(doElem| discard <| B.rangeCheckRt (← val $x) (← val $b))
   | `(doElem| assert log $x < $n) => `(doElem| assertLog $x $n)
+  | `(doElem| assert log $x ≤ log $b) => `(doElem| assertLogLe $x $b)
 
 /-- The core name a Lean name derives: `verifyMerkleCap` is `verify_merkle_cap`. -/
 meta def snakeName (s : String) : String :=
