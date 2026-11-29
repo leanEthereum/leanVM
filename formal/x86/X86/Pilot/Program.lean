@@ -27,6 +27,7 @@ public import X86.Pilot.ReaderFill
 public import X86.Pilot.LanesOfCells
 public import X86.Pilot.LayerState
 public import X86.Pilot.Partial
+public import X86.Pilot.Partial16
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -202,6 +203,11 @@ theorem layerState [Host] (h : Host.prog = X86.Code.prog) :
 theorem partialF64 [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Multilinear_partial.offset) Partial.Pre Partial.Post :=
   Partial.spec (X86.Code.F.Multilinear_partial.placed h)
+
+/-- `multilinear::partial::<F128>`, the last vector of a pass: its contract at its address in the program. -/
+theorem partialF128 [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Multilinear_partial_2.offset) Partial16.Pre Partial16.Post :=
+  Partial16.spec (X86.Code.F.Multilinear_partial_2.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
