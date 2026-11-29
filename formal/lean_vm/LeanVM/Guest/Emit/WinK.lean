@@ -16,8 +16,8 @@ public import LeanVM.Guest.Emit.StEq
 # The windows' kernel forms
 
 A window module (`Pack/*/EmitW*`, `scripts/emit/packs.py`) runs its statements by `emitFK` (track F's
-walk, the state forced at each statement) from the previous window's boundary state, a literal the
-generator prints, and decides in one `winOkK` that the state reached is the next literal up to its
+walk, the state forced at each statement, the value cells read through a printed trie) from the
+previous window's boundary state, a literal the generator prints, and decides in one `winOkK` that the state reached is the next literal up to its
 output and sites (`stEqK`), that it popped all of its sites, and that its output is its code
 (`lockstepK` over `revK`): the kernel walks once. `WinsL` chains such windows; `WinsL.winsS` gives
 `Emit/Win.lean`'s `WinsS` over the states with their output and sites emptied, `emitOk_of_winsL` the
@@ -114,24 +114,26 @@ theorem emitOk_of_winsL {X : Ctx} {cf : Core.Fn} {A : Choices} {code : List Offs
 
 /-- **The tests at a windowed function's last state** `fin`, with the returns', arities' and entry's
 checks (`emitOkK2`'s): no chain or tail call pending, the frame addresses written, the jump-table
-obligations held. -/
+obligations held; and the value-to-cell trie `T` the windows read, a printed literal, `mkT`'s. -/
 noncomputable def winEndK (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (C : Cert) (ss : List Sig)
-    (fin : St) : Bool :=
-  Nat.blt A.locs.length 1048576 && fin.chain.isEmpty && !fin.tail && fasOk fin fin.fas && tblOkK X jt fin.tbl &&
-    retOkK cf C && arityOkK cf ss && entryOkT cf C A (cellOf (mkT indexDepth A.locs))
+    (T : Trie ℕ) (fin : St) : Bool :=
+  Nat.blt A.locs.length 1048576 && trieEqK Nat.beq T (mkT indexDepth A.locs) && fin.chain.isEmpty && !fin.tail &&
+    fasOk fin fin.fas && tblOkK X jt fin.tbl && retOkK cf C && arityOkK cf ss &&
+    entryOkT cf C A (cellOf (mkT indexDepth A.locs))
 
 /-- **A pack's statement from literal windows**: `emitOk_and_of`'s, the windows reading the value
-cells through `mkT`. -/
+cells through a trie `T`, `mkT`'s (`winEndK`). -/
 theorem emitOk_and_of_winsL {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {C : Cert} {ss : List Sig} {s : Bool} {ws : List (List Core.Stmt)} {Ws : List (List Site)}
+    {C : Cert} {ss : List Sig} {s : Bool} {T : Trie ℕ} {ws : List (List Core.Stmt)} {Ws : List (List Site)}
     {cs : List (List OffsetInstruction)} {fin : St}
-    (h : WinsL X (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length ws Ws cs
+    (h : WinsL X (cellOf T) A.fs cf.params.length ws Ws cs
       (init cf.params.length X.main A.fp0 []) fin)
     (hb : cf.body = ws.flatten) (hs : A.sites = Ws.flatten) (hc : code = cs.flatten) (hl : A.locs = C.locs)
-    (hend : winEndK X jt cf A C ss fin = true) (hs' : s = true) :
+    (hend : winEndK X jt cf A C ss T fin = true) (hs' : s = true) :
     (emitOk X cf A code && tablesOk X jt cf A && s && retOk cf C && (arityOk cf ss && entryOk cf C A)) = true := by
   simp only [winEndK, Bool.and_eq_true] at hend
-  obtain ⟨⟨⟨⟨⟨⟨⟨hn, hch⟩, ht⟩, hf⟩, htb⟩, hr⟩, ha⟩, he⟩ := hend
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hn, hT⟩, hch⟩, ht⟩, hf⟩, htb⟩, hr⟩, ha⟩, he⟩ := hend
+  rw [trieEqK_sound natBeq_sound _ _ hT] at h
   have hl' : A.locs.length < 2 ^ indexDepth := by
     have := Nat.blt_eq.mp hn
     unfold indexDepth
