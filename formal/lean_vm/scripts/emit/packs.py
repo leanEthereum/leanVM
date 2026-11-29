@@ -107,16 +107,34 @@ class Packs:
             self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
         return self.kcs[k]
 
-    def selfs(self, k):
-        """Function `k`'s callees' self cells (`(certOf i).facts.env`'s cells for the callee `i` a call names)."""
+    def selfs_of(self, k):
+        """Function `k`'s callees' self cells (`(certOf i).facts.env`'s cells for the callee `i` a call names), as
+        `(name, cells)`."""
         if not hasattr(self.prog, '_plumbs'):
             self.prog._plumbs = K.plumbs()
         out = []
         for f in self.callees(k):
             P = self.prog._plumbs.get(self.prog.D['stable'].get(f, f))
             if P and P['env']:
-                out.append('("%s", %s)' % (f, lst(str(c) for c in P['env'])))
-        return lst(out)
+                out.append((f, P['env']))
+        return out
+
+    def selfs(self, k):
+        return lst('("%s", %s)' % (f, lst(str(c) for c in cs)) for f, cs in self.selfs_of(k))
+
+    def cpl_glue(self, k):
+        """Function `k`'s completeness from its pack's `emit_cpl` (`cplOk_of_emitOkK2C`)."""
+        j, D = self.j[k], self.prog.D
+        chain = 'SelfsOk.nil'
+        for f, _ in reversed(self.selfs_of(k)):
+            i = self.j[D['stable'].get(f, f)]
+            chain = ('(SelfsOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [cert%d]; decide +kernel)\n'
+                     '      %s)' % (i, i, i, chain))
+        return ('theorem cplOk%d : B2C.CplOk %d :=\n' % (j, j) +
+                '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by decide) (by decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
+                % (k, j, j) +
+                '    (by rw [fsEq%d]; rfl) (selfs_of %s)\n' % (j, chain) +
+                '    (by rw [code%d, core%d, plumbEq%d]; exact Fn.«%s».emit_cpl)\n\n' % (j, j, j, k))
 
     def callees(self, k):
         return sorted(G.callees(self.prog.D['core'][k][1]))
@@ -261,10 +279,11 @@ class Packs:
                          '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
-                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n\n' % j)
+                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n\n' % j +
+                         (self.cpl_glue(k) if self.kc(k) else ''))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
-                    'public import LeanVM.Guest.Emit.Glue\n' +
+                    'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
                     ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
@@ -310,17 +329,25 @@ class Packs:
                 return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
             return 'Checked.static%d' % j
 
+        cpl = set(k for k in on if self.kc(k))
+
+        def complete(j):
+            return 'Glue.cplOk%d' % j if self.order[j - 1] in cpl else 'B2C.CplcFn.ok%d' % j
+
         sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
+        cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All', '`RunSound` and the windows\' static checks of every compiled function: '
+        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
                        'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
-                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\n' +
+                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\nimport LeanVM.Guest.B2C.CplcFn\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nset_option linter.all false\n\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'
                 '/-- The functions on the verified emitter, by index: %d of %d. -/\n' % (len(on), n) +
-                'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) + sb +
+                'def onEmitter : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on) +
+                '/-- The functions whose completeness is the verified emitter\'s, by index: %d. -/\n' % len(cpl) +
+                'def onCpl : List ℕ := %s\n\n' % lst(str(self.j[k]) for k in on if k in cpl) + sb +
                 '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness: the emitter\'s checks where they '
                 'pass, the local check elsewhere. -/\n'
                 'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
@@ -330,7 +357,11 @@ class Packs:
                 '/-- **Every function\'s windows pass their static checks**: the emitter\'s where its checks pass '
                 '(`emit_static`), their own elsewhere. -/\n'
                 'theorem staticOk_all : ∀ j, 1 ≤ j → j < nFns → StaticAt j := fun j h1 h2 ↦\n' +
-                tt + '\n\nend\nend LeanVM.Guest.Emit\n')
+                tt + '\n\n' + cb +
+                '/-- **Every compiled function is complete**: by the emitter\'s check where it passes '
+                '(`cplOk_of_emitOkK2C`), by its completeness certificate elsewhere (`B2C/CplcFn`). -/\n'
+                'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.CplOk j := fun j h1 h2 ↦\n' +
+                ct + '\n\nend\nend LeanVM.Guest.Emit\n')
 
 def existing():
     """The files this writes, as the tree has them."""
