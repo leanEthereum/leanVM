@@ -217,15 +217,17 @@ theorem fnCost_eq (f : String) (σ : Val) (op : Opcode) :
       · rfl
       · have hnd := F.armsNodup
         rw [hko] at hnd
-        simp [hnd]
+        simp only [Bool.true_and, decide_eq_true_eq]
+        exact hnd
     have hal : Complete.alL (placedG i).fn.body (guestTraced.getD i default).core.body = true := F.aligned
-    rw [hk, if_pos hal, Deployed.pathCountN, hj, Deployed.pathCount, Deployed.pmaxOf, ← F.pmax,
+    dsimp only
+    rw [hk]
+    simp only [hal, ↓reduceIte, Deployed.pathCountN, hj]
+    rw [Deployed.pathCount, Deployed.pmaxOf, ← F.pmax,
       getD_ofCnt, F.arms, armsCost_eq, armsOf, tf_core hi, coreProgram_getElem hi]
 
 /-- The guest's jump tables have `Deployed.Data.jtSlots` slots. -/
-theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := by
-  show slotsG.size = _
-  exact slotsG_size_deployed
+theorem slots_size : W0.slots.size = Deployed.Data.jtSlots := slotsG_size_deployed
 
 /-! ## The run -/
 
