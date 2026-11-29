@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Compiler.Moded
 public import LeanVM.Compiler.Kernel.Hoist
+public import LeanVM.Compiler.Kernel.Hints
 
 /-!
 # The modedness check for the kernel
@@ -263,30 +264,42 @@ end
 
 /-! ## The hints in a trie -/
 
-/-- The hints of the instructions `xs` from position `i` on, added to `m`: each nonempty list
-at its position. -/
-def hintsTrieFrom : Nat → NMap (List LHint) → List LInstr → NMap (List LHint)
+/-- The hint lists `hs` from position `i` on, added to `m`: each nonempty list at its position. -/
+def hintsTrieFrom : Nat → NMap (List LHint) → List (List LHint) → NMap (List LHint)
   | _, m, [] => m
-  | i, m, x :: xs => hintsTrieFrom (i + 1) (if x.hints.isEmpty then m else m.insert i x.hints) xs
+  | i, m, x :: xs => hintsTrieFrom (i + 1) (if x.isEmpty then m else m.insert i x) xs
 
 /-- **A function's hints in a trie**, keyed by position. -/
-def hintsTrie (code : List LInstr) : NMap (List LHint) := hintsTrieFrom 0 {} code
+def hintsTrie (hs : List (List LHint)) : NMap (List LHint) := hintsTrieFrom 0 {} hs
+
+/-- The trie of hints given by position (`hintsSparse`). -/
+def hintsTrieS (hs : List (Nat × List LHint)) : NMap (List LHint) :=
+  hs.foldl (fun m x => m.insert x.1 x.2) {}
+
+theorem hintsTrieFrom_sparse : ∀ (xs : List (List LHint)) (i : Nat) (m : NMap (List LHint)),
+    hintsTrieFrom i m xs = (hintsSparse i xs).foldl (fun m x => m.insert x.1 x.2) m
+  | [], _, _ => rfl
+  | x :: xs, i, m => by
+      rw [hintsTrieFrom, hintsSparse, hintsTrieFrom_sparse xs]
+      split <;> rfl
+
+theorem hintsTrie_sparse (hs : List (List LHint)) : hintsTrie hs = hintsTrieS (hintsSparse 0 hs) :=
+  hintsTrieFrom_sparse hs 0 {}
 
 /-- The hints at position `pos` the trie gives. -/
 def hintsOf (m : NMap (List LHint)) (pos : Nat) : List LHint := (m.get? pos).getD []
 
-theorem hintsOf_from : ∀ (xs : List LInstr) (i : Nat) (m : NMap (List LHint)),
+theorem hintsOf_from : ∀ (xs : List (List LHint)) (i : Nat) (m : NMap (List LHint)),
     (∀ q, i ≤ q → m.get? q = none) → ∀ p,
-    hintsOf (hintsTrieFrom i m xs) p =
-      if p < i then hintsOf m p else (xs.map (·.hints)).getD (p - i) []
+    hintsOf (hintsTrieFrom i m xs) p = if p < i then hintsOf m p else xs.getD (p - i) []
   | [], i, m, hm, p => by
-      simp only [hintsTrieFrom, List.map_nil, List.getD_nil]
+      simp only [hintsTrieFrom, List.getD_nil]
       by_cases h : p < i
       · simp only [h, ↓reduceIte]
       · simp only [h, ↓reduceIte, hintsOf, hm p (by omega), Option.getD_none]
   | x :: xs, i, m, hm, p => by
       have hm' : ∀ q, i + 1 ≤ q →
-          (if x.hints.isEmpty then m else m.insert i x.hints).get? q = none := by
+          (if x.isEmpty then m else m.insert i x).get? q = none := by
         intro q hq
         split
         · exact hm q (by omega)
@@ -300,8 +313,7 @@ theorem hintsOf_from : ∀ (xs : List LInstr) (i : Nat) (m : NMap (List LHint)),
         · simp only [NMap.get?_insert, show p ≠ i by omega, ↓reduceIte]
       · subst h2
         have h4 : p < p + 1 := Nat.lt_succ_self p
-        simp only [h4, Nat.lt_irrefl, ↓reduceIte, Nat.sub_self, List.map_cons, List.getD_cons_zero,
-          hintsOf]
+        simp only [h4, Nat.lt_irrefl, ↓reduceIte, Nat.sub_self, List.getD_cons_zero, hintsOf]
         split
         · next he => simp [hm p (Nat.le_refl _), List.isEmpty_iff.mp he]
         · simp [NMap.get?_insert]
@@ -313,8 +325,8 @@ theorem hintsOf_from : ∀ (xs : List LInstr) (i : Nat) (m : NMap (List LHint)),
         simp
 
 theorem hintsOf_trie (code : Array LInstr) (pos : Nat) :
-    hintsOf (hintsTrie code.toList) pos = (code.map (·.hints)).getD pos [] := by
-  rw [hintsTrie, hintsOf_from code.toList 0 {} (fun _ _ => rfl) pos]
+    hintsOf (hintsTrie (code.toList.map (·.hints))) pos = (code.map (·.hints)).getD pos [] := by
+  rw [hintsTrie, hintsOf_from _ 0 {} (fun _ _ => rfl) pos]
   simp only [Nat.not_lt_zero, ↓reduceIte, Nat.sub_zero]
   rw [← Array.toList_map]
   generalize code.map (·.hints) = a
@@ -331,7 +343,7 @@ def modedBWith (hoist : Nat → PFn → Except String Lowered) (tf : TracedFn) (
       let cells := blockCells pf.locs ({}, {}) tf.core.body
       l.code.toList.length == blockSize pf.fn.body &&
         (chkLK ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow tf.core.body⟩
-          (hintsOf (hintsTrie l.code.toList)) pf.fn.body 0 0 tf.core.body (entryS tf)).isSome
+          (hintsOf (hintsTrie (l.code.toList.map (·.hints)))) pf.fn.body 0 0 tf.core.body (entryS tf)).isSome
   | .error _ => false
 
 theorem modedBWith_hoistFn : modedBWith hoistFn = modedB := by
@@ -340,7 +352,7 @@ theorem modedBWith_hoistFn : modedBWith hoistFn = modedB := by
   cases hh : hoistFn (sigOf tf).1 pf.fn with
   | error e => rfl
   | ok l =>
-    have hk : hintsOf (hintsTrie l.code.toList) =
+    have hk : hintsOf (hintsTrie (l.code.toList.map (·.hints))) =
         hintsAt ⟨pf.locs, (blockCells pf.locs ({}, {}) tf.core.body).1,
           (blockCells pf.locs ({}, {}) tf.core.body).2, l.code.map (·.hints),
           constPow tf.core.body⟩ := by
@@ -362,6 +374,33 @@ theorem modedBK_eq : modedBK = modedB := by
 theorem hoistFnK_of_lateFree {n : Nat} {pf : PFn} (h : lateFreeK pf = true) :
     hoistFnK n pf = .ok (emitFn pf).1 := by
   simp only [hoistFnK, h, ↓reduceIte]
+
+/-- `lateFreeK` with the emitted code's hints read from the placed statements (`blockHints`). -/
+def lateFreeH (pf : PFn) : Bool :=
+  let s := shapeOfK pf
+  (lateSitesK (pathAt (pathsK s)) s.rets.toList (sitesOfL (blockHints pf.body))).isEmpty
+
+theorem lateFreeK_eq_H (pf : PFn) : lateFreeK pf = lateFreeH pf := by
+  simp only [lateFreeK, lateFreeH, emitFn_hints]
+
+/-- **What the checks read of hoisted code**: its size and its hints by position. -/
+def hoistedHints (l : Lowered) : Nat × List (Nat × List LHint) :=
+  (l.code.size, hintsSparse 0 (l.code.toList.map (·.hints)))
+
+/-- The hoisted code of `pf`, if hoisting succeeds. -/
+def lowOf (hoist : Nat → PFn → Except String Lowered) (n : Nat) (pf : PFn) : Lowered :=
+  match hoist n pf with
+  | .ok l => l
+  | .error _ => default
+
+/-- **The hoisted hints of a function no reservation follows late**, from its placed statements:
+no evaluation of `emitFn`. -/
+theorem hoistedHints_of_lateFree {n S : Nat} {pf : PFn} {HS : List (Nat × List LHint)}
+    (h : lateFreeH pf = true) (hS : blockSize pf.body = S)
+    (hH : hintsSparse 0 (blockHints pf.body) = HS) :
+    (hoistFnK n pf).map hoistedHints = .ok (S, HS) := by
+  rw [hoistFnK_of_lateFree ((lateFreeK_eq_H pf).trans h)]
+  simp only [Except.map, hoistedHints, emitFn_size, emitFn_hints, hS, hH]
 
 /-! ## The jump tables' slots -/
 
@@ -426,21 +465,35 @@ and products `LC`, `MC`. -/
 def mcxOf (tf : TracedFn) (pf : Placed) (l : Lowered) (LC MC : NMap Unit) : MCx :=
   ⟨pf.locs, LC, MC, l.code.map (·.hints), constPow tf.core.body⟩
 
-/-- **`modedBWith` from its parts**: the hoisting's result `l`, the cells written out, the hints'
-trie written out, the walk's end. -/
+/-- **`modedBWith` from its parts**: the argument count `n`, what the checks read of the hoisted
+code (its size `S`, its hints by position `HS`), the cells written out, the hints' trie written out,
+the walk's end, the walk's context naming the hoisted code by `lowOf` (the walk reads no hint
+through it). -/
 theorem modedBWith_of {hoist : Nat → PFn → Except String Lowered} {tf : TracedFn} {pf : Placed}
-    {l : Lowered} {LC MC : NMap Unit} {HT : NMap (List LHint)} {st : MSt}
-    (hp : ptrsB tf pf = true) (hh : hoist (sigOf tf).1 pf.fn = .ok l)
-    (hc : blockCells pf.locs ({}, {}) tf.core.body = (LC, MC)) (ht : hintsTrie l.code.toList = HT)
-    (hs : l.code.toList.length = blockSize pf.fn.body)
-    (hw : chkLK (mcxOf tf pf l LC MC) (hintsOf HT) pf.fn.body 0 0 tf.core.body (entryS tf) = some st) :
+    {n S : Nat} {HS : List (Nat × List LHint)} {LC MC : NMap Unit} {HT : NMap (List LHint)} {st : MSt}
+    (hn : (sigOf tf).1 = n) (hp : ptrsB tf pf = true)
+    (hh : (hoist n pf.fn).map hoistedHints = .ok (S, HS)) (hS : S = blockSize pf.fn.body)
+    (hc : blockCells pf.locs ({}, {}) tf.core.body = (LC, MC)) (ht : hintsTrieS HS = HT)
+    (hw : chkLK (mcxOf tf pf (lowOf hoist n pf.fn) LC MC) (hintsOf HT) pf.fn.body 0 0 tf.core.body
+      (entryS tf) = some st) :
     modedBWith hoist tf pf = true := by
   unfold modedBWith
-  rw [hp, hh]
-  simp only [hc, ht, hs, beq_self_eq_true, Bool.true_and]
-  unfold mcxOf at hw
-  rw [hw]
-  rfl
+  rw [hp, hn]
+  cases hl : hoist n pf.fn with
+  | error e =>
+    rw [hl] at hh
+    simp [Except.map] at hh
+  | ok l =>
+    rw [hl] at hh
+    simp only [Except.map, hoistedHints, Except.ok.injEq, Prod.mk.injEq] at hh
+    obtain ⟨h1, h2⟩ := hh
+    have hlow : lowOf hoist n pf.fn = l := by
+      unfold lowOf
+      rw [hl]
+    rw [hlow] at hw
+    unfold mcxOf at hw
+    simp only [hc, hintsTrie_sparse, h2, ht, Array.length_toList, h1, hS, beq_self_eq_true,
+      Bool.true_and, hw, Option.isSome_some]
 
 /-! ## The cells of loads and products, by parts -/
 
@@ -497,26 +550,52 @@ theorem ptrs_end {p : Atom → Bool} {body : List Stmt} {k : Nat} (hk : body.len
   rw [List.drop_eq_nil_of_le hk]
   rfl
 
-/-! ## The hints' trie, by parts -/
+/-! ## The hints by position, by parts -/
 
-theorem hintsTrieFrom_append : ∀ (xs ys : List LInstr) (i : Nat) (m : NMap (List LHint)),
-    hintsTrieFrom i m (xs ++ ys) = hintsTrieFrom (i + xs.length) (hintsTrieFrom i m xs) ys
-  | [], _, i, m => rfl
-  | x :: xs, ys, i, m => by
-      rw [List.cons_append, hintsTrieFrom, hintsTrieFrom, hintsTrieFrom_append xs ys, List.length_cons,
-        Nat.add_assoc, Nat.add_comm 1]
+/-- The hints by position of a body from statement `a`, by the run of `m` statements there. -/
+theorem sparse_part {body : List PStmt} {a m k k' : Nat} {P : List (Nat × List LHint)}
+    (h : hintsSparse k (blockHints ((body.drop a).take m)) = P)
+    (hk : k + blockSize ((body.drop a).take m) = k') :
+    hintsSparse k (blockHints (body.drop a)) = P ++ hintsSparse k' (blockHints (body.drop (a + m))) := by
+  rw [← List.take_append_drop m (body.drop a), blockHints_append, hintsSparse_append, h,
+    blockHints_length, hk, drop_drop_add]
 
-/-- The hints of the code from instruction `a`, by the chunk of `m` instructions there. -/
-theorem hints_part {code : List LInstr} {a m : Nat} {M M' : NMap (List LHint)}
-    (h : hintsTrieFrom a M ((code.drop a).take m) = M') (hm : a + m ≤ code.length) :
-    hintsTrieFrom a M (code.drop a) = hintsTrieFrom (a + m) M' (code.drop (a + m)) := by
-  rw [← List.take_append_drop m (code.drop a), hintsTrieFrom_append, h, drop_drop_add,
-    List.length_take, List.length_drop, Nat.min_eq_left (by omega)]
-
-theorem hints_end {code : List LInstr} {k : Nat} (hk : code.length ≤ k) (M : NMap (List LHint)) :
-    hintsTrieFrom k M (code.drop k) = M := by
-  rw [List.drop_eq_nil_of_le hk]
+theorem sparse_end {body : List PStmt} {k a : Nat} (h : body.length ≤ a) :
+    hintsSparse k (blockHints (body.drop a)) = [] := by
+  rw [List.drop_eq_nil_of_le h]
   rfl
+
+/-- The hints by position of a chain's stages from stage `i`, by stage `i`. -/
+theorem sparse_stage {sts : List (List (List PStmt))} {i k k' : Nat} {P : List (Nat × List LHint)}
+    (hi : i < sts.length) (h : hintsSparse k (armsHints (sts.getD i [])) = P)
+    (hk : k + armsSize (sts.getD i []) = k') :
+    hintsSparse k (stagesHints (sts.drop i)) = P ++ hintsSparse k' (stagesHints (sts.drop (i + 1))) := by
+  rw [List.drop_eq_getElem_cons hi, stagesHints, hintsSparse_append, armsHints_length]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some] at h hk
+  rw [h, hk]
+
+theorem sparse_stages_end {sts : List (List (List PStmt))} {k i : Nat} (h : sts.length ≤ i) :
+    hintsSparse k (stagesHints (sts.drop i)) = [] := by
+  rw [List.drop_eq_nil_of_le h]
+  rfl
+
+/-- The hints by position of a stage's arms from arm `a`, by the run of `m` arms there. -/
+theorem sparse_arms {pas : List (List PStmt)} {a m k k' : Nat} {P : List (Nat × List LHint)}
+    (h : hintsSparse k (armsHints ((pas.drop a).take m)) = P)
+    (hk : k + armsSize ((pas.drop a).take m) = k') :
+    hintsSparse k (armsHints (pas.drop a)) = P ++ hintsSparse k' (armsHints (pas.drop (a + m))) := by
+  rw [← List.take_append_drop m (pas.drop a), armsHints_append, hintsSparse_append, h,
+    armsHints_length, hk, drop_drop_add]
+
+theorem sparse_arms_end {pas : List (List PStmt)} {k a : Nat} (h : pas.length ≤ a) :
+    hintsSparse k (armsHints (pas.drop a)) = [] := by
+  rw [List.drop_eq_nil_of_le h]
+  rfl
+
+/-- A chain's hints: its head's, two bare instructions', its stages'. -/
+theorem stmtHints_chain (hs : List LHint) (join x entry one sfp : Cell) (firsts : List Nat)
+    (stages : List (List (List PStmt))) :
+    stmtHints (.chain hs join x entry one sfp firsts stages) = [hs, [], []] ++ stagesHints stages := rfl
 
 /-! ## Runs of top-level statements -/
 

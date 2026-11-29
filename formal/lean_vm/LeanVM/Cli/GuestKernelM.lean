@@ -13,15 +13,19 @@ Part of `lake exe guest-kernel` (cli/GuestKernel.lean, which writes, checks and 
 slots, in their kernel forms) for every entry `i`, in `Guest/Compiled/K/`, and `MAll.lean`, which
 collects them into `KEval.mOkAll : Cpl.MOkAll`:
 
-* `M{k}.lean`: runs of entries, each run of at most `maxDecl` instructions in one declaration; an
-  entry the pieces place in parts (`cutNames`) on the placed function their walk's last state
-  gives (`placedOf … cut{j}_end`, `CplEval.placedAt_cut`);
-* for the entries of `bigNames`, the modedness walk by parts (`Compiler/Kernel/Moded.lean`):
-  `MB{j}D{d}.lean` the data (the hints by position, the cells of loads and products, the cells the
-  walk's states add), `MB{j}.lean` the states (`state_lit`) and names, `MB{j}P{m}.lean` the
-  kernel's checks: runs of top-level statements (`runK`), a chain's head (`chainHeadOf`) and its
-  stages' arms by runs (`armsAccK`), the joins (`joinAcc`); `MB{j}Ok.lean` their composition
-  (`run_part`, `chkSK_chain`, `stage_part`, `accArms`, `modedBWith_of`).
+* `M{k}.lean`: runs of the entries of at most `bigMin` instructions, each run of at most `maxDecl`
+  instructions in one declaration;
+* every other entry (and the four the pieces place in parts, `cutNames`) by parts
+  (`Compiler/Kernel/Moded.lean`): `H{j}.lean` (its data in `HD{j}D{d}.lean`) the placed function,
+  `guest-cpleval`'s written out (`CplEval.plc{j}`, `CplEval.place{j}`) or the cut walk's last
+  state's (`CplEval.placedAt_cut`), and what the checks read of its hoisted code (`hhK{j}`: its size
+  and its hints by position, from the placed statements when no reservation follows late,
+  `hoistedHints_of_lateFree`), which the `T*` checks read too; `MB{j}D{d}.lean` the data (the cells
+  of loads and products, the cells the walk's states add), `MB{j}.lean` the states (`state_lit`)
+  and names, `MB{j}P{m}.lean` the kernel's checks: runs of top-level statements (`runK`), a chain's
+  head (`chainHeadOf`) and its stages' arms by runs (`armsAccK`), the joins (`joinAcc`);
+  `MB{j}Ok.lean` their composition (`run_part`, `chkSK_chain`, `stage_part`, `accArms`,
+  `modedBWith_of`).
 
 Every state written out is computed here natively; the kernel checks each step.
 -/
@@ -37,6 +41,11 @@ namespace GuestKernelM
 def maxDecl : Nat := 1000
 /-- A run module's budget of instructions. -/
 def maxModule : Nat := 9000
+/-- The entries of more instructions are checked by parts (`guest-cpleval`'s `maxDecl`: it writes
+their placed functions out). -/
+def bigMin : Nat := 1000
+/-- `guest-cpleval`'s run modules' budget of instructions (its `maxModule`). -/
+def cplMaxModule : Nat := 9000
 /-- A big entry's run of top-level statements: its budget of instructions. -/
 def maxRun : Nat := 1500
 /-- A big entry's run of arms: its budget of instructions. -/
@@ -50,8 +59,8 @@ def maxDef : Nat := 24000
 
 /-- The functions the pieces place in parts (`guest-pieces`' `cutNames`). -/
 def cutNames : List String := ["verify_tables", "verify_sig_lean_sphincs", "sp_wots", "__loop2_main"]
-/-- The functions of `cutNames` checked by parts. -/
-def bigNames : List String := ["sp_wots", "__loop2_main"]
+/-- The functions `guest-cpleval` tests by parts, in modules of their own (its `bigNames`). -/
+def cplBigNames : List String := ["sp_wots", "__loop2_main"]
 
 def modBase : String := "LeanVM.Guest.Compiled.K"
 
@@ -270,14 +279,14 @@ def pJAcc (a : JAcc) : String :=
 
 /-! ## Runs of entries -/
 
-/-- Runs of entries `[a, b)`, each of at most `maxDecl` instructions, a cut entry alone. -/
-def runsOf (cutEntries : List Nat) (sizes : Array Nat) : List (Nat × Nat) := Id.run do
+/-- Runs of entries `[a, b)`, each of at most `maxDecl` instructions, an entry of `big` alone. -/
+def runsOf (big : List Nat) (sizes : Array Nat) : List (Nat × Nat) := Id.run do
   let mut out : Array (Nat × Nat) := #[]
   let mut a : Option Nat := none
   let mut acc := 0
   for i in [0:sizes.size] do
     let n := sizes[i]!
-    if cutEntries.contains i then
+    if big.contains i then
       if let some a' := a then out := out.push (a', i)
       out := out.push (i, i + 1)
       a := none
@@ -294,15 +303,69 @@ def runsOf (cutEntries : List Nat) (sizes : Array Nat) : List (Nat × Nat) := Id
   if let some a' := a then out := out.push (a', sizes.size)
   return out.toList
 
-def runThm (cutEntries : List Nat) (sizes : Array Nat) (names : Array String) (a b : Nat) : String :=
+def runThm (sizes : Array Nat) (names : Array String) (a b : Nat) : String :=
   let n := (List.range' a (b - a)).foldl (fun s i => s + sizes[i]!) 0
   let what := if b = a + 1 then s!"`{names[a]!}`" else s!"`{names[a]!}` to `{names[b - 1]!}`"
-  let doc := s!"\n/-- The checks of entries {a} to {b - 1} ({what}, {n} instructions). -/\n"
-  if cutEntries.contains a then
-    s!"\ntheorem mOkC_{a} : mOkWith {a} (placedOf {tfOf a} cut{a}_end).1 = true := by\n  decide +kernel\n" ++
-      doc ++ s!"theorem mOk_{a}_{b} : (List.range' {a} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of (CplEval.placedAt_cut cut{a}_walk cut{a}_tailOk cut{a}_head)\n    mOkC_{a})\n"
-  else
-    doc ++ s!"theorem mOk_{a}_{b} : (List.range' {a} {b - a}).all mOkAt = true := by\n  decide +kernel\n"
+  s!"\n/-- The checks of entries {a} to {b - 1} ({what}, {n} instructions). -/\n" ++
+    s!"theorem mOk_{a}_{b} : (List.range' {a} {b - a}).all mOkAt = true := by\n  decide +kernel\n"
+
+/-! ## `guest-cpleval`'s placed functions -/
+
+/-- `guest-cpleval`'s runs of entries (cli/GuestCplEval.lean, `runsOf`): a cut entry or one of more
+than `bigMin` instructions alone. -/
+def cplRunsOf (cutEntries : List Nat) (sizes : Array Nat) : List (Nat × Nat) := Id.run do
+  let mut out : Array (Nat × Nat) := #[]
+  let mut a : Option Nat := none
+  let mut acc := 0
+  for i in [0:sizes.size] do
+    let n := sizes[i]!
+    if cutEntries.contains i || n > bigMin then
+      if let some a' := a then out := out.push (a', i)
+      a := none
+      acc := 0
+      out := out.push (i, i + 1)
+      continue
+    if a.isSome && acc + n > bigMin then
+      out := out.push (a.get!, i)
+      a := none
+      acc := 0
+    if a.isNone then a := some i
+    acc := acc + n
+  if let some a' := a then out := out.push (a', sizes.size)
+  return out.toList
+
+/-- The run module `Cpl/Eval/R{k}` of each entry `guest-cpleval` tests alone (cli/GuestCplEval.lean,
+its modules of runs): there an entry of more than `bigMin` instructions is placed, written out
+(`CplEval.plc{j}`, `CplEval.place{j}`). -/
+def cplModOf (cutEntries cplBig : List Nat) (sizes : Array Nat) : Std.HashMap Nat Nat := Id.run do
+  let mut mods : Array (List (Nat × Nat)) := #[]
+  let mut cur : List (Nat × Nat) := []
+  let mut acc := 0
+  for (a, b) in cplRunsOf cutEntries sizes do
+    if cplBig.contains a then
+      if !cur.isEmpty then mods := mods.push cur
+      cur := []
+      acc := 0
+      continue
+    let n := (List.range' a (b - a)).foldl (fun s i => s + sizes[i]!) 0
+    let cut := cutEntries.contains a
+    if !cur.isEmpty && (acc + n > cplMaxModule || cut || cur.any (cutEntries.contains ·.1)) then
+      mods := mods.push cur
+      cur := []
+      acc := 0
+    cur := cur ++ [(a, b)]
+    acc := acc + n
+  if !cur.isEmpty then mods := mods.push cur
+  let mut m : Std.HashMap Nat Nat := {}
+  for (ms, k) in mods.toList.zipIdx do
+    for (a, _) in ms do m := m.insert a k
+  return m
+
+/-- Where a big entry's placed function comes from: the pieces' cut walk, or `guest-cpleval`'s
+`CplEval.plc{j}` in its module `Cpl/Eval/R{k}`. -/
+inductive Place where
+  | cut
+  | plc (k : Nat)
 
 /-! ## A big entry by parts -/
 
@@ -325,55 +388,98 @@ structure Big where
   states : String := ""
   items : Array Item := #[]
 
-/-- The modules of big entry `j`. -/
-def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) : Except String (List (String × String)) := do
+/-- Texts grouped, in order, into groups of at most `budget` by their weights. -/
+def groupBy (xs : Array (Nat × String)) (budget : Nat) : Array String := Id.run do
+  let mut out : Array String := #[]
+  let mut cur := ""
+  let mut w := 0
+  for (x, t) in xs do
+    if !cur.isEmpty && w + x > budget then
+      out := out.push cur
+      cur := ""
+      w := 0
+    cur := cur ++ t
+    w := w + x
+  if !cur.isEmpty then out := out.push cur
+  return out
+
+/-- A declaration with no bound on the kernel's work: the module's time bounds it. -/
+def unbounded : String := "\nset_option maxHeartbeats 0 in"
+
+/-- The modules of big entry `j` placed as `pf` (from `src`): `H{j}` (with its data `HD{j}D*`) the
+placement and what the checks read of the hoisted code, shared with the `T*` checks; `MB{j}D*`,
+`MB{j}`, `MB{j}P*`, `MB{j}Ok` the checks by parts. -/
+def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) (src : Place) :
+    Except String (List (String × String)) := do
   let pb := pf.fn.body
   let cb := tf.core.body
   let n := (sigOf tf).1
-  if !lateFreeK pf.fn then throw s!"entry {j}: not late free"
-  let l := (emitFn pf.fn).1
-  match hoistFn n pf.fn with
-  | .ok l' => if l'.code.toList.map (·.hints) != l.code.toList.map (·.hints) then
-      throw s!"entry {j}: hoisting moves hints"
-  | .error e => throw s!"entry {j}: {e}"
+  let l ← match hoistFn n pf.fn with
+    | .ok l => pure l
+    | .error e => throw s!"entry {j}: {e}"
+  let lf := lateFreeK pf.fn
   let code := l.code.toList
+  let S := code.length
+  if S != blockSize pb then throw s!"entry {j}: the hoisted code's size"
+  let hs := hintsSparse 0 (code.map (·.hints))
+  if lf && hs != hintsSparse 0 (blockHints pb) then throw s!"entry {j}: the emitted hints differ"
   let cells := blockCells pf.locs ({}, {}) cb
-  let ht := hintsTrie code
   let cx : MCx := ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow cb⟩
-  let hk := hintsOf ht
+  let hk := hintsOf (hintsTrieS hs)
   if !ptrsB tf pf then throw s!"entry {j}: shifted pointers"
   let tfs := s!"tfK{j}"
   let pbs := s!"pbK{j}"
   let cbs := s!"cbK{j}"
   let cxs := s!"cxK{j}"
   let hks := s!"hkK{j}"
+  -- the placement and the hoisted code: `H{j}`
+  let (place, placeThm, placeImp) := match src with
+    | .cut => (s!"(placedOf {tfOf j} cut{j}_end).1",
+        s!"CplEval.placedAt_cut cut{j}_walk cut{j}_tailOk cut{j}_head",
+        "public import LeanVM.Guest.Compiled.Compiled\n")
+    | .plc k => (s!"CplEval.plc{j}", s!"CplEval.place{j}",
+        s!"public import LeanVM.Guest.Compiled.Cpl.Eval.R{k}\n")
+  let hsItems := hs.map fun (p, h) => s!"({p}, {pList (h.map pLHint)})"
+  let (dhs, fhs) := chunkedDefs s!"The hints by position of entry {j}'s hoisted code." s!"hsd{j}" "(Nat × List LHint)" hsItems
+  let hdMods := groupBy (dhs.toArray.map fun d => (d.length, d)) maxData
+  let hoisted := if lf then
+      s!"\ntheorem lfK{j} : lateFreeH pfK{j}.fn = true := by\n  decide +kernel\n{unbounded}\nkernel_rfl hsK{j} : hintsSparse 0 (blockHints pfK{j}.fn.body) = hsd{j}\n" ++
+      s!"\n/-- **What the checks read of entry {j}'s hoisted code**: its size and its hints by position (no reservation follows late: its emitted code). -/\ntheorem hhK{j} : (hoistFnK {n} pfK{j}.fn).map hoistedHints = .ok ({S}, hsd{j}) :=\n  hoistedHints_of_lateFree lfK{j} szK{j} hsK{j}\n"
+    else
+      s!"{unbounded}\n/-- **What the checks read of entry {j}'s hoisted code**: its size and its hints by position. -/\nkernel_rfl hhK{j} : (hoistFnK {n} pfK{j}.fn).map hoistedHints = .ok ({S}, hsd{j})\n"
+  let hText := fhs ++
+    s!"\n/-- Entry {j} placed. -/\nnoncomputable abbrev pfK{j} : Placed := {place}\n" ++
+    s!"\n/-- **Entry {j}'s placement.** -/\ntheorem placeK{j} : placedAt {j} = some pfK{j} :=\n  {placeThm}\n" ++
+    s!"\ntheorem szK{j} : blockSize pfK{j}.fn.body = {S} := by\n  decide +kernel\n" ++ hoisted
+  let hImp := String.join ((List.range hdMods.size).map fun d => s!"public import {modBase}.HD{j}D{d}\n") ++
+    placeImp ++ "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Compiler.KernelLit\npublic meta import LeanVM.Compiler.DataLit\n"
+  let dataImp := "public import LeanVM.Compiler.Kernel.Moded\npublic meta import LeanVM.Compiler.DataLit\n"
+  let mut files : List (String × String) := []
+  for (dm, d) in hdMods.toList.zipIdx do
+    files := files ++ [(s!"HD{j}D{d}", header s!"HD{j}D{d}" s!"The hints by position of entry {j}'s hoisted code." ++ dataImp ++ openingD ++ dm ++ closing)]
+  files := files ++ [(s!"H{j}", header s!"H{j}" s!"Entry {j} (`{tf.core.name}`) placed and what the checks read of its hoisted code." ++ hImp ++ opening ++ hText ++ closing)]
+  -- the checks by parts
   let mut B : Big := {}
-  -- data: the hints, the cells
-  let hintItems := code.zipIdx.filterMap fun (ins, p) =>
-    if ins.hints.isEmpty then none else some s!"({p}, {pList (ins.hints.map pLHint)})"
-  let (dht, fht) := chunkedDefs s!"The hints of entry {j}'s code, by position." s!"htd{j}" "(Nat × List LHint)" hintItems
   let (dlc, flc) := chunkedDefs s!"The cells of entry {j}'s loads." s!"lcd{j}" "(Nat × Unit)" ((nmapKeys cells.1).map fun c => s!"({c}, ())")
   let (dmc, fmc) := chunkedDefs s!"The cells of entry {j}'s products." s!"mcd{j}" "(Nat × Unit)" ((nmapKeys cells.2).map fun c => s!"({c}, ())")
-  B := { B with data := B.data ++ (dht ++ dlc ++ dmc).toArray }
-  B := { B with states := B.states ++ fht ++ flc ++ fmc ++
+  B := { B with data := B.data ++ (dlc ++ dmc).toArray }
+  B := { B with states := B.states ++ flc ++ fmc ++
     s!"\n/-- Entry {j}. -/\nnoncomputable abbrev {tfs} : TracedFn := {tfOf j}\n" ++
-    s!"\n/-- Entry {j} placed. -/\nnoncomputable abbrev pfK{j} : Placed := (placedOf {tfs} cut{j}_end).1\n" ++
     s!"\n/-- Entry {j}'s placed body. -/\nnoncomputable abbrev {pbs} : List PStmt := pfK{j}.fn.body\n" ++
     s!"\n/-- Entry {j}'s core body. -/\nnoncomputable abbrev {cbs} : List Stmt := {tfs}.core.body\n" ++
-    s!"\n/-- Entry {j}'s code, hoisted (late free: emitted). -/\nnoncomputable abbrev lK{j} : Lowered := (emitFn pfK{j}.fn).1\n" ++
-    s!"\n/-- The hints of entry {j}'s code. -/\nstate_lit htK{j} : NMap (List LHint) := NMap.insertAll \{} htd{j}\n" ++
+    s!"\n/-- Entry {j}'s code, hoisted. -/\nnoncomputable abbrev lK{j} : Lowered := lowOf hoistFnK {n} pfK{j}.fn\n" ++
+    s!"\n/-- The hints of entry {j}'s code. -/\nstate_lit htK{j} : NMap (List LHint) := NMap.insertAll \{} hsd{j}\n" ++
     s!"\n/-- The cells of entry {j}'s loads. -/\nstate_lit lcK{j} : NMap Unit := NMap.insertAll \{} lcd{j}\n" ++
     s!"\n/-- The cells of entry {j}'s products. -/\nstate_lit mcK{j} : NMap Unit := NMap.insertAll \{} mcd{j}\n" ++
     s!"\n/-- The context of entry {j}'s walk. -/\nnoncomputable abbrev {cxs} : MCx := mcxOf {tfs} pfK{j} lK{j} lcK{j} mcK{j}\n" ++
     s!"\n/-- The hints of entry {j}'s walk. -/\nnoncomputable abbrev {hks} : Nat → List LHint := hintsOf htK{j}\n" }
   -- the whole-function facts
   B := { B with items := B.items ++ #[
-    (code.length / 4, s!"\ntheorem lf{j} : lateFreeK pfK{j}.fn = true := by\n  decide +kernel\n"),
-    (code.length / 4, s!"\ntheorem hs{j} : lK{j}.code.toList.length = blockSize pfK{j}.fn.body := by\n  decide +kernel\n"),
-    (code.length / 2, s!"\nkernel_rfl ht{j} : hintsTrie lK{j}.code.toList = htK{j}\n"),
-    (code.length / 2, s!"\nkernel_rfl lc{j} : blockCells pfK{j}.locs (\{}, \{}) {cbs} = (lcK{j}, mcK{j})\n"),
-    (code.length / 2, s!"\ntheorem pt{j} : ptrsB {tfs} pfK{j} = true := by\n  decide +kernel\n"),
-    (code.length / 8, s!"\ntheorem lp{j} : Complete.loopFnB loopsG {tfs} = true := by\n  decide +kernel\n\ntheorem lb{j} : Complete.loopB loopsG {tfs} pfK{j} = true := by\n  decide +kernel\n\ntheorem tb{j} : tablesBK slotsG.toList Deployed.Data.jtSlots pfK{j}.fn.body = true := by\n  decide +kernel\n")] }
+    (1, s!"\ntheorem sg{j} : (sigOf {tfs}).1 = {n} := by\n  decide +kernel\n"),
+    (hs.length / 4, s!"{unbounded}\nkernel_rfl ht{j} : hintsTrieS hsd{j} = htK{j}\n"),
+    (S / 4, s!"{unbounded}\nkernel_rfl lc{j} : blockCells pfK{j}.locs (\{}, \{}) {cbs} = (lcK{j}, mcK{j})\n"),
+    (S / 4, s!"{unbounded}\ntheorem pt{j} : ptrsB {tfs} pfK{j} = true := by\n  decide +kernel\n"),
+    (S / 8, s!"{unbounded}\ntheorem lp{j} : Complete.loopFnB loopsG {tfs} = true := by\n  decide +kernel\n{unbounded}\ntheorem lb{j} : Complete.loopB loopsG {tfs} pfK{j} = true := by\n  decide +kernel\n{unbounded}\ntheorem tb{j} : tablesBK slotsG.toList Deployed.Data.jtSlots pfK{j}.fn.body = true := by\n  decide +kernel\n")] }
   -- the walk
   let mut st := entryS tf
   let mut stName : String := s!"(entryS {tfs})"
@@ -500,35 +606,16 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) : Except String (List (Stri
   let walkChain := steps.toList.foldr (fun nm acc => s!"(run_part {nm}).trans\n      ({acc})") s!"end{j}"
   let okText :=
     s!"\n/-- **Entry {j}'s modedness walk.** -/\ntheorem walk{j} : chkLK {cxs} {hks} {pbs} 0 0 {cbs} (entryS {tfs}) = some {stName} := by\n  have h := {walkChain}\n  rw [List.drop_zero, List.drop_zero] at h\n  exact h\n" ++
-    s!"\n/-- **Entry {j} is moded.** -/\ntheorem mod{j} : modedBK {tfs} pfK{j} = true :=\n  modedBWith_of pt{j} (hoistFnK_of_lateFree lf{j}) lc{j} ht{j} hs{j} walk{j}\n" ++
-    s!"\n/-- The checks of entry {j} (`{tf.core.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of (CplEval.placedAt_cut cut{j}_walk cut{j}_tailOk cut{j}_head)\n    (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
+    s!"\n/-- **Entry {j} is moded.** -/\ntheorem mod{j} : modedBK {tfs} pfK{j} = true :=\n  modedBWith_of sg{j} pt{j} hhK{j} szK{j}.symm lc{j} ht{j} walk{j}\n" ++
+    s!"\n/-- The checks of entry {j} (`{tf.core.name}`). -/\ntheorem mOk_{j}_{j + 1} : (List.range' {j} 1).all mOkAt = true :=\n  CplEval.range_one (f := mOkAt) (mOkAt_of placeK{j} (mOkWith_of mod{j} lp{j} lb{j} tb{j}))\n"
   -- modules
-  let mut files : List (String × String) := []
-  let mut dmods : Array String := #[]
-  let mut cur := ""
-  for d in B.data do
-    if !cur.isEmpty && cur.length + d.length > maxData then
-      dmods := dmods.push cur
-      cur := ""
-    cur := cur ++ d
-  if !cur.isEmpty then dmods := dmods.push cur
-  let dataImp := "public import LeanVM.Compiler.Kernel.Moded\npublic meta import LeanVM.Compiler.DataLit\n"
+  let dmods := groupBy (B.data.map fun d => (d.length, d)) maxData
   for (dm, d) in dmods.toList.zipIdx do
     files := files ++ [(s!"MB{j}D{d}", header s!"MB{j}D{d}" s!"The data of entry {j}'s modedness walk." ++ dataImp ++ openingD ++ dm ++ closing)]
   let stImp := String.join ((List.range dmods.size).map fun d => s!"public import {modBase}.MB{j}D{d}\n") ++
-    "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Guest.Compiled.Compiled\npublic meta import LeanVM.Compiler.StateLit\npublic meta import LeanVM.Compiler.DataLit\n"
+    s!"public import {modBase}.H{j}\npublic meta import LeanVM.Compiler.StateLit\npublic meta import LeanVM.Compiler.DataLit\n"
   files := files ++ [(s!"MB{j}", header s!"MB{j}" s!"The states of entry {j}'s modedness walk." ++ stImp ++ opening ++ B.states ++ closing)]
-  let mut pmods : Array String := #[]
-  let mut pc := ""
-  let mut pw := 0
-  for (w, it) in B.items do
-    if !pc.isEmpty && pw + w > maxPart then
-      pmods := pmods.push pc
-      pc := ""
-      pw := 0
-    pc := pc ++ it
-    pw := pw + w
-  if !pc.isEmpty then pmods := pmods.push pc
+  let pmods := groupBy B.items maxPart
   for (pm, m) in pmods.toList.zipIdx do
     let imp := s!"public import {modBase}.MB{j}\npublic import LeanVM.Compiler.KernelLit\n" ++
       (if m > 0 then s!"public import {modBase}.MB{j}P{m - 1}\n" else "")
@@ -543,15 +630,17 @@ def bigFiles (j : Nat) (tf : TracedFn) (pf : Placed) : Except String (List (Stri
 def entriesOf (names : Array String) (ns : List String) : List Nat :=
   (List.range names.size).filter fun j => ns.contains names[j]!
 
-/-- **The `M*` modules** of the guest `P` placed as `pls`: (basename, text). -/
+/-- **The `M*` and `H*` modules** of the guest `P` placed as `pls`: (basename, text). -/
 def files (P : List TracedFn) (pls : List Placed) : Except String (List (String × String)) := do
   let sizes := (pls.map fun pf => blockSize pf.fn.body).toArray
   let names := (P.map (·.core.name)).toArray
   let cutEntries := entriesOf names cutNames
-  let bigEntries := entriesOf names bigNames
-  if cutEntries.length != cutNames.length || bigEntries.length != bigNames.length then
-    throw s!"cut entries {cutEntries}, big entries {bigEntries}: a name is missing"
-  let runs := runsOf cutEntries sizes
+  let cplBig := entriesOf names cplBigNames
+  if cutEntries.length != cutNames.length || cplBig.length != cplBigNames.length then
+    throw s!"cut entries {cutEntries}, cpleval's big entries {cplBig}: a name is missing"
+  let bigEntries := (List.range sizes.size).filter fun i => cutEntries.contains i || sizes[i]! > bigMin
+  let cplMods := cplModOf cutEntries cplBig sizes
+  let runs := runsOf bigEntries sizes
   let mut files : List (String × String) := []
   let mut mods : Array (List (Nat × Nat)) := #[]
   let mut cur : List (Nat × Nat) := []
@@ -567,16 +656,18 @@ def files (P : List TracedFn) (pls : List Placed) : Except String (List (String 
     acc := acc + n
   if !cur.isEmpty then mods := mods.push cur
   for (ms, k) in mods.toList.zipIdx do
-    let cut := ms.any (cutEntries.contains ·.1)
-    let imp := "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Compiler.KernelLit\n" ++
-      (if cut then "public import LeanVM.Guest.Compiled.Compiled\n" else "")
-    let body := String.join (ms.map fun (a, b) => runThm cutEntries sizes names a b)
+    let imp := "public import LeanVM.Guest.Compiled.Cpl.ModedAt\npublic import LeanVM.Compiler.KernelLit\n"
+    let body := String.join (ms.map fun (a, b) => runThm sizes names a b)
     files := files ++ [(s!"M{k}", header s!"M{k}" "The kernel's checks of the checked back end, by runs of entries." ++
       imp ++ opening ++ body ++ closing)]
   for j in bigEntries do
     let some tf := P[j]? | throw s!"no entry {j}"
     let some pf := pls[j]? | throw s!"no entry {j}"
-    files := files ++ (← bigFiles j tf pf)
+    let src ← if cutEntries.contains j then pure Place.cut else
+      match cplMods[j]? with
+      | some k => pure (Place.plc k)
+      | none => throw s!"entry {j}: no module of guest-cpleval places it"
+    files := files ++ (← bigFiles j tf pf src)
   -- the collection
   let mut parts : List (Nat × Nat × String) := runs.filterMap fun (a, b) =>
     if bigEntries.contains a then none else some (a, b, s!"mOk_{a}_{b}")
