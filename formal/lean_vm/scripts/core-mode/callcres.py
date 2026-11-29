@@ -747,7 +747,7 @@ def extend(out, why, S, verbose=False):
         # residual is of no family; a dispatch's returned pointer (`retP`, `retM`: `vp`) with a loop's runs at its
         # conditional entry (`callIfR`)
         r, err = None, None
-        for feats in (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'}, FEATURES | {'jt'},
+        for feats in (FEATURES, saved, FEATURES | {'armblock'}, FEATURES | {'dup'},
                       FEATURES | {'dup', 'nohs'}, FEATURES | {'retP', 'retM', 'callIfR'}) + VT_FEATS.get(k, ()):
             I.F.clear()
             I.F.update(feats)
@@ -763,7 +763,6 @@ def extend(out, why, S, verbose=False):
         return r, err
     try:
         cands = [k for k in callc.candidates() if k not in out] + [k for k in leaf_candidates() if k not in out]
-        callc.fa_past_all(cands)
         # each candidate on its own, in worker processes (`pmap.py`)
         for k, (r, err) in zip(cands, pmap(one, cands)):
             if r is None:

@@ -387,27 +387,6 @@ def const_pow(body, v, k=0):
     return False
 
 
-def jt_run():
-    """The jump table's cells `[jtLo, jtHi)` as a run (`Mode.jtRng`; `sigOk` takes it among the own preconditions)."""
-    jt = I.D['jt']
-    return (((), 0), 1, ((), min(jt)), ((), max(jt) + 1))
-
-
-def jt_sym(files):
-    """The jump table's end in the printed certificates as the glue's `CoreMode.jtHi` (`GlueG`), not its value: a
-    function whose run it is changes with the table's length only through the glue."""
-    _, _, (_, lo), (_, hi) = jt_run()
-    pats = [(f'(.num {lo}), (.num {hi})⟩', f'(.num {lo}), (.num CoreMode.jtHi)⟩'),
-            (f'⟨[], {lo}⟩, ⟨[], {hi}⟩⟩', f'⟨[], {lo}⟩, ⟨[], CoreMode.jtHi⟩⟩')]
-    for path, text in list(files.items()):
-        t = text
-        for a, b in pats:
-            t = t.replace(a, b)
-        if t != text:
-            i = t.index('\npublic import ') + 1
-            files[path] = t[:i] + 'public import LeanVM.Guest.CoreMode.GlueG\n' + t[i:]
-
-
 def own_sig(G, np, nr, gl=None):
     """`sigOk`: the function's heap signature, its mode signature's translated (its `preR` with the caller's cells
     `gl` linked, `CoreMode.rngLIs`)."""
@@ -484,16 +463,15 @@ def own_sig(G, np, nr, gl=None):
             h.nv.append(v)
         return h.nv.index(v)
 
-    rlocs = (I.D['comp'].get(CORE_BODY.get('k')) or {}).get('locs') or []
     rvals = next((s[1] for s in body0 if s[0] == 'ret'), [])
 
     def base_p(b, e):
         if b[0] == 'fr' and 2 <= b[1] and b[1] - 2 < np:
             return (b[1] - 2, e)
         if b[0] == 'fr':
-            # a return cell's returned value (`CoreMode.retAtCell`)
-            v = next((v for v in rvals if v < len(rlocs) and rlocs[v] == b[1]), None)
-            return None if v is None else (v, e)
+            # a return cell's returned value: returned word `i` at the cell `2 + np + i` (`sigc.layout`)
+            i = b[1] - 2 - np
+            return (rvals[i], e) if 0 <= i < len(rvals) else None
         if b[0] == 'hp' and 2 <= b[1] and b[1] - 2 < np:
             n = hp_val(body0, b[1] - 2, b[2])
             return None if n is None else (n, e)
@@ -644,9 +622,6 @@ def own_sig(G, np, nr, gl=None):
     if CORE_BODY.get('k') == 'main':
         # `main`'s entry cells, its frame `0`: the constant cells `g^o` (`CoreMode.mainPre`)
         h.pre = list(h.pre) + [((), o) for o in G['entry'] if ((), o) not in h.pre]
-    if 'jt' in I.F:
-        # the jump table's cells, which every frame's entry has written (`entryAbs`)
-        h.preR = list(h.preR) + [jt_run()]
     return h
 
 
@@ -826,7 +801,6 @@ def infer_one(k, S, allow=None, hcsig=None):
             if f in cs and cs[f].key() != h.key():
                 raise No('callee arity')
             cs[f] = h
-    dsp = dsp_of(k, body)
     I.SIGS.clear()
     for f, h in cs.items():
         I.SIGS[I.callee(f)] = h
@@ -852,10 +826,6 @@ def infer_one(k, S, allow=None, hcsig=None):
             # (the inference may want more own preconditions than the signature states: the solver below, at `own`,
             # decides)
             H, Sv, pas = EM.solve(k, P, sigs, sigOf)
-            if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
-                # with frame run cells past their runs, which the frame walk has written at the returns
-                # (`CoreMode.FAW`)
-                H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k))
             if pas.fails or Sv.miss:
                 raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
                          str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
@@ -890,7 +860,7 @@ def infer_one(k, S, allow=None, hcsig=None):
         H.fas = []
         if split_check(k, H, sigOf) is not None:
             H.fas = fas
-    return dict(cert=H, cs=hs, dsp=dsp, hcs=sorted(hcs))
+    return dict(cert=H, cs=hs, hcs=sorted(hcs))
 
 
 def split_of(k):
@@ -966,41 +936,6 @@ def split_check(k, H, sigOf):
     return None
 
 
-FA_PAST = {}
-
-
-def fa_past_all(ks):
-    """`fa_past` of each of `ks` not yet known, their walks in one interpreter (`fa_past.py`): before the workers fork
-    (`pmap.py`), whose own results would be lost."""
-    import subprocess, json, heapc
-    req = {}
-    for k in ks:
-        if k in FA_PAST or k not in I.D['comp']:
-            continue
-        FA_PAST[k] = []
-        locs = I.D['comp'][k]['locs']
-        fas = []
-        for s in CORE[k][1]:
-            if not heapc.noret(s):
-                break
-            if s[0] == 'a' and s[1][0] == 'frameAddr' and s[1][2] and s[1][2][0] < len(locs):
-                fas.append([s[1][1], locs[s[1][2][0]], len(s[1][2])])
-        if fas:
-            req[k] = fas
-    if req:
-        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'fa_past.py')], input=json.dumps(req),
-                           capture_output=True, text=True, check=True)
-        got = json.loads(r.stdout)
-        for k in req:
-            FA_PAST[k] = [tuple(p) for p in got.get(k, [])]
-
-
-def fa_past(k):
-    """The frame walk's cells past `k`'s top-level frame runs written at every return (`fa_past.py`), as `(kp, i)`."""
-    fa_past_all([k])
-    return FA_PAST[k]
-
-
 def has_fa(body):
     """Not `CoreMode.noFA`: a `frameAddr` atom anywhere in the body (then `CoreOk.faret` checks the frame run cells
     the guarantees take at the returns, `CoreMode.faNeed`)."""
@@ -1012,30 +947,6 @@ def has_fa(body):
         if s[0] == 'match' and any(has_fa(a) for a in s[2]):
             return True
     return False
-
-
-def dsp_of(k, body):
-    """`CFun.dsp`: each dispatch's callees by its call site's callee frame cell (`callsB`: every site of a dispatch's
-    arguments and returns lists that dispatch's callees)."""
-    ds = [s for s in body if s[0] == 'dispatch']
-    if not ds:
-        return []
-    import align
-    sites = align.functions()[k]['sites']
-    out = {}
-    for s in ds:
-        qs = [q for q, si in sites.items() if si[0] == list(s[3]) and si[1] == list(s[4]) and si[4] != 0]
-        if not qs:
-            raise No('dispatch without site')
-        for q in qs:
-            if out.get(q, s[2]) != s[2]:
-                raise No('dispatch sites clash')
-            out[q] = s[2]
-    for q, si in sites.items():
-        for s in ds:
-            if si[0] == list(s[3]) and si[1] == list(s[4]) and out.get(q, s[2]) != s[2]:
-                raise No('dispatch sites clash')
-    return sorted(out.items())
 
 
 def results(verbose=False):
@@ -1058,11 +969,6 @@ def _results(verbose=False):
         except No as e:
             return None, e
     cs = candidates()
-    # what the workers read, computed before they fork: the frame walks' cells (`fa_past`) and the dispatches' sites
-    # (`dsp_of`)
-    fa_past_all(cs)
-    import align
-    align.functions()
     # each candidate on its own, in worker processes (`pmap.py`)
     for k, (r, e) in zip(cs, pmap(one, cs)):
         if e is None:
@@ -1229,9 +1135,7 @@ def ldata(k, r, shared=frozenset(), sigs=None, refs={}, data=False):
     if sigs is not None:
         sigs |= used
     return (f'{auxt}def hcert : CoreMode.HCert where\n{body}\n'
-            f'def csigs : List (String × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n' + (
-                'def dsp : List (ℕ × List String) :=\n  [%s]\n' % (', '.join(
-                    '(%d, [%s])' % (q, ', '.join('"%s"' % f for f in fs)) for q, fs in r['dsp'])) if r.get('dsp') else '') +
+            f'def csigs : List (String × CoreMode.HSig) :={" " if len(cs) < 60 and "\n" not in cs else "\n  "}[{cs}]\n'
             f'def hcFlag : Bool := {"true" if r.get("hc") else "false"}\n'
             f'def hcCallees : List (String × ℕ × ℕ) := [{", ".join(f'("{f}", {a}, {b})' for f, a, b in r.get("hcs", []))}]\n')
 
@@ -1337,7 +1241,6 @@ def emit(R, check):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R, cps)
     wfiles = windows(R, po, shared)
     files.update(wfiles)
-    jt_sym(files)
     import glob
     have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, 'HcSig.lean')) +
             glob.glob(os.path.join(GENW, '*', '*.lean')) + glob.glob(os.path.join(GENW, '*', 'A*', '*.lean')) +
