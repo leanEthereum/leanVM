@@ -200,7 +200,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose`; over MemsetSpecO, with reserve: Table/KeccakP8P1 `linearTranspose` | env; data: pi, rho, magic tables (the old theorem also memset (224, the false MemsetSpec), Vec<E>::reserve (38)) |
 | 60 | `verifier::keccak::verify_keccak` | 626 | D | - | - |
-| 138 | `verifier::keccak::verify_layer` | 481 | C | Spec/Keccak/VerifyLayer (`Model.verifyLayerRust`, `ClaimAt`; unproved: `Iota`'s segments need `eq_kernel` 137's functional contract) | - |
+| 138 | `verifier::keccak::verify_layer` | 481 | C | Spec/Keccak/VerifyLayer (`Model.verifyLayerRust`, `ClaimAt`); functional parts in Proof/Keccak/VerifyLayerW (`FnT`; `Head`: `ret_okW`, `e148W`, `p40W`, `p58W`, the run's rest `Rest` from `VerifyLayerW/Model`; `Iota`: `p68W`, `p86W`, the projected sum `Model.projectedRust` through `ESumRangeW`, `p98W`, the segments' `eqKernelRust` through `EqKernelW.FnT`); unproved: the rest of `Iota` with values (the segment count, the loop's `iota`, `kappa`, the check), `PartsB`/`PartsC` (wait on `sumcheck` 85), `PartsD`, `total` | - |
 | 139 | `verifier::keccak::open` | 208 | D | - | - |
 | 140 | `verifier::keccak::instance_weights` | 132 | A | Table/KeccakP8P2i `instanceWeightsW` (windowed, `InstanceWeights.Pre` with `InstanceWeightsT.PreT`, from the functional total `instanceWeightsF`, `Proof/Keccak/InstanceWeightsW`, post `InstanceWeightsT.PostT` and `InstanceWeights.Post`); the first `InstanceWeights.spec` stays unproved | env; clmul table; data: `RMFE_EMBED` |
 
@@ -271,7 +271,7 @@ Family totals are `class count/instructions`.
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint`; Table/MultilinearP8P1 `selectorPoint` | env |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
-| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel (false: slot may overlap the point); use EqKernel.specR (Spec/Multilinear/EqKernelR) | - |
+| 137 | `verifier::multilinear::eq_kernel` | 102 | A | Table/MultilinearP8P2k `eqKernelW` (windowed, from the functional total `eqKernelF`, `Proof/Multilinear/EqKernelW`: `EqKernel.PreR`, the slot in the caller's frame, to `FreshVecE` of `Model.eqKernelRust point`; the first contract `EqKernel.spec` is false, slot may overlap the point) | from_elem::<E> (58), Scaled::new (96); env; clmul table; data: Scaled::new constant (InData) |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
