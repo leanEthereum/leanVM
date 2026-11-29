@@ -31,8 +31,8 @@ MAX_FN = 6000
 BIG_FN = 4000
 # the instructions per window of a function over `MAX_FN` (`Emit/Win.lean`), one module each
 WIN = 3000
-# whether the functions over `MAX_FN` go on the emitter by windows; off, they stay on the local pass
-WINDOWS = False
+# the functions over `MAX_FN` on the emitter by windows; the others stay on the local pass
+WINDOWS = ('sp_wots',)
 PER_MODULE = 6000
 FN_BLOCK = 50
 OK_BLOCK = 256
@@ -186,7 +186,7 @@ class Packs:
         return sorted(_callees(self.prog.D['core'][k][1], set()))
 
     def on(self, k):
-        if k == 'main' or (self.prog.D['comp'][k]['count'] > MAX_FN and not WINDOWS):
+        if k == 'main' or (self.prog.D['comp'][k]['count'] > MAX_FN and k not in WINDOWS):
             return False
         ok, _, det = C.check(self.prog, k)
         # a selector `selOk` does not bound, or bounds after (`retOk`): the local pass
@@ -274,14 +274,17 @@ class Packs:
         states = ''.join('/-- `%s`: the emitter\'s state after window %d, up to its output and sites. -/\n' % (k, i) +
                          'noncomputable def emitS%d : Emit.St := data%%\n  %s\n\n' % (i, st)
                          for i, (_, _, _, st) in enumerate(cuts))
+        trie = ('/-- `%s`: the value-to-cell trie the windows read, `Emit.mkT`\'s (`Emit.winEndK`). -/\n' % k +
+                'noncomputable def emitT : Exec.Trie ℕ := data%%\n  %s\n\n'
+                % lit_trie({i: c for i, c in enumerate(self.prog.D['comp'][k]['locs'])}, str))
         out[os.path.join(GUEST, 'Pack', pack, 'EmitD.lean')] = (
             header(pre + 'EmitD', 'The verified emitter\'s choices of `%s`, checked by windows, and its states between '
                    'them.' % k) +
             'public import LeanVM.Guest.Emit.WinK\npublic import LeanVM.Guest.Emit.Cuts\n'
             'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
             'public import %sBundle\npublic import %s\n' % (pre, self.core[k]) + self.sig_imports([k]) +
-            'meta import LeanVM.Guest.DataLit\n\n' + opts + ns + data + states + end)
-        cl = '(cellOf (Emit.mkT Exec.indexDepth emitChoices.locs))'
+            'meta import LeanVM.Guest.DataLit\n\n' + opts + ns + data + trie + states + end)
+        cl = '(cellOf emitT)'
         args = 'emitCtx %s emitChoices.fs core.params.length' % cl
         a = p = 0
         for i, (n, _, m, _) in enumerate(cuts):
