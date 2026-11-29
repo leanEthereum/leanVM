@@ -15,10 +15,10 @@ public import LeanVM.Guest.B1.Tables.Basic
 /-!
 # The guest's precondition
 
-`guestU`: the table's bounds (`guestTab`), relation `0` the exponent table with its window
-section, relation `1` the window table, a walk tag the path windows `walk_path` dispatches on and
-a `memRel` tag a word read through the argument and bounded (`guestRel`, B1's `ExpTables`,
-`ExpWinTab`, `WinTabs`, `WinsAt`), and the `ext` functions' relations (`guestX`).
+`guestU`: the table's bounds (`guestTab`), relation `0` the exponent table with its window section,
+relation `1` the window table and a `memRel` tag a word read through the argument and bounded
+(`guestRel`, B1's `ExpTables`, `ExpWinTab`, `WinTabs`), and the `ext` functions' relations
+(`guestX`).
 
 `OblFn g`: `g`'s obligations under `guestU`, on a memory of `2^κ` words, `minLogMem ≤ κ ≤
 maxLogMem`, for every call relation within the core program's whose calls meet their callees'
@@ -34,12 +34,9 @@ open LeanVM.Compiler LeanVM.Compiler.Obl LeanVM.Parameters LeanVM.Semantics Lean
 @[expose] public section
 
 /-- **The guest's relations**: tag `0` the exponent table and its window section, tag `1` the
-window table, a tag `t` with `2 ≤ t < 2^32` the path windows of walk tag `t` (`WinsAt` of its
-depth and cap depth), and `memRel c n` the word at the argument times `g^c`, read, `g^e` with
-`e < n`. -/
+window table, and `memRel c n` the word at the argument times `g^c`, read, `g^e` with `e < n`. -/
 def guestRel (t : Nat) (rd : Reader) (v : E) : Prop :=
   (t = 0 → B1.ExpTables rd v ∧ B1.ExpWinTab rd v) ∧ (t = 1 → B1.WinTabs rd v) ∧
-    (2 ≤ t → t < 2 ^ 32 → B1.WinsAt rd (walkD t) (walkCd t) v) ∧
     (2 ^ 32 ≤ t → ∃ e < (t - 2 ^ 32) % 2 ^ 16,
       LoadHolds rd v ((t - 2 ^ 32) / 2 ^ 16) (ofK (addressOfIndex e)))
 
@@ -52,19 +49,8 @@ theorem memRel_decode {c n : Nat} (hn : n < 2 ^ 16) :
 theorem guestRel_memRel {rd : Reader} {v : E} {c n : Nat} (hn : n < 2 ^ 16)
     (h : ∃ e < n, LoadHolds rd v c (ofK (addressOfIndex e))) : guestRel (memRel c n) rd v := by
   obtain ⟨h0, h1, h2⟩ := memRel_decode (c := c) hn
-  refine ⟨fun h' => by omega, fun h' => by omega, fun _ h' => by omega, fun _ => ?_⟩
+  refine ⟨fun h' => by omega, fun h' => by omega, fun _ => ?_⟩
   rw [h1, h2]
-  exact h
-
-/-- The path windows of walk tag `winsTag d cd`, `d, cd < 64`, are its relation. -/
-theorem guestRel_winsTag {rd : Reader} {v : E} {d cd : Nat} (hd : d < 64) (hc : cd < 64)
-    (h : B1.WinsAt rd d cd v) : guestRel (winsTag d cd) rd v := by
-  have hl := walkTag_lt (kind := 0) (odd := 1) (by omega) (by omega) hc hd
-  obtain ⟨-, -, hD, hC⟩ := walkTag_decode (kind := 0) (odd := 1) (d := d) (by omega) (by omega) hc
-  unfold winsTag at *
-  have h2 : 2 ≤ walkTag 0 1 d cd := by unfold walkTag; omega
-  refine ⟨fun h' => by omega, fun h' => by omega, fun _ _ => ?_, fun h' => by omega⟩
-  rw [hD, hC]
   exact h
 
 /-- **The guest's precondition** (`World.U`). -/
@@ -130,6 +116,97 @@ theorem atom_of_mem {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Pr
   rw [B1.Tables.tb_noRetList_append, Bool.and_eq_true] at hnr
   rw [holdsList_append, holdsList_noRet _ hnr.1] at h
   exact h.2.1
+
+/-! ## Values the statements before a site define -/
+
+/-- The product `a · c` an atom of `pre` puts at `u`. -/
+def defMul (pre : List Stmt) (u : V) : Option (V × V) :=
+  pre.findSome? fun s => match s with
+    | .atom (.mul d a c) => if veq d u then some (a, c) else none
+    | _ => none
+
+/-- The constant's low bits an atom of `pre` puts at `u`. -/
+def defConst (pre : List Stmt) (u : V) : Option Nat :=
+  pre.findSome? fun s => match s with
+    | .atom (.const d c) => if veq d u then lowBits c else none
+    | _ => none
+
+/-- `u` and `v` are one value, or products of one value by equal constants, by atoms of `pre`. -/
+def sameVal (pre : List Stmt) (u v : V) : Bool :=
+  veq u v || match defMul pre u, defMul pre v with
+    | some (a1, c1), some (a2, c2) => veq a1 a2 && match defConst pre c1, defConst pre c2 with
+        | some w1, some w2 => w1 == w2
+        | _, _ => false
+    | _, _ => false
+
+/-- An atom of `pre` sets `u` to `g^n`. -/
+def gpConst (pre : List Stmt) (u : V) (n : Nat) : Bool :=
+  match defConst pre u with
+  | some a => decide (K.ofBits a = addressOfIndex n)
+  | none => false
+
+theorem defMul_spec {pre : List Stmt} {u a c : V} (h : defMul pre u = some (a, c)) :
+    Stmt.atom (.mul u a c) ∈ pre := by
+  obtain ⟨s, hs, hf⟩ := List.exists_of_findSome?_eq_some h
+  split at hf
+  · split at hf
+    · rename_i hd
+      obtain rfl := eq_of_veq hd
+      simp only [Option.some.injEq, Prod.mk.injEq] at hf
+      obtain ⟨rfl, rfl⟩ := hf
+      exact hs
+    · exact absurd hf (by simp)
+  · exact absurd hf (by simp)
+
+theorem defConst_spec {pre : List Stmt} {u : V} {w : Nat} (h : defConst pre u = some w) :
+    ∃ c, Stmt.atom (.const u c) ∈ pre ∧ c = ofK (K.ofBits w) := by
+  obtain ⟨s, hs, hf⟩ := List.exists_of_findSome?_eq_some h
+  split at hf
+  · rename_i c
+    split at hf
+    · rename_i hd
+      obtain rfl := eq_of_veq hd
+      exact ⟨c, hs, lowBits_spec hf⟩
+    · exact absurd hf (by simp)
+  · exact absurd hf (by simp)
+
+theorem sameVal_spec {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {pre : List Stmt}
+    {u v : V} (hnr : Stmt.noRetList pre = true) (h : Stmt.HoldsList C rd σ pre True kret)
+    (hs : sameVal pre u v = true) : σ u = σ v := by
+  unfold sameVal at hs
+  rcases Bool.or_eq_true_iff.mp hs with hs | hs
+  · rw [eq_of_veq hs]
+  split at hs
+  · rename_i a1 c1 a2 c2 hu hv
+    simp only [Bool.and_eq_true] at hs
+    obtain ⟨ha, hs⟩ := hs
+    split at hs
+    · rename_i w1 w2 h1 h2
+      obtain rfl := eq_of_beq hs
+      obtain rfl := eq_of_veq ha
+      obtain ⟨k1, hk1, e1⟩ := defConst_spec h1
+      obtain ⟨k2, hk2, e2⟩ := defConst_spec h2
+      have m1 := atom_of_mem hnr h (defMul_spec hu)
+      have m2 := atom_of_mem hnr h (defMul_spec hv)
+      have d1 := atom_of_mem hnr h hk1
+      have d2 := atom_of_mem hnr h hk2
+      simp only [Atom.Holds] at m1 m2 d1 d2
+      rw [m1, m2, d1, d2, e1, e2]
+    · exact absurd hs (by simp)
+  · exact absurd hs (by simp)
+
+theorem gpConst_spec {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop} {pre : List Stmt}
+    {u : V} {n : Nat} (hnr : Stmt.noRetList pre = true) (h : Stmt.HoldsList C rd σ pre True kret)
+    (hc : gpConst pre u n = true) : σ u = Protocol.Verifier.gen ^ n := by
+  unfold gpConst at hc
+  split at hc
+  · rename_i a ha
+    obtain ⟨c, hc', rfl⟩ := defConst_spec ha
+    have d := atom_of_mem hnr h hc'
+    simp only [Atom.Holds] at d
+    simp only [decide_eq_true_eq] at hc
+    rw [d, hc, ← Value.gen_pow_eq_ofK]
+  · exact absurd hc (by simp)
 
 /-- **The powers the table lists are right.** -/
 theorem guestTab_pows : PowsOk guestTab := by
