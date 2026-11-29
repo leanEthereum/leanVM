@@ -28,7 +28,7 @@ pointer cell at that offset names), and every cell it says holds `1` does.
   table's slot written, and, for an instruction the check ties to a core atom, (a)'s facts: a load
   of a value not known reads a written cell (`hload`: the slot or the destination is written; the
   latter when the value is known, by the check's names invariant), a solved product's other factor
-  is nonzero (`hsolve`).
+  is nonzero or the solved factor's cell already written (`hsolve`).
 * `rhintIn_sound`: likewise for a hint, given the executor's `HintAt` for it.
 * `joinAll_sound`: a join's state holds of a track every way's state holds of.
 * `finish_names`: once the check is done with a core atom, the cells of the values it names are
@@ -252,8 +252,8 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
       ∀ b, (M (fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a.W b)
     (hsolve : ∀ x y z c, o = .mul x y z → cur = some c →
-      (solveAtom cx true x y z c = true → M (fp + y) ≠ 0) ∧
-        (solveAtom cx false x y z c = true → M (fp + x) ≠ 0))
+      (solveAtom cx true x y z c = true → M (fp + y) ≠ 0 ∨ a.W (fp + x)) ∧
+        (solveAtom cx false x y z c = true → M (fp + x) ≠ 0 ∨ a.W (fp + y)))
     (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) :
     ∃ a', OpAt M fp a op a' ∧ MInv M fp st' a' := by
   cases hop with
@@ -281,19 +281,23 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.or_eq_true, Bool.and_eq_true] at hb
       have hnz : ∀ left, solveOk cx st cur left x y z = true →
-          M (fp + (if left then y else x)) ≠ 0 := by
+          M (fp + (if left then y else x)) ≠ 0 ∨ a.W (fp + (if left then x else y)) := by
         intro left hs
         simp only [solveOk, Bool.or_eq_true, Option.any_eq_true] at hs
         rcases hs with hs | ⟨c, hc, hs⟩
-        · rw [hI.ones _ hs]; exact one_ne_zero
+        · rw [hI.ones _ hs]; exact Or.inl one_ne_zero
         · cases left
           · exact (hsolve x y z c rfl hc).2 hs
           · exact (hsolve x y z c rfl hc).1 hs
       refine ⟨_, ⟨?_, rfl⟩, ?_⟩
       · rcases hb with (⟨hx, hy⟩ | ⟨⟨hz, hy⟩, hs⟩) | ⟨⟨hz, hx⟩, hs⟩
         · exact Or.inl ⟨hI.S _ hx, hI.S _ hy⟩
-        · exact Or.inr (Or.inr ⟨hI.S _ hz, hI.S _ hy, hnz true hs⟩)
-        · exact Or.inr (Or.inl ⟨hI.S _ hz, hI.S _ hx, hnz false hs⟩)
+        · rcases hnz true hs with h0 | hw
+          · exact Or.inr (Or.inr ⟨hI.S _ hz, hI.S _ hy, h0⟩)
+          · exact Or.inl ⟨hw, hI.S _ hy⟩
+        · rcases hnz false hs with h0 | hw
+          · exact Or.inr (Or.inl ⟨hI.S _ hz, hI.S _ hx, h0⟩)
+          · exact Or.inl ⟨hI.S _ hx, hw⟩
       · have g1 : Grows a (a.add fun c ↦ c = fp + x ∨ c = fp + y ∨ c = fp + z) := grows_add _ _
         exact ((hI.add g1 (Or.inr (Or.inl rfl))).add (fun _ h => h) (Or.inr (Or.inr (Or.inl rfl)))).add
           (fun _ h => h) (Or.inr (Or.inr (Or.inr rfl)))
