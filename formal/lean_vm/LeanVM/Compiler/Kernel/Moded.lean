@@ -361,22 +361,22 @@ theorem modedBK_eq : modedBK = modedB := by
 /-! ## The jump tables' slots -/
 
 /-- A slot holds what a table entry asks: `some f` the entry of `f`. -/
-def slotOk (s : Option KVal) : Option String → Bool
+def tableSlotOk (s : Option KVal) : Option String → Bool
   | some f => s == some (.entry f)
   | none => true
 
-/-- The slots from `r` on hold the entries `es`: as many slots, each as `slotOk` asks. -/
-def slotsFrom : List KVal → List (Option String) → Bool
+/-- The slots from `r` on hold the entries `es`: as many slots, each as `tableSlotOk` asks. -/
+def tableSlotsFrom : List KVal → List (Option String) → Bool
   | _, [] => true
   | [], _ :: _ => false
-  | s :: rs, e :: es => slotOk (some s) e && slotsFrom rs es
+  | s :: rs, e :: es => tableSlotOk (some s) e && tableSlotsFrom rs es
 
-theorem slotsFrom_iff : ∀ (r : List KVal) (es : List (Option String)), es.length ≤ r.length →
-    (slotsFrom r es = true ↔ ∀ i (h : i < es.length), slotOk r[i]? es[i] = true)
-  | _, [], _ => by simp [slotsFrom]
+theorem tableSlotsFrom_iff : ∀ (r : List KVal) (es : List (Option String)), es.length ≤ r.length →
+    (tableSlotsFrom r es = true ↔ ∀ i (h : i < es.length), tableSlotOk r[i]? es[i] = true)
+  | _, [], _ => by simp [tableSlotsFrom]
   | [], _ :: _, h => by simp at h
   | s :: rs, e :: es, h => by
-      simp only [slotsFrom, Bool.and_eq_true, slotsFrom_iff rs es (by simpa using h)]
+      simp only [tableSlotsFrom, Bool.and_eq_true, tableSlotsFrom_iff rs es (by simpa using h)]
       constructor
       · rintro ⟨h0, hr⟩ i hi
         cases i with
@@ -388,7 +388,7 @@ theorem slotsFrom_iff : ∀ (r : List KVal) (es : List (Option String)), es.leng
 /-- **`tablesB` for the kernel**: the slots as a list, their number `n`, each table's entries read
 walking the slots from its first. -/
 def tablesBK (slots : List KVal) (n : Nat) (body : List PStmt) : Bool :=
-  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ n) && slotsFrom (slots.drop t.1) t.2
+  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ n) && tableSlotsFrom (slots.drop t.1) t.2
 
 theorem tablesBK_eq (slots : Array KVal) (body : List PStmt) :
     tablesBK slots.toList slots.size body = tablesB slots body := by
@@ -397,10 +397,10 @@ theorem tablesBK_eq (slots : Array KVal) (body : List PStmt) :
   funext t
   by_cases hn : t.1 + t.2.length ≤ slots.size
   · simp only [hn, decide_true, Bool.true_and]
-    rw [Bool.eq_iff_iff, slotsFrom_iff _ _ (by simp; omega), List.all_eq_true]
+    rw [Bool.eq_iff_iff, tableSlotsFrom_iff _ _ (by simp; omega), List.all_eq_true]
     have hq : ∀ q : Option String × Nat, (match q.1 with
         | some f => slots[t.1 + q.2]? == some (KVal.entry f)
-        | none => true) = slotOk (slots.toList.drop t.1)[q.2]? q.1 := by
+        | none => true) = tableSlotOk (slots.toList.drop t.1)[q.2]? q.1 := by
       intro q
       rw [List.getElem?_drop, Array.getElem?_toList]
       cases q.1 <;> rfl
