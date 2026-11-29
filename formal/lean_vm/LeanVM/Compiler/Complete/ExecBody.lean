@@ -38,6 +38,11 @@ structure BodyHyps : Prop where
   jump : JumpTrackedStmt
   ret : kret → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) = some ⟨g ^ rpc, g ^ rfp⟩ ∧
     rpc < X.C.ops.size ∧ rfp < maxCells
+  /-- The bump pointer once every callee ran is the instance's end. -/
+  fnx : X.nxtOf X.bufs.length (calls X.es).length =
+    X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop)
+  /-- The returned values' cells. -/
+  frets : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k)
   ite : ∀ (h : List LHint) (c bdest sfp : Cell) (zero : List PStmt) (hasElse : Bool) (edest one : Cell)
     (nonzero : List PStmt), X.TL ck X.Fin kret khalt zero → X.TL ck X.Fin kret khalt nonzero →
     X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero)
@@ -65,7 +70,7 @@ theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.TS ck X.F
   | .loopNext h callee nfp entry oc one args consts => H.loop h callee nfp entry oc one args consts
   | .dispatch h callees nfp joinCell x entry one first args rets =>
       H.disp h callees nfp joinCell x entry one first args rets
-  | .ret h one => ts_ret X H.ok H.head H.jump ck kret khalt H.ret h one
+  | .ret h one => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one
   | .halt h one dest => H.halt h one dest
 
 /-- **A placed block runs tracked.** -/
