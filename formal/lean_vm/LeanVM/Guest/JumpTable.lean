@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bytecode
 public import LeanVM.Core.Logic
 public import LeanVM.Guest.Memory.GuestTable
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # The jump table

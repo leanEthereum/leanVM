@@ -226,8 +226,8 @@ theorem call_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (c
   obtain ⟨ck, kids', rfl, hK', -⟩ := hx.kid i kfp ks' kids hK
   simp only [wS, hcs] at hw
   simp only [cplS, hcs]
-  obtain ⟨hpre, hjw⟩ := hw
-  refine ⟨segW_at hx.ag hpre, jw_at hx.ag hjw
+  obtain ⟨hkf, hpre, hjw⟩ := hw
+  refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre, jw_at hx.ag hjw
     (fun ⟨h0, hr, hnx⟩ => ⟨h0, segW_at hx.ag hr, hn _ _ _ hK' hnx⟩)
     (fun d f ⟨ht, hrest⟩ => ⟨ht, ?_⟩)⟩
   cases htl : c.tail
@@ -256,8 +256,9 @@ theorem loopNext_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint
   obtain ⟨ck, kids', rfl, hK', -⟩ := hx.kid i kfp ks' kids hK
   simp only [wS, hcs] at hw
   simp only [cplS, hcs]
-  obtain ⟨hpre, hjw⟩ := hw
-  refine ⟨segW_at hx.ag hpre, jw_at hx.ag hjw (fun ⟨h0, hnx⟩ => ⟨h0, hn _ _ _ hK' hnx⟩)
+  obtain ⟨hkf, hpre, hjw⟩ := hw
+  refine ⟨by simp only [onL, idx_mul]; exact hkf κ L hx.ag, segW_at hx.ag hpre,
+    jw_at hx.ag hjw (fun ⟨h0, hnx⟩ => ⟨h0, hn _ _ _ hK' hnx⟩)
     (fun d f ⟨ht, hcw, hk⟩ => ?_)⟩
   obtain ⟨ck', kids'', he, -, hd, hf, r, hrun, rfl⟩ := callee_ret hx hK hcw
   cases he

@@ -794,20 +794,40 @@ def ptrOf : Atom → Option V
   | .hint h => (Memory.Hint.heapDest h).map (·.1)
   | _ => none
 
-/-- The `frameAddr` pointers among atoms. -/
-def faPtrs (as : List Atom) : List V :=
-  as.filterMap fun a => match a with
-    | .frameAddr p _ => some p
-    | _ => none
+/-- The statement is a `frameAddr` of pointer `p`. -/
+def isFaOf (p : V) : Stmt → Bool
+  | .atom (.frameAddr q _) => q == p
+  | _ => false
 
-/-- **A heap pointer kept shifted is a frame address**: the pointer of a `frameAddr` (a pooled
-product kept shifted is no pointer the executor can follow). -/
+mutual
+/-- **`p`'s frame address first**: walking the block in order, no atom reads or writes the heap
+through `p` before a `frameAddr p` of this block or of one around it (`seen`). -/
+def faL (p : V) : Bool → List Stmt → Bool
+  | _, [] => true
+  | seen, s :: ss => faS p seen s && faL p (seen || isFaOf p s) ss
+
+/-- `faL` of a statement: a branch's blocks, a `match`'s arms. -/
+def faS (p : V) (seen : Bool) : Stmt → Bool
+  | .atom a => seen || ptrOf a != some p
+  | .ite _ z n => faL p seen z && faL p seen n
+  | .match_ _ arms => faA p seen arms
+  | _ => true
+
+/-- `faL` of arms. -/
+def faA (p : V) (seen : Bool) : List (List Stmt) → Bool
+  | [] => true
+  | a :: as => faL p seen a && faA p seen as
+end
+
+/-- **A heap pointer kept shifted is a frame address**: on every path of the body, its
+`frameAddr` comes before its first use (`faL`; a pooled product kept shifted is no pointer the
+executor can follow). -/
 def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
   (atomsOfL tf.core.body).all fun a =>
     match ptrOf a with
     | some p =>
         match pf.locs[p]? with
-        | some (.shifted _ _) => (faPtrs (atomsOfL tf.core.body)).contains p
+        | some (.shifted _ _) => faL p false tf.core.body
         | _ => true
     | none => true
 

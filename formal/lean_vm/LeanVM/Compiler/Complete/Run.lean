@@ -448,7 +448,7 @@ theorem call_runs (hL : Loaded prog Γ code) (h : List LHint) (c : CallSite) :
   rcases ks with _ | ⟨⟨kfp, ck⟩, ks'⟩
   · simp [cplS, hcs] at hc
   simp only [cplS, hcs] at hc
-  obtain ⟨hseg, hjmp⟩ := hc
+  obtain ⟨-, hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
   have hlen := callPre_length c
   have r0 := seg_runC hL (callPre c) pos (callPre_noJump c) hpre hseg
@@ -495,7 +495,7 @@ theorem loopNext_runs (hL : Loaded prog Γ code) (h : List LHint) (callee : Stri
   rcases ks with _ | ⟨⟨kfp, ck⟩, ks'⟩
   · simp [cplS, hcs] at hc
   simp only [cplS, hcs] at hc
-  obtain ⟨hseg, hjmp⟩ := hc
+  obtain ⟨-, hseg, hjmp⟩ := hc
   simp only [opsS, hcs]
   have hlen := loopPre_length callee nfp entry one args consts
   have r0 := seg_runC hL _ pos (loopPre_noJump callee nfp entry one args consts) hpre hseg
