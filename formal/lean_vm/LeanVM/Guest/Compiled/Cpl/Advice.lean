@@ -324,7 +324,7 @@ theorem guestAssembled_mainFrame (hh : HoistAll) (hm : layG.frame.getD "main" 0 
   rw [guest_frame hh, hm]
 
 /-- **The hints of the guest's assembled program are the advice's.** -/
-theorem guestAssembled_hints (hh : HoistAll) (h0 : (Data.adviceFns.getD 0 default).2.2 = [])
+theorem guestAssembled_hints (hh : HoistAll) (h0 : (Data.adviceFns.getD 0 default).2.2.isEmpty = true)
     (hlen : Data.adviceFns.length = guestTraced.length + 1) :
     guestAssembled.hints.toList.map (fun q => (q.1, q.2.map Complete.execHint)) = Data.adviceHints := by
   have hse : guestSlots.isEmpty = false := by
@@ -340,7 +340,7 @@ theorem guestAssembled_hints (hh : HoistAll) (h0 : (Data.adviceFns.getD 0 defaul
     | nil => rw [h, List.length_nil] at hlen; exact absurd hlen.symm (Nat.add_one_ne_zero _)
     | cons a as => exact ⟨a, as, rfl⟩
   rw [ha] at hlen h0 ⊢
-  rw [List.getD_cons_zero] at h0
+  rw [List.getD_cons_zero, List.isEmpty_iff] at h0
   rw [flatten_map_cons_nil (f := fun x : ℕ × ℕ × List (ℕ × List EHint) => x.2.2) h0]
   rw [List.length_cons, Nat.add_right_cancel_iff] at hlen
   refine congrArg List.flatten ?_
