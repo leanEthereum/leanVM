@@ -95,7 +95,7 @@ def RunOk {κ₀ : ℕ} (W : World κ₀) (keyed : String → Bool) : Prop :=
     deployedB.size (work s w) ≤ 2 ^ 30 →
     ∃ (T : Tree) (M : MemoryImage (logMem (T.total W.fsB))),
       RunHyps W (hdrOf (statementDigest seed s)) T M ∧
-      ExecHyps W keyed (hdrOf (statementDigest seed s)) T (guestStreams bytecode seed s w) ∧
+      ExecHyps W keyed (hdrOf (statementDigest seed s)) T M (guestStreams bytecode seed s w) ∧
       T.total W.fsB ≤ deployedB.words.eval (work s w) ∧
       ∀ ν op, W.progCost keyed (reT W T ν) op + prologueOps W op ≤ (deployedB.instrs op).eval (work s w)
 
