@@ -21,6 +21,11 @@ public import LeanVM.Guest.Emit.Emit
   the emitter rejects fails the check.
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
+* `retOk cf C`: the body ends in a `ret`, every `ret` returns `C.nret` words (none in `main`), and
+  `C.post` is empty.
+* `entryOk cf C A`: the parameters at the cells from `2`, a loop helper's own frame pointer cell in
+  its entry environment.
+* `arityOk cf ss`: every call names a callee of `ss` of its arity.
 * `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a cell is
   written once. A write is fresh (unwritten on every path); or a check of a word the instruction
   determines, into a cell written on every path (a `SET`'s constant, a `KECCAK`'s outputs, a
@@ -104,6 +109,79 @@ noncomputable def tablesOk (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
   (run X cf A).tbl.all fun p ↦ match slotTgt X p.2 with
     | some pc => getF jt (Nat.add X.tblBase p.1) == some pc
     | none => false
+
+mutual
+/-- Every `ret` of a block, its arms' included, returns `n` words. -/
+def retsL (n : ℕ) : List Core.Stmt → Bool
+  | [] => true
+  | s :: ss => retsS n s && retsL n ss
+
+/-- Every `ret` of a statement returns `n` words. -/
+def retsS (n : ℕ) : Core.Stmt → Bool
+  | .ret vs => Nat.beq vs.length n
+  | .ite _ z m => retsL n z && retsL n m
+  | .match_ _ arms => retsA n arms
+  | _ => true
+
+/-- Every `ret` of a `match`'s arms returns `n` words. -/
+def retsA (n : ℕ) : List (List Core.Stmt) → Bool
+  | [] => true
+  | a :: as => retsL n a && retsA n as
+end
+
+/-- The block's last statement is a `ret`: it never falls through its end. -/
+def lastRet : List Core.Stmt → Bool
+  | [] => false
+  | [.ret _] => true
+  | [_] => false
+  | _ :: s :: ss => lastRet (s :: ss)
+
+/-- **The returns' check**: the body ends in a `ret`, every `ret` returns the certificate's number of
+words (none in `main`), and the function has no bounds after (`Cert.post`), which the emitter does
+not discharge: a function with them takes the local check (`runSound_of_localPass`). -/
+def retOk (cf : Core.Fn) (C : Cert) : Bool :=
+  lastRet cf.body && retsL C.nret cf.body && C.post.isEmpty && (!C.facts.fpOne || Nat.beq C.nret 0)
+
+/-- **The entry's check**: the cells within the cells' tree (`indexDepth`), the parameters in the
+cells from `2` (`runAt`), and a loop helper's own
+frame pointer cell `A.fp0`, the scope's at entry, one its entry environment holds the frame pointer
+(written by its caller). -/
+noncomputable def entryOk (cf : Core.Fn) (C : Cert) (A : Choices) : Bool :=
+  Nat.blt C.locs.length (2 ^ indexDepth) && C.locs.all (fun c ↦ Nat.blt (c + 1) (2 ^ indexDepth)) &&
+  runAt (locTrieFrom C.locs 0 .nil) 2 cf.params &&
+    (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with
+      | some (.fpg 0) => true
+      | _ => false))
+
+/-- A callee among the signatures `ss` named `f` takes `na` arguments and returns `nr` words. -/
+def sigIs (ss : List Sig) (f : String) (na nr : ℕ) : Bool :=
+  ss.any fun s ↦ s.name == f && Nat.beq s.nargs na && Nat.beq s.nret nr
+
+mutual
+/-- Every call of a block, its arms' included, names a callee of `ss` of its arity. -/
+def aritiesL (ss : List Sig) : List Core.Stmt → Bool
+  | [] => true
+  | s :: rest => aritiesS ss s && aritiesL ss rest
+
+/-- A statement's calls name callees of `ss` of their arity. -/
+def aritiesS (ss : List Sig) : Core.Stmt → Bool
+  | .call f args rets => sigIs ss f args.length rets.length
+  | .callIf _ f args => sigIs ss f args.length 0
+  | .dispatch _ fs args rets => fs.all fun f ↦ sigIs ss f args.length rets.length
+  | .ite _ z m => aritiesL ss z && aritiesL ss m
+  | .match_ _ arms => aritiesA ss arms
+  | _ => true
+
+/-- A `match`'s arms' calls name callees of `ss` of their arity. -/
+def aritiesA (ss : List Sig) : List (List Core.Stmt) → Bool
+  | [] => true
+  | a :: as => aritiesL ss a && aritiesA ss as
+end
+
+/-- **The calls' arities**: every call, conditional call and dispatch target names a callee among
+`ss` (the certificate's callees' signatures) taking as many arguments and returning as many words
+as the statement, which the emitter does not test and the callee's contract reads. -/
+def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 
 /-- **Freshness** of the emitted code on every path (completeness's and sharing's). -/
 noncomputable def freshOk (X : Ctx) (cf : Core.Fn) (A : Choices) : Bool := Nat.beq (run X cf A).bad 0

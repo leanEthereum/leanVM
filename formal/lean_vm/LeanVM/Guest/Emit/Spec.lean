@@ -14,6 +14,7 @@ public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Local.FnSound
 public import LeanVM.Guest.B2C.CplOk
 public import LeanVM.Guest.B2C.ShareOk
+public import LeanVM.Guest.CheckStatic
 
 /-!
 # The emitter's targets
@@ -22,9 +23,13 @@ A glue module, not a check: it reads the program (`Glob`), so no per-function ch
 
 **The premise.** `EmitAt j X A`: function `j`'s context is `X` (`CtxOf`), its code is the
 emitted code at choices `A` (`emitOk`), the jump-table slots it reads hold what it assumes
-(`tablesOk`), and its choices' cells are its certificate's (`A.locs = (certOf j).locs`, the
-certificate's cuts and contracts kept as they are). `FreshAt j X A` adds the freshness walk and
-the frame size, for completeness and sharing.
+(`tablesOk`), its choices' cells are its certificate's (`A.locs = (certOf j).locs`, the
+certificate's cuts and contracts kept as they are), and the certificate's windows pass their static
+checks (`staticAll`: cells consecutive, insertions, the parameters at cells `2, 3, …`), and
+every `ret` returns the certificate's number of words, with no bounds after (`retOk`), and every
+call names one of its certificate's callees of its arity (`arityOk`), and its entry's cells are the
+certificate's (`entryOk`: the parameters, a loop helper's own frame pointer).
+`FreshAt j X A` adds the freshness walk and the frame size, for completeness and sharing.
 
 **The targets**, each implying an interface a consumer reads today:
 
@@ -35,7 +40,7 @@ the frame size, for completeness and sharing.
 * `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`).
 * `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`B2C/KFacts.lean`'s `shareOk_of`).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
-  `B2C/Frame*`, `B2C/Chain`).
+  `B2C/Frame*`, `B2C/Chain`), from `EmitAt`'s `staticAll` (`Emit/EmitStatic.lean`).
 
 The plan (`notes/emit-plan.md`) says which track proves which, the side conditions a track may
 add to `EmitAt` (the selectors' bounds at a `match`, the callees' contracts at a call), and the
@@ -63,7 +68,9 @@ def CtxOf (j : ℕ) (X : Ctx) : Prop :=
 /-- **Function `j`'s emitter checks** at choices `A` in context `X`. -/
 def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
   CtxOf j X ∧ emitOk X (coreOf j) A (fnOf j).code = true ∧ tablesOk X glob.jt (coreOf j) A = true ∧
-    A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1)
+    A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1) ∧ staticAll (coreOf j) (certOf j) = true ∧
+    retOk (coreOf j) (certOf j) = true ∧ arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true ∧
+    entryOk (coreOf j) (certOf j) A = true
 
 /-- **Function `j`'s freshness**, for completeness and sharing. -/
 def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=

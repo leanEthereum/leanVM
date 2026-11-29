@@ -7,7 +7,7 @@
 * `Emit/All.lean`: every function's `RunSound`, from `EmitSound` where the emitter's modules check it, from its local
   check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
 
-A function is on the emitter when it conforms (`conform.check`), it is not `main` (whose `CtxOf` names the halting
+A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
 pc) and its code is at most `MAX_FN` instructions (the larger ones wait for windows, `Emit/Win.lean`). Nothing here
 is trusted: a wrong choice fails the kernel's check.
 
@@ -19,11 +19,20 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import conform as C  # noqa: E402
+import emit as E  # noqa: E402
 import gen as G  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
 MAX_FN = 6000
+# From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
+# the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
+# `open_stacked` instances (4600 instructions and more), though the kernel does the checking.
+BIG_FN = 4000
+# the instructions per window of a function over `MAX_FN` (`Emit/Win.lean`), one module each
+WIN = 3000
+# whether the functions over `MAX_FN` go on the emitter by windows; off, they stay on the local pass
+WINDOWS = False
 PER_MODULE = 6000
 FN_BLOCK = 50
 OK_BLOCK = 256
@@ -63,6 +72,23 @@ class Packs:
         self.order = sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
         self.j = {k: i + 1 for i, k in enumerate(self.order)}
         self.n = len(self.order)
+        # the functions whose certificate has bounds after (`Cert.post`), which `Emit.retOk` rejects
+        import data as BD
+        self.post = set()
+        # each function's certificate's callees, by index (`Cert.callees`), and the module of each `sig`
+        self.cidx = {}
+        for key, (_, blk) in BD.bundle_blocks().items():
+            m = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+            if m and re.search(r'^  post := (?!\[\])', m.group(1), re.M):
+                self.post.add(key)
+            c = re.search(r'^  callees := \[([^\]]*)\]', m.group(1), re.M) if m else None
+            self.cidx[key] = [int(x) for x in re.findall(r'\d+', c.group(1))] if c else []
+        self.sigmod = {}
+        for e in sorted(os.listdir(os.path.join(GUEST, 'Pack'))):
+            f = os.path.join(GUEST, 'Pack', e, 'Sig.lean')
+            if os.path.exists(f):
+                for k in re.findall(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»', open(f).read(), re.M):
+                    self.sigmod[k] = 'LeanVM.Guest.Pack.«%s».Sig' % e
         # each function's core IR module (`guest-core`): the `Core.lean` declaring its namespace
         self.core = {}
         for root, pre in (('Fn', 'LeanVM.Guest.Fn'), ('Pack', 'LeanVM.Guest.Pack')):
@@ -77,30 +103,159 @@ class Packs:
         return sorted(_callees(self.prog.D['core'][k][1], set()))
 
     def on(self, k):
-        D = self.prog.D
-        if k == 'main' or D['comp'][k]['count'] > MAX_FN:
+        if k == 'main' or (self.prog.D['comp'][k]['count'] > MAX_FN and not WINDOWS):
             return False
-        ok, _, _ = C.check(self.prog, k)
-        return ok
+        ok, _, det = C.check(self.prog, k)
+        # a selector `selOk` does not bound, or bounds after (`retOk`): the local pass
+        on = ok and not det[1] and k not in self.post
+        if on != (self.strict(k) and k not in self.post):
+            raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
+        return on
 
-    def fn_text(self, k):
+    def strict(self, k):
+        """Function `k`'s choices reproduce its code and tables with every test strict (no selector set aside)."""
+        D = self.prog.D
+        params, body = D['core'][k]
+        c = D['comp'][k]
+        X = self.prog.ctx(k)
+        sites, fp0 = G.choices(self.prog, k)
+        st = E.run(X, params, body, c['locs'], sites, D['fs'][k], fp0)
+        tbl = all((X.entry + t[1] if t[0] == 'pc' else X.entries.get(t[1])) == D['jt'].get(X.tbl_base + sl)
+                  for sl, t in st.tbl)
+        return E.first_mismatch(X, c['code'], st.out) is None and tbl
+
+    def data_text(self, k):
         D = self.prog.D
         X = self.prog.ctx(k)
         sites, fp0 = G.choices(self.prog, k)
         ents = lst('("%s", %d)' % (f, X.entries[f]) for f in self.callees(k))
-        return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k +
-                '/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
+        return ('/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
                 'noncomputable def emitSites : List Emit.Site := data% [\n  ' +
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, data%% %s⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base,
-                    lst('(%d, %d)' % p for p in X.pre)) +
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre⟩\n\n' % (
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base))
+
+    def sigs(self, k):
+        """Function `k`'s certificate's callees' signatures, as the packs name them."""
+        return lst('Fn.«%s».sig' % self.order[i - 1] for i in self.cidx.get(k, []))
+
+    def sig_imports(self, ks):
+        return ''.join('public import %s\n' % m for m in sorted(set(
+            self.sigmod[self.order[i - 1]] for k in ks for i in self.cidx.get(k, []))))
+
+    def cuts(self, k):
+        """Function `k`'s windows: `(statements, sites, instructions)` of each, at top-level statements, about `WIN`
+        instructions each."""
+        D = self.prog.D
+        params, body = D['core'][k]
+        c = D['comp'][k]
+        sites, fp0 = G.choices(self.prog, k)
+        em = E.Emitter(self.prog.ctx(k), c['locs'], D['fs'][k], len(params))
+        st = em.init(sites, fp0)
+        out, a, pa, sa = [], 0, 0, len(st.sites)
+        for i, stmt in enumerate(body):
+            em.emit_s(stmt, st)
+            if st.pc - pa >= WIN or i + 1 == len(body):
+                out.append((i + 1 - a, sa - len(st.sites), st.pc - pa))
+                a, pa, sa = i + 1, st.pc, len(st.sites)
+        return out
+
+    def win_files(self, k, pack):
+        """Function `k` by windows (`Emit.WinsS`): its data, the value-to-cell trie once and each window's sites
+        (`EmitD`); one module per window (`EmitW{i}`: the state after it, a kernel literal of `emitFK` from the
+        window's own sites, its sites' count and its code); its `emit_ok` from them (`EmitWin`)."""
+        D = self.prog.D
+        out = {}
+        pre = 'LeanVM.Guest.Pack.«%s».' % pack
+        ns = 'namespace LeanVM.Guest.Fn.«%s»\n\nopen LeanVM.Guest.Check\n\n@[expose] public section\n\n' % k
+        end = 'end\nend LeanVM.Guest.Fn.«%s»\n' % k
+        # a window's `kernel_lit` normalizes outside the kernel with no heartbeat budget of its own
+        opts = ('set_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
+                'set_option Elab.async false\n\n')
+        cuts = self.cuts(k)
+        sites, _ = G.choices(self.prog, k)
+        sw, b = [], 0
+        for i, (_, ns_, _) in enumerate(cuts):
+            sw.append('/-- `%s`: window %d\'s sites. -/\nnoncomputable def emitSitesW%d : List Emit.Site := data%% [\n  ' % (k, i, i) +
+                      ',\n  '.join(site(x) for x in sites[b:b + ns_]) + ']\n\n')
+            b += ns_
+        assert b == len(sites), (k, b, len(sites))
+        data = self.data_text(k).replace(
+            self.data_text(k)[self.data_text(k).index('/-- `%s`: the emitter\'s choices at its statements' % k):
+                              self.data_text(k).index('/-- `%s`: the emitter\'s choices. -/' % k)],
+            ''.join(sw) + '/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
+            'noncomputable def emitSites : List Emit.Site :=\n  List.flatten %s\n\n' % lst('emitSitesW%d' % i for i in range(len(cuts))))
+        out[os.path.join(GUEST, 'Pack', pack, 'EmitD.lean')] = (
+            header(pre + 'EmitD', 'The verified emitter\'s choices of `%s`, checked by windows.' % k) +
+            'public import LeanVM.Guest.Emit.WinK\npublic import LeanVM.Guest.Emit.Cuts\n'
+            'public import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
+            'public import %sBundle\npublic import %s\n' % (pre, self.core[k]) + self.sig_imports([k]) +
+            'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.KernelLit\n\n' + opts + ns + data +
+            '/-- `%s`: the value-to-cell trie, once for every window. -/\n' % k +
+            'kernel_lit emitLoc : Exec.Trie ℕ := locTrieFrom emitChoices.locs 0 .nil\n\n' + end)
+        args = 'emitCtx (cellOf emitLoc) emitChoices.fs core.params.length'
+        wargs = 'emitCtx emitLoc emitChoices.fs core.params.length'
+        a = p = 0
+        for i, (n, _, m) in enumerate(cuts):
+            last = i + 1 == len(cuts)
+            ss = 'List.drop %d core.body' % a if last else 'List.take %d (List.drop %d core.body)' % (n, a)
+            cs = 'List.drop %d code.code' % p if last else 'List.take %d (List.drop %d code.code)' % (m, p)
+            st0 = ('Emit.init core.params.length emitCtx.main emitChoices.fp0 []' if i == 0
+                   else 'emitR%d.strip' % (i - 1))
+            out[os.path.join(GUEST, 'Pack', pack, 'EmitW%d.lean' % i)] = (
+                header(pre + 'EmitW%d' % i, 'Window %d of `%s` on the verified emitter: statements %d to %d, offsets %d '
+                       'to %d.' % (i, k, a, a + n, p, p + m)) +
+                'public import %s\nmeta import LeanVM.Guest.KernelLit\n\n' % (pre + ('EmitD' if i == 0 else 'EmitW%d' % (i - 1))) +
+                opts + ns +
+                '/-- `%s`: the state after window %d. -/\n' % (k, i) +
+                'kernel_lit emitR%d : Emit.St :=\n  Emit.forceS (Emit.emitFK %s\n    (%s)\n    { %s with sites := emitSitesW%d })\n\n'
+                % (i, args, ss, st0, i) +
+                '/-- `%s`: window %d pops its sites. -/\n' % (k, i) +
+                'theorem emit_cnt%d : Emit.nSites (%s) = emitSitesW%d.length := by\n  decide +kernel\n\n' % (i, ss, i) +
+                '/-- `%s`: window %d emits its code. -/\n' % (k, i) +
+                'theorem emit_win%d : Emit.lockstepK emitCtx (%s) (Emit.revK emitR%d.out []) = true := by\n  decide +kernel\n\n'
+                % (i, cs, i) + end)
+            a, p = a + n, p + m
+        chain = '(.nil _)'
+        for i in reversed(range(len(cuts))):
+            chain = ('(.cons _ _ _ _ _ _ _ _ _ (Emit.winStep emitR%d_eq) emit_cnt%d rfl\n'
+                     '      (Emit.lockstep_of_K emit_win%d)\n    %s)' % (i, i, i, chain))
+        lens = lambda xs: lst(str(x) for x in xs[:-1])
+        last = len(cuts) - 1
+        out[os.path.join(GUEST, 'Pack', pack, 'EmitWin.lean')] = (
+            header(pre + 'EmitWin', '`%s` on the verified emitter, from its windows.' % k) +
+            'public import %sEmitW%d\n\n' % (pre, last) + opts + ns +
+            '/-- `%s`: its windows. -/\n' % k +
+            'theorem emit_wins : Emit.WinsS %s\n    (Emit.windows core.body %s 0) %s\n    (Emit.windows code.code %s 0)\n'
+            % (wargs, lens([n for n, _, _ in cuts]), lst('emitSitesW%d' % i for i in range(len(cuts))),
+               lens([m for _, _, m in cuts])) +
+            '    (Emit.init core.params.length emitCtx.main emitChoices.fp0 []) emitR%d.strip :=\n  %s\n\n'
+            % (last, chain) +
+            '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
+            'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
+            '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
+            '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
+            '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
+            % self.sigs(k) +
+            '  have hw := emit_wins\n  rw [← emitLoc_eq] at hw\n'
+            '  obtain ⟨h1, h2⟩ := Emit.emitOk_of_winsS hw (Emit.windows_flatten _ _).symm rfl\n'
+            '    (Emit.windows_flatten _ _).symm (by decide) (by decide) (by decide +kernel)\n'
+            '  rw [h1, Bool.true_and]\n  unfold Emit.tablesOk\n  rw [h2]\n  decide +kernel\n\n' + end)
+        return out, pre + 'EmitWin'
+
+    def fn_text(self, k):
+        return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
+                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
-                '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices) = true := by\n  decide +kernel\n\n'
+                '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
+                '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
+                '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true :=\n'
+                % self.sigs(k) +
+                '  Emit.emitOk_and_of (fresh := false) (by decide +kernel) (by decide +kernel)\n\n'
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):
@@ -111,7 +266,12 @@ class Packs:
         mod_of = {}
         bypack = {}
         for k in on:
-            bypack.setdefault(self.pack[k], []).append(k)
+            if D['comp'][k]['count'] > MAX_FN:
+                fs, mod = self.win_files(k, self.pack[k])
+                out.update(fs)
+                mod_of[k] = mod
+            else:
+                bypack.setdefault(self.pack[k], []).append(k)
         for pack in sorted(bypack):
             groups, cur, size = [], [], 0
             for k in bypack[pack]:
@@ -126,8 +286,8 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.Check\npublic import LeanVM.Guest.Data.Pows\n'
-                        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack +
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
+                        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
                         'set_option maxRecDepth 100000\nset_option linter.all false\n\nset_option Elab.async false\n\n' +
@@ -151,10 +311,15 @@ class Packs:
                     i = self.j[D['stable'].get(f, f)]
                     ents = ('\n      (EntriesOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [code%d]; try rfl) %s)'
                             % (i, i, i, ents))
+                cs = self.cidx.get(k, [])
+                sigs = self.sigs(k)
+                hs = ('(by rw [cert%d]; show List.map glob.sig %s = %s; simp only [List.map_cons, List.map_nil%s])'
+                      % (j, lst(str(i) for i in cs), sigs, ''.join(', sig%d' % i for i in cs)))
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
-                         '  emitAt_of (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl))\n' % (j, ents) +
-                         '    (by rw [code%d, core%d]; exact Fn.«%s».emit_ok) (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n\n'
-                         % (j, j, k, j, j))
+                         '  emitAt_of (ss := %s)\n' % sigs +
+                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
+                         '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
+                         '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n\n' % (j, j))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
                     'public import LeanVM.Guest.Emit.Glue\n' +
@@ -232,7 +397,7 @@ def existing():
     for d in os.listdir(os.path.join(GUEST, 'Pack')):
         p = os.path.join(GUEST, 'Pack', d)
         if os.path.isdir(p):
-            out += [os.path.join(p, f) for f in os.listdir(p) if re.fullmatch(r'Emit\d+\.lean', f)]
+            out += [os.path.join(p, f) for f in os.listdir(p) if re.fullmatch(r'Emit(\d+|D|W\d+|Win)\.lean', f)]
     g = os.path.join(GUEST, 'Emit', 'Glue')
     if os.path.isdir(g):
         out += [os.path.join(g, f) for f in os.listdir(g) if re.fullmatch(r'Fn\d+\.lean', f)]
