@@ -32,6 +32,7 @@ public import X86.Pilot.Sample
 public import X86.Pilot.HintName
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.SpongeNew
+public import X86.Pilot.Duplex
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -249,6 +250,15 @@ theorem spongeNew [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Hash_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
   exact SpongeNew.spec (X86.Code.F.New_5.placed h) hkf (memcpy h)
+
+/-- `verifier::transcript::Sponge::duplex`, the pending scalars absorbed: its contract at its address in the program,
+its callees' contracts (`memcpy`, `verifier::hash::keccak_f`) discharged. -/
+theorem duplex [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Duplex.offset) Duplex.Pre Duplex.Post := by
+  have hkf := keccakF h
+  have hkp := X86.Code.F.Hash_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  exact Duplex.spec (X86.Code.F.Duplex.placed h) hkf (memcpy h)
 
 end
 
