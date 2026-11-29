@@ -53,6 +53,7 @@ public import X86.Pilot.FsAbsorb
 public import X86.Pilot.HasherUpdate
 public import X86.Pilot.Memmove
 public import X86.Pilot.CommitStatesTask
+public import X86.Pilot.F64Inv
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -434,6 +435,11 @@ in the program, `memcpy`'s contract discharged. -/
 theorem commitStatesTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_8.offset) CommitStatesTask.Pre CommitStatesTask.Post :=
   CommitStatesTask.spec (X86.Code.F.New_call_8.placed h) (memcpy h)
+
+/-- `stable_primitives::field::gf2_64::F64::inv`, Itoh-Tsujii: its contract at its address in the program. -/
+theorem f64Inv [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Inv.offset) F64Inv.Pre F64Inv.Post :=
+  F64Inv.spec (X86.Code.F.Inv.placed h)
 
 end
 
