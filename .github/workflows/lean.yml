@@ -44,10 +44,12 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/Statement formal/fast_fields
-      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option).
+      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
+      # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles
         run: |
-          ! grep -nE 'skipKernelTC|debug\.' $(ls formal/lakefile.lean formal/*/lakefile.toml formal/*/lakefile.lean 2>/dev/null)
+          bash formal/tools/test-lakefile-scan.sh
+          python3 -I formal/tools/lakefile-scan.py formal
       # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
       # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
