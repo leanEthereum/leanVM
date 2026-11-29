@@ -16,6 +16,8 @@ public import X86.Pilot.WhirRow
 public import X86.Pilot.MemCell
 public import X86.Pilot.PathRange
 public import X86.Pilot.Filled
+public import X86.Pilot.Filled16
+public import X86.Pilot.Filled16b
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -131,6 +133,16 @@ theorem pathRange [Host] (h : Host.prog = X86.Code.prog) :
 theorem filledTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_21.offset) Filled.Pre Filled.Post :=
   Filled.spec (X86.Code.F.New_call_21.placed h)
+
+/-- The pool tasks of `stable_parallel::filled::<F128>` (two copies): their contracts at their addresses in the
+program. -/
+theorem filled16Task [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_22.offset) Filled16.Pre Filled16.Post :=
+  Filled16.spec (X86.Code.F.New_call_22.placed h)
+
+theorem filled16bTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_2.offset) Filled16b.Pre Filled16b.Post :=
+  Filled16b.spec (X86.Code.F.New_call_2.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
