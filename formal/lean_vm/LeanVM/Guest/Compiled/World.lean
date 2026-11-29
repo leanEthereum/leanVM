@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Compiled.Program
 public import LeanVM.Compiler.Sound.Consts
 public import Statement.LeanVmGuest
+import LeanVM.Guest.Bytecode
 
 /-!
 # The guest's world
@@ -64,7 +65,7 @@ theorem guestWorld_compiled (h : GuestCompiles fns slots) : (guestWorld fns slot
 theorem guestWorld_prog (h : GuestCompiles fns slots) :
     (guestWorld fns slots L U).prog = guestProgram := by
   simp only [World.prog, Assembled.program, guestWorld, h.2.1]
-  rfl
+  exact guestProgram_eq.symm
 
 /-- **At the guest**: given `GuestCompiles` and every function's obligations, a halting run of the
 statement's `guestProgram` from `(g^0, 1)` makes `main`'s core body hold at frame `1`. -/
