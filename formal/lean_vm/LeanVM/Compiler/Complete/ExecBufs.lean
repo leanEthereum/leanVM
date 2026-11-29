@@ -1136,7 +1136,7 @@ theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
   have hs2 : (∃ f a r, s = .call f a r) ∨ (∃ cv f a, s = .callIf cv f a) := by
     cases s <;> simp at hc ⊢
   have htr' : c.tail = true → retNext rest = true := by
-    intro ht; simpa [ht] using htr
+    intro ht; simp [ht] at htr
   obtain ⟨as, rfl, hb⟩ := drain_bq h1
   have key : ∃ st3, fireH cx (st2.add c.entry) moved = some st3 ∧
       ∃ st0 st5, (match c.loop with

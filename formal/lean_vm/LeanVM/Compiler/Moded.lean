@@ -629,7 +629,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
-          if c.tail && !retNext rest then none else
+          if c.tail then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with

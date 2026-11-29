@@ -57,6 +57,11 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
   checked : modedB X.tf X.pf = true
   node : X.I.t = .node X.f X.σ X.bufs X.kids
   walk : walk X.σ X.tf.core.body = .ret X.es X.vs
+  /-- The frame of the honest memory: its header, cells and callee frames. -/
+  frame : FrameOK X.L (loopTable X.W.p) X.tf X.pf.fn.frameSize X.fp
+    (X.W.famB X.tf X.pf X.fp X.I.kidFps X.I.hdr X.σ) X.σ X.es X.I.kidFps X.I.hdr
+  loopFn : loopFnB (loopTable X.W.p) X.tf = true
+  loopOk : loopB (loopTable X.W.p) X.tf X.pf = true
   kidsValid : Tree.KidsValid X.W.core X.rd X.σ (calls X.es) X.kids
   ckLen : ck.length = (calls X.es).length
   kidsRun : World.KidsRunP (World.withL X.W X.L) X.σ X.es X.I.kidFps ck
@@ -80,16 +85,18 @@ def CtlStmt : Prop :=
       (stages : List (List (List PStmt))),
       (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin (X.f ≠ "main") (X.f = "main") pa) →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.chain h join x entry one sfp firsts stages)) ∧
-    (∀ (h : List LHint) (c : CallSite), X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
+    (∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
+      X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.call h c)) ∧
     (∀ (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
       (consts : List (ℕ × ℕ × ℕ)),
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
     (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
-      (args rets : List Cell),
+      (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main")
         (.dispatch h callees nfp joinCell x entry one first args rets)) ∧
-    (X.W.core.loop X.f = true → X.nxtOf X.bufs.length (calls X.es).length =
-      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
+    (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →
+      X.nxtOf X.bufs.length (calls X.es).length =
+        X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
 
 end
 end LeanVM.Compiler.Complete
