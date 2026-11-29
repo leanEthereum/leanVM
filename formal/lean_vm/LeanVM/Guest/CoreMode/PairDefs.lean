@@ -67,15 +67,25 @@ def normG (stop : Atom → Bool) (f : ℕ) : Zip → Option Zip :=
 /-! ## The context -/
 
 /-- **What the pairing reads**: the alignment's context, the reads by word, the oracle `O` (offsets
-of the reads' `DEREF`s) and the stores' offsets `S`. -/
+of the reads' `DEREF`s) and the stores' offsets `S`, each a set of bits (`bitsT`). -/
 structure PairCtx where
   X : AlignCtx
   R : Trie (List (ℕ × ℕ × Wit))
-  O : Trie Unit
-  S : Trie Unit
+  O : ℕ
+  S : ℕ
 
 /-- A trie of offsets holds `i`. -/
 noncomputable def hasP (t : Trie Unit) (i : ℕ) : Bool := (getF t i).isSome
+
+/-- Bit `i` of `s` is set: a test the kernel computes in a few native steps, where a trie's walks a path. -/
+def hasB (s i : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight s i) 1) 1
+
+/-- **A trie of offsets as a set of bits**: the bit `b + m·k` set for each key `k` (`Trie.get`'s layout: `0` at the
+root, `2k + 1` and `2k + 2` at key `k` of the left and right children). -/
+noncomputable def bitsT (t : Trie Unit) : ℕ → ℕ → ℕ :=
+  Trie.rec (motive := fun _ ↦ ℕ → ℕ → ℕ) (fun _ _ ↦ 0)
+    (fun v _ _ bl br b m ↦ Nat.lor (Nat.lor (Option.casesOn (motive := fun _ ↦ ℕ) v 0 fun _ ↦ Nat.pow 2 b)
+      (bl (Nat.add b m) (Nat.mul 2 m))) (br (Nat.add b (Nat.mul 2 m)) (Nat.mul 2 m))) t
 
 /-- A list of offsets as a trie. -/
 noncomputable def offsT (l : List ℕ) : Trie Unit := trieOf (l.map fun o ↦ (o, ()))
@@ -85,11 +95,11 @@ namespace PairCtx
 variable (P : PairCtx)
 
 /-- The context from the alignment's, a heap certificate and the oracle. -/
-noncomputable def ofH (X : AlignCtx) (H : HCert) (O S : Trie Unit) : PairCtx := ⟨X, H.readT, O, S⟩
+noncomputable def ofH (X : AlignCtx) (H : HCert) (O S : Trie Unit) : PairCtx := ⟨X, H.readT, bitsT O 0 1, bitsT S 0 1⟩
 
 /-- `k P`, the context evaluated first. -/
 def seq {β : Type} (k : PairCtx → β) : β :=
-  P.X.seq fun X ↦ P.R.seq fun R ↦ P.O.seq fun O ↦ P.S.seq fun S ↦ k ⟨X, R, O, S⟩
+  P.X.seq fun X ↦ P.R.seq fun R ↦ natSeq P.O fun O ↦ natSeq P.S fun S ↦ k ⟨X, R, O, S⟩
 
 /-- The normalization after a step: to the next heap event. -/
 noncomputable def nL : Zip → Option Zip := normG stopL P.X.fuel
@@ -100,9 +110,9 @@ noncomputable def nS : Zip → Option Zip := normG (stopS P.R) P.X.fuel
 /-- **The oracle at offset `i`**: a consumed read (`some true`) in `O` only, a consumed store
 (`some false`) in `S` only, nothing in neither. -/
 noncomputable def kindOk (i : ℕ) : Option Bool → Bool
-  | some true => hasP P.O i && !hasP P.S i
-  | some false => !hasP P.O i && hasP P.S i
-  | none => !hasP P.O i && !hasP P.S i
+  | some true => hasB P.O i && !hasB P.S i
+  | some false => !hasB P.O i && hasB P.S i
+  | none => !hasB P.O i && !hasB P.S i
 
 end PairCtx
 
@@ -230,7 +240,7 @@ noncomputable def plainStep (P : PairCtx) (i : ℕ) (ins : OffsetInstruction) (z
   match ins with
   | .deref o1 o2 o3 .cell => match scan P o1 o2 o3 P.X.fuel z with
     | some (z', b) => bif P.kindOk i (some b) then some z' else none
-    | none => bif P.kindOk i none || (jtd P.X o1 o2 o3 && !hasP P.S i) then some z else none
+    | none => bif P.kindOk i none || (jtd P.X o1 o2 o3 && !hasB P.S i) then some z else none
   | _ => bif P.kindOk i none then some z else none
 
 /-- Offset `i` reached with zipper `c`, normalized before its hints `h1`, to offset `i'` with the

@@ -179,10 +179,10 @@ theorem scan_pos (P : PairCtx) (o1 o2 o3 : ℕ) : ∀ (f : ℕ) {z : Zip} {r : Z
     · cases h
 
 theorem kindOk_some {P : PairCtx} {i : ℕ} {b : Bool} (h : P.kindOk i (some b) = true) :
-    hasP P.O i = b ∧ hasP P.S i = !b := by
+    hasB P.O i = b ∧ hasB P.S i = !b := by
   cases b <;> simp_all [PairCtx.kindOk]
 
-theorem kindOk_none {P : PairCtx} {i : ℕ} (h : P.kindOk i none = true) : hasP P.O i = false ∧ hasP P.S i = false := by
+theorem kindOk_none {P : PairCtx} {i : ℕ} (h : P.kindOk i none = true) : hasB P.O i = false ∧ hasB P.S i = false := by
   simp_all [PairCtx.kindOk]
 
 /-- **An instruction other than a jump, by positions**: a `DEREF` of mode `cell` consuming the `load`
@@ -192,8 +192,8 @@ theorem plainStep_pos {P : PairCtx} {i : ℕ} {ins : OffsetInstruction} {z z' : 
     (∃ (o1 o2 o3 : ℕ) (bs : List Atom) (d p : V) (off : ℕ) (cs : List Atom), ins = .deref o1 o2 o3 .cell ∧
       z.pos = bs.map Stmt.atom ++ .atom (.load d p off) :: (cs.map Stmt.atom ++ z'.pos) ∧
       (∀ a ∈ bs, stopS P.R a = false) ∧ (∀ a ∈ cs, stopL a = false) ∧ cellsAt P.X o1 o2 o3 d p off = true ∧
-      hasP P.O i = isRead P.R (.load d p off) ∧ hasP P.S i = !isRead P.R (.load d p off)) ∨
-    (z' = z ∧ hasP P.S i = false ∧ (hasP P.O i = false ∨
+      hasB P.O i = isRead P.R (.load d p off) ∧ hasB P.S i = !isRead P.R (.load d p off)) ∨
+    (z' = z ∧ hasB P.S i = false ∧ (hasB P.O i = false ∨
       ∃ o1 o2 o3, ins = .deref o1 o2 o3 .cell ∧ jtd P.X o1 o2 o3 = true)) := by
   unfold plainStep at h
   split at h
@@ -276,7 +276,8 @@ theorem pairAt_step {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : Li
   · have hzsok : ZOk body zs := P.nS_ok hzok hzs
     obtain ⟨bs, hbs, hpz, -⟩ := normG_pos _ _ hzs
     have hout : OutOk body r := jumpStepH_ok P i oc od of tabs hzok hzsok hr
-    refine Or.inr ⟨oc, od, of, zs, rfl, (kindOk_none hk).1, (kindOk_none hk).2, hzs, hzsok, ⟨bs, hpz, hbs⟩, tabs, r, hr,
+    refine Or.inr ⟨oc, od, of, zs, rfl, hasB_ofH_O X H O S i ▸ (kindOk_none hk).1,
+      hasB_ofH_S X H O S i ▸ (kindOk_none hk).2, hzs, hzsok, ⟨bs, hpz, hbs⟩, tabs, r, hr,
       fun z1 hz1 ↦ pairAt_of_arr hpre hl (h1 z1 hz1) (hout.1 z1 hz1),
       fun p hp ↦ pairAt_of_arr hpre hl (h2 p hp) (hout.2 p hp), ?_⟩
     intro x arms ss a hzc hzero hfwd ha j hj
@@ -287,8 +288,9 @@ theorem pairAt_step {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : Li
     refine Or.inl ⟨hnj, ?_⟩
     rcases plainStep_pos hz' with ⟨o1, o2, o3, bs, dv, pv, off, cs, rfl, hpz, hb, hcs, hcell, hO, hS⟩ |
       ⟨rfl, hO, hS⟩
-    · exact Or.inl ⟨o1, o2, o3, bs, dv, pv, off, cs, z'.pos, rfl, hpz, hb, hcs, hcell, hat', hO, hS⟩
-    · exact Or.inr ⟨hat', hO, hS⟩
+    · exact Or.inl ⟨o1, o2, o3, bs, dv, pv, off, cs, z'.pos, rfl, hpz, hb, hcs, hcell, hat',
+        hasB_ofH_O X H O S i ▸ hO, hasB_ofH_S X H O S i ▸ hS⟩
+    · exact Or.inr ⟨hat', hasB_ofH_S X H O S i ▸ hO, hasB_ofH_O X H O S i ▸ hS⟩
 
 /-! ## Heap facts -/
 

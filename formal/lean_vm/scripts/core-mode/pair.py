@@ -484,8 +484,8 @@ end
             f"alignL_eq : {wctx} = alignL :=\n  Bridge.AlignCtx.eq_withTries {' '.join(n + '_eq' for n, _, _ in lits)}")
         files[os.path.join(GEN, pack, k, 'Lit.lean')] = lit_mod(
             base, k, 'Lit', 'pairing', [f'{base}.Ctx', f'{base}.ALit'],
-            [('litReads', 'Exec.Trie (List (ℕ × ℕ × CoreMode.Wit))', 'hcert.readT'), ('litO', 'Exec.Trie Unit', 'pairO'),
-             ('litS', 'Exec.Trie Unit', 'pairS')],
+            [('litReads', 'Exec.Trie (List (ℕ × ℕ × CoreMode.Wit))', 'hcert.readT'), ('litO', 'ℕ', 'CoreMode.bitsT pairO 0 1'),
+             ('litS', 'ℕ', 'CoreMode.bitsT pairS 0 1')],
             'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS⟩',
             f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
             '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
