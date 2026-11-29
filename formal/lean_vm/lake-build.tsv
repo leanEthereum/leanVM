@@ -186,15 +186,6 @@ LeanVM.Guest.Pack.Cols.GW41	70.0	70.0	4600	3300	0.0
 LeanVM.Guest.Pack.Cols.K10	40.0	40.0	4200	3000	0.0
 LeanVM.Guest.Pack.Cols.K15	40.0	40.0	4300	3000	0.0
 LeanVM.Guest.Pack.Cols.K19	70.0	30.0	4000	2700	0.0
-LeanVM.Guest.Pack.Cols.W0	260.0	220.0	3600	2300	0.0
-LeanVM.Guest.Pack.Cols.W1	200.0	150.0	3000	1700	0.0
-LeanVM.Guest.Pack.Cols.W2	80.0	80.0	3000	1700	0.0
-LeanVM.Guest.Pack.Cols.W3	90.0	90.0	3000	1700	0.0
-LeanVM.Guest.Pack.Cols.W4	100.0	100.0	3400	2100	0.0
-LeanVM.Guest.Pack.Cols.W5	120.0	120.0	2400	1100	0.0
-LeanVM.Guest.Pack.Cols.W6	110.0	110.0	2600	1300	0.0
-LeanVM.Guest.Pack.Cols.W7	190.0	150.0	2700	1400	0.0
-LeanVM.Guest.Pack.Cols.W8	210.0	160.0	2900	1700	0.0
 LeanVM.Guest.Pack.P16.CplcSk	100.0	50.0	3100	2100
 LeanVM.Guest.Pack.P20.CplcSk	210.0	90.0	6500	5500
 LeanVM.Guest.Pack.P22.CplcSk	170.0	80.0	2400	1400

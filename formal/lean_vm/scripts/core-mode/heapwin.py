@@ -531,7 +531,7 @@ def emit(k, H, sts, cs, po, gen):
     mods = []
     not_loop(H)
     nw = len(cs) - 2      # the last chunk is `lastOkF`'s
-    imps = (f'public import LeanVM.Guest.CoreMode.Pows.«{pack}»\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
+    imps = (f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import LeanVM.Guest.Pack.«{pack}».{core_mod}\n')
     opn = (f'namespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\nopen LeanVM.Guest.Exec (Trie)\n\n'
            f'@[expose] public section\n')
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most

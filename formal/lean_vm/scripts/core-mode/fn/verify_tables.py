@@ -370,6 +370,7 @@ def count_parts(g, OPS):
 OWN = [
     'LeanVM/Guest/B1/Tables/VtWords*.lean',
     'LeanVM/Guest/Count/Fn/verify_tables.lean',
+    'LeanVM/Guest/Count/VtMax.lean',
     'LeanVM/Guest/B1/Tables/Vt/**',
     'LeanVM/Guest/B1/Tables/VtC/**',
     'LeanVM/Guest/B1/Tables/Kids/**',

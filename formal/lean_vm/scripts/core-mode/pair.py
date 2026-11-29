@@ -254,7 +254,10 @@ def collect():
 
 
 def _collect():
-    res = {k: heap.Fn(k).run() for k in heap.scope_fns()}
+    from pmap import pmap
+    # each function on its own, in worker processes (`pmap.py`)
+    scope = heap.scope_fns()
+    res = dict(zip(scope, pmap(lambda k: heap.Fn(k).run(), scope)))
     ok = sorted(k for k, f in res.items() if f.fail is None)
     reads = {k: set(res[k].wit) for k in ok}
     # bodies with calls, by the check with calls (`callc.py`)
@@ -278,11 +281,11 @@ def _collect():
     pows = AL.pow_table()
     jt = AL.jump_table(pows)
     entry_by_name = {F['name']: F['entry'] for F in fns.values()}
-    out, fails = {}, {}
-    for k in ok:
+
+    def one(k):
+        """`k`'s entry, or why it has none."""
         if k not in fns or k not in texts:
-            fails[k] = 'no compiled code'
-            continue
+            return None, 'no compiled code'
         F, B = fns[k], bundles[k]
         A = advice[F['entry']]
         body = body_of(texts[k])
@@ -295,12 +298,17 @@ def _collect():
             extra, _ = AL.align(F, AL.body_of(texts[k]), A, B['locs'], B['plumb'], pows, jt, ents)
             O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts)
         except (Fail, AL.Fail) as e:
-            fails[k] = str(e)
-            continue
-        out[k] = dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
-                      parts=A['parts'],
-                      bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
-                      kind='c' if k in CR else ('lc' if k in LCR else 'm1'))
+            return None, str(e)
+        return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
+                    parts=A['parts'],
+                    bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
+                    kind='c' if k in CR else ('lc' if k in LCR else 'm1')), None
+    out, fails = {}, {}
+    for k, (r, e) in zip(ok, pmap(one, ok)):
+        if e is None:
+            out[k] = r
+        else:
+            fails[k] = e
     return out, fails
 
 
@@ -340,7 +348,8 @@ ns, imports = AL.ns, AL.imports
 def data_mod(pack, f):
     """The module of the function's heap certificate: the check without calls' (with its check), or the check with
     calls'."""
-    return f'LeanVM.Guest.CoreMode.Gen.«{pack}».' + {'c': 'DataC', 'lc': 'DataLC'}.get(f.get('kind'), 'Ok')
+    kind = {'c': 'CoreMode.GenDataC', 'lc': 'CoreMode.GenDataLC'}.get(f.get('kind'))
+    return genfiles.pack_module(kind, pack) if kind else f'LeanVM.Guest.CoreMode.Gen.«{pack}».Ok'
 
 
 def render_pack(pack, fs):
@@ -353,8 +362,8 @@ def render_pack(pack, fs):
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairDefs', f'LeanVM.Guest.CoreMode.GlueA.«{pack}»'] + [data_mod(pack, f) for f in fs]
-                + [f'LeanVM.Guest.Bridge.Align.«{f["bpack"]}»' for f in fs]),
+        imports(['LeanVM.Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+                + [genfiles.pack_module('Bridge.Align', f['bpack']) for f in fs]),
         'set_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
         '\nend\n\npublic section\n\n', thms, '\nend\n\nend LeanVM.Guest\n'])}
@@ -454,7 +463,7 @@ def render_win(pack, f):
     files[os.path.join(GEN, pack, k, 'Ctx.lean')] = (
         HEADER(mod=f'{base}.Ctx', what=f"`{k}`'s pairing oracle, its advice's parts and the pass's states at its "
                                          "windows' ends.")
-        + imports(['LeanVM.Guest.CoreMode.PairSlice', f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', data_mod(pack, f),
+        + imports(['LeanVM.Guest.CoreMode.PairSlice', genfiles.pack_module('CoreMode.GlueA', pack), data_mod(pack, f),
                    f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx'])
         + ns(k, f'''@[expose] public section
 
@@ -559,6 +568,11 @@ def emit(out, check):
         aligns[k if own else out[k]['bpack']].append((k, po[k][0], bool(out[k]['states'])))
     for name, fs in sorted(aligns.items()):
         files.update(render_align(name, fs))
+    # by groups of the bridge's packs, as its contexts (`genfiles.pack_module`), a context of its own apart
+    files = genfiles.group_packs(files, os.path.join(GUEST, 'CoreMode', 'AlignOk'), 'CoreMode.AlignOk', HEADER,
+                                 'The functions of the packs align with their bodies (what the hint bridge reads), '
+                                 'from the pairing.',
+                                 skip={k for k in out if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', k))})
     existing = set(glob.glob(os.path.join(GEN, '*', 'Pair.lean'))) | set(glob.glob(os.path.join(GEN, '*', '*', '*.lean'))) | \
         set(glob.glob(os.path.join(GUEST, 'CoreMode', 'AlignOk', '*.lean')))
     stale = genfiles.sync(files, existing, check)

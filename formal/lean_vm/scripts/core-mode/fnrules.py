@@ -48,7 +48,7 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   deployed_value(W, name), deployed_parts(W): its values of `B1.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)
 """
-import os, re, sys, glob, importlib.util
+import copy, os, re, sys, glob, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 FN = os.path.join(HERE, 'fn')
 SOURCE = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Source.lean')
@@ -119,8 +119,14 @@ def table(name):
 
 
 def hooks(name):
-    """The rule files' hooks `name`."""
-    return [getattr(m, name) for m in MODS.values() if callable(getattr(m, name, None))]
+    """The rule files' hooks `name`, listed once."""
+    hs = _HOOKS.get(name)
+    if hs is None:
+        hs = _HOOKS[name] = tuple(getattr(m, name) for m in MODS.values() if callable(getattr(m, name, None)))
+    return list(hs)
+
+
+_HOOKS = {}
 
 
 def first(name, *args):
@@ -274,7 +280,22 @@ def lean_def(f, mod, name, *args):
 
 
 def lean_def_at(path, name, *args):
-    """`lean_def` of the module at `path` under `LeanVM/Guest`: a function's data its owner's module holds."""
+    """`lean_def` of the module at `path` under `LeanVM/Guest`: a function's data its owner's module holds, read once
+    for each arguments (a copy of it each time)."""
+    try:
+        key = (path, name, args)
+        hit = _DEFS.get(key)
+    except TypeError:
+        return _lean_def_at(path, name, *args)
+    if hit is None:
+        hit = _DEFS[key] = _lean_def_at(path, name, *args)
+    return copy.deepcopy(hit)
+
+
+_DEFS = {}
+
+
+def _lean_def_at(path, name, *args):
     where = '%s:%s' % (os.path.relpath(os.path.join(GUEST, path), GUEST), name)
     if path not in _LEAN:
         _LEAN[path] = _uncomment(open(os.path.join(GUEST, path), encoding='utf-8').read())

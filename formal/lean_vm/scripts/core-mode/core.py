@@ -140,8 +140,8 @@ _DATAC = {}
 
 
 def datac_of(k, po):
-    """The text of `k`'s namespace in its pack's `DataC`, or ''."""
-    f = os.path.join(GEN, po[k][0], 'DataC.lean')
+    """The text of `k`'s namespace in its pack's `DataC` (`GenDataC/`), or ''."""
+    f = genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenDataC'), po[k][0])
     if f not in _DATAC:
         # the lists `callc.py` writes `data% [...]` (`Guest/DataLit.lean`) read as the literals
         _DATAC[f] = open(f, encoding='utf-8').read().replace('data% ', '') if os.path.exists(f) else ''
@@ -200,7 +200,7 @@ def cheap_res(k, r):
     body = heap.CORE[k][1]
     if not (n < 2 ** 62 and x + 1 < 2 ** 20):
         return False
-    N = callcres.rc_bound(callcres.top_atoms(body), x)
+    N = callcres.rc_bound_top(body, x)
     return (N is not None and N <= n) or any(y == x and a <= n for y, a in callc.top_sels(body))
 
 
@@ -725,9 +725,10 @@ def align_ctx(k):
         packed = 'alignCtxP' in open(own, encoding='utf-8').read()
         return f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ctx', 'alignCtxP' if packed else 'alignCtx'
     pack = heap.pack_of()[k][0]
-    if not os.path.exists(os.path.join(GUEST, 'Bridge', 'Align', f'{pack}.lean')):
+    mod = genfiles.pack_module('Bridge.Align', pack)
+    if not os.path.exists(os.path.join(GUEST, 'Bridge', 'Align', mod.split('«')[1][:-1] + '.lean')):
         raise SystemExit(f'core: no alignment context for {k}')
-    return f'LeanVM.Guest.Bridge.Align.«{pack}»', 'alignCtx'
+    return mod, 'alignCtx'
 
 
 def long_loop(k, j, hp, frame_mod, gl):
@@ -753,8 +754,8 @@ def long_loop(k, j, hp, frame_mod, gl):
     files['Cfun'] = (hdr('Cfun', f'The core data of `{k}`, apart (its passes are checked in windows).') +
                      ''.join(f'public import {m}\n' for m in sorted({
                          'LeanVM.Guest.CoreMode.RouteWin', quote(frame_mod), ctx_mod,
-                         f'{base}.DataLC', 'LeanVM.Guest.Pack.«%s».%s' % heap.pack_of()[k], f'LeanVM.Guest.CoreMode.GlueC.«{hp}»',
-                         f'LeanVM.Guest.CoreMode.Pows.«{hp}»',
+                         genfiles.pack_module('CoreMode.GenDataLC', hp), 'LeanVM.Guest.Pack.«%s».%s' % heap.pack_of()[k], genfiles.pack_module('CoreMode.GlueC', hp),
+                         genfiles.pack_module('CoreMode.Pows', hp),
                          'Statement.Data.AdviceHints'})) +
                      ns(f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, {ctx}, hcert, core, '
                         f'Fn.«{k}».advice, Fn.«{k}».pows, [], csigs, [], false, [], {gl}⟩\n\n'
@@ -1034,15 +1035,15 @@ def main(check=False):
         body = []
         for k in ks:
             j = R[k]['j']
-            imps.add(quote(frames[k])); imps.add('LeanVM.Guest.CoreMode.GlueC.«%s»' % po[k][0])
+            imps.add(quote(frames[k])); imps.add(genfiles.pack_module('CoreMode.GlueC', po[k][0]))
             imps.add(quote(pair_mod(po[k][0], k)))
-            imps.add('LeanVM.Guest.CoreMode.Pows.«%s»' % po[k][0])
+            imps.add(genfiles.pack_module('CoreMode.Pows', po[k][0]))
             if R[k].get('kind') != 'lc':
                 imps |= {'LeanVM.Guest.CoreMode.FaRetSplit', 'LeanVM.Guest.CoreMode.NzrNil'}
             if os.path.exists(os.path.join(GEN, po[k][0], 'Ok.lean')):
                 imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % po[k][0])
             if R[k].get('kind') == 'lc':
-                imps.add('LeanVM.Guest.CoreMode.Gen.«%s».DataLC' % po[k][0])
+                imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
                 imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 if k not in heaploc.HEAPC:
@@ -1053,7 +1054,7 @@ def main(check=False):
                 body.append(cfun_lc(k, j, frame_term(frames[k])))
                 continue
             if R[k].get('kind') == 'c':
-                imps.add('LeanVM.Guest.CoreMode.Gen.«%s».DataC' % po[k][0])
+                imps.add(genfiles.pack_module('CoreMode.GenDataC', po[k][0]))
                 if sig_split(k) is not None:
                     imps.add('LeanVM.Guest.CoreMode.SigSplit')
                 if k not in heaploc.HEAPC:
@@ -1114,7 +1115,7 @@ def main(check=False):
             j = R[k]['j']
             # the tables at `j` through the glue's `tie` (`GlueC`): the route names `k` by its key, `j` only as `Fn.«k».idx`
             assert str(j) in codes and str(j) in tabs, k
-            glues.add('LeanVM.Guest.CoreMode.GlueC.«%s»' % po[k][0])
+            glues.add(genfiles.pack_module('CoreMode.GlueC', po[k][0]))
             x = f'Fn.«{k}».idx'
             hb = '(by decide +kernel)'
             rch = res_chunks(k, po)

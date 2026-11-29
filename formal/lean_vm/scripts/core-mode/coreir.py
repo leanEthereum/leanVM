@@ -45,8 +45,9 @@ def load():
             return cached
     texts = BD.core_texts()
     fns, names = {}, {}
-    for k, t in texts.items():
-        params, body, nm = BD.core_fn(t)
+    # each function's text parsed on its own, in worker processes (`pmap.py`)
+    from pmap import pmap
+    for (k, _), (params, body, nm) in zip(texts.items(), pmap(BD.core_fn, list(texts.values()))):
         fns[k] = (params, body)
         names[nm] = k
     md = compiled.load()

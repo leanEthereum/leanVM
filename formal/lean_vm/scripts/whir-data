@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Write `LeanVM/Guest/B1/Whir/Data{m}.lean` and `DataAll.lean` (every size's `open_stacked__L{m}`
-is its template, `OsData m`, `Whir/DataSpec.lean`), and `HelperData{k}.lean`, `HelperFind{c}.lean`,
+is its template, `OsData m`, `Whir/DataSpec.lean`), and `HelperData{c}.lean`, `HelperFind{c}.lean`,
 `HelperTables.lean` and `HelperAll.lean` (every specialization of `level_positions`,
 `level_queries`, `level_residual`, `level_residual_slow`, `level_residual_sum`, `residual_query_slow` and of their loops is its template,
 `Whir/HelperT.lean`, `Whir/SlowT.lean`, and the helpers' tables), by the kernel (`Data{m}` by
 `kernel_rfl`, the helpers' bodies too). `Data{m}` reads only its function's core pack, and
-`HelperData{k}` the helpers in core pack `k` (`Guest/Pack/P{k}/Core.lean`) and that pack only;
+`HelperData{c}` the helpers in the core packs `k`, `k % FIND_CHUNKS = c` (`Guest/Pack/P{k}/Core.lean`), and those packs
+only (a module a pack would start slower than its checks run);
 they hold for any program that finds the functions (`FnIsP`, `OsDataP`, `Whir/DataSpecP.lean`), and
-`DataAll` and `HelperFind{c}` (eight chunks of packs) find them in `coreProgram`. The sizes are `ligNSizes`
+`DataAll` and `HelperFind{c}` find them in `coreProgram`. The sizes are `ligNSizes`
 (`LIG_N_LOG_SIZES`, `Data/Consts.lean`); the functions' keys, indices and packs are read from the core IR
 (`Guest/Data/Core.lean`, `Guest/Pack`, `scripts/coredata.py`), with the loops a helper calls; the
 kernel checks them. Run from `lean_vm`:
@@ -19,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
 
-FIND_CHUNKS = 8  # the glue modules finding the helpers in `coreProgram`
+FIND_CHUNKS = 8  # the modules of the helpers' checks, and of the glue finding them in `coreProgram`
 WHIR = Path("LeanVM/Guest/B1/Whir")
 
 
@@ -212,22 +213,22 @@ def helpers(idx):
         byPack.setdefault(pack_num(f), []).append((f, x))
     files = sorted(byPack)
     out = {}
-    for k in files:
-        chunk = byPack[k]
-        out[f"HelperData{k}"] = (HDR.format(
-            mod=f"HelperData{k}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
+    # pack `k` in chunk `k % FIND_CHUNKS`: its checks in `HelperData{c}`, found in `HelperFind{c}`
+    finds = sorted({k % FIND_CHUNKS for k in files})
+    for c in finds:
+        chunk = [x for k in files if k % FIND_CHUNKS == c for x in byPack[k]]
+        out[f"HelperData{c}"] = (HDR.format(
+            mod=f"HelperData{c}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
             imports="public import LeanVM.Guest.B1.Whir.HelperT\npublic import LeanVM.Guest.B1.Whir.SlowT\n"
             "public import LeanVM.Guest.B1.Whir.DataSpecP\n"
             + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Guest.KernelLit\n")
             + "".join(x for _, (x, _) in chunk) + FTR)
-    # the finds are glue, cheap: FIND_CHUNKS modules, pack `k` in chunk `k % FIND_CHUNKS`
-    finds = sorted({k % FIND_CHUNKS for k in files})
     for c in finds:
         ks = [k for k in files if k % FIND_CHUNKS == c]
         out[f"HelperFind{c}"] = (HDR.format(
             mod=f"HelperFind{c}",
-            doc=f"The functions of `HelperData{{k}}.lean`, `k % {FIND_CHUNKS} = {c}`, found in `coreProgram`.",
-            imports="".join(f"public import LeanVM.Guest.B1.Whir.HelperData{k}\n" for k in ks)
+            doc=f"The functions of `HelperData{c}.lean`, found in `coreProgram`.",
+            imports=f"public import LeanVM.Guest.B1.Whir.HelperData{c}\n"
             + "public import LeanVM.Guest.B1.Whir.DataSpec\n")
             + "".join(y for k in ks for _, (_, y) in byPack[k]) + FTR)
     s = lambda x: f'"{x}"'

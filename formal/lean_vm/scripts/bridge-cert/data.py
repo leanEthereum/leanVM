@@ -55,48 +55,59 @@ TOK = re.compile(r'\s*(?:("(?:[^"\\]|\\.)*")|(::|\+\+|[()\[\],⟨⟩])|([A-Za-z_
 
 
 def tokens(s):
-    out, i, n = [], 0, len(s)
+    """`s`'s tokens, `(kind, value)`: every character but whitespace in one."""
+    out = []
+    append = out.append
+    match = TOK.match
+    i, n = 0, len(s)
     while i < n:
-        m = TOK.match(s, i)
+        m = match(s, i)
         if not m:
             if s[i:].strip() == '':
                 break
             raise ValueError(s[i:i + 60])
         i = m.end()
-        if m.group(1) is not None:
-            out.append(('s', m.group(1)[1:-1]))
-        elif m.group(2) is not None:
-            out.append(('p', m.group(2)))
-        elif m.group(3) is not None:
-            out.append(('i', m.group(3)))
-        elif m.group(4) is not None:
-            out.append(('n', int(m.group(4), 0)))
+        # the one alternative that matched
+        g = m.lastindex
+        v = m.group(g)
+        if g == 1:
+            append(('s', v[1:-1]))
+        elif g == 2:
+            append(('p', v))
+        elif g == 3:
+            append(('i', v))
+        else:
+            append(('n', int(v, 0)))
     return out
 
 
+_END = ('e', None)
+
+
 class P:
-    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`."""
+    """A term: `expr := cons ('++' cons)*`, `cons := app ('::' cons)?`, `app := atom+`. The tokens end with `_END`, which
+    `peek` gives past the last."""
 
     def __init__(self, toks):
-        self.t, self.k = toks, 0
+        self.t, self.k, self.n = toks + [_END], 0, len(toks)
 
     def peek(self):
-        return self.t[self.k] if self.k < len(self.t) else ('e', None)
+        return self.t[self.k]
 
     def eat(self, v):
-        assert self.peek() == ('p', v), (self.peek(), v, self.t[max(0, self.k - 5):self.k + 5])
+        assert self.t[self.k] == ('p', v), (self.t[self.k], v, self.t[max(0, self.k - 5):self.k + 5])
         self.k += 1
 
     def expr(self):
         xs = [self.cons()]
-        while self.peek() == ('p', '++'):
+        while self.t[self.k] == ('p', '++'):
             self.k += 1
             xs.append(self.cons())
         return xs[0] if len(xs) == 1 else ('++', xs)
 
     def cons(self):
         hs = [self.app()]
-        while self.peek() == ('p', '::'):
+        while self.t[self.k] == ('p', '::'):
             self.k += 1
             hs.append(self.app())
         if len(hs) == 1:
@@ -107,9 +118,10 @@ class P:
 
     def app(self):
         xs = [self.atom()]
+        t = self.t
         while True:
-            k, v = self.peek()
-            if k in ('s', 'i', 'n') or (k == 'p' and v in ('(', '[', '⟨')):
+            k, v = t[self.k]
+            if k == 's' or k == 'i' or k == 'n' or (k == 'p' and v in ('(', '[', '⟨')):
                 xs.append(self.atom())
             else:
                 break
@@ -117,27 +129,30 @@ class P:
 
     def seq(self, close):
         xs = []
-        if self.peek() == ('p', close):
+        t = self.t
+        if t[self.k] == ('p', close):
             self.k += 1
             return xs
         while True:
             xs.append(self.expr())
-            if self.peek() == ('p', ','):
+            if t[self.k] == ('p', ','):
                 self.k += 1
                 continue
             self.eat(close)
             return xs
 
     def atom(self):
-        k, v = self.peek()
+        k, v = self.t[self.k]
         self.k += 1
-        if k == 'p' and v == '(':
-            xs = self.seq(')')
-            return xs[0] if len(xs) == 1 else ('tuple', xs)
-        if k == 'p' and v == '[':
-            return ('list', self.seq(']'))
-        if k == 'p' and v == '⟨':
-            return ('tuple', self.seq('⟩'))
+        if k == 'p':
+            if v == '(':
+                xs = self.seq(')')
+                return xs[0] if len(xs) == 1 else ('tuple', xs)
+            if v == '[':
+                return ('list', self.seq(']'))
+            if v == '⟨':
+                return ('tuple', self.seq('⟩'))
+            raise ValueError((k, v))
         if k == 's':
             return ('str', v)
         if k == 'n':
@@ -150,7 +165,7 @@ class P:
 def parse(s):
     p = P(tokens(s))
     e = p.expr()
-    assert p.k == len(p.t), p.t[p.k:p.k + 10]
+    assert p.k == p.n, p.t[p.k:p.k + 10]
     return e
 
 
@@ -456,49 +471,68 @@ def body_of(text):
     return outline(core_body(text))
 
 
+def pmap(f, xs):
+    """`scripts/core-mode/pmap.py`'s `pmap`: `[f(x) for x in xs]` in forked worker processes."""
+    import importlib.util
+    import sys
+    m = sys.modules.get('pmap')
+    if m is None:
+        spec = importlib.util.spec_from_file_location(
+            'pmap', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode', 'pmap.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        sys.modules['pmap'] = m
+    return m.pmap(f, xs)
+
+
 @functools.cache
 def bundles():
-    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name."""
-    out = {}
+    """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name,
+    each function's in a worker process (`pmap`)."""
     cells_texts = {}
     for p in glob.glob(ROOT + '/Pack/*/Cells*.lean'):
         key = os.path.basename(os.path.dirname(p))
         cells_texts.setdefault(key, []).append(read_text(p))
-    for key, (pack, blk) in bundle_blocks().items():
-        text = blk + ''.join(cells_texts.get(key, []))
-        ds = defs(text)
-        cache = {}
+    items = [(key, pack, blk, ''.join(cells_texts.get(key, []))) for key, (pack, blk) in bundle_blocks().items()]
+    return {it[0]: b for it, b in zip(items, pmap(_bundle, items))}
 
-        def env(n, ds=ds, cache=cache):
-            if n not in cache:
-                cache[n] = parse(ds[n])
-            return cache[n]
-        _, entry, cnt, _ = code_of(blk)
-        code = [i[0] for ch in chunks_of(blk) for i in ch]
-        assert len(code) == cnt, (key, len(code), cnt)
-        cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
-        cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
-        locs = []
-        for w in as_list(parse(cl), env):
-            locs += as_list(w, env)
-        fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
-        selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
-        pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
-        plumb = set()
-        if pl:
-            pt = pl.group(1)
-            st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
-            if st:
-                plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
-            si = re.search(r'^  sites := (.*)$', pt, re.M)
-            if si:
-                for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
-                    plumb |= {int(m.group(1)), int(m.group(3))}
-            ar = re.search(r'^  arms := (.*)$', pt, re.M)
-            if ar:
-                plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
-        out[key] = dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
-    return out
+
+def _bundle(item):
+    """`bundles`' entry of one function."""
+    key, pack, blk, cells = item
+    text = blk + cells
+    ds = defs(text)
+    cache = {}
+
+    def env(n, ds=ds, cache=cache):
+        if n not in cache:
+            cache[n] = parse(ds[n])
+        return cache[n]
+    _, entry, cnt, _ = code_of(blk)
+    code = [i[0] for ch in chunks_of(blk) for i in ch]
+    assert len(code) == cnt, (key, len(code), cnt)
+    cert = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S).group(1)
+    cl = re.search(r'^  cells := (.*)$', cert, re.M).group(1)
+    locs = []
+    for w in as_list(parse(cl), env):
+        locs += as_list(w, env)
+    fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
+    selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
+    pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+    plumb = set()
+    if pl:
+        pt = pl.group(1)
+        st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)
+        if st:
+            plumb |= set(int(x) for x in re.findall(r'\((\d+), \(\.', st.group(1)))
+        si = re.search(r'^  sites := (.*)$', pt, re.M)
+        if si:
+            for m in re.finditer(r'⟨\[[^\]]*\], \[[^\]]*\], (\d+), (\d+), (\d+)⟩', si.group(1)):
+                plumb |= {int(m.group(1)), int(m.group(3))}
+        ar = re.search(r'^  arms := (.*)$', pt, re.M)
+        if ar:
+            plumb |= set(int(m.group(2)) for m in re.finditer(r'\((\d+), (\d+), (\d+)\)', ar.group(1)))
+    return dict(key=key, pack=pack, entry=entry, count=cnt, code=code, locs=locs, plumb=plumb, env=selfs)
 
 
 @functools.cache

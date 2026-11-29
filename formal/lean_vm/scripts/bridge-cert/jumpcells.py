@@ -50,7 +50,7 @@ def gen():
         imps = {'LeanVM.Guest.Bridge.JumpCellsDefs', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CheckView'}
         thms = []
         for j, k, b, c in fns:
-            imps |= {f'LeanVM.Guest.Pack.«{b}».Bundle', f'LeanVM.Guest.Pack.«{c}».Core', f'LeanVM.Guest.CoreMode.GlueA.«{c}»'}
+            imps |= {f'LeanVM.Guest.Pack.«{b}».Bundle', f'LeanVM.Guest.Pack.«{c}».Core', genfiles.pack_module('CoreMode.GlueA', c)}
             # `main` by its index as the glue names it, not as a number
             thms.append((k, 'jcOk', f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
                          f'(Fn.«{k}».idx == 1) = true', 'decide +kernel'))

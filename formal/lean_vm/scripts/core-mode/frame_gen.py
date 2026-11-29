@@ -251,10 +251,10 @@ def imports(pack, packs, gens, glue, pows=True):
            'public import LeanVM.Guest.DataLit',
            *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Pow']),
            'public import LeanVM.Guest.CoreMode.Env',
-           *['public import LeanVM.Guest.CoreMode.GlueA.«%s»' % q for q in sorted(set(glue) or {pack})],
+           *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
     out += ['public import %s' % pair_mod(g, n) for g, n in sorted(set(gens))]
-    out += ['public import LeanVM.Guest.CoreMode.Sig.«%s»' % p for p in sorted(packs | {pack})]
+    out += ['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.Sig', p) for p in packs | {pack}})]
     # the walks read the advice's values, which `Statement/Data` does not expose
     out += ['import all Statement.Data.AdviceHints']
     return '\n'.join(out) + '\n\nset_option Elab.async false\n'

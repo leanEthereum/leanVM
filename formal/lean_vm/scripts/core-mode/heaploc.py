@@ -2448,10 +2448,10 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLoc', f'LeanVM.Guest.CoreMode.Pows.«{pack}»',
-                   f'LeanVM.Guest.Pack.«{pack}».{mod}', lean_mod(pack, 'DataLC' if loop else 'DataC', root='Gen')}
-        if loop and os.path.exists(os.path.join(GEN, pack, 'DataC.lean')):
-            imports.add(lean_mod(pack, 'DataC', root='Gen'))
+        imports = {'LeanVM.Guest.CoreMode.HeapLoc', genfiles.pack_module('CoreMode.Pows', pack),
+                   f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
+        if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
+            imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []

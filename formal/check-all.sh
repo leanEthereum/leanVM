@@ -17,12 +17,13 @@
 # printed, in order, when all are done (`wait_bg`).
 #
 # The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
-# then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and, once
-# the regeneration builds with Lake no more, the early build (`early`: every module and executable of
-# the build to come that imports none of the files it writes, `tools/early.py`); the checks run their
-# compiled executables as soon as the early build has them (`exes`); then the build of the rest; then
-# the checks that read it. Two Lake builds never run at once in a workspace: the regeneration's builds
-# end before the early build starts, which ends before the next build starts.
+# then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and the early
+# build (every module and executable of the build to come that imports none of the files the regeneration
+# writes, `tools/early.py`): the regeneration builds it between its own Lean builds (`--early`), and `early`,
+# once the regeneration builds with Lake no more, builds what is left of it; the checks run their compiled
+# executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
+# Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
+# which ends before the next build starts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 log=$(mktemp -d)
@@ -107,7 +108,8 @@ regen() {
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
   cache_get lean_vm
   step "lean_vm: every file derived from the guest (regen-guest.sh)"
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
+  # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
+  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
   local pid=$!
   until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
   if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
