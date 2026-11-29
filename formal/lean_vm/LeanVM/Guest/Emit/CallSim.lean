@@ -683,6 +683,135 @@ theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : String} {mid : List Plumb}
   rw [limb_ofK0] at hQ
   exact ⟨by omega, _, hQ, words_of_reads fun i hi ↦ hframe.stored i hi, r, hr, hs⟩
 
+/-! ## A conditional call's block -/
+
+/-- **After a tail call** (`St.tail`), the block's next statement is `ret []`. -/
+theorem tail_next {st : Emit.St} (ht : st.tail = true) :
+    ∀ {ss : List Core.Stmt}, Agrees E (E.B ss st) → ∃ ss', ss = .ret [] :: ss'
+  | [], hA => by
+    exfalso
+    have h := need_true hA (grows_need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st))
+    simp [ht] at h
+  | s :: ss, hA => by
+    have hg : Grows (chainOk s st) (E.B (s :: ss) st) :=
+      (grows_emitS E.X E.loc E.fs E.np s _).trans (grows_emitL E.X E.loc E.fs E.np ss _)
+    cases s with
+    | ret vs =>
+      cases vs with
+      | nil => exact ⟨ss, rfl⟩
+      | cons v vs => exfalso; have h := need_true hA hg; simp [ht] at h
+    | match_ x arms => exfalso; have h := need_true hA hg; simp [ht] at h
+    | atom => exfalso; have h := need_true hA hg; simp [ht] at h
+    | ite => exfalso; have h := need_true hA hg; simp [ht] at h
+    | call => exfalso; have h := need_true hA hg; simp [ht] at h
+    | callIf => exfalso; have h := need_true hA hg; simp [ht] at h
+    | dispatch => exfalso; have h := need_true hA hg; simp [ht] at h
+
+/-- **A block starting with a conditional call**: its callee's contract given (`CalleeOk`), the
+rest of the block's claim, and `kret []` from a return to the caller with fewer than `Kb` steps.
+A plain conditional call goes on at the state after it; a tail call, taken, returns to the caller,
+the next statement `ret []` (`tail_next`), its block holding by `kret []`. -/
+theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String}
+    {args : List Core.V} {ss : List Core.Stmt} (hss : BlockSim E Kn ss) (hcal : CalleeOk E Kn f args.length 0)
+    (hkret : ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r → E.kret []) :
+    BlockSim E Kn (.callIf c f args :: ss) := by
+  intro st k hKn hS hA N hN
+  obtain ⟨P, Q, hspec, hrel, hpre⟩ := hcal
+  have hA' : Agrees E (E.B ss (E.S (.callIf c f args) st)) := hA
+  have hAS : Agrees E (E.S (.callIf c f args) st) := hA'.of_grows (grows_emitL _ _ _ _ ss _)
+  have hnext : ∀ k', Sim E (E.S (.callIf c f args) st) k' →
+      Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
+  have hfin : (E.S (.callIf c f args) st).tail = true → E.kret [] →
+      Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret := fun ht hk ↦ by
+    obtain ⟨ss', rfl⟩ := tail_next ht hA'
+    exact hk
+  show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret
+  obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hAS (grows_emitS _ _ _ _ _ _)
+  simp only [Env.S] at hAS hnext hfin
+  generalize chainOk (.callIf c f args) st = st' at hSc hch hAS hnext hfin
+  revert hAS hnext hfin
+  simp only [emitS]
+  generalize hp : Emit.pop st' = p
+  obtain ⟨s, st0⟩ := p
+  dsimp only
+  have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
+  have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
+  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
+    fun _ ha hg ↦ sim_plumbs hE s.pre hS0 hc0 ha hg
+  generalize plumbs E.X s.pre st0 = st1 at hpl0
+  have hσ : ∀ {x}, E.L.read (E.fp * addressOfIndex (cellOf E.loc c)) = some x → E.σ c = x := fun h ↦ wd_of h
+  have hcr : ∀ pv, Q pv → (cellsOf E.loc args).map (wd E.L E.fp) = frameWords E.L pv 2 (cellsOf E.loc args).length →
+      E.CR f (args.map E.σ) [] := fun pv hQ ha ↦ by
+    have := hrel pv hQ
+    rw [frameWords_zero] at this
+    rw [map_σ, ha, cellsOf_length]
+    exact this
+  cases hf4 : Nat.beq (Nat.land s.form 4) 4 with
+  | true =>
+    cases hc : s.cells with
+    | nil => intro hA; exact (push_fail_absurd hA).elim
+    | cons nfp cs =>
+      cases cs with
+      | nil => intro hA; exact (push_fail_absurd hA).elim
+      | cons en cs1 =>
+        dsimp only
+        cases hb2 : Nat.beq (Nat.land s.form 2) 2
+        · simp only [Bool.cond_false]
+          intro hA hnext _
+          obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA (grows_emitCall _ _ _ _ _ _ _ _)
+          obtain ⟨cv, k', hcv, hcK, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) hb2 hspec
+            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+          rw [hσ hcv]
+          refine ⟨hcK, fun h0 ↦ ?_, hnext k' hSf⟩
+          obtain ⟨pv, hQ, ha, -⟩ := hcall h0
+          exact hcr pv hQ ha
+        · simp only [Bool.cond_true]
+          intro hA hnext hfin
+          have hAc := hA.of_grows (keeps_tail _ true).grows
+          obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hAc ((grows_need _ 62 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
+          have hm := need_true hAc (grows_emitCall _ _ _ _ _ _ _ _)
+          rw [need_eq hm] at hAc hnext
+          obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitCallTail_sim hE hS1 hc1 hAc (Grows.refl _) hb2 hspec
+            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+          rw [hσ hcv]
+          refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
+          · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
+            exact hcr pv hQ ha
+          · by_cases h0 : cv = 0
+            · exact hnext k' ((hz h0).keeps (keeps_tail _ true) rfl)
+            · obtain ⟨hk', -, -, -, r, hr, hs⟩ := hnz h0
+              exact hfin (by trivial) (hkret k' (by have := hS1.le; omega) r hr hs)
+  | false =>
+    cases hc : s.cells with
+    | nil => intro hA; exact (push_fail_absurd hA).elim
+    | cons scale cs =>
+      cases cs with
+      | nil => intro hA; exact (push_fail_absurd hA).elim
+      | cons nfp cs1 =>
+      cases cs1 with
+      | nil => intro hA; exact (push_fail_absurd hA).elim
+      | cons en cs2 =>
+      cases cs2 with
+      | nil => intro hA; exact (push_fail_absurd hA).elim
+      | cons fpc cs3 =>
+        dsimp only
+        intro hA hnext hfin
+        have hAc := hA.of_grows (keeps_tail _ true).grows
+        obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hAc ((grows_need _ 62 st1).trans (grows_emitTail _ _ _ _ _ _ _ _ _ _ _))
+        have hm := need_true hAc (grows_emitTail _ _ _ _ _ _ _ _ _ _ _)
+        rw [need_eq hm] at hAc hnext
+        obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitTail_sim hE hS1 hc1 hAc (Grows.refl _) hspec
+          fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) hf
+        rw [hσ hcv]
+        refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
+        · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
+          exact hcr pv hQ ha
+        · by_cases h0 : cv = 0
+          · exact hnext k' ((hz h0).keeps (keeps_tail _ true) rfl)
+          · obtain ⟨hk', -, -, -, r, hr, hs⟩ := hnz h0
+            exact hfin (by trivial) (hkret k' (by have := hS1.le; omega) r hr hs)
+
 end
 
 end LeanVM.Guest.EmitFacts
