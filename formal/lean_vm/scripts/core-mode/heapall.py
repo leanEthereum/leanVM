@@ -69,7 +69,7 @@ def infer_fn(k, S, hcsig=None, drop=(), extra=()):
     for feats in feat_sets(k):
         try:
             return with_feats(feats, lambda: callc.infer_one(
-                k, S, allow=lambda k, res: callcres.res_ok(k, res, S), hcsig=hcsig, drop=drop, extra=extra))
+                k, S, allow=callcres.res_ok, hcsig=hcsig, drop=drop, extra=extra))
         except No as e:
             err = err or e
     raise err

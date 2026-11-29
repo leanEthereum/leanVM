@@ -232,7 +232,7 @@ def reinfer(c, S, hcsig):
             I.F.clear()
             I.F.update(feats)
             try:
-                return callc.infer_one(c, S, allow=lambda k, res: callcres.res_ok(k, res, S), hcsig=hcsig)
+                return callc.infer_one(c, S, allow=callcres.res_ok, hcsig=hcsig)
             except callc.No as e:
                 err = err or e
         raise err
