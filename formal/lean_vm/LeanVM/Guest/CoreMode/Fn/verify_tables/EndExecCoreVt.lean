@@ -17,6 +17,7 @@ public import LeanVM.Guest.CoreMode.HeapCSound
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.B1.Lmax
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' exponents
@@ -51,7 +52,7 @@ variable {r : Ref}
 
 /-- **`verify_tables`' exponents at an honest instance.** -/
 theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node "verify_tables" σ bufs kids) :
+    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     ∃ μ lm n τ, VtExps σ μ lm n τ := by
   obtain ⟨h, pi, lm, w, pt, vals, hP⟩ := vt_inst hr hJ hJt
   rw [show (List.range 21).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4")),
@@ -103,13 +104,13 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance: `vt_groups_at`. -/
 theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CoreMode.CRes} (h : CoreMode.vtPerm fn x = true) : x.Holds σ := by
   match x, h with
   | .subP c cs, h =>
     simp only [CoreMode.vtPerm, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
     obtain ⟨hn, p, hp, hc⟩ := h
-    have hf' : f = name% «verify_tables» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
     subst hf'
     obtain ⟨hPs, hCs, -, -, hPr, hCr⟩ := vt_groups_at hr hI ht
     -- each side: its ranks' values name groups in `[lo, hi)`, and every group there is some rank's
@@ -624,13 +625,13 @@ theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «veri
 /-- **`verify_tables`' exponent family at an honest instance**, at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/
 theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {σ' : Core.Val} (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v)
     (hng : CoreMode.ngB fn = true) {G : CoreMode.HSig} (hgw : CoreMode.GwR r.img G σ') {x : CoreMode.CRes}
     (h : CoreMode.vtExp fn G.gw x = true) : x.Holds σ' := by
   simp only [CoreMode.vtExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
   obtain ⟨⟨hn, hG⟩, h⟩ := h
-  have hf' : f = name% «verify_tables» := by rw [← find_name' hf, hn]
+  have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
   subst hf'
   obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps hr hI ht
   obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht

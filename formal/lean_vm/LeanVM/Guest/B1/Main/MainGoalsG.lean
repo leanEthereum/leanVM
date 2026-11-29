@@ -70,7 +70,7 @@ theorem sslot {i : ℕ} (hi : i < (hRawS s w).length) :
 
 /-! ## The raw leanXMSS signatures -/
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 section
 variable {fs fp}

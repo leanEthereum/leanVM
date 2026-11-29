@@ -36,8 +36,8 @@ theorem l10_body {rd : Reader} {N rounds tabs rkb cprod x : E} (e : ℕ)
     (lrk : LoadHolds rd (rkb * x) 0 rk)
     (lc0 : LoadHolds rd (cprod * x) 0 cp) (lc1 : LoadHolds rd (cprod * x) 1 (cp * rk))
     (hK : IsInK (x * gen + N)) (hnext : x * gen + N ≠ 0 →
-      coreProgram.relN rd e name% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb, cprod]) []) :
-    coreProgram.relN rd (e + 1) name% «verify_tables_loop0» (x :: [N, rounds, tabs, rkb, cprod]) [] := by
+      coreProgram.relN rd e fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb, cprod]) []) :
+    coreProgram.relN rd (e + 1) fn_idx% «verify_tables_loop0» (x :: [N, rounds, tabs, rkb, cprod]) [] := by
   simp only [MeaningSumcheckRound4, exists_and_left, exists_capAt] at hm
   simp only [capAt5, ReadsAt, round4_sponge, Fs.squeeze, capOf, perm_eq_cells, pendCells,
     List.flatMap_cons, List.flatMap_nil, List.replicate, scalarCells_eq, word_dsObserve,
@@ -59,10 +59,10 @@ theorem l10_body {rd : Reader} {N rounds tabs rkb cprod x : E} (e : ℕ)
 `g^n`. -/
 theorem l10_complete {rd : Reader} {rounds tabs rkb cprod : E} {n : ℕ} (hn0 : 0 < n)
     (hB : ∀ j < n, L10B rd rounds tabs rkb cprod (gen ^ j)) :
-    coreProgram.Rel rd name% «verify_tables_loop0» [1, gen ^ n, rounds, tabs, rkb, cprod] [] := by
+    coreProgram.Rel rd fn_idx% «verify_tables_loop0» [1, gen ^ n, rounds, tabs, rkb, cprod] [] := by
   have hK : ∀ j, IsInK (gen ^ j * gen + gen ^ n) := fun j =>
     isInK_add (isInK_mul (gen_pow_isInK j) (by simpa using gen_pow_isInK 1)) (gen_pow_isInK _)
-  have key : ∀ t k, k + 1 + t = n → coreProgram.relN rd (t + 1) name% «verify_tables_loop0»
+  have key : ∀ t k, k + 1 + t = n → coreProgram.relN rd (t + 1) fn_idx% «verify_tables_loop0»
       (gen ^ k :: [gen ^ n, rounds, tabs, rkb, cprod]) [] := by
     intro t
     induction t with

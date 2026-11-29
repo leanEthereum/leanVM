@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AWeight
 public import LeanVM.Guest.Exact.Ok
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' own computed hints, exact
@@ -195,8 +196,8 @@ theorem vt_sites_exact {H : VtHonest} (hs : VtShape H) (B : VtBases) {o : ℕ} {
 buffers. -/
 theorem vt_own_exact {H : VtHonest} (hs : VtShape H) (B : VtBases) {rd : Reader} {σ : Val} {bufs : List ℕ}
     {ks : List Tree} {args rets : List E} (hq : vtQn H B rd σ) (hlow : LowDef 14 rd) (hlin : MemL rd (H.linL B))
-    (hv : (Memory.Tree.node "verify_tables" σ bufs ks).Valid coreProgram rd args rets) :
-    ExactAt coreProgram rd "verify_tables" σ := by
+    (hv : (Memory.Tree.node fn_idx% «verify_tables» σ bufs ks).Valid coreProgram rd args rets) :
+    ExactAt coreProgram rd fn_idx% «verify_tables» σ := by
   obtain ⟨o, rfl, hown, -, -⟩ := hq
   obtain ⟨fn, hf, -, es, vs, hw, -, hes, -⟩ := hv
   obtain ⟨fn', hf', -, hb⟩ := vtFound

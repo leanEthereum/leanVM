@@ -234,7 +234,8 @@ theorem pcOk_sound (hL : D.L.ok = true) (h : pcOk D P f = true) : ∀ i < D.L.n,
 
 /-- A range's code is the code's slice. -/
 theorem codeRange_eq (hf : f.WellChunked) (a n : ℕ) : codeRange f a n = (f.chunks.flatten.drop a).take n := by
-  rw [B2C.drop_flatten_chunked (by decide) hf a]; rfl
+  rw [B2C.drop_flatten_chunked (by decide) hf a]
+  simp only [codeRange, Core.takeR_eq, Core.dropR_eq, Core.flatR_eq]; rfl
 
 /-- **A range's check justifies its offsets**, from a starting state at a multiple of `64` that
 holds. -/

@@ -37,19 +37,19 @@ open LeanVM.Prover.Exec
 
 /-- A residual a core-route certificate may carry at function `j`: a listed parameter's nonzero
 value (`Res.nzB`), or a name. -/
-noncomputable def nzOnlyB (nzs : List (String × V)) (j : ℕ) : Mode.Res → Bool
+noncomputable def nzOnlyB (nzs : List (FnId × V)) (j : ℕ) : Mode.Res → Bool
   | .nz o => Res.nzB nzs j o
   | .name _ => true
   | _ => false
 
 /-- **A certificate's residuals are listed parameters' nonzero values**: it has none, or each is,
 at its function's index `j`. -/
-def NzOnly (nzs : List (String × V)) (K : Mode.Cert) : Prop :=
+def NzOnly (nzs : List (FnId × V)) (K : Mode.Cert) : Prop :=
   K.F.res = .nil ∨ ∃ j, j < nFns ∧ (fnOf j).entryPc = K.F.entry ∧ allV (fun l ↦ l.all (nzOnlyB nzs j)) K.F.res = true
 
-theorem nzOnly_nil {nzs : List (String × V)} {K : Mode.Cert} (h : K.F.res = .nil) : NzOnly nzs K := .inl h
+theorem nzOnly_nil {nzs : List (FnId × V)} {K : Mode.Cert} (h : K.F.res = .nil) : NzOnly nzs K := .inl h
 
-theorem nzOnly_of {nzs : List (String × V)} {K : Mode.Cert} {j : ℕ}
+theorem nzOnly_of {nzs : List (FnId × V)} {K : Mode.Cert} {j : ℕ}
     (h : (decide (j < nFns) && (fnOf j).entryPc == K.F.entry && allV (fun l ↦ l.all (nzOnlyB nzs j)) K.F.res) = true) :
     NzOnly nzs K := by
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
@@ -57,7 +57,7 @@ theorem nzOnly_of {nzs : List (String × V)} {K : Mode.Cert} {j : ℕ}
 
 /-- **The residuals at the honest frames** of certificates whose residuals are listed parameters'
 nonzero values. -/
-theorem resTop_nzOnly {Ks : List Mode.Cert} {nzs : List (String × V)} {A : String → FnAl}
+theorem resTop_nzOnly {Ks : List Mode.Cert} {nzs : List (FnId × V)} {A : FnId → FnAl}
     (hok : ∀ K ∈ Ks, NzOnly nzs K) (hnz : ∀ p ∈ nzs, NzVal p.1 p.2) : ResTop Ks A := by
   intro r hr K hK i hi e j t x hx hin
   rcases hok K hK with h0 | ⟨j0, hj0, hent, hall⟩
@@ -137,7 +137,7 @@ theorem sigsIn_of_list {Kc : List Mode.Cert} {K : Mode.Cert} {l : List Sig}
 
 /-- **What the core route's data gives of its certificates `Kc`**, at its core data `T`, the
 residuals' listed parameters `nzs` and `main`'s `Km`. -/
-structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List CoreMode.CFun) (nzs : List (String × V))
+structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List CoreMode.CFun) (nzs : List (FnId × V))
     (Km : Mode.Cert) : Prop where
   table : ∀ Cf ∈ T, CoreMode.CfOk Cf
   st : ∀ K ∈ Kc, CertSt K
@@ -155,8 +155,8 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
   mainC : CoreMode.hcNone tab Km.F.entry = true
 
 /-- **The certificates closed**, with their residuals and termination facts and no entry `__jump_tables`'s. -/
-theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List CoreMode.CFun} {nzs : List (String × V)}
-    {Km : Mode.Cert} {A : String → FnAl} (hc : CoreFacts tab Kc T nzs Km) :
+theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List CoreMode.CFun} {nzs : List (FnId × V)}
+    {Km : Mode.Cert} {A : FnId → FnAl} (hc : CoreFacts tab Kc T nzs Km) :
     ModeCerts Kc Km guestE0 ∧ (∀ K ∈ Kc, K.F.entry ≠ 0) ∧ ResTop Kc A ∧ TermNode Kc :=
   ⟨modeCerts_of hc.table hc.st hc.spec hc.fn hc.sigs hc.nodup hc.main hc.mainF hc.mainR hc.mainT hc.mainC,
     entry_ne_zero hc.st, resTop_nzOnly hc.res hc.nzs, termNode_of hc.term⟩
@@ -167,7 +167,7 @@ theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List Cor
 /-- **A routed function's certificate `K` with its core data `cf`** and the facts `CoreFacts` takes of
 each: its core data the deployed guest's, its static facts, its frame interface the core route's at
 `cf` (agreeing with the table `tab`), its code, its termination facts and its residuals. -/
-structure CertE (tab : List CoreMode.HcEnt) (nzs : List (String × V)) where
+structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) where
   K : Mode.Cert
   cf : CoreMode.CFun
   ok : CoreMode.CfOk cf
@@ -180,7 +180,7 @@ structure CertE (tab : List CoreMode.HcEnt) (nzs : List (String × V)) where
   nz : NzOnly nzs K
 
 /-- A fact of each certificate of a list of lists of `CertE`s, list by list. -/
-theorem CertE.fa {tab : List CoreMode.HcEnt} {nzs : List (String × V)} {P : Mode.Cert → Prop}
+theorem CertE.fa {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {P : Mode.Cert → Prop}
     {ls : List (List (CertE tab nzs))} (h : ∀ l ∈ ls, ∀ e ∈ l, P e.K) : ∀ K ∈ ls.flatten.map (·.K), P K := by
   intro K hK
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK
@@ -188,13 +188,13 @@ theorem CertE.fa {tab : List CoreMode.HcEnt} {nzs : List (String × V)} {P : Mod
   exact h l hl e he
 
 /-- A certificate of one of the lists is among the certificates. -/
-theorem CertE.mem {tab : List CoreMode.HcEnt} {nzs : List (String × V)} {ls : List (List (CertE tab nzs))}
+theorem CertE.mem {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ls : List (List (CertE tab nzs))}
     {l : List (CertE tab nzs)} (e : CertE tab nzs) (hl : l ∈ ls) (he : e ∈ l) : e.K ∈ ls.flatten.map (·.K) :=
   List.mem_map_of_mem (List.mem_flatten.2 ⟨l, hl, he⟩)
 
 /-- **What the core route's data gives of its certificates** `ls`, list by list: their facts, with
 their callees' signatures, no entry twice and `main` among them. -/
-theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (String × V)} {Km : Mode.Cert}
+theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {Km : Mode.Cert}
     (ls : List (List (CertE tab nzs)))
     (sigs : ∀ K ∈ ls.flatten.map (·.K), SigsIn (ls.flatten.map (·.K)) K)
     (nzs_ok : ∀ p ∈ nzs, NzVal p.1 p.2) (nodup : nodupB ((ls.flatten.map (·.K)).map (·.F.entry)) 0 = true)

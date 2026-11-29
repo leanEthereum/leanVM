@@ -1143,7 +1143,7 @@ theorem ite_after {i : ℕ} (hnd : D.lay.n < done) (MF : MatchFacts D cf.body) {
     hrest hseg harm
 
 /-- A dispatch's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
-theorem dispatch_resume {st : LCert.St} {q y lo : ℕ} {v : V} {fs : List String} {args rets : List V}
+theorem dispatch_resume {st : LCert.St} {q y lo : ℕ} {v : V} {fs : List FnId} {args rets : List V}
     (h : D.ctlOk G C st q y (.dispatch v fs args rets) = some lo) : D.lastOk st q lo = true ∧ lo ≤ D.lay.n := by
   simp only [LCert.ctlOk, seqN_eq] at h
   split at h
@@ -1165,7 +1165,7 @@ theorem dispatch_resume {st : LCert.St} {q y lo : ℕ} {v : V} {fs : List String
   · cases h
 
 /-- A call's check: its block's exit from where it resumes, `lo`, an offset of the code. -/
-theorem call_resume {st : LCert.St} {q y lo : ℕ} {f : String} {args rets : List V}
+theorem call_resume {st : LCert.St} {q y lo : ℕ} {f : FnId} {args rets : List V}
     (h : D.ctlOk G C st q y (.call f args rets) = some lo) : D.lastOk st q lo = true ∧ lo ≤ D.lay.n := by
   simp only [LCert.ctlOk, seqN_eq] at h
   split at h
@@ -1188,7 +1188,7 @@ theorem call_resume {st : LCert.St} {q y lo : ℕ} {f : String} {args rets : Lis
 omit hP in
 /-- A conditional call's check: its block's exit from past its anchor when it ends the block, an
 offset of the code. -/
-theorem callIf_resume {st : LCert.St} {q y lo : ℕ} {v : V} {f : String} {args : List V}
+theorem callIf_resume {st : LCert.St} {q y lo : ℕ} {v : V} {f : FnId} {args : List V}
     (h : D.ctlOk G C st q y (.callIf v f args) = some lo) :
     (q + 1 = st.c.e → D.lastOk st q (sAnchor y + 1) = true) ∧ sAnchor y + 1 ≤ D.lay.n := by
   have h' := h

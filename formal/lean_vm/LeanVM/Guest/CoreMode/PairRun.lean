@@ -121,13 +121,30 @@ theorem plainStep_ok {body : List Stmt} (P : PairCtx) (i : ℕ) (ins : OffsetIns
     · cases h; exact hz
     · cases h
 
+/-- The arms walked from `j` are the statement's sub-blocks from `j`. -/
+def ArmsFrom (s : Stmt) (j : ℕ) (as : List (List Stmt)) : Prop := ∀ k, subBlock s (j + k) = as.getD k []
+
+theorem ArmsFrom.enter {z : Zip} {s : Stmt} {ss : List Stmt} {j : ℕ} {a : List Stmt} {as : List (List Stmt)}
+    (h : ArmsFrom s j (a :: as)) : (⟨(z.k, j, ss) :: z.up, 0, a⟩ : Zip) = z.enter s ss j := by
+  have := h 0
+  simp only [Nat.add_zero, List.getD_cons_zero] at this
+  simp [Zip.enter, this]
+
+theorem ArmsFrom.tail {s : Stmt} {j : ℕ} {a : List Stmt} {as : List (List Stmt)} (h : ArmsFrom s j (a :: as)) :
+    ArmsFrom s (j + 1) as := fun k ↦ by
+  have := h (k + 1)
+  rwa [show j + (k + 1) = j + 1 + k by omega, List.getD_cons_succ] at this
+
+theorem ArmsFrom.match_ (x : V) (arms : List (List Stmt)) : ArmsFrom (.match_ x arms) 0 arms := fun k ↦ by
+  simp [subBlock]
+
 theorem armZsH_ok {body : List Stmt} (P : PairCtx) (i : ℕ) {z : Zip} {s : Stmt} {ss : List Stmt}
     (hz : ZOk body z) (hc : z.cur = s :: ss) (base : ℕ) :
-    ∀ (as : List (List Stmt)) (j : ℕ) {l : List (ℕ × Zip)}, armZsH P i z s ss base j as = some l →
+    ∀ (as : List (List Stmt)) (j : ℕ) {l : List (ℕ × Zip)}, ArmsFrom s j as → armZsH P i z ss base j as = some l →
       ∀ p ∈ l, ZOk body p.2
-  | [], _, _, h => by cases h; simp
-  | _ :: as, j, l, h => by
-    simp only [armZsH] at h
+  | [], _, _, _, h => by cases h; simp
+  | _ :: as, j, l, has, h => by
+    simp only [armZsH, natSeq_eq] at h
     split at h
     · rename_i hn
       split at h
@@ -135,8 +152,9 @@ theorem armZsH_ok {body : List Stmt} (P : PairCtx) (i : ℕ) {z : Zip} {s : Stmt
         cases h
         intro p hp
         rcases List.mem_cons.mp hp with rfl | hp
-        · exact P.nL_ok (hz.enter hc j) hn
-        · exact armZsH_ok P i hz hc base as (j + 1) hl p hp
+        · rw [has.enter] at hn
+          exact P.nL_ok (hz.enter hc j) hn
+        · exact armZsH_ok P i hz hc base as (j + 1) has.tail hl p hp
       · cases h
     · cases h
 
@@ -155,7 +173,7 @@ theorem headStepH_ok {body : List Stmt} (P : PairCtx) (i oc od of : ℕ) (tabs :
   all_goals (try subst hc)
   all_goals (try subst hp)
   all_goals first
-    | exact armZsH_ok P i hz heq _ _ 0 ho p hp
+    | exact armZsH_ok P i hz heq _ _ 0 (ArmsFrom.match_ _ _) ho p hp
     | (apply P.nL_ok (hz.next heq); assumption)
     | (apply P.nL_ok (hz.enter heq 0); assumption)
     | (apply P.nL_ok (hz.enter heq 1); assumption)
@@ -207,7 +225,8 @@ theorem visitH_ok {body : List Stmt} {hs0 : List (ℕ × List Prover.Exec.Hint)}
 theorem stepIH_ok {body : List Stmt} {hs0 : List (ℕ × List Prover.Exec.Hint)} (P : PairCtx)
     (ins : OffsetInstruction) {st : St} {r : St × Option (ℕ × Zip)} (hst : StOk body hs0 st)
     (h : stepIH P ins st = some r) : StOk body hs0 r.1 ∧ r.1.i = st.i + 1 := by
-  unfold stepIH at h
+  rw [stepIH_eqK] at h
+  unfold stepIK at h
   rw [natSeq_eq] at h
   obtain ⟨n, hn⟩ := hst.hs
   have hsuf := hintsAt_suffix (Nat.add P.X.entry st.i) hs0 hn
@@ -345,7 +364,8 @@ theorem stepIH_append (P : PairCtx) (ins : OffsetInstruction) (st : St) (rest : 
     stepIH P ins ⟨st.i, st.hs ++ rest, st.cur, st.pend, st.tabs⟩ = (stepIH P ins st).map
       fun r ↦ (⟨r.1.i, r.1.hs ++ rest, r.1.cur, r.1.pend, r.1.tabs⟩, r.2) := by
   obtain ⟨i, hs, cur, pend, tabs⟩ := st
-  unfold stepIH
+  simp only [stepIH_eqK]
+  unfold stepIK
   simp only [natSeq_eq]
   rw [hintsAt_append (Nat.add P.X.entry i) _ _ hr]
   generalize spanP i pend = S
@@ -363,7 +383,8 @@ theorem stepIH_append (P : PairCtx) (ins : OffsetInstruction) (st : St) (rest : 
 /-- A step's offset is the next, its hints those it does not read. -/
 theorem stepIH_next (P : PairCtx) (ins : OffsetInstruction) {st : St} {r : St × Option (ℕ × Zip)}
     (h : stepIH P ins st = some r) : r.1.i = st.i + 1 ∧ r.1.hs = (hintsAt (P.X.entry + st.i) st.hs).2 := by
-  unfold stepIH at h
+  rw [stepIH_eqK] at h
+  unfold stepIK at h
   rw [natSeq_eq] at h
   generalize spanP st.i st.pend = S at h
   generalize hintsAt (Nat.add P.X.entry st.i) st.hs = H at h ⊢
@@ -421,9 +442,70 @@ theorem pairGo_appHs (P : PairCtx) (rest : List (ℕ × List Prover.Exec.Hint)) 
 
 /-! ## Windows -/
 
+theorem hasB_eq (s i : ℕ) : hasB s i = s.testBit i := by
+  have h1 : Nat.land (Nat.shiftRight s i) 1 = (s >>> i) % 2 := Nat.and_one_is_mod _
+  rw [hasB, h1, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one (s / 2 ^ i) with h | h
+  · simp [h]; rfl
+  · simp [h]
+
+private theorem testBit_bitsT : ∀ (t : Exec.Trie Unit) (b m n : ℕ),
+    (bitsT t b m).testBit n = true ↔ ∃ k, (t.get k).isSome ∧ n = b + m * k
+  | .nil, b, m, n => by simp [bitsT, Exec.Trie.get]
+  | .node v l r, b, m, n => by
+    have hl := testBit_bitsT l (b + m) (2 * m) n
+    have hr := testBit_bitsT r (b + 2 * m) (2 * m) n
+    change (Nat.lor (Nat.lor (Option.casesOn (motive := fun _ ↦ ℕ) v 0 fun _ ↦ 2 ^ b) (bitsT l (b + m) (2 * m)))
+      (bitsT r (b + 2 * m) (2 * m))).testBit n = true ↔ _
+    have hv : (Option.casesOn (motive := fun _ ↦ ℕ) v 0 fun _ ↦ 2 ^ b : ℕ).testBit n = (v.isSome && decide (b = n)) := by
+      cases v <;> simp [Nat.testBit_two_pow]
+    have hor : ∀ a c : ℕ, (Nat.lor a c).testBit n = (a.testBit n || c.testBit n) := fun a c ↦ Nat.testBit_or a c n
+    rw [hor, hor, hv]
+    simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, hl, hr]
+    constructor
+    · rintro ((⟨hs, rfl⟩ | ⟨k, hk, rfl⟩) | ⟨k, hk, rfl⟩)
+      · exact ⟨0, by simpa [Exec.Trie.get_node] using hs, by ring⟩
+      · refine ⟨2 * k + 1, ?_, by ring⟩
+        rw [Exec.Trie.get_node]
+        simpa [show (2 * k + 1) % 2 = 1 by omega, show (2 * k + 1) / 2 = k by omega] using hk
+      · refine ⟨2 * k + 2, ?_, by ring⟩
+        rw [Exec.Trie.get_node]
+        simpa [show (2 * k + 2) % 2 = 0 by omega, show (2 * k + 2) / 2 - 1 = k by omega] using hk
+    · rintro ⟨k, hk, rfl⟩
+      rw [Exec.Trie.get_node] at hk
+      by_cases h0 : k = 0
+      · subst h0
+        exact Or.inl (Or.inl ⟨by simpa using hk, by ring⟩)
+      by_cases h1 : k % 2 = 1
+      · simp only [h0, h1, ite_false, ite_true] at hk
+        refine Or.inl (Or.inr ⟨k / 2, hk, ?_⟩)
+        have : k = 2 * (k / 2) + 1 := by omega
+        conv_lhs => rw [this]
+        ring
+      · simp only [h0, h1, ite_false] at hk
+        refine Or.inr ⟨k / 2 - 1, hk, ?_⟩
+        have : k = 2 * (k / 2 - 1) + 2 := by omega
+        conv_lhs => rw [this]
+        ring
+
+/-- **The set of bits of a trie of offsets holds what the trie holds.** -/
+theorem hasB_bitsT (t : Exec.Trie Unit) (i : ℕ) : hasB (bitsT t 0 1) i = hasP t i := by
+  rw [hasB_eq, hasP, Check.getF_eq, Bool.eq_iff_iff, testBit_bitsT]
+  constructor
+  · rintro ⟨k, hk, rfl⟩
+    simpa using hk
+  · exact fun h ↦ ⟨i, h, by ring⟩
+
+/-- The context's oracle and stores, by the tries it was built from. -/
+theorem hasB_ofH_O (X : AlignCtx) (H : HCert) (O S : Exec.Trie Unit) (i : ℕ) :
+    hasB (PairCtx.ofH X H O S).O i = hasP O i := hasB_bitsT O i
+
+theorem hasB_ofH_S (X : AlignCtx) (H : HCert) (O S : Exec.Trie Unit) (i : ℕ) :
+    hasB (PairCtx.ofH X H O S).S i = hasP S i := hasB_bitsT S i
+
 theorem PairCtx.seq_eq {β : Type} (P : PairCtx) (k : PairCtx → β) : P.seq k = k P := by
   obtain ⟨X, R, O, S⟩ := P
-  simp only [PairCtx.seq, AlignCtx.seq_eq, Exec.Trie.seq_eq]
+  simp only [PairCtx.seq, AlignCtx.seq_eq, Exec.Trie.seq_eq, natSeq_eq]
 
 end
 

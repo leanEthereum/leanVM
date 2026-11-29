@@ -392,15 +392,15 @@ variable {G : Glob} {C : Cert} {CR : CallRel} {kret : List E → Prop}
 /-- **What the transfers of segment `i` read of the function**: the callees' contracts, the jump
 table, the function's precondition's bounds and memory, and cut `i`'s facts. -/
 structure SegEnv (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i Kb : ℕ) (Prog : Program)
-    (cert : String → Cert) (A : String → K → List E → List E → Prop) : Prop where
+    (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) : Prop where
   callees : ∀ j, FunSpecLtReached guestProgram L Kb (G.sig j).entry (Pre G L j) (Post Prog G L cert A j)
   jt : JTHolds G L
   pre : BndHolds L fp C.pre
   mem : MemPre L fp C.mem
   kn : CutKn G L fp C i
 
-variable {i : ℕ} {Prog : Program} {cert : String → Cert}
-  {A : String → K → List E → List E → Prop}
+variable {i : ℕ} {Prog : Program} {cert : FnId → Cert}
+  {A : FnId → K → List E → List E → Prop}
 
 theorem SegEnv.restrict (CE : SegEnv G L fp C i Kb Prog cert A) :
     ∀ j, FunSpecLtReached guestProgram L Kb ((G.restrict C.callees).sig j).entry (Pre (G.restrict C.callees) L j)

@@ -1,7 +1,7 @@
 module
 
 public import Sphincs.Bridge
-public import FORS.Reduction.AdvCountGame
+public import FORS.ScanSigner.Scan
 public import Common.AdvBudget
 public import Common.SphincsCost
 public import Sphincs.Queries

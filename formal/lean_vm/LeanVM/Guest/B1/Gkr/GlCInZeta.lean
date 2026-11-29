@@ -41,15 +41,15 @@ theorem vbz_noDisp : vbzPre.all noDispB = true := by decide +kernel
 theorem vbz_loads : vbzPre.all (loadsViaB [(4, 1), (6, 1)]) = true := by decide +kernel
 
 theorem vbz_calls : vbzPre.filterMap Main.Stmt.callS =
-    [(some (.n (val% «verify_bus_gkr_loop0» "s2#2")), name% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")],
+    [(some (.n (val% «verify_bus_gkr_loop0» "s2#2")), fn_idx% «verify_bus_gkr_loop0», [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")],
         [])] := by decide +kernel
 
 /-- **`verify_bus_gkr_loop0` loads from `R`**, every iteration `k < K`. -/
 theorem vbz_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {zeta row : E}
     (hz : PtrIn R zeta K) (hr : PtrIn R row K) :
-    ∀ d k, k < K → coreProgram.relN rd d name% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta,
+    ∀ d k, k < K → coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta,
         row] [] →
-      coreProgram.RelIn rd R name% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta, row] [] := by
+      coreProgram.RelIn rd R fn_idx% «verify_bus_gkr_loop0» [gen ^ k, gen ^ K, zeta, row] [] := by
   intro d
   induction d with
   | zero => intro k _ h; exact h.elim

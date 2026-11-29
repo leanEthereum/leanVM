@@ -18,6 +18,7 @@ public import LeanVM.Guest.EndExecLoop
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The core route's honest frames
@@ -134,8 +135,7 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       cases s with
       | ret _ | call _ _ _ | dispatch _ _ _ _ | atom _ | callIf _ _ _ => simp [stmtsSub] at hs
       | _ =>
-        simp only [CoreMode.topOk, CoreMode.subAll_eq, Bool.and_eq_true, List.all_eq_true] at h1
-        simpa [CoreMode.isDsp] using h1.2 _ hs
+        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 _ hs
     rcases hm with hm | hm | hm
     · -- the head
       subst hm
@@ -162,7 +162,7 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       | ret _ =>
         simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         have := List.all_eq_true.mp h.2 _ hm
-        simp at this
+        simp [CoreMode.notDsp] at this
       | match_ _ _ | ite _ _ _ =>
         simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
         rw [walk] at hw
@@ -253,8 +253,8 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
     (hlocs : (certOf j).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true)
     (hF : FrameHolds L j fp σ es vs kfps hdr) (hwc : walk σ (coreOf j).body = .ret es vs)
     (hjt : Check.JTHolds glob L) (htab : End.JumpTables L)
-    (hsel : ∀ zs x arms ss pre es' vs', ZOk (coreOf j).body zs → zs.cur = .match_ x arms :: ss →
-      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ zs.pos = .ret es' vs' →
+    (hsel : ∀ x arms rest pre es' vs', HeadIn (coreOf j).body (.match_ x arms) rest →
+      walk σ (coreOf j).body = .ret (pre ++ es') vs' → walk σ (.match_ x arms :: rest) = .ret es' vs' →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x))
     (hdsel : ∀ x fs args rets, Stmt.dispatch x fs args rets ∈ stmtsOf (coreOf j).body →
       CoreMode.Rd L fp ((ctxOf j).locAt x.idx) = some (σ x)) :
@@ -390,7 +390,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf alignAt alignAt_step)
+open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
 public section
@@ -412,7 +412,7 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
   | _ => cases h
 
 /-- **A callee a context names by entry** is a compiled function entered there. -/
-theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = true) :
+theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
     ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
   have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
@@ -422,7 +422,7 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
     exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
   split at h
   · rename_i g' hg
-    have hgg : g' = g := nameEq_iff.mp h
+    have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
     have hm := Bridge.trieOf_mem hb hg
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
@@ -432,9 +432,9 @@ theorem ctxOf_ent {j t : ℕ} {g : String} (h : (Bridge.ctxOf j).entOk t g = tru
   · cases h
 
 /-- **The core route's frames are honest**, on the tracks' invariant. -/
-theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : String → FnAl}
+theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
-    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A "main" = End.mainEntry) (hJ : JumpCellsAt A)
+    (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
     CoreHonAll Ks (XOf Y) := by
   intro r hr K hK Cf hCf hent s i hon' hi hpc
@@ -458,8 +458,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   have hentK : entryOf e.I.t.name = K.F.entry := by
     obtain ⟨off, hpcoff, p, hal, -⟩ := hat
     obtain ⟨cf, hcf, hcent, hcentry, hlen⟩ := hL _ _ hE.find
-    obtain ⟨ins, -, -, -, -, hins, -⟩ :=
-      alignAt_step (hP.ok _ _ hE.find) (show alignAt _ _ _ _ off = some p from hal)
+    obtain ⟨ins, hins⟩ := hP.code_at hE.find hal
     have hoff : off < cf.instructionCount := lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hins).1 hlen
     rw [hcent] at hpcoff
     have heq : cf.entryPc = f.entryPc := by
@@ -682,7 +681,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfe, hw, Memory.Out.ret.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
     rw [hfe, ← hfn] at hargs
-    have hnm : e.I.t.name = "main" → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
+    have hnm : e.I.t.name = fn_idx% «main» → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
     obtain ⟨-, -, -, -, -, hrr⟩ := B2C.inst_runs B2C.b2Hyps hr.name hH hXh.covers (e.I.t.total B2C.fs + 1) e.I hI
       (Nat.lt_succ_self _) hnm args rets (by rw [hIt]; exact hv)
     subst hargs hrets
@@ -739,8 +738,10 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       rw [hloc]
       simpa [CoreMode.Rd, addressOfIndex, pow_add] using this
     refine Bridge.jumpF_of hj1 (fun h ↦ hfpL.trans (hroot h)) hj0 (List.all_eq_true.mpr hlocs) hF (by rw [hc0, hfn]; exact hw)
-      (End.jtHolds_of hJT) hJT (fun zs x arms ss pre' es' vs' hz hcur hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
-    · have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
+      (End.jtHolds_of hJT) hJT (fun x arms rest pre' es' vs' hin hb' hp' ↦ ?_) (fun x fs args rets hm ↦ ?_)
+    · obtain ⟨zs, ss, hz, hcur, rfl⟩ := hin
+      rw [← Bridge.Zip.pos_head hcur] at hp'
+      have hm : Stmt.match_ x arms ∈ Bridge.stmtsOf (coreOf j).body :=
         Bridge.zok_stmts hz (by rw [Bridge.Zip.pos, hcur]; exact List.mem_append_left _ List.mem_cons_self)
       have hnl : CoreMode.loopBC Cf.fn = false := by
         cases hl : CoreMode.loopBC Cf.fn

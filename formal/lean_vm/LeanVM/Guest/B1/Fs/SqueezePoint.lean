@@ -242,7 +242,7 @@ def spfVals (as : List E) (s : Fs) (n k : ℕ) : E :=
   else if k < 22 + 13 * n then cellsOfState (sqSt s (n - 1)).perm false (fin13 (8 + (k - (17 + 13 * n))))
   else cellsOfState (sqSt s (n - 1)).perm false (fin13 (8 + (k - (22 + 13 * n))))
 
-theorem spf_sound {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
+theorem spf_sound {name : FnId} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «squeeze_point_from» "fs0"), .n (valf% «squeeze_point_from» "fs1"), .n (valf% «squeeze_point_from» "fs2"), .n (valf% «squeeze_point_from» "fs3"), .n (valf% «squeeze_point_from» "fs4"), .n (valf% «squeeze_point_from» "first"), .n (valf% «squeeze_point_from» "point")])
     (hbody : f.body = spfBody n) (rd : Reader) (args rets : List E)
@@ -305,7 +305,7 @@ theorem spf_sound {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
           rw [show 17 + 5 + 13 * (m + 1) + 4 = 26 + 13 * (m + 1) by ring]).trans
             (d4.trans (by rw [show 21 + 13 * (m + 1) = 17 + 13 * (m + 1) + 4 by ring]))
 
-theorem spf_complete {name : String} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
+theorem spf_complete {name : FnId} {f : Fn} (n : ℕ) (hn : 1 ≤ n)
     (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «squeeze_point_from» "fs0"), .n (valf% «squeeze_point_from» "fs1"), .n (valf% «squeeze_point_from» "fs2"), .n (valf% «squeeze_point_from» "fs3"), .n (valf% «squeeze_point_from» "fs4"), .n (valf% «squeeze_point_from» "first"), .n (valf% «squeeze_point_from» "point")])
     (hbody : f.body = spfBody n) (rd : Reader) (args rets : List E)

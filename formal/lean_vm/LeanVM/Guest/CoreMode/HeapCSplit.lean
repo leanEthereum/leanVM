@@ -58,7 +58,7 @@ theorem reads_arm {H H' : HCert} {b : Atom} {x : K}
 
 /-- **The needs of an arm's events are the certificate's**, where the arm's reads cover the certificate's on its
 events. -/
-theorem readsOkP_arm {sigOf : String → HSig} {H : HCert} {a : HArm} {rd : Reader} {ws : List E} {es : List Ev}
+theorem readsOkP_arm {sigOf : FnId → HSig} {H : HCert} {a : HArm} {rd : Reader} {ws : List E} {es : List Ev}
     (h : ReadsOkP sigOf (H.arm a) rd σ ws es)
     (hl : ∀ d p off, Ev.atom (.load d p off) ∈ es → (H.readWit d p off).isSome = true →
       ((H.arm a).readWit d p off).isSome = true) :
@@ -75,7 +75,7 @@ theorem readsOkP_arm {sigOf : String → HSig} {H : HCert} {a : HArm} {rd : Read
 
 /-- **A split meets `HeapCSpec` by its arms**: its shared checks, and the function at each arm meeting it by the arm's
 certificate. -/
-theorem HeapCSpec.of_arms {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem HeapCSpec.of_arms {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (hs : splitOk f H = true) (ha : ∀ r a, H.arms[r]? = some a → HeapCSpec pows sigOf (selF H.sel r f) (H.arm a)) :
     HeapCSpec pows sigOf f H := by
   obtain ⟨-, -, -, -, hn0, hncap, hle, hrd⟩ := splitOk_spec hs

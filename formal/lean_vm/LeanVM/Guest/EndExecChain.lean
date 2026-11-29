@@ -59,7 +59,7 @@ theorem walk_takes {σ : Val} {body : List Stmt} {es : List Ev} {vs : List V} {p
 
 /-- **The chained `match`es' arms**, each chain's arms jumping through one target cell. -/
 theorem chainArm_of_one (h1 : chainOneB = true) {rd : Reader} {Is : List Inst} {T : Tree} {M : ℕ → E}
-    {A : String → FnAl} : ChainArm rd Is T M A := by
+    {A : FnId → FnAl} : ChainArm rd Is T M A := by
   intro pc fp done e st h j hj off oc od of _ _ ch hch hod
   have hE := h.track.ents e List.mem_cons_self
   obtain ⟨i, rfl, hi, hn, hfind, hcore, hfs, hcert, hj1, hjn⟩ := fn_of_idx hj

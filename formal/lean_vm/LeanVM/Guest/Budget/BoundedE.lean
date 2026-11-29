@@ -30,12 +30,12 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 /-- **Every valid tree of `f` at `args` satisfies `Every (Q rd')` on every memory `rd'`**, its validity on a memory
 `rd` of the caller's words. -/
-def EveryAll (k : ℕ) (f : String) (Lin : Layout) (args : List E) (Q : Reader → String → Val → Prop) : Prop :=
+def EveryAll (k : ℕ) (f : FnId) (Lin : Layout) (args : List E) (Q : Reader → FnId → Val → Prop) : Prop :=
   ∀ rd, LowDef k rd → MemL rd Lin → ∀ (t : Tree) (rets : List E), t.name = f → t.Valid coreProgram rd args rets →
     ∀ rd', t.Every (Q rd')
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {k : ℕ} {f : String} {Lin : Layout} {args : List E}
-  {Out : List E → Layout → Prop} {Q : Reader → String → Val → Prop}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
+  {Out : List E → Layout → Prop} {Q : Reader → FnId → Val → Prop}
 
 /-- **A function passing `exactFree` is exact**, on every memory. -/
 theorem everyAll_exact (hg : ExactFreeG f) : EveryAll k f Lin args fun rd => ExactAt coreProgram rd :=

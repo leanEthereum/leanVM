@@ -12,6 +12,7 @@ LeanVM.Cost.Bounds.AS.asPrice_le
 LeanVM.Machine.simulate
 LeanVM.Machine.encode_decoding_injective
 LeanVM.Guest.Batch.batch_sound_holds
+LeanVM.Guest.Batch.batch_stream_sound_holds
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound
 LeanVM.Guest.End.aggregate_knowledge

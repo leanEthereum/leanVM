@@ -17,12 +17,13 @@
 # printed, in order, when all are done (`wait_bg`).
 #
 # The order, when the run writes the files derived from the guest (`regen`): the guest's export first;
-# then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and, once
-# the regeneration builds with Lake no more, the early build (`early`: every module and executable of
-# the build to come that imports none of the files it writes, `tools/early.py`); the checks run their
-# compiled executables as soon as the early build has them (`exes`); then the build of the rest; then
-# the checks that read it. Two Lake builds never run at once in a workspace: the regeneration's builds
-# end before the early build starts, which ends before the next build starts.
+# then, at once, the rest of the regeneration, the checks against the Rust (their Rust parts), and the early
+# build (every module and executable of the build to come that imports none of the files the regeneration
+# writes, `tools/early.py`): the regeneration builds it between its own Lean builds (`--early`), and `early`,
+# once the regeneration builds with Lake no more, builds what is left of it; the checks run their compiled
+# executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
+# Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
+# which ends before the next build starts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 log=$(mktemp -d)
@@ -107,7 +108,8 @@ regen() {
   command -v cargo > /dev/null || fail "the files derived from the guest need cargo (regen-guest.sh)"
   cache_get lean_vm
   step "lean_vm: every file derived from the guest (regen-guest.sh)"
-  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" &
+  # the early build's modules built by the regeneration's own early build (`pre2`), between its Lean builds
+  lean_vm/scripts/regen-guest.sh --lean-done "$log/regen-lean.ok" ${early_of[@]+--early "${early_of[*]}"} &
   local pid=$!
   until [ -e "$log/regen-lean.ok" ] || ! kill -0 "$pid" 2> /dev/null; do sleep 1; done
   if [ -e "$log/regen-lean.ok" ] && [ ${#early_of[@]} -gt 0 ]; then
@@ -123,7 +125,7 @@ export_guest() {
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
-  capped lean_vm/scripts/guest-export/target/release/guest-export lean_vm
+  capped lean_vm/scripts/target/release/guest-export lean_vm
   rescan Statement
 }
 rescan() {
@@ -260,10 +262,10 @@ together() {
   for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
-    if once "cache:$p"; then bg "$p: lake exe cache get" cache_get_in "$p"; fi
-  done
-  wait_bg
+  # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
+  # are asked there, so their own packages are never read.
+  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
@@ -282,14 +284,16 @@ together() {
 executables() {
   once executables || return 0
   step "lean_vm: the executables"
-  (cd lean_vm && lake build "${EXES[@]}")
+  python3 -I lake-build.py lean_vm "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
 lean_vm() {
   no_escapes lean_vm
   cache_get lean_vm
+  # the checks that need no build but their executables, during the regeneration
   lean_vm_runs
+  if wants leanvm; then vectors; fi
   regen
   early_wait
   # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems
@@ -333,9 +337,8 @@ vectors() {
   command -v cargo > /dev/null || fail "leanvm: needs cargo; name the other projects to skip it"
   bg "leanvm: the verifier fixtures, the Rust prover's proofs (export-verifier-fixtures-rust.sh)" \
     marked fixtures lean_vm/scripts/export-verifier-fixtures-rust.sh lean_vm/tests/fixtures/verifier
-  bg "leanvm: the fold rounds' table is the prover's (whir-fold-table)" \
-    cargo run --release --manifest-path lean_vm/scripts/whir-fold-table/Cargo.toml -- \
-    lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDeployedTable.lean --check
+  bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
+    cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
   # verification only; key generation and signing are run by hand (`scheme-vectors --xmss-sign`,
   # lean_sphincs' `lake exe signature-kat`)
@@ -352,13 +355,12 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd lean_vm && LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" cargo test --release \
-    --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored)
+  (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+    LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
   in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
   in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" "$gd"/diff/*.txt
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove "$gd"/diff/leaf.txt
+  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {

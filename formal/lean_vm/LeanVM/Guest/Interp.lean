@@ -285,18 +285,18 @@ def armOf (x : E) (n : Nat) : Option Nat :=
 
 mutual
 /-- Run a function on its argument words: its return words. -/
-def execFn : Nat → String → List E → IM (List E)
+def execFn : Nat → FnId → List E → IM (List E)
   | 0, _, _ => throw "interpreter fuel exhausted"
   | fuel + 1, f, args => do
-      let some fn := (← read).program.find? f | throw s!"no function `{f}`"
-      if fn.params.length != args.length then throw s!"`{f}` takes {fn.params.length} words"
+      let some fn := (← read).program.find? f | throw s!"no function #{f}"
+      if fn.params.length != args.length then throw s!"#{f} takes {fn.params.length} words"
       let st ← get
       let fr := st.nextFrame
       set { st with nextFrame := fr + 1 }
       (fn.params.zip args).forM fun (v, x) => setV fr v x
       match ← execStmts fuel fr fn.body with
       | some rs => return rs
-      | none => throw s!"`{f}` falls off its end"
+      | none => throw s!"#{f} falls off its end"
 
 /-- Run a block: the return words if it returns. -/
 def execStmts : Nat → Nat → List Stmt → IM (Option (List E))
@@ -322,7 +322,7 @@ def execStmt : Nat → Nat → Stmt → IM (Option (List E))
           execStmts fuel fr arms[j]!
       | .call f args rets => do
           let rs ← execFn fuel f (← args.mapM (needV fr))
-          if rs.length != rets.length then throw s!"`{f}` returns {rs.length} words for {rets.length}"
+          if rs.length != rets.length then throw s!"#{f} returns {rs.length} words for {rets.length}"
           (rets.zip rs).forM fun (v, x) => setV fr v x
           return none
       | .callIf c f args => do
@@ -333,7 +333,7 @@ def execStmt : Nat → Nat → Stmt → IM (Option (List E))
       | .dispatch x fs args rets => do
           let some j := armOf (← needV fr x) fs.length | throw "a dispatch selector out of range"
           let rs ← execFn fuel fs[j]! (← args.mapM (needV fr))
-          if rs.length != rets.length then throw s!"`{fs[j]!}` returns {rs.length} words"
+          if rs.length != rets.length then throw s!"#{fs[j]!} returns {rs.length} words"
           (rets.zip rs).forM fun (v, x) => setV fr v x
           return none
       | .ret vs => return some (← vs.mapM (needV fr))
@@ -384,7 +384,7 @@ def dlogWith (t : DlogTables) (a : K) : Option Nat := Id.run do
   return if gpowK n == a then some n else none
 
 /-- Evaluate `f` on `args`: its return words and the final state. -/
-def run (cfg : Cfg) (f : String) (args : List E) (fuel : Nat := 1000000000) :
+def run (cfg : Cfg) (f : FnId) (args : List E) (fuel : Nat := 1000000000) :
     Except String (List E × IState) :=
   (execFn fuel f args cfg).run { streams := cfg.streams, heapTop := cfg.heapStart }
 
@@ -453,10 +453,10 @@ def showStmt (ind : String) : Stmt → List String
   | .ite c z n => [s!"{ind}if {showV c} == 0:"] ++ showStmts (ind ++ "  ") z ++ [s!"{ind}else:"] ++
       showStmts (ind ++ "  ") n
   | .match_ x arms => [s!"{ind}match log {showV x}:"] ++ showArms ind 0 arms
-  | .call f args rets => [s!"{ind}[{showVs rets}] = {f}({showVs args})"]
-  | .callIf c f args => [s!"{ind}if {showV c} != 0: {f}({showVs args})"]
+  | .call f args rets => [s!"{ind}[{showVs rets}] = #{f}({showVs args})"]
+  | .callIf c f args => [s!"{ind}if {showV c} != 0: #{f}({showVs args})"]
   | .dispatch x fs args rets =>
-      [s!"{ind}[{showVs rets}] = match log {showV x}: {String.intercalate " | " fs}({showVs args})"]
+      [s!"{ind}[{showVs rets}] = match log {showV x}: {String.intercalate " | " (fs.map (s!"#{·}"))}({showVs args})"]
   | .ret vs => [if vs.isEmpty then s!"{ind}return" else s!"{ind}return {showVs vs}"]
 
 /-- A block. -/
@@ -472,7 +472,7 @@ end
 
 /-- A core function, one line per statement. -/
 def showFn (f : Fn) : String :=
-  String.intercalate "\n" ([s!"def {f.name}({showVs f.params}):"] ++ showStmts "  " f.body)
+  String.intercalate "\n" ([s!"def #{f.id}({showVs f.params}):"] ++ showStmts "  " f.body)
 
 end
 end LeanVM.Guest.Interp

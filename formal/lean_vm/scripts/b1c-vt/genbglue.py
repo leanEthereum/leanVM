@@ -30,7 +30,7 @@ for a, b in SLICES:
     for k in range(a, b):
         s = top[k]
         if auto(s): continue
-        mi = re.match(r'\.dispatch \(\.n (\d+)\) \("index_mle__L0" :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
+        mi = re.match(r'\.dispatch \(\.n (\d+)\) \(fn_idx% «index_mle__L0» :: .*\) \[\.n 8\] \[\.n (\d+)\]$', s)
         if mi:
             s = f'.dispatch (.n {mi.group(1)}) vtImNames [.n 8] [.n {mi.group(2)}]'
             top[k] = s
@@ -79,6 +79,7 @@ print('''/-
 
 module
 
+public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Tables.VtC.BGlue
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
 

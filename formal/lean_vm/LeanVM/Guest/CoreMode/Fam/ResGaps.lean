@@ -9,12 +9,13 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.Res
 public import LeanVM.Guest.EndExecGaps
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
-open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf alignAt alignAt_step)
+open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
 @[expose] public section
@@ -23,7 +24,7 @@ open LeanVM.Prover.Exec
 
 /-- **`ExecGaps` with the residuals at the honest frames and the termination facts at the entered
 instances**: `ResTop` for `res` and `TermNode` for the termination facts. -/
-theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : String → FnAl}
+theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop}
     (certs : ModeCerts Ks Km E0) (main : MainOk Km E0) (mainExact : Budget.MainExactHyp)
     (hintAlloc : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
@@ -36,7 +37,7 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       h ∈ (C.hints[s.pc]?).getD [] → isAllocHint h = false → isWitnessHint h = false → ∀ s1,
       Moves (refMem r.img) s s1 → HintIn s1 h → HintOk C (refMem r.img) s1 h)
     (resTop : ResTop Ks A) (termNode : TermNode Ks)
-    (progAl : ProgAl guestProgram coreProgram A) (mainAt : entOf A "main" = End.mainEntry) (layout : AlLayout A)
+    (progAl : ProgAl guestProgram coreProgram A) (mainAt : entOf A fn_idx% «main» = End.mainEntry) (layout : AlLayout A)
     (jumpCells : JumpCellsAt A) (entries : ∀ K ∈ Ks, K.F.entry ≠ 0) (derefPow : DerefPow Y)
     (hintsUsed : HintsUsed Y) (keepY : KeepY Y) (initY : InitY Y) (core : CoreHonAll Ks (XOf Y)) :
     ExecGaps Ks Km E0 (XOf Y) (fun _ ↦ ProAt) where

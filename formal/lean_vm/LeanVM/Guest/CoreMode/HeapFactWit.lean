@@ -255,13 +255,13 @@ theorem HFact.lt_congr {a b a' b' : CCell} (h : (HFact.lt a b).Holds rd W σ) (h
   (ltF_congr ha hb).mp h
 
 /-- **A termination fact** of the function (`HLoc` kind `fact`): its sides' words given. -/
-theorem HFact.lt_of_term {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem HFact.lt_of_term {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {p : CIdx × CIdx} (hp : p ∈ H.sig.term) {a b : CCell} (ha : (idxC p.1).valW (vw σ) = a.valW (vw σ))
     (hb : (idxC p.2).valW (vw σ) = b.valW (vw σ)) : (HFact.lt a b).Holds rd W σ :=
   (ltF_congr ha hb).mp (hX.term p hp)
 
 /-- **A residual order fact** at the site (`HLoc` kind `fact`). -/
-theorem HFact.lt_of_res {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
+theorem HFact.lt_of_res {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
     {x y : CIdx} (hr : resAt X i = some (.lt x y)) {a b : CCell} (ha : (idxC x).valW (vw σ) = a.valW (vw σ))
     (hb : (idxC y).valW (vw σ) = b.valW (vw σ)) : (HFact.lt a b).Holds rd W σ :=
   (ltF_congr ha hb).mp (resAt_ok (r := .lt x y) hX hr)

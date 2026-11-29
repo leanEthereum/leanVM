@@ -88,7 +88,7 @@ def rsG : List Stmt :=
 
 /-- `rs_eq_run_loop0`'s call and the remainder's pointers. -/
 def rsT0 : List Stmt :=
-  [.callIf (.n (val% «rs_eq_run» "s8#1")) name% «rs_eq_run_loop0» [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")],
+  [.callIf (.n (val% «rs_eq_run» "s8#1")) fn_idx% «rs_eq_run_loop0» [.n (val% «rs_eq_run» "s8#2"), .n (val% «rs_eq_run» "q_g@3"), .n (val% «rs_eq_run» "chain"), .n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1")],
     .atom (.mul (.n (val% «rs_eq_run» "base~0")) (.n (val% «rs_eq_run» "q_g@3")) (.n (val% «rs_eq_run» "q_g@3"))),
     .atom (.mul (.n (val% «rs_eq_run» "base~1")) (.n (val% «rs_eq_run» "base~0")) (.n (val% «rs_eq_run» "base~0"))),
     .atom (.mul (.n (val% «rs_eq_run» "base")) (.n (val% «rs_eq_run» "base~1")) (.n (val% «rs_eq_run» "base~1"))),
@@ -104,8 +104,8 @@ def rsT0 : List Stmt :=
 
 /-- The remainder's dispatch. -/
 def rsD : Stmt :=
-  .dispatch (.n (val% «rs_eq_run» "r_g@3")) ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3",
-    "rs_eq_rows__L4", "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"] [.n (val% «rs_eq_run» "row"), .n (val% «rs_eq_run» "last~1"), .n (val% «rs_eq_run» "last~2")] [.n (val% «rs_eq_run» "last")]
+  .dispatch (.n (val% «rs_eq_run» "r_g@3")) [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3»,
+    fn_idx% «rs_eq_rows__L4», fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»] [.n (val% «rs_eq_run» "row"), .n (val% «rs_eq_run» "last~1"), .n (val% «rs_eq_run» "last~2")] [.n (val% «rs_eq_run» "last")]
 
 /-- `rs_eq_run`'s statements after its chain's row `0`, before its `ret`. -/
 def rsT : List Stmt := rsG ⧺ rsT0 ⧺ [rsD, .atom (.copy (.n (val% «rs_eq_run» "s12#0")) (.n (val% «rs_eq_run» "last")))]
@@ -115,7 +115,7 @@ def rsBody : List Stmt := rsA ⧺ (rsAlloc ++ (rsInits ++ (rsT ⧺ [.ret [.n (va
 
 theorem rs_eq_run_body : Fn.body fn% «rs_eq_run» = rsBody := by kernel_rfl
 
-theorem find_rs_eq_run : coreProgram.find? "rs_eq_run" = some fn% «rs_eq_run» :=
+theorem find_rs_eq_run : coreProgram.find? fn_idx% «rs_eq_run» = some fn% «rs_eq_run» :=
   coreProgram_find?_at (j := idx% «rs_eq_run») rfl
 
 theorem rs_consts : word 3 0 = gen ^ 2 ^ 0 + 1 ∧ word 5 0 = gen ^ 2 ^ 1 + 1 ∧
@@ -314,8 +314,8 @@ theorem chunks_of_rows {rd : Reader} {chain z p : E} {count : ℕ} {zs ps c : Li
 /-! ## The theorem -/
 
 theorem rsNames_get (j : ℕ) (hj : j < 8) :
-    ["rs_eq_rows__L0", "rs_eq_rows__L1", "rs_eq_rows__L2", "rs_eq_rows__L3", "rs_eq_rows__L4",
-      "rs_eq_rows__L5", "rs_eq_rows__L6", "rs_eq_rows__L7"][j] = rsEqRowsNames.getD j "" := by
+    [fn_idx% «rs_eq_rows__L0», fn_idx% «rs_eq_rows__L1», fn_idx% «rs_eq_rows__L2», fn_idx% «rs_eq_rows__L3», fn_idx% «rs_eq_rows__L4»,
+      fn_idx% «rs_eq_rows__L5», fn_idx% «rs_eq_rows__L6», fn_idx% «rs_eq_rows__L7»][j] = rsEqRowsNames.getD j 0 := by
   interval_cases j <;> rfl
 
 /-- A chunk of `n > 0` coordinates from `rs_eq_rows__L{n}`'s meaning. -/
@@ -338,7 +338,7 @@ theorem holds_rsInit {C : CallRel} {rd : Reader} {σ : Val} {k : ℕ} {kret : Li
 
 /-- **`rs_eq_run`'s core IR computes its meaning.** -/
 theorem rs_eq_run_sound (rd : Reader) (args rets : List E)
-    (h : coreProgram.Rel rd "rs_eq_run" args rets) : MeaningRsEqRun rd args rets := by
+    (h : coreProgram.Rel rd fn_idx% «rs_eq_run» args rets) : MeaningRsEqRun rd args rets := by
   obtain ⟨w3, w5, w17⟩ := rs_consts
   rw [rel_iff_sem find_rs_eq_run, show Fn.params fn% «rs_eq_run» = [.n (val% «rs_eq_run» "z_vals"), .n (val% «rs_eq_run» "point1"), .n (val% «rs_eq_run» "count_g")] from rfl,
     rs_eq_run_body, rsBody] at h
@@ -458,8 +458,8 @@ theorem rs_kids_rel {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E}
       LoadHolds rd chain (64 * h + k)
         (ringRow 1 (zs.take (min (8 * h) count)) (ps.take (min (8 * h) count)) k)) :
     (IsInK (1 + gen ^ (count / 8)) ∧ (1 + gen ^ (count / 8) ≠ 0 →
-      coreProgram.Rel rd name% «rs_eq_run_loop0» [1, gen ^ (count / 8), chain, z, p] [])) ∧
-    coreProgram.Rel rd (rsEqRowsNames.getD (count % 8) "")
+      coreProgram.Rel rd fn_idx% «rs_eq_run_loop0» [1, gen ^ (count / 8), chain, z, p] [])) ∧
+    coreProgram.Rel rd (rsEqRowsNames.getD (count % 8) 0)
       [chain * gen ^ (64 * (count / 8)), z * gen ^ (8 * (count / 8)), p * gen ^ (8 * (count / 8))]
       [chain * gen ^ (64 * ((count + 7) / 8))] := by
   have hc1 : ∀ k < 64, (List.replicate 64 (1 : E)).getD k 0 = 1 := fun k hk ↦ by
@@ -475,7 +475,7 @@ theorem rs_kids_rel {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E}
   have hbody : ∀ j < q, L5Body rd chain z p (gen ^ j) := by
     intro j hj
     have hok := hch j (by omega)
-    show ∃ x, coreProgram.Rel rd "rs_eq_rows__L8"
+    show ∃ x, coreProgram.Rel rd fn_idx% «rs_eq_rows__L8»
       [chain * (gen ^ j) ^ 64, z * (gen ^ j) ^ 8, p * (gen ^ j) ^ 8] [x]
     rw [← pow_mul, ← pow_mul, Nat.mul_comm j 64, Nat.mul_comm j 8]
     exact ⟨_, (rs_eq_rows_holds 8 le_rfl rd _ _).2 (Or.inr ⟨by norm_num, _, _, _,
@@ -486,7 +486,7 @@ theorem rs_kids_rel {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E}
     (fun d x ↦ loop5_sound rd (gen ^ q) chain z p d x)
     (fun x hb hk hn ↦ loop5_complete rd _ _ _ _ x hb hk hn)).mpr
     ⟨q, by show q < 2 ^ 64 - 1; omega, rfl, hbody⟩
-  have hdisp : coreProgram.Rel rd (rsEqRowsNames.getD r "")
+  have hdisp : coreProgram.Rel rd (rsEqRowsNames.getD r 0)
       [chain * gen ^ (64 * q), z * gen ^ (8 * q), p * gen ^ (8 * q)]
       [chain * gen ^ (64 * ((count + 7) / 8))] := by
     refine (rs_eq_rows_holds r (by omega) rd _ _).2 ?_
@@ -607,7 +607,7 @@ theorem rs_honest {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E} (
     ⟨r, by simp only [List.length_cons, List.length_nil]; omega, ?_, ?_⟩, rfl, rfl⟩
   · show IsInK (word 1 0 + u37)
     rw [word_one, e37]; exact hloop.1
-  · show word 1 0 + u37 ≠ 0 → coreProgram.Rel rd name% «rs_eq_run_loop0» [word 1 0, u37, chain, z,
+  · show word 1 0 + u37 ≠ 0 → coreProgram.Rel rd fn_idx% «rs_eq_run_loop0» [word 1 0, u37, chain, z,
       p] []
     rw [word_one, e37]; exact hloop.2
   · show u23 = _

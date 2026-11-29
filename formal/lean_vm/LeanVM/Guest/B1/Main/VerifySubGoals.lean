@@ -33,7 +33,7 @@ open LeanVM.Guest.B1.VerifySub (vsExpLin)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- What `verify_sub`'s completeness asks of a child `c` under the seed `seed`: its announced stack
@@ -49,7 +49,7 @@ def VsChildOk (bytecode : List K) (seed : Digest) (c : Child) : Prop :=
       Limits.OpeningsAgree b.1 b.2
 
 /-- `exponent_tables`' tables are `vsExpLin`'s. -/
-theorem etL_eq (fs : String → ℕ) (fp : ℕ) (d : MainData) :
+theorem etL_eq (fs : FnId → ℕ) (fp : ℕ) (d : MainData) :
     vsExpLin (etB fs (mK0 d fs fp)) = etL d fs fp := rfl
 
 /-- **Every child's announced stack log is in `[20, 30]` and its rate in `[1, 4]`** (`child_segments`). -/

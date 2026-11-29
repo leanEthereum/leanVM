@@ -179,14 +179,14 @@ theorem armPss_flatten {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
 
 /-- The arm's callees' predicates for their pops: within the bound `Bk`, level `l`'s `level_queries` popping its
 honest entries. -/
-noncomputable def armTsP (Bk : String → ℕ) {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
+noncomputable def armTsP (Bk : FnId → ℕ) {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) : List (Tree → Prop) :=
   lvTs (fun _ _ ↦ True) (fun _ _ ↦ True)
     (lvTB (some Bk) fun l rd t ↦ lqNameB t.name = true → t.pops coreProgram rd = osLvPops H l) rd 0
     (osLvKOf σ c 0 c.levels (osHead c).2) ++ (armRest σ c).map fun _ _ ↦ True
 
-theorem armTs_armTsP {Bk : String → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
+theorem armTs_armTsP {Bk : FnId → ℕ} {c : OsCfg} {args : List E} {cur tabs : E} {xs : List E}
     {tgt inn res : E} {pt pt1 : List E} (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) (σ : Val)
     (rd : Reader) :
     List.Forall₂ (fun T T' : Tree → Prop ↦ ∀ t, T t → T' t) (armTs (Bd := some Bk) H σ rd) (armTsP Bk H σ rd) :=
@@ -197,7 +197,7 @@ theorem armTs_armTsP {Bk : String → ℕ} {c : OsCfg} {args : List E} {cur tabs
 /-- **The arm's callees pop their levels' `level_queries`' honest entries**, at a valuation on the rate's
 selector, classified by name. -/
 theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
-    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {Bk : String → ℕ} {args : List E} {cur tabs : E}
+    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) {Bk : FnId → ℕ} {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     (H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1) (rd : Reader) {cs : List Call}
     (hcs : cs = (osLvKOf σ (osCfgR m ri) 0 (osCfgR m ri).levels (osHead (osCfgR m ri)).2).flatMap OsLvK.calls ++
@@ -253,13 +253,12 @@ theorem arm_popsBy {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {σ : Val}
       show lqNameB (osResidualName (osLvA (osCfgR m ri) j)) = false
       exact lqNameB_of_lr ((hLv j (by omega)).2.2.1 hjy).1
     · have hjy : j < (osCfgR m ri).yrLevel := by simpa [Nat.min_eq_left hyr.le] using hj
-      show lqNameB (selName σ (osCfgR m ri) j (osSlowName (osCfgR m ri))) = false
-      rw [selName_rate hri hR]
+      show lqNameB (osSlowName (osCfgR m ri) (osLvA (osCfgR m ri) j)) = false
       exact ((armSlow_ok hm hri).2 j hjy).2.2
 
 /-- **An arm's node pops its levels' `level_queries`' honest entries in order**, within a bound. -/
-theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : String} {fn : Fn}
-    (hf : coreProgram.find? f = some fn) (hmu : Stmt.muteList armS fn.body = true) {Bk : String → ℕ}
+theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : FnId} {fn : Fn}
+    (hf : coreProgram.find? f = some fn) (hmu : Stmt.muteList armS fn.body = true) {Bk : FnId → ℕ}
     {args : List E} {cur tabs : E} {xs : List E} {tgt inn res : E} {pt pt1 : List E}
     {H : OsHonestA (osCfgR m ri) args cur tabs xs tgt inn res pt pt1} {rd : Reader} {t : Tree} {a r : List E}
     (hv : t.Valid coreProgram rd a r)

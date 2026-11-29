@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `assert_small_g_power`
@@ -86,7 +87,7 @@ def asgBody : List Stmt :=
 theorem assert_small_g_power_body : Fn.body fn% «assert_small_g_power» = asgBody := by
   kernel_rfl
 
-theorem find_assert_small_g_power : coreProgram.find? "assert_small_g_power" = some
+theorem find_assert_small_g_power : coreProgram.find? fn_idx% «assert_small_g_power» = some
     fn% «assert_small_g_power» :=
   coreProgram_find?_at (j := idx% «assert_small_g_power») rfl
 

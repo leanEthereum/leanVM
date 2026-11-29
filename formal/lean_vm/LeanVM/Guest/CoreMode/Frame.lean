@@ -41,7 +41,8 @@ pointer of a loop), its return point getting the cells every callee guarantees; 
 signature's return cells written; a loop's tail call into `fp·g^e`, its entry cells, self frame
 pointer and header held there; `main`'s halting jump.
 
-Everything is structural recursion over lists and tries keyed by `ℕ`, for the kernel; the written
+Everything is structural recursion over lists and tries keyed by `ℕ`; the kernel decides the walk in the
+form of `FrameK.lean` (`FK.frameOkK`), proved equal to it (`FrameKEq.lean`). The written
 and nonzero cells and the oracle are the bits of a number (`Bits`), which the kernel's `Nat`
 operations test, extend, intersect and compare at once. A long function is checked in windows, at
 cuts (`FFun.cutAt`) where one path is live and no edge pending, the walk going on from a given

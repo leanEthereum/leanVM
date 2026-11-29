@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A layer, sound
@@ -49,7 +50,7 @@ theorem sHtLayer_split (pad : Nat) (pp a0 : V) (ac : Option E) (key signed ctr :
     (bit val : Nat → V) (off height b : Nat) :
     sHtLayer pad pp a0 ac key signed ctr bit val off height b =
       (layerPre pad pp a0 ac key signed ctr b ⧺
-          [.call "sp_wots" [pp, a0Cell a0 ac (b + 10 + a0W ac), key, .n (b + 9 + a0W ac)]
+          [.call fn_idx% «sp_wots» [pp, a0Cell a0 ac (b + 10 + a0W ac), key, .n (b + 9 + a0W ac)]
             [.n (b + 10 + 2 * a0W ac)]] ⧺
           (sPath pad pp a0 ac bit val off height 0 (.n (b + 10 + 2 * a0W ac))
             (b + 10 + 2 * a0W ac + 1)).1,

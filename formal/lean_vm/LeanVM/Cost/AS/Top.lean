@@ -3,8 +3,6 @@ module
 public import LeanVM.Cost.AS.Replay
 import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 import all LeanVM.Protocol.Extraction.AS.TopC
-import all LeanVM.Protocol.Extraction.AS.TopA
-import all LeanVM.Protocol.Extraction.AS.Top
 import all LeanVM.Protocol.Verifier.Phases
 import all LeanVM.Protocol.Extraction.AS.Lite
 public import LeanVM.Protocol.Extraction.AS.Lite

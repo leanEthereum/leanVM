@@ -1,16 +1,13 @@
 /-
   LeanVM.Guest.Count.VsBoundBase
 
-  `open_stacked`'s bound per arm with its name spelled by `natStr` (`osC`), so that the kernel
-  evaluates it (`openNames` spells the names by `toString`, whose body the kernel cannot see), and
-  by the search tree's lookups (`osCF`); `osC m = osCF m` (`osC_eq_fast`), and `osBosAt` at the
-  deployed frame sizes is `osC` (`osBosAt_eq`).
+  `open_stacked`'s bound per arm (`osC`), and by the lookups by index (`osCF`); `osC m = osCF m`
+  (`osC_eq_fast`), and `osBosAt` at the deployed frame sizes is `osC` (`osBosAt_eq`).
 -/
 
 module
 
 public import LeanVM.Guest.Count.VsOsDefs
-public import LeanVM.Guest.B1.Whir.Names
 import LeanVM.Guest.B1.Whir.RateFree
 
 namespace LeanVM.Guest.Count
@@ -19,9 +16,9 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-/-- `open_stacked`'s words at the arm `m`, the largest over the rates, its name spelled by `natStr`. -/
+/-- `open_stacked`'s words at the arm `m`, the largest over the rates. -/
 noncomputable def osC (m : ℕ) : ℕ :=
-  ((List.range ligNRates).map fun ri ↦ B1.osBos B2C.fs wSBos ("open_stacked__L" ++ natStr m) (osCfgR m ri)).foldl
+  ((List.range ligNRates).map fun ri ↦ B1.osBos B2C.fs wSBos (B1.openStackedName m) (osCfgR m ri)).foldl
     max 0
 
 theorem foldl_max_map_add {α : Type} (f : α → ℕ) (a b : ℕ) :
@@ -49,12 +46,10 @@ theorem osC_eq_fast (m : ℕ) : osC m = osCF m := by
   exact foldl_max_map_add0 _ _ _ _ (by decide)
 
 /-- `osBosAt` at an arm is `osC`. -/
-theorem osBosAt_eq {μ : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) :
+theorem osBosAt_eq (μ : ℕ) :
     B1.osBosAt B2C.fs wSBos μ = osC (μ - minOpenLog) := by
-  have h : μ - minOpenLog < 11 := by simp only [minOpenLog] at h1 h2 ⊢; omega
-  unfold B1.osBosAt osC openName openNames
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h, Option.map_some,
-    Option.getD_some, natStr_eq]
+  unfold B1.osBosAt osC openName
+  rfl
 
 end
 end LeanVM.Guest.Count

@@ -72,25 +72,11 @@ theorem calls_append_one {ebef : List Ev} {ev : Ev} {c : Call} (hc : ev.call? = 
 theorem calls_append_none {ebef : List Ev} {ev : Ev} (hc : ev.call? = none) : calls (ebef ++ [ev]) = calls ebef := by
   simp [calls, List.filterMap_append, hc]
 
-theorem idx_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j).name = some j := by
-  have hl : j - 1 < coreProgram.length := by
-    have := coreProgram_length
-    have : nFns = fn_count% := rfl
-    omega
+theorem idx_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j).id = some j := by
+  have hl : j - 1 < coreProgram.length := by have := coreProgram_length_succ; omega
   have hc : coreOf j = coreProgram[j - 1] := by unfold coreOf; exact nth_eq hl
-  unfold idxOf Core.Program.indexOf?
-  rw [hc]
-  have : coreProgram.findIdx? (·.name == coreProgram[j - 1].name) = some (j - 1) := by
-    rw [List.findIdx?_eq_some_iff_getElem]
-    refine ⟨hl, by simp, fun k hk he ↦ ?_⟩
-    have hn := coreProgram_names_nodup
-    have hk' : k < (coreProgram.map (·.name)).length := by simp; omega
-    have hj' : j - 1 < (coreProgram.map (·.name)).length := by simp; omega
-    have := (List.Nodup.getElem_inj_iff hn (hi := hk') (hj := hj')).mp (by simpa using he)
-    omega
-  rw [this]
-  simp only [Option.map_some, Option.some.injEq]
-  omega
+  rw [hc, coreProgram_getElem_id hl, Nat.sub_add_cancel h1]
+  exact idxOf_of_lt h1 h2
 
 /-! ## What one instance's run assumes -/
 
@@ -100,7 +86,7 @@ structure Pins (X : SX) (j : ℕ) : Prop where
   main : X.main = (j == 1)
   cs : X.cs = (certOf j).callees
   G : X.G = glob.restrict X.cs
-  name : X.name = (coreOf j).name
+  name : X.name = (coreOf j).id
   nargs : X.nargs = (coreOf j).params.length
   nret : X.nret = (certOf j).nret
   fs : X.fs = fsN j
@@ -140,7 +126,7 @@ structure RunH (L : MemoryImage κ) (X : SX) (f : CompiledFunction) (j fp : ℕ)
   j1 : 1 ≤ j
   jn : j < nFns
   /-- A loop helper's last call is its closing one (`lastCall_of`). -/
-  lastCall : (coreOf j).loop = true → ∀ c, (calls es).getLast? = some c → c.f = (coreOf j).name
+  lastCall : (coreOf j).loop = true → ∀ c, (calls es).getLast? = some c → c.f = (coreOf j).id
   pin : pinOk X = true
   vc : vcOk X.vc (certOf j).locs = true
   tabs : tabsOk X = true
@@ -215,13 +201,13 @@ theorem pin_seg0 (h : pinOk X = true) : sStart (segR X.D 0) = 0 := by
   simp only [pinOk, Bool.and_eq_true, Nat.beq_eq] at h
   exact h.2
 
-theorem entryOf_core {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : entryOf (coreOf j).name = (fnOf j).entryPc := by
+theorem entryOf_core {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : entryOf (coreOf j).id = (fnOf j).entryPc := by
   unfold entryOf
   rw [idx_coreOf h1 h2]
 
-/-- **A callee the skeleton accepts**, by its entry `e`: a function other than `main`, its name `f`. -/
-theorem calleeOk_spec (hG : X.G = glob.restrict X.cs) {f : String} {na nr e : ℕ} (h : calleeOk X f na nr e = true) :
-    ∃ j', 2 ≤ j' ∧ j' < nFns ∧ (fnOf j').entryPc = e ∧ f = (coreOf j').name := by
+/-- **A callee the skeleton accepts**, by its entry `e`: a function other than `main`, its index `f`. -/
+theorem calleeOk_spec (hG : X.G = glob.restrict X.cs) {f : FnId} {na nr e : ℕ} (h : calleeOk X f na nr e = true) :
+    ∃ j', 2 ≤ j' ∧ j' < nFns ∧ (fnOf j').entryPc = e ∧ f = (coreOf j').id := by
   unfold calleeOk at h
   cases hs : calleeSig X e with
   | none => rw [hs] at h; cases h
@@ -234,14 +220,14 @@ theorem calleeOk_spec (hG : X.G = glob.restrict X.cs) {f : String} {na nr e : �
     have hp := List.find?_some hf
     have hm := List.mem_of_find?_eq_some hf
     have hcs : X.cs.contains j' = true := List.contains_iff_mem.mpr hm
-    have hsg : X.G.sig j' = glob.sig j' := by rw [hG]; simp only [Glob.restrict, hcs, Bool.cond_true]
-    have hg : X.G.good j' = glob.good j' := by rw [hG]; simp only [Glob.restrict, hcs, Bool.true_and]
+    have hsg : X.G.sig j' = glob.sig j' := by rw [hG]; simp only [Glob.restrict, memNat_eq, hcs, Bool.cond_true]
+    have hg : X.G.good j' = glob.good j' := by rw [hG]; simp only [Glob.restrict, memNat_eq, hcs, Bool.true_and]
     rw [hg, hsg, Bool.and_eq_true, Nat.beq_eq] at hp
     obtain ⟨hp1, hp2⟩ := hp
     simp only [glob, good, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hp1
     refine ⟨j', hp1.1, hp1.2, hp2, ?_⟩
     rw [h.1.1, hsg]
-    rfl
+    exact (idxOf_eq_some (idx_coreOf (by omega) hp1.2)).1
 
 /-- **A call site the skeleton accepts** is the call's `siteOf`. -/
 theorem siteOkS_spec {j : ℕ} (hP : X.P = plumbOf j) {args rets : List V} {q r t : ℕ}
@@ -269,7 +255,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {X : SX} {f : CompiledFunction} {j fp :
 
 /-- A call on the path, other than to the function itself, is not a loop's last. -/
 theorem RunH.notLast (H : RunH L X f j fp σ es vs kfps hdr ck) {n : ℕ} {c : Call} (hc : (calls es)[n]? = some c)
-    (hf : c.f ≠ (coreOf j).name) : (coreOf j).loop = true → n + 1 < (calls es).length := by
+    (hf : c.f ≠ (coreOf j).id) : (coreOf j).loop = true → n + 1 < (calls es).length := by
   intro hl
   have hlt : n < (calls es).length := (List.getElem?_eq_some_iff.mp hc).1
   refine lt_of_le_of_ne hlt fun he ↦ hf (H.lastCall hl c ?_)
@@ -380,7 +366,7 @@ variable {κ : ℕ} {L : MemoryImage κ} {X : SX} {f : CompiledFunction} {j fp :
 
 /-- **A call**: its segment runs to the call, the callee runs and returns to the next segment; one
 callee more counted. -/
-theorem call_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {g : String} {args rets : List V}
+theorem call_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {g : FnId} {args rets : List V}
     (h : ctlStep X st q (.call g args rets) = some st') (hT : Taken X.D.L σ (coreOf j).body st.B)
     (hsn : st.si < X.D.T.nseg) {ebef rest : List Ev} (hes : es = ebef ++ Ev.call g args rets :: rest)
     {x : Opcode → ℕ} (hp : AtSt L X fp st (bnd ck st.c x (calls ebef).length)) :
@@ -399,7 +385,7 @@ theorem call_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q :
   obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.pins.P h8 ⟨g, args, rets, true⟩ rfl rfl
   have hQ := inFr_mem h9 _ List.mem_cons_self
   have hnl := H.notLast hci (fun he ↦ by
-    have he' : g = (coreOf j).name := he
+    have he' : g = (coreOf j).id := he
     rw [H.pins.name, ← he'] at h7
     simp at h7)
   obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.pins.fs]; exact hQ.2⟩ hnl
@@ -492,9 +478,9 @@ theorem RunH.site_tgt (H : RunH L X f j fp σ es vs kfps hdr ck) {n : ℕ} {c : 
 
 /-- **A dispatch** to the callee `g` the path picks: its segment jumps through its target cell, the
 callee returns to the next segment; one callee more counted. -/
-theorem dispatch_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {v : V} {gs : List String}
+theorem dispatch_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {v : V} {gs : List FnId}
     {args rets : List V} (h : ctlStep X st q (.dispatch v gs args rets) = some st')
-    (hT : Taken X.D.L σ (coreOf j).body st.B) (hsn : st.si < X.D.T.nseg) {g : String} (hg : g ∈ gs)
+    (hT : Taken X.D.L σ (coreOf j).body st.B) (hsn : st.si < X.D.T.nseg) {g : FnId} (hg : g ∈ gs)
     {ebef rest : List Ev} (hes : es = ebef ++ Ev.call g args rets :: rest)
     {x : Opcode → ℕ} (hp : AtSt L X fp st (bnd ck st.c x (calls ebef).length)) :
     AtSt L X fp st' (bnd ck st'.c x ((calls ebef).length + 1)) := by
@@ -510,7 +496,7 @@ theorem dispatch_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} 
   have hTg := hfr _ List.mem_cons_self
   have hQ := hfr _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hnl := H.notLast hci (fun he ↦ by
-    have he' : g = (coreOf j).name := he
+    have he' : g = (coreOf j).id := he
     have := List.all_eq_true.mp hfs g hg
     rw [H.pins.name, ← he'] at this
     simp at this)
@@ -537,7 +523,7 @@ theorem dispatch_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} 
 /-- **A conditional call of another function**: its segment branches on its condition; taken, the
 callee runs and returns to the return point; not taken, the next segment leaves to it. One callee
 more counted (a call not taken sets up its frame). -/
-theorem callIf_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {cv : V} {g : String}
+theorem callIf_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {cv : V} {g : FnId}
     {args : List V} (h : ctlStep X st q (.callIf cv g args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) ≠ ctlTail) (hT : Taken X.D.L σ (coreOf j).body st.B)
     (hsn : st.si + 1 < X.D.T.nseg) {ebef rest : List Ev}
@@ -588,7 +574,7 @@ theorem callIf_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q
     obtain ⟨s, hs, hsq, hsr, -⟩ := siteOkS_spec H.pins.P h12 ⟨g, args, [], true⟩ rfl rfl
     have hQ := inFr_mem h13 _ List.mem_cons_self
     have hnl := H.notLast hci (fun he ↦ by
-      have he' : g = (coreOf j).name := he
+      have he' : g = (coreOf j).id := he
       rw [H.pins.name, ← he'] at h11
       simp at h11)
     obtain ⟨kfp, hq, hkr⟩ := H.kid_ret hci rfl hs ⟨by rw [hsq]; exact hQ.1, by rw [hsq, ← H.pins.fs]; exact hQ.2⟩ hnl
@@ -708,7 +694,7 @@ theorem ret_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : 
 next segment (when it starts right after); taken, the function runs again at the next frame and
 returns to this instance's own return registers, within `Plumb.pmax` (when the call is the path's
 last, of a loop helper). -/
-theorem tail_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {cv : V} {g : String}
+theorem tail_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q : ℕ} {cv : V} {g : FnId}
     {args : List V} (h : ctlStep X st q (.callIf cv g args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) (hT : Taken X.D.L σ (coreOf j).body st.B)
     (hsn : st.si < X.D.T.nseg) (hcin : 2 ≤ vcell X cv ∧ vcell X cv < X.fs) {ebef rest : List Ev}

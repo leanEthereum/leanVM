@@ -50,7 +50,8 @@ theorem allV_get {α : Type} {p : α → Bool} :
     simp only [allV, Bool.and_eq_true] at hv
     obtain ⟨⟨h0, hl⟩, hr⟩ := hv
     have hg : (Trie.node v l r).get n =
-        bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1) := rfl
+        bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1) := by
+      rw [Trie.get_node]; simp only [Bool.cond_eq_ite, beq_iff_eq]
     rw [hg] at h
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · simp only [beq_self_eq_true, Bool.cond_true] at h
@@ -84,14 +85,14 @@ noncomputable def topUses (v : V) : List Stmt → Bool
 /-- **A nonzero divisor at a parameter or a named value**: residual `nz o` is the cell, inside the
 frame, of a parameter `v` of function `j`, its loop counter or listed with the function's name in
 `nzs`, or of a value listed so that a top-level atom names (`topUses`). -/
-noncomputable def nzB (nzs : List (String × V)) (j o : ℕ) : Bool :=
+noncomputable def nzB (nzs : List (FnId × V)) (j o : ℕ) : Bool :=
   decide (2 ≤ o) && decide (o < fsN j) && ((coreOf j).params.any (fun v ↦
-    cellJ j v == o && (ctrOf j == some v || decide (((coreOf j).name, v) ∈ nzs))) ||
-    nzs.any fun p ↦ p.1 == (coreOf j).name && cellJ j p.2 == o && topUses p.2 (coreOf j).body)
+    cellJ j v == o && (ctrOf j == some v || decide (((coreOf j).id, v) ∈ nzs))) ||
+    nzs.any fun p ↦ p.1 == (coreOf j).id && cellJ j p.2 == o && topUses p.2 (coreOf j).body)
 
 /-- **Exponent facts at listed parameters**: function, parameter, offset (`none`: its word; `some k`: the word read at
 `[parameter]·g^k`), bound; each function's own (`FnReg.expFacts`, `CoreMode/Fn/<f>/Data.lean`). -/
-abbrev expFacts : List (String × ℕ × Option ℕ × ℕ) := CoreMode.FnReg.expFacts
+abbrev expFacts : List (FnId × ℕ × Option ℕ × ℕ) := CoreMode.FnReg.expFacts
 
 /-! ## Soundness -/
 
@@ -99,7 +100,7 @@ section
 
 variable {σ : Val}
 
-theorem pick_sel {x : V} {a r : List V} : ∀ (fs : List String) (j : ℕ), pick σ x a r j fs ≠ .stuck →
+theorem pick_sel {x : V} {a r : List V} : ∀ (fs : List FnId) (j : ℕ), pick σ x a r j fs ≠ .stuck →
     ∃ e < fs.length, σ x = ofK (addressOfIndex (j + e))
   | [], _, h => absurd rfl h
   | f :: fs, j, h => by

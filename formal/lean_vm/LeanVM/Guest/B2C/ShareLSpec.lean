@@ -182,12 +182,12 @@ structure WalkL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (
 theorem walkL_spec (h : shareCheckL cf C P fs main mc T = true) : WalkL cf C P fs main mc T := by
   unfold shareCheckL staticL at h
   simp only [Bool.and_eq_true, allR_eq, List.all_eq_true, Nat.blt_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hl, ha⟩, hs⟩, har⟩, hst⟩, ht⟩, hlo⟩, hnv⟩, hp⟩, h⟩ := h
-  have hnv : T.nv = C.locs.length := Nat.eq_of_beq_eq_true hnv
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hl, ha⟩, hs⟩, har⟩, hst⟩, ht⟩, hlw⟩, hp⟩, h⟩ := h
+  obtain ⟨hlo, hnv⟩ := locsW_spec hlw
   unfold walkL at h
   split at h
   · rename_i n0 hn0
-    unfold segL at h
+    rw [segL_def] at h
     rw [List.drop_zero, Nat.sub_zero, List.take_length] at h
     split at h
     · rename_i r hr

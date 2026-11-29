@@ -14,7 +14,7 @@ public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Tables.FlatAtT
 
 /-!
-# Dependent callees within their bounds, by name
+# Dependent callees within their bounds, by index
 
 `kidsAt_length`: the callees on the results have one entry per callee.
 -/
@@ -26,7 +26,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem kidsAt_length : ∀ (ks : List KidD) (prev outs : List (List E × Layout)),
     outs.length = ks.length → (kidsAt ks prev outs).length = ks.length

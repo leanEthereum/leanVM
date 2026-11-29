@@ -29,17 +29,17 @@ open LeanVM.Guest.Exec (natSeq natSeq_eq)
 
 @[expose] public noncomputable section
 
-theorem cond_none {α : Type} {b : Bool} {x : Option α} {r : α} (h : cond b x none = some r) :
+theorem kif_none {α : Type} {b : Bool} {x : Option α} {r : α} (h : kif b x none = some r) :
     b = true ∧ x = some r := by
   cases b
   · cases h
   · exact ⟨rfl, h⟩
 
-theorem cond_some {α : Type} {b : Bool} {a r : α} (h : cond b (some a) none = some r) : b = true ∧ a = r := by
-  obtain ⟨h1, h2⟩ := cond_none h
+theorem kif_some {α : Type} {b : Bool} {a r : α} (h : kif b (some a) none = some r) : b = true ∧ a = r := by
+  obtain ⟨h1, h2⟩ := kif_none h
   exact ⟨h1, Option.some.inj h2⟩
 
-theorem cond_or {α : Type} {b : Bool} {x y : Option α} {r : α} (h : cond b x y = some r) :
+theorem kif_or {α : Type} {b : Bool} {x y : Option α} {r : α} (h : kif b x y = some r) :
     (b = true ∧ x = some r) ∨ (b = false ∧ y = some r) := by
   cases b
   · exact .inr ⟨rfl, h⟩
@@ -137,13 +137,13 @@ inductive PreV (sl : ℕ → Option (ℕ × ℕ)) (cn : Cn) (cu : Cur) (x k : �
 theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x k : ℕ} {cn' : Cn} {cu' : Cur} {e : Ex}
     (h : preItem sl cn cu x k = some (cn', cu', e)) : PreV sl cn cu x k cn' cu' e := by
   unfold preItem at h
-  rcases cond_or h with ⟨hk, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨hk, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at hk
     cases h
     exact .kill (beq_t hk.1) (beq_t hk.2)
   split at h
   · rename_i s pa hpa
-    obtain ⟨h1, h⟩ := cond_none h
+    obtain ⟨h1, h⟩ := kif_none h
     simp only [Bool.and_eq_true] at h1
     obtain ⟨e', he, h⟩ := map_some h
     cases h
@@ -151,7 +151,7 @@ theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x 
   · rename_i hpa
     split at h
     · rename_i s ra hra
-      obtain ⟨h1, h⟩ := cond_none h
+      obtain ⟨h1, h⟩ := kif_none h
       simp only [Bool.and_eq_true] at h1
       obtain ⟨e', he, h⟩ := map_some h
       cases h
@@ -159,7 +159,7 @@ theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x 
     · rename_i hra
       split at h
       · rename_i s offs pp hpp
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -167,7 +167,7 @@ theorem preItem_view {sl : ℕ → Option (ℕ × ℕ)} {cn : Cn} {cu : Cur} {x 
       · rename_i hpp
         split at h
         · rename_i s offs qa hqa
-          obtain ⟨h1, h⟩ := cond_none h
+          obtain ⟨h1, h⟩ := kif_none h
           simp only [Bool.and_eq_true] at h1
           obtain ⟨e', he, h⟩ := map_some h
           cases h
@@ -230,43 +230,43 @@ theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args
     (h : callItem q c args rets retM retEq ga cn cu x k = some (cn', cu', e)) :
     CallV q c cn cu x k args rets retM retEq ga cn' cu' e := by
   unfold callItem at h
-  rcases cond_or h with ⟨hk, h⟩ | ⟨hk18, h⟩
+  rcases kif_or h with ⟨hk, h⟩ | ⟨hk18, h⟩
   · simp only [Bool.and_eq_true] at hk
     unfold deadItem at h
-    obtain ⟨hX, h⟩ := cond_none h
+    obtain ⟨hX, h⟩ := kif_none h
     have h7 : Nat.beq (fld x 297 16) 7 = true ∧ Nat.beq (fld x 233 18446744073709551616) (defSc q c) = true :=
       ⟨hk.2, hX⟩
     replace hk := hk.1
-    rcases cond_or h with ⟨h0, h⟩ | ⟨-, h⟩
+    rcases kif_or h with ⟨h0, h⟩ | ⟨-, h⟩
     · simp only [Bool.and_eq_true] at h0
       cases h
       rw [beq_t h0.2]
       exact .deadW (beq_t hk) (beq_t h7.1) (beq_t h7.2) (beq_t h0.1) (beq_t h0.2)
-    · obtain ⟨h1, h⟩ := cond_some h
+    · obtain ⟨h1, h⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h
       rw [beq_t h1.2]
       exact .deadR (beq_t hk) (beq_t h7.1) (beq_t h7.2) (beq_t h1.1) (beq_t h1.2)
-  rcases cond_or h with ⟨hk, h⟩ | ⟨hk21, h⟩
+  rcases kif_or h with ⟨hk, h⟩ | ⟨hk21, h⟩
   · unfold drunItem at h
-    obtain ⟨h1, h⟩ := cond_some h
+    obtain ⟨h1, h⟩ := kif_some h
     simp only [Bool.and_eq_true] at h1
     cases h
     rw [beq_t h1.1.2]
     exact .drun (beq_t hk) (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2)
-  rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
-  · rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+  rcases kif_or h with ⟨hd, h⟩ | ⟨-, h⟩
+  · rcases kif_or h with ⟨hk, h⟩ | ⟨hk, h⟩
     · split at h
       · rename_i s pb hs
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
         rw [beq_t h1.1.1.2]
         exact .post hd (beq_t hk) hs (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.2) (beq_t h1.1.2) he
       · cases h
-    rcases cond_or h with ⟨hk', h⟩ | ⟨hk', h⟩
-    · rcases cond_or h with ⟨hl, h⟩ | ⟨hl, h⟩
+    rcases kif_or h with ⟨hk', h⟩ | ⟨hk', h⟩
+    · rcases kif_or h with ⟨hl, h⟩ | ⟨hl, h⟩
       · split at h
         · rename_i s rb hs
           obtain ⟨e', he, h⟩ := map_some h
@@ -275,26 +275,26 @@ theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args
         · cases h
       · split at h
         · rename_i s offs qb hs
-          obtain ⟨h1, h⟩ := cond_none h
+          obtain ⟨h1, h⟩ := kif_none h
           obtain ⟨e', he, h⟩ := map_some h
           cases h
           exact .postQ hd (beq_t hk') (beq_f hl) hs (beq_t h1) he
         · cases h
-    rcases cond_or h with ⟨hq, h⟩ | ⟨hq, h⟩
+    rcases kif_or h with ⟨hq, h⟩ | ⟨hq, h⟩
     · simp only [Bool.and_eq_true] at hq
       split at h
       · rename_i a b hab
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true, List.isEmpty_iff] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
         rw [beq_t h1.1.2]
         exact .eqd hd (beq_t hq.1) (beq_t hq.2) hab h1.1.1.1 (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2) he
       · cases h
-    rcases cond_or h with ⟨hk'', h⟩ | ⟨hk'', h⟩
+    rcases kif_or h with ⟨hk'', h⟩ | ⟨hk'', h⟩
     · split at h
       · rename_i s offs fb hs
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -302,12 +302,12 @@ theorem callItem_view {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {args
         exact .postP hd (beq_t hk'') hs (beq_t h1.1.1) (beq_t h1.1.2) (beq_t h1.2) he fun h1 ↦ by
           rw [beq_t hk'', h1] at hq; cases hq
       · cases h
-    obtain ⟨hk3, h⟩ := cond_none h
+    obtain ⟨hk3, h⟩ := kif_none h
     split at h
     · rename_i j s mb hs
       split at h
       · rename_i v hv
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -344,15 +344,15 @@ theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V
     {cu' : Cur} {e : Ex} (h : callIfItem cv args ga cn cu x k = some (cn', cu', e)) :
     CallIfV cn cu x k cv args ga cn' cu' e := by
   unfold callIfItem at h
-  rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
-  · rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
-    · obtain ⟨h1, h⟩ := cond_some h
+  rcases kif_or h with ⟨hd, h⟩ | ⟨-, h⟩
+  · rcases kif_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+    · obtain ⟨h1, h⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h
       exact .sum hd (beq_t hk) (beq_t h1.1) h1.2
-    · obtain ⟨h1, h⟩ := cond_none h
+    · obtain ⟨h1, h⟩ := kif_none h
       simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h1
-      rcases cond_or h with ⟨hl, h⟩ | ⟨-, h⟩
+      rcases kif_or h with ⟨hl, h⟩ | ⟨-, h⟩
       · split at h
         · rename_i s rb hs
           obtain ⟨e', he, h⟩ := map_some h
@@ -361,7 +361,7 @@ theorem callIfItem_view {cn : Cn} {cu : Cur} {x k : ℕ} {cv : V} {args : List V
         · cases h
       · split at h
         · rename_i s offs qb hs
-          obtain ⟨h3, h⟩ := cond_none h
+          obtain ⟨h3, h⟩ := kif_none h
           obtain ⟨e', he, h⟩ := map_some h
           cases h
           exact .runQ hd (beq_t h1.1.1) (beq_t h3) (beq_f h1.1.2) (h1.2.imp beq_t beq_t) hs he
@@ -401,24 +401,24 @@ inductive RetV (g : G) (q : ℕ) (c : Ctx) (cn : Cn) (cu : Cur) (x k : ℕ) (vs 
 theorem retItem_view {g : G} {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ} {vs : List V} {cn' : Cn} {cu' : Cur}
     {e : Ex} (h : retItem g q c vs cn cu x k = some (cn', cu', e)) : RetV g q c cn cu x k vs cn' cu' e := by
   unfold retItem at h
-  rcases cond_or h with ⟨h7, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h7, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h7
     unfold fasItem at h
     split at h
     · rename_i kp i hz
-      obtain ⟨h1, h⟩ := cond_some h
+      obtain ⟨h1, h⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h
       rw [beq_t h1.1.1.2]
       exact .fas (beq_t h7.1) (beq_t h7.2) hz (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2)
         (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
     · cases h
-  rcases cond_or h with ⟨hd, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨hd, h⟩ | ⟨-, h⟩
   · split at h
     · rename_i j s mb hmb
       split at h
       · rename_i v hv
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -427,7 +427,7 @@ theorem retItem_view {g : G} {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ
     · rename_i hmb
       split at h
       · rename_i s pb hpb
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -435,7 +435,7 @@ theorem retItem_view {g : G} {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ
       · rename_i hpb
         split at h
         · rename_i s rb hrb
-          obtain ⟨h1, h⟩ := cond_none h
+          obtain ⟨h1, h⟩ := kif_none h
           simp only [Bool.and_eq_true] at h1
           obtain ⟨e', he, h⟩ := map_some h
           cases h
@@ -444,7 +444,7 @@ theorem retItem_view {g : G} {q : ℕ} {c : Ctx} {cn : Cn} {cu : Cur} {x k : ℕ
           unfold eqItem at h
           split at h
           · rename_i a b hk
-            obtain ⟨h1, h⟩ := cond_none h
+            obtain ⟨h1, h⟩ := kif_none h
             simp only [Bool.and_eq_true, List.isEmpty_iff] at h1
             obtain ⟨e', he, h⟩ := map_some h
             cases h
@@ -494,8 +494,8 @@ inductive LoopRetV (m ip : ℕ) (ei : CIdx) (cn : Cn) (cu : Cur) (x k : ℕ) : C
 
 theorem loop_slot {m ip : ℕ} {ei : CIdx} {b : ℕ} {ok : Bool}
     (h : (Nat.beq b 0 || (Nat.beq b 1 && CIdx.beq ei (.val 1) && ok)) = true) :
-    cond (Nat.beq b 0) (retSlot m []) (exitSlot m ip) = retSlot m [] ∨
-      (ei = .val 1 ∧ ok = true ∧ cond (Nat.beq b 0) (retSlot m []) (exitSlot m ip) = exitSlot m ip) := by
+    kif (Nat.beq b 0) (retSlot m []) (exitSlot m ip) = retSlot m [] ∨
+      (ei = .val 1 ∧ ok = true ∧ kif (Nat.beq b 0) (retSlot m []) (exitSlot m ip) = exitSlot m ip) := by
   cases h0 : Nat.beq b 0
   · rw [h0, Bool.false_or] at h
     simp only [Bool.and_eq_true] at h
@@ -508,7 +508,7 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
   rw [bseq_eq] at h
   split at h
   · rename_i s pa hpa
-    obtain ⟨h1, h⟩ := cond_none h
+    obtain ⟨h1, h⟩ := kif_none h
     rw [Bool.and_eq_true] at h1
     obtain ⟨e', he, h⟩ := map_some h
     cases h
@@ -517,13 +517,13 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
   · rename_i hpa
     split at h
     · rename_i s ra hra
-      rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
-      · obtain ⟨h1, h⟩ := cond_none h
+      rcases kif_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+      · obtain ⟨h1, h⟩ := kif_none h
         rw [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
         exact .run hpa hra (beq_t hk) (beq_t h1.1) (loop_slot (b := fld x 301 16 / 2) h1.2) he
-      · obtain ⟨h1, h⟩ := cond_none h
+      · obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -533,7 +533,7 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
       split at h
       · rename_i s offs pp hpp
         simp only [natSeq_eq] at h
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         rw [Bool.and_eq_true, Bool.and_eq_true] at h1
         obtain ⟨e', he, h⟩ := map_some h
         cases h
@@ -541,13 +541,13 @@ theorem loopRetItem_view {m ip : ℕ} {ei : CIdx} {cn : Cn} {cu : Cur} {x k : �
       · rename_i hpp
         split at h
         · rename_i s offs qa hqa
-          rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
-          · obtain ⟨h1, h⟩ := cond_none h
+          rcases kif_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+          · obtain ⟨h1, h⟩ := kif_none h
             rw [Bool.and_eq_true] at h1
             obtain ⟨e', he, h⟩ := map_some h
             cases h
             exact .q hpa hra hpp hqa (beq_t hk) (beq_t h1.1) (loop_slot (b := fld x 301 16 / 2) h1.2) he
-          · obtain ⟨h1, h⟩ := cond_none h
+          · obtain ⟨h1, h⟩ := kif_none h
             simp only [Bool.and_eq_true] at h1
             obtain ⟨e', he, h⟩ := map_some h
             cases h
@@ -569,27 +569,27 @@ theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g
         e = .pts (fld x 233 18446744073709551616) 1 1 nx) ∨
       (x % 32 = 31 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 3 ∧
         e = .pts (lane g.T.R (5 * fld x 89 1048576) - lane g.T.R (5 * fld x 89 1048576 + 1))
-          (lane g.T.R (5 * fld x 89 1048576 + 1)) (cond (Nat.beq (fld x 301 16) 2) 2 1) nx) ∨
+          (lane g.T.R (5 * fld x 89 1048576 + 1)) (kif (Nat.beq (fld x 301 16) 2) 2 1) nx) ∨
       (x % 32 = 3 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 2 ∧
         e = .witR (fld x 233 18446744073709551616) (fld x 149 1048576) (fld x 369 1048576)
           (lane g.T.F (4 * fld x 109 1048576 + 1)) nx) := by
   unfold witAt at h
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · exact .inl ⟨h1, (Option.some.inj h).symm⟩
-  obtain ⟨hc, h⟩ := cond_none h
-  rcases cond_or h with ⟨h18, h⟩ | ⟨-, h⟩
+  obtain ⟨hc, h⟩ := kif_none h
+  rcases kif_or h with ⟨h18, h⟩ | ⟨-, h⟩
   · obtain ⟨l, hl, rfl⟩ := map_some h
     exact .inr (.inl ⟨beq_t h18, beq_t hc, l, hl, rfl⟩)
-  rcases cond_or h with ⟨h30, h⟩ | ⟨-, h⟩
-  · rcases cond_or h with ⟨h1, h⟩ | ⟨h1, h⟩
+  rcases kif_or h with ⟨h30, h⟩ | ⟨-, h⟩
+  · rcases kif_or h with ⟨h1, h⟩ | ⟨h1, h⟩
     · exact .inr (.inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_t h1, (Option.some.inj h).symm⟩)))
     · exact .inr (.inr (.inl ⟨beq_t h30, beq_t hc, beq_f h1, (Option.some.inj h).symm⟩))
   simp only [natSeq_eq] at h
-  rcases cond_or h with ⟨h31, h⟩ | ⟨-, h⟩
-  · rcases cond_or h with ⟨h3, h⟩ | ⟨h3, h⟩
+  rcases kif_or h with ⟨h31, h⟩ | ⟨-, h⟩
+  · rcases kif_or h with ⟨h3, h⟩ | ⟨h3, h⟩
     · exact .inr (.inr (.inr (.inr (.inl ⟨beq_t h31, beq_t hc, beq_t h3, (Option.some.inj h).symm⟩))))
     · exact .inr (.inr (.inr (.inr (.inr (.inl ⟨beq_t h31, beq_t hc, beq_f h3, (Option.some.inj h).symm⟩)))))
-  · obtain ⟨h3, h⟩ := cond_some h
+  · obtain ⟨h3, h⟩ := kif_some h
     simp only [Bool.and_eq_true] at h3
     exact .inr (.inr (.inr (.inr (.inr (.inr ⟨beq_t h3.1, beq_t hc, beq_t h3.2, h.symm⟩)))))
 
@@ -625,37 +625,37 @@ theorem witROne_view {g : G} {q : ℕ} {fs : List Fr} {cn : Cn} {cu : Cur} {x c0
     cn' = cn ∧ cu' = cu ∧ WitRV g q fs x c0 S lo hi nx e := by
   unfold witROne at h
   simp only [natSeq_eq] at h
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .cov (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .empty (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2)
       (beq_t h1.1.2) (beq_t h1.2)⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [ptsIs, Bool.and_eq_true] at h1
     obtain ⟨e', he, h⟩ := map_some h
     cases h
     exact ⟨rfl, rfl, .pts (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (blt_t h1.1.2) (blt_t h1.2) he⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .der (beq_t h1.1.1) (beq_t h1.1.2) h1.2⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .cat (beq_t h1.1.1) (beq_t h1.1.2) h1.2⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .mrg (beq_t h1.1.1) (beq_t h1.1.2) h1.2⟩
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · simp only [Bool.and_eq_true] at h1
     cases h
     exact ⟨rfl, rfl, .split (beq_t h1.1.1) (beq_t h1.1.2) (blt_t h1.2)⟩
-  obtain ⟨h1, h⟩ := cond_some h
+  obtain ⟨h1, h⟩ := kif_some h
   simp only [Bool.and_eq_true] at h1
   cases h
   exact ⟨rfl, rfl, .rebase (beq_t h1.1.1.1.1.1.1) (beq_t h1.1.1.1.1.1.2) (beq_t h1.1.1.1.1.2) (blt_t h1.1.1.1.2)
@@ -732,7 +732,7 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       (fld x 169 18446744073709551616 = 1 ∨
         (fld x 169 18446744073709551616 = 0 ∧ notRead g d ptr off (fld x 369 1048576) (fld x 301 16) = true)) →
       fld x 149 1048576 = 1048575 →
-      StmtV g q s c cn cu x k (cn.setK 1) cu (cond (Nat.beq (fld x 169 18446744073709551616) 1)
+      StmtV g q s c cn cu x k (cn.setK 1) cu (kif (Nat.beq (fld x 169 18446744073709551616) 1)
         (.wit (fld x 25 18446744073709551616)) .none)
   | loadW {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
       vIs ptr (fld x 109 1048576) = true → fld x 129 1048576 = off →
@@ -741,7 +741,7 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       fld x 149 1048576 ≠ 1048575 → fld x 149 1048576 = cn.nW → fld x 233 18446744073709551616 = defSc q c →
       (fld x 305 18446744073709551616 = 0 ∨ vIs d (fld x 305 18446744073709551616 - 1) = true) →
       StmtV g q s c cn cu x k ((cn.setW (cn.nW + 1)).setK 1) cu
-        (cond (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none)
+        (kif (Nat.beq (fld x 169 18446744073709551616) 1) (.wit (fld x 25 18446744073709551616)) .none)
   | loadE {d ptr : V} {off : ℕ} : s = .atom (.load d ptr off) → k = 7 → cn.k = 0 → fld x 297 16 = 0 →
       vIs ptr (fld x 109 1048576) = true → fld x 129 1048576 = off → fld x 169 18446744073709551616 = 1 →
       (fld x 301 16 = 2 ∧ gwOk g cn x = true ∨ fld x 301 16 = 3) → fld x 389 4294967296 = cn.nE →
@@ -772,10 +772,10 @@ inductive StmtV (g : G) (q : ℕ) (s : Stmt) (c : Ctx) (cn : Cn) (cu : Cur) (x k
       fld x 89 1048576 = cn.nR → fld x 233 18446744073709551616 = defSc q c →
       vIs ptr (fld x 25 18446744073709551616) = true → fld x 129 1048576 = off →
       fld x 169 18446744073709551616 = len → StmtV g q s c cn cu x k (cn.setR (cn.nR + 1)) cu .none
-  | call {f : String} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
+  | call {f : FnId} {args rets : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .call f args rets →
       CallV q c cn cu x k args rets (g.sigOf f).retM (g.sigOf f).retEq (gargsOf g.ga f args) cn' cu' e →
       StmtV g q s c cn cu x k cn' cu' e
-  | callIf {cv : V} {f : String} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
+  | callIf {cv : V} {f : FnId} {args : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .callIf cv f args →
       CallIfV cn cu x k cv args (gargsOf g.ga f args) cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
   | ret {vs : List V} {cn' : Cn} {cu' : Cur} {e : Ex} : s = .ret vs → g.lp = none →
       RetV g q c cn cu x k vs cn' cu' e → StmtV g q s c cn cu x k cn' cu' e
@@ -786,7 +786,7 @@ theorem eItem_view {b : Bool} {cn : Cn} {cu : Cur} {x : ℕ} {cn' : Cn} {cu' : C
     (h : eItem b cn cu x = some (cn', cu', e)) :
     b = true ∧ fld x 89 1048576 = cn.nE ∧ cn' = cn.setE (cn.nE + 1) ∧ cu' = cu ∧ e = .none := by
   unfold eItem at h
-  obtain ⟨h1, h⟩ := cond_some h
+  obtain ⟨h1, h⟩ := kif_some h
   simp only [Bool.and_eq_true] at h1
   cases h
   exact ⟨h1.1, beq_t h1.2, by rw [beq_t h1.2], rfl, rfl⟩
@@ -799,17 +799,17 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
     unfold atomItems at h
     split at h
     · unfold loadItem at h
-      obtain ⟨h1, h⟩ := cond_none h
+      obtain ⟨h1, h⟩ := kif_none h
       simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
       obtain ⟨⟨⟨⟨⟨hk, hck⟩, hlv⟩, hp⟩, ho⟩, hJ⟩ := h1
       have hJ' := hJ.imp beq_t fun h ↦ And.intro (beq_t h.1) h.2
-      rcases cond_or h with ⟨h2, h⟩ | ⟨h2, h⟩
+      rcases kif_or h with ⟨h2, h⟩ | ⟨h2, h⟩
       · cases h
         exact .load rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) hJ' (beq_t h2)
-      · obtain ⟨h3, h⟩ := cond_none h
+      · obtain ⟨h3, h⟩ := kif_none h
         simp only [Bool.and_eq_true, Bool.or_eq_true] at h3
         rw [bseq_eq] at h
-        obtain ⟨h4, h⟩ := cond_some h
+        obtain ⟨h4, h⟩ := kif_some h
         cases hg : (Nat.beq (fld x 169 18446744073709551616) 1 &&
             (Nat.beq (fld x 301 16) 2 || Nat.beq (fld x 301 16) 3))
         · rw [hg] at h
@@ -823,20 +823,20 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
           obtain ⟨hv, hE⟩ : (fld x 301 16 = 2 ∧ gwOk g cn x = true ∨ fld x 301 16 = 3) ∧
               fld x 389 4294967296 = cn.nE := by
             rcases hg.2 with hv | hv
-            · rw [hv, Bool.cond_true] at h4
+            · rw [hv] at h4; dsimp only at h4
               refine ⟨.inl ⟨beq_t hv, h4⟩, ?_⟩
               unfold gwOk at h4
               split at h4
               · simp only [Bool.and_eq_true] at h4; exact beq_t h4.1.2
               · cases h4
-            · rw [beq_t hv, show Nat.beq 3 2 = false from rfl, Bool.cond_false] at h4
+            · rw [beq_t hv, show Nat.beq 3 2 = false from rfl] at h4; dsimp only at h4
               exact ⟨.inr (beq_t hv), beq_t h4⟩
           cases h
           rw [beq_t h3.1.1, hE, beq_t hg.1]
           exact .loadE rfl (beq_t hk) (beq_t hck) (beq_t hlv) hp (beq_t ho) (beq_t hg.1) hv hE (beq_f h2)
             (beq_t h3.1.1) (beq_t h3.1.2) (h3.2.imp_left beq_t)
     · unfold bitItem at h
-      obtain ⟨h1, h⟩ := cond_some h
+      obtain ⟨h1, h⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h
       rw [beq_t h1.1.1.2, Nat.add_sub_cancel_left]
@@ -859,7 +859,7 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
       · rename_i n hn; rw [hn, beq_t h3]
       · cases h3
     · unfold addItem at h
-      obtain ⟨h1, h⟩ := cond_some h
+      obtain ⟨h1, h⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h
       rw [beq_t h1.1.1.2]
@@ -871,7 +871,7 @@ theorem stmtItem_view {g : G} {q : ℕ} {s : Stmt} {c : Ctx} {cn : Cn} {cu : Cur
         obtain ⟨ptr, off, len⟩ := t
         simp only [hhh] at h
         unfold hintItem at h
-        obtain ⟨h1, h⟩ := cond_some h
+        obtain ⟨h1, h⟩ := kif_some h
         simp only [Bool.and_eq_true] at h1
         cases h
         rw [beq_t h1.1.1.1.1.2]
@@ -893,7 +893,7 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     (h : one g q (guardAt s) (siOf g q c s) c pp fs cn cu ex x = some (cn', cu', ex')) :
     OneV g q s c pp fs cn cu x ex cn' cu' ex' := by
   rw [one_eq] at h
-  obtain ⟨-, h⟩ := cond_none h
+  obtain ⟨-, h⟩ := kif_none h
   unfold oneEx oneNone rdefOne qdefOne facOne srcOne factOne joinOne at h
   cases ex with
   | wit cw =>
@@ -911,7 +911,7 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
       exact .runs hn hw
     · cases h
   | ptsP c0 S n kk =>
-    obtain ⟨h1, h⟩ := cond_none h
+    obtain ⟨h1, h⟩ := kif_none h
     simp only [Bool.and_eq_true] at h1
     obtain ⟨e', he, h⟩ := map_some h
     cases h
@@ -927,7 +927,7 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
   | mem c0 r nx =>
     dsimp only at h
     simp only [natSeq_eq] at h
-    obtain ⟨h1, h2⟩ := cond_some h
+    obtain ⟨h1, h2⟩ := kif_some h
     simp only [Bool.and_eq_true, Bool.or_eq_true] at h1
     cases h2
     have hk : x % 32 = 2 ∨ x % 32 = 3 ∨ x % 32 = 5 := by
@@ -937,13 +937,13 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
   | cells l nx =>
     dsimp only at h
     split at h
-    · obtain ⟨h1, h2⟩ := cond_some h
+    · obtain ⟨h1, h2⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h2
       exact .cells h1.1 h1.2
     · cases h
   | rdef c0 S lo hi =>
-    obtain ⟨h1, h2⟩ := cond_some h
+    obtain ⟨h1, h2⟩ := kif_some h
     simp only [Bool.and_eq_true] at h1
     cases h2
     rw [beq_t h1.1.1.1.1.1.2]
@@ -953,11 +953,11 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     match l, h with
     | [], h => cases h
     | (v, o, e) :: l', h =>
-      obtain ⟨h1, h2⟩ := cond_none h
+      obtain ⟨h1, h2⟩ := kif_none h
       simp only [Bool.and_eq_true] at h1
       match l', h2 with
       | [], h2 =>
-        obtain ⟨h3, h4⟩ := cond_some h2
+        obtain ⟨h3, h4⟩ := kif_some h2
         cases h4
         exact .facEnd (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2) (beq_t h3)
       | _ :: _, h2 =>
@@ -968,24 +968,24 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
     dsimp only at h
     split at h
     · rename_i a e b l hft
-      obtain ⟨h1, h2⟩ := cond_some h
+      obtain ⟨h1, h2⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h2
       exact .src hft (beq_t h1.1.1.1) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
     · cases h
   | witQ c0 S lo hi kk =>
-    rcases cond_or h with ⟨h1, h2⟩ | ⟨-, h⟩
+    rcases kif_or h with ⟨h1, h2⟩ | ⟨-, h⟩
     · simp only [Bool.and_eq_true] at h1
       cases h2
       exact .witQ (beq_t h1.1.1.1.1.1) (beq_t h1.1.1.1.1.2) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2)
         (beq_t h1.2)
-    · obtain ⟨h1, h⟩ := cond_none h
+    · obtain ⟨h1, h⟩ := kif_none h
       simp only [ptsIs, Bool.and_eq_true] at h1
       obtain ⟨e', he, h⟩ := map_some h
       cases h
       exact .ptsQ (beq_t h1.1.1.1.1) (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (blt_t h1.1.2) (blt_t h1.2) he
   | qdef c0 S lo hi kk =>
-    obtain ⟨h1, h2⟩ := cond_some h
+    obtain ⟨h1, h2⟩ := kif_some h
     simp only [Bool.and_eq_true] at h1
     cases h2
     rw [beq_t h1.1.1.1.1.1.1.2]
@@ -993,41 +993,41 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
       (beq_t h1.1.1.1.2) (beq_t h1.1.1.2) (beq_t h1.1.2) (beq_t h1.2)
   | none =>
     dsimp only at h
-    rcases cond_or h with ⟨hk, h⟩ | ⟨hk, h⟩
-    · obtain ⟨h1, h2⟩ := cond_some h
+    rcases kif_or h with ⟨hk, h⟩ | ⟨hk, h⟩
+    · obtain ⟨h1, h2⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1
       cases h2
       rw [beq_t h1.1.1]
       exact .fact (beq_t hk) (beq_t h1.1.1) (beq_t h1.1.2) h1.2
-    rcases cond_or h with ⟨hk', h⟩ | ⟨hk', h⟩
+    rcases kif_or h with ⟨hk', h⟩ | ⟨hk', h⟩
     · obtain ⟨-, h2, rfl, rfl, rfl⟩ := eItem_view h
       exact .base (beq_t hk') h2
-    rcases cond_or h with ⟨hk'', h⟩ | ⟨hk'', h⟩
+    rcases kif_or h with ⟨hk'', h⟩ | ⟨hk'', h⟩
     · split at h
       · rename_i f hf
-        obtain ⟨h1, h⟩ := cond_none h
+        obtain ⟨h1, h⟩ := kif_none h
         simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_iff] at h1
-        rcases cond_or h with ⟨hl, h⟩ | ⟨hl, h⟩
-        · obtain ⟨h2, h3⟩ := cond_some h
+        rcases kif_or h with ⟨hl, h⟩ | ⟨hl, h⟩
+        · obtain ⟨h2, h3⟩ := kif_some h
           cases h3
           rw [beq_t h2]
           exact .joinW (beq_t hk'') hf h1.1.1 h1.1.2 (beq_t h1.2) (beq_t hl) (beq_t h2)
-        · obtain ⟨h2, h3⟩ := cond_some h
+        · obtain ⟨h2, h3⟩ := kif_some h
           simp only [Bool.and_eq_true] at h2
           cases h3
           rw [beq_t h2.2]
           exact .joinR (beq_t hk'') hf h1.1.1 h1.1.2 (beq_t h1.2) (beq_t h2.1) (beq_t h2.2)
       · cases h
-    rcases cond_or h with ⟨h9, h⟩ | ⟨h9, h⟩
+    rcases kif_or h with ⟨h9, h⟩ | ⟨h9, h⟩
     · unfold eqOne at h
-      obtain ⟨h1, h2⟩ := cond_some h
+      obtain ⟨h1, h2⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1 h9
       cases h2
       rw [beq_t h1.1.1.1]
       exact .eqn (beq_t h9.1) (beq_t h9.2) (beq_t h1.1.1.1) (blt_t h1.1.1.2) (beq_t h1.1.2) h1.2
-    rcases cond_or h with ⟨h10, h⟩ | ⟨h10, h⟩
+    rcases kif_or h with ⟨h10, h⟩ | ⟨h10, h⟩
     · unfold selOne at h
-      obtain ⟨h1, h2⟩ := cond_some h
+      obtain ⟨h1, h2⟩ := kif_some h
       simp only [Bool.and_eq_true] at h1 h10
       cases h2
       rw [beq_t h1.1.1]
@@ -1044,7 +1044,7 @@ theorem one_view {g : G} {q : ℕ} {s : Option Stmt} {c : Ctx} {pp fs : List Fr}
 /-- **An item's guard** is none or its site's (`guardOk`). -/
 theorem one_guard {g : G} {q gq : ℕ} {si : SI} {c : Ctx} {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ}
     {r : Cn × Cur × Ex} (h : one g q gq si c pp fs cn cu ex x = some r) : guardOk gq x = true :=
-  (cond_none h).1
+  (kif_none h).1
 
 /-! ## Counters -/
 
@@ -1244,7 +1244,7 @@ theorem steps_rdef {L : List ℕ} {cn : Cn} {cu : Cur} {c0 S lo hi : ℕ} {cnE :
 /-- A falling arm is among the arms from the first falling one. -/
 theorem ftArms_mem : ∀ {l : List (ℕ × ℕ × Bool)} {a : ℕ × ℕ × Bool}, a ∈ l → a.2.2 = true → a ∈ ftArms l
   | y :: l, a, ha, hf => by
-    have e : ftArms (y :: l) = cond y.2.2 (y :: l) (ftArms l) := rfl
+    have e : ftArms (y :: l) = kif y.2.2 (y :: l) (ftArms l) := rfl
     rw [e]
     cases hy : y.2.2
     · rcases List.mem_cons.mp ha with rfl | ha
@@ -1305,7 +1305,7 @@ theorem skipTo_rec {α : Type} {a : α} {t : List α} : ∀ (n : ℕ) (l : List 
 theorem skipTo_mem {α : Type} {l : List α} {i Z : ℕ} {a : α} {t : List α} (h : skipTo l i Z = some (a, t)) :
     a ∈ l ∧ ∀ y ∈ t, y ∈ l := by
   unfold skipTo at h
-  obtain ⟨-, h⟩ := cond_none h
+  obtain ⟨-, h⟩ := kif_none h
   exact skipTo_rec _ l h
 
 /-- **A nonempty arm is entered**: its start, end and whether it falls through are among a frame's arms. -/
@@ -1316,7 +1316,7 @@ theorem mem_entd : ∀ (a : ℕ) {bs : List (List Stmt)} {i : ℕ} {b : List Stm
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
     subst h
     have : b'.isEmpty = false := by cases b' <;> simp_all
-    simp only [entd, this, Bool.cond_false, List.take_zero, sizeA, Nat.add_zero]
+    simp only [entd, this, List.take_zero, sizeA, Nat.add_zero]
     exact List.mem_append_right _ (List.mem_singleton_self _)
   | a, b' :: bs, i + 1, b, h, hb => by
     simp only [List.getElem?_cons_succ] at h

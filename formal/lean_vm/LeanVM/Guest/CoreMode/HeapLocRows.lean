@@ -100,11 +100,11 @@ theorem def_pf (h : defItem T x 12 p r1 c = true) :
 
 theorem def_prep (h : defItem T x 31 p r1 c = true) (hv : fld x 301 16 ≠ 3) :
     dPrep T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq, beq_ne hv, Bool.cond_false] at h; exact h
+  simp only [defItem, natSeq_eq, beq_ne hv] at h; exact h
 
 theorem def_app (h : defItem T x 31 p r1 c = true) (hv : fld x 301 16 = 3) :
     dApp T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq, hv, show Nat.beq 3 3 = true from rfl, Bool.cond_true] at h; exact h
+  simp only [defItem, natSeq_eq, hv, show Nat.beq 3 3 = true from rfl] at h; exact h
 
 theorem def_empty (h : defItem T x 27 p r1 c = true) (hlv : fld x 297 16 = 1) :
     dEmpty T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
@@ -112,11 +112,11 @@ theorem def_empty (h : defItem T x 27 p r1 c = true) (hlv : fld x 297 16 = 1) :
 
 theorem def_pfd (h : defItem T x 28 p r1 c = true) (hv : fld x 301 16 ≠ 1) :
     dPfd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq, beq_ne hv, Bool.cond_false] at h; exact h
+  simp only [defItem, natSeq_eq, beq_ne hv] at h; exact h
 
 theorem def_eqd (h : defItem T x 28 p r1 c = true) (hv : fld x 301 16 = 1) :
     dEqd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
-  simp only [defItem, natSeq_eq, hv, show Nat.beq 1 1 = true from rfl, Bool.cond_true] at h; exact h
+  simp only [defItem, natSeq_eq, hv, show Nat.beq 1 1 = true from rfl] at h; exact h
 
 theorem def_qd (h : defItem T x 29 p r1 c = true) :
     dQd T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616) = true := by
@@ -214,7 +214,7 @@ theorem bump_idx {cn cn' : Cn} {j i : ℕ} (h : Bump cn cn' j) (hi : i ≤ 7) (h
 theorem frAt_mem {t : ℕ} : ∀ {fs : List Fr} {f : Fr}, frAt t fs = some f → f ∈ fs
   | [], _, h => by cases h
   | f' :: fs, f, h => by
-    have e : frAt t (f' :: fs) = cond (Nat.beq f'.t t) (some f') (frAt t fs) := rfl
+    have e : frAt t (f' :: fs) = kif (Nat.beq f'.t t) (some f') (frAt t fs) := rfl
     rw [e] at h
     cases hb : Nat.beq f'.t t
     · rw [hb] at h; exact List.mem_cons_of_mem _ (frAt_mem h)

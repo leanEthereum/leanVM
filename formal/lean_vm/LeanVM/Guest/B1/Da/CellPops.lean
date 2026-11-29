@@ -16,6 +16,7 @@ public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_cell»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A cell check's pops
@@ -32,7 +33,7 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-theorem mkCall_f (σ : Val) (o : Option V) (f : String) (args rets : List V) : (Main.mkCall σ (o, f, args, rets)).f = f := by
+theorem mkCall_f (σ : Val) (o : Option V) (f : FnId) (args rets : List V) : (Main.mkCall σ (o, f, args, rets)).f = f := by
   cases o <;> rfl
 
 /-- A callee with no witness hint in its subtree pops nothing. -/
@@ -66,8 +67,8 @@ def cellPop (σ : Val) : Pop := ("da_symbols", (List.range 128).map fun j => σ 
 
 /-- **A cell check pops the symbols its valuation holds.** -/
 theorem cell_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {args rets : List E}
-    (hv : (Memory.Tree.node "da_verify_cell" σ bufs kids).Valid coreProgram rd args rets) :
-    (Memory.Tree.node "da_verify_cell" σ bufs kids).pops coreProgram rd = [cellPop σ] := by
+    (hv : (Memory.Tree.node fn_idx% «da_verify_cell» σ bufs kids).Valid coreProgram rd args rets) :
+    (Memory.Tree.node fn_idx% «da_verify_cell» σ bufs kids).pops coreProgram rd = [cellPop σ] := by
   have h := cell_shape_ok
   simp only [cellShapeOk, Bool.and_eq_true] at h
   have hb : Fn.body fn% «da_verify_cell» = [.atom symHint] ⧺ (Fn.body fn% «da_verify_cell»).drop (pos% «da_verify_cell» "s@1~0") := by

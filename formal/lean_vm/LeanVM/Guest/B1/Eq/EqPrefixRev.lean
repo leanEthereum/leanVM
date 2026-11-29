@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.StmtsAppend
 meta import LeanVM.Guest.KernelRfl
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `eq_prefix_run_rev`, `eq_prefix_chain_rev`
@@ -50,23 +51,23 @@ def MeaningEqPrefixRunRev (n : ℕ) (rd : Reader) : List E → List E → Prop
 
 /-- The specializations' names, `eq_prefix_run_rev__L{n}`, `n ≤ 32` (`eq_prefix_chain_rev`'s
 dispatch list). -/
-def eqPrefixRunRevNames : List String :=
-    ["eq_prefix_run_rev__L0", "eq_prefix_run_rev__L1", "eq_prefix_run_rev__L2",
-      "eq_prefix_run_rev__L3", "eq_prefix_run_rev__L4", "eq_prefix_run_rev__L5",
-      "eq_prefix_run_rev__L6", "eq_prefix_run_rev__L7", "eq_prefix_run_rev__L8",
-      "eq_prefix_run_rev__L9", "eq_prefix_run_rev__L10", "eq_prefix_run_rev__L11",
-      "eq_prefix_run_rev__L12", "eq_prefix_run_rev__L13", "eq_prefix_run_rev__L14",
-      "eq_prefix_run_rev__L15", "eq_prefix_run_rev__L16", "eq_prefix_run_rev__L17",
-      "eq_prefix_run_rev__L18", "eq_prefix_run_rev__L19", "eq_prefix_run_rev__L20",
-      "eq_prefix_run_rev__L21", "eq_prefix_run_rev__L22", "eq_prefix_run_rev__L23",
-      "eq_prefix_run_rev__L24", "eq_prefix_run_rev__L25", "eq_prefix_run_rev__L26",
-      "eq_prefix_run_rev__L27", "eq_prefix_run_rev__L28", "eq_prefix_run_rev__L29",
-      "eq_prefix_run_rev__L30", "eq_prefix_run_rev__L31", "eq_prefix_run_rev__L32"]
+def eqPrefixRunRevNames : List FnId :=
+    [fn_idx% «eq_prefix_run_rev__L0», fn_idx% «eq_prefix_run_rev__L1», fn_idx% «eq_prefix_run_rev__L2»,
+      fn_idx% «eq_prefix_run_rev__L3», fn_idx% «eq_prefix_run_rev__L4», fn_idx% «eq_prefix_run_rev__L5»,
+      fn_idx% «eq_prefix_run_rev__L6», fn_idx% «eq_prefix_run_rev__L7», fn_idx% «eq_prefix_run_rev__L8»,
+      fn_idx% «eq_prefix_run_rev__L9», fn_idx% «eq_prefix_run_rev__L10», fn_idx% «eq_prefix_run_rev__L11»,
+      fn_idx% «eq_prefix_run_rev__L12», fn_idx% «eq_prefix_run_rev__L13», fn_idx% «eq_prefix_run_rev__L14»,
+      fn_idx% «eq_prefix_run_rev__L15», fn_idx% «eq_prefix_run_rev__L16», fn_idx% «eq_prefix_run_rev__L17»,
+      fn_idx% «eq_prefix_run_rev__L18», fn_idx% «eq_prefix_run_rev__L19», fn_idx% «eq_prefix_run_rev__L20»,
+      fn_idx% «eq_prefix_run_rev__L21», fn_idx% «eq_prefix_run_rev__L22», fn_idx% «eq_prefix_run_rev__L23»,
+      fn_idx% «eq_prefix_run_rev__L24», fn_idx% «eq_prefix_run_rev__L25», fn_idx% «eq_prefix_run_rev__L26»,
+      fn_idx% «eq_prefix_run_rev__L27», fn_idx% «eq_prefix_run_rev__L28», fn_idx% «eq_prefix_run_rev__L29»,
+      fn_idx% «eq_prefix_run_rev__L30», fn_idx% «eq_prefix_run_rev__L31», fn_idx% «eq_prefix_run_rev__L32»]
 
 /-- `eq_prefix_run_rev__L{n}`'s core IR is its meaning, `n ≤ 32`. -/
 def eq_prefix_run_rev_Spec : Prop :=
   ∀ n ≤ 32, ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd (eqPrefixRunRevNames.getD n "") args rets ↔
+    coreProgram.Rel rd (eqPrefixRunRevNames.getD n 0) args rets ↔
       MeaningEqPrefixRunRev n rd args rets
 
 /-- **`eq_prefix_chain_rev(chain, out, src, b1, count_g)`**: `count_g = g^n` with `n < 33`
@@ -81,7 +82,7 @@ def MeaningEqPrefixChainRev (rd : Reader) : List E → List E → Prop
 /-- `eq_prefix_chain_rev`'s core IR is its meaning. -/
 def eq_prefix_chain_rev_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
-    coreProgram.Rel rd "eq_prefix_chain_rev" args rets ↔ MeaningEqPrefixChainRev rd args rets
+    coreProgram.Rel rd fn_idx% «eq_prefix_chain_rev» args rets ↔ MeaningEqPrefixChainRev rd args rets
 
 /-! ## The template -/
 
@@ -142,10 +143,10 @@ theorem holds_rvBlk {C : CallRel} {rd : Reader} {σ : Val} (h4 : σ (.n (valf% �
     simp only [rvBlk, RvOk, rvA, rvB, rvV, rvS, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
 
 /-- The function's relation, on the conditions of its blocks. -/
-theorem rv_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunRevNames.getD n "") = some f)
+theorem rv_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunRevNames.getD n 0) = some f)
     (hparams : f.params = [.n (valf% «eq_prefix_run_rev» "chain"), .n (valf% «eq_prefix_run_rev» "out"), .n (valf% «eq_prefix_run_rev» "src"), .n (valf% «eq_prefix_run_rev» "b1")]) (hbody : f.body = rvBody n) (rd : Reader)
     (args rets : List E) :
-    coreProgram.Rel rd (eqPrefixRunRevNames.getD n "") args rets ↔
+    coreProgram.Rel rd (eqPrefixRunRevNames.getD n 0) args rets ↔
       MeaningEqPrefixRunRev n rd args rets := by
   rw [rel_iff_sem hfind, hbody, hparams, rvBody]
   simp only [holdsList_append, holdsList_range_flatten n (rvBlk n) (rvBlk_noRet n),
@@ -268,7 +269,7 @@ theorem rv_iff (n : ℕ) {f : Fn} (hfind : coreProgram.find? (eqPrefixRunRevName
 
 /-- The deployed `eq_prefix_run_rev__L{n}`, `n ≤ 32`, are the template. -/
 private theorem eq_prefix_run_rev_found :
-    coreRunB (idxs% «eq_prefix_run_rev__L» 0 33) (eqPrefixRunRevNames.getD · "")
+    coreRunB (idxs% «eq_prefix_run_rev__L» 0 33) (eqPrefixRunRevNames.getD · 0)
       (shapeB [.n (valf% «eq_prefix_run_rev» "chain"), .n (valf% «eq_prefix_run_rev» "out"),
         .n (valf% «eq_prefix_run_rev» "src"), .n (valf% «eq_prefix_run_rev» "b1")]
         rvBody) = true := by
@@ -282,7 +283,7 @@ theorem eq_prefix_run_rev_holds : eq_prefix_run_rev_Spec := fun n hn ↦
 /-! ## `eq_prefix_chain_rev` -/
 
 theorem find_eq_prefix_chain_rev :
-    coreProgram.find? "eq_prefix_chain_rev" = some fn% «eq_prefix_chain_rev» :=
+    coreProgram.find? fn_idx% «eq_prefix_chain_rev» = some fn% «eq_prefix_chain_rev» :=
   coreProgram_find?_at (j := idx% «eq_prefix_chain_rev») rfl
 
 theorem eq_prefix_chain_rev_body : Fn.body fn% «eq_prefix_chain_rev» =
@@ -294,14 +295,14 @@ theorem eq_prefix_chain_rev_body : Fn.body fn% «eq_prefix_chain_rev» =
 /-- **`eq_prefix_chain_rev`'s core IR is its meaning.** -/
 theorem eq_prefix_chain_rev_holds : eq_prefix_chain_rev_Spec := by
   intro rd args rets
-  have hname : ∀ j (hj : j < eqPrefixRunRevNames.length), eqPrefixRunRevNames[j] = eqPrefixRunRevNames.getD j "" :=
+  have hname : ∀ j (hj : j < eqPrefixRunRevNames.length), eqPrefixRunRevNames[j] = eqPrefixRunRevNames.getD j 0 :=
     fun j hj => by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
   rw [rel_iff_fnSem find_eq_prefix_chain_rev]
   vc
   rw [show (4294967296 : ℕ) = 2 ^ 32 by norm_num, word_two_pow (by norm_num)]
   constructor
   · rintro ⟨chain, out, src, b1, cg, rfl, y, t1, r1, r2, t2, r3, x9, ⟨j, hx, hj, hcall⟩, rfl⟩
-    have hc : coreProgram.Rel rd (eqPrefixRunRevNames.getD j "") [chain, out, src, b1] [x9] := by
+    have hc : coreProgram.Rel rd (eqPrefixRunRevNames.getD j 0) [chain, out, src, b1] [x9] := by
       rw [← hname j hj]; exact hcall
     rw [eq_prefix_run_rev_holds j (by omega)] at hc
     exact ⟨rfl, ⟨y, t1, t2, r1, r2, r3⟩, j, hj, by rw [hx, gen_pow_eq_ofK], hc.1⟩
@@ -311,7 +312,7 @@ theorem eq_prefix_chain_rev_holds : eq_prefix_chain_rev_Spec := by
       | [x0, x1, x2, x3, x4], _ => exact ⟨x0, x1, x2, x3, x4, rfl⟩
     obtain ⟨rfl, ⟨y, t1, t2, r1, r2, r3⟩, n, hn, rfl, hep⟩ := hm
     refine ⟨chain, out, src, b1, gen ^ n, rfl, y, t1, r1, r2, t2, r3, 0, ⟨n, by rw [gen_pow_eq_ofK], hn, ?_⟩, rfl⟩
-    have hc : coreProgram.Rel rd (eqPrefixRunRevNames.getD n "") [chain, out, src, b1] [0] :=
+    have hc : coreProgram.Rel rd (eqPrefixRunRevNames.getD n 0) [chain, out, src, b1] [0] :=
       (eq_prefix_run_rev_holds n (by omega) _ _ _).mpr ⟨hep, rfl⟩
     rw [← hname n hn] at hc
     exact hc

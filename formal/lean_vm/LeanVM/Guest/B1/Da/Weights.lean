@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.B1.Main.Facts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_weights»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `da_weights`, sound
@@ -34,12 +35,12 @@ variable {rd : Reader}
 /-- Column `h`'s expansion, as `da_weights` runs it. -/
 def WeightCol (rd : Reader) (tl cf zs off wt : E) (h : ℕ) : Prop :=
   ∃ t lv : E, LoadHolds rd (tl * gen ^ h) 0 t ∧
-    coreProgram.Rel rd "da_expand__L6_L7" [t, cf, zs, off * (gen ^ h) ^ 7] [lv] ∧
+    coreProgram.Rel rd fn_idx% «da_expand__L6_L7» [t, cf, zs, off * (gen ^ h) ^ 7] [lv] ∧
     LoadHolds rd (wt * gen ^ h) 0 lv
 
 /-- **`da_weights`' run** expands every column. -/
 theorem ws_sound {tl cf zs off wt : E}
-    (h : coreProgram.Rel rd name% «da_weights» [tl, cf, zs, off] [wt]) :
+    (h : coreProgram.Rel rd fn_idx% «da_weights» [tl, cf, zs, off] [wt]) :
     ∀ k < 128, WeightCol rd tl cf zs off wt k := by
   have hok := ws_ok
   unfold wsOk at hok

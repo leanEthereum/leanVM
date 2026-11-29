@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.Gen.Own.«verify_tables»
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.CoreMode
 
@@ -22,7 +23,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 the cell `c` words past the cursor, the value `cursor@5`, `c < 153`, one of its stream's, parameter `stream`'s
 `[0, 8192)` (`EndExec.vtStC_inst`). -/
 def vtStC (fn : Fn) : CRes → Bool
-  | .sub c q => fn.name == name% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < 153) &&
+  | .sub c q => fn.id == fn_idx% «verify_tables» && decide (c.bases = [(val% «verify_tables» "cursor@5", 1)]) && decide (c.off < 153) &&
       decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
@@ -40,7 +41,7 @@ a cell `[B]·[v]` at a rank's group value `v` is one of `[B]·g^e` over the side
 is one of the side's), and a cell `[B]·g^e` at a group of the side is one of `[B]·[v]` over its ranks' values (the
 ranks name every group of the side) (`EndExec.vtPerm_inst`). -/
 def vtPerm (fn : Fn) : CRes → Bool
-  | .subP c cs => fn.name == name% «verify_tables» && vtSides.any fun p ↦ match c.bases with
+  | .subP c cs => fn.id == fn_idx% «verify_tables» && vtSides.any fun p ↦ match c.bases with
       | [(B, 1), (v, 1)] => Nat.beq c.off 0 && p.1.contains v &&
           (List.range' p.2.1 (p.2.2 - p.2.1)).all fun e ↦ cs.contains ⟨[(B, 1)], e⟩
       | [(B, 1)] => Nat.ble p.2.1 c.off && Nat.blt c.off p.2.2 && p.1.all fun v ↦ cs.contains ⟨[(B, 1), (v, 1)], 0⟩
@@ -54,7 +55,7 @@ def vtGw : List (CCell × ℕ) := (List.range 7).map fun j ↦ (⟨[(val% «veri
 
 /-- **`verify_tables`' exponent family**, its ghost slots its `dims_g` words, at its words' forms (`vtForms`). -/
 def vtExp (fn : Fn) (gw : List (CCell × ℕ)) (r : CRes) : Bool :=
-  fn.name == name% «verify_tables» && decide (gw = vtGw) && vtExpR (vtFormAt vtForms) [] r
+  fn.id == fn_idx% «verify_tables» && decide (gw = vtGw) && vtExpR (vtFormAt vtForms) [] r
 
 end
 
@@ -67,10 +68,10 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- **Its families**: its reads past its table sumcheck (`vtStC`), its buffers through its hinted order (`vtPerm`). -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) := [(name% «verify_tables», vtStC), (name% «verify_tables», vtPerm)]
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) := [(fn_idx% «verify_tables», vtStC), (fn_idx% «verify_tables», vtPerm)]
 
 /-- **Its exponent family**, its ghost slots its own `dims_g` words (`vtExp`). -/
-noncomputable def gwFams : List (String × (Fn → List (CCell × ℕ) → CRes → Bool)) := [(name% «verify_tables», vtExp)]
+noncomputable def gwFams : List (FnId × (Fn → List (CCell × ℕ) → CRes → Bool)) := [(fn_idx% «verify_tables», vtExp)]
 
 end
 

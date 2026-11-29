@@ -3,6 +3,7 @@ opening_queries' specializations and loops (certificate index j = core index + 1
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/'
 sp = gen.oq_specs()
 parts = [[d for d in sp if gen.chunk_of(d['name'], 4) == k] for k in range(4)]  # as `genoq`'s QueriesBody
@@ -72,6 +73,6 @@ theorem walk_%d : CutsKnown %d :=
        gen.key_of(d['name']), jl))
     for out in (ok, wk):
         out.append('end\nend LeanVM.Guest.End\n')
-    open(D + 'WalkOqOk%d.lean' % k, 'w').write('\n'.join(ok))
-    open(D + 'WalkOq%d.lean' % k, 'w').write('\n'.join(wk))
+    genfiles.write(D + 'WalkOqOk%d.lean' % k, '\n'.join(ok))
+    genfiles.write(D + 'WalkOq%d.lean' % k, '\n'.join(wk))
 print(' '.join(sorted(names, key=lambda n: int(n[5:]))))

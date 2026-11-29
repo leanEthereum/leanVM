@@ -31,7 +31,7 @@ facts from are those on every path through it: each enclosing block's spine (`sp
   `a0` to `g^e`, `si` its inverse (`e ≤ 1`), and `b` to `c + a1` with `c` set to `g^e` too (or a value
   loaded where `a1` is, through an equal product, `spEq`), or to the sum of two distinct constants.
 
-Callee names are compared by their codes (`calFind`, `nameEq`). `frChkT`, over a table of the callees' facts, reads each
+Callees are found by index (`calFind`). `frChkT`, over a table of the callees' facts, reads each
 frame hint's call site once (`frSites`) instead of at every call statement; over `calTbl` it is `frChk`
 (`frChk_of_tbl`), and the generated checks decide it over the rows computed once for the whole program
 (`Bridge/CalRows.lean`).
@@ -54,19 +54,19 @@ def stRets : Stmt → List V
   | .call _ _ rets | .dispatch _ _ _ rets => rets
   | _ => []
 
-/-- The listed callees' names, frame sizes, loop flags, loop ends (`Res.endOfFn`) and tails
+/-- The listed callees' indices, frame sizes, loop flags, loop ends (`Res.endOfFn`) and tails
 (`B2C.tailN`). -/
-noncomputable def calTbl (cs : List ℕ) : List (String × ℕ × Bool × Option (Option ℕ) × ℕ) :=
-  cs.map fun c ↦ ((coreOf c).name, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
+noncomputable def calTbl (cs : List ℕ) : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ) :=
+  cs.map fun c ↦ ((coreOf c).id, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
 
 /-- Compiled function `c`'s facts as a listed callee: `calTbl`'s entry. -/
-noncomputable def calRow (c : ℕ) : String × ℕ × Bool × Option (Option ℕ) × ℕ :=
-  ((coreOf c).name, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
+noncomputable def calRow (c : ℕ) : FnId × ℕ × Bool × Option (Option ℕ) × ℕ :=
+  ((coreOf c).id, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
 
-/-- The facts of the callee named `f`, names compared by their codes (`nameEq`). -/
-def calFind (tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ)) (f : String) :
+/-- The facts of the callee `f`. -/
+def calFind (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) (f : FnId) :
     Option (ℕ × Bool × Option (Option ℕ) × ℕ) :=
-  (tbl.find? fun x ↦ nameEq x.1 f).map (·.2)
+  (tbl.find? fun x ↦ Nat.beq x.1 f).map (·.2)
 
 /-- The values the calls on a block's spine return. -/
 noncomputable def spineNamed : List Stmt → List V
@@ -169,7 +169,7 @@ def guardOk (sp : List Atom) (b a1 : V) (e : ℕ) : Bool :=
     | _ => false
 
 /-- Arm `j` and those after it: each callee no loop helper, of the size its arm lists. -/
-def armsFit (tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ)) (sizes : List ℕ) : List String → ℕ → Bool
+def armsFit (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) (sizes : List ℕ) : List FnId → ℕ → Bool
   | [], _ => true
   | f :: fs, j => (match calFind tbl f with
       | some (m, lp, _) => sizes[j]? == some m && !lp
@@ -177,7 +177,7 @@ def armsFit (tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ)) (
 
 /-- **A frame hint fits a call statement at its site.** -/
 noncomputable def frFits (X : AlignCtx) (n : ℕ) (ps : List V) (sp : List Atom) (nm : List V)
-    (tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ)) : Prover.Exec.Hint → Stmt → Bool
+    (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) : Prover.Exec.Hint → Stmt → Bool
   | .alloc _ m, .call f args _ => match calFind tbl f with
     | some (k, lp, en, t) => (k == m && !lp) || (lp && match en, args with
       | some (some K), a0 :: _ => (spConst sp a0 0 && Nat.blt 0 K && K * k + t == m) ||
@@ -210,7 +210,7 @@ noncomputable def frSites (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Pr
   (frames X d).filterMap fun q ↦ (allocPtr q.2).bind fun p ↦ (getF X.sites p).map fun s ↦ (s, q.2)
 
 /-- `frChk` with the frame hints' call sites read once, over the callees' facts `tbl`. -/
-noncomputable def frChkT (X : AlignCtx) (n : ℕ) (cs : List ℕ) (tbl : List (String × ℕ × Bool × Option (Option ℕ) × ℕ))
+noncomputable def frChkT (X : AlignCtx) (n : ℕ) (cs : List ℕ) (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ))
     (ps : List V) (body : List Stmt) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   (frames X d).isEmpty || (cs.all (fun c ↦ Nat.ble 1 c && Nat.blt c nFns) &&
     Exec.listSeq (frSites X d) fun fr ↦ Exec.listSeq tbl fun tbl ↦

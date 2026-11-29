@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.Fingerprint
-import LeanVM.Protocol.Spine.Errors
+import LeanVM.Protocol.Spine.Slots
 public import LeanVM.Protocol.Stack
 public import LeanVM.Protocol.ToArkLib.GrandProduct
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
@@ -166,6 +166,15 @@ def countSources : List (Source I) :=
 /-- The blocks of the three sides: push, pull, count. -/
 def sources (k : Fin 3) : List (Source I) :=
   ![sideSources I .push, sideSources I .pull, countSources I] k
+
+/-! Each side's blocks, to rewrite by: a `change` to them leaves the kernel to compare the sums over
+the two lists argument first, unfolding the instance under both. -/
+
+theorem sources_zero : sources I 0 = sideSources I .push := rfl
+
+theorem sources_one : sources I 1 = sideSources I .pull := rfl
+
+theorem sources_two : sources I 2 = countSources I := rfl
 
 /-- The number of leaves of a side, before padding. -/
 def leafCount (k : Fin 3) : ℕ := ((sources I k).map fun src ↦ 2 ^ src.κ).sum

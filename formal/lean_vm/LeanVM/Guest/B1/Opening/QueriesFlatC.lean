@@ -101,7 +101,7 @@ theorem BlockOkC.mono {ss ts : List Stmt} (h : BlockOkC C rd σ ts) (hs : ∀ s 
 theorem BlockOkC.atom {ss : List Stmt} (h : BlockOkC C rd σ ss) {a : Atom} (ha : Stmt.atom a ∈ ss) :
     a.Holds rd σ := h _ ha
 
-theorem BlockOkC.call {ss : List Stmt} (h : BlockOkC C rd σ ss) {f : String} {args rets : List V}
+theorem BlockOkC.call {ss : List Stmt} (h : BlockOkC C rd σ ss) {f : FnId} {args rets : List V}
     (ha : Stmt.call f args rets ∈ ss) : C f (args.map σ) (rets.map σ) := h _ ha
 
 theorem blockOkC_append {ss ts : List Stmt} :

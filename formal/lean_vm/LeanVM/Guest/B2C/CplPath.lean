@@ -47,7 +47,7 @@ theorem pre_noRetC {o : Out} {es : List Ev} (h : (∃ es', o = .fall es') ∨ o 
   · exact Or.inl ⟨_, rfl⟩
   · exact Or.inr rfl
 
-theorem pick_noRetC {x : V} {a r : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_noRetC {x : V} {a r : List V} : ∀ (gs : List FnId) (j : ℕ),
     (∃ es, pick σ x a r j gs = .fall es) ∨ pick σ x a r j gs = .stuck
   | [], _ => Or.inr rfl
   | g :: gs, j => by
@@ -169,7 +169,7 @@ theorem tailArgs_of_lastOkC {fn : Core.Fn} (h : lastOkC fn.body = true) : tailAr
 /-! ## A loop helper's last call -/
 
 theorem loop_split {fn : Core.Fn} (h : fn.loop = true) :
-    ∃ A c args, fn.body = A ⧺ [.callIf c fn.name args, .ret []] := by
+    ∃ A c args, fn.body = A ⧺ [.callIf c fn.id args, .ret []] := by
   unfold Core.Fn.loop at h
   split at h
   · rename_i c g args rest hr
@@ -179,7 +179,7 @@ theorem loop_split {fn : Core.Fn} (h : fn.loop = true) :
   · cases h
 
 /-- A conditional call's event, `.skip` or `.call` as its condition says. -/
-theorem callIf_ev {σ : Val} (c : V) (f : String) (args : List V) :
+theorem callIf_ev {σ : Val} (c : V) (f : FnId) (args : List V) :
     Ev.call? (if σ c = 0 then Ev.skip f args else Ev.call f args []) =
       some ⟨f, args, [], !(decide (σ c = 0))⟩ := by
   split_ifs with h <;> simp [Ev.call?, h]
@@ -187,17 +187,17 @@ theorem callIf_ev {σ : Val} (c : V) (f : String) (args : List V) :
 /-- On a path through a loop helper returning only at its end, its last call is its closing one. -/
 theorem lastCall_of {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (hl : fn.loop = true) (hok : lastOkC fn.body = true) :
-    ∀ c, (calls es).getLast? = some c → c.f = fn.name := by
+    ∀ c, (calls es).getLast? = some c → c.f = fn.id := by
   obtain ⟨A, c, args, hb⟩ := loop_split hl
   obtain ⟨A', vs', hb', hA'⟩ := lastOkC_split hok
-  rw [hb, show A ++ [Stmt.callIf c fn.name args, .ret []] =
-    (A ⧺ [.callIf c fn.name args]) ⧺ [.ret []] by simp] at hb'
+  rw [hb, show A ++ [Stmt.callIf c fn.id args, .ret []] =
+    (A ⧺ [.callIf c fn.id args]) ⧺ [.ret []] by simp] at hb'
   obtain ⟨rfl, -⟩ := List.append_inj' hb' rfl
   rw [noRetList_append] at hA'
   rw [hb, walk_appendC] at hw
   rcases walk_noRetC A ((Bool.and_eq_true _ _).mp hA').1 with ⟨eA, h1⟩ | h1
-  · have hw2 : walk σ [Stmt.callIf c fn.name args, .ret []] =
-        .ret [Ev.inK c, if σ c = 0 then Ev.skip fn.name args else Ev.call fn.name args []] [] := rfl
+  · have hw2 : walk σ [Stmt.callIf c fn.id args, .ret []] =
+        .ret [Ev.inK c, if σ c = 0 then Ev.skip fn.id args else Ev.call fn.id args []] [] := rfl
     rw [h1, hw2] at hw
     simp only [Out.seq, Out.pre, Out.ret.injEq] at hw
     obtain ⟨rfl, -⟩ := hw

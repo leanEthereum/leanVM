@@ -79,12 +79,13 @@ rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 name = "LeanVM"
 globs = ["LeanVM.*"]
 
-# `nat_hex%` (`LeanVM/Guest/Packed/NatLit.lean`), compiled to a native library that every module
-# importing it loads, so that the interpreter does not read the certificates' literals. After
-# `LeanVM`, whose glob also matches it: Lake resolves a module to the last library that has it.
+# `nat_hex%` and `data%` (`LeanVM/Guest/Packed/NatLit.lean`, `LeanVM/Guest/DataLit.lean`), compiled
+# to native libraries that every module importing them loads, so that the interpreter does not read
+# the certificates' literals. After `LeanVM`, whose glob also matches them: Lake resolves a module to
+# the last library that has it.
 [[lean_lib]]
-name = "NatLit"
-roots = ["LeanVM.Guest.Packed.NatLit"]
+name = "Literals"
+roots = ["LeanVM.Guest.Packed.NatLit", "LeanVM.Guest.DataLit"]
 precompileModules = true
 
 [[lean_lib]]

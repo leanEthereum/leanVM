@@ -1,0 +1,10 @@
+# lean_vm's Rust helpers, each built against this repository's crates (`../../..`): one workspace, so that the
+# crates they share build once, into one target directory (`target/`), at the versions of one lock (`Cargo.lock`,
+# leanVM's). Not a member of leanVM's workspace; leanVM's crates still inherit that one's settings.
+[workspace]
+resolver = "3"
+members = ["export-rust", "guest-export", "rust-verifier-cli", "wire-diff"]
+
+# No LTO, which would compile each binary's whole dependency graph again at its link: the runs do not need it.
+[profile.release]
+codegen-units = 1

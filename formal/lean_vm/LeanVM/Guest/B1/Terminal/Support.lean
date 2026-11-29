@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Terminal.Body
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The head's values
@@ -155,7 +156,7 @@ theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tab
     {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
     {σ : Val} {c κ o L : ℕ} {x : List E} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel Lm.read) Lm.read σ (selBlockT c) True kret)
-    (hstc : coreProgram.Rel Lm.read "selector_tables" [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
+    (hstc : coreProgram.Rel Lm.read fn_idx% «selector_tables» [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
     (hgt : Tables.GTabsAt Lm.read (σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34))
     (hkap : σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c = gen ^ κ)
     (hoff : LoadHolds Lm.read (σ (.n (val% «check_opening_terminal» "col_offsets"))) c (gen ^ o)) (hdvd : 2 ^ κ ∣ o)

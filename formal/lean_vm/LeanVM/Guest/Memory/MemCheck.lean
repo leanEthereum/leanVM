@@ -12,7 +12,8 @@ public import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Tree
 public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.CoreNames
+public import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # One check for the memory layer
@@ -59,7 +60,7 @@ theorem atomAll_eq (p : V → Bool) (a : Atom) : atomAll p a = (atomUses a).all 
 
 section Walk
 
-variable (p : V → Bool) (tk : String → ℕ → Bool) (nm : String → Bool)
+variable (p : V → Bool) (tk : FnId → ℕ → Bool) (nm : FnId → Bool)
 
 /-- A statement's check (`memB`). -/
 noncomputable def memS (s : Stmt) : Bool :=
@@ -110,11 +111,11 @@ theorem memB_append : ∀ (l l' : List Stmt), memB p tk nm (l ++ l') = (memB p t
 
 /-- What a block's check gives: its uses pass `p`, its callees `nm`, and it is well formed in any
 program whose arities `tk` underestimates. -/
-def MemSpec (us : List V) (cs : List String) (wf : Core.Program → Bool) : Prop :=
+def MemSpec (us : List V) (cs : List FnId) (wf : Core.Program → Bool) : Prop :=
   (∀ v ∈ us, p v = true) ∧ (∀ g ∈ cs, nm g = true) ∧
     ∀ P : Core.Program, (∀ f n, tk f n = true → P.Takes f n = true) → wf P = true
 
-theorem memSpec_cons {us us' : List V} {cs cs' : List String} {wf wf' : Core.Program → Bool}
+theorem memSpec_cons {us us' : List V} {cs cs' : List FnId} {wf wf' : Core.Program → Bool}
     (h : MemSpec p tk nm us cs wf) (h' : MemSpec p tk nm us' cs' wf') :
     MemSpec p tk nm (us ++ us') (cs ++ cs') fun P => wf P && wf' P :=
   ⟨fun v hv => (List.mem_append.mp hv).elim (h.1 v) (h'.1 v),
@@ -270,23 +271,42 @@ theorem testBit_natMask {x : ℕ} : ∀ {l : List ℕ}, x ∈ l → (natMask l).
       · exact Or.inr (by simp [Nat.testBit_shiftLeft])
       · exact Or.inl (testBit_natMask h)
 
+/-- Pairwise distinctness through the bit set `seen`: each entry's bit is clear, then set. -/
+def nodupBits : List ℕ → ℕ → Bool
+  | [], _ => true
+  | x :: xs, seen => !seen.testBit x && nodupBits xs (seen ||| 2 ^ x)
+
+theorem nodup_of_nodupBits : ∀ {l : List ℕ} {seen : ℕ}, nodupBits l seen = true →
+    l.Nodup ∧ ∀ x ∈ l, seen.testBit x = false
+  | [], _, _ => ⟨List.nodup_nil, by simp⟩
+  | x :: xs, seen, h => by
+    simp only [nodupBits, Bool.and_eq_true, Bool.not_eq_true'] at h
+    obtain ⟨hn, hb⟩ := nodup_of_nodupBits h.2
+    refine ⟨List.nodup_cons.mpr ⟨fun hm ↦ ?_, hn⟩, fun y hy ↦ ?_⟩
+    · simpa [Nat.testBit_or, Nat.testBit_two_pow_self] using hb x hm
+    · rcases List.mem_cons.mp hy with rfl | hy
+      · exact h.1
+      · have := hb y hy
+        simp only [Nat.testBit_or, Bool.or_eq_false_iff] at this
+        exact this.1
+
 /-- A value outside the mask `m`. -/
 def avoid (m : ℕ) (v : V) : Bool := !m.testBit v.idx
 
 /-- A callee other than `main`. -/
-def notMain (g : String) : Bool := decide (g ≠ "main")
+def notMain (g : FnId) : Bool := decide (g ≠ fn_idx% «main»)
 
 /-! ## A function's check -/
 
 /-- Function `j`'s `callIf` to `f` with `n` arguments: `f` is its callee of an index `tt` gives
 arity `n`. -/
-def takesJ (tt : NTree ℕ) (j : ℕ) (f : String) (n : ℕ) : Bool :=
+noncomputable def takesJ (tt : NTree ℕ) (j : ℕ) (f : FnId) (n : ℕ) : Bool :=
   match calleeIdx j f with
   | some k => decide (tt.find k = some n)
   | none => false
 
 /-- Function `j` takes the arity `tt` gives it, its parameters distinct. -/
-def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
+noncomputable def takesOk (tt : NTree ℕ) (j : ℕ) (fn : Fn) : Bool :=
   match tt.find j with
   | some n => Nat.beq fn.params.length n && nodupBits (fn.params.map V.idx) 0
   | none => true
@@ -347,7 +367,7 @@ theorem memAll_fresh : coreProgram.Fresh := by
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hfn
   exact fresh_of_memF (memAll_get hall hj)
 
-theorem takesJ_sound {j : ℕ} {f : String} {n : ℕ} (h : takesJ tt j f n = true) :
+theorem takesJ_sound {j : ℕ} {f : FnId} {n : ℕ} (h : takesJ tt j f n = true) :
     coreProgram.Takes f n = true := by
   unfold takesJ at h
   rcases hk : calleeIdx j f with _ | k
@@ -376,7 +396,7 @@ theorem memAll_wf : coreProgram.Wf := by
 
 /-- **No function calls `main`.** -/
 theorem memAll_callees {j : ℕ} (hj : j < coreProgram.length) :
-    ∀ g ∈ Stmt.blockCallees coreProgram[j].body, g ≠ "main" := by
+    ∀ g ∈ Stmt.blockCallees coreProgram[j].body, g ≠ fn_idx% «main» := by
   have hm := memAll_get hall hj
   simp only [memF, memBody, Bool.and_eq_true] at hm
   intro g hg

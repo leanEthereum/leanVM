@@ -12,9 +12,7 @@ public import LeanVM.Guest.B1.Whir.Residuals
 /-!
 # The residuals, honestly
 
-`rcC`: a level's chains' buffer, the two chains `h ← (h + P(p))·μ`, `hh ← (hh + H(p))·μ` over the
-first `8j` positions at entries `2j`, `2j + 1`. `resB_complete`: the level's sums stored into
-`inner_chain`.
+`resB_complete`: a level's sums stored into `inner_chain`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -25,28 +23,6 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 @[expose] public section
 
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
-
-/-- The chains after the first `8j` of a level's positions. -/
-def rcAt (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) (j : ℕ) : E × E :=
-  resFold (resP lv D) (resH lv hsv) mu (0, 0) ((List.range (resBatch * j)).map Pos)
-
-/-- **A level's chains' buffer**: entries `2j`, `2j + 1` the chains after `8j` positions. -/
-def rcC (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) : List E :=
-  (List.range (2 * (lv.queries / resBatch + 1))).map fun e ↦
-    if e % 2 = 0 then (rcAt lv D hsv Pos mu (e / 2)).1 else (rcAt lv D hsv Pos mu (e / 2)).2
-
-theorem rcC_length (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) :
-    (rcC lv D hsv Pos mu).length = 2 * (lv.queries / resBatch + 1) := by simp [rcC]
-
-theorem rcC_get (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) {j : ℕ}
-    (hj : j ≤ lv.queries / resBatch) :
-    (rcC lv D hsv Pos mu).getD (2 * j) 0 = (rcAt lv D hsv Pos mu j).1 ∧
-      (rcC lv D hsv Pos mu).getD (2 * j + 1) 0 = (rcAt lv D hsv Pos mu j).2 := by
-  constructor
-  · rw [List.getD_eq_getElem _ _ (by rw [rcC_length]; omega)]
-    simp [rcC, show 2 * j / 2 = j by omega]
-  · rw [List.getD_eq_getElem _ _ (by rw [rcC_length]; omega)]
-    simp [rcC, show (2 * j + 1) / 2 = j by omega, show (2 * j + 1) % 2 = 1 by omega]
 
 /-- A level's residual's static facts. -/
 structure ResStatic (lv : OsLv) (hsv : List E) : Prop where

@@ -162,7 +162,7 @@ theorem gl_headStore {p : ℕ} (hp4 : p < 4) (h : Stmt.HoldsList C rd σ (glHead
     exact ⟨capAt_glCap (off := 0) (fun k hk => by simpa using hc k hk), l1, l2⟩
 
 /-- **The loop's call**, on `qrow = pt·g^(2p)` and `nqrow = qrow·g^42`. -/
-theorem gl_loopCall {p : ℕ} (hp : p < 4) {nm : String}
+theorem gl_loopCall {p : ℕ} (hp : p < 4) {nm : FnId}
     (h : Stmt.HoldsList C rd σ (glLoopCall p nm) True kret) :
     1 + σ (.n (valf% «gkr_layer» "x_m")) ≠ 0 → C nm [1, σ (.n (valf% «gkr_layer» "x_m")), σ (.n (valf% «gkr_layer» "head")), σ (.n (valf% «gkr_layer» "point_row")) * gen ^ (2 * p),
       σ (.n (valf% «gkr_layer» "point_row")) * gen ^ (2 * p) * gen ^ 42, σ (.n (valf% «gkr_layer» "tabs"))] [] := by

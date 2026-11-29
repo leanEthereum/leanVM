@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 public import LeanVM.Guest.B1.Exact.Terminal
 public import LeanVM.Guest.B1.Exact.VerifyTables
 public import LeanVM.Guest.B1.Place.ArmExactAll
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, popping its hints, every node exact
@@ -43,7 +44,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 every node on the memory.** -/
 def open_stacked_completeAtBPE_Spec : Prop :=
   ∀ (μ r : ℕ), Whir.minOpenLog ≤ μ → μ ≤ 30 → 1 ≤ r → r ≤ 4 →
-    ∀ (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (Bnd : String → ℕ),
+    ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (Bnd : FnId → ℕ),
       Lift.RunsFit fs cert → RunsConsec cert → 11 ≤ κ → OsLeafBounds fs Bnd →
       (∀ f, fs f < 2 ^ 32) → (∀ f, fs (tailKey f) ≤ fs f) →
       ∀ (S : KeccakState) (root : Digest) (target cur tabs : E) (xs : List E)
@@ -91,7 +92,7 @@ theorem open_stacked_completeAtBPE : open_stacked_completeAtBPE_Spec := by
     rw [e]
     simp only [Arm.armTs, Arm.armRest, List.length_append, List.length_map, Arm.lvTs_length, le_refl]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **`verify_sub_completeBTPE`'s `hos`**, from `open_stacked_completeAtBPE_Spec`. -/
 theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {seed : Digest} {c : Child}
@@ -119,14 +120,14 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {s
 
 /-- **What `verify_sub`'s exactness still needs**: `verify_keccak` within `Bvk` and `open_stacked` by trees exact on
 the memory, `verify_tables`' own computed hints exact at its honest valuation. -/
-structure VsKidsExact (fs : String → ℕ) (cert : String → V → ℕ) (κ : ℕ) (W : VsWordsOs fs) (Bvk : ℕ) : Prop where
+structure VsKidsExact (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (W : VsWordsOs fs) (Bvk : ℕ) : Prop where
   vk : VkCompleteAtBKE fs cert κ Bvk
   vt : VtOwnExact
   os : open_stacked_completeAtBPE_Spec
 
 /-- **`VsKidsExact` from `verify_keccak`'s alone**: `verify_tables`' own hints by `vtOwnExact`, `open_stacked` by
 `open_stacked_completeAtBPE`. -/
-theorem vs_kids_exact_of_vk {fs : String → ℕ} {cert : String → V → ℕ} {κ : ℕ} {W : VsWordsOs fs} {Bvk : ℕ}
+theorem vs_kids_exact_of_vk {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {W : VsWordsOs fs} {Bvk : ℕ}
     (hvk : VkCompleteAtBKE fs cert κ Bvk) : VsKidsExact fs cert κ W Bvk :=
   ⟨hvk, vtOwnExact, open_stacked_completeAtBPE⟩
 
@@ -141,7 +142,7 @@ theorem verify_sub_completeBTPE {bytecode : List K} (hbl : bytecode.length = 2 ^
     (hos : ∀ bs pv, CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
       ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
       (fun rd t => vsPos bytecode seed c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs)) :
-    CompleteAtDTBR fs cert κ "verify_sub" Lin (vsArgs seed c sqE outE) (Returns [])
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
       (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode seed c)) ∧
         t.Every (ExactAt coreProgram rd))
@@ -181,7 +182,7 @@ theorem verify_sub_completeBTSE {bytecode : List K} (hbl : bytecode.length = 2 ^
       c.freshClaim c.proof = true) (sqE outE : ℕ) (Lin : Main.Layout)
     (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) :
-    CompleteAtDTBR fs cert κ "verify_sub" Lin (vsArgs seed c sqE outE) (Returns [])
+    CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
       (fun rd t ↦ (vsTsAny fs W Bvk S.μs S.rate t ∧
         SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode seed c)) ∧
         t.Every (ExactAt coreProgram rd))

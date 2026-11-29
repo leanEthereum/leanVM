@@ -23,7 +23,7 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-variable (S : List String)
+variable (S : List FnId)
 
 theorem pureList_eq_all : ∀ ss : List Stmt, Stmt.pureList S ss = ss.all (Stmt.pure S)
   | [] => rfl
@@ -66,7 +66,7 @@ theorem osResSteps_pure (pp bd ro hp ho vo ncols nhs hbits mu : ℕ) :
     simp [osResSteps, osResStep, Stmt.pure, atomUnplaced, osResQuery_pure,
       osResSteps_pure pp bd ro hp ho vo ncols nhs hbits mu js]
 
-theorem osLoopTail_pure (name : String) (n k : ℕ) : (osLoopTail name n k).all (Stmt.pure [name]) = true := by
+theorem osLoopTail_pure (name : FnId) (n k : ℕ) : (osLoopTail name n k).all (Stmt.pure [name]) = true := by
   simp [osLoopTail, Stmt.pure, atomUnplaced]
 
 theorem osPowSteps_pure (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ),
@@ -82,17 +82,17 @@ theorem osPowSteps_pure (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ),
     simp [Stmt.pure, atomUnplaced]
 
 /-- **The batches' loop is pure in itself.** -/
-theorem lrLoop1_pure (cols nhs hbits : ℕ) (name : String) :
+theorem lrLoop1_pure (cols nhs hbits : ℕ) (name : FnId) :
     Stmt.pureList [name] (lrLoop1Body cols nhs hbits name) = true := by
   rw [pureList_eq_all]
-  simp only [lrLoop1Body, osBatchPow, List.all_append, osPowSteps_pure, Bool.true_and]
+  simp only [lrLoop1Body, resLoop1Body, osBatchPow, List.all_append, osPowSteps_pure, Bool.true_and]
   simp [Stmt.pure, atomUnplaced, osResSteps_pure, osLoopTail_pure]
 
 /-- **The rest's loop is pure in itself.** -/
-theorem lrLoop2_pure (cols nhs hbits : ℕ) (name : String) :
+theorem lrLoop2_pure (cols nhs hbits : ℕ) (name : FnId) :
     Stmt.pureList [name] (lrLoop2Body cols nhs hbits name) = true := by
   rw [pureList_eq_all]
-  simp [lrLoop2Body, Stmt.pure, atomUnplaced, osResQuery_pure, osLoopTail_pure]
+  simp [lrLoop2Body, resLoop2Body, Stmt.pure, atomUnplaced, osResQuery_pure, osLoopTail_pure]
 
 end
 end LeanVM.Guest.B1.Whir

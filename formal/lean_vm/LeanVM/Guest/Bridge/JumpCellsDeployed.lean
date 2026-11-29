@@ -11,6 +11,7 @@ public import LeanVM.Guest.Bridge.JumpCells.All
 public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.Bridge.TrackHonest
 public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The jump cells on the deployed guest
@@ -29,7 +30,7 @@ public section
 variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage κ} {M : ℕ → E}
 
 /-- **The jump cells of the deployed guest**, the chained `match`es' arms given. -/
-theorem jumpCells_deployed (hT : T.name = "main")
+theorem jumpCells_deployed (hT : T.name = fn_idx% «main»)
     (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
     (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L)
     (hCh : ChainArm rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}

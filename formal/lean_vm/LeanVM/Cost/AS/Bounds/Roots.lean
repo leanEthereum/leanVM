@@ -3,11 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.AS.Lite
 import all LeanVM.Protocol.Extraction.AS.Lite
 import all LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-import all LeanVM.Protocol.EndToEnd.Sound.SkelWhir
-import all LeanVM.Protocol.EndToEnd.Sound.SkelFront
-import all LeanVM.Protocol.EndToEnd.Sound.SkelBus
-import all LeanVM.Protocol.EndToEnd.Sound.SkelLeaves
-import all LeanVM.Protocol.EndToEnd.Sound.Avail
+import all LeanVM.Protocol.EndToEnd.Sound.SkelDecode
+import all LeanVM.Protocol.EndToEnd.Sound.AgreementExtractor
 import all Statement.LeanVmVerifier
 import all Statement.Verifier.Transcript
 import all Statement.Verifier.Multilinear

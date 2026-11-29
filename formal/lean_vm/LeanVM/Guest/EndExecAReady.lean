@@ -56,7 +56,7 @@ open LeanVM.Prover.Exec
 /-- **The `i`-th hint `h` at a state `s` of the tree track** on the reference run, top frame `e`, its
 frames chained, no call before its buffers, run from the state `sx` the hints before it reach, whose written cells hold
 the reference's words. -/
-structure HintAt (A : String → FnAl) (r : Ref) (C : Ctx) (e : Ent) (s sx : St) (i : ℕ) (h : Hint) : Prop where
+structure HintAt (A : FnId → FnAl) (r : Ref) (C : Ctx) (e : Ent) (s sx : St) (i : ℕ) (h : Hint) : Prop where
   ok : r.Ok
   ctx : Ctx.of guestProgram r.adv = .ok C
   track : ∃ done st, RefTrack A r s.pc s.fp (done, e :: st) ∧ ChainA A (memOf r.img) (e :: st)
@@ -68,7 +68,7 @@ structure HintAt (A : String → FnAl) (r : Ref) (C : Ctx) (e : Ent) (s sx : St)
   agree : ∀ c v, sx.mem.get c = some v → refMem r.img c = v
 
 /-- The buffer index of the `i`-th hint at offset `off` of frame `e`: the buffer hints before it. -/
-noncomputable def bufIdx (A : String → FnAl) (e : Ent) (off i : ℕ) : ℕ :=
+noncomputable def bufIdx (A : FnId → FnAl) (e : Ent) (off i : ℕ) : ℕ :=
   nbAt (A e.I.t.name).X (A e.I.t.name).d off + ((hintsAtOff (A e.I.t.name) off).take i).countP (isBuf (A e.I.t.name).X)
 
 /-- **Every dynamic `HeapBuf`'s size is a power of `g`**, at each entered instance of every reference
@@ -80,7 +80,7 @@ def DynPow : Prop :=
 
 /-- **A callee frame's hint reserves the next callee's block**, and has what it needs where the tree
 puts the bump pointer, the cells it reads written. -/
-def FrameReady (A : String → FnAl) : Prop :=
+def FrameReady (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true →
     rsz (refMem r.img) sx h =
         (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 ∧
@@ -98,13 +98,13 @@ def SizeOk (M : ℕ → E) (fp : ℕ) : Hint → ℕ → Prop
   | _, _ => False
 
 /-- **A callee frame's hint reserves the next callee's block**, its sizes read off the reference. -/
-def FrameSize (A : String → FnAl) : Prop :=
+def FrameSize (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true →
     SizeOk (refMem r.img) sx.fp h ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0)
 
 /-- **A callee frame's pointer cell holds the next callee's frame**: the instance's cursor past its
 buffers and its callees so far. -/
-def FramePtr (A : String → FnAl) : Prop :=
+def FramePtr (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h p, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true → allocPtr h = some p →
     e.I.fp + p < maxCells ∧
       refMem r.img (e.I.fp + p) = ofK (addressOfIndex (e.I.curAt B2C.fs coreProgram.loop e.I.t.bufs.length e.nc))
@@ -117,7 +117,7 @@ public section
 
 mutual
 /-- **Every instance of a tree whose buffers are its paths' has its path's buffers.** -/
-theorem insts_bufsOk {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E} {P : Core.Program} :
+theorem insts_bufsOk {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E} {P : Core.Program} :
     ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E), t.BufsOk P → ∀ I ∈ t.insts fs lp H p hdr, I.t.BufsOk P
   | .node f σ bufs kids, p, hdr, hb, I, hI => by
       rw [insts_node, List.mem_cons] at hI
@@ -131,7 +131,7 @@ theorem insts_bufsOk {fs : String → ℕ} {lp : String → Bool} {H : Inst → 
       simp [Tree.BufsOk]
 
 /-- `insts_bufsOk` for the callees. -/
-theorem instsKids_bufsOk {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E} {P : Core.Program} :
+theorem instsKids_bufsOk {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E} {P : Core.Program} :
     ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (J : Inst) (j : ℕ), Tree.BufsOkKids P ks →
       ∀ I ∈ Tree.instsKids fs lp H J j ps ks, I.t.BufsOk P
   | [], _, _, _, _, I, hI => by rw [instsKids_nil] at hI; exact (List.not_mem_nil hI).elim
@@ -146,7 +146,7 @@ theorem instsKids_bufsOk {fs : String → ℕ} {lp : String → Bool} {H : Inst 
 end
 
 /-- **The cursor stays within the frame's subtree.** -/
-theorem cursorAt_le_endCur (A : String → FnAl) {e : Ent} (hn : ∃ f σ bufs kids, e.I.t = .node f σ bufs kids)
+theorem cursorAt_le_endCur (A : FnId → FnAl) {e : Ent} (hn : ∃ f σ bufs kids, e.I.t = .node f σ bufs kids)
     (off : ℕ) : cursorAt A e off ≤ e.I.endCur B2C.fs coreProgram.loop := by
   unfold cursorAt
   cases pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off
@@ -162,7 +162,7 @@ theorem cursorAt_le_endCur (A : String → FnAl) {e : Ent} (hn : ∃ f σ bufs k
 
 /-- **Each frame's subtree ends within the tree**: the bottom frame is the root's, at frame `0`, its
 subtree the tree; each frame above ends where the one below resumes. -/
-theorem endCur_chain {A : String → FnAl} {r : Ref} (hr : r.Ok) :
+theorem endCur_chain {A : FnId → FnAl} {r : Ref} (hr : r.Ok) :
     ∀ (st : List Ent) (e : Ent) (pc fp : ℕ),
       (∀ x ∈ e :: st, EntOk coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) x) →
       Linked (memOf r.img) (entOf A) (alOf A) pc fp (e :: st) → ChainA A (memOf r.img) (e :: st) →
@@ -199,7 +199,7 @@ theorem tsz_take {α : Type} (p q : α → Bool) (g : ℕ → ℕ) (B : ℕ) :
   | a :: hs, n, i + 1 => by
     rw [List.take_succ_cons, tsz_cons, tsz_cons, List.take_succ_cons, tsz_take p q g B hs]
 
-theorem treeSizes_eq (A : String → FnAl) (e : Ent) (off : ℕ) :
+theorem treeSizes_eq (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     treeSizes A e off = tsz (isBuf (A e.I.t.name).X) (isFrame (A e.I.t.name).X) (fun k ↦ e.I.t.bufs.getD k 0)
       ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0)
       (hintsAtOff (A e.I.t.name) off) (nbAt (A e.I.t.name).X (A e.I.t.name).d off) := by
@@ -209,7 +209,7 @@ theorem treeSizes_eq (A : String → FnAl) (e : Ent) (off : ℕ) :
 
 /-- **The words the hints before a buffer hint reserve**: the buffers before it, no frame hint
 being before it. -/
-theorem treeSizes_take_buf (A : String → FnAl) (e : Ent) (off i : ℕ)
+theorem treeSizes_take_buf (A : FnId → FnAl) (e : Ent) (off i : ℕ)
     (h0 : ((hintsAtOff (A e.I.t.name) off).take i).countP (isFrame (A e.I.t.name).X) = 0) :
     (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off)).sum + ((treeSizes A e off).take i).sum =
       (e.I.t.bufs.take (bufIdx A e off i)).sum := by
@@ -238,7 +238,7 @@ theorem hint_off {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s
   have hE := htr.track.ents e List.mem_cons_self
   obtain ⟨-, hat⟩ := htr.linked.top
   obtain ⟨off, hpc, p, hal', -, -, -⟩ := hat
-  obtain ⟨ins, -, -, -, -, hins, -⟩ := alignAt_step (progAl.ok _ _ hE.find) hal'
+  obtain ⟨ins, hins⟩ := progAl.code_at hE.find hal'
   have hsize := (ctx_of_spec hC).1
   have hh : (C.hints[s.pc]?).getD [] = Mode.hintsAt Data.adviceHints s.pc :=
     Mode.ctx_hints hC Mode.adviceHints_incr (by rw [← hsize]; exact hpcS)
@@ -249,7 +249,7 @@ theorem hint_off {r : Ref} {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s
 
 theorem hintsAtOff_eq (F : FnAl) (off : ℕ) : hintsAtOff F off = hintsAtD F.d F.X.entry off := rfl
 
-theorem bufs_of_ok {t : Tree} {P : Core.Program} (h : t.BufsOk P) {f : String} {σ : Val} {bufs : List ℕ}
+theorem bufs_of_ok {t : Tree} {P : Core.Program} (h : t.BufsOk P) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : t = .node f σ bufs kids) : bufs = allocs σ (t.events P) := by
   subst ht; simp only [Tree.BufsOk] at h; exact h.1
 
@@ -514,7 +514,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
 
 /-! ## The words each hint reserves -/
 
-theorem treeSizes_getD (A : String → FnAl) (e : Ent) {off i : ℕ} {h : Hint}
+theorem treeSizes_getD (A : FnId → FnAl) (e : Ent) {off i : ℕ} {h : Hint}
     (hi : (hintsAtOff (A e.I.t.name) off)[i]? = some h) :
     (treeSizes A e off).getD i 0 = if isBuf (A e.I.t.name).X h then e.I.t.bufs.getD (bufIdx A e off i) 0
       else if isFrame (A e.I.t.name).X h then

@@ -49,7 +49,7 @@ theorem adviceFns_getElem? {j : ℕ} (hj : j < nFns) : Data.adviceFns[j]? = some
 /-- **A function's data check from its pack's**, by its code, core IR, certificate, tables and frame
 size. -/
 theorem pairJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert}
-    {ex : List (ℕ × ℕ)} {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
+    {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
     {n : ℕ} (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree)
     (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hn : B2C.fsN j = n)
     (h : pairChk ex C.locs n cf.body = true)

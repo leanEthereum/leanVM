@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Da.VecFnChk
 public import LeanVM.Guest.B1.Terminal.KidsDep
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_vector»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1.Da
 
@@ -24,10 +25,10 @@ def noDispatch : Stmt → Bool
   | _ => true
 
 /-- `da_vector`'s calls. -/
-def vecCalls : List (Option V × String × List V × List V) :=
-  [(none, "da_factors__L13_L7_L0", [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "top_factors")]),
-    (none, "da_expand__L13_L7", [.n (val% «da_vector» "top_leaves~1"), .n (val% «da_vector» "top_factors"), .n (val% «da_vector» "zs"), .n (val% «da_vector» "above_top")], [.n (val% «da_vector» "top_leaves")]),
-    (none, "da_factors__L6_L7_L128", [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "cell_factors")]), (none, "da_column_offsets", [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "offsets")])]
+def vecCalls : List (Option V × FnId × List V × List V) :=
+  [(none, fn_idx% «da_factors__L13_L7_L0», [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "top_factors")]),
+    (none, fn_idx% «da_expand__L13_L7», [.n (val% «da_vector» "top_leaves~1"), .n (val% «da_vector» "top_factors"), .n (val% «da_vector» "zs"), .n (val% «da_vector» "above_top")], [.n (val% «da_vector» "top_leaves")]),
+    (none, fn_idx% «da_factors__L6_L7_L128», [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "cell_factors")]), (none, fn_idx% «da_column_offsets», [.n (val% «da_vector» "zs")], [.n (val% «da_vector» "offsets")])]
 
 /-- `da_vector`'s loads: `zs[j]`, then `above_top[7 + i]`. -/
 def vecLoads : List (V × ℕ) :=

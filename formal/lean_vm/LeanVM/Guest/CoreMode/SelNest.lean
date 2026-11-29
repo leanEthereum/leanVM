@@ -53,7 +53,7 @@ theorem noRetList_append : ∀ (a b : List Stmt),
 theorem noMatch_mem {l : List Stmt} (h : noMatch l = true) {x : V} {arms : List (List Stmt)}
     (hm : Stmt.match_ x arms ∈ l) : False := by
   have := List.all_eq_true.mp h _ hm
-  simp at this
+  simp [notMatch] at this
 
 theorem mem_seenF {a : Atom} : ∀ {seen : List Atom} {l : List Stmt}, a ∈ seenF seen l → a ∈ seen ∨ Stmt.atom a ∈ l
   | _, [], h => Or.inl h
@@ -127,8 +127,7 @@ theorem walk_noRetTop : ∀ (l : List Stmt), noRetTop l = true → l.all topOk =
       | call f a r => intro _ _ h'; simp [walk1] at h'
       | dispatch x fs args rets => intro _ _ h'; rw [walk1] at h'; exact pick_noRetP fs 0 h'
       | _ =>
-        simp only [topOk, Bool.and_eq_true] at h1
-        exact walk1_noRetP _ h1.1
+        exact walk1_noRetP _ (noRet_of_topOk h1)
     rcases seq_eq_ret h with ⟨e1, e2, -, h2, -⟩ | h1
     · exact walk_noRetTop l hn' ht.2 e2 vs h2
     · exact hs es vs h1
@@ -384,8 +383,7 @@ theorem sel_nested {σ : Val} {j : ℕ} {ps : List V} {B P R z n Q S : List Stmt
   rw [hB, List.all_append, Bool.and_eq_true, List.all_cons, Bool.and_eq_true] at htB
   obtain ⟨htP, htI, -⟩ := htB
   have hnI : Core.Stmt.noRet (.ite c0 z n) = true := by
-    simp only [topOk, Bool.and_eq_true] at htI
-    exact htI.1
+    exact noRet_of_topOk htI
   rw [hB, Bridge.walk_append σ] at hw
   rcases seq_eq_ret hw with ⟨X, E2, hP, hI, rfl⟩ | hP
   swap

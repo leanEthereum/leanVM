@@ -48,25 +48,25 @@ abbrev lpLvP (d cd : ℕ) : OsLv := lpLv d cd
 
 /-- The decoders' group's base, `level_positions` entered at `fp`: past its frame and its squeeze
 run. -/
-def lpKidsAt (fs : String → ℕ) (name : String) (S fp : ℕ) : ℕ := fp + fs name + (S + 1) * 5
+def lpKidsAt (fs : FnId → ℕ) (name : FnId) (S fp : ℕ) : ℕ := fp + fs name + (S + 1) * 5
 
 /-- Decoder `j`'s frame, `level_positions` entered at `fp`. -/
-def lpDecPos (fs : String → ℕ) (name loop : String) (S d cd fp j : ℕ) : ℕ :=
+def lpDecPos (fs : FnId → ℕ) (name loop : FnId) (S d cd fp j : ℕ) : ℕ :=
   sqDecPos fs (lpLvP d cd) loop S (lpKidsAt fs name S fp) j
 
 /-- The decoders' runs: decoder `j`'s windows of squeeze `j`'s word. -/
-def lpRuns (fs : String → ℕ) (cert : String → V → ℕ) (name loop : String) (S d cd : ℕ) (w0 : E)
+def lpRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd : ℕ) (w0 : E)
     (cap : List E) (fp : ℕ) : Layout :=
   sqGroupRuns fs cert (lpLvP d cd) loop S (lpKidsAt fs name S fp) (sqSample w0 cap)
 
 /-- The words of `level_positions`: its frame, its squeeze run and its decoders' group. -/
-def lpN (fs : String → ℕ) (name loop : String) (S d cd : ℕ) : ℕ :=
+def lpN (fs : FnId → ℕ) (name loop : FnId) (S d cd : ℕ) : ℕ :=
   fs name + (S + 1) * 5 + (fs (dqwName d cd) + sqTot fs (lpLvP d cd) loop (S - 1) 0)
 
 /-- The caller's words `level_positions` reads, on a memory: the window table at `tabs`, and at
 offset `j·(128/d) + i` of `positions` and `win_ptrs`, squeeze `j`'s position `i` and the
 pointer into decoder `j`'s run (its frame at `dfp j`). -/
-def LpMem (cert : String → V → ℕ) (S d cd : ℕ) (dfp : ℕ → ℕ) (w0 : E) (cap : List E)
+def LpMem (cert : FnId → V → ℕ) (S d cd : ℕ) (dfp : ℕ → ℕ) (w0 : E) (cap : List E)
     (pos wp tabs : E) (rd : Reader) : Prop :=
   WinTabs rd tabs ∧ ∀ j < S, ∀ i < 128 / d,
     LoadHolds rd pos (j * (128 / d) + i) (eOfNat (qwPosOf d (sqSample w0 cap j) i)) ∧

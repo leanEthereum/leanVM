@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Main.MainHonestBR
 public import LeanVM.Guest.B1.Main.MainPops
 public import LeanVM.Guest.B1.Main.MainNoWit
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main`'s callees' entries
@@ -137,10 +138,10 @@ theorem spliceS_sameStreams : ∀ (xs : List (Option (String × Dest))) {ks ks' 
 
 /-- **A valid node of `main` pops its entries**, stream by stream, its callees' trees satisfying `p.withPops q`. -/
 theorem main_tree_popsR {m : MainIn} (hb : MainBounds (2 ^ 23) m) {bufs : List ℕ} {ks : List Tree}
-    (hval : (Memory.Tree.node "main" σ bufs ks).Valid coreProgram rd [] []) (hv : MVals rd σ m) (p : MainPreds)
+    (hval : (Memory.Tree.node fn_idx% «main» σ bufs ks).Valid coreProgram rd [] []) (hv : MVals rd σ m) (p : MainPreds)
     (q : MainPops) (hT : KidsT (mCalls σ m) ((fun _ => True) :: mTsR m (p.withPops q) rd) ks)
     (hc : calls (mEvs σ) = mCalls σ m) :
-    SameStreams ((Memory.Tree.node "main" σ bufs ks).pops coreProgram rd)
+    SameStreams ((Memory.Tree.node fn_idx% «main» σ bufs ks).pops coreProgram rd)
       (mainOwnPops m [] (q.px rd) (q.ps rd) (if m.nxd = 0 then [] else q.p0 rd) (if m.nsd = 0 then [] else q.p1 rd)
         (if m.nrx = 0 then [] else q.p2 rd) (if m.nrs = 0 then [] else q.p3 rd) (q.pd rd)
         (if m.nc = 0 then [] else q.p5 rd) (q.pa rd) []) := by

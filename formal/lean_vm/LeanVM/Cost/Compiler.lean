@@ -614,6 +614,9 @@ def branchEqs (name : Name) (binders encXs : Array Expr) (lhs rhs pf : Expr) : M
       addDecl <| .thmDecl
         { name := name.str s!"costEq_{cname}", levelParams := [], type := ty, value := val }
 
+/-- The largest price (in subterms) of a run stated as a theorem of its own (`costRun`). -/
+def runPriceMax : Nat := 4096
+
 mutual
 
 /-- **The translation** of `e`: its code, its price, and a proof of
@@ -1534,7 +1537,8 @@ partial def solvePremise (ctx : Ctx) (g : MVarId) (ty : Expr) : MetaM Bool := do
       catch _ => return false
 
 /-- **Compile** the function `term` (closed) to the body of function `idx`: add `name.costBody`,
-`name.costIdx`, `name.costDeps` (exposed: usable without `import all`), `name.costSpec`,
+`name.costIdx`, `name.costDeps` (exposed: usable without `import all`), `name.costRun` (the run
+at its explicit price, which the others cite, unless the price is large), `name.costSpec`,
 `name.costEq` (folded, the indices as `costIdx` constants), the branch equations
 `name.costEq_<constructor>` (`branchEqs`), and register it. A recursive term needs `measure?`, a function of
 its encoded parameters (as a tuple) that its recursive calls decrease. The parameters at
@@ -1699,6 +1703,22 @@ partial def compileFn (name : Name) (term : Expr) (idx : Nat) (measure? : Option
             let some (_, inst) := insts.find? (·.1 == x) | throwError "no instance for {x}"
             binders := binders ++ #[x, inst]
           | .proof => binders := binders.push x
+        -- the run at the explicit price, a theorem of its own (under the induction hypothesis
+        -- when recursive), which the spec, the recurrence and the branch equations cite, so that
+        -- the kernel checks the run's proof once (it shares nothing between declarations); not
+        -- for a large price, whose statement costs the kernel more to check than a second proof
+        let runBody ← instantiateMVars runBody
+        let c ← instantiateMVars c
+        let runBody ← if (← c.numObjs) > runPriceMax then pure runBody else
+          let runBs := match ih? with
+            | some ih => binders.push ih
+            | none => binders
+          let runName := name.str "costRun"
+          addDecl <| .thmDecl
+            { name := runName, levelParams := [],
+              type := ← instantiateMVars (← mkForallFVars runBs (← inferType runBody)),
+              value := ← mkLambdaFVars runBs runBody }
+          pure (mkAppN (mkConst runName) runBs)
         let (specVal, costPf) ← match ih?, mf? with
           | some ih, some mf =>
             let ex ← mkAppM ``Exists.intro #[c, runBody]
@@ -1809,6 +1829,9 @@ to its fixed arguments, such as types and instances) to the body of function `i`
 index by default), and add:
 * `name.costBody` (the code), `name.costIdx` (its index `i`), `name.costDeps` (the bodies its spec
   needs, its own first), all three exposed to importing modules;
+* `name.costRun`, unless the price is large: the run at the price the compiler computed, under the
+  induction hypothesis when recursive, which the spec, the recurrence and the branch equations
+  cite;
 * `name.costSpec`: the run on every argument, at the machine's price `machineCost P i args`, in
   every program holding the bodies it needs;
 * `name.costEq`: the price's recurrence, `machineCost P name.costIdx args = C`, with `C` folded

@@ -36,7 +36,7 @@ def hDvNH (w : NodeWitness) : Tree → Prop :=
 
 variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
 
-variable (fs : String → ℕ) (cert : String → V → ℕ) (fp : ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ)
 
 end
 end LeanVM.Guest.B1.Main

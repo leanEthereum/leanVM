@@ -199,6 +199,15 @@ theorem rowIs_spec {row k : ℕ} {vs : List V} {fr : Bool} (h : rowIs X row k (v
   · subst hf; rw [← inFr_eq]; exact h.1
   · subst hf; rw [← cellsOkS_eq]; exact h.1
 
+/-- **The walks' row check is `atomRowOk`.** -/
+theorem atomRowOkF_eq (row : ℕ) (a : Core.Atom) : atomRowOkF X row a = atomRowOk X row a := by
+  cases a with
+  | keccak ins outs inOdd outOdd =>
+    simp only [atomRowOkF, atomRowOk, kindRowOk, keccakRowOkF, keccakRowOk, Memory.atomUses, cellsL_lanesV,
+      List.map_append, listSeq'_eq, natSeq_eq, List.drop_left' (List.length_map ..),
+      List.take_left' (List.length_map ..), lenR_eq, inFr_eq, inFrame_append, Bool.and_assoc]
+  | _ => rfl
+
 theorem map_lt (vs : List V) : ∀ c ∈ vs.map (vcell X), c < 65536 := by
   intro c hc
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc

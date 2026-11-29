@@ -373,7 +373,7 @@ theorem holds_pwTail (τ : ℕ) (next : Prop) (rets : List E) :
     List.map_nil, Nat.add_zero]
 
 /-- The function's body, simplified to its conditions. -/
-theorem pw_unfold {name : String} {f : Fn} (τ : ℕ) (hfind : coreProgram.find? name = some f)
+theorem pw_unfold {name : FnId} {f : Fn} (τ : ℕ) (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")]) (hbody : f.body = pwBody τ) (rd : Reader)
     (args rets : List E) :
     coreProgram.Rel rd name args rets ↔ ∃ σ : Val, [σ (.n (valf% «padding_weight» "rows")), σ (.n (valf% «padding_weight» "zeta"))] = args ∧
@@ -450,7 +450,7 @@ theorem pw_rets {τ n : ℕ} (h2 : 2 ≤ τ) (h32 : τ ≤ 32) {b z : ℕ → E}
   refine List.cons_eq_cons.mpr ⟨by ring, List.cons_eq_cons.mpr ⟨?_, rfl⟩⟩
   rw [add_assoc, one_add_bitE, Bool.not_not]
 
-theorem pw_sound {name : String} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ ≤ 32)
+theorem pw_sound {name : FnId} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ ≤ 32)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")])
     (hbody : f.body = pwBody τ) (rd : Reader) (rows zeta : E) (rets : List E)
     (h : coreProgram.Rel rd name [rows, zeta] rets) :
@@ -625,7 +625,7 @@ theorem pwF_bit' {τ : ℕ} {rows zeta : E} {b z : ℕ → E} {i k : ℕ} (hi : 
     pwF τ rows zeta b z i = b k := by
   subst hi; exact pwF_bit hk
 
-theorem pw_complete {name : String} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ ≤ 32)
+theorem pw_complete {name : FnId} {f : Fn} (τ : ℕ) (h2 : 2 ≤ τ) (h32 : τ ≤ 32)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")])
     (hbody : f.body = pwBody τ) (rd : Reader) (rows zeta : E) (rets : List E)
     (h : MeaningPaddingWeight τ rd [rows, zeta] rets) :
@@ -752,7 +752,7 @@ def pwBody1 : List Stmt :=
     .atom (.add (.n (val% «padding_weight__L1» "s10#2")) (.n (val% «padding_weight__L1» "s10#1")) (.n (val% «padding_weight__L1» "bits[1]"))), .atom (.mul (.n (val% «padding_weight__L1» "s10#0")) (.n (val% «padding_weight__L1» "s10#2")) (.n (val% «padding_weight__L1» "pad"))),
     .atom (.copy (.n (val% «padding_weight__L1» "s10#0[1]")) (.n (val% «padding_weight__L1» "lead"))), .atom (.copy (.n (val% «padding_weight__L1» "s10#0[2]")) (.n (val% «padding_weight__L1» "bits[1]"))), .ret [.n (val% «padding_weight__L1» "s10#0"), .n (val% «padding_weight__L1» "s10#0[1]"), .n (val% «padding_weight__L1» "s10#0[2]")]]
 
-theorem pw0_iff {name : String} {f : Fn} (hfind : coreProgram.find? name = some f)
+theorem pw0_iff {name : FnId} {f : Fn} (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (val% «padding_weight__L0» "rows"), .n (val% «padding_weight__L0» "zeta")]) (hbody : f.body = pwBody0) (rd : Reader)
     (rows zeta : E) (rets : List E) :
     coreProgram.Rel rd name [rows, zeta] rets ↔ MeaningPaddingWeight 0 rd [rows, zeta] rets := by
@@ -784,7 +784,7 @@ theorem pw0_iff {name : String} {f : Fn} (hfind : coreProgram.find? name = some 
         pwLead, pwRest, PadLead, PadRest, ↓reduceIte, Nat.shiftRight_zero, hrows]
       rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hn with rfl | rfl <;> simp
 
-theorem pw1_iff {name : String} {f : Fn} (hfind : coreProgram.find? name = some f)
+theorem pw1_iff {name : FnId} {f : Fn} (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (val% «padding_weight__L1» "rows"), .n (val% «padding_weight__L1» "zeta")]) (hbody : f.body = pwBody1) (rd : Reader)
     (rows zeta : E) (rets : List E) :
     coreProgram.Rel rd name [rows, zeta] rets ↔ MeaningPaddingWeight 1 rd [rows, zeta] rets := by
@@ -863,7 +863,7 @@ theorem pw1_iff {name : String} {f : Fn} (hfind : coreProgram.find? name = some 
 
 /-- **`padding_weight` at every `τ ≤ 32`**, for a compiled function whose body is the
 expansion at `τ`. -/
-theorem padding_weight_iff {name : String} {f : Fn} (τ : ℕ) (h32 : τ ≤ 32)
+theorem padding_weight_iff {name : FnId} {f : Fn} (τ : ℕ) (h32 : τ ≤ 32)
     (hfind : coreProgram.find? name = some f) (hparams : f.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")])
     (hbody : f.body = if τ = 0 then pwBody0 else if τ = 1 then pwBody1 else pwBody τ)
     (rd : Reader) (rows zeta : E) (rets : List E) :
@@ -885,14 +885,14 @@ def pwBodyOf (τ : ℕ) : List Stmt := if τ = 0 then pwBody0 else if τ = 1 the
 
 /-- The function found by name is the expansion. -/
 noncomputable def pwCheck (τ : ℕ) : Bool :=
-  match coreProgram.find? (lName "padding_weight" τ) with
+  match coreProgram.find? (lName paddingWeightS τ) with
   | some fn => decide (fn.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")]) && stmtsEqb fn.body (pwBodyOf τ)
   | none => false
 
 theorem pwCheck_all : (List.range 31).all pwCheck = true := by decide +kernel
 
 theorem pwFound {τ : ℕ} (hτ : τ < 31) : ∃ fn : Fn,
-    coreProgram.find? (lName "padding_weight" τ) = some fn ∧ fn.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")] ∧
+    coreProgram.find? (lName paddingWeightS τ) = some fn ∧ fn.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")] ∧
       fn.body = pwBodyOf τ := by
   have h := List.all_eq_true.mp pwCheck_all τ (List.mem_range.mpr hτ)
   unfold pwCheck at h

@@ -50,7 +50,7 @@ theorem atomNoHeap_sound {a : Atom} (h : atomNoHeap a = true) : atomHeapDest? a 
   | _ => rfl
 
 mutual
-theorem quickS_sound {p : String → Bool} : ∀ (s : Stmt), quickS p s = true →
+theorem quickS_sound {p : FnId → Bool} : ∀ (s : Stmt), quickS p s = true →
     (∀ Γ post, hintsOkS Γ post s = true) ∧ ∀ c ∈ Stmt.callees s, p c = true
   | .atom a, h => by
       refine ⟨fun Γ post => ?_, fun c hc => by simp [Stmt.callees] at hc⟩
@@ -76,7 +76,7 @@ theorem quickS_sound {p : String → Bool} : ∀ (s : Stmt), quickS p s = true �
       simp only [Stmt.callees] at hc; exact List.all_eq_true.mp h c hc⟩
   | .ret _, _ => ⟨fun _ _ => rfl, fun c hc => by simp [Stmt.callees] at hc⟩
 
-theorem quickR_sound {p : String → Bool} : ∀ (ss : List Stmt), quickR p ss = true →
+theorem quickR_sound {p : FnId → Bool} : ∀ (ss : List Stmt), quickR p ss = true →
     (∀ Γ, hintsOkL Γ ss = true) ∧ ∀ c ∈ Stmt.blockCallees ss, p c = true
   | [], _ => ⟨fun _ => rfl, fun c hc => by simp [Stmt.blockCallees] at hc⟩
   | s :: ss, h => by
@@ -88,7 +88,7 @@ theorem quickR_sound {p : String → Bool} : ∀ (ss : List Stmt), quickR p ss =
       · simp only [hintsOkL, Bool.and_eq_true]; exact ⟨hs.1 Γ _, hss.1 _⟩
       · simp only [Stmt.blockCallees, List.mem_append] at hc; exact hc.elim (hs.2 c) (hss.2 c)
 
-theorem quickA_sound {p : String → Bool} : ∀ (as : List (List Stmt)), quickA p as = true →
+theorem quickA_sound {p : FnId → Bool} : ∀ (as : List (List Stmt)), quickA p as = true →
     (∀ Γ, hintsOkA Γ as = true) ∧ ∀ c ∈ Stmt.armsCallees as, p c = true
   | [], _ => ⟨fun _ => rfl, fun c hc => by simp [Stmt.armsCallees] at hc⟩
   | a :: as, h => by
@@ -102,7 +102,7 @@ theorem quickA_sound {p : String → Bool} : ∀ (as : List (List Stmt)), quickA
 end
 
 mutual
-theorem calleesS_sound {p : String → Bool} : ∀ (s : Stmt), calleesS p s = true →
+theorem calleesS_sound {p : FnId → Bool} : ∀ (s : Stmt), calleesS p s = true →
     ∀ c ∈ Stmt.callees s, p c = true
   | .atom _, _, c, hc => by simp [Stmt.callees] at hc
   | .ite _ z n, h, c, hc => by
@@ -124,7 +124,7 @@ theorem calleesS_sound {p : String → Bool} : ∀ (s : Stmt), calleesS p s = tr
       exact List.all_eq_true.mp h c hc
   | .ret _, _, c, hc => by simp [Stmt.callees] at hc
 
-theorem calleesR_sound {p : String → Bool} : ∀ (ss : List Stmt), calleesR p ss = true →
+theorem calleesR_sound {p : FnId → Bool} : ∀ (ss : List Stmt), calleesR p ss = true →
     ∀ c ∈ Stmt.blockCallees ss, p c = true
   | [], _, c, hc => by simp [Stmt.blockCallees] at hc
   | s :: ss, h, c, hc => by
@@ -133,7 +133,7 @@ theorem calleesR_sound {p : String → Bool} : ∀ (ss : List Stmt), calleesR p 
       simp only [Stmt.blockCallees, List.mem_append] at hc
       exact hc.elim (calleesS_sound s h'.1 c) (calleesR_sound ss h'.2 c)
 
-theorem calleesA_sound {p : String → Bool} : ∀ (as : List (List Stmt)), calleesA p as = true →
+theorem calleesA_sound {p : FnId → Bool} : ∀ (as : List (List Stmt)), calleesA p as = true →
     ∀ c ∈ Stmt.armsCallees as, p c = true
   | [], _, c, hc => by simp [Stmt.armsCallees] at hc
   | a :: as, h, c, hc => by
@@ -189,7 +189,7 @@ theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (
   | .dispatch .. :: _, _ => fun _ h => (List.not_mem_nil h).elim
   | .ret _ :: _, _ => fun _ h => (List.not_mem_nil h).elim
 
-theorem pick_cases' {x : V} {a r : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_cases' {x : V} {a r : List V} : ∀ (gs : List FnId) (j : ℕ),
     pick σ x a r j gs = .stuck ∨ ∃ g, pick σ x a r j gs = .fall [.call g a r]
   | [], _ => Or.inl rfl
   | g :: gs, j => by
@@ -517,10 +517,10 @@ end Node
 
 section Tree
 
-variable (P : Core.Program) (fs : String → ℕ) (cert : String → V → ℕ)
+variable (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **A node's heap hint words**: loaded by its path, in its own data, or in `Q`. -/
-def NodeHints (Q : ℕ → Prop) (p : ℕ × ℕ) (f : String) (σ : Val) (bufs : List ℕ) (es : List Ev) :
+def NodeHints (Q : ℕ → Prop) (p : ℕ × ℕ) (f : FnId) (σ : Val) (bufs : List ℕ) (es : List Ev) :
     Prop :=
   ∀ A ∈ heapHintAddrs σ es, A ∈ loadAddrs σ es ∨
     ∃ i, A = addressOfIndex i ∧ (ownData cert p.1 p.2 f bufs es i ∨ Q i)
@@ -540,18 +540,18 @@ def Tree.HintsQKids (Q : ℕ → Prop) : List (ℕ × ℕ) → List Tree → Pro
 end
 
 /-- **A set of functions passing the check, closed under calls.** -/
-def HintsClosed (S : String → Prop) : Prop :=
+def HintsClosed (S : FnId → Prop) : Prop :=
   ∀ g, S g → ∀ fn, P.find? g = some fn → hintsOkL [] fn.body = true ∧ ∀ c ∈ Stmt.blockCallees fn.body, S c
 
 variable {P fs cert}
 
-theorem hintsQ_node {Q : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+theorem hintsQ_node {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).HintsQ P fs cert Q p ↔
       NodeHints cert Q p f σ bufs ((Tree.node f σ bufs kids).events P) ∧
         Tree.HintsQKids P fs cert Q (kidPos fs P.loop p f bufs (kids.map (Tree.sz fs P.loop))) kids := by
   rw [Tree.HintsQ]
 
-theorem hintsQ_phantom {Q : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} :
+theorem hintsQ_phantom {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} :
     (Tree.phantom f σ).HintsQ P fs cert Q p := by
   rw [Tree.HintsQ]; trivial
 
@@ -592,10 +592,10 @@ theorem hintsInKids_of_hintsQ : ∀ (ks : List Tree) (R Q : ℕ → Prop) (ps : 
         hintsInKids_of_hintsQ ks R Q ps hl.2 hQ hh.2⟩
 end
 
-variable {rd : Reader} {S : String → Prop}
+variable {rd : Reader} {S : FnId → Prop}
 
 /-- **A node of a function passing the check is `NodeHints`.** -/
-theorem nodeHints_of_check {Q : ℕ → Prop} {p : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ}
+theorem nodeHints_of_check {Q : ℕ → Prop} {p : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {args rets : List E} (hv : (Tree.node f σ bufs kids).Valid P rd args rets)
     (hb : (Tree.node f σ bufs kids).BufsOk P) (hp : (Tree.node f σ bufs kids).Placed P fs cert p)
     (hck : ∀ fn, P.find? f = some fn → hintsOkL [] fn.body = true) :

@@ -64,7 +64,7 @@ structure MatchChk (D : LCert) (G : Glob) (C : Cert) (st : LCert.St) (q : ℕ) (
 
 theorem match_chk {st : LCert.St} {q lo : ℕ} {v : V} {arms : List (List Stmt)}
     (h : D.ctlOk G C st q (D.recAt q) (.match_ v arms) = some lo) : ∃ base o, MatchChk D G C st q v arms lo base o := by
-  simp only [LCert.ctlOk, seqN_eq] at h
+  simp only [LCert.ctlOk, seqN_eq, sizeAR_eq] at h
   obtain ⟨hg, h⟩ := guard_some h
   have hnext : sB (D.recAt q) = done → q + 1 + sizeA arms < st.c.e ∧ rCtl (D.recAt (q + 1 + sizeA arms)) = 1 ∧
       sKind (D.recAt (q + 1 + sizeA arms)) = 7 ∧ sPrev (D.recAt (q + 1 + sizeA arms)) = q ∧
@@ -245,7 +245,7 @@ of an arm's context landing at an arm's chain jump, inside the block, and no arm
 section Transfer
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {code : List OffsetInstruction} {entry Kb i : ℕ} {P : Spots}
-  {Prog : Program} {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {Prog : Program} {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
 
 /-- **A `match`'s transfer**: the run goes straight to its anchor, or is at a chain jump into it,
 and jumps through the table into the arm its selector picks; unchained, an arm's landing or finish

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.CResLoop
 
-  The residual loop helper of a non-final level holds at its honest arguments.
+  The words a reader holds and `x^resBatch` in order, for the residual loops at their honest arguments.
 -/
 
 module
@@ -12,10 +12,10 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.DataSpec
 
 /-!
-# The residual loop, honestly
+# The residual loops' pieces, honestly
 
-At `x = g^j`, `j < N`, the loop body reads the batch's positions at `qpos·g^po·x^8` and advances
-the chains `chain[2j], chain[2j + 1]` over them into `chain[2j + 2], chain[2j + 3]` (`rcC`).
+`rdMem`: the word a reader holds at a pointer and offset; `osBatchPow_ssaP`: a batches' loop's `x^resBatch` evaluated
+in order (`Place/LrLoops.lean`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -32,14 +32,6 @@ theorem rdMem_of {rd : Reader} {p : E} {off : ℕ} {v : E} (h : LoadHolds rd p o
     rdMem rd p off = v ∧ LoadHolds rd p off (rdMem rd p off) := by
   have e : rdMem rd p off = v := by unfold rdMem; rw [h.2]; rfl
   exact ⟨e, by rw [e]; exact h⟩
-
-theorem rcAt_succ (lv : OsLv) (D : ℕ → E) (hsv : List E) (Pos : ℕ → E) (mu : E) (j : ℕ) :
-    rcAt lv D hsv Pos mu (j + 1) = resFold (resP lv D) (resH lv hsv) mu (rcAt lv D hsv Pos mu j)
-      ((List.range resBatch).map fun i ↦ Pos (resBatch * j + i)) := by
-  unfold rcAt
-  rw [← resFold_append, show resBatch * (j + 1) = resBatch * j + resBatch by ring, List.range_add,
-    List.map_append, List.map_map]
-  rfl
 
 /-! ## `x^resBatch`, honestly -/
 

@@ -209,7 +209,7 @@ theorem pushRL_ok : ∀ {W W' : K → Prop} {qs : List PRun} {st : CSt}, StOk rd
 
 /-- **What the pass reads, valid**: `heapOk`'s, the signatures, the parameters, the residuals,
 and the facts true at the instance. -/
-structure XOk (sigOf : String → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ : Val) (X : CX) : Prop where
+structure XOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ : Val) (X : CX) : Prop where
   R : X.R = H.readT
   pre : ∀ k c, getF X.pre k = some c → c ∈ H.sig.pre
   pows : X.pows.Ok
@@ -227,7 +227,7 @@ structure XOk (sigOf : String → HSig) (H : HCert) (rd : Reader) (f : Fn) (σ :
   gw : GwOk H.sig rd σ
 
 /-- The site under further branch conditions that hold. -/
-theorem XOk.ext {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {l : List CCond}
+theorem XOk.ext {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {l : List CCond}
     (hl : ∀ c ∈ l, c.Holds σ) : XOk sigOf H rd f σ (X.ext l) :=
   ⟨hX.R, hX.pre, hX.pows, hX.sigOf, hX.ga, hX.sig, hX.params, hX.res, hX.term, hX.resF,
     fun c hc ↦ (List.mem_append.mp hc).elim (hl c) (hX.path c), hX.fas, hX.ders, hX.der, hX.gw⟩
@@ -260,7 +260,7 @@ theorem unU_ok {path : List CCond} (hp : ∀ c ∈ path, c.Holds σ) : ∀ {r0 r
     exact h0
 
 /-- **A residual at the site holds.** -/
-theorem resAt_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
+theorem resAt_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X) {i : ℕ}
     {r : CRes} (h : resAt X i = some r) : r.Holds σ := by
   unfold resAt at h
   cases hg : getF X.res i with
@@ -363,7 +363,7 @@ theorem pathF_ok {env : Trie CCell} (he : EnvOk σ env) : ∀ {path : List CCond
     · exact baseFacts_ok hx p hp'
     · exact hl p hp'
 
-theorem facts_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem facts_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {env : Trie CCell} (he : EnvOk σ env) (res : List ℕ) : FOk (vw σ) (facts X env res) := by
   intro p hp
   rcases List.mem_append.mp hp with hp | hp
@@ -401,7 +401,7 @@ theorem runF_set {env : Trie CCell} (he : EnvOk σ env) (r : CRun) {x : K} :
   runSet_congr rfl (idxF_val he _) (idxF_val he _)
 
 /-- **A residual placing a cell in a written run**: the cell written. -/
-theorem subPt_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem subPt_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {env : Trie CCell} (he : EnvOk σ env) {F : List (CCell × CCell)} (hF : FOk (vw σ) F) {res : List ℕ}
     {R : PRun} {c : CCell} (hR : RunF W (vw σ) R.base R.stride R.lo R.hi) (h : subPt X F env res R c = true) :
     W (c.addr σ) := by
@@ -422,7 +422,7 @@ theorem subPt_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : X
   · cases hb
 
 /-- **A residual placing a run in a written run**: the run written. -/
-theorem subRun_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem subRun_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {env : Trie CCell} (he : EnvOk σ env) {res : List ℕ} {Q R : PRun}
     (hR : RunF W (vw σ) R.base R.stride R.lo R.hi) (h : subRun X env res Q R = true) :
     RunF W (vw σ) Q.base Q.stride Q.lo Q.hi := by
@@ -571,7 +571,7 @@ theorem back_ok {st : CSt} (hs : StOk rd W σ st) {F : List (CCell × CCell)} (h
     rw [CCell.addrW, hv]
 
 /-- **A cell's witness**: the cell written. -/
-theorem ptOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {c : CCell} {w : Wit}
     (h : ptOk X st c w = true) : W (c.addr σ) := by
   induction w generalizing c with
@@ -709,7 +709,7 @@ theorem ptOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XO
   | drv => simp [ptOk] at h
 
 /-- **A run's witness**: the run written. -/
-theorem rnOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem rnOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     {st : CSt} (hs : StOk rd W σ st) {Q : PRun} {w : Wit} (h : rnOk X st Q w = true) :
     RunF W (vw σ) Q.base Q.stride Q.lo Q.hi := by
   cases w with
@@ -756,7 +756,7 @@ theorem rnOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XO
   | drv => simp [rnOk] at h
 
 /-- The cells past a word, each witnessed: written. -/
-theorem ptsW_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptsW_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {m : CCell} :
     ∀ {offs : List ℕ} {wl wl' : List Wit}, ptsW X st m offs wl = some wl' → ∀ o ∈ offs, W ((m.shift o).addr σ)
   | [], _, _, _, o, ho => by simp at ho
@@ -783,7 +783,7 @@ theorem lt_offHi {offs : List ℕ} : ∀ {o : ℕ}, o ∈ offs → o < offHi off
     · have := h ho; omega
 
 /-- The cells past a word, each witnessed or inside one run witnessed: written. -/
-theorem ptsWR_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptsWR_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {m : CCell} {offs : List ℕ}
     {wl wl' : List Wit} (h : ptsWR X st m offs wl = some wl') : ∀ o ∈ offs, W ((m.shift o).addr σ) := by
   rcases wl with _ | ⟨w0, _ | ⟨w, wl⟩⟩
@@ -805,7 +805,7 @@ theorem ptsWR_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : X
         rw [addr_eq, CCell.addrW, valW_shift]; simpa only [Nat.one_mul] using hx
 
 /-- **A pointer fact's witness**: the cells past the word at the cell written. -/
-theorem ptrOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptrOk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {c : CCell} {offs : List ℕ}
     {wl wl' : List Wit} (h : ptrOk X st c offs wl = some wl') : ∀ x, PtrSet rd (c.addr σ) offs x → W x := by
   cases wl with
@@ -861,7 +861,7 @@ theorem ptrOk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : X
     all_goals simp [ptrOk] at h
 
 /-- Pointer facts witnessed at a run's cells: written. -/
-theorem ptrPts_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptrPts_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {b : CCell} {S : ℕ}
     {offs : List ℕ} : ∀ {j n : ℕ} {wl wl' : List Wit}, ptrPts X st b S offs j n wl = some wl' →
       ∀ i, j ≤ i → i < j + n → ∀ x, PtrSet rd ((b.shift (S * i)).addr σ) offs x → W x
@@ -877,7 +877,7 @@ theorem ptrPts_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : 
       · exact ptrPts_ok hX hpre hs h i (by omega) (by omega)
 
 /-- **A pointer run's witness**: the cells past the word at each of its cells written. -/
-theorem ptrROk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
+theorem ptrROk_ok {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st) {Q : PRun} {offs : List ℕ}
     {wl wl' : List Wit} (h : ptrROk X st Q offs wl = some wl') :
     ∀ a, RunSet (vw σ) Q.base Q.stride Q.lo Q.hi a → ∀ x, PtrSet rd a offs x → W x := by
@@ -921,7 +921,7 @@ theorem ptrROk_ok {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} (hX : 
         exact this hx
     all_goals simp [ptrROk] at h
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX}
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX}
 
 theorem reqP_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
     {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW ws)) :
@@ -1395,7 +1395,7 @@ theorem derSt_ok (hX : XOk sigOf H rd f σ X) : ∀ {ks : List ℕ} {st : CSt}, 
 memory, its preconditions written, at its arguments and ghost words. -/
 theorem reqG_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
-    {g : String} {wl wl' : List Wit} (h : reqG X st ma g args wl = some wl') : CallReq sigOf H rd σ W g args := by
+    {g : FnId} {wl wl' : List Wit} (h : reqG X st ma g args wl = some wl') : CallReq sigOf H rd σ W g args := by
   unfold reqG at h
   rw [hX.ga] at h
   cases hb : Nat.beq (gargsOf H.gargs g args).length (X.sigOf g).ghosts with

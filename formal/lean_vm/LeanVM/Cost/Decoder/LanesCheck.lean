@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Cost.Decoder.Lanes
-public import LeanVM.Cost.Bounds.Decoder.GuestLocs
+public import LeanVM.Cost.DecoderSize.Locs
 
 /-!
 # The guest's packed frame cells, checked
@@ -9,7 +9,7 @@ public import LeanVM.Cost.Bounds.Decoder.GuestLocs
 `locAt j i` (`Lanes.lean`) is function `j`'s frame cell `i` of the table `guestLocsList`, for every
 function `j`: the slots name each function's group and lane (`guestSlots_ok`, by the kernel's
 evaluation of the slots and groups, numbers only, one walk of the slots), and every cell is below `2^16`
-(`Bounds.guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). Every
+(`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). Every
 packed number is one limb (`guestLanes_lt`: at most four functions a group, `guestLaneGroups_le`).
 -/
 
@@ -54,7 +54,7 @@ theorem guestLanesList_group (g : ℕ) : guestLanesList.getD (g + 1) [] =
 /-- Every frame cell below `2^16`. -/
 theorem guestLocsList_cell_lt {r : List ℕ} (hr : r ∈ guestLocsList) {x : ℕ} (hx : x ∈ r) :
     x < 65536 := by
-  have h := Bounds.guestLocsList_lt
+  have h := guestLocsList_lt
   rw [List.all_eq_true] at h
   have h' := h r hr
   rw [List.all_eq_true] at h'

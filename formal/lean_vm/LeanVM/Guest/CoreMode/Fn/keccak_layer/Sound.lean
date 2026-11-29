@@ -28,12 +28,12 @@ public section
 /-- **`keccak_layer__L{first}` at an honest instance** (`LayQ`, `layer_cur`): its pack rounds' words, its last record's
 cursor `p + 48 + 2y` words into its stream, with room for `84 + 2y` words. -/
 theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
       σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
       σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
-  have hn : ∃ first < 2, fn.name = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 807 := by
+  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 807 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
@@ -56,7 +56,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
 with room for `84 + 2y` words and its pack rounds' words below `32`, its last record's cursor `48 + 2y` words past it
 (`layer_cur`). -/
 theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.layQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ layQC_inst hr hI ht hf r' h
   | .sub c q, h => by
@@ -107,7 +107,7 @@ public section
 
 /-- **The keccak layer's loops' cursors** in the stream: `LoopQ` and the iteration's record and load. -/
 theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {first : ℕ} (hfi : first < 2) (rem : Bool) (hn : f = stLoop first rem) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «keccak_layer» "stream") < maxCells ∧
       σ (loopCur rem) = refMem r.img (a + (2 + valf% «keccak_layer» "stream")) * gen ^ q ∧ q + stStep rem ≤ 8192 := by

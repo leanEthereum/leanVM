@@ -49,8 +49,8 @@ def count_parts(g, OPS):
                     % (group, lst(g.by[n] for n in ccm)),
                     '/-- The core index of `list_split`. -/\ndef lsJ : ℕ := %d\n' % g.by['list_split'],
                     '/-- The children\'s claim lists\' loops: `child_claim_list_any`\'s per `%d` and per `%d` claims, '
-                    '`child_claim_list_mono`\'s. -/\ndef ccLpNames : List String := [%s]\n'
-                    % (big, group, ', '.join('"%s"' % n for n in lp)),
+                    '`child_claim_list_mono`\'s. -/\ndef ccLpNames : List FnId := %s\n'
+                    % (big, group, fnrules.fn_ids(lp)),
                     '/-- Their core indices. -/\ndef ccLpJ : List ℕ := %s\n' % lst(g.by[n] for n in lp)],
              tables=[opdefl(OPS, 'kcCclT', '`child_claim_list_last__L{k}`\'s instructions, by `k`.',
                             lambda k: [C.stat(k, n) for n in ccl]),
@@ -59,12 +59,12 @@ def count_parts(g, OPS):
                      opdef(OPS, 'kcLs', '`list_split`\'s instructions.', lambda k: C.stat(k, 'list_split')),
                      opdefl(OPS, 'kcCcLpT', 'The instructions of `ccLpNames` per iteration.',
                             lambda k: [C.loop(k, n) for n in lp])],
-             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) ("child_claim_list_last__L" ++ B1.Whir.natStr k) &&\n'
+             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&\n'
                     '    kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0)' % len(ccl),
-                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) ("child_claim_list_mono_last__L" ++ B1.Whir.natStr k) &&\n'
+                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) (B1.Digest.mlNames.getD k 0) &&\n'
                     '    kvSBJ op (ccmJ.getD k 0) == (kcCcmT op).getD k 0)' % len(ccm),
-                    '  kvOkB op lsJ "list_split" && kvSBJ op lsJ == kcLs op',
-                    '  (List.range %d).all (fun i => kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i "") &&\n'
+                    '  kvOkB op lsJ %s && kvSBJ op lsJ == kcLs op' % fnrules.fn_ids(['list_split'])[1:-1],
+                    '  (List.range %d).all (fun i => kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&\n'
                     '    kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0)' % len(lp)])]
 
 

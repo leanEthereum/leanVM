@@ -22,6 +22,7 @@ import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
 import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The radix-four layers' code
@@ -56,10 +57,10 @@ def glLsLArgs (p : ℕ) : List V := [.n (valf% «gkr_layers» «_loop0» "layers
 def glLastArgs (p : ℕ) : List V := [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four"), .n (glcXj 4 9 p), .n (valf% «gkr_last_layers» "start_g"), .n (valf% «gkr_last_layers» "g_bus_mu"), .n (valf% «gkr_last_layers» "tabs"), .n (valf% «gkr_last_layers» "stream")]
 
 /-- A function, if any, is no loop. -/
-noncomputable def notLoopB (f : String) : Bool := (coreProgram.find? f).all fun fn ↦ !fn.loop
+noncomputable def notLoopB (f : FnId) : Bool := (coreProgram.find? f).all fun fn ↦ !fn.loop
 
 /-- A loop helper ending at its second parameter, which calls itself only by its tail. -/
-noncomputable def loopB (f : String) : Bool :=
+noncomputable def loopB (f : FnId) : Bool :=
   (coreProgram.find? f).all fun fn ↦
     fn.loop && Res.endOfFn fn == some none && !(Stmt.blockCallees (loopBody fn)).contains f
 
@@ -113,7 +114,7 @@ theorem gll_atoms : ∀ p < 4, ∀ o < 2,
       (topAtoms (glLoopBody (glLoopName p o))).contains = true := by
   decide +kernel
 
-theorem find_vbg : coreProgram.find? name% «verify_bus_gkr» = some fn% «verify_bus_gkr» :=
+theorem find_vbg : coreProgram.find? fn_idx% «verify_bus_gkr» = some fn% «verify_bus_gkr» :=
   coreProgram_find?_at (j := idx% «verify_bus_gkr») rfl
 
 theorem vbg_params : (fn% «verify_bus_gkr»).params = [.n (val% «verify_bus_gkr» "fs0"), .n (val% «verify_bus_gkr» "fs1"), .n (val% «verify_bus_gkr» "fs2"), .n (val% «verify_bus_gkr» "fs3"), .n (val% «verify_bus_gkr» "fs4"), .n (val% «verify_bus_gkr» "cursor@1"), .n (val% «verify_bus_gkr» "g_bus_mu"), .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "tabs"), .n (val% «verify_bus_gkr» "stream")] :=
@@ -149,7 +150,7 @@ theorem vbg_split_sites :
 
 /-- **The gkr callees' callers** (`Res.glCallers`). -/
 theorem gl_callers_mem :
-    (∀ o < 2, Res.glCallers.lookup (glcLsN o) = some [name% «verify_bus_gkr»] ∧
+    (∀ o < 2, Res.glCallers.lookup (glcLsN o) = some [fn_idx% «verify_bus_gkr»] ∧
       Res.glCallers.lookup (glcLsLN o) = some [glcLsN o] ∧
       ∀ rr < 4, Res.glCallers.lookup (glcLastN rr o) = some [glcLsN o]) ∧
     ∀ p < 4, ∀ o < 2,
@@ -158,8 +159,8 @@ theorem gl_callers_mem :
         Res.glCallers.lookup (glLoopName p o) = some [glName p o] := by
   decide +kernel
 
-theorem lookup_mem' {a : String} {b : List String} :
-    ∀ {l : List (String × List String)}, l.lookup a = some b → (a, b) ∈ l
+theorem lookup_mem' {a : FnId} {b : List FnId} :
+    ∀ {l : List (FnId × List FnId)}, l.lookup a = some b → (a, b) ∈ l
   | [], h => by simp at h
   | (a', b') :: l, h => by
     simp only [List.lookup] at h
@@ -177,13 +178,13 @@ theorem gl_loopsB :
       ∀ p < 4, ∀ o < 2, notLoopB (glName p o) = true ∧ loopB (glLoopName p o) = true := by
   decide +kernel
 
-theorem not_loop_of {f : String} {fn : Fn} (h : notLoopB f = true) (hf : coreProgram.find? f = some fn) :
+theorem not_loop_of {f : FnId} {fn : Fn} (h : notLoopB f = true) (hf : coreProgram.find? f = some fn) :
     fn.loop = false := by
   unfold notLoopB at h
   rw [hf] at h
   simpa using h
 
-theorem loop_of {f : String} {fn : Fn} (h : loopB f = true) (hf : coreProgram.find? f = some fn) :
+theorem loop_of {f : FnId} {fn : Fn} (h : loopB f = true) (hf : coreProgram.find? f = some fn) :
     fn.loop = true ∧ Res.endOfFn fn = some none ∧ f ∉ Stmt.blockCallees (loopBody fn) := by
   unfold loopB at h
   rw [hf] at h
@@ -216,20 +217,20 @@ theorem glcLs_sel {o : ℕ} (ho : o < 2) {i : ℕ} (h : [glcLsN 0, glcLsN 1][i]?
 /-! ## The callers -/
 
 /-- **A gkr callee's caller**: one listed in `Res.glCallers`, or itself, a loop. -/
-theorem gl_caller {fI : String} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI) {σ : Val} {es : List Ev}
-    {vs : List V} (hw : walk σ fnI.body = .ret es vs) {c : Call} (hc : c ∈ calls es) {g : String}
-    {L : List String} (hL : Res.glCallers.lookup g = some L) (hcf : c.f = g) :
+theorem gl_caller {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI) {σ : Val} {es : List Ev}
+    {vs : List V} (hw : walk σ fnI.body = .ret es vs) {c : Call} (hc : c ∈ calls es) {g : FnId}
+    {L : List FnId} (hL : Res.glCallers.lookup g = some L) (hcf : c.f = g) :
     fI ∈ L ∨ (fI = g ∧ fnI.loop = true) := by
   have h := List.all_eq_true.mp (Res.calls_sites (Res.glCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     _ (lookup_mem' hL)
-  have hnI : fnI.name = fI := Da.fn_name_of_find hfI
+  have hnI : fnI.id = fI := Da.fn_name_of_find hfI
   simp only [hcf, hnI, bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
     List.contains_iff_mem] at h
   exact h
 
 /-- **A call of a body's dispatch**: a call of one of its callees, named nowhere else, is the arm its
 selector picks. -/
-theorem pick_sel {σ : Val} {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_sel {σ : Val} {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ),
     ∀ c ∈ calls (pick σ x args rets j gs).evs, ∃ i, gs[i]? = some c.f ∧ σ x = ofK (addressOfIndex (j + i))
   | [], _, c, h => by simp [pick, Out.evs, calls] at h
   | g0 :: gs, j, c, h => by
@@ -242,7 +243,7 @@ theorem pick_sel {σ : Val} {x : V} {args rets : List V} : ∀ (gs : List String
     · obtain ⟨i, hi, hσ⟩ := pick_sel gs (j + 1) c h
       exact ⟨i + 1, hi, by rw [hσ, Nat.add_assoc, Nat.add_comm 1 i]⟩
 
-theorem walk_disp_sel {σ : Val} {A B : List Stmt} {x : V} {gs : List String} {args rets : List V}
+theorem walk_disp_sel {σ : Val} {A B : List Stmt} {x : V} {gs : List FnId} {args rets : List V}
     (hA : Res.sitesB (fun f _ _ ↦ !gs.contains f) A = true) (hB : Res.sitesB (fun f _ _ ↦ !gs.contains f) B = true)
     {es : List Ev} {vs : List V} (hw : walk σ (A ++ .dispatch x gs args rets :: B) = .ret es vs) {c : Call}
     (hc : c ∈ calls es) (hf : gs.contains c.f = true) :

@@ -58,7 +58,7 @@ returns `omRets` on the carried capacity, the lane `ms` and the nonce `nn`. -/
 theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
     (hok : ∀ C rd, HM M H C rd → st.Ok σ)
     (ms : List E) (nn : E)
-    (hC : ∀ C rd, HM M H C rd → C ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1")
+    (hC : ∀ C rd, HM M H C rd → C (omName (c.yrLen + lv.folds, 1))
       (st.fsv σ ++ [st.cur σ, σ (.n osFmsg)])
       (omRets (st.fsv σ) ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1))) :
     BlkA M H σ st.k (osFinalMsg c lv st).2.k (osFinalMsg c lv st).1 (fun σ' ↦
@@ -77,7 +77,7 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
   have pcu : cu.2.1 < r := osMat_ptr_lt _ _ _ hsf.below.cb
   have hA := osCurS_blkA (M := M) (H := H) σ hsf.below.cb hsf.co
   have hall := BlkA.seq k1 (show r ≤ r + 8 by omega) hA (B := [.call
-      ("opening_message__L" ++ natStr (c.yrLen + lv.folds) ++ "_L1")
+      (omName (c.yrLen + lv.folds, 1))
       ((st.fs ++ [cu.2.1, osFmsg]).map V.n) (osRun r 8)])
     (OutB := fun σ' ↦ ∀ j < 8, σ' (.n (r + j)) = rets.getD j 0) fun σ1 ha1 ho1 ↦ by
     refine call_blk rets (omRets_length _ _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_

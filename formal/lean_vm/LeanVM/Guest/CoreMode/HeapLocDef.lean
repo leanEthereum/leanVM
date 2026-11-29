@@ -84,22 +84,22 @@ theorem exA_witAt {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g f
 
 theorem exA_ptsNext {c S n : ℕ} {nx e : Ex} (h : ptsNext c S n nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsNext at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exA_ptsEx {c S lo hi : ℕ} {nx e : Ex} (h : ptsEx c S lo hi nx = some e) (hn : ExA nx) : ExA e := by
   unfold ptsEx at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · rw [Exec.natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · rw [Exec.natSeq_eq] at h; obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exA_runsNext {c S lo hi d n : ℕ} {nx e : Ex} (h : runsNext c S lo hi d n nx = some e) (hn : ExA nx) :
     ExA e := by
   unfold runsNext at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exA_witRV {g : G} {q : ℕ} {fs : List Fr} {x c0 S lo hi : ℕ} {nx e : Ex} (h : WitRV g q fs x c0 S lo hi nx e)
     (hn : ExA nx) : ExA e := by

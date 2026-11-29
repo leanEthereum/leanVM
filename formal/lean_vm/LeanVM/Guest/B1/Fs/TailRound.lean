@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Fs.TailRoundP
 public import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.B1
 
@@ -18,11 +19,11 @@ open LeanVM.Guest.Core
 /-- `opening_tail_round`'s core IR is its meaning. -/
 abbrev opening_tail_round_Spec : Prop := opening_tail_round_SpecP coreProgram
 
-theorem find_opening_tail_round : coreProgram.find? "opening_tail_round" = some
+theorem find_opening_tail_round : coreProgram.find? fn_idx% «opening_tail_round» = some
     fn% «opening_tail_round» :=
   coreProgram_find?_at (j := idx% «opening_tail_round») rfl
 
-instance finds_opening_tail_round : Finds coreProgram "opening_tail_round" Fn.«opening_tail_round».core :=
+instance finds_opening_tail_round : Finds coreProgram fn_idx% «opening_tail_round» Fn.«opening_tail_round».core :=
   ⟨find_opening_tail_round⟩
 
 /-- **`opening_tail_round`'s core IR is its meaning.** -/

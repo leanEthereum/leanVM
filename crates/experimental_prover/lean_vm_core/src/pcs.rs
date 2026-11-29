@@ -20,7 +20,7 @@
 //!
 //! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
 //! Johnson list decoding with OOD binding and round-by-round soundness
-//! ([`::pcs::whir::SECURITY_BITS`]). L0 takes its OOD sample right after its root
+//! ([`crate::SECURITY_BITS`]). L0 takes its OOD sample right after its root
 //! ([`::pcs::ood`]); each deeper commitment takes one inside the opening, after its own grind. The base-field
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
@@ -31,8 +31,7 @@ use primitives::field::F64;
 use ::pcs::ood::ood_sample;
 use ::pcs::stack_open::open_batch_mixed_whir_stacked;
 pub use ::pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim};
-use ::pcs::whir::ProverConfig;
-use ::pcs::whir::{ProverData, commit as whir_commit, config_for_rate};
+use ::pcs::whir::{ProverData, commit as whir_commit};
 
 /// Row-batch lanes `2^LOG_BATCH`: the Merkle leaf width (`2^LOG_BATCH` F64
 /// = 512 bytes/leaf) IS WHIR's INITIAL folding factor: the L0 commit is
@@ -41,28 +40,9 @@ use ::pcs::whir::{ProverData, commit as whir_commit, config_for_rate};
 pub(crate) const LOG_BATCH: usize = verifier::INITIAL_FOLDING_FACTOR;
 /// The rate the test suite and the benchmarks prove at. Not a default: every
 /// entry point takes `log_inv_rate` explicitly, and a caller has to choose.
-pub const TEST_LOG_INV_RATE: usize = ::pcs::whir::LOG_INV_RATE_0;
+pub const TEST_LOG_INV_RATE: usize = 1;
 /// The protocol's bounds on `log_inv_rate` and on the committed stack's log-size.
 pub use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
-
-/// The shared WHIR config for a `2^μ`-word witness, memoized per `(μ, log_inv_rate)`.
-fn whir_config(mu: usize, log_inv_rate: usize) -> std::sync::Arc<ProverConfig> {
-    use std::collections::HashMap;
-    use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-    type Cache = Mutex<HashMap<(usize, usize), Arc<ProverConfig>>>;
-    static CACHE: OnceLock<Cache> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut map = cache.lock().unwrap_or_else(PoisonError::into_inner);
-    Arc::clone(map.entry((mu, log_inv_rate)).or_insert_with(|| {
-        assert!(
-            mu >= MIN_STACKED_LOG,
-            "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by placements_of)"
-        );
-        let config = config_for_rate(mu, log_inv_rate)
-            .unwrap_or_else(|e| panic!("whir config for mu={mu}, log_inv_rate={log_inv_rate}: {e}"));
-        Arc::new(config)
-    }))
-}
 
 /// A committed `K`-valued witness plus the data needed to open it. The witness
 /// itself is not retained (the caller still owns it and passes it back to
@@ -104,7 +84,7 @@ pub fn commit(
         shape.committed_len(),
         "witness must be the committed lanes"
     );
-    let (commitment, prover_data) = whir_commit(witness, mu, LOG_BATCH, log_inv_rate);
+    let (commitment, prover_data) = whir_commit(witness, mu, log_inv_rate);
     ps.add_root(&commitment.root);
     let ood = ood_sample(ps, witness, mu);
     Committed {
@@ -140,23 +120,8 @@ pub fn open(ps: &mut ProverState, c: Committed, q: Vec<F64>, points: &[StackClai
     let lane_block = 1usize << (c.mu - LOG_BATCH);
     assert_eq!(q.len() % lane_block, 0, "witness must be whole committed lanes");
     assert!(q.len() <= 1usize << c.mu, "witness must fit the announced size");
-    let cfg = whir_config(c.mu, c.log_inv_rate);
+    let cfg = verifier::derive_config(c.mu, c.log_inv_rate)
+        .unwrap_or_else(|e| panic!("whir config for mu={}, log_inv_rate={}: {e}", c.mu, c.log_inv_rate));
     let points = [points, &[c.ood]].concat();
     open_batch_mixed_whir_stacked(ps, c.mu, q, c.prover_data, &cfg, &points, ring)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// What lets all three verifiers check a plain range instead of re-deriving
-    /// the ladder: every size in the window is configurable at every rate.
-    #[test]
-    fn supported_window_is_configurable() {
-        for rate in MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE {
-            for mu in MIN_STACKED_LOG..=MAX_STACKED_LOG {
-                assert!(config_for_rate(mu, rate).is_ok(), "mu={mu} rate={rate}");
-            }
-        }
-    }
 }

@@ -209,7 +209,7 @@ theorem canon_of_recs {st st' : LCert.St} {q : ℕ} (h : D.Canon st q) (hx : st'
 
 theorem stAt_canon (c : Ctx) (p : ℕ) : D.Canon (D.stAt c p) p := by
   unfold LCert.stAt
-  simp only [seqN_eq]
+  simp only [seqN_eq, Core.dropR_eq]
   rw [show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
   cases hd : D.stmtS.drop (p / stmtC) with
   | nil => exact .inr (.inr ⟨rfl, rfl⟩)
@@ -223,7 +223,7 @@ theorem stAt_canon (c : Ctx) (p : ℕ) : D.Canon (D.stAt c p) p := by
 
 theorem recAtP_eq (p : ℕ) : D.recAtP p = D.recAt p := by
   unfold LCert.recAtP LCert.recAt
-  rw [show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
+  rw [Core.dropR_eq, show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
   cases hd : D.stmtS.drop (p / stmtC) with
   | nil =>
     have : D.stmtS.getD (p / stmtC) 0 = 0 := by
@@ -373,7 +373,7 @@ theorem cross_spec (hs : D.CutsSorted) {st st' : LCert.St} {q : ℕ} (hcr : st.c
 
 /-- A tail call's check: its block's context ends past the next position, its atoms' limit at most
 past its anchor, the next cut not at the next position. -/
-theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : String}
+theorem ctlOk_tail {G : Check.Glob} {C : Check.Cert} {st : LCert.St} {q y lo : ℕ} {v : V} {f : FnId}
     {args : List V} (h : D.ctlOk G C st q y (.callIf v f args) = some lo) (h6 : sKind y = 6) :
     q + 2 = st.c.e ∧ D.lim st ≤ sAnchor y + 1 ∧ ∀ r, st.cr.head? = some r → r.1 ≠ q + 1 := by
   simp only [LCert.ctlOk, seqN_eq] at h
@@ -557,7 +557,7 @@ theorem chk_of_walk {G : Check.Glob} {C : Check.Cert} {body : List Stmt} {q : �
 theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.CutsSorted)
     (hroot : RootOk D (sizeL cf.body)) (h : D.bodyOk G C cf = true) :
     D.Walks G C cf.body ⟨sizeL cf.body, 0, 0⟩ 0 cf.body := by
-  simp only [LCert.bodyOk, seqN_eq] at h
+  simp only [LCert.bodyOk, seqN_eq, sizeLR_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
   refine walks_of_fold (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ (fun _ _ _ _ ↦ atomGate_atomAt) hx
@@ -573,7 +573,7 @@ theorem walks_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.Cuts
 theorem enter_first_of_bodyOk {G : Check.Glob} {C : Check.Cert} {cf : Fn} (hs : D.CutsSorted)
     (hroot : RootOk D (sizeL cf.body)) (h : D.bodyOk G C cf = true) {s : Stmt} {c : Ctx}
     (hat : AtL ⟨sizeL cf.body, 0, 0⟩ 0 cf.body 0 s c) : D.EnterOk 0 ⟨sizeL cf.body, 0, 0⟩ 0 0 c := by
-  simp only [LCert.bodyOk, seqN_eq] at h
+  simp only [LCert.bodyOk, seqN_eq, sizeLR_eq] at h
   obtain ⟨x, hx, -⟩ := option_rec_some h
   obtain ⟨h1, h2⟩ := hroot
   refine enter_first (ok := D.atomAt C) hs ⟨?_, ?_, ?_, by simp⟩ hx hat atomGate_atomAt
@@ -599,7 +599,7 @@ theorem stAt_cr (hs : D.CutsSorted) (c : Ctx) (p : ℕ) : (D.stAt c p).cr = D.cu
   rw [← dropWhile_eq_filter p _ hs]
   unfold LCert.stAt
   simp only [seqN_eq]
-  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
   cases l with
   | nil => rfl
   | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -607,7 +607,7 @@ theorem stAt_cr (hs : D.CutsSorted) (c : Ctx) (p : ℕ) : (D.stAt c p).cr = D.cu
 theorem stAt_pb (c : Ctx) (p : ℕ) : (D.stAt c p).pb = [] := by
   unfold LCert.stAt
   simp only [seqN_eq]
-  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
   cases l with
   | nil => rfl
   | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -617,7 +617,7 @@ theorem stAt_ci (hs : D.CutsSorted) (c : Ctx) (p : ℕ) :
   have h1 : (D.stAt c p).ci = D.cuts.countP (fun r ↦ Nat.blt r.1 p) := by
     unfold LCert.stAt
     simp only [seqN_eq]
-    generalize D.stmtS.drop (Nat.div p stmtC) = l
+    generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
     cases l with
     | nil => rfl
     | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -683,7 +683,7 @@ theorem stAt_zero (hY : D.lay.ok = true) (c : Ctx) : (D.stAt c 0).b = 0 ∧ (D.s
   have h0 : (D.lay.blk 0).cs = 0 := (Layout.root hY).2.2.1
   unfold LCert.stAt
   simp only [seqN_eq, Nat.beq_refl, Bool.cond_true, h0]
-  generalize D.stmtS.drop (Nat.div 0 stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div 0 stmtC) = l
   cases l with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons x xs => cases Nat.beq (0 % stmtC) 0 <;> exact ⟨rfl, rfl, rfl⟩

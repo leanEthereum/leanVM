@@ -19,6 +19,7 @@ import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
 import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed
@@ -30,7 +31,7 @@ import LeanVM.Guest.StmtsAppend
   a run of its frame (read by no instruction), range checks `L` and `L - fl` below `34` (the memory
   below `2^6`), reads `g^(2^L)` (and above the floor `g^(2^(L-1))`) from the table and calls
   `assert_small_g_power` once (`L = fl`) or twice: on `g^N` and the table it returns `g^L`,
-  `L = max fl (log2Ceil N)`, within `fs f + 2 · fs "assert_small_g_power"` words. Its walk
+  `L = max fl (log2Ceil N)`, within `fs f + 2 · fs fn_idx% «assert_small_g_power»` words. Its walk
   (`lc_walk`) takes the check above the floor as the valuation says.
 * `asg_completeAtBE`, `lce_completeAtBE`: the same by trees exact on the memory (`Tree.Every (ExactAt …)`). `assert_small_g_power`'s digits (`asgHint`) are its honest
   valuation's (`asg_holds_ofD`); `log2_ceil_in_the_exponent`'s bits (`lcSites`) are its frame's words (`lcBits`, `N`'s
@@ -56,7 +57,7 @@ def lcMin : List Stmt :=
   [.atom (.const (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#0")) invGenWord), .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#1")) (.n (valf% «log2_ceil_in_the_exponent» "g_N")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#0"))),
     .atom (.const (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#2")) invGenWord), .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#3")) (.n (valf% «log2_ceil_in_the_exponent» "g_log")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#2"))),
     .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#4")) (.n (valf% «log2_ceil_in_the_exponent» "g_squares")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#3"))), .atom (.load (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#5")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#4")) 0),
-    .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#1")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#5"))), .call "assert_small_g_power" [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")] []]
+    .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#1")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6")) (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#5"))), .call fn_idx% «assert_small_g_power» [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")] []]
 
 /-- The expansion of `log2_ceil_in_the_exponent` at the floor `fl`, 34 bits. -/
 def lcBody (fl : ℕ) : List Stmt :=
@@ -68,7 +69,7 @@ def lcBody (fl : ℕ) : List Stmt :=
     .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "g_log")) (.n (valf% «log2_ceil_in_the_exponent» "s4#2")) (.n (valf% «log2_ceil_in_the_exponent» "s4#1"))),
     .atom (.rangeCheck (.n (valf% «log2_ceil_in_the_exponent» "s4#2")) (.n (valf% «log2_ceil_in_the_exponent» "s4#3")) (.n (valf% «log2_ceil_in_the_exponent» "s4#4")) (.n (valf% «log2_ceil_in_the_exponent» "s4#5")) (.n (valf% «log2_ceil_in_the_exponent» "s4#0"))),
     .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s5#0")) (.n (valf% «log2_ceil_in_the_exponent» "g_squares")) (.n (valf% «log2_ceil_in_the_exponent» "g_log"))), .atom (.load (.n (valf% «log2_ceil_in_the_exponent» "s5#1")) (.n (valf% «log2_ceil_in_the_exponent» "s5#0")) 0),
-    .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s5#1")) (.n (valf% «log2_ceil_in_the_exponent» "s5#2")) (.n (valf% «log2_ceil_in_the_exponent» "g_N"))), .call "assert_small_g_power" [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")] [],
+    .atom (.mul (.n (valf% «log2_ceil_in_the_exponent» "s5#1")) (.n (valf% «log2_ceil_in_the_exponent» "s5#2")) (.n (valf% «log2_ceil_in_the_exponent» "g_N"))), .call fn_idx% «assert_small_g_power» [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")] [],
     .atom (.const (.n (valf% «log2_ceil_in_the_exponent» "s6#0")) (word (2 ^ fl) 0)), .atom (.add (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) (.n (valf% «log2_ceil_in_the_exponent» "g_log")) (.n (valf% «log2_ceil_in_the_exponent» "s6#0"))),
     .ite (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) [] lcMin, .atom (.copy (.n (valf% «log2_ceil_in_the_exponent» "s7#0")) (.n (valf% «log2_ceil_in_the_exponent» "g_log"))), .ret [.n (valf% «log2_ceil_in_the_exponent» "s7#0")]]
 
@@ -78,7 +79,7 @@ theorem log2_ceil_in_the_exponent_L0_L34_body : Fn.body fn% «log2_ceil_in_the_e
 theorem log2_ceil_in_the_exponent_L16_L34_body : Fn.body fn% «log2_ceil_in_the_exponent__L16_L34» =
     lcBody 16 := by kernel_rfl
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## The layouts -/
 
@@ -152,7 +153,7 @@ theorem asgPre_straight : asgPre.all Main.Stmt.straight = true := by decide +ker
 theorem asgPre_loads : asgPre.filterMap Stmt.loadS =
     (List.range 9).map fun j ↦ (.n (asgPtr j), 34 + 16 * j) := by decide +kernel
 
-theorem asg_not_loop : coreProgram.loop "assert_small_g_power" = false := by
+theorem asg_not_loop : coreProgram.loop fn_idx% «assert_small_g_power» = false := by
   rw [Program.loop_of_find? find_assert_small_g_power]; decide +kernel
 
 /-- `assert_small_g_power`'s computed hint: the nine digits of its argument's exponent. -/
@@ -181,9 +182,9 @@ theorem asgHint_exact {rd : Reader} {σ : Val} {e : ℕ} (he : e < 2 ^ 36) (e0 :
 /-- **`assert_small_g_power`, placed, bounded and exact**: within its frame, by a tree popping nothing, every node
 exact on the memory. -/
 theorem asg_completeAtBE (κ : ℕ) (hκ4 : 4 ≤ κ) (sqE e : ℕ) (he : e < 2 ^ 36) :
-    CompleteAtDTBR fs cert κ "assert_small_g_power" (log2Lin sqE)
+    CompleteAtDTBR fs cert κ fn_idx% «assert_small_g_power» (log2Lin sqE)
       [gen ^ e, ofK (Parameters.addressOfIndex sqE)] (Returns [])
-      (fun rd t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) (fs "assert_small_g_power") := by
+      (fun rd t => t.pops coreProgram rd = [] ∧ t.Every (ExactAt coreProgram rd)) (fs fn_idx% «assert_small_g_power») := by
   have h := completeAt_leafBE (fs := fs) (cert := cert) (Q := fun rd => ExactAt coreProgram rd)
     find_assert_small_g_power asg_not_loop κ (log2Lin sqE) [gen ^ e, ofK (Parameters.addressOfIndex sqE)] [] []
     (fun _ ↦ []) (fun _ ↦ []) (fun _ ↦ List.Forall₂.nil) ?_
@@ -260,10 +261,10 @@ theorem lc_walk (fl : ℕ) (σ : Val) : walk σ (lcBody fl) = .ret (lcEvs fl σ)
   · simp [h, lcEvs, Out.seq, Out.pre, walk_straight_fall σ lcMin lcMin_straight, Main.slEvs]
 
 /-- The asserted call on `g^(2^L) / g_N`. -/
-def lcCall1 : Call := ⟨"assert_small_g_power", [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [], true⟩
+def lcCall1 : Call := ⟨fn_idx% «assert_small_g_power», [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [], true⟩
 
 /-- The asserted call above the floor. -/
-def lcCall2 : Call := ⟨"assert_small_g_power", [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [], true⟩
+def lcCall2 : Call := ⟨fn_idx% «assert_small_g_power», [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [], true⟩
 
 theorem lcEvs_parts (fl : ℕ) (σ : Val) :
     allocDsts (lcEvs fl σ) = [] ∧ allocs σ (lcEvs fl σ) = [] ∧
@@ -278,12 +279,12 @@ theorem lcEvs_parts (fl : ℕ) (σ : Val) :
   have h1 : (lcHead fl).filterMap Main.Stmt.allocSz = [] := rfl
   have h2 : (lcHead fl).filterMap Main.Stmt.addrS = [] := rfl
   have h3 : (lcHead fl).filterMap Main.Stmt.callS =
-      [(none, "assert_small_g_power", [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [])] := rfl
+      [(none, fn_idx% «assert_small_g_power», [.n (valf% «log2_ceil_in_the_exponent» "s5#2"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [])] := rfl
   have h4 : (lcHead fl).filterMap Stmt.loadS = [(.n (valf% «log2_ceil_in_the_exponent» "s5#0"), 0)] := rfl
   have m1 : lcMin.filterMap Main.Stmt.allocSz = [] := rfl
   have m2 : lcMin.filterMap Main.Stmt.addrS = [] := rfl
   have m3 : lcMin.filterMap Main.Stmt.callS =
-      [(none, "assert_small_g_power", [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [])] := rfl
+      [(none, fn_idx% «assert_small_g_power», [.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")], [])] := rfl
   have m4 : lcMin.filterMap Stmt.loadS = [(.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#4"), 0)] := rfl
   rw [h1] at a1 a2
   rw [h2] at a3
@@ -315,13 +316,13 @@ theorem lc_holds_iff (fl : ℕ) (C : CallRel) (rd : Reader) (σ : Val) (kret : L
         LoadHolds rd (σ (.n (valf% «log2_ceil_in_the_exponent» "s4#3"))) 0 (σ (.n (valf% «log2_ceil_in_the_exponent» "s4#5")))) ∧
       σ (.n (valf% «log2_ceil_in_the_exponent» "s5#0")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares")) * σ (.n (valf% «log2_ceil_in_the_exponent» "g_log")) ∧ LoadHolds rd (σ (.n (valf% «log2_ceil_in_the_exponent» "s5#0"))) 0 (σ (.n (valf% «log2_ceil_in_the_exponent» "s5#1"))) ∧
       σ (.n (valf% «log2_ceil_in_the_exponent» "s5#1")) = σ (.n (valf% «log2_ceil_in_the_exponent» "s5#2")) * σ (.n (valf% «log2_ceil_in_the_exponent» "g_N")) ∧
-      C "assert_small_g_power" [σ (.n (valf% «log2_ceil_in_the_exponent» "s5#2")), σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares"))] [] ∧
+      C fn_idx% «assert_small_g_power» [σ (.n (valf% «log2_ceil_in_the_exponent» "s5#2")), σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares"))] [] ∧
       σ (.n (valf% «log2_ceil_in_the_exponent» "s6#0")) = word (2 ^ fl) 0 ∧ σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_log")) + σ (.n (valf% «log2_ceil_in_the_exponent» "s6#0")) ∧
       (IsInK (σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1"))) ∧ (σ (.n (valf% «log2_ceil_in_the_exponent» "s6#1")) ≠ 0 →
         σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#0")) = invGenWord ∧ σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#1")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_N")) * σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#0")) ∧ σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#2")) = invGenWord ∧
         σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#3")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_log")) * σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#2")) ∧ σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#4")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares")) * σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#3")) ∧
         LoadHolds rd (σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#4"))) 0 (σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#5"))) ∧ σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#1")) = σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6")) * σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#5")) ∧
-        C "assert_small_g_power" [σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6")), σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares"))] [])) ∧
+        C fn_idx% «assert_small_g_power» [σ (.n (valf% «log2_ceil_in_the_exponent» "s6.t.s0#6")), σ (.n (valf% «log2_ceil_in_the_exponent» "g_squares"))] [])) ∧
       σ (.n (valf% «log2_ceil_in_the_exponent» "s7#0")) = σ (.n (valf% «log2_ceil_in_the_exponent» "g_log")) ∧ kret [σ (.n (valf% «log2_ceil_in_the_exponent» "s7#0"))] := by
   rw [lcBody]
   simp only [Stmt.HoldsList]
@@ -333,7 +334,7 @@ theorem lc_holds_iff (fl : ℕ) (C : CallRel) (rd : Reader) (σ : Val) (kret : L
 
 /-- `assert_small_g_power`'s call on `g^e` and the table at `sqE`. -/
 def asgKid (sqE e : ℕ) : Kid :=
-  ⟨"assert_small_g_power", true, [gen ^ e, ofK (Parameters.addressOfIndex sqE)], log2Lin sqE,
+  ⟨fn_idx% «assert_small_g_power», true, [gen ^ e, ofK (Parameters.addressOfIndex sqE)], log2Lin sqE,
     Returns []⟩
 
 /-- The run of its frame `log2_ceil_in_the_exponent` hints the bits into. -/
@@ -370,13 +371,13 @@ theorem clog2_eq_log2Ceil (w : ℕ) : clog2 w = log2Ceil w := by
 exponent table it returns `g^L`, `L = max fl (log2Ceil N) < 34`, the hinted bits of `N` in its
 frame, within its frame and two frames of `assert_small_g_power`, by a tree every node of which is exact on the memory: its bits are
 `N`'s, its `⌈log₂⌉` theirs. -/
-theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : String} {fn : Fn}
+theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
     (hf : coreProgram.find? name = some fn) (hp : fn.params = [.n (valf% «log2_ceil_in_the_exponent» "g_N"), .n (valf% «log2_ceil_in_the_exponent» "g_squares")])
     (hb : fn.body = lcBody fl) (hl : coreProgram.loop name = false) (κ : ℕ) (hκ6 : 6 ≤ κ)
     (N sqE : ℕ) (hN : N < 2 ^ 34) (hL : max fl (log2Ceil N) < 34) :
     CompleteAtDTBR fs cert κ name (log2Lin sqE) [gen ^ N, ofK (Parameters.addressOfIndex sqE)]
       (Returns [gen ^ max fl (log2Ceil N)]) (fun rd t => t.Every (ExactAt coreProgram rd))
-      (fs name + 2 * fs "assert_small_g_power") := by
+      (fs name + 2 * fs fn_idx% «assert_small_g_power») := by
   intro fp
   set L := max fl (log2Ceil N) with hLdef
   set b := fp + fs name with hbdef
@@ -398,7 +399,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : String} {fn : Fn}
   have hκ4 : 4 ≤ κ := by omega
   let Tk : Reader → List (Tree → Prop) := fun rd =>
     (kids.map fun _ (t : Tree) => t.pops coreProgram rd = []).map fun T t => T t ∧ t.Every (ExactAt coreProgram rd)
-  have hkids : KidsDTBR fs cert κ kids Tk (kids.map fun _ ↦ fs "assert_small_g_power") := by
+  have hkids : KidsDTBR fs cert κ kids Tk (kids.map fun _ ↦ fs fn_idx% «assert_small_g_power») := by
     by_cases hLf : L = fl
     · have hex : extra = [] := ite_pos' hLf
       simp only [kids, Tk, hex, KidsDTBR, List.map_cons, List.map_nil, List.headD_cons, List.tail_cons, asgKid]
@@ -409,7 +410,7 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : String} {fn : Fn}
         (N - (2 ^ (L - 1) + 1)) (lt_of_le_of_lt (Nat.sub_le _ _) (lt_trans hN (by norm_num))), trivial⟩
   obtain ⟨Nk, Lk, outs, hNb, ho, hW, hD, -, hK⟩ := kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) κ kids Tk
     _ hkids b
-  have hNb' : Nk ≤ 2 * fs "assert_small_g_power" := by
+  have hNb' : Nk ≤ 2 * fs fn_idx% «assert_small_g_power» := by
     refine hNb.trans ?_
     by_cases hLf : L = fl
     · simp only [kids, extra, hLf, ↓reduceIte, List.map_cons, List.map_nil, kidsBoundL, asgKid, List.headD_cons,

@@ -15,7 +15,7 @@ forms, each the statement's definition with the hash a query: the game (`SufCma.
 `forgeryGameWithHash`) and leanXMSS's algorithms
 (`LeanXmss.Verification`, `LeanXmss.KeyGenerationAndSigning`, the scheme
 `LeanXmss.RandomPermutationModel.schemeWithHash`).
-`Common.WithHashBridge` proves the statement's the hash-query forms with the hash Keccak-256 over
+`Common.AdvBudget` proves the statement's the hash-query forms with the hash Keccak-256 over
 `π`.
 -/
 
@@ -60,7 +60,7 @@ variable {Seed PK SK Req Resp F : Type}
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
 queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
 leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.SeedKey` shows the
+rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.StaticSwap` shows the
 two have the same success when `rederive` reruns queries of `derive`.) -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/

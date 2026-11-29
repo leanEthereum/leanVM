@@ -117,7 +117,7 @@ noncomputable def Before (σ : Val) (p : ℕ) (ss : List Stmt) (q : ℕ) : List 
   ((walkP σ p ss).evs.filter fun x ↦ decide (x.1 < q)).map Prod.snd
 
 /-- **Written when the path reaches position `q`**: the own preconditions, and the writes of its events before. -/
-def WAt (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (p : ℕ) (ss : List Stmt) (q : ℕ)
+def WAt (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (p : ℕ) (ss : List Stmt) (q : ℕ)
     (x : K) : Prop :=
   WrittenC sigOf H rd σ ws0 (Before σ p ss q) x
 
@@ -480,7 +480,7 @@ theorem walk_split (c : Ctx) (p : ℕ) (ss : List Stmt) {es1 es2 : List Ev} {e :
 
 section
 
-variable {sigOf : String → HSig} {H : HCert} {rd : Reader} {ws0 : List E} {p : ℕ} {ss : List Stmt}
+variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {ws0 : List E} {p : ℕ} {ss : List Stmt}
 
 theorem writtenC_mono {es es' : List Ev} (h : ∀ e ∈ es, e ∈ es') {x : K} (hx : WrittenC sigOf H rd σ ws0 es x) :
     WrittenC sigOf H rd σ ws0 es' x :=
@@ -596,20 +596,20 @@ theorem HFact.w_after_load {c : Ctx} {q : ℕ} {d : V} {k off : ℕ} {c' : Ctx}
   wAt_after hat hr hs rfl (show (m.shift off).addr σ = cellAt σ (V.n k) off from (cellAt_env hm off).symm)
 
 /-- **A call's guarantees at its words are written after it** (`callC`'s pushes). -/
-theorem wAt_call {c : Ctx} {q : ℕ} {f : String} {args rets : List V} {c' : Ctx}
+theorem wAt_call {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
     (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {x : K}
     (hx : PostSet rd (sigOf f) ((args ++ rets).map σ) x) : WAt sigOf H rd σ ws0 p ss (q + 1) x :=
   wAt_after hat hr hs (e := .call f args rets) rfl hx
 
 /-- **A callee's `post` cell, instantiated at a call, is written after it.** -/
-theorem HFact.w_after_post {c : Ctx} {q : ℕ} {f : String} {args rets : List V} {c' : Ctx}
+theorem HFact.w_after_post {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
     (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {ms : List CCell}
     (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {cs ci : CCell} (hc : cs ∈ (sigOf f).post)
     (hi : instC ms cs = some ci) : (HFact.w ci).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
   HFact.w_of_inst hms hi (wAt_call hat hr hs (.inl (.inl ⟨cs, hc, rfl⟩)))
 
 /-- **A callee's `postR` run, instantiated at a call, is written after it.** -/
-theorem HFact.run_after_postR {c : Ctx} {q : ℕ} {f : String} {args rets : List V} {c' : Ctx}
+theorem HFact.run_after_postR {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}
     (hat : AtL c p ss q (.call f args rets) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck) {ms : List CCell}
     (hms : MsOk (vw σ) ms (slotW ((args ++ rets).map σ))) {r : CRun} (hrr : r ∈ (sigOf f).postR) {R : PRun}
     (hi : instR ms r = some R) : (HFact.run R).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=

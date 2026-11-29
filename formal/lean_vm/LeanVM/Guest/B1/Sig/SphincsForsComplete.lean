@@ -393,7 +393,7 @@ theorem sForsTree_nb {pad : Nat} {pp a0 a1 : V} {bit val : Nat → V} {c b : Nat
       (Stmt.valsList (sForsTree pad pp a0 a1 bit val c b).1) := by
   have hy := sForsAt_leaf_next a1 val c b
   have hlw : forsLeafWidth c = 9 := rfl
-  simp only [sForsTree]
+  rw [sForsTree_next, sForsTree_fst]
   set A := sForsAt a1 val c 0 (b + 1) with hA
   obtain ⟨hseqA, hadrA⟩ := sForsAt_seq (a1 := a1) (val := val) (c := c) (z := 0) (x := b + 1)
     (ha1.mono' (by omega)) (fun _ => (hvn 0 (by omega)).mono' (by omega))

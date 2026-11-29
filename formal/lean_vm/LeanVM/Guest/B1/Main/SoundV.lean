@@ -42,11 +42,11 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 /-- **`main`'s witness, decoded from the frame map `V`.** -/
 noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap)
     (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
-  decWit σ rd (fun args => Sig.xmssSigOf (V name% «main_loop2» args []))
-    (fun p => Sig.sphincsSigOf (V "verify_sig_lean_sphincs" [p, σ (.n (val% «main» "byte_bits"))] []) V)
-    (fun args rets => Da.dvWit (V "da_verify" args rets) V)
-    (fun args => piOf rd (V "verify_sub" args []) V)
-    (fun args => aggHints rd (V "aggregate_claims" args []))
+  decWit σ rd (fun args => Sig.xmssSigOf (V fn_idx% «main_loop2» args []))
+    (fun p => Sig.sphincsSigOf (V fn_idx% «verify_sig_lean_sphincs» [p, σ (.n (val% «main» "byte_bits"))] []) V)
+    (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
+    (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
+    (fun args => aggHints rd (V fn_idx% «aggregate_claims» args []))
 
 /-- **`main`, soundly, its witness decoded from the frame map** (G6's `MainSoundV`). -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=

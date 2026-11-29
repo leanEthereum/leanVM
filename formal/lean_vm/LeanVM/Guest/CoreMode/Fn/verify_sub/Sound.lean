@@ -11,6 +11,7 @@ public import LeanVM.Guest.CoreMode.Fn.verify_sub.ResVs
 public import LeanVM.Guest.CoreMode.Fn.verify_sub.Fam
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
+public import LeanVM.Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
@@ -30,7 +31,7 @@ def vsE (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
 /-- **`verify_sub`'s exponents** (`vsPows`, `vsLes`): each listed value `g^(E v)` within its bounds, the orders, the
 cursors. -/
 theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node name% «verify_sub» σ bufs kids)
+    {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
     (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
         σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
@@ -119,13 +120,13 @@ theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = �
 
 /-- **`verify_sub`'s exponent family holds** at an honest instance (`vsExp`). -/
 theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.vsExp fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vsExp_inst hr hI ht hf r' h
   | .lt a b, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨hn, h⟩ := h
-    have hf' : f = name% «verify_sub» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -176,7 +177,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .sub c q, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, rfl⟩, hcx⟩, hco⟩ := h
-    have hf' : f = name% «verify_sub» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht

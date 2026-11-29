@@ -37,7 +37,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- **One iteration on its loads' region**, the next one (if any) given: a body of atoms `pre`
 then the self-call guarded by `c` with the counter `nx`, its atoms holding on `σ`. -/
-theorem loop6_relIn_step {name : String} {fn : Fn} (hf : coreProgram.find? name = some fn)
+theorem loop6_relIn_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     {pre : List Stmt} {c nx : ℕ}
     (hb : fn.body = pre ⧺ [.callIf (.n c) name [.n nx, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []])
     (hpar : fn.params = loopParams) (hat : pre.all isAtom = true)
@@ -112,7 +112,7 @@ theorem loop6_relIn_step {name : String} {fn : Fn} (hf : coreProgram.find? name 
     exact hnext hk1
 
 /-- **A loop of six parameters runs from `1`**, every iteration given its successor. -/
-theorem loop6_relIn_guard {name : String} {rd : Reader} {R : ℕ → Prop} {a2 a3 a4 a5 : E} {m : ℕ}
+theorem loop6_relIn_guard {name : FnId} {rd : Reader} {R : ℕ → Prop} {a2 a3 a4 a5 : E} {m : ℕ}
     (hstep : ∀ k < m, (k + 1 < m → coreProgram.RelIn rd R name
       [gen ^ (k + 1), gen ^ m, a2, a3, a4, a5] []) →
         coreProgram.RelIn rd R name [gen ^ k, gen ^ m, a2, a3, a4, a5] []) :

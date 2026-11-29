@@ -80,7 +80,7 @@ theorem SplicePops.congr_ks {ss : List Stmt} {ks ks' : List (List Pop)} {p : Lis
     (h : SplicePops rd σ ss ks p) (e : ks = ks') : SplicePops rd σ ss ks' p := e ▸ h
 
 /-- **A conditional call pops its callee's entries**, a phantom's when not taken. -/
-theorem SplicePops.callIf (c : V) (f : String) (args : List V) (k : List Pop) :
+theorem SplicePops.callIf (c : V) (f : FnId) (args : List V) (k : List Pop) :
     SplicePops rd σ [.callIf c f args] [k] k := by
   refine ⟨[.inK c, if σ c = 0 then .skip f args else .call f args []], ?_, ?_, ?_⟩
   · simp [walk, walk1, Out.seq, Out.pre]

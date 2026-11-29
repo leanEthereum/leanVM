@@ -16,7 +16,7 @@ import Statement.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.Compile.Rom.Decode
+public import LeanVM.Protocol.Compile.Rom.Potential
 
 /-!
 # The verifier against the random oracles

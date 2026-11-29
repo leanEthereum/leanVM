@@ -76,6 +76,24 @@ theorem termsEval_termsMul (a b : Terms R) :
 
 end TermsEval
 
+/-- `x * y` in `K`, without the product when a factor is `1`: what the kernel's decisions
+evaluate, `K`'s product being a carry-less loop of `64` steps. -/
+def mulK (x y : K) : K := if x = 1 then y else if y = 1 then x else x * y
+
+theorem mulK_eq (x y : K) : mulK x y = x * y := by
+  unfold mulK
+  split_ifs with hx hy
+  · rw [hx, one_mul]
+  · rw [hy, mul_one]
+  · rfl
+
+/-- `termsMul` over `K`, its coefficients multiplied by `mulK`. -/
+def termsMulK (a b : Terms K) : Terms K :=
+  a.flatMap fun s ↦ b.map fun t ↦ (s.1 ++ t.1, mulK s.2 t.2)
+
+theorem termsMulK_eq (a b : Terms K) : termsMulK a b = termsMul a b := by
+  simp only [termsMulK, termsMul, mulK_eq]
+
 /-- Lifting the coefficients evaluates as lifting the value. -/
 theorem termsEval_map_ofK (r : ℕ → K) (l : Terms K) :
     termsEval (fun i ↦ ofK (r i)) (l.map fun u ↦ (u.1, ofK u.2)) = ofK (termsEval r l) := by
@@ -227,6 +245,21 @@ def Coef.evK : Coef → K
 /-- `GEN` is the generator of `K`, lifted. -/
 theorem gen_eq_ofK : Verifier.gen = ofK g := rfl
 
+/-- `Coef.evK`, its products by `mulK`: what `refNF` evaluates. -/
+def Coef.evKFast : Coef → K
+  | .zero => 0
+  | .one => 1
+  | .gen => g
+  | .gpow e => g ^ e
+  | .genPow e => g ^ e
+  | .add a b => a.evKFast + b.evKFast
+  | .mul a b => mulK a.evKFast b.evKFast
+
+theorem Coef.evKFast_eq : ∀ c : Coef, c.evKFast = c.evK
+  | .zero | .one | .gen | .gpow _ | .genPow _ => rfl
+  | .add a b => by rw [Coef.evKFast, Coef.evK, a.evKFast_eq, b.evKFast_eq]
+  | .mul a b => by rw [Coef.evKFast, Coef.evK, a.evKFast_eq, b.evKFast_eq, mulK_eq]
+
 /-- Every coefficient lies in `K`: its value is the lift of its value in `K`. -/
 theorem Coef.ev_eq : ∀ c : Coef, c.ev = ofK c.evK
   | .zero => by simp [Coef.ev, Coef.evK]
@@ -273,6 +306,12 @@ def FormC.toForm (f : FormC) : Form := ⟨f.terms.map fun t ↦ (t.1, t.2.ev)⟩
 
 /-- Its terms over `K`. -/
 def FormC.termsK (f : FormC) : Terms K := f.terms.map fun t ↦ (t.1, t.2.evK)
+
+/-- Its terms over `K`, by `Coef.evKFast`. -/
+def FormC.termsKFast (f : FormC) : Terms K := f.terms.map fun t ↦ (t.1, t.2.evKFast)
+
+theorem FormC.termsKFast_eq (f : FormC) : f.termsKFast = f.termsK := by
+  simp only [FormC.termsKFast, FormC.termsK, Coef.evKFast_eq]
 
 /-- `Flushes` with symbolic coefficients. -/
 structure FlushesC where
@@ -470,7 +509,7 @@ theorem refSide_eq : ∀ (t : Fin 6) (side : Side),
 
 /-- The canonical forms of the verifier's flushes of a side over `K`, sixteen slots each. -/
 def refNF (t : Fin 6) (side : Side) : List (List (Terms K)) :=
-  (refSideC t side).map fun coords ↦ (List.range 16).map fun k ↦ canon (coords.getD k {}).termsK
+  (refSideC t side).map fun coords ↦ (List.range 16).map fun k ↦ canon (coords.getD k {}).termsKFast
 
 /-- `Form.evaluate` is the value of the form's terms. -/
 theorem evaluate_eq_termsEval (f : Form) (r : ℕ → E) : f.evaluate r = termsEval r f.terms := by
@@ -501,6 +540,7 @@ theorem refSide_eval (t : Fin 6) (side : Side) {n : ℕ} (row : Fin n → K) :
         (List.range 16).map fun k ↦ (coords.getD k {}).evaluate (rowFn row)) =
       (refNF t side).map (·.map fun l ↦ ofK (termsEval (rowK row) l)) := by
   rw [refSide_eq, refNF, List.map_map, List.map_map]
+  simp only [FormC.termsKFast_eq]
   refine List.map_congr_left fun coords _ ↦ ?_
   simp only [Function.comp_apply, List.map_map]
   refine List.map_congr_left fun k _ ↦ ?_

@@ -144,42 +144,42 @@ noncomputable def atomNoHeap (a : Atom) : Bool :=
     (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true) (fun h => hintNoHeap h) (fun _ _ => true) a
 
 /-- **A statement without heap hints whose callees pass `p`**, by the recursors. -/
-noncomputable def quickS (p : String → Bool) (s : Stmt) : Bool :=
+noncomputable def quickS (p : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
 /-- **A block without heap hints whose callees pass `p`**, by the recursors. -/
-noncomputable def quickR (p : String → Bool) (ss : List Stmt) : Bool :=
+noncomputable def quickR (p : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
 /-- Arms without heap hints whose callees pass `p`, by the recursors. -/
-noncomputable def quickA (p : String → Bool) (as : List (List Stmt)) : Bool :=
+noncomputable def quickA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun a => atomNoHeap a) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) as
 
 /-- **A statement's callees pass `p`**, by the recursors. -/
-noncomputable def calleesS (p : String → Bool) (s : Stmt) : Bool :=
+noncomputable def calleesS (p : FnId → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
 /-- **A block's callees pass `p`**, by the recursors. -/
-noncomputable def calleesR (p : String → Bool) (ss : List Stmt) : Bool :=
+noncomputable def calleesR (p : FnId → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
 /-- Arms' callees pass `p`, by the recursors. -/
-noncomputable def calleesA (p : String → Bool) (as : List (List Stmt)) : Bool :=
+noncomputable def calleesA (p : FnId → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba)
     (fun f _ _ => p f) (fun _ f _ => p f) (fun _ fs _ _ => fs.all p) (fun _ => true)

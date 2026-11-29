@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«selector_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `selector_tables`, completely
@@ -186,7 +187,7 @@ returned. -/
 theorem st_holds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)
     (hl1 : p1.length = 32) (rd : Reader)
     (hm : MemLay rd (stOwn ept ept1 ese p p1 ++ stLin ept ept1 p p1)) :
-    coreProgram.Rel rd "selector_tables" [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)]
+    coreProgram.Rel rd fn_idx% «selector_tables» [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)]
       [ofK (addressOfIndex ese)] := by
   obtain ⟨fn, hf, hp, hb⟩ := stFound
   obtain ⟨e0, e1⟩ := stVal_param ept ept1 ese p p1

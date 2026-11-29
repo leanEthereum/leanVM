@@ -103,6 +103,26 @@ theorem cell_getD (H : CheckL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.le
   rw [Nat.zero_add] at this
   simp only [List.getD, List.getElem?_eq_getElem hu, Option.getD_some]; exact this
 
+/-- **The tail call's next cells** read off the table are the certificate's. -/
+theorem nextCellsT_eq (H : CheckL cf C P fs main mc T) (ht : tailArgs cf = tailArgsL cf) :
+    (fnK cf C P fs main mc T).nx = nextCells C.locs fs (tailArgs cf) := by
+  show nextCellsT T fs (tailArgsL cf) = _
+  rw [← ht]
+  unfold nextCellsT nextCells
+  apply List.filterMap_congr
+  intro p _
+  by_cases hlt : p.1.idx < C.locs.length
+  · have hc : vCell (T.vLane p.1.idx) = C.locs.getD p.1.idx 0 := cell_getD H hlt
+    have hb : Nat.blt p.1.idx T.nv = true := by rw [H.nv]; exact Nat.blt_eq.mpr hlt
+    rw [hb, hc, Bool.true_and]
+  · have hb : Nat.blt p.1.idx T.nv = false := by
+      rw [H.nv]; exact Bool.eq_false_iff.mpr fun h ↦ hlt (Nat.blt_eq.mp h)
+    have hg : C.locs.getD p.1.idx 0 = 0 := by
+      simp only [List.getD, List.getElem?_eq_none (Nat.le_of_not_lt hlt), Option.getD_none]
+    have hz : Nat.beq 0 (fs + (2 + p.2)) = false := Bool.eq_false_iff.mpr fun h ↦ by
+      have := Nat.eq_of_beq_eq_true h; omega
+    rw [hb, hg, hz, Bool.false_and]
+
 /-- A value's cell is owned, unless shared, when at least `2`. -/
 theorem ot_ne_zero (H : CheckL cf C P fs main mc T) {u : ℕ} (hu : u < C.locs.length)
     (hc : 2 ≤ cellOf Kf u) : T.oLane (cellOf Kf u) ≠ 0 := by
@@ -130,7 +150,8 @@ theorem tmpCells_bit {P : Plumb} {c : ℕ} (h : bitN (tmpCells P) c = true) : �
   exact ⟨p.1, hp⟩
 
 /-- **The static facts.** -/
-theorem staticD_of_check (H : CheckL cf C P fs main mc T) : StaticD cf C P fs main mc := by
+theorem staticD_of_check (H : CheckL cf C P fs main mc T) (ht : tailArgs cf = tailArgsL cf) :
+    StaticD cf C P fs main mc := by
   -- an operand's home facts
   have hhome : ∀ {q i v st cx}, Opd cf T q i v st cx → v = V.n v.idx ∧
       (C.locs.getD v.idx 0 < fs ∨ C.locs.getD v.idx 0 ∈ nextCells C.locs fs (tailArgs cf)) ∧
@@ -145,6 +166,7 @@ theorem staticD_of_check (H : CheckL cf C P fs main mc T) : StaticD cf C P fs ma
     have hcg := cell_getD H hlt
     unfold cellOf at hcg
     rw [hcg] at h1 h2 h3 h4 h5 h6
+    rw [nextCellsT_eq H ht] at h1
     refine ⟨hv, h1, h2, ?_, fun hm ↦ ?_⟩
     · cases hb : bitN (tmpCells P) (C.locs.getD v.idx 0)
       · exact .inl rfl

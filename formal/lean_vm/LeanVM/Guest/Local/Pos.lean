@@ -89,6 +89,52 @@ theorem sizeA_take_le : ∀ (bs : List (List Stmt)) (i : ℕ), sizeA (bs.take i)
 theorem size_pos (s : Stmt) : 0 < size s := by
   cases s <;> simp [size]
 
+/-- `size`, `sizeL` and `sizeA` by the recursors, which the kernel reduces in a few steps per statement where
+the structural functions go through their `brecOn` (`sizeR_eq`, `sizeLR_eq`, `sizeAR_eq`). -/
+noncomputable def sizeR (s : Stmt) : ℕ :=
+  Stmt.rec (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) s
+
+@[inherit_doc sizeR]
+noncomputable def sizeLR (ss : List Stmt) : ℕ :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) ss
+
+@[inherit_doc sizeR]
+noncomputable def sizeAR (bs : List (List Stmt)) : ℕ :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ ℕ) (motive_2 := fun _ ↦ ℕ) (motive_3 := fun _ ↦ ℕ)
+    (fun _ ↦ 1) (fun _ _ _ rz rn ↦ Nat.succ (Nat.add rz rn)) (fun _ _ ra ↦ Nat.succ ra) (fun _ _ _ ↦ 1)
+    (fun _ _ _ ↦ 1) (fun _ _ _ _ ↦ 1) (fun _ ↦ 1) 0 (fun _ _ r rs ↦ Nat.add r rs) 0 (fun _ _ rb rbs ↦ Nat.add rb rbs) bs
+
+mutual
+theorem sizeR_eq : ∀ s : Stmt, sizeR s = size s
+  | .ite _ z n => by
+    show Nat.succ (Nat.add (sizeLR z) (sizeLR n)) = _
+    rw [sizeLR_eq z, sizeLR_eq n, size]; rfl
+  | .match_ _ arms => by
+    show Nat.succ (sizeAR arms) = _
+    rw [sizeAR_eq arms, size]
+  | .atom _ => rfl
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem sizeLR_eq : ∀ ss : List Stmt, sizeLR ss = sizeL ss
+  | [] => rfl
+  | s :: ss => by
+    show Nat.add (sizeR s) (sizeLR ss) = _
+    rw [sizeR_eq s, sizeLR_eq ss, sizeL]; rfl
+
+theorem sizeAR_eq : ∀ bs : List (List Stmt), sizeAR bs = sizeA bs
+  | [] => rfl
+  | b :: bs => by
+    show Nat.add (sizeLR b) (sizeAR bs) = _
+    rw [sizeLR_eq b, sizeAR_eq bs, sizeA]; rfl
+end
+
 /-- A block's context: its end, and, for an arm, its branch's position and its first position. -/
 structure Ctx where
   e : ℕ
@@ -886,7 +932,7 @@ theorem evOf_tmps {s : Stmt} {e : Ev} (h : EvOf s e) {v : V} (hv : v ∈ e.tmps)
     | (rcases h with rfl | rfl | rfl <;> simp [Ev.tmps] at hv)
     | (obtain ⟨_, -, rfl⟩ := h; simp [Ev.tmps] at hv)
 
-theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {e : Ev},
+theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {e : Ev},
     e ∈ (pick σ x args rets j fs).evs → ∃ f ∈ fs, e = .call f args rets
   | [], _, _, h => by simp [pick, Out.evs] at h
   | f :: fs, j, e, h => by
@@ -896,7 +942,7 @@ theorem pick_evs {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ)
       · obtain ⟨g, hg, rfl⟩ := pick_evs fs (j + 1) h
         exact ⟨g, List.mem_cons_of_mem _ hg, rfl⟩
 
-theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {es : List Ev}
+theorem pick_ret {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev}
     {vs : List V}, pick σ x args rets j fs ≠ .ret es vs
   | [], _, _, _, h => by simp [pick] at h
   | f :: fs, j, _, _, h => by

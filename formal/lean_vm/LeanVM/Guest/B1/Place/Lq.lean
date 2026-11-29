@@ -45,7 +45,7 @@ open LeanVM.Protocol.Verifier hiding Layout
 @[expose] public section
 
 /-- The `opening_queries` specialization of `level_queries` at the entry's numbers. -/
-abbrev lqOqN (base folds leaf d cd mu nhs hbits fin : ℕ) : String :=
+abbrev lqOqN (base folds leaf d cd mu nhs hbits fin : ℕ) : FnId :=
   oqName base folds leaf (d - cd) mu nhs hbits fin
 
 /-- Its shape. -/

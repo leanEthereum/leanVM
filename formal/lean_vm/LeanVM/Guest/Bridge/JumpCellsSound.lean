@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.AlignRun
+public import LeanVM.Guest.Bridge.AlignSpec
 public import LeanVM.Guest.Memory.StaticSound
 public import LeanVM.Guest.Bridge.Track
 import LeanVM.Guest.StmtsAppend
@@ -184,7 +184,7 @@ section Walk
 
 variable {σ : Val}
 
-theorem pick_inK {x : V} {args rets : List V} {c : V} : ∀ (fs : List String) (j : ℕ),
+theorem pick_inK {x : V} {args rets : List V} {c : V} : ∀ (fs : List FnId) (j : ℕ),
     Ev.inK c ∉ evsOf (pick σ x args rets j fs)
   | [], _ => by simp [pick, evsOf]
   | f :: fs, j => by
@@ -326,11 +326,16 @@ theorem zok_stmts {body : List Stmt} {z : Zip} (hz : ZOk body z) {t : Stmt} (ht 
   · rw [hup] at ht
     exact zUp_stmts body _ ht
 
+/-- A head statement is one of the body's. -/
+theorem HeadIn.mem {body : List Stmt} {s : Stmt} {rest : List Stmt} (h : HeadIn body s rest) : s ∈ stmtsOf body := by
+  obtain ⟨z, ss, hz, hcur, -⟩ := h
+  exact zok_stmts hz (by rw [Zip.pos_head hcur]; exact List.mem_cons_self)
+
 /-! ## A loop helper's last call -/
 
 /-- The last call of a body `rpre.reverse ++ [callIf cc g args, ret []]`, `rpre.reverse` without `ret`: the
 conditional call's. -/
-theorem loop_last_call {fn : Fn} {cc : V} {g : String} {args : List V} {rpre : List Stmt}
+theorem loop_last_call {fn : Fn} {cc : V} {g : FnId} {args : List V} {rpre : List Stmt}
     (hrev : fn.body.reverse = .ret [] :: .callIf cc g args :: rpre) (hnr : noRetB rpre.reverse = true) {σ : Val}
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) {i : ℕ} {c : Call}
     (hc : (calls es)[i]? = some c) (hi : i + 1 = (calls es).length) : c = ⟨g, args, [], !decide (σ cc = 0)⟩ := by
@@ -378,7 +383,7 @@ theorem loop_last {fn : Fn} {p : Plumb} (h : loopChk fn p = true) {σ : Val} {es
 /-- **A loop helper's last call** is to itself. -/
 theorem loop_last_f {fn : Fn} {p : Plumb} (h : loopChk fn p = true) (hl : fn.loop = true) {σ : Val} {es : List Ev}
     {vs : List V} (hw : walk σ fn.body = .ret es vs) {i : ℕ} {c : Call} (hc : (calls es)[i]? = some c)
-    (hi : i + 1 = (calls es).length) : c.f = fn.name := by
+    (hi : i + 1 = (calls es).length) : c.f = fn.id := by
   unfold loopChk at h
   unfold Fn.loop at hl
   split at h

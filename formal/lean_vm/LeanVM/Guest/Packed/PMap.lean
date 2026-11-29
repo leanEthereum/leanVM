@@ -46,10 +46,7 @@ def saltMask : ℕ := Nat.sub (Nat.pow 2 64) 1
 def slot (w m k : ℕ) : ℕ := Nat.mod (Nat.shiftRight m (Nat.add 64 (Nat.mul w k))) (Nat.pow 2 w)
 
 /-- The value at key `k`. -/
-def get (w m k : ℕ) : Option ℕ :=
-  match slot w m k with
-  | 0 => none
-  | x + 1 => some x
+def get (w m k : ℕ) : Option ℕ := Nat.rec (motive := fun _ ↦ Option ℕ) none (fun x _ ↦ some x) (slot w m k)
 
 /-- `m` with the value `v` at key `k`, and the next salt. -/
 def set (w m k v : ℕ) : ℕ :=
@@ -81,14 +78,14 @@ public theorem slot_eq (w m k : ℕ) : slot w m k = lane (m >>> 64) w k := by
 public theorem slot_lt (w m k : ℕ) : slot w m k < 2 ^ w := Nat.mod_lt _ (Nat.two_pow_pos w)
 
 public theorem get_eq_none : get w m k = none ↔ slot w m k = 0 := by
-  unfold get; split <;> simp_all
+  unfold get; cases slot w m k <;> simp
 
 public theorem get_eq_some {x : ℕ} : get w m k = some x ↔ slot w m k = x + 1 := by
-  unfold get; split <;> simp_all
+  unfold get; cases slot w m k <;> simp
 
 /-- `get` reads the slot: maps agree at a key when their slots do. -/
 public theorem get_eq_get_iff {a b : ℕ} : get w a k = get w b k ↔ slot w a k = slot w b k := by
-  unfold get; split <;> split <;> simp_all
+  unfold get; cases slot w a k <;> cases slot w b k <;> simp
 
 @[simp] public theorem get_empty (w k : ℕ) : get w empty k = none := by
   rw [get_eq_none, slot_eq]; simp [empty]

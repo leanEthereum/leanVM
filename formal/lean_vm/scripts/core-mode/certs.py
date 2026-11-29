@@ -1,10 +1,11 @@
 """Writes the core route's certificates and what they give of the end theorem's assembly
 (`EndExec.CoreFacts`, `CoreMode/Assemble.lean`), from the core route's data alone:
 
-* `CoreMode/Gen/<pack>/Cert.lean`: each routed function's certificate (`Fn.«k».modeCert`: its
+* `CoreMode/GenCert/<group>.lean`: each routed function's certificate (`Fn.«k».modeCert`: its
   `envC`, `funC` and code), its callees' signatures (`modeSigs`), the pack's list (`CorePack.«p».certs`)
   and each one's static facts, frame interface (`fnSpec_core` of its `fnSpecC`), code, termination
-  facts (`termOk_of` at its index) and residuals (`NzOnly CoreMode.coreNzs`);
+  facts (`termOk_of` at its index) and residuals (`NzOnly CoreMode.coreNzs`), its packs' parts by groups of packs
+  (`genfiles.group_packs`);
 * `CoreMode/Gen/Certs/List.lean`: the list `coreCerts`, pack by pack, and the core data `coreTable`;
 * `CoreMode/Gen/Certs/Nodup.lean`: no entry twice;
 * `CoreMode/Gen/Certs/In<k>.lean`: each pack's certificates among `coreCerts` (`CorePack.«p».ces_in`), and so
@@ -25,8 +26,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 CM = os.path.join(ROOT, 'CoreMode')
 OUT = os.path.join(CM, 'Gen')
+CERT = os.path.join(CM, 'GenCert')
 # packs per `In<k>` and `Sig<k>` module
-SIGPACKS = 8
+SIGPACKS = 24
 
 
 header = genfiles.header('core-mode/certs.py')
@@ -97,11 +99,11 @@ def render():
     # each pack's certificates
     for p in pk:
         ks = packs[p]
-        mod = 'LeanVM.Guest.CoreMode.Gen.«%s».Cert' % p
+        mod = 'LeanVM.Guest.CoreMode.GenCert.«%s»' % p
         t = [header(mod, 'The core route\'s certificates of the pack\'s functions and their facts.')]
-        t.append(imports({'LeanVM.Guest.CoreMode.Gen.«%s».Route' % p, 'LeanVM.Guest.CoreMode.Gen.HcTab',
+        t.append(imports({'LeanVM.Guest.CoreMode.Gen.«%s».Core' % p, 'LeanVM.Guest.CoreMode.Gen.HcTab',
                           'LeanVM.Guest.CoreMode.Nzs', 'LeanVM.Guest.CoreMode.CertLit'} | {'LeanVM.Guest.CoreMode.GlueC.«%s»' % glue[k] for k in ks}))
-        t.append('meta import LeanVM.Guest.KernelLit\n\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\n'
+        t.append('meta import LeanVM.Guest.KernelLit\n\nset_option Elab.async false\n\n'
                  '/-! Each function\'s certificate (`modeCert`: its `envC`, `funC` and code), its callees\' signatures\n'
                  '(`modeSigs`), and the certificate with its facts (`ce`): `core_cert%`, `CoreMode/CertLit.lean`. -/\n\n'
                  'namespace LeanVM.Guest.Fn\n\nopen LeanVM.Guest LeanVM.Guest.EndExec\n\n@[expose] public section\n\n')
@@ -111,12 +113,12 @@ def render():
         t.append('\nend\n\nend LeanVM.Guest.Fn\n\nnamespace LeanVM.Guest.CorePack.«%s»\n\n@[expose] public section\n\n'
                  '/-- The pack\'s certificates with their facts. -/\nnoncomputable def ces : List (%s) :=\n  %s\n\n'
                  'end\n\nend LeanVM.Guest.CorePack.«%s»\n' % (p, CE, wrap(['Fn.«%s».ce' % k for k in ks]), p))
-        files[os.path.join(OUT, p, 'Cert.lean')] = ''.join(t)
+        files[os.path.join(CERT, p + '.lean')] = ''.join(t)
     # the list
     mod = 'LeanVM.Guest.CoreMode.Gen.Certs.List'
     t = [header(mod, 'The core route\'s certificates and its core data.')]
-    t.append(imports({'LeanVM.Guest.CoreMode.Gen.«%s».Cert' % p for p in pk}))
-    t.append('\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
+    t.append(imports({'LeanVM.Guest.CoreMode.GenCert.«%s»' % p for p in pk}))
+    t.append('\nset_option Elab.async false\n\nnamespace LeanVM.Guest.CoreMode\n\n'
              'open LeanVM.Guest LeanVM.Guest.Mode\n\n@[expose] public section\n\n')
     t.append('/-- The core route\'s certificates with their facts, by pack. -/\n'
              'noncomputable def corePacks : List (List (%s)) :=\n  %s\n\n' % (CE, wrap(['CorePack.«%s».ces' % p for p in pk])))
@@ -139,7 +141,7 @@ def render():
         mod = 'LeanVM.Guest.CoreMode.Gen.Certs.In%d' % c
         t = [header(mod, 'The core route\'s certificates, each among them (`modeCert_in`), pack by pack.')]
         t.append(imports({'LeanVM.Guest.CoreMode.Gen.Certs.List'}, data=False))
-        t.append('\nset_option Elab.async false\nset_option linter.style.nameCheck false\n')
+        t.append('\nset_option Elab.async false\n')
         for p in ps:
             t.append('\nnamespace LeanVM.Guest.CorePack.«%s»\n\npublic section\n\n'
                      '/-- The pack\'s certificates are among the core route\'s. -/\n'
@@ -182,13 +184,15 @@ def render():
     t.append('/-- **`main`\'s certificate starts as the prologue leaves it.** -/\n'
              'theorem mainOk_core : MainOk Fn.«main».modeCert guestE0 := mainOk_guest rfl rfl\n\nend\n\nend LeanVM.Guest.CoreMode\n')
     files[os.path.join(OUT, 'Certs.lean')] = ''.join(t)
-    return files
+    return genfiles.group_packs(files, CERT, 'CoreMode.GenCert', header,
+                                'The core route\'s certificates of the functions of the group\'s packs and their facts.')
 
 
 def main(argv):
     check = '--check' in argv
     files = render()
-    have = glob.glob(os.path.join(OUT, '*', 'Cert.lean')) + glob.glob(os.path.join(OUT, 'Certs', '*.lean'))
+    have = (glob.glob(os.path.join(OUT, '*', 'Cert.lean')) + glob.glob(os.path.join(CERT, '*.lean')) +
+            glob.glob(os.path.join(OUT, 'Certs', '*.lean')))
     bad = genfiles.sync(files, have, check)
     genfiles.fail_if_stale(bad, check)
     print('core certificates: %d files, %s' % (

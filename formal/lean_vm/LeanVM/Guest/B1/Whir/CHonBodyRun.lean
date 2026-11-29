@@ -40,7 +40,7 @@ structure BodyFacts (h : OsHD) (args xs : List E) (lane : ℕ) (w : WhirEnd) : P
   rrun : ∀ i < h.c.yrLevel, RecRun h i
   ylen : 2 ^ h.c.yrLog = h.c.yrLen
   fold : h.c.yrLen ≤ h.Lf.fw.fold.length
-  ffm : osKindOf ("fold_final_msg__L" ++ natStr h.c.yrLog) = some (.ffm h.c.yrLog)
+  ffm : osKindOf (foldFinalMsgName h.c.yrLog) = some (.ffm h.c.yrLog)
   res : ∀ l < h.c.yrLevel, finRes h.c h.G h.T h.recs h.li l = osLrRetA h.c h.own l (h.li l)
   slow : ∀ l < h.c.yrLevel, h.lamAt l = (h.recs.getD l default).lam ∧
     finZ h.c h.G h.T h.recs l = osZA h.c h.own l ∧
@@ -85,13 +85,12 @@ theorem rootA (hHS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) :
     show (2 * l + 1) / 2 = l by omega, ↓reduceIte, one_ne_zero]
 
 /-- **The body's calls' values** at the honest data: the levels' (`cvLv`), the closing rounds'
-(`tailCV`) and the finish's (`finCV`), at the arguments' rate selector. -/
+(`tailCV`) and the finish's (`finCV`), the levels' at the arguments' rate selector. -/
 noncomputable def cvBody (b : ℕ) (tabs cur : E) (xs args : List E) : List (List E) :=
   (List.range h.c.levels.length).flatMap (fun i ↦ h.cvLv b tabs cur xs i (Val.ofArgs args (.n osRate))) ++
     tailCV tabs h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
       (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++
-    finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0) (osPtrA h.c b (13 + h.c.yrLevel)) (Val.ofArgs args (.n osRate))
-      (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2) (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T)
+    finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0) (osPtrA h.c b (13 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2) (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T)
       (osPtrA h.c b (16 + h.c.yrLevel))
 
 end OsHD
@@ -112,8 +111,8 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
   obtain ⟨ri, hri, hsel, hpt⟩ := F.sel
   obtain ⟨kEnd, f, hf⟩ := body_of (H := fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs ∧ LowAgree rd rd0)
     (h := h) (b := b) (args := args) (cur := cur) (tabs := tabs) (xs := xs) (own := h.own) (D := h.D)
-    (CVL := h.cvLv b tabs cur xs) (CVF := fun x ↦ finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0)
-      (osPtrA h.c b (13 + h.c.yrLevel)) x (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2)
+    (CVL := h.cvLv b tabs cur xs) (CVF := finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0)
+      (osPtrA h.c b (13 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2)
       (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) (osPtrA h.c b (16 + h.c.yrLevel))) F.lv.bs
     hsel hri hpt F.a0 F.a6 ha9 ha10 F.x0 F.rate
     (fun C rd hH ↦ by
@@ -126,8 +125,8 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
     (fun st σ hq ↦ F.lv.levels rd0 hl0 st σ hq) (fun l _ ↦ h.D_eq l)
     (fun l hl ↦ h.rootA F.lv.hs hl) F.pl (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl F.f3 C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
     (fun C rd hH ↦ tail_zero F.lv.hs (osHA_of_hm (fun _ _ h ↦ h.1) hH).2.2.1 F.pl)
-    (fun σ hsf hok hrt hrv hp hqp ht htc hcl ↦ (fin_of F.lv.hs F.lv.nm F.finS F.lv.len F.rrun F.ylen F.fold
-      F.ffm (b := b) (cur := cur) (tabs := tabs) (xs := xs) (D := h.D) (fun l hl ↦ ⟨rfl, F.res l hl⟩) F.slow σ hsf hok hrt
+    (fun σ hsf hok hrv hp hqp ht htc hcl ↦ (fin_of F.lv.hs F.lv.nm F.finS F.lv.len F.rrun F.ylen F.fold
+      F.ffm (b := b) (cur := cur) (tabs := tabs) (xs := xs) (D := h.D) (fun l hl ↦ ⟨rfl, F.res l hl⟩) F.slow σ hsf hok
       hrv hp hqp ht htc hcl).weaken fun C rd hH ↦ hH.1)
   exact ⟨kEnd, f, fun C rd hH hag ↦ (hf C rd ⟨hH, hag⟩).mono fun σ' ⟨l, o, cv⟩ ↦ ⟨o, cv, l⟩⟩
 

@@ -63,7 +63,7 @@ theorem sigCellX_fac_ne {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v of
 
 /-- The call event at a run position is among those before the next one: its callee's returned words and
 equations at return. -/
-theorem evM_call (hS : S.Ok) {q : ℕ} {f : String} {args rets : List V} {c : Ctx}
+theorem evM_call (hS : S.Ok) {q : ℕ} {f : FnId} {args rets : List V} {c : Ctx}
     (hat : S.At q (.call f args rets) c) (hr : S.Runs q) (hm : S.HM (q + 1)) :
     EvM S.sigOf S.rd S.σ (.call f args rets) :=
   hm _ (mem_before (mem_walkP hat hr (walkP_ne_stuck hS.ns) (e := .call f args rets) rfl) (Nat.lt_succ_self q))
@@ -71,7 +71,7 @@ theorem evM_call (hS : S.Ok) {q : ℕ} {f : String} {args rets : List V} {c : Ct
 /-- **The row a call's item defines holds after it.** -/
 theorem call_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hnW : g.T.nW ≤ 1048575)
     (hsig : g.sigOf = S.sigOf) (hres : ∀ r ∈ g.res, r.Holds S.σ) (hroot : ∀ cd ∈ g.root, cd.Holds S.σ) {i r q : ℕ}
-    {f : String} {args rets : List V} {c : Ctx} (hi : i ≤ 7)
+    {f : FnId} {args rets : List V} {c : Ctx} (hi : i ≤ 7)
     (hrc : r < cnt g.T i) (hd : DefAt W i r q (.call f args rets) c) (hG : GoodAt g.T S q) (hr : S.Runs q)
     (hm : S.HM (q + 1)) : S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, hin, hx, hL1, hL2, hxq, hpa, ho, e1, e2, hst, h11,
@@ -254,7 +254,7 @@ theorem ptrRun_empty {rd : Reader} {σ : Val} {W : K → Prop} {R : PRun} {offs 
 /-- **The row a conditional call's item defines holds after it**: a guarantee run with the guard's operands as
 bounds. -/
 theorem callIf_def (W : Wk g S.ss) (hS : S.Ok) (h0 : B0 g.T) (hp : prodsOk g.T = true) (hsig : g.sigOf = S.sigOf)
-    {i r q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} (hi : i ≤ 7)
+    {i r q : ℕ} {cv : V} {f : FnId} {args : List V} {c : Ctx} (hi : i ≤ 7)
     (hd : DefAt W i r q (.callIf cv f args) c) (hG : GoodAt g.T S q) (hr : S.Runs q) :
     S.Hd (rowF g.T i r) (q + 1) := by
   obtain ⟨hat, fs, cn1, cu1, ex1, x, cn2, cu2, ex2, L1, L2, cnE, cuE, -, hx, hL1, -, hxq, hpa, ho, e1, e2, -, h11,

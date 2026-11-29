@@ -28,7 +28,7 @@ def Start (u : E) : Prop := u = ofK (addressOfIndex 0) ∨ u = ofK (addressOfInd
 
 /-- An event's call of a loop helper starts its counter at `g^0` or `g^1`. -/
 def EntryEv (σ : Val) (ev : Ev) : Prop :=
-  ∀ c, ev.call? = some c → isLoopName c.f = true → ∃ a rest, c.args = a :: rest ∧ Start (σ a)
+  ∀ c, ev.call? = some c → isLoop c.f = true → ∃ a rest, c.args = a :: rest ∧ Start (σ a)
 
 section
 
@@ -56,8 +56,8 @@ theorem constsAdd_ok {cs : List V} (hcs : ∀ v ∈ cs, Start (σ v)) {s : Stmt}
     | _ => exact hcs v hv
   | _ => exact hcs v hv
 
-theorem argOk_sound {cs : List V} (hcs : ∀ v ∈ cs, Start (σ v)) {f : String} {args : List V}
-    (h : argOk cs f args = true) (hl : isLoopName f = true) : ∃ a rest, args = a :: rest ∧ Start (σ a) := by
+theorem argOk_sound {cs : List V} (hcs : ∀ v ∈ cs, Start (σ v)) {f : FnId} {args : List V}
+    (h : argOk cs f args = true) (hl : isLoop f = true) : ∃ a rest, args = a :: rest ∧ Start (σ a) := by
   simp only [argOk, hl, Bool.not_true, Bool.false_or] at h
   match args, h with
   | a :: rest, h => exact ⟨a, rest, rfl, hcs a (of_decide_eq_true h)⟩

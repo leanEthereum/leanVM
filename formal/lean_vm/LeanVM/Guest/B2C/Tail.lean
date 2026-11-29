@@ -34,14 +34,14 @@ def lastOkC : List Core.Stmt → Bool
 function itself and `pre` without `ret`; else `[]`. -/
 def tailArgs (fn : Core.Fn) : List V :=
   match fn.body.reverse with
-  | .ret [] :: .callIf _ g args :: rpre => bif g == fn.name && Stmt.noRetList rpre.reverse then args else []
+  | .ret [] :: .callIf _ g args :: rpre => bif g == fn.id && Stmt.noRetList rpre.reverse then args else []
   | _ => []
 
 /-- `tailArgs` read off the last two statements: equal to it on a body `lastOkC` accepts
 (`tailArgs_of_lastOkC`), without the walk of the statements before. -/
 def tailArgsL (fn : Core.Fn) : List V :=
   match fn.body.reverse with
-  | .ret [] :: .callIf _ g args :: _ => bif g == fn.name then args else []
+  | .ret [] :: .callIf _ g args :: _ => bif g == fn.id then args else []
   | _ => []
 
 /-- The next frame's parameter cells `n + 2 + k` the tail call's arguments `k` (of `ta`) have in the

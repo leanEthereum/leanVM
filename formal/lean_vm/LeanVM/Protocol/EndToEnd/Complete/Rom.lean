@@ -10,7 +10,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Small
-import LeanVM.Protocol.EndToEnd.Complete.BusDepth
+import LeanVM.Protocol.EndToEnd.Complete.Theorem
 public import LeanVM.Protocol.Errors
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanVM.Protocol.Compile.Rom.Complete

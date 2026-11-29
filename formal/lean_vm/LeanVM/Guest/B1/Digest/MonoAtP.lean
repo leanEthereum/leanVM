@@ -57,7 +57,7 @@ theorem atomsPops_wit {as : List Atom} {S : List Atom} {w : ℕ → E} {σ : Val
   | _ => simp [atomWit] at hax
 
 /-- **`relAtIn_atoms` by a tree popping its atoms' entries.** -/
-theorem relAtInP_atoms {fs : String → ℕ} {cert : String → V → ℕ} {f : String} {fn : Fn} {as : List Atom}
+theorem relAtInP_atoms {fs : FnId → ℕ} {cert : FnId → V → ℕ} {f : FnId} {fn : Fn} {as : List Atom}
     {vs : List V} (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ⧺ [.ret vs])
     (hl : coreProgram.loop f = false) (hna : as.all (fun a => !atomAllocB a) = true)
     {σ : Val} {args rets : List E} {fp : ℕ} {R D : ℕ → Prop}
@@ -126,7 +126,7 @@ theorem ml_wits (k : ℕ) (hk : k < 17) : (mlAtoms k).flatMap atomWit =
   of_decide_eq_true (ml_wits_all k hk)
 
 /-- **A frame loop of the gap walk, its frames, with their pops**: frame `q` popping its claims' gaps. -/
-theorem monoLoop_blocksP {j : ℕ} {f : String} {m p0 st0 cw ew nb : ℕ}
+theorem monoLoop_blocksP {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hcw : word cw 0 = gen ^ m) (hew : word ew 0 = gen ^ (4 * m))
@@ -192,7 +192,7 @@ theorem monoLoop_blocksP {j : ℕ} {f : String} {m p0 st0 cw ew nb : ℕ}
     rw [show (13 + 10 * i - 13) / 10 = i by omega]
 
 /-- **A frame loop of the gap walk is complete, placed, within its frames, popping its claims' gaps.** -/
-theorem monoLoop_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {j : ℕ} {f : String}
+theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {j : ℕ} {f : FnId}
     {m p0 st0 cw ew nb : ℕ} (hf : coreProgram.find? f = some (coreProgram.getD j default))
     (hok : monoOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
     (hc : mcOk (coreProgram.getD j default) f m p0 st0 cw ew = true)
@@ -228,7 +228,7 @@ theorem monoLoop_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ
 
 
 /-- **`child_claim_list_mono_last__L{k}` is complete, placed, within its frame, popping its claims' gaps.** -/
-theorem mlc_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {k : ℕ} (hk : k < 17) {κ : ℕ}
+theorem mlc_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ} (hk : k < 17) {κ : ℕ}
     {Lin : Main.Layout} {rec region mark limit entries : E} {rP eP rg L s n : ℕ} {o : ℕ → ℕ}
     {pre : List UInt8} {cells : List E} (hrc : rec = gen ^ rP) (hen : entries = gen ^ eP)
     (hrg : region = gen ^ rg) (hlim : limit = gen ^ L) (hpre : pre.length = rate * n)
@@ -238,11 +238,11 @@ theorem mlc_completeAtBP (fs : String → ℕ) (cert : String → V → ℕ) {k 
       MRec rd region L entries mark k (fun i => o (s + i)) cells)
     (hR1 : ∀ c < 15, RegionL Lin (rP + c)) (hR2 : ∀ j < k, RegionL Lin (rg + o (s + j)))
     (hR3 : ∀ j < k, ∀ c < 4, RegionL Lin (eP + 4 * o (s + j) + c)) :
-    CompleteAtDTBR fs cert κ (mlNames.getD k "") Lin [rec, region, mark, limit]
+    CompleteAtDTBR fs cert κ (mlNames.getD k 0) Lin [rec, region, mark, limit]
       (Returns (digestCells (keccak256 (pre ++ cellsBytes cells))))
-      (fun rd t => t.pops coreProgram rd = gapPops o s k) (fs (mlNames.getD k "")) := by
+      (fun rd t => t.pops coreProgram rd = gapPops o s k) (fs (mlNames.getD k 0)) := by
   intro fp
-  refine ⟨fs (mlNames.getD k ""), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,
+  refine ⟨fs (mlNames.getD k 0), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,
     B1.disj_nil, fun rd hlow hm => ?_⟩
   simp only [List.append_nil, List.nil_append] at hm
   obtain ⟨hR, hrec⟩ := hmem rd hm

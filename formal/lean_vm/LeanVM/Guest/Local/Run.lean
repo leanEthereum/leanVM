@@ -128,7 +128,7 @@ end Segs
 section Fn
 
 variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Fn} {C : Cert}
-  {cert : String → Cert} {A : String → K → List E → List E → Prop} {Prog : Program}
+  {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {Prog : Program}
 
 /-- The words a function returns and what its return does: the frame's return words, back to the
 caller with fewer than `k` steps left (but `main`), its post bounds after (`Check.RetWords`). -/
@@ -139,13 +139,13 @@ caller with fewer than `k` steps left (but `main`), its post bounds after (`Chec
 
 /-- **A function's run, from its body's semantics with the return words `RetW`**:
 `Check.checkWins_run`'s conclusion, given the parameters' cells and whether the frame is `main`'s. -/
-theorem run_of_body {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ : κ ≤ 32) {fp : K}
-    (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.name = C)
+theorem run_of_body {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ ≤ 32) {fp : K}
+    (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.id = C)
     (hmain : main = C.facts.fpOne)
     (hparams : ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m)
     (hall : Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
       (RetW L fp C cf.params.length main k)) :
-    BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
+    BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
       (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
@@ -171,15 +171,15 @@ theorem run_of_body {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ : 
       obtain ⟨d, hd, -⟩ := Option.bind_eq_some_iff.mp hr
       obtain ⟨i, hi, -⟩ := (Core.read_some_iff (by omega) L _ d).mp hd
       exact ⟨i, i.isLt, by simpa [addressOfIndex] using hi⟩
-  have hval : frameVal L cert cf.name fp = valG L fp C := by rw [frameVal, hcert]
+  have hval : frameVal L cert cf.id fp = valG L fp C := by rw [frameVal, hcert]
   exact ⟨⟨cf, hfind, hval ▸ hpar, hval ▸ hbody⟩, hpost, fun hm ↦ hback hm, hA, hpar, hbody⟩
 
 /-- **A function's run from the local walk of its segments**: `Check.checkWins_run`'s conclusion,
 the segments' run predicates `R i` given, their statements' transfers holding once their cut's
 facts do (`hseg`), the run's arrival at a cut handing over to the next segment (`hhand`), never
 falling off the body's end (`hend`), and starting at its entry (`hstart`). -/
-theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ : κ ≤ 32) {fp : K}
-    (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.name = C)
+theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ ≤ 32) {fp : K}
+    (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.id = C)
     (hsem : SemHolds G L fp C.sem)
     (hknown : ∀ i ≤ C.cuts.length, 0 < i → Stmt.HoldsList (RL Prog L cert A) L.read
       (valG L fp C) (cf.body.take (C.cutAt i).start) True (fun _ ↦ True) →
@@ -200,7 +200,7 @@ theorem localOk_run_of {main : Bool} (hfind : Prog.find? cf.name = some cf) (hκ
           (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length (i + 1)))
     (hend : R C.cuts.length (bodyCtx cf.body) (sizeL cf.body) [] → False)
     (hstart : R 0 (bodyCtx cf.body) 0 (segOf cf.body (fun i ↦ (C.cutAt i).start) C.cuts.length 0)) :
-    BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
+    BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
       (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧

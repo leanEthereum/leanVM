@@ -60,20 +60,20 @@ deriving instance DecidableEq for CSt
 end
 
 /-- **The context `heapOkC` builds** for `f` and its certificate. -/
-noncomputable def cxOf (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : CX :=
+noncomputable def cxOf (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : CX :=
   ⟨pows, H.readT, trieFrom H.sig.pre 0 .nil, trieFrom H.calls 0 .nil, trieFrom H.rets 0 .nil,
     trieFrom H.res 0 .nil, keysT H.divs .nil, keysT H.hvs .nil, H.gargs, sigOf, H.sig, f.params, [],
     keysT H.eqs .nil, H.fas, H.ders⟩
 
 /-- `k (cxOf pows sigOf f H)`, the context's tries evaluated first (as `heapOkC` does). -/
-noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (k : CX → β) :
+noncomputable def withCx {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
     β :=
   H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
     (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦
       (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
         k ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩
 
-theorem withCx_eq {β : Type} (pows : PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) (k : CX → β) :
+theorem withCx_eq {β : Type} (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (k : CX → β) :
     withCx pows sigOf f H k = k (cxOf pows sigOf f H) := by
   simp only [withCx, Trie.seq_eq, cxOf]
 
@@ -223,7 +223,7 @@ noncomputable def dropO {α : Type} (l : List α) (n : ℕ) : List α :=
     (fun _ ih l ↦ ih (List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) l)) n l
 
 /-- **The context with its tries stated.** -/
-theorem cxOf_lit {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem cxOf_lit {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     {R : Trie (List (ℕ × ℕ × Wit))} {P : Trie CCell} {C T : Trie (List Wit)} {RS : Trie CRes} {DV HV EQ : Trie Unit}
     (hR : H.readT = R) (hP : trieFrom H.sig.pre 0 .nil = P) (hC : trieFrom H.calls 0 .nil = C)
     (hT : trieFrom H.rets 0 .nil = T) (hRS : trieFrom H.res 0 .nil = RS) (hDV : keysT H.divs .nil = DV)
@@ -232,7 +232,7 @@ theorem cxOf_lit {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
   subst hR hP hC hT hRS hDV hHV hEQ; rfl
 
 /-- `withCx` at a stated context. -/
-theorem withCx_cx {β : Type} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {X0 : CX}
+theorem withCx_cx {β : Type} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {X0 : CX}
     (h : cxOf pows sigOf f H = X0) (k : CX → β) : withCx pows sigOf f H k = k X0 := by
   rw [withCx_eq, h]
 

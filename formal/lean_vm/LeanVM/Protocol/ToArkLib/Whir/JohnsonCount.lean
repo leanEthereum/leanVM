@@ -15,7 +15,7 @@ public import Mathlib.Tactic
 
 Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
 `thm:johnson-general`, and [CWYZ26], Lemma 3.2, in the integer form the Rust analysis
-evaluates (`crates/pcs/src/whir_config/affine_mca.rs`, `johnson_list(n, a, r)`):
+evaluates (`crates/verifier/tests/whir_table/affine_mca.rs`, `johnson_list(n, a, r)`):
 
 * `jl n a r = ⌊n (a - r) / (a² - n r)⌋`;
 * `card_le_jl`: a family of sets of at least `a` points of an `n`-set, meeting pairwise in at most

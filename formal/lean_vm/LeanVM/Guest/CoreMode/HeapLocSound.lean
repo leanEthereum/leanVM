@@ -33,7 +33,7 @@ open LeanVM.Guest.Exec (natSeq_eq PowTree)
 
 /-! ## The needs a statement's items take -/
 
-theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : Ctx} :
+theorem call_pre_view {g : G} {q : ℕ} {f : FnId} {args rets : List V} {c : Ctx} :
     ∀ cn cu x cn' cu' e, stmtItem g q (.call f args rets) c cn cu x (x % 32) = some (cn', cu', e) →
       PreV (gSlot args (gargsOf g.ga f args)) cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
         (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa) := by
@@ -67,7 +67,7 @@ theorem call_pre_view {g : G} {q : ℕ} {f : String} {args rets : List V} {c : C
   | ret h1 => cases h1
   | loopRet h1 => cases h1
 
-theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : String} {args : List V} {c : Ctx} :
+theorem callIf_pre_view {g : G} {q : ℕ} {cv : V} {f : FnId} {args : List V} {c : Ctx} :
     ∀ cn cu x cn' cu' e, stmtItem g q (.callIf cv f args) c cn cu x (x % 32) = some (cn', cu', e) →
       PreV (gSlot args (gargsOf g.ga f args)) cn cu x (x % 32) cn' cu' e ∨ cu.done = true ∨
         (cu'.pa = cu.pa ∧ cu'.ra = cu.ra ∧ cu'.pp = cu.pp ∧ cu'.qa = cu.qa) := by
@@ -127,7 +127,7 @@ theorem ret_pre_view {g : G} (hlp : g.lp = none) {q : ℕ} {vs : List V} {c : Ct
 
 /-- **A call's needs met**: its callee's preconditions written at its argument and ghost words, its ghosts naming
 no word at a cell. -/
-theorem callReq_ok {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {f : String}
+theorem callReq_ok {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {W : K → Prop} {f : FnId}
     {args : List V} {ws : ℕ → E} (hws : ws = slotW (args.map σ ++ gargsW H σ f args))
     (hpre : (∀ y ∈ (sigOf f).pre, W (y.addrW ws)) ∧ (∀ y ∈ (sigOf f).preR, y.F W ws) ∧
       (∀ y ∈ (sigOf f).preP, ∀ x, PtrSet rd (y.1.addrW ws) y.2 x → W x) ∧
@@ -140,7 +140,7 @@ theorem callReq_ok {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val
   rintro x (⟨y, hy, hx⟩ | ⟨y, hy, a, ha, hx⟩)
   exacts [h3 y hy x hx, h4 y hy a ha x hx]
 
-variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
 theorem semOf_ok {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds rd σ) : (semOf sigOf H rd σ f).Ok where
@@ -298,12 +298,12 @@ theorem okSplit_spec {Ts : List (Tabs × ℕ × List ℕ × List ℕ)} (h : okSp
 /-! ## Bodies with dispatches walked as matches -/
 
 /-- A block of one call falls through with its event. -/
-theorem walk_call1 (σ : Val) (f : String) (args rets : List V) :
+theorem walk_call1 (σ : Val) (f : FnId) (args rets : List V) :
     Memory.walk σ [.call f args rets] = .fall [.call f args rets] := by
   rw [Memory.walk, Memory.walk1, Memory.walk]; rfl
 
 /-- **A match of one call per callee is the dispatch**: the first arm whose index the selector's word is. -/
-theorem walkArms_disp (σ : Val) (x : V) (args rets : List V) : ∀ (j : ℕ) (fs : List String),
+theorem walkArms_disp (σ : Val) (x : V) (args rets : List V) : ∀ (j : ℕ) (fs : List FnId),
     Memory.walkArms σ x j (fs.map fun f => [Stmt.call f args rets]) = pick σ x args rets j fs
   | j, [] => by rw [List.map_nil, Memory.walkArms, pick]
   | j, f :: fs => by
@@ -334,7 +334,7 @@ theorem okDisp_spec (h : okDisp T pows sigOf f H n ends I = true) : HeapCSpec po
 
 /-- **A dispatch a path passes picks a callee**: the selector's word is the `g`-power of an index below their
 count. -/
-theorem pick_pow {σ : Val} {y : V} {a r : List V} : ∀ (fs : List String) (j : ℕ), pick σ y a r j fs ≠ .stuck →
+theorem pick_pow {σ : Val} {y : V} {a r : List V} : ∀ (fs : List FnId) (j : ℕ), pick σ y a r j fs ≠ .stuck →
     ∃ i < fs.length, σ y = ofK (addressOfIndex (j + i))
   | [], _, h => absurd rfl h
   | f :: fs, j, h => by

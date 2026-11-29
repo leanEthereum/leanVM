@@ -85,7 +85,7 @@ theorem witOk_sound {W : K → Prop} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ))
     · cases h
   | _ => simp [witOk] at h
 
-theorem pick_noRetP {x : V} {args rets : List V} : ∀ (fs : List String) (j : ℕ) {es : List Ev}
+theorem pick_noRetP {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ) {es : List Ev}
     {vs : List V}, pick σ x args rets j fs ≠ .ret es vs
   | [], _, _, _, h => by simp [pick] at h
   | f :: fs, j, _, _, h => by

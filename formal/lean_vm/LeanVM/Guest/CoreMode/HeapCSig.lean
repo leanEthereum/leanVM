@@ -139,13 +139,13 @@ def keyOk : List V → List ℕ → Bool
 
 /-- **A call's ghost monomials**: those the certificate names for a call of `g` on `args`, over the
 caller's values. -/
-def gargsOf (ga : List (String × List ℕ × List CCell)) (g : String) (args : List V) : List CCell :=
+def gargsOf (ga : List (FnId × List ℕ × List CCell)) (g : FnId) (args : List V) : List CCell :=
   match ga.find? fun p ↦ decide (p.1 = g) && keyOk args p.2.1 with
   | some p => p.2.2
   | none => []
 
 /-- **A call's ghost words**, at the caller's valuation. -/
-def gargsW (H : HCert) (σ : Val) (g : String) (args : List V) : List E :=
+def gargsW (H : HCert) (σ : Val) (g : FnId) (args : List V) : List E :=
   (gargsOf H.gargs g args).map fun c ↦ c.valW (vw σ)
 
 /-- **A function's own ghost words**: its values `V.n (GB + j)`. -/
@@ -166,23 +166,23 @@ def derKs (ms : List CCell) : List ℕ :=
     bif Nat.ble DB b.1 && Nat.blt b.1 GB then some (b.1 - DB) else none)
 
 /-- **The words at cells a call's ghost monomials name** (`derKs`). -/
-def callDers (H : HCert) (g : String) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
+def callDers (H : HCert) (g : FnId) (args : List V) : List ℕ := derKs (gargsOf H.gargs g args)
 
 /-- **The addresses an event writes**: an atom's, an entered call's callee guarantees at its words. -/
-def EvW (sigOf : String → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
+def EvW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → K → Prop
   | .atom a, x => Writes σ a x
   | .call f args rets, x => PostSet rd (sigOf f) ((args ++ rets).map σ) x
   | _, _ => False
 
 /-- **Written after the events `es`**: the own preconditions at the parameters' words `ws0` and the
 own ghost words, or an event's write. -/
-def WrittenC (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) :
+def WrittenC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) :
     Prop :=
   PreSet rd H.sig (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvW sigOf rd σ e x
 
 /-- **A callee's preconditions written in `W`**, at a call of `g` on `args`: its argument words and
 the ghost words the caller names (as many as it has ghosts). -/
-def CallPre (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (g : String)
+def CallPre (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (g : FnId)
     (args : List V) : Prop :=
   (gargsOf H.gargs g args).length = (sigOf g).ghosts ∧
     SigOk W (sigOf g).pre (sigOf g).preR (args.map σ ++ gargsW H σ g args) ∧
@@ -190,16 +190,16 @@ def CallPre (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : 
 
 /-- **The cells a call's ghost words read are written** in `W`: `ders[k]` for each word at a cell `DB + k` its
 ghost monomials name. -/
-def DerW (H : HCert) (σ : Val) (W : K → Prop) (g : String) (args : List V) : Prop :=
+def DerW (H : HCert) (σ : Val) (W : K → Prop) (g : FnId) (args : List V) : Prop :=
   ∀ k ∈ callDers H g args, ∀ c, H.ders[k]? = some c → W (c.addrW (vw σ))
 
 /-- **The cells a call's ghost words read are in memory.** -/
-def DerDef (H : HCert) (rd : Reader) (σ : Val) (g : String) (args : List V) : Prop :=
+def DerDef (H : HCert) (rd : Reader) (σ : Val) (g : FnId) (args : List V) : Prop :=
   ∀ k ∈ callDers H g args, ∀ c, H.ders[k]? = some c → (rd (c.addrW (vw σ))).isSome
 
 /-- **What a call of `g` on `args` needs written in `W`**: the cells its ghost words read, and, those being in
 memory, its callee's preconditions (`CallPre`). -/
-def CallReq (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (g : String)
+def CallReq (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (g : FnId)
     (args : List V) : Prop :=
   DerW H σ W g args ∧ (DerDef H rd σ g args → CallPre sigOf H rd σ W g args)
 
@@ -220,13 +220,13 @@ theorem gwOk_nil {G : HSig} (h : G.gw = []) (rd : Reader) (σ : Val) : GwOk G rd
 
 /-- What an event needs written in `W`: an atom its reads, an entered call the cells its ghost words read and its
 callee's preconditions at its argument and ghost words (`CallReq`). -/
-def ReqOk (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) : Ev → Prop
+def ReqOk (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) : Ev → Prop
   | .atom a => ∀ x, Reads H σ a x → W x
   | .call f args _ => CallReq sigOf H rd σ W f args
   | _ => True
 
 /-- **Every event's needs are written before it.** -/
-def ReadsOkC (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) : Prop :=
+def ReadsOkC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 es1) e
 
 /-- The values a hint's destination names in the frame. -/
@@ -260,7 +260,7 @@ def FAW (σ : Val) (fas : List (ℕ × ℕ)) (es : List Ev) (x : K) : Prop :=
 
 /-- **The guarantees at return are written**, at the parameters' words `ws0` and the returned `vs`: by the
 events, or a frame run's cells (`FAW`). -/
-def PostOkC (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev)
+def PostOkC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev)
     (vs : List V) : Prop :=
   SigOk (fun x ↦ WrittenC sigOf H rd σ ws0 es x ∨ FAW σ H.fas es x) H.sig.post H.sig.postR (ws0 ++ vs.map σ) ∧
     PtrOk (fun x ↦ WrittenC sigOf H rd σ ws0 es x ∨ FAW σ H.fas es x) rd H.sig.postP H.sig.postPR (ws0 ++ vs.map σ) ∧
@@ -268,7 +268,7 @@ def PostOkC (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 
     SigOk (fun x ↦ WrittenC sigOf H rd σ ws0 es x ∨ FAW σ H.fas es x) H.sig.postN H.sig.postRN (H.sig.nv.map (vw σ))
 
 /-- **The guarantees at return written by the events** (`PostOkC` without frame run cells). -/
-def PostOkW (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev)
+def PostOkW (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev)
     (vs : List V) : Prop :=
   SigOk (WrittenC sigOf H rd σ ws0 es) H.sig.post H.sig.postR (ws0 ++ vs.map σ) ∧
     PtrOk (WrittenC sigOf H rd σ ws0 es) rd H.sig.postP H.sig.postPR (ws0 ++ vs.map σ) ∧
@@ -290,26 +290,26 @@ def RetEqOk (G : HSig) (ws : List E) : Prop := ∀ p ∈ G.retEq, p.1.valW (slot
 
 /-- **What an event gives beyond its writes**: an entered call, its callee's returned words'
 monomials, words at return and equations at return, at its words. -/
-def EvM (sigOf : String → HSig) (rd : Reader) (σ : Val) : Ev → Prop
+def EvM (sigOf : FnId → HSig) (rd : Reader) (σ : Val) : Ev → Prop
   | .call f args rets => RetMOk (sigOf f) (args.map σ) (rets.map σ) ∧ RetVOk rd (sigOf f) ((args ++ rets).map σ) ∧
       RetEqOk (sigOf f) ((args ++ rets).map σ)
   | _ => True
 
 /-- **Every event's needs are written before it, once the calls before it have their callees' returned words**
 (`EvM`, a property of the calls already made). -/
-def ReadsOkP (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) : Prop :=
+def ReadsOkP (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
     ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 es1) e
 
 /-- **The needs of the events `es` after `pre` are written before each**, once the calls before it among `es`
 have their callees' returned words. -/
-def ReadsAt (sigOf : String → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (pre es : List Ev) : Prop :=
+def ReadsAt (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (ws0 : List E) (pre es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
     ReqOk sigOf H rd σ (WrittenC sigOf H rd σ ws0 (pre ++ es1)) e
 
 section ReadsAt
 
-variable {sigOf : String → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
+variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
 
 theorem readsOkC_of_P {es : List Ev} (h : ReadsOkP sigOf H rd σ ws0 es) (hM : ∀ e ∈ es, EvM sigOf rd σ e) :
     ReadsOkC sigOf H rd σ ws0 es := fun es1 e es2 he ↦
@@ -359,7 +359,7 @@ theorem evM_inK_cons {c : V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) 
     · trivial
     · exact h e h'
 
-theorem evM_skip_cons {f : String} {args : List V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) :
+theorem evM_skip_cons {f : FnId} {args : List V} {l : List Ev} (h : ∀ e ∈ l, EvM sigOf rd σ e) :
     ∀ e ∈ Ev.skip f args :: l, EvM sigOf rd σ e := fun e he ↦ by
   rcases List.mem_cons.mp he with rfl | h'
   · trivial

@@ -140,7 +140,7 @@ theorem match_spec {v : V} {arms : List (List Stmt)} (h : skStep X st q (.match_
     exact .inl ⟨rfl, hb.1, hb.2.1, hb.2.2, h⟩
 
 /-- **A call**: its segment jumps to the callee, which returns to the next segment. -/
-theorem call_spec {f : String} {args rets : List V} (h : skStep X st q (.call f args rets) = some st') :
+theorem call_spec {f : FnId} {args rets : List V} (h : skStep X st q (.call f args rets) = some st') :
     ∃ x r c, exitAt X st Local.exCall ctlCall = some (x, r) ∧ cAdd st.c (sCnt x) = some c ∧
       sStart (segR X.D (st.si + 1)) = sStop x + 1 ∧ bitK st.uq (cQ r) = false ∧ cR r = sStop x + 1 ∧
       sTgt x = cR r ∧ calleeOk X f args.length rets.length (cTgt r) = true ∧ (f == X.name) = false ∧
@@ -158,7 +158,7 @@ theorem call_spec {f : String} {args rets : List V} (h : skStep X st q (.call f 
   exact ⟨x, r, c, hx, hc, h1, h2, h3, h4, h5, h6, h7, h8, h9, h.symm⟩
 
 /-- **A dispatch**: its segment jumps through its target cell, the callee returning to the next segment. -/
-theorem dispatch_spec {v : V} {fs : List String} {args rets : List V}
+theorem dispatch_spec {v : V} {fs : List FnId} {args rets : List V}
     (h : skStep X st q (.dispatch v fs args rets) = some st') :
     ∃ x r c, exitAt X st Local.exTCall ctlDispatch = some (x, r) ∧ cAdd st.c (sCnt x) = some c ∧
       sStart (segR X.D (st.si + 1)) = sStop x + 1 ∧ bitK st.uq (cQ r) = false ∧ bitK st.uq (cTgt r) = false ∧
@@ -181,7 +181,7 @@ theorem dispatch_spec {v : V} {fs : List String} {args rets : List V}
 
 /-- **A loop's tail call**: its segment branches on its condition to its own entry at the next
 frame, else falls to the next segment. -/
-theorem tail_spec {cv : V} {f : String} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
+theorem tail_spec {cv : V} {f : FnId} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) :
     ∃ x r c, exitAt X st Local.exTail ctlTail = some (x, r) ∧ cAdd st.c (sCnt x) = some c ∧ cLe c X.pmax = true ∧
       cSel r = vcell X cv ∧ f = X.name ∧ args.length = X.nargs ∧ X.nret = 0 ∧ X.main = false ∧
@@ -200,7 +200,7 @@ theorem tail_spec {cv : V} {f : String} {args : List V} (h : skStep X st q (.cal
 
 /-- **A loop's tail call** is its loop's, its body's last but one position, its condition's cell in
 the frame, its fall-through the next segment. -/
-theorem tail_spec_end {cv : V} {f : String} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
+theorem tail_spec_end {cv : V} {f : FnId} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) = ctlTail) :
     X.loop = true ∧ q + 2 = X.np ∧ inFr X [cSel (gv Local.ctlW X.D.T.ctls st.ci)] = true ∧
       (cellsV X args).all (cellOkS X) = true ∧ sStart (segR X.D (st.si + 1)) = sStop (segR X.D st.si) + 1 := by
@@ -216,7 +216,7 @@ theorem tail_spec_end {cv : V} {f : String} {args : List V} (h : skStep X st q (
 
 /-- **A conditional call**: its segment branches on its condition to the callee, else to the next
 segment, which leaves to the return point, the segment after. -/
-theorem callIf_spec {cv : V} {f : String} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
+theorem callIf_spec {cv : V} {f : FnId} {args : List V} (h : skStep X st q (.callIf cv f args) = some st')
     (hk : cKind (gv Local.ctlW X.D.T.ctls st.ci) ≠ ctlTail) :
     ∃ x r c1 c2, exitAt X st Local.exCall ctlCallIf = some (x, r) ∧ cAdd st.c (sCnt x) = some c1 ∧
       cAdd c1 (sCnt (segR X.D (st.si + 1))) = some c2 ∧

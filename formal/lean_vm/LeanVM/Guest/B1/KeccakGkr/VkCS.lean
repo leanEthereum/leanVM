@@ -45,12 +45,12 @@ theorem CL_congr (B : ℕ) {ls ls' : ℕ → ℕ} {s : ℕ} (h : ∀ k, k + 1 = 
   · rfl
   · simp only [CL, outWs, h k rfl]
 
-theorem lsOf_take (fs : String → ℕ) (ps : List ℕ) {n k : ℕ} (hk : k + 1 < n) :
+theorem lsOf_take (fs : FnId → ℕ) (ps : List ℕ) {n k : ℕ} (hk : k + 1 < n) :
     D.lsOf fs (ps.take n) k = D.lsOf fs ps k := by
   simp only [lsOf, List.getD_eq_getElem?_getD, List.getElem?_take, show k + 1 < n from hk,
     ↓reduceIte]
 
-variable {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {fs : String → ℕ} {fps : List ℕ}
+variable {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {fs : FnId → ℕ} {fps : List ℕ}
 
 theorem take_last {s : ℕ} (hl : s + 2 ≤ fps.length) :
     (fps.take (s + 2)).getLast?.getD 0 = fps.getD (s + 1) 0 := by

@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Cost.AS.Bounds.Newton
 import all LeanVM.Protocol.Whir.Sound.DescentC
-import all LeanVM.Protocol.Whir.Sound.DescentA
+import all LeanVM.Protocol.Whir.Sound.DescentT
 
 /-!
 # Bounds: the descent's folds, agreement sets and one-error decoding over arrays

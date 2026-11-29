@@ -234,10 +234,10 @@ end Congr
 
 /-! ## The re-chosen tree -/
 
-variable (P : Core.Program) (fs : String → ℕ) (ν : ℕ → String → Val → V → E)
+variable (P : Core.Program) (fs : FnId → ℕ) (ν : ℕ → FnId → Val → V → E)
 
 /-- The valuation of an instance of `f` at `fp` with its temporaries re-chosen. -/
-def retempVal (fp : ℕ) (f : String) (σ : Val) : Val := fun v =>
+def retempVal (fp : ℕ) (f : FnId) (σ : Val) : Val := fun v =>
   if v ∈ P.temps f then ν fp f σ v else σ v
 
 mutual
@@ -256,12 +256,12 @@ end
 
 variable {P fs ν}
 
-theorem retemp_node {pos : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+theorem retemp_node {pos : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).retemp P fs ν pos = .node f (retempVal P ν pos.1 f σ) bufs
       (Tree.retempKids P fs ν (kidPos fs P.loop pos f bufs (kids.map (Tree.sz fs P.loop))) kids) := by
   rw [Tree.retemp]
 
-theorem retemp_phantom {pos : ℕ × ℕ} {f : String} {σ : Val} :
+theorem retemp_phantom {pos : ℕ × ℕ} {f : FnId} {σ : Val} :
     (Tree.phantom f σ).retemp P fs ν pos = .phantom f σ := by
   rw [Tree.retemp]
 
@@ -300,7 +300,7 @@ theorem block_retemp (t : Tree) (pos : ℕ × ℕ) :
     (t.retemp P fs ν pos).block fs P.loop = t.block fs P.loop :=
   congrArg Prod.snd (sz_retemp t pos)
 
-theorem map_sz_retempKids_kidPos {pos : ℕ × ℕ} {f : String} {bufs : List ℕ} {kids : List Tree} :
+theorem map_sz_retempKids_kidPos {pos : ℕ × ℕ} {f : FnId} {bufs : List ℕ} {kids : List Tree} :
     (Tree.retempKids P fs ν (kidPos fs P.loop pos f bufs (kids.map (Tree.sz fs P.loop))) kids).map
       (Tree.sz fs P.loop) = kids.map (Tree.sz fs P.loop) :=
   map_sz_retempKids kids _ (by rw [length_kidPos, List.length_map])
@@ -309,7 +309,7 @@ theorem map_sz_retempKids_kidPos {pos : ℕ × ℕ} {f : String} {bufs : List �
 
 section Paths
 
-variable {f : String} (hF : P.Fresh)
+variable {f : FnId} (hF : P.Fresh)
 include hF
 
 /-- A re-chosen valuation agrees with the old one on the body's uses. -/
@@ -376,7 +376,7 @@ end
 
 variable {P fs ν rd rd0}
 
-theorem readsAs_node {pos : ℕ × ℕ} {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
+theorem readsAs_node {pos : ℕ × ℕ} {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} :
     (Tree.node f σ bufs kids).ReadsAs P fs ν rd rd0 pos ↔
       (∀ a, Ev.atom a ∈ (Tree.node f σ bufs kids).events P → atomTmps a = [] →
         ∀ q ∈ atomEqns σ a, rd q.1 = rd0 q.1) ∧
@@ -391,7 +391,7 @@ theorem readsAsKids_cons {p : ℕ × ℕ} {ps : List (ℕ × ℕ)} {k : Tree} {k
   rw [Tree.ReadsAsKids]
 
 /-- A temporary an atom on a path reads is a temporary of the function. -/
-theorem mem_temps_of_event {fn : Fn} {f : String} (hf : P.find? f = some fn) {σ : Val} {es : List Ev}
+theorem mem_temps_of_event {fn : Fn} {f : FnId} (hf : P.find? f = some fn) {σ : Val} {es : List Ev}
     {vs : List V} (hw : walk σ fn.body = .ret es vs) {a : Atom} (he : Ev.atom a ∈ es) {σ' : Val}
     {r : V × K} (hr : r ∈ tmpReads σ' a) : r.1 ∈ P.temps f := by
   have := (walk_within (σ := σ) fn.body)
@@ -402,7 +402,7 @@ theorem mem_temps_of_event {fn : Fn} {f : String} (hf : P.find? f = some fn) {σ
 section Valid
 
 /-- The events of a re-chosen path hold on the new reader. -/
-theorem events_holds_retemp (hF : P.Fresh) {fn : Fn} {f : String} (hf : P.find? f = some fn) {fp : ℕ} {σ : Val}
+theorem events_holds_retemp (hF : P.Fresh) {fn : Fn} {f : FnId} (hf : P.find? f = some fn) {fp : ℕ} {σ : Val}
     {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hes : ∀ e ∈ es, e.Holds rd0 σ)
     (hna : ∀ a, Ev.atom a ∈ es → atomTmps a = [] → ∀ q ∈ atomEqns σ a, rd q.1 = rd0 q.1)
@@ -521,7 +521,7 @@ theorem bufsOkKids_retemp (hF : P.Fresh) : ∀ (ks : List Tree) (σ : Val) (cs :
   | _ :: _, _, [], _ :: _, h, _ => h.elim
 end
 
-variable {cert : String → V → ℕ}
+variable {cert : FnId → V → ℕ}
 
 mutual
 theorem placed_retemp (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) {args rets : List E}, t.Valid P rd0 args rets →
@@ -628,10 +628,10 @@ theorem eq_of_nodup_flatMap {α β : Type} {g : α → List β} : ∀ {l : List 
       · exact eq_of_nodup_flatMap h.2.1 h1 h2 hxa hxb
 
 /-- An atom on the path of `f` under `σ` reads the temporary `t` at `A`. -/
-def RcRead (P : Core.Program) (f : String) (σ : Val) (t : V) (A : K) : Prop :=
+def RcRead (P : Core.Program) (f : FnId) (σ : Val) (t : V) (A : K) : Prop :=
   ∃ a, Ev.atom a ∈ (Tree.node f σ [] []).events P ∧ (t, A) ∈ tmpReads σ a
 
-theorem events_eq_node {f : String} {σ : Val} {bufs bufs' : List ℕ} {ks ks' : List Tree} :
+theorem events_eq_node {f : FnId} {σ : Val} {bufs bufs' : List ℕ} {ks ks' : List Tree} :
     (Tree.node f σ bufs ks).events P = (Tree.node f σ bufs' ks').events P := rfl
 
 theorem snd_eq_of_nodup_fst {α β : Type} : ∀ {l : List (α × β)}, (l.map Prod.fst).Nodup →
@@ -646,7 +646,7 @@ theorem snd_eq_of_nodup_fst {α β : Type} : ∀ {l : List (α × β)}, (l.map P
       · exact snd_eq_of_nodup_fst hn.2 h1 h2
 
 /-- **A temporary is read at one address**, in a program with fresh temporaries. -/
-theorem rcRead_unique (hF : P.Fresh) {f : String} {σ : Val} {t : V} {A A' : K}
+theorem rcRead_unique (hF : P.Fresh) {f : FnId} {σ : Val} {t : V} {A A' : K}
     (h : RcRead P f σ t A) (h' : RcRead P f σ t A') : A = A' := by
   obtain ⟨a, he, hA⟩ := h
   obtain ⟨a', he', hA'⟩ := h'
@@ -681,17 +681,17 @@ theorem rcRead_unique (hF : P.Fresh) {f : String} {σ : Val} {t : V} {A A' : K}
 open Classical in
 /-- **Temporaries read from `rd`**: each temporary the word `rd` holds where its range check
 reads, `0` if there is none. -/
-noncomputable def nuRead (P : Core.Program) (rd : Reader) : ℕ → String → Val → V → E :=
+noncomputable def nuRead (P : Core.Program) (rd : Reader) : ℕ → FnId → Val → V → E :=
   fun _ f σ t => if h : ∃ A, RcRead P f σ t A then (rd (Classical.choose h)).getD 0 else 0
 
-theorem nuRead_eq (hF : P.Fresh) {rd : Reader} {fp : ℕ} {f : String} {σ : Val} {t : V} {A : K}
+theorem nuRead_eq (hF : P.Fresh) {rd : Reader} {fp : ℕ} {f : FnId} {σ : Val} {t : V} {A : K}
     (h : RcRead P f σ t A) {w : E} (hw : rd A = some w) : nuRead P rd fp f σ t = w := by
   have hex : ∃ A, RcRead P f σ t A := ⟨A, h⟩
   simp only [nuRead, hex, ↓reduceDIte]
   rw [rcRead_unique hF (Classical.choose_spec hex) h, hw]
   rfl
 
-variable {cert : String → V → ℕ} {rd rd0 : Reader}
+variable {cert : FnId → V → ℕ} {rd rd0 : Reader}
 
 mutual
 /-- **A reader agreeing on a tree's region and data gives the re-chosen tree what it reads**,
@@ -795,7 +795,7 @@ theorem transfer (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome)
     loadsIn_retemp hF t R pos hv hl, data_retemp hF t pos⟩
 
 /-- **The placed relation of a tree on every reader** agreeing on its region and data. -/
-theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : ℕ} {f : String}
+theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : ℕ} {f : FnId}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid P rd0 args rets) (hb : t.BufsOk P)
     (hp : t.Placed P fs cert (fp, fp + t.block fs P.loop))
     (hl : t.LoadsIn P fs cert R (fp, fp + t.block fs P.loop))
@@ -811,7 +811,7 @@ theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : �
   · exact h6
   · exact (h7 i).mpr (hD i hi)
 
-theorem RelAtIn.mono {R R' D : ℕ → Prop} {fp n : ℕ} {f : String} {args rets : List E}
+theorem RelAtIn.mono {R R' D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn P fs cert rd R D fp n f args rets) (hR : ∀ i, R i → R' i) :
     RelAtIn P fs cert rd R' D fp n f args rets :=
   let ⟨t, hn, hv, hb, hp, ht, hl, hd⟩ := h
@@ -821,7 +821,7 @@ theorem RelAtIn.mono {R R' D : ℕ → Prop} {fp n : ℕ} {f : String} {args ret
 
 section Pure
 
-variable {S : List String}
+variable {S : List FnId}
 
 theorem runs_pure {es : List Ev} (h : ∀ e ∈ es, e.pure S) : runs es = [] := by
   refine List.filterMap_eq_nil_iff.mpr fun e he => ?_
@@ -869,7 +869,7 @@ end
 
 /-- **A function of a pure set loading from `R`, on every reader**: the size is fixed first, then
 on any reader agreeing with `rd0` on `R` and defined wherever it is, at any frame pointer. -/
-theorem relAtIn_uniform_pure (hF : P.Fresh) (hS : P.PureIn S) {g : String} (hg : g ∈ S)
+theorem relAtIn_uniform_pure (hF : P.Fresh) (hS : P.PureIn S) {g : FnId} (hg : g ∈ S)
     {R : ℕ → Prop} {args rets : List E} (h : P.RelIn rd0 R g args rets) :
     ∃ n, ∀ (fp : ℕ) (rd : Reader), (∀ i, R i → rd (addressOfIndex i) = rd0 (addressOfIndex i)) →
       (∀ A, (rd0 A).isSome → (rd A).isSome) →

@@ -66,7 +66,7 @@ theorem cl23Zero_parts : cl23Zero.filterMap Main.Stmt.allocSz = [] ∧
     cl23Zero.filterMap Main.Stmt.addrS = [] ∧ cl23Zero.filterMap Main.Stmt.callS = [] ∧
     cl23Zero.filterMap B1.Stmt.loadS = [] := by decide +kernel
 
-theorem cl_loop : coreProgram.loop "claim_list_digest" = false := by
+theorem cl_loop : coreProgram.loop fn_idx% «claim_list_digest» = false := by
   rw [Program.loop_of_find? find_claim_list_digest]; decide +kernel
 
 /-! ## `claim_list_chain`'s path -/
@@ -115,8 +115,8 @@ theorem chP1_addrs : chP1.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem chP1_calls : chP1.filterMap Main.Stmt.callS =
-    [(some (.n (val% «claim_list_chain» "s2#1")), name% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], []),
-      (some (.n (val% «claim_list_chain» "s5#1")), name% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")],
+    [(some (.n (val% «claim_list_chain» "s2#1")), fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], []),
+      (some (.n (val% «claim_list_chain» "s5#1")), fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")],
           [])] := by decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -127,7 +127,7 @@ set_option maxRecDepth 100000 in
 theorem chP1_kinds : chP1.all (fun s => isAtomS s || stmtEqb s clBigS || stmtEqb s clGrpS) = true := by
   decide +kernel
 
-theorem ch_loop : coreProgram.loop "claim_list_chain" = false := by
+theorem ch_loop : coreProgram.loop fn_idx% «claim_list_chain» = false := by
   rw [Program.loop_of_find? find_claim_list_chain]; decide +kernel
 
 theorem ch_param (σ : Val) : (Fn.params fn% «claim_list_chain»).map σ =
@@ -417,17 +417,17 @@ theorem clU_last (a b : ℕ) : clU a (a + b) = 8 * a + b := by
 
 /-! ## Placed -/
 
-theorem clNames_get {r : ℕ} (hr : r < 17) : clNames[r]! = clNames.getD r "" := by
+theorem clNames_get {r : ℕ} (hr : r < 17) : clNames[r]! = clNames.getD r 0 := by
   have h : r < clNames.length := by simp [clNames]; omega
   rw [getElem!_pos clNames r h, List.getD_eq_getElem _ _ h]
 
 set_option maxRecDepth 100000 in
-theorem big_pure : coreProgram.PureIn [name% «claim_list_chain_loop0»] :=
-  pure_one (find_of_idx big_idx) (by decide +kernel)
+theorem big_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop0»] :=
+  pure_one (big_idx) (by decide +kernel)
 
 set_option maxRecDepth 100000 in
-theorem grp_pure : coreProgram.PureIn [name% «claim_list_chain_loop1»] :=
-  pure_one (find_of_idx grp_idx) (by decide +kernel)
+theorem grp_pure : coreProgram.PureIn [fn_idx% «claim_list_chain_loop1»] :=
+  pure_one (grp_idx) (by decide +kernel)
 
 theorem one_add_gen_ne {a : ℕ} (ha : a < 2 ^ 64 - 1) : ((1 : E) + gen ^ a ≠ 0) ↔ a ≠ 0 := by
   rw [Ne, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff ha]
@@ -453,10 +453,10 @@ def chQ (n : ℕ) (σ : Val) : Prop :=
 /-- `claim_list_chain`'s calls: `claim_list_chain_loop0` when `n / 136 ≠ 0`, `claim_list_chain_loop1` when
 `n % 136 / 17 ≠ 0`, `claim_list_tail`. -/
 def chCalls (n : ℕ) (_ : Val) : List Call :=
-  [⟨name% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (n / 136 ≠ 0)⟩,
-    ⟨name% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")], [],
+  [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"), .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (n / 136 ≠ 0)⟩,
+    ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"), .n (val% «claim_list_chain» "mid_entries")], [],
         decide (n % 136 / 17 ≠ 0)⟩,
-    ⟨"claim_list_tail", [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩]
+    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "d0~9"), .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")], true⟩]
 
 /-- `claim_list_chain`'s `HeapBuf`: the chain buffer. -/
 def chBufs (n : ℕ) (_ : Val) : List ℕ := [13 * (n / 136 + n % 136 / 17 + 1)]
@@ -466,7 +466,7 @@ def chTs : List (Tree → Prop) := [fun _ => True, fun _ => True, fun _ => True]
 
 /-- **`claim_list_chain`'s honest shape** on `n` claims. -/
 def chHonest (n : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "claim_list_chain" (chQ n) (chCalls n) (chBufs n) chTs
+  NodeHonest coreProgram fn_idx% «claim_list_chain» (chQ n) (chCalls n) (chBufs n) chTs
 
 /-- `claim_list_digest`'s words that end its callees' loops (`n = 136a + 17b + c`): the count; when `n ≠ 0`,
 `list_split`'s returns. -/
@@ -477,8 +477,8 @@ def clQ (n : ℕ) (σ : Val) : Prop :=
 /-- `claim_list_digest`'s calls: none for the empty list; `list_split`, `claim_list_chain`. -/
 def clCalls (n : ℕ) (_ : Val) : List Call :=
   if n = 0 then [] else
-    [⟨"list_split", [.n (val% «claim_list_digest» "n_g")], [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")], true⟩,
-      ⟨"claim_list_chain", [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")],
+    [⟨fn_idx% «list_split», [.n (val% «claim_list_digest» "n_g")], [.n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")], true⟩,
+      ⟨fn_idx% «claim_list_chain», [.n (val% «claim_list_digest» "entries_ptr"), .n (val% «claim_list_digest» "n_g"), .n (val% «claim_list_digest» "bigs"), .n (val% «claim_list_digest» "groups"), .n (val% «claim_list_digest» "rest")],
         [.n (val% «claim_list_digest» "d0"), .n (val% «claim_list_digest» "d1")], true⟩]
 
 /-- The claim list's `HeapBuf`s: none (`claim_list_chain` places the chain buffer). -/

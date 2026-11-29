@@ -32,18 +32,25 @@ open LeanVM.Guest.Exec (natSeq_eq PowTree)
 
 /-! ## The shape -/
 
-variable {T : Tabs} {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
+variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {n : ℕ} {ends I : List ℕ}
 
 /-- **A loop helper's tail as `lpOf` reads it**: the termination fact `(counter, ei)`, the body ending in a
 conditional call on `V.n ip` first, then `ret []`. -/
 theorem lpOf_spec {ip : ℕ} {ei : CIdx} (h : lpOf f H = some (ip, ei)) :
     H.sig.term = [(.val 0, ei)] ∧ ∃ c g as rest, f.body.reverse = .ret [] :: .callIf c g (V.n ip :: as) :: rest := by
   unfold lpOf at h
+  rw [last2_eq] at h
+  unfold last2S at h
   split at h
-  · rename_i ei' c g i' as rest ht hb
+  · rename_i ei' c g i' as ht hb
     obtain ⟨k, hk, he⟩ := Option.map_eq_some_iff.mp h
     cases he
-    exact ⟨ht, c, g, as, rest, by rw [hb, vnum_eq hk]⟩
+    split at hb
+    · rename_i b a rest hr
+      simp only [Option.some.injEq, Prod.mk.injEq] at hb
+      obtain ⟨rfl, rfl⟩ := hb
+      exact ⟨ht, c, g, as, rest, by rw [hr, vnum_eq hk]⟩
+    · cases hb
   · cases h
 
 /-- **The shape of a loop helper `okLoop` accepts**: its parameters `V.n 0 :: prest`, its body without the tail
@@ -52,7 +59,7 @@ when the end is parameter `1`. -/
 theorem okLoop_shape (h : okLoop T pows sigOf f H n ends I = true) :
     ∃ ip ei endc c prest, lpOf f H = some (ip, ei) ∧ endOf ei = some endc ∧
       loopShape f endc = some (loopBody f) ∧ f.params = V.n 0 :: prest ∧
-      f.body = loopBody f ++ [.callIf c f.name (V.n ip :: prest), .ret []] ∧ H.sig.term = [(.val 0, ei)] ∧
+      f.body = loopBody f ++ [.callIf c f.id (V.n ip :: prest), .ret []] ∧ H.sig.term = [(.val 0, ei)] ∧
       (ei = .val 1 → prest ≠ []) := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ⟨ip, ei, endc, hlp, hend, hsh⟩, -⟩ := okLoop_parts h
   obtain ⟨pre, hpre⟩ := Option.isSome_iff_exists.mp hsh
@@ -314,7 +321,7 @@ theorem loop_term (h : okLoop T pows sigOf f H n ends I = true) {σ : Val} (hE :
 
 /-- **The guarantees at return of a loop helper `okLoop` accepts**, every call having its callee's returned words:
 its return items' (`steps_loopRet`) on its path (`loop_post`). -/
-theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok) (hself : sigOf f.name = H.sig)
+theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok) (hself : sigOf f.id = H.sig)
     {rd : Reader} {σ : Val} {es : List Ev} {vs : List V} (hw : Memory.walk σ f.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds rd σ) (hE : EntryF H (f.params.map σ)) (hres : ResF H σ) (hgw : GwOk H.sig rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) :
@@ -357,7 +364,7 @@ theorem loop_ret_ok (h : okLoop T pows sigOf f H n ends I = true) (hpw : pows.Ok
   have hcall : σ c ≠ 0 → ∀ x, SigSet H.sig.post H.sig.postR ((V.n ip :: prest).map σ) x ∨
       PtrSigSet rd H.sig.postP H.sig.postPR ((V.n ip :: prest).map σ) x →
       WrittenC sigOf H rd σ (f.params.map σ) es x := fun h0 x hx ↦
-    .inr ⟨.call f.name (V.n ip :: prest) [], by simp [hes, h0], by
+    .inr ⟨.call f.id (V.n ip :: prest) [], by simp [hes, h0], by
       simp only [EvW, hself, List.append_nil]
       exact hx.imp_right .inl⟩
   have key := loop_post (fun x hx ↦ wAt_ret hw' q (hx.resolve_right fun h ↦ noFAX hfa h.2)) hn (fun b hb ↦ by

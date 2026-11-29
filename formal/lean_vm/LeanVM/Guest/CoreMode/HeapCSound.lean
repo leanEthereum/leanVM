@@ -50,9 +50,9 @@ public section
 
 section Pass
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader}
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader}
 
-theorem pick_idx (x : V) (args rets : List V) : ∀ (fs : List String) (j : ℕ),
+theorem pick_idx (x : V) (args rets : List V) : ∀ (fs : List FnId) (j : ℕ),
     pick σ x args rets j fs = .stuck ∨ ∃ i, ∃ hi : i < fs.length, σ x = ofK (addressOfIndex (j + i)) ∧
       pick σ x args rets j fs = .fall [.call fs[i] args rets]
   | [], _ => Or.inl rfl
@@ -166,7 +166,7 @@ theorem joinSt_ok {W : K → Prop} {st s : CSt} {bs : List (Bool × CSt × CSt)}
 
 /-- A call, then a block: the call's needs, then the block's pass from the state after it. -/
 theorem blockC_call {W : K → Prop} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ))
-    {g : String} {args rets : List V} {ss : List Stmt} {st1 st' : CSt}
+    {g : FnId} {args rets : List V} {ss : List Stmt} {st1 st' : CSt}
     (hreq : CallReq sigOf H rd σ W g args)
     (hpost : EvM sigOf rd σ (.call g args rets) →
       StOk rd (fun x ↦ W x ∨ EvW sigOf rd σ (.call g args rets) x) σ st1)
@@ -372,7 +372,7 @@ end Pass
 
 section Tail
 
-variable {sigOf : String → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
+variable {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} {σ : Val} {rd : Reader} {W : K → Prop}
 
 theorem slotW_cons_ne {a a' : E} {l : List E} {b : ℕ} (hb : b ≠ 0) : slotW (a :: l) b = slotW (a' :: l) b := by
   cases b with
@@ -590,7 +590,7 @@ its `ret []`, the guarantees written: by the path; or, entered, by the next iter
 over the counter is its own instance there), not entered, by the path at the exit (the next counter
 is the end); or a run `[counter, end)` accumulated: the counter's point by the path, the rest by the
 next iteration, none at the exit. -/
-theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.name = H.sig) (hrm : H.sig.retM = [])
+theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.id = H.sig) (hrm : H.sig.retM = [])
     (hpv : H.sig.postV = []) (hre : H.sig.retEq = []) (hpq : H.sig.postQ = [])
     (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ))
     {st : CSt} (hs : StOk rd W σ st) {ei : CIdx} (hterm : (CIdx.val 0, ei) ∈ H.sig.term) {endc : Option ℕ}
@@ -600,9 +600,9 @@ theorem tailC_ok (hX : XOk sigOf H rd f σ X) (hself : sigOf f.name = H.sig) (hr
     (hc : σ c = σ (V.n 0) * ofK (addressOfIndex 1) + Res.endVal σ f endc)
     (h : tailC X st (i' :: ps) ei = true) :
     PostW0 sigOf H rd σ (f.params.map σ)
-      (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip f.name (i' :: ps) else .call f.name (i' :: ps) []] x)
+      (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip f.id (i' :: ps) else .call f.id (i' :: ps) []] x)
       [] := by
-  set e : Ev := if σ c = 0 then .skip f.name (i' :: ps) else .call f.name (i' :: ps) [] with he
+  set e : Ev := if σ c = 0 then .skip f.id (i' :: ps) else .call f.id (i' :: ps) [] with he
   have hws0' : f.params.map σ = σ (V.n 0) :: ps.map σ := by rw [hps, List.map_cons]
   have hm0 : 0 < m := by
     have := congrArg List.length (hpar.symm.trans hps)
@@ -883,7 +883,7 @@ theorem initC_ok {X : CX} {σ : Val} {rd : Reader} {st0 : CSt} (h : initC X = so
             exact hx
 
 /-- A loop helper's path, its tail's events named: its body's, the tail's guard, then its tail call. -/
-theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : String} {ps : List V} {es1 : List Ev}
+theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : FnId} {ps : List V} {es1 : List Ev}
     (h : walk σ pre = .fall es1) :
     walk σ (pre ⧺ [.callIf c g (i' :: ps), .ret []]) =
       .ret (es1 ++ [.inK c, if σ c = 0 then .skip g (i' :: ps) else .call g (i' :: ps) []]) [] := by
@@ -894,8 +894,8 @@ theorem walk_tail {σ : Val} {pre : List Stmt} {c i' : V} {g : String} {ps : Lis
 that returns, its events holding, given its entry facts and its residuals, every event's needs are written before
 it once the calls before it have their callees' returned words (`ReadsOkP`), and, every call having them, its
 guarantees are written at return. A loop helper's own signature is `sigOf`'s for its name. -/
-theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC1 pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
+theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : heapOkC1 pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ) (hG : GwOk H.sig rd σ) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -982,7 +982,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
               obtain ⟨c, i', p0, prest, hps, hbody, -, -⟩ := loopShape_spec hls
               have hlb := loopBody_of hbody
               -- the tail's statement, read off the reversed body
-              have htl : Stmt.callIf c0 g args = .callIf c f.name (i' :: prest) := by
+              have htl : Stmt.callIf c0 g args = .callIf c f.id (i' :: prest) := by
                 have := congrArg List.reverse hbody
                 rw [hrev] at this
                 simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
@@ -1005,7 +1005,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
               obtain ⟨p0', prest', c', i'', es1, hps2, hw1, hes, hi'', hc''⟩ :=
                 Res.loop_path (rd := rd) (by rw [hlb]; exact hls) hw hh
               rw [hlb] at hw1
-              have hw2 := walk_tail (c := c) (g := f.name) (i' := i') (ps := prest) hw1
+              have hw2 := walk_tail (c := c) (g := f.id) (i' := i') (ps := prest) hw1
               rw [← hbody, hw] at hw2
               simp only [Out.ret.injEq] at hw2
               obtain ⟨hes2, rfl⟩ := hw2
@@ -1056,7 +1056,7 @@ theorem heapOkC1_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig
 
 section Split
 
-theorem selArmsOk_get {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert} :
+theorem selArmsOk_get {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} :
     ∀ (arms : List HArm) (r0 i : ℕ) {a : HArm}, selArmsOk pows sigOf f H r0 arms = true → arms[i]? = some a →
       heapOkC1 pows sigOf (selF H.sel (r0 + i) f) (H.arm a) = true
   | [], _, _, _, _, h => by simp at h
@@ -1077,8 +1077,8 @@ end Split
 /-- **The heap check with calls and loops is sound, call by call** (`heapOkC1_soundP`), its certificate split at a
 selector or not: on a split, the arm the selector's word picks walks as the body (`walk_sel`), and its reads cover the
 certificate's. -/
-theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig} {f : Fn} {H : HCert}
-    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.name = H.sig) {σ : Val} {rd : Reader}
+theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : FnId → HSig} {f : Fn} {H : HCert}
+    (hok : heapOkC pows sigOf f H = true) (hself : sigOf f.id = H.sig) {σ : Val} {rd : Reader}
     {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ) (hG : GwOk H.sig rd σ) :
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -1107,7 +1107,7 @@ theorem heapOkC_soundP {pows : PowTree} (hp : pows.Ok) {sigOf : String → HSig}
 /-- **`heapOkC` meets the route's interface** (`HeapCSpec`): its parameters (`paramsN`), a loop helper's empty
 returned words, words and equations at return and runs at words (`heapOkC1`'s loop branch; a split has no termination
 fact), and `heapOkC_soundP`. -/
-theorem heapOkC_spec {pows : PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+theorem heapOkC_spec {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
     (hok : heapOkC pows sigOf f H = true) : HeapCSpec pows sigOf f H where
   params := by
     rw [List.range_eq_range']

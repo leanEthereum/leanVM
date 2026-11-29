@@ -47,6 +47,10 @@ noncomputable def stmtsAll (p : Stmt → Bool) (l : List Stmt) : Bool := stmtsFo
 /-- `(stmtsSub s).all p`, by the recursor. -/
 noncomputable def subAll (p : Stmt → Bool) (s : Stmt) : Bool := subFold (fun s acc ↦ p s && acc) s true
 
+/-- `(stmtsArms as).all p`, by the recursor. -/
+noncomputable def armsAll (p : Stmt → Bool) (as : List (List Stmt)) : Bool :=
+  (stmt_fold% Stmt.rec_2 Bool (fun s acc ↦ p s && acc)) as true
+
 /-- `(stmtsOf l).filterMap f`, by the recursor. -/
 noncomputable def stmtsFM {β : Type} (f : Stmt → Option β) (l : List Stmt) : List β :=
   stmtsFold (fun s acc ↦ match f s with
@@ -113,6 +117,10 @@ theorem stmtsAll_eq (p : Stmt → Bool) (l : List Stmt) : stmtsAll p l = (stmtsO
 
 theorem subAll_eq (p : Stmt → Bool) (s : Stmt) : subAll p s = (stmtsSub s).all p := by
   rw [subAll, subFold_eq', foldr_and]
+
+theorem armsAll_eq (p : Stmt → Bool) (as : List (List Stmt)) : armsAll p as = (stmtsArms as).all p := by
+  change armsFold (fun s acc ↦ p s && acc) as true = _
+  rw [armsFold_eq, foldr_and]
 
 theorem stmtsFM_eq {β : Type} (f : Stmt → Option β) (l : List Stmt) : stmtsFM f l = (stmtsOf l).filterMap f := by
   rw [stmtsFM, stmtsFold_eq, foldr_fm]

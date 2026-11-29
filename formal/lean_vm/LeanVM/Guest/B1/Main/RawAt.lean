@@ -188,7 +188,7 @@ def offSeg (ss : List Stmt) : Bool :=
 
 /-- `main_loop2`'s epilogue holds at `l2σ`, the self-call's next iteration in `C`. -/
 theorem l2Post_holds {C : CallRel} {rd : Reader} {i nrx X cv tb s : ℕ} (hnrx : nrx < 2 ^ 34)
-    (hi : i < nrx) (hnext : i + 1 < nrx → C name% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
+    (hi : i < nrx) (hnext : i + 1 < nrx → C fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
     Stmt.HoldsList C rd (l2σ rd i nrx X cv tb s) Sig.l2Post False (fun rs => rs = []) := by
   have ht : List.map (l2σ rd i nrx X cv tb s) (List.map (fun j => V.n (j + 1)) (List.range 55)) =
       [gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb] ++ lxTagWords := by
@@ -251,11 +251,11 @@ theorem l2_loads {Lin : Layout} {σ : Val} {c p : ℕ} (h62 : σ (.n (val% «mai
 
 /-- `main_loop2`'s relation in the region from a run of its body there, loading from the region. -/
 theorem l2_relIn_of_body {rd : Reader} {R : ℕ → Prop} {σ : Val} {args : List E} {fn : Fn}
-    (hf : coreProgram.find? name% «main_loop2» = some fn) (hpar : fn.params.map σ = args)
+    (hf : coreProgram.find? fn_idx% «main_loop2» = some fn) (hpar : fn.params.map σ = args)
     (hbody : Stmt.HoldsList (coreProgram.RelIn rd R) rd σ fn.body False (fun rs => rs = []))
     (hall : (walk σ fn.body).All fun e => ∀ A, e.loadAddr? σ = some A →
       ∃ k, A = addressOfIndex k ∧ R k) :
-    coreProgram.RelIn rd R name% «main_loop2» args [] := by
+    coreProgram.RelIn rd R fn_idx% «main_loop2» args [] := by
   have hsat := walk_sat (P := coreProgram) fn.body
     (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hbody
   cases hw : walk σ fn.body with
@@ -285,8 +285,8 @@ theorem rawX_step (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} 
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) {i : ℕ} (hi : i < nrx)
     (hnext : i + 1 < nrx →
-      coreProgram.RelIn rd (RegionL Lin) name% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
-    coreProgram.RelIn rd (RegionL Lin) name% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt (i + 1) nrx X cv tb) []) :
+    coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
   have hs := D.slot_lt i hi
   have htag : Sig.LxTagsHold (fun j => l2σ rd i nrx X cv tb (D.slot i) (Sig.sTagParam j)) := by
     intro j hj hcj
@@ -347,10 +347,10 @@ set_option maxRecDepth 20000 in
 theorem rawX_relIn (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
     (hl : LowDef 23 rd) (hL : MemL rd Lin) :
-    ∀ i < nrx, coreProgram.RelIn rd (RegionL Lin) name% «main_loop2»
+    ∀ i < nrx, coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2»
       ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb] ++ lxTagWords) [] := by
   have key : ∀ t i, i + 1 + t = nrx →
-      coreProgram.RelIn rd (RegionL Lin) name% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
+      coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop2» (l2ArgsAt i nrx X cv tb) [] := by
     intro t
     induction t with
     | zero => intro i hi; exact rawX_step hc D hX hnrx hl hL (by omega) fun h => absurd h (by omega)
@@ -360,15 +360,15 @@ theorem rawX_relIn (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ}
   exact key (nrx - i - 1) i (by omega)
 
 /-- **`main_loop2` places nothing**: its prelude and epilogue by evaluation, the check a leaf. -/
-theorem raw3_pure : coreProgram.PureIn [name% «main_loop2»] := by
+theorem raw3_pure : coreProgram.PureIn [fn_idx% «main_loop2»] := by
   intro g hg fn hf
   rw [List.mem_singleton] at hg
   subst hg
   have hfn : fn% «main_loop2» = fn := Option.some.inj (find_loop2.symm.trans hf)
   have hb : fn.body = Sig.l2Pre ++ (Sig.xSeg ++ Sig.l2Post) := hfn ▸ Sig.loop2_split
   rw [hb]
-  have hp : ∀ xs ys : List Stmt, Stmt.pureList [name% «main_loop2»] (xs ++ ys) =
-      (Stmt.pureList [name% «main_loop2»] xs && Stmt.pureList [name% «main_loop2»] ys) := by
+  have hp : ∀ xs ys : List Stmt, Stmt.pureList [fn_idx% «main_loop2»] (xs ++ ys) =
+      (Stmt.pureList [fn_idx% «main_loop2»] xs && Stmt.pureList [fn_idx% «main_loop2»] ys) := by
     intro xs ys
     induction xs with
     | nil => simp [Stmt.pureList]
@@ -392,9 +392,9 @@ set_option maxRecDepth 20000 in
 theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
     {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin)
     (hY : Y ≤ 2 ^ 23) (hnrs : nrs < 2 ^ 34) {rd : Reader} (hl : LowDef 23 rd) (hL : MemL rd Lin) :
-    ∀ j < nrs, coreProgram.RelIn rd (RegionL Lin) name% «main_loop3»
+    ∀ j < nrs, coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3»
       [gen ^ j, gen ^ nrs, gen ^ Y, gen ^ (cv + X), gen ^ nrx, gen ^ tb, gen ^ bb] [] := by
-  have key : ∀ t j, j + 1 + t = nrs → coreProgram.RelIn rd (RegionL Lin) name% «main_loop3»
+  have key : ∀ t j, j + 1 + t = nrs → coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3»
       [gen ^ j, gen ^ nrs, gen ^ Y, gen ^ (cv + X), gen ^ nrx, gen ^ tb, gen ^ bb] [] := by
     intro t
     induction t with
@@ -431,13 +431,13 @@ theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
         show (gen ^ (cv + X) * gen ^ s).limb 0 * addressOfIndex 0 = _
         rw [← pow_add, Nat.add_assoc, limb0_gen_pow_mul]; rfl
       · rw [hpc, show l4Pre.filterMap Main.Stmt.callS =
-          [(none, "verify_sig_lean_sphincs", [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")], []),
-          (some (.n (val% «main_loop3» "s5#2")), name% «main_loop3», [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"), .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"), .n (val% «main_loop3» "byte_bits")], [])]
+          [(none, fn_idx% «verify_sig_lean_sphincs», [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")], []),
+          (some (.n (val% «main_loop3» "s5#2")), fn_idx% «main_loop3», [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"), .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"), .n (val% «main_loop3» "byte_bits")], [])]
           from rfl] at hcm
         simp only [List.map_cons, List.map_nil, Main.mkCall, List.mem_cons, List.not_mem_nil,
           or_false] at hcm
         rcases hcm with rfl | rfl
-        · show coreProgram.RelIn rd (RegionL Lin) "verify_sig_lean_sphincs"
+        · show coreProgram.RelIn rd (RegionL Lin) fn_idx% «verify_sig_lean_sphincs»
             [gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s)), gen ^ bb] []
           rw [gen4, ← pow_add]
           exact Lift.verify_sig_lean_sphincs_relIn hc (fun i hi => hl i (by omega))
@@ -448,7 +448,7 @@ theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
           change gen ^ j * word 2 0 + gen ^ nrs ≠ 0 at ht
           have ht' := of_decide_eq_true ((guard_taken hnrs (by omega)).symm.trans
             (decide_eq_true ht))
-          show coreProgram.RelIn rd (RegionL Lin) name% «main_loop3»
+          show coreProgram.RelIn rd (RegionL Lin) fn_idx% «main_loop3»
             [gen ^ j * word 2 0, gen ^ nrs, gen ^ Y, gen ^ (cv + X), gen ^ nrx, gen ^ tb,
               gen ^ bb] []
           rw [word_gen, gen_pow_mul_gen]

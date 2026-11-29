@@ -1,9 +1,7 @@
-import LeanVMTests.Cost.DecoderChain
 import LeanVMTests.Cost.DecoderPreTest
 import LeanVMTests.Cost.DecoderReaders
 import LeanVMTests.Guest.CoreDataCheck
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
-import LeanVMTests.Prover.Keccak
 import LeanVMTests.Prover.Whir
 
 /-!

@@ -14,6 +14,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `certify_placement`
@@ -213,16 +214,16 @@ def cpPre : List Stmt :=
     [.atom (.hint (.alloc (.n (val% «certify_placement» "col_off_g")) 94))] ⧺ ((List.range 9).map cpCols).flatten ⧺
     [.atom (.copy (.n (val% «certify_placement» "s13#0")) (.n (val% «certify_placement» "g_total@9"))), .atom (.copy (.n (val% «certify_placement» "s13#0[1]")) (.n (val% «certify_placement» "col_off_g")))]
 
-/-- The function found by name is the template. -/
+/-- The function found by index is the template. -/
 noncomputable def cpCheck : Bool :=
-  match coreProgram.find? "certify_placement" with
+  match coreProgram.find? fn_idx% «certify_placement» with
   | some fn => decide (fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]) &&
       stmtsEqb fn.body (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
   | none => false
 
 theorem cpCheck_eq : cpCheck = true := by decide +kernel
 
-theorem cpFound : ∃ fn : Fn, coreProgram.find? "certify_placement" = some fn ∧
+theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» = some fn ∧
     fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")] ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
   have h := cpCheck_eq
   unfold cpCheck at h

@@ -119,7 +119,7 @@ theorem mem_atomsIn {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) : a ∈
   List.mem_filterMap.mpr ⟨_, h, rfl⟩
 
 /-- **A level loop's block holds** at node `p` of its level. -/
-theorem lvl_block {f : String} {fn : Fn}
+theorem lvl_block {f : FnId} {fn : Fn}
     {k lvl : ℕ} (hl : lvl < k) (hk : k ≤ 10) {pa pb c0 : ℕ} (hpab : pa ≠ pb)
     (hshape : loopShapeF fn f = true) (hplen : fn.params.length = 3)
     (hld : ∀ i < 4, (atomsIn (loopPre fn)).any (isLoadAt (.n (c0 + i)) (.n pa) i) = true)
@@ -251,15 +251,14 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
   obtain ⟨⟨⟨⟨⟨-, hname⟩, hidx⟩, hlt⟩, hdl⟩, hloops⟩ := hok
-  replace hidx := coreIdx?_eq hidx
   unfold dlCEntryOk at hcok
   simp only [Bool.and_eq_true, Option.isSome_iff_exists, List.isEmpty_iff, List.all_eq_true,
     List.mem_range] at hcok
   obtain ⟨⟨⟨⟨c', hchk⟩, hst⟩, hbody⟩, hcloops⟩ := hcok
   set e := dlEntry k
   set fn := coreProgram.getD e.2.2.1 default
-  have hf := find_of_idx hidx hlt
-  rw [← hname]
+  have hf := find_of_idx hlt
+  rw [← hname, hidx]
   unfold dlOk at hdl
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hdl
   obtain ⟨⟨hparams, -⟩, hdl⟩ := hdl
@@ -304,46 +303,44 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
       · show LoadHolds rd (σ (.n (valf% «da_levels» "tree"))) _ (σ (.n (5 * k + 2)))
         rw [v1, e0, show 4 * 2 ^ k - 3 = 4 * 2 ^ k - 4 + 1 by omega]; exact hroot 1 (by omega)
     -- the guarded loops
-    have hcall : ∀ lvl < k, SHolds (coreProgram.Rel rd) rd σ (lvlCall lvl (e.2.2.2.getD lvl "")) := by
+    have hcall : ∀ lvl < k, SHolds (coreProgram.Rel rd) rd σ (lvlCall lvl (e.2.2.2.getD lvl 0)) := by
       intro lvl hl
       have hg' := hguards lvl hl
       have hlo := hloops lvl hl
       have hclo := hcloops lvl hl
       unfold loopOk at hlo
       unfold loopCOk at hclo
-      split at hlo
-      · rename_i j hj
-        rw [hj] at hclo
-        simp only [Bool.and_eq_true, decide_eq_true_eq] at hlo
-        obtain ⟨hjl, hlok⟩ := hlo
-        have hfl := find_of_idx (coreIdx?_eq hj) hjl
-        simp only [guardPowOk, Bool.and_eq_true] at hg'
-        obtain ⟨⟨⟨-, ha⟩, h1⟩, hN⟩ := hg'
-        split at ha
-        · rename_i pp qq hpq
-          simp only [Bool.and_eq_true] at ha
-          have hm : 2 ^ (k - lvl - 1) < 2 ^ 64 := by
-            have : 2 ^ (k - lvl - 1) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) (by omega)
-            omega
-          have hgc : σ (.n (5 * lvl + 3)) = 1 + gen ^ 2 ^ (k - lvl - 1) := by
-            rw [addOf_sound hpq hat, const_sound ha.1 hat, word_one, constPow_sound ha.2 hat hm]
-          have hone : σ (.n (5 * lvl + 4)) = 1 := by rw [const_sound h1 hat, word_one]
-          have hNv : σ (.n (5 * lvl + 5)) = gen ^ 2 ^ (k - lvl - 1) := constPow_sound hN hat hm
-          simp only [lvlOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
-            List.mem_range] at hlok
-          obtain ⟨⟨⟨⟨⟨hshape, hplen⟩, hld⟩, -⟩, -⟩, -⟩ := hlok
-          simp only [lvlCOk, Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hclo
-          obtain ⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
-          have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
-            (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
-              hneeds2 hS2 hpa hpb hsp hlen hmem hp)
-          show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
-            coreProgram.Rel rd (e.2.2.2.getD lvl "") [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),
-              σ (.n (valf% «da_levels» "tree"))] [])
-          rw [hgc, hone, hNv, e0]
-          exact hgd
-        · exact absurd ha (by simp)
-      · exact absurd hlo (by simp)
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hlo hclo
+      obtain ⟨⟨hj, hjl⟩, hlok⟩ := hlo
+      replace hclo := hclo.2
+      have hfl : coreProgram.find? (e.2.2.2.getD lvl 0) = some (coreProgram.getD (dlLoopAt k lvl) default) := by
+        rw [hj]; exact find_of_idx hjl
+      simp only [guardPowOk, Bool.and_eq_true] at hg'
+      obtain ⟨⟨⟨-, ha⟩, h1⟩, hN⟩ := hg'
+      split at ha
+      · rename_i pp qq hpq
+        simp only [Bool.and_eq_true] at ha
+        have hm : 2 ^ (k - lvl - 1) < 2 ^ 64 := by
+          have : 2 ^ (k - lvl - 1) ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) (by omega)
+          omega
+        have hgc : σ (.n (5 * lvl + 3)) = 1 + gen ^ 2 ^ (k - lvl - 1) := by
+          rw [addOf_sound hpq hat, const_sound ha.1 hat, word_one, constPow_sound ha.2 hat hm]
+        have hone : σ (.n (5 * lvl + 4)) = 1 := by rw [const_sound h1 hat, word_one]
+        have hNv : σ (.n (5 * lvl + 5)) = gen ^ 2 ^ (k - lvl - 1) := constPow_sound hN hat hm
+        simp only [lvlOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+          List.mem_range] at hlok
+        obtain ⟨⟨⟨⟨⟨hshape, hplen⟩, hld⟩, -⟩, -⟩, -⟩ := hlok
+        simp only [lvlCOk, Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hclo
+        obtain ⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
+        have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
+          (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
+            hneeds2 hS2 hpa hpb hsp hlen hmem hp)
+        show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
+          coreProgram.Rel rd (e.2.2.2.getD lvl 0) [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),
+            σ (.n (valf% «da_levels» "tree"))] [])
+        rw [hgc, hone, hNv, e0]
+        exact hgd
+      · exact absurd ha (by simp)
     refine (rel_iff_sem hf _ _).mpr ⟨σ, by rw [hparams]; simp [e0], ?_⟩
     rw [hb]
     refine holdsList_straight P _ _ _ (fun s hs => ?_) ?_

@@ -14,6 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«eq_prefix_chain»
 import LeanVM.Guest.Data.ValNames.«eq_prefix_run__L»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The prefix chains, loading their regions
@@ -42,14 +43,14 @@ def epLok (n : ℕ) : Atom → Bool
 
 /-- A specialization of `eq_prefix_run`, found, its parameters `0 .. 3`, a leaf of `epLok n`. -/
 noncomputable def epChk (n : ℕ) : Bool :=
-  match coreProgram.find? (eqPrefixRunNames.getD n "") with
+  match coreProgram.find? (eqPrefixRunNames.getD n 0) with
   | some fn => decide (fn.params = [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"), .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")]) &&
       Lift.Stmt.leafOkList (epLok n) fn.body
   | none => false
 
 theorem ep_chk : (List.range 41).all epChk = true := by decide +kernel
 
-theorem ep_found {n : ℕ} (hn : n ≤ 40) : ∃ fn, coreProgram.find? (eqPrefixRunNames.getD n "") = some fn ∧
+theorem ep_found {n : ℕ} (hn : n ≤ 40) : ∃ fn, coreProgram.find? (eqPrefixRunNames.getD n 0) = some fn ∧
     fn.params = [.n (valf% «eq_prefix_run» "chain"), .n (valf% «eq_prefix_run» "seed"), .n (valf% «eq_prefix_run» "a"), .n (valf% «eq_prefix_run» "b1")] ∧ Lift.Stmt.leafOkList (epLok n) fn.body = true := by
   have h := List.all_eq_true.mp ep_chk n (List.mem_range.2 (by omega))
   unfold epChk at h
@@ -63,9 +64,9 @@ theorem ep_found {n : ℕ} (hn : n ≤ 40) : ∃ fn, coreProgram.find? (eqPrefix
 theorem ep_relIn {n : ℕ} (hn : n ≤ 40) {rd : Reader} {bc ba bb : ℕ} {seed : E} {rets : List E}
     {R : ℕ → Prop}
     (hR : ∀ i, (bc ≤ i ∧ i ≤ bc + n) ∨ (ba ≤ i ∧ i < ba + n) ∨ (bb ≤ i ∧ i < bb + n) → R i)
-    (h : coreProgram.Rel rd (eqPrefixRunNames.getD n "")
+    (h : coreProgram.Rel rd (eqPrefixRunNames.getD n 0)
       [ofK (addressOfIndex bc), seed, ofK (addressOfIndex ba), ofK (addressOfIndex bb)] rets) :
-    coreProgram.RelIn rd R (eqPrefixRunNames.getD n "")
+    coreProgram.RelIn rd R (eqPrefixRunNames.getD n 0)
       [ofK (addressOfIndex bc), seed, ofK (addressOfIndex ba), ofK (addressOfIndex bb)] rets := by
   obtain ⟨fn, hf, hp, hleaf⟩ := ep_found hn
   refine Lift.relIn_of_leaf hf hleaf (fun σ es vs hpar hw A hA => ?_) h
@@ -97,16 +98,16 @@ def eqcPre : List Stmt :=
     .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]]
 
 theorem eqPrefixRunNames_getElem {j : ℕ} (hj : j < eqPrefixRunNames.length) :
-    eqPrefixRunNames[j] = eqPrefixRunNames.getD j "" := by
+    eqPrefixRunNames[j] = eqPrefixRunNames.getD j 0 := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
 
 /-- **`eq_prefix_chain` loads its regions only**: its callee's. -/
 theorem eqc_relIn {rd : Reader} {bc ba bb n : ℕ} (hn : n ≤ 40) {seed : E} {R : ℕ → Prop}
     (hR : ∀ i, (bc ≤ i ∧ i ≤ bc + n) ∨ (ba ≤ i ∧ i < ba + n) ∨ (bb ≤ i ∧ i < bb + n) → R i)
-    (h : coreProgram.Rel rd "eq_prefix_chain"
+    (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain»
       [ofK (addressOfIndex bc), seed, ofK (addressOfIndex ba), ofK (addressOfIndex bb), gen ^
           n] []) :
-    coreProgram.RelIn rd R "eq_prefix_chain"
+    coreProgram.RelIn rd R fn_idx% «eq_prefix_chain»
       [ofK (addressOfIndex bc), seed, ofK (addressOfIndex ba), ofK (addressOfIndex bb), gen ^ n]
           [] := by
   obtain ⟨σ, hp, hb⟩ := (rel_iff_sem find_eq_prefix_chain _ _).mp h
@@ -133,7 +134,7 @@ theorem eqc_relIn {rd : Reader} {bc ba bb n : ℕ} (hn : n ≤ 40) {seed : E} {R
   rw [← hbody] at hw
   have hev : eqcPre.flatMap (flEvs σ) = [.atom (.const (.n (val% «eq_prefix_chain» "s0#0")) (word (2 ^ 40) 0)),
       .atom (.rangeCheck (.n (val% «eq_prefix_chain» "count_g")) (.n (val% «eq_prefix_chain» "s0#1")) (.n (val% «eq_prefix_chain» "s0#2")) (.n (val% «eq_prefix_chain» "s0#3")) (.n (val% «eq_prefix_chain» "s0#0"))),
-      .call (eqPrefixRunNames.getD j "") [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]] := by
+      .call (eqPrefixRunNames.getD j 0) [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]] := by
     simp [eqcPre, flEvs, Main.slEvs, hlog]
   rw [hev] at hw
   refine relIn_of_walk coreProgram_wf find_eq_prefix_chain ?_ hw rfl ?_ ?_ ?_

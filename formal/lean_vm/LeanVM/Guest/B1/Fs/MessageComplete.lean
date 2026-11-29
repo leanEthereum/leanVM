@@ -205,7 +205,7 @@ theorem stCap_length (cap xs : List E) (hc : cap.length = 5) : ∀ g, (stCap cap
   | _ + 1 => rfl
 
 /-- **`opening_message` is complete.** -/
-theorem om_complete {name : String} {f : Fn} (n nonce : ℕ) (hcase : OmCase n nonce) (hn : 1 ≤ n)
+theorem om_complete {name : FnId} {f : Fn} (n nonce : ℕ) (hcase : OmCase n nonce) (hn : 1 ≤ n)
     (h64 : n + nonce < 64) (hfind : coreProgram.find? name = some f)
     (hparams : f.params = [.n (valf% «opening_message» "fs0"), .n (valf% «opening_message» "fs1"), .n (valf% «opening_message» "fs2"), .n (valf% «opening_message» "fs3"), .n (valf% «opening_message» "fs4"), .n (valf% «opening_message» "cursor"), .n (valf% «opening_message» "out")])
     (hbody : f.body = omBody n nonce) (rd : Reader) (args rets : List E)

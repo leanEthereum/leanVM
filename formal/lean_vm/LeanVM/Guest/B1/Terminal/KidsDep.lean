@@ -54,7 +54,7 @@ theorem memL_outsL {rd : Reader} : ∀ {ks : List Kid} {outs : List (List E × L
   | [], _, _, _, _ => fun q hq => by simp [outsL] at hq
   | _ :: _, [], _, _, _ => fun q hq => by simp [outsL] at hq
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- A statement other than an `ite`. -/
 def notIteB : Stmt → Bool
@@ -80,10 +80,10 @@ theorem filterMap_of_loadsEv {σ : Val} : ∀ {pre : List Stmt}, pre.all notIteB
 /-! ## The callees by position -/
 
 /-- No callee (a default). -/
-def noKid : KidD := fun _ => ⟨"", false, [], [], fun _ _ => True⟩
+def noKid : KidD := fun _ => ⟨0, false, [], [], fun _ _ => True⟩
 
 /-- No frame (a default). -/
-def noCall : Call := ⟨"", [], [], false⟩
+def noCall : Call := ⟨0, [], [], false⟩
 
 /-- Callee `j` on the results before it. -/
 def kidAt (ks : List KidD) (prev outs : List (List E × Layout)) (j : ℕ) : Kid :=

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Write `LeanVM/Guest/B1/Whir/Data{m}.lean` and `DataAll.lean` (every size's `open_stacked__L{m}`
-is its template, `OsData m`, `Whir/DataSpec.lean`), and `HelperData{k}.lean`, `HelperFind{c}.lean`,
+is its template, `OsData m`, `Whir/DataSpec.lean`), and `HelperData{c}.lean`, `HelperFind{c}.lean`,
 `HelperTables.lean` and `HelperAll.lean` (every specialization of `level_positions`,
 `level_queries`, `level_residual`, `level_residual_slow`, `level_residual_sum`, `residual_query_slow` and of their loops is its template,
 `Whir/HelperT.lean`, `Whir/SlowT.lean`, and the helpers' tables), by the kernel (`Data{m}` by
 `kernel_rfl`, the helpers' bodies too). `Data{m}` reads only its function's core pack, and
-`HelperData{k}` the helpers in core pack `k` (`Guest/Pack/P{k}/Core.lean`) and that pack only;
+`HelperData{c}` the helpers in the core packs `k`, `k % FIND_CHUNKS = c` (`Guest/Pack/P{k}/Core.lean`), and those packs
+only (a module a pack would start slower than its checks run);
 they hold for any program that finds the functions (`FnIsP`, `OsDataP`, `Whir/DataSpecP.lean`), and
-`DataAll` and `HelperFind{c}` (eight chunks of packs) find them in `coreProgram`. The sizes are `ligNSizes`
+`DataAll` and `HelperFind{c}` find them in `coreProgram`. The sizes are `ligNSizes`
 (`LIG_N_LOG_SIZES`, `Data/Consts.lean`); the functions' keys, indices and packs are read from the core IR
-(`Guest/Data/Core.lean`, `Guest/Pack`, `scripts/coredata.py`), with the loops a helper calls; the
-kernel checks them. Run from `lean_vm`:
+(`Guest/Data/Core.lean`, `Guest/Data/NameStrings.lean`, `Guest/Pack`, `scripts/coredata.py`), with the loops a
+helper calls; the kernel checks them. The Lean written names every function by its index (`FnId`, one past
+its position in `coreProgram`), never by its name. Run from `lean_vm`:
 
     python3 -I scripts/whir-data [--check]
 """
@@ -18,17 +20,21 @@ import re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coredata
+import genfiles
 
-FIND_CHUNKS = 8  # the glue modules finding the helpers in `coreProgram`
+FIND_CHUNKS = 8  # the modules of the helpers' checks, and of the glue finding them in `coreProgram`
 WHIR = Path("LeanVM/Guest/B1/Whir")
 
 
 def core_indices():
-    out = {}
-    for t in coredata.legacy_texts("LeanVM/Guest/Data"):
-        for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n  name := "([^"]+)"', t):
-            out[m.group(2)] = int(m.group(1))
-    return out
+    """Each function's position in `coreProgram`, by its compiler name."""
+    pairs, _ = coredata.name_strings("LeanVM/Guest/Data")
+    return {name: j for j, (_, name) in enumerate(pairs)}
+
+
+def fid(name):
+    """Function `name`'s index (`FnId`): one past its position."""
+    return IDX[name] + 1
 
 
 BODIES = {}
@@ -42,9 +48,11 @@ def loops(name):
                 BODIES[int(m.group(1))] = BODIES.get(int(m.group(1)), "") + m.group(2)
             for m in re.finditer(r'noncomputable def core(\d+) : Core\.Fn where\n(.*?)(?=\n\n)', t, re.S):
                 BODIES[int(m.group(1))] = BODIES.get(int(m.group(1)), "") + m.group(2)
+    names = {j: n for n, j in IDX.items()}
     seen = []
-    for l in re.findall(r'"(__loop[^"]*)"', BODIES[IDX[name]]):
-        if l not in seen:
+    for i in re.findall(r'\.(?:call|callIf \([^()]*\)) (\d+)', BODIES[IDX[name]]):
+        l = names[int(i) - 1]
+        if l.startswith("__loop") and l not in seen:
             seen.append(l)
     return seen
 
@@ -81,7 +89,7 @@ def pack_num(fname):
 
 def found(name):
     """`coreProgram` finds function `name`, by its position."""
-    return f"⟨coreProgram_find?_at (j := {IDX[name]}) rfl⟩"
+    return f"⟨coreProgram_find?_nth (j := {IDX[name]}) (by kernel_rfl)⟩"
 
 
 def data(m):
@@ -102,8 +110,8 @@ def data(m):
 open LeanVM.Guest.KernelLit in
 private kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m})
 
-theorem osData_{m} (P : Program) [Finds P "{name}" Fn.«{key}».core] : OsDataP P {m} :=
-  fnIsP_of P "{name}" Fn.«{key}».core (by decide +kernel) os_body_{m}
+theorem osData_{m} (P : Program) [Finds P {fid(name)} Fn.«{key}».core] : OsDataP P {m} :=
+  fnIsP_of P {fid(name)} Fn.«{key}».core (by decide +kernel) os_body_{m} (by decide +kernel)
 """)
     out.append(FTR)
     return "".join(out)
@@ -112,7 +120,7 @@ theorem osData_{m} (P : Program) [Finds P "{name}" Fn.«{key}».core] : OsDataP 
 def data_all(arms):
     imports = ("public import LeanVM.Guest.B1.Whir.DataSpec\n"
                + "".join(f"public import LeanVM.Guest.B1.Whir.Data{m}\n" for m in range(arms))
-               + "public import Mathlib.Tactic.IntervalCases\n")
+               + "public import Mathlib.Tactic.IntervalCases\nimport LeanVM.Guest.KernelRfl\n")
     cases = "".join(f"\n  · exact @osData_{m} coreProgram {found(f'open_stacked__L{m}')}" for m in range(arms))
     return (HDR.format(mod="DataAll", doc="Every size's core IR is its template.", imports=imports) + f"""
 /-- **Every size's core IR is its template.** -/
@@ -130,11 +138,11 @@ def thm(fname, nparams, body):
     `coreProgram`, each its own declaration."""
     key, t = KEY[fname], tname(fname)
     return (f'\nprivate kernel_rfl {t}_body : (Fn.«{key}».core).body = {body}\n\n/-- `{fname}`. -/\n'
-            f'theorem {t} (P : Program) [Finds P "{fname}" Fn.«{key}».core] :\n'
-            f'    FnIsP P "{fname}" (osParams {nparams}) ({body}) :=\n'
-            f'  fnIsP_of P "{fname}" Fn.«{key}».core (by decide +kernel) {t}_body\n',
+            f'theorem {t} (P : Program) [Finds P {fid(fname)} Fn.«{key}».core] :\n'
+            f'    FnIsP P {fid(fname)} (osParams {nparams}) ({body}) :=\n'
+            f'  fnIsP_of P {fid(fname)} Fn.«{key}».core (by decide +kernel) {t}_body\n',
             f'\nset_option maxRecDepth 100000 in\n/-- `{fname}`. -/\n'
-            f'theorem {inst(fname)} : FnIs "{fname}" (osParams {nparams}) ({body}) :=\n'
+            f'theorem {inst(fname)} : FnIs {fid(fname)} (osParams {nparams}) ({body}) :=\n'
             f'  @{tname(fname)} coreProgram {found(fname)}\n')
 
 
@@ -178,14 +186,15 @@ def helpers(idx):
     thms, lp, lq, lr, lrs, rs = [], [], [], [], [], []
     for name in sorted(idx, key=lambda n: idx[n]):
         if name.startswith("level_residual_slow__L"):
-            q, pre, yr, vo = nums(name, "level_residual_slow__L")
-            sm = f"level_residual_sum__L{q}_L{pre}_L{yr}_L{vo}"
-            (loop,) = loops(sm)
+            pre, yr, vo = nums(name, "level_residual_slow__L")
+            sm = f"level_residual_sum__L{pre}_L{yr}_L{vo}"
+            l1, l2 = loops(sm)
             rq = f"residual_query_slow__L{pre}_L{yr}_L{vo}"
-            thms.append((name, thm(name, 5, f'lrsBody "{sm}"')))
-            thms.append((sm, thm(sm, 4, f'lsumBody {q} "{loop}"')))
-            thms.append((loop, thm(loop, 8, f'lrsLoopBody "{rq}" "{loop}"')))
-            lrs.append((name, q, pre, yr, vo, sm, loop, rq, inst(name), inst(sm), inst(loop)))
+            thms.append((name, thm(name, 7, f'lrsBody {fid(sm)}')))
+            thms.append((sm, thm(sm, 6, f'lsumBody {fid(l1)} {fid(l2)}')))
+            thms.append((l1, thm(l1, 7, f'lrsLoop1Body {fid(rq)} {fid(l1)}')))
+            thms.append((l2, thm(l2, 7, f'lrsLoop2Body {fid(rq)} {fid(l2)}')))
+            lrs.append((name, pre, yr, vo, sm, l1, l2, rq, inst(name), inst(sm), inst(l1), inst(l2)))
         elif name.startswith("residual_query_slow__L"):
             pre, yr, vo = nums(name, "residual_query_slow__L")
             thms.append((name, thm(name, 3, f"rqsBody {pre} {yr} {vo}")))
@@ -193,8 +202,8 @@ def helpers(idx):
         elif name.startswith("level_positions__L"):
             d, cd = nums(name, "level_positions__L")
             (loop,) = loops(name)
-            thms.append((name, thm(name, 10, f'lpBody {d} {cd} "{loop}"')))
-            thms.append((loop, thm(loop, 6, f'lpLoopBody {d} {cd} "{loop}"')))
+            thms.append((name, thm(name, 10, f'lpBody {d} {cd} {fid(loop)}')))
+            thms.append((loop, thm(loop, 6, f'lpLoopBody {d} {cd} {fid(loop)}')))
             lp.append((name, loop, d, cd, inst(name), inst(loop)))
         elif name.startswith("level_queries__L"):
             ps = nums(name, "level_queries__L")
@@ -203,45 +212,46 @@ def helpers(idx):
         elif name.startswith("level_residual__L"):
             cols, nhs, hbits = nums(name, "level_residual__L")
             l1, l2 = loops(name)
-            thms.append((name, thm(name, 6, f'lrBody "{l1}" "{l2}"')))
-            thms.append((l1, thm(l1, 7, f'lrLoop1Body {cols} {nhs} {hbits} "{l1}"')))
-            thms.append((l2, thm(l2, 7, f'lrLoop2Body {cols} {nhs} {hbits} "{l2}"')))
+            thms.append((name, thm(name, 6, f'lrBody {fid(l1)} {fid(l2)}')))
+            thms.append((l1, thm(l1, 7, f'lrLoop1Body {cols} {nhs} {hbits} {fid(l1)}')))
+            thms.append((l2, thm(l2, 7, f'lrLoop2Body {cols} {nhs} {hbits} {fid(l2)}')))
             lr.append((name, cols, nhs, hbits, l1, l2, inst(name), inst(l1), inst(l2)))
     byPack = {}
     for f, x in thms:
         byPack.setdefault(pack_num(f), []).append((f, x))
     files = sorted(byPack)
     out = {}
-    for k in files:
-        chunk = byPack[k]
-        out[f"HelperData{k}"] = (HDR.format(
-            mod=f"HelperData{k}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
+    # pack `k` in chunk `k % FIND_CHUNKS`: its checks in `HelperData{c}`, found in `HelperFind{c}`
+    finds = sorted({k % FIND_CHUNKS for k in files})
+    for c in finds:
+        chunk = [x for k in files if k % FIND_CHUNKS == c for x in byPack[k]]
+        out[f"HelperData{c}"] = (HDR.format(
+            mod=f"HelperData{c}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
             imports="public import LeanVM.Guest.B1.Whir.HelperT\npublic import LeanVM.Guest.B1.Whir.SlowT\n"
             "public import LeanVM.Guest.B1.Whir.DataSpecP\n"
             + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Guest.KernelLit\n")
             + "".join(x for _, (x, _) in chunk) + FTR)
-    # the finds are glue, cheap: FIND_CHUNKS modules, pack `k` in chunk `k % FIND_CHUNKS`
-    finds = sorted({k % FIND_CHUNKS for k in files})
     for c in finds:
         ks = [k for k in files if k % FIND_CHUNKS == c]
         out[f"HelperFind{c}"] = (HDR.format(
             mod=f"HelperFind{c}",
-            doc=f"The functions of `HelperData{{k}}.lean`, `k % {FIND_CHUNKS} = {c}`, found in `coreProgram`.",
-            imports="".join(f"public import LeanVM.Guest.B1.Whir.HelperData{k}\n" for k in ks)
-            + "public import LeanVM.Guest.B1.Whir.DataSpec\n")
+            doc=f"The functions of `HelperData{c}.lean`, found in `coreProgram`.",
+            imports=f"public import LeanVM.Guest.B1.Whir.HelperData{c}\n"
+            + "public import LeanVM.Guest.B1.Whir.DataSpec\nimport LeanVM.Guest.KernelRfl\n")
             + "".join(y for k in ks for _, (_, y) in byPack[k]) + FTR)
-    s = lambda x: f'"{x}"'
+    s = lambda x: str(fid(x))
     lpT = ",\n".join(f"  ({s(n)}, {s(l)}, {d}, {cd})" for n, l, d, cd, *_ in lp)
     lqT = ",\n".join(f"  ({s(n)}, {', '.join(map(str, ps))})" for n, ps, _ in lq)
     lrT = ",\n".join(f"  ({s(n)}, {c}, {h}, {b}, {s(l1)}, {s(l2)})" for n, c, h, b, l1, l2, *_ in lr)
-    lsTy = "String × ℕ × ℕ × ℕ × ℕ × String × String × String"
-    lsT, lsOk = chunked("lrsTable", lsTy, [f"  ({s(n)}, {q}, {p}, {y}, {v}, {s(m)}, {s(l)}, {s(r)})"
-                                          for n, q, p, y, v, m, l, r, *_ in lrs],
-                        [f"⟨{a}, {b}, {c}⟩" for *_, a, b, c in lrs],
-                        "FnIs e.1 (osParams 5) (lrsBody e.2.2.2.2.2.1) ∧\n"
-                        "    FnIs e.2.2.2.2.2.1 (osParams 4) (lsumBody e.2.1 e.2.2.2.2.2.2.1) ∧\n"
-                        "    FnIs e.2.2.2.2.2.2.1 (osParams 8) (lrsLoopBody e.2.2.2.2.2.2.2 e.2.2.2.2.2.2.1)")
-    rsT, rsOk = chunked("rqsTable", "String × ℕ × ℕ × ℕ", [f"  ({s(n)}, {p}, {y}, {v})" for n, p, y, v, _ in rs],
+    lsTy = "FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId"
+    lsT, lsOk = chunked("lrsTable", lsTy, [f"  ({s(n)}, {p}, {y}, {v}, {s(m)}, {s(l1)}, {s(l2)}, {s(r)})"
+                                          for n, p, y, v, m, l1, l2, r, *_ in lrs],
+                        [f"⟨{a}, {b}, {c}, {d}⟩" for *_, a, b, c, d in lrs],
+                        "FnIs e.1 (osParams 7) (lrsBody e.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.1 (osParams 6) (lsumBody e.2.2.2.2.2.1 e.2.2.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.2.1 (osParams 7) (lrsLoop1Body e.2.2.2.2.2.2.2 e.2.2.2.2.2.1) ∧\n"
+                        "    FnIs e.2.2.2.2.2.2.1 (osParams 7) (lrsLoop2Body e.2.2.2.2.2.2.2 e.2.2.2.2.2.2.1)")
+    rsT, rsOk = chunked("rqsTable", "FnId × ℕ × ℕ × ℕ", [f"  ({s(n)}, {p}, {y}, {v})" for n, p, y, v, _ in rs],
                         [t for *_, t in rs], "FnIs e.1 (osParams 3) (rqsBody e.2.1 e.2.2.1 e.2.2.2)")
     lpOk = nest(f"⟨{a}, {b}⟩" for *_, a, b in lp)
     lqOk = nest(t for *_, t in lq)
@@ -252,36 +262,36 @@ def helpers(idx):
 /-!
 # The helpers' tables
 
-`lpTable` (`level_positions`: name, loop, depth, cap depth), `lqTable`
-(`level_queries`: name, queries, base, folds, leaf cells, depth, cap depth, the final level's
-message log, lane length and index bits, and whether final), `lrTable` (`level_residual`: name,
+Each function is its index (`FnId`). `lpTable` (`level_positions`: index, loop, depth, cap depth), `lqTable`
+(`level_queries`: index, queries, base, folds, leaf cells, depth, cap depth, the final level's
+message log, lane length and index bits, and whether final), `lrTable` (`level_residual`: index,
 columns, high part's length and index bits, its two loops), `lrsTable`
-(`level_residual_slow`: name, queries, prefix, tail rounds, vanishing offset, its
-`level_residual_sum`, that one's loop, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: name, prefix, tail rounds, vanishing
+(`level_residual_slow`: index, prefix, tail rounds, vanishing offset, its
+`level_residual_sum`, that one's two loops, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: index, prefix, tail rounds, vanishing
 offset). `Whir/HelperAll.lean` proves every entry its template's instance.
 -/
 
 /-- The `lpTable` table. -/
-def lpTable : List (String × String × ℕ × ℕ) := [
+def lpTable : List (FnId × FnId × ℕ × ℕ) := [
 {lpT}]
 
 /-- The `lqTable` table. -/
-def lqTable : List (String × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
+def lqTable : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
 {lqT}]
 
 /-- The `lrTable` table. -/
-def lrTable : List (String × ℕ × ℕ × ℕ × String × String) := [
+def lrTable : List (FnId × ℕ × ℕ × ℕ × FnId × FnId) := [
 {lrT}]
 
 {lsT}
 {rsT}
 
-/-- `level_positions`' loop, by the specialization's name. -/
-def lpLoopOf (name : String) : String := ((lpTable.find? (·.1 = name)).map (·.2.1)).getD ""
+/-- `level_positions`' loop, by the specialization's index. -/
+def lpLoopOf (name : FnId) : FnId := ((lpTable.find? (·.1 = name)).map (·.2.1)).getD 0
 
-/-- `level_residual`'s loops, by the specialization's name. -/
-def lrLoopsOf (name : String) : String × String :=
-  ((lrTable.find? (·.1 = name)).map (·.2.2.2.2)).getD ("", "")
+/-- `level_residual`'s loops, by the specialization's index. -/
+def lrLoopsOf (name : FnId) : FnId × FnId :=
+  ((lrTable.find? (·.1 = name)).map (·.2.2.2.2)).getD (0, 0)
 """ + FTR
     imports = ("public import LeanVM.Guest.B1.Whir.HelperTables\npublic import LeanVM.Guest.B1.Whir.DataSpec\n"
                + "".join(f"public import LeanVM.Guest.B1.Whir.HelperFind{c}\n" for c in finds))
@@ -338,6 +348,7 @@ def main():
             else:
                 p.unlink()
     for mod, text in out.items():
+        text = genfiles.mark(text)
         path = WHIR / f"{mod}.lean"
         if check:
             if not path.exists() or path.read_text() != text:

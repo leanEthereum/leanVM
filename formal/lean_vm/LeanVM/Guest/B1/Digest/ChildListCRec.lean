@@ -187,7 +187,7 @@ theorem ccPos_find {p0 i : ℕ} (h : p0 ≤ i) : ∃ j, ccPos p0 j ≤ i ∧ i <
     exact ⟨q + 1, by rw [ccPos_succ]; omega, by rw [ccPos_succ]; omega⟩
 
 theorem mem_ccOwn {A : List Atom} {p0 j : ℕ} {a : Atom} (h : a ∈ ccOwn A p0 j) : a ∈ A :=
-  List.mem_of_mem_drop (List.mem_of_mem_take h)
+  List.mem_of_mem_drop (List.mem_of_mem_take (ccOwn_eq A p0 j ▸ h))
 
 /-- **A block's atoms**: before its records, a record's own, or after them. -/
 theorem mem_parts {A : List Atom} {p0 K : ℕ} {a : Atom} (ha : a ∈ A) :
@@ -202,8 +202,8 @@ theorem mem_parts {A : List Atom} {p0 K : ℕ} {a : Atom} (ha : a ∈ A) :
       have := ccPos_mono p0 (show K ≤ j by omega)
       omega
     refine Or.inr (Or.inl ⟨j, hjK, List.mem_iff_getElem.mpr ⟨i - ccPos p0 j, ?_, ?_⟩⟩)
-    · simp only [ccOwn, List.length_take, List.length_drop]; omega
-    · simp only [ccOwn, List.getElem_take, List.getElem_drop]
+    · simp only [ccOwn_eq, List.length_take, List.length_drop]; omega
+    · simp only [ccOwn_eq, List.getElem_take, List.getElem_drop]
       congr 1; omega
   · exact Or.inr (Or.inr (List.mem_iff_getElem.mpr ⟨i - ccPos p0 K, by simp; omega,
       by simp only [List.getElem_drop]; congr 1; omega⟩))

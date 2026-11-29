@@ -25,6 +25,28 @@ def listElementOrDefault {α : Type} : List α → ℕ → α → α
   | a :: _, 0, _ => a
   | _ :: as, n + 1, fallback => listElementOrDefault as n fallback
 
+/-- `listElementOrDefault` by the recursors (`elemR_eq`), for a kernel check: a step of `List.rec` and one of
+`Nat.rec` per entry before `n`, where the kernel reduces `listElementOrDefault` through its structural recursion.
+Compiled code runs `listElementOrDefault` (`elemR_csimp`). -/
+noncomputable def elemR {α : Type} (l : List α) (n : ℕ) (fallback : α) : α :=
+  List.rec (motive := fun _ ↦ ℕ → α) (fun _ ↦ fallback) (fun a _ r n ↦ Nat.rec (motive := fun _ ↦ α) a (fun m _ ↦ r m) n) l n
+
+theorem elemR_eq {α : Type} : ∀ (l : List α) (n : ℕ) (fallback : α), elemR l n fallback = listElementOrDefault l n fallback
+  | [], _, _ => rfl
+  | _ :: _, 0, _ => rfl
+  | _ :: l, n + 1, d => elemR_eq l n d
+
+@[csimp] theorem elemR_csimp : @elemR = @listElementOrDefault := by
+  funext α l n d
+  exact elemR_eq l n d
+
+theorem elemR_getD {α : Type} : ∀ (l : List α) (n : ℕ) (fallback : α), elemR l n fallback = l.getD n fallback
+  | [], _, _ => by simp [elemR]
+  | _ :: _, 0, _ => by simp [elemR]
+  | x :: l, n + 1, d => by
+    rw [List.getD_cons_succ, ← elemR_getD l n d]
+    rfl
+
 /-- A compiled function: its name (`f__L…` for a specialization), entry pc, number of
 instructions, and code in chunks of `chunkSize` instructions (the last shorter). -/
 structure CompiledFunction where

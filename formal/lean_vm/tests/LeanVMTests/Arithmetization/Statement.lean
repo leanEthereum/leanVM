@@ -42,7 +42,8 @@ through `instantiate` and `toSubcircuit`, which the kernel does not unfold. The 
 and the bytecode block's sends, the costliest, are first put in the closed form of
 `keccak_sends_gen` and `bytecode_sends_gen` (`keccak_sends_closed`, `bytecode_sends_closed`), so
 that each decision reads them off the rows' fields instead of evaluating the row and the circuit
-again. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`).
+again. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
+the hash compiles to.
 
 **Rejections**, each the honest witness with one thing changed, are `StatementRejections.lean`.
 -/
@@ -584,6 +585,11 @@ macro "keccak_sends_closed" : tactic =>
 macro "bytecode_sends_closed" : tactic =>
   `(tactic| rw [LeanVMTests.Arithmetization.Statement.bcT_sendsOver])
 
+/-- Before a kernel decision of a pair's balance: the messages compared as lists, whose
+equality the kernel decides several times faster than arrays'. -/
+macro "perm_as_lists" : tactic =>
+  `(tactic| rw [← List.map_perm_map_iff (f := Array.toList) fun _ _ h ↦ Array.ext' h])
+
 /-- A witness's messages on a channel: the verifier's two sends, then the sends of the rows of
 `ts` over the witness's data. -/
 theorem messagesOn_mkW (ts : List (Air.Flat.Table K)) (hc) (c : RawChannel K) :
@@ -761,6 +767,7 @@ theorem walk_state_balanced :
     bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
     bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 /-- The bytecode pair balances: every executed slot read once, the seeds and finalizes of all
@@ -774,6 +781,7 @@ theorem walk_bytecode_balanced :
     memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
   bytecode_sends_closed
+  perm_as_lists
   decide +kernel
 
 /-- The memory pair, reduced to the touched cells: with the block's seeds and finalizes split
@@ -808,6 +816,7 @@ theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
 theorem walk_mem_balanced : BalancedPair (walkW kLout 1 g memCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kLout 1 g memCnt fun _ ↦ memCnt_of_ge]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 /-- The count product over the first six tables, read off their rows' sends. -/
@@ -895,9 +904,10 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L
   (walk_caps L c rA cnt).well_shaped
 
 /-- The executor's input lanes permute to its output lanes (the table tests' `keccak_lanes`):
-one kernel evaluation of Keccak-f[1600]. -/
+one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState fun l ↦ kLin[l])) l = kLout[l] := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The honest `KECCAK` row satisfies the relation. -/

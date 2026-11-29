@@ -47,7 +47,7 @@ def l10Tbl : List (ℕ × ℕ) := [(10, 14), (11, 3), (50, 1), (53, 1), (56, 2)]
 theorem l10_loads : l10Pre.all (loadsViaB l10Tbl) = true := by decide +kernel
 
 theorem l10_calls : l10Pre.filterMap Main.Stmt.callS =
-    [(some (.n 59), name% «verify_tables_loop0», [.n 61, .n 1, .n 2, .n 3, .n 4, .n 5], [])] := by
+    [(some (.n 59), fn_idx% «verify_tables_loop0», [.n 61, .n 1, .n 2, .n 3, .n 4, .n 5], [])] := by
   decide +kernel
 
 /-- **`verify_tables_loop0` loads from `R`**, every iteration `k < K`. -/
@@ -56,8 +56,8 @@ theorem loop10_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ}
     (hp : PtrIn R cprod (K + 1))
     (hcur : ∀ k < K, ∀ c, LoadHolds rd (rounds * gen ^ (7 * k)) 5 c → PtrIn R c 3) :
     ∀ d k, k < K →
-      coreProgram.relN rd d name% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] →
-      coreProgram.RelIn rd R name% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] := by
+      coreProgram.relN rd d fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] →
+      coreProgram.RelIn rd R fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] := by
   intro d
   induction d with
   | zero => intro k _ h; exact h.elim

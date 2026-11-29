@@ -131,7 +131,7 @@ theorem transBV_proj (pre : List (ℕ × ℕ)) (b : AffV) :
   rw [show (b.proj i).cs = b.cs.map fun q => (q.1, q.2.getD i 0) from rfl, sumB_map]
   rfl
 
-theorem siteBV_proj (cert : String → CertV) (wl : String → Option ℕ) (g : String) :
+theorem siteBV_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (g : FnId) :
     (siteBV cert ρ ps g args).map (AccV.proj i) =
       siteB (fun g => (cert g).proj i) wl false ρ ps g args := by
   unfold siteBV siteB
@@ -186,7 +186,7 @@ theorem siteBV_proj (cert : String → CertV) (wl : String → Option ℕ) (g : 
       · rfl
       · rfl
 
-theorem siteBVL_proj (cert : String → CertV) (wl : String → Option ℕ) (g : String) (a0 k : ℕ) :
+theorem siteBVL_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (g : FnId) (a0 k : ℕ) :
     (siteBVL cert ρ ps g args a0 k).map (AccV.proj i) =
       siteBL (fun g => (cert g).proj i) wl false ρ ps g args a0 k := by
   unfold siteBVL siteBL
@@ -234,7 +234,7 @@ theorem siteBVL_proj (cert : String → CertV) (wl : String → Option ℕ) (g :
           · rfl
     · rfl
 
-theorem siteBVC_proj (cert : String → CertV) (wl : String → Option ℕ) (ρ2 : Env × BEnv) (c : V) (g : String) :
+theorem siteBVC_proj (cert : FnId → CertV) (wl : FnId → Option ℕ) (ρ2 : Env × BEnv) (c : V) (g : FnId) :
     (siteBVC cert ρ2 ps c g args).map (AccV.proj i) =
       siteBC (fun g => (cert g).proj i) wl false ρ2 ps c g args := by
   unfold siteBVC siteBC
@@ -274,7 +274,7 @@ theorem atomB_false (ks : List (V × ℕ)) (ρ : Env × BEnv) (a : Atom) :
   | hint h => cases h <;> rfl
   | _ => rfl
 
-variable {cert : String → CertV} {wl : String → Option ℕ} {ks : List (V × ℕ)} {self : String}
+variable {cert : FnId → CertV} {wl : FnId → Option ℕ} {ks : List (V × ℕ)} {self : FnId}
 
 theorem blockRV_cons (s : Stmt) (ss : List Stmt) (ρ : Env × BEnv) :
     blockRV cert ks ps self (s :: ss) ρ = match stmtRV cert ks ps self s ρ with
@@ -367,8 +367,8 @@ theorem leB_proj {w : Vec} {r : AccV} {b : AffV} (h : AffV.leB ⟨w.add r.1.c, r
   exact ⟨hc, trivial⟩
 
 /-- **A vector check passes only if each coordinate's does.** -/
-theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
-    (h : chkFnV look own w fn = true) (wl : String → Option ℕ) :
+theorem chkFnV_proj {look : FnId → CertV} {own : CertV} {w : Vec} {fn : Fn}
+    (h : chkFnV look own w fn = true) (wl : FnId → Option ℕ) :
     chkFn (fun g => (look g).proj i) wl false (own.proj i) (w.getD i 0) fn = true := by
   cases own with
   | none => rfl
@@ -383,7 +383,7 @@ theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
         unfold statBV at hb'
         unfold statB
         rw [← blockRV_proj (cert := look)]
-        rcases hb : blockRV look ks fn.params fn.name body ([], []) with _ | r
+        rcases hb : blockRV look ks fn.params fn.id body ([], []) with _ | r
         · rw [hb] at hb'; cases hb'
         · rw [hb] at hb'
           simp only [Bool.and_eq_true] at hb'
@@ -402,7 +402,7 @@ theorem chkFnV_proj {look : String → CertV} {own : CertV} {w : Vec} {fn : Fn}
       · rw [hs] at h
         dsimp only at h ⊢
         rw [← blockRV_proj (cert := look)]
-        rcases hb : blockRV look ks fn.params fn.name pre' ([], []) with _ | r
+        rcases hb : blockRV look ks fn.params fn.id pre' ([], []) with _ | r
         · rw [hb] at h; cases h
         · rw [hb] at h
           simp only [Bool.and_eq_true] at h

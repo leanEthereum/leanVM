@@ -19,18 +19,18 @@ open LeanVM.Guest LeanVM.Guest.Core
 @[expose] public section
 
 /-- Its specializations, one per stacked log-size. -/
-def names : List String :=
-  [name% «open_stacked__L0»,
-    name% «open_stacked__L1»,
-    name% «open_stacked__L10»,
-    name% «open_stacked__L2»,
-    name% «open_stacked__L3»,
-    name% «open_stacked__L4»,
-    name% «open_stacked__L5»,
-    name% «open_stacked__L6»,
-    name% «open_stacked__L7»,
-    name% «open_stacked__L8»,
-    name% «open_stacked__L9»]
+def fns : List FnId :=
+  [fn_idx% «open_stacked__L0»,
+    fn_idx% «open_stacked__L1»,
+    fn_idx% «open_stacked__L10»,
+    fn_idx% «open_stacked__L2»,
+    fn_idx% «open_stacked__L3»,
+    fn_idx% «open_stacked__L4»,
+    fn_idx% «open_stacked__L5»,
+    fn_idx% «open_stacked__L6»,
+    fn_idx% «open_stacked__L7»,
+    fn_idx% «open_stacked__L8»,
+    fn_idx% «open_stacked__L9»]
 
 /-- **`e(x) < n`, `x` a value its body pins below `n`** (`valExpB`: `level_rate`'s values, copied from a constant in
 every arm of their top-level `match`). -/
@@ -49,8 +49,8 @@ noncomputable def selPts (fn : Fn) : CRes → Bool
   | _ => false
 
 /-- **Its families.** -/
-noncomputable def fams : List (String × (Fn → CRes → Bool)) :=
-  names.map fun k ↦ (k, fun fn r ↦ expFam fn r || selPts fn r)
+noncomputable def fams : List (FnId × (Fn → CRes → Bool)) :=
+  fns.map fun k ↦ (k, fun fn r ↦ expFam fn r || selPts fn r)
 
 end
 

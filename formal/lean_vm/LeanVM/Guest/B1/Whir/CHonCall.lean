@@ -61,13 +61,13 @@ theorem fixedAt_buf0 {j m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osI
   simpa using this
 
 /-- **A named callee holds** on its meaning, its loads fixed. -/
-theorem osH_named (hH : OsHA C rd c b own cur tabs xs) {f : String} {K : OsKind}
+theorem osH_named (hH : OsHA C rd c b own cur tabs xs) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) {a r : List E} (hp : K.Pre rd a r)
     (hx : ∀ q ∈ K.spec, FixedAt c b own cur tabs xs (a.getD q.1 0) q.2) : C f a r :=
   hH.2.2.2.1 f K hK a r hp hx
 
 /-- **A special callee holds**. -/
-theorem osH_special (hH : OsHA C rd c b own cur tabs xs) {f : String} (hK : osKindOf f = none)
+theorem osH_special (hH : OsHA C rd c b own cur tabs xs) {f : FnId} (hK : osKindOf f = none)
     (a r : List E) : C f a r :=
   hH.2.2.2.2 f a r hK
 

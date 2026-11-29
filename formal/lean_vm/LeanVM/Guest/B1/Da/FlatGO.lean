@@ -30,7 +30,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 theorem takenOuts_eq_outsL : ∀ (ks : List Kid) (outs : List (List E × Layout)),
     takenOuts ks outs = outsL ks outs
@@ -125,7 +125,7 @@ theorem kidsFromIn_of_kidsGBP (κ : ℕ) : ∀ (pre : List ℕ) (ks : List KidG)
 
 /-- **`completeAt_flatGB` returning its buffers**: its words `rets fp fps` and, as its layout, its
 own buffers and its callees' returned buffers. -/
-theorem completeAt_flatGOutB {f : String} {fn : Fn} (hf : coreProgram.find? f = some fn)
+theorem completeAt_flatGOutB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (rets : ℕ → List ℕ → List E) (Res : List E → Layout → Prop)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])

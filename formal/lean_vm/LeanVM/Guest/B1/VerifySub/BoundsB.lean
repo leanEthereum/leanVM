@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.VerifySub.BoundsB
 
   `verify_sub`'s bounds over its sixteen callees, apart from its completeness: the callees' bounds
-  in call order (`vsBsWith`, `vsBsAt`), its bound (`vsBoundAt`), the callees' names and trees
+  in call order (`vsBsWith`, `vsBsAt`), its bound (`vsBoundAt`), the callees' ids and trees
   (`vsNames`, `vsTs`).
 -/
 
@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Place.OsSpec
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Placement.CertifyAt
 public import LeanVM.Guest.B1.Bits.BusGrind
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`'s bounds
@@ -27,9 +28,9 @@ the `squeeze_point_from` dispatch, `opening_message__L1_L1`, the
 `bus_grind_check` dispatch, `verify_bus_gkr`, `verify_tables`, `verify_keccak`,
 `ring_switch_target`, the `open_stacked` dispatch and the terminal; the maxima over the honest
 children's depths (`Tables.vbgMax`, `Tables.vtMax`) or a dispatch's arms (`armMax`, `busGrindMax`) where a callee's bound depends on them; `vsBsAt W Bvk μ r`: `open_stacked`'s at the arm of the stack
-log `μ`. `vsBoundAt W Bvk μ r = fs "verify_sub" + vsOwnBufs + (vsBsAt W Bvk μ r).sum`: the frame,
+log `μ`. `vsBoundAt W Bvk μ r = fs fn_idx% «verify_sub» + vsOwnBufs + (vsBsAt W Bvk μ r).sum`: the frame,
 the own buffers (`vsOwnBufs`) and the callees. `vsNames μ r d`, `vsTs`: the
-callees' names (the squeeze's arm at the stack log `μ`, the bus grind's at the depth `d`,
+callees' ids (the squeeze's arm at the stack log `μ`, the bus grind's at the depth `d`,
 `open_stacked`'s candidate) and trees, within their bounds, `verify_tables`' and the terminal's
 within their weights (`vsPs`).
 -/
@@ -45,12 +46,12 @@ open LeanVM.Node LeanVM.Guest.Memory
 /-! ## The bounds -/
 
 /-- The `bus_grind_check` dispatch's bound over its arms' frames. -/
-def busGrindMax (fs : String → ℕ) : ℕ :=
+def busGrindMax (fs : FnId → ℕ) : ℕ :=
   lmax ((List.range 14).map fun j ↦ fs (busGrindName j))
 
 /-- **`verify_sub`'s callees' words facts with `open_stacked`'s**: its arms' callees' (`Bnd`). -/
-structure VsWordsOs (fs : String → ℕ) extends VsWords fs where
-  Bnd : String → ℕ
+structure VsWordsOs (fs : FnId → ℕ) extends VsWords fs where
+  Bnd : FnId → ℕ
   hleaf : OsLeafBounds fs Bnd
   /-- Every frame below `2^32`, so `open_stacked`'s helpers' fresh instances fit (`helperBounds`). -/
   hfs : ∀ f, fs f < 2 ^ 32
@@ -64,38 +65,38 @@ abbrev vsOwnBufs : ℕ := 8713
 abbrev rstBufs : ℕ := 72
 
 /-- **The callees' bounds**, in call order, `open_stacked`'s `os`. -/
-noncomputable def vsBsWith {fs : String → ℕ} (W : VsWordsOs fs) (Bvk os : ℕ) : List ℕ :=
-  [W.Bg, W.Bg, fs "log2_ceil_in_the_exponent__L0_L34" + 2 * fs "assert_small_g_power",
-    fs "certify_placement" + Tables.cpSizes.sum,
-    fs "log2_ceil_in_the_exponent__L16_L34" + 2 * fs "assert_small_g_power",
-    armMax W.Kst squeezeNames, W.Kst "opening_message__L1_L1",
+noncomputable def vsBsWith {fs : FnId → ℕ} (W : VsWordsOs fs) (Bvk os : ℕ) : List ℕ :=
+  [W.Bg, W.Bg, fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» + 2 * fs fn_idx% «assert_small_g_power»,
+    fs fn_idx% «certify_placement» + Tables.cpSizes.sum,
+    fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» + 2 * fs fn_idx% «assert_small_g_power»,
+    armMax W.Kst squeezeNames, W.Kst fn_idx% «opening_message__L1_L1»,
     busGrindMax fs, Tables.vbgMax fs W.vbg, Tables.vtMax fs W.vt, Bvk,
-    fs "ring_switch_target" + rstBufs + W.B14, os,
+    fs fn_idx% «ring_switch_target» + rstBufs + W.B14, os,
     termBound fs W.Beqc W.K15 W.Bcs W.Brs]
 
 /-- **The callees' bounds at one stack log**: `open_stacked`'s at the arm of `μ`, whatever the
 rate `r`. -/
-noncomputable def vsBsAt {fs : String → ℕ} (W : VsWordsOs fs) (Bvk μ _r : ℕ) : List ℕ :=
+noncomputable def vsBsAt {fs : FnId → ℕ} (W : VsWordsOs fs) (Bvk μ _r : ℕ) : List ℕ :=
   vsBsWith W Bvk (osBosAt fs W.Bnd μ)
 
 /-- **`verify_sub`'s bound at one stack log.** -/
-noncomputable def vsBoundAt {fs : String → ℕ} (W : VsWordsOs fs) (Bvk μ r : ℕ) : ℕ :=
-  fs "verify_sub" + vsOwnBufs + (vsBsAt W Bvk μ r).sum
+noncomputable def vsBoundAt {fs : FnId → ℕ} (W : VsWordsOs fs) (Bvk μ r : ℕ) : ℕ :=
+  fs fn_idx% «verify_sub» + vsOwnBufs + (vsBsAt W Bvk μ r).sum
 
 /-! ## The callees' trees -/
 
-/-- **`verify_sub`'s callees' names**, in call order: the squeeze's arm at the stack log `μ`, the
+/-- **`verify_sub`'s callees' ids**, in call order: the squeeze's arm at the stack log `μ`, the
 bus grind's at the depth `d`, `open_stacked`'s arm `openName μ`. -/
-def vsNames (μ _r d : ℕ) : List String :=
-  ["g_power_of_word", "g_power_of_word", "log2_ceil_in_the_exponent__L0_L34", "certify_placement",
-    "log2_ceil_in_the_exponent__L16_L34", squeezeNames.getD (μ - 20) "",
-    "opening_message__L1_L1", busGrindNames.getD d "", "verify_bus_gkr", "verify_tables",
-    "verify_keccak", "ring_switch_target", B1.Whir.openName μ,
-    "check_opening_terminal"]
+def vsNames (μ _r d : ℕ) : List FnId :=
+  [fn_idx% «g_power_of_word», fn_idx% «g_power_of_word», fn_idx% «log2_ceil_in_the_exponent__L0_L34», fn_idx% «certify_placement»,
+    fn_idx% «log2_ceil_in_the_exponent__L16_L34», squeezeNames.getD (μ - 20) 0,
+    fn_idx% «opening_message__L1_L1», busGrindNames.getD d 0, fn_idx% «verify_bus_gkr», fn_idx% «verify_tables»,
+    fn_idx% «verify_keccak», fn_idx% «ring_switch_target», B1.Whir.openName μ,
+    fn_idx% «check_opening_terminal»]
 
 /-- **`verify_sub`'s callees' predicates**: `verify_tables`' tree within `vtWB`, the terminal's
 within `termWB`, at each opcode's weights. -/
-noncomputable def vsPs {fs : String → ℕ} (W : VsWordsOs fs) : List (Tree → Prop) :=
+noncomputable def vsPs {fs : FnId → ℕ} (W : VsWordsOs fs) : List (Tree → Prop) :=
   List.replicate 9 (fun _ ↦ True) ++
     [fun t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (vtWB W.toVsWords op) t] ++
     List.replicate 3 (fun _ ↦ True) ++
@@ -103,13 +104,13 @@ noncomputable def vsPs {fs : String → ℕ} (W : VsWordsOs fs) : List (Tree →
 
 /-- **`verify_sub`'s callees' trees**: callee `j` a call of its name within its bound satisfying
 its predicate; `vsTsAny`, a flat node of them at some bus grind arm. -/
-noncomputable def vsTs (fs : String → ℕ) (W : VsWordsOs fs) (Bvk μ r d : ℕ) : List (Tree → Prop) :=
+noncomputable def vsTs (fs : FnId → ℕ) (W : VsWordsOs fs) (Bvk μ r d : ℕ) : List (Tree → Prop) :=
   namedP fs (vsNames μ r d) (vsBsAt W Bvk μ r) (vsPs W)
 
 /-- **`verify_sub`'s trees at the stack log `μ` and the rate `r`**: a flat node whose callees are
 `vsTs` at some bus grind arm `d < 14` (the child's bus depth less `20`). -/
-noncomputable def vsTsAny (fs : String → ℕ) (W : VsWordsOs fs) (Bvk μ r : ℕ) (t : Tree) : Prop :=
-  ∃ d < 14, Budget.FlatShape coreProgram "verify_sub" (vsTs fs W Bvk μ r d) t
+noncomputable def vsTsAny (fs : FnId → ℕ) (W : VsWordsOs fs) (Bvk μ r : ℕ) (t : Tree) : Prop :=
+  ∃ d < 14, Budget.FlatShape coreProgram fn_idx% «verify_sub» (vsTs fs W Bvk μ r d) t
 
 end
 end LeanVM.Guest.B1.VerifySub

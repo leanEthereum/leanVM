@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Memory.HonestMain
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # Completeness, the `honest` piece
@@ -35,8 +36,8 @@ open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
-  (cert : String → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget)
+variable (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
+  (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget)
 
 /-- **`main`'s completeness within the budget** (B1, `main` last): for `NodeRelation` within the
 limits, the caps agreeing, the budget's size within `2^30`, a consistent layout of
@@ -49,18 +50,18 @@ def MainComplete : Prop :=
       N ≤ 2 ^ 30 ∧ N ≤ b.words.eval (work s w) ∧
       ∀ rd, LowDef (logMem N) rd → MemL rd L → rd 1 = some (hdrOf (statementDigest seed s)).1 →
         rd g = some (hdrOf (statementDigest seed s)).2 →
-          ∃ t : Tree, t.name = "main" ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
+          ∃ t : Tree, t.name = fn_idx% «main» ∧ t.Valid coreProgram rd [] [] ∧ t.BufsOk coreProgram ∧
             t.Placed coreProgram fs cert (0, t.block fs coreProgram.loop) ∧ t.total fs = N ∧
             t.LoadsIn coreProgram fs cert (fun i => i < 2) (0, t.block fs coreProgram.loop) ∧
             ∀ op, cnt t op ≤ (b.instrs op).eval (work s w)
 
 /-- **The certificate's facts for every tree of `main`** (the checker). -/
 def KFactsAll : Prop :=
-  ∀ hdr (T : Tree), T.name = "main" → KFacts coreProgram fs cert H C hdr T
+  ∀ hdr (T : Tree), T.name = fn_idx% «main» → KFacts coreProgram fs cert H C hdr T
 
 /-- **The instruction counts do not see the temporaries' values.** -/
 def CntRetemp : Prop :=
-  ∀ (ν : ℕ → String → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t
+  ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t
 
 /-- **What completeness within the budget `b` rests on, in its owners' forms.** -/
 structure CompleteParts : Prop where
@@ -71,13 +72,13 @@ structure CompleteParts : Prop where
   /-- The checker: the counts do not see the temporaries. -/
   cntRetemp : CntRetemp fs cnt
   /-- `main`'s cells hold its jump table. -/
-  table : ∀ (I : Inst) σ bufs kids, I.t = .node "main" σ bufs kids → tableCells ⊆ C I
+  table : ∀ (I : Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → tableCells ⊆ C I
   /-- The checker: `CompletePiecesWithin.b2`. -/
-  b2 : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+  b2 : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
   /-- The checker: `CompletePiecesWithin.count`. -/
-  count : ∀ hdr (rd : Reader) (T : Tree), T.name = "main" →
+  count : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤
@@ -90,7 +91,7 @@ invariance. -/
 theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C cert)
     (hc : CntRetemp fs cnt) :
     ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → b.size (work s w) ≤ 2 ^ 30 →
-      ∃ (rd : Reader) (T : Tree), T.name = "main" ∧
+      ∃ (rd : Reader) (T : Tree), T.name = fn_idx% «main» ∧
         HonestAt coreProgram fs H C (hdrOf (statementDigest seed s)) T cert rd [] [] ∧
         T.total fs ≤ b.words.eval (work s w) ∧ ∀ op, cnt T op ≤ (b.instrs op).eval (work s w) := by
   intro seed s w hrel hlim hok hbs

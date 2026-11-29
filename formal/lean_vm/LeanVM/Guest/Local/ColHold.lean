@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Local.ColJoin
 public import LeanVM.Guest.Local.ColPass
 public import LeanVM.Guest.Packed.ListCol
+public import LeanVM.Guest.Packed.Narrow
 
 /-!
 # The atom lanes, read off the records
@@ -18,10 +19,12 @@ The columnar atom test (`ColAtom.atomT`) and its joins (`ColJoin`) read, at each
 (column `0`), witness words (`1` to `3`), a pointer lane (`4`) and VCELL blocks (`5`). Here a chunk
 of lanes is **segments** `(t, a, len)`: the statement records of function `Ds[t]` at positions
 `a` to `a + len`, one lane each, in order. Columns `0`, `4` and `5` are computed from the records
-(`colsOf`): the records' slots (`slotsFrom`, by chunks of `stmtS`), each mapped to its lane
-(`fAtom`, `fPtr`, `fVcs`), packed by a binary counter (`Packed.listCol`), the segments one after
-the other (`ColJoin.catCols`). A lane is the record's fields moved, so it means what the record
-does; the witness words are claims the CODE join ties (`ColJoin.JoinedAt`).
+(`colsOf`): each chunk of `stmtC` slots of `stmtS` is mapped to its slots' lanes (`fAtom`, `fPtr`,
+`fVcs`) by a few operations on the whole chunk (`laneC`, its fields' formulas lane by lane
+`Packed.IsPack`) and narrowed to `256` bits (`chunkCol`, `Packed.narrowCol`); a segment's chunks are
+joined by a binary counter (`Packed.listCol`) and cut to its positions (`slotColW`), the segments
+one after the other (`ColJoin.catCols`). A lane is the record's fields moved, so it means what the
+record does; the witness words are claims the CODE join ties (`ColJoin.JoinedAt`).
 
 `chunk_hold`: when the test, the pins and the joins pass on such columns, every segment's
 positions hold (`LCert.HoldRange`): an atom a position's record names (`AtomNames`, which the walk
@@ -35,21 +38,6 @@ open LeanVM.Guest.Packed LeanVM.Guest.Core LeanVM.Guest.Local LeanVM.Guest.Local
 open LeanVM.Guest.Local.ColJoin LTest
 
 @[expose] public section
-
-/-! ## The slots -/
-
-/-- The first `k` slots of chunk `x` of `stmtS`, in order. -/
-def slotsK : ℕ → ℕ → List ℕ := fun k ↦
-  Nat.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ [])
-    (fun _ r x ↦ List.cons (Nat.mod x (Nat.pow 2 stmtW)) (r (Nat.shiftRight x stmtW))) k
-
-/-- The slots of the chunks `cs`, in order. -/
-def slotsOf (cs : List ℕ) : List ℕ :=
-  List.rec (motive := fun _ ↦ List ℕ) [] (fun x _ r ↦ List.append (slotsK stmtC x) r) cs
-
-/-- The `len` slots of `D` from position `a`, read from the chunk holding `a` on. -/
-def slotsFrom (D : LCert) (a len : ℕ) : List ℕ :=
-  ((slotsOf (D.stmtS.drop (Nat.div a stmtC))).drop (Nat.mod a stmtC)).take len
 
 /-! ## The lanes -/
 
@@ -109,16 +97,68 @@ theorem fAtomK_eq (y : ℕ) : fAtomK y = fAtom y := rfl
 theorem fPtrK_eq (n t y : ℕ) : fPtrK n t y = fPtr n t y := rfl
 theorem fVcsK_eq (t y : ℕ) : fVcsK t y = fVcs t y := rfl
 
-/-- A segment's column of `F` of its slots. -/
-def slotCol (F : ℕ → ℕ) (D : LCert) (a len : ℕ) : ℕ := (listCol 256 F (slotsFrom D a len)).1
-
 /-- Column `k` (`0`, `4` or `5`) of slot `y` of function `D` of index `t`. -/
 def laneF (k : ℕ) (D : LCert) (t y : ℕ) : ℕ :=
   bif Nat.beq k 0 then fAtomK y else bif Nat.beq k 4 then fPtrK D.lay.n t y else fVcsK t y
 
+/-! The lanes of a chunk of `stmtS` (`stmtC` slots of `stmtW` bits), all at once: each a formula of
+the slots' fields, in a few operations on the chunk (`laneC`), then narrowed to `256` bits
+(`chunkCol`). -/
+
+/-- Every slot's field `[o, o + k)`. -/
+def cF (X o k : ℕ) : ℕ := fldCol 513 17 X o k
+
+/-- Every slot's lane `c`. -/
+def cR (c : ℕ) : ℕ := rep 513 17 c
+
+/-- Every lane cut to `255` bits and marked. -/
+def topC (A : ℕ) : ℕ := Nat.lor (Nat.land A (cR (Nat.sub (Nat.pow 2 255) 1))) (cR (Nat.pow 2 255))
+
+/-- `fAtomK` of every slot. -/
+def atomCk (X : ℕ) : ℕ :=
+  topC (Nat.lor (Nat.lor (Nat.lor
+    (Nat.land (Nat.add (cF X 20 4) (cR 1)) (Nat.xor (cR 31) (Nat.mul (cF X 248 1) 31)))
+    (Nat.shiftLeft (cF X 24 80) 5)) (Nat.shiftLeft (cF X 385 64) 85)) (Nat.shiftLeft (cF X 449 64) 149))
+
+/-- `fPtrK n t` of every slot. -/
+def ptrCk (n t X : ℕ) : ℕ :=
+  topC (Nat.lor (Nat.lor (Nat.lor (Nat.lor
+    (Nat.land (cF X 140 60) (Nat.xor (cR (Nat.sub (Nat.pow 2 60) 1)) (Nat.mul (cF X 248 1) (Nat.sub (Nat.pow 2 60) 1))))
+    (Nat.shiftLeft (cF X 201 20) 60)) (Nat.shiftLeft (cF X 221 20) 80))
+    (cR (Nat.shiftLeft (Nat.mod n (Nat.pow 2 20)) 100))) (cR (Nat.shiftLeft (Nat.mod t (Nat.pow 2 10)) 120)))
+
+/-- `vblkK t` of every slot's key `U`: whether it is nonzero by the carry of `U + 2^20 - 1` into bit `20`. -/
+def vblkC (t U : ℕ) : ℕ :=
+  Nat.lor (Nat.lor (Nat.shiftLeft (fldCol 513 17 (Nat.add U (cR (Nat.sub (Nat.pow 2 20) 1))) 20 1) 16) (Nat.shiftLeft U 17))
+    (Nat.shiftLeft (Nat.mul (fldCol 513 17 (Nat.add U (cR (Nat.sub (Nat.pow 2 20) 1))) 20 1) (Nat.mod t (Nat.pow 2 10))) 37)
+
+/-- `fVcsK t` of every slot. -/
+def vcsCk (t X : ℕ) : ℕ :=
+  topC (Nat.lor (Nat.lor (Nat.lor (Nat.lor (vblkC t (cF X 285 20))
+    (Nat.shiftLeft (vblkC t (cF X 305 20)) 47)) (Nat.shiftLeft (vblkC t (cF X 325 20)) 94))
+    (Nat.shiftLeft (vblkC t (cF X 345 20)) 141)) (Nat.shiftLeft (vblkC t (cF X 365 20)) 188))
+
+/-- `laneF k D t` of every slot of the chunk `X`, at `stmtW` bits. -/
+def laneC (k : ℕ) (D : LCert) (t X : ℕ) : ℕ :=
+  bif Nat.beq k 0 then atomCk X else bif Nat.beq k 4 then ptrCk D.lay.n t X else vcsCk t X
+
+/-- A chunk's `stmtC` slots' bits. -/
+def chunkMask : ℕ := Nat.sub (Nat.pow 2 (Nat.mul 513 17)) 1
+
+/-- **The column `k` of a chunk `x` of `stmtS`**: its `stmtC` slots' lanes, at `256` bits (`chunkCol_is`). -/
+def chunkCol (k : ℕ) (D : LCert) (t x : ℕ) : ℕ :=
+  narrowCol 513 256 5 (laneC k D t (Nat.land x chunkMask))
+
+/-- **A segment's column `k`**: the columns of the chunks holding positions `a` to `a + len`, joined by a
+binary counter (`listCol`), from `a` on (`lane_slotColW`). -/
+def slotColW (k : ℕ) (D : LCert) (t a len : ℕ) : ℕ :=
+  Nat.land (Nat.shiftRight (listCol 4352 (chunkCol k D t) ((D.stmtS.drop (Nat.div a 17)).take
+      (Nat.div (Nat.add (Nat.add (Nat.mod a 17) len) 16) 17))).1
+    (Nat.mul 256 (Nat.mod a 17))) (Nat.sub (Nat.pow 2 (Nat.mul 256 len)) 1)
+
 /-- **A chunk's column `k`** (`0`, `4` or `5`): its segments `(t, a, len)` one after the other. -/
 def colsOf (Ds : List LCert) (D0 : LCert) (segs : List (ℕ × ℕ × ℕ)) (k : ℕ) : ℕ :=
-  catCols 256 (segs.map fun s ↦ (s.2.2, slotCol (laneF k (Ds.getD s.1 D0) s.1) (Ds.getD s.1 D0) s.2.1 s.2.2))
+  catCols 256 (segs.map fun s ↦ (s.2.2, slotColW k (Ds.getD s.1 D0) s.1 s.2.1 s.2.2))
 
 /-- **A chunk's columns**: the records' atom lanes, the witness words `W0` to `W2`, the records'
 pointer lanes and VCELL blocks. -/
@@ -146,72 +186,6 @@ theorem fld_mod_pow {x o k m : ℕ} (h : o + k ≤ m) : fld (x % 2 ^ m) o k = fl
 theorem fld_shr (x a b w : ℕ) : fld (Nat.shiftRight x a) b w = fld x (a + b) w := by
   unfold fld
   rw [show Nat.shiftRight (Nat.shiftRight x a) b = Nat.shiftRight x (a + b) from (Nat.shiftRight_add x a b).symm]
-
-theorem slotsK_getD : ∀ (k x i : ℕ), (slotsK k x).getD i 0 = if i < k then fld x (stmtW * i) stmtW else 0
-  | 0, _, _ => by simp [slotsK]
-  | k + 1, x, 0 => by
-    show Nat.mod x (Nat.pow 2 stmtW) = _
-    rw [ite_eq_left (Nat.succ_pos k), Nat.mul_zero]; rfl
-  | k + 1, x, i + 1 => by
-    show (List.cons (Nat.mod x (Nat.pow 2 stmtW)) (slotsK k (Nat.shiftRight x stmtW))).getD (i + 1) 0 = _
-    rw [List.getD_cons_succ, slotsK_getD k _ i]
-    by_cases hi : i < k
-    · rw [ite_eq_left hi, ite_eq_left (by omega)]
-      rw [fld_shr, Nat.mul_add_one, Nat.add_comm stmtW]
-    · rw [ite_eq_right hi, ite_eq_right (by omega)]
-
-theorem slotsK_length : ∀ k x, (slotsK k x).length = k
-  | 0, _ => rfl
-  | k + 1, x => by
-    show (List.cons (Nat.mod x (Nat.pow 2 stmtW)) (slotsK k (Nat.shiftRight x stmtW))).length = _
-    rw [List.length_cons, slotsK_length]
-
-theorem slotsOf_length : ∀ cs : List ℕ, (slotsOf cs).length = stmtC * cs.length
-  | [] => rfl
-  | x :: cs => by
-    show (List.append (slotsK stmtC x) (slotsOf cs)).length = _
-    rw [List.append_eq, List.length_append, slotsK_length, slotsOf_length cs, List.length_cons, Nat.mul_succ,
-      Nat.add_comm]
-
-theorem slotsOf_getD : ∀ (cs : List ℕ) (q : ℕ),
-    (slotsOf cs).getD q 0 = fld (cs.getD (q / stmtC) 0) (stmtW * (q % stmtC)) stmtW
-  | [], q => by
-    show ([] : List ℕ).getD q 0 = fld (([] : List ℕ).getD (q / stmtC) 0) _ _
-    rw [List.getD_nil, List.getD_nil, fld_zero_left]
-  | x :: cs, q => by
-    show (List.append (slotsK stmtC x) (slotsOf cs)).getD q 0 = _
-    rw [List.append_eq]
-    by_cases hq : q < stmtC
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by rw [slotsK_length]; exact hq),
-        ← List.getD_eq_getElem?_getD, slotsK_getD, ite_eq_left hq, Nat.div_eq_of_lt hq, Nat.mod_eq_of_lt hq]
-      rfl
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [slotsK_length]; omega),
-        ← List.getD_eq_getElem?_getD, slotsK_length, slotsOf_getD cs]
-      have h1 : q / stmtC = (q - stmtC) / stmtC + 1 := by unfold stmtC at *; omega
-      have h2 : q % stmtC = (q - stmtC) % stmtC := by unfold stmtC at *; omega
-      rw [h1, h2, List.getD_cons_succ]
-
-theorem slotsFrom_length {D : LCert} {a len : ℕ} (h : a + len ≤ stmtC * D.stmtS.length) :
-    (slotsFrom D a len).length = len := by
-  unfold slotsFrom
-  rw [List.length_take, List.length_drop, slotsOf_length, List.length_drop]
-  show min len (stmtC * (D.stmtS.length - a / stmtC) - a % stmtC) = len
-  unfold stmtC at *
-  omega
-
-/-- **Slot `i` of a segment is the slot of position `a + i`**, whose record is `recAt`'s. -/
-theorem slotsFrom_getD {D : LCert} {a len i : ℕ} (hi : i < len) :
-    (slotsFrom D a len).getD i 0 = fld (D.stmtS.getD ((a + i) / stmtC) 0) (stmtW * ((a + i) % stmtC)) stmtW := by
-  unfold slotsFrom
-  rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hi, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
-    slotsOf_getD, List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD]
-  have h1 : Nat.div a stmtC + (Nat.mod a stmtC + i) / stmtC = (a + i) / stmtC := by
-    show a / stmtC + (a % stmtC + i) / stmtC = _
-    unfold stmtC; omega
-  have h2 : (Nat.mod a stmtC + i) % stmtC = (a + i) % stmtC := by
-    show (a % stmtC + i) % stmtC = _
-    unfold stmtC; omega
-  rw [h1, h2]
 
 theorem recOf_slot {D : LCert} {q : ℕ} :
     recOf (fld (D.stmtS.getD (q / stmtC) 0) (stmtW * (q % stmtC)) stmtW) = D.recAt q := by
@@ -342,6 +316,167 @@ theorem fVcs_key (t y : ℕ) {m : ℕ} (hm : m < 5) : fld (fVcs t y) (blkO m + 1
     rw [show 47 * 4 + 17 = 188 + 17 from rfl, Cols.fld_put_hi h4, e]
     exact Nat.mod_eq_of_lt (fld_lt _ _ _)
 
+/-! ## The chunks' lanes -/
+
+section
+
+open Packed (IsPack)
+
+theorem cF_is (X : ℕ) {o k : ℕ} (h : o + k ≤ 513) :
+    IsPack 513 17 (cF X o k) (fun i ↦ fld (lane X 513 i) o k) k :=
+  IsPack.fldOf (by norm_num) h X
+
+theorem cR_is {c b : ℕ} (hc : c < 2 ^ b) : IsPack 513 17 (cR c) (fun _ ↦ c) b := IsPack.rep (by norm_num) hc
+
+theorem topC_is {A a : ℕ} {f : ℕ → ℕ} (hA : IsPack 513 17 A f a) (ha : a ≤ 513) :
+    IsPack 513 17 (topC A) (fun i ↦ (f i &&& (2 ^ 255 - 1)) ||| 2 ^ 255) 256 :=
+  ((hA.landR (cR_is (b := 255) (c := Nat.sub (Nat.pow 2 255) 1) (Nat.sub_lt (Nat.two_pow_pos _) one_pos)) (by omega)).lor
+    (cR_is (b := 256) (c := Nat.pow 2 255) (Nat.pow_lt_pow_right (by norm_num) (by norm_num))) (by norm_num)).mono
+    (by norm_num)
+
+theorem atomCk_is (X : ℕ) : IsPack 513 17 (atomCk X) (fun i ↦
+    ((((((fld (lane X 513 i) 20 4 + 1) &&& (31 ^^^ fld (lane X 513 i) 248 1 * 31)) |||
+      fld (lane X 513 i) 24 80 <<< 5) ||| fld (lane X 513 i) 385 64 <<< 85) ||| fld (lane X 513 i) 449 64 <<< 149) &&&
+        (2 ^ 255 - 1)) ||| 2 ^ 255) 256 := by
+  have k := ((cF_is X (o := 20) (k := 4) (by norm_num)).add (cR_is (c := 1) (b := 1) (by norm_num))).land
+    ((cR_is (c := 31) (b := 5) (by norm_num)).xor
+      ((cF_is X (o := 248) (k := 1) (by norm_num)).mulC (c := 31) (b := 5) (by norm_num)) (by norm_num)) (by norm_num)
+  have a1 := k.lor ((cF_is X (o := 24) (k := 80) (by norm_num)).shl 5) (by norm_num)
+  have a2 := a1.lor ((cF_is X (o := 385) (k := 64) (by norm_num)).shl 85) (by norm_num)
+  have a3 := a2.lor ((cF_is X (o := 449) (k := 64) (by norm_num)).shl 149) (by norm_num)
+  exact topC_is a3 (by norm_num)
+
+theorem ptrCk_is (n t X : ℕ) : IsPack 513 17 (ptrCk n t X) (fun i ↦
+    ((((((fld (lane X 513 i) 140 60 &&& ((2 ^ 60 - 1) ^^^ fld (lane X 513 i) 248 1 * (2 ^ 60 - 1))) |||
+      fld (lane X 513 i) 201 20 <<< 60) ||| fld (lane X 513 i) 221 20 <<< 80) ||| (n % 2 ^ 20) <<< 100) |||
+        (t % 2 ^ 10) <<< 120) &&& (2 ^ 255 - 1)) ||| 2 ^ 255) 256 := by
+  have w := (cF_is X (o := 140) (k := 60) (by norm_num)).land
+    ((cR_is (c := Nat.sub (Nat.pow 2 60) 1) (b := 60) (Nat.sub_lt (Nat.two_pow_pos _) one_pos)).xor
+      ((cF_is X (o := 248) (k := 1) (by norm_num)).mulC (c := Nat.sub (Nat.pow 2 60) 1) (b := 60)
+        (Nat.sub_lt (Nat.two_pow_pos _) one_pos)) (by norm_num)) (by norm_num)
+  have a1 := w.lor ((cF_is X (o := 201) (k := 20) (by norm_num)).shl 60) (by norm_num)
+  have a2 := a1.lor ((cF_is X (o := 221) (k := 20) (by norm_num)).shl 80) (by norm_num)
+  have hn : Nat.shiftLeft (Nat.mod n (Nat.pow 2 20)) 100 < 2 ^ 120 := by
+    show (n % 2 ^ 20) <<< 100 < 2 ^ 120
+    rw [Nat.shiftLeft_eq, show (120 : ℕ) = 20 + 100 from rfl, pow_add]
+    exact Nat.mul_lt_mul_of_pos_right (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.two_pow_pos _)
+  have ht : Nat.shiftLeft (Nat.mod t (Nat.pow 2 10)) 120 < 2 ^ 130 := by
+    show (t % 2 ^ 10) <<< 120 < 2 ^ 130
+    rw [Nat.shiftLeft_eq, show (130 : ℕ) = 10 + 120 from rfl, pow_add]
+    exact Nat.mul_lt_mul_of_pos_right (Nat.mod_lt _ (Nat.two_pow_pos _)) (Nat.two_pow_pos _)
+  have a3 := a2.lor (cR_is hn) (by norm_num)
+  have a4 := a3.lor (cR_is ht) (by norm_num)
+  exact topC_is a4 (by norm_num)
+
+theorem vblkC_is {U : ℕ} {u : ℕ → ℕ} (hU : IsPack 513 17 U u 20) (t : ℕ) : IsPack 513 17 (vblkC t U) (fun i ↦
+    ((fld (u i + (2 ^ 20 - 1)) 20 1 <<< 16) ||| (u i <<< 17)) ||| ((fld (u i + (2 ^ 20 - 1)) 20 1 * (t % 2 ^ 10)) <<< 37))
+    48 := by
+  have z := (hU.add (cR_is (c := Nat.sub (Nat.pow 2 20) 1) (b := 20) (Nat.sub_lt (Nat.two_pow_pos _) one_pos))).fld
+    (by norm_num) (by norm_num) (o := 20) (k := 1) (by norm_num)
+  have a1 := (z.shl 16).lor (hU.shl 17) (by norm_num)
+  have a2 := a1.lor ((z.mulC (c := Nat.mod t (Nat.pow 2 10)) (b := 10) (Nat.mod_lt _ (Nat.two_pow_pos _))).shl 37)
+    (by norm_num)
+  exact a2
+
+theorem vcsCk_is (t X : ℕ) : IsPack 513 17 (vcsCk t X) (fun i ↦
+    let vb := fun u ↦ ((fld (u + (2 ^ 20 - 1)) 20 1 <<< 16) ||| (u <<< 17)) |||
+      ((fld (u + (2 ^ 20 - 1)) 20 1 * (t % 2 ^ 10)) <<< 37)
+    (((((vb (fld (lane X 513 i) 285 20) ||| vb (fld (lane X 513 i) 305 20) <<< 47) |||
+      vb (fld (lane X 513 i) 325 20) <<< 94) ||| vb (fld (lane X 513 i) 345 20) <<< 141) |||
+        vb (fld (lane X 513 i) 365 20) <<< 188) &&& (2 ^ 255 - 1)) ||| 2 ^ 255) 256 := by
+  have b0 := vblkC_is (cF_is X (o := 285) (k := 20) (by norm_num)) t
+  have b1 := vblkC_is (cF_is X (o := 305) (k := 20) (by norm_num)) t
+  have b2 := vblkC_is (cF_is X (o := 325) (k := 20) (by norm_num)) t
+  have b3 := vblkC_is (cF_is X (o := 345) (k := 20) (by norm_num)) t
+  have b4 := vblkC_is (cF_is X (o := 365) (k := 20) (by norm_num)) t
+  have a1 := b0.lor (b1.shl 47) (by norm_num)
+  have a2 := a1.lor (b2.shl 94) (by norm_num)
+  have a3 := a2.lor (b3.shl 141) (by norm_num)
+  have a4 := a3.lor (b4.shl 188) (by norm_num)
+  exact topC_is a4 (by norm_num)
+
+theorem kind_eq (y : ℕ) :
+    (fld y 20 4 + 1) * (1 - fld y 248 1) = (fld y 20 4 + 1) &&& (31 ^^^ fld y 248 1 * 31) := by
+  have hk : fld y 20 4 < 16 := fld_lt y 20 4
+  have hc : fld y 248 1 < 2 := fld_lt y 248 1
+  rcases (show fld y 248 1 = 0 ∨ fld y 248 1 = 1 by omega) with h | h <;> rw [h]
+  · rw [show (31 : ℕ) ^^^ 0 * 31 = 2 ^ 5 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt (by omega)]
+    simp
+  · simp
+
+theorem wit_eq (y : ℕ) :
+    fld y 140 60 * (1 - fld y 248 1) = fld y 140 60 &&& ((2 ^ 60 - 1) ^^^ fld y 248 1 * (2 ^ 60 - 1)) := by
+  have hc : fld y 248 1 < 2 := fld_lt y 248 1
+  rcases (show fld y 248 1 = 0 ∨ fld y 248 1 = 1 by omega) with h | h <;> rw [h]
+  · rw [show (2 ^ 60 - 1 : ℕ) ^^^ 0 * (2 ^ 60 - 1) = 2 ^ 60 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
+      Nat.mod_eq_of_lt (fld_lt _ _ _)]
+    simp
+  · simp
+
+theorem nz_eq {u : ℕ} (hu : u < 2 ^ 20) : fld (u + (2 ^ 20 - 1)) 20 1 = 1 - (1 - u) := by
+  rw [show fld (u + (2 ^ 20 - 1)) 20 1 = (u + (2 ^ 20 - 1)) / 2 ^ 20 % 2 ^ 1 by
+    rw [← Nat.shiftRight_eq_div_pow]; rfl]
+  norm_num at hu ⊢
+  omega
+
+theorem fAtomK_lane (y : ℕ) : fAtomK y =
+    ((((((fld y 20 4 + 1) &&& (31 ^^^ fld y 248 1 * 31)) ||| fld y 24 80 <<< 5) ||| fld y 385 64 <<< 85) |||
+      fld y 449 64 <<< 149) &&& (2 ^ 255 - 1)) ||| 2 ^ 255 := by
+  rw [show fAtomK y = (((((fld (Nat.shiftRight y 20) 0 4 + 1) * (1 - fld (Nat.shiftRight y 20) 228 1)) |||
+      fld (Nat.shiftRight y 20) 4 80 <<< 5) ||| fld (Nat.shiftRight y 20) 365 64 <<< 85) |||
+        fld (Nat.shiftRight y 20) 429 64 <<< 149) % 2 ^ 255 ||| 2 ^ 255 from rfl]
+  simp only [fld_shr, Nat.reduceAdd, Nat.and_two_pow_sub_one_eq_mod]
+  rw [kind_eq]
+
+theorem fPtrK_lane (n t y : ℕ) : fPtrK n t y =
+    ((((((fld y 140 60 &&& ((2 ^ 60 - 1) ^^^ fld y 248 1 * (2 ^ 60 - 1))) ||| fld y 201 20 <<< 60) |||
+      fld y 221 20 <<< 80) ||| (n % 2 ^ 20) <<< 100) ||| (t % 2 ^ 10) <<< 120) &&& (2 ^ 255 - 1)) ||| 2 ^ 255 := by
+  rw [show fPtrK n t y = (((((fld (Nat.shiftRight y 20) 120 60 * (1 - fld (Nat.shiftRight y 20) 228 1)) |||
+      fld (Nat.shiftRight y 20) 181 20 <<< 60) ||| fld (Nat.shiftRight y 20) 201 20 <<< 80) |||
+        (n % 2 ^ 20) <<< 100) ||| (t % 2 ^ 10) <<< 120) % 2 ^ 255 ||| 2 ^ 255 from rfl]
+  simp only [fld_shr, Nat.reduceAdd, Nat.and_two_pow_sub_one_eq_mod]
+  rw [wit_eq]
+
+theorem vblkK_eq (t : ℕ) {u : ℕ} (hu : u < 2 ^ 20) : vblkK t u =
+    ((fld (u + (2 ^ 20 - 1)) 20 1 <<< 16) ||| (u <<< 17)) ||| ((fld (u + (2 ^ 20 - 1)) 20 1 * (t % 2 ^ 10)) <<< 37) := by
+  rw [show vblkK t u = ((0 ||| (1 - (1 - u)) <<< 16) ||| (u % 2 ^ 20) <<< 17) |||
+    ((t % 2 ^ 10) * (1 - (1 - u))) <<< 37 from rfl, nz_eq hu, Nat.mod_eq_of_lt hu, Nat.zero_or, Nat.mul_comm (t % 2 ^ 10)]
+
+theorem fVcsK_lane (t y : ℕ) : fVcsK t y =
+    let vb := fun u ↦ ((fld (u + (2 ^ 20 - 1)) 20 1 <<< 16) ||| (u <<< 17)) |||
+      ((fld (u + (2 ^ 20 - 1)) 20 1 * (t % 2 ^ 10)) <<< 37)
+    (((((vb (fld y 285 20) ||| vb (fld y 305 20) <<< 47) ||| vb (fld y 325 20) <<< 94) ||| vb (fld y 345 20) <<< 141) |||
+      vb (fld y 365 20) <<< 188) &&& (2 ^ 255 - 1)) ||| 2 ^ 255 := by
+  rw [show fVcsK t y = (((((vblkK t (fld (Nat.shiftRight y 20) 265 20) ||| vblkK t (fld (Nat.shiftRight y 20) 285 20) <<< 47) |||
+      vblkK t (fld (Nat.shiftRight y 20) 305 20) <<< 94) ||| vblkK t (fld (Nat.shiftRight y 20) 325 20) <<< 141) |||
+        vblkK t (fld (Nat.shiftRight y 20) 345 20) <<< 188) % 2 ^ 255) ||| 2 ^ 255 from rfl]
+  simp only [fld_shr, Nat.reduceAdd, Nat.and_two_pow_sub_one_eq_mod]
+  rw [vblkK_eq t (fld_lt _ _ _), vblkK_eq t (fld_lt _ _ _), vblkK_eq t (fld_lt _ _ _), vblkK_eq t (fld_lt _ _ _),
+    vblkK_eq t (fld_lt _ _ _)]
+
+/-- **A chunk's lanes at `stmtW` bits** are `laneF` of its slots. -/
+theorem laneC_is (k : ℕ) (D : LCert) (t X : ℕ) :
+    IsPack 513 17 (laneC k D t X) (fun i ↦ laneF k D t (lane X 513 i)) 256 := by
+  unfold laneC laneF
+  cases Nat.beq k 0
+  · cases Nat.beq k 4
+    · exact (vcsCk_is t X).congr fun i _ ↦ (fVcsK_lane t _).symm
+    · exact (ptrCk_is D.lay.n t X).congr fun i _ ↦ (fPtrK_lane _ t _).symm
+  · exact (atomCk_is X).congr fun i _ ↦ (fAtomK_lane _).symm
+
+set_option exponentiation.threshold 9000 in
+theorem lane_chunkMask {i : ℕ} (hi : i < 17) (x : ℕ) : lane (Nat.land x chunkMask) 513 i = lane x 513 i :=
+  lane_land_mask (w := 513) (n := 17) hi x
+
+/-- **A chunk's column** is `laneF` of its `stmtC` slots, at `256` bits. -/
+theorem chunkCol_is (k : ℕ) (D : LCert) (t x : ℕ) :
+    IsPack 256 17 (chunkCol k D t x) (fun i ↦ laneF k D t (fld x (513 * i) 513)) 256 :=
+  ((laneC_is k D t (Nat.land x chunkMask)).narrow (w' := 256) (d := 5) (le_refl _) (by norm_num) (by norm_num)
+    (by norm_num)).congr fun i hi ↦ by
+    rw [lane_chunkMask hi]; rfl
+
+end
+
 /-! ## Segments' lanes -/
 
 variable {Ds : List LCert} {D0 : LCert}
@@ -354,29 +489,55 @@ theorem laneF_lt (k : ℕ) (D : LCert) (t y : ℕ) : 0 < laneF k D t y ∧ laneF
     · exact mark_pos _
   · exact mark_pos _
 
-/-- **Lane `i` of a segment's column** is `F` of the slot of position `a + i`. -/
-theorem slotCol_eq (k : ℕ) (D : LCert) (t a len : ℕ) :
-    slotCol (laneF k D t) D a len = packL 256 ((slotsFrom D a len).map (laneF k D t)) := by
-  unfold slotCol
-  rw [listCol_eq (fun y ↦ laneF_lt k D t y)]
+theorem lane_chunkCol (k : ℕ) (D : LCert) (t x : ℕ) {j : ℕ} (hj : j < 17) :
+    lane (chunkCol k D t x) 256 j = laneF k D t (fld x (513 * j) 513) := by
+  have h := chunkCol_is k D t x
+  rw [h.eq, lane_pack (h.lt (le_refl _)), ite_eq_left hj]
+
+set_option exponentiation.threshold 5000 in
+theorem chunkCol_pos (k : ℕ) (D : LCert) (t x : ℕ) : 0 < chunkCol k D t x ∧ chunkCol k D t x < 2 ^ 4352 := by
+  have h := chunkCol_is k D t x
+  refine ⟨?_, by rw [h.eq]; exact pack_lt (h.lt (le_refl _))⟩
+  rw [h.eq, show (17 : ℕ) = 16 + 1 from rfl, pack_succ]
+  exact Nat.add_pos_left (laneF_lt k D t _).1 _
 
 theorem getD_map0 {L : List ℕ} {F : ℕ → ℕ} {i : ℕ} (h : i < L.length) : (L.map F).getD i 0 = F (L.getD i 0) := by
   simp [List.getD_eq_getElem?_getD, h]
 
-/-- **Lane `i` of a segment's column** is `F` of the slot of position `a + i`. -/
-theorem lane_slotCol {k : ℕ} {D : LCert} {t a len i : ℕ} (hs : a + len ≤ stmtC * D.stmtS.length) (hi : i < len) :
-    lane (slotCol (laneF k D t) D a len) 256 i =
-      laneF k D t (fld (D.stmtS.getD ((a + i) / stmtC) 0) (stmtW * ((a + i) % stmtC)) stmtW) := by
-  rw [slotCol_eq, lane_packL (fun x hx ↦ by
-    obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; exact (laneF_lt k D t _).2),
-    getD_map0 (by rw [slotsFrom_length hs]; exact hi), slotsFrom_getD hi]
+set_option exponentiation.threshold 5000 in
+/-- Lane `j` of chunk `K`'s column in the chunks' column. -/
+theorem lane_chunks (k : ℕ) (D : LCert) (t : ℕ) {L : List ℕ} {K j : ℕ} (hK : K < L.length) (hj : j < 17) :
+    lane (listCol 4352 (chunkCol k D t) L).1 256 (17 * K + j) = lane (chunkCol k D t (L.getD K 0)) 256 j := by
+  rw [listCol_eq (chunkCol_pos k D t), ← lane_of_block _ 256 17 K j hj,
+    lane_packL (fun x hx ↦ by obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; exact (chunkCol_pos k D t _).2),
+    getD_map0 hK]
 
-theorem slotCol_lt {k : ℕ} {D : LCert} {t a len : ℕ} (hs : a + len ≤ stmtC * D.stmtS.length) :
-    slotCol (laneF k D t) D a len < 2 ^ (256 * len) := by
-  rw [slotCol_eq]
-  have := packL_lt (w := 256) (L := (slotsFrom D a len).map (laneF k D t)) (fun x hx ↦ by
-    obtain ⟨_, _, rfl⟩ := List.mem_map.mp hx; exact (laneF_lt k D t _).2)
-  rwa [List.length_map, slotsFrom_length hs] at this
+/-- **Lane `i` of a segment's column** is `laneF` of the slot of position `a + i`. -/
+theorem lane_slotColW {k : ℕ} {D : LCert} {t a len i : ℕ} (hs : a + len ≤ stmtC * D.stmtS.length) (hi : i < len) :
+    lane (slotColW k D t a len) 256 i =
+      laneF k D t (fld (D.stmtS.getD ((a + i) / stmtC) 0) (stmtW * ((a + i) % stmtC)) stmtW) := by
+  unfold slotColW
+  rw [lane_land_mask hi, lane_shr_lanes']
+  unfold stmtC stmtW at *
+  have hlenL : (i + a % 17) / 17 <
+      ((D.stmtS.drop (Nat.div a 17)).take (Nat.div (Nat.add (Nat.add (Nat.mod a 17) len) 16) 17)).length := by
+    rw [List.length_take, List.length_drop]
+    show (i + a % 17) / 17 < min ((a % 17 + len + 16) / 17) (D.stmtS.length - a / 17)
+    omega
+  rw [show i + Nat.mod a 17 = 17 * ((i + a % 17) / 17) + (i + a % 17) % 17 by show i + a % 17 = _; omega,
+    lane_chunks k D t hlenL (Nat.mod_lt _ (by norm_num)),
+    lane_chunkCol k D t _ (Nat.mod_lt _ (by norm_num))]
+  have hK : (i + a % 17) / 17 < Nat.div (Nat.add (Nat.add (Nat.mod a 17) len) 16) 17 := by
+    show (i + a % 17) / 17 < (a % 17 + len + 16) / 17
+    omega
+  rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hK, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
+    show Nat.div a 17 + (i + a % 17) / 17 = (a + i) / 17 by show a / 17 + (i + a % 17) / 17 = _; omega,
+    show (i + a % 17) % 17 = (a + i) % 17 by omega]
+
+theorem slotColW_lt (k : ℕ) (D : LCert) (t a len : ℕ) : slotColW k D t a len < 2 ^ (256 * len) := by
+  unfold slotColW
+  rw [show Nat.sub (Nat.pow 2 (Nat.mul 256 len)) 1 = 2 ^ (256 * len) - 1 from rfl]
+  exact lt_of_le_of_lt Nat.and_le_right (Nat.sub_lt (Nat.two_pow_pos _) one_pos)
 
 /-- **Columns one after the other**: lane `j` of column `k` is at the columns' lanes before it plus `j`. -/
 theorem lane_catCols {w : ℕ} : ∀ (cs : List (ℕ × ℕ)), (∀ p ∈ cs, p.2 < 2 ^ (w * p.1)) → ∀ k < cs.length,
@@ -408,21 +569,21 @@ theorem lane_colsOf {segs : List (ℕ × ℕ × ℕ)} (hseg : holdSegsOk Ds D0 s
   have hmem : segs.getD n (0, 0, 0) ∈ segs := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hn, Option.getD_some]; exact List.getElem_mem hn
   unfold colsOf
-  have h := lane_catCols (w := 256) (segs.map fun s ↦ (s.2.2, slotCol (laneF k (Ds.getD s.1 D0) s.1) (Ds.getD s.1 D0) s.2.1 s.2.2))
-    (fun p hp ↦ by obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hp; exact slotCol_lt (hall s hs)) n (by simpa using hn) j
-  have eg : (segs.map fun s ↦ (s.2.2, slotCol (laneF k (Ds.getD s.1 D0) s.1) (Ds.getD s.1 D0) s.2.1 s.2.2)).getD n (0, 0) =
-      ((segs.getD n (0, 0, 0)).2.2, slotCol (laneF k (Ds.getD (segs.getD n (0, 0, 0)).1 D0) (segs.getD n (0, 0, 0)).1)
-        (Ds.getD (segs.getD n (0, 0, 0)).1 D0) (segs.getD n (0, 0, 0)).2.1 (segs.getD n (0, 0, 0)).2.2) := by
+  have h := lane_catCols (w := 256) (segs.map fun s ↦ (s.2.2, slotColW k (Ds.getD s.1 D0) s.1 s.2.1 s.2.2))
+    (fun p hp ↦ by obtain ⟨s, -, rfl⟩ := List.mem_map.mp hp; exact slotColW_lt _ _ _ _ _) n (by simpa using hn) j
+  have eg : (segs.map fun s ↦ (s.2.2, slotColW k (Ds.getD s.1 D0) s.1 s.2.1 s.2.2)).getD n (0, 0) =
+      ((segs.getD n (0, 0, 0)).2.2, slotColW k (Ds.getD (segs.getD n (0, 0, 0)).1 D0) (segs.getD n (0, 0, 0)).1
+        (segs.getD n (0, 0, 0)).2.1 (segs.getD n (0, 0, 0)).2.2) := by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hn, Option.map_some,
       Option.getD_some]
   rw [eg] at h
-  have et : ((List.take n (segs.map fun s ↦ (s.2.2, slotCol (laneF k (Ds.getD s.1 D0) s.1) (Ds.getD s.1 D0) s.2.1 s.2.2))).map
+  have et : ((List.take n (segs.map fun s ↦ (s.2.2, slotColW k (Ds.getD s.1 D0) s.1 s.2.1 s.2.2))).map
       (·.1)).sum = ((segs.take n).map (·.2.2)).sum := by
     rw [← List.map_take, List.map_map]; rfl
   rw [et] at h
   have h' := h hj
   simp only at h'
-  rw [h', lane_slotCol (hall _ hmem) hj]
+  rw [h', lane_slotColW (hall _ hmem) hj]
 
 end
 

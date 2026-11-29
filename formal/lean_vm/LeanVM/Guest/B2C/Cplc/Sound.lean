@@ -437,7 +437,7 @@ theorem holds_mulK {pc a b d e1 e2 : ℕ} (ha : rd L fp a = some (ofK (addressOf
 
 theorem xor_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
     (h : instrOk D P pc B t r1 r2 (.xor a b d) = true) : Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.xor a b d) := by
-  simp only [instrOk, Bool.and_eq_true] at h
+  simp only [instrOk, iXor, Bool.and_eq_true] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   obtain ⟨⟨⟨-, -⟩, h1⟩, h2⟩ := h
@@ -447,7 +447,7 @@ theorem xor_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
 theorem set_sound (hF : InForce L fp D P B) {pc t r1 r2 o k0 k1 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.set o k0 k1) = true) (hk : k0 < 2 ^ 64) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.set o k0 k1) := by
-  simp only [instrOk, Bool.and_eq_true] at h
+  simp only [instrOk, iSet, Bool.and_eq_true] at h
   exact cstEq_sound hF h.1.2 hk
 
 theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 cap out : ℕ}
@@ -455,7 +455,7 @@ theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 c
     (h : instrOk D P pc B t r1 r2 (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC) = true)
     (hc : ∀ c ∈ keccakIns m0 m1 m2 m3 tail b8 cap, c < 65536) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC) := by
-  simp only [instrOk, Bool.and_eq_true] at h
+  simp only [instrOk, iKeccak, Bool.and_eq_true] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, h1⟩, h2⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, h3⟩, h4⟩, h5⟩ := h
@@ -475,7 +475,7 @@ theorem keccak_sound (hF : InForce L fp D P B) {pc t r1 r2 m0 m1 m2 m3 tail b8 c
 
 theorem mul_sound (hF : InForce L fp D P B) {pc t r1 r2 a b d : ℕ}
     (h : instrOk D P pc B t r1 r2 (.mul a b d) = true) : Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.mul a b d) := by
-  simp only [instrOk] at h
+  simp only [instrOk, iMul] at h
   have hA := atom_of hF (Nat.sub r1 1)
   generalize atomIn D B (Nat.sub r1 1) = x at h hA
   simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq, Nat.add_eq, Nat.sub_eq, or_assoc, and_assoc] at h
@@ -562,7 +562,7 @@ theorem own_read {e : ℕ} {v : E} (h : rd L fp e = some v) :
 theorem derefCell_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.deref o1 o2 o3 .cell) = true) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.deref o1 o2 o3 .cell) := by
-  simp only [instrOk, Bool.or_eq_true, Bool.and_eq_true, or_assoc] at h
+  simp only [instrOk, iCell, Bool.or_eq_true, Bool.and_eq_true, or_assoc] at h
   rcases h with ⟨-, h⟩ | ⟨-, h⟩ | ⟨⟨-, ho⟩, h⟩ | ⟨⟨⟨-, ho1⟩, ho2⟩, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ | ⟨-, h⟩ |
     ⟨⟨⟨-, ho⟩, hs⟩, hk⟩ | ⟨⟨⟨-, h1⟩, h2⟩, h⟩
   · -- a load
@@ -648,7 +648,7 @@ theorem derefCell_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
 theorem derefFp_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.deref o1 o2 o3 .fp) = true) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.deref o1 o2 o3 .fp) := by
-  simp only [instrOk, Bool.or_eq_true, Bool.and_eq_true] at h
+  simp only [instrOk, iFp, Bool.or_eq_true, Bool.and_eq_true] at h
   rcases h with ⟨⟨⟨-, ho⟩, h⟩, hk⟩ | ⟨⟨⟨-, ho⟩, hk⟩, h⟩
   · simp only [Bool.not_eq_true'] at h
     obtain ⟨⟨-, h1⟩, h2⟩ := h
@@ -668,7 +668,7 @@ theorem derefFp_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
 theorem derefPc_sound (hF : InForce L fp D P B) {pc t r1 r2 o1 o2 o3 : ℕ}
     (h : instrOk D P pc B t r1 r2 (.deref o1 o2 o3 .pc) = true) :
     Guest.Holds L (D.entry + pc) (addressOfIndex fp) (.deref o1 o2 o3 .pc) := by
-  simp only [instrOk, Bool.and_eq_true, Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
+  simp only [instrOk, iPc, Bool.and_eq_true, Bool.not_eq_true', Nat.add_eq, Nat.sub_eq] at h
   obtain ⟨⟨⟨-, ho⟩, ⟨⟨⟨-, h1⟩, h2⟩, h3⟩⟩, hk⟩ := h
   obtain ⟨kfp, hq, hpc, -⟩ := hF.call _ (beq_f h1)
   obtain ⟨v, hv⟩ := known_sound hF hk
@@ -698,10 +698,10 @@ theorem instrOk_canon {pc t r1 r2 : ℕ} {ins : OffsetInstruction} (h : instrOk 
     Canon ins := by
   cases ins with
   | set o k0 k1 =>
-    simp only [instrOk, Bool.and_eq_true, Nat.blt_eq] at h
+    simp only [instrOk, iSet, Bool.and_eq_true, Nat.blt_eq] at h
     exact h.2
   | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
-    simp only [instrOk, Bool.and_eq_true, Nat.blt_eq, Nat.add_eq] at h
+    simp only [instrOk, iKeccak, Bool.and_eq_true, Nat.blt_eq, Nat.add_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, h0⟩, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, -⟩, -⟩, -⟩ := h
     simp only [Canon, keccakIns_eq, List.mem_cons, List.mem_nil_iff, or_false]
     rintro c (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> omega

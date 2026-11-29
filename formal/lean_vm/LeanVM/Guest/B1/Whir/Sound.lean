@@ -13,7 +13,6 @@ public import LeanVM.Guest.B1.Whir.IsZero
 public import LeanVM.Guest.B1.Whir.SlowSound
 public import LeanVM.Guest.B1.Whir.FactsAll
 public import LeanVM.Guest.B1.Whir.DataAll
-public import LeanVM.Guest.B1.Whir.Names
 public import LeanVM.Guest.B1.Whir.HsScale
 public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.B1.Bits.QueryWindowsAll
@@ -43,10 +42,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-theorem openName_eq {μ : ℕ} (h : μ - minOpenLog < ligNSizes) :
-    openName μ = "open_stacked__L" ++ natStr (μ - minOpenLog) := by
-  rw [openName, openNames, natStr_eq, List.getD_eq_getElem _ _ (by simpa using h)]
-  simp
+theorem openName_eq {μ : ℕ} (_h : μ - minOpenLog < ligNSizes) :
+    openName μ = openStackedName (μ - minOpenLog) := rfl
 
 theorem osCfgR_levels_length (m ri : ℕ) : (osCfgR m ri).levels.length = osNLevels m := by
   simp [osCfgR, osLevelsR]
@@ -66,7 +63,7 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     fun a r hc ↦ (opening_tail_round_holds L.read a r).mp (hle _ _ _ hc),
     fun p hp a r hc ↦ (fold_final_msg_holds p hp L.read a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (is_zero_iff L.read a r).mp (hle _ _ _ hc),
-    fun e he a r hc pos cs hp hf hy ↦ lrsTable_sound L.read he (hle _ _ _ hc) pos cs hp hf hy⟩
+    fun e he a r hc Q h8 ho ↦ lrsTable_sound L.read he (hle _ _ _ hc) h8 ho⟩
 
 /-- Size `m`'s semantic facts at rate `ri`: the rate changes none of the columns they read. -/
 theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
@@ -93,7 +90,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   have hr : r = ri + 1 := by omega
   obtain ⟨cfg, hdc, hC⟩ := candB_sound (candB_all m ri hm hri)
   rw [← hμ, ← hr] at hdc hC
-  have hd : FnIs ("open_stacked__L" ++ natStr m) (osParams 11) (osBody (osCfgR m ri)) := by
+  have hd : FnIs (openStackedName m) (osParams 11) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -119,7 +116,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
     ⟨ri, hri, h0, osCfgR_lvAt_length m ri i, osCfgR_lvAt_getD i hri⟩
   obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv⟩ := hC
   have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
-  exact open_generic hU hle hdc hmu hshape hoff0 hlane hLOk hFS hrate hps hbody (by rfl) hroot hwt
+  exact open_generic hU hle hdc hmu hshape hoff0 hlane hLOk hFS hps hbody (by rfl) hroot hwt
     hp hh
 
 end

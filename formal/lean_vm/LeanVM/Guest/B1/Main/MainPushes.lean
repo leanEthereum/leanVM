@@ -177,7 +177,7 @@ theorem tail_sameStreams :
 /-- **`main`'s entries are the honest pushes**, stream by stream, its callees' agreeing with their segments: the claim
 lists', the duplicates', the raw signatures', the DA check's, the children's, the batching's; `exponent_tables` and
 `statement_digest` popping nothing. -/
-theorem main_pops_honest (fs : String → ℕ) (fp : ℕ) (hl : GuestLimits s w)
+theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     {pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop} (he : pe = []) (hst : pst = [])
     (hx : SameStreams px (Hints.listPushes "claims"
       (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2)))

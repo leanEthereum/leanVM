@@ -254,7 +254,7 @@ theorem apS_atom {a : Core.Atom} : ApSc X j σ (.atom a) := by
   | ctl hl _ => simp [LeafCtl] at hl
 
 /-- A conditional call's frame, set up whether taken or not. -/
-theorem calls_callIf (cv : V) (g : String) (args : List V) : ∃ b,
+theorem calls_callIf (cv : V) (g : FnId) (args : List V) : ∃ b,
     calls [Ev.inK cv, if σ cv = 0 then Ev.skip g args else Ev.call g args []] = [⟨g, args, [], b⟩] := by
   split
   · exact ⟨false, rfl⟩
@@ -430,9 +430,9 @@ theorem sitesApart_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f 
     rcases walk_noRetC A hA with ⟨eA, hwA⟩ | hwA
     swap
     · rw [hwA] at hw; cases hw
-    rw [hwA, show walk σ [Stmt.callIf cv (coreOf j).name (tailArgs (coreOf j)), .ret []] =
-      .ret [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).name (tailArgs (coreOf j))
-        else Ev.call (coreOf j).name (tailArgs (coreOf j)) []] [] from rfl] at hw
+    rw [hwA, show walk σ [Stmt.callIf cv (coreOf j).id (tailArgs (coreOf j)), .ret []] =
+      .ret [Ev.inK cv, if σ cv = 0 then Ev.skip (coreOf j).id (tailArgs (coreOf j))
+        else Ev.call (coreOf j).id (tailArgs (coreOf j)) []] [] from rfl] at hw
     simp only [Out.seq, Out.pre, Out.ret.injEq] at hw
     obtain ⟨rfl, -⟩ := hw
     obtain ⟨mid, hLr, hap⟩ := pre A _ hb hA hwA
@@ -441,7 +441,7 @@ theorem sitesApart_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f 
     cases h1 with
     | ctl _ h1 =>
     have hk := (ctlStep_spec h1).2
-    obtain ⟨b, hcb⟩ := calls_callIf (σ := σ) cv (coreOf j).name (tailArgs (coreOf j))
+    obtain ⟨b, hcb⟩ := calls_callIf (σ := σ) cv (coreOf j).id (tailArgs (coreOf j))
     show Apart j (calls _)
     rw [calls_append, hcb]
     by_cases hkt : cKind (gv Local.ctlW X.D.T.ctls mid.ci) = ctlTail

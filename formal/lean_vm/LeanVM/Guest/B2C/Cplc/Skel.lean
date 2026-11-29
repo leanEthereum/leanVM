@@ -49,9 +49,10 @@ table read (its `chain` row); a selector named on the path (`selOk`, by the sele
 scope, `nm`); a return's cells after the arguments (`runCells`); each atom row's block, a control
 statement's position without one.
 
-The atom rows (`AtomRec`) are checked against the IR apart (`rowsOk`), a large body's by ranges of
-positions, on the value table's cells (`vlane`, checked against `Cert.locs` by `vcOk`). A row's
-selector hint says which atoms the skeleton names selectors for.
+The atom rows (`AtomRec`) are checked against the IR apart (`rowsOk`), a large body's by runs of
+its top-level statements, each statement walked once (`rowsTo`), on the value table's cells
+(`vlane`, checked against `Cert.locs` by `vcOk`). A row's selector hint says which atoms the
+skeleton names selectors for.
 -/
 
 namespace LeanVM.Guest.B2C.Cplc
@@ -225,7 +226,7 @@ structure SkSt where
 
 /-- What the walk reads beside the certificate: `Plumb.pmax`, the arms counted apart
 (`Data.cplArms`: selector value, each arm's caps), whether the function is `main`, its view of
-its callees (`G`, `Glob.restrict` to them, `cs`), its name, arity, returned words (`Cert.nret`),
+its callees (`G`, `Glob.restrict` to them, `cs`), its index, arity, returned words (`Cert.nret`),
 frame size (`fsN`) and entry pc, its completeness data (`Plumb`), its value table, and the next
 frame's cells where a loop helper's tail call's arguments are computed (`nextCells`). -/
 structure SX where
@@ -235,7 +236,7 @@ structure SX where
   main : Bool
   G : Check.Glob
   cs : List ℕ
-  name : String
+  name : FnId
   nargs : ℕ
   nret : ℕ
   fs : ℕ
@@ -278,7 +279,7 @@ def setK (s n : ℕ) : ℕ := Nat.lor s (Nat.shiftLeft 1 n)
 itself, then `ret []`. -/
 def loopS (fn : Core.Fn) : Bool :=
   match fn.body.reverse with
-  | .ret [] :: .callIf _ g _ :: _ => g == fn.name
+  | .ret [] :: .callIf _ g _ :: _ => g == fn.id
   | _ => false
 
 /-- The context the pack of function `f` (core IR `cf`, certificate `C`) checks it in: its
@@ -288,7 +289,7 @@ numbers of instructions `ni` and of body positions `np`. -/
 noncomputable def sxOf (D : CD) (acs : List (ℕ × List (List ℕ))) (main : Bool) (V : Check.Glob)
     (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : B2C.Plumb) (vc : List (List ℕ))
     (nx : List ℕ) (ni np : ℕ) : SX :=
-  ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.name, cf.params.length, C.nret, fs, f.entryPc,
+  ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.id, cf.params.length, C.nret, fs, f.entryPc,
     P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgsL cf, np, loopS cf⟩
 
 /-- A body returns only at its end (`B2C.lastOkC`). -/
@@ -296,6 +297,76 @@ def lastOkS : List Stmt → Bool
   | [] => false
   | [.ret _] => true
   | s :: ss => Stmt.noRet s && lastOkS ss
+
+/-! ### The body's walks by the recursors
+
+The kernel reduces a structural recursion through its `brecOn`, several times the steps of the
+recursor's own: the checks of a whole body walk it by `Stmt.rec` (`Local.sizeLR`, `lastOkR`), each equal to
+the structural function its spec reads (`Local.sizeLR_eq`, `lastOkR_eq`). -/
+
+/-- `Stmt.noRet`, `Stmt.noRetList` and `Stmt.noRetArms` by the recursors. -/
+noncomputable def noRetR (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+@[inherit_doc noRetR]
+noncomputable def noRetLR (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+@[inherit_doc noRetR]
+noncomputable def noRetAR (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ false) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+/-- A `ret`. -/
+def isRet : Stmt → Bool
+  | .ret _ => true
+  | _ => false
+
+/-- `lastOkS` by the recursors. -/
+noncomputable def lastOkR (ss : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun s ss r ↦ Bool.rec (noRetR s && r) (isRet s) ss.isEmpty) ss
+
+mutual
+theorem noRetR_eq : ∀ s : Stmt, noRetR s = Stmt.noRet s
+  | .ite _ z n => by
+    show (noRetLR z && noRetLR n) = _
+    rw [noRetLR_eq z, noRetLR_eq n, Stmt.noRet]
+  | .match_ _ arms => by
+    show noRetAR arms = _
+    rw [noRetAR_eq arms, Stmt.noRet]
+  | .atom _ => rfl
+  | .call .. => rfl
+  | .callIf .. => rfl
+  | .dispatch .. => rfl
+  | .ret _ => rfl
+
+theorem noRetLR_eq : ∀ ss : List Stmt, noRetLR ss = Stmt.noRetList ss
+  | [] => rfl
+  | s :: ss => by
+    show (noRetR s && noRetLR ss) = _
+    rw [noRetR_eq s, noRetLR_eq ss, Stmt.noRetList]
+
+theorem noRetAR_eq : ∀ bs : List (List Stmt), noRetAR bs = Stmt.noRetArms bs
+  | [] => rfl
+  | b :: bs => by
+    show (noRetLR b && noRetAR bs) = _
+    rw [noRetLR_eq b, noRetAR_eq bs, Stmt.noRetArms]
+end
+
+theorem lastOkR_eq : ∀ ss : List Stmt, lastOkR ss = lastOkS ss
+  | [] => rfl
+  | [s] => by
+    show isRet s = lastOkS [s]
+    cases s <;> simp [isRet, lastOkS]
+  | s :: t :: ts => by
+    show (noRetR s && lastOkR (t :: ts)) = lastOkS (s :: t :: ts)
+    rw [noRetR_eq, lastOkR_eq (t :: ts)]
+    cases s <;> rfl
 
 /-- No key of `t` (slots of `w` bits) at or past `n`: each leaf, holding the keys `r + s·k`, has
 no slot `k` with `r + s·k ≥ n`. -/
@@ -349,8 +420,8 @@ noncomputable def calleeSig (e : ℕ) : Option (ℕ × Check.Sig) :=
   (X.cs.find? fun j ↦ X.G.good j && Nat.beq (X.G.sig j).entry e).map fun j ↦ (j, X.G.sig j)
 
 /-- A call of `f` with `na` arguments and `nr` returns into the callee entered at `e`. -/
-noncomputable def calleeOk (f : String) (na nr e : ℕ) : Bool :=
-  Option.rec (motive := fun _ ↦ Bool) false (fun js ↦ f == js.2.name && Nat.beq js.2.nargs na && Nat.beq js.2.nret nr)
+noncomputable def calleeOk (f : FnId) (na nr e : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun js ↦ f == js.2.id && Nat.beq js.2.nargs na && Nat.beq js.2.nret nr)
     (calleeSig X e)
 
 /-- The call site of a call with these argument and return values (`siteOf`). -/
@@ -363,9 +434,9 @@ def siteOkS (args rets : List V) (q r t : ℕ) : Bool :=
   Option.rec (motive := fun _ ↦ Bool) false (fun s ↦ Nat.beq s.q q && Nat.beq s.r r && Nat.beq s.tgt t)
     (siteS X args rets)
 
-/-- Slot `base + k` of the jump table holds the entry of the callee named `fs[k]`, of `na`
+/-- Slot `base + k` of the jump table holds the entry of the callee `fs[k]`, of `na`
 arguments and `nr` returns (`tcOk`). -/
-noncomputable def tcOkS (base na nr : ℕ) (fs : List String) (k : ℕ) : Bool :=
+noncomputable def tcOkS (base na nr : ℕ) (fs : List FnId) (k : ℕ) : Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
     (fun f _ r k ↦ Option.rec (motive := fun _ ↦ Bool) false (fun pc ↦ calleeOk X f na nr pc)
       (X.G.jt.get (Nat.add base k)) && r (Nat.add k 1)) fs k
@@ -458,10 +529,43 @@ its cells in the frame (`fileB`'s). Its block is the skeleton's (`atomStep`). -/
 noncomputable def atomRowOk (row : ℕ) (a : Core.Atom) : Bool :=
   Nat.beq (bits row 0 4) 0 || kindRowOk X row a (cellsL (lanesV X (atomUses a)))
 
+/-- The length of `l`, by the recursor. -/
+def lenR {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ ↦ ℕ) 0 (fun _ _ r ↦ Nat.succ r) l
+
+theorem lenR_eq {α : Type} (l : List α) : lenR l = l.length := by
+  induction l with
+  | nil => rfl
+  | cons _ l ih => show Nat.succ (lenR l) = _; rw [ih]; rfl
+
+/-- The length of `ls.flatten`, by the recursors. -/
+noncomputable def lenFlat {α : Type} (ls : List (List α)) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ) 0 (fun l _ r ↦ Nat.add (lenR l) r) ls
+
+theorem lenFlat_eq {α : Type} (ls : List (List α)) : lenFlat ls = ls.flatten.length := by
+  induction ls with
+  | nil => rfl
+  | cons l ls ih => show Nat.add (lenR l) (lenFlat ls) = _; rw [ih, lenR_eq, List.flatten_cons, List.length_append]; rfl
+
+/-- `keccakRowOk` on the cells `ci ++ co` of a `KECCAK`'s inputs and outputs, from the two lists: the kernel
+walks neither a joined list nor its `take` and `drop`. -/
+noncomputable def keccakRowOkF (row : ℕ) (ci co : List ℕ) (lay : ℕ) : Bool :=
+  natSeq (co.headD 0) fun o ↦
+  inFr X ci && inFr X co && consec o co && Nat.beq (rowKC row) (kc 9 [o, lay, lenR co]) &&
+    Nat.beq (wideOf X.D row) (packL ci)
+
+/-- `atomRowOk` as the walks run it (`atomRowOkF_eq`): a `KECCAK`'s inputs and outputs apart. -/
+noncomputable def atomRowOkF (row : ℕ) (a : Core.Atom) : Bool :=
+  Nat.beq (bits row 0 4) 0 ||
+    match a with
+    | .keccak ins outs inOdd outOdd =>
+      keccakRowOkF X row (cellsL (lanesV X ins)) (cellsL (lanesV X outs))
+        (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0))
+    | a => kindRowOk X row a (cellsL (lanesV X (atomUses a)))
+
 /-- The step of `rowsOk`: an atom at a position in `[a, b)` passes `atomRowOk`. -/
 noncomputable def rowStep (a b : ℕ) (u : Unit) (q : ℕ) (s : Stmt) (_ : Local.Ctx) : Option Unit :=
   match s with
-  | .atom t => bif Nat.ble a q && Nat.blt q b then (bif atomRowOk X (atomRow X.D q) t then some u else none) else some u
+  | .atom t => bif Nat.ble a q && Nat.blt q b then (bif atomRowOkF X (atomRow X.D q) t then some u else none) else some u
   | _ => some u
 
 /-- **The atom rows of positions `[a, b)`** among the statements `ss` from position `p`, of a body
@@ -469,6 +573,13 @@ of `n` positions and arms' ends `es`. A large body's rows are checked by ranges,
 skeleton, which checks only each row's block. -/
 noncomputable def rowsOk (n : ℕ) (ss : List Stmt) (p : ℕ) (es : List ℕ) (a b : ℕ) : Bool :=
   (Local.foldL (rowStep X a b) ss ⟨n, 0, 0⟩ p () es).isSome
+
+/-- **The atom rows of the statements `ss`** from position `p`, which end at position `p'`, of a body of `n`
+positions and arms' ends `es`. A large body's rows are checked by runs of its top-level statements, each walked
+once, the next run starting where one ends (`rowsFrom_step`). -/
+noncomputable def rowsTo (n : ℕ) (ss : List Stmt) (p : ℕ) (es : List ℕ) (p' : ℕ) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun r ↦ Nat.beq r.1 p')
+    (Local.foldL (rowStep X p p') ss ⟨n, 0, 0⟩ p () es)
 
 /-! ### The layout's blocks and the tables' extents -/
 
@@ -762,7 +873,7 @@ noncomputable def extentOk (D : CD) (n ci nb : ℕ) : Bool :=
 read. -/
 noncomputable def skelOk (X : SX) (body : List Stmt) (ends : List ℕ) : Bool :=
   pinOk X &&
-  natSeq (Local.sizeL body) fun n ↦ bodyOk X n &&
+  natSeq (Local.sizeLR body) fun n ↦ bodyOk X n &&
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Option.rec (motive := fun _ ↦ Bool) false (fun st ↦ st.dead && st.stk.isEmpty && r.2.2.isEmpty && st.es.isEmpty &&
         Nat.beq (Nat.add st.si 1) X.D.T.nseg && extentOk X.D n st.ci st.nb)

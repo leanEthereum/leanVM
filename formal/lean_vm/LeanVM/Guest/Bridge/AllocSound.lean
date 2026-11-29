@@ -47,7 +47,7 @@ public section
 variable {σ : Val}
 
 theorem pick_noA {x : V} {args rets : List V} :
-    ∀ (fs : List String) (j : ℕ), (pick σ x args rets j fs).All (fun e ↦ Ev.allocH? e = none)
+    ∀ (fs : List FnId) (j : ℕ), (pick σ x args rets j fs).All (fun e ↦ Ev.allocH? e = none)
   | [], _ => trivial
   | f :: fs, j => by
     unfold pick
@@ -104,7 +104,7 @@ theorem walkArms_noA (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ), Stmt.noA
 end
 
 theorem pick_retFree {x : V} {args rets : List V} :
-    ∀ (fs : List String) (j : ℕ) (es : List Ev) (vs : List V), pick σ x args rets j fs ≠ .ret es vs
+    ∀ (fs : List FnId) (j : ℕ) (es : List Ev) (vs : List V), pick σ x args rets j fs ≠ .ret es vs
   | [], _, _, _ => by simp [pick]
   | f :: fs, j, es, vs => by
     unfold pick

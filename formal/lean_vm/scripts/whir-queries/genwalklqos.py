@@ -5,6 +5,7 @@ in core order over four modules a family."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
+import genfiles  # noqa: E402 (`gen` puts scripts/ on the path)
 D = os.path.join(sys.argv[1], 'LeanVM') + '/' + 'Guest/'
 HEAD = '''/-
   LeanVM.Guest.%s
@@ -31,7 +32,7 @@ def family(prefix):
 
 
 def write(name, doc, imports, thms):
-    open(D + name + '.lean', 'w').write('\n'.join([HEAD % (name, doc, imports)] + thms + ['end\nend LeanVM.Guest.End\n']))
+    genfiles.write(D + name + '.lean', '\n'.join([HEAD % (name, doc, imports)] + thms + ['end\nend LeanVM.Guest.End\n']))
 
 
 def lq_args(name):
@@ -51,7 +52,7 @@ def os_witness(i):
     chunks = ['\n'.join(lines[a:b]) for a, b in zip(starts, starts[1:] + [len(lines)])]
     out = []
     for k, c in enumerate(chunks):
-        if not (c.startswith('  .dispatch') and '"level_positions__L' in c):
+        if not any(n.startswith('level_positions__L') for n in gen.dispatch_names(c)):
             continue
         args = [int(x) for x in re.findall(r'\.n (\d+)', c.split('] [')[1].split(']')[0])]
         wv, sv = args[7], args[9]

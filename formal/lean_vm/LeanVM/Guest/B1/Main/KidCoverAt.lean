@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Digest.Statement
 public import Statement.LeanVmGuest
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A child's statement digest, placed
@@ -27,12 +28,12 @@ open LeanVM.Guest.Value.Keccak (cellsBytes)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-! ## The pure digests -/
 
 set_option maxRecDepth 100000 in
-theorem sd_pure : coreProgram.PureIn ["statement_digest"] := by
+theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
   intro g hg fn hf
   rw [List.mem_singleton] at hg
   subst hg

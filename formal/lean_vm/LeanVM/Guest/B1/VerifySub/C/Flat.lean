@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.VerifySub.Body
 public import LeanVM.Guest.B1.Tables.FlatLift
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_sub`, flat
@@ -38,7 +39,7 @@ theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
 
 theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-theorem vs_not_loop : coreProgram.loop "verify_sub" = false := by decide +kernel
+theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by decide +kernel
 
 /-- **`verify_sub`'s evaluation list.** -/
 def vsEvL : List Stmt := (flatIte vsCPre).map fixNe

@@ -111,7 +111,7 @@ theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T
         obtain ⟨r, hrm, rfl, rfl⟩ := (readT_get H.reads .nil hg).resolve_right fun h ↦ by cases h
         obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hrm
         cases h0 : Nat.beq hv 0
-        · rw [h0, Bool.cond_false] at h
+        · rw [h0] at h; dsimp only at h
           simp only [Bool.and_eq_true] at h
           obtain ⟨⟨hi, hKi⟩, hf⟩ := h
           have hi := blt_t hi
@@ -126,7 +126,7 @@ theorem notRead_none {H : HCert} (hK : g.T.nK = H.reads.length) (hk : keysGo g.T
           rcases hri : H.reads[i] with ⟨k0, l⟩
           rw [hri] at hf
           exact Option.isNone_iff_eq_none.mp hf
-        · rw [h0, Bool.cond_true] at h
+        · rw [h0] at h; dsimp only at h
           simp only [Bool.and_eq_true, Bool.or_eq_true] at h
           obtain ⟨⟨hi, hlo⟩, hhi⟩ := h
           have hi := ble_t hi
@@ -185,14 +185,14 @@ theorem steps_load (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q)
       | load hs hk _ hlv hptr hoff hJ _ =>
         cases hs
         rcases hJ with hJ | ⟨-, hJ⟩
-        · rw [hJ, Nat.beq_refl, Bool.cond_true] at hst
+        · rw [hJ, Nat.beq_refl] at hst; dsimp only at hst
           have := read_w h0 hp hG hpo hx.1 hx.2 hk hlv hst (gd_zero S) hI'
           rwa [← vIs_eq hptr, hoff] at this
         · rw [hrd] at hJ; cases hJ
       | loadW hs hk _ hlv hptr hoff hJ _ _ _ =>
         cases hs
         rcases hJ with hJ | ⟨-, hJ⟩
-        · rw [hJ, Nat.beq_refl, Bool.cond_true] at hst
+        · rw [hJ, Nat.beq_refl] at hst; dsimp only at hst
           have := read_w h0 hp hG hpo hx.1 hx.2 hk hlv hst (gd_zero S) hI'
           rwa [← vIs_eq hptr, hoff] at this
         · rw [hrd] at hJ; cases hJ
@@ -306,8 +306,7 @@ theorem steps_retM (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q)
           rw [hmb] at hjc
           rcases List.mem_cons.mp hjc with rfl | hjc
           · have hd := def_retm (item_k hx.1 hk (by omega))
-            simp only [dRet, natSeq_eq, Bool.and_eq_true, nmod, hk, show Nat.beq 22 20 = false from rfl,
-              Bool.cond_false] at hd
+            simp only [dRet, natSeq_eq, Bool.and_eq_true, nmod, hk, show Nat.beq 22 20 = false from rfl] at hd
             obtain ⟨⟨⟨⟨hc, h1⟩, hJ⟩, hcell⟩, hlv, -⟩ := hd
             have hob := steps_obl h0 hp hG hpo hst (gd_zero S) hI'
             have hval := sigCellX_valW h0 hG.E (slotOk_ret S.σ g.m []) he (hx.2 ▸ hc) fun _ fl he' ↦ by
@@ -405,7 +404,7 @@ theorem eq_holds (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {
       b.valW (slotW ((List.range g.m).map (vw S.σ) ++ vs.map S.σ)) := by
   have hd := def_retm (item_k hIx hk (by omega))
   simp only [dRet, natSeq_eq, Bool.and_eq_true, nmod, hk, hv, show Nat.beq 22 20 = false from rfl,
-    show Nat.beq 1 1 = true from rfl, Bool.cond_false, Bool.not_true, Bool.false_or] at hd
+    show Nat.beq 1 1 = true from rfl, Bool.not_true, Bool.false_or] at hd
   obtain ⟨⟨⟨⟨hc, h1⟩, hJ⟩, hcell⟩, ⟨hlv, ⟨hX32, h4⟩, hc4⟩⟩ := hd
   have hob := steps_obl h0 hp hG hpo hst (gd_zero S) hI
   have hval := sigCellX_valW h0 hG.E (slotOk_ret S.σ g.m vs) he (hxq ▸ hc) fun _ fl he' ↦ by

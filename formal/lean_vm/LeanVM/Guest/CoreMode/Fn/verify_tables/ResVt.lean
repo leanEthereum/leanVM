@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.VerifySub.NodePops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_tables`' cursor
@@ -45,7 +46,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **`verify_tables`' cursor in its stream**: `cursor = stream·g^p` with room for `1009` words, and
 `g_zc_n = g^n`, `n < 34`. -/
 def VtQ (J : Inst) : Prop :=
-  ∀ σ bufs kids, J.t = .node "verify_tables" σ bufs kids →
+  ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables» σ bufs kids →
     ∃ p n, σ (.n (val% «verify_tables» "cursor@1")) = σ (.n (val% «verify_tables» "stream")) * gen ^ p ∧ σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ n < 34 ∧ p + 1009 ≤ 8192
 
 /-- `verify_tables`' call arguments and returns in `verify_sub`. -/
@@ -61,7 +62,7 @@ public section
 
 /-- **A node's body**: `VtH` and the returns `vtRets`. -/
 theorem vt_holds {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val}
-    {rets : List E} {fn : Fn} (hf : coreProgram.find? "verify_tables" = some fn)
+    {rets : List E} {fn : Fn} (hf : coreProgram.find? fn_idx% «verify_tables» = some fn)
     (h : Stmt.HoldsList C rd σ fn.body False (· = rets)) :
     Tables.VtH rd σ ∧ Tables.vtRets.map σ = rets := by
   obtain ⟨fn', hf', -, hb⟩ := Tables.vtFound
@@ -75,13 +76,13 @@ theorem vt_holds {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel
 theorem vt_cur13 {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) : σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 := by
   have a1938 := h.atomAt (pos% «verify_tables» "s42.u1.s0#8") (.const (.n (val% «verify_tables» "bfs0@1~8")) (word 128 0)) (by decide +kernel)
   have a1939 := h.atomAt (pos% «verify_tables» "s42.u1.s0#9") (.mul (.n (val% «verify_tables» "bfs0@1~9")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~8"))) (by decide +kernel)
-  have k1 := h.callAt (pos% «verify_tables» "s42.u1.s0#0") "opening_tail_round" [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"),
+  have k1 := h.callAt (pos% «verify_tables» "s42.u1.s0#0") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"),
     .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"),
     .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
-  have k2 := h.callAt (pos% «verify_tables» "s42.u2.s0#0") "opening_tail_round" [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"),
+  have k2 := h.callAt (pos% «verify_tables» "s42.u2.s0#0") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"),
     .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"),
     .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
-  have k3 := h.callAt (pos% «verify_tables» "s42.u3.s0#0") "opening_tail_round" [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"),
+  have k3 := h.callAt (pos% «verify_tables» "s42.u3.s0#0") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"),
     .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"),
     .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
   simp only [Atom.Holds] at a1938 a1939
@@ -115,7 +116,7 @@ theorem vt_zc_front {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) :
 
 /-- **`verify_sub` calls `verify_tables` only at `vtArgsV`.** -/
 theorem vs_vt_sites :
-    Res.sitesB (fun f args rets ↦ f != "verify_tables" || (args == vtArgsV && rets == vtRetsV))
+    Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» || (args == vtArgsV && rets == vtRetsV))
       VerifySub.vsT = true := by
   decide +kernel
 
@@ -137,20 +138,20 @@ theorem vtQ_step (hr : r.Ok) :
     · rfl
   have hJv := hval hct
   rw [hJt] at hJv
-  have hcf : c.f = "verify_tables" := by rw [← hname, hJt]; rfl
+  have hcf : c.f = fn_idx% «verify_tables» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   -- the callee's body
   obtain ⟨hpar, hbJ⟩ := Res.holds_of_valid hfs hJv VerifySub.find_vt
   obtain ⟨hJ, hrJ⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hbJ
   -- the caller is `verify_sub`
-  have hmem : ("verify_tables", name% «verify_sub») ∈ Res.termCallers := by decide
+  have hmem : (fn_idx% «verify_tables», fn_idx% «verify_sub») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
   have hnI := Da.fn_name_of_find hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
-  have hvs : fI = name% «verify_sub» := by
+  have hvs : fI = fn_idx% «verify_sub» := by
     rcases hcal with h | ⟨h, hl⟩
     · rw [← hnI, h]
     · exfalso
@@ -178,7 +179,7 @@ theorem vtQ_step (hr : r.Ok) :
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (name% «verify_sub», 4, .tab) (by decide) rfl
+  have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
   obtain ⟨hexp, hwin⟩ := hQ
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)

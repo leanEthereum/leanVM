@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.Budget.FinalP
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Budget.Final
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `main`'s claim lists, with their pops
@@ -65,15 +66,15 @@ theorem cl_pops_honest {α : Type} {f : α → List E} {L : List α} (hf : ∀ a
       show Hints.claimBig = 136 from rfl, show Hints.claimGroup = 17 from rfl, Nat.mod_mod_of_dvd _ (by norm_num : 17 ∣ 136), gen_pow_count (by omega), gen_pow_count (by omega),
       gen_pow_count (by omega)]
 
-variable {fs : String → ℕ} {cert : String → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
   {w : NodeWitness}
 
 /-- **`MainGoalsRR.clx`**: `claim_list_digest` on the leanXMSS list within its bound, by a tree of honest shape popping
 `q.px`, the list's honest pushes. -/
-theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : String → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
+theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ claimCells c.1.root c.1.parameter c.2)) :
-    CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
       (Returns (digestCells (hm fs fp seed s w).xd)) (mainPredsHP fs SB SK Bv Pvs s w q).Px
       (mainBsH fs SB SK Bv s w).Bx := by
@@ -91,11 +92,11 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : String → ℕ} {Bv : ℕ �
 
 /-- **`MainGoalsRR.cls`**: `claim_list_digest` on the leanSPHINCS list within its bound, by a tree of honest shape
 popping `q.ps`, the list's honest pushes. -/
-theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : String → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
+theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ → ℕ} {Pvs : ℕ → Tree → Prop}
     {q : MainPops} (hS : MainStatics fs SB SK)
     (hq : ∀ rd, q.ps rd = Hints.listPushes "claims"
       (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :
-    CompleteAtDTBR fs cert 23 "claim_list_digest" (hLmain fs fp seed s w)
+    CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
       (Returns (digestCells (hm fs fp seed s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
       (mainBsH fs SB SK Bv s w).Bs := by

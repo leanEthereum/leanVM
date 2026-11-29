@@ -223,7 +223,7 @@ variable {C : CallRel} {σ : Val} {next : Prop} {kret : List E → Prop}
 
 /-- **A deeper iteration's window pointer** (cell `13`, `qptrs[x]`) names path windows, over any
 prefix of the body holding its load (`n ≥ 4`). -/
-theorem oqLoop0T_wins {s : Oq} {name : String} {n : ℕ} (hn : 4 ≤ n)
+theorem oqLoop0T_wins {s : Oq} {name : FnId} {n : ℕ} (hn : 4 ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqLoop0T s name).take n) next kret)
     (hw : WinWalkP rd s.pd (σ (.n oqQp)) (σ (.n oqX)) (σ (.n oqN))) (hne : σ (.n oqX) ≠ σ (.n oqN)) :
     WinsP rd s.pd (σ (.n 13)) := by
@@ -244,7 +244,7 @@ def oqLoop1Pre (s : Oq) : List Stmt :=
     (oqQueryT s (.n 13) (.n 14) (.n oqCap) (.n oqFlags) (.n oqCoefs) (.n oqHs) 15 true 0 ⧺
     [.atom (.load (.n (oqE1 s)) (.n 11) 1), .atom (.load (.n (oqE1 s + 1)) (.n 12) 1)])
 
-theorem oqLoop1T_prefix (s : Oq) (name : String) : oqLoop1Pre s <+: oqLoop1T s name := by
+theorem oqLoop1T_prefix (s : Oq) (name : FnId) : oqLoop1Pre s <+: oqLoop1T s name := by
   unfold oqLoop1Pre oqLoop1T oqLoop1A
   dsimp only
   simp only [List.append_assoc, List.prefix_append_right_inj]
@@ -262,7 +262,7 @@ theorem oqLoop1Pre_length (s : Oq) :
 
 /-- **A level-0 iteration's first window pointer** (cell `14`, `(qptrs·x²)[g^0]`) names path
 windows, over any prefix of the body holding its load (`n ≥ 5`). -/
-theorem oqLoop1T_wins1 {s : Oq} {name : String} {n : ℕ} (hn : 5 ≤ n)
+theorem oqLoop1T_wins1 {s : Oq} {name : FnId} {n : ℕ} (hn : 5 ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqLoop1T s name).take n) next kret)
     (hw : WinWalk2P rd s.pd (σ (.n oqQp)) (σ (.n oqX)) (σ (.n oqN))) (hne : σ (.n oqX) ≠ σ (.n oqN)) :
     WinsP rd s.pd (σ (.n 14)) := by
@@ -280,7 +280,7 @@ theorem oqLoop1T_wins1 {s : Oq} {name : String} {n : ℕ} (hn : 5 ≤ n)
 
 /-- **A level-0 iteration's second window pointer** (cell `oqE1 + 1`, `(qptrs·x²)[g^1]`) names
 path windows, over any prefix of the body holding its load. -/
-theorem oqLoop1T_wins2 {s : Oq} {name : String} {n : ℕ}
+theorem oqLoop1T_wins2 {s : Oq} {name : FnId} {n : ℕ}
     (hn : (oqQueryT s (.n 13) (.n 14) (.n oqCap) (.n oqFlags) (.n oqCoefs) (.n oqHs) 15 true 0).length + 7 ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqLoop1T s name).take n) next kret)
     (hw : WinWalk2P rd s.pd (σ (.n oqQp)) (σ (.n oqX)) (σ (.n oqN))) (hne : σ (.n oqX) ≠ σ (.n oqN)) :
@@ -303,7 +303,7 @@ theorem oqGuard_next {A : List Stmt} {g : ℕ} (hb : BlockOkC C rd σ A)
   rw [c4, c3, word_gen]
 
 /-- **A deeper iteration's tail call** passes `x·g` (cell `oqG0 + 4`): the walk goes on. -/
-theorem oqLoop0T_tail {s : Oq} {name : String} {n : ℕ} (hn : (oqLoop0A s).length ≤ n)
+theorem oqLoop0T_tail {s : Oq} {name : FnId} {n : ℕ} (hn : (oqLoop0A s).length ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqLoop0T s name).take n) next kret)
     (hw : WinWalkP rd s.pd (σ (.n oqQp)) (σ (.n oqX)) (σ (.n oqN))) (hne : σ (.n oqX) ≠ σ (.n oqN)) :
     WinWalkP rd s.pd (σ (.n oqQp)) (σ (.n (oqG0 s + 4))) (σ (.n oqN)) := by
@@ -312,7 +312,7 @@ theorem oqLoop0T_tail {s : Oq} {name : String} {n : ℕ} (hn : (oqLoop0A s).leng
   exact winWalkP_succ hw hne
 
 /-- **A level-0 iteration's tail call** passes `x·g` (cell `oqG1 + 4`): the walk goes on. -/
-theorem oqLoop1T_tail {s : Oq} {name : String} {n : ℕ} (hn : (oqLoop1A s).length ≤ n)
+theorem oqLoop1T_tail {s : Oq} {name : FnId} {n : ℕ} (hn : (oqLoop1A s).length ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqLoop1T s name).take n) next kret)
     (hw : WinWalk2P rd s.pd (σ (.n oqQp)) (σ (.n oqX)) (σ (.n oqN))) (hne : σ (.n oqX) ≠ σ (.n oqN)) :
     WinWalk2P rd s.pd (σ (.n oqQp)) (σ (.n (oqG1 s + 4))) (σ (.n oqN)) := by
@@ -321,7 +321,7 @@ theorem oqLoop1T_tail {s : Oq} {name : String} {n : ℕ} (hn : (oqLoop1A s).leng
   exact winWalk2P_succ hw hne
 
 /-- The function's start holds, over any prefix of its body past it. -/
-theorem oqMainT_start {s : Oq} {loop : String} {n : ℕ} (hn : (oqMainA s).length ≤ n)
+theorem oqMainT_start {s : Oq} {loop : FnId} {n : ℕ} (hn : (oqMainA s).length ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqMainT s loop).take n) next kret) : OqStartOk C rd σ s := by
   unfold oqMainT at h
   dsimp only at h
@@ -332,7 +332,7 @@ theorem oqMainT_start {s : Oq} {loop : String} {n : ℕ} (hn : (oqMainA s).lengt
 /-- **A level-0 specialization's loop call** passes the window
 pointers past the odd query `qptrs·odd_g` (cell `oqMK - 1`): the walk from `1` of `OqStartP` for
 the `odd` that `odd_g` is (`x = 1` is the call's constant). -/
-theorem oqMainT_loop1 {s : Oq} {loop : String} {n : ℕ} (hb : s.base = 1) (hn : (oqMainA s).length ≤ n)
+theorem oqMainT_loop1 {s : Oq} {loop : FnId} {n : ℕ} (hb : s.base = 1) (hn : (oqMainA s).length ≤ n)
     (h : Stmt.HoldsList C rd σ ((oqMainT s loop).take n) next kret) {odd : ℕ}
     (hu : σ (.n oqMOdd) = gen ^ odd)
     (hw : OqStartP rd s.pd odd (σ (.n oqMQp)) (σ (.n oqMN)) (σ (.n oqMOdd))) :

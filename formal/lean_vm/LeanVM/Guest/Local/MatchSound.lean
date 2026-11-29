@@ -142,7 +142,7 @@ theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
     · rw [Layout.beq_t hJ, Bool.cond_true, Nat.beq_eq] at h; exact h
     · rw [Layout.beq_f hJ, Bool.cond_false, Nat.beq_eq] at h; exact h
   | arm :: rest, a, e, p, o, i, h => by
-    simp only [LCert.armsOk, seqN_eq, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
+    simp only [LCert.armsOk, seqN_eq, sizeLR_eq, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hnb, hpar⟩, hbr⟩, hsa⟩, hse⟩, hcs⟩, hslot⟩, hex⟩, hemp⟩, hmr⟩, hrest⟩ := h
     have ih := armsOk_spec rest _ _ _ _ _ hrest
     refine ⟨fun k hk ↦ ?_, ih.2.1, ih.2.2⟩
@@ -175,7 +175,7 @@ theorem armsOk_spec {st : LCert.St} {q base J : ℕ} {last : Bool} {nx : ℕ} :
 its check in a state of the block, at cut `i`, the bounds it keeps after earlier calls; and the
 block's run ahead from where it resumes. -/
 @[expose] def DispatchObl (D : LCert) (P : Spots) (G : Glob) (C : Cert) (i : ℕ) (c : Ctx) (q : ℕ) (v : V)
-    (fs : List String) (args rets : List V) (rest : List Stmt) : Prop :=
+    (fs : List FnId) (args rets : List V) (rest : List Stmt) : Prop :=
   ∃ st lo, D.Good st ∧ st.c = c ∧ st.b = sBlk (D.recAt q) ∧ st.ci = i ∧
     D.ctlOk G C st q (D.recAt q) (.dispatch v fs args rets) = some lo ∧ D.PbFrom G C P.body q st.pb ∧
     Ahead D P i (sBlk (D.recAt q)) (q + 1) rest lo
@@ -183,7 +183,7 @@ block's run ahead from where it resumes. -/
 /-- **A dispatch's callees** (`dispatchOk` from arm `e0`): each arm's slot holds the entry of the
 callee the side list names, the call meeting its contract when the selector picks the arm. -/
 theorem dispatchOk_spec {st : LCert.St} {p : ℕ} {B : Book} {ψ : Trie Sym} {base i q : ℕ} {v : V} {args : List V}
-    {nrets : ℕ} : ∀ (fs : List String) (e0 : ℕ), D.dispatchOk G C st p B ψ base i q v args nrets e0 fs = true →
+    {nrets : ℕ} : ∀ (fs : List FnId) (e0 : ℕ), D.dispatchOk G C st p B ψ base i q v args nrets e0 fs = true →
     ∀ k (hk : k < fs.length), ∃ pc, G.jt.get (base + (e0 + k)) = some pc ∧
       D.calleeOk G C st p B ψ (fun _ _ ↦ false) (some (D.cellAt v, e0 + k)) (D.sideAt (i + (e0 + k))) pc fs[k] q args
         nrets = true ∧ ((G.restrict C.callees).sig (D.sideAt (i + (e0 + k)))).post.isEmpty = true
@@ -218,9 +218,9 @@ callee its selector picks (bounded by the arms' number), back at `x + 1`, past t
 returned words to where it resumes, and on; the callee's postcondition is the call relation of the
 arm's name. -/
 theorem dispatch_ok (B : Base D code L fp entry C.facts) (hκ : κ ≤ 32) {i : ℕ} {Prog : Program}
-    {cert : String → Cert} {A : String → K → List E → List E → Prop} (CE : SegEnv G L fp C i Kb Prog cert A)
+    {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} (CE : SegEnv G L fp C i Kb Prog cert A)
     (hinj : CtxInj D) (hcells : ∀ v : V, D.cellAt v = C.locs.getD v.idx 0) {kret : List E → Prop}
-    {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List String} {args rets : List V}
+    {e q : ℕ} {c : Ctx} {rest : List Stmt} {v : V} {fs : List FnId} {args rets : List V}
     (hat : AtL (bodyCtx P.body) 0 P.body q (.dispatch v fs args rets) c)
     (hk7 : sKind (D.recAt q) ≠ 7)
     (hob : DispatchObl D P G C i c q v fs args rets rest) :

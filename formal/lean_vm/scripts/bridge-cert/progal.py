@@ -28,7 +28,7 @@ CTX1 = re.compile(r'def Fn\.«([^»]+)»\.alignCtx : Bridge\.AlignCtx := Bridge\
 
 
 def contexts():
-    """Each function's hint-only cells, callees by name and the module of its context."""
+    """Each function's hint-only cells, callees by index and the module of its context."""
     out = {}
     for p in sorted(glob.glob(os.path.join(BR, 'Align', '*.lean'))):
         mod = f'LeanVM.Guest.Bridge.Align.«{os.path.basename(p)[:-5]}»'
@@ -42,8 +42,8 @@ def contexts():
 
 
 def align_ok(ctx_mod):
-    """The module proving the check of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
-    pairings, by the bridge's pack (a function with a context of its own apart)."""
+    """The module proving the alignment of the functions whose context `ctx_mod` holds: `core-mode/pair.py`'s, from their
+    pairings, by the bridge's group of packs (a function with a context of its own apart)."""
     return 'LeanVM.Guest.CoreMode.AlignOk.«' + ctx_mod.split('.Align.«')[-1].split('.AlignCtx.«')[-1].split('»')[0] + '»'
 
 
@@ -108,14 +108,15 @@ def plumbs():
 
 
 def run(check):
-    ctxs, lk, nm = contexts(), links(), names()
+    ctxs, lk = contexts(), links()
+    names()  # each function's pack (`PACK`)
     n = max(lk) + 1
-    idx = {nm[k]: j for j, (k, _, _) in lk.items()}
     extras, callees = ['[]'] * n, [[] for _ in range(n)]
     for j, (k, _, _) in lk.items():
         cells, ents, _ = ctxs[k]
         extras[j] = cells
-        callees[j] = [idx[c] for c in re.findall(r'\("([^"]*)", (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
+        # a callee's compiled index is its `FnId`
+        callees[j] = [int(c) for c in re.findall(r'\((\d+), (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
     files = {}
     files[os.path.join(BR, 'ProgAlData.lean')] = (
         HEAD(mod='LeanVM.Guest.Bridge.ProgAlData',
@@ -133,8 +134,8 @@ open LeanVM.Guest.Exec (Trie)
 def alignExtras : Trie (List (Nat × Nat)) :=
   ''' + trie({j: extras[j] for j in range(n) if extras[j] != '[]'}) + '''
 
-/-- Each compiled function's callees its alignment check names, by index, in the order of their names (no code: a
-dispatch's lists are long). -/
+/-- Each compiled function's callees its alignment check names, by index, in order (no code: a dispatch's lists are
+long). -/
 noncomputable def alignCallees : Trie (List Nat) :=
   ''' + trie({j: '[' + ', '.join(map(str, callees[j])) + ']' for j in range(n) if callees[j]}) + '''
 
@@ -208,7 +209,7 @@ end LeanVM.Guest.Bridge
                          f'theorem tab{j} : (Bridge.extraOf {j}, Bridge.entsOf {j}, Bridge.adviceOf {j}) = '
                          f'({cells}, {ents}, Data.adviceFn{j}) :=\n  Bridge.tab_of tabK{j}{ens}\n')
             body.append(f'theorem ok{j} : Bridge.FnAlOk {j} := Bridge.fnAlOk_of Checked.code{j} Checked.core{j} '
-                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».alignOk\n')
+                        f'Checked.cert{j} {pe} tab{j} rfl Fn.«{k}».aligned\n')
         files[os.path.join(OUT, f'{tmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.ProgAl.{tmod}',
                         what=f"The alignment tables' entries of the functions of `Checked.{mod}`.")
@@ -218,7 +219,7 @@ end LeanVM.Guest.Bridge
                       for m in sorted({mod} | {lk[c][1] for j in js for c in callees[j]}))
             # not the guest's private data (`import all`): the checks read only what it exposes, and the elaborator
             # unfolds less without it
-            + ''.join(f'public import LeanVM.Guest.CoreMode.GlueE.«{q}»\n' for q in glue)
+            + ''.join(f'public import {m}\n' for m in sorted({genfiles.pack_module('CoreMode.GlueE', q) for q in glue}))
             + '''meta import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.ProgAl
@@ -273,7 +274,7 @@ end
 end LeanVM.Guest.Bridge.ProgAl
 ''')
     existing = set(glob.glob(os.path.join(OUT, '*.lean')))
-    stale = genfiles.sync(data.sequential(data.quiet(files)), existing, check)
+    stale = genfiles.sync(data.sequential(files), existing, check)
     print(f'bridge-cert: the alignment of {len(lk)} functions over {len(groups)} link modules')
     genfiles.fail_if_stale(stale, check, data.LEAN_VM)
 

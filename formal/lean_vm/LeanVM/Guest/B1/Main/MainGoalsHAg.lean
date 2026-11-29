@@ -29,7 +29,7 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : String → ℕ) (fp : ℕ) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable (fs : FnId → ℕ) (fp : ℕ) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
 
 /-- The children's claims as `aggregate_claims` batches them. -/
 abbrev hKids (seed : Digest) (w : NodeWitness) : List ChildClaims :=

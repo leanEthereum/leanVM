@@ -12,6 +12,7 @@ public import LeanVM.Guest.EndExecXTrace
 public import LeanVM.Guest.EndExecParts
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # The tracks' invariant
@@ -63,7 +64,7 @@ def XOf (Y : Ref → St → Prop) (r : Ref) (s : St) : Prop :=
 /-! ## What is left open -/
 
 /-- **What each frame's jumps read**, on every node's reference run. -/
-def JumpCellsAt (A : String → FnAl) : Prop :=
+def JumpCellsAt (A : FnId → FnAl) : Prop :=
   ∀ r : Ref, r.Ok → ∀ pc fp done e st, RefTrack A r pc fp (done, e :: st) → JumpCells r.img A e pc
 
 /-- **A `DEREF`'s pointer times `g^o` is a power below `maxCells`** on the reference, at each state
@@ -172,8 +173,8 @@ theorem step_ref {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Memo
 
 /-- **A taken `JUMP`'s frame is a power**, at each state of the tracks: the next frame of the tree
 track, an honest instance's. -/
-theorem ptrPow_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) {r : Ref} (hr : r.Ok) {C : Ctx}
+theorem ptrPow_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) {r : Ref} (hr : r.Ok) {C : Ctx}
     (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op} (hon : OnRun (XOf Y) r s)
     (hop : C.ops[s.pc]? = some op) : PtrPow (refMem r.img) s op := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -201,8 +202,8 @@ theorem ptrPow_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl gu
   | _ => trivial
 
 /-- **`RefOk` at each state of the tracks.** -/
-theorem refOk_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hD : DerefPow Y) {r : Ref} (hr : r.Ok) {C : Ctx}
+theorem refOk_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hD : DerefPow Y) {r : Ref} (hr : r.Ok) {C : Ctx}
     (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op} (hon : OnRun (XOf Y) r s)
     (hop : C.ops[s.pc]? = some op) : RefOk (refMem r.img) s op := by
   cases op with
@@ -215,8 +216,8 @@ theorem refOk_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl gue
 
 /-- **Each step keeps the tracks' invariant**: the executor's instruction goes to the reference
 step's registers and touches only cells it reads. -/
-theorem keep_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hD : DerefPow Y) (hU : HintsUsed Y)
+theorem keep_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hD : DerefPow Y) (hU : HintsUsed Y)
     (hY : KeepY Y) {r : Ref} (hr : r.Ok) {C : Ctx} (hC : Ctx.of guestProgram r.adv = .ok C) {s : St} {op : Op}
     {s1 s' : St} (hon : OnRun (XOf Y) r s) (hop : C.ops[s.pc]? = some op)
     (e1 : ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1) (hm : Moves (refMem r.img) s s1)
@@ -268,8 +269,8 @@ theorem init_X {Y : Ref → St → Prop} (hY : InitY Y) {r : Ref} (hr : r.Ok) {C
 
 /-- **The tree track at a state of the tracks**, past the prologue: a state of the track at the
 state's own pc and frame. -/
-theorem trackAt_X {Y : Ref → St → Prop} {A : String → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A "main" = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) {r : Ref} (hr : r.Ok) {s : St}
+theorem trackAt_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) {r : Ref} (hr : r.Ok) {s : St}
     (hon : OnRun (XOf Y) r s) (hge : proLen ≤ s.steps) (hpc : s.pc < 2 ^ guestProgram.logSize) :
     ∃ done e st, RefTrack A r s.pc s.fp (done, e :: st) := by
   rcases hon.1.1 with ⟨hlt, -, -⟩ | ⟨-, hrun⟩

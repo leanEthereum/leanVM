@@ -63,7 +63,7 @@ def pi (k : KidH) (s0 s1 : E) : E × E :=
 
 end KidH
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **What child `c` needs**: its counts' bounds, the caller's words (the
 running counts at `g^W`, the DA digest at `g^(D + 2c)`, the statement's digest at `g^(Pi + 2c)`,
@@ -84,11 +84,11 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (lxt cover lxs lst spc lss s0 
     ReadsAt rd (gen ^ (Cr + 24 * c)) k.defer
   reg : RegionL Lin (W + c) ∧ RegionL Lin (W + c + 1) ∧ RegionL Lin (D + 2 * c) ∧
     RegionL Lin (D + 2 * c + 1) ∧ RegionL Lin (Pi + 2 * c) ∧ RegionL Lin (Pi + 2 * c + 1)
-  hX : CompleteAtD fs cert 23 "child_claim_list_digest" Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
+  hX : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» Lin [lxt, cover, k.base, lxs, gen ^ k.ex]
     (Returns [k.cx.1, k.cx.2])
-  hS : CompleteAtD fs cert 23 "child_claim_list_digest" Lin
+  hS : CompleteAtD fs cert 23 fn_idx% «child_claim_list_digest» Lin
     [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2])
-  hV : CompleteAtD fs cert 20 "verify_sub" Lin
+  hV : CompleteAtD fs cert 20 fn_idx% «verify_sub» Lin
     [(k.pi s0 s1).1, (k.pi s0 s1).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns [])
 
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
@@ -107,11 +107,11 @@ theorem l5Pre_straight : (l5Pre ++ [l5Tail]).all Main.Stmt.straight = true := by
 theorem l5Body_split : l5Body = (l5Pre ++ [l5Tail]) ⧺ [.ret []] := by
   simp [l5Body]
 
-theorem find_l5 : coreProgram.find? name% «main_loop4» = some (coreProgram.getD idx% «main_loop4»
+theorem find_l5 : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4»
     default) :=
-  find_of_idx l5_idx
+  l5_idx
 
-theorem l5_loop : coreProgram.loop name% «main_loop4» = true := by
+theorem l5_loop : coreProgram.loop fn_idx% «main_loop4» = true := by
   rw [Program.loop_of_find? find_l5, Fn.loop, l5_body, fn_name_of_find find_l5]
   simp [l5Tail]
 

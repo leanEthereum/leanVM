@@ -86,7 +86,7 @@ theorem monoWalk_vals {rd : Reader} (hm : MemOk rd) {σ : Core.Val} {atoms : Lis
     · omega
     · exact h'
   have hwin : ∀ i, ∀ a ∈ monoWin atoms p0 i, a ∈ atoms :=
-    fun i a ha ↦ List.mem_of_mem_drop (List.mem_of_mem_take ha)
+    fun i a ha ↦ List.mem_of_mem_drop (List.mem_of_mem_take (monoWin_eq atoms p0 i ▸ ha))
   have hex : ∀ i, i < n → ∃ e, e < 2 ^ 32 ∧ σ (.n (g0 + 10 * i)) = gen ^ e ∧
       ∃ a ∈ atoms, .n (g0 + 10 * i) ∈ atomUses a := fun i hi ↦ by
     have hc := hok i hi
@@ -145,7 +145,7 @@ theorem atoms_on_path' {σ : Core.Val} : ∀ (bs : List Atom) {ps : List Stmt} {
 
 section
 
-variable {A : String → Bridge.FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
+variable {A : FnId → Bridge.FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 /-- The parts of `mlOk` the reads use. -/
 theorem mlOk_parts {k : ℕ} (hk0 : k ≠ 0) {F : Fn} (h : mlOk k F = true) :

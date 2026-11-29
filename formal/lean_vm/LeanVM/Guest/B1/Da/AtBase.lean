@@ -34,17 +34,17 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-! ## A leaf of atoms -/
 
 /-- The words of the runs of the atoms `as` of `f` in its frame at `fp`. -/
-def RunIn (cert : String → V → ℕ) (fp : ℕ) (f : String) (as : List Atom) (i : ℕ) : Prop :=
+def RunIn (cert : FnId → V → ℕ) (fp : ℕ) (f : FnId) (as : List Atom) (i : ℕ) : Prop :=
   ∃ q ∈ as.filterMap atomRun?, fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2
 
 /-- **A leaf of atoms, placed**: its frame only, its `frameAddr`s at their runs, its loads in its
 region or its runs, its claim within its runs. -/
-theorem relAtIn_atoms {f : String} {fn : Fn} {as : List Atom} {vs : List V}
+theorem relAtIn_atoms {f : FnId} {fn : Fn} {as : List Atom} {vs : List V}
     (hf : coreProgram.find? f = some fn) (hb : fn.body = as.map Stmt.atom ⧺ [.ret vs])
     (hl : coreProgram.loop f = false) (hna : as.all (fun a => !atomAllocB a) = true)
     {rd : Reader} {σ : Val} {args rets : List E} {fp : ℕ} {R D : ℕ → Prop}
@@ -185,7 +185,7 @@ theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = ad
 
 /-! ## Shared by the completeness proofs -/
 
-theorem fn_name_of_find {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.name = f := by
+theorem fn_name_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.id = f := by
   have := List.find?_some h
   simpa using this
 
@@ -202,7 +202,7 @@ theorem good_load {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p 
   · exact h
 
 
-theorem params_of_shape {fn : Fn} {f : String} {n : ℕ} (hs : loopShapeF fn f = true)
+theorem params_of_shape {fn : Fn} {f : FnId} {n : ℕ} (hs : loopShapeF fn f = true)
     (hl : fn.params.length = n) : fn.params = (List.range n).map V.n := by
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hs
   rw [hs.1.2, hl]

@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.Place.ArmCalls
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.TableMem
 public import LeanVM.Guest.B1.Whir.OqKey
 public import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.StmtsAppend
@@ -43,7 +42,7 @@ def bodyOkS : Stmt → Bool
   | .match_ x arms => decide (x = .n osRate) && arms.length == 4 && arms.all fun a ↦ a.all Stmt.quietS
   | _ => true
 
-theorem bodyOkS_dispatch {x : V} {fs : List String} {a r : List V}
+theorem bodyOkS_dispatch {x : V} {fs : List FnId} {a r : List V}
     (h : bodyOkS (.dispatch x fs a r) = true) : x = .n osRate ∧ fs.length = 4 := by
   simpa [bodyOkS] using h
 
@@ -52,7 +51,7 @@ theorem bodyOkS_match {x : V} {arms : List (List Stmt)} (h : bodyOkS (.match_ x 
   simp only [bodyOkS, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
 
-theorem bodyOkS_call {s : Stmt} (h : bodyOkS s = true) {x : Option V × String × List V × List V}
+theorem bodyOkS_call {s : Stmt} (h : bodyOkS s = true) {x : Option V × FnId × List V × List V}
     (hx : Main.Stmt.callS s = some x) : (osKindOf x.2.1).isSome = true := by
   cases s with
   | call f a r =>
@@ -65,36 +64,37 @@ theorem bodyOkS_call {s : Stmt} (h : bodyOkS s = true) {x : Option V × String �
     exact h
   | _ => simp [Main.Stmt.callS] at hx
 
-/-- A call into a specialization of `level_residual` (the finish's, named by `lrTable`). -/
+/-- A call into a specialization of `level_residual` or `level_residual_slow` (the finish's, named by `lrTable`
+and `lrsTable`). -/
 def isLrCall : Stmt → Bool
-  | .call f _ _ => lrTable.any (·.1 == f)
+  | .call f _ _ => lrTable.any (·.1 == f) || lrsTable.any (·.1 == f)
   | _ => false
 
 /-- The body before the finish: the head, the levels, the closing rounds. -/
 def osBodyPre (c : OsCfg) : List Stmt :=
   (osHead c).1 ⧺ (osLevels c 0 c.levels (osHead c).2).1 ⧺ osTlA c
 
-/-- **The body's decided facts**: every statement placed (a call into `level_residual` aside, which
-only the finish makes), the body before the finish placed, `fold_final_msg` named, no frame
+/-- **The body's decided facts**: every statement placed (a call into `level_residual` or `level_residual_slow`
+aside, which only the finish makes), the body before the finish placed, `fold_final_msg` named, no frame
 address, the final level a level. -/
 def BodyOk (c : OsCfg) : Prop :=
   (osBodyA c).all (fun s ↦ bodyOkS s || isLrCall s) = true ∧ (osBodyPre c).all bodyOkS = true ∧
-    (osKindOf ("fold_final_msg__L" ++ natStr c.yrLog)).isSome = true ∧
+    (osKindOf (foldFinalMsgName c.yrLog)).isSome = true ∧
     (osBodyA c).filterMap Main.Stmt.addrS = [] ∧ c.yrLevel < c.levels.length
 
 instance (c : OsCfg) : Decidable (BodyOk c) := by unfold BodyOk; infer_instance
 
 /-- Level `l`'s `level_positions` loop, from `lpTable`'s entry of its depths (`LvFacts` checks the
 entry's name). -/
-def lpLoopA (c : OsCfg) (l : ℕ) : String :=
+def lpLoopA (c : OsCfg) (l : ℕ) : FnId :=
   let lv := osLvA c l
-  ((lpTable.find? fun e ↦ e.2.2.1 == lv.depth && e.2.2.2 == lv.capDepth).map (·.2.1)).getD ""
+  ((lpTable.find? fun e ↦ e.2.2.1 == lv.depth && e.2.2.2 == lv.capDepth).map (·.2.1)).getD 0
 
 /-- Level `l`'s `level_residual` loops, from `lrTable`'s entry of its columns and high part. -/
-def lrLoopsA (c : OsCfg) (l : ℕ) : String × String :=
+def lrLoopsA (c : OsCfg) (l : ℕ) : FnId × FnId :=
   let lv := osLvA c l
   ((lrTable.find? fun e ↦ e.2.1 == lv.logCols && e.2.2.1 == lv.folds && e.2.2.2.1 == lv.highBits).map
-    (·.2.2.2.2)).getD ("", "")
+    (·.2.2.2.2)).getD (0, 0)
 
 /-- **Level `l`'s decided facts.** -/
 def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
@@ -145,7 +145,6 @@ theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
   rw [lp_mem, lq_mem, lr_mem]
   exact Iff.rfl
 
-open scoped LeanVM.Guest.B1.Whir.TableMem in
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in
 instance (S : OqShape) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by

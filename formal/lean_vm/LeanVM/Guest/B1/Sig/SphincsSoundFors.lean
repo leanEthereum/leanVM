@@ -334,7 +334,8 @@ theorem sForsTree_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 a1 : V} {bit val 
     (h : AtomsHold rd σ (sForsTree pad pp a0 a1 bit val c b).1) :
     σ (sForsTree pad pp a0 a1 bit val c b).2.2 =
       fRootE (σ pp) (σ a0) (σ a1) c s (σ (.n b)) (sForsSib σ bit c 10 0 (b + forsLeafWidth c)) := by
-  simp only [sForsTree] at h ⊢
+  rw [sForsTree_fst] at h
+  rw [sForsTree_root]
   have hy := sForsAt_leaf_next a1 val c b
   have hadr := sForsAt_sound (a1 := a1) (x := b + 1) hc (by norm_num) hs hval h.left.left.right
   have hk := k64_sound hp h.left.right
@@ -372,6 +373,7 @@ theorem sForsTree_shape (pad : Nat) (pp a0 a1 : V) (bit val : Nat → V) (c b : 
   unfold forsLeafWidth at hw
   have e1 : (sForsAt a1 val c 0 (b + 1)).2.1 + 2 + (forsTreeW c - 9) = b + forsTreeW c := by omega
   rw [e1] at h1 h2
+  rw [sForsTree_next, sForsTree_root]
   exact ⟨h1, h2⟩
 
 theorem forsTreeBase_succ (b0 c : Nat) :
@@ -483,7 +485,7 @@ theorem sForsBlock_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 key : V} {bit va
   have hr1 : σ (.n (b0 + 3802 + 1)) = σ key + σ (.n (b0 + 3802)) :=
     h.atom (a := .add (.n (b0 + 3802 + 1)) _ _) (by simp [addS])
   have hK := kMsg_cells_sound (len := 432) hp (by simp) (fun _ => by simp) h.right
-  rw [hK]
+  rw [Prod.snd_snd_mk, hK]
   congr 2
   simp only [List.map_cons, List.map_map, Function.comp_def,
     Nat.zero_add, hr1, hr0, List.cons_append, List.nil_append, List.cons.injEq, true_and]

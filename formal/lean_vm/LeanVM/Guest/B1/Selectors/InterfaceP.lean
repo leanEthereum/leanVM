@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Common.Spec
 
 /-!
 # The selectors: the interface
@@ -62,15 +64,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Names of specializations -/
 
-/-- The decimal numerals `0, …, 40`, as literals (so the kernel reads a specialization's name
-without `Nat.repr`). -/
-def tbDecimals : List String :=
-  ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
-    "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32",
-    "33", "34", "35", "36", "37", "38", "39", "40"]
-
-/-- The compiler's name of the specialization of `base` at the constant `j ≤ 40`. -/
-def lName (base : String) (j : ℕ) : String := base ++ "__L" ++ tbDecimals.getD j (toString j)
+/-- The specialization of the family `S` (`Common/Spec.lean`) at the constant `j`. -/
+def lName (S : SpecTab) (j : ℕ) : FnId := specId S [j]
 
 /-! ## Mirrors -/
 
@@ -102,12 +97,12 @@ def IndexMleOut (n : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`index_mle`** computes `indexMle`: soundness. -/
 def index_mle_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ rd args rets,
-    P.Rel rd (lName "index_mle" n) args rets → IndexMleOut n rd args rets
+    P.Rel rd (lName indexMleS n) args rets → IndexMleOut n rd args rets
 
 /-- The converse, for completeness: every outcome is a relation's. -/
 def index_mle_complete_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ rd args rets,
-    IndexMleOut n rd args rets → P.Rel rd (lName "index_mle" n) args rets
+    IndexMleOut n rd args rets → P.Rel rd (lName indexMleS n) args rets
 
 /-! ## The nibble tables -/
 
@@ -124,7 +119,7 @@ def SelPartialOut (w : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`sel_partial_nibble`** writes its nibble's tables: soundness. -/
 def sel_partial_nibble_SpecP (P : Program) : Prop :=
   ∀ n < 4, ∀ rd args rets,
-    P.Rel rd (lName "sel_partial_nibble" n) args rets → SelPartialOut n rd args rets
+    P.Rel rd (lName selPartialNibbleS n) args rets → SelPartialOut n rd args rets
 
 /-- The zeros the tables of a nibble of `w` coordinates are padded with: its eq levels to `8w` cells
 at `eq_out`, its `g`-power table to `4w` at `g_out` (so the tables of `n` coordinates fill `8n` and
@@ -142,7 +137,7 @@ def SelPartialPads (w : ℕ) (rd : Reader) : List E → Prop
 def sel_partial_nibble_complete_SpecP (P : Program) : Prop :=
   ∀ n < 4, ∀ rd args rets,
     SelPartialOut n rd args rets → SelPartialPads n rd args →
-      P.Rel rd (lName "sel_partial_nibble" n) args rets
+      P.Rel rd (lName selPartialNibbleS n) args rets
 
 /-- The nibble tables of a run of `n` coordinates `zs` (complements `zs1`, shares `gs`): nibble
 `j`'s eq levels at `eq_tab·g^(32j)` and its `g`-power table at `g_tab·g^(16j)`
@@ -163,7 +158,7 @@ def SharedSelOut (rd : Reader) : List E → List E → Prop
 
 /-- **`shared_selector_tables`** is sound. -/
 def shared_selector_tables_SpecP (P : Program) : Prop :=
-  ∀ rd args rets, P.Rel rd "shared_selector_tables" args rets → SharedSelOut rd args rets
+  ∀ rd args rets, P.Rel rd fn_idx% «shared_selector_tables» args rets → SharedSelOut rd args rets
 
 /-- The padding of the nibble tables of a run of `n` coordinates `zs` (`NibPads`, nibble `j` at
 `eq_tab·g^(32j)` and `g_tab·g^(16j)`). -/
@@ -178,7 +173,7 @@ def shared_selector_tables_complete_SpecP (P : Program) : Prop :=
     zs.length = n → zs1.length = n → gs.length = n →
     ReadsAt rd z zs → ReadsAt rd z1 zs1 → ReadsAt rd gsq gs →
     RunTables rd eqt gt n zs zs1 gs → RunPads rd eqt gt n zs →
-    P.Rel rd "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n] []
+    P.Rel rd fn_idx% «shared_selector_tables» [eqt, gt, z, z1, gsq, gen ^ n] []
 
 /-! ## The bus blocks' selectors -/
 
@@ -208,7 +203,7 @@ def BlockSelTabOut (n : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`block_selector_tab`** (its digits' range checks `assert_digit`) is sound, on a memory of at most `2^32` words (the range checks). -/
 def block_selector_tab_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) args rets,
-    P.Rel Lm.read (lName "block_selector_tab" n) args rets →
+    P.Rel Lm.read (lName blockSelectorTabS n) args rets →
       BlockSelTabOut n Lm.read args rets
 
 /-- The converse, for completeness: the `g`-power digits of `n` bits at `digits`, every digit's
@@ -219,7 +214,7 @@ def block_selector_tab_complete_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ (rd : Reader) (sb eqt gt : E) (bs : List Bool) (zs zs1 gs : List E),
     bs.length = n → zs.length = n → zs1.length = n → gs.length = n →
     ReadsAt rd sb (nibDigits bs) → (∀ i < 16, (rd (addressOfIndex i)).isSome) → RunTables rd eqt gt n zs zs1 gs →
-    P.Rel rd (lName "block_selector_tab" n) [sb, eqt, gt]
+    P.Rel rd (lName blockSelectorTabS n) [sb, eqt, gt]
       [bitsEq bs zs zs1, bitsPow bs gs]
 
 /-- `block_selector__L{n}(sel_bits, zeta1_hi, idxc_hi)`: `n` bits pinned at `sel_bits`, the
@@ -236,12 +231,12 @@ def BlockSelOut (n : ℕ) (rd : Reader) : List E → List E → Prop
 /-- **`block_selector`** computes its selector: soundness. -/
 def block_selector_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ rd args rets,
-    P.Rel rd (lName "block_selector" n) args rets → BlockSelOut n rd args rets
+    P.Rel rd (lName blockSelectorS n) args rets → BlockSelOut n rd args rets
 
 /-- The converse, for completeness: every outcome is a relation's. -/
 def block_selector_complete_SpecP (P : Program) : Prop :=
   ∀ n < 34, ∀ rd args rets,
-    BlockSelOut n rd args rets → P.Rel rd (lName "block_selector" n) args rets
+    BlockSelOut n rd args rets → P.Rel rd (lName blockSelectorS n) args rets
 
 /-! ## The committed columns' selectors -/
 
@@ -279,7 +274,7 @@ def SelTablesOut (rd : Reader) : List E → List E → Prop
 
 /-- **`selector_tables`** is sound. -/
 def selector_tables_SpecP (P : Program) : Prop :=
-  ∀ rd args rets, P.Rel rd "selector_tables" args rets → SelTablesOut rd args rets
+  ∀ rd args rets, P.Rel rd fn_idx% «selector_tables» args rets → SelTablesOut rd args rets
 
 /-- `column_selector__L{κ}(offset, sel_eq, sel_g)`: with the nibble shares at `sel_g`,
 `offset = g^o` with `o < 2^32` a multiple of `16^(κ / 4)`, and, `o` a multiple of `2^κ` (the
@@ -297,7 +292,7 @@ def ColSelOut (κ : ℕ) (rd : Reader) : List E → List E → Prop
 `2^32` words (its digits' range checks). -/
 def column_selector_SpecP (P : Program) : Prop :=
   ∀ κ < 31, ∀ μ ≤ 32, ∀ (Lm : MemoryImage μ) args rets,
-    P.Rel Lm.read (lName "column_selector" κ) args rets → ColSelOut κ Lm.read args rets
+    P.Rel Lm.read (lName columnSelectorS κ) args rets → ColSelOut κ Lm.read args rets
 
 end
 end LeanVM.Guest.B1.Tables

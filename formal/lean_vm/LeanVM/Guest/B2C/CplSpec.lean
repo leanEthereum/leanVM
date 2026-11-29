@@ -32,8 +32,8 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 /-! ## What the check reads of the memory -/
 
-/-- The self frame pointer cells of a function, by name. -/
-noncomputable def selfCells (f : String) : List ℕ :=
+/-- The self frame pointer cells of a function, by index. -/
+noncomputable def selfCells (f : FnId) : List ℕ :=
   match idxOf f with
   | some j => (certOf j).facts.env.map (·.1)
   | none => []

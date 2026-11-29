@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkChain
 public import LeanVM.Guest.B1.KeccakGkr.VkFirst
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # `verify_keccak`, assembled
@@ -30,7 +31,7 @@ open LeanVM.Protocol.KeccakGkr Finset
 
 @[expose] public section
 
-theorem find_vk : coreProgram.find? "verify_keccak" = some fn% «verify_keccak» :=
+theorem find_vk : coreProgram.find? fn_idx% «verify_keccak» = some fn% «verify_keccak» :=
   coreProgram_find?_at (j := idx% «verify_keccak») rfl
 
 theorem readsAt_single {rd : Reader} {p a : E} (h : LoadHolds rd p 0 a) : ReadsAt rd p [a] := by

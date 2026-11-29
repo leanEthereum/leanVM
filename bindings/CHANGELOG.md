@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.19.2](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.1...bindings-v0.19.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **bindings:** calls on one Go key or aggregate run in parallel ([#908](https://github.com/leanEthereum/leanVM/issues/908)) ([307a254](https://github.com/leanEthereum/leanVM/commit/307a254990389244bc2a2db33daa590e076d30aa))
+* **bindings:** copies of a Go key or aggregate share one native handle ([ce9e304](https://github.com/leanEthereum/leanVM/commit/ce9e30424a0b2911817d3233c0ac7b3e513d91f5))
+* **zkdsl_compiler:** a fused match evaluates its selector before the shared arguments ([#904](https://github.com/leanEthereum/leanVM/issues/904)) ([a60d88c](https://github.com/leanEthereum/leanVM/commit/a60d88cadbd43076a726839936b9aa7220bb8a62))
+* **zkdsl_compiler:** accept only the documented snark_lib imports ([#905](https://github.com/leanEthereum/leanVM/issues/905)) ([124f894](https://github.com/leanEthereum/leanVM/commit/124f894cb5834bb689da68914654194dce339f0d))
+* **zkdsl_compiler:** place a hoisted HeapBuf on every path and in allocation order ([29483d6](https://github.com/leanEthereum/leanVM/commit/29483d69b28762464f783277d210db7fc5e03a1c))
+
 ## [0.19.1](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.0...bindings-v0.19.1) (2026-11-27)
 
 

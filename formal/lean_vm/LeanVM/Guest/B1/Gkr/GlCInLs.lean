@@ -265,7 +265,7 @@ theorem glcLs_loadS (o : ℕ) : (glcLsPre o).filterMap Stmt.loadS = [] := rfl
 
 theorem glcLs_callSF (σ : Val) (o : ℕ) : (glcLsPre o).filterMap (Stmt.callSF σ) =
     [(some (.n (valf% «gkr_layers» "s0#1")), glcLsLN o, [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], []),
-      (none, [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) "",
+      (none, [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD (logG (σ (.n (valf% «gkr_layers» "rem_g")))) 0,
         [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "g_bus_mu"), .n (valf% «gkr_layers» "tabs"), .n (valf% «gkr_layers» "stream")], [.n (valf% «gkr_layers» "done")])] := rfl
 
 /-- **`gkr_layers__L{o}` loads from `R`** at `n_four = g^n`, `rem_g = g^r`, its layers
@@ -315,7 +315,7 @@ theorem gls_relIn {o n r : ℕ} (ho : o < 2) (hr : r < 4) {rd : Reader} {R : ℕ
       exact glsl_relIn ho (fun j hj ↦ hL j (by omega)) d 0 hn0 hd
     · -- the last layers
       have hf' : [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o].getD
-          (logG (σ (.n (valf% «gkr_layers» "rem_g")))) "" = glcLastN jj o := by
+          (logG (σ (.n (valf% «gkr_layers» "rem_g")))) 0 = glcLastN jj o := by
         rw [e4, logG_spec (by omega)]
         interval_cases jj <;> rfl
       have e : [glcLastN 0 o, glcLastN 1 o, glcLastN 2 o, glcLastN 3 o][jj] = glcLastN jj o := by

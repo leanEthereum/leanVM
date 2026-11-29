@@ -34,7 +34,7 @@ public section
 /-- **A function's jump cells' check from its pack's**, by its code, core IR, certificate, plumbing, tables and
 frame size. -/
 theorem jcData_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : Plumb} {n : ℕ}
-    {ex : List (ℕ × ℕ)} {en : List (String × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
+    {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
     (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : plumbOf j = P)
     (hn : fsN j = n) (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d))
     (h : jcDataD P n (C.withPows Data.powTree) ex cf f.code (j == 1) = true) : jcData j = true := by

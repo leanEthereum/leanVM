@@ -15,6 +15,7 @@ import genfiles  # noqa: E402
 import coreir
 import resgen
 import coredata
+from compiled import BD  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
@@ -77,9 +78,9 @@ def render():
     t = [header(mod, 'The callees reading `child_claim_list_any`\'s entries table.')]
     t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Guest.Core\n\n'
              '@[expose] public section\n\n/-- **The callees reading `child_claim_list_any`\'s entries table.** -/\n'
-             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», name%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
-             'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(name%% «%s», %d, %d)' % F for F in fams),
-                                                ORIGIN, ORIGIN, UE, UL, w, c))
+             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
+             'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(fn_idx%% «%s», %d, %d)' % F for F in fams),
+                                                ORIGIN, UE, UL, w, c))
     files[mod] = ''.join(t)
     mod = 'LeanVM.Guest.CoreMode.Gen.AnyLinkOk'
     t = [header(mod, '`anyLink`\'s checks.')]
@@ -99,8 +100,8 @@ def render():
              '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by decide +kernel)\n'
              '  callers := rangeOk_all anyCallers_all\n'
              '  main := fun F hF ↦ of_decide_eq_true (List.all_eq_true.mp\n'
-             '    (show anyLink.fams.all (fun F ↦ decide (F.1 ≠ "main")) = true by decide +kernel) F hF)\n\n'
-             'end\n\nend LeanVM.Guest.EndExec\n')
+             '    (show anyLink.fams.all (fun F ↦ decide (F.1 ≠ %d)) = true by decide +kernel) F hF)\n\n'
+             'end\n\nend LeanVM.Guest.EndExec\n' % BD.fn_id('main'))
     files[mod] = ''.join(t)
     return files
 

@@ -1,10 +1,12 @@
 """The core route's ties to the global function index `j`, by pack: everything else of the core route
 names a function by its stable key (`Fn.«k»`).
 
-* `CoreMode/GlueA/<pack>.lean`: for each function whose core the pack holds, `Fn.«k».advice`, its entry, length and
+By groups of packs (`genfiles.pack_module`):
+
+* `CoreMode/GlueA/`: for each function whose core the pack holds, `Fn.«k».advice`, its entry, length and
   hints by pc (`Data.adviceFn{j}`, the statement's advice), `idx`, its index `j`, and with table jumps `jt0`, its first
   jump-table slot (the pairing's states name their tables from it).
-* `CoreMode/GlueC/<pack>.lean`: for each function of the pack with a link (`Checked.code{j}`),
+* `CoreMode/GlueC/`: for each function of the pack with a link (`Checked.code{j}`),
   `Fn.«k».code_mem`, that its code is the program's, and with its alignment tables' entries too
   (`Bridge.ProgAl.tab{j}`) `Fn.«k».tie`, the tables at its index its data (`CoreMode.cfOk_of_tie`, `Gen/*/Route`), and
   `Fn.«k».fsEq`, its frame size (`Checked.fsEq{j}`, `CoreMode.FnV.of_tie`).
@@ -73,14 +75,14 @@ def main(check=False):
     for pack, ks in sorted(packs.items()):
         ks = sorted(ks)
         a = [header(f'LeanVM.Guest.CoreMode.GlueA.«{pack}»', 'The advice of the pack\'s functions, by stable key.'),
-             'public import Statement.Data.AdviceHints\n\nset_option linter.all false\nset_option linter.style.nameCheck false\n']
+             'public import Statement.Data.AdviceHints\n']
         c = [header(f'LeanVM.Guest.CoreMode.GlueC.«{pack}»', 'The code of the pack\'s functions, the program\'s.'),
              f'public import LeanVM.Guest.SoundBase\npublic import LeanVM.Guest.CoreMode.GlueA.«{pack}»\n',
              ''.join(f'public import {m}\n' for m in sorted({link[adv[name[k]]] for k in ks if adv[name[k]] in link} |
                                                              {m for k in ks if tied(adv[name[k]])
                                                               for m in (tab[adv[name[k]]][0], plumb[adv[name[k]]][1])})),
              ''.join(f'public import LeanVM.Guest.Pack.«{q}».Bundle\n' for q in sorted({bpack[k] for k in ks})),
-             '\nset_option linter.all false\nset_option linter.style.nameCheck false\n']
+             ]
         a.append('\n/-! Each function\'s entry, length and hints by pc (`advice`) and its index in the program (`idx`). -/\n\n'
                  'namespace LeanVM.Guest\n\n@[expose] public section\n\n')
         c.append('\n/-! Each function\'s code is the program\'s (`code_mem`); the program\'s tables at its index are its data '
@@ -103,11 +105,15 @@ def main(check=False):
         c.append('\nend\n\nend LeanVM.Guest\n')
         want[os.path.join(GUEST, 'CoreMode', 'GlueA', pack + '.lean')] = ''.join(a)
         want[os.path.join(GUEST, 'CoreMode', 'GlueC', pack + '.lean')] = ''.join(c)
+    want = genfiles.group_packs(want, os.path.join(GUEST, 'CoreMode', 'GlueA'), 'CoreMode.GlueA', header,
+                                'The advice of the packs\' functions, by stable key.')
+    want = genfiles.group_packs(want, os.path.join(GUEST, 'CoreMode', 'GlueC'), 'CoreMode.GlueC', header,
+                                'The code of the packs\' functions, the program\'s.')
     have = glob.glob(os.path.join(GUEST, 'CoreMode', 'GlueA', '*.lean')) + \
         glob.glob(os.path.join(GUEST, 'CoreMode', 'GlueC', '*.lean'))
     stale = genfiles.sync(want, have, check)
     genfiles.fail_if_stale(stale, check)
-    print('glue: %d packs' % (len(want) // 2))
+    print('glue: %d packs in %d modules' % (len(packs), len(want) // 2))
 
 
 if __name__ == '__main__':

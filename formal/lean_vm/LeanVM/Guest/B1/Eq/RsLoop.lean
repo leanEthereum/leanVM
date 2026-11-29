@@ -36,7 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- **A `mul_range` loop whose body calls**: as `loop_iff`, the step given at depth `d + 1` one
 way (`hsound`) and at the program's relation the other (`hcomp`). -/
-theorem loop_rel_iff {P : Core.Program} {rd : Reader} {f : String} {ps : List E} {N : E}
+theorem loop_rel_iff {P : Core.Program} {rd : Reader} {f : FnId} {ps : List E} {N : E}
     {B : E → Prop}
     (hsound : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ IsInK (x * gen + N) ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))
@@ -84,7 +84,7 @@ theorem loop_rel_iff {P : Core.Program} {rd : Reader} {f : String} {ps : List E}
         (fun j h1 h2 => hfirst j (by omega) (by omega)) (fun j h1 h2 => hall j (by omega) (by omega))
 
 /-- **A guarded `mul_range` loop whose body calls.** -/
-theorem guarded_loop_rel_iff {P : Core.Program} {rd : Reader} {f : String} {ps : List E} {N : E}
+theorem guarded_loop_rel_iff {P : Core.Program} {rd : Reader} {f : FnId} {ps : List E} {N : E}
     {B : E → Prop}
     (hsound : ∀ d x, P.relN rd (d + 1) f (x :: ps) [] →
       B x ∧ IsInK (x * gen + N) ∧ (x * gen + N ≠ 0 → P.relN rd d f (x * gen :: ps) []))
@@ -122,18 +122,18 @@ theorem guarded_loop_rel_iff {P : Core.Program} {rd : Reader} {f : String} {ps :
 
 /-! ## `rs_eq_run_loop0` -/
 
-theorem find_loop5 : coreProgram.find? name% «rs_eq_run_loop0» = some fn% «rs_eq_run_loop0» :=
+theorem find_loop5 : coreProgram.find? fn_idx% «rs_eq_run_loop0» = some fn% «rs_eq_run_loop0» :=
   coreProgram_find?_at (j := idx% «rs_eq_run_loop0») rfl
 
 /-- The loop's body at `x`: one row from `chain·x^64`, the coordinates from `z·x^8`, `p·x^8`. -/
 def L5Body (rd : Reader) (chain z p x : E) : Prop :=
-  ∃ r, coreProgram.Rel rd "rs_eq_rows__L8" [chain * x ^ 64, z * x ^ 8, p * x ^ 8] [r]
+  ∃ r, coreProgram.Rel rd fn_idx% «rs_eq_rows__L8» [chain * x ^ 64, z * x ^ 8, p * x ^ 8] [r]
 
 /-- **`rs_eq_run_loop0`, one step**, at depth `d + 1`. -/
 theorem loop5_sound (rd : Reader) (N chain z p : E) (d : ℕ) (x : E)
-    (h : coreProgram.relN rd (d + 1) name% «rs_eq_run_loop0» (x :: [N, chain, z, p]) []) :
+    (h : coreProgram.relN rd (d + 1) fn_idx% «rs_eq_run_loop0» (x :: [N, chain, z, p]) []) :
     L5Body rd chain z p x ∧ IsInK (x * gen + N) ∧
-      (x * gen + N ≠ 0 → coreProgram.relN rd d name% «rs_eq_run_loop0» (x * gen :: [N, chain, z,
+      (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «rs_eq_run_loop0» (x * gen :: [N, chain, z,
           p]) []) := by
   revert h
   rw [relN_succ_iff_fnSem find_loop5]
@@ -145,9 +145,9 @@ theorem loop5_sound (rd : Reader) (N chain z p : E) (d : ℕ) (x : E)
 /-- **`rs_eq_run_loop0`, one step back**: the body and the next step give the loop at `x`. -/
 theorem loop5_complete (rd : Reader) (N chain z p : E) (x : E) (hB : L5Body rd chain z p x)
     (hK : IsInK (x * gen + N))
-    (hnext : x * gen + N ≠ 0 → coreProgram.Rel rd name% «rs_eq_run_loop0» (x * gen :: [N, chain, z,
+    (hnext : x * gen + N ≠ 0 → coreProgram.Rel rd fn_idx% «rs_eq_run_loop0» (x * gen :: [N, chain, z,
         p]) []) :
-    coreProgram.Rel rd name% «rs_eq_run_loop0» (x :: [N, chain, z, p]) [] := by
+    coreProgram.Rel rd fn_idx% «rs_eq_run_loop0» (x :: [N, chain, z, p]) [] := by
   rw [rel_iff_fnSem find_loop5]
   vc [word_gen, ← pow_two]
   simp only [← pow_mul, Nat.reduceMul, and_true]

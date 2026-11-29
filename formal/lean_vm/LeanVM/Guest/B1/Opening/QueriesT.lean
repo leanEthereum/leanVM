@@ -415,7 +415,7 @@ def oqGuardA (g : ℕ) : List Stmt :=
     .atom (.mul (.n (g + 4)) (.n oqX) (.n (g + 3)))]
 
 /-- The loop's next call from the guard at `g`, on its ten parameters. -/
-def oqNextT (g : ℕ) (name : String) : List Stmt :=
+def oqNextT (g : ℕ) (name : FnId) : List Stmt :=
   [.callIf (.n (g + 2)) name ((g + 4) :: (List.range 9).map (· + 1) |>.map V.n), .ret []]
 
 /-- The first value of the second query of a level-0 iteration (its point; its windows next). -/
@@ -451,7 +451,7 @@ def oqLoop1A (s : Oq) : List Stmt :=
     oqGuardA (oqG1 s)
 
 /-- The loop helper's body at level 0. -/
-def oqLoop1T (s : Oq) (name : String) : List Stmt :=
+def oqLoop1T (s : Oq) (name : FnId) : List Stmt :=
   oqLoop1A s ⧺ oqNextT (oqG1 s) name
 
 /-- The first value of a deeper iteration's chain step. -/
@@ -476,7 +476,7 @@ def oqLoop0A (s : Oq) : List Stmt :=
     oqGuardA (oqG0 s)
 
 /-- The loop helper's body deeper. -/
-def oqLoop0T (s : Oq) (name : String) : List Stmt :=
+def oqLoop0T (s : Oq) (name : FnId) : List Stmt :=
   oqLoop0A s ⧺ oqNextT (oqG0 s) name
 
 /-- The function's parameters: `cap, flags, λ⁻¹, coefs, hs, positions, qptrs, N, odd_g`. -/
@@ -518,7 +518,7 @@ def oqMainA (s : Oq) : List Stmt :=
     .atom (.const (.n (k + 2)) (word 1 0))]
 
 /-- **The function's body**: the start, the loop, the chain's end (non-final levels) or `0`. -/
-def oqMainT (s : Oq) (loop : String) : List Stmt :=
+def oqMainT (s : Oq) (loop : FnId) : List Stmt :=
   let k := oqMK s
   let pos := if s.base = 1 then k - 2 else oqMPos
   let qp := if s.base = 1 then k - 1 else oqMQp

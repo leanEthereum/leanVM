@@ -73,7 +73,7 @@ def glcPost : List Stmt :=
 def glcA : List Stmt := glcPre ⧺ (gkPre true 8).map glcMap ⧺ glcPost
 
 /-- The loop's body, calling `nm`. -/
-def glcBody (nm : String) : List Stmt :=
+def glcBody (nm : FnId) : List Stmt :=
   glcA ⧺ [.callIf (.n (valf% «gkr_layer» «_loop0» "s15#2")) nm [.n (valf% «gkr_layer» «_loop0» "s15#4"), .n (valf% «gkr_layer» «_loop0» "bound"), .n (valf% «gkr_layer» «_loop0» "head"), .n (valf% «gkr_layer» «_loop0» "qrow"), .n (valf% «gkr_layer» «_loop0» "nqrow"), .n (valf% «gkr_layer» «_loop0» "tabs")], .ret []]
 
 /-- The loop's parameters. -/
@@ -82,7 +82,7 @@ def glcPar6 : List V := [.n (valf% «gkr_layer» «_loop0» "y"), .n (valf% «gk
 /-- The loop of `p`, `o` at its index (`glLoopIdx`) is named `glLoopName p o` and has these parameters and body. -/
 noncomputable def glcCheck (p o : ℕ) : Bool :=
   match coreProgram[glLoopIdx p o]? with
-  | some fn => fn.name == glLoopName p o && decide (fn.params = glcPar6) &&
+  | some fn => fn.id == glLoopName p o && decide (fn.params = glcPar6) &&
       stmtsEqb fn.body (glcBody (glLoopName p o))
   | none => false
 

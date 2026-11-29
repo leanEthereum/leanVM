@@ -40,7 +40,7 @@ theorem nadd (a b : ℕ) : Nat.add a b = a + b := rfl
 theorem nmul (a b : ℕ) : Nat.mul a b = a * b := rfl
 theorem nsub (a b : ℕ) : Nat.sub a b = a - b := rfl
 
-theorem cond_t {b x y : Bool} (h : cond b x y = true) : (b = true ∧ x = true) ∨ (b = false ∧ y = true) := by
+theorem kif_t {b x y : Bool} (h : kif b x y = true) : (b = true ∧ x = true) ∨ (b = false ∧ y = true) := by
   cases b <;> simp_all
 
 theorem beq_t {a b : ℕ} (h : Nat.beq a b = true) : a = b := Nat.eq_of_beq_eq_true h
@@ -119,7 +119,7 @@ theorem tl_end {b i : ℕ} (h : b % 256 ≤ i) : tl T b i = [] := by simp [tl, N
 theorem tl_succ {b i : ℕ} (h : i < b % 256) : tl T b i = entB (entry T b i) :: tl T b (i + 1) := by
   have e : b % 256 - i = (b % 256 - (i + 1)) + 1 := by omega
   have he : entry T b i = lane T.BE (b / 256 + i) := by
-    simp only [entry, nmod, ndiv, nadd, show Nat.blt i (b % 256) = true from Nat.ble_eq ▸ h, Bool.cond_true]
+    simp only [entry, nmod, ndiv, nadd, show Nat.blt i (b % 256) = true from Nat.ble_eq ▸ h]
   rw [tl, e, List.range_succ_eq_map, List.map_cons, List.map_map, tl, he, Nat.add_zero]
   congr 1
   refine List.map_congr_left fun j _ ↦ ?_
@@ -131,15 +131,15 @@ theorem mergeGo_zero (a b c S ic ia ib : ℕ) :
     mergeGo T a b c S 0 ic ia ib = (Nat.beq ia (a % 256) && Nat.beq ib (b % 256)) := rfl
 
 theorem mergeGo_step (a b c S n ic ia ib : ℕ) : mergeGo T a b c S (n + 1) ic ia ib =
-    cond (Nat.beq (entry T a ia / 2048) (entry T c ic / 2048))
-      (cond (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048))
+    kif (Nat.beq (entry T a ia / 2048) (entry T c ic / 2048))
+      (kif (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048))
         (Nat.beq (entry T c ic % 2048) (entry T a ia % 2048 + S * (entry T b ib % 2048)) &&
           mergeGo T a b c S n (ic + 1) (ia + 1) (ib + 1))
         (Nat.blt (entry T c ic / 2048) (entry T b ib / 2048) && Nat.beq (entry T c ic) (entry T a ia) &&
           mergeGo T a b c S n (ic + 1) (ia + 1) ib))
       (Nat.beq (entry T b ib / 2048) (entry T c ic / 2048) && Nat.blt (entry T c ic / 2048) (entry T a ia / 2048) &&
         Nat.beq (entry T c ic % 2048) (S * (entry T b ib % 2048)) && mergeGo T a b c S n (ic + 1) ia (ib + 1)) := by
-  simp only [mergeGo, natSeq_eq]; rfl
+  simp only [mergeGo, natSeq_eq, kif_eq]; rfl
 
 theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n ic ia ib = true →
     ia ≤ a % 256 ∧ ib ≤ b % 256
@@ -149,8 +149,8 @@ theorem mergeGo_le {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), mergeGo T a b c S n
     exact ⟨(beq_t h.1).le, (beq_t h.2).le⟩
   | n + 1, ic, ia, ib, h => by
     rw [mergeGo_step] at h
-    rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩
-    · rcases cond_t h with ⟨-, h⟩ | ⟨-, h⟩ <;> simp only [Bool.and_eq_true] at h
+    rcases kif_t h with ⟨-, h⟩ | ⟨-, h⟩
+    · rcases kif_t h with ⟨-, h⟩ | ⟨-, h⟩ <;> simp only [Bool.and_eq_true] at h
       · have := mergeGo_le n _ _ _ h.2; omega
       · have := mergeGo_le n _ _ _ h.2; omega
     · simp only [Bool.and_eq_true] at h
@@ -170,9 +170,9 @@ theorem mergeGo_sound (w : ℕ → E) {a b c S : ℕ} : ∀ (n ic ia ib : ℕ), 
   | n + 1, ic, ia, ib, h, hn => by
     have hc := tl_succ (T := T) (b := c) (i := ic) (by omega)
     rw [mergeGo_step] at h
-    rcases cond_t h with ⟨hA, h⟩ | ⟨-, h⟩
+    rcases kif_t h with ⟨hA, h⟩ | ⟨-, h⟩
     · have hA := beq_t hA
-      rcases cond_t h with ⟨hB, h⟩ | ⟨-, h⟩
+      rcases kif_t h with ⟨hB, h⟩ | ⟨-, h⟩
       · have hB := beq_t hB
         simp only [Bool.and_eq_true] at h
         obtain ⟨hE, hr⟩ := h
@@ -308,13 +308,13 @@ theorem slotW_slotV (σ : Val) (m : ℕ) (G : HSig) {b : ℕ} (hb : b < m + G.gh
   simp only [slotW, slotV, ownG, nadd, nsub, List.getD_eq_getElem?_getD]
   by_cases h : b < m
   · have h' : Nat.blt b m = true := Nat.ble_eq ▸ h
-    rw [h', Bool.cond_true, List.getElem?_append_left (by simpa using h)]
+    rw [h', List.getElem?_append_left (by simpa using h)]
     simp [h]
   · have h' : Nat.blt b m = false := by
       cases hb' : Nat.blt b m
       · rfl
       · exact absurd (blt_t hb') h
-    rw [h', Bool.cond_false, List.getElem?_append_right (by simpa using h)]
+    rw [h', List.getElem?_append_right (by simpa using h)]
     simp only [List.length_map, List.length_range]
     rw [List.getElem?_map, List.getElem?_range (by omega)]
     simp
@@ -335,7 +335,7 @@ theorem valW_cellV {c : ℕ} {cc : CCell} (h : cellV T c cc = true) (σ : Val) :
   congr 1
   refine prodW_congr fun be hbe ↦ ?_
   have := hl be hbe
-  simp only [slotV, show Nat.blt be.1 2097152 = true from Nat.blt_eq.mpr (by omega), Bool.cond_true]
+  simp only [slotV, show Nat.blt be.1 2097152 = true from Nat.blt_eq.mpr (by omega)]
 
 /-- **A signature index's word at the slots** (`idxIs`). -/
 theorem valW_idxIs (h0 : B0 T) {m gh c : ℕ} {i : CIdx} (h : idxIs T m gh c i = true) (σ : Val) (G : HSig)
@@ -440,8 +440,8 @@ theorem isRange_spec : ∀ {l : List ℕ} {i : ℕ}, isRange l i = true → l = 
 theorem rngGot_mem {l : List ℕ} {o : ℕ} (h : o < rngGot l) : o ∈ l := by
   unfold rngGot at h
   cases hr : isRange l 0
-  · rw [hr, Bool.cond_false] at h; cases h
-  · rw [hr, Bool.cond_true] at h
+  · rw [hr] at h; dsimp only at h; cases h
+  · rw [hr] at h; dsimp only at h
     have hl := isRange_spec hr
     exact hl ▸ List.mem_range'_1.mpr ⟨Nat.zero_le _, by omega⟩
 
@@ -467,8 +467,8 @@ theorem runC_valW (h0 : B0 T) {c S lo hi : ℕ} {r : CRun} (h : runC T c S lo hi
 theorem rngOf_lt {l : List ℕ} {Z : ℕ} (h : rngOf l = Z) (hZ : Z < 1048576) {o : ℕ} (ho : o ∈ l) : o < Z := by
   unfold rngOf at h
   cases hr : isRange l 0
-  · rw [hr, Bool.cond_false] at h; omega
-  · rw [hr, Bool.cond_true] at h
+  · rw [hr] at h; dsimp only at h; omega
+  · rw [hr] at h; dsimp only at h
     have hl := isRange_spec hr
     have := (List.mem_range'_1.mp (show o ∈ List.range' 0 l.length from hl ▸ ho)).2
     omega
@@ -487,19 +487,19 @@ theorem qNeed_spec {l : List ℕ} (h : qNeed l < 4503599627370496) : l = offsK (
   unfold qNeed at h ⊢
   revert h
   cases h0 : (isRange l 0 && Nat.blt l.length 1048576)
-  · simp only [Bool.cond_false]
+  · dsimp only
     cases l with
     | nil => intro h; simp only at h; omega
     | cons a t =>
       cases ha : (isRange (a :: t) a && Nat.blt (a + (a :: t).length) 1048576)
-      · intro h; simp only [ha, Bool.cond_false] at h; omega
+      · intro h; simp only [ha] at h; omega
       · intro _
-        simp only [ha, Bool.cond_true]
+        simp only [ha]
         simp only [Bool.and_eq_true] at ha
         rw [offsK_pk (blt_t ha.2), Nat.add_sub_cancel_left]
         exact isRange_spec ha.1
   · intro _
-    simp only [Bool.cond_true]
+    dsimp only
     simp only [Bool.and_eq_true] at h0
     rw [offsK_of_lt (blt_t h0.2), List.range_eq_range']
     exact isRange_spec h0.1
@@ -510,8 +510,8 @@ theorem rngAB_mem {l : List ℕ} {o : ℕ} (h : o ∈ List.range' (rngAB l).1 ((
   match l, h with
   | a :: t, h =>
     cases ha : isRange (a :: t) a
-    · simp only [ha, Bool.cond_false, List.range'_zero, Nat.sub_self] at h; cases h
-    · simp only [ha, Bool.cond_true, Nat.add_sub_cancel_left] at h
+    · simp only [ha, List.range'_zero, Nat.sub_self] at h; cases h
+    · simp only [ha, Nat.add_sub_cancel_left] at h
       rw [isRange_spec ha]
       exact h
   | [], h => simp at h

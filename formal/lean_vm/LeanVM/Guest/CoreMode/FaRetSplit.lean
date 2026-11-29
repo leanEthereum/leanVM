@@ -140,20 +140,6 @@ noncomputable def dstInF (D : Trie Unit) (body : List Stmt) (v : V) : Bool :=
   | some k => bif Nat.blt (k + 1) (2 ^ Exec.indexDepth) then (Check.getF D k).isSome else dstIn body v
   | none => dstIn body v
 
-theorem getF_keysT_of : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (∀ n ∈ l, n + 1 < 2 ^ Exec.indexDepth) →
-    (k ∈ l ∨ (Check.getF t k).isSome = true) → (Check.getF (keysT l t) k).isSome = true
-  | [], _, _, _, h => by simpa [keysT] using h
-  | n :: l, t, k, hl, h => by
-    rw [keysT, Trie.seq_eq]
-    refine getF_keysT_of l _ (fun m hm ↦ hl m (List.mem_cons_of_mem _ hm)) ?_
-    have hn := hl n List.mem_cons_self
-    rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq () _ t n k hn, ← Check.getF_eq]
-    rcases h with h | h
-    · rcases List.mem_cons.mp h with rfl | h
-      · exact Or.inr (by simp)
-      · exact Or.inl h
-    · exact Or.inr (by split <;> simp [h])
-
 theorem dstInF_of {body : List Stmt} {v : V} (h : dstIn body v = true) : dstInF (dstT body) body v = true := by
   unfold dstInF
   cases hv : vnum v with

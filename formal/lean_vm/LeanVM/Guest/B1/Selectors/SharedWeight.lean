@@ -20,7 +20,7 @@ import LeanVM.Guest.StmtsAppend
 
 `ss_weightLeOn`: `ss_totalLeOn` for a weight `ω`, `shared_selector_tables_loop0` within `K9` an
 iteration (`Budget.LoopW`) and the partial nibbles within `Ksp` (`WeightLe`): at most
-`ω "shared_selector_tables" + max (ω "shared_selector_tables_loop0") (15·K9) + Ksp` (a loop not
+`ω fn_idx% «shared_selector_tables» + max (ω "shared_selector_tables_loop0") (15·K9) + Ksp` (a loop not
 entered weighs its frame).
 -/
 
@@ -32,12 +32,12 @@ open LeanVM.Protocol.Verifier (gen)
 @[expose] public section
 
 /-- **`shared_selector_tables` is within its weight**: every valid tree on a length `g^n`, `n < 64`. -/
-theorem ss_weightLeOn (ω : String → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
-    name% «shared_selector_tables_loop0» K9)
-    (hsp : ∀ j < 4, WeightLe coreProgram ω (lName "sel_partial_nibble" j) (fun _ ↦ Ksp)) :
-    ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = "shared_selector_tables" →
+theorem ss_weightLeOn (ω : FnId → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
+    fn_idx% «shared_selector_tables_loop0» K9)
+    (hsp : ∀ j < 4, WeightLe coreProgram ω (lName selPartialNibbleS j) (fun _ ↦ Ksp)) :
+    ∀ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «shared_selector_tables» →
       (∃ n < 64, args.getD 5 0 = gen ^ n) → t.Valid coreProgram rd args rets →
-      t.BufsOk coreProgram → t.weight ω ≤ ω "shared_selector_tables" + 15 * K9 + Ksp := by
+      t.BufsOk coreProgram → t.weight ω ≤ ω fn_idx% «shared_selector_tables» + 15 * K9 + Ksp := by
   intro rd t args rets hname ⟨n, hn, h5⟩ hv hb
   cases t with
   | phantom => exact hv.elim
@@ -74,31 +74,31 @@ theorem ss_weightLeOn (ω : String → ℕ) (K9 Ksp : ℕ) (h9 : Budget.LoopW ω
     (holdsList_of_atoms (C := fun _ _ _ ↦ True) ssA ssA_atoms hatoms) hn hσ5
   -- the dispatch enters `sel_partial_nibble__L{n % 4}`
   have hdisp : walk σ [ssDispV, .ret []] =
-      .ret [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
+      .ret [.call (lName selPartialNibbleS (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")]
         [.n (val% «shared_selector_tables» "done")]] [] := by
     have hpk := LeanVM.Guest.B1.pick_eq σ (.n (val% «shared_selector_tables» "r_g")) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]
-      ["sel_partial_nibble__L0", "sel_partial_nibble__L1", "sel_partial_nibble__L2",
-        "sel_partial_nibble__L3"] 0 (n % 4) (Nat.zero_le _) (by simp; omega) (by omega)
+      [fn_idx% «sel_partial_nibble__L0», fn_idx% «sel_partial_nibble__L1», fn_idx% «sel_partial_nibble__L2»,
+        fn_idx% «sel_partial_nibble__L3»] 0 (n % 4) (Nat.zero_le _) (by simp; omega) (by omega)
       (by rw [e20, gen_pow_eq_ofK])
     simp only [Nat.sub_zero] at hpk
     rw [lName_sel_partial (n % 4) (by omega)] at hpk
     simp only [ssDispV, walk, walk1, hpk, Out.seq, Out.pre, List.append_nil]
   have hes : es = ssS.flatMap (Main.slEvs σ) ++
-      [.call (lName "sel_partial_nibble" (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]] := by
+      [.call (lName selPartialNibbleS (n % 4)) [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")] [.n (val% «shared_selector_tables» "done")]] := by
     rw [hws, hdisp, Out.pre, Out.ret.injEq] at hw
     exact hw.1.symm
   obtain ⟨-, i2, -, i4⟩ := Main.straight_parts σ ssS ssS_straight
   -- the calls
-  let cs : List Call := [⟨name% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
+  let cs : List Call := [⟨fn_idx% «shared_selector_tables_loop0», [.n (val% «shared_selector_tables» "s8#2"), .n (val% «shared_selector_tables» "q_g@4"), .n (val% «shared_selector_tables» "eq_tab"), .n (val% «shared_selector_tables» "zeta_hi"), .n (val% «shared_selector_tables» "zeta1_hi"),
       .n (val% «shared_selector_tables» "g_tab"), .n (val% «shared_selector_tables» "gsq_hi")], [],
       decide (σ (.n (val% «shared_selector_tables» "s8#1")) ≠ 0)⟩,
-    ⟨lName "sel_partial_nibble" (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
+    ⟨lName selPartialNibbleS (n % 4), [.n (val% «shared_selector_tables» "done~2"), .n (val% «shared_selector_tables» "done~3"), .n (val% «shared_selector_tables» "done~4"), .n (val% «shared_selector_tables» "done~5"), .n (val% «shared_selector_tables» "done~6")], [.n (val% «shared_selector_tables» "done")], true⟩]
   have hcalls : calls es = cs := by
     rw [hes, calls, List.filterMap_append, ← calls, i4, ssS_callS]
     rfl
   have hq15 : n / 4 ≤ 15 := by omega
   have hw' := Budget.node_weight_le ω
-    (fun c ↦ if c.f = name% «shared_selector_tables_loop0» then n / 4 * K9 else Ksp) [fun _ ↦ True,
+    (fun c ↦ if c.f = fn_idx% «shared_selector_tables_loop0» then n / 4 * K9 else Ksp) [fun _ ↦ True,
         fun _ ↦ True] hv hb
     (fun fn' es' vs' hf'' hw' ↦ by
       rw [hf, Option.some.injEq] at hf''

@@ -44,9 +44,10 @@ theorem bindO_eq_some {α β : Type} {o : Option α} {k : α → Option β} {b :
   | some a => exact ⟨a, rfl, h⟩
 
 /-- `k n`, `n` evaluated first: the kernel reduces `Nat.rec` on `n` to a numeral, so `k` sees
-`m + 1` of a numeral `m`, not the term `n`. A number built step by step (a position, an offset)
-and passed on unevaluated is a chain the kernel would walk again at each use. -/
-def seqN {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (m + 1)) n
+`Nat.succ m` of a numeral `m` (a numeral at once, where `m + 1` unfolds the instances of `+`), not the
+term `n`. A number built step by step (a position, an offset) and passed on unevaluated is a chain the
+kernel would walk again at each use. -/
+def seqN {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (Nat.succ m)) n
 
 @[simp] theorem seqN_eq {β : Type} (n : ℕ) (k : ℕ → β) : seqN n k = k n := by cases n <;> rfl
 
@@ -68,18 +69,18 @@ variable (step : St → ℕ → Stmt → Ctx → Option St)
 
 /-- A statement without blocks: its step. -/
 noncomputable def leafF (s : Stmt) (c : Ctx) (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
-  bindO (step st p s c) fun st ↦ seqN (p + 1) fun p' ↦ some (p', st, es)
+  bindO (step st p s c) fun st ↦ seqN (Nat.succ p) fun p' ↦ some (p', st, es)
 
 /-- An `ite`: its step, then its zero and nonzero blocks as arms. -/
 noncomputable def iteF (x : V) (z n : List Stmt) (rz rn : Ctx → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx)
     (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
   bindO (step st p (.ite x z n) c) fun st ↦
-    bindO (armRun rz p (p + 1) st es) fun r ↦ armRun rn p r.1 r.2.1 r.2.2
+    bindO (armRun rz p (Nat.succ p) st es) fun r ↦ armRun rn p r.1 r.2.1 r.2.2
 
 /-- A `match`: its step, then its arms. -/
 noncomputable def matchF (x : V) (arms : List (List Stmt)) (ra : ℕ → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx)
     (p : ℕ) (st : St) (es : List ℕ) : Option (FoldR St) :=
-  bindO (step st p (.match_ x arms) c) fun st ↦ ra p (p + 1) st es
+  bindO (step st p (.match_ x arms) c) fun st ↦ ra p (Nat.succ p) st es
 
 /-- A block's next statement, then the rest. -/
 noncomputable def consF (rs rss : Ctx → ℕ → St → List ℕ → Option (FoldR St)) (c : Ctx) (p : ℕ) (st : St)

@@ -36,20 +36,20 @@ theorem womegaJ_eq' {j : ℕ} (hj : j < coreProgram.length) : womegaJ j = wfsJ j
   rfl
 
 /-- `wfsJ` is `B2C.fs` by index. -/
-theorem wfs_eq {j : ℕ} (hj : j < coreProgram.length) : B2C.fs coreProgram[j].name = wfsJ j := by
+theorem wfs_eq {j : ℕ} (hj : j < coreProgram.length) : B2C.fs coreProgram[j].id = wfsJ j := by
   have hl : j < NFNS := by rw [coreProgram_length] at hj; exact hj
   unfold B2C.fs
-  rw [coreProgram_indexOf?_getElem hj]
+  rw [coreProgram_getElem_id hj, B2C.idxOf_of_lt (by omega) (by have := B2C.coreProgram_length_succ; omega)]
   rcases j with _ | k
   · rfl
   · have hk : k + 2 < Data.frameSizes.length := by rw [frameSizes_length]; omega
-    simp [wfsJ, wfsList, fsAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk,
+    simp [B2C.fsN, wfsJ, wfsList, fsAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk,
       Nat.add_comm 2 k]
 
-/-- The guest's certificates counting words, by name. -/
-noncomputable def wcertOf (g : String) : Cert := wcertJ (coreIdx g)
+/-- The guest's certificates counting words, by function. -/
+noncomputable def wcertOf (g : FnId) : Cert := wcertJ (coreIdx g)
 
-theorem wcertOf_of_idx {j : ℕ} {g : String} (h : (coreProgram[j]?).map Fn.name = some g) :
+theorem wcertOf_of_idx {j : ℕ} {g : FnId} (h : (coreProgram[j]?).map Fn.id = some g) :
     wcertOf g = wcertJ j := by
   rw [wcertOf, coreIdx_of_name h]
 
@@ -61,14 +61,14 @@ theorem w_checked : Checked coreProgram true wcertOf B2C.fs :=
 theorem w_handOk : HandOk coreProgram B2C.fs wcertOf fun _ => False := fun _ h => h.elim
 
 /-- **A guest function's words at `B2C.fs`**, by its certificate counting words. -/
-theorem fs_total_le_of_stat {f : String} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
+theorem fs_total_le_of_stat {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
     (hcf : wcertOf f = .stat pre b ks) {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) (hpre : ArgsPre pre args) :
     t.total B2C.fs ≤ b.eval args :=
   total_le_of_stat B2C.fs_tailKey_le w_checked w_handOk hcf hn hv hb hpre
 
 /-- **A guest loop's words at `B2C.fs`**, by its certificate counting words. -/
-theorem fs_total_le_of_loop {f : String} {endc : Option ℕ} {pre : List (ℕ × ℕ)} {b : Aff}
+theorem fs_total_le_of_loop {f : FnId} {endc : Option ℕ} {pre : List (ℕ × ℕ)} {b : Aff}
     {ks : List (V × ℕ)} (hcf : wcertOf f = .loop endc pre b ks) {rd : Reader} {t : Tree}
     {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) {a e : ℕ} (ha : args.getD 0 0 = ofK (addressOfIndex a))
@@ -77,7 +77,7 @@ theorem fs_total_le_of_loop {f : String} {endc : Option ℕ} {pre : List (ℕ ×
   total_le_of_loop B2C.fs_tailKey_le w_checked w_handOk hcf hn hv hb ha he hae heo hpre
 
 /-- **A guest function's words at `B2C.fs`, constant.** -/
-theorem fs_totalLe {f : String} {B : ℕ} {ks : List (V × ℕ)} (hcf : wcertOf f = .stat [] ⟨B, []⟩ ks) :
+theorem fs_totalLe {f : FnId} {B : ℕ} {ks : List (V × ℕ)} (hcf : wcertOf f = .stat [] ⟨B, []⟩ ks) :
     TotalLe coreProgram B2C.fs f fun _ => B :=
   totalLe_of_stat B2C.fs_tailKey_le w_checked w_handOk hcf
 

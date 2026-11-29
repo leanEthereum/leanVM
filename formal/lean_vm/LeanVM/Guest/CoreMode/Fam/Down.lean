@@ -34,21 +34,21 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 /-- Every call site of a statement satisfies `p` (callee, arguments, returns), by the recursor
 (which the kernel reduces faster than structural recursion). -/
-noncomputable def sitesS (p : String → List V → List V → Bool) (s : Stmt) : Bool :=
+noncomputable def sitesS (p : FnId → List V → List V → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p f args rets)
     (fun _ f args => p f args []) (fun _ fs args rets => fs.all fun f => p f args rets) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) s
 
 /-- Every call site of a block satisfies `p`. -/
-noncomputable def sitesB (p : String → List V → List V → Bool) (ss : List Stmt) : Bool :=
+noncomputable def sitesB (p : FnId → List V → List V → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p f args rets)
     (fun _ f args => p f args []) (fun _ fs args rets => fs.all fun f => p f args rets) (fun _ => true)
     true (fun _ _ b bs => b && bs) true (fun _ _ b bs => b && bs) ss
 
 /-- Every call site of a list of arms satisfies `p`. -/
-noncomputable def sitesA (p : String → List V → List V → Bool) (as : List (List Stmt)) : Bool :=
+noncomputable def sitesA (p : FnId → List V → List V → Bool) (as : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ => Bool) (motive_2 := fun _ => Bool) (motive_3 := fun _ => Bool)
     (fun _ => true) (fun _ _ _ bz bn => bz && bn) (fun _ _ ba => ba) (fun f args rets => p f args rets)
     (fun _ f args => p f args []) (fun _ fs args rets => fs.all fun f => p f args rets) (fun _ => true)
@@ -56,9 +56,9 @@ noncomputable def sitesA (p : String → List V → List V → Bool) (as : List 
 
 section
 
-variable {σ : Val} {p : String → List V → List V → Bool}
+variable {σ : Val} {p : FnId → List V → List V → Bool}
 
-theorem pick_sites {x : V} {args rets : List V} : ∀ (gs : List String) (j : ℕ),
+theorem pick_sites {x : V} {args rets : List V} : ∀ (gs : List FnId) (j : ℕ),
     gs.all (fun f => p f args rets) = true → ∀ c ∈ calls (pick σ x args rets j gs).evs, p c.f c.args c.rets = true
   | [], _, _, c, h => by simp [pick, Out.evs, calls] at h
   | g :: gs, j, hg, c, h => by
@@ -168,7 +168,7 @@ theorem scanAt_sound {σ : Val} {p : Atom → Bool} :
 
 section
 
-variable {P : Core.Program} {rd : Reader} {fs : String → ℕ} {lp : String → Bool} {H : Inst → ℕ → E × E}
+variable {P : Core.Program} {rd : Reader} {fs : FnId → ℕ} {lp : FnId → Bool} {H : Inst → ℕ → E × E}
 
 /-- An entered callee of a valid node's path is valid on its call's words. -/
 theorem kidsValid_at {σ : Val} : ∀ {cs : List Call} {ks : List Tree}, Tree.KidsValid P rd σ cs ks →

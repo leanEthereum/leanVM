@@ -250,7 +250,7 @@ theorem loop_cutsKnown {j tag pd xv tl : ℕ} {src : List (ℕ × ℕ)} (hpd : p
   exact (hsem _ _).mpr (htail L _ _ hle hl hW hne)
 
 /-- **A deeper loop's cut obligations** (`oqLoop0T`, the walk `WinWalkP`). -/
-theorem loop0_cutsKnown {j : ℕ} {s : Oq} {name : String} (hb : (coreOf j).body = oqLoop0T s name)
+theorem loop0_cutsKnown {j : ℕ} {s : Oq} {name : FnId} (hb : (coreOf j).body = oqLoop0T s name)
     (hpd : s.pd < 64) (hok : loop0Ok j s = true) : CutsKnown j := by
   refine loop_cutsKnown hpd hok (fun rd t x N ↦ WinWalkP rd s.pd t x N)
     (fun rd ws ↦ (semRel_oq (by decide) (by decide) hpd rd ws).trans (walkSem_oq0 _ _ _))
@@ -263,7 +263,7 @@ theorem loop0_cutsKnown {j : ℕ} {s : Oq} {name : String} (hb : (coreOf j).body
     exact oqLoop0T_tail hle hl hw hne
 
 /-- **A level-0 loop's cut obligations** (`oqLoop1T`, the walk `WinWalk2P`). -/
-theorem loop1_cutsKnown {j : ℕ} {s : Oq} {name : String} (hb : (coreOf j).body = oqLoop1T s name)
+theorem loop1_cutsKnown {j : ℕ} {s : Oq} {name : FnId} (hb : (coreOf j).body = oqLoop1T s name)
     (hpd : s.pd < 64) (hok : loop1Ok j s = true) : CutsKnown j := by
   refine loop_cutsKnown hpd hok (fun rd t x N ↦ WinWalk2P rd s.pd t x N)
     (fun rd ws ↦ (semRel_oq (by decide) (by decide) hpd rd ws).trans (walkSem_oq1 _ _ _))
@@ -281,7 +281,7 @@ theorem loop1_cutsKnown {j : ℕ} {s : Oq} {name : String} (hb : (coreOf j).body
 /-- **A specialization's cut obligations** (`oqMainT`): deeper, the loop call's walk from `1` is
 its precondition; at level 0, `OqStartP` of both `odd`'s and `odd_g ∈ {1, g}` give the odd
 query's bounds read twice (the first pointer's path windows) and the loop call's walk. -/
-theorem main_cutsKnown {j : ℕ} {s : Oq} {loop : String} (hb : (coreOf j).body = oqMainT s loop)
+theorem main_cutsKnown {j : ℕ} {s : Oq} {loop : FnId} (hb : (coreOf j).body = oqMainT s loop)
     (hpd : s.pd < 64) (hok : mainOkS j s = true) : CutsKnown j := by
   intro κ L _ _ fp _ hsem' i hi h0 hl
   simp only [mainOkS, mainOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok

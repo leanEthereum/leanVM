@@ -39,7 +39,7 @@ def SlotOk (σ : Val) (sl : ℕ → Option (ℕ × ℕ)) (w : ℕ → E) : Prop 
 /-- **The cell an item checks** for a signature cell: the constant `off` (`lv = 1`), a product (`lv = 2`), or the
 pointer of value `v` (its row `r`) plus `off`. -/
 def CellChk (T : Tabs) (p lv r v off c : ℕ) : Bool :=
-  cond (Nat.beq lv 1) (Nat.blt off 4294967296 && Nat.beq c off) (Nat.beq lv 2 || ptrIs T p r v off c)
+  kif (Nat.beq lv 1) (Nat.blt off 4294967296 && Nat.beq c off) (Nat.beq lv 2 || ptrIs T p r v off c)
 
 theorem siteCell_eq (T : Tabs) (p r1 v off lv c : ℕ) : siteCell T p r1 v off lv c = CellChk T p lv r1 v off c :=
   rfl
@@ -105,14 +105,14 @@ theorem sigCellX_cases {sl : ℕ → Option (ℕ × ℕ)} {cc : CCell} {lv v off
     (lv = 2 ∧ cc.off < 4294967296 ∧ ∃ fl, fl ≠ [] ∧ facsOf sl cc.bases = some fl ∧ e = .fac fl cc.off c nx) ∨
       (lv ≠ 2 ∧ sigCell sl cc lv v off = true ∧ e = nx) := by
   unfold sigCellX at h
-  rcases cond_or h with ⟨h2, h⟩ | ⟨h2, h⟩
-  · obtain ⟨ho, h⟩ := cond_none h
+  rcases kif_or h with ⟨h2, h⟩ | ⟨h2, h⟩
+  · obtain ⟨ho, h⟩ := kif_none h
     split at h
     · rename_i f l hf
       cases h
       exact .inl ⟨beq_t h2, blt_t ho, f :: l, List.cons_ne_nil _ _, hf, rfl⟩
     · cases h
-  · obtain ⟨hs, h⟩ := cond_some h
+  · obtain ⟨hs, h⟩ := kif_some h
     exact .inr ⟨beq_f h2, hs, h.symm⟩
 
 /-- A signature cell's item names a cell (`lv` 0, 1) or a product (`lv = 2`). -/
@@ -142,14 +142,14 @@ theorem sigCellX_valW (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ �
     split at hs
     · rename_i hb
       simp only [Bool.and_eq_true] at hs
-      rw [beq_t hs.1, show Nat.beq 1 1 = true from rfl, Bool.cond_true] at hc
+      rw [beq_t hs.1, show Nat.beq 1 1 = true from rfl] at hc; dsimp only at hc
       simp only [Bool.and_eq_true] at hc
       rw [beq_t hc.2, dec_const h0 (blt_t hc.1), CCell.valW, CCell.valW, hb, beq_t hs.2]
       rfl
     · rename_i b hb
       simp only [Bool.and_eq_true] at hs
-      rw [beq_t hs.1, show Nat.beq 0 1 = false from rfl, Bool.cond_false, show Nat.beq 0 2 = false from rfl,
-        Bool.false_or] at hc
+      rw [beq_t hs.1, show Nat.beq 0 1 = false from rfl] at hc; dsimp only at hc
+      rw [show Nat.beq 0 2 = false from rfl, Bool.false_or] at hc
       split at hs
       · rename_i w' o hsb
         simp only [Bool.and_eq_true] at hs
@@ -192,7 +192,7 @@ theorem slotOk_garg (σ : Val) (args : List V) (ga : List CCell) :
     have hb : args.length ≤ b := List.getElem?_eq_none_iff.mp ha
     split at h
     · rename_i v' o' hg
-      obtain ⟨-, h⟩ := cond_some h
+      obtain ⟨-, h⟩ := kif_some h
       cases h
       rw [nth_eq] at hg
       rw [slotW_of (by
@@ -243,7 +243,7 @@ theorem slotOk_ret (σ : Val) (m : ℕ) (vs : List V) :
   intro b v o h
   unfold retSlot at h
   cases hb : Nat.blt b m
-  · rw [hb, Bool.cond_false] at h
+  · rw [hb] at h; dsimp only at h
     have hb' : m ≤ b := by
       by_contra hc
       rw [show Nat.blt b m = true from Nat.blt_eq.mpr (by omega)] at hb
@@ -254,7 +254,7 @@ theorem slotOk_ret (σ : Val) (m : ℕ) (vs : List V) :
     rw [nth_eq] at hv'
     rw [slotW_of (by rw [List.getElem?_append_right (by simpa using hb'), List.length_map, List.length_range,
       List.getElem?_map, hv']; rfl), vnum_eq hn, gpow_zero, mul_one]; rfl
-  · rw [hb, Bool.cond_true] at h
+  · rw [hb] at h; dsimp only at h
     cases h
     rw [slotW_append_of (by rw [List.getElem?_map, List.getElem?_range (blt_t hb)]; rfl), gpow_zero, mul_one]
 
@@ -273,12 +273,12 @@ theorem slotOk_exit (σ : Val) (m ip : ℕ) :
   intro b v o h
   unfold exitSlot at h
   cases hb : Nat.beq b 1
-  · rw [hb, Bool.cond_false] at h
-    obtain ⟨hbm, h⟩ := cond_some h
+  · rw [hb] at h; dsimp only at h
+    obtain ⟨hbm, h⟩ := kif_some h
     cases h
     rw [Function.update_of_ne (beq_f hb), gpow_zero, mul_one]
     exact slotW_params (blt_t hbm)
-  · rw [hb, Bool.cond_true] at h
+  · rw [hb] at h; dsimp only at h
     cases h
     rw [beq_t hb, Function.update_self, gpow_zero, mul_one]
 

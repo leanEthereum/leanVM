@@ -10,7 +10,7 @@ The compiled guest decoder's program (`LeanVM.Cost.compiledGuestWitnessDecoder`,
 `Cost/DecoderSize.lean`): its top's index, and its size exactly the bound `Cost/DecoderSize.lean`
 proves, `guestLanesRowSize + 2 + otherBodiesSize + 2·(decTopC.costIdx - decTopC.costDeps.length)`
 (the guest's packed frame cells, their array and literal, the other bodies, two per index without
-a body), as `LeanVMTests/Cost/Efficient.lean` records the extractor's.
+a body), as `LeanVMTests/Cost/Extractor.lean` records the extractor's.
 -/
 
 namespace LeanVMTests.Cost.DecoderSize

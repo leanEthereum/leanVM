@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.NameNums
+public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 
@@ -15,10 +15,11 @@ namespace LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-- An `lrTable` entry's numbers: columns, high part's length and bits. -/
-def lrKey (x : ℕ × ℕ × ℕ × String × String) : List ℕ := [x.1, x.2.1, x.2.2.1]
+def lrKey (x : ℕ × ℕ × ℕ × FnId × FnId) : List ℕ := [x.1, x.2.1, x.2.2.1]
 
 set_option maxRecDepth 100000 in
-theorem lr_names : ∀ e ∈ lrTable, e.1 = keyStr "level_residual__L" (lrKey e.2) := by
+theorem lr_names : ∀ e ∈ lrTable, lrKey e.2 ∈ levelResidualS.map (·.1) ∧
+    e.1 = specId levelResidualS (lrKey e.2) := by
   decide +kernel
 
 end

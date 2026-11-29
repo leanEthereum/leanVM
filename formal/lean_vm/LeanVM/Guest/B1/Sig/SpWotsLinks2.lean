@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpWotsLinks2
 
-  `sp_wots`'s link, pieces `15` to `21` and the last.
+  `sp_wots`'s link, pieces `8` to `11`.
 -/
 
 module
@@ -14,15 +14,14 @@ namespace LeanVM.Guest.B1.Sig
 
 public section
 
-theorem sp_piece_15 : spPiece 15 = true := by decide +kernel
-theorem sp_piece_16 : spPiece 16 = true := by decide +kernel
-theorem sp_piece_17 : spPiece 17 = true := by decide +kernel
-theorem sp_piece_18 : spPiece 18 = true := by decide +kernel
-theorem sp_piece_19 : spPiece 19 = true := by decide +kernel
-theorem sp_piece_20 : spPiece 20 = true := by decide +kernel
-theorem sp_piece_21 : spPiece 21 = true := by decide +kernel
-
-theorem sp_piece_last : spPieceLast = true := by decide +kernel
+theorem sp_piece_8 : spPiece 8 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_9 : spPiece 9 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_10 : spPiece 10 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sp_piece_11 : spPiece 11 = true :=
+  spPiece_of (by kernel_rfl) (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Sig

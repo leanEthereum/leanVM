@@ -26,11 +26,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 @[expose] public section
 
 /-- **The heap check with calls and loops, as the route takes it.** -/
-structure HeapCSpec (pows : Exec.PowTree) (sigOf : String → HSig) (f : Fn) (H : HCert) : Prop where
+structure HeapCSpec (pows : Exec.PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) : Prop where
   params : f.params = (List.range f.params.length).map V.n
   loop : ∀ ei, H.sig.term = [(.val 0, ei)] →
     H.sig.retM = [] ∧ H.sig.postV = [] ∧ H.sig.retEq = [] ∧ H.sig.postQ = []
-  sound : pows.Ok → sigOf f.name = H.sig → ∀ {σ : Val} {rd : Reader} {es : List Ev} {vs : List V},
+  sound : pows.Ok → sigOf f.id = H.sig → ∀ {σ : Val} {rd : Reader} {es : List Ev} {vs : List V},
     walk σ f.body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → EntryF H (f.params.map σ) → ResF H σ →
     DerOk H rd σ → GwOk H.sig rd σ →
     ReadsOkP sigOf H rd σ (f.params.map σ) es ∧ ((∀ e ∈ es, EvM sigOf rd σ e) →
@@ -40,10 +40,10 @@ structure HeapCSpec (pows : Exec.PowTree) (sigOf : String → HSig) (f : Fn) (H 
 
 namespace HeapCSpec
 
-variable {pows : Exec.PowTree} {sigOf : String → HSig} {f : Fn} {H : HCert}
+variable {pows : Exec.PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert}
 
 /-- Every event's needs written before it, the guarantees written at return. -/
-theorem sound_all (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.name = H.sig) {σ : Val}
+theorem sound_all (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.id = H.sig) {σ : Val}
     {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
     (hG : GwOk H.sig rd σ) :
@@ -54,7 +54,7 @@ theorem sound_all (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f
   ⟨readsOkC_of_P h.1 hM, (h.2 hM).1.1, (h.2 hM).2⟩
 
 /-- No frame run cell guaranteed (`H.fas` empty): the guarantees written by the events. -/
-theorem soundW (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.name = H.sig) {σ : Val}
+theorem soundW (h : HeapCSpec pows sigOf f H) (hp : pows.Ok) (hself : sigOf f.id = H.sig) {σ : Val}
     {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ f.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     (hM : ∀ e ∈ es, EvM sigOf rd σ e) (hE : EntryF H (f.params.map σ)) (hR : ResF H σ) (hD : DerOk H rd σ)
     (hG : GwOk H.sig rd σ) (hn : H.fas = []) : PostOkW sigOf H rd σ (f.params.map σ) es vs :=

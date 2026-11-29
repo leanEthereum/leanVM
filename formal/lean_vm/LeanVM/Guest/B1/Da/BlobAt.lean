@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Da.PadAt
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify_blob»
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Data.NameStrings
 
 /-!
 # A blob, placed
@@ -57,43 +58,43 @@ theorem blob_allocs : blobPre.filterMap Main.Stmt.allocSz = [(.n (val% «da_veri
 theorem blob_loads : blobPre.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_blob» "base"), 512), (.n (val% «da_verify_blob» "base"), 640)] := rfl
 
 theorem blob_flatCalls (σ : Val) : flatCalls blobPre σ =
-    [Main.mkCall σ (none, name% «da_verify_blob_loop0», [.n (val% «da_verify_blob» "s2#0"), .n (val% «da_verify_blob» "weights"), .n (val% «da_verify_blob» "base")], []),
-      Main.mkCall σ (none, "da_levels__L128_L7", [.n (val% «da_verify_blob» "base")], [.n (val% «da_verify_blob» "b0"), .n (val% «da_verify_blob» "b1")])] := rfl
+    [Main.mkCall σ (none, fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob» "s2#0"), .n (val% «da_verify_blob» "weights"), .n (val% «da_verify_blob» "base")], []),
+      Main.mkCall σ (none, fn_idx% «da_levels__L128_L7», [.n (val% «da_verify_blob» "base")], [.n (val% «da_verify_blob» "b0"), .n (val% «da_verify_blob» "b1")])] := rfl
 
 /-- `da_verify_blob`'s callees, its region at `bb`. -/
 noncomputable def blobKids (r : ℕ) (syms : ℕ → ℕ → List E) (z : E) (i bw : ℕ) (Lin : Layout) (bb : ℕ) :
     List KidD :=
-  [fun _ => ⟨name% «da_verify_blob_loop0», true, [1, gen ^ bw, gen ^ bb],
+  [fun _ => ⟨fn_idx% «da_verify_blob_loop0», true, [1, gen ^ bw, gen ^ bb],
       (bb, regionCells syms z i) :: Lin, Returns []⟩,
-    fun _ => ⟨"da_levels__L128_L7", true, [gen ^ bb], [(bb, regionCells syms z i)],
+    fun _ => ⟨fn_idx% «da_levels__L128_L7», true, [gen ^ bb], [(bb, regionCells syms z i)],
       Returns (digestCells (blobLeaf r syms i))⟩]
 
 /-- The predicates on `da_verify_blob`'s callees' trees: its cells holding `syms i k`. -/
 def blobTs (syms : ℕ → ℕ → List E) (i : ℕ) : List (Tree → Prop) :=
   [cellLFrom (fun k => cellNH (syms i k)) 128 0, fun _ => True]
 
-variable (fs : String → ℕ) (cert : String → V → ℕ)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`da_verify_blob`'s honest shape** on blob `i`'s cells. -/
-def blobNH (SB SK : String → ℕ) (syms : ℕ → ℕ → List E) (i : ℕ) : Tree → Prop :=
-  NodeHonest coreProgram "da_verify_blob" (fun _ => True) (flatCalls blobPre) (fun _ => [641])
-    (namedP fs [name% «da_verify_blob_loop0», "da_levels__L128_L7"]
-      [cellB fs SK, SB "da_levels__L128_L7"] (blobTs syms i))
+def blobNH (SB SK : FnId → ℕ) (syms : ℕ → ℕ → List E) (i : ℕ) : Tree → Prop :=
+  NodeHonest coreProgram fn_idx% «da_verify_blob» (fun _ => True) (flatCalls blobPre) (fun _ => [641])
+    (namedP fs [fn_idx% «da_verify_blob_loop0», fn_idx% «da_levels__L128_L7»]
+      [cellB fs SK, SB fn_idx% «da_levels__L128_L7»] (blobTs syms i))
 
 /-- **`da_verify_blob` is complete, placed, by a tree of its honest shape, within its frame, its region and its
 callees' static bounds**: blob `i < r` of cells `syms i` orthogonal to the dual codeword of `z`, the weights at
 `g^bw`; it returns the blob's root. -/
-theorem blob_completeAtB {SB : String → ℕ}
-    {SK : String → ℕ} (hcl : TotalLeOn coreProgram fs name% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
+theorem blob_completeAtB {SB : FnId → ℕ}
+    {SK : FnId → ℕ} (hcl : TotalLeOn coreProgram fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1)
       (fun _ => cellB fs SK))
-    (hdl : TotalLe coreProgram fs "da_levels__L128_L7" (fun _ => SB "da_levels__L128_L7"))
+    (hdl : TotalLe coreProgram fs fn_idx% «da_levels__L128_L7» (fun _ => SB fn_idx% «da_levels__L128_L7»))
     {r i : ℕ} (hi : i < r) {syms : ℕ → ℕ → List E} (hsl : ∀ k, (syms i k).length = 128) {z : E}
     (hdot : ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (syms i h).getD e 0 = 0) {bw : ℕ} {q : ℕ → ℕ} {Lin : Layout}
     (hWm : (bw, wtsCells q) ∈ Lin) (hCm : ∀ k < 128, (q k, colRun z k) ∈ Lin) :
-    CompleteAtDTB fs cert 16 "da_verify_blob" Lin [gen ^ bw]
+    CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob» Lin [gen ^ bw]
       (Returns (digestCells (blobLeaf r syms i))) (blobNH fs SB SK syms i)
-      (fs "da_verify_blob" + 641 + (cellB fs SK + SB "da_levels__L128_L7")) := by
+      (fs fn_idx% «da_verify_blob» + 641 + (cellB fs SK + SB fn_idx% «da_levels__L128_L7»)) := by
   have hlen := length_blobLeaves syms i
   have hroot : cellRoot 7 (blobLeaves syms i) = digestHalves (blobLeaf r syms i) := by
     rw [blobLeaf, ite_pos' hi, blobLeaves, ← cellRoot_mRoot]
@@ -102,9 +103,9 @@ theorem blob_completeAtB {SB : String → ℕ}
     (by rw [Program.loop_of_find? find_da_verify_blob]; decide +kernel) 16 Lin [gen ^ bw]
     (fun _ _ => digestCells (blobLeaf r syms i)) _ blob_body (by decide) (by decide) (by decide) [641]
     (fun _ => [regionCells syms z i]) (fun _ => .cons (by rw [length_regionCells]) .nil)
-    (fun fp => blobKids r syms z i bw Lin (fp + fs "da_verify_blob"))
-    [name% «da_verify_blob_loop0», "da_levels__L128_L7"]
-    [cellB fs SK, SB "da_levels__L128_L7"] (blobTs syms i) (fun _ => True)
+    (fun fp => blobKids r syms z i bw Lin (fp + fs fn_idx% «da_verify_blob»))
+    [fn_idx% «da_verify_blob_loop0», fn_idx% «da_levels__L128_L7»]
+    [cellB fs SK, SB fn_idx% «da_levels__L128_L7»] (blobTs syms i) (fun _ => True)
     (fun _ => .cons (fun _ => rfl) (.cons (fun _ => rfl) .nil))
     (fun fp => ⟨fun _ => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩,
       fun _ => ⟨fun _ => ?_, fun h => absurd h (by simp)⟩, trivial⟩)
@@ -123,8 +124,8 @@ theorem blob_completeAtB {SB : String → ℕ}
     rw [hroot] at hc
     exact hc
   · -- the callees' regions
-    have hown : ∀ j, RegionL [(fp + fs "da_verify_blob", regionCells syms z i)] j →
-        RegionL (bufL (fp + fs "da_verify_blob") [641] [regionCells syms z i]) j := fun j hj => by
+    have hown : ∀ j, RegionL [(fp + fs fn_idx% «da_verify_blob», regionCells syms z i)] j →
+        RegionL (bufL (fp + fs fn_idx% «da_verify_blob») [641] [regionCells syms z i]) j := fun j hj => by
       simpa [bufL, bases] using hj
     match outs with
     | [] => trivial
@@ -138,7 +139,7 @@ theorem blob_completeAtB {SB : String → ℕ}
     | [] => trivial
     | o2 :: os => exact ⟨fun _ j hj => Or.inl (Or.inr (hown j hj)), by cases os <;> trivial⟩
   · -- what the callees read
-    have hB' : MemL rd [(fp + fs "da_verify_blob", regionCells syms z i)] := by simpa [bufL, bases] using hB
+    have hB' : MemL rd [(fp + fs fn_idx% «da_verify_blob», regionCells syms z i)] := by simpa [bufL, bases] using hB
     intro p hp
     match outs with
     | [] => simp [kidsAt, Kid.lins] at hp
@@ -157,7 +158,7 @@ theorem blob_completeAtB {SB : String → ℕ}
       · simp at hp
       · cases os <;> simp at hp
   · -- the valuation
-    set bb := fp + fs "da_verify_blob"
+    set bb := fp + fs fn_idx% «da_verify_blob»
     have hB' : ReadsAt rd (gen ^ bb) (regionCells syms z i) :=
       reads_of_memL (L := [(bb, regionCells syms z i)]) (by simpa [bufL, bases] using hB) List.mem_cons_self
     match outs, hlen with

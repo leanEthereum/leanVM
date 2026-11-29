@@ -28,7 +28,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-variable {fs : String → ℕ} {cert : String → V → ℕ}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **A word every memory holding `M` holds at `A` lies in `M`'s region.** -/
 theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
@@ -107,7 +107,7 @@ def osLoutJ (b : ℕ) (sizes : List ℕ) (own : List (List E)) (js : List ℕ) :
   js.map fun j => (b + (sizes.take j).sum, own.getD j [])
 
 /-- **`CompleteAtO` by a tree satisfying a predicate of the memory.** -/
-def CompleteAtOT (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (f : String) (Lin : Layout)
+def CompleteAtOT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : Layout)
     (args : List E) (Out : List E → Layout → Prop) (Bd : Option ℕ) (T : Reader → Tree → Prop) : Prop :=
   ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), Out rets Lout ∧
     Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ (∀ B ∈ Bd, n ≤ B) ∧ ∀ rd, LowDef k rd →
@@ -116,7 +116,7 @@ def CompleteAtOT (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) (
 
 /-- **A flat function's node**: at a valuation `σ` with `Q σ`, its body's walk returning, its callees' trees
 satisfying `Ts σ rd`. -/
-def FlatNodeT (f : String) (fn : Fn) (pre : List Stmt) (Q : Val → Prop) (Ts : Val → Reader → List (Tree → Prop))
+def FlatNodeT (f : FnId) (fn : Fn) (pre : List Stmt) (Q : Val → Prop) (Ts : Val → Reader → List (Tree → Prop))
     (rd : Reader) (t : Tree) : Prop :=
   ∃ (σ : Val) (bufs : List ℕ) (ks : List Tree) (es : List Ev) (vs : List V), t = .node f σ bufs ks ∧
     walk σ fn.body = .ret es vs ∧ calls es = (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ) ∧ Q σ ∧

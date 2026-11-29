@@ -84,15 +84,15 @@ theorem evs_exact_of_hints {σ : Val} {pre : List Stmt}
     · split <;> trivial
   | _ => simp [Main.slEvs] at he
 
-theorem sqLoopPre_hints (lv : OsLv) (name : String) : (sqLoopPre lv name).filterMap hintS = [] := by
+theorem sqLoopPre_hints (lv : OsLv) (name : FnId) : (sqLoopPre lv name).filterMap hintS = [] := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil hintS (fun _ _ _ => rfl),
     fm_mat_nil hintS (fun _ _ _ => rfl) (fun _ _ => rfl),
     List.append_nil]
   rfl
 
-theorem RelAtInCT.dmono' {P : Core.Program} {fs : String → ℕ} {cert : String → V → ℕ} {rd : Reader}
-    {R D D' : ℕ → Prop} {fp c B n : ℕ} {f : String} {args rets : List E} {T : Tree → Prop}
+theorem RelAtInCT.dmono' {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader}
+    {R D D' : ℕ → Prop} {fp c B n : ℕ} {f : FnId} {args rets : List E} {T : Tree → Prop}
     (h : RelAtInCT P fs cert rd R D fp c B n f args rets T) (hD : ∀ i, D' i → D i) :
     RelAtInCT P fs cert rd R D' fp c B n f args rets T :=
   let ⟨t, ⟨hn, hv, hb, hp, hB, ht, hl, hd⟩, hT⟩ := h
@@ -101,7 +101,7 @@ theorem RelAtInCT.dmono' {P : Core.Program} {fs : String → ℕ} {cert : String
 /-- **One iteration of a squeeze loop, placed at `(fp, c)` and exact**: its decoder at `c`, its tail's frames
 at `fp + fs L` and the rest after the decoder (or skipped at the last), its loads through the row
 in `R`. -/
-theorem sqLoop_iterE (fs : String → ℕ) (cert : String → V → ℕ) {lv : OsLv} {name : String}
+theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv} {name : FnId}
     {fn : Fn} (hfind : coreProgram.find? name = some fn) (hp : fn.params = osParams 6)
     (hb : fn.body = sqLoopBody lv name) (hlp : coreProgram.loop name = true) (hit : SqIterC lv)
     {rd : Reader} {R Rd Dd Dt : ℕ → Prop} {X N sqz qpos qbp tabs : E}
@@ -189,8 +189,8 @@ iterations: on every memory holding the capacities `cap j` in the rows `sqz·(g^
 previous one's squeeze), the window table at `tabs` and, at `qpos` and `qbp`, what each decoder
 stores (the positions and the pointers into its `wins` run at `sqDecAt`), the loop holds, its
 decoders' runs its data (`sqRuns`, decoder `t` decoding `w t`, the word of squeeze `e + t`). -/
-theorem sqLoop_relAtInE (fs : String → ℕ) (cert : String → V → ℕ) (k : ℕ) {lv : OsLv}
-    {name : String} {fn : Fn} (hfind : coreProgram.find? name = some fn)
+theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) {lv : OsLv}
+    {name : FnId} {fn : Fn} (hfind : coreProgram.find? name = some fn)
     (hp : fn.params = osParams 6) (hb : fn.body = sqLoopBody lv name)
     (hlp : coreProgram.loop name = true) (hit : SqIterC lv)
     (hdec : QwDecodeAtDE fs cert k lv.depth lv.capDepth (sqDecName lv))

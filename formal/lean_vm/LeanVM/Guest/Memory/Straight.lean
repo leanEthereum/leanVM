@@ -75,13 +75,13 @@ def Stmt.addrS : Stmt → Option (V × V)
   | _ => none
 
 /-- A frame a statement sets up: its condition, callee, arguments, returns. -/
-def Stmt.callS : Stmt → Option (Option V × String × List V × List V)
+def Stmt.callS : Stmt → Option (Option V × FnId × List V × List V)
   | .call f args rets => some (none, f, args, rets)
   | .callIf c f args => some (some c, f, args, [])
   | _ => none
 
 /-- The frame of `Stmt.callS` under `σ`. -/
-noncomputable def mkCall (σ : Val) : Option V × String × List V × List V → Call
+noncomputable def mkCall (σ : Val) : Option V × FnId × List V × List V → Call
   | (none, f, args, rets) => ⟨f, args, rets, true⟩
   | (some c, f, args, rets) => ⟨f, args, rets, decide (σ c ≠ 0)⟩
 
@@ -245,7 +245,7 @@ theorem loadAddrs_straight (σ : Val) : ∀ pre : List Stmt, pre.all Stmt.straig
 
 /-! ## A fused dispatch between straight runs -/
 
-theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List String) (j i : ℕ),
+theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List FnId) (j i : ℕ),
     i < fs.length → j + fs.length ≤ 2 ^ 64 - 1 → σ x = ofK (addressOfIndex (j + i)) →
     pick σ x args rets j fs = .fall [.call fs[i]! args rets]
   | [], _, _, hi, _, _ => absurd hi (by simp)
@@ -268,7 +268,7 @@ theorem pick_eq (σ : Val) (x : V) (args rets : List V) : ∀ (fs : List String)
 /-- **A body: a straight run, a fused dispatch, a straight run, a return**, walks the runs and
 the callee the selector picks. -/
 theorem walk_dispatch (σ : Val) (pre post : List Stmt) (hpre : pre.all Stmt.straight = true)
-    (hpost : post.all Stmt.straight = true) (x : V) (fs : List String) (args rets vs : List V)
+    (hpost : post.all Stmt.straight = true) (x : V) (fs : List FnId) (args rets vs : List V)
     {i : ℕ} (hi : i < fs.length) (hfl : fs.length ≤ 2 ^ 64 - 1) (hx : σ x = ofK
         (addressOfIndex i)) :
     walk σ (pre ++ .dispatch x fs args rets :: (post ⧺ [.ret vs])) =

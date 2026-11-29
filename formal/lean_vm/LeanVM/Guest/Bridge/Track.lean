@@ -83,11 +83,11 @@ theorem walk_ite_cons (c : V) (z n ps : List Stmt) :
   rw [walk, walk1, out_seq_pre, walk_append]
   split_ifs <;> rfl
 
-theorem walk_call_cons (f : String) (args rets : List V) (ps : List Stmt) :
+theorem walk_call_cons (f : FnId) (args rets : List V) (ps : List Stmt) :
     walk σ (.call f args rets :: ps) = (walk σ ps).pre [.call f args rets] := by
   rw [walk, walk1, Out.seq]
 
-theorem walk_callIf_cons (c : V) (f : String) (args : List V) (ps : List Stmt) :
+theorem walk_callIf_cons (c : V) (f : FnId) (args : List V) (ps : List Stmt) :
     walk σ (.callIf c f args :: ps) =
       (walk σ ps).pre [.inK c, if σ c = 0 then .skip f args else .call f args []] := by
   rw [walk, walk1, Out.seq]
@@ -99,7 +99,7 @@ theorem walk_match_cons (x : V) (arms : List (List Stmt)) (ps : List Stmt) :
     walk σ (.match_ x arms :: ps) = (walkArms σ x 0 arms).seq (walk σ ps) := by
   rw [walk, walk1]
 
-theorem walk_dispatch_cons (x : V) (fs : List String) (args rets : List V) (ps : List Stmt) :
+theorem walk_dispatch_cons (x : V) (fs : List FnId) (args rets : List V) (ps : List Stmt) :
     walk σ (.dispatch x fs args rets :: ps) = (pick σ x args rets 0 fs).seq (walk σ ps) := by
   rw [walk, walk1]
 
@@ -223,26 +223,26 @@ inductive Move (Is : List Inst) : List Pop × List Ent → List Pop × List Ent 
       {ps : List Stmt} {k : ℕ} (hk : k < arms.length) :
       e.pos = .match_ x arms :: ps → walkArms e.σ x 0 arms = walk e.σ arms[k] →
       Move Is (done, e :: st) (done, e.adv (arms[k] ++ ps) 0 :: st)
-  | skip {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : String} {args : List V}
+  | skip {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : FnId} {args : List V}
       {ps : List Stmt} :
       e.pos = .callIf c f args :: ps → e.σ c = 0 → Move Is (done, e :: st) (done, e.adv ps 2 :: st)
-  | call {done : List Pop} {e : Ent} {st : List Ent} {f : String} {args rets : List V}
+  | call {done : List Pop} {e : Ent} {st : List Ent} {f : FnId} {args rets : List V}
       {ps : List Stmt} {J : Inst} {fn : Fn} :
       e.pos = .call f args rets :: ps → J ∈ Is → e.I.t.kids[e.nc]? = some J.t →
       e.I.kidFps[e.nc]? = some J.fp → P.find? J.t.name = some fn →
       Move Is (done, e :: st) (done, Ent.enter P J fn :: e.adv ps 1 :: st)
-  | callIf {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : String} {args : List V}
+  | callIf {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : FnId} {args : List V}
       {ps : List Stmt} {J : Inst} {fn : Fn} :
       e.pos = .callIf c f args :: ps → e.σ c ≠ 0 → J ∈ Is → e.I.t.kids[e.nc]? = some J.t →
       e.I.kidFps[e.nc]? = some J.fp → P.find? J.t.name = some fn →
       Move Is (done, e :: st) (done, Ent.enter P J fn :: e.adv ps 2 :: st)
-  | tail {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : String} {args : List V}
+  | tail {done : List Pop} {e : Ent} {st : List Ent} {c : V} {f : FnId} {args : List V}
       {ps : List Stmt} {J : Inst} {fn : Fn} :
       e.pos = .callIf c f args :: ps → e.σ c ≠ 0 →
       (∃ as : List Atom, (∀ a ∈ as, ∀ rd σ, a.pops rd σ = []) ∧ ps = as.map Stmt.atom ⧺ [.ret []]) → J ∈ Is →
       e.I.t.kids[e.nc]? = some J.t → e.I.kidFps[e.nc]? = some J.fp → P.find? J.t.name = some fn →
       Move Is (done, e :: st) (done, Ent.enter P J fn :: st)
-  | dispatch {done : List Pop} {e : Ent} {st : List Ent} {x : V} {fs : List String}
+  | dispatch {done : List Pop} {e : Ent} {st : List Ent} {x : V} {fs : List FnId}
       {args rets : List V} {ps : List Stmt} {i : ℕ} {J : Inst} {fn : Fn} (hi : i < fs.length) :
       e.pos = .dispatch x fs args rets :: ps →
       pick e.σ x args rets 0 fs = .fall [.call fs[i] args rets] →
@@ -552,7 +552,7 @@ theorem bases_getElem? : ∀ (b : ℕ) (ss : List ℕ) (k : ℕ), k < ss.length 
 
 /-- **An allocation lands at its base**: the `nb`-th buffer the path allocates is at the instance's
 cursor past the buffers before it, the placement's base. -/
-theorem EntOk.alloc_at {fs : String → ℕ} {cert : String → V → ℕ} {e : Ent} (h : EntOk P Is e)
+theorem EntOk.alloc_at {fs : FnId → ℕ} {cert : FnId → V → ℕ} {e : Ent} (h : EntOk P Is e)
     (hp : e.I.t.Placed P fs cert (e.I.fp, e.I.cur)) (hI : e.I.Placed fs P.loop) {d : V}
     (hd : (allocDsts (e.pre ++ e.es))[e.nb]? = some d) :
     e.σ d = ofK (addressOfIndex (e.I.cur + (e.I.t.bufs.take e.nb).sum)) ∧ e.nb < e.I.t.bufs.length := by

@@ -531,7 +531,7 @@ section Contracts
 variable {κ : ℕ} (P : Core.Program) (G : Glob) (L : MemoryImage κ)
 
 /-- The valuation of function `f` at frame `fp`: its certificate's cells (`cert f`). -/
-noncomputable def frameVal (cert : String → Cert) (f : String) (fp : K) : Core.Val :=
+noncomputable def frameVal (cert : FnId → Cert) (f : FnId) (fp : K) : Core.Val :=
   valG L fp (cert f)
 
 /-- A frame in a memory of `2^n` words: `fp = g^a`, `a < 2^n`. -/
@@ -539,7 +539,7 @@ def InMem (n : ℕ) (fp : K) : Prop := ∃ a < 2 ^ n, fp = addressOfIndex a
 
 /-- **The guest's located call relation**: a callee runs at a frame `fp` with `A f fp args rets`,
 its values its certificate's cells there (`Core.Program.RelL`). -/
-noncomputable abbrev RL (cert : String → Cert) (A : String → K → List E → List E → Prop) : Core.CallRel :=
+noncomputable abbrev RL (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) : Core.CallRel :=
   P.RelL L.read (frameVal L cert) A
 
 /-- The jump table holds: slot `s` of the frame of `main` (`fp = 1`) holds `g^t`. -/
@@ -583,14 +583,14 @@ def Pre (j : ℕ) (fp : K) : Prop :=
 `args` and the return words `rets` of the frame: the frame is in the memory, `j`'s precondition
 holds there, and the run from `(g^0, 1)` reaches `j`'s entry at `fp`. The guest's located calls
 run at such frames (`Post`, `RL P L cert (EnteredAt G L)`). -/
-def EnteredAt (f : String) (fp : K) (args rets : List E) : Prop :=
-  InMem κ fp ∧ ∃ j, (G.sig j).name = f ∧ Pre G L j fp ∧
+def EnteredAt (f : FnId) (fp : K) (args rets : List E) : Prop :=
+  InMem κ fp ∧ ∃ j, (G.sig j).id = f ∧ Pre G L j fp ∧
     Reach guestProgram L ⟨addressOfIndex 0, 1⟩ ⟨addressOfIndex (G.sig j).entry, fp⟩ ∧
     frameWords L fp 2 (G.sig j).nargs = args ∧ frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret = rets
 
 /-- **The body of `f` holds at frame `fp`** on the argument words `args` and the return words
 `rets`: under the frame's valuation, its calls located at frames with `A`. -/
-def BodyHoldsAt (cert : String → Cert) (A : String → K → List E → List E → Prop) (f : String) (fp : K)
+def BodyHoldsAt (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (f : FnId) (fp : K)
     (args rets : List E) : Prop :=
   ∃ fn, P.find? f = some fn ∧ fn.params.map (frameVal L cert f fp) = args ∧
     Core.Stmt.HoldsList (RL P L cert A) L.read (frameVal L cert f fp) fn.body False
@@ -599,30 +599,30 @@ def BodyHoldsAt (cert : String → Cert) (A : String → K → List E → List E
 /-- **A function's postcondition** at frame `fp`: its body holds at `fp` of the argument and return
 words of the frame, its calls located at frames with `A`; `A` holds of `fp` and those words; and
 its bounded frame cells are bounded. -/
-def Post (cert : String → Cert) (A : String → K → List E → List E → Prop) (j : ℕ) (fp : K) : Prop :=
-  BodyHoldsAt P L cert A (G.sig j).name fp (frameWords L fp 2 (G.sig j).nargs)
+def Post (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (j : ℕ) (fp : K) : Prop :=
+  BodyHoldsAt P L cert A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧
-    A (G.sig j).name fp (frameWords L fp 2 (G.sig j).nargs)
+    A (G.sig j).id fp (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) ∧ BndHolds L fp (G.sig j).post
 
 variable {P G L}
 
 /-- A body holding at a frame with `A` is a located call. -/
-theorem BodyHoldsAt.rl {cert : String → Cert} {A : String → K → List E → List E → Prop} {f : String} {fp : K}
+theorem BodyHoldsAt.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {f : FnId} {fp : K}
     {args rets : List E} (h : BodyHoldsAt P L cert A f fp args rets) (hA : A f fp args rets) :
     RL P L cert A f args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := h
   exact (Core.relL_iff P f args rets).mpr ⟨fn, fp, hf, hA, hp, hb⟩
 
 /-- A postcondition gives the located call on the frame's words. -/
-theorem Post.rl {cert : String → Cert} {A : String → K → List E → List E → Prop} {j : ℕ} {fp : K}
+theorem Post.rl {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
     (h : Post P G L cert A j fp) :
-    RL P L cert A (G.sig j).name (frameWords L fp 2 (G.sig j).nargs)
+    RL P L cert A (G.sig j).id (frameWords L fp 2 (G.sig j).nargs)
       (frameWords L fp (2 + (G.sig j).nargs) (G.sig j).nret) :=
   h.1.rl h.2.1
 
 /-- A postcondition's bounds. -/
-theorem Post.bnd {cert : String → Cert} {A : String → K → List E → List E → Prop} {j : ℕ} {fp : K}
+theorem Post.bnd {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {j : ℕ} {fp : K}
     (h : Post P G L cert A j fp) : BndHolds L fp (G.sig j).post :=
   h.2.2
 
@@ -1051,7 +1051,7 @@ theorem chainL_match {x : ℕ} {succ : List ℕ} {B : Book} {ψ : Trie Sym} {bnd
     · exact absurd hr.symm h
   · exact absurd hr.symm h
 
-theorem chkL_call {f : String} {args rets : List Core.V} {ss : List Core.Stmt} {st : CS}
+theorem chkL_call {f : FnId} {args rets : List Core.V} {ss : List Core.Stmt} {st : CS}
     {P : List Core.Atom} (h : chkL X (.call f args rets :: ss) st P ≠ .fail) :
     ∃ se e q r j st', endAt st = some se ∧ se.seg.exit.kind = .call (.gp e) q r ∧
       calleeAt X e = some j ∧
@@ -1083,7 +1083,7 @@ theorem chkL_call {f : String} {args rets : List Core.V} {ss : List Core.Stmt} {
     · simp
   · simp
 
-theorem chkL_dispatch {v : Core.V} {fs : List String} {args rets : List Core.V}
+theorem chkL_dispatch {v : Core.V} {fs : List FnId} {args rets : List Core.V}
     {ss : List Core.Stmt} {st : CS} {P : List Core.Atom}
     (h : chkL X (.dispatch v fs args rets :: ss) st P ≠ .fail) :
     ∃ se t q r base st', endAt st = some se ∧ se.seg.exit.kind = .call (.cell t) q r ∧
@@ -1115,7 +1115,7 @@ theorem chkL_dispatch {v : Core.V} {fs : List String} {args rets : List Core.V}
     · simp
   · simp
 
-theorem chkL_callIf {c : Core.V} {f : String} {args : List Core.V} {ss : List Core.Stmt}
+theorem chkL_callIf {c : Core.V} {f : FnId} {args : List Core.V} {ss : List Core.Stmt}
     {st : CS} {P : List Core.Atom} (h : chkL X (.callIf c f args :: ss) st P ≠ .fail) :
     ∃ st' x, branchAt st = some (st', cellOf X.loc c, x) ∧
       ((∃ e q r j se sr, x.kind = .call (.gp e) q r ∧ calleeAt X e = some j ∧
@@ -1862,8 +1862,8 @@ theorem calleeAt_some {X : Fx} {pc j : ℕ} (h : calleeAt X pc = some j) :
   simp only [Bool.and_eq_true, beq_iff_eq] at this
   exact this
 
-theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → String → Sig → Bool} :
-    ∀ {i : ℕ} {fs : List String}, tableCallsOk X base ok i fs = true →
+theorem tableCallsOk_get {X : Fx} {base : ℕ} {ok : ℕ → FnId → Sig → Bool} :
+    ∀ {i : ℕ} {fs : List FnId}, tableCallsOk X base ok i fs = true →
       ∀ e (he : e < fs.length), ∃ pc j, X.G.jt.get (base + (i + e)) = some pc ∧
         calleeAt X pc = some j ∧ ok (i + e) fs[e] (X.G.sig j) = true
   | _, [], _, _, he => absurd he (Nat.not_lt_zero _)
@@ -2054,7 +2054,7 @@ end Calls
 section Walk
 
 variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {f : CompiledFunction} {X : Fx} {Prog : Core.Program}
-  {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Kb : ℕ}
 
 /-- The words a function returns and what its return does: the frame's return words, back to
@@ -2066,7 +2066,7 @@ def RetWords (L : MemoryImage κ) (fp : K) (X : Fx) (Kb : ℕ) (rs : List E) : P
 
 /-- What a walk of runs with at most `K` steps assumes: its context, the jump table, and every
 function's contract for runs shorter than `K`. -/
-structure WalkEnv (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
+structure WalkEnv (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx)
     (Kb : ℕ) : Prop where
   hyp : WalkHyp L fp f X
   jt : JTHolds X.G L
@@ -2103,7 +2103,7 @@ theorem ChainArr.mono {x : ℕ} {succ : List ℕ} {k k' : ℕ} (h : ChainArr L f
 /-- **What the walk of a block from a position gives**: the block's core semantics under the
 check's valuation, with any continuation the run's arrival at the join, or at a chained `match`'s
 arm, gives; the pending atoms; and that the run arrives at the join, or at the arm. -/
-def WalkGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def WalkGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom) : Prop :=
   ∀ k (N : Prop), PosOk L fp f X Kb st k → chkL X ss st P ≠ .fail →
     (∀ J, chkL X ss st P = .join J → ∀ k', k' ≤ k → SegRun L fp f X Kb J k' → N) →
@@ -2115,7 +2115,7 @@ def WalkGood (Prog : Core.Program) (cert : String → Cert) (A : String → K �
 
 /-- **What the walk of a chained `match` gives** (`chainL`): entered at arm `e`'s offset with
 `fp[x] = g^e`, the book, bounds of the chain's first dispatch holding, as `WalkGood`. -/
-def ChainGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def ChainGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd : List (ℕ × ℕ)) (ss : List Core.Stmt)
     (P : List Core.Atom) : Prop :=
   ∀ k (N : Prop), BookHolds L fp B → BndHolds L fp bnd →
@@ -2214,7 +2214,7 @@ theorem walk_atom (W : WalkEnv Prog cert A L fp f X Kb) (a : Core.Atom) (ss : Li
     exact ⟨k'', le_trans hk'' hk', h⟩
 
 /-- What the rest of a walk gives from the join `J`, at `k2 ≤ k` steps. -/
-def RestGood (Prog : Core.Program) (cert : String → Cert) (A : String → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
+def RestGood (Prog : Core.Program) (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop) (L : MemoryImage κ) (fp : K) (f : CompiledFunction) (X : Fx) (Kb : ℕ)
     (r : Res) (ss : List Core.Stmt) (N : Prop) (P : List Core.Atom) (k : ℕ) : Prop :=
   Core.Stmt.HoldsList (RL Prog L cert A) L.read (val L fp X.loc) ss N (RetWords L fp X Kb) ∧
     (∀ a ∈ P, a.Holds L.read (val L fp X.loc)) ∧
@@ -2470,7 +2470,7 @@ theorem chain_other (x : ℕ) (succ : List ℕ) (B : Book) (ψ : Trie Sym) (bnd 
 back to the return point, its contract holding of its frame. -/
 theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym} {bnd : List (ℕ × ℕ)}
     (hB : BookHolds L fp B) (hψ : EnvHolds L fp ψ) (hbnd : BndHolds L fp bnd) {j q r k1 : ℕ}
-    {f' : String} {ca : List ℕ} {nr : ℕ} (hj : calleeAt X (X.G.sig j).entry = some j)
+    {f' : FnId} {ca : List ℕ} {nr : ℕ} (hj : calleeAt X (X.G.sig j).entry = some j)
     {ne : ℕ → ℕ → Bool} (hne : ∀ a b, ne a b = true → wd L fp a ≠ wd L fp b)
     {sel : Option (ℕ × ℕ)} (hsel : ∀ c e, sel = some (c, e) → wd L fp c = ofK (addressOfIndex e))
     (hco : callOk X B ψ bnd ne sel (X.G.sig j) f' q ca nr = true) {pv : E}
@@ -2479,7 +2479,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     (hsafe : SafeReached guestProgram L k1 ⟨addressOfIndex (X.G.sig j).entry, pv.limb 0⟩) :
     ∃ k2 < k1, Post Prog X.G L cert A j (pv.limb 0) ∧ SafeReached guestProgram L k2 ⟨addressOfIndex
         r, fp⟩ ∧
-      f' = (X.G.sig j).name ∧ ca.length = (X.G.sig j).nargs ∧ nr = (X.G.sig j).nret ∧
+      f' = (X.G.sig j).id ∧ ca.length = (X.G.sig j).nargs ∧ nr = (X.G.sig j).nret ∧
       ca.map (wd L fp) = frameWords L (pv.limb 0) 2 (X.G.sig j).nargs ∧
       (∀ p ∈ (X.G.sig j).post, 2 ≤ p.1 ∧ p.1 < 2 + (X.G.sig j).nargs + (X.G.sig j).nret) ∧
       storesOk B q 2 ca = true := by
@@ -2499,7 +2499,7 @@ theorem call_ok (W : WalkEnv Prog cert A L fp f X Kb) {B : Book} {ψ : Trie Sym}
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at this
     exact this
 
-theorem walk_call (W : WalkEnv Prog cert A L fp f X Kb) (f' : String) (args rets : List Core.V)
+theorem walk_call (W : WalkEnv Prog cert A L fp f X Kb) (f' : FnId) (args rets : List Core.V)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
     (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
     WalkGood Prog cert A L fp f X Kb (.call f' args rets :: ss) st P := by
@@ -2557,7 +2557,7 @@ theorem walk_call (W : WalkEnv Prog cert A L fp f X Kb) (f' : String) (args rets
   exact ⟨⟨hcall, hl⟩, hP, fun J hJ ↦ (hreach J hJ).imp fun k' h ↦ ⟨by omega, h.2⟩,
     fun x s h ↦ (hrc x s h).mono (by omega)⟩
 
-theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : List String)
+theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : List FnId)
     (args rets : List Core.V) (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
     (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
     WalkGood Prog cert A L fp f X Kb (.dispatch v fs args rets :: ss) st P := by
@@ -2616,7 +2616,7 @@ theorem walk_dispatch (W : WalkEnv Prog cert A L fp f X Kb) (v : Core.V) (fs : L
 
 theorem frameWords_zero (L : MemoryImage κ) (fp : K) (o : ℕ) : frameWords L fp o 0 = [] := rfl
 
-theorem walk_callIf (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (f' : String) (args : List Core.V)
+theorem walk_callIf (W : WalkEnv Prog cert A L fp f X Kb) (c : Core.V) (f' : FnId) (args : List Core.V)
     (ss : List Core.Stmt) (st : CS) (P : List Core.Atom)
     (ih : ∀ st P, WalkGood Prog cert A L fp f X Kb ss st P) :
     WalkGood Prog cert A L fp f X Kb (.callIf c f' args :: ss) st P := by
@@ -2854,7 +2854,7 @@ end Reach
 section Fn
 
 variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert}
-  {cert : String → Cert} {A : String → K → List E → List E → Prop}
+  {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop}
   {Prog : Core.Program}
 
 theorem blt_false {i n : ℕ} (h : n ≤ i) : Nat.blt i n = false := by
@@ -3103,9 +3103,9 @@ theorem funSpec_restrict {cs : List ℕ} {Kb : ℕ}
   cases hj : cs.contains j
   · intro fp k _ hP
     have := hP.1
-    simp only [Glob.restrict, hj, Bool.false_and, Bool.false_eq_true] at this
-  · have hs : (G.restrict cs).sig j = G.sig j := by simp only [Glob.restrict, hj, Bool.cond_true]
-    have hg : (G.restrict cs).good j = G.good j := by simp only [Glob.restrict, hj, Bool.true_and]
+    simp only [Glob.restrict, memNat_eq, hj, Bool.false_and, Bool.false_eq_true] at this
+  · have hs : (G.restrict cs).sig j = G.sig j := by simp only [Glob.restrict, memNat_eq, hj, Bool.cond_true]
+    have hg : (G.restrict cs).good j = G.good j := by simp only [Glob.restrict, memNat_eq, hj, Bool.true_and]
     have hP : Pre (G.restrict cs) L j = Pre G L j := by
       unfold Pre
       rw [hs, hg]
@@ -3337,12 +3337,12 @@ theorem cont_of {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f cf C m
 /-- **A checked function's run**, from its entry with `k` steps left, every window checked and
 each window's memory bounds and semantic pairs given by the statements before it: its body holds
 at its frame (`BodyHoldsAt`), its calls located at frames with `A`, and a run of a function other
-than `main` returns in fewer steps. Its frame is in the memory and its body holds under the frame's valuation, `cert cf.name`
+than `main` returns in fewer steps. Its frame is in the memory and its body holds under the frame's valuation, `cert cf.id`
 being its certificate. -/
 theorem checkWins_run {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f cf C main i = true)
-    (hf : f ∈ Data.functions) (hfind : Prog.find? cf.name = some cf) (hpows : C.facts.pows.Ok)
+    (hf : f ∈ Data.functions) (hfind : Prog.find? cf.id = some cf) (hpows : C.facts.pows.Ok)
     (hκ : κ ≤ 32) {fp : K} (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ}
-    (hcert : cert cf.name = C)
+    (hcert : cert cf.id = C)
     (hC : ∀ i, FunSpecLtReached guestProgram L k (G.sig i).entry (Pre G L i) (Post Prog G L cert A i))
     (hjt : JTHolds G L) (henv : EnvHolds L fp C.facts.entryEnv) (hpre : BndHolds L fp C.pre)
     (hmem : MemPre L fp C.mem) (hsem : SemHolds G L fp C.sem)
@@ -3351,7 +3351,7 @@ theorem checkWins_run {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f 
         MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧
           SemHolds G L fp (C.cutAt i).sems)
     (hsafe : SafeReached guestProgram L k ⟨addressOfIndex f.entryPc, fp⟩) :
-    BodyHoldsAt Prog L cert A cf.name fp (frameWords L fp 2 cf.params.length)
+    BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
       (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
@@ -3422,7 +3422,7 @@ theorem checkWins_run {main : Bool} (hc : ∀ i ≤ C.cuts.length, checkWin G f 
       obtain ⟨d, hd, -⟩ := Option.bind_eq_some_iff.mp hr
       obtain ⟨i, hi, -⟩ := (Core.read_some_iff (by omega) L _ d).mp hd
       exact ⟨i, i.isLt, by simpa [addressOfIndex] using hi⟩
-  have hval : frameVal L cert cf.name fp = valG L fp C := by rw [frameVal, hcert]
+  have hval : frameVal L cert cf.id fp = valG L fp C := by rw [frameVal, hcert]
   exact ⟨⟨cf, hfind, hval ▸ hpar, hval ▸ hbody⟩, hpost, fun hm ↦ hback hm, hA, hpar, hbody⟩
 
 end Fn

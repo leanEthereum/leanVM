@@ -27,13 +27,13 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 @[expose] public section
 
 /-- **A found function's relation is its core function's.** -/
-theorem rel_iff_fnSem {P : Program} {rd : Reader} {n : String} {f : Fn} (h : P.find? n = some f)
+theorem rel_iff_fnSem {P : Program} {rd : Reader} {n : FnId} {f : Fn} (h : P.find? n = some f)
     (args rets : List E) : P.Rel rd n args rets ↔ f.Sem (P.Rel rd) rd args rets := by
   rw [rel_iff, h]
   simp only [Option.some.injEq, exists_eq_left']
 
 /-- The same at a finite depth: the body's calls one level shallower. -/
-theorem relN_succ_iff_fnSem {P : Program} {rd : Reader} {n : String} {f : Fn}
+theorem relN_succ_iff_fnSem {P : Program} {rd : Reader} {n : FnId} {f : Fn}
     (h : P.find? n = some f) (d : ℕ) (args rets : List E) :
     P.relN rd (d + 1) n args rets ↔ f.Sem (P.relN rd d) rd args rets := by
   simp only [Program.relN, h, Option.some.injEq, exists_eq_left']

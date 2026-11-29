@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Steps
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # Windows of the chain and load checks
@@ -19,9 +20,9 @@ cells `lo ≤ i < lo + n`; `check_of_blocks` and `loadsOk_of_wins` put windows o
 covering the chain together.
 
 The checks are membership tests, so a check of a sublist is one of the list (`blocksOk_sub`,
-`loadsWin_sub`). A window searches only from where its atoms start: `blocksFrom` after the
-`KECCAK` before its first block (`afterKeccaks`), `loadsFrom` from its first cell's load, so its
-cost does not grow with its place in the body (`blocksOk_of_from`, `loadsWin_of_from`).
+`loadsWin_sub`). A window searches only from where its atoms start: `blocksFrom` from a given
+position at or before its first block's atoms (`dropR`), `loadsFrom` from its first cell's load, so
+its cost does not grow with its place in the body (`blocksOk_of_from`, `loadsWin_of_from`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -32,27 +33,10 @@ open scoped VDec
 
 @[expose] public section
 
-/-- The atoms after the first `n` `KECCAK`s. -/
-def afterKeccaks : ℕ → List Atom → List Atom
-  | 0, as => as
-  | _ + 1, [] => []
-  | n + 1, .keccak .. :: as => afterKeccaks n as
-  | n + 1, _ :: as => afterKeccaks (n + 1) as
-
-theorem mem_of_afterKeccaks {n : ℕ} {as : List Atom} {a : Atom} (h : a ∈ afterKeccaks n as) :
-    a ∈ as := by
-  induction as generalizing n with
-  | nil => cases n <;> simp [afterKeccaks] at h
-  | cons b as ih =>
-    cases n with
-    | zero => exact h
-    | succ n =>
-      cases b <;> simp only [afterKeccaks] at h <;> exact List.mem_cons_of_mem _ (ih h)
-
 namespace ChainSpec
 
 /-- Blocks `lo ≤ k < lo + n` of the chain pass the checker. -/
-def blocksOk (s : ChainSpec) (atoms : List Atom) (lo n : ℕ) : Bool :=
+noncomputable def blocksOk (s : ChainSpec) (atoms : List Atom) (lo n : ℕ) : Bool :=
   (List.range' lo n).all fun k =>
     s.blockOk atoms k && (List.range 9).all (s.rateAt atoms k) &&
       (List.range 4).all fun j => s.capAt atoms k (9 + j)
@@ -76,14 +60,14 @@ theorem blocksOk_sub {s : ChainSpec} {l l' : List Atom} (hs : ∀ a ∈ l, a ∈
   exact fun k hk => ⟨⟨s.blockOk_sub hs (h k hk).1.1, fun c hc => s.rateAt_sub hs ((h k hk).1.2 c hc)⟩,
     fun j hj => s.capAt_sub hs ((h k hk).2 j hj)⟩
 
-/-- Blocks `lo ≤ k < lo + n`, their atoms searched after the `lo`-th `KECCAK` (block `lo - 1`'s),
-which every one of them follows: a window's searches start at the window. -/
-def blocksFrom (s : ChainSpec) (atoms : List Atom) (lo n : ℕ) : Bool :=
-  s.blocksOk (afterKeccaks lo atoms) lo n
+/-- Blocks `lo ≤ k < lo + n`, their atoms searched from position `start` on, which a window sets
+at its first block's atoms: its searches start at the window. -/
+noncomputable def blocksFrom (s : ChainSpec) (atoms : List Atom) (start lo n : ℕ) : Bool :=
+  s.blocksOk (B2C.dropR atoms start) lo n
 
-theorem blocksOk_of_from {s : ChainSpec} {atoms : List Atom} {lo n : ℕ}
-    (h : s.blocksFrom atoms lo n = true) : s.blocksOk atoms lo n = true :=
-  blocksOk_sub (fun _ ha => mem_of_afterKeccaks ha) h
+theorem blocksOk_of_from {s : ChainSpec} {atoms : List Atom} {start lo n : ℕ}
+    (h : s.blocksFrom atoms start lo n = true) : s.blocksOk atoms lo n = true :=
+  blocksOk_sub (fun _ ha => List.mem_of_mem_drop (B2C.dropR_eq atoms start ▸ ha)) h
 
 end ChainSpec
 
@@ -121,12 +105,12 @@ def loadOffIs (o : ℕ) : Atom → Bool
   | _ => false
 
 /-- Cells `lo ≤ i < lo + n`, their loads searched from the first load at offset `lo` on. -/
-def loadsFrom (atoms : List Atom) (p : V) (msg : List (Option V)) (lo n : ℕ) : Bool :=
-  loadsWin (atoms.dropWhile fun a => !loadOffIs lo a) p msg lo n
+noncomputable def loadsFrom (atoms : List Atom) (p : V) (msg : List (Option V)) (lo n : ℕ) : Bool :=
+  loadsWin (B2C.dropWhileR (fun a => !loadOffIs lo a) atoms) p msg lo n
 
 theorem loadsWin_of_from {atoms : List Atom} {p : V} {msg : List (Option V)} {lo n : ℕ}
     (h : loadsFrom atoms p msg lo n = true) : loadsWin atoms p msg lo n = true :=
-  loadsWin_sub (fun _ ha => (List.dropWhile_suffix _).subset ha) h
+  loadsWin_sub (fun _ ha => (List.dropWhile_suffix _).subset (B2C.dropWhileR_eq _ atoms ▸ ha)) h
 
 end
 end LeanVM.Guest.B1.Digest

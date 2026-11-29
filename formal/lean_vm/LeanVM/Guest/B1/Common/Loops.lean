@@ -35,7 +35,7 @@ def AtomsBody (rd : Reader) (params : List V) (A : List Stmt) (args : List E) : 
 /-- **A loop of atoms**: its relation at depth `d + 1` is its body's meaning, the guard `x·g + N`
 in `K` and, when it is nonzero, the call at `x·g`, when the body computes the guard at `c` and the
 call's arguments. -/
-theorem loop_step_atoms {P : Core.Program} {rd : Reader} {f : String} {fn : Fn}
+theorem loop_step_atoms {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn}
     (hf : P.find? f = some fn) {A : List Stmt} {c : ℕ} {args : List V}
     (hb : fn.body = A ⧺ [.callIf (.n c) f args, .ret []]) (hA : AllAtoms A)
     {x N : E} {rest : List E}

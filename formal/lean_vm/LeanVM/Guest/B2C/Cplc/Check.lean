@@ -229,14 +229,13 @@ noncomputable def nxC (D : CD) (o : ℕ) : ℕ := gv wNx D.nx o
 
 /-! ## Instructions -/
 
-/-- **A non-jump instruction at offset `pc` of block `B` holds by its rule `t` and references
-`r1`, `r2`** (and `xw` at `pc` for the rare third). -/
-noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetInstruction → Bool
-  | .set o k0 k1 => (Nat.beq t 1 || Nat.beq t 2) && cstEq D B o r1 k0 k1 && Nat.blt k0 18446744073709551616
-  | .xor a b d =>
+/-- `instrOk`'s `XOR`. -/
+noncomputable def iXor (D : CD) (B t r1 : ℕ) (a b d : ℕ) : Bool :=
     let x := atomIn D B (Nat.sub r1 1)
     Nat.beq t 3 && !Nat.beq r1 0 && Nat.beq (kind x) 2 && perm3 a b d (c0 x) (c1 x) (c2 x)
-  | .mul a b d =>
+
+/-- `instrOk`'s `MUL`. -/
+noncomputable def iMul (D : CD) (P : PowTree) (pc B : ℕ) (t r1 r2 : ℕ) (a b d : ℕ) : Bool :=
     let x := atomIn D B (Nat.sub r1 1)
     (Nat.beq t 10 && !Nat.beq r1 0 && Nat.beq (kind x) 3 && Nat.beq (c0 x) d && pairEq (c1 x) (c2 x) a b) ||
     (Nat.beq t 11 && !Nat.beq r1 0 && Nat.beq (kind x) 6 && Nat.beq (c2 x) d && pairEq (c0 x) (c1 x) a b) ||
@@ -260,7 +259,13 @@ noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetIn
        let k0 := bits kw 0 64
        Nat.beq (Nat.land sa 3) 1 && Nat.beq (Nat.shiftRight kw 64) 0 && Nat.ble e1 D.fs && gpEq P k0 (Nat.sub D.fs e1) &&
          cstEq D B b r1 k0 0))
-  | .deref o1 o2 o3 .cell =>
+
+/-- `instrOk`'s `SET`. -/
+noncomputable def iSet (D : CD) (B t r1 : ℕ) (o k0 k1 : ℕ) : Bool :=
+  (Nat.beq t 1 || Nat.beq t 2) && cstEq D B o r1 k0 k1 && Nat.blt k0 18446744073709551616
+
+/-- `instrOk`'s `DEREF` of a cell. -/
+noncomputable def iCell (D : CD) (P : PowTree) (B t : ℕ) (r1 r2 : ℕ) (o1 o2 o3 : ℕ) : Bool :=
     (Nat.beq t 20 && (let x := atomIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && Nat.beq (kind x) 5 && Nat.beq (c0 x) o3 && Nat.beq (c1 x) o1 && Nat.beq (aux x) o2)) ||
     (Nat.beq t 21 && (let x := atomIn D B (Nat.sub r1 1)
@@ -288,24 +293,40 @@ noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) : OffsetIn
       (natSeq (nxC D o2) fun n ↦
        (Nat.beq (Nat.land n 3) 1 && eqv D B (Nat.shiftRight n 2) o3 r1) ||
        (Nat.beq (Nat.land n 3) 2 && Nat.beq (Nat.shiftRight n 2) o3 && Nat.ble o3 1)))
-  | .deref o1 o2 o3 .fp =>
+
+/-- `instrOk`'s `DEREF` of the return address. -/
+noncomputable def iPc (D : CD) (pc B : ℕ) (t r1 r2 : ℕ) (o1 o2 o3 : ℕ) : Bool :=
+    Nat.beq t 32 && Nat.beq o2 0 && (let x := callIn D B (Nat.sub r1 1)
+      !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1 && Nat.beq (cR x) (Nat.add pc 2)) &&
+      known D B o3 r2
+
+/-- `instrOk`'s `DEREF` of the frame pointer. -/
+noncomputable def iFp (D : CD) (B t : ℕ) (r1 r2 : ℕ) (o1 o2 o3 : ℕ) : Bool :=
     (Nat.beq t 30 && Nat.beq o2 1 && (let x := callIn D B (Nat.sub r1 1)
       !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1) && known D B o3 r2) ||
     (Nat.beq t 31 && Nat.beq o2 0 && known D B o3 r1 &&
       (let s := statC D o1
        Nat.beq (Nat.land s 3) 1 && Nat.beq (statC D (Nat.shiftRight s 2)) 1))
-  | .deref o1 o2 o3 .pc =>
-    Nat.beq t 32 && Nat.beq o2 0 && (let x := callIn D B (Nat.sub r1 1)
-      !Nat.beq r1 0 && !Nat.beq x 0 && Nat.beq (cQ x) o1 && Nat.beq (cR x) (Nat.add pc 2)) &&
-      known D B o3 r2
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd oC =>
+
+/-- `instrOk`'s `KECCAK`. -/
+noncomputable def iKeccak (D : CD) (B t r1 : ℕ) (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool)
+    (oC : LeanVM.Semantics.KeccakOutputCells) : Bool :=
     let x := atomIn D B (Nat.sub r1 1)
     Nat.beq t 40 && !Nat.beq r1 0 && Nat.beq (kind x) 9 && Nat.beq (c0 x) out &&
       Nat.blt m0 65536 && Nat.blt m1 65536 && Nat.blt m2 65536 && Nat.blt m3 65536 &&
       Nat.blt (Nat.add tail 3) 65536 && Nat.blt b8 65536 && Nat.blt (Nat.add cap 3) 65536 &&
       Nat.beq (c1 x) (Nat.add (bif inOdd then 1 else 0) (bif outOdd then 2 else 0)) &&
       Nat.beq (c2 x) oC.cellCount && Nat.beq (wideOf D x) (packL (keccakIns m0 m1 m2 m3 tail b8 cap))
-  | .jump .. => false
+
+/-- **A non-jump instruction at offset `pc` of block `B` holds by its rule `t` and references
+`r1`, `r2`** (and `xw` at `pc` for the rare third): one
+small function per instruction kind, which the kernel instantiates alone. -/
+noncomputable def instrOk (D : CD) (P : PowTree) (pc B t r1 r2 : ℕ) (ins : OffsetInstruction) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (iXor D B t r1) (iMul D P pc B t r1 r2)
+    (iSet D B t r1)
+    (fun o1 o2 o3 m ↦ LeanVM.Semantics.DerefMode.casesOn (motive := fun _ ↦ Bool) m (iCell D P B t r1 r2 o1 o2 o3)
+      (iPc D pc B t r1 r2 o1 o2 o3) (iFp D B t r1 r2 o1 o2 o3))
+    (fun _ _ _ ↦ false) (iKeccak D B t r1)
 
 /-- Cell `o` holds a word of `K` in block `B` by the witness `w` (`3` bits of kind, `18` of reference). -/
 noncomputable def cellK (D : CD) (B o w : ℕ) : Bool :=
@@ -376,9 +397,9 @@ noncomputable def pcRun (D : CD) (P : PowTree) (code : List OffsetInstruction) :
 noncomputable def pcOk (D : CD) (P : PowTree) (f : CompiledFunction) : Bool :=
   pcRun D P f.chunks.flatten 0 0 0 D.T.pcs 0 0 0 0
 
-/-- Offsets `[a, a + n)` of `f`'s code, its whole chunks before `a` dropped unflattened. -/
-def codeRange (f : CompiledFunction) (a n : ℕ) : List OffsetInstruction :=
-  (((f.chunks.drop (Nat.div a chunkSize)).flatten).drop (Nat.mod a chunkSize)).take n
+/-- Offsets `[a, a + n)` of `f`'s code, its whole chunks before `a` dropped unflattened, by the recursors. -/
+noncomputable def codeRange (f : CompiledFunction) (a n : ℕ) : List OffsetInstruction :=
+  Core.takeR (Core.dropR (Core.flatR (Core.dropR f.chunks (Nat.div a chunkSize))) (Nat.mod a chunkSize)) n
 
 /-- **The check of the offsets `[a, a + n)`** of a large function, `a` a multiple of `64`, from
 the walk's state at `a`: the jumps before it `jn`, the next run `rn`, the current run's end `e`
