@@ -36,6 +36,7 @@ public import X86.Pilot.Duplex
 public import X86.Pilot.Finalize
 public import X86.Pilot.HashFromState
 public import X86.Pilot.KeccakHash
+public import X86.Pilot.SpongeSample
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -289,6 +290,15 @@ theorem keccakHash [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Hash_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
   exact KeccakHash.spec (X86.Code.F.Hash_keccak_hash.placed h) hkf (memcpy h)
+
+/-- `verifier::transcript::Sponge::sample`, the next challenge: its contract at its address in the program,
+`Sponge::duplex`'s contract discharged. -/
+theorem spongeSample [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Sample_2.offset) SpongeSample.Pre SpongeSample.Post := by
+  have hdx := duplex h
+  have hdp := X86.Code.F.Duplex.placed h
+  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  exact SpongeSample.spec (X86.Code.F.Sample_2.placed h) hdx
 
 end
 
