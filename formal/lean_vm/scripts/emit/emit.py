@@ -44,7 +44,7 @@ class Scope:
         self.fa = {} if fa is None else fa
 
     def copy(self):
-        return Scope(self.fp, dict(self.avail), {k: list(v) for k, v in self.loads.items()}, dict(self.fa))
+        return Scope(self.fp, dict(self.avail), dict(self.loads), dict(self.fa))
 
 
 class St:
@@ -185,7 +185,8 @@ class Emitter:
         self.eff(i, st)
         self.push(i, st)
         if i[0] == 'deref' and i[4] == 'cell':
-            st.sc.loads.setdefault(i[3], []).append((i[1], i[2]))
+            # a new tuple, not an append: copies share the cells' entries (`Scope.copy`)
+            st.sc.loads[i[3]] = st.sc.loads.get(i[3], ()) + ((i[1], i[2]),)
 
     def avail_load(self, sc, d, p, off):
         return (p, off) in sc.loads.get(d, ())
