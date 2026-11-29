@@ -134,11 +134,23 @@ theorem op_w (hx : RunCtx prog Γ₀ L fp hdr FS Ag cl KR) (h : List LHint) (o :
   cases o
   case jump oc od of =>
     simp only [wS] at hw
-    simp only [cplS, OpSem]
+    simp only [cplS, OpSem, FpSem, true_and]
     exact jw_at hx.ag hw (hn _ _ _ hK) (fun d f => hj _ _ d f hK)
+  case deref p off d mode =>
+    cases mode
+    case fp =>
+      simp only [wS, FpW] at hw
+      simp only [cplS, OpSem, FpSem]
+      refine ⟨?_, hw.1 κ L hx.ag, hn _ _ _ hK hw.2.2⟩
+      simp only [onL, idx_mul]
+      exact hw.2.1 κ L hx.ag
+    all_goals
+      simp only [wS] at hw
+      simp only [cplS, OpSem, FpSem, true_and]
+      exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
   all_goals
     simp only [wS] at hw
-    simp only [cplS, OpSem]
+    simp only [cplS, OpSem, FpSem, true_and]
     exact ⟨hw.1 κ L hx.ag, hn _ _ _ hK hw.2⟩
 
 /-- **The empty block.** -/

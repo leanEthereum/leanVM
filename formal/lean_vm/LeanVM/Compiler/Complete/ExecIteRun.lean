@@ -163,7 +163,7 @@ theorem TOut.bindG {pc e1 e2 : ℕ} {a : Track} {N1 N : Track → Prop} {kj1 kj 
 theorem At.add {en : List Ev} {nb nc : ℕ} {st : MSt} {a : Track} (hA : X.At en nb nc st a) (c : Cell) :
     X.At en nb nc (st.add c) (a.add (· = X.fp + c)) :=
   ⟨hA.inv.cong rfl rfl hA.inv.hq (grows_add _ _) rfl rfl (hA.inv.minv.add (grows_add _ _) (Or.inr rfl)),
-    hA.calls, hA.res⟩
+    hA.calls, hA.res, hA.lastU⟩
 
 theorem PathK.nil_eq {en : List Ev} {K : List Ev} (h : X.PathK en [] K) : en ++ K = X.es := by
   unfold PathK at h; rw [walk] at h; simpa using h
@@ -297,7 +297,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
       (st2.add bdest).fresh (a2.add (· = X.fp + bdest)) :=
     ⟨hI4.cong rfl rfl hhq2 (grows_refl _) rfl rfl
       ⟨fun c h => hI4.minv.S c h, fun o k h => hI4.minv.H o k h, fun c h => hI4.minv.ones c h⟩,
-      by rw [calls_inK, calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1⟩
+      by rw [calls_inK, calls_atomsEv]; exact hA.calls, fun hh => (hres2 (hA.res hh)).1, hA.lastU⟩
   have hW3 : ∀ cc, st2.has cc = true → (a2.add (· = X.fp + bdest)).W (X.fp + cc) :=
     fun cc hcc => Or.inl (hI2.minv.S cc hcc)
   have hnoh1 := hX.noHint hpos1 (by simpa using noHints_at hnh1 (i := 0) (by omega))
@@ -422,7 +422,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
           (joinAll (st2.add bdest) [stZ', (st2.add bdest).fresh]) (a2.add (· = X.fp + bdest)) :=
         ⟨hA5.inv.cong (by rw [hjc]; exact hcur2.symm) (by rw [hjq.1, hjq.2]; rfl) hhq2
           (grows_refl _) rfl rfl (joinAll_sound hI3.minv (by simp) hA5.inv.minv), hA5.calls,
-          fun hh => hjres _ (by simp) (hA5.res hh)⟩
+          fun hh => hjres _ (by simp) (hA5.res hh), hA5.lastU⟩
       refine TOut.cast_e (e := elseAt pos zero false) ?_
         (by simp only [elseAt, stmtSize, Bool.false_eq_true, ↓reduceIte]; omega)
       exact TOut.refl ⟨by rw [hopsS], ⟨[], by rw [hopsS']; rfl⟩,

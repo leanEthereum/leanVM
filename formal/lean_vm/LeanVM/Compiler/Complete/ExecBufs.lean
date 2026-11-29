@@ -542,7 +542,7 @@ theorem ite_none {p : Prop} [Decidable p] {α : Type} {x : Option α} {y : α}
 theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
     BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
   unfold fireH at h
-  obtain ⟨-, h⟩ := ite_none h
+  replace h := (ite_none (ite_none h).2).2
   split at h
   · next s1 h1 =>
     obtain ⟨-, rfl⟩ := need_some h
@@ -552,7 +552,7 @@ theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st'
 theorem fireHD_bq {st st' : MSt} {hs : List LHint} (h : fireHD cx st hs = some st') :
     BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
   unfold fireHD at h
-  obtain ⟨-, h⟩ := ite_none h
+  replace h := (ite_none (ite_none h).2).2
   split at h
   · next s1 h1 =>
     obtain ⟨-, rfl⟩ := need_some h
@@ -564,8 +564,7 @@ theorem stepOp_bq {st : MSt} {hs : List LHint} {o : LOp} {cs : List Stmt} {st' :
     ∃ as bs : List Atom, cs = as.map Stmt.atom ++ bs.map Stmt.atom ++ cs' ∧
       BQ cx.locs cx.pk st st' (IW.bufsOf hs) (bufHints (atomsEv as) ++ bufHints (atomsEv bs)) := by
   unfold stepOp at h
-  split at h
-  · cases h
+  replace h := (ite_none (ite_none h).2).2
   · split at h
     · next s1 c1 h1 =>
       split at h
@@ -1137,7 +1136,7 @@ theorem look_call (h : List LHint) (c : CallSite) : LS cx σ (.call h c) := by
   have hs2 : (∃ f a r, s = .call f a r) ∨ (∃ cv f a, s = .callIf cv f a) := by
     cases s <;> simp at hc ⊢
   have htr' : c.tail = true → retNext rest = true := by
-    intro ht; simpa [ht] using htr
+    intro ht; simp [ht] at htr
   obtain ⟨as, rfl, hb⟩ := drain_bq h1
   have key : ∃ st3, fireH cx (st2.add c.entry) moved = some st3 ∧
       ∃ st0 st5, (match c.loop with

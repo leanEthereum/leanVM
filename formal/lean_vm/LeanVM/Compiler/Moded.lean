@@ -315,10 +315,20 @@ def opHint : LHint → Bool
   | .allocFrameSel .. => false
   | _ => true
 
+/-- Where a `cellAddress` hint may sit: only on the frame pointer's `DEREF` that `selfFp` emits
+through its pointer cell, the hint's cell the next one; none at a control statement's head
+(`none`). -/
+def caOn : Option LOp → LHint → Bool
+  | some (.deref p off d .fp), .resolved (.cellAddress q c) =>
+      p == q && off == 0 && d == 0 && c == q + 1
+  | _, .resolved (.cellAddress ..) => false
+  | _, _ => true
+
 /-- Hints fire at a control statement's head, none a callee frame's reservation: every core hint
 queued fires there. -/
 def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   if !hs.all opHint then none else
+  if !hs.all (caOn none) then none else
   match fire cx st hs with
   | some st' => need st'.hq.isEmpty st'
   | none => none
@@ -326,6 +336,7 @@ def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
 /-- Hints fire at a fused dispatch's head, its last the callee frame's reservation. -/
 def fireHD (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   if !hs.dropLast.all opHint then none else
+  if !hs.all (caOn none) then none else
   match fire cx st hs with
   | some st' => need st'.hq.isEmpty st'
   | none => none
@@ -481,6 +492,7 @@ fire, it runs. -/
 def stepOp (cx : MCx) (st : MSt) (hs : List LHint) (o : LOp) (cs : List Stmt) :
     Option (MSt × List Stmt) :=
   if !hs.all opHint then none else
+  if !hs.all (caOn (some o)) then none else
   match fill cx (hs.countP isCoreHint) st cs with
   | some (st, cs) =>
       match fire cx st hs with
@@ -617,12 +629,13 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       | some moved =>
       match drain cx st cs with
       | some (st, s :: rest) =>
-          if c.tail && !retNext rest then none else
+          if c.tail then none else
           match fireH cx st (hintsAt cx pos) with
           | some st =>
               let ok := match s with
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
-                    args.length == c.args.length && rets.length == c.rets.length
+                    args.length == c.args.length && rets.length == c.rets.length &&
+                    (rets.zip c.rets).all fun q => isCell cx q.1 q.2
                 | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
                     args.length == c.args.length && c.rets.isEmpty && c.loop.isSome
                 | _ => false
@@ -667,7 +680,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           match fireHD cx st (hintsAt cx pos) with
           | some st =>
               if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
-                  rs.length == rets.length) then none else
+                  rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) then none else
               match storeArgs st nfp args with
               | some st =>
                   let st := ((st.addH nfp 1).add joinCell).addH nfp 0
