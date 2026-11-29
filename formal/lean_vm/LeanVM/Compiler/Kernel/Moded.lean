@@ -358,6 +358,11 @@ theorem modedBK_eq : modedBK = modedB := by
   funext n pf
   exact hoistFnK_eq n pf
 
+/-- The kernel's hoisting of a function no reservation follows late: its emitted code. -/
+theorem hoistFnK_of_lateFree {n : Nat} {pf : PFn} (h : lateFreeK pf = true) :
+    hoistFnK n pf = .ok (emitFn pf).1 := by
+  simp only [hoistFnK, h, ↓reduceIte]
+
 /-! ## The jump tables' slots -/
 
 /-- A slot holds what a table entry asks: `some f` the entry of `f`. -/
@@ -753,7 +758,7 @@ theorem armsAccK_append (cx : MCx) (hk : Nat → List LHint) (base : MSt) :
   | _ :: _, _, [], _, _, _, _, _, _, _, _, _, h => by simp [armsAccK] at h
 
 /-- A stage's arms from arm `a`, by the run of `m` arms there. -/
-theorem arms_part {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List (List PStmt)}
+theorem accArms_part {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List (List PStmt)}
     {as : List (List Stmt)} {a m pos j n pos' j' : Nat} {more : Bool} {acc acc' : JAcc}
     (h : armsAccK cx hk base ((pas.drop a).take m) ((as.drop a).take m) pos j n more acc =
       some (acc', pos', j')) :
@@ -762,7 +767,7 @@ theorem arms_part {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List 
   rw [← List.take_append_drop m (pas.drop a), ← List.take_append_drop m (as.drop a),
     armsAccK_append cx hk base _ _ _ _ _ _ _ _ _ _ _ _ h, drop_drop_add, drop_drop_add]
 
-theorem arms_end {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List (List PStmt)}
+theorem accArms_end {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List (List PStmt)}
     {as : List (List Stmt)} {k pos j n : Nat} {more : Bool} {acc : JAcc}
     (h1 : pas.length ≤ k) (h2 : as.length ≤ k) :
     armsAccK cx hk base (pas.drop k) (as.drop k) pos j n more acc = some (acc, pos, j) := by
@@ -770,7 +775,7 @@ theorem arms_end {cx : MCx} {hk : Nat → List LHint} {base : MSt} {pas : List (
   rfl
 
 /-- The arms of a core `match`, none of another statement. -/
-def matchArms : Stmt → List (List Stmt)
+def coreArmsK : Stmt → List (List Stmt)
   | .match_ _ arms => arms
   | _ => []
 
@@ -785,8 +790,8 @@ were) and the stages after it from the join. -/
 theorem stage_part {cx : MCx} {hk : Nat → List LHint} {sts : List (List (List PStmt))} {body : List Stmt}
     {k c pos pos' j' : Nat} {st : MSt} {acc : JAcc}
     (hs : k < sts.length) (hm : isMatch (body.getD c default) = true) (hc : c < body.length)
-    (h : armsAccK cx hk st (sts.getD k []) (matchArms (body.getD c default)) pos 0
-      (matchArms (body.getD c default)).length (k + 1 < sts.length) {} = some (acc, pos', j'))
+    (h : armsAccK cx hk st (sts.getD k []) (coreArmsK (body.getD c default)) pos 0
+      (coreArmsK (body.getD c default)).length (k + 1 < sts.length) {} = some (acc, pos', j'))
     (hok : acc.ok = true) :
     chkStagesK cx hk (sts.drop k) pos (body.drop c) st =
       chkStagesK cx hk (sts.drop (k + 1)) pos' (body.drop (c + 1)) (joinAcc st acc) := by
@@ -796,7 +801,7 @@ theorem stage_part {cx : MCx} {hk : Nat → List LHint} {sts : List (List (List 
   generalize body[c] = s at h hm ⊢
   cases s with
   | match_ xv arms =>
-    simp only [matchArms] at h
+    simp only [coreArmsK] at h
     obtain ⟨hp, hl⟩ := armsAccK_pos cx hk st _ _ _ _ _ _ _ _ _ _ h
     have hmore : (!(sts.drop (k + 1)).isEmpty) = decide (k + 1 < sts.length) := by
       cases e : sts.drop (k + 1) with
