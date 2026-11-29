@@ -76,6 +76,11 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "def main():\n    b = StackBuf(41)\n    hint_decompose_bits_exponent(b, GEN, 41)\n    return\n",
             "at most 40 bits",
         ),
+        // A start past `u32` became a runtime field value: `2^32` read as `GEN ** 32`, so the digits of `n >> 32`.
+        (
+            "def main():\n    d = StackBuf(2)\n    hint_decompose_digits_exponent(d, GEN ** 5, 8, 2, 4, 4294967296)\n    return\n",
+            "does not fit in u32",
+        ),
         // `at + count` wrapped to 1, and the windows were written below the buffer.
         (
             "def main():\n    b = StackBuf(1)\n    hint_windows_exponent(b, GEN, 0, 1, 2, 4294967295)\n    return\n",
@@ -168,6 +173,31 @@ fn programs_compile_as_written() {
 fn nested_return_in_main_is_rejected() {
     let src = "def main():\n    x = 1\n    if x == 1:\n        return\n    assert x == 2\n    return\n";
     let _ = compile(&parse(src).expect("parse"));
+}
+
+/// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
+/// makes.
+#[test]
+fn valued_return_in_main_is_rejected() {
+    let check = "def check(v):\n    assert v == 1\n    return v\n\n";
+    for src in [
+        format!("{check}def main():\n    x = hint_witness(\"x\")\n    return check(x)\n"),
+        "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
+        "def main():\n    return 0\n".to_string(),
+    ] {
+        let ast = parse(&src).expect("parse");
+        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
+            panic!("compiled: {src:?}");
+        };
+        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
+    }
+    compile(
+        &parse(&format!(
+            "{check}def main():\n    x = hint_witness(\"x\")\n    y = check(x)\n    return\n"
+        ))
+        .unwrap(),
+    );
 }
 
 /// The copy-removal pass (`opt.rs`) across branches and dispatch arms: an honest program runs, and one whose assert
@@ -296,6 +326,36 @@ fn def_named_like_a_constant_is_rejected() {
     }
     parse(&format!(
         "N = 3\n\ndef fN(a):\n    return a * N\n\n{main}    y = fN(x)\n    return\n"
+    ))
+    .unwrap();
+}
+
+/// Python and the parser found a string literal's end in different places, so what one read as a comment the other
+/// read as code: the `assert` after `"x\"` and `"""x"`, or the parameter rebinding behind `'''`, compiled where Python
+/// reads string text, or nothing compiled for the `check(x)` that Python's f-string runs.
+#[test]
+fn string_syntax_python_reads_otherwise_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("{main}    y = hint_witness(\"y\\\")  # \"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\\\", x)  # \"); assert x == 1\n    return\n"),
+        format!("{main}    y = hint_witness(\"\"\"y\")  # \"\"\"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\"f\"{{check(x)}}\", x)\n    return\n"),
+        format!("{main}    y = hint_witness(\"y\" f\"{{check(x)}}\")\n    return\n"),
+        format!("{main}    print(\"a\"\"b\", x)\n    return\n"),
+        format!(
+            "def check(v) -> \"\"\":\n    v = 1  # \"\"\":\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+        format!(
+            "def check(v) -> ''':\n    v = 1  # ''':\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(err.contains("Python"), "{err}, for {src:?}");
+    }
+    // Quotes, `#` and backslashes in a comment, and `#` and `'` inside a string literal, are as Python reads them.
+    parse(&format!(
+        "{main}    print(\"x # it's\", x)  # a \"quote\", a 'quote', a \\ and \"\"\"\n    return\n"
     ))
     .unwrap();
 }

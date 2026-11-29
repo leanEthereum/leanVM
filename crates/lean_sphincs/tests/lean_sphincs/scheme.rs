@@ -60,5 +60,21 @@ fn known_answer() {
     assert_eq!(pk.to_bytes()[..], pk_bytes[..]);
     let signature = sign(&sk, &message);
     assert_eq!(signature.to_bytes()[..], sig_bytes[..]);
+    let sk_prf = keccak256::Hasher::new()
+        .update(b"leanSPHINCS")
+        .update(&sk)
+        .update(&[1])
+        .finalize();
+    let randomizer = |context: &[u8; 11]| {
+        keccak256::Hasher::new()
+            .update(&sk_prf)
+            .update(&pk_bytes[..N])
+            .update(&[0, 11])
+            .update(context)
+            .update(&message)
+            .finalize()
+    };
+    assert_eq!(randomizer(b"leanSPHINCS")[..N], sig_bytes[..N]);
+    assert_ne!(randomizer(b"LeanSPHINCS")[..N], sig_bytes[..N]);
     assert!(verify(&pk, &message, &signature));
 }

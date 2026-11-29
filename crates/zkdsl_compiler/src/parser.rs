@@ -22,8 +22,8 @@ pub(crate) use consts::const_int_expr;
 use consts::{apply_replacements, eval_const_int, gpow_bound, is_int_arith, parse_gpow_bound};
 pub use consts::{f128_literal, parse_const};
 use expr::{
-    binding_name, call_args, is_ident, non_ascii_code, not_reserved, parse_expr, split_assign, split_aug,
-    split_once_top, split_top, string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
+    binding_name, call_args, is_ident, non_ascii_code, not_reserved, parse_expr, python_string_mismatch, split_assign,
+    split_aug, split_once_top, split_top, string_lit, strip_comment, strip_const_wrapper, top_level_cmp,
 };
 pub(crate) use subst::{subst_all, subst_stmts, subst_var};
 /// Parse zkDSL source (the Python-shaped surface syntax of `zkDSL.md`) into an
@@ -86,6 +86,12 @@ pub fn parse_with_constants(
             ));
         }
         let no_comment = strip_comment(raw);
+        if let Some(what) = python_string_mismatch(no_comment) {
+            return Err(locate(
+                src_line + 1,
+                format!("{what}: write a string literal as `\"…\"`, with no backslash, quote or prefix"),
+            ));
+        }
         if let Some(c) = non_ascii_code(no_comment) {
             return Err(locate(
                 src_line + 1,

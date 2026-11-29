@@ -41,14 +41,14 @@ from snark_lib import *   # for Python tooling; skipped by the compiler
 
 def main():               # required entry point
     ...
-    return
+    return                # bare: main has no caller, so a value here is a compile error
 
 def helper(a, b):         # other functions
     ...
     return a * b
 ```
 
-`import snark_lib` / `from snark_lib import *` are the only imports accepted, each unindented and alone on its line (a comment may follow); anything else is a compile error, including a named import, an alias, a function-local import or a `;` statement after the import (no multi-file programs yet). Comments (`#`) and blank lines are free. Indentation is block structure, as in Python. A line ends at `\n` or `\r\n`, is indented with spaces, holds no control character but a tab, and is ASCII outside comments and string literals: a lone `\r`, where Python starts a new line, a form feed, after which Python restarts the indentation count, a tab in the indentation, which an editor shows four or eight columns wide, and a non-ASCII name, which Python reads NFKC-normalized (`𝐱` is `x`), are compile errors.
+`import snark_lib` / `from snark_lib import *` are the only imports accepted, each unindented and alone on its line (a comment may follow); anything else is a compile error, including a named import, an alias, a function-local import or a `;` statement after the import (no multi-file programs yet). Comments (`#`) and blank lines are free. Indentation is block structure, as in Python. A line ends at `\n` or `\r\n`, is indented with spaces, holds no control character but a tab, and is ASCII outside comments and string literals: a lone `\r`, where Python starts a new line, a form feed, after which Python restarts the indentation count, a tab in the indentation, which an editor shows four or eight columns wide, and a non-ASCII name, which Python reads NFKC-normalized (`𝐱` is `x`), are compile errors. A string literal (a `print` label, a `hint_witness` stream name) runs from one `"` to the next, so outside comments a backslash, a `'`, two literals in a row (`"a""b"`, `"""`) and a prefixed literal (`f"…"`) are compile errors: Python reads each as other string syntax, which ends the string, and with it the line, somewhere else.
 
 Ordinary functions may return scalars, `HeapBuf` pointers, and `StackBuf` values, including mixtures in a tuple return. A returned `StackBuf(n)` has a compile-time-known size: its `n` cells are copied through `n` consecutive return slots and the caller binds the result as a new `StackBuf(n)`. A `HeapBuf` return is just its one-cell pointer; the allocation hint already ran where the buffer was created, so no size metadata needs to cross the call.
 
@@ -132,7 +132,7 @@ def main():
 
 An assignment must bind as many names as the function returns. To use only `x`, still bind `y`; to discard every result, call the function as a statement.
 
-Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement, where it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
+Functions may recurse. Each call gets a **fresh frame**: the frame pointer is prover-hinted (write-once memory makes an unconstrained cell prover-chosen), arguments and the return address/frame are stored with `DEREF`s, and control transfers with one `JUMP`. Cost: about `n_args + n_returns + 4` instructions per call. A function's result count is that of its top-level `return`, so one that returns values must end in an explicit `return`; one that returns nothing may leave it out, the compiler closing it with a bare `return`. In `main`, a `return` may only be the last statement and takes no value; there it is a no-op (main halts at a sentinel automatically); one in a `mul_range` body leaves the loop.
 
 ### `StackBuf` parameters
 
