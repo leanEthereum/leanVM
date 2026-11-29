@@ -82,6 +82,7 @@ public import X86.Pilot.KeccakInputsTask
 public import X86.Pilot.SplitEqLanes
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.LanesDrop
+public import X86.Pilot.ProductsTask
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -636,6 +637,15 @@ theorem lanesDrop [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_18.offset) LanesDrop.Pre LanesDrop.Post :=
   LanesDrop.spec (X86.Code.F.Ptr_drop_glue_18.placed h) hfree
+
+/-- The pool task of `stable_lean_vm_core::gkr::products` (`parallel::map_collect`): its contract at its address in the
+program, `gkr::known`'s, `F128x8::mul_unreduced`'s and `Acc8::reduce`'s contracts discharged. -/
+theorem productsTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_17.offset) ProductsTask.Pre ProductsTask.Post :=
+  ProductsTask.spec (X86.Code.F.New_call_17.placed h)
+    (Spec.at_entry (X86.Code.F.Gkr_known.placed h) X86.Code.F.Gkr_known.entry_at (gkrKnown h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
