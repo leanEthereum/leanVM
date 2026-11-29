@@ -120,6 +120,7 @@ public import X86.Pilot.NC33Spec
 public import X86.Pilot.LeavesSpec
 public import X86.Pilot.MessageSpec
 public import X86.Pilot.ClaimLists
+public import X86.Pilot.Concat
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1036,6 +1037,13 @@ theorem claimLists [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
   ClaimLists.spec (X86.Code.F.Statement_claim_lists.placed h)
     (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
       (rustAllocNN h hmal hpm))
+
+/-- `<[&[F128]] as Concat<F128>>::concat`: its contract at its address in the program, given a `malloc` that
+succeeds, `memcpy`'s contract discharged. -/
+theorem concat [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Concat.offset) Concat.Pre Concat.Post :=
+  Concat.spec (X86.Code.F.Concat.placed h) hmal (memcpy h)
 
 end
 
