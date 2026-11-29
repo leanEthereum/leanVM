@@ -1,6 +1,7 @@
 import Statement.Prover.Execute
 import LeanVM.Protocol.Verifier
 import LeanVM.Cli.Common
+import LeanVM.Cli.Execute
 import LeanVM.Prover.Advice
 
 /-!
@@ -12,7 +13,7 @@ import LeanVM.Prover.Advice
 `LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin` and `trace.txt`: the memory's size, every cell
 and the step count. It prints each case's time and exits with `1` if a case differs or fails. A
 case whose `bytecode.bin` is the previous case's, byte for byte (the guest's cases), reuses its
-decoded program.
+decoded program and the executor's decoding of its instructions (`executeWith`, `execute_eq`).
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
@@ -41,15 +42,21 @@ def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
   let some words := wordsOfBytes bytes | throw (IO.userError "bad bytecode")
   IO.ofExcept (decodeProgram words)
 
+/-- A program and the executor's decoding of its instructions (`opsOf`). -/
+abbrev Decoded := LeanIsaProgram × Except (ℕ × Fault) (List Op)
+
 /-- One case: `true` when the executions agree. `last` holds the previous case's bytecode and
 program. -/
-def runCase (last : IO.Ref (Option (ByteArray × LeanIsaProgram))) (dir : String) : IO Bool := do
+def runCase (last : IO.Ref (Option (ByteArray × Decoded))) (dir : String) : IO Bool := do
   let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
   let bytes ← IO.FS.readBinFile (dir ++ "/bytecode.bin")
-  let prog ← match ← last.get with
-    | some (previous, prog) => if previous.data == bytes.data then pure prog else programOf bytes
-    | none => programOf bytes
-  last.set (some (bytes, prog))
+  let decoded : Decoded ← match ← last.get with
+    | some (previous, decoded) =>
+      if previous.data == bytes.data then pure decoded
+      else do let prog ← programOf bytes; pure (prog, opsOf prog)
+    | none => do let prog ← programOf bytes; pure (prog, opsOf prog)
+  last.set (some (bytes, decoded))
+  let (prog, ops) := decoded
   let some digest := decodeDigest (← read "public_input.bin")
     | throw (IO.userError "bad public input")
   let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
@@ -60,7 +67,7 @@ def runCase (last : IO.Ref (Option (ByteArray × LeanIsaProgram))) (dir : String
     String.toNat?
   let [κ, steps, _] := nums | throw (IO.userError "bad trace.txt")
   let start ← IO.monoMsNow
-  match execute prog input adv with
+  match executeWith ops prog input adv with
   | .error (pc, f) =>
     IO.println s!"{dir}: FAIL at pc {pc}: {describe f}"
     return false
