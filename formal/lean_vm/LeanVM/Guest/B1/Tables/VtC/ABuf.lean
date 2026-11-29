@@ -1,16 +1,15 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.ABuf
 
-  A table's shared selector tables' honest words, as `verify_tables` allocates them.
+  Buffers of fixed-stride blocks, and the shared selector tables' honest words.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SAll
-public import LeanVM.Guest.B1.Selectors.SharedHonest
 
 /-!
-# A table's shared selector tables
+# Strided buffers
 
 `getD_flatMap_const`: a flattening of blocks of `S` words holds block `i` at `S·i`.
 

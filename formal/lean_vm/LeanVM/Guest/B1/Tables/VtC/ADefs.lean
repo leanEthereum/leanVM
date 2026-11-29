@@ -29,7 +29,7 @@ the witnesses, the callees' returns).
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (termsPure blockSel)
 
@@ -91,9 +91,7 @@ structure VtBases where
   stream : ℕ
   own : ℕ
 
-/-- The allocations' values, in order: the group buffers, `idxc_tab`, `zeta1`, each table's two
-shared selector tables, `block_index_mle`, the framework blocks' bits, the table blocks' digits,
-the zero check's three. -/
+/-- The allocations' values, in order. -/
 def vtAllocVars : List ℕ :=
   [34, 35, 36, 37] ++ ((List.range 6).flatMap fun t ↦ [vtShV t + 11, vtShV t + 15]) ++
     [767, 802, 822] ++ (List.range 3).map (fun b ↦ vtFwW b + 6) ++
@@ -191,27 +189,6 @@ noncomputable def ownL : TLay := (H.ownB B).zip (H.ownW B)
 
 end VtHonest
 
-theorem ssEqW_ssGW_le {n : ℕ} (hn : n < 32) : ssEqW n + ssGW n ≤ 384 := by
-  simp only [ssEqW, ssGW]; omega
-
-/-- **The own buffers' total size**, on a bus point of fewer than `32` coordinates. -/
-theorem vt_sizes_sum_le (H : VtHonest) (hμ : H.μ < 32) :
-    H.sizes.sum ≤ 3553 + H.μ + 9 * (H.n + 1) := by
-  have hsh : ((List.range 6).flatMap H.shSizes).sum ≤ 2304 := by
-    rw [show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.sum_append,
-      VtHonest.shSizes, List.sum_cons, List.sum_nil]
-    have h0 := ssEqW_ssGW_le (n := H.μ - H.τ 0) (by omega)
-    have h1 := ssEqW_ssGW_le (n := H.μ - H.τ 1) (by omega)
-    have h2 := ssEqW_ssGW_le (n := H.μ - H.τ 2) (by omega)
-    have h3 := ssEqW_ssGW_le (n := H.μ - H.τ 3) (by omega)
-    have h4 := ssEqW_ssGW_le (n := H.μ - H.τ 4) (by omega)
-    have h5 := ssEqW_ssGW_le (n := H.μ - H.τ 5) (by omega)
-    omega
-  simp only [VtHonest.sizes, List.sum_append, List.sum_cons, List.sum_nil, List.sum_replicate,
-    smul_eq_mul]
-  omega
-
 /-- **What the oracle answers**: the allocations' pointers, the witnesses, the callees'
 returns. -/
 structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
@@ -224,7 +201,7 @@ structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
   hwI : w 854 = indexMle (H.point.take H.lm) ∧ w 882 = indexMle (H.point.take 19)
   hwF : ∀ b < 3, w (vtFwW b + 10) = blockSel (vtSizesP H.lm H.τ) H.μ b H.point ∧
     w (vtFwW b + 11) = gen ^ H.offP.getD b 0
-  hwP : ∀ i < 51, w ((vtPushSel.getD i default).2.2.1 + 1) =
+  hwP : ∀ i < 51, w (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point ∧
     w (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       gen ^ H.offP.getD (3 + i) 0
@@ -237,11 +214,10 @@ structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
   hw3 : (List.range 8).map (fun i ↦ w (1588 + i)) = (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).1 ++
     [(H.args B).getD 5 0 * gen ^ 7 * gen ^ 2 * gen ^ 2 * gen ^ 2,
       (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).2.1, (vtBcR3 (vtF0 (H.args B) H.xs4) H.bcW).2.2]
-  hwC : ∀ i < 45, w ((vtCountSel.getD i default).2.2.1 + 1) =
-      blockSel (vtSizesC H.τ) H.μ i H.point ∧
-    w ((vtCountSel.getD i default).2.2.1 + 2) = gen ^ H.offC.getD i 0
-  /-- `selector_run_nibbles`' returns: `g^(n/4)` of each table's run length `n`. -/
-  hq : ∀ t < 6, w (vtShQ t) = gen ^ ((H.μ - H.τ t) / 4)
+  hwC : ∀ i < 45, w (vtSelE (vtCountSel.getD i default).2.2.1
+      (vtCountSel.getD i default).2.2.2.1) = blockSel (vtSizesC H.τ) H.μ i H.point ∧
+    w (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
+      gen ^ H.offC.getD i 0
 
 end
 end LeanVM.Guest.B1.Tables

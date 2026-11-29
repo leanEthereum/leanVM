@@ -114,20 +114,16 @@ theorem vt_shared {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : Val} 
     ∃ d, σ (.n (vtShLen t)) = gen ^ d ∧ point.length = d + τ ∧
       RunTables Lm.read (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
         (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d) := by
-  obtain ⟨m1, ⟨d, hd, hdv⟩, hq, hcall⟩ := vt_shared_raw hμ Lm h ht
+  obtain ⟨m1, ⟨d, hd, hdv⟩, hcall⟩ := vt_shared_raw hμ Lm h ht
   have ev := hkbt
   rw [hmu, hdv, ev, ← pow_add] at m1
   have hμd := gen_pow_inj (by omega) (by omega) m1
   refine ⟨d, hdv, hμd, ?_⟩
-  have hn := selector_run_nibbles_holds _ _ _ hq
-  simp only [RunNibblesOut] at hn
-  obtain ⟨n, hn, hnv, hqv⟩ := hn
-  rw [hdv] at hnv
-  have hdn : d = n := gen_pow_inj (by omega) (by omega) hnv
-  rw [← hdn] at hn hqv
   have hs := shared_selector_tables_holds _ _ _ hcall
   simp only [SharedSelOut] at hs
-  have hrun := hs d hn hdv hqv
+  obtain ⟨n, hn, hnv, hrun⟩ := hs
+  rw [hdv] at hnv
+  obtain rfl := gen_pow_inj (by omega) (by omega) hnv
   rw [ev] at hrun
   have hsql : gSquaresList.length = 34 := by simp [gSquaresList]
   exact hrun _ _ _ (by simp; omega) (by simp; omega) (by simp [hsql]; omega)

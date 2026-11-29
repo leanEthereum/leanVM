@@ -12,7 +12,7 @@ public import LeanVM.Guest.Memory.LiftPure
 # Words in a region
 
 `InR R p k`: the word at `p·g^k` lies in the region `R`. `roundRecOffs`: the offsets of a round
-record (`KR_CAP = 11` apart: the capacity, the cursor and the claim) at `x` and at `x·g`,
+record (`KR_CAP = 16` apart: the capacity, the cursor and the claim) at `x` and at `x·g`,
 which the pack rounds' loops read and write.
 -/
 

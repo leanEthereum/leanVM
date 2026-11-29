@@ -18,17 +18,18 @@ oracle, the word of a value's position in the table. `vtW_ok`: it answers `VtWOk
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
 
 /-- The push side's selector return values. -/
-def vtSelKP (i : ℕ) : ℕ := (vtPushSel.getD i default).2.2.1 + 1
+def vtSelKP (i : ℕ) : ℕ := vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
 
 /-- The count side's selector return values. -/
-def vtSelKC (i : ℕ) : ℕ := (vtCountSel.getD i default).2.2.1 + 1
+def vtSelKC (i : ℕ) : ℕ :=
+  vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1
 
 /-- **The values the oracle answers.** -/
 def vtWKeys : List ℕ :=
@@ -61,10 +62,6 @@ noncomputable def vtTail3 (H : VtHonest) (B : VtBases) : List E :=
 noncomputable def vtTailW (H : VtHonest) (B : VtBases) : List E :=
   vtTail1 H B ++ (vtTail2 H B ++ vtTail3 H B)
 
-/-- `selector_run_nibbles`' returns. -/
-noncomputable def vtQW (H : VtHonest) : List E :=
-  (List.range 6).map fun t ↦ gen ^ ((H.μ - H.τ t) / 4)
-
 /-- **Their honest words.** -/
 noncomputable def vtWVals (H : VtHonest) (B : VtBases) : List E :=
   (H.ownB B).map (fun b ↦ ofK (addressOfIndex b)) ++
@@ -76,7 +73,7 @@ noncomputable def vtWVals (H : VtHonest) (B : VtBases) : List E :=
     ((List.range 51).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
     ((List.range 45).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point,
-      gen ^ H.offC.getD i 0]) ++ vtTailW H B ++ vtQW H
+      gen ^ H.offC.getD i 0]) ++ vtTailW H B
 
 /-- **The honest oracle.** -/
 noncomputable def vtW (H : VtHonest) (B : VtBases) (i : ℕ) : E :=
@@ -112,7 +109,7 @@ theorem vtWVals_split :
       (((List.range 51).flatMap fun i ↦ [blockSel (vtSizesP H.lm H.τ) H.μ (3 + i) H.point,
       gen ^ H.offP.getD (3 + i) 0]) ++
       (((List.range 45).flatMap fun i ↦ [blockSel (vtSizesC H.τ) H.μ i H.point,
-      gen ^ H.offC.getD i 0]) ++ (vtTailW H B ++ vtQW H)))))) := by
+      gen ^ H.offC.getD i 0]) ++ vtTailW H B))))) := by
   simp only [vtWVals, List.append_assoc]
 
 theorem ownB_map_length : ((H.ownB B).map (fun b ↦ ofK (addressOfIndex b))).length = 122 := by
@@ -231,19 +228,7 @@ theorem vtWVals_tail (i : ℕ) : (vtWVals H B).getD (342 + i) 0 = (vtTailW H B).
     getD_append_len (flatMap_len (S := 3) _ _ (fun _ ↦ rfl)), getD_append_len (by rfl),
     getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
     getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
-    getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
-    List.getD_append _ _ _ _ (by rw [vtTailW_length]; exact hi)]
-
-theorem vtWVals_q {t : ℕ} (ht : t < 6) :
-    (vtWVals H B).getD (365 + t) 0 = gen ^ ((H.μ - H.τ t) / 4) := by
-  rw [vtWVals_split, show 365 + t = 121 + (18 + (4 + (6 + (102 + (90 + (24 + t)))))) by omega,
-    getD_append_len (ownB_map_length H B),
-    getD_append_len (flatMap_len (S := 3) _ _ (fun _ ↦ rfl)), getD_append_len (by rfl),
-    getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
-    getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
-    getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl)),
-    getD_append_len (vtTailW_length H B), vtQW,
-    List.getD_eq_getElem _ _ (by simpa using ht), List.getElem_map, List.getElem_range]
+    getD_append_len (flatMap_len (S := 2) _ _ (fun _ ↦ rfl))]
 
 theorem vtW_tail (k : ℕ) (hk : k + 8 ≤ 24) :
     (List.range 8).map (fun i ↦ vtW H B (1572 + k + i)) = ((vtTailW H B).drop k).take 8 := by
@@ -302,7 +287,6 @@ theorem vtW_ok : VtWOk H B (vtW H B) where
       List.drop_left' (by rw [List.length_append, vtTail1_length, vtTail2_length]),
       List.take_of_length_le (by rw [vtTail3_length])]
     rfl
-  hq t ht := by rw [vtW, vtWKeys_q t ht, vtWVals_q H B ht]
 
 end
 

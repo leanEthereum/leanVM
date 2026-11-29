@@ -52,15 +52,13 @@ theorem shared_selector_tables_relIn {rd : Reader} {R : ℕ → Prop} {eqt gt z 
     (hn : n < 64) {rets : List E} (he : PtrIn R eqt (8 * n))
     (hgt : PtrIn R gt (4 * n)) (hz : PtrIn R z n) (hz1 : PtrIn R z1 n)
     (hgs : PtrIn R gsq n)
-    (h : coreProgram.Rel rd "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n, gen ^ (n / 4)]
-      rets) :
-    coreProgram.RelIn rd R "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n, gen ^ (n / 4)]
-      rets := by
+    (h : coreProgram.Rel rd "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n] rets) :
+    coreProgram.RelIn rd R "shared_selector_tables" [eqt, gt, z, z1, gsq, gen ^ n] rets := by
   obtain ⟨fn, hf, hp, hb⟩ := ssFound
   refine relIn_of_flatRel hf hb ss_flat h fun σ hpar hh ↦ ?_
   rw [hp] at hpar
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
-  obtain ⟨p0, p1, p2, p3, p4, p5, p6⟩ := hpar
+  obtain ⟨p0, p1, p2, p3, p4, p5⟩ := hpar
   rw [hb, holdsList_append, holdsList_noRet _ ssPre_noRet] at hh
   obtain ⟨hpre, -⟩ := hh
   simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and, and_true] at hpre
@@ -102,7 +100,7 @@ theorem shared_selector_tables_relIn {rd : Reader} {R : ℕ → Prop} {eqt gt z 
   obtain ⟨jd, hjd, hx, hcall⟩ := hdisp
   have hjd4 : jd < 4 := by simpa using hjd
   have hjr : jd = r := by
-    rw [e9, gen_pow_eq_ofK] at hx
+    rw [hrg, gen_pow_eq_ofK] at hx
     exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
       (ofK_injective hx.symm)
   rw [← hjr] at hnqr
@@ -136,10 +134,10 @@ theorem shared_selector_tables_relIn {rd : Reader} {R : ℕ → Prop} {eqt gt z 
       simp only [Main.mkCall]
       have hlog : logG (σ (.n (val% «shared_selector_tables» "r_g"))) = jd := by rw [hx]; exact logG_spec (by omega)
       rw [hlog, List.getD_eq_getElem _ _ hjd, lName_sel_partial jd hjd4]
-      simp only [List.map_cons, List.map_nil, m16, m15, m17, m18, m19, m20, hq16', hq4, p0, p1, p2,
+      simp only [List.map_cons, List.map_nil, m49, m48, m50, m51, m52, m53, hq16', hq4, p0, p1, p2,
         p3, p4, mul_assoc, ← pow_add]
       rw [lName_sel_partial jd hjd4] at hcall
-      simp only [List.map_cons, List.map_nil, m16, m15, m17, m18, m19, m20, hq16', hq4, p0, p1, p2,
+      simp only [List.map_cons, List.map_nil, m49, m48, m50, m51, m52, m53, hq16', hq4, p0, p1, p2,
         p3, p4, mul_assoc, ← pow_add] at hcall
       refine sel_partial_nibble_relIn hjd4 (ptrIn_mul (ptrIn_mono he ?_))
         (fun hw ↦ ptrIn_mul (ptrIn_mono hgt ?_)) (ptrIn_mul (ptrIn_mono hz (by omega)))

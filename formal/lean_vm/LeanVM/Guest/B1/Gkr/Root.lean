@@ -116,9 +116,9 @@ one level to the slot of `L = 1`, the cursor past the roots `σ 5·g^2`. -/
 theorem rt_two (h : Stmt.HoldsList C rd σ rtTwo True kret)
     (h140 : σ (.n 139) = σ (.n 16) * gen ^ 10) {s : Fs} {st : GkrState}
     (hpt : st.point = []) (hvl : st.values.length = 3)
-    (h59 : σ (.n 36) = s.squeeze.1) (h63 : σ (.n 52) = polyEval st.values s.squeeze.1)
-    (hcap : (lyCap 36).map σ = capOf s.perm)
-    (z42 : σ (.n 32) = 0) (z43 : σ (.n 33) = 0) (z44 : σ (.n 34) = 0) (z45 : σ (.n 35) = 0) :
+    (h59 : σ (.n 46) = s.squeeze.1) (h63 : σ (.n 62) = polyEval st.values s.squeeze.1)
+    (hcap : (lyCap 46).map σ = capOf s.perm)
+    (z42 : σ (.n 42) = 0) (z43 : σ (.n 43) = 0) (z44 : σ (.n 44) = 0) (z45 : σ (.n 45) = 0) :
     ∃ (xs : List E) (st' : GkrState) (s' : Fs), RunsTo (gkrStep 1 false st) s xs st' s' ∧
       ReadsAt rd (σ (.n 5) * gen ^ 2) xs ∧
       GkSlot rd (σ (.n 16)) 1 s' (σ (.n 5) * gen ^ 2 * gen ^ xs.length) st'
@@ -280,9 +280,9 @@ step of two levels to the slot of `L = 2`, the cursor past the roots `σ 5·g^2`
 theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
     (h140 : σ (.n 139) = σ (.n 16) * gen ^ 20) {s : Fs} {st : GkrState}
     (hpt : st.point = []) (hvl : st.values.length = 3)
-    (h59 : σ (.n 36) = s.squeeze.1) (h63 : σ (.n 52) = polyEval st.values s.squeeze.1)
-    (hcap : (lyCap 36).map σ = capOf s.perm)
-    (z42 : σ (.n 32) = 0) (z43 : σ (.n 33) = 0) (z44 : σ (.n 34) = 0) (z45 : σ (.n 35) = 0) :
+    (h59 : σ (.n 46) = s.squeeze.1) (h63 : σ (.n 62) = polyEval st.values s.squeeze.1)
+    (hcap : (lyCap 46).map σ = capOf s.perm)
+    (z42 : σ (.n 42) = 0) (z43 : σ (.n 43) = 0) (z44 : σ (.n 44) = 0) (z45 : σ (.n 45) = 0) :
     ∃ (xs : List E) (st' : GkrState) (s' : Fs), RunsTo (gkrStep 2 false st) s xs st' s' ∧
       ReadsAt rd (σ (.n 5) * gen ^ 2) xs ∧
       GkSlot rd (σ (.n 16)) 2 s' (σ (.n 5) * gen ^ 2 * gen ^ xs.length) st'
