@@ -3,6 +3,7 @@ module
 public import X86.Pilot.MulUnreduced
 public import X86.Pilot.VecLanes
 public import X86.Sym.ByteChain
+public import X86.Spec.EnvKit
 public import X86.Code.F.End_run
 public meta import X86.Code.F.End_run
 public meta import X86.Sym
@@ -125,9 +126,11 @@ def rOk (k : Nat) : Bool :=
 
 theorem r_ok : ∀ k < 8, rOk k = true := by decide +kernel
 
-theorem wX_ok : (wX.S0.reg .rsp == some (.ptr 0 56) &&
-    [0, 1, 2, 3, 4, 5].all (fun i => wX.S0.reg ([Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].getD i .rax) ==
-      some (.load 0 (8 * i) 8)) && wX.S0.mem == []) = true := by decide +kernel
+/-- The pops: each callee-saved register from its save. -/
+def pops : List (Reg64 × Nat) := [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24), (.r15, 32), (.rbp, 40)]
+
+theorem wX_ok : (wX.S0.reg .rsp == some (.ptr 0 56) && popsOk wX.S0 0 pops && wX.S0.mem == []) = true := by
+  decide +kernel
 
 theorem isZ_eval [Labels] (E : Env) {s : Sym} {k : Nat} (h : isZ s k = true) : s.eval E = 0 := by
   unfold isZ at h
@@ -254,24 +257,8 @@ structure EX (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 end
 
 /-- RSP aligned down to 32 bytes: `AND` with `-32`. -/
-theorem and_m32 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551584).toNat = 32 * (x.toNat / 32) := by
-  rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by decide)]
-  apply Nat.eq_of_testBit_eq
-  intro i
-  rw [show (18446744073709551584 : Nat) = (2 ^ 64 - 1) ^^^ (2 ^ 5 - 1) by decide, Nat.testBit_and, Nat.testBit_xor,
-    Nat.testBit_two_pow_sub_one, Nat.testBit_two_pow_sub_one,
-    show 32 * (x.toNat / 32) = (x.toNat >>> 5) <<< 5 by rw [Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega,
-    Nat.testBit_shiftLeft, Nat.testBit_shiftRight]
-  by_cases h5 : i < 5
-  · simp [h5, show i < 64 by omega, show ¬(5 ≤ i) by omega]
-  · by_cases h64 : i < 64
-    · simp only [h5, h64, decide_true, decide_false, Bool.xor_false, Bool.and_true, ge_iff_le,
-        show 5 ≤ i by omega, Bool.true_and]
-      congr 1; omega
-    · simp only [h5, h64, decide_false, Bool.xor_false, Bool.and_false, ge_iff_le, show 5 ≤ i by omega,
-        decide_true, Bool.true_and]
-      rw [show 5 + (i - 5) = i by omega, Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le x.isLt
-        (Nat.pow_le_pow_right (by decide) (by omega)))]
+theorem and_m32 (x : BitVec 64) : (x &&& BitVec.ofNat 64 18446744073709551584).toNat = 32 * (x.toNat / 32) :=
+  X86.and_m32 x
 
 /-- The frame's and the stack's places. -/
 theorem geo {m : MachineData} (hpre : Pre m) :
@@ -295,14 +282,7 @@ theorem r_nat {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) : (R m
 
 /-- A part of a mapped range is mapped. -/
 theorem mapped_sub {d : DataMem} {a b : BitVec 64} {n n' : Nat} (h : Mapped d a n) (ha : NoWrap a n)
-    (h1 : a.toNat ≤ b.toNat) (h2 : b.toNat + n' ≤ a.toNat + n) : Mapped d b n' := by
-  unfold NoWrap at ha
-  have e : b = a + BitVec.ofNat 64 (b.toNat - a.toNat) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [toNat_add_ofNat _ _ (by have := b.isLt; omega)]
-    omega
-  rw [e]
-  exact h.shift (by omega)
+    (h1 : a.toNat ≤ b.toNat) (h2 : b.toNat + n' ≤ a.toNat + n) : Mapped d b n' := X86.mapped_sub h ha h1 h2
 
 /-- A run's and the frame's environment. -/
 abbrev EO (m d : MachineData) (r : Nat) (ret : BitVec 64) : Env :=
@@ -317,12 +297,9 @@ theorem wf_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d : M
   have pK := hpre.pK
   unfold NoWrap at k0 p0
   unfold Apart at pK
-  have hap : Apart (G m) 512 (R m r) 3136 := by unfold Apart; omega
-  have hm0 : Mapped d.dmem (G m) 512 := (mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hk
-  have hn0 : NoWrap (G m) 512 := by unfold NoWrap; omega
-  have hm1 : Mapped d.dmem (R m r) 3136 := (mapped_sub hpre.pMap hpre.pNw (by omega) (by omega)).of_kept hk
-  have hn1 : NoWrap (R m r) 3136 := by unfold NoWrap; omega
-  exact Env.wf_of ⟨⟨hm0, hn0⟩, ⟨hm1, hn1⟩, trivial⟩ (by simp [hap])
+  have hm0 := (part_ok (b := G m) (n := 512) hpre.kMap hpre.kNw hk (by omega) (by omega)).1
+  have hm1 := (part_ok (b := R m r) (n := 3136) hpre.pMap hpre.pNw hk (by omega) (by omega)).1
+  env_wf
 
 section
 variable [Host]
@@ -339,9 +316,7 @@ theorem match_EO {m : MachineData} (hpre : Pre m) {r : Nat} (hr : r < nOf m) {d 
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 32).symm,
       hbx.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, h13.trans (eval_ptr rfl 32).symm,
       h14.trans (eval_ptr rfl 224).symm, h15.trans (eval_ptr rfl 96).symm, trivial⟩ trivial trivial trivial
-  refine (h0.withAlign (r := 0) (k := 5) ?_).withAlign (r := 1) (k := 5) ?_
-  · rw [Env.base_eq (b := G m) (n := 512) rfl, hg]; omega
-  · rw [Env.base_eq (b := R m r) (n := 3136) rfl, hR]; omega
+  exact (h0.withAlign (r := 0) (k := 5) (by align_omega)).withAlign (r := 1) (k := 5) (by align_omega)
 
 theorem match_EI {m : MachineData} (hpre : Pre m) {r k : Nat} (hr : r < nOf m) {d : MachineData} (ret : BitVec 64)
     (hsp : rspOf d = G m + BitVec.ofNat 64 32) (hbx : d.regs.get64 .rbx = R m r)
@@ -357,9 +332,7 @@ theorem match_EI {m : MachineData} (hpre : Pre m) {r k : Nat} (hr : r < nOf m) {
       hbx.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, h13.trans (eval_ptr rfl 32).symm,
       h14.trans (eval_ptr rfl 224).symm, h15.trans (eval_ptr rfl 96).symm, h12.trans rfl, trivial⟩ trivial trivial
       trivial
-  refine (h0.withAlign (r := 0) (k := 5) ?_).withAlign (r := 1) (k := 5) ?_
-  · rw [Env.base_eq (b := G m) (n := 512) rfl, hg]; omega
-  · rw [Env.base_eq (b := R m r) (n := 3136) rfl, hR]; omega
+  exact (h0.withAlign (r := 0) (k := 5) (by align_omega)).withAlign (r := 1) (k := 5) (by align_omega)
 
 /-- A walk's writes, as intervals of the frame (region 0) or the run (region 1). -/
 theorem frO {m d : MachineData} {r : Nat} {ret : BitVec 64} {S : SState} {st' : MachineState}
@@ -996,38 +969,25 @@ theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
   have hwf : E.WF := Env.wf_of ⟨⟨hmS, hnS⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm : Match E SX st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hX.fix.rbp.trans (eval_ptr rfl 40).symm, trivial⟩ trivial trivial trivial
-  have hok := wX_ok
-  simp only [Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨hsp, hsv⟩, hmem⟩ := hok
-  have hld : ∀ o, o + 8 ≤ 56 → (Sym.load 0 o 8).eval E = word st.data.dmem (SA m + BitVec.ofNat 64 o) :=
-    fun o ho => load_eq (r := 0) rfl hmS ho
+  ok_split wX_ok with hsp hpo hmem
   refine walk_then hp wX hwf (by walk_ret) hX.pc hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hmem
-  have hreg : ∀ i < 6, st'.data.regs.get64 ([Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].getD i .rax) =
-      m.regs.get64 ([Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].getD i .rax) := fun i hi =>
-    (hm'.regs _ _ (beq_iff_eq.mp (List.all_eq_true.mp hsv i (by simp; omega)))).trans
-      ((hld _ (by omega)).trans (hX.fix.sv i hi))
-  refine ⟨?_, ?_, ⟨fun r hr => hd ▸ hX.done r hr, hd ▸ hX.frame.mono fun p h => ?_, fun q hq => ?_,
-    hd ▸ hX.fix.kept, hm'.df.trans hX.fix.df⟩⟩
-  · have hpc0 : st'.pc = Int64.ofBitVec ((Sym.load 0 48 8).eval E) := hpc'
-    rw [hpc0, hld 48 (by decide), hX.fix.ret]
-    rfl
-  · rw [show rspOf st'.data = _ from hm'.regs .rsp _ hsp]
-    refine (eval_ptr (env := E) (r := 0) (sz := 56) rfl 56).trans ?_
-    rw [← sa48 m, BitVec.add_assoc]
-    rfl
+  refine ⟨exit_ret rfl hmS (by decide) hX.fix.ret hpc',
+    exit_rsp hm' rfl hsp (by rw [← sa48 m, BitVec.add_assoc]; rfl),
+    ⟨fun r hr => hd ▸ hX.done r hr, hd ▸ hX.frame.mono fun p h => ?_, exit_saved hm' rfl hmS hpo (fun p hp => ?_)
+      (fun q hq hn => (hn (by cases q <;> simp_all [calleeSaved, pops])).elim), hd ▸ hX.fix.kept,
+      hm'.df.trans hX.fix.df⟩⟩
   · rcases h with h | h
     · exact .inl ((inRange_iff (show NoWrap (Pof m) (3136 * nOf m) by unfold NoWrap; omega)).mpr ⟨h.1, h.2⟩)
     · exact .inr ((inRange_iff (show NoWrap (T m) 608 by unfold NoWrap; omega)).mpr ⟨h.1, h.2⟩)
-  · have hc : q = .rbx ∨ q = .r12 ∨ q = .r13 ∨ q = .r14 ∨ q = .r15 ∨ q = .rbp := by
-      cases q <;> simp_all [calleeSaved]
-    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl
-    · exact hreg 0 (by decide)
-    · exact hreg 1 (by decide)
-    · exact hreg 2 (by decide)
-    · exact hreg 3 (by decide)
-    · exact hreg 4 (by decide)
-    · exact hreg 5 (by decide)
+  · simp only [pops, List.mem_cons, List.not_mem_nil, or_false] at hp
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨by decide, hX.fix.sv 0 (by decide)⟩
+    · exact ⟨by decide, hX.fix.sv 1 (by decide)⟩
+    · exact ⟨by decide, hX.fix.sv 2 (by decide)⟩
+    · exact ⟨by decide, hX.fix.sv 3 (by decide)⟩
+    · exact ⟨by decide, hX.fix.sv 4 (by decide)⟩
+    · exact ⟨by decide, hX.fix.sv 5 (by decide)⟩
 
 /-- **The entry**: no runs and the return, or the prologue and the first run's head. -/
 theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
