@@ -34,6 +34,9 @@ is valid on there (the words its hints write), join the words the temporaries re
 (`DischargeHyps.fixed_read_at`) and are no temporary's cell (`DischargeHyps.temp_not_data`,
 `temp_not_hdr`), so the re-chosen run's honest memory extended by `X` is consistent
 (`Guest.Memory.HonestX`, `honestAt_of_coreX`).
+
+The callee headers are any that re-choosing the temporaries keeps (`HdrKeeps`): the back end's
+`W.hdrB` (`hdrB_keeps`), or headers chosen for a reference run.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -95,15 +98,17 @@ end
 
 end Insts
 
+variable {H : Memory.Inst → ℕ → E × E}
+
 /-- The instances of the re-chosen tree are of functions of the program. -/
-theorem retemp_found (hW : W.Compiled) {ν : ℕ → String → Val → V → E} {hdr : E × E} {T : Tree}
-    {rd : Reader} {args rets : List E} (hv : T.Valid W.core rd args rets) :
-    ∀ I' ∈ honestInsts W.core W.fsB W.hdrB hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)),
+theorem retemp_found (hW : W.Compiled) (hH : HdrKeeps W H) {ν : ℕ → String → Val → V → E}
+    {hdr : E × E} {T : Tree} {rd : Reader} {args rets : List E} (hv : T.Valid W.core rd args rets) :
+    ∀ I' ∈ honestInsts W.core W.fsB H hdr (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)),
       ∃ fn, W.core.find? I'.t.name = some fn := by
   intro I' hI'
   unfold honestInsts at hI'
   rw [block_retemp] at hI'
-  obtain ⟨I, hI, -, -, ht, -, -⟩ := insts_retempB T _ hdr I' hI'
+  obtain ⟨I, hI, -, -, ht, -, -⟩ := insts_retempB hH T _ hdr I' hI'
   rw [ht, name_retemp]
   exact (insts_facts hW T _ hdr hv I hI).1
 
@@ -137,7 +142,7 @@ theorem own_mem (hW : W.Compiled) {I : Memory.Inst} {f : String} {σ : Val} {buf
 theorem clauses_at (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {rd : Reader} {T : Tree}
     {hdr : E × E} {args rets : List E} (hv : T.Valid W.core rd args rets)
     (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop)) {I : Memory.Inst}
-    (hI : I ∈ honestInsts W.core W.fsB W.hdrB hdr T) {f : String} {σ : Val} {bufs : List ℕ}
+    (hI : I ∈ honestInsts W.core W.fsB H hdr T) {f : String} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ tf pf es vs, W.fnOf f = some (tf, pf) ∧ walk σ tf.core.body = .ret es vs ∧
       I.t.events W.core = es ∧
@@ -273,7 +278,8 @@ theorem cellsOk_B (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {Is : Li
 
 /-- **A placed run of `main` loading in its data meets the discharge's hypotheses** at the cells
 `cellsT`. -/
-theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : E × E}
+theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (hH : HdrKeeps W H)
+    {hdr : E × E}
     {T : Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hv : T.Valid W.core M.read [] []) (hb : T.BufsOk W.core)
     (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop))
@@ -281,7 +287,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     (h0 : M.read (addressOfIndex 0) = some hdr.1) (h1 : M.read (addressOfIndex 1) = some hdr.2)
     (hs : T.total W.fsB ≤ 2 ^ 30)
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) :
-    DischargeHyps W.core W.fsB W.cellB W.hdrB (cellsT W) hdr T (fun i => i < 2) M [] [] where
+    DischargeHyps W.core W.fsB W.cellB H (cellsT W) hdr T (fun i => i < 2) M [] [] where
   fresh := core_fresh hW hC
   valid := hv
   bufsOk := hb
@@ -292,7 +298,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
   size := hs
   addr := ha
   cells := cellsOk_T hW hC fun I hI => (insts_facts hW T _ hdr hv I hI).1
-  cells' := fun _ => cellsOk_T hW hC (retemp_found hW hv)
+  cells' := fun _ => cellsOk_T hW hC (retemp_found hW hH hv)
   cert_lt := cert_lt hW hC
   cert_inj := cert_inj hW hC
   run := by
@@ -351,7 +357,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     have hI'' := hI'
     unfold honestInsts at hI''
     rw [block_retemp] at hI''
-    obtain ⟨J, hJ, hJfp, -, hJt, hJh, hJk⟩ := insts_retempB T _ hdr I' hI''
+    obtain ⟨J, hJ, hJfp, -, hJt, hJh, hJk⟩ := insts_retempB hH T _ hdr I' hI''
     have hfI := insts_facts hW T _ hdr hv I hI
     have h2 := two_le_fsz hW hC hfI.1
     have hz : J.t.fsz W.fsB = I.t.fsz W.fsB := by
@@ -377,7 +383,8 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
 run loading in its data or the public input, and words each at a word of its data or header and the
 memory's word there, its temporaries re-chosen, is `HonestAt` the back end's frame sizes, headers,
 cells and frame-address cells, and its honest memory extended by `X` is consistent (`HonestX`). -/
-theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : E × E}
+theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (hK : HdrKeeps W H)
+    {hdr : E × E}
     {T : Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hv : T.Valid W.core M.read [] []) (hb : T.BufsOk W.core)
     (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop))
@@ -388,11 +395,11 @@ theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) 
     (X : List Write) (hX : ∀ q ∈ X, (∃ i, q.1 = addressOfIndex i ∧
       (T.Data W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop) i ∨ i < 2)) ∧ M.read q.1 = some q.2) :
     ∃ (ν : ℕ → String → Val → V → E) (rd : Reader),
-      HonestAt W.core W.fsB W.hdrB W.cellsB hdr
+      HonestAt W.core W.fsB H W.cellsB hdr
         (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) W.cellB rd [] [] ∧
-      HonestX W.core W.fsB W.hdrB W.cellsB hdr
+      HonestX W.core W.fsB H W.cellsB hdr
         (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) rd [] [] X := by
-  have hd := dischargeHyps_core hW hC hv hb hp hl h0 h1 hs ha
+  have hd := dischargeHyps_core hW hC hK hv hb hp hl h0 h1 hs ha
   obtain ⟨ν, hH, hY⟩ := honestAt_retempW hd (fun x w => (x, w) ∈ X)
     (fun x w w' hw hw' => Option.some.inj ((hX _ hw).2.symm.trans (hX _ hw').2))
     (fun x w w' hF hw' => by
@@ -405,8 +412,8 @@ theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) 
       · exact hd.temp_not_data hτ hdi hi
       · exact hd.temp_not_hdr hτ hdi hi)
   set T' := T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)
-  have hsub : ∀ a ∈ frameWrites W.cellsB (honestInsts W.core W.fsB W.hdrB hdr T'),
-      a ∈ frameWrites (cellsT W) (honestInsts W.core W.fsB W.hdrB hdr T') := by
+  have hsub : ∀ a ∈ frameWrites W.cellsB (honestInsts W.core W.fsB H hdr T'),
+      a ∈ frameWrites (cellsT W) (honestInsts W.core W.fsB H hdr T') := by
     intro a ha'
     obtain ⟨J, hJ, c, hc, rfl⟩ := Memory.mem_frameWrites ha'
     refine honest_mem_frameWrites hJ ?_
@@ -429,10 +436,10 @@ theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) 
         rw [hceq, hΨ, ← hcb]
         exact tmp_mem_cellsT hJt htm
       · exact List.mem_append_left _ (mem_cellsK.mpr ⟨hc, hto⟩)
-  have hHB : Honest W.core W.fsB W.hdrB W.cellsB hdr T' _ [] [] :=
+  have hHB : Honest W.core W.fsB H W.cellsB hdr T' _ [] [] :=
     { valid := hH.valid
       size := hH.size
-      cells := cellsOk_B hW hC (retemp_found hW hv)
+      cells := cellsOk_B hW hC (retemp_found hW hK hv)
       addr := hH.addr
       eqns := hH.eqns
       cross := fun a ha' b hb' he => hH.cross a (hsub a ha') b hb' he }
@@ -461,7 +468,8 @@ theorem honestAt_of_coreX (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) 
 /-- **The honest memory at the back end's data from a core run**: a placed run loading
 in its data or the public input, its temporaries re-chosen, is `HonestAt` the back end's frame
 sizes, headers, cells and frame-address cells. -/
-theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : E × E}
+theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) (hK : HdrKeeps W H)
+    {hdr : E × E}
     {T : Tree} {M : MemoryImage (logMem (T.total W.fsB))}
     (hv : T.Valid W.core M.read [] []) (hb : T.BufsOk W.core)
     (hp : T.Placed W.core W.fsB W.cellB (0, T.block W.fsB W.core.loop))
@@ -470,9 +478,9 @@ theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {
     (hs : T.total W.fsB ≤ 2 ^ 30)
     (ha : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i) :
     ∃ (ν : ℕ → String → Val → V → E) (rd : Reader),
-      HonestAt W.core W.fsB W.hdrB W.cellsB hdr
+      HonestAt W.core W.fsB H W.cellsB hdr
         (T.retemp W.core W.fsB ν (0, T.block W.fsB W.core.loop)) W.cellB rd [] [] :=
-  let ⟨ν, rd, hH, _⟩ := honestAt_of_coreX hW hC hv hb hp hl h0 h1 hs ha [] (fun _ h => (List.not_mem_nil h).elim)
+  let ⟨ν, rd, hH, _⟩ := honestAt_of_coreX hW hC hK hv hb hp hl h0 h1 hs ha [] (fun _ h => (List.not_mem_nil h).elim)
   ⟨ν, rd, hH⟩
 
 end

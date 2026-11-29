@@ -108,8 +108,8 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
   have hWc : W.Compiled := compiled_of_checked hW (hsz.symm.trans hs)
   have hCond := (compileChecked_ok hW).2 W rfl
   obtain ⟨X, hXw, hXe⟩ := hE.ext
-  obtain ⟨ν, rd, hH, hHX⟩ := honestAt_of_coreX hWc hCond hR.valid hR.bufs hR.placed hR.loads hR.hdr0
-    hR.hdr1 hR.size hR.eqns X hXw
+  obtain ⟨ν, rd, hH, hHX⟩ := honestAt_of_coreX hWc hCond (hdrB_keeps W) hR.valid hR.bufs hR.placed
+    hR.loads hR.hdr0 hR.hdr1 hR.size hR.eqns X hXw
   set L := honestXT W hdr T ν X with hLdef
   have hL : LeanVM.Guest.Memory.Covers W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) L := hHX.covers
   have hT' : (reT W T ν).name = "main" := by rw [reT, name_retemp]; exact hR.main

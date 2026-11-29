@@ -369,7 +369,8 @@ theorem ext_of_run (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {hdr : 
     ∀ ν (rd : Reader), HonestX W.core W.fsB W.hdrB W.cellsB hdr (reT W T ν) rd [] [] X →
       (reT W T ν).Exact W.core (honestXT W hdr T ν X).read ∧
       StreamsOf ((reT W T ν).pops W.core (honestXT W hdr T ν X).read) streams := by
-  have hd := dischargeHyps_core hW hC hR.valid hR.bufs hR.placed hR.loads hR.hdr0 hR.hdr1 hR.size hR.eqns
+  have hd := dischargeHyps_core hW hC (hdrB_keeps W) hR.valid hR.bufs hR.placed hR.loads hR.hdr0 hR.hdr1 hR.size
+    hR.eqns
   have hle := le_two_pow_logMem (T.total W.fsB)
   -- each hint word: a word of the data or the header, which `M` holds
   have hA : ∀ a ∈ hintWords W.core W.fsB W.hdrB hdr T, ∃ i, a = addressOfIndex i ∧
