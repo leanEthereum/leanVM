@@ -805,6 +805,19 @@ def long_loop(k, j, hp, frame_mod, gl):
     sl = lambda a, b: f'(CoreMode.slice cfun.fn.body {a} {b})'
     sel = lambda a, b: (f'(CoreMode.noRetTop {sl(a, b)} && CoreMode.selGo Fn.«{k}».idx cfun.fn.params cfun.fn.body '
                         f'(CoreMode.seenF [] (cfun.fn.body.take {a})) {sl(a, b)})')
+    # the cells the windows read: the alignment context's trie (`CoreMode.valCell_cellJ`), with its tries stated
+    # (`pair.py`'s `ALit`) when it has them, not the certificate's list
+    from pair import alit_mod, cut_of
+    amod = alit_mod(k) if ctx == 'alignCtxP' else None
+    if ctx == 'alignCtxP':
+        cx = (f'Fn.«{k}».alignL', f'(Fn.«{k}».alignCtxEq.trans Fn.«{k}».alignL_eq)') if amod else \
+            (f'Fn.«{k}».alignCtxP', f'Fn.«{k}».alignCtxEq')
+        cl = f'(CoreMode.locs_all_of_eq Fn.«{k}».alignCtxEq rfl)'
+        cimp = [ctx_mod.rsplit('.', 1)[0] + '.Ok'] + ([amod] if amod else [])
+    else:
+        cx, cl, cimp = (f'Fn.«{k}».alignCtx', 'rfl'), '(by decide +kernel)', []
+    hc = (f'  have hc := CoreMode.valCell_cellJ (C := Fn.«{k}».cert) (X := {cx[0]}) Fn.«{k}».tie.2.2.1\n'
+          f'    (congrArg Prod.fst Fn.«{k}».tie.2.2.2.2) Fn.«{k}».fsEq {cx[1]} {cl}\n')
     # each window's selectors, loop checks and cells in one evaluation (`CoreMode.bodyWin_spec`); the cells and the
     # selectors go on past the loop's windows to the body's end, the last window's own checks
     m = len(lb) - 1
@@ -812,19 +825,21 @@ def long_loop(k, j, hp, frame_mod, gl):
         a, b = lb[i], lb[i + 1]
         bw, mlw = f'Fn.«{k}».bw{i}', lst(f'({x}, {y})' for x, y in ml_w[i])
         text = (f'theorem {bw} : ({sel(a, b)} && CoreMode.cellsWinL Fn.«{k}».idx cfun {sl(a, b)} '
-                f'{mlw}) = true := by\n  decide +kernel\n'
+                f'{mlw}) = true := by\n{hc}  rw [CoreMode.selGo_cell hc, CoreMode.cellsWinL_cell hc]\n  decide +kernel\n'
                 f'theorem Fn.«{k}».selw{i} : {sel(a, b)} = true := (CoreMode.bodyWin_spec {bw}).1\n'
                 f'theorem Fn.«{k}».lw{i} : CoreMode.winL cfun {sl(a, b)} {mlw} = true :=\n'
                 f'  (CoreMode.bodyWin_spec {bw}).2.1\n'
                 f'theorem Fn.«{k}».rw{i} : CoreMode.cellsB Fn.«{k}».idx {sl(a, b)} = true :=\n'
                 f'  (CoreMode.bodyWin_spec {bw}).2.2\n')
         if i == m - 1:
-            text += (f'theorem Fn.«{k}».selw{m} : {sel(n - 2, n - 1)} = true := by\n  decide +kernel\n'
-                     f'theorem Fn.«{k}».rw{m} : CoreMode.cellsB Fn.«{k}».idx {sl(n - 2, n)} = true := by\n'
-                     '  decide +kernel\n')
+            text += (f'theorem Fn.«{k}».selw{m} : {sel(n - 2, n - 1)} = true := by\n{hc}'
+                     f'  rw [CoreMode.selGo_cell hc]\n  decide +kernel\n'
+                     f'theorem Fn.«{k}».rw{m} : CoreMode.cellsB Fn.«{k}».idx {sl(n - 2, n)} = true := by\n{hc}'
+                     '  rw [CoreMode.cellsB_cell hc]\n  decide +kernel\n')
         what = (f'Window {i} of `{k}`\'s body: statements {a} to {b - 1}, its selectors, loop checks and cells' +
                 ('; its last statements\' selectors and cells.' if i == m - 1 else '.'))
-        files[f'BW{i}'] = hdr(f'BW{i}', what) + imp + 'public import LeanVM.Guest.CoreMode.BodyWin\n' + ns(text)
+        files[f'BW{i}'] = (hdr(f'BW{i}', what) + imp + 'public import LeanVM.Guest.CoreMode.BodyWin\n' +
+                           ''.join(f'public import {x}\n' for x in cimp) + ns(text))
         cimps.append(f'{base}.BW{i}')
         rimps.append(f'{base}.BW{i}')
         lws.append(f'Fn.«{k}».lw{i}')
@@ -833,8 +848,7 @@ def long_loop(k, j, hp, frame_mod, gl):
     cws = []
     # several code windows: each over the slice of the chunks it covers, with the alignment context's tries stated
     # (`CLit`: `pair.py`'s `ALit`, the chunks' lengths), by `CoreMode.cw_of_slice` (`CoreMode/LoopWinS.lean`)
-    from pair import alit_mod, cut_of
-    amod = alit_mod(k) if len(cb) > 2 and ctx == 'alignCtxP' else None
+    amod = amod if len(cb) > 2 else None
     if amod:
         clens = AL.functions()[k]['clens']
         files['CLit'] = (hdr('CLit', f'`{k}`\'s code windows\' data: its chunks\' lengths and its core data with the '

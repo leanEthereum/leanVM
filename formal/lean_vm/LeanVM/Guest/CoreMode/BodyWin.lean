@@ -41,6 +41,18 @@ theorem stmtsAll_and (p q : Stmt → Bool) (l : List Stmt) :
   | nil => rfl
   | cons s ss ih => simp only [List.all_cons, ih]; cases p s <;> cases q s <;> simp
 
+/-- `cellsWinL` with the cells `c` (`valCell_cellJ`). -/
+theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+    (Cf : CFun) (l : List Stmt) (ml : List (ℕ × ℕ)) :
+    cellsWinL j Cf l ml = (stmtsAll (fun s ↦ (ptrCellAt c D s && retCellAt c D s) && (isBW s && winP Cf s)) l &&
+      l.all topOk && decide (matchLens l = ml)) := by
+  rw [cellsWinL, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h]
+
+/-- `cellsB` with the cells `c` (`valCell_cellJ`). -/
+theorem cellsB_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+    (l : List Stmt) : cellsB j l = (stmtsAll (fun s ↦ ptrCellAt c D s && retCellAt c D s) l && l.all topOk) := by
+  rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h]
+
 /-- **A body window's checks**, from its one evaluation: the selectors' `s`, the loop's and the cells'. -/
 theorem bodyWin_spec {s : Bool} {j : ℕ} {Cf : CFun} {l : List Stmt} {ml : List (ℕ × ℕ)}
     (h : (s && cellsWinL j Cf l ml) = true) : s = true ∧ winL Cf l ml = true ∧ cellsB j l = true := by

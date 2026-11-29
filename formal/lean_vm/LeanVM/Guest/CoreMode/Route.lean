@@ -236,6 +236,57 @@ theorem selGo_of_up {ok : V → Bool} {ps : List V} {B : List Stmt} {up : Atom �
       simp only [selGoK, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
       exact ⟨⟨h.1.1, h.1.2.imp id (any_mono hs)⟩, selGo_of_up hu ss _ _ hs h.2⟩
 
+/-! ## The cells from the alignment context's trie -/
+
+theorem valCell_congr {c c' : V → ℕ} {D : FnV}
+    (h : ∀ v : V, v.idx < 2 ^ 30 → D.ex.lookup v.idx = none → c v = c' v) : valCell c D = valCell c' D := by
+  funext v
+  unfold valCell
+  cases hx : (D.ex.lookup v.idx).isNone
+  · simp
+  · by_cases hi : v.idx < 2 ^ 30
+    · rw [h v hi (Option.isNone_iff_eq_none.mp hx)]
+    · have : decide (v.idx < 2 ^ 30) = false := decide_eq_false hi
+      simp only [Bool.true_and, this, Bool.false_and]
+
+/-- **The certificate's cells are the alignment context's** (`X`, built from them: `AlignCtx.locAt`, a lookup in its
+packed chunks' trie) where `valCell` reads them: a long body's windows read the cells there, not by a walk of the
+certificate's list. -/
+theorem valCell_cellJ {j : ℕ} {C : Check.Cert} {ex : List (ℕ × ℕ)} {fs entry halt len : ℕ} {main : Bool}
+    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (String × ℕ)} {X : Bridge.AlignCtx}
+    (hC : certOf j = C.withPows Data.powTree) (hex : Bridge.extraOf j = ex) (hfs : B2C.fsN j = fs)
+    (hX : Bridge.AlignCtx.ofData C.locs ex entry main p pows jt ents halt len = X)
+    (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true) :
+    valCell (B2C.cellJ j) (FnV.of j) = valCell (fun v ↦ X.locAt v.idx) ⟨C.locs, ex, fs⟩ := by
+  have hl' : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
+  rw [FnV.of, hl', hex, hfs]
+  refine valCell_congr fun v hi hx ↦ ?_
+  rw [← hX, Bridge.locAt_ofData hl hx hi, B2C.cellJ, hl']
+
+/-- The cells fit, from a context with its cells packed (`AlignCtx.ofPacked`) that is equal to the one built from them. -/
+theorem locs_all_of_eq {locs : List ℕ} {ex : List (ℕ × ℕ)} {entry halt len : ℕ} {main : Bool}
+    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (String × ℕ)} {Y : Bridge.AlignCtx}
+    (h : Bridge.AlignCtx.ofData locs ex entry main p pows jt ents halt len = Y) (hY : Y.locOk = true) :
+    locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
+  rw [← hY, ← h]; rfl
+
+theorem ptrCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCell c' D') :
+    ptrCellAt c D = ptrCellAt c' D' := by
+  funext s
+  unfold ptrCellAt
+  rw [h]
+
+theorem retCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCell c' D') :
+    retCellAt c D = retCellAt c' D' := by
+  funext s
+  unfold retCellAt
+  rw [h]
+
+theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+    (ps : List V) (B : List Stmt) : selGo j ps B = selGoK (valCell c D) ps B List.cons := by
+  unfold selGo cellB
+  rw [h]
+
 /-- **Core data of the deployed guest's function `j`.** -/
 def CfOk (Cf : CFun) : Prop :=
   ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ Bridge.ctxOf j = Cf.X ∧
