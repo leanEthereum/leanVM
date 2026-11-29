@@ -16,6 +16,9 @@
     `Model.FlushesRust.counted`, under `Fits` of `cntBudget` (both `concat`s' `ccBudget`, `col`'s `62`, `pair`'s
     `pairBudget` at entry), and its heap use that budget; given `clmul_low`'s constant and both bounds' words; `pair`
     through `CountedB.pairBF_lower` (its no-abort contract and its functional ones at `e₀`).
+  * `memoryB`, `memoryW` (`memoryBE`, `memoryWE`): `Flushes::memory` (197) with no abort, returning
+    `Model.FlushesRust.memory`, under `Fits` of `memBudget` (`constant`'s `47`, `col`'s `62`, `counted`'s at its call),
+    and its heap use that budget; the same hypotheses.
 
   ## Main results
 
@@ -27,6 +30,7 @@ import Rv64mc.Table.LayoutP8P5g
 import Rv64mc.Proof.Layout.SpecExtendFormB
 import Rv64mc.Proof.Layout.ConcatFormB
 import Rv64mc.Proof.Layout.CountedB
+import Rv64mc.Proof.Layout.MemoryB
 
 namespace Rv64mc.Table.BoolB1e8
 
@@ -113,6 +117,29 @@ theorem countedW (fl : LeanVM.Protocol.Verifier.Flushes) (pre : List LeanVM.Prot
   CountedB.within (countedB e₀ h hnext hend hds hdc hd)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact countedB e₀ _ hnext hend hds hdc hd) fl pre counter suffix
 
+/-- `Flushes::memory` with no abort, returning `Model.FlushesRust.memory`. -/
+theorem memoryB :
+    MemoryB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.Memory
+      Needs.Verifier.Layout.Flushes.Memory :=
+  MemoryB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Flushes.Memory.tmpl_eq Verifier.Layout.Flushes.Memory.wf
+    (by decide) (by decide) (by decide)
+    (LayoutLimbB.constBF_lower (by rw [hend]; decide) (fun v => BoolB1e.constantW (e₀.lowerHeap h) hnext v)
+      (FormT6e.constantAl e₀ hnext hend))
+    (LayoutLimbB.colBF_lower (by rw [hend]; decide) (BoolB1e.colW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.colAF_of (FormT6e.colAl e₀ hnext hend hd) (LayoutP8P5d.colSelfF e₀ hnext hend hd)))
+    (countedW e₀ h hnext hend hds hdc hd)
+
+/-- Its heap use: `NEXT` at most `memBudget` higher. -/
+theorem memoryW (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol.Verifier.Form) (c : Nat)
+    (vals : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.Memory Needs.Verifier.Layout.Flushes.Memory
+      (MemoryB.PreB (e₀.lowerHeap h) fl addr c vals)
+      (fun regs m r' m' => MemoryF.PostF (e₀.lowerHeap h) fl addr vals regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + MemoryB.memBudget addr c vals regs m)
+      PairT.OutT :=
+  MemoryB.within (memoryB e₀ h hnext hend hds hdc hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact memoryB e₀ _ hnext hend hds hdc hd) fl addr c vals
+
 end
 
 section
@@ -181,6 +208,23 @@ theorem countedWE (fl : LeanVM.Protocol.Verifier.Flushes) (pre : List LeanVM.Pro
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     countedW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl pre counter suffix
 
+/-- `Flushes::memory` with no abort, at `env`. -/
+theorem memoryBE :
+    MemoryB.SpecB env (liftProg fns) Idx.Verifier.Layout.Flushes.Memory Needs.Verifier.Layout.Flushes.Memory :=
+  fun fl addr c vals => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    memoryB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl addr c vals
+
+/-- Its heap use at `env`: `NEXT` at most `memBudget` higher. -/
+theorem memoryWE (fl : LeanVM.Protocol.Verifier.Flushes) (addr : LeanVM.Protocol.Verifier.Form) (c : Nat)
+    (vals : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Flushes.Memory Needs.Verifier.Layout.Flushes.Memory
+      (MemoryB.PreB env fl addr c vals)
+      (fun regs m r' m' => MemoryF.PostF env fl addr vals regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + MemoryB.memBudget addr c vals regs m)
+      PairT.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    memoryW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl addr c vals
+
 end
 
 end Rv64mc.Table.BoolB1e8
@@ -232,3 +276,19 @@ end Rv64mc.Table.BoolB1e8
 /-- info: 'Rv64mc.Table.BoolB1e8.countedWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e8.countedWE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryB
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryW
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryBE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.memoryWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.memoryWE
