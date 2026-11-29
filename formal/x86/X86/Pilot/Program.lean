@@ -69,6 +69,7 @@ public import X86.Pilot.F128Inv
 public import X86.Pilot.DaDigest
 public import X86.Pilot.LayerMulAdd
 public import X86.Pilot.Transpose64
+public import X86.Pilot.EndRun
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -597,6 +598,15 @@ in the program. -/
 theorem transpose64 [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Witness_transpose64.offset) Transpose64.Pre Transpose64.Post :=
   Transpose64.spec (X86.Code.F.Witness_transpose64.placed h)
+
+/-- `stable_pcs::stack_open::basis::Projection::end_run`: its contract at its address in the program,
+`F128x8::mul_unreduced`'s contract discharged. -/
+theorem endRun [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.End_run.offset) EndRun.Pre EndRun.Post := by
+  have hm := mulUnreduced h
+  have hmp := X86.Code.F.Mul_unreduced.placed h
+  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
+  exact EndRun.spec (X86.Code.F.End_run.placed h) hm
 
 end
 
