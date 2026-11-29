@@ -277,3 +277,33 @@ fn source_python_reads_otherwise_is_rejected() {
     parse("def main():\r\n    x =\thint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\t# a tab-indented comment\r\n    print(\"\u{e9}\", x)\r\n    return\r\n")
         .unwrap();
 }
+
+/// Python and the parser found a string literal's end in different places, so what one read as a comment the other
+/// read as code: the `assert` after `"x\"` and `"""x"`, or the parameter rebinding behind `'''`, compiled where Python
+/// reads string text, or nothing compiled for the `check(x)` that Python's f-string runs.
+#[test]
+fn string_syntax_python_reads_otherwise_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("{main}    y = hint_witness(\"y\\\")  # \"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\\\", x)  # \"); assert x == 1\n    return\n"),
+        format!("{main}    y = hint_witness(\"\"\"y\")  # \"\"\"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\"f\"{{check(x)}}\", x)\n    return\n"),
+        format!("{main}    y = hint_witness(\"y\" f\"{{check(x)}}\")\n    return\n"),
+        format!("{main}    print(\"a\"\"b\", x)\n    return\n"),
+        format!(
+            "def check(v) -> \"\"\":\n    v = 1  # \"\"\":\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+        format!(
+            "def check(v) -> ''':\n    v = 1  # ''':\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(err.contains("Python"), "{err}, for {src:?}");
+    }
+    // Quotes, `#` and backslashes in a comment, and `#` and `'` inside a string literal, are as Python reads them.
+    parse(&format!(
+        "{main}    print(\"x # it's\", x)  # a \"quote\", a 'quote', a \\ and \"\"\"\n    return\n"
+    ))
+    .unwrap();
+}
