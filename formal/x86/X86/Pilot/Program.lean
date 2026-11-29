@@ -34,6 +34,7 @@ public import X86.Pilot.ReduceMap
 public import X86.Pilot.SpongeNew
 public import X86.Pilot.Duplex
 public import X86.Pilot.Finalize
+public import X86.Pilot.HashFromState
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -269,6 +270,15 @@ theorem finalize [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Keccak256_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
   exact Finalize.spec (X86.Code.F.Finalize.placed h) hkf (memcpy h)
+
+/-- `keccak256::hash_from_state`, Keccak-256 of `data` from a state: its contract at its address in the program, its
+callees' contracts (`memcpy`, `keccak256::keccak_f`) discharged. -/
+theorem hashFromState [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Keccak256_hash_from_state.offset) HashFromState.Pre HashFromState.Post := by
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact HashFromState.spec (X86.Code.F.Keccak256_hash_from_state.placed h) hkf (memcpy h)
 
 end
 
