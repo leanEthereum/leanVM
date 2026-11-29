@@ -12,6 +12,10 @@
     no abort, concatenating its slices, under `Fits` of `ccBudget fs0 fs1 fs2` (the result's block and three
     `spec_extend`s, from the slices' Model values), and its heap use that budget; given its bound's word and
     `spec_extend`'s.
+  * `countedB`, `countedW` (`countedBE`, `countedWE`): `Flushes::counted` (198) with no abort, returning
+    `Model.FlushesRust.counted`, under `Fits` of `cntBudget` (both `concat`s' `ccBudget`, `col`'s `62`, `pair`'s
+    `pairBudget` at entry), and its heap use that budget; given `clmul_low`'s constant and both bounds' words; `pair`
+    through `CountedB.pairBF_lower` (its no-abort contract and its functional ones at `e₀`).
 
   ## Main results
 
@@ -22,6 +26,7 @@ import Rv64mc.Table.BoolB1e7
 import Rv64mc.Table.LayoutP8P5g
 import Rv64mc.Proof.Layout.SpecExtendFormB
 import Rv64mc.Proof.Layout.ConcatFormB
+import Rv64mc.Proof.Layout.CountedB
 
 namespace Rv64mc.Table.BoolB1e8
 
@@ -82,6 +87,32 @@ theorem concatFormW (fs0 fs1 fs2 : List LeanVM.Protocol.Verifier.Form) :
   ConcatFormB.within (concatFormB e₀ h hnext hend hds hdc)
     (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact concatFormB e₀ _ hnext hend hds hdc) fs0 fs1 fs2
 
+variable (hd : FieldT.ClmulTable e₀)
+include hd
+
+/-- `Flushes::counted` with no abort, returning `Model.FlushesRust.counted`. -/
+theorem countedB :
+    CountedB.SpecB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.Counted
+      Needs.Verifier.Layout.Flushes.Counted :=
+  CountedB.total (e₀.lowerHeap h) _ _ _ Verifier.Layout.Flushes.Counted.tmpl_eq Verifier.Layout.Flushes.Counted.wf
+    (by decide) (by decide) (by decide) (concatFormW e₀ h hnext hend hds hdc)
+    (LayoutLimbB.colBF_lower (by rw [hend]; decide) (BoolB1e.colW (e₀.lowerHeap h) hnext hd)
+      (LayoutLimbF.colAF_of (FormT6e.colAl e₀ hnext hend hd) (LayoutP8P5d.colSelfF e₀ hnext hend hd)))
+    (CountedB.pairBF_lower (by rw [hend]; decide) (StateDerivedB.pfB_of (BoolB1e7.pairB (e₀.lowerHeap h) hnext))
+      (FlushesT6e.pairForm e₀ hnext hend) (LayoutP8P5b.pairF e₀ hnext hend))
+
+/-- Its heap use: `NEXT` at most `cntBudget` higher. -/
+theorem countedW (fl : LeanVM.Protocol.Verifier.Flushes) (pre : List LeanVM.Protocol.Verifier.Form)
+    (counter : LeanVM.Protocol.Verifier.Form) (suffix : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Flushes.Counted Needs.Verifier.Layout.Flushes.Counted
+      (CountedB.PreB (e₀.lowerHeap h) fl pre counter suffix)
+      (fun regs m r' m' => CountedF.PostF (e₀.lowerHeap h) fl pre counter suffix regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat +
+          CountedB.cntBudget pre counter suffix regs m)
+      PairT.OutT :=
+  CountedB.within (countedB e₀ h hnext hend hds hdc hd)
+    (fun hE => by rw [Env.lowerHeap_lowerHeap]; exact countedB e₀ _ hnext hend hds hdc hd) fl pre counter suffix
+
 end
 
 section
@@ -130,6 +161,26 @@ theorem concatFormWE (fs0 fs1 fs2 : List LeanVM.Protocol.Verifier.Form) :
   HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
     concatFormW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc fs0 fs1 fs2
 
+variable (hd : FieldT.ClmulTable env)
+include hd
+
+/-- `Flushes::counted` with no abort, at `env`. -/
+theorem countedBE :
+    CountedB.SpecB env (liftProg fns) Idx.Verifier.Layout.Flushes.Counted Needs.Verifier.Layout.Flushes.Counted :=
+  fun fl pre counter suffix => HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    countedB (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl pre counter suffix
+
+/-- Its heap use at `env`: `NEXT` at most `cntBudget` higher. -/
+theorem countedWE (fl : LeanVM.Protocol.Verifier.Flushes) (pre : List LeanVM.Protocol.Verifier.Form)
+    (counter : LeanVM.Protocol.Verifier.Form) (suffix : List LeanVM.Protocol.Verifier.Form) :
+    HoldsT env (liftProg fns) Idx.Verifier.Layout.Flushes.Counted Needs.Verifier.Layout.Flushes.Counted
+      (CountedB.PreB env fl pre counter suffix)
+      (fun regs m r' m' => CountedF.PostF env fl pre counter suffix regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + CountedB.cntBudget pre counter suffix regs m)
+      PairT.OutT :=
+  HoldsT.of_heapEnd_le fun he => env.raise_lowerHeap hlo he ▸
+    countedW (env.raise hlo) env.heapEnd hnext (env.raise_heapEnd hlo) hds hdc hd fl pre counter suffix
+
 end
 
 end Rv64mc.Table.BoolB1e8
@@ -165,3 +216,19 @@ end Rv64mc.Table.BoolB1e8
 /-- info: 'Rv64mc.Table.BoolB1e8.concatFormWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e8.concatFormWE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.countedB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.countedB
+
+/-- info: 'Rv64mc.Table.BoolB1e8.countedW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.countedW
+
+/-- info: 'Rv64mc.Table.BoolB1e8.countedBE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.countedBE
+
+/-- info: 'Rv64mc.Table.BoolB1e8.countedWE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e8.countedWE
