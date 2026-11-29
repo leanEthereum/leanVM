@@ -122,6 +122,7 @@ public import X86.Pilot.MessageSpec
 public import X86.Pilot.ClaimLists
 public import X86.Pilot.Concat
 public import X86.Pilot.LeafCoord
+public import X86.Pilot.HashMany
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1051,6 +1052,15 @@ theorem leafCoordAt [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Leaf_coord_at.offset) LeafCoord.Pre LeafCoord.Post :=
   LeafCoord.spec (X86.Code.F.Leaf_coord_at.placed h)
     (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
+
+/-- `keccak256::lanes::hash_many_from_state_uninit`: its contract at its address in the program, `memset`'s,
+`memcpy`'s, `permute::<Avx2>`'s and `hash_from_state`'s contracts discharged. -/
+theorem hashMany [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Lanes_hash_many_from_state_uninit.offset) HashMany.Pre HashMany.Post :=
+  HashMany.spec (X86.Code.F.Lanes_hash_many_from_state_uninit.placed h) (memset h) (memcpy h)
+    (Spec.at_entry (X86.Code.F.Lanes_permute_2.placed h) X86.Code.F.Lanes_permute_2.entry_at (permuteAvx2 h))
+    (Spec.at_entry (X86.Code.F.Keccak256_hash_from_state.placed h) X86.Code.F.Keccak256_hash_from_state.entry_at
+      (hashFromState h))
 
 end
 
