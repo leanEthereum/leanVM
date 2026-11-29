@@ -192,6 +192,14 @@ theorem Ok.deref_addr (hX : X.Ok) {pc o1 o2 o1' o2' o3' : ℕ} {m : DerefMode}
 
 /-! ## A tie to a core atom -/
 
+/-- A `HeapBuf` atom names only its pointer. -/
+theorem bufNames {h : Core.Hint} (hb : isHeapBufB h = true) {v : V}
+    (hv : v ∈ Ev.names (.atom (.hint h))) : v = bufDst h := by
+  cases h with
+  | alloc d sz => simpa [Ev.names, atomNames, atomUses, hintUses, bufDst] using hv
+  | allocDyn d s => simpa [Ev.names, atomNames, bufDst] using hv
+  | _ => simp [isHeapBufB] at hb
+
 /-- **At the atom an instruction is tied to** (the walk at it, every `HeapBuf` atom passed
 paired): its step after the events before it, the values named before it written on the track,
 the addresses the steps before it wrote on the track. -/
@@ -239,8 +247,7 @@ theorem Ok.tie_at (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st : MSt} {a : Trac
           have : (bufHints en.dropLast).length = (bufHints l1).length + 1 + (bufHints l2).length := by
             rw [hl]; simp [bufHints, List.filterMap_append, hbh]; omega
           omega
-        exact hI.names v c (Or.inr (Or.inr ⟨_, hk, h, bufHints_at hbh hp1,
-          by simpa [Ev.names, atomNames, atomUses] using hv⟩)) hc
+        exact hI.names v c (Or.inr (Or.inr ⟨_, hk, h, bufHints_at hbh hp1, bufNames hbh hv⟩)) hc
   · intro y b hw hy hb
     have hkeep : (X.stepsOf en.dropLast).filter (X.keep nb) = X.stepsOf en.dropLast := by
       apply List.filter_eq_self.mpr
@@ -403,14 +410,14 @@ theorem Ok.op_run (hX : X.Ok) {pos : ℕ} {o : LOp} (ho : (blockOps X.pf.fn.body
         | slot =>
             obtain ⟨e1, e2, -, -⟩ := hspec
             exact hX.deref_addr hh e1 e2 ho1
-      have hset : ∀ c k, op = .set c k → o = .set c (.const 1 0) → X.M (X.fp + c) = 1 := by
-        intro c k e1 e2
+      have hset : ∀ c k c0 c1, op = .set c k → o = .set c (.const c0 c1) →
+          X.M (X.fp + c) = Core.word c0 c1 := by
+        intro c k c0 c1 e1 e2
         subst e1 e2
         have hc : c < 2 ^ 28 := hsm
         have hh' : X.L.read (addressOfIndex X.fp * addressOfIndex c) =
-            some (Core.word 1 0) := hh
-        rw [(hX.readF hc hh').2]
-        exact LeanVM.Compiler.word_one
+            some (Core.word c0 c1) := hh
+        exact (hX.readF hc hh').2
       have hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
           ∃ b < maxCells, (X.M (X.fp + o1)).limb 0 * g ^ o2 = g ^ b := by
         intro o1 o2 o3 m e
