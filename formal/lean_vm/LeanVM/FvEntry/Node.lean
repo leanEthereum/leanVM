@@ -31,7 +31,8 @@ and witness and the claims it publishes. The witness streams `aggregate` pushes 
 * **The DA root** (`OutputClaims::All`, no blobs): the first child's that has one.
 * **The children**: each child's carried claim at its proof's point (`bytecode_sums`,
   `DeferredBytecodeClaim::from_sums`), its statement's digest, the fresh point its proof's walk leaves
-  (`replayBytecodePoint`), `gen_verify`'s caps, and its fresh claim there.
+  (`replayBytecodePoint`), `gen_verify`'s caps, its fresh claim there, and the deferring verifier's
+  acceptance of its proof with that claim (`verifyDeferred`).
 * **The raw signatures' hint builders** (`lean_xmss_hints`, `lean_sphincs_hints`), which fail on a
   digest that is no codeword (`xmssHintsBuild`, `sphincsHintsBuild`).
 * **The deferred claim**: a leaf's (`DeferredBytecodeClaim::leaf`) or the batching's
@@ -39,8 +40,13 @@ and witness and the claims it publishes. The witness streams `aggregate` pushes 
 
 **Where this is not the Rust's.** The fresh point is read by the verifier's own walk up to its bus
 phase (`replayBytecodePoint`), its checks included, where the Rust walks the whole proof with no
-check (`verifier::replay_unchecked`): the two return the same point on a proof whose walk accepts
-there, and differ only on a child the guest's verification rejects, where both end in an error.
+check (`verifier::replay_unchecked`), and a child is `invalidChild` unless the deferring verifier
+accepts it (`verifyDeferred`), where the Rust verifies no child and the guest's run rejects it
+(`ProvingFailed`, or an error of a later check first). The two agree on every child the deferring
+verifier accepts, and on any other both end in an error (`Error::Prove` for the binary). A carried
+claim's point of another length than the bytecode's variable count is `invalidChild` here in the
+child's turn, where the Rust checks it before the request's other checks: the two differ only in
+which error they return.
 -/
 
 @[expose] public section
@@ -56,7 +62,8 @@ inductive AggregateError where
   | invalidInput (reason : String)
   /-- A raw signature's hint builder failed. -/
   | invalidSignature
-  /-- A child's lists are not sorted, or its proof does not walk or fit the guest's caps. -/
+  /-- A child's lists are not sorted, its carried claim's point does not have the bytecode's variable
+  count, or its proof does not walk, fit the guest's caps or verify. -/
   | invalidChild
   /-- The prover made no proof, or a grind found no nonce. -/
   | provingFailed
@@ -209,19 +216,25 @@ def firstError {α ε : Type} (results : List (Except ε α)) : Except ε (List 
 
 /-- One child's part of the node: its statement (its claims, their DA digest and its carried claim
 at its proof's point), its fresh claim at the point its proof's walk leaves, and the two claims'
-sums; `invalidChild` if the walk rejects or the proof outgrows the guest's caps. -/
+sums; `invalidChild` if the carried claim's point does not have the bytecode's `log₂ |table|`
+variables (`bytecode_vars`, `ChildrenProven`'s first condition), the walk rejects, the proof
+outgrows the guest's caps or the deferring verifier rejects it with that fresh claim
+(`ChildrenProven`'s second condition). -/
 def childOf (bytecode : List K) (table : Array K) (seed : Digest)
     (child : AggregateClaims × AggregateProof) :
     Except AggregateError (Child × Array E × Array E) := do
   let (claims, proof) := child
+  unless proof.bytecodePoint.length = Nat.log2 table.size do throw .invalidChild
   let carriedSums := Batch.bytecodeSums table proof.bytecodePoint
   let statement : NodeStatement := ⟨⟨claims.leanXmss, claims.leanSphincs,
     daDigest claims.daCommitment⟩, Batch.claimFromSums proof.bytecodePoint carriedSums⟩
-  let some fresh := replayBytecodePoint bytecode seed (statementDigest seed statement) proof.proof
-    | throw .invalidChild
+  let publicInput := statementDigest seed statement
+  let some fresh := replayBytecodePoint bytecode seed publicInput proof.proof | throw .invalidChild
   unless fitsGuestCaps bytecode proof.proof do throw .invalidChild
   let freshSums := Batch.bytecodeSums table fresh
-  return (⟨statement, Batch.claimFromSums fresh freshSums, proof.proof⟩, freshSums, carriedSums)
+  let freshClaim := Batch.claimFromSums fresh freshSums
+  unless verifyDeferred bytecode seed publicInput freshClaim proof.proof do throw .invalidChild
+  return (⟨statement, freshClaim, proof.proof⟩, freshSums, carriedSums)
 
 /-- **`aggregate(children, xmss, sphincs, None, OutputClaims::All, log_inv_rate)`**, up to the prover's
 call: the node's statement, witness and published claims, or the Rust's error, over the guest's

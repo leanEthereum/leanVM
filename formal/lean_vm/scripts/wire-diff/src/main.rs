@@ -89,7 +89,7 @@ fn vector() -> Vec<u8> {
     };
     let proof = Proof {
         stream: vec![E::new(1, 2)],
-        merkle_openings: vec![open(4, &[3, 1, 3], 3, node, |q| rows[q])],
+        merkle_openings: vec![open(4, &[3, 1, 3], 3, node, |q| rows[q].into_iter())],
     };
     let bytes = proof.to_bytes();
     assert_eq!(bytes.len(), (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32);

@@ -1,0 +1,22 @@
+name = "x86-bridge"
+version = "0.1.0"
+defaultTargets = ["X86Bridge"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# The x86 proofs of the binary `fv_entry`, on Kraken, with the program `lake exe ingest` writes.
+[[require]]
+name = "x86"
+path = "../x86"
+
+# formal/'s leanVM proofs, whose `LeanVM.FvEntry.fvProve` specifies the binary's entry point.
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
+[[lean_lib]]
+name = "X86Bridge"
+globs = ["X86Bridge.*"]

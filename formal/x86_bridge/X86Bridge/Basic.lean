@@ -1,0 +1,41 @@
+module
+
+public import X86.Cfg.EndStatement
+public import X86.Code.Placed
+public import LeanVM.FvEntry.Prove
+
+/-!
+# The x86 end statement over `formal/`'s specification
+
+`X86.End.EndStatement` (`formal/x86`) is stated over a `Target` of parameters, since `formal/x86` imports nothing of
+`formal/lean_vm`. Here they are `formal/`'s own: the executable specification of `leanvm_fv_prove`,
+`LeanVM.FvEntry.fvProve`, its errors `FvError` and their codes, `Error::Prove` the excluded error. The entry is
+`leanvm_fv_prove`'s in the program `lake exe ingest` writes (`X86.Code.prog`).
+
+The canonical guest's bytes (`Program::to_bytes` of `aggregation::unified_guest`) are a parameter: nothing in
+`formal/` writes them yet.
+-/
+
+@[expose] public section
+
+namespace X86Bridge
+
+open X86.End
+
+/-- **`formal/`'s target**: `LeanVM.FvEntry.fvProve` and its errors, on the guest bytes `guestBytes`. -/
+def fvTarget (guestBytes : List UInt8) : Target where
+  Err := LeanVM.FvEntry.FvError
+  code := LeanVM.FvEntry.FvError.code
+  proveErr := .prove
+  fvProve := LeanVM.FvEntry.fvProve
+  guestBytes := guestBytes
+
+/-- **The end statement of the x86 proofs**: on any host that places the ingested program, `leanvm_fv_prove`'s entry
+meets `EndStatement` for `formal/`'s target. -/
+def FvEndStatement (guestBytes : List UInt8) : Prop :=
+  ∀ [Host] [X86.AllocModel], Host.prog = X86.Code.prog →
+    EndStatement (fvTarget guestBytes) (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset)
+
+end X86Bridge
+
+end
