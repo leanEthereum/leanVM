@@ -343,8 +343,10 @@ theorem spWotsPops_sameStreams (digest : HashSig.Digest) (values : Sphincs.Chain
       (Hints.digitGroups ((List.range 64).map (spDigitsOf digest)) ++
         (List.range 64).map fun i => startPop (spValsOf values i)) := by
   refine SameStreams.of_eq ?_
-  simp only [spWotsPops, spPopsT, spStartPops, spDigitPops]
-  rw [chainIdx_flatMap (fun i => startPop (spValsOf values i)), digitGroups_eq (spDigitsOf_lt digest)]
+  simp only [spWotsPops, spPopsT, spDigitPops]
+  rw [show spStartPops (spValsOf values) =
+      fun q => (List.range (spN q)).map fun t => startPop (spValsOf values (3 * q + t)) from rfl,
+    chainIdx_flatMap (fun i => startPop (spValsOf values i)), digitGroups_eq (spDigitsOf_lt digest)]
 
 theorem finRange_map_val {α : Type} (n : Nat) (f : Nat → α) :
     (List.finRange n).map (fun i => f i.val) = (List.range n).map f := by
