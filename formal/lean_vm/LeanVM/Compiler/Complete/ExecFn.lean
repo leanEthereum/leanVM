@@ -742,7 +742,8 @@ theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
     exact hX.nbufs
   have hTO := IW.body_tracked hBH 0 0 X.tf.core.body X.tf.core.body (entryS X.tf) st' (fun _ => False)
     (fun _ _ _ => False) [] 0 0 a0 [] [] (codeAt_self _) hchk hcb (fun _ _ _ h => h.elim) ⟨[], rfl⟩ hA hpath
-    hpairs hlenb (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ _ _ _ _ hlt => absurd hlt (Nat.not_lt_zero _))
+    hpairs hlenb (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ _ _ _ _ _ hlt => absurd hlt (Nat.not_lt_zero _))
+    (fun v hv => by simp only [IW.reads, readsP, List.mem_append]; exact Or.inr hv)
   -- the run done
   have hname : I.t.name = tf.core.name := by rw [hIt]; rfl
   have hpost : ∀ a', LeanVM.Compiler.Grows a0 a' → X.Fin a' → InstPost W hdr T I id pre pops a0 a' := by

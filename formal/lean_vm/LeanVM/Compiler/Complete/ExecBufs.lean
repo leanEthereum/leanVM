@@ -700,6 +700,48 @@ theorem walk_atoms : ∀ (as : List Atom) (cs : List Stmt),
       rw [pre_pre]
       rfl
 
+/-- The selectors after a statement the path falls through follow its own. -/
+theorem pathSels_fall_cons {s : Stmt} {ss : List Stmt} {E : List Ev} (h : walk1 σ s = .fall E) :
+    pathSels σ (s :: ss) = sels1 σ s ++ pathSels σ ss := by
+  simp only [pathSels, h]
+
+/-- Atoms name no selector. -/
+theorem pathSels_atoms : ∀ (as : List Atom) (cs : List Stmt), pathSels σ (as.map Stmt.atom ++ cs) = pathSels σ cs
+  | [], _ => rfl
+  | a :: as, cs => by
+      rw [List.map_cons, List.cons_append, pathSels_fall_cons σ (E := [.atom a]) (by rw [walk1]),
+        pathSels_atoms as cs]
+      simp [sels1]
+
+/-- The selectors of a block are those from its first control statement on. -/
+theorem pathSels_split : ∀ cs : List Stmt, pathSels σ cs = match ctrlSplit cs with
+    | some (c, r) => pathSels σ (c :: r)
+    | none => []
+  | [] => by simp [pathSels, ctrlSplit]
+  | s :: cs => by
+      by_cases hs : ∃ a, s = .atom a
+      · obtain ⟨a, rfl⟩ := hs
+        have := pathSels_atoms σ [a] cs
+        simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append] at this
+        rw [this, pathSels_split cs]
+        rfl
+      · rw [ctrlSplit_ctl (fun a h => hs ⟨a, h⟩)]
+
+theorem pathSels_ctrl {cs cs' : List Stmt} (h : ctrlSplit cs = ctrlSplit cs') : pathSels σ cs = pathSels σ cs' := by
+  rw [pathSels_split σ cs, pathSels_split σ cs', h]
+
+/-- The selectors after a control statement the path falls through are the block's. -/
+theorem sels_tail {as : List Atom} {s : Stmt} {rest : List Stmt} {E : List Ev} (h : walk1 σ s = .fall E) :
+    ∀ v ∈ pathSels σ rest, v ∈ pathSels σ (as.map Stmt.atom ++ s :: rest) := fun v hv => by
+  rw [pathSels_atoms, pathSels_fall_cons σ h]
+  exact List.mem_append_right _ hv
+
+/-- A statement's own selectors are the path's from it on. -/
+theorem sels1_pathSels (s : Stmt) (ss : List Stmt) : ∀ v ∈ sels1 σ s, v ∈ pathSels σ (s :: ss) := by
+  intro v hv
+  simp only [pathSels]
+  split <;> simp [hv]
+
 theorem walk_ret_cons (vs : List V) (rest : List Stmt) : walk σ (.ret vs :: rest) = .ret [] vs := by
   rw [walk_cons, walk1]
   rfl
@@ -777,11 +819,13 @@ section Look
 
 variable (cx : MCx) (σ : Val)
 
-/-- What the check says of the `HeapBuf` hints `σ`'s path fires through a placed statement. -/
+/-- What the check says of the `HeapBuf` hints `σ`'s path fires through a placed statement (and
+of the selectors the path reads after it, among those it reads from it on). -/
 def LS (s : PStmt) : Prop :=
   ∀ (pos : ℕ) (exit : Bool) (cs : List Stmt) (st st' : MSt) (cs' : List Stmt),
     chkS cx s pos exit cs st = some (st', cs') → NS (walk σ cs) →
     ((opsS σ s cs).2.2 = true → ctrlSplit (opsS σ s cs).2.1 = ctrlSplit cs' ∧
+        (∀ v ∈ pathSels σ cs', v ∈ pathSels σ cs) ∧
         ∃ E, walk σ cs = (walk σ cs').pre E ∧ BQ cx.locs cx.pk st st' (pbS cx σ s cs pos) (bufHints E)) ∧
     ((opsS σ s cs).2.2 = false →
       ∃ E vs, walk σ cs = .ret E vs ∧ CQ cx.locs cx.pk st (pbS cx σ s cs pos) (bufHints E))
@@ -798,6 +842,7 @@ def LSt (sts : List (List (List PStmt))) : Prop :=
   ∀ (pos : ℕ) (cms : List Stmt) (st st' : MSt) (cs' : List Stmt), chkStages cx sts pos cms st = some (st', cs') →
     NS (walk σ cms) →
     ((opsStages σ sts (cms.take sts.length)).2 = true → cs' = cms.drop sts.length ∧
+        (∀ v ∈ pathSels σ cs', v ∈ pathSels σ cms) ∧
         ∃ E, walk σ cms = (walk σ cs').pre E ∧
           BQ cx.locs cx.pk st st' (pbStages cx σ sts (cms.take sts.length) pos) (bufHints E)) ∧
     ((opsStages σ sts (cms.take sts.length)).2 = false → ∃ E vs, walk σ cms = .ret E vs ∧
@@ -837,7 +882,7 @@ theorem look_cons {s : PStmt} {ss : List PStmt} (hs : LS cx σ s) (hss : LL cx �
   · next st1 cs1 h1 =>
     obtain ⟨hf, hr⟩ := hs pos _ cs st st1 cs1 h1 hns
     by_cases hfo : (opsS σ s cs).2.2 = true
-    · obtain ⟨hc, E1, hw, hb⟩ := hf hfo
+    · obtain ⟨hc, -, E1, hw, hb⟩ := hf hfo
       have hns1 : NS (walk σ cs1) := by rw [hw, ns_pre] at hns; exact hns
       obtain ⟨hf2, hr2⟩ := hss _ ex cs1 st1 st' h hns1
       obtain ⟨i1, i2⟩ := opsL_ctrl σ cx ss hc
@@ -881,13 +926,14 @@ theorem look_op (h : List LHint) (o : LOp) : LS cx σ (.op h o) := by
         have he : pbS cx σ (.op h o) (as.map Stmt.atom ++ []) pos = [] := by
           simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff, ne_eq, Decidable.not_not] at hne
           simp [pbS, bufsAt, IW.bufsOf, List.isEmpty_iff.mp (by simpa using hne)]
-        refine ⟨ctrlSplit_atoms as _, atomsEv as, walk_atoms σ as _, ?_⟩
+        refine ⟨ctrlSplit_atoms as _, fun v hv => by simp [pathSels] at hv, atomsEv as, walk_atoms σ as _, ?_⟩
         rw [he]
         simpa using hb.qeq_right (qeq_opIn h2)
       · cases hc
   · obtain ⟨as, bs, rfl, hb⟩ := stepOp_bq hc
-    refine ⟨?_, atomsEv as ++ atomsEv bs, ?_, ?_⟩
+    refine ⟨?_, fun v hv => ?_, atomsEv as ++ atomsEv bs, ?_, ?_⟩
     · rw [List.append_assoc, ctrlSplit_atoms, ctrlSplit_atoms]
+    · rw [List.append_assoc, pathSels_atoms, pathSels_atoms]; exact hv
     · rw [List.append_assoc, walk_atoms, walk_atoms, pre_pre]
     · rw [bufHints_append]
       exact hb
@@ -974,7 +1020,7 @@ theorem look_loopNext (h : List LHint) (callee : String) (nfp entry oc one : Cel
               have hbe : bufHints [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []] = [] := by
                 split <;> rfl
               refine ⟨fun hf => ?_, fun hf => ?_⟩
-              · refine ⟨rfl, atomsEv as ++ [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []], ?_, ?_⟩
+              · refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ [.inK cv, if σ cv = 0 then .skip f as' else .call f as' []], ?_, ?_⟩
                 · rw [walk_atoms, walk_fall_cons hw1, pre_pre]
                 · rw [bufHints_append, hbe]
                   simpa [pbS, bufsAt] using hb'
@@ -1020,7 +1066,7 @@ theorem look_dispatch (h : List LHint) (callees : List String) (nfp joinCell x e
                 rwa [walk1] at this
               obtain ⟨es, hes⟩ := pick_fall σ xv as' rs fs 0 hp
               have hw1 : walk1 σ (.dispatch xv fs as' rs) = .fall es := by rw [walk1]; exact hes
-              refine ⟨rfl, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
+              refine ⟨rfl, sels_tail σ hw1, atomsEv as ++ es, by rw [walk_atoms, walk_fall_cons hw1, pre_pre], ?_⟩
               rw [bufHints_append, pick_bufs σ xv as' rs fs 0 es hes]
               have hq : QEq st2 (readRets ((((st3.addH nfp 1).add joinCell).addH nfp 0).add entry) nfp
                   args.length rets) :=
@@ -1041,6 +1087,7 @@ theorem look_call_of {h : List LHint} {c : CallSite} {pos : ℕ} {as : List Atom
     (hq : QEq st5 st') (htr : c.tail = true → retNext rest = true ∧ bufsDone cx st5 = true) :
     ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = true →
         ctrlSplit (opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.1 = ctrlSplit rest ∧
+        (∀ v ∈ pathSels σ rest, v ∈ pathSels σ (as.map Stmt.atom ++ s :: rest)) ∧
         ∃ E, walk σ (as.map Stmt.atom ++ s :: rest) = (walk σ rest).pre E ∧
           BQ cx.locs cx.pk st st' (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) ∧
     ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = false →
@@ -1060,7 +1107,7 @@ theorem look_call_of {h : List LHint} {c : CallSite} {pos : ℕ} {as : List Atom
       IW.bufsOf (hintsAt cx pos) ++ IW.bufsOf moved := by
     simp only [pbS, bufsAt, bufsOf_callStore hm]
   rw [hpb]
-  refine ⟨fun hf => ⟨?_, atomsEv as ++ evs, ?_, ?_⟩, fun hf => ?_⟩
+  refine ⟨fun hf => ⟨?_, sels_tail σ hw1, atomsEv as ++ evs, ?_, ?_⟩, fun hf => ?_⟩
   · simp only [opsS, hcs]; split <;> rfl
   · rw [walk_atoms, walk_fall_cons hw1, pre_pre]
   · rw [bufHints_append, hbe, List.append_nil]
@@ -1185,6 +1232,8 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
       have hns1 : NS (walk σ (Stmt.ite cv z n :: rest)) := by rw [walk_atoms, ns_pre] at hns; exact hns
       have hw1 : walk1 σ (.ite cv z n) = (if σ cv = 0 then walk σ z else walk σ n).pre [.inK cv] := by
         rw [walk1]
+      have hwf : ∀ E, (if σ cv = 0 then walk σ z else walk σ n) = .fall E →
+          walk1 σ (.ite cv z n) = .fall (.inK cv :: E) := fun E hE => by rw [hw1, hE]; rfl
       have hnsb : NS (if σ cv = 0 then walk σ z else walk σ n) := by
         have := ns_head hns1; rw [hw1, ns_pre] at this; exact this
       have hwalk : ∀ E, (if σ cv = 0 then walk σ z else walk σ n) = .fall E →
@@ -1212,7 +1261,7 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
           simp only [Bool.not_eq_true', Bool.not_eq_false, List.isEmpty_iff] at hne
           subst hne
           by_cases hcv : σ cv = 0
-          · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret
+          · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
             have eo : opsS σ (.ite h c bdest sfp zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) =
                 (setJump + (opsL σ zero z).1 + (if false && (opsL σ zero z).2 then setJump else 0), rest,
@@ -1224,14 +1273,14 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
             obtain ⟨hzf, hzr⟩ := hz _ 0 z _ stZ hZ hnsb
             refine ⟨fun hf => ?_, fun hf => ?_⟩
             · obtain ⟨E, hE, hbz⟩ := hzf hf
-              refine ⟨rfl, _, hwalk E hE, ?_⟩
+              refine ⟨rfl, sels_tail σ (hwf E hE), _, hwalk E hE, ?_⟩
               rw [bufHints_append, bufHints_inK_cons]
               simpa using (hb0.trans hbz).trans (bq_join (ws := [stZ, (st2.add bdest).fresh]) hsZ List.mem_cons_self)
             · obtain ⟨E, vs, hE, hcz⟩ := hzr hf
               refine ⟨_, vs, hwret E vs hE, ?_⟩
               rw [bufHints_append, bufHints_inK_cons]
               exact hb0.close hcz
-          · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret
+          · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
             have eo : opsS σ (.ite h c bdest sfp zero false edest one nonzero)
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) = (setJump, rest, true) := by
               simp only [opsS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
@@ -1239,7 +1288,8 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
                 (as.map Stmt.atom ++ Stmt.ite cv z [] :: rest) pos = bufsAt cx pos := by
               simp only [pbS, hcs, hcv, ↓reduceIte, Bool.false_eq_true]
             rw [eo, ep]
-            refine ⟨fun _ => ⟨rfl, _, hwalk [] (by rw [walk]), ?_⟩, fun hf => by simp at hf⟩
+            refine ⟨fun _ => ⟨rfl, sels_tail σ (hwf [] (by rw [walk])), _, hwalk [] (by rw [walk]), ?_⟩,
+              fun hf => by simp at hf⟩
             simpa [bufHints_append] using hb00.trans (bq_base (cx := cx))
         · simp only [↓reduceIte] at hc
           split at hc
@@ -1253,7 +1303,7 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
             obtain ⟨rfl, rfl⟩ := hc
             simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hsZ
             by_cases hcv : σ cv = 0
-            · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret
+            · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
               have eo : opsS σ (.ite h c bdest sfp zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) =
                   (setJump + (opsL σ zero z).1 + (if true && (opsL σ zero z).2 then setJump else 0), rest,
@@ -1265,7 +1315,7 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
               obtain ⟨hzf, hzr⟩ := hz _ 0 z _ stZ hZ hnsb
               refine ⟨fun hf => ?_, fun hf => ?_⟩
               · obtain ⟨E, hE, hbz⟩ := hzf hf
-                refine ⟨rfl, _, hwalk E hE, ?_⟩
+                refine ⟨rfl, sels_tail σ (hwf E hE), _, hwalk E hE, ?_⟩
                 rw [bufHints_append, bufHints_inK_cons]
                 have := ((hb0.trans hbz).qeq_right (qeq_add _ _)).trans
                   (bq_join (ws := [stZ.add edest, stN]) hsZ.1 List.mem_cons_self)
@@ -1274,7 +1324,7 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
                 refine ⟨_, vs, hwret E vs hE, ?_⟩
                 rw [bufHints_append, bufHints_inK_cons]
                 exact hb0.close hcz
-            · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret
+            · simp only [hcv, ↓reduceIte] at hnsb hwalk hwret hwf
               have eo : opsS σ (.ite h c bdest sfp zero true edest one nonzero)
                   (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) =
                   (setJump + (opsL σ nonzero n).1, rest, (opsL σ nonzero n).2) := by
@@ -1289,7 +1339,7 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
               obtain ⟨hnf, hnr⟩ := hn _ 0 n _ stN hN' hnsb
               refine ⟨fun hf => ?_, fun hf => ?_⟩
               · obtain ⟨E, hE, hbn⟩ := hnf hf
-                refine ⟨rfl, _, hwalk E hE, ?_⟩
+                refine ⟨rfl, sels_tail σ (hwf E hE), _, hwalk E hE, ?_⟩
                 rw [bufHints_append, bufHints_inK_cons]
                 have := (hb0.trans hbn).trans
                   (bq_join (ws := [stZ.add edest, stN]) hsZ.2 (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -1348,7 +1398,7 @@ theorem look_stagesNil : LSt cx σ [] := by
   intro pos cms st st' cs' h hns
   simp only [chkStages, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  refine ⟨fun _ => ⟨by simp, [], by rw [pre_nil], by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩,
+  refine ⟨fun _ => ⟨by simp, fun v hv => hv, [], by rw [pre_nil], by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩,
     fun h => by simp [opsStages] at h⟩
 
 theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt))}
@@ -1387,8 +1437,10 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
           simp [pbStages, hf]
         rw [eo, ep]
         refine ⟨fun h2 => ?_, fun h2 => ?_⟩
-        · obtain ⟨hcs', E2, hE2, hb2⟩ := hsf h2
-          refine ⟨hcs', E1 ++ E2, by rw [hwc, hE2, pre_pre], ?_⟩
+        · obtain ⟨hcs', hs2, E2, hE2, hb2⟩ := hsf h2
+          refine ⟨hcs', fun v hv => ?_, E1 ++ E2, by rw [hwc, hE2, pre_pre], ?_⟩
+          · rw [pathSels_fall_cons σ (hw1.trans hE1)]
+            exact List.mem_append_right _ (hs2 v hv)
           rw [bufHints_append]
           exact hbj.trans hb2
         · obtain ⟨E2, vs, hE2, hc2⟩ := hsr h2
@@ -1443,8 +1495,9 @@ theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List
         simp only [pbS, hcs]
       rw [eo, ep]
       refine ⟨fun hf => ?_, fun hf => ?_⟩
-      · obtain ⟨hcs', E, hE, hb2⟩ := hsf hf
-        refine ⟨by rw [hcs'], atomsEv as ++ E, by rw [walk_atoms, hE, pre_pre], ?_⟩
+      · obtain ⟨hcs', hs2, E, hE, hb2⟩ := hsf hf
+        refine ⟨by rw [hcs'], fun v hv => by rw [pathSels_atoms]; exact hs2 v hv, atomsEv as ++ E,
+          by rw [walk_atoms, hE, pre_pre], ?_⟩
         rw [bufHints_append]
         exact hb0.trans hb2
       · obtain ⟨E, vs, hE, hc2⟩ := hsr hf

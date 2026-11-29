@@ -63,10 +63,10 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
     (kret khalt : Prop)
     (h : List LHint) (o : LOp) : X.TS ck fin kret khalt (.op h o) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
-    hlen hF1 hF2 hex hsl
+    hlen hF1 hF2 hex hsl _
   have hat' : (blockOps X.pf.fn.body 0)[pos]? = some o := (codeAt_cons.mp hat).1
   obtain ⟨hlf, -⟩ := look_stmt (.op h o) pos exit csk st st' csk' hc hp.ns
-  obtain ⟨-, E, -, hb⟩ := hlf rfl
+  obtain ⟨-, -, E, -, hb⟩ := hlf rfl
   have hpairs : X.PairsAt pos nb := hpr.take
   have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
     intro hne

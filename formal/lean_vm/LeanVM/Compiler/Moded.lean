@@ -562,13 +562,46 @@ def exitTied (cx : MCx) (xv : V) (first : Nat) (pa : List PStmt) : Bool :=
   | .op _ (.jump ..) :: .op _ (.slot x f _) :: _ => isCell cx xv x && f == first
   | _ => false
 
+/-- An arm of a chain's last stage leaves to the join or falls through: no table read is its last
+instruction (it would be an exit read tied to no `match`). -/
+def exitLast (pa : List PStmt) : Bool :=
+  match pa.reverse with
+  | .op _ (.slot ..) :: _ => false
+  | _ => true
+
 /-- The stages of a chain, from the core statements from its first `match` on, each tied to the
-next: every arm of a stage but the last leaves through the next `match`'s table (`exitTied`). -/
+next: every arm of a stage but the last leaves through the next `match`'s table (`exitTied`), no
+arm of the last ends with a table read (`exitLast`). -/
 def chainTied (cx : MCx) : List Nat → List (List (List PStmt)) → List Stmt → Bool
   | _ :: f :: fs, pas :: sts@(_ :: _), _ :: cs@(.match_ xv _ :: _) =>
       pas.all (exitTied cx xv f) && chainTied cx (f :: fs) sts cs
-  | [_], [_], _ => true
+  | [_], [pas], _ => pas.all exitLast
   | _, _, _ => false
+
+mutual
+/-- The jump tables a placed block reads, each its first slot and its number of entries: a fused
+dispatch's (one per callee), a chain's stages' (one per arm). -/
+def tablesOf : List PStmt → List (Nat × Nat)
+  | [] => []
+  | .dispatch _ callees _ _ _ _ _ first _ _ :: ss => (first, callees.length) :: tablesOf ss
+  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => tablesOf zero ++ tablesOf nonzero ++ tablesOf ss
+  | .chain _ _ _ _ _ _ firsts stages :: ss => tablesStages firsts stages ++ tablesOf ss
+  | _ :: ss => tablesOf ss
+
+/-- The tables of a chain's stages, the first slots `fs`. -/
+def tablesStages : List Nat → List (List (List PStmt)) → List (Nat × Nat)
+  | _, [] => []
+  | fs, st :: sts => (fs.headD 0, st.length) :: (tablesArms st ++ tablesStages fs.tail sts)
+
+/-- The tables of a stage's arms. -/
+def tablesArms : List (List PStmt) → List (Nat × Nat)
+  | [] => []
+  | a :: as => tablesOf a ++ tablesArms as
+end
+
+/-- **Every jump table a placed body reads is within the `n` slots.** -/
+def tablesB (n : Nat) (body : List PStmt) : Bool :=
+  (tablesOf body).all fun t => t.1 + t.2 ≤ n
 
 mutual
 /-- **A placed statement** at instruction `pos`, the core statements from here `cs`; `exit`: an
