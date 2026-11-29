@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Compiler.Moded
+public import LeanVM.Compiler.Kernel.Hoist
 
 /-!
 # The modedness check for the kernel
@@ -346,6 +347,74 @@ theorem modedBWith_hoistFn : modedBWith hoistFn = modedB := by
       funext pos
       exact hintsOf_trie l.code pos
     simp only [hk, chkLK_eq, Array.length_toList]
+
+/-- **The modedness check for the kernel**: `modedBWith` on the kernel's hoisting (`hoistFnK`). -/
+def modedBK : TracedFn → Placed → Bool := modedBWith hoistFnK
+
+theorem modedBK_eq : modedBK = modedB := by
+  rw [← modedBWith_hoistFn]
+  unfold modedBK
+  congr 1
+  funext n pf
+  exact hoistFnK_eq n pf
+
+/-! ## The jump tables' slots -/
+
+/-- A slot holds what a table entry asks: `some f` the entry of `f`. -/
+def slotOk (s : Option KVal) : Option String → Bool
+  | some f => s == some (.entry f)
+  | none => true
+
+/-- The slots from `r` on hold the entries `es`: as many slots, each as `slotOk` asks. -/
+def slotsFrom : List KVal → List (Option String) → Bool
+  | _, [] => true
+  | [], _ :: _ => false
+  | s :: rs, e :: es => slotOk (some s) e && slotsFrom rs es
+
+theorem slotsFrom_iff : ∀ (r : List KVal) (es : List (Option String)), es.length ≤ r.length →
+    (slotsFrom r es = true ↔ ∀ i (h : i < es.length), slotOk r[i]? es[i] = true)
+  | _, [], _ => by simp [slotsFrom]
+  | [], _ :: _, h => by simp at h
+  | s :: rs, e :: es, h => by
+      simp only [slotsFrom, Bool.and_eq_true, slotsFrom_iff rs es (by simpa using h)]
+      constructor
+      · rintro ⟨h0, hr⟩ i hi
+        cases i with
+        | zero => simpa using h0
+        | succ i => simpa using hr i (by simpa using hi)
+      · intro hall
+        exact ⟨hall 0 (by simp), fun i hi => hall (i + 1) (by simpa using hi)⟩
+
+/-- **`tablesB` for the kernel**: the slots as a list, their number `n`, each table's entries read
+walking the slots from its first. -/
+def tablesBK (slots : List KVal) (n : Nat) (body : List PStmt) : Bool :=
+  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ n) && slotsFrom (slots.drop t.1) t.2
+
+theorem tablesBK_eq (slots : Array KVal) (body : List PStmt) :
+    tablesBK slots.toList slots.size body = tablesB slots body := by
+  unfold tablesBK tablesB
+  congr 1
+  funext t
+  by_cases hn : t.1 + t.2.length ≤ slots.size
+  · simp only [hn, decide_true, Bool.true_and]
+    rw [Bool.eq_iff_iff, slotsFrom_iff _ _ (by simp; omega), List.all_eq_true]
+    have hq : ∀ q : Option String × Nat, (match q.1 with
+        | some f => slots[t.1 + q.2]? == some (KVal.entry f)
+        | none => true) = slotOk (slots.toList.drop t.1)[q.2]? q.1 := by
+      intro q
+      rw [List.getElem?_drop, Array.getElem?_toList]
+      cases q.1 <;> rfl
+    constructor
+    · intro h q hm
+      rw [List.mem_zipIdx_iff_getElem?] at hm
+      obtain ⟨hi, he⟩ := List.getElem?_eq_some_iff.mp hm
+      refine (hq q).trans ?_
+      rw [← he]
+      exact h q.2 hi
+    · intro h i hi
+      exact (hq (t.2[i], i)).symm.trans
+        (h (t.2[i], i) (List.mem_zipIdx_iff_getElem?.mpr (List.getElem?_eq_getElem hi)))
+  · simp [hn]
 
 /-- The context of the walk of `tf` placed as `pf`, its hoisted code `l`, the cells of its loads
 and products `LC`, `MC`. -/
