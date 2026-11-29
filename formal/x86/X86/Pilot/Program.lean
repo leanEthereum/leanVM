@@ -118,6 +118,7 @@ public import X86.Pilot.KWordAt
 public import X86.Pilot.Unpack
 public import X86.Pilot.NC33Spec
 public import X86.Pilot.LeavesSpec
+public import X86.Pilot.MessageSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1012,6 +1013,19 @@ theorem leaves [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
     (Spec.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMap h))
     (memcpy h)
+
+/-- The pool task of `constraints::message_joined` (`fold_reduce(sum_vectors(...))`): its contract at its address in
+the program, `stable_parallel::block`'s, `memset`'s, `multilinear::partial`'s, `F128x8::mul_unreduced`'s and
+`Acc8::reduce`'s contracts discharged. -/
+theorem messageTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_14.offset) MessageModel.Pre MessageModel.Post :=
+  MessageSpec.spec (X86.Code.F.New_call_14.placed h)
+    (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
+    (memset h)
+    (Spec.at_entry (X86.Code.F.Multilinear_partial_2.placed h) X86.Code.F.Multilinear_partial_2.entry_at
+      (partialF128 h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
