@@ -58,6 +58,7 @@ theorem zero_mem_balanced :
     BalancedPair (walkW kLout 0 1 zeroCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kLout 0 1 zeroCnt fun _ ↦ zeroCnt_of_ge]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 theorem zero_state_balanced :
@@ -70,6 +71,7 @@ theorem zero_state_balanced :
     bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
     bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 theorem zero_bytecode_balanced :
@@ -81,6 +83,7 @@ theorem zero_bytecode_balanced :
     memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
   bytecode_sends_closed
+  perm_as_lists
   decide +kernel
 
 /-- The count product is load-bearing: the zero-count witness satisfies every other conjunct
@@ -132,6 +135,7 @@ theorem wrong_mem_balanced :
     BalancedPair (walkW wrongLout 1 g memCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff wrongLout 1 g memCnt fun _ ↦ memCnt_of_ge]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 theorem wrong_state_balanced :
@@ -144,6 +148,7 @@ theorem wrong_state_balanced :
     bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
     bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
+  perm_as_lists
   decide +kernel
 
 theorem wrong_bytecode_balanced :
@@ -155,6 +160,7 @@ theorem wrong_bytecode_balanced :
     memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
   keccak_sends_closed
   bytecode_sends_closed
+  perm_as_lists
   decide +kernel
 
 /-- The permutation is the Keccak reduction's alone (§8.6): the witness with the wrong output
