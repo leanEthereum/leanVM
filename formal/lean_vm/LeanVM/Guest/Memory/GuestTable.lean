@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.Deployed.Data
 public import LeanVM.Core.Memory
-public import Statement.Data.Bytecode
+public import LeanVM.Core.Code
+public import LeanVM.Guest.Data.Functions
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # `main`'s jump table
