@@ -75,6 +75,7 @@ public import X86.Pilot.XmulXAtF128
 public import X86.Pilot.FieldMap
 public import X86.Pilot.WrittenTask
 public import X86.Pilot.DotRowsTask
+public import X86.Pilot.FoldStateTask
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -651,6 +652,18 @@ theorem dotRowsTask [Host] (h : Host.prog = X86.Code.prog) :
   have htp := X86.Code.F.Try_map_2.placed h
   rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
   exact DotRowsTask.spec (X86.Code.F.New_call_20.placed h) htm
+
+/-- The pool task of `stable_lean_vm_core::constraints::fold_state` (`parallel::chunks_mut`): its contract at its
+address in the program, `F128x8::mul_unreduced`'s and `Acc8::reduce`'s contracts discharged. -/
+theorem foldStateTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.Pre FoldStateTask.Post := by
+  have hm := mulUnreduced h
+  have hmp := X86.Code.F.Mul_unreduced.placed h
+  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
+  have hr := accReduce h
+  have hrp := X86.Code.F.Reduce.placed h
+  rw [← Nat.add_zero X86.Code.F.Reduce.offset, ← hrp.label X86.Code.F.Reduce.entry_at] at hr
+  exact FoldStateTask.spec (X86.Code.F.New_call_12.placed h) hm hr
 
 end
 
