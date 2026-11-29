@@ -71,6 +71,7 @@ public import X86.Pilot.LayerMulAdd
 public import X86.Pilot.Transpose64
 public import X86.Pilot.EndRun
 public import X86.Pilot.GPow
+public import X86.Pilot.XmulXAtF128
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -617,6 +618,15 @@ theorem gPow [Host] (h : Host.prog = X86.Code.prog) :
   have hcp := X86.Code.F.Field_clmul_low.placed h
   rw [← Nat.add_zero X86.Code.F.Field_clmul_low.offset, ← hcp.label X86.Code.F.Field_clmul_low.entry_at] at hc
   exact GPow.spec (X86.Code.F.Program_g_pow.placed h) hc
+
+/-- `stable_pcs::xmul::x_at::<F128>`: its contract at its address in the program, `[u128; 2]::try_map`'s contract
+discharged. -/
+theorem xmulXAtF128 [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Xmul_x_at.offset) XmulXAtF128.Pre XmulXAtF128.Post := by
+  have htm := reduceMap h
+  have htp := X86.Code.F.Try_map_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
+  exact XmulXAtF128.spec (X86.Code.F.Xmul_x_at.placed h) htm
 
 end
 
