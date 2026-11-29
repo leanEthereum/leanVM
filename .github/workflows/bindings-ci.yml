@@ -297,8 +297,10 @@ jobs:
           pack="$RUNNER_TEMP/npm-pack"
           mkdir -p "$pack"
           cp lean_pq_node.linux-x64-gnu.node npm/linux-x64-gnu/
+          for dir in . npm/linux-x64-gnu; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
           npm pack --ignore-scripts --pack-destination "$pack"
           npm pack --ignore-scripts --pack-destination "$pack" ./npm/linux-x64-gnu
+          python3 ../scripts/check-package-licenses.py "$pack"/*.tgz
           sh scripts/install-check.sh "$pack/kevaundray-lean-pq-0.0.0-dev.tgz" "$pack/kevaundray-lean-pq-linux-x64-gnu-0.0.0-dev.tgz"
         working-directory: bindings/node
 

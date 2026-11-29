@@ -40,6 +40,9 @@ jobs:
             target: x64
     steps:
       - uses: actions/checkout@v4
+      - name: Stage Python license notices
+        shell: bash
+        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
         if: runner.os != 'Windows'
@@ -56,6 +59,9 @@ jobs:
           working-directory: bindings/python
           # --find-interpreter finds the Pythons inside the manylinux container, not the runner's.
           manylinux: auto
+      - name: Check wheel licenses
+        shell: bash
+        run: python bindings/scripts/check-package-licenses.py dist/*.whl
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux' && matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
@@ -78,6 +84,8 @@ jobs:
             target: aarch64
     steps:
       - uses: actions/checkout@v4
+      - name: Stage Python license notices
+        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
@@ -91,6 +99,8 @@ jobs:
           args: --release --out ../../dist --find-interpreter
           working-directory: bindings/python
           manylinux: musllinux_1_2
+      - name: Check wheel licenses
+        run: python3 bindings/scripts/check-package-licenses.py dist/*.whl
       - name: Check the CPU tiers are built in
         if: matrix.platform.target == 'x86_64'
         run: sh scripts/check-tiers dist/*.whl
@@ -105,6 +115,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Stage Python license notices
+        run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Build sdist
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
@@ -113,6 +125,8 @@ jobs:
           working-directory: bindings/python
       - name: Complete the sdist (complete-sdist.sh)
         run: sh bindings/python/scripts/complete-sdist.sh dist/py_lean_pq-*.tar.gz
+      - name: Check source distribution licenses
+        run: python3 bindings/scripts/check-package-licenses.py dist/py_lean_pq-*.tar.gz
       # pip builds it from source, as on a platform with no wheel.
       - name: Install the sdist
         run: |
@@ -644,9 +658,11 @@ jobs:
           npx napi create-npm-dirs
           npx napi artifacts --output-dir artifacts
           npx napi pre-publish --tagstyle npm --no-gh-release --skip-optional-publish
+          for dir in . npm/*/; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
           mkdir dist
           npm pack --ignore-scripts --pack-destination dist
           for dir in npm/*/; do npm pack --ignore-scripts --pack-destination dist "./$dir"; done
+          python3 ../scripts/check-package-licenses.py dist/*.tgz
           # Every platform package must be packed and listed in the root's optionalDependencies.
           node -e '
             const fs = require("node:fs")
@@ -871,6 +887,7 @@ jobs:
         run: |
           version=${RELEASE_TAG#bindings-v}
           gradle -p bindings/java jar -Pversion="$version" -PleanPqNativeDir="$PWD/native"
+          python3 bindings/scripts/check-package-licenses.py "bindings/java/build/libs/lean-pq-$version.jar"
           unzip -Z1 "bindings/java/build/libs/lean-pq-$version.jar" | tee jar-contents.txt
           for library in linux-x86_64/liblean_pq_native.so linux-aarch64/liblean_pq_native.so macos-universal/liblean_pq_native.dylib windows-x86_64/lean_pq_native.dll; do
             grep -qx "org/ethereum/leanpq/native/$library" jar-contents.txt
@@ -975,6 +992,7 @@ jobs:
         run: |
           version=${RELEASE_TAG#bindings-v}
           dotnet pack bindings/dotnet/src/Ethereum.LeanPq/Ethereum.LeanPq.csproj -c Release -o dist -p:Version="$version" -p:LeanPqNativeDir="$PWD/native"
+          python3 bindings/scripts/check-package-licenses.py "dist/Ethereum.LeanPq.$version.nupkg"
           unzip -Z1 "dist/Ethereum.LeanPq.$version.nupkg" | tee nupkg-contents.txt
           for library in linux-x64/native/liblean_pq_native.so linux-arm64/native/liblean_pq_native.so osx/native/liblean_pq_native.dylib win-x64/native/lean_pq_native.dll; do
             grep -qx "runtimes/$library" nupkg-contents.txt
