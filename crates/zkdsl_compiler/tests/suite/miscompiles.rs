@@ -277,3 +277,25 @@ fn source_python_reads_otherwise_is_rejected() {
     parse("def main():\r\n    x =\thint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\t# a tab-indented comment\r\n    print(\"\u{e9}\", x)\r\n    return\r\n")
         .unwrap();
 }
+
+/// A `def` named like a top-level constant left both live, where Python's `def` rebinds the name: a call `f(x)` ran
+/// the function while a value `f` read the constant, so `assert y == f` compiled as `assert y == 3`.
+#[test]
+fn def_named_like_a_constant_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("f = 3\n\ndef f(a):\n    return a\n\n{main}    y = f(x)\n    assert y == f\n    return\n"),
+        format!("A = [3]\n\ndef A(a):\n    return a\n\n{main}    y = A(x)\n    assert y == A[0]\n    return\n"),
+        format!("def f[T](a):\n    return a\n\n{main}    return\n"),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(
+            err.contains("reserved") || err.contains("plain identifier"),
+            "{err}, for {src:?}"
+        );
+    }
+    parse(&format!(
+        "N = 3\n\ndef fN(a):\n    return a * N\n\n{main}    y = fN(x)\n    return\n"
+    ))
+    .unwrap();
+}

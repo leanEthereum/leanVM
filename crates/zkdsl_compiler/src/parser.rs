@@ -275,6 +275,14 @@ pub fn parse_with_constants(
                 f.name
             ));
         }
+        // A constant ARRAY is not substituted, so its name and the function's both stayed live: `A[0]` read the
+        // array and `A(x)` called the function, where Python's `def` rebinds the name.
+        if const_arrays.iter().any(|(n, _)| n == &f.name) {
+            return Err(format!(
+                "`{}` is a top-level constant array, so the name is reserved: rename the function",
+                f.name
+            ));
+        }
     }
     infer_return_shapes(&mut funcs);
     let consts = const_order
@@ -503,6 +511,14 @@ impl Parser<'_> {
             .rfind(')')
             .filter(|&c| c > open)
             .ok_or("function header needs `)` after `(`")?;
+        // A scalar constant is substituted before parsing, so `def f` with `f = 3` arrived as a function named `3`:
+        // a call `f(x)` ran it while a value `f` read 3, where Python's `def` rebinds the name to the function.
+        if !is_ident(&name) {
+            return Err(format!(
+                "function name `{name}` is not a plain identifier. A top-level constant's name is reserved, and is \
+                 substituted before parsing, so a function may not reuse one"
+            ));
+        }
         let params_str = header[open + 1..close].trim();
         let mut params = Vec::new();
         if !params_str.is_empty() {
