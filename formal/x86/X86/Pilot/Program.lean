@@ -21,10 +21,16 @@ theorem fieldAxpy [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.Pre FieldAxpy.Post :=
   FieldAxpy.spec (X86.Code.F.Field_axpy.placed h) (X86.Code.F.Field_mul.placed h)
 
-/-- `verifier::hash::keccak_f`'s contract at its address in the program, given `memcpy`'s. -/
-theorem keccakF [Host] (h : Host.prog = X86.Code.prog) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) :
+/-- `memcpy`'s contract (up to 4096 bytes) at its label in the program. -/
+theorem memcpy [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post := by
+  have hp := X86.Code.F.Memcpy.placed h
+  have hs := Memcpy.spec hp
+  rwa [← Nat.add_zero X86.Code.F.Memcpy.offset, ← hp.label X86.Code.F.Memcpy.entry_at] at hs
+
+/-- `verifier::hash::keccak_f`'s contract at its address in the program. -/
+theorem keccakF [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_keccak_f.offset) KeccakF.Pre KeccakF.Post :=
-  KeccakF.spec (X86.Code.F.Hash_keccak_f.placed h) hmc
+  KeccakF.spec (X86.Code.F.Hash_keccak_f.placed h) (memcpy h)
 
 end
 
