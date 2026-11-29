@@ -60,6 +60,7 @@ public import X86.Pilot.HashTh
 public import X86.Pilot.HashHasher
 public import X86.Pilot.ClmulLow
 public import X86.Pilot.NttButterfly
+public import X86.Pilot.GrindTask
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -492,6 +493,19 @@ theorem clmulLow [Host] (h : Host.prog = X86.Code.prog) :
 theorem nttButterfly [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Ntt_butterfly.offset) NttButterfly.Pre NttButterfly.Post :=
   NttButterfly.spec (X86.Code.F.Ntt_butterfly.placed h)
+
+/-- The pool task of `FiatShamirState::grind_from`'s search (`parallel::find_first`): its contract at its address in
+the program, `stable_parallel::block`'s and `keccak256::lanes::first_nonce`'s contracts discharged. -/
+theorem grindTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_29.offset) GrindTask.Pre GrindTask.Post := by
+  have hb := block h
+  have hbp := X86.Code.F.Stable_parallel_block.placed h
+  rw [← Nat.add_zero X86.Code.F.Stable_parallel_block.offset,
+    ← hbp.label X86.Code.F.Stable_parallel_block.entry_at] at hb
+  have hf := firstNonce h
+  have hfp := X86.Code.F.Lanes_first_nonce.placed h
+  rw [← Nat.add_zero X86.Code.F.Lanes_first_nonce.offset, ← hfp.label X86.Code.F.Lanes_first_nonce.entry_at] at hf
+  exact GrindTask.spec (X86.Code.F.New_call_29.placed h) hb hf
 
 end
 
