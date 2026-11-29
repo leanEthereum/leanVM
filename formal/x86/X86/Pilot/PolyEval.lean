@@ -279,7 +279,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
     rfl
   · rw [hm'.vregs .mm2 _ rfl]
     apply BitVec.eq_of_lanes128
-    all_goals simp only [VSym.eval, VUn.apply, Sym.eval, BitVec.zeroExtend_eq_setWidth, word128]
+    all_goals simp only [VSym.eval, Sym.eval, BitVec.zeroExtend_eq_setWidth, word128]
     all_goals lane_simp
     · exact hT0
     · exact hT8

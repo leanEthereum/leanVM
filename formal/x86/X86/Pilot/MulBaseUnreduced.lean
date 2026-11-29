@@ -62,7 +62,7 @@ def outSym (j : Nat) : Sym :=
   let r := j / 8
   let o := 32 * r
   .vlane (.un .low .W256 (.bin (.clmul (if j / 4 % 2 = 0 then 0 else 17)) .W256
-    (.un .low .W256 (.lanes4 (.load 0 o 8) (.load 0 (o + 8) 8) (.load 0 (o + 16) 8) (.load 0 (o + 24) 8)))
+    (.lanes4 (.load 0 o 8) (.load 0 (o + 8) 8) (.load 0 (o + 16) 8) (.load 0 (o + 24) 8))
     (.un (.permq (if r % 2 = 0 then 80 else 250)) .W256 (.reg (if r < 2 then .mm0 else .mm1))))) (j % 4)
 
 /-- The block stores `outSym j` in word `j`. -/
