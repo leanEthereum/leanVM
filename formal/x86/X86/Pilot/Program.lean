@@ -33,6 +33,7 @@ public import X86.Pilot.HintName
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.SpongeNew
 public import X86.Pilot.Duplex
+public import X86.Pilot.Finalize
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -259,6 +260,15 @@ theorem duplex [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Hash_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
   exact Duplex.spec (X86.Code.F.Duplex.placed h) hkf (memcpy h)
+
+/-- `keccak256::Hasher::finalize`, the digest of the buffered bytes: its contract at its address in the program, its
+callees' contracts (`memcpy`, `keccak256::keccak_f`) discharged. -/
+theorem finalize [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Finalize.offset) Finalize.Pre Finalize.Post := by
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact Finalize.spec (X86.Code.F.Finalize.placed h) hkf (memcpy h)
 
 end
 
