@@ -69,8 +69,8 @@ type SphincsSecretKey struct {
 	state *owned[*C.lpq_sphincs_secret_key]
 }
 
-// VrfKey is a VRF key: a seed and its range of slots, which fix the root, so keep both. Call
-// Close when finished.
+// VrfKey is a VRF key: a seed and its range of slots, the whole tree unless pruned. Call Close
+// when finished.
 type VrfKey struct {
 	state *owned[*C.lpq_vrf_key]
 }
@@ -364,12 +364,25 @@ func SphincsVerify(publicKey, message [32]byte, signature SphincsSignature) erro
 	})
 }
 
-// VrfKeyFromSeed builds the key of the slots [start, end), hashing every slot of the range. It
-// fails if the range is empty or ends past 2^31.
-func VrfKeyFromSeed(seed [32]byte, start, end uint32) (*VrfKey, error) {
+// VrfKeyFromSeed builds the pq specification's key, over the whole tree. It hashes all 2^31
+// slots, which is slow: keep its cache (CacheBytes) to rebuild it with VrfKeyFromCacheBytes.
+func VrfKeyFromSeed(seed [32]byte) (*VrfKey, error) {
 	var handle *C.lpq_vrf_key
 	if err := call(func() C.int32_t {
-		return C.lpq_vrf_key_new(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(start), C.uint32_t(end), &handle)
+		return C.lpq_vrf_key_from_seed(arrayPointer(&seed), C.size_t(len(seed)), &handle)
+	}); err != nil {
+		return nil, err
+	}
+	return &VrfKey{state: newOwned(handle)}, nil
+}
+
+// VrfKeyFromSeedPruned builds a key over the slots [start, end) only, for testnets: its root is not
+// the pq specification's, so keep the range with the seed. It hashes every slot of the range, and
+// fails if the range is empty or ends past 2^31.
+func VrfKeyFromSeedPruned(seed [32]byte, start, end uint32) (*VrfKey, error) {
+	var handle *C.lpq_vrf_key
+	if err := call(func() C.int32_t {
+		return C.lpq_vrf_key_from_seed_pruned(arrayPointer(&seed), C.size_t(len(seed)), C.uint32_t(start), C.uint32_t(end), &handle)
 	}); err != nil {
 		return nil, err
 	}

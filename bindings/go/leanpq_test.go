@@ -163,7 +163,7 @@ func TestSecretKeysRoundTripThroughBytes(t *testing.T) {
 }
 
 func TestVrf(t *testing.T) {
-	key, err := VrfKeyFromSeed(bytes32(9), 100, 200)
+	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestVrf(t *testing.T) {
 		}
 	}
 	for _, slots := range [][2]uint32{{100, 100}, {200, 100}, {0, 1<<31 + 1}} {
-		if wrong, err := VrfKeyFromSeed(bytes32(9), slots[0], slots[1]); err == nil {
+		if wrong, err := VrfKeyFromSeedPruned(bytes32(9), slots[0], slots[1]); err == nil {
 			wrong.Close()
 			t.Fatalf("VRF range %d..%d must be rejected", slots[0], slots[1])
 		}
@@ -221,7 +221,7 @@ func TestKeyCopiesShareTheNativeKey(t *testing.T) {
 	message := bytes32(0x42)
 	xmssKey := mustXmssKey(t, bytes32(1))
 	sphincsKey := mustSphincsKey(t, bytes32(2))
-	vrfKey, err := VrfKeyFromSeed(bytes32(9), 100, 200)
+	vrfKey, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestKeyCopiesShareTheNativeKey(t *testing.T) {
 }
 
 func TestVrfKeyLoadsFromItsCache(t *testing.T) {
-	key, err := VrfKeyFromSeed(bytes32(9), 100, 200)
+	key, err := VrfKeyFromSeedPruned(bytes32(9), 100, 200)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ pub fn main() !void {
     const sphincs_signature = try sphincs_key.sign(message);
     try lpq.sphincsVerify(try sphincs_key.publicKey(), message, &sphincs_signature);
 
-    var vrf_key = try lpq.VrfKey.init([_]u8{0x03} ** 32, 1000, 2000);
+    var vrf_key = try lpq.VrfKey.initPruned([_]u8{0x03} ** 32, 1000, 2000); // a testnet range: VrfKey.init(seed) is the whole tree
     defer vrf_key.deinit();
     const vrf_root = try vrf_key.root();
     try lpq.vrfVerify(vrf_root, 1500, &try vrf_key.proof(1500));
@@ -95,7 +95,7 @@ defer received.deinit();
 
 ## VRF
 
-A key is a 32-byte seed and the slots `[start, end)`, with `end <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range fail with `error.NativeFailure`.
+A key is a 32-byte seed. `VrfKey.init(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.initPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range fail with `error.NativeFailure`.
 
 `cacheToBytes(allocator)` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.fromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 

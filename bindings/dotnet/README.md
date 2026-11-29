@@ -43,12 +43,13 @@ bool sphincsValid = LeanPq.SphincsVerify(sphincs.GetPublicKey(), message32, sphi
 ```csharp
 using Ethereum.PostQuantum;
 
-using VrfKey key = VrfKey.FromSeed(seed32, 1000, 2000);
+// A testnet range: VrfKey.FromSeed(seed) is the whole tree.
+using VrfKey key = VrfKey.FromSeedPruned(seed32, 1000, 2000);
 byte[] root = key.GetRoot();
 bool valid = LeanPq.VrfVerify(root, 1500, key.GetProof(1500));
 ```
 
-A key is a 32-byte seed and the slots `[start, end)`, with `end <= 2^31`: both fix the root, so keep both. Building it hashes every slot of the range once; a proof then costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
+A key is a 32-byte seed. `VrfKey.FromSeed(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `VrfKey.FromSeedPruned(seed, start, end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range throw `LeanPqException`.
 
 `CacheToBytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `VrfKey.FromCacheBytes(seed, root, cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 

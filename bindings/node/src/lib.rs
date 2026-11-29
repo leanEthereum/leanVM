@@ -401,6 +401,7 @@ impl Task for SphincsSignTask {
 }
 
 pub enum VrfKeySource {
+    Whole,
     Range { start: f64, end: f64 },
     Cache { cache: Vec<u8>, root: Vec<u8> },
 }
@@ -417,9 +418,10 @@ impl Task for VrfKeyTask {
     fn compute(&mut self) -> Result<Self::Output> {
         let seed = bytes32(&self.seed, "seed")?;
         match &self.source {
+            VrfKeySource::Whole => Ok(vrf::Key::new(seed)),
             VrfKeySource::Range { start, end } => {
                 let slots = uint32(*start, "start")?..uint32(*end, "end")?;
-                vrf::Key::new(seed, slots).map_err(api_error)
+                vrf::Key::pruned(seed, slots).map_err(api_error)
             }
             VrfKeySource::Cache { cache, root } => {
                 let root = bytes32(root, "root")?;
@@ -645,7 +647,23 @@ pub fn sphincs_verify(public_key: Buffer, message: Buffer, signature: Buffer) ->
 }
 
 #[napi(ts_return_type = "Promise<VrfKey>")]
-pub fn vrf_key_from_seed(env: &Env, seed: Buffer, start: f64, end: f64) -> Result<Object<'_>> {
+pub fn vrf_key_from_seed(env: &Env, seed: Buffer) -> Result<Object<'_>> {
+    on_own_thread(
+        env,
+        VrfKeyTask {
+            seed: seed.to_vec(),
+            source: VrfKeySource::Whole,
+        },
+    )
+}
+
+#[napi(ts_return_type = "Promise<VrfKey>")]
+pub fn vrf_key_from_seed_pruned(
+    env: &Env,
+    seed: Buffer,
+    start: f64,
+    end: f64,
+) -> Result<Object<'_>> {
     on_own_thread(
         env,
         VrfKeyTask {
