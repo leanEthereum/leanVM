@@ -199,9 +199,11 @@ def fnData(D, n, cuts):
                         'CoreMode.FSt) :=\n  data%% %s\n\n' % (n, i, cn[i // cutW], cutLit(w.cutSt[i])))
         cutT = MG.trie(cn, lambda x: x)
     O, S = '%s.pairO' % MG.fnq(n), '%s.pairS' % MG.fnq(n)
-    nzT, tidxT = MG.trie(nzr, lambda os: lst(os)), MG.trie(tidx, str)
-    armsT = MG.trie({k: names[('frameArm', k)] for k in tarms}, lambda x: x)
-    callsT = MG.trie({k: names[('frameCallee', k)] for k in tcalls}, lambda x: x)
+    # the tries as data literals (`DataLit.lean`), built rather than elaborated node by node
+    dat = lambda t: t if t == '.nil' else '(data%% %s)' % t
+    nzT, tidxT = dat(MG.trie(nzr, lambda os: lst(os))), dat(MG.trie(tidx, str))
+    armsT = dat(MG.trie({k: names[('frameArm', k)] for k in tarms}, lambda x: x))
+    callsT = dat(MG.trie({k: names[('frameCallee', k)] for k in tcalls}, lambda x: x))
     if cutT == '.nil':
         # one `frame_fn%` (`CoreMode/FrameLit.lean`): the clauses that are not the defaults
         f = D['fns'][n]
@@ -216,7 +218,7 @@ def fnData(D, n, cuts):
         if fx['scaled']: cl.append('scaled %s' % lst(fx['scaled']))
         for kw, t in (('nzr', nzT), ('tidx', tidxT), ('arms', armsT), ('calls', callsT)):
             if t != '.nil': cl.append('%s %s' % (kw, t))
-        if fnz: cl.append('fnz %s' % MG.trie(fnz, lambda l: MG.lst(l, MG.res)))
+        if fnz: cl.append('fnz %s' % dat(MG.trie(fnz, lambda l: MG.lst(l, MG.res))))
         if n == 'main': cl.append('main')
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
