@@ -13,6 +13,7 @@ public import X86.Pilot.GkrKnown
 public import X86.Pilot.HashScalars
 public import X86.Pilot.Along
 public import X86.Pilot.WhirRow
+public import X86.Pilot.MemCell
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -112,6 +113,11 @@ theorem along [Host] (h : Host.prog = X86.Code.prog) :
 theorem whirRow [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Whir_lanes_row.offset) WhirRow.Pre WhirRow.Post :=
   WhirRow.spec (X86.Code.F.Whir_lanes_row.placed h)
+
+/-- `cpu::execute::Mem::cell`, a cell of the VM's memory: its contract at its address in the program. -/
+theorem memCell [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Cell.offset) MemCell.Pre MemCell.Post :=
+  MemCell.spec (X86.Code.F.Cell.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
