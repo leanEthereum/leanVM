@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `tag_notIn`, `tag_call`, `hw_keep`, `sp_at`, `len1`, `suffix_placed`
+  * `tag_notIn`, `hw_keep`, `sp_at`, `len1`, `suffix_placed`
 -/
 
 import Rv64mc.Proof.Keccak.OpenB.Loop
@@ -101,15 +101,6 @@ theorem tag_notIn {env : Env} {ret top c : Word} {regs : Reg → Word} {m M : Ma
   simp only [Layouts.Transcript.byteSize] at h1
   unfold InRange
   omega
-
-/-- **The ground tag kept by a call** from `sp` (`top - 1296`) leaving every word below `NEXT` or from `sp` on outside
-    what it writes (`hk`) as before, writing no word of the transcript. -/
-theorem tag_call {env : Env} {ret top : Word} {regs : Reg → Word} {m M X : MachineState} {out' : Word → Prop}
-    (hC : Ctx env top regs m) (hB : BaseM env ret top regs m M) (htop : 1296 ≤ top.toNat)
-    (hk : ∀ a : Word, a.toNat < (env.next M).toNat ∨ (top + 18446744073709550320#64).toNat ≤ a.toNat →
-      ¬ out' a → X.getMem a = M.getMem a) (ho : ¬ out' (regs .x11)) :
-    X.getMem (regs .x11) = M.getMem (regs .x11) :=
-  hk _ (tag_lt hC hB htop) ho
 
 /-- **`HW` kept** by a memory reading `first`'s word and the ground tag as before. -/
 theorem hw_keep {top : Word} {regs : Reg → Word} {M X : MachineState} (h : HW top regs M)
