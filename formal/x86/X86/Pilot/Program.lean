@@ -87,6 +87,8 @@ public import X86.Pilot.PolyEvalFrame
 public import X86.Pilot.AllocZeroed
 public import X86.Pilot.CellsTask
 public import X86.Code.F.Field_g_pow
+public import X86.Pilot.Realloc
+public import X86.Pilot.DropVec2
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -680,6 +682,43 @@ theorem fieldGPow [Host] (h : Host.prog = X86.Code.prog) :
     Sym.jmpD "_RNvNtCsaLbVFTWdKgj_3isa7program5g_pow" :: [] from rfl] at hk
   exact Sym.Spec.of_tail hk
     (Spec.at_entry (X86.Code.F.Program_g_pow.placed h) X86.Code.F.Program_g_pow.entry_at (gPow h))
+
+/-- `__rust_realloc`: its contract at its address in the program, libc's `realloc`, `posix_memalign` and `free` assumed,
+`memcpy`'s contract discharged. -/
+theorem rustRealloc [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hrl : Spec (Labels.label "realloc") Alloc.ReallocPre Alloc.ReallocPost)
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre Alloc.PosixMemalignPost)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Rustc_rust_realloc.offset) Realloc.Pre Realloc.Post :=
+  Realloc.spec (X86.Code.F.Rustc_rust_realloc.placed h) hrl hpm (memcpy h) hfree
+
+/-- The drop glue of `(Vec<F128>, Vec<Range>)`, two vectors freed: its contract at its address in the program,
+libc's `free` assumed. -/
+theorem dropVec2_11 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_11.offset) DropVec2.Pre DropVec2.Post :=
+  DropVec2.spec (X86.Code.F.Ptr_drop_glue_11.placed h) rfl rfl hfree
+
+/-- The drop glue of `WhirConfig`, two vectors freed: its contract at its address in the program,
+libc's `free` assumed. -/
+theorem dropVec2_22 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_22.offset) DropVec2.Pre DropVec2.Post :=
+  DropVec2.spec (X86.Code.F.Ptr_drop_glue_22.placed h) DropVec2.a22 DropVec2.b22 hfree
+
+/-- The drop glue of `Summary`, two vectors freed: its contract at its address in the program,
+libc's `free` assumed. -/
+theorem dropVec2_3 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_3.offset) DropVec2.Pre DropVec2.Post :=
+  DropVec2.spec (X86.Code.F.Ptr_drop_glue_3.placed h) DropVec2.a3 DropVec2.b3 hfree
+
+/-- The drop glue of `AggregateClaims`, two vectors freed: its contract at its address in the program,
+libc's `free` assumed. -/
+theorem dropVec2_8 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_8.offset) DropVec2.Pre DropVec2.Post :=
+  DropVec2.spec (X86.Code.F.Ptr_drop_glue_8.placed h) DropVec2.a8 DropVec2.b8 hfree
 
 end
 
