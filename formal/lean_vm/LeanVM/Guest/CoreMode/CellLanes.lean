@@ -65,11 +65,10 @@ theorem selGo_of_keepL {j L : ℕ} {D : FnV} {ps : List V} {B : List Stmt} (S : 
 
 /-- **The rest of a long body's frame check from the lanes.** -/
 theorem honRest_of_L {j L : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D)
-    (h : (lanesEq Bridge.cellBits D.locs L && honRestAt (laneCell L) D j fn) = true) : honRest j fn = true := by
+    (h : lanesEq Bridge.cellBits D.locs L = true) (hr : honRestAt (laneCell L) D j fn = true) : honRest j fn = true := by
   subst hD
-  rw [Bool.and_eq_true] at h
-  rw [honRest, cellJ_of_lanes h.1]
-  exact h.2
+  rw [honRest, cellJ_of_lanes h]
+  exact hr
 
 /-- **`honB` from the lanes**: its cells read from `L`, which hold them, at its view `D`. -/
 theorem honB_of_honL {j L : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D) (h : honL L D j fn = true) :
