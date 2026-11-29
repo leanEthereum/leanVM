@@ -2027,6 +2027,8 @@ class Cert:
         certificate shared)."""
         self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
         self.allchunks = chunks
+        # a split's arm: its `pre` read from the split's fused check (`HeapLoc.preAll`)
+        self.fused = None
         # an arm after the first reads the first arm's theorems on the body's chunks (`Arm0.chunks`, …)
         self.sh = 'Arm0.' if sel and sel[2] > 0 else ''
         self.arm, self.disp = arm, disp
@@ -2124,6 +2126,7 @@ class Cert:
         b0, flat = body_flat(self.allchunks, 'flatB')
         P0 = f'{self.sh}flatB' if flat else 'rfl'
         flat = [flat] if flat and not self.sh else []
+        self.preF = None
         if self.loop:
             out = flat + [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
                           f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
@@ -2135,9 +2138,11 @@ class Cert:
                 B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
             else:
                 B, P = b0, P0
+            self.preF = f'HLoc.preBodyF {self.ns}.tabs {fn} {self.cert} {g.n} {B}'
+            proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
             out = flat + [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
-                f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; decide +kernel']
+                f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
         for f in ('preR', 'preP', 'prePR'):
             out.append(f'theorem n_{f} : ({self.cert}).sig.{f}.length = {len(getattr(sig, f))} := by decide +kernel')
         if self.chunks is not None:
@@ -2245,7 +2250,16 @@ class Function:
         return [(c.ns, u, ds) for c in self.certs for u, ds in c.checks()]
 
     def pre(self):
-        """What the chain reads of the data alone: each certificate's, and the split's or selector's check."""
+        """What the chain reads of the data alone: each certificate's, and the split's or selector's check. A split's
+        shared check and its arms' `pre` are one declaration (`HeapLoc.preAll`, `HLoc.andL`, `HLoc.andR`), which
+        evaluates the body and each arm's once."""
+        if self.split and not self.sel and all(not c.loop for c in self.certs):
+            n = len(self.certs)
+            for r, c in enumerate(self.certs):
+                e = 'HeapLoc.preAll'
+                for _ in range(r + 1):
+                    e = f'(HLoc.andR {e})'
+                c.fused = e if r == n - 1 else f'(HLoc.andL {e})'
         out = [namespace(c.ns, c.pre()) for c in self.certs]
         if self.sel:
             x, n = self.sel
@@ -2253,9 +2267,22 @@ class Function:
         elif self.split:
             b0, flat = body_flat(self.certs[0].allchunks, 'HeapLoc.flatS')
             P0 = 'HeapLoc.flatS' if flat else 'rfl'
-            out.append(namespace(self.ns, ([flat] if flat else []) + [
-                'theorem HeapLoc.split : splitOk core hcert = true := by\n'
-                f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; decide +kernel']))
+            sp = f'HLoc.splitOkF core hcert {b0}'
+            if self.certs[0].fused is None:
+                decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
+                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; decide +kernel']
+                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
+            else:
+                parts = [sp] + [c.preF for c in self.certs]
+                conj = parts[-1]
+                for q in reversed(parts[:-1]):
+                    conj = f'({q} &&\n    {conj})'
+                pre_all = f'theorem HeapLoc.preAll : {conj} = true := by\n  decide +kernel'
+                decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
+                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.andL HeapLoc.preAll']
+                # the fused check first: the arms' `pre` read it
+                out.insert(0, namespace(self.ns, [pre_all]))
+                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
         return out
 
     def chain(self):

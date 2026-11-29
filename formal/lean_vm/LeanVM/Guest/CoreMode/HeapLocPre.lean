@@ -417,6 +417,10 @@ theorem readsArmsF_eq {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {B : List S
 
 /-! ## The checks -/
 
+theorem andL {a b : Bool} (h : (a && b) = true) : a = true := by cases a <;> simp_all
+
+theorem andR {a b : Bool} (h : (a && b) = true) : b = true := by cases a <;> simp_all
+
 
 /-- **`splitOk`** of a function whose body is `B`, by the recursors. -/
 def splitOkF (f : Fn) (H : HCert) (B : List Stmt) : Bool :=
