@@ -497,6 +497,87 @@ theorem beq_eq_nat_beq (a b : ℕ) : (a == b) = Nat.beq a b := by
 theorem perm3K_eq (x y z p q r : ℕ) : perm3K x y z p q r = perm3 x y z p q r := by
   simp only [perm3K, perm3, beq_eq_nat_beq]
 
+/-! Callee names. A `String` literal is compared in the kernel through its UTF-8 bytes, which it
+builds a byte at a time, and two names of the program share long prefixes: `strEqK` compares the
+byte lists from their ends, and `entryOfK` finds a callee's entry on the recursor. -/
+
+/-- Two byte lists, equal, by `Nat.beq` on the bytes. -/
+def bytesEq : List UInt8 → List UInt8 → Bool :=
+  List.rec (motive := fun _ ↦ List UInt8 → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
+    (fun x _ r l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun y ys ↦ Nat.beq x.toNat y.toNat && r ys)
+
+theorem bytesEq_iff : ∀ (xs ys : List UInt8), bytesEq xs ys = true ↔ xs = ys
+  | [], [] => by simp [bytesEq]
+  | [], _ :: _ => by simp [bytesEq]
+  | _ :: _, [] => by simp [bytesEq]
+  | x :: xs, y :: ys => by
+      have h : bytesEq (x :: xs) (y :: ys) = (Nat.beq x.toNat y.toNat && bytesEq xs ys) := rfl
+      rw [h, Bool.and_eq_true, bytesEq_iff xs ys, List.cons.injEq]
+      constructor
+      · rintro ⟨h1, h2⟩
+        exact ⟨UInt8.toNat_inj.mp (Nat.eq_of_beq_eq_true h1), h2⟩
+      · rintro ⟨rfl, rfl⟩
+        exact ⟨Nat.beq_refl _, rfl⟩
+
+/-- Two strings, equal: their bytes compared from the end. -/
+def strEqK (a b : String) : Bool :=
+  bytesEq a.toByteArray.data.toList.reverse b.toByteArray.data.toList.reverse
+
+theorem strEqK_eq (a b : String) : strEqK a b = (a == b) := by
+  have hi : strEqK a b = true ↔ a = b := by
+    rw [strEqK, bytesEq_iff, List.reverse_inj, Array.toList_inj]
+    constructor
+    · intro h
+      obtain ⟨⟨a⟩, ha⟩ := a
+      obtain ⟨⟨b⟩, hb⟩ := b
+      simp only at h
+      subst h
+      rfl
+    · rintro rfl; rfl
+  cases h : strEqK a b
+  · exact (beq_eq_false_iff_ne.mpr fun he ↦ by simp [hi.mpr he] at h).symm
+  · exact (beq_iff_eq.mpr (hi.mp h)).symm
+
+/-- `entryOf` on the recursor, the names compared by `strEqK`. -/
+def entryOfK (X : Ctx) (f : String) : Option ℕ :=
+  List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif strEqK p.1 f then some p.2 else r) X.entries
+
+theorem entryOfK_go (f : String) : ∀ (l : List (String × ℕ)),
+    List.rec (motive := fun _ ↦ Option ℕ) none (fun p _ r ↦ bif strEqK p.1 f then some p.2 else r) l =
+      (l.find? fun p ↦ p.1 == f).map (·.2)
+  | [] => rfl
+  | p :: l => by
+      show (bif strEqK p.1 f then some p.2 else _) = _
+      rw [entryOfK_go f l, strEqK_eq, List.find?_cons]
+      cases p.1 == f <;> rfl
+
+theorem entryOfK_eq (X : Ctx) (f : String) : entryOfK X f = entryOf X f := entryOfK_go f X.entries
+
+/-- `immOk` with `entryOfK`. -/
+noncomputable def immOkK (X : Ctx) (k0 k1 : ℕ) : Imm → Bool
+  | .lit a b => Nat.beq k0 a && Nat.beq k1 b
+  | .gp e => Nat.beq k1 0 && gpOk X k0 e
+  | .pc t => Nat.beq k1 0 && gpOk X k0 (Nat.add X.entry t)
+  | .entry f => Nat.beq k1 0 && (match entryOfK X f with
+      | some e => gpOk X k0 e
+      | none => false)
+  | .halt => Nat.beq k1 0 && gpOk X k0 X.halt
+
+theorem immOkK_eq (X : Ctx) (k0 k1 : ℕ) (k : Imm) : immOkK X k0 k1 k = immOk X k0 k1 k := by
+  cases k with
+  | entry f => simp only [immOkK, immOk, entryOfK_eq]; rfl
+  | _ => rfl
+
+/-- `slotTgt` with `entryOfK`. -/
+def slotTgtK (X : Ctx) : Imm → Option ℕ
+  | .pc t => some (Nat.add X.entry t)
+  | .entry f => entryOfK X f
+  | _ => none
+
+theorem slotTgtK_eq (X : Ctx) (k : Imm) : slotTgtK X k = slotTgt X k := by
+  cases k <;> simp only [slotTgtK, slotTgt, entryOfK_eq]
+
+
 /-- `instrOk` at an `XOR`. -/
 def okXor (a b c : ℕ) : EInstr → Bool
   | .xor x y z => perm3K a b c x y z
@@ -509,7 +590,7 @@ def okMul (a b c : ℕ) : EInstr → Bool
 
 /-- `instrOk` at a `SET`. -/
 noncomputable def okSet (X : Ctx) (o k0 k1 : ℕ) : EInstr → Bool
-  | .set o' k => Nat.beq o o' && immOk X k0 k1 k
+  | .set o' k => Nat.beq o o' && immOkK X k0 k1 k
   | _ => false
 
 /-- `instrOk` at a `DEREF`. -/
@@ -537,7 +618,7 @@ noncomputable def instrOkK (X : Ctx) (i : OffsetInstruction) (e : EInstr) : Bool
     (fun m0 m1 m2 m3 t b8 cap out iO oO oc ↦ okKeccak m0 m1 m2 m3 t b8 cap out iO oO oc e)
 
 theorem instrOkK_eq (X : Ctx) (i : OffsetInstruction) (e : EInstr) : instrOkK X i e = instrOk X i e := by
-  cases i <;> cases e <;> simp only [instrOkK, okXor, okMul, okSet, okDeref, okJump, okKeccak, instrOk, perm3K_eq]
+  cases i <;> cases e <;> simp only [instrOkK, okXor, okMul, okSet, okDeref, okJump, okKeccak, instrOk, perm3K_eq, immOkK_eq]
 
 /-- `lockstep` on the recursor. -/
 noncomputable def lockstepK (X : Ctx) (code : List OffsetInstruction) : List EInstr → Bool :=
@@ -678,10 +759,34 @@ noncomputable def tblOk (X : Ctx) (jt : Trie ℕ) (tbl : List (ℕ × Imm)) : Bo
     | some pc => getF jt (Nat.add X.tblBase p.1) == some pc
     | none => false
 
+/-- `o = some n`, on the recursor and `Nat.beq`. -/
+def optIsN (o : Option ℕ) (n : ℕ) : Bool := Option.casesOn (motive := fun _ ↦ Bool) o false fun m ↦ Nat.beq m n
+
+/-- `tblOk` on the recursor, the slots compared by `Nat.beq`. -/
+noncomputable def tblOkK (X : Ctx) (jt : Trie ℕ) (tbl : List (ℕ × Imm)) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true
+    (fun p _ r ↦ Option.casesOn (motive := fun _ ↦ Bool) (slotTgtK X p.2) false
+      (fun pc ↦ optIsN (getF jt (Nat.add X.tblBase p.1)) pc) && r) tbl
+
+theorem tblOkK_eq (X : Ctx) (jt : Trie ℕ) : ∀ tbl, tblOkK X jt tbl = tblOk X jt tbl
+  | [] => rfl
+  | p :: tbl => by
+      have h : tblOkK X jt (p :: tbl) = (Option.casesOn (motive := fun _ ↦ Bool) (slotTgtK X p.2) false
+          (fun pc ↦ optIsN (getF jt (Nat.add X.tblBase p.1)) pc) && tblOkK X jt tbl) := rfl
+      rw [h, tblOkK_eq X jt tbl, slotTgtK_eq]
+      simp only [tblOk, List.all_cons]
+      congr 1
+      cases slotTgt X p.2 with
+      | none => rfl
+      | some pc =>
+        cases getF jt (Nat.add X.tblBase p.1) with
+        | none => rfl
+        | some m => simp [optIsN, beq_eq_nat_beq]
+
 /-- The checks of a final state: the code is its output, its table obligations hold, and, with
 `fresh`, it met no freshness violation. -/
 noncomputable def finalOk (X : Ctx) (jt : Trie ℕ) (code : List OffsetInstruction) (fresh : Bool) (st : St) : Bool :=
-  lockstepK X code (revK st.out []) && tblOk X jt st.tbl && (!fresh || Nat.beq st.bad 0)
+  lockstepK X code (revK st.out []) && tblOkK X jt st.tbl && (!fresh || Nat.beq st.bad 0)
 
 /-- **The emitter's check, for the kernel**: one run of the walk, its final state checked. -/
 noncomputable def emitOkK (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
@@ -697,7 +802,7 @@ theorem emitOkK_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {cod
     have := Nat.blt_eq.mp hn
     unfold indexDepth
     omega
-  simp only [finalOk, runK_eq X cf A hl, lockstepK_eq, revK_eq, List.append_nil, Bool.and_eq_true] at h
+  simp only [finalOk, runK_eq X cf A hl, lockstepK_eq, revK_eq, tblOkK_eq, List.append_nil, Bool.and_eq_true] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   refine ⟨?_, fun hf ↦ ?_⟩
   · simp only [emitOk, emit, tablesOk, Bool.and_eq_true]
