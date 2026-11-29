@@ -2689,7 +2689,7 @@ networks): its module stays below 4 GB. -/
 def colAtomChunk : ℕ := 8192
 
 /-- The cost of a batch of small functions' local checks (`Pack/Cols/W*`), by `colCostOf`. -/
-def colCost : ℕ := 400000
+def colCost : ℕ := 200000
 
 /-- A small function's local checks' cost, from its positions and code offsets: the walk's per
 position, the code's per offset, the whole-vector checks' per function, as measured. -/
