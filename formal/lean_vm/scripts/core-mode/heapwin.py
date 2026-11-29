@@ -38,10 +38,10 @@ import genfiles
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
 # the callees' signatures as `CFun.sigOf` reads them (`sigW`), and the number of callees from which a context reads
-# them by the names' keys instead (`sigK`, `SigIx.lean`'s `sigK_eq`, whose left side is `SIGW`): with fewer, the keys
-# cost the kernel more than the scan of the names
+# them by the names' keys instead (`sigK`, `SigIx.lean`'s `sigK_eq`, whose left side is `SIGW`): each window would
+# scan the names again, the kernel sharing nothing between declarations
 SIGW = '(fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {})'
-SIGK = 100
+SIGK = 1
 # The kernel's work, in thousands of heartbeats (the heartbeat limit's unit), estimated from `heapc.py`'s pass: per
 # line it executes (`Meter`), per atom (the ghost check), per character of the certificate (the context's tries), per
 # frame run cell and top-level statement (`faOk`), per trie entry or list element of a window's states (comparing the

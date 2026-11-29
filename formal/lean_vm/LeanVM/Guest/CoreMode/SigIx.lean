@@ -16,9 +16,9 @@ A heap check reads a callee's signature at each call and several times for each 
 `fun f ↦ bif f == core.name then hcert.sig else (csigs.lookup f).getD {}` (`heapwin.py`'s `sigW`): a scan of the
 callee list comparing strings, which the kernel does byte by byte through their UTF-8 encodings. `strKey` reads a
 string's bytes as one number, injectively (`strKey_inj`), so `sigK` does the same lookup comparing numbers, the callee
-list's keys stated once (`sigK_eq`). `heapwin.py` uses it for a function with many callees (`SIGK`), where the scan
-dominates the check, and `heaploc.py` for a walk checked in several declarations (pieces, a dispatch's arms), each of
-which would scan the names again: the kernel shares nothing between declarations.
+list's keys stated once (`sigK_eq`). `heapwin.py` uses it for every windowed check and `heaploc.py` for a walk checked
+in several declarations (pieces, a dispatch's arms), each of which would scan the names again: the kernel shares
+nothing between declarations.
 -/
 
 namespace LeanVM.Guest.CoreMode
