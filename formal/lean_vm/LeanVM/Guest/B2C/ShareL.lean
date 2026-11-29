@@ -452,60 +452,60 @@ theorem kbind_eq {α β : Type} (o : Option α) (k : α → Option β) :
 
 /-- `covOk`. -/
 noncomputable def covK (q i n x : ℕ) : Option ℕ :=
-  kif (kand (kor (Nat.blt (vHp x) q) (kand (Nat.beq (vHp x) q) (Nat.blt (vHj x) i))) (Nat.blt q (vSe x)))
+  kif (kand (kor (Nat.ble (Nat.succ (vHp x)) q) (kand (Nat.beq (vHp x) q) (Nat.ble (Nat.succ (vHj x)) i))) (Nat.ble (Nat.succ q) (vSe x)))
     (some n) none
 
 /-- `known`, the input's lane `x`. -/
 noncomputable def knownX (q i x : ℕ) : Bool :=
-  kif (Nat.beq (vSh x) 0) (Nat.ble 2 (vCell x)) (knownS q i (slk K (Nat.sub (vSh x) 1)))
+  kif (Nat.beq (vSh x) (nat_lit 0)) (Nat.ble (nat_lit 2) (vCell x)) (knownS q i (slk K (Nat.sub (vSh x) (nat_lit 1))))
 where
   /-- Its shared lane `s`. -/
   knownS (q i s : ℕ) : Bool :=
-    kand (Nat.ble 2 (sCell s)) (kor (Nat.blt (sHp s) q) (kand (Nat.beq (sHp s) q)
-      (kor (Nat.beq (sKind s) 0) (Nat.blt (sHj s) i))))
+    kand (Nat.ble (nat_lit 2) (sCell s)) (kor (Nat.ble (Nat.succ (sHp s)) q) (kand (Nat.beq (sHp s) q)
+      (kor (Nat.beq (sKind s) (nat_lit 0)) (Nat.ble (Nat.succ (sHj s)) i))))
 
 /-- `justOk`, a root's case first. -/
 noncomputable def justK (st : Stmt) (q i c s o : ℕ) : Bool :=
-  kif (Nat.beq (sKind s) 0) (knot (Nat.beq (Nat.mod o 4) 3)) (justOk K st q i c s o)
+  kif (Nat.beq (sKind s) (nat_lit 0)) (knot (Nat.beq (Nat.mod o (nat_lit 4)) (nat_lit 3))) (justOk K st q i c s o)
 
 /-- `sharedOk`'s list, from the previous value `w` of the cell, of lane `xw`, shared lane `p`. -/
 noncomputable def prevK (q i : ℕ) (cx : Ctx) (v c s w xw p : ℕ) : Bool :=
-  kand (kand (kand (kand (kand (kand (Nat.blt w K.T.nv) (knot (Nat.beq (vSh xw) 0))) (Nat.beq (sCell p) c))
+  kand (kand (kand (kand (kand (kand (Nat.ble (Nat.succ w) K.T.nv) (knot (Nat.beq (vSh xw) (nat_lit 0)))) (Nat.beq (sCell p) c))
     (Nat.beq (sNext p) (Nat.succ v))) (Nat.beq (sHead p) (sHead s)))
-    (kor (Nat.blt (sHp p) q) (kand (Nat.beq (sHp p) q) (Nat.blt (sHj p) i))))
-    (kif (Nat.beq (sKind s) 0) (kand (Nat.ble (Nat.succ cx.t) (sHead s)) (Nat.blt (sHp p) cx.a)) true)
+    (kor (Nat.ble (Nat.succ (sHp p)) q) (kand (Nat.beq (sHp p) q) (Nat.ble (Nat.succ (sHj p)) i))))
+    (kif (Nat.beq (sKind s) (nat_lit 0)) (kand (Nat.ble (Nat.succ cx.t) (sHead s)) (Nat.ble (Nat.succ (sHp p)) cx.a)) true)
 
 /-- `sharedOk` at the previous value `w` of the cell, of lane `xw`. -/
 noncomputable def prevW (q i : ℕ) (cx : Ctx) (v c s w xw : ℕ) : Bool :=
-  prevK K q i cx v c s w xw (slk K (Nat.sub (vSh xw) 1))
+  prevK K q i cx v c s w xw (slk K (Nat.sub (vSh xw) (nat_lit 1)))
 
 /-- `sharedOk` at the shared lane `s`. -/
 noncomputable def sharedK (st : Stmt) (q i : ℕ) (cx : Ctx) (v c o s : ℕ) : Bool :=
-  kand (kand (kand (kand (kand (Nat.beq (sCell s) c) (Nat.beq (sHp s) q)) (Nat.beq (sHj s) i)) (Nat.ble 2 (Nat.mod o 4)))
-    (kif (Nat.beq (sPrev s) 0) (kand (Nat.beq (Nat.shiftRight o 2) (Nat.succ v)) (Nat.beq (sHead s) q))
-      (prevW K q i cx v c s (Nat.sub (sPrev s) 1) (vlk K (Nat.sub (sPrev s) 1)))))
+  kand (kand (kand (kand (kand (Nat.beq (sCell s) c) (Nat.beq (sHp s) q)) (Nat.beq (sHj s) i)) (Nat.ble (nat_lit 2) (Nat.mod o (nat_lit 4))))
+    (kif (Nat.beq (sPrev s) (nat_lit 0)) (kand (Nat.beq (Nat.shiftRight o (nat_lit 2)) (Nat.succ v)) (Nat.beq (sHead s) q))
+      (prevW K q i cx v c s (Nat.sub (sPrev s) (nat_lit 1)) (vlk K (Nat.sub (sPrev s) (nat_lit 1))))))
     (justK K st q i c s o)
 
 /-- `homeOk` at the cell `c` of at least `2` of lane `x`, its owner lane `o`. -/
 noncomputable def homeO (st : Stmt) (q i : ℕ) (cx : Ctx) (v x c o : ℕ) : Bool :=
-  kif (Nat.beq (vSh x) 0) (Nat.beq o (Nat.succ (Nat.mul 4 v)))
+  kif (Nat.beq (vSh x) (nat_lit 0)) (Nat.beq o (Nat.succ (Nat.mul (nat_lit 4) v)))
     (kand (kand (kand (Nat.beq (vHp x) q) (Nat.beq (vHj x) i)) (Nat.beq (vSe x) cx.e))
-      (sharedK K st q i cx v c o (slk K (Nat.sub (vSh x) 1))))
+      (sharedK K st q i cx v c o (slk K (Nat.sub (vSh x) (nat_lit 1)))))
 
 /-- `homeOk` at the cell `c` of the lane `x`. -/
 noncomputable def homeK (st : Stmt) (q i : ℕ) (cx : Ctx) (v x c : ℕ) : Bool :=
-  kand (kand (kand (kor (Nat.blt c K.fs) (anyR (Nat.beq c) K.nx)) (knot (bitN K.fc c))) (Nat.blt c K.mb))
-    (kif (Nat.blt c 2) (Nat.beq (vSh x) 0) (homeO K st q i cx v x c (K.T.oLane c)))
+  kand (kand (kand (kor (Nat.ble (Nat.succ c) K.fs) (anyR (Nat.beq c) K.nx)) (knot (Nat.beq (Nat.mod (Nat.shiftRight K.fc c) (nat_lit 2)) (nat_lit 1)))) (Nat.ble (Nat.succ c) K.mb))
+    (kif (Nat.ble (Nat.succ c) (nat_lit 2)) (Nat.beq (vSh x) (nat_lit 0)) (homeO K st q i cx v x c (K.T.oLane c)))
 
 /-- `occN`, the lane `x` of value `v`. -/
 noncomputable def occNK (st : Stmt) (q i : ℕ) (cx : Ctx) (v n x : ℕ) : Option ℕ :=
   kif (Nat.beq v n) (kif (homeK K st q i cx v x (vCell x)) (some (Nat.succ n)) none)
-    (kif (Nat.blt v n) (kif (Nat.beq (vSh x) 0) (some n) (covK q i n x)) none)
+    (kif (Nat.ble (Nat.succ v) n) (kif (Nat.beq (vSh x) (nat_lit 0)) (some n) (covK q i n x)) none)
 
 /-- `occOk`. -/
 noncomputable def occK (st : Stmt) (q i : ℕ) (cx : Ctx) (v : V) (n : ℕ) : Option ℕ :=
   V.rec (motive := fun _ ↦ Option ℕ) (fun path tag idx ↦
-    List.rec (motive := fun _ ↦ Option ℕ) (kif (Nat.beq tag 0) (occNK K st q i cx idx n (vlk K idx)) none)
+    List.rec (motive := fun _ ↦ Option ℕ) (kif (Nat.beq tag (nat_lit 0)) (occNK K st q i cx idx n (vlk K idx)) none)
       (fun _ _ _ ↦ none) path) v
 
 /-- `occsOk`. -/
@@ -520,15 +520,15 @@ noncomputable def anchorAt (st : Stmt) (q : ℕ) (cx : Ctx) (r : ℕ → Option 
 /-- `anchorsOk` at an atom. -/
 noncomputable def anchorsK (st : Stmt) (q : ℕ) (cx : Ctx) : ℕ → ℕ → Option ℕ :=
   fun f ↦ Nat.rec (motive := fun _ ↦ ℕ → Option ℕ) (fun k ↦ some k)
-    (fun _ r k ↦ kif (Nat.blt k K.T.nat) (anchorAt K st q cx r k (K.T.aLane k)) (some k)) f
+    (fun _ r k ↦ kif (Nat.ble (Nat.succ k) K.T.nat) (anchorAt K st q cx r k (K.T.aLane k)) (some k)) f
 
 /-- `anchorsOk` at a statement other than an atom, which makes no anchor. -/
 noncomputable def noAnchorK (q k : ℕ) : Option ℕ :=
-  kif (Nat.blt k K.T.nat) (kif (Nat.beq (aP (K.T.aLane k)) q) none (some k)) (some k)
+  kif (Nat.ble (Nat.succ k) K.T.nat) (kif (Nat.beq (aP (K.T.aLane k)) q) none (some k)) (some k)
 
 /-- The state after a step, `n` forced, then `k`. -/
 noncomputable def finN (n k : ℕ) : Option (ℕ × ℕ) :=
-  Nat.rec (motive := fun _ ↦ Option (ℕ × ℕ)) (some (n, 0)) (fun k _ ↦ some (n, Nat.succ k)) k
+  Nat.rec (motive := fun _ ↦ Option (ℕ × ℕ)) (some (n, (nat_lit 0))) (fun k _ ↦ some (n, Nat.succ k)) k
 
 /-- The state after a step, its numbers forced. -/
 noncomputable def finK (n k : ℕ) : Option (ℕ × ℕ) :=
@@ -575,7 +575,7 @@ noncomputable def stepK (st : ℕ × ℕ) (q : ℕ) (s : Stmt) (cx : Ctx) : Opti
 /-! ### Equal to the check -/
 
 theorem covK_eq (q i n x : ℕ) : covK q i n x = covOk q i n x := by
-  simp only [covK, covOk, kand_eq, kor_eq]; simp only [kif_eq]
+  simp only [covK, covOk, kand_eq, kor_eq]; simp only [kif_eq]; rfl
 
 theorem knownK_eq (q i w : ℕ) : knownX K q i (vlk K w) = known K q i w := by
   simp only [knownX, knownX.knownS, known, kand_eq, kor_eq]; simp only [kif_eq]; rfl
