@@ -37,9 +37,9 @@ Run from `lean_vm`.
   guest's functions).
   The guest itself is written by `lake exe guest-artifact` (`cli/GuestArtifact.lean`).
 * `lake exe guest-backend time` prints the time of each pass on the guest.
-* `lake exe guest-backend moded` runs the modedness check (`Compiler.modedB`) on every function of
-  the guest, naming those that fail it, with its time; `loops` the loop-shape check
-  (`Compiler.Complete.loopFnB`, `loopB`) likewise.
+* `lake exe guest-backend moded` runs the modedness check (`Compiler.modedB`) and the jump tables'
+  check (`Compiler.tablesB`) on every function of the guest, naming those that fail them, with the
+  time; `loops` the loop-shape check (`Compiler.Complete.loopFnB`, `loopB`) likewise.
 * `lake exe guest-backend core NAME` prints a function's core IR, and `show NAME` its code beside
   the statement's.
 -/
@@ -262,7 +262,8 @@ def time : IO UInt32 := do
   return 0
 
 /-- The modedness check (`Compiler.modedB`, `fnCheck`'s last clause) on every function of the
-guest as placed: the functions that fail it, and its time beside placement's. -/
+guest as placed: the functions that fail it, and its time beside placement's; then the jump
+tables' check (`Compiler.tablesB`, `compileChecked`'s last clause) at the lowered program's slots. -/
 def moded : IO UInt32 := do
   let P ← guestCore
   let t0 ← IO.monoMsNow
@@ -272,7 +273,12 @@ def moded : IO UInt32 := do
   let t2 ← IO.monoMsNow
   IO.println s!"moded: {P.length - bad.length} of {P.length} functions pass, in {t2 - t1} ms (placement: {t1 - t0} ms)"
   for b in bad do IO.println s!"not moded: {b}"
-  return (if bad.isEmpty then 0 else 1)
+  let (_, slots) ← orThrow (lowerProgram P)
+  let badT := (P.zip pfns).filterMap fun (tf, pf) =>
+    if tablesB slots pf.fn.body then none else some tf.core.name
+  IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots, a dispatch's slots its callees' entries"
+  for b in badT do IO.println s!"table not in the slots: {b}"
+  return (if bad.isEmpty && badT.isEmpty then 0 else 1)
 
 /-- The loop-shape check (`Compiler.Complete.loopB`, `fnCheck`'s loop clause) on every function of
 the guest as placed: the functions that fail it, and its time. -/

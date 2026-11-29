@@ -274,7 +274,7 @@ theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt
     (hh : List LHint) (one : Cell) :
     X.TS ck X.Fin kret khalt (.ret hh one) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
-    hlen hF1 hF2 hex hsl
+    hlen hF1 hF2 hex hsl _
   have hat' : (blockOps X.pf.fn.body 0)[pos]? = some (.jump one 0 1) := (codeAt_cons.mp hat).1
   obtain ⟨hpos, -⟩ := hX.code hat'
   obtain ⟨-, hlr⟩ := look_stmt (.ret hh one) pos exit csk st st' csk' hc hp.ns

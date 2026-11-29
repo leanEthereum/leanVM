@@ -12,6 +12,7 @@ public import LeanVM.Guest.NameIndex
 public import LeanVM.Guest.CoreNames
 public import LeanVM.Guest.Compiled.World
 public import Mathlib.Data.List.GetD
+import all LeanVM.Guest.Data.Functions
 
 /-!
 # The guest's world, by function index
@@ -276,9 +277,6 @@ theorem ent_eq (h : GuestCompiles fns slots) {j : ℕ} (h1 : 1 ≤ j) (h2 : j < 
     (guestWorld fns slots L U).ent (coreOf j).name = (fnOf j).entryPc := by
   rw [← (fn_names h1 h2).1]
   exact ent_fnOf h h2
-
-theorem guestProgram_eq (h : GuestCompiles fns slots) :
-    (guestWorld fns slots L U).prog = guestProgram := guestWorld_prog h
 
 /-- The guest's function names are distinct. -/
 theorem guestTraced_nodup (L : MemoryImage κ) (h : GuestCompiles fns slots) :

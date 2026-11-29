@@ -26,11 +26,14 @@ function is named a phantom's tail key (`Memory.tailKey`); and, besides `FnConds
 values not yet known tied to their core loads; and of the loop shape (`loopFnB`, `loopB`,
 `Compiler/LoopCheck.lean`, for the program's loop table): a loop helper has main's loop shape and
 its calls' reservations are its callees' runs; both of which the executor's completeness takes.
+Last, every placement reads its jump tables (a chain's stages', a fused dispatch's) within the
+slots (`tablesB`): the executor's table reads stay in the tables it wrote.
 
 `compileChecked_ok`: a program the checked back end accepts is compiled (`lowerProgram`) and its
 every function passes `FnConds` in every world over it, so the whole-program completeness
 theorems need no separate per-function hypothesis; `compileChecked_moded`: and every placement of
-it passes `modedB`; `compileChecked_loop`: and every function `loopFnB`, every placement `loopB`.
+it passes `modedB`; `compileChecked_loop`: and every function `loopFnB`, every placement `loopB`;
+`compileChecked_slots`: and every placement `tablesB`.
 
 Not among the checks: a pointer discipline and a load-safety check. The pointer discipline is
 decidable, but it does not give `Tree.Placed` (a run with pointers stored in memory can be valid
@@ -64,7 +67,8 @@ def fnCheck (lps : Loops) (pls : List Placed) (tf : TracedFn) : Option String :=
   else none
 
 /-- **The checked back end**: the labelled code and the jump table slots of `lowerProgram`, if
-every function passes `fnCheck`. -/
+every function passes `fnCheck` and every placement reads its jump tables within the slots
+(`tablesB`). -/
 def compileChecked (p : List TracedFn) : Except String (List Lowered × Array KVal) :=
   match lowerProgram p with
   | .error e => .error e
@@ -74,7 +78,9 @@ def compileChecked (p : List TracedFn) : Except String (List Lowered × Array KV
     | .ok (pls, _) =>
       match p.findSome? (fnCheck (loopTable p) pls) with
       | some e => .error e
-      | none => .ok r
+      | none =>
+        if pls.all (fun pf => tablesB r.2 pf.fn.body) then .ok r
+        else .error "a jump table read past the slots"
 
 theorem fnCheck_none {lps : Loops} {pls : List Placed} {tf : TracedFn} (h : fnCheck lps pls tf = none) :
     Complete.scopedB tf = true ∧ Complete.noSelfCallB tf = true ∧
@@ -133,6 +139,9 @@ theorem compileChecked_ok {p : List TracedFn} {r : List Lowered × Array KVal}
   split at h
   · exact absurd h (by simp)
   rename_i hf
+  split at h
+  swap
+  · exact absurd h (by simp)
   cases h
   refine ⟨hl, fun W hW tf htf => ?_⟩
   subst hW
@@ -154,6 +163,9 @@ theorem compileChecked_moded {p : List TracedFn} {r : List Lowered × Array KVal
   split at h
   · exact absurd h (by simp)
   rename_i hf
+  split at h
+  swap
+  · exact absurd h (by simp)
   intro κ₀ W hW tf htf pf hpa
   subst hW
   obtain ⟨-, -, -, -, -, hm, -⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
@@ -175,11 +187,37 @@ theorem compileChecked_loop {p : List TracedFn} {r : List Lowered × Array KVal}
   split at h
   · exact absurd h (by simp)
   rename_i hf
+  split at h
+  swap
+  · exact absurd h (by simp)
   intro κ₀ W hW tf htf
   subst hW
   obtain ⟨-, -, -, -, -, -, hf1, hl⟩ := fnCheck_none (List.findSome?_eq_none_iff.mp hf tf htf)
   have hpl : W.placed = pls := by simp [World.placed, hpp]
   exact ⟨hf1, fun pf hpa => hl pf (hpl ▸ hpa.1) hpa.2⟩
+
+/-- **The checked back end's placements read their jump tables within the slots.** -/
+theorem compileChecked_slots {p : List TracedFn} {r : List Lowered × Array KVal}
+    (h : compileChecked p = .ok r) :
+    ∀ {κ₀ : ℕ} (W : World κ₀), W.p = p → ∀ tf ∈ W.p, ∀ pf, Complete.World.PlacedAs W tf pf →
+      tablesB r.2 pf.fn.body = true := by
+  unfold compileChecked at h
+  split at h
+  · exact absurd h (by simp)
+  split at h
+  · exact absurd h (by simp)
+  rename_i pls t hpp
+  split at h
+  · exact absurd h (by simp)
+  split at h
+  swap
+  · exact absurd h (by simp)
+  rename_i ht
+  cases h
+  intro κ₀ W hW tf htf pf hpa
+  subst hW
+  have hpl : W.placed = pls := by simp [World.placed, hpp]
+  exact List.all_eq_true.mp ht pf (hpl ▸ hpa.1)
 
 theorem fnCheck_none_of {lps : Loops} {pls : List Placed} {tf : TracedFn} (hs : Complete.scopedB tf = true)
     (hn : Complete.noSelfCallB tf = true) (hlp : isLoopName tf.core.name = tf.core.loop)
@@ -220,7 +258,8 @@ theorem compileChecked_of {κ₀ : ℕ} (W : World κ₀) {r : List Lowered × A
     (hM : ∀ tf ∈ W.p, ∀ pf, Complete.World.PlacedAs W tf pf → modedB tf pf = true)
     (hF : ∀ tf ∈ W.p, Complete.loopFnB (loopTable W.p) tf = true)
     (hL : ∀ tf ∈ W.p, ∀ pf, Complete.World.PlacedAs W tf pf →
-      Complete.loopB (loopTable W.p) tf pf = true) :
+      Complete.loopB (loopTable W.p) tf pf = true)
+    (hT : ∀ pf ∈ W.placed, tablesB r.2 pf.fn.body = true) :
     compileChecked W.p = .ok r := by
   have hpp : ∃ t, placeProgram W.p = .ok (W.placed, t) := by
     unfold lowerProgram at hl
@@ -237,7 +276,7 @@ theorem compileChecked_of {κ₀ : ℕ} (W : World κ₀) {r : List Lowered × A
     exact fnCheck_none_of c.isScoped c.noSelf c.loopNamed (fun pf hpf hn => c.tmps pf ⟨hpf, hn⟩)
       c.short (fun pf hpf hn => hM tf htf pf ⟨hpf, hn⟩) (hF tf htf)
       fun pf hpf hn => hL tf htf pf ⟨hpf, hn⟩
-  simp only [compileChecked, hl, hpp, hf]
+  simp only [compileChecked, hl, hpp, hf, List.all_eq_true.mpr hT, ↓reduceIte]
 
 /-- A world's code is the checked back end's, padded to its size: `World.Compiled`. -/
 theorem compiled_of_checked {κ₀ : ℕ} {W : World κ₀}

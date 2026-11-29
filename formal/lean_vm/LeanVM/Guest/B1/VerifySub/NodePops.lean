@@ -52,7 +52,7 @@ theorem cp_pops (hv : (Memory.Tree.node "certify_placement" σ bufs kids).Valid 
   have h := cpShape_ok
   simp only [cpShapeOk, Bool.and_eq_true] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
-  have h0 := Memory.Tree.retKids hv find_cp
+  have h0 := Core.Memory.Tree.retKids hv find_cp
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
   obtain ⟨k2, p2, h0, e, -⟩ := h0.dropAtom (a := 135) (stmtAt_sound h2)
@@ -69,7 +69,7 @@ theorem vt_pops (hv : (Memory.Tree.node "verify_tables" σ bufs kids).Valid core
   have h := vtShape_ok
   simp only [vtShapeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
-  have h0 := Memory.Tree.retKids hv find_vt
+  have h0 := Core.Memory.Tree.retKids hv find_vt
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨k1, h0, -⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
   obtain ⟨k2, p2, h0, e2, -⟩ := h0.dropAtom (a := 17) (stmtAt_sound h2)
@@ -99,7 +99,7 @@ theorem vs_pops (hv : (Memory.Tree.node "verify_sub" σ bufs kids).Valid corePro
   have h := vsShape_ok
   simp only [vsShapeOk, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
-  have h0 := Memory.Tree.retKids hv find_vsub
+  have h0 := Core.Memory.Tree.retKids hv find_vsub
   rw [← List.drop_zero (l := Fn.body _)] at h0
   obtain ⟨q1, h0, m1⟩ := h0.dropMute noWitS_mute (segOk_parts h1)
   obtain ⟨q2, p2, h0, e2, m2⟩ := h0.dropAtom (a := 8) (stmtAt_sound h2)

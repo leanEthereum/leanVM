@@ -176,7 +176,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
     (hn : X.TL ck X.Fin kret khalt nonzero) :
     X.TS ck X.Fin kret khalt (.ite h c bdest sfp zero hasElse edest one nonzero) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1
-    hF2 hex hsl
+    hF2 hex hsl hsk
   have hall := codeAt_le hat (by simp [stmtOps])
   rw [stmtOps_length] at hall
   simp only [stmtOps, List.cons_append, List.nil_append, codeAt_cons, codeAt_append, blockOps_length] at hat
@@ -338,7 +338,10 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
       (by rw [hpbS, List.append_assoc] at hpr; exact hpr.drop)
       (by rw [hpbS, List.length_append] at hlen; simp only [bufsAt] at hlen; omega)
       (fun ho hr => hF1 (by rw [hopsS]; exact ho) (hjres stZ' (by simp) (by rw [hZres]; exact hr)))
-      (fun ho => hF2 (by rw [hopsS]; exact ho)) (fun _ _ _ _ _ _ _ h => absurd h (Nat.not_lt_zero _))
+      (fun ho => hF2 (by rw [hopsS]; exact ho)) (fun _ _ _ _ _ _ _ _ h => absurd h (Nat.not_lt_zero _))
+      (fun v hv => hsk v (by
+        rw [pathSels_atoms]
+        exact sels1_pathSels X.σ _ _ v (by simp only [sels1, hcv, ↓reduceIte]; exact hv)))
     refine TOut.pre T0 hg3 (TOut.pre T1 (grows_refl _) ?_)
     refine TZ.bindG (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
     swap
@@ -449,7 +452,10 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
         (by rw [hpbS, List.append_assoc] at hpr; exact hpr.drop)
         (by rw [hpbS, List.length_append] at hlen; simp only [bufsAt] at hlen; omega)
         (fun ho hr => hF1 (by rw [hopsS]; exact ho) (hjres stN (by simp) hr))
-        (fun ho => hF2 (by rw [hopsS]; exact ho)) (fun _ _ _ _ _ _ _ h => absurd h (Nat.not_lt_zero _))
+        (fun ho => hF2 (by rw [hopsS]; exact ho)) (fun _ _ _ _ _ _ _ _ h => absurd h (Nat.not_lt_zero _))
+        (fun v hv => hsk v (by
+          rw [pathSels_atoms]
+          exact sels1_pathSels X.σ _ _ v (by simp only [sels1, hcv, ↓reduceIte]; exact hv)))
       refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero))
         (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
       swap

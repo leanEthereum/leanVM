@@ -340,7 +340,7 @@ def oqCallArgs (fr : Val) (A : List E) (N odd : ℕ) : List E :=
 
 theorem oqCallArgs_eq (fr : Val) (A : List E) (N odd : ℕ) :
     oqCallArgs fr A N odd = osOqArgs fr A N odd := by
-  simp only [oqCallArgs, osOqArgs, LeanVM.Guest.Value.gen_pow_eq_ofK]
+  simp only [oqCallArgs, osOqArgs, LeanVM.Core.Value.gen_pow_eq_ofK]
 
 /-- A level's openings, the `level_queries` dispatch's argument words `A` and the callee's frame
 `fr` given: the `opening_queries` call's argument words read once. -/

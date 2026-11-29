@@ -94,7 +94,7 @@ theorem cell_le : TotalLeOn coreProgram Deployed.fs name% «da_verify_blob_loop0
       unfold B1.Main.iterK; simp only [wSK, hf]; omega
     intro rd t args rets hnm ha hv hbo
     have := fs_total_le_of_loop hf hnm hv hbo (a := 0) (e := 128)
-      (by rw [ha, ← LeanVM.Guest.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
+      (by rw [ha, ← LeanVM.Core.Value.gen_pow_eq_ofK, pow_zero]) rfl (by norm_num) (by norm_num)
       (fun _ h => (List.not_mem_nil h).elim)
     unfold B1.Da.cellB
     rw [hk]

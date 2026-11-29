@@ -1,12 +1,11 @@
-import Statement.Data.Bytecode
-import LeanVM.Core.Code
+import LeanVM.Guest.Data.Functions
 import LeanVM.Guest.Data.Placeholders
 import LeanVMTests.Guest.Manifest
 
 /-!
 # The guest's generated data against the Rust's manifest
 
-`scripts/guest-export` writes the compiled guest (`Statement/Data/Bytecode*.lean`), the guest's placeholders (`Data/Placeholders.lean`) and what the Rust reports of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code length, the function count, the instructions of each opcode, the placeholders' log size. That the assembled `guest` is the bytecode the Rust proves, every instruction, is `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fsSeed`).
+`scripts/guest-export` writes the compiled guest (`Statement/Data/Bytecode*.lean` and its function table `Data/Functions.lean`), the guest's placeholders (`Data/Placeholders.lean`) and what the Rust reports of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code length, the function count, the instructions of each opcode, the placeholders' log size. That the assembled `guest` is the bytecode the Rust proves, every instruction, is `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fsSeed`).
 -/
 
 namespace LeanVMTests.Guest.Data
