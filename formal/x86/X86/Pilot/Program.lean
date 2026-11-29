@@ -83,6 +83,7 @@ public import X86.Pilot.SplitEqLanes
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.LanesDrop
 public import X86.Pilot.ProductsTask
+public import X86.Pilot.PolyEvalFrame
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -646,6 +647,11 @@ theorem productsTask [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Gkr_known.placed h) X86.Code.F.Gkr_known.entry_at (gkrKnown h))
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `stable_primitives::multilinear::poly_eval` with its frame: its contract at its address in the program. -/
+theorem polyEvalS [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Multilinear_poly_eval.offset) PolyEval.Pre PolyEvalFrame.PostS :=
+  PolyEvalFrame.spec (X86.Code.F.Multilinear_poly_eval.placed h)
 
 end
 

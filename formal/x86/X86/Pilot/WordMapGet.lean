@@ -3,6 +3,7 @@ module
 public import X86.Pilot.WordMapSlot
 public import X86.Spec.Frame
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Code.F.Get
 public meta import X86.Code.F.Get
 public meta import X86.Sym
@@ -49,9 +50,8 @@ theorem wA_ok : (wA.S0.reg .rax == some (.lit 0) && wA.S0.reg .rsp == some (.ptr
     writesWithin wA.S1 [(0, 0, 32)] && wA.S1.regions == [40]) = true := by decide +kernel
 
 theorem wB_ok : (wB.S1.reg .rax == some (.load 1 0 4) && wB.S1.reg .rdx == some (.load 1 16 4) &&
-    wB.S1.reg .rsp == some (.ptr 0 32) && wB.S1.reg .rbx == some (.load 0 8 8) &&
-    wB.S1.reg .r14 == some (.load 0 16 8) && kept4.all (fun q => wB.S1.reg q == some (.reg q)) &&
-    wB.S1.mem == []) = true := by decide +kernel
+    wB.S1.reg .rsp == some (.ptr 0 32) && popsOk wB.S1 0 [(.rbx, 8), (.r14, 16)] && wB.S1.mem == []) = true := by
+  decide +kernel
 
 theorem probe_lt {d : DataMem} {P key : BitVec 64} {n : Nat} (hn : 0 < n) :
     ∀ f i, i < n → probe d P key n f i < n
@@ -218,7 +218,7 @@ theorem spec {k : Nat} (hp : Placed code k)
       simp only [slotA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat, BitVec.toNat_ofInt, Width.bits]
       generalize idxOf m = t at hidx ⊢
       omega
-    ok_split wB_ok with hax3 hdx3 hsp3 hbx3 h143 hk43 hmem3
+    ok_split wB_ok with hax3 hdx3 hsp3 hpop3 hmem3
     have hst : ∀ o, 8 ≤ o → o + 8 ≤ 40 → word st2.data.dmem (F m + BitVec.ofNat 64 o) =
         (loadSym wA.S1.mem 0 o 8).eval E := fun o h1 h2 => by
       rw [hd2]
@@ -246,26 +246,25 @@ theorem spec {k : Nat} (hp : Placed code k)
           have := (m.regs.get64 .rsi).isLt; simp only [Width.bits] at this; unfold lenOf at hidx; omega)] at h
       exact h hidx
     · have hd3 : st3.data.dmem = st2.data.dmem := Match.dmem_eq hm3 hwf2 hmem3
-      have hpc3' : st3.pc = Int64.ofBitVec ((Sym.load 0 24 8).eval EB) := hpc3
-      refine ⟨?_, ?_, fun h => absurd h hn0, fun _ => ⟨?_, ?_⟩, by rw [hd3, hd2]; exact hf1, ?_⟩
-      · rw [hpc3', hlK 24 (by decide), hd2, show F m + BitVec.ofNat 64 (8 + 24) = F m + BitVec.ofNat 64 32 from rfl,
-          hf1.word fun j hj => by range_omega, fk_add]
-        rfl
-      · rw [show rspOf st3.data = _ from hm3.regs .rsp _ hsp3]
-        refine (eval_ptr (env := EB) (r := 0) (sz := 32) rfl 32).trans ?_
-        rw [BitVec.add_assoc, ← BitVec.ofNat_add, ← fk_add m, BitVec.add_assoc, ← BitVec.ofNat_add]
+      have hK : ∀ o, o + 8 ≤ 32 → word st2.data.dmem (F m + BitVec.ofNat 64 8 + BitVec.ofNat 64 o) =
+          word st2.data.dmem (F m + BitVec.ofNat 64 (8 + o)) := fun o _ => by rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      refine ⟨exit_ret (R := [(F m + BitVec.ofNat 64 8, 32), (slotA m, 24)]) rfl hmK (o := 24) (by decide)
+          (by rw [hK 24 (by decide), hd2, show F m + BitVec.ofNat 64 (8 + 24) = F m + BitVec.ofNat 64 32 from rfl,
+            hf1.word fun j hj => by range_omega, fk_add]) hpc3,
+        exit_rsp hm3 rfl hsp3 (k := 32)
+          (by rw [BitVec.add_assoc, ← BitVec.ofNat_add, ← fk_add m, BitVec.add_assoc, ← BitVec.ofNat_add]),
+        fun h => absurd h hn0, fun _ => ⟨?_, ?_⟩, by rw [hd3, hd2]; exact hf1,
+        exit_saved hm3 rfl hmK hpop3 (fun p hp => ?_) (fun q hq hn => ?_), hd3 ▸ hk2,
+        hm3.df.trans (hsv2.2.2.trans hm1.df)⟩
       · rw [hm3.regs .rax _ hax3, hwS 0 (by decide), BitVec.add_zero]
       · rw [hm3.regs .rdx _ hdx3, hwS 16 (by decide)]
-      · refine ⟨fun r hr => ?_, hd3 ▸ hk2, hm3.df.trans (hsv2.2.2.trans hm1.df)⟩
-        have hcases : r = .rbx ∨ r = .r14 ∨ r ∈ kept4 := by cases r <;> simp_all [calleeSaved, kept4]
-        rcases hcases with rfl | rfl | hmem
-        · rw [hm3.regs .rbx _ hbx3, hlK 8 (by decide), hst 16 (by decide) (by decide), hwbx]
-          rfl
-        · rw [hm3.regs .r14 _ h143, hlK 16 (by decide), hst 24 (by decide) (by decide), hw14]
-          rfl
-        · have hA := beq_iff_eq.mp (List.all_eq_true.mp hk41 r hmem)
-          have hB := beq_iff_eq.mp (List.all_eq_true.mp hk43 r hmem)
-          exact (hm3.regs r _ hB).trans ((hsv2.1 r hr).trans (hm1.regs r _ hA))
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · exact ⟨by decide, by rw [hK 8 (by decide), hst 16 (by decide) (by decide), hwbx]; rfl⟩
+        · exact ⟨by decide, by rw [hK 16 (by decide), hst 24 (by decide) (by decide), hw14]; rfl⟩
+      · have hmem : q ∈ kept4 := by
+          cases q <;> simp_all [calleeSaved, kept4]
+        exact (hsv2.1 q hq).trans (hm1.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp hk41 q hmem)))
 
 end
 
