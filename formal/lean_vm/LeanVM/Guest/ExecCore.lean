@@ -81,11 +81,9 @@ section
 
 variable {α β : Type}
 
-/-- `k n`, `n` evaluated first. -/
-def natSeq (n : ℕ) (k : ℕ → β) : β :=
-  match n with
-  | 0 => k 0
-  | m + 1 => k (m + 1)
+/-- `k n`, `n` evaluated first: by the recursor, the successor handed on as `Nat.succ m`, which the kernel
+computes on a literal at once, where `m + 1` would unfold the instances of `+` at every use. -/
+def natSeq (n : ℕ) (k : ℕ → β) : β := Nat.rec (motive := fun _ ↦ β) (k 0) (fun m _ ↦ k (Nat.succ m)) n
 
 /-- `k o`, `o` evaluated first. -/
 def optSeq (o : Option α) (k : Option α → β) : β :=
