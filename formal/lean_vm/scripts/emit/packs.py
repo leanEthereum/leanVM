@@ -12,6 +12,8 @@ pc), its code is at most `MAX_FN` instructions (the larger ones stay on the loca
 contracts are ones its calls establish (`Emit.calleesOk`: no bounds, memory or tagged tuples, a loop callee's own
 pointer). Nothing here is trusted: a wrong choice fails the kernel's check.
 
+It reports the conformance of every function first (`conform.report`), and fails if one does not conform.
+
 Usage: python3 -I scripts/emit/packs.py [--check]"""
 import os
 import re
@@ -382,8 +384,12 @@ def existing():
 
 def main(argv):
     check = '--check' in argv
+    P = Packs()
+    # the conformance of every function (`conform.py`), whose checks `files` reads again: a change to the compiler
+    # fails here, the files written all the same
+    conforms = C.report(P.prog, P.order, quiet=True)
     # each module marked generated (`genfiles.mark`): no linter runs on it
-    files = {p: genfiles.mark(t) for p, t in Packs().files().items()}
+    files = {p: genfiles.mark(t) for p, t in P.files().items()}
     stale = [p for p in existing() if p not in files]
     bad = 0
     for p, t in sorted(files.items()):
@@ -409,7 +415,7 @@ def main(argv):
     if not check:
         on = sum(1 for p in files if '/Pack/' in p)
         print('emit packs: %d files (%d emitter modules)' % (len(files), on))
-    return 0
+    return conforms
 
 
 if __name__ == '__main__':

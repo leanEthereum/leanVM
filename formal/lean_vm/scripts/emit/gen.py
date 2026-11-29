@@ -118,6 +118,9 @@ class Prog:
         self.tbl_base = min(D['jt'])
         self.pows = D['pows']
         self.entry_exps = set(self.entries.values())
+        # each function's results computed once, by `(what, function)`: its choices (`choices`), its conformance
+        # (`conform.check`)
+        self.memo = {}
 
     def ctx(self, k):
         c = self.D['comp'][k]
@@ -471,7 +474,10 @@ def loop_fp(X, code, fs, np):
 
 
 def choices(prog, k):
-    """The choices of function `k` (`Emit.Choices`): its sites and its loop frame pointer cell."""
+    """The choices of function `k` (`Emit.Choices`): its sites and its loop frame pointer cell, read once (`Prog.memo`);
+    no caller changes them."""
+    if ('choices', k) in prog.memo:
+        return prog.memo['choices', k]
     D = prog.D
     params, body = D['core'][k]
     c = D['comp'][k]
@@ -481,4 +487,5 @@ def choices(prog, k):
     fp0 = loop_fp(X, c['code'], D['fs'][k], len(params))
     st = g.init([], fp0)
     g.emit_l(body, st)
+    prog.memo['choices', k] = g.sites, fp0
     return g.sites, fp0

@@ -1,7 +1,7 @@
 """The verified emitter's conformance on the guest: for every compiled function, the choices `gen.py` reads off its
 code, replayed through the transcription of the Lean emitter (`emit.py`), against the code (`Emit.emitOk`), with the
 jump-table slots (`tablesOk`) and freshness (`freshOk`). Prints the first mismatch of each function that fails and the
-totals; exits non-zero on a failure. A function with a `match` or dispatch selector whose bound neither its
+totals; exits non-zero on a failure. `regen-guest.sh` runs it within `packs.py`, which shares its checks. A function with a `match` or dispatch selector whose bound neither its
 precondition nor a dominating range check gives (`Emit.selOk`, tests 46 and 73) stays on the local pass: its code is
 still compared, the selector test set aside, and it is counted apart.
 
@@ -22,7 +22,13 @@ def fmt_code(ins):
 
 
 def check(prog, k):
-    """`(ok, instrs matched, detail)` for function `k`."""
+    """`(ok, instrs matched, detail)` for function `k`, computed once (`Prog.memo`)."""
+    if ('check', k) not in prog.memo:
+        prog.memo['check', k] = _check(prog, k)
+    return prog.memo['check', k]
+
+
+def _check(prog, k):
     D = prog.D
     params, body = D['core'][k]
     c = D['comp'][k]
@@ -44,13 +50,10 @@ def check(prog, k):
     return False, i, (i, out, code)
 
 
-def main(argv):
-    quiet = '--quiet' in argv
-    only = argv[argv.index('--only') + 1:] if '--only' in argv else None
-    ctxn = int(argv[argv.index('--ctx') + 1]) if '--ctx' in argv else 4
-    prog = G.Prog(G.load())
+def report(prog, names, quiet=False, ctxn=4):
+    """Checks functions `names`, prints the first mismatch of each that fails (unless `quiet`) and the totals; `0` when
+    every one conforms, else `1`."""
     D = prog.D
-    names = only or sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
     nok = ninstr = nmatch = 0
     why = collections.Counter()
     fresh_bad = local = 0
@@ -89,6 +92,20 @@ def main(argv):
     for r, n in why.most_common():
         print('  %5d %s' % (n, r))
     return 0 if nok == len(names) else 1
+
+
+def main(argv):
+    quiet = '--quiet' in argv
+    only = argv[argv.index('--only') + 1:] if '--only' in argv else None
+    ctxn = int(argv[argv.index('--ctx') + 1]) if '--ctx' in argv else 4
+    prog = G.Prog(G.load())
+    return report(prog, only or order(prog), quiet, ctxn)
+
+
+def order(prog):
+    """Every compiled function, by entry."""
+    D = prog.D
+    return sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
 
 
 if __name__ == '__main__':
