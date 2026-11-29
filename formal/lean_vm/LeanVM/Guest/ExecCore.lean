@@ -152,16 +152,16 @@ noncomputable def get (t : Trie α) : ℕ → Option α :=
     (fun v _ _ gl gr n ↦ bif Nat.beq n 0 then v
       else bif Nat.beq (Nat.mod n 2) 1 then gl (Nat.div n 2) else gr (Nat.sub (Nat.div n 2) 1)) t
 
-/-- Store `a` at key `n`, within `d` levels (a deeper key is dropped). -/
+/-- Store `a` at key `n`, within `d` levels (a deeper key is dropped), on the kernel's own operations of literals. -/
 noncomputable def set (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
     (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
-      (bif n == 0 then node (some a) nil nil
-        else bif n % 2 == 1 then (s nil (n / 2)).seq fun l ↦ node none l nil
-        else (s nil (n / 2 - 1)).seq fun r ↦ node none nil r)
-      (fun v l r ↦ bif n == 0 then node (some a) l r
-        else bif n % 2 == 1 then (s l (n / 2)).seq fun l ↦ node v l r
-        else (s r (n / 2 - 1)).seq fun r ↦ node v l r)) d
+      (bif Nat.beq n 0 then node (some a) nil nil
+        else bif Nat.beq (Nat.mod n 2) 1 then (s nil (Nat.div n 2)).seq fun l ↦ node none l nil
+        else (s nil (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node none nil r)
+      (fun v l r ↦ bif Nat.beq n 0 then node (some a) l r
+        else bif Nat.beq (Nat.mod n 2) 1 then (s l (Nat.div n 2)).seq fun l ↦ node v l r
+        else (s r (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node v l r)) d
 
 /-- The value two roots agree on. -/
 def meet (eq : α → α → Bool) : Option α → Option α → Option α
@@ -201,12 +201,12 @@ def getC : Trie α → ℕ → Option α
 /-- `set` by structural recursion. -/
 def setC (a : α) : ℕ → Trie α → ℕ → Trie α
   | 0, t, _ => t
-  | d + 1, nil, n => bif n == 0 then node (some a) nil nil
-      else bif n % 2 == 1 then (setC a d nil (n / 2)).seq fun l ↦ node none l nil
-      else (setC a d nil (n / 2 - 1)).seq fun r ↦ node none nil r
-  | d + 1, node v l r, n => bif n == 0 then node (some a) l r
-      else bif n % 2 == 1 then (setC a d l (n / 2)).seq fun l ↦ node v l r
-      else (setC a d r (n / 2 - 1)).seq fun r ↦ node v l r
+  | d + 1, nil, n => bif Nat.beq n 0 then node (some a) nil nil
+      else bif Nat.beq (Nat.mod n 2) 1 then (setC a d nil (Nat.div n 2)).seq fun l ↦ node none l nil
+      else (setC a d nil (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node none nil r
+  | d + 1, node v l r, n => bif Nat.beq n 0 then node (some a) l r
+      else bif Nat.beq (Nat.mod n 2) 1 then (setC a d l (Nat.div n 2)).seq fun l ↦ node v l r
+      else (setC a d r (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node v l r
 
 @[csimp] theorem set_eq_setC : @set = @setC := by
   funext α a d t n
