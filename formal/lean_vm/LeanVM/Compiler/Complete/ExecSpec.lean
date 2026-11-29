@@ -367,7 +367,7 @@ def HintWordsStmt : Prop :=
     hintForB locs ch rh = true → isHeapBufB ch = false →
     (∀ i < U, rd (addressOfIndex i) = some (M i)) →
     (∀ v ∈ hintUses ch, ∀ n, locs[v]? = some (.cell n) → fp + n < U ∧ M (fp + n) = σ v) →
-    (∀ v ∈ hintUses ch, ∀ n e, locs[v]? = some (.shifted n e) →
+    (∀ v, ptrOf (.hint ch) = some v → ∀ n e, locs[v]? = some (.shifted n e) →
       fp + n < U ∧ σ v = M (fp + n) * ofK (addressOfIndex e) ∧
         ∃ b', M (fp + n) = ofK (g ^ b') ∧ b' + e < LeanVM.Prover.Exec.maxCells) →
     (∀ p off len, hintHeapRun ch = some (p, off, len) → ∃ b, σ p = ofK (g ^ b) ∧ b + off + len ≤ U) →
