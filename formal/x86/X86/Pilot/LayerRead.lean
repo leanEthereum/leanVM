@@ -188,6 +188,185 @@ theorem trapB_false [Labels] (E : Env) (hl : 1200 ≤ (lenS.eval E).toNat) (k : 
   simp only [BitVec.toNat_ofNat] at this
   omega
 
+
+def outOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
+/-- The slice record `(ptr, len)`, its pointer and length. -/
+def slOf (m : MachineData) : BitVec 64 := m.regs.get64 .rsi
+def inOf (m : MachineData) : BitVec 64 := word m.dmem (slOf m)
+def lenOf (m : MachineData) : Nat := (word m.dmem (slOf m + BitVec.ofNat 64 8)).toNat
+
+/-- The stack the function and its callees use: 1944 bytes below the return address. -/
+def F (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1944
+/-- The frame from the calls' return address up. -/
+def Fr (m : MachineData) : BitVec 64 := F m + BitVec.ofNat 64 40
+
+section
+variable [Host]
+
+/-- The precondition: at least 1200 bytes left; the result, the slice record, the input and the stack data memory,
+apart, not wrapping; the stack aligned and DF clear, as at a call. -/
+structure Pre (m : MachineData) : Prop where
+  len : 1200 ≤ lenOf m
+  oMap : Mapped m.dmem (outOf m) 1200
+  oNw : NoWrap (outOf m) 1200
+  lMap : Mapped m.dmem (slOf m) 16
+  lNw : NoWrap (slOf m) 16
+  iMap : Mapped m.dmem (inOf m) 1200
+  iNw : NoWrap (inOf m) 1200
+  sp : 1944 ≤ (rspOf m).toNat
+  fMap : Mapped m.dmem (F m) 1952
+  fNw : NoWrap (F m) 1952
+  al : (rspOf m).toNat % 16 = 8
+  df : m.df = false
+  ol : Apart (outOf m) 1200 (slOf m) 16
+  oi : Apart (outOf m) 1200 (inOf m) 1200
+  oF : Apart (outOf m) 1200 (F m) 1952
+  li : Apart (slOf m) 16 (inOf m) 1200
+  lF : Apart (slOf m) 16 (F m) 1952
+  iF : Apart (inOf m) 1200 (F m) 1952
+
+/-- The postcondition: the path, the chain values and the randomizer the input's chunks; the slice advanced by 1200
+bytes; every other byte as it was but the result, the slice record and the stack; the callee-saved registers kept. -/
+def Post (m m' : MachineData) : Prop :=
+  (∀ j < 32, word m'.dmem (outOf m + BitVec.ofNat 64 (8 * j)) = word m.dmem (inOf m + BitVec.ofNat 64 (944 + 8 * j))) ∧
+  (∀ j < 116, word m'.dmem (outOf m + BitVec.ofNat 64 (256 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (16 + 8 * j))) ∧
+  (∀ j < 2, word m'.dmem (outOf m + BitVec.ofNat 64 (1184 + 8 * j)) = word m.dmem (inOf m + BitVec.ofNat 64 (8 * j))) ∧
+  word m'.dmem (slOf m) = inOf m + BitVec.ofNat 64 1200 ∧
+  word m'.dmem (slOf m + BitVec.ofNat 64 8) = BitVec.ofNat 64 (lenOf m - 1200) ∧
+  SameOutside m.dmem m'.dmem (fun p => InRange (outOf m) 1200 p ∨ InRange (slOf m) 16 p ∨ InRange (F m) 1944 p) ∧
+  Saved m m'
+
+omit [Host] in
+theorem fr_nat {m : MachineData} (hpre : Pre m) :
+    (Fr m).toNat = (rspOf m).toNat - 1904 ∧ (F m).toNat = (rspOf m).toNat - 1944 ∧
+    Fr m + BitVec.ofNat 64 1904 = rspOf m := by
+  have f0 := hpre.fNw
+  have hsp := hpre.sp
+  unfold NoWrap at f0
+  have hF : (F m).toNat = (rspOf m).toNat - 1944 := by
+    unfold F
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]
+    simp
+  refine ⟨?_, hF, ?_⟩
+  · unfold Fr; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · unfold Fr; rw [← add_ofNat_add]; exact BitVec.sub_add_cancel _ _
+
+/-- At the first `memcpy`'s entry: the chain values copied to the frame. -/
+structure AtM1 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Labels.label "memcpy"
+  ret : retOf st.data = Host.addrOf (k + 30)
+  rsp : rspOf st.data = Fr m
+  rdi : st.data.regs.get64 .rdi = Fr m + BitVec.ofNat 64 936
+  rsi : st.data.regs.get64 .rsi = Fr m + BitVec.ofNat 64 8
+  rdx : st.data.regs.get64 .rdx = 928
+  rbx : st.data.regs.get64 .rbx = outOf m
+  r12 : st.data.regs.get64 .r12 = word m.dmem (slOf m + BitVec.ofNat 64 8)
+  r13 : st.data.regs.get64 .r13 = 928
+  r14 : st.data.regs.get64 .r14 = slOf m
+  r15 : st.data.regs.get64 .r15 = inOf m
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  loc : ∀ j < 116, word st.data.dmem (Fr m + BitVec.ofNat 64 (8 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (16 + 8 * j))
+  slots : ∀ p ∈ ([(.rbx, 1864), (.r12, 1872), (.r13, 1880), (.r14, 1888), (.r15, 1896)] : List (Reg64 × Nat)),
+    word st.data.dmem (Fr m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 1904) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (InRange (Fr m) 1904)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+theorem toM1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R : MachineState → Prop}
+    (cont : ∀ st1, AtM1 k m st1 → Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have o0 := hpre.oNw
+  have l0 := hpre.lNw
+  have i0 := hpre.iNw
+  have f0 := hpre.fNw
+  have ol := hpre.ol
+  have oi := hpre.oi
+  have oF := hpre.oF
+  have li := hpre.li
+  have lF := hpre.lF
+  have iF := hpre.iF
+  have hsp := hpre.sp
+  unfold NoWrap at o0 l0 i0 f0
+  unfold Apart at ol oi oF li lF iF
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  have hnFr : NoWrap (Fr m) 1912 := hpre.fNw.shift (o := 40) (by omega) (by omega)
+  let EA := Env.ofMachine m [(outOf m, 1200), (slOf m, 16), (inOf m, 1200), (Fr m, 1912)] (fun _ => 0)
+    (Host.addrOf (k + 30)).toBitVec
+  have hwf : EA.WF := Env.wf_of ⟨⟨hpre.oMap, hpre.oNw⟩, ⟨hpre.lMap, hpre.lNw⟩, ⟨hpre.iMap, hpre.iNw⟩, ⟨hmFr, hnFr⟩,
+    trivial⟩ (by simp only [EA, Env.ofMachine_regions]; unfold Apart; simp; omega)
+  have hl0 : (Sym.load 1 0 8).eval EA = inOf m := (load_eq (r := 1) rfl hpre.lMap (by decide)).trans
+    (by rw [BitVec.add_zero]; rfl)
+  have hm : Match EA SA m := by
+    have h0 : Match EA (init [1200, 16, 1200, 1912] [(.rdi, .ptr 0 0), (.rsi, .ptr 1 0), (.rsp, .ptr 3 1904)]) m :=
+      match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+        ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, hR.symm.trans (eval_ptr rfl 1904).symm, trivial⟩
+        trivial trivial trivial
+    refine h0.withAlias ?_
+    show (Sym.load 1 0 8).eval EA = EA.base 2 + BitVec.ofInt 64 0
+    rw [hl0, Env.base_eq (b := inOf m) (n := 1200) rfl]
+    exact (BitVec.add_zero _).symm
+  have hlen : 1200 ≤ (lenS.eval EA).toNat :=
+    (show lenS.eval EA = word m.dmem (slOf m + BitVec.ofNat 64 8) from load_eq (r := 1) rfl hpre.lMap (by decide)) ▸
+      hpre.len
+  have hok := okA_ok
+  unfold okA at hok
+  split at hok
+  next lv hlv =>
+    have hall := List.all_eq_true.mp hok
+    refine walk_cases hp hlv hwf (fun lf hlf => ?_) rfl hm fun lf hlf st1 ⟨hm1, hc, hpc1⟩ => ?_
+    · have h1 := hall lf hlf
+      simp only [isTrapA, isCallA, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h1
+      rcases h1 with ⟨h, -⟩ | h
+      · rw [h]; trivial
+      · rw [h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1]
+        rfl
+    · have h1 := hall lf hlf
+      rcases Bool.or_eq_true _ _ ▸ h1 with ht | hcall
+      · exfalso
+        simp only [isTrapA, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at ht
+        obtain ⟨-, c, hcm, hc2, hc1⟩ := ht
+        have hv := CondsOk.of_mem hc hcm
+        rw [hc2] at hv
+        simp only [Bool.or_eq_true, beq_iff_eq, List.any_eq_true, List.mem_range] at hc1
+        rcases hc1 with h | ⟨j, hj, h⟩
+        · rw [h, lenTrap_false EA hlen] at hv; exact absurd hv (by decide)
+        · rw [h, trapA_false EA hlen j hj] at hv; exact absurd hv (by decide)
+      · simp only [isCallA, Bool.and_eq_true, beq_iff_eq] at hcall
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hdi⟩, hsi⟩, hdx⟩, hsp1⟩, hbx⟩, h12⟩, h13⟩, h14⟩, h15⟩, hbp⟩, hloc⟩, s1⟩, s2⟩,
+          s3⟩, s4⟩, s5⟩, sR⟩, hww⟩, hr⟩ := hcall
+        rw [hstop] at hpc1
+        have hpc1' : st1.pc = Labels.label "memcpy" ∧ retOf st1.data = Host.addrOf (k + 30) := hpc1
+        apply cont
+        have hw3 : ∀ o, o + 8 ≤ 1912 → word st1.data.dmem (Fr m + BitVec.ofNat 64 o) = (loadSym lf.S.mem 3 o 8).eval EA :=
+          fun o ho => hm1.word hwf (r := 3) (by rw [hr]; rfl) rfl ho
+        have hf := hm1.sameOutside_range hwf hww (r := 3) (sz := 1912) (lo := 0) (hi := 1904) rfl (hnFr.mono (by omega))
+          (by decide)
+        simp only [BitVec.add_zero, Nat.sub_zero] at hf
+        refine ⟨hpc1'.1, hpc1'.2, (hm1.regs .rsp _ hsp1).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+          (hm1.regs .rdi _ hdi).trans (eval_ptr rfl 936), (hm1.regs .rsi _ hsi).trans (eval_ptr rfl 8),
+          hm1.regs .rdx _ hdx, (hm1.regs .rbx _ hbx).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
+          (hm1.regs .r12 _ h12).trans (load_eq (r := 1) rfl hpre.lMap (by decide)), hm1.regs .r13 _ h13,
+          (hm1.regs .r14 _ h14).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), (hm1.regs .r15 _ h15).trans hl0,
+          hm1.regs .rbp _ hbp, fun j hj => ?_, fun p hp => ?_, ?_, hf, hm1.kept hwf, hm1.df⟩
+        · rw [hw3 _ (by omega), beq_iff_eq.mp (List.all_eq_true.mp hloc j (List.mem_range.mpr hj))]
+          exact load_eq (r := 2) rfl hpre.iMap (by omega)
+        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+          rcases hp with rfl | rfl | rfl | rfl | rfl
+          · rw [hw3 _ (by decide), s1]; rfl
+          · rw [hw3 _ (by decide), s2]; rfl
+          · rw [hw3 _ (by decide), s3]; rfl
+          · rw [hw3 _ (by decide), s4]; rfl
+          · rw [hw3 _ (by decide), s5]; rfl
+        · rw [hw3 _ (by decide), sR, ← hR]
+          exact load_eq (r := 3) rfl hmFr (by decide)
+  next => exact absurd hok Bool.false_ne_true
+
+end
+
 end
 
 end X86.Pilot.LayerRead
