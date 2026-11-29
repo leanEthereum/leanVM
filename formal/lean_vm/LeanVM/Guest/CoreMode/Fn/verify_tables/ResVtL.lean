@@ -31,7 +31,6 @@ three words on (`l10_next`).
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -101,23 +100,14 @@ theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
 
 /-! ## `verify_tables`' calls -/
 
-theorem vt_idx : idxOf "verify_tables" = some (fn_idx% «verify_tables») := by decide +kernel
-
-theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
-    V.n (val% «verify_tables» "stream") ∈ (coreOf (fn_idx% «verify_tables»)).params ∧ cellJ (fn_idx% «verify_tables») (.n (val% «verify_tables» "stream")) = 22 ∧
-    22 < fsN (fn_idx% «verify_tables») := by
+theorem vt_facts : (fn% «verify_tables»).loop = false ∧ 20 < (fn% «verify_tables»).params.length ∧
+    (fn% «verify_tables»).params[20]? = some (.n (val% «verify_tables» "stream")) := by
   decide +kernel
 
 /-- **`verify_tables` calls its loops only at their sites.** -/
 theorem vt_l10_sites : Res.sitesB (fun f args rets ↦ f != name% «verify_tables_loop0» ||
     (args == l10ArgsV && rets == [])) (fn% «verify_tables»).body = true := by
   decide +kernel
-
-theorem vt_l10_site {c : Call} (ha : c.args = l10ArgsV) (hr : c.rets = []) :
-    ∃ s, siteOf (fn_idx% «verify_tables») c = some s := by
-  unfold siteOf
-  rw [ha, hr]
-  exact Option.isSome_iff_exists.mp (by decide +kernel)
 
 /-! ## Down the honest tree -/
 
@@ -160,33 +150,21 @@ theorem vtLQ_step (hr : r.Ok) :
   · -- `verify_tables`' call
     obtain rfl : fI = "verify_tables" := hnI.symm.trans hL
     obtain rfl : fnI = fn% «verify_tables» := Option.some.inj (hfI.symm.trans VerifySub.find_vt)
-    obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx vt_idx
-    have hcore : coreOf (fn_idx% «verify_tables») = fn% «verify_tables» := by
-      rw [hci']; exact Option.some.inj (hfi.symm.trans VerifySub.find_vt)
-    have hw' : walk σI (coreOf (fn_idx% «verify_tables»)).body = .ret es vs := by rw [hcore]; exact hw
-    obtain ⟨hloop, hp20, h20, h22⟩ := vt_facts
+    obtain ⟨hloop, hlen20, hp20⟩ := vt_facts
     -- the site
     have hs := Res.calls_sites vt_l10_sites hw c hc
     rw [hcf] at hs
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
-    obtain ⟨s, hsite⟩ := vt_l10_site hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt vt_idx hw' i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloop]; simp), hsite] at hH
+    have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2 (by rw [hloop]; simp)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
-    -- the stream at `verify_tables`' frame
-    have hfb := inst_fb hr hI (by rw [hIt]) vt_idx
-    have hF0 := inst_frame hr hI hIt vt_idx hw'
-    obtain ⟨hlt22, hm22⟩ := ref_read hr (by rw [h20]; omega)
-      (hF0.val (.n 20) (List.mem_append_left _ (List.mem_append_left _ hp20)) (by rw [h20]; omega)
-        (by rw [h20]; omega))
-    rw [h20] at hlt22 hm22
+    -- the stream at `verify_tables`' frame, its parameter `20`
+    obtain ⟨hlt22, hm22⟩ := param_mem hr hI hIt hfI (k := 20) hlen20
+    rw [(List.getElem?_eq_some_iff.mp hp20).2, show (2 + 20 : ℕ) = 22 from rfl] at hm22
+    rw [show (2 + 20 : ℕ) = 22 from rfl] at hlt22
     -- `verify_tables`' cursor and its rounds' setup
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hfI hb
     obtain ⟨e2638, hrec0⟩ := vt_zc_front hVt
     obtain ⟨p, n, e5, e2545, hn, hroom⟩ := vtQ_all hr I hI σI bufsI kidsI hIt
