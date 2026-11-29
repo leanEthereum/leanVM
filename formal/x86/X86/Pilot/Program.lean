@@ -101,6 +101,7 @@ public import X86.Pilot.FromElemU8
 public import X86.Pilot.FromElemU64
 public import X86.Pilot.VecClone
 public import X86.Pilot.TransposeBytes
+public import X86.Pilot.EmbedRun
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -829,6 +830,12 @@ the program, `memcpy`'s contract discharged. -/
 theorem transposeBytes [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.X86_transpose_bytes.offset) TransposeBytes.Pre TransposeBytes.Post :=
   TransposeBytes.spec (X86.Code.F.X86_transpose_bytes.placed h) (memcpy h)
+
+/-- `stable_keccak_gkr::kernels::embed_run`: its contract at its address in the program, `memcpy`'s contract
+discharged. -/
+theorem embedRun [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Kernels_embed_run.offset) EmbedRun.Pre EmbedRun.Post :=
+  EmbedRun.spec (X86.Code.F.Kernels_embed_run.placed h) (memcpy h)
 
 end
 
