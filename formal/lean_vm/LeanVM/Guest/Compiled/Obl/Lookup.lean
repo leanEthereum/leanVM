@@ -82,7 +82,7 @@ theorem storedBelow_spec {C : CallRel} {rd : Reader} {σ : Val} {kret : List E �
     {pre : List Stmt} {tb : V} {k b : Nat} (hnr : Stmt.noRetList pre = true)
     (h : Stmt.HoldsList C rd σ pre True kret) (hs : storedBelow pre tb k b = true) :
     ∃ e < b, LoadHolds rd (σ tb) k (ofK (addressOfIndex e)) := by
-  obtain ⟨s, hs, hk⟩ := List.any_eq_true.mp hs
+  obtain ⟨s, hm, hk⟩ := List.any_eq_true.mp hs
   split at hk
   · rename_i c t k'
     simp only [Bool.and_eq_true, beq_iff_eq] at hk
@@ -95,7 +95,7 @@ theorem storedBelow_spec {C : CallRel} {rd : Reader} {σ : Val} {kret : List E �
         simp only [decide_eq_true_eq] at hk
         obtain ⟨w, hw, rfl⟩ := defConst_spec ha
         obtain ⟨h2, h64⟩ := log2Exact_spec he
-        have hl := atom_of_mem hnr h hs
+        have hl := atom_of_mem hnr h hm
         have hc := atom_of_mem hnr h hw
         simp only [Atom.Holds] at hl hc
         refine ⟨e, hk, ?_⟩

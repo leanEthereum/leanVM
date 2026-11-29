@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Selectors.InterfaceP
 public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.Config
 
 /-!
 # `verify_tables`: the interface

@@ -166,8 +166,8 @@ theorem osSiteOk_spec {body : List Stmt} {i k m : ℕ} {Ss : List ℕ} (h : osSi
   split at h
   · rename_i y arms r0 x fsP argsP retsP r1 x' fsQ argsQ retsQ r2 hm hk hi
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, hl⟩, hla⟩, h64⟩, hp⟩, hq⟩, h8⟩, h5⟩, harm⟩ := h
-    exact ⟨y, arms, r0, fsP, argsP, retsP, r1, fsQ, argsQ, retsQ, r2, hm, hk, hi, hl, hla, h64, hp,
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, hl⟩, hla⟩, h64⟩, hp⟩, hq⟩, h8⟩, h5⟩, harm⟩ := h
+    exact ⟨_, arms, r0, fsP, argsP, retsP, r1, fsQ, argsQ, retsQ, r2, hm, hk, hi, hl, hla, h64, hp,
       hq, h8, h5, fun r hr => harm r hr⟩
   · exact absurd h (by simp)
 
@@ -203,7 +203,7 @@ theorem os_obl {j : ℕ} {sites : List (ℕ × ℕ × ℕ × List ℕ)} (hok : o
   simp only [Stmt.HoldsList, Stmt.Holds, and_true] at hdisp
   obtain ⟨r', hr', hxr', hCr⟩ := hdisp
   have hmat := holds_at (hmk.trans hki) hnr hdm hl
-  simp only [Stmt.HoldsList, Stmt.Holds, and_true] at hmat
+  simp only [Stmt.HoldsList, Stmt.Holds] at hmat
   obtain ⟨r'', hr'', hxr'', harmH⟩ := (holdsArms_iff x arms 0 True (fun _ => True)).mp hmat
   intro r hr hxr _ sp hsp
   obtain ⟨hsq, ha⟩ := harm r hr

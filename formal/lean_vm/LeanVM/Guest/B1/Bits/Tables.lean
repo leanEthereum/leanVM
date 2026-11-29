@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Program.Config
 import LeanVM.Guest.Data.ValNames.«exponent_tables»
 meta import LeanVM.Guest.KernelRfl
 import LeanVM.Guest.StmtsAppend
