@@ -40,9 +40,8 @@ def timed {α : Type} (f : Unit → α) : IO (α × Float) := do
 
 /-- The first cell where the execution differs from the Rust's in `dir`, or a size or step mismatch. -/
 def compare {prog : LeanIsaProgram} (t : Execution prog) (dir : String) : IO (Option String) := do
-  let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
-  let some mem := decodeScalars (← read "memory.bin") | return some "bad memory.bin"
-  let mem := mem.toArray
+  let some mem := LeanVM.Cli.scalarsOfBytes (← IO.FS.readBinFile (dir ++ "/memory.bin"))
+    | return some "bad memory.bin"
   let nums := ((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ").filterMap
     String.toNat?
   let [κ, steps, _] := nums | return some "bad trace.txt"

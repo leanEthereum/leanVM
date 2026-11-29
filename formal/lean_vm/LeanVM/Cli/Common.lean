@@ -82,6 +82,34 @@ def phasesBytes (openings : List (List Opening)) : List UInt8 :=
         opening.leaf.flatMap K.toBytes ++ LeanVM.Prover.u32Bytes opening.path.length ++
         opening.path.flatMap digestBytes
 
+/-! ## The Rust's files, read into arrays
+
+`decodeWords` and `decodeScalars` (`LeanVM.Protocol.Verifier`, the verifier's reading of its
+files) build the list of a file's bytes, and a list per word: for the guest's bytecode and an
+execution's memory, tens of millions of bytes. The executor's and the prover's drivers read the
+same words from the bytes in place. -/
+
+/-- The little-endian 64-bit word of bytes `offset` to `offset + 7`. -/
+def laneAt (bytes : ByteArray) (offset : ℕ) : UInt64 :=
+  let b (k : ℕ) : UInt64 := (bytes.get! (offset + k)).toUInt64
+  b 0 ||| b 1 <<< 8 ||| b 2 <<< 16 ||| b 3 <<< 24 ||| b 4 <<< 32 ||| b 5 <<< 40 ||| b 6 <<< 48 |||
+    b 7 <<< 56
+
+/-- `decodeWords`, into an array: a `K` word per eight little-endian bytes, `none` unless the bytes
+are whole words. -/
+def wordsOfBytes (bytes : ByteArray) : Option (Array K) :=
+  if bytes.size % 8 = 0 then
+    some ((Array.range (bytes.size / 8)).map fun i ↦ K.ofLane (laneAt bytes (8 * i)))
+  else none
+
+/-- `decodeScalars`, into an array: an `E` element per sixteen bytes, its limbs `c0, c1`, `none`
+unless the bytes are whole elements. -/
+def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
+  if bytes.size % 16 = 0 then
+    some ((Array.range (bytes.size / 16)).map fun i ↦
+      E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
+  else none
+
 /-! ## Test cases -/
 
 /-- A hexadecimal digit's value. -/

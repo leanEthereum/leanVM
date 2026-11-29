@@ -10,7 +10,9 @@ import LeanVM.Prover.Advice
 (`scripts/export-prover-traces-rust.sh` writes them), `bytecode.bin`, `public_input.bin` and
 `advice.txt` (`CompiledProgram::export_hints`, `crates/isa/src/export_hints.rs`), runs
 `LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin` and `trace.txt`: the memory's size, every cell
-and the step count. It prints each case's time and exits with `1` if a case differs or fails.
+and the step count. It prints each case's time and exits with `1` if a case differs or fails. A
+case whose `bytecode.bin` is the previous case's, byte for byte (the guest's cases), reuses its
+decoded program.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
@@ -34,17 +36,26 @@ def describe : Fault → String
   | .stepLimit => "step limit"
   | .badInstruction => "instruction does not decode"
 
-/-- One case: `true` when the executions agree. -/
-def runCase (dir : String) : IO Bool := do
+/-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
+def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
+  let some words := wordsOfBytes bytes | throw (IO.userError "bad bytecode")
+  IO.ofExcept (decodeProgram words)
+
+/-- One case: `true` when the executions agree. `last` holds the previous case's bytecode and
+program. -/
+def runCase (last : IO.Ref (Option (ByteArray × LeanIsaProgram))) (dir : String) : IO Bool := do
   let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
-  let some words := decodeWords (← read "bytecode.bin") | throw (IO.userError "bad bytecode")
+  let bytes ← IO.FS.readBinFile (dir ++ "/bytecode.bin")
+  let prog ← match ← last.get with
+    | some (previous, prog) => if previous.data == bytes.data then pure prog else programOf bytes
+    | none => programOf bytes
+  last.set (some (bytes, prog))
   let some digest := decodeDigest (← read "public_input.bin")
     | throw (IO.userError "bad public input")
-  let prog ← IO.ofExcept (decodeProgram words.toArray)
   let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
   let adv ← IO.ofExcept (parseAdvice (← IO.FS.readFile (dir ++ "/advice.txt")))
-  let some mem := decodeScalars (← read "memory.bin") | throw (IO.userError "bad memory")
-  let mem := mem.toArray
+  let some mem := scalarsOfBytes (← IO.FS.readBinFile (dir ++ "/memory.bin"))
+    | throw (IO.userError "bad memory")
   let nums := ((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ").filterMap
     String.toNat?
   let [κ, steps, _] := nums | throw (IO.userError "bad trace.txt")
@@ -71,9 +82,10 @@ def main (args : List String) : IO UInt32 := do
   if args.isEmpty then
     IO.eprintln "usage: leanvm-execute <case dir>..."
     return 2
+  let last ← IO.mkRef none
   let mut ok := true
   for dir in args do
-    ok := (← runCase dir) && ok
+    ok := (← runCase last dir) && ok
   return if ok then 0 else 1
 
 end LeanvmExecute

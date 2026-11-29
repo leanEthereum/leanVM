@@ -42,15 +42,16 @@ def main (args : List String) : IO UInt32 := do
   | dir :: rest =>
     let fuel := (rest.head?.bind String.toNat?).getD (2 ^ 64)
     let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
-    let some words := decodeWords (← read "bytecode.bin") | do IO.eprintln "bad bytecode"; return 2
+    let some words := LeanVM.Cli.wordsOfBytes (← IO.FS.readBinFile (dir ++ "/bytecode.bin"))
+      | do IO.eprintln "bad bytecode"; return 2
     let some digest := decodeDigest (← read "public_input.bin") | do
       IO.eprintln "bad public input"; return 2
-    let prog ← match LeanVM.Cli.decodeProgram words.toArray with
+    let prog ← match LeanVM.Cli.decodeProgram words with
       | .ok p => pure p
       | .error e => do IO.eprintln e; return 2
     let input : PublicInput := ⟨fun i ↦ K.ofLane digest[i]⟩
-    let some mem := decodeScalars (← read "memory.bin") | do IO.eprintln "bad memory"; return 2
-    let mem := mem.toArray
+    let some mem := LeanVM.Cli.scalarsOfBytes (← IO.FS.readBinFile (dir ++ "/memory.bin"))
+      | do IO.eprintln "bad memory"; return 2
     let nums := (((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ")).filterMap String.toNat?
     let [κ, steps, ρ] := nums | do IO.eprintln "bad trace.txt"; return 2
     unless mem.size = 2 ^ κ do IO.eprintln "the memory is not 2^κ cells"; return 2
