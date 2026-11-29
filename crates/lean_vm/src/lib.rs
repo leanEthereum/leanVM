@@ -23,10 +23,25 @@ pub mod lean_xmss {
     };
 }
 
+/// Stateless leanSPHINCS signatures.
+///
+/// Prepare a signing key once to reuse its top Merkle tree across messages.
+///
+/// ```
+/// use lean_vm::lean_sphincs::{LeanSphincsSigningKey, verify};
+///
+/// # let seed = [7; 32];
+/// let signer = LeanSphincsSigningKey::from_seed(&seed);
+/// let public_key = signer.public_key();
+/// for message in [[1; 32], [2; 32]] {
+///     let signature = signer.sign(&message);
+///     assert!(verify(&public_key, &message, &signature));
+/// }
+/// ```
 pub mod lean_sphincs {
     pub use lean_sphincs::{
-        LOG_LIFETIME, LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE, SECRET_KEY_LEN,
-        SIG_SIZE, SecretKey, key_gen, sign, verify,
+        LOG_LIFETIME, LeanSphincsPublicKey, LeanSphincsSignature, LeanSphincsSigningKey, MESSAGE_LEN, Message,
+        PUB_KEY_SIZE, SECRET_KEY_LEN, SIG_SIZE, SecretKey, key_gen, sign, verify,
     };
 }
 

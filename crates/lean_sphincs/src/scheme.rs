@@ -33,8 +33,9 @@ impl LeanSphincsPublicKey {
     }
 }
 
-/// A [`SecretKey`] with what `slh_keygen_internal` derives from it, re-derived by each call:
-/// `PK.seed = Trunc_n(H(tag | SK.seed | 0))` and `SK.prf = H(tag | SK.seed | 1)`, 32 bytes.
+/// A [`SecretKey`] with its derived public seed and the key for `PRF_msg`.
+/// `PK.seed = Trunc_n(H(tag | SK.seed | 0))` and `SK.prf = H(tag | SK.seed | 1)`.
+/// See the leanSPHINCS specification, `sec:parameters`.
 pub(crate) struct ExpandedKey {
     pub(crate) sk_seed: SecretKey,
     pub(crate) sk_prf: [u8; 32],
@@ -174,102 +175,122 @@ fn message_digest(pk: &LeanSphincsPublicKey, r: &Digest, m: &Message) -> (u64, [
     digest_fields(&h_msg(r, &pk.pk_seed, &pk.root, m))
 }
 
-/// The levels of a tree `height` levels over `leaves`, the leaves first,
-/// `node(level, j, children)` hashing node `j` on `level`.
-#[cfg(feature = "std")]
-pub(crate) fn merkle_levels(
-    leaves: Vec<Digest>,
-    height: usize,
-    node: impl Fn(usize, usize, &[Digest; 2]) -> Digest,
-) -> Vec<Vec<Digest>> {
-    let mut levels = vec![leaves];
-    for level in 1..=height {
-        let (pairs, _) = levels[level - 1].as_chunks::<2>();
-        let up = pairs.iter().enumerate().map(|(j, pair)| node(level, j, pair)).collect();
-        levels.push(up);
-    }
-    levels
-}
-
-/// Node `j` at height `z` of the tree holding `key`, from its two children.
-fn node(pk_seed: &PkSeed, key: &OtsKey, z: usize, j: usize, children: &[Digest; 2]) -> Digest {
-    let adrs = key
-        .tree_adrs()
+/// The address of node `j` at height `z` of the tree holding `key`.
+fn node_adrs(key: &OtsKey, z: usize, j: usize) -> Adrs {
+    key.tree_adrs()
         .with_type(TREE)
         .with_tree_height(z as u32)
-        .with_tree_index(j as u32);
-    th_digests(pk_seed, &adrs, children)
+        .with_tree_index(j as u32)
 }
 
 /// The levels of the tree holding `key`, its leaves first and its root last.
 #[cfg(feature = "std")]
 fn tree_levels(sk: &ExpandedKey, key: &OtsKey) -> Vec<Vec<Digest>> {
     let height = LAYER_HEIGHTS[key.layer];
-    let leaves = (0..1 << height)
-        .map(|leaf| wots_public_leaf(sk, &OtsKey { leaf, ..*key }))
-        .collect();
-    merkle_levels(leaves, height, |z, j, pair| node(&sk.pk_seed, key, z, j, pair))
+    let mut levels = Vec::with_capacity(height + 1);
+    levels.push(wots_public_leaves(sk, &OtsKey { leaf: 0, ..*key }, 1 << height));
+    for z in 1..=height {
+        let pairs = levels[z - 1].as_chunks::<2>().0;
+        let base = node_adrs(key, z, 0);
+        let inputs = pairs
+            .iter()
+            .enumerate()
+            .map(|(j, &pair)| (base.with_tree_index(j as u32), pair));
+        let mut level = vec![[0; N]; pairs.len()];
+        th_short_many(&sk.pk_seed, base, inputs, &mut level);
+        levels.push(level);
+    }
+    levels
 }
 
 /// Compute the public key, given the secret key.
 #[cfg(feature = "std")]
 pub fn key_gen(secret_key: &SecretKey) -> LeanSphincsPublicKey {
-    keygen(&ExpandedKey::new(secret_key)).0
+    LeanSphincsSigningKey::from_seed(secret_key).public_key()
 }
 
-/// `slh_keygen_internal`: the public key, `PK.seed` and the top tree's root, with
-/// the top tree's levels, which signing reuses.
+/// A leanSPHINCS signing key that retains its top Merkle tree for repeated signing.
+///
+/// The key's serialized form is the original 32-byte seed.
 #[cfg(feature = "std")]
-fn keygen(sk: &ExpandedKey) -> (LeanSphincsPublicKey, Vec<Vec<Digest>>) {
-    let top = tree_levels(sk, &OtsKey::of_index(LAYERS - 1, 0));
-    let pk = LeanSphincsPublicKey {
-        pk_seed: sk.pk_seed,
-        root: top[LAYER_HEIGHTS[LAYERS - 1]][0],
-    };
-    (pk, top)
+pub struct LeanSphincsSigningKey {
+    sk: ExpandedKey,
+    pk: LeanSphincsPublicKey,
+    top: Vec<Vec<Digest>>,
 }
 
-/// `Sign`. Deterministic and stateless. A key signs at most `2^LOG_LIFETIME` messages.
+#[cfg(feature = "std")]
+impl LeanSphincsSigningKey {
+    /// Derive the public key and prepare its top tree from a 32-byte seed.
+    pub fn from_seed(seed: &SecretKey) -> Self {
+        let sk = ExpandedKey::new(seed);
+        let top = tree_levels(&sk, &OtsKey::of_index(LAYERS - 1, 0));
+        let pk = LeanSphincsPublicKey {
+            pk_seed: sk.pk_seed,
+            root: top[LAYER_HEIGHTS[LAYERS - 1]][0],
+        };
+        Self { sk, pk, top }
+    }
+
+    /// Return the 32-byte seed that [`Self::from_seed`] uses to reconstruct this key.
+    pub fn to_bytes(&self) -> SecretKey {
+        self.sk.sk_seed
+    }
+
+    /// The public key corresponding to this signing key.
+    pub fn public_key(&self) -> LeanSphincsPublicKey {
+        self.pk
+    }
+
+    /// Sign deterministically using the prepared top tree.
+    ///
+    /// Use a key for at most `2^LOG_LIFETIME` distinct messages.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a layer exhausts its encoding counters. The probability per layer is below `2^-378193`.
+    pub fn sign(&self, message: &Message) -> LeanSphincsSignature {
+        let sk = &self.sk;
+        let r = prf_msg(&sk.sk_prf, &sk.pk_seed, message);
+        let (idx, leaves) = message_digest(&self.pk, &r, message);
+        let (mut signed, fors) = fors_open(sk, idx, &leaves);
+        let mut layers = [LayerSignature {
+            counter: 0,
+            wots: [[0; N]; V],
+        }; LAYERS];
+        let mut paths = [[0; N]; H];
+        for (layer, signature) in layers.iter_mut().enumerate() {
+            let key = OtsKey::of_index(layer, idx);
+            let (counter, wots) = wots_sign(sk, &key, &signed).expect("a codeword within C_max counters");
+            *signature = LayerSignature { counter, wots };
+            let lower;
+            let levels = if layer == LAYERS - 1 {
+                &self.top
+            } else {
+                lower = tree_levels(sk, &key);
+                &lower
+            };
+            for (z, node) in paths[path_range(layer)].iter_mut().enumerate() {
+                *node = levels[z][(key.leaf as usize >> z) ^ 1];
+            }
+            signed = levels[LAYER_HEIGHTS[layer]][0];
+        }
+        LeanSphincsSignature {
+            randomizer: r,
+            fors,
+            layers,
+            paths,
+        }
+    }
+}
+
+/// Sign once from a seed, building the top tree for this signature.
 ///
-/// # Panics
-///
-/// Where the specification's `Sign` fails: when all `C_max` encoding counters of a layer miss a
-/// codeword, which happens with probability below `2^-378193`: impossible in practice.
-///
-/// `slh_sign_internal`, deterministic (`opt_rand = PK.seed`): it builds the top tree for `PK.root`
-/// and the top path, then the FORS instance and the two trees below.
+/// The deterministic `slh_sign_internal` uses `opt_rand = PK.seed`.
+/// See [`LeanSphincsSigningKey::sign`] for the lifetime and failure bounds.
 #[cfg(feature = "std")]
 pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
-    let sk = &ExpandedKey::new(secret_key);
-    let (pk, mut top) = keygen(sk);
-    let r = prf_msg(&sk.sk_prf, &sk.pk_seed, message);
-    let (idx, leaves) = message_digest(&pk, &r, message);
-    let (mut signed, fors) = fors_open(sk, idx, &leaves);
-    let mut layers = [LayerSignature {
-        counter: 0,
-        wots: [[0; N]; V],
-    }; LAYERS];
-    let mut paths = [[0; N]; H];
-    for (layer, signature) in layers.iter_mut().enumerate() {
-        let key = OtsKey::of_index(layer, idx);
-        let (counter, wots) = wots_sign(sk, &key, &signed).expect("a codeword within C_max counters (see `sign`)");
-        *signature = LayerSignature { counter, wots };
-        let levels = if layer == LAYERS - 1 {
-            core::mem::take(&mut top)
-        } else {
-            tree_levels(sk, &key)
-        };
-        for (z, node) in paths[path_range(layer)].iter_mut().enumerate() {
-            *node = levels[z][(key.leaf as usize >> z) ^ 1];
-        }
-        signed = levels[LAYER_HEIGHTS[layer]][0];
-    }
-    LeanSphincsSignature {
-        randomizer: r,
-        fors,
-        layers,
-        paths,
-    }
+    LeanSphincsSigningKey::from_seed(secret_key).sign(message)
 }
 
 /// `Tree.fold`: the root a key's leaf and its path reach, showing `visit` the two
@@ -282,7 +303,7 @@ pub fn tree_fold(
     visit: impl FnMut(&[Digest; 2]),
 ) -> Digest {
     keccak256::path_fold(leaf, key.leaf as usize, path, visit, |z, j, pair| {
-        node(pk_seed, key, z, j, pair)
+        th_digests(pk_seed, &node_adrs(key, z, j), pair)
     })
 }
 

@@ -30,27 +30,21 @@ fn fors_adrs(idx: u64, t: u32) -> Adrs {
     OtsKey::of_index(0, idx).adrs(t)
 }
 
-/// Node `j` at height `z` of tree `c`: its tree index counts across the trees.
-fn fors_node_adrs(idx: u64, c: usize, z: usize, j: usize) -> Adrs {
+/// Node `j` at height `z`, numbered across all the trees.
+fn fors_node_adrs(idx: u64, z: usize, j: usize) -> Adrs {
     fors_adrs(idx, FORS_TREE)
         .with_tree_height(z as u32)
-        .with_tree_index(((c << (FORS_HEIGHT - z)) + j) as u32)
-}
-
-/// `fors_skGen`: the secret of leaf `s` of tree `c`.
-fn fors_secret(sk: &ExpandedKey, idx: u64, c: usize, s: usize) -> Digest {
-    let adrs = fors_adrs(idx, FORS_PRF).with_tree_index(((c << FORS_HEIGHT) + s) as u32);
-    prf(&sk.pk_seed, &sk.sk_seed, &adrs)
+        .with_tree_index(j as u32)
 }
 
 /// Leaf `s` of tree `c`: `F` of its secret.
 fn fors_leaf(pk_seed: &PkSeed, idx: u64, c: usize, s: usize, secret: &Digest) -> Digest {
-    th(pk_seed, &fors_node_adrs(idx, c, 0, s), secret)
+    th(pk_seed, &fors_node_adrs(idx, 0, (c << FORS_HEIGHT) + s), secret)
 }
 
 /// Node `j` at height `z` of tree `c`, from its two children.
 fn fors_node(pk_seed: &PkSeed, idx: u64, c: usize, z: usize, j: usize, children: &[Digest; 2]) -> Digest {
-    th_digests(pk_seed, &fors_node_adrs(idx, c, z, j), children)
+    th_digests(pk_seed, &fors_node_adrs(idx, z, (c << (FORS_HEIGHT - z)) + j), children)
 }
 
 /// `T_k` over the roots: the FORS public key.
@@ -58,32 +52,47 @@ fn fors_key(pk_seed: &PkSeed, idx: u64, roots: &[Digest; FORS_TREES]) -> Digest 
     th_digests(pk_seed, &fors_adrs(idx, FORS_ROOTS), roots)
 }
 
-/// `fors_sign` and the public key it opens, each tree being built once: the key
-/// of instance `idx`, and its opening at `leaves`.
+/// Build the FORS public key and its opening at `leaves` (leanSPHINCS specification, `sec:fts`).
+///
+/// Build all trees one level at a time to fill batches even near the roots.
 #[cfg(feature = "std")]
 pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]) -> (Digest, ForsOpening) {
+    const WIDTH: usize = 1 << FORS_HEIGHT;
     let pk_seed = &sk.pk_seed;
-    let trees: Vec<_> = (0..FORS_TREES)
-        .map(|c| {
-            let secrets: Vec<Digest> = (0..1 << FORS_HEIGHT).map(|s| fors_secret(sk, idx, c, s)).collect();
-            let leaf_hashes = secrets
-                .iter()
-                .enumerate()
-                .map(|(s, secret)| fors_leaf(pk_seed, idx, c, s, secret))
-                .collect();
-            let levels = merkle_levels(leaf_hashes, FORS_HEIGHT, |z, j, pair| {
-                fors_node(pk_seed, idx, c, z, j, pair)
-            });
-            let s = leaves[c];
-            let opening = ForsTreeOpening {
-                secret: secrets[s],
-                path: core::array::from_fn(|z| levels[z][(s >> z) ^ 1]),
-            };
-            (levels[FORS_HEIGHT][0], opening)
-        })
-        .collect();
-    let roots = core::array::from_fn(|c| trees[c].0);
-    (fors_key(pk_seed, idx, &roots), core::array::from_fn(|c| trees[c].1))
+    let mut secrets = vec![[0; N]; FORS_TREES * WIDTH];
+    let seed: [Digest; 2] = *sk.sk_seed.as_chunks::<N>().0.as_array().unwrap();
+    let base = fors_adrs(idx, FORS_PRF);
+    let inputs = (0..secrets.len()).map(|j| (base.with_tree_index(j as u32), seed));
+    th_short_many(pk_seed, base, inputs, &mut secrets);
+    let mut opening: ForsOpening = core::array::from_fn(|c| ForsTreeOpening {
+        secret: secrets[c * WIDTH + leaves[c]],
+        path: [[0; N]; FORS_HEIGHT],
+    });
+
+    let mut level = vec![[0; N]; secrets.len()];
+    let base = fors_node_adrs(idx, 0, 0);
+    let inputs = secrets
+        .iter()
+        .enumerate()
+        .map(|(j, &secret)| (base.with_tree_index(j as u32), [secret]));
+    th_short_many(pk_seed, base, inputs, &mut level);
+    drop(secrets);
+
+    let mut parents = vec![[0; N]; level.len() / 2];
+    for z in 0..FORS_HEIGHT {
+        // At height z, tree c occupies the run starting at c * width.
+        let width = WIDTH >> z;
+        for (c, tree) in opening.iter_mut().enumerate() {
+            tree.path[z] = level[c * width + ((leaves[c] >> z) ^ 1)];
+        }
+        let base = fors_node_adrs(idx, z + 1, 0);
+        let pairs = level.as_chunks::<2>().0.iter().enumerate();
+        let inputs = pairs.map(|(j, &pair)| (base.with_tree_index(j as u32), pair));
+        parents.truncate(level.len() / 2);
+        th_short_many(pk_seed, base, inputs, &mut parents);
+        core::mem::swap(&mut level, &mut parents);
+    }
+    (fors_key(pk_seed, idx, level.as_slice().try_into().unwrap()), opening)
 }
 
 /// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`, showing

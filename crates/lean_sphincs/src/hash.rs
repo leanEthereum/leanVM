@@ -97,6 +97,69 @@ pub fn prf(pk_seed: &PkSeed, sk_seed: &SecretKey, adrs: &Adrs) -> Digest {
     th(pk_seed, adrs, sk_seed)
 }
 
+#[cfg(feature = "std")]
+const HASH_BATCH: usize = 64;
+
+/// Hash single-block inputs of `Th` (leanSPHINCS specification, `sec:parameters`).
+///
+/// Every input shares the public seed and the first half of the address, which holds the layer and tree.
+/// The other address words and the payload vary per input.
+#[cfg(feature = "std")]
+pub(crate) fn th_short_many<const K: usize>(
+    pk_seed: &PkSeed,
+    adrs: Adrs,
+    inputs: impl Iterator<Item = (Adrs, [Digest; K])>,
+    out: &mut [Digest],
+) {
+    let mut image = [0; PREFIX_LEN + 2 * N];
+    image[..N].copy_from_slice(pk_seed);
+    image[N..2 * N].copy_from_slice(&adrs.as_bytes()[..N]);
+    let template = keccak256::final_state(&image[..PREFIX_LEN + K * N]);
+
+    let address_suffix = |addr: Adrs| {
+        debug_assert_eq!(addr.as_bytes()[..N], adrs.as_bytes()[..N]);
+        u128::from_le_bytes(*addr.as_bytes().last_chunk().unwrap())
+    };
+    match K {
+        1 => hash_from_template(
+            &template,
+            inputs.map(|(addr, data)| [address_suffix(addr), u128::from_le_bytes(data[0])]),
+            out,
+        ),
+        2 => hash_from_template(
+            &template,
+            inputs.map(|(addr, data)| {
+                [
+                    address_suffix(addr),
+                    u128::from_le_bytes(data[0]),
+                    u128::from_le_bytes(data[1]),
+                ]
+            }),
+            out,
+        ),
+        _ => unreachable!("short hashes have one or two payload words"),
+    }
+}
+
+#[cfg(feature = "std")]
+fn hash_from_template<const K: usize>(
+    template: &[u64; keccak256::STATE_LANES],
+    mut inputs: impl Iterator<Item = [u128; K]>,
+    out: &mut [Digest],
+) {
+    let mut words = [[0; K]; HASH_BATCH];
+    let mut digests = [0; HASH_BATCH];
+    for group in out.chunks_mut(HASH_BATCH) {
+        let n = group.len();
+        words[..n].fill_with(|| inputs.next().expect("one hash input per output"));
+        keccak256::__digest_halves_from(template, 2 * N / 8, &words[..n], &mut digests[..n]);
+        for (out, digest) in group.iter_mut().zip(&digests) {
+            *out = digest.to_le_bytes();
+        }
+    }
+    debug_assert!(inputs.next().is_none());
+}
+
 /// The scheme tag used to frame the signer's message in `PRF_msg`. It affects the
 /// signature's randomizer. Verification reads the randomizer without recomputing `PRF_msg`.
 pub const CONTEXT: &[u8] = SEED_TAG;

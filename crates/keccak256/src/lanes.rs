@@ -16,6 +16,8 @@ use core::ops::Range;
 /// `cpu_has!` has found that feature, as `dispatch!` does.
 pub(crate) trait Lane: Copy {
     const WIDTH: usize;
+    /// Smallest leftover group to pad to full width. `WIDTH` selects scalar remainders.
+    const MIN_PADDED: usize = Self::WIDTH;
 
     /// The lane of every state, from `src`, which holds exactly `WIDTH` words.
     fn load(src: &[u64]) -> Self;
@@ -333,38 +335,46 @@ macro_rules! cpu_has {
 /// calling function, so it is that function's last expression.
 macro_rules! dispatch {
     ($with:ident($($arg:ident: $ty:ty),* $(,)?) $(-> $ret:ty)?) => {
-        dispatch!(@arch $with, ($($arg: $ty),*), ($($arg),*), ($($ret)?))
+        dispatch!(@arch $with, [], ($($arg: $ty),*), ($($arg),*), ($($ret)?))
     };
-    (@arch $with:ident, $params:tt, $args:tt, $ret:tt) => {
+    ($with:ident<const $k:ident>($($arg:ident: $ty:ty),* $(,)?)) => {
+        dispatch!(@arch $with, [$k], ($($arg: $ty),*), ($($arg),*), ())
+    };
+    (@arch $with:ident, $consts:tt, $params:tt, $args:tt, $ret:tt) => {
         cfg_select! {
             all(target_arch = "x86_64", target_feature = "sse2") => {
-                dispatch!(@first $with, $params, $args, $ret; "avx512f" => x86::Avx512, "avx2" => x86::Avx2; u64)
+                dispatch!(@first $with, $consts, $params, $args, $ret; "avx512f" => x86::Avx512, "avx2" => x86::Avx2; u64)
             }
             all(target_arch = "aarch64", target_endian = "little", target_feature = "neon") => {
-                dispatch!(@first $with, $params, $args, $ret; "sha3" => arm::Neon<true>; arm::Neon<false>)
+                dispatch!(@first $with, $consts, $params, $args, $ret; "sha3" => arm::Neon<true>; arm::Neon<false>)
             }
-            _ => $with::<u64> $args,
+            _ => dispatch!(@call $with, u64, $consts, $args),
         }
     };
-    (@first $with:ident, $params:tt, $args:tt, $ret:tt; $($f:tt => $S:ty),*; $fallback:ty) => {{
+    (@first $with:ident, $consts:tt, $params:tt, $args:tt, $ret:tt; $($f:tt => $S:ty),*; $fallback:ty) => {{
         $(
             if cpu_has!($f) {
-                // `$ret` is the return type in parentheses, `()` for none.
-                #[allow(unused_parens, clippy::unused_unit)]
-                #[target_feature(enable = $f)]
-                fn with $params -> $ret {
-                    $with::<$S> $args
-                }
-                // SAFETY: the CPU runs the feature `with` is compiled with.
-                return unsafe { with $args };
+                return dispatch!(@feature $with, $S, $consts, $params, $args, $ret, $f);
             }
         )*
-        $with::<$fallback> $args
+        dispatch!(@call $with, $fallback, $consts, $args)
+    }};
+    (@feature $with:ident, $S:ty, [$($k:ident)?], $params:tt, $args:tt, $ret:tt, $f:tt) => {{
+        // `$ret` is the return type in parentheses, `()` for none.
+        #[allow(unused_parens, clippy::unused_unit)]
+        #[target_feature(enable = $f)]
+        fn with $(<const $k: usize>)? $params -> $ret {
+            $with::<$S $(, $k)?> $args
+        }
+        // SAFETY: the CPU runs the feature `with` is compiled with.
+        unsafe { with $(::<$k>)? $args }
+    }};
+    (@call $with:ident, $S:ty, [$($k:ident)?], $args:tt) => {{
+        $with::<$S $(, $k)?> $args
     }};
 }
 
-/// How many states the batched entry points permute at once on this CPU. They take any count, and permute the
-/// remainder one at a time.
+/// How many states the batched entry points permute at once on this CPU. They take any count.
 pub fn lanes() -> usize {
     dispatch!(lanes_with() -> usize)
 }
@@ -461,16 +471,40 @@ pub fn hash_many_from_state_uninit(data: &[u8], len: usize, state: &[u64; STATE_
     dispatch!(hash_many_with(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]))
 }
 
-/// [`hash_many_from_state`] on backend `S`, [`Lane::WIDTH`] inputs at a time and the remainder one at a time.
+/// [`hash_many_from_state`] on backend `S`, [`Lane::WIDTH`] inputs at a time.
 #[inline(always)]
 fn hash_many_with<S: Lane>(data: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
     let n = out.len() / OUT_LEN;
-    for (g, digests) in out.chunks_exact_mut(S::WIDTH * OUT_LEN).enumerate() {
+    let mut groups = out.chunks_exact_mut(S::WIDTH * OUT_LEN);
+    for (g, digests) in groups.by_ref().enumerate() {
         hash_group::<S>(&data[g * S::WIDTH * len..][..S::WIDTH * len], len, state, digests);
     }
-    for i in n / S::WIDTH * S::WIDTH..n {
-        out[i * OUT_LEN..][..OUT_LEN].write_copy_of_slice(&hash_from_state(&data[i * len..][..len], state));
+    let rest = groups.into_remainder();
+    let data = &data[n / S::WIDTH * S::WIDTH * len..];
+    if rest.len() / OUT_LEN >= S::MIN_PADDED && len <= MAX_PADDED_LEN {
+        hash_padded_group::<S>(data, len, state, rest);
+    } else {
+        for (i, digest) in rest.as_chunks_mut::<OUT_LEN>().0.iter_mut().enumerate() {
+            digest.write_copy_of_slice(&hash_from_state(&data[i * len..][..len], state));
+        }
     }
+}
+
+// Use bounded stack space to pad inputs in the no_std build.
+const MAX_PADDED_LEN: usize = 8 * RATE;
+
+#[inline(always)]
+fn hash_padded_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], out: &mut [MaybeUninit<u8>]) {
+    let mut padded = [0; MAX_WIDTH * MAX_PADDED_LEN];
+    let mut digests = [MaybeUninit::uninit(); MAX_WIDTH * OUT_LEN];
+    padded[..inputs.len()].copy_from_slice(inputs);
+    hash_group::<S>(
+        &padded[..S::WIDTH * len],
+        len,
+        state,
+        &mut digests[..S::WIDTH * OUT_LEN],
+    );
+    out.copy_from_slice(&digests[..out.len()]);
 }
 
 /// The digests of [`Lane::WIDTH`] inputs of `len` bytes, input `l` at `inputs[l * len..]`.
@@ -503,33 +537,73 @@ fn hash_group<S: Lane>(inputs: &[u8], len: usize, state: &[u64; STATE_LANES], ou
 /// and `at + 1`, into `out[i]`. `template` is that input's [`final_state`](crate::final_state) with those 16 bytes
 /// zero, so a value costs one permutation.
 pub fn digest_halves_from(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]) {
-    // The final block ends in padding, so the value stops before its last lane.
-    assert!(at + 2 < RATE_LANES && values.len() == out.len());
-    dispatch!(digest_halves_with(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]))
+    __digest_halves_from(template, at, values.as_chunks::<1>().0, out);
 }
 
-/// [`digest_halves_from`] on backend `S`, [`Lane::WIDTH`] values at a time and the remainder one at a time.
+/// Like [`digest_halves_from`], with `K` consecutive 16-byte words per input.
+/// XOR each word into two lanes, low half first, starting at lane `at`.
+#[doc(hidden)]
+pub fn __digest_halves_from<const K: usize>(
+    template: &[u64; STATE_LANES],
+    at: usize,
+    values: &[[u128; K]],
+    out: &mut [u128],
+) {
+    // The final block ends in padding, so the values stop before its last lane.
+    assert!(K < RATE_LANES.div_ceil(2) && at < RATE_LANES - 2 * K && values.len() == out.len());
+    dispatch!(digest_halves_with<const K>(template: &[u64; STATE_LANES], at: usize, values: &[[u128; K]], out: &mut [u128]))
+}
+
+/// [`__digest_halves_from`] on backend `S`, [`Lane::WIDTH`] values at a time.
 #[inline(always)]
-fn digest_halves_with<S: Lane>(template: &[u64; STATE_LANES], at: usize, values: &[u128], out: &mut [u128]) {
+fn digest_halves_with<S: Lane, const K: usize>(
+    template: &[u64; STATE_LANES],
+    at: usize,
+    values: &[[u128; K]],
+    out: &mut [u128],
+) {
+    let base = splat_all::<S>(template);
     let groups = values.chunks_exact(S::WIDTH);
     let rest = groups.remainder();
-    for (values, out) in groups.zip(out.chunks_exact_mut(S::WIDTH)) {
-        let mut st = splat_all::<S>(template);
-        for (j, shift) in [(0, 0), (1, 64)] {
-            st[at + j] = st[at + j].xor(gather(|l| (values[l] >> shift) as u64));
-        }
-        permute_first_row(&mut st);
-        let (lo, hi) = (scatter(st[0]), scatter(st[1]));
-        for (l, out) in out.iter_mut().enumerate() {
-            *out = u128::from(lo[l]) | u128::from(hi[l]) << 64;
-        }
+    let mut outputs = out.chunks_exact_mut(S::WIDTH);
+    for (values, out) in groups.zip(outputs.by_ref()) {
+        digest_halves_group(base, at, values, out);
     }
-    for (&value, out) in rest.iter().zip(&mut out[values.len() - rest.len()..]) {
+    let outputs = outputs.into_remainder();
+    if rest.len() >= S::MIN_PADDED {
+        let mut padded = [[0; K]; MAX_WIDTH];
+        padded[..rest.len()].copy_from_slice(rest);
+        digest_halves_group(base, at, &padded, outputs);
+        return;
+    }
+    for (&value, out) in rest.iter().zip(outputs) {
         let mut state = *template;
-        state[at] ^= value as u64;
-        state[at + 1] ^= (value >> 64) as u64;
+        for (lanes, word) in state[at..][..2 * K].as_chunks_mut::<2>().0.iter_mut().zip(value) {
+            lanes[0] ^= word as u64;
+            lanes[1] ^= (word >> 64) as u64;
+        }
         keccak_f(&mut state);
         *out = u128::from(state[0]) | u128::from(state[1]) << 64;
+    }
+}
+
+#[inline(always)]
+fn digest_halves_group<S: Lane, const K: usize>(
+    mut st: [S; STATE_LANES],
+    at: usize,
+    values: &[[u128; K]],
+    out: &mut [u128],
+) {
+    for k in 0..K {
+        for (j, shift) in [(0, 0), (1, 64)] {
+            let lane = &mut st[at + 2 * k + j];
+            *lane = lane.xor(gather(|l| (values[l][k] >> shift) as u64));
+        }
+    }
+    permute_first_row(&mut st);
+    let (lo, hi) = (scatter(st[0]), scatter(st[1]));
+    for (l, out) in out.iter_mut().enumerate() {
+        *out = u128::from(lo[l]) | u128::from(hi[l]) << 64;
     }
 }
 
@@ -547,6 +621,7 @@ mod x86 {
 
     impl Lane for Avx2 {
         const WIDTH: usize = 4;
+        const MIN_PADDED: usize = 3;
 
         #[inline(always)]
         fn load(src: &[u64]) -> Self {
@@ -849,24 +924,26 @@ mod tests {
             }
         }
 
-        for len in [0usize, 8, 64, 135, 136, 137, 408] {
-            let n = 2 * w as usize + 1;
-            let data: Vec<u8> = (0..n * len).map(|i| (i * 31 + len) as u8).collect();
-            let mut got = vec![MaybeUninit::uninit(); n * OUT_LEN];
-            let mut want = vec![MaybeUninit::uninit(); n * OUT_LEN];
-            hash_many_with::<S>(&data, len, &template, &mut got);
-            hash_many_with::<u64>(&data, len, &template, &mut want);
-            // SAFETY: the hash writes every byte of its output.
-            let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
-            assert_eq!(got, want, "{name} hash_many {len}");
+        for len in [0, 8, 64, 135, 136, 137, 408, MAX_PADDED_LEN, MAX_PADDED_LEN + 1] {
+            for tail in 0..S::WIDTH {
+                let n = 2 * w as usize + tail;
+                let data: Vec<u8> = (0..n * len).map(|i| (i * 31 + len) as u8).collect();
+                let mut got = vec![MaybeUninit::uninit(); n * OUT_LEN];
+                let mut want = vec![MaybeUninit::uninit(); n * OUT_LEN];
+                hash_many_with::<S>(&data, len, &template, &mut got);
+                hash_many_with::<u64>(&data, len, &template, &mut want);
+                // SAFETY: the hash writes every byte of its output.
+                let (got, want) = unsafe { (got.assume_init_ref(), want.assume_init_ref()) };
+                assert_eq!(got, want, "{name} hash_many {len}, tail {tail}");
+            }
         }
 
-        let values: Vec<u128> = (1..4 * w as u128 + 4)
-            .map(|i| i * 0x9E37_79B9_7F4A_7C15_F39C_C060)
+        let values: Vec<[u128; 3]> = (1..4 * w as u128 + 4)
+            .map(|i| [i, i * 0x9E37_79B9_7F4A_7C15_F39C_C060, !i])
             .collect();
         let (mut got, mut want) = (vec![0; values.len()], vec![0; values.len()]);
-        digest_halves_with::<S>(&template, 3, &values, &mut got);
-        digest_halves_with::<u64>(&template, 3, &values, &mut want);
+        digest_halves_with::<S, 3>(&template, 3, &values, &mut got);
+        digest_halves_with::<u64, 3>(&template, 3, &values, &mut want);
         assert_eq!(got, want, "{name} digest_halves_from");
     }
 
