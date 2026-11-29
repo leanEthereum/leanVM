@@ -7,13 +7,14 @@ public meta import X86.Code.F.New_call_9
 public meta import X86.Sym
 
 /-!
-# Pilot: a group step of `tables::keccak_outputs`'s task
+# Pilot: the group loop of `tables::keccak_outputs`'s task
 
 The pool task of `keccak_outputs` (`crates/stable_prover/lean_vm_core/src/tables.rs`, `keccak_f_many` on each chunk of
 64 states, `crates/keccak256/src/lanes.rs`) permutes four states at a time: it zeroes a 25-lane buffer (`memset`),
 gathers lane `j` of the four states into it, runs `lanes::permute::<Avx2>` and scatters the lanes back. A group step
 is three walks around the two calls, each callee's contract applied at its call (`group_step`): the four states, 200
-bytes apart from R12, become Keccak-f[1600] of themselves.
+bytes apart from R12, become Keccak-f[1600] of themselves. The group loop (`groups`) does it for every group of a
+chunk.
 -/
 
 namespace X86.Pilot.KeccakOutputs
@@ -217,7 +218,8 @@ theorem group_step {k : Nat} (hp : Placed code k)
     (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
     {F gp : BitVec 64} (st : MachineState) (hpc : st.pc = Host.addrOf (k + 53))
     (hM : Mem F gp st.data.dmem) (hR : Regs F gp st.data) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = Host.addrOf (k + 53) ∨ st'.pc = Host.addrOf (k + 114)) ∧
+    Eventually (step1 Host.exe) (fun st' => ((st'.pc = Host.addrOf (k + 53) ∧ st'.data.regs.get64 .r15 ≠ 0) ∨
+      (st'.pc = Host.addrOf (k + 114) ∧ st'.data.regs.get64 .r15 = 0)) ∧
       (∀ s < 4, ∀ j < 25, word st'.data.dmem (gp + BitVec.ofNat 64 (200 * s + 8 * j)) =
         (lane (keccakF1600 (lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)))) j).toBitVec) ∧
       Regs F (gp + BitVec.ofNat 64 800) st'.data ∧
@@ -349,8 +351,10 @@ theorem group_step {k : Nat} (hp : Placed code k)
   have hCl := gC_loads
   simp only [List.all_eq_true, List.mem_range, beq_iff_eq] at hCl
   have fin : ∀ st5 : MachineState, Match (EG F gp st4.data 0) gC.S0 st5.data →
-      (st5.pc = Host.addrOf (k + 53) ∨ st5.pc = Host.addrOf (k + 114)) →
-      (st5.pc = Host.addrOf (k + 53) ∨ st5.pc = Host.addrOf (k + 114)) ∧
+      ((st5.pc = Host.addrOf (k + 53) ∧ BitVec.ofNat 64 18446744073709551612 + st4.data.regs.get64 .r15 ≠ 0) ∨
+        (st5.pc = Host.addrOf (k + 114) ∧ BitVec.ofNat 64 18446744073709551612 + st4.data.regs.get64 .r15 = 0)) →
+      ((st5.pc = Host.addrOf (k + 53) ∧ st5.data.regs.get64 .r15 ≠ 0) ∨
+        (st5.pc = Host.addrOf (k + 114) ∧ st5.data.regs.get64 .r15 = 0)) ∧
       (∀ s < 4, ∀ j < 25, word st5.data.dmem (gp + BitVec.ofNat 64 (200 * s + 8 * j)) =
         (lane (keccakF1600 (lanesAt st.data.dmem (gp + BitVec.ofNat 64 (200 * s)))) j).toBitVec) ∧
       Regs F (gp + BitVec.ofNat 64 800) st5.data ∧
@@ -360,7 +364,10 @@ theorem group_step {k : Nat} (hp : Placed code k)
       Kept st.data.dmem st5.data.dmem := by
     intro st5 hm5 hpc5
     have hf5 := frame_of_walk hM4 hm5 gC_wb
-    refine ⟨hpc5, fun s hs j hj => ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, hk4.trans (hm5.kept hwfC)⟩
+    have h15 : st5.data.regs.get64 .r15 = BitVec.ofNat 64 18446744073709551612 + st4.data.regs.get64 .r15 := by
+      rw [hm5.regs .r15 _ hC7]
+      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, EG, Env.ofMachine]
+    refine ⟨by rw [h15]; exact hpc5, fun s hs j hj => ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, hk4.trans (hm5.kept hwfC)⟩
     · rw [hm5.word hwfC (r := 0) rfl rfl (by omega), hCl j hj s hs,
         show (Sym.load 1 (1248 + (32 * j + 8 * s)) 8).eval (EG F gp st4.data 0) =
           (EG F gp st4.data 0).load 1 (1248 + (32 * j + 8 * s)) 8 from rfl,
@@ -371,15 +378,180 @@ theorem group_step {k : Nat} (hp : Placed code k)
     · exact (hm5.regs .rbx _ hC4).trans (ptr_EG1 1184)
     · exact (hm5.regs .r13 _ hC5).trans (ptr_EG1 1160)
     · exact hm5.df.trans hR4.df
-    · rw [hm5.regs .r15 _ hC7, ← h15_4]
-      simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, EG, Env.ofMachine]
+    · rw [h15, h15_4]
     · exact (hm5.regs .rbp _ hC6).trans hbp4
     · have h4 : SameOutside st.data.dmem st4.data.dmem (InRange F 2080) :=
         ((hfA.trans hf3).trans hf34).mono fun q h => h.elim (fun h => h.elim id id) id
       exact (h4.trans hf5).mono fun q h => h.elim .inr id
   refine walk_then hp gC hwfC (by walk_ret) hpc4 (match_SG hM4 hR4 0)
-    ⟨fun st5 ⟨hm5, _, hpc5⟩ => .done _ (fin st5 hm5 (.inl hpc5)),
-      fun st5 ⟨hm5, _, hpc5⟩ => .done _ (fin st5 hm5 (.inr hpc5)), trivial⟩
+    ⟨fun st5 ⟨hm5, hc5, hpc5⟩ => .done _ (fin st5 hm5 (.inl ⟨hpc5, by walk_conds at hc5; exact hc5⟩)),
+      fun st5 ⟨hm5, hc5, hpc5⟩ => .done _ (fin st5 hm5 (.inr ⟨hpc5, by walk_conds at hc5; exact hc5⟩)), trivial⟩
+
+/-- What the group loop needs of the frame `F`, the `n` groups from `gp` and the tables: `Mem`, for all groups. -/
+structure MemN (F gp : BitVec 64) (n : Nat) (d : DataMem) : Prop where
+  gMap : Mapped d gp (800 * n)
+  gNw : NoWrap gp (800 * n)
+  fMap : Mapped d F 2080
+  fNw : NoWrap F 2080
+  fAl : F.toNat % 2 ^ 5 = 0
+  gF : Apart gp (800 * n) F 2080
+  rcAt : BytesAt d (tbl rcL) rcBytes
+  rcNw : NoWrap (tbl rcL) 192
+  m0At : BytesAt d (tbl m0L) (maskBytes 1)
+  m0Nw : NoWrap (tbl m0L) 32
+  m0Al : (tbl m0L).toNat % 2 ^ 5 = 0
+  m1At : BytesAt d (tbl m1L) (maskBytes 7)
+  m1Nw : NoWrap (tbl m1L) 32
+  m1Al : (tbl m1L).toNat % 2 ^ 5 = 0
+  gRc : Apart gp (800 * n) (tbl rcL) 192
+  gM0 : Apart gp (800 * n) (tbl m0L) 32
+  gM1 : Apart gp (800 * n) (tbl m1L) 32
+  fRc : Apart F 2080 (tbl rcL) 192
+  fM0 : Apart F 2080 (tbl m0L) 32
+  fM1 : Apart F 2080 (tbl m1L) 32
+  rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
+  rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
+  m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+
+/-- Group `g`'s `Mem`. -/
+theorem MemN.group {F gp : BitVec 64} {n : Nat} {d : DataMem} (h : MemN F gp n d) {g : Nat} (hg : g < n) :
+    Mem F (gp + BitVec.ofNat 64 (800 * g)) d := by
+  have g0 := h.gNw
+  have a0 := h.gF
+  have a1 := h.gRc
+  have a2 := h.gM0
+  have a3 := h.gM1
+  have r0 := h.rcNw
+  have h0 := h.m0Nw
+  have h1 := h.m1Nw
+  have f0 := h.fNw
+  unfold NoWrap at g0 r0 h0 h1 f0
+  unfold Apart at a0 a1 a2 a3
+  exact { h with
+    gMap := h.gMap.shift (by omega)
+    gNw := h.gNw.shift (by omega) (by omega)
+    gF := by range_omega
+    gRc := by range_omega
+    gM0 := by range_omega
+    gM1 := by range_omega }
+
+theorem MemN.of_sameOutside {F gp : BitVec 64} {n : Nat} {d d' : DataMem} (hM : MemN F gp n d)
+    (hs : SameOutside d d' fun p => InRange gp (800 * n) p ∨ InRange F 2080 p) (hk : Kept d d') : MemN F gp n d' := by
+  have g0 := hM.gNw
+  have f0 := hM.fNw
+  have r0 := hM.rcNw
+  have h0 := hM.m0Nw
+  have h1 := hM.m1Nw
+  have a1 := hM.gRc
+  have a2 := hM.gM0
+  have a3 := hM.gM1
+  have a4 := hM.fRc
+  have a5 := hM.fM0
+  have a6 := hM.fM1
+  unfold NoWrap at g0 f0 r0 h0 h1
+  unfold Apart at a1 a2 a3 a4 a5 a6
+  refine { hM with gMap := hM.gMap.of_kept hk, fMap := hM.fMap.of_kept hk, rcAt := ?_, m0At := ?_, m1At := ?_ }
+  · exact hM.rcAt.of_sameOutside hs fun i hi => by rw [rcBytes_length] at hi; range_omega
+  · exact hM.m0At.of_sameOutside hs fun i hi => by rw [show (maskBytes 1).length = 32 by decide] at hi; range_omega
+  · exact hM.m1At.of_sameOutside hs fun i hi => by rw [show (maskBytes 7).length = 32 by decide] at hi; range_omega
+
+/-- The group loop's head, `g` of the `n` groups from `gp` done, against the machine `m` at its first head: the
+states before `4 g` are Keccak-f[1600] of `m`'s, the others `m`'s. -/
+structure GHead (k : Nat) (m : MachineData) (F gp : BitVec 64) (n g : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 53)
+  lt : g < n
+  regs : Regs F (gp + BitVec.ofNat 64 (800 * g)) st.data
+  r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (4 * (n - g))
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  done : ∀ t < 4 * g, ∀ j < 25, word st.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec
+  rest : ∀ t, 4 * g ≤ t → t < 4 * n → ∀ j < 25, word st.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    word m.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j))
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p
+  kept : Kept m.dmem st.data.dmem
+
+/-- The groups done. -/
+structure GDone (k : Nat) (m : MachineData) (F gp : BitVec 64) (n : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 114)
+  regs : Regs F (gp + BitVec.ofNat 64 (800 * n)) st.data
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  done : ∀ t < 4 * n, ∀ j < 25, word st.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p
+  kept : Kept m.dmem st.data.dmem
+
+/-- **One turn of the group loop.** -/
+theorem group_turn {k : Nat} (hp : Placed code k)
+    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
+    (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
+    {m : MachineData} {F gp : BitVec 64} {n : Nat} (hn : 4 * n < 2 ^ 64) (hM : MemN F gp n m.dmem) {g : Nat}
+    (st : MachineState) (hH : GHead k m F gp n g st) :
+    Eventually (step1 Host.exe) (fun st' => (g + 1 < n ∧ GHead k m F gp n (g + 1) st') ∨
+      (g + 1 = n ∧ GDone k m F gp n st')) st := by
+  have hlt := hH.lt
+  have g0 := hM.gNw
+  have f0 := hM.fNw
+  have aF := hM.gF
+  unfold NoWrap at g0 f0
+  unfold Apart at aF
+  have hMs : MemN F gp n st.data.dmem := hM.of_sameOutside hH.frame hH.kept
+  refine Eventually.mono (group_step hp hms hpm st hH.pc (hMs.group hlt) hH.regs)
+    fun st' ⟨hbr, hw, hR', h15, hbp, hf, hk⟩ => ?_
+  have hr15 : st'.data.regs.get64 .r15 = BitVec.ofNat 64 (4 * (n - (g + 1))) := by
+    rw [h15, hH.r15]
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+    omega
+  have hlanes : ∀ s < 4, lanesAt st.data.dmem (gp + BitVec.ofNat 64 (800 * g) + BitVec.ofNat 64 (200 * s)) =
+      lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * (4 * g + s))) := by
+    intro s hs
+    unfold lanesAt
+    congr 1
+    funext j
+    congr 1
+    rw [add_ofNat, add_ofNat, add_ofNat, show 800 * g + (200 * s + 8 * j.val) = 200 * (4 * g + s) + 8 * j.val by omega]
+    exact hH.rest _ (by omega) (by omega) j.val j.isLt
+  have hdone : ∀ t < 4 * (g + 1), ∀ j < 25, word st'.data.dmem (gp + BitVec.ofNat 64 (200 * t + 8 * j)) =
+      (lane (keccakF1600 (lanesAt m.dmem (gp + BitVec.ofNat 64 (200 * t)))) j).toBitVec := by
+    intro t ht j hj
+    by_cases hold : t < 4 * g
+    · rw [hf.word fun i hi => by range_omega]
+      exact hH.done t hold j hj
+    · have hw' := hw (t - 4 * g) (by omega) j hj
+      rw [add_ofNat, show 800 * g + (200 * (t - 4 * g) + 8 * j) = 200 * t + 8 * j by omega, hlanes _ (by omega),
+        show 4 * g + (t - 4 * g) = t by omega] at hw'
+      exact hw'
+  have hframe : SameOutside m.dmem st'.data.dmem fun p => InRange gp (800 * n) p ∨ InRange F 2080 p :=
+    (hH.frame.trans hf).mono fun q h => h.elim id fun h => h.elim
+      (fun h => .inl (h.widen (by omega) hM.gNw (by omega))) .inr
+  rcases hbr with ⟨hpc', hne⟩ | ⟨hpc', heq⟩
+  · have hg1 : g + 1 < n := by
+      rcases Nat.lt_or_ge (g + 1) n with h | h
+      · exact h
+      · exact absurd (by rw [hr15, show n - (g + 1) = 0 by omega]; rfl) hne
+    refine .inl ⟨hg1, ⟨hpc', hg1, by rw [show 800 * (g + 1) = 800 * g + 800 by omega, ← add_ofNat]; exact hR',
+      hr15, hbp.trans hH.rbp, hdone, fun t ht1 ht2 j hj => ?_, hframe, hH.kept.trans hk⟩⟩
+    rw [hf.word fun i hi => by range_omega]
+    exact hH.rest t (by omega) ht2 j hj
+  · have hg1 : g + 1 = n := by
+      rw [hr15] at heq
+      have := congrArg BitVec.toNat heq
+      have h4 : 4 * (n - (g + 1)) < 2 ^ 64 := by omega
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h4, show (0 : BitVec 64).toNat = 0 from rfl] at this
+      omega
+    refine .inr ⟨hg1, hpc', by rw [← hg1, show 800 * (g + 1) = 800 * g + 800 by omega, ← add_ofNat]; exact hR',
+      hbp.trans hH.rbp, hg1 ▸ hdone, hframe, hH.kept.trans hk⟩
+
+/-- **The group loop**: from its head with no group done, the `n` groups' states are Keccak-f[1600] of themselves. -/
+theorem groups {k : Nat} (hp : Placed code k)
+    (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
+    (hpm : Spec (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Post)
+    {m : MachineData} {F gp : BitVec 64} {n : Nat} (hn : 4 * n < 2 ^ 64) (hM : MemN F gp n m.dmem)
+    (st : MachineState) (h0 : GHead k m F gp n 0 st) : Eventually (step1 Host.exe) (GDone k m F gp n) st :=
+  Sym.loop (Q := GDone k m F gp n) (fun j st => ∃ g, j = n - g ∧ GHead k m F gp n g st)
+    (fun _ st ⟨g, hj, hH⟩ => Eventually.mono (group_turn hp hms hpm hn hM st hH) fun st' h =>
+      h.elim (fun ⟨hg, hH'⟩ => .inr ⟨n - (g + 1), by omega, g + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
+    ⟨0, rfl, h0⟩
 
 end
 
