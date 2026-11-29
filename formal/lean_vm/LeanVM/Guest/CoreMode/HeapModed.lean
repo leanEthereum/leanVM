@@ -127,6 +127,41 @@ def sigL (cs : List (String × HSig)) (g : String) : HSig := (cs.find? (·.1 == 
 /-- `g` is the callee of a call, a conditional call or a dispatch of the body, nested ones included. -/
 def CalledIn (g : String) (body : List Stmt) : Prop := ∃ t ∈ stmtsOf body, ∃ a r, Bridge.CallS g a r t
 
+/-- Every callee of a call, a conditional call or a dispatch of the body (nested ones included) has
+an entry in `cs`. -/
+def calledInB (cs : List (String × HSig)) (body : List Stmt) : Bool :=
+  (stmtsOf body).all fun s ↦ match s with
+    | .call g _ _ => cs.any (·.1 == g)
+    | .callIf _ g _ => cs.any (·.1 == g)
+    | .dispatch _ fs _ _ => fs.all fun g ↦ cs.any (·.1 == g)
+    | _ => true
+
+theorem sigL_of_any {hc : String → HCert} {cs : List (String × HSig)} (hL : ∀ p ∈ cs, (hc p.1).sig = p.2)
+    {g : String} (h : cs.any (·.1 == g) = true) : sigL cs g = (hc g).sig := by
+  obtain ⟨p, hp⟩ : ∃ p, cs.find? (·.1 == g) = some p := Option.isSome_iff_exists.mp (by
+    rw [List.find?_isSome]; simpa using h)
+  have h1 : p.1 = g := by simpa using List.find?_some hp
+  rw [sigL, hp, Option.elim_some, ← hL p (List.mem_of_find?_eq_some hp), h1]
+
+/-- **A caller's view is its callees' own signatures**: each entry the callee's own, every callee
+listed. -/
+theorem agree_of {hc : String → HCert} {cs : List (String × HSig)} {body : List Stmt}
+    (hL : ∀ p ∈ cs, (hc p.1).sig = p.2) (hb : calledInB cs body = true) :
+    ∀ g, CalledIn g body → sigL cs g = (hc g).sig := by
+  rintro g ⟨t, ht, a, r, hcs⟩
+  have := List.all_eq_true.mp hb t ht
+  cases t with
+  | call g' a' r' =>
+    obtain ⟨rfl, -, -⟩ := hcs
+    exact sigL_of_any hL this
+  | callIf c g' a' =>
+    obtain ⟨rfl, -, -⟩ := hcs
+    exact sigL_of_any hL this
+  | dispatch x fs a' r' =>
+    obtain ⟨hg, -, -⟩ := hcs
+    exact sigL_of_any hL (List.all_eq_true.mp this g hg)
+  | _ => exact hcs.elim
+
 /-- **A function's certificate checks**: `heapOkC` at its view of its callees' signatures `cs`, which
 are their own (and its own its own), its powers' table,
 its frame run cells within their runs, no word at a cell, its stores of named values, its heap hints
@@ -135,7 +170,10 @@ structure CertOk (pows : PowTree) (hc : String → HCert) (cs : List (String × 
     Prop where
   heap : heapOkC pows (sigL cs) fn (hc f) = true
   self : sigL cs f = (hc f).sig
-  agree : ∀ g, CalledIn g fn.body → sigL cs g = (hc g).sig
+  /-- Each entry of the view is the callee's own signature. -/
+  agreeL : ∀ p ∈ cs, (hc p.1).sig = p.2
+  /-- Every callee has an entry. -/
+  called : calledInB cs fn.body = true
   powsOk : pows.Ok
   stores : Compiler.storesNamedB (fun d p off ↦ ((hc f).readWit d p off).isSome) fn = true
   hints : hintsLenB fn = true
@@ -276,7 +314,7 @@ theorem node_ok (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f) hc (c
   set sg := sigL (csigs f) with hsg
   have hag : ∀ gn a r, Ev.call gn a r ∈ es → sg gn = (hc gn).sig := fun gn a r h ↦ by
     obtain ⟨t, ht, hcs⟩ := walk_callS (σ := σ) fn.body (by rw [hw]; exact h)
-    exact hC.agree gn ⟨t, ht, a, r, hcs⟩
+    exact agree_of hC.agreeL hC.called gn ⟨t, ht, a, r, hcs⟩
   set σ' := withGhosts σ g with hσ'
   have hng := noGhost_of hC.heap
   simp only [noGhost, List.all_eq_true, Nat.blt_eq, List.mem_append] at hng
