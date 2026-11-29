@@ -116,6 +116,7 @@ public import X86.Pilot.ExecErrorNew
 public import X86.Pilot.LiftSpec
 public import X86.Pilot.KWordAt
 public import X86.Pilot.Unpack
+public import X86.Pilot.NC33Spec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -981,6 +982,21 @@ theorem constraintsUnpack [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
     Spec (Host.addrOf X86.Code.F.Constraints_unpack.offset) Unpack.Pre Unpack.Post :=
   Unpack.spec (X86.Code.F.Constraints_unpack.placed h) hpm
+
+/-- The pool task of `stable_pcs::whir_lanes::Lanes::fold` (`collect_chunks`): its contract at its address in the
+program, `row`'s (both), `x_at`'s (both), `mul_unreduced`'s, `mul_base_unreduced`'s (with its frame) and
+`Acc8::reduce`'s contracts discharged. -/
+theorem foldTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_33.offset) NC33Model.Pre NC33Model.Post :=
+  NC33Model.spec (X86.Code.F.New_call_33.placed h)
+    ⟨Spec.at_entry (X86.Code.F.Whir_lanes_row.placed h) X86.Code.F.Whir_lanes_row.entry_at (whirRow h),
+      Spec.at_entry (X86.Code.F.Whir_lanes_row_2.placed h) X86.Code.F.Whir_lanes_row_2.entry_at (whirRow8 h),
+      Spec.at_entry (X86.Code.F.Xmul_x_at.placed h) X86.Code.F.Xmul_x_at.entry_at (xmulXAtF128 h),
+      Spec.at_entry (X86.Code.F.Xmul_x_at_2.placed h) X86.Code.F.Xmul_x_at_2.entry_at (xmulXAt h),
+      Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h),
+      Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+        (mulBaseUnreducedS h),
+      Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h)⟩
 
 end
 
