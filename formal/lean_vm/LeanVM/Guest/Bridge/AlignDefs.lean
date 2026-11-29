@@ -292,9 +292,14 @@ def zUp (body : List Stmt) : List (ℕ × ℕ) → List (ℕ × ℕ × List Stmt
 /-- **The zipper of a cursor.** -/
 def zipOf (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : Zip := ⟨zUp body up, k, (blockAt body up).drop k⟩
 
-/-- `l.getD n d`, by the recursors (`getR_eq`). -/
+/-- `l.drop n`, by the recursor on the count (`dropC_eq`): `dropC l (n + 1)` is the tail of `dropC l n`, a term the
+kernel's cache shares between the counts a check reads (a window's pending arms of one `match`). -/
+def dropC {α : Type} (l : List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ ↦ List α) l (fun _ r ↦ List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) r) n
+
+/-- `l.getD n d`, by the recursors (`getR_eq`), through `dropC`. -/
 def getR {α : Type} (l : List α) (n : ℕ) (d : α) : α :=
-  List.rec (motive := fun _ ↦ ℕ → α) (fun _ ↦ d) (fun a _ r n ↦ Nat.rec (motive := fun _ ↦ α) a (fun m _ ↦ r m) n) l n
+  List.rec (motive := fun _ ↦ α) d (fun a _ _ ↦ a) (dropC l n)
 
 /-- `blockAt`, a `match`'s arm read by the recursors (`blockAtR_eq`). -/
 def blockAtR (body : List Stmt) (up : List (ℕ × ℕ)) : List Stmt :=

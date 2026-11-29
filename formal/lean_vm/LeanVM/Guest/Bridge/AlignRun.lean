@@ -170,10 +170,17 @@ theorem lenTR_eq {α : Type} : ∀ (l : List α) (n : ℕ), lenTR l n = l.length
 theorem zipOf_key {body : List Stmt} {z : Zip} (h : ZOk body z) : zipOf body z.key.1 z.key.2 = z := h.symm
 
 /-- **A state is its name rebuilt**, with its hints. -/
-theorem getR_eq {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), getR l n d = l.getD n d
-  | [], _, _ => rfl
-  | _ :: _, 0, _ => rfl
-  | _ :: l, n + 1, d => getR_eq l n d
+theorem dropC_eq {α : Type} (l : List α) : ∀ n, dropC l n = l.drop n
+  | 0 => rfl
+  | n + 1 => by
+    show List.rec (motive := fun _ ↦ List α) [] (fun _ t _ ↦ t) (dropC l n) = _
+    rw [dropC_eq l n, ← List.tail_drop]
+    cases l.drop n <;> rfl
+
+theorem getR_eq {α : Type} (l : List α) (n : ℕ) (d : α) : getR l n d = l.getD n d := by
+  show List.rec (motive := fun _ ↦ α) d (fun a _ _ ↦ a) (dropC l n) = _
+  rw [dropC_eq, List.getD_eq_getElem?_getD, ← List.head?_drop]
+  cases l.drop n <;> rfl
 
 theorem blockAtR_eq (body : List Stmt) : ∀ up, blockAtR body up = blockAt body up
   | [] => rfl
