@@ -11,7 +11,9 @@ Per pack (the pack holding the function's core, `coreir.pack_of`), in `CoreMode/
   `heapOkC_split` with each arm in one evaluation or by its windows (`GenW/<f>/A<r>/`); its stores, hints, frame run
   cells and callees listed, one evaluation each;
 * `Cert.lean`: `Fn.«f».certOk : HeapModed.CertOk (powsOf n) hcertOf (csigsOf n) n Fn.«f».core` (`n` its core name);
-* `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (mzOf n) n Fn.«f».core = true`.
+* `Fam.lean`: `Fn.«f».famOk : EndExec.famB hcertOf (xcOf n) (mzOf n) n Fn.«f».core = true`: one kernel evaluation, or,
+  for a body `mulnz.py` cuts into runs, `EndExec.famB_of` over its checks one evaluation each, its back-solved
+  products' check `Res.mulNzC` by its runs (`Fn.«f».mz` in `DataC.lean`, each run's evaluation in `FamR<j>.lean`).
 
 `Gen/Hc.lean`: `CoreMode.hcertOf`, `powsOf`, `csigsOf`, `xcOf`, `mzOf` (a trie keyed by the name's code modulo
 `namesMod`, `HeapAll.nameLook`), each function's `ent_eq`/`hc_eq`. `Gen/CertAll.lean`: `CoreMode.certOk_all` over
@@ -40,6 +42,8 @@ DK = '(by decide +kernel)'
 OK_COST, OK_FNS = 200000, 40
 # the functions of one chunk of `certOk_all`'s and `famOk_all`'s lists
 CHUNK = 100
+# the atoms of a heavy function's back-solved products' runs (`mulnz.py`) one `FamR<j>` module checks at most
+FAMR_ATOMS = 12000
 
 DATA_HEADER = """public import LeanVM.Guest.CoreMode.Defs
 public import LeanVM.Guest.CoreMode.WitOf
@@ -101,6 +105,56 @@ def ldata(k, r, own):
     sep = ' ' if len(cst) < 60 and '\n' not in cst else '\n  '
     return (''.join(f'{d}\n' for d in aux) + f'def hcert : CoreMode.HCert where\n{body}\n'
             f'def csigs : List (String × CoreMode.HSig) :={sep}[{cst}]\n'), used
+
+
+def mz_parts(k, n, rs):
+    """A function's back-solved products' check by its runs `rs` (`mulnz.runs`, `Res.mulNzC`): its `DataC` part (the
+    values each run but the last states, `Fn.«k».mzN<i>`, `mzK<i>`, and the runs `Fn.«k».mz`), its runs' theorems
+    (`Fn.«k».mzRun<i>`, one kernel evaluation each) in groups of at most `FAMR_ATOMS` atoms, and its `Fam.lean` part:
+    the other checks one evaluation each, `Fn.«k».mulOk` by the chain of runs, `famOk` by `EndExec.famB_of`."""
+    import mulnz
+    from compiled import BD
+    body = BD.core_fn(BD.core_texts()[k])[1]
+    f = f'Fn.«{k}»'
+
+    def vs(r):
+        return 'Res.vsOf [%s]' % ', '.join('(%d, %d)' % p for p in r)
+    data = ''.join(f'def mzN{i + 1} : List LeanVM.Core.V := {vs(N)}\ndef mzK{i + 1} : List LeanVM.Core.V := {vs(K)}\n'
+                   for i, (_, N, K) in enumerate(rs))
+    data += ('def mz : List (ℕ × List LeanVM.Core.V × List LeanVM.Core.V) := [' +
+             ', '.join(f'({m}, mzN{i + 1}, mzK{i + 1})' for i, (m, _, _) in enumerate(rs)) + ']\n')
+    offs = [0]
+    for m, _, _ in rs:
+        offs.append(offs[-1] + m)
+    st = [(f'{f}.core.params', f'(EndExec.nzOf "{n}")')] + \
+        [(f'{f}.mzN{i}', f'{f}.mzK{i}') for i in range(1, len(rs) + 1)]
+    groups, cur, c = [], [], 0
+    for i, o in enumerate(offs):
+        last = i == len(rs)
+        seg = f'({f}.core.body.drop {o})' if last else f'(({f}.core.body.drop {o}).take {rs[i][0]})'
+        nxt = ('[]', '[]') if last else st[i + 1]
+        x = mulnz.atoms(body[o:] if last else body[o:o + rs[i][0]])
+        if cur and c + x > FAMR_ATOMS:
+            groups.append(cur)
+            cur, c = [], 0
+        cur.append(f'theorem {f}.mzRun{i} : Res.mnRunB {st[i][0]} {st[i][1]} {seg} {nxt[0]} {nxt[1]} = true := '
+                   'by decide +kernel\n')
+        c += x
+    groups.append(cur)
+    chain = f'(Res.mnChainB_nil {f}.mzRun{len(rs)})'
+    for i in reversed(range(len(rs))):
+        chain = f'(Res.mnChainB_cons {f}.mzRun{i}\n    {chain})'
+    fam = (f'theorem {f}.famRes : resOk ⟨{f}.core, hcertOf "{n}", xcOf "{n}", []⟩ = true := by decide +kernel\n'
+           f'theorem {f}.famXc : EndExec.xcB "{n}" {f}.core.params.length (xcOf "{n}") = true := by decide +kernel\n'
+           f'theorem {f}.famPar : paramsN {f}.core.params 0 = true := by decide +kernel\n'
+           f'theorem {f}.famKind : EndExec.kindB (hcertOf "{n}") "{n}" {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.famTerm : EndExec.termB (hcertOf "{n}") {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.famLink : EndExec.linkB hcertOf "{n}" {f}.core = true := by decide +kernel\n'
+           f'theorem {f}.mulOk : Res.mulNzC (EndExec.nzOf "{n}") {f}.core (mzOf "{n}") = true := by\n'
+           f'  rw [{f}.mz_eq]\n  exact Res.mulNzC_of_chain (List.cons_ne_nil _ _)\n    {chain}\n'
+           f'theorem {f}.famOk : EndExec.famB hcertOf (xcOf "{n}") (mzOf "{n}") "{n}" {f}.core = true :=\n'
+           f'  EndExec.famB_of {f}.famRes {f}.famXc {f}.famPar {f}.famKind {f}.famTerm {f}.mulOk {f}.famLink\n')
+    return data, groups, fam
 
 
 def data_lit(t):
@@ -290,14 +344,19 @@ def emit(R, check):
     cost = costs(R)
     wfiles, wins = windows(R, po, cost)
     files.update(wfiles)
+    import mulnz
+    mzs = {k: mz_parts(k, names[k], rs) for k in sorted(R) for rs in [mulnz.runs(k)] if rs}
     for pack, ks in sorted(packs.items()):
         files[os.path.join(GEN, pack, 'Sig.lean')] = sig_file(pack, ks, R)
         out, used = [], set()
         for k in ks:
             t, u = ldata(k, R[k], own)
             used |= u
+            t += mzs[k][0] if k in mzs else ''
             out.append(f'\nnamespace LeanVM.Guest.Fn.«{k}»\n@[expose] public section\n{t}\nend\nend LeanVM.Guest.Fn.«{k}»\n')
         imps = ''.join(f'public import {NS}.«{q}».Sig\n' for q in sorted({po[c][0] for c in used}))
+        if any(k in mzs for k in ks):
+            imps += 'public import LeanVM.Guest.CoreMode.Fam.MulNzC\n'
         files[os.path.join(GEN, pack, 'DataC.lean')] = data_lit(
             head(f'{NS}.«{pack}».DataC', f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, their views of '
                  f'their callees\' heap signatures.') + DATA_HEADER + imps +
@@ -331,19 +390,38 @@ def emit(R, check):
                  '(`HeapModed.CertOk`).') + f'public import {NS}.Hc\n' + ''.join(f'public import {o}\n' for o in oks) +
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(cert) + 'end\n\nend LeanVM.Guest\n')
-        fam = ''.join(f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf "{names[k]}") (mzOf "{names[k]}") '
+        fam = ''.join(mzs[k][2] if k in mzs else
+                      f'theorem Fn.«{k}».famOk : EndExec.famB hcertOf (xcOf "{names[k]}") (mzOf "{names[k]}") '
                       f'"{names[k]}" Fn.«{k}».core = true := by decide +kernel\n' for k in ks)
+        rmods = []
+        for k in ks:
+            for th in (mzs[k][1] if k in mzs else []):
+                mod = f'{NS}.«{pack}».FamR{len(rmods)}'
+                rmods.append(mod)
+                files[os.path.join(GEN, pack, f'FamR{len(rmods) - 1}.lean')] = (
+                    head(mod, f'Runs of `{k}`\'s back-solved products\' check (`Res.mnRunB`).') +
+                    f'public import {NS}.«{pack}».DataC\npublic import LeanVM.Guest.EndExecCoreNode\n'
+                    f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
+                    '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
+                    'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + ''.join(th) +
+                    '\nend\n\nend LeanVM.Guest\n')
         files[os.path.join(GEN, pack, 'Fam.lean')] = (
             head(f'{NS}.«{pack}».Fam', f'The family checks of `{ks[0]}` and {len(ks) - 1} more (`EndExec.famB`).') +
             f'public import {NS}.Hc\npublic import LeanVM.Guest.EndExecCoreNode\n' +
             ''.join(f'public import LeanVM.Guest.Pack.«{q}».{c}\n' for q, c in sorted({po[k] for k in ks})) +
+            ''.join(f'public import {r}\n' for r in rmods) +
             '\nset_option maxRecDepth 100000\nset_option linter.all false\n\nnamespace LeanVM.Guest\n\n'
             'open LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n' + fam + '\nend\n\nend LeanVM.Guest\n')
-    ent = trie({keys[k]: f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, []⟩' for k in R})
+
+    def mz(k):
+        return f'Fn.«{k}».mz' if k in mzs else '[]'
+    ent = trie({keys[k]: f'⟨Fn.«{k}».hcert, Fn.«{k}».pows, Fn.«{k}».csigs, {mz(k)}⟩' for k in R})
     eqs = ''.join(f'theorem Fn.«{k}».ent_eq : CoreMode.hcEnt "{names[k]}" = ⟨Fn.«{k}».hcert, Fn.«{k}».pows, '
-                  f'Fn.«{k}».csigs, []⟩ :=\n  HeapAll.nameLook_eq (n := {keys[k]}) {DK} rfl\n'
+                  f'Fn.«{k}».csigs, {mz(k)}⟩ :=\n  HeapAll.nameLook_eq (n := {keys[k]}) {DK} rfl\n'
                   f'theorem Fn.«{k}».hc_eq : CoreMode.hcertOf "{names[k]}" = Fn.«{k}».hcert := '
-                  f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n' for k in sorted(R))
+                  f'congrArg HeapAll.HcEnt.hcert Fn.«{k}».ent_eq\n' +
+                  (f'theorem Fn.«{k}».mz_eq : CoreMode.mzOf "{names[k]}" = Fn.«{k}».mz := '
+                   f'congrArg HeapAll.HcEnt.mz Fn.«{k}».ent_eq\n' if k in mzs else '') for k in sorted(R))
     files[os.path.join(GEN, 'Hc.lean')] = (
         head(f'{NS}.Hc', 'Every function\'s heap certificate, powers of `g` and view of its callees, by name.') +
         'public import LeanVM.Guest.CoreMode.HeapAll\npublic import LeanVM.Guest.CoreNames\n'
@@ -372,6 +450,7 @@ def emit(R, check):
     have = (glob.glob(os.path.join(GEN, '*', 'Sig.lean')) + glob.glob(os.path.join(GEN, '*', 'DataC.lean')) +
             glob.glob(os.path.join(GEN, '*', 'DataLC.lean')) + glob.glob(os.path.join(GEN, '*', 'Ok*.lean')) +
             glob.glob(os.path.join(GEN, '*', 'Cert.lean')) + glob.glob(os.path.join(GEN, '*', 'Fam.lean')) +
+            glob.glob(os.path.join(GEN, '*', 'FamR*.lean')) +
             glob.glob(os.path.join(GEN, 'Hc.lean')) + glob.glob(os.path.join(GEN, 'CertAll.lean')) +
             glob.glob(os.path.join(GEN, 'All.lean')) +
             glob.glob(os.path.join(GENW, '**', '*.lean'), recursive=True) +
