@@ -1,0 +1,347 @@
+module
+
+public import X86.Spec.CallStep
+
+/-!
+# Symbolic cuts: invariants as templates
+
+A cut's invariant is a template (`Cut`): each live register a symbolic value over ghost variables (the environment's
+`vars`) and region pointers, the regions with a ghost as each base, the words the cut knows (`SState.known`). At a
+machine state `d` with ghosts `g` it holds when `Match (c.env g d ret) c.S d`. The environment is the state's own, so a
+walk starts from the template itself, with nothing to build.
+
+An edge, a walk's leaf `S` (over the source cut `A`'s environment) to a cut `B`, is one decision under a substitution
+`σ`: `B`'s ghosts as symbolic values over `A`'s environment (`sv`; a ghost `σ` leaves out keeps its value). Each of
+`B`'s registers, rewritten by `σ` (`tsub`), must be the leaf's (`regOk`); each of `B`'s words the leaf's bytes there
+(`wordOk`); each of `B`'s first `p` regions one of `A`'s (`inherits`). Ghosts in `ex` take values the decision does not
+see (a callee's results); `tsub` rejects them.
+-/
+
+namespace X86.Cfg
+
+open X86.Sym
+
+@[expose] public section
+
+/-- A cut's template. -/
+structure Cut where
+  /-- The directive. -/
+  i : Nat
+  /-- Each region's base ghost and size. -/
+  rs : List (Nat × Nat)
+  /-- The live registers, over ghosts and region pointers. -/
+  regs : List (Reg64 × Sym)
+  /-- The words the cut knows. -/
+  words : List Write
+  aliases : List (Sym × Nat × Int) := []
+  /-- The directive after the call that walks from the cut reach. -/
+  ret : Nat := 0
+
+/-- The cut's symbolic state. -/
+def Cut.S (c : Cut) : SState := { init (c.rs.map (·.2)) c.regs [] [] c.aliases with known := c.words }
+
+def Cut.regions (c : Cut) (g : Nat → BitVec 64) : List (BitVec 64 × Nat) := c.rs.map fun p => (g p.1, p.2)
+
+/-- The cut's environment at `d`, ghosts `g`. -/
+def Cut.env (c : Cut) (g : Nat → BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
+  Env.ofMachine d (c.regions g) g ret
+
+def sizeAt (c : Cut) (r : Nat) : Nat := ((c.rs[r]?).map (·.2)).getD 0
+
+theorem Cut.regions_get (c : Cut) (g : Nat → BitVec 64) (r : Nat) :
+    (c.regions g)[r]? = (c.rs[r]?).map fun p => (g p.1, p.2) := by
+  simp [Cut.regions]
+
+theorem sizeAt_of {c : Cut} {g : Nat → BitVec 64} {r : Nat} {b : BitVec 64} {n : Nat}
+    (h : (c.regions g)[r]? = some (b, n)) : sizeAt c r = n := by
+  rw [Cut.regions_get] at h
+  unfold sizeAt
+  cases hc : c.rs[r]? with
+  | none => rw [hc] at h; cases h
+  | some q => rw [hc] at h; simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at h; simp [h.2]
+
+theorem regionsOk_map (rs : List (Nat × Nat)) (g : Nat → BitVec 64) :
+    RegionsOk (rs.map (·.2)) (rs.map fun p => (g p.1, p.2)) := by
+  induction rs with
+  | nil => trivial
+  | cons p rs ih => exact ⟨rfl, ih⟩
+
+theorem allOf_of_forall {α : Type} {P : α → Prop} : ∀ {l : List α}, (∀ a ∈ l, P a) → AllOf P l
+  | [], _ => trivial
+  | a :: _, h => ⟨h a List.mem_cons_self, allOf_of_forall fun b hb => h b (List.mem_cons_of_mem _ hb)⟩
+
+/-- **A template holds** given its registers, words and aliases. -/
+theorem Cut.match_of [Labels] {c : Cut} {g : Nat → BitVec 64} {d : MachineData} {ret : BitVec 64}
+    (hr : ∀ p ∈ c.regs, d.regs.get64 p.1 = p.2.eval (c.env g d ret))
+    (hk : ∀ w ∈ c.words, ∀ i < w.n, d.dmem.get? ((c.env g d ret).base w.r + BitVec.ofNat 64 (w.off + i)) =
+      some (byteOf (w.v.eval (c.env g d ret)) i))
+    (ha : ∀ p ∈ c.aliases, p.1.eval (c.env g d ret) = (c.env g d ret).base p.2.1 + BitVec.ofInt 64 p.2.2) :
+    Match (c.env g d ret) c.S d :=
+  { match_ofMachine (labels := []) (bounds := []) (regionsOk_map c.rs g) (allOf_of_forall hr) trivial trivial
+      (allOf_of_forall ha) with
+    known := hk }
+
+/-! ## Substitution -/
+
+/-- Ghost `j` under `σ`. -/
+def sv (σ : List (Nat × Sym)) (j : Nat) : Sym := (σ.lookup j).getD (.var j)
+
+/-- The ghosts `σ` gives, over an environment. -/
+def gOf (σ : List (Nat × Sym)) (env : Env) [Labels] (j : Nat) : BitVec 64 := (sv σ j).eval env
+
+def findVar (u : Nat) : List (Nat × Nat) → Option Nat
+  | [] => none
+  | p :: ps => if p.1 = u then some 0 else (findVar u ps).map (· + 1)
+
+theorem findVar_spec {u : Nat} : ∀ {l : List (Nat × Nat)} {r : Nat}, findVar u l = some r → ∃ n, l[r]? = some (u, n)
+  | [], _, h => by cases h
+  | p :: ps, r, h => by
+    unfold findVar at h
+    split at h
+    · rename_i hp
+      cases h
+      obtain ⟨a, b⟩ := p
+      simp only at hp
+      subst hp
+      exact ⟨b, rfl⟩
+    · cases hf : findVar u ps with
+      | none => rw [hf] at h; cases h
+      | some r' =>
+        rw [hf] at h
+        simp only [Option.map_some, Option.some.injEq] at h
+        subst h
+        obtain ⟨n, hn⟩ := findVar_spec hf
+        exact ⟨n, by simpa using hn⟩
+
+/-- `B`'s region `r` as one of `A`'s: its base ghost under `σ` is the base ghost of `A`'s. -/
+def rmap (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (r : Nat) : Option Nat :=
+  match B.rs[r]? with
+  | some (v, _) => if ex.contains v then none else
+    match sv σ v with
+    | .var u => findVar u A.rs
+    | _ => none
+  | none => none
+
+section
+variable [Labels] {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut} {g g' : Nat → BitVec 64} {d d' : MachineData}
+  {ret ret' : BitVec 64}
+
+/-- The ghosts outside `ex` are `σ`'s. -/
+abbrev GOk (σ : List (Nat × Sym)) (ex : List Nat) (env : Env) (g' : Nat → BitVec 64) : Prop :=
+  ∀ j, ex.contains j = false → g' j = (sv σ j).eval env
+
+theorem rmap_spec (hv : GOk σ ex (A.env g d ret) g') {r r' : Nat} (h : rmap σ ex A B r = some r') :
+    ∃ b nB nA, (B.regions g')[r]? = some (b, nB) ∧ (A.regions g)[r']? = some (b, nA) := by
+  unfold rmap at h
+  split at h
+  · rename_i v nB hB
+    split at h
+    · cases h
+    · rename_i hx
+      split at h
+      · rename_i u hu
+        obtain ⟨nA, hA⟩ := findVar_spec h
+        refine ⟨g u, nB, nA, ?_, ?_⟩
+        · rw [Cut.regions_get, hB]
+          simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq, and_true]
+          rw [hv v (by simpa using hx), hu]
+          rfl
+        · rw [Cut.regions_get, hA]
+          rfl
+      · cases h
+  · cases h
+
+/-- Rewrite `B`'s value by `σ` into `A`'s environment. -/
+def tsub (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) : Sym → Option Sym
+  | .lit n => some (.lit n)
+  | .var j => if ex.contains j then none else some (sv σ j)
+  | .label l => some (.label l)
+  | .ptr r o => (rmap σ ex A B r).map fun r' => .ptr r' o
+  | .bin op w a b => match tsub σ ex A B a, tsub σ ex A B b with
+    | some a', some b' => some (.bin op w a' b')
+    | _, _ => none
+  | .un op w a => match tsub σ ex A B a with
+    | some a' => some (.un op w a')
+    | none => none
+  | _ => none
+
+theorem tsub_eval (hv : GOk σ ex (A.env g d ret) g') :
+    ∀ {e e' : Sym}, tsub σ ex A B e = some e' → e.eval (B.env g' d' ret') = e'.eval (A.env g d ret)
+  | .lit n, e', h => by simp only [tsub, Option.some.injEq] at h; subst h; rfl
+  | .var j, e', h => by
+    unfold tsub at h
+    split at h
+    · cases h
+    · rename_i hx
+      cases h
+      exact hv j (by simpa using hx)
+  | .label l, e', h => by simp only [tsub, Option.some.injEq] at h; subst h; rfl
+  | .ptr r o, e', h => by
+    unfold tsub at h
+    cases hr : rmap σ ex A B r with
+    | none => rw [hr] at h; cases h
+    | some r' =>
+      rw [hr] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      subst h
+      obtain ⟨b, nB, nA, hB, hA⟩ := rmap_spec hv hr
+      show (B.env g' d' ret').base r + _ = (A.env g d ret).base r' + _
+      rw [Env.base_eq (env := B.env g' d' ret') hB, Env.base_eq (env := A.env g d ret) hA]
+  | .bin op w a b, e', h => by
+    unfold tsub at h
+    split at h
+    · rename_i a' b' ha hb
+      cases h
+      show op.apply w (a.eval _) (b.eval _) = op.apply w (a'.eval _) (b'.eval _)
+      rw [tsub_eval hv ha, tsub_eval hv hb]
+    · cases h
+  | .un op w a, e', h => by
+    unfold tsub at h
+    split at h
+    · rename_i a' ha
+      cases h
+      show op.apply w (a.eval _) = op.apply w (a'.eval _)
+      rw [tsub_eval hv ha]
+    · cases h
+  | .reg _, _, h => by simp [tsub] at h
+  | .gotSlot _, _, h => by simp [tsub] at h
+  | .load _ _ _, _, h => by simp [tsub] at h
+  | .loadx _ _ _ _, _, h => by simp [tsub] at h
+  | .retAddr, _, h => by simp [tsub] at h
+  | .tern _ _ _ _ _, _, h => by simp [tsub] at h
+  | .ite _ _ _, _, h => by simp [tsub] at h
+  | .vlane _ _, _, h => by simp [tsub] at h
+
+end
+
+/-! ## The checks -/
+
+/-- `B`'s register `p.1`, rewritten, is the leaf's. -/
+def regOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState) (p : Reg64 × Sym) : Bool :=
+  match tsub σ ex A B p.2 with
+  | some e => S.reg p.1 == some e
+  | none => false
+
+/-- `B`'s word `w`, rewritten, is the leaf's bytes there. -/
+def wordOk (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (S : SState) (w : Write) : Bool :=
+  match rmap σ ex A B w.r, tsub σ ex A B w.v with
+  | some r', some v => decide (w.off + w.n ≤ sizeAt A r') &&
+      (List.range w.n).all fun i => findWrite r' (w.off + i) (S.mem ++ S.known) == some (v, i)
+  | _, _ => false
+
+/-- `B`'s first `p` regions are distinct regions of `A`, no larger. -/
+def inherits (σ : List (Nat × Sym)) (ex : List Nat) (A B : Cut) (p : Nat) : Bool :=
+  (List.range p).all (fun r => match rmap σ ex A B r with
+    | some r' => decide (sizeAt B r ≤ sizeAt A r')
+    | none => false) &&
+  (List.range p).all fun r1 => (List.range p).all fun r2 => r1 == r2 || rmap σ ex A B r1 != rmap σ ex A B r2
+
+/-- `B`'s regions from `p` on, its fresh ones, are mapped in `m0`, do not wrap and are apart from the others. -/
+def Fresh (m0 : MachineData) (B : Cut) (g' : Nat → BitVec 64) (p : Nat) : Prop :=
+  ∀ r, p ≤ r → ∀ b n, (B.regions g')[r]? = some (b, n) → Mapped m0.dmem b n ∧ NoWrap b n ∧
+    ∀ r2 b2 n2, r2 ≠ r → (B.regions g')[r2]? = some (b2, n2) → Apart b n b2 n2
+
+theorem fresh_none {m0 : MachineData} {B : Cut} {g' : Nat → BitVec 64} {p : Nat} (h : B.rs.length ≤ p) :
+    Fresh m0 B g' p := by
+  intro r hr b n hb
+  rw [Cut.regions_get, List.getElem?_eq_none (by omega)] at hb
+  cases hb
+
+section
+variable [Labels] {σ : List (Nat × Sym)} {ex : List Nat} {A B : Cut} {g g' : Nat → BitVec 64} {d d' : MachineData}
+  {ret ret' : BitVec 64} {S : SState}
+
+theorem regOk_eval (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData} (hm : Match (A.env g d ret) S d1)
+    {p : Reg64 × Sym} (h : regOk σ ex A B S p = true) : d1.regs.get64 p.1 = p.2.eval (B.env g' d' ret') := by
+  unfold regOk at h
+  split at h
+  · rename_i e he
+    rw [hm.regs p.1 e (beq_iff_eq.mp h), tsub_eval hv he]
+  · cases h
+
+/-- A checked word's bytes at a leaf, and where they lie in `A`'s regions. -/
+theorem wordOk_bytes (hv : GOk σ ex (A.env g d ret) g') {d1 : MachineData}
+    (hm : Match (A.env g d ret) S d1) {w : Write} (h : wordOk σ ex A B S w = true) :
+    ∃ r' b nA, (A.regions g)[r']? = some (b, nA) ∧ rmap σ ex A B w.r = some r' ∧ w.off + w.n ≤ nA ∧
+      (B.env g' d' ret').base w.r = b ∧
+      ∀ i < w.n, d1.dmem.get? (b + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (B.env g' d' ret')) i) := by
+  unfold wordOk at h
+  split at h
+  · rename_i r' v hr htv
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, beq_iff_eq] at h
+    obtain ⟨hsz, hb⟩ := h
+    obtain ⟨b, nB, nA, hB, hA⟩ := rmap_spec hv hr
+    rw [sizeAt_of hA] at hsz
+    refine ⟨r', b, nA, hA, hr, hsz, Env.base_eq (env := B.env g' d' ret') hB, fun i hi => ?_⟩
+    rw [hm.withKnownMemory.mem r' b nA hA (w.off + i) (by omega)]
+    unfold memByte
+    rw [hb i hi, tsub_eval hv htv]
+  · cases h
+
+/-- **The edge's template**: a leaf of a walk from `A` matches `B` under `σ`. -/
+theorem match_edge (hv : GOk σ ex (A.env g d ret) g') (hm : Match (A.env g d ret) S d')
+    (hr : B.regs.all (regOk σ ex A B S) = true) (hw : B.words.all (wordOk σ ex A B S) = true)
+    (ha : ∀ p ∈ B.aliases, p.1.eval (B.env g' d' ret') = (B.env g' d' ret').base p.2.1 + BitVec.ofInt 64 p.2.2) :
+    Match (B.env g' d' ret') B.S d' :=
+  Cut.match_of (fun p hp => regOk_eval hv hm (List.all_eq_true.mp hr p hp))
+    (fun w hw' i hi => by
+      obtain ⟨r', b, nA, -, -, -, hb, hby⟩ := wordOk_bytes hv hm (List.all_eq_true.mp hw w hw')
+      rw [hb]
+      exact hby i hi) ha
+
+omit [Labels] in
+theorem inherits_spec {p : Nat} (h : inherits σ ex A B p = true) :
+    (∀ r < p, ∃ r', rmap σ ex A B r = some r' ∧ sizeAt B r ≤ sizeAt A r') ∧
+      ∀ r1 < p, ∀ r2 < p, r1 ≠ r2 → rmap σ ex A B r1 ≠ rmap σ ex A B r2 := by
+  simp only [inherits, Bool.and_eq_true, List.all_eq_true, List.mem_range] at h
+  refine ⟨fun r hr => ?_, fun r1 h1 r2 h2 hne => ?_⟩
+  · have := h.1 r hr
+    split at this
+    · rename_i r' hr'
+      exact ⟨r', hr', by simpa using this⟩
+    · cases this
+  · have := h.2 r1 h1 r2 h2
+    simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at this
+    exact this.resolve_left hne
+
+/-- **The regions of `B` are well formed**: the inherited ones as `A`'s, the fresh ones by `Fresh`. -/
+theorem wf_inherit (hv : GOk σ ex (A.env g d ret) g') (hwf : (A.env g d ret).WF) {m0 : MachineData}
+    (hk : Kept d.dmem d'.dmem) (hk0 : Kept m0.dmem d'.dmem) {p : Nat} (hinh : inherits σ ex A B p = true)
+    (hf : Fresh m0 B g' p) : (B.env g' d' ret').WF := by
+  obtain ⟨h1, h2⟩ := inherits_spec hinh
+  have inh : ∀ r b n, r < p → (B.regions g')[r]? = some (b, n) → ∃ r' nA, rmap σ ex A B r = some r' ∧
+      (A.regions g)[r']? = some (b, nA) ∧ n ≤ nA := by
+    intro r b n hr hb
+    obtain ⟨r', hr', hs⟩ := h1 r hr
+    obtain ⟨b', nB, nA, hB, hA⟩ := rmap_spec hv hr'
+    rw [hB, Option.some.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    rw [sizeAt_of hB, sizeAt_of hA] at hs
+    exact ⟨r', nA, hr', hA, hs⟩
+  refine ⟨fun r b n hb => ?_, fun r b n hb i hi => ?_, fun r1 r2 b1 b2 n1 n2 hne hb1 hb2 => ?_⟩
+  · by_cases hr : r < p
+    · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
+      have := hwf.noWrap r' b nA hA
+      omega
+    · exact (hf r (by omega) b n hb).2.1
+  · by_cases hr : r < p
+    · obtain ⟨r', nA, -, hA, hs⟩ := inh r b n hr hb
+      exact hk _ (hwf.mapped r' b nA hA i (by omega))
+    · exact hk0 _ ((hf r (by omega) b n hb).1 i hi)
+  · by_cases hr1 : r1 < p
+    · by_cases hr2 : r2 < p
+      · obtain ⟨r1', nA1, hm1, hA1, hs1⟩ := inh r1 b1 n1 hr1 hb1
+        obtain ⟨r2', nA2, hm2, hA2, hs2⟩ := inh r2 b2 n2 hr2 hb2
+        have hne' : r1' ≠ r2' := fun he => h2 r1 hr1 r2 hr2 hne (by rw [hm1, hm2, he])
+        have := hwf.disjoint r1' r2' b1 b2 nA1 nA2 hne' hA1 hA2
+        omega
+      · have := (hf r2 (by omega) b2 n2 hb2).2.2 r1 b1 n1 hne hb1
+        unfold Apart at this
+        omega
+    · exact (hf r1 (by omega) b1 n1 hb1).2.2 r2 b2 n2 (Ne.symm hne) hb2
+
+end
+
+end
+
+end X86.Cfg
