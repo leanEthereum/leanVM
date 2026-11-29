@@ -178,9 +178,12 @@ theorem opOK_instOf {κ₀ : ℕ} {W : World κ₀} {tf : TracedFn} {pf : Placed
             cases hq
           simp only [wS]
           refine ⟨deref_hw hR hpl hdl (by rw [hw' p (by simp [opCells]) hp]; exact hwo.1)
-            fun κ L hA => ?_, hn⟩
-          rw [hw' p (by simp [opCells]) hp]
-          exact hwo.2 L.read (hRd κ L hA).1 (hRd κ L hA).2
+            fun κ L hA => ?_, fun κ L hA => ?_, hn⟩
+          · rw [hw' p (by simp [opCells]) hp]
+            exact hwo.2.2 L.read (hRd κ L hA).1 (hRd κ L hA).2
+          · show L.read (addressOfIndex (fp + p)) = some (ofK (addressOfIndex (fp + (p + 1))))
+            rw [hR κ L hA p hpl, hw' p (by simp [opCells]) hp, hwo.2.1]
+            rfl
       | pc => exact hwo.elim
   | jump oc od of =>
       have hc : ∀ x ∈ opCells (.jump oc od of), ¬ I.tc x := fun x hx ht => by

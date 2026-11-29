@@ -265,12 +265,12 @@ theorem op_runs (hL : Loaded prog Γ code) (h : List LHint) (o : LOp) :
   cases o
   case jump oc od of =>
     simp only [cplS, OpSem] at hc
-    rcases jump_runC hL h0 hc with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
+    rcases jump_runC hL h0 hc.2 with ⟨hn, hr⟩ | ⟨d, f, hk, hr⟩
     · exact Outc.fall hr hn rfl (fun _ => le_rfl)
     · exact ⟨jumpCnt, ks, fun _ => le_rfl, Or.inr (Or.inl ⟨rfl, d, f, hr, hk⟩)⟩
   all_goals
     simp only [cplS, OpSem] at hc
-    obtain ⟨hh, hn⟩ := hc
+    obtain ⟨-, hh, hn⟩ := hc
     exact Outc.fall (op_runC hL h0 rfl hh) hn rfl (fun _ => le_rfl)
 
 /-- **The empty block.** -/

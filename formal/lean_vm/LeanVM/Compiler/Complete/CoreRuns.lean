@@ -15,8 +15,9 @@ public import LeanVM.Compiler.Moded
 A path's atoms are its body's (`walk_atomsK`). Placing `frameAddr p run` checks the run's cells
 consecutive (`consecutiveFrom`) and fails otherwise, and later steps keep every cell bound
 (`LocsLe`), so in a placed function every `frameAddr` run of its body lies in consecutive cells
-(`placeFn_runs`, by the recursion `blockFa`, `stmtFa`, `armsFa` over the placed block, as
-`ProgPlace.lean`'s `blockR` for the returns).
+(`placeFn_runs`), and its pointer, if kept shifted, is shifted by the run's first cell
+(`placeFn_addrBase`), by the recursion `blockFa`, `stmtFa`, `armsFa` over the placed block, as
+`ProgPlace.lean`'s `blockR` for the returns.
 -/
 
 namespace LeanVM.Compiler.Complete
@@ -97,33 +98,35 @@ end Atoms
 
 /-! ## Runs in consecutive cells -/
 
-/-- The values `run` are bound to consecutive cells. -/
-def RunIn (run : List V) (locs : VMap Loc) : Prop :=
-  ∃ b, ∀ k (hk : k < run.length), locs[run[k]]? = some (.cell (b + k))
+/-- The values `run` are bound to consecutive cells, and the pointer `p`, if kept shifted, is
+shifted by the run's first cell (a run of some value). -/
+def RunIn (p : V) (run : List V) (locs : VMap Loc) : Prop :=
+  ∃ b, (∀ k (hk : k < run.length), locs[run[k]]? = some (.cell (b + k))) ∧
+    ∃ l, locs[p]? = some l ∧ ∀ n e, l = .shifted n e → e = b ∧ run ≠ []
 
 section Visit
 
 variable {ctx : Ctx} {α β : Type}
 
-theorem RunIn.mono {run : List V} {l l' : VMap Loc} (h : LocsLe l l') (hr : RunIn run l) :
-    RunIn run l' :=
-  let ⟨b, hb⟩ := hr
-  ⟨b, fun k hk => h _ _ (hb k hk)⟩
+theorem RunIn.mono {p : V} {run : List V} {l l' : VMap Loc} (h : LocsLe l l')
+    (hr : RunIn p run l) : RunIn p run l' :=
+  let ⟨b, hb, x, hx, he⟩ := hr
+  ⟨b, fun k hk => h _ _ (hb k hk), x, h _ _ hx, he⟩
 
-theorem wp_estF {m : P α} {f : α → P β} {st : St} {run : List V}
-    (hm : wpP m ctx st fun _ s => RunIn run s.locs) (hf : ∀ a s, MonoAt ctx s (f a)) :
-    wpP (m >>= f) ctx st fun _ s => RunIn run s.locs :=
+theorem wp_estF {m : P α} {f : α → P β} {st : St} {p : V} {run : List V}
+    (hm : wpP m ctx st fun _ s => RunIn p run s.locs) (hf : ∀ a s, MonoAt ctx s (f a)) :
+    wpP (m >>= f) ctx st fun _ s => RunIn p run s.locs :=
   wp_bind.mpr (wp_mono hm fun a s h => wp_mono (hf a s) fun _ _ h' => h.mono h'.2)
 
-theorem wp_estLF {m : P α} {f : α → P β} {st : St} {run : List V}
-    (hm : wpP m ctx st fun _ s => RunIn run s.locs)
+theorem wp_estLF {m : P α} {f : α → P β} {st : St} {p : V} {run : List V}
+    (hm : wpP m ctx st fun _ s => RunIn p run s.locs)
     (hf : ∀ a s, wpP (f a) ctx s fun _ s' => LocsLe s.locs s'.locs) :
-    wpP (m >>= f) ctx st fun _ s => RunIn run s.locs :=
+    wpP (m >>= f) ctx st fun _ s => RunIn p run s.locs :=
   wp_bind.mpr (wp_mono hm fun a s h => wp_mono (hf a s) fun _ _ h' => h.mono h')
 
-theorem inBlock_fa {m : P Unit} {run : List V}
-    (hr : ∀ st, wpP m ctx st fun _ s => RunIn run s.locs) (st : St) :
-    wpP (inBlock m) ctx st fun _ s => RunIn run s.locs := by
+theorem inBlock_fa {m : P Unit} {p : V} {run : List V}
+    (hr : ∀ st, wpP m ctx st fun _ s => RunIn p run s.locs) (st : St) :
+    wpP (inBlock m) ctx st fun _ s => RunIn p run s.locs := by
   unfold inBlock
   refine wp_pass fun _ _ => ?_
   refine wp_bind.mpr (wp_get.mpr ?_)
@@ -132,32 +135,46 @@ theorem inBlock_fa {m : P Unit} {run : List V}
   mono_straight
 
 theorem placeMatch_fa {x : V} {n : ℕ} {rest : List Stmt} {entered : Option (ℕ × Cell)}
-    {chained : Bool} {armsAt : Cell → ArmExit → P (List (List PStmt))} {run : List V} {st : St}
-    (hA : ∀ base exit st, wpP (armsAt base exit) ctx st fun _ s => RunIn run s.locs) :
-    wpP (placeMatch x n rest entered chained armsAt) ctx st fun _ s => RunIn run s.locs := by
+    {chained : Bool} {armsAt : Cell → ArmExit → P (List (List PStmt))} {p : V} {run : List V}
+    {st : St} (hA : ∀ base exit st, wpP (armsAt base exit) ctx st fun _ s => RunIn p run s.locs) :
+    wpP (placeMatch x n rest entered chained armsAt) ctx st fun _ s => RunIn p run s.locs := by
   unfold placeMatch
   repeat' (first
     | refine wp_estF (hA _ _ _) fun _ _ => by mono_straight
     | refine wp_pass fun _ _ => ?_
     | split)
 
-/-- **Placing a `frameAddr` binds its run to consecutive cells.** -/
+/-- A value placed holds its place. -/
+theorem bindTo_at (v : V) (l : Loc) (st : St) :
+    wpP (bindTo v l) ctx st fun _ s => s.locs[v]? = some l := by
+  unfold bindTo
+  refine wp_bind.mpr (wp_get.mpr ?_)
+  split
+  · exact wp_bind.mpr wp_failP
+  · exact wp_modify.mpr (by simp)
+
+/-- **Placing a `frameAddr` binds its run to consecutive cells**, its pointer, kept shifted, by
+the run's first cell. -/
 theorem placeAtom_fa (p : V) (run : List V) (st : St) :
-    wpP (placeAtom (.frameAddr p run)) ctx st fun _ s => RunIn run s.locs := by
+    wpP (placeAtom (.frameAddr p run)) ctx st fun _ s => RunIn p run s.locs := by
   have key : ∀ (base : Cell) (k : P Unit) (s : St), (∀ s', MonoAt ctx s' k) →
+      (∀ s', wpP k ctx s' fun _ s => ∃ l, s.locs[p]? = some l ∧
+        ∀ n e, l = .shifted n e → e = base ∧ run ≠ []) →
       wpP (do
         let cs ← run.mapM cellAt
         if (!consecutiveFrom base cs) = true then do
           failP "addr of cells that are no run"
           k
-        else k) ctx s fun _ s => RunIn run s.locs := by
-    intro base k s hk
+        else k) ctx s fun _ s => RunIn p run s.locs := by
+    intro base k s hk hk2
     refine wp_bind.mpr (wp_mono (mapM_cellAtR run _) fun cs s₁ ⟨hs, hl, hc⟩ => ?_)
     split
     · exact wp_bind.mpr wp_failP
     · next hcons =>
       simp only [Bool.not_eq_true', Bool.not_eq_false] at hcons
-      refine wp_mono (hk _) fun _ s' h' => RunIn.mono h'.2 ⟨base, fun j hj => ?_⟩
+      refine fun a s' hrun => ?_
+      obtain ⟨x, hx, he⟩ := hk2 s₁ a s' hrun
+      refine ⟨base, fun j hj => (hk s₁ a s' hrun).2 _ _ ?_, x, hx, he⟩
       subst hs
       rw [hc j hj (hl ▸ hj), consecutiveFrom_getElem hcons j (hl ▸ hj)]
   unfold placeAtom
@@ -173,7 +190,9 @@ theorem placeAtom_fa (p : V) (run : List V) (st : St) :
         dsimp only
         split
         · exact wp_bind.mpr wp_failP
-        · exact key _ _ s₁ fun s' => by mono_straight
+        · exact key _ _ s₁ (fun s' => by mono_straight) fun s' => by
+            exact wp_bind.mpr fun c s₂ _ => wp_mono (bindTo_at p _ s₂) fun _ s h =>
+              ⟨_, h, fun n e he => by cases he⟩
       · exact wp_failP
     · exact wp_failP
   · simp only [↓reduceIte]
@@ -183,12 +202,14 @@ theorem placeAtom_fa (p : V) (run : List V) (st : St) :
       simp only
       refine wp_bind.mpr fun base s₁ _ => ?_
       dsimp only
-      exact key base _ s₁ fun s' => by mono_straight
+      exact key base _ s₁ (fun s' => by mono_straight) fun s' => by
+        exact wp_bind.mpr fun o s₂ _ => wp_mono (bindTo_at p _ s₂) fun _ s h =>
+          ⟨_, h, fun n e he => by cases he; exact ⟨rfl, fun h0 => by simp [h0] at hr⟩⟩
 
 mutual
 /-- **Every `frameAddr` run of a placed block is in consecutive cells.** -/
 theorem blockFa : ∀ (ss : List Stmt) (st : St) (p : V) (run : List V),
-    Atom.frameAddr p run ∈ atomsOfL ss → wpP (placeBlock ss) ctx st fun _ s => RunIn run s.locs
+    Atom.frameAddr p run ∈ atomsOfL ss → wpP (placeBlock ss) ctx st fun _ s => RunIn p run s.locs
   | [], _, _, _, h => by simp [atomsOfL] at h
   | s :: rest, st, p, run, h => by
       rw [placeBlock]
@@ -199,7 +220,7 @@ theorem blockFa : ∀ (ss : List Stmt) (st : St) (p : V) (run : List V),
       · exact wp_pass fun _ _ => wp_pass fun _ _ => blockFa rest _ p run h
 
 theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List V),
-    Atom.frameAddr p run ∈ atomsOfS s → wpP (placeStmt s rest) ctx st fun _ s => RunIn run s.locs
+    Atom.frameAddr p run ∈ atomsOfS s → wpP (placeStmt s rest) ctx st fun _ s => RunIn p run s.locs
   | .atom a, rest, st, p, run, h => by
       simp only [atomsOfS, List.mem_singleton] at h
       subst h
@@ -237,7 +258,7 @@ theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List
 
 theorem armsFa : ∀ (arms : List (List Stmt)) (j n : ℕ) (base : Cell) (exit : ArmExit) (st : St)
     (p : V) (run : List V), Atom.frameAddr p run ∈ atomsOfA arms →
-    wpP (placeArms arms j n base exit) ctx st fun _ s => RunIn run s.locs
+    wpP (placeArms arms j n base exit) ctx st fun _ s => RunIn p run s.locs
   | [], _, _, _, _, _, _, _, h => by simp [atomsOfA] at h
   | arm :: more, j, n, base, exit, st, p, run, h => by
       simp only [atomsOfA, List.mem_append] at h
@@ -245,7 +266,7 @@ theorem armsFa : ∀ (arms : List (List Stmt)) (j n : ℕ) (base : Cell) (exit :
         placeArmsL more (j + 1) n base e s
       rw [placeArms]
       rcases h with h | h
-      · have hM : ∀ st, wpP (inBlock (placeBlock arm)) ctx st fun _ s => RunIn run s.locs :=
+      · have hM : ∀ st, wpP (inBlock (placeBlock arm)) ctx st fun _ s => RunIn p run s.locs :=
           inBlock_fa (fun st => blockFa arm st p run h)
         generalize placeArms more (j + 1) n base = PA at hL ⊢
         generalize inBlock (placeBlock arm) = IB at hM ⊢
@@ -275,7 +296,7 @@ theorem armsFa : ∀ (arms : List (List Stmt)) (j n : ℕ) (base : Cell) (exit :
               let __do_lift ← get
               let blocks ← PA e
               modify fun s => { s with next := max s.next __do_lift.next }
-              pure ((blk ++ leave) :: blocks)) ctx s₁ fun _ s => RunIn run s.locs :=
+              pure ((blk ++ leave) :: blocks)) ctx s₁ fun _ s => RunIn p run s.locs :=
           fun e leave s₁ => wp_bind.mpr (wp_get.mpr (wp_estLF (hM _ _) fun _ _ =>
             LocsAt.mod_bind (LocsLe.refl _) LocsAt.pure))
         dsimp only
@@ -293,17 +314,38 @@ section Fn
 
 variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : TracedFn} {pf : Placed}
 
-/-- **A placed function's `frameAddr` runs are in consecutive cells.** -/
-theorem placeFn_runs (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}
-    (ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body) :
-    ∃ b, ∀ k (hk : k < run.length), pf.locs[run[k]]? = some (.cell (b + k)) := by
+/-- `RunIn` of a placed function's `frameAddr`. -/
+theorem placeFn_runIn (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}
+    (ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body) : RunIn p run pf.locs := by
   obtain ⟨st', hrun, rfl, -, -, -, -⟩ := placeFn_ok h
   have hw : wpP (placeBody tf) (ctxOf loops sigs tf) (initSt loops t tf)
-      fun _ s => RunIn run s.locs := by
+      fun _ s => RunIn p run s.locs := by
     unfold placeBody
     exact wp_pass fun _ _ => wp_estF (blockFa _ _ p run ha) fun _ _ =>
       MonoAt.bind flush_mono fun _ _ _ => by mono_straight
   exact hw () st' hrun
+
+/-- **A placed function's `frameAddr` runs are in consecutive cells.** -/
+theorem placeFn_runs (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}
+    (ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body) :
+    ∃ b, ∀ k (hk : k < run.length), pf.locs[run[k]]? = some (.cell (b + k)) :=
+  let ⟨b, hb, _⟩ := placeFn_runIn h ha
+  ⟨b, hb⟩
+
+/-- **A placed function's `frameAddr` pointer kept shifted is shifted by its run's first
+cell.** -/
+theorem placeFn_addrBase (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}
+    (ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body) {n e : ℕ}
+    (hl : pf.locs[p]? = some (.shifted n e)) :
+    ∃ r0 rs, run = r0 :: rs ∧ pf.locs[r0]? = some (.cell e) := by
+  obtain ⟨b, hb, x, hx, he⟩ := placeFn_runIn h ha
+  rw [hl] at hx
+  cases hx
+  obtain ⟨rfl, hne⟩ := he n e rfl
+  obtain ⟨r0, rs, rfl⟩ := List.exists_cons_of_ne_nil hne
+  have h0 := hb 0 (by simp)
+  simp only [List.getElem_cons_zero, Nat.add_zero] at h0
+  exact ⟨r0, rs, rfl, h0⟩
 
 end Fn
 
