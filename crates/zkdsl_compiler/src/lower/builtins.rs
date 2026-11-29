@@ -499,8 +499,10 @@ impl FnLower<'_> {
                 }
                 let dst = self.bits_dest(&args[0], ndigits, f);
                 let value = self.expr(&args[1]);
-                let (start, start_cell) = match self.try_const_index(&args[5]) {
-                    Some(k) => (k, None),
+                // An integer start is a bit offset, refused past `u32` as every compile-time index is: only a
+                // start with no integer reading is a runtime g-power.
+                let (start, start_cell) = match self.try_const_int(&args[5]) {
+                    Some(_) => (self.const_index(&args[5]), None),
                     None => (0, Some(self.expr(&args[5]))),
                 };
                 self.pending.push(Hint::Resolved(RHint::DigitDecomposeExp {
