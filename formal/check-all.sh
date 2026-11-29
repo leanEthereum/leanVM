@@ -262,10 +262,10 @@ together() {
   for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
-    if once "cache:$p"; then bg "$p: lake exe cache get" cache_get_in "$p"; fi
-  done
-  wait_bg
+  # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
+  # are asked there, so their own packages are never read.
+  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
