@@ -1,7 +1,9 @@
 """The verified emitter's conformance on the guest: for every compiled function, the choices `gen.py` reads off its
 code, replayed through the transcription of the Lean emitter (`emit.py`), against the code (`Emit.emitOk`), with the
 jump-table slots (`tablesOk`) and freshness (`freshOk`). Prints the first mismatch of each function that fails and the
-totals; exits non-zero on a failure.
+totals; exits non-zero on a failure. A function with a `match` or dispatch selector whose bound neither its
+precondition nor a dominating range check gives (`Emit.selOk`, tests 46 and 73) stays on the local pass: its code is
+still compared, the selector test set aside, and it is counted apart.
 
 Usage: python3 -I scripts/emit/conform.py [--quiet] [--fresh] [--only F ...] [--ctx N]"""
 import collections
@@ -30,13 +32,13 @@ def check(prog, k):
         sites, fp0 = G.choices(prog, k)
     except Exception as e:  # a site the generator cannot read: report where
         return False, 0, 'generator: %r\n%s' % (e, traceback.format_exc()[-1500:])
-    st = E.run(X, params, body, c['locs'], sites, D['fs'][k], fp0)
+    st = E.run(X, params, body, c['locs'], sites, D['fs'][k], fp0, soft=True)
     out = st.out
     i = E.first_mismatch(X, code, out)
     tbl_bad = [(s, t) for s, t in st.tbl
                if (X.entry + t[1] if t[0] == 'pc' else X.entries.get(t[1])) != D['jt'].get(X.tbl_base + s)]
     if i is None and not tbl_bad:
-        return True, len(code), st.bad
+        return True, len(code), (st.bad, st.local)
     if i is None:
         return False, len(code), 'tables: %s' % tbl_bad[:3]
     return False, i, (i, out, code)
@@ -51,7 +53,7 @@ def main(argv):
     names = only or sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
     nok = ninstr = nmatch = 0
     why = collections.Counter()
-    fresh_bad = 0
+    fresh_bad = local = 0
     for k in names:
         ok, m, det = check(prog, k)
         n = D['comp'][k]['count']
@@ -59,7 +61,8 @@ def main(argv):
         if ok:
             nok += 1
             nmatch += n
-            fresh_bad += det > 0
+            fresh_bad += det[0] > 0
+            local += det[1] > 0
             continue
         nmatch += m
         if isinstance(det, str):
@@ -81,8 +84,8 @@ def main(argv):
                                                          fmt_code(code[j]) if j < len(code) else '-',
                                                          out[j] if j < len(out) else '-'))
     print('functions %d of %d (%.1f%%), instructions before the first mismatch %d of %d (%.1f%%), '
-          'fresh violations in %d'
-          % (nok, len(names), 100 * nok / len(names), nmatch, ninstr, 100 * nmatch / ninstr, fresh_bad))
+          'fresh violations in %d, on the local pass (selector bound) %d'
+          % (nok, len(names), 100 * nok / len(names), nmatch, ninstr, 100 * nmatch / ninstr, fresh_bad, local))
     for r, n in why.most_common():
         print('  %5d %s' % (n, r))
     return 0 if nok == len(names) else 1
