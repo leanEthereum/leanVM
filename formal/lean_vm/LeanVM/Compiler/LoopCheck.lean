@@ -226,11 +226,11 @@ def loopFnB (lps : Loops) (tf : TracedFn) : Bool :=
 counts are their callees' runs (`siteOk`), its dispatches call no loop helper (`dispatchOk`), no
 call site or dispatch names the function itself (a loop helper's closing call is no call site),
 and a loop helper's closing call (`loopNext`, whose callee frame is the next one, reserved with
-the loop's block) is only a loop helper's. -/
+the loop's block) is only a loop helper's, to itself. -/
 def loopB (lps : Loops) (tf : TracedFn) (pf : Placed) : Bool :=
   (callSites pf.fn.body).all (fun cs => siteOk lps tf.core.body cs && cs.callee != tf.core.name) &&
     (dispatchSites pf.fn.body).all (fun d => dispatchOk d && !d.1.contains tf.core.name) &&
-    ((loopNexts pf.fn.body).isEmpty || tf.core.loop)
+    (loopNexts pf.fn.body).all (fun g => g == tf.core.name && tf.core.loop)
 
 end
 end LeanVM.Compiler.Complete
