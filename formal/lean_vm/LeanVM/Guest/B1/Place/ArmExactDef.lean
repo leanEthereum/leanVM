@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Bits.MeaningP
 public import LeanVM.Guest.B1.Place.ArmRoots
+import LeanVM.Guest.KernelRfl
 
 /-!
 # The arms' exactness check
@@ -68,6 +69,116 @@ theorem exactJ_succ (d j : ℕ) :
 
 /-- Root `k`'s name is `armExactS`. -/
 noncomputable def exRootS (k : ℕ) : Bool := armExactS ((Data.nameT.find k).getD "")
+
+/-! ### The forms the kernel evaluates -/
+
+theorem headOk_or (p : Atom → Bool) (q : Atom → Atom → Bool) (a : Atom) (rest : List Stmt) :
+    (!p a || Stmt.headOk p q a rest) = Stmt.headOk p q a rest := by
+  unfold Stmt.headOk
+  split <;> cases p a <;> rfl
+
+/-- `Stmt.nextOk p q s`, by the recursor; an atom not satisfying `p` reads nothing after it. -/
+noncomputable def nextR (p : Atom → Bool) (q : Atom → Atom → Bool) (s : Stmt) : List Stmt → Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ List Stmt → Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a rest ↦ !p a || Stmt.headOk p q a rest) (fun _ _ _ rz rn _ ↦ rz && rn) (fun _ _ ra _ ↦ ra)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    true (fun _ rest r rs ↦ r rest && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+/-- `Stmt.blockNextOk p q`, by the recursor. -/
+noncomputable def nextLR (p : Atom → Bool) (q : Atom → Atom → Bool) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ List Stmt → Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a rest ↦ !p a || Stmt.headOk p q a rest) (fun _ _ _ rz rn _ ↦ rz && rn) (fun _ _ ra _ ↦ ra)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    true (fun _ rest r rs ↦ r rest && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+/-- `Stmt.armsNextOk p q`, by the recursor. -/
+noncomputable def nextAR (p : Atom → Bool) (q : Atom → Atom → Bool) (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ List Stmt → Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a rest ↦ !p a || Stmt.headOk p q a rest) (fun _ _ _ rz rn _ ↦ rz && rn) (fun _ _ ra _ ↦ ra)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    true (fun _ rest r rs ↦ r rest && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+mutual
+theorem nextR_eq (p : Atom → Bool) (q : Atom → Atom → Bool) :
+    ∀ (s : Stmt) (rest : List Stmt), nextR p q s rest = Stmt.nextOk p q s rest
+  | .atom a, rest => by
+    show (!p a || Stmt.headOk p q a rest) = _
+    rw [headOk_or, Stmt.nextOk]
+  | .ite _ z n, _ => by
+    show (nextLR p q z && nextLR p q n) = _
+    rw [nextLR_eq p q z, nextLR_eq p q n, Stmt.nextOk]
+  | .match_ _ arms, _ => by
+    show nextAR p q arms = _
+    rw [nextAR_eq p q arms, Stmt.nextOk]
+  | .call .., _ => by simp [nextR, Stmt.nextOk]
+  | .callIf .., _ => by simp [nextR, Stmt.nextOk]
+  | .dispatch .., _ => by simp [nextR, Stmt.nextOk]
+  | .ret _, _ => by simp [nextR, Stmt.nextOk]
+
+theorem nextLR_eq (p : Atom → Bool) (q : Atom → Atom → Bool) :
+    ∀ ss : List Stmt, nextLR p q ss = Stmt.blockNextOk p q ss
+  | [] => by simp [nextLR, Stmt.blockNextOk]
+  | s :: ss => by
+    show (nextR p q s ss && nextLR p q ss) = _
+    rw [nextR_eq p q s ss, nextLR_eq p q ss, Stmt.blockNextOk]
+
+theorem nextAR_eq (p : Atom → Bool) (q : Atom → Atom → Bool) :
+    ∀ bs : List (List Stmt), nextAR p q bs = Stmt.armsNextOk p q bs
+  | [] => by simp [nextAR, Stmt.armsNextOk]
+  | b :: bs => by
+    show (nextLR p q b && nextAR p q bs) = _
+    rw [nextLR_eq p q b, nextAR_eq p q bs, Stmt.armsNextOk]
+end
+
+/-- `exLoc j`, as the kernel evaluates it: the callees once (`idxdCallees`), the body by the recursor. -/
+noncomputable def exLocR (j : ℕ) : Bool :=
+  cond (idxdCallees j) (match coreAt j with | some fn => nextLR isComputed pinsInverse fn.body | none => false) false
+
+theorem exLocR_eq (j : ℕ) : exLocR j = exLoc j := by
+  unfold exLocR exLoc idxdCallees
+  cases coreAt j with
+  | none => rfl
+  | some fn => simp only [cond_false_eq, nextLR_eq, calleesLR_eq]
+
+/-- `armExactOk name j`, as the kernel evaluates it: its shared part once (`armHead`), the body by the recursor. -/
+noncomputable def armExactOkR (name : String) (j : ℕ) : Bool :=
+  cond (armHead name j) (match coreAt j with | some fn => nextLR isComputedNW pinsInverse fn.body | none => false)
+    false
+
+theorem armExactOkR_eq (name : String) (j : ℕ) : armExactOkR name j = armExactOk name j := by
+  unfold armExactOkR armHead idxdCallees armExactOk
+  rw [coreAt_eq]
+  cases coreProgram[j]? with
+  | none => rfl
+  | some fn =>
+    simp only [cond_false_eq, nextLR_eq, calleesLR_eq]
+    generalize (fn.name == name) = a
+    generalize armIdxs.contains j = b
+    generalize Stmt.blockNextOk isComputedNW pinsInverse fn.body = c
+    generalize (Stmt.blockCallees fn.body).all (fun g => (calleeIdx j g).isSome) = d
+    cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+/-- The indices of `armExactS`'s names: `is_zero` and `lpTable`'s, in order. -/
+def exIdxs : List ℕ := idx% «is_zero» :: names_idx% lpTable
+
+theorem exIdxs_names : exIdxs.map Data.nameT.find = ("is_zero" :: lpTable.map (·.1)).map some := by
+  kernel_rfl
+
+/-- Root `k` is `armExactS` by its index (`exRootS_of`): the kernel tests a bit, never a name's characters. -/
+noncomputable def exRootB (k : ℕ) : Bool := (bitsOf 0 exIdxs).testBit k
+
+theorem exRootS_of {k : ℕ} (h : exRootB k = true) : exRootS k = true := by
+  have hk : k ∈ exIdxs := by simpa using (testBit_bitsOf exIdxs 0 k).mp h
+  have hm := List.mem_map_of_mem (f := Data.nameT.find) hk
+  rw [exIdxs_names, List.mem_map] at hm
+  obtain ⟨g, hg, he⟩ := hm
+  unfold exRootS armExactS
+  rw [← he, Option.getD_some]
+  simp only [List.mem_cons, List.mem_map] at hg
+  rcases hg with rfl | ⟨e, he', rfl⟩
+  · simp
+  · simp only [Bool.or_eq_true, List.any_eq_true, beq_iff_eq]
+    exact .inr ⟨e, he', rfl⟩
 
 /-- **Each root's name is `armExactS` or it is exact for free**, from the groups' checks (`ArmFree0` to
 `ArmFree5`). -/
