@@ -65,28 +65,6 @@ theorem ones_addOne {st : MSt} {c d : Cell} :
 @[simp] theorem addH_ones (st : MSt) (o k : ℕ) : (st.addH o k).ones = st.ones := rfl
 @[simp] theorem addOne_S (st : MSt) (c : Cell) : (st.addOne c).S = st.S := rfl
 @[simp] theorem addOne_H (st : MSt) (c : Cell) : (st.addOne c).H = st.H := rfl
-@[simp] theorem add_sets (st : MSt) (c : Cell) : (st.add c).sets = st.sets := rfl
-@[simp] theorem addH_sets (st : MSt) (o k : ℕ) : (st.addH o k).sets = st.sets := rfl
-@[simp] theorem addOne_sets (st : MSt) (c : Cell) : (st.addOne c).sets = st.sets := rfl
-@[simp] theorem addSet_S (st : MSt) (c : Cell) (l : ℕ × ℕ) : (st.addSet c l).S = st.S := rfl
-@[simp] theorem addSet_H (st : MSt) (c : Cell) (l : ℕ × ℕ) : (st.addSet c l).H = st.H := rfl
-@[simp] theorem addSet_ones (st : MSt) (c : Cell) (l : ℕ × ℕ) : (st.addSet c l).ones = st.ones := rfl
-
-theorem foldAdd_sets (b : ℕ) : ∀ (l : List ℕ) (st : MSt),
-    (l.foldl (fun st k => st.add (b + k)) st).sets = st.sets
-  | [], _ => rfl
-  | k :: l, st => by rw [List.foldl_cons, foldAdd_sets b l]; rfl
-
-theorem foldAddH_sets (o lo : ℕ) : ∀ (l : List ℕ) (st : MSt),
-    (l.foldl (fun st k => st.addH o (lo + k)) st).sets = st.sets
-  | [], _ => rfl
-  | k :: l, st => by rw [List.foldl_cons, foldAddH_sets o lo l]; rfl
-
-@[simp] theorem addRun_sets (st : MSt) (b len : ℕ) : (st.addRun b len).sets = st.sets :=
-  foldAdd_sets b _ st
-
-@[simp] theorem addHRun_sets (st : MSt) (o lo len : ℕ) : (st.addHRun o lo len).sets = st.sets :=
-  foldAddH_sets o lo _ st
 
 theorem has_foldAdd (b d : ℕ) : ∀ (l : List ℕ) (st : MSt),
     (l.foldl (fun st k => st.add (b + k)) st).has d = true ↔ (∃ k ∈ l, d = b + k) ∨ st.has d = true
@@ -172,7 +150,6 @@ structure MInv (M : ℕ → E) (fp : ℕ) (st : MSt) (a : Track) : Prop where
   S : ∀ c, st.has c = true → a.W (fp + c)
   H : ∀ o k, st.hasH o k = true → ∀ b, (M (fp + o)).limb 0 * g ^ k = g ^ b → b < maxCells → a.W b
   ones : ∀ c, st.ones.contains c = true → M (fp + c) = 1
-  sets : ∀ c l, st.sets.get? c = some l → st.has c = true ∧ M (fp + c) = word l.1 l.2
 
 variable {M : ℕ → E} {fp : ℕ} {st st' : MSt} {a a' : Track}
 
@@ -182,10 +159,10 @@ def Grows (a a' : Track) : Prop := ∀ c, a.W c → a'.W c
 theorem grows_add (a : Track) (P : ℕ → Prop) : Grows a (a.add P) := fun _ h => Or.inl h
 
 theorem MInv.res (h : MInv M fp st a) (b : Bool) : MInv M fp { st with res := b } a :=
-  ⟨h.S, h.H, h.ones, h.sets⟩
+  ⟨h.S, h.H, h.ones⟩
 
 theorem MInv.mono (h : MInv M fp st a) (hw : Grows a a') : MInv M fp st a' :=
-  ⟨fun c hc => hw _ (h.S c hc), fun o k hk b hb hm => hw _ (h.H o k hk b hb hm), h.ones, h.sets⟩
+  ⟨fun c hc => hw _ (h.S c hc), fun o k hk b hb hm => hw _ (h.H o k hk b hb hm), h.ones⟩
 
 theorem MInv.add (h : MInv M fp st a) (hw : Grows a a') {c : Cell} (hc : a'.W (fp + c)) :
     MInv M fp (st.add c) a' where
@@ -195,7 +172,6 @@ theorem MInv.add (h : MInv M fp st a) (hw : Grows a a') {c : Cell} (hc : a'.W (f
     · exact hw _ (h.S d hd)
   H o k hk b hb hm := hw _ (h.H o k hk b hb hm)
   ones := h.ones
-  sets d l hd := ⟨MSt.has_add.mpr (Or.inr (h.sets d l hd).1), (h.sets d l hd).2⟩
 
 theorem MInv.addH (h : MInv M fp st a) (hw : Grows a a') {o k : ℕ}
     (hk : ∀ b, (M (fp + o)).limb 0 * g ^ k = g ^ b → b < maxCells → a'.W b) :
@@ -206,7 +182,6 @@ theorem MInv.addH (h : MInv M fp st a) (hw : Grows a a') {o k : ℕ}
     · exact hk b hb hm
     · exact hw _ (h.H o' k' hk' b hb hm)
   ones := h.ones
-  sets d l hd := by simpa [MSt.has] using h.sets d l (by simpa using hd)
 
 theorem MInv.addOne (h : MInv M fp st a) {c : Cell} (hc : M (fp + c) = 1) :
     MInv M fp (st.addOne c) a where
@@ -216,18 +191,6 @@ theorem MInv.addOne (h : MInv M fp st a) {c : Cell} (hc : M (fp + c) = 1) :
     rcases MSt.ones_addOne.mp hd with rfl | hd
     · exact hc
     · exact h.ones d hd
-  sets d l hd := by simpa [MSt.has] using h.sets d l (by simpa using hd)
-
-theorem MInv.addSet (h : MInv M fp st a) {c : Cell} {l : ℕ × ℕ} (hs : st.has c = true)
-    (hc : M (fp + c) = word l.1 l.2) : MInv M fp (st.addSet c l) a where
-  S := h.S
-  H := h.H
-  ones := h.ones
-  sets d l' hd := by
-    simp only [MSt.addSet, NMap.get?_insert] at hd
-    split at hd
-    · next he => subst he; cases hd; exact ⟨hs, hc⟩
-    · exact h.sets d l' hd
 
 theorem MInv.addRun (h : MInv M fp st a) (hw : Grows a a') {b len : ℕ}
     (hc : ∀ k < len, a'.W (fp + (b + k))) : MInv M fp (st.addRun b len) a' where
@@ -238,8 +201,6 @@ theorem MInv.addRun (h : MInv M fp st a) (hw : Grows a a') {b len : ℕ}
     · exact hw _ (h.S d hd)
   H o k hk b hb hm := hw _ (h.H o k (by simpa [MSt.hasH] using hk) b hb hm)
   ones d hd := h.ones d (by simpa using hd)
-  sets d l hd := ⟨MSt.has_addRun.mpr (Or.inr (h.sets d l (by simpa using hd)).1),
-    (h.sets d l (by simpa using hd)).2⟩
 
 theorem MInv.addHRun (h : MInv M fp st a) (hw : Grows a a') {o lo len : ℕ}
     (hk : ∀ j < len, ∀ b, (M (fp + o)).limb 0 * g ^ (lo + j) = g ^ b → b < maxCells → a'.W b) :
@@ -252,7 +213,6 @@ theorem MInv.addHRun (h : MInv M fp st a) (hw : Grows a a') {o lo len : ℕ}
       exact this hb hm
     · exact hw _ (h.H o' k' hk' b hb hm)
   ones d hd := h.ones d (by simpa using hd)
-  sets d l hd := by simpa [MSt.has] using h.sets d l (by simpa using hd)
 
 /-- Two powers of `g` below `maxCells` that agree have one exponent. -/
 theorem cell_eq {x : K} {k b b' : ℕ} (h : x * g ^ k = g ^ b) (h' : x * g ^ k = g ^ b')
@@ -306,16 +266,12 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       exact ⟨_, rfl, hI.mono (grows_add _ _)⟩
   | @set c kv k =>
       have hadd : MInv M fp (st.add c) (a.add (· = fp + c)) := hI.add (grows_add _ _) (Or.inr rfl)
-      have hc : (st.add c).has c = true := MSt.has_add.mpr (Or.inl rfl)
       refine ⟨_, rfl, ?_⟩
       simp only [opIn] at h
       split at h
       · cases h
-        have h1 := hset c k 1 0 rfl rfl
-        exact (hadd.addOne (h1.trans (by rw [word, K.ofBits_one, K.ofBits_zero, ← ofK_eq_ofLimbs,
-          ofK_one]))).addSet (by simpa [MSt.has] using hc) h1
-      · cases h
-        exact hadd.addSet hc (hset c k _ _ rfl rfl)
+        exact hadd.addOne ((hset c k 1 0 rfl rfl).trans (by rw [word, K.ofBits_one, K.ofBits_zero,
+          ← ofK_eq_ofLimbs, ofK_one]))
       · cases h
         exact hadd
   | xor =>
@@ -737,8 +693,7 @@ theorem joinAll_sound {base w : MSt} {ws : List MSt} (hb : MInv M fp base a) (hw
   | nil => exact hb
   | cons w0 rest =>
       simp only [joinAll]
-      refine ⟨fun c hc => ?_, fun o k hk => ?_, fun c hc => ?_, fun c l hl =>
-        ⟨(nmap_foldInsert _ _).mpr (Or.inr (hb.sets c l hl).1), (hb.sets c l hl).2⟩⟩
+      refine ⟨fun c hc => ?_, fun o k hk => ?_, fun c hc => ?_⟩
       · rcases (nmap_foldInsert _ _).mp hc with hc | hc
         · simp only [List.mem_filter, List.all_eq_true] at hc
           exact hwI.S c (hc.2 w hw)
@@ -834,32 +789,67 @@ theorem solveAtom_cells {cx : MCx} {left : Bool} {x y z : Cell} {c : Atom}
 
 /-! ## `HeapBuf` pairs -/
 
-/-- Cell `n` of the frame at `fp` holds `g^k`. -/
-def powAt (M : ℕ → E) (fp n k : ℕ) : Bool := decide (M (fp + n) = ofK (g ^ k))
-
-/-- A cell the check knows a `SET` wrote `g^k` into holds `g^k`. -/
-theorem MInv.setPow_pow (h : MInv M fp st a) {n k : ℕ} (hk : k < u32Bound)
-    (hs : setPow st.sets n k = true) : powAt M fp n k = true := by
-  simp only [setPow, beq_iff_eq] at hs
-  have hw := (h.sets n _ hs).2
-  simp only [word, K.ofBits_toNat, K.ofBits_zero, ← ofK_eq_ofLimbs] at hw
-  rw [gpowK_eq (lt_of_lt_of_le hk (by unfold u32Bound u128Bound; norm_num))] at hw
-  unfold powAt
-  rw [hw]
-  exact decide_eq_true rfl
-
-/-- **A `HeapBuf` pair the check accepts holds of the memory**: its folded constant size's cell
-holds `g^k`. -/
-theorem MInv.bufFor (h : MInv M fp st a) {locs : VMap Loc} {ch : Core.Hint} {rh : RHint}
-    (hb : bufForB locs (setPow st.sets) ch rh = true) : bufForB locs (powAt M fp) ch rh = true :=
-  bufForB_mono hb fun _ _ hk hs => h.setPow_pow hk hs
+open LeanVM.Core.Memory in
+/-- **A folded size holds on the path**: on a path through a block that makes `v` the word `g^k`
+before anything names it (`constPow`), its events holding, an event naming `v` has `v` hold `g^k`:
+the path passed the block's `const v (g^k)` before it. -/
+theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
+    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, constPow ss v k = true →
+      walk σ ss = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → (∃ e ∈ es, v ∈ e.uses) → σ v = gpowE k
+  | [], _, _, h, _, _, _ => by simp [constPow] at h
+  | s :: ss, es, vs, h, hw, hh, hex => by
+      simp only [constPow, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+        Bool.not_true] at h
+      rw [walk] at hw
+      rcases h with h | ⟨hn, h⟩
+      · split at h
+        · next d e =>
+          simp only [Bool.and_eq_true, beq_iff_eq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          have hm : Ev.atom (.const d (gpowE k)) ∈ es := by
+            simp only [walk1, Out.seq] at hw
+            cases hw2 : walk σ ss with
+            | fall _ => simp [hw2, Out.pre] at hw
+            | ret _ _ =>
+                simp only [hw2, Out.pre, Out.ret.injEq] at hw
+                rw [← hw.1]
+                exact List.mem_append_left _ (List.mem_singleton_self _)
+            | stuck => simp [hw2, Out.pre] at hw
+          exact hh _ hm
+        · cases h
+      · have hnot : ∀ e (es1 : List Ev), (∀ e ∈ es1, ∀ w ∈ e.uses, w ∈ Stmt.uses s) → e ∈ es1 →
+            v ∈ e.uses → False := fun e _ hu he hv => by
+          have := hu e he v hv
+          exact absurd this (by simpa using hn)
+        have hwi := walk1_within (σ := σ) s
+        obtain ⟨e, he, hv⟩ := hex
+        cases hw1 : walk1 σ s with
+        | fall es1 =>
+            rw [hw1] at hw hwi
+            simp only [Out.seq] at hw
+            cases hw2 : walk σ ss with
+            | fall _ => simp [hw2, Out.pre] at hw
+            | ret es2 vs2 =>
+                simp only [hw2, Out.pre, Out.ret.injEq] at hw
+                obtain ⟨rfl, rfl⟩ := hw
+                rcases List.mem_append.mp he with he | he
+                · exact (hnot e es1 hwi.1 he hv).elim
+                · exact constPow_holds h hw2 (fun e he => hh e (List.mem_append_right _ he))
+                    ⟨e, he, hv⟩
+            | stuck => simp [hw2, Out.pre] at hw
+        | ret es1 vs1 =>
+            rw [hw1] at hw hwi
+            simp only [Out.seq, Out.ret.injEq] at hw
+            obtain ⟨rfl, rfl⟩ := hw
+            exact (hnot e es1 hwi.1 he hv).elim
+        | stuck => simp [hw1, Out.seq] at hw
 
 /-- The pairs `pairQ` accepted: each `HeapBuf` hint fired with the core `HeapBuf` atom it is
 paired with, by position, both queues' leftovers after them. -/
-theorem pairQ_pairs {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} :
-    ∀ {bq : List RHint} {cq : List Core.Hint} {q}, pairQ locs sets bq cq = some q →
+theorem pairQ_pairs {locs : VMap Loc} {pk : V → ℕ → Bool} :
+    ∀ {bq : List RHint} {cq : List Core.Hint} {q}, pairQ locs pk bq cq = some q →
       ∀ i, i < bq.length → i < cq.length → ∀ rh ch, bq[i]? = some rh → cq[i]? = some ch →
-        bufForB locs (setPow sets) ch rh = true
+        bufForB locs pk ch rh = true
   | [], _, _, _, i, h1, _, _, _, _, _ => absurd h1 (by simp)
   | _ :: _, [], _, _, i, _, h2, _, _, _, _ => absurd h2 (by simp)
   | rh' :: bq, ch' :: cq, q, h, i, h1, h2, rh, ch, hr, hc => by
@@ -872,6 +862,10 @@ theorem pairQ_pairs {locs : VMap Loc} {sets : NMap (ℕ × ℕ)} :
             exact pairQ_pairs h i (by simp at h1; omega) (by simp at h2; omega) rh ch
               (by simpa using hr) (by simpa using hc)
       · cases h
+
+/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms constPow_holds
 
 /-- info: 'LeanVM.Compiler.opIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

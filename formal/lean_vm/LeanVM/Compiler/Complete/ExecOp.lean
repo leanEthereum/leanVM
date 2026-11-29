@@ -217,7 +217,7 @@ theorem Ok.cellAt_eq (hX : X.Ok) {d p : V} {off n o2 : ℕ} (he : Ev.atom (.load
   rcases hl with ⟨hc, rfl⟩ | ⟨ex, hc, rfl⟩
   · have hcp : cellP X.pf.locs p = some n := by simp [cellP, hc]
     rw [(hX.cell p hp n hcp).2]
-  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted p hp n ex hc
+  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted _ p he rfl n ex hc
     rw [hσ, LeanVM.Compiler.limb_mul_ofK (by rw [hb']; exact isInK_ofK _), mul_assoc, addressOfIndex,
       addressOfIndex, addressOfIndex, ← pow_add]
 
@@ -281,14 +281,11 @@ theorem heapDest_buf {g : Core.Hint} (h : isHeapBufB g = true) : Hint.heapDest g
   cases g <;> simp_all [isHeapBufB, Hint.heapDest]
 
 theorem _root_.LeanVM.Compiler.MInv.congr {M : ℕ → E} {fp : ℕ} {st st' : MSt} {a : Track} (h : MInv M fp st a)
-    (hS : st'.S = st.S) (hH : st'.H = st.H) (ho : st'.ones = st.ones) (hs : st'.sets = st.sets) :
+    (hS : st'.S = st.S) (hH : st'.H = st.H) (ho : st'.ones = st.ones) :
     MInv M fp st' a :=
   ⟨fun c hc => h.S c (by simpa [MSt.has, hS] using hc),
     fun o k hk => h.H o k (by simpa [MSt.hasH, hH] using hk),
-    fun c hc => h.ones c (by simpa [ho] using hc),
-    fun c l hl => by
-      have := h.sets c l (by rwa [hs] at hl)
-      exact ⟨by simpa [MSt.has, hS] using this.1, this.2⟩⟩
+    fun c hc => h.ones c (by simpa [ho] using hc)⟩
 
 theorem getLast_cur {en : List Ev} {c0 : Option Atom} {as : List Atom} {c : Atom}
     (hl : ∀ c, c0 = some c → en.getLast? = some (Ev.atom c))
@@ -313,7 +310,7 @@ theorem Ok.winv_pass (hX : X.Ok) {en : List Ev} {nb nxt : ℕ} {st st1 : MSt} {a
   have hqa : ∀ y ∈ as, qOf y = [] := fun y hy => List.flatMap_eq_nil_iff.mp hq y hy
   have hes : ∀ y ∈ ys, Ev.atom y ∈ X.es := fun y hy =>
     ((((doneEv_prefix _ st1).trans hpfx)).subset (by rw [hd]; simp [hy]))
-  refine hI.extend hX hpfx hd (fun _ h => h) (hI.minv.congr hp.S hp.H hp.ones hp.sets) hI.next ?_ ?_ ?_ ?_
+  refine hI.extend hX hpfx hd (fun _ h => h) (hI.minv.congr hp.S hp.H hp.ones) hI.next ?_ ?_ ?_ ?_
     ?_ (fun k h1 h2 => absurd h2 (by omega)) ?_
   · intro s
     rw [hI.cur s, popsOf_atoms, List.flatMap_eq_nil_iff.mpr fun y hy => pops_noq _ _ (hqa y hy)]

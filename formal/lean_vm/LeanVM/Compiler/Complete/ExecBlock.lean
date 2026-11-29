@@ -45,9 +45,11 @@ def PathK (en : List Ev) (cs : List Stmt) (K : List Ev) : Prop :=
   | .ret E vs => en ++ E = X.es ∧ vs = X.vs
   | .stuck => False
 
-/-- The `HeapBuf` hints `F` the path fires from the `nb`-th on pair with its `HeapBuf` atoms. -/
+/-- The `HeapBuf` hints `F` the path fires from the `nb`-th on pair with its `HeapBuf` atoms
+(`bufForB`, a folded size one the body makes `g^k`, `constPow`). -/
 def PairsL (nb : ℕ) (F : List RHint) : Prop :=
-  ∀ k rh, F[k]? = some rh → ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ hintForB X.pf.locs ch rh = true
+  ∀ k rh, F[k]? = some rh → ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧
+    bufForB X.pf.locs (constPow X.tf.core.body) ch rh = true
 
 /-- **The walk's state**: `WInv` at the bump pointer past `nb` `HeapBuf`s and `nc` callees, the
 calls done `nc`, a callee frame reserved once one ran. -/
@@ -56,11 +58,11 @@ structure At (en : List Ev) (nb nc : ℕ) (st : MSt) (a : Track) : Prop where
   calls : (calls en).length = nc
   res : 0 < nc → st.res = true
 
-/-- **The atoms up to a control statement passed** (`drain`): the walk's invariant carries to them,
-on the same track. -/
+/-- **The atoms up to a control statement passed** (`drain`), no core hint queued after them: the
+walk's invariant carries to them, on the same track. -/
 def DrainStmt : Prop :=
   ∀ (X : IW), X.Ok → ∀ (cs cs1 : List Stmt) (st st1 : MSt), drain X.cx st cs = some (st1, cs1) →
-    ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
+    st1.hq = [] → ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
       en ++ (IW.leadAtoms cs).map .atom <+: X.es →
       ∃ as : List Atom, cs = as.map .atom ++ cs1 ∧ X.WInv (en ++ as.map .atom) nb nxt st1 a
 
@@ -74,6 +76,17 @@ def Mid (st' : MSt) (cs' : List Stmt) (K : List Ev) (nb1 : ℕ) (Q : ℕ → Pro
     Prop :=
   ∃ en' nc', X.At en' nb1 nc' st' a' ∧ X.PathK en' cs' K ∧ Q nc'
 
+/-- A piece's taken jumps land within the program and the cells. -/
+def KJOk (kj : List Kid → E → E → Prop) : Prop :=
+  ∀ ks d f, kj ks d f → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = f.limb 0 ∧ pc' < X.C.ops.size ∧
+    fp' < maxCells
+
+/-- The jump-table reads among a block's last `ex` statements (an arm's exit) read a selector in
+the table. -/
+def SelExit (ps : List PStmt) (ex : ℕ) : Prop :=
+  ∀ h x first dst (ps' : List PStmt) k, ps.drop k = .op h (.slot x first dst) :: ps' → ps'.length < ex →
+    X.SelIn x first
+
 /-- **A placed statement runs tracked**: from a track holding the walk's state, its instructions
 having their meaning on the honest memory, a tracked segment leaving it with the state after it
 held (past its last instruction, or by an arm's exit), or (by the frame's return or `main`'s end)
@@ -85,6 +98,7 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     CodeAt (blockOps X.pf.fn.body 0) pos (stmtOps s pos) →
     chkS X.cx s pos exit csk st = some (st', csk') →
     cplS X.prog X.Γ (addressOfIndex X.fp) X.σ s cs pos (X.ksOf ck nc) next kj kret khalt →
+    X.KJOk kj →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
     X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbS X.cx X.σ s csk pos ++ Fpost) →
@@ -92,11 +106,12 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     ((opsS X.σ s csk).2.2 = true → st'.res = true → Fpost = []) →
     ((opsS X.σ s csk).2.2 = false → Fpost = []) →
     (exit = true → (∃ h o, s = .op h o) → st'.hq = []) →
+    (exit = true → ∀ h x first dst, s = .op h (.slot x first dst) → X.SelIn x first) →
     X.TOut (X.pc0 + pos) a (pos + stmtSize s)
       (fun a' => (opsS X.σ s csk).2.2 = true ∧ (∃ as : List Atom, (opsS X.σ s cs).2.1 = as.map .atom ++ csk') ∧
         X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => next (opsS X.σ s cs).2.1 (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+      (fun d f a' => (opsS X.σ s csk).2.2 = true ∧ X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
@@ -108,16 +123,18 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     CodeAt (blockOps X.pf.fn.body 0) pos (blockOps ps pos) →
     chkL X.cx ps pos ex csk st = some st' →
     cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ps cs pos (X.ksOf ck nc) next kj kret khalt →
+    X.KJOk kj →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
     X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbL X.cx X.σ ps csk pos ++ Fpost) →
     nb + (pbL X.cx X.σ ps csk pos).length + Fpost.length = X.bufs.length →
     ((opsL X.σ ps csk).2 = true → st'.res = true → Fpost = []) →
     ((opsL X.σ ps csk).2 = false → Fpost = []) →
+    X.SelExit ps ex →
     X.TOut (X.pc0 + pos) a (pos + blockSize ps)
       (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => next (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun d f a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
@@ -202,6 +219,32 @@ theorem PairsL.take {nb : ℕ} {A B : List RHint} (h : X.PairsL nb (A ++ B)) : X
   intro k rh hk
   exact h k rh (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hk).1]; exact hk)
 
+/-- The function's entry state has empty `HeapBuf` queues. -/
+theorem entryS_queues (tf : TracedFn) : (entryS tf).bq = [] ∧ (entryS tf).cq = [] := by
+  have h1 := qeq_addRun ({} : MSt) 0 2
+  unfold entryS
+  split
+  · exact ⟨h1.1, h1.2.1⟩
+  · have h2 := h1.trans (qeq_addRun _ 2 tf.core.params.length)
+    split
+    · have h3 := h2.trans (qeq_add _ (2 + tf.core.params.length))
+      exact ⟨h3.1, h3.2.1⟩
+    · exact ⟨h2.1, h2.2.1⟩
+
+/-- **The `HeapBuf` hints of the body pair with the path's `HeapBuf` atoms** (`bufs_pair` from the
+entry state), the start of the body's tracked walk. -/
+theorem pairsL_body (hX : X.Ok) {st' : MSt}
+    (h : chkL X.cx X.pf.fn.body 0 0 X.tf.core.body (entryS X.tf) = some st') :
+    X.PairsL 0 (pbL X.cx X.σ X.pf.fn.body X.tf.core.body 0) := by
+  obtain ⟨-, hf⟩ := bufs_pair h hX.walk (entryS_queues X.tf).1 (entryS_queues X.tf).2
+  intro k rh hk
+  obtain ⟨hk1, hk2⟩ := List.getElem?_eq_some_iff.mp hk
+  have hk1' : k < (bufHints X.es).length := hf.length_eq ▸ hk1
+  refine ⟨(bufHints X.es)[k], by simp [hk1'], ?_⟩
+  have := (List.forall₂_iff_get.mp hf).2 k hk1 hk1'
+  rw [List.get_eq_getElem, List.get_eq_getElem, hk2] at this
+  exact this
+
 theorem PathK.ns {en : List Ev} {cs : List Stmt} {K : List Ev} (h : X.PathK en cs K) : NS (walk X.σ cs) := by
   unfold PathK at h
   split at h
@@ -221,19 +264,19 @@ variable (X)
 
 theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) :
     X.TL ck fin kret khalt [] := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2 hsl
   simp only [chkL] at hc
   split at hc
   · next st1 h1 =>
     simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hc
-    obtain ⟨-, hst⟩ := hc
+    obtain ⟨hq1, hst⟩ := hc
     subst hst
     obtain ⟨as, rfl, hb⟩ := drain_bq h1
     have hw : walk X.σ (as.map Stmt.atom ++ []) = .fall (atomsEv as) := by
       rw [walk_atoms, walk]; simp [Out.pre]
     have hP : en ++ atomsEv as ++ K = X.es := by
       have := hp; unfold PathK at this; rw [hw] at this; exact this
-    obtain ⟨as', he, hI⟩ := hD X hX _ [] st st1 h1 en nb _ a hA.inv
+    obtain ⟨as', he, hI⟩ := hD X hX _ [] st st1 h1 (List.isEmpty_iff.mp hq1) en nb _ a hA.inv
       (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
     have eas : as' = as := List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
     subst eas
@@ -332,7 +375,7 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
 theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
     {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin kret khalt s) (hss : X.TL ck fin kret khalt ss) :
     X.TL ck fin kret khalt (s :: ss) := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2 hsl
   simp only [chkL] at hc
   split at hc
   swap
@@ -340,6 +383,12 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
   next st1 csk1 h1 =>
   simp only [blockOps, codeAt_append, stmtOps_length] at hat
   simp only [cplL] at hcpl
+  have hsl1 : shorter ss ex = true → ∀ h x first dst, s = .op h (.slot x first dst) → X.SelIn x first :=
+    fun hsh h x first dst hs => hsl h x first dst ss 0 (by rw [hs]; rfl) ((shorter_iff ss ex).mp hsh)
+  have hkb1 : X.KJOk (if ss.isEmpty then kj else fun _ _ _ => False) := by
+    split
+    · exact hkb
+    · intro _ _ _ h; exact h.elim
   obtain ⟨hlf, hlr⟩ := look_stmt s pos _ csk st st1 csk1 h1 hp.ns
   -- the arm's exit: the block ends at the state the check reaches from `st1`
   have hkj : ∀ nb1 d f a1, X.Mid st1 csk1 K nb1
@@ -355,13 +404,13 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       split at hc
       · next st2 h2 =>
         simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hc
-        obtain ⟨-, rfl⟩ := hc
+        obtain ⟨hq2, rfl⟩ := hc
         obtain ⟨as, rfl, hb⟩ := drain_bq h2
         have hw : walk X.σ (as.map Stmt.atom ++ []) = .fall (atomsEv as) := by
           rw [walk_atoms, walk]; simp [Out.pre]
         have hP : en1 ++ atomsEv as ++ K = X.es := by
           have := hp1; unfold PathK at this; rw [hw] at this; exact this
-        obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 en1 nb1 _ a1 hA1.inv
+        obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 (List.isEmpty_iff.mp hq2) en1 nb1 _ a1 hA1.inv
           (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
@@ -401,47 +450,51 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
       (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K
-      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hcur hA hp
+      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← List.append_assoc, ← epb]; exact hpr)
       (by rw [epb, List.length_append] at hlen; rw [List.length_append]; omega)
-      (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit
+      (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit hsl1
     refine (T1.bind (e2 := pos + blockSize (s :: ss)) (fun a1 hn => ?_) (fun d f a1 hk => ?_)).mono
       (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h) (fun _ h => h)
     · obtain ⟨-, ⟨as1, has1⟩, en1, nc1, hA1, hp1, hk1⟩ := hn
       have T2 := hss (pos + stmtSize s) ex _ csk1 st1 st' next kj en1
-        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 ⟨as1, has1⟩ hA1 hp1
+        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 hkb ⟨as1, has1⟩ hA1 hp1
         (by have := hpr; rw [epb, List.append_assoc] at this; exact this.drop)
         (by rw [epb, List.length_append] at hlen; omega)
         (fun h r => hF1 (by rw [eol]; exact h) r) (fun h => hF2 (by rw [eol]; exact h))
+        (fun h x first dst ps' k hk hl => hsl h x first dst ps' (k + 1) (by simpa using hk) hl)
       have e : nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length =
           nb + (pbL X.cx X.σ (s :: ss) csk pos).length := by
         rw [epb, List.length_append]; omega
       refine (T2.cast_e (by simp [blockSize]; omega)).mono (fun a2 h2 => ?_) (fun d f a2 h2 => ?_)
         (fun _ h => h) (fun _ h => h)
       · rw [e] at h2; rw [eol]; exact h2
-      · rw [e] at h2; exact h2
-    · have := hkj _ d f a1 hk
+      · rw [e] at h2; rw [eol]; exact h2
+    · have hk2 := hkj _ d f a1 hk.2
       cases ss with
-      | nil => simpa [pbL, hfo] using this
-      | cons _ _ => obtain ⟨_, _, _, _, h⟩ := hk; simp at h
+      | nil => exact ⟨by simp [opsL, hfo], by simpa [pbL, hfo] using hk2⟩
+      | cons _ _ => obtain ⟨-, _, _, _, _, h⟩ := hk; simp at h
   · have hfo' : (opsS X.σ s csk).2.2 = false := by simpa using hfo
     have epb : pbL X.cx X.σ (s :: ss) csk pos = pbS X.cx X.σ s csk pos := by simp [pbL, hfo']
     have eol : (opsL X.σ (s :: ss) csk).2 = false := by simp [opsL, hfo']
     have hFp : Fpost = [] := hF2 eol
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
-      (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K Fpost hat.1 h1 hcpl hcur hA hp
+      (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K Fpost hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← epb]; exact hpr) (by rw [epb] at hlen; exact hlen)
-      (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit
+      (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit hsl1
     refine ((T1.noFall (e' := pos + blockSize (s :: ss))
       (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ X.Mid st' [] K
         (nb + (pbL X.cx X.σ (s :: ss) csk pos).length) (fun nc' => next (X.ksOf ck nc')) a')
       (fun a1 hn => absurd hn.1 (by simp [hfo'])))).mono (fun _ h => h) (fun d f a1 hk => ?_)
       (fun _ h => h) (fun _ h => h)
-    have := hkj _ d f a1 hk
-    rw [epb]; exact this
+    exact absurd hk.1 (by simp [hfo'])
 
 end IW
 
 end
 end LeanVM.Compiler.Complete
+
+/-- info: 'LeanVM.Compiler.Complete.IW.pairsL_body' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.IW.pairsL_body

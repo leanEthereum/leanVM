@@ -264,6 +264,75 @@ theorem tgt_land (hX : X.Ok) {q pc' fp' : ℕ} (hq : X.pc0 + q < X.C.ops.size)
   rw [limb_ofK] at h2
   exact ⟨gpow_inj (by omega) (by omega) h1, gpow_inj (by omega) (by have := hX.fp_lt; omega) h2⟩
 
+theorem ts_ret (X : IW) (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : List (Opcode → ℕ))
+    (kret khalt : Prop) (hret : kret → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) =
+      some ⟨g ^ rpc, g ^ rfp⟩ ∧ rpc < X.C.ops.size ∧ rfp < maxCells)
+    (hnx : X.nxtOf X.bufs.length (calls X.es).length =
+      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop))
+    (hrc : ∀ k (hk : k < X.vs.length), cellP X.pf.locs X.vs[k] = some (2 + X.tf.core.params.length + k))
+    (hh : List LHint) (one : Cell) :
+    X.TS ck X.Fin kret khalt (.ret hh one) := by
+  intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
+    hlen hF1 hF2 hex hsl
+  have hat' : (blockOps X.pf.fn.body 0)[pos]? = some (.jump one 0 1) := (codeAt_cons.mp hat).1
+  obtain ⟨hpos, -⟩ := hX.code hat'
+  obtain ⟨-, hlr⟩ := look_stmt (.ret hh one) pos exit csk st st' csk' hc hp.ns
+  obtain ⟨E0, vs0, hw0, hcq⟩ := hlr rfl
+  have hFp : Fpost = [] := hF2 rfl
+  simp only [chkS] at hc
+  split at hc
+  · next st1 vs rest h1 =>
+    split at hc
+    · next st2 h2 =>
+      obtain ⟨hcnd, hc⟩ := ite_none hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at hc
+      obtain ⟨rfl, rfl⟩ := hc
+      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true] at hcnd
+      have hop : (hintsAt X.cx pos).all opHint = true := by
+        unfold fireH at h2
+        have := (ite_none h2).1
+        simpa using this
+      have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
+        intro hne
+        have hnc : nc = 0 := by
+          by_contra hn
+          exact hne (by simpa [pbS, bufsAt] using hcq.2 (hA.res (by omega)))
+        subst hnc
+        simp [nxtOf]
+      obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb
+        (X.nxtOf nb nc) a hA.inv hp.lead hpr.take hnxt
+      have hW : ∀ c, st2.has c = true → a2.W (X.fp + c) := fun c hc => hI2.minv.S c hc
+      rcases hJ X hX pos one 0 1 hat' False _ (jumpAt_reads hcpl) (fun d fv ⟨hk, hd, hf⟩ => by
+          obtain ⟨rpc, rfp, hr, hb1, hb2⟩ := hret hk
+          have hrr : retRegs X.L (addressOfIndex X.fp) = some ⟨d.limb 0, fv.limb 0⟩ := by
+            unfold retRegs; rw [show X.L = X.Γ.L from rfl, hd, hf]; rfl
+          rw [hrr, Option.some.injEq] at hr
+          obtain ⟨h1, h2⟩ := Registers.mk.inj hr
+          exact ⟨rpc, rfp, h1.symm, h2.symm, hb1, hb2⟩) a a2 hhint (hW _ hcnd.1.1.1.1) (hW _ hcnd.1.1.1.2) (hW _ hcnd.1.1.2) with
+        ⟨hfalse, -⟩ | ⟨d, fv, pc', fp', ⟨hk, hd, hf⟩, e1, e2, hseg⟩
+      · exact hfalse.elim
+      · have hrr : retRegs X.L (addressOfIndex X.fp) = some ⟨d.limb 0, fv.limb 0⟩ := by
+          unfold retRegs; rw [show X.L = X.Γ.L from rfl, hd, hf]; rfl
+        obtain ⟨_, _, hbd⟩ := drain_bq h1
+        have hpk := hp
+        unfold PathK at hpk
+        rw [walk_atoms, walk_ret_cons] at hpk
+        simp only [Out.pre, List.append_nil] at hpk
+        refine ⟨1, pc', fp', a2, hseg, hg2, Or.inr (Or.inr (Or.inl ⟨by rw [hrr, e1, e2], hk, ?_⟩))⟩
+        have hAt : X.At X.es X.bufs.length nc st2 a2 := by
+          refine ⟨?_, ?_, ?_⟩
+          · have e3 : nb + (IW.bufsOf (hintsAt X.cx pos)).length = X.bufs.length := by
+              simpa [hFp, pbS, bufsAt] using hlen
+            rw [← hpk.1, ← e3, ← nxtOf_add]
+            exact hI2
+          · rw [← hpk.1, calls_atomsEv]; exact hA.calls
+          · intro h
+            exact ((fireH_bq h2).2 ((hbd.2 (hA.res h)).2)).2
+        exact IW.fin_of_at (X := X) hX hAt (by rw [← hpk.2]; exact hcnd.1.2)
+          (by rw [(fireH_cur h2).1]; exact drain_cur h1) (by rw [← hAt.calls]; exact hnx) hrc
+    · cases hc
+  · cases hc
+
 end IW
 
 end

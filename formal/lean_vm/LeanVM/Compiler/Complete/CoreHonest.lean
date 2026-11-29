@@ -170,7 +170,7 @@ theorem FrameClauses.addrShift {loops loops' : Loops} {sigs : SMap (ℕ × ℕ)}
     {p : V} {run : List V} (hfa : Ev.atom (.frameAddr p run) ∈ es) {n e : ℕ}
     (hl : pf.locs[p]? = some (.shifted n e)) :
     2 ≤ n ∧ n < pf.fn.frameSize ∧ e < pf.fn.frameSize ∧ FS.Ψ n = ofK (addressOfIndex fp) := by
-  have ha : Atom.frameAddr p run ∈ lAtomsK tf.core.body :=
+  have ha : Atom.frameAddr p run ∈ atomsOfL tf.core.body :=
     walk_atomsK (σ := σ) tf.core.body (by rw [hw]; simpa [Out.evs] using hfa)
   obtain ⟨r0, rs, rfl, hr0⟩ := placeFn_addrBase hpl ha hl
   have hc0 : cellP pf.locs r0 = some e := by simp [cellP, hr0]
@@ -291,7 +291,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     obtain ⟨tf, pf, es, vs, hfo, hw, hev, hcl⟩ := clauses_at hW hC hv hp hI ht
     obtain ⟨htf, -, hpa, hlocs⟩ := fnOf_spec hfo
     have haes : Ev.atom (.frameAddr p (r :: rs)) ∈ es := hev ▸ ha'
-    have hatom : Atom.frameAddr p (r :: rs) ∈ lAtomsK tf.core.body :=
+    have hatom : Atom.frameAddr p (r :: rs) ∈ atomsOfL tf.core.body :=
       walk_atomsK (σ := σ) _ (by rw [hw]; exact haes)
     obtain ⟨ti, ti', hpl⟩ := placed_of hW htf hpa
     obtain ⟨b, hb'⟩ := placeFn_runs hpl hatom
