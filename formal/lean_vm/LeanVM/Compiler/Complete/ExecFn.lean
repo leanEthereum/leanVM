@@ -2,8 +2,7 @@
   LeanVM.Compiler.Complete.ExecFn
 
   Piece A (`FnTrackedStmt`): an instance's run is tracked if its callees' are, from the block
-  induction on its placed body, given its calls tracked (`CtlStmt`) and the frame words of its
-  heap pointers kept shifted (`FrameWordsStmt`).
+  induction on its placed body, given its calls tracked (`CtlStmt`).
 -/
 
 module
@@ -19,8 +18,10 @@ public import LeanVM.Compiler.Complete.ExecOpStep
 
 `ok_of_env`: an instance in its run (`IW.Env`) at its place in the run's steps and pops holds
 `IW.Ok`: the hoisted code laid out (`code_table`), the executor's table and hints (B), the frame
-words (the frame family of the honest memory, `famB_ok`, `frame_honestB`), C's reservations,
-D/E, the instance's steps and pops woven with its callees'.
+words (the frame family of the honest memory, `famB_ok`, `frame_honestB`; a heap pointer kept
+shifted has its `frameAddr` on the path before it, `ptrsB_path`, so its cell holds the frame's
+address, `famB_addrShift`), C's reservations, D/E, the instance's steps and pops woven with its
+callees'.
 
 `fn_tracked_of`: from the track at the instance's entry (`InstPre`) the walk's state at the body's
 start holds (`At` at `entryS`), its `HeapBuf` hints pair with its path's (`bufs_pair`), the body
@@ -123,18 +124,123 @@ theorem ctx_streams {prog : LeanIsaProgram} {adv : LeanVM.Prover.Exec.Advice}
   obtain ⟨ops, -, rfl⟩ := h
   rfl
 
-/-! ## The walk's assumptions -/
+/-! ## A shifted heap pointer's frame address on the path -/
 
-/-- **The frame words of the heap pointers kept shifted, and of the `cellAddress` hints**, at an
-instance in its run (temporary: MergeS6o's frame facts of the executed operations replace it). -/
-def ShiftAddrStmt : Prop :=
-  ∀ (X : IW) (ck : List (Opcode → ℕ)), X.Env ck →
-    (∀ (a : Atom) (v : V), Ev.atom a ∈ X.es → ptrOf a = some v → ∀ n e,
-      X.pf.locs[v]? = some (.shifted n e) →
-      n < X.frame ∧ X.σ v = X.M (X.fp + n) * ofK (addressOfIndex e) ∧
-        ∃ b', X.M (X.fp + n) = ofK (g ^ b') ∧ b' + e < maxCells) ∧
-    (∀ pos (h : pos < X.l.code.size), ∀ q c, LHint.resolved (.cellAddress q c) ∈ X.l.code[pos].hints →
-      X.fp + c < maxCells ∧ X.fp + q < X.U ∧ X.M (X.fp + q) = ofK (g ^ (X.fp + c)))
+theorem isFaOf_eq {p : V} {s : Stmt} (h : isFaOf p s = true) : ∃ run, s = .atom (.frameAddr p run) := by
+  unfold isFaOf at h
+  split at h
+  · next q run => simp only [beq_iff_eq] at h; exact ⟨run, by rw [h]⟩
+  · cases h
+
+theorem evs_pre_left {o : Out} {es : List Ev} {e e' : Ev} (h : e ∈ (o.pre es).evs) (h' : e' ∈ es) :
+    e' ∈ (o.pre es).evs := by
+  rcases o with es' | ⟨es', vs⟩ | _ <;> simp_all [Out.pre, Out.evs]
+
+theorem evs_pre_right {o : Out} {es : List Ev} {e : Ev} (h : e ∈ o.evs) : e ∈ (o.pre es).evs := by
+  rcases o with es' | ⟨es', vs⟩ | _ <;> simp_all [Out.pre, Out.evs]
+
+section Fa
+
+variable {σ : Val}
+
+mutual
+/-- **A statement's path uses `p` as a heap pointer only after a `frameAddr p`** (`faS`), but
+for one before it (`seen`). -/
+theorem walk1_fa (p : V) : ∀ (s : Stmt) (seen : Bool), faS p seen s = true → ∀ {a : Atom},
+    Ev.atom a ∈ (walk1 σ s).evs → ptrOf a = some p →
+    seen = true ∨ ∃ run, Ev.atom (.frameAddr p run) ∈ (walk1 σ s).evs
+  | .atom b, seen, hf, a, h, hp => by
+    simp only [walk1, Out.evs, List.mem_singleton, Ev.atom.injEq] at h
+    subst h
+    simp only [faS, Bool.or_eq_true, bne_iff_ne, ne_eq] at hf
+    rcases hf with hf | hf
+    · exact Or.inl hf
+    · exact absurd hp hf
+  | .ite c z m, seen, hf, a, h, hp => by
+    simp only [faS, Bool.and_eq_true] at hf
+    rw [walk1] at h ⊢
+    rcases evs_pre_memK h with h' | h'
+    · simp at h'
+    · split_ifs at h' ⊢
+      · rcases walk_fa p z seen hf.1 h' hp with hs | ⟨run, hr⟩
+        · exact Or.inl hs
+        · exact Or.inr ⟨run, evs_pre_right hr⟩
+      · rcases walk_fa p m seen hf.2 h' hp with hs | ⟨run, hr⟩
+        · exact Or.inl hs
+        · exact Or.inr ⟨run, evs_pre_right hr⟩
+  | .match_ x arms, seen, hf, a, h, hp => by
+    rw [walk1] at h ⊢
+    exact walkArms_fa p x arms 0 seen hf h hp
+  | .call .., _, _, a, h, _ => by simp [walk1, Out.evs] at h
+  | .callIf c f args, _, _, a, h, _ => by
+    rw [walk1] at h
+    split_ifs at h <;> simp [Out.evs] at h
+  | .dispatch x gs args rets, _, _, a, h, _ => by
+    rw [walk1] at h
+    exact absurd h (pick_noAtomK gs 0)
+  | .ret _, _, _, a, h, _ => by simp [walk1, Out.evs] at h
+
+/-- **A block's path uses `p` as a heap pointer only after a `frameAddr p`** (`faL`). -/
+theorem walk_fa (p : V) : ∀ (ss : List Stmt) (seen : Bool), faL p seen ss = true → ∀ {a : Atom},
+    Ev.atom a ∈ (walk σ ss).evs → ptrOf a = some p →
+    seen = true ∨ ∃ run, Ev.atom (.frameAddr p run) ∈ (walk σ ss).evs
+  | [], _, _, a, h, _ => by simp [walk, Out.evs] at h
+  | s :: ss, seen, hf, a, h, hp => by
+    simp only [faL, Bool.and_eq_true] at hf
+    rw [walk] at h ⊢
+    rcases h1 : walk1 σ s with E | ⟨E, vs⟩ | _
+    · rw [h1] at h
+      simp only [Out.seq] at h ⊢
+      rcases evs_pre_memK h with h' | h'
+      · rcases walk1_fa p s seen hf.1 (by rw [h1]; exact h') hp with hs | ⟨run, hr⟩
+        · exact Or.inl hs
+        · rw [h1] at hr
+          exact Or.inr ⟨run, evs_pre_left h hr⟩
+      · rcases walk_fa p ss _ hf.2 h' hp with hs | ⟨run, hr⟩
+        · simp only [Bool.or_eq_true] at hs
+          rcases hs with hs | hs
+          · exact Or.inl hs
+          · obtain ⟨run, rfl⟩ := isFaOf_eq hs
+            simp only [walk1, Out.fall.injEq] at h1
+            subst h1
+            exact Or.inr ⟨run, evs_pre_left h List.mem_cons_self⟩
+        · exact Or.inr ⟨run, evs_pre_right hr⟩
+    · rw [h1] at h
+      simp only [Out.seq] at h ⊢
+      rcases walk1_fa p s seen hf.1 (by rw [h1]; exact h) hp with hs | ⟨run, hr⟩
+      · exact Or.inl hs
+      · rw [h1] at hr
+        exact Or.inr ⟨run, hr⟩
+    · rw [h1] at h
+      simp [Out.seq, Out.evs] at h
+
+/-- `walk_fa` of a `match`'s arms. -/
+theorem walkArms_fa (p : V) (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) (seen : Bool),
+    faA p seen arms = true → ∀ {a : Atom}, Ev.atom a ∈ (walkArms σ x j arms).evs → ptrOf a = some p →
+    seen = true ∨ ∃ run, Ev.atom (.frameAddr p run) ∈ (walkArms σ x j arms).evs
+  | [], _, _, _, a, h, _ => by simp [walkArms, Out.evs] at h
+  | b :: bs, j, seen, hf, a, h, hp => by
+    simp only [faA, Bool.and_eq_true] at hf
+    unfold walkArms at h ⊢
+    split_ifs at h ⊢
+    · exact walk_fa p b seen hf.1 h hp
+    · exact walkArms_fa p x bs (j + 1) seen hf.2 h hp
+end
+
+end Fa
+
+/-- **A heap pointer kept shifted has its `frameAddr` on the path** (`ptrsB`). -/
+theorem ptrsB_path {tf : TracedFn} {pf : Placed} (h : ptrsB tf pf = true) {σ : Val} {es : List Ev}
+    {vs : List V} (hw : walk σ tf.core.body = .ret es vs) {a : Atom} {v : V} (ha : Ev.atom a ∈ es)
+    (hp : ptrOf a = some v) {n e : ℕ} (hl : pf.locs[v]? = some (.shifted n e)) :
+    ∃ run, Ev.atom (.frameAddr v run) ∈ es := by
+  have hes : es = (walk σ tf.core.body).evs := by rw [hw]; rfl
+  have hat := walk_atomsK (σ := σ) tf.core.body (a := a) (by rw [← hes]; exact ha)
+  have h1 := List.all_eq_true.mp h a hat
+  simp only [hp, hl] at h1
+  rcases walk_fa v tf.core.body false h1 (by rw [← hes]; exact ha) hp with h0 | ⟨run, hr⟩
+  · cases h0
+  · exact ⟨run, by rw [hes]; exact hr⟩
 
 /-! ## The walk's assumptions at an instance -/
 
@@ -160,7 +266,7 @@ theorem entryS_rest (tf : TracedFn) : (entryS tf).H = {} ∧ (entryS tf).ones = 
 
 /-- **The walk's assumptions at an instance in its run**, at its place in the run's steps and
 pops. -/
-theorem IW.ok_of_env (hfw : ShiftAddrStmt) {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
+theorem IW.ok_of_env {X : IW} {ck : List (Opcode → ℕ)} (hE : X.Env ck)
     (hplace : ∃ post, X.T.steps X.W.core [] = X.pre ++ X.I.t.steps X.W.core X.id ++ post)
     (hpplace : ∃ post, X.T.pops X.W.core X.rd = X.pops ++ X.I.t.pops X.W.core X.rd ++ post)
     (hpreId : ∀ s ∈ X.pre, ¬ X.id <+: s.id) : X.Ok := by
@@ -294,7 +400,28 @@ theorem IW.ok_of_env (hfw : ShiftAddrStmt) {X : IW} {ck : List (Opcode → ℕ)}
       have hlt' : @LT.lt ℕ _ n X.frame := by omega
       obtain ⟨-, hm⟩ := hread (X.fp + n) _ (by omega) hr
       exact ⟨hlt', hm.trans hΨ⟩
-    shifted := (hfw X ck hE).1
+    shifted := by
+      intro a' v hav hpv n e hl
+      have hptrs : ptrsB X.tf X.pf = true := by
+        have := hE.checked
+        simp only [modedB, Bool.and_eq_true] at this
+        exact this.1
+      obtain ⟨run, hfa⟩ := ptrsB_path hptrs hE.walk hav hpv hl
+      obtain ⟨h2, hn, he, hΨ⟩ := famB_addrShift hWc htf (hCond X.tf htf) hpa hmain0 X.I.kidFps X.I.hdr
+        hE.walk haddr ⟨X.rd, hholds⟩ hfa hl
+      obtain ⟨ti, ti', hpl⟩ := placed_of hWc htf hpa
+      obtain ⟨r0, rs, rfl, hr0⟩ := placeFn_addrBase hpl (walk_atomsK (σ := X.σ) _ (by rw [hE.walk]; exact hfa)) hl
+      have hq : (v, r0) ∈ addrs X.es := List.mem_filterMap.mpr ⟨_, hfa, rfl⟩
+      have hσv := haddr _ hq
+      simp only at hσv
+      have hc0 : cellP X.pf.locs r0 = some e := by simp [cellP, hr0]
+      have hr := hfok.own n h2 hn
+      have hn0 : @LT.lt ℕ _ n X.pf.fn.frameSize := hn
+      have he0 : @LT.lt ℕ _ e X.pf.fn.frameSize := he
+      obtain ⟨-, hm⟩ := hread (X.fp + n) _ (by omega) hr
+      refine ⟨lt_of_lt_of_le hn0 hfr, ?_, X.fp, ?_, by unfold maxCells; omega⟩
+      · rw [hσv, hc0, Option.getD_some, hm, hΨ, addr_add, ofK_mul]
+      · rw [hm, hΨ]
     faddr := by
       intro p run hfa k hk
       obtain ⟨r, rs, rfl⟩ : ∃ r rs, run = r :: rs := by
@@ -315,7 +442,6 @@ theorem IW.ok_of_env (hfw : ShiftAddrStmt) {X : IW} {ck : List (Opcode → ℕ)}
       simp only at hσp
       rw [Memory.cellAt, hσp, hr0]
       simp [addressOfIndex, ← pow_add, Nat.add_assoc]
-    cellAddr := (hfw X ck hE).2
     nextFrame := by
       have := hE.total28
       unfold maxCells; omega
@@ -403,9 +529,9 @@ theorem entryS_param (tf : TracedFn) (hm : tf.core.name ≠ "main") {k : ℕ} (h
   · exact MSt.has_add.mpr (Or.inr h1)
   · exact h1
 
-/-- **A. An instance's run is tracked if its callees' are**, given its calls tracked (`CtlStmt`)
-and the frame words `ShiftAddrStmt` asks. -/
-theorem fn_tracked_of (hctl : CtlStmt) (hsa : ShiftAddrStmt) : FnTrackedStmt := by
+/-- **A. An instance's run is tracked if its callees' are**, given its calls tracked
+(`CtlStmt`). -/
+theorem fn_tracked_of (hctl : CtlStmt) : FnTrackedStmt := by
   intro hB hC hD p a hp κ₀ W hWp hW hs hdr rd T streams C hT hH h28 ht28 hm hx hst hhr hdy hCtx I hI f σ
     bufs kids hIt id pre pops hkids hpreId hplace hpplace a0 hpre
   have hl0 := (compileChecked_ok hW).1
@@ -514,7 +640,7 @@ theorem fn_tracked_of (hctl : CtlStmt) (hsa : ShiftAddrStmt) : FnTrackedStmt := 
     kidsRun := hK
     kids := hkids
     ret := fun h => hpre.ret (by rw [hIt]; exact h) }
-  have hX : X.Ok := IW.ok_of_env hsa hE hplace hpplace hpreId
+  have hX : X.Ok := IW.ok_of_env hE hplace hpplace hpreId
   -- the instructions' meaning on the honest memory
   have hcb : World.CplBody (World.withL W (W.honestB hdr T)) tf pf I.fp σ (I.kidFps.zip ck) :=
     ((famB_ok hWc htf (hCond tf htf) hpa hfm I.kidFps I.hdr).2 σ es vs hw haddr).2 (W.honestB hdr T) ck hfok
