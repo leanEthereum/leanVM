@@ -315,6 +315,7 @@ theorem Match.setVReg (hm : Match env S m) {w : AvxWidth} (r : AvxReg w) {u : VS
   outside := hm.outside
   known := hm.known
   aligned := hm.aligned
+  df := hm.df
   vregs r' v' h := by
     rcases S.vreg_setVReg r.base r' (some u) h with ⟨rfl, hv⟩ | ⟨hne, hv⟩
     · cases hv
@@ -589,7 +590,7 @@ theorem ok_vzeroupper {w : AvxWidth} : AvxOk env (w := w) .vzeroupper := by
   refine done_fall ?_
   exact { regs := hm.regs, flags := hm.flags, regions := hm.regions, mem := hm.mem, labels := hm.labels,
           bounds := hm.bounds, aliases := hm.aliases, outside := hm.outside, known := hm.known,
-          aligned := hm.aligned, vregs := fun r v hv => by
+          aligned := hm.aligned, df := hm.df, vregs := fun r v hv => by
             show m.zmms.zeroUpper.get512 r = _
             rw [get512_zeroUpper]
             unfold SState.vreg at hv

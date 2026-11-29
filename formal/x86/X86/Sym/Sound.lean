@@ -172,8 +172,9 @@ theorem match_init [Labels] {env : Env} {regions : List Nat} {known : List (Reg6
     (hbounds : ∀ x n, (x, n) ∈ bounds → (x.eval env).toNat < n)
     (haliases : ∀ x r o, aliases.lookup x = some (r, o) →
       x.eval env = env.base r + BitVec.ofInt 64 o)
-    (hmem : m.dmem = env.mem0) (hzmms : ∀ r, m.zmms.get512 r = env.zmms r) :
+    (hmem : m.dmem = env.mem0) (hzmms : ∀ r, m.zmms.get512 r = env.zmms r) (hdf : m.df = env.df) :
     Match env (init regions known labels bounds aliases) m where
+  df := hdf
   regs r v h := by
     unfold SState.reg init at h
     rw [allRegs_map_getElem?] at h

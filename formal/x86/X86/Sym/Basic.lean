@@ -36,6 +36,8 @@ structure Env where
   ret : BitVec 64 := 0
   /-- The vector registers (`VSym.reg`). -/
   zmms : RegMm → BitVec 512 := fun _ => 0
+  /-- The direction flag, which no instruction the executor runs changes. -/
+  df : Bool := false
 
 /-- The low `w.bits` bits of a 64-bit value, as Kraken reads a register of width `w`. -/
 def low (w : Width) (x : BitVec 64) : w.type := x.setWidth w.bits
@@ -321,6 +323,7 @@ structure Match (env : Env) (S : SState) (m : MachineData) : Prop where
   outside : ∀ a, env.Outside a → m.dmem.get? a = env.mem0.get? a
   vregs : ∀ r v, S.vreg r = some v → m.zmms.get512 r = v.eval env
   aligned : ∀ r k, (r, k) ∈ S.aligns → (env.base r).toNat % 2 ^ k = 0
+  df : m.df = env.df
   known : ∀ w ∈ S.known, ∀ i < w.n,
     env.mem0.get? (env.base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (byteOf (w.v.eval env) i) := by
@@ -349,6 +352,7 @@ def Env.ofMachine (m : MachineData) (regions : List (BitVec 64 × Nat))
   regions := regions
   vars := vars
   ret := ret
+  df := m.df
 
 /-- The symbolic state of an environment: each register its atom unless `known` gives it, the
 flags their atoms, no writes, the regions `regions`, the labels at regions' bases `labels`, the
