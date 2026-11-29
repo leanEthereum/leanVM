@@ -22,7 +22,7 @@ with its bodies `deps`:
   `decoderProgramOf_entry`);
 * its size is exactly the bodies' sizes and two per index without a body (a literal `0`), the
   indices being distinct (`size_ofList_add_length`, `decoderProgramOf_size_le_of_increasing`): at
-  most a measured number, then `Cost.decoderSizeBound`. The guest's frame cells' packed
+  most a measured number, `236550` (`decoderProgram_size_le`). The guest's frame cells' packed
   literal (`guestLocsTableC`: the table's `guestLanesRowSize`, generated, and two for the array and
   its `Term.literal` node, `Decoder/Lanes.lean`) is its rows' sizes: the slots' row by evaluation,
   each group's row its longest function's number of cells and one (`rowSize_packLanes`, every packed
@@ -133,6 +133,10 @@ theorem bodies_size_bound_of_split (L : List (ℕ × Term)) (i k n r s d : ℕ) 
   (((decoderProgramBodiesOf decTopC.costIdx decTopC.costDeps).filter fun p ↦ !(p.1 == guestLocsTableC.costIdx)).map
     fun p ↦ p.2.size).sum
 
+/-- **The guest decoder program**: the entry at `0`, then the compiled top's bodies. -/
+@[expose] def compiledGuestWitnessDecoder : MachineProgram :=
+  decoderProgramOf decTopC.costIdx decTopC.costDeps
+
 /-- **The program's size**, evaluated: the bodies' sizes, the frame cells' literal
 (`guestLocsTable_size`) and the others (`otherBodiesSize`), and two
 per index without a body: the indices up to the top's, `decTopC.costIdx + 1`, less the bodies,
@@ -144,6 +148,10 @@ theorem decoderProgram_size_le_measured :
     (bodies_size_bound_of_split _ guestLocsTableC.costIdx decTopC.costIdx _ otherBodiesSize _
       decTopC.costDeps.length _ decoderProgramBodies_filter_locs guestLocsTable_size
       (Nat.le_refl _) (by decide +kernel) rfl (by decide +kernel))
+
+/-- **The program's size**: at most `236550`. -/
+theorem decoderProgram_size_le : compiledGuestWitnessDecoder.size ≤ 236550 :=
+  decoderProgram_size_le_measured.trans (by decide +kernel)
 
 end
 

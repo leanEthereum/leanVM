@@ -30,7 +30,6 @@ public import LeanVM.Machine.Injective
 public import LeanVM.Guest.DecoderProgram
 public import LeanVM.Cost.DecoderSpec
 public import LeanVM.Cost.Bounds.Guest.Budget
-public import LeanVM.Cost.GuestDecoding
 public import LeanVM.Wire.OneEncoding
 public import LeanVM.Wire.Honest
 public import LeanVM.Guest.CoreMode.HeapLocSound

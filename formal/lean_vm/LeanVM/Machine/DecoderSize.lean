@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Cost.DecoderSpec
+public import LeanVM.Cost.DecoderSize
 public import LeanVM.Machine.Simulate
 
 /-!
@@ -26,18 +26,20 @@ theorem decoderProgram_extraSize :
   decide +kernel
 
 set_option maxRecDepth 100000 in
+/-- The dispatchers' size (the kernel recurses deeply through the layout's `dedup`). -/
 theorem decoderProgram_dispatchSize :
     ((Layout.ofProgram compiledGuestWitnessDecoder).arities.map fun n ↦
-      (applyBody (Layout.ofProgram compiledGuestWitnessDecoder).keys n).size).sum = 1957 := by
+      ((Layout.ofProgram compiledGuestWitnessDecoder).keys.map fun k ↦ k.2 + n + 1).sum + 2).sum =
+      1957 := by
   decide +kernel
 
-/-- **The translated guest decoder's size**: at most `240393`. -/
-theorem translate_decoderProgram_size_le : (translate compiledGuestWitnessDecoder).size ≤ 240393 := by
+/-- **The translated guest decoder's size**: at most `239963`. -/
+theorem translate_decoderProgram_size_le :
+    (translate compiledGuestWitnessDecoder).size ≤ 239963 := by
   have h := size_translate compiledGuestWitnessDecoder
   have h1 := decoderProgram_extraSize
   have h2 := decoderProgram_dispatchSize
   have h3 := decoderProgram_size_le
-  unfold decoderSizeBound at h3
   omega
 
 /-- **The guest decoder's program**: the compiled guest decoder, translated. -/

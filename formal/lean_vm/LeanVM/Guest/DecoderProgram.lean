@@ -2,7 +2,9 @@ module
 
 public import LeanVM.Guest.EndFinal
 public import Statement.Theorems
-public import LeanVM.Machine.Bridge
+public import LeanVM.Cost.Spec
+public import LeanVM.Machine.Translate
+import LeanVM.Machine.Bridge
 
 /-!
 # The guest decoder as a program: from its specification to `GuestKnowledgeSoundness`
@@ -10,11 +12,12 @@ public import LeanVM.Machine.Bridge
 `GuestKnowledgeSoundness D` (`Statement/LeanVmGuest.lean`) takes the decoder as a program `D` of
 the statement's machine, run within `guestWitnessDecoderBudget` on the encoded execution, its
 output the encoding of a decoding. The compiled decoder is a program of the compiler's machine
-(`Cost/Machine.lean`), translated (`Machine.translate`), so the specification is the compiler's. The proofs read a decoding off an execution (`decoder : Execution guest → Decoding`;
+(`Cost/Machine.lean`), translated (`Machine.translate`), so the specification is the compiler's.
+The proofs read a decoding off an execution (`decoder : Execution guest → Decoding`;
 `guest_knowledge` for `decode`, which reads it off the memory). Two facts relate them:
 
-* **`DecoderProgramSpec D decoder`**: `D`'s size is within `Cost.decoderSizeBound`, and on
-  every valid execution `D` outputs, within its budget, the encoding of `decoder`'s decoding;
+* **`DecoderProgramSpec D decoder`**: on every valid execution, `D` runs within
+  `Cost.decoderBudget` to the encoding of `decoder`'s decoding;
 * **`DecoderExplains decoder`**: on every valid execution, `decoder`'s decoding explains the public
   input (`ExplainsPublicInput`); for `decode` it is `guest_knowledge` (`decoderExplains_decode`).
 
@@ -34,22 +37,20 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Cost
 
 @[expose] public section
 
-/-- **What the guest decoder program must satisfy**, for a decoder of executions
-`decoder`: its size is within `Cost.decoderSizeBound`, and on every valid execution of the guest
-it outputs, within its budget, the encoding of `decoder`'s decoding. -/
-structure DecoderProgramSpec (decoderProgram : Cost.MachineProgram) (decoder : Execution guestProgram → Decoding) :
-    Prop where
-  /-- The size bound. -/
-  size : decoderProgram.size ≤ Cost.decoderSizeBound
-  /-- The program computes `decoder` within its budget on every valid execution. -/
-  computes : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
-    outputWithin decoderProgram Cost.decoderSizeBound (Cost.decoderBudget t)
-        (encodeGuestWitnessDecoderInput guestProgram t) = some (encodeValue (decoder t))
+/-- **What the guest decoder program must satisfy**, for a decoder of executions `decoder`: on
+every valid execution of the guest, its entry runs within `Cost.decoderBudget` to the encoding of
+`decoder`'s decoding. -/
+def DecoderProgramSpec (decoderProgram : Cost.MachineProgram)
+    (decoder : Execution guestProgram → Decoding) : Prop :=
+  ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
+    ∃ c ≤ Cost.decoderBudget t, RunsBody decoderProgram 0
+      [encodeGuestWitnessDecoderInput guestProgram t] (encodeValue (decoder t)) c
 
 /-- **The decoder's decodings explain the public input**: on every valid execution of the guest
 on a public input, `decoder`'s decoding explains it (`ExplainsPublicInput`). -/
 def DecoderExplains (decoder : Execution guestProgram → Decoding) : Prop :=
-  ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t → ExplainsPublicInput input (decoder t)
+  ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
+    ExplainsPublicInput input (decoder t)
 
 /-- `decode`, read off the memory, explains the public input: `guest_knowledge`. -/
 theorem decoderExplains_decode : DecoderExplains fun t ↦ decode t.memory := guest_knowledge
@@ -68,7 +69,7 @@ theorem guestKnowledge_of_spec {decoderProgram : Cost.MachineProgram}
     (hS : (Machine.translate decoderProgram).size ≤ guestWitnessDecoderSizeBound) :
     GuestKnowledgeSoundness (Machine.translate decoderProgram) := fun input t hv ↦ by
   refine ⟨decoder t, ?_, hx input t hv⟩
-  obtain ⟨c, hc, hrun⟩ := Machine.cost_runsBody_le_of_outputWithin (h.computes input t hv)
+  obtain ⟨c, hc, hrun⟩ := h input t hv
   have hin : Machine.encodeGuestWitnessDecoderInput guestProgram t =
       Machine.trValue (Machine.Layout.ofProgram decoderProgram).keys
         (Cost.encodeGuestWitnessDecoderInput guestProgram t) := by

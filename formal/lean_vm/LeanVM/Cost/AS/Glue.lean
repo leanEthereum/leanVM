@@ -22,10 +22,7 @@ import all LeanVM.Cost.Machine
 # The agreement-set extractor the compiled program computes
 
 * `replay_reads`, **`announced_of_decSizesL`**: the stack size the replay's announced sizes decode
-  to is the one the statement's budget reads (`announcedStackLog`);
-* **`asOutput`**: in a program within a size bound `S` whose function `0` is `entryBody j`, if
-  function `j` computes `extractL` at a price `cost` that, with the entry's `14`, is within a budget
-  `B` wherever the extraction succeeds, the decoded output within `B` is `transcriptExtractorL`'s.
+  to is the one the statement's budget reads (`announcedStackLog`).
 -/
 
 namespace LeanVM.Cost.AS
@@ -102,42 +99,6 @@ theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : 
     rw [ha]
     simp only [Option.map_some, Option.getD_some]
     exact hl
-
-/-! ## The output -/
-
-/-- **The glue**: in a program within the size bound `S` whose function `0` is `entryBody j`, if
-function `j` computes `extractL` at the price `cost`, with the entry's `14` within the budget `B`
-wherever the extraction succeeds, the output within `B`, decoded, is `transcriptExtractorL`'s. -/
-theorem asOutput (P : MachineProgram) (S : ℕ) (hsize : MachineProgram.size P ≤ S)
-    (j : ℕ) (hentry : P[0]? = some (entryBody j))
-    (cost : LeanIsaProgram → PublicInput → List (PermutationQuery KeccakState × KeccakState) →
-      Proof → ℕ)
-    (hrun : ∀ prog input qs π, RunsBody P j [encodeValue prog, encodeValue input, encodeValue qs,
-      encodeValue π] (encodeValue (extractL prog input qs π)) (cost prog input qs π))
-    (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog) (proof : Proof) (B : ℕ)
-    (hcost : ∀ t, extractL prog input (permutationQueries T) proof = some t →
-      cost prog input (permutationQueries T) proof + 14 ≤ B) :
-    (outputWithin P S B (encodeLeanVmKnowledgeExtractorInput prog input T proof)).bind
-        (decodeExecution prog) = transcriptExtractorL prog input T proof := by
-  obtain ⟨c, hc, hentryRun⟩ := runsBody_entry hentry (hrun prog input (permutationQueries T) proof)
-  change _ = extractL prog input (permutationQueries T) proof
-  cases ht : extractL prog input (permutationQueries T) proof with
-  | none =>
-    rw [ht] at hentryRun
-    cases ho : outputWithin P S B (encodeLeanVmKnowledgeExtractorInput prog input T proof) with
-    | none => rfl
-    | some v =>
-      obtain ⟨c', hv⟩ := runsBody_of_outputWithin ho
-      obtain ⟨rfl, -⟩ := RunsBody.unique hv hentryRun
-      exact decodeExecution_unwrap prog none
-  | some t =>
-    rw [ht] at hentryRun
-    have hb := hcost t ht
-    have hx : encodeLeanVmKnowledgeExtractorInput prog input T proof =
-        .constructor 0 [encodeValue prog, encodeValue input, encodeValue (permutationQueries T),
-          encodeValue proof] := rfl
-    rw [hx, outputWithin_of_runs hsize hentryRun (by omega)]
-    exact decodeExecution_unwrap prog (some t)
 
 end
 

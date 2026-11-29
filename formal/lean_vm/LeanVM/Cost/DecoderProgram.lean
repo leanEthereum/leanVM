@@ -15,8 +15,7 @@ memory vector `memoryVector t.memory`, whose encoding is the memory's
 
 * `decoderEntryBody j`: function `0`, destructuring the input and calling function `j` on the
   program, `κ` and the memory's array; **`runsBody_decoderEntry`**: at `13` more than the
-  call (two `case`s and their five fields, three variables, the call); **`outputWithin_decoderEntry`**: the output within a budget `b` covering them, of a program
-  within the size bound;
+  call (two `case`s and their five fields, three variables, the call);
 * `decoderProgramOf j deps`: the entry at `0`, then the compiled top's bodies `deps`
   (`j`'s `costDeps`); `decoderProgramOf_includes`, `decoderProgramOf_entry`: given its indices
   increasing (`increasingFrom 0`, a linear check by evaluation), it holds its bodies and its
@@ -66,16 +65,6 @@ theorem runsBody_decoderEntry {P : MachineProgram} {j : ℕ}
       .position 1]]]) hx rfl
     hinner
   exact RunsBody.intro hentry (houter.cost_eq (by simp only [List.length_cons, List.length_nil]; omega))
-
-/-- **The program's output is the top's**, within a budget covering the top's price and the
-entry's `13`, of a program within the size bound `s`. -/
-theorem outputWithin_decoderEntry {P : MachineProgram} {j s : ℕ} (hs : MachineProgram.size P ≤ s)
-    (hentry : P[0]? = some (decoderEntryBody j)) (prog : LeanIsaProgram) (t : Execution prog)
-    {v : MachineValue} {e b : ℕ}
-    (h : RunsBody P j [encodeValue prog, encodeValue t.logMemorySize,
-      encodeValue (memoryVector t.memory)] v e) (hb : e + 13 ≤ b) :
-    outputWithin P s b (encodeGuestWitnessDecoderInput prog t) = some v :=
-  outputWithin_of_runs hs (runsBody_decoderEntry hentry prog t h) hb
 
 /-! ## The program of a compiled top -/
 

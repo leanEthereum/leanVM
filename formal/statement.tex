@@ -26,7 +26,7 @@ proposition proved using only Lean's three axioms (\lean{propext}, \lean{Classic
 \lean{Quot.sound}): no \lean{sorry}, no \lean{native_decide}, no added axiom. The system is
 leanVM as of this document's tree.
 
-\paragraph{Where to read it.} The statements live in one folder, \lean{Statement/}: twenty-six files of definitions and end statements (eighteen at the top, the verifier's pieces in \lean{Statement/Verifier/}), which import Mathlib, VCVio, CompPoly and \lean{fast_fields/} (below) and nothing of the proofs. \textbf{The entry point is \lean{Statement/Theorems.lean}}: the structure \texttt{Statement.Theorems} (its programs named, \texttt{leanVmKnowledgeExtractor := P}, \texttt{guestWitnessDecoder := D}) has one field per end statement, and \lean{lean_vm/LeanVM.lean} proves them all at once, \texttt{LeanVM.theorems\_hold : Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Cost.compiledKnowledgeExtractor) (guestWitnessDecoder := LeanVM.Cost.compiledGuestWitnessDecoder)}, its axioms pinned by the build, $D$ the compiled decoder \lean{LeanVM.Cost.compiledGuestWitnessDecoder}.
+\paragraph{Where to read it.} The statements live in one folder, \lean{Statement/}: twenty-six files of definitions and end statements (eighteen at the top, the verifier's pieces in \lean{Statement/Verifier/}), which import Mathlib, VCVio, CompPoly and \lean{fast_fields/} (below) and nothing of the proofs. \textbf{The entry point is \lean{Statement/Theorems.lean}}: the structure \texttt{Statement.Theorems} (its programs named, \texttt{leanVmKnowledgeExtractor := P}, \texttt{guestWitnessDecoder := D}) has one field per end statement, and \lean{lean_vm/LeanVM.lean} proves them all at once, \texttt{LeanVM.theorems\_hold : Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram) (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram)}, its axioms pinned by the build: $P$ and $D$ the compiled extractor and decoder, translated to the statement's machine.
 \begin{center}\small
 \begin{tabular}{lll}
 \toprule
@@ -136,7 +136,7 @@ costs are included in the bounds below.
 \paragraph{The extractor.} Knowledge soundness is stated for the extractor a program of a cost
 machine computes (\lean{LeanVM.extractorComputedBy}~$P$, \lean{Statement/CostMachine.lean}): the
 program $P$, of size at most $29655$ (\lean{leanVmKnowledgeExtractorSizeBound}: the compiled
-extractor's $29535$ and a slack of $120$, less than one leanXMSS signature's encoding), run on the encoded
+extractor's size on this machine, $29535$, and a slack of $120$, less than one leanXMSS signature's encoding), run on the encoded
 statement, transcript and proof within a budget (\lean{leanVmKnowledgeExtractorBudget}: the most its
 run may cost in the machine's price, so also the most steps it may execute,
 $2^{61} + 2^{2\mu + 12} + (N + 2^{30})L^2(2^{18} + 16L)$ for a proof announcing a stack of $2^\mu$
@@ -157,7 +157,7 @@ blocks (a tag and an array of fields: a constructor, an array, a boolean, a list
 position, a literal, an operation, a \texttt{let}, a \texttt{case} on a block's tag and a call; it
 has no closures. Its prices are trusted to be honest: each step costs at least $1$ and at least the
 words it writes (a \texttt{case} pays for the fields it binds, a new block for its fields); an
-operation on natural numbers costs the 64-bit limbs it reads or writes, and a product, quotient or
+operation on natural numbers costs the most 64-bit limbs it reads or writes (of an operand or the result), and a product, quotient or
 carry-less product the product of its operands' limb counts (schoolbook), at least the limbs it
 writes, so one-limb operations, the carry-less product included (PCLMULQDQ, PMULL), cost $1$, or
 $2$ when the result spills into a second limb; a $\mathbb{F}_{2^{64}}$ product is compiled code (a
@@ -221,7 +221,7 @@ adversary making at most $Q$ queries to $\pi$ and $\pi^{-1}$ on every path,
 \text{extractor outputs no valid execution of } \mathit{prog} \text{ on } x\end{array}\right]
 \le (Q+2^{14})\cdot 2^{-125} + 5\,(Q+2^{14})^2\cdot 2^{-256}\ }
 \]
-(\lean{knowledgeSoundnessBound}; \lean{LeanVM.knowledgeSoundness_holds}). The bound exceeds $1$ for $Q > 2^{128}$, so no cap on $Q$ is stated. Each call may complete a verifier message, whose
+(\lean{knowledgeSoundnessBound}; \lean{LeanVM.knowledgeSoundness_holds}). The bound exceeds $1$ for $Q \ge 2^{125}$, so no cap on $Q$ is stated. Each call may complete a verifier message, whose
 round-by-round error after its proof of work is at most $2^{-125}$. The constant $2^{14}$ absorbs
 the verifier's $13708$ Keccak-256 evaluations and duplex permutations (as calls of $\pi$ up to
 $13708\cdot 2^{30}$, the IV hashing a bytecode of up to $2^{30}$ instructions) and three further terms
@@ -568,9 +568,9 @@ budget is $2^{49.64}$ at $\kappa = 20$ and $2^{20}$ steps, $2^{52.24}$ at $\kapp
 $2^{24}$, $2^{56.09}$ at $\kappa = 28$ and $2^{28}$, $2^{58.08}$ at $\kappa = 30$ and $2^{30}$,
 $2^{76.13}$ at $\kappa = 30$ and $2^{49}$, and $2^{87.16}$ at $\kappa = 30$ and $2^{60}$ (the
 compiled decoder's price there on the compiler's machine, at counts up to the memory's size: $2^{43.19}$, $2^{47.02}$, $2^{51.02}$, $2^{53.03}$,
-$2^{69.92}$, $2^{80.98}$). The budget prices the witness at the bounds above, not at the run's, and
-rounds the price's coefficients up to powers of two, so it is several times the compiled decoder's
-price. There is no cap on the steps in the budget. A valid execution of $G$ (\lean{ValidExecution})
+$2^{69.92}$, $2^{80.98}$). The budget prices the witness at the bounds above, not at the run's, rounds the price's
+coefficients up to powers of two with room to spare, and includes the translation's factor of
+eight, so it is $33$ to $87$ times the compiled decoder's price at these points. There is no cap on the steps in the budget. A valid execution of $G$ (\lean{ValidExecution})
 has fewer than $2^{49}$ steps: the memory is fixed and every instruction reads a cell at
 $\mathit{fp}\cdot o$ for an offset $o$ fixed by $\mathit{pc}$, so at each $\mathit{pc}$ at most
 $2^\kappa$ values of $\mathit{fp}$ let a step succeed; the run is determined by

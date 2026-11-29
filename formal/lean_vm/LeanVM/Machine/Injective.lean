@@ -33,11 +33,19 @@ theorem ofList_inj : ∀ {l l' : List Value}, Value.ofList l = Value.ofList l' �
       and_true] at h
     rw [h.1, ofList_inj h.2]
 
+/-- Injectivity of a structure's encoding, the block of tag `0` of its fields' encodings. -/
+macro "fields_inj" : tactic => `(tactic| (
+  intro x y h; cases x; cases y; injection h with _ h
+  simp only [Array.mk.injEq, List.cons.injEq, and_true, encode_inj] at h
+  simp_all))
+
 instance : EncodeInj UInt64 := ⟨fun a b h ↦ by simpa [encode, UInt64.toNat_inj] using h⟩
 instance : EncodeInj ℕ := ⟨fun a b h ↦ by simpa [encode] using h⟩
 instance {n : ℕ} : EncodeInj (Fin n) := ⟨fun a b h ↦ by simpa [encode, Fin.val_inj] using h⟩
-instance {w : ℕ} : EncodeInj (BitVec w) := ⟨fun a b h ↦ by simpa [encode, BitVec.toNat_inj] using h⟩
-instance : EncodeInj Bool := ⟨fun a b h ↦ by cases a <;> cases b <;> simp_all [encode, Value.ofBool]⟩
+instance {w : ℕ} : EncodeInj (BitVec w) :=
+  ⟨fun a b h ↦ by simpa [encode, BitVec.toNat_inj] using h⟩
+instance : EncodeInj Bool :=
+  ⟨fun a b h ↦ by cases a <;> cases b <;> simp_all [encode, Value.ofBool]⟩
 
 theorem K_lane_inj {a b : K} (h : a.lane = b.lane) : a = b := by
   rw [show a = K.ofLane a.lane from rfl, show b = K.ofLane b.lane from rfl, h]
@@ -55,12 +63,8 @@ instance : EncodeInj E where
 instance {α : Type} [Encode α] [EncodeInj α] : EncodeInj (List α) where
   inj _ _ h := (List.map_injective_iff.2 EncodeInj.inj) (ofList_inj h)
 
-instance {α β : Type} [Encode α] [EncodeInj α] [Encode β] [EncodeInj β] : EncodeInj (α × β) where
-  inj p q h := by
-    have h' : Value.block 0 #[encode p.1, encode p.2] = Value.block 0 #[encode q.1, encode q.2] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    exact Prod.ext h'.1 h'.2
+instance {α β : Type} [Encode α] [EncodeInj α] [Encode β] [EncodeInj β] : EncodeInj (α × β) :=
+  ⟨by fields_inj⟩
 
 instance {α : Type} [Encode α] [EncodeInj α] : EncodeInj (Option α) where
   inj a b h := by
@@ -84,47 +88,17 @@ instance {α : Type} [Encode α] [EncodeInj α] {n : ℕ} : EncodeInj (Fin n →
     funext i
     exact EncodeInj.inj (congrFun this i)
 
-instance : EncodeInj HashSig.PublicKey where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.root, encode x.parameter] = Value.block 0 #[encode y.root, encode y.parameter] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj HashSig.PublicKey := ⟨by fields_inj⟩
 
-instance : EncodeInj Sphincs.PublicKey where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.publicSeed, encode x.root] = Value.block 0 #[encode y.publicSeed, encode y.root] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Sphincs.PublicKey := ⟨by fields_inj⟩
 
-instance : EncodeInj LeanXmss.LayerSignature where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.randomizer, encode x.chainValues, encode x.authenticationPath] = Value.block 0 #[encode y.randomizer, encode y.chainValues, encode y.authenticationPath] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj LeanXmss.LayerSignature := ⟨by fields_inj⟩
 
-instance : EncodeInj LeanXmss.Signature where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.leafIndex, encode x.layers] = Value.block 0 #[encode y.leafIndex, encode y.layers] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj LeanXmss.Signature := ⟨by fields_inj⟩
 
-instance : EncodeInj Sphincs.ForsTreeOpening where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.secret, encode x.path] = Value.block 0 #[encode y.secret, encode y.path] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Sphincs.ForsTreeOpening := ⟨by fields_inj⟩
 
-instance (layer : Sphincs.Layer) : EncodeInj (Sphincs.LayerSignature layer) where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.counter, encode x.chainValues, encode x.authenticationPath] = Value.block 0 #[encode y.counter, encode y.chainValues, encode y.authenticationPath] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance (layer : Sphincs.Layer) : EncodeInj (Sphincs.LayerSignature layer) := ⟨by fields_inj⟩
 
 instance : EncodeInj Sphincs.Signature where
   inj x y h := by
@@ -141,82 +115,27 @@ instance : EncodeInj Sphincs.Signature where
     simp only [Sphincs.Signature.mk.injEq] at h1 h2 h3' ⊢
     exact ⟨h1, h2, funext fun layer ↦ EncodeInj.inj (congrFun h3' layer)⟩
 
-instance : EncodeInj BytecodeClaim where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.bytecodePoint, encode x.bytecodeValue] = Value.block 0 #[encode y.bytecodePoint, encode y.bytecodeValue] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj BytecodeClaim := ⟨by fields_inj⟩
 
-instance : EncodeInj Da.MatrixWitness where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.rows] = Value.block 0 #[encode y.rows] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Da.MatrixWitness := ⟨by fields_inj⟩
 
-instance : EncodeInj DaClaim where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.daRoot, encode x.membershipChallenge] = Value.block 0 #[encode y.daRoot, encode y.membershipChallenge] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj DaClaim := ⟨by fields_inj⟩
 
-instance : EncodeInj NodeClaims where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.xmss, encode x.sphincs, encode x.daDigest] = Value.block 0 #[encode y.xmss, encode y.sphincs, encode y.daDigest] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj NodeClaims := ⟨by fields_inj⟩
 
-instance : EncodeInj NodeStatement where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.claims, encode x.deferredClaim] = Value.block 0 #[encode y.claims, encode y.deferredClaim] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj NodeStatement := ⟨by fields_inj⟩
 
-instance : EncodeInj Opening where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.leafIndex, encode x.leaf, encode x.path] = Value.block 0 #[encode y.leafIndex, encode y.leaf, encode y.path] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Opening := ⟨by fields_inj⟩
 
-instance : EncodeInj Proof where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.stream, encode x.openings] = Value.block 0 #[encode y.stream, encode y.openings] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Proof := ⟨by fields_inj⟩
 
-instance : EncodeInj Child where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.statement, encode x.freshClaim, encode x.proof] = Value.block 0 #[encode y.statement, encode y.freshClaim, encode y.proof] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Child := ⟨by fields_inj⟩
 
-instance : EncodeInj BatchingHints where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.lambdaGrindNonce, encode x.sumcheckMessages, encode x.finalBytecodeValue] = Value.block 0 #[encode y.lambdaGrindNonce, encode y.sumcheckMessages, encode y.finalBytecodeValue] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj BatchingHints := ⟨by fields_inj⟩
 
-instance : EncodeInj NodeWitness where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.children, encode x.xmssSignatures, encode x.sphincsSignatures, encode x.daMatrix, encode x.batchingHints] = Value.block 0 #[encode y.children, encode y.xmssSignatures, encode y.sphincsSignatures, encode y.daMatrix, encode y.batchingHints] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj NodeWitness := ⟨by fields_inj⟩
 
-instance : EncodeInj Decoding where
-  inj x y h := by
-    have h' : Value.block 0 #[encode x.seed, encode x.statement, encode x.witness] = Value.block 0 #[encode y.seed, encode y.statement, encode y.witness] := h
-    simp only [Value.block.injEq, true_and, Array.mk.injEq, List.cons.injEq, and_true,
-      encode_inj] at h'
-    cases x; cases y; simp_all
+instance : EncodeInj Decoding := ⟨by fields_inj⟩
 
 /-- **The guest decoder's output determines the decoding.** -/
 theorem encode_decoding_injective : Function.Injective (encode : Decoding → Value) :=

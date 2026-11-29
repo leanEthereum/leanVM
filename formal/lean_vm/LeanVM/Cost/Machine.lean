@@ -42,8 +42,7 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
   | .constructor 1 [x, xs] => (MachineValue.toList? xs).map (x :: ·)
   | _ => none
 
-/-- The limbs of 64 bits of a natural number, at least one. -/
-def limbCount (n : ℕ) : ℕ := n.log2 / 64 + 1
+export LeanVM.Machine (limbCount)
 
 /-- The primitive operations, on natural numbers and arrays. -/
 inductive PrimitiveOperation where
@@ -355,23 +354,6 @@ def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (in
   .constructor 0 [encodeValue program, encodeValue input,
     encodeValue (permutationQueries transcript), encodeValue proof]
 
-/-- A word of `E` from its encoding (each limb modulo `2^64`). -/
-def decodeExtensionElement : MachineValue → Option E
-  | .constructor 0 [.nat a, .nat b] => some (E.ofLimbs (K.ofLane a.toUInt64) (K.ofLane b.toUInt64))
-  | _ => none
-
-/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words, the steps;
-`none` on anything else. -/
-def decodeExecution (program : Semantics.LeanIsaProgram) : MachineValue → Option (Execution program)
-  | .constructor 0 [.nat κ, .array mem, .nat steps] =>
-    match (mem.toList.mapM decodeExtensionElement) with
-    | some words =>
-      if h : words.length = 2 ^ κ then
-        some ⟨κ, fun i ↦ words[i.val]'(by rw [h]; exact i.isLt), steps⟩
-      else none
-    | none => none
-  | _ => none
-
 end
 
 end LeanVM.Cost
@@ -448,11 +430,7 @@ def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
     (execution : Execution program) : MachineValue :=
   .constructor 0 [encodeValue program, encodeValue execution]
 
-/-! ### The compiled guest decoder's size bound and budget on this machine -/
-
-/-- The compiled guest decoder's size bound on this machine: its size, `236550`, and a slack of
-`430`. -/
-def decoderSizeBound : ℕ := 236980
+/-! ### The compiled guest decoder's budget on this machine -/
 
 /-- The compiled guest decoder's budget on this machine,
 `(steps + 2^κ + 2^22)·(2^24 + 2^15·log₂(steps + 1))`; the statement's is eight times it

@@ -71,20 +71,6 @@ theorem outputWithin_translate_eq {P : MachineProgram} (hP : Supported P) {x v :
   obtain ⟨c'', hw⟩ := runsBody_of_outputWithin hw
   exact (RunsBody.unique hw (by simpa using hr)).1
 
-/-- On the compiler's machine, an output within a budget is a run within it. -/
-theorem cost_runsBody_le_of_outputWithin {P : MachineProgram} {s b : ℕ} {x v : MachineValue}
-    (h : Cost.outputWithin P s b x = some v) : ∃ c, c ≤ b ∧ Cost.RunsBody P 0 [x] v c := by
-  unfold Cost.outputWithin Cost.runMachineProgram at h
-  split at h
-  · split at h
-    · rename_i v' c hr
-      split at h
-      · obtain rfl : v' = v := Option.some.inj h
-        exact ⟨c, by omega, b + 1, hr⟩
-      · exact absurd h (by simp)
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
-
 end
 
 end LeanVM.Machine

@@ -26,7 +26,7 @@ theorem asProgram_extraSize : (compiledASExtractor.toList.map extraSize).sum = 2
 
 theorem asProgram_dispatchSize :
     ((Layout.ofProgram compiledASExtractor).arities.map fun n ↦
-      (applyBody (Layout.ofProgram compiledASExtractor).keys n).size).sum = 1754 := by
+      ((Layout.ofProgram compiledASExtractor).keys.map fun k ↦ k.2 + n + 1).sum + 2).sum = 1754 := by
   decide +kernel
 
 /-- **The translated extractor's size**: at most `29535`. -/

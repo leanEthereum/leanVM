@@ -42,7 +42,8 @@ theorem trTerms_eq (L : Layout) : ∀ ts, trTerms L ts = ts.map (trTerm L)
   apply Array.ext' ; simp
 
 @[simp] theorem trValue_closure (keys : List (ℕ × ℕ)) (f : ℕ) (us : List MachineValue) :
-    trValue keys (.closure f us) = .block (keys.idxOf (f, us.length)) (us.map (trValue keys)).toArray := by
+    trValue keys (.closure f us) =
+      .block (keys.idxOf (f, us.length)) (us.map (trValue keys)).toArray := by
   simp [trValue, trValues_eq]
 
 theorem trValue_ofBool (keys : List (ℕ × ℕ)) (b : Bool) :
@@ -50,7 +51,8 @@ theorem trValue_ofBool (keys : List (ℕ × ℕ)) (b : Bool) :
   cases b <;> simp [MachineValue.ofBool, Value.ofBool]
 
 theorem trValue_ofList (keys : List (ℕ × ℕ)) :
-    ∀ l : List MachineValue, trValue keys (MachineValue.ofList l) = Value.ofList (l.map (trValue keys))
+    ∀ l : List MachineValue,
+      trValue keys (MachineValue.ofList l) = Value.ofList (l.map (trValue keys))
   | [] => by simp [MachineValue.ofList, Value.ofList]
   | x :: xs => by simp [MachineValue.ofList, Value.ofList, trValue_ofList keys xs]
 
@@ -97,11 +99,7 @@ theorem keyedList_iff (keys : List (ℕ × ℕ)) :
 
 theorem keyedList_append {keys : List (ℕ × ℕ)} {l l' : List MachineValue} :
     KeyedList keys (l ++ l') ↔ KeyedList keys l ∧ KeyedList keys l' := by
-  simp only [keyedList_iff, List.mem_append]
-  constructor
-  · intro h; exact ⟨fun x hx ↦ h x (.inl hx), fun x hx ↦ h x (.inr hx)⟩
-  · rintro ⟨h, h'⟩ x (hx | hx)
-    exacts [h x hx, h' x hx]
+  simp [keyedList_iff, or_imp, forall_and]
 
 mutual
 
@@ -120,9 +118,6 @@ theorem keyedList_of_closureFree (keys : List (ℕ × ℕ)) :
     exact ⟨keyed_of_closureFree keys v h.1, keyedList_of_closureFree keys vs h.2⟩
 
 end
-
-theorem keyed_ofBool (keys : List (ℕ × ℕ)) (b : Bool) : Keyed keys (MachineValue.ofBool b) := by
-  cases b <;> simp [MachineValue.ofBool, Keyed, KeyedList]
 
 theorem keyed_ofList (keys : List (ℕ × ℕ)) :
     ∀ l : List MachineValue, KeyedList keys l → Keyed keys (MachineValue.ofList l)
@@ -151,36 +146,8 @@ theorem keyedList_of_toList? (keys : List (ℕ × ℕ)) :
 
 /-! ## Limbs -/
 
-theorem limbCount_le_iff {x L : ℕ} (hL : 1 ≤ L) : limbCount x ≤ L ↔ x < 2 ^ (64 * L) := by
-  unfold limbCount
-  rcases Nat.eq_zero_or_pos x with rfl | hx
-  · simp only [Nat.log2_zero, Nat.zero_div, zero_add]
-    exact ⟨fun _ ↦ Nat.two_pow_pos _, fun _ ↦ hL⟩
-  · rw [← Nat.log2_lt (Nat.pos_iff_ne_zero.1 hx)]
-    constructor
-    · intro h
-      have : Nat.log2 x / 64 < L := by omega
-      omega
-    · intro h
-      have : Nat.log2 x / 64 < L := Nat.div_lt_of_lt_mul (by omega)
-      omega
-
-theorem one_le_limbCount (x : ℕ) : 1 ≤ limbCount x := by unfold limbCount; omega
-
-theorem lt_limbCount (x : ℕ) : x < 2 ^ (64 * limbCount x) :=
-  (limbCount_le_iff (one_le_limbCount x)).1 le_rfl
-
-theorem limbCount_mono {a b : ℕ} (h : a ≤ b) : limbCount a ≤ limbCount b :=
-  (limbCount_le_iff (one_le_limbCount b)).2 (lt_of_le_of_lt h (lt_limbCount b))
-
-theorem limbCount_xor_le (a b : ℕ) : limbCount (a ^^^ b) ≤ max (limbCount a) (limbCount b) := by
-  have h1 := one_le_limbCount a
-  refine (limbCount_le_iff (by omega)).2 (Nat.xor_lt_two_pow ?_ ?_)
-  · exact lt_of_lt_of_le (lt_limbCount a) (Nat.pow_le_pow_right (by norm_num) (by omega))
-  · exact lt_of_lt_of_le (lt_limbCount b) (Nat.pow_le_pow_right (by norm_num) (by omega))
-
 theorem limbCount_and_le (a b : ℕ) : limbCount (a &&& b) ≤ limbCount a :=
-  limbCount_mono Nat.and_le_left
+  Cost.limbs_mono Nat.and_le_left
 
 theorem xor_xor_and (a b : ℕ) : (a ^^^ b) ^^^ (a &&& b) = a ||| b := by
   apply Nat.eq_of_testBit_eq
@@ -202,9 +169,7 @@ theorem xor_lt_one_iff (a b : ℕ) : a ^^^ b < 1 ↔ a = b := by
 
 /-! ## Operations -/
 
-theorem cost_limbCount (n : ℕ) : Cost.limbCount n = limbCount n := rfl
-
-@[simp] theorem one_le_cost_limbCount (n : ℕ) : 1 ≤ Cost.limbCount n := one_le_limbCount n
+attribute [local simp] Cost.one_le_limbs
 
 /-- An operation's price is at least `1`. -/
 theorem apply_price_pos {o : PrimitiveOperation} {vs : List MachineValue} {v : MachineValue} {d : ℕ}
@@ -230,7 +195,8 @@ theorem keyed_getD {keys : List (ℕ × ℕ)} {xs : Array MachineValue} {i : ℕ
   · exact h x (Array.mem_toList_iff.2 (Array.mem_of_getElem? hx))
 
 theorem keyed_set {keys : List (ℕ × ℕ)} {xs : Array MachineValue} {i : ℕ} {w : MachineValue}
-    (h : Keyed keys (.array xs)) (hw : Keyed keys w) : Keyed keys (.array (xs.setIfInBounds i w)) := by
+    (h : Keyed keys (.array xs)) (hw : Keyed keys w) :
+    Keyed keys (.array (xs.setIfInBounds i w)) := by
   rw [keyed_array_iff] at h ⊢
   intro x hx
   rw [Array.toList_setIfInBounds] at hx
@@ -251,7 +217,8 @@ theorem keyed_toArray {keys : List (ℕ × ℕ)} {l : List MachineValue} (h : Ke
   simpa [keyedList_iff] using h
 
 theorem keyed_append {keys : List (ℕ × ℕ)} {xs ys : Array MachineValue}
-    (h : Keyed keys (.array xs)) (h' : Keyed keys (.array ys)) : Keyed keys (.array (xs ++ ys)) := by
+    (h : Keyed keys (.array xs)) (h' : Keyed keys (.array ys)) :
+    Keyed keys (.array (xs ++ ys)) := by
   rw [keyed_array_iff] at h h' ⊢
   intro x hx
   rw [Array.toList_append, List.mem_append] at hx
@@ -272,12 +239,6 @@ theorem keyed_replicate {keys : List (ℕ × ℕ)} {n : ℕ} {w : MachineValue} 
   rw [Array.toList_replicate, List.mem_replicate] at hx
   rw [hx.2]; exact hw
 
-theorem mem0 {a : MachineValue} {l : List MachineValue} : a ∈ a :: l := List.Mem.head _
-theorem mem1 {a b : MachineValue} {l : List MachineValue} : b ∈ a :: b :: l :=
-  List.Mem.tail _ (List.Mem.head _)
-theorem mem2 {a b c : MachineValue} {l : List MachineValue} : c ∈ a :: b :: c :: l :=
-  List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))
-
 /-- An operation's value keeps every closure's key in the table. -/
 theorem apply_keyed {keys : List (ℕ × ℕ)} {o : PrimitiveOperation} {vs : List MachineValue}
     {v : MachineValue} {d : ℕ} (h : o.apply vs = some (v, d)) (hk : KeyedList keys vs) :
@@ -289,16 +250,17 @@ theorem apply_keyed {keys : List (ℕ × ℕ)} {o : PrimitiveOperation} {vs : Li
       Prod.mk.injEq, Option.map_eq_some_iff, reduceCtorEq] at h
   all_goals first
     | (obtain ⟨rfl, -⟩ := h; trivial)
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_getD (hk _ mem0) (hk _ mem2))
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_set (hk _ mem0) (hk _ mem2))
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_push (hk _ mem0) (hk _ mem1))
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_append (hk _ mem0) (hk _ mem1))
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_extract (hk _ mem0))
-    | (obtain ⟨rfl, -⟩ := h; exact keyed_replicate (hk _ mem1))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_getD (hk _ (by simp)) (hk _ (by simp)))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_set (hk _ (by simp)) (hk _ (by simp)))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_push (hk _ (by simp)) (hk _ (by simp)))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_append (hk _ (by simp)) (hk _ (by simp)))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_extract (hk _ (by simp)))
+    | (obtain ⟨rfl, -⟩ := h; exact keyed_replicate (hk _ (by simp)))
     | (obtain ⟨a, ha, rfl, -⟩ := h
-       exact keyed_toArray (keyedList_of_toList? keys _ _ ha (hk _ mem0)))
+       exact keyed_toArray (keyedList_of_toList? keys _ _ ha (hk _ (by simp))))
     | (obtain ⟨rfl, -⟩ := h
-       exact keyed_ofList keys _ ((keyedList_iff keys _).2 (keyed_array_iff.1 (hk _ mem0))))
+       exact keyed_ofList keys _ ((keyedList_iff keys _).2 (keyed_array_iff.1 (hk _ (by simp)))))
+
 /-- The operation of the statement's machine an operation of the compiler's is, if it is one. -/
 def directOp : PrimitiveOperation → Option Op
   | .bitwiseAnd => some .and
@@ -328,7 +290,8 @@ theorem trPrim_direct {L : Layout} {o : PrimitiveOperation} {o' : Op} (ho : dire
 same price. -/
 theorem apply_direct (keys : List (ℕ × ℕ)) {o : PrimitiveOperation} {o' : Op}
     (ho : directOp o = some o') {vs : List MachineValue} {v : MachineValue} {d : ℕ}
-    (h : o.apply vs = some (v, d)) : o'.apply (vs.map (trValue keys)) = some (trValue keys v, d) := by
+    (h : o.apply vs = some (v, d)) :
+    o'.apply (vs.map (trValue keys)) = some (trValue keys v, d) := by
   unfold PrimitiveOperation.apply at h
   split at h
   all_goals try simp only [reduceCtorEq] at h
@@ -339,7 +302,7 @@ theorem apply_direct (keys : List (ℕ × ℕ)) {o : PrimitiveOperation} {o' : O
       Prod.mk.injEq, Option.map_eq_some_iff] at h
   all_goals first
     | (obtain ⟨rfl, rfl⟩ := h
-       simp [Op.apply, linearlyPricedResult, quadraticallyPricedResult, cost_limbCount,
+       simp [Op.apply, linearlyPricedResult, quadraticallyPricedResult,
          trValue_ofBool, trValue_ofList, Array.toList_map])
     | (obtain ⟨a, ha, rfl, rfl⟩ := h
        simp [Op.apply, toList?_trValue keys _ _ ha])
@@ -363,9 +326,9 @@ theorem orBody_runs (Q : Program) (a b : ℕ) :
   have hz := runs_op2 hx hy (o := .xor) rfl
   rw [xor_xor_and] at hz
   refine ⟨_, hz, ?_⟩
-  have e1 := limbCount_xor_le a b
+  have e1 := Cost.limbs_xor_le a b
   have e2 := limbCount_and_le a b
-  have e3 := one_le_limbCount a
+  have e3 := Cost.one_le_limbs a
   omega
 
 /-- **`eqBody`**: `a = b`, at most `5` times `equal`'s price. -/
@@ -380,8 +343,8 @@ theorem eqBody_runs (Q : Program) (a b : ℕ) :
     simp only [decide_eq_decide]; exact xor_lt_one_iff a b
   rw [e] at hz
   refine ⟨_, hz, ?_⟩
-  have e1 := limbCount_xor_le a b
-  have e3 := one_le_limbCount a
+  have e1 := Cost.limbs_xor_le a b
+  have e3 := Cost.one_le_limbs a
   have e4 : limbCount 1 = 1 := rfl
   omega
 
@@ -396,10 +359,10 @@ theorem modBody_runs (Q : Program) (a b : ℕ) :
   have hr := runs_op2 v0 hp (o := .sub) rfl
   rw [← Nat.mod_eq_sub_mul_div] at hr
   refine ⟨_, hr, ?_⟩
-  have e1 : limbCount (a / b) ≤ limbCount a := limbCount_mono (Nat.div_le_self a b)
-  have e2 : limbCount (b * (a / b)) ≤ limbCount a := limbCount_mono (Nat.mul_div_le a b)
-  have e3 := one_le_limbCount a
-  have e4 := one_le_limbCount b
+  have e1 : limbCount (a / b) ≤ limbCount a := Cost.limbs_mono (Nat.div_le_self a b)
+  have e2 : limbCount (b * (a / b)) ≤ limbCount a := Cost.limbs_mono (Nat.mul_div_le a b)
+  have e3 := Cost.one_le_limbs a
+  have e4 := Cost.one_le_limbs b
   have e5 : limbCount a ≤ limbCount a * limbCount b := Nat.le_mul_of_pos_right _ e4
   have e6 : limbCount b * limbCount (a / b) ≤ limbCount a * limbCount b := by
     rw [Nat.mul_comm]; exact Nat.mul_le_mul_right _ e1
@@ -464,26 +427,18 @@ end Program
 /-- A term `translate` covers in the layout `L`: supported, its closures' keys and its
 applications' arities in `L`. -/
 def Good (L : Layout) (t : Cost.Term) : Prop :=
-  supported t = true ∧ (∀ k ∈ closureKeys t, k ∈ L.keys) ∧ ∀ n ∈ applyArities t, n ∈ L.arities
+  supported t = true ∧ closureKeys t ⊆ L.keys ∧ applyArities t ⊆ L.arities
 
 /-- Terms `translate` covers in the layout `L`. -/
 def GoodList (L : Layout) (ts : List Cost.Term) : Prop :=
-  supportedList ts = true ∧ (∀ k ∈ closureKeysList ts, k ∈ L.keys) ∧
-    ∀ n ∈ applyAritiesList ts, n ∈ L.arities
-
-theorem goodList_nil (L : Layout) : GoodList L [] := by simp [GoodList, supportedList,
-  closureKeysList, applyAritiesList]
+  supportedList ts = true ∧ closureKeysList ts ⊆ L.keys ∧ applyAritiesList ts ⊆ L.arities
 
 theorem goodList_cons {L : Layout} {t : Cost.Term} {ts : List Cost.Term} :
     GoodList L (t :: ts) ↔ Good L t ∧ GoodList L ts := by
   simp only [GoodList, Good, supportedList, closureKeysList, applyAritiesList, Bool.and_eq_true,
-    List.mem_append]
-  constructor
-  · rintro ⟨⟨h1, h2⟩, h3, h4⟩
-    exact ⟨⟨h1, fun k hk ↦ h3 k (.inl hk), fun n hn ↦ h4 n (.inl hn)⟩,
-      ⟨h2, fun k hk ↦ h3 k (.inr hk), fun n hn ↦ h4 n (.inr hn)⟩⟩
-  · rintro ⟨⟨h1, h3, h4⟩, ⟨h2, h5, h6⟩⟩
-    exact ⟨⟨h1, h2⟩, fun k hk ↦ hk.elim (h3 k) (h5 k), fun n hn ↦ hn.elim (h4 n) (h6 n)⟩
+    List.append_subset]
+  exact ⟨fun ⟨⟨h1, h2⟩, ⟨h3, h4⟩, h5, h6⟩ ↦ ⟨⟨h1, h3, h5⟩, h2, h4, h6⟩,
+    fun ⟨⟨h1, h3, h5⟩, h2, h4, h6⟩ ↦ ⟨⟨h1, h2⟩, ⟨h3, h4⟩, h5, h6⟩⟩
 
 theorem good_of_mem {L : Layout} : ∀ {ts : List Cost.Term} {t : Cost.Term}, GoodList L ts →
     t ∈ ts → Good L t
@@ -494,9 +449,8 @@ theorem good_of_mem {L : Layout} : ∀ {ts : List Cost.Term} {t : Cost.Term}, Go
 theorem good_body {P : MachineProgram} (hP : Supported P) {f : ℕ} {b : Cost.Term}
     (h : P[f]? = some b) : Good (Layout.ofProgram P) b := by
   have hb : b ∈ P.toList := Array.mem_toList_iff.2 (Array.mem_of_getElem? h)
-  refine ⟨List.all_eq_true.1 hP b hb, fun k hk ↦ ?_, fun n hn ↦ ?_⟩
-  · simp only [Layout.ofProgram, List.mem_dedup, List.mem_flatMap]; exact ⟨b, hb, hk⟩
-  · simp only [Layout.ofProgram, List.mem_dedup, List.mem_flatMap]; exact ⟨b, hb, hn⟩
+  refine ⟨List.all_eq_true.1 hP b hb, ?_, ?_⟩ <;> intro k hk <;>
+    simpa only [Layout.ofProgram, List.mem_dedup, List.mem_flatMap] using ⟨b, hb, hk⟩
 
 /-! ## Variables -/
 
@@ -588,26 +542,42 @@ section Simulation
 
 variable (P : MachineProgram)
 
+set_option hygiene false in
+/-- `P`'s layout. -/
+local notation "𝓛" => Layout.ofProgram P
+
+set_option hygiene false in
+/-- A value of `P`, translated. -/
+local notation "τ" => trValue (Layout.ofProgram P).keys
+
+set_option hygiene false in
+/-- `P`'s closure keys. -/
+local notation "𝒦" => (Layout.ofProgram P).keys
+
+/-- A run of a term of `P` covered in its layout, in an environment whose closures are keyed, is
+a run of its translation of the translated value, at most `8` times the price (one less), and
+keeps the closures keyed. -/
+def SimulatesTerm (n : ℕ) (env : List MachineValue) (t : Cost.Term) : Prop :=
+  ∀ v c, Cost.evaluateTerm P n env t = some (v, c) → Good 𝓛 t → KeyedList 𝒦 env →
+    Keyed 𝒦 v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ Runs (translate P) (env.map τ) (trTerm 𝓛 t) (τ v) c'
+
+/-- `SimulatesTerm` for a function's body. -/
+def SimulatesBody (n f : ℕ) (vs : List MachineValue) : Prop :=
+  ∀ v c, Cost.evaluateFunctionBody P n f vs = some (v, c) → KeyedList 𝒦 vs →
+    Keyed 𝒦 v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ RunsBody (translate P) f (vs.map τ) (τ v) c'
+
+/-- `SimulatesTerm` for a list of terms, the price at most `8` times, less one per term. -/
+def SimulatesList (n : ℕ) (env : List MachineValue) (ts : List Cost.Term) : Prop :=
+  ∀ vs c, Cost.evaluateTerms P n env ts = some (vs, c) → GoodList 𝓛 ts → KeyedList 𝒦 env →
+    vs.length = ts.length ∧ KeyedList 𝒦 vs ∧
+      ∃ c', c' + ts.length ≤ 8 * c ∧ RunsList (translate P) (env.map τ) (trTerms 𝓛 ts) (vs.map τ) c'
 
 /-- **Each run of `P` is a run of `translate P`**, of the translated value, the price at most `8`
 times (one less), and keeps every closure's key in the table. -/
 theorem simulate_all (hP : Supported P) :
-    (∀ n env t v c, Cost.evaluateTerm P n env t = some (v, c) → Good (Layout.ofProgram P) t → KeyedList (Layout.ofProgram P).keys env →
-      Keyed (Layout.ofProgram P).keys v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ Runs (translate P) (env.map (trValue (Layout.ofProgram P).keys)) (trTerm (Layout.ofProgram P) t) ((trValue (Layout.ofProgram P).keys) v) c') ∧
-    (∀ n f vs v c, Cost.evaluateFunctionBody P n f vs = some (v, c) → KeyedList (Layout.ofProgram P).keys vs →
-      Keyed (Layout.ofProgram P).keys v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ RunsBody (translate P) f (vs.map (trValue (Layout.ofProgram P).keys)) ((trValue (Layout.ofProgram P).keys) v) c') ∧
-    (∀ n env ts vs c, Cost.evaluateTerms P n env ts = some (vs, c) → GoodList (Layout.ofProgram P) ts →
-      KeyedList (Layout.ofProgram P).keys env → vs.length = ts.length ∧ KeyedList (Layout.ofProgram P).keys vs ∧
-        ∃ c', c' + ts.length ≤ 8 * c ∧ RunsList (translate P) (env.map (trValue (Layout.ofProgram P).keys)) (trTerms (Layout.ofProgram P) ts) (vs.map (trValue (Layout.ofProgram P).keys)) c') := by
-  have h := Cost.evaluateTerm.mutual_induct P
-    (fun n env t ↦ ∀ v c, Cost.evaluateTerm P n env t = some (v, c) → Good (Layout.ofProgram P) t →
-      KeyedList (Layout.ofProgram P).keys env →
-      Keyed (Layout.ofProgram P).keys v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ Runs (translate P) (env.map (trValue (Layout.ofProgram P).keys)) (trTerm (Layout.ofProgram P) t) ((trValue (Layout.ofProgram P).keys) v) c')
-    (fun n f vs ↦ ∀ v c, Cost.evaluateFunctionBody P n f vs = some (v, c) → KeyedList (Layout.ofProgram P).keys vs →
-      Keyed (Layout.ofProgram P).keys v ∧ ∃ c', c' + 1 ≤ 8 * c ∧ RunsBody (translate P) f (vs.map (trValue (Layout.ofProgram P).keys)) ((trValue (Layout.ofProgram P).keys) v) c')
-    (fun n env ts ↦ ∀ vs c, Cost.evaluateTerms P n env ts = some (vs, c) → GoodList (Layout.ofProgram P) ts →
-      KeyedList (Layout.ofProgram P).keys env → vs.length = ts.length ∧ KeyedList (Layout.ofProgram P).keys vs ∧
-        ∃ c', c' + ts.length ≤ 8 * c ∧ RunsList (translate P) (env.map (trValue (Layout.ofProgram P).keys)) (trTerms (Layout.ofProgram P) ts) (vs.map (trValue (Layout.ofProgram P).keys)) c')
+    (∀ n env t, SimulatesTerm P n env t) ∧ (∀ n f vs, SimulatesBody P n f vs) ∧
+      ∀ n env ts, SimulatesList P n env ts := by
+  have h := Cost.evaluateTerm.mutual_induct P (SimulatesTerm P) (SimulatesBody P) (SimulatesList P)
     -- position
     (fun n env i v c h _ hk ↦ by
       simp only [Cost.evaluateTerm, Option.map_eq_some_iff, Prod.mk.injEq] at h
@@ -625,7 +595,7 @@ theorem simulate_all (hP : Supported P) :
       simp only [Cost.evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,
         Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨vs, c₁, hl, w, d, ho, rfl, rfl⟩ := h
-      have hg' : o ≠ .arrayExtract ∧ GoodList (Layout.ofProgram P) ts := by
+      have hg' : o ≠ .arrayExtract ∧ GoodList 𝓛 ts := by
         simp only [Good, GoodList, supported, closureKeys, applyArities, Bool.and_eq_true,
           bne_iff_ne, ne_eq] at hg ⊢
         exact ⟨hg.1.1, hg.1.2, hg.2.1, hg.2.2⟩
@@ -646,8 +616,8 @@ theorem simulate_all (hP : Supported P) :
           obtain ⟨a, b, rfl, rfl, rfl⟩ := apply_eq_inv ho
           obtain ⟨H, hH, hHle⟩ := eqBody_runs (translate P) a b
           have hH' : Runs (translate P) ([MachineValue.nat a, .nat b].map
-              (trValue (Layout.ofProgram P).keys)) eqBody
-              (trValue (Layout.ofProgram P).keys (MachineValue.ofBool (decide (a = b)))) H := by
+              τ) eqBody
+              (τ (MachineValue.ofBool (decide (a = b)))) H := by
             rw [trValue_ofBool]; simpa using hH
           refine ⟨_, ?_, Runs.call hrl (RunsBody.intro (translate_eq P) hH')⟩
           have h2 : ts.length = 2 := by rw [← hlen]; rfl
@@ -667,12 +637,12 @@ theorem simulate_all (hP : Supported P) :
             obtain ⟨n', hr'⟩ := hr'
             simp only [List.map_nil, evaluateList, Option.some.injEq, Prod.mk.injEq] at hr'
             obtain ⟨-, rfl⟩ := hr'
-            have hm : Runs (translate P) (env.map (trValue (Layout.ofProgram P).keys)) (.op (.make 0) [trTerm (Layout.ofProgram P) t₂]) (.block 0 #[(trValue (Layout.ofProgram P).keys) u])
+            have hm : Runs (translate P) (env.map τ) (.op (.make 0) [trTerm 𝓛 t₂]) (.block 0 #[τ u])
                 (cᵦ + 2) := by
               have := Runs.op (RunsList.cons hb RunsList.nil) (o := .make 0) rfl
               simpa using this
             have happ := runs_op2 ha hm (o := .append)
-              (v := .block 0 ((xs.map (trValue (Layout.ofProgram P).keys)) ++ #[(trValue (Layout.ofProgram P).keys) u])) (d := xs.size + 1 + 1)
+              (v := .block 0 ((xs.map τ) ++ #[τ u])) (d := xs.size + 1 + 1)
               (by simp [Op.apply])
             refine ⟨cₐ + (cᵦ + 2) + (xs.size + 1 + 1), ?_, ?_⟩
             · simp only [List.length_cons, List.length_nil] at hc₁
@@ -682,19 +652,19 @@ theorem simulate_all (hP : Supported P) :
               rw [trValue_array, Array.map_push, Array.push_eq_append]
         · exact absurd rfl hg'.1
       · rw [trPrim_direct hdir]
-        exact ⟨_, by omega, Runs.op hrl (apply_direct (Layout.ofProgram P).keys hdir ho)⟩)
+        exact ⟨_, by omega, Runs.op hrl (apply_direct 𝒦 hdir ho)⟩)
     -- constructor
     (fun n env k ts ih v c h hg hk ↦ by
       simp only [Cost.evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,
         Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨vs, c₁, hl, rfl, rfl⟩ := h
-      have hg' : GoodList (Layout.ofProgram P) ts := by
+      have hg' : GoodList 𝓛 ts := by
         simpa [Good, GoodList, supported, closureKeys, applyArities] using hg
       obtain ⟨hlen, hkv, c₁', hc₁, hrl⟩ := ih vs c₁ hl hg' hk
       simp only [trTerm]
-      have hrun := Runs.op hrl (o := .make k) (v := .block k (vs.map (trValue (Layout.ofProgram P).keys)).toArray)
-        (d := (vs.map (trValue (Layout.ofProgram P).keys)).length + 1) rfl
-      refine ⟨hkv, c₁' + ((vs.map (trValue (Layout.ofProgram P).keys)).length + 1), ?_, by simpa using hrun⟩
+      have hrun := Runs.op hrl (o := .make k) (v := .block k (vs.map τ).toArray)
+        (d := (vs.map τ).length + 1) rfl
+      refine ⟨hkv, c₁' + ((vs.map τ).length + 1), ?_, by simpa using hrun⟩
       simp only [List.length_map]; omega)
     -- field
     (fun n env i t ih v c h hg hk ↦ by
@@ -704,14 +674,15 @@ theorem simulate_all (hP : Supported P) :
       | constructor k fs =>
         simp only [Option.map_eq_some_iff, Prod.mk.injEq] at h
         obtain ⟨x, hx, rfl, rfl⟩ := h
-        have hg' : Good (Layout.ofProgram P) t := by simpa [Good, supported, closureKeys, applyArities] using hg
+        have hg' : Good 𝓛 t := by simpa [Good, supported, closureKeys, applyArities] using hg
         obtain ⟨hkw, c₁', hc₁, hrt⟩ := ih _ _ hw hg' hk
         simp only [Keyed] at hkw
         simp only [trTerm]
         refine ⟨(keyedList_iff _ _).1 hkw _ (List.mem_of_getElem? hx), c₁' + 3, by omega, ?_⟩
-        have hrl := RunsList.cons hrt (RunsList.cons (Runs.lit (P := (translate P)) (env := env.map (trValue (Layout.ofProgram P).keys))
+        have hrl := RunsList.cons hrt
+          (RunsList.cons (Runs.lit (P := (translate P)) (env := env.map τ)
           (.nat i)) (RunsList.cons (Runs.lit (.nat 0)) RunsList.nil))
-        have := Runs.op hrl (o := .get) (v := (trValue (Layout.ofProgram P).keys) x) (d := 1) (by
+        have := Runs.op hrl (o := .get) (v := τ x) (d := 1) (by
           simp [Op.apply, Array.getD_eq_getD_getElem?, hx])
         simpa [Nat.add_assoc] using this
       | _ => simp at h)
@@ -726,19 +697,18 @@ theorem simulate_all (hP : Supported P) :
         obtain ⟨⟨x, d⟩, hb, h⟩ := Option.map_eq_some_iff.1 h
         simp only [Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        have hgt : Good (Layout.ofProgram P) t ∧ GoodList (Layout.ofProgram P) alts := by
+        have hgt : Good 𝓛 t ∧ GoodList 𝓛 alts := by
           simp only [Good, GoodList, supported, closureKeys, applyArities, Bool.and_eq_true,
-            List.mem_append] at hg ⊢
-          exact ⟨⟨hg.1.1, fun k hk ↦ hg.2.1 k (.inl hk), fun n hn ↦ hg.2.2 n (.inl hn)⟩,
-            ⟨hg.1.2, fun k hk ↦ hg.2.1 k (.inr hk), fun n hn ↦ hg.2.2 n (.inr hn)⟩⟩
+            List.append_subset] at hg ⊢
+          exact ⟨⟨hg.1.1, hg.2.1.1, hg.2.2.1⟩, hg.1.2, hg.2.1.2, hg.2.2.2⟩
         obtain ⟨hkw, c₁', hc₁, hrt⟩ := ih _ _ hw hgt.1 hk
         simp only [Keyed] at hkw
-        have hka : KeyedList (Layout.ofProgram P).keys (fs ++ env) := keyedList_append.2 ⟨hkw, hk⟩
+        have hka : KeyedList 𝒦 (fs ++ env) := keyedList_append.2 ⟨hkw, hk⟩
         obtain ⟨hkx, d', hd, hra⟩ := iha k fs a ha x d hb
           (good_of_mem hgt.2 (List.mem_of_getElem? ha)) hka
         simp only [trTerm]
-        refine ⟨hkx, _, ?_, Runs.case (fs := (fs.map (trValue (Layout.ofProgram P).keys)).toArray) (by simpa using hrt)
-          (a := trTerm (Layout.ofProgram P) a) (by rw [trTerms_eq, List.getElem?_map, ha]; rfl) (by simpa using hra)⟩
+        refine ⟨hkx, _, ?_, Runs.case (fs := (fs.map τ).toArray) (by simpa using hrt)
+          (a := trTerm 𝓛 a) (by rw [trTerms_eq, List.getElem?_map, ha]; rfl) (by simpa using hra)⟩
         simp only [List.size_toArray, List.length_map]
         omega
       | _ => simp at h)
@@ -747,11 +717,10 @@ theorem simulate_all (hP : Supported P) :
       simp only [Cost.evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,
         Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨w, c₁, hw, x, d, hb, rfl, rfl⟩ := h
-      have hgt : Good (Layout.ofProgram P) t ∧ Good (Layout.ofProgram P) b := by
+      have hgt : Good 𝓛 t ∧ Good 𝓛 b := by
         simp only [Good, supported, closureKeys, applyArities, Bool.and_eq_true,
-          List.mem_append] at hg ⊢
-        exact ⟨⟨hg.1.1, fun k hk ↦ hg.2.1 k (.inl hk), fun n hn ↦ hg.2.2 n (.inl hn)⟩,
-          ⟨hg.1.2, fun k hk ↦ hg.2.1 k (.inr hk), fun n hn ↦ hg.2.2 n (.inr hn)⟩⟩
+          List.append_subset] at hg ⊢
+        exact ⟨⟨hg.1.1, hg.2.1.1, hg.2.2.1⟩, hg.1.2, hg.2.1.2, hg.2.2.2⟩
       obtain ⟨hkw, c₁', hc₁, hrt⟩ := ih _ _ hw hgt.1 hk
       obtain ⟨hkx, d', hd, hrb⟩ := ihb w x d hb hgt.2 ⟨hkw, hk⟩
       simp only [trTerm]
@@ -761,7 +730,7 @@ theorem simulate_all (hP : Supported P) :
       simp only [Cost.evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,
         Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨vs, c₁, hl, x, d, hb, rfl, rfl⟩ := h
-      have hg' : GoodList (Layout.ofProgram P) ts := by
+      have hg' : GoodList 𝓛 ts := by
         simpa [Good, GoodList, supported, closureKeys, applyArities] using hg
       obtain ⟨hlen, hkv, c₁', hc₁, hrl⟩ := ih vs c₁ hl hg' hk
       obtain ⟨hkx, d', hd, hrb⟩ := ihb vs x d hb hkv
@@ -772,15 +741,15 @@ theorem simulate_all (hP : Supported P) :
       simp only [Cost.evaluateTerm, Option.bind_eq_bind, Option.bind_eq_some_iff, Prod.exists,
         Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨vs, c₁, hl, rfl, rfl⟩ := h
-      have hg' : (f, ts.length) ∈ (Layout.ofProgram P).keys ∧ GoodList (Layout.ofProgram P) ts := by
-        simp only [Good, GoodList, supported, closureKeys, applyArities, List.mem_cons] at hg ⊢
-        exact ⟨hg.2.1 _ (.inl rfl), hg.1, fun k hk ↦ hg.2.1 k (.inr hk), hg.2.2⟩
+      have hg' : (f, ts.length) ∈ 𝒦 ∧ GoodList 𝓛 ts := by
+        simp only [Good, GoodList, supported, closureKeys, applyArities, List.cons_subset] at hg ⊢
+        exact ⟨hg.2.1.1, hg.1, hg.2.1.2, hg.2.2⟩
       obtain ⟨hlen, hkv, c₁', hc₁, hrl⟩ := ih vs c₁ hl hg'.2 hk
       simp only [trTerm]
-      have hrun := Runs.op hrl (o := .make ((Layout.ofProgram P).keys.idxOf (f, ts.length)))
-        (v := .block ((Layout.ofProgram P).keys.idxOf (f, ts.length)) (vs.map (trValue (Layout.ofProgram P).keys)).toArray)
-        (d := (vs.map (trValue (Layout.ofProgram P).keys)).length + 1) rfl
-      refine ⟨⟨by rw [hlen]; exact hg'.1, hkv⟩, c₁' + ((vs.map (trValue (Layout.ofProgram P).keys)).length + 1), ?_,
+      have hrun := Runs.op hrl (o := .make ((𝒦).idxOf (f, ts.length)))
+        (v := .block ((𝒦).idxOf (f, ts.length)) (vs.map τ).toArray)
+        (d := (vs.map τ).length + 1) rfl
+      refine ⟨⟨by rw [hlen]; exact hg'.1, hkv⟩, c₁' + ((vs.map τ).length + 1), ?_,
         by simpa [hlen] using hrun⟩
       simp only [List.length_map]; omega)
     -- applyClosure
@@ -793,12 +762,10 @@ theorem simulate_all (hP : Supported P) :
         simp only [Option.bind_eq_some_iff, Prod.exists, Option.pure_def, Option.some.injEq,
           Prod.mk.injEq] at h
         obtain ⟨w, e, hb, rfl, rfl⟩ := h
-        have hgt : Good (Layout.ofProgram P) t ∧ GoodList (Layout.ofProgram P) ts ∧ ts.length ∈ (Layout.ofProgram P).arities := by
+        have hgt : Good 𝓛 t ∧ GoodList 𝓛 ts ∧ ts.length ∈ (𝓛).arities := by
           simp only [Good, GoodList, supported, closureKeys, applyArities, Bool.and_eq_true,
-            List.mem_append, List.mem_cons] at hg ⊢
-          exact ⟨⟨hg.1.1, fun k hk ↦ hg.2.1 k (.inl hk), fun n hn ↦ hg.2.2 n (.inr (.inl hn))⟩,
-            ⟨hg.1.2, fun k hk ↦ hg.2.1 k (.inr hk), fun n hn ↦ hg.2.2 n (.inr (.inr hn))⟩,
-            hg.2.2 _ (.inl rfl)⟩
+            List.append_subset, List.cons_subset] at hg ⊢
+          exact ⟨⟨hg.1.1, hg.2.1.1, hg.2.2.2.1⟩, ⟨hg.1.2, hg.2.1.2, hg.2.2.2.2⟩, hg.2.2.1⟩
         obtain ⟨hkg, c₁', hc₁, hrt⟩ := ih _ _ hg₁ hgt.1 hk
         obtain ⟨hlen, hkv, c₂', hc₂, hrl⟩ := ihl vs c₂ hl hgt.2.1 hk
         simp only [Keyed] at hkg
@@ -806,27 +773,27 @@ theorem simulate_all (hP : Supported P) :
         obtain ⟨hkw, e', he, hrb⟩ := ihb vs f us w e hb (keyedList_append.2 ⟨hkus, hkv⟩)
         refine ⟨hkw, c₁' + c₂' + (2 * us.length + ts.length + e' + 3) + 1, by omega, ?_⟩
         -- the dispatcher
-        have hidx : (Layout.ofProgram P).keys.idxOf (f, us.length) < (Layout.ofProgram P).keys.length := List.idxOf_lt_length_of_mem hkey
-        have hkk : (Layout.ofProgram P).keys[(Layout.ofProgram P).keys.idxOf (f, us.length)] = (f, us.length) := List.getElem_idxOf hidx
-        obtain ⟨g', hg'⟩ : ∃ g', g' = (trValue (Layout.ofProgram P).keys) (.closure f us) := ⟨_, rfl⟩
-        have h1 : RunsList (translate P) ((us.map (trValue (Layout.ofProgram P).keys)) ++ (g' :: vs.map (trValue (Layout.ofProgram P).keys)))
-            ((List.range us.length).map Term.var) (us.map (trValue (Layout.ofProgram P).keys)) us.length := by
-          have := runsList_vars (translate P) (g' :: vs.map (trValue (Layout.ofProgram P).keys)) (us.map (trValue (Layout.ofProgram P).keys)) []
+        have hidx : (𝒦).idxOf (f, us.length) < (𝒦).length := List.idxOf_lt_length_of_mem hkey
+        have hkk : 𝒦[(𝒦).idxOf (f, us.length)] = (f, us.length) := List.getElem_idxOf hidx
+        obtain ⟨g', hg'⟩ : ∃ g', g' = τ (.closure f us) := ⟨_, rfl⟩
+        have h1 : RunsList (translate P) ((us.map τ) ++ (g' :: vs.map τ))
+            ((List.range us.length).map Term.var) (us.map τ) us.length := by
+          have := runsList_vars (translate P) (g' :: vs.map τ) (us.map τ) []
           simpa using this
-        have h2 : RunsList (translate P) ((us.map (trValue (Layout.ofProgram P).keys)) ++ (g' :: vs.map (trValue (Layout.ofProgram P).keys)))
-            ((List.range ts.length).map fun i ↦ Term.var (us.length + 1 + i)) (vs.map (trValue (Layout.ofProgram P).keys))
+        have h2 : RunsList (translate P) ((us.map τ) ++ (g' :: vs.map τ))
+            ((List.range ts.length).map fun i ↦ Term.var (us.length + 1 + i)) (vs.map τ)
             ts.length := by
-          have := runsList_vars (translate P) [] (vs.map (trValue (Layout.ofProgram P).keys)) ((us.map (trValue (Layout.ofProgram P).keys)) ++ [g'])
+          have := runsList_vars (translate P) [] (vs.map τ) ((us.map τ) ++ [g'])
           rw [← hlen]
           simpa [List.append_assoc] using this
         have hvars := RunsList.append h1 h2
         have hcall := Runs.call hvars (by simpa using hrb)
-        have hcase : ∃ D, Runs (translate P) (g' :: vs.map (trValue (Layout.ofProgram P).keys))
-            (applyBody (Layout.ofProgram P).keys ts.length) ((trValue (Layout.ofProgram P).keys) w) D ∧
+        have hcase : ∃ D, Runs (translate P) (g' :: vs.map τ)
+            (applyBody 𝒦 ts.length) (τ w) D ∧
             D = 1 + (us.length + ts.length + e' + 1) + us.length + 1 := by
-          refine ⟨_, Runs.case (fs := (us.map (trValue (Layout.ofProgram P).keys)).toArray)
-            (k := (Layout.ofProgram P).keys.idxOf (f, us.length))
-            (Runs.var (env := g' :: vs.map (trValue (Layout.ofProgram P).keys)) (i := 0) (by rw [hg']; simp)) ?_
+          refine ⟨_, Runs.case (fs := (us.map τ).toArray)
+            (k := (𝒦).idxOf (f, us.length))
+            (Runs.var (env := g' :: vs.map τ) (i := 0) (by rw [hg']; simp)) ?_
             (by simpa using hcall), by simp⟩
           rw [List.getElem?_map, List.getElem?_eq_getElem hidx, hkk]
           rfl
@@ -869,8 +836,8 @@ run of the translated program's, of the translated value, at most `8` times the 
 theorem simulate {P : MachineProgram} (hP : Supported P) {f : ℕ} {vs : List MachineValue}
     {v : MachineValue} {c : ℕ} (h : Cost.RunsBody P f vs v c)
     (hvs : ∀ x ∈ vs, closureFree x = true) :
-    ∃ c', c' + 1 ≤ 8 * c ∧ RunsBody (translate P) f (vs.map (trValue (Layout.ofProgram P).keys))
-      (trValue (Layout.ofProgram P).keys v) c' := by
+    ∃ c', c' + 1 ≤ 8 * c ∧ RunsBody (translate P) f (vs.map τ)
+      (τ v) c' := by
   obtain ⟨n, h⟩ := h
   obtain ⟨-, c', hc, hr⟩ := (simulate_all P hP).2.1 n f vs v c h
     ((keyedList_iff _ _).2 fun x hx ↦ keyed_of_closureFree _ _ (hvs x hx))
@@ -884,7 +851,7 @@ mutual
 
 theorem size_trValue (keys : List (ℕ × ℕ)) : ∀ v : MachineValue,
     (trValue keys v).size = v.size
-  | .nat _ => by simp [Value.size, MachineValue.size, cost_limbCount]
+  | .nat _ => by simp [Value.size, MachineValue.size]
   | .constructor _ fs => by
     simp only [trValue, Value.size, MachineValue.size]
     rw [sizeList_trValues keys fs]
@@ -921,10 +888,6 @@ theorem size_trPrim (L : Layout) (o : PrimitiveOperation) (ts : List Term) :
   case arrayExtract => simp [trPrim, Term.size, Value.size, limbCount, primExtra]; omega
   all_goals simp [trPrim, Term.size, primExtra]
 
-theorem length_trTerms (L : Layout) : ∀ ts : List Cost.Term, (trTerms L ts).length = ts.length
-  | [] => rfl
-  | _ :: ts => by simp [trTerms, length_trTerms L ts]
-
 mutual
 
 /-- What a term's translation adds to its size: each field's two literals, an operation's
@@ -945,12 +908,6 @@ def extraSizeList : List Cost.Term → ℕ
 
 end
 
-theorem sizeList_append (ts ts' : List Term) :
-    Term.sizeList (ts ++ ts') = Term.sizeList ts + Term.sizeList ts' := by
-  induction ts with
-  | nil => simp [Term.sizeList]
-  | cons t ts ih => simp [Term.sizeList, ih]; omega
-
 mutual
 
 theorem size_trTerm (L : Layout) : ∀ t : Cost.Term,
@@ -959,7 +916,8 @@ theorem size_trTerm (L : Layout) : ∀ t : Cost.Term,
   | .literal v => by simp [trTerm, Term.size, Cost.Term.size, extraSize, size_trValue]
   | .primitive o ts => by
     have h := sizeList_trTerms L ts
-    simp only [trTerm, size_trPrim, length_trTerms, Cost.Term.size, extraSize]; omega
+    have hl : (trTerms L ts).length = ts.length := by rw [trTerms_eq, List.length_map]
+    simp only [trTerm, size_trPrim, hl, Cost.Term.size, extraSize]; omega
   | .constructor _ ts | .call _ ts | .closure _ ts => by
     have h := sizeList_trTerms L ts
     simp only [trTerm, Term.size, Cost.Term.size, extraSize]; omega
@@ -990,11 +948,25 @@ theorem sizeList_trTerms (L : Layout) : ∀ ts : List Cost.Term,
 
 end
 
+theorem sizeList_eq_sum : ∀ ts : List Term, Term.sizeList ts = (ts.map Term.size).sum
+  | [] => rfl
+  | t :: ts => by simp [Term.sizeList, sizeList_eq_sum ts]
+
+/-- The dispatcher of arity `n`: per key `(f, m)`, a call on `m + n` variables. -/
+theorem size_applyBody (keys : List (ℕ × ℕ)) (n : ℕ) :
+    (applyBody keys n).size = (keys.map fun k ↦ k.2 + n + 1).sum + 2 := by
+  simp only [applyBody, Term.size, sizeList_eq_sum, List.map_map, Function.comp_def,
+    List.map_append, List.sum_append, List.map_const', List.sum_replicate, List.length_range,
+    smul_eq_mul, Nat.mul_one]
+  omega
+
 /-- **The translated program's size**: the program's, what its bodies' translations add, the
 helpers' `20` and the dispatchers'. -/
 theorem size_translate (P : MachineProgram) :
     (translate P).size = Cost.MachineProgram.size P + (P.toList.map extraSize).sum + 20 +
-      ((Layout.ofProgram P).arities.map fun n ↦ (applyBody (Layout.ofProgram P).keys n).size).sum := by
+      ((Layout.ofProgram P).arities.map fun n ↦
+        ((Layout.ofProgram P).keys.map fun k ↦ k.2 + n + 1).sum + 2).sum := by
+  simp only [← size_applyBody]
   unfold translate Program.size Cost.MachineProgram.size
   simp only [Array.toList_append, Array.toList_map, List.map_append, List.sum_append,
     List.map_map]

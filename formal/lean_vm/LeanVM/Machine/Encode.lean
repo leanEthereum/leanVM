@@ -18,7 +18,8 @@ open LeanVM.Node
 
 public section
 
-theorem closureFreeList_iff : ∀ l : List MachineValue, closureFreeList l = true ↔ ∀ x ∈ l, closureFree x = true
+theorem closureFreeList_iff :
+    ∀ l : List MachineValue, closureFreeList l = true ↔ ∀ x ∈ l, closureFree x = true
   | [] => by simp [closureFreeList]
   | x :: xs => by simp [closureFreeList, closureFreeList_iff xs]
 
@@ -66,17 +67,20 @@ attribute [simp] Compat.free Compat.tr
 
 attribute [simp] trValue_ofBool trValue_ofList
 
-/-- One unfolding of the compiler's encoding at the top, the encodings inside it left as they are. -/
+/-- One unfolding of the compiler's encoding at the top, the encodings inside it left as they
+are. -/
 macro "unfold_top" : tactic =>
   `(tactic| simp (config := { singlePass := true }) only [Cost.encodeValue, encode])
 
 instance : Compat UInt64 := ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
 instance : Compat ℕ := ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
-instance {n : ℕ} : Compat (Fin n) := ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
+instance {n : ℕ} : Compat (Fin n) :=
+  ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
 instance : Compat Bool where
   free b := by cases b <;> rfl
   tr keys b := by cases b <;> rfl
-instance {w : ℕ} : Compat (BitVec w) := ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
+instance {w : ℕ} : Compat (BitVec w) :=
+  ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
 instance : Compat K := ⟨fun _ ↦ rfl, fun _ _ ↦ by simp [Cost.encodeValue, encode]⟩
 
 instance : Compat E where
@@ -96,26 +100,29 @@ instance {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] : Compat 
   free o := by cases o <;> unfold_top <;> simp
   tr keys o := by cases o <;> unfold_top <;> simp
 
-instance {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ} : Compat (Vector α n) where
+instance {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ} :
+    Compat (Vector α n) where
   free v := by unfold_top; simp
   tr keys v := by unfold_top; simp [Function.comp_def]
 
-theorem tr_encodeFiniteFunction {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ}
-    (keys : List (ℕ × ℕ)) (f : Fin n → α) :
+theorem tr_encodeFiniteFunction {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α]
+    {n : ℕ} (keys : List (ℕ × ℕ)) (f : Fin n → α) :
     trValue keys (Cost.encodeFiniteFunction f) = encodeFiniteFunction f := by
   simp [Cost.encodeFiniteFunction, encodeFiniteFunction, Array.map_ofFn, Function.comp_def]
 
-theorem free_encodeFiniteFunction {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ}
-    (f : Fin n → α) : closureFree (Cost.encodeFiniteFunction f) = true := by
+theorem free_encodeFiniteFunction {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α]
+    {n : ℕ} (f : Fin n → α) : closureFree (Cost.encodeFiniteFunction f) = true := by
   simp [Cost.encodeFiniteFunction, Array.mem_ofFn]
 
 attribute [simp] tr_encodeFiniteFunction free_encodeFiniteFunction
 
-instance {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ} : Compat (Fin n → α) where
+instance {α : Type} [Cost.MachineEncoding α] [Encode α] [Compat α] {n : ℕ} :
+    Compat (Fin n → α) where
   free f := free_encodeFiniteFunction f
   tr keys f := tr_encodeFiniteFunction keys f
 
-instance {S : Type} [Cost.MachineEncoding S] [Encode S] [Compat S] : Compat (PermutationQuery S) where
+instance {S : Type} [Cost.MachineEncoding S] [Encode S] [Compat S] :
+    Compat (PermutationQuery S) where
   free q := by cases q <;> unfold_top <;> simp
   tr keys q := by cases q <;> unfold_top <;> simp
 
@@ -195,50 +202,71 @@ instance : Compat Da.MatrixWitness where
 
 instance : Compat NodeClaims where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.xmss, Cost.encodeValue x.sphincs, Cost.encodeValue x.daDigest]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.xmss, Cost.encodeValue x.sphincs,
+      Cost.encodeValue x.daDigest]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.xmss, Cost.encodeValue x.sphincs, Cost.encodeValue x.daDigest]) = .block 0 #[encode x.xmss, encode x.sphincs, encode x.daDigest]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.xmss, Cost.encodeValue x.sphincs,
+      Cost.encodeValue x.daDigest]) =
+      .block 0 #[encode x.xmss, encode x.sphincs, encode x.daDigest]
     simp
 
 instance : Compat NodeStatement where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.claims, Cost.encodeValue x.deferredClaim]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.claims,
+      Cost.encodeValue x.deferredClaim]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.claims, Cost.encodeValue x.deferredClaim]) = .block 0 #[encode x.claims, encode x.deferredClaim]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.claims,
+      Cost.encodeValue x.deferredClaim]) =
+      .block 0 #[encode x.claims, encode x.deferredClaim]
     simp
 
 instance : Compat Child where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.statement, Cost.encodeValue x.freshClaim, Cost.encodeValue x.proof]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.statement, Cost.encodeValue x.freshClaim,
+      Cost.encodeValue x.proof]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.statement, Cost.encodeValue x.freshClaim, Cost.encodeValue x.proof]) = .block 0 #[encode x.statement, encode x.freshClaim, encode x.proof]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.statement, Cost.encodeValue x.freshClaim,
+      Cost.encodeValue x.proof]) =
+      .block 0 #[encode x.statement, encode x.freshClaim, encode x.proof]
     simp
 
 instance : Compat BatchingHints where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.lambdaGrindNonce, Cost.encodeValue x.sumcheckMessages, Cost.encodeValue x.finalBytecodeValue]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.lambdaGrindNonce,
+      Cost.encodeValue x.sumcheckMessages, Cost.encodeValue x.finalBytecodeValue]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.lambdaGrindNonce, Cost.encodeValue x.sumcheckMessages, Cost.encodeValue x.finalBytecodeValue]) = .block 0 #[encode x.lambdaGrindNonce, encode x.sumcheckMessages, encode x.finalBytecodeValue]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.lambdaGrindNonce,
+      Cost.encodeValue x.sumcheckMessages, Cost.encodeValue x.finalBytecodeValue]) =
+      .block 0 #[encode x.lambdaGrindNonce, encode x.sumcheckMessages, encode x.finalBytecodeValue]
     simp
 
 instance : Compat NodeWitness where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.children, Cost.encodeValue x.xmssSignatures, Cost.encodeValue x.sphincsSignatures, Cost.encodeValue x.daMatrix, Cost.encodeValue x.batchingHints]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.children,
+      Cost.encodeValue x.xmssSignatures, Cost.encodeValue x.sphincsSignatures,
+      Cost.encodeValue x.daMatrix, Cost.encodeValue x.batchingHints]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.children, Cost.encodeValue x.xmssSignatures, Cost.encodeValue x.sphincsSignatures, Cost.encodeValue x.daMatrix, Cost.encodeValue x.batchingHints]) = .block 0 #[encode x.children, encode x.xmssSignatures, encode x.sphincsSignatures, encode x.daMatrix, encode x.batchingHints]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.children,
+      Cost.encodeValue x.xmssSignatures, Cost.encodeValue x.sphincsSignatures,
+      Cost.encodeValue x.daMatrix, Cost.encodeValue x.batchingHints]) =
+      .block 0 #[encode x.children, encode x.xmssSignatures, encode x.sphincsSignatures,
+        encode x.daMatrix, encode x.batchingHints]
     simp
 
 instance : Compat Decoding where
   free x := by
-    show closureFree (.constructor 0 [Cost.encodeValue x.seed, Cost.encodeValue x.statement, Cost.encodeValue x.witness]) = true
+    show closureFree (.constructor 0 [Cost.encodeValue x.seed, Cost.encodeValue x.statement,
+      Cost.encodeValue x.witness]) = true
     simp
   tr keys x := by
-    show trValue keys (.constructor 0 [Cost.encodeValue x.seed, Cost.encodeValue x.statement, Cost.encodeValue x.witness]) = .block 0 #[encode x.seed, encode x.statement, encode x.witness]
+    show trValue keys (.constructor 0 [Cost.encodeValue x.seed, Cost.encodeValue x.statement,
+      Cost.encodeValue x.witness]) =
+      .block 0 #[encode x.seed, encode x.statement, encode x.witness]
     simp
 
 end

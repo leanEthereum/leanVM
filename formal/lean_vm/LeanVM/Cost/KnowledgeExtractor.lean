@@ -2,8 +2,9 @@ module
 
 public import LeanVM.Cost.AS.End
 public import LeanVM.Protocol.KnowledgeSoundness
-public import LeanVM.Machine.Bridge
-public import LeanVM.Machine.ExtractorSize
+public import LeanVM.Machine.Translate
+import LeanVM.Machine.Bridge
+import LeanVM.Machine.ExtractorSize
 
 /-!
 # The extractor program
@@ -67,7 +68,8 @@ theorem extractorOf_knowledgeExtractorProgram :
       trValue (Layout.ofProgram compiledASExtractor).keys
         (Cost.encodeLeanVmKnowledgeExtractorInput prog input T proof) := by
     simp [Machine.encodeLeanVmKnowledgeExtractorInput, Cost.encodeLeanVmKnowledgeExtractorInput]
-  have hfree : closureFree (Cost.encodeLeanVmKnowledgeExtractorInput prog input T proof) = true := by
+  have hfree :
+      closureFree (Cost.encodeLeanVmKnowledgeExtractorInput prog input T proof) = true := by
     simp [Cost.encodeLeanVmKnowledgeExtractorInput]
   show (Machine.outputWithin (translate compiledASExtractor) leanVmKnowledgeExtractorSizeBound
       (Machine.leanVmKnowledgeExtractorBudget (Machine.announcedStackLog prog proof)
@@ -78,7 +80,8 @@ theorem extractorOf_knowledgeExtractorProgram :
   cases ho : extractL prog input (permutationQueries T) proof with
   | none =>
     rw [ho] at hentry
-    cases hout : Machine.outputWithin (translate compiledASExtractor) leanVmKnowledgeExtractorSizeBound
+    cases hout : Machine.outputWithin (translate compiledASExtractor)
+        leanVmKnowledgeExtractorSizeBound
         (Machine.leanVmKnowledgeExtractorBudget (Machine.announcedStackLog prog proof)
           (permutationQueries T).length)
         (trValue (Layout.ofProgram compiledASExtractor).keys

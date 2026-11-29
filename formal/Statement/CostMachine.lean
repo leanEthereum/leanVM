@@ -12,8 +12,8 @@ head and the rest). A program is an array of function bodies, function `0` the e
 its arguments and bound values by position, binds a value (`letIn`), matches on a block's tag
 (`case`), calls a function, and applies operations on numbers and blocks. Values are immutable, so
 they are shared, not copied (a block's update copies it). A program carries its literals, counted
-in its size; its only runtime data is its input. `run` runs it; `outputWithin` bounds its size and
-its price.
+in its size; its only runtime data is its input. `outputWithin` runs it within bounds on its size
+and its price.
 
 **The prices** are trusted, not a hypothesis: they give the budgets of
 `KnowledgeSoundness (extractorComputedBy P)` and `GuestKnowledgeSoundness` their meaning. A step
@@ -175,13 +175,6 @@ termination_by n _ _ => (n, 0)
 
 end
 
-/-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it: its
-value and price, the sum of its steps' prices, or `none` when the run misuses a value (an
-operation on the wrong kind of value, a missing variable, alternative or function) or nests
-deeper. A misuse is a failure, never undefined behavior. -/
-def run (program : Program) (fuel : ℕ) (input : Value) : Option (Value × ℕ) :=
-  evaluateBody program (fuel + 1) 0 [input]
-
 /-! ## Size
 
 A tag, a position and a function index count one with their node, whatever their number: the
@@ -222,13 +215,15 @@ end
 /-- A program's size: the sizes of its bodies. -/
 def Program.size (program : Program) : ℕ := (program.toList.map Term.size).sum
 
-/-- **The output within a size bound and a budget**: `program`'s value on `input` if `program`'s
-size is at most `sizeBound` (`Program.size`) and its run costs at most `budget`; `none`
-otherwise. Each call costs at least `1`, so the fuel `budget` never fails a run of price at most
-`budget`. -/
+/-- **The output within a size bound and a budget**: the value of function `0` on `input` if
+`program`'s size is at most `sizeBound` (`Program.size`) and the run's price, the sum of its steps'
+prices, is at most `budget`; `none` otherwise, and when the run misuses a value (an operation on
+the wrong kind of value, a missing variable, alternative or function): a misuse is a failure,
+never undefined behavior. Each call costs at least `1`, so `budget` nested calls never fail a run
+of price at most `budget`. -/
 def outputWithin (program : Program) (sizeBound budget : ℕ) (input : Value) : Option Value :=
   if Program.size program ≤ sizeBound then
-    match run program budget input with
+    match evaluateBody program (budget + 1) 0 [input] with
     | some (v, c) => if c ≤ budget then some v else none
     | none => none
   else none
@@ -319,8 +314,8 @@ def decodeExtensionElement : Value → Option E
   | .block 0 ⟨[.nat a, .nat b]⟩ => some (E.ofLimbs (K.ofLane a.toUInt64) (K.ofLane b.toUInt64))
   | _ => none
 
-/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words, the steps;
-`none` on anything else. -/
+/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words (each limb
+modulo `2^64`), the steps; `none` on any other shape. -/
 def decodeExecution (program : Semantics.LeanIsaProgram) : Value → Option (Execution program)
   | .block 0 ⟨[.nat κ, .block 0 mem, .nat steps]⟩ =>
     match (mem.toList.mapM decodeExtensionElement) with
@@ -363,7 +358,7 @@ open Common
 @[expose] public section
 
 /-- **The bound on the extractor program's size** (`Machine.Program.size`): the compiled
-extractor's size and a slack of `120` (`statement.tex`, *The zkVM*, says why). -/
+extractor's size on this machine and a slack of `120` (`statement.tex`, *The zkVM*, says why). -/
 def leanVmKnowledgeExtractorSizeBound : ℕ := 29655
 
 /-- **The extractor a program computes**: the program, of size at most
@@ -371,8 +366,8 @@ def leanVmKnowledgeExtractorSizeBound : ℕ := 29655
 (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
 queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
 `announcedStackLog`), its output parsed as an execution (`decodeExecution`);
-`none` if the program is larger, or the run fails, exceeds its budget, or outputs no execution's
-encoding, which an accepted proof makes a break of `KnowledgeSoundness`. -/
+`none` if the program is larger, or the run fails, exceeds its budget, or outputs a value
+`decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
 def extractorComputedBy (knowledgeExtractorProgram : Machine.Program) : StraightLineExtractor :=
   fun program input transcript proof ↦
     (Machine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
