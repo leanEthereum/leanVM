@@ -94,7 +94,7 @@ def CtlStmt : Prop :=
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
     (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
       (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
-      (first, callees.length) ∈ tablesOf X.pf.fn.body →
+      (first, callees.map some) ∈ tablesOf X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main")
         (.dispatch h callees nfp joinCell x entry one first args rets)) ∧
     (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →

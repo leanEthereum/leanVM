@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Pr
 
 /-- Each stage's table: its first slot, its arms. -/
 theorem tablesStages_get : ∀ (fs : List ℕ) (sts : List (List (List PStmt))) (i : ℕ) (hi : i < sts.length),
-    (fs.getD i 0, sts[i].length) ∈ tablesStages fs sts
+    (fs.getD i 0, List.replicate sts[i].length none) ∈ tablesStages fs sts
   | fs, _ :: _, 0, _ => by cases fs <;> simp [tablesStages]
   | fs, _ :: sts, i + 1, hi => by
       have := tablesStages_get fs.tail sts i (by simp at hi; omega)

@@ -275,9 +275,9 @@ def moded : IO UInt32 := do
   for b in bad do IO.println s!"not moded: {b}"
   let (_, slots) ← orThrow (lowerProgram P)
   let badT := (P.zip pfns).filterMap fun (tf, pf) =>
-    if tablesB slots.size pf.fn.body then none else some tf.core.name
-  IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots"
-  for b in badT do IO.println s!"table past the slots: {b}"
+    if tablesB slots pf.fn.body then none else some tf.core.name
+  IO.println s!"tables: {P.length - badT.length} of {P.length} functions read their jump tables within the {slots.size} slots, a dispatch's slots its callees' entries"
+  for b in badT do IO.println s!"table not in the slots: {b}"
   return (if bad.isEmpty && badT.isEmpty then 0 else 1)
 
 /-- The loop-shape check (`Compiler.Complete.loopB`, `fnCheck`'s loop clause) on every function of

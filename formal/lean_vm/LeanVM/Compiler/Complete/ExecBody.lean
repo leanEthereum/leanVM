@@ -169,7 +169,7 @@ structure BodyHyps : Prop where
     X.TS ck X.Fin kret khalt (.loopNext h callee nfp entry oc one args consts)
   disp : ∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
     (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
-    (first, callees.length) ∈ tablesOf X.pf.fn.body →
+    (first, callees.map some) ∈ tablesOf X.pf.fn.body →
     X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets)
   halt : ∀ (h : List LHint) (one dest : Cell), X.TS ck X.Fin kret khalt (.halt h one dest)
 

@@ -549,16 +549,6 @@ theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st'
     exact fire_bq h1
   · cases h
 
-theorem fireHD_bq {st st' : MSt} {hs : List LHint} (h : fireHD cx st hs = some st') :
-    BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
-  unfold fireHD at h
-  replace h := (ite_none (ite_none h).2).2
-  split at h
-  · next s1 h1 =>
-    obtain ⟨-, rfl⟩ := need_some h
-    exact fire_bq h1
-  · cases h
-
 theorem stepOp_bq {st : MSt} {hs : List LHint} {o : LOp} {cs : List Stmt} {st' : MSt}
     {cs' : List Stmt} (h : stepOp cx st hs o cs = some (st', cs')) :
     ∃ as bs : List Atom, cs = as.map Stmt.atom ++ bs.map Stmt.atom ++ cs' ∧
@@ -604,6 +594,22 @@ theorem bq_res {st st' : MSt} (h1 : st'.bq = st.bq) (h2 : st'.cq = st.cq) (h3 : 
   refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, h3 hr⟩⟩
   rw [h1, h2] at hk
   simpa using hk
+
+theorem fireHD_bq {st st' : MSt} {hs : List LHint} {ptr sel : Cell} (h : fireHD cx st hs ptr sel = some st') :
+    BQ cx.locs cx.pk st st' (IW.bufsOf hs.dropLast) [] := by
+  unfold fireHD at h
+  split at h
+  · next s1 h1 =>
+    obtain ⟨-, rfl⟩ := need_some h
+    simpa using (fireH_bq h1).trans (bq_res (cx := cx) (st := s1) (st' := { s1 with res := true }.add ptr) rfl rfl
+      (fun _ => rfl))
+  · cases h
+
+/-- A list of hints whose last is no `HeapBuf` hint: its `HeapBuf` hints are those before it. -/
+theorem bufsOf_of_last {hs : List LHint} {h : LHint} (hl : hs.getLast? = some h) (hb : bufHint? h = none) :
+    IW.bufsOf hs = IW.bufsOf hs.dropLast := by
+  conv_lhs => rw [← List.dropLast_append_getLast? _ hl]
+  simp [IW.bufsOf, List.filterMap_append, hb]
 
 /-- A function's exit: the queues pair up exactly. -/
 theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs cx.pk st [] [] := by
@@ -1039,6 +1045,10 @@ theorem look_dispatch (h : List LHint) (callees : List String) (nfp joinCell x e
   simp only [chkS] at hc
   split at hc
   · cases hc
+  next hne =>
+  have hl : (hintsAt cx pos).getLast? = some (.allocFrameSel nfp x callees) := by
+    simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.and_eq_true, beq_iff_eq] at hne
+    exact hne.2
   · split at hc
     · next st1 xv fs as' rs rest h1 =>
       split at hc
@@ -1073,7 +1083,9 @@ theorem look_dispatch (h : List LHint) (callees : List String) (nfp joinCell x e
                 (qeq_storeArgs h3).trans ((((qeq_addH _ _ _).trans (qeq_add _ _)).trans
                   (qeq_addH _ _ _)).trans ((qeq_add _ _).trans (qeq_readRets _ _ _ _)))
               have := (hb.trans (fireHD_bq h2)).qeq_right hq
-              simpa [pbS, bufsAt] using this
+              simp only [pbS, bufsAt]
+              rw [bufsOf_of_last hl rfl]
+              simpa using this
           · cases hc
       · cases hc
     · cases hc

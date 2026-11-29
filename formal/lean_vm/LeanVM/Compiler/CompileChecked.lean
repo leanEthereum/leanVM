@@ -79,7 +79,7 @@ def compileChecked (p : List TracedFn) : Except String (List Lowered × Array KV
       match p.findSome? (fnCheck (loopTable p) pls) with
       | some e => .error e
       | none =>
-        if pls.all (fun pf => tablesB r.2.size pf.fn.body) then .ok r
+        if pls.all (fun pf => tablesB r.2 pf.fn.body) then .ok r
         else .error "a jump table read past the slots"
 
 theorem fnCheck_none {lps : Loops} {pls : List Placed} {tf : TracedFn} (h : fnCheck lps pls tf = none) :
@@ -200,7 +200,7 @@ theorem compileChecked_loop {p : List TracedFn} {r : List Lowered × Array KVal}
 theorem compileChecked_slots {p : List TracedFn} {r : List Lowered × Array KVal}
     (h : compileChecked p = .ok r) :
     ∀ {κ₀ : ℕ} (W : World κ₀), W.p = p → ∀ tf ∈ W.p, ∀ pf, Complete.World.PlacedAs W tf pf →
-      tablesB r.2.size pf.fn.body = true := by
+      tablesB r.2 pf.fn.body = true := by
   unfold compileChecked at h
   split at h
   · exact absurd h (by simp)
@@ -259,7 +259,7 @@ theorem compileChecked_of {κ₀ : ℕ} (W : World κ₀) {r : List Lowered × A
     (hF : ∀ tf ∈ W.p, Complete.loopFnB (loopTable W.p) tf = true)
     (hL : ∀ tf ∈ W.p, ∀ pf, Complete.World.PlacedAs W tf pf →
       Complete.loopB (loopTable W.p) tf pf = true)
-    (hT : ∀ pf ∈ W.placed, tablesB r.2.size pf.fn.body = true) :
+    (hT : ∀ pf ∈ W.placed, tablesB r.2 pf.fn.body = true) :
     compileChecked W.p = .ok r := by
   have hpp : ∃ t, placeProgram W.p = .ok (W.placed, t) := by
     unfold lowerProgram at hl

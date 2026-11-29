@@ -333,12 +333,11 @@ def fireH (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
   | some st' => need st'.hq.isEmpty st'
   | none => none
 
-/-- Hints fire at a fused dispatch's head, its last the callee frame's reservation. -/
-def fireHD (cx : MCx) (st : MSt) (hs : List LHint) : Option MSt :=
-  if !hs.dropLast.all opHint then none else
-  if !hs.all (caOn none) then none else
-  match fire cx st hs with
-  | some st' => need st'.hq.isEmpty st'
+/-- Hints fire at a fused dispatch's head: all but the last as at a control statement's head
+(`fireH`), the last the callee frame's reservation into `ptr` by the selector in `sel`. -/
+def fireHD (cx : MCx) (st : MSt) (hs : List LHint) (ptr sel : Cell) : Option MSt :=
+  match fireH cx st hs.dropLast with
+  | some st' => need (st'.has sel) ({ st' with res := true }.add ptr)
   | none => none
 
 /-! ## Instructions -/
@@ -579,29 +578,34 @@ def chainTied (cx : MCx) : List Nat → List (List (List PStmt)) → List Stmt �
   | _, _, _ => false
 
 mutual
-/-- The jump tables a placed block reads, each its first slot and its number of entries: a fused
-dispatch's (one per callee), a chain's stages' (one per arm). -/
-def tablesOf : List PStmt → List (Nat × Nat)
+/-- The jump tables a placed block reads, each its first slot and its entries: a fused dispatch's
+(each callee's entry), a chain's stages' (one arm each, an arm's first instruction). -/
+def tablesOf : List PStmt → List (Nat × List (Option String))
   | [] => []
-  | .dispatch _ callees _ _ _ _ _ first _ _ :: ss => (first, callees.length) :: tablesOf ss
+  | .dispatch _ callees _ _ _ _ _ first _ _ :: ss => (first, callees.map some) :: tablesOf ss
   | .ite _ _ _ _ zero _ _ _ nonzero :: ss => tablesOf zero ++ tablesOf nonzero ++ tablesOf ss
   | .chain _ _ _ _ _ _ firsts stages :: ss => tablesStages firsts stages ++ tablesOf ss
   | _ :: ss => tablesOf ss
 
 /-- The tables of a chain's stages, the first slots `fs`. -/
-def tablesStages : List Nat → List (List (List PStmt)) → List (Nat × Nat)
+def tablesStages : List Nat → List (List (List PStmt)) → List (Nat × List (Option String))
   | _, [] => []
-  | fs, st :: sts => (fs.headD 0, st.length) :: (tablesArms st ++ tablesStages fs.tail sts)
+  | fs, st :: sts =>
+      (fs.headD 0, List.replicate st.length none) :: (tablesArms st ++ tablesStages fs.tail sts)
 
 /-- The tables of a stage's arms. -/
-def tablesArms : List (List PStmt) → List (Nat × Nat)
+def tablesArms : List (List PStmt) → List (Nat × List (Option String))
   | [] => []
   | a :: as => tablesOf a ++ tablesArms as
 end
 
-/-- **Every jump table a placed body reads is within the `n` slots.** -/
-def tablesB (n : Nat) (body : List PStmt) : Bool :=
-  (tablesOf body).all fun t => t.1 + t.2 ≤ n
+/-- **Every jump table a placed body reads is within the slots**, a dispatch's slots its callees'
+entries. -/
+def tablesB (slots : Array KVal) (body : List PStmt) : Bool :=
+  (tablesOf body).all fun t => decide (t.1 + t.2.length ≤ slots.size) &&
+    t.2.zipIdx.all fun q => match q.1 with
+      | some f => slots[t.1 + q.2]? == some (.entry f)
+      | none => true
 
 mutual
 /-- **A placed statement** at instruction `pos`, the core statements from here `cs`; `exit`: an
@@ -710,7 +714,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
       | some (st, .dispatch xv fs as rs :: rest) =>
-          match fireHD cx st (hintsAt cx pos) with
+          match fireHD cx st (hintsAt cx pos) nfp x with
           | some st =>
               if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length && (rs.zip rets).all fun q => isCell cx q.1 q.2) then none else
