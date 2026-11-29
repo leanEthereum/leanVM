@@ -163,7 +163,7 @@ theorem blockEnd_chain {E : Env} : ∀ (ss : List Core.Stmt) (st st' : Emit.St),
     Grows (E.B ss st) st' → (E.B ss st).chain = []
   | [], st, st', ha, hg => by
     have hb := need_true ha ((grows_need _ 48 _).trans hg)
-    show (need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st)).chain = []
+    show (need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st)).chain = []
     rw [Ctl.chain_need, need_eq hb]
     simp only [Bool.and_eq_true] at hb
     exact List.isEmpty_iff.mp hb.1
