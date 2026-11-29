@@ -89,6 +89,7 @@ public import X86.Pilot.CellsTask
 public import X86.Code.F.Field_g_pow
 public import X86.Pilot.Realloc
 public import X86.Pilot.DropVec2
+public import X86.Pilot.DropFields
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -719,6 +720,21 @@ theorem dropVec2_8 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_8.offset) DropVec2.Pre DropVec2.Post :=
   DropVec2.spec (X86.Code.F.Ptr_drop_glue_8.placed h) DropVec2.a8 DropVec2.b8 hfree
+
+/-- The drop glue of `Trace`, seven vectors freed: its contract at its address in the program, libc's `free` assumed. -/
+theorem dropFields_12 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_12.offset) (DropFields.Pre DropFields.trace)
+      (DropFields.Post DropFields.trace) :=
+  DropFields.spec (X86.Code.F.Ptr_drop_glue_12.placed h) DropFields.trace_ok hfree
+
+/-- The drop glue of `[Region; 2]`, eight vectors freed: its contract at its address in the program, libc's `free`
+assumed. -/
+theorem dropFields_5 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_5.offset) (DropFields.Pre DropFields.regions)
+      (DropFields.Post DropFields.regions) :=
+  DropFields.spec (X86.Code.F.Ptr_drop_glue_5.placed h) DropFields.regions_ok hfree
 
 end
 
