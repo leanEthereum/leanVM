@@ -203,6 +203,17 @@ public class LeanPqTests
     }
 
     [Test]
+    public void ShortSignatureFailsVerificationButIsAnArgumentErrorInAggregation()
+    {
+        byte[] key = new byte[LeanPq.PublicKeyLength];
+        byte[] message = new byte[LeanPq.MessageLength];
+        SignedMessage input = new(key, message, []);
+        Assert.That(LeanPq.XmssVerify(key, message, []), Is.False);
+        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [input], []));
+        Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], []));
+    }
+
+    [Test]
     public void RejectsAnEmptyAggregation() =>
         Assert.Throws<LeanPqException>(() => LeanPq.Aggregate([], [], []));
 
