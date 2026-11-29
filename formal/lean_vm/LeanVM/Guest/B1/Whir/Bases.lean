@@ -157,10 +157,10 @@ def coordSrc (tch : ℕ) (lv : OsLv) (t : ℕ) : ℕ × ℕ :=
 /-- A level's vanishing inverse at coordinate `t`. -/
 abbrev invW (lv : OsLv) (t : ℕ) : E := word (vanishInv (lv.vanish + t)) 0
 
-theorem osBasisCoords_getD {c : OsCfg} {tch t : ℕ} {lv : OsLv}
+theorem osBasisCoords_getD {c : OsCfg} {tch lvl t : ℕ} {lv : OsLv}
     (ht : t < lv.prefixLen + c.yrLog) :
-    (osBasisCoords c tch lv).getD t coordD =
-      (lv.colsOff + t, coordSrc tch lv t, vanishInv (lv.vanish + t)) := by
+    (osBasisCoords c tch lvl lv).getD t coordD =
+      (lvl * ligColsCap + t, coordSrc tch lv t, vanishInv (lv.vanish + t)) := by
   simp [osBasisCoords, coordSrc, List.getD_eq_getElem?_getD, ht]
 
 /-- A level's `d` at coordinate `t`: `dZv` at the zero flag of the coordinates' product. -/

@@ -297,8 +297,8 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
         have := hS.z0 t (by rw [hS.z0len]; exact ht)
         rw [loadHolds_mul_gen_pow] at this
         simp only [List.getD_eq_getElem _ _ (show t < (r i).z0.length by rw [hS.z0len]; exact ht)]
-        rw [hL.nextC, Nat.add_sub_cancel]
-        exact this
+        convert this using 2
+        ring
       · intro t ht
         rw [hcl] at ht
         have hx := hXsrc i hi t (by rw [hL.pre]; exact ht)

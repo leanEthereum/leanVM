@@ -167,15 +167,15 @@ theorem forall₂_range_to {P : ℕ → E → Prop} : ∀ (n : ℕ) (ps : List E
   simpa [List.getD_eq_getElem?_getD, hl, hi] using h2
 
 /-- What a level's `residual_query` reads: its basis row `D` at `bd`, its high part at `hs`. -/
-structure ResRead (rd : Reader) (lv : OsLv) (bd hs : E) (D : ℕ → E) (hsv : List E) :
+structure ResRead (rd : Reader) (lvl : ℕ) (lv : OsLv) (bd hs : E) (D : ℕ → E) (hsv : List E) :
     Prop where
   cols : 1 ≤ lv.logCols
   nhs : 1 ≤ lv.folds
   b3 : lv.highBits ≤ 3
   bn : lv.highBits ≤ lv.logCols + 1
-  D : ∀ s < lv.logCols, LoadHolds rd bd (lv.colsOff + s) (D s)
+  D : ∀ s < lv.logCols, LoadHolds rd bd (lvl * ligColsCap + s) (D s)
   len : hsv.length = lv.folds
-  hs : ∀ c < lv.folds, LoadHolds rd hs (lv.foldsOff + c) (hsv.getD c 0)
+  hs : ∀ c < lv.folds, LoadHolds rd hs (lvl * hsStride + c) (hsv.getD c 0)
 
 /-- A level's residual product, `residual_query`'s first value. -/
 def resP (lv : OsLv) (D : ℕ → E) (x : E) : E :=
