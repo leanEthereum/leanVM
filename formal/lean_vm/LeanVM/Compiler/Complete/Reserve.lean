@@ -145,6 +145,36 @@ theorem gpow_shift {st L : ℕ} (h : st + L < LeanVM.Prover.Exec.maxCells) :
     show st + L + (2 ^ 64 - 1 - st) = L + (2 ^ 64 - 1) by omega, pow_add, g_pow_card_sub_one,
     mul_one]
 
+/-- **The block of an untaken loop call's phantom**: no frame of the loop helper, the call's tail. -/
+theorem block_phantom (hc : compileChecked W.p = .ok (W.fns, W.slots)) {f : String} {σ' : Val}
+    {args : List E} (hph : Phantom W.core (.phantom f σ') args) :
+    (Memory.Tree.phantom f σ').block W.fsB W.core.loop =
+      W.layout.frame.getD f 0 * 0 + (argBase + args.length + 1) := by
+  obtain ⟨fn, hf, hp⟩ := hph
+  obtain ⟨tf, htf, rfl, hname⟩ := core_find hf
+  simp only [Memory.Tree.name] at hname
+  rw [Memory.Tree.block]
+  rw [← hname, fsB_tailKey (nodup_of_checked hc)
+      (fun tf' htf' => ((compileChecked_ok hc).2 W rfl tf' htf').short) htf,
+    World.tailB, ← hp, List.length_map, argBase]
+  simp
+
+/-- The callee of an untaken call is a phantom of its function on the call's arguments. -/
+theorem kidsValid_getP {P : Core.Program} {rd : Reader} {σ : Val} :
+    ∀ {cs : List Call} {ks : List Tree}, Memory.Tree.KidsValid P rd σ cs ks → ∀ (i : ℕ) (c : Call) (k : Memory.Tree),
+      cs[i]? = some c → ks[i]? = some k → c.taken = false →
+      (∃ f σ', k = .phantom f σ') ∧ Phantom P k (c.args.map σ)
+  | [], [], _, i, c, k, h, _, _ => by simp at h
+  | [], _ :: _, h, _, _, _, _, _, _ => h.elim
+  | _ :: _, [], h, _, _, _, _, _, _ => h.elim
+  | c0 :: cs, k0 :: ks, ⟨_, hk, h⟩, i, c, k, hc, hkk, ht => by
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hc hkk
+          subst hc hkk
+          simpa [ht] using hk
+      | succ i => exact kidsValid_getP h i c k (by simpa using hc) (by simpa using hkk) ht
+
 /-- **C. The reservations.** -/
 theorem reserve_stmt : ReserveStmt := by
   intro κ₀ W hc hdr rd T _ h h28 I hI f σ bufs kids ht tf htf hname pf _ es vs hw
@@ -169,7 +199,7 @@ theorem reserve_stmt : ReserveStmt := by
   have h2 := h.cells.two_le I hI
   rw [ht] at hend h2 hpl2
   refine ⟨fun k ch rh n sz hk hfor huse hdyn hn hsz => ?_,
-    fun j c k kp hcj htk hk hkp => ?_⟩
+    fun j c k kp hcj hk hkp => ?_⟩
   · -- a `HeapBuf`: its base and size
     have hb := honest_bufsOk h.bufsOk hI
     rw [ht, Memory.Tree.BufsOk, hev] at hb
@@ -215,7 +245,6 @@ theorem reserve_stmt : ReserveStmt := by
     obtain ⟨k', hk', hkn, hkv'⟩ := hkw j c hcj
     rw [hk] at hk'
     obtain rfl := Option.some.inj hk'
-    have hkval := hkv' htk
     obtain ⟨J, hJ, hJt, hJfp, -⟩ := honest_kid hI (by rw [ht]; exact hk)
     have hfps := honest_kidFps hI
     rw [ht] at hfps
@@ -226,7 +255,10 @@ theorem reserve_stmt : ReserveStmt := by
     rw [hJt, ← hJfp] at hJend
     have hkU : kp.1 + k.block W.fsB W.core.loop ≤ 2 ^ logMem (T.total W.fsB) := by omega
     have hlen : c.args.length = (c.args.map σ).length := (List.length_map _).symm
-    refine ⟨fun cs _ hcf hcl hnfp _ hloop => ?_, fun d _ i hi hnl himax hnfp hsel => ?_⟩
+    cases htk : c.taken with
+    | true =>
+    have hkval := hkv' htk
+    refine ⟨fun cs _ hcf hcl _ hnfp _ hloop => ?_, fun _ d _ i hi hnl himax hnfp hsel => ?_⟩
     · unfold LoopRes at hloop
       unfold callRes
       rcases hcs : cs.loop with _ | count
@@ -253,6 +285,35 @@ theorem reserve_stmt : ReserveStmt := by
     · simp only [resolveHint, execHint, ResVal]
       refine ⟨i, ⟨hsel, himax⟩, ?_, allocV_of hnfp hkU hU⟩
       rw [List.getElem?_map, hi, Option.map_some, block_callee hnl hkval hkn]
+    | false =>
+    obtain ⟨⟨f', σ', rfl⟩, hph⟩ := kidsValid_getP hkv j c _ hcj hk htk
+    simp only [Memory.Tree.name] at hkn
+    subst hkn
+    refine ⟨fun cs _ hcf hcl hor hnfp _ hloop => ?_, fun h => absurd h (by simp)⟩
+    have hsome : cs.loop.isSome = true := by simpa [htk] using hor
+    unfold LoopRes at hloop
+    unfold callRes
+    rcases hcs : cs.loop with _ | count
+    · rw [hcs] at hsome; cases hsome
+    · rw [hcs] at hloop
+      cases count with
+      | constant n =>
+          obtain ⟨hl, L, hL, rfl⟩ := hloop
+          rw [hcf] at hl hL
+          have hL0 : L = 0 := by simp [chainLen] at hL; omega
+          subst hL0
+          simp only [resolveHint, execHint, ResVal]
+          rw [hcf, Nat.add_sub_cancel, hcl.trans hlen, ← block_phantom hc hph]
+          exact ⟨rfl, allocV_of hnfp hkU hU⟩
+      | bound cell st =>
+          obtain ⟨hl, L, hL, hcell, hlt⟩ := hloop
+          rw [hcf] at hl hL
+          have hL0 : L = 0 := by simp [chainLen] at hL; omega
+          subst hL0
+          simp only [resolveHint, execHint, ResVal]
+          rw [hcf]
+          refine ⟨g ^ (st + 0), 0, hcell, gpow_shift hlt, by omega, ?_, allocV_of hnfp hkU hU⟩
+          rw [hcl.trans hlen, ← block_phantom hc hph]
 
 end
 

@@ -308,7 +308,7 @@ def LoopRes (lp : String → Bool) (M : ℕ → E) (fp : ℕ) (cs : CallSite) (k
 /-- **C. The reservations**: on the honest memory of a run, at an instance of `f` placed as `pf`
 on its path `es`: its `k`-th `HeapBuf` hint, placed as `rh`, a dynamic one's size word `g^sz`,
 finds its base cell holding its base `bases I.cur bufs` and reserves its size; the reservation of
-the frame of its `j`-th callee, taken, by a call site or a fused dispatch of `pf` of that callee,
+the frame of its `j`-th callee, by a call site (taken, or with a loop count) or a fused dispatch of `pf` of that callee,
 whose frame pointer cell holds the callee's frame and whose argument (selector) cells hold the
 call's arguments (the dispatch's selector, below `maxCells`), finds its base cell holding that
 frame and reserves the callee's block: a call site's loop count that of the callee's run
@@ -328,10 +328,11 @@ def ReserveStmt : Prop :=
         (bases I.cur bufs)[k]? = some n → bufs[k]? = some sz →
         ResVal (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) (2 ^ logMem (T.total W.fsB)) I.fp n sz
           (execHint rh)) ∧
-      ∀ (j : ℕ) (c : Call) (k : Tree) (kp : ℕ × ℕ), (calls es)[j]? = some c → c.taken = true → kids[j]? = some k →
+      ∀ (j : ℕ) (c : Call) (k : Tree) (kp : ℕ × ℕ), (calls es)[j]? = some c → kids[j]? = some k →
         (kidPos W.fsB W.core.loop (I.fp, I.cur) f bufs (kids.map (Tree.sz W.fsB W.core.loop)))[j]? =
           some kp →
         (∀ cs ∈ callSites pf.fn.body, cs.callee = c.f → cs.args.length = c.args.length →
+          (c.taken = true ∨ cs.loop.isSome = true) →
           LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + cs.nfp) = ofK (g ^ kp.1) →
           (∀ i (hi : i < c.args.length) (hi' : i < cs.args.length),
             LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + cs.args[i]) = σ c.args[i]) →
@@ -339,7 +340,7 @@ def ReserveStmt : Prop :=
           ResVal (LeanVM.Prover.Exec.refMem (W.honestB hdr T)) (2 ^ logMem (T.total W.fsB)) I.fp
             kp.1 (k.block W.fsB W.core.loop)
             (execHint (resolveHint W.layout (W.layout.frame.getD f 0) (callRes cs)))) ∧
-        (∀ d ∈ dispatchSites pf.fn.body, ∀ i, d.1[i]? = some c.f → W.core.loop c.f = false →
+        (c.taken = true → ∀ d ∈ dispatchSites pf.fn.body, ∀ i, d.1[i]? = some c.f → W.core.loop c.f = false →
           i < LeanVM.Prover.Exec.maxCells →
           LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + d.2.1) = ofK (g ^ kp.1) →
           LeanVM.Prover.Exec.refMem (W.honestB hdr T) (I.fp + d.2.2) = ofK (g ^ i) →
