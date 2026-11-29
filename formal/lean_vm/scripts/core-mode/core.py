@@ -1,7 +1,8 @@
 """The core route's checks of each function on it (`route.py`): `Gen/<pack>/Core.lean`, its core data
 (`CoreMode.CFun`: its frame walk, alignment context, heap certificate, core function, advice entry, powers and
 promised cells) and the kernel's checks tying them to its mode certificate (`CoreMode.CoreOk`), hence its frame
-interface (`Mode.FnSpecC`); `Gen/<pack>/Route.lean`, its core data the deployed guest's (`CoreMode.CfOk`). A heap
+interface (`Mode.FnSpecC`), then its core data the deployed guest's (`CoreMode.CfOk`, the route data, written as a
+module `Gen/<pack>/Route.lean` and merged into `Core`'s, which it alone imports: one module's imports paid). A heap
 check with calls or loops is the lean items' (`heaploc.py`: `GenHL/`), but for `heaploc.HEAPC`'s functions, whose
 `heapOkC` is one kernel evaluation or `callc.py`'s windows (`GenW/<fn>/`); a body longer than `SPLIT` statements has its
 longest passes checked as declarations of their own (the kernel's memory goes by declaration). A pack with many checks
@@ -1217,6 +1218,10 @@ def main(check=False):
             pub(rimps | glues | rsplit) + data + '\n' + ns + checks_ +
             f'\n/-- The pack\'s core data, each the deployed guest\'s. -/\n'
             f'theorem coreFns_ok : ∀ Cf ∈ coreFns, CoreMode.CfOk Cf :=\n  {chain}\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n')
+    # a pack's route data in its checks' module, after them
+    files = genfiles.merge(files, {os.path.join(GEN, p, 'Core.lean'): (
+        'LeanVM.Guest.CoreMode.Gen.«%s».Core' % p, None, [os.path.join(GEN, p, n + '.lean') for n in ('Core', 'Route')])
+        for p in packs}, HEADER)
     files[os.path.join(GEN, 'HcTab.lean')] = hctab_file(packs)
     have = (glob.glob(os.path.join(GEN, '*', 'Core.lean')) + glob.glob(os.path.join(GEN, '*', 'Route.lean')) +
             [f for pat in ('Cfun', 'CLit', 'BW*', 'LW*', 'CW*', 'RW*', 'SW*', 'Defs', 'FaRet', 'CoreW*', 'RouteW*') for f in glob.glob(os.path.join(GEN, '*', pat + '.lean'))])

@@ -101,7 +101,7 @@ def render():
         ks = packs[p]
         mod = 'LeanVM.Guest.CoreMode.GenCert.«%s»' % p
         t = [header(mod, 'The core route\'s certificates of the pack\'s functions and their facts.')]
-        t.append(imports({'LeanVM.Guest.CoreMode.Gen.«%s».Route' % p, 'LeanVM.Guest.CoreMode.Gen.HcTab',
+        t.append(imports({'LeanVM.Guest.CoreMode.Gen.«%s».Core' % p, 'LeanVM.Guest.CoreMode.Gen.HcTab',
                           'LeanVM.Guest.CoreMode.Nzs', 'LeanVM.Guest.CoreMode.CertLit'} | {'LeanVM.Guest.CoreMode.GlueC.«%s»' % glue[k] for k in ks}))
         t.append('meta import LeanVM.Guest.KernelLit\n\nset_option Elab.async false\nset_option linter.style.nameCheck false\n\n'
                  '/-! Each function\'s certificate (`modeCert`: its `envC`, `funC` and code), its callees\' signatures\n'
