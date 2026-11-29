@@ -78,7 +78,7 @@ Family totals are `class count/instructions`.
 | 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | A | Table/KeccakP8P2j `nextWeightsW` (windowed, `NextWeights.Pre` with `FromIterET.PreT`, from the functional total `nextWeightsF`, `Proof/Runtime/FromIterEW`, post `FromIterET.PostT` and `NextWeights.Post`; at the image's range `products_eq` gives `Model.nextWeightsRust`); the first `NextWeights.spec` stays unproved | env; clmul table |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
 | 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
-| 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
+| 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | A | Table/BusP8P6 `claimsFromW` (windowed; a live `Vec` of the two claims) | env |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | A | Table/LayoutP8P5c `LayoutP8P5c.cloneUsizeW` (windowed, from the functional total `LayoutP8P5c.cloneUsizeF`, `Proof/Runtime/CloneUsizeF`: `CloneT`'s total contract with the source's words `ws` copied into the result's buffer; the source apart from the result's slot, which is written before `memcpy` reads the source) | env |

@@ -8,12 +8,13 @@
 
   ## Main results
 
-  * `columnClaimF`, `columnClaimW`
+  * `columnClaimF`, `columnClaimW`, `claimsFromF`, `claimsFromW`
 -/
 
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Table.CopyUseT
 import Rv64mc.Proof.Bus.ColumnClaimW
+import Rv64mc.Proof.Bus.ClaimsFromW
 import Rv64mc.Gen.Link.Verifier.Bus
 
 namespace Rv64mc.Table.BusP8P6
@@ -38,6 +39,21 @@ theorem columnClaimW :
       Needs.Verifier.Bus.VerifyBusBalance.Closure0 :=
   ColumnClaimW.ofT (columnClaimF env hnext hend)
 
+/-- `Vec<ColumnClaim>::from([ColumnClaim; 2])` (function 154) makes a vector of the array's claims. -/
+theorem claimsFromF :
+    ClaimsFromW.FnT env (liftProg fns) Idx.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From
+      Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From :=
+  ClaimsFromW.total env _ _ Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.link
+    Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.tmpl_eq Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From.wf
+    (by decide) (by decide) (by decide) (RuntimeT.alloc env hnext hend) (CopyUseT.memcpy env)
+    (RuntimeT.panicNounwindFmt env)
+
+/-- `Vec<ColumnClaim>::from`'s windowed partial contract. -/
+theorem claimsFromW :
+    ClaimsFromW.specW env (liftProg fns) Idx.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From
+      Needs.Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From :=
+  ClaimsFromW.ofT (claimsFromF env hnext hend)
+
 end Rv64mc.Table.BusP8P6
 
 /-- info: 'Rv64mc.Table.BusP8P6.columnClaimF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -47,3 +63,11 @@ end Rv64mc.Table.BusP8P6
 /-- info: 'Rv64mc.Table.BusP8P6.columnClaimW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BusP8P6.columnClaimW
+
+/-- info: 'Rv64mc.Table.BusP8P6.claimsFromF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BusP8P6.claimsFromF
+
+/-- info: 'Rv64mc.Table.BusP8P6.claimsFromW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BusP8P6.claimsFromW
