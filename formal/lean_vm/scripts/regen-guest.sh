@@ -68,7 +68,7 @@ parts_export=(export) targets_export=()
 parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_cert=(cert emit) targets_cert=(guest-cert)
+parts_cert=(cert emit emit_packs) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode)
 targets_core_mode=()
 parts_bridge=(bridge_align bridge_checks) targets_bridge=()
@@ -138,6 +138,13 @@ part_cert() {
 part_emit() {
   step "cert: the verified emitter's conformance (scripts/emit/conform.py)"
   python3 -I scripts/emit/conform.py --quiet
+}
+
+# The verified emitter in the build: each function's choices and its kernel check in its pack (`Pack/*/Emit*`), its
+# `EmitAt` (`Emit/Glue/Fn*`), every function's `RunSound` (`Emit/All`).
+part_emit_packs() {
+  step "cert: the verified emitter's modules (scripts/emit/packs.py)"
+  python3 -I scripts/emit/packs.py ${check[@]+"${check[@]}"}
 }
 
 # The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame
@@ -286,7 +293,7 @@ done
 # first (`exes`), together. A part's output is printed when it ends; a part whose inputs failed does not run.
 after_exes=(export) after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=(core_names core_vsat core_valnames changes vt) after_memory=(core_ir core_valnames)
+after_vt=(core_ir) after_cert=(core_names core_vsat core_valnames changes vt) after_emit=(cert) after_emit_packs=(cert) after_memory=(core_ir core_valnames)
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(bridge_align) after_core_mode_anylink=(bridge_align) after_core_mode_sigc=(bridge_align)
 after_core_mode_pows=(bridge_align) after_core_mode_glue=(bridge_align)
