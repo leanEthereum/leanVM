@@ -116,8 +116,8 @@ def spPopsT (d : Nat → Nat) (vals : Nat → E) : List Pop :=
 theorem spPopsT_eq (d : Nat → Nat) (vals : Nat → E) :
     (List.range 22).flatMap (spGroupPops d vals) = spPopsT d vals := by
   rw [spPopsT, show List.range 22 = 0 :: (List.range 21).map (· + 1) from rfl]
-  simp only [List.flatMap_cons, List.flatMap_map, spGroupPops, if_pos, Nat.add_one_ne_zero,
-    if_false, List.nil_append, List.append_assoc, Function.comp_def]
+  simp only [List.flatMap_cons, List.flatMap_map, spGroupPops, ↓reduceIte, Nat.add_one_ne_zero,
+    List.nil_append, List.append_assoc]
 
 /-- **Piece `p` pops its entries** on a valuation holding the digit words and its arm's starts
 where it hints them. -/
@@ -149,7 +149,7 @@ private theorem spGroup_pops {d : Nat → Nat} {vals : Nat → E} {σ : Val} {p 
       · simp only [spDigitHints, spDigitPops, List.map_map, Function.comp_def]
         exact List.map_congr_left fun q hq => by simp [hx q (List.mem_range.mp hq)]
       · rfl
-    · exact List.map_congr_left fun r hr => by simp [hs r (List.mem_range.mp hr)]
+    · exact List.map_congr_left fun r hr => by simpa using hs r (List.mem_range.mp hr)
   · cases h
 
 private theorem fallPops_range {σ : Val} (P : Nat → List Stmt) (f : Nat → List Pop) :
@@ -209,6 +209,7 @@ theorem sp_wots_complete_cells_pops {pp a0 a1 : E} {d : Nat → Nat} (hd : ∀ i
   · exact (hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_self ..⟩)).trans
       (hg q hq)
   · have hk64 : spK d q < 64 := lt_of_lt_of_le (spK_lt d q) (by unfold spN; split <;> norm_num)
+    have ht3 : t < 3 := by unfold spN at ht; split at ht <;> omega
     rw [hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
       (List.mem_flatMap.mpr ⟨_, List.mem_range.mpr hk64, List.mem_map.mpr ⟨t,
         List.mem_range.mpr ht, rfl⟩⟩)⟩), ← hst _ (by unfold spN at ht; split at ht <;> omega),
