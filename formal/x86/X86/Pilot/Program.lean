@@ -20,6 +20,7 @@ public import X86.Pilot.Filled16
 public import X86.Pilot.Filled16b
 public import X86.Pilot.Filled32
 public import X86.Pilot.WhirRow8
+public import X86.Pilot.XiFormBase
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -155,6 +156,11 @@ theorem filled32Task [Host] (h : Host.prog = X86.Code.prog) :
 theorem whirRow8 [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Whir_lanes_row_2.offset) WhirRow8.Pre WhirRow8.Post :=
   WhirRow8.spec (X86.Code.F.Whir_lanes_row_2.placed h)
+
+/-- `cpu::xi_form_base`, the batch's first bus power: its contract at its address in the program. -/
+theorem xiFormBase [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Cpu_xi_form_base.offset) XiFormBase.Pre XiFormBase.Post :=
+  XiFormBase.spec (X86.Code.F.Cpu_xi_form_base.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
