@@ -97,7 +97,7 @@ part_export() {
     fi
   fi
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
-  capped scripts/guest-export/target/release/guest-export . ${check[@]+"${check[@]}"}
+  capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
 }
 
 part_core_ir() {

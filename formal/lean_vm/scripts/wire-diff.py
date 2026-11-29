@@ -91,7 +91,7 @@ from proofio import Phase, Wire, batch, carried_nodes, parse_wire, u32
 
 ROOT = Path(__file__).resolve().parent.parent
 LEAN_EXE = ROOT / ".lake" / "build" / "bin" / "wire-diff"
-RUST_EXE = ROOT / "scripts" / "wire-diff" / "target" / "release" / "leanvm-rust-wire"
+RUST_EXE = ROOT / "scripts" / "target" / "release" / "leanvm-rust-wire"
 VECTOR = ROOT / "tests" / "fixtures" / "wire" / "round-trip-vector.bin"
 VECTOR_LENGTH = (4 + 16) + 4 + (4 + 3 * 4) + 3 * 4 + 2 * 2 * 8 + 2 * 32
 

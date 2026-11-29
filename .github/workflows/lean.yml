@@ -33,7 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: formal/lean_vm/scripts/guest-export
+          workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The guest's bytecode (`Statement/Data`) is not committed: `guest-export` writes it from this
       # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
@@ -397,12 +397,7 @@ jobs:
       # registry dependencies cached, as in rust.yml; only `main` saves.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: |
-            formal/lean_vm/scripts/guest-export
-            formal/lean_vm/scripts/whir-fold-table
-            formal/lean_vm/scripts/rust-verifier-cli
-            formal/lean_vm/scripts/wire-diff
-            . -> target
+          workspaces: formal/lean_vm/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The files derived from the guest are not committed (`formal/.gitignore`): `regen-guest.sh`
       # writes them from this repository's sources, building the Lean generators it runs.
@@ -437,7 +432,7 @@ jobs:
         run: python3 -I ../tools/firewall-canary.py
       # Every executable in one build, before the cache is saved, so a cache hit holds them all.
       - name: Build the executables
-        run: lake build node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs
+        run: python3 -I ../lake-build.py . node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs
       # What is slow in the interpreter: the guest's Fiat-Shamir IV against the Rust's, the DA
       # vector digests.
       - name: The Rust vectors' costly checks
@@ -479,11 +474,10 @@ jobs:
       - name: The honest hints are the Rust's (guest-diff), the executor runs as the Rust's, and the guest prover's proof is accepted
         run: |
           LEANVM_GUEST_DIFF="$RUNNER_TEMP/guest-diff" LEANVM_GUEST_EXEC="$RUNNER_TEMP/guest-exec" \
-            cargo test --release --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored
+            cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff
           .lake/build/bin/guest-diff "$RUNNER_TEMP"/guest-diff/*.txt
           .lake/build/bin/leanvm-execute "$RUNNER_TEMP"/guest-exec/*/
-          .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" "$RUNNER_TEMP"/guest-diff/*.txt
-          .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove "$RUNNER_TEMP"/guest-diff/leaf.txt
+          .lake/build/bin/guest-run --rust "$RUNNER_TEMP/guest-exec" --prove-case leaf "$RUNNER_TEMP"/guest-diff/*.txt
       # A manual run also proves the node case end to end with the statement's guest prover.
       - name: The guest prover's proof of a node is accepted (manual runs)
         if: github.event_name == 'workflow_dispatch'

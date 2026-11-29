@@ -1,0 +1,23 @@
+# Small guest programs proved by leanVM's Rust prover, each proof written in the formats the verifiers read
+# (`scripts/export-rust.sh`, which documents them and runs it). leanVM is this repository (`../../../..`), as for
+# the workspace's other crates.
+[package]
+name = "leanvm-export-rust"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `fiat_shamir` for `fixture.rs`, which `src/main.rs` reads by its path; `keccak256` for its feature only (below).
+[package.metadata.cargo-machete]
+ignored = ["fiat_shamir", "keccak256"]
+
+[dependencies]
+isa = { path = "../../../../crates/isa" }
+lean_vm_core = { package = "stable_lean_vm_core", path = "../../../../crates/stable_prover/lean_vm_core" }
+zkdsl_compiler = { path = "../../../../crates/zkdsl_compiler" }
+primitives = { package = "stable_primitives", path = "../../../../crates/stable_prover/primitives" }
+verifier = { path = "../../../../crates/verifier" }
+fiat_shamir = { package = "fiat_shamir_prover", path = "../../../../crates/fiat_shamir_prover" }
+# keccak256's `std`, which guest-export's `lean_xmss` turns on: without it, the crates over keccak256 that the two share
+# would build twice.
+keccak256 = { path = "../../../../crates/keccak256", features = ["std"] }

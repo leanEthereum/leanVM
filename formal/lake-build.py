@@ -7,7 +7,8 @@ a machine holds. Lake still decides what is built, with which options, and write
 `leanir` from a sysroot whose two binaries are this script (`LEAN_SYSROOT`, `LAKE_OVERRIDE_LEAN`), and the script runs
 the real ones unchanged, with Lake's arguments and environment, once it admits the module. Lake's thread pool
 (`LEAN_NUM_THREADS`) is `--jobs` and `LAKE_SPARE` threads: a module holds one while it waits for admission and while its
-`lean` runs, and the spare ones compute the next modules' setups. The `lean`s get the caller's value back.
+`lean` runs, and the spare ones compute the next modules' setups. The `lean`s get the caller's value back. The sysroot's
+`clang` compiles at -O0, not -O3, the C of the modules whose code the executables run only as they start (`COLD_C`).
 
 Admission: at most `--jobs` modules at once (default: the cores), within `--mem` (default: the machine's memory less
 4 GB) counting each running module's estimate (or its current anonymous memory, if larger) and once the largest
@@ -573,8 +574,36 @@ def in_scope(cap: int, budget: int) -> None:
     log("no systemd scope can be made here; the memory budget is the only guard")
 
 
+# The C that the sysroot's `clang` compiles at -O0, not Lake's -O3 (shell patterns over the source's path): that of the
+# modules whose code the executables run only as they start, in their initializers. Those of the packages imported for
+# their proofs and tactics, and the guest's data modules, whose code builds their literals: most of the C of the
+# executables, compiled again on every cold build (Mathlib's cache holds its C, not its objects). Lean shares a
+# specialization across modules, so a little of the executables' work still runs in this C (`String.replace`'s, from
+# Mathlib's linters); the packages they compute with (CompPoly, VCVio, ...) stay at -O3.
+COLD_C = (
+    "*/.lake/packages/mathlib/*", "*/.lake/packages/batteries/*", "*/.lake/packages/aesop/*", "*/.lake/packages/Qq/*",
+    "*/.lake/packages/proofwidgets/*", "*/.lake/packages/plausible/*", "*/.lake/packages/importGraph/*",
+    "*/.lake/packages/LeanSearchClient/*", "*/.lake/packages/Cli/*",
+    "*/Statement/Data/*", "*/LeanVM/Guest/Data/*", "*/LeanVM/Guest/Pack/*",
+)
+
+
+def cold_clang(real: Path) -> str:
+    """The sysroot's `clang`: `real`, with -O0 for -O3 when it compiles a source `COLD_C` matches (Lake runs
+    `clang -c -o OUT SRC ...`). A shell script, as one runs per C file."""
+    return f"""#!/bin/sh
+if [ "$1" = -c ]; then
+  case "$4" in
+    {"|".join(COLD_C)})
+      for a do shift; [ "$a" = -O3 ] && a=-O0; set -- "$@" "$a"; done ;;
+  esac
+fi
+exec {shlex.quote(str(real))} "$@"
+"""
+
+
 def fake_sysroot(real: Path, into: Path) -> None:
-    """A sysroot like `real` whose `lean` and `leanir` are this script."""
+    """A sysroot like `real` whose `lean` and `leanir` are this script, and whose `clang` is `cold_clang`'s."""
     (into / "bin").mkdir(parents=True)
     for entry in real.iterdir():
         if entry.name != "bin":
@@ -584,6 +613,9 @@ def fake_sysroot(real: Path, into: Path) -> None:
         if entry.name in ("lean", "leanir"):
             script = shlex.join([sys.executable, "-I", os.path.abspath(__file__), "--wrap", entry.name])
             target.write_text(f'#!/bin/sh\nexec {script} "$@"\n', encoding="utf-8")
+            target.chmod(0o755)
+        elif entry.name == "clang":
+            target.write_text(cold_clang(entry), encoding="utf-8")
             target.chmod(0o755)
         else:
             target.symlink_to(entry)

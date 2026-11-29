@@ -2026,6 +2026,11 @@ class Cert:
         own statements; `arm`: an arm of a dispatch's selector (`HLoc.okArm`, `fn` the function and `cert` the
         certificate shared)."""
         self.k, self.ns, self.g, self.fn, self.cert, self.loop, self.sel = k, ns, g, fn, cert, loop, sel
+        self.allchunks = chunks
+        # a split's arm: its `pre` read from the split's fused check (`HeapLoc.preAll`)
+        self.fused = None
+        # an arm after the first reads the first arm's theorems on the body's chunks (`Arm0.chunks`, …)
+        self.sh = 'Arm0.' if sel and sel[2] > 0 else ''
         self.arm, self.disp = arm, disp
         self.body = f'({fn}).body' if loop else f'(CoreMode.bodyC ({cert}).dups ({fn}).body)'
         # a body written whole is cheap to slice; a split's arm is read at its arm (`selL`) piece by piece, a body
@@ -2117,13 +2122,34 @@ class Cert:
         """What the chain reads of the data alone: `pre`, the signature lists' lengths and the body's chunks."""
         g, sig = self.g, self.g.H.sig
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
-        out = [f'theorem pre : HLoc.{"preLoop" if self.loop else "preBody"} tabs {fn} {self.cert} {g.n} = true := '
-               'by\n  decide +kernel']
+        # the body by its chunks and the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
+        b0, flat = body_flat(self.allchunks, 'flatB')
+        P0 = f'{self.sh}flatB' if flat else 'rfl'
+        flat = [flat] if flat and not self.sh else []
+        self.preF = None
+        if self.loop:
+            out = flat + [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
+                          f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
+        else:
+            if self.arm or (self.sel and not self.disp):
+                x = self.sel[1] if self.arm else self.sel[0]
+                B, P = f'(HLoc.selD {x} {self.sel[2]} {b0})', f'(HLoc.selD_body {P0})'
+            elif self.disp:
+                B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
+            else:
+                B, P = b0, P0
+            self.preF = f'HLoc.preBodyF {self.ns}.tabs {fn} {self.cert} {g.n} {B}'
+            proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
+            out = flat + [
+                f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
+                f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
         for f in ('preR', 'preP', 'prePR'):
             out.append(f'theorem n_{f} : ({self.cert}).sig.{f}.length = {len(getattr(sig, f))} := by decide +kernel')
         if self.chunks is not None:
             if not self.loop:
                 out.append(f'theorem dups : ({self.cert}).dups = [] := by decide +kernel')
+            if self.sh:
+                return out
             cs = self.chunks
             rhs = f'{cs[0][0]}.drop 0 ++ ' + ''.join(f'({c} ++ ' for c, _, _ in cs[1:]) + '[]' + ')' * (len(cs) - 1)
             out.append(f'/-- The body\'s chunks. -/\ntheorem chunks : Core.Fn.body core = {rhs} := by\n'
@@ -2158,14 +2184,14 @@ class Cert:
             L, a0, m = self.chunks[pc.ci]
             steps.append(f'refine (HLoc.walkOk_chunk{nil} {F} {hF} (a\' := {pc.a1 - a0}) piece{j}{nx} rfl).trans ?_')
             if pc.a1 == a0 + m:
-                steps.append(f'refine (HLoc.walkOk_chunkNext {F} end{pc.ci}).trans ?_')
+                steps.append(f'refine (HLoc.walkOk_chunkNext {F} {self.sh}end{pc.ci}).trans ?_')
         steps += (['rw [HLoc.glue_one]'] if self.last == len(self.ps) - 1 else []) + [f'exact piece{len(self.ps) - 1}']
         head = f'tabs pows sigOf {self.fn} {self.cert} {g.n} ends items'
         if self.arm:
             head = f'tabs pows sigOf {self.fn} {self.cert} {self.sel[1]} {self.sel[2]} {g.n} ends items'
         start = ['HLoc.walkOk_drop0']
         if self.chunks is not None:
-            start = ['chunks']
+            start = [f'{self.sh}chunks']
             if not self.loop:
                 start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_dispF' if self.disp else
                          'HLoc.bodyC_nil'] + start
@@ -2180,6 +2206,19 @@ class Cert:
                    f'theorem ok : HLoc.{nm} {head} = true := by\n'
                    f'  rw [HLoc.{nm}, walk, Bool.and_true]; exact {glued}')
         return out
+
+
+def body_flat(chunks, name):
+    """A function's body as the checks of the whole body read it: its chunks joined by the recursor (`HLoc.flatR`;
+    the kernel walks `++` through `List.append`'s `brecOn`), and the theorem `name` equating it to `core.body` (none
+    for a body written whole)."""
+    if len(chunks) == 1:
+        return 'core.body', None
+    cs = ', '.join(c for c, _, _ in chunks)
+    return f'(HLoc.flatR [{cs}])', (f'theorem {name} : HLoc.flatR [{cs}] = Core.Fn.body core := by\n'
+                                    '  rw [HLoc.flatR_eq]; show _ = core.body\n'
+                                    '  simp only [core.body, List.flatten_cons, List.flatten_nil, List.append_nil'
+                                    f'{", List.append_assoc" if len(chunks) > 2 else ""}]')
 
 
 def namespace(ns, decls, header=''):
@@ -2211,13 +2250,39 @@ class Function:
         return [(c.ns, u, ds) for c in self.certs for u, ds in c.checks()]
 
     def pre(self):
-        """What the chain reads of the data alone: each certificate's, and the split's or selector's check."""
+        """What the chain reads of the data alone: each certificate's, and the split's or selector's check. A split's
+        shared check and its arms' `pre` are one declaration (`HeapLoc.preAll`, `HLoc.andL`, `HLoc.andR`), which
+        evaluates the body and each arm's once."""
+        if self.split and not self.sel and all(not c.loop for c in self.certs):
+            n = len(self.certs)
+            for r, c in enumerate(self.certs):
+                e = 'HeapLoc.preAll'
+                for _ in range(r + 1):
+                    e = f'(HLoc.andR {e})'
+                c.fused = e if r == n - 1 else f'(HLoc.andL {e})'
         out = [namespace(c.ns, c.pre()) for c in self.certs]
         if self.sel:
             x, n = self.sel
             out.append(namespace(self.ns, [f'theorem HeapLoc.sel : HLoc.selOk core {x} {n} = true := by decide +kernel']))
         elif self.split:
-            out.append(namespace(self.ns, ['theorem HeapLoc.split : splitOk core hcert = true := by decide +kernel']))
+            b0, flat = body_flat(self.certs[0].allchunks, 'HeapLoc.flatS')
+            P0 = 'HeapLoc.flatS' if flat else 'rfl'
+            sp = f'HLoc.splitOkF core hcert {b0}'
+            if self.certs[0].fused is None:
+                decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
+                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; decide +kernel']
+                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
+            else:
+                parts = [sp] + [c.preF for c in self.certs]
+                conj = parts[-1]
+                for q in reversed(parts[:-1]):
+                    conj = f'({q} &&\n    {conj})'
+                pre_all = f'theorem HeapLoc.preAll : {conj} = true := by\n  decide +kernel'
+                decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
+                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.andL HeapLoc.preAll']
+                # the fused check first: the arms' `pre` read it
+                out.insert(0, namespace(self.ns, [pre_all]))
+                out.append(namespace(self.ns, ([flat] if flat else []) + decls))
         return out
 
     def chain(self):
@@ -2448,7 +2513,7 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLoc', genfiles.pack_module('CoreMode.Pows', pack),
+        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
                    f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))

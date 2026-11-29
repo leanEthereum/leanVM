@@ -125,7 +125,7 @@ export_guest() {
   command -v cargo > /dev/null || fail "the guest's bytecode needs cargo (guest-export)"
   step "the guest's bytecode (guest-export)"
   cargo build --release --manifest-path lean_vm/scripts/guest-export/Cargo.toml
-  capped lean_vm/scripts/guest-export/target/release/guest-export lean_vm
+  capped lean_vm/scripts/target/release/guest-export lean_vm
   rescan Statement
 }
 rescan() {
@@ -262,10 +262,10 @@ together() {
   for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
-  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
-    if once "cache:$p"; then bg "$p: lake exe cache get" cache_get_in "$p"; fi
-  done
-  wait_bg
+  # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
+  # are asked there, so their own packages are never read.
+  for p in Statement common lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  cache_get lean_vm
   # the checks that need no build but their executables, during the regeneration
   if wants lean_vm; then lean_vm_runs; fi
   if wants leanvm; then vectors; fi
@@ -284,7 +284,7 @@ together() {
 executables() {
   once executables || return 0
   step "lean_vm: the executables"
-  (cd lean_vm && lake build "${EXES[@]}")
+  python3 -I lake-build.py lean_vm "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
@@ -351,13 +351,12 @@ guest_diff() {
   gd=$(mktemp -d)
   # its Rust shares the export's build directory, whose lock the export would wait for
   await regen-lean
-  (cd lean_vm && LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" cargo test --release \
-    --manifest-path scripts/guest-export/Cargo.toml --lib guest_diff -- --ignored)
+  (cd lean_vm && cargo build --release --manifest-path scripts/guest-export/Cargo.toml &&
+    LEANVM_GUEST_DIFF="$gd/diff" LEANVM_GUEST_EXEC="$gd/exec" scripts/target/release/guest-export --guest-diff)
   await exes
   in_lean_vm .lake/build/bin/guest-diff "$gd"/diff/*.txt
   in_lean_vm .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" "$gd"/diff/*.txt
-  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove "$gd"/diff/leaf.txt
+  in_lean_vm .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {

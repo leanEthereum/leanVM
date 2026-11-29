@@ -3,11 +3,9 @@
 *.olean
 *.ilean
 
-# The Rust verifier CLI's and the guest exporter's builds, and the exporter's cached signers
+# The Rust helpers' builds (`lean_vm/scripts`, one workspace), and the guest exporter's cached signers
 # (`signers_cache.rs` writes them to `lean_vm/target/signers-cache`)
-/lean_vm/scripts/rust-verifier-cli/target/
-/lean_vm/scripts/wire-diff/target/
-/lean_vm/scripts/guest-export/target/
+/lean_vm/scripts/target/
 /lean_vm/target/
 
 # LaTeX builds of statement.tex (the editor's output directory)
@@ -20,7 +18,6 @@ __pycache__/
 
 # Agents
 .claude/
-/lean_vm/scripts/whir-fold-table/target/
 
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/
