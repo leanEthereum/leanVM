@@ -234,7 +234,7 @@ theorem codeRange_spec (hY : D.lay.ok = true) {d : ℕ} (hcomp : RTree.Complete 
     (hr : r < D.lay.nr) (h : D.codeRange f a k r = true) :
     ∀ i (hi : i < ((f.code.drop a).take k).length), LaneSpec D (a + i) ((f.code.drop a).take k)[i] := by
   unfold LCert.codeRange at h
-  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq] at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq, Core.takeR_eq, Core.dropR_eq, Core.flatR_eq] at h
   obtain ⟨⟨⟨⟨⟨hx, he⟩, ha⟩, hca⟩, hcl⟩, h⟩ := h
   rw [lenK_eq] at hcl
   have hdrop : (f.chunks.drop (Nat.div a chunkSize)).flatten = f.code.drop a := by
@@ -341,7 +341,7 @@ theorem codeRange_leaves {f : CompiledFunction} (hn : f.code.length = D.lay.n)
     (hfull : LCert.chunksFull f.chunks = true) {a k r : ℕ}
     (h : D.codeRange f a k r = true) : min (a + k) D.lay.n ≤ codeC * D.code.leaves.length := by
   unfold LCert.codeRange at h
-  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq] at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq, seqN_eq, Core.takeR_eq, Core.dropR_eq, Core.flatR_eq] at h
   obtain ⟨⟨⟨⟨⟨-, -⟩, ha⟩, hca⟩, hcl⟩, h⟩ := h
   rw [lenK_eq] at hcl
   have hdrop : (f.chunks.drop (Nat.div a chunkSize)).flatten = f.code.drop a := by

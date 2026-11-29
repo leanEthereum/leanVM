@@ -1264,7 +1264,7 @@ def chunksFull (cs : List (List OffsetInstruction)) : Bool :=
     (fun c rest r ↦ (List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) rest || Nat.beq (lenK c) chunkSize) && r) cs
 
 /-- The code's lanes at the `k` offsets from `a` (a multiple of `codeC` and of `chunkSize`), from
-run `r`, which holds `a`: the code from `a` read from its chunks, never walking those before. -/
+run `r`, which holds `a`: the code from `a` read from its chunks, never walking those before, by the recursors. -/
 noncomputable def codeRange (f : CompiledFunction) (a k r : ℕ) : Bool :=
   let R := D.lay.run r
   let B := D.lay.blk R.b
@@ -1272,8 +1272,8 @@ noncomputable def codeRange (f : CompiledFunction) (a k r : ℕ) : Bool :=
     Nat.blt (Nat.div a chunkSize) (lenK f.chunks) &&
     List.rec (motive := fun _ ↦ Bool) false
       (fun x ls _ ↦ seqN R.b fun b ↦ seqN B.cs fun cs ↦ seqN B.ce fun ce ↦ seqN (D.lay.rEnd r) fun e ↦
-        D.codeFrom (((f.chunks.drop (Nat.div a chunkSize)).flatten).take k) a x codeC ls b cs ce e r)
-      (D.code.leaves.drop (Nat.div a codeC))
+        D.codeFrom (Core.takeR (Core.flatR (Core.dropR f.chunks (Nat.div a chunkSize))) k) a x codeC ls b cs ce e r)
+      (Core.dropR D.code.leaves (Nat.div a codeC))
 
 /-- The position a part's walk at top-level position `p` must be at next (`St.tl`): `p` at a chained
 `match` (kind `7`), which the part before ends at with the same, else none. -/
