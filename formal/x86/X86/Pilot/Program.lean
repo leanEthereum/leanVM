@@ -39,6 +39,7 @@ public import X86.Pilot.KeccakHash
 public import X86.Pilot.SpongeSample
 public import X86.Pilot.SpongeAbsorb
 public import X86.Pilot.GrindCheck
+public import X86.Pilot.LayerRead
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -322,6 +323,12 @@ theorem grindCheck [Host] (h : Host.prog = X86.Code.prog) :
   have hdp := X86.Code.F.Duplex.placed h
   rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
   exact GrindCheck.spec (X86.Code.F.Grind_check.placed h) hab hdx
+
+/-- `lean_xmss::LayerSignature::read`, a layer signature decoded from a byte slice: its contract at its address in the
+program, `memcpy`'s contract discharged. -/
+theorem layerRead [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Read.offset) LayerRead.Pre LayerRead.Post :=
+  LayerRead.spec (X86.Code.F.Read.placed h) (memcpy h)
 
 end
 

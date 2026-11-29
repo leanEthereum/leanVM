@@ -801,6 +801,155 @@ theorem toM3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     · exact .inr (.inr ((show InRange (F m + BitVec.ofNat 64 40) 8 p from hp).widen (by omega)
         (hpre.fNw.mono (by omega)) (by omega)))
 
+
+/-- Back from the third `memcpy`: the result in place. -/
+structure At60 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 60)
+  rsp : rspOf st.data = Fr m + BitVec.ofNat 64 8
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  path : ∀ j < 32, word st.data.dmem (outOf m + BitVec.ofNat 64 (8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (944 + 8 * j))
+  cvo : ∀ j < 116, word st.data.dmem (outOf m + BitVec.ofNat 64 (256 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (16 + 8 * j))
+  rand : ∀ j < 2, word st.data.dmem (outOf m + BitVec.ofNat 64 (1184 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (8 * j))
+  sl0 : word st.data.dmem (slOf m) = inOf m + BitVec.ofNat 64 1200
+  sl8 : word st.data.dmem (slOf m + BitVec.ofNat 64 8) = BitVec.ofNat 64 (lenOf m - 1200)
+  slots : ∀ p ∈ slotL, word st.data.dmem (Fr m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 1904) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (outOf m) 1200 p ∨ InRange (slOf m) 16 p ∨
+    InRange (F m) 1944 p)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+theorem m3Pre {k : Nat} {m : MachineData} (hpre : Pre m) {st5 : MachineState} (h : AtM3 k m st5) :
+    Memcpy.Pre st5.data := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have o0 := hpre.oNw
+  have f0 := hpre.fNw
+  have oF := hpre.oF
+  have hsp := hpre.sp
+  have hal := hpre.al
+  unfold NoWrap at o0 f0
+  unfold Apart at oF
+  have hn : Memcpy.len st5.data = 928 := by unfold Memcpy.len reg; rw [h.rdx]; rfl
+  have hz : Memcpy.zone st5.data = F m := by
+    unfold Memcpy.zone; rw [h.rsp]; unfold Fr; exact BitVec.add_sub_cancel _ _
+  have hd : Memcpy.dst st5.data = outOf m + BitVec.ofNat 64 256 := h.rdi
+  have hs : Memcpy.src st5.data = Fr m + BitVec.ofNat 64 936 := h.rsi
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> try simp only [hn, hz, hd, hs]
+  · exact (hpre.oMap.shift (by omega)).of_kept h.kptm
+  · exact hpre.oNw.shift (by omega) (by omega)
+  · exact (hmFr.shift (by omega)).of_kept h.kptm
+  · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega
+  · exact (hpre.fMap.mono (by omega)).of_kept h.kptm
+  · exact hpre.fNw.mono (by omega)
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · rw [h.rsp]; omega
+  · exact h.df.trans hpre.df
+
+theorem at60_of {k : Nat} {m : MachineData} (hpre : Pre m) {st5 st6 : MachineState} (h : AtM3 k m st5)
+    (hpc6 : st6.pc = Host.addrOf (k + 60)) (hsp6 : rspOf st6.data = rspOf st5.data + 8#64)
+    (hQ : Memcpy.Post st5.data st6.data) : At60 k m st6 := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have o0 := hpre.oNw
+  have l0 := hpre.lNw
+  have f0 := hpre.fNw
+  have ol := hpre.ol
+  have oF := hpre.oF
+  have lF := hpre.lF
+  have hsp := hpre.sp
+  unfold NoWrap at o0 l0 f0
+  unfold Apart at ol oF lF
+  have hn : Memcpy.len st5.data = 928 := by unfold Memcpy.len reg; rw [h.rdx]; rfl
+  have hz : Memcpy.zone st5.data = F m := by
+    unfold Memcpy.zone; rw [h.rsp]; unfold Fr; exact BitVec.add_sub_cancel _ _
+  have hd : Memcpy.dst st5.data = outOf m + BitVec.ofNat 64 256 := h.rdi
+  have hs : Memcpy.src st5.data = Fr m + BitVec.ofNat 64 936 := h.rsi
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  obtain ⟨hbytes, _, hfC, hsvC⟩ := hQ
+  simp only [hn, hz, hd, hs] at hbytes hfC
+  have hk6 : Kept m.dmem st6.data.dmem := h.kptm.trans hsvC.2.1
+  refine ⟨hpc6, hsp6.trans (by rw [h.rsp]), (hsvC.1 .rbp rfl).trans h.rbp, fun j hj => ?_, fun j hj => ?_,
+    fun j hj => ?_, ?_, ?_, fun p hp => ?_, ?_, ?_, hk6, hsvC.2.2.trans h.df⟩
+  · rw [hfC.word fun i hi => by range_omega]; exact h.path j hj
+  · rw [add_ofNat_add, word_of_bytesOf hbytes ((hmFr.shift (by omega)).of_kept h.kptm)
+      ((hpre.oMap.shift (by omega)).of_kept hk6) (by omega), ← add_ofNat_add]
+    exact h.cv j hj
+  · rw [hfC.word fun i hi => by range_omega]; exact h.rand j hj
+  · rw [hfC.word fun i hi => by range_omega]; exact h.sl0
+  · rw [hfC.word fun i hi => by range_omega]; exact h.sl8
+  · have hp' := hp
+    simp only [slotL, List.mem_cons, List.not_mem_nil, or_false] at hp'
+    have ho : 1864 ≤ p.2 ∧ p.2 + 8 ≤ 1904 := by rcases hp' with rfl | rfl | rfl | rfl | rfl <;> decide
+    rw [hfC.word fun i hi => by range_omega]; exact h.slots p hp
+  · rw [hfC.word fun i hi => by range_omega]; exact h.retS
+  · refine (h.frame.trans hfC).mono fun p hp => ?_
+    rcases hp with hp | (hp | hp)
+    · exact hp
+    · exact .inl (hp.widen (by omega) hpre.oNw (by omega))
+    · exact .inr (.inr (hp.mono (by omega)))
+
+theorem m3Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
+    (st5 : MachineState) (h : AtM3 k m st5) : Eventually (step1 Host.exe) (At60 k m) st5 :=
+  call_leaf (env := Env.ofMachine st5.data [] (fun _ => 0) 0) (k := k) (i := 60) ⟨h.pc, h.ret⟩ hmc (m3Pre hpre h)
+    fun _ hpc6 hsp6 hQ => .done _ (at60_of hpre h hpc6 hsp6 hQ)
+
+theorem finish {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st6 : MachineState)
+    (h : At60 k m st6) :
+    Eventually (step1 Host.exe) (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) st6 := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have f0 := hpre.fNw
+  have hsp := hpre.sp
+  unfold NoWrap at f0
+  have hmFr : Mapped st6.data.dmem (Fr m) 1912 := (hpre.fMap.shift (o := 40) (by omega)).of_kept h.kptm
+  have hnFr : NoWrap (Fr m) 1912 := hpre.fNw.shift (o := 40) (by omega) (by omega)
+  let ED := Env.ofMachine st6.data [(Fr m, 1912)] (fun _ => 0) 0
+  have hwf : ED.WF := Env.wf_of ⟨⟨hmFr, hnFr⟩, trivial⟩ (by simp [ED])
+  have hm : Match ED SD st6.data :=
+    match_ofMachine ⟨rfl, trivial⟩ ⟨h.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
+  have hL : ∀ o, o + 8 ≤ 1912 → (Sym.load 0 o 8).eval ED = word st6.data.dmem (Fr m + BitVec.ofNat 64 o) :=
+    fun o ho => load_eq (r := 0) rfl hmFr ho
+  have hok := wD_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨hsp7, hbx⟩, h12⟩, h13⟩, h14⟩, h15⟩, hbp⟩, hmem⟩ := hok
+  refine walk_then hp wD hwf (by walk_ret) h.pc hm ⟨fun st7 ⟨hm7, _, hpc7⟩ => .done _ ?_, trivial⟩
+  have hd : st7.data.dmem = st6.data.dmem := Match.dmem_eq hm7 hwf hmem
+  have hpc7' : st7.pc = Int64.ofBitVec ((Sym.load 0 1904 8).eval ED) := hpc7
+  have hslot : ∀ (r : Reg64) (o : Nat), (r, o) ∈ slotL → (Sym.load 0 o 8).eval ED = m.regs.get64 r := by
+    intro r o hro
+    have ho : o + 8 ≤ 1912 := by
+      simp only [slotL, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hro
+      rcases hro with ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide
+    rw [hL o ho]
+    exact h.slots (r, o) hro
+  refine ⟨by rw [hpc7', hL 1904 (by decide), h.retS]; rfl, (hm7.regs .rsp _ hsp7).trans ((eval_ptr rfl 1912).trans
+    (by rw [← hR, BitVec.add_assoc]; exact congrArg _ (by decide))), fun j hj => ?_, fun j hj => ?_, fun j hj => ?_,
+    by rw [hd]; exact h.sl0, by rw [hd]; exact h.sl8, fun p hp => by rw [hd]; exact h.frame p hp, fun r hr => ?_,
+    hd ▸ h.kptm, hm7.df.trans h.df⟩
+  · rw [hd]; exact h.path j hj
+  · rw [hd]; exact h.cvo j hj
+  · rw [hd]; exact h.rand j hj
+  · have hcases : r = .rbx ∨ r = .r12 ∨ r = .r13 ∨ r = .r14 ∨ r = .r15 ∨ r = .rbp := by
+      cases r <;> simp_all [calleeSaved]
+    rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact (hm7.regs .rbx _ hbx).trans (hslot .rbx 1864 (by simp [slotL]))
+    · exact (hm7.regs .r12 _ h12).trans (hslot .r12 1872 (by simp [slotL]))
+    · exact (hm7.regs .r13 _ h13).trans (hslot .r13 1880 (by simp [slotL]))
+    · exact (hm7.regs .r14 _ h14).trans (hslot .r14 1888 (by simp [slotL]))
+    · exact (hm7.regs .r15 _ h15).trans (hslot .r15 1896 (by simp [slotL]))
+    · exact (hm7.regs .rbp _ hbp).trans h.rbp
+
+/-- **The contract**: placed anywhere, `LayerSignature::read` decodes a layer signature from the slice's front. -/
+theorem spec {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) :
+    Spec (Host.addrOf k) Pre Post := fun _ hpre =>
+  toM1 hp hpre fun st1 h1 => m1Step hmc hpre st1 h1 fun st2 h2 => toM2 hp hpre st2 h2 fun st3 h3 =>
+    m2Step hmc hpre st3 h3 fun st4 h4 => toM3 hp hpre st4 h4 fun st5 h5 =>
+      Eventually.bind (m3Step hmc hpre st5 h5) fun st6 h6 => finish hp hpre st6 h6
+
 end
 
 end
