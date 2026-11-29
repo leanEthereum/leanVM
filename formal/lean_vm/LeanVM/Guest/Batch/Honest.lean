@@ -39,9 +39,10 @@ claimed values, is the cube sum: the claims are true (`batchedClaim_eq_bytecodeT
   the proof of work, the batching program, over the deployed Keccak-f[1600], accepts the honest
   stream with a deferred claim that is true (`HoldsWithShape`): (a) and (b) of the batching.
 * `deferredClaimBatched_honest`: the same in the statement's vocabulary, a node's
-  `DeferredClaimBatched` with the honest hints; `deferredClaimBatched_leaf`: a leaf's deferred
-  claim, the bytecode at the zero point, is batched and true. By induction on the tree, the
-  carried claims of honest children are true at every level.
+  `DeferredClaimBatched` with the honest hints, for at most `maxRecursions` children (`batch`'s
+  checks); `deferredClaimBatched_leaf`: a leaf's deferred claim, the bytecode at the zero point,
+  is batched and true. By induction on the tree, the carried claims of honest children are true
+  at every level.
 * `honest_root_holdsWithShape`: (c), the part reachable in the model: an honest root's deferred
   claim passes the outer verifier's recomputation of the deferred value.
 
@@ -202,7 +203,7 @@ theorem batchedClaim_eq_bytecodeTrue {bytecode : List K} {cs : List ChildClaims}
     | nil => simp [batchedClaim, bytecodeTrue]
     | cons x l =>
       have e := ih (fun c' hc' ↦ htrue c' (List.mem_cons_of_mem _ hc')) l
-      obtain ⟨hf, -, -, hc⟩ := htrue c List.mem_cons_self
+      obtain ⟨hf, -, hc⟩ := htrue c List.mem_cons_self
       simp only [batchedClaim, bytecodeTrue, List.zipWith_cons_cons, Whir.Complete.sumE_eq,
         List.sum_cons] at e ⊢
       rw [e, ← hf, ← hc]
@@ -215,18 +216,18 @@ theorem honestDeferred_holds {bytecode : List K}
     (batchedBytecodeWeight cs (honestLambdas cs nonce).1) (Nat.log2 bytecode.length) []
     (honestLambdas cs nonce).2).2
   rw [List.length_nil, Nat.zero_add] at hl
-  refine ⟨hl, ?_, rfl⟩
+  refine ⟨?_, rfl⟩
   change 2 ^ (honestSumcheck bytecode cs nonce).2.length = bytecode.length
   rw [honestSumcheck, hl, ← hb]
 
-/-- **The guest program's transcript defers the honest claim** (`Node.batch`), for true
+/-- **The guest program's transcript defers the honest claim** (`batchCore`), for true
 children's claims of the bytecode's shape and a nonce that passes the proof of work. -/
-theorem batch_honest {bytecode : List K} (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
+theorem batchCore_honest {bytecode : List K} (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
     {cs : List ChildClaims} (hshape : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c)
     (htrue : ∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode)
     {nonce : E}
     (hpow : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) nonce).1 = true) :
-    batch cs (honestHints bytecode cs nonce) = some (honestDeferred bytecode cs nonce) := by
+    batchCore cs (honestHints bytecode cs nonce) = some (honestDeferred bytecode cs nonce) := by
   have hL : (bytecode.map ofK).length = 2 ^ Nat.log2 bytecode.length := by
     rw [List.length_map]; exact hb
   have hp : ∀ c ∈ cs, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length ∧
@@ -252,6 +253,21 @@ theorem batch_honest {bytecode : List K} (hb : bytecode.length = 2 ^ Nat.log2 by
   rw [batch_eq', ite_eq_left hpow', e1, e2, e3, e4, h1, h2]
   exact ite_eq_left rfl
 
+/-- **The deployed batching defers the honest claim** (`batch`), for at most `maxRecursions`
+children with true claims of the bytecode's shape and a nonce that passes the proof of work. -/
+theorem batch_honest {bytecode : List K} {cs : List ChildClaims} (hlen : cs.length ≤ maxRecursions)
+    (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length)
+    (hshape : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c)
+    (htrue : ∀ c ∈ cs, c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode)
+    {nonce : E}
+    (hpow : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) nonce).1 = true) :
+    batch (Nat.log2 bytecode.length) cs (honestHints bytecode cs nonce) =
+      some (honestDeferred bytecode cs nonce) :=
+  batch_eq_some_iff.mpr ⟨⟨hlen,
+    (honestRounds_length (Nat.log2 bytecode.length) (multilinearEval (bytecode.map ofK))
+      (batchedBytecodeWeight cs (honestLambdas cs nonce).1) (Nat.log2 bytecode.length) []
+      (honestLambdas cs nonce).2).1, hshape⟩, batchCore_honest hb hshape htrue hpow⟩
+
 /-! ## The batching, honest -/
 
 /-- **The batching program accepts the honest stream**, deferring the honest claim. -/
@@ -269,7 +285,7 @@ theorem honest_batching_run {bytecode : List K}
     (d := honestDeferred bytecode cs nonce)
     (honestRounds_length (Nat.log2 bytecode.length) (multilinearEval (bytecode.map ofK))
       (batchedBytecodeWeight cs (honestLambdas cs nonce).1) (Nat.log2 bytecode.length) []
-      (honestLambdas cs nonce).2).1).mpr (batch_honest hb hshape htrue hpow)
+      (honestLambdas cs nonce).2).1).mpr (batchCore_honest hb hshape htrue hpow)
 
 /-- **The honest batching**, (a) and (b): for true children's claims of the bytecode's shape and
 a nonce that passes the proof of work of `batchLambdaGrindBits` bits at the transcript's sponge
@@ -289,33 +305,29 @@ theorem honest_batching {bytecode : List K} (hb : bytecode.length = 2 ^ Nat.log2
 
 /-! ## A node's deferred claim -/
 
-/-- A node's children as `DeferredClaimBatched` batches them: each child's statement's digest,
-its proof's claim and its statement's deferred claim. -/
-def nodeChildClaims (seed : Digest) (w : NodeWitness) : List ChildClaims :=
-  w.children.map fun child ↦
-    ⟨statementDigest seed child.statement, child.freshClaim, child.statement.deferredClaim⟩
-
-/-- **A parent's honest batching**, in the statement's vocabulary: for children whose claims are
-true and of the bytecode's shape, and a nonce that passes the proof of work, the node's statement
-with the honest deferred claim is batched (`DeferredClaimBatched`) by the witness with the honest
-hints, and that claim is true. -/
+/-- **A parent's honest batching**, in the statement's vocabulary: for at most `maxRecursions`
+children whose claims are true and of the bytecode's shape, and a nonce that passes the proof of
+work, the node's statement with the honest deferred claim is batched (`DeferredClaimBatched`) by
+the witness with the honest hints, and that claim is true. -/
 theorem deferredClaimBatched_honest {bytecode : List K}
     (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) {seed : Digest} {w : NodeWitness}
-    (hne : w.children ≠ [])
-    (hshape : ∀ c ∈ nodeChildClaims seed w, ChildHasBytecodeShape bytecode c)
-    (htrue : ∀ c ∈ nodeChildClaims seed w,
+    (hne : w.children ≠ []) (hlen : w.children.length ≤ maxRecursions)
+    (hshape : ∀ c ∈ w.childClaims seed, ChildHasBytecodeShape bytecode c)
+    (htrue : ∀ c ∈ w.childClaims seed,
       c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode)
     (claims : NodeClaims) (nonce : E)
     (hpow : powOk batchLambdaGrindBits
-      (powStep keccakF1600 (batchSponge (nodeChildClaims seed w)) nonce).1 = true) :
-    (honestDeferred bytecode (nodeChildClaims seed w) nonce).HoldsWithShape bytecode ∧
+      (powStep keccakF1600 (batchSponge (w.childClaims seed)) nonce).1 = true) :
+    (honestDeferred bytecode (w.childClaims seed) nonce).HoldsWithShape bytecode ∧
       DeferredClaimBatched bytecode seed
-        ⟨claims, honestDeferred bytecode (nodeChildClaims seed w) nonce⟩
-        { w with batchingHints := honestHints bytecode (nodeChildClaims seed w) nonce } := by
+        ⟨claims, honestDeferred bytecode (w.childClaims seed) nonce⟩
+        { w with batchingHints := honestHints bytecode (w.childClaims seed) nonce } := by
   refine ⟨honestDeferred_holds hb _ nonce, ?_⟩
   dsimp only [DeferredClaimBatched]
   rw [ite_eq_right hne]
-  exact honest_batching_run hb hshape htrue hpow
+  have hl : (w.childClaims seed).length ≤ maxRecursions := by
+    rw [NodeWitness.childClaims, List.length_map]; exact hlen
+  exact batch_honest hl hb hshape htrue hpow
 
 /-- What a leaf defers (`DeferredBytecodeClaim::leaf`, `crates/aggregation/src/deferred.rs`): the
 bytecode at the zero point. -/
@@ -328,7 +340,7 @@ theorem leafDeferred_holds {bytecode : List K}
     (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) :
     (leafDeferred bytecode).HasZeroPoint bytecode ∧
       (leafDeferred bytecode).HoldsWithShape bytecode :=
-  ⟨rfl, List.length_replicate ..,
+  ⟨rfl,
     show 2 ^ (List.replicate (Nat.log2 bytecode.length) (0 : E)).length = bytecode.length by
       rw [List.length_replicate, ← hb],
     rfl⟩
@@ -344,18 +356,19 @@ theorem deferredClaimBatched_leaf {bytecode : List K} {seed : Digest} {w : NodeW
 /-! ## The root -/
 
 /-- **(c), an honest root's deferred claim passes the outer verifier's recomputation**: a node
-whose children's claims are true and of the bytecode's shape, with a nonce that passes the proof
-of work if it has children, has hints and a deferred claim that the node batches
-(`DeferredClaimBatched`) and that is true (`HoldsWithShape`, what `AggregateProof::verify`
-recomputes of the root's deferred value). The rest of the outer verifier is not modelled: see
-the module's docstring. -/
+of at most `maxRecursions` children whose claims are true and of the bytecode's shape, with a
+nonce that passes the proof of work if it has children, has hints and a deferred claim that the
+node batches (`DeferredClaimBatched`) and that is true (`HoldsWithShape`, what
+`AggregateProof::verify` recomputes of the root's deferred value). The rest of the outer
+verifier is not modelled: see the module's docstring. -/
 theorem honest_root_holdsWithShape {bytecode : List K}
     (hb : bytecode.length = 2 ^ Nat.log2 bytecode.length) {seed : Digest} (w : NodeWitness)
-    (hshape : ∀ c ∈ nodeChildClaims seed w, ChildHasBytecodeShape bytecode c)
-    (htrue : ∀ c ∈ nodeChildClaims seed w,
+    (hlen : w.children.length ≤ maxRecursions)
+    (hshape : ∀ c ∈ w.childClaims seed, ChildHasBytecodeShape bytecode c)
+    (htrue : ∀ c ∈ w.childClaims seed,
       c.freshClaim.Holds bytecode ∧ c.carriedClaim.HoldsWithShape bytecode)
     (hnonce : w.children ≠ [] → ∃ nonce : E, powOk batchLambdaGrindBits
-      (powStep keccakF1600 (batchSponge (nodeChildClaims seed w)) nonce).1 = true)
+      (powStep keccakF1600 (batchSponge (w.childClaims seed)) nonce).1 = true)
     (claims : NodeClaims) :
     ∃ (d : DeferredBytecodeClaim) (h : BatchingHints), d.HoldsWithShape bytecode ∧
       DeferredClaimBatched bytecode seed ⟨claims, d⟩ { w with batchingHints := h } := by
@@ -363,7 +376,7 @@ theorem honest_root_holdsWithShape {bytecode : List K}
   · exact ⟨leafDeferred bytecode, w.batchingHints, (leafDeferred_holds hb).2,
       deferredClaimBatched_leaf hw claims⟩
   · obtain ⟨nonce, hpow⟩ := hnonce hw
-    obtain ⟨hd, hbat⟩ := deferredClaimBatched_honest hb hw hshape htrue claims nonce hpow
+    obtain ⟨hd, hbat⟩ := deferredClaimBatched_honest hb hw hlen hshape htrue claims nonce hpow
     exact ⟨_, _, hd, hbat⟩
 
 end
