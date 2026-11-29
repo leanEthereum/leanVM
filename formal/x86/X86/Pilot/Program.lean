@@ -21,7 +21,7 @@ theorem fieldAxpy [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.Pre FieldAxpy.Post :=
   FieldAxpy.spec (X86.Code.F.Field_axpy.placed h) (X86.Code.F.Field_mul.placed h)
 
-/-- `memcpy`'s contract (up to 4096 bytes) at its label in the program. -/
+/-- `memcpy`'s contract at its label in the program. -/
 theorem memcpy [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post := by
   have hp := X86.Code.F.Memcpy.placed h
   have hs := Memcpy.spec hp

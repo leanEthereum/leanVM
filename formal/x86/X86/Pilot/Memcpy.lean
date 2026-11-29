@@ -3,6 +3,7 @@ module
 public import X86.Spec.Frame
 public import X86.Sym
 public import X86.Sym.Facts
+public import X86.Sym.String
 public import X86.Code.F.Memcpy
 public meta import X86.Code.F.Memcpy
 public meta import X86.Sym
@@ -18,8 +19,7 @@ hypothesis, `X86.Pilot.Program` supplies `spec`).
 Up to 64 bytes (`small_spec`), the length decides every branch: one kernel decision runs the walk for each length and
 checks its writes copy the source (`copyOk`), its frame, its registers and its return (`smallOk`). From 65 to 4096
 (`mid_spec`): a loop of 32-byte turns (`loop_mid`, the copied prefix its invariant), then the first and last 32 bytes
-again through the red zone (`tail_mid`). Past 4096 bytes `rep movsb` copies, which waits for the direction flag in the
-executor's states.
+again through the red zone (`tail_mid`). Past 4096 bytes `rep movsb` copies (`rep_spec`, by `X86.Sym.rep_movsb_ok`).
 -/
 
 namespace X86.Pilot.Memcpy
@@ -35,8 +35,7 @@ def len (m : MachineData) : Nat := (reg m .rdx).toNat
 def zone (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 40
 
 /-- The precondition: both buffers data memory, apart, not wrapping; the red zone and the return address too, apart
-from both; the stack aligned as the ABI has it at a function's entry; at most 4096 bytes (more go by `rep movsb`,
-whose proof is to come). -/
+from both; the stack aligned and the direction flag clear, as the ABI has them at a function's entry. -/
 structure Pre (m : MachineData) : Prop where
   dMap : Mapped m.dmem (dst m) (len m)
   dNw : NoWrap (dst m) (len m)
@@ -48,7 +47,7 @@ structure Pre (m : MachineData) : Prop where
   dz : Apart (dst m) (len m) (zone m) 48
   sz : Apart (src m) (len m) (zone m) 48
   al : (rspOf m).toNat % 16 = 8
-  small : len m ≤ 4096
+  df : m.df = false
 
 /-- The postcondition: the destination holds the source's bytes; RAX the destination; every other byte as it was but
 the red zone's 40 bytes below the return address; the callee-saved registers kept. -/
@@ -179,6 +178,9 @@ def STl : SState := init [32, 32, 32, 32, 48] [(.rsp, .ptr 4 40)] [] []
 
 sym_walk mTail := run code jumps cutsM 69 STl
 
+-- After `rep movsb`: the return.
+sym_walk mRet := run code jumps cutsM 82 SE
+
 theorem mLoop_copy : copyOk mLoop.S0.mem 1 0 0 0 32 = true := by decide +kernel
 theorem mLoop_writes : writesBelow mLoop.S0 [(1, 32)] = true := by decide +kernel
 theorem mLoop_keeps : keeps SL mLoop.S0 = true := by decide +kernel
@@ -273,9 +275,9 @@ theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m)
   unfold zone; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
 
 /-- **The entry, 65 bytes or more**: the machine reaches the loop's head with no turn done. -/
-theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m) :
+theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
+    (hsmall : len m ≤ 4096) :
     Eventually (step1 Host.exe) (Inv k m 0) ⟨m, Host.addrOf k⟩ := by
-  have hsmall := hpre.small
   have hx : (m.regs.get64 .rdx).toNat = len m := rfl
   let RE : List (BitVec 64 × Nat) := [(zone m, 48)]
   have hwf : (Env.ofMachine m RE).WF := Env.wf_of ⟨⟨hpre.zMap, hpre.zNw⟩, trivial⟩ (by simp [RE])
@@ -353,9 +355,9 @@ theorem add_m32 (x : Nat) (h : 32 ≤ x) (h' : x < 2 ^ 64) :
   omega
 
 /-- **A turn**: from the loop's head with `i` turns done, the machine reaches it with `i + 1` done or the tail. -/
-theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState)
+theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hsmall : len m ≤ 4096) (i : Nat)
+    (st : MachineState)
     (hI : Inv k m i st) : Eventually (step1 Host.exe) (fun st' => Inv k m (i + 1) st' ∨ AtTail k m (i + 1) st') st := by
-  have hsmall := hpre.small
   have hlt := hI.lt
   have s0 := hpre.sNw
   have d0 := hpre.dNw
@@ -439,10 +441,10 @@ theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
       hsv, hcp, hfr⟩)
 
 /-- **The tail**: the first and the last 32 bytes copied through the red zone, the machine returns with the copy. -/
-theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m) (c : Nat)
+theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
+    (hsmall : len m ≤ 4096) (c : Nat)
     (st : MachineState) (hT : AtTail k m c st) :
     Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st := by
-  have hsmall := hpre.small
   have hlt := hT.lt
   have hge := hT.ge
   have s0 := hpre.sNw
@@ -548,23 +550,144 @@ theorem tail_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   · exact hT.saved.trans (hm.saved hm' hwf rfl mTail_keeps)
 
 /-- **From 65 to 4096 bytes.** -/
-theorem mid_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m) :
+theorem mid_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (h65 : 65 ≤ len m)
+    (hsmall : len m ≤ 4096) :
     Eventually (step1 Host.exe)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ⟨m, Host.addrOf k⟩ := by
-  refine Eventually.bind (entry_mid hp hpre h65) fun st hI => ?_
+  refine Eventually.bind (entry_mid hp hpre h65 hsmall) fun st hI => ?_
   refine Eventually.bind (Sym.loop (Q := fun st => ∃ c, AtTail k m c st)
     (fun j st => ∃ i, j = len m - 32 * i ∧ Inv k m i st)
-    (fun j st ⟨i, hj, hI⟩ => Eventually.mono (loop_mid hp hpre i st hI) fun st' h =>
+    (fun j st ⟨i, hj, hI⟩ => Eventually.mono (loop_mid hp hpre hsmall i st hI) fun st' h =>
       h.elim (fun hI' => .inr ⟨len m - 32 * (i + 1), by have := hI.lt; omega, i + 1, rfl, hI'⟩)
         fun hT => .inl ⟨i + 1, hT⟩)
-    (n := len m - 32 * 0) ⟨0, rfl, hI⟩) fun st ⟨c, hT⟩ => tail_mid hp hpre h65 c st hT
+    (n := len m - 32 * 0) ⟨0, rfl, hI⟩) fun st ⟨c, hT⟩ => tail_mid hp hpre h65 hsmall c st hT
 
-/-- **The contract, up to 4096 bytes**: placed anywhere, `memcpy` returns with the destination a copy of the
-source. -/
+/-- **More than 4096 bytes**: `rep movsb` copies (`rep_movsb_ok`), then the return. -/
+theorem rep_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hbig : 4097 ≤ len m) :
+    Eventually (step1 Host.exe)
+      (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data) ⟨m, Host.addrOf k⟩ := by
+  have hx : (m.regs.get64 .rdx).toNat = len m := rfl
+  have h65 : 65 ≤ len m := by omega
+  have s0 := hpre.sNw
+  have d0 := hpre.dNw
+  have z0 := hpre.zNw
+  have ds := hpre.ds
+  have dz := hpre.dz
+  unfold NoWrap at s0 d0 z0
+  unfold Apart at ds dz
+  let RE : List (BitVec 64 × Nat) := [(zone m, 48)]
+  have hwf : (Env.ofMachine m RE).WF := Env.wf_of ⟨⟨hpre.zMap, hpre.zNw⟩, trivial⟩ (by simp [RE])
+  have hm0 : Match (Env.ofMachine m RE) (init [48] [(.rsp, .ptr 0 40)]) m := by
+    refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, trivial⟩ trivial trivial trivial
+    show rspOf m = zone m + BitVec.ofInt 64 40
+    rw [← zone_add]; rfl
+  have hal : (zone m).toNat % 2 ^ 4 = 0 := by have := hpre.al; have := zone_toNat hpre; omega
+  have hm : Match (Env.ofMachine m RE) SE m := hm0.withAlign (r := 0) hal
+  have e65 : (m.regs.get64 .rdx + 18446744073709551551#64).toNat = len m - 65 := by
+    rw [BitVec.toNat_add, hx, show (18446744073709551551#64 : BitVec 64).toNat = 2 ^ 64 - 65 from rfl]
+    simp only [Width.bits]; omega
+  refine walk_then hp mEntry hwf (by walk_ret) rfl hm ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+  · rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    rw [BitVec.and_self] at hc
+    have := congrArg BitVec.toNat hc
+    rw [hx, show (0#64 : BitVec 64).toNat = 0 from rfl] at this
+    omega
+  · rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    have e : (m.regs.get64 .rdx + 18446744073709551584#64).toNat = len m - 32 := by
+      rw [BitVec.toNat_add, hx, show (18446744073709551584#64 : BitVec 64).toNat = 2 ^ 64 - 32 from rfl]
+      simp only [Width.bits]; omega
+    have h1 := hc.1
+    unfold BitVec.ult at h1
+    have := of_decide_eq_true h1
+    rw [e, show (33#64 : BitVec 64).toNat = 33 from rfl] at this
+    omega
+  · -- `rep movsb`.
+    rintro ⟨d, pc⟩ ⟨hm', -, hpc⟩
+    simp only [Stop.Ok] at hpc
+    subst hpc
+    have hd : d.dmem = m.dmem := Match.dmem_eq hm' hwf rfl
+    have hdp : (movsbD :: code.drop 82).IsInfixAt Host.prog (k + 81) :=
+      List.IsInfixAt.trans (show (movsbD :: code.drop 82).IsInfixAt code 81 from ⟨[], by rfl⟩) hp.1
+        (List.cons_ne_nil _ _)
+    have hrsp : rspOf d = zone m + BitVec.ofInt 64 40 := hm'.regs .rsp _ rfl
+    refine Eventually.bind (rep_movsb_ok hdp (hm'.df.trans hpre.df) (s := src m) (t := dst m)
+      (show d.regs.get64 .rsi = src m from hm'.regs .rsi _ rfl) (show d.regs.get64 .rdi = dst m from hm'.regs .rdi _ rfl)
+      ((hm'.regs .rcx _ rfl).trans (by
+        apply BitVec.eq_of_toNat_eq
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; rfl)) (by omega)
+      (hd ▸ hpre.sMap) (hd ▸ hpre.dMap) hpre.sNw hpre.dNw hpre.ds.symm) fun st2 ⟨hpc2, hout⟩ => ?_
+    have hk2 : Kept m.dmem st2.data.dmem := fun q hq => by
+      by_cases hin : InRange (dst m) (len m) q
+      · rw [inRange_iff hpre.dNw] at hin
+        obtain ⟨i, hi, rfl⟩ : ∃ i, i < len m ∧ q = dst m + BitVec.ofNat 64 i :=
+          ⟨q.toNat - (dst m).toNat, by omega, by
+            apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
+        rw [hout.copied i hi, hd]
+        exact hpre.sMap i hi
+      · rw [hout.frame q hin, hd]; exact hq
+    have hrsp2 : rspOf st2.data = zone m + BitVec.ofInt 64 40 :=
+      (hout.regs .rsp (by decide) (by decide) (by decide)).trans hrsp
+    have hwf2 : (Env.ofMachine st2.data RE).WF :=
+      Env.wf_of ⟨⟨hpre.zMap.of_kept hk2, hpre.zNw⟩, trivial⟩ (by simp [RE])
+    have hm20 : Match (Env.ofMachine st2.data RE) (init [48] [(.rsp, .ptr 0 40)]) st2.data :=
+      match_ofMachine ⟨rfl, trivial⟩ ⟨hrsp2, trivial⟩ trivial trivial trivial
+    have hm2 : Match (Env.ofMachine st2.data RE) SE st2.data := hm20.withAlign (r := 0) hal
+    refine walk_then hp mRet hwf2 (by walk_ret) hpc2 hm2 ⟨fun st3 ⟨hm3, _, hpc3⟩ => ?_, trivial⟩
+    have hd3 : st3.data.dmem = st2.data.dmem := Match.dmem_eq hm3 hwf2 rfl
+    have hsv3 : Saved st2.data st3.data := hm2.saved hm3 hwf2 rfl (by decide +kernel)
+    refine .done _ ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · simp only [Stop.Ok, Sym.eval] at hpc3
+      rw [hpc3, load_eq rfl (hpre.zMap.of_kept hk2) (by decide), zone_add,
+        hout.frame.word fun t ht => by rw [← zone_add]; rw [inRange_iff hpre.dNw]; range_omega, hd]
+      rfl
+    · refine (hm3.regs .rsp _ rfl).trans ?_
+      show zone m + BitVec.ofInt 64 48 = rspOf m + 8#64
+      rw [← zone_add, BitVec.add_assoc]; rfl
+    · apply List.ext_getElem (by simp [bytesOf])
+      intro t h1 _
+      simp only [bytesOf, List.length_map, List.length_range] at h1
+      simp only [bytesOf, List.getElem_map, List.getElem_range, hd3, hout.copied t h1, hd]
+    · exact (hm3.regs .rax _ rfl).trans
+        ((hout.regs .rax (by decide) (by decide) (by decide)).trans (hm'.regs .rax _ rfl))
+    · intro q hq
+      rw [hd3, hout.frame q fun h => hq (.inl h), hd]
+    · refine ⟨fun r hr => ?_, fun q hq => hd3 ▸ hk2 q hq⟩
+      have hr' : r ≠ .rsi ∧ r ≠ .rdi ∧ r ≠ .rcx := by cases r <;> simp_all [calleeSaved]
+      rw [hsv3.1 r hr, hout.regs r hr'.1 hr'.2.1 hr'.2.2]
+      exact (Match.saved hm hm' hwf rfl (by decide +kernel)).1 r hr
+  · rintro st ⟨-, hc, -⟩
+    have h := hc.1
+    simp only [SBool.eval, CmpOp.apply, low_W64, eval_add_lit] at h
+    rw [show Sym.eval (Env.ofMachine m RE) (.reg .rdx) = m.regs.get64 .rdx from rfl,
+      show Sym.eval (Env.ofMachine m RE) (.lit 4031) = 4031#64 from rfl] at h
+    have ea : BitVec.ult (m.regs.get64 .rdx + BitVec.ofNat 64 18446744073709551551) 4031#64 = false := by
+      unfold BitVec.ult; rw [e65, show (4031#64 : BitVec 64).toNat = 4031 from rfl]; exact decide_eq_false (by omega)
+    have eb : (m.regs.get64 .rdx + BitVec.ofNat 64 18446744073709551551 == 4031#64) = false := by
+      rw [beq_eq_false_iff_ne]; intro h'
+      have := congrArg BitVec.toNat h'
+      rw [e65, show (4031#64 : BitVec 64).toNat = 4031 from rfl] at this
+      omega
+    rw [ea, eb] at h
+    simp at h
+  all_goals
+    rintro st ⟨-, hc, -⟩
+    walk_conds at hc
+    first
+    | exact absurd hc.1 (mask16 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask8 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask4 _ (by rw [hx]; exact h65))
+    | exact absurd hc.1 (mask2 _ (by rw [hx]; exact h65))
+    | (have := congrArg BitVec.toNat hc.1; rw [hx, show (1#64 : BitVec 64).toNat = 1 from rfl] at this; omega)
+
+/-- **The contract**: placed anywhere, `memcpy` returns with the destination a copy of the source, any length. -/
 theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := fun m hpre => by
   rcases Nat.lt_or_ge (len m) 65 with h | h
   · exact small_spec hp hpre h
-  · exact mid_spec hp hpre h
+  · rcases Nat.lt_or_ge (len m) 4097 with h' | h'
+    · exact mid_spec hp hpre h (by omega)
+    · exact rep_spec hp hpre h'
 
 end
 

@@ -104,13 +104,14 @@ def A (m : MachineData) : KeccakState := lanesAt m.dmem (a m)
 def rounds (r : Nat) (s : KeccakState) : KeccakState := (keccakRC.take r).foldl round s
 
 /-- The precondition: the lanes, the stack from `G` to the return address and the three tables data memory, apart
-(but the tables from each other), none wrapping around; the stack aligned as the ABI has it; the tables' bytes; the
-round constants' address 32 bits wide (`movl $label, %esi`). -/
+(but the tables from each other), none wrapping around; the stack aligned and the direction flag clear, as the ABI has
+them; the tables' bytes; the round constants' address 32 bits wide (`movl $label, %esi`). -/
 structure Pre (m : MachineData) : Prop where
   aMap : Mapped m.dmem (a m) 200
   aNw : NoWrap (a m) 200
   sp : 680 ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
+  df : m.df = false
   gMap : Mapped m.dmem (G m) 688
   gNw : NoWrap (G m) 688
   aG : Apart (a m) 200 (G m) 688
@@ -272,7 +273,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
       have := hpre.al
       have := hpre.sp
       omega
-    · decide
+    · exact hm1.df.trans hpre.df
   refine call_leaf hpc1 hmc hpreC fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨hbytes, -, hf2, hsv2⟩ := hQ
   simp only [hd, hs, hn, hz] at hbytes hf2
