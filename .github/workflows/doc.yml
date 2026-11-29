@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile LaTeX
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/leanvm
           root_file: main.tex
@@ -39,7 +39,7 @@ jobs:
         run: |
           test -s doc/leanvm/.build/main.log && ! grep -qE 'Reference .* undefined|Citation .* undefined|multiply defined' doc/leanvm/.build/main.log
       - name: Compile leanXMSS specification
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/lean_xmss
           root_file: main.tex
@@ -47,7 +47,7 @@ jobs:
         run: |
           test -s doc/lean_xmss/.build/main.log && ! grep -qE 'Reference .* undefined|Citation .* undefined|multiply defined' doc/lean_xmss/.build/main.log
       - name: Compile leanSPHINCS specification
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/lean_sphincs
           root_file: main.tex
@@ -63,17 +63,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile LaTeX
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/leanvm
           root_file: main.tex
       - name: Compile leanXMSS specification
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/lean_xmss
           root_file: main.tex
       - name: Compile leanSPHINCS specification
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@e2f99d4b3685b0da93f97e1b86ad8fab81105098 # v3.3.0
         with:
           working_directory: doc/lean_sphincs
           root_file: main.tex
@@ -83,7 +83,7 @@ jobs:
           cp doc/lean_xmss/.build/main.pdf leanXMSS.pdf
           cp doc/lean_sphincs/.build/main.pdf leanSPHINCS.pdf
       - name: Publish PDFs as release assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: doc-latest
           name: leanVM documentation
