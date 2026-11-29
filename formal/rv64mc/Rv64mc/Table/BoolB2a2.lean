@@ -8,6 +8,7 @@
     over `BoolB1bI.eqAboveB`).
   * `stackWeightEvaluateB`, `stackWeightEvaluateW`: `StackWeight::evaluate` with no abort where the weight fits the
     point (`StackClaimsOkB.WeightOk`), budget `wBudget`.
+  * `ringTargetB`, `ringTargetW`: `ring_target` with no abort, budget `rtBudget`.
 
   ## Main results
 
@@ -17,6 +18,8 @@
 import Rv64mc.Table.BoolB2a
 import Rv64mc.Table.BoolB1bI
 import Rv64mc.Proof.Whir.StackWeightEvaluateB
+import Rv64mc.Proof.Whir.RingTargetB
+import Rv64mc.Table.WhirT6d
 
 namespace Rv64mc.Table.BoolB2a2
 
@@ -57,6 +60,23 @@ theorem stackWeightEvaluateW :
   StackWeightEvaluateB.within (stackWeightEvaluateB env hd hnext) fun hE =>
     stackWeightEvaluateB (env.lowerHeap hE) hd hnext
 
+theorem ringTargetB :
+    RingTargetB.specB env (liftProg fns) Idx.Verifier.RingSwitch.RingTarget Needs.Verifier.RingSwitch.RingTarget :=
+  RingTargetB.total env _ _ _ Verifier.RingSwitch.RingTarget.tmpl_eq Verifier.RingSwitch.RingTarget.wf
+    (needA := Needs.VerifierRv64.Bump.AsGlobalAlloc.Alloc) (needH := Needs.Alloc.RawVec.HandleError)
+    (needR := Needs.Alloc.Vec.VecE.Reserve) (needS := Needs.Verifier.RingSwitch.RingPsi)
+    (needF := Needs.Verifier.RingSwitch.Frobenius8) (needP := Needs.Verifier.Multilinear.PolyEval)
+    (needU := Needs.Verifier.Field.E.AsMul.Mul)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (BoolB1a.allocW env hnext) (RuntimeT.handleError env) (BoolB1a.reserveEW env hnext)
+    (MultilinearT.ringPsi env hd) (WhirT.frobenius8 env) (MultilinearT.polyEval env hd) (FieldT.eMul env hd)
+
+theorem ringTargetW :
+    HoldsT env (liftProg fns) Idx.Verifier.RingSwitch.RingTarget Needs.Verifier.RingSwitch.RingTarget
+      (RingTargetB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + RingTargetB.rtBudget regs m) :=
+  RingTargetB.within (ringTargetB env hd hnext) fun hE => ringTargetB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a2
 
 /-- info: 'Rv64mc.Table.BoolB2a2.eqAboveSafeW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -70,3 +90,11 @@ end Rv64mc.Table.BoolB2a2
 /-- info: 'Rv64mc.Table.BoolB2a2.stackWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a2.stackWeightEvaluateW
+
+/-- info: 'Rv64mc.Table.BoolB2a2.ringTargetB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a2.ringTargetB
+
+/-- info: 'Rv64mc.Table.BoolB2a2.ringTargetW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a2.ringTargetW
