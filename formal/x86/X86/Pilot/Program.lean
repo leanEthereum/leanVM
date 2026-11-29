@@ -28,6 +28,7 @@ public import X86.Pilot.LanesOfCells
 public import X86.Pilot.LayerState
 public import X86.Pilot.Partial
 public import X86.Pilot.Partial16
+public import X86.Pilot.Sample
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -217,6 +218,15 @@ theorem firstNonce [Host] (h : Host.prog = X86.Code.prog) :
   have hpp := X86.Code.F.Lanes_permute_2.placed h
   rw [← Nat.add_zero X86.Code.F.Lanes_permute_2.offset, ← hpp.label X86.Code.F.Lanes_permute_2.entry_at] at hpa
   exact FirstNonce.spec (X86.Code.F.Lanes_first_nonce.placed h) (memset h) (memcpy h) hpa
+
+/-- `ProverState::sample`, the next challenge: its contract at its address in the program, `keccak256::keccak_f`'s
+contract discharged. -/
+theorem sample [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Sample.offset) Sample.Pre Sample.Post := by
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact Sample.spec (X86.Code.F.Sample.placed h) hkf
 
 end
 
