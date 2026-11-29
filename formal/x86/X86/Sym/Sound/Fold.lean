@@ -175,9 +175,47 @@ theorem eval_laneWise {op : VBin} (hl : laneWise op = true) (a0 a1 a2 a3 b0 b1 b
        lane_simp
        simp only [mkLane2, Sym.eval, BinOp.apply, low_W64, ext_W64])
 
+/-- A closed vector's value. -/
+theorem eval_litVal {a : VSym} {x : BitVec 512} (h : litVal a = some x) : a.eval env = x := by
+  unfold litVal at h
+  split at h
+  · rw [← Option.some.inj h]
+    simp only [VSym.eval, Sym.eval]
+  · exact absurd h (by simp)
+
+/-- Four literal lanes of a value zero above 256 bits are that value. -/
+theorem eval_ofVal {x : BitVec 512} {v : VSym} (h : ofVal x = some v) : v.eval env = x := by
+  unfold ofVal at h
+  split at h
+  · rename_i hz
+    cases h
+    symm
+    simp only [VSym.eval, Sym.eval, BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.zeroExtend_eq_setWidth]
+    exact eq_lanes4 rfl rfl rfl rfl hz
+  · cases h
+
+theorem eval_foldVBin {op : VBin} {w : AvxWidth} {a b v : VSym} (h : foldVBin op w a b = some v) :
+    v.eval env = (VSym.bin op w a b).eval env := by
+  simp only [foldVBin, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨x, hx, y, hy, hv⟩ := h
+  rw [eval_ofVal hv]
+  show _ = op.apply w (a.eval env) (b.eval env)
+  rw [eval_litVal hx, eval_litVal hy]
+
+theorem eval_foldVUn {op : VUn} {w : AvxWidth} {a v : VSym} (h : foldVUn op w a = some v) :
+    v.eval env = (VSym.un op w a).eval env := by
+  simp only [foldVUn, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨x, hx, hv⟩ := h
+  rw [eval_ofVal hv]
+  show _ = op.apply w (a.eval env)
+  rw [eval_litVal hx]
+
 theorem eval_mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) :
     (mkVBin op w a b).eval env = (VSym.bin op w a b).eval env := by
   unfold mkVBin
+  split
+  · rename_i v hv
+    exact eval_foldVBin hv
   split
   · split
     · rename_i r hr
@@ -208,7 +246,10 @@ theorem eval_mkVUn (op : VUn) (w : AvxWidth) (a : VSym) :
     (mkVUn op w a).eval env = (VSym.un op w a).eval env := by
   unfold mkVUn
   split
-  · rename_i n a0 a1 a2 a3
+  · rename_i v hv
+    exact eval_foldVUn hv
+  split
+  · rename_i n a0 a1 a2 a3 _
     split
     · rename_i hn
       exact eval_shift_lanes hn true a0 a1 a2 a3
@@ -220,7 +261,7 @@ theorem eval_mkVUn (op : VUn) (w : AvxWidth) (a : VSym) :
         | (simp only [VSym.eval, VUn.apply, hn, ↓reduceIte]
            lane_simp
            rfl)
-  · rename_i n a0 a1 a2 a3
+  · rename_i n a0 a1 a2 a3 _
     split
     · rename_i hn
       exact eval_shift_lanes hn false a0 a1 a2 a3

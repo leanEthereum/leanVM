@@ -220,10 +220,11 @@ def kept3 : List Reg64 := [.rbp, .r12, .r13]
 /-- A quadword reversed, as the binary computes it. -/
 def revS (x : Sym) (mv : VSym) : Sym :=
   .un .bswap .W64 (.vlane (.bin (.gf2p8affine 0) .W128 (.lanes4 x (.lit 0) (.lit 0) (.lit 0)) mv) 0)
-def mB : VSym := .un (.broadcast 64) .W128 (.lanes4 (.lit Mw) (.lit 0) (.lit 0) (.lit 0))
+/-- The matrix broadcast to both quadwords, as the executor folds it. -/
+def mB : VSym := .lanes4 (.lit Mw) (.lit Mw) (.lit 0) (.lit 0)
 def mC : VSym := .lanes4 (.lit Mw) (.lit Mw) (.lit 0) (.lit 0)
 /-- The matrix's quadword `k` as `wB` stores it. -/
-def stS (k : Nat) : Sym := .vlane (.un .low .W128 mB) k
+def stS (_k : Nat) : Sym := .lit Mw
 
 /-- The reduction's `v` from bits 63..126, and the result, as the binary computes them. -/
 def vT (h : Sym) : Sym :=
@@ -269,11 +270,9 @@ theorem mC_lane : (vlow .W128 (mC.eval E)).extractLsb' 0 64 = BitVec.ofNat 64 Mw
   simp only [mC, VSym.eval, Sym.eval]
   decide
 theorem stS_eval0 : (stS 0).eval E = BitVec.ofNat 64 Mw := by
-  simp only [stS, mB, VSym.eval, Sym.eval]
-  decide
+  rfl
 theorem stS_eval1 : (stS 1).eval E = BitVec.ofNat 64 Mw := by
-  simp only [stS, mB, VSym.eval, Sym.eval]
-  decide
+  rfl
 
 theorem revS_eval (x : Sym) {mv : VSym} (hm : (vlow .W128 (mv.eval E)).extractLsb' 0 64 = BitVec.ofNat 64 Mw) :
     (revS x mv).eval E = (x.eval E).reverse := by

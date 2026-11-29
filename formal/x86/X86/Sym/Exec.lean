@@ -1045,9 +1045,36 @@ def rotOfMask : Sym → Sym → Sym → Sym → Option Nat
     m0 == rotMask r 0 && m1 == rotMask r 1 && m2 == rotMask r 2 && m3 == rotMask r 3
   | _, _, _, _ => none
 
-/-- A binary vector operation; of two 256-bit `lanes4`, a lane-wise one or a byte rotation of each lane is its
-lanes. -/
+/-- A closed vector, four literal lanes, as its value. -/
+def litVal : VSym → Option (BitVec 512)
+  | .lanes4 (.lit a) (.lit b) (.lit c) (.lit d) =>
+    some (((BitVec.ofNat 64 d ++ BitVec.ofNat 64 c) ++ (BitVec.ofNat 64 b ++ BitVec.ofNat 64 a)).zeroExtend 512)
+  | _ => none
+
+/-- A value zero above 256 bits as four literal lanes. -/
+def ofVal (x : BitVec 512) : Option VSym :=
+  if x.toNat < 2 ^ 256 then
+    some (.lanes4 (.lit (x.extractLsb' 0 64).toNat) (.lit (x.extractLsb' 64 64).toNat)
+      (.lit (x.extractLsb' 128 64).toNat) (.lit (x.extractLsb' 192 64).toNat))
+  else none
+
+/-- A binary vector operation on closed operands, computed. -/
+def foldVBin (op : VBin) (w : AvxWidth) (a b : VSym) : Option VSym := do
+  let x ← litVal a
+  let y ← litVal b
+  ofVal (op.apply w x y)
+
+/-- A unary vector operation on a closed operand, computed. -/
+def foldVUn (op : VUn) (w : AvxWidth) (a : VSym) : Option VSym := do
+  let x ← litVal a
+  ofVal (op.apply w x)
+
+/-- A binary vector operation; on closed operands its value; of two 256-bit `lanes4`, a lane-wise one or a byte
+rotation of each lane is its lanes. -/
 def mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) : VSym :=
+  match foldVBin op w a b with
+  | some v => v
+  | none =>
   match op, w, a, b with
   | .shuffleBytes, .W256, .lanes4 a0 a1 a2 a3, .lanes4 b0 b1 b2 b3 => match rotOfMask b0 b1 b2 b3 with
     | some r => .lanes4 (.bin .rol .W64 a0 (.lit (8 * r))) (.bin .rol .W64 a1 (.lit (8 * r)))
@@ -1058,9 +1085,12 @@ def mkVBin (op : VBin) (w : AvxWidth) (a b : VSym) : VSym :=
     else .bin op .W256 (.lanes4 a0 a1 a2 a3) (.lanes4 b0 b1 b2 b3)
   | op, w, a, b => .bin op w a b
 
-/-- A unary vector operation; of a 256-bit `lanes4`, a shift of each lane or the low lane's broadcast is its
-lanes. -/
+/-- A unary vector operation; on a closed operand its value; of a 256-bit `lanes4`, a shift of each lane or the low
+lane's broadcast is its lanes. -/
 def mkVUn (op : VUn) (w : AvxWidth) (a : VSym) : VSym :=
+  match foldVUn op w a with
+  | some v => v
+  | none =>
   match op, w, a with
   | .shlq n, .W256, .lanes4 a0 a1 a2 a3 =>
     if n < 64 then .lanes4 (.bin .shl .W64 a0 (.lit n)) (.bin .shl .W64 a1 (.lit n)) (.bin .shl .W64 a2 (.lit n))
