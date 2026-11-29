@@ -64,7 +64,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FForms[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/RcReads.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/SGrpT.lean
-/lean_vm/LeanVM/Guest/B1/Tables/VtC/SShT.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/Stores.lean
 /lean_vm/LeanVM/Guest/B1/Whir/Data[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Whir/DataAll.lean
