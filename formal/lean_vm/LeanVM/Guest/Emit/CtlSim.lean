@@ -196,9 +196,9 @@ theorem Sim.mk' {E : Env} {st : Emit.St} {k : ℕ} (hle : k ≤ E.Kb) (hc : st.c
 
 open Ctl in
 /-- **An `ite`'s step**: its blocks' claims give its own. -/
-theorem stmtSim_ite {E : Env} {Kn Q : Prop} (hE : EnvOk E)
-    {c : Core.V} {z n : List Core.Stmt} (hz : BlockSim E Kn Q z) (hn : BlockSim E Kn Q n) :
-    StmtSim E Kn Q (.ite c z n) := by
+theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
+    {c : Core.V} {z n : List Core.Stmt} (hz : BlockSim E Kn z) (hn : BlockSim E Kn n) :
+    StmtSim E Kn (.ite c z n) := by
   intro st k hKn hS hAg N hN
   have hc0 : (st.chain.isEmpty && !st.tail) = true :=
     need_true hAg (grows_emitS E.X E.loc E.fs E.np (.ite c z n) _)
@@ -275,7 +275,7 @@ theorem stmtSim_ite {E : Env} {Kn Q : Prop} (hE : EnvOk E)
   -- the zero block's claim, the run at its end giving `M`
   have zero : Agrees E sA → ∀ (M : Prop) k2, Sim E (open1 (put (.jump (cellOf E.loc c) bd fp)
       (put (.set bd (.pc tB)) (need (fpOk E.X st1.sc fp) 30 st1)))) k2 → (∀ k', Sim E sZ k' → M) →
-      HoldsListQ Q E.CR E.L.read E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
+      HoldsListQ E.Q E.CR E.L.read E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
     hz _ k2 hKn hS2 (by simp only [Env.B]; rw [hAe]; exact hAA.of_grows kZA.grows) M fun k' hk' ↦ by
       simp only [Env.B] at hk'; rw [hAe] at hk'; exact hM k' hk'
   cases hne : n.isEmpty with
@@ -548,13 +548,13 @@ open Ctl in
 /-- **A `match`'s arms ending at its join**: the run in arm `e`, the arm's claim gives its
 semantics under the continuation of the run at the join, after the arms (`tJ`), in the branch
 point's scope. -/
-theorem arms_join {E : Env} (hE : EnvOk E) {Kn Q : Prop} (hKn : Kn) {arms : List (List Core.Stmt)}
-    (ha : ∀ a ∈ arms, BlockSim E Kn Q a) {sc0 : Scope} {first jn one fpc tJ : ℕ} {st2 : Emit.St} {e : ℕ}
+theorem arms_join {E : Env} (hE : EnvOk E) {Kn : Prop} (hKn : Kn) {arms : List (List Core.Stmt)}
+    (ha : ∀ a ∈ arms, BlockSim E Kn a) {sc0 : Scope} {first jn one fpc tJ : ℕ} {st2 : Emit.St} {e : ℕ}
     (he : e < arms.length) (hI : ArmsIn E sc0 first jn one fpc tJ st2 e)
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2))
     (htJ : (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2).pc = tJ) {N : Prop}
     (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 with sc := sc0 } k' → N) :
-    HoldsListQ Q E.CR E.L.read E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 = sE at hAE htJ hN hgE
   have hat := fun e' (he' : e' < arms.length) ↦ arm_at E first jn one fpc sc0 st2 arms 0 st2 e' he' hI.chain
@@ -591,13 +591,13 @@ open Ctl in
 /-- **A chained `match`'s arms** (`nx = en2 :: xn :: nf :: r`): the run in arm `e`, the arm's claim
 gives its semantics under the continuation of the run at an arm's end jumping into the next
 `match` (`ChainAt`). -/
-theorem arms_chain {E : Env} {Kn Q : Prop} (hKn : Kn) {arms : List (List Core.Stmt)}
-    (ha : ∀ a ∈ arms, BlockSim E Kn Q a) {sc0 : Scope} {first jn one fpc tJ en2 xn nf : ℕ} {r : List ℕ}
+theorem arms_chain {E : Env} {Kn : Prop} (hKn : Kn) {arms : List (List Core.Stmt)}
+    (ha : ∀ a ∈ arms, BlockSim E Kn a) {sc0 : Scope} {first jn one fpc tJ en2 xn nf : ℕ} {r : List ℕ}
     {st2 : Emit.St} {e : ℕ} (he : e < arms.length) (hI : ArmsIn E sc0 first jn one fpc tJ st2 e)
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2))
     {N : Prop} (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
       with sc := sc0, chain := [jn, fpc, one, tJ, xn, nf] } k' → N) :
-    HoldsListQ Q E.CR E.L.read E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2 = sE
     at hAE hN hgE
@@ -623,9 +623,9 @@ theorem arms_chain {E : Env} {Kn Q : Prop} (hKn : Kn) {arms : List (List Core.St
 open Ctl in
 /-- **A `match`'s step**: its arms' claims give its own, its selector bounded by the emitter's test
 (`selOk`) and the function's precondition's bounds. -/
-theorem stmtSim_match {E : Env} {Kn Q : Prop} (hE : EnvOk E) (hpre : Kn → BndHolds E.L E.fp E.X.pre)
-    {x : Core.V} {arms : List (List Core.Stmt)} (ha : ∀ a ∈ arms, BlockSim E Kn Q a) :
-    StmtSim E Kn Q (.match_ x arms) := by
+theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHolds E.L E.fp E.X.pre)
+    {x : Core.V} {arms : List (List Core.Stmt)} (ha : ∀ a ∈ arms, BlockSim E Kn a) :
+    StmtSim E Kn (.match_ x arms) := by
   intro st k hKn hS hAg N hN
   have ht0 : (!st.tail) = true := need_true hAg (grows_emitS E.X E.loc E.fs E.np (.match_ x arms) _)
   have e0 : Emit.chainOk (.match_ x arms) st = st := need_eq ht0
