@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.Check
+public import LeanVM.Guest.CoreMode.HeapBase
 
 /-!
 # Reading a trie after a store

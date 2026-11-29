@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCSig
-public import LeanVM.Guest.Bridge.JumpCellsDefs
+public import LeanVM.Guest.CoreMode.HeapBase
 public import LeanVM.Guest.Memory.SelArm
 
 /-!
