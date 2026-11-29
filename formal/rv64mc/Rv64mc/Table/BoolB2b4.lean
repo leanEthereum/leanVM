@@ -1,13 +1,15 @@
 /-
   Rv64mc.Table.BoolB2b4
 
-  Wave 8's track B2b, fourth batch, at the image (`liftProg Gen.fns`): `keccak::verify_layer`'s callees in the forms
-  its no-abort proof takes (`VerifyLayerB.Defs`), each its existing second contract with heap use, and
-  `grinding_bits`' total contract with its heap use `0` (`gbW`, `HoldsT.within`).
+  Wave 8's track B2b, fourth batch, at the image (`liftProg Gen.fns`): `keccak::verify_layer` (function 138) never
+  aborts (`verifyLayerB`, `VerifyLayerB.specB`) and its heap use `vlBudget` (`verifyLayerW`), over its callees in the
+  forms its no-abort proof takes (`calleesW`: each its existing second contract with heap use; `gbW`: `grinding_bits`'
+  total contract with its heap use `0`), the round constants from `keccak tables` (`hk`, as `KeccakT7d2`) and the
+  static `eq_factors` (`TranscriptT7b.eqFactorsStatic`). Open hypotheses: environment facts only.
 
   ## Main results
 
-  * `gbW`, `calleesW`
+  * `gbW`, `calleesW`, `verifyLayerB`, `verifyLayerW`
 -/
 
 import Rv64mc.Table.BoolB2b
@@ -19,7 +21,8 @@ import Rv64mc.Table.BoolB1c
 import Rv64mc.Table.BoolB1c4
 import Rv64mc.Table.BoolB1a4
 import Rv64mc.Table.TranscriptT
-import Rv64mc.Proof.Keccak.VerifyLayerB.Defs
+import Rv64mc.Table.TranscriptT7b
+import Rv64mc.Proof.Keccak.VerifyLayerB
 import Rv64mc.Gen.Link.Verifier.Keccak
 
 namespace Rv64mc.Table.BoolB2b4
@@ -94,6 +97,43 @@ theorem calleesW :
     BoolB2b.tryFromFnLanesW env hd hlc, BoolB1a4.fromIterEW env hnext hd,
     BoolB2b.linearTransposeW env hnext hpi hrhoD hrho hmagic⟩
 
+/-- **`keccak::verify_layer` with no abort** (function 138). -/
+theorem verifyLayerB :
+    VerifyLayerB.specB env (liftProg fns) Idx.Verifier.Keccak.VerifyLayer Needs.Verifier.Keccak.VerifyLayer :=
+  have hrc : VerifyLayerT.RcTab env Verifier.Keccak.VerifyLayer.link := by
+    intro t ht k hk'
+    rw [List.mem_singleton] at ht
+    subst ht
+    have e1 : Verifier.Keccak.VerifyLayer.link.d_c192_f8e6964a.hi + Verifier.Keccak.VerifyLayer.link.d_c192_f8e6964a.lo
+        = Verifier.Hash.KeccakF.link.d_c192_f8e6964a.hi + Verifier.Hash.KeccakF.link.d_c192_f8e6964a.lo := by decide
+    have e2 : Verifier.Keccak.VerifyLayer.d_c192_f8e6964a_words = Verifier.Hash.KeccakF.d_c192_f8e6964a_words := by
+      decide
+    simp only [e1, e2] at hk' ⊢
+    exact hk _ List.mem_cons_self k hk'
+  have hw := calleesW env hnext hd hk hpr hdiv hemb hfo hlc hpi hrhoD hrho hmagic
+  VerifyLayerB.totalB env _ _ _ Verifier.Keccak.VerifyLayer.tmpl_eq Verifier.Keccak.VerifyLayer.wf
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide)
+    hw.1 hw.2.1 hw.2.2.1 (RuntimeT.sliceIndexFail env) (RuntimeT.panicBoundsCheck env) hw.2.2.2.1 hw.2.2.2.2.1
+    hw.2.2.2.2.2.1 (gbW env) hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2.1
+    hw.2.2.2.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2.2.2.2.1
+    hw.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 hrc
+    (by
+      rw [show Verifier.Keccak.VerifyLayer.link.d_c264_44b8aa4d.hi +
+        Verifier.Keccak.VerifyLayer.link.d_c264_44b8aa4d.lo = Verifier.Keccak.VerifyLayer.link.d_c264_44b8aa4d.addr
+        by decide]
+      exact TranscriptT7b.eqFactorsStatic.2.2)
+
+/-- **`keccak::verify_layer`'s heap use**: `NEXT` at most `vlBudget` higher. -/
+theorem verifyLayerW :
+    HoldsT env (liftProg fns) Idx.Verifier.Keccak.VerifyLayer Needs.Verifier.Keccak.VerifyLayer
+      (VerifyLayerB.PreB env)
+      (fun regs m r' m' => VerifyLayerB.PostB env regs m r' m' ∧
+        (env.next m').toNat ≤ (env.next m).toNat + VerifyLayerB.vlBudget regs m) VerifyLayerT.Out :=
+  VerifyLayerB.within (verifyLayerB env hnext hd hk hpr hdiv hemb hfo hlc hpi hrhoD hrho hmagic)
+    fun hE => verifyLayerB (env.lowerHeap hE) hnext hd hk hpr hdiv hemb hfo hlc hpi hrhoD hrho hmagic
+
 end Rv64mc.Table.BoolB2b4
 
 /-- info: 'Rv64mc.Table.BoolB2b4.gbW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -103,3 +143,11 @@ end Rv64mc.Table.BoolB2b4
 /-- info: 'Rv64mc.Table.BoolB2b4.calleesW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2b4.calleesW
+
+/-- info: 'Rv64mc.Table.BoolB2b4.verifyLayerB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b4.verifyLayerB
+
+/-- info: 'Rv64mc.Table.BoolB2b4.verifyLayerW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2b4.verifyLayerW
