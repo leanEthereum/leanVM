@@ -136,8 +136,8 @@ def count_parts(g, OPS):
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'LeanVM/Guest/Budget/VsCount.lean',
-    'LeanVM/Guest/Count/VsBound.lean',
-    'LeanVM/Guest/Count/VsWords.lean',
-    'LeanVM/Guest/Count/VsWB.lean',
+    'Aggregation/Guest/Budget/VsCount.lean',
+    'Aggregation/Guest/Count/VsBound.lean',
+    'Aggregation/Guest/Count/VsWords.lean',
+    'Aggregation/Guest/Count/VsWB.lean',
 ]

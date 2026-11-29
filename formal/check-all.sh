@@ -181,8 +181,8 @@ axioms_of() {
 
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
 # VCVio, CompPoly, `fast_fields` and statements, and `import all` only of the guest's generated data
-# (`Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
-STATEMENT_DIRS=(common/Statement isa/Statement snark/Statement lean_sphincs/Statement lean_da/Statement aggregation/Statement)
+# (`Aggregation.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
+STATEMENT_DIRS=(common/Common/Statement isa/Isa/Statement snark/Snark/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
 STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @common/CommonStatement
   @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement)
 lakefiles() {
@@ -200,7 +200,7 @@ statement() {
   lakefiles
   step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake "${STATEMENT_DIRS[@]}" \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)'; then
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
     fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Statement.Data"
   fi
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
@@ -225,18 +225,18 @@ common() {
     Common.SeedDuplex.duplex_le
 }
 
-# The machine: no axiom of its own to pin (its theorems are pinned where they are used, `aggregation/LeanVM.lean`).
+# The machine: no axiom of its own to pin (its theorems are pinned where they are used, `aggregation/Aggregation.lean`).
 isa() {
   no_escapes isa
   cache_get isa
-  build isa 'LeanVM'
+  build isa 'Isa'
 }
 
-# The proof system; its end theorems are pinned in `aggregation/LeanVM.lean`.
+# The proof system; its end theorems are pinned in `aggregation/Aggregation.lean`.
 snark() {
   no_escapes snark
   cache_get snark
-  build snark 'LeanVM'
+  build snark 'Snark'
 }
 
 lean_xmss() {
@@ -321,12 +321,12 @@ aggregation() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three (`LeanVM.lean`).
+  # Fails on any warning and on an axiom footprint beyond Lean's three (`Aggregation.lean`).
   if once "build:aggregation"; then
     step "aggregation: build leanVM's libraries, their modules admitted by memory"
     python3 -I lake-build.py aggregation "${LEANVM[@]}"
   fi
-  axioms aggregation LeanVM LeanVM.theorems_hold LeanVM.corollaries_hold \
+  axioms aggregation Aggregation LeanVM.theorems_hold LeanVM.corollaries_hold \
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
   executables
   # `CHECK_ALL_BUILT`: a file touched once aggregation's build is complete, for CI's cache, which keeps it whatever
@@ -335,7 +335,7 @@ aggregation() {
   bg "aggregation: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
   bg "aggregation: the completeness checks reject their certificates' mutants (cplc-mut)" \
     in_aggregation python3 -I scripts/cplc-mut/run.py --set fixed --no-build
-  # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
+  # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
   bg "aggregation: the tests' runs (test-runs)" in_aggregation lake env .lake/build/bin/test-runs
 }

@@ -44,7 +44,7 @@ def _fields(block):
 def plumbs():
     """Each compiled function's `B2C.Plumb` (`stat`, `sites`, `arms`, `pmax`) and self cells, by its namespace."""
     res = {}
-    for f in glob.glob(os.path.join(LEAN_VM, 'LeanVM/Guest/Pack/*/Bundle.lean')):
+    for f in glob.glob(os.path.join(LEAN_VM, 'Aggregation/Guest/Pack/*/Bundle.lean')):
         t = open(f).read()
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]*)»\n', t, flags=re.M)
         for i in range(1, len(parts), 2):
@@ -440,7 +440,7 @@ def kc_ok(prog, k, j_arms=False):
 
 def arms_of():
     """The functions with separately counted arms (`Data.cplArms`), by index."""
-    t = open(os.path.join(LEAN_VM, 'LeanVM/Guest/Data/CplArms.lean')).read()
+    t = open(os.path.join(LEAN_VM, 'Aggregation/Guest/Data/CplArms.lean')).read()
     blk = t[t.index('def cplArms :'):]
     rows = re.findall(r'^  (\[.*?\])[,\]]', blk, re.M)
     return {i for i, r in enumerate(rows) if r != '[]'}

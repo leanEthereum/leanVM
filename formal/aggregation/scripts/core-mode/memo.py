@@ -134,8 +134,8 @@ def _fixed():
     """The inputs every computation has: the scripts and the guest's exported data (`Pack/` but `LATE`, `Data/`, the
     statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
     lv = os.path.join(FORMAL, 'aggregation')
-    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'LeanVM', 'Guest', 'Pack', '**', '*.lean'),
-            os.path.join(lv, 'LeanVM', 'Guest', 'Data', '**', '*.lean'), os.path.join(lv, 'Statement', 'Data', '*.lean')]
+    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'Aggregation', 'Guest', 'Pack', '**', '*.lean'),
+            os.path.join(lv, 'Aggregation', 'Guest', 'Data', '**', '*.lean'), os.path.join(lv, 'Aggregation', 'Statement', 'Data', '*.lean')]
     recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
     return recs + [('g', pat, True) for pat in pats]
 

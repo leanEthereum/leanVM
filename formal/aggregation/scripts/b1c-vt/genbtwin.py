@@ -1,8 +1,8 @@
-# usage: python3 -I genbtwin.py > ../../LeanVM/Guest/B1/Tables/VtC/BTwin.lean
+# usage: python3 -I genbtwin.py > ../../Aggregation/Guest/B1/Tables/VtC/BTwin.lean
 # Replays the soundness's algebraic lemmas of the bus sides (stated on VtH) on VtP: the theorems of
 # Vt/{PushFw,PushPad,PullTotal,PullSels,CountTotal}.lean, renamed vt_ -> vtP_, vtPullSels -> vtPPullSels.
 import re, os
-D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../LeanVM/Guest/B1/Tables/Vt/')
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../Aggregation/Guest/B1/Tables/Vt/')
 files = ['PushFw', 'PushPad', 'PullTotal', 'PullSels', 'CountTotal']
 out = []
 for f in files:
@@ -31,7 +31,7 @@ for t in out:
     names.update(re.findall(r'^theorem (vtP_\w+)', t, re.M))
 out = [re.sub(r'\bvt_(\w+)', lambda m: 'vtP_' + m.group(1) if 'vtP_' + m.group(1) in names else m.group(0), t) for t in out]
 print('''/-
-  LeanVM.Guest.B1.Tables.VtC.BTwin
+  Aggregation.Guest.B1.Tables.VtC.BTwin
 
   The soundness's algebra of the bus sides, replayed on `VtP` (generated:
   scripts/b1c-vt/genbtwin.py from Vt/{PushFw,PushPad,PullTotal,PullSels,CountTotal}.lean).
@@ -39,8 +39,8 @@ print('''/-
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.BBase
-public import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+public import Aggregation.Guest.B1.Tables.VtC.BBase
+public import Aggregation.Guest.B1.Tables.Vt.AsmTotals
 
 namespace LeanVM.Guest.B1.Tables
 

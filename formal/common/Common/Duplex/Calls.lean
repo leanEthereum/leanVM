@@ -2,7 +2,7 @@ module
 
 public import Common.Sponge
 public import Common.SimDefs
-public import Statement.RandomPermutation
+public import Common.Statement.RandomPermutation
 public import Common.Eager
 public import Common.Lemmas
 public import Common.Keccak

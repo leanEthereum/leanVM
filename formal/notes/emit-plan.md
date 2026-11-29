@@ -2,7 +2,7 @@
 
 Goal: replace the per-function translation validation of the guest's bytecode against its core IR (several families of generated kernel checks, each re-deriving what the compiler did) with one emitter, `Emit.emit`, written once in Lean, proved once, and checked per function by one lockstep `decide +kernel` of `code = emit core choices`. The proofs downstream (`Sound`, `B2`, `B2Final`, `End`, the core route's assembly) keep their statements: the emitter's theorems target the interfaces they already read.
 
-Interface: `formal/aggregation/LeanVM/Guest/Emit/` (branch `local-emit`, commit `78742d27e8`, on `f5921ebe87`). It builds, with no `sorry`.
+Interface: `formal/aggregation/Aggregation/Guest/Emit/` (branch `local-emit`, commit `78742d27e8`, on `f5921ebe87`). It builds, with no `sorry`.
 
 | module | holds | imports program data |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ Each track works on its own branch from `local-emit`, in its own worktree on h3 
 - **May assume:** nothing.
 - **Acceptance:**
   - `lake exe emit-conform` reports 1,345 of 1,345 functions passing `emitOk` and `tablesOk`, and passing `freshOk` once C freezes `eff`.
-  - A test module `tests/LeanVMTests/Emit/Toy.lean` decides `emitOk` by `decide +kernel` on three small real functions (straight line, `ite`, a call).
+  - A test module `tests/AggregationTests/Emit/Toy.lean` decides `emitOk` by `decide +kernel` on three small real functions (straight line, `ite`, a call).
   - A CI-able `--check` mode.
 
 ### B1: soundness of atoms and straight-line code

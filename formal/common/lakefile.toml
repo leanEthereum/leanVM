@@ -39,17 +39,7 @@ rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 # `Common.WithHash` reads. Definitions only, importing no proof.
 [[lean_lib]]
 name = "CommonStatement"
-globs = [
-  "Statement.Fast.+",
-  "Statement.Field",
-  "Statement.HashSignatures",
-  "Statement.Keccak",
-  "Statement.LeanXmss",
-  "Statement.Lemmas.+",
-  "Statement.RandomPermutation",
-  "Statement.SufCma",
-  "Statement.Verifier.Transcript",
-]
+globs = ["Common.Statement.+"]
 
 [[lean_lib]]
 name = "Common"

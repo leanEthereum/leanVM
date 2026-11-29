@@ -4,8 +4,8 @@
   after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean` (`regen-guest.sh` splits
   the lines and runs both scripts, with `--check` in the gate).
 -/
-import LeanVM.Cost.Decoder.GuestTables
-import LeanVM.Guest.Glob
+import Aggregation.Cost.Decoder.GuestTables
+import Aggregation.Guest.Glob
 
 open LeanVM.Guest LeanVM.Cost.Decoder
 

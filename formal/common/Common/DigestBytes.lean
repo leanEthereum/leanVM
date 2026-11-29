@@ -1,6 +1,6 @@
 module
 
-public import Statement.Keccak
+public import Common.Statement.Keccak
 
 @[expose] public section
 

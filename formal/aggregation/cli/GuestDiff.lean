@@ -1,15 +1,15 @@
-import LeanVM.Guest.Hints
-import Statement.LeanVmGuestProver
-import LeanVM.Guest.Limits
-import LeanVM.Guest.Interp
-import LeanVM.Guest.Renumber
-import LeanVM.Guest.Expand
-import LeanVM.Guest.Data.Source
-import LeanVM.Guest.Data.Functions
-import LeanVM.Guest.Code
-import LeanVM.Guest.B1.Da.DualMath
-import LeanVM.Cli.Common
-import LeanVM.Cli.GuestCase
+import Aggregation.Guest.Hints
+import Aggregation.Statement.LeanVmGuestProver
+import Aggregation.Guest.Limits
+import Aggregation.Guest.Interp
+import Aggregation.Guest.Renumber
+import Aggregation.Guest.Expand
+import Aggregation.Guest.Data.Source
+import Aggregation.Guest.Data.Functions
+import Aggregation.Guest.Code
+import Aggregation.Guest.B1.Da.DualMath
+import Snark.Cli.Common
+import Aggregation.Cli.GuestCase
 
 /-!
 # `guest-diff`: the guest's mirror and hint generator against Rust executions
@@ -23,7 +23,7 @@ each case it checks
 * that `w` holds `s` (`NodeRelation`'s computable parts: every child's proof verifies, every raw
   signature verifies and every signature claim is a raw signature's or a child's, the DA digest is that of the claim the directly checked matrix opens, else zero or
   a child's, the batching closes, the shapes) and within the deployed limits (`Limits`' parts);
-* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Statement/LeanVmGuestProver.lean`)
+* (i) that the statement's witness streams (`LeanVM.Guest.guestStreams`, `Aggregation/Statement/LeanVmGuestProver.lean`)
   are the Rust streams, stream by stream and entry by entry;
 * (iii) that the public input is `statementDigest seed s`;
 * (ii) that the interpreter accepts the guest's core IR (`coreProgram`: the renumbered expansion

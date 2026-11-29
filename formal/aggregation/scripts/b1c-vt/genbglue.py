@@ -1,4 +1,4 @@
-# usage: python3 -I genbglue.py > ../../LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
+# usage: python3 -I genbglue.py > ../../Aggregation/Guest/B1/Tables/VtC/BGlueGen.lean
 # verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
 # lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
 # block_index_mle, bc_point and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls, the
@@ -71,7 +71,7 @@ theorem {name} (hl : args.length = 21) {H}{hyps} :
     ∀ s ∈ (vtPre.drop {a}).take {b - a}, VSH (coreProgram.Rel rd) rd (vtσ rd wo args) s := by
 {body}''')
 print('''/-
-  LeanVM.Guest.B1.Tables.VtC.BGlueGen
+  Aggregation.Guest.B1.Tables.VtC.BGlueGen
 
   `verify_tables`' bus sides outside the selectors, slice by slice (generated:
   scripts/b1c-vt/genbglue.py).
@@ -79,9 +79,9 @@ print('''/-
 
 module
 
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Tables.VtC.BGlue
-public import LeanVM.Guest.B1.Tables.Vt.SelFw
+public import Aggregation.Guest.Data.NameStrings
+public import Aggregation.Guest.B1.Tables.VtC.BGlue
+public import Aggregation.Guest.B1.Tables.Vt.SelFw
 
 namespace LeanVM.Guest.B1.Tables
 

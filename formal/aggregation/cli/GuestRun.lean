@@ -1,10 +1,10 @@
-import Statement.LeanVmGuestProver
-import LeanVM.Guest.Bytecode
-import LeanVM.Cli.GuestCase
-import Statement.Prover.Prove
-import LeanVM.Prover.Fast.Guest
-import LeanVM.Facts.Verifier
-import LeanVM.Cli.Execute
+import Aggregation.Statement.LeanVmGuestProver
+import Aggregation.Guest.Bytecode
+import Aggregation.Cli.GuestCase
+import Snark.Statement.Prover.Prove
+import Aggregation.Prover.Fast.Guest
+import Snark.Facts.Verifier
+import Snark.Cli.Execute
 
 /-!
 # `guest-run`: the guest's prover in Lean, from a node's statement and witness
@@ -12,7 +12,7 @@ import LeanVM.Cli.Execute
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
 `guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's seed,
 statement and witness) and, from the statement and the witness alone, runs the statement's
-witness generation and prover (`Statement/LeanVmGuestProver.lean`) on the guest program, as
+witness generation and prover (`Aggregation/Statement/LeanVmGuestProver.lean`) on the guest program, as
 `guestArray` (equal to `guestProgram`, its instructions read from an array):
 
 * checks that the case's seed is the deployed one (`deployedSeed guestProgram`), the seed the end

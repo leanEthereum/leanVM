@@ -269,7 +269,7 @@ def own_gen():
             for x in sorted(xs) for f in [form(ATOMS, FUEL, x)] if f is not None]
     return {'verify_tables': (
         "`verify_tables`' words' forms (`CoreMode.vtForms`).",
-        'public import LeanVM.Guest.CoreMode.Fn.verify_tables.ExpDefs\n\nnamespace LeanVM.Guest.CoreMode\n\n'
+        'public import Aggregation.Guest.CoreMode.Fn.verify_tables.ExpDefs\n\nnamespace LeanVM.Guest.CoreMode\n\n'
         '@[expose] public section\n\n'
         "/-- **`verify_tables`' words' forms**, by value (`vtFormAt`): each value of its slacks' words, their ghosts and\n"
         'its atoms (`vtAtoms`) that has one, its form by `vtF`. -/\n'
@@ -369,12 +369,12 @@ def count_parts(g, OPS):
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'LeanVM/Guest/B1/Tables/VtWords*.lean',
-    'LeanVM/Guest/Count/Fn/verify_tables.lean',
-    'LeanVM/Guest/Count/VtMax.lean',
-    'LeanVM/Guest/B1/Tables/Vt/**',
-    'LeanVM/Guest/B1/Tables/VtC/**',
-    'LeanVM/Guest/B1/Tables/Kids/**',
-    'LeanVM/Guest/B1/Exact/VerifyTables.lean',
-    'LeanVM/Guest/B1/Exact/VtOwn.lean',
+    'Aggregation/Guest/B1/Tables/VtWords*.lean',
+    'Aggregation/Guest/Count/Fn/verify_tables.lean',
+    'Aggregation/Guest/Count/VtMax.lean',
+    'Aggregation/Guest/B1/Tables/Vt/**',
+    'Aggregation/Guest/B1/Tables/VtC/**',
+    'Aggregation/Guest/B1/Tables/Kids/**',
+    'Aggregation/Guest/B1/Exact/VerifyTables.lean',
+    'Aggregation/Guest/B1/Exact/VtOwn.lean',
 ]

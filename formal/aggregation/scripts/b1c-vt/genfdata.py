@@ -48,12 +48,12 @@ while p < HI:
         p += 1; continue  # part of the evaluation's rest (vtEvRest)
     raise SystemExit(f'unexpected {p}: {s}')
 assert sorted(t[1] for t in tags if t[0] == 0) == list(range(153))
-f = os.path.join(here, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'VtC', 'FDataD.lean')
+f = os.path.join(here, '..', '..', 'Aggregation', 'Guest', 'B1', 'Tables', 'VtC', 'FDataD.lean')
 air_text = '  [' + ', '.join(f'({a[0]}, {a[1]})' for a in air) + ']'
 tags_text = textwrap.fill(', '.join(f'({a}, {b})' for a, b in tags), 96, initial_indent='    [',
                           subsequent_indent='    ') + ']'
 open(f, 'w').write(f"""/-
-  LeanVM.Guest.B1.Tables.VtC.FDataD
+  Aggregation.Guest.B1.Tables.VtC.FDataD
 
   The data of `VtC/FData.lean`, from `verify_tables`' body: `vtAirD`, each table's weight block (position, `x`),
   and `vtFTags`, the window's statements evaluation does not settle besides the reads of `fp_w`: evaluations

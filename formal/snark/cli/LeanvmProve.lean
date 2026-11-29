@@ -1,8 +1,8 @@
-import Statement.Prover.Prove
-import LeanVM.Prover.Fast.Prover
-import LeanVM.Protocol.Verifier
-import LeanVM.Wire.Encoding
-import LeanVM.Cli.Common
+import Snark.Statement.Prover.Prove
+import Snark.Prover.Fast.Prover
+import Snark.Verifier
+import Snark.Wire.Encoding
+import Snark.Cli.Common
 
 /-!
 # `leanvm-prove`: the statement's honest prover on a program, an input and a trace
@@ -17,7 +17,7 @@ import LeanVM.Cli.Common
 * `trace.txt`: `<log2 cells> <steps> <rate>`;
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
-compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
+compiled as its copy with `E`'s arithmetic on machine words (`Snark.Prover.Fast.Prover`), at
 `fuel` nonces per proof of work (default `2^64`, every `u64` nonce the Rust's search tries), and writes the proof in the case directory in
 the forms of the Rust prover's fixtures, which `leanvm-verify` and the Rust verifier read:
 

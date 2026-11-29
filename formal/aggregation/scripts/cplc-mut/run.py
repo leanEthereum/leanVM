@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation tests of the completeness family's checker (`LeanVM/Guest/B2C/Cplc/`): every mutant of a function's
+"""Mutation tests of the completeness family's checker (`Aggregation/Guest/B2C/Cplc/`): every mutant of a function's
 certificate the checks accept is either declared soundness-neutral (`rule`, `TRIAGED`) or a gap in the checker.
 
 For each function, from its generated certificate (`Guest/Pack/*/Cplc.lean`, its layout, value table and arms' ends,
@@ -30,7 +30,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PACK = os.path.join(ROOT, 'LeanVM', 'Guest', 'Pack')
+PACK = os.path.join(ROOT, 'Aggregation', 'Guest', 'Pack')
 OUT = os.path.join(ROOT, '.lake', 'cplc-mut')
 
 # The statement kinds the sample covers, in order: an `ite` (with atoms), a `dispatch`, a `callIf` taken or not, a
@@ -399,7 +399,7 @@ class Fn:
         if len(sxs) != 1:
             sys.exit(f'{name}: no one skeleton context')
         self.sxText = sxs.pop()
-        lean = lambda *p: os.path.join(ROOT, 'LeanVM', 'Guest', *p)
+        lean = lambda *p: os.path.join(ROOT, 'Aggregation', 'Guest', *p)
         self.sx = dict(zip(SX_ARGS, split_args(self.sxText[len(SX_HEAD):-1], ' ')))
         cd = dict(zip(struct_fields(lean('B2C', 'Cplc', 'Check.lean'), 'CD'), defs('cplc')))
         L = dict(zip(struct_fields(lean('Local', 'Layout.lean'), 'Layout'), defs('layout')))

@@ -3259,7 +3259,7 @@ section
 # The crate's key generation and signer, in FORS's primitives
 
 `key_gen` and `sign` of `crates/lean_sphincs/src/scheme.rs` (leanVM
-`40f877dc`), function for function as `Statement/LeanSphincs.lean` transcribes them
+`40f877dc`), function for function as `Sphincs/Statement/LeanSphincs.lean` transcribes them
 (`KeyGenerationAndSigning`), written with FORS's hash inputs, addresses and types: the key
 expansion (`ExpandedKey::new`, `SK.prf` then `PK.seed`), the trees built level by level
 (`merkle_levels`), the top tree built at key generation and again at each signature (`keygen`),

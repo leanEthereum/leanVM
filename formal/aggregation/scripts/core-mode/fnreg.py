@@ -1,4 +1,4 @@
-"""Writes `LeanVM/Guest/CoreMode/Gen/FnData.lean`, `FnFams.lean` and `FnSound.lean`: the registries of each function's
+"""Writes `Aggregation/Guest/CoreMode/Gen/FnData.lean`, `FnFams.lean` and `FnSound.lean`: the registries of each function's
 own routing facts and families, from its own modules `CoreMode/Fn/<f>/Data.lean`, `Fam.lean`, `Sound.lean` (namespace
 `LeanVM.Guest.CoreMode.Own.<f>`). A kind is a list each function's module may define; its registry is their
 concatenation, and its soundness (`<kind>_ok` in the function's `Sound.lean`, of each entry the kind's predicate) theirs.
@@ -15,7 +15,7 @@ import genfiles  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 LV = os.path.normpath(os.path.join(HERE, '..', '..'))
 RULES = os.path.join(HERE, 'fn')
-GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
+GUEST = os.path.normpath(os.path.join(HERE, '..', '..', 'Aggregation', 'Guest'))
 FN = os.path.join(GUEST, 'CoreMode', 'Fn')
 OUT = os.path.join(GUEST, 'CoreMode', 'Gen')
 
@@ -68,7 +68,7 @@ def own_files():
         if own is None:
             errs.append('fn/%s.py has no OWN' % f)
             continue
-        implied = 'LeanVM/Guest/CoreMode/Fn/%s/*.lean' % f
+        implied = 'Aggregation/Guest/CoreMode/Fn/%s/*.lean' % f
         if implied in own:
             errs.append('fn/%s.py: OWN lists %s, which is implied' % (f, implied))
         for e in [x for x in own if x != implied] + ([implied] if os.path.isdir(os.path.join(FN, f)) else []):
@@ -114,7 +114,7 @@ def render():
         raise SystemExit('fnreg:\n  ' + '\n  '.join(errs))
 
     def mod(f, part):
-        return 'LeanVM.Guest.CoreMode.Fn.%s.%s' % (f, part)
+        return 'Aggregation.Guest.CoreMode.Fn.%s.%s' % (f, part)
 
     def reg(part):
         t = []
@@ -132,29 +132,29 @@ def render():
                         k, f, f, k, k, k))
         return t
     # the data
-    m = 'LeanVM.Guest.CoreMode.Gen.FnData'
+    m = 'Aggregation.Guest.CoreMode.Gen.FnData'
     t = [header(m, 'Each function\'s own routing data, by kind.')]
     t += ['public import %s\n' % mod(f, 'Data') for f, got in fns.items() if 'Data' in got]
-    t.append('public import LeanVM.Guest.CoreMode.FnReg\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
+    t.append('public import Aggregation.Guest.CoreMode.FnReg\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
              'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
     t += reg('Data')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnData.lean')] = ''.join(t)
     # the families
-    m = 'LeanVM.Guest.CoreMode.Gen.FnFams'
+    m = 'Aggregation.Guest.CoreMode.Gen.FnFams'
     t = [header(m, 'Each function\'s own residual families.')]
     t += ['public import %s\n' % mod(f, 'Fam') for f, got in fns.items() if 'Fam' in got]
-    t.append('public import LeanVM.Guest.CoreMode.CoreRes\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
+    t.append('public import Aggregation.Guest.CoreMode.CoreRes\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
              'open LeanVM.Guest LeanVM.Guest.Core\n\n@[expose] public section\n\n')
     t += reg('Fam')
     t.append('end\n\nend LeanVM.Guest.CoreMode.FnReg\n')
     files[os.path.join(OUT, 'FnFams.lean')] = ''.join(t)
     # their soundness
-    m = 'LeanVM.Guest.CoreMode.Gen.FnSound'
+    m = 'Aggregation.Guest.CoreMode.Gen.FnSound'
     t = [header(m, 'Each function\'s own routing facts and families, sound.')]
     t += ['public import %s\n' % mod(f, 'Sound') for f, got in fns.items() if 'Sound' in got]
-    t.append('public import LeanVM.Guest.CoreMode.Gen.FnData\npublic import LeanVM.Guest.CoreMode.Gen.FnFams\n'
-             'public import LeanVM.Guest.EndExecCoreFn\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
+    t.append('public import Aggregation.Guest.CoreMode.Gen.FnData\npublic import Aggregation.Guest.CoreMode.Gen.FnFams\n'
+             'public import Aggregation.Guest.EndExecCoreFn\n\nnamespace LeanVM.Guest.CoreMode.FnReg\n\n'
              'open LeanVM.Guest LeanVM.Guest.Core\n\npublic section\n\n')
     for k, (part, _, pred, what) in KINDS.items():
         if pred is None:
@@ -176,7 +176,7 @@ def render():
     # each function's own generated data (`own_gen`)
     for h in fnrules.hooks('own_gen'):
         for f, (what, body) in h().items():
-            files[os.path.join(OUT, 'Own', f + '.lean')] = header('LeanVM.Guest.CoreMode.Gen.Own.«%s»' % f, what) + body
+            files[os.path.join(OUT, 'Own', f + '.lean')] = header('Aggregation.Guest.CoreMode.Gen.Own.«%s»' % f, what) + body
     return files
 
 

@@ -34,10 +34,10 @@ name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 
-# LeanDA, the statement's (`Statement/LeanDa.lean`): definitions only, importing no proof.
+# LeanDA, the statement's (`LeanDa/Statement/LeanDa.lean`): definitions only, importing no proof.
 [[lean_lib]]
 name = "DaStatement"
-globs = ["Statement.LeanDa"]
+globs = ["LeanDa.Statement.+"]
 
 [[lean_lib]]
 name = "PqDas"

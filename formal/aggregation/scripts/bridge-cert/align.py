@@ -1,7 +1,7 @@
-"""The hint bridge's alignment contexts (`LeanVM/Guest/Bridge/Align/*.lean`, by groups of packs; a long function's,
+"""The hint bridge's alignment contexts (`Aggregation/Guest/Bridge/Align/*.lean`, by groups of packs; a long function's,
 `AlignCtx/*/*.lean`).
 
-The pass mirrors `Bridge.alignOk` (`LeanVM/Guest/Bridge/AlignDefs.lean`) over the generated data: a forward
+The pass mirrors `Bridge.alignOk` (`Aggregation/Guest/Bridge/AlignDefs.lean`) over the generated data: a forward
 walk over each function's code pairing its flow hints, branches, table jumps, call sites and returns with
 body positions (zippers into the body), finding the cells only hints touch as `gen.py` does. It writes, per
 pack of the bundles, each function's context (its hint-only cells are fresh by `Memory/GuestExtra.lean`'s
@@ -98,7 +98,7 @@ def pow_table():
 
 
 def jump_table(pows):
-    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/Statement/Data/Bytecode*.lean')))
+    t = ''.join(open(p, encoding='utf-8').read() for p in sorted(glob.glob(data.LEAN_VM + '/Aggregation/Statement/Data/Bytecode*.lean')))
     ds = defs(t)
     env = lambda n: parse(ds[n])
     jt = {}
@@ -365,9 +365,9 @@ def ents_lit(f):
 
 
 def bases(f, pack):
-    return ['LeanVM.Guest.Bridge.AlignDefs', 'Statement.Data.AdviceHints', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.CoreMode.GlueG',
-            f'LeanVM.Guest.Pack.«{pack}».Bundle',
-            f'LeanVM.Guest.Pack.«{f["core_pack"]}».Core' if f['core_pack'] else data.core_module(f['key'])] + \
+    return ['Aggregation.Guest.Bridge.AlignDefs', 'Aggregation.Statement.Data.AdviceHints', 'Aggregation.Guest.Data.Pows', 'Aggregation.Guest.CoreMode.GlueG',
+            f'Aggregation.Guest.Pack.«{pack}».Bundle',
+            f'Aggregation.Guest.Pack.«{f["core_pack"]}».Core' if f['core_pack'] else data.core_module(f['key'])] + \
         [genfiles.pack_module('CoreMode.GlueE', q) for _, _, q in f['entk']]
 
 
@@ -383,8 +383,8 @@ def glue_a(k):
 
 
 def imports(ms):
-    # the checks read the advice's values, which `Statement/Data` does not expose
-    return ''.join(f'public import {m}\n' for m in sorted(set(ms))) + 'import all Statement.Data.AdviceHints\n\n'
+    # the checks read the advice's values, which `Aggregation/Statement/Data` does not expose
+    return ''.join(f'public import {m}\n' for m in sorted(set(ms))) + 'import all Aggregation.Statement.Data.AdviceHints\n\n'
 
 
 def ns(k, body):
@@ -403,7 +403,7 @@ def ctx_line(f):
 
 def render(pack, fns):
     ctxs = [ctx_line(f) for f in fns]
-    return (HEAD(mod=f'LeanVM.Guest.Bridge.Align.«{pack}»',
+    return (HEAD(mod=f'Aggregation.Guest.Bridge.Align.«{pack}»',
                         what=f"The alignment contexts of the compiled functions of pack {pack[1:]}; their alignment "
                              "follows from their pairings (`CoreMode/AlignOk/`).")
             + imports([m for f in fns for m in bases(f, pack)] + [glue_a(f['key']) for f in fns])
@@ -419,7 +419,7 @@ def render_win(pack, f):
     """A windowed function's context modules: its context (`Ctx`), and its checks but the pass (`Ok`); the pass is
     checked in windows from the core route's pairing states (`CoreMode/AlignOk/<fn>.lean`)."""
     k = f['key']
-    base = f'LeanVM.Guest.Bridge.AlignCtx.«{k}»'
+    base = f'Aggregation.Guest.Bridge.AlignCtx.«{k}»'
     _, ctx = ctx_def(f)
     files = {}
     files[os.path.join(OUTW, k, 'Ctx.lean')] = (
@@ -475,7 +475,7 @@ def render_sliced(pack, f, n):
     its context and its checks but the pass (`Ok`, with `alignCtxEq`); the pass is checked in windows from the core
     route's pairing states (`CoreMode/AlignOk/<fn>.lean`)."""
     k = f['key']
-    base = f'LeanVM.Guest.Bridge.AlignCtx.«{k}»'
+    base = f'Aggregation.Guest.Bridge.AlignCtx.«{k}»'
     files = {}
     pieces, cur, cnt = [], [], 0
     for name, cs in cell_wins(k, pack):
@@ -496,7 +496,7 @@ def render_sliced(pack, f, n):
     chain = ' ++ '.join([f'alignPack{m}' for m in range(len(packs))] + [f'[{st[1]}]'])
     files[os.path.join(OUTW, k, 'Packed.lean')] = (
         HEAD(mod=f'{base}.Packed', what=f"`{k}`'s cells packed (`Bridge.packGo`), piece by piece.")
-        + imports(['LeanVM.Guest.Bridge.ProgAlSlice']) + ns(k, f'''@[expose] public section
+        + imports(['Aggregation.Guest.Bridge.ProgAlSlice']) + ns(k, f'''@[expose] public section
 
 {packed}/-- `{k}`: its cells packed. -/
 def alignPacked : List ℕ :=
@@ -505,12 +505,12 @@ def alignPacked : List ℕ :=
 end
 '''))
     piece = lambda pc: '(List.flatten [' + ', '.join(f'Fn.«{k}».{w}' for w, _ in pc) + '])'
-    cells_mods = sorted(f'LeanVM.Guest.Pack.«{k}».{os.path.basename(p)[:-5]}'
+    cells_mods = sorted(f'Aggregation.Guest.Pack.«{k}».{os.path.basename(p)[:-5]}'
                         for p in glob.glob(os.path.join(data.ROOT, 'Pack', k, 'Cells*.lean')))
     for m, (pc, out, a, b) in enumerate(packs):
         files[os.path.join(OUTW, k, f'Loc{m}.lean')] = (
             HEAD(mod=f'{base}.Loc{m}', what=f"`{k}`'s cells' piece {m}: its packing and its cells' width.")
-            + imports([f'{base}.Packed'] + (cells_mods or [f'LeanVM.Guest.Pack.«{pack}».Bundle'])) + ns(k, f'''public section
+            + imports([f'{base}.Packed'] + (cells_mods or [f'Aggregation.Guest.Pack.«{pack}».Bundle'])) + ns(k, f'''public section
 
 /-- `{k}`: its cells' piece {m} packs from the state before it to the one after, its cells within `2^20`. -/
 theorem alignLoc{m} :

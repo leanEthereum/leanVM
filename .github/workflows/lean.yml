@@ -36,24 +36,24 @@ jobs:
         with:
           workspaces: formal/aggregation/scripts
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      # The guest's bytecode (`Statement/Data`) is not committed: `guest-export` writes it from this
+      # The guest's bytecode (`Aggregation/Statement/Data`) is not committed: `guest-export` writes it from this
       # repository's sources, as `regen-guest.sh`'s first step does, before the checks below read it.
       - name: Write the guest's bytecode (guest-export)
         working-directory: formal/aggregation
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/common/Statement formal/isa/Statement formal/snark/Statement formal/lean_sphincs/Statement formal/lean_da/Statement formal/aggregation/Statement formal/fast_fields
+          python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement formal/fast_fields
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option).
       - name: Forbid kernel-skipping options in the lakefiles
         run: |
           ! grep -nE 'skipKernelTC|debug\.' $(ls formal/lakefile.lean formal/*/lakefile.toml formal/*/lakefile.lean 2>/dev/null)
       # The statements import Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and
-      # itself), and `import all` only of the guest's generated data (`Statement.Data`); an indented import line counts too.
+      # itself), and `import all` only of the guest's generated data (`Aggregation.Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Statement formal/isa/Statement formal/snark/Statement formal/lean_sphincs/Statement formal/lean_da/Statement formal/aggregation/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)' &&
+          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement \
+              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)' &&
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
               | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
       - name: Restore the Lake build
@@ -69,7 +69,7 @@ jobs:
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Statement/**/*.lean', 'formal/isa/Statement/**/*.lean', 'formal/snark/Statement/**/*.lean', 'formal/lean_sphincs/Statement/**/*.lean', 'formal/lean_da/Statement/**/*.lean', 'formal/aggregation/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Common/Statement/**/*.lean', 'formal/isa/Isa/Statement/**/*.lean', 'formal/snark/Snark/Statement/**/*.lean', 'formal/lean_sphincs/Sphincs/Statement/**/*.lean', 'formal/lean_da/LeanDa/Statement/**/*.lean', 'formal/aggregation/Aggregation/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
           restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -347,7 +347,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git fetch --quiet --depth=1 origin "$BASE"; then
             echo changed=true >> "$GITHUB_OUTPUT"
-          # `aggregation/LeanVM.lean` proves `Statement.Theorems` with the other projects' end theorems, so it
+          # `aggregation/Aggregation.lean` proves `Statement.Theorems` with the other projects' end theorems, so it
           # builds all of them.
           elif git diff --name-only "$BASE" HEAD -- formal crates guests Cargo.toml Cargo.lock .cargo/config.toml \
               .github/workflows/lean.yml | grep -q .; then
@@ -421,7 +421,7 @@ jobs:
       # built meanwhile; the checks against the Rust started at once in the background, their Lean parts as
       # soon as their executables are built; then the build of leanVM's libraries (`aggregation`, `snark`, `isa`, tests included) (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
-      # Lean's three, `LeanVM.lean`'s `#guard_msgs`), the executables, and the checks that read the build.
+      # Lean's three, `Aggregation.lean`'s `#guard_msgs`), the executables, and the checks that read the build.
       # Each check's output is printed when all are done; any failure fails the step.
       - name: Regenerate, build and check (check-all.sh aggregation vectors)
         working-directory: formal

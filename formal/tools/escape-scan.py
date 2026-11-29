@@ -46,7 +46,7 @@ QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom)")
 
 # The benign uses, by file (its path's end) and word: `copyDecl` sets compiler attributes on a
 # declaration `addDecl` added.
-ALLOWED = {("LeanVM/Prover/Fast/Copy.lean", "setEnv")}
+ALLOWED = {("Snark/Prover/Fast/Copy.lean", "setEnv")}
 
 RAW = re.compile(r'r(#*)"')
 

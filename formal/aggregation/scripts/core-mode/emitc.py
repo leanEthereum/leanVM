@@ -1867,7 +1867,7 @@ class Aux:
 
     def __init__(self, data=False):
         self.defs = []
-        # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `LeanVM.Guest.DataLit`
+        # each chunk built as a term (`data%`, `Guest/DataLit.lean`): the module imports `Aggregation.Guest.DataLit`
         self.data = data
 
     def lst(self, name, typ, items, ind='    '):

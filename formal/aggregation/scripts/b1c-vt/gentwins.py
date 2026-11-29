@@ -1,4 +1,4 @@
-# usage: python3 -I gentwins.py  (from this directory; writes ../../LeanVM/Guest/B1/Tables/VtC/F{Forms0..5,Forms5a,Forms5b,Air}.lean)
+# usage: python3 -I gentwins.py  (from this directory; writes ../../Aggregation/Guest/B1/Tables/VtC/F{Forms0..5,Forms5a,Forms5b,Air}.lean)
 # Twins of the soundness forms and air lemmas (Vt/FormsT*.lean, Vt/Air.lean) over the window `VtF`
 # (VtC/FBase.lean) instead of `VtH`: the same proofs, theorem names suffixed `F`; the air total
 # stops before the final check (it gives the guest's `air_acc`, the final check's left side); the
@@ -6,8 +6,8 @@
 # hypothesis `hq`.
 import re, os
 here = os.path.dirname(os.path.abspath(__file__))
-vt = os.path.join(here, '../../LeanVM/Guest/B1/Tables/Vt')
-out = os.path.join(here, '../../LeanVM/Guest/B1/Tables/VtC')
+vt = os.path.join(here, '../../Aggregation/Guest/B1/Tables/Vt')
+out = os.path.join(here, '../../Aggregation/Guest/B1/Tables/VtC')
 files = [('FormsT0', 'FForms0'), ('FormsT1', 'FForms1'), ('FormsT2', 'FForms2'),
          ('FormsT3', 'FForms3'), ('FormsT4', 'FForms4'), ('FormsT5a', 'FForms5a'),
          ('FormsT5b', 'FForms5b'), ('FormsT5', 'FForms5'), ('Air', 'FAir')]
@@ -43,10 +43,10 @@ for a, b in files:
         assert head in body
         body = body.replace(head, head + f'\n    (hq : {stmt})')
         body = body.replace(f'rw [vtPullSels{t} h]', 'rw [hq]')
-    imps = ['LeanVM.Guest.B1.Tables.VtC.FEvals', 'LeanVM.Guest.B1.Tables.Vt.' + a]
-    imps += ['LeanVM.Guest.B1.Tables.VtC.' + d for d in deps.get(b, [])]
+    imps = ['Aggregation.Guest.B1.Tables.VtC.FEvals', 'Aggregation.Guest.B1.Tables.Vt.' + a]
+    imps += ['Aggregation.Guest.B1.Tables.VtC.' + d for d in deps.get(b, [])]
     head = f'''/-
-  LeanVM.Guest.B1.Tables.VtC.{b}
+  Aggregation.Guest.B1.Tables.VtC.{b}
 
   `Vt/{a}.lean` on the window `VtF` (generated: scripts/b1c-vt/gentwins.py).
 -/

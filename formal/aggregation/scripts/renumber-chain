@@ -15,10 +15,10 @@ follow. This script does it mechanically, from two listings of the chain's compi
 
   scripts/renumber-chain dump --as OUT
       The same for the agreement-set extractor's branch (`Cost/AS/`), whose indices overlap the
-      decoder's: apply its pair to `../snark/LeanVM/Cost/AS/` alone.
+      decoder's: apply its pair to `../snark/Snark/Cost/AS/` alone.
 
   scripts/renumber-chain apply BEFORE AFTER [FILES…]   (default FILES: every .lean file under
-      LeanVM/Cost/Bounds and tests/LeanVMTests/Cost, here and in ../snark)
+      Aggregation/Cost/Bounds and tests/AggregationTests/Cost, here and in ../snark)
       In FILES, rename every `<name>.c<i>` naming an on-demand function of BEFORE (`<name>` the
       last component of its head) to its index in AFTER: the k-th function of a head and its
       fixed type arguments (their printed form's hash) in BEFORE, by index, is the k-th of the same in AFTER. A head with fewer functions in AFTER
@@ -39,10 +39,10 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-LAST_MODULES = ["LeanVM.Cost.Extractor.Top", "LeanVM.Cost.Decoder.Top"]
+LAST_MODULES = ["Snark.Cost.Extractor.Top", "Aggregation.Cost.Decoder.Top"]
 # The agreement-set extractor's branch of the chain (`Cost/AS/`), past the shared chain like the
 # decoder's: its indices overlap the decoder's, so it is dumped and applied on its own (`--as`).
-AS_MODULES = ["LeanVM.Cost.Extractor.Top", "LeanVM.Cost.AS.Program"]
+AS_MODULES = ["Snark.Cost.Extractor.Top", "Snark.Cost.AS.Program"]
 
 DUMP_LEAN = """{imports}
 
@@ -135,7 +135,7 @@ def fix_literals(text, after):
     return re.sub(r"([\w.?!']+)\.costIdx = (\d+) := rfl", repl, text)
 
 
-CHAIN_PREFIXES = ("LeanVM.Cost.Extractor.", "LeanVM.Cost.Decoder.", "LeanVM.Cost.AS.")
+CHAIN_PREFIXES = ("Snark.Cost.Extractor.", "Aggregation.Cost.Decoder.", "Snark.Cost.AS.")
 
 def fix_imports(text, after, order):
     """Make the file's import of the chain reach the module that compiles every function it names
@@ -154,7 +154,7 @@ def fix_imports(text, after, order):
     if not need:
         return text
     latest = max(need, key=lambda m: order.get(m, -1))
-    imps = re.findall(r"^(public )?import (LeanVM\.Cost\.(?:Extractor|Decoder)\.\w+)$", text, re.M)
+    imps = re.findall(r"^(public )?import ((?:Snark\.Cost\.Extractor|Aggregation\.Cost\.Decoder)\.\w+)$", text, re.M)
     if not imps:
         return text
     known = [m for _, m in imps if m in order]
@@ -207,7 +207,7 @@ def main() -> int:
     if args.cmd == "dump":
         dump(args.out, args.dev, args.as_branch)
         return 0
-    roots = ("LeanVM/Cost/Bounds", "tests/LeanVMTests/Cost", "../snark/LeanVM/Cost/Bounds", "../snark/tests/LeanVMTests/Cost")
+    roots = ("Aggregation/Cost/Bounds", "tests/AggregationTests/Cost", "../snark/Snark/Cost/Bounds", "../snark/tests/SnarkTests/Cost")
     files = args.files or sorted(str(p) for root in roots for p in Path(root).rglob("*.lean"))
     return apply(args.before, args.after, files, args.check)
 

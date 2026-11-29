@@ -31,7 +31,7 @@ sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
+GUEST = os.path.join(LEAN_VM, 'Aggregation', 'Guest')
 MAX_FN = 6000
 # From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
 # the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
@@ -95,10 +95,10 @@ class Packs:
             f = os.path.join(GUEST, 'Pack', e, 'Sig.lean')
             if os.path.exists(f):
                 for k in re.findall(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»', open(f).read(), re.M):
-                    self.sigmod[k] = 'LeanVM.Guest.Pack.«%s».Sig' % e
+                    self.sigmod[k] = 'Aggregation.Guest.Pack.«%s».Sig' % e
         # each function's core IR module (`guest-core`): the `Core.lean` declaring its namespace
         self.core = {}
-        for root, pre in (('Fn', 'LeanVM.Guest.Fn'), ('Pack', 'LeanVM.Guest.Pack')):
+        for root, pre in (('Fn', 'Aggregation.Guest.Fn'), ('Pack', 'Aggregation.Guest.Pack')):
             d = os.path.join(GUEST, root)
             for e in sorted(os.listdir(d)) if os.path.isdir(d) else []:
                 f = os.path.join(d, e, 'Core.lean')
@@ -247,14 +247,14 @@ class Packs:
             if cur:
                 groups.append(cur)
             for m, ks in enumerate(groups):
-                mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
+                mod = 'Aggregation.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
-                        ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
+                        'public import Aggregation.Guest.Emit.PackOk\npublic import Aggregation.Guest.Emit.EmitK2\npublic import Aggregation.Guest.CheckStatic\npublic import Aggregation.Guest.CheckView\npublic import Aggregation.Guest.Data.Pows\n' +
+                        ('public import Aggregation.Guest.Emit.CplK\npublic import Aggregation.Guest.Data.CplArms\n'
                          if any(self.kc(k) for k in ks) else '') +
-                        'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
+                        'public import Aggregation.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
-                        'meta import LeanVM.Guest.DataLit\n\n'
+                        'meta import Aggregation.Guest.DataLit\n\n'
                         'set_option maxRecDepth 100000\n\nset_option Elab.async false\n\n' +
                         ''.join(self.fn_text(k) for k in ks))
                 out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
@@ -266,7 +266,7 @@ class Packs:
         for b, ks in enumerate(blocks):
             if not ks:
                 continue
-            mod = 'LeanVM.Guest.Emit.Glue.Fn%d' % b
+            mod = 'Aggregation.Guest.Emit.Glue.Fn%d' % b
             glue_mods.append(mod)
             body = ''
             for k in ks:
@@ -289,8 +289,8 @@ class Packs:
                          (self.cpl_glue(k) if self.kc(k) else ''))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
-                    'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.CplGlue\n' +
-                    ''.join('import LeanVM.Guest.Checked.%s\n' % l for l in links) +
+                    'public import Aggregation.Guest.Emit.Glue\npublic import Aggregation.Guest.Emit.CplGlue\n' +
+                    ''.join('import Aggregation.Guest.Checked.%s\n' % l for l in links) +
                     ''.join('public import %s\n' % m for m in sorted(set(mod_of[k] for k in ks))) +
                     '\nset_option maxRecDepth 100000\n\nnamespace LeanVM.Guest.Emit.Glue\n\n'
                     'open LeanVM.Guest.Check LeanVM.Guest.Checked LeanVM.Guest.Emit\n\n@[expose] public section\n\n' +
@@ -343,10 +343,10 @@ class Packs:
         sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
         cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
-        return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
+        return (header('Aggregation.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
                        'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
-                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
-                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\nimport LeanVM.Guest.B2C.CplcFn\n' +
+                'public import Aggregation.Guest.Emit.Glue\npublic import Aggregation.Guest.Emit.EmitStatic\n'
+                'import Aggregation.Guest.Checked.LocalPass\nimport Aggregation.Guest.Checked.Static\nimport Aggregation.Guest.B2C.CplcFn\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'

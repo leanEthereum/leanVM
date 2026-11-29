@@ -81,9 +81,9 @@ parts_memory=(memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
 parts_count=(count_gen count_vsos count_loops) targets_count=()
-parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Guest.B1.Opening.QueriesT
-  LeanVM.Guest.Memory.GuestCallees LeanVM.Generated)
-parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.Glob LeanVM.Cost.Decoder.GuestTables)
+parts_tables=(tables) targets_tables=(Aggregation.Guest.Fast.WhirTemplate Aggregation.Guest.B1.Opening.QueriesT
+  Aggregation.Guest.Memory.GuestCallees Isa.Generated)
+parts_decoder=(decoder) targets_decoder=(Aggregation.Guest.Glob Aggregation.Cost.Decoder.GuestTables)
 
 part_export() {
   step "export: bytecode, source, programs (guest-export, from leanVM's sources)"
@@ -91,10 +91,10 @@ part_export() {
   # None on a fresh checkout, where the generated files are not there yet.
   if [ ${#check[@]} -eq 0 ]; then
     rm -rf .lake/guest-before
-    if compgen -G "LeanVM/Guest/Data/Core*.lean" > /dev/null; then
-      mkdir -p .lake/guest-before/Data && cp LeanVM/Guest/Data/Core*.lean .lake/guest-before/Data/
-      if [ -d LeanVM/Guest/Fn ]; then cp -R LeanVM/Guest/Fn .lake/guest-before/Fn; fi
-      if [ -d LeanVM/Guest/Pack ]; then cp -R LeanVM/Guest/Pack .lake/guest-before/Pack; fi
+    if compgen -G "Aggregation/Guest/Data/Core*.lean" > /dev/null; then
+      mkdir -p .lake/guest-before/Data && cp Aggregation/Guest/Data/Core*.lean .lake/guest-before/Data/
+      if [ -d Aggregation/Guest/Fn ]; then cp -R Aggregation/Guest/Fn .lake/guest-before/Fn; fi
+      if [ -d Aggregation/Guest/Pack ]; then cp -R Aggregation/Guest/Pack .lake/guest-before/Pack; fi
     fi
   fi
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
@@ -209,7 +209,7 @@ part_core_mode_loopcc() {
 
 part_core_mode_heap() {
   step "core-mode: heap certificates (scripts/core-mode/heap.py)"
-  python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/GenOk ${check[@]+"${check[@]}"}
+  python3 -I scripts/core-mode/heap.py --emit Aggregation/Guest/CoreMode/GenOk ${check[@]+"${check[@]}"}
 }
 
 part_core_mode_heaploc() {
@@ -304,10 +304,10 @@ part_decoder() {
   step "decoder tables and their chunks"
   local d=$tmp/decoder
   mkdir -p "$d"
-  lakebuild LeanVM.Guest.Glob
+  lakebuild Aggregation.Guest.Glob
   leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
   python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
-  lakebuild LeanVM.Cost.Decoder.GuestTables
+  lakebuild Aggregation.Cost.Decoder.GuestTables
   leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" ${check[@]+"${check[@]}"}
@@ -449,7 +449,7 @@ fi
 built=1
 [ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
-# every generated module but the export's marked (`../isa/LeanVM/Generated.lean`): no linter runs on it
+# every generated module but the export's marked (`../isa/Isa/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then

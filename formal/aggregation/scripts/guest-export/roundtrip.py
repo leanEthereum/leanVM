@@ -3,8 +3,8 @@
 Usage: python3 -I roundtrip.py <aggregation dir> <disasm.txt>, the dump from
 `DBG_DISASM=<disasm.txt> guest-export <aggregation dir> --check`.
 
-Parses `Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
-`LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
+Parses `Aggregation/Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
+`Aggregation/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
 the functions' in layout order, reassembles the padded program, renders it in `zkdsl_compiler::disassemble`'s format (g-powers of `K`,
 `x^64 = x^4 + x^3 + x + 1`) and compares line by line with the `DBG_DISASM` dump the Rust
 `compile_guest` wrote, function boundaries included. Independent of the exporter's own code.
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
-bc = data / "Statement/Data"
+bc = data / "Aggregation/Statement/Data"
 
 chunks = {}
 fns = []
@@ -26,7 +26,7 @@ for path in sorted(bc.glob("Bytecode*.lean")):
     for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', text):
         fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
                     [c.strip() for c in m.group(5).split(",") if c.strip()]))
-ftext = (data / "LeanVM/Guest/Data/Functions.lean").read_text()
+ftext = (data / "Aggregation/Guest/Data/Functions.lean").read_text()
 for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', ftext):
     fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
                 [c.strip() for c in m.group(5).split(",") if c.strip()]))

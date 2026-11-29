@@ -40,10 +40,10 @@ name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 
-# leanSPHINCS, the statement's (`Statement/LeanSphincs.lean`): definitions only, importing no proof.
+# leanSPHINCS, the statement's (`Sphincs/Statement/LeanSphincs.lean`): definitions only, importing no proof.
 [[lean_lib]]
 name = "SphincsStatement"
-globs = ["Statement.LeanSphincs"]
+globs = ["Sphincs.Statement.+"]
 
 # The bridge from upstream's model to the statement, and the end theorem.
 [[lean_lib]]

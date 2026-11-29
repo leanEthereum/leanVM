@@ -1,7 +1,7 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `aggregation/`). The
-//! statement's `Statement/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
+//! statement's `Aggregation/Statement/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
 //! `CHUNK` instructions (`Data.blocks`), which `LeanVM.Guest.guestProgram`
-//! (`Statement/LeanVmGuest.lean`) joins. The proofs' `LeanVM/Guest/Data/Functions.lean`: each
+//! (`Aggregation/Statement/LeanVmGuest.lean`) joins. The proofs' `Aggregation/Guest/Data/Functions.lean`: each
 //! compiled function as a definition holding its name, entry pc, length and code, the code being its
 //! blocks (`LeanVM.Guest.chunkSize` instructions each but the last), and the function table.
 //! Operands are frame offsets and `SET` immediates limbs, so that Lean never evaluates a power of
@@ -13,13 +13,13 @@ use isa::{DerefMode, Op, OutCells};
 use std::fmt::Write as _;
 
 /// Where the data modules go, relative to `aggregation/`: the statement's generated data.
-pub const DATA: &str = "Statement/Data";
+pub const DATA: &str = "Aggregation/Statement/Data";
 
 /// The proofs' function table, relative to `aggregation/`.
-pub const FUNCTIONS: &str = "LeanVM/Guest/Data/Functions.lean";
+pub const FUNCTIONS: &str = "Aggregation/Guest/Data/Functions.lean";
 
 /// The bodies are not exposed, so a module that only names the data is not rebuilt when it changes; one that
-/// evaluates it `import all`s `Bytecode` or `LeanVM.Guest.Data.Functions` (or `AdviceHints`), which `import all`s
+/// evaluates it `import all`s `Bytecode` or `Aggregation.Guest.Data.Functions` (or `AdviceHints`), which `import all`s
 /// its chunks.
 pub const HIDDEN: &str = "The bodies are not exposed, for build locality; their values are those written here.";
 
@@ -100,9 +100,9 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     let close = |files: &mut Vec<File>, body: &mut String| {
         let module = format!("Bytecode{:02}", files.len());
         let text = header(
-            &format!("Statement.Data.{module}"),
+            &format!("Aggregation.Statement.Data.{module}"),
             "Blocks of the aggregation guest's code.",
-            "public import Statement.LeanIsa",
+            "public import Isa.Statement.LeanIsa",
         ) + body
             + FOOTER;
         files.push(File {
@@ -146,7 +146,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         .iter()
         .map(|f| {
             let m = f.path.trim_start_matches(DATA).trim_start_matches('/').trim_end_matches(".lean");
-            format!("public import Statement.Data.{m}\nimport all Statement.Data.{m}")
+            format!("public import Aggregation.Statement.Data.{m}\nimport all Aggregation.Statement.Data.{m}")
         })
         .collect();
     // the statement's table: the blocks in layout order
@@ -163,7 +163,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         rows.join(",\n")
     );
     let text = header(
-        "Statement.Data.Bytecode",
+        "Aggregation.Statement.Data.Bytecode",
         "The code of the aggregation guest.",
         &imports.join("\n"),
     ) + &body
@@ -190,11 +190,11 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     )
     .unwrap();
     let text = header(
-        "LeanVM.Guest.Data.Functions",
-        "The function table of the aggregation guest, over the blocks of `Statement.Data.Bytecode`.",
+        "Aggregation.Guest.Data.Functions",
+        "The function table of the aggregation guest, over the blocks of `Aggregation.Statement.Data.Bytecode`.",
         &(imports.join("\n")
-            + "\npublic import Statement.Data.Bytecode\nimport all Statement.Data.Bytecode\n\
-               public import LeanVM.Guest.Compiled"),
+            + "\npublic import Aggregation.Statement.Data.Bytecode\nimport all Aggregation.Statement.Data.Bytecode\n\
+               public import Aggregation.Guest.Compiled"),
     ) + &body
         + FOOTER;
     files.push(File {

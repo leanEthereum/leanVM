@@ -1,13 +1,13 @@
-import LeanVMTests.Cost.DecoderPreTest
-import LeanVMTests.Cost.DecoderReaders
-import LeanVMTests.Guest.CoreDataCheck
-import LeanVMTests.Protocol.EndToEnd.Front.Layout
-import LeanVMTests.Prover.Whir
+import AggregationTests.Cost.DecoderPreTest
+import AggregationTests.Cost.DecoderReaders
+import AggregationTests.Guest.CoreDataCheck
+import SnarkTests.Protocol.EndToEnd.Front.Layout
+import SnarkTests.Prover.Whir
 
 /-!
 # `test-runs`: the tests' runs, compiled
 
-`lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
+`lake exe test-runs` evaluates the checks too slow for the interpreter (`SnarkTests/Runs.lean`):
 whole decoder runs, toy protocol and prover runs, the guest's core data against its expansion.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
@@ -26,10 +26,10 @@ def modules : List (String × Runs) := [
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]
 
-/-- `Guest/CoreDataCheck.lean`'s check, on the environment of `LeanVM.Guest.CoreData`. -/
+/-- `Guest/CoreDataCheck.lean`'s check, on the environment of `Aggregation.Guest.CoreData`. -/
 def coreData : IO Bool := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{ module := `LeanVM.Guest.CoreData }] {} 0 (loadExts := false)
+  let env ← importModules #[{ module := `Aggregation.Guest.CoreData }] {} 0 (loadExts := false)
   match Guest.CoreData.check env with
   | .ok () => return true
   | .error e => IO.eprintln e; return false

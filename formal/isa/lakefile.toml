@@ -41,46 +41,15 @@ rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 # The statement: definitions and end statements only, importing no proof.
 [[lean_lib]]
 name = "IsaStatement"
-globs = [
-  "Statement.LeanIsa",
-  "Statement.Prover.Execute",
-]
+globs = ["Isa.Statement.+"]
 
 [[lean_lib]]
 name = "IsaProofs"
-globs = [
-  "LeanVM.Facts.IsaWith",
-  "LeanVM.Generated",
-  "LeanVM.GetElemDecide",
-  "LeanVM.Parameters.Field",
-  "LeanVM.Parameters.GPow",
-  "LeanVM.Parameters.Generator",
-  "LeanVM.Parameters.Isa",
-  "LeanVM.Parameters.PohligHellman",
-  "LeanVM.Parameters.PohligHellmanFirewall",
-  "LeanVM.Prover.ExecuteComplete",
-  "LeanVM.Prover.ExecuteCompleteHint",
-  "LeanVM.Prover.ExecuteCompleteKeccak",
-  "LeanVM.Prover.ExecuteCompleteLog",
-  "LeanVM.Prover.ExecuteCompleteMem",
-  "LeanVM.Prover.ExecuteCompleteOp",
-  "LeanVM.Prover.ExecuteCount",
-  "LeanVM.Prover.ExecuteDlog",
-  "LeanVM.Prover.ExecuteHint",
-  "LeanVM.Prover.ExecuteKeccak",
-  "LeanVM.Prover.ExecuteLinked",
-  "LeanVM.Prover.ExecuteMem",
-  "LeanVM.Prover.ExecuteOp",
-  "LeanVM.Prover.ExecuteSound",
-  "LeanVM.Semantics.+",
-]
+globs = ["Isa.+"]
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
 name = "IsaTests"
 srcDir = "tests"
-globs = [
-  "LeanVMTests.Parameters.Isa",
-  "LeanVMTests.Semantics.+",
-]
+globs = ["IsaTests.+"]
 allowNonModules = true

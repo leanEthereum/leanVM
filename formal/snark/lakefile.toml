@@ -12,7 +12,7 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The machine (`Statement/LeanIsa.lean`, the executor `Statement/Prover/Execute.lean`).
+# The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
 [[require]]
 name = "isa"
 path = "../isa"
@@ -62,126 +62,17 @@ rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 # The statement: definitions and end statements only, importing no proof.
 [[lean_lib]]
 name = "SnarkStatement"
-globs = [
-  "Statement.CostMachine",
-  "Statement.LeanVm",
-  "Statement.LeanVmVerifier",
-  "Statement.Prover.Bus",
-  "Statement.Prover.Columns",
-  "Statement.Prover.Gkr",
-  "Statement.Prover.Keccak",
-  "Statement.Prover.KeccakLayer",
-  "Statement.Prover.KeccakTables",
-  "Statement.Prover.Mle",
-  "Statement.Prover.Ntt",
-  "Statement.Prover.Prove",
-  "Statement.Prover.Run",
-  "Statement.Prover.Script",
-  "Statement.Prover.Table",
-  "Statement.Prover.Whir",
-  "Statement.Prover.Witness",
-  "Statement.Verifier.Bus",
-  "Statement.Verifier.Keccak",
-  "Statement.Verifier.Layout",
-  "Statement.Verifier.Lib",
-  "Statement.Verifier.Multilinear",
-  "Statement.Verifier.RingSwitch",
-  "Statement.Verifier.Whir",
-]
+globs = ["Snark.Statement.+"]
 
 [[lean_lib]]
 name = "SnarkProofs"
-globs = [
-  "LeanVM.Arithmetization.+",
-  "LeanVM.Cli.Common",
-  "LeanVM.Cli.Execute",
-  "LeanVM.Cli.FastBytecode",
-  "LeanVM.Cli.WireRead",
-  "LeanVM.Cost.AS.+",
-  "LeanVM.Cost.Bounds.Basic",
-  "LeanVM.Cost.Bounds.FastPath",
-  "LeanVM.Cost.Bounds.FieldLib",
-  "LeanVM.Cost.Bounds.Layout",
-  "LeanVM.Cost.Bounds.Leaves",
-  "LeanVM.Cost.Bounds.ListLib",
-  "LeanVM.Cost.Bounds.Replay",
-  "LeanVM.Cost.Bounds.Runner",
-  "LeanVM.Cost.Bounds.Sizes.+",
-  "LeanVM.Cost.Bounds.SortedMap",
-  "LeanVM.Cost.Bounds.Step",
-  "LeanVM.Cost.Bounds.Transcript",
-  "LeanVM.Cost.Bounds.TranscriptReplay",
-  "LeanVM.Cost.CompPolyLib",
-  "LeanVM.Cost.Compiler",
-  "LeanVM.Cost.Efficient",
-  "LeanVM.Cost.Encoding",
-  "LeanVM.Cost.Extractor.+",
-  "LeanVM.Cost.ExtractorProgram",
-  "LeanVM.Cost.FastLib",
-  "LeanVM.Cost.FieldMul",
-  "LeanVM.Cost.Fold",
-  "LeanVM.Cost.InitLib",
-  "LeanVM.Cost.KnowledgeExtractor",
-  "LeanVM.Cost.Library",
-  "LeanVM.Cost.Machine",
-  "LeanVM.Cost.Prices",
-  "LeanVM.Cost.Rules",
-  "LeanVM.Cost.Spec",
-  "LeanVM.Facts.Verifier",
-  "LeanVM.Parameters.CleanField",
-  "LeanVM.Parameters.Whir",
-  "LeanVM.Protocol.+",
-  "LeanVM.Prover.Advice",
-  "LeanVM.Prover.Assemble",
-  "LeanVM.Prover.Corr",
-  "LeanVM.Prover.ExecuteCompleteX",
-  "LeanVM.Prover.Fast.Arith",
-  "LeanVM.Prover.Fast.Copy",
-  "LeanVM.Prover.Fast.Prover",
-  "LeanVM.Prover.Fast.Sponge",
-  "LeanVM.Prover.Fast.Verifier",
-  "LeanVM.Prover.Keccak.+",
-  "LeanVM.Prover.Mle",
-  "LeanVM.Prover.Ntt",
-  "LeanVM.Prover.Refine",
-  "LeanVM.Prover.Sumcheck",
-  "LeanVM.Prover.WhirTables",
-  "LeanVM.Prover.Witness",
-  "LeanVM.ToMathlib.+",
-  "LeanVM.Wire.+",
-]
+globs = ["Snark.+"]
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.
 name = "SnarkTests"
 srcDir = "tests"
-globs = [
-  "LeanVMTests.Arithmetization.+",
-  "LeanVMTests.Cost.Bounds",
-  "LeanVMTests.Cost.Compiler",
-  "LeanVMTests.Cost.Machine",
-  "LeanVMTests.Cost.Replay",
-  "LeanVMTests.Cost.Samples.*",
-  "LeanVMTests.Parameters.Whir",
-  "LeanVMTests.Protocol.AmbientStacking",
-  "LeanVMTests.Protocol.Bus",
-  "LeanVMTests.Protocol.BusSecurity",
-  "LeanVMTests.Protocol.Compile.+",
-  "LeanVMTests.Protocol.EndToEnd.+",
-  "LeanVMTests.Protocol.GrandProduct",
-  "LeanVMTests.Protocol.GrandProductSecurity",
-  "LeanVMTests.Protocol.LeanIsaComplete",
-  "LeanVMTests.Protocol.Multilinear",
-  "LeanVMTests.Protocol.Rom.+",
-  "LeanVMTests.Protocol.Stacking",
-  "LeanVMTests.Protocol.TableSumcheck",
-  "LeanVMTests.Protocol.Toy",
-  "LeanVMTests.Protocol.Verifier.+",
-  "LeanVMTests.Protocol.Whir.+",
-  "LeanVMTests.Prover.+",
-  "LeanVMTests.Runs",
-  "LeanVMTests.Wire.+",
-]
+globs = ["SnarkTests.+"]
 allowNonModules = true
 
 # The statement's executor (`LeanVM.Prover.Exec.execute`), compiled, against the Rust interpreter's

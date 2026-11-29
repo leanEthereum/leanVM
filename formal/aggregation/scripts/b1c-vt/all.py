@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Write every module `scripts/b1c-vt` generates from `verify_tables`' core IR and the guest's
-constants: `LeanVM/Guest/B1/Tables/Vt/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
+constants: `Aggregation/Guest/B1/Tables/Vt/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
 the selectors, the forms' data) and their completeness twins in `Tables/VtC/`. Run from `aggregation`
 after `guest-core` (`regen-guest.sh`, step `vt`):
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-TABLES = Path('LeanVM/Guest/B1/Tables')
+TABLES = Path('Aggregation/Guest/B1/Tables')
 sys.path.insert(0, str(HERE.parent))
 import genfiles  # noqa: E402
 NOTE = '  Do not edit: `scripts/b1c-vt/all.py` writes it (`regen-guest.sh`, step `vt`).\n'
@@ -63,8 +63,8 @@ def main(check):
         gen = mirror / 'scripts' / 'b1c-vt'
         shutil.copytree(HERE, gen, ignore=shutil.ignore_patterns('vt_ir.txt', '__pycache__'))
         shutil.copytree(ROOT / TABLES, mirror / TABLES)
-        (mirror / 'LeanVM/Guest/Data').symlink_to(ROOT / 'LeanVM/Guest/Data')
-        (mirror / 'LeanVM/Guest/Pack').symlink_to(ROOT / 'LeanVM/Guest/Pack')
+        (mirror / 'Aggregation/Guest/Data').symlink_to(ROOT / 'Aggregation/Guest/Data')
+        (mirror / 'Aggregation/Guest/Pack').symlink_to(ROOT / 'Aggregation/Guest/Pack')
         shutil.copy(HERE.parent / 'coredata.py', mirror / 'scripts' / 'coredata.py')
         def run(args, out=None):
             r = subprocess.run([sys.executable, '-I', *args], cwd=gen, capture_output=True, text=True)
@@ -72,7 +72,7 @@ def main(check):
                 sys.exit(f'b1c-vt: {" ".join(args)} failed:\n{r.stderr}')
             if out:
                 (mirror / TABLES / f'{out}.lean').write_text(r.stdout)
-        run(['dump.py', '../../LeanVM/Guest/Data', 'vt_ir.txt'])
+        run(['dump.py', '../../Aggregation/Guest/Data', 'vt_ir.txt'])
         for args, _, out in JOBS:
             # `-c` runs with this directory on the path, as a run of the script itself would
             run(['-c', f'import sys; sys.path.insert(0, "."); {args[1]}'] if args[0] == '-c' else args, out)

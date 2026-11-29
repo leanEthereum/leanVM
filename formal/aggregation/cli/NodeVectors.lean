@@ -1,8 +1,8 @@
-import LeanVM.Guest.Bytecode
-import LeanVM.Cli.FastBytecode
-import LeanVM.Facts.DaWith
-import LeanVMTests.Guest.Manifest
-import LeanVMTests.Spec.NodeVectors
+import Aggregation.Guest.Bytecode
+import Snark.Cli.FastBytecode
+import Aggregation.Facts.DaWith
+import AggregationTests.Guest.Manifest
+import AggregationTests.Spec.NodeVectors
 
 /-!
 # `node-vectors`: the Rust vectors' costly checks, compiled
@@ -16,14 +16,14 @@ import LeanVMTests.Spec.NodeVectors
   instruction (it is evaluated as `guestArray`, the same program, `guestArray_eq`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
-The other vectors are `#guard`s of `LeanVMTests.Spec.Node`. The exit code is `0` when every check
+The other vectors are `#guard`s of `AggregationTests.Spec.Node`. The exit code is `0` when every check
 passes.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests
 
 /-- The guest's seed, evaluated once: `deployedSeed guestArray` unfolded, so that its bytecode words
-compile as `LeanVM.Cli.FastBytecode` restates them. -/
+compile as `Snark.Cli.FastBytecode` restates them. -/
 def guestSeed : Digest := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
 
 example : guestSeed = deployedSeed guestProgram := by rw [guestSeed, guestArray_eq]

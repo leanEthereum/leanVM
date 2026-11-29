@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a generator that has no check mode of its own as one: run it on a private copy of `LeanVM/` and
+"""Run a generator that has no check mode of its own as one: run it on a private copy of `Aggregation/` and
 `tests/`, list every module there it changed, created or deleted, and fail if there were any. The tree
 is never written, so the check runs beside anything that reads it. The copy sits where `aggregation` sits
 two levels up, every other entry there linked, so the generator reads `../snark` or `../../crates`
@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 name, cmd = sys.argv[1], sys.argv[2:]
-COPIED = ("LeanVM", "tests")
+COPIED = ("Aggregation", "tests")
 
 
 def snapshot(root):

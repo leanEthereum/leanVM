@@ -44,8 +44,8 @@ def count_parts(g, OPS):
     return [
         dict(mod='VsCountData', key=2,
              head=(0, 'The instruction counts of `verify_sub`\'s and `child_claim_list_digest`\'s static callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Common.Spec\n'
-                   'public import LeanVM.Guest.B1.Digest.ChildListDefs\npublic import LeanVM.Guest.B1.Digest.MonoDefs\n'),
+                   'public import Aggregation.Guest.Count.StaticV\npublic import Aggregation.Guest.B1.Common.Spec\n'
+                   'public import Aggregation.Guest.B1.Digest.ChildListDefs\npublic import Aggregation.Guest.B1.Digest.MonoDefs\n'),
              names=['/-- The core indices of %s. -/\ndef omJ : List ℕ := %s\n'
                     % (', '.join('`%s`' % n for n in vs), lst(g.by[n] for n in vsJ)),
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
@@ -54,8 +54,8 @@ def count_parts(g, OPS):
                     '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
-                   'public import LeanVM.Guest.Count.StaticV\npublic import LeanVM.Guest.B1.Da.VerifyDefs\n'
-                   'public import LeanVM.Guest.B1.Digest.ClaimList\n'),
+                   'public import Aggregation.Guest.Count.StaticV\npublic import Aggregation.Guest.B1.Da.VerifyDefs\n'
+                   'public import Aggregation.Guest.B1.Digest.ClaimList\n'),
              names=['/-- The functions whose frames the counts weigh. -/\ndef mvOmNames : List FnId := %s\n'
                     % fnrules.fn_ids(mvJ),
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
@@ -72,7 +72,7 @@ def tail_words(W, stable):
     import glob, os, re
     n = W.L(stable)
     np_ = len(W.g.fns[W.g.by[n]]['params'])
-    for b in sorted(glob.glob(os.path.join(W.g.lv, 'LeanVM', 'Guest', 'Pack', '*', 'Bundle.lean'))):
+    for b in sorted(glob.glob(os.path.join(W.g.lv, 'Aggregation', 'Guest', 'Pack', '*', 'Bundle.lean'))):
         parts = re.sub(r'\(nat_lit (\w+)\)', r'\1', open(b, encoding='utf-8').read()).split('\nnamespace LeanVM.Guest.Fn.')
         for blk in parts[1:]:
             if blk.split('\n', 1)[0].strip().strip('«»') == stable:
@@ -169,7 +169,7 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     return [
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loop\'s and `aggregate_claims`\' words.',
-                   'public import LeanVM.Guest.Count.Fast\npublic import LeanVM.Guest.B1.Main.WordsDefs\n'),
+                   'public import Aggregation.Guest.Count.Fast\npublic import Aggregation.Guest.B1.Main.WordsDefs\n'),
              items=['theorem l5A0_eq : l5A0 B2C.fs = %d := by\n  unfold l5A0\n'
                     '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
                     % (W.v('l5A0'), g.by[l4] + 1, fnrules.fn_ids([l4])[1:-1])]),
@@ -177,28 +177,28 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 B2C.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
-                   'public import LeanVM.Guest.Budget.DeployedBudget\npublic import LeanVM.Guest.Count.DeployedB\n'
-                   'public import LeanVM.Guest.Count.DeployedC\n'),
+                   'public import Aggregation.Guest.Budget.DeployedBudget\npublic import Aggregation.Guest.Count.DeployedB\n'
+                   'public import Aggregation.Guest.Count.DeployedC\n'),
              items=[body])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
-    'LeanVM/Guest/B1/Main/**',
-    'LeanVM/Guest/Budget/Main.lean',
-    'LeanVM/Guest/Budget/MainCount.lean',
-    'LeanVM/Guest/Budget/MainExact.lean',
-    'LeanVM/Guest/Budget/Instrs.lean',
-    'LeanVM/Guest/Budget/Closed.lean',
-    'LeanVM/Guest/Budget/ClosedN.lean',
-    'LeanVM/Guest/Budget/ClosedDefs.lean',
-    'LeanVM/Guest/Budget/ClosedP.lean',
-    'LeanVM/Guest/Budget/ClosedPE.lean',
-    'LeanVM/Guest/Budget/Final.lean',
-    'LeanVM/Guest/Budget/FinalP.lean',
-    'LeanVM/Guest/Budget/FinalPE.lean',
-    'LeanVM/Guest/Budget/DeployedBudget.lean',
-    'LeanVM/Guest/Budget/L5Count.lean',
-    'LeanVM/Guest/Budget/MvCount.lean',
-    'LeanVM/Guest/Count/Instances.lean',
+    'Aggregation/Guest/B1/Main/**',
+    'Aggregation/Guest/Budget/Main.lean',
+    'Aggregation/Guest/Budget/MainCount.lean',
+    'Aggregation/Guest/Budget/MainExact.lean',
+    'Aggregation/Guest/Budget/Instrs.lean',
+    'Aggregation/Guest/Budget/Closed.lean',
+    'Aggregation/Guest/Budget/ClosedN.lean',
+    'Aggregation/Guest/Budget/ClosedDefs.lean',
+    'Aggregation/Guest/Budget/ClosedP.lean',
+    'Aggregation/Guest/Budget/ClosedPE.lean',
+    'Aggregation/Guest/Budget/Final.lean',
+    'Aggregation/Guest/Budget/FinalP.lean',
+    'Aggregation/Guest/Budget/FinalPE.lean',
+    'Aggregation/Guest/Budget/DeployedBudget.lean',
+    'Aggregation/Guest/Budget/L5Count.lean',
+    'Aggregation/Guest/Budget/MvCount.lean',
+    'Aggregation/Guest/Count/Instances.lean',
 ]

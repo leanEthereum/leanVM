@@ -101,19 +101,19 @@ def write_callees(LD, fns):
     by = {fns[i]['name']: i for i in range(N)}
     cl = [(i, sorted(by[g] for g in callees(fns[i]['body'], set()))) for i in range(N)]
     cl = [(i, l) for i, l in cl if l]
-    body = header('LeanVM.Guest.Memory.GuestCallees',
+    body = header('Aggregation.Guest.Memory.GuestCallees',
                   'The functions of the guest\'s core IR by index: their callees\' indices (`calleeT`), for the\n'
                   '  certificate families (`Memory/Family`).',
-                  'public import LeanVM.Guest.Memory.Static\n')
+                  'public import Aggregation.Guest.Memory.Static\n')
     body += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     body += tree_defs('calleeT', 'List ℕ', cl, lambda l: '[' + ', '.join(map(str, l)) + ']',
                       'The functions\' callees\' indices, by index.') + '\n'
     body += ('/-- The indices of function `j`\'s callees. -/\n'
              'noncomputable def calleesJ (j : ℕ) : List ℕ := (calleeT.find j).getD []\n\nend\nend LeanVM.Guest.Data\n')
     write(os.path.join(LD, 'GuestCallees.lean'), body)
-    ok = header('LeanVM.Guest.Memory.GuestCalleesOk',
+    ok = header('Aggregation.Guest.Memory.GuestCalleesOk',
                 'The callees\' indices of `Memory/GuestCallees` are in range.',
-                'public import LeanVM.Guest.Memory.Family\n')
+                'public import Aggregation.Guest.Memory.Family\n')
     ok += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\npublic section\n'
     ok += ('\n/-- **The callees\' indices are in range.** -/\n'
            'theorem calleeT_lt : calleeT.all (fun l => l.all fun k => Nat.blt k %d) = true := by\n'
@@ -161,7 +161,7 @@ def cut_walk(D, mod, pre, j, cut, RB, MB, ss, walk, tag):
         nm = 'Cut%d%s_%d' % (j, tag, k)
         names.append(nm)
         t = header('%s.%s' % (mod, nm), 'Ranges of the walk of function %d\'s check (`StaticCut`).' % j,
-                   'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod)
+                   'public import %s.Data\npublic import Aggregation.Guest.Memory.StaticCut\n' % mod)
         t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
         for a, n, _ in m:
             _, _, r0, acc, r1 = next(r for r in rs if r[0] == a)
@@ -205,7 +205,7 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
         proof = ('  exact RangeOk.one (fn := Data.core%d) rfl (%s (x := %d) (n := %d) rfl (by decide +kernel)\n'
                  '    (by decide +kernel) fun r hr ↦ by\n    interval_cases r\n%s)' % (j, cut.of_split, x, n, '\n'.join(alts)))
     t = header('%s.Fn%d' % (mod, j), 'Function %d passes `%s`, by ranges of its walk.' % (j, chk),
-               ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n')
+               ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import Aggregation.Guest.CoreMode.Fam.LoopIdx\n')
     t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n'
     t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n%s\n'
           % (pre, j, chk, j, '\n'.join(steps), proof))
@@ -214,7 +214,7 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
 
 
 def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None, CB=None,
-                  imp='LeanVM.Guest.CoreMode.Fam.LoopIdx'):
+                  imp='Aggregation.Guest.CoreMode.Fam.LoopIdx'):
     """`Memory/<fam>/`: `Data.lean` (the text `data`), the checks `<pre>Range_<a> : RangeOk chk a n`
     in `PartNN.lean` (by `rng` from another check, or `None`) importing `imp`, ranges packed by `cost` (per function)
     into modules of cost at most `MB`, and `<pre>_all` in `All.lean`; with `cut`, a function costlier than `CB` (a
@@ -227,7 +227,7 @@ def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None,
     costs = [cost(i) for i in range(N)]
     big = [i for i in range(N) if cut is not None and costs[i] > (MB if CB is None else CB)]
     mods = pack(costs, RB, MB, set(big))
-    mod = 'LeanVM.Guest.Memory.%s' % fam
+    mod = 'Aggregation.Guest.Memory.%s' % fam
     for j in big: write_cuts(D, mod, pre, chk, j, cut, RB, MB)
     for k, m in enumerate(mods):
         t = header('%s.Part%02d' % (mod, k), 'Ranges of the core IR passing `%s`.' % chk,

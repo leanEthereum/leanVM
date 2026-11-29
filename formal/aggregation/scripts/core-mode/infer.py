@@ -1,6 +1,6 @@
 """Heap certificates of the core IR for every function (`formal/notes/core-mode.md`): the
 former bytecode walk's inference ported to core names. A measurement and the certificates'
-source, not a proof: `heapOk` (`LeanVM/Guest/CoreMode/Heap.lean`) checks what is emitted.
+source, not a proof: `heapOk` (`Aggregation/Guest/CoreMode/Heap.lean`) checks what is emitted.
 
 Bottom-up over the call graph, each function's body is walked in statement order (`Pass`), its signature (`Sig`)
 re-inferred until stable. The pass's state (`St`):

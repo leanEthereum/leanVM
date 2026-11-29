@@ -1,4 +1,4 @@
-"""The allocation hints' check of every compiled function (`LeanVM/Guest/Bridge/AllocChk/*.lean`).
+"""The allocation hints' check of every compiled function (`Aggregation/Guest/Bridge/AllocChk/*.lean`).
 
 Per module of alignment checks `align.py` writes, each function's `Bridge.allocChk` over its alignment context,
 plumbing, body, code and advice, by `decide +kernel`; per link module of `Guest/Checked`, each function's
@@ -562,32 +562,32 @@ def gen():
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
-            + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-            + ('' if win else 'public import LeanVM.Guest.Bridge.CalRows\npublic import LeanVM.Guest.Bridge.ChkLit\n')
+            + 'public import Aggregation.Guest.Bridge.AllocFast\nimport all Aggregation.Statement.Data.AdviceHints\n'
+            + ('' if win else 'public import Aggregation.Guest.Bridge.CalRows\npublic import Aggregation.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
             + '\n' + body.rstrip('\n') + '\n')
         if win:
             for j, k in jks:
-                fmod = f'LeanVM.Guest.Bridge.AllocChk.«F_{k}»'
+                fmod = f'Aggregation.Guest.Bridge.AllocChk.«F_{k}»'
                 fr_mods[k] = fmod
                 files[os.path.join(OUT, f'F_{k}.lean')] = (
                     HEAD(mod=fmod, what=f"The kernel's check of `{k}`'s frame hints' sizes.")
-                    + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import Aggregation.Guest.Bridge.CalRows\nimport all Aggregation.Statement.Data.AdviceHints\n'
                     + f'public import {cm}\n' + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, fr_thm(j, k)).rstrip('\n') + '\n')
-                bmod = f'LeanVM.Guest.Bridge.AllocChk.«B_{k}»'
+                bmod = f'Aggregation.Guest.Bridge.AllocChk.«B_{k}»'
                 body_mods[k] = bmod
                 files[os.path.join(OUT, f'B_{k}.lean')] = (
                     HEAD(mod=bmod, what=f"The kernel's check of `{k}`'s body for the bump pointer.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
+                    + 'public import Aggregation.Guest.Bridge.AllocFast\nimport all Aggregation.Statement.Data.AdviceHints\n' + f'public import {cm}\n'
                     + ''.join(f'public import {m}\n' for m in imps)
                     + '\n' + ns(k, body_thm(j, k)).rstrip('\n') + '\n')
-                smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
+                smod = f'Aggregation.Guest.Bridge.AllocChk.«S_{k}»'
                 shape_mods[k] = smod
                 files[os.path.join(OUT, f'S_{k}.lean')] = (
                     HEAD(mod=smod, what=f"The kernel's check that `{k}`'s body allocates its top-level allocation atoms on every path.")
-                    + 'public import LeanVM.Guest.Bridge.AllocDefs\nimport all Statement.Data.AdviceHints\n'
+                    + 'public import Aggregation.Guest.Bridge.AllocDefs\nimport all Aggregation.Statement.Data.AdviceHints\n'
                     + ''.join(f'public import {m}\n' for m in imps if m.endswith('.Core'))
                     + '\n' + ns(k, shape(k)).rstrip('\n') + '\n')
     groups = {}
@@ -597,7 +597,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fsq |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.AllocLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'Aggregation.Guest.Bridge.AllocLink', f'Aggregation.Guest.Checked.{lmod}', f'Aggregation.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         imps |= {shape_mods[lk[j][0]] for j in js if lk[j][0] in shape_mods}
         imps |= {body_mods[lk[j][0]] for j in js if lk[j][0] in body_mods}
@@ -616,9 +616,9 @@ def gen():
                         f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».allocShapeOk Fn.«{k}».curBodyOk '
                         f'Fn.«{k}».allocOk\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
-            HEAD(mod=f'LeanVM.Guest.Bridge.AllocChk.{lmod}',
+            HEAD(mod=f'Aggregation.Guest.Bridge.AllocChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the allocation hints' check over their alignment's context.")
-            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import LeanVM.Guest.KernelLit
+            + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import Aggregation.Guest.KernelLit
 
 namespace LeanVM.Guest.Bridge.AllocChk
 
@@ -646,10 +646,10 @@ end LeanVM.Guest.Bridge.AllocChk
 ''' for m, (lo, hi) in enumerate(parts))
     ftop = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(frJ_{a} j {la} {lb})')
     files[os.path.join(OUT, 'All.lean')] = (
-        HEAD(mod='LeanVM.Guest.Bridge.AllocChk.All',
+        HEAD(mod='Aggregation.Guest.Bridge.AllocChk.All',
                     what="Every compiled function's allocation hints pass the check.")
-        + 'public import LeanVM.Guest.Glob\n'
-        + ''.join(f'public import LeanVM.Guest.Bridge.AllocChk.{m}\n' for m in sorted(groups)) + f'''
+        + 'public import Aggregation.Guest.Glob\n'
+        + ''.join(f'public import Aggregation.Guest.Bridge.AllocChk.{m}\n' for m in sorted(groups)) + f'''
 namespace LeanVM.Guest.Bridge.AllocChk
 
 open LeanVM.Guest

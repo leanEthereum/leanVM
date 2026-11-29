@@ -2,7 +2,7 @@ module
 
 public import LeanXmss.Scheme
 public import VCVio.OracleComp.QueryTracking.WriterCost
-public import Statement.LeanXmss
+public import Common.Statement.LeanXmss
 public import Common.WithHash
 
 /-!

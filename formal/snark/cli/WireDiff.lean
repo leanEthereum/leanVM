@@ -1,5 +1,5 @@
-import LeanVM.Wire.Encoding
-import LeanVM.Cli.Common
+import Snark.Wire.Encoding
+import Snark.Cli.Common
 
 /-!
 # `wire-diff`: the proof's wire encoding on byte files
@@ -7,8 +7,8 @@ import LeanVM.Cli.Common
 lean_vm's transcription of leanVM's one encoding of a proof (`crates/verifier/src/wire.rs`,
 each Merkle phase pruned to the siblings no other path gives, scaraven's idea,
 https://github.com/scaraven):
-`Proof.fromBytes` (`LeanVM.Wire.Encoding`), over Keccak-f[1600] in `Id`, and
-`Proof.toBytes` (`LeanVM.Wire.Encoding`), compiled, on byte files, so that
+`Proof.fromBytes` (`Snark.Wire.Encoding`), over Keccak-f[1600] in `Id`, and
+`Proof.toBytes` (`Snark.Wire.Encoding`), compiled, on byte files, so that
 `scripts/wire-diff.py` can set its results beside the Rust's (`scripts/wire-diff`,
 `leanvm-rust-wire`) on the same bytes:
 

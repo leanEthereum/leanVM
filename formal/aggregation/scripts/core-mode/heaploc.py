@@ -1,4 +1,4 @@
-"""The heap check's lean items (`LeanVM/Guest/CoreMode/HeapLoc.lean`, `HLoc`): each function's tables and stream
+"""The heap check's lean items (`Aggregation/Guest/CoreMode/HeapLoc.lean`, `HLoc`): each function's tables and stream
 of items, and the kernel's checks of them in pieces, from `heapc.py`'s pass.
 
 `heapc.py` runs `heapOkC` step for step on the certificates of `callc.py` (bodies with calls, each arm of a split)
@@ -39,8 +39,8 @@ import infer as I  # noqa: E402
 import heapc as C  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
-GEN = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'Gen')
-OUT = os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'CoreMode', 'GenHL')
+GEN = os.path.join(LEAN_VM, 'Aggregation', 'Guest', 'CoreMode', 'Gen')
+OUT = os.path.join(LEAN_VM, 'Aggregation', 'Guest', 'CoreMode', 'GenHL')
 HEADER = genfiles.header('core-mode/heaploc.py')
 
 # the functions whose heap check stays `heapOkC`'s (`CoreMode.heapOkC_spec`, in the core route's modules), each with
@@ -1953,7 +1953,7 @@ def chunks_of(path, k, n):
     if body is None:
         return [('core.body', 0, n)]
     pack = os.path.basename(os.path.dirname(path))
-    for m in re.findall(rf'^public import LeanVM\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
+    for m in re.findall(rf'^public import Aggregation\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
         sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
     cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
     assert [c for _, _, c in cs] == body.group(1).split(', '), k
@@ -2307,12 +2307,12 @@ def module(mod, what, imports, parts):
     """A module of `parts`, elaborated one declaration after another (`Elab.async` off): as parallel tasks they contend
     for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
-            'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n\n'
+            'public meta import Aggregation.Guest.DataLit\npublic meta import Aggregation.Guest.Packed.NatLit\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 
 def lean_mod(*parts, root='GenHL'):
-    return f'LeanVM.Guest.CoreMode.{root}.' + '.'.join(f'«{p}»' for p in parts[:-1]) + '.' + parts[-1]
+    return f'Aggregation.Guest.CoreMode.{root}.' + '.'.join(f'«{p}»' for p in parts[:-1]) + '.' + parts[-1]
 
 
 def files_of(fns):
@@ -2506,12 +2506,12 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
-                   f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
+        imports = {'Aggregation.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
+                   f'Aggregation.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
         split = gs[0][0] is not None
-        chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
+        chunks = chunks_of(os.path.join(LEAN_VM, 'Aggregation', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []
         sel = sels[k]
         for r, g, body, _ in gs:

@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import compiled as C  # noqa: E402
 
 LV = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-GUEST = os.path.join(LV, 'LeanVM', 'Guest')
+GUEST = os.path.join(LV, 'Aggregation', 'Guest')
 OUT = os.path.join(GUEST, 'CoreMode', 'Pows')
 
 SET = re.compile(r'\(\.set \d+ (\d+) 0\)')  # read by `frame_gen.py`
@@ -49,9 +49,9 @@ def main(check=False):
         packs.setdefault(pack, {})[k] = consts[k]
     want = {}
     for pack, fns in sorted(packs.items()):
-        out = [genfiles.header('core-mode/pows.py')(f'LeanVM.Guest.CoreMode.Pows.«{pack}»',
+        out = [genfiles.header('core-mode/pows.py')(f'Aggregation.Guest.CoreMode.Pows.«{pack}»',
                                                     'The powers of `g` each function of the pack names.') +
-               f'public import LeanVM.Guest.Pow\n']
+               f'public import Aggregation.Guest.Pow\n']
         out.append('\n/-! Each function\'s powers of `g` its constants name (`pows`), checked in the kernel (`pows_ok`). -/\n\n'
                    'namespace LeanVM.Guest\n\n@[expose] public section\n\n')
         for k in sorted(fns):
