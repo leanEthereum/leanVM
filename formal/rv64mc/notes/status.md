@@ -135,7 +135,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance (unprovable: no `ProofSafe`, reads apart from writes missing); use VerifyBusBalance.specR (Spec/Bus/BusR) | - |
 | 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck (unprovable: no `ProofSafe`, transcript may overlap the stack arguments); use TableSumcheck.specR (Spec/Bus/BusR) | - |
-| 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` (over the first `StackPoint.spec`, too strong: vacuous); Table/BusP8P6 `onStackW` (windowed, `OnStack.Post` and `OnStackT.PostT`, adding `OnStackT.PreT` and every placement's `variables ≤ stack_log`) | env |
+| 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` (over the first `StackPoint.spec`, too strong: vacuous); Table/BusP8P6 `onStackW` (windowed, `OnStack.Post` and `OnStackT.PostT`, adding `OnStackT.PreT` and every placement's `variables ≤ stack_log`, `Bound`, which `Proof/Bus/OnStackBound.of_buildLayout` proves of every layout `buildLayoutRust` returns, through `LayoutOk.vars`; the link from the caller's memory to that value is owed through `extend_desugared` and `walk`) | env |
 | 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | - | - |
