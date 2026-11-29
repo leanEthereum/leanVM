@@ -304,6 +304,9 @@ lean_vm() {
   axioms lean_vm LeanVM LeanVM.theorems_hold LeanVM.corollaries_hold \
     LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
   executables
+  # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
+  # checks after it say (`lean.yml`)
+  [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
   bg "lean_vm: the completeness checks reject their certificates' mutants (cplc-mut)" \
     in_lean_vm python3 -I scripts/cplc-mut/run.py --set fixed --no-build

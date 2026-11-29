@@ -112,11 +112,16 @@ fn main() {
     for f in &files {
         let mut text = std::fs::read_to_string(f).unwrap().replace("crate::", "crate::aggregation::");
         // The test-only `FORGE` hook (its `Hints` before they are installed), for `guest-export --guest-diff`: always
-        // compiled here, unset but there.
+        // compiled here, unset but there. Only the `#[cfg(test)]` of an item naming the hook within its first lines
+        // goes; the files' other test-only items stay test-only.
         if f.ends_with("hints.rs") || f.ends_with("node.rs") {
-            let lines = text.lines().count();
-            text = text.lines().filter(|l| l.trim() != "#[cfg(test)]").map(|l| format!("{l}\n")).collect();
-            assert!(text.lines().count() < lines, "{} has the `FORGE` hook under `#[cfg(test)]`", f.display());
+            let lines: Vec<&str> = text.lines().collect();
+            let names_hook = |l: &&str| l.contains("FORGE") || l.contains("Forgery");
+            let hook = |i: usize| lines[i + 1..(i + 4).min(lines.len())].iter().any(names_hook);
+            let gate = |i: usize| lines[i].trim() == "#[cfg(test)]" && hook(i);
+            let kept: Vec<&str> = (0..lines.len()).filter(|&i| !gate(i)).map(|i| lines[i]).collect();
+            assert!(kept.len() < lines.len(), "{} has the `FORGE` hook under `#[cfg(test)]`", f.display());
+            text = kept.iter().map(|l| format!("{l}\n")).collect();
         }
         if *f == aggregation {
             std::fs::write(f, text).unwrap();
