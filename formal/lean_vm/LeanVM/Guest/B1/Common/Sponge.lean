@@ -144,7 +144,7 @@ abbrev runId {α : Type} (p : VerifierProgram α) (st : VerifierProgramState) : 
 openings and any roots. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (s' : Fs) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` ending right after a grind's permutation, at the capacity `cap` and the ground
@@ -152,7 +152,7 @@ challenge `c`. -/
 def RunsToG {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (cap : List E)
     (c : E) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)), ∃ sp' : Sponge, Fs.CarriesGround cap c sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, Fs.CarriesGround cap c sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` starting right after a grind's permutation, at the capacity `cap` and the ground
@@ -160,7 +160,7 @@ challenge `c`. -/
 def RunsFromG {α : Type} (p : VerifierProgram α) (cap : List E) (c : E) (xs : List E) (a : α)
     (s' : Fs) : Prop :=
   ∀ sp : Sponge, Fs.CarriesGround cap c sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 end

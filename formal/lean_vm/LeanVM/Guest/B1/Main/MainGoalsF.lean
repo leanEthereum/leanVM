@@ -167,7 +167,7 @@ theorem mf_mem_bufL : ∀ (b : ℕ) (sizes : List ℕ) (cs : List (List E)) (i :
     simp only [bufL, Memory.bases, List.zip_cons_cons, List.getD_cons_succ, List.mem_cons] at this ⊢
     exact Or.inr this
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s buffer `i`'s first word. -/

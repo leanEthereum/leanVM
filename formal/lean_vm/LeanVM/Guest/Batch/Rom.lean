@@ -47,7 +47,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The seeding -/
@@ -451,7 +451,7 @@ theorem isTotalQueryBound_batchFam (M : ℕ) (bytecode : List K) (z : Unit × Pr
 
 /-- **An accepted run records the reads of its stream's first scalars**: along scalars the
 program reads, the extracted history extends the start by their reads. -/
-theorem xrun_reads (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) {α : Type} :
+theorem xrun_reads (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) {α : Type} :
     ∀ (l : List E) (p : VerifierProgram α) {q : VerifierProgram α} (s : VerifierProgramState) (h : List Ev) {r : α × VerifierProgramState × List Ev},
       p.after (l.map Ev.read) = some q → l <+: s.stream → xrun H F p s h = some r →
       h ++ l.map Ev.read <+: r.2.2

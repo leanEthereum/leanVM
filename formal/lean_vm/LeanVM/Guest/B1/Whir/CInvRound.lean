@@ -63,7 +63,7 @@ theorem runTc_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α
 /-- **A forward run reading no opening is the carried run** on any rest. -/
 theorem runT_of_runsTo {p : VerifierProgram α} {F F' : Fs} {xs : List E} {a : α}
     (h : RunsTo p F xs a F') (hc : ∃ sp, F.Carries sp) (rest : List E)
-    (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     runT p ⟨F, none, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
   have := runT_of_runsWith (RunsTo.withRoots h R) hc rest os
   simpa using this
@@ -71,7 +71,7 @@ theorem runT_of_runsTo {p : VerifierProgram α} {F F' : Fs} {xs : List E} {a : �
 /-- An accepting `runTc` from a carried capacity returns what a forward run reading no opening
 does. -/
 theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b : α}
-    {os : List (List Opening)} {R : List (Digest × ℕ × ℕ)} {st1 : TSt}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {st1 : TSt}
     (h : runTc p ⟨F, none, xs ++ rest, os, R⟩ = some (b, st1)) (hf : RunsTo p F xs a F')
     (hc : ∃ sp, F.Carries sp) : b = a ∧ st1 = ⟨F', none, rest, os, R⟩ := by
   have e1 := runTc_runT p _ _ h
@@ -99,7 +99,7 @@ theorem foldGrind_ne : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := b
 
 /-- **A fold round, backwards.** -/
 theorem foldRound_inv {s : WhirState} {fs xs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {a : WhirState × FoldRound} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirState × FoldRound} {st1 : TSt}
     (hc : ∃ sp, (⟨fs, []⟩ : Fs).Carries sp)
     (h : runTc (foldRound s) ⟨⟨fs, []⟩, none, xs, os, R⟩ = some (a, st1)) :
     ∃ w xs', w.length = 5 ∧ xs = w ++ xs' ∧ RoundGrinds fs w ∧
@@ -160,7 +160,7 @@ theorem roundsTr_cap : ∀ (n : ℕ) (fs : List E) (cl : E) (xs : List E),
 
 /-- **A level's fold rounds, backwards.** -/
 theorem foldRounds_inv : ∀ (n : ℕ) {s : WhirState} {fs xs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {a : WhirState × List FoldRound} {st1 : TSt},
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirState × List FoldRound} {st1 : TSt},
     (∃ sp, (⟨fs, []⟩ : Fs).Carries sp) →
     runTc (foldRounds n s) ⟨⟨fs, []⟩, none, xs, os, R⟩ = some (a, st1) →
     ∃ ws xs', ws.length = 5 * n ∧ xs = ws ++ xs' ∧ RoundsOk n fs ws ∧ a = roundsSpec n s fs ws ∧

@@ -83,7 +83,7 @@ is read: a word whose `y` limb is nonzero gets the exponent of its low limb. -/
 @[irreducible] noncomputable def gLog (x : E) : ℕ := ((indexSearch 34 (x.limb 0)).map Fin.val).getD 0
 
 /-- The digest of two cells, their limbs its four words (`digestFromHalves`). -/
-def digestOfCells (a b : E) : Digest :=
+def digestOfCells (a b : E) : Digest256 :=
   #v[(a.limb 0).lane, (a.limb 1).lane, (b.limb 0).lane, (b.limb 1).lane]
 
 /-- The word at `p · g^k`, or `0`. -/
@@ -121,7 +121,7 @@ argument the child proof's claim on the bytecode (`23` coordinates, then the val
 deferring verifier accepts `π` for the public input under the seed. -/
 def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) : Prop :=
   ∃ pi0 pi1 s0 s1 gsq out, args = [pi0, pi1, s0, s1, gsq, out] ∧
-    ∃ (seed pi : Digest) (fresh : BytecodeClaim), (s0, s1) = digestHalves seed ∧
+    ∃ (seed pi : Digest256) (fresh : BytecodeClaim), (s0, s1) = digestHalves seed ∧
       (pi0, pi1) = digestHalves pi ∧ fresh.bytecodePoint.length = bytecodeVars ∧
       ReadsAt rd out (BytecodeClaim.cells fresh) ∧ verifyDeferred bytecode seed pi fresh π = true
 
@@ -181,7 +181,7 @@ noncomputable def lsSlots (σ : Val) : ℕ := gLog (σ (.n (val% «main» "lean_
 
 /-- The DA digest of slot `k` of `da_digests`: its two cells at `g^(2k)` (child `c`'s at `k = c`,
 the node's own at `k = n_children`). -/
-noncomputable def daDigestAt (rd : Reader) (σ : Val) (k : ℕ) : Digest :=
+noncomputable def daDigestAt (rd : Reader) (σ : Val) (k : ℕ) : Digest256 :=
   digestOfCells (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k)) (cellAt rd (σ (.n (val% «main» "da_digests"))) (2 * k + 1))
 
 /-- **A child's list's slots** in the region `[lo, lo + len)` of the coverage table, its marks in
@@ -219,7 +219,7 @@ noncomputable def decKid (rd : Reader) (σ : Val) (wV : List E → Proof) (c : �
     wV (subArgs rd σ c)⟩
 
 /-- **The seed**: the cells `fs_seed`. -/
-def decSeed (σ : Val) : Digest := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))
+def decSeed (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fs_seed[0]"))) (σ (.n (val% «main» "fs_seed[1]")))
 
 /-- **The statement**: the declared claims at the leanXMSS and leanSPHINCS tables, the DA digest
 at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`. -/

@@ -58,7 +58,7 @@ def tableColumnClaims (evaluations : List (List E × List E)) : List ColumnClaim
 claims on the two memory columns at `(challenge, 0, …, 0)`, each limb's claim the line through that
 limb of the public input's two halves, evaluated at the challenge by the verifier itself. The
 prover sends nothing. -/
-def publicInputPhase (layout : Layout) (publicInput : Digest) : VerifierProgram
+def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgram
     (List ColumnClaim) := do
   let publicChallenge ← VerifierProgram.sampleChallenge
   let halves := digestHalves publicInput
@@ -90,7 +90,7 @@ polynomial's claimed value checked by `bytecodeValue`. The stacked opening's cla
 ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
 claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
-    (bytecode : List K) (publicInput : Digest) : VerifierProgram Unit := do
+    (bytecode : List K) (publicInput : Digest256) : VerifierProgram Unit := do
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   -- 2] the stack's commitment, and its out-of-domain sample
@@ -138,12 +138,12 @@ def claimedBytecodeValue (claim : BytecodeClaim) (_ : List K) (point : List E) (
 
 /-- **The leanVM verifier program**: `verifyExecution` with the fixed polynomial evaluated,
 accepting when every step passes. -/
-def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest) : VerifierProgram Bool := do
+def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
   verifyExecution computedBytecodeValue bytecode publicInput
   return true
 
 /-- The verifier program with the fixed polynomial's claimed point and value held to `claim`. -/
-def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest) :
+def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
     VerifierProgram Bool := do
   verifyExecution (claimedBytecodeValue claim) bytecode publicInput
   return true
@@ -159,7 +159,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- The IV over the permutation `π`: Keccak-256 over `π` of the tag, then the bytecode as its
 little-endian words. -/
-def fiatShamirIvWith (bytecode : List K) : m Digest :=
+def fiatShamirIvWith (bytecode : List K) : m Digest256 :=
   keccak256With π (versionTag ++ bytecode.flatMap K.toBytes)
 
 /-- The sponge's initial state over the permutation `π`: `π` of `seedInput` on the IV hashed from
@@ -167,19 +167,19 @@ the bytecode and the public input. As in Keccak-256's initial state, its input's
 are zero, and nothing separates its domain from a Keccak-256 block: in the random-permutation model
 the duplex and Keccak-256 query the one permutation from states of the same kind. This is harmless
 for the end statements, which are proved for exactly this experiment. -/
-def spongeSeedWith (bytecode : List K) (publicInput : Digest) : m KeccakState := do
+def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState := do
   let fiatShamirIv ← fiatShamirIvWith π bytecode
   π (seedInput fiatShamirIv publicInput)
 
 /-- The compiled verifier over the permutation `π`: the program run on the proof from the seed. -/
-def verifyWith (bytecode : List K) (publicInput : Digest) (proof : Proof) : m Bool := do
+def verifyWith (bytecode : List K) (publicInput : Digest256) (proof : Proof) : m Bool := do
   let seed ← spongeSeedWith π bytecode publicInput
   runProof π (leanVmVerifierProgram bytecode publicInput) seed proof
 
 /-- **The deferring verifier** over the permutation `π`, as an aggregate runs it on a child's proof
 (`verify_sub`): the IV is given rather than hashed from the bytecode, and the fixed polynomial's
 point and value are held to `claim` instead of evaluated. Only the bytecode's length is read. -/
-def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest) (claim : BytecodeClaim)
+def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : m Bool := do
   let seed ← π (seedInput iv publicInput)
   runProof π (deferringVerifierProgram claim bytecode publicInput) seed proof
@@ -187,11 +187,11 @@ def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest) (claim : By
 end Hash
 
 /-- The deployed IV, over Keccak-f[1600]. -/
-def fiatShamirIv (bytecode : List K) : Digest :=
+def fiatShamirIv (bytecode : List K) : Digest256 :=
   Id.run (fiatShamirIvWith (m := Id) keccakF1600 bytecode)
 
 /-- The deployed deferring verifier, over Keccak-f[1600]. -/
-def verifyDeferred (bytecode : List K) (iv publicInput : Digest) (claim : BytecodeClaim)
+def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : Bool :=
   Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
 

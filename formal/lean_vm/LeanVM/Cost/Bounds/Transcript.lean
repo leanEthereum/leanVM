@@ -273,7 +273,7 @@ theorem hitsMerge_cost (hP : Includes P hitsMergeC.costDeps) (h : Hits) (y : Lis
 
 open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 /-- A pair's key (`hitKeyC`): at most `8·|bytes| + 24`. -/
-theorem hitKey_cost (hP : Includes P hitKeyC.costDeps) (p : List UInt8 × Protocol.Digest)
+theorem hitKey_cost (hP : Includes P hitKeyC.costDeps) (p : List UInt8 × Protocol.Digest256)
     (hp : p.1.length < 2 ^ 64) :
     machineCost P hitKeyC.costIdx [encodeValue p] ≤ 8 * p.1.length + 24 := by
   rw [hitKeyC.costEq P hP]
@@ -286,7 +286,7 @@ theorem hitKey_cost (hP : Includes P hitKeyC.costDeps) (p : List UInt8 × Protoc
 @[expose] def PreInv (D : ℕ) (m : SortedMap (List UInt64 × ℕ) Hits) (r : ℕ) : Prop :=
   smGood m ∧ KeysIn PreKey m.levels ∧ smWeightSum m + r ≤ 2 ^ D
 
-theorem preKey_hitKey (p : List UInt8 × Protocol.Digest) (hp : p.1.length < 2 ^ 64) :
+theorem preKey_hitKey (p : List UInt8 × Protocol.Digest256) (hp : p.1.length < 2 ^ 64) :
     PreKey (hitKey p) := ⟨by simp [hitKey], hp⟩
 
 open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
@@ -295,7 +295,7 @@ open LeanVM.Cost.Auto.LeanVM.Extraction.Fast in
 plus the drop of `161` times the potential. -/
 theorem preimageStep_amortized (hP : Includes P preimageIndexC.lam0.costDeps) (D L W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hL : L < 2 ^ 64) (m : SortedMap (List UInt64 × ℕ) Hits) (r : ℕ)
-    (hm : PreInv D m (r + 1)) (p : List UInt8 × Protocol.Digest) (hp : p.1.length ≤ L) :
+    (hm : PreInv D m (r + 1)) (p : List UInt8 × Protocol.Digest256) (hp : p.1.length ≤ L) :
     PreInv D (m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) r ∧
       machineCost P preimageIndexC.lam0.costIdx [encodeValue m, encodeValue p] +
           161 * potential D (m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))).levels ≤
@@ -337,7 +337,7 @@ of the positions and weights (up to `2·2^D`): per
 pair a key, a lookup (`D` binary searches of `≤ D + 2` probes), and an amortized insertion
 (`161·D` merged entries). -/
 theorem preimageIndex_cost (hP : Includes P preimageIndexC.costDeps) (D L W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hL : L < 2 ^ 64) (pairs : List (List UInt8 × Protocol.Digest)) (hn : pairs.length ≤ 2 ^ D)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hL : L < 2 ^ 64) (pairs : List (List UInt8 × Protocol.Digest256)) (hn : pairs.length ≤ 2 ^ D)
     (hp : ∀ p ∈ pairs, p.1.length ≤ L) :
     machineCost P preimageIndexC.costIdx [encodeValue pairs] ≤
       pairs.length * (preimageStepPrice L D W + 11) + 9 := by
@@ -630,13 +630,13 @@ theorem compareBytes_cost (hc : Includes P Auto.List.compareLex.c5.costDeps)
 
 /-- The first answers' invariant after some insertions, `r` left: a good map of keys of at most
 `L` bytes, `r` more insertions keeping it below `2^D`. -/
-@[expose] def BytesInv (L D : ℕ) (m : SortedMap (List UInt8) Protocol.Digest) (r : ℕ) : Prop :=
+@[expose] def BytesInv (L D : ℕ) (m : SortedMap (List UInt8) Protocol.Digest256) (r : ℕ) : Prop :=
   smGood m ∧ KeysIn (ListKey L) m.levels ∧ smWeightSum m + r ≤ 2 ^ D
 
 /-- **One step of the first answers, amortized**: a pair whose key has at most `L` bytes. -/
 theorem firstAnswersStep_amortized (hP : Includes P firstAnswersC.lam0.costDeps) (L D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (m : SortedMap (List UInt8) Protocol.Digest) (r : ℕ) (hm : BytesInv L D m (r + 1))
-    (p : List UInt8 × Protocol.Digest) (hp : p.1.length ≤ L) :
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (m : SortedMap (List UInt8) Protocol.Digest256) (r : ℕ) (hm : BytesInv L D m (r + 1))
+    (p : List UInt8 × Protocol.Digest256) (hp : p.1.length ≤ L) :
     BytesInv L D (insertIfNew m p.1 p.2) r ∧
       machineCost P firstAnswersC.lam0.costIdx [encodeValue m, encodeValue p] +
           (26 * L + 37) * potential D (insertIfNew m p.1 p.2).levels ≤
@@ -686,7 +686,7 @@ theorem firstAnswersStep_amortized (hP : Includes P firstAnswersC.lam0.costDeps)
 most `L` bytes, `W` a bound of the limbs of the positions and weights (up to `2·2^D`). -/
 theorem firstAnswers_cost (hP : Includes P firstAnswersC.costDeps) (L D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
-    (pairs : List (List UInt8 × Protocol.Digest)) (hn : pairs.length ≤ 2 ^ D)
+    (pairs : List (List UInt8 × Protocol.Digest256)) (hn : pairs.length ≤ 2 ^ D)
     (hp : ∀ p ∈ pairs, p.1.length ≤ L) :
     machineCost P firstAnswersC.costIdx [encodeValue pairs] ≤
       pairs.length * (firstAnswersStepPrice L D W + 11) + 9 := by
@@ -699,7 +699,7 @@ theorem firstAnswers_cost (hP : Includes P firstAnswersC.costDeps) (L D W : ℕ)
     (fun acc r hacc p hpm ↦ by
       rw [appCost_fn, List.nil_append, List.length_nil, Nat.add_zero]
       exact firstAnswersStep_amortized P (by includes) L D W hW acc r hacc p (hp p hpm))
-  have h0 : potential D (SortedMap.empty : SortedMap (List UInt8) Protocol.Digest).levels = 0 := rfl
+  have h0 : potential D (SortedMap.empty : SortedMap (List UInt8) Protocol.Digest256).levels = 0 := rfl
   simp only [h0, Nat.mul_zero, Nat.zero_add] at this
   nlinarith
 

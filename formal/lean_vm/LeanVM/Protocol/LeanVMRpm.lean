@@ -300,7 +300,7 @@ namespace LeanVM
 Keccak-256 sponge over it, read on bytes. -/
 theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
     Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
-      Protocol.KeccakHash.keccak256 data = Digest.ofRpm (Common.keccak256With (m := Id)
+      Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
         (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
   ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
 

@@ -30,7 +30,7 @@ def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (P
     (w : NodeWitness) (q : MainPops) : MainPredsR :=
   ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **A tree predicate whose valid trees of `f` pop `ps rd`** on the memories the callee serves, the pops added to it. -/

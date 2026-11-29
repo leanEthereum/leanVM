@@ -137,7 +137,7 @@ theorem cells_inj {c c' : BytecodeClaim}
 
 /-- The outer preimage determines the seed, the two claim lists' digests, the DA digest and, at a
 fixed point length, the deferred claim. -/
-theorem statementPreimage_inj {seed seed' : Digest} {s s' : NodeStatement}
+theorem statementPreimage_inj {seed seed' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementPreimage seed s = statementPreimage seed' s') :
     seed = seed' ∧
@@ -159,7 +159,7 @@ theorem statementPreimage_inj {seed seed' : Digest} {s s' : NodeStatement}
 
 /-- **The statement's digest binds**, at point lengths equal on both sides: the seeds and the
 statements are equal, or a candidate pair is a Keccak-256 collision. -/
-theorem statementDigest_binds_of_length {seed seed' : Digest} {s s' : NodeStatement}
+theorem statementDigest_binds_of_length {seed seed' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementDigest seed s = statementDigest seed' s') :
     (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 := by
@@ -193,7 +193,7 @@ theorem statementDigest_binds_of_length {seed seed' : Digest} {s s' : NodeStatem
 deferred claims have the shape of one bytecode: the seeds and the statements are equal, or one
 of the candidate pairs is a Keccak-256 collision. The shape fixes the length of the deferred
 claim's point, which its cells do not record. -/
-theorem statementDigest_binds {b : List K} {seed seed' : Digest} {s s' : NodeStatement}
+theorem statementDigest_binds {b : List K} {seed seed' : Digest256} {s s' : NodeStatement}
     (hs : s.deferredClaim.HasBytecodeShape b) (hs' : s'.deferredClaim.HasBytecodeShape b)
     (h : statementDigest seed s = statementDigest seed' s') :
     (seed = seed' ∧ s = s') ∨ ∃ p ∈ collisionCandidates seed s seed' s', Collides p.1 p.2 :=
@@ -209,7 +209,7 @@ theorem digest_binds : StatementDigestBinds :=
 statement `s₀`'s under the deployed seed `iv`; an execution decodes a seed and a statement `s` of
 the same digest. Then the decoded seed is `iv` and `s` is `s₀`, or a candidate pair is a
 Keccak-256 collision. -/
-theorem decoded_binds {b : List K} {iv seed : Digest} {s₀ s : NodeStatement}
+theorem decoded_binds {b : List K} {iv seed : Digest256} {s₀ s : NodeStatement}
     {input : PublicInput} (hs₀ : s₀.deferredClaim.HasBytecodeShape b) (hs : s.deferredClaim.HasBytecodeShape b)
     (hpub : publicInputDigest input = statementDigest iv s₀)
     (hdec : statementDigest seed s = publicInputDigest input) :

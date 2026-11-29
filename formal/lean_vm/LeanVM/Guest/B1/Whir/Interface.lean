@@ -68,7 +68,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 leaving a sponge the guest carries as `s'` and the commitments `roots'`, on any rest of the stream
 and of the phases. -/
 def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) (a : α) (s' : Fs) (roots' : List (Digest × ℕ × ℕ)) : Prop :=
+    (roots : List (Digest256 × ℕ × ℕ)) (a : α) (s' : Fs) (roots' : List (Digest256 × ℕ × ℕ)) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (orest : List (List Opening)),
     ∃ sp' : Sponge, s'.Carries sp' ∧ runId p ⟨sp, xs ++ rest, os ++ orest, roots⟩ = some (a, ⟨sp', rest, orest, roots'⟩)
 

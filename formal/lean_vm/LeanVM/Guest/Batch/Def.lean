@@ -53,7 +53,7 @@ theorem batch_eq_some_iff {vars : ℕ} {cs : List ChildClaims} {h : BatchingHint
     exact fun e ↦ Option.some_ne_none d e.symm
 
 /-- A node's children, its relation holding, have claims of the bytecode's shape. -/
-theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {seed : Digest}
+theorem _root_.LeanVM.Node.NodeRelation.child_shapes {bytecode : List K} {seed : Digest256}
     {s : NodeStatement} {w : NodeWitness} (hN : NodeRelation bytecode seed s w) :
     ∀ c ∈ w.children, c.freshClaim.bytecodePoint.length = Nat.log2 bytecode.length ∧
       c.statement.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := by

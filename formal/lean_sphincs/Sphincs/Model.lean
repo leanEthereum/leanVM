@@ -197,7 +197,7 @@ theorem simulateQ_oracleHash (input : FORS.HashInput) :
     schemeHashOverPermutation,
     keccak256OverPermutation, keccakHash, Functor.map_map]
   refine congrArg (· <$> _) (funext fun digest ↦ ?_)
-  simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest.toBytes, Vector.toList]
+  simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes, Vector.toList]
 
 /-! ### Binds
 

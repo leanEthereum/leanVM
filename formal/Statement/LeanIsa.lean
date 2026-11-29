@@ -449,12 +449,12 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
 /-- The public input as the verifier reads it: its four lanes, the digest's four words. -/
-def publicInputDigest (input : PublicInput) : Digest :=
+def publicInputDigest (input : PublicInput) : Digest256 :=
   #v[(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane]
 
 /-- The public input whose digest is `d` (`publicInputDigest`'s inverse): its four lanes as `K`
 words. -/
-def Semantics.PublicInput.ofDigest (d : Digest) : PublicInput :=
+def Semantics.PublicInput.ofDigest (d : Digest256) : PublicInput :=
   ⟨![K.ofLane d[0], K.ofLane d[1], K.ofLane d[2], K.ofLane d[3]]⟩
 
 end LeanVM

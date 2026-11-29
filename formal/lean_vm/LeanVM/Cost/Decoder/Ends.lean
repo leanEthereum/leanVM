@@ -67,7 +67,7 @@ def memReader (memT : Array (ℕ × ℕ)) {κ : ℕ} (mem : Vector E (2 ^ κ)) (
 
 /-- A decoding of its three fields. Compiled as a function of its own: the caller passes the
 fields as values. -/
-def decodedOf (s : LeanVM.Protocol.Digest) (st : NodeStatement) (w : NodeWitness) :
+def decodedOf (s : LeanVM.Protocol.Digest256) (st : NodeStatement) (w : NodeWitness) :
     Decoding :=
   ⟨s, st, w⟩
 

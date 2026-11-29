@@ -64,7 +64,7 @@ def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR :=
     fun rd t => p.Pd t ∧ t.pops coreProgram rd = q.pd rd, fun rd t => p.T5 t ∧ SameStreams (t.pops coreProgram rd) (q.p5 rd),
     fun rd t => p.Pa t ∧ t.pops coreProgram rd = q.pa rd, fun _ _ => True⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s callees within their bounds `b`, by trees of `p`'s predicates of the memory.** -/

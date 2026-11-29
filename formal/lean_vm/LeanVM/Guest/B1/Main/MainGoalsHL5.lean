@@ -122,12 +122,12 @@ theorem kid_length_flatMap_const {α : Type} {f : α → List E} {k : ℕ} :
 /-! ## `main`'s words -/
 
 /-- Buffer `i`'s first word. -/
-abbrev hP (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
+abbrev hP (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) (i : ℕ) :
     ℕ :=
   (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0
 
 /-- **`main`'s honest buffers**, as the children loop reads them. -/
-theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) :
     ReadsAt rd (gen ^ hP fs fp seed s w 0)
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap fun c => claimCells c.1.root c.1.parameter c.2) ∧
@@ -151,12 +151,12 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatem
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r0 r1 r2 r4 r5 r7 r8
   exact ⟨r0, r1, r2, r4, r5, r7, r8⟩
 
-theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
     {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn seed s w).getD i []).length) :
     B1.Main.RegionL (hLmain fs fp seed s w) (hP fs fp seed s w i + k) :=
   B1.Da.regionL_of_mem (mem_hLmain fs fp seed s w hi) hk
 
-variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest}
+variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256}
 
 /-! ## Child `c` -/
 

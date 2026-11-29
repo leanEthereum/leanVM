@@ -48,12 +48,12 @@ theorem size_laneRows (n i : ℕ) (lv : Array (List K)) (h w y : ℕ) (hlv : ∀
   · simp
 
 theorem size_wordArrOf (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits)
-    (i : ℕ) (x : LeanVM.Protocol.Digest × ℕ × ℕ) (y : ℕ) :
+    (i : ℕ) (x : LeanVM.Protocol.Digest256 × ℕ × ℕ) (y : ℕ) :
     ((wordArrOf μ R I i x).getD y #[]).size ≤ x.2.2 :=
   size_laneRows _ i (leavesAt I x) x.2.1 x.2.2 y fun l hl ↦ (subtreeLeavesWith_mem_length _ _ _ _ l hl).le
 
 theorem size_wordsGo (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) (Wd : ℕ) :
-    ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) (a : ℕ), (∀ x ∈ roots, x.2.2 ≤ Wd) →
+    ∀ (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)) (a : ℕ), (∀ x ∈ roots, x.2.2 ≤ Wd) →
       ∀ i y, (((wordsGo μ R I a roots).getD i #[]).getD y #[]).size ≤ Wd
   | [], _, _, i, y => by simp [wordsGo]
   | x :: xs, a, hx, i, y => by
@@ -99,7 +99,7 @@ theorem traceSmall_of_shape (logN : ℕ) (hN : logN ≤ 30) :
 
 /-! ## The roots' longest lookup -/
 
-theorem capOf_le (Wd : ℕ) : ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)),
+theorem capOf_le (Wd : ℕ) : ∀ (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)),
     (∀ x ∈ roots, x.2.2 ≤ Wd) → capOf roots ≤ max 64 (8 * Wd)
   | [], _ => le_max_left _ _
   | x :: xs, h => by
@@ -110,7 +110,7 @@ theorem capOf_le (Wd : ℕ) : ∀ (roots : List (LeanVM.Protocol.Digest × ℕ �
 
 /-- **The roots' longest lookup** (`capOf.c505`): at most `22` a root. -/
 theorem capOf_cost (hP : Includes P Auto.LeanVM.Extraction.AS.capOf.c505.costDeps) :
-    ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)), (∀ x ∈ roots, x.2.2 < 2 ^ 57) →
+    ∀ (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)), (∀ x ∈ roots, x.2.2 < 2 ^ 57) →
       machineCost P Auto.LeanVM.Extraction.AS.capOf.c505.costIdx [encodeValue roots] ≤
         22 * roots.length + 3
   | [], _ => by rw [Auto.LeanVM.Extraction.AS.capOf.c505.costEq_nil P hP]; simp
@@ -126,7 +126,7 @@ theorem capOf_cost (hP : Includes P Auto.LeanVM.Extraction.AS.capOf.c505.costDep
 
 /-- The price bound of the finish. -/
 @[expose] def finishPrice (D Wl qn ℓ : ℕ) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
-    (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) : ℕ :=
+    (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)) : ℕ :=
   2 * (15 * (lay.stackLog + ρ + 0) + 20000) + (22 * roots.length + 3) +
     transcriptIndexPrice D (capOf roots) qn Wl + wordsPrice D Wl lay.stackLog ρ 0 roots +
     traceCostB lay.stackLog ρ 64 tr 0 + stackPrice lay.stackLog + runnerPrice lay ℓ + 1000

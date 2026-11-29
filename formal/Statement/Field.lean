@@ -124,15 +124,15 @@ def _root_.LeanVM.Parameters.E.toBytes (x : E) : List UInt8 :=
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves
 `E(w0, w1)`, `E(w2, w3)`. -/
-def digestHalves (digest : Digest) : E × E :=
+def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]),
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]))
 
 /-- A digest's two cells, `digestHalves`'s. -/
-def digestCells (digest : Digest) : List E := [(digestHalves digest).1, (digestHalves digest).2]
+def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
 
 /-- The digest two field elements encode, the inverse of `digestHalves`. -/
-def digestFromHalves (halves : E × E) : Digest :=
+def digestFromHalves (halves : E × E) : Digest256 :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
     (halves.2.limb 1).lane]
 

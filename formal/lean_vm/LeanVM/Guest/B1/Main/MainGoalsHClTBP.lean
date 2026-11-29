@@ -40,7 +40,7 @@ open LeanVM.Guest.B1.Digest (ccBM mStart mStart_succ MRec mGap gapPops idxPops c
 
 @[expose] public section
 
-variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 theorem increasing_getD : ∀ {l : List ℕ}, Hints.increasing l = true → ∀ j, j + 1 < l.length →
     l.getD j 0 < l.getD (j + 1) 0

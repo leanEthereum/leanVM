@@ -43,7 +43,7 @@ verifier's phase (`Script.alongside`), which hands the next phase its result. Th
 phase sends nothing; the output lanes' claims, on no committed column, do not reach the stack
 (`ColumnClaim.onStack`); the commitment's out-of-domain claim joins the stacked opening's claims
 last. -/
-def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest) : Script Unit :=
+def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Unit :=
   let layout := W.layout
   (Script.sendList (W.announce ρ)).bind fun _ ↦
   (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦

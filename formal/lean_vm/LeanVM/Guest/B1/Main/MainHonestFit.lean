@@ -62,7 +62,7 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : 
       ih fun b hb => h b (List.mem_cons_of_mem _ hb), List.length_cons]
     ring
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 theorem length_hCover : (hCover s w).length = (hData seed s w).T := by
   simp only [hCover, hData, MainData.T, MainData.X, MainData.Y, List.length_append,
@@ -196,7 +196,7 @@ theorem daCells_bytes (c : DaClaim) :
   rfl
 
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
-theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest}
+theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
     (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
     ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k 0)) := by
   have hL : L = L.take k ++ L[k] :: L.drop (k + 1) := by simp

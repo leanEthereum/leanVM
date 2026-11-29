@@ -287,7 +287,7 @@ theorem readState_price (hP : Includes P readStateC.costDeps) {i : ℕ} {x : Kec
   limbs3
   omega
 
-theorem readDigest_price (hP : Includes P readDigestC.costDeps) {i : ℕ} {x : Digest}
+theorem readDigest_price (hP : Includes P readDigestC.costDeps) {i : ℕ} {x : Digest256}
     (h : At A i (Machine.encode x)) (hA : A.size < 2 ^ 192) :
     machineCost P readDigestC.costIdx [encodeValue A, encodeValue i] ≤ 320 := by
   have hl : (x.toList.flatMap Machine.encode).length = 4 := by
@@ -303,14 +303,14 @@ theorem readDigest_price (hP : Includes P readDigestC.costDeps) {i : ℕ} {x : D
   omega
 
 theorem readDigests_price (hP : Includes P readDigestsC.costDeps) (hA : A.size < 2 ^ 192) :
-    ∀ (l : List Digest) i, At A i (l.flatMap Machine.encode) →
+    ∀ (l : List Digest256) i, At A i (l.flatMap Machine.encode) →
       machineCost P readDigestsC.costIdx [encodeValue A, encodeValue l.length, encodeValue i] ≤
         91 * (l.flatMap Machine.encode).length + 11 :=
   loop_price
     (fun n i ↦ machineCost P readDigestsC.costIdx [encodeValue A, encodeValue n, encodeValue i])
     91 11 (fun i ↦ by rw [readDigestsC.costEq_zero P hP]) fun x xs i h ↦ by
       have hs := at_le_size h
-      have hl := length_le_flatMap (fun x : Digest ↦ by simp) xs
+      have hl := length_le_flatMap (fun x : Digest256 ↦ by simp) xs
       rw [At.append, len_digest] at h
       simp only [List.length_append, len_digest] at hs
       rw [readDigestsC.costEq_succ P hP, readDigest_at h.1, len_digest]
@@ -646,7 +646,7 @@ theorem readOpening_price (hP : Includes P readOpeningC.costDeps) {i : ℕ} {o :
   obtain ⟨h0, ⟨h1, h2⟩, h3, h4⟩ := h
   simp only [List.length_cons] at h3 h4
   have hl := length_le_flatMap (fun x : K ↦ by simp) leaf
-  have hp := length_le_flatMap (fun x : Digest ↦ by simp) path
+  have hp := length_le_flatMap (fun x : Digest256 ↦ by simp) path
   have h2' : At A (i + 2) (leaf.flatMap Machine.encode) := by simpa [Nat.add_assoc] using h2
   have h3' : A[i + 2 + (leaf.flatMap Machine.encode).length]? = some path.length := by
     rw [show i + 2 + (leaf.flatMap Machine.encode).length =

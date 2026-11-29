@@ -39,7 +39,7 @@ open LeanVM.Guest.Hints (claimCells daPick)
 
 @[expose] public section
 
-variable (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-! ## Counts -/
 
@@ -100,7 +100,7 @@ def hCover : List E :=
 def daCells (c : DaClaim) : List E := digestCells c.daRoot ++ [c.membershipChallenge]
 
 /-- The own DA digest: the checked claim's, or zeros. -/
-def hOwnDa : Digest := match w.daMatrix with
+def hOwnDa : Digest256 := match w.daMatrix with
   | some p => daClaimDigest p.1
   | none => zeroDigest
 

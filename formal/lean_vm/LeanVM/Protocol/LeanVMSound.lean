@@ -23,7 +23,7 @@ public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 
 The verifier is leanVM's (`crates/verifier`), its Fiat-Shamir sponge a duplex sponge over
 Keccak-f[1600] and its Merkle hash Keccak-256, both modelled as independent random oracles
-(`HashSpec = (Bytes →ₒ Digest) + (KState →ₒ KState)`, `LeanVM/Protocol/Rom/Statement.lean`).
+(`HashSpec = (Bytes →ₒ Digest256) + (KState →ₒ KState)`, `LeanVM/Protocol/Rom/Statement.lean`).
 Here: the deployed verifier (`verify`), the experiment over the ordered log of fresh queries, the
 adversary's part first (`experiment_eq`, `expVerifier_eq`), and the bound on level 0's list
 (`candidates_ncard_le`). Knowledge soundness in this model, for the agreement-set extractor, is

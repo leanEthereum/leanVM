@@ -93,10 +93,10 @@ theorem bytesLanesC_cost (hP : Includes P Auto.LeanVM.Extraction.bytesLanes.c254
 
 /-- **A leaf** (`leafOfWith.c252`): at most `L + 453·w + 21`, `L` the lookup's price. -/
 theorem leafOfWithC_cost (hP : Includes P Auto.LeanVM.Extraction.Fast.leafOfWith.c252.costDeps)
-    (pre : LeanVM.Protocol.Digest → ℕ → Option (List UInt8)) (preVal : MachineValue)
+    (pre : LeanVM.Protocol.Digest256 → ℕ → Option (List UInt8)) (preVal : MachineValue)
     (hpre : ∀ d n, RunsApp P preVal [encodeValue d, encodeValue n] (encodeValue (pre d n))) (L : ℕ)
-    (hL : ∀ (d : LeanVM.Protocol.Digest) (n : ℕ), n < 2 ^ 64 → appCost P preVal [encodeValue d, encodeValue n] ≤ L)
-    (w : ℕ) (hw : w < 2 ^ 61) (d : LeanVM.Protocol.Digest) :
+    (hL : ∀ (d : LeanVM.Protocol.Digest256) (n : ℕ), n < 2 ^ 64 → appCost P preVal [encodeValue d, encodeValue n] ≤ L)
+    (w : ℕ) (hw : w < 2 ^ 61) (d : LeanVM.Protocol.Digest256) :
     machineCost P Auto.LeanVM.Extraction.Fast.leafOfWith.c252.costIdx [preVal, encodeValue w, encodeValue d] ≤
       L + 453 * w + 21 := by
   rw [Auto.LeanVM.Extraction.Fast.leafOfWith.c252.costEq P hP pre preVal hpre,
@@ -145,11 +145,11 @@ theorem bytesDigestC_cost (hP : Includes P Auto.LeanVM.Extraction.bytesDigest.c2
 leaf), `L` the lookup's price. -/
 theorem subtreeLeavesWithC_cost
     (hP : Includes P Auto.LeanVM.Extraction.Fast.subtreeLeavesWith.c251.costDeps)
-    (pre : LeanVM.Protocol.Digest → ℕ → Option (List UInt8)) (preVal : MachineValue)
+    (pre : LeanVM.Protocol.Digest256 → ℕ → Option (List UInt8)) (preVal : MachineValue)
     (hpre : ∀ d n, RunsApp P preVal [encodeValue d, encodeValue n] (encodeValue (pre d n))) (L : ℕ)
-    (hL : ∀ (d : LeanVM.Protocol.Digest) (n : ℕ), n < 2 ^ 64 → appCost P preVal [encodeValue d, encodeValue n] ≤ L)
+    (hL : ∀ (d : LeanVM.Protocol.Digest256) (n : ℕ), n < 2 ^ 64 → appCost P preVal [encodeValue d, encodeValue n] ≤ L)
     (w : ℕ) (hw : w < 2 ^ 61) :
-    ∀ (h : ℕ) (d : LeanVM.Protocol.Digest),
+    ∀ (h : ℕ) (d : LeanVM.Protocol.Digest256),
       machineCost P Auto.LeanVM.Extraction.Fast.subtreeLeavesWith.c251.costIdx
           [preVal, encodeValue w, encodeValue h, encodeValue d] + (L + 15 * w + 30725) ≤
         2 ^ h * ((L + 15 * w + 30725) + (L + 453 * w + 35) + 5 * h) := by
@@ -157,7 +157,7 @@ theorem subtreeLeavesWithC_cost
   have hrep := replicate_cost P (by includes) (0 : K) w (by omega)
   have hdig := fun (b : List UInt8) ↦ bytesDigestC_cost P (by includes) b
   have hd32 := fun (b : List UInt8) ↦ drop_cost P (by includes) 32 b (by norm_num)
-  apply le_of_doubling (fun (h : ℕ) (d : LeanVM.Protocol.Digest) ↦
+  apply le_of_doubling (fun (h : ℕ) (d : LeanVM.Protocol.Digest256) ↦
     machineCost P Auto.LeanVM.Extraction.Fast.subtreeLeavesWith.c251.costIdx
       [preVal, encodeValue w, encodeValue h, encodeValue d])
   · intro d
@@ -194,7 +194,7 @@ theorem subtreeLeavesWithC_cost
 theorem transcriptIndex_keys (T : List (Common.PermutationQuery KeccakState × KeccakState)) (L : ℕ)
     (hL : L < 2 ^ 64) : KeysIn PreKey (transcriptIndex T L).levels := by
   rw [transcriptIndex, preimageIndex]
-  have hgen : ∀ (l : List (List UInt8 × LeanVM.Protocol.Digest))
+  have hgen : ∀ (l : List (List UInt8 × LeanVM.Protocol.Digest256))
       (m : SortedMap (List UInt64 × ℕ) Hits), KeysIn PreKey m.levels →
       (∀ p ∈ l, p.1.length < 2 ^ 64) →
       KeysIn PreKey (l.foldl (fun m p ↦
@@ -218,7 +218,7 @@ binary search per level, at most `D·(20 + (162 + 9·W)·(D + 2)) + 42`. -/
 theorem preimageLookup_cost (hP : Includes P leavesInC.lam0.costDeps)
     (qs : List (Common.PermutationQuery KeccakState × KeccakState)) (L D W : ℕ) (hL : L < 2 ^ 64)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : qs.length + 2 ≤ 2 ^ D)
-    (d : LeanVM.Protocol.Digest) (len : ℕ) (hlen : len < 2 ^ 64) :
+    (d : LeanVM.Protocol.Digest256) (len : ℕ) (hlen : len < 2 ^ 64) :
     appCost P (.closure leavesInC.lam0.costIdx [encodeValue (transcriptIndex qs L)]) [encodeValue d, encodeValue len] ≤
       D * (20 + (162 + 9 * W) * (D + 2)) + 42 := by
   simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]

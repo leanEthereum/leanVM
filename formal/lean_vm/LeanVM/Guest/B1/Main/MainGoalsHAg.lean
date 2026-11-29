@@ -29,10 +29,10 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (fp : ℕ) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable (fs : FnId → ℕ) (fp : ℕ) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- The children's claims as `aggregate_claims` batches them. -/
-abbrev hKids (seed : Digest) (w : NodeWitness) : List ChildClaims :=
+abbrev hKids (seed : Digest256) (w : NodeWitness) : List ChildClaims :=
   w.children.map fun c ↦ ⟨statementDigest seed c.statement, c.freshClaim, c.statement.deferredClaim⟩
 
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/

@@ -183,7 +183,7 @@ theorem retOK_busTable (ev : List K → List E → E → VerifierProgram Unit) (
     (retOK_tablePhase layout bus).mono fun _ h ↦ by omega
 
 /-- The public-input phase returns two claims. -/
-theorem retOK_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem retOK_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     RetOK (fun claims : List ColumnClaim ↦ claims.length ≤ 2)
       (publicInputPhase layout publicInput) := by
   rw [publicInputPhase_eq]

@@ -34,14 +34,14 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest` must never be unfolded by unification. -/
+/- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 /-! ## The extracted history of an accepted run -/
 
 section XRun
 
-variable (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
 /-- **The extracted history of a compiled run is a run of the program**: it extends the
 starting history by a history along which the program returns the run's value, and every

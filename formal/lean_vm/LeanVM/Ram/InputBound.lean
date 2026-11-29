@@ -35,10 +35,10 @@ open LeanVM.Machine (Encode encode)
 /-! ## The run consumes a bounded proof -/
 
 /-- The shapes (height, width) of the roots read so far. -/
-def rootShapes (roots : List (Digest × ℕ × ℕ)) : List (ℕ × ℕ) :=
+def rootShapes (roots : List (Digest256 × ℕ × ℕ)) : List (ℕ × ℕ) :=
   roots.map fun r ↦ (r.2.1, r.2.2)
 
-theorem rootShapes_append (roots : List (Digest × ℕ × ℕ)) (r : Digest × ℕ × ℕ) :
+theorem rootShapes_append (roots : List (Digest256 × ℕ × ℕ)) (r : Digest256 × ℕ × ℕ) :
     rootShapes (roots ++ [r]) = rootShapes roots ++ [(r.2.1, r.2.2)] := by
   simp [rootShapes]
 
@@ -52,7 +52,7 @@ section Run
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-theorem openPhase_shape {root : Digest} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem openPhase_shape {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)} (h : some rows ∈ support (openPhase π root height width ps phase)) :
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
       phase.map Opening.leafIndex = ps := by

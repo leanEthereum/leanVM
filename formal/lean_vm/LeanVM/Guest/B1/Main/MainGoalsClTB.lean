@@ -32,7 +32,7 @@ open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **The leanXMSS list's digest**, within `clB` of its declared length. -/

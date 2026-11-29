@@ -23,7 +23,7 @@ open LeanVM.Guest.B1 (CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteAtD Retu
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
 variable {seed s w}
 
 /-- **`main`'s honest `aggregate_claims` call within `aggB`, by a tree of honest shape popping the batching's

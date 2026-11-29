@@ -128,7 +128,7 @@ structure ReplayFast where
 
 /-- **The Keccak-256 evaluations of at most `L` bytes a transcript holds**, indexed. -/
 @[expose] def keccakEvaluationsFast (T : List (PermutationQuery KeccakState × KeccakState))
-    (L : ℕ) : List (Bytes × Digest) :=
+    (L : ℕ) : List (Bytes × Digest256) :=
   (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init).paths.filterMap fun p ↦
     p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
       if m.length ≤ L then some (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]]) else none

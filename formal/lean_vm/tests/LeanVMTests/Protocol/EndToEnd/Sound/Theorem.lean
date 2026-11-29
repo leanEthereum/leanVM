@@ -27,11 +27,11 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## Statement locks -/
 
-example (bytecode : List K) (publicInput : Digest) {h : List Ev}
+example (bytecode : List K) (publicInput : Digest256) {h : List Ev}
     (hh : (leanVmVerifierProgram bytecode publicInput).Reachable h) : grindBits h ≤ 64 :=
   grindBits_le_of_reachable bytecode publicInput hh
 
-example (bytecode : List K) (publicInput : Digest) :
+example (bytecode : List K) (publicInput : Digest256) :
     GrindThenSample (leanVmVerifierProgram bytecode publicInput) :=
   grindThenSample_leanVmProgram bytecode publicInput
 
@@ -117,7 +117,7 @@ example (layout : LeanVM.Protocol.Verifier.Layout) :
         (LeanVM.Protocol.Verifier.tablePhaseClaims layout)) :=
   retOK_busTable _ layout
 
-example (layout : LeanVM.Protocol.Verifier.Layout) (publicInput : Digest) :
+example (layout : LeanVM.Protocol.Verifier.Layout) (publicInput : Digest256) :
     RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 2)
       (LeanVM.Protocol.Verifier.publicInputPhase layout publicInput) :=
   retOK_publicInputPhase layout publicInput

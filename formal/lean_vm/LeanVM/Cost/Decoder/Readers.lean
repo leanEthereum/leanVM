@@ -170,7 +170,7 @@ theorem sphincsRun_range (rd : Reader) (p : E) (n : ℕ) :
   rwa [Nat.mul_zero, pow_zero, mul_one, ← List.range_eq_range'] at this
 
 /-- The DA digest of slot `k` of the digests at `p` (`daDigestAt`, `p = da_digests`). -/
-noncomputable def daDigestAtP (rd : Reader) (p : E) (k : ℕ) : Digest :=
+noncomputable def daDigestAtP (rd : Reader) (p : E) (k : ℕ) : Digest256 :=
   Main.digestOfCells (cellAt rd p (2 * k)) (cellAt rd p (2 * k + 1))
 
 cost_compile mulKC := mulK

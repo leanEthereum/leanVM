@@ -103,7 +103,7 @@ theorem traceBound_ok : ∀ m < 15, ∀ r < 4,
 /-- **The words' price**, at most six roots of at most `64` words and height `H ≤ 28`: a constant
 per root and its leaves' lookups in the roots' index. -/
 theorem wordsPrice_le (D Wl μ R H : ℕ) (hμ : μ ≤ 30) (hR : R ≤ 4) (hH : H ≤ 28) :
-    ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) (a : ℕ), a + roots.length ≤ 6 →
+    ∀ (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)) (a : ℕ), a + roots.length ≤ 6 →
       (∀ x ∈ roots, x.2.2 ≤ 64 ∧ x.2.1 ≤ H) →
       wordsPrice D Wl μ R a roots ≤ 3 + roots.length * (wordConst +
         2 ^ H * (2 * (D * (20 + (162 + 9 * Wl) * (D + 2)))))

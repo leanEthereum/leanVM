@@ -31,7 +31,7 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 /-- **Keccak-256 in the model**: the sponge over `π` (`keccak256With`), one call of `π` per block
 of the padded message (`⌊n / 136⌋ + 1` for `n` bytes), its digest's 32 bytes. -/
 def keccak256OverPermutation (m : List UInt8) : OracleComp RandomPermutationOracles DigestBytes :=
-  Digest.toBytes <$> keccak256With queryPermutation m
+  Digest256.toBytes <$> keccak256With queryPermutation m
 
 namespace SufCma
 

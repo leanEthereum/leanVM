@@ -672,7 +672,7 @@ of `w` words. -/
 theorem leavesInC_cost (hP : Includes P Extractor.leavesInC.costDeps)
     (qs : List (Common.PermutationQuery Semantics.KeccakState × Semantics.KeccakState)) (L D Wl : ℕ)
     (hL : L < 2 ^ 64) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ Wl) (hN : qs.length + 2 ≤ 2 ^ D)
-    (w h : ℕ) (hw : w < 2 ^ 57) (root : LeanVM.Protocol.Digest) :
+    (w h : ℕ) (hw : w < 2 ^ 57) (root : LeanVM.Protocol.Digest256) :
     machineCost P Extractor.leavesInC.costIdx [encodeValue (Extraction.Fast.transcriptIndex qs L),
       encodeValue w, encodeValue h, encodeValue root] ≤ leavesPrice D Wl w h := by
   rw [Extractor.leavesInC.costEq P hP]
@@ -693,7 +693,7 @@ theorem leavesInC_cost (hP : Includes P Extractor.leavesInC.costDeps)
 theorem leavesAt_cost (hP : Includes P leavesAtC.costDeps)
     (qs : List (Common.PermutationQuery Semantics.KeccakState × Semantics.KeccakState)) (L D Wl : ℕ)
     (hL : L < 2 ^ 64) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ Wl) (hN : qs.length + 2 ≤ 2 ^ D)
-    (x : LeanVM.Protocol.Digest × ℕ × ℕ) (hw : x.2.2 < 2 ^ 57) :
+    (x : LeanVM.Protocol.Digest256 × ℕ × ℕ) (hw : x.2.2 < 2 ^ 57) :
     machineCost P leavesAtC.costIdx [encodeValue (Extraction.Fast.transcriptIndex qs L), encodeValue x] ≤
       leavesPrice D Wl x.2.2 x.2.1 + 10 := by
   rw [leavesAtC.costEq P hP]
@@ -838,14 +838,14 @@ theorem lvC_cost (hP : Includes P Auto.LeanVM.Protocol.Whir.Sound.lvC.c339.costD
 /-! ## The roots' words -/
 
 /-- The price bound of root `i`'s word. -/
-@[expose] def wordPrice (D Wl μ R i : ℕ) (x : LeanVM.Protocol.Digest × ℕ × ℕ) : ℕ :=
+@[expose] def wordPrice (D Wl μ R i : ℕ) (x : LeanVM.Protocol.Digest256 × ℕ × ℕ) : ℕ :=
   2 * (15 * (μ + R + i) + 20000) + leavesPrice D Wl x.2.2 x.2.1 +
     (45 * x.2.2 + 68) * 2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1) + 60
 
 /-- **Root `i`'s word** (`wordArrOfC`): its level's shape, its leaves, its columns' lanes. -/
 theorem wordArrOf_cost (hP : Includes P wordArrOfC.costDeps) (μ R : ℕ)
     (qs : List (Common.PermutationQuery Semantics.KeccakState × Semantics.KeccakState)) (L : ℕ) (i : ℕ)
-    (x : LeanVM.Protocol.Digest × ℕ × ℕ) (D Wl : ℕ) (hL : L < 2 ^ 64)
+    (x : LeanVM.Protocol.Digest256 × ℕ × ℕ) (D Wl : ℕ) (hL : L < 2 ^ 64)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ Wl)
     (hN : qs.length + 2 ≤ 2 ^ D) (hw : x.2.2 < 2 ^ 57) (hh : x.2.1 < 64)
     (hμ : μ < 2 ^ 60) (hR : R < 2 ^ 60) (hi : i < 2 ^ 60) :
@@ -868,7 +868,7 @@ theorem wordArrOf_cost (hP : Includes P wordArrOfC.costDeps) (μ R : ℕ)
   omega
 
 /-- The price bound of the roots' words from root `i` on. -/
-@[expose] def wordsPrice (D Wl μ R : ℕ) : ℕ → List (LeanVM.Protocol.Digest × ℕ × ℕ) → ℕ
+@[expose] def wordsPrice (D Wl μ R : ℕ) : ℕ → List (LeanVM.Protocol.Digest256 × ℕ × ℕ) → ℕ
   | _, [] => 3
   | i, x :: xs => wordPrice D Wl μ R i x + 21 + wordsPrice D Wl μ R (i + 1) xs
 
@@ -878,7 +878,7 @@ theorem wordsGoWorker_cost (hP : Includes P Auto.LeanVM.Extraction.AS.wordsGo.c5
     (qs : List (Common.PermutationQuery Semantics.KeccakState × Semantics.KeccakState)) (L D Wl : ℕ)
     (hL : L < 2 ^ 64) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ Wl) (hN : qs.length + 2 ≤ 2 ^ D)
     (hμ : μ < 2 ^ 60) (hR : R < 2 ^ 60) :
-    ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) (a : ℕ),
+    ∀ (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)) (a : ℕ),
       (∀ x ∈ roots, x.2.2 < 2 ^ 57 ∧ x.2.1 < 64) → a + roots.length < 2 ^ 60 →
       machineCost P Auto.LeanVM.Extraction.AS.wordsGo.c504.costIdx [encodeValue μ, encodeValue R,
         encodeValue (Extraction.Fast.transcriptIndex qs L), encodeValue a, encodeValue roots] ≤

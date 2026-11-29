@@ -13,7 +13,7 @@ public import Statement.Verifier.Lib
 /-!
 # The verifier with a hash of its own
 
-Each definition here is the statement's with a hash `H : Bytes → m Digest` beside the permutation
+Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
 `F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
 `runProofWithHash`, `verifyWithHash`, `verifyDeferredWithHash`) and its seed (`seedWithHash`).
 -/
@@ -26,11 +26,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 section Run
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child (`MerklePath::root`, `crates/verifier/src/merkle.rs`). -/
-def climbWithHash : Digest → ℕ → List Digest → m Digest
+def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
     let parent ← if q % 2 = 0 then H (digestBytes node ++ digestBytes s)
@@ -39,7 +39,7 @@ def climbWithHash : Digest → ℕ → List Digest → m Digest
 
 /-- Check one opening against a root of the given shape at position `q`
 (`crates/verifier/src/transcript.rs`). -/
-def openOneWithHash (root : Digest) (height width q : ℕ) (o : Opening) : m Bool :=
+def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m Bool :=
   if o.leaf.length = width ∧ o.path.length = height then do
     let leafDigest ← H (o.leaf.flatMap K.toBytes)
     let top ← climbWithHash H leafDigest q o.path
@@ -48,7 +48,7 @@ def openOneWithHash (root : Digest) (height width q : ℕ) (o : Opening) : m Boo
 
 /-- Open every position in order, consuming one opening each; the leaves, and the openings
 left. -/
-def openAllWithHash (root : Digest) (height width : ℕ) :
+def openAllWithHash (root : Digest256) (height width : ℕ) :
     List ℕ → List Opening → m (Option (List (List K) × List Opening))
   | [], os => pure (some ([], os))
   | _ :: _, [] => pure none
@@ -62,7 +62,7 @@ def openAllWithHash (root : Digest) (height width : ℕ) :
 `crates/verifier/src/transcript.rs`): reject unless every leaf is `width` words and every
 path `height` siblings, then unless the phase's positions are `positions`, in order, then unless
 each path climbs to `root`, in order. The leaves. -/
-def openPhaseWithHash (root : Digest) (height width : ℕ) (positions : List ℕ)
+def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
@@ -119,7 +119,7 @@ end Run
 
 section RunId
 
-variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
 
 /-- A sequence's run is the first part's, then the continuation's. -/
 theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β)
@@ -198,29 +198,29 @@ open LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 section Hash
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- The IV with the hash `H`: the hash of the tag, then the bytecode as its little-endian words
 (`Bytecode::new`, `crates/verifier/src/bytecode.rs`). -/
-def fiatShamirIvWithHash (bytecode : List K) : m Digest :=
+def fiatShamirIvWithHash (bytecode : List K) : m Digest256 :=
   H (versionTag ++ bytecode.flatMap K.toBytes)
 
 /-- The sponge's initial state with the hash `H` and the permutation `F`: `F` of the IV's and the
 public input's words, the other lanes zero (`Sponge::new`, `transcript.rs`). -/
-def seedWithHash (bytecode : List K) (publicInput : Digest) : m KeccakState := do
+def seedWithHash (bytecode : List K) (publicInput : Digest256) : m KeccakState := do
   let fiatShamirIv ← fiatShamirIvWithHash H bytecode
   F (seedInput fiatShamirIv publicInput)
 
 /-- The compiled verifier with the hash `H` and the permutation `F`: the program run on the proof
 from the seed. -/
-def verifyWithHash (bytecode : List K) (publicInput : Digest) (π : Proof) : m Bool := do
+def verifyWithHash (bytecode : List K) (publicInput : Digest256) (π : Proof) : m Bool := do
   let seed ← seedWithHash H F bytecode publicInput
   runProofWithHash H F (leanVmVerifierProgram bytecode publicInput) seed π
 
 /-- **The deferring verifier** with the hash `H` and the permutation `F`, as an aggregate runs it
 on a child's proof (`verify_sub`): the IV is given rather than hashed from the bytecode, and the
 fixed polynomial's point and value are held to `c`. Only the bytecode's length is read. -/
-def verifyDeferredWithHash (bytecode : List K) (iv publicInput : Digest) (c : BytecodeClaim)
+def verifyDeferredWithHash (bytecode : List K) (iv publicInput : Digest256) (c : BytecodeClaim)
     (π : Proof) : m Bool := do
   let seed ← F (seedInput iv publicInput)
   runProofWithHash H F (deferringVerifierProgram c bytecode publicInput) seed π

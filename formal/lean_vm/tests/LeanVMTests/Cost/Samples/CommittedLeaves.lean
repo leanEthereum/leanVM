@@ -41,7 +41,7 @@ cost_compile searchInKeys measure fun _ _ lo hi ↦ hi - lo :=
   @searchIn (List UInt64 × ℕ) Hits lexOrd
 
 /-- The committed leaves under `root`, read through the preimage index `idx`. -/
-def committedLeavesFast (idx : SortedMap (List UInt64 × ℕ) Hits) (w h : ℕ) (root : LeanVM.Protocol.Digest) :
+def committedLeavesFast (idx : SortedMap (List UInt64 × ℕ) Hits) (w h : ℕ) (root : LeanVM.Protocol.Digest256) :
     Array (List K) :=
   subtreeLeavesWith (preimageIn idx) w h root
 

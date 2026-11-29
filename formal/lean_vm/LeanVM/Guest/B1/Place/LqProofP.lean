@@ -42,7 +42,7 @@ def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : Fn
     (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd mu nhs hbits fin
   ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest)
+    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
     (capW flW : List E) (r0 r1 : E),
     rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs q →

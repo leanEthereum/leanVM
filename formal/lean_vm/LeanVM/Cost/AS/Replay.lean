@@ -41,7 +41,7 @@ cost_compile fwdIndexC := fwdIndex
 cost_compile fwdFC := fwdF
 
 /-- Keccak-256 through the index. -/
-def hashM (M : SortedMap (List UInt64) KeccakState) (m : Bytes) : Option Digest :=
+def hashM (M : SortedMap (List UInt64) KeccakState) (m : Bytes) : Option Digest256 :=
   KeccakHash.keccak256With (fwdF M) m
 
 cost_compile hashMC := hashM

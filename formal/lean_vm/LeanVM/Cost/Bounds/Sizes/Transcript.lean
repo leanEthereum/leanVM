@@ -230,7 +230,7 @@ theorem keccakEvaluationsFast_length_le (T : List (PermutationQuery KeccakState 
 
 /-- **Each evaluation has at most `L` bytes.** -/
 theorem keccakEvaluationsFast_mem_length_le {T : List (PermutationQuery KeccakState × KeccakState)}
-    {L : ℕ} {e : Bytes × Digest} (he : e ∈ keccakEvaluationsFast T L) : e.1.length ≤ L := by
+    {L : ℕ} {e : Bytes × Digest256} (he : e ∈ keccakEvaluationsFast T L) : e.1.length ≤ L := by
   rw [keccakEvaluationsFast, List.mem_filterMap] at he
   obtain ⟨p, -, hp⟩ := he
   rw [Option.bind_eq_some_iff] at hp
@@ -246,7 +246,7 @@ theorem keccakEvaluationsFast_mem_length_le {T : List (PermutationQuery KeccakSt
 theorem transcriptIndex_bounds (T : List (PermutationQuery KeccakState × KeccakState)) (L : ℕ) :
     smGood (transcriptIndex T L) ∧ smWeightSum (transcriptIndex T L) ≤ T.length + 1 := by
   rw [transcriptIndex, preimageIndex]
-  have hgen : ∀ (l : List (Bytes × Digest)) (m : SortedMap (List UInt64 × ℕ) Hits), smGood m →
+  have hgen : ∀ (l : List (Bytes × Digest256)) (m : SortedMap (List UInt64 × ℕ) Hits), smGood m →
       smGood (l.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m) ∧
       smWeightSum (l.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m)
         = smWeightSum m + l.length := by
@@ -273,7 +273,7 @@ theorem bytesLanes_length : ∀ (w : ℕ) (b : Bytes), (bytesLanes w b).length =
   | 0, _ => rfl
   | w + 1, b => by rw [bytesLanes, List.length_cons, bytesLanes_length w]
 
-theorem leafOfWith_length (pre : Digest → ℕ → Option Bytes) (w : ℕ) (d : Digest) :
+theorem leafOfWith_length (pre : Digest256 → ℕ → Option Bytes) (w : ℕ) (d : Digest256) :
     (leafOfWith pre w d).length = w := by
   rw [leafOfWith]
   split
@@ -281,8 +281,8 @@ theorem leafOfWith_length (pre : Digest → ℕ → Option Bytes) (w : ℕ) (d :
   · rw [List.length_replicate]
 
 /-- **A subtree of height `h` has `2^h` leaves.** -/
-theorem subtreeLeavesWith_size (pre : Digest → ℕ → Option Bytes) (w : ℕ) :
-    ∀ (h : ℕ) (d : Digest), (subtreeLeavesWith pre w h d).size = 2 ^ h := by
+theorem subtreeLeavesWith_size (pre : Digest256 → ℕ → Option Bytes) (w : ℕ) :
+    ∀ (h : ℕ) (d : Digest256), (subtreeLeavesWith pre w h d).size = 2 ^ h := by
   intro h
   induction h with
   | zero => intro d; rfl
@@ -294,8 +294,8 @@ theorem subtreeLeavesWith_size (pre : Digest → ℕ → Option Bytes) (w : ℕ)
     · rw [Array.size_replicate]
 
 /-- **Every leaf has `w` words.** -/
-theorem subtreeLeavesWith_mem_length (pre : Digest → ℕ → Option Bytes) (w : ℕ) :
-    ∀ (h : ℕ) (d : Digest) (x : List K), x ∈ subtreeLeavesWith pre w h d → x.length = w := by
+theorem subtreeLeavesWith_mem_length (pre : Digest256 → ℕ → Option Bytes) (w : ℕ) :
+    ∀ (h : ℕ) (d : Digest256) (x : List K), x ∈ subtreeLeavesWith pre w h d → x.length = w := by
   intro h
   induction h with
   | zero =>

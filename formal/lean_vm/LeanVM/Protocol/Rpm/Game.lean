@@ -334,7 +334,7 @@ def advR (A : DetAdversary) : OracleComp RSpec ((ProgramAndInput × Proof) × Pe
 
 /-- The two oracles of `Statement.lean`, read on bytes. -/
 def toRHF : QueryImpl KeccakCalls (OracleComp HFSpec)
-  | .inl m => Digest.ofRpm <$> Common.hQuery (E := Common.KRest) (C := Common.KCap) m
+  | .inl m => Digest256.ofRpm <$> Common.hQuery (E := Common.KRest) (C := Common.KCap) m
   | .inr s => KState.ofRpm <$> Common.fQuery (Msg := Bytes) (KState.toRpm s)
 
 /-- The verifier on the adversary's statement and proof, its queries read on bytes, with the
@@ -349,7 +349,7 @@ def game (A : DetAdversary) : OracleComp D2Spec ExperimentOutcomeWithHash :=
 /-- The transfer's oracles read on lanes: coins, the hash (its 32 bytes), the permutation. -/
 def ofRHF : QueryImpl HFSpec (OracleComp CSpec)
   | .inl n => liftM (CSpec.query (.inl n))
-  | .inr (.inl m) => Digest.toRpm <$> (liftM (CSpec.query (.inr (.inl m))) : OracleComp CSpec Digest)
+  | .inr (.inl m) => Digest256.toRpm <$> (liftM (CSpec.query (.inr (.inl m))) : OracleComp CSpec Digest256)
   | .inr (.inr x) =>
     KState.toRpm <$> (liftM (CSpec.query (.inr (.inr (KState.ofRpm x)))) : OracleComp CSpec KeccakState)
 
@@ -363,7 +363,7 @@ noncomputable def romAdv (A : DetAdversary) : OracleComp CSpec (ProgramAndInput 
 def cmap (c : HFS.QueryCache) :
     KeccakCalls.QueryCache :=
   QueryCache.ofFn fun
-    | .inl m => (c (.inl m)).map Digest.ofRpm
+    | .inl m => (c (.inl m)).map Digest256.ofRpm
     | .inr s => (c (.inr (KState.toRpm s))).map KState.ofRpm
 
 end LeanVM.Rpm

@@ -58,19 +58,19 @@ cost_compile hitsMergeC := Hits.merge
 
 /-! ### The first answers' map: byte-string keys -/
 
-cost_compile searchBytesC := @searchIn Bytes Digest _
+cost_compile searchBytesC := @searchIn Bytes Digest256 _
 
-cost_compile mergeNewerBytesC := @mergeNewer Bytes Digest _
+cost_compile mergeNewerBytesC := @mergeNewer Bytes Digest256 _
 
-cost_compile levelMergeBytesC := @Level.merge Bytes Digest _ _ _
+cost_compile levelMergeBytesC := @Level.merge Bytes Digest256 _ _ _
 
-cost_compile carryBytesC := @carry Bytes Digest _ _ _
+cost_compile carryBytesC := @carry Bytes Digest256 _ _ _
 
-cost_compile insertBytesC := @SortedMap.insert Bytes Digest _ _ _
+cost_compile insertBytesC := @SortedMap.insert Bytes Digest256 _ _ _
 
-cost_compile getBytesC := @SortedMap.get? Bytes Digest _
+cost_compile getBytesC := @SortedMap.get? Bytes Digest256 _
 
-cost_compile insertIfNewC := @insertIfNew Bytes Digest _ _ _
+cost_compile insertIfNewC := @insertIfNew Bytes Digest256 _ _ _
 
 /-! ### The transcript -/
 

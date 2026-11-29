@@ -350,7 +350,7 @@ theorem extractSeed_cost (hP : Includes P extractLC.costDeps) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (qs : List (Common.PermutationQuery LeanVM.Semantics.KeccakState × LeanVM.Semantics.KeccakState))
     (hq : qs.length < 2 ^ D) (bytecode : List K) (hb : bytecode.length ≤ 2 ^ 34)
-    (pd : LeanVM.Protocol.Digest) :
+    (pd : LeanVM.Protocol.Digest256) :
     machineCost P Auto.LeanVM.Protocol.Verifier.seedWithHash.c535.costIdx
       [.closure extractLC.lam1.costIdx [encodeValue (fwdIndex qs)],
         .closure hashMC.lam0.costIdx [encodeValue (fwdIndex qs)], encodeValue bytecode,

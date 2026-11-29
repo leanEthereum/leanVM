@@ -66,7 +66,7 @@ theorem cl_pops_honest {α : Type} {f : α → List E} {L : List α} (hf : ∀ a
       show Hints.claimBig = 136 from rfl, show Hints.claimGroup = 17 from rfl, Nat.mod_mod_of_dvd _ (by norm_num : 17 ∣ 136), gen_pow_count (by omega), gen_pow_count (by omega),
       gen_pow_count (by omega)]
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness}
 
 /-- **`MainGoalsRR.clx`**: `claim_list_digest` on the leanXMSS list within its bound, by a tree of honest shape popping

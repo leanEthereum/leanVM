@@ -70,7 +70,7 @@ def challengeOf (state : KeccakState) : E :=
 
 /-- The initial state's input: the IV's four words, the public input's four words, then
 zeros. -/
-def seedInput (iv publicInput : Digest) : KeccakState :=
+def seedInput (iv publicInput : Digest256) : KeccakState :=
   Vector.ofFn fun i ↦
     if h : i.val < 4 then iv[i.val] else if h' : i.val < 8 then publicInput[i.val - 4] else 0
 
@@ -209,7 +209,7 @@ structure Opening where
   /-- The leaf's words. -/
   leaf : List K
   /-- The siblings from the leaf up. -/
-  path : List Digest
+  path : List Digest256
 
 /-- A proof: the scalar stream, and the Merkle openings, one phase per commitment opened, each
 query's opening in the order the verifier samples the queries. -/
@@ -229,7 +229,7 @@ structure VerifierProgramState where
   /-- The phases of openings not yet read. -/
   openings : List (List Opening)
   /-- The roots read so far, each with its tree's height and width. -/
-  roots : List (Digest × ℕ × ℕ)
+  roots : List (Digest256 × ℕ × ℕ)
 
 section Run
 
@@ -237,7 +237,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child. -/
-def climb : Digest → ℕ → List Digest → m Digest
+def climb : Digest256 → ℕ → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
     let parent ← if q % 2 = 0 then keccak256With π (digestBytes node ++ digestBytes s)
@@ -245,11 +245,11 @@ def climb : Digest → ℕ → List Digest → m Digest
     climb parent (q / 2) ss
 
 /-- The digest of a Merkle leaf: Keccak-256 of its words as bytes. -/
-abbrev merkleLeafDigestWith (leaf : List K) : m Digest := keccak256With π (leaf.flatMap K.toBytes)
+abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
 
 /-- Check one opening against a root of the given shape at position `position`: its shape,
 then its leaf hashed (`merkleLeafDigestWith`) and climbed to the root (`climb`). -/
-def openOne (root : Digest) (height width position : ℕ) (opening : Opening) : m Bool :=
+def openOne (root : Digest256) (height width position : ℕ) (opening : Opening) : m Bool :=
   if opening.leaf.length = width ∧ opening.path.length = height then do
     let top ← climb π (← merkleLeafDigestWith π opening.leaf) position opening.path
     pure (decide (top.toList = root.toList))
@@ -257,7 +257,7 @@ def openOne (root : Digest) (height width position : ℕ) (opening : Opening) : 
 
 /-- Open every position in order, consuming one opening each; the leaves, and the openings
 left. -/
-def openAll (root : Digest) (height width : ℕ) :
+def openAll (root : Digest256) (height width : ℕ) :
     List ℕ → List Opening → m (Option (List (List K) × List Opening))
   | [], os => pure (some ([], os))
   | _ :: _, [] => pure none
@@ -271,7 +271,7 @@ def openAll (root : Digest) (height width : ℕ) :
 `width` words and every path `height` siblings, then unless the phase's positions are `positions`,
 in order, then unless each path climbs to `root`, in order (at its position, which is the
 query's). The leaves. -/
-def openPhase (root : Digest) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
+def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
     m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do

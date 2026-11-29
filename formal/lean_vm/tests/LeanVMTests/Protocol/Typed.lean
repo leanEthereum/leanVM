@@ -277,7 +277,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 def ramp (n : ℕ) : List UInt8 := (List.range n).map Nat.toUInt8
 
 /-- Keccak-256 of `"abc"`. -/
-def abcDigest : Digest :=
+def abcDigest : Digest256 :=
   #v[0x4fa945ea7a65034e, 0x67d6c826a87bd4c7, 0x36a0643ae3e6d1c0, 0x456c2da18ff544ec]
 
 /-! ## Keccak-256 -/

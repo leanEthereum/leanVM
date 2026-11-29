@@ -48,7 +48,7 @@ theorem expTableWords_rank : (expTabAllWords.drop 178).take 34 = Tables.rankKeys
 
 /-- **The callees but `verify_tables`, `verify_keccak` and the terminal read the caller's words
 and the own buffers.** -/
-theorem kid_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem kid_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) {j : ℕ} (hj : j < 14) (h10 : j ≠ 9) (h11 : j ≠ 10)
     (h15 : j ≠ 13) (pv : List (List E × Main.Layout)) :

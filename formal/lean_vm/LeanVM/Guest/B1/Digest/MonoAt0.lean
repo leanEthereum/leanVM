@@ -114,16 +114,16 @@ noncomputable def monoCOk : Bool :=
 theorem monoc_ok : monoCOk = true := by decide +kernel
 
 /-- The oracle of `child_claim_list_mono`'s valuation: the chain buffer, the digest. -/
-noncomputable def monow (chain : E) (D : Digest) (i : ℕ) : E :=
+noncomputable def monow (chain : E) (D : Digest256) (i : ℕ) : E :=
   if i = 16 then chain else if i = 50 then (digestHalves D).1 else if i = 51 then (digestHalves D).2
   else 0
 
 /-- `child_claim_list_mono`'s valuation. -/
-noncomputable def monoσ (rd : Reader) (args : List E) (chain : E) (D : Digest) : Val :=
+noncomputable def monoσ (rd : Reader) (args : List E) (chain : E) (D : Digest256) : Val :=
   B1.Val.ofArgs (ev rd (monow chain D) args monoFlat)
 
 /-- **What `child_claim_list_mono`'s valuation is** (`n = 136a + 17b + c`). -/
-structure MonoVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest) :
+structure MonoVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest256) :
     Prop where
   atoms : ∀ x ∈ atomsIn monoFlat, x.Holds rd σ
   par : [σ (.n (val% «child_claim_list_mono» "entries_ptr")), σ (.n (val% «child_claim_list_mono» "region")), σ (.n (val% «child_claim_list_mono» "base")), σ (.n (val% «child_claim_list_mono» "limit_g")), σ (.n (val% «child_claim_list_mono» "bigs")), σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "rest"))] = args
@@ -144,7 +144,7 @@ variable {rd : Reader}
 
 /-- **`child_claim_list_mono`'s valuation**: on a memory holding the first record at the chain
 buffer and defined below `2^20`, where its checks of `g^a` and `g^b` read. -/
-theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest)
+theorem monoBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest256)
     (hR : MonoRecAt rd chain 0 [] region entries 0) (hlow : LowDef 20 rd) (ha : a < 2 ^ 20)
     (hb20 : b < 2 ^ 20) :
     MonoVals rd (monoσ rd [entries, region, base, limit, gen ^ a, gen ^ b, gen ^ c] chain D)

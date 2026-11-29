@@ -73,7 +73,7 @@ theorem length_encode_fin {α : Type} [Encode α] {n : ℕ} (f : Fin n → α) (
 
 theorem length_encode_E (x : E) : (encode x).length = 2 := rfl
 
-theorem length_encode_digest (d : Digest) : (encode d).length = 4 := by
+theorem length_encode_digest (d : Digest256) : (encode d).length = 4 := by
   rw [← List.append_nil (encode d), ← flatDigest_eq]
   rfl
 

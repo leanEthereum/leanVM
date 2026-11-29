@@ -56,7 +56,7 @@ abbrev lqOqS (base folds leaf d cd mu nhs hbits fin : ℕ) : Oq :=
 `(r0, r1)` on every memory holding both, each query's leaf climbed to its cap cells, its parent
 flagged. -/
 def LqCaps (s : Oq) (cd q : ℕ) (capW flW : List E) (r0 r1 : E) (qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest) : Prop :=
+    (sibs : ℕ → List Digest256) : Prop :=
   capW.length = 4 * 2 ^ cd ∧ flW.length = 2 ^ cd ∧
     (∀ (rd : Reader) (CAP FL : E), ReadsAt rd CAP capW → ReadsAt rd FL flW →
       MeaningVerifyMerkleCap cd rd [CAP, FL] [r0, r1]) ∧

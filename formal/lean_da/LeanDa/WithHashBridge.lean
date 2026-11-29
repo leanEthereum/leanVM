@@ -9,7 +9,7 @@ public import Common.Lanes
 The statement's LeanDA hashes with Keccak-256 over the permutation it is given (`keccak256With`)
 to leanVM's digests; Benedikt Wagner's framework and its proofs take the hash as a parameter of its
 own (`LeanDa.WithHash`), answering `32` bytes. Each statement definition, its digests read as
-bytes (`Digest.toBytes`, injective), is the hash-parameter one with the hash Keccak-256 over the
+bytes (`Digest256.toBytes`, injective), is the hash-parameter one with the hash Keccak-256 over the
 permutation (`hashOver π`, `keccakDigestBytes P`), by unfolding, and by induction for the
 recursive ones (`merkleRootWith_id`, `walkM_eq_withHash`, `merkleRootM_eq_withHash`); the
 statement's membership challenge, drawn with the leanVM verifier's sponge, is the proofs' duplex's
@@ -29,29 +29,29 @@ open LeanVM.Semantics (KeccakState)
 
 /-! ## Digests and their bytes
 
-The statement's digests are four words (`Digest`), the framework's `32` bytes: `Digest.toBytes`,
+The statement's digests are four words (`Digest256`), the framework's `32` bytes: `Digest256.toBytes`,
 injective (`digestOfBytes_toBytes`), carries every statement definition to the framework's. -/
 
-open LeanVM.Protocol (Digest)
+open LeanVM.Protocol (Digest256)
 open LeanVM.Protocol.KeccakHash (digestBytes keccak256With)
 open LeanVM.Protocol.Compile (climb)
 
-theorem toBytes_toList (d : Digest) : d.toBytes.toList = digestBytes d := by
-  simp [LeanVM.Protocol.Digest.toBytes, Vector.toList]
+theorem toBytes_toList (d : Digest256) : d.toBytes.toList = digestBytes d := by
+  simp [LeanVM.Protocol.Digest256.toBytes, Vector.toList]
 
-theorem pairBytes_toBytes (a b : Digest) :
+theorem pairBytes_toBytes (a b : Digest256) :
     pairBytes a.toBytes b.toBytes = digestBytes a ++ digestBytes b := by
   simp [pairBytes, toBytes_toList]
 
-theorem digestOfBytes_toBytes (d : Digest) : digestOfBytes d.toBytes = d := by
+theorem digestOfBytes_toBytes (d : Digest256) : digestOfBytes d.toBytes = d := by
   apply Vector.ext
   intro i hi
   have hd : d.toBytes.toList = LeanVM.Rpm.lanesBytes d.toList := by
-    simp [LeanVM.Protocol.Digest.toBytes, digestBytes, LeanVM.Rpm.lanesBytes, Vector.toList]
+    simp [LeanVM.Protocol.Digest256.toBytes, digestBytes, LeanVM.Rpm.lanesBytes, Vector.toList]
   simp only [digestOfBytes, Vector.getElem_ofFn]
   rw [hd, LeanVM.Rpm.leLane_lanesBytes _ _ (by simpa using hi), Vector.getElem_toList]
 
-theorem toBytes_injective : Function.Injective LeanVM.Protocol.Digest.toBytes := fun a b h ↦ by
+theorem toBytes_injective : Function.Injective LeanVM.Protocol.Digest256.toBytes := fun a b h ↦ by
   rw [← digestOfBytes_toBytes a, h, digestOfBytes_toBytes]
 
 /-! ## The commitment over a pure permutation -/
@@ -66,7 +66,7 @@ abbrev pureIn (x : KeccakState) : Id KeccakState := pure (π x)
 theorem hashOver_eq (bytes : List UInt8) :
     hashOver π bytes = (Id.run (keccak256With (pureIn π) bytes)).toBytes := rfl
 
-theorem merkleRootWith_id : ∀ (d : ℕ) (f : ℕ → Digest),
+theorem merkleRootWith_id : ∀ (d : ℕ) (f : ℕ → Digest256),
     (Id.run (merkleRootWith (pureIn π) d fun i ↦ pure (f i))).toBytes =
       merkleRootWithHash (hashOver π) d fun i ↦ (f i).toBytes
   | 0, _ => rfl
@@ -77,8 +77,8 @@ theorem merkleRootWith_id : ∀ (d : ℕ) (f : ℕ → Digest),
     simp only [merkleRootWithHash]
     congr 1
 
-theorem merklePathWith_id : ∀ (d : ℕ) (f : ℕ → Digest) (index : ℕ),
-    (Id.run (merklePathWith (pureIn π) d (fun i ↦ pure (f i)) index)).map Digest.toBytes =
+theorem merklePathWith_id : ∀ (d : ℕ) (f : ℕ → Digest256) (index : ℕ),
+    (Id.run (merklePathWith (pureIn π) d (fun i ↦ pure (f i)) index)).map Digest256.toBytes =
       merklePathWithHash (hashOver π) d (fun i ↦ (f i).toBytes) index
   | 0, _, _ => rfl
   | d + 1, f, index => by
@@ -87,7 +87,7 @@ theorem merklePathWith_id : ∀ (d : ℕ) (f : ℕ → Digest) (index : ℕ),
       (index / 2)
     show (f (sibling index)).toBytes :: (Id.run (merklePathWith (pureIn π) d (fun i ↦
       pure (Id.run (keccak256With (pureIn π) (digestBytes (f (2 * i)) ++
-        digestBytes (f (2 * i + 1)))))) (index / 2))).map Digest.toBytes = _
+        digestBytes (f (2 * i + 1)))))) (index / 2))).map Digest256.toBytes = _
     rw [h]
     simp only [merklePathWithHash, List.cons.injEq, true_and]
     congr 1
@@ -113,7 +113,7 @@ theorem openCell_eq_withHash {r : ℕ} (c : Fin (r * 128) → Cell) (p : Fin (r 
   show (⟨(Id.run (merklePathWith (pureIn π) 7 (fun j ↦ pure (Id.run (keccak256With (pureIn π)
       (cellBytes (paddedCell c (positionRow p) j))))) (positionCell p)) ++
     Id.run (merklePathWith (pureIn π) logMaxRows (fun i ↦ pure (Id.run (blobRootWith (pureIn π) c i)))
-      (positionRow p))).map Digest.toBytes⟩ : ByteOpening) = _
+      (positionRow p))).map Digest256.toBytes⟩ : ByteOpening) = _
   rw [List.map_append, h1, h2]
   rfl
 
@@ -184,12 +184,12 @@ theorem grindWith_eq [LawfulMonad m] (y : KeccakState) : ∀ (fuel nonce : ℕ),
     simp only [h2, challengeOf_eq, grindWith_eq y fuel (nonce + 1)]
 
 /-- The IV's words are the words of its bytes, the root's those of `digestOfBytes`. -/
-theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest) (root : DigestBytes) :
+theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest256) (root : DigestBytes) :
     freshSpongeInput iv.toBytes root = seedInput iv (digestOfBytes root) := by
   apply Vector.ext
   intro i hi
   have hiv : iv.toBytes.toList = LeanVM.Rpm.lanesBytes iv.toList := by
-    simp [LeanVM.Protocol.Digest.toBytes, LeanVM.Protocol.KeccakHash.digestBytes,
+    simp [LeanVM.Protocol.Digest256.toBytes, LeanVM.Protocol.KeccakHash.digestBytes,
       LeanVM.Rpm.lanesBytes, Vector.toList]
   simp only [freshSpongeInput, seedInput, Vector.getElem_ofFn, digestWord, digestOfBytes]
   split_ifs with h1 h2 <;> try rfl
@@ -197,7 +197,7 @@ theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest) (root : DigestByt
   rfl
 
 /-- **The statement's challenge is the proofs' duplex's.** -/
-theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest) :
+theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest256) :
     membershipChallengeWith P root =
       membershipChallengeMWithHash (keccakDigestBytes P) P root.toBytes := by
   simp only [membershipChallengeWith, membershipChallengeMWithHash, keccakDigestBytes,
@@ -207,29 +207,29 @@ theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest) :
   refine bind_congr fun state ↦ ?_
   exact grindWith_eq P state _ _
 
-theorem walkM_eq_withHash [LawfulMonad m] : ∀ (idx : ℕ) (node : Digest) (path : List Digest),
-    Digest.toBytes <$> climb P node idx path =
-      walkMWithHash (keccakDigestBytes P) idx node.toBytes (path.map Digest.toBytes)
+theorem walkM_eq_withHash [LawfulMonad m] : ∀ (idx : ℕ) (node : Digest256) (path : List Digest256),
+    Digest256.toBytes <$> climb P node idx path =
+      walkMWithHash (keccakDigestBytes P) idx node.toBytes (path.map Digest256.toBytes)
   | _, _, [] => by simp [climb, walkMWithHash]
   | idx, node, s :: rest => by
     have ih := fun parent ↦ walkM_eq_withHash (idx / 2) parent rest
     by_cases h : idx % 2 = 0 <;>
       simp [climb, walkMWithHash, h, keccakDigestBytes, pairBytes_toBytes, ih]
 
-theorem verifyCellM_eq_withHash [LawfulMonad m] (r : ℕ) (com : Digest) (p : Fin (r * 128))
+theorem verifyCellM_eq_withHash [LawfulMonad m] (r : ℕ) (com : Digest256) (p : Fin (r * 128))
     (x : Cell) (τ : CellOpening) :
     verifyCellWith P r com p x τ =
       verifyCellMWithHash (keccakDigestBytes P) r com.toBytes p x τ.toBytes := by
-  have hpath : τ.toBytes.path ++ [countBytes r] = (τ.path ++ [countDigest r]).map Digest.toBytes := by
+  have hpath : τ.toBytes.path ++ [countBytes r] = (τ.path ++ [countDigest r]).map Digest256.toBytes := by
     simp [CellOpening.toBytes, countBytes]
   simp only [verifyCellWith, verifyCellMWithHash, keccakDigestBytes, bind_map_left, hpath,
     ← walkM_eq_withHash]
   refine bind_congr fun d ↦ ?_
   simp [CellOpening.toBytes, toBytes_injective.eq_iff]
 
-theorem merkleRootM_eq_withHash [LawfulMonad m] : ∀ (d : ℕ) (f : ℕ → m Digest),
-    Digest.toBytes <$> merkleRootWith P d f =
-      merkleRootMWithHash (keccakDigestBytes P) d fun i ↦ Digest.toBytes <$> f i
+theorem merkleRootM_eq_withHash [LawfulMonad m] : ∀ (d : ℕ) (f : ℕ → m Digest256),
+    Digest256.toBytes <$> merkleRootWith P d f =
+      merkleRootMWithHash (keccakDigestBytes P) d fun i ↦ Digest256.toBytes <$> f i
   | 0, _ => rfl
   | d + 1, f => by
     rw [merkleRootWith, merkleRootMWithHash, merkleRootM_eq_withHash d]
@@ -238,17 +238,17 @@ theorem merkleRootM_eq_withHash [LawfulMonad m] : ∀ (d : ℕ) (f : ℕ → m D
     simp [merkleLevelUpWith, upMWithHash, keccakDigestBytes, pairBytes_toBytes]
 
 theorem blobRootM_eq_withHash [LawfulMonad m] {r : ℕ} (c : Fin (r * 128) → Cell) (i : ℕ) :
-    Digest.toBytes <$> blobRootWith P c i = blobRootMWithHash (keccakDigestBytes P) c i := by
+    Digest256.toBytes <$> blobRootWith P c i = blobRootMWithHash (keccakDigestBytes P) c i := by
   rw [blobRootWith, blobRootMWithHash, merkleRootM_eq_withHash]
   rfl
 
 theorem commitCellsM_eq_withHash [LawfulMonad m] {r : ℕ} (c : Fin (r * 128) → Cell) :
-    Digest.toBytes <$> commitCellsWith P c = commitCellsMWithHash (keccakDigestBytes P) c := by
+    Digest256.toBytes <$> commitCellsWith P c = commitCellsMWithHash (keccakDigestBytes P) c := by
   rw [commitCellsMWithHash, ← funext (blobRootM_eq_withHash P c), ← merkleRootM_eq_withHash,
     commitCellsWith, map_bind, bind_map_left]
   simp [keccakDigestBytes, countBytes, pairBytes_toBytes]
 
-theorem relationM_eq_withHash [LawfulMonad m] {r : ℕ} (root : Digest) (c : Fin (r * 128) → Cell) :
+theorem relationM_eq_withHash [LawfulMonad m] {r : ℕ} (root : Digest256) (c : Fin (r * 128) → Cell) :
     relationWith P root c = relationMWithHash (keccakDigestBytes P) P root.toBytes c := by
   simp only [relationWith, relationMWithHash, membershipChallengeM_eq_withHash,
     ← commitCellsM_eq_withHash, bind_map_left, toBytes_injective.eq_iff]

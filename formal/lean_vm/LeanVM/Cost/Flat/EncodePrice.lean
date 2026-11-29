@@ -232,7 +232,7 @@ theorem flatKs_price (hP : Includes P flatKsC.costDeps) (l : List K) (tail : Lis
       rw [flatKsC.costEq_cons P hP, len_k]
       omega
 
-theorem flatDigests_price (hP : Includes P flatDigestsC.costDeps) (l : List Digest)
+theorem flatDigests_price (hP : Includes P flatDigestsC.costDeps) (l : List Digest256)
     (tail : List ℕ) :
     machineCost P flatDigestsC.costIdx [encodeValue l, encodeValue tail] ≤
       10 * (l.flatMap Machine.encode).length + 3 :=

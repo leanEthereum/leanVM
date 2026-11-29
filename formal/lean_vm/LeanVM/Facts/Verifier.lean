@@ -56,12 +56,12 @@ def packBits : ℕ := 4
 def pack : ℕ := 16
 
 /-- The deployed seed, with Keccak. -/
-def seed (bytecode : List K) (publicInput : Digest) : KeccakState :=
+def seed (bytecode : List K) (publicInput : Digest256) : KeccakState :=
   Id.run (seedWithHash (m := Id) keccak256 keccakF1600 bytecode publicInput)
 
 /-- **The deployed leanVM verifier**: the program's compiled reading with Keccak-256 and
 Keccak-f[1600], from the deployed seed. -/
-def verify (bytecode : List K) (publicInput : Digest) (π : Proof) : Bool :=
+def verify (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
   Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)

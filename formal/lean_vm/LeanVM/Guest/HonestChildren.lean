@@ -35,7 +35,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 
 /-- `NodeRelation`'s third condition: every child is proven. -/
-theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest}
+theorem childrenProven_of_nodeRelation {bytecode : List K} {seed : Digest256}
     {statement : NodeStatement} {witness : NodeWitness}
     (h : NodeRelation bytecode seed statement witness) : ChildrenProven bytecode seed witness := by
   unfold NodeRelation at h

@@ -227,7 +227,7 @@ theorem OCorr.after {S₁ : Option (Script α)} {S₂ : Option (Script β)} (h :
         | exact ⟨trivial, fun _ ↦ trivial, trivial, trivial, h⟩
         | exact ⟨trivial, fun _ ↦ trivial, trivial, trivial, fun _ ↦ trivial⟩
 
-variable {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- **The run sees only the moves**: related script states give the same proof. -/
 theorem runFrom_ocorr (fuel : ℕ) {γ : Type} :

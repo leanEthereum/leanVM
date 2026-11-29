@@ -54,7 +54,7 @@ cost_compile keyRoot := keyRoot
 def mkSpKey (s r : BitVec 128) : Sphincs.PublicKey := ⟨s, r⟩
 cost_compile mkSpKey := mkSpKey
 
-def mkStatement (xs : List LeanXmssClaim) (ss : List LeanSphincsClaim) (d : LeanVM.Protocol.Digest)
+def mkStatement (xs : List LeanXmssClaim) (ss : List LeanSphincsClaim) (d : LeanVM.Protocol.Digest256)
     (c : BytecodeClaim) : NodeStatement := ⟨⟨xs, ss, d⟩, c⟩
 cost_compile mkStatement := mkStatement
 
@@ -66,7 +66,7 @@ def raws (c : LeanXmssClaim) (σ : LeanXmss.Signature) : List (LeanXmssClaim × 
   [(c, σ), (c, σ)]
 cost_compile raws := raws
 
-def mkDa (r : LeanVM.Protocol.Digest) (z : E) (rows : List (List E)) :
+def mkDa (r : LeanVM.Protocol.Digest256) (z : E) (rows : List (List E)) :
     Option (DaClaim × LeanVM.Da.MatrixWitness) := some (⟨r, z⟩, ⟨rows⟩)
 cost_compile mkDa := mkDa
 
@@ -75,7 +75,7 @@ def mkWitness (cs : List Child) (xs : List (LeanXmssClaim × LeanXmss.Signature)
     (n : E) (m : List (E × E)) (v : E) : NodeWitness := ⟨cs, xs, ss, d, ⟨n, m, v⟩⟩
 cost_compile mkWitness := mkWitness
 
-def mkDecoded (seed : LeanVM.Protocol.Digest) (s : NodeStatement) (w : NodeWitness) :
+def mkDecoded (seed : LeanVM.Protocol.Digest256) (s : NodeStatement) (w : NodeWitness) :
     Decoding := ⟨seed, s, w⟩
 cost_compile mkDecoded := mkDecoded
 
@@ -127,7 +127,7 @@ def p : BitVec 128 := BitVec.ofNat 128 77
 #guard runOn keyRoot.costDeps keyRoot.costIdx [encodeValue (mkKey r p)] == some (encodeValue (2 ^ 100 + 3 : ℕ))
 #guard runOn mkSpKey.costDeps mkSpKey.costIdx [encodeValue p, encodeValue r] == some (encodeValue (mkSpKey p r))
 
-def digest : LeanVM.Protocol.Digest := #v[1, 2, 3, 4]
+def digest : LeanVM.Protocol.Digest256 := #v[1, 2, 3, 4]
 def claim : BytecodeClaim := ⟨[x, x], x⟩
 def stmt : NodeStatement := mkStatement [(mkKey r p, m)] [(mkSpKey p r, m)] digest claim
 #guard runOn mkStatement.costDeps mkStatement.costIdx

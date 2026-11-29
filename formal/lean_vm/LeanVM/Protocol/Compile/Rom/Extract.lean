@@ -12,7 +12,7 @@ section
 # Logs and failure
 
 A log is the ordered list of the fresh queries to the two random oracles, the hash
-`H : Bytes → Digest` and the permutation `F : KState → KState`, with their answers
+`H : Bytes → Digest256` and the permutation `F : KState → KState`, with their answers
 (`LeanVM.Protocol.Rom.loggedRO`). The random-oracle theorem reads the compiled verifier's
 computation back out of a log; that reading is sound only if no answer was guessed before it was
 drawn. This module defines that condition.
@@ -68,19 +68,19 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Logs -/
 
 /-- An entry of the log: a hash query or a permutation query, with its answer. -/
-abbrev Entry : Type := LogEntry Bytes Digest KeccakState KeccakState
+abbrev Entry : Type := LogEntry Bytes Digest256 KeccakState KeccakState
 
 /-- The oracles' log: the fresh queries in order, with their answers. -/
 abbrev Log : Type := List Entry
 
 /-- The hash answer a log gives (its first hash entry with the input). -/
-abbrev lookH (ℓ : Log) : Bytes → Option Digest := lookL ℓ
+abbrev lookH (ℓ : Log) : Bytes → Option Digest256 := lookL ℓ
 
 /-- The permutation answer a log gives (its first permutation entry with the input). -/
 abbrev lookF (ℓ : Log) : KeccakState → Option KeccakState := lookR ℓ
@@ -89,7 +89,7 @@ abbrev lookF (ℓ : Log) : KeccakState → Option KeccakState := lookR ℓ
 def hIns (ℓ : Log) : List Bytes := (leftOf ℓ).map Prod.fst
 
 /-- The hash outputs of a log. -/
-def hOuts (ℓ : Log) : List Digest := (leftOf ℓ).map Prod.snd
+def hOuts (ℓ : Log) : List Digest256 := (leftOf ℓ).map Prod.snd
 
 /-- The permutation inputs of a log. -/
 def fIns (ℓ : Log) : List KeccakState := (rightOf ℓ).map Prod.fst
@@ -108,20 +108,20 @@ theorem length_leftOf_add_rightOf : ∀ ℓ : Log, (leftOf ℓ).length + (rightO
     simp only [leftOf, rightOf, List.filterMap_cons, List.length_cons] at this ⊢
     omega
 
-theorem lookH_cons_inl (x : Bytes) (u : Digest) (ℓ : Log) (y : Bytes) :
+theorem lookH_cons_inl (x : Bytes) (u : Digest256) (ℓ : Log) (y : Bytes) :
     lookH (.inl (x, u) :: ℓ) y = if x = y then some u else lookH ℓ y := rfl
 
 theorem lookH_cons_inr (p : KeccakState × KeccakState) (ℓ : Log) (y : Bytes) :
     lookH (.inr p :: ℓ) y = lookH ℓ y := rfl
 
-theorem lookF_cons_inl (p : Bytes × Digest) (ℓ : Log) (s : KeccakState) :
+theorem lookF_cons_inl (p : Bytes × Digest256) (ℓ : Log) (s : KeccakState) :
     lookF (.inl p :: ℓ) s = lookF ℓ s := rfl
 
 theorem lookF_cons_inr (s : KeccakState) (u : KeccakState) (ℓ : Log) (s' : KeccakState) :
     lookF (.inr (s, u) :: ℓ) s' = if s = s' then some u else lookF ℓ s' := rfl
 
 /-- A hash lookup is the first hash entry with the input. -/
-theorem lookH_eq_some_iff (ℓ : Log) (x : Bytes) (v : Digest) :
+theorem lookH_eq_some_iff (ℓ : Log) (x : Bytes) (v : Digest256) :
     lookH ℓ x = some v ↔
       ∃ (i : ℕ) (hi : i < ℓ.length), ℓ[i] = .inl (x, v) ∧ lookH (ℓ.take i) x = none := by
   induction ℓ with
@@ -204,7 +204,7 @@ theorem lookF_eq_some_iff (ℓ : Log) (s v : KeccakState) :
             refine ⟨i, by simpa using hi, by simpa using hei, ?_⟩
             simpa [lookF_cons_inr, he] using hn
 
-theorem lookH_append_of_some {ℓ : Log} {x : Bytes} {v : Digest} (h : lookH ℓ x = some v)
+theorem lookH_append_of_some {ℓ : Log} {x : Bytes} {v : Digest256} (h : lookH ℓ x = some v)
     (ℓ' : Log) : lookH (ℓ ++ ℓ') x = some v := by
   have h' : lookL ℓ x = some v := h
   show lookL (ℓ ++ ℓ') x = some v
@@ -217,7 +217,7 @@ theorem lookF_append_of_some {ℓ : Log} {s v : KeccakState} (h : lookF ℓ s = 
   rw [lookR_append, h', Option.some_or]
 
 /-- A hash lookup in a prefix is a lookup in the log. -/
-theorem lookH_of_prefix {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {x : Bytes} {v : Digest}
+theorem lookH_of_prefix {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {x : Bytes} {v : Digest256}
     (h : lookH ℓ x = some v) : lookH ℓ' x = some v := by
   obtain ⟨r, rfl⟩ := hp
   exact lookH_append_of_some h r
@@ -230,7 +230,7 @@ theorem lookF_of_prefix {ℓ ℓ' : Log} (hp : ℓ <+: ℓ') {s v : KeccakState}
 
 /-- An entry is found by a hash lookup in every prefix that contains it, if no earlier entry has
 its input. -/
-theorem lookH_take_of_first {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {v : Digest}
+theorem lookH_take_of_first {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {v : Digest256}
     (hei : ℓ[i] = .inl (x, v)) (hn : lookH (ℓ.take i) x = none) {m : ℕ} (hm : i < m) :
     lookH (ℓ.take m) x = some v := by
   rw [lookH_eq_some_iff]
@@ -244,15 +244,15 @@ theorem lookF_append_inr_of_ne {ℓ : Log} {s s' : KeccakState} (h : s' ≠ s) (
     lookF (ℓ ++ [.inr (s, u)]) s' = lookF ℓ s' := by
   rw [lookF, lookR_append, lookR_inr]; simp [Ne.symm h]
 
-theorem lookF_append_inl (ℓ : Log) (p : Bytes × Digest) (s : KeccakState) :
+theorem lookF_append_inl (ℓ : Log) (p : Bytes × Digest256) (s : KeccakState) :
     lookF (ℓ ++ [.inl p]) s = lookF ℓ s := by
   rw [lookF, lookR_append, lookR_inl]; simp
 
-theorem mem_hIns_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {u : Digest}
+theorem mem_hIns_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {u : Digest256}
     (h : ℓ[i] = .inl (x, u)) : x ∈ hIns ℓ :=
   List.mem_map.mpr ⟨(x, u), mem_leftOf.mpr (h ▸ List.getElem_mem hi), rfl⟩
 
-theorem mem_hOuts_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {u : Digest}
+theorem mem_hOuts_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {x : Bytes} {u : Digest256}
     (h : ℓ[i] = .inl (x, u)) : u ∈ hOuts ℓ :=
   List.mem_map.mpr ⟨(x, u), mem_leftOf.mpr (h ▸ List.getElem_mem hi), rfl⟩
 
@@ -270,31 +270,31 @@ theorem mem_fOuts_of_getElem {ℓ : Log} {i : ℕ} (hi : i < ℓ.length) {s u : 
 step whose input is a function of all the hash answers. The seed is the permutation's answer. -/
 structure Seed where
   /-- The hash steps. -/
-  hs : List (List Digest → Bytes)
+  hs : List (List Digest256 → Bytes)
   /-- The permutation step's input. -/
-  fin : List Digest → KeccakState
+  fin : List Digest256 → KeccakState
 
 /-- The hash steps from the answers `ds` so far. -/
-def Seed.hsRun {m : Type → Type} [Monad m] (H : Bytes → m Digest) :
-    List (List Digest → Bytes) → List Digest → m (List Digest)
+def Seed.hsRun {m : Type → Type} [Monad m] (H : Bytes → m Digest256) :
+    List (List Digest256 → Bytes) → List Digest256 → m (List Digest256)
   | [], ds => pure ds
   | f :: fs, ds => do
     let d ← H (f ds)
     Seed.hsRun H fs (ds ++ [d])
 
 /-- The seed, computed with a hash function and a permutation in any monad. -/
-def Seed.run {m : Type → Type} [Monad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState)
+def Seed.run {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
     (σ : Seed) : m KeccakState := do
   let ds ← Seed.hsRun H σ.hs []
   F (σ.fin ds)
 
 /-- The answers `ds` answer the hash steps of the seeding under the answers `H`. -/
-def Answered (H : Bytes → Option Digest) (σ : Seed) (ds : List Digest) : Prop :=
+def Answered (H : Bytes → Option Digest256) (σ : Seed) (ds : List Digest256) : Prop :=
   ds.length = σ.hs.length ∧
     ∀ (i : ℕ) (hi : i < ds.length), ∃ f, σ.hs[i]? = some f ∧ H (f (ds.take i)) = some ds[i]
 
-theorem hsRun_option {H : Bytes → Option Digest} :
-    ∀ (fs : List (List Digest → Bytes)) (ds₀ ds : List Digest),
+theorem hsRun_option {H : Bytes → Option Digest256} :
+    ∀ (fs : List (List Digest256 → Bytes)) (ds₀ ds : List Digest256),
       Seed.hsRun H fs ds₀ = some ds →
         ∃ ds', ds = ds₀ ++ ds' ∧ ds'.length = fs.length ∧
           ∀ (i : ℕ) (hi : i < ds'.length), ∃ f, fs[i]? = some f ∧
@@ -318,7 +318,7 @@ theorem hsRun_option {H : Bytes → Option Digest} :
       simpa [Nat.add_assoc, Nat.add_comm 1 i] using hH
 
 /-- A seeding run through answers in `Option` answers its hash steps. -/
-theorem answered_of_hsRun {H : Bytes → Option Digest} {σ : Seed} {ds : List Digest}
+theorem answered_of_hsRun {H : Bytes → Option Digest256} {σ : Seed} {ds : List Digest256}
     (h : Seed.hsRun H σ.hs [] = some ds) : Answered H σ ds := by
   obtain ⟨ds', rfl, hl, hall⟩ := hsRun_option σ.hs [] ds h
   refine ⟨by simpa using hl, fun i hi ↦ ?_⟩
@@ -326,7 +326,7 @@ theorem answered_of_hsRun {H : Bytes → Option Digest} {σ : Seed} {ds : List D
   exact ⟨f, hf, by simpa using hH⟩
 
 /-- Answers that are injective: one answer, one input. -/
-def AnswersInj (H : Bytes → Option Digest) : Prop :=
+def AnswersInj (H : Bytes → Option Digest256) : Prop :=
   ∀ x y v, H x = some v → H y = some v → x = y
 
 /-- **A family of seedings**, one per statement `x : X`: the seeding `seed x`, and the history
@@ -342,21 +342,21 @@ structure Seeds (X : Type) where
   /-- The byte offsets at which hash steps carry earlier answers. -/
   offs : List ℕ
   /-- Every hash answer is referred to later. -/
-  refs : ∀ x (ds : List Digest), ds.length = (seed x).hs.length → ∀ (i : ℕ) (hi : i < ds.length),
+  refs : ∀ x (ds : List Digest256), ds.length = (seed x).hs.length → ∀ (i : ℕ) (hi : i < ds.length),
     laneDigest ((seed x).fin ds) = ds[i] ∨
       ∃ j f, i < j ∧ (seed x).hs[j]? = some f ∧ ∃ o ∈ offs, chunkAt o (f (ds.take j)) =
         digestBytes ds[i]
   /-- The permutation inputs have zero capacity. -/
   cap0 : ∀ x ds, capOf ((seed x).fin ds) = 0
   /-- The permutation input names the statement, for answers without collisions. -/
-  inj : ∀ H : Bytes → Option Digest, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
+  inj : ∀ H : Bytes → Option Digest256, AnswersInj H → ∀ x x' ds ds', Answered H (seed x) ds →
     Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' → x = x'
 
 /-! ## Failure -/
 
 /-- The root two adjacent waiting scalars of tag `1`, in slots `i` and `i + 1` of a permutation
 input, encode. -/
-def pairRoot (t : KeccakState) (i : ℕ) : Option Digest :=
+def pairRoot (t : KeccakState) (i : ℕ) : Option Digest256 :=
   if slotTag t i = 1 ∧ slotTag t (i + 1) = 1 then digestFromHalves (slotE t i, slotE t (i + 1))
   else none
 
@@ -367,16 +367,16 @@ def predIn (ℓ : Log) (t : KeccakState) : Option KeccakState :=
 
 /-- The root straddling a forced permutation: the last waiting scalar of the input before, and
 the first of this one, both of tag `1`. -/
-def straddleRoot (ℓ : Log) (t : KeccakState) : Option Digest :=
+def straddleRoot (ℓ : Log) (t : KeccakState) : Option Digest256 :=
   (predIn ℓ t).bind fun t' ↦
     if slotTag t' 3 = 1 ∧ slotTag t 0 = 1 then digestFromHalves (slotE t' 3, slotE t 0) else none
 
 /-- The permutation input `t` absorbs the root `r` in the log `ℓ`. -/
-def RootOf (ℓ : Log) (t : KeccakState) (r : Digest) : Prop :=
+def RootOf (ℓ : Log) (t : KeccakState) (r : Digest256) : Prop :=
   (∃ i < 3, pairRoot t i = some r) ∨ straddleRoot ℓ t = some r
 
 /-- A fresh hash answer `u` at `x` appended to `ℓ` fails. -/
-def BadH {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) (u : Digest) : Prop :=
+def BadH {X : Type} (σ : Seeds X) (ℓ : Log) (x : Bytes) (u : Digest256) : Prop :=
   u ∈ hOuts ℓ ∨
     (∃ y ∈ x :: hIns ℓ, ∃ o ∈ 0 :: 32 :: σ.offs, chunkAt o y = digestBytes u) ∨
     ∃ t ∈ fIns ℓ, RootOf ℓ t u ∨ laneDigest t = u
@@ -577,7 +577,7 @@ variable {X : Type} {σ : Seeds X} {ℓ : Log}
 
 /-- Without failure, hash outputs are distinct. -/
 theorem hOut_ne (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length) (hij : i < j)
-    {x y : Bytes} {u v : Digest} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) :
+    {x y : Bytes} {u v : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) :
     u ≠ v := by
   rintro rfl
   have hb := h
@@ -588,7 +588,7 @@ theorem hOut_ne (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j <
 
 /-- Without failure, two hash entries with one output are one entry. -/
 theorem index_eq_of_hOut (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x y : Bytes} {u : Digest} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u)) : i = j := by
+    {x y : Bytes} {u : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, u)) : i = j := by
   rcases lt_trichotomy i j with hij | rfl | hij
   · exact absurd rfl (hOut_ne h hi hj hij hei hej)
   · rfl
@@ -631,7 +631,7 @@ theorem lt_of_cap (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j
 /-- Without failure, a hash entry whose output is a chunk, at an offset among `0`, `32` and the
 seeding offsets, of a hash input comes before it. -/
 theorem lt_of_chunk (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x y : Bytes} {u v : Digest} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) {o : ℕ}
+    {x y : Bytes} {u v : Digest256} (hei : ℓ[i] = .inl (x, u)) (hej : ℓ[j] = .inl (y, v)) {o : ℕ}
     (ho : o ∈ 0 :: 32 :: σ.offs) (hc : chunkAt o y = digestBytes u) : i < j := by
   by_contra hji
   refine h ⟨i, hi, ?_⟩
@@ -647,7 +647,7 @@ theorem lt_of_chunk (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj :
 /-- Without failure, a hash entry whose output is the IV a permutation input carries comes
 before it. -/
 theorem lt_of_laneDigest (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x : Bytes} {u : Digest} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
+    {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
     (hej : ℓ[j] = .inr (t, v)) (hc : laneDigest t = u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
@@ -669,7 +669,7 @@ theorem predIn_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t t' : KeccakS
   rfl
 
 /-- Roots absorbed in a prefix are absorbed in every longer prefix. -/
-theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakState} {r : Digest}
+theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakState} {r : Digest256}
     (h : RootOf (ℓ.take j) t r) : RootOf (ℓ.take i) t r := by
   rcases h with h | h
   · exact Or.inl h
@@ -682,7 +682,7 @@ theorem rootOf_take_mono {ℓ : Log} {j i : ℕ} (hji : j ≤ i) {t : KeccakStat
 /-- Without failure, a hash entry whose output is a root a permutation input absorbs comes
 before it. -/
 theorem lt_of_rootOf (h : ¬ Fail σ ℓ) {i j : ℕ} (hi : i < ℓ.length) (hj : j < ℓ.length)
-    {x : Bytes} {u : Digest} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
+    {x : Bytes} {u : Digest256} {t v : KeccakState} (hei : ℓ[i] = .inl (x, u))
     (hej : ℓ[j] = .inr (t, v)) (hr : RootOf (ℓ.take j) t u) : i < j := by
   by_contra hji
   have hne : j ≠ i := fun e ↦ by subst e; rw [hei] at hej; cases hej
@@ -711,7 +711,7 @@ of the interactive reading by the word the oracle's answers determine under the 
 queries, if there is one, gives the row; otherwise the row is zero. Extracted words are well
 shaped (`wellShaped_extract`).
 
-The hash is a partial function `H : Bytes → Option Digest` (the answers recorded so far); the
+The hash is a partial function `H : Bytes → Option Digest256` (the answers recorded so far); the
 climb runs in `Option`, a missing answer failing it.
 
 * **Openings read the extracted rows** (`extract_eq_of_openOne`). If `H` is injective on its
@@ -733,23 +733,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 /-! ## Climbs through partial answers -/
 
 /-- One level of a climb: the parent's input at the position's low bit. -/
-def nodeInput (node s : Digest) (q : ℕ) : Bytes :=
+def nodeInput (node s : Digest256) (q : ℕ) : Bytes :=
   if q % 2 = 0 then digestBytes node ++ digestBytes s else digestBytes s ++ digestBytes node
 
-theorem climb_cons (H : Bytes → Option Digest) (node : Digest) (q : ℕ) (s : Digest)
-    (ss : List Digest) :
+theorem climb_cons (H : Bytes → Option Digest256) (node : Digest256) (q : ℕ) (s : Digest256)
+    (ss : List Digest256) :
     climbWithHash (m := Option) H node q (s :: ss) =
       (H (nodeInput node s q)).bind fun p ↦ climbWithHash (m := Option) H p (q / 2) ss := by
   simp only [climbWithHash, nodeInput]
   split <;> rfl
 
-theorem nodeInput_mod (node s : Digest) (q n : ℕ) (hn : n ≠ 0) :
+theorem nodeInput_mod (node s : Digest256) (q n : ℕ) (hn : n ≠ 0) :
     nodeInput node s (q % 2 ^ n) = nodeInput node s q := by
   simp only [nodeInput, Nat.mod_mod_of_dvd q (dvd_pow_self 2 hn)]
 
 /-- A climb reads the position modulo two to the length of the path. -/
-theorem climb_mod (H : Bytes → Option Digest) :
-    ∀ (node : Digest) (q : ℕ) (path : List Digest),
+theorem climb_mod (H : Bytes → Option Digest256) :
+    ∀ (node : Digest256) (q : ℕ) (path : List Digest256),
       climbWithHash (m := Option) H node q path = climbWithHash (m := Option) H node (q % 2 ^ path.length) path
   | _, _, [] => rfl
   | node, q, s :: ss => by
@@ -761,7 +761,7 @@ theorem climb_mod (H : Bytes → Option Digest) :
     rw [climb_mod H p (q / 2) ss, climb_mod H p (q % 2 ^ (ss.length + 1) / 2) ss, hd]
 
 /-- The node input determines the node, given the sibling side. -/
-theorem nodeInput_inj {n n' s s' : Digest} {q : ℕ}
+theorem nodeInput_inj {n n' s s' : Digest256} {q : ℕ}
     (h : nodeInput n s q = nodeInput n' s' q) : n = n' := by
   unfold nodeInput at h
   split at h
@@ -769,8 +769,8 @@ theorem nodeInput_inj {n n' s s' : Digest} {q : ℕ}
   · exact (pairInput_inj h).2
 
 /-- Two climbs of one length to one root through injective answers start at one node. -/
-theorem climb_inj {H : Bytes → Option Digest} (hH : AnswersInj H) {r : Digest} :
-    ∀ (path path' : List Digest) (n n' : Digest) (q : ℕ), path.length = path'.length →
+theorem climb_inj {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256} :
+    ∀ (path path' : List Digest256) (n n' : Digest256) (q : ℕ), path.length = path'.length →
       climbWithHash (m := Option) H n q path = some r → climbWithHash (m := Option) H n' q path' = some r →
         n = n'
   | [], [], n, n', _, _, h, h' => by
@@ -786,7 +786,7 @@ theorem climb_inj {H : Bytes → Option Digest} (hH : AnswersInj H) {r : Digest}
 
 /-- An accepted opening: the shapes match, the leaf is answered, and the climb reaches the
 root. -/
-theorem openOne_eq_some_true_iff (H : Bytes → Option Digest) (r : Digest) (ht w q : ℕ)
+theorem openOne_eq_some_true_iff (H : Bytes → Option Digest256) (r : Digest256) (ht w q : ℕ)
     (o : Opening) :
     openOneWithHash (m := Option) H r ht w q o = some true ↔
       o.leaf.length = w ∧ o.path.length = ht ∧ ∃ ld, H (o.leaf.flatMap K.toBytes) = some ld ∧
@@ -814,11 +814,11 @@ noncomputable def pickLeaf (A : Opening → Prop) (w : ℕ) : List K :=
 
 /-- The word a root commits to under the answers `H`: at position `p`, the leaf of an accepted
 opening at `p`, if any, and the zero row of the width otherwise. -/
-noncomputable def extract (H : Bytes → Option Digest) (r : Digest) (ht w : ℕ) : Word := fun p ↦
+noncomputable def extract (H : Bytes → Option Digest256) (r : Digest256) (ht w : ℕ) : Word := fun p ↦
   pickLeaf (fun o ↦ openOneWithHash (m := Option) H r ht w p o = some true) w
 
 /-- Extracted words are well shaped. -/
-theorem wellShaped_extract (H : Bytes → Option Digest) (r : Digest) (ht w : ℕ) :
+theorem wellShaped_extract (H : Bytes → Option Digest256) (r : Digest256) (ht w : ℕ) :
     WellShaped w (extract H r ht w) := by
   intro p
   unfold extract pickLeaf
@@ -828,7 +828,7 @@ theorem wellShaped_extract (H : Bytes → Option Digest) (r : Digest) (ht w : �
   · simp
 
 /-- Two accepted openings at one position through injective answers have one leaf. -/
-theorem leaf_eq_of_openOne {H : Bytes → Option Digest} (hH : AnswersInj H) {r : Digest}
+theorem leaf_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256}
     {ht w q : ℕ} {o o' : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true)
     (h' : openOneWithHash (m := Option) H r ht w q o' = some true) : o.leaf = o'.leaf := by
   rw [openOne_eq_some_true_iff] at h h'
@@ -839,7 +839,7 @@ theorem leaf_eq_of_openOne {H : Bytes → Option Digest} (hH : AnswersInj H) {r 
   exact flatMap_kBytes_inj (hw.trans hw'.symm) (hH _ _ _ hld hld')
 
 /-- An accepted opening at `q` is accepted at `q mod 2^height`. -/
-theorem openOne_mod {H : Bytes → Option Digest} {r : Digest} {ht w q : ℕ} {o : Opening}
+theorem openOne_mod {H : Bytes → Option Digest256} {r : Digest256} {ht w q : ℕ} {o : Opening}
     (h : openOneWithHash (m := Option) H r ht w q o = some true) :
     openOneWithHash (m := Option) H r ht w (q % 2 ^ ht) o = some true := by
   rw [openOne_eq_some_true_iff] at h ⊢
@@ -849,7 +849,7 @@ theorem openOne_mod {H : Bytes → Option Digest} {r : Digest} {ht w q : ℕ} {o
   exact hc
 
 /-- **An accepted opening reads the extracted row.** -/
-theorem extract_eq_of_openOne {H : Bytes → Option Digest} (hH : AnswersInj H) {r : Digest}
+theorem extract_eq_of_openOne {H : Bytes → Option Digest256} (hH : AnswersInj H) {r : Digest256}
     {ht w q : ℕ} {o : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true) :
     extract H r ht w (q % 2 ^ ht) = o.leaf := by
   have hm := openOne_mod h
@@ -863,8 +863,8 @@ theorem extract_eq_of_openOne {H : Bytes → Option Digest} (hH : AnswersInj H) 
 /-! ## Stability of extraction -/
 
 /-- More answers keep every climb. -/
-theorem climb_mono {H H' : Bytes → Option Digest} (hH : ∀ x v, H x = some v → H' x = some v) :
-    ∀ (n : Digest) (q : ℕ) (path : List Digest) (r : Digest),
+theorem climb_mono {H H' : Bytes → Option Digest256} (hH : ∀ x v, H x = some v → H' x = some v) :
+    ∀ (n : Digest256) (q : ℕ) (path : List Digest256) (r : Digest256),
       climbWithHash (m := Option) H n q path = some r → climbWithHash (m := Option) H' n q path = some r
   | _, _, [], _, h => h
   | n, q, s :: ss, r, h => by
@@ -873,8 +873,8 @@ theorem climb_mono {H H' : Bytes → Option Digest} (hH : ∀ x v, H x = some v 
     exact ⟨p, hH _ _ hp, climb_mono hH p (q / 2) ss r hc⟩
 
 /-- More answers keep every accepted opening. -/
-theorem openOne_mono {H H' : Bytes → Option Digest} (hH : ∀ x v, H x = some v → H' x = some v)
-    {r : Digest} {ht w q : ℕ} {o : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true) :
+theorem openOne_mono {H H' : Bytes → Option Digest256} (hH : ∀ x v, H x = some v → H' x = some v)
+    {r : Digest256} {ht w q : ℕ} {o : Opening} (h : openOneWithHash (m := Option) H r ht w q o = some true) :
     openOneWithHash (m := Option) H' r ht w q o = some true := by
   rw [openOne_eq_some_true_iff] at h ⊢
   obtain ⟨hw, hl, ld, hld, hc⟩ := h
@@ -893,14 +893,14 @@ theorem answersInj_lookH {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ 
   rfl
 
 /-- Every hash entry with output `r` comes before the `j`-th. -/
-def HEntriesBefore (ℓ : Log) (r : Digest) (j : ℕ) : Prop :=
+def HEntriesBefore (ℓ : Log) (r : Digest256) (j : ℕ) : Prop :=
   ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → i < j
 
 /-- Without failure, a climb in the log whose root's entries all come before the `j`-th is a
 climb in the first `j` entries, and so are the entries of its start. -/
-theorem climb_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest}
+theorem climb_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
     (hr : HEntriesBefore ℓ r j) :
-    ∀ (path : List Digest) (n : Digest) (q : ℕ),
+    ∀ (path : List Digest256) (n : Digest256) (q : ℕ),
       climbWithHash (m := Option) (lookH ℓ) n q path = some r →
         climbWithHash (m := Option) (lookH (ℓ.take j)) n q path = some r ∧ HEntriesBefore ℓ n j
   | [], n, q, h => by
@@ -925,7 +925,7 @@ theorem climb_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {
 
 /-- Without failure, an accepted opening in the log is accepted in the first `j` entries, if
 every entry answering the root comes before the `j`-th. -/
-theorem openOne_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest}
+theorem openOne_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
     (hr : HEntriesBefore ℓ r j) {ht w q : ℕ} {o : Opening}
     (h : openOneWithHash (m := Option) (lookH ℓ) r ht w q o = some true) :
     openOneWithHash (m := Option) (lookH (ℓ.take j)) r ht w q o = some true := by
@@ -938,7 +938,7 @@ theorem openOne_take {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ)
 /-- **Extraction is stable.** Without failure, if every entry answering the root comes before
 the `j`-th, the word extracted from the first `j` entries is the word extracted from the
 log. -/
-theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest}
+theorem extract_take_eq {X : Type} {σ : Seeds X} {ℓ : Log} (hf : ¬ Fail σ ℓ) {j : ℕ} {r : Digest256}
     (hr : HEntriesBefore ℓ r j) (ht w : ℕ) :
     extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w := by
   have hpre : ∀ x v, lookH (ℓ.take j) x = some v → lookH ℓ x = some v := fun x v h ↦

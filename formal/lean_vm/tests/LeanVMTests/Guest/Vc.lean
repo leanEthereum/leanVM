@@ -598,7 +598,7 @@ def signature : LeanXmss.Signature :=
   ⟨⟨0x10002, by decide⟩, fun l ↦ ⟨BitVec.ofNat 128 (l.val + 7), fun i ↦ BitVec.ofNat 128 i.val,
     fun i ↦ BitVec.ofNat 128 (100 + i.val)⟩⟩
 
-def seed : Digest := keccak256 [1, 2, 3]
+def seed : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
@@ -751,7 +751,7 @@ def emptyStatement (v : E) : NodeStatement :=
 
 /-- A witness holds the empty statement, whatever the seed and the deferred value: its digest
 ranges over a seed and a field element, so almost every public input is one's. -/
-example (seed : Digest) (v : E) (hints : BatchingHints) :
+example (seed : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode seed (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩

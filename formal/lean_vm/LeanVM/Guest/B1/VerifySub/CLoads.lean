@@ -82,7 +82,7 @@ theorem vs_gloads {rd : Reader} {w : ℕ → E} {args : List E} (D : VsSecData r
     · rw [← hW] at hi ⊢; exact pi i hi
 
 /-- **Every load reads the caller's words or the own buffers.** -/
-theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_loads {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)

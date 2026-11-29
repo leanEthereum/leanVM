@@ -55,7 +55,7 @@ def readK : Read K := fun bytes offset ↦
   (readLE 8 bytes offset).map fun (w, offset) ↦ (K.ofLane (UInt64.ofNat w), offset)
 
 /-- A digest, its 32 bytes: four little-endian words. -/
-def readDigest : Read Digest := fun bytes offset ↦ do
+def readDigest : Read Digest256 := fun bytes offset ↦ do
   let (w0, offset) ← readLE 8 bytes offset
   let (w1, offset) ← readLE 8 bytes offset
   let (w2, offset) ← readLE 8 bytes offset

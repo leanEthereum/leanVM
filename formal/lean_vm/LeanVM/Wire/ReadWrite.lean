@@ -335,10 +335,10 @@ theorem readWords_toBytes (ws : List K) (rest : List UInt8) :
 
 /-! ## Digests -/
 
-theorem digestBytes_eq (d : Digest) : digestBytes d = d.toList.flatMap wordBytes := rfl
+theorem digestBytes_eq (d : Digest256) : digestBytes d = d.toList.flatMap wordBytes := rfl
 
 /-- **What `readDigest` accepts:** a digest's 32 bytes, then the rest. -/
-theorem readDigest_eq_some_iff {input rest : List UInt8} {d : Digest} :
+theorem readDigest_eq_some_iff {input rest : List UInt8} {d : Digest256} :
     readDigest input = some (d, rest) ↔ input = digestBytes d ++ rest := by
   unfold readDigest
   rw [Option.map_eq_some_iff]
@@ -367,7 +367,7 @@ theorem readDigests_eq_readList : readDigests = readList readDigest := by
   | succ count ih => simp only [readDigests, readList, ih]
 
 /-- **What `readDigests` accepts:** `count` digests' bytes, then the rest. -/
-theorem readDigests_eq_some_iff {count : ℕ} {input rest : List UInt8} {ds : List Digest} :
+theorem readDigests_eq_some_iff {count : ℕ} {input rest : List UInt8} {ds : List Digest256} :
     readDigests count input = some (ds, rest) ↔
       ds.length = count ∧ input = ds.flatMap digestBytes ++ rest := by
   rw [readDigests_eq_readList,
@@ -375,7 +375,7 @@ theorem readDigests_eq_some_iff {count : ℕ} {input rest : List UInt8} {ds : Li
   simp
 
 /-- `readDigests` reads back digests. -/
-theorem readDigests_digestBytes (ds : List Digest) (rest : List UInt8) :
+theorem readDigests_digestBytes (ds : List Digest256) (rest : List UInt8) :
     readDigests ds.length (ds.flatMap digestBytes ++ rest) = some (ds, rest) :=
   readDigests_eq_some_iff.mpr ⟨rfl, rfl⟩
 

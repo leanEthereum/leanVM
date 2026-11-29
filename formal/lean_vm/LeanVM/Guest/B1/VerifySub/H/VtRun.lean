@@ -181,7 +181,7 @@ theorem bytecodeAt_claimed' (bytecode : List K) (cl : BytecodeClaim) (pt : List 
 
 /-- **An accepting run of `tablesSeg` on a claimed evaluator, read back.** -/
 theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (hr : rows.length = 6)
-    {pi : Digest} {weights point values : List E} {beta : E} {f xs : List E}
+    {pi : Digest256} {weights point values : List E} {beta : E} {f xs : List E}
     {res : BusResult × List ColumnClaim} {s' : Fs}
     (h : RunsTo (tablesSeg (claimedBytecodeValue cl) (layoutOf bc lm rows) pi weights beta point
       values) ⟨f, []⟩ xs res s')

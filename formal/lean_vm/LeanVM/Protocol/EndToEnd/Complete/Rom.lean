@@ -106,7 +106,7 @@ theorem busGrindLE_twentySeven {prog : LeanIsaProgram} {logMemory : ℕ} {rows :
 
 /-- **Every proof of work of the leanVM verifier, on the program's bytecode, has at most `27`
 bits.** -/
-theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest) :
+theorem moves_leanVm_twentySeven (prog : LeanIsaProgram) (publicInput : Digest256) :
     Sound.Moves (· ≤ 27) True (fun _ ↦ True) (fun _ ↦ False)
       (leanVmVerifierProgram (bytecodeWords prog) publicInput) :=
   Sound.moves_leanVmProgram_le (by decide) _ _ fun _ _ _ ↦ busGrindLE_twentySeven

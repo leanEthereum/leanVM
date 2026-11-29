@@ -30,9 +30,9 @@ attribute [local instance] lexOrd
 /-- A tree of height 1 and width 1: a root over two leaves of 8 bytes. -/
 def leafL : Bytes := (List.range 8).map (·.toUInt8)
 def leafR : Bytes := (List.range 8).map (· + 100 |>.toUInt8)
-def digL : Digest := #v[1, 2, 3, 4]
-def digR : Digest := #v[5, 6, 7, 8]
-def rootD : Digest := #v[9, 9, 9, 9]
+def digL : Digest256 := #v[1, 2, 3, 4]
+def digR : Digest256 := #v[5, 6, 7, 8]
+def rootD : Digest256 := #v[9, 9, 9, 9]
 def nodeBytes : Bytes := digestBytes digL ++ digestBytes digR
 def toyIndex : SortedMap (List UInt64 × ℕ) Hits :=
   preimageIndex [(leafL, digL), (leafR, digR), (nodeBytes, rootD)]

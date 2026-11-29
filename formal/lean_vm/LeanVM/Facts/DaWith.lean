@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 the root, then the smallest valid nonce's ground challenge; zero for a root with no valid `u64`
 nonce, where the Rust search never ends. A DA claim's challenge is the root's where the outer
 verifier accepts it. -/
-def membershipChallengeOf (root : Digest) : E :=
+def membershipChallengeOf (root : Digest256) : E :=
   (Id.run (LeanDa.membershipChallengeWith (m := Id) keccakF1600 root)).getD 0
 
 end

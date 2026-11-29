@@ -94,10 +94,10 @@ theorem flatMemory_eq {n : ℕ} (f : Fin n → E) (tail : List ℕ) :
     (fun i ↦ by rw [flatMemoryFrom]; rfl) 0, List.drop_zero, encode_fin]
 
 /-- A Keccak digest: its four lanes. -/
-def flatDigest (d : Digest) (tail : List ℕ) : List ℕ :=
+def flatDigest (d : Digest256) (tail : List ℕ) : List ℕ :=
   d[0].toNat :: d[1].toNat :: d[2].toNat :: d[3].toNat :: tail
 
-theorem flatDigest_eq (d : Digest) (tail : List ℕ) : flatDigest d tail = encode d ++ tail := by
+theorem flatDigest_eq (d : Digest256) (tail : List ℕ) : flatDigest d tail = encode d ++ tail := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [a, b, c, e], _ => rfl
@@ -135,11 +135,11 @@ theorem flatKs_eq (l : List K) (tail : List ℕ) :
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- Keccak digests, then `tail`. -/
-def flatDigests : List Digest → List ℕ → List ℕ
+def flatDigests : List Digest256 → List ℕ → List ℕ
   | [], tail => tail
   | d :: ds, tail => flatDigest d (flatDigests ds tail)
 
-theorem flatDigests_eq (l : List Digest) (tail : List ℕ) :
+theorem flatDigests_eq (l : List Digest256) (tail : List ℕ) :
     l.length :: flatDigests l tail = encode l ++ tail :=
   listLoop_eq flatDigests flatDigest flatDigest_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 

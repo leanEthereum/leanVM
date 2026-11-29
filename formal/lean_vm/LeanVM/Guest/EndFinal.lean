@@ -123,7 +123,7 @@ coordinates, which the outer verifier's check that it holds implies) decodes to
 candidates. -/
 theorem decode_binds {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t)
-    {iv : Digest} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
+    {iv : Digest256} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
     (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decode t.memory).seed = iv ∧ (decode t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decode t.memory).seed (decode t.memory).statement iv s₀, Collides p.1 p.2 :=

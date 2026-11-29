@@ -29,7 +29,7 @@ def _root_.LeanVM.Protocol.Verifier.BytecodeClaim.cells (claim : BytecodeClaim) 
 /-- What a node knows of one child. -/
 structure ChildClaims where
   /-- The child's public input. -/
-  publicInput : Digest
+  publicInput : Digest256
   /-- The claim the child's proof makes. -/
   freshClaim : BytecodeClaim
   /-- The claim the child's statement defers. -/

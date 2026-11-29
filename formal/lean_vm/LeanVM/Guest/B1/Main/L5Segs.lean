@@ -43,7 +43,7 @@ theorem SameStreams.flatMap {A B : ℕ → List Pop} :
 /-- **The children's entries against `childSeg`**: each child's counts, claim lists' entries, deferred claim, DA
 digest and `verify_sub`'s entries agreeing with its pushes, the loop's agree with the children's segment, stream by
 stream. -/
-theorem l5Segs_honest {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness} {ex es : ℕ → ℕ}
+theorem l5Segs_honest {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness} {ex es : ℕ → ℕ}
     {px ps pv : ℕ → List Pop} {defer : ℕ → List E} {da : ℕ → E × E}
     (h : ∀ c (hc : c < w.children.length),
       gen ^ ex c = Hints.count w.children[c].statement.claims.xmss.length ∧

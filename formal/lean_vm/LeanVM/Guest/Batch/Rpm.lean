@@ -78,7 +78,7 @@ theorem movesOK_batchAny (M : ℕ) (bytecode : List K) : BMoves (boundedBatching
 
 /-! ## The duplex discipline -/
 
-theorem hOnly_hsRun : ∀ (fs : List (List Digest → Bytes)) (ds : List Digest),
+theorem hOnly_hsRun : ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
     HOnly (Seed.hsRun callKeccak256 fs ds)
   | [], _ => hOnly_pure _
   | f :: fs, ds => by
@@ -307,7 +307,7 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : KeccakState → m KeccakState) {α : Type} (xs : List E) :
     ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
       Q.after (xs.map Ev.read) = some p →
-      ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest × ℕ × ℕ)),
+      ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
         sp.ground = none →
         LeanVM.Protocol.Compile.run π P ⟨sp, xs ++ rest, os, roots⟩ =
           LeanVM.Protocol.Compile.run π Q ⟨sp, xs ++ rest, os, roots⟩ := by

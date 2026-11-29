@@ -112,7 +112,7 @@ theorem honestAdvice_complete : AdviceComplete honestAdvice :=
 /-! ## The statement's witness generation -/
 
 /-- **The statement's advice is `honestAdvice`**, on a bytecode of the guest's length. -/
-theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Digest)
+theorem prover_guestAdvice_eq {bytecode : List K} (h : bytecode.length = 2 ^ 23) (seed : Digest256)
     (s : NodeStatement) (w : NodeWitness) :
     guestAdvice bytecode seed s w = honestAdvice seed s w := by
   rw [guestAdvice, honestAdvice, guestStreams, ProverGuest.honestPushes_eq,

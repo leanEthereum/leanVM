@@ -132,7 +132,7 @@ theorem kid_segOf_sum : ∀ (ls : List ℕ) (c j : ℕ) (hc : c < ls.length), j 
 
 /-! ## A child -/
 
-variable (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+variable (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Child `c` of the honest run**, as `main_loop4` reads it. -/
 def hKid (c : ℕ) : KidH where

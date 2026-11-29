@@ -75,7 +75,7 @@ theorem loadHolds_gen {rd : Reader} {x : E} (h : rd g = some x) : LoadHolds rd g
 /-- **`MainCompletePE` from `main`'s completeness within a words bound, its tree's counts, pops and exactness.** -/
 theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (cnt : Tree → Opcode → ℕ) (b : Budget)
-    (T : Digest → NodeStatement → NodeWitness → Reader → Tree → Prop) (Bm : Digest → NodeStatement → NodeWitness → ℕ)
+    (T : Digest256 → NodeStatement → NodeWitness → Reader → Tree → Prop) (Bm : Digest256 → NodeStatement → NodeWitness → ℕ)
     (hfs : 2 ≤ fs fn_idx% «main»)
     (hmain : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
       ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bm seed s w ∧ Within L 0 n ∧ (∀ q ∈ L, fs fn_idx% «main» ≤ q.1) ∧
@@ -114,7 +114,7 @@ theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 route R's in `MainGoalsRR` and those with computed hints also in `MainGoalsRE`. -/
 theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     (b : Budget) {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
-    {Q : Digest → NodeStatement → NodeWitness → MainPops}
+    {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
     (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
     (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
@@ -193,7 +193,7 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
 /-- **`main` is complete within `mainBudget`, with its pops, every node exact.** -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
-    {Q : Digest → NodeStatement → NodeWitness → MainPops}
+    {Q : Digest256 → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
     (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
     (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)

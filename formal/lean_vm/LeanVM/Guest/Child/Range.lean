@@ -371,7 +371,7 @@ theorem inRange_verifyStackedOpening {μ r : ℕ} {level : Whir.Level} {rest : L
 /-- **`verifyExecutionClaims ev` opens in range**, from no commitment, for a bytecode evaluation
 `ev` whose bus phase commits nothing. -/
 theorem inRange_verifyExecutionClaims {ev : List K → List E → E → VerifierProgram Unit}
-    (hev : ∀ layout, NoCommit (verifyBusBalance ev layout)) (bytecode : List K) (publicInput : Digest) :
+    (hev : ∀ layout, NoCommit (verifyBusBalance ev layout)) (bytecode : List K) (publicInput : Digest256) :
     InRange (verifyExecutionClaims ev bytecode publicInput) [] fun _ _ ↦ True := by
   unfold verifyExecutionClaims
   simp only [VerifierProgram.bind_eq]
@@ -394,7 +394,7 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   exact InRange.nc_bind hrs fun _ _ ↦ inRange_verifyStackedOpening hcfg _
 
 /-- **The verifier program opens in range**, from no commitment. -/
-theorem inRange_leanVmProgram (bytecode : List K) (publicInput : Digest) :
+theorem inRange_leanVmProgram (bytecode : List K) (publicInput : Digest256) :
     InRange (leanVmVerifierProgram bytecode publicInput) [] fun _ _ ↦ True := by
   rw [leanVmProgram_eq]
   exact InRange.bind (Q := fun _ _ ↦ True)

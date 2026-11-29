@@ -46,7 +46,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 def utf8 (s : String) : List UInt8 := s.toUTF8.toList
 
 /-- A seed. -/
-def seed0 : Digest := keccak256 (utf8 "seed")
+def seed0 : Digest256 := keccak256 (utf8 "seed")
 
 /-! ## The deferring verifier -/
 
@@ -62,7 +62,7 @@ example (words : List K) : claimedBytecodeValue c words [0, 0] c.bytecodeValue =
   simp [claimedBytecodeValue, VerifierProgram.require, c]
 
 /-- The deferring verifier's seed is the deployed verifier's, from the deployed IV. -/
-example (bytecode : List K) (publicInput : Digest) :
+example (bytecode : List K) (publicInput : Digest256) :
     seed bytecode publicInput = keccakF1600 (seedInput (fiatShamirIv bytecode) publicInput) := rfl
 
 /-- A bytecode of 32 words. -/
@@ -93,7 +93,7 @@ example : ¬ shortClaim.HasBytecodeShape bytecode := by
   simp [BytecodeClaim.HasBytecodeShape, shortClaim, bytecode]
 
 /-- The digest is Keccak-256 of the preimage the collision candidates name. -/
-example (seed : Digest) (s : NodeStatement) :
+example (seed : Digest256) (s : NodeStatement) :
     statementDigest seed s = keccak256 (statementPreimage seed s) := rfl
 
 /-! ## The statement's encodings: known answers -/
@@ -177,7 +177,7 @@ def vectorStatement : NodeStatement :=
 /-! ## The DA claim -/
 
 /-- A root. -/
-def root : Digest := keccak256 []
+def root : Digest256 := keccak256 []
 
 #guard LeanVM.Da.membershipChallengeOf root != 0
 

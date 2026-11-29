@@ -121,7 +121,7 @@ theorem readU32sLinear_eq : readU32sLinear = readU32s := by
   | succ count ih => funext input; simp only [readU32sLinear, readU32s, readU32Linear_eq, ih]
 
 /-- `readDigest`. -/
-def readDigestLinear (input : Bytes) : Option (Digest × Bytes) :=
+def readDigestLinear (input : Bytes) : Option (Digest256 × Bytes) :=
   (readBytesLinear 32 input).map fun (head, rest) ↦
     (#v[littleEndianLane head 0, littleEndianLane head 1, littleEndianLane head 2,
       littleEndianLane head 3], rest)
@@ -131,7 +131,7 @@ theorem readDigestLinear_eq : readDigestLinear = readDigest := by
   simp only [readDigestLinear, readDigest, readBytesLinear_eq]
 
 /-- `readDigests`. -/
-def readDigestsLinear : (count : ℕ) → Bytes → Option (List Digest × Bytes)
+def readDigestsLinear : (count : ℕ) → Bytes → Option (List Digest256 × Bytes)
   | 0, input => some ([], input)
   | count + 1, input => do
     let (digest, input) ← readDigestLinear input
@@ -160,7 +160,7 @@ theorem readRowsLinear_eq : readRowsLinear = readRows := by
 
 /-- `readCarriedSiblings`. -/
 def readCarriedSiblingsLinear (positions : List ℕ) :
-    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest)) × Bytes)
+    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest256)) × Bytes)
   | _, 0, input => some ([], input)
   | level, remaining + 1, input => do
     let carried := carriedSiblings (levelNodes positions level)

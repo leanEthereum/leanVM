@@ -623,8 +623,8 @@ theorem keccakEvaluations_cost (hP : Includes P keccakEvaluationsC.costDeps) (D 
   omega
 
 theorem bytesInv_firstAnswers (P : MachineProgram) (hP : Includes P firstAnswersC.lam0.costDeps) (L D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (k : ℕ) : ∀ (pairs : List (List UInt8 × Protocol.Digest))
-      (m : SortedMap (List UInt8) Protocol.Digest),
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (k : ℕ) : ∀ (pairs : List (List UInt8 × Protocol.Digest256))
+      (m : SortedMap (List UInt8) Protocol.Digest256),
       (∀ p ∈ pairs, p.1.length ≤ L) → BytesInv L D m (pairs.length + k) →
       BytesInv L D (pairs.foldl (fun m p ↦ insertIfNew m p.1 p.2) m) k := by
   intro pairs
@@ -636,12 +636,12 @@ theorem bytesInv_firstAnswers (P : MachineProgram) (hP : Includes P firstAnswers
       (firstAnswersStep_amortized P hP L D W hW m (pairs.length + k)
         (by simpa [Nat.add_right_comm] using h) p (hp p (by simp))).1
 
-theorem answerPairs_length_le (f : List UInt8 → Option Protocol.Digest) (keys : List (List UInt8)) :
+theorem answerPairs_length_le (f : List UInt8 → Option Protocol.Digest256) (keys : List (List UInt8)) :
     (answerPairs f keys).length ≤ keys.length := by
   unfold answerPairs; exact List.length_filterMap_le _ _
 
-theorem mem_answerPairs_fst {f : List UInt8 → Option Protocol.Digest} {keys : List (List UInt8)}
-    {p : List UInt8 × Protocol.Digest} (h : p ∈ answerPairs f keys) : p.1 ∈ keys := by
+theorem mem_answerPairs_fst {f : List UInt8 → Option Protocol.Digest256} {keys : List (List UInt8)}
+    {p : List UInt8 × Protocol.Digest256} (h : p ∈ answerPairs f keys) : p.1 ∈ keys := by
   unfold answerPairs at h
   obtain ⟨x, hx, hp⟩ := List.mem_filterMap.1 h
   obtain ⟨d, -, rfl⟩ := Option.map_eq_some_iff.1 hp

@@ -108,7 +108,7 @@ def readState (a : Array ℕ) (i : ℕ) : Option (KeccakState × ℕ) :=
   | none => none
 
 /-- A Keccak digest: `4` lanes. -/
-def readDigest (a : Array ℕ) (i : ℕ) : Option (Digest × ℕ) :=
+def readDigest (a : Array ℕ) (i : ℕ) : Option (Digest256 × ℕ) :=
   match readU64s a 4 i with
   | some (r, j) =>
     let v := r.toArray
@@ -116,7 +116,7 @@ def readDigest (a : Array ℕ) (i : ℕ) : Option (Digest × ℕ) :=
   | none => none
 
 /-- `n` digests. -/
-def readDigests (a : Array ℕ) : ℕ → ℕ → Option (List Digest × ℕ)
+def readDigests (a : Array ℕ) : ℕ → ℕ → Option (List Digest256 × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
     match readDigest a i with
@@ -406,7 +406,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_state (x : KeccakState) : (Machine.encode x).length = 25 := by
   rw [Machine.encode_vector]
   simp [List.length_flatMap]
-@[simp] theorem len_digest (x : Digest) : (Machine.encode x).length = 4 := by
+@[simp] theorem len_digest (x : Digest256) : (Machine.encode x).length = 4 := by
   rw [Machine.encode_vector]
   simp [List.length_flatMap]
 
@@ -506,7 +506,7 @@ theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (Machine.encode s))
   simp only [readState, hr, List.size_toArray, Vector.length_toList, dite_true]
   rfl
 
-theorem readDigest_at {s : Digest} {i : ℕ} (h : At A i (Machine.encode s)) :
+theorem readDigest_at {s : Digest256} {i : ℕ} (h : At A i (Machine.encode s)) :
     readDigest A i = some (s, i + (Machine.encode s).length) := by
   rw [Machine.encode_vector] at h ⊢
   have hr := readU64s_at h
@@ -514,7 +514,7 @@ theorem readDigest_at {s : Digest} {i : ℕ} (h : At A i (Machine.encode s)) :
   simp only [readDigest, hr, List.size_toArray, Vector.length_toList, dite_true]
   rfl
 
-theorem readDigests_at {l : List Digest} {i : ℕ} (h : At A i (l.flatMap Machine.encode)) :
+theorem readDigests_at {l : List Digest256} {i : ℕ} (h : At A i (l.flatMap Machine.encode)) :
     readDigests A l.length i = some (l, i + (l.flatMap Machine.encode).length) :=
   many_at _ _ (fun _ ↦ rfl)
     (fun n _ _ j hx ↦ by rw [readDigests, hx]; dsimp only; cases readDigests A n j <;> rfl)
@@ -819,11 +819,11 @@ theorem readState_eq (a : Array ℕ) (i : ℕ) :
   simp only [readState, Parse.parse, parseVector, readU64s_eq, bindP]
   match_eq
 
-theorem readDigest_eq (a : Array ℕ) (i : ℕ) : readDigest a i = Parse.parse (α := Digest) a i := by
+theorem readDigest_eq (a : Array ℕ) (i : ℕ) : readDigest a i = Parse.parse (α := Digest256) a i := by
   simp only [readDigest, Parse.parse, parseVector, readU64s_eq, bindP]
   match_eq
 
-theorem readDigests_eq (a : Array ℕ) : ∀ n i, readDigests a n i = Parse.many (α := Digest) a n i :=
+theorem readDigests_eq (a : Array ℕ) : ∀ n i, readDigests a n i = Parse.many (α := Digest256) a n i :=
   many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
     rw [readDigests]; simp only [bindP]; match_eq) (readDigest_eq a)
 

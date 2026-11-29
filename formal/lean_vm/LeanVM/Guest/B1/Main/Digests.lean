@@ -119,7 +119,7 @@ theorem daDigestAt_of_loads {σ : Val} {k : ℕ} {d0 d1 : E}
 
 /-! ## The statement -/
 
-theorem digestBytes_of_cells {d : Digest} {a b : E} (h : [a, b] = digestCells d) :
+theorem digestBytes_of_cells {d : Digest256} {a b : E} (h : [a, b] = digestCells d) :
     digestBytes d = cellsBytes [a, b] := by
   rw [digestBytes_eq_cells]
   simp only [digestCells, List.cons.injEq, and_true] at h
@@ -131,7 +131,7 @@ theorem cellsBytes_eight (a b c d e f g h : E) :
   simp [cellsBytes]
 
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
-theorem statementDigest_parts {seed : Digest} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
+theorem statementDigest_parts {seed : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
     {defer : List E} (hseed : digestBytes seed = cellsBytes [s0, s1])
     (hx : digestBytes (claimListDigest HashSig.PublicKey.toBytes s.claims.xmss) = cellsBytes [x0, x1])
     (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])

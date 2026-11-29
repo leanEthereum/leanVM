@@ -74,7 +74,7 @@ theorem memReader_cost_deployed (hP : Includes P memReaderC.costDeps) {κ : ℕ}
 /-! ## The output side -/
 
 /-- A decoding of its fields (`decodedOfC`): `7`. -/
-theorem decodedOf_cost (hP : Includes P decodedOfC.costDeps) (s : LeanVM.Protocol.Digest)
+theorem decodedOf_cost (hP : Includes P decodedOfC.costDeps) (s : LeanVM.Protocol.Digest256)
     (st : LeanVM.Node.NodeStatement) (w : LeanVM.Node.NodeWitness) :
     machineCost P decodedOfC.costIdx [encodeValue s, encodeValue st, encodeValue w] = 7 := by
   rw [decodedOfC.costEq P hP]

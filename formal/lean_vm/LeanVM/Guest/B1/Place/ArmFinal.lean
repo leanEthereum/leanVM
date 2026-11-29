@@ -105,7 +105,7 @@ theorem open_stacked_completeAtOT_of (hLR : level_residual_completeAt_Spec)
     {Bd : Option (FnId → ℕ)} (hleaf : ∀ Bk ∈ Bd, OsLeafBounds fs Bk)
     (hHB : ∀ Bk ∈ Bd, HelperBounds fs cert κ) (hfs : ∀ Bk ∈ Bd, ∀ f, fs f < 2 ^ 32)
     (htl : ∀ Bk ∈ Bd, ∀ f, fs (tailKey f) ≤ fs f)
-    {S : KeccakState} {root : Digest} {target cur tabs : E} {xs : List E} {w : WhirEnd}
+    {S : KeccakState} {root : Digest256} {target cur tabs : E} {xs : List E} {w : WhirEnd}
     (H : OsHonestA (osCfgR (μ - minOpenLog) (r - 1))
       (rateSel r :: capOf S ++ [target, (digestHalves root).1, (digestHalves root).2, cur, tabs])
       cur tabs xs w.target w.inner w.residual (w.point ++ List.replicate (pointCap - μ) 0)

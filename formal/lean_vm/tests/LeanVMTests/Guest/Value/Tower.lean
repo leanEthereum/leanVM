@@ -193,8 +193,8 @@ def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
 /-! ## The seed and the duplex -/
 
 /-- Two digests. -/
-def d1 : Digest := keccak256 (bytes 5)
-def d2 : Digest := keccak256 (bytes 9)
+def d1 : Digest256 := keccak256 (bytes 5)
+def d2 : Digest256 := keccak256 (bytes 9)
 
 #guard toNats (absorbChunks 1 zeroState (cellsBytes [(digestHalves d1).1, (digestHalves d1).2,
   (digestHalves d2).1, (digestHalves d2).2])) = toNats (keccakF1600 (Compile.seedInput d1 d2))

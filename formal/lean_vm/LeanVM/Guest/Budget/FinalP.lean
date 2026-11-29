@@ -45,7 +45,7 @@ def MainCompleteP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree �
 
 /-- **`main`'s callees' entries against their segments of the honest pushes** on the memory `rd`, a loop not
 entered popping `[]`. -/
-structure MainSegs (fs : FnId → ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
+structure MainSegs (fs : FnId → ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) (q : MainPops)
     (rd : Reader) : Prop where
   cx : SameStreams (q.px rd) (Hints.listPushes "claims"
     (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))

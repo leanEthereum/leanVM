@@ -110,7 +110,7 @@ theorem runnerPrice_le (lay : LayoutLite) (ℓ : ℕ) (hF : LayoutFacts lay) (h�
 /-- **The price where the extraction succeeds within the budget**, the entry's `14` included, at
 every admissible shape the announced sizes and the trace give. -/
 theorem asPrice_le (N ℓ : ℕ) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
-    (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) (hℓ : ℓ ≤ 30) (hF : LayoutFacts lay)
+    (roots : List (LeanVM.Protocol.Digest256 × ℕ × ℕ)) (hℓ : ℓ ≤ 30) (hF : LayoutFacts lay)
     (h1 : 16 ≤ lay.stackLog) (h2 : lay.stackLog ≤ 30) (h3 : 1 ≤ ρ) (h4 : ρ ≤ 4)
     (hroots : RootsOk lay.stackLog ρ (roots.map Prod.snd))
     (hsh : TraceShape lay.stackLog 0 ((Whir.ladder lay.stackLog ρ).getD []) tr) :

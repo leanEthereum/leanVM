@@ -89,7 +89,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- A Keccak-256 digest: its `32` bytes as four little-endian 64-bit words, the first four lanes of
 the last state. -/
-abbrev Digest := Vector UInt64 4
+abbrev Digest256 := Vector UInt64 4
 
 namespace KeccakHash
 
@@ -136,14 +136,14 @@ def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m Ke
 
 /-- **Keccak-256 over a permutation `π`**, in any monad: `⌊len/136⌋` whole blocks, then the
 padded last one, from the zero state; the digest is the first four lanes. -/
-def keccak256With (data : List UInt8) : m Digest := do
+def keccak256With (data : List UInt8) : m Digest256 := do
   let state ← absorbWith π (data.length / rate) (Vector.replicate 25 0) data
   pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
 end With
 
 /-- **Keccak-256 of a byte string**: Keccak-256 over Keccak-f[1600]. -/
-def keccak256 (data : List UInt8) : Digest :=
+def keccak256 (data : List UInt8) : Digest256 :=
   Id.run (keccak256With (fun s ↦ pure (keccakF1600 s)) data)
 
 /-! ### Bytes of words and digests -/
@@ -153,7 +153,7 @@ def wordBytes (w : UInt64) : List UInt8 :=
   (List.range 8).map fun k ↦ (w >>> (8 * k).toUInt64).toUInt8
 
 /-- The 32 bytes of a digest: its words, little-endian. -/
-def digestBytes (digest : Digest) : List UInt8 := digest.toList.flatMap wordBytes
+def digestBytes (digest : Digest256) : List UInt8 := digest.toList.flatMap wordBytes
 
 end KeccakHash
 
