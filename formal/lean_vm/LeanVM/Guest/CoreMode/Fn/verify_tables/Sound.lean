@@ -20,7 +20,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw)
 
 public section
@@ -28,7 +28,7 @@ public section
 /-- **`verify_tables`' reads past its table sumcheck** (`vtStC`) at an honest instance: the last record's cursor
 `σ cursor@5` is `14 + 3n` words past the frame's cursor (`Tables.vt_zc_run`, `vt_cur13`), which `VtQ` puts `p` words into
 the stream with room for `1009`. -/
-theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.vtStC fn x = true) : x.Holds σ := by
   match x, h with
@@ -40,7 +40,7 @@ theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := vtQ_all hr I hI σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-    have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+    have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
     obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
     obtain ⟨-, xs, pts, cl, -, -, -, -, e2647, -⟩ := B1.Tables.vt_zc_run hH hn34 hgn
@@ -64,10 +64,10 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
@@ -84,7 +84,7 @@ theorem l10_atoms_fn :
   decide +kernel
 
 /-- **`verify_tables`' rounds loop's cursor** in the stream: `VtLQ` and the iteration's record and load. -/
-theorem st_vt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_vt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node name% «verify_tables_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧ q + 3 ≤ 8192 := by
@@ -109,7 +109,7 @@ end LeanVM.Guest.EndExec
 
 namespace LeanVM.Guest.CoreMode.Own.verify_tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.EndExec
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.EndExec
 open LeanVM.Protocol.Verifier (gen)
 
 public section
@@ -137,10 +137,10 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   · exact ⟨lm, show lm < 33 by omega, hds 0 (by simp)⟩
   · -- `dims_g`'s other words: the tables' log-heights, below `31`, by its body (`vt_pads`)
     obtain ⟨args, rets, hJv⟩ := inst_valid' hr hJ hJt
-    have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+    have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
     obtain ⟨-, hbJ⟩ := Res.holds_of_valid hfs hJv B1.VerifySub.find_vt
     obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) B1.VerifySub.find_vt hbJ
-    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨τ, -, -, h1, h2, -⟩ := B1.Tables.vt_pads (by omega) r.img σ hVt k hk
     exact ⟨τ, h1, h2⟩
 

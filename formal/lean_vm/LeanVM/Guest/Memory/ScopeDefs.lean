@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Bridge.PairDefs
+public import LeanVM.Guest.CoreMode.Fam.Spine
 public import LeanVM.Core.Memory.Eval
 
 /-!
@@ -24,7 +24,7 @@ recursion). A body is checked as `allB p body (spineE body)`.
 namespace LeanVM.Guest.Memory
 
 open LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.Bridge (noRet noRetArms)
+open LeanVM.Guest.Res (noRet noRetArms)
 
 @[expose] public section
 

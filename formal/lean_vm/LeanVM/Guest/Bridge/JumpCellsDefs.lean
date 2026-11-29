@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Core.Memory.Static
 public import LeanVM.Core.Renumber
+public import LeanVM.Guest.CoreMode.HeapBase
 
 /-!
 # The jump cells' data
@@ -28,24 +29,6 @@ namespace LeanVM.Guest.Bridge
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B2C
 
 @[expose] public section
-
-mutual
-/-- Every statement of a block, nested ones included. -/
-def stmtsOf : List Stmt → List Stmt
-  | [] => []
-  | s :: ss => s :: (stmtsSub s ++ stmtsOf ss)
-
-/-- The statements nested in a statement. -/
-def stmtsSub : Stmt → List Stmt
-  | .ite _ z n => stmtsOf z ++ stmtsOf n
-  | .match_ _ arms => stmtsArms arms
-  | _ => []
-
-/-- The statements of arms. -/
-def stmtsArms : List (List Stmt) → List Stmt
-  | [] => []
-  | a :: as => stmtsOf a ++ stmtsArms as
-end
 
 mutual
 /-- The conditions of a block's branches and conditional calls, nested ones included. -/

@@ -19,18 +19,18 @@ import LeanVM.Guest.Data.ValNames.«column_selector__L»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC baseC vw csSub)
 
 public section
 
 /-- **`column_selector`'s lowest digit at an honest instance** (`cs`): the read lies in its strided
 table. -/
-theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.name = B1.Tables.lName "column_selector" κ) :
     (csSub κ).Holds σ := by
-  have hκ28 : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ28 : r.κ ≤ 28 := hr.log28
   have hfn : f = B1.Tables.lName "column_selector" κ := by rw [← find_name' hf, hname]
   obtain ⟨fn', hfc, hps, hbody⟩ := B1.Tables.csFound hκ
   rw [← hfn] at hfc
@@ -41,7 +41,7 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   obtain ⟨o, ho, hal, h0, hG⟩ := hH
   -- the body at the instance's valuation
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
   rw [hbody, holdsList_append, holdsList_noRet _ (B1.Tables.csPre_noRet κ)] at hb
   obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img hb.1 hG ho hal h0
