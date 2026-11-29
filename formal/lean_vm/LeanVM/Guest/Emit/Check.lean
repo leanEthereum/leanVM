@@ -21,7 +21,10 @@ public import LeanVM.Guest.Emit.Emit
   the emitter rejects fails the check.
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
-* `retOk cf C`: every `ret` returns `C.nret` words, and `C.post` is empty.
+* `retOk cf C`: the body ends in a `ret`, every `ret` returns `C.nret` words (none in `main`), and
+  `C.post` is empty.
+* `entryOk cf C A`: the parameters at the cells from `2`, a loop helper's own frame pointer cell in
+  its entry environment.
 * `arityOk cf ss`: every call names a callee of `ss` of its arity.
 * `freshOk X cf A`: the emitter met no freshness violation (`St.bad`): on every path, a cell is
   written once. A write is fresh (unwritten on every path); or a check of a word the instruction
@@ -126,10 +129,29 @@ def retsA (n : ℕ) : List (List Core.Stmt) → Bool
   | a :: as => retsL n a && retsA n as
 end
 
-/-- **The returns' check**: every `ret` returns the certificate's number of words, and the function
-has no bounds after (`Cert.post`), which the emitter does not discharge: a function with them takes
-the local check (`runSound_of_localPass`). -/
-def retOk (cf : Core.Fn) (C : Cert) : Bool := retsL C.nret cf.body && C.post.isEmpty
+/-- The block's last statement is a `ret`: it never falls through its end. -/
+def lastRet : List Core.Stmt → Bool
+  | [] => false
+  | [.ret _] => true
+  | [_] => false
+  | _ :: s :: ss => lastRet (s :: ss)
+
+/-- **The returns' check**: the body ends in a `ret`, every `ret` returns the certificate's number of
+words (none in `main`), and the function has no bounds after (`Cert.post`), which the emitter does
+not discharge: a function with them takes the local check (`runSound_of_localPass`). -/
+def retOk (cf : Core.Fn) (C : Cert) : Bool :=
+  lastRet cf.body && retsL C.nret cf.body && C.post.isEmpty && (!C.facts.fpOne || Nat.beq C.nret 0)
+
+/-- **The entry's check**: the cells within the cells' tree (`indexDepth`), the parameters in the
+cells from `2` (`runAt`), and a loop helper's own
+frame pointer cell `A.fp0`, the scope's at entry, one its entry environment holds the frame pointer
+(written by its caller). -/
+noncomputable def entryOk (cf : Core.Fn) (C : Cert) (A : Choices) : Bool :=
+  Nat.blt C.locs.length (2 ^ indexDepth) && C.locs.all (fun c ↦ Nat.blt (c + 1) (2 ^ indexDepth)) &&
+  runAt (locTrieFrom C.locs 0 .nil) 2 cf.params &&
+    (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with
+      | some (.fpg 0) => true
+      | _ => false))
 
 /-- A callee among the signatures `ss` named `f` takes `na` arguments and returns `nr` words. -/
 def sigIs (ss : List Sig) (f : String) (na nr : ℕ) : Bool :=
