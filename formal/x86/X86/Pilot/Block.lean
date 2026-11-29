@@ -40,9 +40,6 @@ sym_walk wM := run code jumps [27, 34] 18 SB
 sym_walk wD := run code jumps [] 28 ((divState .W64 .rcx (leafState (run code jumps [27, 34] 18 SB) 1 SB)).getD SB)
 sym_walk wE := run code jumps [] 35 ((divState .W32 .rcx (leafState (run code jumps [27, 34] 18 SB) 0 SB)).getD SB)
 
-/-- The callee-saved registers as at the walk's start. -/
-def csOk (S : SState) : Bool := ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun q => S.reg q == some (.reg q)
-
 /-- The products' bound test: both operands below `2 ^ 32`. -/
 def fitS (x y : Sym) : SBool := .cmp .eq .W64 (.bin .shr .W64 (.bin .or .W64 x y) (.lit 32)) (.lit 0)
 
@@ -96,15 +93,6 @@ def Post (m m' : MachineData) : Prop :=
 
 section
 variable [Host]
-
-theorem cs_of {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (h : csOk S = true) :
-    ∀ r, calleeSaved r = true → d.regs.get64 r = env.regs r := by
-  intro r hr
-  have hq : ∀ q ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64), S.reg q = some (.reg q) := by
-    simpa [csOk, List.all_eq_true] using h
-  have hmem : r ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64) := by
-    cases r <;> simp [calleeSaved] at hr ⊢
-  exact hm.regs r _ (hq r hmem)
 
 omit [Host] in
 /-- The bound test passed: both operands below `2 ^ 32`. -/
@@ -167,7 +155,7 @@ theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     intro S st' hm' hax hsp hcs hmem hpc' hdx
     have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hmem
     refine ⟨?_, ?_, (hm'.regs .rax _ hax).trans hA.r8, hdx, hd.trans hA.dmem,
-      fun r hr => (cs_of hm' hcs r hr).trans (hA.cs r hr), hd ▸ hA.dmem ▸ Kept.refl _, hm'.df.trans hA.df⟩
+      fun r hr => (hm'.calleeSaved hcs r hr).trans (hA.cs r hr), hd ▸ hA.dmem ▸ Kept.refl _, hm'.df.trans hA.df⟩
     · rw [hpc', show (Sym.load 0 0 8).eval E = E.load 0 0 8 from rfl,
         load_eq (m := st.data) (R := [(rspOf m, 8)]) (r := 0) rfl hmap' (by decide), BitVec.add_zero,
         hA.dmem, ← hA.rsp]
@@ -264,7 +252,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
         (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st2 :=
     fun S st2 hm2 h2cx h2di h2si h2sp h2cs h2mem hpc2 hr8 => tail hp ⟨hk0, hmap, hnw⟩ st2
       ⟨hpc2, (hm2.regs .rsp _ h2sp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), hm2.regs .rcx _ h2cx,
-        hm2.regs .rdi _ h2di, hm2.regs .rsi _ h2si, hr8, cs_of hm2 h2cs, Match.dmem_eq hm2 hwf h2mem, hm2.df⟩
+        hm2.regs .rdi _ h2di, hm2.regs .rsi _ h2si, hr8, hm2.calleeSaved h2cs, Match.dmem_eq hm2 hwf h2mem, hm2.df⟩
   have hp1 : p1S.eval E = m.regs.get64 .rsi * m.regs.get64 .rdi := rfl
   refine walk_then hp wA hwf (by walk_ret) rfl hm ⟨fun st1 ⟨_, hc1, _⟩ => ?_, fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_,
     fun ⟨d1, pc1⟩ ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩

@@ -95,6 +95,35 @@ theorem Match.sameOutside_within (hm : Match env S m) (hwf : env.WF) {lim : List
   obtain ⟨⟨hr, hlo⟩, hle⟩ := hpw
   exact ⟨p, hp, b, sz, hr ▸ hb, by omega, by omega⟩
 
+/-- **The frame of a walk, in one region**: where every range of `lim` lies in bytes `[lo, hi)` of region `r`, memory
+outside them is as it was. -/
+theorem Match.sameOutside_range (hm : Match env S m) (hwf : env.WF) {lim : List (Nat × Nat × Nat)}
+    (h : writesWithin S lim = true) {r : Nat} {b : BitVec 64} {sz lo hi : Nat} (hb : env.regions[r]? = some (b, sz))
+    (hnw : NoWrap b hi) (hlim : lim.all (fun p => p.1 == r && decide (lo ≤ p.2.1) && decide (p.2.2 ≤ hi)) = true) :
+    SameOutside env.mem0 m.dmem (InRange (b + BitVec.ofNat 64 lo) (hi - lo)) := by
+  unfold NoWrap at hnw
+  refine (hm.sameOutside_within hwf h).mono fun q ⟨p, hp, b', sz', hbq, h1, h2⟩ => ?_
+  have hp' := List.all_eq_true.mp hlim p hp
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hp'
+  obtain ⟨⟨hr, hlo⟩, hhi⟩ := hp'
+  rw [hr, hb, Option.some.injEq, Prod.mk.injEq] at hbq
+  obtain ⟨rfl, rfl⟩ := hbq
+  rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
+  omega
+
+/-- The callee-saved registers as at the walk's start. -/
+def csOk (S : SState) : Bool := ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun q => S.reg q == some (.reg q)
+
+/-- **The callee-saved registers** a walk leaves as `csOk` says are the environment's. -/
+theorem Match.calleeSaved (hm : Match env S m) (h : csOk S = true) :
+    ∀ r, calleeSaved r = true → m.regs.get64 r = env.regs r := by
+  intro r hr
+  have hq : ∀ q ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64), S.reg q = some (.reg q) := by
+    simpa [csOk, List.all_eq_true] using h
+  have hmem : r ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64) := by
+    cases r <;> simp [X86.calleeSaved] at hr ⊢
+  exact hm.regs r _ (hq r hmem)
+
 omit [Labels] in
 /-- The bytes of a mapped word. -/
 theorem _root_.X86.get?_of_word {d : DataMem} {a : BitVec 64} (hmap : Mapped d a 8) {i : Nat} (hi : i < 8) :

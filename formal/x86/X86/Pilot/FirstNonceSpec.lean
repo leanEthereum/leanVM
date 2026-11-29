@@ -200,18 +200,10 @@ theorem empty_ret {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
 theorem frame_F {F P : BitVec 64} {d d' : MachineData} {S : SState} {ret : BitVec 64} (hF : NoWrap F 2752)
     (hm : Match (Env.ofMachine d [(F, 2752), (P, 200)] (fun _ => 0) ret) S d')
     (hwf : (Env.ofMachine d [(F, 2752), (P, 200)] (fun _ => 0) ret).WF) {lim : List (Nat × Nat × Nat)}
-    (hw : writesWithin S lim = true) (hlim : lim.all (fun p => p.1 == 0 && decide (p.2.2 ≤ 2752)) = true) :
+    (hw : writesWithin S lim = true)
+    (hlim : lim.all (fun p => p.1 == 0 && decide (0 ≤ p.2.1) && decide (p.2.2 ≤ 2752)) = true) :
     SameOutside d.dmem d'.dmem (InRange F 2752) := by
-  have hF' := hF
-  unfold NoWrap at hF'
-  refine (hm.sameOutside_within hwf hw).mono fun q ⟨p, hp, b, sz, hbq, h1, h2⟩ => ?_
-  have h := List.all_eq_true.mp hlim p hp
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
-  obtain ⟨hr, hle⟩ := h
-  rw [hr] at hbq
-  simp only [Env.ofMachine_regions, List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hbq
-  obtain ⟨rfl, rfl⟩ := hbq
-  exact (inRange_iff (by omega)).mpr ⟨by omega, by omega⟩
+  simpa using hm.sameOutside_range hwf hw (r := 0) (sz := 2752) (lo := 0) rfl hF hlim
 
 /-- Back from `memset`, before the splat. -/
 structure AtSplat (k : Nat) (m : MachineData) (st : MachineState) : Prop where

@@ -41,9 +41,6 @@ def rowS : Sym := .bin .add .W64 (.load 0 8 8) (.bin .shl .W64 stS (.lit 3))
 /-- What the row leaves from its offset. -/
 def remS : Sym := .bin .sub .W64 (.load 0 16 8) stS
 
-/-- The callee-saved registers as at the walk's start. -/
-def csOk (S : SState) : Bool := ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64).all fun q => S.reg q == some (.reg q)
-
 theorem tA_ok : (tA.S3.reg .rcx == some rowS && tA.S3.reg .rax == some (.lit 0) && tA.S3.reg .rdi == some (.lit 0) &&
     tA.S3.reg .rdx == some (.reg .rdx) && tA.S3.reg .rsi == some (.reg .rsi) && tA.S3.reg .rsp == some (.ptr 1 0) &&
     csOk tA.S3 && tA.S3.mem == [] && tA.S2.reg .rax == some (.lit 0) && tA.S2.reg .rsp == some (.ptr 1 8) &&
@@ -96,15 +93,6 @@ def Post (m m' : MachineData) : Prop :=
 
 section
 variable [Host]
-
-theorem cs_of {env : Env} {S : SState} {d : MachineData} (hm : Match env S d) (h : csOk S = true) :
-    ∀ r, calleeSaved r = true → d.regs.get64 r = env.regs r := by
-  intro r hr
-  have hq : ∀ q ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64), S.reg q = some (.reg q) := by
-    simpa [csOk, List.all_eq_true] using h
-  have hmem : r ∈ ([.rbx, .rbp, .r12, .r13, .r14, .r15] : List Reg64) := by
-    cases r <;> simp [calleeSaved] at hr ⊢
-  exact hm.regs r _ (hq r hmem)
 
 /-- At the return: RAX the XOR of the row `R`'s words at `block`'s set bits below `layer`. -/
 def Fin (m : MachineData) (R : BitVec 64) (st : MachineState) : Prop :=
@@ -200,7 +188,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} {R : BitVec 64}
     have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hmem
     refine ⟨hpc', hlt', hax, (hm'.regs .rcx _ hcx).trans hT.rcx, (hm'.regs .rdx _ hdx).trans hT.rdx,
       (hm'.regs .rsi _ hsi).trans hT.rsi, ?_, (hm'.regs .rsp _ hsp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
-      fun r hr => (cs_of hm' hcs r hr).trans (hT.cs r hr), hd.trans hT.dmem, hm'.df.trans hT.df⟩
+      fun r hr => (hm'.calleeSaved hcs r hr).trans (hT.cs r hr), hd.trans hT.dmem, hm'.df.trans hT.df⟩
     rw [hm'.regs .rdi _ hdi]
     show BinOp.apply .add .W64 (st.data.regs.get64 .rdi) (BitVec.ofNat 64 1) = _
     simp only [BinOp.apply, low_W64, ext_W64]
@@ -213,7 +201,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} {R : BitVec 64}
     intro S st' hm' hcs hmem hsp hpc' hj hax
     have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hmem
     refine ⟨?_, ?_, hax.trans (by rw [hj]), hd.trans hT.dmem,
-      fun r hr => (cs_of hm' hcs r hr).trans (hT.cs r hr), hd ▸ hT.dmem ▸ Kept.refl _, hm'.df.trans hT.df⟩
+      fun r hr => (hm'.calleeSaved hcs r hr).trans (hT.cs r hr), hd ▸ hT.dmem ▸ Kept.refl _, hm'.df.trans hT.df⟩
     · rw [hpc', show (Sym.load 1 0 8).eval E = E.load 1 0 8 from rfl,
         load_eq (r := 1) rfl hmapK (by decide), BitVec.add_zero, hT.dmem]
       rfl
@@ -321,7 +309,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
       rw [h1]
       rfl
     have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem2
-    refine ⟨?_, ?_, ?_, hd, fun r hr => cs_of hm' hcs2 r hr, hd ▸ Kept.refl _, hm'.df⟩
+    refine ⟨?_, ?_, ?_, hd, fun r hr => hm'.calleeSaved hcs2 r hr, hd ▸ Kept.refl _, hm'.df⟩
     · rw [show st'.pc = Int64.ofBitVec ((Sym.load 1 0 8).eval E) from hpc', show (Sym.load 1 0 8).eval E = E.load 1 0 8 from rfl,
         load_eq (r := 1) rfl hpre.kMap (by decide), BitVec.add_zero]
       rfl
@@ -342,7 +330,7 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
     have hd : st'.data.dmem = m.dmem := Match.dmem_eq hm' hwf hmem
     have hT : THead k m (rowOf m) 0 st' := ⟨hpc', hl0, (hm'.regs .rax _ hax).trans rfl,
       (hm'.regs .rcx _ hcx).trans hrow, hm'.regs .rdx _ hdx, hm'.regs .rsi _ hsi, (hm'.regs .rdi _ hdi).trans rfl,
-      (hm'.regs .rsp _ hsp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), cs_of hm' hcs, hd, hm'.df⟩
+      (hm'.regs .rsp _ hsp).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), hm'.calleeSaved hcs, hd, hm'.df⟩
     exact Sym.loop (Q := Fin m (rowOf m)) (fun n st => ∃ j, n = layerOf m - j ∧ THead k m (rowOf m) j st)
       (fun _ st ⟨j, hj, hT⟩ => Eventually.mono (turn hp hpre.rMap hpre.rNw hpre.rK hpre.kMap hpre.kNw st hT)
         fun st' h => h.elim .inl fun hT' => .inr ⟨layerOf m - (j + 1), by have := hT.lt; have := hT'.lt; omega,
