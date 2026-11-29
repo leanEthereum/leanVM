@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.MonoChain
 public import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.Kid
+public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResA
@@ -43,7 +43,6 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B1
 open LeanVM.Guest.B2C (idxOf fsN cellJ)
-open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec

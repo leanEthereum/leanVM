@@ -29,7 +29,6 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit topAtoms topSels selOf powOf constOf rcBound)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -128,8 +127,6 @@ theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : C
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## Products -/
@@ -142,23 +139,17 @@ end
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A read guarded by the side section -/
 
 section
 
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
-
 end
 
 /-! ## A run inside the run up to a factor times a constant -/
 
 section
-
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ} {w : Wit}
 
 end
 

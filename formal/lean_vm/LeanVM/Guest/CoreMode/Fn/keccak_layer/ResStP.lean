@@ -281,7 +281,7 @@ theorem loopQ_step (hr : r.Ok) :
     obtain rfl : fI = f := (hnI.symm.trans hS).trans hfL.symm
     obtain rfl : fnI = fn := Option.some.inj (hfI.symm.trans (by rw [hfL]; exact hfn))
     obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ :=
-      loop_tail_hdr hfI hl (by rw [hbc]; exact List.not_mem_nil) hIt hw hh hci hcf
+      loop_tail_hdr hr hfI hl (by rw [hbc]; exact List.not_mem_nil) hI hIt hw hh hci hcf
     -- the parameters: the counter stepped, the rest kept
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps

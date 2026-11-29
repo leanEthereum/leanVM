@@ -13,7 +13,6 @@ public import LeanVM.Guest.EndExecW
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
-open LeanVM.Guest.B2C (idxOf fn_of_idx kidHdr)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -49,7 +48,7 @@ theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r
   obtain ⟨rfl, rfl⟩ := List.cons.inj hps''
   simp only [Res.endVal, hps, h1] at hm
   rw [hσ0, Res.ofK_gpow_add, ← Value.gen_pow_eq_ofK] at hm
-  have hT : r.T.total r.fs ≤ 2 ^ 28 := (le_two_pow_logMem _).trans (Nat.pow_le_pow_right (by norm_num) hκ)
+  have hT : r.T.total r.fs ≤ 2 ^ 28 := hr.total.trans (Nat.pow_le_pow_right (by norm_num) hκ)
   rw [hJt] at hb
   have := Value.gen_pow_inj (by omega) (by omega) hm
   exact ⟨e1, by omega, by rw [hσ0, Value.gen_pow_eq_ofK]⟩
@@ -83,23 +82,16 @@ theorem loop_tail {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find
   exact ⟨p0, prest, i0, hps, rfl, hi0, by simp⟩
 
 /-- **A loop helper's tail call keeps its header** (`r.H`), as `loop_tail`. -/
-theorem loop_tail_hdr {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
-    (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst} {σI : Val} {bufsI : List ℕ}
+theorem loop_tail_hdr (hr : r.Ok) {rd : Reader} {fI : String} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
+    (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σI : Val} {bufsI : List ℕ}
     {kidsI : List Tree} (hIt : I.t = .node fI σI bufsI kidsI) {es : List Ev} {vs : List V}
     (hw : walk σI fnI.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σI) {i : ℕ} {c : Call}
     (hci : (calls es)[i]? = some c) (hcf : c.f = fI) :
     ∃ i0 p0 prest, fnI.params = p0 :: prest ∧ c.args = i0 :: prest ∧ σI i0 = σI p0 * ofK (addressOfIndex 1) ∧
       r.H I i = I.hdr := by
   obtain ⟨p0, prest, i0, hps, hargs, hi0, hlen⟩ := loop_tail hfI hl hnc hw hh hci hcf
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hfI
-  obtain ⟨i2, hji2, hi2, -, hf2, hc2, -⟩ := fn_of_idx hj
-  have hcj := hc2.trans (Option.some.inj (hf2.symm.trans hfI))
-  have hH := B2C.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) i
-  unfold kidHdr at hH
-  rw [hci] at hH
-  dsimp only at hH
-  rw [ite_eq_left (show (coreOf j).loop = true ∧ _ from ⟨by rw [hcj]; exact hl, hlen⟩)] at hH
-  exact ⟨i0, p0, prest, hps, hargs, hi0, hH⟩
+  exact ⟨i0, p0, prest, hps, hargs, hi0, (hr.kidHdr I hI fI σI bufsI kidsI hIt fnI hfI es vs hw i c hci).1 ⟨hl, hlen⟩⟩
 
 end
 

@@ -20,7 +20,6 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B1
 open LeanVM.Guest.B2C (idxOf fsN cellJ)
-open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -31,8 +30,6 @@ theorem vt_idx : idxOf name% «verify_tables» = some (fn_idx% «verify_tables»
   decide +kernel
 
 section
-
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

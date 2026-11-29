@@ -48,6 +48,19 @@ theorem insts_all (hr : r.Ok) {Q : Inst → Prop}
   exact Res.insts_down hs r.T _ r.hdr hv (fun J h ↦ h) fun J rest he ↦
     hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt
 
+theorem find_name' {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.name = f := by
+  unfold Program.find? at h
+  have := List.find?_some h
+  simpa using this
+
+/-- **An honest node is valid on the memory.** -/
+theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
+    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
+  rcases insts_good r.T _ r.hdr hr.valid I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
+  · rw [ht] at hval; exact ⟨args, rets, hval⟩
+  · rw [ht] at hph; cases hph
+
 end
 
 end LeanVM.Guest.EndExec

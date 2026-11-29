@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResS
+public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.CoreRes
 
 /-!
@@ -40,11 +41,6 @@ open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
 @[expose] public section
-
-theorem find_name' {f : String} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.name = f := by
-  unfold Program.find? at h
-  have := List.find?_some h
-  simpa using this
 
 /-- An exponent fact: the word `x` (offset `none`), or the word read at `x·g^k`, is `g^e`, `e < b`. -/
 def ExpH (rd : Reader) : Option ℕ → ℕ → E → Prop

@@ -161,7 +161,7 @@ theorem glLQ_step (hr : r.Ok) :
   · -- the loop's tail call
     subst h
     obtain rfl := Option.some.inj (hfI.symm.trans hfn)
-    obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ := loop_tail_hdr hfI hlp hnc hIt hw hh hci hcf
+    obtain ⟨i0, p0, prest, hps, hargs, hi0, hH⟩ := loop_tail_hdr hr hfI hlp hnc hI hIt hw hh hci hcf
     rw [hp', glLoopParams_eq] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hargs] at hpar

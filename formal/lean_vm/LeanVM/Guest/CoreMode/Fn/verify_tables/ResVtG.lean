@@ -35,7 +35,6 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Tables
 open LeanVM.Guest.B2C (fsN cellJ namedOf)
-open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec
@@ -275,8 +274,6 @@ theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal "verify_tables" (.n (val% «ve
 /-! ## The families at the honest frames -/
 
 section
-
-variable {A : String → FnAl} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

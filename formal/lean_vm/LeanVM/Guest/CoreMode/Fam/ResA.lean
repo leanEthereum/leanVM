@@ -9,6 +9,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.ResS
+public import LeanVM.Guest.CoreMode.Fam.ResT
+public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 public import LeanVM.Guest.B1.Digest.Range
 
@@ -19,16 +21,14 @@ public import LeanVM.Guest.B1.Digest.Range
 and `5` hold, in `M`, its entries parameter and its bound parameter times `g`. `linkQ_all`: it holds
 at every honest instance (`LinkOk L`, the checks), by `Res.insts_down`: a callee called by `L`'s
 caller gets the caller's frame (its header `H`, the call site's return pc and the caller's frame),
-whose cells hold the caller's parameters (`FrameHolds.val`), which it passes or which give the
+whose cells hold the caller's parameters (`param_mem`), which it passes or which give the
 bound (`uL = w · g`, atoms on every path); a loop's tail call keeps its header and its parameters but
 the counter (`loop_path`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
-open LeanVM.Guest.Bridge (FnAl)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -51,7 +51,6 @@ def LinkQ (M : ℕ → E) (L : Res.Link) (J : Inst) : Prop :=
 
 /-- **The link's checks.** -/
 structure LinkOk (L : Res.Link) : Prop where
-  idx : idxOf L.oName = some L.o
   origin : Res.originB L = true
   fams : ∀ F ∈ L.fams, Res.calleeB F = true
   callers : ∀ fn ∈ coreProgram, Res.callersB L fn = true
@@ -61,33 +60,24 @@ section
 
 variable {r : Ref}
 
-/-- An honest node's frame within `2^28` words. -/
-theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String}
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) :
-    I.fp + fsN j ≤ 2 ^ 28 := by
-  obtain ⟨rd, hH⟩ := hr.honest
-  obtain ⟨_, -, -, -, -, -, hfs, -⟩ := fn_of_idx hj
-  have h2 := hH.cells.two_le I hI
-  have hwi := honest_within_node hI ht (by omega)
-  have hn : I.t.name = f := by rw [ht]; rfl
-  have hle := le_two_pow_logMem (r.T.total r.fs)
-  have h28 : 2 ^ logMem (r.T.total r.fs) ≤ 2 ^ 28 :=
-    Nat.pow_le_pow_right (by norm_num) (hr.log28)
-  rw [hn, hfs] at hwi
-  omega
-
-/-- A word the reference image holds at a cell below `2^28`, as `refMem`. -/
+/-- A word the memory holds at a cell below `2^62`, as `refMem`. -/
 theorem ref_read (hr : r.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : r.img.read (addressOfIndex c) = some v) :
     c < maxCells ∧ refMem r.img c = v :=
   (refRd_img (hr.log28) r.img) c v hc h
 
-/-- An honest node's frame holds what the completeness check reads. -/
-theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {j : ℕ}
-    (hj : idxOf f = some j) {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs) :
-    FrameHolds r.img j I.fp σ es vs I.kidFps I.hdr := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  exact B2C.b2Hyps.frame r.hdr rd r.T hr.name hH r.img hXh.covers I hI f σ bufs kids ht j hj es vs hw
+/-- **A node's parameter `k` is its frame's word `2 + k`.** -/
+theorem param_mem (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
+    (hf : coreProgram.find? f = some fn) {k : ℕ} (hk : k < fn.params.length) :
+    I.fp + (2 + k) < maxCells ∧ refMem r.img (I.fp + (2 + k)) = σ fn.params[k] := by
+  obtain ⟨rd, hH⟩ := hr.honest
+  have hq := hr.params I hI f σ bufs kids ht fn hf k hk
+  have hlt := (hH.cells.off I hI _ hq).2
+  have hfs : I.t.fsz r.fs = r.fs f := fsz_of_node ht
+  have hfb := hr.frame_le28 hI ht
+  have hrd := hr.param_read hI ht hf hk
+  rw [addressOfIndex, addressOfIndex, ← pow_add] at hrd
+  exact ref_read hr (by omega) hrd
 
 /-- The reference memory is a memory image of at most `2^32` words. -/
 theorem ref_memOk (hr : r.Ok) : B1.Digest.MemOk r.img.read :=
@@ -114,6 +104,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
   obtain ⟨fn', hfn', hpar, -⟩ := hJv
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
   have hc : c ∈ calls es := List.mem_of_getElem? hci
+  have hHk := hr.kidHdr I hI fI σI bufsI kidsI hIt fnI hfI es vs hw i c hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
   have hnI : fnI.name = fI := fn_name_of_find hfI
   have hcall := Res.calls_sites (hL.callers fnI hfnI) hw c hc
@@ -124,34 +115,21 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
   rcases hcall with (hb0 | rfl) | hb1
   · exact absurd hFf (hb0 F hF)
   · -- the caller
-    have hj := hL.idx
-    obtain ⟨i', hoi, hi', -, hf', hc', -⟩ := fn_of_idx hj
-    obtain rfl : fnI = coreOf L.o := by rw [hc']; exact Option.some.inj (hfI.symm.trans hf')
     have hO := hL.origin
-    simp only [Res.originB, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq,
-      Nat.blt_eq] at hO
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hloop⟩, huE⟩, huL⟩, hcE⟩, hcL⟩, h5⟩, hmul⟩, hcst⟩, hsites⟩ := hO
+    simp only [Res.originB, hfI, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hO
+    obtain ⟨⟨⟨⟨⟨hloop, huE⟩, huL⟩, hmul⟩, hcst⟩, hsites⟩ := hO
     have hs := Res.calls_sites hsites hw c hc
     simp only [List.all_eq_true] at hs
     have hs' := hs F hF
     simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, Bool.and_eq_true, beq_iff_eq, hcf, hFf,
       not_true_eq_false, false_or] at hs'
-    obtain ⟨⟨hE, hW⟩, hsite⟩ := hs'
-    obtain ⟨s, hs⟩ : ∃ s, siteOf L.o c = some s := Option.isSome_iff_exists.mp hsite
-    have hH := B2C.H_eq_kidHdr hIt hj hw i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    rw [ite_eq_right (by rw [hloop]; simp), hs] at hH
-    have hfb := inst_fb hr hI (by rw [hIt]) hj
-    have hF0 := inst_frame hr hI hIt hj hw
-    have hval' : ∀ u ∈ (coreOf L.o).params, 2 ≤ cellJ L.o u → cellJ L.o u < fsN L.o →
-        I.fp + cellJ L.o u < maxCells ∧ refMem r.img (I.fp + cellJ L.o u) = σI u := fun u hu h2 hlt ↦
-      ref_read hr (by omega) (hF0.val u (List.mem_append_left _ (List.mem_append_left _ hu)) h2 hlt)
-    obtain ⟨-, hm2⟩ := hval' L.uE huE (by omega) (by omega)
-    obtain ⟨hlt5, hm5⟩ := hval' L.uL huL (by omega) (by omega)
-    rw [hcE] at hm2
-    rw [hcL] at hm5
+    obtain ⟨hE, hW⟩ := hs'
+    have hH := hHk.2 (by rw [hloop]; simp)
+    have hlen3 : 3 < fnI.params.length := (List.getElem?_eq_some_iff.mp huL).1
+    obtain ⟨-, hm2⟩ := param_mem hr hI hIt hfI (k := 0) (by omega)
+    obtain ⟨hlt5, hm5⟩ := param_mem hr hI hIt hfI (k := 3) hlen3
+    rw [(List.getElem?_eq_some_iff.mp huE).2] at hm2
+    rw [(List.getElem?_eq_some_iff.mp huL).2] at hm5
     obtain ⟨a1, ha1, he1⟩ := Res.scanAt_sound hmul hw
     obtain ⟨a2, ha2, he2⟩ := Res.scanAt_sound hcst hw
     have hmulv : σI L.uL = σI L.w * σI L.c := by
@@ -166,7 +144,8 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     rw [List.getElem?_map, hE] at hE'
     rw [List.getElem?_map, hW] at hL'
     simp only [Option.map_some, Option.some.injEq] at hE' hL'
-    refine ⟨I.fp, by rw [hhdr, hH], by omega, by rw [hm2, hE'], by rw [hm5, hmulv, hcv, hL']⟩
+    refine ⟨I.fp, by rw [hhdr, hH], by omega, by rw [show (2 : ℕ) = 2 + 0 from rfl, hm2, hE'], by
+      rw [show (5 : ℕ) = 2 + 3 from rfl, hm5, hmulv, hcv, hL']⟩
   · -- a loop's tail call
     obtain ⟨hfe, hl⟩ := hb1
     obtain rfl : f = fI := hfe.symm
@@ -197,14 +176,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     rw [List.getElem?_append_right le_rfl, Nat.sub_self] at hci
     simp only [List.getElem?_singleton, ↓reduceIte, Option.some.injEq] at hci
     subst hci
-    obtain ⟨j, hj⟩ := B2C.idxOf_of_find hfn
-    obtain ⟨i2, hji2, hi2, -, hf', hc', -⟩ := fn_of_idx hj
-    have hcj : coreOf j = fn := by rw [hc']; exact Option.some.inj (hf'.symm.trans hfn)
-    have hH := B2C.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) (calls es1).length
-    unfold kidHdr at hH
-    rw [Res.loop_calls, hnm, List.getElem?_append_right le_rfl, Nat.sub_self] at hH
-    simp only [List.getElem?_singleton, ↓reduceIte] at hH
-    rw [ite_eq_left (show (coreOf j).loop = true ∧ _ from ⟨by rw [hcj]; exact hl, by simp⟩)] at hH
+    have hH := hHk.1 ⟨hl, by rw [Res.loop_calls]; simp⟩
     have hrest : ∀ k u, 1 ≤ k → fn.params[k]? = some u → σ u = σI u := fun k u hk h ↦ by
       have h1 := hpk k u h
       rw [hps] at h
@@ -222,14 +194,6 @@ theorem linkQ_all {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
   refine insts_all hr (linkQ_step hL hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt F hF hFf
   exact absurd (hFf.trans (hm _ _ _ _ hJt)) (hL.main F hF)
-
-end
-
-/-! ## At the honest frames -/
-
-section
-
-variable {A : String → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
 
 end
 

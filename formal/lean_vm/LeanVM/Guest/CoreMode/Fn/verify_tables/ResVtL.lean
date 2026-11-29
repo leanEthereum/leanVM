@@ -202,7 +202,7 @@ theorem vtLQ_step (hr : r.Ok) :
     obtain rfl : fI = name% «verify_tables_loop0» := hnI.symm.trans hS
     obtain rfl : fnI = fn% «verify_tables_loop0» := Option.some.inj (hfI.symm.trans find_l10)
     obtain ⟨c0, p0', prest, hps, hca, hi0, hH⟩ :=
-      loop_tail_hdr hfI hll (by rw [hbc]; decide) hIt hw hh hci hcf
+      loop_tail_hdr hr hfI hll (by rw [hbc]; decide) hI hIt hw hh hci hcf
     rw [hpl] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hca] at hpar

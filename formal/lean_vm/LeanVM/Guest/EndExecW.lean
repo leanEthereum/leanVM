@@ -1,14 +1,15 @@
 /-
   LeanVM.Guest.EndExecW
 
-  Facts carried down the honest tree at listed parameters (`Res.carried`): the heap witness
-  pointers no spine pins, powers below `maxCells` (`WitPtrRes`).
+  Facts carried down the honest tree at listed parameters (`Res.carried`): values in `K`, and the
+  exponent tables' base.
 -/
 
 module
 
-public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResS
+public import LeanVM.Guest.CoreMode.Fam.RefAll
+public import LeanVM.Guest.CoreMode.Fam.CarryDefs
+public import LeanVM.Guest.CoreMode.Fam.ResT
 public import LeanVM.Guest.CoreMode.Gen.CarryOk
 public import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.B1.Bits.Tables
@@ -27,10 +28,6 @@ its spine on the path (an allocation by the placement, `Inst.nodeAt`; a load, to
 frame address holding on the reference), or a product of such; the tables' base is one of the
 caller's carried values or the return of a call of `exponent_tables` on the path
 (`exponent_tables_holds`). `main` is listed nowhere.
-
-`witPtrRes_guest : WitPtrRes`: a heap witness pointer its spine does not pin is in `K` by the
-carried values (`carryG`), and its hint writes the memory from offset `0`, so the pointer is a
-power below `maxCells`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -125,14 +122,6 @@ section
 
 variable {r : Ref}
 
-theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
-    {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
-    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
-  have hv := hr.valid
-  rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
-  · rw [ht] at hval; exact ⟨args, rets, hval⟩
-  · rw [ht] at hph; cases hph
-
 /-- A loop helper's counter at an honest instance is a power of `g`. -/
 theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
@@ -162,10 +151,8 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
   | hint h =>
     have hal : Res.allocOf (.hint h) = some v := by
       cases h <;> simp_all [pinK, Res.allocOf]
-    obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-    have hTp : r.T.Placed coreProgram r.fs r.cert (0, r.T.block r.fs coreProgram.loop) := by
-      rw [hTt, block_retemp]
-      exact placed_retemp coreProgram_fresh t _ hv hpl
+    obtain ⟨rd, hH⟩ := hr.honest
+    have hTp : r.T.Placed coreProgram r.fs r.cert (0, r.T.block r.fs coreProgram.loop) := hH.placed
     have hI' : I ∈ r.T.insts r.fs coreProgram.loop r.H (0, r.T.block r.fs coreProgram.loop) r.hdr := hI
     have h1 := (Inst.nodeAt (insts_placedAt r.T _ r.hdr hTp I hI') (insts_placed r.T _ r.hdr (by omega) I hI') hIt).1
     have h2 : σ v ∈ (allocDsts (I.t.events coreProgram)).map σ :=
@@ -173,7 +160,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
     rw [h1] at h2
     obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
     rw [← hb]
-    exact B2C.isInK_ofK _
+    exact ofK_isInK _
   | load d p off =>
     simp only [pinK, decide_eq_true_eq] at hp
     subst hp
@@ -213,7 +200,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
         rw [hps] at hu'
         simp only [List.take_succ_cons, List.take_zero, List.mem_singleton] at hu'
         rw [hu', hσ]
-        exact B2C.isInK_ofK _
+        exact ofK_isInK _
     · exact pinK_sound hr hI hIt hev hh (Res.spine_on_path _ hw b hb) hv
     · exact hh _ (Res.spine_on_path _ hw b hb)
   | tab =>
@@ -271,42 +258,6 @@ theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hd
   subst hn
   have : ∀ c ∈ carried, c.1 ≠ "main" := by decide
   exact absurd hcf (this c hc)
-
-end
-
-/-! ## The heap witness pointers -/
-
-/-- **The heap witness pointers the spine does not pin** are powers below `maxCells`. -/
-theorem witPtrRes_guest : WitPtrRes := by
-  intro r hr I hI f σ bufs kids hIt fn hfn S p off len hatom hpk
-  have hκ : r.κ ≤ 28 := hr.log28
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hv' := hv
-  obtain ⟨fn', hf', -, es, vs, hw, -, hh, -⟩ := hv'
-  obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
-  have hev : I.t.events coreProgram = es := by rw [hIt]; exact events_node hfn hw
-  rw [hev] at hatom
-  have hG := carry_all fn (List.mem_of_find?_eq_some hfn)
-  simp only [carryG, Bool.and_eq_true] at hG
-  have hA := Bridge.blockAll_sound _ fn.body hG.2 _ (B2C.walk_atoms fn.body (by rw [hw]; exact hatom))
-  simp only [witAtomC, hpk, Bool.false_or, Bool.and_eq_true, beq_iff_eq, Nat.blt_eq] at hA
-  obtain ⟨⟨hk, rfl⟩, hlen⟩ := hA
-  -- in `K`, by the carried values
-  have hK : IsInK (σ p) := by
-    have := pin_sound hr hI hIt hfn hw hh (carryQ_all hr I hI) (kd := .inK) (a := p) hk
-    exact this
-  -- a word of the memory, by the hint's first
-  obtain ⟨len', rfl⟩ : ∃ len', len = len' + 1 := ⟨len - 1, by omega⟩
-  have hA' : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram r.fs r.H r.hdr r.T := by
-    refine List.mem_flatMap.mpr ⟨I, hI, ?_⟩
-    simp only [Inst.hintAddrs, hIt]
-    refine List.mem_flatMap.mpr ⟨.atom (.hint (.witness S (.heap p 0 (len' + 1)))), by rw [← hIt, hev]; exact hatom, ?_⟩
-    simp only [Ev.hintAddrs]
-    exact List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.succ_pos _), rfl⟩
-  obtain ⟨w, -, hrd⟩ := hr.hintWords _ hA'
-  rw [show addressOfIndex (0 + 0) = 1 by simp [addressOfIndex], mul_one] at hrd
-  obtain ⟨b, hb, he⟩ := read_pow hrd hκ
-  exact ⟨b, hb, by rw [Core.eq_ofK_limb hK, he]⟩
 
 end
 
