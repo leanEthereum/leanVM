@@ -223,7 +223,7 @@ theorem AtB.t_lt {q : ℕ} {s : Stmt} {c : Ctx} (h : AtB ss q s c) : c.t = 10485
 through (no top-level `ret`). -/
 def entd : ℕ → List (List Stmt) → List (ℕ × ℕ × Bool)
   | _, [] => []
-  | a, b :: bs => entd (a + sizeL b) bs ++ cond b.isEmpty [] [(a, a + sizeL b, !endsRetR b)]
+  | a, b :: bs => entd (a + sizeL b) bs ++ kif b.isEmpty [] [(a, a + sizeL b, !endsRetR b)]
 
 /-- **The frame of the branch `br` at `t`** (context `ct`), the walk past the position `p` of its subtree: `p = t`,
 no arm entered, or `p` in arm `i`. -/
@@ -340,7 +340,7 @@ theorem push_nbr {q : ℕ} {s : Stmt} {c : Ctx} {fs : List Fr} (h : ¬ IsBr s) :
   cases s <;> simp_all [IsBr, push]
 
 theorem entd_snoc : ∀ (a : ℕ) (l : List (List Stmt)) (b : List Stmt),
-    entd a (l ++ [b]) = cond b.isEmpty [] [(a + sizeA l, a + sizeA l + sizeL b, !endsRetR b)] ++ entd a l
+    entd a (l ++ [b]) = kif b.isEmpty [] [(a + sizeA l, a + sizeA l + sizeL b, !endsRetR b)] ++ entd a l
   | a, [], b => by simp [entd, sizeA]
   | a, b0 :: l, b => by
       simp only [List.cons_append, entd, entd_snoc (a + sizeL b0) l b, sizeA, List.append_assoc, Nat.add_assoc]
@@ -424,7 +424,7 @@ theorem popF_eq (t : ℕ) : ∀ fs : List Fr,
     popF t fs = (fs.takeWhile fun f ↦ !Nat.beq f.t t, fs.dropWhile fun f ↦ !Nat.beq f.t t)
   | [] => rfl
   | f :: fs => by
-      show cond (Nat.beq f.t t) ([], f :: fs) (f :: (popF t fs).1, (popF t fs).2) = _
+      show kif (Nat.beq f.t t) ([], f :: fs) (f :: (popF t fs).1, (popF t fs).2) = _
       rw [popF_eq t fs]
       cases h : Nat.beq f.t t
       · simp [h]
@@ -432,7 +432,7 @@ theorem popF_eq (t : ℕ) : ∀ fs : List Fr,
 
 theorem advance_same {c : Ctx} {f : Fr} {fs : List Fr} (ht : f.t = c.t) (ha : f.a = c.a) :
     advance c (f :: fs) = some (f :: fs) := by
-  simp only [advance, ht, ha, Nat.beq_refl, Bool.cond_true]
+  simp only [advance, ht, ha, Nat.beq_refl]
 
 theorem advance_enter {c : Ctx} {f : Fr} {fs : List Fr} (ht : f.t = c.t) (ha : f.a ≠ c.a) :
     advance c (f :: fs) = (f.enter c.a c.e).map (· :: fs) := by
@@ -440,7 +440,7 @@ theorem advance_enter {c : Ctx} {f : Fr} {fs : List Fr} (ht : f.t = c.t) (ha : f
     cases h : Nat.beq f.a c.a
     · rfl
     · exact absurd (Nat.eq_of_beq_eq_true h) ha
-  simp only [advance, ht, this, Nat.beq_refl, Bool.cond_true, Bool.cond_false]
+  simp only [advance, ht, this, Nat.beq_refl]
 
 /-- A frame past `p` in arm `i` is the same frame past any `p'` of that arm. -/
 theorem frAt_move {t : ℕ} {br : Stmt} {ct : Ctx} {p p' : ℕ} {f : Fr} (h : FrAt t br ct p f) (htp : t < p)
@@ -568,17 +568,17 @@ theorem runGo_spec {g : G} {q : ℕ} {so : Option Stmt} {c : Ctx} {pp fs fr : Li
     obtain ⟨rfl, hf, rfl⟩ := posEnd_spec h
     exact ⟨[], cn, cu, rfl, fun _ h ↦ (by cases h), fun _ h ↦ (by cases h), .nil cn cu, hf, rfl⟩
   | x :: xs, cn, cu, ex, h => by
-    change cond (Nat.beq (fld x 5 1048576) q) (match one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x with
+    change kif (Nat.beq (fld x 5 1048576) q) (match one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x with
       | some (cn', cu', ex') => runGo g q (guardAt so) (siOf g q c so) c pp fs fr fn xs cn' cu' ex'
       | none => none) (posEnd fr fn (x :: xs) cn cu ex) = some w at h
     cases hq : Nat.beq (fld x 5 1048576) q
-    · rw [hq, Bool.cond_false] at h
+    · rw [hq] at h; dsimp only at h
       obtain ⟨rfl, hf, rfl⟩ := posEnd_spec h
       refine ⟨[], cn, cu, rfl, fun _ h ↦ (by cases h), fun y hy ↦ ?_, .nil cn cu, hf, rfl⟩
       simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
       subst hy
       intro e; rw [e, Nat.beq_refl] at hq; cases hq
-    · rw [hq, Bool.cond_true] at h
+    · rw [hq] at h; dsimp only at h
       cases ho : one g q (guardAt so) (siOf g q c so) c pp fs cn cu ex x with
       | none => rw [ho] at h; cases h
       | some r =>

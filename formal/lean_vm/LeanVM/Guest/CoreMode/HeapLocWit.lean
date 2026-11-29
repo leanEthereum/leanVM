@@ -78,7 +78,7 @@ theorem sub_w (h0 : B0 g.T) (hG : GoodAt g.T S q) {fs : List Fr} (hpo : PathOk g
   unfold witItem at h
   simp only [show Nat.beq 4 0 = false from rfl, show Nat.beq 4 1 = false from rfl, show Nat.beq 4 6 = false from rfl,
     show Nat.beq 4 2 = false from rfl, show Nat.beq 4 3 = false from rfl, show Nat.beq 4 4 = true from rfl, hv,
-    show Nat.beq 0 1 = false from rfl, bseq, Bool.false_and, Bool.cond_false, Bool.cond_true, natSeq_eq, runLane,
+    show Nat.beq 0 1 = false from rfl, bseq, Bool.false_and, natSeq_eq, runLane,
     Bool.and_eq_true] at h
   obtain ⟨⟨hr1, hlv⟩, hlo, hhi⟩ := h
   unfold subJ at hJ
@@ -118,7 +118,7 @@ theorem witOne_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {
 it written (`hq`, its witnesses' obligation), under the item's guard. -/
 theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x : ℕ} (hIx : item g.T x = true)
     (hxq : fld x 5 1048576 = q) (hk : x % 32 = 31) (hv : fld x 301 16 ≠ 3) (hg : Gd S (fld x 305 18446744073709551616))
-    (hq : ∀ j < cond (Nat.beq (fld x 301 16) 2) 2 1, S.W q (((dec g.T (lane g.T.R (5 * fld x 89 1048576) -
+    (hq : ∀ j < kif (Nat.beq (fld x 301 16) 2) 2 1, S.W q (((dec g.T (lane g.T.R (5 * fld x 89 1048576) -
       lane g.T.R (5 * fld x 89 1048576 + 1))).shift (lane g.T.R (5 * fld x 89 1048576 + 1) * j)).addr S.σ)) :
     S.Hd (.w (dec g.T (fld x 25 18446744073709551616))) q := by
   subst hxq
@@ -138,7 +138,7 @@ theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x 
   have hc := valW_isM hp hM (by have := beq_t ho; simp only [nmod, nadd, nsub, nmul] at this ⊢; omega) (vw S.σ)
   obtain ⟨yj, yh, hyj, hyh, hle⟩ : ∃ yj yh, rep ((dec g.T (fld x 169 18446744073709551616)).valW (vw S.σ)) = some yj ∧
       rep ((dec g.T (lane g.T.R (5 * fld x 89 1048576 + 3))).valW (vw S.σ)) = some yh ∧ yj ≤ yh := by
-    rcases cond_t hJ with ⟨-, hJ⟩ | ⟨-, hJ⟩
+    rcases kif_t hJ with ⟨-, hJ⟩ | ⟨-, hJ⟩
     · simp only [Bool.and_eq_true] at hJ
       have hF := hG.lt hJ.2 hg
       rw [nadd, dec_succ (nc_of hJ.1)] at hF
@@ -167,11 +167,11 @@ theorem prep_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x 
         refine gpow_inj_lt (by omega) (by omega) ?_
         rw [← hhv, hhi, hjv, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
       omega
-  have hlo' : dec g.T (lane g.T.R (5 * fld x 89 1048576 + 2)) = ⟨[], cond (Nat.beq (fld x 301 16) 2) 1 0⟩ := by
+  have hlo' : dec g.T (lane g.T.R (5 * fld x 89 1048576 + 2)) = ⟨[], kif (Nat.beq (fld x 301 16) 2) 1 0⟩ := by
     rw [beq_t hlo, dec_const h0 (by cases Nat.beq (fld x 301 16) 2 <;> norm_num)]
   refine HFact.w_of_prep (R := runOf g.T (fld x 89 1048576)) hR hlo' (by cases Nat.beq (fld x 301 16) 2 <;> decide)
     hyh hle hb ?_ fun i hi ↦ hq i (by
-      revert hi; cases Nat.beq (fld x 301 16) 2 <;> simp only [Bool.cond_true, Bool.cond_false] <;> omega)
+      revert hi; cases Nat.beq (fld x 301 16) 2 <;> dsimp only <;> omega)
   rw [hc, (rep_spec hyj).2, ← ofK_pow, addressOfIndex, addressOfIndex, ← pow_mul, mul_comm yj]
   rfl
 
@@ -211,12 +211,12 @@ theorem app_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {x :
 /-- **A read past a stored word** (kind 30): `W[r2]` live at `q` stores the value `Y - 1`'s word, and the cell `c`
 is that word's address plus `c`'s offset; the pointer run's or pointer fact's part (`hv`) for the caller. -/
 theorem pfr_parts (hG : GoodAt g.T S q) {x r1 c : ℕ} (h : defItem g.T x 30 q r1 c = true) :
-    cond (Nat.beq (fld x 301 16) 1)
+    kif (Nat.beq (fld x 301 16) 1)
       (Nat.blt r1 g.T.nPF && live (lane g.T.PF (3 * r1 + 2)) q &&
         Nat.blt (c % 4294967296) (lane g.T.PF (3 * r1 + 1)) &&
         Nat.beq (lane g.T.PF (3 * r1)) (lane g.T.W (3 * fld x 109 1048576)))
       (Nat.blt r1 g.T.nQ && live (lane g.T.Q (6 * r1 + 5)) q &&
-        cond (Nat.beq (fld x 301 16) 2)
+        kif (Nat.beq (fld x 301 16) 2)
           (Nat.blt r1 g.T.nQR && Nat.ble (lane g.T.QR (2 * r1)) (c % 4294967296) &&
             Nat.blt (c % 4294967296) (lane g.T.QR (2 * r1 + 1)))
           (Nat.blt (c % 4294967296) (lane g.T.Q (6 * r1 + 4)))) = true ∧
@@ -232,7 +232,7 @@ theorem pfr_parts (hG : GoodAt g.T S q) {x r1 c : ℕ} (h : defItem g.T x 30 q r
     show Nat.beq 30 21 = false from rfl, show Nat.beq 30 23 = false from rfl, show Nat.beq 30 24 = false from rfl,
     show Nat.beq 30 25 = false from rfl, show Nat.beq 30 16 = false from rfl, show Nat.beq 30 12 = false from rfl,
     show Nat.beq 30 26 = false from rfl, show Nat.beq 30 28 = false from rfl, show Nat.beq 30 29 = false from rfl,
-    show Nat.beq 30 30 = true from rfl, Bool.or_false, Bool.cond_false, Bool.cond_true] at h
+    show Nat.beq 30 30 = true from rfl, Bool.or_false] at h
   rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨hpq, hr2⟩, hlw⟩, hY⟩, hYl⟩, hbase⟩ := h
   have hY := blt_t hY
@@ -256,7 +256,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     · rename_i r hr
       split at hl
       · rename_i cc cs hu
-        obtain ⟨hcv, hl⟩ := cond_some hl
+        obtain ⟨hcv, hl⟩ := kif_some hl
         cases hl
         obtain ⟨c', hc', heq⟩ := unU_ok hpo.1 hu (hpo.2 r (resAt_mem hr))
         show S.W q ((dec g.T cw).addr S.σ)
@@ -266,18 +266,18 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
     · cases hl
   · obtain ⟨⟨hr1, hlv, hin⟩, hnx⟩ := he
     obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
-    rw [Bool.eq_false_iff.mpr fun h ↦ hv (beq_t h), Bool.cond_false, Bool.and_eq_true] at hpq
+    rw [Bool.eq_false_iff.mpr fun h ↦ hv (beq_t h)] at hpq; dsimp only at hpq; rw [Bool.and_eq_true] at hpq
     rw [← hc]
     refine ⟨?_, hnx⟩
-    rcases cond_t hpq.2 with ⟨-, hq⟩ | ⟨-, hq⟩
+    rcases kif_t hpq.2 with ⟨-, hq⟩ | ⟨-, hq⟩
     · simp only [Bool.and_eq_true] at hq
       have ho : fld x 25 18446744073709551616 % 4294967296 ∈ qrOffs g.T (fld x 89 1048576) :=
         List.mem_range'_1.mpr ⟨ble_t hq.1.2, by have := blt_t hq.2; omega⟩
       exact hG.QR _ (blt_t hq.1.1) _ hin _ ⟨_, hw, _, ho, hb⟩
     · exact hG.Q _ hr1 hlv _ hin _ ⟨_, hw, _, List.mem_range.mpr (blt_t hq), hb⟩
   · obtain ⟨hpq, hw, hb⟩ := pfr_parts hG (hxq ▸ item_k hIx hk (by omega))
-    rw [hv, show Nat.beq 1 1 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.and_eq_true,
-      Bool.and_eq_true] at hpq
+    rw [hv, show Nat.beq 1 1 = true from rfl] at hpq; dsimp only at hpq
+    rw [Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hpq
     obtain ⟨⟨⟨hr1, hlv⟩, hoff⟩, hcell⟩ := hpq
     have hpf := hG.PF _ (blt_t hr1) (hxq ▸ hlv)
     unfold Sem.Hd pfOf HFact.Holds at hpf
@@ -303,13 +303,13 @@ what is expected after it. -/
 theorem pts_obl {c S' n : ℕ} {nx e : Ex} (h : ptsNext c S' n nx = some e) (hw : S.Hd (.w (dec g.T c)) q)
     (he : ExObl g.T S q e) : ExObl g.T S q (.pts c S' n nx) := by
   unfold ptsNext at h
-  rcases cond_or h with ⟨h1, h⟩ | ⟨h1, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨h1, h⟩
   · cases h
     refine ⟨fun j hj ↦ ?_, he⟩
     obtain rfl : j = 0 := by have := beq_t h1; omega
     rw [Nat.mul_zero, shift_zero]
     exact hw
-  · obtain ⟨hpl, h⟩ := cond_some h
+  · obtain ⟨hpl, h⟩ := kif_some h
     cases h
     refine ⟨fun j hj ↦ ?_, he.2⟩
     cases j with
@@ -338,7 +338,7 @@ theorem ptsEx_obl (h0 : B0 g.T) {c S' lo hi : ℕ} {nx e : Ex} (hlo : lo < 42949
     (h : ptsEx c S' lo hi nx = some e) (he : ExObl g.T S q e) :
     S.Hd (.run ⟨dec g.T c, S', dec g.T lo, dec g.T hi⟩) q ∧ ExObl g.T S q nx := by
   unfold ptsEx at h
-  rcases cond_or h with ⟨h5, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h5, h⟩ | ⟨-, h⟩
   · cases h
     refine ⟨fun a ha ↦ ?_, he⟩
     obtain ⟨ylo, yhi, j, h1, h2, h3, h4, -⟩ := ha
@@ -346,7 +346,7 @@ theorem ptsEx_obl (h0 : B0 g.T) {c S' lo hi : ℕ} {nx e : Ex} (hlo : lo < 42949
     rw [rep_const (by unfold capE; omega), Option.some.injEq] at h1 h2
     have := ble_t h5; omega
   rw [natSeq_eq] at h
-  obtain ⟨hpl, h⟩ := cond_some h
+  obtain ⟨hpl, h⟩ := kif_some h
   cases h
   refine ⟨fun a ha ↦ ?_, he.2⟩
   obtain ⟨j, hj, rfl⟩ := runSet_const h0 hlo hhi hpl ha
@@ -360,11 +360,11 @@ theorem ptsP_obl {c S' n k : ℕ} {e : Ex} (h : ptsPNext c S' n k = some e) (hk 
   intro j hj
   refine ⟨hk, ?_⟩
   unfold ptsPNext at h
-  rcases cond_or h with ⟨h1, -⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, -⟩ | ⟨-, h⟩
   · obtain rfl : j = 0 := by have := beq_t h1; omega
     rw [Nat.mul_zero, shift_zero]
     exact hw
-  · obtain ⟨hpl, h⟩ := cond_some h
+  · obtain ⟨hpl, h⟩ := kif_some h
     cases h
     cases j with
     | zero => rw [Nat.mul_zero, shift_zero]; exact hw
@@ -377,13 +377,13 @@ theorem ptsPEx_obl (h0 : B0 g.T) {c S' lo hi k : ℕ} {e : Ex} (hlo : lo < 42949
     (h : ptsPEx c S' lo hi k = some e) (he : ExObl g.T S q e) : ExObl g.T S q (.witQ c S' lo hi k) := by
   intro a ha
   unfold ptsPEx at h
-  rcases cond_or h with ⟨h5, -⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h5, -⟩ | ⟨-, h⟩
   · obtain ⟨ylo, yhi, j, h1, h2, h3, h4, -⟩ := ha
     simp only [dec_const h0 hlo, dec_const h0 hhi] at h1 h2
     rw [rep_const (by unfold capE; omega), Option.some.injEq] at h1 h2
     have := ble_t h5; omega
   rw [natSeq_eq] at h
-  obtain ⟨hpl, h⟩ := cond_some h
+  obtain ⟨hpl, h⟩ := kif_some h
   cases h
   obtain ⟨j, hj, rfl⟩ := runSet_const h0 hlo hhi hpl ha
   obtain ⟨hk, hw⟩ := he j (by simp only [nsub]; omega)
@@ -395,13 +395,13 @@ theorem runs_obl {c S' lo hi d n : ℕ} {nx e : Ex} (h : runsNext c S' lo hi d n
     (hw : S.Hd (.run ⟨dec g.T c, S', dec g.T lo, dec g.T hi⟩) q) (he : ExObl g.T S q e) :
     ExObl g.T S q (.runs c S' lo hi d n nx) := by
   unfold runsNext at h
-  rcases cond_or h with ⟨h1, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨h1, h⟩ | ⟨-, h⟩
   · cases h
     refine ⟨fun i hin ↦ ?_, he⟩
     obtain rfl : i = 0 := by have := beq_t h1; omega
     rw [Nat.mul_zero, shift_zero]
     exact hw
-  · obtain ⟨hpl, h⟩ := cond_some h
+  · obtain ⟨hpl, h⟩ := kif_some h
     cases h
     refine ⟨fun i hin ↦ ?_, he.2⟩
     cases i with
@@ -473,7 +473,7 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
     have hhi : (dec g.T hi).valW (vw S.σ) = ((dec g.T (fld x 169 18446744073709551616)).mul
         (dec g.T (fld x 233 18446744073709551616))).valW (vw S.σ) := by
       rw [valW_mul, ← hkh]
-      rcases cond_t hhv with ⟨-, hv⟩ | ⟨-, hv⟩
+      rcases kif_t hhv with ⟨-, hv⟩ | ⟨-, hv⟩
       · simp only [Bool.and_eq_true] at hv
         obtain ⟨⟨⟨ha, hb⟩, ha'⟩, hb'⟩ := hv
         have e1 := hG.env ha
@@ -481,7 +481,7 @@ theorem witRV_obl (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) 
         rw [beq_t ha'] at e1
         rw [beq_t hb'] at e2
         exact e1.symm.trans e2
-      · rcases cond_t hv with ⟨-, hv⟩ | ⟨-, hv⟩
+      · rcases kif_t hv with ⟨-, hv⟩ | ⟨-, hv⟩
         · exact (hG.eq hv).symm
         · rw [beq_t hv]
     obtain ⟨yk, hyk⟩ := hG.exp h0 hek hgY
@@ -542,15 +542,15 @@ theorem pf_obl (h0 : B0 g.T) (hG : GoodAt g.T S q) {x : ℕ} (hIx : item g.T x =
   subst hxq
   unfold pfuEx at h
   cases hb : Nat.beq (fld x 301 16) 1
-  · rw [hb, Bool.cond_false] at hd h
+  · rw [hb] at hd h; dsimp only at hd h
     cases hb2 : Nat.beq (fld x 301 16) 2
-    · rw [hb2, Bool.cond_false] at hd h
+    · rw [hb2] at hd h; dsimp only at hd h
       simp only [Bool.and_eq_true] at hd
       obtain ⟨⟨⟨hr4, hcl⟩, hle⟩, hlv⟩ := hd
       refine ⟨fun z hz ↦ hG.PF _ (blt_t hr4) hlv z ?_, h⟩
       rw [beq_t hcl]
       exact ptrSet_mono (fun o ho ↦ List.mem_range.mpr (lt_of_lt_of_le (List.mem_range.mp ho) (ble_t hle))) hz
-    · rw [hb2, Bool.cond_true] at hd h
+    · rw [hb2] at hd h; dsimp only at hd h
       simp only [Bool.and_eq_true] at hd
       obtain ⟨⟨⟨⟨⟨hr4, hcl⟩, hlw⟩, hY⟩, hYl⟩, hJ⟩ := hd
       obtain ⟨hrun, hnx⟩ := h
@@ -566,7 +566,7 @@ theorem pf_obl (h0 : B0 g.T) (hG : GoodAt g.T S q) {x : ℕ} (hIx : item g.T x =
       · have := fld_lt x 369 1048576 (by norm_num)
         rw [dec_const h0 (c := fld x 369 1048576) (by omega)]; exact rep_const (by unfold capE; omega)
       · rw [ptrIs_valW hG.E hJ, gpow_zero, mul_one, one_mul, limb0_mul_ofK]; rfl
-  · rw [hb, Bool.cond_true] at hd h
+  · rw [hb] at hd h; dsimp only at hd h
     simp only [Bool.and_eq_true] at hd
     obtain ⟨⟨hr4, hle⟩, hlv⟩ := hd
     obtain ⟨⟨-, -, hin⟩, hnx⟩ := h
@@ -652,12 +652,12 @@ theorem sigRun_valW (h0 : B0 g.T) (hE : GoodE g.T S q) {sl : ℕ → Option (ℕ
       (dec g.T (fld x 169 18446744073709551616)).valW (vw S.σ) = (idxC s'.lo).valW w ∧
       (dec g.T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w ∧ ExObl g.T S q nx := by
   unfold sigRun at hs
-  obtain ⟨hidx, hs⟩ := cond_none hs
+  obtain ⟨hidx, hs⟩ := kif_none hs
   simp only [Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd
-  have hc : CellChk g.T q (cond (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0) (fld x 89 1048576)
+  have hc : CellChk g.T q (kif (Nat.beq (Nat.mod (fld x 301 16) 2) 1) 2 0) (fld x 89 1048576)
       (Nat.mod (fld x 305 18446744073709551616) 2097152) (fld x 149 1048576) (fld x 25 18446744073709551616) = true :=
           by
     unfold CellChk

@@ -177,7 +177,7 @@ theorem exSem_sigCellX_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → 
 theorem exSem_sigRun_of {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {sl : ℕ → Option (ℕ × ℕ)} {s' : CRun}
     {x : ℕ} {nx e : Ex} (hs : sigRun sl s' x nx = some e) (hnx : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold sigRun at hs
-  exact exSem_sigCellX_of (cond_none hs).2 hnx
+  exact exSem_sigCellX_of (kif_none hs).2 hnx
 
 /-- An expectation after a signature cell, from the cell's word. -/
 theorem exSem_sigCellX (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ × ℕ)} {w : ℕ → E}
@@ -237,7 +237,7 @@ theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ ×
       (dec T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w → ExSem T S.σ P Pq nx) :
     ExSem T S.σ P Pq e := by
   unfold sigRun at hs
-  obtain ⟨hidx, hs⟩ := cond_none hs
+  obtain ⟨hidx, hs⟩ := kif_none hs
   simp only [Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
@@ -275,23 +275,23 @@ theorem exSem_witAt {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} 
 theorem exSem_pts {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n : ℕ} {nx e : Ex}
     (h : ptsNext c S n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold ptsNext at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exSem_ptsEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi : ℕ} {nx e : Ex}
     (h : ptsEx c S lo hi nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold ptsEx at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exSem_runsNext {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi d n : ℕ} {nx e : Ex}
     (h : runsNext c S lo hi d n nx = some e) (hn : ExSem T σ P Pq nx) : ExSem T σ P Pq e := by
   unfold runsNext at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; exact hn
-  · obtain ⟨-, h⟩ := cond_some h; cases h; exact hn
+  · obtain ⟨-, h⟩ := kif_some h; cases h; exact hn
 
 theorem exSem_witRV {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {g : G} {q : ℕ} {fs : List Fr}
     {x c0 S lo hi : ℕ} {nx e : Ex} (h : WitRV g q fs x c0 S lo hi nx e) (hn : ExSem g.T σ P Pq nx) :
@@ -311,16 +311,16 @@ theorem exSem_pfuEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} 
 theorem exSem_ptsP {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S n k : ℕ} {e : Ex}
     (h : ptsPNext c S n k = some e) : ExSem T σ P Pq e := by
   unfold ptsPNext at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; trivial
-  · obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+  · obtain ⟨-, h⟩ := kif_some h; cases h; trivial
 
 theorem exSem_ptsPEx {σ : Val} {P : PRun → Prop} {Pq : PRun → ℕ → Prop} {c S lo hi k : ℕ} {e : Ex}
     (h : ptsPEx c S lo hi k = some e) : ExSem T σ P Pq e := by
   unfold ptsPEx at h
-  rcases cond_or h with ⟨-, h⟩ | ⟨-, h⟩
+  rcases kif_or h with ⟨-, h⟩ | ⟨-, h⟩
   · cases h; trivial
-  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := cond_some h; cases h; trivial
+  · rw [natSeq_eq] at h; obtain ⟨-, h⟩ := kif_some h; cases h; trivial
 
 theorem exSem_one {g : G} (hp : prodsOk g.T = true) (hE : GoodE g.T S q) {so : Option Stmt} {c : Ctx}
     {pp fs : List Fr} {cn : Cn} {cu : Cur} {ex : Ex} {x : ℕ} {cn' : Cn} {cu' : Cur} {ex' : Ex} {P : PRun → Prop}

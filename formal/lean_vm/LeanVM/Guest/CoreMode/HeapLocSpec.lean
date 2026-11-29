@@ -33,10 +33,10 @@ variable {T : Tabs}
 theorem items_mem : ∀ {L : List ℕ}, items T L = true → ∀ x ∈ L, item T x = true
   | [], _, _, hx => by cases hx
   | y :: L, h, x, hx => by
-    have h' : cond (item T y) (items T L) false = true := h
+    have h' : kif (item T y) (items T L) false = true := h
     cases hy : item T y
     · rw [hy] at h'; cases h'
-    · rw [hy, Bool.cond_true] at h'
+    · rw [hy] at h'; dsimp only at h'
       rcases List.mem_cons.mp hx with rfl | hx
       exacts [hy, items_mem h' x hx]
 
@@ -45,7 +45,7 @@ theorem item_wit {x : ℕ} (h : item T x = true) (hk : x % 32 < 7) :
     witItem T x (x % 32) (fld x 5 1048576) (fld x 89 1048576) (fld x 25 18446744073709551616) = true := by
   simp only [item, natSeq_eq] at h
   have e : Nat.blt (Nat.mod x 32) 7 = true := Nat.ble_eq ▸ hk
-  rw [e, Bool.cond_true] at h
+  rw [e] at h; dsimp only at h
   exact h
 
 /-- Any other item passes `defItem`. -/
@@ -56,7 +56,7 @@ theorem item_def {x : ℕ} (h : item T x = true) (hk : 7 ≤ x % 32) :
     cases e : Nat.blt (Nat.mod x 32) 7
     · rfl
     · exact absurd (blt_t e) (by simpa [nmod] using hk)
-  rw [e, Bool.cond_false] at h
+  rw [e] at h; dsimp only at h
   exact h
 
 /-- **What `entryOk` checks.** -/

@@ -251,10 +251,10 @@ theorem ptrIs_valW (hG : GoodE T S q) {r v off c : ℕ} (h : ptrIs T q r v off c
   unfold ptrIs at h
   cases hr : Nat.beq r 1048575
   · rw [hr] at h
-    simp only [Bool.cond_false, Bool.and_eq_true] at h
+    simp only [Bool.and_eq_true] at h
     rw [dec_plus h.2, valW_shift, ← hG.env h.1]
   · rw [hr] at h
-    simp only [Bool.cond_true] at h
+    dsimp only at h
     rw [dec_isBase h, show (⟨[(v, 1)], off⟩ : CCell) = (baseC v).shift off by simp [baseC, CCell.shift], valW_shift,
       valW_baseC]
 
@@ -270,12 +270,12 @@ theorem side_valW (h0 : B0 T) (hG : GoodE T S q) {r v f : ℕ} (h : side T q r v
   unfold side at h
   cases hr : Nat.beq r 1048575
   · rw [hr] at h
-    simp only [Bool.cond_false, Bool.and_eq_true] at h
+    simp only [Bool.and_eq_true] at h
     refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by decide), ?_⟩
     obtain ⟨h1, h2⟩ := h
     rw [← beq_t h2, hG.env h1]
   · rw [hr] at h
-    simp only [Bool.cond_true, Bool.and_eq_true] at h
+    simp only [Bool.and_eq_true] at h
     have h1 := blt_t h.1
     rw [beq_t h.2]
     exact .inl ⟨beq_t hr, h1, dec_const h0 h1⟩
@@ -287,11 +287,11 @@ theorem sideO_valW (h0 : B0 T) (hG : GoodE T S q) {r v o f : ℕ} (h : sideO T q
   unfold sideO at h
   cases hr : Nat.beq r 1048575
   · rw [hr] at h
-    simp only [Bool.cond_false, Bool.and_eq_true] at h
+    simp only [Bool.and_eq_true] at h
     refine .inr ⟨fun e ↦ by rw [e] at hr; exact absurd hr (by decide), ?_⟩
     rw [dec_plus h.2, valW_shift, ← hG.env h.1]
   · rw [hr] at h
-    simp only [Bool.cond_true, Bool.and_eq_true] at h
+    simp only [Bool.and_eq_true] at h
     have h1 := blt_t h.1
     rw [beq_t h.2]
     exact .inl ⟨beq_t hr, h1, dec_const h0 h1⟩
@@ -305,17 +305,17 @@ theorem rows_R {r : ℕ} (h1 : r < T.nR) (h2 : live (lane T.R (5 * r + 4)) q = t
 run's cells. Kind 5's lower bound `J + 1` does not carry. -/
 theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c rb rS rlo rhi : ℕ}
     (hk : k = 2 ∨ k = 3 ∨ k = 5) (hg : GdX S k x)
-    (h : cond (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
-      (cond (Nat.beq k 3)
+    (h : kif (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
+      (kif (Nat.beq k 3)
         (ltF T (fld x 305 18446744073709551616) r2 q && Nat.blt rlo 4294967296 &&
           Nat.blt (lane T.F (4 * r2)) 4294967296 && Nat.beq (lane T.F (4 * r2 + 1)) rhi &&
-          cond (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add (lane T.F (4 * r2)) 1))
+          kif (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add (lane T.F (4 * r2)) 1))
             (Nat.beq (fld x 297 16) 1 && Nat.ble 1 (fld x 169 18446744073709551616) &&
               Nat.ble (Nat.add (Nat.sub (fld x 169 18446744073709551616) 1) rlo) (lane T.F (4 * r2)) &&
               isM T (fld x 129 1048576) c rb rhi rS &&
               Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS (fld x 169 18446744073709551616)))
                 (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296)))))
-      (cond (Nat.beq k 4)
+      (kif (Nat.beq k 4)
         (sideR T q (fld x 129 1048576) (Nat.mod (fld x 305 18446744073709551616) 2097152) rlo &&
           sideR T q (fld x 149 1048576) (Nat.mod (Nat.div (fld x 305 18446744073709551616) 2097152) 2097152) rhi)
         (runItem T x k q r2 c rb rS rlo rhi))) = true) :
@@ -324,20 +324,20 @@ theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c 
   have hR : (HFact.run R).Holds S.rd (fun y ↦ RunSet (vw S.σ) R.base R.stride R.lo R.hi y) S.σ := fun _ hy ↦ hy
   show (HFact.w (dec T c)).Holds S.rd (fun y ↦ RunSet (vw S.σ) R.base R.stride R.lo R.hi y) S.σ
   rcases hk with rfl | rfl | rfl
-  · simp only [show Nat.beq 2 2 = true from rfl, Bool.cond_true, Bool.and_eq_true] at h
+  · simp only [show Nat.beq 2 2 = true from rfl, Bool.and_eq_true] at h
     obtain ⟨⟨hlo, hhi⟩, hin⟩ := h
     have hlo := blt_t hlo; have hhi := blt_t hhi
     obtain ⟨-, j, hj1, hj2, hc⟩ := dec_inRun (T := T) hin
     exact HFact.w_of_runConst hR (by simp [R, dec_const h0 hlo]) (by simp [R, dec_const h0 hhi])
       (by simp [R, dec_const h0 hhi]; unfold capE; omega) (by simp [R, dec_const h0 hlo]; exact hj1)
       (by simp [R, dec_const h0 hhi]; exact hj2) hc
-  · simp only [show Nat.beq 3 2 = false from rfl, show Nat.beq 3 3 = true from rfl, Bool.cond_false, Bool.cond_true,
+  · simp only [show Nat.beq 3 2 = false from rfl, show Nat.beq 3 3 = true from rfl, 
       Bool.and_eq_true] at h
     obtain ⟨⟨⟨⟨hl, hlo⟩, hfa⟩, hb⟩, hin⟩ := h
     have hlo := blt_t hlo; have hfa := blt_t hfa
     have hF := hG.ltF hl (hg (.inl rfl))
     rw [beq_t hb, dec_const h0 hfa] at hF
-    rcases cond_t hin with ⟨-, hin⟩ | ⟨-, hin⟩
+    rcases kif_t hin with ⟨-, hin⟩ | ⟨-, hin⟩
     · obtain ⟨-, j, hj1, hj2, hc⟩ := dec_inRun (T := T) hin
       exact HFact.w_of_runFact hR (by simp [R, dec_const h0 hlo]) (k := lane T.F (4 * r2))
         (by unfold capE; omega) hF (by simp [R, dec_const h0 hlo]; exact hj1) (by simp at hj2; omega) hc
@@ -355,9 +355,9 @@ theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c 
       rw [e, (rep_spec hb').2, mul_assoc, ← ofK_mul, ← ofK_pow, addressOfIndex, addressOfIndex, addressOfIndex,
         ← pow_add, ← pow_mul, ← mul_add, Nat.sub_add_cancel (by omega), mul_comm yb]
   · simp only [show Nat.beq 5 2 = false from rfl, show Nat.beq 5 3 = false from rfl,
-      show Nat.beq 5 4 = false from rfl, Bool.cond_false] at h
+      show Nat.beq 5 4 = false from rfl] at h
     unfold runItem at h
-    simp only [natSeq_eq, show Nat.beq 5 5 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
+    simp only [natSeq_eq, show Nat.beq 5 5 = true from rfl, Bool.and_eq_true, Bool.or_eq_true] at h
     obtain ⟨⟨⟨hM, ho⟩, hF⟩, hlo⟩ := h
     have ho := beq_t ho
     refine HFact.w_of_idx (J := dec T (fld x 169 18446744073709551616)) hR ?_ ?_ ?_
@@ -375,14 +375,14 @@ theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c 
         exact this
 
 /-- The run of row `r` of `Q` (`b`) or `R`. -/
-def rowRun (T : Tabs) (b : Bool) (r : ℕ) : PRun := cond b (qrOf T r) (runOf T r)
+def rowRun (T : Tabs) (b : Bool) (r : ℕ) : PRun := kif b (qrOf T r) (runOf T r)
 
 /-- **A cell of a run row** (kinds 2, 3, 5, `hv ≠ 2`): row `r1` of `Q` (`hv = 1`) or `R`, below its count and live
 at `q`, has the cell `c`. -/
 theorem witItem_run (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r1 c : ℕ}
     (hk : k = 2 ∨ k = 3 ∨ k = 5) (hv : fld x 301 16 ≠ 2) (hg : GdX S k x) (h : witItem T x k q r1 c = true) :
-    r1 < cond (Nat.beq (fld x 301 16) 1) T.nQ T.nR ∧
-      live (cond (Nat.beq (fld x 301 16) 1) (lane T.Q (6 * r1 + 5)) (lane T.R (5 * r1 + 4))) q = true ∧
+    r1 < kif (Nat.beq (fld x 301 16) 1) T.nQ T.nR ∧
+      live (kif (Nat.beq (fld x 301 16) 1) (lane T.Q (6 * r1 + 5)) (lane T.R (5 * r1 + 4))) q = true ∧
       RunSet (vw S.σ) (rowRun T (Nat.beq (fld x 301 16) 1) r1).base (rowRun T (Nat.beq (fld x 301 16) 1) r1).stride
         (rowRun T (Nat.beq (fld x 301 16) 1) r1).lo (rowRun T (Nat.beq (fld x 301 16) 1) r1).hi
         ((dec T c).addr S.σ) := by
@@ -390,10 +390,10 @@ theorem witItem_run (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k
   have h1' : Nat.beq k 1 = false := by rcases hk with rfl | rfl | rfl <;> rfl
   have h6' : Nat.beq k 6 = false := by rcases hk with rfl | rfl | rfl <;> rfl
   unfold witItem at h
-  simp only [h0', h1', h6', beq_ne hv, Bool.and_false, Bool.cond_false, natSeq_eq, bseq, Bool.not_false,
+  simp only [h0', h1', h6', beq_ne hv, Bool.and_false, natSeq_eq, bseq, Bool.not_false,
     Bool.and_true] at h
   cases hb : Nat.beq (fld x 301 16) 1 <;> rw [hb] at h <;>
-    simp only [Bool.cond_true, Bool.cond_false, runLane, Bool.and_eq_true] at h <;> obtain ⟨⟨hr, hl⟩, h⟩ := h <;>
+    simp only [runLane, Bool.and_eq_true] at h <;> obtain ⟨⟨hr, hl⟩, h⟩ := h <;>
     exact ⟨blt_t hr, hl, runIn h0 hp hG hk hg h⟩
 
 /-- **A cell of a run witnessed next** (kind 3, `hv = 2`, `derItem`): a cell of the run `(X, r4, Z, F[r2].b)`, its
@@ -404,19 +404,19 @@ theorem der_in (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c :
       (dec T (lane T.F (4 * fld x 109 1048576 + 1))) ((dec T c).addr S.σ) := by
   unfold witItem at h
   simp only [natSeq_eq, show Nat.beq 3 0 = false from rfl, show Nat.beq 3 1 = false from rfl,
-    show Nat.beq 3 3 = true from rfl, hv, show Nat.beq 2 2 = true from rfl, Bool.and_self, Bool.cond_false,
-    Bool.cond_true, derItem, Bool.and_eq_true] at h
+    show Nat.beq 3 3 = true from rfl, hv, show Nat.beq 2 2 = true from rfl, Bool.and_self, 
+    derItem, Bool.and_eq_true] at h
   obtain ⟨⟨hl, hfa⟩, hin⟩ := h
   have hlo : fld x 369 1048576 < 4294967296 := by
     have := blt_t hfa
-    rcases cond_t hin with ⟨-, hin⟩ | ⟨-, hin⟩
+    rcases kif_t hin with ⟨-, hin⟩ | ⟨-, hin⟩
     · simp only [inRun, natSeq_eq, Bool.and_eq_true] at hin
       have := ble_t hin.1.2; have := blt_t hin.2; simp only [nadd] at *; omega
     · simp only [Bool.and_eq_true] at hin
       have := ble_t hin.1.1.2; simp only [nadd, nsub] at *; omega
   refine runIn h0 hp hG (k := 3) (r2 := fld x 109 1048576) (rb := fld x 233 18446744073709551616)
     (rS := fld x 149 1048576) (rlo := fld x 369 1048576) (.inr (.inl rfl)) hg ?_
-  simp only [show Nat.beq 3 2 = false from rfl, show Nat.beq 3 3 = true from rfl, Bool.cond_false, Bool.cond_true,
+  simp only [show Nat.beq 3 2 = false from rfl, show Nat.beq 3 3 = true from rfl, 
     Bool.and_eq_true]
   exact ⟨⟨⟨⟨hl, Nat.blt_eq.mpr hlo⟩, hfa⟩, Nat.beq_refl _⟩, hin⟩
 
@@ -426,11 +426,11 @@ theorem witItem_w (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r
     S.Hd (.w (dec T c)) q := by
   rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 5) with rfl | rfl | hk'
   · unfold witItem at h
-    simp only [show Nat.beq 0 0 = true from rfl, Bool.cond_true, Bool.and_eq_true] at h
+    simp only [show Nat.beq 0 0 = true from rfl, Bool.and_eq_true] at h
     have := (hG.W r1 (blt_t h.1.1) h.2).1
     rwa [beq_t h.1.2] at this
   · unfold witItem at h
-    simp only [show Nat.beq 1 0 = false from rfl, show Nat.beq 1 1 = true from rfl, Bool.cond_false, Bool.cond_true,
+    simp only [show Nat.beq 1 0 = false from rfl, show Nat.beq 1 1 = true from rfl, 
       Bool.and_eq_true] at h
     have := hG.P r1 (blt_t h.1)
     rwa [beq_t h.2] at this
@@ -460,13 +460,13 @@ theorem cov_sub (h0 : B0 T) (hG : GoodAt T S q) {x r2 c rb rS rlo rhi : ℕ}
     S.Hd (.subR ⟨dec T c, fld x 129 1048576, dec T (fld x 169 18446744073709551616),
       dec T (fld x 233 18446744073709551616)⟩ ⟨dec T rb, rS, dec T rlo, dec T rhi⟩) q := by
   unfold runItem at h
-  simp only [natSeq_eq, show Nat.beq 6 5 = false from rfl, show Nat.beq 6 6 = true from rfl, Bool.cond_false,
+  simp only [natSeq_eq, show Nat.beq 6 5 = false from rfl, show Nat.beq 6 6 = true from rfl, 
     Bool.true_and, Bool.and_eq_true] at h
   obtain ⟨⟨⟨hc, hS⟩, hlo⟩, hhi⟩ := h
   refine HFact.subR_of_cov (by rw [beq_t hc]) (beq_t hS) ?_ ?_
-  · rcases cond_t hlo with ⟨e, hlo⟩ | ⟨-, hlo⟩
+  · rcases kif_t hlo with ⟨e, hlo⟩ | ⟨-, hlo⟩
     · exact loLe_eq (by rw [beq_t hlo])
-    rcases cond_t hlo with ⟨e, hlo⟩ | ⟨e, hlo⟩
+    rcases kif_t hlo with ⟨e, hlo⟩ | ⟨e, hlo⟩
     · simp only [Bool.and_eq_true] at hlo
       have h1 := blt_t hlo.1; have h2 := ble_t hlo.2
       exact loLe_const (by simp [dec_const h0 h1]) (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)])
@@ -476,22 +476,22 @@ theorem cov_sub (h0 : B0 T) (hG : GoodAt T S q) {x r2 c rb rS rlo rhi : ℕ}
       obtain ⟨⟨⟨-, hnc⟩, hJ⟩, hF⟩ := hlo
       have hl := nc_of hnc
       refine loLe_succ (by rw [beq_t hJ, nadd, dec_succ hl]) (hG.lt hF hg)
-  · rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e0, hhi⟩
+  · rcases kif_t hhi with ⟨e, hhi⟩ | ⟨e0, hhi⟩
     · exact hiLe_eq (by rw [beq_t hhi])
-    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e1, hhi⟩
+    rcases kif_t hhi with ⟨e, hhi⟩ | ⟨e1, hhi⟩
     · simp only [Bool.and_eq_true] at hhi
       have h1 := blt_t hhi.1; have h2 := ble_t hhi.2
       exact hiLe_const (by simp [dec_const h0 (lt_of_le_of_lt h2 h1)]) (by simp [dec_const h0 h1])
         (by simp [dec_const h0 h1, dec_const h0 (lt_of_le_of_lt h2 h1)]; exact h2)
         (by simp [dec_const h0 h1]; unfold capE; omega)
-    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e2, hhi⟩
+    rcases kif_t hhi with ⟨e, hhi⟩ | ⟨e2, hhi⟩
     · exact hiLe_lt (hG.lt hhi hg)
-    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e3, hhi⟩
+    rcases kif_t hhi with ⟨e, hhi⟩ | ⟨e3, hhi⟩
     · simp only [Bool.and_eq_true] at hhi
       have hb := ble_t hhi.1
       simp only [nmod] at hb
       exact hiLe_pred (P := dec T (fld x 233 18446744073709551616 - 1)) (by rw [dec_pred hb]) (hG.lt hhi.2 hg)
-    rcases cond_t hhi with ⟨e, hhi⟩ | ⟨e4, hhi⟩
+    rcases kif_t hhi with ⟨e, hhi⟩ | ⟨e4, hhi⟩
     · simp only [Bool.and_eq_true] at hhi
       have hn := nc_of hhi.1
       have := hG.lt hhi.2 hg
@@ -513,7 +513,7 @@ theorem cov_run (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (hg : Gd S (fld x
   unfold witItem at h
   simp only [natSeq_eq, show Nat.beq 6 0 = false from rfl, show Nat.beq 6 1 = false from rfl,
     show Nat.beq 6 4 = false from rfl, show Nat.beq 6 2 = false from rfl, show Nat.beq 6 3 = false from rfl,
-    show Nat.beq 6 6 = true from rfl, bseq, Bool.not_true, Bool.and_false, Bool.false_and, Bool.cond_false, runLane,
+    show Nat.beq 6 6 = true from rfl, bseq, Bool.not_true, Bool.and_false, Bool.false_and, runLane,
     Bool.and_eq_true] at h
   obtain ⟨⟨hr1, hlv⟩, h⟩ := h
   exact HFact.run_of_subR (cov_sub h0 hG hg h) (hG.R r1 (blt_t hr1) hlv)
@@ -534,7 +534,7 @@ theorem qcov_ptr (h0 : B0 T) (hG : GoodAt T S q) {x : ℕ} (hg : Gd S (fld x 305
   obtain ⟨⟨⟨hr1, hlv⟩, hk⟩, hc⟩ := h
   have hs := cov_sub h0 hG hg hc
   intro a ha y hy
-  rcases cond_t hk with ⟨-, hk⟩ | ⟨-, hk⟩
+  rcases kif_t hk with ⟨-, hk⟩ | ⟨-, hk⟩
   · simp only [Bool.and_eq_true] at hk
     obtain ⟨⟨hr, ha'⟩, hb'⟩ := hk
     refine hG.QR _ (blt_t hr) a (hs a ha) y (ptrSet_mono (fun o ho ↦ ?_) hy)
@@ -554,8 +554,8 @@ theorem defE_mul (hp : prodsOk T = true) (hG : GoodAt T S q) {x r1 c : ℕ} (h :
     (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152 % 2097152)) * S.σ (V.n (c / 4398046511104))) :
     EDef T S x r1 := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
-  simp only [natSeq_eq, show Nat.beq 8 7 = false from rfl, show Nat.beq 8 8 = true from rfl, Bool.cond_false,
-    Bool.cond_true, Bool.and_eq_true] at h
+  simp only [natSeq_eq, show Nat.beq 8 7 = false from rfl, show Nat.beq 8 8 = true from rfl, 
+    Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
   refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
   rw [beq_t h3, valW_isM hp h6 (by simpa [nmod, nadd] using beq_t h7), pow_one, ← hG.env h4, ← hG.env h5]
@@ -566,7 +566,7 @@ theorem defE_copy (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x 9 q r1 c =
     (hev : S.σ (V.n (c % 2097152)) = S.σ (V.n (c / 2097152))) : EDef T S x r1 := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 9 7 = false from rfl, show Nat.beq 9 8 = false from rfl,
-    show Nat.beq 9 9 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+    show Nat.beq 9 9 = true from rfl, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, -⟩ := h
   refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
   rw [beq_t h3, beq_t h5, ← hG.env h4]
@@ -577,7 +577,7 @@ theorem defE_const (h0 : B0 T) {x r1 c : ℕ} (h : defItem T x 10 q r1 c = true)
     (hev : S.σ (V.n (fld x 169 18446744073709551616)) = ofK (addressOfIndex c)) : EDef T S x r1 := by
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 10 7 = false from rfl, show Nat.beq 10 8 = false from rfl,
-    show Nat.beq 10 9 = false from rfl, show Nat.beq 10 10 = true from rfl, Bool.cond_false, Bool.cond_true,
+    show Nat.beq 10 9 = false from rfl, show Nat.beq 10 10 = true from rfl, 
     Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
   refine ⟨blt_t h1, beq_t h2, fun W ↦ ?_⟩
@@ -591,7 +591,7 @@ theorem defE_base {x r1 c : ℕ} (h : defItem T x 13 q r1 c = true) :
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 13 7 = false from rfl, show Nat.beq 13 8 = false from rfl,
     show Nat.beq 13 9 = false from rfl, show Nat.beq 13 10 = false from rfl, show Nat.beq 13 11 = false from rfl,
-    show Nat.beq 13 13 = true from rfl, Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+    show Nat.beq 13 13 = true from rfl, Bool.and_eq_true] at h
   refine ⟨blt_t h.1.1, beq_t h.2, fun rd W σ ↦ ?_⟩
   unfold envOf
   rw [dec_isBase h.1.2, show (⟨[(lane T.E (3 * r1), 1)], 0⟩ : CCell) = baseC (lane T.E (3 * r1)) from rfl]
@@ -605,7 +605,7 @@ theorem defE_div (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T x
   unfold defItem dLoad dMul dCopy dConst dFact dBase dDiv dHint dRun dRet dRdef dFac dAdd dSum dJoin dSrc at h
   simp only [natSeq_eq, show Nat.beq 14 7 = false from rfl, show Nat.beq 14 8 = false from rfl,
     show Nat.beq 14 9 = false from rfl, show Nat.beq 14 10 = false from rfl, show Nat.beq 14 11 = false from rfl,
-    show Nat.beq 14 13 = false from rfl, show Nat.beq 14 14 = true from rfl, Bool.cond_false, Bool.cond_true,
+    show Nat.beq 14 13 = false from rfl, show Nat.beq 14 14 = true from rfl, 
     Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ := h
   refine ⟨blt_t h1, beq_t h2, fun W ↦ HFact.env_of_valW ?_⟩
@@ -626,10 +626,10 @@ theorem defW_load (hE : GoodE T S q) {x r1 c : ℕ} (h : defItem T x 7 q r1 c = 
         lane T.W (3 * fld x 149 1048576 + 1) = fld x 233 18446744073709551616 ∧
         lane T.W (3 * fld x 149 1048576 + 2) = fld x 305 18446744073709551616) := by
   unfold defItem dLoad at h
-  simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.cond_true, Bool.and_eq_true, Bool.or_eq_true] at h
+  simp only [natSeq_eq, show Nat.beq 7 7 = true from rfl, Bool.and_eq_true, Bool.or_eq_true] at h
   obtain ⟨⟨⟨hc, hw⟩, -⟩, -⟩ := h
-  rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl, Bool.cond_false,
-    Bool.false_or] at hc
+  rw [hlv, show Nat.beq 0 1 = false from rfl, show Nat.beq 0 2 = false from rfl] at hc
+  dsimp only at hc; rw [Bool.false_or] at hc
   refine ⟨ptrIs_addr hE hc, fun hn ↦ ?_⟩
   rcases hw with hw | hw
   · exact absurd (beq_t hw) hn
@@ -660,7 +660,7 @@ theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T 
   simp only [natSeq_eq, show Nat.beq 15 7 = false from rfl, show Nat.beq 15 8 = false from rfl,
     show Nat.beq 15 9 = false from rfl, show Nat.beq 15 10 = false from rfl, show Nat.beq 15 11 = false from rfl,
     show Nat.beq 15 13 = false from rfl, show Nat.beq 15 14 = false from rfl, show Nat.beq 15 15 = true from rfl,
-    Bool.cond_false, Bool.cond_true, Bool.and_eq_true] at h
+    Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨h5, h6⟩⟩, h7⟩ := h
   refine ⟨blt_t h1, beq_t h7, fun W hW y hy ↦ ?_⟩
   obtain ⟨ylo, yhi, j, hl, hh, hj1, hj2, rfl⟩ := hy
@@ -704,12 +704,12 @@ theorem dDead_parts {x p r1 c r2 r3 X : ℕ} (h : dDead T x p r1 c r2 r3 X = tru
   refine ⟨h.1, fun h7 h0 ↦ ?_, fun h7 h1 ↦ ?_⟩
   · rcases h.2 with h6 | ⟨-, h'⟩
     · rw [h7] at h6; cases h6
-    · rw [h0, show Nat.beq 0 0 = true from rfl, Bool.cond_true] at h'
+    · rw [h0, show Nat.beq 0 0 = true from rfl] at h'; dsimp only at h'
       simp only [Bool.and_eq_true] at h'
       exact ⟨blt_t h'.1, beq_t h'.2⟩
   · rcases h.2 with h6 | ⟨-, h'⟩
     · rw [h7] at h6; cases h6
-    · rw [h1, show Nat.beq 1 0 = false from rfl, Bool.cond_false] at h'
+    · rw [h1, show Nat.beq 1 0 = false from rfl] at h'; dsimp only at h'
       simp only [Bool.and_eq_true] at h'
       exact ⟨blt_t h'.1.2, beq_t h'.2⟩
 
