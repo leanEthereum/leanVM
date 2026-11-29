@@ -90,6 +90,7 @@ public import X86.Code.F.Field_g_pow
 public import X86.Pilot.Realloc
 public import X86.Pilot.DropVec2
 public import X86.Pilot.DropFields
+public import X86.Pilot.InduceBasisSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -735,6 +736,17 @@ theorem dropFields_5 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_5.offset) (DropFields.Pre DropFields.regions)
       (DropFields.Post DropFields.regions) :=
   DropFields.spec (X86.Code.F.Ptr_drop_glue_5.placed h) DropFields.regions_ok hfree
+
+/-- The pool task of `stable_pcs::whir_induce::induce_basis` (closure #1, `parallel::chunks_mut`): its contract at its
+address in the program, `field::axpy`'s, `F128x8::mul_base_unreduced`'s (with its frame) and `Acc8::reduce`'s contracts
+discharged. -/
+theorem induceBasisTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_25.offset) InduceBasisTask.Pre InduceBasisTask.Post :=
+  InduceBasisSpec.spec (X86.Code.F.New_call_25.placed h)
+    (Spec.at_entry (X86.Code.F.Field_axpy.placed h) X86.Code.F.Field_axpy.entry_at (fieldAxpy h))
+    (Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+      (mulBaseUnreducedS h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
