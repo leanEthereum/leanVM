@@ -18,11 +18,11 @@ every function of the emitter commutes with `shift o`, appending `o` to the outp
 mutual structure of `emitL`, `emitS` and `emitArms`, each `match` split on both sides.
 
 A generator checks a long function as a chain of windows (`Wins`): blocks of top-level statements
-run by the plain fold `emitF` (`emitL` without its final test that no chained `match` is
-pending, so a window may cut inside a chain), each from the previous window's state with its
+run by the plain fold `emitF` (`emitL` without its block-end tests: no chained `match` or tail
+call pending, the block's frame addresses written; so a window may cut inside a chain), each from the previous window's state with its
 output emptied, its output checked against its piece of the code (`lockstep`). The intermediate
 states are kernel-computed literals. `emitOk_of_wins` gives the function's `emitOk` and its jump
-table obligations from the windows.
+table obligations from the windows, the block-end tests holding at the last state.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -34,7 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 /-- The state with its output emptied. -/
 def St.strip (st : St) : St := { st with out := [] }
 
-/-- `emitL` without its final test of a pending chain: the statements in order. -/
+/-- `emitL` without its block-end tests: the statements in order. -/
 noncomputable def emitF (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St
   | [], st => st
   | s :: ss, st => emitF X loc fs np ss (emitS X loc fs np s (chainOk s st))
@@ -67,21 +67,24 @@ variable (o : List EInstr)
 @[local simp] theorem shift_must (st : St) : (shift o st).must = st.must := rfl
 @[local simp] theorem shift_bad (st : St) : (shift o st).bad = st.bad := rfl
 @[local simp] theorem shift_chain (st : St) : (shift o st).chain = st.chain := rfl
+@[local simp] theorem shift_tail (st : St) : (shift o st).tail = st.tail := rfl
+@[local simp] theorem shift_fas (st : St) : (shift o st).fas = st.fas := rfl
+@[local simp] theorem shift_fasOut (st : St) : (shift o st).fasOut = st.fasOut := rfl
 
 /-- Rewrites the reads of a shifted state, then splits the definition's `match`. -/
 local syntax "shift_split" : tactic
 local macro_rules
   | `(tactic| shift_split) =>
     `(tactic| ((try simp only [shift_pc, shift_out, shift_sites, shift_sc, shift_tbl, shift_may, shift_must,
-      shift_bad, shift_chain]); first
+      shift_bad, shift_chain, shift_tail, shift_fas, shift_fasOut]); first
       | (split <;> (try simp_all) <;> (try (exfalso; grind)) <;> (try shift_split))
       | simp_all))
 
 /-- A state built with an appended output is a shifted one. -/
 @[local simp] theorem mk_shift (pc : ℕ) (out : List EInstr) (sites : List Site) (sc : Scope)
-    (tbl : List (ℕ × Imm)) (may must bad : ℕ) (chain : List ℕ) :
-    (⟨pc, out ++ o, sites, sc, tbl, may, must, bad, chain⟩ : St) =
-      shift o ⟨pc, out, sites, sc, tbl, may, must, bad, chain⟩ := rfl
+    (tbl : List (ℕ × Imm)) (may must bad : ℕ) (chain : List ℕ) (tail : Bool) (fas fasOut : List ℕ) :
+    (⟨pc, out ++ o, sites, sc, tbl, may, must, bad, chain, tail, fas, fasOut⟩ : St) =
+      shift o ⟨pc, out, sites, sc, tbl, may, must, bad, chain, tail, fas, fasOut⟩ := rfl
 
 @[local simp] theorem cond_shift (b : Bool) (x y : St) :
     (bif b then shift o x else shift o y) = shift o (bif b then x else y) := by
@@ -129,6 +132,12 @@ local macro_rules
 @[local simp] theorem wDeref_shift (c : ℕ) (st : St) : wDeref c (shift o st) = shift o (wDeref c st) := by
   simp [wDeref]
 
+@[local simp] theorem wDerefL_shift : ∀ (cs : List ℕ) (st : St), wDerefL cs (shift o st) = shift o (wDerefL cs st)
+  | [], _ => rfl
+  | c :: cs, st => by
+    show wDerefL cs (wDeref c (shift o st)) = shift o (wDerefL cs (wDeref c st))
+    rw [wDeref_shift, wDerefL_shift cs]
+
 @[local simp] theorem eff_shift (i : EInstr) (st : St) : eff i (shift o st) = shift o (eff i st) := by
   unfold eff; split <;> simp
 
@@ -161,7 +170,7 @@ local macro_rules
     rw [plumb1_shift, plumbs_shift X ps]
 
 theorem pop_shift (st : St) : pop (shift o st) = ((pop st).1, shift o (pop st).2) := by
-  rcases st with ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, _, _⟩ <;> rfl
+  rcases st with ⟨_, _, _ | ⟨_, _⟩, _, _, _, _, _, _, _, _, _⟩ <;> rfl
 
 @[local simp] theorem emitKeccak_shift (ins outs : List ℕ) (iO oO : Bool) (st : St) :
     emitKeccak ins outs iO oO (shift o st) = shift o (emitKeccak ins outs iO oO st) := by
@@ -227,6 +236,11 @@ theorem pop_shift (st : St) : pop (shift o st) = ((pop st).1, shift o (pop st).2
 @[local simp] theorem join2_shift' (sc0 : Scope) (o' : List EInstr) (other st : St) :
     join2 sc0 (shift o' other) st = join2 sc0 other st := rfl
 
+@[local simp] theorem fasOk_shift (st : St) (ps : List ℕ) : fasOk (shift o st) ps = fasOk st ps := rfl
+@[local simp] theorem open1_shift (st : St) : open1 (shift o st) = shift o (open1 st) := rfl
+@[local simp] theorem nest_shift (outer st : St) : nest outer (shift o st) = shift o (nest outer st) := rfl
+@[local simp] theorem nest_shift' (o' : List EInstr) (outer st : St) : nest (shift o' outer) st = nest outer st := rfl
+
 @[local simp] theorem chainOk_shift (s : Core.Stmt) (st : St) : chainOk s (shift o st) = shift o (chainOk s st) := by
   unfold chainOk; split <;> simp
 
@@ -256,7 +270,7 @@ theorem emitS_shift (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     rcases p with ⟨s, st0⟩
     simp only [plumbs_shift]
     generalize plumbs X s.pre st0 = st1
-    rcases st1 with ⟨pc, out, sites, sc, tbl, may, must, bad, ch⟩
+    rcases st1 with ⟨pc, out, sites, sc, tbl, may, must, bad, ch, tl, fa, fo⟩
     cases Nat.beq (Nat.land s.form 2) 2
     · simp only [Bool.cond_false]
       generalize s.cells = cells
@@ -307,10 +321,10 @@ theorem emitL_out (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (ss : List Core.Stmt)
   show _ = shift st.out _
   rw [← emitL_shift, shift_strip]
 
-/-- `emitL` is `emitF` and its final test that no chained `match` is pending. -/
+/-- `emitL` is `emitF` and the end of a block (`emitL` of `[]`: no chained `match` or tail call
+pending, the block's frame addresses written). -/
 theorem emitL_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
-    ∀ (ss : List Core.Stmt) (st : St),
-      emitL X loc fs np ss st = need (emitF X loc fs np ss st).chain.isEmpty 45 (emitF X loc fs np ss st)
+    ∀ (ss : List Core.Stmt) (st : St), emitL X loc fs np ss st = emitL X loc fs np [] (emitF X loc fs np ss st)
   | [], _ => rfl
   | s :: ss, st => by
     simp only [emitL, emitF]
@@ -342,7 +356,7 @@ theorem Wins.run {X : Ctx} {loc : Trie ℕ} {fs np : ℕ} {ws : List (List Core.
   induction h with
   | nil st =>
     refine ⟨[], ?_, rfl⟩
-    rcases st with ⟨_, _, _, _, _, _, _, _, _⟩
+    rcases st with ⟨_, _, _, _, _, _, _, _, _, _, _, _⟩
     subst h0
     rfl
   | cons ss c st r fin ws cs hr hl _ ih =>
@@ -359,15 +373,19 @@ theorem emitOk_of_wins {X : Ctx} {cf : Core.Fn} {A : Choices} {code : List Offse
     {ws : List (List Core.Stmt)} {cs : List (List OffsetInstruction)} {fin : St}
     (h : Wins X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length ws cs
       (init cf.params.length X.main A.fp0 A.sites) fin)
-    (hb : cf.body = ws.flatten) (hc : code = cs.flatten) (hfin : fin.chain = []) :
+    (hb : cf.body = ws.flatten) (hc : code = cs.flatten) (hfin : fin.chain = []) (htail : fin.tail = false)
+    (hfas : fasOk fin fin.fas = true) :
     emitOk X cf A code = true ∧ (run X cf A).tbl = fin.tbl := by
   obtain ⟨O, hO, hL⟩ := h.run rfl
+  have hend : ∀ X loc fs np, emitL X loc fs np [] fin.strip = fin.strip := by
+    intro X loc fs np
+    simp only [emitL]
+    show need (fasOk fin fin.fas) 48 (need (fin.chain.isEmpty && !fin.tail) 45 fin.strip) = fin.strip
+    rw [hfas, hfin, htail]
+    rfl
   have hrun : run X cf A = shift O fin.strip := by
     unfold run
-    rw [hb, emitL_eq, hO]
-    show need (List.isEmpty fin.chain) 45 _ = _
-    rw [hfin]
-    rfl
+    rw [hb, emitL_eq, hO, emitL_shift, hend]
   refine ⟨?_, by rw [hrun]; rfl⟩
   unfold emitOk emit
   rw [hrun, hc]
