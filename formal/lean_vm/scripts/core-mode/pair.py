@@ -23,6 +23,9 @@ import windows  # noqa: E402
 WIN = windows.ALIGN_WIN
 # a function's own pairing window size (`windows.py`)
 WINS = windows.own('PAIR_WIN')
+# a long function's pairing windows per module: each window its own theorem, the kernel's memory by declaration, and a
+# module's imports cost more than a window
+WPM = 2
 
 
 def view(body):
@@ -491,10 +494,13 @@ end
             f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
             '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
     rw = '  rw [CoreMode.winOkHS, pairL_eq]\n' if lit else ''
-    for n in range(len(ks) - 1):
-        files[os.path.join(GEN, pack, k, f'W{n}.lean')] = (
-            HEADER(mod=f'{base}.W{n}', what=f"`{k}`'s pairing pass from offset {ks[n][0]} to {ks[n + 1][0]}.")
-            + imports([f'{base}.Lit' if lit else f'{base}.Ctx']) + 'set_option Elab.async false\n\n' + ns(k, f'''public section
+    nw = len(ks) - 1
+    for w in range(0, nw, WPM):
+        files[os.path.join(GEN, pack, k, f'W{w // WPM}.lean')] = (
+            HEADER(mod=f'{base}.W{w // WPM}', what=f"`{k}`'s pairing pass from offset {ks[w][0]} to "
+                                                   f"{ks[min(nw, w + WPM)][0]}.")
+            + imports([f'{base}.Lit' if lit else f'{base}.Ctx']) + 'set_option Elab.async false\n\n' + ''.join(
+                ns(k, f'''public section
 
 /-- `{k}`: the pairing from offset {ks[n][0]} to {ks[n + 1][0]}. -/
 theorem pairWin{n} : CoreMode.winOkHS {argsS(k, wctx)} {cut_of(clens, ks[n][0])} {cut_of(clens, ks[n + 1][0])}
@@ -502,14 +508,14 @@ theorem pairWin{n} : CoreMode.winOkHS {argsS(k, wctx)} {cut_of(clens, ks[n][0])}
 {rw}  decide +kernel
 
 end
-'''))
+''') for n in range(w, min(nw, w + WPM))))
     chain = 'pairEndOk'
     for n in reversed(range(len(ks) - 1)):
         chain = f'(And.intro pairWin{n} {chain})'
     files[os.path.join(GEN, pack, k, 'Ok.lean')] = (
         HEADER(mod=f'{base}.Ok', what=f"`{k}`'s pairing check, by its windows.")
         + imports(['LeanVM.Guest.CoreMode.PairSlice', f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ok']
-                  + [f'{base}.W{n}' for n in range(len(ks) - 1)])
+                  + [f'{base}.W{w}' for w in range((len(ks) - 1 + WPM - 1) // WPM)])
         + ns(k, f'''public section
 
 /-- `{k}`: the pairing's last state is at the end. -/
