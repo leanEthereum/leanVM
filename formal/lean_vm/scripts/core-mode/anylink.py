@@ -21,7 +21,6 @@ OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 # the caller: its stable name, its entries and bound parameters
 import fnrules  # noqa: E402
 ORIGIN, = fnrules.table('ANY_ORIGIN')
-UE, UL = (fnrules.param(ORIGIN, p) for p in fnrules.table('ANY_PARAMS')[ORIGIN])
 RANGES = resgen.RANGES
 
 
@@ -55,7 +54,9 @@ def link():
     """The callees `(stable name, kE, kL)`, the bound quotient `w` and the constant `c`."""
     stable = names()
     params, body, _ = coreir.BD.core_fn(coreir.BD.core_texts()[ORIGIN])
-    uE, uL = params[UE], params[UL]
+    # the entries and bound parameters by their values' names (`val%`), at their positions
+    uE, uL = (fnrules.val(ORIGIN, p) for p in fnrules.table('ANY_PARAMS')[ORIGIN])
+    UE, UL = params.index(uE), params.index(uL)
     (w, c), = {(a[2], a[3]) for a in atoms(body, []) if a[0] == 'mul' and a[1] == uL}
     by = {}
     for f, args in sites(body, []): by.setdefault(f, []).append(args)
@@ -65,14 +66,14 @@ def link():
         ks = {(a.index(uE), a.index(w)) for a in by[f]}
         assert len(ks) == 1, (f, ks)
         fams.append((stable.get(f, f),) + ks.pop())
-    return fams, w, c
+    return fams, w, c, UE, UL
 
 
 header = genfiles.header('core-mode/anylink.py')
 
 
 def render():
-    fams, w, c = link(); files = {}
+    fams, w, c, UE, UL = link(); files = {}
     n = resgen.coreCount()
     ranges = [(a, (n - a) if m is None else m) for a, m in RANGES]
     assert sum(m for _, m in ranges) == n
@@ -80,9 +81,9 @@ def render():
     t = [header(mod, 'The callees reading `child_claim_list_any`\'s entries table.')]
     t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\nopen LeanVM.Guest LeanVM.Core\n\n'
              '@[expose] public section\n\n/-- **The callees reading `child_claim_list_any`\'s entries table.** -/\n'
-             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  fn_idx%% «%s», name%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
+             'noncomputable def anyLink : Link := ⟨[\n  %s],\n  name%% «%s», .n %d, .n %d, .n %d, .n %d⟩\n\n'
              'end\n\nend LeanVM.Guest.Res\n' % (',\n  '.join('(name%% «%s», %d, %d)' % F for F in fams),
-                                                ORIGIN, ORIGIN, UE, UL, w, c))
+                                                ORIGIN, UE, UL, w, c))
     files[mod] = ''.join(t)
     mods = []
     for k, (a, m) in enumerate(ranges):
@@ -105,7 +106,6 @@ def render():
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
     t.append('/-- **`anyLink`\'s checks.** -/\n'
              'theorem anyLink_ok : LinkOk anyLink where\n'
-             '  idx := by decide +kernel\n'
              '  origin := by decide +kernel\n'
              '  fams := List.all_eq_true.mp (show anyLink.fams.all calleeB = true by decide +kernel)\n'
              '  callers := rangeOk_all anyCallers_all\n'

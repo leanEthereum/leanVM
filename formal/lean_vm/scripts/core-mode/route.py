@@ -23,19 +23,17 @@ SIGS = None
 
 
 def sigs():
-    """Each function's `Mode.Sig`, by namespace name, fields parsed: what `sigc.py` writes (each function's
-    contract, its rule file's or as written), whether or not it has run."""
+    """Each function's contract (`Mode.Sig`), by key, fields parsed: `sigc.py`'s (its rule file's or as written)."""
     global SIGS
     if SIGS is not None:
         return SIGS
-    import sigc, compiled
+    import sigc
     lits, _ = sigc.signatures()
-    fns = compiled.code()['fns']
     out = {}
-    for n, text in lits.items():
+    for k, text in lits.items():
         parts = split_top(text)
-        assert len(parts) == 15, n
-        out[fns[n]['ns']] = dict(pc=fns[n]['entry'], **{k: parse(v) for k, v in zip(FIELDS[1:], parts)})
+        assert len(parts) == 15, k
+        out[k] = dict(pc=None, **{f: parse(v) for f, v in zip(FIELDS[1:], parts)})
     SIGS = out
     return out
 
