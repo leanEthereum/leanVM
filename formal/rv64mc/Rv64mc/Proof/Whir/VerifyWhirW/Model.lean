@@ -10,13 +10,13 @@
 
   ## Main definitions
 
-  * `foldRoundsAcc`, `terminalFold`
+  * `foldRoundsAcc`, `finalCheck`, `terminalFold`
 
   ## Main results
 
-  * `foldRoundsAcc_eq`, `foldRoundsRust_eq_acc`, `foldlM_take_succ`, `forM_append'`, `forM_take_succ`, `batched_take_succ`,
-    `batchedRust_eq_take`, `finalChecks_take_succ`, `finalChecksRust_eq_take`, `terminal_take_succ`,
-    `terminalWeightRust_eq_take`
+  * `foldRoundsAcc_eq`, `foldRoundsRust_eq_acc`, `foldlM_take_succ`, `forM_append'`, `forM_take_succ`,
+    `batched_take_succ`, `batchedRust_eq_take`, `finalChecks_take_succ`, `finalChecksRust_eq_take`,
+    `terminal_take_succ`, `terminalWeightRust_eq_take`
 -/
 
 import Rv64mc.Model.Whir
