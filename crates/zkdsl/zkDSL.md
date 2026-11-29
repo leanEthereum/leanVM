@@ -68,7 +68,7 @@ All memory is **write-once**: a second write of the same value is a no-op, of a 
 Advice is what the prover writes; nothing constrains it until the program checks it, and a reviewer finds, for every piece of advice, the check that pins it.
 
 - Advice reads: `let s ← hint_witness "lx_path"` (a stream's next entry into a fresh cell), `hint_witness his "lx_index"` (into a frame run or a heap run), `hint_bits`, `hint_bits_exp`, `hint_log2_ceil`, `hint_limbs`, and the `B.hint*` forms the notation does not abbreviate (`B.hintDigitsExp`, `B.hintWindowsExp`). Every name starts `hint`. A stream's name is a non-empty string with no whitespace, one word of the hints' text form (the back end rejects others).
-- Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
+- Checks: `assert a == b`, `assert a != b`, `assert log x < n` (a range check at a constant bound), `assert log x < log b` (at a runtime bound `b`), `assert log x ≤ log b` (at the runtime bound `b` itself: `b` is lowered first, then `x`; write the bound `Shifted.of p` where the zkDSL read the alias `p` as a pointer, which records its `use`), `assert_gpow x`, `assert_in_k a b`, and write-once writes. Range-check every hinted value used as a loop bound or a `match` selector first: nothing else bounds it.
 
 ### Runtime branches, `match` and dispatch
 
@@ -152,6 +152,7 @@ A test program declares its public input and streams as Lean data (`TestProgram.
 | `assert a != b`, `B.assertNe` | 3, no branch | `x = a + b`, a hinted inverse, `x · inv = 1` |
 | `assert log x < n` | 3 (+1 `SET` per bound per frame) | `x = g^e`, `e < n`, by two `DEREF`s and the complement's `MUL` |
 | `assert log x < log b` | 4 | the same at a runtime bound `b = g^n`: check `b` itself first (`assert_gpow`) |
+| `assert log x ≤ log b` | 3 | `x = g^e`, `e ≤ n`, at a runtime bound `b = g^n` |
 | `assert_in_k a b` | 1 untaken `JUMP` | both words in `K` |
 | `assert_gpow x` | 1 `DEREF` | `x = g^e` with `e` below the memory size |
 
