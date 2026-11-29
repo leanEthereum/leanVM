@@ -37,6 +37,7 @@ public import X86.Pilot.Finalize
 public import X86.Pilot.HashFromState
 public import X86.Pilot.KeccakHash
 public import X86.Pilot.SpongeSample
+public import X86.Pilot.SpongeAbsorb
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -299,6 +300,15 @@ theorem spongeSample [Host] (h : Host.prog = X86.Code.prog) :
   have hdp := X86.Code.F.Duplex.placed h
   rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
   exact SpongeSample.spec (X86.Code.F.Sample_2.placed h) hdx
+
+/-- `verifier::transcript::Sponge::absorb`, a pending scalar recorded: its contract at its address in the program,
+`Sponge::duplex`'s contract discharged. -/
+theorem spongeAbsorb [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Absorb_2.offset) SpongeAbsorb.Pre SpongeAbsorb.Post := by
+  have hdx := duplex h
+  have hdp := X86.Code.F.Duplex.placed h
+  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  exact SpongeAbsorb.spec (X86.Code.F.Absorb_2.placed h) hdx
 
 end
 
