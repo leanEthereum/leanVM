@@ -77,7 +77,7 @@ theorem SFix.of_wr {m : MachineData} {F : BitVec 64} {T : KeccakState} {a : Nat}
   unfold Apart at fS
   have hF : SameOutside d.dmem d'.dmem (InRange F 2752) := hW.mono fun q h => frame_of_wr hM.fNw h
   refine ⟨h15.trans h.r15, h14.trans h.r14, hsp.trans h.rsp, hbp.trans h.rbp, hdf.trans h.df, fun j hj s hs => ?_, ?_,
-    fun p hp => ?_, ?_, hM.of_frame hF hk⟩
+    fun p hp => ?_, ?_, hM.of_frame hF hk, (h.frame.trans hF).mono fun q h => h.elim id .inl, h.kept.trans hk⟩
   · rw [hW.word fun i hi => by unfold Wr; range_omega]
     exact h.splat j hj s hs
   · rw [hW.word fun i hi => by unfold Wr; range_omega]

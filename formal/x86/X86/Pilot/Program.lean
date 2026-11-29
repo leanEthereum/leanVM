@@ -6,6 +6,7 @@ public import X86.Pilot.Memset
 public import X86.Pilot.Permute
 public import X86.Pilot.PermuteAvx2
 public import X86.Pilot.KeccakOutputs
+public import X86.Pilot.FirstNonceSpec
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -75,6 +76,15 @@ theorem keccakOutputsTask [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Keccak256_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
   exact KeccakOutputs.spec (X86.Code.F.New_call_9.placed h) (memset h) hpa hkf
+
+/-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
+callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
+theorem firstNonce [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Lanes_first_nonce.offset) FirstNonce.Pre FirstNonce.Post := by
+  have hpa := permuteAvx2 h
+  have hpp := X86.Code.F.Lanes_permute_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Lanes_permute_2.offset, ← hpp.label X86.Code.F.Lanes_permute_2.entry_at] at hpa
+  exact FirstNonce.spec (X86.Code.F.Lanes_first_nonce.placed h) (memset h) (memcpy h) hpa
 
 end
 

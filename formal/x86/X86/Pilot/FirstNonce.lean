@@ -157,6 +157,14 @@ theorem fF_ww : writesWithin fF.S0 [(0, 1056, 1120)] = true := by decide +kernel
 
 theorem fF_reg : fF.S0.regions[0]? = some 2752 := by decide +kernel
 
+theorem fA_reg : fA.S0.regions[0]? = some 56 := by decide +kernel
+
+theorem fB_reg : fB.S0.regions[0]? = some 2752 := by decide +kernel
+
+theorem fC_reg : fC.S2.regions[0]? = some 2752 := by decide +kernel
+
+theorem fJ_bp : fJ.S0.reg .rbp = some (.reg .rbp) := by decide +kernel
+
 /-- The test of state RDX's lane against the mask. -/
 def testS : SBool := .cmp .eq .W64 (.bin .and .W64 (.loadx 0 1056 (.bin .mul .W64 (.reg .rdx) (.lit 8)) 8) (.reg .r14))
   (.lit 0)
@@ -253,6 +261,8 @@ structure SFix (m : MachineData) (F : BitVec 64) (T : KeccakState) (a : Nat) (ma
   saves : ∀ p ∈ saves, word d.dmem (SA m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
   ret : word d.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m)
   mem : MemF F (SA m) d.dmem
+  frame : SameOutside m.dmem d.dmem fun p => InRange F 2752 p ∨ InRange (SA m) 48 p
+  kept : Kept m.dmem d.dmem
 
 /-- The search loop's head, nonce `f` next. -/
 structure LHead (k : Nat) (m : MachineData) (F : BitVec 64) (T : KeccakState) (a : Nat) (mask : BitVec 64)
@@ -295,6 +305,8 @@ structure Ret (k : Nat) (m : MachineData) (F : BitVec 64) (T : KeccakState) (a :
   saves : ∀ p ∈ saves, word st.data.dmem (SA m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
   ret : word st.data.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m)
   mem : MemF F (SA m) st.data.dmem
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange F 2752 p ∨ InRange (SA m) 48 p
+  kept : Kept m.dmem st.data.dmem
   df : st.data.df = false
   res : (st.data.regs.get64 .r12 = 1 ∧ ∃ g, st.data.regs.get64 .rdx = BitVec.ofNat 64 g ∧ s ≤ g ∧ g < e ∧
       good T a mask g ∧ ∀ g', s ≤ g' → g' < g → ¬good T a mask g') ∨
@@ -315,7 +327,7 @@ theorem SFix.of_same {m : MachineData} {F : BitVec 64} {T : KeccakState} {a : Na
     (h14 : d'.regs.get64 .r14 = d.regs.get64 .r14) (hsp : rspOf d' = rspOf d)
     (hbp : d'.regs.get64 .rbp = d.regs.get64 .rbp) (hdf : d'.df = d.df) : SFix m F T a mask e d' :=
   ⟨h15.trans h.r15, h14.trans h.r14, hsp.trans h.rsp, hbp.trans h.rbp, hdf.trans h.df, hd ▸ h.splat, hd ▸ h.sl16,
-    hd ▸ h.saves, hd ▸ h.ret, hd ▸ h.mem⟩
+    hd ▸ h.saves, hd ▸ h.ret, hd ▸ h.mem, hd ▸ h.frame, hd ▸ h.kept⟩
 
 /-- The next nonces' first: four up, saturating. -/
 theorem nextS_eval {E : Env} {f : Nat} (hf : f < 2 ^ 64) (hb : E.regs .rbx = BitVec.ofNat 64 f) :
@@ -385,7 +397,7 @@ theorem test_turn {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
     have hd : st1.data.dmem = st.data.dmem := Match.dmem_eq hm1' hwf hm0
     have hc : testS.eval (EF F st.data 0) = true := hcc.1
     rw [htest, decide_eq_true_eq] at hc
-    refine ⟨hpc1, (hm1'.regs .rbp _ hbp0).trans hfx.rbp, hd ▸ hfx.saves, hd ▸ hfx.ret, hd ▸ hfx.mem,
+    refine ⟨hpc1, (hm1'.regs .rbp _ hbp0).trans hfx.rbp, hd ▸ hfx.saves, hd ▸ hfx.ret, hd ▸ hfx.mem, hd ▸ hfx.frame, hd ▸ hfx.kept,
       hm1'.df.trans hfx.df, .inl ⟨(hm1'.regs .r12 _ hr12).trans rfl, f + i, ?_, by omega, by omega, hc,
       fun g' h1 h2 => hH.none g' h1 h2⟩⟩
     rw [hm1'.regs .rdx _ hrdx0]
@@ -478,7 +490,7 @@ theorem test_turn {k : Nat} (hp : Placed code k) {m : MachineData} {F : BitVec 6
       rw [show (0 : BitVec 64).toNat = 0 from rfl] at this
       simp only [BitVec.toNat_add, BitVec.toNat_ofNat, Width.bits] at this
       omega
-    refine ⟨hpc1, (hm1'.regs .rbp _ hbp2).trans hfx.rbp, hd ▸ hfx.saves, hd ▸ hfx.ret, hd ▸ hfx.mem,
+    refine ⟨hpc1, (hm1'.regs .rbp _ hbp2).trans hfx.rbp, hd ▸ hfx.saves, hd ▸ hfx.ret, hd ▸ hfx.mem, hd ▸ hfx.frame, hd ▸ hfx.kept,
       hm1'.df.trans hfx.df, .inr ⟨(hm1'.regs .r12 _ h122).trans hH.r12, fun g h1 h2 => ?_⟩⟩
     rcases Nat.lt_or_ge g (f + i) with h | h
     · exact hH.none g h1 h
