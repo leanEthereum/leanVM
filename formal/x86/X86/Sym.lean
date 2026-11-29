@@ -7,6 +7,7 @@ public import X86.Sym.Tactic
 public import X86.Sym.Walk
 public import X86.Sym.WalkCmd
 public import X86.Sym.Gf2
+public import X86.Sym.Copy
 
 /-!
 # The verified symbolic executor for Kraken's x86-64

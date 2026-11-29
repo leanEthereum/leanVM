@@ -233,6 +233,13 @@ theorem walk_then (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (
   exact Eventually.bind (walk_ok hp hwf _ [] i _ S lv hw rfl (fun _ h => mem_of_allOf hret h) trivial d hm)
     fun st ⟨lf, hlf, h⟩ => mem_of_allOf cont hlf st h
 
+/-- **A walk's leaves, reached**: from a state `S` describes at directive `i`, the machine reaches one of them. -/
+theorem run_reaches (hp : Placed code k) {i : Nat} {S : SState} {lv : List Leaf} {fuel : Nat}
+    (hw : run code jt cuts i S fuel = some lv) (hwf : env.WF) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
+    {m : MachineData} (hm : Match env S m) :
+    Eventually (step1 Host.exe) (fun st => ∃ lf ∈ lv, lf.Holds env k st) ⟨m, Host.addrOf (k + i)⟩ :=
+  walk_ok hp hwf _ [] i _ S lv hw rfl hret trivial m hm
+
 /-- **A call leaf**: the callee's contract takes the machine to the directive after the call, with RSP 8 above, and
 `cont` from there. -/
 theorem call_leaf {l : Label} {i : Nat} {st : MachineState} {P : MachineData → Prop}

@@ -104,12 +104,13 @@ def A (m : MachineData) : KeccakState := lanesAt m.dmem (a m)
 def rounds (r : Nat) (s : KeccakState) : KeccakState := (keccakRC.take r).foldl round s
 
 /-- The precondition: the lanes, the stack from `G` to the return address and the three tables data memory, apart
-(but the tables from each other), none wrapping around; the tables' bytes; the round constants' address 32 bits wide
-(`movl $label, %esi`). -/
+(but the tables from each other), none wrapping around; the stack aligned as the ABI has it; the tables' bytes; the
+round constants' address 32 bits wide (`movl $label, %esi`). -/
 structure Pre (m : MachineData) : Prop where
   aMap : Mapped m.dmem (a m) 200
   aNw : NoWrap (a m) 200
   sp : 680 ≤ (rspOf m).toNat
+  al : (rspOf m).toNat % 16 = 8
   gMap : Mapped m.dmem (G m) 688
   gNw : NoWrap (G m) 688
   aG : Apart (a m) 200 (G m) 688
@@ -253,7 +254,7 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
   have hrc1 : BytesAt st1.data.dmem (tbl rcL) rcBytes :=
     hpre.rcAt.of_sameOutside hf1 fun i hi => by rw [rcBytes_length] at hi; range_omega
   have hpreC : Memcpy.Pre st1.data := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [hd, hs, hn, hz]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> try simp only [hd, hs, hn, hz]
     · exact (hpre.gMap.shift (by omega)).of_kept hk1
     · exact hpre.gNw.shift (by omega) (by omega)
     · exact rcBytes_length ▸ Mapped.of_bytesAt hrc1
@@ -263,6 +264,15 @@ theorem entry_step {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "mem
     · exact hpre.gNw.mono (by omega)
     · range_omega
     · range_omega
+    · rw [show rspOf st1.data = _ from hm1.regs .rsp _ rfl]
+      show (G m + BitVec.ofNat 64 40 + BitVec.ofInt 64 0).toNat % 16 = 8
+      rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero, toNat_add_ofNat _ _ (by omega)]
+      have hG : (G m).toNat = (rspOf m).toNat - 680 := by
+        unfold G; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; have := hpre.sp; omega)]; simp
+      have := hpre.al
+      have := hpre.sp
+      omega
+    · decide
   refine call_leaf hpc1 hmc hpreC fun st2 hpc2 hsp2 hQ => ?_
   obtain ⟨hbytes, -, hf2, hsv2⟩ := hQ
   simp only [hd, hs, hn, hz] at hbytes hf2
