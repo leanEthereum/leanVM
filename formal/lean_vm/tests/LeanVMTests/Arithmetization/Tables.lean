@@ -580,9 +580,10 @@ theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow fal
     fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
 
 /-- The permutation of the input lanes is the executor's, in one kernel evaluation of
-Keccak-f[1600]. -/
+Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState keccakRow.inLanes)) l = kLout[l] := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The named assumption holds of the honest row. -/

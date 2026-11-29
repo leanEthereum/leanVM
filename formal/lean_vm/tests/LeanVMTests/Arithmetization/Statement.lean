@@ -42,7 +42,8 @@ through `instantiate` and `toSubcircuit`, which the kernel does not unfold. The 
 and the bytecode block's sends, the costliest, are first put in the closed form of
 `keccak_sends_gen` and `bytecode_sends_gen` (`keccak_sends_closed`, `bytecode_sends_closed`), so
 that each decision reads them off the rows' fields instead of evaluating the row and the circuit
-again. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`).
+again. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
+the hash compiles to.
 
 **Rejections**, each the honest witness with one thing changed, are `StatementRejections.lean`.
 -/
@@ -903,9 +904,10 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L
   (walk_caps L c rA cnt).well_shaped
 
 /-- The executor's input lanes permute to its output lanes (the table tests' `keccak_lanes`):
-one kernel evaluation of Keccak-f[1600]. -/
+one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
 theorem keccak_lanes :
     ∀ l : Fin 25, stateLanes (keccakF1600 (laneState fun l ↦ kLin[l])) l = kLout[l] := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The honest `KECCAK` row satisfies the relation. -/
