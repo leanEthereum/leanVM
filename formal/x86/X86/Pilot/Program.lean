@@ -48,6 +48,7 @@ public import X86.Pilot.WotsCodeword
 public import X86.Pilot.XmulXAt
 public import X86.Pilot.WordMapGet
 public import X86.Pilot.SkipSamples
+public import X86.Pilot.NextScalar
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -391,6 +392,15 @@ theorem skipSamples [Host] (h : Host.prog = X86.Code.prog) :
   have hsp := X86.Code.F.Sample_2.placed h
   rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hs
   exact SkipSamples.spec (X86.Code.F.Skip_samples.placed h) hs
+
+/-- `verifier::transcript::Transcript::next_scalar`, a stream scalar read and observed: its contract at its address in
+the program, `Sponge::absorb`'s contract discharged. -/
+theorem nextScalar [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Next_scalar.offset) NextScalar.Pre NextScalar.Post := by
+  have hab := spongeAbsorb h
+  have hap := X86.Code.F.Absorb_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
+  exact NextScalar.spec (X86.Code.F.Next_scalar.placed h) hab
 
 end
 
