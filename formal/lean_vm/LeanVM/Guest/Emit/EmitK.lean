@@ -19,10 +19,14 @@ rarely (`St.chain` and `St.tail`, read by `chainOk` at every statement; `St.fas`
 `loads` and `fa`) becomes a chain of projections as long as the walk, which every read walks
 again: `emitOk` costs time quadratic in the function's statements.
 
-`emitLK`, `emitSK`, `emitArmsK` are `emitL`, `emitS`, `emitArms` with the state's fields evaluated
-before each statement (`forceS`), each by its recursor, so that every read finds a value at most
-one statement old. They equal the emitter's (`emitLK_eq`), so `emitOkK`, which the packs decide,
-gives `emitOk`, `tablesOk` and `freshOk` (`emitOkK_spec`), from one run of the walk.
+`walkL` is `emitL` with the state's fields evaluated before each statement (`forceS`), each by its
+recursor, so that every read finds a value at most one statement old. It walks the body with
+`Core.Stmt.rec` itself rather than through the structural recursion's `brecOn`, whose every step
+substitutes into the whole mutual body: each statement kind is its own function (`sAtom`, `sIte`,
+…, `aCons`, `lNil`, the cases of `emitS`, `emitArms` and `emitL` copied as they are, their
+recursive calls the walks they are given), so a step substitutes into one small minor premise.
+`walkL` equals `emitL` (`walkL_eq`), so `emitOkK`, which the packs decide, gives `emitOk`,
+`tablesOk` and `freshOk` (`emitOkK_spec`), from one run of the walk.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -72,43 +76,44 @@ theorem forceS_eq (st : St) : forceS st = st := by
   obtain ⟨pc, out, sites, ⟨fp, avail, loads, fa⟩, tbl, may, must, bad, chain, tail, fas, fasOut⟩ := st
   simp only [forceS, nseqK_eq, bseqK_eq, lseqK_eq, tseqK_eq]
 
-/-! ## The walk -/
+/-! ## The statements -/
 
-mutual
-/-- `emitL`, the state forced at each statement. -/
-noncomputable def emitLK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St
-  | [], st => need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
-  | s :: ss, st => emitLK X loc fs np ss (emitSK X loc fs np s (chainOk s (forceS st)))
+section Stmts
 
+set_option linter.unusedVariables false
 
-/-- `emitS` over `emitLK`. -/
-noncomputable def emitSK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt → St → St
-  | .atom a, st =>
+/-- `emitS` at `.atom`. -/
+noncomputable def sAtom (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (a : Core.Atom) (st : St) : St :=
       match pop st with
       | (s, st0) => emitAtom X loc s a (plumbs X s.pre st0)
-  | .ite c z n, st =>
+
+/-- `emitS` at `.ite`, its blocks walked by `rz` and `rn`. -/
+noncomputable def sIte (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (c : Core.V) (z n : List Core.Stmt) (rz rn : St → St) (st : St) : St :=
       match pop st with
       | (s, st0) =>
-        match s.cells, s.tgts, plumbs X s.pre st0 with
+        match s.cells, s.tgts, plumbsS X s.pre st0 with
         | bd :: fp :: cs, tB :: ts, st1 =>
           match put (.jump (cellOf loc c) bd fp)
               (put (.set bd (.pc tB)) (need (fpOk X st1.sc fp) 30 st1)) with
           | st2 =>
-            match nest st2 (emitLK X loc fs np z (open1 st2)), n.isEmpty, cs, ts with
+            match nest st2 (rz (open1 st2)), n.isEmpty, cs, ts with
             | sA, true, _, _ => join2 st1.sc st2 (need (Nat.beq sA.pc tB) 31 sA)
             | sA, false, ed :: one :: _, tJ :: _ =>
                 match put (.jump one ed fp) (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) with
                 | sA' =>
                   match fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA') with
                   | sF =>
-                  match nest sF (emitLK X loc fs np n (open1 sF)) with
+                  match nest sF (rn (open1 sF)) with
                   | sB => join2 st1.sc sA' (need (Nat.beq sB.pc tJ) 32 sB)
             | sA, _, _, _ => push (.fail 33) sA
         | _, _, st1 => push (.fail 34) st1
-  | .match_ x arms, st =>
+
+/-- `emitS` at `.match_`, its arms walked by `ra`. -/
+noncomputable def sMatch (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (x : Core.V) (arms : List (List Core.Stmt))
+    (ra : ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St) (st : St) : St :=
       match pop st with
       | (s, st0) =>
-        match plumbs X s.pre st0 with
+        match plumbsS X s.pre st0 with
         | st1 =>
           match (bif Nat.beq (Nat.land s.form 2) 2 then
               (match st1.chain with
@@ -128,25 +133,29 @@ noncomputable def emitSK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt �
           | some (jn, fp, one, tJ, st2) =>
             match Nat.beq (Nat.land s.form 1) 1, s.chain with
             | false, _ =>
-              match emitArmsK X loc fs np s.tbl jn one fp [] st1.sc st2 0 arms st2 with
+              match ra s.tbl jn one fp [] st1.sc st2 0 st2 with
               | sE => need (Nat.beq sE.pc tJ) 41 { sE with sc := st1.sc }
             | true, nx@(_ :: xn :: nf :: _) =>
-              match emitArmsK X loc fs np s.tbl jn one fp nx st1.sc st2 0 arms st2 with
+              match ra s.tbl jn one fp nx st1.sc st2 0 st2 with
               | sE => { sE with sc := st1.sc, chain := [jn, fp, one, tJ, xn, nf] }
             | true, _ => push (.fail 44) st2
           | none => push (.fail 42) st1
-  | .call f args rets, st =>
+
+/-- `emitS` at `.call`. -/
+noncomputable def sCall (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (f : String) (args rets : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
-        match s.cells, plumbs X s.pre st0 with
+        match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
             emitCall (Nat.land s.form 1) f nfp en one (cellsOf loc args) (cellsOf loc rets)
               (need (holds st1.sc one 1) 52 st1)
         | _, st1 => push (.fail 50) st1
-  | .callIf c f args, st =>
+
+/-- `emitS` at `.callIf`. -/
+noncomputable def sCallIf (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (c : Core.V) (f : String) (args : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
-        match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbs X s.pre st0 with
+        match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbsS X s.pre st0 with
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
               { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (!X.main) 62 st1) with
@@ -156,19 +165,23 @@ noncomputable def emitSK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt �
             { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) (need (!X.main) 62 st1) with
               tail := true }
         | _, _, st1 => push (.fail 61) st1
-  | .dispatch x fs' args rets, st =>
+
+/-- `emitS` at `.dispatch`. -/
+noncomputable def sDispatch (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (x : Core.V) (fs' : List String) (args rets : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
-        match s.cells, s.tgts, plumbs X s.pre st0 with
+        match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets)
               (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel) 73 st1)
         | _, _, st1 => push (.fail 72) st1
-  | .ret vs, st =>
+
+/-- `emitS` at `.ret`. -/
+noncomputable def sRet (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (vs : List Core.V) (st : St) : St :=
       match pop st with
       | (s, st0) =>
         match X.main, s.cells,
-            (match plumbs X s.pre st0 with | st' => need (fasOk st' (st'.fas ++ st'.fasOut)) 49 st') with
+            (match plumbsS X s.pre st0 with | st' => need (fasOk st' (st'.fas ++ st'.fasOut)) 49 st') with
         | true, d :: one :: _, st1 =>
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
@@ -176,14 +189,13 @@ noncomputable def emitSK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt �
             match plumbs X s.mid (retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) st1) with
             | st2 => put (.jump (cell0 s) 0 1) (need (holds st2.sc (cell0 s) 1) 82 st2)
 
-/-- `emitArms` over `emitLK`. -/
-noncomputable def emitArmsK (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope)
-    (ent : St) : ℕ → List (List Core.Stmt) → St → St
-  | _, [], st => st
-  | j, a :: as, st =>
+/-- `emitArms`'s step at arm `j`, the arm walked by `ra`, the next arms by `ras`. -/
+noncomputable def aCons (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope)
+    (ent : St) (j : ℕ) (a : List Core.Stmt) (as : List (List Core.Stmt)) (ra : St → St) (ras : ℕ → St → St)
+    (st : St) : St :=
       match { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl } with
       | sF =>
-      match nest sF (emitLK X loc fs np a (open1 sF)) with
+      match nest sF (ra (open1 sF)) with
       | sA =>
         match (match nx, as.isEmpty with
             | en2 :: xn :: nf :: _, _ => put (.jump one en2 fpc) (put (.slot xn nf en2) sA)
@@ -191,46 +203,153 @@ noncomputable def emitArmsK (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc :
             | _, false => put (.jump one jn fpc) sA) with
         | sJ =>
           bif as.isEmpty then sJ else
-            match emitArmsK X loc fs np first jn one fpc nx sc0 ent (Nat.succ j) as sJ with
+            match ras (Nat.succ j) sJ with
             | sR => { sR with may := Nat.lor sJ.may sR.may, must := Nat.land sJ.must sR.must }
-end
 
+/-- `emitL` at a block's end. -/
+noncomputable def lNil (st : St) : St :=
+  need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
+
+
+end Stmts
+
+/-! ## The walk on the recursor -/
+
+/-- **A block's walk**: `emitL` on `Core.Stmt.rec`, the state forced before each statement. -/
+noncomputable def walkL (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St :=
+  Core.Stmt.rec_1 (motive_1 := fun _ ↦ St → St) (motive_2 := fun _ ↦ St → St)
+    (motive_3 := fun _ ↦ ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St)
+    (fun a ↦ sAtom X loc fs np a) (fun c z n rz rn ↦ sIte X loc fs np c z n rz rn)
+    (fun x arms ra ↦ sMatch X loc fs np x arms ra) (fun f args rets ↦ sCall X loc fs np f args rets)
+    (fun c f args ↦ sCallIf X loc fs np c f args) (fun x fs' args rets ↦ sDispatch X loc fs np x fs' args rets)
+    (fun vs ↦ sRet X loc fs np vs) lNil (fun s _ rs rss st ↦ rss (rs (chainOk s (forceS st))))
+    (fun _ _ _ _ _ _ _ _ st ↦ st)
+    (fun a as ra ras first jn one fpc nx sc0 ent j ↦
+      aCons X loc fs np first jn one fpc nx sc0 ent j a as ra (ras first jn one fpc nx sc0 ent))
+
+/-- A statement's walk: `emitS`. -/
+noncomputable def walkS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt → St → St :=
+  Core.Stmt.rec (motive_1 := fun _ ↦ St → St) (motive_2 := fun _ ↦ St → St)
+    (motive_3 := fun _ ↦ ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St)
+    (fun a ↦ sAtom X loc fs np a) (fun c z n rz rn ↦ sIte X loc fs np c z n rz rn)
+    (fun x arms ra ↦ sMatch X loc fs np x arms ra) (fun f args rets ↦ sCall X loc fs np f args rets)
+    (fun c f args ↦ sCallIf X loc fs np c f args) (fun x fs' args rets ↦ sDispatch X loc fs np x fs' args rets)
+    (fun vs ↦ sRet X loc fs np vs) lNil (fun s _ rs rss st ↦ rss (rs (chainOk s (forceS st))))
+    (fun _ _ _ _ _ _ _ _ st ↦ st)
+    (fun a as ra ras first jn one fpc nx sc0 ent j ↦
+      aCons X loc fs np first jn one fpc nx sc0 ent j a as ra (ras first jn one fpc nx sc0 ent))
+
+/-- A `match`'s arms' walk: `emitArms`, its arguments reordered. -/
+noncomputable def walkA (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List (List Core.Stmt) → ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St :=
+  Core.Stmt.rec_2 (motive_1 := fun _ ↦ St → St) (motive_2 := fun _ ↦ St → St)
+    (motive_3 := fun _ ↦ ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St)
+    (fun a ↦ sAtom X loc fs np a) (fun c z n rz rn ↦ sIte X loc fs np c z n rz rn)
+    (fun x arms ra ↦ sMatch X loc fs np x arms ra) (fun f args rets ↦ sCall X loc fs np f args rets)
+    (fun c f args ↦ sCallIf X loc fs np c f args) (fun x fs' args rets ↦ sDispatch X loc fs np x fs' args rets)
+    (fun vs ↦ sRet X loc fs np vs) lNil (fun s _ rs rss st ↦ rss (rs (chainOk s (forceS st))))
+    (fun _ _ _ _ _ _ _ _ st ↦ st)
+    (fun a as ra ras first jn one fpc nx sc0 ent j ↦
+      aCons X loc fs np first jn one fpc nx sc0 ent j a as ra (ras first jn one fpc nx sc0 ent))
+
+section Eq
+
+variable (X : Ctx) (loc : Trie ℕ) (fs np : ℕ)
+
+/-! The walks' steps, by the recursors' rules. -/
+
+theorem walkL_nil (st : St) : walkL X loc fs np [] st = lNil st := rfl
+theorem walkL_cons (s : Core.Stmt) (ss : List Core.Stmt) (st : St) :
+    walkL X loc fs np (s :: ss) st = walkL X loc fs np ss (walkS X loc fs np s (chainOk s (forceS st))) := rfl
+theorem walkA_nil (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope) (ent : St) (j : ℕ) (st : St) :
+    walkA X loc fs np [] first jn one fpc nx sc0 ent j st = st := rfl
+theorem walkA_cons (a : List Core.Stmt) (as : List (List Core.Stmt)) (first jn one fpc : ℕ) (nx : List ℕ)
+    (sc0 : Scope) (ent : St) (j : ℕ) (st : St) :
+    walkA X loc fs np (a :: as) first jn one fpc nx sc0 ent j st =
+      aCons X loc fs np first jn one fpc nx sc0 ent j a as (walkL X loc fs np a)
+        (walkA X loc fs np as first jn one fpc nx sc0 ent) st := rfl
+
+/-! The emitter's steps, in the same form. -/
+
+theorem emitL_nil (st : St) : emitL X loc fs np [] st = lNil st := by simp only [emitL, lNil]
+theorem emitL_cons (s : Core.Stmt) (ss : List Core.Stmt) (st : St) :
+    emitL X loc fs np (s :: ss) st = emitL X loc fs np ss (emitS X loc fs np s (chainOk s st)) := by
+  simp only [emitL]
+theorem emitArms_nil (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope) (ent : St) (j : ℕ) (st : St) :
+    emitArms X loc fs np first jn one fpc nx sc0 ent j [] st = st := by simp only [emitArms]
+theorem emitArms_cons (a : List Core.Stmt) (as : List (List Core.Stmt)) (first jn one fpc : ℕ) (nx : List ℕ)
+    (sc0 : Scope) (ent : St) (j : ℕ) (st : St) :
+    emitArms X loc fs np first jn one fpc nx sc0 ent j (a :: as) st =
+      aCons X loc fs np first jn one fpc nx sc0 ent j a as (emitL X loc fs np a)
+        (fun j ↦ emitArms X loc fs np first jn one fpc nx sc0 ent j as) st := by
+  simp only [emitArms, aCons]; rfl
+theorem emitS_atom (a : Core.Atom) (st : St) : emitS X loc fs np (.atom a) st = sAtom X loc fs np a st := by
+  simp only [emitS, sAtom]
+theorem emitS_ite (c : Core.V) (z n : List Core.Stmt) (st : St) :
+    emitS X loc fs np (.ite c z n) st = sIte X loc fs np c z n (emitL X loc fs np z) (emitL X loc fs np n) st := by
+  simp only [emitS, sIte]; rfl
+theorem emitS_match (x : Core.V) (arms : List (List Core.Stmt)) (st : St) :
+    emitS X loc fs np (.match_ x arms) st =
+      sMatch X loc fs np x arms (fun first jn one fpc nx sc0 ent j ↦ emitArms X loc fs np first jn one fpc nx sc0 ent j arms) st := by
+  simp only [emitS, sMatch]; rfl
+theorem emitS_call (f : String) (args rets : List Core.V) (st : St) :
+    emitS X loc fs np (.call f args rets) st = sCall X loc fs np f args rets st := by simp only [emitS, sCall]; rfl
+theorem emitS_callIf (c : Core.V) (f : String) (args : List Core.V) (st : St) :
+    emitS X loc fs np (.callIf c f args) st = sCallIf X loc fs np c f args st := by simp only [emitS, sCallIf]; rfl
+theorem emitS_dispatch (x : Core.V) (fs' : List String) (args rets : List Core.V) (st : St) :
+    emitS X loc fs np (.dispatch x fs' args rets) st = sDispatch X loc fs np x fs' args rets st := by
+  simp only [emitS, sDispatch]; rfl
+theorem emitS_ret (vs : List Core.V) (st : St) : emitS X loc fs np (.ret vs) st = sRet X loc fs np vs st := by
+  simp only [emitS, sRet]; rfl
+
+end Eq
 
 mutual
-theorem emitLK_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
-    ∀ (ss : List Core.Stmt) (st : St), emitLK X loc fs np ss st = emitL X loc fs np ss st
-  | [], st => by simp only [emitLK, emitL]
-  | s :: ss, st => by
-      simp only [emitLK, emitL, forceS_eq, emitSK_eq X loc fs np s, emitLK_eq X loc fs np ss]
+theorem walkL_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (st : St), walkL X loc fs np ss st = emitL X loc fs np ss st
+  | [], st => by rw [walkL_nil, emitL_nil]
+  | s :: ss, st => by rw [walkL_cons, walkS_eq X loc fs np s, forceS_eq, walkL_eq X loc fs np ss, emitL_cons]
 
-theorem emitSK_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
-    ∀ (s : Core.Stmt) (st : St), emitSK X loc fs np s st = emitS X loc fs np s st
-  | .atom a, st => by simp only [emitSK, emitS]
-  | .ite c z n, st => by simp only [emitSK, emitS, emitLK_eq X loc fs np z, emitLK_eq X loc fs np n]; rfl
+theorem walkS_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
+    ∀ (s : Core.Stmt) (st : St), walkS X loc fs np s st = emitS X loc fs np s st
+  | .atom a, st => (emitS_atom X loc fs np a st).symm
+  | .ite c z n, st => by
+      have hz := funext (walkL_eq X loc fs np z)
+      have hn := funext (walkL_eq X loc fs np n)
+      show sIte X loc fs np c z n (walkL X loc fs np z) (walkL X loc fs np n) st = _
+      rw [hz, hn, emitS_ite]
   | .match_ x arms, st => by
-      simp only [emitSK, emitS, emitArmsK_eq X loc fs np _ _ _ _ _ _ _ _ arms]; rfl
-  | .call f args rets, st => by simp only [emitSK, emitS]; rfl
-  | .callIf c f args, st => by simp only [emitSK, emitS]; rfl
-  | .dispatch x fs' args rets, st => by simp only [emitSK, emitS]; rfl
-  | .ret vs, st => by simp only [emitSK, emitS]; rfl
+      have ha : walkA X loc fs np arms = fun first jn one fpc nx sc0 ent j ↦
+          emitArms X loc fs np first jn one fpc nx sc0 ent j arms := by
+        funext first jn one fpc nx sc0 ent j st
+        exact walkA_eq X loc fs np arms first jn one fpc nx sc0 ent j st
+      show sMatch X loc fs np x arms (walkA X loc fs np arms) st = _
+      rw [ha, emitS_match]
+  | .call f args rets, st => (emitS_call X loc fs np f args rets st).symm
+  | .callIf c f args, st => (emitS_callIf X loc fs np c f args st).symm
+  | .dispatch x fs' args rets, st => (emitS_dispatch X loc fs np x fs' args rets st).symm
+  | .ret vs, st => (emitS_ret X loc fs np vs st).symm
 
-theorem emitArmsK_eq (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope)
-    (ent : St) : ∀ (j : ℕ) (as : List (List Core.Stmt)) (st : St),
-      emitArmsK X loc fs np first jn one fpc nx sc0 ent j as st = emitArms X loc fs np first jn one fpc nx sc0 ent j as st
-  | _, [], st => by simp only [emitArmsK, emitArms]
-  | j, a :: as, st => by
-      simp only [emitArmsK, emitArms, emitLK_eq X loc fs np a,
-        emitArmsK_eq X loc fs np first jn one fpc nx sc0 ent (Nat.succ j) as]; rfl
+theorem walkA_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
+    ∀ (as : List (List Core.Stmt)) (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope) (ent : St) (j : ℕ) (st : St),
+      walkA X loc fs np as first jn one fpc nx sc0 ent j st = emitArms X loc fs np first jn one fpc nx sc0 ent j as st
+  | [], first, jn, one, fpc, nx, sc0, ent, j, st => by rw [walkA_nil, emitArms_nil]
+  | a :: as, first, jn, one, fpc, nx, sc0, ent, j, st => by
+      have h1 := funext (walkL_eq X loc fs np a)
+      have h2 : walkA X loc fs np as first jn one fpc nx sc0 ent =
+          fun j ↦ emitArms X loc fs np first jn one fpc nx sc0 ent j as := by
+        funext j st
+        exact walkA_eq X loc fs np as first jn one fpc nx sc0 ent j st
+      rw [walkA_cons, h1, h2, emitArms_cons]
 end
 
 /-! ## The check -/
 
-/-- `run`, the state forced at each statement. -/
+/-- `run`, on the recursor walk. -/
 noncomputable def runK (X : Ctx) (cf : Core.Fn) (A : Choices) : St :=
-  emitLK X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length cf.body (init cf.params.length X.main A.fp0 A.sites)
+  walkL X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length cf.body (init cf.params.length X.main A.fp0 A.sites)
 
 theorem runK_eq (X : Ctx) (cf : Core.Fn) (A : Choices) : runK X cf A = run X cf A := by
-  simp only [runK, run, emitLK_eq]
+  simp only [runK, run, walkL_eq]
 
 /-- The jump-table obligations `tbl` hold in the program's table `jt` (`tablesOk`'s test). -/
 noncomputable def tblOk (X : Ctx) (jt : Trie ℕ) (tbl : List (ℕ × Imm)) : Bool :=
