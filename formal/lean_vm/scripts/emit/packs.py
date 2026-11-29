@@ -19,6 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import conform as C  # noqa: E402
+import cplk as K  # noqa: E402
 import emit as E  # noqa: E402
 import gen as G  # noqa: E402
 
@@ -155,6 +156,9 @@ class Packs:
         self.order = sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
         self.j = {k: i + 1 for i, k in enumerate(self.order)}
         self.n = len(self.order)
+        # the functions whose `match`es count arms apart (`Data.cplArms`), by index; completeness's checks, by function
+        self.arms = K.arms_of()
+        self.kcs = {}
         # the functions whose certificate has bounds after (`Cert.post`), which `Emit.retOk` rejects
         import data as BD
         self.post = set()
@@ -181,6 +185,24 @@ class Packs:
                 if os.path.exists(f):
                     for k in re.findall(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»', open(f).read(), re.M):
                         self.core[k] = '%s.«%s».Core' % (pre, e)
+
+    def kc(self, k):
+        """Function `k` passes completeness's checks (`Emit.emitOkK2C`): its `emit_cpl` decides them with the
+        emitter's."""
+        if k not in self.kcs:
+            self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
+        return self.kcs[k]
+
+    def selfs(self, k):
+        """Function `k`'s callees' self cells (`(certOf i).facts.env`'s cells for the callee `i` a call names)."""
+        if not hasattr(self.prog, '_plumbs'):
+            self.prog._plumbs = K.plumbs()
+        out = []
+        for f in self.callees(k):
+            P = self.prog._plumbs.get(self.prog.D['stable'].get(f, f))
+            if P and P['env']:
+                out.append('("%s", %s)' % (f, lst(str(c) for c in P['env'])))
+        return lst(out)
 
     def callees(self, k):
         return sorted(_callees(self.prog.D['core'][k][1], set()))
@@ -327,8 +349,20 @@ class Packs:
             % self.sigs(k) + end)
         return out, pre + 'EmitWin'
 
+    def cpl_text(self, k):
+        """Function `k`'s `emit_cpl`: `emitOkK2`'s checks and completeness's, from one run."""
+        return ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
+                'def emitSelfs : List (String × List ℕ) := %s\n\n' % self.selfs(k) +
+                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
+                'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true := by\n'
+                '  decide +kernel\n\n' % (self.sigs(k), self.j[k]))
+
     def fn_text(self, k):
+        kc = self.kc(k)
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
+                (self.cpl_text(k) if kc else '') +
                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
@@ -336,11 +370,12 @@ class Packs:
                 '      Check.staticFast core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
                 '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
                 % self.sigs(k) +
-                '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
-                '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
+                ('  have h := Emit.emitOkK2_spec (Emit.emitOkK2C_spec emit_cpl).1 rfl\n' if kc else
+                 '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
+                 '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
+                 % self.sigs(k)) +
                 '  exact Emit.emitOk_and_of h.1\n'
-                '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n'
-                % self.sigs(k) +
+                '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' +
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):
@@ -371,7 +406,9 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n'
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
+                        ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
+                         if any(self.kc(k) for k in ks) else '') +
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
