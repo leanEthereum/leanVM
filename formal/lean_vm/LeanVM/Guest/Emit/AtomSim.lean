@@ -145,21 +145,12 @@ theorem instrOk_esem {E : Env} (hp : E.X.pows.Ok) {pc : ℕ} {ins : OffsetInstru
 
 /-! ## One instruction -/
 
-/-- `need b` before a state an agreeing one grows from: `b` held. -/
-theorem need_true {E : Env} {b : Bool} {w : ℕ} {st st' : Emit.St} (hag : Agrees E st')
-    (hg : Grows (need b w st) st') : b = true := by
-  cases b
-  · obtain ⟨new, ho, -⟩ := hg
-    exact absurd (by rw [ho]; simp [need, push]) (hag.no_fail w)
-  · rfl
-
 /-- The emitted instruction at a state's offset. -/
 theorem agrees_put {E : Env} {i : EInstr} {st st' : Emit.St} (hag : Agrees E st') (hg : Grows (put i st) st')
     (hpc : st.pc = st.out.length) : ∃ ins, E.code[st.pc]? = some ins ∧ instrOk E.X ins i = true := by
   have hag' := hag.of_grows hg
   apply hag'.1 st.pc i
-  have ho : (put i st).out = i :: st.out := by simp [put, push, (keeps_eff i st).1]
-  rw [ho, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
+  rw [put_out, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
   simp
 
 /-- An emitted instruction that is not a `JUMP`. -/
@@ -184,11 +175,10 @@ theorem step_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {s
   obtain ⟨ins, hw, hok⟩ := agrees_put hag hg hpc
   obtain ⟨k', rfl, hoff, hs'⟩ := step_plain hE.fetch hw (isJump_of_plain hi hok) hs
   refine ⟨k', rfl, instrOk_esem hE.pows hok (hoff ins hw), ?_⟩
-  have : (put i st).pc = st.pc + 1 := by simp [put, push, (keeps_eff i st).2.1]
-  rw [this, ← Nat.add_assoc]
+  rw [put_pc, ← Nat.add_assoc]
   exact hs'
 
-/-! ## The simulation through plain steps -/
+/-! ## The scope -/
 
 theorem keeps_sc_freshW (c : ℕ) (st : Emit.St) : (freshW c st).sc = st.sc := by
   unfold freshW; cases bit st.may c <;> rfl
@@ -203,7 +193,6 @@ theorem keeps_sc_freshL : ∀ (cs : List ℕ) (st : Emit.St), (freshL cs st).sc 
 theorem keeps_sc_rdL : ∀ (cs : List ℕ) (st : Emit.St), (rdL cs st).sc = st.sc
   | [], _ => rfl
   | c :: cs, st => (keeps_sc_rdL cs (rdC c st)).trans (keeps_sc_rdC c st)
-
 
 theorem keeps_sc_wArith (a b c : ℕ) (st : Emit.St) : (wArith a b c st).sc = st.sc := by
   unfold wArith
@@ -230,33 +219,132 @@ theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
   | keccak => exact (keeps_sc_freshL _ _).trans (keeps_sc_rdL _ _)
   | fail => rfl
 
-theorem sim_pop {E : Env} {st : Emit.St} {k : ℕ} (hs : Sim E st k) : Sim E (pop st).2 k := by
-  unfold pop
-  cases st.sites with
-  | nil => exact hs
-  | cons s ss => exact ⟨hs.le, hs.safe, hs.scope, hs.pc⟩
+theorem getF_setF_cases {α : Type} {t : Trie α} {a b : α} {d n m : ℕ} (h : getF (setF a d t n) m = some b) :
+    (m = n ∧ b = a) ∨ getF t m = some b := by
+  rw [getF_eq, setF_eq] at h
+  rcases Trie.get_set h with h' | h'
+  · exact Or.inl h'
+  · exact Or.inr (by rw [getF_eq]; exact h')
 
-/-- **The run through one emitted plain instruction, simulated**: it held, and the run is at the
-state after it, its scope unchanged. -/
-theorem sim_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st st' : Emit.St} {k : ℕ}
-    (hag : Agrees E st') (hg : Grows (put i st) st') (hs : Sim E st k) :
-    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧ Sim E (put i st) k' := by
-  obtain ⟨k', rfl, he, hs'⟩ := step_put hE hi hag hg hs.pc hs.safe
-  refine ⟨k', rfl, he, ⟨by have := hs.le; omega, hs', ?_, ?_⟩⟩
-  · show ScopeHolds E (eff i st).sc
-    rw [eff_sc]
-    exact hs.scope
-  · simp [put, push, (keeps_eff i st).1, (keeps_eff i st).2.1, hs.pc]
+/-- **Emitting an instruction that held keeps the scope holding**: a `DEREF` of mode `cell` is filed
+under its frame side, which its relation gives. -/
+theorem ScopeHolds.put {E : Env} {st : Emit.St} (h : ScopeHolds E st.sc) {i : EInstr} (hi : ∃ pc, ESem E pc i) :
+    ScopeHolds E (put i st).sc := by
+  have h' : ScopeHolds E (push i (eff i st)).sc := by
+    show ScopeHolds E (eff i st).sc
+    rw [eff_sc]; exact h
+  cases i with
+  | deref o1 o2 o3 m =>
+    cases m
+    · refine ⟨h'.fp, h'.avail, fun d l hl q hq ↦ ?_, h'.fa⟩
+      have hl' : getF (setF ((o1, o2) :: (getF (push (EInstr.deref o1 o2 o3 .cell)
+          (eff (EInstr.deref o1 o2 o3 .cell) st)).sc.loads o3).getD []) indexDepth
+          (push (EInstr.deref o1 o2 o3 .cell) (eff (EInstr.deref o1 o2 o3 .cell) st)).sc.loads o3) d = some l := hl
+      rcases getF_setF_cases hl' with ⟨rfl, rfl⟩ | hl
+      · rcases List.mem_cons.mp hq with rfl | hq
+        · exact hi
+        · cases ho : getF (push (EInstr.deref o1 o2 d .cell) (eff (EInstr.deref o1 o2 d .cell) st)).sc.loads d with
+          | none => rw [ho] at hq; simp at hq
+          | some l' => rw [ho] at hq; exact h'.loads d l' ho q hq
+      · exact h'.loads d l hl q hq
+    · exact h'
+    · exact h'
+  | _ => exact h'
 
 /-- Filing an instruction that held keeps the scope holding. -/
 theorem ScopeHolds.file {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} {i : EInstr}
     (hi : ∃ pc, ESem E pc i) : ScopeHolds E { sc with avail := setF i indexDepth sc.avail c } := by
-  refine ⟨h.one, h.zero, h.fp, fun c' e he ↦ ?_⟩
-  have he' : (Trie.set i indexDepth sc.avail c).get c' = some e := by
-    rw [← setF_eq, ← getF_eq]; exact he
-  rcases Trie.get_set he' with ⟨-, rfl⟩ | he
+  refine ⟨h.fp, fun c' e he ↦ ?_, h.loads, h.fa⟩
+  have he' : getF (setF i indexDepth sc.avail c) c' = some e := he
+  rcases getF_setF_cases he' with ⟨-, rfl⟩ | he
   · exact hi
-  · exact h.avail c' e (by rw [getF_eq]; exact he)
+  · exact h.avail c' e he
+
+theorem Imm.beq_eq {k k' : Imm} (h : Imm.beq k k' = true) : k = k' := by
+  cases k <;> cases k' <;> simp_all [Imm.beq, Nat.beq_eq]
+
+/-- A dominating `SET` the scope files: its cell holds its immediate. -/
+theorem ScopeHolds.availSet {E : Env} {sc : Scope} (h : ScopeHolds E sc) {o : ℕ} {k : Imm}
+    (ha : availSet sc o k = true) : ∃ w, E.L.read (E.fp * addressOfIndex o) = some w ∧ ImmIs E.X w k := by
+  unfold Emit.availSet at ha
+  split at ha
+  · rename_i o' k' he
+    simp only [Bool.and_eq_true, Nat.beq_eq] at ha
+    obtain ⟨rfl, hk⟩ := ha
+    obtain rfl := Imm.beq_eq hk
+    obtain ⟨pc, hs⟩ := h.avail _ _ he
+    exact hs
+  · exact absurd ha Bool.false_ne_true
+
+/-- **A cell the scope checks to hold `1`.** -/
+theorem ScopeHolds.one {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} (hc : holds sc c 1 = true) :
+    CellIs E.L E.fp c (.gp 0) := by
+  simp only [holds, Bool.and_eq_true, Bool.or_eq_true] at hc
+  rcases hc.2 with ha | ha
+  · obtain ⟨w, hr, hw⟩ := h.availSet ha
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val, gpow_zero', ofK_one, imm_one]
+  · obtain ⟨w, hr, hw⟩ := h.availSet ha.2
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val]
+
+/-- **A cell the scope checks to hold `0`.** -/
+theorem ScopeHolds.zero {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} (hc : holds sc c 0 = true) :
+    CellIs E.L E.fp c .zero := by
+  simp only [holds, Bool.and_eq_true, Bool.or_eq_true] at hc
+  rcases hc.2 with ha | ha
+  · obtain ⟨w, hr, hw⟩ := h.availSet ha
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val, imm_zero]
+  · simp at ha
+
+/-- **A cell the scope checks to hold the frame pointer.** -/
+theorem ScopeHolds.fpOk {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) {c : ℕ}
+    (hc : fpOk E.X sc c = true) : CellIs E.L E.fp c (.fpg 0) := by
+  simp only [Emit.fpOk, Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hc
+  rcases hc.2 with rfl | ⟨hm, h1⟩
+  · exact h.fp hc.1
+  · have e1 := h.one h1
+    show _ = some (Sym.val _ _)
+    rw [e1, Sym.val, Sym.val, hE.main hm, one_mul]
+
+/-- **A cell the scope checks to hold `g^e`.** -/
+theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) {c e : ℕ}
+    (hc : holdsGp E.X sc c e = true) : CellIs E.L E.fp c (.gp e) := by
+  unfold Emit.holdsGp at hc
+  split at hc
+  · rename_i o e' he
+    simp only [Bool.and_eq_true, Nat.beq_eq] at hc
+    obtain ⟨rfl, rfl⟩ := hc
+    obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val]
+  · rename_i o k0 k1 he
+    simp only [Bool.and_eq_true, Nat.beq_eq] at hc
+    obtain ⟨⟨rfl, rfl⟩, hg⟩ := hc
+    obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
+    show _ = some (Sym.val _ _)
+    rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
+  · exact absurd hc Bool.false_ne_true
+
+/-! ## The simulation through plain steps -/
+
+theorem sim_pop {E : Env} {st : Emit.St} {k : ℕ} (hs : Sim E st k) : Sim E (pop st).2 k := by
+  unfold pop
+  cases st.sites with
+  | nil => exact hs
+  | cons s ss => exact ⟨hs.le, hs.run, hs.scope, hs.pc⟩
+
+/-- **The run through one emitted plain instruction, simulated**, no chain pending: it held, and the
+run is at the state after it. -/
+theorem sim_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st st' : Emit.St} {k : ℕ}
+    (hag : Agrees E st') (hg : Grows (put i st) st') (hs : Sim E st k) (hc : st.chain = []) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧ Sim E (put i st) k' := by
+  obtain ⟨k', rfl, he, hs'⟩ := step_put hE hi hag hg hs.pc (hs.safe hc)
+  refine ⟨k', rfl, he, ⟨by have := hs.le; omega, RunAt.of_safe (by rw [put_chain]; exact hc) hs',
+    hs.scope.put ⟨_, he⟩, ?_⟩⟩
+  rw [put_pc, put_out, hs.pc]
+  rfl
 
 /-! ## The atoms' relations from their instructions' -/
 
