@@ -459,6 +459,9 @@ theorem grows_plumbs (X : Emit.Ctx) : ∀ (ps : List Plumb) (st : Emit.St), Grow
   | [], st => Grows.refl st
   | p :: ps, st => (grows_plumb1 X p st).trans (grows_plumbs X ps (plumb1 X p st))
 
+theorem grows_plumbsS (X : Emit.Ctx) (ps : List Plumb) (st : Emit.St) : Grows st (plumbsS X ps st) :=
+  (grows_plumbs X ps st).trans (grows_need _ _ _)
+
 theorem grows_cond {st a b : Emit.St} {c : Bool} (ha : Grows st a) (hb : Grows st b) :
     Grows st (bif c then a else b) := by
   cases c
@@ -657,8 +660,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1 at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1 at h1 ⊢
     cases hc : s.cells with
     | nil => dsimp only; exact h1.push _
     | cons bd cs =>
@@ -699,8 +702,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1 at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1 at h1 ⊢
     have hhead : ∀ v, (bif Nat.beq (Nat.land s.form 2) 2 then
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
@@ -744,8 +747,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1 at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1 at h1 ⊢
     cases hc : s.cells with
     | nil => dsimp only; exact h1.push _
     | cons nfp cs =>
@@ -760,8 +763,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1 at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1 at h1 ⊢
     cases hf : Nat.beq (Nat.land s.form 4) 4 with
     | true =>
       cases hc : s.cells with
@@ -793,8 +796,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1 at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1 at h1 ⊢
     cases hc : s.cells with
     | nil => dsimp only; exact h1.push _
     | cons nfp cs =>
@@ -815,8 +818,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     generalize hp : pop st = p
     obtain ⟨s, st0⟩ := p
     dsimp only
-    have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
-    generalize plumbs X s.pre st0 = st1' at h1 ⊢
+    have h1 := (grows_pop hp).trans (grows_plumbsS X s.pre st0)
+    generalize plumbsS X s.pre st0 = st1' at h1 ⊢
     have h1 := h1.need (fasOk st1' (st1'.fas ++ st1'.fasOut)) 49
     generalize need (fasOk st1' (st1'.fas ++ st1'.fasOut)) 49 st1' = st1 at h1 ⊢
     cases hm : X.main with

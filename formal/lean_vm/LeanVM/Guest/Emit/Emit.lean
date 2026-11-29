@@ -340,6 +340,12 @@ noncomputable def fasOk (st : St) (ps : List ℕ) : Bool :=
     | some (_, _, w) => w
     | none => false
 
+/-- A statement other than an atom: its plumbing, then the block's frame addresses written (test
+54): each is materialized by then, in an earlier statement's plumbing or this one's. -/
+noncomputable def plumbsS (X : Ctx) (ps : List Plumb) (st : St) : St :=
+  match plumbs X ps st with
+  | st' => need (fasOk st' st'.fas) 54 st'
+
 /-- **An atom**, at its site `s` (its plumbing already emitted). -/
 noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom → St → St
   | .const d x, st =>
@@ -489,7 +495,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .ite c z n, st =>
       match pop st with
       | (s, st0) =>
-        match s.cells, s.tgts, plumbs X s.pre st0 with
+        match s.cells, s.tgts, plumbsS X s.pre st0 with
         | bd :: fp :: cs, tB :: ts, st1 =>
           match put (.jump (cellOf loc c) bd fp)
               (put (.set bd (.pc tB)) (need (fpOk X st1.sc fp) 30 st1)) with
@@ -508,7 +514,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .match_ x arms, st =>
       match pop st with
       | (s, st0) =>
-        match plumbs X s.pre st0 with
+        match plumbsS X s.pre st0 with
         | st1 =>
           match (bif Nat.beq (Nat.land s.form 2) 2 then
               (match st1.chain with
@@ -538,7 +544,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .call f args rets, st =>
       match pop st with
       | (s, st0) =>
-        match s.cells, plumbs X s.pre st0 with
+        match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
             emitCall (Nat.land s.form 1) f nfp en one (cellsOf loc args) (cellsOf loc rets)
               (need (holds st1.sc one 1) 52 st1)
@@ -546,7 +552,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .callIf c f args, st =>
       match pop st with
       | (s, st0) =>
-        match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbs X s.pre st0 with
+        match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbsS X s.pre st0 with
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
               { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (!X.main) 62 st1) with
@@ -559,7 +565,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .dispatch x fs' args rets, st =>
       match pop st with
       | (s, st0) =>
-        match s.cells, s.tgts, plumbs X s.pre st0 with
+        match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cellOf loc x) fs' s.tbl nfp jn en one tJ (cellsOf loc args) (cellsOf loc rets)
               (need (selOk X st1.sc (cellOf loc x) fs'.length s.sel) 73 st1)
@@ -568,7 +574,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       match pop st with
       | (s, st0) =>
         match X.main, s.cells,
-            (match plumbs X s.pre st0 with | st' => need (fasOk st' (st'.fas ++ st'.fasOut)) 49 st') with
+            (match plumbsS X s.pre st0 with | st' => need (fasOk st' (st'.fas ++ st'.fasOut)) 49 st') with
         | true, d :: one :: _, st1 =>
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
