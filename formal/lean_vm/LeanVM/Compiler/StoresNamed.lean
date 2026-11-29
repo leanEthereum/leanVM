@@ -43,7 +43,7 @@ def snCommon (N : VMap Unit) : List (List V) → List V
   | a :: rest => a.filter fun v => (rest.map (nameAll N ·)).all (·.contains v)
 
 /-- A `load` not designated a read stores a value of `N`. -/
-def loadOk (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Atom → Bool
+def storeOk (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Atom → Bool
   | .load d p off => isRead d p off || N.contains d
   | _ => true
 
@@ -51,7 +51,7 @@ mutual
 /-- A statement's pass from the named values `N`: whether its loads not designated reads store named values, and
 the values it names on every path that falls through it. -/
 def snS (isRead : V → V → ℕ → Bool) (N : VMap Unit) : Stmt → Bool × List V
-  | .atom a => (loadOk isRead N a, atomNames a)
+  | .atom a => (storeOk isRead N a, atomNames a)
   | .ite c z n => match snL isRead (N.insert c ()) z, snL isRead (N.insert c ()) n with
     | (bz, az), (bn, an) => (bz && bn, c :: snCommon (N.insert c ()) [az, an])
   | .match_ _ arms => match snA isRead N arms with
@@ -237,7 +237,7 @@ theorem walk1_sn : ∀ (s : Stmt) {N : VMap Unit} {pre es : List Ev}, (snS isRea
     subst he
     refine ⟨goodEvs_single fun d p off hd hr => ?_, fun es' h => ?_⟩
     · cases hd
-      simp only [snS, loadOk, Bool.or_eq_true, hr, Bool.false_eq_true, false_or] at hs
+      simp only [snS, storeOk, Bool.or_eq_true, hr, Bool.false_eq_true, false_or] at hs
       simpa using hN d hs
     · simp only [walk1, Out.fall.injEq] at h
       subst h
