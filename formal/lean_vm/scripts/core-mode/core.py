@@ -59,7 +59,8 @@ def pair_mod(g, n):
 # (`verify_tables`' and `verify_sig_lean_sphincs`': a module's memory is its heaviest declaration's)
 # (`shapeOk_of`, `honB_of`): the kernel's memory goes by declaration, not by module
 SPLIT = 5000
-# a heap certificate of more residual lists than `RES_SPLIT` has each list's families checked apart
+# a heap certificate in residual lists has each list's families checked apart, at the generator's hints; one of more
+# lists than `RES_SPLIT` makes its function `big`
 RES_SPLIT = 8
 # a heap certificate's one list of residuals has its families checked at the generator's hints (`CoreMode.resFamTH`,
 # the disjunct that holds tried first) in slices (`CoreMode.sliceAll`) of weight at most `RES_B`, few: each slice builds
@@ -1190,7 +1191,7 @@ def main(check=False):
             hb = '(by decide +kernel)'
             rch = res_chunks(k, po)
             rw = []
-            if len(rch) > RES_SPLIT:
+            if rch:
                 fk = f'Fn.«{k}»'
                 fam = f'(CoreMode.resFamG {fk}.cfun.fn {fk}.cfun.xc {fk}.cfun.H.sig.gw)'
                 for c in rch:
