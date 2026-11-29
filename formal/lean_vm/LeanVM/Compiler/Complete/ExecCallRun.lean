@@ -335,13 +335,17 @@ theorem Ok.seg_run_m (hX : X.Ok) : ∀ (o : LOp) (os : List LOp) (pos : ℕ) {a 
 /-! ## A call's instructions before its jump -/
 
 theorem fireH_spec {cx : MCx} {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
-    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] := by
+    hs.all opHint = true ∧ fire cx st hs = some st' ∧ st'.hq = [] ∧ hs.all (caOn none) = true := by
   unfold fireH at h
   by_cases h1 : hs.all opHint = true
   · simp only [h1, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-    cases hf : fire cx st hs with
-    | none => rw [hf] at h; cases h
-    | some s => rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq⟩
+    by_cases h2 : hs.all (caOn none) = true
+    · simp only [h2, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+      cases hf : fire cx st hs with
+      | none => rw [hf] at h; cases h
+      | some s =>
+          rw [hf] at h; obtain ⟨hq, rfl⟩ := need_some h; exact ⟨h1, rfl, List.isEmpty_iff.mp hq, h2⟩
+    · simp [h2] at h
   · simp [h1] at h
 
 theorem callStoreHints_eq {hs moved : List LHint} {c : CallSite} (h : callStoreHints hs c = some moved) :
@@ -404,8 +408,9 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
   | cons o os =>
   rw [hct] at hat' hseg'
   have hpos1 : pos + 1 < X.l.code.size := (hX.code (codeAt_cons.mp hat').1).1
-  obtain ⟨hop3, hf3, hq3⟩ := fireH_spec h3
-  obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos1 (callStoreHints_eq hm) hf3 hq3 hop3 hpair hnx
+  obtain ⟨hop3, hf3, hq3, hca3⟩ := fireH_spec h3
+  obtain ⟨a3, hH3, hg3, hI3⟩ := hX.fire_tracked_pre hI2 hpos1 (callStoreHints_eq hm) hf3 hq3 hop3
+    (IW.caOk_none X hca3) hpair hnx
   obtain ⟨a4, hat4, hn4, hW4, hg4, hc4⟩ := hX.res_hintAt hres hI3.next (hin a3 fun c' h => hI3.minv.S c' h)
   have hH4 : HintsAt X.C X.M X.U X.fp a2 ((X.C.hints[X.pc0 + (pos + 1)]?).getD []) a4 := by
     rw [hX.hints (pos + 1) hpos1, Option.getD_some, ← IW.hintsAt_eq X hpos1, ← callStoreHints_eq hm,
