@@ -104,6 +104,7 @@ public import X86.Pilot.TransposeBytes
 public import X86.Pilot.EmbedRun
 public import X86.Pilot.WordAt
 public import X86.Pilot.ListSplit
+public import X86.Pilot.GkrMsgSpec
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -855,6 +856,14 @@ theorem listSplit [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
     Spec (Host.addrOf X86.Code.F.Statement_list_split.offset) ListSplit.Pre ListSplit.Post :=
   ListSplit.spec (X86.Code.F.Statement_list_split.placed h) hmal
     (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
+
+/-- `stable_lean_vm_core::gkr::add_message`, `acc[i] += message[i]` over a group: its contract at its address in the
+program, `F128x8::mul_unreduced`'s and `Acc8::reduce`'s contracts discharged. -/
+theorem gkrAddMessage [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Gkr_add_message.offset) GkrMsgModel.Pre GkrMsgModel.Post :=
+  GkrMsgSpec.spec (X86.Code.F.Gkr_add_message.placed h)
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
 
 end
 
