@@ -78,6 +78,7 @@ public import X86.Pilot.DotRowsTask
 public import X86.Pilot.FoldStateTask
 public import X86.Pilot.FieldDot
 public import X86.Pilot.MbuFrame
+public import X86.Pilot.KeccakInputsTask
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -601,6 +602,14 @@ its contract at its address in the program. -/
 theorem mulBaseUnreducedS [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Mul_base_unreduced.offset) MulBaseUnreduced.Pre MbuFrame.PostS :=
   MbuFrame.spec (X86.Code.F.Mul_base_unreduced.placed h)
+
+/-- The pool task of `stable_lean_vm_core::cpu::layout::build`'s keccak inputs (`map_collect`): its contract at its
+address in the program, `memcpy`'s and `lanes_of_cells`' contracts discharged. -/
+theorem keccakInputsTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_19.offset) KeccakInputsTask.Pre KeccakInputsTask.Post :=
+  KeccakInputsTask.spec (X86.Code.F.New_call_19.placed h) (memcpy h)
+    (Spec.at_entry (X86.Code.F.Keccak_lanes_of_cells.placed h) X86.Code.F.Keccak_lanes_of_cells.entry_at
+      (lanesOfCells h))
 
 end
 
