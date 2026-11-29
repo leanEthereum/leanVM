@@ -33,7 +33,7 @@ lpq.sphincs_verify(sphincs_key.public_key, message, sphincs_sig)
 - leanSPHINCS is stateless and deterministic; a key signs at most `2^30` messages.
 - `to_bytes()` is the key's 32-byte seed, which is secret; `from_bytes` restores the key.
 - `cache_to_bytes()` returns the key's trees, which are not secret; `XmssSecretKey.from_cache_bytes(seed, public_key, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
-- Failures raise `LeanPqError`, inputs of the wrong length `ValueError`. Every call that signs, verifies or aggregates releases the GIL.
+- A wrong input length or an invalid key cache raises `ValueError`; other failures, including a signature that does not verify, raise `LeanPqError`. Every call that signs, verifies or aggregates releases the GIL.
 
 ## Aggregate
 
