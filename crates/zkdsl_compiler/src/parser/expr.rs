@@ -420,6 +420,16 @@ pub(super) fn strip_comment(raw: &str) -> &str {
     raw
 }
 
+/// The first non-ASCII character of a comment-free line outside its string literals. Python reads only an
+/// identifier there, NFKC-normalized (`𝐱` is `x`), where this parser would read another name.
+pub(super) fn non_ascii_code(line: &str) -> Option<char> {
+    let mut in_str = false;
+    line.chars().find(|&c| {
+        in_str ^= c == '"';
+        !in_str && !c.is_ascii()
+    })
+}
+
 /// The first top-level comparison operator in `s`. Used only on a line that
 /// reached the bare-call fallback, so an `assert` or an assignment never gets
 /// here and a comparison nested in a call sits at depth > 0.

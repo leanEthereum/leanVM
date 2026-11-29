@@ -223,3 +223,51 @@ fn fused_match_evaluates_its_selector_first() {
         execute(&compile(&parse(&src).unwrap()), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     }
 }
+
+/// Python ends a line at a lone carriage return, restarts the indentation after a form feed and reads an identifier
+/// NFKC-normalized, so a program spelled with any of them compiled to something other than what Python, and an
+/// editor, show: the `assert` after a comment ended by `\r` was dropped as part of the comment, the `assert` after a
+/// form feed ran only in the `if` above it, and `𝐱` was a second name beside `x`. All are rejected.
+#[test]
+fn source_python_reads_otherwise_is_rejected() {
+    for (src, want) in [
+        (
+            "def main():\n    x = hint_witness(\"x\")  # note\r    assert x == 1\n    return\n",
+            "control character '\\r'",
+        ),
+        (
+            "def main():\r\n    x = hint_witness(\"x\")  # note\r    assert x == 1\r\n    return\r\n",
+            "control character '\\r'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    p = GEN ** 0\n    if x == 1:\n        p[1] = 7\n   \x0c    assert x == 2\n    return\n",
+            "control character '\\u{c}'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n\x0b   assert x == 1\n    return\n",
+            "control character '\\u{b}'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    assert x == 1  # \0\n    return\n",
+            "control character '\\0'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    \u{1d431} = 5\n    p = GEN ** 0\n    p[1] = x\n    return\n",
+            "non-ASCII",
+        ),
+        (
+            "def main():\n    \u{ff58} = hint_witness(\"x\")\n    return\n",
+            "non-ASCII",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    print(\"#\", \u{1d431})\n    return\n",
+            "non-ASCII",
+        ),
+    ] {
+        let err = parse(src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(err.contains(want), "`{err}` does not say `{want}`, for: {src:?}");
+    }
+    // `\r\n` line ends, tabs, and non-ASCII text in a comment or a string literal stay accepted.
+    parse("def main():\r\n\tx = hint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\tprint(\"\u{e9}\", x)\r\n\treturn\r\n")
+        .unwrap();
+}
