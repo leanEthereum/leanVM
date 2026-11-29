@@ -34,10 +34,10 @@ certificate (`B2C.Cplc.CD`: its shared tables
 `Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
 `Cplc.lean`, and the kernel's check of it in `CplcOk.lean`; its local soundness certificate
 (`Local.LCert`) in `Local.lean`, the kernel's checks of it by columns in `Pack/Cols/`, and what they
-give in `Checked/LocalPass*`, for the functions the verified emitter does not cover: those
-`lake exe guest-cert --replaced` writes, after `scripts/emit/packs.py` has listed the others
-(`Emit/All.lean`'s `onEmitter`), and plain `lake exe guest-cert` leaves alone. `--check` writes
-nothing and fails when the files differ. Run it from `lean_vm`.
+give in `Checked/LocalPass*`, for the functions the verified emitter does not cover: a second set
+of files, which `lake exe guest-cert` writes from the same certificates once it has run
+`scripts/emit/packs.py` on the first, which lists the others (`Emit/All.lean`'s `onEmitter`).
+`--check` writes nothing and fails when the files differ. Run it from `lean_vm`.
 
 Nothing here is trusted: the checker (`Check.chkL`) validates every certificate, so a wrong
 cell here makes a check fail, never a false theorem. The cells are inferred by walking the core
@@ -5591,7 +5591,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
   -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `staticBlock` functions: what
   -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`); with `static`
-  -- (`--replaced`), the static checks of the functions it keeps, the others' from the verified emitter
+  -- (the second set), the static checks of the functions it keeps, the others' from the verified emitter
   let keepS := static.getD fun _ => true
   let sblocks := ((List.range ((fns.size - 1 + staticBlock - 1) / staticBlock)).map fun b =>
     ((List.range staticBlock).map (b * staticBlock + 1 + ·)).filter (· < fns.size))
@@ -6898,11 +6898,17 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
 
 end CplcGen
 
+/-- A function's certificate and what the files read of its data (`files`' `attempt`), computed once for both sets. -/
+abbrev FnCert := String × List ℕ × ℕ × List ℕ × Array GSeg × Array ℕ × String × Array (ℕ × List (List ℕ)) ×
+  Option ShareX.Out × List (ℕ × List (ℕ × ℕ × List (ℕ × ℕ))) × Std.HashMap ℕ (ℕ × List ℕ) × List (ℕ × Cpl.PC) ×
+  PlumbD × Array (List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))
+
 set_option maxHeartbeats 400000 in
+/-- The files of one set, and every function's certificate (`FnCert`), from `pre` where given. -/
 def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
-    (kOnly : Bool := false) (emitted : Option (List ℕ × List ℕ) := none) :
-    Except String (List (System.FilePath × String)) := do
-  -- with `emitted` (`--replaced`): the functions whose local soundness checks are written, those not on the verified
+    (kOnly : Bool := false) (emitted : Option (List ℕ × List ℕ) := none) (pre : Array FnCert := #[]) :
+    Except String (List (System.FilePath × String) × Array FnCert) := do
+  -- with `emitted`: the functions whose local soundness checks are written, those not on the verified
   -- emitter, and those whose completeness certificates are, those whose completeness is not the emitter's
   let keep (j : ℕ) : Bool := match emitted with
     | some (on, _) => !on.contains j
@@ -6964,13 +6970,13 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
         | [] => none
         | gs => some (w, gs)
       pure (c, sizes, fsz, locs, segs, starts, pt, acs, sh, sp, ent, statL, pd, obs)
-    let r ← if i + 1 == 1 || cf.name == vsName then attempt true
+    let r : FnCert ← if h : i < pre.size then pure pre[i] else if i + 1 == 1 || cf.name == vsName then attempt true
       else match attempt false with
         | .ok r => pure r
         | .error _ => attempt true
     let (_, _, fsz, locs, segs, starts, _, acs, _, _, _, statL, pd, obs) := r
-    -- its layout, completeness certificate, local soundness certificate and columns: only where this run writes
-    -- them (`--replaced`, `keep` and `keepC`)
+    -- its layout, completeness certificate, local soundness certificate and columns: only where this set has
+    -- them (`keep`, `keepC`)
     let j := i + 1
     if kOnly || !(keep j || keepC j) then return (r, "", none, none)
     let (lay, ws) ← LayoutGen.layoutWith fns[j]! cf segs
@@ -6995,11 +7001,14 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   let bySize := (Array.range Pa.size).qsort fun a b => size a > size b || (size a == size b && a < b)
   let tasks := bySize.map fun i => (i, Task.spawn fun _ => job Pa[i]! i)
   let mut results := Array.replicate Pa.size none
+  let mut cache : Array FnCert := #[]
   for (i, t) in tasks do
     results := results.set! i (some t.get)
   for (cf, i) in P.zipIdx do
     let some res := results[i]! | throw s!"{cf.name}: no result"
-    let ((c, sizes, fsz, _, _, starts, pt, acs, sh, sp, ent, _, _, _), layText, o, lc) ← res
+    let (r, layText, o, lc) ← res
+    cache := cache.push r
+    let (c, sizes, fsz, _, _, starts, pt, acs, sh, sp, ent, _, _, _) := r
     certs := certs.push c
     layouts := layouts.push layText
     -- placeholders where this run writes none of them, so each array stays indexed by function
@@ -7489,20 +7498,21 @@ noncomputable def certs : List Check.Cert :=
   let kFiles := (([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index)]).map fun (n, t) => (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked
-  if kOnly then return kFiles
+  if kOnly then return (kFiles, cache)
   if emitted.isSome then
-    return localFiles ++ colFiles ++ lpFiles ++ lpIndex ++ layFiles ++ cplcFiles ++ glueFiles ++ glueIndex ++
-      checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits true keep
+    return (localFiles ++ colFiles ++ lpFiles ++ lpIndex ++ layFiles ++ cplcFiles ++ glueFiles ++ glueIndex ++
+      checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits true keep, cache)
   let armsText ← CplK.armsFile P armRows.toList
   let (packed, shareGlue) := B2CPack.files infos packs shares frames[1]!
-  return (([("Pows", powsFile T), ("GTab", gtabFile),
+  return ((([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>
     (dataDir / (n ++ ".lean"), t)) ++ fnFiles.toList ++ checked ++
     [sharedIndex P.length shareGlue] ++
-    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed
+    [(dataDir / "CplArms.lean", armsText)] ++ CplK.chainedFiles chainedFns.toList (fun j => infos[j]!.key) ++ packed,
+    cache)
 
-/-- A module of the checks the verified emitter replaces (`--replaced`): a pack's `Local.lean`, `Layout.lean` and
+/-- A module of the checks the verified emitter replaces (the second set): a pack's `Local.lean`, `Layout.lean` and
 `Cplc*`, `Pack/Cols/`, `Checked/LocalPass*`, `Checked/Static*`, `B2C/CplcFn*`. -/
 def localFamily (p : System.FilePath) : Bool :=
   let n := p.fileName.getD ""
@@ -7560,7 +7570,7 @@ def packTarget? (paths : List System.FilePath) (dir fam : String) : Option (Stri
   else none
 
 /-- The group's module of a pack's module `m` of a family `groupedFams` names, whichever run of `guest-cert` writes it
-(`--replaced` writes Layout, Local and Cplc*, the plain run Sig, and each imports the other's). -/
+(the second set has Layout, Local and Cplc*, the first Sig, and each imports the other's). -/
 def groupedMod? (m : String) : Option String :=
   match m.splitOn "LeanVM.Guest.Pack.«" with
   | ["", r] =>
@@ -7658,15 +7668,17 @@ end GuestCert
 
 open GuestCert in
 def main (args : List String) : IO UInt32 := do
-  let check := args == ["--check"] || args == ["--replaced", "--check"]
+  -- `--first-done FILE`: FILE written once the first set is (`regen-guest.sh`'s part `cert`, whose readers start then)
+  let (firstDone, args) := match args with
+    | "--first-done" :: f :: rest => (some f, rest)
+    | _ => (none, args)
+  let check := args == ["--check"]
   -- `--k`: the soundness certificates and their checks only (`Fn/<name>/`, `Data/Cert`, `Pows`,
   -- `FrameSizes`, `Checked`), the other files left as they are
   let kOnly := args == ["--k"]
-  -- `--replaced`: the local soundness checks (`localFamily`), of the functions the verified emitter does not cover
-  let replaced := args.head? == some "--replaced"
-  unless args.isEmpty || check || kOnly || replaced || args.head? == some "--windows" || args.head? == some "--tables" ||
+  unless args.isEmpty || check || kOnly || args.head? == some "--windows" || args.head? == some "--tables" ||
       args.head? == some "--local" do
-    IO.eprintln "usage: guest-cert [--check | --k | --replaced [--check] | --windows [j] | --tables [j] | --local j FILE]"
+    IO.eprintln "usage: guest-cert [--first-done FILE] [--check | --k] | --windows [j] | --tables [j] | --local j FILE"
     return 2
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
@@ -7792,53 +7804,64 @@ def main (args : List String) : IO UInt32 := do
   unless armed.length == armedKeys.length do
     IO.eprintln s!"{armedKeys} not all in {dataDir / "Names.lean"}"
     return 1
-  -- the functions on the verified emitter (`scripts/emit/packs.py`'s `Emit/All.lean`)
-  -- the functions on the verified emitter, and those whose completeness is its (`scripts/emit/packs.py`'s `Emit/All.lean`)
-  let emitted ← if !replaced then pure none else do
-    let all ← IO.FS.readFile (("LeanVM/Guest/Emit" : System.FilePath) / "All.lean")
-    let list (name : String) : Option (List ℕ) :=
-      let pre := s!"def {name} : List ℕ := ["
-      ((all.splitOn "\n").find? (·.startsWith pre)).map fun l =>
-        ((l.drop pre.length).takeWhile (· != ']')).toString.splitOn "," |>.filterMap (·.trimAscii.toString.toNat?)
-    pure <| (list "onEmitter").bind fun on => (list "onCpl").map fun cpl => (on, cpl)
-  if replaced && emitted.isNone then
-    IO.eprintln "no `onEmitter` or `onCpl` in LeanVM/Guest/Emit/All.lean: run scripts/emit/packs.py first"
-    return 1
-  let fs ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly emitted with
-    | .ok fs => pure fs
-    | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
-  let fs ← match mergePacks fs with
-    | .ok fs => pure fs
-    | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
-  let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
-  unless check do
-    IO.FS.createDirAll checkedDir
-    IO.FS.createDirAll sharedDir
-    IO.FS.createDirAll cplcFnDir
-    IO.FS.createDirAll CplK.chainedDir
-  let paths := fs.map (·.1)
-  let stale := (← existing).filter fun p => !paths.contains p && localFamily p == replaced &&
-    (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
-      ((p.fileName.getD "").startsWith "Cert"))
-  let mut bad := false
-  for (path, text) in fs do
-    if check then
-      let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
-      if old != text then
-        IO.eprintln s!"{path} is stale"
+  -- One set of files, written or checked (`--check`): without `emitted`, all but the local soundness checks
+  -- (`localFamily`); with it, those of the functions the verified emitter does not cover. Its code, and every
+  -- function's certificate for the next set, or none if one failed.
+  let write (emitted : Option (List ℕ × List ℕ)) (pre : Array FnCert) : IO (UInt32 × Option (Array FnCert)) := do
+    let (fs, cache) ← match files P keys armed (fun k => cores.getD k s!"LeanVM.Guest.Fn.«{k}».Core") kOnly emitted pre with
+      | .ok r => pure r
+      | .error e => do IO.eprintln s!"certificate failed: {e}"; return (1, none)
+    let fs ← match mergePacks fs with
+      | .ok fs => pure fs
+      | .error e => do IO.eprintln s!"merging packs failed: {e}"; return (1, none)
+    let fs := fs.map fun (p, t) => (p, LeanVM.Generated.mark t)
+    unless check do
+      IO.FS.createDirAll checkedDir
+      IO.FS.createDirAll sharedDir
+      IO.FS.createDirAll cplcFnDir
+      IO.FS.createDirAll CplK.chainedDir
+    let paths := fs.map (·.1)
+    let stale := (← existing).filter fun p => !paths.contains p && localFamily p == emitted.isSome &&
+      (!kOnly || p.toString.startsWith checkedDir.toString || p.toString.startsWith fnRoot.toString ||
+        ((p.fileName.getD "").startsWith "Cert"))
+    let mut bad := false
+    for (path, text) in fs do
+      if check then
+        let old ← if ← path.pathExists then IO.FS.readFile path else pure ""
+        if old != text then
+          IO.eprintln s!"{path} is stale"
+          bad := true
+      else
+        if let some d := path.parent then IO.FS.createDirAll d
+        IO.FS.writeFile path text
+    for path in stale do
+      if check then
+        IO.eprintln s!"{path} is not generated"
         bad := true
-    else
-      if let some d := path.parent then IO.FS.createDirAll d
-      IO.FS.writeFile path text
-  for path in stale do
-    if check then
-      IO.eprintln s!"{path} is not generated"
-      bad := true
-    else
-      IO.FS.removeFile path
-  if bad then
-    IO.eprintln "regenerate with `lake exe guest-cert`"
-    return 1
-  unless check do
-    IO.println s!"{P.length} certificates in {fs.length} files"
-  return 0
+      else
+        IO.FS.removeFile path
+    if bad then
+      IO.eprintln "regenerate with `lake exe guest-cert`"
+      return (1, some cache)
+    unless check do
+      IO.println s!"{P.length} certificates in {fs.length} files"
+    return (0, some cache)
+  let (code, cache) ← write none #[]
+  let some cache := cache | return code
+  if kOnly || (code != 0 && !check) then return code
+  if let some f := firstDone then IO.FS.writeFile f ""
+  -- the verified emitter's modules, from the files just written (`scripts/emit/packs.py`): the functions on it, and
+  -- those whose completeness is its (`Emit/All.lean`); then the others' local soundness checks, from the same
+  -- certificates
+  let packs ← (← IO.Process.spawn { cmd := "python3", args := #["-I", "scripts/emit/packs.py"] ++
+    (if check then #["--check"] else #[]) }).wait
+  if packs != 0 && !check then return packs
+  let all ← IO.FS.readFile (("LeanVM/Guest/Emit" : System.FilePath) / "All.lean")
+  let list (name : String) : Option (List ℕ) :=
+    let pre := s!"def {name} : List ℕ := ["
+    ((all.splitOn "\n").find? (·.startsWith pre)).map fun l =>
+      ((l.drop pre.length).takeWhile (· != ']')).toString.splitOn "," |>.filterMap (·.trimAscii.toString.toNat?)
+  let some emitted := (list "onEmitter").bind fun on => (list "onCpl").map fun cpl => (on, cpl)
+    | do IO.eprintln "no `onEmitter` or `onCpl` in LeanVM/Guest/Emit/All.lean"; return 1
+  let (code', _) ← write (some emitted) cache
+  return max code (max packs code')

@@ -56,8 +56,9 @@ leanrun() { (lock9; capped lake env lean "$@") 9>"$tmp/lake.lock"; }
 # The Lean generators import the data the export wrote, and no file a later step writes: writing, they are built
 # as soon as the export has run (`exes`, `exes2`), and then only run.
 gen() {
-  [ -e "$tmp/built-$1" ] || lakebuild "$1"
-  capped ".lake/build/bin/$1" ${check[@]+"${check[@]}"}
+  local exe=$1; shift
+  [ -e "$tmp/built-$exe" ] || lakebuild "$exe"
+  capped ".lake/build/bin/$exe" "$@" ${check[@]+"${check[@]}"}
 }
 
 # A generator without a check mode of its own, run as one under `--check` (`scripts/check-in-place`).
@@ -71,7 +72,7 @@ parts_export=(export) targets_export=()
 parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_cert=(cert emit_packs cert_replaced emit_k) targets_cert=(guest-cert)
+parts_cert=(cert cert_local emit_k) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
   core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
@@ -138,26 +139,25 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 [ "$cert_threads" -le "$cap_threads" ] || cert_threads=$cap_threads
 [ "$cert_threads" -ge 1 ] || cert_threads=1
 
+# The certificates and the files the verified emitter's modules read; then those modules (`scripts/emit/packs.py`): each
+# function's choices and its kernel check in its pack (`Pack/*/Emit*`), its `EmitAt` (`Emit/Glue/Fn*`), every function's
+# `RunSound` (`Emit/All`), after every function's conformance (the verified emitter, as `scripts/emit/emit.py`
+# transcribes it, at the choices `scripts/emit/gen.py` reads off the code, gives every function's code, `Emit.emitOk`,
+# `scripts/emit/conform.py`: a change to the compiler fails here); then, from the same certificates, the local soundness
+# checks of the functions the verified emitter does not cover (`Emit/All.lean`'s `onEmitter`). One run of guest-cert,
+# part `cert_local`; part `cert` ends once the first set is written, so that what reads only it starts then.
 part_cert() {
-  step "cert: the certificates (guest-cert)"
-  LEAN_NUM_THREADS=$cert_threads gen guest-cert
+  step "cert: the certificates (guest-cert's first set)"
+  until [ -e "$tmp/cert-first" ] || [ -e "$tmp/cert-run.end" ]; do sleep 0.2; done
+  [ -e "$tmp/cert-first" ]
 }
 
-# The verified emitter in the build: each function's choices and its kernel check in its pack (`Pack/*/Emit*`), its
-# `EmitAt` (`Emit/Glue/Fn*`), every function's `RunSound` (`Emit/All`). First, every function's conformance: the verified
-# emitter, as `scripts/emit/emit.py` transcribes it, at the choices `scripts/emit/gen.py` reads off the code, gives
-# every function's code (`Emit.emitOk`, `scripts/emit/conform.py`); a change to the compiler fails here.
-part_emit_packs() {
-  step "cert: the verified emitter's modules (scripts/emit/packs.py)"
-  python3 -I scripts/emit/packs.py ${check[@]+"${check[@]}"}
-}
-
-# The local soundness checks of the functions the verified emitter does not cover, which `emit_packs` lists
-# (`Emit/All.lean`'s `onEmitter`).
-part_cert_replaced() {
-  step "cert: the local soundness checks off the verified emitter (guest-cert --replaced)"
-  [ -e "$tmp/built-guest-cert" ] || lakebuild guest-cert
-  LEAN_NUM_THREADS=$cert_threads capped .lake/build/bin/guest-cert --replaced ${check[@]+"${check[@]}"}
+part_cert_local() {
+  step "cert: the certificates, the verified emitter's modules and the local soundness checks off it (guest-cert, scripts/emit/packs.py)"
+  local rc=0
+  LEAN_NUM_THREADS=$cert_threads gen guest-cert --first-done "$tmp/cert-first" || rc=$?
+  touch "$tmp/cert-run.end"
+  return "$rc"
 }
 
 # The kernel walk's statement handlers (`Emit/EmitK.lean`'s generated region), copied from the emitter's cases
@@ -332,8 +332,8 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
-after_emit_packs=(cert) after_cert_replaced=(emit_packs) after_emit_k=()
+after_vt=(core_ir) after_cert=() after_cert_local=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
+after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
 after_core_mode_glue=(bridge_align)
@@ -343,7 +343,7 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan cert_replaced) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert_local) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
@@ -402,7 +402,7 @@ if [ ${#check[@]} -eq 0 ]; then
   watcher=
   if [ -n "$lean_done" ]; then
     (
-      for p in pre exes exes2 pre2 core_ir cert memory tables decoder; do
+      for p in pre exes exes2 pre2 core_ir cert_local memory tables decoder; do
         case " ${todo[*]} " in *" $p "*) ;; *) continue ;; esac
         until [ -e "$tmp/$p.ok" ] || [ -e "$tmp/$p.failed" ]; do sleep 0.2; done
       done
