@@ -40,7 +40,7 @@ variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {a
 
 theorem segOk_parts {j : ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j l a n = true) :
     (Stmt.noRetList ((l.drop a).take n) && Stmt.muteList noWitS ((l.drop a).take n)) = true := by
-  simp only [segOk, Bool.and_eq_true] at h ⊢
+  simp only [segOk, noRetLR_core, B2C.dropR_eq, Bool.and_eq_true] at h ⊢
   exact ⟨h.1, noWitBlock_mute h.2⟩
 
 /-- `certify_placement`'s entry: its group order's buffer. -/

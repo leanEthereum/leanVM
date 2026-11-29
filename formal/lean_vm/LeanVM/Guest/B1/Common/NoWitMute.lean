@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.Memory.NoWitness
+public import LeanVM.Guest.Memory.StaticRun
 
 namespace LeanVM.Guest.Memory
 
@@ -87,12 +88,139 @@ theorem noWitG_of_callee {j : ℕ} {g : String} (h : noWitCallee j g = true) : N
 theorem noWitS_of_callee {j : ℕ} {g : String} (h : noWitCallee j g = true) : noWitS g = true :=
   noWitS_iff.mpr (noWitG_of_callee h)
 
+/-! ## The walks the kernel evaluates, by the recursor -/
+
+/-- `Stmt.noWit`, by the recursor. -/
+noncomputable def noWitR (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomNoWit a) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+/-- `Stmt.noWitList`, by the recursor. -/
+noncomputable def noWitLR (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomNoWit a) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+/-- `Stmt.noWitArms`, by the recursor. -/
+noncomputable def noWitAR (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun a ↦ atomNoWit a) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+mutual
+theorem noWitR_eq : ∀ s : Stmt, noWitR s = Stmt.noWit s
+  | .ite _ z n => by
+    show (noWitLR z && noWitLR n) = _
+    rw [noWitLR_eq z, noWitLR_eq n, Stmt.noWit]
+  | .match_ _ arms => by
+    show noWitAR arms = _
+    rw [noWitAR_eq arms, Stmt.noWit]
+  | .atom _ => by simp [noWitR, Stmt.noWit]
+  | .call .. => by simp [noWitR, Stmt.noWit]
+  | .callIf .. => by simp [noWitR, Stmt.noWit]
+  | .dispatch .. => by simp [noWitR, Stmt.noWit]
+  | .ret _ => by simp [noWitR, Stmt.noWit]
+
+theorem noWitLR_eq : ∀ ss : List Stmt, noWitLR ss = Stmt.noWitList ss
+  | [] => by simp [noWitLR, Stmt.noWitList]
+  | s :: ss => by
+    show (noWitR s && noWitLR ss) = _
+    rw [noWitR_eq s, noWitLR_eq ss, Stmt.noWitList]
+
+theorem noWitAR_eq : ∀ bs : List (List Stmt), noWitAR bs = Stmt.noWitArms bs
+  | [] => by simp [noWitAR, Stmt.noWitArms]
+  | b :: bs => by
+    show (noWitLR b && noWitAR bs) = _
+    rw [noWitLR_eq b, noWitAR_eq bs, Stmt.noWitArms]
+end
+
+-- `noRetR` (`Memory/StaticRun.lean`) is `Stmt.noRet` of the core statements too.
+mutual
+theorem noRetR_core : ∀ s : Stmt, noRetR s = Core.Stmt.noRet s
+  | .ite _ z n => by
+    show (noRetLR z && noRetLR n) = _
+    rw [noRetLR_core z, noRetLR_core n, Core.Stmt.noRet]
+  | .match_ _ arms => by
+    show noRetAR arms = _
+    rw [noRetAR_core arms, Core.Stmt.noRet]
+  | .atom _ => by simp [noRetR, Core.Stmt.noRet]
+  | .call .. => by simp [noRetR, Core.Stmt.noRet]
+  | .callIf .. => by simp [noRetR, Core.Stmt.noRet]
+  | .dispatch .. => by simp [noRetR, Core.Stmt.noRet]
+  | .ret _ => by simp [noRetR, Core.Stmt.noRet]
+
+theorem noRetLR_core : ∀ ss : List Stmt, noRetLR ss = Core.Stmt.noRetList ss
+  | [] => by simp [noRetLR, Core.Stmt.noRetList]
+  | s :: ss => by
+    show (noRetR s && noRetLR ss) = _
+    rw [noRetR_core s, noRetLR_core ss, Core.Stmt.noRetList]
+
+theorem noRetAR_core : ∀ bs : List (List Stmt), noRetAR bs = Core.Stmt.noRetArms bs
+  | [] => by simp [noRetAR, Core.Stmt.noRetArms]
+  | b :: bs => by
+    show (noRetLR b && noRetAR bs) = _
+    rw [noRetLR_core b, noRetAR_core bs, Core.Stmt.noRetArms]
+end
+
+/-- `(Stmt.callees s).all ok`, by the recursor. -/
+noncomputable def calleeOkR (ok : String → Bool) (s : Stmt) : Bool :=
+  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
+    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
+
+/-- `(Stmt.blockCallees ss).all ok`, by the recursor. -/
+noncomputable def calleeOkLR (ok : String → Bool) (ss : List Stmt) : Bool :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
+    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
+
+/-- `(Stmt.armsCallees bs).all ok`, by the recursor. -/
+noncomputable def calleeOkAR (ok : String → Bool) (bs : List (List Stmt)) : Bool :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
+    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
+
+mutual
+theorem calleeOkR_eq (ok : String → Bool) : ∀ s : Stmt, calleeOkR ok s = (Stmt.callees s).all ok
+  | .ite _ z n => by
+    show (calleeOkLR ok z && calleeOkLR ok n) = _
+    rw [calleeOkLR_eq ok z, calleeOkLR_eq ok n, Stmt.callees, List.all_append]
+  | .match_ _ arms => by
+    show calleeOkAR ok arms = _
+    rw [calleeOkAR_eq ok arms, Stmt.callees]
+  | .call f _ _ => by
+    show ok f = _
+    simp [Stmt.callees]
+  | .callIf _ f _ => by
+    show ok f = _
+    simp [Stmt.callees]
+  | .dispatch _ fs _ _ => by
+    show fs.all ok = _
+    rw [Stmt.callees]
+  | .atom _ => by simp [calleeOkR, Stmt.callees]
+  | .ret _ => by simp [calleeOkR, Stmt.callees]
+
+theorem calleeOkLR_eq (ok : String → Bool) : ∀ ss : List Stmt, calleeOkLR ok ss = (Stmt.blockCallees ss).all ok
+  | [] => by simp [calleeOkLR, Stmt.blockCallees]
+  | s :: ss => by
+    show (calleeOkR ok s && calleeOkLR ok ss) = _
+    rw [calleeOkR_eq ok s, calleeOkLR_eq ok ss, Stmt.blockCallees, List.all_append]
+
+theorem calleeOkAR_eq (ok : String → Bool) :
+    ∀ bs : List (List Stmt), calleeOkAR ok bs = (Stmt.armsCallees bs).all ok
+  | [] => by simp [calleeOkAR, Stmt.armsCallees]
+  | b :: bs => by
+    show (calleeOkLR ok b && calleeOkAR ok bs) = _
+    rw [calleeOkLR_eq ok b, calleeOkAR_eq ok bs, Stmt.armsCallees, List.all_append]
+end
+
 /-- **A block of function `j` with no witness hint, nor any in its callees' subtrees.** -/
 noncomputable def noWitBlock (j : ℕ) (l : List Stmt) : Bool :=
-  Stmt.noWitList l && (Stmt.blockCallees l).all (noWitCallee j)
+  noWitLR l && calleeOkLR (noWitCallee j) l
 
 theorem noWitBlock_mute {j : ℕ} {l : List Stmt} (h : noWitBlock j l = true) : Stmt.muteList noWitS l = true := by
-  simp only [noWitBlock, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [noWitBlock, noWitLR_eq, calleeOkLR_eq, Bool.and_eq_true, List.all_eq_true] at h
   exact Stmt.muteList_of_noWit l h.1 fun g hg => noWitS_iff.mpr (noWitG_of_callee (h.2 g hg))
 
 end

@@ -138,7 +138,7 @@ theorem exLocR_eq (j : ℕ) : exLocR j = exLoc j := by
   unfold exLocR exLoc idxdCallees
   cases coreAt j with
   | none => rfl
-  | some fn => simp only [cond_false_eq, nextLR_eq, calleesLR_eq]
+  | some fn => simp only [cond_false_eq, nextLR_eq, calleeOkLR_eq]
 
 /-- `armExactOk name j`, as the kernel evaluates it: its shared part once (`armHead`), the body by the recursor. -/
 noncomputable def armExactOkR (name : String) (j : ℕ) : Bool :=
@@ -151,7 +151,7 @@ theorem armExactOkR_eq (name : String) (j : ℕ) : armExactOkR name j = armExact
   cases coreProgram[j]? with
   | none => rfl
   | some fn =>
-    simp only [cond_false_eq, nextLR_eq, calleesLR_eq]
+    simp only [cond_false_eq, nextLR_eq, calleeOkLR_eq]
     generalize (fn.name == name) = a
     generalize armIdxs.contains j = b
     generalize Stmt.blockNextOk isComputedNW pinsInverse fn.body = c

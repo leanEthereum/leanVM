@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.CalleeIdx
+public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.CoreRef
 public meta import Lean.Elab.Term
@@ -163,63 +164,11 @@ noncomputable def coreAt (j : ℕ) : Option Fn :=
 theorem coreAt_eq (j : ℕ) : coreAt j = coreProgram[j]? :=
   chunks_getElem? (by decide) _ _ _ (by rw [coreProgram_length]; omega)
 
-/-- `(Stmt.callees s).all ok`, by the recursor. -/
-noncomputable def calleesR (ok : String → Bool) (s : Stmt) : Bool :=
-  Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
-
-/-- `(Stmt.blockCallees ss).all ok`, by the recursor. -/
-noncomputable def calleesLR (ok : String → Bool) (ss : List Stmt) : Bool :=
-  Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
-
-/-- `(Stmt.armsCallees bs).all ok`, by the recursor. -/
-noncomputable def calleesAR (ok : String → Bool) (bs : List (List Stmt)) : Bool :=
-  Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
-    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra) (fun f _ _ ↦ ok f) (fun _ f _ ↦ ok f)
-    (fun _ fs _ _ ↦ fs.all ok) (fun _ ↦ true) true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
-
-mutual
-theorem calleesR_eq (ok : String → Bool) : ∀ s : Stmt, calleesR ok s = (Stmt.callees s).all ok
-  | .ite _ z n => by
-    show (calleesLR ok z && calleesLR ok n) = _
-    rw [calleesLR_eq ok z, calleesLR_eq ok n, Stmt.callees, List.all_append]
-  | .match_ _ arms => by
-    show calleesAR ok arms = _
-    rw [calleesAR_eq ok arms, Stmt.callees]
-  | .call f _ _ => by
-    show ok f = _
-    simp [Stmt.callees]
-  | .callIf _ f _ => by
-    show ok f = _
-    simp [Stmt.callees]
-  | .dispatch _ fs _ _ => by
-    show fs.all ok = _
-    rw [Stmt.callees]
-  | .atom _ => by simp [calleesR, Stmt.callees]
-  | .ret _ => by simp [calleesR, Stmt.callees]
-
-theorem calleesLR_eq (ok : String → Bool) : ∀ ss : List Stmt, calleesLR ok ss = (Stmt.blockCallees ss).all ok
-  | [] => by simp [calleesLR, Stmt.blockCallees]
-  | s :: ss => by
-    show (calleesR ok s && calleesLR ok ss) = _
-    rw [calleesR_eq ok s, calleesLR_eq ok ss, Stmt.blockCallees, List.all_append]
-
-theorem calleesAR_eq (ok : String → Bool) :
-    ∀ bs : List (List Stmt), calleesAR ok bs = (Stmt.armsCallees bs).all ok
-  | [] => by simp [calleesAR, Stmt.armsCallees]
-  | b :: bs => by
-    show (calleesLR ok b && calleesAR ok bs) = _
-    rw [calleesLR_eq ok b, calleesAR_eq ok bs, Stmt.armsCallees, List.all_append]
-end
-
 /-- **Function `j`'s callees have indices**, by the recursor: the major premise of the checks' `cond`s, so that the
 kernel evaluates it once per declaration whatever the checks reading it. -/
 noncomputable def idxdCallees (j : ℕ) : Bool :=
   match coreAt j with
-  | some fn => calleesLR (fun g ↦ (calleeIdx j g).isSome) fn.body
+  | some fn => calleeOkLR (fun g ↦ (calleeIdx j g).isSome) fn.body
   | none => false
 
 theorem cond_false_eq (c x : Bool) : cond c x false = (x && c) := by cases c <;> cases x <;> rfl

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Common.PopsSeg
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
@@ -32,14 +33,14 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
 
 /-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree. -/
 noncomputable def segOk (j : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
-  Stmt.noRetList ((l.drop a).take n) && noWitBlock j ((l.drop a).take n)
+  noRetLR ((B2C.dropR l a).take n) && noWitBlock j ((B2C.dropR l a).take n)
 
 /-- Statement `a` of `l` is `s`. -/
-def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((l.drop a).take 1) [s]
+noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((B2C.dropR l a).take 1) [s]
 
 theorem stmtAt_sound {l : List Stmt} {a : ℕ} {s : Stmt} (h : stmtAt l a s = true) : l[a]? = some s := by
   have e := congrArg (·[0]?) (stmtsEqb_sound h)
-  simpa [List.getElem?_take, List.getElem?_drop] using e
+  simpa [B2C.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
 
 /-- The `open_stacked` arms. -/
 def vsOpen : List String :=
