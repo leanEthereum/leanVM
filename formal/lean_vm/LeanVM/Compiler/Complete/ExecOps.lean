@@ -86,7 +86,7 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
     · rw [← nxtOf_add]; exact h'.2
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hres (hA.res h)
-  · refine ⟨en ++ as.map .atom, nc, ⟨?_, ?_, ?_⟩, hpk, h'.1⟩
+  · refine ⟨rfl, en ++ as.map .atom, nc, ⟨?_, ?_, ?_⟩, hpk, h'.1⟩
     · rw [← nxtOf_add]; exact h'.2
     · rw [calls_atomsEv]; exact hA.calls
     · exact fun h => hres (hA.res h)

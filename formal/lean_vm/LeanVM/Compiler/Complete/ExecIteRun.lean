@@ -346,7 +346,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
     refine TOut.pre T0 hg3 (TOut.pre T1 (grows_refl _) ?_)
     refine TZ.bindG (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
     swap
-    · obtain ⟨_, _, _, _, hf⟩ := hk; exact hf.elim
+    · obtain ⟨_, _, _, _, _, hf⟩ := hk; exact hf.elim
     obtain ⟨hoz, enZ, ncZ, hAZ, hpZ, hnext⟩ := hN1
     have hpZ' := hpZ.nil_eq
     obtain ⟨Ez, hEz, -⟩ := ((look_block zero (pos + 2) 0 z _ stZ hZ hpb.ns).1 hoz)
@@ -457,7 +457,7 @@ theorem ts_ite (hX : X.Ok) (hH : HeadTrackedStmt) (hEn : EnterStmt) {ck : List (
       refine TN.bindG (e2 := pos + stmtSize (.ite h c bdest sfp zero true edest one nonzero))
         (fun a1 hga1 hN1 => ?_) (fun d f a1 hk => ?_)
       swap
-      · obtain ⟨_, _, _, _, hf⟩ := hk; exact hf.elim
+      · obtain ⟨_, _, _, _, _, hf⟩ := hk; exact hf.elim
       obtain ⟨hon, enN, ncN, hAN, hpN, hnext⟩ := hN1
       obtain ⟨En, hEn', -⟩ := ((look_block nonzero _ 0 n _ stN hN hpb.ns).1 hon)
       have hrest : X.PathK enN rest K := hcont En hEn' enN hpN.nil_eq

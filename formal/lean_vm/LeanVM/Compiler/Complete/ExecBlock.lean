@@ -109,7 +109,7 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
       (fun a' => (opsS X.σ s csk).2.2 = true ∧ (∃ as : List Atom, (opsS X.σ s cs).2.1 = as.map .atom ++ csk') ∧
         X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => next (opsS X.σ s cs).2.1 (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
+      (fun d f a' => (opsS X.σ s csk).2.2 = true ∧ X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
@@ -132,7 +132,7 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     X.TOut (X.pc0 + pos) a (pos + blockSize ps)
       (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => next (X.ksOf ck nc')) a')
-      (fun d f a' => X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
+      (fun d f a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => kj (X.ksOf ck nc') d f) a')
       (fun a' => kret ∧ fin a') (fun a' => khalt ∧ fin a')
 
@@ -441,11 +441,11 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       refine (T2.cast_e (by simp [blockSize]; omega)).mono (fun a2 h2 => ?_) (fun d f a2 h2 => ?_)
         (fun _ h => h) (fun _ h => h)
       · rw [e] at h2; rw [eol]; exact h2
-      · rw [e] at h2; exact h2
-    · have := hkj _ d f a1 hk
+      · rw [e] at h2; rw [eol]; exact h2
+    · have hk2 := hkj _ d f a1 hk.2
       cases ss with
-      | nil => simpa [pbL, hfo] using this
-      | cons _ _ => obtain ⟨_, _, _, _, h⟩ := hk; simp at h
+      | nil => exact ⟨by simp [opsL, hfo], by simpa [pbL, hfo] using hk2⟩
+      | cons _ _ => obtain ⟨-, _, _, _, _, h⟩ := hk; simp at h
   · have hfo' : (opsS X.σ s csk).2.2 = false := by simpa using hfo
     have epb : pbL X.cx X.σ (s :: ss) csk pos = pbS X.cx X.σ s csk pos := by simp [pbL, hfo']
     have eol : (opsL X.σ (s :: ss) csk).2 = false := by simp [opsL, hfo']
@@ -460,8 +460,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
         (nb + (pbL X.cx X.σ (s :: ss) csk pos).length) (fun nc' => next (X.ksOf ck nc')) a')
       (fun a1 hn => absurd hn.1 (by simp [hfo'])))).mono (fun _ h => h) (fun d f a1 hk => ?_)
       (fun _ h => h) (fun _ h => h)
-    have := hkj _ d f a1 hk
-    rw [epb]; exact this
+    exact absurd hk.1 (by simp [hfo'])
 
 end IW
 
