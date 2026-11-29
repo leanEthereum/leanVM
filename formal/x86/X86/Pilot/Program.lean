@@ -10,6 +10,7 @@ public import X86.Pilot.FirstNonceSpec
 public import X86.Pilot.Block
 public import X86.Pilot.Twiddle
 public import X86.Pilot.GkrKnown
+public import X86.Pilot.HashScalars
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -94,6 +95,11 @@ theorem twiddle [Host] (h : Host.prog = X86.Code.prog) :
 theorem gkrKnown [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Gkr_known.offset) GkrKnown.Pre GkrKnown.Post :=
   GkrKnown.spec (X86.Code.F.Gkr_known.placed h)
+
+/-- `merkle::hash_to_scalars::<F128>`, a digest as two scalars: its contract at its address in the program. -/
+theorem hashToScalars [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Merkle_hash_to_scalars.offset) HashScalars.Pre HashScalars.Post :=
+  HashScalars.spec (X86.Code.F.Merkle_hash_to_scalars.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
