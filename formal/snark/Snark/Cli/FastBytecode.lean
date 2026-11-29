@@ -7,7 +7,7 @@
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Snark.Statement.Encoding
 public import Isa.Parameters.GPow
 
 /-!

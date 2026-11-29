@@ -8,6 +8,7 @@
 module
 
 public import Isa.Semantics.Lemmas
+public import Snark.Parameters.Instance
 
 /-!
 # The bytecode encoding

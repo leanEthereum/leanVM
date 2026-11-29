@@ -7,6 +7,7 @@ public import LeanDa.Statement.LeanDa
 public import Aggregation.Statement.Data.Bytecode
 public import Snark.Statement.CostMachine
 public import Snark.Statement.Limits
+public import Aggregation.Statement.OffsetInstruction
 
 /-!
 # The leanISA guest program: what a node proves

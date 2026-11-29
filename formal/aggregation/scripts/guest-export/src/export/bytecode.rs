@@ -102,7 +102,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         let text = header(
             &format!("Aggregation.Statement.Data.{module}"),
             "Blocks of the aggregation guest's code.",
-            "public import Isa.Statement.LeanIsa",
+            "public import Aggregation.Statement.OffsetInstruction",
         ) + body
             + FOOTER;
         files.push(File {

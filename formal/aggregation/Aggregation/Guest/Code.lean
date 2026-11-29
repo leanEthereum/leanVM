@@ -8,7 +8,7 @@
 module
 
 public import Isa.Semantics.Lemmas
-public import Isa.Statement.LeanIsa
+public import Aggregation.Statement.OffsetInstruction
 public import Aggregation.Guest.Compiled
 
 /-!

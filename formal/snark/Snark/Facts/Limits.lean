@@ -1,6 +1,6 @@
 module
 
-public import Snark.Statement.LeanVm
+public import Snark.Statement.Limits
 public import Isa.Semantics.Lemmas
 
 /-!

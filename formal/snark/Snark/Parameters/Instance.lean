@@ -1,5 +1,5 @@
 /-
-  Isa.Parameters.Isa
+  Snark.Parameters.Instance
 
   The opcode codes are distinct, and the two table-height caps the verifier checks announced
   sizes against.
@@ -8,15 +8,16 @@
 module
 
 public import Isa.Parameters.Generator
-public import Isa.Statement.LeanIsa
+public import Snark.Statement.Encoding
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
 /-!
 # Opcodes and instance caps
 
-The opcodes, their codes and the bytecode cap are defined in `Isa.Statement.LeanIsa`, the memory caps
-in `Snark.Statement.Limits` (`WithinLimits`); the two table-height caps are here.
+The opcodes and the bytecode cap are defined in `Isa.Statement.LeanIsa`, the opcodes' bus codes in
+`Snark.Statement.Encoding`, the memory caps in `Snark.Statement.Limits` (`WithinLimits`); the
+table-height cap is here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:
 

@@ -9,7 +9,7 @@
 module
 
 public import Snark.Piop.Arithmetization.Completeness.Bus
-public import Isa.Statement.LeanIsa
+public import Snark.Statement.Encoding
 public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords

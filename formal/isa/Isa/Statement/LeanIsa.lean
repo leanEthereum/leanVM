@@ -7,10 +7,8 @@ public import Common.Statement.Field
 
 The leanVM instruction set, from §2 of the leanVM specification
 (`doc/leanvm/body/02-vm-specification.tex`): memory, registers, instructions, programs,
-one step, `run`, a valid execution (`ValidExecution`), the instruction counts, the encoding of an
-instruction as sixteen `K` slots (specification §8.1, how the verifier receives a program), and the
-offset form of an instruction (`OffsetInstruction`), the form of the guest program's generated
-bytecode (`Aggregation/Statement/Data/`).
+one step, `run`, a valid execution (`ValidExecution`) and the instruction counts. How the
+verifier receives a program is the proof system's (`Snark.Statement.Encoding`).
 
 Words are elements of `E = K[y]/(y² + x·y + 1)`, `K = GF(2^64)`. Addresses are powers of the
 generator `g` of `K*`: memory word `i` and bytecode slot `i` both sit at `g^i`. The machine has two
@@ -38,15 +36,6 @@ inductive Opcode
   /-- `KECCAK`: one Keccak-f[1600] permutation. -/
   | keccak
   deriving DecidableEq
-
-/-- The bus code of an opcode: `g^0, …, g^5` in constructor order (specification §6.4). -/
-def Opcode.busCode : Opcode → K
-  | .xor => addressOfIndex 0
-  | .mulNative => addressOfIndex 1
-  | .setConstant => addressOfIndex 2
-  | .deref => addressOfIndex 3
-  | .jump => addressOfIndex 4
-  | .keccak => addressOfIndex 5
 
 /-- The greatest bytecode log-size, in instructions (`crates/verifier/src/layout.rs`,
 `MAX_LOG_BYTECODE`). -/
@@ -399,123 +388,5 @@ noncomputable def Execution.opcodeCount {program : LeanIsaProgram} (execution : 
   opcodeCountInRun program execution.memory opcode execution.stepCount Registers.initial
 
 end LeanVM.Semantics
-
-namespace LeanVM.Arithmetization
-
-open LeanVM.Parameters LeanVM.Semantics
-
-/-! ## The bytecode encoding (specification §8.1) -/
-
-/-- The `DEREF` store-mode flags `(f_pc, f_fp)`: `cell ↦ (0, 0)`, `pc ↦ (1, 0)`, `fp ↦ (0, 1)`
-(`crates/isa/src/lib.rs`; specification §7.4). -/
-def derefFlags : DerefMode → K × K
-  | .cell => (0, 0)
-  | .pc => (1, 0)
-  | .fp => (0, 1)
-
-/-- A layout flag as the bytecode carries it: `0` or `1` (`encode`,
-`crates/isa/src/program.rs`). -/
-def layoutFlagWord (b : Bool) : K := if b then 1 else 0
-
-/-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether
-cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)` (`OutCells::flags`,
-`crates/isa/src/lib.rs`; `encode`, `crates/isa/src/program.rs`). -/
-def keccakOutputFlags (outCells : KeccakOutputCells) : K × K :=
-  (layoutFlagWord (outCells != .one), layoutFlagWord (outCells == .all))
-
-/-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
-§8.1, the thirteen public columns of `encode` (`crates/isa/src/program.rs`): offsets as
-g-powers, a `SET` immediate as its two limbs, the `DEREF` store-mode flags and `KECCAK`'s
-layout and output flags as `0` or `1`, unused slots zero. -/
-def busEntry : LeanIsaInstruction → Vector K 13
-  | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .setConstant o k =>
-      #v[Opcode.setConstant.busCode, o, k.limb 0, k.limb 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .deref o1 o2 o3 mode =>
-      #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
-        0, 0, 0]
-  | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout,
-        layoutFlagWord inOdd, layoutFlagWord outOdd, (keccakOutputFlags outCells).1,
-        (keccakOutputFlags outCells).2]
-
-/-- The sixteen slots of an instruction (specification §8.1; `OPCODE_SLOT = 3`,
-`crates/isa/src/program.rs`): the entry at slots 3 to 15, zero at slots 0 to 2. -/
-def instructionSlots (i : LeanIsaInstruction) : Vector K 16 :=
-  let e := busEntry i
-  #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]]
-
-end LeanVM.Arithmetization
-
-namespace LeanVM
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
-
-/-- The bytecode the verifier reads: the sixteen slots of every instruction (`instructionSlots`),
-slot by slot: word `i + 2^logSize · s` is slot `s` of instruction `i`. -/
-def bytecodeWords (program : LeanIsaProgram) : List K :=
-  (List.finRange 16).flatMap fun s ↦
-    (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
-
-/-- The public input as the verifier reads it: its four lanes, the digest's four words
-(`public_input_bytes`, `crates/lean_vm_core/src/cpu/mod.rs`; `Digest::halves`,
-`crates/verifier/src/hash.rs`). -/
-def publicInputDigest (input : PublicInput) : Digest :=
-  #v[(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane]
-
-/-- The public input whose digest is `d` (`publicInputDigest`'s inverse): its four lanes as `K`
-words. -/
-def Semantics.PublicInput.ofDigest (d : Digest) : PublicInput :=
-  ⟨![K.ofLane d[0], K.ofLane d[1], K.ofLane d[2], K.ofLane d[3]]⟩
-
-end LeanVM
-
-namespace LeanVM.Guest
-
-open LeanVM.Parameters LeanVM.Semantics
-
-/-! ## Instructions in offset form -/
-
-/-- An instruction with frame offsets as `ℕ` and a `SET` immediate as two limbs. -/
-inductive OffsetInstruction
-  /-- `fp[c] = fp[a] + fp[b]`. -/
-  | xor (a b c : ℕ)
-  /-- `fp[c] = fp[a] · fp[b]`. -/
-  | mul (a b c : ℕ)
-  /-- `fp[o] = k0 + k1·y`, each limb a 64-bit word. -/
-  | set (o k0 k1 : ℕ)
-  /-- `*(fp[o1]·g^o2)` is the source `mode` selects, `fp[o3]` for `.cell`. -/
-  | deref (o1 o2 o3 : ℕ) (mode : DerefMode)
-  /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
-  | jump (oc od of : ℕ)
-  /-- `KECCAK`: the thirteen cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`,
-  `fp[cap + k]` (`k < 4`), in that order, hold a Keccak state in the layout `inOdd`, and the
-  cells `fp[out + k]` (`k < outCells.cellCount`) hold the first `outCells.cellCount` of the
-  thirteen cells of its Keccak-f[1600] in the layout `outOdd` (`KeccakCellsRelation`;
-  `Op::Keccak`, `crates/isa/src/lib.rs`). -/
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
-  deriving DecidableEq
-
-/-- The padding instruction, `SET fp[0] = 0`. -/
-def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0
-
-/-- The word of a `SET` immediate's limbs. -/
-def OffsetInstruction.immediateWord (k0 k1 : ℕ) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1)
-
-/-- The instruction of the ISA (`LeanIsaInstruction`) an offset-form instruction denotes. -/
-def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstruction
-  | .xor a b c => .xor (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .mul a b c => .mulNative (addressOfIndex a) (addressOfIndex b) (addressOfIndex c)
-  | .set o k0 k1 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1)
-  | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
-  | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      .keccak ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
-          (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        inOdd outOdd outCells
-
-end LeanVM.Guest
 
 end

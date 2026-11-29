@@ -8,7 +8,7 @@
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Aggregation.Statement.OffsetInstruction
 
 namespace LeanVM.Guest
 

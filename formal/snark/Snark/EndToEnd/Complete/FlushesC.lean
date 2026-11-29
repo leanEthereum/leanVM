@@ -9,6 +9,7 @@ module
 
 public import Snark.Piop.Spine.Instance
 public import Snark.Statement.Verifier.Lib
+public import Snark.Statement.Encoding
 import Snark.Verifier
 
 /-!

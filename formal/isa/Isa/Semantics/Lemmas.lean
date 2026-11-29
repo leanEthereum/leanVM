@@ -10,7 +10,7 @@ module
 public import Isa.Statement.LeanIsa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Isa.Parameters.Isa
+public import Isa.Parameters.Generator
 
 /-!
 # Lemmas about leanISA

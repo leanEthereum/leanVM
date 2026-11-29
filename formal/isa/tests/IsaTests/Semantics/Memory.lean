@@ -4,7 +4,6 @@ public import Isa.Semantics.Lemmas
 meta import Isa.Statement.LeanIsa
 meta import FastFields.QuadExt
 meta import FastFields.FieldWords
-public import Isa.Parameters.Isa
 
 -- tests/LeanVMTests/Semantics/Instruction.lean
 section

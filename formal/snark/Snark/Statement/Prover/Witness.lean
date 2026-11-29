@@ -2,6 +2,7 @@ module
 
 public import Snark.Statement.Verifier.Lib
 public import Snark.Statement.Limits
+public import Snark.Statement.Encoding
 
 /-!
 # The witness of an execution, executable
