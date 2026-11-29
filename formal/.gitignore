@@ -33,6 +33,8 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Pack/
 /lean_vm/LeanVM/Guest/Checked/
 /lean_vm/LeanVM/Guest/Checked.lean
+/lean_vm/LeanVM/Guest/Emit/Glue/
+/lean_vm/LeanVM/Guest/Emit/All.lean
 /lean_vm/LeanVM/Guest/VsAt.lean
 /lean_vm/LeanVM/Guest/WalkKnownAll.lean
 /lean_vm/LeanVM/Guest/WalkLq[0-9]*.lean

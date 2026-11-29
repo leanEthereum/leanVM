@@ -17,7 +17,8 @@ those not declared neutral first (`GAP?`); the exit status is `1` when there is 
     python3 -I scripts/cplc-mut/run.py [--set default|full|fixed] [--fn NAME]... [--jobs N] [--no-build] [--list]
 
 `default` samples a large table's records (the first and last two, the first of each kind), `full` takes every one,
-`fixed` every seventh mutant of `default` on the first three functions, for the gate. Run from `formal/lean_vm` after
+`fixed` every seventh mutant of `default` on the first three functions, for the gate. The functions are each statement
+kind's smallest with a certificate (`default_fns`). Run from `formal/lean_vm` after
 `lake exe guest-cert`; a function must be checked in one piece.
 """
 import argparse
@@ -32,11 +33,42 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 PACK = os.path.join(ROOT, 'LeanVM', 'Guest', 'Pack')
 OUT = os.path.join(ROOT, '.lake', 'cplc-mut')
 
-# Functions covering atoms of each kind, an `ite`, a call, a `callIf` taken or not, a loop helper's tail call, a
-# `dispatch` and a `match`.
-FNS = ['claim_list_digest', 'gkr_layers__L0', 'verify_keccak_loop1', 'da_padding', 'is_zero',
-       'opening_queries__L0_L4_L16_L6_L0_L0_L0_L0_L0_loop0']
-FIXED_FNS = FNS[:3]
+# The statement kinds the sample covers, in order: an `ite` (with atoms), a `dispatch`, a `callIf` taken or not, a
+# call, a loop helper's tail call, a `match`.
+KINDS = ['ite', 'dispatch', 'callIf', 'call', 'loop', 'match']
+# a function must be checked in one piece
+ONE_PIECE = 1000
+
+
+def kinds_of(body, out):
+    for s in body:
+        out.add(s[0])
+        if s[0] == 'ite':
+            kinds_of(s[2], out), kinds_of(s[3], out)
+        elif s[0] == 'match':
+            for a in s[2]:
+                kinds_of(a, out)
+    return out
+
+
+def default_fns():
+    """Each kind's smallest function that has a completeness certificate (the verified emitter's functions have none,
+    `Emit/All.lean`'s `onCpl`), each once."""
+    sys.path.insert(0, os.path.join(ROOT, 'scripts', 'emit'))
+    import gen
+    D = gen.load()
+    have = set()
+    for path in glob.glob(os.path.join(PACK, '*', 'Cplc.lean')):
+        have.update(re.findall(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(path).read(), re.M))
+    fns = sorted((D['comp'][k]['count'], k) for k in have if k in D['core'] and D['comp'][k]['count'] < ONE_PIECE)
+    out = []
+    for kind in KINDS:
+        for _, k in fns:
+            ks = kinds_of(D['core'][k][1], set()) | ({'loop'} if 'loop' in k else set())
+            if kind in ks and k not in out:
+                out.append(k)
+                break
+    return out
 
 # ## Reading the generated literals
 
@@ -692,7 +724,8 @@ def main():
     ap.add_argument('--no-build', action='store_true')
     ap.add_argument('--list', action='store_true', help='print the mutants, check nothing')
     a = ap.parse_args()
-    fns = [Fn(n) for n in (a.fn or (FIXED_FNS if a.set == 'fixed' else FNS))]
+    names = a.fn or default_fns()
+    fns = [Fn(n) for n in (names[:3] if a.set == 'fixed' and not a.fn else names)]
     if not a.no_build and not a.list:
         mods = sorted({i for f in fns for i in f.imports})
         subprocess.run(['python3', '-I', '../lake-build.py', '.', *mods, '--jobs', str(a.jobs), '--mem', '24'],

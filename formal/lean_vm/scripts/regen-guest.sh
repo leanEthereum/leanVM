@@ -71,7 +71,7 @@ parts_export=(export) targets_export=()
 parts_core=(core_ir core_names core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
-parts_cert=(cert) targets_cert=(guest-cert)
+parts_cert=(cert emit emit_packs cert_replaced emit_k) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
   core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
@@ -141,6 +141,36 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 part_cert() {
   step "cert: the certificates (guest-cert)"
   LEAN_NUM_THREADS=$cert_threads gen guest-cert
+}
+
+# Writes nothing: the verified emitter, as `scripts/emit/emit.py` transcribes it, at the choices `scripts/emit/gen.py`
+# reads off the code, gives every function's code (`Emit.emitOk`); a change to the compiler fails here, naming each
+# function's first mismatch.
+part_emit() {
+  step "cert: the verified emitter's conformance (scripts/emit/conform.py)"
+  python3 -I scripts/emit/conform.py --quiet
+}
+
+# The verified emitter in the build: each function's choices and its kernel check in its pack (`Pack/*/Emit*`), its
+# `EmitAt` (`Emit/Glue/Fn*`), every function's `RunSound` (`Emit/All`).
+part_emit_packs() {
+  step "cert: the verified emitter's modules (scripts/emit/packs.py)"
+  python3 -I scripts/emit/packs.py ${check[@]+"${check[@]}"}
+}
+
+# The local soundness checks of the functions the verified emitter does not cover, which `emit_packs` lists
+# (`Emit/All.lean`'s `onEmitter`).
+part_cert_replaced() {
+  step "cert: the local soundness checks off the verified emitter (guest-cert --replaced)"
+  [ -e "$tmp/built-guest-cert" ] || lakebuild guest-cert
+  LEAN_NUM_THREADS=$cert_threads capped .lake/build/bin/guest-cert --replaced ${check[@]+"${check[@]}"}
+}
+
+# The kernel walk's statement handlers (`Emit/EmitK.lean`'s generated region), copied from the emitter's cases
+# (`Emit/Emit.lean`), which they must equal (`walkL_eq`). It reads only `Emit.lean`.
+part_emit_k() {
+  step "cert: the kernel walk's statement handlers (scripts/emit/mkk.py)"
+  python3 -I scripts/emit/mkk.py ${check[@]+"${check[@]}"}
 }
 
 # The core route (`formal/notes/core-mode.md`): its functions' signatures, heap certificates, pairings, frame
@@ -309,6 +339,7 @@ after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_core_ir=(exes) after_core_names=(core_ir) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=(exes2 core_names core_vsat core_valnames changes vt) after_memory=(exes2 core_ir core_valnames)
+after_emit=(cert) after_emit_packs=(cert) after_cert_replaced=(emit_packs) after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
 after_core_mode_glue=(bridge_align)
@@ -318,7 +349,7 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert_replaced) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos) after_decoder=(cert)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
