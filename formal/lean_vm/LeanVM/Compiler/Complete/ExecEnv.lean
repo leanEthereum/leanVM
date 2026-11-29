@@ -77,12 +77,14 @@ structure Env (X : IW) (ck : List (Opcode → ℕ)) : Prop where
 end IW
 
 /-- **The calls run tracked** at every instance in its run: a chain of matches (given its arms'
-blocks), a call, a loop helper's closing call, a fused dispatch; and a loop helper's bump pointer
-once its callees ran is its end. -/
+blocks and its tables among the function's), a call, a loop helper's closing call, a fused
+dispatch (its table among the function's); and a loop helper's bump pointer once its callees ran
+is its end. -/
 def CtlStmt : Prop :=
   ∀ (X : IW) (ck : List (Opcode → ℕ)), X.Ok → X.Env ck →
     (∀ (h : List LHint) (join x entry one sfp : Cell) (firsts : List ℕ)
       (stages : List (List (List PStmt))),
+      (∀ t ∈ tablesOf [.chain h join x entry one sfp firsts stages], t ∈ tablesOf X.pf.fn.body) →
       (∀ st ∈ stages, ∀ pa ∈ st, X.TL ck X.Fin (X.f ≠ "main") (X.f = "main") pa) →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.chain h join x entry one sfp firsts stages)) ∧
     (∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
@@ -92,6 +94,7 @@ def CtlStmt : Prop :=
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main") (.loopNext h callee nfp entry oc one args consts)) ∧
     (∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
       (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
+      (first, callees.map some) ∈ tablesOf X.pf.fn.body →
       X.TS ck X.Fin (X.f ≠ "main") (X.f = "main")
         (.dispatch h callees nfp joinCell x entry one first args rets)) ∧
     (X.W.core.loop X.f = true → (∀ c ∈ (calls X.es).getLast?, c.taken = false) →

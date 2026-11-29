@@ -500,7 +500,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     {h : List LHint} {c : CallSite} (hcs : c ∈ callSites X.pf.fn.body) :
     X.TS ck X.Fin kret khalt (.call h c) := by
   intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
-    hex hsl
+    hex hsl _
   obtain ⟨moved, st1, s, st2, st3, st4, hnh, hm, h1, htl, h2, hsS, h3, hcell, h4, hoc, rfl⟩ := call_parse hc
   obtain ⟨hop, -, -, -⟩ := fireH_spec h2
   -- the instructions
