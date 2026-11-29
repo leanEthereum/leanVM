@@ -78,6 +78,7 @@ public import X86.Pilot.DotRowsTask
 public import X86.Pilot.FoldStateTask
 public import X86.Pilot.FieldDot
 public import X86.Sym.Jump
+public import X86.Spec.Kit
 public import X86.Code.Placed
 
 /-!
@@ -154,12 +155,9 @@ theorem keccak256KeccakF [Host] (h : Host.prog = X86.Code.prog) :
 contracts (`memset`, `lanes::permute::<Avx2>`, `keccak256::keccak_f`) discharged. -/
 theorem keccakOutputsTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_9.offset) KeccakOutputs.Pre KeccakOutputs.Post := by
-  have hpa := permuteAvx2 h
-  have hpp := X86.Code.F.Lanes_permute_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Lanes_permute_2.offset, ← hpp.label X86.Code.F.Lanes_permute_2.entry_at] at hpa
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hpa := Spec.at_entry (X86.Code.F.Lanes_permute_2.placed h) X86.Code.F.Lanes_permute_2.entry_at (permuteAvx2 h)
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact KeccakOutputs.spec (X86.Code.F.New_call_9.placed h) (memset h) hpa hkf
 
 /-- `stable_parallel::block`, a block's range of indices: its contract at its address in the program. -/
@@ -262,18 +260,15 @@ theorem partialF128 [Host] (h : Host.prog = X86.Code.prog) :
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
 theorem firstNonce [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Lanes_first_nonce.offset) FirstNonce.Pre FirstNonce.Post := by
-  have hpa := permuteAvx2 h
-  have hpp := X86.Code.F.Lanes_permute_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Lanes_permute_2.offset, ← hpp.label X86.Code.F.Lanes_permute_2.entry_at] at hpa
+  have hpa := Spec.at_entry (X86.Code.F.Lanes_permute_2.placed h) X86.Code.F.Lanes_permute_2.entry_at (permuteAvx2 h)
   exact FirstNonce.spec (X86.Code.F.Lanes_first_nonce.placed h) (memset h) (memcpy h) hpa
 
 /-- `ProverState::sample`, the next challenge: its contract at its address in the program, `keccak256::keccak_f`'s
 contract discharged. -/
 theorem sample [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Sample.offset) Sample.Pre Sample.Post := by
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact Sample.spec (X86.Code.F.Sample.placed h) hkf
 
 /-- `cpu::execute::hint_name`, a hint's name: its contract at its address in the program. -/
@@ -290,75 +285,59 @@ theorem reduceMap [Host] (h : Host.prog = X86.Code.prog) :
 program, its callees' contracts (`verifier::hash::keccak_f`, `memcpy`) discharged. -/
 theorem spongeNew [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_5.offset) SpongeNew.Pre SpongeNew.Post := by
-  have hkf := keccakF h
-  have hkp := X86.Code.F.Hash_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Hash_keccak_f.placed h) X86.Code.F.Hash_keccak_f.entry_at (keccakF h)
   exact SpongeNew.spec (X86.Code.F.New_5.placed h) hkf (memcpy h)
 
 /-- `verifier::transcript::Sponge::duplex`, the pending scalars absorbed: its contract at its address in the program,
 its callees' contracts (`memcpy`, `verifier::hash::keccak_f`) discharged. -/
 theorem duplex [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Duplex.offset) Duplex.Pre Duplex.Post := by
-  have hkf := keccakF h
-  have hkp := X86.Code.F.Hash_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Hash_keccak_f.placed h) X86.Code.F.Hash_keccak_f.entry_at (keccakF h)
   exact Duplex.spec (X86.Code.F.Duplex.placed h) hkf (memcpy h)
 
 /-- `keccak256::Hasher::finalize`, the digest of the buffered bytes: its contract at its address in the program, its
 callees' contracts (`memcpy`, `keccak256::keccak_f`) discharged. -/
 theorem finalize [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Finalize.offset) Finalize.Pre Finalize.Post := by
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact Finalize.spec (X86.Code.F.Finalize.placed h) hkf (memcpy h)
 
 /-- `keccak256::hash_from_state`, Keccak-256 of `data` from a state: its contract at its address in the program, its
 callees' contracts (`memcpy`, `keccak256::keccak_f`) discharged. -/
 theorem hashFromState [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Keccak256_hash_from_state.offset) HashFromState.Pre HashFromState.Post := by
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact HashFromState.spec (X86.Code.F.Keccak256_hash_from_state.placed h) hkf (memcpy h)
 
 /-- `verifier::hash::keccak_hash`, Keccak-256 of `data`: its contract at its address in the program, its callees'
 contracts (`memcpy`, `verifier::hash::keccak_f`) discharged. -/
 theorem keccakHash [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_keccak_hash.offset) KeccakHash.Pre KeccakHash.Post := by
-  have hkf := keccakF h
-  have hkp := X86.Code.F.Hash_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Hash_keccak_f.placed h) X86.Code.F.Hash_keccak_f.entry_at (keccakF h)
   exact KeccakHash.spec (X86.Code.F.Hash_keccak_hash.placed h) hkf (memcpy h)
 
 /-- `verifier::transcript::Sponge::sample`, the next challenge: its contract at its address in the program,
 `Sponge::duplex`'s contract discharged. -/
 theorem spongeSample [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Sample_2.offset) SpongeSample.Pre SpongeSample.Post := by
-  have hdx := duplex h
-  have hdp := X86.Code.F.Duplex.placed h
-  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  have hdx := Spec.at_entry (X86.Code.F.Duplex.placed h) X86.Code.F.Duplex.entry_at (duplex h)
   exact SpongeSample.spec (X86.Code.F.Sample_2.placed h) hdx
 
 /-- `verifier::transcript::Sponge::absorb`, a pending scalar recorded: its contract at its address in the program,
 `Sponge::duplex`'s contract discharged. -/
 theorem spongeAbsorb [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Absorb_2.offset) SpongeAbsorb.Pre SpongeAbsorb.Post := by
-  have hdx := duplex h
-  have hdp := X86.Code.F.Duplex.placed h
-  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  have hdx := Spec.at_entry (X86.Code.F.Duplex.placed h) X86.Code.F.Duplex.entry_at (duplex h)
   exact SpongeAbsorb.spec (X86.Code.F.Absorb_2.placed h) hdx
 
 /-- `verifier::transcript::Transcript::grind_check`, a grinding nonce checked: its contract at its address in the
 program, `Sponge::absorb`'s and `Sponge::duplex`'s contracts discharged. -/
 theorem grindCheck [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Grind_check.offset) GrindCheck.Pre GrindCheck.Post := by
-  have hab := spongeAbsorb h
-  have hap := X86.Code.F.Absorb_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
-  have hdx := duplex h
-  have hdp := X86.Code.F.Duplex.placed h
-  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
+  have hab := Spec.at_entry (X86.Code.F.Absorb_2.placed h) X86.Code.F.Absorb_2.entry_at (spongeAbsorb h)
+  have hdx := Spec.at_entry (X86.Code.F.Duplex.placed h) X86.Code.F.Duplex.entry_at (duplex h)
   exact GrindCheck.spec (X86.Code.F.Grind_check.placed h) hab hdx
 
 /-- `lean_xmss::LayerSignature::read`, a layer signature decoded from a byte slice: its contract at its address in the
@@ -376,9 +355,7 @@ theorem foldedCount [Host] (h : Host.prog = X86.Code.prog) :
 discharged. -/
 theorem lanesCount [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Count.offset) LanesCount.Pre LanesCount.Post := by
-  have hfc := foldedCount h
-  have hfp := X86.Code.F.Count_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Count_2.offset, ← hfp.label X86.Code.F.Count_2.entry_at] at hfc
+  have hfc := Spec.at_entry (X86.Code.F.Count_2.placed h) X86.Code.F.Count_2.entry_at (foldedCount h)
   exact LanesCount.spec (X86.Code.F.Count.placed h) hfc
 
 /-- `stable_lean_vm_core::cpu::hints::WordMap::slot`, linear probing: its contract at its address in the program. -/
@@ -407,45 +384,37 @@ theorem xmulXAt [Host] (h : Host.prog = X86.Code.prog) :
 contract discharged. -/
 theorem wordMapGet [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Get.offset) WordMapGet.Pre WordMapGet.Post := by
-  have hs := wordMapSlot h
-  have hsp := X86.Code.F.Slot.placed h
-  rw [← Nat.add_zero X86.Code.F.Slot.offset, ← hsp.label X86.Code.F.Slot.entry_at] at hs
+  have hs := Spec.at_entry (X86.Code.F.Slot.placed h) X86.Code.F.Slot.entry_at (wordMapSlot h)
   exact WordMapGet.spec (X86.Code.F.Get.placed h) hs
 
 /-- `verifier::transcript::Transcript::skip_samples`: its contract at its address in the program, `Sponge::sample`'s
 contract discharged. -/
 theorem skipSamples [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_samples.offset) SkipSamples.Pre SkipSamples.Post := by
-  have hs := spongeSample h
-  have hsp := X86.Code.F.Sample_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hs
+  have hs := Spec.at_entry (X86.Code.F.Sample_2.placed h) X86.Code.F.Sample_2.entry_at (spongeSample h)
   exact SkipSamples.spec (X86.Code.F.Skip_samples.placed h) hs
 
 /-- `verifier::transcript::Transcript::next_scalar`, a stream scalar read and observed: its contract at its address in
 the program, `Sponge::absorb`'s contract discharged. -/
 theorem nextScalar [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Next_scalar.offset) NextScalar.Pre NextScalar.Post := by
-  have hab := spongeAbsorb h
-  have hap := X86.Code.F.Absorb_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
+  have hab := Spec.at_entry (X86.Code.F.Absorb_2.placed h) X86.Code.F.Absorb_2.entry_at (spongeAbsorb h)
   exact NextScalar.spec (X86.Code.F.Next_scalar.placed h) hab
 
 /-- `FiatShamirState::<F128>::absorb`, the prover's transcript recording a scalar: its contract at its address in the
 program, `keccak256::keccak_f`'s contract discharged. -/
 theorem fsAbsorb [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Absorb.offset) FsAbsorb.Pre FsAbsorb.Post := by
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact FsAbsorb.spec (X86.Code.F.Absorb.placed h) hkf
 
 /-- `keccak256::Hasher::update`: its contract at its address in the program, `keccak_f`'s and `memcpy`'s contracts
 discharged. -/
 theorem hasherUpdate [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Update.offset) HasherUpdate.Pre HasherUpdate.Post := by
-  have hkf := keccak256KeccakF h
-  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
-  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  have hkf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (keccak256KeccakF h)
   exact HasherUpdate.spec (X86.Code.F.Update.placed h) hkf (memcpy h)
 
 /-- `memmove`, the program's own: its contract at its address in the program, `memcpy`'s contract discharged. -/
@@ -468,9 +437,7 @@ theorem f64Inv [Host] (h : Host.prog = X86.Code.prog) :
 contract discharged. -/
 theorem skipScalars [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Skip_scalars.offset) SkipScalars.Pre SkipScalars.Post := by
-  have hns := nextScalar h
-  have hnp := X86.Code.F.Next_scalar.placed h
-  rw [← Nat.add_zero X86.Code.F.Next_scalar.offset, ← hnp.label X86.Code.F.Next_scalar.entry_at] at hns
+  have hns := Spec.at_entry (X86.Code.F.Next_scalar.placed h) X86.Code.F.Next_scalar.entry_at (nextScalar h)
   exact SkipScalars.spec (X86.Code.F.Skip_scalars.placed h) hns
 
 /-- `verifier::transcript::Transcript::merkle_paths`, the next opening's paths with their shapes and positions
@@ -483,21 +450,15 @@ theorem merklePaths [Host] (h : Host.prog = X86.Code.prog) :
 `Hasher::update`'s and `Hasher::finalize`'s contracts discharged. -/
 theorem hashTh [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th.offset) HashTh.Pre HashTh.Post := by
-  have hup := hasherUpdate h
-  have hupp := X86.Code.F.Update.placed h
-  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
-  have hfin := finalize h
-  have hfp := X86.Code.F.Finalize.placed h
-  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  have hup := Spec.at_entry (X86.Code.F.Update.placed h) X86.Code.F.Update.entry_at (hasherUpdate h)
+  have hfin := Spec.at_entry (X86.Code.F.Finalize.placed h) X86.Code.F.Finalize.entry_at (finalize h)
   exact HashTh.spec (X86.Code.F.Hash_th.placed h) (memset h) hup hfin
 
 /-- `lean_xmss::hash::hasher`, the prefixed hasher of a parameter and a tweak: its contract at its address in the
 program, `memset`'s, `Hasher::update`'s and `memcpy`'s contracts discharged. -/
 theorem hashHasher [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_hasher.offset) HashHasher.Pre HashHasher.Post := by
-  have hup := hasherUpdate h
-  have hupp := X86.Code.F.Update.placed h
-  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
+  have hup := Spec.at_entry (X86.Code.F.Update.placed h) X86.Code.F.Update.entry_at (hasherUpdate h)
   exact HashHasher.spec (X86.Code.F.Hash_hasher.placed h) (memset h) hup (memcpy h)
 
 /-- `verifier::field::clmul_low`, the low half of a carry-less product: its contract at its address in the program. -/
@@ -514,13 +475,9 @@ theorem nttButterfly [Host] (h : Host.prog = X86.Code.prog) :
 the program, `stable_parallel::block`'s and `keccak256::lanes::first_nonce`'s contracts discharged. -/
 theorem grindTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_29.offset) GrindTask.Pre GrindTask.Post := by
-  have hb := block h
-  have hbp := X86.Code.F.Stable_parallel_block.placed h
-  rw [← Nat.add_zero X86.Code.F.Stable_parallel_block.offset,
-    ← hbp.label X86.Code.F.Stable_parallel_block.entry_at] at hb
-  have hf := firstNonce h
-  have hfp := X86.Code.F.Lanes_first_nonce.placed h
-  rw [← Nat.add_zero X86.Code.F.Lanes_first_nonce.offset, ← hfp.label X86.Code.F.Lanes_first_nonce.entry_at] at hf
+  have hb := Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at
+    (block h)
+  have hf := Spec.at_entry (X86.Code.F.Lanes_first_nonce.placed h) X86.Code.F.Lanes_first_nonce.entry_at (firstNonce h)
   exact GrindTask.spec (X86.Code.F.New_call_29.placed h) hb hf
 
 /-- `stable_primitives::field::lanes::x86::Acc8::reduce`: its contract at its address in the program. -/
@@ -538,60 +495,36 @@ theorem mulUnreduced [Host] (h : Host.prog = X86.Code.prog) :
 `Hasher::finalize`'s contracts discharged. -/
 theorem xmssTh [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Hash_th_2.offset) XmssTh.Pre XmssTh.Post := by
-  have hhs := hashHasher h
-  have hhp := X86.Code.F.Hash_hasher.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_hasher.offset, ← hhp.label X86.Code.F.Hash_hasher.entry_at] at hhs
-  have hup := hasherUpdate h
-  have hupp := X86.Code.F.Update.placed h
-  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
-  have hfin := finalize h
-  have hfp := X86.Code.F.Finalize.placed h
-  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  have hhs := Spec.at_entry (X86.Code.F.Hash_hasher.placed h) X86.Code.F.Hash_hasher.entry_at (hashHasher h)
+  have hup := Spec.at_entry (X86.Code.F.Update.placed h) X86.Code.F.Update.entry_at (hasherUpdate h)
+  have hfin := Spec.at_entry (X86.Code.F.Finalize.placed h) X86.Code.F.Finalize.entry_at (finalize h)
   exact XmssTh.spec (X86.Code.F.Hash_th_2.placed h) hhs hup hfin
 
 /-- `lean_xmss::wots::message_digest`: its contract at its address in the program, `hash::hasher`'s,
 `Hasher::update`'s and `Hasher::finalize`'s contracts discharged. -/
 theorem wotsMessageDigest [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Wots_message_digest.offset) WotsMessageDigest.Pre WotsMessageDigest.Post := by
-  have hhs := hashHasher h
-  have hhp := X86.Code.F.Hash_hasher.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_hasher.offset, ← hhp.label X86.Code.F.Hash_hasher.entry_at] at hhs
-  have hup := hasherUpdate h
-  have hupp := X86.Code.F.Update.placed h
-  rw [← Nat.add_zero X86.Code.F.Update.offset, ← hupp.label X86.Code.F.Update.entry_at] at hup
-  have hfin := finalize h
-  have hfp := X86.Code.F.Finalize.placed h
-  rw [← Nat.add_zero X86.Code.F.Finalize.offset, ← hfp.label X86.Code.F.Finalize.entry_at] at hfin
+  have hhs := Spec.at_entry (X86.Code.F.Hash_hasher.placed h) X86.Code.F.Hash_hasher.entry_at (hashHasher h)
+  have hup := Spec.at_entry (X86.Code.F.Update.placed h) X86.Code.F.Update.entry_at (hasherUpdate h)
+  have hfin := Spec.at_entry (X86.Code.F.Finalize.placed h) X86.Code.F.Finalize.entry_at (finalize h)
   exact WotsMessageDigest.spec (X86.Code.F.Wots_message_digest.placed h) hhs hup hfin
 
 /-- `stable_primitives::field::gf2_64x2::F128::inv`: its contract at its address in the program, `F64::inv`'s contract
 discharged. -/
 theorem f128Inv [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Inv_2.offset) F128Inv.Pre F128Inv.Post := by
-  have hi := f64Inv h
-  have hip := X86.Code.F.Inv.placed h
-  rw [← Nat.add_zero X86.Code.F.Inv.offset, ← hip.label X86.Code.F.Inv.entry_at] at hi
+  have hi := Spec.at_entry (X86.Code.F.Inv.placed h) X86.Code.F.Inv.entry_at (f64Inv h)
   exact F128Inv.spec (X86.Code.F.Inv_2.placed h) hi
 
 /-- `verifier::da::digest`, LeanDA's root digest: its contract at its address in the program, `keccak_hash`'s,
 `Sponge::new`'s, `memcpy`'s, `Sponge::absorb`'s, `Sponge::duplex`'s and `Sponge::sample`'s contracts discharged. -/
 theorem daDigest [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Da_digest.offset) DaDigest.Pre DaDigest.Post := by
-  have hkh := keccakHash h
-  have hkp := X86.Code.F.Hash_keccak_hash.placed h
-  rw [← Nat.add_zero X86.Code.F.Hash_keccak_hash.offset, ← hkp.label X86.Code.F.Hash_keccak_hash.entry_at] at hkh
-  have hnw := spongeNew h
-  have hnp := X86.Code.F.New_5.placed h
-  rw [← Nat.add_zero X86.Code.F.New_5.offset, ← hnp.label X86.Code.F.New_5.entry_at] at hnw
-  have hab := spongeAbsorb h
-  have hap := X86.Code.F.Absorb_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
-  have hdx := duplex h
-  have hdp := X86.Code.F.Duplex.placed h
-  rw [← Nat.add_zero X86.Code.F.Duplex.offset, ← hdp.label X86.Code.F.Duplex.entry_at] at hdx
-  have hsm := spongeSample h
-  have hsp := X86.Code.F.Sample_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hsm
+  have hkh := Spec.at_entry (X86.Code.F.Hash_keccak_hash.placed h) X86.Code.F.Hash_keccak_hash.entry_at (keccakHash h)
+  have hnw := Spec.at_entry (X86.Code.F.New_5.placed h) X86.Code.F.New_5.entry_at (spongeNew h)
+  have hab := Spec.at_entry (X86.Code.F.Absorb_2.placed h) X86.Code.F.Absorb_2.entry_at (spongeAbsorb h)
+  have hdx := Spec.at_entry (X86.Code.F.Duplex.placed h) X86.Code.F.Duplex.entry_at (duplex h)
+  have hsm := Spec.at_entry (X86.Code.F.Sample_2.placed h) X86.Code.F.Sample_2.entry_at (spongeSample h)
   exact DaDigest.spec (X86.Code.F.Da_digest.placed h) hkh hnw (memcpy h) hab hdx hsm
 
 /-- `stable_keccak_gkr::layer::mul_add`, `acc += a * b` over polynomials of `F128`: its contract at its address in
@@ -610,27 +543,21 @@ theorem transpose64 [Host] (h : Host.prog = X86.Code.prog) :
 `F128x8::mul_unreduced`'s contract discharged. -/
 theorem endRun [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.End_run.offset) EndRun.Pre EndRun.Post := by
-  have hm := mulUnreduced h
-  have hmp := X86.Code.F.Mul_unreduced.placed h
-  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
+  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
   exact EndRun.spec (X86.Code.F.End_run.placed h) hm
 
 /-- `isa::program::g_pow`, `g^e` from two tables and a product: its contract at its address in the program,
 `verifier::field::clmul_low`'s contract discharged. -/
 theorem gPow [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Program_g_pow.offset) GPow.Pre GPow.Post := by
-  have hc := clmulLow h
-  have hcp := X86.Code.F.Field_clmul_low.placed h
-  rw [← Nat.add_zero X86.Code.F.Field_clmul_low.offset, ← hcp.label X86.Code.F.Field_clmul_low.entry_at] at hc
+  have hc := Spec.at_entry (X86.Code.F.Field_clmul_low.placed h) X86.Code.F.Field_clmul_low.entry_at (clmulLow h)
   exact GPow.spec (X86.Code.F.Program_g_pow.placed h) hc
 
 /-- `stable_pcs::xmul::x_at::<F128>`: its contract at its address in the program, `[u128; 2]::try_map`'s contract
 discharged. -/
 theorem xmulXAtF128 [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Xmul_x_at.offset) XmulXAtF128.Pre XmulXAtF128.Post := by
-  have htm := reduceMap h
-  have htp := X86.Code.F.Try_map_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
+  have htm := Spec.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMap h)
   exact XmulXAtF128.spec (X86.Code.F.Xmul_x_at.placed h) htm
 
 /-- `stable_keccak_gkr::kernels::field_map`, eight images spread into sixteen byte maps: its contract at its address in
@@ -649,33 +576,23 @@ theorem writtenTask [Host] (h : Host.prog = X86.Code.prog) :
 `[u128; 2]::try_map`'s contract discharged. -/
 theorem dotRowsTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_20.offset) DotRowsTask.Pre DotRowsTask.Post := by
-  have htm := reduceMap h
-  have htp := X86.Code.F.Try_map_2.placed h
-  rw [← Nat.add_zero X86.Code.F.Try_map_2.offset, ← htp.label X86.Code.F.Try_map_2.entry_at] at htm
+  have htm := Spec.at_entry (X86.Code.F.Try_map_2.placed h) X86.Code.F.Try_map_2.entry_at (reduceMap h)
   exact DotRowsTask.spec (X86.Code.F.New_call_20.placed h) htm
 
 /-- The pool task of `stable_lean_vm_core::constraints::fold_state` (`parallel::chunks_mut`): its contract at its
 address in the program, `F128x8::mul_unreduced`'s and `Acc8::reduce`'s contracts discharged. -/
 theorem foldStateTask [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.Pre FoldStateTask.Post := by
-  have hm := mulUnreduced h
-  have hmp := X86.Code.F.Mul_unreduced.placed h
-  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
-  have hr := accReduce h
-  have hrp := X86.Code.F.Reduce.placed h
-  rw [← Nat.add_zero X86.Code.F.Reduce.offset, ← hrp.label X86.Code.F.Reduce.entry_at] at hr
+  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
+  have hr := Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h)
   exact FoldStateTask.spec (X86.Code.F.New_call_12.placed h) hm hr
 
 /-- `stable_primitives::field::dot`, `sum_i a[i] b[i]` reduced once: its contract at its address in the program,
 `F128x8::mul_unreduced`'s and `field::mul`'s contracts discharged. -/
 theorem fieldDot [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_dot.offset) FieldDot.Pre FieldDot.Post := by
-  have hm := mulUnreduced h
-  have hmp := X86.Code.F.Mul_unreduced.placed h
-  rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
-  have hf := fieldMul h
-  have hfp := X86.Code.F.Field_mul.placed h
-  rw [← Nat.add_zero X86.Code.F.Field_mul.offset, ← hfp.label X86.Code.F.Field_mul.entry_at] at hf
+  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
+  have hf := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
   exact FieldDot.spec (X86.Code.F.Field_dot.placed h) hm hf
 
 end
