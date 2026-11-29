@@ -62,7 +62,7 @@ variable (X)
 theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fin : Track → Prop)
     (kret khalt : Prop)
     (h : List LHint) (o : LOp) : X.TS ck fin kret khalt (.op h o) := by
-  intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr
+  intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
     hlen hF1 hF2 hex
   have hat' : (blockOps X.pf.fn.body 0)[pos]? = some o := (codeAt_cons.mp hat).1
   obtain ⟨hlf, -⟩ := look_stmt (.op h o) pos exit csk st st' csk' hc hp.ns
@@ -77,7 +77,7 @@ theorem ts_op (hX : X.Ok) (hop : OpTrackedStmt) (ck : List (Opcode → ℕ)) (fi
     subst hnc
     simp [nxtOf]
   obtain ⟨as, rfl, T⟩ := hop X hX h o pos exit csk csk' st st' hc (fun e => hex e ⟨h, o, rfl⟩) hat' _ _
-    hcpl en nb (X.nxtOf nb nc) a hA.inv hp.lead hpairs hnxt
+    hcpl (hkb _) en nb (X.nxtOf nb nc) a hA.inv hp.lead hpairs hnxt
   obtain ⟨as0, rfl⟩ := hcur
   have hpk := hp.atoms
   have hres : st.res = true → st'.res = true := fun r => (hb.2 r).2
@@ -100,7 +100,7 @@ theorem ts_ret (hX : X.Ok) (hH : HeadTrackedStmt) (hJ : JumpTrackedStmt) (ck : L
     (kret khalt : Prop) (hret : kret → ∃ rpc rfp, retRegs X.L (addressOfIndex X.fp) =
       some ⟨g ^ rpc, g ^ rfp⟩ ∧ rpc < X.C.ops.size ∧ rfp < maxCells) (hh : List LHint) (one : Cell) :
     X.TS ck X.Fin kret khalt (.ret hh one) := by
-  intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr
+  intro pos exit cs csk csk' st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr
     hlen hF1 hF2 hex
   have hat' : (blockOps X.pf.fn.body 0)[pos]? = some (.jump one 0 1) := (codeAt_cons.mp hat).1
   obtain ⟨hpos, -⟩ := hX.code hat'

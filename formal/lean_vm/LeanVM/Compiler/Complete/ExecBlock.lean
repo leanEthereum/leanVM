@@ -56,11 +56,11 @@ structure At (en : List Ev) (nb nc : ℕ) (st : MSt) (a : Track) : Prop where
   calls : (calls en).length = nc
   res : 0 < nc → st.res = true
 
-/-- **The atoms up to a control statement passed** (`drain`): the walk's invariant carries to them,
-on the same track. -/
+/-- **The atoms up to a control statement passed** (`drain`), no core hint queued after them: the
+walk's invariant carries to them, on the same track. -/
 def DrainStmt : Prop :=
   ∀ (X : IW), X.Ok → ∀ (cs cs1 : List Stmt) (st st1 : MSt), drain X.cx st cs = some (st1, cs1) →
-    ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
+    st1.hq = [] → ∀ (en : List Ev) (nb nxt : ℕ) (a : Track), X.WInv en nb nxt st a →
       en ++ (IW.leadAtoms cs).map .atom <+: X.es →
       ∃ as : List Atom, cs = as.map .atom ++ cs1 ∧ X.WInv (en ++ as.map .atom) nb nxt st1 a
 
@@ -74,6 +74,11 @@ def Mid (st' : MSt) (cs' : List Stmt) (K : List Ev) (nb1 : ℕ) (Q : ℕ → Pro
     Prop :=
   ∃ en' nc', X.At en' nb1 nc' st' a' ∧ X.PathK en' cs' K ∧ Q nc'
 
+/-- A piece's taken jumps land within the program and the cells. -/
+def KJOk (kj : List Kid → E → E → Prop) : Prop :=
+  ∀ ks d f, kj ks d f → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = f.limb 0 ∧ pc' < X.C.ops.size ∧
+    fp' < maxCells
+
 /-- **A placed statement runs tracked**: from a track holding the walk's state, its instructions
 having their meaning on the honest memory, a tracked segment leaving it with the state after it
 held (past its last instruction, or by an arm's exit), or (by the frame's return or `main`'s end)
@@ -85,6 +90,7 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     CodeAt (blockOps X.pf.fn.body 0) pos (stmtOps s pos) →
     chkS X.cx s pos exit csk st = some (st', csk') →
     cplS X.prog X.Γ (addressOfIndex X.fp) X.σ s cs pos (X.ksOf ck nc) next kj kret khalt →
+    X.KJOk kj →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
     X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbS X.cx X.σ s csk pos ++ Fpost) →
@@ -108,6 +114,7 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     CodeAt (blockOps X.pf.fn.body 0) pos (blockOps ps pos) →
     chkL X.cx ps pos ex csk st = some st' →
     cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ps cs pos (X.ksOf ck nc) next kj kret khalt →
+    X.KJOk kj →
     (∃ as : List Atom, cs = as.map .atom ++ csk) →
     X.At en nb nc st a → X.PathK en csk K →
     X.PairsL nb (pbL X.cx X.σ ps csk pos ++ Fpost) →
@@ -221,19 +228,19 @@ variable (X)
 
 theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) :
     X.TL ck fin kret khalt [] := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
   simp only [chkL] at hc
   split at hc
   · next st1 h1 =>
     simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hc
-    obtain ⟨-, hst⟩ := hc
+    obtain ⟨hq1, hst⟩ := hc
     subst hst
     obtain ⟨as, rfl, hb⟩ := drain_bq h1
     have hw : walk X.σ (as.map Stmt.atom ++ []) = .fall (atomsEv as) := by
       rw [walk_atoms, walk]; simp [Out.pre]
     have hP : en ++ atomsEv as ++ K = X.es := by
       have := hp; unfold PathK at this; rw [hw] at this; exact this
-    obtain ⟨as', he, hI⟩ := hD X hX _ [] st st1 h1 en nb _ a hA.inv
+    obtain ⟨as', he, hI⟩ := hD X hX _ [] st st1 h1 (List.isEmpty_iff.mp hq1) en nb _ a hA.inv
       (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
     have eas : as' = as := List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
     subst eas
@@ -332,7 +339,7 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
 theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
     {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin kret khalt s) (hss : X.TL ck fin kret khalt ss) :
     X.TL ck fin kret khalt (s :: ss) := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
   simp only [chkL] at hc
   split at hc
   swap
@@ -340,6 +347,10 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
   next st1 csk1 h1 =>
   simp only [blockOps, codeAt_append, stmtOps_length] at hat
   simp only [cplL] at hcpl
+  have hkb1 : X.KJOk (if ss.isEmpty then kj else fun _ _ _ => False) := by
+    split
+    · exact hkb
+    · intro _ _ _ h; exact h.elim
   obtain ⟨hlf, hlr⟩ := look_stmt s pos _ csk st st1 csk1 h1 hp.ns
   -- the arm's exit: the block ends at the state the check reaches from `st1`
   have hkj : ∀ nb1 d f a1, X.Mid st1 csk1 K nb1
@@ -355,13 +366,13 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       split at hc
       · next st2 h2 =>
         simp only [Option.ite_none_right_eq_some, Option.some.injEq] at hc
-        obtain ⟨-, rfl⟩ := hc
+        obtain ⟨hq2, rfl⟩ := hc
         obtain ⟨as, rfl, hb⟩ := drain_bq h2
         have hw : walk X.σ (as.map Stmt.atom ++ []) = .fall (atomsEv as) := by
           rw [walk_atoms, walk]; simp [Out.pre]
         have hP : en1 ++ atomsEv as ++ K = X.es := by
           have := hp1; unfold PathK at this; rw [hw] at this; exact this
-        obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 en1 nb1 _ a1 hA1.inv
+        obtain ⟨as', he, hI⟩ := hD X hX _ [] st1 _ h2 (List.isEmpty_iff.mp hq2) en1 nb1 _ a1 hA1.inv
           (by rw [leadAtoms_atoms]; simp only [leadAtoms, List.append_nil]; exact ⟨K, hP⟩)
         have eas : as' = as :=
           List.map_injective_iff.mpr (fun _ _ h => Stmt.atom.inj h) (by simpa using he.symm)
@@ -401,7 +412,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
       (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K
-      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hcur hA hp
+      (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← List.append_assoc, ← epb]; exact hpr)
       (by rw [epb, List.length_append] at hlen; rw [List.length_append]; omega)
       (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit
@@ -409,7 +420,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h) (fun _ h => h)
     · obtain ⟨-, ⟨as1, has1⟩, en1, nc1, hA1, hp1, hk1⟩ := hn
       have T2 := hss (pos + stmtSize s) ex _ csk1 st1 st' next kj en1
-        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 ⟨as1, has1⟩ hA1 hp1
+        (nb + (pbS X.cx X.σ s csk pos).length) nc1 a1 K Fpost hat.2 hc hk1 hkb ⟨as1, has1⟩ hA1 hp1
         (by have := hpr; rw [epb, List.append_assoc] at this; exact this.drop)
         (by rw [epb, List.length_append] at hlen; omega)
         (fun h r => hF1 (by rw [eol]; exact h) r) (fun h => hF2 (by rw [eol]; exact h))
@@ -430,7 +441,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
     have hFp : Fpost = [] := hF2 eol
     have T1 := hs pos (shorter ss ex) cs csk csk1 st st1
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
-      (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K Fpost hat.1 h1 hcpl hcur hA hp
+      (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K Fpost hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← epb]; exact hpr) (by rw [epb] at hlen; exact hlen)
       (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit
     refine ((T1.noFall (e' := pos + blockSize (s :: ss))
