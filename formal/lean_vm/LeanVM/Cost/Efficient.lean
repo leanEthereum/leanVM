@@ -7,7 +7,8 @@ public import LeanVM.Cost.Encoding
 /-!
 # The extractor's entry
 
-`LeanVM.extractorComputedBy P` (`Statement/CostMachine.lean`), the extractor of the end statement, runs
+The extractor of the end statement (`LeanVM.extractorComputedBy`), on the compiled program before its
+translation (`Machine.translate`), runs
 the program's function `0` on one value, `encodeLeanVmKnowledgeExtractorInput prog input T proof =
 .ctor 0 [encodeValue prog, encodeValue input, encodeValue qs, encodeValue proof]` with
 `qs = permutationQueries T`, and decodes its output with `decodeExecution prog`, which parses an

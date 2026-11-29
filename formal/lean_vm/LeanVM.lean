@@ -25,6 +25,8 @@ public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 public import LeanVM.Cost.KnowledgeExtractor
+public import LeanVM.Machine.DecoderSize
+public import LeanVM.Machine.Injective
 public import LeanVM.Guest.DecoderProgram
 public import LeanVM.Cost.DecoderSpec
 public import LeanVM.Cost.Bounds.Guest.Budget
@@ -45,18 +47,20 @@ build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-al
 every `lean_vm` theorem `statement.tex` cites. -/
 
 /-- **Every end theorem**, `Statement/Theorems.lean`: the extractor
-`LeanVM.Cost.compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), and the decoder
-`LeanVM.Cost.compiledGuestWitnessDecoder`, which computes `LeanVM.Guest.End.decode` within its size
-bound and budget (`Cost/DecoderSpec.lean`, `Cost/Bounds/Guest/Budget.lean`). -/
+`LeanVM.Machine.knowledgeExtractorProgram` (`Cost/KnowledgeExtractor.lean`), and the decoder
+`LeanVM.Machine.guestWitnessDecoderProgram`, which computes `LeanVM.Guest.End.decode` within its size
+bound and budget (`Cost/DecoderSpec.lean`, `Cost/Bounds/Guest/Budget.lean`): the compiled
+programs, translated to the statement's machine (`Machine.translate`, `Machine.simulate`). -/
 theorem LeanVM.theorems_hold :
-    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Cost.compiledKnowledgeExtractor)
-      (guestWitnessDecoder := LeanVM.Cost.compiledGuestWitnessDecoder) where
+    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
+      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) where
   leanVmKnowledgeSoundness := by
-    rw [LeanVM.Cost.extractorOf_extractorProgram]
+    rw [LeanVM.Machine.extractorOf_knowledgeExtractorProgram]
     exact LeanVM.knowledgeSoundness_holds
   leanVmCompleteness := LeanVM.completeness_holds
   guestKnowledgeSoundness := LeanVM.Guest.End.guestKnowledge_of_decode
     (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
+    LeanVM.Machine.decoderProgram_supported LeanVM.Machine.guestWitnessDecoderProgram_size_le
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batch_sound_holds
@@ -73,8 +77,8 @@ theorem LeanVM.theorems_hold :
 /-- **Every corollary**, `Statement/Corollaries.lean`, for the compiled extractor and decoder
 programs. -/
 theorem LeanVM.corollaries_hold :
-    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.Cost.compiledKnowledgeExtractor)
-      (guestWitnessDecoder := LeanVM.Cost.compiledGuestWitnessDecoder) :=
+    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
+      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) :=
   LeanVM.corollaries_of_theorems LeanVM.theorems_hold
 
 /-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/

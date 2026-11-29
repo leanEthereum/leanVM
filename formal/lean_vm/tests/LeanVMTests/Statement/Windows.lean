@@ -34,7 +34,7 @@ theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
     fun h A Q hA _ ↦ h A Q hA⟩
 
 /-- `AggregateSound` capped at `Q ≤ 2^128`. -/
-def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
+def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Machine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
@@ -44,14 +44,14 @@ def AggregateSoundCapped (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
       statement.deferredClaim.HoldsWithShape (bytecodeWords LeanVM.Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-        Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+        Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
-            some (Cost.encodeValue decoding) ∧
+          (Machine.encodeGuestWitnessDecoderInput outcome.program execution) =
+            some (Machine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤
       knowledgeSoundnessBound Q
 
-theorem aggregateSound_iff_capped (decoder : LeanVM.Cost.MachineProgram)
+theorem aggregateSound_iff_capped (decoder : LeanVM.Machine.Program)
     (extractor : StraightLineExtractor) :
     AggregateSoundCapped decoder extractor ↔ AggregateSound decoder extractor :=
   ⟨fun h A Q hA ↦ (le_or_gt Q (2 ^ 128)).elim (h A Q hA) fun hQ ↦

@@ -43,7 +43,7 @@ theorem asPrice_within (prog : LeanIsaProgram) (input : PublicInput) (T : Oracle
     (t : Execution prog) (ht : extractL prog input (permutationQueries T) π = some t) :
     machineCost compiledASExtractor extractLC.costIdx [encodeValue prog, encodeValue input,
         encodeValue (permutationQueries T), encodeValue π] + 14 ≤
-      asBudget (announcedStackLog prog π) (permutationQueries T).length := by
+      asBudget (Machine.announcedStackLog prog π) (permutationQueries T).length := by
   obtain ⟨seed, r₁, lay, ρ, r₂, tr, h2, h3, h4, h5, hc⟩ :=
     extractL_cost compiledASExtractor asProgram_includes prog input (permutationQueries T) π ht
   rw [announced_of_decSizesL _ prog π seed h2 h3]
@@ -59,7 +59,7 @@ theorem asExtractor_output (S : ℕ) (hS : compiledASExtractor.size ≤ S) (B : 
     (hB : ∀ μ N, asBudget μ N ≤ B μ N) (prog : LeanIsaProgram)
     (input : PublicInput) (T : OracleQueryLog) (proof : Proof) :
     (outputWithin compiledASExtractor S
-        (B (announcedStackLog prog proof) (permutationQueries T).length)
+        (B (Machine.announcedStackLog prog proof) (permutationQueries T).length)
         (encodeLeanVmKnowledgeExtractorInput prog input T proof)).bind (decodeExecution prog) =
       transcriptExtractorL prog input T proof :=
   asOutput compiledASExtractor S hS extractLC.costIdx asProgram_entry

@@ -355,77 +355,77 @@ end LeanVM.Guest.Batch
 The decoder that names the witness is a program of the cost machine (`CostMachine.lean`), as the
 extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must output. -/
 
-namespace LeanVM.Cost
+namespace LeanVM.Machine
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
-/-! ### The encodings of a decoding: a constructor of tag `0` for each structure, its fields in
+/-! ### The encodings of a decoding: a block of tag `0` for each structure, its fields in
 order -/
 
-instance : MachineEncoding HashSig.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩
+instance : Encode HashSig.PublicKey :=
+  ⟨fun k ↦ .block 0 #[encode k.root, encode k.parameter]⟩
 
-instance : MachineEncoding Sphincs.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
+instance : Encode Sphincs.PublicKey :=
+  ⟨fun k ↦ .block 0 #[encode k.publicSeed, encode k.root]⟩
 
-instance : MachineEncoding LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+instance : Encode LeanXmss.LayerSignature :=
+  ⟨fun σ ↦ .block 0 #[encode σ.randomizer, encode σ.chainValues,
+    encode σ.authenticationPath]⟩
 
-instance : MachineEncoding LeanXmss.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.layers]⟩
+instance : Encode LeanXmss.Signature :=
+  ⟨fun σ ↦ .block 0 #[encode σ.leafIndex, encode σ.layers]⟩
 
-instance : MachineEncoding Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
+instance : Encode Sphincs.ForsTreeOpening :=
+  ⟨fun o ↦ .block 0 #[encode o.secret, encode o.path]⟩
 
-instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
+instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
+  ⟨fun σ ↦ .block 0 #[encode σ.counter, encode σ.chainValues,
+    encode σ.authenticationPath]⟩
 
 /-- A signature; its layers, a dependent function of the layer, as the array of their values,
 bottom first. -/
-instance : MachineEncoding Sphincs.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
-    .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
+instance : Encode Sphincs.Signature :=
+  ⟨fun σ ↦ .block 0 #[encode σ.randomizer, encode σ.forsOpening,
+    .block 0 (Array.ofFn fun layer ↦ encode (σ.layers layer))]⟩
 
-instance : MachineEncoding BytecodeClaim :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.bytecodePoint, encodeValue c.bytecodeValue]⟩
+instance : Encode BytecodeClaim :=
+  ⟨fun c ↦ .block 0 #[encode c.bytecodePoint, encode c.bytecodeValue]⟩
 
-instance : MachineEncoding DaClaim :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.daRoot, encodeValue c.membershipChallenge]⟩
+instance : Encode DaClaim :=
+  ⟨fun c ↦ .block 0 #[encode c.daRoot, encode c.membershipChallenge]⟩
 
-instance : MachineEncoding Da.MatrixWitness :=
-  ⟨fun m ↦ .constructor 0 [encodeValue m.rows]⟩
+instance : Encode Da.MatrixWitness :=
+  ⟨fun m ↦ .block 0 #[encode m.rows]⟩
 
-instance : MachineEncoding NodeClaims :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.xmss, encodeValue c.sphincs, encodeValue c.daDigest]⟩
+instance : Encode NodeClaims :=
+  ⟨fun c ↦ .block 0 #[encode c.xmss, encode c.sphincs, encode c.daDigest]⟩
 
-instance : MachineEncoding NodeStatement :=
-  ⟨fun s ↦ .constructor 0 [encodeValue s.claims, encodeValue s.deferredClaim]⟩
+instance : Encode NodeStatement :=
+  ⟨fun s ↦ .block 0 #[encode s.claims, encode s.deferredClaim]⟩
 
-instance : MachineEncoding Child :=
-  ⟨fun c ↦ .constructor 0 [encodeValue c.statement, encodeValue c.freshClaim, encodeValue c.proof]⟩
+instance : Encode Child :=
+  ⟨fun c ↦ .block 0 #[encode c.statement, encode c.freshClaim, encode c.proof]⟩
 
-instance : MachineEncoding BatchingHints :=
-  ⟨fun h ↦ .constructor 0 [encodeValue h.lambdaGrindNonce, encodeValue h.sumcheckMessages,
-    encodeValue h.finalBytecodeValue]⟩
+instance : Encode BatchingHints :=
+  ⟨fun h ↦ .block 0 #[encode h.lambdaGrindNonce, encode h.sumcheckMessages,
+    encode h.finalBytecodeValue]⟩
 
-instance : MachineEncoding NodeWitness :=
-  ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
-    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
+instance : Encode NodeWitness :=
+  ⟨fun w ↦ .block 0 #[encode w.children, encode w.xmssSignatures,
+    encode w.sphincsSignatures, encode w.daMatrix, encode w.batchingHints]⟩
 
-instance : MachineEncoding Decoding :=
-  ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.seed, encodeValue decoding.statement,
-    encodeValue decoding.witness]⟩
+instance : Encode Decoding :=
+  ⟨fun decoding ↦ .block 0 #[encode decoding.seed, encode decoding.statement,
+    encode decoding.witness]⟩
 
 /-- **The decoder's input**: the program and its execution (the memory's log-size `κ`, its `2^κ`
 words, the steps). -/
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
-    (execution : Execution program) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue execution]
+    (execution : Execution program) : Value :=
+  .block 0 #[encode program, encode execution]
 
-end LeanVM.Cost
+end LeanVM.Machine
 
 namespace LeanVM.Node
 
@@ -433,9 +433,9 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
-/-- **The bound on the guest decoder program's size** (`MachineProgram.size`): the compiled
+/-- **The bound on the guest decoder program's size** (`Machine.Program.size`): the compiled
 decoder's size and a slack of `430` (`statement.tex`, *Soundness*, says why). -/
-def guestWitnessDecoderSizeBound : ℕ := 237007
+def guestWitnessDecoderSizeBound : ℕ := 240393
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
@@ -447,11 +447,11 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
 the most the decoder's run may cost, in the machine's price,
-`(steps + 2^κ + 2^22)·(2^24 + 2^15·log₂(steps + 1))`. Its constants are the deployed guest
+`(steps + 2^κ + 2^22)·(2^27 + 2^18·log₂(steps + 1))`. Its constants are the deployed guest
 program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
   (execution.stepCount + 2 ^ execution.logMemorySize + 2 ^ 22) *
-    (2 ^ 24 + 2 ^ 15 * Nat.log2 (execution.stepCount + 1))
+    (2 ^ 27 + 2 ^ 18 * Nat.log2 (execution.stepCount + 1))
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
@@ -459,14 +459,14 @@ execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
 and execution within its budget, outputs the encoding of a decoding that explains the input
 (`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
 holding it). -/
-def GuestKnowledgeSoundness (guestWitnessDecoder : Cost.MachineProgram) : Prop :=
+def GuestKnowledgeSoundness (guestWitnessDecoder : Machine.Program) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →
     ∃ decoding : Decoding,
-      Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+      Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
-        some (Cost.encodeValue decoding) ∧
+          (Machine.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
+        some (Machine.encode decoding) ∧
       ExplainsPublicInput input decoding
 
 end LeanVM.Node

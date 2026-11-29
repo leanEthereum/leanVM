@@ -22,7 +22,7 @@ with its bodies `deps`:
   `decoderProgramOf_entry`);
 * its size is exactly the bodies' sizes and two per index without a body (a literal `0`), the
   indices being distinct (`size_ofList_add_length`, `decoderProgramOf_size_le_of_increasing`): at
-  most a measured number, then `guestWitnessDecoderSizeBound`. The guest's frame cells' packed
+  most a measured number, then `Cost.decoderSizeBound`. The guest's frame cells' packed
   literal (`guestLocsTableC`: the table's `guestLanesRowSize`, generated, and two for the array and
   its `Term.literal` node, `Decoder/Lanes.lean`) is its rows' sizes: the slots' row by evaluation,
   each group's row its longest function's number of cells and one (`rowSize_packLanes`, every packed
