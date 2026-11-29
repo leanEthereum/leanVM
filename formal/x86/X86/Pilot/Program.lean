@@ -102,6 +102,8 @@ public import X86.Pilot.FromElemU64
 public import X86.Pilot.VecClone
 public import X86.Pilot.TransposeBytes
 public import X86.Pilot.EmbedRun
+public import X86.Pilot.WordAt
+public import X86.Pilot.ListSplit
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -836,6 +838,23 @@ discharged. -/
 theorem embedRun [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Kernels_embed_run.offset) EmbedRun.Pre EmbedRun.Post :=
   EmbedRun.spec (X86.Code.F.Kernels_embed_run.placed h) (memcpy h)
+
+/-- `cpu::execute::word_at`, a frame's word or a boxed fault: its contract at its address in the program, given a
+`malloc` that succeeds. -/
+theorem wordAt [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Execute_word_at.offset) WordAt.Pre WordAt.Post :=
+  WordAt.spec (X86.Code.F.Execute_word_at.placed h)
+    (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at (memCell h))
+    (Spec.at_entry (X86.Code.F.Execute_fault.placed h) X86.Code.F.Execute_fault.entry_at (execFault h hmal))
+
+/-- `aggregation::statement::list_split`: its contract at its address in the program, given a `malloc` that succeeds,
+`g_pow`'s contract discharged. -/
+theorem listSplit [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Statement_list_split.offset) ListSplit.Pre ListSplit.Post :=
+  ListSplit.spec (X86.Code.F.Statement_list_split.placed h) hmal
+    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
 
 end
 
