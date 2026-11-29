@@ -22,10 +22,10 @@ def word (d : DataMem) (a : BitVec 64) : BitVec 64 := BitVec.ofInt 64 ((Mem.load
 def word128 (d : DataMem) (a : BitVec 64) : BitVec 128 := word d (a + BitVec.ofNat 64 8) ++ word d a
 
 /-- The environment's 8 bytes of a mapped region, as the machine's. -/
-theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {r : Nat} {b : BitVec 64} {n off : Nat}
-    (hr : R[r]? = some (b, n)) (hmap : Mapped m.dmem b n) (hoff : off + 8 ≤ n) :
-    (Env.ofMachine m R).load r off 8 = word m.dmem (b + BitVec.ofNat 64 off) := by
-  have hb : (Env.ofMachine m R).base r = b := Env.base_eq hr
+theorem load_eq {m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {r : Nat}
+    {b : BitVec 64} {n off : Nat} (hr : R[r]? = some (b, n)) (hmap : Mapped m.dmem b n) (hoff : off + 8 ≤ n) :
+    (Env.ofMachine m R vars ret).load r off 8 = word m.dmem (b + BitVec.ofNat 64 off) := by
+  have hb : (Env.ofMachine m R vars ret).base r = b := Env.base_eq hr
   have hget : ∀ i < 8, m.dmem.get? (b + BitVec.ofNat 64 off + BitVec.ofNat 64 i) =
       some ((m.dmem.get? (b + BitVec.ofNat 64 (off + i))).getD 0) := fun i hi => by
     rw [← add_ofNat_add]

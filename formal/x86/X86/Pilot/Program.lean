@@ -4,6 +4,7 @@ public import X86.Pilot.FieldAxpy
 public import X86.Pilot.KeccakF
 public import X86.Pilot.Memset
 public import X86.Pilot.Permute
+public import X86.Pilot.PermuteAvx2
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -45,6 +46,11 @@ theorem keccakF [Host] (h : Host.prog = X86.Code.prog) :
 theorem permute [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Lanes_permute.offset) Permute.Pre Permute.Post :=
   Permute.spec (X86.Code.F.Lanes_permute.placed h)
+
+/-- `keccak256::lanes::permute::<Avx2>`'s contract at its address in the program: four Keccak-f[1600] at once. -/
+theorem permuteAvx2 [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Lanes_permute_2.offset) PermuteAvx2.Pre PermuteAvx2.Post :=
+  PermuteAvx2.spec (X86.Code.F.Lanes_permute_2.placed h)
 
 /-- `keccak256::keccak_f`, a tail jump to `lanes::permute::<u64>`: its contract at its address in the program. -/
 theorem keccak256KeccakF [Host] (h : Host.prog = X86.Code.prog) :
