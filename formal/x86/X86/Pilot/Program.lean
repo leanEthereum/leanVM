@@ -49,6 +49,8 @@ public import X86.Pilot.XmulXAt
 public import X86.Pilot.WordMapGet
 public import X86.Pilot.SkipSamples
 public import X86.Pilot.NextScalar
+public import X86.Pilot.FsAbsorb
+public import X86.Pilot.HasherUpdate
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -401,6 +403,24 @@ theorem nextScalar [Host] (h : Host.prog = X86.Code.prog) :
   have hap := X86.Code.F.Absorb_2.placed h
   rw [← Nat.add_zero X86.Code.F.Absorb_2.offset, ← hap.label X86.Code.F.Absorb_2.entry_at] at hab
   exact NextScalar.spec (X86.Code.F.Next_scalar.placed h) hab
+
+/-- `FiatShamirState::<F128>::absorb`, the prover's transcript recording a scalar: its contract at its address in the
+program, `keccak256::keccak_f`'s contract discharged. -/
+theorem fsAbsorb [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Absorb.offset) FsAbsorb.Pre FsAbsorb.Post := by
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact FsAbsorb.spec (X86.Code.F.Absorb.placed h) hkf
+
+/-- `keccak256::Hasher::update`: its contract at its address in the program, `keccak_f`'s and `memcpy`'s contracts
+discharged. -/
+theorem hasherUpdate [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Update.offset) HasherUpdate.Pre HasherUpdate.Post := by
+  have hkf := keccak256KeccakF h
+  have hkp := X86.Code.F.Keccak256_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
+  exact HasherUpdate.spec (X86.Code.F.Update.placed h) hkf (memcpy h)
 
 end
 
