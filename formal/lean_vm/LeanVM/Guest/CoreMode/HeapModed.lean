@@ -481,6 +481,15 @@ theorem moded_of_certs (hcert : ∀ f fn, P.find? f = some fn → CertOk (pows f
     (hroot : ∀ x, (certSpec P rd hc gw).Pre T x → Memory.Written [] x) : T.Moded P :=
   Tree.moded_of_nodeOk (tree_ok hcert T hv hT).1 hroot
 
+/-- **A root without preconditions needs nothing**: its signature names no precondition cell, run,
+pointer fact or pointer run. -/
+theorem root_of_noPre {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (h1 : (hc f).sig.pre = []) (h2 : (hc f).sig.preR = []) (h3 : (hc f).sig.preP = [])
+    (h4 : (hc f).sig.prePR = []) :
+    ∀ x, (certSpec P rd hc gw).Pre (.node f σ bufs kids) x → Memory.Written [] x := by
+  rintro x ⟨fn, -, hx⟩
+  simp [PreSet, SigSet, PtrSigSet, h1, h2, h3, h4] at hx
+
 end Tree
 
 end
