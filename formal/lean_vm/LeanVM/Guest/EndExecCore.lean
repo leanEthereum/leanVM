@@ -134,8 +134,7 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       cases s with
       | ret _ | call _ _ _ | dispatch _ _ _ _ | atom _ | callIf _ _ _ => simp [stmtsSub] at hs
       | _ =>
-        simp only [CoreMode.topOk, CoreMode.subAll_eq, Bool.and_eq_true, List.all_eq_true] at h1
-        simpa [CoreMode.isDsp] using h1.2 _ hs
+        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 _ hs
     rcases hm with hm | hm | hm
     · -- the head
       subst hm

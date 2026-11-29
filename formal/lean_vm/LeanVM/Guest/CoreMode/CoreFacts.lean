@@ -688,17 +688,6 @@ theorem rwN_exp {X : AlignCtx} {body : List Stmt} {np : ℕ} {s : St} {σ : Val}
   rw [val_eq, run_cell]
   exact names_wrk hx
 
-/-- A top-level statement other than a `ret` has no `ret` in it. -/
-theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret vs := by intro _ h; cases h) :
-    Core.Stmt.noRet s = true := by
-  cases s with
-  | ret vs => exact absurd rfl (hr vs)
-  | call => simp [Core.Stmt.noRet]
-  | dispatch => simp [Core.Stmt.noRet]
-  | _ =>
-    simp only [topOk, Bool.and_eq_true] at h
-    exact h.1
-
 /-- On a returning path of a body of the core route's shape, the first top-level `ret`'s values. -/
 theorem retVals_eq {σ : Val} : ∀ {body : List Stmt}, body.all topOk = true → ∀ {es : List Ev} {vs : List V},
     walk σ body = .ret es vs → retVals body = some vs

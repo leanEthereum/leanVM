@@ -1165,13 +1165,53 @@ def isDsp : Stmt → Bool
   | .dispatch .. => true
   | _ => false
 
+/-- A `ret`. -/
+def retS : Stmt → Bool
+  | .ret _ => true
+  | _ => false
+
 /-- A top-level statement: a return, a call, or one with no `ret` and no dispatch in it (calls and
-conditional calls may sit in its branches). -/
+conditional calls may sit in its branches), one walk of its nested statements (`noRet_of_topOk`). -/
 noncomputable def topOk : Stmt → Bool
   | .ret _ => true
   | .call .. => true
   | .dispatch .. => true
-  | s => Core.Stmt.noRet s && subAll (fun x ↦ !isDsp x) s
+  | s => subAll (fun x ↦ !retS x && !isDsp x) s
+
+/-- `Core.Stmt.noRet` by the nested statements. -/
+theorem noRet_sub (s : Stmt) : Core.Stmt.noRet s = (!retS s && (Bridge.stmtsSub s).all fun x ↦ !retS x) :=
+  Stmt.rec (motive_1 := fun s => Core.Stmt.noRet s = (!retS s && (Bridge.stmtsSub s).all fun x ↦ !retS x))
+    (motive_2 := fun ss => Core.Stmt.noRetList ss = (stmtsOf ss).all fun x ↦ !retS x)
+    (motive_3 := fun as => Core.Stmt.noRetArms as = (Bridge.stmtsArms as).all fun x ↦ !retS x)
+    (fun _ => rfl)
+    (fun _ z n hz hn => by
+      rw [Core.Stmt.noRet, hz, hn, Bridge.stmtsSub, List.all_append]; rfl)
+    (fun _ arms ha => by rw [Core.Stmt.noRet, ha, Bridge.stmtsSub]; rfl)
+    (fun _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ => rfl) rfl
+    (fun s ss hs hss => by
+      rw [Core.Stmt.noRetList, hs, hss, stmtsOf, List.all_cons, List.all_append, Bool.and_assoc])
+    rfl
+    (fun a as ha has => by rw [Core.Stmt.noRetArms, ha, has, Bridge.stmtsArms, List.all_append]) s
+
+/-- A top-level statement other than a `ret` has no `ret` in it. -/
+theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret vs := by intro _ h; cases h) :
+    Core.Stmt.noRet s = true := by
+  cases s with
+  | ret vs => exact absurd rfl (hr vs)
+  | call => simp [Core.Stmt.noRet]
+  | dispatch => simp [Core.Stmt.noRet]
+  | _ =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+    rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
+    exact ⟨rfl, fun x hx ↦ by simp [(h x hx).1]⟩
+
+/-- A top-level statement has no `dispatch` nested in it. -/
+theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) : ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
+  cases s with
+  | ret | call | dispatch | atom | callIf => simp [Bridge.stmtsSub]
+  | _ =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact fun x hx ↦ (h x hx).2
 
 /-- **A body the core route takes**: its statements, nested ones included, atoms, branches, `match`es
 and returns, no branch or arm returning. -/
