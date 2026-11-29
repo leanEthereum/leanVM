@@ -62,25 +62,22 @@ def C6.le (a : C6) (l : List ℕ) : Bool :=
   Nat.ble a.xor (l.getD 0 0) && Nat.ble a.mul (l.getD 1 0) && Nat.ble a.set (l.getD 2 0) &&
     Nat.ble a.deref (l.getD 3 0) && Nat.ble a.jump (l.getD 4 0) && Nat.ble a.keccak (l.getD 5 0)
 
-/-- One instruction's count. -/
-def C6.one : EInstr → C6
-  | .xor .. => { xor := 1 }
-  | .mul .. => { mul := 1 }
-  | .set .. => { set := 1 }
-  | .deref .. => { deref := 1 }
-  | .slot .. => { deref := 1 }
-  | .jump .. => { jump := 1 }
-  | .keccak .. => { keccak := 1 }
-  | .fail _ => {}
+/-- `c` with one more instruction like `i`. -/
+def C6.inc (i : EInstr) (c : C6) : C6 :=
+  C6.casesOn (motive := fun _ ↦ C6) c fun a b d e f g ↦
+  EInstr.casesOn (motive := fun _ ↦ C6) i
+    (fun _ _ _ ↦ ⟨Nat.succ a, b, d, e, f, g⟩) (fun _ _ _ ↦ ⟨a, Nat.succ b, d, e, f, g⟩)
+    (fun _ _ ↦ ⟨a, b, Nat.succ d, e, f, g⟩) (fun _ _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩)
+    (fun _ _ _ ↦ ⟨a, b, d, Nat.succ e, f, g⟩) (fun _ _ _ ↦ ⟨a, b, d, e, Nat.succ f, g⟩)
+    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ ⟨a, b, d, e, f, Nat.succ g⟩) (fun _ ↦ ⟨a, b, d, e, f, g⟩)
 
 /-- `c` plus the counts of the first `n` instructions of `out`. -/
-def outCnt : ℕ → List EInstr → C6 → C6
-  | 0, _, c => c
-  | _, [], c => c
-  | n + 1, i :: is, c => outCnt n is (C6.add (C6.one i) c)
+def outCnt (out : List EInstr) : ℕ → C6 → C6 :=
+  List.rec (motive := fun _ ↦ ℕ → C6 → C6) (fun _ c ↦ c)
+    (fun i _ r n c ↦ Nat.rec (motive := fun _ ↦ C6) c (fun m _ ↦ r m (C6.inc i c)) n) out
 
 /-- `c` plus what was emitted from `st` to `st'`. -/
-def spanAdd (st st' : St) (c : C6) : C6 := outCnt (Nat.sub st'.pc st.pc) st'.out c
+def spanAdd (st st' : St) (c : C6) : C6 := outCnt st'.out (Nat.sub st'.pc st.pc) c
 
 /-! ## The completeness data -/
 
@@ -96,16 +93,20 @@ structure Q where
   fs : ℕ
   loop : Bool
   name : String
+  /-- The values a `match` or a dispatch selects on, by number, as a bitset (`0`: none). -/
+  sels : ℕ
 
-/-- **The companion**: the path's counts, the values named, the checks so far. -/
+/-- **The companion**: the path's counts up to the state `base`, the selectors named, the checks so
+far. -/
 structure CS where
-  cnt : C6 := {}
-  nm : ℕ := 0
-  ok : Bool := true
+  cnt : C6
+  /-- The state the counts reach. -/
+  base : St
+  nm : ℕ
+  ok : Bool
 
-def memN (c : ℕ) : List ℕ → Bool
-  | [] => false
-  | d :: ds => Nat.beq c d || memN c ds
+def memN (c : ℕ) (l : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false (fun d _ r ↦ Nat.beq c d || r) l
 
 def beqL : List ℕ → List ℕ → Bool
   | [], [] => true
@@ -126,9 +127,8 @@ variable (X : Ctx) (cl : Core.V → ℕ) (q : Q)
 
 def inF (c : ℕ) : Bool := Nat.ble 2 c && Nat.blt c q.fs
 def vOk (v : Core.V) : Bool := inF q (cl v) || memN (cl v) q.nx
-def vsOk : List Core.V → Bool
-  | [] => true
-  | v :: vs => vOk cl q v && vsOk vs
+def vsOk (vs : List Core.V) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun v _ r ↦ vOk cl q v && r) vs
 noncomputable def statImm (c : ℕ) (k : Imm) : Bool :=
   inF q c && (match getF q.stat c with
     | some (.k k0 k1) => immOk X k0 k1 k
@@ -142,9 +142,8 @@ noncomputable def plumbOk1 : Plumb → Bool
   | .gp c e => statImm X q c (.gp e)
   | .selfFp a o => statFpg q a o && statFpg q o 0
   | .fa _ _ _ => true
-noncomputable def plumbsOk : List Plumb → Bool
-  | [] => true
-  | p :: ps => plumbOk1 X q p && plumbsOk ps
+noncomputable def plumbsOk (ps : List Plumb) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ plumbOk1 X q p && r) ps
 def atomOk (s : Site) : Core.Atom → Bool
   | .const d _ => bif Nat.beq s.form 1 then true else vOk cl q d
   | .add d a b => bif Nat.beq s.form 1 then true else vsOk cl q [d, a, b]
@@ -160,9 +159,11 @@ def atomOk (s : Site) : Core.Atom → Bool
   | .hint _ => true
   | .touch t p => vOk cl q p && inF q (cl t)
 def isN (v : Core.V) : Bool := v.path.isEmpty && Nat.beq v.tag 0
-def addN (nm : ℕ) : List Core.V → ℕ
-  | [] => nm
-  | v :: vs => addN (bif isN v then setb nm v.idx else nm) vs
+/-- The selectors among `vs` named. -/
+def addN (nm : ℕ) (vs : List Core.V) : ℕ :=
+  bif Nat.beq q.sels 0 then nm else
+    List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm)
+      (fun v _ r nm ↦ r (bif isN v && bit q.sels v.idx then setb nm v.idx else nm)) vs nm
 def selN (nm : ℕ) (x : Core.V) : Bool := isN x && bit nm x.idx
 /-- The first site with these arguments and returns (`B2C.siteOf`'s). -/
 def siteBy (args rets : List Core.V) : Option B2C.Site :=
@@ -184,10 +185,10 @@ end Checks
 
 /-- The companion, every field evaluated. -/
 def forceC (c : CS) : CS :=
-  CS.casesOn (motive := fun _ ↦ CS) c fun cnt nm ok ↦
+  CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ↦
   C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
   nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, nm, ok⟩
+  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok⟩
 
 section Hooks
 
@@ -196,19 +197,19 @@ variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
 /-- An atom's checks (`atomOk`) and the values it names, one dispatch. -/
 def atomStep (s : Site) (nm : ℕ) (a : Core.Atom) : Bool × ℕ :=
   Core.Atom.casesOn (motive := fun _ ↦ Bool × ℕ) a
-    (fun d _ ↦ (bif Nat.beq s.form 1 then true else vOk cl q d, addN nm [d]))
-    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN nm [d, x, y]))
-    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN nm [d, x, y]))
-    (fun d s' ↦ (bif Nat.beq (cl d) (cl s') then true else vsOk cl q [d, s'], addN nm [d, s']))
-    (fun d x _ ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x], addN nm [d, x]))
-    (fun x y ↦ (vsOk cl q [x, y], addN nm [x, y]))
-    (fun x i y ↦ (vsOk cl q [x, i, y], addN nm [x, i, y]))
-    (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN nm [x, y, k]))
-    (fun x y ↦ (vsOk cl q [x, y], addN nm [x, y]))
-    (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN (addN nm ins) outs))
-    (fun x run ↦ (vOk cl q x, addN nm (x :: run)))
-    (fun h ↦ (true, addN nm (hintUses h)))
-    (fun _ x ↦ (vOk cl q x, addN nm [x]))
+    (fun d _ ↦ (bif Nat.beq s.form 1 then true else vOk cl q d, addN q nm [d]))
+    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN q nm [d, x, y]))
+    (fun d x y ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x, y], addN q nm [d, x, y]))
+    (fun d s' ↦ (bif Nat.beq (cl d) (cl s') then true else vsOk cl q [d, s'], addN q nm [d, s']))
+    (fun d x _ ↦ (bif Nat.beq s.form 1 then true else vsOk cl q [d, x], addN q nm [d, x]))
+    (fun x y ↦ (vsOk cl q [x, y], addN q nm [x, y]))
+    (fun x i y ↦ (vsOk cl q [x, i, y], addN q nm [x, i, y]))
+    (fun x y t1 t2 k ↦ (vsOk cl q [x, y, k] && inF q (cl t1) && inF q (cl t2), addN q nm [x, y, k]))
+    (fun x y ↦ (vsOk cl q [x, y], addN q nm [x, y]))
+    (fun ins outs _ _ ↦ (vsOk cl q ins && vsOk cl q outs, addN q (addN q nm ins) outs))
+    (fun x run ↦ (vOk cl q x, addN q nm (x :: run)))
+    (fun h ↦ (true, addN q nm (hintUses h)))
+    (fun _ x ↦ (vOk cl q x, addN q nm [x]))
 
 /-- A call's checks at its site `s`, `st'` the state after it. -/
 noncomputable def callOk (s : Site) (f : String) (args rets : List Core.V) (st' : St) : Bool :=
@@ -248,9 +249,9 @@ noncomputable def retOkC (s : Site) (vs : List Core.V) : Bool :=
 /-- **A statement that does not branch**: its checks at its site and the values it names. -/
 noncomputable def stmtStep (s : Site) (nm : ℕ) (st' : St) : Core.Stmt → Bool × ℕ
   | .atom a => atomStep cl q s nm a
-  | .call f args rets => (callOk X cl q s f args rets st', addN (addN nm args) rets)
-  | .callIf cv f args => (callIfOk X cl q s cv f args st', addN nm (cv :: args))
-  | .dispatch x _ args rets => (dispatchOk X cl q s nm x args rets, addN (addN nm args) rets)
+  | .call f args rets => (callOk X cl q s f args rets st', addN q (addN q nm args) rets)
+  | .callIf cv f args => (callIfOk X cl q s cv f args st', addN q nm (cv :: args))
+  | .dispatch x _ args rets => (dispatchOk X cl q s nm x args rets, addN q (addN q nm args) rets)
   | .ret vs => (retOkC X cl np q s vs, nm)
   | _ => (false, nm)
 
@@ -275,25 +276,46 @@ noncomputable def hooks : Hooks CS where
     match (pop st).1 with
     | s =>
       match stmtStep X cl np q s c.nm st' t with
-      | (ok, nm) => ⟨spanAdd st st' c.cnt, nm, c.ok && plumbsOk X q s.pre && ok⟩
-  iteIn cv st st2 c := ⟨spanAdd st st2 c.cnt, addN c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv⟩
-  iteElse _ _ c2 cA := ⟨c2.cnt, c2.nm, cA.ok⟩
-  iteEnd1 _ c2 cA := ⟨cA.cnt, c2.nm, cA.ok⟩
-  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, c2.nm, cB.ok⟩
-  matchIn x st st2 c := ⟨spanAdd st st2 c.cnt, c.nm, c.ok && matchOk X cl q (pop st).1 c.nm x⟩
-  armIn c0 r := ⟨c0.cnt, c0.nm, r.ok⟩
-  armOut sA sJ c0 r a := ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), c0.nm, a.ok⟩
-  matchOut c r := ⟨r.cnt, c.nm, r.ok⟩
-  nil _ c := c
+      | (ok, nm) => ⟨c.cnt, c.base, nm, c.ok && plumbsOk X q s.pre && ok⟩
+  iteIn cv st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv⟩
+  iteElse _ sA' c2 cA := ⟨c2.cnt, sA', c2.nm, cA.ok⟩
+  iteEnd1 _ c2 cA := ⟨cA.cnt, cA.base, c2.nm, cA.ok⟩
+  iteEnd sA sA' c2 cA cB := ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base, c2.nm, cB.ok⟩
+  matchIn x st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, c.nm, c.ok && matchOk X cl q (pop st).1 c.nm x⟩
+  armIn c0 r := ⟨c0.cnt, r.base, c0.nm, r.ok⟩
+  armOut sA sJ c0 r a := ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), sJ, c0.nm, a.ok⟩
+  matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok⟩
+  nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok⟩
   force := forceC
 
 end Hooks
+
+mutual
+/-- The selectors of a block, by number, onto the bitset `acc`. -/
+def selsL : List Core.Stmt → ℕ → ℕ
+  | [], acc => acc
+  | s :: ss, acc => selsL ss (selsS s acc)
+/-- The selectors of a statement. -/
+def selsS : Core.Stmt → ℕ → ℕ
+  | .ite _ z n, acc => selsL n (selsL z acc)
+  | .match_ x arms, acc => selsA arms (setb acc x.idx)
+  | .dispatch x _ _ _, acc => setb acc x.idx
+  | _, acc => acc
+/-- The selectors of arms. -/
+def selsA : List (List Core.Stmt) → ℕ → ℕ
+  | [], acc => acc
+  | a :: as, acc => selsA as (selsL a acc)
+end
 
 /-- The completeness data of function `cf` at choices `A`, from its plumbing data `P` and its
 callees' self cells `selfs`. -/
 noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : B2C.Plumb) (selfs : List (String × List ℕ)) : Q :=
   ⟨P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil, P.sites, P.arms, selfs,
-    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.name⟩
+    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.name, selsL cf.body 0⟩
+
+/-- The companion at a function's entry: no counts, its parameters named. -/
+def c0Of (cf : Core.Fn) (A : Choices) (X : Ctx) (q : Q) : CS :=
+  ⟨{}, init cf.params.length X.main A.fp0 A.sites, addN q 0 cf.params, true⟩
 
 /-- The companion's verdict. -/
 def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
@@ -308,7 +330,7 @@ noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
   acs.isEmpty && B2C.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X jt cf A code fresh
-      ⟨{}, addN 0 cf.params, true⟩ (fun _ c ↦ finalC P c)
+      (c0Of cf A X (qOf cf A P selfs)) (fun _ c ↦ finalC P c)
 
 open CplK in
 theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
@@ -317,7 +339,7 @@ theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {co
     emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
       (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
-        ⟨{}, addN 0 cf.params, true⟩).2 = true := by
+        (c0Of cf A X (qOf cf A P selfs))).2 = true := by
   simp only [emitOkKC, Bool.and_eq_true] at h
   obtain ⟨⟨⟨ha, hl⟩, hf⟩, hk⟩ := h
   obtain ⟨h1, h2⟩ := emitOkKH_spec _ hk
