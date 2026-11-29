@@ -35,6 +35,7 @@ public import X86.Pilot.SpongeNew
 public import X86.Pilot.Duplex
 public import X86.Pilot.Finalize
 public import X86.Pilot.HashFromState
+public import X86.Pilot.KeccakHash
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -279,6 +280,15 @@ theorem hashFromState [Host] (h : Host.prog = X86.Code.prog) :
   have hkp := X86.Code.F.Keccak256_keccak_f.placed h
   rw [← Nat.add_zero X86.Code.F.Keccak256_keccak_f.offset, ← hkp.label X86.Code.F.Keccak256_keccak_f.entry_at] at hkf
   exact HashFromState.spec (X86.Code.F.Keccak256_hash_from_state.placed h) hkf (memcpy h)
+
+/-- `verifier::hash::keccak_hash`, Keccak-256 of `data`: its contract at its address in the program, its callees'
+contracts (`memcpy`, `verifier::hash::keccak_f`) discharged. -/
+theorem keccakHash [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Hash_keccak_hash.offset) KeccakHash.Pre KeccakHash.Post := by
+  have hkf := keccakF h
+  have hkp := X86.Code.F.Hash_keccak_f.placed h
+  rw [← Nat.add_zero X86.Code.F.Hash_keccak_f.offset, ← hkp.label X86.Code.F.Hash_keccak_f.entry_at] at hkf
+  exact KeccakHash.spec (X86.Code.F.Hash_keccak_hash.placed h) hkf (memcpy h)
 
 end
 
