@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Wire.Encoding
 public import LeanVM.Cli.WireRead
+public import LeanVM.Cli.FastBytecode
 
 /-!
 # What the drivers share
