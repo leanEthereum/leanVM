@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreRes
+public import LeanVM.Guest.CoreMode.Fam.CFun
 public import LeanVM.Guest.CoreMode.Gen.FnFams
 
 namespace LeanVM.Guest.CoreMode
@@ -34,6 +35,18 @@ noncomputable def resFamG (fn : Fn) (xc : List ℕ) (gw : List (CCell × ℕ)) (
 
 /-- **Every residual of the function's heap certificate of a family.** -/
 noncomputable def resOk (Cf : CFun) : Bool := Cf.H.res.all (resFamG Cf.fn Cf.xc Cf.H.sig.gw)
+
+/-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
+second (`loopGl`); it names no ghost value. -/
+def stGl (Cf : CFun) : Bool :=
+  (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
+    ngB Cf.fn
+
+/-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
+caller's frame address to its third (`loopGl`); it names no ghost value. -/
+def cmGl (Cf : CFun) : Bool :=
+  (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
+    ngB Cf.fn
 
 /-- **The ghost family's links** (`ml`): its caller's cells as its function's data says (`mlK`: the entries table
 its one ghost slot, the bound its parameter `limit`); it names no ghost value. -/

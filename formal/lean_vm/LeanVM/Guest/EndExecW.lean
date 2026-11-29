@@ -160,8 +160,8 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
   have hhold : a.Holds r.img.read σ := hh _ ha
   cases a with
   | hint h =>
-    have hal : Bridge.allocOf (.hint h) = some v := by
-      cases h <;> simp_all [pinK, Bridge.allocOf]
+    have hal : Res.allocOf (.hint h) = some v := by
+      cases h <;> simp_all [pinK, Res.allocOf]
     obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
     have hTp : r.T.Placed coreProgram r.fs r.cert (0, r.T.block r.fs coreProgram.loop) := by
       rw [hTt, block_retemp]
@@ -169,7 +169,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.
     have hI' : I ∈ r.T.insts r.fs coreProgram.loop r.H (0, r.T.block r.fs coreProgram.loop) r.hdr := hI
     have h1 := (Inst.nodeAt (insts_placedAt r.T _ r.hdr hTp I hI') (insts_placed r.T _ r.hdr (by omega) I hI') hIt).1
     have h2 : σ v ∈ (allocDsts (I.t.events coreProgram)).map σ :=
-      List.mem_map.mpr ⟨v, by rw [hev]; exact Bridge.allocDsts_of_mem ha hal, rfl⟩
+      List.mem_map.mpr ⟨v, by rw [hev]; exact Res.allocDsts_of_mem ha hal, rfl⟩
     rw [h1] at h2
     obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
     rw [← hb]
@@ -214,8 +214,8 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
         simp only [List.take_succ_cons, List.take_zero, List.mem_singleton] at hu'
         rw [hu', hσ]
         exact B2C.isInK_ofK _
-    · exact pinK_sound hr hI hIt hev hh (Bridge.spine_on_path _ hw b hb) hv
-    · exact hh _ (Bridge.spine_on_path _ hw b hb)
+    · exact pinK_sound hr hI hIt hev hh (Res.spine_on_path _ hw b hb) hv
+    · exact hh _ (Res.spine_on_path _ hw b hb)
   | tab =>
     simp only [pin, Bool.or_eq_true, List.contains_iff_mem] at hp
     rcases hp with hu | hs

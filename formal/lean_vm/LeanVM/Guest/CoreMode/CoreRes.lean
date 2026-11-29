@@ -7,13 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
+public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.CoreMode.Gen.AnyLink
 public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.CoreMode.CoreGhost
-public import LeanVM.Guest.CoreMode.LoopLink
 public import LeanVM.Guest.CoreMode.Fam.SelDefs
 public import LeanVM.Guest.CoreMode.Fam.TermDefs
 public import LeanVM.Guest.CoreMode.Gen.FnData
@@ -323,6 +322,11 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
 
 /-! ## The ghost family -/
 
+/-- **A loop's links** (`CFun.gl`) to ghosts: its caller's cells `ds[j]` to ghost slots `np + j`, then the caller's
+frame address (`d = 0`) to ghost slot `np + ds.length`. -/
+def loopGl (np : ℕ) (ds : List ℕ) : List (ℕ × ℕ × ℕ) :=
+  (List.range ds.length).map (fun j ↦ (ds.getD j 0, np + j, 0)) ++ [(0, np + ds.length, 0)]
+
 /-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
 def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.name
 
@@ -352,12 +356,6 @@ def stSub (fn : Fn) : CRes → Bool
       decide (q = ⟨⟨[(GB, 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
-/-- **A stream-cursor loop's links**: its caller's cell `D` to its first ghost slot, the caller's frame address to its
-second (`loopGl`); it names no ghost value. -/
-def stGl (Cf : CFun) : Bool :=
-  (stK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length [p.1])) && Nat.beq Cf.H.sig.ghosts 2 &&
-    ngB Cf.fn
-
 /-! ## The gap walk's frame loops -/
 
 /-- **The frame loops over a caller's table** (`cm`): their `(m, ent, gap, stride, cells)`, `m` claims a frame, the
@@ -373,12 +371,6 @@ def cmSub (fn : Fn) : CRes → Bool
       decide (c.bases = (p.2.1, 1) :: (List.range (c.off / 4 + 1)).map fun i ↦ (p.2.2.1 + p.2.2.2.1 * i, 4))
   | .lt a b => (cmK fn).isSome && decide (a = .num 0) && decide (b = .val (GB + 1))
   | _ => false
-
-/-- **A frame loop's links**: its caller's cells (`cmK`: the entries, `limit`) to its first two ghost slots, the
-caller's frame address to its third (`loopGl`); it names no ghost value. -/
-def cmGl (Cf : CFun) : Bool :=
-  (cmK Cf.fn).any (fun p ↦ decide (Cf.gl = loopGl Cf.fn.params.length p.2.2.2.2)) && Nat.beq Cf.H.sig.ghosts 3 &&
-    ngB Cf.fn
 
 theorem cmSub_none {fn : Fn} (h : cmK fn = none) (x : CRes) : cmSub fn x = false := by
   unfold cmSub

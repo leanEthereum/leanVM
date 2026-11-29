@@ -55,6 +55,16 @@ structure Ref.Ok (r : Ref) : Prop where
   covers : Covers coreProgram r.fs r.H r.C r.hdr r.T r.img
   /-- Every frame has its two header words. -/
   fs2 : ∀ f, 2 ≤ r.fs f
+  /-- The words allocated are words of the memory. -/
+  total : r.T.total r.fs ≤ 2 ^ r.κ
+  /-- A node's parameters are its frame's cells from `2`. -/
+  params : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
+    ∀ fn, coreProgram.find? f = some fn → ∀ k (hk : k < fn.params.length), (2 + k, σ fn.params[k]) ∈ r.C I
+  /-- A callee's header: a loop helper's last call keeps its caller's, another call names its caller's frame. -/
+  kidHdr : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
+    ∀ fn, coreProgram.find? f = some fn → ∀ es vs, walk σ fn.body = .ret es vs → ∀ i c, (calls es)[i]? = some c →
+      (fn.loop = true ∧ i + 1 = (calls es).length → r.H I i = I.hdr) ∧
+      (¬ (fn.loop = true ∧ i + 1 = (calls es).length) → (r.H I i).2 = ofK (addressOfIndex I.fp))
 
 namespace Ref.Ok
 
@@ -71,6 +81,36 @@ theorem lt_64 : r.κ < 64 := by have := hr.log28; omega
 
 /-- Every frame has a word. -/
 theorem fs_pos (f : String) : 1 ≤ r.fs f := le_trans (by norm_num) (hr.fs2 f)
+
+/-- **A node's parameter reads back** in its frame's cell `2 + k`. -/
+theorem param_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
+    {k : ℕ} (hk : k < fn.params.length) :
+    r.img.read (addressOfIndex I.fp * addressOfIndex (2 + k)) = some (σ fn.params[k]) := by
+  obtain ⟨rd, hH⟩ := hr.honest
+  exact hr.covers.read_C hH.toHonest hI (hr.params I hI f σ bufs kids ht fn hf k hk)
+
+/-- **An instance's header reads back** in its frame's cells `0`, `1`. -/
+theorem hdr_read {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) :
+    r.img.read (addressOfIndex I.fp * addressOfIndex 0) = some I.hdr.1 ∧
+      r.img.read (addressOfIndex I.fp * addressOfIndex 1) = some I.hdr.2 := by
+  obtain ⟨rd, hH⟩ := hr.honest
+  exact hr.covers.read_hdr hH.toHonest hI
+
+/-- **A node's frame is within the memory.** -/
+theorem frame_le {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) : I.fp + r.fs f ≤ 2 ^ r.κ := by
+  obtain ⟨rd, hH⟩ := hr.honest
+  have h2 := hH.cells.two_le I hI
+  have hw := honest_within_node hI ht (by omega)
+  have ht' : I.t.name = f := by rw [ht]; rfl
+  rw [ht'] at hw
+  exact le_trans hw hr.total
+
+/-- **A node's frame is within `2^28` words.** -/
+theorem frame_le28 {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String} {σ : Val}
+    {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) : I.fp + r.fs f ≤ 2 ^ 28 :=
+  le_trans (hr.frame_le hI ht) (Nat.pow_le_pow_right (by norm_num) hr.log28)
 
 end Ref.Ok
 

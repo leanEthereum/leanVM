@@ -20,7 +20,7 @@ public import LeanVM.Guest.B1.Tables.Basic
 
 `topAtoms_on_path`, `topSels_sound`: a top-level atom or selector before any statement that may
 return is on every returning path. `powOf_sound`:
-`powOf w = some e` makes `w = g^e` (`Data.powTree`, checked once). `rcBound_sound`: on a memory of at
+`powOf w = some e` makes `w = g^e` (`CoreMode.powTree`, checked once). `rcBound_sound`: on a memory of at
 most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e < N`
 (`B1.Tables.tb_rc_sound'`).
 -/
@@ -83,7 +83,7 @@ theorem topSels_sound {σ : Core.Val} : ∀ {ss : List Stmt} {es : List Ev} {vs 
 theorem powOf_sound {w : E} {e : ℕ} (h : powOf w = some e) : w = ofK (addressOfIndex e) := by
   unfold powOf at h
   split_ifs at h with h1
-  have hk := Exec.PowTree.find_ok (Exec.PowTree.ok_of_okW Checked.powTree_ok) h
+  have hk := Exec.PowTree.find_ok (CoreMode.powTree_ok') h
   rw [show K.ofBits (w.limb 0).toBitVec.toNat = w.limb 0 by
     simp [K.ofBits, BF64.ofBitVec, BitVec.ofNat_toNat]] at hk
   rw [eq_ofK_limb h1, hk]
