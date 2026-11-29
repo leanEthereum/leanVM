@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSIONS }}
       - name: Build wheels
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           target: ${{ matrix.platform.target }}
           command: build
@@ -84,7 +84,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSIONS }}
       - name: Build wheels
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           target: ${{ matrix.platform.target }}
           command: build
@@ -106,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build sdist
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           command: sdist
           args: --out ../../dist
@@ -187,7 +187,7 @@ jobs:
           path: dist
           pattern: wheels-*
           merge-multiple: true
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
           skip-existing: true
@@ -220,11 +220,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: llvm-tools
       # cargo-zigbuild needs Zig 0.15.2 for cross-target Apple builds.
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.15.2
       - name: Install cargo-zigbuild
@@ -254,7 +254,7 @@ jobs:
           path: native
           pattern: zig-native-*
           merge-multiple: true
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.16.0
       - name: Assemble package
@@ -286,7 +286,7 @@ jobs:
         with:
           name: zig-package
           path: dist
-      - uses: mlugg/setup-zig@v2
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.16.0
       - name: Show Zig's native target
@@ -470,7 +470,7 @@ jobs:
         with:
           name: nim-package
           path: nim-package
-      - uses: jiro4989/setup-nim-action@v2
+      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
         with:
           nim-version: 2.2.12
           repo-token: ${{ secrets.GITHUB_TOKEN }}
@@ -552,11 +552,11 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: ${{ matrix.platform.target }}
       - if: endsWith(matrix.platform.target, '-musl')
-        uses: mlugg/setup-zig@v2
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.15.2
       - name: Install cargo-zigbuild
@@ -813,11 +813,11 @@ jobs:
             rust_targets: x86_64-pc-windows-gnu
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Add Rust target support
         run: rustup target add ${{ matrix.platform.rust_targets }}
       - if: runner.os == 'Linux'
-        uses: mlugg/setup-zig@v2
+        uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
           version: 0.15.2
       - name: Install cargo-zigbuild
@@ -833,7 +833,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "9.3.1"
       - name: Run a consumer against a jar bundling this library
@@ -864,7 +864,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "9.3.1"
       - name: Assemble the jar
@@ -1040,7 +1040,7 @@ jobs:
       - name: Check the NuGet setup
         if: env.NUGET_USER == ''
         run: echo "::warning::NUGET_USER is not set, so Ethereum.LeanPq is not published; see bindings/RELEASING.md"
-      - uses: NuGet/login@v1
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         id: nuget-login
         if: env.NUGET_USER != ''
         with:
