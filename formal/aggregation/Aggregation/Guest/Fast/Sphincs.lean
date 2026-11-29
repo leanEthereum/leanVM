@@ -180,7 +180,8 @@ does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reduci
 instance layersEncodingFin3 :
     LeanVM.Cost.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
   @LeanVM.Cost.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
-    fun i ↦ LeanVM.Cost.instMachineEncodingLayerSignature_1 i
+    fun i ↦ (fun layer : Sphincs.Layer ↦
+      (inferInstance : LeanVM.Cost.MachineEncoding (Sphincs.LayerSignature layer))) i
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
 three `sp_wots` frames. -/
