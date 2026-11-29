@@ -26,7 +26,7 @@ than a group's digits (`armsM`, `WotsT`): leanXMSS's in `main_loop2`, leanSPHINC
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Value
 
 @[expose] public section
 

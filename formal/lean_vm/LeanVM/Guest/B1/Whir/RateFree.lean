@@ -40,7 +40,6 @@ variable (lv : OsLv)
 @[simp] theorem rf_prefixLen : lv.rf.prefixLen = lv.prefixLen := rfl
 @[simp] theorem rf_resFoldOff : lv.rf.resFoldOff = lv.resFoldOff := rfl
 @[simp] theorem rf_vanish : lv.rf.vanish = lv.vanish := rfl
-@[simp] theorem rf_colsOff : lv.rf.colsOff = lv.colsOff := rfl
 @[simp] theorem rf_rf : lv.rf.rf = lv.rf := rfl
 end OsLv
 
@@ -54,7 +53,7 @@ theorem osFinalMsg_wl (lv : OsLv) (s : OsSt) :
 
 theorem osCommit_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osCommit (c.withLevels L) lvl lv s = osCommit c lvl lv.rf s := by
-  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_logCols, OsLv.rf_colsOff]
+  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_logCols]
 
 theorem osPositions_wl (lvl : ℕ) (s : OsSt) :
     osPositions (c.withLevels L) lvl s = osPositions c lvl s := by
@@ -67,8 +66,8 @@ theorem osHsFinal_wl (lv : OsLv) (s : OsSt) :
     osHsFinal (c.withLevels L) lv s = osHsFinal c lv.rf s := by
   dsimp only [osHsFinal, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_vanish]
 
-theorem osHsMid_rf (lv : OsLv) (s : OsSt) : osHsMid lv s = osHsMid lv.rf s := by
-  dsimp only [osHsMid, OsLv.rf_folds, OsLv.rf_foldsOff, OsLv.rf_vanish, OsLv.rf_highBits, OsLv.rf_logCols]
+theorem osHsMid_rf (lvl : ℕ) (lv : OsLv) (s : OsSt) : osHsMid lvl lv s = osHsMid lvl lv.rf s := by
+  dsimp only [osHsMid, OsLv.rf_folds, OsLv.rf_vanish, OsLv.rf_highBits, OsLv.rf_logCols]
 
 theorem osQueriesName_wl : osQueriesName { c with levels := L } = osQueriesName c := rfl
 
@@ -117,7 +116,7 @@ theorem osOodWeights_wl (tch : ℕ) :
   | prevCols, ol, lv :: L', acc, k => by
     have e : ∀ k, osOodWeight (c.withLevels L) tch prevCols ol lv k = osOodWeight c tch prevCols ol lv.rf k := by
       intro k
-      dsimp only [osOodWeight, OsCfg.withLevels, OsLv.rf_foldsOff, OsLv.rf_colsOff]
+      dsimp only [osOodWeight, OsCfg.withLevels, OsLv.rf_foldsOff]
     simp only [List.map_cons, osOodWeights, e, OsLv.rf_logCols, osOodWeights_wl tch _ ol.succ L']
 
 theorem osPtBlks_congr {c' : OsCfg} {tch : ℕ} (h : ∀ i, osPtSrc c tch i = osPtSrc c' tch i)

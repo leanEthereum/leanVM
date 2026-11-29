@@ -85,7 +85,7 @@ parts_tables=(tables) targets_tables=(LeanVM.Guest.Fast.WhirTemplate LeanVM.Gues
   LeanVM.Guest.Memory.GuestCallees)
 parts_decoder=(decoder) targets_decoder=(LeanVM.Guest.CoreData LeanVM.Cost.Decoder.GuestPlaces guest-tables)
 parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData
-  LeanVM.Guest.B1.Opening.Interface)
+  LeanVM.Guest.B1.Opening.QueriesLoops)
 parts_traced=(traced) targets_traced=(guest-traced)
 parts_pieces=(pieces pieces_test) targets_pieces=(guest-pieces)
 parts_cpleval=(cpleval) targets_cpleval=(guest-cpleval)
@@ -282,7 +282,7 @@ part_decoder() {
 }
 
 part_backend_obl() {
-  # Reads the core data and B1's `openingQueriesShapes` from their `.olean`s, so under `lake env`.
+  # Reads the core data and B1's `openingQueriesLoops` from their `.olean`s, so under `lake env`.
   step "backend: the soundness obligations' guest tables and evaluation modules (guest-oblgen)"
   lakebuild "${targets_backend[@]}"
   capped lake env .lake/build/bin/guest-oblgen "${check[@]}"
