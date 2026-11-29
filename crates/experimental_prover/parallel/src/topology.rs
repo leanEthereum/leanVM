@@ -80,17 +80,17 @@ fn perf_cores() -> usize {
     // Already capped by the affinity mask and any cgroup quota.
     let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
     #[cfg(target_os = "linux")]
-    if let Some(cores) = allowed_cores() {
+    if let Some(cores) = allowed_cores(|path| std::fs::read_to_string(path).ok()) {
         return logical.min(cores);
     }
     logical
 }
 
-/// The distinct physical cores behind the CPUs this process may run on: a core whose
-/// threads include at least one allowed CPU counts once.
+/// The physical cores available to the calling thread, whose affinity the workers inherit:
+/// a core whose threads include at least one allowed CPU counts once.
 #[cfg(target_os = "linux")]
-fn allowed_cores() -> Option<usize> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+fn allowed_cores(read: impl Fn(&str) -> Option<String>) -> Option<usize> {
+    let status = read("/proc/thread-self/status")?;
     let allowed = status
         .lines()
         .find_map(|line| line.strip_prefix("Cpus_allowed_list:"))?;
@@ -98,7 +98,7 @@ fn allowed_cores() -> Option<usize> {
     // An allowed CPU that is offline has no topology; it adds no core.
     for cpu in cpu_list(allowed.trim())? {
         let path = format!("/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list");
-        if let Ok(siblings) = std::fs::read_to_string(path) {
+        if let Some(siblings) = read(&path) {
             cores.insert(siblings.trim().to_owned());
         }
     }
@@ -184,6 +184,25 @@ pub(crate) fn set_qos(qos: Qos) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn workers_inherit_the_initializing_threads_affinity() {
+        let count = |leader_mask: &str| {
+            allowed_cores(|path| {
+                Some(match path {
+                    "/proc/self/status" => format!("Cpus_allowed_list:\t{leader_mask}\n"),
+                    "/proc/thread-self/status" => "Cpus_allowed_list:\t0,16\n".into(),
+                    "/sys/devices/system/cpu/cpu0/topology/thread_siblings_list"
+                    | "/sys/devices/system/cpu/cpu16/topology/thread_siblings_list" => "0,16\n".into(),
+                    "/sys/devices/system/cpu/cpu1/topology/thread_siblings_list" => "1,17\n".into(),
+                    _ => return None,
+                })
+            })
+        };
+        assert_eq!(count("0,16"), Some(1));
+        assert_eq!(count("0-1,16"), Some(1));
+    }
 
     #[test]
     #[should_panic(expected = "already runs")]
