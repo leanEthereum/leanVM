@@ -47,6 +47,7 @@ public import X86.Pilot.FillCounts
 public import X86.Pilot.WotsCodeword
 public import X86.Pilot.XmulXAt
 public import X86.Pilot.WordMapGet
+public import X86.Pilot.SkipSamples
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -381,6 +382,15 @@ theorem wordMapGet [Host] (h : Host.prog = X86.Code.prog) :
   have hsp := X86.Code.F.Slot.placed h
   rw [← Nat.add_zero X86.Code.F.Slot.offset, ← hsp.label X86.Code.F.Slot.entry_at] at hs
   exact WordMapGet.spec (X86.Code.F.Get.placed h) hs
+
+/-- `verifier::transcript::Transcript::skip_samples`: its contract at its address in the program, `Sponge::sample`'s
+contract discharged. -/
+theorem skipSamples [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Skip_samples.offset) SkipSamples.Pre SkipSamples.Post := by
+  have hs := spongeSample h
+  have hsp := X86.Code.F.Sample_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hs
+  exact SkipSamples.spec (X86.Code.F.Skip_samples.placed h) hs
 
 end
 

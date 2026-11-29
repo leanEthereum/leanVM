@@ -54,6 +54,28 @@ theorem len_pending (d : DataMem) (self : BitVec 64) :
     (spongeOf d self).pending.length = (word d (self + BitVec.ofNat 64 320)).toNat := by
   simp [spongeOf]
 
+/-- The sponge reads only `self`'s 328 bytes, its count at most four. -/
+theorem spongeOf_congr {d d' : DataMem} {self : BitVec 64} (hn : (word d (self + BitVec.ofNat 64 320)).toNat ≤ 4)
+    (h : ∀ i < 328, d'.get? (self + BitVec.ofNat 64 i) = d.get? (self + BitVec.ofNat 64 i)) :
+    spongeOf d' self = spongeOf d self := by
+  have hw : ∀ o, o + 8 ≤ 328 → word d' (self + BitVec.ofNat 64 o) = word d (self + BitVec.ofNat 64 o) :=
+    fun o ho => word_congr fun i hi => by
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      exact h (o + i) (by omega)
+  have hb : d'.get? self = d.get? self := by
+    have := h 0 (by decide)
+    rwa [BitVec.add_zero] at this
+  have hc := hw 320 (by decide)
+  refine Sponge.ext ?_ ?_ ?_
+  · exact congrArg Vector.ofFn (funext fun j => congrArg UInt64.ofBitVec (hw _ (by have := j.isLt; omega)))
+  · simp only [spongeOf]
+    rw [hc]
+    refine List.map_congr_left fun i hi => ?_
+    have hi' := List.mem_range.mp hi
+    rw [hw _ (by omega), hw _ (by omega), hw _ (by omega)]
+  · simp only [spongeOf]
+    rw [hb, hw 8 (by decide), hw 16 (by decide)]
+
 /-- A pending entry's three words, from their addresses. -/
 theorem pend_words (d : DataMem) (self : BitVec 64) (i : Nat) :
     (word d (self + BitVec.ofNat 64 (224 + 24 * i + 0)), word d (self + BitVec.ofNat 64 (224 + 24 * i + 8)),
