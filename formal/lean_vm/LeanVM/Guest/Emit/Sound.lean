@@ -9,17 +9,18 @@ module
 
 public import LeanVM.Guest.Emit.CallSim
 public import LeanVM.Guest.Emit.CtlSim
+public import LeanVM.Guest.Emit.FaDefer
 
 /-!
 # The body's claim
 
 `blockSim_body`: every block of a body whose calls name callees of their arity (`aritiesL`) and
 whose returns return `nret` words (`retsL`) has its claim (`BlockSim`), each statement's from its
-kind's lemma: B1's atoms (`stmtSim_atom`, a frame address by `BodyHyps.fa`), B2's `ite` and
+kind's lemma: B1's atoms (`stmtSim_atom`, a frame address's `blockSim_cons_fa`), B2's `ite` and
 `match` (`stmtSim_ite`, `stmtSim_match`), and the calls, conditional calls (`blockSim_cons_callIf`
 in place of `blockSim_cons`), dispatches and returns (`Emit/CallSim.lean`). What the claims read
 beyond the emitter's run is `BodyHyps`: the function's bounds, its callees' contracts by name and
-arity, the return's continuation and a frame address's claim.
+arity, the return's continuation and the cells' bound.
 -/
 
 namespace LeanVM.Guest.EmitFacts
@@ -34,8 +35,8 @@ variable {E : Env}
 /-- **What a body's claims read beyond the emitter's run**, for callees among the signatures `ss`
 and returns of `nret` words: the function's bounds, each callee's contract (`CalleeOk`) at the
 arity a call names it with, the return's continuation (`RetFacts` outside `main`), `kret []` from a
-return to the caller (a tail call's, before `ret []`, the function returning nothing), and a
-frame address's claim (B1's). -/
+return to the caller (a tail call's, before `ret []`, the function returning nothing), and the
+cells' bound a frame address's claim reads (`blockSim_cons_fa`). -/
 structure BodyHyps (E : Env) (Kn : Prop) (ss : List Sig) (nret : ℕ) : Prop where
   ok : EnvOk E
   pre : Kn → BndHolds E.L E.fp E.X.pre
@@ -43,8 +44,7 @@ structure BodyHyps (E : Env) (Kn : Prop) (ss : List Sig) (nret : ℕ) : Prop whe
   ret : ∀ vs : List Core.V, vs.length = nret →
     (E.X.main = false → ∀ st k, RetFacts E st k vs → E.kret (vs.map E.σ)) ∧ (E.X.main = true → E.kret (vs.map E.σ))
   tail : nret = 0 → ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r → E.kret []
-  fa : ∀ (p : Core.V) (run : List Core.V) (b : List Core.Stmt), BlockSim E Kn b →
-    BlockSim E Kn (.atom (.frameAddr p run) :: b)
+  cl : ∀ p : Core.V, cellOf E.loc p + 1 < 2 ^ indexDepth
 
 variable {Kn : Prop} {ss : List Sig} {nret : ℕ}
 
@@ -59,7 +59,7 @@ theorem stmtSim_ret_of (hB : BodyHyps E Kn ss nret) {vs : List Core.V} (hl : vs.
 theorem consSim_atom (hB : BodyHyps E Kn ss nret) (a : Core.Atom) {b : List Core.Stmt} (hb : BlockSim E Kn b) :
     BlockSim E Kn (.atom a :: b) := by
   cases a with
-  | frameAddr p run => exact hB.fa p run b hb
+  | frameAddr p run => exact blockSim_cons_fa hB.ok (hB.cl p) hb
   | _ => exact blockSim_cons (stmtSim_atom hB.ok ⟨fun _ _ h ↦ Core.Atom.noConfusion h, trivial⟩) hb
 
 mutual
