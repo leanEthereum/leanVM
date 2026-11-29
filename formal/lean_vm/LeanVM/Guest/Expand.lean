@@ -1641,8 +1641,10 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
           fail s!"{f}: nbits <= 64 and 1 <= digit_bits <= 16"
         let dst ← bitsDest n a0 ndigits
         let value ← expr n a1
-        let (start, startCell) ← match ← tryConstIndex a5 with
-          | some k => pure (k, none)
+        -- An integer start is a bit offset, refused past `u32` (`constIndex`); only a start with no
+        -- integer reading is a runtime g-power.
+        let (start, startCell) ← match ← tryConstInt a5 with
+          | some _ => pure (← constIndex a5, none)
           | none => do pure (0, some (← expr n a5))
         emitHint (.digitsExp value nbits ndigits digitBits start startCell dst)
         return true
