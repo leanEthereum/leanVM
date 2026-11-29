@@ -981,8 +981,7 @@ private theorem leafCount_push :
       ((List.finRange 9).map fun j ↦
         ((LeanIsa.flushes j).filter fun f ↦ decide (f.1 = Side.push)).length *
           2 ^ height prog s j).sum := by
-  rw [Bus.leafCount_eq]
-  change ((((Bus.sideSources _ .push).map Bus.Source.κ).map (2 ^ ·))).sum = _
+  rw [Bus.leafCount_eq, Bus.sources_zero]
   rw [Bus.sideSources_map_κ, List.map_append, List.sum_append, sum_flatMap_replicate,
     List.map_map]
   rfl
@@ -991,8 +990,7 @@ private theorem leafCount_push :
 boundary blocks pair up. -/
 private theorem leafCount_pull :
     Bus.leafCount (leanIsaInstance prog s) 1 = Bus.leafCount (leanIsaInstance prog s) 0 := by
-  rw [leafCount_push, Bus.leafCount_eq]
-  change ((((Bus.sideSources _ .pull).map Bus.Source.κ).map (2 ^ ·))).sum = _
+  rw [leafCount_push, Bus.leafCount_eq, Bus.sources_one]
   rw [Bus.sideSources_map_κ, List.map_append, List.sum_append, sum_flatMap_replicate,
     List.map_map]
   congr 1
@@ -1000,8 +998,7 @@ private theorem leafCount_pull :
 /-- The count side has at most as many leaves as the push side. -/
 private theorem leafCount_count_le :
     Bus.leafCount (leanIsaInstance prog s) 2 ≤ Bus.leafCount (leanIsaInstance prog s) 0 := by
-  rw [leafCount_push, Bus.leafCount_eq]
-  change ((((Bus.countSources _).map Bus.Source.κ).map (2 ^ ·))).sum ≤ _
+  rw [leafCount_push, Bus.leafCount_eq, Bus.sources_two]
   rw [Bus.countSources_map_κ, sum_flatMap_replicate]
   refine le_add_left (List.sum_le_sum fun j _ ↦ ?_)
   exact Nat.mul_le_mul_right _ (counts_le_pushes j)
