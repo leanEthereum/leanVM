@@ -231,27 +231,38 @@ theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
   | nil => rfl
   | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
 
+/-- The step of `dropR` at the list `x :: xs`, `r` the drop of `xs`: the list at `0`, else `r` at the count less one.
+The count is cased by `Nat.rec`, which hands the successor case the literal below it, so it stays a literal (a
+chain of `Nat.sub` would be evaluated again at each step, quadratic in the count); a definition, so the kernel
+unfolds it in its loop rather than by a nested call. -/
+noncomputable def dropStep {α : Type} (x : α) (xs : List α) (r : ℕ → List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ => List α) (x :: xs) (fun m _ => r m) n
+
 /-- `l.drop n` by the recursor. -/
 noncomputable def dropR {α : Type} (l : List α) (n : ℕ) : List α :=
-  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x xs r n => bif Nat.beq n 0 then x :: xs else r (Nat.sub n 1)) l n
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x xs r n => dropStep x xs r n) l n
 
 theorem dropR_eq {α : Type} (l : List α) (n : ℕ) : dropR l n = l.drop n := by
   induction l generalizing n with
   | nil => cases n <;> rfl
   | cons x l ih => cases n with
     | zero => rfl
-    | succ n => show dropR l (Nat.sub (n + 1) 1) = _; rw [ih]; rfl
+    | succ n => show dropR l n = _; rw [ih]; rfl
+
+/-- The step of `takeR` at the list `x :: _`, `r` the take of the rest, the count cased as in `dropStep`. -/
+noncomputable def takeStep {α : Type} (x : α) (r : ℕ → List α) (n : ℕ) : List α :=
+  Nat.rec (motive := fun _ => List α) [] (fun m _ => x :: r m) n
 
 /-- `l.take n` by the recursor. -/
 noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
-  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x _ r n => bif Nat.beq n 0 then [] else x :: r (Nat.sub n 1)) l n
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x _ r n => takeStep x r n) l n
 
 theorem takeR_eq {α : Type} (l : List α) (n : ℕ) : takeR l n = l.take n := by
   induction l generalizing n with
   | nil => cases n <;> rfl
   | cons x l ih => cases n with
     | zero => rfl
-    | succ n => show x :: takeR l (Nat.sub (n + 1) 1) = _; rw [ih]; rfl
+    | succ n => show x :: takeR l n = _; rw [ih]; rfl
 
 /-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
 a loop helper's tail and body. -/

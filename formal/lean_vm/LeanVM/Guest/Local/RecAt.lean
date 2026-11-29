@@ -209,7 +209,7 @@ theorem canon_of_recs {st st' : LCert.St} {q : ℕ} (h : D.Canon st q) (hx : st'
 
 theorem stAt_canon (c : Ctx) (p : ℕ) : D.Canon (D.stAt c p) p := by
   unfold LCert.stAt
-  simp only [seqN_eq]
+  simp only [seqN_eq, Core.dropR_eq]
   rw [show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
   cases hd : D.stmtS.drop (p / stmtC) with
   | nil => exact .inr (.inr ⟨rfl, rfl⟩)
@@ -223,7 +223,7 @@ theorem stAt_canon (c : Ctx) (p : ℕ) : D.Canon (D.stAt c p) p := by
 
 theorem recAtP_eq (p : ℕ) : D.recAtP p = D.recAt p := by
   unfold LCert.recAtP LCert.recAt
-  rw [show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
+  rw [Core.dropR_eq, show Nat.div p stmtC = p / stmtC from rfl, show Nat.mod p stmtC = p % stmtC from rfl]
   cases hd : D.stmtS.drop (p / stmtC) with
   | nil =>
     have : D.stmtS.getD (p / stmtC) 0 = 0 := by
@@ -599,7 +599,7 @@ theorem stAt_cr (hs : D.CutsSorted) (c : Ctx) (p : ℕ) : (D.stAt c p).cr = D.cu
   rw [← dropWhile_eq_filter p _ hs]
   unfold LCert.stAt
   simp only [seqN_eq]
-  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
   cases l with
   | nil => rfl
   | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -607,7 +607,7 @@ theorem stAt_cr (hs : D.CutsSorted) (c : Ctx) (p : ℕ) : (D.stAt c p).cr = D.cu
 theorem stAt_pb (c : Ctx) (p : ℕ) : (D.stAt c p).pb = [] := by
   unfold LCert.stAt
   simp only [seqN_eq]
-  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
   cases l with
   | nil => rfl
   | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -617,7 +617,7 @@ theorem stAt_ci (hs : D.CutsSorted) (c : Ctx) (p : ℕ) :
   have h1 : (D.stAt c p).ci = D.cuts.countP (fun r ↦ Nat.blt r.1 p) := by
     unfold LCert.stAt
     simp only [seqN_eq]
-    generalize D.stmtS.drop (Nat.div p stmtC) = l
+    generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
     cases l with
     | nil => rfl
     | cons x xs => cases Nat.beq (p % stmtC) 0 <;> rfl
@@ -683,7 +683,7 @@ theorem stAt_zero (hY : D.lay.ok = true) (c : Ctx) : (D.stAt c 0).b = 0 ∧ (D.s
   have h0 : (D.lay.blk 0).cs = 0 := (Layout.root hY).2.2.1
   unfold LCert.stAt
   simp only [seqN_eq, Nat.beq_refl, Bool.cond_true, h0]
-  generalize D.stmtS.drop (Nat.div 0 stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div 0 stmtC) = l
   cases l with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons x xs => cases Nat.beq (0 % stmtC) 0 <;> exact ⟨rfl, rfl, rfl⟩

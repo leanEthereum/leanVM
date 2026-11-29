@@ -242,7 +242,7 @@ theorem option_rec_some {α : Type} {g : α → Bool} {o : Option α}
 theorem stAt_good {n : ℕ} (hroot : RootOk D n) (p : ℕ) : D.Good (D.stAt ⟨n, 0, 0⟩ p) := by
   unfold LCert.stAt
   simp only [seqN_eq]
-  generalize D.stmtS.drop (Nat.div p stmtC) = l
+  generalize Core.dropR D.stmtS (Nat.div p stmtC) = l
   cases l with
   | nil => exact ⟨hroot.1, hroot.2, rfl, rfl, rfl⟩
   | cons x xs =>

@@ -447,7 +447,7 @@ theorem spineRange_spec {d : ℕ} (hcomp : RTree.Complete d D.code) (hhc : D.hc 
     (hlv : D.lay.n ≤ codeC * D.code.leaves.length) {a m : ℕ} (h : D.spineRange a m = true) :
     ∀ j < m, D.SpineAt (a + j) := by
   unfold LCert.spineRange at h
-  simp only [Bool.and_eq_true, Nat.beq_eq] at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, Core.dropR_eq] at h
   obtain ⟨ha, h⟩ := h
   cases hd : D.code.leaves.drop (Nat.div a codeC) with
   | nil => rw [hd] at h; exact absurd h Bool.false_ne_true

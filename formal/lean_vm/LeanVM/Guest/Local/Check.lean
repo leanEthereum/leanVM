@@ -607,7 +607,7 @@ where
 noncomputable def spineRange (a m : ℕ) : Bool :=
   Nat.beq (Nat.mod a codeC) 0 &&
     List.rec (motive := fun _ ↦ Bool) false (fun x ls _ ↦ D.spineFrom m a x codeC ls)
-      (D.code.leaves.drop (Nat.div a codeC))
+      (Core.dropR D.code.leaves (Nat.div a codeC))
 
 /-- **The paths are straight**, at every offset. -/
 noncomputable def spineOk : Bool := D.spineRange 0 D.lay.n
@@ -701,7 +701,7 @@ structure St where
 noncomputable def recAtP (p : ℕ) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ) 0
     (fun x _ _ ↦ slotRec (Nat.mod (Nat.shiftRight x (stmtW * Nat.mod p stmtC)) (Nat.pow 2 stmtW)))
-    (D.stmtS.drop (Nat.div p stmtC))
+    (Core.dropR D.stmtS (Nat.div p stmtC))
 
 /-- The offset the run is at when a block of context `⟨e, t, a⟩` is entered at position `q` by
 record `y`: its start `cs` at its first position, else (back from a branch statement's arms) the
@@ -1292,7 +1292,7 @@ noncomputable def stAt (c : Ctx) (p : ℕ) : St :=
     List.rec (motive := fun _ ↦ St) ⟨0, cs, ce, c, dl, lo, ci, cr, [], tl, 0, 0, []⟩
       (fun x xs _ ↦ Bool.rec (seqN (Nat.shiftRight x (stmtW * j)) fun ax ↦ ⟨0, cs, ce, c, dl, lo, ci, cr, [], tl, ax, stmtC - j, xs⟩)
         ⟨0, cs, ce, c, dl, lo, ci, cr, [], tl, 0, 0, x :: xs⟩ (Nat.beq j 0))
-      (D.stmtS.drop (Nat.div p stmtC))
+      (Core.dropR D.stmtS (Nat.div p stmtC))
 
 /-- The body's top-level statements `ss`, from position `p` (`nb` arms before it) to `pN`, in a body
 of `n` positions (block `0`'s end, `rootOk`): the walk ends at `pN` where the next part starts (the
@@ -1304,7 +1304,7 @@ noncomputable def partOkA (ok : ℕ → St → Atom → Bool) (G : Check.Glob) (
   Option.rec (motive := fun _ ↦ Bool) false
     (fun r ↦ Nat.beq r.1 pN && Nat.beq r.2.1.tl (D.tlAt pN) &&
       bif Nat.beq pN n then r.2.1.cr.isEmpty else (D.enter r.2.1 0 c (D.recAtP pN) pN).isSome)
-    (foldL (D.stepA ok G C) ss c p (D.stAt c p) (D.ends.drop nb))
+    (foldL (D.stepA ok G C) ss c p (D.stAt c p) (Core.dropR D.ends nb))
 
 /-- `partOkA` with each atom checked against its witnesses. -/
 noncomputable def partOk (G : Check.Glob) (C : Check.Cert) : List Stmt → ℕ → ℕ → ℕ → Bool := D.partOkA (D.atomAt C) G C
