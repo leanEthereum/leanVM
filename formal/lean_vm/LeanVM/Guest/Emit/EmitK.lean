@@ -125,14 +125,10 @@ noncomputable def sIte (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Core.V
             | sA, _, _, _ => push (.fail 33) sA
         | _, _, st1 => push (.fail 34) st1
 
-/-- `emitS` at `.match_`, its arms walked by `ra`. -/
-noncomputable def sMatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core.V) (arms : List (List Core.Stmt))
-    (ra : ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St) (st : St) : St :=
-      match pop st with
-      | (s, st0) =>
-        match plumbsS X s.pre st0 with
-        | st1 =>
-          match (bif Nat.beq (Nat.land s.form 2) 2 then
+/-- A `match_`'s header: its join, frame pointer, `1` cells, join offset and the state entering its arms. -/
+noncomputable def matchHead (X : Ctx) (cl : Core.V → ℕ) (x : Core.V) (arms : List (List Core.Stmt)) (s : Site)
+    (st1 : St) : Option (ℕ × ℕ × ℕ × ℕ × St) :=
+  bif Nat.beq (Nat.land s.form 2) 2 then
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
@@ -146,7 +142,16 @@ noncomputable def sMatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core
                       (put (.set jn (.pc tJ))
                         (need (selOk X st1.sc (cl x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
-                | _, _ => none)) with
+                | _, _ => none)
+
+/-- `emitS` at `.match_`, its arms walked by `ra`. -/
+noncomputable def sMatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : Core.V) (arms : List (List Core.Stmt))
+    (ra : ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → ℕ → St → St) (st : St) : St :=
+      match pop st with
+      | (s, st0) =>
+        match plumbsS X s.pre st0 with
+        | st1 =>
+          match matchHead X cl x arms s st1 with
           | some (jn, fp, one, tJ, st2) =>
             match Nat.beq (Nat.land s.form 1) 1, s.chain with
             | false, _ =>
