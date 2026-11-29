@@ -91,6 +91,25 @@ def inW (m : MachineData) (j : Nat) : BitVec 64 :=
 
 def inp (m : MachineData) : KeccakState := Vector.ofFn fun j => UInt64.ofBitVec (inW m j.val)
 
+/-- The permutation's input reads only `self`'s state, pending scalars and count. -/
+theorem inp_congr {m m' : MachineData} (hs : selfOf m' = selfOf m)
+    (hw : ∀ o, 24 ≤ o → o + 8 ≤ 328 → word m'.dmem (selfOf m + BitVec.ofNat 64 o) = word m.dmem (selfOf m + BitVec.ofNat 64 o))
+    (hn : nOf m ≤ 4) : inp m' = inp m := by
+  have hn' : nOf m' = nOf m := by unfold nOf; rw [hs, hw 320 (by decide) (by decide)]
+  unfold inp
+  refine congrArg Vector.ofFn (funext fun j => congrArg UInt64.ofBitVec ?_)
+  have hj := j.isLt
+  unfold inW
+  rw [hn']
+  by_cases h1 : j.val < 16
+  · by_cases h2 : j.val / 4 < nOf m
+    · simp only [h1, h2, ↓reduceIte]
+      unfold pend
+      rw [hs, hw _ (by omega) (by omega), hw _ (by omega) (by omega), hw _ (by omega) (by omega)]
+    · simp only [h1, h2, ↓reduceIte]
+  · simp only [h1, ↓reduceIte]
+    rw [hs, hw _ (by omega) (by omega)]
+
 section
 variable [Host]
 
