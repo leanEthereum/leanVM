@@ -211,6 +211,8 @@ structure At13 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = Fr m + BitVec.ofNat 64 8
   r14 : st.data.regs.get64 .r14 = selfOf m
   rsi : st.data.regs.get64 .rsi = m.regs.get64 .rsi
+  rdx : st.data.regs.get64 .rdx = proofOf m
+  rcx : st.data.regs.get64 .rcx = offOf m
   kept : ∀ q ∈ kept5, st.data.regs.get64 q = m.regs.get64 q
   rbxS : word st.data.dmem (Fr m + BitVec.ofNat 64 16) = m.regs.get64 .rbx
   r14S : word st.data.dmem (Fr m + BitVec.ofNat 64 24) = m.regs.get64 .r14
@@ -316,14 +318,115 @@ theorem early {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       fun o ho => hm'.word hwf (r := 1) (by rw [hr2]; rfl) rfl ho
     have hf := hm'.sameOutside_range hwf hww2 (r := 1) (sz := 40) (lo := 8) (hi := 32) rfl (hnFr.mono (by omega)) (by decide)
     refine ⟨hpc, h1, h0, (hm'.regs .rsp _ hsp2).trans (eval_ptr rfl 8),
-      (hm'.regs .r14 _ h14).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), ?_, fun q hq => ?_, ?_, ?_, ?_, hf,
+      (hm'.regs .r14 _ h14).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)), ?_, ?_, ?_, fun q hq => ?_, ?_, ?_, ?_, hf,
       hm'.kept hwf, hm'.df⟩
     · exact hm'.regs .rsi _ wA_rsi
+    · exact (hm'.regs .rdx _ hdx).trans (load_eq (r := 0) rfl hpre.sMap (by decide))
+    · exact (hm'.regs .rcx _ hcx).trans (load_eq (r := 0) rfl hpre.sMap (by decide))
     · exact hm'.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp hk5 q hq))
     · rw [hw 16 (by decide), hs16]; rfl
     · rw [hw 24 (by decide), hs24]; rfl
     · rw [hw 32 (by decide), hs32, ← hR]
       exact load_eq (r := 1) rfl hmFr (by decide)
+
+
+/-- Back from `duplex`: the nonce absorbed and the state duplexed. -/
+structure AtRet (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 26)
+  bits : bitsOf m ≠ 0
+  lt : (offOf m).toNat < lenOf m
+  rsp : rspOf st.data = Fr m + BitVec.ofNat 64 8
+  r14 : st.data.regs.get64 .r14 = selfOf m
+  rbx : st.data.regs.get64 .rbx = UnOp.apply .trunc .W32 (m.regs.get64 .rsi)
+  kept : ∀ q ∈ kept4, st.data.regs.get64 q = m.regs.get64 q
+  lanes : ∀ j < 25, word st.data.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) = (lane (K m) j).toBitVec
+  cnt : word st.data.dmem (selfOf m + BitVec.ofNat 64 320) = 0
+  off : word st.data.dmem (selfOf m + BitVec.ofNat 64 336) = offOf m + 1
+  chk : st.data.dmem.get? (selfOf m + BitVec.ofNat 64 352) = m.dmem.get? (selfOf m + BitVec.ofNat 64 352)
+  rbxS : word st.data.dmem (Fr m + BitVec.ofNat 64 16) = m.regs.get64 .rbx
+  r14S : word st.data.dmem (Fr m + BitVec.ofNat 64 24) = m.regs.get64 .r14
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 32) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (selfOf m) 360 p ∨ InRange (F m) 1000 p)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+/-- Past the bounds check: the transcript, the frame, the proof record, the stream element. -/
+abbrev E2 (k : Nat) (m d : MachineData) : Env :=
+  Env.ofMachine d [(selfOf m, 360), (Fr m, 40), (proofOf m, 24), (elemOf m, 16)] (fun _ => 0)
+    (Host.addrOf (k + 24)).toBitVec
+
+theorem fr_nat {m : MachineData} (hpre : Pre m) :
+    (Fr m).toNat = (rspOf m).toNat - 32 ∧ (F m).toNat = (rspOf m).toNat - 1000 := by
+  have f0 := hpre.fNw
+  have hsp := hpre.sp
+  unfold NoWrap at f0
+  have hF : (F m).toNat = (rspOf m).toNat - 1000 := by
+    unfold F
+    rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]
+    simp
+  refine ⟨?_, hF⟩
+  unfold Fr
+  rw [toNat_add_ofNat _ _ (by omega)]
+  omega
+
+theorem e2_wf {k : Nat} {m : MachineData} (hpre : Pre m) {d : MachineData} (hk : Kept m.dmem d.dmem)
+    (hlt : (offOf m).toNat < lenOf m) : (E2 k m d).WF := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have f0 := hpre.fNw
+  have p0 := hpre.pNw
+  have e0 := hpre.eNw hlt
+  have sF := hpre.sF
+  have pS := hpre.pS
+  have pF := hpre.pF
+  have eS := hpre.eS hlt
+  have eF := hpre.eF hlt
+  have eP := hpre.eP hlt
+  have hsp := hpre.sp
+  unfold NoWrap at s0 f0 p0 e0
+  unfold Apart at sF pS pF eS eF eP
+  exact Env.wf_of ⟨⟨hpre.sMap.of_kept hk, hpre.sNw⟩, ⟨(hpre.fMap.shift (by omega)).of_kept hk,
+    hpre.fNw.shift (by omega) (by omega)⟩, ⟨hpre.pMap.of_kept hk, hpre.pNw⟩, ⟨(hpre.eMap hlt).of_kept hk,
+    hpre.eNw hlt⟩, trivial⟩ (by simp only [E2, Env.ofMachine_regions]; unfold Apart; simp; omega)
+
+theorem e2_match {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} (hA : At13 k m st) :
+    Match (E2 k m st.data) SA2 st.data := by
+  obtain ⟨hFr, hF⟩ := fr_nat hpre
+  have s0 := hpre.sNw
+  have p0 := hpre.pNw
+  have sF := hpre.sF
+  have pF := hpre.pF
+  have hsp := hpre.sp
+  unfold NoWrap at s0 p0
+  unfold Apart at sF pF
+  have hk0 := hA.kptm
+  have hst : ∀ a : BitVec 64, (∀ i < 8, ¬InRange (Fr m + BitVec.ofNat 64 8) 24 (a + BitVec.ofNat 64 i)) →
+      word st.data.dmem a = word m.dmem a := fun a ha => hA.frame.word ha
+  have h336 : word st.data.dmem (selfOf m + BitVec.ofNat 64 336) = offOf m := hst _ fun i hi => by range_omega
+  have h8 : word st.data.dmem (proofOf m + BitVec.ofNat 64 8) = word m.dmem (proofOf m + BitVec.ofNat 64 8) :=
+    hst _ fun i hi => by range_omega
+  have h328 : word st.data.dmem (selfOf m + BitVec.ofNat 64 328) = proofOf m := hst _ fun i hi => by range_omega
+  have l336 : (Sym.load 0 336 8).eval (E2 k m st.data) = word st.data.dmem (selfOf m + BitVec.ofNat 64 336) :=
+    load_eq (r := 0) rfl (hpre.sMap.of_kept hk0) (by decide)
+  have l328 : (Sym.load 0 328 8).eval (E2 k m st.data) = word st.data.dmem (selfOf m + BitVec.ofNat 64 328) :=
+    load_eq (r := 0) rfl (hpre.sMap.of_kept hk0) (by decide)
+  have l8 : (Sym.load 2 8 8).eval (E2 k m st.data) = word st.data.dmem (proofOf m + BitVec.ofNat 64 8) :=
+    load_eq (r := 2) rfl (hpre.pMap.of_kept hk0) (by decide)
+  have h0 : Match (E2 k m st.data) (init [360, 40, 24, 16] [(.r14, .ptr 0 0), (.rdx, .ptr 2 0), (.rcx, .load 0 336 8),
+      (.rsp, .ptr 1 8)]) st.data :=
+    match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨hA.r14.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm,
+      hA.rdx.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, hA.rcx.trans (l336.trans h336).symm,
+      hA.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
+  refine (h0.withAlias ?_).withAlias ?_
+  · show (Sym.load 0 328 8).eval (E2 k m st.data) = (E2 k m st.data).base 2 + BitVec.ofInt 64 0
+    rw [l328, h328, Env.base_eq (b := proofOf m) (n := 24) rfl]
+    exact (BitVec.add_zero _).symm
+  · show BinOp.apply .add .W64 ((Sym.load 2 8 8).eval (E2 k m st.data)) (BinOp.apply .shl .W64
+      ((Sym.load 0 336 8).eval (E2 k m st.data)) (BitVec.ofNat 64 4)) = (E2 k m st.data).base 3 + BitVec.ofInt 64 0
+    rw [l8, l336, h8, h336, Env.base_eq (b := elemOf m) (n := 16) rfl, show BitVec.ofInt 64 0 = 0#64 from rfl,
+      BitVec.add_zero]
+    simp only [BinOp.apply, low_W64, ext_W64, show shiftCount .W64 (BitVec.ofNat 64 4) = 4 from rfl]
+    rfl
 
 end
 
