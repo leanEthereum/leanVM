@@ -485,6 +485,9 @@ class Emitter:
             else:
                 self.push(('fail', 46 if k == 'match' else 45), st)
         self.plumbs(s['pre'], st)
+        if k != 'a':
+            # the block's frame addresses are written by the time a statement other than an atom has run its plumbing
+            self.need(self.fas_ok(st), 54, st)
         if k == 'a':
             self.emit_atom(s, stmt[1], st)
         elif k == 'ite':
