@@ -271,7 +271,7 @@ Family totals are `class count/instructions`.
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint`; Table/MultilinearP8P1 `selectorPoint` | env |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
 | 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
-| 137 | `verifier::multilinear::eq_kernel` | 102 | C | Spec/Multilinear/EqKernel (false: slot may overlap the point); use EqKernel.specR (Spec/Multilinear/EqKernelR) | - |
+| 137 | `verifier::multilinear::eq_kernel` | 102 | A | Table/MultilinearP8P2k `eqKernelW` (windowed, from the functional total `eqKernelF`, `Proof/Multilinear/EqKernelW`: `EqKernel.PreR`, the slot in the caller's frame, to `FreshVecE` of `Model.eqKernelRust point`; the first contract `EqKernel.spec` is false, slot may overlap the point) | from_elem::<E> (58), Scaled::new (96); env; clmul table; data: Scaled::new constant (InData) |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
 | 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
