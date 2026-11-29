@@ -388,10 +388,10 @@ theorem hint_heap {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {ch : Core.
 /-- **After a `HeapBuf` hint fires**, placed as its core atom (`bufForB`), the pointer's cell is
 written. -/
 theorem bufDst_written {cx : MCx} {fired : List Core.Hint} {st st' : MSt} {ch : Core.Hint}
-    {rh : RHint} {pw : Cell → ℕ → Bool} (hf : bufForB cx.locs pw ch rh = true)
+    {rh : RHint} {pk : V → ℕ → Bool} (hf : bufForB cx.locs pk ch rh = true)
     (hb : bufHint? (.resolved rh) = some rh) (hr : lhintIn cx fired st (.resolved rh) = some st')
     {c : ℕ} (hc : vcell cx.locs (bufDst ch) = some c) : st'.has c = true := by
-  rcases bufForB_cases hf with hf | ⟨d, s, c', k, n, rfl, rfl, hc', -, -, -⟩
+  rcases bufForB_cases hf with hf | ⟨d, s, c', k, rfl, rfl, hc', -, -⟩
   · refine hint_names hf hr _ ?_ c hc
     cases rh <;> simp only [bufHint?, reduceCtorEq] at hb <;> cases ch <;>
       simp_all [hintForB, bufDst, hintUses]
