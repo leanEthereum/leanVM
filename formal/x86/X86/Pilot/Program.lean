@@ -40,6 +40,7 @@ public import X86.Pilot.SpongeSample
 public import X86.Pilot.SpongeAbsorb
 public import X86.Pilot.GrindCheck
 public import X86.Pilot.LayerRead
+public import X86.Pilot.FoldedCount
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -329,6 +330,11 @@ program, `memcpy`'s contract discharged. -/
 theorem layerRead [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Read.offset) LayerRead.Pre LayerRead.Post :=
   LayerRead.spec (X86.Code.F.Read.placed h) (memcpy h)
+
+/-- `stable_pcs::whir_lanes::Folded::count`, the number of folded rows: its contract at its address in the program. -/
+theorem foldedCount [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Count_2.offset) FoldedCount.Pre FoldedCount.Post :=
+  FoldedCount.spec (X86.Code.F.Count_2.placed h)
 
 end
 
