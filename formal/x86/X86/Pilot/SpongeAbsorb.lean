@@ -112,6 +112,45 @@ theorem inp_after_lt {m m' : MachineData} (hs : selfOf m' = selfOf m) (hn : nOf 
   · simp only [h16, ↓reduceIte]
     rw [hs, hw _ (by omega)]
 
+/-- Lane `j` of `duplex`'s input after `absorb` of `(v0, v1)` with tag `vt` at four pending: the duplexed state, the
+entry first. -/
+def inWAbs4 (m : MachineData) (v0 v1 vt : BitVec 64) (j : Nat) : BitVec 64 :=
+  if j < 16 then (if j / 4 < 1 then [v0, v1, 0, vt].getD (j % 4) 0 else 0)
+  else (lane (keccakF1600 (inp m)) j).toBitVec
+
+def inpAbs4 (m : MachineData) (v0 v1 vt : BitVec 64) : KeccakState :=
+  Vector.ofFn fun j => UInt64.ofBitVec (inWAbs4 m v0 v1 vt j.val)
+
+/-- After `absorb` at four pending, `duplex`'s input is `inpAbs4`. -/
+theorem inp_after_eq {m m' : MachineData} (hs : selfOf m' = selfOf m)
+    (hl : ∀ j < 25, word m'.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) = (lane (keccakF1600 (inp m)) j).toBitVec)
+    (h0 : word m'.dmem (selfOf m + BitVec.ofNat 64 224) = c0Of m)
+    (h1 : word m'.dmem (selfOf m + BitVec.ofNat 64 232) = c1Of m)
+    (h2 : word m'.dmem (selfOf m + BitVec.ofNat 64 240) = tagOf m)
+    (hc : word m'.dmem (selfOf m + BitVec.ofNat 64 320) = 1) :
+    inp m' = inpAbs4 m (c0Of m) (c1Of m) (tagOf m) := by
+  have hn' : nOf m' = 1 := by
+    unfold nOf
+    rw [hs, hc]
+    rfl
+  unfold inp inpAbs4
+  refine congrArg Vector.ofFn (funext fun j => congrArg UInt64.ofBitVec ?_)
+  have hj := j.isLt
+  unfold Duplex.inW inWAbs4
+  rw [hn']
+  by_cases h16 : j.val < 16
+  · simp only [h16, ↓reduceIte]
+    by_cases hlt : j.val / 4 < 1
+    · have h0' : j.val / 4 = 0 := by omega
+      simp only [hlt, ↓reduceIte]
+      unfold Duplex.pend
+      rw [hs, h0']
+      simp only [Nat.mul_zero, Nat.add_zero]
+      rw [show 224 + 8 = 232 from rfl, show 224 + 16 = 240 from rfl, h0, h1, h2]
+    · simp only [hlt, ↓reduceIte]
+  · simp only [h16, ↓reduceIte]
+    rw [hs, hl _ hj]
+
 section
 variable [Host]
 
