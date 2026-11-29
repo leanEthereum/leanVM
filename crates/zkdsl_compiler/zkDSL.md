@@ -83,7 +83,7 @@ WIDE = N + 1             # compile-time INTEGER arithmetic (`+ - * / **`);
 def main():
     buf = StackBuf(N)    # a constant is a plain literal: usable as a size,
     x = GEN ** N         # a `**` exponent, a stack/slice index, an operand,
-    assert log(x) < WIDE # WIDE is N + 1; the exponent bound is exclusive
+    assert log(x) < WIDE # an `assert log _ < _` bound, or a `Const` argument
     return
 ```
 
@@ -399,7 +399,7 @@ Cost: **3 cycles** (leanVM's DEREF range-check trick, in the exponent) plus one 
 2. `MUL x·y` into the write-once cell holding `g^{k-1}`: the runner back-solves the complement `y = g^{k-1-e}` (the one unknown operand of a known product), and the double-write asserts `x·y = g^{k-1}`;
 3. `DEREF` through `y`: bounds the complement; a "negative" `k-1-e` would wrap to `≈ 2^64`, far beyond any memory size, so together `e ≤ k-1`.
 
-The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. If the exponent equals the bound, the complement is `g^-1` and its `DEREF` returns an execution error during witness generation.
+The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. If the exponent is at or past the bound, the complement is a negative power of `g` (`g^-1` when it equals the bound), and its `DEREF` returns an execution error during witness generation.
 
 A runtime bound written `c * GEN ** j` with `j ≥ 1` needs no `g^{-1}`: its target `c·g^{j-1}` is built directly (no instruction at all for `j = 1`), so a loop that hoists `last = n / GEN` and checks `assert log x < log(last * GEN)` pays 3 cycles a check. `assert_gpow(x)` is step 1 alone, one `DEREF`: `x = g^e` with `e` below the memory size, a lower bound with no upper one, for walks whose offsets only move forward.
 
