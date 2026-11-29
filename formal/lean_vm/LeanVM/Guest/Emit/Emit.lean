@@ -35,7 +35,7 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
   `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
-  ends and before a `ret`, `St.fas`); hints nothing (they write
+  ends and before a `ret`, `St.fas`, `open1`); hints nothing (they write
   their destinations, for freshness).
 * `ite` (`lower_if`): `SET b (pc tB)`, `JUMP c b fp`, the zero block, then, the nonzero block not
   empty, `SET e (pc tJ)`, `JUMP one e fp` and the nonzero block at `tB`; the join at `tJ` (`tB`
@@ -460,6 +460,13 @@ def join2 (sc0 : Scope) (other st : St) : St :=
 
 /-! ## Statements -/
 
+/-- A nested block (a branch's, an arm's) starts with none of its own frame addresses (`St.fas`),
+checked at its end (`emitL`). -/
+def open1 (st : St) : St := { st with fas := [] }
+
+/-- Past a nested block, the enclosing block's frame addresses again. -/
+def nest (outer st : St) : St := { st with fas := outer.fas }
+
 /-- A pending chain is entered by a `match` next, never by another statement or a block's end; a
 tail call is followed by `ret []`, never by another statement or a block's end. -/
 def chainOk : Core.Stmt → St → St
@@ -473,11 +480,6 @@ noncomputable def emitL (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stm
   | [], st => need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
   | s :: ss, st => emitL X loc fs np ss (emitS X loc fs np s (chainOk s st))
 
-/-- **A nested block** (a branch's, an arm's, a function's body): its own frame addresses, `St.fas`,
-checked at its end (`emitL`), the enclosing block's kept. -/
-noncomputable def emitB (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (b : List Core.Stmt) (st : St) : St :=
-  match emitL X loc fs np b { st with fas := [] } with
-  | st' => { st' with fas := st.fas }
 
 /-- **A statement**, consuming its site. -/
 noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt → St → St
@@ -492,12 +494,14 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
           match put (.jump (cellOf loc c) bd fp)
               (put (.set bd (.pc tB)) (need (fpOk X st1.sc fp) 30 st1)) with
           | st2 =>
-            match emitB X loc fs np z st2, n.isEmpty, cs, ts with
+            match nest st2 (emitL X loc fs np z (open1 st2)), n.isEmpty, cs, ts with
             | sA, true, _, _ => join2 st1.sc st2 (need (Nat.beq sA.pc tB) 31 sA)
             | sA, false, ed :: one :: _, tJ :: _ =>
                 match put (.jump one ed fp) (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) with
                 | sA' =>
-                  match emitB X loc fs np n (fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA')) with
+                  match fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA') with
+                  | sF =>
+                  match nest sF (emitL X loc fs np n (open1 sF)) with
                   | sB => join2 st1.sc sA' (need (Nat.beq sB.pc tJ) 32 sB)
             | sA, _, _, _ => push (.fail 33) sA
         | _, _, st1 => push (.fail 34) st1
@@ -579,8 +583,9 @@ noncomputable def emitArms (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : 
     (ent : St) : ℕ → List (List Core.Stmt) → St → St
   | _, [], st => st
   | j, a :: as, st =>
-      match emitB X loc fs np a
-          { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl } with
+      match { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl } with
+      | sF =>
+      match nest sF (emitL X loc fs np a (open1 sF)) with
       | sA =>
         match (match nx, as.isEmpty with
             | en2 :: xn :: nf :: _, _ => put (.jump one en2 fpc) (put (.slot xn nf en2) sA)
@@ -604,7 +609,7 @@ def init (np : ℕ) (main : Bool) (fp0 : ℕ) (sites : List Site) : St :=
 
 /-- **The emitter's run** over function `cf` at choices `A` in context `X`. -/
 noncomputable def run (X : Ctx) (cf : Core.Fn) (A : Choices) : St :=
-  emitB X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length cf.body (init cf.params.length X.main A.fp0 A.sites)
+  emitL X (locTrieFrom A.locs 0 .nil) A.fs cf.params.length cf.body (init cf.params.length X.main A.fp0 A.sites)
 
 /-- **The emitted code** of function `cf` at choices `A`. -/
 noncomputable def emit (X : Ctx) (cf : Core.Fn) (A : Choices) : List EInstr := (run X cf A).out.reverse
