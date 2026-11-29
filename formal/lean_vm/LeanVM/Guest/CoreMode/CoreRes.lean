@@ -57,9 +57,9 @@ These name no ghost value (`CRes.vals`, below `GB`), so they hold at an honest v
 ghost words (`CRes.holds_congr`). One family names a ghost:
 * `ml` (`mlSub`): a ghost family specialization's read of claim `jj`'s entry `[ent]·Π[gap_i]^4·g^(4jj+d)` lies in
   its caller's table, the run `[ghost₀]·g^(4j+d)` below the exponent of its parameter `limit` (its ghost the caller's
-  cell `2`, `glOk`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
+  cell `2`, `ghostDs`), its shape and its soundness its function's own (`FnReg.mlLoops`, `EndExec.MlLoopOk`).
 * `st` (`stSub`): a loop's read `[cur]·g^c` past its cursor `cur` lies in its caller's proof stream, the run
-  `[ghost₀]·[0, 8192)` (its ghosts the caller's stream and frame, `stGl`)
+  `[ghost₀]·[0, 8192)` (its ghost the caller's stream, `ghostDs`)
   (`EndExecCoreSt`).
 
 Each function's own families, read off its own data, are in its own modules (`CoreMode/Fn/<f>/Fam.lean`, registered in
@@ -322,11 +322,6 @@ theorem CRes.holds_congr {σ σ' : Val} : ∀ {r : CRes}, (∀ k ∈ r.vals, σ'
       exact ⟨c', hc', by rwa [valW_vals (w := vw σ) (w' := vw σ') fun k hk ↦ h k (Or.inr ⟨c', hc', hk⟩)]⟩
 
 /-! ## The ghost family -/
-
-/-- **A loop's links** (`CFun.gl`) to ghosts: its caller's cells `ds[j]` to ghost slots `np + j`, then the caller's
-frame address (`d = 0`) to ghost slot `np + ds.length`. -/
-def loopGl (np : ℕ) (ds : List ℕ) : List (ℕ × ℕ × ℕ) :=
-  (List.range ds.length).map (fun j ↦ (ds.getD j 0, np + j, 0)) ++ [(0, np + ds.length, 0)]
 
 /-- A ghost family specialization's `(k, ent, gap, stride, limit, links)` (`FnReg.mlLoops`). -/
 def mlK (fn : Fn) : Option (ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) := FnReg.mlLoops.lookup fn.name
