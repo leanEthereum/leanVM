@@ -12,6 +12,7 @@ public import X86.Pilot.Twiddle
 public import X86.Pilot.GkrKnown
 public import X86.Pilot.HashScalars
 public import X86.Pilot.Along
+public import X86.Pilot.WhirRow
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -106,6 +107,11 @@ theorem hashToScalars [Host] (h : Host.prog = X86.Code.prog) :
 theorem along [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Kernels_along.offset) Along.Pre Along.Post :=
   Along.spec (X86.Code.F.Kernels_along.placed h)
+
+/-- `whir_lanes::row::<F128>`, a row of a lane matrix: its contract at its address in the program. -/
+theorem whirRow [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Whir_lanes_row.offset) WhirRow.Pre WhirRow.Post :=
+  WhirRow.spec (X86.Code.F.Whir_lanes_row.placed h)
 
 /-- `keccak256::lanes::first_nonce`, the prover's grinding search: its contract at its address in the program, its
 callees' contracts (`memset`, `memcpy`, `lanes::permute::<Avx2>`) discharged. -/
