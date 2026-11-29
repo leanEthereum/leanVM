@@ -728,24 +728,16 @@ theorem keeps_sc_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : (destW 
 theorem keeps_sc_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : (hintW loc h st).sc = st.sc := by
   cases h <;> first | exact keeps_sc_destW _ _ _ | exact keeps_sc_freshL _ _ | exact keeps_sc_freshW _ _
 
-/-- A frame address filed: its base holds the frame pointer. -/
-theorem ScopeHolds.fileFa {E : Env} {st : Emit.St} (h : ScopeHolds E st.sc) {p fpc r0 : ℕ}
+/-- A frame address filed: its base holds the frame pointer, and under `E.Q` the address its word. -/
+theorem ScopeHolds.fileNew {E : Env} {sc : Scope} (h : ScopeHolds E sc) {p fpc r0 : ℕ}
     (hb : CellIs E.L E.fp fpc (.fpg 0)) (hP : E.Q → CellIs E.L E.fp p (.fpg r0)) :
-    ScopeHolds E (fileFa p fpc r0 st).sc := by
-  have hnew : ScopeHolds E { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p } := by
-    refine ⟨h.fp, h.avail, h.loads, fun p' b e w h2 ↦ ?_⟩
-    have h2' : getF (setF (fpc, r0, false) indexDepth st.sc.fa p) p' = some (b, e, w) := h2
-    rcases getF_setF_cases h2' with ⟨rfl, he⟩ | h2
-    · cases he
-      exact ⟨hb, fun h ↦ hP (h.resolve_left Bool.false_ne_true)⟩
-    · exact h.fa p' b e w h2
-  unfold Emit.fileFa
-  split
-  · rename_i b e w _
-    cases (Nat.beq b fpc && Nat.beq e r0)
-    · exact hnew
-    · exact h
-  · exact hnew
+    ScopeHolds E { sc with fa := setF (fpc, r0, false) indexDepth sc.fa p } := by
+  refine ⟨h.fp, h.avail, h.loads, fun p' b e w h2 ↦ ?_⟩
+  have h2' : getF (setF (fpc, r0, false) indexDepth sc.fa p) p' = some (b, e, w) := h2
+  rcases getF_setF_cases h2' with ⟨rfl, he⟩ | h2
+  · cases he
+    exact ⟨hb, fun h ↦ hP (h.resolve_left Bool.false_ne_true)⟩
+  · exact h.fa p' b e w h2
 
 /-- The simulation at a state with the same output, offset and chain, its scope holding. -/
 theorem Sim.keepsSc {E : Env} {st st' : Emit.St} {k : ℕ} (h : Sim E st k) (hk : Keeps st st')
@@ -962,24 +954,38 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     | cons r0 rs =>
       dsimp only at hg ⊢
       have hb := cond_of_agrees hag hg
-      rw [hb]
-      simp only [Bool.cond_true]
+      rw [hb] at hg ⊢
+      simp only [Bool.cond_true] at hg ⊢
       simp only [Bool.and_eq_true] at hb
-      refine ⟨fun hQ ↦ ?_, k, le_rfl, hs.keepsSc (keeps_fileFa _ _ _ _)
-        (hs.scope.fileFa (hs.scope.fpOk hE hb.1) (hPa p run r0 rs rfl hR)), (keeps_fileFa _ _ _ _).2.2.2.trans hc⟩
-      have hpv := hPa p run r0 rs rfl hR hQ
       have hrun : ∀ k (hk : k < run.length), cellOf E.loc run[k] = r0 + k := by
         have := hb.2
         rw [← hR, runCells_cellsOf] at this
         exact runAt_sound this
-      show IsInK (wd E.L E.fp (cellOf E.loc p)) ∧ ∀ (k : ℕ) (hk : k < run.length) (w : Parameters.E),
-        E.L.read ((wd E.L E.fp (cellOf E.loc p)).limb 0 * addressOfIndex k) = some w →
-          w = wd E.L E.fp (cellOf E.loc run[k])
-      rw [wd_of hpv, Sym.val]
-      refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, fun k hk w hw ↦ ?_⟩
-      rw [limb_ofK0, mul_assoc, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex] at hw
-      rw [hrun k hk]
-      exact (wd_of hw).symm
+      have hcell : CellIs E.L E.fp (cellOf E.loc p) (.fpg r0) → (Core.Atom.frameAddr p run).Holds E.L.read E.σ := by
+        intro hpv
+        show IsInK (wd E.L E.fp (cellOf E.loc p)) ∧ ∀ (k : ℕ) (hk : k < run.length) (w : Parameters.E),
+          E.L.read ((wd E.L E.fp (cellOf E.loc p)).limb 0 * addressOfIndex k) = some w →
+            w = wd E.L E.fp (cellOf E.loc run[k])
+        rw [wd_of hpv, Sym.val]
+        refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, fun k hk w hw ↦ ?_⟩
+        rw [limb_ofK0, mul_assoc, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex] at hw
+        rw [hrun k hk]
+        exact (wd_of hw).symm
+      unfold Emit.fileFa at hg ⊢
+      cases hfa : getF st.sc.fa (cellOf E.loc p) with
+      | some v =>
+        obtain ⟨b, e, w⟩ := v
+        rw [hfa] at hg
+        dsimp only at hg ⊢
+        have hbe := need_true hag hg
+        rw [hbe]
+        simp only [Bool.and_eq_true, Nat.beq_eq] at hbe
+        obtain ⟨rfl, rfl⟩ := hbe
+        exact ⟨fun hQ ↦ hcell ((hs.scope.fa _ _ _ _ hfa).2 (Or.inr hQ)), k, le_rfl, hs, hc⟩
+      | none =>
+        dsimp only
+        exact ⟨fun hQ ↦ hcell (hPa p run r0 rs rfl hR hQ), k, le_rfl,
+          hs.keepsSc ⟨rfl, rfl, rfl, rfl⟩ (hs.scope.fileNew (hs.scope.fpOk hE hb.1) (hPa p run r0 rs rfl hR)), hc⟩
   | hint h =>
     simp only [emitAtom]
     exact ⟨trivial, k, le_rfl, hs.keeps (keeps_hintW _ _ _) (keeps_sc_hintW _ _ _),

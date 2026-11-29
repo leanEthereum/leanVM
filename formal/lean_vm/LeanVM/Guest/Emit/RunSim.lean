@@ -511,11 +511,11 @@ theorem keeps_cond {st a b : Emit.St} {c : Bool} (ha : Keeps st a) (hb : Keeps s
   · exact hb
   · exact ha
 
-theorem keeps_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Keeps st (fileFa p fpc r0 st) := by
+theorem grows_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Grows st (fileFa p fpc r0 st) := by
   unfold fileFa
   split
-  · exact keeps_cond ⟨rfl, rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl⟩
+  · exact grows_need _ _ _
+  · exact Keeps.grows ⟨rfl, rfl, rfl, rfl⟩
 
 theorem grows_putArith (d : ℕ) (i : EInstr) (st : Emit.St) : Grows st (putArith d i st) :=
   grows_cond (grows_put i st) ((grows_put i st).trans (keeps_setAvail d i _).grows)
@@ -564,7 +564,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | frameAddr p run =>
     simp only [emitAtom]
     split
-    · exact grows_cond (keeps_fileFa _ _ _ _).grows (grows_push _ _)
+    · exact grows_cond (grows_fileFa _ _ _ _) (grows_push _ _)
     · exact grows_push _ _
   | hint h => exact (keeps_hintW _ _ _).grows
   | touch => exact grows_put _ _
@@ -817,8 +817,8 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
     dsimp only
     have h1 := (grows_pop hp).trans (grows_plumbs X s.pre st0)
     generalize plumbs X s.pre st0 = st1' at h1 ⊢
-    have h1 := h1.need (fasOk st1') 49
-    generalize need (fasOk st1') 49 st1' = st1 at h1 ⊢
+    have h1 := h1.need (fasOk st1' (st1'.fas ++ st1'.fasOut)) 49
+    generalize need (fasOk st1' (st1'.fas ++ st1'.fasOut)) 49 st1' = st1 at h1 ⊢
     cases hm : X.main with
     | true =>
       cases hc : s.cells with
@@ -865,12 +865,12 @@ theorem blockSim_nil (E : Env) (Kn : Prop) : BlockSim E Kn [] := by
   intro st k _ hs hag N hN
   have h1 := need_true hag (grows_need _ 48 _)
   have e1 : need (st.chain.isEmpty && !st.tail) 45 st = st := need_eq h1
-  have hag' : Agrees E (need (fasOk st) 48 st) := by
-    have : E.B [] st = need (fasOk st) 48 st := by
+  have hag' : Agrees E (need (fasOk st st.fas) 48 st) := by
+    have : E.B [] st = need (fasOk st st.fas) 48 st := by
       show need _ 48 (need _ 45 st) = _
       rw [e1]
     rw [← this]; exact hag
-  have e2 : need (fasOk st) 48 st = st := need_eq (need_true hag' (Grows.refl _))
+  have e2 : need (fasOk st st.fas) 48 st = st := need_eq (need_true hag' (Grows.refl _))
   have e : E.B [] st = st := by
     show need _ 48 (need _ 45 st) = st
     rw [e1, e2]
