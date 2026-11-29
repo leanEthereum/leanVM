@@ -153,6 +153,123 @@ theorem small_spec {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
 
 end
 
+/-! ## From 65 to 4096 bytes: 32 bytes a turn, then the last 32 -/
+
+/-- The loop's head and the tail. -/
+def cutsM : List Nat := [61, 69]
+
+/-- The entry for any length: the red zone and the return address, region 0, 16-byte aligned. -/
+def SE : SState := (init [48] [(.rsp, .ptr 0 40)]).withAlign 0 4
+
+sym_walk mEntry := run code jumps cutsM 0 SE
+
+/-- A turn: 32 bytes of the source at RDI, region 0; the destination's at R8, region 1. -/
+def SL : SState := init [32, 32] [] [] [] [(.reg .rdi, 0, 0), (.reg .r8, 1, 0)]
+
+sym_walk mLoop := run code jumps cutsM 61 SL
+
+/-- The tail: the first and the last 32 bytes of the source, then of the destination, regions 0 to 3 (at RSI, RSI +
+RCX, RAX, RAX + RCX), and the red zone with the return address, region 4. -/
+def STl : SState := init [32, 32, 32, 32, 48] [(.rsp, .ptr 4 40)] [] []
+  [(.reg .rsi, 0, 0), (.bin .add .W64 (.reg .rsi) (.reg .rcx), 1, 0), (.reg .rax, 2, 0),
+    (.bin .add .W64 (.reg .rax) (.reg .rcx), 3, 0)]
+
+sym_walk mTail := run code jumps cutsM 69 STl
+
+theorem mLoop_copy : copyOk mLoop.S0.mem 1 0 0 0 32 = true := by decide +kernel
+theorem mLoop_writes : writesBelow mLoop.S0 [(1, 32)] = true := by decide +kernel
+theorem mLoop_keeps : keeps SL mLoop.S0 = true := by decide +kernel
+theorem mTail_head : copyOk mTail.S0.mem 2 0 0 0 32 = true := by decide +kernel
+theorem mTail_tail : copyOk mTail.S0.mem 3 0 1 0 32 = true := by decide +kernel
+theorem mTail_writes : writesBelow mTail.S0 [(2, 32), (3, 32), (4, 40)] = true := by decide +kernel
+theorem mTail_keeps : keeps STl mTail.S0 = true := by decide +kernel
+
+/-- A mask of the bits from `k` up keeps the multiple of `2 ^ k` below. -/
+theorem land_mask (x k : Nat) (hx : x < 2 ^ 64) (hk : k ≤ 64) : x &&& (2 ^ 64 - 2 ^ k) = x / 2 ^ k * 2 ^ k := by
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [show 2 ^ 64 - 2 ^ k = (2 ^ (64 - k) - 1) * 2 ^ k by
+      rw [Nat.sub_mul, Nat.one_mul, ← Nat.pow_add, Nat.sub_add_cancel hk],
+    Nat.testBit_and, Nat.testBit_mul_two_pow, Nat.testBit_mul_two_pow, Nat.testBit_two_pow_sub_one,
+    Nat.testBit_div_two_pow]
+  by_cases h1 : k ≤ i
+  · simp only [h1, decide_true, Bool.true_and, Nat.sub_add_cancel h1]
+    by_cases h2 : i < 64
+    · simp [show i - k < 64 - k by omega]
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) (by omega)))]
+      simp
+  · simp [h1]
+
+theorem mask_ne (x : BitVec 64) (k : Nat) (hk : k ≤ 5) (hx : 65 ≤ x.toNat) :
+    (x &&& BitVec.ofNat 64 (2 ^ 64 - 2 ^ k)) ≠ BitVec.ofNat 64 (2 ^ k) := fun h => by
+  have hp := Nat.two_pow_pos k
+  have h32 : 2 ^ k ≤ 32 := by
+    have := Nat.pow_le_pow_right (show 0 < 2 by decide) hk; simpa using this
+  have h1 := congrArg BitVec.toNat h
+  rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.sub_lt (by decide) hp),
+    Nat.mod_eq_of_lt (by omega), land_mask _ _ x.isLt (by omega)] at h1
+  have h2 : x.toNat / 2 ^ k = 1 := Nat.eq_of_mul_eq_mul_right hp (by rw [h1, Nat.one_mul])
+  have h3 := Nat.lt_mul_div_succ x.toNat hp
+  rw [h2] at h3
+  omega
+
+theorem mask16 (x : BitVec 64) (hx : 65 ≤ x.toNat) : (x &&& 18446744073709551600#64) ≠ 16#64 :=
+  mask_ne x 4 (by decide) hx
+theorem mask8 (x : BitVec 64) (hx : 65 ≤ x.toNat) : (x &&& 18446744073709551608#64) ≠ 8#64 :=
+  mask_ne x 3 (by decide) hx
+theorem mask4 (x : BitVec 64) (hx : 65 ≤ x.toNat) : (x &&& 18446744073709551612#64) ≠ 4#64 :=
+  mask_ne x 2 (by decide) hx
+theorem mask2 (x : BitVec 64) (hx : 65 ≤ x.toNat) : (x &&& 18446744073709551614#64) ≠ 2#64 :=
+  mask_ne x 1 (by decide) hx
+
+section
+variable [Host]
+
+/-- The loop's head, `i` turns done. -/
+structure Inv (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 61)
+  lt : 32 * i + 32 < len m
+  rdx : reg st.data .rdx = BitVec.ofNat 64 (len m - 32 * i)
+  rdi : reg st.data .rdi = src m + BitVec.ofNat 64 (32 * i)
+  r8 : reg st.data .r8 = dst m + BitVec.ofNat 64 (32 * i)
+  rax : reg st.data .rax = dst m
+  rsi : reg st.data .rsi = src m
+  rcx : reg st.data .rcx = BitVec.ofNat 64 (len m - 32)
+  rsp : rspOf st.data = rspOf m
+  saved : Saved m st.data
+  copied : ∀ t < 32 * i, st.data.dmem.get? (dst m + BitVec.ofNat 64 t) =
+    some ((m.dmem.get? (src m + BitVec.ofNat 64 t)).getD 0)
+  frame : SameOutside m.dmem st.data.dmem (InRange (dst m) (len m))
+
+/-- The tail, `c` turns done, the last ending at most 32 bytes from the end. -/
+structure AtTail (k : Nat) (m : MachineData) (c : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 69)
+  lt : 32 * c < len m
+  ge : len m ≤ 32 * c + 32
+  rax : reg st.data .rax = dst m
+  rsi : reg st.data .rsi = src m
+  rcx : reg st.data .rcx = BitVec.ofNat 64 (len m - 32)
+  rsp : rspOf st.data = rspOf m
+  saved : Saved m st.data
+  copied : ∀ t < 32 * c, st.data.dmem.get? (dst m + BitVec.ofNat 64 t) =
+    some ((m.dmem.get? (src m + BitVec.ofNat 64 t)).getD 0)
+  frame : SameOutside m.dmem st.data.dmem (InRange (dst m) (len m))
+
+omit [Host] in
+theorem zone_toNat {m : MachineData} (hpre : Pre m) : (zone m).toNat = (rspOf m).toNat - 40 ∧ 40 ≤ (rspOf m).toNat := by
+  have hnw := hpre.zNw
+  unfold NoWrap zone at hnw
+  have hsp : 40 ≤ (rspOf m).toNat := by
+    rcases Nat.lt_or_ge (rspOf m).toNat 40 with h | h
+    · have h1 : (rspOf m - BitVec.ofNat 64 40).toNat = (rspOf m).toNat + 2 ^ 64 - 40 := by
+        rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+      omega
+    · exact h
+  refine ⟨?_, hsp⟩
+  unfold zone; rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
+
+end
+
 end
 
 end X86.Pilot.Memcpy

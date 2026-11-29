@@ -263,7 +263,8 @@ macro "walk_ret" : tactic =>
 /-- A leaf's branch conditions, `h : CondsOk env cs`, as plain facts over the environment's registers. -/
 macro "walk_conds" " at " h:ident : tactic =>
   `(tactic| simp only [CondsOk, AllOf, Sym.eval, SBool.eval, BinOp.apply, UnOp.apply, CmpOp.apply, low_W64, ext_W64,
-    Env.ofMachine_regs, Bool.not_eq_true', Bool.not_eq_false', beq_iff_eq, beq_eq_false_iff_ne, and_true, ne_eq]
+    Env.ofMachine_regs, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Bool.not_eq_false', beq_iff_eq,
+    beq_eq_false_iff_ne, and_true, ne_eq]
     at $h:ident)
 
 end X86.Sym
