@@ -1555,27 +1555,45 @@ def residual_query_slow(x, fold_cs, tail_cs, prefix_len: Const, yr_log: Const, v
     return prod
 
 
-def level_residual_slow(positions, fold_cs, tail_cs, lam, zero, n_queries: Const, prefix_len: Const, yr_log: Const, vanish: Const):
+def level_residual_slow(positions, fold_cs, tail_cs, lam, zero, batches_g, rest_g, prefix_len: Const, yr_log: Const, vanish: Const):
     # On a level with a zero challenge (zero = 1), where b_t = 0 leaves the factored chains
     # nothing to divide by: lam^2 sum_q lam^q (the query's unfactored weight); 0 otherwise.
+    # The query count, RES_BATCH b + r with batches_g = g^b and rest_g = g^r, is runtime, so
+    # levels of one column shape share this code.
     out = StackBuf(1)
     if zero == 0:
         out[0] = zero
     else:
-        out[0] = level_residual_sum(positions, fold_cs, tail_cs, lam, n_queries, prefix_len, yr_log, vanish)
+        out[0] = level_residual_sum(positions, fold_cs, tail_cs, lam, batches_g, rest_g, prefix_len, yr_log, vanish)
     return out[0]
 
 
-def level_residual_sum(positions, fold_cs, tail_cs, lam, n_queries: Const, prefix_len: Const, yr_log: Const, vanish: Const):
-    # lam^2 sum_q lam^q (the query's unfactored weight), over g^n_queries queries.
-    acc = HeapBuf(GEN ** (n_queries + 1))
-    pw = HeapBuf(GEN ** (n_queries + 1))
-    acc[GEN ** 0] = 0
-    pw[GEN ** 0] = lam * lam
-    for xq in mul_range(1, GEN ** n_queries):
-        acc[xq * GEN] = acc[xq] + pw[xq] * residual_query_slow(positions[xq], fold_cs, tail_cs, prefix_len, yr_log, vanish)
-        pw[xq * GEN] = pw[xq] * lam
-    return acc[GEN ** n_queries]
+def level_residual_sum(positions, fold_cs, tail_cs, lam, batches_g, rest_g, prefix_len: Const, yr_log: Const, vanish: Const):
+    # lam^2 sum_q lam^q (the query's unfactored weight) over the n = RES_BATCH b + r queries, in
+    # level_residual's order: RES_BATCH an iteration, then the r left one at a time. Each step
+    # carries the sum and lam^(2 + q) in two cells.
+    st = HeapBuf((batches_g * rest_g * GEN) ** 2)
+    st[GEN ** 0] = 0
+    st[GEN ** 1] = lam * lam
+    for xr in mul_range(1, batches_g):
+        batch = positions * xr ** RES_BATCH
+        rec = st * xr * xr
+        acc = rec[GEN ** 0]
+        pw = rec[GEN ** 1]
+        for k in unroll(0, RES_BATCH):
+            acc = acc + pw * residual_query_slow(batch[GEN ** k], fold_cs, tail_cs, prefix_len, yr_log, vanish)
+            pw = pw * lam
+        rec[GEN ** 2] = acc
+        rec[GEN ** 3] = pw
+    rest = st * batches_g ** 2
+    tail = positions * batches_g ** RES_BATCH
+    for xq in mul_range(1, rest_g):
+        rq = rest * xq * xq
+        w = residual_query_slow(tail[xq], fold_cs, tail_cs, prefix_len, yr_log, vanish)
+        rq[GEN ** 2] = rq[GEN ** 0] + rq[GEN ** 1] * w
+        rq[GEN ** 3] = rq[GEN ** 1] * lam
+    end = rest * rest_g ** 2
+    return end[GEN ** 0]
 
 
 def level_positions(word0, fs0, fs1, fs2, fs3, fs4, positions, win_ptrs, tabs, squeezes_g, depth: Const, cap_depth: Const):
@@ -1875,7 +1893,7 @@ def open_stacked(m_idx: Const, rate_sel, fs0, fs1, fs2, fs3, fs4, target, commit
         # a zero challenge its slow sum, into the total, and lam^(n+2) * (the challenges after
         # the level) * (its high chain) into the claim
         zero = is_zero(level_after[GEN ** lvl])
-        slow = match(log(rate_sel), range(0, LIG_N_RATES), lambda r: level_residual_slow(level_pos, fold_challenges * GEN ** LIG_RESIDUAL_FOLD_OFF[ml], tail_challenges, ood_scalars[GEN ** (lvl + 1)], zero, LIG_QUERIES[ml + r * LIG_RATE_STRIDE], LIG_RESIDUAL_PREFIX_LEN[ml], yr_log, LIG_LOG_MSG_COLS[ml] * (LIG_LOG_MSG_COLS[ml] + 1) // 2))
+        slow = level_residual_slow(level_pos, fold_challenges * GEN ** LIG_RESIDUAL_FOLD_OFF[ml], tail_challenges, ood_scalars[GEN ** (lvl + 1)], zero, rates[4 * lvl + 2], rates[4 * lvl + 3], LIG_RESIDUAL_PREFIX_LEN[ml], yr_log, LIG_LOG_MSG_COLS[ml] * (LIG_LOG_MSG_COLS[ml] + 1) // 2)
         acc = inner_chain * GEN ** (2 * lvl)
         acc[GEN ** 2] = acc[GEN ** 0] + level_scale[GEN ** lvl] * h + slow
         acc[GEN ** 3] = acc[GEN ** 1] + level_scales[GEN ** lvl] * level_after[GEN ** lvl] * h_high
