@@ -1,6 +1,6 @@
 module
 
-public import FORS.Base.VirtualOnce
+public import FORS.Scheme.RandomOracle
 public import Mathlib.Data.Nat.Choose.Cast
 public import Mathlib.Probability.Distributions.Poisson.Basic
 
