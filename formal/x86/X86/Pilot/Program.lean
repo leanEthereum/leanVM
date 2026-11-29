@@ -68,6 +68,7 @@ public import X86.Pilot.WotsMessageDigest
 public import X86.Pilot.F128Inv
 public import X86.Pilot.DaDigest
 public import X86.Pilot.LayerMulAdd
+public import X86.Pilot.Transpose64
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -590,6 +591,12 @@ the program. -/
 theorem layerMulAdd [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Layer_mul_add.offset) LayerMulAdd.Pre LayerMulAdd.Post :=
   LayerMulAdd.spec (X86.Code.F.Layer_mul_add.placed h)
+
+/-- `stable_keccak_gkr::witness::transpose64`, a 64 by 64 bit matrix transposed in place: its contract at its address
+in the program. -/
+theorem transpose64 [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Witness_transpose64.offset) Transpose64.Pre Transpose64.Post :=
+  Transpose64.spec (X86.Code.F.Witness_transpose64.placed h)
 
 end
 
