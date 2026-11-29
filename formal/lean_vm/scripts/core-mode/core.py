@@ -545,7 +545,7 @@ def code_checks(k):
 def common(k):
     """The fields every route's check shares: the advice's hints, the code fetched, its operands, the powers (by key: its
     index in the program only in the glue, `GlueA`, `GlueC`)."""
-    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) {DK} {DK} {LEN_LE} rfl, '
+    return (f'hints := Mode.hintsEq_of_fn (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl, '
             f'fetch := Exec.guest_fetches Fn.«{k}».code_mem, '
             f'small := Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem), '
             f'pows := Exec.PowTree.ok_of_okW Fn.«{k}».pows_ok, fpows := Exec.PowTree.ok_of_okW Fn.«{k}».fpows_ok')
@@ -920,7 +920,7 @@ def loop_long(k, j, frame):
     out = ''.join(thm(k, 'loop_' + n, st, LEN if n.endswith('len') else DK) for n, st in parts)
     out += thm(k, 'loop_hints', f'∀ i < {code}.length, Mode.hintsAt Data.adviceHints (funC.entry + i) = '
                f'Mode.hintsAt cfun.frame.hints (funC.entry + i)',
-               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) {DK} {DK} {LEN_LE} rfl')
+               f'Mode.hintsEq_of_fn (K := {K}) (j := Fn.«{k}».idx) (d := Fn.«{k}».advice) (by kernel_rfl) {DK} {LEN_LE} rfl')
     out += thm(k, 'loop_fetch', f'Exec.Fetches guestProgram funC.entry {code}',
                f'Exec.guest_fetches Fn.«{k}».code_mem')
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
@@ -1140,7 +1140,7 @@ def main(check=False):
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
         data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
-                'meta import LeanVM.Guest.Packed.NatLit\n\nset_option Elab.async false\n')
+                'meta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.Guest.KernelRfl\n\nset_option Elab.async false\n')
         pub = lambda ms: ''.join('public import %s\n' % m for m in sorted(ms))
         # past `SPLIT_W`, the core data apart (`Defs`) and the independent checks in windows beside each other
         lits = ''.join(fa_lit(k) for k in ks)
