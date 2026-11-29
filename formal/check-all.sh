@@ -284,7 +284,7 @@ together() {
 executables() {
   once executables || return 0
   step "lean_vm: the executables"
-  (cd lean_vm && lake build "${EXES[@]}")
+  python3 -I lake-build.py lean_vm "${EXES[@]}"
   touch "$log/exes.ok"
 }
 
