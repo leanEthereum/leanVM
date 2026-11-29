@@ -422,7 +422,8 @@ pub(crate) fn build_leaves(
         let mut stage4 = [MaybeUninit::uninit(); CHUNK / 4];
         let mut stage16 = [MaybeUninit::uninit(); CHUNK / 16];
         // The GKR reads all three levels long after this pass has evicted them.
-        let stream = primitives::stream::Stream::new();
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let stream = unsafe { primitives::stream::Stream::new() };
         for z0 in rows.clone().step_by(CHUNK) {
             let len = CHUNK.min(rows.len());
             let (leaves, fours, sixteens) = (&mut stage[..len], &mut stage4[..len / 4], &mut stage16[..len / 16]);

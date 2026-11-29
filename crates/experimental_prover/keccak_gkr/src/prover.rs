@@ -595,7 +595,8 @@ impl<'a> Round<'a> {
                 // SAFETY: each task owns its rows of `dst`, among the `to.len()` it holds.
                 let out = unsafe { ptr.slice((to.live * segment + group * t) * ROW, n * ROW) };
                 // Built in cache for the round values, then published: the next round reads them.
-                primitives::stream::Stream::new().copy(out, &rows[..n * ROW]);
+                // SAFETY: the region drops at the end of this statement, before anything else accesses what it copies.
+                unsafe { primitives::stream::Stream::new() }.copy(out, &rows[..n * ROW]);
             },
             Sums::merge,
         );

@@ -238,7 +238,8 @@ fn transpose_forward_ntt_sparse_ext(
     let kept_ptr = parallel::SendPtr(kept.as_mut_ptr().cast::<F128>());
     parallel::for_each_chunk(window / strip, |first, end| {
         let (mut sum, mut tile) = (vec![F128::ZERO; rows * strip], vec![F128::ZERO; rows * strip]);
-        let stream = primitives::stream::Stream::new();
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let stream = unsafe { primitives::stream::Stream::new() };
         for c in first..end {
             let run_replica = |tile: &mut [F128], replica: usize| {
                 for (r, row) in tile.chunks_exact_mut(strip).enumerate() {

@@ -179,7 +179,8 @@ impl<'a> Rebuild<'a> {
             // One octet of lanes of a batch of residues is 64 lanes of one transform.
             let stage_len = rows * BATCH * 8;
             // `built` is far larger than a node's L3 share and is read only after every task: its lines stream.
-            let stream = primitives::stream::Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { primitives::stream::Stream::new() };
             with_scratch(2 * stage_len, |all| {
                 let (stage, scratch) = all.split_at_mut(stage_len);
                 for t in lo..hi {

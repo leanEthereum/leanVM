@@ -80,7 +80,8 @@ fn next_level(current: &[F128]) -> Vec<F128> {
             let stage = &mut stage[..destination.len()];
             let start = 4 * ROWS * task;
             let stage = products_into(&current[start..start + 4 * stage.len()], stage);
-            Stream::new().copy(destination, stage);
+            // SAFETY: the region drops at the end of this statement, before anything else accesses what it copies.
+            unsafe { Stream::new() }.copy(destination, stage);
         });
     } else {
         products_into(&current[..4 * full_rows], &mut next[..full_rows]);
@@ -395,7 +396,8 @@ impl QuaternaryLayerState {
         // `slot.len()` being one the compiler cannot fold away.
         #[cfg(target_arch = "x86_64")]
         let window = |base: usize, destination: &mut [MaybeUninit<F128>]| {
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { Stream::new() };
             let mut rows = folded(base, destination.len() / 4);
             for slot in destination.chunks_mut(8) {
                 let mut both = [F128::ZERO; 8];
@@ -481,7 +483,8 @@ impl QuaternaryLayerState {
                 .filter(|(_, ones)| !ones)
                 .fold([F128::ZERO; 4], |acc, (run, _)| add4(acc, eq.sum(run, summand)));
             // The next round reads the destination; this round reads only the local stage.
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { Stream::new() };
             let len = 4 * (end_row - 2 * first);
             // SAFETY: tasks own disjoint ranges of the output.
             unsafe { stream.copy(dst.slice(8 * first, len), &stage[..len]) };
@@ -746,7 +749,8 @@ mod vertical {
         let ones = inputs.each_ref().map(|input| coarsen(input.ones, 1));
         let task = |i: usize| {
             let (t, first) = tasks[i];
-            let stream = Stream::new();
+            // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+            let stream = unsafe { Stream::new() };
             let mut message = Message::new(eq, first);
             for g in first..(first + TASK).min(n_out[t]) {
                 // Identity rows fold to identity rows, which add nothing, and their

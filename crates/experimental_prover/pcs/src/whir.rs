@@ -384,7 +384,8 @@ fn fold_and_msg_lsb(f: &[F128], b: &[F128], r: F128) -> (Vec<F128>, Vec<F128>, S
             adjacent_dots(fo, bo)
         };
         let (mut sf, mut sb) = ([MaybeUninit::uninit(); FOLD_STAGE], [MaybeUninit::uninit(); FOLD_STAGE]);
-        let st = primitives::stream::Stream::new();
+        // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+        let st = unsafe { primitives::stream::Stream::new() };
         for s in (0..len).step_by(FOLD_STAGE) {
             let k = FOLD_STAGE.min(len - s);
             let at = 2 * (base + s)..2 * (base + s + k);
