@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.FieldAxpy
+public import X86.Pilot.PolyEval
+public import X86.Pilot.MulBaseUnreduced
 public import X86.Pilot.KeccakF
 public import X86.Pilot.Memset
 public import X86.Pilot.Permute
@@ -40,6 +42,21 @@ namespace X86.Pilot
 theorem fieldAxpy [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.Pre FieldAxpy.Post :=
   FieldAxpy.spec (X86.Code.F.Field_axpy.placed h) (X86.Code.F.Field_mul.placed h)
+
+/-- `field::mul`'s contract at its address in the program. -/
+theorem fieldMul [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Field_mul.offset) FieldMul.Pre FieldMul.Post :=
+  FieldMul.spec (X86.Code.F.Field_mul.placed h)
+
+/-- `multilinear::poly_eval`'s contract at its address in the program. -/
+theorem polyEval [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Multilinear_poly_eval.offset) PolyEval.Pre PolyEval.Post :=
+  PolyEval.spec (X86.Code.F.Multilinear_poly_eval.placed h)
+
+/-- `mul_base_unreduced`'s contract at its address in the program. -/
+theorem mulBaseUnreduced [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Mul_base_unreduced.offset) MulBaseUnreduced.Pre MulBaseUnreduced.Post :=
+  MulBaseUnreduced.spec (X86.Code.F.Mul_base_unreduced.placed h)
 
 /-- `memcpy`'s contract at its label in the program. -/
 theorem memcpy [Host] (h : Host.prog = X86.Code.prog) : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post := by
