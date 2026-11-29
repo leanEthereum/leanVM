@@ -217,12 +217,6 @@ end
 
 /-! ## A path's `HeapBuf`s -/
 
-/-- A `HeapBuf` hint's pointer. -/
-def bufDst : Core.Hint → V
-  | .alloc d _ => d
-  | .allocDyn d _ => d
-  | _ => default
-
 /-- A `HeapBuf` hint's size under `σ`: its constant, or the exponent of its size word. -/
 noncomputable def bufSize (σ : Val) : Core.Hint → ℕ
   | .alloc _ n => n

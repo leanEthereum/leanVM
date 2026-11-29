@@ -50,9 +50,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Core
 /-! ## Names -/
 
 /-- The values an atom names: `atomUses` but a `frameAddr`'s run, which the address does not
-write. -/
+write, and a dynamic `HeapBuf`'s size, which its defining event names (the back end may fold a
+constant size into the reservation, which then fires before the size's cell is written). -/
 def atomNames : Atom → List V
   | .frameAddr p _ => [p]
+  | .hint (.allocDyn d _) => [d]
   | a => atomUses a
 
 /-- The values an event names. -/

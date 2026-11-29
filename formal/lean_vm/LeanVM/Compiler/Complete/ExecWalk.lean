@@ -195,7 +195,7 @@ structure Ok : Prop where
   words : HintWordsStmt
   /-- C, the instance's `HeapBuf`s. -/
   bufRes : ∀ (k : ℕ) (ch : Core.Hint) (rh : RHint) (n sz : ℕ), (bufHints X.es)[k]? = some ch →
-    hintForB X.pf.locs ch rh = true →
+    bufForB X.pf.locs (powAt X.M X.fp) ch rh = true →
     (∀ v ∈ hintUses ch, ∀ c, cellP X.pf.locs v = some c → X.M (X.fp + c) = X.σ v) →
     (∀ d s, ch = .allocDyn d s → X.σ s = ofK (g ^ sz)) →
     (bases X.I.cur X.bufs)[k]? = some n → X.bufs[k]? = some sz →
@@ -226,11 +226,12 @@ def isBufEv : Ev → Bool
   | .atom (.hint h) => isHeapBufB h
   | _ => false
 
-/-- **Named so far**: a parameter, a value an event done names (a `HeapBuf` atom apart), or a
-value of one of the first `nb` `HeapBuf`s of the path (whose hints fired). -/
+/-- **Named so far**: a parameter, a value an event done names (a `HeapBuf` atom apart), or the
+pointer of one of the first `nb` `HeapBuf`s of the path (whose hints fired; a `HeapBuf` names only
+its pointer). -/
 def Named (en : List Ev) (st : MSt) (nb : ℕ) (v : V) : Prop :=
   v ∈ X.tf.core.params ∨ (∃ e ∈ doneEv en st, isBufEv e = false ∧ v ∈ e.names) ∨
-    ∃ k < nb, ∃ h, (bufHints X.es)[k]? = some h ∧ v ∈ hintUses h
+    ∃ k < nb, ∃ h, (bufHints X.es)[k]? = some h ∧ v = bufDst h
 
 /-- The steps whose writes are on the track: but this instance's `HeapBuf` atoms whose hint has not
 fired (the `nb` first fired). -/
@@ -272,10 +273,11 @@ def TOut (pc : ℕ) (a : Track) (e : ℕ) (next : Track → Prop) (kj : E → E 
 def bufsOf (hs : List LHint) : List RHint := hs.filterMap bufHint?
 
 /-- **The `HeapBuf` hints at an instruction pair with the path's**: the `k`-th of those at `pos`
-is placed as the `nb + k`-th `HeapBuf` atom of the path (`hintForB`). -/
+is placed as the `nb + k`-th `HeapBuf` atom of the path (`bufForB`, a folded size's cell holding
+its power of `g`). -/
 def PairsAt (pos nb : ℕ) : Prop :=
   ∀ k rh, (bufsOf (hintsAt X.cx pos))[k]? = some rh →
-    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ hintForB X.pf.locs ch rh = true
+    ∃ ch, (bufHints X.es)[nb + k]? = some ch ∧ bufForB X.pf.locs (powAt X.M X.fp) ch rh = true
 
 /-- **A jump table read through cell `x` from slot `first` lands in the tables**: the cell holds
 `g` to a selector `j`, slot `first + j` one of the tables'. -/
