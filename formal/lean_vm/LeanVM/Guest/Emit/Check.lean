@@ -142,10 +142,12 @@ not discharge: a function with them takes the local check (`runSound_of_localPas
 def retOk (cf : Core.Fn) (C : Cert) : Bool :=
   lastRet cf.body && retsL C.nret cf.body && C.post.isEmpty && (!C.facts.fpOne || Nat.beq C.nret 0)
 
-/-- **The entry's check**: the parameters in the cells from `2` (`runAt`), and a loop helper's own
+/-- **The entry's check**: the cells within the cells' tree (`indexDepth`), the parameters in the
+cells from `2` (`runAt`), and a loop helper's own
 frame pointer cell `A.fp0`, the scope's at entry, one its entry environment holds the frame pointer
 (written by its caller). -/
 noncomputable def entryOk (cf : Core.Fn) (C : Cert) (A : Choices) : Bool :=
+  Nat.blt C.locs.length (2 ^ indexDepth) && C.locs.all (fun c ↦ Nat.blt (c + 1) (2 ^ indexDepth)) &&
   runAt (locTrieFrom C.locs 0 .nil) 2 cf.params &&
     (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with
       | some (.fpg 0) => true
