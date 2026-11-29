@@ -67,6 +67,7 @@ public import X86.Pilot.XmssTh
 public import X86.Pilot.WotsMessageDigest
 public import X86.Pilot.F128Inv
 public import X86.Pilot.DaDigest
+public import X86.Pilot.LayerMulAdd
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -583,6 +584,12 @@ theorem daDigest [Host] (h : Host.prog = X86.Code.prog) :
   have hsp := X86.Code.F.Sample_2.placed h
   rw [← Nat.add_zero X86.Code.F.Sample_2.offset, ← hsp.label X86.Code.F.Sample_2.entry_at] at hsm
   exact DaDigest.spec (X86.Code.F.Da_digest.placed h) hkh hnw (memcpy h) hab hdx hsm
+
+/-- `stable_keccak_gkr::layer::mul_add`, `acc += a * b` over polynomials of `F128`: its contract at its address in
+the program. -/
+theorem layerMulAdd [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Layer_mul_add.offset) LayerMulAdd.Pre LayerMulAdd.Post :=
+  LayerMulAdd.spec (X86.Code.F.Layer_mul_add.placed h)
 
 end
 
