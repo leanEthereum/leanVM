@@ -6,10 +6,10 @@
   `state_step` (`StateStepF`, with `StateStepFootT`), `col`, `constant`, `prod` (their posts' `FormIn`), `bytecode`
   (`BytecodeF`) and `memory_cols` (`MemoryColsF`, with `MemoryColsFootT`). The `Flushes`' value is carried as
   `FlushesInBuild.FlIn` from `state_step` to `bytecode`, across the block `alloc` returns and the stores into it.
-  The five operands' values are kept across the later builders (`fv_call`) and copied into the block (`cpb_vals`),
-  which `bytecode` reads as a slice (`SliceV`). `memory_cols`' columns are the static array's two words
-  (`DataRef.Words`), in the static data between the heap's end and `NEXT`'s word (`ColsKept`). The result is
-  moved to `sret` (`fin_flushes`).
+  The five operands' values are kept across the later builders (`FlushesBuildF.fv_call`) and copied into the block
+  (`FlushesBuildF.cpb_vals`), which `bytecode` reads as a slice (`SliceV`). `memory_cols`' columns are the static
+  array's two words (`DataRef.Words`), in the static data between the heap's end and `NEXT`'s word (`ColsKept`).
+  The result is moved to `sret` (`FlushesBuildF.fin_flushes`).
 
   ## Main definitions
 
@@ -17,11 +17,11 @@
 
   ## Main results
 
-  * `fl_eq`, `fv_call`, `fl_call`, `cpb_vals`, `fin_flushes`, `p84F`, `p44F`, `p19F`, `totalF`
+  * `fl_eq`, `p84F`, `p44F`, `p19F`, `ent_flushes`, `totalF`
 -/
 
 import Rv64mc.Proof.Layout.FlushesSetT
-import Rv64mc.Proof.Layout.FlushesInBuild
+import Rv64mc.Proof.Layout.FlushesBuildF
 import Rv64mc.Proof.Layout.StateStepF
 import Rv64mc.Proof.Layout.BytecodeF
 import Rv64mc.Proof.Layout.MemoryColsF
@@ -48,6 +48,8 @@ open Rv64mc.Proof.Layout.FlushesInBuild (FlIn keep_call formIn_call formIn_keep'
 open Rv64mc.Proof.Layout.FlushesSetT (PreT PostT OutT cs Hi self_nat fstep cpo fin_ok cpb fnat cpb_keep cpbA cpbB
   cpbC cpbD cpbH cpb_ok pstep Above Above.mono ent ent_ok alloc_step)
 open Rv64mc.Gen.Verifier.Layout.FlushesSet (Link tmpl d_c16_fd223b85_words)
+open Rv64mc.Proof.Layout.FlushesBuildF (fl_keepP fl_call fv_call Vals5 BCPreF BCPostF bc_specF cpb_vals MCPreF
+  MCPostF mc_specF mcPostF_elim mc_preF fin_flushes)
 open LeanVM.Protocol.Verifier (Form Flushes)
 
 variable {env : Env}
@@ -83,6 +85,11 @@ abbrev fl1 : Flushes := Model.FlushesRust.bytecode fl0 0 6 2 ops
 /-- `memory_cols`' address. -/
 abbrev addr : Form := Model.prodRust 1 2 0
 
+/-- The five operands' values, `FlushesBuildF.Vals5` at `ops`. -/
+abbrev SetVals (env : Env) (M : MachineState) (B top lo : Word) : Prop :=
+  Vals5 env M B top lo (Model.colRust 2 0) (Model.colRust 3 0) (Model.colRust 4 0) (Model.constantRust z)
+    (Model.constantRust z)
+
 /-- **The binary's value is the Model's.** -/
 theorem fl_eq : Model.FlushesRust.memoryCols fl1 addr 5 (d_c16_fd223b85_words.map BitVec.toNat) =
     Model.flushesSetRust := by
@@ -92,82 +99,13 @@ theorem fl_eq : Model.FlushesRust.memoryCols fl1 addr 5 (d_c16_fd223b85_words.ma
 
 /-! ## `memory_cols` and the return -/
 
-/-- `memory_cols`' functional and total preconditions, sealed so that the executor leaves them as one goal. -/
-@[irreducible] def MCPreF (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  MemoryColsF.PreF env fl1 addr 5 d_c16_fd223b85_words regs m ∧ MemoryColsT.PreT env regs m
-
-/-- `memory_cols`' functional and footprint postconditions, sealed so that the executor keeps them as one
-    hypothesis. -/
-@[irreducible] def MCPostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :
-    Prop :=
-  MemoryColsF.PostF env fl1 addr d_c16_fd223b85_words regs m r' m' ∧ MemoryColsFootT.PostF env regs m r' m'
-
-theorem mc_specF {p : Lprog (Op Reg) Reg} {i need : Nat} (h : MemoryColsF.SpecF env p i need)
-    (h' : MemoryColsFootT.SpecF env p i need) :
-    HoldsT env p i need (MCPreF env) (MCPostF env) PairT.OutT AbortStop := by
-  unfold MCPreF MCPostF; exact (h fl1 addr 5 _).and_both h'
-
-/-- **`memory_cols`' precondition** at the call: `FlushesSetT.mc_pre`'s, `self` holding `fl1`, the product at
-    `top - 48` holding `addr`, the static array's two words, between the heap's end and `NEXT`'s word. -/
-theorem mc_preF {m M : MachineState} {top : Word} {R' : Reg → Word} {N : Nat} {D : DataRef}
-    (hW : Windows env top m) (h16 : top.toNat % 16 = 0) (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
-    (hF : FInv env m (top + 18446744073709551448#64) N M) (hD : FormT env M (top + 18446744073709551568#64))
-    (hcw : inWindow (D.hi + D.lo) 16 = true) (hca : (D.hi + D.lo).toNat % 8 = 0)
-    (hdw : DataRef.Words env D d_c16_fd223b85_words)
-    (hck : env.heapEnd.toNat ≤ (D.hi + D.lo).toNat ∧ (D.hi + D.lo).toNat + 16 ≤ env.nextAddr.toNat)
-    (hst : env.Static M) (hv : FlushesIn env M (top + 18446744073709551448#64) fl1)
-    (hA : FormIn 0#64 (env.next M) M (top + 18446744073709551568#64) addr)
-    (r2 : R' .x2 = top + 18446744073709551440#64) (r10 : R' .x10 = top + 18446744073709551448#64)
-    (r11 : R' .x11 = top + 18446744073709551568#64) (r12 : R' .x12 = 5#64) (r13 : R' .x13 = D.hi + D.lo)
-    (r14 : R' .x14 = 2#64) :
-    MCPreF env R' M := by
-  have h0 := FlushesSetT.mc_pre hW h16 hlim hF hD hcw hca r2 r10 r11 r13 r14
-  unfold FlushesSetT.MCPre at h0
-  have hc := inWindow_iff.1 hcw
-  unfold MCPreF MemoryColsF.PreF
-  refine ⟨⟨h0, by rw [r10]; exact hv, by rw [r11]; exact hA, by rw [r12]; rfl, ?_, by rw [r14]; rfl, ?_⟩, h0⟩
-  · rw [r13]
-    exact ⟨by simp only [d_c16_fd223b85_words, List.length_cons, List.length_nil]; omega, fun k hk => hdw M hst k hk⟩
-  · rw [r13]
-    exact .inr (.inr ⟨hck.1, by simp only [d_c16_fd223b85_words, List.length_cons, List.length_nil]; omega⟩)
-
-/-- **The return's value**: `self` copied to `sret` holds what `self` held. -/
-theorem fin_flushes {m M : MachineState} {top ret : Word} {regs : Reg → Word} {N : Nat} {fl : Flushes}
-    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 176 ≤ top.toNat) (hpre : PreT env regs m)
-    (h2 : regs .x2 = top) (hM : MemOk env top Tactic.F cs [ret, regs .x8, regs .x9] m M)
-    (hF : FInv env m (top + 18446744073709551448#64) N M) (hv : FlushesIn env M (top + 18446744073709551448#64) fl) :
-    FlushesIn env (cpo M (regs .x10) top) (regs .x10) fl := by
-  obtain ⟨⟨ha1, ha2⟩, hal⟩ := hpre
-  rw [h2] at ha1
-  have hlay := env.layout
-  have htl := hW.top_le
-  obtain ⟨q168, q176⟩ := self_nat (top := top) (by omega)
-  set d := regs .x10 with hd
-  have a8 : (d + 8#64).toNat = d.toNat + 8 := toNat_add_ofNat (by omega)
-  have a16 : (d + 16#64).toNat = d.toNat + 16 := toNat_add_ofNat (by omega)
-  have a24 : (d + 24#64).toNat = d.toNat + 24 := toNat_add_ofNat (by omega)
-  have a32 : (d + 32#64).toNat = d.toNat + 32 := toNat_add_ofNat (by omega)
-  have a40 : (d + 40#64).toNat = d.toNat + 40 := toNat_add_ofNat (by omega)
-  have gM : ∀ x : Word, (x.toNat < d.toNat ∨ d.toNat + 48 ≤ x.toNat) → (cpo M d top).getMem x = M.getMem x :=
-    fun x hx => by unfold cpo; repeat rw [get_ne (by omega)]
-  have hn : env.next (cpo M d top) = env.next M := gM _ (.inl (by omega))
-  have e : ∀ c k : Word, top + c + k = top + (c + k) := fun c k => BitVec.add_assoc ..
-  have hM1 := hM.1
-  refine flushesIn_move hF.1.1 hF.1.2.1 hv (by rw [hn]) (fun x hx => gM x (.inl (by have := hM1.2.1; omega)))
-    ?_ ?_ ?_ ?_ ?_ ?_
-  · unfold cpo; repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)])
-  · rw [e]; unfold cpo; (repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)])); rfl
-  · rw [e]; unfold cpo; (repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)])); rfl
-  · rw [e]; unfold cpo; rw [MachineState.getMem_setMem_eq]; rfl
-  · rw [e]; unfold cpo; (repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)])); rfl
-  · rw [e]; unfold cpo; (repeat (first | rw [MachineState.getMem_setMem_eq] | rw [get_ne (by omega)])); rfl
-
 set_option rv_sym.heap true in
 /-- **From label 84** (pc 169): `memory_cols`, the copy to `sret`, the return, with `self` holding `fl1` and the
     product at `top - 48` holding `addr`. -/
 theorem p84F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needM : Nat} (hnM : 176 + needM ≤ need)
-    (hmc : HoldsT env p L.memoryCols.idx needM (MCPreF env) (MCPostF env) PairT.OutT AbortStop)
+    (hmc : HoldsT env p L.memoryCols.idx needM (MCPreF env fl1 addr 5 d_c16_fd223b85_words)
+      (MCPostF env fl1 addr d_c16_fd223b85_words) PairT.OutT AbortStop)
     (hcw : inWindow (L.d_c16_fd223b85.hi + L.d_c16_fd223b85.lo) 16 = true)
     (hca : (L.d_c16_fd223b85.hi + L.d_c16_fd223b85.lo).toNat % 8 = 0)
     (hdw : DataRef.Words env L.d_c16_fd223b85 d_c16_fd223b85_words)
@@ -198,11 +136,14 @@ theorem p84F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
   rv_symT hp with [hL, hnM] using [hmc]
   · exact (hM trivial).2.2.1
   · exact (hM trivial).1.2.1
-  · exact mc_preF hW h16 hlim (hF trivial) (hD trivial) hcw hca hdw hck (hM trivial).2.2.1 (hv trivial) (hA trivial)
-      rfl rfl rfl rfl rfl rfl
+  · have hc := inWindow_iff.1 hcw
+    refine mc_preF ?_ hdw (by simp only [d_c16_fd223b85_words, List.length_cons, List.length_nil]; omega)
+      (by simp only [d_c16_fd223b85_words, List.length_cons, List.length_nil]; omega) (hM trivial).2.2.1 (hv trivial)
+      (hA trivial) rfl rfl rfl rfl rfl
+    rw [show MemoryColsT.PreT env = FlushesSetT.MCPre env from by unfold FlushesSetT.MCPre; rfl]
+    exact FlushesSetT.mc_pre hW h16 hlim (hF trivial) (hD trivial) hcw hca rfl rfl rfl rfl rfl
   all_goals
-    unfold MCPostF MemoryColsF.PostF MemoryColsFootT.PostF at hret1_16
-    obtain ⟨⟨-, hv1⟩, ⟨hP1, -⟩, hg1⟩ := hret1_16
+    obtain ⟨hv1, hP1, hg1⟩ := mcPostF_elim hret1_16
     obtain ⟨M1, F1⟩ := fstep hW hlim (hM trivial) (hF trivial) hret1_14 rfl hret1_17 hret1_15 hP1 hg1
     obtain ⟨-, -, -, t1, t2, t3, -⟩ := id M1
   · exact t1
@@ -226,167 +167,12 @@ theorem p84F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
     · rw [Tactic.rf_get_x27]; exact k27
   · simp only [MachineState.code_setMem]; rw [hret1_17]; exact (hM trivial).2.1
 
-/-! ## Values kept by a builder into a slot -/
-
-/-- **A `Flushes`' value kept by a builder into a frame slot `d`**: it writes nothing below `NEXT` nor `self`. -/
-theorem fl_keepP {M M2 : MachineState} {top d : Word} {R' : Reg → Word} {fl : Flushes}
-    (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
-    (hf : env.Frame (top + 18446744073709551440#64) (Term.Out R' M) M M2) (r10 : R' .x10 = d)
-    (hd : top.toNat - 120 ≤ d.toNat) (hF : FlushesFormT env M (top + 18446744073709551448#64))
-    (hv : FlushesIn env M (top + 18446744073709551448#64) fl) :
-    FlushesIn env M2 (top + 18446744073709551448#64) fl := by
-  have hlay := env.layout
-  obtain ⟨q168, q176⟩ := self_nat (top := top) (by omega)
-  have x2 := hf.2.1
-  have ho : ∀ x : Word, Term.Out R' M x → d.toNat ≤ x.toNat := fun x h => by
-    unfold Term.Out InRange at h; rw [r10] at h; exact h.1
-  exact flushesIn_keep hF.1 hF.2.1 hv hf.1
-    (fun x hx => keep_call hf (by omega) (.inr hx) fun h => by have := ho x h; have := hf.1; omega)
-    fun b l1 l2 => keep_call hf (by omega) (.inl (by omega)) fun h => by have := ho b h; omega
-
-/-- **`FlIn` kept by a builder into `d`**, a frame slot at or above `top - 120` or a word in `[N, NEXT)`. -/
-theorem fl_call {M M2 : MachineState} {top d : Word} {R' : Reg → Word} {fl : Flushes} {N : Nat}
-    (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
-    (hf : env.Frame (top + 18446744073709551440#64) (Term.Out R' M) M M2) (r10 : R' .x10 = d)
-    (hd : top.toNat - 120 ≤ d.toNat ∨ (N ≤ d.toNat ∧ d.toNat + 24 ≤ (env.next M).toNat))
-    (hN : N ≤ (env.next M).toNat)
-    (hv : FlIn env N M (top + 18446744073709551448#64) fl) : FlIn env N M2 (top + 18446744073709551448#64) fl := by
-  have hlay := env.layout
-  obtain ⟨q168, q176⟩ := self_nat (top := top) (by omega)
-  have x2 := hf.2.1
-  have n2 := hf.1
-  have ho : ∀ x : Word, Term.Out R' M x → d.toNat ≤ x.toNat := fun x h => by
-    unfold Term.Out InRange at h; rw [r10] at h; exact h.1
-  refine hv.keep (fun x hx => keep_call hf (by omega) (.inr (by omega)) fun h => ?_)
-    fun b l1 l2 => keep_call hf (by omega) (.inl (by omega)) fun h => ?_
-  · have := ho x h; rcases hd with hd | hd <;> omega
-  · have := ho b h
-    unfold Term.Out InRange at h; rw [r10] at h; simp only [Layouts.Form.byteSize] at h
-    rcases hd with hd | hd <;> omega
-
-/-- **A `Form`'s value kept by a builder into a frame slot `d`**: its header apart from `d`'s, in the frame or below
-    `NEXT`. -/
-theorem fv_call {M M2 : MachineState} {top d b lo : Word} {R' : Reg → Word} {f : Form}
-    (hlim : env.stackLimit.toNat + 176 ≤ top.toNat) (htl : top.toNat ≤ 0xc0000000)
-    (hf : env.Frame (top + 18446744073709551440#64) (Term.Out R' M) M M2) (r10 : R' .x10 = d)
-    (hd : top.toNat - 120 ≤ d.toNat)
-    (hb : (top.toNat - 120 ≤ b.toNat ∧ b.toNat + 24 ≤ top.toNat ∧ (b.toNat + 24 ≤ d.toNat ∨ d.toNat + 24 ≤ b.toNat)) ∨
-      b.toNat + 24 ≤ (env.next M).toNat)
-    (h : FormIn lo (env.next M) M b f) : FormIn lo (env.next M2) M2 b f := by
-  have hlay := env.layout
-  obtain ⟨q168, q176⟩ := self_nat (top := top) (by omega)
-  have x2 := hf.2.1
-  have n2 := hf.1
-  have ho : ∀ x : Word, Term.Out R' M x → d.toNat ≤ x.toNat ∧ x.toNat < d.toNat + 24 := fun x h => by
-    unfold Term.Out InRange at h; rw [r10] at h; simp only [Layouts.Form.byteSize] at h; exact h
-  refine formIn_call h hf (by omega) (by rcases hb with hb | hb <;> omega) (by rcases hb with hb | hb <;> omega)
-    (fun x l1 l2 h => ?_) fun x l1 l2 h => by have := ho x h; omega
-  have := ho x h
-  rcases hb with hb | hb <;> omega
-
-/-! ## The block and `bytecode` -/
-
-/-- The five operands' values in the frame and the block, their buffers in `[lo, NEXT)`. -/
-def Vals5 (env : Env) (M : MachineState) (B top lo : Word) : Prop :=
-  FormIn lo (env.next M) M B (Model.colRust 2 0) ∧
-    FormIn lo (env.next M) M (top + 18446744073709551496#64) (Model.colRust 3 0) ∧
-    FormIn lo (env.next M) M (top + 18446744073709551520#64) (Model.colRust 4 0) ∧
-    FormIn lo (env.next M) M (top + 18446744073709551544#64) (Model.constantRust z) ∧
-    FormIn lo (env.next M) M (top + 18446744073709551568#64) (Model.constantRust z)
-
-/-- `bytecode`'s functional precondition, sealed so that the executor leaves it as one goal. -/
-@[irreducible] def BCPreF (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  BytecodeF.PreF env fl0 ops regs m
-
-/-- `bytecode`'s functional postcondition, sealed so that the executor keeps it as one hypothesis. -/
-@[irreducible] def BCPostF (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) :
-    Prop :=
-  BytecodeF.PostF env fl0 ops regs m r' m'
-
-theorem bc_specF {p : Lprog (Op Reg) Reg} {i need : Nat} (h : BytecodeF.SpecF env p i need) :
-    HoldsT env p i need (BCPreF env) (BCPostF env) PairT.OutT AbortStop := by
-  unfold BCPreF BCPostF; exact h fl0 ops
-
-/-- A header's three words read through a copy. -/
-theorem hw3 {M M' : MachineState} {a a' : Word} (h0 : M'.getMem a' = M.getMem a)
-    (h8 : M'.getMem (a' + 8#64) = M.getMem (a + 8#64)) (h16 : M'.getMem (a' + 16#64) = M.getMem (a + 16#64)) :
-    ∀ j, j < 3 → M'.getMem (a' + BitVec.ofNat 64 (8 * j)) = M.getMem (a + BitVec.ofNat 64 (8 * j)) := by
-  intro j hj
-  rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl
-  · simpa using h0
-  · exact h8
-  · exact h16
-
-/-- **After the copy into the block**: `self` holds `fl0` and the block the five operands, `bytecode`'s functional
-    precondition. -/
-theorem cpb_vals {m M : MachineState} {top ret B lo : Word} {regs : Reg → Word} {N : Nat}
-    (hW : Windows env top m) (hlim : env.stackLimit.toNat + 176 ≤ top.toNat)
-    (hM : MemOk env top Tactic.F cs [ret, regs .x8, regs .x9] m M) (hF : FInv env m (top + 18446744073709551448#64) N M)
-    (b1 : N ≤ B.toNat) (b3 : B.toNat + 120 ≤ (env.next M).toNat) (hlo : B.toNat + 120 ≤ lo.toNat)
-    (hfl : FlIn env N M (top + 18446744073709551448#64) fl0) (hV : Vals5 env M B top lo)
-    (hBC : ∀ R' : Reg → Word, R' .x2 = top + 18446744073709551440#64 → R' .x10 = top + 18446744073709551448#64 →
-      R' .x13 = top + 18446744073709551544#64 → FlushesSetT.BCPre env R' (cpb M B top)) :
-    ∀ R' : Reg → Word, R' .x2 = top + 18446744073709551440#64 → R' .x10 = top + 18446744073709551448#64 →
-      R' .x13 = top + 18446744073709551544#64 → BCPreF env R' (cpb M B top) := by
-  intro R' r2 r10 r13
-  have hlay := env.layout
-  have htl := hW.top_le
-  have hx := hM.1.2.1
-  have hFN := hF.2.2
-  have hBE : B.toNat + 120 ≤ env.heapEnd.toNat := by omega
-  have hB120 : B.toNat + 120 < 2 ^ 64 := by have := env.heapEnd.isLt; omega
-  obtain ⟨q168, q176⟩ := self_nat (top := top) (by omega)
-  obtain ⟨t120, t112, t104, t96, t88, t80, t72, t64, t56, t48, t40, t32⟩ := fnat (top := top) (by omega)
-  have kp : ∀ x : Word, ¬ ((B.toNat + 24 ≤ x.toNat ∧ x.toNat < B.toNat + 120) ∨
-      (top.toNat - 72 ≤ x.toNat ∧ x.toNat < top.toNat - 48)) → (cpb M B top).getMem x = M.getMem x :=
-    fun x hx' => cpb_keep hB120 (by omega) hx'
-  have hn : env.next (cpb M B top) = env.next M := kp _ (by omega)
-  have hK : KeepsIn M (cpb M B top) lo (env.next M) := fun x l1 l2 => kp x (by omega)
-  have h0 := hBC R' r2 r10 r13
-  unfold FlushesSetT.BCPre at h0
-  unfold BCPreF BytecodeF.PreF
-  refine ⟨h0, ?_, ?_⟩
-  · rw [r10]
-    exact (hfl.keep (fun x hx' => kp x (by omega)) fun b l1 l2 => kp b (by omega)).get (by rw [hn]; exact hFN.2)
-  rw [r13, show top + 18446744073709551544#64 + 8#64 = top + 18446744073709551552#64 from by
-    rw [BitVec.add_assoc]; rfl, show top + 18446744073709551544#64 + 16#64 = top + 18446744073709551560#64 from by
-    rw [BitVec.add_assoc]; rfl]
-  obtain ⟨-, w8, w16⟩ := cpbH (M := M) hBE hlim htl
-  rw [w8, w16]
-  have e : ∀ c k : Word, B + c + k = B + (c + k) := fun c k => BitVec.add_assoc ..
-  have et : ∀ c k : Word, top + c + k = top + (c + k) := fun c k => BitVec.add_assoc ..
-  have fin : ∀ (a : Word) (f : Form), FormIn lo (env.next M) (cpb M B top) a f →
-      FormIn 0#64 (env.next (cpb M B top)) (cpb M B top) a f := fun a f h => by
-    rw [hn]; exact formIn_lo h (by simp)
-  obtain ⟨v0, v1, v2, v3, v4⟩ := hV
-  refine ⟨rfl, by simp only [ops, List.length_cons, List.length_nil]; omega, fun k hk => ?_⟩
-  simp only [ops, List.length_cons, List.length_nil] at hk
-  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 by omega) with rfl | rfl | rfl | rfl | rfl
-  · rw [show B + BitVec.ofNat 64 (24 * 0) = B from BitVec.add_zero B]
-    exact fin _ _ (formIn_keep' v0 (by omega) (fun x l1 l2 => kp x (by omega)) hK)
-  · obtain ⟨u0, u8, u16⟩ := cpbA (M := M) hBE hlim htl
-    refine fin _ _ (formIn_move v1 (hw3 u0 ?_ ?_) hK)
-    · rw [e, et]; exact u8
-    · rw [e, et]; exact u16
-  · obtain ⟨u0, u8, u16⟩ := cpbB (M := M) hBE hlim htl
-    refine fin _ _ (formIn_move v2 (hw3 u0 ?_ ?_) hK)
-    · rw [e, et]; exact u8
-    · rw [e, et]; exact u16
-  · obtain ⟨u0, u8, u16⟩ := cpbC (M := M) hBE hlim htl
-    refine fin _ _ (formIn_move v3 (hw3 u0 ?_ ?_) hK)
-    · rw [e, et]; exact u8
-    · rw [e, et]; exact u16
-  · obtain ⟨u0, u8, u16⟩ := cpbD (M := M) hBE hlim htl
-    refine fin _ _ (formIn_move v4 (hw3 u0 ?_ ?_) hK)
-    · rw [e, et]; exact u8
-    · rw [e, et]; exact u16
-
 set_option rv_sym.heap true in
 /-- **From label 44** (pc 89): `FlushesSetT.p44`'s run, `self` holding `fl0` as of `NEXT = N` and the five operands
-    their values (`Vals5`), then `p84F`. -/
+    their values (`SetVals`), then `p84F`. -/
 theorem p44F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     {need needB needP : Nat} (hnB : 176 + needB ≤ need) (hnP : 176 + needP ≤ need)
-    (hbc : HoldsT env p L.bytecode.idx needB (BCPreF env) (BCPostF env) PairT.OutT AbortStop)
+    (hbc : HoldsT env p L.bytecode.idx needB (BCPreF env fl0 ops) (BCPostF env fl0 ops) PairT.OutT AbortStop)
     (hprod : ProdAlT.prodSpecT env p L.prod.idx needP)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
     (hstop : ∀ fr st r' m', AbortStop regs m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
@@ -408,7 +194,7 @@ theorem p44F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
       Above M (top + 18446744073709551520#64) ((R .x9).toNat + 120) →
       Above M (top + 18446744073709551544#64) ((R .x9).toNat + 120) →
       Above M (top + 18446744073709551568#64) ((R .x9).toNat + 120) →
-      FlIn env N M (top + 18446744073709551448#64) fl0 → (R .x9).toNat + 120 ≤ lo.toNat → Vals5 env M (R .x9) top lo →
+      FlIn env N M (top + 18446744073709551448#64) fl0 → (R .x9).toNat + 120 ≤ lo.toNat → SetVals env M (R .x9) top lo →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 89, ret, top⟩ :: rest, R, M⟩ := by
   intro R M N lo r2 r8 hH hM hF b1 b2 b3 f0 f1 f2 f3 f4 a0 a1 a2 a3 a4 hfl hlo hV
   have hlim : env.stackLimit.toNat + 176 ≤ top.toNat := by omega
@@ -422,7 +208,7 @@ theorem p44F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
   replace F1 : True → FInv env m (top + 18446744073709551448#64) N (cpb M (R .x9) top) := fun _ => F1
   replace BCF : True → ∀ R' : Reg → Word, R' .x2 = top + 18446744073709551440#64 →
       R' .x10 = top + 18446744073709551448#64 → R' .x13 = top + 18446744073709551544#64 →
-      BCPreF env R' (cpb M (R .x9) top) := fun _ => BCF
+      BCPreF env fl0 ops R' (cpb M (R .x9) top) := fun _ => BCF
   replace hM : True → MemOk env top Tactic.F cs [ret, regs .x8, regs .x9] m M := fun _ => hM
   replace hF : True → FInv env m (top + 18446744073709551448#64) N M := fun _ => hF
   have hx9 : 0x10000000 ≤ (R .x9).toNat ∧ (R .x9).toNat + 120 ≤ 0x78000000 := by
@@ -468,7 +254,7 @@ theorem p19F {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (t
       Above M (top + 18446744073709551520#64) ((R .x9).toNat + 120) →
       Above M (top + 18446744073709551544#64) ((R .x9).toNat + 120) →
       Above M (top + 18446744073709551568#64) ((R .x9).toNat + 120) →
-      FlIn env N M (top + 18446744073709551448#64) fl0 → (R .x9).toNat + 120 ≤ lo.toNat → Vals5 env M (R .x9) top lo →
+      FlIn env N M (top + 18446744073709551448#64) fl0 → (R .x9).toNat + 120 ≤ lo.toNat → SetVals env M (R .x9) top lo →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 89, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M N, R .x2 = top + 18446744073709551440#64 → R .x8 = regs .x10 → Hi regs R →
       MemOk env top Tactic.F cs [ret, regs .x8, regs .x9] m M → FInv env m (top + 18446744073709551448#64) N M →
@@ -623,8 +409,8 @@ theorem totalF (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
   have hss' := ss_specF hss hssF
   have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
     halloc.mono_stop fun _ _ _ _ _ h => h.1
-  have hbc' := bc_specF hbc
-  have hmc' := mc_specF hmc hmcF
+  have hbc' := bc_specF hbc fl0 ops
+  have hmc' := mc_specF hmc hmcF fl1 addr 5 d_c16_fd223b85_words
   have hdw := hd.words (List.mem_singleton_self _)
   rv_autoT hp stop [39] with [hL, hnS, hnA] using [hss', hal', hpanic]
   all_goals
