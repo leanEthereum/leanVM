@@ -119,7 +119,7 @@ cargo leanvm-bench --prover stable fibonacci --n <steps>
 - No rayon. One pool per tree, one tree per process: never add a second pool. The CPU tiers share experimental's.
 - Shared crates dispatch through `isa::Prover::map_collect`. `lean_da` encodes on one thread.
 - Nested dispatch panics. A task of either pool dispatches on neither.
-- The thread count is set before a pool starts, by `isa::Prover::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential.
+- The thread count is set before a pool starts, by `isa::Prover::set_num_threads` (`lean_vm::setup`, `--threads`). `1` is strictly sequential. Stable runs dispatches inline on the caller until the count is fixed (`set_num_threads`, `num_threads()` or `parallel::init()`); its workers are started over `pthread_create` and wait on futex words, so the FV binary's pool reaches no std code.
 
 ## Three verifiers, one protocol
 

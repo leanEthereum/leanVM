@@ -29,6 +29,7 @@ static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 fn main() {
     bench_harness::init_tracing_from_env();
+    parallel::init();
 
     let log_n = env_usize("PCS_LOG_N", 22);
     let log_inv_rate = env_usize("PCS_LOG_INV_RATE", MIN_LOG_INV_RATE);

@@ -27,6 +27,7 @@ pub struct Report {
 /// measured ones, and verify the proof. The output is not committed: a claim on it is bound in the transcript, as the
 /// VM's memory bus does.
 pub fn run(n: usize, depth: usize, log_inv_rate: usize, plan: Plan) -> Report {
+    parallel::init();
     let shape = Shape::new(n, depth);
     let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15 ^ n as u64);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();

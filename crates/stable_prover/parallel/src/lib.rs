@@ -1,36 +1,54 @@
 //! Fixed-size thread pool for flat data-parallel kernels.
 //! Workers claim ranges from one shared counter, which also balances cores of different speeds.
+//! Dispatches run on the calling thread alone until the thread count is fixed ([`set_num_threads`], [`num_threads`],
+//! [`init`]); the first dispatch after starts the workers.
 //! Dispatches cannot nest: a dispatch from a pool task panics, and one from a thread a task spawned can deadlock.
 //! Task panics are resumed on the dispatcher after every worker has stopped.
+//!
+//! The pool's machinery reaches the operating system only through `os`: start a thread, wait on a 32-bit word, wake
+//! its waiters. On Linux that is `pthread_create` and the futex system call.
 
 use std::any::Any;
-use std::cell::Cell;
+use std::cell::{Cell, UnsafeCell};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, Once, OnceLock};
+use std::ptr::null_mut;
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 
-static NUM_THREADS: OnceLock<usize> = OnceLock::new();
+/// Worker count including the dispatcher, `0` until fixed.
+static NUM_THREADS: AtomicUsize = AtomicUsize::new(0);
 
-/// Worker count including the dispatcher: [`set_num_threads`]'s, else one per physical core (the logical CPUs, halved
-/// where Linux says SMT is active: a second hardware thread per core slows a proof).
-///
-/// Out of line, as [`for_each_chunk`]'s dispatch is: the pool's machinery stays in functions of its own.
+/// Worker count including the dispatcher: [`set_num_threads`]'s, else fixed now to one per physical core (the logical
+/// CPUs, halved where Linux says SMT is active: a second hardware thread per core slows a proof).
 #[must_use]
-#[inline(never)]
 pub fn num_threads() -> usize {
-    *NUM_THREADS.get_or_init(|| {
-        let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
-        let smt = std::fs::read_to_string("/sys/devices/system/cpu/smt/active").is_ok_and(|s| s.trim() == "1");
-        if smt { (logical / 2).max(1) } else { logical }
-    })
+    match NUM_THREADS.load(Ordering::Relaxed) {
+        0 => {
+            let default = default_num_threads();
+            match NUM_THREADS.compare_exchange(0, default, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => default,
+                Err(set) => set,
+            }
+        }
+        n => n,
+    }
 }
 
-/// Fixes [`num_threads`] before the pool starts; `0` keeps the default. Panics if it is already another.
+fn default_num_threads() -> usize {
+    let logical = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let smt = std::fs::read_to_string("/sys/devices/system/cpu/smt/active").is_ok_and(|s| s.trim() == "1");
+    if smt { (logical / 2).max(1) } else { logical }
+}
+
+/// Fixes [`num_threads`] before the pool starts; `0` fixes the default. Panics if it is already another.
 pub fn set_num_threads(n: usize) {
     if n == 0 {
+        let _ = num_threads();
         return;
     }
-    let set = *NUM_THREADS.get_or_init(|| n);
+    let set = match NUM_THREADS.compare_exchange(0, n, Ordering::Relaxed, Ordering::Relaxed) {
+        Ok(_) => n,
+        Err(set) => set,
+    };
     assert_eq!(set, n, "the thread pool already runs with {set} threads");
 }
 
@@ -43,6 +61,9 @@ const CLAIM_DIVISOR: usize = 4;
 
 /// Largest range claimed in one scheduling step.
 const MAX_CLAIM_BATCH: usize = 1 << 12;
+
+/// A worker's stack, in bytes: the size `std::thread` gives by default.
+const STACK: usize = 2 << 20;
 
 thread_local! {
     static IN_TASK: Cell<bool> = const { Cell::new(false) };
@@ -78,101 +99,121 @@ impl Task {
     }
 }
 
-/// A work unit: its task over ranges tiling `0..n_tasks`. The dispatcher waits for every worker to finish the job
-/// before it returns, so the closure outlives every call.
+/// A work unit: its task over ranges tiling `0..n_tasks`, on `threads` workers. The dispatcher waits for every worker
+/// to finish the job before it returns, so the closure outlives every call.
 #[derive(Clone, Copy)]
 struct Job {
     task: Task,
     n_tasks: usize,
+    threads: usize,
 }
 
-// SAFETY: the closure behind the task is `Sync`, and it outlives every worker's use of it (see `Job`).
-unsafe impl Send for Job {}
-
-/// What the workers wait on: the current job, numbered by its generation, and how many workers sleep on `start`.
-struct State {
-    generation: usize,
-    job: Option<Job>,
-    sleeping: usize,
-}
+/// The job before the first dispatch: no tasks.
+unsafe fn no_task(_: *const (), _: usize, _: usize) {}
 
 /// Idle spins before a worker or the dispatcher sleeps: back-to-back dispatches, the common case, then cost no
 /// wake-up through the kernel, which on many cores is where the time goes.
 const SPIN_LIMIT: u32 = 1 << 12;
 
+/// Every worker takes part in every job: the dispatcher publishes a job only once each has finished the last, so a
+/// worker's next generation is always one more than its last.
 struct Pool {
-    state: Mutex<State>,
-    /// Signalled when a new job is published.
-    start: Condvar,
-    /// Signalled when the last worker finishes the job.
-    done: Condvar,
-    /// `State::generation`, readable without the lock, for the spinning workers.
-    published: AtomicUsize,
-    /// Workers still running the current job.
-    running: AtomicUsize,
+    /// Serializes dispatchers: one driver at a time.
+    lock: Lock,
+    /// Whether the workers run; written under `lock`.
+    started: AtomicBool,
+    /// The current job, written under `lock` while every worker is between jobs.
+    job: UnsafeCell<Job>,
+    /// The current job's generation, the word the idle workers wait on.
+    published: AtomicU32,
+    /// Workers waiting on `published`, or about to.
+    sleeping: AtomicU32,
+    /// Workers still running the current job, the word the dispatcher waits on.
+    running: AtomicU32,
     /// Next item index to claim; reset per dispatch.
     counter: AtomicUsize,
-    /// Serializes dispatchers: one driver at a time.
-    dispatch: Mutex<()>,
-    /// The dispatch's first task-panic payload, re-raised by the dispatcher.
-    panic: Mutex<Option<Box<dyn Any + Send>>>,
+    /// The dispatch's first task-panic payload, boxed again to fit a pointer, re-raised by the dispatcher.
+    panic: AtomicPtr<Box<dyn Any + Send>>,
 }
 
-/// Idempotent warm-up: spawn the workers and run one empty dispatch, which waits for every worker,
-/// so the pool exists before any timed work.
-pub fn init() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| for_each(num_threads(), |_| {}));
-}
+// SAFETY: `job` is the only field not `Sync`. The dispatcher writes it under `lock` while every worker is between jobs
+// (after `running` reached zero, before `published` moves), and a worker reads it only after seeing `published` move
+// and before it decrements `running`; the closure behind its task is `Sync` and outlives those reads (see `Job`).
+unsafe impl Sync for Pool {}
 
-fn pool() -> &'static Pool {
-    static POOL: OnceLock<&'static Pool> = OnceLock::new();
-    POOL.get_or_init(|| {
-        let pool: &'static Pool = Box::leak(Box::new(Pool {
-            state: Mutex::new(State {
-                generation: 0,
-                job: None,
-                sleeping: 0,
-            }),
-            start: Condvar::new(),
-            done: Condvar::new(),
-            published: AtomicUsize::new(0),
-            running: AtomicUsize::new(0),
-            counter: AtomicUsize::new(0),
-            dispatch: Mutex::new(()),
-            panic: Mutex::new(None),
-        }));
-        // The dispatcher is worker 0.
-        for id in 1..num_threads() {
-            std::thread::Builder::new()
-                .name(format!("parallel-{id}"))
-                .spawn(move || worker_main(pool))
-                .expect("failed to spawn a pool worker");
+static POOL: Pool = Pool {
+    lock: Lock(AtomicU32::new(0)),
+    started: AtomicBool::new(false),
+    job: UnsafeCell::new(Job {
+        task: Task {
+            data: std::ptr::null(),
+            call: no_task,
+        },
+        n_tasks: 0,
+        threads: 1,
+    }),
+    published: AtomicU32::new(0),
+    sleeping: AtomicU32::new(0),
+    running: AtomicU32::new(0),
+    counter: AtomicUsize::new(0),
+    panic: AtomicPtr::new(null_mut()),
+};
+
+/// A lock on a 32-bit word: `0` free, `1` held, `2` held and maybe waited on.
+struct Lock(AtomicU32);
+
+/// [`Lock`] held until dropped.
+struct Held<'a>(&'a Lock);
+
+impl Lock {
+    fn lock(&self) -> Held<'_> {
+        if self
+            .0
+            .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            while self.0.swap(2, Ordering::Acquire) != 0 {
+                os::wait(&self.0, 2);
+            }
         }
-        pool
-    })
+        Held(self)
+    }
 }
 
-fn worker_main(pool: &'static Pool) {
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        if self.0.0.swap(0, Ordering::Release) == 2 {
+            os::wake(&self.0.0);
+        }
+    }
+}
+
+/// Idempotent warm-up: fix the thread count, start the workers and run one empty dispatch, which waits for every
+/// worker, so the pool exists before any timed work.
+pub fn init() {
+    for_each(num_threads(), |_| {});
+}
+
+fn worker_main() -> ! {
+    let pool = &POOL;
     IN_TASK.set(true); // a worker only ever runs tasks
+    // Workers start before the first job is published.
     let mut seen = 0;
     loop {
         spin_while(|| pool.published.load(Ordering::Acquire) == seen);
-        let job = {
-            let mut state = pool.state.lock().unwrap();
-            while state.generation == seen {
-                state.sleeping += 1;
-                state = pool.start.wait(state).unwrap();
-                state.sleeping -= 1;
-            }
-            seen = state.generation;
-            state.job.expect("a published job")
-        };
+        while pool.published.load(Ordering::Acquire) == seen {
+            // The dispatcher reads `sleeping` after it moves `published`: it wakes this worker, or the wait sees the
+            // move and returns at once.
+            pool.sleeping.fetch_add(1, Ordering::SeqCst);
+            os::wait(&pool.published, seen);
+            pool.sleeping.fetch_sub(1, Ordering::SeqCst);
+        }
+        seen = pool.published.load(Ordering::Acquire);
+        // SAFETY: see `Pool`'s `Sync`.
+        let job = unsafe { *pool.job.get() };
         drain(pool, job);
         if pool.running.fetch_sub(1, Ordering::AcqRel) == 1 {
-            // The dispatcher checks `running` under the lock before it sleeps, so this wake-up is never lost.
-            let _state = pool.state.lock().unwrap();
-            pool.done.notify_one();
+            os::wake(&pool.running);
         }
     }
 }
@@ -200,7 +241,7 @@ fn drain(pool: &Pool, job: Job) {
             if observed >= n {
                 break;
             }
-            let batch = ((n - observed) / (num_threads() * CLAIM_DIVISOR)).clamp(1, MAX_CLAIM_BATCH);
+            let batch = ((n - observed) / (job.threads * CLAIM_DIVISOR)).clamp(1, MAX_CLAIM_BATCH);
             let start = pool.counter.fetch_add(batch, Ordering::Relaxed);
             if start >= n {
                 break;
@@ -210,7 +251,15 @@ fn drain(pool: &Pool, job: Job) {
         }
     }));
     if let Err(payload) = result {
-        pool.panic.lock().unwrap().get_or_insert(payload); // keep the first
+        let payload = Box::into_raw(Box::new(payload));
+        if pool
+            .panic
+            .compare_exchange(null_mut(), payload, Ordering::AcqRel, Ordering::Relaxed)
+            .is_err()
+        {
+            // SAFETY: `payload` is the box just leaked, never published. Keep the first.
+            drop(unsafe { Box::from_raw(payload) });
+        }
     }
 }
 
@@ -253,7 +302,8 @@ fn dispatch(n_tasks: usize, task: Task) {
     // The caller runs tasks too, inline or as worker 0, so nesting panics on every path.
     let _task = InTask::enter();
 
-    if num_threads() <= 1 || n_tasks <= 1 {
+    let threads = NUM_THREADS.load(Ordering::Relaxed);
+    if threads <= 1 || n_tasks <= 1 {
         if n_tasks > 0 {
             // SAFETY: the caller's closure lives until this returns.
             unsafe { task.run(0, n_tasks) };
@@ -261,41 +311,127 @@ fn dispatch(n_tasks: usize, task: Task) {
         return;
     }
 
-    let pool = pool();
-    let guard = pool.dispatch.lock().unwrap();
+    let pool = &POOL;
+    let guard = pool.lock.lock();
+    if !pool.started.load(Ordering::Relaxed) {
+        // The dispatcher is worker 0.
+        for _ in 1..threads {
+            os::spawn();
+        }
+        pool.started.store(true, Ordering::Relaxed);
+    }
 
-    let job = Job { task, n_tasks };
-
+    let job = Job { task, n_tasks, threads };
+    // SAFETY: see `Pool`'s `Sync`.
+    unsafe { *pool.job.get() = job };
     pool.counter.store(0, Ordering::Relaxed);
-    pool.running.store(num_threads() - 1, Ordering::Relaxed);
-    let sleeping = {
-        let mut state = pool.state.lock().unwrap();
-        state.generation += 1;
-        state.job = Some(job);
-        pool.published.store(state.generation, Ordering::Release);
-        state.sleeping
-    };
+    pool.running.store((threads - 1) as u32, Ordering::Relaxed);
+    pool.published.fetch_add(1, Ordering::SeqCst);
     // The spinning workers see the new generation by themselves.
-    if sleeping > 0 {
-        pool.start.notify_all();
+    if pool.sleeping.load(Ordering::SeqCst) > 0 {
+        os::wake(&pool.published);
     }
 
     drain(pool, job); // the dispatcher runs as worker 0
     spin_while(|| pool.running.load(Ordering::Acquire) > 0);
-    {
-        let mut state = pool.state.lock().unwrap();
-        while pool.running.load(Ordering::Acquire) > 0 {
-            state = pool.done.wait(state).unwrap();
+    loop {
+        let running = pool.running.load(Ordering::Acquire);
+        if running == 0 {
+            break;
         }
-        state.job = None;
+        os::wait(&pool.running, running);
     }
 
-    // Re-raise the first task panic after dropping the guard, so the lock
-    // releases cleanly (no poison) and the pool stays usable.
-    let panicked = pool.panic.lock().unwrap().take();
+    // Re-raise the first task panic after releasing the lock, so the pool stays usable.
+    let panicked = pool.panic.swap(null_mut(), Ordering::Acquire);
     drop(guard);
-    if let Some(payload) = panicked {
-        resume_unwind(payload);
+    if !panicked.is_null() {
+        // SAFETY: `drain` published it from `Box::into_raw`, and the swap took it out.
+        resume_unwind(*unsafe { Box::from_raw(panicked) });
+    }
+}
+
+/// What the pool needs of the operating system. `wait(word, expected)` returns once `word` may differ from
+/// `expected`, possibly at once; `wake(word)` wakes every thread waiting on `word`.
+#[cfg(target_os = "linux")]
+mod os {
+    use std::sync::atomic::AtomicU32;
+
+    /// Start a pool worker on a thread of its own, with a [`super::STACK`]-byte stack. It is never joined.
+    pub fn spawn() {
+        extern "C" fn start(_: *mut libc::c_void) -> *mut libc::c_void {
+            super::worker_main()
+        }
+        // SAFETY: `attr` is initialized before its use and destroyed after, and `thread` is written by
+        // `pthread_create`; `start` takes no data.
+        let started = unsafe {
+            let mut attr: libc::pthread_attr_t = std::mem::zeroed();
+            let mut thread: libc::pthread_t = 0;
+            let started = libc::pthread_attr_init(&mut attr) == 0
+                && libc::pthread_attr_setstacksize(&mut attr, super::STACK) == 0
+                && libc::pthread_create(&mut thread, &attr, start, std::ptr::null_mut()) == 0;
+            libc::pthread_attr_destroy(&mut attr);
+            started
+        };
+        assert!(started, "failed to spawn a pool worker");
+    }
+
+    pub fn wait(word: &AtomicU32, expected: u32) {
+        // SAFETY: `word` is a live aligned 32-bit word; the kernel only reads it. Every outcome (woken, `word` not
+        // `expected`, interrupted) returns, which `wait` allows.
+        unsafe {
+            libc::syscall(
+                libc::SYS_futex,
+                word.as_ptr(),
+                libc::FUTEX_WAIT | libc::FUTEX_PRIVATE_FLAG,
+                expected,
+                std::ptr::null::<libc::timespec>(),
+            )
+        };
+    }
+
+    pub fn wake(word: &AtomicU32) {
+        // SAFETY: `word` is a live aligned 32-bit word; waking touches no memory.
+        unsafe {
+            libc::syscall(
+                libc::SYS_futex,
+                word.as_ptr(),
+                libc::FUTEX_WAKE | libc::FUTEX_PRIVATE_FLAG,
+                i32::MAX,
+            )
+        };
+    }
+}
+
+/// What the pool needs of the operating system, from the standard library: every word shares one condition variable.
+#[cfg(not(target_os = "linux"))]
+mod os {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Condvar, Mutex};
+
+    static LOCK: Mutex<()> = Mutex::new(());
+    static WOKEN: Condvar = Condvar::new();
+
+    pub fn spawn() {
+        std::thread::Builder::new()
+            .stack_size(super::STACK)
+            .spawn(|| {
+                super::worker_main();
+            })
+            .expect("failed to spawn a pool worker");
+    }
+
+    pub fn wait(word: &AtomicU32, expected: u32) {
+        let guard = LOCK.lock().unwrap();
+        if word.load(Ordering::SeqCst) == expected {
+            drop(WOKEN.wait(guard).unwrap());
+        }
+    }
+
+    pub fn wake(_: &AtomicU32) {
+        // Taking the lock orders this wake after a waiter's check of its word.
+        drop(LOCK.lock().unwrap());
+        WOKEN.notify_all();
     }
 }
 

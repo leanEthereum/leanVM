@@ -1,5 +1,6 @@
 //! `fv_entry GUEST INPUT OUTPUT`: [`fv_entry::prove`] from files to a file, the binary the x86 proofs are about.
 
+use isa::Prover;
 use std::process::ExitCode;
 
 /// Room for the output: the proof is far smaller.
@@ -14,6 +15,8 @@ fn main() -> ExitCode {
     let guest = std::fs::read(guest).expect("read the guest");
     let input = std::fs::read(input).expect("read the input");
     let mut out = vec![0; OUT_CAP];
+    // The pool's size, one thread per physical core, fixed outside `leanvm_fv_prove`, which starts the workers.
+    stable_lean_vm_core::StableProver::set_num_threads(0);
     // SAFETY: the buffers are live for their whole lengths, and distinct.
     let written = unsafe {
         fv_entry::leanvm_fv_prove(

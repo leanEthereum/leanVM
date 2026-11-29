@@ -6,6 +6,7 @@ use stable_lean_vm_core::StableProver;
 /// and a cut guest or input is refused.
 #[test]
 fn a_leaf_and_its_parent_through_the_bytes() {
+    <StableProver as isa::Prover>::init();
     let input = encode(
         1,
         &[],

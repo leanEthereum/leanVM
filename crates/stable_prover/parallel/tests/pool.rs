@@ -1,6 +1,7 @@
 //! The pool's contract: every item runs exactly once, writes land where the
 //! caller partitioned them, reductions are order-independent, and a task panic
-//! surfaces on the dispatcher without wedging the pool.
+//! surfaces on the dispatcher without wedging the pool. Each test starts the pool, which otherwise runs every
+//! dispatch inline.
 
 extern crate stable_parallel as parallel;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -9,6 +10,7 @@ const SIZES: [usize; 7] = [0, 1, 2, 17, 1_000, 4_096, 100_000];
 
 #[test]
 fn every_item_runs_exactly_once() {
+    parallel::init();
     for n in SIZES {
         let counts: Vec<AtomicUsize> = (0..n).map(|_| AtomicUsize::new(0)).collect();
         parallel::for_each(n, |i| {
@@ -22,6 +24,7 @@ fn every_item_runs_exactly_once() {
 
 #[test]
 fn chunk_ranges_tile_the_domain() {
+    parallel::init();
     for n in SIZES {
         let seen: Vec<AtomicUsize> = (0..n).map(|_| AtomicUsize::new(0)).collect();
         parallel::for_each_chunk(n, |start, end| {
@@ -36,6 +39,7 @@ fn chunk_ranges_tile_the_domain() {
 
 #[test]
 fn map_collect_preserves_index_order() {
+    parallel::init();
     for n in SIZES {
         let out = parallel::map_collect(n, |i| i * i);
         assert_eq!(out.len(), n);
@@ -45,6 +49,7 @@ fn map_collect_preserves_index_order() {
 
 #[test]
 fn fill_writes_every_slot() {
+    parallel::init();
     for n in SIZES {
         let mut dst = vec![usize::MAX; n];
         parallel::fill(&mut dst, |i| i + 7);
@@ -54,6 +59,7 @@ fn fill_writes_every_slot() {
 
 #[test]
 fn chunks_mut_hands_out_disjoint_slices() {
+    parallel::init();
     for chunk in [1usize, 3, 64, 1024] {
         let mut data = vec![0usize; 5_000];
         parallel::chunks_mut(&mut data, chunk, |ci, sub| {
@@ -67,6 +73,7 @@ fn chunks_mut_hands_out_disjoint_slices() {
 
 #[test]
 fn map_reduce_matches_the_sequential_fold() {
+    parallel::init();
     for n in SIZES {
         let got = parallel::map_reduce(n, || 0usize, |i| i + 1, |a, b| a + b);
         assert_eq!(got, (0..n).map(|i| i + 1).sum::<usize>(), "n = {n}");
@@ -75,6 +82,7 @@ fn map_reduce_matches_the_sequential_fold() {
 
 #[test]
 fn fold_reduce_matches_the_sequential_fold() {
+    parallel::init();
     for n in SIZES {
         // A buffer accumulator, allocated once per block.
         let got = parallel::fold_reduce(
@@ -93,6 +101,7 @@ fn fold_reduce_matches_the_sequential_fold() {
 
 #[test]
 fn task_panic_reaches_the_dispatcher_and_the_pool_survives() {
+    parallel::init();
     let result = std::panic::catch_unwind(|| {
         parallel::for_each(1_000, |i| {
             assert_ne!(i, 500, "boom");
@@ -109,6 +118,7 @@ fn task_panic_reaches_the_dispatcher_and_the_pool_survives() {
 #[test]
 #[should_panic = "nested parallel dispatch"]
 fn nested_dispatch_panics_rather_than_deadlocking() {
+    parallel::init();
     parallel::for_each(parallel::num_threads().max(2), |_| {
         parallel::for_each(4, |_| {});
     });
@@ -116,6 +126,7 @@ fn nested_dispatch_panics_rather_than_deadlocking() {
 
 #[test]
 fn find_first_returns_the_global_minimum() {
+    parallel::init();
     for n in SIZES {
         // Every multiple of 7 matches, so the answer is 0 whenever n > 0.
         let got = parallel::find_first(n, |i| i.is_multiple_of(7));
@@ -131,11 +142,13 @@ fn find_first_returns_the_global_minimum() {
 #[test]
 #[should_panic = "nested parallel dispatch"]
 fn nested_dispatch_panics_even_when_the_outer_runs_inline() {
+    parallel::init();
     parallel::for_each(1, |_| parallel::for_each(4, |_| {}));
 }
 
 #[test]
 fn back_to_back_dispatches_leave_no_worker_in_a_finished_one() {
+    parallel::init();
     // Invariant: a worker that wakes after a dispatch closed must not run that dispatch's closure, whose
     // captures are dead by then, and every item of every dispatch runs exactly once.
     //

@@ -32,6 +32,7 @@ fn run<const LEN: usize>() {
 }
 
 fn main() {
+    parallel::init();
     run::<64>();
     run::<512>();
 }

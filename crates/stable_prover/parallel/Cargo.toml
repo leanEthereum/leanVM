@@ -7,3 +7,6 @@ description = "Fixed-size thread pool for flat data-parallel kernels"
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
