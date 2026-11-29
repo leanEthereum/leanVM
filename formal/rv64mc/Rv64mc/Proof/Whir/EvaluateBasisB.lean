@@ -93,7 +93,7 @@ theorem callSafeB {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : EvW e
   unfold CallPreB; exact h
 
 -- Raised: starting the executor at instruction 66, in the template's second chunk, costs most of the budget.
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1150000 in
 set_option rv_sym.heap true in
 /-- **From the call of `dot`** (instruction 66): `EvaluateBasisT.fin`, `dot` with no abort. -/
 theorem finB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
@@ -137,8 +137,6 @@ def LInvB (env : Env) (m M0 : MachineState) (top ret : Word) (regs : Reg → Wor
     (R : Reg → Word) (M : MachineState) : Prop :=
   LInv env m M0 top ret regs q k R M ∧ (env.next M).toNat + (k + 1) * wBudget (regs .x12).toNat ≤ env.heapEnd.toNat
 
--- Raised: one executor run through `StackWeight::evaluate`'s call and the two stores into the block.
-set_option maxHeartbeats 500000 in
 set_option rv_sym.heap true in
 /-- **The loop with no abort**: `EvaluateBasisT.loop`, each claim's evaluation under what `LInvB` leaves. -/
 theorem loopB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
