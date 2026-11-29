@@ -4,7 +4,7 @@
 #
 #   scripts/regen-guest.sh                 # write
 #   scripts/regen-guest.sh --check         # write nothing, fail if any file is stale
-#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval
+#   scripts/regen-guest.sh --from STEP     # resume at STEP: export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval kernel
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --mem GB        # the Lean builds' memory budget (lake-build.py's --mem)
 #
@@ -24,10 +24,11 @@
 # benchmark and the fixtures load. The `core-mode` step writes the core route's families and every function's heap
 # certificate checked (`scripts/core-mode/`, `LeanVM/Guest/CoreMode/Gen/`). The `backend`
 # step writes the Lean back end's guest data: the soundness obligations' tables and evaluation modules
-# (`guest-oblgen`); the `traced`, `pieces` and `cpleval` steps its kernel-checked compilation of the
-# guest (`guest-traced`, `guest-pieces`, `guest-pieces test`) and the completeness checks' evaluation
-# modules (`guest-cpleval`). What the steps write whole is not committed (`formal/.gitignore`): on a
-# fresh checkout this script writes it before the first build that reads it.
+# (`guest-oblgen`); the `traced`, `pieces`, `cpleval` and `kernel` steps its kernel-checked compilation of
+# the guest (`guest-traced`, `guest-pieces`, `guest-pieces test`), the completeness checks' evaluation
+# modules (`guest-cpleval`) and the checked back end's checks (`guest-kernel`). What the steps write whole
+# is not committed (`formal/.gitignore`): on a fresh checkout this script writes it before the first build
+# that reads it.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 check=() from=export jobs=()
@@ -41,7 +42,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-steps=(export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval)
+steps=(export programs core core-mode changes vt memory deployed whir count tables decoder backend traced pieces cpleval kernel)
 case " ${steps[*]} " in *" $from "*) ;; *) echo "unknown step $from: one of ${steps[*]}" >&2; exit 2 ;; esac
 step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
@@ -92,6 +93,7 @@ parts_backend=(backend_obl) targets_backend=(guest-oblgen LeanVM.Guest.CoreData
 parts_traced=(traced) targets_traced=(guest-traced)
 parts_pieces=(pieces pieces_test) targets_pieces=(guest-pieces)
 parts_cpleval=(cpleval) targets_cpleval=(guest-cpleval)
+parts_kernel=(kernel) targets_kernel=(guest-kernel)
 
 part_export() {
   step "export: the compiled guest and its digest (guest-artifact), then bytecode and placeholders (guest-export, from leanVM's sources)"
@@ -296,6 +298,11 @@ part_cpleval() {
   gen guest-cpleval
 }
 
+part_kernel() {
+  step "kernel: the checked back end's checks of the guest (guest-kernel)"
+  gen guest-kernel
+}
+
 selected=() started=
 for s in "${steps[@]}"; do
   [ "$s" = "$from" ] && started=1
@@ -315,7 +322,7 @@ after_deployed=(memory) after_whir_data=(deployed) after_whir_mat_plan=(whir_dat
 after_count_gen=(whir_queries) after_count_vsos=(count_gen) after_count_loops=(count_gen) after_tables=(count_vsos)
 after_decoder=(tables)
 after_backend_obl=(decoder) after_traced=(backend_obl) after_pieces=(traced) after_pieces_test=(pieces)
-after_cpleval=(pieces_test)
+after_cpleval=(pieces_test) after_kernel=(pieces_test)
 
 part_exes() {
   step "exes: the core IR's generator (guest-core)"
