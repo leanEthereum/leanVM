@@ -87,7 +87,7 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
             let [lo, hi] = split_top(args, ',')[..] else {
                 return Err(bad());
             };
-            if !is_ident(var.trim()) {
+            if binding_name(var, "comprehension variable").is_err() {
                 return Err(bad());
             }
             return Ok(Expr::ListComp(
@@ -505,10 +505,20 @@ pub(super) fn not_reserved(name: &str) -> Result<(), String> {
 /// constants are replaced textually, so `V = 8` with `def scale(V)` arrives as a
 /// parameter literally named `8` while the body's `V` reads the constant.
 /// `zkDSL.md` §Global constants reserves the name; this enforces it.
+///
+/// Nor is `GEN`. The parser reads that name as the generator wherever it stands, so a local, parameter or counter
+/// called `GEN` was bound and never read, where Python reads it from then on: `GEN = x` then `assert GEN == 2`
+/// compiled as `assert g == 2`, which holds whatever `x` is.
 pub(super) fn binding_name(raw: &str, what: &str) -> Result<String, String> {
     let n = raw.trim();
     if is_ident(n) {
         not_reserved(n)?;
+        if n == "GEN" {
+            return Err(format!(
+                "`GEN` is the generator wherever it stands, so a {what} called `GEN` would never be read, where \
+                 Python reads it from then on. Rename it"
+            ));
+        }
         return Ok(n.to_string());
     }
     Err(format!(

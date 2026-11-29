@@ -308,6 +308,31 @@ fn source_python_reads_otherwise_is_rejected() {
         .unwrap();
 }
 
+/// `GEN` always reads the generator, so a binding of that name was never read where Python reads it from then on:
+/// `GEN = x` then `assert GEN == 2` compiled as `assert g == 2`, true whatever `x` is.
+#[test]
+fn binding_named_gen_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("{main}    GEN = x\n    assert GEN == 2\n    return\n"),
+        format!("def check(GEN):\n    assert GEN == 2\n    return\n\n{main}    check(x)\n    return\n"),
+        format!("{main}    for GEN in unroll(0, 2):\n        assert x != GEN\n    return\n"),
+        format!("{main}    r = match(log(x), range(0, 2), lambda GEN: GEN)\n    return\n"),
+        format!("{main}    out = StackBuf(2)\n    keccak_cells([GEN for GEN in unroll(0, 2)], out)\n    return\n"),
+        format!("{main}    GEN, y = f(x)\n    return\n"),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(
+            err.contains("`GEN` is the generator") || err.contains("comprehension"),
+            "{err}, for {src:?}"
+        );
+    }
+    parse(&format!(
+        "{main}    gen = x\n    GEN_X = x\n    assert gen == GEN_X\n    return\n"
+    ))
+    .unwrap();
+}
+
 /// A `def` named like a top-level constant left both live, where Python's `def` rebinds the name: a call `f(x)` ran
 /// the function while a value `f` read the constant, so `assert y == f` compiled as `assert y == 3`.
 #[test]

@@ -192,7 +192,7 @@ Because the body runs in the *caller's* frame, a `Const` parameter whose `if`s f
 
 Bindings are **immutable**: `x = e` names a fresh cell. Re-binding a name is allowed (it's a new cell; the old value is unaffected), but there is no mutation. Compound assignment (`+=`, `-=`, `*=`, `//=`, `%=`) is sugar for a re-binding: `x += e` desugars to `x = x + e`.
 
-A name may not begin with `__`, nor a function's name contain it: those are the names the compiler generates (a loop's helper, counter and bound, a `Const` specialization).
+A name may not begin with `__`, nor a function's name contain it: those are the names the compiler generates (a loop's helper, counter and bound, a `Const` specialization). Nor may a binding, a parameter, a loop counter or a `lambda` parameter be called `GEN`, which is the generator wherever it stands: Python would read the binding instead.
 
 A name bound to an integer literal (`x = 2`) additionally acts as a **compile-time index constant**, usable in stack indexes and slice bounds (see below). Any other re-binding clears that role.
 
