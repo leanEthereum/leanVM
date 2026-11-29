@@ -68,18 +68,15 @@ noncomputable def nthR (bs : List ℕ) (i : ℕ) : ℕ :=
 noncomputable def nthG (gs : List (List ℕ)) (i : ℕ) : List ℕ :=
   List.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ []) (fun g _ r i ↦ bif Nat.beq i 0 then g else r (Nat.sub i 1)) gs i
 
-/-- Lane `k` of a table of `w`-bit lanes, in blocks of `2^b` lanes, in groups of `2^c` blocks, the
-key forced first. -/
+/-- Lane `k` of a table of `w`-bit lanes, in blocks of `2^b` lanes, in groups of `2^c` blocks: the block
+number forced first by the recursor, so that the lanes of one block read one cached block. -/
 noncomputable def tget (w b c : ℕ) (t : List (List ℕ)) (k : ℕ) : ℕ :=
-  Local.seqN k fun k ↦ Local.seqN (Nat.shiftRight k b) fun i ↦
-    fld (nthR (nthG t (Nat.shiftRight i c)) (Nat.mod i (Nat.pow 2 c))) (Nat.mul w (Nat.mod k (Nat.pow 2 b))) w
-
-/-- The widths of the tables' lanes. -/
-def wV : ℕ := 80
-def wS : ℕ := 144
-def wO : ℕ := 24
-def wT : ℕ := 160
-def wA : ℕ := 432
+  Nat.rec (motive := fun _ ↦ ℕ) (pick w b c t 0 k) (fun i _ ↦ pick w b c t (Nat.succ i) k) (Nat.shiftRight k b)
+where
+  /-- Lane `k` of block `i`. -/
+  pick (w b c : ℕ) (t : List (List ℕ)) (i k : ℕ) : ℕ :=
+    Nat.mod (Nat.shiftRight (nthR (nthG t (Nat.shiftRight i c)) (Nat.mod i (Nat.pow 2 c)))
+      (Nat.mul w (Nat.mod k (Nat.pow 2 b)))) (Nat.pow 2 w)
 
 /-- A function's sharing certificate: five tables of lanes (`tget`), each lane a record of fields
 at fixed bits, read by the accessors below (`Packed.fld`), which the generator's encoder
@@ -124,53 +121,53 @@ structure Tabs where
 namespace Tabs
 
 /-- Value `v`'s lane. -/
-noncomputable def vLane (T : Tabs) (v : ℕ) : ℕ := tget wV 8 5 T.vl v
+noncomputable def vLane (T : Tabs) (v : ℕ) : ℕ := tget (nat_lit 80) (nat_lit 8) (nat_lit 5) T.vl v
 
 /-- Shared value `i`'s lane, `i` its shared index. -/
-noncomputable def sLane (T : Tabs) (i : ℕ) : ℕ := tget wS 6 5 T.sl i
+noncomputable def sLane (T : Tabs) (i : ℕ) : ℕ := tget (nat_lit 144) (nat_lit 6) (nat_lit 5) T.sl i
 
 /-- Cell `c`'s owner lane. -/
-noncomputable def oLane (T : Tabs) (c : ℕ) : ℕ := tget wO 8 5 T.ot c
+noncomputable def oLane (T : Tabs) (c : ℕ) : ℕ := tget (nat_lit 24) (nat_lit 8) (nat_lit 5) T.ot c
 
 /-- Fixed constant `n`'s lane. -/
-noncomputable def tLane (T : Tabs) (n : ℕ) : ℕ := tget wT 6 5 T.st n
+noncomputable def tLane (T : Tabs) (n : ℕ) : ℕ := tget (nat_lit 160) (nat_lit 6) (nat_lit 5) T.st n
 
 /-- Anchor `k`'s lane. -/
-noncomputable def aLane (T : Tabs) (k : ℕ) : ℕ := tget wA 4 5 T.an k
+noncomputable def aLane (T : Tabs) (k : ℕ) : ℕ := tget (nat_lit 432) (nat_lit 4) (nat_lit 5) T.an k
 
 end Tabs
 
 /-! ### Fields -/
 
-def sCell (s : ℕ) : ℕ := fld s 0 16
-def sHp (s : ℕ) : ℕ := fld s 16 18
-def sHj (s : ℕ) : ℕ := fld s 34 8
-def sKind (s : ℕ) : ℕ := fld s 60 3
-def sPrev (s : ℕ) : ℕ := fld s 63 18
-def sNext (s : ℕ) : ℕ := fld s 81 18
-def sHead (s : ℕ) : ℕ := fld s 99 18
-def sAux (s : ℕ) : ℕ := fld s 117 20
+def sCell (s : ℕ) : ℕ := Nat.mod s (nat_lit 65536)
+def sHp (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 16)) (nat_lit 262144)
+def sHj (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 34)) (nat_lit 256)
+def sKind (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 60)) (nat_lit 8)
+def sPrev (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 63)) (nat_lit 262144)
+def sNext (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 81)) (nat_lit 262144)
+def sHead (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 99)) (nat_lit 262144)
+def sAux (s : ℕ) : ℕ := Nat.mod (Nat.shiftRight s (nat_lit 117)) (nat_lit 1048576)
 
-def aP (a : ℕ) : ℕ := fld a 0 18
-def aE (a : ℕ) : ℕ := fld a 18 18
-def aCell (a : ℕ) : ℕ := fld a 36 16
-def aJ (a : ℕ) : ℕ := fld a 52 8
-def aOp (a : ℕ) : ℕ := fld a 60 16
-def aConst (a : ℕ) : ℕ := fld a 76 1
-def aIns (a : ℕ) : ℕ := fld a 80 224
-def aK0 (a : ℕ) : ℕ := fld a 304 64
-def aK1 (a : ℕ) : ℕ := fld a 368 64
+def aP (a : ℕ) : ℕ := Nat.mod a (nat_lit 262144)
+def aE (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 18)) (nat_lit 262144)
+def aCell (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 36)) (nat_lit 65536)
+def aJ (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 52)) (nat_lit 256)
+def aOp (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 60)) (nat_lit 65536)
+def aConst (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 76)) (nat_lit 2)
+def aIns (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 80)) (nat_lit 26959946667150639794667015087019630673637144422540572481103610249216)
+def aK0 (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 304)) (nat_lit 18446744073709551616)
+def aK1 (a : ℕ) : ℕ := Nat.mod (Nat.shiftRight a (nat_lit 368)) (nat_lit 18446744073709551616)
 
-def tO (x : ℕ) : ℕ := fld x 0 16
-def tK0 (x : ℕ) : ℕ := fld x 16 64
-def tK1 (x : ℕ) : ℕ := fld x 80 64
+def tO (x : ℕ) : ℕ := Nat.mod x (nat_lit 65536)
+def tK0 (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 16)) (nat_lit 18446744073709551616)
+def tK1 (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 80)) (nat_lit 18446744073709551616)
 
 /-- A value's cell, shared index + 1, home position, operand and home block end, from its lane. -/
-def vCell (x : ℕ) : ℕ := fld x 0 16
-def vSh (x : ℕ) : ℕ := fld x 16 18
-def vHp (x : ℕ) : ℕ := fld x 34 18
-def vHj (x : ℕ) : ℕ := fld x 52 8
-def vSe (x : ℕ) : ℕ := fld x 60 18
+def vCell (x : ℕ) : ℕ := Nat.mod x (nat_lit 65536)
+def vSh (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 16)) (nat_lit 262144)
+def vHp (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 34)) (nat_lit 262144)
+def vHj (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 52)) (nat_lit 256)
+def vSe (x : ℕ) : ℕ := Nat.mod (Nat.shiftRight x (nat_lit 60)) (nat_lit 262144)
 
 /-- The kinds of justification. -/
 def kRoot : ℕ := 0
@@ -422,6 +419,245 @@ noncomputable def step (st : ℕ × ℕ) (q : ℕ) (s : Stmt) (cx : Ctx) : Optio
     Local.bindO (occsOk K s q cx (ownVals s) 0 st.1) fun n ↦ Local.seqN n fun n ↦ Local.seqN k fun k ↦ some (n, k)
   else none
 
+/-! ## The walk on the recursors
+
+The check as the kernel evaluates it. Each function below computes one of the above with its
+connectives, options and arithmetic written on the recursors and the raw `Nat` operations (`kif`,
+`kand`, `kor`, `knot`, `kbind`: `Bool.rec` and `Option.rec`), its lanes read by `tget` directly,
+and the statement and atom kinds dispatched once (`stepK`): the kernel then takes a step per test
+rather than unfolding a matcher, an instance or a `cond` at each. `stepK_eq` proves it `step`. -/
+
+/-- `bif c then a else b`, on the recursor. -/
+local macro "kif " c:term:max a:term:max b:term:max : term => `(Bool.rec (motive := fun _ ↦ _) $b $a $c)
+/-- `a && b`, on the recursor. -/
+local macro "kand " a:term:max b:term:max : term => `(Bool.rec (motive := fun _ ↦ Bool) false $b $a)
+/-- `a || b`, on the recursor. -/
+local macro "kor " a:term:max b:term:max : term => `(Bool.rec (motive := fun _ ↦ Bool) $b true $a)
+/-- `!a`, on the recursor. -/
+local macro "knot " a:term:max : term => `(Bool.rec (motive := fun _ ↦ Bool) true false $a)
+/-- `bindO o k`, on the recursor. -/
+local macro "kbind " o:term:max k:term:max : term => `(Option.rec (motive := fun _ ↦ _) none $k $o)
+/-- Value `v`'s lane, read directly. -/
+local macro "vlk " K:term:max v:term:max : term => `(tget (nat_lit 80) (nat_lit 8) (nat_lit 5) (Tabs.vl (FnK.T $K)) $v)
+/-- Shared value `i`'s lane, read directly. -/
+local macro "slk " K:term:max i:term:max : term => `(tget (nat_lit 144) (nat_lit 6) (nat_lit 5) (Tabs.sl (FnK.T $K)) $i)
+
+theorem kif_eq {α : Type} (c : Bool) (a b : α) : (Bool.rec (motive := fun _ ↦ α) b a c) = (bif c then a else b) := by
+  cases c <;> rfl
+theorem kand_eq (a b : Bool) : (Bool.rec (motive := fun _ ↦ Bool) false b a) = (a && b) := by cases a <;> rfl
+theorem kor_eq (a b : Bool) : (Bool.rec (motive := fun _ ↦ Bool) b true a) = (a || b) := by cases a <;> rfl
+theorem knot_eq (a : Bool) : (Bool.rec (motive := fun _ ↦ Bool) true false a) = !a := by cases a <;> rfl
+theorem kbind_eq {α β : Type} (o : Option α) (k : α → Option β) :
+    (Option.rec (motive := fun _ ↦ Option β) none k o) = Local.bindO o k := rfl
+
+/-- `covOk`. -/
+noncomputable def covK (q i n x : ℕ) : Option ℕ :=
+  kif (kand (kor (Nat.blt (vHp x) q) (kand (Nat.beq (vHp x) q) (Nat.blt (vHj x) i))) (Nat.blt q (vSe x)))
+    (some n) none
+
+/-- `known`, the input's lane `x`. -/
+noncomputable def knownX (q i x : ℕ) : Bool :=
+  kif (Nat.beq (vSh x) 0) (Nat.ble 2 (vCell x)) (knownS q i (slk K (Nat.sub (vSh x) 1)))
+where
+  /-- Its shared lane `s`. -/
+  knownS (q i s : ℕ) : Bool :=
+    kand (Nat.ble 2 (sCell s)) (kor (Nat.blt (sHp s) q) (kand (Nat.beq (sHp s) q)
+      (kor (Nat.beq (sKind s) 0) (Nat.blt (sHj s) i))))
+
+/-- `justOk`, a root's case first. -/
+noncomputable def justK (st : Stmt) (q i c s o : ℕ) : Bool :=
+  kif (Nat.beq (sKind s) 0) (knot (Nat.beq (Nat.mod o 4) 3)) (justOk K st q i c s o)
+
+/-- `sharedOk`'s list, from the previous value `w` of the cell, of lane `xw`, shared lane `p`. -/
+noncomputable def prevK (q i : ℕ) (cx : Ctx) (v c s w xw p : ℕ) : Bool :=
+  kand (kand (kand (kand (kand (kand (Nat.blt w K.T.nv) (knot (Nat.beq (vSh xw) 0))) (Nat.beq (sCell p) c))
+    (Nat.beq (sNext p) (Nat.succ v))) (Nat.beq (sHead p) (sHead s)))
+    (kor (Nat.blt (sHp p) q) (kand (Nat.beq (sHp p) q) (Nat.blt (sHj p) i))))
+    (kif (Nat.beq (sKind s) 0) (kand (Nat.ble (Nat.succ cx.t) (sHead s)) (Nat.blt (sHp p) cx.a)) true)
+
+/-- `sharedOk` at the previous value `w` of the cell, of lane `xw`. -/
+noncomputable def prevW (q i : ℕ) (cx : Ctx) (v c s w xw : ℕ) : Bool :=
+  prevK K q i cx v c s w xw (slk K (Nat.sub (vSh xw) 1))
+
+/-- `sharedOk` at the shared lane `s`. -/
+noncomputable def sharedK (st : Stmt) (q i : ℕ) (cx : Ctx) (v c o s : ℕ) : Bool :=
+  kand (kand (kand (kand (kand (Nat.beq (sCell s) c) (Nat.beq (sHp s) q)) (Nat.beq (sHj s) i)) (Nat.ble 2 (Nat.mod o 4)))
+    (kif (Nat.beq (sPrev s) 0) (kand (Nat.beq (Nat.shiftRight o 2) (Nat.succ v)) (Nat.beq (sHead s) q))
+      (prevW K q i cx v c s (Nat.sub (sPrev s) 1) (vlk K (Nat.sub (sPrev s) 1)))))
+    (justK K st q i c s o)
+
+/-- `homeOk` at the cell `c` of at least `2` of lane `x`, its owner lane `o`. -/
+noncomputable def homeO (st : Stmt) (q i : ℕ) (cx : Ctx) (v x c o : ℕ) : Bool :=
+  kif (Nat.beq (vSh x) 0) (Nat.beq o (Nat.succ (Nat.mul 4 v)))
+    (kand (kand (kand (Nat.beq (vHp x) q) (Nat.beq (vHj x) i)) (Nat.beq (vSe x) cx.e))
+      (sharedK K st q i cx v c o (slk K (Nat.sub (vSh x) 1))))
+
+/-- `homeOk` at the cell `c` of the lane `x`. -/
+noncomputable def homeK (st : Stmt) (q i : ℕ) (cx : Ctx) (v x c : ℕ) : Bool :=
+  kand (kand (kand (kor (Nat.blt c K.fs) (anyR (Nat.beq c) K.nx)) (knot (bitN K.fc c))) (Nat.blt c K.mb))
+    (kif (Nat.blt c 2) (Nat.beq (vSh x) 0) (homeO K st q i cx v x c (K.T.oLane c)))
+
+/-- `occN`, the lane `x` of value `v`. -/
+noncomputable def occNK (st : Stmt) (q i : ℕ) (cx : Ctx) (v n x : ℕ) : Option ℕ :=
+  kif (Nat.beq v n) (kif (homeK K st q i cx v x (vCell x)) (some (Nat.succ n)) none)
+    (kif (Nat.blt v n) (kif (Nat.beq (vSh x) 0) (some n) (covK q i n x)) none)
+
+/-- `occOk`. -/
+noncomputable def occK (st : Stmt) (q i : ℕ) (cx : Ctx) (v : V) (n : ℕ) : Option ℕ :=
+  V.rec (motive := fun _ ↦ Option ℕ) (fun path tag idx ↦
+    List.rec (motive := fun _ ↦ Option ℕ) (kif (Nat.beq tag 0) (occNK K st q i cx idx n (vlk K idx)) none)
+      (fun _ _ _ ↦ none) path) v
+
+/-- `occsOk`. -/
+noncomputable def occsK (st : Stmt) (q : ℕ) (cx : Ctx) (vs : List V) : ℕ → ℕ → Option ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → Option ℕ) (fun _ n ↦ some n)
+    (fun v _ r i n ↦ kbind (occK K st q i cx v n) (fun n ↦ r (Nat.succ i) n)) vs
+
+/-- `anchorsOk` at anchor `k`, of lane `an`. -/
+noncomputable def anchorAt (st : Stmt) (q : ℕ) (cx : Ctx) (r : ℕ → Option ℕ) (k an : ℕ) : Option ℕ :=
+  kif (Nat.beq (aP an) q) (kif (anchorOk K st cx an) (r (Nat.succ k)) none) (some k)
+
+/-- `anchorsOk` at an atom. -/
+noncomputable def anchorsK (st : Stmt) (q : ℕ) (cx : Ctx) : ℕ → ℕ → Option ℕ :=
+  fun f ↦ Nat.rec (motive := fun _ ↦ ℕ → Option ℕ) (fun k ↦ some k)
+    (fun _ r k ↦ kif (Nat.blt k K.T.nat) (anchorAt K st q cx r k (K.T.aLane k)) (some k)) f
+
+/-- `anchorsOk` at a statement other than an atom, which makes no anchor. -/
+noncomputable def noAnchorK (q k : ℕ) : Option ℕ :=
+  kif (Nat.blt k K.T.nat) (kif (Nat.beq (aP (K.T.aLane k)) q) none (some k)) (some k)
+
+/-- The state after a step, `n` forced, then `k`. -/
+noncomputable def finN (n k : ℕ) : Option (ℕ × ℕ) :=
+  Nat.rec (motive := fun _ ↦ Option (ℕ × ℕ)) (some (n, 0)) (fun k _ ↦ some (n, Nat.succ k)) k
+
+/-- The state after a step, its numbers forced. -/
+noncomputable def finK (n k : ℕ) : Option (ℕ × ℕ) :=
+  Nat.rec (motive := fun _ ↦ Option (ℕ × ℕ)) (finN 0 k) (fun n _ ↦ finN (Nat.succ n) k) n
+
+/-- An atom's values from number `n`, after its anchors (`k`) and listed cells. -/
+noncomputable def atomK (st : ℕ × ℕ) (q : ℕ) (cx : Ctx) (a : Core.Atom) (vs : List V) (ls : Bool) : Option (ℕ × ℕ) :=
+  kbind (anchorsK K (.atom a) q cx anchorFuel st.2) (fun k ↦
+    kif ls (kbind (occsK K (.atom a) q cx vs 0 st.1) (fun n ↦ finK n k)) none)
+
+/-- A statement other than an atom: no anchor, its values. -/
+noncomputable def otherK (s : Stmt) (st : ℕ × ℕ) (q : ℕ) (cx : Ctx) (vs : List V) : Option (ℕ × ℕ) :=
+  kbind (noAnchorK K q st.2) (fun k ↦ kbind (occsK K s q cx vs 0 st.1) (fun n ↦ finK n k))
+
+/-- `step` at an atom, each kind its values and listed cells. -/
+noncomputable def stepA (st : ℕ × ℕ) (q : ℕ) (cx : Ctx) (a : Core.Atom) : Option (ℕ × ℕ) :=
+  Core.Atom.casesOn (motive := fun _ ↦ Option (ℕ × ℕ)) a
+    (fun d _ ↦ atomK K st q cx a [d] true)
+    (fun d x y ↦ atomK K st q cx a [d, x, y] true)
+    (fun d x y ↦ atomK K st q cx a [d, x, y] true)
+    (fun d s ↦ atomK K st q cx a [d, s] true)
+    (fun d p _ ↦ atomK K st q cx a [d, p] true)
+    (fun x y ↦ atomK K st q cx a [x, y] true)
+    (fun x i p ↦ atomK K st q cx a [x, i, p] true)
+    (fun x y t1 t2 k ↦ atomK K st q cx a [x, y, t1, t2, k] (listedOk K (.atom a)))
+    (fun x y ↦ atomK K st q cx a [x, y] true)
+    (fun ins outs _ _ ↦ atomK K st q cx a (appR ins outs) true)
+    (fun p run ↦ atomK K st q cx a (p :: run) (listedOk K (.atom a)))
+    (fun h ↦ atomK K st q cx a h.vals true)
+    (fun t p ↦ atomK K st q cx a [t, p] (listedOk K (.atom a)))
+
+/-- **`step` on the recursors.** -/
+noncomputable def stepK (st : ℕ × ℕ) (q : ℕ) (s : Stmt) (cx : Ctx) : Option (ℕ × ℕ) :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Option (ℕ × ℕ)) s
+    (fun a ↦ stepA K st q cx a)
+    (fun c z nz ↦ otherK K (.ite c z nz) st q cx [c])
+    (fun x arms ↦ otherK K (.match_ x arms) st q cx [x])
+    (fun f args rets ↦ otherK K (.call f args rets) st q cx (appR args rets))
+    (fun c f args ↦ otherK K (.callIf c f args) st q cx (c :: args))
+    (fun x fs args rets ↦ otherK K (.dispatch x fs args rets) st q cx (x :: appR args rets))
+    (fun vs ↦ otherK K (.ret vs) st q cx vs)
+
+
+/-! ### Equal to the check -/
+
+theorem covK_eq (q i n x : ℕ) : covK q i n x = covOk q i n x := by
+  simp only [covK, covOk, kand_eq, kor_eq]; simp only [kif_eq]
+
+theorem knownK_eq (q i w : ℕ) : knownX K q i (vlk K w) = known K q i w := by
+  simp only [knownX, knownX.knownS, known, kand_eq, kor_eq]; simp only [kif_eq]; rfl
+
+theorem justK_eq (st : Stmt) (q i c s o : ℕ) : justK K st q i c s o = justOk K st q i c s o := by
+  unfold justK
+  rw [kif_eq]
+  cases h : Nat.beq (sKind s) 0
+  · rfl
+  · simp only [justOk, show kRoot = 0 from rfl, h, Bool.cond_true, knot_eq]
+
+theorem homeK_eq (st : Stmt) (q i : ℕ) (cx : Ctx) (v x : ℕ) :
+    homeK K st q i cx v x (vCell x) = homeOk K st q i cx v x := by
+  simp only [homeK, homeO, sharedK, prevW, prevK, justK_eq, kand_eq, kor_eq, knot_eq]
+  simp only [kif_eq]; rfl
+
+theorem occK_eq (st : Stmt) (q i : ℕ) (cx : Ctx) (v : V) (n : ℕ) : occK K st q i cx v n = occOk K st q i cx v n := by
+  obtain ⟨path, tag, idx⟩ := v
+  cases path with
+  | cons _ _ => rfl
+  | nil =>
+    simp only [occK, occOk, vnOk, kif_eq, Bool.true_and]
+    congr 1
+    simp only [occNK, homeK_eq, covK_eq]; simp only [kif_eq]; rfl
+
+theorem occsK_eq (st : Stmt) (q : ℕ) (cx : Ctx) : ∀ (vs : List V) (i n : ℕ),
+    occsK K st q cx vs i n = occsOk K st q cx vs i n
+  | [], _, _ => rfl
+  | v :: vs, i, n => by
+    show Option.rec none (fun n ↦ occsK K st q cx vs (Nat.succ i) n) (occK K st q i cx v n) =
+      Local.bindO (occOk K st q i cx v n) fun n ↦ occsOk K st q cx vs (i + 1) n
+    rw [occK_eq]
+    cases occOk K st q i cx v n with
+    | none => rfl
+    | some m => exact occsK_eq st q cx vs (i + 1) m
+
+theorem anchorsK_eq (st : Stmt) (q : ℕ) (cx : Ctx) : ∀ (f k : ℕ), anchorsK K st q cx f k = anchorsOk K st q cx f k
+  | 0, _ => rfl
+  | f + 1, k => by
+    have ih := anchorsK_eq st q cx f
+    show (kif (Nat.blt k K.T.nat) (anchorAt K st q cx (anchorsK K st q cx f) k (K.T.aLane k)) (some k)) =
+      (bif Nat.blt k K.T.nat then (bif Nat.beq (aP (K.T.aLane k)) q then
+        (bif anchorOk K st cx (K.T.aLane k) then anchorsOk K st q cx f (k + 1) else none) else some k) else some k)
+    simp only [anchorAt, kif_eq, ih]
+
+theorem finK_eq (n k : ℕ) : finK n k = Local.seqN n fun n ↦ Local.seqN k fun k ↦ some (n, k) := by
+  simp only [Local.seqN_eq]
+  cases n <;> cases k <;> rfl
+
+theorem otherK_eq (s : Stmt) (hs : ∀ a, s ≠ .atom a) (st : ℕ × ℕ) (q : ℕ) (cx : Ctx) :
+    otherK K s st q cx (ownVals s) = step K st q s cx := by
+  have ha : ∀ k, noAnchorK K q k = anchorsOk K s q cx anchorFuel k := by
+    intro k
+    have hn : ∀ an, anchorOk K s cx an = false := by
+      intro an; cases s with
+      | atom a => exact absurd rfl (hs a)
+      | _ => rfl
+    simp only [noAnchorK, anchorsOk, anchorFuel, kif_eq, hn]
+    rfl
+  have hl : listedOk K s = true := by
+    cases s with
+    | atom a => exact absurd rfl (hs a)
+    | _ => rfl
+  simp only [otherK, step, ha, hl, kbind_eq, Bool.cond_true, finK_eq, occsK_eq]
+
+theorem atomK_eq (a : Core.Atom) (st : ℕ × ℕ) (q : ℕ) (cx : Ctx) :
+    atomK K st q cx a (atomVals a) (listedOk K (.atom a)) = step K st q (.atom a) cx := by
+  simp only [atomK, step, kbind_eq, kif_eq, finK_eq, occsK_eq, anchorsK_eq, ownVals]
+
+/-- **The walk's step on the recursors is `step`.** -/
+theorem stepK_eq (st : ℕ × ℕ) (q : ℕ) (s : Stmt) (cx : Ctx) : stepK K st q s cx = step K st q s cx := by
+  cases s with
+  | atom a => rw [← atomK_eq]; cases a <;> rfl
+  | ite c z nz => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+  | match_ x arms => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+  | call f args rets => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+  | callIf c f args => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+  | dispatch x fs args rets => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+  | ret vs => exact otherK_eq K _ (fun _ h ↦ by cases h) st q cx
+
+theorem stepK_fun : stepK K = step K := funext fun st ↦ funext fun q ↦ funext fun s ↦ funext fun cx ↦ stepK_eq K st q s cx
+
 end Walk
 
 /-! ## The function -/
@@ -526,7 +762,7 @@ each from the position, state and arm end the previous one reaches. -/
 and arm end `ea`, reaches position `p'`, state `st'` and arm end `eb`. -/
 noncomputable def segL (K : FnK) (ss : List Stmt) (cx : Ctx) (a b p : ℕ) (st : ℕ × ℕ) (ea p' : ℕ)
     (st' : ℕ × ℕ) (eb : ℕ) : Bool :=
-  match Local.foldL (step K) (takeR (b - a) (dropR a ss)) cx p st (dropR ea K.T.ends) with
+  match Local.foldL (stepK K) (takeR (b - a) (dropR a ss)) cx p st (dropR ea K.T.ends) with
   | some r => Nat.beq r.1 p' && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && eqNL r.2.2 (dropR eb K.T.ends)
   | none => false
 
@@ -534,7 +770,7 @@ noncomputable def segL (K : FnK) (ss : List Stmt) (cx : Ctx) (a b p : ℕ) (st :
 `st'`. -/
 noncomputable def segHead (K : FnK) (ss : List Stmt) (cx : Ctx) (m p : ℕ) (st st' : ℕ × ℕ) : Bool :=
   match (dropR m ss).head? with
-  | some (.match_ x arms) => match step K st p (.match_ x arms) cx with
+  | some (.match_ x arms) => match stepK K st p (.match_ x arms) cx with
     | some r => Nat.beq r.1 st'.1 && Nat.beq r.2 st'.2
     | none => false
   | _ => false
@@ -546,7 +782,7 @@ noncomputable def segArms (K : FnK) (ss : List Stmt) (m t a b pa : ℕ) (st : �
     (st' : ℕ × ℕ) (eb : ℕ) : Bool :=
   match (dropR m ss).head? with
   | some (.match_ _ arms) =>
-    match Local.foldA (step K) (takeR (b - a) (dropR a arms)) t pa st (dropR ea K.T.ends) with
+    match Local.foldA (stepK K) (takeR (b - a) (dropR a arms)) t pa st (dropR ea K.T.ends) with
     | some r => Nat.beq r.1 pb && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && eqNL r.2.2 (dropR eb K.T.ends)
     | none => false
   | _ => false
@@ -564,7 +800,7 @@ theorem segL_def (K : FnK) (ss : List Stmt) (cx : Ctx) (a b p : ℕ) (st : ℕ �
       match Local.foldL (step K) ((ss.drop a).take (b - a)) cx p st (K.T.ends.drop ea) with
       | some r => Nat.beq r.1 p' && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
       | none => false := by
-  simp only [segL, dropR_eq, takeR_eq, eqNL_eq]
+  simp only [segL, dropR_eq, takeR_eq, eqNL_eq, stepK_fun]
 
 theorem segHead_def (K : FnK) (ss : List Stmt) (cx : Ctx) (m p : ℕ) (st st' : ℕ × ℕ) :
     segHead K ss cx m p st st' =
@@ -573,7 +809,7 @@ theorem segHead_def (K : FnK) (ss : List Stmt) (cx : Ctx) (m p : ℕ) (st st' : 
         | some r => Nat.beq r.1 st'.1 && Nat.beq r.2 st'.2
         | none => false
       | _ => false := by
-  simp only [segHead, dropR_eq]
+  simp only [segHead, dropR_eq, stepK_fun]
 
 theorem segArms_def (K : FnK) (ss : List Stmt) (m t a b pa : ℕ) (st : ℕ × ℕ) (ea pb : ℕ) (st' : ℕ × ℕ)
     (eb : ℕ) : segArms K ss m t a b pa st ea pb st' eb =
@@ -583,7 +819,7 @@ theorem segArms_def (K : FnK) (ss : List Stmt) (m t a b pa : ℕ) (st : ℕ × �
         | some r => Nat.beq r.1 pb && Nat.beq r.2.1.1 st'.1 && Nat.beq r.2.1.2 st'.2 && r.2.2 == K.T.ends.drop eb
         | none => false
       | _ => false := by
-  simp only [segArms, dropR_eq, takeR_eq, eqNL_eq]
+  simp only [segArms, dropR_eq, takeR_eq, eqNL_eq, stepK_fun]
 
 theorem segArity_def (ss : List Stmt) (m n : ℕ) :
     segArity ss m n = match (ss.drop m).head? with
