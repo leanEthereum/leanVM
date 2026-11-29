@@ -72,8 +72,10 @@ structure InstPost (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : L
   rets : ∀ fn, W.core.find? I.t.name = some fn → ∀ es vs, walk I.t.val fn.body = .ret es vs →
     ∀ k < vs.length, a'.W (I.fp + (2 + fn.params.length + k))
 
-/-- **An instance's run is tracked** at its place `pre`, `pops` of the run's steps and pops. -/
+/-- **An instance's run is tracked** at its place `pre`, `pops` of the run's steps and pops (no
+step before it its own or its subtree's). -/
 def InstTracked (I : Memory.Inst) (id : List ℕ) (pre : List Step) (pops : List Pop) : Prop :=
+  (∀ s ∈ pre, ¬ id <+: s.id) →
   (∃ post, T.steps W.core [] = pre ++ I.t.steps W.core id ++ post) →
   (∃ post, T.pops W.core (W.honestB hdr T).read = pops ++ I.t.pops W.core (W.honestB hdr T).read ++ post) →
   ∀ a, InstPre W hdr T C I pre pops a →

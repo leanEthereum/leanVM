@@ -191,8 +191,8 @@ theorem tracked_run_of (hA : FnTrackedStmt) (hP : PrologueStmt) : TrackedRunStmt
             · exact absurd hm' (List.not_mem_nil)
             · exact absurd hm' (List.not_mem_nil)
           exact Or.inl hb2
-      obtain ⟨m, pc', fp', a', hsegI, hfin, -⟩ := hIT ⟨[], by rw [hIt, hTc]; simp⟩
-        ⟨[], by rw [hIt, hTc]; simp⟩ _ hpre
+      obtain ⟨m, pc', fp', a', hsegI, hfin, -⟩ := hIT (fun _ hs => absurd hs List.not_mem_nil)
+        ⟨[], by rw [hIt, hTc]; simp⟩ ⟨[], by rw [hIt, hTc]; simp⟩ _ hpre
       rw [hIt', hIfp] at hsegI hfin
       simp only [Tree.name, ↓reduceIte] at hsegI hfin
       have hall := hseg.trans hsegI
