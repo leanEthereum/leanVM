@@ -5426,11 +5426,16 @@ partial def okSplit (doc thm hyps P intro args : String) (leaf : ℕ → String)
     s!"theorem {thm} : ∀ j, 1 ≤ j → j < nFns → {hyps}{P} j := fun j h1 h2 {intro}↦\n  " ++
     s!"have h2 : j < {n + 1} := h2\n  " ++ tree 0 nb
 
-/-- The functions per module of `CheckOk` and `Plain` proofs (`Checked/Fn*.lean`). -/
-def fnBlock : ℕ := 50
+/-- The functions per module of the links to the program (`Checked/Fn*.lean`) and of what reads them by blocks
+(`Checked/LocalPass*`, `B2C/Shared/Fn*`, `B2C/CplcFn/Fn*`): a module's imports cost more than a function's part. -/
+def fnBlock : ℕ := 200
 
-/-- The functions per module of `Checked/Link*.lean`. -/
-def linkBlock : ℕ := 100
+/-- The functions per module of the windows' static checks (`Checked/Static*.lean`): a few functions' checks take
+gigabytes. -/
+def staticBlock : ℕ := 100
+
+/-- The functions per module of `Checked/Link*.lean`, a multiple of `fnBlock`. -/
+def linkBlock : ℕ := 200
 
 /-- Function `j`'s windows, but those of one `match` split by arms (`splitOf`), pass the budget
 (`maxChecked`, `perFile`, a window over `bigWin`): its pack is its own. -/
@@ -5584,15 +5589,17 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     "\nnamespace LeanVM.Guest.Checked\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n" ++
     "/-- Every power of `g` the guest names is one. -/\ntheorem powTree_ok : Data.powTree.OkW :=\n  " ++
     (powTopProof ps powCut 0).1 ++ "\n\nend\nend LeanVM.Guest.Checked\n")
-  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `fnBlock` functions: what
+  -- each function's static checks (`Check.StaticOk`) and `Plain`, in modules of `staticBlock` functions: what
   -- the proofs read off the windows besides the main walk's `CheckOk` (`Checked/Static*`); with `static`
   -- (`--replaced`), the static checks of the functions it keeps, the others' from the verified emitter
   let keepS := static.getD fun _ => true
+  let sblocks := ((List.range ((fns.size - 1 + staticBlock - 1) / staticBlock)).map fun b =>
+    ((List.range staticBlock).map (b * staticBlock + 1 + ·)).filter (· < fns.size))
   let plainText (j : ℕ) : String :=
     if obl.contains j then ""
     else if cut j then s!"theorem plain{j} : Plain {j} := by\n  unfold Plain\n  rw [cert{j}]\n  decide +kernel\n\n"
     else s!"theorem plain{j} : Plain {j} := plain_of_nil (by rw [cert{j}]; decide +kernel)\n\n"
-  let staticFiles := blocks.zipIdx.map fun (js, b) =>
+  let staticFiles := sblocks.zipIdx.map fun (js, b) =>
     (s!"Static{b}", checkedHeader s!"Static{b}" "Each compiled function's windows' static checks, and its windows' obligations." ++
       "public import LeanVM.Guest.CheckWinC\npublic import LeanVM.Guest.CheckStatic\nmeta import LeanVM.Guest.KernelLit\n" ++
       String.join (sigFiles.map fun (n, _) => s!"import LeanVM.Guest.Checked.{n}\n") ++
@@ -7502,6 +7509,108 @@ def localFamily (p : System.FilePath) : Bool :=
     p.toString.startsWith (checkedDir / "LocalPass").toString || p.toString.startsWith (checkedDir / "Static").toString ||
     p.toString.startsWith cplcFnDir.toString || p.toString == (cplcFnDir.toString ++ ".lean")
 
+/-! ## Packs by groups
+
+A pack's module of a small family costs Lake and `lean` a fixed price, its imports' closure listed and loaded, above
+its pack's part. The families `groupedFams` are written by groups of packs, as `scripts/genfiles.py`'s `group_packs`
+writes the core route's: pack `dir`'s part of family `fam` sits in `Pack/«G<i>»/<fam>.lean`, `i` its `packGroup`, so
+an edit to a function rebuilds its group's importers, which its group's modules of the core route rebuild already; so
+does a pack's sharing checks when they fit one module (`Shared0`, no `Shared1`), in `Pack/«G<i>»/Shared.lean`. The
+columnar atom checks' chunks (`Cols/K<c>`, a large function's `Cols/GK<j>_<c>`) go two to a module (`Cols/KM<c/2>`,
+`Cols/GKM<j>_<c/2>`): each its own declarations, the kernel's memory by declaration. -/
+
+/-- The families written by groups of packs. -/
+def groupedFams : List String := ["Sig", "Layout", "Local", "Cplc", "CplcOk", "CplcSk", "CplcSkFn"]
+
+/-- Whether `s` is an import line, and the module it names. -/
+def importOf? (s : String) : Option String :=
+  if ["import ", "public import ", "meta import ", "public meta import "].any (s.startsWith ·) then
+    (s.splitOn " ").getLast?
+  else none
+
+/-- Pack `dir` and family `fam` of a file `Pack/<dir>/<fam>.lean`. -/
+def packFileOf? (p : System.FilePath) : Option (String × String) :=
+  match (p.toString.splitOn "/").reverse with
+  | f :: dir :: "Pack" :: "Guest" :: "LeanVM" :: [] =>
+    if f.endsWith ".lean" then some (dir, ((f.dropEnd 5).toString)) else none
+  | _ => none
+
+/-- A generated module's head (to its `module` line and the blank line after), its import lines and the rest. -/
+def splitModule (t : String) : List String × List String × List String :=
+  let ls := t.splitOn "\n"
+  match ls.findIdx? (· == "module") with
+  | none => (ls, [], [])
+  | some i =>
+    let rest := ls.drop (i + 2)
+    let k := rest.takeWhile (importOf? · |>.isSome) |>.length
+    (ls.take (i + 2), rest.take k, rest.drop k)
+
+/-- The group and family of the module holding pack `dir`'s module `fam`, if merged, among the files `paths`. -/
+def packTarget? (paths : List System.FilePath) (dir fam : String) : Option (String × String) :=
+  if dir.startsWith "G" && (dir.drop 1).all Char.isDigit then none
+  else if groupedFams.contains fam then some (packGroup dir, fam)
+  else if fam == "Shared0" && !paths.contains (packPath dir "Shared1") then some (packGroup dir, "Shared")
+  else if dir == "Cols" && fam.startsWith "K" then ((fam.drop 1).toString.toNat?).map fun c => ("Cols", s!"KM{c / 2}")
+  else if dir == "Cols" && fam.startsWith "GK" then
+    match ((fam.drop 2).toString.splitOn "_").map String.toNat? with
+    | [some j, some c] => some ("Cols", s!"GKM{j}_{c / 2}")
+    | _ => none
+  else none
+
+/-- The group's module of a pack's module `m` of a family `groupedFams` names, whichever run of `guest-cert` writes it
+(`--replaced` writes Layout, Local and Cplc*, the plain run Sig, and each imports the other's). -/
+def groupedMod? (m : String) : Option String :=
+  match m.splitOn "LeanVM.Guest.Pack.«" with
+  | ["", r] =>
+    match r.splitOn "»." with
+    | [dir, fam] =>
+      if groupedFams.contains fam && !(dir.startsWith "G" && (dir.drop 1).all Char.isDigit) then
+        some (packMod (packGroup dir) fam)
+      else none
+    | _ => none
+  | _ => none
+
+/-- `fs` with the modules of the families `groupedFams`, and the packs' single sharing modules, merged by group: each
+group's module holds its packs' parts (their imports, but each other, then their bodies in order), and an import of a
+merged module names its group's. -/
+def mergePacks (fs : List (System.FilePath × String)) : Except String (List (System.FilePath × String)) := do
+  let paths := fs.map (·.1)
+  let mut tgt : Std.HashMap String String := {}
+  for (p, _) in fs do
+    if let some (dir, fam) := packFileOf? p then
+      if let some (g, f) := packTarget? paths dir fam then tgt := tgt.insert (packMod dir fam) (packMod g f)
+  let fix (own : Option String) (imps : List String) : Except String (List String) := do
+    let mut out : Array String := #[]
+    for l in imps do
+      let m := (importOf? l).getD ""
+      let l' := match tgt.get? m <|> groupedMod? m with
+        | some g => if own == some g then none else some ((l.dropEnd m.length).toString ++ g)
+        | none => some l
+      if let some l' := l' then
+        if !out.contains l' then
+          if out.any fun o => importOf? o == importOf? l' then throw s!"{own}: {m} imported twice, differently"
+          out := out.push l'
+    return out.toList
+  let mut groups : Std.HashMap (String × String) (Array (String × List String × List String)) := {}
+  let mut order : Array (String × String) := #[]
+  let mut out : Array (System.FilePath × String) := #[]
+  for (p, t) in fs do
+    let (head, imps, rest) := splitModule t
+    if let some (dir, fam) := packFileOf? p then
+      if let some gf := packTarget? paths dir fam then
+        if !groups.contains gf then order := order.push gf
+        groups := groups.alter gf fun v => some ((v.getD #[]).push (s!"{dir}/{fam}", imps, rest))
+        continue
+    let imps' ← fix none imps
+    out := out.push (p, if imps' == imps then t else "\n".intercalate (head ++ imps' ++ rest))
+  for (g, fam) in order do
+    let parts := groups.getD (g, fam) #[]
+    let imps ← fix (some (packMod g fam)) (parts.toList.flatMap (·.2.1))
+    let what := s!"The modules {", ".intercalate (parts.toList.map (·.1))} of `Pack/`, one module (`mergePacks`)."
+    out := out.push (packPath g fam, packHeader g fam what ++ "\n".intercalate (imps.mergeSort (· ≤ ·)) ++ "\n" ++
+      "\n".intercalate (parts.toList.map fun (_, _, rest) => "\n".intercalate rest))
+  return out.toList
+
 /-- The generated files on disk. -/
 def existing : IO (List System.FilePath) := do
   let gen (pre : String) (n : String) : Bool :=
@@ -7530,6 +7639,7 @@ def existing : IO (List System.FilePath) := do
                 gen "CplcSk" e.fileName || gen "CplcOk" e.fileName ||
                 gen "W" e.fileName || gen "K" e.fileName || gen "GW" e.fileName || gen "GC" e.fileName || gen "GP" e.fileName ||
                 gen "GK" e.fileName || gen "GL" e.fileName || gen "GR" e.fileName || gen "GU" e.fileName ||
+                gen "KM" e.fileName || gen "GKM" e.fileName ||
                 gen "Cells" e.fileName || gen "Checked" e.fileName || gen "Shared" e.fileName then
               fs := fs.push e.path
   return old ++ fs.toList ++ (ds.toList.filter (fun e => gen "Cert" e.fileName || gen "Plumb" e.fileName ||
@@ -7696,6 +7806,9 @@ def main (args : List String) : IO UInt32 := do
     | .ok fs => pure fs
     | .error e => do IO.eprintln s!"certificate failed: {e}"; return 1
   let fs := fs.map fun (p, t) => (p, quiet t)
+  let fs ← match mergePacks fs with
+    | .ok fs => pure fs
+    | .error e => do IO.eprintln s!"merging packs failed: {e}"; return 1
   unless check do
     IO.FS.createDirAll checkedDir
     IO.FS.createDirAll sharedDir

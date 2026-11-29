@@ -34,6 +34,21 @@ theorem coreProgram_find?_at {n : String} {j : ℕ} {f : Fn} (hj : coreProgram[j
   subst hn
   exact coreProgram_find_getElem h
 
+/-- `l[j]?` by the recursors: a step of `List.rec` and one of `Nat.casesOn` per entry before `j`, where the kernel
+reduces `l[j]?` through its structural recursion. -/
+noncomputable def nthR {α : Type} (l : List α) : ℕ → Option α :=
+  List.rec (motive := fun _ ↦ ℕ → Option α) (fun _ ↦ none) (fun a _ ih j ↦ Nat.casesOn j (some a) ih) l
+
+theorem nthR_eq {α : Type} : ∀ (l : List α) (j : ℕ), nthR l j = l[j]?
+  | [], _ => rfl
+  | _ :: _, 0 => rfl
+  | _ :: l, j + 1 => nthR_eq l j
+
+/-- **The function at position `j` is found by its name**, its position read by `nthR`. -/
+theorem coreProgram_find?_nth {n : String} {j : ℕ} {f : Fn} (hj : nthR coreProgram j = some f)
+    (hn : f.name = n := by rfl) : coreProgram.find? n = some f :=
+  coreProgram_find?_at ((nthR_eq _ _).symm.trans hj) hn
+
 /-- **The function at position `j` is the first of its name.** -/
 theorem coreProgram_indexOf?_at {n : String} {j : ℕ} {f : Fn} (hj : coreProgram[j]? = some f)
     (hn : f.name = n := by rfl) : coreProgram.indexOf? n = some j := by

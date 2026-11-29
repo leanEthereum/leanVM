@@ -226,6 +226,9 @@ def fnData(D, n, cuts):
 
 
 header = genfiles.header('core-mode/frame_gen.py')
+# a long function's frame walk windows per module: each window its own theorem, the kernel's memory by declaration, and
+# a module's imports cost more than a window
+WPM = 2
 
 
 def sigTrie(ns):
@@ -267,7 +270,7 @@ def pair_mod(g, n):
     if os.path.exists(os.path.join(gen, g, n, 'Ok.lean')):
         # its oracle only (`pairO`, `pairS`), not its windows' checks
         return 'LeanVM.Guest.CoreMode.Gen.«%s».«%s».Ctx' % (g, n)
-    return 'LeanVM.Guest.CoreMode.Gen.«%s».Pair' % g
+    return genfiles.pack_module('CoreMode.GenPair', g)
 
 
 def ns(n, body):
@@ -387,15 +390,16 @@ def main(argv):
             # the windows over slices of the code's chunks (`CoreMode/FrameSlice.lean`): none walks the code before it
             clens = chunk_lens(ns_)
             assert sum(clens) == bounds[-1]
-            for m in range(len(bounds) - 1):
-                a, b = bounds[m], bounds[m + 1]
-                wm = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d' % (p, k, m)
-                files[os.path.join(OUT, p, 'FrameD%dW%d.lean' % (k, m))] = (
-                    header(wm, 'A window of `%s`\'s frame walk.' % n) +
+            nw = len(bounds) - 1
+            for w in range(0, nw, WPM):
+                wm = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d' % (p, k, w // WPM)
+                files[os.path.join(OUT, p, 'FrameD%dW%d.lean' % (k, w // WPM))] = (
+                    header(wm, 'Windows of `%s`\'s frame walk.' % n) +
                     'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
-                    ns(ns_, '/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
-                       'frameFun code.chunks %s %s %d %d = true := by\n  decide +kernel\n' % (
-                           n, a, b, m, cut_of(clens, a), cut_of(clens, b), a, b)))
+                    ''.join(ns(ns_, '/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
+                               'frameFun code.chunks %s %s %d %d = true := by\n  decide +kernel\n' % (
+                                   n, bounds[m], bounds[m + 1], m, cut_of(clens, bounds[m]), cut_of(clens, bounds[m + 1]),
+                                   bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
             pairs = list(zip(bounds[:-1], bounds[1:]))
             # the oracle's offsets the windows read, checked once (`CoreMode.oracleChk`), beside the windows
             wo = 'LeanVM.Guest.CoreMode.Pack.«%s».FrameO%d' % (p, k)
@@ -413,7 +417,8 @@ def main(argv):
             files[os.path.join(OUT, p, 'FrameL%d.lean' % k)] = (
                 header(wl, 'The windows of `%s`\'s frame walk, chained.' % n) +
                 'public import LeanVM.Guest.CoreMode.FrameSlice\npublic import %s\n' % wo +
-                ''.join('public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, m) for m in range(len(pairs))) +
+                ''.join('public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%dW%d\n' % (p, k, w)
+                        for w in range((len(pairs) + WPM - 1) // WPM)) +
                 'import all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' +
                 ns(ns_, '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true := by\n'
                    '  decide +kernel\n\n/-- `%s`: its code\'s length. -/\ntheorem frameLen : code.chunks.flatten.length = %d := by\n'

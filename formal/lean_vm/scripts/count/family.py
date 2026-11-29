@@ -245,17 +245,18 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     write(os.path.join(D, 'Fn%d.lean' % j), t)
 
 
-def write_family(LD, fns, fam, pre, data, chk, cost, RB, MB, doc, cut=None):
+def write_family(LD, fns, fam, pre, data, chk, cost, RB, MB, doc, cut=None, CB=None):
     """`Memory/<fam>/`: `Data.lean` (the text `data`), the checks `<pre>Range_<a> : RangeOk chk a n`
-    in `PartNN.lean`, ranges packed by `cost` (per function), and `<pre>_all` in `All.lean`; with
-    `cut`, a function costlier than a module by ranges of its walk (`write_cuts`)."""
+    in `PartNN.lean`, ranges packed by `cost` (per function) into modules of cost at most `MB`, and `<pre>_all` in
+    `All.lean`; with `cut`, a function costlier than `CB` (a theorem's, by default `MB`) by ranges of its walk
+    (`write_cuts`)."""
     D = os.path.join(LD, fam)
     os.makedirs(D, exist_ok=True)
     for f in glob.glob(os.path.join(D, '*.lean')): os.remove(f)
     write(os.path.join(D, 'Data.lean'), data)
     N = len(fns)
     costs = [cost(i) for i in range(N)]
-    big = [i for i in range(N) if cut is not None and costs[i] > MB]
+    big = [i for i in range(N) if cut is not None and costs[i] > (MB if CB is None else CB)]
     mods = pack(costs, RB, MB, set(big))
     mod = 'LeanVM.Guest.Memory.%s' % fam
     for j in big: write_cuts(D, mod, pre, chk, j, cut, RB, MB)

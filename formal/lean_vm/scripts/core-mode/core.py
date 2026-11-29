@@ -1,7 +1,8 @@
 """The core route's checks of each function on it (`route.py`): `Gen/<pack>/Core.lean`, its core data
 (`CoreMode.CFun`: its frame walk, alignment context, heap certificate, core function, advice entry, powers and
 promised cells) and the kernel's checks tying them to its mode certificate (`CoreMode.CoreOk`), hence its frame
-interface (`Mode.FnSpecC`); `Gen/<pack>/Route.lean`, its core data the deployed guest's (`CoreMode.CfOk`). A heap
+interface (`Mode.FnSpecC`), then its core data the deployed guest's (`CoreMode.CfOk`, the route data, written as a
+module `Gen/<pack>/Route.lean` and merged into `Core`'s, which it alone imports: one module's imports paid). A heap
 check with calls or loops is the lean items' (`heaploc.py`: `GenHL/`), but for `heaploc.HEAPC`'s functions, whose
 `heapOkC` is one kernel evaluation or `callc.py`'s windows (`GenW/<fn>/`); a body longer than `SPLIT` statements has its
 longest passes checked as declarations of their own (the kernel's memory goes by declaration). A pack with many checks
@@ -35,8 +36,9 @@ def index(pattern, files):
 
 def quote(mod):
     """A module name with `«»` around a pack or function component that needs it."""
-    return '.'.join(('«%s»' % p) if (p[0].isdigit() or not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', p) or
-                                     re.fullmatch(r'P\d+', p)) else p for p in mod.split('.'))
+    return '.'.join(('«%s»' % p) if not p.startswith('«') and (p[0].isdigit() or
+                                    not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', p) or re.fullmatch(r'P\d+', p))
+                    else p for p in mod.split('.'))
 
 
 def frame_term(mod):
@@ -50,7 +52,7 @@ def pair_mod(g, n):
     """The module of function `n`'s pairing in pack `g`: the pack's, or a long function's own (windows)."""
     if os.path.exists(os.path.join(GEN, g, n, 'Ok.lean')):
         return 'LeanVM.Guest.CoreMode.Gen.%s.%s.Ok' % (g, n)
-    return 'LeanVM.Guest.CoreMode.Gen.%s.Pair' % g
+    return genfiles.pack_module('CoreMode.GenPair', g)
 
 
 # a body of more statements (nested ones included) than `SPLIT` has its longest passes over the body checked apart
@@ -1040,8 +1042,8 @@ def main(check=False):
             imps.add(genfiles.pack_module('CoreMode.Pows', po[k][0]))
             if R[k].get('kind') != 'lc':
                 imps |= {'LeanVM.Guest.CoreMode.FaRetSplit', 'LeanVM.Guest.CoreMode.NzrNil'}
-            if os.path.exists(os.path.join(GEN, po[k][0], 'Ok.lean')):
-                imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % po[k][0])
+            if os.path.exists(genfiles.pack_path(os.path.join(GUEST, 'CoreMode', 'GenOk'), po[k][0])):
+                imps.add(genfiles.pack_module('CoreMode.GenOk', po[k][0]))
             if R[k].get('kind') == 'lc':
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
                 imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
@@ -1065,7 +1067,7 @@ def main(check=False):
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 body.append(cfun_c(k, j, frame_term(frames[k])))
                 continue
-            imps.add('LeanVM.Guest.CoreMode.Gen.«%s».Ok' % p)
+            imps.add(genfiles.pack_module('CoreMode.GenOk', p))
             body.append(cfun_m(k, j, frame_term(frames[k])))
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
@@ -1216,6 +1218,10 @@ def main(check=False):
             pub(rimps | glues | rsplit) + data + '\n' + ns + checks_ +
             f'\n/-- The pack\'s core data, each the deployed guest\'s. -/\n'
             f'theorem coreFns_ok : ∀ Cf ∈ coreFns, CoreMode.CfOk Cf :=\n  {chain}\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n')
+    # a pack's route data in its checks' module, after them
+    files = genfiles.merge(files, {os.path.join(GEN, p, 'Core.lean'): (
+        'LeanVM.Guest.CoreMode.Gen.«%s».Core' % p, None, [os.path.join(GEN, p, n + '.lean') for n in ('Core', 'Route')])
+        for p in packs}, HEADER)
     files[os.path.join(GEN, 'HcTab.lean')] = hctab_file(packs)
     have = (glob.glob(os.path.join(GEN, '*', 'Core.lean')) + glob.glob(os.path.join(GEN, '*', 'Route.lean')) +
             [f for pat in ('Cfun', 'CLit', 'BW*', 'LW*', 'CW*', 'RW*', 'SW*', 'Defs', 'FaRet', 'CoreW*', 'RouteW*') for f in glob.glob(os.path.join(GEN, '*', pat + '.lean'))])

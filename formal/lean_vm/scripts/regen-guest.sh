@@ -219,7 +219,7 @@ part_core_mode_loopcc() {
 
 part_core_mode_heap() {
   step "core-mode: heap certificates (scripts/core-mode/heap.py)"
-  python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/Gen ${check[@]+"${check[@]}"}
+  python3 -I scripts/core-mode/heap.py --emit LeanVM/Guest/CoreMode/GenOk ${check[@]+"${check[@]}"}
 }
 
 part_core_mode_heaploc() {

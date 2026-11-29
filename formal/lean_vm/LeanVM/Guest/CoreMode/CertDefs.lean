@@ -9,7 +9,7 @@ public import LeanVM.Guest.CoreMode.LenFlat
 /-!
 # What each certificate contributes
 
-The certificates are assembled pack by pack (`CoreMode/Gen/<pack>/Cert.lean`, `scripts/core-mode/certs.py`)
+The certificates are assembled pack by pack (`CoreMode/GenCert/<group>.lean`, `scripts/core-mode/certs.py`)
 into `ModeCerts` (`CoreMode/Assemble.lean`). Each certificate contributes facts of its own: `CertSt`,
 decided by the kernel or by `rfl` (its length, its program, a loop's tail call and runs, its termination
 facts' cells); `fnSpec_core`, its frame interface (`FnSpec`) from the core route's; `FnLink`, its code a function of the

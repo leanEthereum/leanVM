@@ -19,26 +19,31 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
 theorem armOk6 :
     armExactOk ("open_stacked__L" ++ natStr 6) idx% «open_stacked__L6» = true ∧
       armMuteOk ("open_stacked__L" ++ natStr 6) idx% «open_stacked__L6» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk7 :
     armExactOk ("open_stacked__L" ++ natStr 7) idx% «open_stacked__L7» = true ∧
       armMuteOk ("open_stacked__L" ++ natStr 7) idx% «open_stacked__L7» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk8 :
     armExactOk ("open_stacked__L" ++ natStr 8) idx% «open_stacked__L8» = true ∧
       armMuteOk ("open_stacked__L" ++ natStr 8) idx% «open_stacked__L8» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk9 :
     armExactOk ("open_stacked__L" ++ natStr 9) idx% «open_stacked__L9» = true ∧
       armMuteOk ("open_stacked__L" ++ natStr 9) idx% «open_stacked__L9» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 theorem armOk10 :
     armExactOk ("open_stacked__L" ++ natStr 10) idx% «open_stacked__L10» = true ∧
       armMuteOk ("open_stacked__L" ++ natStr 10) idx% «open_stacked__L10» = true := by
+  rw [← armExactOkR_eq, ← armMuteOkR_eq]
   decide +kernel
 
 end
