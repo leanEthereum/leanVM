@@ -278,6 +278,19 @@ fn forged_opening_hints_are_rejected() {
     }
 }
 
+/// Each of a child's Merkle paths carries its own copy of the nodes in the guest's shared cap: a child whose first
+/// path disagrees with the others on its top sibling fails the native verifier, so it must not aggregate either.
+#[test]
+fn a_child_path_disagreeing_on_a_cap_node_is_invalid() {
+    let mut child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let siblings = &mut child.1.proof.merkle_openings[0][0].siblings;
+    let top = siblings.len() - 1;
+    siblings[top][0] ^= 1;
+    assert!(!child.1.verify(&child.0), "the native verifier rejects the child");
+    let node = aggregate(std::slice::from_ref(&child), vec![], vec![], None, OutputClaims::All);
+    assert_eq!(node.err(), Some(AggregateError::InvalidChild));
+}
+
 #[test]
 fn guest_column_selectors_match_native_eq() {
     let kbc = 18;

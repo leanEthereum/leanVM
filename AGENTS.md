@@ -138,7 +138,7 @@ The Rust verifier:
 - `verify_execution` checks a proof. `replay_unchecked` walks the same code and checks nothing.
 - Every check sits behind `Transcript::checked`. Nothing else depends on the mode.
 - Reading the proof is not a check: a Merkle path's position and sizes, and the stream's length, are pinned in both modes.
-- `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
+- `aggregate` does not verify its children. It replays them (`AggregateError::InvalidChild` if it cannot, or if a child's Merkle paths disagree on a node of the guest's shared cap), and the guest rejects the rest as `AggregateError::ProvingFailed`. Call `AggregateProof::verify` on an unchecked child first.
 
 The guest:
 

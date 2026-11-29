@@ -107,7 +107,7 @@ pub(super) fn gen_verify(
         ("block_group_order", block_group_order(kbc, &sides)),
     ];
     let (config, _, depth) = whir_levels(mu, summary.log_inv_rate).ok_or(AggregateError::InvalidChild)?;
-    hints.extend(merkle_hints(config.queries, &depth, proof));
+    hints.extend(merkle_hints(config.queries, &depth, proof)?);
     Ok(hints)
 }
 
@@ -159,14 +159,24 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F128> {
 /// The stacked WHIR opening's Merkle witness, per level: each query's leaf row and the sibling of every node it
 /// climbs through below the level's cap, then the cap, every node of the top [`merkle_cap_depth`] levels the queries
 /// reach, and which of its nodes they reach. The upper tree is shared by a level's queries; a subtree no query reaches
-/// stays zero, unread.
-fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> SubHints {
+/// stays zero, unread. Each path carries its own copy of the cap nodes it climbs through, and the cap holds one: a
+/// child whose paths disagree on one fails the native verifier's root check, so it is [`AggregateError::InvalidChild`]
+/// rather than a copy hinted and the others dropped.
+fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> Result<SubHints, AggregateError> {
     let mut hints = Vec::new();
     let levels = queries.iter().zip(depth);
     for (level, ((&queries, &depth), phase)) in levels.zip(&proof.merkle_openings).enumerate() {
         let cap_depth = merkle_cap_depth(queries, depth);
         let path_depth = depth - cap_depth;
         let mut nodes = vec![[0u8; 32]; 2 << cap_depth];
+        let mut known = vec![false; 2 << cap_depth];
+        let mut place = |at: usize, digest: &[u8; 32]| {
+            if known[at] && nodes[at] != *digest {
+                return Err(AggregateError::InvalidChild);
+            }
+            (nodes[at], known[at]) = (*digest, true);
+            Ok(())
+        };
         let mut active = vec![F128::ZERO; 1 << cap_depth];
         for opening in phase {
             let leaf: Vec<u64> = opening.leaf.iter().map(|word| word.0).collect();
@@ -189,20 +199,20 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                 if height < path_depth {
                     path_siblings.extend(hash_to_scalars::<F128>(sibling));
                 } else {
-                    nodes[index] = node;
-                    nodes[index ^ 1] = *sibling;
+                    place(index, &node)?;
+                    place(index ^ 1, sibling)?;
                     active[index >> 1] = F128::ONE;
                 }
                 node = hash_pair(left, right);
                 index >>= 1;
             }
-            nodes[1] = node;
+            place(1, &node)?;
             hints.push(("merkle_children", path_siblings));
         }
         hints.push(("merkle_caps", nodes.iter().flat_map(hash_to_scalars).collect()));
         hints.push(("merkle_cap_active", active));
     }
-    hints
+    Ok(hints)
 }
 
 /// The guest's baked buffer caps, which `placeholder_map` compiles in and
