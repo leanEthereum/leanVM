@@ -126,6 +126,7 @@ public import X86.Pilot.HashMany
 public import X86.Pilot.NC28Spec
 public import X86.Pilot.Coord
 public import X86.Pilot.NC5Spec
+public import X86.Pilot.NC13BodyAll
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1095,6 +1096,21 @@ theorem slicesTask [Host] (h : Host.prog = X86.Code.prog) :
   NC5Model.spec (X86.Code.F.New_call_5.placed h)
     ⟨memcpy h, Spec.at_entry (X86.Code.F.Witness_transpose64.placed h) X86.Code.F.Witness_transpose64.entry_at
       (transpose64 h)⟩
+
+/-- The pool task of `stable_lean_vm_core::gkr::Layer::pass`: its contract at its address in the program, `block`'s,
+`memset`'s, `known`'s, `mul_unreduced`'s, `reduce`'s, `SplitEq::lanes`'s, `add_message`'s and `memcpy`'s contracts
+discharged. -/
+theorem layerPassTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_13.offset) NC13SpecY.PreY NC13Model.Post :=
+  NC13BodyAll.spec (X86.Code.F.New_call_13.placed h)
+    (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
+    (memset h)
+    (Spec.at_entry (X86.Code.F.Gkr_known.placed h) X86.Code.F.Gkr_known.entry_at (gkrKnown h))
+    (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+    (Spec.at_entry (X86.Code.F.Lanes.placed h) X86.Code.F.Lanes.entry_at (splitEqLanes h))
+    (Spec.at_entry (X86.Code.F.Gkr_add_message.placed h) X86.Code.F.Gkr_add_message.entry_at (gkrAddMessage h))
+    (memcpy h)
 
 end
 
