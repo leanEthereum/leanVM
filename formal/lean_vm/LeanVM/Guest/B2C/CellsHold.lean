@@ -99,6 +99,13 @@ theorem insC_get : ∀ {v c : ℕ} (ps : List (ℕ × ℕ × ℕ)), insC v ps = 
       obtain rfl := Option.some.inj h
       exact ⟨p.2.2, List.mem_cons_self⟩
 
+/-- A base-`2^16` digit by a shift and a mask, as `CLoc.get?` reads it. -/
+theorem digit16_eq (x k : ℕ) :
+    Nat.land (Nat.shiftRight x (Nat.mul 16 k)) 65535 = Nat.mod (Nat.div x (Nat.pow 65536 k)) 65536 := by
+  have h1 : Nat.land (Nat.shiftRight x (Nat.mul 16 k)) 65535 = (x >>> (16 * k)) &&& (2 ^ 16 - 1) := rfl
+  rw [h1, Nat.and_two_pow_sub_one_eq_mod, Nat.shiftRight_eq_div_pow, Nat.pow_mul]
+  rfl
+
 /-- **A window's packed cells are the certificate's.** -/
 theorem clocW_get {C : Cert} {n i : ℕ} (hcont : Cont C n) (hi : i ≤ n)
     (hins : C.insOk (listElementOrDefault C.ins i []) = true) (hn : C.cuts.length = n)
@@ -124,7 +131,7 @@ theorem clocW_get {C : Cert} {n i : ℕ} (hcont : Cont C n) (hi : i ≤ n)
     simp only [Bool.cond_true, Option.some.injEq] at h
     rw [show v = listElementOrDefault C.los i 0 + (v - listElementOrDefault C.los i 0)
         by omega, cont_locs hcont hi hm]
-    rw [show Nat.sub v (listElementOrDefault C.los i 0) = v - listElementOrDefault C.los i 0
+    rw [digit16_eq, show Nat.sub v (listElementOrDefault C.los i 0) = v - listElementOrDefault C.los i 0
         from rfl,
       packC_digit _ (fun x hx ↦ Nat.blt_eq.mp (List.all_eq_true.mp hb x hx)) _ hm] at h
     exact h

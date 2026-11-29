@@ -5708,8 +5708,9 @@ def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) :
 /-! ## The chained `match`es' checks
 
 `B2C.chainFn j` and `B2C.chainWin j i` (`B2C/Chain.lean`) of each function with chains, by the
-kernel, `chainedPer` windows a module (`B2C/Chained/K_<key>_{n}`, by the function's stable name); `B2C/Chained.lean` gives
-`ChainOk j` of every function, the others having no chains. -/
+kernel, `chainedPer` windows a module (`B2C/Chained/K_<key>_{n}`, by the function's stable name), each
+window at the chains' targets `chainF{j}`, which the first module computes once (`kernel_lit`,
+`B2C.chainWin_of`); `B2C/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
 
 def chainedDir : System.FilePath := "LeanVM/Guest/B2C/Chained"
 
@@ -5727,11 +5728,14 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
       let m := s!"K_{key j}_{g}"
       files := files.push (chainedDir / (m ++ ".lean"), header ("B2C.Chained." ++ m)
         "The kernel's checks of the chained `match`es' targets, window by window." ++
-        "public import LeanVM.Guest.B2C.ChainDefs\n\n" ++ asyncOff ++
+        "public import LeanVM.Guest.B2C.ChainDefs\n" ++
+        (if g == 0 then "public import LeanVM.Guest.KernelLit\n\n" else s!"public import LeanVM.Guest.B2C.Chained.K_{key j}_0\n\n") ++
+        asyncOff ++
         "namespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++
-        (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" else "") ++
+        (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" ++
+          s!"/-- `{name}`: its chains' targets. -/\nkernel_lit chainF{j} : ℕ := chainF {j}\n\n" else "") ++
         String.join (ws.map fun w =>
-          s!"/-- `{name}`, window {w}. -/\ntheorem cw{j}_{w} : chainWin {j} {w} = true := by decide +kernel\n\n") ++
+          s!"/-- `{name}`, window {w}. -/\ntheorem cw{j}_{w} : chainWin {j} {w} = true :=\n  chainWin_of chainF{j}_eq (by decide +kernel)\n\n") ++
         "end\nend LeanVM.Guest.B2C.Chained\n")
     oks := oks ++ s!"theorem ok{j} : ChainOk {j} := by
   refine ⟨fn{j}, fun i hi ↦ ?_⟩
