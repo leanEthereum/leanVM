@@ -66,7 +66,7 @@ Family totals are `class count/instructions`.
 | 91 | `<alloc::raw_vec::RawVec<verifier::field::E>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_e`; with memcpy: Table/RuntimeP8P1 `growOne_e` | env |
 | 92 | `<alloc::raw_vec::RawVec<verifier::whir::FoldRound>>::grow_one @veri...` | 15 | A | Table/Runtime `growOne_foldRound`; with memcpy: Table/RuntimeP8P1 `growOne_foldRound` | env |
 | 106 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_extend::Sp...` | 34 | A | Table/RuntimeP8P3i `specExtendF` (functional total only, `Proof/Runtime/SpecExtendW`: `SpecExtendT.PreT` and `Vals` (the vector's elements, the source's, aligned, a caller's object apart from the header unless empty) to `SpecExtendT.PostT` and the buffer holding both, over `reserveE`, `memcpy`; no windowed partial contract stated) | env |
-| 110 | `<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<veri...` | 66 | D | - | - |
+| 110 | `<[alloc::vec::Vec<verifier::field::E>] as alloc::slice::Concat<veri...` | 66 | A | Table/RuntimeP8P3j `concatVecW` (windowed, new spec Spec/Runtime/ConcatVec `Pre` (each vector's elements and length) with `ConcatVecET.PreT`, from the functional total `concatVecF`, `Proof/Runtime/ConcatVecEW`, over `specExtendF`; post `ConcatVec.Post` (a fresh `Vec` of `xs ++ ys`) with `ConcatVecET.PostT`) | env |
 | 115 | `<alloc::vec::Vec<core::option::Option<verifier::field::E>>>::reserv...` | 10 | A | Table/AllocP8P1 `reserveOptionE` | env |
 | 117 | `<alloc::vec::Vec<verifier::field::K>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveK` | env |
 | 118 | `<alloc::raw_vec::RawVec<verifier::field::K>>::grow_one @verifier` | 15 | A | Table/Runtime `growOne_k`; with memcpy: Table/RuntimeP8P1 `growOne_k` | env |
