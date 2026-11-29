@@ -594,7 +594,7 @@ impl FnLower<'_> {
             Expr::Lit(n) => Expr::Lit(*n),
             Expr::Gen => Expr::GPow(1),
             Expr::GPow(k) => Expr::GPow(*k),
-            other => Expr::Lit(self.try_const_index(other)? as u128),
+            other => Expr::Lit(self.try_const_int(other)?),
         })
     }
 }
