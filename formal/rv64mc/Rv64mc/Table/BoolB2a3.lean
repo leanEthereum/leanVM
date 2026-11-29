@@ -9,6 +9,8 @@
   * `ringCoefficientsB`, `ringCoefficientsW`: `ring_coefficients` with no abort, to its total postcondition, budget
     `rcBudget`.
   * `inducedWeightB`, `inducedWeightW`: `induced_weight` with no abort, budget `iwBudget`.
+  * `gluedWeightEvaluateB`, `gluedWeightEvaluateW`: `GluedWeight::evaluate` with no abort, an `Ood` point as long as
+    `x`, budget `gwBudget` (`induced_weight`'s at a `Queries` weight's sizes).
 
   ## Main results
 
@@ -19,6 +21,7 @@ import Rv64mc.Table.BoolB2a2
 import Rv64mc.Table.BoolB1c4
 import Rv64mc.Proof.Whir.RingCoefficientsB
 import Rv64mc.Proof.Whir.InducedWeightB
+import Rv64mc.Proof.Whir.GluedWeightEvaluateB
 
 namespace Rv64mc.Table.BoolB2a3
 
@@ -73,6 +76,21 @@ theorem inducedWeightW :
       (Spec.Whir.SretOut Layouts.ResultE.byteSize) :=
   InducedWeightB.within (inducedWeightB env hd hnext) fun hE => inducedWeightB (env.lowerHeap hE) hd hnext
 
+theorem gluedWeightEvaluateB :
+    GluedWeightEvaluateB.specB env (liftProg fns) Idx.Verifier.Whir.GluedWeight.Evaluate
+      Needs.Verifier.Whir.GluedWeight.Evaluate :=
+  GluedWeightEvaluateB.total env _ _ _ Verifier.Whir.GluedWeight.Evaluate.tmpl_eq
+    Verifier.Whir.GluedWeight.Evaluate.wf (by decide) (by decide) (inducedWeightB env hd hnext)
+    (BoolB1b.eqEvalSafeB env hd)
+
+theorem gluedWeightEvaluateW :
+    HoldsT env (liftProg fns) Idx.Verifier.Whir.GluedWeight.Evaluate Needs.Verifier.Whir.GluedWeight.Evaluate
+      (GluedWeightEvaluateB.PreB env)
+      (fun regs m _ m' => True ∧ (env.next m').toNat ≤ (env.next m).toNat + GluedWeightEvaluateB.gwBudget regs m)
+      (Spec.Whir.SretOut Layouts.ResultE.byteSize) :=
+  GluedWeightEvaluateB.within (gluedWeightEvaluateB env hd hnext) fun hE =>
+    gluedWeightEvaluateB (env.lowerHeap hE) hd hnext
+
 end Rv64mc.Table.BoolB2a3
 
 /-- info: 'Rv64mc.Table.BoolB2a3.frobenius8W' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -94,3 +112,11 @@ end Rv64mc.Table.BoolB2a3
 /-- info: 'Rv64mc.Table.BoolB2a3.inducedWeightW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a3.inducedWeightW
+
+/-- info: 'Rv64mc.Table.BoolB2a3.gluedWeightEvaluateB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.gluedWeightEvaluateB
+
+/-- info: 'Rv64mc.Table.BoolB2a3.gluedWeightEvaluateW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a3.gluedWeightEvaluateW
