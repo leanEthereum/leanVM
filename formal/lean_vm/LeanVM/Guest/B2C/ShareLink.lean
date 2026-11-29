@@ -85,10 +85,11 @@ theorem apart_of_static {j : ℕ} {cf : Core.Fn} {fs : ℕ} {main : Bool} {mc : 
     · exact testBit_lor_r (testBit_lor_r (acc a ha))
 
 /-- **A function's sharing check from its local check**, over its data. -/
-theorem shareOk_of_checked {j : ℕ} (hc : ShareChecked j) : ShareOk j := by
+theorem shareOk_of_checked {j : ℕ} (hc : ShareChecked j) (ht : tailArgs (coreOf j) = tailArgsL (coreOf j)) :
+    ShareOk j := by
   obtain ⟨G, f, cf, C, main, mc, T, h, hm, hmc, ok⟩ := hc
   have H := ShareL.checkL_spec ok
-  have hS := ShareL.staticD_of_check H
+  have hS := ShareL.staticD_of_check H (by rw [← h.core]; exact ht)
   rw [← h.core, ← h.cert] at H hS
   have hlists := hS.lists
   simp only [listsOk, Exec.Trie.seq_eq, natSeq_eq, Bool.and_eq_true, List.all_eq_true] at hlists

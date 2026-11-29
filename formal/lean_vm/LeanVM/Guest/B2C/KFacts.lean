@@ -36,13 +36,6 @@ open LeanVM.Guest.Exec LeanVM.Guest.Check
 
 @[expose] public section
 
-section Static
-
-theorem shareOk_of {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : ShareOk j :=
-  shareOk_of_checked (Shared.all j h1 h2)
-
-end Static
-
 /-! ## The temporaries' cells -/
 
 section Temps

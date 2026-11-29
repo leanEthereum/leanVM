@@ -463,10 +463,17 @@ noncomputable def apartOkL (C : Cert) (P : Plumb) (main : Bool) (mc : ℕ) : Boo
     C.facts.env.all (fun p ↦ P.stat.any fun q ↦ Nat.beq q.1 p.1 && q.2 == .fpg 0) &&
     (bif main then Nat.blt (Nat.lor trs (Nat.lor sc ac)) (2 ^ mc) else true)
 
+/-- `nextCells` over the table's cells (`vCell`), the values numbered below `T.nv`: equal to it
+when the table's cells are the certificate's (`ShareLStatic`'s `nextCellsT_eq`), without reading
+the certificate's cells. -/
+noncomputable def nextCellsT (T : Tabs) (n : ℕ) (ta : List V) : List ℕ :=
+  ta.zipIdx.filterMap fun p ↦
+    bif Nat.blt p.1.idx T.nv && Nat.beq (vCell (T.vLane p.1.idx)) (n + (2 + p.2)) then some (n + (2 + p.2)) else none
+
 /-- The function's constants for the walk. -/
-noncomputable def fnK (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) :
+noncomputable def fnK (cf : Core.Fn) (_C : Cert) (P : Plumb) (fs : ℕ) (main : Bool) (mc : ℕ) (T : Tabs) :
     FnK :=
-  ⟨T, fs, nextCells C.locs fs (tailArgs cf), fpgCells P, byCell P.tmps, P.runs,
+  ⟨T, fs, nextCellsT T fs (tailArgsL cf), fpgCells P, byCell P.tmps, P.runs,
     bif main then mc else cellLimit⟩
 
 /-- The parameters' occurrences, at position `0`. -/
