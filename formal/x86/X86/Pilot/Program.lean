@@ -70,6 +70,7 @@ public import X86.Pilot.DaDigest
 public import X86.Pilot.LayerMulAdd
 public import X86.Pilot.Transpose64
 public import X86.Pilot.EndRun
+public import X86.Pilot.GPow
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -607,6 +608,15 @@ theorem endRun [Host] (h : Host.prog = X86.Code.prog) :
   have hmp := X86.Code.F.Mul_unreduced.placed h
   rw [← Nat.add_zero X86.Code.F.Mul_unreduced.offset, ← hmp.label X86.Code.F.Mul_unreduced.entry_at] at hm
   exact EndRun.spec (X86.Code.F.End_run.placed h) hm
+
+/-- `isa::program::g_pow`, `g^e` from two tables and a product: its contract at its address in the program,
+`verifier::field::clmul_low`'s contract discharged. -/
+theorem gPow [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Program_g_pow.offset) GPow.Pre GPow.Post := by
+  have hc := clmulLow h
+  have hcp := X86.Code.F.Field_clmul_low.placed h
+  rw [← Nat.add_zero X86.Code.F.Field_clmul_low.offset, ← hcp.label X86.Code.F.Field_clmul_low.entry_at] at hc
+  exact GPow.spec (X86.Code.F.Program_g_pow.placed h) hc
 
 end
 
