@@ -156,7 +156,7 @@ theorem nzVal_cp155 : NzVal "certify_placement" (.n (val% «certify_placement» 
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
-  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
+  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.hr.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
     (carryQ_all hr I hI _ σ bufs kids hIt fn hfn ("certify_placement", 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))

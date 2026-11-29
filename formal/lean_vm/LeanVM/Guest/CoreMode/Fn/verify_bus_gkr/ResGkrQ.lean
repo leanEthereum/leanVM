@@ -155,7 +155,7 @@ theorem vbgQ_step (hr : r.Ok) :
   obtain ⟨-, -, -, -, -, e5, -, -, -, e9, -⟩ := hpar
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨hexp, hwin⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (name% «verify_sub», 4, .tab)
@@ -202,7 +202,7 @@ theorem glsQ_step (hr : r.Ok) :
     have hso := glcLs_sel ho hsel
     -- the body
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     rw [vbg_body, holdsList_append, holdsList_noRet _ vbgPre_noRet] at hb
     have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨d, hd, e167, e400, e402, e169, hroot⟩ := vbg_ls (by omega) r.img hb.1
@@ -252,7 +252,7 @@ theorem glsLQ_step (hr : r.Ok) :
     obtain rfl : m = m' := gen_pow_inj (by omega) (by omega) (h0.symm.trans h0')
     exact ⟨m, n, q, h0, h1, hm', hn, h5, hsl, hq⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   rw [hp', glcPar9_eq] at hpar
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).2.1 hcf with h | ⟨h, hl⟩
   · -- `gkr_layers__L{o}`'s call
@@ -325,7 +325,7 @@ theorem glastQ_step (hr : r.Ok) :
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+    obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
     rw [hbL] at hb
     obtain ⟨c11, a10, hloop, m13⟩ := gls_holds hb
     obtain ⟨n, rr0, q, h3, hn, -, -, h5, hsl, hq⟩ := glsQ_all hr I hI o ho σI bufsI kidsI hIt
@@ -377,7 +377,7 @@ theorem glQ_step (hr : r.Ok) :
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hq⟩ := H
     exact ⟨m, q, h3, hm, h4, h5, hsl, by omega⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hr.fs_pos hv hfI
   have site : ∀ {A : ℕ → List V} {body : List Stmt}, fnI.body = body →
       Res.sitesB (fun f args _ ↦ (List.range 4).all fun p ↦ f != glName p o || args == A p) body = true →
       c.args = A p := fun {A body} hbd hsb ↦ by

@@ -92,7 +92,7 @@ theorem inst_total (hr : r.Ok) :
   have hle := le_two_pow_logMem (r.T.total r.fs)
   have h28 : 2 ^ logMem (r.T.total r.fs) ≤ 2 ^ 28 :=
     Nat.pow_le_pow_right (by norm_num) (hr.log28)
-  refine Res.insts_down (Res.insts_total Res.fs_pos _ _) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)
+  refine Res.insts_down (Res.insts_total hr.fs_pos _ _) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)
   obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := r.fs) (lp := coreProgram.loop) (H := r.H) r.T
     (0, r.T.block r.fs coreProgram.loop) r.hdr
   rw [he'] at he
@@ -234,7 +234,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     obtain ⟨⟨⟨⟨⟨⟨⟨-, hloop⟩, hps⟩, hc0⟩, hc1⟩, hc3⟩, h5⟩, hsites⟩ := hO'
     have hs := Res.calls_sites hsites hw c hc
     obtain ⟨args, rets, hvI⟩ := inst_valid hr hI hIt
-    obtain ⟨-, hbI⟩ := Res.holds_of_valid Res.fs_pos hvI B1.Digest.find_child_claim_list_mono
+    obtain ⟨-, hbI⟩ := Res.holds_of_valid hr.fs_pos hvI B1.Digest.find_child_claim_list_mono
     have hT := inst_total hr I hI
     rw [hIt] at hT
     obtain ⟨a, b, L, ha, hb, ha', hb', hL', hL, h32, h42, h49, hra, hrb, hreg⟩ :=
@@ -406,7 +406,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
         cases hDz
       -- `list_split`'s counts
       obtain ⟨args, rets, hvI⟩ := inst_valid hr hI hIt
-      obtain ⟨-, hbI⟩ := Res.holds_of_valid Res.fs_pos hvI B1.Digest.find_child_claim_list_digest
+      obtain ⟨-, hbI⟩ := Res.holds_of_valid hr.fs_pos hvI B1.Digest.find_child_claim_list_digest
       rw [B1.Digest.child_claim_list_digest_shape] at hbI
       simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at hbI
       obtain ⟨c5, a6, -, -, hnz⟩ := hbI
