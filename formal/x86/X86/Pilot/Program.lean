@@ -92,6 +92,15 @@ public import X86.Pilot.DropVec2
 public import X86.Pilot.DropFields
 public import X86.Pilot.InduceBasisSpec
 public import X86.Pilot.PairSpec
+public import X86.Pilot.ExpandSpec
+public import X86.Pilot.GPowersTask
+public import X86.Pilot.ToVec
+public import X86.Pilot.ClaimCells
+public import X86.Pilot.ExecFault
+public import X86.Pilot.FromElemU8
+public import X86.Pilot.FromElemU64
+public import X86.Pilot.VecClone
+public import X86.Pilot.TransposeBytes
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -758,6 +767,68 @@ theorem summandPair [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
     (memcpy h)
+
+/-- The pool task of `stable_lean_vm_core::constraints::expand` (`map_collect`): its contract at its address in the
+program, `partial::<F64>`'s, `F128x8::mul_base_unreduced`'s (with its frame) and `Acc8::reduce`'s contracts
+discharged. -/
+theorem expandTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_23.offset) ExpandModel.Pre ExpandModel.Post :=
+  ExpandSpec.spec (X86.Code.F.New_call_23.placed h)
+    (Spec.at_entry (X86.Code.F.Multilinear_partial.placed h) X86.Code.F.Multilinear_partial.entry_at (partialF64 h))
+    (Spec.at_entry (X86.Code.F.Mul_base_unreduced.placed h) X86.Code.F.Mul_base_unreduced.entry_at
+      (mulBaseUnreducedS h))
+    (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- The pool task of `stable_primitives::field::g_powers`: its contract at its address in the program, `g_pow`'s
+contract discharged. -/
+theorem gPowersTask [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_40.offset) GPowersTask.Pre GPowersTask.Post :=
+  GPowersTask.spec (X86.Code.F.New_call_40.placed h)
+    (Spec.at_entry (X86.Code.F.Program_g_pow.placed h) X86.Code.F.Program_g_pow.entry_at (gPow h))
+
+/-- `[F128]::to_vec` at length 2: its contract at its address in the program, given a `malloc` that succeeds. -/
+theorem toVec [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.To_vec.offset) ToVec.Pre ToVec.Post :=
+  ToVec.spec (X86.Code.F.To_vec.placed h) hmal
+
+/-- `statement::claim_cells`: its contract at its address in the program, given a `malloc` that succeeds. -/
+theorem claimCells [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Statement_claim_cells.offset) ClaimCells.Pre ClaimCells.Post :=
+  ClaimCells.spec (X86.Code.F.Statement_claim_cells.placed h) hmal
+
+/-- `cpu::execute::fault` (`Box::new`): its contract at its address in the program, given a `malloc` that
+succeeds. -/
+theorem execFault [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost)) :
+    Spec (Host.addrOf X86.Code.F.Execute_fault.offset) ExecFault.Pre ExecFault.Post :=
+  ExecFault.spec (X86.Code.F.Execute_fault.placed h) hmal
+
+/-- `vec![0u8; n]`: its contract at its address in the program, given a `__rust_alloc_zeroed` that succeeds. -/
+theorem fromElemU8 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hz : Spec (Labels.label FromElemU8.azL) AllocZeroed.Pre (MallocKit.NonNull AllocZeroed.Post)) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_2.offset) FromElemU8.Pre FromElemU8.Post :=
+  FromElemU8.spec (X86.Code.F.Vec_from_elem_global_2.placed h) hz
+
+/-- `vec![0u64; n]`: its contract at its address in the program, given a `__rust_alloc_zeroed` that succeeds. -/
+theorem fromElemU64 [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hz : Spec (Labels.label FromElemU64.azL) AllocZeroed.Pre (MallocKit.NonNull AllocZeroed.Post)) :
+    Spec (Host.addrOf X86.Code.F.Vec_from_elem_global_4.offset) FromElemU64.Pre FromElemU64.Post :=
+  FromElemU64.spec (X86.Code.F.Vec_from_elem_global_4.placed h) hz
+
+/-- `Vec<F128>::clone`: its contract at its address in the program, given a `__rust_alloc` that succeeds,
+`memcpy`'s contract discharged. -/
+theorem vecClone [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hra : Spec (Labels.label VecClone.raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) :
+    Spec (Host.addrOf X86.Code.F.Clone.offset) VecClone.Pre VecClone.Post :=
+  VecClone.spec (X86.Code.F.Clone.placed h) hra (memcpy h)
+
+/-- `stable_primitives::field::lanes::x86::transpose_bytes`, a 16 by 64 byte transpose: its contract at its address in
+the program, `memcpy`'s contract discharged. -/
+theorem transposeBytes [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.X86_transpose_bytes.offset) TransposeBytes.Pre TransposeBytes.Post :=
+  TransposeBytes.spec (X86.Code.F.X86_transpose_bytes.placed h) (memcpy h)
 
 end
 

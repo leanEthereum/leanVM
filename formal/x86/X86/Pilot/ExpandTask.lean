@@ -7,7 +7,7 @@ public import X86.Spec.EnvKit
 /-!
 # `constraints::expand`'s pool task (`New_call_23`): the steps
 
-Each step runs one of `ExpandWalks`' walks from one of `ExpandInv`'s invariants to the next. So far: the exit.
+Each step runs one of `ExpandWalks`' walks from one of `ExpandInv`'s invariants to the next. This file holds the exit; the other steps are in `ExpandCalls2` to `ExpandMul`.
 -/
 
 namespace X86.Pilot.ExpandTask
