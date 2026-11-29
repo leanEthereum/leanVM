@@ -1,4 +1,4 @@
-"""Each function's own table of the powers of `g` its constants name (`CoreMode/Pows/<pack>.lean`).
+"""Each function's own table of the powers of `g` its constants name (`CoreMode/Pows/`, by groups of packs).
 
 For every function, in the pack holding its core, `Fn.«k».pows` holds the pairs `(k, e)`, `K.ofBits k = g^e`, of
 `Data.powTree` whose `k` is a constant of its core, as a search tree; `Fn.«k».pows_ok` checks them in
@@ -60,9 +60,11 @@ def main(check=False):
                        f'theorem Fn.«{k}».pows_ok : pows.OkW := Exec.PowTree.okW_of_okWB (by decide +kernel)\n')
         out.append('\nend\n\nend LeanVM.Guest\n')
         want[os.path.join(OUT, pack + '.lean')] = ''.join(out)
+    want = genfiles.group_packs(want, OUT, 'CoreMode.Pows', genfiles.header('core-mode/pows.py'),
+                                'The powers of `g` each function of the packs names.')
     stale = genfiles.sync(want, glob.glob(os.path.join(OUT, '*.lean')), check)
     genfiles.fail_if_stale(stale, check)
-    print('pows: %d packs, %d functions' % (len(want), sum(len(f) for f in packs.values())))
+    print('pows: %d packs in %d modules, %d functions' % (len(packs), len(want), sum(len(f) for f in packs.values())))
 
 
 if __name__ == '__main__':

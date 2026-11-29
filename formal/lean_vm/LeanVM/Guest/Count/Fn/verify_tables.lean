@@ -3,8 +3,8 @@
 
   `verify_tables`' words interface at the deployed frame sizes and weights (`vtWords`, `vtWeights`), from the words
   certificates (`wSB`, `wSK`), the `W` count certificates (`kuSB`, `kuSK`) and B1-c's `shared_selector_tables`
-  bounds (`ss_totalLeOn`, `ss_weightLeOn`), its bound written out by the kernel (`vtMaxV`) and its weight bound
-  as one closed form (`vtWForm`, `vtWeightB_form`).
+  bounds (`ss_totalLeOn`, `ss_weightLeOn`) and its weight bound as one closed form (`vtWForm`, `vtWeightB_form`).
+  Its largest bound is `Count/VtMax`'s.
 -/
 
 module
@@ -14,7 +14,6 @@ public import LeanVM.Guest.Count.StaticW
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Tables.VtWords
 public import LeanVM.Guest.B1.Selectors.SharedWeight
-public import LeanVM.Guest.KernelLit
 
 namespace LeanVM.Guest.Count
 
@@ -146,18 +145,6 @@ theorem vtWeightB_form (op : Opcode) :
     B1.Tables.vtWeightB vtWeights op = vtWForm (B2C.ωArm B2C.xmssArmC op) (kuSB op) (kuSK op) := by
   unfold B1.Tables.vtWeightB vtWForm
   dsimp only [vtWeights, kSpW]
-
-/-- `verify_tables`' largest bound, at the search tree's lookups. -/
-kernel_lit vtMaxV : ℕ := B1.Tables.vtMaxOf fsFast wSBFast
-  (fsFast "shared_selector_tables" + (fsFast (name% shared_selector_tables_loop0) +
-    15 * (wSKFast (name% shared_selector_tables_loop0) - fsFast (name% shared_selector_tables_loop0))) +
-    max (max (wSBFast "sel_partial_nibble__L0") (wSBFast "sel_partial_nibble__L1"))
-      (max (wSBFast "sel_partial_nibble__L2") (wSBFast "sel_partial_nibble__L3")))
-  (wSKFast (name% verify_tables_loop0) - fsFast (name% verify_tables_loop0))
-
-theorem vtWordsMax_eq : B1.Tables.vtMax B2C.fs vtWords = vtMaxV := by
-  unfold B1.Tables.vtMax
-  rw [← vtMaxV_eq, fsFast_eq, wSBFast_eq, wSKFast_eq]; dsimp only [vtWords, kSp]
 
 end
 end LeanVM.Guest.Count

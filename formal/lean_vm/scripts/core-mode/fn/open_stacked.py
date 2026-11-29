@@ -61,16 +61,22 @@ def arg_bound(k, x):
 
 
 def _sels(k):
-    """The selectors of the top-level `match`es before any statement that may return, with their numbers of arms."""
-    import infer as I
-    import heapc
-    out = []
-    for s in I.CORE[k][1]:
-        if s[0] == 'match':
-            out.append((s[1], len(s[2])))
-        if not heapc.noret(s):
-            break
-    return out
+    """The selectors of the top-level `match`es before any statement that may return, with their numbers of arms
+    (found once for each function)."""
+    if k not in _SELS:
+        import infer as I
+        import heapc
+        out = []
+        for s in I.CORE[k][1]:
+            if s[0] == 'match':
+                out.append((s[1], len(s[2])))
+            if not heapc.noret(s):
+                break
+        _SELS[k] = tuple(out)
+    return list(_SELS[k])
+
+
+_SELS = {}
 
 
 def sel_pts(k, r):
