@@ -79,6 +79,12 @@ def KJOk (kj : List Kid → E → E → Prop) : Prop :=
   ∀ ks d f, kj ks d f → ∃ pc' fp', g ^ pc' = d.limb 0 ∧ g ^ fp' = f.limb 0 ∧ pc' < X.C.ops.size ∧
     fp' < maxCells
 
+/-- The jump-table reads among a block's last `ex` statements (an arm's exit) read a selector in
+the table. -/
+def SelExit (ps : List PStmt) (ex : ℕ) : Prop :=
+  ∀ h x first dst (ps' : List PStmt) k, ps.drop k = .op h (.slot x first dst) :: ps' → ps'.length < ex →
+    X.SelIn x first
+
 /-- **A placed statement runs tracked**: from a track holding the walk's state, its instructions
 having their meaning on the honest memory, a tracked segment leaving it with the state after it
 held (past its last instruction, or by an arm's exit), or (by the frame's return or `main`'s end)
@@ -98,6 +104,7 @@ def TS (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     ((opsS X.σ s csk).2.2 = true → st'.res = true → Fpost = []) →
     ((opsS X.σ s csk).2.2 = false → Fpost = []) →
     (exit = true → (∃ h o, s = .op h o) → st'.hq = []) →
+    (exit = true → ∀ h x first dst, s = .op h (.slot x first dst) → X.SelIn x first) →
     X.TOut (X.pc0 + pos) a (pos + stmtSize s)
       (fun a' => (opsS X.σ s csk).2.2 = true ∧ (∃ as : List Atom, (opsS X.σ s cs).2.1 = as.map .atom ++ csk') ∧
         X.Mid st' csk' K (nb + (pbS X.cx X.σ s csk pos).length)
@@ -121,6 +128,7 @@ def TL (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) (
     nb + (pbL X.cx X.σ ps csk pos).length + Fpost.length = X.bufs.length →
     ((opsL X.σ ps csk).2 = true → st'.res = true → Fpost = []) →
     ((opsL X.σ ps csk).2 = false → Fpost = []) →
+    X.SelExit ps ex →
     X.TOut (X.pc0 + pos) a (pos + blockSize ps)
       (fun a' => (opsL X.σ ps csk).2 = true ∧ X.Mid st' [] K (nb + (pbL X.cx X.σ ps csk pos).length)
           (fun nc' => next (X.ksOf ck nc')) a')
@@ -228,7 +236,7 @@ variable (X)
 
 theorem tl_nil (hX : X.Ok) (hD : DrainStmt) (ck : List (Opcode → ℕ)) (fin : Track → Prop) (kret khalt : Prop) :
     X.TL ck fin kret khalt [] := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2 hsl
   simp only [chkL] at hc
   split at hc
   · next st1 h1 =>
@@ -339,7 +347,7 @@ theorem chkL_exits_hq {cx : MCx} : ∀ (ss : List PStmt) (pos ex : ℕ) (st st' 
 theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin : Track → Prop} {kret khalt : Prop}
     {s : PStmt} {ss : List PStmt} (hs : X.TS ck fin kret khalt s) (hss : X.TL ck fin kret khalt ss) :
     X.TL ck fin kret khalt (s :: ss) := by
-  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2
+  intro pos ex cs csk st st' next kj en nb nc a K Fpost hat hc hcpl hkb hcur hA hp hpr hlen hF1 hF2 hsl
   simp only [chkL] at hc
   split at hc
   swap
@@ -347,6 +355,8 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
   next st1 csk1 h1 =>
   simp only [blockOps, codeAt_append, stmtOps_length] at hat
   simp only [cplL] at hcpl
+  have hsl1 : shorter ss ex = true → ∀ h x first dst, s = .op h (.slot x first dst) → X.SelIn x first :=
+    fun hsh h x first dst hs => hsl h x first dst ss 0 (by rw [hs]; rfl) ((shorter_iff ss ex).mp hsh)
   have hkb1 : X.KJOk (if ss.isEmpty then kj else fun _ _ _ => False) := by
     split
     · exact hkb
@@ -415,7 +425,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       (pbL X.cx X.σ ss csk1 (pos + stmtSize s) ++ Fpost) hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← List.append_assoc, ← epb]; exact hpr)
       (by rw [epb, List.length_append] at hlen; rw [List.length_append]; omega)
-      (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit
+      (fun _ hr => hres1 hr) (fun h => absurd h (by simp [hfo])) hexit hsl1
     refine (T1.bind (e2 := pos + blockSize (s :: ss)) (fun a1 hn => ?_) (fun d f a1 hk => ?_)).mono
       (fun _ h => h) (fun _ _ _ h => h) (fun _ h => h) (fun _ h => h)
     · obtain ⟨-, ⟨as1, has1⟩, en1, nc1, hA1, hp1, hk1⟩ := hn
@@ -424,6 +434,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
         (by have := hpr; rw [epb, List.append_assoc] at this; exact this.drop)
         (by rw [epb, List.length_append] at hlen; omega)
         (fun h r => hF1 (by rw [eol]; exact h) r) (fun h => hF2 (by rw [eol]; exact h))
+        (fun h x first dst ps' k hk hl => hsl h x first dst ps' (k + 1) (by simpa using hk) hl)
       have e : nb + (pbS X.cx X.σ s csk pos).length + (pbL X.cx X.σ ss csk1 (pos + stmtSize s)).length =
           nb + (pbL X.cx X.σ (s :: ss) csk pos).length := by
         rw [epb, List.length_append]; omega
@@ -443,7 +454,7 @@ theorem tl_cons (hX : X.Ok) (hD : DrainStmt) {ck : List (Opcode → ℕ)} {fin :
       (fun cs' ks' => cplL X.prog X.Γ (addressOfIndex X.fp) X.σ ss cs' (pos + stmtSize s) ks' next kj kret khalt)
       (if ss.isEmpty then kj else fun _ _ _ => False) en nb nc a K Fpost hat.1 h1 hcpl hkb1 hcur hA hp
       (by rw [← epb]; exact hpr) (by rw [epb] at hlen; exact hlen)
-      (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit
+      (fun h => absurd h (by simp [hfo'])) (fun _ => hFp) hexit hsl1
     refine ((T1.noFall (e' := pos + blockSize (s :: ss))
       (N' := fun a' => (opsL X.σ (s :: ss) csk).2 = true ∧ X.Mid st' [] K
         (nb + (pbL X.cx X.σ (s :: ss) csk pos).length) (fun nc' => next (X.ksOf ck nc')) a')
