@@ -416,3 +416,7 @@ theorem honestAt_of_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf) {
 
 end
 end LeanVM.Compiler.Complete
+
+/-- info: 'LeanVM.Compiler.Complete.famB_addrShift' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.famB_addrShift

@@ -1092,3 +1092,7 @@ end LeanVM.Compiler.Complete
 /-- info: 'LeanVM.Compiler.Complete.head_tracked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.Complete.head_tracked
+
+/-- info: 'LeanVM.Compiler.Complete.IW.Ok.caOk_op' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Compiler.Complete.IW.Ok.caOk_op
