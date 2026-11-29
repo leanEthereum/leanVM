@@ -45,6 +45,7 @@ public import X86.Pilot.LanesCount
 public import X86.Pilot.WordMapSlot
 public import X86.Pilot.FillCounts
 public import X86.Pilot.WotsCodeword
+public import X86.Pilot.XmulXAt
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -364,6 +365,12 @@ theorem fillCounts [Host] (h : Host.prog = X86.Code.prog) :
 theorem wotsCodeword [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Wots_codeword.offset) WotsCodeword.Pre WotsCodeword.Post :=
   WotsCodeword.spec (X86.Code.F.Wots_codeword.placed h)
+
+/-- `stable_pcs::xmul::x_at::<F64>`, an entry of the additive NTT's twisted product: its contract at its address in the
+program. -/
+theorem xmulXAt [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Xmul_x_at_2.offset) XmulXAt.Pre XmulXAt.Post :=
+  XmulXAt.spec (X86.Code.F.Xmul_x_at_2.placed h)
 
 end
 
