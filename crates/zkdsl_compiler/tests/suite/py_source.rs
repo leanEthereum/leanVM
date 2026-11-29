@@ -81,12 +81,22 @@ fn all_py_programs() {
     }
 }
 
+fn guide_example(section: &str) -> &str {
+    let (_, section) = include_str!("../../zkDSL.md").split_once(section).unwrap();
+    let (_, example) = section.split_once("```python\n").unwrap();
+    example.split_once("```").unwrap().0
+}
+
+#[test]
+fn global_constants_in_the_language_guide_execute() {
+    let source = guide_example("## Global constants and placeholders\n");
+    let program = Program::from(compile(&parse(source).unwrap()));
+    lean_vm_core::cpu::execute(&program, &[], [F128::ZERO; 2]).unwrap();
+}
+
 #[test]
 fn function_calls_in_the_language_guide_compile() {
-    let (_, functions) = include_str!("../../zkDSL.md").split_once("## Functions\n").unwrap();
-    let (_, example) = functions.split_once("```python\n").unwrap();
-    let (source, _) = example.split_once("```").unwrap();
-    compile(&parse(source).unwrap());
+    compile(&parse(guide_example("## Functions\n")).unwrap());
 }
 
 /// Both documented import spellings are tolerated (and skipped).
