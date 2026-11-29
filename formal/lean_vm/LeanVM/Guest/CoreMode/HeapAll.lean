@@ -101,12 +101,12 @@ theorem certOk_of_local {hc : String → HCert} {P pows : PowTree} {C cs : List 
 /-! ## Lookups by name -/
 
 /-- **A function's entry**: its certificate, its powers of `g`, its view of its callees (without
-itself), its frame cells holding carried exponent bounds (`EndExec.xcB`). -/
+itself), the runs its back-solved products' check is split into (`Res.mulNzC`, `[]` for one run). -/
 structure HcEnt where
   hcert : HCert
   pows : PowTree
   csigs : List (String × HSig)
-  xc : List ℕ
+  mz : List (ℕ × List V × List V)
 
 instance : Inhabited HcEnt := ⟨⟨default, .leaf, [], []⟩⟩
 

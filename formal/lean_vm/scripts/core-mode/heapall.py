@@ -69,7 +69,7 @@ def infer_fn(k, S, hcsig=None, drop=(), extra=()):
     for feats in feat_sets(k):
         try:
             return with_feats(feats, lambda: callc.infer_one(
-                k, S, allow=lambda k, res: callcres.res_ok(k, res, S), hcsig=hcsig, drop=drop, extra=extra))
+                k, S, allow=callcres.res_ok, hcsig=hcsig, drop=drop, extra=extra))
         except No as e:
             err = err or e
     raise err
@@ -324,6 +324,33 @@ def below(ks):
     return [k for k in out if k not in ks]
 
 
+def again(k, S, owns, rk):
+    """`k` inferred again at the callees' signatures `owns`, its guarantees `rk`'s, pruned (`prune`) where its own
+    guarantees are then unwitnessed: `(result, None)` or `(None, reason)`."""
+    try:
+        ex, drop = list(rk.get('extra', ())), frozenset(rk.get('dropped', ()))
+        try:
+            r = infer_fn(k, S, owns, drop=drop, extra=ex)
+            r['extra'], r['dropped'] = ex, sorted(drop, key=repr)
+        except No as e:
+            if not str(e).startswith('unwitnessed'):
+                raise
+            r = prune(k, S, owns, extra=ex)
+        r['refused'] = rk.get('refused', set())
+        return r, None
+    except No as e:
+        return None, e
+
+
+def callers_of():
+    """`{c: the functions calling c}`."""
+    out = collections.defaultdict(set)
+    for k in I.CORE:
+        for c in callees(k):
+            out[c].add(k)
+    return out
+
+
 def third(S, R1, R2, why, rounds=8):
     """The functions round 2 left out again: the functions they call, callees first, stating the guarantees their
     callers' views had and they witness (`extend`); every caller of a changed signature inferred again, pruned
@@ -332,26 +359,7 @@ def third(S, R1, R2, why, rounds=8):
     recs = {k: dict(r) for k, r in R1.items()}
     recs.update(R2)
     owns = {k: r['own'] for k, r in R1.items()}
-    callers = collections.defaultdict(set)
-    for k in I.CORE:
-        for c in callees(k):
-            callers[c].add(k)
-
-    def again(k):
-        rk = recs.get(k, {})
-        try:
-            ex, drop = list(rk.get('extra', ())), frozenset(rk.get('dropped', ()))
-            try:
-                r = infer_fn(k, S, owns, drop=drop, extra=ex)
-                r['extra'], r['dropped'] = ex, sorted(drop, key=repr)
-            except No as e:
-                if not str(e).startswith('unwitnessed'):
-                    raise
-                r = prune(k, S, owns, extra=ex)
-            r['refused'] = rk.get('refused', set())
-            return r, None
-        except No as e:
-            return None, e
+    callers = callers_of()
     undo = solver_res()
     try:
         for _ in range(rounds):
@@ -367,7 +375,7 @@ def third(S, R1, R2, why, rounds=8):
             while todo:
                 ks = sorted(todo)
                 todo = set()
-                for k, (r, e) in zip(ks, pmap(again, ks)):
+                for k, (r, e) in zip(ks, pmap(lambda k: again(k, S, owns, recs.get(k, {})), ks)):
                     if r is None:
                         fails[k] = str(e)
                         R.pop(k, None)
@@ -381,6 +389,46 @@ def third(S, R1, R2, why, rounds=8):
                         todo |= callers[k]
             if not changed or not fails:
                 break
+    finally:
+        undo()
+    return R, fails
+
+
+def stale(k, R):
+    """`k`'s view of some callee is not that callee's own signature."""
+    return any(I.callee(f) in R and callc.lcsigK(h) != callc.self_sig(R[I.callee(f)]) for f, h in R[k]['cs'].items())
+
+
+def close(S, R, why, rounds=8):
+    """Every caller whose view of a callee is not that callee's own signature (the callee changed after the caller's
+    last inference) inferred again at the callees' own signatures, their callers in turn where its own signature
+    changes, until every view is its callee's own (`CertOk`'s `agreeL`)."""
+    R, fails = dict(R), dict(why)
+    owns = {k: r['own'] for k, r in R.items()}
+    callers = callers_of()
+    undo = solver_res()
+    try:
+        todo = {k for k in R if stale(k, R)}
+        for _ in range(rounds):
+            if not todo:
+                break
+            ks = sorted(todo)
+            todo = set()
+            for k, (r, e) in zip(ks, pmap(lambda k: again(k, S, owns, R[k]), ks)):
+                if r is None:
+                    fails[k] = str(e)
+                    R.pop(k)
+                    continue
+                if 'hc' in R[k]:
+                    r['hc'] = R[k]['hc']
+                if callc.self_sig(r) != callc.self_sig(R[k]):
+                    todo |= callers[k] & R.keys()
+                R[k] = r
+                owns[k] = r['own']
+            todo = {k for k in R if stale(k, R)}
+        for k in sorted(todo):
+            fails[k] = 'view: a callee\'s signature is not its own'
+            R.pop(k)
     finally:
         undo()
     return R, fails
@@ -400,8 +448,9 @@ def _results():
     R1, why1 = first(S)
     R2, why2 = second(S, R1)
     R3, why3 = third(S, R1, R2, why2)
-    why1.update(why3)
-    return R3, why1
+    R4, why4 = close(S, R3, why3)
+    why1.update(why4)
+    return R4, why1
 
 
 if __name__ == '__main__' and '--why' in sys.argv:
