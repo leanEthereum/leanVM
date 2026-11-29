@@ -270,7 +270,7 @@ theorem insts_retempB : ∀ (t : Tree) (p : ℕ × ℕ) (hdr : E × E),
           by rw [insts_node]; exact List.mem_cons_self, rfl, rfl, ?_, rfl, rfl⟩
         simp only
         rw [retemp_node]
-      · obtain ⟨I, hI, h⟩ := instsKids_retempB hH kids
+      · obtain ⟨I, hI, h⟩ := instsKids_retempB kids
           (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop)))
           ⟨.node f σ bufs kids, p.1, p.2, hdr,
             (kidPos W.fsB W.core.loop p f bufs (kids.map (Tree.sz W.fsB W.core.loop))).map Prod.fst,
@@ -305,9 +305,9 @@ theorem instsKids_retempB : ∀ (ks : List Tree) (ps : List (ℕ × ℕ)) (J J' 
       rw [instsKids_cons]
       rcases hI' with hI' | hI'
       · rw [hH ν J J' ht hfp hh hk j] at hI'
-        obtain ⟨I, hI, h⟩ := insts_retempB hH k p (H J j) I' hI'
+        obtain ⟨I, hI, h⟩ := insts_retempB k p (H J j) I' hI'
         exact ⟨I, List.mem_append_left _ hI, h⟩
-      · obtain ⟨I, hI, h⟩ := instsKids_retempB hH ks ps J J' (j + 1) ht hfp hcur hh hk I' hI'
+      · obtain ⟨I, hI, h⟩ := instsKids_retempB ks ps J J' (j + 1) ht hfp hcur hh hk I' hI'
         exact ⟨I, List.mem_append_right _ hI, h⟩
 end
 
