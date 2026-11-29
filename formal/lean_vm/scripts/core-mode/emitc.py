@@ -750,7 +750,7 @@ class Solver:
             # an index a top-level range check bounds (`CoreMode.rcPts`)
             import callcres
             for x, e in c[0]:
-                N = callcres.rc_bound(callcres.top_atoms(I.CORE[self.k][1]), x) if e == 1 else None
+                N = callcres.rc_bound_top(I.CORE[self.k][1], x) if e == 1 else None
                 if N is not None and C.idxF(st.env, ('val', x)) == (((x, 1),), 0):
                     cands.append(((((x, 1),), 0), ((), N)))
         for a, b in cands:

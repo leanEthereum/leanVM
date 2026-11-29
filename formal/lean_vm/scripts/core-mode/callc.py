@@ -607,7 +607,7 @@ def own_sig(G, np, nr, gl=None):
                 v = p[0]
                 m = callcres.expq_bound(k_own, v) if k_own is not None else None
                 if m is None:
-                    m = callcres.rc_bound(callcres.top_atoms(body0), v)
+                    m = callcres.rc_bound_top(body0, v)
                 if m is None:
                     m = dict(top_sels(body0)).get(v)
                 if m is None and k_own is not None:
@@ -724,15 +724,23 @@ def ghost_w(body, ks, p):
 
 def top_sels(body):
     """`Res.topSels`: the top-level selectors (a `match`'s or `dispatch`'s value and arm count) up to the first statement
-    that may return."""
+    that may return; a core IR block's kept by its `id` (`callcres._kept`)."""
     import callcres
+    hit = _SELS.get(id(body))
+    if hit is not None:
+        return list(hit)
     out = []
     for s in body:
         if s[0] in ('match', 'dispatch'):
             out.append((s[1], len(s[2])))
         if callcres.has_ret(s):
             break
+    if id(body) in callcres._kept():
+        _SELS[id(body)] = tuple(out)
     return out
+
+
+_SELS = {}
 
 
 def exp_cells(G):
@@ -762,7 +770,7 @@ def exp_bounds(h, args, body, np, expc, k=None, acc=None):
                 B = callcres.expq_bound(k, a) if k is not None and b[1] == 0 else None
                 if B is None and b[1] == 0:
                     B = (callcres.addr_bound(k, a) if k is not None else None) or \
-                        callcres.rc_bound(callcres.top_atoms(body), a)
+                        callcres.rc_bound_top(body, a)
                 import fnrules
                 if B is None and b[1] == 0 and k is not None:
                     B = fnrules.first('arg_bound', k, a)

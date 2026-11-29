@@ -200,7 +200,7 @@ def cheap_res(k, r):
     body = heap.CORE[k][1]
     if not (n < 2 ** 62 and x + 1 < 2 ** 20):
         return False
-    N = callcres.rc_bound(callcres.top_atoms(body), x)
+    N = callcres.rc_bound_top(body, x)
     return (N is not None and N <= n) or any(y == x and a <= n for y, a in callc.top_sels(body))
 
 
