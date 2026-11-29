@@ -713,7 +713,7 @@ theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.
   exact absurd hcf (this c hc)
 
 /-- **Every dynamic `HeapBuf`'s size is a power of `g`**, at each honest instance of every honest run. -/
-def DynPow : Prop :=
+@[expose] def DynPow : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ d s,
     Ev.atom (.hint (.allocDyn d s)) ∈ I.t.events coreProgram → I.t.val s = ofK (addressOfIndex (logG (I.t.val s)))

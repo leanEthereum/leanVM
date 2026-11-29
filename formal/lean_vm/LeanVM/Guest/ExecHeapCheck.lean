@@ -2,7 +2,8 @@
   LeanVM.Guest.ExecHeapCheck
 
   The kernel check that every heap hint of the guest's core IR writes at least one word, within
-  `2^20` words of its pointer, through a pointer its function's spine pins or as a witness entry.
+  `2^20` words of its pointer, no more words than its destination holds, through a pointer its
+  function's spine pins or as a witness entry.
 -/
 
 module
@@ -16,8 +17,9 @@ public import LeanVM.Compiler.Moded
 # The guest's heap hint runs
 
 `heapRunB sp a`: an atom with a heap destination `(p, off, len)` has `0 < len`, `off + len ≤ 2^20`,
-and its pointer pinned by the spine `sp` (`Res.ptrOk`) or is a witness entry. `heapRuns_core`:
-every atom of every function of `coreProgram` passes at its function's spine.
+the words it writes (`heapRunLe`) at most `len`, and its pointer pinned by the spine `sp`
+(`Res.ptrOk`) or is a witness entry. `heapRuns_core`: every atom of every function of
+`coreProgram` passes at its function's spine.
 -/
 
 namespace LeanVM.Guest
@@ -31,11 +33,20 @@ def isWitnessA : Atom → Bool
   | .hint (.witness ..) => true
   | _ => false
 
-/-- **A heap hint's run**: at least one word, within `2^20` words of its pointer, its pointer pinned
-by the spine `sp` or the hint a witness entry. -/
+/-- The words a hint writes on the heap are at most `len`. -/
+def heapRunLe : Atom → ℕ → Bool
+  | .hint h, len =>
+    match LeanVM.Core.Memory.Hint.heapDest h with
+    | some (_, _, n) => Nat.ble n len
+    | none => true
+  | _, _ => true
+
+/-- **A heap hint's run**: at least one word, within `2^20` words of its pointer, no more words
+than its destination holds, its pointer pinned by the spine `sp` or the hint a witness entry. -/
 noncomputable def heapRunB (sp : List Atom) (a : Atom) : Bool :=
   match atomHeapDest? a with
-  | some (p, off, len) => Nat.blt 0 len && Nat.ble (off + len) (2 ^ 20) && (Res.ptrOk sp p || isWitnessA a)
+  | some (p, off, len) =>
+    Nat.blt 0 len && Nat.ble (off + len) (2 ^ 20) && heapRunLe a len && (Res.ptrOk sp p || isWitnessA a)
   | none => true
 
 theorem heapRuns_core :

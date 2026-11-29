@@ -330,9 +330,9 @@ theorem steps_of_allAt
     simp only [Tree.AllAt] at hA
     simp only [Tree.steps] at hs
     cases hf : P.find? f with
-    | none => simp at hs
+    | none => simp [hf] at hs
     | some fn =>
-      dsimp only at hs
+      simp only [hf] at hs
       rcases mem_weave hs with ⟨h1, h2⟩ | ⟨l, hl, hsl⟩
       · rw [h1]; exact hR c f σ bufs kids fn hA.1 hf s.ev h2
       · exact stepsKids_of_allAt hR _ 0 kids id 0 hA.2 l hl s hsl
@@ -358,6 +358,6 @@ end AllAt
 end
 end LeanVM.Compiler.Complete
 
-/-- info: 'LeanVM.Compiler.Complete.moded_of_alike' depends on axioms: [propext] -/
+/-- info: 'LeanVM.Compiler.Complete.moded_of_alike' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Compiler.Complete.moded_of_alike

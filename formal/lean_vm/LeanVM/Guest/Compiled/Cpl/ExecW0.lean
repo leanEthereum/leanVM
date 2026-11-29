@@ -46,7 +46,7 @@ namespace LeanVM.Guest.Compiled.Cpl
 
 open LeanVM.Compiler LeanVM.Compiler.Complete LeanVM.Parameters LeanVM.Semantics LeanVM.Core
   LeanVM.Core.Memory
-open LeanVM.Guest.Memory (atomHeapDest? hintDest? destHeap? hints_insts heapHintAddrs)
+open LeanVM.Guest.Memory (atomHeapDest? hintDest? destHeap? hints_insts heapHintAddrs ExactAt)
 open LeanVM.Guest.EndExec (Ref)
 open LeanVM.Node
 open LeanVM.Guest.End (bytecode work hdrOf)
@@ -62,7 +62,7 @@ def ClosingT (P : Core.Program) (t : Tree) (i : ℕ) : Prop :=
 open Classical in
 /-- **The reference run's callee headers**: a loop helper's closing call keeps its caller's header,
 another call gets its caller's frame as second word. -/
-noncomputable def refHdr (P : Core.Program) (I : Inst) (i : ℕ) : E × E :=
+noncomputable def refHdr (P : Core.Program) (I : Memory.Inst) (i : ℕ) : E × E :=
   if ClosingT P I.t i then I.hdr else (0, ofK (addressOfIndex I.fp))
 
 theorem events_retempT {P : Core.Program} {fs : String → ℕ} {ν : ℕ → String → Val → V → E}
@@ -74,7 +74,13 @@ theorem refHdr_keeps {κ₀ : ℕ} {W : World κ₀} (hF : W.core.Fresh) : HdrKe
   intro ν J J' ht hfp hh _ j
   have hc : ClosingT W.core J'.t j = ClosingT W.core J.t j := by
     rw [ht]; unfold ClosingT; rw [name_retemp, events_retempT hF]
-  simp only [refHdr, hc, hh, hfp]
+  unfold refHdr
+  rw [hh, hfp]
+  split_ifs with h1 h2 h2
+  · rfl
+  · exact absurd (cast hc h1) h2
+  · exact absurd (cast hc.symm h2) h1
+  · rfl
 
 /-! ## The reference run -/
 
@@ -95,6 +101,7 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
   have hH := hH0
   rw [W0_core] at hH
   refine ⟨ν, ?_⟩
+  unfold refOf
   exact {
     log28 := by
       show logMem ((T.retemp coreProgram W0.fsB ν _).total W0.fsB) ≤ 28
@@ -102,8 +109,8 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
     name := by
       show (T.retemp coreProgram W0.fsB ν _).name = "main"
       rw [name_retemp]; exact hR.main
-    honest := ⟨rd, hH⟩
-    covers := hH.toHonest.covers
+    honest := ⟨rd, by convert hH using 1⟩
+    covers := by convert hH.toHonest.covers using 1
     fs2 := fun f fn hf => two_le_fsB W0_compiled (by rw [W0_core]; exact hf)
     total := le_two_pow_logMem _
     log23 := twentyThree_le_logMem _
@@ -131,9 +138,15 @@ theorem ref_of_run {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W
         simp [Tree.name, hf]
       refine ⟨fun h => ?_, fun h => ?_⟩
       · show refHdr coreProgram I i = I.hdr
-        rw [refHdr, if_pos (hcl.mpr h)]
+        unfold refHdr
+        split_ifs with h'
+        · rfl
+        · exact absurd (hcl.mpr h) h'
       · show (refHdr coreProgram I i).2 = ofK (addressOfIndex I.fp)
-        rw [refHdr, if_neg fun h' => h (hcl.mp h')] }
+        unfold refHdr
+        split_ifs with h'
+        · exact absurd (hcl.mp h') h
+        · rfl }
 
 /-! ## From the instances to the steps -/
 
@@ -144,7 +157,8 @@ theorem ref_steps {r : Ref} (hr : r.Ok) {R : Val → Ev → Prop}
     ∀ s ∈ r.T.steps coreProgram [], R s.σ s.ev := by
   have hA : r.T.AllAt (fun (_ : Unit) _ _ => ()) (fun _ t => ∀ f σ bufs kids, t = .node f σ bufs kids →
       ∀ fn, coreProgram.find? f = some fn → ∀ e ∈ pathEvs σ fn.body, R σ e) () := by
-    refine EndExec.allAt_honest hr (G := fun _ => ()) (by intros; rfl) ?_ ?_ (fun _ _ => rfl)
+    refine EndExec.allAt_honest hr (G := fun _ => ()) (by unfold Res.KidCtx; intros; rfl) ?_ ?_
+      (fun _ _ => rfl)
     · intro I hI f σ bufs kids ht fn hf e he
       rcases insts_good r.T _ r.hdr hr.valid I hI with ⟨_, _, hv⟩ | ⟨_, _, hph⟩
       · rw [ht] at hv
@@ -157,7 +171,8 @@ theorem ref_steps {r : Ref} (hr : r.Ok) {R : Val → Ev → Prop}
   exact steps_of_allAt (fun c f σ bufs kids fn h hf e he => h f σ bufs kids rfl fn hf e he) () r.T [] hA
 
 /-- A path event of an honest instance holds on the reference memory. -/
-theorem ref_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
+theorem ref_holds {r : Ref} (hr : r.Ok) {I : Memory.Inst}
+    (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) :
     ∀ e ∈ es, e.Holds r.img.read σ := by
@@ -177,7 +192,6 @@ theorem gpow_mod {w : E} {e : ℕ} (h : w = ofK (addressOfIndex e)) :
     ∃ e' < 2 ^ 64 - 1, w = ofK (g ^ e') := by
   refine ⟨e % (2 ^ 64 - 1), Nat.mod_lt _ (by norm_num), ?_⟩
   rw [h, ← orderOf_g, pow_mod_orderOf]
-  rfl
 
 /-- **The reference run's dynamic `HeapBuf` sizes are powers of `g`.** -/
 theorem ref_dyn {r : Ref} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
@@ -193,14 +207,20 @@ theorem ref_dyn {r : Ref} (hr : r.Ok) : DynBufsPow coreProgram r.T := by
 
 /-! ## Heap hint runs -/
 
-/-- A heap run other than a `log2Ceil`'s is the atom's heap destination. -/
-theorem atomHeapDest_of_run {h : Core.Hint} {x : V × ℕ × ℕ} (hr : hintHeapRun h = some x)
-    (hl : heapLog2 (.hint h) = false) : atomHeapDest? (.hint h) = some x := by
+/-- A heap run other than a `log2Ceil`'s is the hint's heap destination run. -/
+theorem heapDest_of_run {h : Core.Hint} {x : V × ℕ × ℕ} (hr : hintHeapRun h = some x)
+    (hl : heapLog2 (.hint h) = false) : LeanVM.Core.Memory.Hint.heapDest h = some x := by
   unfold hintHeapRun at hr
   split at hr
   · simp [heapLog2] at hl
-  · unfold Memory.Hint.heapDest at hr
-    split at hr <;> simp_all [atomHeapDest?, hintDest?, destHeap?]
+  · exact hr
+
+/-- A hint's heap destination run starts at the atom's heap destination. -/
+theorem atomHeapDest_of_heapDest {h : Core.Hint} {p : V} {off n : ℕ}
+    (hd : LeanVM.Core.Memory.Hint.heapDest h = some (p, off, n)) :
+    ∃ len, atomHeapDest? (.hint h) = some (p, off, len) := by
+  unfold LeanVM.Core.Memory.Hint.heapDest at hd
+  split at hd <;> simp_all [atomHeapDest?, hintDest?, destHeap?]
 
 /-- **A pinned heap pointer on a path**: allocated on it or loaded through by it, and loaded
 through at offset `0` or written through from offset `0` by a heap hint on it. -/
@@ -244,7 +264,7 @@ variable {hdr : E × E} {T : Tree} {M : MemoryImage (logMem (T.total W0.fsB))} {
 header**, below its words. -/
 theorem ref_word (hR : RunHyps W0 hdr T M)
     (hhint : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop))
-    {I : Inst} (hI : I ∈ honestInsts coreProgram W0.fsB (refHdr coreProgram) hdr (refOf hdr T ν).T)
+    {I : Memory.Inst} (hI : I ∈ honestInsts coreProgram W0.fsB (refHdr coreProgram) hdr (refOf hdr T ν).T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) {p : V} {off len : ℕ} (hd : atomHeapDest? a = some (p, off, len))
     {k : ℕ} (hk : k < len) :
@@ -262,7 +282,7 @@ theorem ref_word (hR : RunHyps W0 hdr T M)
   rw [ht] at hIt
   obtain ⟨σ0, kids0, hI0t, hσ⟩ := node_of_retemp hIt.symm
   have hev : I.t.events coreProgram = I0.t.events coreProgram := by
-    rw [hIt, events_retempT coreProgram_fresh]
+    rw [ht, hIt, events_retempT coreProgram_fresh]
   rcases insts_good T _ hdr hv I0 hI0 with ⟨_, _, hv0⟩ | ⟨_, _, hph⟩
   · rw [hI0t] at hv0
     obtain ⟨fn, hf, -, es, vs, hw, -⟩ := hv0
@@ -302,18 +322,20 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
   have key := ref_steps hr (R := fun σ e => ∀ h, e = .atom (.hint h) → ∀ p off len,
     hintHeapRun h = some (p, off, len) → ∃ b, σ p = ofK (g ^ b) ∧ b + off + len ≤ 2 ^ logMem (T.total W0.fsB))
   refine fun s hs h he p off len hrun => key ?_ s hs h he p off len hrun
-  intro I hI f σ bufs kids ht fn hf es vs hw e he' h heh p off len hrun
+  intro I hI f σ bufs kids ht fn hf es vs hw e he' h heh p off n hrun
   subst heh
   have hev : I.t.events coreProgram = es := by rw [ht]; exact LeanVM.Core.Memory.events_node hf hw
   have hae : Ev.atom (.hint h) ∈ I.t.events coreProgram := by rw [hev]; exact he'
-  have hd := atomHeapDest_of_run hrun (EndExec.events_noHeapLog2 noHeapLog2_core I.t hae)
+  have hdn := heapDest_of_run hrun (events_noHeapLog2 noHeapLog2_core I.t hae)
+  obtain ⟨len, hd⟩ := atomHeapDest_of_heapDest hdn
   have hword := fun {a : Atom} (ha : Ev.atom a ∈ I.t.events coreProgram) {q : V} {o l : ℕ}
     (hq : atomHeapDest? a = some (q, o, l)) {k : ℕ} (hk : k < l) => ref_word hR hhint hI ht ha hq hk
   -- the check
   have hchk := List.all_eq_true.mp (List.all_eq_true.mp heapRuns_core fn (List.mem_of_find?_eq_some hf))
     (.hint h) (walk_atomsK (σ := σ) fn.body (by rw [hw]; exact he'))
-  simp only [heapRunB, hd, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq, Bool.or_eq_true] at hchk
-  obtain ⟨⟨hlen, hol⟩, hpin⟩ := hchk
+  simp only [heapRunB, hd, heapRunLe, hdn, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq,
+    Bool.or_eq_true] at hchk
+  obtain ⟨⟨⟨hlen, hol⟩, hnl⟩, hpin⟩ := hchk
   -- the pointer: a power `g^b`, `b` below `2^30`
   have hholds := ref_holds hr hI ht hf hw
   obtain ⟨b, hb30, hlimb, hK⟩ : ∃ b, b < 2 ^ 30 ∧ (σ p).limb 0 = addressOfIndex b ∧ IsInK (σ p) := by
@@ -350,7 +372,8 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
             Prod.mk.injEq] at hd
           obtain ⟨rfl, rfl, rfl⟩ := hd
           obtain ⟨rfl, -, hK⟩ := EndExec.witPtr_unpinned hr hI ht hf hae (by simpa using hpk)
-          obtain ⟨i, hi, hie⟩ := hword hae (by simp [atomHeapDest?, hintDest?, destHeap?]) hlen
+          obtain ⟨i, hi, hie⟩ := hword hae
+            (show atomHeapDest? (.hint (.witness S (.heap q 0 l))) = some (q, 0, l) from rfl) hlen
           rw [Nat.zero_add, show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at hie
           exact ⟨i, by omega, hie, hK⟩
         | stack _ => simp [atomHeapDest?, hintDest?, destHeap?] at hd
@@ -362,7 +385,6 @@ theorem ref_heap (hR : RunHyps W0 hdr T M)
     gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega) hie
   refine ⟨b, ?_, by omega⟩
   rw [eq_ofK_limb hK, hlimb]
-  rfl
 
 end Heap
 
@@ -383,7 +405,8 @@ theorem execHyps_W0 (hM : ModedGuest) {seed : LeanVM.Protocol.Digest} {s : NodeS
   obtain ⟨ν0, hr⟩ := ref_of_run hR
   have hh : T.HintsIn coreProgram W0.fsB W0.cellB (fun i => i < 2) (0, T.block W0.fsB coreProgram.loop) := by
     rw [← W0_core]; exact hhint
-  have halike := fun ν => steps_retemp2 (ν := ν) coreProgram_fresh T (0, T.block W0.fsB coreProgram.loop) ν0
+  have halike := fun ν => steps_retemp2 (fs := W0.fsB) (ν := ν) coreProgram_fresh T
+    (0, T.block W0.fsB coreProgram.loop) ν0
   exact {
     moded := fun ν => by
       rw [reT, W0_core]
