@@ -190,7 +190,7 @@ theorem step_put {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {s
 /-! ## The scope -/
 
 theorem keeps_sc_freshW (c : ℕ) (st : Emit.St) : (freshW c st).sc = st.sc := by
-  unfold freshW; cases bit st.may c <;> rfl
+  unfold freshW; cases has c <;> cases bit st.may c <;> rfl
 
 theorem keeps_sc_rdC (c : ℕ) (st : Emit.St) : (rdC c st).sc = st.sc := by
   unfold rdC; cases bit st.must c <;> rfl
@@ -208,10 +208,14 @@ theorem keeps_sc_wArith (a b c : ℕ) (st : Emit.St) : (wArith a b c st).sc = st
   split <;> first | rfl | exact keeps_sc_freshW _ _
 
 theorem keeps_sc_wSet (o : ℕ) (k : Imm) (st : Emit.St) : (wSet o k st).sc = st.sc := by
-  unfold wSet; cases bit st.may o <;> cases availSet st.sc o k <;> rfl
+  unfold wSet; cases bit st.must o <;> cases bit st.may o <;> cases availSet st.sc o k <;> rfl
 
 theorem keeps_sc_wDeref (o : ℕ) (st : Emit.St) : (wDeref o st).sc = st.sc := by
   unfold wDeref; cases bit st.must o <;> cases bit st.may o <;> rfl
+
+theorem keeps_sc_wDerefL : ∀ (cs : List ℕ) (st : Emit.St), (wDerefL cs st).sc = st.sc
+  | [], _ => rfl
+  | c :: cs, st => (keeps_sc_wDerefL cs (wDeref c st)).trans (keeps_sc_wDeref c st)
 
 theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
   cases i with
@@ -223,9 +227,9 @@ theorem eff_sc (i : EInstr) (st : Emit.St) : (eff i st).sc = st.sc := by
     · exact (keeps_sc_wDeref _ _).trans (keeps_sc_rdC _ _)
     · exact keeps_sc_rdC _ _
     · exact keeps_sc_rdC _ _
-  | slot => exact (keeps_sc_wDeref _ _).trans (keeps_sc_rdC _ _)
+  | slot => exact (keeps_sc_freshW _ _).trans (keeps_sc_rdC _ _)
   | jump => exact ((keeps_sc_rdC _ _).trans (keeps_sc_rdC _ _)).trans (keeps_sc_rdC _ _)
-  | keccak => exact (keeps_sc_freshL _ _).trans (keeps_sc_rdL _ _)
+  | keccak => exact (keeps_sc_wDerefL _ _).trans (keeps_sc_rdL _ _)
   | fail => rfl
 
 theorem getF_setF_cases {α : Type} {t : Trie α} {a b : α} {d n m : ℕ} (h : getF (setF a d t n) m = some b) :
@@ -652,6 +656,84 @@ theorem Env.σ_eq_valG {E : Env} {C : Cert} (hloc : E.loc = locTrieFrom C.locs 0
   funext v
   show wd E.L E.fp (cellOf E.loc v) = wd E.L E.fp (C.locs.getD v.idx 0)
   rw [hloc, cellOf_locTrie h]
+
+/-! ## The atoms' steps -/
+
+/-- The run at a state whose next emitted instruction is plain passes it. -/
+theorem step_at {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st t fin : Emit.St} {k : ℕ}
+    (hag : Agrees E fin) (hg : Grows t fin) (ho : t.out = i :: st.out) (hpc : st.pc = st.out.length)
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧
+      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
+  obtain ⟨ins, hw, hok⟩ : ∃ ins, E.code[st.pc]? = some ins ∧ instrOk E.X ins i = true := by
+    apply (hag.of_grows hg).1 st.pc i
+    rw [ho, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
+    simp
+  obtain ⟨k', rfl, hoff, hs'⟩ := step_plain hE.fetch hw (isJump_of_plain hi hok) hs
+  exact ⟨k', rfl, instrOk_esem hE.pows hok (hoff ins hw), hs'⟩
+
+/-- The run at a state whose next emitted instruction is a `JUMP` on a zero cell falls through. -/
+theorem step_jump0 {E : Env} (hE : EnvOk E) {oc od of : ℕ} {st t fin : Emit.St} {k : ℕ}
+    (hag : Agrees E fin) (hg : Grows t fin) (ho : t.out = .jump oc od of :: st.out) (hpc : st.pc = st.out.length)
+    (h0 : CellIs E.L E.fp oc .zero)
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) (.jump oc od of) ∧
+      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩ := by
+  obtain ⟨ins, hw, hok⟩ : ∃ ins, E.code[st.pc]? = some ins ∧ instrOk E.X ins (.jump oc od of) = true := by
+    apply (hag.of_grows hg).1 st.pc _
+    rw [ho, List.reverse_cons, hpc, List.getElem?_append_right (by simp)]
+    simp
+  cases ins with
+  | jump a b c =>
+    simp only [instrOk, Bool.and_eq_true, Nat.beq_eq] at hok
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hok
+    obtain ⟨k', rfl, hoff, hs'⟩ := step_zero hE.fetch hw h0 hs
+    exact ⟨k', rfl, hoff _ hw, hs'⟩
+  | _ => simp [instrOk] at hok
+
+/-- The simulation after one plain emitted instruction pushed, or put with its scope effect. -/
+theorem sim_next {E : Env} {st t : Emit.St} {k' : ℕ} (hk : k' ≤ E.Kb) (hc : t.chain = [])
+    (hpc : t.pc = st.pc + 1) (ho : t.out.length = st.out.length + 1) (hspc : st.pc = st.out.length)
+    (hsc : ScopeHolds E t.sc)
+    (hs : SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + st.pc + 1), E.fp⟩) : Sim E t k' :=
+  ⟨hk, RunAt.of_safe hc (by rw [hpc, ← Nat.add_assoc]; exact hs), hsc, by rw [hpc, ho, hspc]⟩
+
+/-- **One plain emitted instruction pushed**: it held, and the run is at the state after it. -/
+theorem sim_push {E : Env} (hE : EnvOk E) {i : EInstr} (hi : plainI i = true) {st fin : Emit.St} {k : ℕ}
+    (hag : Agrees E fin) (hg : Grows (push i st) fin) (hs : Sim E st k) (hc : st.chain = []) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) i ∧ Sim E (push i st) k' := by
+  obtain ⟨k', rfl, he, hs'⟩ := step_at hE hi hag hg rfl hs.pc (hs.safe hc)
+  exact ⟨k', rfl, he, sim_next (by have := hs.le; omega) hc rfl (by simp [push]) hs.pc hs.scope hs'⟩
+
+/-- **A `JUMP` on a zero cell put**: its cells are in `K`, and the run is at the state after it. -/
+theorem sim_put_jump0 {E : Env} (hE : EnvOk E) {oc od of : ℕ} {st fin : Emit.St} {k : ℕ}
+    (hag : Agrees E fin) (hg : Grows (put (.jump oc od of) st) fin) (hs : Sim E st k) (hc : st.chain = [])
+    (h0 : CellIs E.L E.fp oc .zero) :
+    ∃ k', k = k' + 1 ∧ ESem E (E.X.entry + st.pc) (.jump oc od of) ∧ Sim E (put (.jump oc od of) st) k' := by
+  obtain ⟨k', rfl, he, hs'⟩ := step_jump0 hE hag hg (put_out _ _) hs.pc h0 (hs.safe hc)
+  refine ⟨k', rfl, he, sim_next (by have := hs.le; omega) (by rw [put_chain, hc]) (put_pc _ _)
+    (by rw [put_out]; rfl) hs.pc (hs.scope.put ⟨_, he⟩) hs'⟩
+
+/-- An atom's step: it holds, and the run is at the state after its instructions, no chain
+pending. -/
+def AtomStep (E : Env) (a : Core.Atom) (t : Emit.St) (k : ℕ) : Prop :=
+  a.Holds E.L.read E.σ ∧ ∃ k' ≤ k, Sim E t k' ∧ t.chain = []
+
+theorem AtomStep.of_put {E : Env} {a : Core.Atom} {i : EInstr} {st : Emit.St} {k k' : ℕ} (hk : k = k' + 1)
+    (ha : a.Holds E.L.read E.σ) (hs : Sim E (put i st) k') (hc : st.chain = []) : AtomStep E a (put i st) k :=
+  ⟨ha, k', by omega, hs, by rw [put_chain, hc]⟩
+
+theorem perm3_refl (a b c : ℕ) : perm3 a b c a b c = true := by simp [perm3]
+
+theorem outCellsOf_count {n : ℕ} {oc : KeccakOutputCells} (h : outCellsOf n = some oc) : oc.cellCount = n := by
+  unfold outCellsOf at h
+  cases h1 : Nat.beq n 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false] at h
+  · cases h2 : Nat.beq n 2 <;> simp only [h2, Bool.cond_true, Bool.cond_false] at h
+    · cases h3 : Nat.beq n 13 <;> simp only [h3, Bool.cond_true, Bool.cond_false] at h
+      · cases h
+      · cases h; exact (Nat.eq_of_beq_eq_true h3).symm
+    · cases h; exact (Nat.eq_of_beq_eq_true h2).symm
+  · cases h; exact (Nat.eq_of_beq_eq_true h1).symm
 
 /-! ## The final state agrees -/
 
