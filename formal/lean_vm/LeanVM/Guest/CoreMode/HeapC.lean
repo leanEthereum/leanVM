@@ -1651,6 +1651,20 @@ theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT 
       · exact Or.inl List.mem_cons_self
       · exact Or.inr (by rw [hu]; rfl)
 
+theorem getF_keysT_of : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (∀ n ∈ l, n + 1 < 2 ^ Exec.indexDepth) →
+    (k ∈ l ∨ (Check.getF t k).isSome = true) → (Check.getF (keysT l t) k).isSome = true
+  | [], _, _, _, h => by simpa [keysT] using h
+  | n :: l, t, k, hl, h => by
+    rw [keysT, Trie.seq_eq]
+    refine getF_keysT_of l _ (fun m hm ↦ hl m (List.mem_cons_of_mem _ hm)) ?_
+    have hn := hl n List.mem_cons_self
+    rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq () _ t n k hn, ← Check.getF_eq]
+    rcases h with h | h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr (by simp)
+      · exact Or.inl h
+    · exact Or.inr (by split <;> simp [h])
+
 end
 
 end LeanVM.Guest.CoreMode

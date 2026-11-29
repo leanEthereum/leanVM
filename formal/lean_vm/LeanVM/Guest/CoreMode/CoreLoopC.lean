@@ -128,7 +128,8 @@ noncomputable def jumpCallOkL (Cf : CFun) : OffsetInstruction → Bool
     | some t => match getF Cf.X.ents t with
       | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) &&
         decide (t < 2 ^ 30) && !Cf.X.selfAt of && match Cf.frame.sigs.get t, getF Cf.X.sites of with
-        | some G, some s => decide (s.r < 2 ^ 30) && fitBLC Cf G f s.args.length s.rets.length
+        | some G, some s => decide (s.r < 2 ^ 30) &&
+            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ fitBLC Cf G f na nr
         | _, _ => false
       | none => true
     | none => true
@@ -139,7 +140,7 @@ theorem jumpCallOkL_spec {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCa
     ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧ Cf.X.selfAt of = false ∧
       ∃ G s, Cf.frame.sigs.get t = some G ∧ getF Cf.X.sites of = some s ∧ s.r < 2 ^ 30 ∧
         fitBLC Cf G f s.args.length s.rets.length = true := by
-  simp only [jumpCallOkL, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [jumpCallOkL, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, Exec.natSeq_eq] at h
   obtain ⟨⟨⟨hout, ht⟩, hsf⟩, h⟩ := h
   refine ⟨fun ⟨h1, h2⟩ ↦ by simp [h1, h2] at hout, ht, hsf, ?_⟩
   split at h

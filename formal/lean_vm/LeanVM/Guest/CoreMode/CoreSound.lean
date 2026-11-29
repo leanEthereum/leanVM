@@ -764,7 +764,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             obtain ⟨f0, hf0, evs0, cs0, es0, hes0, -⟩ := hkD hwp (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0)
             obtain ⟨t, ht, hte, hrdt⟩ := hpick hσ0 hb hes0 hf0
             have hpt := hpcs t ht
-            simp only [dspPc] at hpt
+            simp only [dspPc, Exec.natSeq_eq] at hpt
             split at hpt
             swap
             · cases hpt
@@ -789,7 +789,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 rw [hrdt, Option.some.injEq] at hrdt'
                 have h30 : t' < 2 ^ 30 := by
                   have hp' := hpcs t' ht'
-                  simp only [dspPc] at hp'
+                  simp only [dspPc, Exec.natSeq_eq] at hp'
                   split at hp'
                   · simp only [Bool.and_eq_true, decide_eq_true_eq] at hp'
                     exact hp'.1.2

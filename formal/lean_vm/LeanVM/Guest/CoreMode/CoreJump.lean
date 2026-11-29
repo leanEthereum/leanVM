@@ -136,7 +136,7 @@ theorem jumpCallOk_spec {Cf : CFun} {oc od of t : ℕ} {f : String} (h : jumpCal
     ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧ Cf.X.selfAt of = false ∧
       ∃ G s, Cf.frame.sigs.get t = some G ∧ getF Cf.X.sites of = some s ∧ s.r < 2 ^ 30 ∧
         callOkC Cf G f s.args.length s.rets.length = true := by
-  simp only [jumpCallOk, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
+  simp only [jumpCallOk, hpt, hent, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, Exec.natSeq_eq] at h
   obtain ⟨-, ⟨⟨⟨hout, ht⟩, hsf⟩, -⟩, h⟩ := h
   refine ⟨fun ⟨h1, h2⟩ ↦ by simp [h1, h2] at hout, ht, hsf, ?_⟩
   split at h
@@ -391,7 +391,7 @@ theorem core_tgt {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstructi
     obtain ⟨f0, hf0, es2, rfl, -⟩ := walk_dispatch_ret hes1
     obtain ⟨t, ht, hte⟩ := hfs f0 hf0
     have hpt := hpc t ht
-    simp only [dspPc] at hpt
+    simp only [dspPc, Exec.natSeq_eq] at hpt
     split at hpt
     · rename_i f1 hf1
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hpt

@@ -494,13 +494,16 @@ def conj(i, n, h):
 
 def code_checks(k):
     """`CoreOk.shape`'s, `calls`' and `jtd`'s passes over the code in one kernel evaluation (`core_code`), each read
-    back from it: `shapeOk`, or a long body's `tgtOk` (its other passes apart, `shapeOk_of`)."""
-    parts = [('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten') if long_body(k) else
-             ('core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten'),
-             ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)'),
-             ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten')]
-    out = thm(k, 'core_code', '(%s) = true' % ' && '.join(st for _, st in parts))
-    out += ''.join(thm(k, nm, f'{st} = true', conj(i, len(parts), 'core_code')) for i, (nm, st) in enumerate(parts))
+    back from it: `shapeOk`, or a long body's `tgtOk` (its other passes apart, `shapeOk_of`); the jump table's reads
+    checked with the call sites' targets as a trie (`jtdOkT`, `jtdOk_of_T`)."""
+    parts = [('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', None, None) if long_body(k) else
+             ('core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten', None, None),
+             ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)', None, None),
+             ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', 'CoreMode.jtdOkT cfun envC code.chunks.flatten',
+              'CoreMode.jtdOk_of_T')]
+    out = thm(k, 'core_code', '(%s) = true' % ' && '.join(ck or st for _, st, ck, _ in parts))
+    out += ''.join(thm(k, nm, f'{st} = true', f'{via} {conj(i, len(parts), "core_code")}' if via else
+                       conj(i, len(parts), 'core_code')) for i, (nm, st, _, via) in enumerate(parts))
     if not long_body(k):
         return out
     return (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
