@@ -184,7 +184,7 @@ def fnData(D, n, cuts):
     for nm, tab, f in (('frameArm', tarms, str), ('frameCallee', tcalls, lambda pc: '%s.entry' % MG.fnq(byentry[pc]))):
         for k, ps in sorted(tab.items()):
             names[(nm, k)] = '%s%d' % (nm, k)
-            defs.append('def %s%d : List ℕ := data%% %s\n' % (nm, k, lst(ps, f)))
+            defs.append('noncomputable def %s%d : List ℕ := data%% %s\n' % (nm, k, lst(ps, f)))
     cutT, cutW = '.nil', 1
     if cuts:
         # the cuts at multiples of the stride, by index (`FFun.cutAt`)
