@@ -440,6 +440,207 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
   · exact hI3.bump hq.2.1 hq.2.2.1 hq.2.2.2 (by rw [hq.1]; exact hq3) (fun x h => hg5 _ (hg4 _ h))
       (by rw [hn5, hn4]) (by rw [hc5, hc4]) hm5
 
+/-! ## A call's returned words read back -/
+
+section Rets
+
+variable {o : ℕ} {β : Type} (f : β → ℕ)
+
+theorem foldAddH_S : ∀ (l : List β) (st : MSt), (l.foldl (fun st q => st.addH o (f q)) st).S = st.S
+  | [], _ => rfl
+  | q :: l, st => by rw [List.foldl_cons, foldAddH_S l]; rfl
+
+theorem foldAddH_ones : ∀ (l : List β) (st : MSt), (l.foldl (fun st q => st.addH o (f q)) st).ones = st.ones
+  | [], _ => rfl
+  | q :: l, st => by rw [List.foldl_cons, foldAddH_ones l]; rfl
+
+theorem foldAddH_mono : ∀ (l : List β) (st : MSt) (o' k : ℕ), st.hasH o' k = true →
+    (l.foldl (fun st q => st.addH o (f q)) st).hasH o' k = true
+  | [], _, _, _, h => h
+  | q :: l, st, o', k, h => by
+      rw [List.foldl_cons]; exact foldAddH_mono l _ o' k (MSt.hasH_addH.mpr (Or.inr h))
+
+theorem foldAddH_mem : ∀ (l : List β) (st : MSt) (q : β), q ∈ l →
+    (l.foldl (fun st q => st.addH o (f q)) st).hasH o (f q) = true
+  | q' :: l, st, q, h => by
+      rw [List.foldl_cons]
+      rcases List.mem_cons.mp h with rfl | h
+      · exact foldAddH_mono f l _ _ _ (MSt.hasH_addH.mpr (Or.inl ⟨rfl, rfl⟩))
+      · exact foldAddH_mem l _ q h
+
+theorem foldAddH_minv {M : ℕ → E} {fp : ℕ} {a : Track} : ∀ (l : List β) (st : MSt), MInv M fp st a →
+    (∀ q ∈ l, ∀ b, (M (fp + o)).limb 0 * g ^ f q = g ^ b → b < maxCells → a.W b) →
+    MInv M fp (l.foldl (fun st q => st.addH o (f q)) st) a
+  | [], _, h, _ => h
+  | q :: l, st, h, hw => by
+      rw [List.foldl_cons]
+      exact foldAddH_minv l _ (h.addH (fun _ h => h) (hw q List.mem_cons_self))
+        (fun q' h' => hw q' (List.mem_cons_of_mem _ h'))
+
+end Rets
+
+theorem rets_fold (cx : MCx) (nfp n : ℕ) : ∀ (rs : List Cell) (i0 : ℕ) (st : MSt), st.has nfp = true →
+    (∀ q ∈ rs.zipIdx i0, st.hasH nfp (2 + n + q.2) = true) →
+    ∃ st', ((rs.zipIdx i0).map fun (r, i) => LOp.deref nfp (argBase + n + i) r .cell).foldlM
+        (opIn cx none) st = some st' ∧ (∀ q ∈ rs.zipIdx i0, st'.has q.1 = true) ∧
+      (∀ c, st.has c = true → st'.has c = true) ∧ (∀ o k, st.hasH o k = true → st'.hasH o k = true) ∧
+      st'.ones = st.ones
+  | [], _, st, _, _ => ⟨st, rfl, fun _ h => by simp at h, fun _ h => h, fun _ _ h => h, rfl⟩
+  | r :: rs, i0, st, hn, hh => by
+      have hh0 : st.hasH nfp (2 + n + i0) = true := hh (r, i0) (by simp [List.zipIdx_cons])
+      obtain ⟨st1, h1, hr1, hS1, hH1, hO1⟩ : ∃ st1, opIn cx none st (LOp.deref nfp (argBase + n + i0) r .cell) =
+          some st1 ∧ st1.has r = true ∧ (∀ c, st.has c = true → st1.has c = true) ∧
+          (∀ o k, st.hasH o k = true → st1.hasH o k = true) ∧ st1.ones = st.ones := by
+        by_cases hr : st.has r = true
+        · exact ⟨st.addH nfp (2 + n + i0), by simp [opIn, hn, hr, argBase], hr, fun _ h => h,
+            fun _ _ h => MSt.hasH_addH.mpr (Or.inr h), rfl⟩
+        · exact ⟨st.add r, by simp [opIn, hn, hr, hh0, argBase], MSt.has_add.mpr (Or.inl rfl),
+            fun _ h => MSt.has_add.mpr (Or.inr h), fun _ _ h => h, rfl⟩
+      obtain ⟨st', h', hr', hS', hH', hO'⟩ := rets_fold cx nfp n rs (i0 + 1) st1 (hS1 _ hn)
+        (fun q hq => hH1 _ _ (hh q (by simp [List.zipIdx_cons, hq])))
+      refine ⟨st', ?_, fun q hq => ?_, fun c h => hS' c (hS1 c h), fun o k h => hH' o k (hH1 o k h),
+        hO'.trans hO1⟩
+      · simp only [List.zipIdx_cons, List.map_cons, List.foldlM_cons, h1, Option.bind_eq_bind,
+          Option.bind_some]
+        exact h'
+      · simp only [List.zipIdx_cons, List.mem_cons] at hq
+        rcases hq with rfl | hq
+        · exact hS' r hr1
+        · exact hr' q hq
+
+theorem readRets_spec (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt),
+    SameQ st (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st) ∧
+    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).ones = st.ones ∧
+    (∀ c, (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has c = true →
+      st.has c = true ∨ ∃ q ∈ l, c = q.1) ∧
+    (∀ o k, (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).hasH o k = true →
+      st.hasH o k = true ∨ ∃ q ∈ l, o = nfp ∧ k = 2 + n + q.2)
+  | [], st => ⟨sameQ_refl _, rfl, fun _ h => Or.inl h, fun _ _ h => Or.inl h⟩
+  | q :: l, st => by
+      obtain ⟨h1, h2, h3, h4⟩ := readRets_spec nfp n l ((st.add q.1).addH nfp (2 + n + q.2))
+      simp only [List.foldl_cons]
+      refine ⟨(show SameQ st ((st.add q.1).addH nfp (2 + n + q.2)) from ⟨rfl, rfl, rfl, rfl⟩).trans h1,
+        h2, fun c h => ?_, fun o k h => ?_⟩
+      · rcases h3 c h with h | ⟨q', hq', rfl⟩
+        · rcases MSt.has_add.mp (by rwa [has_addH] at h) with rfl | h
+          · exact Or.inr ⟨q, List.mem_cons_self, rfl⟩
+          · exact Or.inl h
+        · exact Or.inr ⟨q', List.mem_cons_of_mem _ hq', rfl⟩
+      · rcases h4 o k h with h | ⟨q', hq', rfl, rfl⟩
+        · rcases MSt.hasH_addH.mp h with ⟨rfl, rfl⟩ | h
+          · exact Or.inr ⟨q, List.mem_cons_self, rfl, rfl⟩
+          · exact Or.inl h
+        · exact Or.inr ⟨q', List.mem_cons_of_mem _ hq', rfl, rfl⟩
+
+theorem readRets_mono_has (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt) (c : Cell), st.has c = true →
+    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has c = true
+  | [], _, _, h => h
+  | q :: l, st, c, h => by
+      rw [List.foldl_cons]
+      exact readRets_mono_has nfp n l _ c (by rw [has_addH]; exact MSt.has_add.mpr (Or.inr h))
+
+theorem readRets_mem_has (nfp n : ℕ) : ∀ (l : List (Cell × ℕ)) (st : MSt) (q : Cell × ℕ), q ∈ l →
+    (l.foldl (fun st q => (st.add q.1).addH nfp (2 + n + q.2)) st).has q.1 = true
+  | q' :: l, st, q, h => by
+      rw [List.foldl_cons]
+      rcases List.mem_cons.mp h with rfl | h
+      · exact readRets_mono_has nfp n l _ _ (by rw [has_addH]; exact MSt.has_add.mpr (Or.inl rfl))
+      · exact readRets_mem_has nfp n l _ q h
+
+/-- **A call's returned words read back, the call event entered**: after the callee's run (its
+writes, pops and returned words on the track `aJ`), the returns' `DEREF`s run, and the walk's
+invariant holds past the call event at the state `readRets` gives. -/
+theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e : Ev} {cl : Call}
+    {nb nxt nxt' kfp : ℕ} {st6 : MSt} {a aJ : Track}
+    (hI : X.WInv en nb nxt st6 a) (hcur : st6.cur = none) (he : e.call? = some cl)
+    (hpfx : en ++ [e] <+: X.es)
+    (hat : CodeAt (blockOps X.pf.fn.body 0) pos' (callRets c.nfp c.args.length c.rets))
+    (hnh : ∀ i < c.rets.length, (hintsAt X.cx (pos' + i)).isEmpty = true)
+    (hseg : SegHolds X.Γ (addressOfIndex X.fp) (callRets c.nfp c.args.length c.rets) pos')
+    (hgJ : LeanVM.Compiler.Grows a aJ) (hnfp : st6.has c.nfp = true)
+    (hkfp : X.M (X.fp + c.nfp) = ofK (g ^ kfp))
+    (hheap : ∀ i < c.rets.length, kfp + (2 + c.args.length + i) < maxCells ∧
+      aJ.W (kfp + (2 + c.args.length + i)))
+    (hcJ : ∀ s, aJ.cur s =
+      ((X.pops ++ X.popsOf en ++ (X.kps.drop (calls en).length).headD []).filter (·.1 == s)).length)
+    (hwJ : ∀ x b, Written (X.pre ++ X.stepsOf en ++ (X.kss.drop (calls en).length).headD []) x →
+      x = addressOfIndex b → b < X.U → aJ.W b)
+    (hnx : aJ.next = nxt') (hnb : (bufHints en).length ≤ nb)
+    (hnm : ∀ v ∈ e.names, ∀ cc, vcell X.pf.locs v = some cc → st6.has cc = true ∨ cc ∈ c.rets) :
+    ∃ aR, TSeg X.prog X.L X.C c.rets.length (X.pc0 + pos') X.fp aJ (X.pc0 + (pos' + c.rets.length)) X.fp aR ∧
+      LeanVM.Compiler.Grows aJ aR ∧
+      X.WInv (en ++ [e]) nb nxt' (readRets st6 c.nfp c.args.length c.rets) aR := by
+  set n := c.args.length
+  have hm6' : MInv X.M X.fp (c.rets.zipIdx.foldl (fun st q => st.addH c.nfp (2 + n + q.2)) st6) aJ := by
+    refine foldAddH_minv (fun q : Cell × ℕ => 2 + n + q.2) _ _ (hI.minv.mono hgJ) fun q hq b hb hbl => ?_
+    have hql : q.2 < c.rets.length := by simpa using List.snd_lt_of_mem_zipIdx hq
+    obtain ⟨hlt, hw⟩ := hheap q.2 hql
+    rw [hkfp] at hb
+    simp only [LeanVM.Parameters.limb_ofK, Fin.val_zero, ↓reduceIte, ← pow_add] at hb
+    have hm : maxCells ≤ 2 ^ 63 := by unfold maxCells; norm_num
+    have := gpow_inj (by omega) (by omega) hb
+    rw [← this]; exact hw
+  obtain ⟨st7, hf7, hr7, hS7, hH7, hO7⟩ := rets_fold X.cx c.nfp n c.rets 0 _
+    (by unfold MSt.has; rw [foldAddH_S]; exact hnfp)
+    (fun q hq => foldAddH_mem (fun q : Cell × ℕ => 2 + n + q.2) _ _ q hq)
+  obtain ⟨hsq, hones, hhas, hhasH⟩ := readRets_spec c.nfp n c.rets.zipIdx st6
+  have hRR : readRets st6 c.nfp n c.rets =
+      c.rets.zipIdx.foldl (fun st q => (st.add q.1).addH c.nfp (2 + n + q.2)) st6 := rfl
+  -- the reads, run
+  obtain ⟨aR, hsR, hgR, hnR, hcR, hmR⟩ : ∃ aR, TSeg X.prog X.L X.C c.rets.length (X.pc0 + pos') X.fp aJ
+      (X.pc0 + (pos' + c.rets.length)) X.fp aR ∧ LeanVM.Compiler.Grows aJ aR ∧ aR.next = aJ.next ∧
+      aR.cur = aJ.cur ∧ MInv X.M X.fp st7 aR := by
+    cases hcr : callRets c.nfp n c.rets with
+    | nil =>
+        have hl : c.rets = [] := by simpa [callRets] using hcr
+        have hst : st7 = c.rets.zipIdx.foldl (fun st q => st.addH c.nfp (2 + n + q.2)) st6 := by
+          unfold callRets at hcr; rw [hcr] at hf7; simpa using hf7.symm
+        rw [hl] at hst ⊢
+        refine ⟨aJ, .refl, fun _ h => h, rfl, rfl, ?_⟩
+        rw [hst]; simpa [hl] using hm6'
+    | cons o os =>
+        have hlen : os.length + 1 = c.rets.length := by
+          have := congrArg List.length hcr; simp [callRets] at this; omega
+        rw [hcr] at hat hseg
+        obtain ⟨hpos', -⟩ := hX.code (codeAt_cons.mp hat).1
+        obtain ⟨aR, hs, hg, hn, hc, hm⟩ := hX.seg_run_m o os pos' hat
+          (fun o' h' => by
+            have : o' ∈ callRets c.nfp n c.rets := by rw [hcr]; exact h'
+            simp only [callRets, List.mem_map] at this
+            obtain ⟨_, _, rfl⟩ := this; rfl)
+          hseg (fun i hi => by rw [Nat.add_assoc]; exact hnh (1 + i) (by omega))
+          (fun o' h' x first dst e => by
+            have : o' ∈ callRets c.nfp n c.rets := by rw [hcr]; exact h'
+            subst e; simp [callRets] at this)
+          (by unfold callRets at hcr; rw [← hcr]; exact hf7)
+          (hX.noHint hpos' (by simpa using hnh 0 (by omega)) aJ) (fun _ h => h) hm6'
+          (fun s h => hgJ _ (hI.tables s h))
+        refine ⟨aR, ?_, hg, hn, hc, hm⟩
+        rw [← hlen, show X.pc0 + (pos' + (os.length + 1)) = X.pc0 + (pos' + 1 + os.length) by omega]
+        exact hs
+  -- the state `readRets` gives, on the track
+  have hmF : MInv X.M X.fp (readRets st6 c.nfp n c.rets) aR := by
+    rw [hRR]
+    refine MInv.mono_st hmR (fun cc h => ?_) (fun o k h => ?_) (fun cc h => ?_)
+    · rcases hhas cc h with h | ⟨q, hq, rfl⟩
+      · exact hS7 _ (by unfold MSt.has; rw [foldAddH_S]; exact h)
+      · exact hr7 q hq
+    · rcases hhasH o k h with h | ⟨q, hq, rfl, rfl⟩
+      · exact hH7 _ _ (foldAddH_mono _ _ _ _ _ h)
+      · exact hH7 _ _ (foldAddH_mem (fun q : Cell × ℕ => 2 + n + q.2) _ _ q hq)
+    · rw [hO7, foldAddH_ones]; rwa [hones] at h
+  refine ⟨aR, hsR, hgR, WInv.call hX hI hcur he hpfx (fun x h => hgR _ (hgJ _ h)) hmF
+    (by rw [← hRR] at hsq; rw [hsq.2.1]; exact hcur) (by rw [← hRR] at hsq; rw [hsq.1]; exact hI.hq)
+    (by rw [← hRR] at hsq; rw [hsq.2.2.1, hsq.2.2.2]) (by rw [hnR, hnx]) (fun s => by rw [hcR]; exact hcJ s)
+    (fun x b hx hxb hb => hgR _ (hwJ x b hx hxb hb)) hnb ?_⟩
+  intro v hv cc hvc
+  rcases hnm v hv cc hvc with h | h
+  · exact hmF.S cc (by rw [hRR]; exact readRets_mono_has c.nfp n c.rets.zipIdx st6 cc h)
+  · obtain ⟨i, hi⟩ := List.getElem?_of_mem h
+    have hq : (cc, i) ∈ c.rets.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
+    exact hmF.S cc (by
+      rw [hRR]; exact readRets_mem_has c.nfp n c.rets.zipIdx st6 (cc, i) hq)
+
 end IW
 
 end
