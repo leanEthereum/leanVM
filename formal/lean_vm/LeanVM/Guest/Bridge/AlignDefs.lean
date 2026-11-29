@@ -115,6 +115,19 @@ def packGo : List ℕ → ℕ → ℕ → List ℕ
   | c :: cs, j, acc => natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
       bif Nat.beq j 63 then a :: packGo cs 0 0 else natSeq (Nat.succ j) fun j ↦ packGo cs j a
 
+/-- `packGo` by the recursor (`packGoK_eq`), for the kernel. -/
+noncomputable def packGoK (l : List ℕ) : ℕ → ℕ → List ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ → List ℕ) (fun _ acc ↦ [acc])
+    (fun c _ r j acc ↦ natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ r j a) (a :: r 0 0) (Nat.beq j 63)) l
+
+/-- `b && r`, a definition the kernel unfolds in its loop rather than by a nested call. -/
+def andB (b r : Bool) : Bool := Bool.rec false r b
+
+/-- **Each cell fits** in `cellBits` bits, by the recursor (`locOkK_eq`). -/
+noncomputable def locOkK (l : List ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ andB (Nat.blt c 1048576) r) l
+
 /-- Digit `j` of a packed chunk. -/
 def digit (ch j : ℕ) : ℕ := Nat.mod (Nat.shiftRight ch (Nat.mul cellBits j)) (2 ^ cellBits)
 
@@ -150,7 +163,7 @@ it is `main`, plumbing, callees with their entries and length, with the program'
 jump table. -/
 noncomputable def AlignCtx.ofData (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool)
     (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
-  ⟨buildT 32 (packGo locs 0 0), locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)), extra, entry, main, trieOf p.stat,
+  ⟨buildT 32 (packGoK locs 0 0), locOkK locs, extra, entry, main, trieOf p.stat,
     trieOf (p.sites.map fun s ↦ (s.q, s)), trieOf (armsOf p), pows, jt, trieOf (ents.map fun e ↦ (e.2, e.1)),
     halt, len, 1048576, p.nxt⟩
 
@@ -340,6 +353,32 @@ def keyOfSt (st : St) : KSt :=
 /-- **The checks on a function's context and advice**: its cells fit, its advice starts at its entry, by increasing pcs. -/
 noncomputable def alignPre (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   X.locOk && Nat.beq d.1 X.entry && pcsUp d.2.2 && d.2.2.all (fun p ↦ Nat.ble X.entry p.1)
+
+end
+
+public section
+
+open LeanVM.Guest.Exec (natSeq_eq)
+
+theorem packGoK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packGoK (c :: cs) j acc =
+    natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
+      Bool.rec (natSeq (Nat.succ j) fun j ↦ packGoK cs j a) (a :: packGoK cs 0 0) (Nat.beq j 63) := rfl
+
+theorem packGoK_eq : ∀ (l : List ℕ) (j acc : ℕ), packGoK l j acc = packGo l j acc
+  | [], _, _ => rfl
+  | c :: cs, j, acc => by
+    rw [packGoK_cons, natSeq_eq]
+    simp only [packGo, natSeq_eq]
+    cases Nat.beq j 63
+    · exact packGoK_eq cs _ _
+    · exact congrArg (_ :: ·) (packGoK_eq cs 0 0)
+
+theorem locOkK_eq : ∀ l : List ℕ, locOkK l = l.all (fun c ↦ Nat.blt c (2 ^ cellBits))
+  | [] => rfl
+  | c :: l => by
+    show andB (Nat.blt c 1048576) (locOkK l) = _
+    rw [locOkK_eq l, List.all_cons, show (2 : ℕ) ^ cellBits = 1048576 from rfl]
+    cases Nat.blt c 1048576 <;> rfl
 
 end
 

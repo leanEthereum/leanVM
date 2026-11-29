@@ -149,7 +149,7 @@ theorem locAt_ofData {locs : List ℕ} {extra : List (ℕ × ℕ)} {entry : ℕ}
     (hlocs : locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true) {i : ℕ} (hx : extra.lookup i = none)
     (hi : i < 2 ^ 30) :
     (AlignCtx.ofData locs extra entry main p pows jt ents halt len).locAt i = locs.getD i 0 := by
-  simp only [AlignCtx.locAt, AlignCtx.ofData, hx, Option.getD_none]
+  simp only [AlignCtx.locAt, AlignCtx.ofData, hx, Option.getD_none, packGoK_eq]
   exact locT_buildT hlocs hi
 
 end

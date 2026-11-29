@@ -54,7 +54,7 @@ theorem pairOk_alignA : PairOk alignA := fun f fn j hf hj ↦ by
   rw [hA] at hok ⊢
   simp only [Bridge.alignPre, Bool.and_eq_true] at hok
   rw [← hb]
-  exact ⟨hP.1, fun i hx hi ↦ Bridge.locAt_ofData hok.1.1.1 hx hi⟩
+  exact ⟨hP.1, fun i hx hi ↦ Bridge.locAt_ofData (by rw [← Bridge.locOkK_eq]; exact hok.1.1.1) hx hi⟩
 
 /-- **The deployed alignment reads the advice's hints.** -/
 theorem hintsAl_alignA : HintsAl alignA := fun f fn hf off hoff ↦ by

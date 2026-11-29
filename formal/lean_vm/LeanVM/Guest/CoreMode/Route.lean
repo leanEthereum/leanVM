@@ -313,7 +313,7 @@ theorem locs_all_of_eq {locs : List ℕ} {ex : List (ℕ × ℕ)} {entry halt le
     {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {Y : Bridge.AlignCtx}
     (h : Bridge.AlignCtx.ofData locs ex entry main p pows jt ents halt len = Y) (hY : Y.locOk = true) :
     locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
-  rw [← hY, ← h]; rfl
+  rw [← hY, ← h, ← Bridge.locOkK_eq]; rfl
 
 theorem ptrCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCell c' D') :
     ptrCellAt c D = ptrCellAt c' D' := by

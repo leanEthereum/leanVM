@@ -69,7 +69,8 @@ theorem ofData_eq_ofPacked (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry 
     (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) :
     AlignCtx.ofData locs extra entry main p pows jt ents halt len =
       AlignCtx.ofPacked (packGo locs 0 0) (locs.all fun c ↦ Nat.blt c (2 ^ cellBits)) extra entry main p pows jt
-        ents halt len := rfl
+        ents halt len := by
+  rw [AlignCtx.ofData, packGoK_eq, locOkK_eq]; rfl
 
 /-! ## Slices -/
 

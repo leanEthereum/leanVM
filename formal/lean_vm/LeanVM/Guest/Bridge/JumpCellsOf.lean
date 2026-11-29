@@ -66,6 +66,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
   have hlocs : (certOf (i0 + 1)).locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true := by
     have hpre := hok.1
     simp only [alignPre, Bool.and_eq_true] at hpre
+    rw [← locOkK_eq]
     exact hpre.1.1.1
   have hfe : e.I.fp = 0 → e.I.Frame B2C.fs 0 := fun h0 ↦
     ⟨by omega, by have := two_le_fsz e.I.t; omega⟩
