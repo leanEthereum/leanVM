@@ -80,6 +80,8 @@ public import X86.Pilot.FieldDot
 public import X86.Pilot.MbuFrame
 public import X86.Pilot.KeccakInputsTask
 public import X86.Pilot.SplitEqLanes
+public import X86.Pilot.RustAlloc
+public import X86.Pilot.LanesDrop
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -621,6 +623,19 @@ theorem splitEqLanes [Host] (h : Host.prog = X86.Code.prog) :
       (partialF128 h))
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h))
+
+/-- `__rust_alloc`: its contract at its address in the program, libc's `malloc` and `posix_memalign` assumed. -/
+theorem rustAlloc [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre Alloc.MallocPost)
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre Alloc.PosixMemalignPost) :
+    Spec (Host.addrOf X86.Code.F.Rustc_rust_alloc.offset) RustAlloc.Pre RustAlloc.Post :=
+  RustAlloc.spec (X86.Code.F.Rustc_rust_alloc.placed h) hmal hpm
+
+/-- `drop_glue::<whir_lanes::Lanes>`: its contract at its address in the program, libc's `free` assumed. -/
+theorem lanesDrop [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hfree : Spec (Labels.label "free") Alloc.FreePre Alloc.FreePost) :
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_18.offset) LanesDrop.Pre LanesDrop.Post :=
+  LanesDrop.spec (X86.Code.F.Ptr_drop_glue_18.placed h) hfree
 
 end
 
