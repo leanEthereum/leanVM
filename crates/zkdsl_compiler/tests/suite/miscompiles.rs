@@ -170,6 +170,31 @@ fn nested_return_in_main_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
+/// makes.
+#[test]
+fn valued_return_in_main_is_rejected() {
+    let check = "def check(v):\n    assert v == 1\n    return v\n\n";
+    for src in [
+        format!("{check}def main():\n    x = hint_witness(\"x\")\n    return check(x)\n"),
+        "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
+        "def main():\n    return 0\n".to_string(),
+    ] {
+        let ast = parse(&src).expect("parse");
+        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
+            panic!("compiled: {src:?}");
+        };
+        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
+    }
+    compile(
+        &parse(&format!(
+            "{check}def main():\n    x = hint_witness(\"x\")\n    y = check(x)\n    return\n"
+        ))
+        .unwrap(),
+    );
+}
+
 /// The copy-removal pass (`opt.rs`) across branches and dispatch arms: an honest program runs, and one whose assert
 /// fails does not. Arms of a `match` share their frame cells, and a branch's join cell has one writer per path.
 #[test]
