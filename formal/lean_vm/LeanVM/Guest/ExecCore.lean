@@ -153,22 +153,27 @@ def right : Trie α → Trie α
 structural recursion; hence `noncomputable`: compiled code runs their structural twins instead
 (`getC`, …, `@[csimp]`), which the kernel never unfolds. -/
 
-/-- The value at key `n`, on the kernel's own operations of literals. -/
+/-- The value at key `n`, on the kernel's own operations of literals, branching by `Bool.rec` (`cond` would
+unfold through its matcher at every level). -/
 noncomputable def get (t : Trie α) : ℕ → Option α :=
   Trie.rec (motive := fun _ ↦ ℕ → Option α) (fun _ ↦ none)
-    (fun v _ _ gl gr n ↦ bif Nat.beq n 0 then v
-      else bif Nat.beq (Nat.mod n 2) 1 then gl (Nat.div n 2) else gr (Nat.sub (Nat.div n 2) 1)) t
+    (fun v _ _ gl gr n ↦ Bool.rec (motive := fun _ ↦ Option α)
+      (Bool.rec (motive := fun _ ↦ Option α) (gr (Nat.sub (Nat.div n 2) 1)) (gl (Nat.div n 2)) (Nat.beq (Nat.mod n 2) 1))
+      v (Nat.beq n 0)) t
 
-/-- Store `a` at key `n`, within `d` levels (a deeper key is dropped), on the kernel's own operations of literals. -/
+/-- Store `a` at key `n`, within `d` levels (a deeper key is dropped), on the kernel's own operations of literals,
+branching as `get`. -/
 noncomputable def set (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
     (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
-      (bif Nat.beq n 0 then node (some a) nil nil
-        else bif Nat.beq (Nat.mod n 2) 1 then (s nil (Nat.div n 2)).seq fun l ↦ node none l nil
-        else (s nil (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node none nil r)
-      (fun v l r ↦ bif Nat.beq n 0 then node (some a) l r
-        else bif Nat.beq (Nat.mod n 2) 1 then (s l (Nat.div n 2)).seq fun l ↦ node v l r
-        else (s r (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node v l r)) d
+      (Bool.rec (motive := fun _ ↦ Trie α)
+        (Bool.rec (motive := fun _ ↦ Trie α) ((s nil (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node none nil r)
+          ((s nil (Nat.div n 2)).seq fun l ↦ node none l nil) (Nat.beq (Nat.mod n 2) 1))
+        (node (some a) nil nil) (Nat.beq n 0))
+      (fun v l r ↦ Bool.rec (motive := fun _ ↦ Trie α)
+        (Bool.rec (motive := fun _ ↦ Trie α) ((s r (Nat.sub (Nat.div n 2) 1)).seq fun r ↦ node v l r)
+          ((s l (Nat.div n 2)).seq fun l ↦ node v l r) (Nat.beq (Nat.mod n 2) 1))
+        (node (some a) l r) (Nat.beq n 0))) d
 
 /-- The value two roots agree on. -/
 def meet (eq : α → α → Bool) : Option α → Option α → Option α
@@ -203,7 +208,9 @@ def getC : Trie α → ℕ → Option α
   funext α t n
   induction t generalizing n with
   | nil => rfl
-  | node v l r ihl ihr => simp only [get, getC] at ihl ihr ⊢; rw [ihl, ihr]
+  | node v l r ihl ihr =>
+    simp only [get, getC] at ihl ihr ⊢; rw [ihl, ihr]
+    cases Nat.beq n 0 <;> cases Nat.beq (Nat.mod n 2) 1 <;> rfl
 
 /-- `set` by structural recursion. -/
 def setC (a : α) : ℕ → Trie α → ℕ → Trie α
@@ -219,7 +226,9 @@ def setC (a : α) : ℕ → Trie α → ℕ → Trie α
   funext α a d t n
   induction d generalizing t n with
   | zero => rfl
-  | succ d ih => cases t <;> simp only [set, setC] at ih ⊢ <;> simp only [ih]
+  | succ d ih =>
+    cases t <;> simp only [set, setC] at ih ⊢ <;> simp only [ih] <;>
+      cases Nat.beq n 0 <;> cases Nat.beq (Nat.mod n 2) 1 <;> rfl
 
 /-- `inter` by structural recursion. -/
 def interC (eq : α → α → Bool) : Trie α → Trie α → Trie α
@@ -808,13 +817,17 @@ namespace Trie
 
 variable {α : Type}
 
+/-- A branch by the recursor is one by `cond`. -/
+theorem rec_eq_cond {β : Type} (c : Bool) (t e : β) : Bool.rec (motive := fun _ ↦ β) e t c = cond c t e := by
+  cases c <;> rfl
+
 theorem get_node (v : Option α) (l r : Trie α) (n : ℕ) :
     (node v l r).get n =
       if n = 0 then v else if n % 2 = 1 then l.get (n / 2) else r.get (n / 2 - 1) := by
-  have : (node v l r).get n =
-      (bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1)) := rfl
+  have : (node v l r).get n = Bool.rec (motive := fun _ ↦ Option α)
+      (Bool.rec (motive := fun _ ↦ Option α) (r.get (n / 2 - 1)) (l.get (n / 2)) (n % 2 == 1)) v (n == 0) := rfl
   rw [this]
-  simp only [Bool.cond_eq_ite, beq_iff_eq]
+  simp only [rec_eq_cond, Bool.cond_eq_ite, beq_iff_eq]
 
 @[simp] theorem get_nil (n : ℕ) : (nil : Trie α).get n = none := rfl
 
@@ -831,20 +844,20 @@ theorem set_succ (a : α) (d : ℕ) (t : Trie α) (n : ℕ) :
       else node t.val t.left (t.right.set a d (n / 2 - 1)) := by
   cases t with
   | nil =>
-    have : (nil : Trie α).set a (d + 1) n =
-        (bif n == 0 then node (some a) nil nil
-          else bif n % 2 == 1 then (nil.set a d (n / 2)).seq fun l ↦ node none l nil
-          else (nil.set a d (n / 2 - 1)).seq fun r ↦ node none nil r) := rfl
+    have : (nil : Trie α).set a (d + 1) n = Bool.rec (motive := fun _ ↦ Trie α)
+        (Bool.rec (motive := fun _ ↦ Trie α) ((nil.set a d (n / 2 - 1)).seq fun r ↦ node none nil r)
+          ((nil.set a d (n / 2)).seq fun l ↦ node none l nil) (n % 2 == 1))
+        (node (some a) nil nil) (n == 0) := rfl
     rw [this]
-    simp only [Bool.cond_eq_ite, beq_iff_eq, seq_eq]
+    simp only [rec_eq_cond, Bool.cond_eq_ite, beq_iff_eq, seq_eq]
     rfl
   | node v l r =>
-    have : (node v l r).set a (d + 1) n =
-        (bif n == 0 then node (some a) l r
-          else bif n % 2 == 1 then (l.set a d (n / 2)).seq fun l ↦ node v l r
-          else (r.set a d (n / 2 - 1)).seq fun r ↦ node v l r) := rfl
+    have : (node v l r).set a (d + 1) n = Bool.rec (motive := fun _ ↦ Trie α)
+        (Bool.rec (motive := fun _ ↦ Trie α) ((r.set a d (n / 2 - 1)).seq fun r ↦ node v l r)
+          ((l.set a d (n / 2)).seq fun l ↦ node v l r) (n % 2 == 1))
+        (node (some a) l r) (n == 0) := rfl
     rw [this]
-    simp only [Bool.cond_eq_ite, beq_iff_eq, seq_eq]
+    simp only [rec_eq_cond, Bool.cond_eq_ite, beq_iff_eq, seq_eq]
     rfl
 
 /-- A read after a store reads the stored value or what was there. -/

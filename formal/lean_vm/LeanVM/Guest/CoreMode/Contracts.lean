@@ -38,7 +38,11 @@ theorem mem_entries : ∀ {t : Trie α} {n : ℕ} {a : α}, t.get n = some a →
     · have hb : Nat.beq n 0 = false := by cases n with | zero => exact absurd rfl h0 | succ m => rfl
       have h : (bif Nat.beq (n % 2) 1 then l.get (n / 2) else r.get (n / 2 - 1)) = some a := by
         have h : (bif Nat.beq n 0 then v else bif Nat.beq (n % 2) 1 then l.get (n / 2) else r.get (n / 2 - 1)) =
-          some a := h
+            some a := by
+          refine Eq.trans ?_ h
+          show _ = Bool.rec (motive := fun _ ↦ Option α) (Bool.rec (motive := fun _ ↦ Option α)
+            (r.get (Nat.sub (Nat.div n 2) 1)) (l.get (Nat.div n 2)) (Nat.beq (Nat.mod n 2) 1)) v (Nat.beq n 0)
+          rw [rec_eq_cond, rec_eq_cond]; rfl
         rwa [hb, Bool.cond_false] at h
       by_cases h1 : n % 2 = 1
       · rw [show Nat.beq (n % 2) 1 = true by rw [Nat.beq_eq]; exact h1, Bool.cond_true] at h

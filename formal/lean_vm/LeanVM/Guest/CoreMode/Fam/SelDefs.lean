@@ -50,7 +50,8 @@ theorem allV_get {α : Type} {p : α → Bool} :
     simp only [allV, Bool.and_eq_true] at hv
     obtain ⟨⟨h0, hl⟩, hr⟩ := hv
     have hg : (Trie.node v l r).get n =
-        bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1) := rfl
+        bif n == 0 then v else bif n % 2 == 1 then l.get (n / 2) else r.get (n / 2 - 1) := by
+      rw [Trie.get_node]; simp only [Bool.cond_eq_ite, beq_iff_eq]
     rw [hg] at h
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · simp only [beq_self_eq_true, Bool.cond_true] at h
