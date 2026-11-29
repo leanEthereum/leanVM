@@ -7,6 +7,7 @@ module
 
 public import LeanVM.Compiler.Complete.ProgPlace
 public import LeanVM.Compiler.Sound.Atoms
+public import LeanVM.Compiler.Moded
 
 /-!
 # `frameAddr` runs in consecutive cells
@@ -23,27 +24,6 @@ namespace LeanVM.Compiler.Complete
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory
 
 @[expose] public section
-
-/-! ## The atoms of a block -/
-
-mutual
-/-- The atoms of a statement. -/
-def sAtomsK : Stmt → List Atom
-  | .atom a => [a]
-  | .ite _ z n => lAtomsK z ++ lAtomsK n
-  | .match_ _ arms => aAtomsK arms
-  | _ => []
-
-/-- The atoms of a block. -/
-def lAtomsK : List Stmt → List Atom
-  | [] => []
-  | s :: ss => sAtomsK s ++ lAtomsK ss
-
-/-- The atoms of arms. -/
-def aAtomsK : List (List Stmt) → List Atom
-  | [] => []
-  | a :: as => lAtomsK a ++ aAtomsK as
-end
 
 section Atoms
 
@@ -68,15 +48,15 @@ theorem pick_noAtomK {x : V} {args rets : List V} : ∀ (gs : List String) (j : 
 
 mutual
 /-- **A statement's path's atoms are its atoms.** -/
-theorem walk1_atomsK : ∀ (s : Stmt) {a : Atom}, Ev.atom a ∈ (walk1 σ s).evs → a ∈ sAtomsK s
+theorem walk1_atomsK : ∀ (s : Stmt) {a : Atom}, Ev.atom a ∈ (walk1 σ s).evs → a ∈ stmtAtoms s
   | .atom b, a, h => by
     simp only [walk1, Out.evs, List.mem_singleton, Ev.atom.injEq] at h
-    simp [sAtomsK, h]
+    simp [stmtAtoms, h]
   | .ite c z m, a, h => by
     rw [walk1] at h
     rcases evs_pre_memK h with h | h
     · simp at h
-    · simp only [sAtomsK, List.mem_append]
+    · simp only [stmtAtoms, List.mem_append]
       split_ifs at h
       · exact Or.inl (walk_atomsK z h)
       · exact Or.inr (walk_atomsK m h)
@@ -93,21 +73,21 @@ theorem walk1_atomsK : ∀ (s : Stmt) {a : Atom}, Ev.atom a ∈ (walk1 σ s).evs
   | .ret _, a, h => by simp [walk1, Out.evs] at h
 
 /-- **A block's path's atoms are its atoms.** -/
-theorem walk_atomsK : ∀ (ss : List Stmt) {a : Atom}, Ev.atom a ∈ (walk σ ss).evs → a ∈ lAtomsK ss
+theorem walk_atomsK : ∀ (ss : List Stmt) {a : Atom}, Ev.atom a ∈ (walk σ ss).evs → a ∈ blockAtoms ss
   | [], a, h => by simp [walk, Out.evs] at h
   | s :: ss, a, h => by
     rw [walk] at h
-    simp only [lAtomsK, List.mem_append]
+    simp only [blockAtoms, List.mem_append]
     rcases evs_seq_memK h with h | h
     · exact Or.inl (walk1_atomsK s h)
     · exact Or.inr (walk_atomsK ss h)
 
 theorem walkArms_atomsK (x : V) : ∀ (arms : List (List Stmt)) (j : ℕ) {a : Atom},
-    Ev.atom a ∈ (walkArms σ x j arms).evs → a ∈ aAtomsK arms
+    Ev.atom a ∈ (walkArms σ x j arms).evs → a ∈ armsAtoms arms
   | [], _, a, h => by simp [walkArms, Out.evs] at h
   | b :: bs, j, a, h => by
     unfold walkArms at h
-    simp only [aAtomsK, List.mem_append]
+    simp only [armsAtoms, List.mem_append]
     split_ifs at h
     · exact Or.inl (walk_atomsK b h)
     · exact Or.inr (walkArms_atomsK x bs (j + 1) h)
@@ -208,31 +188,31 @@ theorem placeAtom_fa (p : V) (run : List V) (st : St) :
 mutual
 /-- **Every `frameAddr` run of a placed block is in consecutive cells.** -/
 theorem blockFa : ∀ (ss : List Stmt) (st : St) (p : V) (run : List V),
-    Atom.frameAddr p run ∈ lAtomsK ss → wpP (placeBlock ss) ctx st fun _ s => RunIn run s.locs
-  | [], _, _, _, h => by simp [lAtomsK] at h
+    Atom.frameAddr p run ∈ blockAtoms ss → wpP (placeBlock ss) ctx st fun _ s => RunIn run s.locs
+  | [], _, _, _, h => by simp [blockAtoms] at h
   | s :: rest, st, p, run, h => by
       rw [placeBlock]
-      simp only [lAtomsK, List.mem_append] at h
+      simp only [blockAtoms, List.mem_append] at h
       rcases h with h | h
       · exact wp_estF (stmtFa s rest st p run h) fun _ s =>
           MonoAt.bind endStmt_mono fun _ st₂ _ => placeBlock_mono rest st₂
       · exact wp_pass fun _ _ => wp_pass fun _ _ => blockFa rest _ p run h
 
 theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List V),
-    Atom.frameAddr p run ∈ sAtomsK s → wpP (placeStmt s rest) ctx st fun _ s => RunIn run s.locs
+    Atom.frameAddr p run ∈ stmtAtoms s → wpP (placeStmt s rest) ctx st fun _ s => RunIn run s.locs
   | .atom a, rest, st, p, run, h => by
-      simp only [sAtomsK, List.mem_singleton] at h
+      simp only [stmtAtoms, List.mem_singleton] at h
       subst h
       rw [placeStmt]
       exact wp_pass fun _ _ => placeAtom_fa p run _
-  | .call .., _, _, _, _, h => by simp [sAtomsK] at h
-  | .callIf .., _, _, _, _, h => by simp [sAtomsK] at h
-  | .dispatch .., _, _, _, _, h => by simp [sAtomsK] at h
-  | .ret _, _, _, _, _, h => by simp [sAtomsK] at h
+  | .call .., _, _, _, _, h => by simp [stmtAtoms] at h
+  | .callIf .., _, _, _, _, h => by simp [stmtAtoms] at h
+  | .dispatch .., _, _, _, _, h => by simp [stmtAtoms] at h
+  | .ret _, _, _, _, _, h => by simp [stmtAtoms] at h
   | .ite c z nz, rest, st, p, run, h => by
       have hnz : ∀ st, MonoAt ctx st (inBlock (placeBlock nz)) := fun st =>
         wp_mono (inBlock_mono (fun st => placeBlock_mono nz st) st) fun _ _ h => h.1
-      simp only [sAtomsK, List.mem_append] at h
+      simp only [stmtAtoms, List.mem_append] at h
       rw [placeStmt]
       rcases h with h | h
       · have hzR := inBlock_fa (fun st => blockFa z st p run h)
@@ -246,9 +226,9 @@ theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List
           | exact wp_failP
           | refine wp_pass fun _ _ => ?_
           | split)
-        simp_all [lAtomsK]
+        simp_all [blockAtoms]
   | .match_ x arms, rest, st, p, run, h => by
-      simp only [sAtomsK] at h
+      simp only [stmtAtoms] at h
       rw [placeStmt]
       refine wp_pass fun _ _ => ?_
       refine wp_pass fun _ _ => ?_
@@ -256,11 +236,11 @@ theorem stmtFa : ∀ (s : Stmt) (rest : List Stmt) (st : St) (p : V) (run : List
       exact placeMatch_fa fun base exit st => armsFa arms 0 arms.length base exit st p run h
 
 theorem armsFa : ∀ (arms : List (List Stmt)) (j n : ℕ) (base : Cell) (exit : ArmExit) (st : St)
-    (p : V) (run : List V), Atom.frameAddr p run ∈ aAtomsK arms →
+    (p : V) (run : List V), Atom.frameAddr p run ∈ armsAtoms arms →
     wpP (placeArms arms j n base exit) ctx st fun _ s => RunIn run s.locs
-  | [], _, _, _, _, _, _, _, h => by simp [aAtomsK] at h
+  | [], _, _, _, _, _, _, _, h => by simp [armsAtoms] at h
   | arm :: more, j, n, base, exit, st, p, run, h => by
-      simp only [aAtomsK, List.mem_append] at h
+      simp only [armsAtoms, List.mem_append] at h
       have hL : ∀ e s, LocsAt ctx s (placeArms more (j + 1) n base e) := fun e s =>
         placeArmsL more (j + 1) n base e s
       rw [placeArms]
@@ -315,7 +295,7 @@ variable {loops : Loops} {sigs : SMap (ℕ × ℕ)} {t t' : Tables} {tf : Traced
 
 /-- **A placed function's `frameAddr` runs are in consecutive cells.** -/
 theorem placeFn_runs (h : placeFn loops sigs t tf = .ok (pf, t')) {p : V} {run : List V}
-    (ha : Atom.frameAddr p run ∈ lAtomsK tf.core.body) :
+    (ha : Atom.frameAddr p run ∈ blockAtoms tf.core.body) :
     ∃ b, ∀ k (hk : k < run.length), pf.locs[run[k]]? = some (.cell (b + k)) := by
   obtain ⟨st', hrun, rfl, -, -, -, -⟩ := placeFn_ok h
   have hw : wpP (placeBody tf) (ctxOf loops sigs tf) (initSt loops t tf)
