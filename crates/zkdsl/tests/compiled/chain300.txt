@@ -2,7 +2,7 @@ size 128
 main_frame 41
 F main 0 38
 F mix 38 11
-F __loop0 49 27
+F __loop0_main 49 27
 S 17 5 0
 S 18 7 0
 S 19 5 0
@@ -82,7 +82,7 @@ J 11 0 1
 H 18 alloc 33 301
 H 20 alloc 34 6005
 H 28 alloc 38 11
-H 38 alloc 5 1
+H 38 celladdr 5 6
 H 54 alloc 9 11
 H 67 frame 20
 L 0 0

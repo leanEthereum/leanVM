@@ -217,7 +217,7 @@ theorem Ok.cellAt_eq (hX : X.Ok) {d p : V} {off n o2 : ℕ} (he : Ev.atom (.load
   rcases hl with ⟨hc, rfl⟩ | ⟨ex, hc, rfl⟩
   · have hcp : cellP X.pf.locs p = some n := by simp [cellP, hc]
     rw [(hX.cell p hp n hcp).2]
-  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted p hp n ex hc
+  · obtain ⟨-, hσ, b', hb', -⟩ := hX.shifted _ p he rfl n ex hc
     rw [hσ, LeanVM.Compiler.limb_mul_ofK (by rw [hb']; exact isInK_ofK _), mul_assoc, addressOfIndex,
       addressOfIndex, addressOfIndex, ← pow_add]
 
@@ -281,7 +281,8 @@ theorem heapDest_buf {g : Core.Hint} (h : isHeapBufB g = true) : Hint.heapDest g
   cases g <;> simp_all [isHeapBufB, Hint.heapDest]
 
 theorem _root_.LeanVM.Compiler.MInv.congr {M : ℕ → E} {fp : ℕ} {st st' : MSt} {a : Track} (h : MInv M fp st a)
-    (hS : st'.S = st.S) (hH : st'.H = st.H) (ho : st'.ones = st.ones) : MInv M fp st' a :=
+    (hS : st'.S = st.S) (hH : st'.H = st.H) (ho : st'.ones = st.ones) :
+    MInv M fp st' a :=
   ⟨fun c hc => h.S c (by simpa [MSt.has, hS] using hc),
     fun o k hk => h.H o k (by simpa [MSt.hasH, hH] using hk),
     fun c hc => h.ones c (by simpa [ho] using hc)⟩

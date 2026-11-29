@@ -96,22 +96,24 @@ deriving instance ReflBEq, LawfulBEq for BitsDest, RHint, LoopCount, LHint
 
 section Pair
 
-variable {locs : VMap Loc}
+variable {locs : VMap Loc} {pk : V → ℕ → Bool}
 
-/-- A `HeapBuf` hint placed as a core `HeapBuf` atom. -/
-abbrev PR (locs : VMap Loc) (rh : RHint) (ch : Core.Hint) : Prop := hintForB locs ch rh = true
+/-- A `HeapBuf` hint placed as a core `HeapBuf` atom (`bufForB`, the function's folded sizes
+`pk`). -/
+abbrev PR (locs : VMap Loc) (pk : V → ℕ → Bool) (rh : RHint) (ch : Core.Hint) : Prop :=
+  bufForB locs pk ch rh = true
 
 /-- `pairQ` strips pairs off the fronts. -/
 theorem pairQ_iff : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint} {c : List Core.Hint},
-    pairQ locs x y = some (b, c) → ∀ KF KA,
-      (List.Forall₂ (PR locs) (x ++ KF) (y ++ KA) ↔ List.Forall₂ (PR locs) (b ++ KF) (c ++ KA))
+    pairQ locs pk x y = some (b, c) → ∀ KF KA,
+      (List.Forall₂ (PR locs pk) (x ++ KF) (y ++ KA) ↔ List.Forall₂ (PR locs pk) (b ++ KF) (c ++ KA))
   | [], y, b, c, h, KF, KA => by
-      have e : pairQ locs [] y = some ([], y) := by cases y <;> simp [pairQ]
+      have e : pairQ locs pk [] y = some ([], y) := by cases y <;> simp [pairQ]
       rw [e] at h
       cases h
       exact Iff.rfl
   | rh :: bq, [], b, c, h, KF, KA => by
-      have e : pairQ locs (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
+      have e : pairQ locs pk (rh :: bq) [] = some (rh :: bq, []) := by simp [pairQ]
       rw [e] at h
       cases h
       exact Iff.rfl
@@ -127,14 +129,16 @@ theorem pairQ_iff : ∀ (x : List RHint) (y : List Core.Hint) {b : List RHint} {
 /-- **The queues of `st` and `st'` pair up beyond `F` and `A`**: whatever the queues at `st'`
 pair up with, the queues at `st` with `F`, `A` before it do; once a callee frame is reserved no
 `HeapBuf` hint fires, and the reservation stays. -/
-def BQ (locs : VMap Loc) (st st' : MSt) (F : List RHint) (A : List Core.Hint) : Prop :=
-  (∀ KF KA, List.Forall₂ (PR locs) (st'.bq ++ KF) (st'.cq ++ KA) →
-    List.Forall₂ (PR locs) (st.bq ++ F ++ KF) (st.cq ++ A ++ KA)) ∧
+def BQ (locs : VMap Loc) (pk : V → ℕ → Bool) (st st' : MSt) (F : List RHint) (A : List Core.Hint) :
+    Prop :=
+  (∀ KF KA, List.Forall₂ (PR locs pk) (st'.bq ++ KF) (st'.cq ++ KA) →
+    List.Forall₂ (PR locs pk) (st.bq ++ F ++ KF) (st.cq ++ A ++ KA)) ∧
   (st.res = true → F = [] ∧ st'.res = true)
 
 /-- **The queues of `st` pair up exactly with `F` and `A`.** -/
-def CQ (locs : VMap Loc) (st : MSt) (F : List RHint) (A : List Core.Hint) : Prop :=
-  List.Forall₂ (PR locs) (st.bq ++ F) (st.cq ++ A) ∧ (st.res = true → F = [])
+def CQ (locs : VMap Loc) (pk : V → ℕ → Bool) (st : MSt) (F : List RHint) (A : List Core.Hint) :
+    Prop :=
+  List.Forall₂ (PR locs pk) (st.bq ++ F) (st.cq ++ A) ∧ (st.res = true → F = [])
 
 /-- The same queues and reservation. -/
 def QEq (st st' : MSt) : Prop := st'.bq = st.bq ∧ st'.cq = st.cq ∧ st'.res = st.res
@@ -148,13 +152,13 @@ theorem QEq.weak {st st' : MSt} (h : QEq st st') :
 theorem QEq.trans {s1 s2 s3 : MSt} (h : QEq s1 s2) (h' : QEq s2 s3) : QEq s1 s3 :=
   ⟨h'.1.trans h.1, h'.2.1.trans h.2.1, h'.2.2.trans h.2.2⟩
 
-theorem BQ.of_qeq {st st' : MSt} (h : QEq st st') : BQ locs st st' [] [] := by
+theorem BQ.of_qeq {st st' : MSt} (h : QEq st st') : BQ locs pk st st' [] [] := by
   refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, h.2.2 ▸ hr⟩⟩
   rw [h.1, h.2.1] at hk
   simpa using hk
 
 theorem BQ.trans {s1 s2 s3 : MSt} {F1 F2 : List RHint} {A1 A2 : List Core.Hint}
-    (h : BQ locs s1 s2 F1 A1) (h' : BQ locs s2 s3 F2 A2) : BQ locs s1 s3 (F1 ++ F2) (A1 ++ A2) := by
+    (h : BQ locs pk s1 s2 F1 A1) (h' : BQ locs pk s2 s3 F2 A2) : BQ locs pk s1 s3 (F1 ++ F2) (A1 ++ A2) := by
   refine ⟨fun KF KA hk => ?_, fun hr => ?_⟩
   · have := h.1 (F2 ++ KF) (A2 ++ KA) (by simpa using h'.1 KF KA hk)
     simpa using this
@@ -163,7 +167,7 @@ theorem BQ.trans {s1 s2 s3 : MSt} {F1 F2 : List RHint} {A1 A2 : List Core.Hint}
     exact ⟨by simp [e1, e2], r3⟩
 
 theorem BQ.close {s1 s2 : MSt} {F1 F2 : List RHint} {A1 A2 : List Core.Hint}
-    (h : BQ locs s1 s2 F1 A1) (h' : CQ locs s2 F2 A2) : CQ locs s1 (F1 ++ F2) (A1 ++ A2) := by
+    (h : BQ locs pk s1 s2 F1 A1) (h' : CQ locs pk s2 F2 A2) : CQ locs pk s1 (F1 ++ F2) (A1 ++ A2) := by
   refine ⟨?_, fun hr => ?_⟩
   · have := h.1 F2 A2 h'.1
     simpa using this
@@ -171,20 +175,20 @@ theorem BQ.close {s1 s2 : MSt} {F1 F2 : List RHint} {A1 A2 : List Core.Hint}
     simp [e1, h'.2 r2]
 
 theorem BQ.qeq_left {s0 s1 s2 : MSt} {F : List RHint} {A : List Core.Hint} (h0 : QEq s0 s1)
-    (h : BQ locs s1 s2 F A) : BQ locs s0 s2 F A := by
-  simpa using (BQ.of_qeq (locs := locs) h0).trans h
+    (h : BQ locs pk s1 s2 F A) : BQ locs pk s0 s2 F A := by
+  simpa using (BQ.of_qeq (locs := locs) (pk := pk) h0).trans h
 
-theorem BQ.qeq_right {s0 s1 s2 : MSt} {F : List RHint} {A : List Core.Hint} (h : BQ locs s0 s1 F A)
-    (h1 : QEq s1 s2) : BQ locs s0 s2 F A := by
-  simpa using h.trans (BQ.of_qeq (locs := locs) h1)
+theorem BQ.qeq_right {s0 s1 s2 : MSt} {F : List RHint} {A : List Core.Hint} (h : BQ locs pk s0 s1 F A)
+    (h1 : QEq s1 s2) : BQ locs pk s0 s2 F A := by
+  simpa using h.trans (BQ.of_qeq (locs := locs) (pk := pk) h1)
 
 theorem CQ.qeq_left {s0 s1 : MSt} {F : List RHint} {A : List Core.Hint} (h0 : QEq s0 s1)
-    (h : CQ locs s1 F A) : CQ locs s0 F A := by
-  simpa using (BQ.of_qeq (locs := locs) h0).close h
+    (h : CQ locs pk s1 F A) : CQ locs pk s0 F A := by
+  simpa using (BQ.of_qeq (locs := locs) (pk := pk) h0).close h
 
 /-- Hints firing: the queues pair beyond the `HeapBuf` hints among them. -/
-theorem BQ.of_pair {st st' : MSt} {F : List RHint} (h : pairQ locs (st.bq ++ F) st.cq = some (st'.bq, st'.cq))
-    (hr : st.res = true → F = [] ∧ st'.res = true) : BQ locs st st' F [] := by
+theorem BQ.of_pair {st st' : MSt} {F : List RHint} (h : pairQ locs pk (st.bq ++ F) st.cq = some (st'.bq, st'.cq))
+    (hr : st.res = true → F = [] ∧ st'.res = true) : BQ locs pk st st' F [] := by
   refine ⟨fun KF KA hk => ?_, hr⟩
   have := (pairQ_iff _ _ h KF KA).mpr hk
   simpa using this
@@ -276,7 +280,7 @@ theorem bufHints_cons (e : Ev) (b : List Ev) : bufHints (e :: b) = bufHints [e] 
 
 /-- Passing one atom: finished, then entered. -/
 theorem bq_pass {st st1 : MSt} {a : Atom} (h : finish cx st = some st1) :
-    BQ cx.locs st (enter st1 a) [] (bufHints [.atom a]) := by
+    BQ cx.locs cx.pk st (enter st1 a) [] (bufHints [.atom a]) := by
   have hq := qeq_finish h
   refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, ?_⟩⟩
   · simp only [enter, queuedBuf_eq] at hk
@@ -288,8 +292,8 @@ theorem bq_pass {st st1 : MSt} {a : Atom} (h : finish cx st = some st1) :
 abbrev atomsEv (as : List Atom) : List Ev := as.map Ev.atom
 
 theorem bq_cons {st s1 st' : MSt} {a : Atom} {as : List Atom}
-    (h : BQ cx.locs st s1 [] (bufHints [.atom a])) (h' : BQ cx.locs s1 st' [] (bufHints (atomsEv as))) :
-    BQ cx.locs st st' [] (bufHints (atomsEv (a :: as))) := by
+    (h : BQ cx.locs cx.pk st s1 [] (bufHints [.atom a])) (h' : BQ cx.locs cx.pk s1 st' [] (bufHints (atomsEv as))) :
+    BQ cx.locs cx.pk st st' [] (bufHints (atomsEv (a :: as))) := by
   have := h.trans h'
   rw [List.nil_append] at this
   rw [atomsEv, List.map_cons, bufHints_cons]
@@ -297,11 +301,11 @@ theorem bq_cons {st s1 st' : MSt} {a : Atom} {as : List Atom}
 
 theorem drain_bq : ∀ {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : List Stmt},
     drain cx st cs = some (st', cs') →
-      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs st st' [] (bufHints (atomsEv as))
+      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs cx.pk st st' [] (bufHints (atomsEv as))
   | st, [], st', cs', h => by
       simp only [drain, Option.map_eq_some_iff, Prod.mk.injEq] at h
       obtain ⟨st1, h1, rfl, rfl⟩ := h
-      exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (qeq_finish h1)⟩
+      exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_finish h1)⟩
   | st, s :: cs, st', cs', h => by
       cases s with
       | atom a =>
@@ -315,24 +319,24 @@ theorem drain_bq : ∀ {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : List Stmt}
       | _ =>
           simp only [drain, Option.map_eq_some_iff, Prod.mk.injEq] at h
           obtain ⟨st1, h1, rfl, rfl⟩ := h
-          exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (qeq_finish h1)⟩
+          exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_finish h1)⟩
 
 theorem fill_bq {k : ℕ} : ∀ {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : List Stmt},
     fill cx k st cs = some (st', cs') →
-      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs st st' [] (bufHints (atomsEv as))
+      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs cx.pk st st' [] (bufHints (atomsEv as))
   | st, [], st', cs', h => by
       unfold fill at h
       split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (QEq.refl st)⟩
+        exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩
       · cases h
   | st, s :: cs, st', cs', h => by
       unfold fill at h
       split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
-        exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (QEq.refl st)⟩
+        exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩
       · cases s with
         | atom a =>
             simp only at h
@@ -345,7 +349,7 @@ theorem fill_bq {k : ℕ} : ∀ {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : L
 
 theorem seekNext_bq {p : Atom → Bool} : ∀ {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : List Stmt},
     seekNext cx p st cs = some (st', cs') →
-      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs st st' [] (bufHints (atomsEv as))
+      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs cx.pk st st' [] (bufHints (atomsEv as))
   | st, [], st', cs', h => by simp [seekNext] at h
   | st, s :: cs, st', cs', h => by
       cases s with
@@ -365,30 +369,30 @@ theorem seekNext_bq {p : Atom → Bool} : ∀ {st : MSt} {cs : List Stmt} {st' :
 
 theorem seek_bq {p : Atom → Bool} {st : MSt} {cs : List Stmt} {st' : MSt} {cs' : List Stmt}
     (h : seek cx p st cs = some (st', cs')) :
-    ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs st st' [] (bufHints (atomsEv as)) := by
+    ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs cx.pk st st' [] (bufHints (atomsEv as)) := by
   unfold seek at h
   split at h
   · simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (QEq.refl st)⟩
+    exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩
   · exact seekNext_bq h
 
 theorem opAt_bq {st : MSt} {o : LOp} {cs : List Stmt} {st' : MSt} {cs' : List Stmt}
     (h : opAt cx st o cs = some (st', cs')) :
-    ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs st st' [] (bufHints (atomsEv as)) := by
+    ∃ as : List Atom, cs = as.map Stmt.atom ++ cs' ∧ BQ cx.locs cx.pk st st' [] (bufHints (atomsEv as)) := by
   have plain : ∀ {st'' cs''}, (opIn cx none st o).map (·, cs) = some (st'', cs'') →
-      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs'' ∧ BQ cx.locs st st'' [] (bufHints (atomsEv as)) := by
+      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs'' ∧ BQ cx.locs cx.pk st st'' [] (bufHints (atomsEv as)) := by
     intro st'' cs'' hp
     simp only [Option.map_eq_some_iff, Prod.mk.injEq] at hp
     obtain ⟨s1, h1, rfl, rfl⟩ := hp
-    exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (qeq_opIn h1)⟩
+    exact ⟨[], rfl, by simpa using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_opIn h1)⟩
   have atom : ∀ (q : Atom → Bool) {st'' cs''}, (match seek cx q st cs with
       | some (st', cs') =>
           if st'.hq.isEmpty && decide (st'.cq.length ≤ st'.bq.length) then
             (opIn cx st'.cur st' o).map (·, cs')
           else (opIn cx none st o).map (·, cs)
       | none => (opIn cx none st o).map (·, cs)) = some (st'', cs'') →
-      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs'' ∧ BQ cx.locs st st'' [] (bufHints (atomsEv as)) := by
+      ∃ as : List Atom, cs = as.map Stmt.atom ++ cs'' ∧ BQ cx.locs cx.pk st st'' [] (bufHints (atomsEv as)) := by
     intro q st'' cs'' hp
     split at hp
     · next s1 c1 hs =>
@@ -407,6 +411,7 @@ theorem opAt_bq {st : MSt} {o : LOp} {cs : List Stmt} {st' : MSt} {cs' : List St
   · split at h
     · exact atom _ h
     · exact plain h
+  · cases h
   · exact plain h
 
 theorem res_lhintIn {fired : List Core.Hint} {st st' : MSt} {lh : LHint}
@@ -507,7 +512,7 @@ theorem res_foldlM {fired : List Core.Hint} : ∀ (hs : List LHint) {st st' : MS
 /-- **Hints firing**: the queues pair beyond the `HeapBuf` hints among them, none once a callee
 frame is reserved. -/
 theorem fire_bq {st st' : MSt} {hs : List LHint} (h : fire cx st hs = some st') :
-    BQ cx.locs st st' (IW.bufsOf hs) [] := by
+    BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
   unfold fire at h
   dsimp only at h
   split at h
@@ -535,7 +540,7 @@ theorem ite_none {p : Prop} [Decidable p] {α : Type} {x : Option α} {y : α}
   · simp only [hp, ↓reduceIte] at h; exact ⟨hp, h⟩
 
 theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st') :
-    BQ cx.locs st st' (IW.bufsOf hs) [] := by
+    BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
   unfold fireH at h
   obtain ⟨-, h⟩ := ite_none h
   split at h
@@ -545,7 +550,7 @@ theorem fireH_bq {st st' : MSt} {hs : List LHint} (h : fireH cx st hs = some st'
   · cases h
 
 theorem fireHD_bq {st st' : MSt} {hs : List LHint} (h : fireHD cx st hs = some st') :
-    BQ cx.locs st st' (IW.bufsOf hs) [] := by
+    BQ cx.locs cx.pk st st' (IW.bufsOf hs) [] := by
   unfold fireHD at h
   obtain ⟨-, h⟩ := ite_none h
   split at h
@@ -557,7 +562,7 @@ theorem fireHD_bq {st st' : MSt} {hs : List LHint} (h : fireHD cx st hs = some s
 theorem stepOp_bq {st : MSt} {hs : List LHint} {o : LOp} {cs : List Stmt} {st' : MSt}
     {cs' : List Stmt} (h : stepOp cx st hs o cs = some (st', cs')) :
     ∃ as bs : List Atom, cs = as.map Stmt.atom ++ bs.map Stmt.atom ++ cs' ∧
-      BQ cx.locs st st' (IW.bufsOf hs) (bufHints (atomsEv as) ++ bufHints (atomsEv bs)) := by
+      BQ cx.locs cx.pk st st' (IW.bufsOf hs) (bufHints (atomsEv as) ++ bufHints (atomsEv bs)) := by
   unfold stepOp at h
   split at h
   · cases h
@@ -596,13 +601,13 @@ theorem qeq_readRets (st : MSt) (nfp nargs : ℕ) (rets : List Cell) : QEq st (r
   qeq_foldl _ (fun st _ => (qeq_add st _).trans (qeq_addH _ _ _)) _ _
 
 theorem bq_res {st st' : MSt} (h1 : st'.bq = st.bq) (h2 : st'.cq = st.cq) (h3 : st.res = true → st'.res = true) :
-    BQ cx.locs st st' [] [] := by
+    BQ cx.locs cx.pk st st' [] [] := by
   refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, h3 hr⟩⟩
   rw [h1, h2] at hk
   simpa using hk
 
 /-- A function's exit: the queues pair up exactly. -/
-theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs st [] [] := by
+theorem cq_done {st : MSt} (h : bufsDone cx st = true) : CQ cx.locs cx.pk st [] [] := by
   refine ⟨?_, fun _ => rfl⟩
   unfold bufsDone at h
   split at h
@@ -627,7 +632,7 @@ theorem joinAll_q (base : MSt) : ∀ ws : List MSt, (joinAll base ws).bq = base.
 
 /-- A way joined, its queues paired as the base's. -/
 theorem bq_join {base w : MSt} {ws : List MSt} (h : sameBufs cx base w = true) (hw : w ∈ ws) :
-    BQ cx.locs w (joinAll base ws) [] [] := by
+    BQ cx.locs cx.pk w (joinAll base ws) [] [] := by
   obtain ⟨j1, j2, -, j4⟩ := joinAll_q base ws
   refine ⟨fun KF KA hk => ?_, fun hr => ⟨rfl, j4 w hw hr⟩⟩
   rw [j1, j2] at hk
@@ -645,7 +650,7 @@ theorem bq_join {base w : MSt} {ws : List MSt} (h : sameBufs cx base w = true) (
     simpa using (pairQ_iff _ _ hq' KF KA).mpr e1
   · cases h
 
-theorem bq_base {base : MSt} {ws : List MSt} : BQ cx.locs base (joinAll base ws) [] [] := by
+theorem bq_base {base : MSt} {ws : List MSt} : BQ cx.locs cx.pk base (joinAll base ws) [] [] := by
   obtain ⟨j1, j2, j3, -⟩ := joinAll_q base ws
   exact bq_res j1 j2 j3
 
@@ -774,16 +779,16 @@ def LS (s : PStmt) : Prop :=
   ∀ (pos : ℕ) (exit : Bool) (cs : List Stmt) (st st' : MSt) (cs' : List Stmt),
     chkS cx s pos exit cs st = some (st', cs') → NS (walk σ cs) →
     ((opsS σ s cs).2.2 = true → ctrlSplit (opsS σ s cs).2.1 = ctrlSplit cs' ∧
-        ∃ E, walk σ cs = (walk σ cs').pre E ∧ BQ cx.locs st st' (pbS cx σ s cs pos) (bufHints E)) ∧
+        ∃ E, walk σ cs = (walk σ cs').pre E ∧ BQ cx.locs cx.pk st st' (pbS cx σ s cs pos) (bufHints E)) ∧
     ((opsS σ s cs).2.2 = false →
-      ∃ E vs, walk σ cs = .ret E vs ∧ CQ cx.locs st (pbS cx σ s cs pos) (bufHints E))
+      ∃ E vs, walk σ cs = .ret E vs ∧ CQ cx.locs cx.pk st (pbS cx σ s cs pos) (bufHints E))
 
 /-- Through a placed block. -/
 def LL (ps : List PStmt) : Prop :=
   ∀ (pos ex : ℕ) (cs : List Stmt) (st st' : MSt), chkL cx ps pos ex cs st = some st' → NS (walk σ cs) →
-    ((opsL σ ps cs).2 = true → ∃ E, walk σ cs = .fall E ∧ BQ cx.locs st st' (pbL cx σ ps cs pos) (bufHints E)) ∧
+    ((opsL σ ps cs).2 = true → ∃ E, walk σ cs = .fall E ∧ BQ cx.locs cx.pk st st' (pbL cx σ ps cs pos) (bufHints E)) ∧
     ((opsL σ ps cs).2 = false →
-      ∃ E vs, walk σ cs = .ret E vs ∧ CQ cx.locs st (pbL cx σ ps cs pos) (bufHints E))
+      ∃ E vs, walk σ cs = .ret E vs ∧ CQ cx.locs cx.pk st (pbL cx σ ps cs pos) (bufHints E))
 
 /-- Through a chain's stages. -/
 def LSt (sts : List (List (List PStmt))) : Prop :=
@@ -791,18 +796,18 @@ def LSt (sts : List (List (List PStmt))) : Prop :=
     NS (walk σ cms) →
     ((opsStages σ sts (cms.take sts.length)).2 = true → cs' = cms.drop sts.length ∧
         ∃ E, walk σ cms = (walk σ cs').pre E ∧
-          BQ cx.locs st st' (pbStages cx σ sts (cms.take sts.length) pos) (bufHints E)) ∧
+          BQ cx.locs cx.pk st st' (pbStages cx σ sts (cms.take sts.length) pos) (bufHints E)) ∧
     ((opsStages σ sts (cms.take sts.length)).2 = false → ∃ E vs, walk σ cms = .ret E vs ∧
-        CQ cx.locs st (pbStages cx σ sts (cms.take sts.length) pos) (bufHints E))
+        CQ cx.locs cx.pk st (pbStages cx σ sts (cms.take sts.length) pos) (bufHints E))
 
 /-- Through a stage's arms. -/
 def LA (xv : V) (pas : List (List PStmt)) : Prop :=
   ∀ (arms : List (List Stmt)) (pos j n : ℕ) (more : Bool) (base : MSt) (ws : List MSt),
     chkArms cx pas arms pos j n more base = some ws → NS (walkArms σ xv j arms) →
     ((opsArms σ xv pas arms j).2 = true → ∃ w ∈ ws, ∃ E, walkArms σ xv j arms = .fall E ∧
-        BQ cx.locs base.fresh w (pbArms cx σ xv pas arms j pos) (bufHints E)) ∧
+        BQ cx.locs cx.pk base.fresh w (pbArms cx σ xv pas arms j pos) (bufHints E)) ∧
     ((opsArms σ xv pas arms j).2 = false → ∃ E vs, walkArms σ xv j arms = .ret E vs ∧
-        CQ cx.locs base.fresh (pbArms cx σ xv pas arms j pos) (bufHints E))
+        CQ cx.locs cx.pk base.fresh (pbArms cx σ xv pas arms j pos) (bufHints E))
 
 variable {cx σ}
 
@@ -1029,15 +1034,15 @@ theorem look_call_of {h : List LHint} {c : CallSite} {pos : ℕ} {as : List Atom
     {rest : List Stmt} {st st5 st' : MSt} {moved : List LHint}
     (hm : callStoreHints (hintsAt cx (pos + 1)) c = some moved)
     (hs2 : (∃ f a r, s = .call f a r) ∨ (∃ cv f a, s = .callIf cv f a))
-    (hB5 : BQ cx.locs st st5 (IW.bufsOf (hintsAt cx pos) ++ IW.bufsOf moved) (bufHints (atomsEv as)))
+    (hB5 : BQ cx.locs cx.pk st st5 (IW.bufsOf (hintsAt cx pos) ++ IW.bufsOf moved) (bufHints (atomsEv as)))
     (hq : QEq st5 st') (htr : c.tail = true → retNext rest = true ∧ bufsDone cx st5 = true) :
     ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = true →
         ctrlSplit (opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.1 = ctrlSplit rest ∧
         ∃ E, walk σ (as.map Stmt.atom ++ s :: rest) = (walk σ rest).pre E ∧
-          BQ cx.locs st st' (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) ∧
+          BQ cx.locs cx.pk st st' (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) ∧
     ((opsS σ (.call h c) (as.map Stmt.atom ++ s :: rest)).2.2 = false →
       ∃ E vs, walk σ (as.map Stmt.atom ++ s :: rest) = .ret E vs ∧
-        CQ cx.locs st (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) := by
+        CQ cx.locs cx.pk st (pbS cx σ (.call h c) (as.map Stmt.atom ++ s :: rest) pos) (bufHints E)) := by
   have hnot : ∀ a, s ≠ .atom a := by
     rintro a rfl; rcases hs2 with ⟨_, _, _, h⟩ | ⟨_, _, _, h⟩ <;> cases h
   have hcs : ctrlSplit (as.map Stmt.atom ++ s :: rest) = some (s, rest) := by
@@ -1170,9 +1175,9 @@ theorem look_ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasE
       obtain ⟨as, rfl, hb⟩ := drain_bq h1
       have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.ite cv z n :: rest) = some (.ite cv z n, rest) := by
         rw [ctrlSplit_atoms]; rfl
-      have hb00 : BQ cx.locs st (st2.add bdest) (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) := by
+      have hb00 : BQ cx.locs cx.pk st (st2.add bdest) (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) := by
         simpa using (hb.trans (fireH_bq h2)).qeq_right (qeq_add _ _)
-      have hb0 : BQ cx.locs st (st2.add bdest).fresh (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) :=
+      have hb0 : BQ cx.locs cx.pk st (st2.add bdest).fresh (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) :=
         hb00.qeq_right (qeq_fresh _)
       have hns1 : NS (walk σ (Stmt.ite cv z n :: rest)) := by rw [walk_atoms, ns_pre] at hns; exact hns
       have hw1 : walk1 σ (.ite cv z n) = (if σ cv = 0 then walk σ z else walk σ n).pre [.inK cv] := by
@@ -1340,7 +1345,7 @@ theorem look_stagesNil : LSt cx σ [] := by
   intro pos cms st st' cs' h hns
   simp only [chkStages, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  refine ⟨fun _ => ⟨by simp, [], by rw [pre_nil], by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (QEq.refl st)⟩,
+  refine ⟨fun _ => ⟨by simp, [], by rw [pre_nil], by simpa [pbStages] using BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (QEq.refl st)⟩,
     fun h => by simp [opsStages] at h⟩
 
 theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt))}
@@ -1366,8 +1371,8 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
       rw [et, ed]
       by_cases hf : (opsArms σ xv pas arms 0).2 = true
       · obtain ⟨w, hw, E1, hE1, hb1⟩ := haf hf
-        have hbj : BQ cx.locs st (joinAll st ws) (pbArms cx σ xv pas arms 0 pos) (bufHints E1) := by
-          simpa using ((BQ.of_qeq (locs := cx.locs) (qeq_fresh st)).trans hb1).trans (bq_join (hall w hw) hw)
+        have hbj : BQ cx.locs cx.pk st (joinAll st ws) (pbArms cx σ xv pas arms 0 pos) (bufHints E1) := by
+          simpa using ((BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_fresh st)).trans hb1).trans (bq_join (hall w hw) hw)
         have hwc : walk σ (Stmt.match_ xv arms :: cms0) = (walk σ cms0).pre E1 := walk_fall_cons (hw1.trans hE1)
         have hns1 : NS (walk σ cms0) := by rw [hwc, ns_pre] at hns; exact hns
         obtain ⟨hsf, hsr⟩ := hsts (pos + armsSize pas) cms0 (joinAll st ws) st' cs' h hns1
@@ -1395,7 +1400,7 @@ theorem look_stagesCons {pas : List (List PStmt)} {sts : List (List (List PStmt)
         rw [eo, ep]
         obtain ⟨E1, vs, hE1, hc1⟩ := har' hf'
         refine ⟨fun h => by simp at h, fun _ => ⟨E1, vs, by rw [walk_cons, hw1, hE1]; rfl, ?_⟩⟩
-        exact (BQ.of_qeq (locs := cx.locs) (qeq_fresh st)).close hc1 |> fun h => by simpa using h
+        exact (BQ.of_qeq (locs := cx.locs) (pk := cx.pk) (qeq_fresh st)).close hc1 |> fun h => by simpa using h
     · cases h
   | [], h => simp [chkStages] at h
   | .atom _ :: _, h => simp [chkStages] at h
@@ -1421,7 +1426,7 @@ theorem look_chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List
       obtain ⟨as, rfl, hb⟩ := drain_bq h1
       have hcs : ctrlSplit (as.map Stmt.atom ++ Stmt.match_ xv arms :: rest) = some (.match_ xv arms, rest) := by
         rw [ctrlSplit_atoms]; rfl
-      have hb0 : BQ cx.locs st ((st2.add join).add entry) (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) := by
+      have hb0 : BQ cx.locs cx.pk st ((st2.add join).add entry) (IW.bufsOf (hintsAt cx pos)) (bufHints (atomsEv as)) := by
         simpa using ((hb.trans (fireH_bq h2)).qeq_right (qeq_add _ _)).qeq_right (qeq_add _ _)
       have hns1 : NS (walk σ (Stmt.match_ xv arms :: rest)) := by rw [walk_atoms, ns_pre] at hns; exact hns
       obtain ⟨hsf, hsr⟩ := hst (pos + 3) _ _ st' cs' hc hns1
@@ -1479,7 +1484,7 @@ end
 empty queues. -/
 theorem bufs_pair {ps : List PStmt} {cs : List Stmt} {st st' : MSt} {es : List Ev} {vs : List V}
     (h : chkL cx ps 0 0 cs st = some st') (hw : walk σ cs = .ret es vs) (hb : st.bq = []) (hc : st.cq = []) :
-    (opsL σ ps cs).2 = false ∧ List.Forall₂ (PR cx.locs) (pbL cx σ ps cs 0) (bufHints es) := by
+    (opsL σ ps cs).2 = false ∧ List.Forall₂ (PR cx.locs cx.pk) (pbL cx σ ps cs 0) (bufHints es) := by
   obtain ⟨hf, hr⟩ := look_block ps 0 0 cs st st' h (by rw [hw]; trivial)
   cases ho : (opsL σ ps cs).2
   · obtain ⟨E, vs', hE, hq⟩ := hr ho

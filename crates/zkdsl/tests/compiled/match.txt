@@ -2,7 +2,7 @@ size 128
 main_frame 25
 F __jump_tables 0 9
 F main 9 33
-F __loop0 42 25
+F __loop0_main 42 25
 S 16 16384 0
 S 17 65536 0
 S 18 262144 0

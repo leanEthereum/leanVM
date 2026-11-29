@@ -28,7 +28,7 @@ pointer cell at that offset names), and every cell it says holds `1` does.
   table's slot written, and, for an instruction the check ties to a core atom, (a)'s facts: a load
   of a value not known reads a written cell (`hload`: the slot or the destination is written; the
   latter when the value is known, by the check's names invariant), a solved product's other factor
-  is nonzero (`hsolve`).
+  is nonzero or the solved factor's cell already written (`hsolve`).
 * `rhintIn_sound`: likewise for a hint, given the executor's `HintAt` for it.
 * `joinAll_sound`: a join's state holds of a track every way's state holds of.
 * `finish_names`: once the check is done with a core atom, the cells of the values it names are
@@ -244,7 +244,7 @@ inductive OpOf : LOp → Op → Prop
 check's state after it. -/
 theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (h : opIn cx cur st o = some st') (hop : OpOf o op) (hI : MInv M fp st a)
-    (hset : ∀ c k, op = .set c k → o = .set c (.const 1 0) → M (fp + c) = 1)
+    (hset : ∀ c k c0 c1, op = .set c k → o = .set c (.const c0 c1) → M (fp + c) = word c0 c1)
     (hderef : ∀ o1 o2 o3 m, op = .deref o1 o2 o3 m →
       ∃ b < maxCells, (M (fp + o1)).limb 0 * g ^ o2 = g ^ b)
     (hload : ∀ o1 o2 o3, o = .deref o1 o2 o3 .cell → loadOk cx cur o1 o2 o3 = true →
@@ -252,8 +252,8 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
     (hslot : ∀ x first dst o2, o = .slot x first dst → op = .deref x o2 dst .cell →
       ∀ b, (M (fp + x)).limb 0 * g ^ o2 = g ^ b → b < maxCells → a.W b)
     (hsolve : ∀ x y z c, o = .mul x y z → cur = some c →
-      (solveAtom cx true x y z c = true → M (fp + y) ≠ 0) ∧
-        (solveAtom cx false x y z c = true → M (fp + x) ≠ 0))
+      (solveAtom cx true x y z c = true → M (fp + y) ≠ 0 ∨ a.W (fp + x)) ∧
+        (solveAtom cx false x y z c = true → M (fp + x) ≠ 0 ∨ a.W (fp + y)))
     (hjump : ∀ c d f, op = .jump c d f → M (fp + c) ≠ 0 → ∃ k < maxCells, (M (fp + f)).limb 0 = g ^ k) :
     ∃ a', OpAt M fp a op a' ∧ MInv M fp st' a' := by
   cases hop with
@@ -270,7 +270,8 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       simp only [opIn] at h
       split at h
       · cases h
-        exact hadd.addOne (hset c k rfl rfl)
+        exact hadd.addOne ((hset c k 1 0 rfl rfl).trans (by rw [word, K.ofBits_one, K.ofBits_zero,
+          ← ofK_eq_ofLimbs, ofK_one]))
       · cases h
         exact hadd
   | xor =>
@@ -281,19 +282,23 @@ theorem opIn_sound {cx : MCx} {cur : Option Atom} {o : LOp} {op : Op}
       obtain ⟨hb, rfl⟩ := need_some h
       simp only [Bool.or_eq_true, Bool.and_eq_true] at hb
       have hnz : ∀ left, solveOk cx st cur left x y z = true →
-          M (fp + (if left then y else x)) ≠ 0 := by
+          M (fp + (if left then y else x)) ≠ 0 ∨ a.W (fp + (if left then x else y)) := by
         intro left hs
         simp only [solveOk, Bool.or_eq_true, Option.any_eq_true] at hs
         rcases hs with hs | ⟨c, hc, hs⟩
-        · rw [hI.ones _ hs]; exact one_ne_zero
+        · rw [hI.ones _ hs]; exact Or.inl one_ne_zero
         · cases left
           · exact (hsolve x y z c rfl hc).2 hs
           · exact (hsolve x y z c rfl hc).1 hs
       refine ⟨_, ⟨?_, rfl⟩, ?_⟩
       · rcases hb with (⟨hx, hy⟩ | ⟨⟨hz, hy⟩, hs⟩) | ⟨⟨hz, hx⟩, hs⟩
         · exact Or.inl ⟨hI.S _ hx, hI.S _ hy⟩
-        · exact Or.inr (Or.inr ⟨hI.S _ hz, hI.S _ hy, hnz true hs⟩)
-        · exact Or.inr (Or.inl ⟨hI.S _ hz, hI.S _ hx, hnz false hs⟩)
+        · rcases hnz true hs with h0 | hw
+          · exact Or.inr (Or.inr ⟨hI.S _ hz, hI.S _ hy, h0⟩)
+          · exact Or.inl ⟨hw, hI.S _ hy⟩
+        · rcases hnz false hs with h0 | hw
+          · exact Or.inr (Or.inl ⟨hI.S _ hz, hI.S _ hx, h0⟩)
+          · exact Or.inl ⟨hI.S _ hx, hw⟩
       · have g1 : Grows a (a.add fun c ↦ c = fp + x ∨ c = fp + y ∨ c = fp + z) := grows_add _ _
         exact ((hI.add g1 (Or.inr (Or.inl rfl))).add (fun _ h => h) (Or.inr (Or.inr (Or.inl rfl)))).add
           (fun _ h => h) (Or.inr (Or.inr (Or.inr rfl)))
@@ -781,6 +786,86 @@ theorem solveAtom_cells {cx : MCx} {left : Bool} {x y z : Cell} {c : Atom}
         Bool.not_true] at h
       exact Or.inr ⟨h.1.1.1, xv, yv, t1, t2, k, rfl, h.1.1.2, h.1.2, h.2⟩
   | _ => simp [solveAtom] at h
+
+/-! ## `HeapBuf` pairs -/
+
+open LeanVM.Core.Memory in
+/-- **A folded size holds on the path**: on a path through a block that makes `v` the word `g^k`
+before anything names it (`constPow`), its events holding, an event naming `v` has `v` hold `g^k`:
+the path passed the block's `const v (g^k)` before it. -/
+theorem constPow_holds {rd : Reader} {σ : Val} {v : V} {k : ℕ} :
+    ∀ {ss : List Stmt} {es : List Ev} {vs : List V}, constPow ss v k = true →
+      walk σ ss = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → (∃ e ∈ es, v ∈ e.uses) → σ v = gpowE k
+  | [], _, _, h, _, _, _ => by simp [constPow] at h
+  | s :: ss, es, vs, h, hw, hh, hex => by
+      simp only [constPow, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+        Bool.not_true] at h
+      rw [walk] at hw
+      rcases h with h | ⟨hn, h⟩
+      · split at h
+        · next d e =>
+          simp only [Bool.and_eq_true, beq_iff_eq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          have hm : Ev.atom (.const d (gpowE k)) ∈ es := by
+            simp only [walk1, Out.seq] at hw
+            cases hw2 : walk σ ss with
+            | fall _ => simp [hw2, Out.pre] at hw
+            | ret _ _ =>
+                simp only [hw2, Out.pre, Out.ret.injEq] at hw
+                rw [← hw.1]
+                exact List.mem_append_left _ (List.mem_singleton_self _)
+            | stuck => simp [hw2, Out.pre] at hw
+          exact hh _ hm
+        · cases h
+      · have hnot : ∀ e (es1 : List Ev), (∀ e ∈ es1, ∀ w ∈ e.uses, w ∈ Stmt.uses s) → e ∈ es1 →
+            v ∈ e.uses → False := fun e _ hu he hv => by
+          have := hu e he v hv
+          exact absurd this (by simpa using hn)
+        have hwi := walk1_within (σ := σ) s
+        obtain ⟨e, he, hv⟩ := hex
+        cases hw1 : walk1 σ s with
+        | fall es1 =>
+            rw [hw1] at hw hwi
+            simp only [Out.seq] at hw
+            cases hw2 : walk σ ss with
+            | fall _ => simp [hw2, Out.pre] at hw
+            | ret es2 vs2 =>
+                simp only [hw2, Out.pre, Out.ret.injEq] at hw
+                obtain ⟨rfl, rfl⟩ := hw
+                rcases List.mem_append.mp he with he | he
+                · exact (hnot e es1 hwi.1 he hv).elim
+                · exact constPow_holds h hw2 (fun e he => hh e (List.mem_append_right _ he))
+                    ⟨e, he, hv⟩
+            | stuck => simp [hw2, Out.pre] at hw
+        | ret es1 vs1 =>
+            rw [hw1] at hw hwi
+            simp only [Out.seq, Out.ret.injEq] at hw
+            obtain ⟨rfl, rfl⟩ := hw
+            exact (hnot e es1 hwi.1 he hv).elim
+        | stuck => simp [hw1, Out.seq] at hw
+
+/-- The pairs `pairQ` accepted: each `HeapBuf` hint fired with the core `HeapBuf` atom it is
+paired with, by position, both queues' leftovers after them. -/
+theorem pairQ_pairs {locs : VMap Loc} {pk : V → ℕ → Bool} :
+    ∀ {bq : List RHint} {cq : List Core.Hint} {q}, pairQ locs pk bq cq = some q →
+      ∀ i, i < bq.length → i < cq.length → ∀ rh ch, bq[i]? = some rh → cq[i]? = some ch →
+        bufForB locs pk ch rh = true
+  | [], _, _, _, i, h1, _, _, _, _, _ => absurd h1 (by simp)
+  | _ :: _, [], _, _, i, _, h2, _, _, _, _ => absurd h2 (by simp)
+  | rh' :: bq, ch' :: cq, q, h, i, h1, h2, rh, ch, hr, hc => by
+      simp only [pairQ] at h
+      split at h
+      · next hf =>
+        cases i with
+        | zero => simp at hr hc; subst hr; subst hc; exact hf
+        | succ i =>
+            exact pairQ_pairs h i (by simp at h1; omega) (by simp at h2; omega) rh ch
+              (by simpa using hr) (by simpa using hc)
+      · cases h
+
+/-- info: 'LeanVM.Compiler.constPow_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms constPow_holds
 
 /-- info: 'LeanVM.Compiler.opIn_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

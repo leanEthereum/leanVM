@@ -143,6 +143,8 @@ structure MCx where
   mulCells : NMap Unit
   /-- The hints at each instruction of the function (its hoisted code's). -/
   hints : Array (List LHint) := #[]
+  /-- The folded sizes: `pk s k` when the core body makes `s` the word `g^k` (`constPow`). -/
+  pk : V → Nat → Bool
 
 /-- The cells of the core atoms' load destinations and products, added to `acc`. -/
 def atomCells (locs : VMap Loc) (acc : NMap Unit × NMap Unit) : Atom → NMap Unit × NMap Unit
@@ -255,15 +257,29 @@ def bufHint? : LHint → Option RHint
   | .resolved h@(.allocDyn ..) => some h
   | _ => none
 
+/-- **The core block makes `v` the word `g^k` before anything names it**: a top-level
+`const v (g^k)` comes before every statement naming `v`. Every path naming `v` then has `v` hold
+`g^k`, so a dynamic `HeapBuf` size `v` the hoisting pass folded into the constant `k` is that size
+(`MCx.pk`). -/
+def constPow : List Stmt → V → Nat → Bool
+  | [], _, _ => false
+  | s :: ss, v, k =>
+      (match s with
+        | .atom (.const d e) => d == v && e == gpowE k
+        | _ => false) ||
+      (!(Stmt.uses s).contains v && constPow ss v k)
+
 /-- Pair the `HeapBuf` hints fired with the core `HeapBuf` atoms passed, first with first, each
-pair placed as its core hint (`hintForB`); what is left of either. -/
-def pairQ (locs : VMap Loc) : List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
-  | rh :: bq, ch :: cq => if hintForB locs ch rh then pairQ locs bq cq else none
+pair placed as its core hint (`bufForB`, a folded constant size as `pk` says); what is left of
+either. -/
+def pairQ (locs : VMap Loc) (pk : V → Nat → Bool) :
+    List RHint → List Core.Hint → Option (List RHint × List Core.Hint)
+  | rh :: bq, ch :: cq => if bufForB locs pk ch rh then pairQ locs pk bq cq else none
   | bq, cq => some (bq, cq)
 
 /-- The state with its `HeapBuf` queues paired. -/
 def pairBufs (cx : MCx) (st : MSt) : Option MSt :=
-  (pairQ cx.locs st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
+  (pairQ cx.locs cx.pk st.bq st.cq).map fun q => { st with bq := q.1, cq := q.2 }
 
 /-- The core hints firing with the hints `hs` are those they place: each core hint among `hs`,
 in order, is the next of `fired` placed (`hintForB`). -/
@@ -437,7 +453,8 @@ def seek (cx : MCx) (p : Atom → Bool) (st : MSt) (cs : List Stmt) : Option (MS
 /-- An instruction, run: one that only a core atom justifies (a `DEREF` writing an unwritten
 destination, a `MUL` solving for a factor) is of the atom `seek` finds, the others of none. The
 atom's tie holds only when every core hint passed has fired and every `HeapBuf` atom passed has
-its hint fired (so the steps before the atom are all on the executor's track). -/
+its hint fired (so the steps before the atom are all on the executor's track). A jump table read
+runs only at an arm's exit, where its selector is the next `match`'s. -/
 def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List Stmt) :=
   let plain := (opIn cx none st o).map (·, cs)
   let atom (p : Atom → Bool) := match seek cx p st cs with
@@ -456,6 +473,7 @@ def opAt (cx : MCx) (st : MSt) (o : LOp) (cs : List Stmt) : Option (MSt × List 
           !(st.has y && st.ones.contains y) && !(st.has x && st.ones.contains x) then
         atom fun a => (st.has y && solveAtom cx true x y z a) || (st.has x && solveAtom cx false x y z a)
       else plain
+  | .slot .. => none
   | _ => plain
 
 /-- **An instruction placement emitted**: the atoms whose hints fire with it passed, its hints
@@ -525,6 +543,21 @@ def callStoreHints (hs : List LHint) (c : CallSite) : Option (List LHint) :=
       some hs.dropLast else none
   | none => none
 
+/-- An arm leaving through the next stage's table: its exit reads slot `x` of the table at
+`first`, `x` the cell of the next `match`'s selector `xv`, and jumps. -/
+def exitTied (cx : MCx) (xv : V) (first : Nat) (pa : List PStmt) : Bool :=
+  match pa.reverse with
+  | .op _ (.jump ..) :: .op _ (.slot x f _) :: _ => isCell cx xv x && f == first
+  | _ => false
+
+/-- The stages of a chain, from the core statements from its first `match` on, each tied to the
+next: every arm of a stage but the last leaves through the next `match`'s table (`exitTied`). -/
+def chainTied (cx : MCx) : List Nat → List (List (List PStmt)) → List Stmt → Bool
+  | _ :: f :: fs, pas :: sts@(_ :: _), _ :: cs@(.match_ xv _ :: _) =>
+      pas.all (exitTied cx xv f) && chainTied cx (f :: fs) sts cs
+  | [_], [_], _ => true
+  | _, _, _ => false
+
 mutual
 /-- **A placed statement** at instruction `pos`, the core statements from here `cs`; `exit`: an
 arm's exit instruction (no source entry). The hints are the function's at each instruction
@@ -564,13 +597,14 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
               | none => none
           | none => none
       | _ => none
-  | .chain _ join x entry one sfp _ stages, pos, _, cs, st =>
+  | .chain _ join x entry one sfp firsts stages, pos, _, cs, st =>
       if !noHints cx (pos + 1) 2 then none else
       match drain cx st cs with
-      | some (st, cs@(.match_ _ _ :: _)) =>
+      | some (st, cs@(.match_ xv _ :: _)) =>
           match fireH cx st (hintsAt cx pos) with
           | some st =>
-              if !(st.has x && st.has one && st.has sfp) then none else
+              if !(st.has x && st.has one && st.has sfp && isCell cx xv x &&
+                  chainTied cx firsts stages cs) then none else
               chkStages cx stages (pos + 3) cs ((st.add join).add entry)
           | none => none
       | _ => none
@@ -590,7 +624,7 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
                 | .call f args rets => f == c.callee && cellsIn cx st args &&
                     args.length == c.args.length && rets.length == c.rets.length
                 | .callIf cv f args => f == c.callee && cellsIn cx st (cv :: args) &&
-                    args.length == c.args.length && c.rets.isEmpty
+                    args.length == c.args.length && c.rets.isEmpty && c.loop.isSome
                 | _ => false
               if !ok then none else
               match fireH cx (st.add c.entry) moved with
@@ -629,10 +663,10 @@ def chkS (cx : MCx) : PStmt → Nat → Bool → List Stmt → MSt → Option (M
       if !(noHints cx (pos + 1) (args.length + 4 + rets.length) &&
           (hintsAt cx pos).getLast? == some (.allocFrameSel nfp x callees)) then none else
       match drain cx st cs with
-      | some (st, .dispatch _ fs as rs :: rest) =>
+      | some (st, .dispatch xv fs as rs :: rest) =>
           match fireHD cx st (hintsAt cx pos) with
           | some st =>
-              if !(fs == callees && cellsIn cx st as && as.length == args.length &&
+              if !(fs == callees && isCell cx xv x && cellsIn cx st as && as.length == args.length &&
                   rs.length == rets.length) then none else
               match storeArgs st nfp args with
               | some st =>
@@ -721,14 +755,60 @@ def entryS (tf : TracedFn) : MSt :=
     let st := st.addRun 2 tf.core.params.length
     if registeredFn tf then st.add (2 + tf.core.params.length) else st
 
+mutual
+/-- The atoms of a statement, its branches' and arms' included. -/
+def atomsOfS : Stmt → List Atom
+  | .atom a => [a]
+  | .ite _ z n => atomsOfL z ++ atomsOfL n
+  | .match_ _ arms => atomsOfA arms
+  | _ => []
+
+/-- The atoms of a block. -/
+def atomsOfL : List Stmt → List Atom
+  | [] => []
+  | s :: ss => atomsOfS s ++ atomsOfL ss
+
+/-- The atoms of arms. -/
+def atomsOfA : List (List Stmt) → List Atom
+  | [] => []
+  | a :: as => atomsOfL a ++ atomsOfA as
+end
+
+/-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
+load's, a heap-writing hint's. -/
+def ptrOf : Atom → Option V
+  | .load _ p _ => some p
+  | .hint h => (Memory.Hint.heapDest h).map (·.1)
+  | _ => none
+
+/-- The `frameAddr` pointers among atoms. -/
+def faPtrs (as : List Atom) : List V :=
+  as.filterMap fun a => match a with
+    | .frameAddr p _ => some p
+    | _ => none
+
+/-- **A heap pointer kept shifted is a frame address**: the pointer of a `frameAddr` (a pooled
+product kept shifted is no pointer the executor can follow). -/
+def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
+  (atomsOfL tf.core.body).all fun a =>
+    match ptrOf a with
+    | some p =>
+        match pf.locs[p]? with
+        | some (.shifted _ _) => (faPtrs (atomsOfL tf.core.body)).contains p
+        | _ => true
+    | none => true
+
 /-- **The modedness check** of function `tf` placed as `pf`, on the hints of its hoisted code
-(`hoistFn`, as `compileTraced` runs it), each instruction's at its position. -/
+(`hoistFn`, as `compileTraced` runs it), each instruction's at its position, its shifted heap
+pointers frame addresses (`ptrsB`). -/
 def modedB (tf : TracedFn) (pf : Placed) : Bool :=
+  ptrsB tf pf &&
   match hoistFn (sigOf tf).1 pf.fn with
   | .ok l =>
       let cells := blockCells pf.locs ({}, {}) tf.core.body
       l.code.size == blockSize pf.fn.body &&
-        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints)⟩ pf.fn.body 0 0 tf.core.body
+        (chkL ⟨pf.locs, cells.1, cells.2, l.code.map (·.hints), constPow tf.core.body⟩ pf.fn.body 0 0
+          tf.core.body
           (entryS tf)).isSome
   | .error _ => false
 

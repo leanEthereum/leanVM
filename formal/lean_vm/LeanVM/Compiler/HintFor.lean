@@ -91,5 +91,32 @@ def isHeapBufB : Core.Hint → Bool
   | .allocDyn .. => true
   | _ => false
 
+/-- A `HeapBuf` hint's pointer. -/
+def bufDst : Core.Hint → V
+  | .alloc d _ => d
+  | .allocDyn d _ => d
+  | _ => default
+
+/-- **A placed `HeapBuf` hint is its core `HeapBuf` atom**: as `hintForB` says, or a dynamic size
+`s` the hoisting pass folded into the constant `k` (`sizedBy`), the function's body making `s` the
+word `g^k` (`pk s k`, `constPow`). -/
+def bufForB (locs : VMap Loc) (pk : V → Nat → Bool) : Core.Hint → RHint → Bool
+  | .allocDyn d s, .alloc c k => cellIs locs d c && decide (k < u32Bound) && pk s k
+  | ch, rh => hintForB locs ch rh
+
+theorem bufForB_of_hintForB {locs : VMap Loc} {pk : V → Nat → Bool} {ch : Core.Hint} {rh : RHint}
+    (h : hintForB locs ch rh = true) : bufForB locs pk ch rh = true := by
+  cases ch <;> cases rh <;> simp only [bufForB] <;> first | exact h | simp [hintForB] at h
+
+/-- A `HeapBuf` pairing of `bufForB`: as `hintForB`, or the folded constant size. -/
+theorem bufForB_cases {locs : VMap Loc} {pk : V → Nat → Bool} {ch : Core.Hint} {rh : RHint}
+    (h : bufForB locs pk ch rh = true) :
+    hintForB locs ch rh = true ∨ ∃ d s c k, ch = .allocDyn d s ∧ rh = .alloc c k ∧
+      cellIs locs d c = true ∧ k < u32Bound ∧ pk s k = true := by
+  cases ch <;> cases rh <;> simp only [bufForB] at h <;> try exact Or.inl h
+  rename_i d s c k
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  exact Or.inr ⟨d, s, c, k, rfl, rfl, h.1.1, h.1.2, h.2⟩
+
 end
 end LeanVM.Compiler

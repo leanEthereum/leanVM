@@ -1,0 +1,34 @@
+size 32
+main_frame 8
+F main 0 11
+F f 11 10
+F sq 21 3
+S 2 1 0
+D 2 0 3 0
+D 2 1 4 0
+S 6 2048 0
+D 5 2 3 0
+D 5 3 4 0
+D 5 1 0 2
+D 5 0 0 1
+J 2 6 5
+S 7 2147483648 0
+J 2 7 2
+S 5 4 0
+S 9 1 0
+S 8 2097152 0
+D 7 2 2 0
+D 7 1 0 2
+D 7 0 0 1
+J 9 8 7
+D 7 3 6 0
+D 10 0 6 0
+J 9 0 1
+M 2 2 3
+S 4 1 0
+J 4 0 1
+H 4 alloc 5 11
+H 12 digits 5 stack 4 2 1 2 0 -
+H 14 allocdyn 10 4
+H 14 alloc 7 5
+L 0 0
