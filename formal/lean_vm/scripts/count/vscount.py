@@ -176,7 +176,7 @@ def write(g, OPS):
         _, doc, imports = hp['head']
         pre = M[:-len('CountData')].lower()
         o = [s for p in ps for s in p.get('names', [])] + [s for p in ps for s in p.get('tables', [])]
-        o.append('/-- **The tables check** against the `V` certificates and `B2C.plumbOf`. -/\n'
+        o.append('/-- **The tables check** against the `V` certificates and `Deployed.pmaxOf`. -/\n'
                  'noncomputable def %sTabOk (op : Opcode) : Bool :=\n%s\n'
                  % (pre, ' &&\n'.join(c for p in ps for c in p.get('check', []))))
         open(os.path.join(D, M + '.lean'), 'w', encoding='utf-8').write(

@@ -142,12 +142,12 @@ def deployed_parts(W):
         dict(mod='DeployedB', key=0, head=(2, '`da_verify`\'s words: its constant, per row and per padded row.',
                                            'public import LeanVM.Guest.Count.DeployedA\n'),
              items=['/-- **`da_verify`\'s constant words.** -/\n'
-                    + W.thm('dvC_eq', 'dvC B2C.fs wSB', W.v('dvC'), 'dvC', [],
+                    + W.thm('dvC_eq', 'dvC Deployed.fs wSB', W.v('dvC'), 'dvC', [],
                             fs=[L('da_verify'), 'da_padding', lp, L('da_pad'), pad], sb=['da_vector', 'da_weights']),
                     '/-- **`da_verify`\'s words per row.** -/\n'
-                    + W.thm('dvS_eq', 'dvS B2C.fs wSK', W.v('dvS'), 'dvS B1.Main.iterK', [], fs=[lp, pad], sk=[lp, pad]),
+                    + W.thm('dvS_eq', 'dvS Deployed.fs wSK', W.v('dvS'), 'dvS B1.Main.iterK', [], fs=[lp, pad], sk=[lp, pad]),
                     '/-- **`da_verify`\'s words per padded row.** -/\n'
-                    + W.thm('dvP_eq', 'dvP B2C.fs wSB wSK', W.v('dvP'), 'dvP B1.Main.iterK', ['dlK_eq'], fs=[pad],
+                    + W.thm('dvP_eq', 'dvP Deployed.fs wSB wSK', W.v('dvP'), 'dvP B1.Main.iterK', ['dlK_eq'], fs=[pad],
                             sk=[pad])])]
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
