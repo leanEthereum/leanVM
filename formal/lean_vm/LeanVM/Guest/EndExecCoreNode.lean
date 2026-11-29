@@ -17,6 +17,7 @@ public import LeanVM.Guest.EndExecCoreResAll
 public import LeanVM.Guest.EndExecCoreSt
 public import LeanVM.Guest.CoreMode.Gen.FnSound
 public import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
+public import LeanVM.Prover.Ntt
 
 /-!
 # The certificates' facts at every node
@@ -142,19 +143,31 @@ noncomputable def termB (H : HCert) (fn : Fn) : Bool :=
     | some (some e) => decide (p.2 = .num e)
     | none => false
 
-/-- **The ghost monomials a call of `g` from `f` passes**: at a loop's own tail call its ghost values, else the
-parameter `d - 2` for each caller cell `d` of the callee. -/
-noncomputable def gargsExp (hc : String → HCert) (f g : String) : List CCell :=
-  bif g == f then (List.range (hc f).sig.ghosts).map fun j ↦ ⟨[(GB + j, 1)], 0⟩
-  else (ghostDs g).map fun d ↦ ⟨[(d - 2, 1)], 0⟩
+/-- **A ghost monomial for a callee's own parameter word** at its cell `⟨[(pp, 1)], d⟩` over its parameters, the
+call's arguments `args`: the caller's value `x` a top-level `load x args[pp] d` names, or the caller's own ghost
+`x - GB`, its own parameter word at the cell `⟨[(q, 1)], d⟩`, `args[pp] = V.n q`. -/
+noncomputable def gwArgB (H : HCert) (fn : Fn) (args : List V) (c m : CCell) : Bool :=
+  match c.bases, m.bases with
+  | [(pp, 1)], [(x, 1)] => Nat.beq m.off 0 && match args[pp]? with
+    | some a => (Nat.blt x GB && Res.scanAt (fun t ↦ decide (t = .load (V.n x) a c.off)) fn.body) ||
+        (Nat.ble GB x && (H.sig.gw[x - GB]?).any fun e ↦ Nat.beq e.1.off c.off && match e.1.bases with
+          | [(q, 1)] => decide (a = V.n q)
+          | _ => false)
+    | none => false
+  | _, _ => false
 
-/-- **Each call site's ghost monomials**: those `gargsExp` names; a call of `f` itself is a loop's tail
-call, `f` naming no own parameter word; another callee names none, its caller cells parameters' of `f`. -/
+/-- **Each call site's ghost monomials**: a call of `f` itself is a loop's tail call passing its ghost values,
+`f` naming no own parameter word; a callee of caller cells (`ghostDs`) gets the parameter `d - 2` for each cell
+`d`; a callee of own parameter words (`HSig.gw`) gets for each one a monomial `gwArgB` accepts. -/
 noncomputable def linkB (hc : String → HCert) (f : String) (fn : Fn) : Bool :=
-  Res.sitesB (fun g args _ ↦ decide (gargsOf (hc f).gargs g args = gargsExp hc f g) &&
-    bif g == f then fn.loop && (hc f).sig.gw.isEmpty && !(Stmt.blockCallees (loopBody fn)).contains f
-    else (hc g).sig.gw.isEmpty && (ghostDs g).all fun d ↦
-      Nat.ble 2 d && Nat.blt (d - 2) fn.params.length && Nat.blt (d - 2) GB) fn.body
+  Res.sitesB (fun g args _ ↦
+    bif g == f then decide (gargsOf (hc f).gargs g args = (List.range (hc f).sig.ghosts).map fun j ↦ ⟨[(GB + j, 1)], 0⟩) &&
+      fn.loop && (hc f).sig.gw.isEmpty && !(Stmt.blockCallees (loopBody fn)).contains f
+    else bif (hc g).sig.gw.isEmpty then
+      decide (gargsOf (hc f).gargs g args = (ghostDs g).map fun d ↦ ⟨[(d - 2, 1)], 0⟩) &&
+        (ghostDs g).all fun d ↦ Nat.ble 2 d && Nat.blt (d - 2) fn.params.length && Nat.blt (d - 2) GB
+    else Nat.beq (gargsOf (hc f).gargs g args).length (hc g).sig.gw.length &&
+      ((hc g).sig.gw.zip (gargsOf (hc f).gargs g args)).all fun p ↦ gwArgB (hc f) fn args p.1.1 p.2) fn.body
 
 /-- **A function's checks against the certificate data** (`hc`, its frame cells `xc`). -/
 noncomputable def famB (hc : String → HCert) (xc : List ℕ) (f : String) (fn : Fn) : Bool :=
@@ -324,6 +337,67 @@ theorem instFacts_of (hr : r.Ok) {hc : String → HCert} {xc : List ℕ} {I : In
 
 /-! ## Down the calls -/
 
+/-- The address of a single-base cell. -/
+theorem addrW_single (w : ℕ → E) {c : CCell} {pp : ℕ} (h : c.bases = [(pp, 1)]) :
+    c.addrW w = (w pp).limb 0 * addressOfIndex c.off := by
+  unfold CoreMode.CCell.addrW CoreMode.CCell.valW
+  rw [h]
+  simp only [CoreMode.prodW, pow_one, mul_one]
+  rw [mul_comm, LeanVM.Prover.Enc.limb_ofK_mul, mul_comm]
+
+/-- **A ghost monomial `gwArgB` accepts names the word at its callee's cell**: the caller's loaded value, or its
+own ghost word at the same cell, the callee's parameters the call's arguments' words. -/
+theorem gwArg_val {img : MemoryImage κ} {H : HCert} {fn : Fn} {args : List V} {σ σJ : Val} {gI : List E}
+    {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds img.read σ)
+    (hσJ : ∀ pp a, args[pp]? = some a → σJ (V.n pp) = σ a)
+    (hgI : H.sig.gw ≠ [] → gI = H.sig.gw.map fun x ↦ (img.read (x.1.addrW (vw σ))).getD 0)
+    {cc m : CCell} (hp : gwArgB H fn args cc m = true) :
+    (img.read (cc.addrW (vw σJ))).getD 0 = m.valW (vw (withGhosts σ gI)) := by
+  unfold gwArgB at hp
+  split at hp
+  · rename_i pp x hcb hmb
+    simp only [Bool.and_eq_true, Nat.beq_eq] at hp
+    obtain ⟨hm0, hp⟩ := hp
+    cases ha : args[pp]? with
+    | none => rw [ha] at hp; cases hp
+    | some a =>
+      rw [ha] at hp
+      have hL : cc.addrW (vw σJ) = (σ a).limb 0 * addressOfIndex cc.off := by
+        rw [addrW_single _ hcb]
+        simp only [vw]
+        rw [hσJ pp a ha]
+      have hR : m.valW (vw (withGhosts σ gI)) = withGhosts σ gI (V.n x) := by
+        unfold CoreMode.CCell.valW
+        rw [hmb, hm0]
+        simp [CoreMode.prodW, vw]
+      rw [hL, hR]
+      simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at hp
+      rcases hp with ⟨hx, hsc⟩ | ⟨hx, hany⟩
+      · obtain ⟨t, ht, hte⟩ := Res.scanAt_sound hsc hw
+        rw [decide_eq_true_eq] at ht
+        subst ht
+        have hl := hh _ hte
+        simp only [Ev.Holds, Atom.Holds, LoadHolds] at hl
+        rw [hl.2, Option.getD_some, withGhosts_eq (show (V.n x).idx < GB from hx)]
+      · cases he : H.sig.gw[x - GB]? with
+        | none => rw [he] at hany; cases hany
+        | some e =>
+          rw [he, Option.any_some, Bool.and_eq_true, Nat.beq_eq] at hany
+          obtain ⟨hoff, hq⟩ := hany
+          split at hq
+          · rename_i q heb
+            rw [decide_eq_true_eq] at hq
+            subst hq
+            have hne : H.sig.gw ≠ [] := fun h0 ↦ by rw [h0] at he; simp at he
+            have hg : withGhosts σ gI (V.n x) = (img.read (e.1.addrW (vw σ))).getD 0 := by
+              unfold withGhosts
+              rw [hgI hne]
+              simp [V.n, hx, he]
+            rw [hg, addrW_single _ heb, hoff]
+            rfl
+          · cases hq
+  · cases hp
+
 /-- **An entered callee's ghost words are its caller's monomials at the call** (`kidG`), every function passing
 `famB`. -/
 theorem kidCtx_ghosts (hr : r.Ok) {hc : String → HCert} {xcOf : String → List ℕ}
@@ -344,10 +418,7 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : String → HCert} {xcOf : String → Lis
     simp only [kidG, hf, hpe, hci]
   rw [hR]
   have hs := Res.calls_sites hlink hw c (List.mem_of_getElem? hci)
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hs
-  obtain ⟨hga, hcond⟩ := hs
   unfold gargsW
-  rw [hga]
   -- the callee's node
   obtain ⟨g, σJ, bJ, kJ, hJt⟩ : ∃ g σJ bJ kJ, J.t = .node g σJ bJ kJ := by
     cases h : J.t with
@@ -362,12 +433,13 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : String → HCert} {xcOf : String → Lis
     simp only [ghostsOf, hJt]
   by_cases hcf : c.f = f
   · -- a loop's tail call: its header and ghost words kept
-    simp only [gargsExp, hcf, beq_self_eq_true, Bool.cond_true] at hcond ⊢
-    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hcond
-    obtain ⟨⟨hl, hgw⟩, hnc⟩ := hcond
+    simp only [hcf, beq_self_eq_true, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq,
+      Bool.not_eq_true'] at hs
+    obtain ⟨⟨⟨hga, hl⟩, hgw⟩, hnc⟩ := hs
     have hnc' : f ∉ Stmt.blockCallees (loopBody fn) := fun hm ↦ by
       rw [List.contains_iff_mem.mpr hm] at hnc; cases hnc
     obtain ⟨-, -, -, -, -, -, hH⟩ := loop_tail_hdr hr hf hl hnc' hI hIt hw hh hci hcf
+    rw [hcf, hga]
     rw [hcf] at hgc
     subst hgc
     simp only [hgw, Bool.cond_true, kindB, Nat.beq_eq] at hkind hGI hGJ
@@ -375,15 +447,51 @@ theorem kidCtx_ghosts (hr : r.Ok) {hc : String → HCert} {xcOf : String → Lis
     have hlen : (ghostsOf r.img hc I).length = (hc g).sig.ghosts := by rw [hGI, List.length_map, hkind]
     rw [← hlen]
     exact (ownGhosts σ _).symm
-  · -- another call: the callee's header names this frame, whose cells hold this function's parameters
-    have hne : (c.f == f) = false := by simpa using hcf
-    simp only [gargsExp, hne, Bool.cond_false] at hcond ⊢
-    simp only [Bool.and_eq_true, List.all_eq_true, Nat.ble_eq, Nat.blt_eq] at hcond
-    obtain ⟨hgw, hds⟩ := hcond
+  have hne : (c.f == f) = false := by simpa using hcf
+  simp only [hne, Bool.cond_false] at hs
+  rw [← hgc] at hs ⊢
+  cases hgwc : (hc g).sig.gw.isEmpty
+  · -- a callee of own parameter words: the caller's monomials name the words at its cells
+    simp only [hgwc, Bool.cond_false, Bool.and_eq_true, Nat.beq_eq, List.all_eq_true] at hs
+    obtain ⟨hlen, hall⟩ := hs
+    rw [hGJ, hgwc, Bool.cond_false]
+    rw [hJt] at hval
+    obtain ⟨fnJ, hfJ, hparJ, -⟩ := hval
+    have hokJ := hok g fnJ hfJ
+    simp only [famB, Bool.and_eq_true] at hokJ
+    have hpnJ : fnJ.params = (List.range fnJ.params.length).map V.n := by
+      rw [List.range_eq_range']; exact CoreMode.paramsN_eq _ 0 hokJ.1.1.1.1.2
+    have hσJ : ∀ pp a, c.args[pp]? = some a → σJ (V.n pp) = σ a := fun pp a ha ↦ by
+      have hl : pp < c.args.length := (List.getElem?_eq_some_iff.mp ha).1
+      have hlJ : pp < fnJ.params.length := by
+        have := congrArg List.length hparJ
+        simp only [List.length_map] at this
+        omega
+      have hgetJ : fnJ.params[pp]? = some (V.n pp) := by rw [hpnJ]; simp [hlJ]
+      have h1 := congrArg (·[pp]?) hparJ
+      simp only [List.getElem?_map, hgetJ, ha, Option.map_some] at h1
+      exact Option.some.inj h1
+    have hgI : (hc f).sig.gw ≠ [] →
+        ghostsOf r.img hc I = (hc f).sig.gw.map fun x ↦ (r.img.read (x.1.addrW (vw σ))).getD 0 := fun hne ↦ by
+      rw [hGI]
+      have : (hc f).sig.gw.isEmpty = false := by simpa using hne
+      rw [this, Bool.cond_false]
+    refine List.ext_getElem (by simp [hlen]) fun j h1 h2 ↦ ?_
+    simp only [List.getElem_map]
+    have hj : j < ((hc g).sig.gw.zip (gargsOf (hc f).gargs g c.args)).length := by
+      simp only [List.length_zip]
+      simp only [List.length_map] at h1 h2
+      omega
+    have hp := hall _ (List.getElem_mem hj)
+    rw [List.getElem_zip] at hp
+    exact gwArg_val hw hh hσJ hgI hp
+  · -- a callee of caller cells: its header names this frame, whose cells hold this function's parameters
+    simp only [hgwc, Bool.cond_true, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Nat.ble_eq,
+      Nat.blt_eq] at hs
+    obtain ⟨hga, hds⟩ := hs
     have hnl : ¬ (fn.loop = true ∧ i + 1 = (calls es).length) := fun ⟨hl, hi⟩ ↦ hcf (loop_last hf hl hw hh hci hi)
     have hH := (hr.kidHdr I hI f σ bufs kids hIt fn hf es vs hw i c hci).2 hnl
-    rw [← hgc] at hgw hds ⊢
-    rw [hGJ, hgw, Bool.cond_true, List.map_map, hhdr, hH]
+    rw [hga, hGJ, hgwc, Bool.cond_true, List.map_map, hhdr, hH]
     refine List.map_congr_left fun d hd ↦ ?_
     obtain ⟨⟨h2, hlt⟩, hgb⟩ := hds d hd
     have hrd := hr.param_read hI hIt hf hlt
@@ -420,6 +528,25 @@ theorem nodeFacts_allAt {r : Ref} (hr : r.Ok) {hc : String → HCert} {xcOf : St
       simp only [ghostsOf, ht, hmain, List.isEmpty_nil, Bool.cond_true, hd, List.map_nil]
     | phantom => simp only [ghostsOf, ht]
 
+/-- **The honest tree is moded** (`HeapModed.moded_of_certs`): every function's heap certificate checked
+(`CertOk`) and its families' checks passing (`famB`), `main` with no precondition and no own parameter word. -/
+theorem moded_of_ref {r : Ref} (hr : r.Ok) {hc : String → HCert} {pows : String → Exec.PowTree}
+    {csigs : String → List (String × HSig)} {xcOf : String → List ℕ}
+    (hcert : ∀ f fn, coreProgram.find? f = some fn → HeapModed.CertOk (pows f) hc (csigs f) f fn)
+    (hok : ∀ f fn, coreProgram.find? f = some fn → famB hc (xcOf f) f fn = true)
+    (hgw : (hc "main").sig.gw = []) (h1 : (hc "main").sig.pre = []) (h2 : (hc "main").sig.preR = [])
+    (h3 : (hc "main").sig.preP = []) (h4 : (hc "main").sig.prePR = []) :
+    r.T.Moded coreProgram := by
+  refine HeapModed.moded_of_certs hcert hr.valid (nodeFacts_allAt hr hok hgw) ?_
+  have hn := hr.name
+  have hv := hr.valid
+  cases ht : r.T with
+  | node f σ bufs kids =>
+    rw [ht] at hn
+    obtain rfl : f = "main" := hn
+    exact HeapModed.root_of_noPre h1 h2 h3 h4
+  | phantom => rw [ht] at hv; exact hv.elim
+
 end
 
 end LeanVM.Guest.EndExec
@@ -427,3 +554,7 @@ end LeanVM.Guest.EndExec
 /-- info: 'LeanVM.Guest.EndExec.nodeFacts_allAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.EndExec.nodeFacts_allAt
+
+/-- info: 'LeanVM.Guest.EndExec.moded_of_ref' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Guest.EndExec.moded_of_ref
