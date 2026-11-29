@@ -372,7 +372,8 @@ theorem stmtW_call (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hAg
     refine ⟨by comega, (fwd_patchT h2 htc).trans ((hw Ψ (hC61 Ψ hΨ)).trans ?_)⟩
     exact (hσ _ (hu _ (List.mem_append_right _ (List.getElem_mem _)))).symm
   simp only [wLc, wS, hcs']
-  refine ⟨callPre_segW hr (by comega) (by comega) (by comega)
+  refine ⟨fun κ L hL => (hr κ L hL _ (by comega)).trans (congrArg some hfn),
+    callPre_segW hr (by comega) (by comega) (by comega)
     ((fwd_patchT (by comega) hetc).trans (hΨ5.2.trans (hkw f))) hfn
     (fun k hk => ⟨(hlas' k hk (hlen₂ ▸ hk)).1, fun κ L hL => by
       rw [(hlas' k hk (hlen₂ ▸ hk)).2]
@@ -567,7 +568,8 @@ theorem stmtW_callIf (hpk : PoolKeepStmt) (hok : OpOK Γ I Ag cl) (hI : I.Ok)
       (pos + (callPre ⟨f, st₃.next, st₃.next + 1, lc, las, [], loop, false⟩).length + 1) :=
     callRets_segW hr (by comega) hfn fun k hk => absurd hk (by simp)
   simp only [wLc, wS, hcs']
-  refine ⟨callPre_segW hr (by comega) (by comega) (by comega)
+  refine ⟨fun κ L hL => (hr κ L hL _ (by comega)).trans (congrArg some hfn),
+    callPre_segW hr (by comega) (by comega) (by comega)
     ((fwd_patchT (by comega) hetc).trans (hΨ.2.trans (hkw f))) hfn
     (fun k hk => ⟨(hlas' k hk (hlen₃ ▸ hk)).1, fun κ L hL => by
       rw [(hlas' k hk (hlen₃ ▸ hk)).2]
@@ -892,7 +894,8 @@ theorem tailIf_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok)
       (pos + (callPre ⟨f, st₃.next, st₃.next + 1, lc, las, [], loop, true⟩).length + 1) :=
     callRets_segW hr (by comega) hfn fun k hk => absurd hk (by simp)
   simp only [wLc, wS, hcs']
-  refine ⟨callPre_segW (kh := I.hdr) hr (by comega) (by comega) (by comega)
+  refine ⟨fun κ L hL => (hr κ L hL _ (by comega)).trans (congrArg some hfn),
+    callPre_segW (kh := I.hdr) hr (by comega) (by comega) (by comega)
     ((fwd_patchT (by comega) hetc).trans (hΨ.2.trans (hkw f))) hfn
     (fun k hk => ⟨(hlas' k hk (hlen₃ ▸ hk)).1, fun κ L hL => by
       rw [(hlas' k hk (hlen₃ ▸ hk)).2]
@@ -1268,7 +1271,8 @@ theorem loopNext_fbat (hok : OpOK Γ I Ag cl) (hI : I.Ok) (hmain : ctx.isMain = 
     by_cases h : I.σ c = 0 <;> simpa [outEs, calls, Ev.call?, h, List.filterMap_cons] using this
   have hadr : ∀ x, I.fp + (Γ.frame + x) = kfp + x := fun x => by rw [hframe, hkfp]; omega
   simp only [wLc, wS, hcs']
-  refine ⟨loopPre_segW hr (by comega) (by comega) (by comega) (by comega) hfo
+  refine ⟨fun κ L hL => (hr κ L hL _ (by comega)).trans (congrArg some hfn),
+    loopPre_segW hr (by comega) (by comega) (by comega) (by comega) hfo
     ((fwd_patchT h2₈ hetc).trans (hΨ9.2.trans (hkw f)))
     (fun k hk hl => ⟨(hlas' k hk (hlen₃ ▸ hk) hl).1, fun κ L hL => by
       rw [(hlas' k hk (hlen₃ ▸ hk) hl).2, hadr]
