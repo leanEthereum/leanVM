@@ -125,7 +125,7 @@ theorem p40W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     (hok : ∀ R M, (Kp top regs R ∧ BaseM env ret top regs m M ∧ HdrV env M (R .x12) (R .x11) (R .x10)) ∧
       (∃ pr t1, Rest env M (regs .x11) t ⟨(regs .x12).toNat, (regs .x13).toNat⟩ (regs .x14).toNat c
         (afterProduct ⟨(regs .x12).toNat, (regs .x13).toNat⟩ (regs .x14).toNat c pr) t1 ∧
-        EListAt M (R .x11) (pr.map Model.limbs) ∧ R .x10 = BitVec.ofNat 64 pr.length) →
+        EListAt M (R .x11) (pr.map Model.limbs) ∧ R .x10 = BitVec.ofNat 64 pr.length ∧ pr.length = 47) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 58, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, (ERegs top regs R ∧ BaseM env ret top regs m M) ∧ TranscriptAt env M (regs .x11) t →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 40, ret, top⟩ :: rest, R, M⟩ := by
@@ -172,7 +172,8 @@ theorem p40W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
       rw [Runtime.VecHdrT.vecPtr_eq, BitVec.add_assoc] at hp8
       rw [Runtime.VecHdrT.vecLen_eq, BitVec.add_assoc] at hl8
       simp only [BitVec.reduceAdd] at hp8 hl8
-      refine hok _ _ ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hB1, hv⟩, xs, t1, ⟨run_some hr, hT1⟩, ?_, ?_⟩
+      refine hok _ _ ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, hB1, hv⟩, xs, t1, ⟨run_some hr, hT1⟩, ?_, ?_,
+        Model.Returns.nextScalars 47 t xs t1 hr⟩
       · simp only [Tactic.rf]; rw [hp8]; exact hvA.elems
       · simp only [Tactic.rf]; rw [hl8, List.length_map]
 
@@ -201,7 +202,7 @@ theorem checked_byte {b : Bool} : (BitVec.zeroExtend 64 (boolByte b) = 0#64) ↔
     length (`sp + 0x38`). -/
 def PrV (top : Word) (M : MachineState) (pr : List E) : Prop :=
   EListAt M (M.getMem (top + 18446744073709550944#64)) (pr.map Model.limbs) ∧
-    M.getMem (top + 18446744073709550952#64) = BitVec.ofNat 64 pr.length
+    M.getMem (top + 18446744073709550952#64) = BitVec.ofNat 64 pr.length ∧ pr.length = 47
 
 set_option rv_sym.heap true in
 /-- **The product's header into the frame, with values** (instructions 29 to 32), then the branch on
@@ -224,9 +225,9 @@ theorem p58W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     ∀ R M, (Kp top regs R ∧ BaseM env ret top regs m M ∧ HdrV env M (R .x12) (R .x11) (R .x10)) ∧
       (∃ pr t1, Rest env M (regs .x11) t ⟨(regs .x12).toNat, (regs .x13).toNat⟩ (regs .x14).toNat c
         (afterProduct ⟨(regs .x12).toNat, (regs .x13).toNat⟩ (regs .x14).toNat c pr) t1 ∧
-        EListAt M (R .x11) (pr.map Model.limbs) ∧ R .x10 = BitVec.ofNat 64 pr.length) →
+        EListAt M (R .x11) (pr.map Model.limbs) ∧ R .x10 = BitVec.ofNat 64 pr.length ∧ pr.length = 47) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 58, ret, top⟩ :: rest, R, M⟩ := by
-  intro R M ⟨⟨hR, hB, hv⟩, pr, t1, ⟨hrun, hT⟩, hE, hlen⟩
+  intro R M ⟨⟨hR, hB, hv⟩, pr, t1, ⟨hrun, hT⟩, hE, hlen, h47⟩
   have hc0 := hB.1.2.1
   have hn0 := hB.1.1.1
   have hs0 := hB.1.2.2.1
@@ -268,7 +269,7 @@ theorem p58W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i
     have hT3 := hT.stack hC.tO.1.2 hIF0 (proofSafe_of_owned hB.2.2.1) hnM hkS
     have hP3 : PrV top (((M.setMem (top + 18446744073709550936#64) (R .x12)).setMem
         (top + 18446744073709550944#64) (R .x11)).setMem (top + 18446744073709550952#64) (R .x10)) pr := by
-      refine ⟨?_, by rw [MachineState.getMem_setMem_eq, hlen]⟩
+      refine ⟨?_, by rw [MachineState.getMem_setMem_eq, hlen], h47⟩
       rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
       exact elist_keep_low hE hb (by
         have h1 := hE.1; simp only [List.length_map, Layouts.E.byteSize] at h1 ⊢
