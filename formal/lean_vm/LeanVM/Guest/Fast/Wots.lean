@@ -4,6 +4,7 @@ public import LeanVM.Guest.Fast.LogG
 public import LeanVM.Guest.Fast.Numbers
 public import LeanVM.Guest.Fast.Common
 public import LeanVM.Guest.Fast.SpWotsTables
+import LeanVM.ToMathlib.List
 
 /-!
 # `sp_wots`' codeword's chain starts, as numbers
