@@ -2,19 +2,20 @@ module
 
 public import X86.Pilot.Memset
 public import X86.Pilot.PermuteAvx2
+public import X86.Pilot.Permute
 public import X86.Code.F.New_call_9
 public meta import X86.Code.F.New_call_9
 public meta import X86.Sym
 
 /-!
-# Pilot: the group loop of `tables::keccak_outputs`'s task
+# Pilot: the loops of `tables::keccak_outputs`'s task
 
 The pool task of `keccak_outputs` (`crates/stable_prover/lean_vm_core/src/tables.rs`, `keccak_f_many` on each chunk of
 64 states, `crates/keccak256/src/lanes.rs`) permutes four states at a time: it zeroes a 25-lane buffer (`memset`),
 gathers lane `j` of the four states into it, runs `lanes::permute::<Avx2>` and scatters the lanes back. A group step
 is three walks around the two calls, each callee's contract applied at its call (`group_step`): the four states, 200
 bytes apart from R12, become Keccak-f[1600] of themselves. The group loop (`groups`) does it for every group of a
-chunk.
+chunk, the remainder loop (`rems`) for its last one to three states, one `keccak_f` call each.
 -/
 
 namespace X86.Pilot.KeccakOutputs
@@ -618,6 +619,258 @@ theorem groups {k : Nat} (hp : Placed code k)
   Sym.loop (Q := GDone k m F gp n) (fun j st => ∃ g, j = n - g ∧ GHead k m F gp n g st)
     (fun _ st ⟨g, hj, hH⟩ => Eventually.mono (group_turn hp hms hpm hn hM st hH) fun st' h =>
       h.elim (fun ⟨hg, hH'⟩ => .inr ⟨n - (g + 1), by omega, g + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
+    ⟨0, rfl, h0⟩
+
+/-! ## The remainder: one to three states, one `keccak_f` call each -/
+
+def cutsR : List Nat := [123, 130]
+
+/-- At the remainder loop's head: the current state (region 0), the frame (region 1). -/
+def SR : SState := init [200, 2080] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 1024)]
+
+/-- Back from `keccak_f`: R15 the next state. -/
+def SR2 : SState := init [200, 2080] [(.r15, .ptr 0 200), (.rsp, .ptr 1 1024)]
+
+-- To `keccak_f`'s call.
+sym_walk rA := run code jumps cutsR 123 SR
+
+-- To the next state, or past the last.
+sym_walk rB := run code jumps cutsR 127 SR2
+
+def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
+
+omit [Host] in
+theorem rA_ok : (rA.S0.reg .rdi == some (.ptr 0 0) && rA.S0.reg .r15 == some (.ptr 0 200) &&
+    rA.S0.reg .rsp == some (.ptr 1 1016) && rA.S0.reg .r14 == some (.reg .r14) &&
+    rA.S0.reg .rbx == some (.reg .rbx) && rA.S0.reg .r13 == some (.reg .r13) &&
+    rA.S0.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
+
+omit [Host] in
+theorem rA_ww : writesWithin rA.S0 [(1, 1016, 1024)] = true := by decide +kernel
+
+omit [Host] in
+theorem rB_ok : (rB.S0.reg .rdi == some (.ptr 0 200) && rB.S0.reg .rsp == some (.ptr 1 1024) &&
+    rB.S0.reg .r14 == some (.bin .add .W64 (.lit 18446744073709551416) (.reg .r14)) &&
+    rB.S0.reg .rbx == some (.reg .rbx) && rB.S0.reg .r13 == some (.reg .r13) &&
+    rB.S0.reg .rbp == some (.reg .rbp)) = true := by decide +kernel
+
+omit [Host] in
+theorem rB_mem : rB.S0.mem = [] := by decide +kernel
+
+/-- What the remainder loop needs of the frame `F`, the `r` states from `rb` and the round constants. -/
+structure MemR (F rb : BitVec 64) (r : Nat) (d : DataMem) : Prop where
+  sMap : Mapped d rb (200 * r)
+  sNw : NoWrap rb (200 * r)
+  fMap : Mapped d F 2080
+  fNw : NoWrap F 2080
+  sF : Apart rb (200 * r) F 2080
+  rcAt : BytesAt d (tbl rcL) rcBytes
+  rcNw : NoWrap (tbl rcL) 192
+  sRc : Apart rb (200 * r) (tbl rcL) 192
+  fRc : Apart F 2080 (tbl rcL) 192
+
+/-- The remainder loop's head, `q` of the `r` states from `rb` done, against the machine `m` at its first head. -/
+structure RHead (k : Nat) (m : MachineData) (F rb : BitVec 64) (r q : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 123)
+  lt : q < r
+  rdi : st.data.regs.get64 .rdi = rb + BitVec.ofNat 64 (200 * q)
+  r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 (200 * (r - q))
+  rsp : rspOf st.data = F + BitVec.ofNat 64 1024
+  rbx : st.data.regs.get64 .rbx = m.regs.get64 .rbx
+  r13 : st.data.regs.get64 .r13 = m.regs.get64 .r13
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  df : st.data.df = m.df
+  done : ∀ t < q, ∀ j < 25, word st.data.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    (lane (keccakF1600 (lanesAt m.dmem (rb + BitVec.ofNat 64 (200 * t)))) j).toBitVec
+  rest : ∀ t, q ≤ t → t < r → ∀ j < 25, word st.data.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    word m.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j))
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange rb (200 * r) p ∨ Lo F p
+  kept : Kept m.dmem st.data.dmem
+
+/-- The remainder done. -/
+structure RDone (k : Nat) (m : MachineData) (F rb : BitVec 64) (r : Nat) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 130)
+  rsp : rspOf st.data = F + BitVec.ofNat 64 1024
+  rbx : st.data.regs.get64 .rbx = m.regs.get64 .rbx
+  r13 : st.data.regs.get64 .r13 = m.regs.get64 .r13
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  df : st.data.df = m.df
+  done : ∀ t < r, ∀ j < 25, word st.data.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j)) =
+    (lane (keccakF1600 (lanesAt m.dmem (rb + BitVec.ofNat 64 (200 * t)))) j).toBitVec
+  frame : SameOutside m.dmem st.data.dmem fun p => InRange rb (200 * r) p ∨ Lo F p
+  kept : Kept m.dmem st.data.dmem
+
+/-- The environment of a remainder walk: the current state, the frame. -/
+abbrev ER (F cur : BitVec 64) (d : MachineData) (ret : BitVec 64) : Env :=
+  Env.ofMachine d [(cur, 200), (F, 2080)] (fun _ => 0) ret
+
+theorem ptr_ER0 {F cur : BitVec 64} {d : MachineData} {ret : BitVec 64} (n : Nat) :
+    (Sym.ptr 0 (n : Int)).eval (ER F cur d ret) = cur + BitVec.ofNat 64 n := by
+  show (ER F cur d ret).base 0 + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq (b := cur) (n := 200) rfl, BitVec.ofInt_natCast]
+
+theorem ptr_ER1 {F cur : BitVec 64} {d : MachineData} {ret : BitVec 64} (n : Nat) :
+    (Sym.ptr 1 (n : Int)).eval (ER F cur d ret) = F + BitVec.ofNat 64 n := by
+  show (ER F cur d ret).base 1 + BitVec.ofInt 64 (n : Int) = _
+  rw [Env.base_eq (b := F) (n := 2080) rfl, BitVec.ofInt_natCast]
+
+/-- **One turn of the remainder loop**: the current state becomes Keccak-f[1600] of itself. -/
+theorem rem_turn {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
+    {m : MachineData} {F rb : BitVec 64} {r : Nat} (hM : MemR F rb r m.dmem) {q : Nat} (st : MachineState)
+    (hH : RHead k m F rb r q st) :
+    Eventually (step1 Host.exe) (fun st' => (q + 1 < r ∧ RHead k m F rb r (q + 1) st') ∨
+      (q + 1 = r ∧ RDone k m F rb r st')) st := by
+  have hlt := hH.lt
+  have s0 := hM.sNw
+  have f0 := hM.fNw
+  have r0 := hM.rcNw
+  have aF := hM.sF
+  have aR := hM.sRc
+  have aFR := hM.fRc
+  unfold NoWrap at s0 f0 r0
+  unfold Apart at aF aR aFR
+  have hk0 : Kept m.dmem st.data.dmem := hH.kept
+  obtain ⟨cur, hcur⟩ : ∃ c, c = rb + BitVec.ofNat 64 (200 * q) := ⟨_, rfl⟩
+  have hc0 : cur.toNat = rb.toNat + 200 * q := by rw [hcur, toNat_add_ofNat _ _ (by omega)]
+  have hcNw : NoWrap cur 200 := by unfold NoWrap; omega
+  have hcF : Apart cur 200 F 2080 := by unfold Apart; omega
+  have hwf : ∀ (d : MachineData) (ret : BitVec 64), Kept m.dmem d.dmem → (ER F cur d ret).WF := fun d ret hk =>
+    Env.wf_of ⟨⟨hcur ▸ (hM.sMap.shift (by omega)).of_kept hk, hcNw⟩, ⟨hM.fMap.of_kept hk, hM.fNw⟩, trivial⟩
+      (by simp [hcF])
+  have hm0 : Match (ER F cur st.data (Host.addrOf (k + 127)).toBitVec) SR st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hH.rdi.trans (hcur.symm.trans ((BitVec.add_zero _).symm.trans
+      (ptr_ER0 0).symm)), hH.rsp.trans (ptr_ER1 1024).symm, trivial⟩ trivial trivial trivial
+  have hA := rA_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hA
+  obtain ⟨⟨⟨⟨⟨⟨hA1, hA2⟩, hA3⟩, hA4⟩, hA5⟩, hA6⟩, hA7⟩ := hA
+  refine walk_then hp rA (hwf _ _ hk0) (by walk_ret) hH.pc hm0 ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  have hk1 : Kept m.dmem st1.data.dmem := hk0.trans (hm1.kept (hwf _ _ hk0))
+  have hf1 : SameOutside st.data.dmem st1.data.dmem (InRange (F + BitVec.ofNat 64 1016) 8) :=
+    (hm1.sameOutside_within (hwf _ _ hk0) rA_ww).mono fun q' ⟨p, hp, b, sz, hbq, h1, h2⟩ => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      subst hp
+      simp only [ER, Env.ofMachine_regions, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+        Prod.mk.injEq] at hbq
+      obtain ⟨rfl, rfl⟩ := hbq
+      exact (inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega)).mpr
+        ⟨by rw [toNat_add_ofNat _ _ (by omega)]; omega, by rw [toNat_add_ofNat _ _ (by omega)]; omega⟩
+  have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1016 := (hm1.regs .rsp _ hA3).trans (ptr_ER1 1016)
+  have ha1 : X86.Pilot.KeccakF.a st1.data = cur := (hm1.regs .rdi _ hA1).trans ((ptr_ER0 0).trans (BitVec.add_zero _))
+  have hG1 : Permute.G st1.data = F + BitVec.ofNat 64 728 := by
+    unfold Permute.G
+    rw [hsp1, show BitVec.ofNat 64 1016 = BitVec.ofNat 64 728 + BitVec.ofNat 64 288 by decide, ← BitVec.add_assoc,
+      BitVec.add_sub_cancel]
+  have hrc1 : BytesAt st1.data.dmem (tbl rcL) rcBytes :=
+    (hM.rcAt.of_sameOutside hH.frame fun i hi => by rw [rcBytes_length] at hi; unfold Lo; range_omega).of_sameOutside
+      hf1 fun i hi => by rw [rcBytes_length] at hi; range_omega
+  have hpreK : Permute.Pre st1.data := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hrc1, hM.rcNw, ?_, ?_⟩ <;> try simp only [ha1, hG1]
+    · exact hcur ▸ (hM.sMap.shift (by omega)).of_kept hk1
+    · exact hcNw
+    · rw [hsp1, toNat_add_ofNat _ _ (by omega)]; omega
+    · exact (hM.fMap.shift (by omega)).of_kept hk1
+    · exact hM.fNw.shift (by omega) (by omega)
+    · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+    · unfold Apart; omega
+    · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  refine call_leaf hpc1 hkf hpreK fun st2 hpc2 hsp2 hQ => ?_
+  obtain ⟨hout, hf2, hsv2⟩ := hQ
+  simp only [ha1, hG1] at hf2
+  simp only [X86.Pilot.KeccakF.A, ha1] at hout
+  have hk2 : Kept m.dmem st2.data.dmem := hk1.trans hsv2.2.1
+  have hlan : lanesAt st1.data.dmem cur = lanesAt m.dmem (rb + BitVec.ofNat 64 (200 * q)) := by
+    unfold lanesAt
+    congr 1
+    funext j
+    congr 1
+    rw [hf1.word fun i hi => by have := j.isLt; range_omega, hcur, add_ofNat]
+    exact hH.rest q (Nat.le_refl _) hlt j.val j.isLt
+  have hsp2' : rspOf st2.data = F + BitVec.ofNat 64 1024 := hsp2.trans (by rw [hsp1, add_ofNat])
+  have h15 : st2.data.regs.get64 .r15 = cur + BitVec.ofNat 64 200 :=
+    (hsv2.1 .r15 rfl).trans ((hm1.regs .r15 _ hA2).trans (ptr_ER0 200))
+  have hm2 : Match (ER F cur st2.data 0) SR2 st2.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨h15.trans (ptr_ER0 200).symm, hsp2'.trans (ptr_ER1 1024).symm, trivial⟩
+      trivial trivial trivial
+  have hB := rB_ok
+  simp only [Bool.and_eq_true, beq_iff_eq] at hB
+  obtain ⟨⟨⟨⟨⟨hB1, hB2⟩, hB3⟩, hB4⟩, hB5⟩, hB6⟩ := hB
+  have hr14 : st2.data.regs.get64 .r14 = BitVec.ofNat 64 (200 * (r - q)) :=
+    (hsv2.1 .r14 rfl).trans ((hm1.regs .r14 _ hA4).trans hH.r14)
+  have fin : ∀ st3 : MachineState, Match (ER F cur st2.data 0) rB.S0 st3.data →
+      BitVec.ofNat 64 18446744073709551416 + BitVec.ofNat 64 (200 * (r - q)) = BitVec.ofNat 64 (200 * (r - (q + 1))) ∧
+      st3.data.regs.get64 .rdi = rb + BitVec.ofNat 64 (200 * (q + 1)) ∧
+      st3.data.regs.get64 .r14 = BitVec.ofNat 64 (200 * (r - (q + 1))) ∧
+      rspOf st3.data = F + BitVec.ofNat 64 1024 ∧ st3.data.regs.get64 .rbx = m.regs.get64 .rbx ∧
+      st3.data.regs.get64 .r13 = m.regs.get64 .r13 ∧ st3.data.regs.get64 .rbp = m.regs.get64 .rbp ∧
+      st3.data.df = m.df ∧
+      (∀ t < q + 1, ∀ j < 25, word st3.data.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j)) =
+        (lane (keccakF1600 (lanesAt m.dmem (rb + BitVec.ofNat 64 (200 * t)))) j).toBitVec) ∧
+      (∀ t, q + 1 ≤ t → t < r → ∀ j < 25, word st3.data.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j)) =
+        word m.dmem (rb + BitVec.ofNat 64 (200 * t + 8 * j))) ∧
+      (SameOutside m.dmem st3.data.dmem fun p => InRange rb (200 * r) p ∨ Lo F p) ∧ Kept m.dmem st3.data.dmem := by
+    intro st3 hm3
+    have hd3 : st3.data.dmem = st2.data.dmem := Match.dmem_eq hm3 (hwf _ _ hk2) rB_mem
+    have hsub : BitVec.ofNat 64 18446744073709551416 + BitVec.ofNat 64 (200 * (r - q)) =
+        BitVec.ofNat 64 (200 * (r - (q + 1))) := by
+      apply BitVec.eq_of_toNat_eq
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+      omega
+    have hframe : SameOutside m.dmem st3.data.dmem fun p => InRange rb (200 * r) p ∨ Lo F p := by
+      intro p hp
+      have hn2 : ¬(InRange cur 200 p ∨ InRange (F + BitVec.ofNat 64 728) 288 p) := by
+        rintro (h | h)
+        · rw [hcur] at h
+          exact hp (.inl (h.widen (by omega) hM.sNw (by omega)))
+        · exact hp (.inr (lo_of_inRange hM.fNw h (by decide) (by omega)))
+      have hn1 : ¬InRange (F + BitVec.ofNat 64 1016) 8 p := fun h =>
+        hp (.inr (lo_of_inRange hM.fNw h (by decide) (by omega)))
+      rw [hd3, hf2 p hn2, hf1 p hn1, hH.frame p hp]
+    refine ⟨hsub, (hm3.regs .rdi _ hB1).trans ((ptr_ER0 200).trans (by rw [hcur, add_ofNat]; congr 2)),
+      (hm3.regs .r14 _ hB3).trans ?_, (hm3.regs .rsp _ hB2).trans (ptr_ER1 1024),
+      (hm3.regs .rbx _ hB4).trans ((hsv2.1 .rbx rfl).trans ((hm1.regs .rbx _ hA5).trans hH.rbx)),
+      (hm3.regs .r13 _ hB5).trans ((hsv2.1 .r13 rfl).trans ((hm1.regs .r13 _ hA6).trans hH.r13)),
+      (hm3.regs .rbp _ hB6).trans ((hsv2.1 .rbp rfl).trans ((hm1.regs .rbp _ hA7).trans hH.rbp)),
+      hm3.df.trans (hsv2.2.2.trans (hm1.df.trans hH.df)), fun t ht j hj => ?_, fun t ht1 ht2 j hj => ?_, hframe,
+      hd3 ▸ hk2⟩
+    · simp only [Sym.eval, BinOp.apply, low_W64, ext_W64, ER, Env.ofMachine]
+      rw [hr14, hsub]
+    · rw [hd3]
+      by_cases htq : t < q
+      · rw [hf2.word fun i hi h => h.elim (fun h => absurd h (by rw [hcur]; range_omega)) (fun h => absurd h (by range_omega)),
+          hf1.word fun i hi => by range_omega]
+        exact hH.done t htq j hj
+      · obtain rfl : t = q := by omega
+        rw [← add_ofNat, ← hcur, hout j hj, hlan, hcur]
+    · rw [hd3, hf2.word fun i hi h => h.elim (fun h => absurd h (by rw [hcur]; range_omega)) (fun h => absurd h (by range_omega)),
+        hf1.word fun i hi => by range_omega]
+      exact hH.rest t (by omega) ht2 j hj
+  refine walk_then hp rB (hwf _ _ hk2) (by walk_ret) hpc2 hm2
+    ⟨fun st3 ⟨hm3, hc3, hpc3⟩ => .done _ ?_, fun st3 ⟨hm3, hc3, hpc3⟩ => .done _ ?_, trivial⟩
+  · obtain ⟨hsub, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := fin st3 hm3
+    walk_conds at hc3
+    rw [hr14, hsub] at hc3
+    have hq1 : q + 1 < r := by
+      rcases Nat.lt_or_ge (q + 1) r with h | h
+      · exact h
+      · exact absurd (by rw [show r - (q + 1) = 0 by omega]) hc3
+    exact .inl ⟨hq1, hpc3, hq1, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
+  · obtain ⟨hsub, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := fin st3 hm3
+    walk_conds at hc3
+    rw [hr14, hsub] at hc3
+    have hq1 : q + 1 = r := by
+      have := congrArg BitVec.toNat hc3
+      have h4' : 200 * (r - (q + 1)) < 2 ^ 64 := by omega
+      simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h4', Nat.zero_mod] at this
+      omega
+    exact .inr ⟨hq1, hpc3, h3, h4, h5, h6, h7, hq1 ▸ h8, h10, h11⟩
+
+/-- **The remainder loop**: from its head with no state done, the `r` states are Keccak-f[1600] of themselves. -/
+theorem rems {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Permute.Pre Permute.Post)
+    {m : MachineData} {F rb : BitVec 64} {r : Nat} (hM : MemR F rb r m.dmem) (st : MachineState)
+    (h0 : RHead k m F rb r 0 st) : Eventually (step1 Host.exe) (RDone k m F rb r) st :=
+  Sym.loop (Q := RDone k m F rb r) (fun j st => ∃ q, j = r - q ∧ RHead k m F rb r q st)
+    (fun _ st ⟨q, hj, hH⟩ => Eventually.mono (rem_turn hp hkf hM st hH) fun st' h =>
+      h.elim (fun ⟨hq, hH'⟩ => .inr ⟨r - (q + 1), by omega, q + 1, rfl, hH'⟩) fun ⟨_, hD⟩ => .inl hD)
     ⟨0, rfl, h0⟩
 
 end
