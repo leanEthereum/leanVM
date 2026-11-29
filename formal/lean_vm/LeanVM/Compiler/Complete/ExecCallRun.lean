@@ -393,7 +393,7 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
         (X.pc0 + (pos + (callPre c).length)) X.fp a4 ∧ LeanVM.Compiler.Grows a a4 ∧
       X.WInv en (nb + (IW.bufsOf moved).length)
         (nxt + ((X.bufs.drop nb).take (IW.bufsOf moved).length).sum + sz) (storesSt c st4) a4 ∧
-      a4.W (X.fp + c.nfp) := by
+      a4.W (X.fp + c.nfp) ∧ LeanVM.Compiler.Grows a1 a4 ∧ a4.W (X.fp + c.entry) := by
   rw [callPre_eq htl] at hat hseg ⊢
   obtain ⟨h0, hat'⟩ := codeAt_cons.mp hat
   obtain ⟨hh0, hseg'⟩ := LeanVM.Compiler.segHolds_cons.mp hseg
@@ -437,7 +437,9 @@ theorem Ok.call_pre (hX : X.Ok) {pos : ℕ} {c : CallSite} {a a1 : Track} {en : 
   have hq : SameQ st3 (storesSt c st4) :=
     (show SameQ st3 ({ st3 with res := true }.add c.nfp) from ⟨rfl, rfl, rfl, rfl⟩).trans
       (foldlM_sameQ _ hfold)
-  refine ⟨a5, ?_, fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ (hg x h)))), ?_, hg5 _ hW4⟩
+  refine ⟨a5, ?_, fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ (hg x h)))), ?_, hg5 _ hW4,
+    fun x h => hg5 _ (hg4 _ (hg3 _ (hg2 _ h))),
+    hg5 _ (hg4 _ (hg3 _ (hm2.S c.entry (MSt.has_add.mpr (Or.inl rfl)))))⟩
   · have e1 : (LOp.set c.entry (.entry c.callee) :: o :: os).length = 1 + (os.length + 1) := by
       simp only [List.length_cons]; omega
     rw [e1, show X.pc0 + (pos + (1 + (os.length + 1))) = X.pc0 + (pos + 1 + 1 + os.length) by omega]
@@ -571,7 +573,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
     (hwJ : ∀ x b, Written (X.pre ++ X.stepsOf en ++ (X.kss.drop (calls en).length).headD []) x →
       x = addressOfIndex b → b < X.U → aJ.W b)
     (hnx : aJ.next = nxt') (hnb : (bufHints en).length ≤ nb)
-    (hnm : ∀ v ∈ e.names, ∀ cc, vcell X.pf.locs v = some cc → st6.has cc = true ∨ cc ∈ c.rets) :
+    (hnm : ∀ v ∈ e.names, ∀ cc, vcell X.pf.locs v = some cc → a.W (X.fp + cc) ∨ cc ∈ c.rets) :
     ∃ aR, TSeg X.prog X.L X.C c.rets.length (X.pc0 + pos') X.fp aJ (X.pc0 + (pos' + c.rets.length)) X.fp aR ∧
       LeanVM.Compiler.Grows aJ aR ∧
       X.WInv (en ++ [e]) nb nxt' (readRets st6 c.nfp c.args.length c.rets) aR := by
@@ -640,7 +642,7 @@ theorem Ok.call_post (hX : X.Ok) {c : CallSite} {pos' : ℕ} {en : List Ev} {e :
     (fun x b hx hxb hb => hgR _ (hwJ x b hx hxb hb)) hnb ?_⟩
   intro v hv cc hvc
   rcases hnm v hv cc hvc with h | h
-  · exact hmF.S cc (by rw [hRR]; exact readRets_mono_has c.nfp n c.rets.zipIdx st6 cc h)
+  · exact hgR _ (hgJ _ h)
   · obtain ⟨i, hi⟩ := List.getElem?_of_mem h
     have hq : (cc, i) ∈ c.rets.zipIdx := List.mk_mem_zipIdx_iff_getElem?.mpr hi
     exact hmF.S cc (by
