@@ -52,6 +52,17 @@ theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     List.getD_cons_zero, smul_eq_mul, Nat.add_zero, pow_add]
   ring
 
+/-- The push side's total over its log-sizes, the `19` of the bytecode's block a variable `t`: the
+kernel then never meets the numeral `2 ^ 19` in a sum, which it adds in unary. -/
+private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
+    (([0, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
+        List.replicate 5 h3 ++ List.replicate 5 h4 ++ List.replicate 28 h5)).map (2 ^ ·)).sum =
+      1 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 5 * 2 ^ h4 +
+        28 * 2 ^ h5 := by
+  simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
+    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
+  ring
+
 /-- **The push side's total**, block by block. -/
 theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     pushTot lm [h0, h1, h2, h3, h4, h5] =
@@ -61,9 +72,7 @@ theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
   rw [show (List.range 54).map (fun b ↦ 2 ^ pushKappa lm [h0, h1, h2, h3, h4, h5] b) =
     ((List.range 54).map (pushKappa lm [h0, h1, h2, h3, h4, h5])).map (2 ^ ·) from
     (List.map_map ..).symm, pushKappas_eq]
-  simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
-  ring
+  exact pushSum_eq lm 19 h0 h1 h2 h3 h4 h5
 
 /-- **The push side fits the stack**: its total is at most the stack's plus one. -/
 theorem pushTot_le_stack (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
@@ -99,11 +108,9 @@ theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
   rw [e, vtPushPad_tabs]
   match hh : Tables.tableHeightsOf rows, hsl with
   | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul, Tables.vtHt, hh,
-      List.getD_cons_succ, List.getD_cons_zero]
-    ring
+    rw [pushTot_eq, ← pushSum_eq]
+    simp only [List.map_append, List.map_replicate, Tables.vtHt, hh, List.getD_cons_succ,
+      List.getD_cons_zero]
 
 /-- The count side's sizes total at most the push total. -/
 theorem vtSizesC_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
