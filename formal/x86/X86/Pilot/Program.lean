@@ -124,6 +124,7 @@ public import X86.Pilot.Concat
 public import X86.Pilot.LeafCoord
 public import X86.Pilot.HashMany
 public import X86.Pilot.NC28Spec
+public import X86.Pilot.Coord
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -1075,6 +1076,16 @@ theorem denseTableTask [Host] (h : Host.prog = X86.Code.prog) :
     (Spec.at_entry (X86.Code.F.Xmul_x_at.placed h) X86.Code.F.Xmul_x_at.entry_at (xmulXAtF128 h))
     (Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h))
     (memcpy h)
+
+/-- `tables::C::coord`, recursive: its contract at its address in the program, given a `malloc` and a
+`posix_memalign` that succeed, `__rust_alloc`'s contract discharged. -/
+theorem coord [Host] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hmal : Spec (Labels.label "malloc") Alloc.MallocPre (MallocKit.NonNull Alloc.MallocPost))
+    (hpm : Spec (Labels.label "posix_memalign") Alloc.PosixMemalignPre RustAllocNN.PmOk) :
+    Spec (Host.addrOf X86.Code.F.Coord.offset) Coord.Pre Coord.Post :=
+  Coord.spec (X86.Code.F.Coord.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+      (rustAllocNN h hmal hpm))
 
 end
 
