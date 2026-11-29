@@ -41,6 +41,7 @@ public import X86.Pilot.SpongeAbsorb
 public import X86.Pilot.GrindCheck
 public import X86.Pilot.LayerRead
 public import X86.Pilot.FoldedCount
+public import X86.Pilot.LanesCount
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -335,6 +336,15 @@ theorem layerRead [Host] (h : Host.prog = X86.Code.prog) :
 theorem foldedCount [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Count_2.offset) FoldedCount.Pre FoldedCount.Post :=
   FoldedCount.spec (X86.Code.F.Count_2.placed h)
+
+/-- `stable_pcs::whir_lanes::Lanes::count`: its contract at its address in the program, `Folded::count`'s contract
+discharged. -/
+theorem lanesCount [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Count.offset) LanesCount.Pre LanesCount.Post := by
+  have hfc := foldedCount h
+  have hfp := X86.Code.F.Count_2.placed h
+  rw [← Nat.add_zero X86.Code.F.Count_2.offset, ← hfp.label X86.Code.F.Count_2.entry_at] at hfc
+  exact LanesCount.spec (X86.Code.F.Count.placed h) hfc
 
 end
 
