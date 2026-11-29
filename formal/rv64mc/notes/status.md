@@ -200,7 +200,7 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 36 | `verifier::keccak::linear_transpose::<verifier::field::E> @verifier` | 196 | A | Table/Keccak `linearTranspose`; over MemsetSpecO, with reserve: Table/KeccakP8P1 `linearTranspose` | env; data: pi, rho, magic tables (the old theorem also memset (224, the false MemsetSpec), Vec<E>::reserve (38)) |
 | 60 | `verifier::keccak::verify_keccak` | 626 | D | - | - |
-| 138 | `verifier::keccak::verify_layer` | 481 | C | Spec/Keccak/VerifyLayer (`Model.verifyLayerRust`, `ClaimAt`; unproved: `Iota`'s segments need `eq_kernel` 137's functional contract) | - |
+| 138 | `verifier::keccak::verify_layer` | 481 | C | Spec/Keccak/VerifyLayer (`Model.verifyLayerRust`, `ClaimAt`); functional parts in Proof/Keccak/VerifyLayerW (`FnT`; `Head`: `ret_okW`, `e148W`, `p40W`, `p58W`, the run's rest `Rest` from `VerifyLayerW/Model`); unproved: `Iota` with values, `PartsB`/`PartsC` (wait on `sumcheck` 85), `PartsD`, `total` | - |
 | 139 | `verifier::keccak::open` | 208 | D | - | - |
 | 140 | `verifier::keccak::instance_weights` | 132 | A | Table/KeccakP8P2i `instanceWeightsW` (windowed, `InstanceWeights.Pre` with `InstanceWeightsT.PreT`, from the functional total `instanceWeightsF`, `Proof/Keccak/InstanceWeightsW`, post `InstanceWeightsT.PostT` and `InstanceWeights.Post`); the first `InstanceWeights.spec` stays unproved | env; clmul table; data: `RMFE_EMBED` |
 
