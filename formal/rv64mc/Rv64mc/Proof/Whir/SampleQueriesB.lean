@@ -1,20 +1,21 @@
 /-
   Rv64mc.Proof.Whir.SampleQueriesB
 
-  `verifier::whir::sample_queries(transcript, block_length, count)` never aborts where no ground challenge waits and
-  the heap at entry holds the queries' block (`specB`): `SampleQueriesT`'s contract with no stopping set under
-  `PreB` (`NextScalarB.PreB` and `Fits` of `sqBudget = 8 count + 7`), returning with no ground challenge waiting
-  (`PostB`). `Fits` bounds the count's bytes below the heap's end, so the capacity's overflow check passes; `alloc`
-  under `Fits` never returns null, so `handle_error` is not reached; `Sponge::sample` never aborts (`SampleB`) and
-  leaves no ground challenge, which the pushes (into the fresh buffer and the frame) and the result's stores (into
-  the slot, apart from the transcript) keep.
+  `verifier::whir::sample_queries(transcript, block_length, count)` never aborts where the heap at entry holds the
+  queries' block (`specB`): `SampleQueriesT`'s contract with no stopping set under `PreB` (`NextScalarT.PreT` and
+  `Fits` of `sqBudget = 8 count + 7`). A ground challenge may be waiting at entry: both callers run
+  `grind_check(17)` just before. On `Ok` with `count ≥ 1` it returns with none waiting (`GrOk`): the first
+  `Sponge::sample` takes the waiting one, `SampleB` leaves none, and the pushes (into the fresh buffer and the frame)
+  and the result's stores (into the slot, apart from the transcript) keep the ground word. `Fits` bounds the count's
+  bytes below the heap's end, so the capacity's overflow check passes; `alloc` under `Fits` never returns null, so
+  `handle_error` is not reached.
 
   The proof is `SampleQueriesT`'s, its lemmas about memory reused and the parts that call `Sponge::sample` or reach the
   exit restated with the ground word (`Gr`): `call_okB`, `loopB`, `fin_okB`, `keptB`.
 
   ## Main definitions
 
-  * `sqBudget`, `Gr`, `PreB`, `PreBP`, `PostKB`, `PostB`, `specB`
+  * `sqBudget`, `Gr`, `GrOk`, `PreB`, `PreBP`, `PostKB`, `PostB`, `specB`
 
   ## Main results
 
@@ -46,21 +47,27 @@ def sqBudget (regs : Reg → Word) (_m : MachineState) : Nat := 8 * (regs .x13).
 /-- No ground challenge waits in the transcript at `T` (`TranscriptOkB.Ground _ _ false`). -/
 def Gr (T : Word) (M : MachineState) : Prop := M.getMem T = 0#64
 
-/-- The precondition with no abort: `next_scalar`'s (`NextScalarB.PreB`: no ground challenge waiting), `Fits`. -/
+/-- The precondition with no abort: `next_scalar`'s total one (`NextScalarT.PreT`; a ground challenge may be waiting,
+    as after `grind_check`), `Fits`. -/
 def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
-  NextScalarB.PreB env regs m ∧ Fits env sqBudget regs m
+  PreT env regs m ∧ Fits env sqBudget regs m
+
+/-- On `Ok` with `count ≥ 1` (`a3`), no ground challenge waits in the transcript (`a1`): the first sample takes the
+    waiting one, every later one leaves none. -/
+def GrOk (regs : Reg → Word) (m' : MachineState) : Prop :=
+  (regs .x13).toNat ≠ 0 → m'.getMem (regs .x10) ≠ 18446744073709551615#64 → Gr (regs .x11) m'
 
 /-- `PreB` and the stream `Placed`, for `HoldsT.within`. -/
 def PreBP (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
   PreB env regs m ∧ TranscriptOkB.StreamPlaced env m (regs .x11)
 
-/-- What the run gives with no abort: `PostK`, no ground challenge waiting. -/
+/-- What the run gives with no abort: `PostK`, `GrOk`. -/
 def PostKB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  PostK env regs m r' m' ∧ Gr (regs .x11) m'
+  PostK env regs m r' m' ∧ GrOk regs m'
 
-/-- The postcondition with no abort: `PostT`, no ground challenge waiting. -/
+/-- The postcondition with no abort: `PostT`, `GrOk`. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  PostT env regs m r' m' ∧ Gr (regs .x11) m'
+  PostT env regs m r' m' ∧ GrOk regs m'
 
 /-- **`sample_queries` with no abort.** -/
 def specB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -107,7 +114,7 @@ theorem fin_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 160 ≤ need)
     (hal : top.toNat % 16 = 0) (hW : Windows env top m) (hC : Ctx env top regs m) :
-    ∀ R M, FinInv env ret top regs m R M → Gr (regs .x11) M →
+    ∀ R M, FinInv env ret top regs m R M → ((regs .x13).toNat ≠ 0 → Gr (regs .x11) M) →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 234, ret, top⟩ :: rest, R, M⟩ := by
   intro R M hinv hg
   obtain ⟨-, -, hbuf, hcap, hlen, hlc, hBM⟩ := id hinv
@@ -134,7 +141,7 @@ theorem fin_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
     have h := vecT_stores (l := M.getMem (top + 18446744073709551504#64)) hwS haS hinv_3 hinv_4
       (by rw [hinv_5]; exact hinv_6)
     exact ⟨h.1, h.2.trans hinv_5⟩
-  · exact gr_sret hC.apST (by omega) hg
+  · exact fun hc _ => gr_sret hC.apST (by omega) (hg hc)
 
 set_option rv_sym.heap true in
 /-- **`Sponge::sample`'s call with no abort**, on to the inner loop's head with no ground challenge waiting. -/
@@ -295,7 +302,7 @@ theorem ret_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : 
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 160 ≤ need) (hal : top.toNat % 16 = 0)
     (hW : Windows env top m) :
-    ∀ R M, RetInv env ret top regs m R M → Gr (regs .x11) M →
+    ∀ R M, RetInv env ret top regs m R M → GrOk regs M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 248, ret, top⟩ :: rest, R, M⟩ := by
   intro R M hinv hg
   obtain ⟨-, hF, -, hS, ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩, hK⟩ := id hinv
@@ -313,12 +320,6 @@ local macro "pro_base" : tactic => `(tactic| (
   · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).1
   · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).2.1
   · exact (hC.tT.frameF hC.tO (by rv_closeT) hpre_5 (by omega)).2.2))
-
-set_option hygiene false in
-/-- The ground word through the prologue's stores into the frame. -/
-local macro "pro_gr" : tactic => `(tactic| (
-  repeat (refine gr_store hC.tO.1 hpre_5 (by omega) (.inl ⟨by tn, by tn⟩) ?_)
-  exact hpre_25))
 
 /-- The capacity's overflow check passes for a count below `2^32`. -/
 theorem ovf_ok {x : Word} (h : x.toNat < 2 ^ 32) :
@@ -352,22 +353,22 @@ theorem keptB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · rv_symT hp stop [72] with [hL, (by omega : env.stackLimit.toNat + 160 ≤ top.toNat)] using [hhe]
     rotate_left
     · -- the capacity's overflow check fails: refuted by `Fits`
-      have hf := hpre_26
+      have hf := hpre_25
       unfold sqBudget at hf
-      have := hpre_28.heapEnd_le
+      have := hpre_27.heapEnd_le
       exact hc (ovf_ok (by omega))
     have hov := ovf hc
     clear hc hc_1
     obtain ⟨hca, hcw, -⟩ : _ ∧ inWindow (L.d_c8_14ca7de5.hi + L.d_c8_14ca7de5.lo) 8 = true ∧ _ :=
       Hash.KeccakFT.table_range (ws := Gen.Verifier.Whir.SampleQueries.d_c8_14ca7de5_words)
-      hpre_28 hpre_4 (hdata _ (List.mem_cons_self ..)) (by decide) (by decide)
+      hpre_27 hpre_4 (hdata _ (List.mem_cons_self ..)) (by decide) (by decide)
     obtain ⟨-, hbw, -⟩ : _ ∧ inWindow (L.d_c64_b1d69b10.hi + L.d_c64_b1d69b10.lo) 64 = true ∧ _ :=
-      Hash.KeccakFT.table_range (ws := Gen.Verifier.Whir.SampleQueries.d_c64_b1d69b10_words) hpre_28 hpre_4
+      Hash.KeccakFT.table_range (ws := Gen.Verifier.Whir.SampleQueries.d_c64_b1d69b10_words) hpre_27 hpre_4
       (hdata _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) (by decide) (by decide)
     have e8 := shl3 (x := regs .x13) (by omega)
     rv_symT hp stop [152, 234] with [hL, (by omega : env.stackLimit.toNat + 160 ≤ top.toNat)] using [hal, hhe]
     -- `count = 0`: the empty vector, to the exit
-    · refine fin_okB env p i L hp hk hpre_3 (by omega) hpre_27 hpre_28 hC _ _
+    · refine fin_okB env p i L hp hk hpre_3 (by omega) hpre_26 hpre_27 hC _ _
         ⟨by rv_closeT, ?_, ?_, ?_, ?_, ?_, ?_⟩ ?_
       all_goals try simp (disch := decide) only [getMem_setMem_off, MachineState.getMem_setMem_eq]
       · exact .inl rfl
@@ -376,14 +377,14 @@ theorem keptB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       · rw [hc]
       · iterate 3 (refine baseM_store ?_ hC.tO (by omega) (.inl ⟨by tn, by tn⟩))
         pro_base
-      · pro_gr
+      · intro h; exact absurd (by rw [hc]; rfl) h
     -- `count << 3 = 0` with `count ≠ 0`: refuted by the overflow check
     · exact hcw
     · exact MerkleT.byte_in hbw _
     · exfalso; exact hc (BitVec.eq_of_toNat_eq (by
         have := congrArg BitVec.toNat hc_1; rw [e8] at this; simp only [BitVec.toNat_ofNat] at this ⊢; omega))
     -- the block fits
-    · have hf := hpre_26
+    · have hf := hpre_25
       unfold sqBudget at hf
       unfold allocBudget
       simp only [Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte, e8]
@@ -393,15 +394,16 @@ theorem keptB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     · exact hcw
     · exact MerkleT.byte_in hbw _
     -- the vector allocated, `Sponge::sample`'s first call
-    · have hge := hpre_28.next_ge
+    · have hge := hpre_27.next_ge
       have hlay := env.layout
       have hn1 : (r1 .x10).toNat + (regs .x13).toNat * 8 = (env.next m1).toNat := by rw [← hret1_18, e8]; omega
       have hnm1 := hret1_14.2.1
       have hnm0 := hret1_14.1
-      refine call_okB env p i L hp hL hnS hsa hpre_3 hpre_27 hpre_28 (k := (regs .x13).toNat)
-        (fun R M h g => loopB env p i L hp hpre_3 (by omega) hpre_27 hpre_28 hC
-          (fun k h => call_okB env p i L hp hL hnS hsa hpre_3 hpre_27 hpre_28 h)
-          (fin_okB env p i L hp hk hpre_3 (by omega) hpre_27 hpre_28 hC) _ R M ⟨h, g⟩) _ _
+      refine call_okB env p i L hp hL hnS hsa hpre_3 hpre_26 hpre_27 (k := (regs .x13).toNat)
+        (fun R M h g => loopB env p i L hp hpre_3 (by omega) hpre_26 hpre_27 hC
+          (fun k h => call_okB env p i L hp hL hnS hsa hpre_3 hpre_26 hpre_27 h)
+          (fun R M h g => fin_okB env p i L hp hk hpre_3 (by omega) hpre_26 hpre_27 hC R M h fun _ => g) _ R M
+          ⟨h, g⟩) _ _
         ⟨by rv_closeT, by rv_closeT, by rv_closeT, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, hov, ?_⟩, ?_⟩
       all_goals try simp (disch := decide) only [getMem_setMem_off, MachineState.getMem_setMem_eq, Tactic.rf]
       · simp
@@ -424,7 +426,7 @@ theorem keptB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have o0 : NextScalar.Out 24 regs m (regs .x10) := Or.inl ⟨Nat.le_refl _, by omega⟩
     have o8 : NextScalar.Out 24 regs m (regs .x10 + 8#64) :=
       Or.inl ⟨by rw [toNat_add_ofNat (by omega)]; omega, by rw [toNat_add_ofNat (by omega)]; omega⟩
-    refine ret_okB env p i L hp hk hpre_3 (by omega) hpre_27 hpre_28 _ _
+    refine ret_okB env p i L hp hk hpre_3 (by omega) hpre_26 hpre_27 _ _
       ⟨by rv_closeT, Tactic.frame_out (Tactic.frame_out (by rv_closeT) o0 (hwS.ne_next (Nat.le_refl _) (by omega))) o8
         (hwS.ne_next_add (o := 8) (by omega)), by rv_closeT, by rv_closeT, ⟨
         (rd_slot2 (x := top + 18446744073709551608#64) hC.oS hpre_5 (by tn) (by tn)).trans ?_,
@@ -447,7 +449,10 @@ theorem keptB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       exact absurd (by
         rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [toNat_add_ofNat (by omega)]; omega)),
           MachineState.getMem_setMem_eq]) h
-    · exact gr_err hC.apST (by omega) (by pro_gr)
+    · intro _ h
+      exact absurd (by
+        rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [toNat_add_ofNat (by omega)]; omega)),
+          MachineState.getMem_setMem_eq]) h
 
 /-- **`sample_queries` never aborts**, from `keptB` and `TOut`'s frame (`TranscriptAtT.frameS`). -/
 theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
@@ -457,8 +462,8 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     (hhe : Aborts env p L.handleError.idx needH) : specB env p i need :=
   Isa.TContract.mono (keptB env p i L hp hL hdata hnS hnA hnH hsa hal hhe) (fun _ _ _ _ h => h)
     (fun _ top regs m _ _ ⟨⟨he, hs, _, hn, hP, _⟩, _⟩ ⟨⟨ha, hf, hst', ⟨hK, hV⟩, hg⟩, hc⟩ => by
-      have hT := hP.1.1.1.1.frameS hK (he.2 ▸ hP.1.1.1.2.1) hf hn (by omega) (NextScalarT.out_miss hP.1.1.1).1
-        (NextScalarT.out_miss hP.1.1.1).2
+      have hT := hP.1.1.1.frameS hK (he.2 ▸ hP.1.1.2.1) hf hn (by omega) (NextScalarT.out_miss hP.1.1).1
+        (NextScalarT.out_miss hP.1.1).2
       exact ⟨⟨ha, hf, hst', ⟨hT.1, he.2 ▸ hT.2.1, hT.2.2, hV⟩, hg⟩, hc⟩)
     fun _ _ _ _ _ _ _ h => h
 
@@ -471,14 +476,16 @@ theorem totalP {p : Lprog (Op Reg) Reg} {i need : Nat} (h : specB env p i need) 
     (fun _ _ _ _ ⟨⟨he, hs, hst, hn, ⟨hP, _⟩, hal⟩, hW⟩ => ⟨⟨he, hs, hst, hn, hP, hal⟩, hW⟩)
     (fun _ _ _ _ _ _ _ h => h) fun _ _ _ _ _ _ _ h => h
 
-/-- `PreBP` at the heap end `hE = NEXT + sqBudget`: `NextScalarB.preBP_lower`, and `Fits` there. -/
+/-- `PreBP` at the heap end `hE = NEXT + sqBudget`: as `NextScalarB.preBP_lower`, and `Fits` there. -/
 theorem preBP_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : MachineState} {hE : Word}
     (h : HoldsT.pre env need (PreBP env) ret top regs m) (hle : (env.next m).toNat + sqBudget regs m = hE.toNat) :
     PreBP (env.lowerHeap hE) regs m := by
-  obtain ⟨⟨he, hs, hst, hn, ⟨⟨hb, hf⟩, hsp⟩, hal⟩, hw⟩ := h
+  obtain ⟨⟨⟨-, ht⟩, hs, -, hn, ⟨⟨⟨⟨hT, hO, hw, ha, hA1, hA2⟩, hos⟩, hf⟩, hsp⟩, -⟩, -⟩ := h
   have hhE : hE.toNat ≤ env.heapEnd.toNat := by unfold Fits at hf; omega
-  have h' := NextScalarB.preBP_lower (hE := hE) ⟨⟨he, hs, hst, hn, ⟨hb, hsp⟩, hal⟩, hw⟩ (by omega)
-  refine ⟨⟨h'.1, ?_⟩, h'.2⟩
+  have hlim : env.stackLimit.toNat ≤ (regs .x2).toNat := by rw [ht]; omega
+  refine ⟨⟨⟨⟨TranscriptOkB.TranscriptAtT.lower hT hO hsp hlim hn (by omega), hO,
+    Runtime.WinB.InWin.lower hw (Multilinear.OwnSliceB.placed_of_owned hos hlim) hn (by omega), ha, hA1, hA2⟩, hos⟩,
+    ?_⟩, hsp⟩
   unfold Fits
   rw [Env.lowerHeap_heapEnd hhE]
   exact Nat.le_of_eq hle

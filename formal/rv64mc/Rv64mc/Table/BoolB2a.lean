@@ -8,8 +8,8 @@
   * `deriveConfigB`, `deriveConfigW`: `derive_config` with no abort, budget `dcBudget`.
   * `deriveConfigBF`, `deriveConfigBFW`: the same with its value (`Model.deriveConfigRust`, `DeriveConfigW.PostW`),
     at every heap end `e₀.lowerHeap h` below an `e₀` whose heap ends at `HEAP_END`.
-  * `sampleQueriesB`, `sampleQueriesW`: `sample_queries` with no abort and no ground challenge left, budget
-    `sqBudget`.
+  * `sampleQueriesB`, `sampleQueriesW`: `sample_queries` with no abort (a ground challenge may be waiting at entry),
+    none left on `Ok` with `count ≥ 1`, budget `sqBudget`.
   * `memmoveW`, `spreadW`, `reduceW`: their total contracts' heap use (`NEXT` kept).
   * `subspaceRootsB`, `subspaceRootsW`: `subspace_roots` with no abort, budget `srBudget`.
   * `subspaceNewB`, `subspaceNewW`: `Subspace::new` with no abort, budget `snBudget`.
