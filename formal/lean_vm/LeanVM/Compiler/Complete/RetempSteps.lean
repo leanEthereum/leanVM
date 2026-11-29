@@ -137,8 +137,8 @@ theorem namedIn_alike (h : List.Forall₂ StepAlike ss' ss) {id : List ℕ} {par
     exact Or.inr ⟨s', hs', ha.1.trans hid, by rw [ha.2.2.2.1]; exact hv⟩
 
 theorem cellAt_alike {s' s : Step} (h : StepAlike s' s) {p : V} (hp : p ∈ s.ev.uses) (off : ℕ) :
-    cellAt s'.σ p off = cellAt s.σ p off := by
-  unfold cellAt
+    LeanVM.Core.Memory.cellAt s'.σ p off = LeanVM.Core.Memory.cellAt s.σ p off := by
+  unfold LeanVM.Core.Memory.cellAt
   rw [h.2.2.2.2 p hp]
 
 theorem writes_alike {s' s : Step} (h : StepAlike s' s) {x : K} (hw : s.Writes x) : s'.Writes x := by
@@ -266,6 +266,7 @@ theorem steps_retemp (hF : P.Fresh) : ∀ (t : Tree) (pos : ℕ × ℕ) (id : Li
       have hp : pathEvs (retempVal P ν pos.1 f σ) fn.body = pathEvs σ fn.body := by
         unfold pathEvs
         rw [walk_retemp hF hf]
+      dsimp only
       rw [hp]
       exact weave_alike id fn.params _ [] (stepsKids_retempKids hF kids _ id 0)
         fun e he v hv => retempVal_uses hF hf (pathEvs_uses he hv)
@@ -329,9 +330,9 @@ theorem steps_of_allAt
     simp only [Tree.AllAt] at hA
     simp only [Tree.steps] at hs
     cases hf : P.find? f with
-    | none => simp [hf] at hs
+    | none => simp at hs
     | some fn =>
-      simp only [hf] at hs
+      dsimp only at hs
       rcases mem_weave hs with ⟨h1, h2⟩ | ⟨l, hl, hsl⟩
       · rw [h1]; exact hR c f σ bufs kids fn hA.1 hf s.ev h2
       · exact stepsKids_of_allAt hR _ 0 kids id 0 hA.2 l hl s hsl

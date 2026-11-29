@@ -405,6 +405,22 @@ theorem runOk_W0 (hM : ModedGuest) : EndExec.RunOk W0 keyedG := by
   rw [progCost_reT_W0]
   exact hc op
 
+/-! ## The guest through the back end -/
+
+/-- **The guest through the back end at `W0`**, from the back end's run on the guest's traced
+program (`compileTraced guestTraced = .ok a`, its constant parameters already found), the checked
+back end accepting `W0`, and `a`'s advice the statement's. -/
+theorem backendOk_W0_of {a : Assembled} (hT : compileTraced guestTraced = .ok a)
+    (hc : withConstTable guestTraced = guestTraced) (hC : compileChecked W0.p = .ok (W0.fns, W0.slots))
+    (hmf : a.mainFrame = Data.adviceMainFrame)
+    (hh : a.hints.toList.map (fun q => (q.1, q.2.map execHint)) = Data.adviceHints) :
+    EndExec.BackendOk W0 a := by
+  have hp : W0.p = withConstTable guestTraced := by rw [W0_p, hc]
+  obtain ⟨hs, hprog⟩ := compileTraced_program hT hp W0_compiled.1
+  refine ⟨⟨guestTraced, hT, hp⟩, hC, hs.trans W0_compiled.2, ?_, hmf, hh⟩
+  rw [hprog]
+  exact guestWorld_prog guest_compiles
+
 end
 end LeanVM.Guest.Compiled.Cpl
 
