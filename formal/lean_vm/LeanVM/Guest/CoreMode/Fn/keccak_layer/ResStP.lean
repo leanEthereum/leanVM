@@ -184,7 +184,7 @@ theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kre
 
 /-- **A loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem loopQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (LoopQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt first hf rem hfL
   have hct : c.taken = true := by
@@ -201,7 +201,7 @@ theorem loopQ_step (hr : r.Ok) :
   rw [hfL] at hfn
   obtain rfl : fn = fl := Option.some.inj (hfn.symm.trans hfl)
   rw [hpl] at hpar
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
   -- the counter below the bound, at the callee
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 17 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
@@ -308,7 +308,7 @@ theorem loopQ_step (hr : r.Ok) :
       exact hnext
 
 /-- **A loop's cursor at every honest instance.** -/
-theorem loopQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LoopQ r J := by
+theorem loopQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LoopQ r J := by
   refine insts_all hr (loopQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt first hf rem hfL
   have hn := hm _ _ _ _ hJt

@@ -27,7 +27,7 @@ public section
 variable {r : Ref}
 
 /-- **A taken call's returns in its callee's frame**, after its arguments. -/
-theorem kid_rets (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem kid_rets (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     {i kfp : ℕ} {c : Call} (hc : (calls es)[i]? = some c) (hk : I.kidFps[i]? = some kfp)
@@ -46,7 +46,7 @@ theorem kid_rets (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
   obtain rfl : kfp = J.fp := Option.some.inj (hk.symm.trans hJfp)
   have hne : c.f ≠ "main" := calls_ne_main hf hw (List.mem_of_getElem? hc)
   have hJn : J.t.name = c.f := by rw [hJt, hkn]
-  obtain ⟨-, -, -, -, -, hrets⟩ := inst_runs b2Hyps hr.name hH hXh.covers (J.t.total B2C.fs + 1) J hJ
+  obtain ⟨-, -, -, -, -, hrets⟩ := inst_runs b2Hyps hr.name hH hXh.covers (J.t.total r.fs + 1) J hJ
     (Nat.lt_succ_self _) (fun hm ↦ absurd (hJn ▸ hm) hne) _ _ (by rw [hJt]; exact hkval htk)
   intro k hk'
   have := hrets k (by simpa using hk')

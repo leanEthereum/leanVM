@@ -125,7 +125,7 @@ variable {r : Ref}
 
 /-- **`column_selector`'s arguments pass down the terminal's dispatch.** -/
 theorem csQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (CsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt κ hκ hf fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
@@ -166,7 +166,7 @@ theorem csQ_step (hr : r.Ok) :
       have hc'n := List.mem_range.mp hc'
       -- the body at its own valuation
       obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-      have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+      have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
       obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
       obtain ⟨fn0, hf0, -, hbody0⟩ := termFound
       obtain rfl : fn0 = fn% «check_opening_terminal» := Option.some.inj (hf0.symm.trans VerifySub.find_term)
@@ -241,7 +241,7 @@ theorem csQ_step (hr : r.Ok) :
     rw [htf] at this; simp at this
 
 /-- **`column_selector`'s arguments at every honest instance.** -/
-theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CsQ r J := by
+theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, CsQ r J := by
   refine insts_all hr (csQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt

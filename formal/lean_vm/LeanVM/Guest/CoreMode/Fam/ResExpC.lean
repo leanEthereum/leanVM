@@ -126,7 +126,7 @@ variable {r : Ref}
 /-- **`ExpCQ` passes down a call**: the caller's call site carries the bound (`carryExpB`), its argument pinned on its
 returning path (`valExpB_sound`), the callee's parameter that argument's word. -/
 theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (ExpCQ L) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (ExpCQ L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     cc hcc σ bufs kids hJt fn hf v hv
   have hct : c.taken = true := by
@@ -161,13 +161,13 @@ theorem expCQ_step {L : List (String × ℕ × ℕ × ℕ)} (hall : ∀ fn ∈ c
 `main`. -/
 theorem expCQ_all (hr : r.Ok) {L : List (String × ℕ × ℕ × ℕ)}
     (hall : ∀ fn ∈ coreProgram, CoreMode.carryExpB L fn = true) (hmain : ∀ c ∈ L, c.1 ≠ "main") :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ L J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ L J := by
   refine insts_all hr (expCQ_step hall) fun J hm ↦ ?_
   intro cc hcc σ bufs kids hJt
   exact absurd (hm _ _ _ _ hJt) (hmain cc hcc)
 
 /-- **The registry's carried bounds at every honest instance.** -/
-theorem expCarryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ExpCQ CoreMode.FnReg.expCarry J :=
+theorem expCarryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ExpCQ CoreMode.FnReg.expCarry J :=
   expCQ_all hr Res.expCarry_all (by decide)
 
 end

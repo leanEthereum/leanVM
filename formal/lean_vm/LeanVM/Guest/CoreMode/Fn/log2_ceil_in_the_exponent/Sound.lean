@@ -35,7 +35,7 @@ theorem nzVal_lce {name : String} {fl : ℕ} {f : Fn} (hfind : coreProgram.find?
   rw [hps] at hpar
   simp only [List.map_cons, List.map_nil] at hpar
   subst hpar
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   have h23 : 23 ≤ r.κ := twentyThree_le_logMem _
   obtain ⟨L, -, -, ⟨e, -, he⟩, -⟩ := (hspec (by omega) (by omega) r.img _ _ ht rets).mp hrel
   intro h0

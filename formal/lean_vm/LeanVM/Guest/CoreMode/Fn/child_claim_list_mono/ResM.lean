@@ -87,26 +87,24 @@ variable {r : Ref}
 
 /-- Every honest instance's subtree within `2^28` words. -/
 theorem inst_total (hr : r.Ok) :
-    ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, I.t.total B2C.fs ≤ 2 ^ 28 := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
-  have hle := le_two_pow_logMem (r.T.total B2C.fs)
-  have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
-    Nat.pow_le_pow_right (by norm_num) (logMemorySize_le_28 (e := r.exec) hr.size)
+    ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, I.t.total r.fs ≤ 2 ^ 28 := by
+  have hv := hr.valid
+  have hle := le_two_pow_logMem (r.T.total r.fs)
+  have h28 : 2 ^ logMem (r.T.total r.fs) ≤ 2 ^ 28 :=
+    Nat.pow_le_pow_right (by norm_num) (hr.log28)
   refine Res.insts_down (Res.insts_total Res.fs_pos _ _) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)
-  obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T
-    (0, r.T.block B2C.fs coreProgram.loop) r.hdr
+  obtain ⟨J', rest', he', ht, -⟩ := head_insts (fs := r.fs) (lp := coreProgram.loop) (H := r.H) r.T
+    (0, r.T.block r.fs coreProgram.loop) r.hdr
   rw [he'] at he
   obtain ⟨rfl, -⟩ := List.cons.inj he
   rw [ht]
   omega
 
 /-- An honest node is valid on the reference. -/
-theorem inst_valid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_valid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
+  have hv := hr.valid
   rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [ht] at hval; exact ⟨args, rets, hval⟩
   · rw [ht] at hph; cases hph
@@ -181,7 +179,7 @@ theorem monoSite_of {o : ℕ} {f : String} {args rets : List V} (h : Res.monoSit
 
 /-- **The gap walk passes down a call.** -/
 theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
       (MonoQ (refMem r.img) r.img.read) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt
@@ -198,7 +196,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   have hfnI : fnI ∈ coreProgram := List.mem_of_find?_eq_some hfI
   have hnI : fnI.name = fI := fn_name_of_find hfI
-  have hJtot : (Memory.Tree.node f σ bufs kids).total B2C.fs ≤ 2 ^ 28 := by
+  have hJtot : (Memory.Tree.node f σ bufs kids).total r.fs ≤ 2 ^ 28 := by
     have := inst_total hr J hJS; rwa [hJt] at this
   have hcall : Res.monoCallers.all (fun p => p.1 != c.f || fnI.name == p.2 || (fnI.name == c.f && fnI.loop)) =
       true := Res.calls_sites (hO.callers fnI hfnI) hw c hc
@@ -431,7 +429,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
 
 /-- **The gap walk at every honest instance.** -/
 theorem monoQ_all (hO : MonoOk) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, MonoQ (refMem r.img) r.img.read J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, MonoQ (refMem r.img) r.img.read J := by
   refine insts_all hr (monoQ_step hO hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

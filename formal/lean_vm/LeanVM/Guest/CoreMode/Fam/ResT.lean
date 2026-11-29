@@ -109,7 +109,7 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   rw [hterm, List.mem_singleton] at hp
   subst hp
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hκ := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ := hr.log28
   -- the instance's function is `j`'s, a loop helper of its shape
   obtain ⟨args, rets, hv⟩ : ∃ args rets, I.t.Valid coreProgram rd args rets := by
     rcases insts_good r.T _ r.hdr hH.valid I hI with h' | ⟨_, _, h'⟩
@@ -131,10 +131,10 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   obtain ⟨-, e, he, hs, -⟩ := progOk_guest.loop f _ hf hjl
   rw [hc, he, Option.getD_some]
   -- the counter and the end
-  have hT : r.T.total B2C.fs ≤ 2 ^ 28 :=
+  have hT : r.T.total r.fs ≤ 2 ^ 28 :=
     (le_two_pow_logMem _).trans (Nat.pow_le_pow_right (by norm_num) hκ)
-  have hfs : ∀ g, 1 ≤ B2C.fs g := Res.fs_pos
-  have hroot : CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hfs : ∀ g, 1 ≤ r.fs g := hr.fs_pos
+  have hroot : CtrOk coreProgram r.fs (r.T.total r.fs + 1) r.T := by
     intro g σ' _ _ fn' hT' hg hl
     have := (progOk_guest.loop g fn' hg hl).1
     have hn := hr.name

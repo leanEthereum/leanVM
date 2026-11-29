@@ -76,7 +76,7 @@ variable {r : Ref}
 
 /-- **A layer's loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem glLQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlLQ r) := by
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T) (GlLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     p hp o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -86,7 +86,7 @@ theorem glLQ_step (hr : r.Ok) :
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   obtain ⟨hlp, hend, hnc⟩ := loop_of (gl_loopsB.2 p hp o ho).2 hfn
   rw [hp', glLoopParams_eq] at hpar
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   -- the counter below the bound, at the callee
   suffices H : ∃ a k m q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 10 < maxCells ∧ σ (.n 0) = gen ^ k ∧
       σ (.n 1) = gen ^ m ∧ k ≤ m ∧ m < 4 ∧
@@ -176,9 +176,8 @@ theorem glLQ_step (hr : r.Ok) :
       exact hnext
 
 /-- **A layer's loop's cursor at every honest instance.** -/
-theorem glLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlLQ r J := by
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
+theorem glLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, GlLQ r J := by
+  have hv := hr.valid
   refine Res.insts_down (glLQ_step hr) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)
   intro p hp o ho σ bufs kids hJt
   have := root_main hr he hJt

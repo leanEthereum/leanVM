@@ -229,7 +229,7 @@ end
 variable {r : Ref}
 
 /-- **`verify_tables`' body and precondition** at an honest instance. -/
-theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
+theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node "verify_tables" σ bufs kids) :
     VtH r.img.read σ ∧ ∃ pi lm weights point values,
       TablesPre pi lm weights point values r.img.read ((List.range 21).map fun k ↦ σ (.n k)) := by
@@ -239,7 +239,7 @@ theorem vt_inst (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.f
   exact ⟨hH, vtPQ_all hr J hJ σ bufs kids hJt⟩
 
 /-- **`verify_tables`' groups at an honest instance.** -/
-theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node "verify_tables" σ bufs kids) :
     (∀ g < 9, ∃ r < 9, σ (.n (vtRv 112 r)) = gen ^ g) ∧
       (∀ g < 6, ∃ r < 6, σ (.n (vtRv 409 r)) = gen ^ (18 + g)) ∧ σ (.n (val% «verify_tables» "key@2")) ≠ 0 ∧ σ (.n (val% «verify_tables» "key@11")) ≠ 0 ∧
@@ -250,7 +250,7 @@ theorem vt_groups_at (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram 
     σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")),
     σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hP
   obtain ⟨-, -, -, -, -, hlm, ⟨ds, -, hds⟩, hE, -⟩ := hP
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   exact vt_groups (by omega) r.img hH hlm hds hE
 
 /-- **Rank `1`'s push key is nonzero.** -/
@@ -264,7 +264,7 @@ theorem nzVal_vt430 : NzVal "verify_tables" (.n (val% «verify_tables» "key@11"
 /-- **`kappa_base`'s table words `kb[2 + t] = g^τ` are nonzero** (`vt_kb`, `vt_pads`). -/
 theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal "verify_tables" (.n (val% «verify_tables» "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨hH, -⟩ := vt_inst hr hJ hJt
   obtain ⟨τ, -, -, -, hτ, -⟩ := vt_pads (by omega) r.img σ hH t ht
   have hk := (vt_kb hH).2 (t + 1) (by omega)

@@ -44,8 +44,7 @@ theorem TopAt.events (t : TopAt A r K i e j) (hr : r.Ok) : ∃ vs, walk e.σ (co
   obtain ⟨vs, hw, hF⟩ := t.path
   rw [← t.fn] at hw
   refine ⟨vs, hw, hF, ?_⟩
-  obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Covers.valid hH.toHonest hXh.covers
+  have hv := hr.valid
   obtain ⟨f, bufs, kids, hn⟩ := t.node
   rcases insts_good r.T _ r.hdr hv e.I t.inst with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [hn] at hval
@@ -65,7 +64,7 @@ theorem TopAt.cell (t : TopAt A r K i e j) (hr : r.Ok) {vs : List V}
     (hF : FrameHolds r.img j e.I.fp e.σ (e.pre ++ e.es) vs e.I.kidFps e.I.hdr) {x : V}
     (hx : x ∈ namedOf (coreOf j).params (e.pre ++ e.es) vs) (h2 : 2 ≤ cellJ j x) (hlt : cellJ j x < fsN j) :
     refMem r.img (e.I.fp + cellJ j x) = e.σ x := by
-  have hκ := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ := hr.log28
   have hb := t.fb
   exact ((refRd_img hκ r.img) _ _ (by omega) (hF.val x hx h2 hlt)).2
 
@@ -77,14 +76,14 @@ theorem namedOf_atom {ps : List V} {es : List Ev} {vs : List V} {a : Atom} {x : 
 /-- **A loop helper's counter at an honest frame is a power of `g`** (`Res.insts_ctr`). -/
 theorem TopAt.ctr (t : TopAt A r K i e j) (hr : r.Ok) (hl : (coreOf j).loop = true) :
     ∃ p0 prest e', (coreOf j).params = p0 :: prest ∧ e.σ p0 = ofK (addressOfIndex e') := by
-  obtain ⟨rd, hH, -⟩ := hr.honest
+  obtain ⟨rd, hH⟩ := hr.honest
   obtain ⟨f, bufs, kids, hn⟩ := t.node
   obtain ⟨i', rfl, hi', -, hfi, hc, -⟩ := fn_of_idx t.idx
   rw [hn] at hfi
   simp only [Tree.name] at hfi
   rw [hc] at hl ⊢
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
-  have hroot : Res.CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hfs : ∀ f', 1 ≤ r.fs f' := hr.fs_pos
+  have hroot : Res.CtrOk coreProgram r.fs (r.T.total r.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
     have hn' := hr.name
@@ -100,7 +99,7 @@ end
 
 /-- **A value nonzero at every honest instance of a function** (B1's). -/
 def NzVal (f : String) (v : V) : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node f σ bufs kids → σ v ≠ 0
 
 section

@@ -22,7 +22,7 @@ public section
 
 /-- **`certify_placement`'s cell `[137]·g^k`, `k < 9`, is one of `[137]·[v]` over its ranks' groups** (`cpPerm`): the
 ranks' groups are onto (`cp_onto`). -/
-theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.cpPerm fn x = true) : x.Holds σ := by
   match x, h with
@@ -40,7 +40,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
       (carryQ_all hr I hI _ σ bufs kids ht fn hfn ("certify_placement", 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
         (by rw [hps]; rfl)).1
-    have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+    have hκ : r.κ ≤ 28 := hr.log28
     obtain ⟨hK, hfc, -⟩ := cp_keys (by omega) r.img hb.1 htab
     obtain ⟨π, hπ, hon⟩ := cp_onto hK hfc
     obtain ⟨r0, hr0, hπr⟩ := hon k hco

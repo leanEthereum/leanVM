@@ -62,27 +62,27 @@ section
 variable {r : Ref}
 
 /-- An honest node's frame within `2^28` words. -/
-theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : String}
+theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T) {f : String}
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) :
     I.fp + fsN j ≤ 2 ^ 28 := by
-  obtain ⟨rd, hH, -⟩ := hr.honest
+  obtain ⟨rd, hH⟩ := hr.honest
   obtain ⟨_, -, -, -, -, -, hfs, -⟩ := fn_of_idx hj
   have h2 := hH.cells.two_le I hI
   have hwi := honest_within_node hI ht (by omega)
   have hn : I.t.name = f := by rw [ht]; rfl
-  have hle := le_two_pow_logMem (r.T.total B2C.fs)
-  have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
-    Nat.pow_le_pow_right (by norm_num) (logMemorySize_le_28 (e := r.exec) hr.size)
+  have hle := le_two_pow_logMem (r.T.total r.fs)
+  have h28 : 2 ^ logMem (r.T.total r.fs) ≤ 2 ^ 28 :=
+    Nat.pow_le_pow_right (by norm_num) (hr.log28)
   rw [hn, hfs] at hwi
   omega
 
 /-- A word the reference image holds at a cell below `2^28`, as `refMem`. -/
 theorem ref_read (hr : r.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : r.img.read (addressOfIndex c) = some v) :
     c < maxCells ∧ refMem r.img c = v :=
-  (refRd_img (logMemorySize_le_28 (e := r.exec) hr.size) r.img) c v hc h
+  (refRd_img (hr.log28) r.img) c v hc h
 
 /-- An honest node's frame holds what the completeness check reads. -/
-theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T)
     {f : String} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {j : ℕ}
     (hj : idxOf f = some j) {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs) :
     FrameHolds r.img j I.fp σ es vs I.kidFps I.hdr := by
@@ -91,15 +91,15 @@ theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- The reference memory is a memory image of at most `2^32` words. -/
 theorem ref_memOk (hr : r.Ok) : B1.Digest.MemOk r.img.read :=
-  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total B2C.fs)),
-    le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by decide), r.img, rfl⟩
+  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total r.fs)),
+    le_trans (hr.log28) (by decide), r.img, rfl⟩
 
 theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {a : α} (h : l[k]? = some a) :
     (l.map f)[k]? = some (f a) := by simp [h]
 
 /-- **The link passes down a call.** -/
 theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read r.H (honestInsts coreProgram r.fs r.H r.hdr r.T)
       (LinkQ (refMem r.img) L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci _ _ _ hhdr hname hval hph hQI
     f σ bufs kids hJt F hF hFf fn hfn pE pL hpE hpL
@@ -218,7 +218,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
 
 /-- **The link at every honest instance.** -/
 theorem linkQ_all {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LinkQ (refMem r.img) L J := by
+    ∀ J ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, LinkQ (refMem r.img) L J := by
   refine insts_all hr (linkQ_step hL hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt F hF hFf
   exact absurd (hFf.trans (hm _ _ _ _ hJt)) (hL.main F hF)

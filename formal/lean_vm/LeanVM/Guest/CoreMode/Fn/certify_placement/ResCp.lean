@@ -153,7 +153,7 @@ theorem cp_onto {rd : Reader} {σ : Core.Val}
 /-- **Rank `1`'s key is nonzero** at every honest instance: the word at its group's cell (`cp_keys`). -/
 theorem nzVal_cp155 : NzVal "certify_placement" (.n (val% «certify_placement» "key@2")) := by
   intro r hr I hI σ bufs kids hIt
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
+  have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
   obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
