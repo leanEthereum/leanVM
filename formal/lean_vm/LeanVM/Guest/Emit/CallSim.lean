@@ -721,12 +721,12 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : String
   have hA' : Agrees E (E.B ss (E.S (.callIf c f args) st)) := hA
   have hAS : Agrees E (E.S (.callIf c f args) st) := hA'.of_grows (grows_emitL _ _ _ _ ss _)
   have hnext : ∀ k', Sim E (E.S (.callIf c f args) st) k' →
-      Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
+      HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
   have hfin : (E.S (.callIf c f args) st).tail = true → E.kret [] →
-      Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret := fun ht hk ↦ by
+      HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun ht hk ↦ by
     obtain ⟨ss', rfl⟩ := tail_next ht hA'
     exact hk
-  show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ Core.Stmt.HoldsList E.CR E.L.read E.σ ss N E.kret
+  show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret
   obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hAS (grows_emitS _ _ _ _ _ _)
   simp only [Env.S] at hAS hnext hfin
   generalize chainOk (.callIf c f args) st = st' at hSc hch hAS hnext hfin
@@ -852,18 +852,18 @@ theorem mem_entriesObl : ∀ (first : ℕ) (fs : List String) (t : List (ℕ × 
 
 /-- **A dispatch's lowering, run** (`emitDispatch`): the selector `fp[xc] = g^j`, `j` below the
 callees' number, the callee `fs[j]` its table slot names entered at the frame `pv` the dispatch set
-up (`CallFrame`, which gives its precondition `P j`), returns by its contract to the join with
-`Q j pv`, the arguments' and returned cells' words those of the frame; the run at the state after. -/
+up (`CallFrame`), returns to the join with `R j pv` (`hC`, its contract), the arguments' and returned cells' words those of the frame; the run at the state after. -/
 theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp jn en one tJ : ℕ}
     {args rets : List ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitDispatch xc fs first nfp jn en one tJ args rets st) fin)
     (hsel : ∃ j < fs.length, CellIs E.L E.fp xc (.gp j))
-    {P Q : ℕ → K → Prop}
-    (hC : ∀ j (hj : j < fs.length) e, entryOf E.X fs[j] = some e → FunSpecLtReached guestProgram E.L E.Kb e (P j) (Q j))
-    (hP : ∀ j pv, CallFrame E nfp args false pv → P j pv) :
+    {R : ℕ → K → Prop}
+    (hC : ∀ j (hj : j < fs.length) e, entryOf E.X fs[j] = some e → ∀ pv k1, k1 < E.Kb →
+      CallFrame E nfp args false pv → SafeReached guestProgram E.L k1 ⟨addressOfIndex e, pv⟩ →
+      ∃ k2 < k1, ∃ r, retRegs E.L pv = some r ∧ R j pv ∧ SafeReached guestProgram E.L k2 r) :
     ∃ k', Sim E (emitDispatch xc fs first nfp jn en one tJ args rets st) k' ∧
       (emitDispatch xc fs first nfp jn en one tJ args rets st).chain = [] ∧
-      ∃ j, j < fs.length ∧ wd E.L E.fp xc = ofK (addressOfIndex j) ∧ ∃ pv, Q j pv ∧
+      ∃ j, j < fs.length ∧ wd E.L E.fp xc = ofK (addressOfIndex j) ∧ ∃ pv, R j pv ∧
         args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
         rets.map (wd E.L E.fp) = frameWords E.L pv (2 + args.length) rets.length := by
   unfold emitDispatch at hg ⊢
@@ -941,7 +941,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp
   obtain rfl := Option.some.inj (hf'.symm.trans hp)
   simp only [limb_ofK0] at hs
   have hframe : CallFrame E nfp args false (f'.limb 0) := callFrame_of hp hpK hst (fun h ↦ absurd h (by simp))
-  obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc (f'.limb 0) k1 (by have := hS6.le; omega) (hP j _ hframe) hs
+  obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc (f'.limb 0) k1 (by have := hS6.le; omega) hframe hs
   rw [hret] at hr
   obtain rfl := Option.some.inj hr
   have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', isInK_ofK _, hdK, hfK⟩
@@ -962,6 +962,64 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List String} {first nfp
   obtain ⟨p'', v, hp'', -, hv, h4⟩ := deref_cell hh
   obtain rfl := Option.some.inj (hp''.symm.trans hp)
   exact ⟨v, hv, h4⟩
+
+/-- **A dispatch's claim**: the selector-bound test (73) read with the function's bounds, each
+callee's contract given (`CalleeOk`). -/
+theorem stmtSim_dispatch (hE : EnvOk E) (hpre : BndHolds E.L E.fp E.X.pre) {Kn : Prop} {x : Core.V}
+    {fs : List String} {args rets : List Core.V}
+    (hcal : ∀ j (hj : j < fs.length), CalleeOk E Kn fs[j] args.length rets.length) :
+    StmtSim E Kn (.dispatch x fs args rets) := by
+  intro st k hKn hS hA N hN
+  obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hA (grows_emitS _ _ _ _ _ _)
+  simp only [Env.S] at hA hN
+  generalize chainOk (.dispatch x fs args rets) st = st' at hSc hch hA hN
+  revert hA hN
+  simp only [emitS]
+  generalize hp : Emit.pop st' = p
+  obtain ⟨s, st0⟩ := p
+  dsimp only
+  have hS0 : Sim E st0 k := by have := sim_pop hSc; rw [hp] at this; exact this
+  have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
+  have hpl0 : ∀ (fin : Emit.St), Agrees E fin → Grows (plumbs E.X s.pre st0) fin →
+      ∃ k' ≤ k, Sim E (plumbs E.X s.pre st0) k' ∧ (plumbs E.X s.pre st0).chain = [] :=
+    fun _ ha hg ↦ sim_plumbs hE s.pre hS0 hc0 ha hg
+  generalize plumbs E.X s.pre st0 = st1 at hpl0
+  cases hc : s.cells with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons nfp cs =>
+  cases cs with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons jn cs1 =>
+  cases cs1 with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons en cs2 =>
+  cases cs2 with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons one cs3 =>
+  cases ht : s.tgts with
+  | nil => intro hA; exact (push_fail_absurd hA).elim
+  | cons tJ ts =>
+    dsimp only
+    intro hA hN
+    obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 73 st1).trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _))
+    have hs := need_true hA (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
+    rw [need_eq hs] at hA hN
+    have hsel := hS1.scope.sel hE hpre hs
+    obtain ⟨k', hSf, -, j, hj, hxj, pv, hR, ha, hr⟩ := emitDispatch_sim (R := fun j pv ↦ ∀ hj : j < fs.length,
+        E.CR fs[j] (frameWords E.L pv 2 args.length) (frameWords E.L pv (2 + args.length) rets.length))
+      hE hS1 hc1 hA (Grows.refl _) hsel fun j hj e he pv k1 hk1 hf hs1 ↦ by
+        obtain ⟨P, Q, hspec, hrel, hpre'⟩ := hcal j hj
+        obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ :=
+          hspec e he pv k1 hk1 (hpre' st1.sc nfp _ false pv hKn hS1.scope (cellsOf_length _ _) hf) hs1
+        exact ⟨k2, hk2, r, hr, fun _ ↦ hrel pv hQ, hs2⟩
+    refine ⟨⟨j, hj, hxj, ?_⟩, hN k' hSf⟩
+    rw [map_σ, map_σ, ha, hr, cellsOf_length, cellsOf_length]
+    exact hR hj
+
+/-- **`main`'s return**: it hands its words to `kret`, which the final assembly gives from `retOk`
+(no words, none returned); its run is not needed. -/
+theorem stmtSim_ret_main {Kn : Prop} {vs : List Core.V} (hk : E.kret (vs.map E.σ)) : StmtSim E Kn (.ret vs) :=
+  fun _ _ _ _ _ _ _ ↦ hk
 
 end
 
