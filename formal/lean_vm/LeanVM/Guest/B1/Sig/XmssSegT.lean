@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssSegT
 
-  `verify_lean_xmss` (`lean_ethereum.py`), inline in `main`'s raw-leanXMSS loop
+  `verify_lean_xmss` (`LeanVM/Guest/Program/LeanXmss.lean`), inline in `main`'s raw-leanXMSS loop
   `main_loop2`, as a template: statements `pp ..< s5#0` of `main_loop2`'s body, with the values numbered
   as the renumbered expansion numbers them.
 -/

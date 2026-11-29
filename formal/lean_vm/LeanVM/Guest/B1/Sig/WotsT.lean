@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.WotsT
 
   The WOTS+C codeword groups both signature verifiers share, as templates (`walk`, `walk_group`,
-  the digit dispatch, `lean_ethereum.py`).
+  the digit dispatch, `LeanVM/Guest/Program/WotsC.lean`).
 -/
 
 module
