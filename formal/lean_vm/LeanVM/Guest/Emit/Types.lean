@@ -100,6 +100,9 @@ structure Site where
   /-- A `match` chained into the next one (`form` bit `1`): the entry cell its arms' table jumps
   read, the next `match`'s selector cell and table's first slot (`ChainNext`). -/
   chain : List ℕ := []
+  /-- The witness cells of its selector's bound (`match`, `dispatch`): `[t1, y, t2, k, e]`, a
+  dominating range check (`selRange`); `[]` for a bound of the precondition. -/
+  sel : List ℕ := []
 
 /-- **The allocation choices of one function.** -/
 structure Choices where
@@ -116,7 +119,8 @@ structure Choices where
 /-- **What resolves a function's symbolic immediates**: its entry pc, whether it is `main` (its
 frame pointer is the cell holding `1`), the powers of `g` the constants name (`Exec.PowTree`,
 checked once, `Checked.powTree_ok`), its callees' entries by name, the halting pc and the jump
-tables' base. The glue checks it against the program (`Emit/Spec.lean`, `CtxOf`). -/
+tables' base, and the function's precondition bounds, which the selector-bound test reads
+(`selOk`). The glue checks it against the program (`Emit/Spec.lean`, `CtxOf`). -/
 structure Ctx where
   entry : ℕ
   main : Bool
@@ -124,6 +128,7 @@ structure Ctx where
   entries : List (String × ℕ)
   halt : ℕ
   tblBase : ℕ
+  pre : List (ℕ × ℕ) := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote
@@ -156,6 +161,12 @@ structure St where
   the chain's join cell, frame pointer and `1` cells, its join offset, the next selector cell and
   table; `[]` otherwise. -/
   chain : List ℕ := []
+  /-- A tail call was emitted (`callIf`, its callee returning to this function's caller): the
+  next statement must be `ret []`. -/
+  tail : Bool := false
+  /-- The frame addresses the current block's own `frameAddr`s filed unwritten: each is written
+  (materialized by `Plumb.fa`) before the block ends and before a `ret`. -/
+  fas : List ℕ := []
 
 end
 end LeanVM.Guest.Emit
