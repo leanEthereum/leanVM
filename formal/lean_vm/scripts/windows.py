@@ -4,8 +4,6 @@ A module may take 7.5 GB (the gate's cap, `formal/AGENTS.md`); the windows below
 checks at about 6.5 GB, under it.
 """
 
-# the alignment's windows (`bridge-cert/align.py`), in instructions
-ALIGN_WIN = 4096
 # the heap certificates' windows (`core-mode/heapwin.py`): a check estimated above `HEAP_BUDGET` thousand heartbeats is
 # windowed, each window estimated at most `HEAP_WIN` and at most `HEAP_ATOMS` atoms (the kernel's memory grows with the
 # atoms a window's pass and ghost check go through); a window's statements' share of its estimate at most

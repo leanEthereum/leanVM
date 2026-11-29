@@ -6,7 +6,6 @@ public import LeanVM.Guest.Batch.Children
 public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Closed
 public import LeanVM.Prover.End
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
@@ -14,8 +13,7 @@ public import LeanVM.Prover.ExecuteSound
 public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.EndExecHonest
-public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.ExecBackendGuest
 public import XmssSecurity.Rpm
 public import Sphincs.Security
 public import LeanDa.End
@@ -98,17 +96,19 @@ random-permutation model where an adversary is involved, except the memory-decod
   Keccak-256 collision (`OpeningsCollide`); with `completeness_holds` it gives
   `GuestProverComplete` (`Statement/Corollaries.lean`), the guest's prover's proof accepted.
 
-**The executor on the guest.** `LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children :
-ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`LeanVM/Guest/EndExecHonest.lean`): the
-executor `LeanVM.Prover.Exec.execute` runs the guest program to completion on the proofs' advice
-(`LeanVM.Guest.honestAdvice`, its streams `LeanVM.Guest.Hints.honestStreams`), within `2^30` committed
-cells, on every node `GuestExecutionComplete` covers unless a child's proof exhibits a Keccak-256
-collision (`OpeningsCollide`), given `ExecGaps`
-(`LeanVM/Guest/EndExec.lean`), which `execGaps` proves (`LeanVM/Guest/EndExecFinal.lean`: the core
-route's certificates, kernel-checked, the reference run and its alignment, the hint tracks, the residuals
-and the termination facts). `Statement/LeanVmGuestProver.lean`'s advice is that advice
-(`LeanVM.Guest.ProverGuest.honestPushes_eq`, `EndExec.prover_guestAdvice_eq`), which gives
-`guestExecution_complete_holds`.
+**The executor on the guest.** `LeanVM.Guest.EndExec.guestExecution_complete_of : BackendOk W a →
+RunOk W keyed → GuestExecutionComplete` (`LeanVM/Guest/ExecBackend.lean`): the executor
+`LeanVM.Prover.Exec.execute` runs every program the checked back end accepts on the advice it
+assembles, wherever a core run of `main` meets the executor's hypotheses
+(`LeanVM.Compiler.Complete.program_exec_complete`), so it runs the guest program to completion on
+the advice `Statement/LeanVmGuestProver.lean` makes, within `2^30` committed cells, on every node
+`GuestExecutionComplete` covers unless a child's proof exhibits a Keccak-256 collision
+(`OpeningsCollide`). At the guest's world `W0` (`LeanVM/Guest/ExecBackendGuest.lean`):
+`backendOk_W0`, the back end compiling the guest's traced program to the statement's
+`guestProgram` and advice, the checked back end accepting it (kernel-checked function by
+function), and `Cpl.runOk_W0 moded_guest`, every node's core run meeting the executor's
+hypotheses (`LeanVM/Guest/Compiled/Cpl/ExecW0.lean`), its reference run moded by the heap
+certificates (`LeanVM.Guest.CoreMode.moded_ref`), give `guestExecution_complete_holds`.
 
 The other theorems pinned below are steps or corollaries: the bounds' numbers (the soundness and
 completeness errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AS.extractL_cost`,
@@ -242,22 +242,6 @@ example : LeanVM.Guest.Batch.BatchingSound := LeanVM.Guest.Batch.batch_sound_hol
 /-- info: 'LeanVM.Guest.Budget.guest_complete_numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Budget.guest_complete_numeric
-
-/-- info: 'LeanVM.Guest.EndExec.execute_guest_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.execute_guest_complete
-
-/-- info: 'LeanVM.Guest.EndExec.aggregate_complete_exec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.aggregate_complete_exec
-
-/--
-info: 'LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children
 
 /-- info: 'LeanVM.Guest.Child.acceptableChildren_or_collide' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

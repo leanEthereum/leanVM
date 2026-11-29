@@ -173,7 +173,6 @@ OWN = [
     'LeanVM/Guest/Budget/MainCount.lean',
     'LeanVM/Guest/Budget/MainExact.lean',
     'LeanVM/Guest/Budget/Instrs.lean',
-    'LeanVM/Guest/Budget/Closed.lean',
     'LeanVM/Guest/Budget/ClosedN.lean',
     'LeanVM/Guest/Budget/ClosedP.lean',
     'LeanVM/Guest/Budget/ClosedPE.lean',

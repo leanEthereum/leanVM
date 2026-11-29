@@ -20,7 +20,7 @@ public import LeanVM.Protocol.Verifier.Defers
 A child carrying an honest proof (`HonestChild`) is one the guest program accepts
 (`AcceptableChild`) under the deployed seed: `NodeRelation`'s `ChildrenProven` gives its deferred
 claim's shape and the deferring verifier's acceptance with its fresh claim, and
-`guest_child_complete` the rest (`acceptableChildren_of_honest`). `EndExecFinal.lean` uses it to
+`guest_child_complete` the rest (`acceptableChildren_of_honest`). `ExecBackend.lean` uses it to
 run the guest program on honest children.
 
 A child whose proof the deployed verifier accepts has a true fresh claim

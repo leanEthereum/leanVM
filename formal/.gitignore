@@ -126,15 +126,6 @@ __pycache__/
 /lean_vm/LeanVM/Guest/CoreNamesMod.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
 /lean_vm/LeanVM/Cost/Decoder/GuestLanes.lean
-/lean_vm/LeanVM/Guest/Bridge/Align/
-/lean_vm/LeanVM/Guest/Bridge/AlignCtx/
-/lean_vm/LeanVM/Guest/Bridge/AllocChk/
-/lean_vm/LeanVM/Guest/Bridge/Chk/
-/lean_vm/LeanVM/Guest/Bridge/JumpCells/
-/lean_vm/LeanVM/Guest/Bridge/PairChk/
-/lean_vm/LeanVM/Guest/Bridge/ProgAl/
-/lean_vm/LeanVM/Guest/Bridge/WitChk/
-/lean_vm/LeanVM/Guest/Bridge/ProgAlData.lean
 /lean_vm/LeanVM/Guest/CoreMode/Gen/
 /lean_vm/LeanVM/Guest/CoreMode/GenW/
 /lean_vm/LeanVM/Guest/CoreMode/GenWL/

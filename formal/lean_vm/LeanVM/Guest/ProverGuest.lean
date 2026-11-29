@@ -18,8 +18,8 @@ import LeanVM.Protocol.Verifier.Load
 
 `Statement/LeanVmGuestProver.lean` writes the guest's witness generation with the statement's own
 definitions; the proofs reason about `LeanVM.Guest.Hints`, the same pushes written with
-`lean_vm`'s helpers. They agree function by function (`honestPushes_eq`); `EndExecFinal.lean` takes
-the statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The only differences
+`lean_vm`'s helpers. They agree function by function (`honestPushes_eq`); `ExecExt.lean` takes
+the statement's witness streams to the core run's pops (`guest_ext`). The only differences
 are of form: a cell of 16 bytes read lane by lane (`littleEndianLane`) rather than by
 `laneOfBytes` (equal for 16 bytes or more, `cellOfBytes_eq`), and the coverage plan's own
 structure (`coveragePlan_eq`).
