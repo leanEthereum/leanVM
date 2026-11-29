@@ -59,6 +59,7 @@ public import X86.Pilot.MerklePaths
 public import X86.Pilot.HashTh
 public import X86.Pilot.HashHasher
 public import X86.Pilot.ClmulLow
+public import X86.Pilot.NttButterfly
 public import X86.Sym.Jump
 public import X86.Code.Placed
 
@@ -486,6 +487,11 @@ theorem hashHasher [Host] (h : Host.prog = X86.Code.prog) :
 theorem clmulLow [Host] (h : Host.prog = X86.Code.prog) :
     Spec (Host.addrOf X86.Code.F.Field_clmul_low.offset) ClmulLow.Pre ClmulLow.Post :=
   ClmulLow.spec (X86.Code.F.Field_clmul_low.placed h)
+
+/-- `stable_pcs::ntt::butterfly`, `forward` over a pair of rows: its contract at its address in the program. -/
+theorem nttButterfly [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Ntt_butterfly.offset) NttButterfly.Pre NttButterfly.Post :=
+  NttButterfly.spec (X86.Code.F.Ntt_butterfly.placed h)
 
 end
 
