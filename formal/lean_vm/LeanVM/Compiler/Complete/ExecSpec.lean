@@ -148,6 +148,9 @@ structure RunHyps {κ₀ : ℕ} (W : World κ₀) (hdr : E × E) (T : Tree)
   size : T.total W.fsB ≤ 2 ^ 30
   eqns : ∀ q ∈ T.eqns W.core, ∃ i : Fin (2 ^ logMem (T.total W.fsB)), q.1 = addressOfIndex i
   log28 : logMem (T.total W.fsB) ≤ 28
+  /-- The words allocated fit below `2^28` (the executor's cells), so the frame past any instance's
+  frame is a cell. -/
+  total28 : T.total W.fsB < 2 ^ 28
   /-- `main`'s frame is not the whole memory (the executor needs a word past it). -/
   frame : W.fsB "main" < 2 ^ logMem (T.total W.fsB)
 

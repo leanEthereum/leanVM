@@ -242,7 +242,7 @@ theorem dischargeHyps_core (hW : W.Compiled) (hC : ∀ tf ∈ W.p, FnConds W tf)
     obtain ⟨tf, pf, es, vs, hfo, hw, hev, hcl⟩ := clauses_at hW hC hv hp hI ht
     obtain ⟨htf, -, hpa, hlocs⟩ := fnOf_spec hfo
     have haes : Ev.atom (.frameAddr p (r :: rs)) ∈ es := hev ▸ ha'
-    have hatom : Atom.frameAddr p (r :: rs) ∈ lAtomsK tf.core.body :=
+    have hatom : Atom.frameAddr p (r :: rs) ∈ blockAtoms tf.core.body :=
       walk_atomsK (σ := σ) _ (by rw [hw]; exact haes)
     obtain ⟨ti, ti', hpl⟩ := placed_of hW htf hpa
     obtain ⟨b, hb'⟩ := placeFn_runs hpl hatom

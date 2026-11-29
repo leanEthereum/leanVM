@@ -750,9 +750,58 @@ def entryS (tf : TracedFn) : MSt :=
     let st := st.addRun 2 tf.core.params.length
     if registeredFn tf then st.add (2 + tf.core.params.length) else st
 
+mutual
+/-- The atoms of a statement, its branches' and arms' included. -/
+def stmtAtoms : Stmt → List Atom
+  | .atom a => [a]
+  | .ite _ z n => blockAtoms z ++ blockAtoms n
+  | .match_ _ arms => armsAtoms arms
+  | _ => []
+
+/-- The atoms of a block. -/
+def blockAtoms : List Stmt → List Atom
+  | [] => []
+  | s :: ss => stmtAtoms s ++ blockAtoms ss
+
+/-- The atoms of arms. -/
+def armsAtoms : List (List Stmt) → List Atom
+  | [] => []
+  | a :: as => blockAtoms a ++ armsAtoms as
+end
+
+/-- The pointer an atom reads or writes the heap through that its placement may keep shifted: a
+load's, a heap witness's. -/
+def ptrOf : Atom → Option V
+  | .load _ p _ => some p
+  | .hint (.witness _ (.heap p _ _)) => some p
+  | _ => none
+
+/-- The cells `frameAddr` pointers kept shifted are based on (`selfFp`'s, holding the frame). -/
+def fpCells (locs : VMap Loc) (as : List Atom) : List Cell :=
+  as.filterMap fun a => match a with
+    | .frameAddr p _ =>
+        match locs[p]? with
+        | some (.shifted n _) => some n
+        | _ => none
+    | _ => none
+
+/-- **A heap pointer kept shifted is a frame address**: based on a `frameAddr`'s cell, its shift
+within the frame (a pooled product kept shifted is no pointer the executor can follow). -/
+def ptrsB (tf : TracedFn) (pf : Placed) : Bool :=
+  (blockAtoms tf.core.body).all fun a =>
+    match ptrOf a with
+    | some p =>
+        match pf.locs[p]? with
+        | some (.shifted n e) =>
+            (fpCells pf.locs (blockAtoms tf.core.body)).contains n && decide (e < pf.fn.frameSize)
+        | _ => true
+    | none => true
+
 /-- **The modedness check** of function `tf` placed as `pf`, on the hints of its hoisted code
-(`hoistFn`, as `compileTraced` runs it), each instruction's at its position. -/
+(`hoistFn`, as `compileTraced` runs it), each instruction's at its position, its shifted heap
+pointers frame addresses (`ptrsB`). -/
 def modedB (tf : TracedFn) (pf : Placed) : Bool :=
+  ptrsB tf pf &&
   match hoistFn (sigOf tf).1 pf.fn with
   | .ok l =>
       let cells := blockCells pf.locs ({}, {}) tf.core.body
