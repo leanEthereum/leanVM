@@ -4646,7 +4646,7 @@ structure Out where
   pieces : List Piece
 
 /-- The most a piece of a walk costs (`cost`). -/
-def pieceCost : ℕ := 24000
+def pieceCost : ℕ := 32000
 
 /-- The once-per-function part's cost beyond its values and fixed cells, in `cost`'s units. -/
 def staticBase : ℕ := 50
@@ -5788,7 +5788,7 @@ namespace B2CPack
 
 /-- The most cost (`ShareX.Out.cost`, `statCost`, `Piece.cost`) of the sharing checks one module
 decides. -/
-def maxShareL : ℕ := 48000
+def maxShareL : ℕ := 96000
 
 /-- The pack modules and the glue of every function's sharing check (`shares`). -/
 def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array (ℕ × ShareX.Out))
