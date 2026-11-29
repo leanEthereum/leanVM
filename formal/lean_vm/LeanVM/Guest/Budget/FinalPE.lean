@@ -127,7 +127,7 @@ theorem mainComplete_of_mainPE (fs : String → ℕ) (cert : String → V → �
     (hag : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → (hm fs 0 seed s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 "aggregate_claims" (B1.Main.hLmain fs 0 seed s w)
         [gen ^ (hm fs 0 seed s w).nc, (hm fs 0 seed s w).a394, (hm fs 0 seed s w).a400,
-          (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Core.word 133823759239872512 0]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ∀ rd, MainSegs fs seed s w (Q seed s w) rd)
@@ -206,7 +206,7 @@ theorem mainComplete_budgetPE (fs : String → ℕ) (cert : String → V → ℕ
     (hag : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → (hm fs 0 seed s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 "aggregate_claims" (B1.Main.hLmain fs 0 seed s w)
         [gen ^ (hm fs 0 seed s w).nc, (hm fs 0 seed s w).a394, (hm fs 0 seed s w).a400,
-          (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Guest.word 133823759239872512 0]
+          (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Core.word 133823759239872512 0]
         (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ∀ rd, MainSegs fs seed s w (Q seed s w) rd)

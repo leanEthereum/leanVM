@@ -19,7 +19,7 @@ A computed hint (`compHint`: neither a witness nor an allocation) reads and writ
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
