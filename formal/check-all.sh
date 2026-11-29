@@ -182,9 +182,9 @@ axioms_of() {
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
 # VCVio, CompPoly, `fast_fields` and statements, and `import all` only of the guest's generated data
 # (`Aggregation.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
-STATEMENT_DIRS=(common/Common/Statement isa/Isa/Statement snark/Snark/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
+STATEMENT_DIRS=(common/Common/Statement isa/Isa/Statement snark/Snark/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
 STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @common/CommonStatement
-  @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement)
+  @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement)
 lakefiles() {
   once lakefiles || return 0
   step "lakefiles: no option that skips the kernel"
@@ -200,7 +200,7 @@ statement() {
   lakefiles
   step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake "${STATEMENT_DIRS[@]}" \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
     fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Statement.Data"
   fi
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \

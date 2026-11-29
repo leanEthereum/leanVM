@@ -11,7 +11,7 @@ public import Common.Statement.HashSignatures
 Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Common/Statement/HashSignatures.lean`
 (`sequenceFin`, `walkChain`, `foldPath`, `buildTree`) from bounds on their steps, and the cost of a
 Keccak-256 hash over `π` in permutation calls: `⌊n / 136⌋ + 1` for `n` bytes. The schemes' key
-generation, signer and verifier are bounded with them (`Common.XmssCost`, `Common.SphincsCost`).
+generation, signer and verifier are bounded with them (`LeanXmss.Cost`, `Common.SphincsCost`).
 -/
 
 open OracleComp OracleSpec

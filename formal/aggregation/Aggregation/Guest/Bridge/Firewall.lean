@@ -17,7 +17,7 @@ open Lean Elab Command in
     `Aggregation.Guest.Bridge.RefHonest, `Aggregation.Guest.Bridge.TrackHonest, `Aggregation.Guest.Mode,
     `Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
     `Aggregation.Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Aggregation.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
-    `Aggregation.Statement.LeanVmGuest, `Common.Statement.LeanXmss, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
+    `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
     `Snark.Statement.CostMachine, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (`Common.Statement).isPrefixOf m)) ||

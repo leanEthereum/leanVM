@@ -11,7 +11,7 @@ public import Aggregation.Guest.Value.KeccakSponge
 import Aggregation.Statement.LeanVmGuest
 import LeanXmss.Scheme
 public import Sphincs.Statement.LeanSphincs
-public import Common.Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt

@@ -21,7 +21,7 @@ open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let forbidden := [`Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
     `Aggregation.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
-    `Aggregation.Statement.LeanVmGuest, `Snark.Statement.Prover, `Common.Statement.LeanXmss,
+    `Aggregation.Statement.LeanVmGuest, `Snark.Statement.Prover,
     `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine,
     `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦

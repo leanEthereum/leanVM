@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 public import Sphincs.Statement.LeanSphincs
 
 @[expose] public section

@@ -11,7 +11,7 @@ import Snark.FiatShamir.WithHashBridge
 public import Aggregation.Guest.WithHash
 import LeanDa.WithHashBridge
 import LeanDa.Commitment
-public import Common.WithHash
+public import LeanXmss.WithHash
 public import Aggregation.Guest.AcceptableChild
 public import LeanDa.WithHash
 

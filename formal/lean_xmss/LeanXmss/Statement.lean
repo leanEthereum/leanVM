@@ -2,8 +2,8 @@ module
 
 public import LeanXmss.Scheme
 public import VCVio.OracleComp.QueryTracking.WriterCost
-public import Common.Statement.LeanXmss
-public import Common.WithHash
+public import LeanXmss.Statement.LeanXmss
+public import LeanXmss.WithHash
 
 /-!
 # leanXMSS security statement

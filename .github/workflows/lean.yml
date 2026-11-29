@@ -43,7 +43,7 @@ jobs:
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement formal/fast_fields
+          python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement formal/fast_fields
       # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option).
       - name: Forbid kernel-skipping options in the lakefiles
         run: |
@@ -52,8 +52,8 @@ jobs:
       # itself), and `import all` only of the guest's generated data (`Aggregation.Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)' &&
+          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/common/Common/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement \
+              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)' &&
           ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
               | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
       - name: Restore the Lake build
@@ -66,10 +66,11 @@ jobs:
             formal/snark/.lake/build
             formal/isa/.lake/build
             formal/common/.lake/build
+            formal/lean_xmss/.lake/build
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Common/Statement/**/*.lean', 'formal/isa/Isa/Statement/**/*.lean', 'formal/snark/Snark/Statement/**/*.lean', 'formal/lean_sphincs/Sphincs/Statement/**/*.lean', 'formal/lean_da/LeanDa/Statement/**/*.lean', 'formal/aggregation/Aggregation/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/Common/Statement/**/*.lean', 'formal/isa/Isa/Statement/**/*.lean', 'formal/snark/Snark/Statement/**/*.lean', 'formal/lean_xmss/LeanXmss/Statement/**/*.lean', 'formal/lean_sphincs/Sphincs/Statement/**/*.lean', 'formal/lean_da/LeanDa/Statement/**/*.lean', 'formal/aggregation/Aggregation/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
           restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/aggregation/lean-toolchain', 'formal/aggregation/lake-manifest.json', 'formal/*/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
@@ -89,7 +90,7 @@ jobs:
         working-directory: formal/aggregation
         run: |
           python3 -I ../lake-build.py . AggregationStatement @snark/SnarkStatement @isa/IsaStatement \
-            @common/CommonStatement @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement
+            @common/CommonStatement @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -100,6 +101,7 @@ jobs:
             formal/snark/.lake/build
             formal/isa/.lake/build
             formal/common/.lake/build
+            formal/lean_xmss/.lake/build
             formal/lean_sphincs/.lake/build
             formal/lean_da/.lake/build
             formal/fast_fields/.lake/build

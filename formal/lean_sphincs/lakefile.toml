@@ -18,6 +18,12 @@ weak.linter.concreteInstances = false
 name = "common"
 path = "../common"
 
+# leanXMSS's statement, for the known-answer executable, which tests both schemes
+# (cli/SignatureKat.lean); the libraries import none of it.
+[[require]]
+name = "lean-xmss-security"
+path = "../lean_xmss"
+
 # Pinned as the statement pins it, ahead of VCVio's inherited one.
 [[require]]
 name = "CompPoly"

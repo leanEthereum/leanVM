@@ -1,7 +1,7 @@
 module
 
 public import Aggregation.Statement.LeanVmGuestBatching
-public import Common.Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Statement.LeanDa
 public import Aggregation.Statement.Data.Bytecode

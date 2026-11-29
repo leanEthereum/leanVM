@@ -16,7 +16,7 @@ open Lean Elab Command in
   let env ← getEnv
   let forbidden := [`Snark.Prover, `Isa.Execute, `Aggregation.Prover, `Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges,
     `Snark.Facts.Verifier, `Aggregation.Guest.Logic, `Aggregation.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
-    `Common, `Snark.Statement.LeanVm, `Aggregation.Statement.LeanVmGuest, `Common.Statement.LeanXmss, `Sphincs.Statement.LeanSphincs,
+    `Common, `Snark.Statement.LeanVm, `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
     `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine, `Aggregation.Statement.Theorems,
     `Aggregation.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦

@@ -14,7 +14,7 @@ import Aggregation.Guest.B1.Bits.Meaning
 import Aggregation.Statement.LeanVmGuest
 import LeanXmss.Scheme
 public import Sphincs.Statement.LeanSphincs
-public import Common.Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt

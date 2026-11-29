@@ -1,6 +1,6 @@
 name = "lean-xmss-security"
 version = "0.1.0"
-defaultTargets = ["LeanXmss", "XmssSecurity", "XmssSecurity.Tests.QueryBudget"]
+defaultTargets = ["LeanXmssStatement", "LeanXmss", "XmssSecurity", "XmssSecurity.Tests.QueryBudget"]
 
 [leanOptions]
 warningAsError = true
@@ -34,6 +34,11 @@ rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+# leanXMSS, the statement's (`LeanXmss/Statement/LeanXmss.lean`): definitions only, importing no proof.
+[[lean_lib]]
+name = "LeanXmssStatement"
+globs = ["LeanXmss.Statement.+"]
 
 [[lean_lib]]
 name = "LeanXmss"

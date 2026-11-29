@@ -10,7 +10,7 @@ public import Aggregation.Guest.B1.Sig.Codeword
 public import Aggregation.Guest.B1.Sig.Shifts
 public import Aggregation.Guest.B1.Sig.Digest80
 public import Aggregation.Guest.B1.Sig.XmssT
-public import Common.WithHash
+public import LeanXmss.WithHash
 public import Aggregation.Guest.WithHash
 
 /-!

@@ -1,7 +1,7 @@
 module
 
 public import Common.CostCombinators
-public import Common.Statement.LeanXmss
+public import LeanXmss.Statement.LeanXmss
 
 @[expose] public section
 
@@ -17,13 +17,12 @@ and only serve to keep the whole game's calls below `2^128` (`Common.SufCma.stro
 
 open OracleComp OracleSpec
 open HashSig HashSig.OverPermutation
+open Common
 
-namespace Common.XmssCost
+namespace LeanXmss.Cost
 
 -- Elaborating a combinator's bound at a literal size otherwise unfolds the combinator.
 attribute [local irreducible] sequenceFin walkChain foldPath buildTree
-
-open LeanXmss
 
 /-- The permutation calls of a tweakable hash. -/
 def thCost : ℕ := 8
@@ -289,7 +288,8 @@ theorem sign_cost (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Mes
 
 end KeyGenerationAndSigning
 
-open KeyGenerationAndSigning Verification
+open LeanXmss.Cost.KeyGenerationAndSigning LeanXmss.Cost.Verification
+  LeanXmss.KeyGenerationAndSigning LeanXmss.Verification
 
 /-- **leanXMSS's total**: key generation, `2^32` signing requests and the verification stay below
 `2^128` permutation calls. -/
@@ -317,4 +317,4 @@ theorem sufCmaScheme_verify_cost (publicKey : PublicKey) (forgery : Forgery) :
       permutationCallCost verifyCost :=
   verify_cost _ _ _
 
-end Common.XmssCost
+end LeanXmss.Cost

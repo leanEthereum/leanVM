@@ -58,7 +58,7 @@ any \lean{Statement/}.
 \item \lean{common/Common/Statement/RandomPermutation.lean}: the model, its oracles $\pi$ and $\pi^{-1}$, query costs and logs.
 \item \lean{common/Common/Statement/SufCma.lean}: the single-key SUF-CMA game and \lean{StronglyUnforgeable}.
 \item \lean{common/Common/Statement/HashSignatures.lean}: the tweakable hash, chain, path fold and tree both schemes share.
-\item \lean{common/Common/Statement/LeanXmss.lean}, \lean{lean_sphincs/Sphincs/Statement/LeanSphincs.lean}: the two schemes and their end statements.
+\item \lean{lean_xmss/LeanXmss/Statement/LeanXmss.lean}, \lean{lean_sphincs/Sphincs/Statement/LeanSphincs.lean}: the two schemes and their end statements.
 \item \lean{common/Common/Statement/Field.lean}: $\mathbb{F} = \mathrm{GF}(2^{64})$, $\mathbb{E} = \mathrm{GF}(2^{128})$.
 \item \lean{common/Common/Statement/Verifier/Transcript.lean}: the Fiat-Shamir duplex sponge, the verifier's language and its run on a proof.
 \item \lean{lean_da/LeanDa/Statement/LeanDa.lean}: LeanDA, its relation and games, and its three end statements.
@@ -282,7 +282,7 @@ In the signature games $q$ counts the adversary's own calls of $\pi$ and $\pi^{-
 \subsection*{The signature schemes}
 
 \paragraph{leanXMSS} (\lean{LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable},
-\lean{common/Common/Statement/LeanXmss.lean}): a single key is strongly unforgeable under chosen-message attack
+\lean{lean_xmss/LeanXmss/Statement/LeanXmss.lean}): a single key is strongly unforgeable under chosen-message attack
 (multi-key security is not stated: a guessing reduction would have to simulate the other keys' key
 generation and signing as its own, charged, calls, so it does not give $k\cdot(q+\mathit{slack})\cdot2^{-127}$ for
 $k$ keys; a direct multi-key bound, the public parameters acting as salts, is plausible but not proved).

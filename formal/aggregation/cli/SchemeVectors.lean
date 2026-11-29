@@ -1,5 +1,5 @@
 import Sphincs.Statement.LeanSphincs
-import Common.Statement.LeanXmss
+import LeanXmss.Statement.LeanXmss
 import Common.Statement.Fast.Keccak
 import Snark.Cli.Common
 
@@ -7,7 +7,7 @@ import Snark.Cli.Common
 # `scheme-vectors`: EthLib's test vectors on the statement's signature schemes, compiled
 
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Sphincs/Statement/LeanSphincs.lean`, `Common/Statement/LeanXmss.lean`, over Keccak-f[1600] in `Id`) on their
+(`Sphincs/Statement/LeanSphincs.lean`, `LeanXmss/Statement/LeanXmss.lean`, over Keccak-f[1600] in `Id`) on their
 EthLib test vectors as the crates vendor them (`lean_sphincs/tests/lean_sphincs/ethlib` and
 `lean_xmss/tests/lean_xmss/ethlib` under this repository's `crates`, `../../crates`; the first
 argument overrides it) and on leanSPHINCS's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`):

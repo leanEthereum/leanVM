@@ -11,7 +11,6 @@ import Common.StaticSwap
 import Common.AdvBudget
 import Common.CostCombinators
 import Common.SequenceFin
-import Common.XmssCost
 import Common.ByteArray
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a

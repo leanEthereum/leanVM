@@ -1,10 +1,10 @@
 import XmssSecurity.Rpm
-import Common.WithHash
+import LeanXmss.WithHash
 
 /-! # The end theorem of leanXMSS
 
 `XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/Rpm.lean`) proves
-`LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`Common/Statement/LeanXmss.lean`): in the
+`LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`LeanXmss/Statement/LeanXmss.lean`): in the
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
 most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) · 2^-127`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification

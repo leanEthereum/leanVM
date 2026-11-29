@@ -8,7 +8,7 @@ module
 
 public import Aggregation.Guest.B1.Sig.Bytes
 public import Aggregation.Guest.B1.Sig.Shapes
-public import Common.WithHash
+public import LeanXmss.WithHash
 public import Aggregation.Guest.WithHashBridge
 public import Aggregation.Guest.WithHash
 import Common.SequenceFin
