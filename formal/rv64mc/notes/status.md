@@ -78,7 +78,7 @@ Family totals are `class count/instructions`.
 | 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | A | Table/KeccakP8P2j `nextWeightsW` (windowed, `NextWeights.Pre` with `FromIterET.PreT`, from the functional total `nextWeightsF`, `Proof/Runtime/FromIterEW`, post `FromIterET.PostT` and `NextWeights.Post`; at the image's range `products_eq` gives `Model.nextWeightsRust`); the first `NextWeights.spec` stays unproved | env; clmul table |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
 | 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
-| 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | D | - | - |
+| 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | A | Table/BusP8P6 `claimsFromW` (windowed; a live `Vec` of the two claims) | env |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
 | 165 | `<alloc::vec::Vec<usize> as core::clone::Clone>::clone @verifier` | 49 | A | Table/LayoutP8P5c `LayoutP8P5c.cloneUsizeW` (windowed, from the functional total `LayoutP8P5c.cloneUsizeF`, `Proof/Runtime/CloneUsizeF`: `CloneT`'s total contract with the source's words `ws` copied into the result's buffer; the source apart from the result's slot, which is written before `memcpy` reads the source) | env |
@@ -135,11 +135,11 @@ Family totals are `class count/instructions`.
 | --- | --- | --- | --- | --- | --- |
 | 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance (unprovable: no `ProofSafe`, reads apart from writes missing); use VerifyBusBalance.specR (Spec/Bus/BusR) | - |
 | 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck (unprovable: no `ProofSafe`, transcript may overlap the stack arguments); use TableSumcheck.specR (Spec/Bus/BusR) | - |
-| 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` | stack_point (131) |
+| 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` (over the first `StackPoint.spec`, too strong: vacuous); Table/BusP8P6 `onStackW` (windowed, `OnStack.Post` and `OnStackT.PostT`, adding `OnStackT.PreT` and every placement's `variables ≤ stack_log`) | env |
 | 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | - | - |
-| 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | D | - | - |
+| 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | A | Table/BusP8P6 `columnClaimW` (windowed; `ColumnClaimAt` of the claim) | env |
 | 158 | `verifier::bus::verify_bus_balance::{closure#2} @verifier` | 145 | D | - | - |
 
 ### Verifier.Bytecode (A 1/287, C 3/349, D 3/421)
@@ -270,7 +270,7 @@ Family totals are `class count/instructions`.
 | 101 | `<verifier::multilinear::Placement>::eq_above` | 34 | A | Table/MultilinearP8P0 `eqAboveW` (windowed, `Proof/Bridge/EqAboveW`, of `Spec/Multilinear/EqAbove`'s post) | env; clmul table |
 | 102 | `verifier::multilinear::selector_point` | 67 | A | Table/Multilinear `selectorPoint`; Table/MultilinearP8P1 `selectorPoint` | env |
 | 108 | `verifier::multilinear::poly_eval` | 39 | A | Table/Multilinear `polyEval`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `polyEvalOwn` (Proof/Multilinear/PolyEvalOwn) | none |
-| 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | C | Spec/Multilinear/StackPoint | - |
+| 131 | `<verifier::multilinear::Placement>::stack_point` | 32 | A | Table/MultilinearP8P6 `stackPointW` (windowed; `StackPoint.Post` under `variables ≤ stack_log`: the first `StackPoint.spec` does not bound `variables`, and where it exceeds `stack_log` by more than `2^63` the code's word difference is small and the result is not the Model's, argued in `Proof/Multilinear/StackPointW`, not refuted by a run) | env |
 | 137 | `verifier::multilinear::eq_kernel` | 102 | A | Table/MultilinearP8P2k `eqKernelW` (windowed, from the functional total `eqKernelF`, `Proof/Multilinear/EqKernelW`: `EqKernel.PreR`, the slot in the caller's frame, to `FreshVecE` of `Model.eqKernelRust point`; the first contract `EqKernel.spec` is false, slot may overlap the point) | from_elem::<E> (58), Scaled::new (96); env; clmul table; data: Scaled::new constant (InData) |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
