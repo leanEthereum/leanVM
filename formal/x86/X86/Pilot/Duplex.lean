@@ -142,7 +142,8 @@ there; the count zero; every other byte as it was but `self` and the stack; the 
 def Post (m m' : MachineData) : Prop :=
   (∀ j < 25, word m'.dmem (selfOf m + BitVec.ofNat 64 (24 + 8 * j)) = (lane (keccakF1600 (inp m)) j).toBitVec) ∧
     word m'.dmem (selfOf m + BitVec.ofNat 64 320) = 0 ∧
-    SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m) 328 p ∨ InRange (F m) 920 p) ∧ Saved m m'
+    SameOutside m.dmem m'.dmem (fun p => InRange (selfOf m + BitVec.ofNat 64 24) 200 p ∨
+      InRange (selfOf m + BitVec.ofNat 64 320) 8 p ∨ InRange (F m) 920 p) ∧ Saved m m'
 
 theorem spec {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) KeccakF.Pre KeccakF.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) : Spec (Host.addrOf k) Pre Post := by
@@ -419,9 +420,8 @@ theorem spec {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Kecca
       fun o ho => load_eq (r := 0) rfl (hpre.sMap.of_kept hk6) ho
     have hL6' : ∀ o, o + 8 ≤ 248 → (Sym.load 1 o 8).eval ED = word st6.data.dmem (Fr m + BitVec.ofNat 64 o) :=
       fun o ho => load_eq (r := 1) rfl (hmFr.of_kept hk6) ho
-    have hf7 : SameOutside st6.data.dmem st7.data.dmem (InRange (selfOf m + BitVec.ofNat 64 0) (328 - 0)) :=
-      hm7.sameOutside_range hwf6 hwwD (r := 0) (sz := 328) (lo := 0) (hi := 328) rfl hpre.sNw (by decide)
-    simp only [BitVec.add_zero, Nat.sub_zero] at hf7
+    have hf7 : SameOutside st6.data.dmem st7.data.dmem (InRange (selfOf m + BitVec.ofNat 64 320) (328 - 320)) :=
+      hm7.sameOutside_range hwf6 hwwD (r := 0) (sz := 328) (lo := 320) (hi := 328) rfl hpre.sNw (by decide)
     have hret : word st6.data.dmem (Fr m + BitVec.ofNat 64 240) = word m.dmem (rspOf m) := by
       rw [hslot 240 (by omega) (by omega), hw1 240 (by omega), hs240, ← hR]
       exact load_eq (r := 1) rfl hmFr (by decide)
@@ -434,18 +434,18 @@ theorem spec {k : Nat} (hp : Placed code k) (hkf : Spec (Labels.label kfL) Kecca
       rfl
     · refine (hf1.trans (hf2.trans (hf3.trans (hf4.trans (hf5.trans (hf6.trans hf7)))))).mono fun p h => ?_
       rcases h with h | (h | h) | h | (h | h) | h | (h | h) | h
-      · exact .inr ((show InRange (F m + BitVec.ofNat 64 680) 240 p from h).widen (by omega) hn920 (by omega))
+      · exact .inr (.inr ((show InRange (F m + BitVec.ofNat 64 680) 240 p from h).widen (by omega) hn920 (by omega)))
       · rw [hFr8] at h
-        exact .inr (h.widen (by omega) hn920 (by omega))
-      · exact .inr (h.widen (by omega) hn920 (by omega))
-      · exact .inr ((show InRange (F m + BitVec.ofNat 64 680) 136 p from h).widen (by omega) hn920 (by omega))
+        exact .inr (.inr (h.widen (by omega) hn920 (by omega)))
+      · exact .inr (.inr (h.widen (by omega) hn920 (by omega)))
+      · exact .inr (.inr ((show InRange (F m + BitVec.ofNat 64 680) 136 p from h).widen (by omega) hn920 (by omega)))
       · rw [hFr8] at h
-        exact .inr (h.widen (by omega) hn920 (by omega))
-      · exact .inr (h.mono (by omega))
-      · exact .inr ((show InRange (F m + BitVec.ofNat 64 680) 8 p from h).widen (by omega) hn920 (by omega))
-      · exact .inl (h.widen (by omega) hpre.sNw (by omega))
-      · exact .inr (h.widen (by omega) hn920 (by omega))
+        exact .inr (.inr (h.widen (by omega) hn920 (by omega)))
+      · exact .inr (.inr (h.mono (by omega)))
+      · exact .inr (.inr ((show InRange (F m + BitVec.ofNat 64 680) 8 p from h).widen (by omega) hn920 (by omega)))
       · exact .inl h
+      · exact .inr (.inr (h.widen (by omega) hn920 (by omega)))
+      · exact .inr (.inl h)
     · refine ⟨fun r hr => ?_, hk6.trans (hm7.kept hwf6), hm7.df.trans (hsv6.2.2.trans (hm5.df.trans
         (hsv4.2.2.trans (hm3.df.trans (hsv2.2.2.trans hm1.df)))))⟩
       have hcases : r = .rbx ∨ r = .r14 ∨ r = .r15 ∨ r ∈ kept3 := by cases r <;> simp_all [calleeSaved, kept3]
