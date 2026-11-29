@@ -82,11 +82,6 @@ section Stmts
 
 set_option linter.unusedVariables false
 
-/-- `emitS` at `.atom`. -/
-noncomputable def sAtom (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (a : Core.Atom) (st : St) : St :=
-      match pop st with
-      | (s, st0) => emitAtom X loc s a (plumbs X s.pre st0)
-
 /-- `emitS` at `.ite`, its blocks walked by `rz` and `rn`. -/
 noncomputable def sIte (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (c : Core.V) (z n : List Core.Stmt) (rz rn : St → St) (st : St) : St :=
       match pop st with
@@ -210,6 +205,104 @@ noncomputable def aCons (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : ℕ
 noncomputable def lNil (st : St) : St :=
   need (fasOk st st.fas) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
 
+/-- `emitAtom` at `.const`. -/
+noncomputable def atConst (X : Ctx) (loc : Trie ℕ) (s : Site) (d : Core.V) (x : E) (st : St) : St :=
+      bif Nat.beq s.form 1 then need (availSet st.sc (cellOf loc d) (.lit (limbNat x 0) (limbNat x 1))) 10 st
+      else setConst (cellOf loc d) (limbNat x 0) (limbNat x 1) st
+
+/-- `emitAtom` at `.add`. -/
+noncomputable def atAdd (X : Ctx) (loc : Trie ℕ) (s : Site) (d : Core.V) (a : Core.V) (b : Core.V) (st : St) : St :=
+      bif Nat.beq s.form 1 then need (availXor st.sc (cellOf loc d) (cellOf loc a) (cellOf loc b)) 11 st
+      else putArith (cellOf loc d) (.xor (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
+
+/-- `emitAtom` at `.mul`. -/
+noncomputable def atMul (X : Ctx) (loc : Trie ℕ) (s : Site) (d : Core.V) (a : Core.V) (b : Core.V) (st : St) : St :=
+      bif Nat.beq s.form 1 then need (availMul st.sc (cellOf loc d) (cellOf loc a) (cellOf loc b)) 12 st
+      else putArith (cellOf loc d) (.mul (cellOf loc a) (cellOf loc b) (cellOf loc d)) st
+
+/-- `emitAtom` at `.copy`. -/
+noncomputable def atCopy (X : Ctx) (loc : Trie ℕ) (s : Site) (d : Core.V) (s' : Core.V) (st : St) : St :=
+      bif Nat.beq (cellOf loc d) (cellOf loc s') then st
+      else put (.mul (cellOf loc s') (cell0 s) (cellOf loc d)) (need (holds st.sc (cell0 s) 1) 13 st)
+
+/-- `emitAtom` at `.load`. -/
+noncomputable def atLoad (X : Ctx) (loc : Trie ℕ) (s : Site) (d : Core.V) (p : Core.V) (off : ℕ) (st : St) : St :=
+      bif Nat.beq s.form 1 then need (availLoad st.sc (cellOf loc d) (cellOf loc p) off) 18 st
+      else bif Nat.beq s.form 2 then
+        (match getF st.sc.fa (cellOf loc p) with
+          | some (b, e, _) => put (.deref b (Nat.add e off) (cellOf loc d) .cell) st
+          | none => push (.fail 17) st)
+      else put (.deref (cellOf loc p) off (cellOf loc d) .cell) st
+
+/-- `emitAtom` at `.assertEq`. -/
+noncomputable def atAssertEq (X : Ctx) (loc : Trie ℕ) (s : Site) (a : Core.V) (b : Core.V) (st : St) : St :=
+      put (.mul (cellOf loc a) (cell0 s) (cellOf loc b)) (need (holds st.sc (cell0 s) 1) 14 st)
+
+/-- `emitAtom` at `.assertNe`. -/
+noncomputable def atAssertNe (X : Ctx) (loc : Trie ℕ) (s : Site) (x : Core.V) (i : Core.V) (p : Core.V) (st : St) : St :=
+      setAvail (cellOf loc p) (.set (cellOf loc p) (.lit 1 0))
+        (bif Nat.beq s.form 1 then
+          put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) (put (.set (cellOf loc p) (.lit 1 0)) st)
+        else push (.set (cellOf loc p) (.lit 1 0)) (put (.mul (cellOf loc x) (cellOf loc i) (cellOf loc p)) st))
+
+/-- `emitAtom` at `.rangeCheck`. -/
+noncomputable def atRangeCheck (X : Ctx) (loc : Trie ℕ) (s : Site) (x : Core.V) (y : Core.V) (t1 : Core.V) (t2 : Core.V) (k : Core.V) (st : St) : St :=
+      setAvail (cellOf loc t2) (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+        (put (.deref (cellOf loc y) 0 (cellOf loc t2) .cell)
+          (put (.mul (cellOf loc y) (cellOf loc x) (cellOf loc k))
+            (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st)))
+
+/-- `emitAtom` at `.assertInK`. -/
+noncomputable def atAssertInK (X : Ctx) (loc : Trie ℕ) (s : Site) (a : Core.V) (b : Core.V) (st : St) : St :=
+      put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
+
+/-- `emitAtom` at `.keccak`. -/
+noncomputable def atKeccak (X : Ctx) (loc : Trie ℕ) (s : Site) (ins : List Core.V) (outs : List Core.V) (iO : Bool) (oO : Bool) (st : St) : St :=
+  emitKeccak (cellsOf loc ins) (cellsOf loc outs) iO oO st
+
+/-- `emitAtom` at `.frameAddr`. -/
+noncomputable def atFrameAddr (X : Ctx) (loc : Trie ℕ) (s : Site) (p : Core.V) (run : List Core.V) (st : St) : St :=
+      match cellsOf loc run with
+      | r0 :: rs =>
+          bif fpOk X st.sc (cell0 s) && runCells r0 (r0 :: rs) then fileFa (cellOf loc p) (cell0 s) r0 st
+          else push (.fail 16) st
+      | [] => push (.fail 16) st
+
+/-- `emitAtom` at `.hint`. -/
+noncomputable def atHint (X : Ctx) (loc : Trie ℕ) (s : Site) (h : Core.Hint) (st : St) : St :=
+  hintW loc h st
+
+/-- `emitAtom` at `.touch`. -/
+noncomputable def atTouch (X : Ctx) (loc : Trie ℕ) (s : Site) (t : Core.V) (p : Core.V) (st : St) : St :=
+  put (.deref (cellOf loc p) 0 (cellOf loc t) .cell) st
+
+/-- `emitAtom`, one dispatch on the atom to its kind's function. -/
+noncomputable def emitAtomK (X : Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom) (st : St) : St :=
+  Core.Atom.casesOn (motive := fun _ ↦ St) a
+    (fun x0 x1 ↦ atConst X loc s x0 x1 st)
+    (fun x0 x1 x2 ↦ atAdd X loc s x0 x1 x2 st)
+    (fun x0 x1 x2 ↦ atMul X loc s x0 x1 x2 st)
+    (fun x0 x1 ↦ atCopy X loc s x0 x1 st)
+    (fun x0 x1 x2 ↦ atLoad X loc s x0 x1 x2 st)
+    (fun x0 x1 ↦ atAssertEq X loc s x0 x1 st)
+    (fun x0 x1 x2 ↦ atAssertNe X loc s x0 x1 x2 st)
+    (fun x0 x1 x2 x3 x4 ↦ atRangeCheck X loc s x0 x1 x2 x3 x4 st)
+    (fun x0 x1 ↦ atAssertInK X loc s x0 x1 st)
+    (fun x0 x1 x2 x3 ↦ atKeccak X loc s x0 x1 x2 x3 st)
+    (fun x0 x1 ↦ atFrameAddr X loc s x0 x1 st)
+    (fun x0 ↦ atHint X loc s x0 st)
+    (fun x0 x1 ↦ atTouch X loc s x0 x1 st)
+
+theorem emitAtomK_eq (X : Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom) (st : St) :
+    emitAtomK X loc s a st = emitAtom X loc s a st := by
+  cases a <;> rfl
+
+/-- `emitS` at `.atom`. -/
+noncomputable def sAtom (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (a : Core.Atom) (st : St) : St :=
+      match pop st with
+      | (s, st0) => emitAtomK X loc s a (plumbs X s.pre st0)
+
+
 
 end Stmts
 
@@ -283,7 +376,7 @@ theorem emitArms_cons (a : List Core.Stmt) (as : List (List Core.Stmt)) (first j
         (fun j ↦ emitArms X loc fs np first jn one fpc nx sc0 ent j as) st := by
   simp only [emitArms, aCons]; rfl
 theorem emitS_atom (a : Core.Atom) (st : St) : emitS X loc fs np (.atom a) st = sAtom X loc fs np a st := by
-  simp only [emitS, sAtom]
+  simp only [emitS, sAtom, emitAtomK_eq]
 theorem emitS_ite (c : Core.V) (z n : List Core.Stmt) (st : St) :
     emitS X loc fs np (.ite c z n) st = sIte X loc fs np c z n (emitL X loc fs np z) (emitL X loc fs np n) st := by
   simp only [emitS, sIte]; rfl
@@ -342,6 +435,108 @@ theorem walkA_eq (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       rw [walkA_cons, h1, h2, emitArms_cons]
 end
 
+
+/-! ## A window's step -/
+
+/-- **A window's walk**: the statements `ss` from state `st`, no test at their end (`Emit/Win.lean`'s
+`emitF`), each statement's walk on the recursor (`walkS`), the state forced before it. -/
+noncomputable def emitFK (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (ss : List Core.Stmt) (st : St) : St :=
+  List.rec (motive := fun _ ↦ St → St) (fun st ↦ st)
+    (fun s _ r st ↦ r (walkS X loc fs np s (chainOk s (forceS st)))) ss st
+
+theorem emitFK_nil (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (st : St) : emitFK X loc fs np [] st = st := rfl
+
+theorem emitFK_cons (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (s : Core.Stmt) (ss : List Core.Stmt) (st : St) :
+    emitFK X loc fs np (s :: ss) st = emitFK X loc fs np ss (emitS X loc fs np s (chainOk s st)) := by
+  show emitFK X loc fs np ss (walkS X loc fs np s (chainOk s (forceS st))) = _
+  rw [walkS_eq, forceS_eq]
+
+/-! ## The code's check
+
+`lockstep`, `instrOk` and `List.reverse` are structural recursions and one `match` on a pair of
+instructions; the kernel's forms below walk on the recursors and dispatch once on each side. -/
+
+/-- `perm3` on `Nat.beq`. -/
+def perm3K (x y z p q r : ℕ) : Bool :=
+  (Nat.beq x p && Nat.beq y q && Nat.beq z r) || (Nat.beq x q && Nat.beq y p && Nat.beq z r) ||
+  (Nat.beq x p && Nat.beq y r && Nat.beq z q) || (Nat.beq x r && Nat.beq y p && Nat.beq z q) ||
+  (Nat.beq x q && Nat.beq y r && Nat.beq z p) || (Nat.beq x r && Nat.beq y q && Nat.beq z p)
+
+theorem beq_eq_nat_beq (a b : ℕ) : (a == b) = Nat.beq a b := by
+  cases h : Nat.beq a b
+  · simpa using Nat.ne_of_beq_eq_false h
+  · simpa using Nat.eq_of_beq_eq_true h
+
+theorem perm3K_eq (x y z p q r : ℕ) : perm3K x y z p q r = perm3 x y z p q r := by
+  simp only [perm3K, perm3, beq_eq_nat_beq]
+
+/-- `instrOk` at an `XOR`. -/
+def okXor (a b c : ℕ) : EInstr → Bool
+  | .xor x y z => perm3K a b c x y z
+  | _ => false
+
+/-- `instrOk` at a `MUL`. -/
+def okMul (a b c : ℕ) : EInstr → Bool
+  | .mul x y z => Nat.beq c z && ((Nat.beq a x && Nat.beq b y) || (Nat.beq a y && Nat.beq b x))
+  | _ => false
+
+/-- `instrOk` at a `SET`. -/
+noncomputable def okSet (X : Ctx) (o k0 k1 : ℕ) : EInstr → Bool
+  | .set o' k => Nat.beq o o' && immOk X k0 k1 k
+  | _ => false
+
+/-- `instrOk` at a `DEREF`. -/
+def okDeref (X : Ctx) (o1 o2 o3 : ℕ) (m : DerefMode) : EInstr → Bool
+  | .deref p1 p2 p3 m' => Nat.beq o1 p1 && Nat.beq o2 p2 && Nat.beq o3 p3 && modeEq m m'
+  | .slot x first d => Nat.beq o1 x && Nat.beq o2 (Nat.add X.tblBase first) && Nat.beq o3 d && modeEq m .cell
+  | _ => false
+
+/-- `instrOk` at a `JUMP`. -/
+def okJump (a b c : ℕ) : EInstr → Bool
+  | .jump x y z => Nat.beq a x && Nat.beq b y && Nat.beq c z
+  | _ => false
+
+/-- `instrOk` at a `KECCAK`. -/
+def okKeccak (m0 m1 m2 m3 t b8 cap out : ℕ) (iO oO : Bool) (oc : KeccakOutputCells) : EInstr → Bool
+  | .keccak n0 n1 n2 n3 t' b8' cap' out' iO' oO' oc' =>
+      Nat.beq m0 n0 && Nat.beq m1 n1 && Nat.beq m2 n2 && Nat.beq m3 n3 && Nat.beq t t' &&
+        Nat.beq b8 b8' && Nat.beq cap cap' && Nat.beq out out' && iO == iO' && oO == oO' && outEq oc oc'
+  | _ => false
+
+/-- `instrOk`, one dispatch on each side. -/
+noncomputable def instrOkK (X : Ctx) (i : OffsetInstruction) (e : EInstr) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) i (fun a b c ↦ okXor a b c e) (fun a b c ↦ okMul a b c e)
+    (fun o k0 k1 ↦ okSet X o k0 k1 e) (fun o1 o2 o3 m ↦ okDeref X o1 o2 o3 m e) (fun a b c ↦ okJump a b c e)
+    (fun m0 m1 m2 m3 t b8 cap out iO oO oc ↦ okKeccak m0 m1 m2 m3 t b8 cap out iO oO oc e)
+
+theorem instrOkK_eq (X : Ctx) (i : OffsetInstruction) (e : EInstr) : instrOkK X i e = instrOk X i e := by
+  cases i <;> cases e <;> simp only [instrOkK, okXor, okMul, okSet, okDeref, okJump, okKeccak, instrOk, perm3K_eq]
+
+/-- `lockstep` on the recursor. -/
+noncomputable def lockstepK (X : Ctx) (code : List OffsetInstruction) : List EInstr → Bool :=
+  List.rec (motive := fun _ ↦ List EInstr → Bool)
+    (fun es ↦ List.casesOn (motive := fun _ ↦ Bool) es true fun _ _ ↦ false)
+    (fun i _ r es ↦ List.casesOn (motive := fun _ ↦ Bool) es false fun e es ↦ instrOkK X i e && r es) code
+
+theorem lockstepK_eq (X : Ctx) : ∀ (code : List OffsetInstruction) (es : List EInstr),
+    lockstepK X code es = lockstep X code es
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | i :: is, e :: es => by
+      show (instrOkK X i e && lockstepK X is es) = _
+      rw [instrOkK_eq, lockstepK_eq X is es, lockstep]
+
+/-- `l.reverse ++ acc` on the recursor. -/
+def revK {α : Type} (l : List α) : List α → List α :=
+  List.rec (motive := fun _ ↦ List α → List α) (fun acc ↦ acc) (fun a _ r acc ↦ r (a :: acc)) l
+
+theorem revK_eq {α : Type} : ∀ (l acc : List α), revK l acc = l.reverse ++ acc
+  | [], _ => rfl
+  | a :: l, acc => by
+      show revK l (a :: acc) = _
+      rw [revK_eq l, List.reverse_cons, List.append_assoc, List.singleton_append]
+
 /-! ## The check -/
 
 /-- `run`, on the recursor walk. -/
@@ -360,7 +555,7 @@ noncomputable def tblOk (X : Ctx) (jt : Trie ℕ) (tbl : List (ℕ × Imm)) : Bo
 /-- The checks of a final state: the code is its output, its table obligations hold, and, with
 `fresh`, it met no freshness violation. -/
 noncomputable def finalOk (X : Ctx) (jt : Trie ℕ) (code : List OffsetInstruction) (fresh : Bool) (st : St) : Bool :=
-  lockstep X code st.out.reverse && tblOk X jt st.tbl && (!fresh || Nat.beq st.bad 0)
+  lockstepK X code (revK st.out []) && tblOk X jt st.tbl && (!fresh || Nat.beq st.bad 0)
 
 /-- **The emitter's check, for the kernel**: one run of the walk, its final state checked. -/
 noncomputable def emitOkK (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
@@ -370,23 +565,13 @@ noncomputable def emitOkK (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices)
 theorem emitOkK_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} (h : emitOkK X jt cf A code fresh = true) :
     (emitOk X cf A code && tablesOk X jt cf A) = true ∧ (fresh = true → freshOk X cf A = true) := by
-  simp only [emitOkK, finalOk, runK_eq, Bool.and_eq_true] at h
+  simp only [emitOkK, finalOk, runK_eq, lockstepK_eq, revK_eq, List.append_nil, Bool.and_eq_true] at h
   obtain ⟨⟨h1, h2⟩, h3⟩ := h
   refine ⟨?_, fun hf ↦ ?_⟩
   · simp only [emitOk, emit, tablesOk, Bool.and_eq_true]
     exact ⟨h1, h2⟩
   · subst hf
     simpa [freshOk] using h3
-
-
-/-- The emitter's check and three further tests (a pack's `staticAll`, `retOk`, `arityOk`), each decided
-on its own: `emitOkK` for the first two. -/
-theorem emitOk_and_of {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {s r a : Bool} (h : emitOkK X jt cf A code fresh = true) (h' : (s && r && a) = true) :
-    (emitOk X cf A code && tablesOk X jt cf A && s && r && a) = true := by
-  have h1 := (emitOkK_spec h).1
-  simp only [Bool.and_eq_true] at h1 h' ⊢
-  exact ⟨⟨⟨h1, h'.1.1⟩, h'.1.2⟩, h'.2⟩
 
 end
 end LeanVM.Guest.Emit
