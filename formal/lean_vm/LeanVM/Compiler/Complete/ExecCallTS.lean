@@ -531,11 +531,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     ⟨((fireH_bq h2).2 ((hbd.2 r).2)).2, ((fireH_bq h2).2 ((hbd.2 r).2)).1⟩
   have hnxt : IW.bufsOf (hintsAt X.cx pos) ≠ [] → X.nxtOf nb nc = X.I.cur + (X.bufs.take nb).sum := by
     intro hne
-    have hnc : nc = 0 := by
-      by_contra hn0
-      exact hne (hres2 (hA.res (by omega))).2
-    subst hnc
-    simp [nxtOf]
+    exact nxtOf_nil (hA.take_nil fun r => hne (hres2 r).2) nb
   obtain ⟨as, a2, rfl, hhint, hg2, hI2⟩ := hH X hX pos hpos _ _ st st1 st2 h1 h2 hop en nb _ a hA.inv
     hp.lead hpairs hnxt
   rw [nxtOf_add] at hI2
@@ -644,7 +640,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
   obtain ⟨hsite, hneq⟩ : siteOk (loopTable X.W.p) X.tf.core.body c = true ∧ c.callee ≠ X.tf.core.name := by
     have hl := hE.loopOk
     simp only [loopB, Bool.and_eq_true, List.all_eq_true, bne_iff_ne, ne_eq] at hl
-    exact hl.1 c hcs
+    exact hl.1.1 c hcs
   have hnl : X.W.core.loop X.f = true → (calls en1).length + 1 < X.kids.length := fun hl =>
     Env.not_last hX hE he hpfx1 (by rw [hcf]; exact hneq) hl
   have hkB : X.kidsB[(calls en1).length]? = some k := kidsB_get hkk hnl
@@ -703,11 +699,7 @@ theorem ts_call (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
     have hr2 : st2.res = false := by
       by_contra hr
       exact hne ((fireH_bq h3).2 (by simpa [MSt.add] using hr)).1
-    have hnc : (calls en1).length = 0 := by
-      by_contra hn0
-      have := hres2 (hA.res (by omega))
-      rw [hr2] at this; simp at this
-    rw [hnc]; simp [nxtOf]
+    exact nxtOf_nil (hA.take_nil fun r => by rw [(hres2 r).1] at hr2; cases hr2) nb1
   have hresP : ResVal X.M X.U X.fp (X.nxtOf nb1 (calls en1).length +
       ((X.bufs.drop nb1).take (IW.bufsOf moved).length).sum) (k.block X.W.fsB X.W.core.loop)
       (X.xh (callRes c)) := by

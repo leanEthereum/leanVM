@@ -64,6 +64,26 @@ def callSitesArms : List (List PStmt) → List CallSite
 end
 
 mutual
+/-- The callees of a placed block's loop helper closing calls. -/
+def loopNexts : List PStmt → List String
+  | [] => []
+  | .loopNext _ callee _ _ _ _ _ _ :: ss => callee :: loopNexts ss
+  | .ite _ _ _ _ zero _ _ _ nonzero :: ss => loopNexts zero ++ loopNexts nonzero ++ loopNexts ss
+  | .chain _ _ _ _ _ _ _ stages :: ss => loopNextsStages stages ++ loopNexts ss
+  | _ :: ss => loopNexts ss
+
+/-- The loop helper closing calls' callees of a chain's stages. -/
+def loopNextsStages : List (List (List PStmt)) → List String
+  | [] => []
+  | st :: sts => loopNextsArms st ++ loopNextsStages sts
+
+/-- The loop helper closing calls' callees of a stage's arms. -/
+def loopNextsArms : List (List PStmt) → List String
+  | [] => []
+  | a :: as => loopNexts a ++ loopNextsArms as
+end
+
+mutual
 /-- The fused dispatches of a placed block: callees, frame pointer cell, selector cell. -/
 def dispatchSites : List PStmt → List (List String × Cell × Cell)
   | [] => []
@@ -203,12 +223,14 @@ def loopFnB (lps : Loops) (tf : TracedFn) : Bool :=
     | none => false
 
 /-- **The loop counts of a placement** `pf` of `tf`, for the loop table `lps`: its call sites'
-counts are their callees' runs (`siteOk`), its dispatches call no loop helper (`dispatchOk`), and
-no call site or dispatch names the function itself (a loop helper's closing call is no call
-site). -/
+counts are their callees' runs (`siteOk`), its dispatches call no loop helper (`dispatchOk`), no
+call site or dispatch names the function itself (a loop helper's closing call is no call site),
+and a loop helper's closing call (`loopNext`, whose callee frame is the next one, reserved with
+the loop's block) is only a loop helper's. -/
 def loopB (lps : Loops) (tf : TracedFn) (pf : Placed) : Bool :=
   (callSites pf.fn.body).all (fun cs => siteOk lps tf.core.body cs && cs.callee != tf.core.name) &&
-    (dispatchSites pf.fn.body).all (fun d => dispatchOk d && !d.1.contains tf.core.name)
+    (dispatchSites pf.fn.body).all (fun d => dispatchOk d && !d.1.contains tf.core.name) &&
+    ((loopNexts pf.fn.body).isEmpty || tf.core.loop)
 
 end
 end LeanVM.Compiler.Complete

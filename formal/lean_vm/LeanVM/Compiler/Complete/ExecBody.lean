@@ -35,6 +35,23 @@ theorem dispatchSites_cons (s : PStmt) (ss : List PStmt) :
     dispatchSites (s :: ss) = dispatchSites [s] ++ dispatchSites ss := by
   cases s <;> simp [dispatchSites]
 
+theorem loopNexts_cons (s : PStmt) (ss : List PStmt) : loopNexts (s :: ss) = loopNexts [s] ++ loopNexts ss := by
+  cases s <;> simp [loopNexts]
+
+theorem loopNextsArms_sub : ∀ {pas : List (List PStmt)} {pa : List PStmt}, pa ∈ pas →
+    ∀ g ∈ loopNexts pa, g ∈ loopNextsArms pas
+  | _ :: _, _, h, g, hg => by
+      rcases List.mem_cons.mp h with rfl | h
+      · simp [loopNextsArms, hg]
+      · simp [loopNextsArms, loopNextsArms_sub h g hg]
+
+theorem loopNextsStages_sub : ∀ {sts : List (List (List PStmt))} {st : List (List PStmt)}, st ∈ sts →
+    ∀ g ∈ loopNextsArms st, g ∈ loopNextsStages sts
+  | _ :: _, _, h, g, hg => by
+      rcases List.mem_cons.mp h with rfl | h
+      · simp [loopNextsStages, hg]
+      · simp [loopNextsStages, loopNextsStages_sub h g hg]
+
 theorem callSitesArms_sub : ∀ {pas : List (List PStmt)} {pa : List PStmt}, pa ∈ pas →
     ∀ c ∈ callSites pa, c ∈ callSitesArms pas
   | _ :: _, _, h, c, hc => by
@@ -67,30 +84,36 @@ namespace IW
 
 variable (X : IW)
 
-/-- The call sites and dispatches of a block are the function's. -/
+/-- The call sites, dispatches and loop helper closing calls of a block are the function's. -/
 def InB (ps : List PStmt) : Prop :=
-  (∀ c ∈ callSites ps, c ∈ callSites X.pf.fn.body) ∧ (∀ d ∈ dispatchSites ps, d ∈ dispatchSites X.pf.fn.body)
+  (∀ c ∈ callSites ps, c ∈ callSites X.pf.fn.body) ∧ (∀ d ∈ dispatchSites ps, d ∈ dispatchSites X.pf.fn.body) ∧
+    ∀ g ∈ loopNexts ps, g ∈ loopNexts X.pf.fn.body
 
 variable {X}
 
 theorem InB.cons {s : PStmt} {ss : List PStmt} (h : X.InB (s :: ss)) : X.InB [s] ∧ X.InB ss :=
   ⟨⟨fun c hc => h.1 c (by rw [callSites_cons]; exact List.mem_append_left _ hc),
-      fun d hd => h.2 d (by rw [dispatchSites_cons]; exact List.mem_append_left _ hd)⟩,
+      fun d hd => h.2.1 d (by rw [dispatchSites_cons]; exact List.mem_append_left _ hd),
+      fun g hg => h.2.2 g (by rw [loopNexts_cons]; exact List.mem_append_left _ hg)⟩,
     ⟨fun c hc => h.1 c (by rw [callSites_cons]; exact List.mem_append_right _ hc),
-      fun d hd => h.2 d (by rw [dispatchSites_cons]; exact List.mem_append_right _ hd)⟩⟩
+      fun d hd => h.2.1 d (by rw [dispatchSites_cons]; exact List.mem_append_right _ hd),
+      fun g hg => h.2.2 g (by rw [loopNexts_cons]; exact List.mem_append_right _ hg)⟩⟩
 
 theorem InB.ite {h : List LHint} {c bdest sfp : Cell} {zero : List PStmt} {hasElse : Bool} {edest one : Cell}
     {nonzero : List PStmt} (hb : X.InB [.ite h c bdest sfp zero hasElse edest one nonzero]) :
     X.InB zero ∧ X.InB nonzero :=
-  ⟨⟨fun c hc => hb.1 c (by simp [callSites, hc]), fun d hd => hb.2 d (by simp [dispatchSites, hd])⟩,
-    ⟨fun c hc => hb.1 c (by simp [callSites, hc]), fun d hd => hb.2 d (by simp [dispatchSites, hd])⟩⟩
+  ⟨⟨fun c hc => hb.1 c (by simp [callSites, hc]), fun d hd => hb.2.1 d (by simp [dispatchSites, hd]),
+      fun g hg => hb.2.2 g (by simp [loopNexts, hg])⟩,
+    ⟨fun c hc => hb.1 c (by simp [callSites, hc]), fun d hd => hb.2.1 d (by simp [dispatchSites, hd]),
+      fun g hg => hb.2.2 g (by simp [loopNexts, hg])⟩⟩
 
 theorem InB.chain {h : List LHint} {join x entry one sfp : Cell} {firsts : List ℕ}
     {stages : List (List (List PStmt))} (hb : X.InB [.chain h join x entry one sfp firsts stages]) :
     ∀ st ∈ stages, ∀ pa ∈ st, X.InB pa := fun _ hst _ hpa =>
   ⟨fun c hc => hb.1 c (by simp [callSites, callSitesStages_sub hst c (callSitesArms_sub hpa c hc)]),
-    fun d hd => hb.2 d (by
-      simp [dispatchSites, dispatchSitesStages_sub hst d (dispatchSitesArms_sub hpa d hd)])⟩
+    fun d hd => hb.2.1 d (by
+      simp [dispatchSites, dispatchSitesStages_sub hst d (dispatchSitesArms_sub hpa d hd)]),
+    fun g hg => hb.2.2 g (by simp [loopNexts, loopNextsStages_sub hst g (loopNextsArms_sub hpa g hg)])⟩
 
 variable (X) (ck : List (Opcode → ℕ)) (kret khalt : Prop)
 
@@ -119,7 +142,8 @@ structure BodyHyps : Prop where
   call : ∀ (h : List LHint) (c : CallSite), c ∈ callSites X.pf.fn.body →
     X.TS ck X.Fin kret khalt (.call h c)
   loop : ∀ (h : List LHint) (callee : String) (nfp entry oc one : Cell) (args : List Cell)
-    (consts : List (ℕ × ℕ × ℕ)), X.TS ck X.Fin kret khalt (.loopNext h callee nfp entry oc one args consts)
+    (consts : List (ℕ × ℕ × ℕ)), callee ∈ loopNexts X.pf.fn.body →
+    X.TS ck X.Fin kret khalt (.loopNext h callee nfp entry oc one args consts)
   disp : ∀ (h : List LHint) (callees : List String) (nfp joinCell x entry one : Cell) (first : ℕ)
     (args rets : List Cell), (callees, nfp, x) ∈ dispatchSites X.pf.fn.body →
     X.TS ck X.Fin kret khalt (.dispatch h callees nfp joinCell x entry one first args rets)
@@ -137,9 +161,10 @@ theorem stmt_tracked (H : X.BodyHyps ck kret khalt) : ∀ s : PStmt, X.InB [s] �
   | .chain h join x entry one sfp firsts stages, hb =>
       H.chain h join x entry one sfp firsts stages (stages_tracked H stages hb.chain)
   | .call h c, hb => H.call h c (hb.1 c (by simp [callSites]))
-  | .loopNext h callee nfp entry oc one args consts, _ => H.loop h callee nfp entry oc one args consts
+  | .loopNext h callee nfp entry oc one args consts, hb =>
+      H.loop h callee nfp entry oc one args consts (hb.2.2 _ (by simp [loopNexts]))
   | .dispatch h callees nfp joinCell x entry one first args rets, hb =>
-      H.disp h callees nfp joinCell x entry one first args rets (hb.2 _ (by simp [dispatchSites]))
+      H.disp h callees nfp joinCell x entry one first args rets (hb.2.1 _ (by simp [dispatchSites]))
   | .ret h one, _ => ts_ret X H.ok H.head H.jump ck kret khalt H.ret H.fnx H.frets h one
   | .halt h one dest, _ => H.halt h one dest
 
@@ -170,7 +195,7 @@ end
 
 /-- **The function's body runs tracked.** -/
 theorem body_tracked (H : X.BodyHyps ck kret khalt) : X.TL ck X.Fin kret khalt X.pf.fn.body :=
-  block_tracked H _ ⟨fun _ h => h, fun _ h => h⟩
+  block_tracked H _ ⟨fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 end IW
 
