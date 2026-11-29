@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex, Once, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 static NUM_THREADS: OnceLock<usize> = OnceLock::new();
 
@@ -89,14 +89,14 @@ struct Pool {
 /// Idempotent warm-up: spawn the workers and run one empty dispatch, which waits for every worker,
 /// so the pool exists before any timed work.
 pub fn init() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| for_each(num_threads(), |_| {}));
+    static INIT: OnceLock<()> = OnceLock::new();
+    INIT.get_or_init(|| for_each(num_threads(), |_| {}));
 }
 
 fn pool() -> &'static Pool {
-    static POOL: OnceLock<&'static Pool> = OnceLock::new();
+    static POOL: OnceLock<Pool> = OnceLock::new();
     POOL.get_or_init(|| {
-        let pool: &'static Pool = Box::leak(Box::new(Pool {
+        let build = || Pool {
             state: Mutex::new(State {
                 generation: 0,
                 job: None,
@@ -109,16 +109,45 @@ fn pool() -> &'static Pool {
             counter: AtomicUsize::new(0),
             dispatch: Mutex::new(()),
             panic: Mutex::new(None),
-        }));
-        // The dispatcher is worker 0.
-        for id in 1..num_threads() {
+        };
+        start_workers(num_threads(), build, |id, start| {
             std::thread::Builder::new()
                 .name(format!("parallel-{id}"))
-                .spawn(move || worker_main(pool, id))
-                .expect("failed to spawn a pool worker");
-        }
-        pool
+                .spawn(move || {
+                    if started(start) {
+                        worker_main(POOL.wait(), id);
+                    }
+                })
+                .map(drop)
+        })
+        .expect("failed to spawn a pool worker")
     })
+}
+
+type Startup = Arc<Mutex<bool>>;
+
+fn started(start: Startup) -> bool {
+    *start.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Keep workers out of their permanent loop until the whole pool exists. Dropping the
+/// unpublished gate on a launch error releases the workers that did start.
+fn start_workers(
+    count: usize,
+    build: impl FnOnce() -> Pool,
+    mut spawn: impl FnMut(usize, Startup) -> std::io::Result<()>,
+) -> std::io::Result<Pool> {
+    if count == 1 {
+        return Ok(build());
+    }
+    let start = Arc::new(Mutex::new(false));
+    let mut ready = start.lock().unwrap();
+    for id in 1..count {
+        spawn(id, Arc::clone(&start))?;
+    }
+    let pool = build();
+    *ready = true;
+    Ok(pool)
 }
 
 fn worker_main(pool: &'static Pool, id: usize) {
@@ -510,6 +539,24 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn partial_start_releases_workers() {
+        let mut first = None;
+        let result = start_workers(
+            3,
+            || unreachable!(),
+            |id, start| {
+                if id == 2 {
+                    return Err(std::io::ErrorKind::WouldBlock.into());
+                }
+                first = Some(std::thread::spawn(move || !started(start)));
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(e) if e.kind() == std::io::ErrorKind::WouldBlock));
+        assert!(first.unwrap().join().unwrap());
+    }
 
     #[test]
     #[should_panic(expected = "already runs")]
