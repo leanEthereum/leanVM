@@ -179,6 +179,7 @@ sym_walk mTail := run code jumps cutsM 69 STl
 theorem mLoop_copy : copyOk mLoop.S0.mem 1 0 0 0 32 = true := by decide +kernel
 theorem mLoop_writes : writesBelow mLoop.S0 [(1, 32)] = true := by decide +kernel
 theorem mLoop_keeps : keeps SL mLoop.S0 = true := by decide +kernel
+theorem mLoop_only : writesOnly mLoop.S0 [1] = true := by decide +kernel
 theorem mTail_head : copyOk mTail.S0.mem 2 0 0 0 32 = true := by decide +kernel
 theorem mTail_tail : copyOk mTail.S0.mem 3 0 1 0 32 = true := by decide +kernel
 theorem mTail_writes : writesBelow mTail.S0 [(2, 32), (3, 32), (4, 40)] = true := by decide +kernel
@@ -338,6 +339,101 @@ theorem entry_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     | exact absurd hc.1 (mask4 _ (by rw [hx]; exact h65))
     | exact absurd hc.1 (mask2 _ (by rw [hx]; exact h65))
     | (have := congrArg BitVec.toNat hc.1; rw [hx, show (1#64 : BitVec 64).toNat = 1 from rfl] at this; omega)
+
+omit [Host] in
+/-- `c + x` for the immediate `c = -32`, `x` at least 32. -/
+theorem add_m32 (x : Nat) (h : 32 ≤ x) (h' : x < 2 ^ 64) :
+    BitVec.ofNat 64 18446744073709551584 + BitVec.ofNat 64 x = BitVec.ofNat 64 (x - 32) := by
+  apply BitVec.eq_of_toNat_eq
+  rw [BitVec.toNat_add, show (BitVec.ofNat 64 18446744073709551584).toNat = 2 ^ 64 - 32 from rfl,
+    BitVec.toNat_ofNat, BitVec.toNat_ofNat]
+  omega
+
+/-- **A turn**: from the loop's head with `i` turns done, the machine reaches it with `i + 1` done or the tail. -/
+theorem loop_mid {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState)
+    (hI : Inv k m i st) : Eventually (step1 Host.exe) (fun st' => Inv k m (i + 1) st' ∨ AtTail k m (i + 1) st') st := by
+  have hsmall := hpre.small
+  have hlt := hI.lt
+  have s0 := hpre.sNw
+  have d0 := hpre.dNw
+  have ds := hpre.ds
+  unfold NoWrap at s0 d0
+  unfold Apart at ds
+  let RL : List (BitVec 64 × Nat) := [(src m + BitVec.ofNat 64 (32 * i), 32), (dst m + BitVec.ofNat 64 (32 * i), 32)]
+  let EL := Env.ofMachine st.data RL
+  have hwf : EL.WF := Env.wf_of ⟨⟨(hpre.sMap.shift (by omega)).of_kept hI.saved.2, hpre.sNw.shift (by omega) (by omega)⟩,
+    ⟨(hpre.dMap.shift (by omega)).of_kept hI.saved.2, hpre.dNw.shift (by omega) (by omega)⟩, trivial⟩
+    (by
+      have := (hpre.ds.symm.shift hpre.sNw hpre.dNw (o := 32 * i) (m := 32) (o' := 32 * i) (m' := 32) (by omega)
+        (by omega) (by decide) (by decide))
+      simpa [EL, RL, List.pairwise_cons] using this)
+  have hm : Match EL SL st.data :=
+    match_ofMachine ⟨rfl, rfl, trivial⟩ trivial trivial trivial
+      ⟨hI.rdi.trans (BitVec.add_zero _).symm, hI.r8.trans (BitVec.add_zero _).symm, trivial⟩
+  have hrdx : EL.regs .rdx = BitVec.ofNat 64 (len m - 32 * i) := hI.rdx
+  have hnext : BitVec.ofNat 64 18446744073709551584 + EL.regs .rdx = BitVec.ofNat 64 (len m - 32 * (i + 1)) := by
+    rw [hrdx, add_m32 _ (by omega) (by omega)]; congr 1
+  have hpost : ∀ d : MachineData, Match EL mLoop.S0 d →
+      Saved m d ∧ (∀ t < 32 * (i + 1), d.dmem.get? (dst m + BitVec.ofNat 64 t) =
+        some ((m.dmem.get? (src m + BitVec.ofNat 64 t)).getD 0)) ∧
+      SameOutside m.dmem d.dmem (InRange (dst m) (len m)) := fun d hd => by
+    have hfr : SameOutside st.data.dmem d.dmem (InRange (dst m + BitVec.ofNat 64 (32 * i)) 32) :=
+      hd.sameOutside_one hwf (r := 1) mLoop_only rfl
+    refine ⟨hI.saved.trans (hm.saved hd hwf rfl mLoop_keeps), fun t ht => ?_, fun q hq => ?_⟩
+    · by_cases hti : t < 32 * i
+      · rw [hfr _ (by range_omega)]
+        exact hI.copied t hti
+      · obtain ⟨j, rfl⟩ : ∃ j, t = 32 * i + j := ⟨t - 32 * i, by omega⟩
+        have hc := hd.copy mLoop_copy (bd := dst m + BitVec.ofNat 64 (32 * i))
+          (bs := src m + BitVec.ofNat 64 (32 * i)) rfl (by decide) rfl (show j < 32 by omega)
+        rw [Nat.zero_add, BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add] at hc
+        rw [hc]
+        show some ((st.data.dmem.get? (src m + BitVec.ofNat 64 (32 * i + j))).getD 0) = _
+        rw [hI.frame _ (by range_omega)]
+    · rw [hfr q fun h => hq (h.widen (by omega) hpre.dNw (by omega)), hI.frame q hq]
+  refine walk_then hp mLoop hwf (by walk_ret) hI.pc hm ⟨fun st' ⟨hm', hc, hpc⟩ => ?_,
+    fun st' ⟨hm', hc, hpc⟩ => ?_, trivial⟩
+  · obtain ⟨hsv, hcp, hfr⟩ := hpost _ hm'
+    walk_conds at hc
+    rw [hnext] at hc
+    obtain ⟨h1, h2⟩ := hc
+    unfold BitVec.ult at h1
+    have e1 := of_decide_eq_false h1
+    rw [BitVec.toNat_ofNat, show (32#64 : BitVec 64).toNat = 32 from rfl] at e1
+    simp only [Width.bits] at e1
+    rw [Nat.mod_eq_of_lt (by omega)] at e1
+    have e2 : len m - 32 * (i + 1) ≠ 32 := fun h => h2 (by rw [h])
+    refine .done _ (.inl ⟨hpc, by omega, (hm'.regs .rdx _ rfl).trans ?_, (hm'.regs .rdi _ rfl).trans ?_,
+      (hm'.regs .r8 _ rfl).trans ?_, (hm'.regs .rax _ rfl).trans hI.rax, (hm'.regs .rsi _ rfl).trans hI.rsi,
+      (hm'.regs .rcx _ rfl).trans hI.rcx, (hm'.regs .rsp _ rfl).trans hI.rsp, hsv, hcp, hfr⟩)
+    · rw [eval_lit_add]; exact hnext
+    · rw [eval_lit_add, show (Sym.reg .rdi).eval EL = _ from hI.rdi, BitVec.add_comm, BitVec.add_assoc,
+        ← BitVec.ofNat_add]; congr 2
+    · rw [eval_lit_add, show (Sym.reg .r8).eval EL = _ from hI.r8, BitVec.add_comm, BitVec.add_assoc,
+        ← BitVec.ofNat_add]; congr 2
+  · obtain ⟨hsv, hcp, hfr⟩ := hpost _ hm'
+    have hle : len m - 32 * (i + 1) ≤ 32 := by
+      rcases Nat.lt_or_ge 32 (len m - 32 * (i + 1)) with h | h
+      · exfalso
+        have e1 : BitVec.ult (BitVec.ofNat 64 (len m - 32 * (i + 1))) 32#64 = false := by
+          unfold BitVec.ult
+          rw [BitVec.toNat_ofNat, show (32#64 : BitVec 64).toNat = 32 from rfl, Nat.mod_eq_of_lt (by omega)]
+          exact decide_eq_false (by omega)
+        have e2 : (BitVec.ofNat 64 (len m - 32 * (i + 1)) == 32#64) = false := by
+          rw [beq_eq_false_iff_ne]
+          intro h'
+          have := congrArg BitVec.toNat h'
+          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega), show (32#64 : BitVec 64).toNat = 32 from rfl] at this
+          omega
+        have h := hc.1
+        simp only [SBool.eval, CmpOp.apply, low_W64, eval_lit_add] at h
+        rw [show (Sym.reg Reg64.rdx).eval EL = EL.regs .rdx from rfl, hnext,
+          show (Sym.lit 32).eval EL = 32#64 from rfl, e1, e2] at h
+        simp at h
+      · exact h
+    exact .done _ (.inr ⟨hpc, by omega, by omega, (hm'.regs .rax _ rfl).trans hI.rax,
+      (hm'.regs .rsi _ rfl).trans hI.rsi, (hm'.regs .rcx _ rfl).trans hI.rcx, (hm'.regs .rsp _ rfl).trans hI.rsp,
+      hsv, hcp, hfr⟩)
 
 end
 

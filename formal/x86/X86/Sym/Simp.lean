@@ -34,6 +34,10 @@ theorem eval_add_lit (a : Sym) (c : Nat) :
     (Sym.bin .add .W64 a (.lit c)).eval env = a.eval env + BitVec.ofNat 64 c := by
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
 
+theorem eval_lit_add (c : Nat) (a : Sym) :
+    (Sym.bin .add .W64 (.lit c) a).eval env = BitVec.ofNat 64 c + a.eval env := by
+  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+
 end
 
 /-- Unfolds the evaluation of symbolic values and booleans to `BitVec` terms. -/
