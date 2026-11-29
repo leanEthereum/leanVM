@@ -2318,9 +2318,11 @@ class Function:
 
 
 def module(mod, what, imports, parts):
+    """A module of `parts`, elaborated one declaration after another (`Elab.async` off): as parallel tasks they contend
+    for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
             'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n\n'
-            'set_option maxRecDepth 100000\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
+            'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 
 def lean_mod(*parts, root='GenHL'):
