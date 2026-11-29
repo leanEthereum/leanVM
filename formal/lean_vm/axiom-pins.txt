@@ -9,7 +9,8 @@ LeanVM.soundnessRpmAS_le_statement
 LeanVM.completeness_holds
 LeanVM.Cost.Bounds.AS.extractL_cost
 LeanVM.Cost.Bounds.AS.asPrice_le
-LeanVM.Cost.encodeValue_decoded_injective
+LeanVM.Machine.simulate
+LeanVM.Machine.encode_decoding_injective
 LeanVM.Guest.Batch.batch_sound_holds
 LeanVM.Guest.End.decode_binds
 LeanVM.Guest.End.guest_sound

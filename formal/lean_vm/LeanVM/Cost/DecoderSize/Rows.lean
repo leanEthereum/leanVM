@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Cost.Decoder.GuestTables
 public import LeanVM.Cost.Decoder.GuestLanes
-public import Statement.CostMachine
+public import LeanVM.Cost.Machine
 
 /-!
 # The size of the guest's packed table of frame cells, by chunks: the definitions

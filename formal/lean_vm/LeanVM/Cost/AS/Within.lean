@@ -26,19 +26,25 @@ public section
   2 ^ max 58 (2 * μ + 9) +
     (N + 2 ^ 30) * (Nat.log2 (N + 2) + 3) ^ 2 * (2 ^ 15 + 2 * (Nat.log2 (N + 2) + 1))
 
-/-- The budget is within the statement's: `2^max(58, 2μ + 9) ≤ 2^58 + 2^(2μ + 9)`, and
+/-- **Eight times the budget is within the statement's** (`Machine.leanVmKnowledgeExtractorBudget`,
+the translation's factor, `Machine.simulate`): `2^max(58, 2μ + 9) ≤ 2^58 + 2^(2μ + 9)`, and
 `2D ≤ 2L`. -/
-theorem asBudget_le_statement (μ N : ℕ) : asBudget μ N ≤ leanVmKnowledgeExtractorBudget μ N := by
-  unfold asBudget leanVmKnowledgeExtractorBudget
+theorem asBudget_le_statement (μ N : ℕ) :
+    8 * asBudget μ N ≤ Machine.leanVmKnowledgeExtractorBudget μ N := by
+  unfold asBudget Machine.leanVmKnowledgeExtractorBudget
   dsimp only
   generalize Nat.log2 (N + 2) = d
   have hmax : 2 ^ max 58 (2 * μ + 9) ≤ 2 ^ 58 + 2 ^ (2 * μ + 9) := by
     rcases le_total 58 (2 * μ + 9) with h | h
     · rw [max_eq_right h]; exact Nat.le_add_left _ _
     · rw [max_eq_left h]; exact Nat.le_add_right _ _
-  have hD : (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1)) ≤
-      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 3)) :=
-    Nat.mul_le_mul_left _ (by omega)
+  have h12 : 2 ^ (2 * μ + 12) = 8 * 2 ^ (2 * μ + 9) := by
+    rw [show 2 * μ + 12 = (2 * μ + 9) + 3 by omega, pow_add]; ring
+  have hD : 8 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) ≤
+      (N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 18 + 16 * (d + 3)) := by
+    rw [show 8 * ((N + 2 ^ 30) * (d + 3) ^ 2 * (2 ^ 15 + 2 * (d + 1))) =
+      (N + 2 ^ 30) * (d + 3) ^ 2 * (8 * (2 ^ 15 + 2 * (d + 1))) by ring]
+    exact Nat.mul_le_mul_left _ (by omega)
   omega
 
 /-- An index's price per query. -/

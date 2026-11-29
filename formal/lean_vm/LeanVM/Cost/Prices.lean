@@ -1,17 +1,17 @@
 module
 
-public import Statement.CostMachine
+public import LeanVM.Cost.Machine
 
 /-!
 # The budgets' exact prices
 
 The closed-form prices `lean_vm` proves of the compiled extractor's parts and of the compiled
-guest decoder (`Cost/Bounds/`, `Cost/AS/Bounds/`), natural-number formulas only. The statement's
-budgets are short upper bounds on them: `leanVmKnowledgeExtractorBudget`
-(`Statement/CostMachine.lean`) above the agreement-set extractor's price wherever it extracts, at
-the stack size the proof announces (`asPrice_within`, `Cost/AS/End.lean`), and
-`guestWitnessDecoderBudget` (`Statement/LeanVmGuest.lean`) above `guestDecoderPriceAt` on every valid
-execution (`decoderPriceWithinBudget`, `Cost/Bounds/Guest/Budget.lean`).
+guest decoder (`Cost/Bounds/`, `Cost/AS/Bounds/`), natural-number formulas only. Short upper
+bounds on them: `asBudget` (`Cost/AS/Within.lean`) above the agreement-set extractor's price
+wherever it extracts, at the stack size the proof announces (`asPrice_within`, `Cost/AS/End.lean`),
+and `Cost.decoderBudget` (`Cost/Machine.lean`) above `guestDecoderPriceAt` on every valid execution
+(`decoderPriceWithinBudget`, `Cost/Bounds/Guest/Budget.lean`). The statement's budgets are eight
+times them, on its own machine (`Machine.simulate`).
 -/
 
 /-! ## The extractor's parts

@@ -17,7 +17,7 @@ public import LeanVM.Cost.Prices
 
 **`decoderPriceWithinBudget : DecoderPriceWithinBudget`**: on every valid execution of the guest,
 the decoder program's price is within `guestDecoderPriceAt (2^κ)` (`Cost/Prices.lean`,
-`decoderPrice_le_exact`), within the statement's `guestWitnessDecoderBudget` (`Statement/LeanVmGuest.lean`;
+`decoderPrice_le_exact`), within `Cost.decoderBudget` (`Cost/Machine.lean`;
 `guestDecoderPriceAt_le_budget_add`). The composition (`decTop_cost`, `Bounds/Guest/DecTop.lean`) at:
 
 * the reader at `1271` (`readerClosure_cost`), the replay of at most `steps + 1` states
@@ -317,7 +317,7 @@ theorem decoderPriceWithinBudget : DecoderPriceWithinBudget := fun input t hv �
   rw [LeanVM.Guest.guest_logSize] at h
   have h2 := guestDecoderPriceAt_le_budget_add (M := 2 ^ t.logMemorySize) hv.1.2.1
     (steps_lt_of_valid hv)
-  unfold guestWitnessDecoderBudget
+  unfold Cost.decoderBudget
   refine h.trans (h2.trans ?_)
   have hκ : 70 * t.logMemorySize + 374 ≤ 2474 := by have : t.logMemorySize ≤ 30 := hv.1.2.1; omega
   have hM : 1 ≤ 2 ^ t.logMemorySize := Nat.one_le_two_pow

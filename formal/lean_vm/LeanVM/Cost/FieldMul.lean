@@ -1,6 +1,6 @@
 module
 
-public import Statement.CostMachine
+public import LeanVM.Cost.Machine
 public import FastFields.FieldWords
 
 /-!

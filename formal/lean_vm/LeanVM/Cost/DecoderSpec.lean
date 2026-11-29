@@ -12,9 +12,9 @@ top's bodies (`decTopC`, `Decoder/Top.lean`). On every valid execution `t` of th
 output is the encoding of the deployed decoder's decoding `End.decode t.memory`: the entry runs
 the top on the program, `κ` and the memory vector (`outputWithin_decoderEntry`), the top's spec
 gives its value (`decTopC.costSpec`), which is `End.decode` (`decTop_eq`). Its size is within
-`guestWitnessDecoderSizeBound` (`Cost/DecoderSize.lean`).
+`Cost.decoderSizeBound` (`Cost/DecoderSize.lean`).
 
-Its price within the budget (`DecoderPriceWithinBudget`, `guestWitnessDecoderBudget`) is a hypothesis
+Its price within the budget (`DecoderPriceWithinBudget`, `Cost.decoderBudget`) is a hypothesis
 here, so that this module does not import the cost bounds; `Cost/Bounds/Guest/Budget.lean` proves
 it (`LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget`), and `LeanVM.lean` composes the two.
 -/
@@ -38,9 +38,9 @@ theorem decoderProgram_entry : compiledGuestWitnessDecoder[0]? = some (decoderEn
     decTopC.costIdx) :=
   decoderProgramOf_entry decoderProgram_indices_increasing
 
-/-- **The program's size** is within `guestWitnessDecoderSizeBound`. -/
-theorem decoderProgram_size_le : compiledGuestWitnessDecoder.size ≤ guestWitnessDecoderSizeBound :=
-  decoderProgram_size_le_measured.trans (by unfold guestWitnessDecoderSizeBound; decide +kernel)
+/-- **The program's size** is within `Cost.decoderSizeBound`. -/
+theorem decoderProgram_size_le : compiledGuestWitnessDecoder.size ≤ Cost.decoderSizeBound :=
+  decoderProgram_size_le_measured.trans (by unfold Cost.decoderSizeBound; decide +kernel)
 
 /-- **The program's price** on an execution: the top's on the program, `κ` and the memory vector,
 and the entry's `13`. -/
@@ -58,7 +58,7 @@ noncomputable def memoryDecoder (t : Execution LeanVM.Guest.guestProgram) : Deco
 /-- **The program computes the deployed decoder**, within any budget covering its price. -/
 theorem outputWithin_decoderProgram (t : Execution LeanVM.Guest.guestProgram) {b : ℕ}
     (hb : decoderProgramPrice LeanVM.Guest.guestProgram t ≤ b) :
-    outputWithin compiledGuestWitnessDecoder guestWitnessDecoderSizeBound b
+    outputWithin compiledGuestWitnessDecoder Cost.decoderSizeBound b
         (encodeGuestWitnessDecoderInput LeanVM.Guest.guestProgram t) =
       some (encodeValue (memoryDecoder t)) := by
   have h : memoryDecoder t = decTop LeanVM.Guest.guestProgram t.logMemorySize (memoryVector t.memory) :=
@@ -69,11 +69,11 @@ theorem outputWithin_decoderProgram (t : Execution LeanVM.Guest.guestProgram) {b
       (memoryVector t.memory)) hb
 
 /-- **The decoder program's price is within its budget** on every valid execution of the guest
-(`guestWitnessDecoderBudget`, `Statement/LeanVmGuest.lean`): the fact the decoder's specification takes,
+(`Cost.decoderBudget`, `Cost/Machine.lean`): the fact the decoder's specification takes,
 proved by `LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget` (`Cost/Bounds/Guest/Budget.lean`). -/
 @[expose] def DecoderPriceWithinBudget : Prop :=
   ∀ input (t : Execution LeanVM.Guest.guestProgram), ValidExecution LeanVM.Guest.guestProgram input t →
-    decoderProgramPrice LeanVM.Guest.guestProgram t ≤ guestWitnessDecoderBudget t
+    decoderProgramPrice LeanVM.Guest.guestProgram t ≤ Cost.decoderBudget t
 
 /-- The specification for `memoryDecoder`. -/
 theorem decoderProgram_spec_memoryDecoder (hprice : DecoderPriceWithinBudget) :
