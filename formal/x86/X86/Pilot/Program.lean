@@ -77,6 +77,7 @@ public import X86.Pilot.WrittenTask
 public import X86.Pilot.DotRowsTask
 public import X86.Pilot.FoldStateTask
 public import X86.Pilot.FieldDot
+public import X86.Pilot.MbuFrame
 public import X86.Sym.Jump
 public import X86.Spec.Kit
 public import X86.Code.Placed
@@ -594,6 +595,12 @@ theorem fieldDot [Host] (h : Host.prog = X86.Code.prog) :
   have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
   have hf := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
   exact FieldDot.spec (X86.Code.F.Field_dot.placed h) hm hf
+
+/-- `F128x8::mul_base_unreduced` with its frame and the callee-saved registers, for callers that keep state across it:
+its contract at its address in the program. -/
+theorem mulBaseUnreducedS [Host] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.Mul_base_unreduced.offset) MulBaseUnreduced.Pre MbuFrame.PostS :=
+  MbuFrame.spec (X86.Code.F.Mul_base_unreduced.placed h)
 
 end
 
