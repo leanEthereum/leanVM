@@ -70,7 +70,8 @@ elab "omega_only" " [" ts:term,* "]" : tactic => withMainContext do
       keep := keep.push fv
   clearPropsExcept keep
   evalTactic (← `(tactic| try simp -failIfUnchanged only [Nat.reducePow, ← Nat.add_assoc] at *))
-  evalTactic (← `(tactic| all_goals omega))
+  -- `first` turns error recovery off, so an unprovable goal fails the tactic instead of being admitted.
+  evalTactic (← `(tactic| all_goals (first | omega | fail "omega_only: omega failed")))
 
 end
 
