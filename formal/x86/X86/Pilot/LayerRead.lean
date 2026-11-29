@@ -365,6 +365,100 @@ theorem toM1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R 
           exact load_eq (r := 3) rfl hmFr (by decide)
   next => exact absurd hok Bool.false_ne_true
 
+
+def slotL : List (Reg64 × Nat) := [(.rbx, 1864), (.r12, 1872), (.r13, 1880), (.r14, 1888), (.r15, 1896)]
+
+/-- Back from the first `memcpy`: the chain values at 936 in the frame. -/
+structure At30 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 30)
+  rsp : rspOf st.data = Fr m + BitVec.ofNat 64 8
+  rbx : st.data.regs.get64 .rbx = outOf m
+  r12 : st.data.regs.get64 .r12 = word m.dmem (slOf m + BitVec.ofNat 64 8)
+  r13 : st.data.regs.get64 .r13 = 928
+  r14 : st.data.regs.get64 .r14 = slOf m
+  r15 : st.data.regs.get64 .r15 = inOf m
+  rbp : st.data.regs.get64 .rbp = m.regs.get64 .rbp
+  cv : ∀ j < 116, word st.data.dmem (Fr m + BitVec.ofNat 64 (936 + 8 * j)) =
+    word m.dmem (inOf m + BitVec.ofNat 64 (16 + 8 * j))
+  slots : ∀ p ∈ slotL, word st.data.dmem (Fr m + BitVec.ofNat 64 p.2) = m.regs.get64 p.1
+  retS : word st.data.dmem (Fr m + BitVec.ofNat 64 1904) = word m.dmem (rspOf m)
+  frame : SameOutside m.dmem st.data.dmem (InRange (F m) 1944)
+  kptm : Kept m.dmem st.data.dmem
+  df : st.data.df = m.df
+
+theorem m1Pre {k : Nat} {m : MachineData} (hpre : Pre m) {st1 : MachineState} (h : AtM1 k m st1) :
+    Memcpy.Pre st1.data := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have f0 := hpre.fNw
+  have hsp := hpre.sp
+  have hal := hpre.al
+  unfold NoWrap at f0
+  have hn : Memcpy.len st1.data = 928 := by unfold Memcpy.len reg; rw [h.rdx]; rfl
+  have hz : Memcpy.zone st1.data = F m := by
+    unfold Memcpy.zone; rw [h.rsp]; unfold Fr; exact BitVec.add_sub_cancel _ _
+  have hd : Memcpy.dst st1.data = Fr m + BitVec.ofNat 64 936 := h.rdi
+  have hs : Memcpy.src st1.data = Fr m + BitVec.ofNat 64 8 := h.rsi
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  have hnFr : NoWrap (Fr m) 1912 := hpre.fNw.shift (o := 40) (by omega) (by omega)
+  have hnF : NoWrap (F m) 48 := hpre.fNw.mono (by omega)
+  unfold NoWrap at hnFr
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> try simp only [hn, hz, hd, hs]
+  · exact (hmFr.shift (by omega)).of_kept h.kptm
+  · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · exact (hmFr.shift (by omega)).of_kept h.kptm
+  · unfold NoWrap; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega), toNat_add_ofNat _ _ (by omega)]; omega
+  · exact (hpre.fMap.mono (by omega)).of_kept h.kptm
+  · exact hnF
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · unfold Apart; rw [toNat_add_ofNat _ _ (by omega)]; omega
+  · rw [h.rsp]; omega
+  · exact h.df.trans hpre.df
+
+
+theorem at30_of {k : Nat} {m : MachineData} (hpre : Pre m) {st1 st2 : MachineState} (h : AtM1 k m st1)
+    (hpc2 : st2.pc = Host.addrOf (k + 30)) (hsp2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hQ : Memcpy.Post st1.data st2.data) : At30 k m st2 := by
+  obtain ⟨hFr, hF, hR⟩ := fr_nat hpre
+  have f0 := hpre.fNw
+  have hsp := hpre.sp
+  unfold NoWrap at f0
+  have hn : Memcpy.len st1.data = 928 := by unfold Memcpy.len reg; rw [h.rdx]; rfl
+  have hz : Memcpy.zone st1.data = F m := by
+    unfold Memcpy.zone; rw [h.rsp]; unfold Fr; exact BitVec.add_sub_cancel _ _
+  have hd : Memcpy.dst st1.data = Fr m + BitVec.ofNat 64 936 := h.rdi
+  have hs : Memcpy.src st1.data = Fr m + BitVec.ofNat 64 8 := h.rsi
+  have hmFr : Mapped m.dmem (Fr m) 1912 := hpre.fMap.shift (o := 40) (by omega)
+  obtain ⟨hbytes, _, hfC, hsvC⟩ := hQ
+  simp only [hn, hz, hd, hs] at hbytes hfC
+  have hk2 : Kept m.dmem st2.data.dmem := h.kptm.trans hsvC.2.1
+  have hcs : ∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q := hsvC.1
+  refine ⟨hpc2, hsp2.trans (by rw [h.rsp]), (hcs .rbx rfl).trans h.rbx, (hcs .r12 rfl).trans h.r12,
+    (hcs .r13 rfl).trans h.r13, (hcs .r14 rfl).trans h.r14, (hcs .r15 rfl).trans h.r15, (hcs .rbp rfl).trans h.rbp,
+    fun j hj => ?_, fun p hp => ?_, ?_, ?_, hk2, hsvC.2.2.trans h.df⟩
+  · rw [add_ofNat_add, word_of_bytesOf hbytes ((hmFr.shift (by omega)).of_kept h.kptm) ((hmFr.shift (by omega)).of_kept hk2)
+      (by omega), ← add_ofNat_add]
+    exact h.loc j hj
+  · have hp' := hp
+    simp only [slotL, List.mem_cons, List.not_mem_nil, or_false] at hp'
+    have ho : 1864 ≤ p.2 ∧ p.2 + 8 ≤ 1904 := by rcases hp' with rfl | rfl | rfl | rfl | rfl <;> decide
+    rw [hfC.word fun i hi => by range_omega]
+    exact h.slots p hp
+  · rw [hfC.word fun i hi => by range_omega]
+    exact h.retS
+  · refine (h.frame.trans hfC).mono fun p hp => ?_
+    rcases hp with hp | hp | hp
+    · exact (show InRange (F m + BitVec.ofNat 64 40) 1904 p from hp).widen (by omega) (hpre.fNw.mono (by omega)) (by omega)
+    · rw [show Fr m + BitVec.ofNat 64 936 = F m + BitVec.ofNat 64 976 by unfold Fr; rw [← add_ofNat_add]] at hp
+      exact hp.widen (by omega) (hpre.fNw.mono (by omega)) (by omega)
+    · exact hp.mono (by omega)
+
+theorem m1Step (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {k : Nat} {m : MachineData} (hpre : Pre m)
+    (st1 : MachineState) (h : AtM1 k m st1) {R : MachineState → Prop}
+    (cont : ∀ st2, At30 k m st2 → Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st1 :=
+  call_leaf (env := Env.ofMachine st1.data [] (fun _ => 0) 0) (k := k) (i := 30) ⟨h.pc, h.ret⟩ hmc (m1Pre hpre h)
+    fun st2 hpc2 hsp2 hQ => cont st2 (at30_of hpre h hpc2 hsp2 hQ)
+
 end
 
 end
