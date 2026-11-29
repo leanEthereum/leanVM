@@ -170,6 +170,7 @@ The guest:
 - No em-dashes or en-dashes in prose. Never hard-wrap prose in Markdown or LaTeX.
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
+- `formal/`'s Lean build is most of CI's time (a cold build on a 4-core runner, at every push), so build time matters, but never at the price of the proofs' quality: keep proofs readable, structured and maintainable first, and take a speedup only where it keeps them so. A proof or a generator that adds kernel or elaboration work is a cost, reviewed like a regression; a speedup that makes proofs obscure, duplicated or fragile is one too. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/notes/kernel-cost.md`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
 
 ## Env knobs
 
