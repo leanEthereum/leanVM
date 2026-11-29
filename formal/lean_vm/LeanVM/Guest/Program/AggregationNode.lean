@@ -94,9 +94,8 @@ guest_fn aggregateClaims (nChildrenG childPi childFresh childCarried deferStmt t
   let bcEnd ← val (bcChain * nChildrenG ^ PAIR_SLOTS)
   let bcRunning ← val bcEnd[GEN ^ 1]
   let bcPoint ← B.heapBuf BYTECODE_VARS
-  -- Returns the sponge's capacity (unused: nothing is drawn after it) and the claim the sumcheck reduces to, at the point it writes to bcPoint.
-  let outs ← callN (batchSumcheck BYTECODE_VARS) [st[8], st[9], st[10], st[11], st[12], bcMsgs * GEN ^ BC_LAM_WORDS, bcRunning, bcPoint, tabs] 6
-  let bcClaim := outs[5]!
+  -- The sumcheck returns the sponge's capacity (unused: nothing is drawn after it) and the claim it reduces to, at the point it writes to bcPoint.
+  let (_, _, _, _, _, bcClaim) ← batchSumcheck.call BYTECODE_VARS st[8] st[9] st[10] st[11] st[12] (bcMsgs * GEN ^ BC_LAM_WORDS) bcRunning bcPoint tabs
   let bcPoint1 ← B.heapBuf BYTECODE_VARS  -- 1 + bc_point, so an eq factor is one XOR
   for k in [0:BYTECODE_VARS] do
     bcPoint1[GEN ^ k] := 1 + bcPoint[GEN ^ k]
@@ -207,14 +206,14 @@ guest_fn main : Unit := do
     assert log offHint ≤ log (leanSphincsSlotsG * INV_GEN)  -- inside the leanSPHINCS region
     let mark ← val (nRawXG * xj)
     spCover[offHint] := mark
-    call verifySigLeanSphincs [leanSphincsTable * offHint ^ 4, byteBits]
+    verifySigLeanSphincs.call (leanSphincsTable * offHint ^ 4) byteBits
   -- ---- data availability ---- One DA digest per child, read off its statement below, then the node's own:
   -- H(root, challenge) of its blob matrix, or zeros without blobs.
   let daDigests ← B.heapBufDyn daDigestsSize
   let ownDa ← val (daDigests * nChildrenG ^ 2)
   vm_if nDirectDaG == GEN then
-    let blob ← callN daVerify [byteBits] 3  -- the blob matrix's root, then the challenge
-    keccak [blob[0]!, blob[1]!] [blob[2]!, 0] ownDa[0:2]
+    let (root0, root1, z) ← daVerify.call byteBits  -- the blob matrix's root, then the challenge
+    keccak [root0, root1] [z, 0] ownDa[0:2]
   else
     ownDa[GEN ^ 0] := 0
     ownDa[GEN ^ 1] := 0
@@ -244,7 +243,7 @@ guest_fn main : Unit := do
     let pi ← val (xc * xc)
     childPi[pi] := pi0
     childPi[GEN * pi] := pi1
-    call verifySub [pi0, pi1, seed0, seed1, gSquares, childFresh * xc ^ DEFER_SIZE]
+    verifySub.call pi0 pi1 seed0 seed1 gSquares (childFresh * xc ^ DEFER_SIZE)
     let count ← val (base * nsubG)
     written[GEN * xc] := count
   assert written[nChildrenG] == nTotalG
