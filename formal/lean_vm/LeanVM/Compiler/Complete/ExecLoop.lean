@@ -511,6 +511,27 @@ theorem ts_loop (hX : X.Ok) (hE : X.Env ck) (hH : HeadTrackedStmt) (hEn : EnterS
       Or.inr (Or.inr (Or.inl ⟨(show retRegs X.L (addressOfIndex X.fp) = some r from hrr).trans hretJ, hkret',
         hFin⟩))⟩
 
+/-- **A loop helper's bump pointer once its callees ran, its closing call untaken**: the last
+callee is a phantom, whose block is what it takes, so the bump pointer is the instance's end. -/
+theorem nxtOf_loop_end (hX : X.Ok) (hE : X.Env ck) (hlp : X.W.core.loop X.f = true)
+    (hu : ∀ c ∈ (calls X.es).getLast?, c.taken = false) :
+    X.nxtOf X.bufs.length (calls X.es).length =
+      X.I.cur + (X.I.t.total X.W.fsB - X.I.t.block X.W.fsB X.W.core.loop) := by
+  have hlen := (kidsValid_getW hE.kidsValid).1
+  refine nxtOf_post_loop hX hlp hlen fun k hk => ?_
+  rw [Option.mem_def, List.getLast?_eq_getElem?] at hk
+  have hlt : X.kids.length - 1 < (calls X.es).length := by
+    have : 0 < X.kids.length := by
+      rcases hk0 : X.kids with _ | ⟨_, _⟩
+      · rw [hk0] at hk; simp at hk
+      · simp
+    omega
+  have hc : (calls X.es)[X.kids.length - 1]? = some (calls X.es)[X.kids.length - 1] :=
+    List.getElem?_eq_getElem hlt
+  have hct := hu _ (by rw [List.getLast?_eq_getElem?, ← hlen]; exact hc)
+  obtain ⟨⟨f, σ', rfl⟩, -⟩ := kidsValid_getP hE.kidsValid _ _ k hc hk hct
+  rw [Tree.block, Tree.total]
+
 end IW
 
 end
