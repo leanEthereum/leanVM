@@ -34,7 +34,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   `DEREF x 0 t1`, `MUL y x k`, `DEREF y 0 t2`, the `MUL` filed under `t2` for a selector's bound
   (`selOk`); `assertInK` `JUMP zero a b`; `keccak` one `KECCAK`;
   `frameAddr` nothing, `p` filed as the frame address of its run (its product is the plumbing
-  `fa` of the statement that first reads it, `FnLower::materialize`); hints nothing (they write
+  `fa` of the statement that first reads it, `FnLower::materialize`, written before its block
+  ends and before a `ret`, `St.fas`, `open1`); hints nothing (they write
   their destinations, for freshness).
 * `ite` (`lower_if`): `SET b (pc tB)`, `JUMP c b fp`, the zero block, then, the nonzero block not
   empty, `SET e (pc tJ)`, `JUMP one e fp` and the nonzero block at `tB`; the join at `tJ` (`tB`
@@ -45,8 +46,9 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   `unroll`): `form` bit `1`, every arm ends with the next `match`'s table jump, slot read of the
   next selector `xn` at its table `nf` into `en2` (`chain = [en2, xn, nf]`) and `JUMP one en2 fp`,
   and the chain's join is checked at its last `match`; `form` bit `2`, the `match` the previous
-  one enters (`ChainIn`): nothing above its arms, its selector and table the ones the chain names,
-  its join, `1` and `fp` the chain's. A chain must be entered by the very next statement.
+  one enters (`ChainIn`): nothing above its arms (no `pre`: the chain's jumps land in the arms),
+  its selector and table the ones the chain names, its join, `1` and `fp` the chain's. A chain must
+  be entered by the very next statement.
   Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, or
   a dominating range check the site's `sel` names).
 * `call` (`lower_call`): `SET entry`, the arguments stored through the callee frame pointer `nfp`
@@ -57,6 +59,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   tail (`lower_call`'s `tail` branch, after `opt.rs`): `SET scale g^fs`, `MUL fp scale nfp`, the
   `mid` plumbing, `SET entry`, the arguments stored into the next frame unless the cell already is
   the next frame's (`fs + 2 + k`), the frame pointer and return registers, `JUMP c entry nfp`.
+  A tail call (the loop tail, or bit `2`), whose callee returns to this function's caller, is
+  outside `main` and followed by `ret []` (`St.tail`, `chainOk`).
 * `dispatch` (`lower_dispatched_call`): the arguments stored, `DEREF nfp 1 0 .fp`, `SET join`,
   `DEREF nfp 0 join`, the slot read, `JUMP one entry nfp`, the returns loaded at the join.
 * `ret` (`lower_return`): the returned values copied into the return area unless already there,
@@ -173,8 +177,10 @@ def bad1 (st : St) : St := { st with bad := Nat.succ st.bad }
 /-- Cell `c` written on this path. -/
 def wrt (c : ℕ) (st : St) : St := { st with may := setb st.may c, must := setb st.must c }
 
-/-- Cell `c` written here for the first time on every path. -/
-def freshW (c : ℕ) (st : St) : St := bif bit st.may c then bad1 st else wrt c st
+/-- Cell `c` written here for the first time on every path; no cell (`0`, a hinted value the code
+never reads, which the compiler places nowhere) is no write. -/
+def freshW (c : ℕ) (st : St) : St :=
+  bif has c then (bif bit st.may c then bad1 st else wrt c st) else st
 
 /-- Cells `cs` written fresh. -/
 def freshL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (freshW c st))
@@ -194,13 +200,19 @@ def wArith (a b c : ℕ) (st : St) : St :=
   | true, true, false => freshW c st
   | _, _, _ => bad1 st
 
-/-- A `SET o k`: fresh, or an identical `SET` dominating. -/
+/-- A `SET o k`: fresh, a check of the constant in a cell written on every path, or an identical
+`SET` dominating. -/
 noncomputable def wSet (o : ℕ) (k : Imm) (st : St) : St :=
-  bif bit st.may o then (bif availSet st.sc o k then st else bad1 st) else wrt o st
+  bif bit st.must o then st
+  else bif bit st.may o then (bif availSet st.sc o k then st else bad1 st) else wrt o st
 
 /-- A `DEREF`'s frame side `o3`: a store when written on every path, a load when on none. -/
 def wDeref (o3 : ℕ) (st : St) : St :=
   bif bit st.must o3 then st else bif bit st.may o3 then bad1 st else wrt o3 st
+
+/-- `KECCAK`'s outputs `cs`, each a store when written on every path: the output is a function of
+the inputs, so a written output cell is a check. -/
+def wDerefL : List ℕ → St → St := List.rec (fun st ↦ st) (fun c _ r st ↦ r (wDeref c st))
 
 /-- What an instruction does to the freshness bookkeeping. -/
 noncomputable def eff : EInstr → St → St
@@ -210,10 +222,10 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ o3 .cell, st => wDeref o3 (rdC o1 st)
   | .deref o1 _ _ .fp, st => rdC o1 st
   | .deref o1 _ _ .pc, st => rdC o1 st
-  | .slot x _ d, st => wDeref d (rdC x st)
+  | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
   | .keccak m0 m1 m2 m3 t b8 cap out _ _ oc, st =>
-      freshL (keccakOuts out oc.cellCount) (rdL (keccakIns m0 m1 m2 m3 t b8 cap) st)
+      wDerefL (keccakOuts out oc.cellCount) (rdL (keccakIns m0 m1 m2 m3 t b8 cap) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -319,8 +331,14 @@ if the scope already has it there (`Scope::mat_cells`). -/
 noncomputable def fileFa (p fpc r0 : ℕ) (st : St) : St :=
   match getF st.sc.fa p with
   | some (b, e, _) => bif Nat.beq b fpc && Nat.beq e r0 then st
-      else { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p } }
-  | none => { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p } }
+      else { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p }, fas := p :: st.fas }
+  | none => { st with sc := { st.sc with fa := setF (fpc, r0, false) indexDepth st.sc.fa p }, fas := p :: st.fas }
+
+/-- The current block's own frame addresses are written (`St.fas`). -/
+noncomputable def fasOk (st : St) : Bool :=
+  st.fas.all fun p ↦ match getF st.sc.fa p with
+    | some (_, _, w) => w
+    | none => false
 
 /-- **An atom**, at its site `s` (its plumbing already emitted). -/
 noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom → St → St
@@ -442,16 +460,26 @@ def join2 (sc0 : Scope) (other st : St) : St :=
 
 /-! ## Statements -/
 
-/-- A pending chain is entered by a `match` next, never by another statement or a block's end. -/
+/-- A nested block (a branch's, an arm's) starts with none of its own frame addresses (`St.fas`),
+checked at its end (`emitL`). -/
+def open1 (st : St) : St := { st with fas := [] }
+
+/-- Past a nested block, the enclosing block's frame addresses again. -/
+def nest (outer st : St) : St := { st with fas := outer.fas }
+
+/-- A pending chain is entered by a `match` next, never by another statement or a block's end; a
+tail call is followed by `ret []`, never by another statement or a block's end. -/
 def chainOk : Core.Stmt → St → St
-  | .match_ _ _, st => st
-  | _, st => need st.chain.isEmpty 45 st
+  | .match_ _ _, st => need (!st.tail) 46 st
+  | .ret [], st => need st.chain.isEmpty 45 { st with tail := false }
+  | _, st => need (st.chain.isEmpty && !st.tail) 45 st
 
 mutual
 /-- **A block.** -/
 noncomputable def emitL (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : List Core.Stmt → St → St
-  | [], st => need st.chain.isEmpty 45 st
+  | [], st => need (fasOk st) 48 (need (st.chain.isEmpty && !st.tail) 45 st)
   | s :: ss, st => emitL X loc fs np ss (emitS X loc fs np s (chainOk s st))
+
 
 /-- **A statement**, consuming its site. -/
 noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt → St → St
@@ -466,12 +494,14 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
           match put (.jump (cellOf loc c) bd fp)
               (put (.set bd (.pc tB)) (need (fpOk X st1.sc fp) 30 st1)) with
           | st2 =>
-            match emitL X loc fs np z st2, n.isEmpty, cs, ts with
+            match nest st2 (emitL X loc fs np z (open1 st2)), n.isEmpty, cs, ts with
             | sA, true, _, _ => join2 st1.sc st2 (need (Nat.beq sA.pc tB) 31 sA)
             | sA, false, ed :: one :: _, tJ :: _ =>
                 match put (.jump one ed fp) (put (.set ed (.pc tJ)) (need (holds st1.sc one 1) 35 sA)) with
                 | sA' =>
-                  match emitL X loc fs np n (fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA')) with
+                  match fork st1.sc st2 (need (Nat.beq sA'.pc tB) 31 sA') with
+                  | sF =>
+                  match nest sF (emitL X loc fs np n (open1 sF)) with
                   | sB => join2 st1.sc sA' (need (Nat.beq sB.pc tJ) 32 sB)
             | sA, _, _, _ => push (.fail 33) sA
         | _, _, st1 => push (.fail 34) st1
@@ -484,8 +514,8 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46
-                        (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] }))
+                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                        (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
               (match s.cells, s.tgts with
@@ -517,9 +547,14 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
       match pop st with
       | (s, st0) =>
         match Nat.beq (Nat.land s.form 4) 4, s.cells, plumbs X s.pre st0 with
-        | true, nfp :: en :: _, st1 => emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] st1
+        | true, nfp :: en :: _, st1 =>
+            bif Nat.beq (Nat.land s.form 2) 2 then
+              { emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] (need (!X.main) 62 st1) with
+                tail := true }
+            else emitCall s.form f nfp en (cellOf loc c) (cellsOf loc args) [] st1
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
-            emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) st1
+            { emitTail X fs f s.mid scale nfp en fpc (cellOf loc c) (cellsOf loc args) (need (!X.main) 62 st1) with
+              tail := true }
         | _, _, st1 => push (.fail 61) st1
   | .dispatch x fs' args rets, st =>
       match pop st with
@@ -532,7 +567,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
   | .ret vs, st =>
       match pop st with
       | (s, st0) =>
-        match X.main, s.cells, plumbs X s.pre st0 with
+        match X.main, s.cells, (match plumbs X s.pre st0 with | st' => need (fasOk st') 49 st') with
         | true, d :: one :: _, st1 =>
             put (.jump one d one) (put (.set d .halt) (need (holds st1.sc one 1) 80 st1))
         | true, _, st1 => push (.fail 81) st1
@@ -548,8 +583,9 @@ noncomputable def emitArms (X : Ctx) (loc : Trie ℕ) (fs np first jn one fpc : 
     (ent : St) : ℕ → List (List Core.Stmt) → St → St
   | _, [], st => st
   | j, a :: as, st =>
-      match emitL X loc fs np a
-          { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl } with
+      match { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl } with
+      | sF =>
+      match nest sF (emitL X loc fs np a (open1 sF)) with
       | sA =>
         match (match nx, as.isEmpty with
             | en2 :: xn :: nf :: _, _ => put (.jump one en2 fpc) (put (.slot xn nf en2) sA)
@@ -569,7 +605,7 @@ def init (np : ℕ) (main : Bool) (fp0 : ℕ) (sites : List Site) : St :=
   match bif main then 0 else Nat.sub (Nat.shiftLeft 1 (Nat.add 2 np)) 1 with
   | w =>
     match bif has fp0 then setb w fp0 else w with
-    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, []⟩
+    | w' => ⟨0, [], sites, { fp := fp0 }, [], w', w', 0, [], false, []⟩
 
 /-- **The emitter's run** over function `cf` at choices `A` in context `X`. -/
 noncomputable def run (X : Ctx) (cf : Core.Fn) (A : Choices) : St :=

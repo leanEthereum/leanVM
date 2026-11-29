@@ -161,6 +161,12 @@ structure St where
   the chain's join cell, frame pointer and `1` cells, its join offset, the next selector cell and
   table; `[]` otherwise. -/
   chain : List ℕ := []
+  /-- A tail call was emitted (`callIf`, its callee returning to this function's caller): the
+  next statement must be `ret []`. -/
+  tail : Bool := false
+  /-- The frame addresses the current block's own `frameAddr`s filed unwritten: each is written
+  (materialized by `Plumb.fa`) before the block ends and before a `ret`. -/
+  fas : List ℕ := []
 
 end
 end LeanVM.Guest.Emit

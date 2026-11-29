@@ -1,11 +1,13 @@
 """The Lean emitter's check of the choices `gen.py` writes, test-only and outside the build: for each pack, a file
 stating `Emit.emitOk` (and `tablesOk`) of each of its functions at its choices, decided by the kernel
 (`decide +kernel`), compiled by `lean` against an existing build of `lean_vm` (`LEAN_PATH`, with
-`LeanVM.Guest.Emit.*` built). Prints the functions whose check fails.
+`LeanVM.Guest.Emit.*` built). Prints the functions whose check fails. A function `conform.py` puts on the local pass
+(a selector `Emit.selOk` does not bound) is left out and counted apart.
 
 Usage: python3 -I scripts/emit/lean_check.py OUT_DIR [--jobs N] [--only F ...] [--packs P ...]"""
 import collections
 import concurrent.futures
+import glob
 import os
 import re
 import subprocess
@@ -32,7 +34,7 @@ def site_lit(s):
         fs.append('pre := %s' % lit_list(plumb_lit(p) for p in s['pre']))
     if s['mid']:
         fs.append('mid := %s' % lit_list(plumb_lit(p) for p in s['mid']))
-    for f in ('cells', 'tgts', 'chain'):
+    for f in ('cells', 'tgts', 'chain', 'sel'):
         if s.get(f):
             fs.append('%s := %s' % (f, lit_list(str(x) for x in s[f])))
     if s['form']:
@@ -65,18 +67,34 @@ def theorem(prog, k, i):
     X = prog.ctx(k)
     sites, fp0 = G.choices(prog, k)
     ents = lit_list('("%s", %d)' % (f, X.entries[f]) for f in sorted(callees(body, set())))
-    ctx = '⟨%d, %s, Data.powTree, %s, %d, %d⟩' % (X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base)
+    pre = lit_list('(%d, %d)' % p for p in X.pre)
+    ctx = '⟨%d, %s, Data.powTree, %s, %d, %d, %s⟩' % (
+        X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, pre)
     ch = '⟨%s, %s, %d, %d⟩' % (lit_list(str(x) for x in c['locs']), lit_list(site_lit(s) for s in sites),
                               D['fs'][k], fp0)
     return ('theorem emit_%d : emitOk %s Fn.«%s».core %s Fn.«%s».code.chunks.flatten = true := by decide +kernel\n'
             % (i, ctx, k, ch, k))
 
 
-def pack_file(prog, pack, fns):
-    hdr = ('import LeanVM.Guest.Emit.Check\nimport LeanVM.Guest.Data.Pows\n'
-           'import LeanVM.Guest.Pack.«%s».Core\nimport LeanVM.Guest.Pack.«%s».Bundle\n\n'
-           'set_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'
-           'open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n' % (pack, pack))
+def core_modules():
+    """The module stating each function's `core`, by stable name."""
+    out = {}
+    for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Core*.lean')):
+        mod = 'LeanVM.Guest.Pack.«%s».%s' % (os.path.basename(os.path.dirname(p)), os.path.basename(p)[:-5])
+        t = open(p).read()
+        parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', t, flags=re.M)
+        for k, seg in zip(parts[1::2], parts[2::2]):
+            if 'def core : Core.Fn' in seg:
+                out[k] = mod
+    return out
+
+
+def pack_file(prog, pack, fns, cores):
+    mods = ['LeanVM.Guest.Emit.Check', 'LeanVM.Guest.Data.Pows', 'LeanVM.Guest.Pack.«%s».Bundle' % pack]
+    mods += sorted(set(cores[k] for k in fns))
+    hdr = (''.join('import %s\n' % m for m in mods) +
+           '\nset_option maxRecDepth 100000\nset_option maxHeartbeats 0\n'
+           'open LeanVM.Guest LeanVM.Guest.Emit LeanVM.Guest.Exec\n\n')
     return hdr + ''.join('-- %s\n%s' % (k, theorem(prog, k, i)) for i, k in enumerate(fns))
 
 
@@ -99,16 +117,23 @@ def main(argv):
     sys.path.insert(0, os.path.join(LEAN_VM, 'scripts', 'core-mode'))
     import compiled
     md = compiled.load()
+    import conform
     packs = collections.defaultdict(list)
+    local = []
     for m in md['fns'].values():
         if (only is None or m['ns'] in only) and (packs_only is None or m['pack'] in packs_only):
+            ok, _, det = conform.check(prog, m['ns'])
+            if ok and det[1]:
+                local.append(m['ns'])
+                continue
             packs[m['pack']].append(m['ns'])
     files = {}
+    cores = core_modules()
     for pack, fns in packs.items():
         fns.sort(key=lambda k: prog.D['comp'][k]['entry'])
         path = os.path.join(out, 'Emit_%s.lean' % re.sub(r'\W', '_', pack))
         with open(path, 'w') as f:
-            f.write(pack_file(prog, pack, fns))
+            f.write(pack_file(prog, pack, fns, cores))
         files[path] = fns
     bad = []
     with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
@@ -123,7 +148,7 @@ def main(argv):
                 print('== %s: %s fails' % (path, fns[i]))
                 bad.append(fns[i])
     n = sum(len(v) for v in files.values())
-    print('lean: %d of %d functions pass emitOk' % (n - len(bad), n))
+    print('lean: %d of %d functions pass emitOk, %d on the local pass' % (n - len(bad), n, len(local)))
     return 0 if not bad else 1
 
 
