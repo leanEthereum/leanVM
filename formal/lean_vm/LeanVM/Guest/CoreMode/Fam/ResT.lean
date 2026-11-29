@@ -23,9 +23,8 @@ its end `m ≥ 1` iterations later, `m` at most its subtree's words (`Res.chain`
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.Res (termChk endOfFn bodyOf entL ProgOk CtrOk endVal)
-open LeanVM.Prover.Exec
 
 @[expose] public section
 

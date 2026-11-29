@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapCSig
+public import LeanVM.Guest.CoreMode.HeapCRun
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.CoreMode.Gen.AnyLink

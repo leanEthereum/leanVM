@@ -46,10 +46,9 @@ The callers come from `Res.glCallers_all`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Core.Value (gen_pow_eq_ofK e_add_eq_zero_iff e_add_self gen_pow_inj)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

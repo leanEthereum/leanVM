@@ -32,9 +32,8 @@ powers of `g`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1 LeanVM.Guest.B1.Tables
-open LeanVM.Guest.B2C (fsN cellJ namedOf)
 open LeanVM.Guest.Res (Wit)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec

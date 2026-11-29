@@ -57,6 +57,8 @@ structure Ref.Ok (r : Ref) : Prop where
   fs2 : ∀ f, 2 ≤ r.fs f
   /-- The words allocated are words of the memory. -/
   total : r.T.total r.fs ≤ 2 ^ r.κ
+  /-- The memory has at least `2^23` words. -/
+  log23 : 23 ≤ r.κ
   /-- A node's parameters are its frame's cells from `2`. -/
   params : ∀ I ∈ honestInsts coreProgram r.fs r.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
     ∀ fn, coreProgram.find? f = some fn → ∀ k (hk : k < fn.params.length), (2 + k, σ fn.params[k]) ∈ r.C I

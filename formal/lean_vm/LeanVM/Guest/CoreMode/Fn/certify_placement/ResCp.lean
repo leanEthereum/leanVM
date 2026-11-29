@@ -34,11 +34,9 @@ nine groups, onto (`cp_onto`), which the core route's `cpPerm` family reads (`En
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.Mode LeanVM.Core.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
-open LeanVM.Guest.Bridge (alignA)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_ne_zero)
+open LeanVM.Core.Value (gen_pow_ne_zero)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -156,7 +154,7 @@ theorem nzVal_cp155 : NzVal "certify_placement" (.n (val% «certify_placement» 
   have hκ : r.κ ≤ 28 := hr.log28
   obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
-  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.hr.fs_pos hv hfn
+  obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid hr.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
   have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
     (carryQ_all hr I hI _ σ bufs kids hIt fn hfn ("certify_placement", 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))

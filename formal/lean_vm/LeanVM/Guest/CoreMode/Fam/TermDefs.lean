@@ -26,7 +26,6 @@ namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B2C (cellJ fsN)
 
 @[expose] public section
 

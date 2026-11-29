@@ -42,7 +42,7 @@ def render():
             mod = 'LeanVM.Guest.CoreMode.Gen.%s%d' % (stem, k)
             t = [header(mod, 'The callers\' check of `%s`, functions %d to %d.' % (lst, a, a + m - 1))]
             t.append('public import %s\n\n'
-                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Core.Memory\n\n'
+                     'namespace LeanVM.Guest.Res\n\nopen LeanVM.Core.Memory LeanVM.Guest.Memory\n\n'
                      'public section\n\ntheorem %s_%d : RangeOk (fun _ fn => %s fn) %d %d := by\n'
                      '  unfold RangeOk; decide +kernel\n\nend\n\nend LeanVM.Guest.Res\n' % (imps, lst, a, chk, a, m))
             files[mod] = ''.join(t); mods.append(mod)
@@ -50,7 +50,7 @@ def render():
         t = [header(mod, 'The callers\' check of `%s`, every function.' % lst)]
         t.append(''.join('public import %s\n' % m for m in mods))
         t.append('public import LeanVM.Guest.CoreMode.Fam.LinkDefs\n\nnamespace LeanVM.Guest.Res\n\n'
-                 'open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory\n\npublic section\n\n')
+                 'open LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory\n\npublic section\n\n')
         app = '%s_0' % lst
         for a, m in ranges[1:]: app = '(%s.append %s_%d)' % (app, lst, a)
         t.append('/-- **The callers\' check of `%s`, every function.** -/\n'

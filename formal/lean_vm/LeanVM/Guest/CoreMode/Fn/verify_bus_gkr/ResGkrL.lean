@@ -27,10 +27,9 @@ next one's cursor `32` words on (`gll_next`, from its atoms).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory LeanVM.Guest.B1
 open LeanVM.Guest.B1.Tables
-open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Core.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec
@@ -102,39 +101,18 @@ theorem glLQ_step (hr : r.Ok) :
     subst h
     obtain ⟨fnL, hfL, hpL, hbL⟩ := glIs_sound (glIs_layers p hp o ho)
     obtain rfl : fnI = fnL := Option.some.inj (hfI.symm.trans hfL)
-    obtain ⟨hidx, hcell, hfs, hsite⟩ := gl_idx p hp o ho
-    obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx hidx
-    have hcj := hci'.trans (Option.some.inj (hfi.symm.trans hfI))
     -- the site
     obtain ⟨hsb, hat⟩ := gl_loop_sites p hp o ho
     have hs := Res.calls_sites (by rw [hbL]; exact hsb) hw c hc
     simp only [hcf, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
-    obtain ⟨hargs, hrets⟩ := hs
-    have hsite' : ∃ s, siteOf (glIdx p o) c = some s := by
-      have e : siteOf (glIdx p o) c = siteOf (glIdx p o) ⟨glLoopName p o, glLoopArgs p, [], true⟩ := by
-        unfold siteOf; rw [hargs, hrets]
-      rw [e]
-      exact Option.isSome_iff_exists.mp hsite
-    obtain ⟨s, hsite''⟩ := hsite'
-    -- not the path's last call: the layer is no loop
-    have hw' : walk σI (coreOf (glIdx p o)).body = .ret es vs := by rw [hcj]; exact hw
-    have hlast : ¬ ((coreOf (glIdx p o)).loop = true ∧ i + 1 = (calls es).length) := by
-      rintro ⟨hl', -⟩
-      rw [hcj, not_loop_of (gl_loopsB.2 p hp o ho).1 hfI] at hl'
-      cases hl'
-    have hH := B2C.H_eq_kidHdr hIt hidx hw' i
-    unfold kidHdr at hH
-    rw [hci] at hH
-    dsimp only at hH
-    simp only [hlast, ↓reduceIte, hsite''] at hH
-    -- the stream at the layer's frame
-    have hfb := inst_fb hr hI (by rw [hIt]) hidx
-    have hF0 := inst_frame hr hI hIt hidx hw'
-    have hp8 : V.n 8 ∈ (coreOf (glIdx p o)).params := by rw [hcj, hpL, glParams_eq]; simp
-    obtain ⟨hlt10, hm10⟩ := ref_read hr (by rw [hcell]; omega)
-      (hF0.val (.n 8) (List.mem_append_left _ (List.mem_append_left _ hp8)) (by rw [hcell]; omega)
-        (by rw [hcell]; omega))
-    rw [hcell] at hlt10 hm10
+    obtain ⟨hargs, -⟩ := hs
+    -- not the path's last call: the layer is no loop, so the header names its frame
+    have hH := (hr.kidHdr I hI _ σI bufsI kidsI hIt _ hfI es vs hw i c hci).2
+      (by rw [not_loop_of (gl_loopsB.2 p hp o ho).1 hfI]; simp)
+    -- the stream at the layer's frame, its parameter `8`
+    obtain ⟨hlt10, hm10⟩ := param_mem hr hI hIt hfI (k := 8) (by rw [hpL]; simp [glParams])
+    simp only [hpL, glParams, List.getElem_map, List.getElem_range] at hm10
+    rw [show (2 + 8 : ℕ) = 10 from rfl] at hlt10 hm10
     -- the layer's slot and its head record
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σI bufsI kidsI hIt
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt

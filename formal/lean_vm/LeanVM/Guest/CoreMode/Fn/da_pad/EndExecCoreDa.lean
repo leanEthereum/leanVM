@@ -24,6 +24,9 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_pad»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.CoreMode.Fam.CFun
+public import LeanVM.Guest.CoreMode.CoreResG
 
 namespace LeanVM.Guest.EndExec
 

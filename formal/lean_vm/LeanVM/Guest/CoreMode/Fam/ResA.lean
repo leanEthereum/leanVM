@@ -28,7 +28,7 @@ the counter (`loop_path`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Core LeanVM.Core.Memory LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -73,7 +73,7 @@ theorem param_mem (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
   obtain ⟨rd, hH⟩ := hr.honest
   have hq := hr.params I hI f σ bufs kids ht fn hf k hk
   have hlt := (hH.cells.off I hI _ hq).2
-  have hfs : I.t.fsz r.fs = r.fs f := fsz_of_node ht
+  have hfs : I.t.fsz r.fs = r.fs f := by rw [fsz_of_node ht, ht]; rfl
   have hfb := hr.frame_le28 hI ht
   have hrd := hr.param_read hI ht hf hk
   rw [addressOfIndex, addressOfIndex, ← pow_add] at hrd
@@ -81,8 +81,16 @@ theorem param_mem (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram r.f
 
 /-- The reference memory is a memory image of at most `2^32` words. -/
 theorem ref_memOk (hr : r.Ok) : B1.Digest.MemOk r.img.read :=
-  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total r.fs)),
-    le_trans (hr.log28) (by decide), r.img, rfl⟩
+  ⟨r.κ, le_trans (by decide) hr.log23, le_trans (hr.log28) (by decide), r.img, rfl⟩
+
+/-- **A word read through a pointer of the reference memory** is at a power of `g` below `2^28`. -/
+theorem ref_load28 (hr : r.Ok) {x t : E} (h : LoadHolds r.img.read x 0 t) :
+    ∃ e < 2 ^ 28, x = Protocol.Verifier.gen ^ e := by
+  obtain ⟨hx, hrd⟩ := h
+  rw [Parameters.addressOfIndex, pow_zero, mul_one] at hrd
+  obtain ⟨i, hi, -⟩ := (read_some_iff (by have := hr.log28; omega) r.img _ _).mp hrd
+  refine ⟨i, lt_of_lt_of_le i.2 (Nat.pow_le_pow_right (by decide) hr.log28), ?_⟩
+  rw [Core.eq_ofK_limb hx, hi, Value.gen_pow_eq_ofK]
 
 theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {a : α} (h : l[k]? = some a) :
     (l.map f)[k]? = some (f a) := by simp [h]

@@ -47,6 +47,13 @@ theorem ltF_of_pow {σ : Val} {x n e : ℕ} (hn : n < capE) (he : e < n) (hσ : 
   simp only [idxC, CoreMode.valW_baseC, vw, hσ]
   exact rep_of (by omega)
 
+/-- A word of `K` dereferenced at offset `0` on a memory of at most `2^32` words is an address. -/
+theorem deref0_addr {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {p v : E} (hpK : IsInK p)
+    (h : L.read (p.limb 0 * addressOfIndex 0) = some v) : ∃ i < 2 ^ κ, p = ofK (addressOfIndex i) := by
+  rw [show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at h
+  obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) L).mp h
+  exact ⟨i, i.isLt, by rw [Core.eq_ofK_limb hpK, hi]⟩
+
 /-- A word read at offset `0` through `p` (on a memory of at most `2^28` words) is `p = g^i`, `i < 2^μ`. -/
 theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val} {as : List Atom}
     (hh : ∀ a ∈ as, a.Holds Lm.read σ) {p : V} (h : CoreMode.expDiff.expLd as p = true) :
@@ -60,7 +67,7 @@ theorem expLd_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Val}
       simp only [decide_eq_true_eq] at hl
       subst hl
       obtain ⟨hk, hr⟩ := hh _ ha
-      exact Exec.deref0_addr (by omega) hk hr
+      exact deref0_addr (by omega) hk hr
     | succ => simp at hl
   | _ => simp at hl
 
@@ -104,13 +111,13 @@ theorem derefAt_addr {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {σ : Va
       simp only [decide_eq_true_eq] at hl
       subst hl
       obtain ⟨hk, hr⟩ := hh _ ha
-      exact Exec.deref0_addr (by omega) hk hr
+      exact deref0_addr (by omega) hk hr
     | succ => simp at hl
   | touch t p' =>
     simp only [decide_eq_true_eq] at hl
     subst hl
     obtain ⟨hk, hr⟩ := hh _ ha
-    exact Exec.deref0_addr (by omega) hk hr
+    exact deref0_addr (by omega) hk hr
   | _ => simp at hl
 
 theorem mulOf_mem {as : List Atom} {x a b : V} (h : CoreMode.mulOf as x = some (a, b)) : Atom.mul x a b ∈ as := by
@@ -260,8 +267,8 @@ theorem resLtM_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
       obtain ⟨rfl, rfl⟩ := hm
       obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hal
-      obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
-      obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+      obtain ⟨i, hi, hσx⟩ := deref0_addr (by omega) hxK hxr
+      obtain ⟨j, hj, hσy⟩ := deref0_addr (by omega) hyK hyr
       have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
       have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
       refine ⟨i, i + j + 1, ?_, ?_, by omega⟩
@@ -296,8 +303,8 @@ theorem resLtV_sound {μ : ℕ} (hμ : μ ≤ 28) (Lm : MemoryImage μ) {fn : Fn
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hm
     obtain ⟨rfl, b, hb, hbm⟩ := hm
     obtain ⟨⟨hxK, hxr⟩, hk, ⟨hyK, hyr⟩⟩ := hall _ ha
-    obtain ⟨i, hi, hσx⟩ := Exec.deref0_addr (by omega) hxK hxr
-    obtain ⟨j, hj, hσy⟩ := Exec.deref0_addr (by omega) hyK hyr
+    obtain ⟨i, hi, hσx⟩ := deref0_addr (by omega) hxK hxr
+    obtain ⟨j, hj, hσy⟩ := deref0_addr (by omega) hyK hyr
     have h28 : (2 : ℕ) ^ μ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hμ
     have hcap : (2 : ℕ) ^ 28 + 2 ^ 28 + 1 < capE := by unfold capE; norm_num
     cases b with
