@@ -1,6 +1,7 @@
 import LeanVM.Protocol.Verifier
 import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
+import LeanVM.Prover.Fast.Verifier
 
 /-!
 # `leanvm-verify`: the deployed verifier on a proof's files
