@@ -25,6 +25,10 @@ import gen as G  # noqa: E402
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
 MAX_FN = 6000
+# From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
+# the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
+# `open_stacked` instances (4600 instructions and more), though the kernel does the checking.
+BIG_FN = 4000
 # the instructions per window of a function over `MAX_FN` (`Emit/Win.lean`), one module each
 WIN = 3000
 # whether the functions over `MAX_FN` go on the emitter by windows; off, they stay on the local pass
@@ -222,6 +226,7 @@ class Packs:
     def fn_text(self, k):
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
+                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
                 '      Check.staticAll core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
@@ -262,8 +267,7 @@ class Packs:
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
                         ''.join('public import %s\n' % m for m in sorted(set(self.core[k] for k in ks))) +
                         'meta import LeanVM.Guest.DataLit\n\n'
-                        'set_option maxRecDepth 100000\nset_option maxHeartbeats 0\nset_option linter.all false\n\n'
-                        'set_option Elab.async false\n\n' +
+                        'set_option maxRecDepth 100000\nset_option linter.all false\n\nset_option Elab.async false\n\n' +
                         ''.join(self.fn_text(k) for k in ks))
                 out[os.path.join(GUEST, 'Pack', pack, 'Emit%d.lean' % m)] = text
                 for k in ks:
