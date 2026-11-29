@@ -1266,36 +1266,13 @@ noncomputable def dspJ (Cf : CFun) (k od of : ℕ) : Bool :=
         fs.all fun f ↦ pcs.any fun t ↦ Cf.X.entOk t f
     | _, _, _ => false
 
-/-- `t.get n`, the key read by `Nat.rec` and `Nat.beq`, which the kernel unfolds in fewer steps than
-`Trie.get`'s `==`: a check reading a trie at every offset of a function's code reads it so. -/
-noncomputable def getQ {α : Type} (t : Exec.Trie α) : ℕ → Option α :=
-  Exec.Trie.rec (motive := fun _ ↦ ℕ → Option α) (fun _ ↦ none)
-    (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
-      (fun m _ ↦ bif Nat.beq (m % 2) 0 then gl (m / 2) else gr (m / 2)) n) t
-
-theorem getQ_eq {α : Type} (t : Exec.Trie α) (n : ℕ) : getQ t n = t.get n := by
-  induction t generalizing n with
-  | nil => rfl
-  | node v l r ihl ihr =>
-    rw [Exec.Trie.get_node]
-    cases n with
-    | zero => rfl
-    | succ m =>
-      change (bif Nat.beq (m % 2) 0 then getQ l (m / 2) else getQ r (m / 2)) = _
-      rw [ihl, ihr]
-      rcases Nat.mod_two_eq_zero_or_one m with h | h
-      · rw [h, show (m + 1) % 2 = 1 by omega, show (m + 1) / 2 = m / 2 by omega]
-        rfl
-      · rw [h, show (m + 1) % 2 = 0 by omega, show (m + 1) / 2 - 1 = m / 2 by omega]
-        rfl
-
 /-- From offset `i`: each `JUMP` the frame walk reads a table for (`tgt`) is a table jump through a
 target cell the alignment's context gives a table (`arms`), no pc and not `0`, the walk's table the
 offsets of the slots of every `match` on its selector, no callee's; the table read at the `JUMP`s only. -/
 noncomputable def tgtGo (Cf : CFun) (ml : List (ℕ × ℕ)) : ℕ → List OffsetInstruction → Bool
   | _, [] => true
   | i, ins :: code => (match ins with
-      | .jump _ od of => match getQ Cf.frame.tgt i with
+      | .jump _ od of => match getF Cf.frame.tgt i with
         | none => !dspSite Cf.X od of
         | some k => bif dspSite Cf.X od of then dspJ Cf k od of else
             !Nat.beq od 0 && (Cf.X.pcAt od).isNone && (Cf.frame.calls.get k).isNone &&
@@ -1344,9 +1321,9 @@ noncomputable def jtdOk (Cf : CFun) (E : Mode.Env) (code : List OffsetInstructio
 /-! ### The jump table's reads, the call sites' targets as a trie
 
 `jtd`'s search of the call sites for a dispatch's target cell (`tgtIn`) walks the whole sites' trie at every `DEREF`
-whose word cell is no table's. `jtdOkT` collects the sites' target cells into a trie once (`tgtT`) and reads each
-`DEREF`'s word cell there (`tgtInT`); it holds of every jump table read `jtd` takes, so it gives `jtdOk`
-(`jtdOk_of_T`). -/
+whose word cell is no table's. The code's walk (`codeOkK`, `CodeK.lean`) collects the sites' target cells into a
+trie once (`tgtT`) and reads each `DEREF`'s word cell there (`tgtInT`); it holds of every jump table read `jtd` takes
+(`jtdT_of`). -/
 
 /-- The target cells of a trie's call sites. -/
 noncomputable def tgtsOf (t : Exec.Trie B2C.Site) : List ℕ :=
@@ -1367,27 +1344,6 @@ noncomputable def jtdT (X : AlignCtx) (T : Exec.Trie Unit) (o1 o2 o3 : ℕ) : Bo
   match getF X.arms o3 with
   | some a => Nat.beq a.2 o2 && Nat.beq (X.locAt a.1) o1
   | none => !Nat.beq o3 0 && tgtInT T o3 X.sites
-
-/-- `jtdGo`, `jtd` read through `T` (`jtdT`). -/
-noncomputable def jtdGoT (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
-    (T : Exec.Trie Unit) : List OffsetInstruction → Bool
-  | [] => true
-  | ins :: code => (match ins with
-      | .deref o1 o2 o3 .cell => !jtdT Cf.X T o1 o2 o3 || match code with
-        | .jump oc od of :: _ => Nat.beq od o3 && !Cf.X.zeroAt oc && (Cf.X.pcAt o3).isNone && !Nat.beq o3 0 &&
-            match Check.getF Cf.X.arms o3 with
-            | some a => ml.all fun p ↦ !Nat.beq p.1 a.1 || slotsIn E a.2 p.2
-            | none => match Check.getF Cf.X.sites of with
-              | some s => Nat.beq s.tgt o3 && dspRd Cf E dl s o1 o2
-              | none => false
-        | _ => false
-      | _ => true) && jtdGoT Cf E ml dl T code
-
-/-- **The jump table's reads**, the call sites' target cells as a trie built once (`tgtT`): `jtdOk`
-(`jtdOk_of_T`). -/
-noncomputable def jtdOkT (Cf : CFun) (E : Mode.Env) (code : List OffsetInstruction) : Bool :=
-  Exec.listSeq (matchLens Cf.fn.body) fun ml ↦ Exec.listSeq (dspLens Cf.fn.body) fun dl ↦
-    (tgtT Cf.X.sites).seq fun T ↦ jtdGoT Cf E ml dl T code
 
 theorem tgtIn_node (o3 : ℕ) (v : Option B2C.Site) (l r : Exec.Trie B2C.Site) :
     tgtIn o3 (.node v l r) = (siteTgt false o3 v || tgtIn o3 l || tgtIn o3 r) := rfl
@@ -1428,35 +1384,6 @@ theorem jtdT_of {X : AlignCtx} {o1 o2 o3 : ℕ} (h : jtd X o1 o2 o3 = true) : jt
     rw [ha] at h
     simp only [Bool.and_eq_true] at h ⊢
     exact ⟨h.1, tgtInT_of h.2⟩
-
-theorem jtdGo_of_T {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List (V × ℕ × List ℕ × List ℕ)} :
-    ∀ {code : List OffsetInstruction}, jtdGoT Cf E ml dl (tgtT Cf.X.sites) code = true → jtdGo Cf E ml dl code = true
-  | [], _ => rfl
-  | ins :: code, h => by
-    simp only [jtdGoT, Bool.and_eq_true] at h
-    simp only [jtdGo, Bool.and_eq_true]
-    refine ⟨?_, jtdGo_of_T h.2⟩
-    obtain ⟨h1, -⟩ := h
-    cases ins with
-    | deref o1 o2 o3 mode =>
-      cases mode with
-      | cell =>
-        simp only [Bool.or_eq_true, Bool.not_eq_true'] at h1 ⊢
-        rcases h1 with h1 | h1
-        · left
-          cases hj : jtd Cf.X o1 o2 o3
-          · rfl
-          · rw [jtdT_of hj] at h1
-            cases h1
-        · exact Or.inr h1
-      | _ => rfl
-    | _ => rfl
-
-theorem jtdOk_of_T {Cf : CFun} {E : Mode.Env} {code : List OffsetInstruction} (h : jtdOkT Cf E code = true) :
-    jtdOk Cf E code = true := by
-  rw [jtdOkT, Exec.listSeq_eq, Exec.listSeq_eq, Exec.Trie.seq_eq] at h
-  rw [jtdOk, Exec.listSeq_eq, Exec.listSeq_eq]
-  exact jtdGo_of_T h
 
 /-- An empty trie. -/
 def trieNil {α : Type} : Exec.Trie α → Bool
@@ -1535,7 +1462,7 @@ theorem shapeOk_of {Cf : CFun} {code : List OffsetInstruction} (hb : bodyCore Cf
 /-- **The frame walk's residual divisors** (`FFun.nzr`): at each offset, each a frame cell the walk's state there
 has written and the mode certificate's residuals there (`res`) say nonzero. -/
 noncomputable def nzrOk (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (code : List OffsetInstruction) : Bool :=
-  (List.range code.length).all fun i ↦ match getQ Cf.frame.nzr i with
+  (List.range code.length).all fun i ↦ match getF Cf.frame.nzr i with
     | none => true
     | some os => match retSt Cf.frame code i with
       | some A => os.all fun o ↦ A.hasW o && ((res.get i).getD []).contains (.nz o)

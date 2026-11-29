@@ -495,39 +495,51 @@ def conj(i, n, h):
 def merged(k, parts, name='core_all'):
     """Function `k`'s Boolean checks `parts` (`(name, statement)`, or `(name, statement, checked, proof)`: `checked` the
     conjunct evaluated, `proof` the statement's from it, `%s` its proof) in one kernel evaluation (`name`), each read
-    back from it: the kernel shares nothing between declarations, so each would read the function's data again (its
-    callees' and its own names, each a string the kernel encodes). A `big` function's each its own, the pack's windows
-    checking them side by side."""
+    back from it, parts with the same conjunct from one: the kernel shares nothing between declarations, so each would
+    read the function's data again (its callees' and its own names, each a string the kernel encodes). A `big`
+    function's each conjunct its own, the pack's windows checking them side by side."""
     parts = [p if len(p) == 4 else (p[0], p[1], p[1], '%s') for p in parts]
+    cks = list(dict.fromkeys(c for _, _, c, _ in parts))
     if k in BIG:
-        return ''.join(thm(k, nm, f'{st} = true', w % DK) for nm, st, _, w in parts)
-    out = thm(k, name, '(%s) = true' % ' && '.join(f'({c})' for _, _, c, _ in parts))
-    return out + ''.join(thm(k, nm, f'{st} = true', w % conj(i, len(parts), name))
-                         for i, (nm, st, _, w) in enumerate(parts))
+        first = {}
+        out = ''
+        for nm, st, c, w in parts:
+            if c in first:
+                out += thm(k, nm, f'{st} = true', w % first[c])
+            elif c == st or sum(1 for p in parts if p[2] == c) == 1:
+                out += thm(k, nm, f'{st} = true', w % DK)
+                first[c] = nm if c == st else None
+            else:
+                out += thm(k, nm + 'K', f'{c} = true') + thm(k, nm, f'{st} = true', w % (nm + 'K'))
+                first[c] = nm + 'K'
+        return out
+    out = thm(k, name, '(%s) = true' % ' && '.join(f'({c})' for c in cks))
+    return out + ''.join(thm(k, nm, f'{st} = true', w % conj(cks.index(c), len(cks), name))
+                         for nm, st, c, w in parts)
+
+
+# the code's passes in one walk of its chunks (`CoreMode/CodeK.lean`), each pass read back by `codeOkK_spec`
+CODE_K = 'CoreMode.codeOkK cfun envC {} code.chunks'
+CODE_SPEC = '(CoreMode.codeOkK_spec %s)'
 
 
 def code_checks(k):
-    """`CoreOk.shape`'s, `calls`' and `jtd`'s passes over the code: parts of `merged`, or a `big` function's in one
-    kernel evaluation of their own (`core_code`), each read back from it; `shapeOk`, or a long body's `tgtOk` (its
-    other passes apart, `shapeOk_of`); the jump table's reads checked with the call sites' targets as a trie (`jtdOkT`,
-    `jtdOk_of_T`). The text and the parts."""
-    parts = [('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten') if long_body(k) else
-             ('core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten'),
-             ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)'),
-             ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', 'CoreMode.jtdOkT cfun envC code.chunks.flatten',
-              'CoreMode.jtdOk_of_T %s')]
+    """`CoreOk.shape`'s, `calls`' and `jtd`'s passes over the code in one walk of its chunks (`CoreMode.codeOkK`): parts
+    of `merged`, or a `big` or long function's in kernel evaluations of their own (the code's `core_code`, the body's
+    `core_body`); `shapeOk` from the body's, the code's and the rest's (`shapeOk_of`). The text and the parts."""
+    ck = CODE_K.format('true')
+    parts = [('core_body', 'CoreMode.bodyCore cfun.fn.body'), ('core_rest', 'CoreMode.shapeRest cfun'),
+             ('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
+             ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)', ck, CODE_SPEC + '.2.1 rfl'),
+             ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2')]
+    shape = thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true',
+                'CoreMode.shapeOk_of core_body core_tgt core_rest')
     if k not in BIG and not long_body(k):
-        return '', parts
-    parts = [p if len(p) == 4 else (p[0], p[1], p[1], '%s') for p in parts]
-    out = thm(k, 'core_code', '(%s) = true' % ' && '.join(ck for _, _, ck, _ in parts))
-    out += ''.join(thm(k, nm, f'{st} = true', w % conj(i, len(parts), 'core_code'))
-                   for i, (nm, st, _, w) in enumerate(parts))
-    if not long_body(k):
-        return out, []
-    return (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
-            thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') + out +
-            thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true',
-                'CoreMode.shapeOk_of core_body core_tgt core_rest')), []
+        return shape, parts
+    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
+           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') + thm(k, 'core_code', f'{ck} = true') +
+           ''.join(thm(k, nm, f'{st} = true', w % 'core_code') for nm, st, _, w in parts[2:]))
+    return out + shape, []
 
 
 def common(k):
@@ -664,9 +676,10 @@ def cfun_lc(k, j, frame):
                 thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true') + LONG[k][3] + loop_long(k, j, frame))
     # the checks the frame interface reads, by field: a `big` helper's in place (each its own evaluation), else in
     # `merged`'s one
+    ck = CODE_K.format('false')
     fields = [('body', 'loop_body', 'CoreMode.loopBB cfun.fn'),
-              ('tgt', 'loop_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten'),
-              ('jtd', 'loop_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten'),
+              ('tgt', 'loop_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
+              ('jtd', 'loop_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2'),
               ('calls', 'loop_calls', 'CoreMode.callsBL cfun'),
               ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk'),
               ('rdFree', 'loop_rd', '(CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body || CoreMode.noPtrL cfun)'),
@@ -678,8 +691,10 @@ def cfun_lc(k, j, frame):
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
     if not inplace:
-        parts += [(nm, st) for _, nm, st in fields]
-    fld = {f: (DK if inplace else nm) for f, nm, _ in fields}
+        parts += [tuple(f[1:]) for f in fields]
+    # an in-place check read back through its walk's lemma states what it evaluates (`show`)
+    fld = {f[0]: ((DK if len(f) == 3 else f[4] % f'(show {f[3]} = true from {DK})') if inplace else f[1])
+           for f in fields}
     return (cfun_def(k, j, f'[], csigs, [], false, [], {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + merged(k, parts, 'loop_all') +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
@@ -1082,7 +1097,7 @@ def main(check=False):
     BIG.update(k for k in R if big(k, po))
     for p, ks in sorted(packs.items()):
         imps = {'LeanVM.Guest.Mode.InvCert', 'LeanVM.Guest.CoreMode.Small', 'LeanVM.Guest.CoreMode.LenFlat',
-                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec'}
+                'LeanVM.Guest.SoundBase', 'LeanVM.Guest.Exec', 'LeanVM.Guest.CoreMode.CodeK'}
         # what only the assemblies read: the heap checks' and a long loop helper's windows
         pimps = set()
         body = []
