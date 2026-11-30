@@ -14,7 +14,7 @@ namespace X86.Pilot.FmAdd
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Cfg
 open X86.Pilot.LeafBalanceModel (Tm pushT)
-open X86.Code.F.Add (code)
+open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 

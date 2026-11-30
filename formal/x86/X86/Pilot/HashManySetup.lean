@@ -12,7 +12,7 @@ byte from it; to the first group's head or past the groups.
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 open X86.Pilot.HashFromState (hiS blkS hiS_eval blkS_eval div136)
 open X86.Pilot.KeccakF (tbl)
 

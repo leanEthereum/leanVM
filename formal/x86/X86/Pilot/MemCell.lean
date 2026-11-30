@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Cell
-public meta import X86.Code.F.Cell
+public import X86.Code.F.Cell_9a8a1c51
+public meta import X86.Code.F.Cell_9a8a1c51
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ cell, the copy; each address read is a region of its own, reached by an alias.
 
 namespace X86.Pilot.MemCell
 
-open X86.Sym X86.Code.F.Cell
+open X86.Sym X86.Code.F.Cell_9a8a1c51
 
 @[expose] public section
 
@@ -37,7 +37,7 @@ sym_walk cB := run code jumps [15] 6 C6
 sym_walk cC := run code jumps [] 15 C15
 
 /-- The unwritten cell's label. -/
-def Ld : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.33"
+def Ld : Label := ".Lanon.5596d99aa89b"
 def segS : Sym := .bin .shr .W32 (.un .trunc .W32 (.reg .rcx)) (.lit 16)
 def offS : Sym := .un (.zext .W16) .W32 (.un .trunc .W32 (.reg .rcx))
 def srcS : Sym := .bin .add .W64 (.load 0 8 8) (.bin .shl .W32 (.bin .add .W64 offS (.bin .mul .W64 offS (.lit 2))) (.lit 3))

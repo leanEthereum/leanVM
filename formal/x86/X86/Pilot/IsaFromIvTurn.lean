@@ -13,7 +13,7 @@ walk writing region 0 below the vector's header, off the caller's words.
 
 namespace X86.Pilot.IsaFrom
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Code.F.From
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Code.F.From_3aa22174
 open X86.Pilot.Sd (vecOk_keep extCallLv)
 
 @[expose] public section
@@ -125,132 +125,6 @@ theorem ivB_len (m : MachineData) (w : Nat) : (ivB m w).length ≤ 9 + 8 * w := 
   have := Nat.min_le_left w (stk m).length
   omega
 
-/-- **An IV turn's call.** -/
-theorem ivCall {k : Nat} (hp : Placed code k) (hse : Spec (Labels.label seL) SpecExtend.Pre SpecExtend.PostLv)
-    {m : MachineData} (hpre : Pre m) {P : BitVec 64} {d2 : MachineData} {w : Nat} {st : MachineState}
-    (hA : AtV k m P d2 w st) : Eventually (stepX) (AtR k m P d2 w) st := by
-  have g := geo hpre.sp hpre.al hpre.kNw
-  have hB := g.hB
-  have h0 := g.h0
-  have b16 := g.b16
-  have hlt := hA.lt
-  have hfull := hA.full
-  obtain ⟨fnw, ffr, fmap, fg⟩ := hfull.fresh
-  have pn := fnw
-  unfold NoWrap at pn
-  have hkd := hA.mid.cf.kept
-  obtain ⟨fM, fN, -⟩ := Pre.fr0 hpre (hfull.cf.kept.trans hkd)
-  obtain ⟨fM0, -, -⟩ := Pre.fr0 hpre (Kept.refl m.dmem)
-  have aM : Mapped st.data.dmem (P + BitVec.ofNat 64 (8 * w)) 8 := (fmap.shift (by omega_only [hlt])).of_kept hkd
-  have aN : NoWrap (P + BitVec.ofNat 64 (8 * w)) 8 := by
-    unfold NoWrap
-    rw [toNat_add_ofNat _ _ (by omega_only [pn, hlt])]
-    omega_only [pn, hlt]
-  have aF : ∀ i < 8, m.dmem.get? (P + BitVec.ofNat 64 (8 * w) + BitVec.ofNat 64 i) = none := fun i hi => by
-    rw [← add_ofNat_add]
-    exact ffr _ (by omega_only [hi, hlt])
-  have hap : Apart (B G m) 464 (P + BitVec.ofNat 64 (8 * w)) 8 :=
-    (fresh_apart aF aN fM0 (by decide) (by decide)).symm
-  let E := Env.ofMachine st.data [(B G m, 464), (P + BitVec.ofNat 64 (8 * w), 8)] (fun _ => 0)
-    (Host.addrOf (k + 226)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨⟨fM, fN⟩, ⟨aM, aN⟩, trivial⟩ (List.pairwise_pair.mpr hap)
-  have hm : Match E S219 st.data := by
-    match_with using [S219] [hA.rsp] [b16]
-    show BinOp.apply .add .W64 (st.data.regs.get64 .r14) (st.data.regs.get64 .rbx) =
-      (P + BitVec.ofNat 64 (8 * w)) + BitVec.ofInt 64 0
-    rw [show st.data.regs.get64 .r14 = P from hA.r14, show st.data.regs.get64 .rbx = _ from hA.rbx]
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat, BitVec.add_zero]
-  ok_split w219_ok with q1 q2 q3 q4 q5 q6 qw qr
-  refine walk_then hp w219' hwf ⟨rfl, trivial⟩ hA.ip hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-  have hM1 : Mid G (ws2 m P) (vm m d2) (ivB m w) st1.data :=
-    Mid.walk0 hpre hfull hA.mid hm1 hwf qw rfl (by decide) (by simp [wordsAvoid, ws2, pushW, hdrW])
-  -- The word.
-  have hwd : _root_.X86.word st1.data.dmem (B G m + BitVec.ofNat 64 144) =
-      stv m.dmem (gpD m.dmem) (progP m) (nOf m) w := by
-    rw [hm1.word hwf (r := 0) (sz := 464) (by rw [qr]; rfl) rfl (by decide), q6,
-      show (Sym.load 1 0 8).eval E = E.load 1 0 8 from rfl, load_eq (r := 1) rfl aM (by decide), BitVec.add_zero]
-    rw [hA.mid.fr.word fun j hj hx => ?_, show (vm m d2).dmem = d2.dmem from rfl, hfull.cont w hlt]
-    · unfold curF
-      simp only [show w % nOf m < nOf m from Nat.mod_lt _ (by omega_only [hlt]), true_or, ↓reduceIte]
-    · rcases hx with hx | hx | hx
-      · have := inK_data hpre (wc_inK hpre hx)
-        rw [← add_ofNat_add, ffr _ (by omega_only [hj, hlt])] at this
-        exact absurd this (by decide)
-      · have fg' := fg
-        have b0 := base_nw (self := ‹AllocModel›)
-        unfold Apart at fg'
-        rw [inRange_iff b0, ← add_ofNat_add, toNat_add_ofNat _ _ (by omega_only [pn, hj, hlt])] at hx
-        omega_only [hx, fg', hj, hlt]
-      · have := fmap (8 * w + j) (by omega_only [hj, hlt])
-        rw [← add_ofNat_add] at hx
-        rw [show d2.dmem = (vm m d2).dmem from rfl, hx] at this
-        exact absurd this (by decide)
-  -- `spec_extend`.
-  have hW := wcN (d := d2) hpre
-  obtain ⟨gM, gN, gG⟩ := Pre.fr0 hpre hfull.cf.kept
-  have gN' := gN
-  have gG' := gG
-  unfold NoWrap at gN'
-  unfold Apart at gG'
-  have hn := hpre.nLe
-  have hl := ivB_len m w
-  have hsp1 : rspOf st1.data = B G (vm m d2) + BitVec.ofNat 64 8 := (reg_of hm1 q4).trans (eval_ptr rfl 8)
-  have hdi : reg st1.data .rdi = V G (vm m d2) := (reg_of hm1 q1).trans hA.r12
-  have hsi : reg st1.data .rsi = B G m + BitVec.ofNat 64 144 := (reg_of hm1 q2).trans hA.rbp
-  have hdx : reg st1.data .rdx = B G m + BitVec.ofNat 64 144 + BitVec.ofNat 64 8 :=
-    (reg_of hm1 q3).trans (hA.r13.trans (add_ofNat_add (B G m) 144 8))
-  have hkr : ∀ q ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg st1.data q = reg st.data q :=
-    fun q hq => reg_all hm1 q5 hq
-  have hlv1 : ∀ q, live st1.data.dmem q = live st.data.dmem q := MallocKit.live_eq (frR hm1 hwf qw (r := 0) rfl
-    (by decide)) fun i hi hx => by
-      obtain ⟨p, hp, h1, h2⟩ := hx
-      have b0 := base_nw (self := ‹AllocModel›)
-      unfold NoWrap at b0
-      have fG' := (Pre.fr0 hpre (Kept.refl m.dmem)).2.2
-      unfold Apart at fG'
-      rw [toNat_add_ofNat _ _ (by omega_only [b0, hi])] at h1 h2
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl <;> dsimp only at h1 h2 <;> omega_only [h1, h2, fG', hi]
-  refine extCallLv (G := G) (ws := ws2 m P) (winV hpre hfull) (WsOk.of_check rfl) hse hpc1 hM1 hsp1 hdi hsi hdx
-    (by decide) (gM.shift (by decide)) (gN.shift (by decide) (by decide))
-    (by unfold Apart; rw [bo hpre (by decide), hW]; omega_only [hB, h0])
-    (by unfold Apart; rw [bo hpre (by decide), show V G (vm m d2) = B G m + BitVec.ofNat 64 280 from rfl,
-      bo hpre (by decide)]; omega_only [])
-    (by unfold Apart; rw [bo hpre (by decide)]; omega_only [gG'])
-    (by omega_only [hl, hlt, hn]) fun st2 hpc2 hsp2 hM2 hcs hpost => .done _ ?_
-  have hb : bytesOf st1.data.dmem (B G m + BitVec.ofNat 64 144) 8 =
-      le8 (stv m.dmem (gpD m.dmem) (progP m) (nOf m) w) := by
-    rw [bytes8 ((fM.shift (o := 144) (by decide)).of_kept (hm1.kept hwf)), hwd]
-  rw [hb, ← ivB_succ m hlt] at hM2
-  refine ⟨hpc2, hlt, hsp2, ?_, ?_, ?_, ?_, ?_, ?_, hfull, hM2, fun q hq => ?_⟩
-  · exact (hcs .rbx rfl).trans ((hkr .rbx (by simp)).trans hA.rbx)
-  · exact (hcs .rbp rfl).trans ((hkr .rbp (by simp)).trans hA.rbp)
-  · exact (hcs .r12 rfl).trans ((hkr .r12 (by simp)).trans hA.r12)
-  · exact (hcs .r13 rfl).trans ((hkr .r13 (by simp)).trans hA.r13)
-  · exact (hcs .r14 rfl).trans ((hkr .r14 (by simp)).trans hA.r14)
-  · exact (hcs .r15 rfl).trans ((hkr .r15 (by simp)).trans hA.r15)
-  · have hlk := hpost.2
-    have hsel : SpecExtend.selfOf st1.data = V G (vm m d2) := hdi
-    unfold SpecExtend.LiveK at hlk
-    rw [hlk q (fun hc he => ?_) (fun he => ?_), hlv1, hA.lv q hq]
-    · have hc' : capW st1.data.dmem (V G (vm m d2)) ≠ 0 := by
-        unfold SpecExtend.capOf at hc
-        rwa [hsel] at hc
-      have hfr := hM1.vec.fresh 0 (Nat.pos_of_ne_zero hc')
-      rw [BitVec.add_zero, show ptrW st1.data.dmem (V G (vm m d2)) = SpecExtend.ptrOf st1.data from by
-        unfold SpecExtend.ptrOf; rw [hsel], ← he, show (vm m d2).dmem = d2.dmem from rfl] at hfr
-      rw [hfr] at hq
-      exact absurd hq (by decide)
-    · have hlen2 := hM2.vec.len
-      have hle := hM2.vec.hdr.lenle
-      have hpos : 0 < (ivB m (w + 1)).length := by
-        unfold ivB
-        simp [tagB]
-      have hfr := hM2.vec.fresh 0 (Nat.lt_of_lt_of_le (hlen2 ▸ hpos) hle)
-      rw [BitVec.add_zero, show ptrW st2.data.dmem (V G (vm m d2)) = ptrW st2.data.dmem (SpecExtend.selfOf st1.data)
-        from by rw [hsel], ← he, show (vm m d2).dmem = d2.dmem from rfl] at hfr
-      rw [hfr] at hq
-      exact absurd hq (by decide)
 end
 
 end

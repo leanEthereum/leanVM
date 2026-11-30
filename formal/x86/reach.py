@@ -4,9 +4,9 @@
 Usage: reach.py BINARY [--entry SYMBOL] [--assume NAME ...] [--list CRATE ...] [--why NAME]
 
 It follows direct calls and jumps, functions whose address the code takes, and function pointers in the data the code
-reads (vtables), stopping at the assumed functions (the pool's machinery by default) and at the dynamic library's
-(PLT). It prints the reachable code by crate, the library functions reached, the indirect calls, and the functions of
-the crates `--list` names (by default the standard library's).
+reads (vtables), stopping at the assumed functions (none by default) and at the dynamic library's (PLT). It prints
+the reachable code by crate, the library functions reached, the indirect calls, and the functions of the crates
+`--list` names (by default the standard library's).
 """
 
 import argparse
@@ -15,7 +15,7 @@ import collections
 import re
 import subprocess
 
-ASSUMED = ["stable_parallel::dispatch", "stable_parallel::num_threads"]
+ASSUMED = []
 STD = ["std", "core", "alloc", "hashbrown", "std_detect", "compiler_builtins"]
 
 

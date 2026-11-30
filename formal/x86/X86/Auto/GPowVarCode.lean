@@ -57,7 +57,7 @@ def code : List Directive := [
     (@RegOrMem.reg Width.W32 (Reg.low Reg64.rdi Width.W32)) (@Operand.regOrMem Width.W32 (@RegOrMem.reg
     Width.W32 (Reg.low Reg64.r13 Width.W32))))),  -- 15: movl %r13d, %edi
   @Kraken.Directive.instr Instr ConstExpr (Instr.regular Width.W64 Width.W64 (@Operation.call Width.W64
-    (RelRegOrMem.rel (ConstExpr.sub (ConstExpr.label "_RNvNtCsaLbVFTWdKgj_3isa7program5g_pow")
+    (RelRegOrMem.rel (ConstExpr.sub (ConstExpr.label "_RNvNtCsbGroKH0PH6o_3isa7program5g_pow")
     ConstExpr.after_current_instruction)))),  -- 16: callq g_pow
   @Kraken.Directive.instr Instr ConstExpr (Instr.regular Width.W64 Width.W64 (@Operation.mov Width.W64
     (@RegOrMem.mem Width.W64 (AddrExpr.mk (@Option.some RegOrRip (RegOrRip.reg Reg64.rbp)) (@Option.none

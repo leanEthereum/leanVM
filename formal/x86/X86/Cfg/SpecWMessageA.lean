@@ -11,7 +11,7 @@ frame (`covF`) and output slot `i` (`covO`), `block` nothing.
 
 namespace X86.Pilot.MessageSteps
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks X86.Pilot.MessageModel
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.MessageModel
 
 @[expose] public section
 
@@ -179,7 +179,7 @@ end X86.Pilot.MessageSteps
 
 namespace X86.Pilot.MessageSteps2
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
 
 @[expose] public section
 

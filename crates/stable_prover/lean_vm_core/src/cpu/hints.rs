@@ -181,6 +181,7 @@ impl GPow {
 
     /// Find `n < 2^nbits` with `g^n = x` (for `nbits` below `LOG_BABY`, any `n < 2^LOG_BABY`), by baby-step
     /// giant-step.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn dlog(&mut self, x: F64, nbits: u32) -> Option<u128> {
         let (baby, giant) = &**self.baby.get_or_insert_with(|| {
             let (mut baby, mut p) = (WordMap::default(), F64::ONE);

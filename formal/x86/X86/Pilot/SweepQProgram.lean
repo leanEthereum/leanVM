@@ -15,8 +15,8 @@ namespace X86.Pilot
 
 /-- The pool task of `Folded::transpose` (`stable_pcs::whir_lanes`): its contract at its address in the program. -/
 theorem newCall32 [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_32.offset) NC32.Pre NC32.Post :=
-  NC32.spec (X86.Code.F.New_call_32.placed h)
+    Spec (Host.addrOf X86.Code.F.New_call_fc11af1c.offset) NC32.Pre NC32.Post :=
+  NC32.spec (X86.Code.F.New_call_fc11af1c.placed h)
 
 end
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.PermuteWalks
 public import X86.Sym.Facts
-public meta import X86.Code.F.Lanes_permute
+public meta import X86.Code.F.Lanes_permute_d8b14267
 public meta import X86.Sym
 public meta import X86.Pilot.PermuteWalks
 
@@ -17,7 +17,7 @@ layout over lanes `L` to the next over the round of `L` (`match_layout`, `layout
 
 namespace X86.Pilot.Permute
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_d8b14267
 open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a A lanesAt rounds rounds_succ rounds_24 lane_A)
 
 @[expose] public section

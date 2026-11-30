@@ -26,7 +26,7 @@ theorem Operation.interp_relabel {w} (op : Operation w) (p : Std.Rco Int64) (s :
     cases d <;> rcases o with (_ | _) | _ <;>
       simp only [Operation.relabel, Operation.interp, RegOrMem.relabel, Operand.relabel, Operand.interp,
         RegOrMem.interp, MachineData.set, AddrExpr.interp_relabel h, ConstExpr.interp_relabel h]
-  case cmpxchg _ d _ =>
+  case cmpxchg _ d _ | xadd _ d _ =>
     cases d <;> simp only [Operation.relabel, Operation.interp, RegOrMem.relabel, RegOrMem.interp, MachineData.set,
       AddrExpr.interp_relabel h]
   case rorx | shlx | shrx | sarx =>

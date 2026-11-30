@@ -13,7 +13,7 @@ Covers: `HasherUpdate.Pre`, `F64Inv.Pre`, `SkipScalars.Pre`, `HashTh.Pre`, `Hash
 
 namespace X86.Pilot.HasherUpdate
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Update
+open X86.Sym X86.Model.Keccak X86.Code.F.Update_26e13f78
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL)
 open X86.Pilot.HashFromState (xorBlock)
@@ -69,7 +69,7 @@ end
 
 /-- **`hasherUpdate`, its tables from the image**: under `PreImg`. -/
 theorem hasherUpdateImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Update.offset) HasherUpdate.PreImg HasherUpdate.Post :=
+    Spec (Host.addrOf X86.Code.F.Update_26e13f78.offset) HasherUpdate.PreImg HasherUpdate.Post :=
   (_root_.X86.Pilot.hasherUpdate h).pre fun _ hm => hm.toOld
 
 end
@@ -78,7 +78,7 @@ end X86.Pilot.HasherUpdate
 
 namespace X86.Pilot.F64Inv
 
-open X86.Sym X86.Code.F.Inv X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Inv_3a9d846e X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_lane1)
 
 @[expose] public section
@@ -106,7 +106,7 @@ end
 
 /-- **`f64Inv`, its tables from the image**: under `PreImg`. -/
 theorem f64InvImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Inv.offset) F64Inv.PreImg F64Inv.Post :=
+    Spec (Host.addrOf X86.Code.F.Inv_3a9d846e.offset) F64Inv.PreImg F64Inv.Post :=
   (_root_.X86.Pilot.f64Inv h).pre fun _ hm => hm.toOld
 
 end
@@ -115,7 +115,7 @@ end X86.Pilot.F64Inv
 
 namespace X86.Pilot.SkipScalars
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_scalars
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_scalars_b37c0158
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
@@ -198,7 +198,7 @@ end
 
 /-- **`skipScalars`, its tables from the image**: under `PreImg`. -/
 theorem skipScalarsImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Skip_scalars.offset) SkipScalars.PreImg SkipScalars.Post :=
+    Spec (Host.addrOf X86.Code.F.Skip_scalars_b37c0158.offset) SkipScalars.PreImg SkipScalars.Post :=
   (_root_.X86.Pilot.skipScalars h).pre fun _ hm => hm.toOld
 
 end
@@ -207,7 +207,7 @@ end X86.Pilot.SkipScalars
 
 namespace X86.Pilot.HashTh
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_f887c0e6
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
@@ -266,7 +266,7 @@ end
 
 /-- **`hashTh`, its tables from the image**: under `PreImg`. -/
 theorem hashThImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Hash_th.offset) HashTh.PreImg HashTh.Post :=
+    Spec (Host.addrOf X86.Code.F.Hash_th_f887c0e6.offset) HashTh.PreImg HashTh.Post :=
   (_root_.X86.Pilot.hashTh h).pre fun _ hm => hm.toOld
 
 end
@@ -275,7 +275,7 @@ end X86.Pilot.HashTh
 
 namespace X86.Pilot.HashHasher
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_hasher
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_hasher_0cede920
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
@@ -328,7 +328,7 @@ end
 
 /-- **`hashHasher`, its tables from the image**: under `PreImg`. -/
 theorem hashHasherImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Hash_hasher.offset) HashHasher.PreImg HashHasher.Post :=
+    Spec (Host.addrOf X86.Code.F.Hash_hasher_0cede920.offset) HashHasher.PreImg HashHasher.Post :=
   (_root_.X86.Pilot.hashHasher h).pre fun _ hm => hm.toOld
 
 end

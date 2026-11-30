@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STPushFrame2
-public meta import X86.Code.F.Push
+public meta import X86.Code.F.Push_e369d0fd
 public meta import X86.Sym
 
 /-!
@@ -14,11 +14,11 @@ The contract (`spec`): the pushes and the entry's header read, the call of `Hint
 namespace X86.Pilot.STPush
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STPushWalks
-  X86.Code.F.Push
+  X86.Code.F.Push_e369d0fd
 
 @[expose] public section
 
-def stL : Label := X86.Code.F.Stream.sym
+def stL : Label := X86.Code.F.Stream_8ace1ff9.sym
 
 variable [AllocModel] [XHost]
 

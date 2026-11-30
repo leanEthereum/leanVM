@@ -22,6 +22,7 @@ use crate::{product, skip, table};
 
 /// Prove one layer: a claim on the states `step` layers below the outputs becomes one on the states a layer further
 /// down. `tables` is the table step 3 folds, allocated once for every layer.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn prove_layer(
     ps: &mut ProverState,
     witness: &Witness,
@@ -157,6 +158,7 @@ impl Sumcheck {
 /// Step 4: the sumcheck of `sum over j of w[j] (kappa T[j] + (kappa + T[j + 1]) T[j + 2])` over the bit
 /// position, `T` being `folded`, the state at the bound pack and segment. Returns its point and `T`, `T[j + 1]` and
 /// `T[j + 2]` there.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn prove_positions(
     ps: &mut ProverState,
     weights: &[F128],
@@ -179,6 +181,7 @@ fn prove_positions(
 
 /// The coefficients of a round of step 4 in the variable it binds, the lowest, from rows of `w` and the three shifts
 /// of `T`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn position_round(t: &[F128], kappa: F128) -> [F128; 4] {
     let mut h = [F128::ZERO; 4];
     for pair in t.as_chunks::<8>().0 {

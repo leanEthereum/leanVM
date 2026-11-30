@@ -81,7 +81,7 @@ structure CeD (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineData
   rsp : rspOf d = B0 m
   data : dataOf d = F m + BitVec.ofNat 64 264
   nn : nOf d = nbCe m
-  call : callOf d = Labels.label X86.Code.F.New_call_16.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_f0940e8a.sym
   fw : WordsAt d.dmem (F m) (fws m B ++ LCe m)
   vp : ∀ c < 3, word d.dmem (F m + BitVec.ofNat 64 (432 + 32 * c)) = word d.dmem (B.Wp + BitVec.ofNat 64 (16 * c))
   cols : ColsP (DoneB 6) V m d.dmem B

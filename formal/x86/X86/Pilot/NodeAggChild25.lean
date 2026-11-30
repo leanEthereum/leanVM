@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggChild24
+public import X86.Pilot.NodeAggChild23
+public import X86.Pilot.NodeAggWalksChild
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: the children's loop, `reserve` of the sums (the vector after)

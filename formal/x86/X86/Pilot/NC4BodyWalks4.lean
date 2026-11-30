@@ -18,7 +18,7 @@ accumulators `chainV`, a product `prodV`). The last turn goes on to the next ste
 
 namespace X86.Pilot.NC4BodyWalks4
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel4 X86.Pilot.EmbedRunModel
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel4 X86.Pilot.EmbedRunModel
 
 @[expose] public section
 
@@ -27,8 +27,8 @@ def leB (n : Nat) : List UInt8 := (List.range 8).map fun i => UInt8.ofNat (n / 2
 def mixB : List UInt8 := mixedPoints.flatMap fun e => leB e.1 ++ leB e.2
 /-- `CHI_RUNS`. -/
 def chiB : List UInt8 := [1, 2, 2, 3, 3, 4, 4, 0, 0, 1].flatMap leB
-def lab2 : Label := ".Lanon.eab1bcad989b71cd11c854090e398c6a.2"
-def lab5 : Label := ".Lanon.eab1bcad989b71cd11c854090e398c6a.5"
+def lab2 : Label := ".Lanon.7410a7ac37b6"
+def lab5 : Label := ".Lanon.981b586838ce"
 
 def SM (t : Nat) : SState :=
   ((init [92032, 56, 2080, 80] [(.rsp, .ptr 0 32), (.rbp, .ptr 1 40), (.rcx, .lit t), (.r10, .ptr 0 6784)]

@@ -3,7 +3,7 @@ module
 public import X86.Pilot.ExecScalarsXorWalks
 public import X86.Pilot.LanesOfCells
 public meta import X86.Pilot.ExecScalarsXorWalks
-public meta import X86.Code.F.Execute_execute_scalars
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Spec.Kit
 public meta import X86.Pilot.LanesOfCells
 
@@ -24,14 +24,14 @@ the row (869).
 
 namespace X86.Pilot.ExecScalarsKW
 
-open X86 X86.Sym X86.Code.F.Execute_execute_scalars
+open X86 X86.Sym X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
 /-- `OutCells::cells`' table. -/
-def swL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars"
+def swL : Label := ".Lswitch.4c146abcf72c"
 /-- `KECCAK_CELLS`. -/
-def kcL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34"
+def kcL : Label := ".Lanon.f689912efc3e"
 
 /-- `KECCAK_CELLS[c]` (`KOp.cellOp`). -/
 def kcOp (c : Nat) : Nat × Nat :=
@@ -59,42 +59,6 @@ def SP (j : Nat) : SState := init [1752] [(.rsp, .ptr 0 8), (.r15, .lit (4 * j))
 sym_walk wK0 := run code jumps [734] 540 (SK 0)
 sym_walk wK1 := run code jumps [734] 540 (SK 1)
 sym_walk wK2 := run code jumps [734] 540 (SK 2)
-sym_walk wR0 := run code jumps [] 583 (SR 0)
-sym_walk wR1 := run code jumps [] 583 (SR 1)
-sym_walk wR2 := run code jumps [] 583 (SR 2)
-sym_walk wR3 := run code jumps [] 583 (SR 3)
-sym_walk wR4 := run code jumps [] 583 (SR 4)
-sym_walk wR5 := run code jumps [] 583 (SR 5)
-sym_walk wR6 := run code jumps [] 583 (SR 6)
-sym_walk wR7 := run code jumps [] 583 (SR 7)
-sym_walk wR8 := run code jumps [] 583 (SR 8)
-sym_walk wR9 := run code jumps [] 583 (SR 9)
-sym_walk wR10 := run code jumps [] 583 (SR 10)
-sym_walk wR11 := run code jumps [] 583 (SR 11)
-sym_walk wR12 := run code jumps [] 583 (SR 12)
-sym_walk wL := run code jumps [] 600 ExecScalarsXor.SF
-sym_walk wF := run code jumps [] 605 ExecScalarsXor.SF
-sym_walk wO0 := run code jumps [] 607 (SO 0)
-sym_walk wO1 := run code jumps [] 607 (SO 1)
-sym_walk wP := run code jumps [645] 643 ExecScalarsXor.SF
-sym_walk wH0 := run code jumps [724] 645 (SP 0)
-sym_walk wH1 := run code jumps [724] 645 (SP 1)
-sym_walk wH2 := run code jumps [724] 645 (SP 2)
-sym_walk wH3 := run code jumps [724] 645 (SP 3)
-sym_walk wH4 := run code jumps [724] 645 (SP 4)
-sym_walk wH5 := run code jumps [724] 645 (SP 5)
-sym_walk wH6 := run code jumps [724] 645 (SP 6)
-sym_walk wH7 := run code jumps [724] 645 (SP 7)
-sym_walk wH8 := run code jumps [724] 645 (SP 8)
-sym_walk wH9 := run code jumps [724] 645 (SP 9)
-sym_walk wH10 := run code jumps [724] 645 (SP 10)
-sym_walk wH11 := run code jumps [724] 645 (SP 11)
-sym_walk wH12 := run code jumps [724] 645 (SP 12)
-sym_walk wH13 := run code jumps [724] 645 (SP 13)
-sym_walk wB := run code jumps [] 724 ExecScalarsXor.SF
-sym_walk wQ := run code jumps [645, 815] 653 ExecScalarsXor.SF
-sym_walk wE := run code jumps [869] 730 ExecScalarsXor.SF
-
 /-- The registers a walk keeps. -/
 def keepsK (S : SState) (l : List Reg64) : Bool := l.all fun q => S.reg q == some (.reg q)
 
@@ -128,9 +92,6 @@ def kLeaf (b : Nat) (S : SState) : Bool :=
     S.reg .rsi == some (cellSym 0) && S.reg .rdi == some (.ptr 0 280) && S.reg .rbp == some (.lit 0) &&
     S.reg .r12 == some (.ptr 0 280) && S.reg .rbx == some (.lit (nOf b)) && keepsK S [.r14, .r15]
 
-theorem wK_f : kLeaf 0 wK0.S28 = true ∧ kLeaf 1 wK1.S30 = true ∧ kLeaf 2 wK2.S52 = true := by
-  refine ⟨?_, ?_, ?_⟩ <;> decide +kernel
-
 /-- `wR i`'s call: read `i`'s word at 1480, `read(cell i + 1)`. -/
 def rLeaf (i : Nat) (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 0) && S.regions == [1752] &&
@@ -138,11 +99,6 @@ def rLeaf (i : Nat) (S : SState) : Bool :=
     loadSym S.mem 0 (1488 + 16 * i) 8 == .reg .rax && loadSym S.mem 0 (1496 + 16 * i) 8 == .reg .rdx &&
     S.reg .rsi == some (.load 0 (972 + 4 * i) 4) && S.reg .rdi == some (.reg .r12) &&
     S.reg .rbp == some (.lit (4 * (i + 1))) && keepsK S [.rbx, .r12, .r14, .r15]
-
-theorem wR_f : rLeaf 0 wR0.S0 = true ∧ rLeaf 1 wR1.S0 = true ∧ rLeaf 2 wR2.S0 = true ∧ rLeaf 3 wR3.S0 = true ∧
-    rLeaf 4 wR4.S0 = true ∧ rLeaf 5 wR5.S0 = true ∧ rLeaf 6 wR6.S0 = true ∧ rLeaf 7 wR7.S0 = true ∧
-    rLeaf 8 wR8.S0 = true ∧ rLeaf 9 wR9.S0 = true ∧ rLeaf 10 wR10.S0 = true ∧ rLeaf 11 wR11.S0 = true := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- `wR12`'s call: the last word at 1672, the thirteen words copied to 64, `memcpy(1072, 64, 208)`. -/
 def r12Leaf (S : SState) : Bool :=
@@ -154,22 +110,16 @@ def r12Leaf (S : SState) : Bool :=
     S.reg .rdi == some (.ptr 0 1080) && S.reg .rsi == some (.ptr 0 72) && S.reg .rdx == some (.lit 208) &&
     S.reg .r12 == some (.ptr 0 1080) && keepsK S [.rbx, .r14, .r15]
 
-theorem wR12_f : r12Leaf wR12.S0 = true := by decide +kernel
-
 /-- `wL`'s call: `lanes_of_cells(1280, in_odd, 1072)`. -/
 def lLeaf (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 0) && S.regions == [1752] && writesWithin S [(0, 0, 8)] &&
     S.reg .rsi == some (.un (.zext .W8) .W32 (.reg .r15)) && S.reg .rdi == some (.ptr 0 1288) &&
     S.reg .rdx == some (.reg .r12) && S.reg .r13 == some (.ptr 0 1288) && keepsK S [.rbx, .r12, .r14, .r15]
 
-theorem wL_f : lLeaf wL.S0 = true := by decide +kernel
-
 /-- `wF`'s call: `keccak_f(1280)`. -/
 def fLeaf (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 0) && S.regions == [1752] && writesWithin S [(0, 0, 8)] &&
     S.reg .rdi == some (.reg .r13) && keepsK S [.rbx, .r12, .r13, .r14, .r15]
-
-theorem wF_f : fLeaf wF.S0 = true := by decide +kernel
 
 /-- A lane of the permuted state, or zero. -/
 def lSym : Option Nat → Sym
@@ -185,17 +135,11 @@ def oLeaf (o : Nat) (S : SState) : Bool :=
     S.reg .rdi == some (.ptr 0 1080) && S.reg .rsi == some (.ptr 0 72) && S.reg .rdx == some (.lit 208) &&
     keepsK S [.rbx, .r12, .r13, .r14, .r15]
 
-theorem wO_f : oLeaf 0 wO0.S0 = true ∧ oLeaf 1 wO1.S0 = true := by
-  refine ⟨?_, ?_⟩ <;> decide +kernel
-
 /-- `wP`: the head, RBX `4 n`, R15 zero. -/
 def pLeaf (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 8) && S.regions == [1752] && S.mem.isEmpty &&
     S.reg .rbx == some (.bin .shl .W32 (.reg .rbx) (.lit 2)) && S.reg .r15 == some (.lit 0) &&
     keepsK S [.r12, .r13, .r14]
-
-theorem wP_f : pLeaf wP.S0 = true := by decide +kernel
-theorem wP_w : writesWithin wP.S0 [] = true := by decide +kernel
 
 /-- `wH j`: to the counts (724) when RBX is `4 j`, else `put(cell 13 + j, output j)`. -/
 def hLeaf (j : Nat) (S0 S1 : SState) : Bool :=
@@ -211,34 +155,19 @@ def bLeaf (S : SState) : Bool :=
     S.reg .rsi == some (.ptr 0 968) && S.reg .rdi == some (.ptr 0 280) && S.reg .rdx == some (.load 0 24 8) &&
     S.reg .rcx == some (.ptr 0 528) && keepsK S [.r14]
 
-theorem wB_f : bLeaf wB.S0 = true := by decide +kernel
-
 /-- `wH j`'s branch: the counts when RBX is `4 j`. -/
 def hCond (j : Nat) : SBool := .cmp .eq .W64 (.reg .rbx) (.lit (4 * j))
-
-theorem wH_f : hLeaf 0 wH0.S0 wH0.S1 = true ∧ hLeaf 1 wH1.S0 wH1.S1 = true ∧ hLeaf 2 wH2.S0 wH2.S1 = true ∧
-    hLeaf 3 wH3.S0 wH3.S1 = true ∧ hLeaf 4 wH4.S0 wH4.S1 = true ∧ hLeaf 5 wH5.S0 wH5.S1 = true ∧
-    hLeaf 6 wH6.S0 wH6.S1 = true ∧ hLeaf 7 wH7.S0 wH7.S1 = true ∧ hLeaf 8 wH8.S0 wH8.S1 = true ∧
-    hLeaf 9 wH9.S0 wH9.S1 = true ∧ hLeaf 10 wH10.S0 wH10.S1 = true ∧ hLeaf 11 wH11.S0 wH11.S1 = true ∧
-    hLeaf 12 wH12.S0 wH12.S1 = true ∧ hLeaf 13 wH13.S0 wH13.S1 = true := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- `wQ`: back to the head, R15 four more. -/
 def qLeaf (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 8) && S.regions == [1752] && S.mem.isEmpty &&
     S.reg .r15 == some (.bin .add .W64 (.lit 4) (.reg .r15)) && keepsK S [.rbx, .r12, .r13, .r14]
 
-theorem wQ_f : qLeaf wQ.S0 = true := by decide +kernel
-theorem wQ_w : writesWithin wQ.S0 [] = true := by decide +kernel
-
 /-- `wE`: the row, table 5, its 26 counts. -/
 def eLeaf (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 8) && S.regions == [1752] && S.mem.isEmpty && S.reg .rax == some (.ptr 0 624) &&
     S.reg .r15 == some (.ptr 0 636) && S.reg .rbx == some (.lit 5) &&
     S.reg .rbp == some (.un .trunc .W32 (.reg .r14)) && keepsK S [.r14]
-
-theorem wE_f : eLeaf wE.S0 = true := by decide +kernel
-theorem wE_w : writesWithin wE.S0 [] = true := by decide +kernel
 
 /-- `CELL_LANES`' lanes are below 25. -/
 theorem lanes_lt : ([false, true].all fun b => (LanesOfCells.cellLanes b).all fun p =>

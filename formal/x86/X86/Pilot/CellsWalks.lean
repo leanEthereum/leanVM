@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Cells
-public meta import X86.Code.F.Cells
+public import X86.Code.F.Cells_19d5c705
+public meta import X86.Code.F.Cells_19d5c705
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ copied to `out`, the return (`wS`).
 
 namespace X86.Pilot.CellsWalks
 
-open X86 X86.Sym X86.Code.F.Cells
+open X86 X86.Sym X86.Code.F.Cells_19d5c705
 
 @[expose] public section
 

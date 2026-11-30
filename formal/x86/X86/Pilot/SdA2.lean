@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdA
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ From `A28`: `w28` then `hash_from_state(&[0; 25], lists[1]'s bytes)` into `Z + 7
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Model.Keccak
 open X86.Pilot.HasherModel (keccak256L)
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
@@ -45,8 +45,8 @@ structure A39 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 /-- **The second list's digest.** -/
 theorem s28 {k : Nat} (hp : Placed code k)
-    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state.sym) HashFromState.Pre HashFromState.Post)
-    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post)
+    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state_5df1209d.sym) HashFromState.Pre HashFromState.Post)
+    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym) HashScalars.Pre HashScalars.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : A28 k m st) : Eventually stepX (A39 k m) st := by
   have g := geo hpre.sp hpre.kNw
   have hZ := g.hZ; have hK := g.hK; have h0 := g.h0; have k0 := g.k0; have e0 := g.e0

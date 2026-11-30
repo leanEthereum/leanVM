@@ -59,7 +59,7 @@ structure Contract where
 class XHost extends Host where
   ext : Int64 → Option Contract
   ext_trap : ∀ a c, ext a = some c → ∀ m post,
-    ¬ (letI : Host := ⟨prog, layout, gotSlot, addr_determines_offset⟩; step1 Host.exe ⟨m, a⟩ post)
+    ¬ (letI : Host := ⟨prog, layout, gotSlot, tpoff, addr_determines_offset⟩; step1 Host.exe ⟨m, a⟩ post)
 
 /-- **A call to an external function** from `s`: its precondition holds, it has a return unless
 it may abort (Abort, an allocation request failed, ends the run and satisfies every goal), and

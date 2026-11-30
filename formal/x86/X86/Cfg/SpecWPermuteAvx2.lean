@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.PermuteAvx2
 public import X86.Cfg.SpecWMemKit
-public meta import X86.Code.F.Lanes_permute_2
+public meta import X86.Code.F.Lanes_permute_a37c7c33
 public meta import X86.Sym
 public meta import X86.Pilot.PermuteAvx2
 
@@ -15,7 +15,7 @@ writes only the frame below its return address (`restOk`'s `writesBelow`, `covG`
 
 namespace X86.Pilot.PermuteAvx2
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_a37c7c33
 open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a leBytes rounds rounds_succ rounds_24)
 
 @[expose] public section

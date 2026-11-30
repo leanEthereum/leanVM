@@ -14,7 +14,7 @@ each a walk and its call (`stepMul`, `stepRed`, from the walks' decided checks),
 
 namespace X86.Pilot.GkrMsgSpec
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgCall
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgCall
 open X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgMul X86.Pilot.GkrMsgRed X86.Pilot.GkrMsgEnds
 
 @[expose] public section

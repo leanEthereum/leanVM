@@ -11,7 +11,7 @@ Apartness inside a range (`apart_in`), new bytes apart from data memory (`away_o
 
 namespace X86.Pilot.ExecDlogAt
 
-open X86.Sym X86.Code.F.Execute_dlog_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Push_packed
-public meta import X86.Code.F.Push_packed
+public import X86.Code.F.Push_packed_e3db89c8
+public meta import X86.Code.F.Push_packed_e3db89c8
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ the source, region 2 the block), the header `[1, p, 1]` written, the call of `Hi
 
 namespace X86.Pilot.STPackedWalks
 
-open X86 X86.Sym X86.Code.F.Push_packed
+open X86 X86.Sym X86.Code.F.Push_packed_e3db89c8
 
 @[expose] public section
 

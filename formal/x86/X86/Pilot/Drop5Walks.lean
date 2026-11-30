@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Drop5
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Drop_5
-public meta import X86.Code.F.Drop_5
+public import X86.Code.F.Drop_01ade6b1
+public meta import X86.Code.F.Drop_01ade6b1
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ the outer buffer (41).
 
 namespace X86.Pilot.Drop5
 
-open X86.Sym X86.Code.F.Drop_5
+open X86.Sym X86.Code.F.Drop_01ade6b1
 
 @[expose] public section
 

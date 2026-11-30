@@ -24,7 +24,7 @@ loops, with `malloc`, `memset`, `block` and `field::mul` taken by their contract
 
 namespace X86.Pilot.NC39
 
-open X86.Sym X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 
 @[expose] public section
 

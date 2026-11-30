@@ -11,7 +11,7 @@ From the copy loop's head (`AtL`): `reserve`'s branch never taken (the capacity 
 
 namespace X86.Pilot.Concat
 
-open X86.Sym X86.Code.F.Concat X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ConcatWalks X86.Cfg
+open X86.Sym X86.Code.F.Concat_3cd5b863 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ConcatWalks X86.Cfg
 
 @[expose] public section
 

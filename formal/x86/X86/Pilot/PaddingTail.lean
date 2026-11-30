@@ -11,7 +11,7 @@ jumps to `vec![F64::ZERO; n]` (`tailLeaf`, `from_elem`'s contract composed), els
 
 namespace X86.Pilot.Padding
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.ExtKit X86.Code.F.Padding
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model.Keccak X86.Pilot.ExtKit X86.Code.F.Padding_979ccbd7
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 
 @[expose] public section

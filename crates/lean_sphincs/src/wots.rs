@@ -103,6 +103,7 @@ pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Opt
 
 /// `Wots.leaf`: the leaf a claimed signature recovers, and the codeword it opens
 /// at, or `None` if its counter is not admissible for the message.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn wots_leaf(
     pk_seed: &PkSeed,
     key: &OtsKey,

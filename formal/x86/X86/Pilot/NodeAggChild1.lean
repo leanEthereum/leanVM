@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggPlan17
+public import X86.Pilot.NodeAggPlan14
+public import X86.Pilot.NodeAggWalksPlan2
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 public import X86.Pilot.NodeAggChildDefs
 public import X86.Pilot.NodeAggChildModel
 

@@ -5,7 +5,7 @@ public import X86.Pilot.NewCall0SKit8
 public import X86.Pilot.NewCall0SBytes
 public import X86.Pilot.NewCall0SSteps9
 public import X86.Pilot.FromIterGpDefs
-public import X86.Code.F.From_iter
+public import X86.Code.F.From_iter_8f0289cc
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): a leanSPHINCS slot's `exponent_bytes` call from a walk
@@ -41,7 +41,7 @@ def FKo (m : MachineData) (o : Nat) (d d' : DataMem) : Prop :=
     d'.get? (R m + BitVec.ofNat 64 q) = d.get? (R m + BitVec.ofNat 64 q)
 
 /-- **An `exponent_bytes` call** from a walk's leaf: `n` frame bytes at `s`, the vector at `o`. -/
-theorem fi_callS {k ret o s n : Nat} {env : Env} (hfi : Spec (Labels.label X86.Code.F.From_iter.sym) FromIterGp.Pre
+theorem fi_callS {k ret o s n : Nat} {env : Env} (hfi : Spec (Labels.label X86.Code.F.From_iter_8f0289cc.sym) FromIterGp.Pre
     FromIterGp.Post) (hpre : Pre m) (hP : PS m) {st st1 : MachineState} {hs : List Strm} (hsh : SH m i d0 hs st)
     (ho1 : 120 ≤ o) (ho2 : o + 24 + 16 ≤ 3392)
     (hox : xbO.all (fun w => decide (w + 8 ≤ 16 + o) || decide (16 + o + 24 ≤ w)) = true)
@@ -51,7 +51,7 @@ theorem fi_callS {k ret o s n : Nat} {env : Env} (hfi : Spec (Labels.label X86.C
     (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrdi : reg st1.data .rdi = SP m + BitVec.ofNat 64 o)
     (hrsi : reg st1.data .rsi = SP m + BitVec.ofNat 64 s) (hrdx : reg st1.data .rdx = SP m + BitVec.ofNat 64 (s + n))
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.From_iter.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.From_iter_8f0289cc.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → SH m i d0 hs st2 →
       VAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 o)
         (expB m.dmem (bytesOf st.data.dmem (SP m + BitVec.ofNat 64 s) n)) →

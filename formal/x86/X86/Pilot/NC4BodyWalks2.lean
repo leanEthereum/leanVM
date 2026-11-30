@@ -13,11 +13,11 @@ one walk per run, `qOk`).
 
 namespace X86.Pilot.NC4BodyWalks2
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks
 
 @[expose] public section
 
-def erL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels9embed_run"
+def erL : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7kernels9embed_run"
 
 sym_walk w117 := run code jumps [120] 117 (fr [])
 

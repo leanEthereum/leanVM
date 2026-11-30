@@ -11,7 +11,7 @@ public import X86.Cfg.SpecWWalk
 
 namespace X86.Pilot.ClmulLow
 
-open X86.Sym X86.Code.F.Field_clmul_low
+open X86.Sym X86.Code.F.Field_clmul_low_9a83680f
 
 @[expose] public section
 

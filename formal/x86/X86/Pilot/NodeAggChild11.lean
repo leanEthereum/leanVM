@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggChild10
+public import X86.Pilot.NodeAggChild6
+public import X86.Pilot.NodeAggWalksChild
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: the children's loop, `MK` through writes into fresh blocks

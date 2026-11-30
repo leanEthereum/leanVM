@@ -18,7 +18,7 @@ the `Fault::OutOfMemory` tail at 695 when `dst + fp` passes `MAX_CELLS`, else `g
 
 namespace X86.Pilot.AHxLc
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint X86.Pilot.AHxBd
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint X86.Pilot.AHxBd
 
 @[expose] public section
 

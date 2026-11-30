@@ -101,6 +101,7 @@ pub(crate) fn th_digests(pp: &PublicParam, tw: &Tweak, values: &[Digest]) -> Dig
 
 /// [`th_digests`] of many inputs at once, through the batched hash: the untruncated outputs, in order.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn th_many<const K: usize>(
     pp: &PublicParam,
     inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,

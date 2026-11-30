@@ -18,12 +18,12 @@ namespace X86.Pilot
 
 /-- `cpu::layout::table_blocks`: its contract at its address in the program. -/
 theorem tableBlocks [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (D : Nat) :
-    Spec (Host.addrOf X86.Code.F.Layout_table_blocks.offset) (TableBlocks.Pre D) (TableBlocks.PostC D) :=
-  TableBlocks.spec (X86.Code.F.Layout_table_blocks.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.Layout_table_blocks_c7ee1e7c.offset) (TableBlocks.Pre D) (TableBlocks.PostC D) :=
+  TableBlocks.spec (X86.Code.F.Layout_table_blocks_c7ee1e7c.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (GrowNN.rustAlloc h hlibc))
-    (Spec.at_entry (X86.Code.F.Leaf_coord_at.placed h) X86.Code.F.Leaf_coord_at.entry_at (leafCoordAt h))
-    (Spec.at_entry (X86.Code.F.Grow_one_16.placed h) X86.Code.F.Grow_one_16.entry_at (GrowNN.growOne_15 h hlibc))
+    (Spec.at_entry (X86.Code.F.Leaf_coord_at_a248cf66.placed h) X86.Code.F.Leaf_coord_at_a248cf66.entry_at (leafCoordAt h))
+    (Spec.at_entry (X86.Code.F.Grow_one_a401a984.placed h) X86.Code.F.Grow_one_a401a984.entry_at (GrowNN.growOne_15 h hlibc))
     hlibc.free
 
 end

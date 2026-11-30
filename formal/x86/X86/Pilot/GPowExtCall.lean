@@ -12,7 +12,7 @@ loop's invariant by `Inv.sew`, then `w22` to the head (`At23`, `sewCall`).
 
 namespace X86.Pilot.GPowX
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Cfg X86.Code.F.Extend_2
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Cfg X86.Code.F.Extend_3632611c
   X86.Pilot.GPowExtWalks
 
 @[expose] public section

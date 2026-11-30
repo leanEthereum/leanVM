@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC37Walks
 public meta import X86.Pilot.NC37Walks
-public meta import X86.Code.F.New_call_37
+public meta import X86.Code.F.New_call_ccde8afd
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ loop's head or `free` of the second tensor (cut at `228`), `w228b` up to `free` 
 
 namespace X86.Pilot.NC37Walks
 
-open X86.Sym X86.Code.F.New_call_37
+open X86.Sym X86.Code.F.New_call_ccde8afd
 
 @[expose] public section
 

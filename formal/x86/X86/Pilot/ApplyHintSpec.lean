@@ -15,7 +15,7 @@ R14, `m` RBP, `advice` R12; `g` stays in RCX) before the jump (`ArmAt`). Each ar
 
 namespace X86.Pilot.ApplyHint
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

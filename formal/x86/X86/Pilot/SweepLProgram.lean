@@ -3,7 +3,7 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.Tensor
-public import X86.Code.F.Whir_induce_tensor
+public import X86.Code.F.Whir_induce_tensor_7ea3d1ab
 
 /-!
 # Sweep L in the program
@@ -18,9 +18,9 @@ namespace X86.Pilot
 
 /-- `whir_induce::tensor` (`stable_pcs`): its contract at its address in the program, libc's allocator succeeding. -/
 theorem whirInduceTensor [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Whir_induce_tensor.offset) Tensor.Pre Tensor.Post :=
-  Tensor.spec (X86.Code.F.Whir_induce_tensor.placed h) hlibc.mallocOk
-    (Spec.at_entry (X86.Code.F.Grow_amortized_2.placed h) X86.Code.F.Grow_amortized_2.entry_at
+    Spec (Host.addrOf X86.Code.F.Whir_induce_tensor_7ea3d1ab.offset) Tensor.Pre Tensor.Post :=
+  Tensor.spec (X86.Code.F.Whir_induce_tensor_7ea3d1ab.placed h) hlibc.mallocOk
+    (Spec.at_entry (X86.Code.F.Grow_amortized_85c4b444.placed h) X86.Code.F.Grow_amortized_85c4b444.entry_at
       (GrowNN.growAmortized3 h hlibc))
     (memcpy h)
 

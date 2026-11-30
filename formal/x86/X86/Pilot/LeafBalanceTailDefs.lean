@@ -20,7 +20,7 @@ open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceC
 open X86.Pilot.LeafBalanceLayer X86.Pilot.LeafBalanceRoot
 open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
 open X86.Pilot.StackOpenModel.Mv (sendE)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 

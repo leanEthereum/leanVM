@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.EqSumsS28
+public import X86.Pilot.EqSumsDiv
+public import X86.Code.F.Multilinear_eq_sums_30834eaa
+public import X86.Sym
 public import X86.Pilot.DispatchAlloc
 
 /-!

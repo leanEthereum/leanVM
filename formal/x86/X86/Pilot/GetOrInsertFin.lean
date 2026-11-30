@@ -11,13 +11,13 @@ From `AtFin`: `slot`'s contract (its precondition from the model's empty slot, `
 
 namespace X86.Pilot.GetOrInsert
 
-open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
   X86.Pilot.GetOrInsertOk X86.Cfg
 open X86.Pilot.WordMapSlot (stops probe hashOf)
 
 @[expose] public section
 
-def slotL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
+def slotL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
 
 /-- After the rehash, if any, the table has an empty slot. -/
 theorem cnt_tbl1 {t : Tbl} {n len : Nat} (hc : cntT t n ≤ len) :

@@ -8,6 +8,7 @@ impl CompiledProgram {
     /// What an execution needs besides the bytecode, as text for the Lean executor
     /// (`formal/lean_vm/cli/LeanvmExecute.lean` reads it): `main`'s frame size, the hints by pc
     /// (`Print` left out), and the witness streams by name, each entry's words as hex limbs.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn export_hints(&self, witness: &[(String, Vec<Vec<E>>)]) -> String {
         let dest = |d: &BitsDest| match d {
             BitsDest::Stack(o) => format!("s {o}"),

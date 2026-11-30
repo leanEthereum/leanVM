@@ -12,7 +12,7 @@ with a vector `ReplaySc.turnC` and `turnE`, where `LvR` holds vacuously. `specLv
 namespace X86.Pilot.ReplayScLv
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.ReplaySc X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck
+open X86.Pilot.ReplaySc X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck_d20929a6
 open X86.Model.Sponge
 
 @[expose] public section

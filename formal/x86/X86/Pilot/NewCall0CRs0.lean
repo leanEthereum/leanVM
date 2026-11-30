@@ -23,7 +23,7 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `replay_sumcheck` call** with no challenges' vector (RCX zero), from a walk's leaf. -/
 theorem rs_call0 {k ret c n : Nat} {env : Env}
-    (hrs : Spec (Labels.label X86.Code.F.Transcript_replay_sumcheck.sym) ReplaySc.PreImg fun m m' =>
+    (hrs : Spec (Labels.label X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym) ReplaySc.PreImg fun m m' =>
       ReplaySc.Post m m' ∧ (ReplaySc.vOf m = 0 → ∀ q, live m'.dmem q = live m.dmem q))
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true)
@@ -33,7 +33,7 @@ theorem rs_call0 {k ret c n : Nat} {env : Env}
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrdi : reg st1.data .rdi = T m)
     (hrsi : reg st1.data .rsi = BitVec.ofNat 64 c) (hc1 : 1 ≤ c) (hc64 : c < 2 ^ 64)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hrcx : reg st1.data .rcx = 0)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Transcript_replay_sumcheck.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st1.data.dmem st2.data.dmem (fun q => ((Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 16) ∨

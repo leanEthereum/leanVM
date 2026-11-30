@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.STCountSpec
 public import X86.Pilot.AllocZeroed
-public meta import X86.Code.F.Push_count
+public meta import X86.Code.F.Push_count_d778356d
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ the frame's words kept across `Hints::push` by `STKAt.after`.
 namespace X86.Pilot.STCount
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STKAt
-  X86.Pilot.STCountWalks X86.Code.F.Push_count
+  X86.Pilot.STCountWalks X86.Code.F.Push_count_d778356d
 
 @[expose] public section
 

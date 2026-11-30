@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.GrindNGrow
-public meta import X86.Code.F.Grind
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-! # `ProverState::grind`: back from `grow_one`, the store's point -/
@@ -9,7 +9,7 @@ public meta import X86.Sym
 namespace X86.Pilot.GrindN
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrindNWalks
-  X86.Code.F.Grind X86.Pilot.ProverTr
+  X86.Code.F.Grind_ce796b59 X86.Pilot.ProverTr
 open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf mapped_in out_grow)
 
 @[expose] public section

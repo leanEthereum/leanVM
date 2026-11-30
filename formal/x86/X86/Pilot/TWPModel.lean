@@ -3,7 +3,7 @@ module
 public import X86.Pilot.DispatchKit
 public import X86.Pilot.ReduceMap
 public import X86.Spec.Alloc
-public import X86.Code.F.New_call_6
+public import X86.Code.F.New_call_2f8a699f
 
 /-!
 # `keccak_gkr::table::write_pairs` (`Table_write_pairs`): the model and the contract
@@ -127,7 +127,7 @@ what was not data memory as at the entry, every byte of the entry still data mem
 structure DAt (D : Nat) (X : Ix) (m : MachineData) (q : BitVec 64) (md : MachineData) : Prop where
   rsp : rspOf md = B0 m
   n : nOf md = nT m
-  call : callOf md = Labels.label X86.Code.F.New_call_6.sym
+  call : callOf md = Labels.label X86.Code.F.New_call_2f8a699f.sym
   data : dataOf md = B0 m + BitVec.ofNat 64 216
   words : ∀ w ∈ clW m q, word md.dmem (B0 m + BitVec.ofNat 64 w.1) = w.2
   slots : 0 < nT m → q ≠ 0 ∧ Fresh m.dmem md.dmem q (64 * nT m) ∧ live md.dmem q = some (64 * nT m)
@@ -158,7 +158,7 @@ structure Pre (D : Nat) (X : Ix) (m : MachineData) : Prop where
     ¬InRange (outP m) (16 * len m) p
   req : X.req m
   df : m.df = false
-  z32 : (Labels.label X86.Code.F.New_call_6.sym).toBitVec.toNat < 2 ^ 32
+  z32 : (Labels.label X86.Code.F.New_call_2f8a699f.sym).toBitVec.toNat < 2 ^ 32
 
 /-- **The task's contract**, at every dispatch entry `write_pairs` makes. -/
 def TaskSpec (D : Nat) (X : Ix) : Prop :=

@@ -27,6 +27,7 @@ impl BlobMatrix {
     ///
     /// If there are not 1 to [`DA_MAX_ROWS`] blobs.
     #[tracing::instrument(name = "Commit", skip_all)]
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn build(blobs: &[Blob]) -> Result<Self, BlobCountError> {
         if !(1..=DA_MAX_ROWS).contains(&blobs.len()) {
             return Err(BlobCountError { blobs: blobs.len() });
@@ -98,6 +99,7 @@ fn siblings(tree: &[Hash], mut leaf: usize) -> impl Iterator<Item = Hash> {
 }
 
 /// Whether `path` proves `cell` is cell `col_idx` of blob `blob_idx` under the commitment `root` to `n_blobs` blobs.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn verify_cell(
     root: &Hash,
     n_blobs: usize,

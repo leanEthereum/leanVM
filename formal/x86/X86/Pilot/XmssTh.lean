@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.HashHasher
-public import X86.Code.F.Hash_th_2
-public meta import X86.Code.F.Hash_th_2
+public import X86.Code.F.Hash_th_f3ef5305
+public meta import X86.Code.F.Hash_th_f3ef5305
 public meta import X86.Sym
 
 /-!
@@ -17,15 +17,15 @@ payload` (`HasherModel.keccak256L`).
 
 namespace X86.Pilot.XmssTh
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_f3ef5305
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
 @[expose] public section
 
-def hshL : Label := "_RNvNtCs15Uoe0AK7G6_9lean_xmss4hash6hasher"
-def updL : Label := "_RNvMCs2PBT4gprX9H_9keccak256NtB2_6Hasher6update"
-def finL : Label := "_RNvMCs2PBT4gprX9H_9keccak256NtB2_6Hasher8finalize"
+def hshL : Label := "_RNvNtCs5ElOBzjxxFd_9lean_xmss4hash6hasher"
+def updL : Label := "_RNvMCsdMKr2rK1sPb_9keccak256NtB2_6Hasher6update"
+def finL : Label := "_RNvMCsdMKr2rK1sPb_9keccak256NtB2_6Hasher8finalize"
 
 /-- The frame from the calls' return address up (region 0). -/
 def SA : SState := init [424] [(.rsp, .ptr 0 416)]

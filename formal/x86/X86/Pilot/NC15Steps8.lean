@@ -13,7 +13,7 @@ from data memory at the entry (`blk_apartM`); a row point through writes in the 
 
 namespace X86.Pilot.NC15Steps8
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Pilot.NC15Steps7 X86.Alloc X86.AllocModel
 
 @[expose] public section

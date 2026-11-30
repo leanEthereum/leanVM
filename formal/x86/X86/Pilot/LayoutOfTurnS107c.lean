@@ -1,6 +1,11 @@
 module
 
-public import X86.Pilot.LayoutOfTurnS107b
+public import X86.Pilot.LayoutOfTurnKit2
+public import X86.Pilot.LayoutOfTurnDefs
+public import X86.Pilot.LayoutOfKappaCk
+public import X86.Pilot.ImageFacts
+public import X86.Pilot.Memcpy
+public import X86.Pilot.LayoutOfTurnWalks2
 public import X86.Pilot.LayoutOfTurnFI
 public import X86.Pilot.LayoutOfTurnDefs3
 

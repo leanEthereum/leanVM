@@ -16,7 +16,7 @@ slot (23). Heap ranges: the buffer (`32 n` bytes), `base`'s word. The caller's `
 
 namespace X86.Auto.FI3
 
-open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_3
+open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_1798d114
 
 @[expose] public section
 

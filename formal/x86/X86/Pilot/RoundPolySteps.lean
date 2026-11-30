@@ -15,12 +15,12 @@ is the function's.
 namespace X86.Pilot.RoundPoly
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr
-  X86.Pilot.RoundPolyWalks X86.Code.F.Add_round_poly
+  X86.Pilot.RoundPolyWalks X86.Code.F.Add_round_poly_7884dce4
 
 @[expose] public section
 
 /-- `grind`'s label. -/
-def grL : Label := X86.Code.F.Grind.sym
+def grL : Label := X86.Code.F.Grind_ce796b59.sym
 
 theorem fix_eval [Labels] {E : Env} (h : (E.regs .rcx).toNat % 256 ≤ 1) :
     fixS.eval E = BitVec.ofNat 64 (16 * (if (E.regs .rcx).toNat % 256 = 0 then 1 else 0)) := by

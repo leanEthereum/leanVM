@@ -11,7 +11,7 @@ The pilot's steps over `wstep (Wt m)`, `Wt m` empty: no walk writes (`allWithin`
 
 namespace X86.Pilot.XmulXAt
 
-open X86.Sym X86.Code.F.Xmul_x_at_2 X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Xmul_x_at_940e32ff X86.Pilot.ReduceMap
 
 @[expose] public section
 

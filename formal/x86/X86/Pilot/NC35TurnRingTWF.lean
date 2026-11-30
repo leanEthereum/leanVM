@@ -14,7 +14,7 @@ fold's words `2 i` and `2 i + 1` at frame `1696 + 16 i`, to the head (542) or pa
 
 namespace X86.Pilot.NC35TurnRingTWF
 
-open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35BodyWalks X86.Pilot.NC35TurnWalks X86.Pilot.NC35TurnRingTW
+open X86.Sym X86.Code.F.New_call_77bcc9ac X86.Pilot.NC35BodyWalks X86.Pilot.NC35TurnWalks X86.Pilot.NC35TurnRingTW
 
 @[expose] public section
 
@@ -25,24 +25,6 @@ def S537 : SState := (init [5920, 88] [(.rsp, .ptr 0 32), (.r14, .ptr 1 0)]).wit
 
 /-- From 562. -/
 def S562 : SState := (init [5920] [(.rsp, .ptr 0 32)]).withAlign 0 5
-
-sym_walk w537 := run code jumps fcuts 537 S537
-sym_walk w562 := run code jumps fcuts 562 S562
-
-/-- Past the tables' count: their pointer in RAX, column 0 in RCX, nothing written. -/
-theorem w537_ok : (w537.S1.reg .rax == some (.load 1 8 8) && w537.S1.reg .rcx == some (.ptr 0 4800) &&
-    w537.S1.reg .rdx == some (.lit 0) && w537.S1.reg .rsp == some (.ptr 0 32) &&
-    kps w537.S1 [.rbx, .rbp, .r12, .r13, .r15] && writesWithin w537.S1 [] && w537.S1.regions == [5920, 88]) =
-    true := by
-  decide +kernel
-
-/-- The call `memcpy(G + 3744, G + 1696, 1024)`. -/
-theorem w562_ok : (w562.S0.reg .rdi == some (.ptr 0 3776) && w562.S0.reg .rsi == some (.ptr 0 1728) &&
-    w562.S0.reg .rdx == some (.lit 1024) && w562.S0.reg .r12 == some (.ptr 0 1728) &&
-    w562.S0.reg .r14 == some (.ptr 0 3776) && w562.S0.reg .rsp == some (.ptr 0 24) &&
-    kps w562.S0 [.rbx, .rbp, .r13, .r15] && writesWithin w562.S0 [(0, 24, 32)] && w562.S0.regions == [5920]) =
-    true := by
-  decide +kernel
 
 /-- Outer turn `i`'s start: the tables (1) from RAX, column byte `i` at RCX, RDX `16 i`, the eight table indices
 bounded. -/

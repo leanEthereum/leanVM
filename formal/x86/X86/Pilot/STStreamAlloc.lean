@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STStreamLoop
-public meta import X86.Code.F.Stream
+public meta import X86.Code.F.Stream_8ace1ff9
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ into it (`cpyPre`), to directive 64 with the copy made.
 namespace X86.Pilot.STStream
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STStreamWalks
-  X86.Pilot.RustAllocKit X86.Code.F.Stream
+  X86.Pilot.RustAllocKit X86.Code.F.Stream_8ace1ff9
 
 @[expose] public section
 

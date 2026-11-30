@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ADEntry3
 import all X86.Pilot.ADWalks
-public meta import X86.Code.F.Deferred_aggregate_deferred_claims
+public meta import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ namespace X86.Pilot.ADEntry
 
 open X86 X86.Model X86.Model.Keccak X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.ADDefs X86.Pilot.ADCuts X86.Pilot.ADKit X86.Pilot.ADKit2
-open X86.Pilot.ADCallPre X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims
+open X86.Pilot.ADCallPre X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 open X86.Pilot.SampleVecModel
 
 @[expose] public section

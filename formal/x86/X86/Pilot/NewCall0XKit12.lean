@@ -48,7 +48,7 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `codeword` call** from a walk's leaf: the output at frame `oo`, the digest `x`. -/
 theorem cw_call {k ret : Nat} {env : Env}
-    (hcw : Spec (Labels.label X86.Code.F.Wots_codeword.sym) WotsCodeword.Pre WotsCodeword.Post) (hpre : Pre m)
+    (hcw : Spec (Labels.label X86.Code.F.Wots_codeword_4f51722f.sym) WotsCodeword.Pre WotsCodeword.Post) (hpre : Pre m)
     {st st1 : MachineState} (hB : XB m i d0 st) {hs : List Strm}
     (hH : HAt d0 st.data.dmem (SP m + BitVec.ofNat 64 176) hs)
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -56,7 +56,7 @@ theorem cw_call {k ret : Nat} {env : Env}
     (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) {oo : Nat} (hoo : 1168 ≤ oo) (hoo' : oo + 75 ≤ 3336)
     (hrdi : reg st1.data .rdi = SP m + BitVec.ofNat 64 oo) {x : BitVec 128} (hx : WotsCodeword.dOf st1.data = x)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Wots_codeword.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Wots_codeword_4f51722f.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       HAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 176) hs →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →

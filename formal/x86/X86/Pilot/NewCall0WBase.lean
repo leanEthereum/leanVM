@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call
-public meta import X86.Code.F.New_call
+public import X86.Code.F.New_call_8b9d0ddb
+public meta import X86.Code.F.New_call_8b9d0ddb
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ unexplained (`vmovups` through an alias at 693, 1102, 1378; a load at 2099): `.w
 
 namespace X86.Pilot.NewCall0WBase
 
-open X86.Sym X86.Code.F.New_call
+open X86.Sym X86.Code.F.New_call_8b9d0ddb
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC37Keep
 public import X86.Pilot.RustAllocNN
-public import X86.Code.F.Rustc_rust_alloc
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
 
 /-!
 # `induce_basis`' tables task: `what`'s `__rust_alloc`
@@ -14,11 +14,11 @@ block fresh. The call's precondition (`preAlloc`) and window (`allocW`) serve th
 
 namespace X86.Pilot.NC37Model
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_37 X86.Pilot.NC37Walks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 
 @[expose] public section
 
-def allocL : Label := X86.Code.F.Rustc_rust_alloc.sym
+def allocL : Label := X86.Code.F.Rustc_rust_alloc_f38707ec.sym
 
 theorem L8_ge (m : MachineData) : 8 ≤ L8 m := by
   have := Nat.one_le_two_pow (n := lo m)

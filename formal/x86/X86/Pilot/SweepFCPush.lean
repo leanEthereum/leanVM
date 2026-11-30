@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SweepFCPushVec
-public import X86.Code.F.Cpu_push_claim
+public import X86.Code.F.Cpu_push_claim_48e1f77e
 
 /-!
 # `cpu::finish_claims`: a call of `push_claim`
@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 @[expose] public section
 
 /-- `push_claim`'s label. -/
-def pcL : Label := X86.Code.F.Cpu_push_claim.sym
+def pcL : Label := X86.Code.F.Cpu_push_claim_48e1f77e.sym
 
 variable [AllocModel] [XHost]
 

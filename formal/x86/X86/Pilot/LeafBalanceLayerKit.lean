@@ -61,40 +61,6 @@ theorem mem_lev_el {d : DataMem} {v : BitVec 64} {i : Nat} (hi : i < lenAt d v) 
 section
 variable [XHost] [AllocModel]
 
-/-- **The frame's geometry**: `B m`, the stack's place and size, as numbers. -/
-theorem geo {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m) :
-    (B m).toNat = 32 * (((rspOf m).toNat - 48) / 32) - 2368 ∧ stack + 2448 + K ≤ (rspOf m).toNat ∧
-    (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧ (Stack K m).1.toNat = (rspOf m).toNat - (stack + 2448 + K) ∧
-    (Stack K m).2 = stack + 2448 + K + 8 := by
-  have h1 := hpre.stk.sp
-  have h2 := hpre.stk.wNw
-  unfold FR at h1 h2
-  unfold NoWrap W at h2
-  rw [toNat_below (by omega)] at h2
-  have e1 : (rspOf m - 48#64).toNat = (rspOf m).toNat - 48 := toNat_below (by omega)
-  have e2 : BitVec.ofInt 64 (-32) = BitVec.ofNat 64 18446744073709551584 := by decide
-  have e3 := and_m32 (rspOf m - 48#64)
-  rw [e1] at e3
-  refine ⟨?_, by omega, by omega, ?_, by simp only [Stack, FR]⟩
-  · unfold B
-    rw [e2, toNat_below (by rw [e3]; omega), e3]
-  · simp only [Stack, W, FR]
-    rw [toNat_below (by omega)]
-    omega
-
-/-- The frame's bytes as numbers. -/
-theorem fa_toNat {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m) {o : Nat}
-    (ho : o ≤ 2400) : (fa m o).toNat = (B m).toNat + o := by
-  obtain ⟨g1, g2, g3, -⟩ := geo hpre
-  exact X86.Sym.toNat_add_ofNat _ _ (by omega)
-
-/-- A frame range as numbers. -/
-theorem inF_iff {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m)
-    {o n : Nat} (ho : o + n ≤ 2400) (q : BitVec 64) :
-    InRange (fa m o) n q ↔ (B m).toNat + o ≤ q.toNat ∧ q.toNat < (B m).toNat + o + n := by
-  obtain ⟨g1, g2, g3, -⟩ := geo hpre
-  exact inRange_add_iff (by omega)
-
 omit [XHost] in
 /-- A levels vector's own block and its elements' blocks agree, its header too: kept whole. -/
 theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × Ones)} (h : LevelsAt d v ls)
@@ -114,64 +80,6 @@ theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × One
   refine ⟨h'.1, ?_⟩
   rw [h'.2, ← hlen]
   rfl
-
-/-- **`LC` through writes** to the stack, the prover state, the registry and fresh bytes, missing the frame's words
-`LC` reads; the registry's live entries, data memory, R12 and R14 kept, the prover state's bytes not grown. -/
-theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m)
-    {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {st st' : MachineState}
-    (h : LC I K m al be point ls st) (hb : Body K m st') {X : BitVec 64 → Prop}
-    (hf : SameOutside st.data.dmem st'.data.dmem X)
-    (hX : ∀ q, X q → InRange (Stack K m).1 (Stack K m).2 q ∨ InRange (psR m) 280 q ∨ InRange base size q ∨
-      st.data.dmem.get? q = none)
-    (hF : ∀ q, X q → ¬InRange (fa m 80) 24 q ∧ ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 400) 144 q ∧
-      ¬InRange (fa m 1728) 72 q ∧ ¬InRange (fa m 2080) 264 q)
-    (hl : LiveK st.data.dmem st'.data.dmem)
-    (hps : ∀ q, PsBytes st'.data.dmem (psR m) q → PsBytes st.data.dmem (psR m) q)
-    (hpc : ∀ q, PsCap st'.data.dmem (psR m) q → PsCap st.data.dmem (psR m) q)
-    (hr12 : reg st'.data .r12 = reg st.data .r12) (hr14 : reg st'.data .r14 = reg st.data .r14) :
-    LC I K m al be point ls st' ∧ lcBlks st'.data.dmem m = lcBlks st.data.dmem m := by
-  have hag := Own.ag h.own hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
-  have hlB := liveB hl h.own hag
-  have a80 : Ag st.data.dmem st'.data.dmem (fa m 80) 24 := Ag.of_same hf fun q hq hx => (hF q hx).1 hq
-  have a128 : Ag st.data.dmem st'.data.dmem (fa m 128) 16 := Ag.of_same hf fun q hq hx => (hF q hx).2.1 hq
-  have a400 : Ag st.data.dmem st'.data.dmem (fa m 400) 144 := Ag.of_same hf fun q hq hx => (hF q hx).2.2.1 hq
-  have a1728 : Ag st.data.dmem st'.data.dmem (fa m 1728) 72 := Ag.of_same hf fun q hq hx => (hF q hx).2.2.2.1 hq
-  have a2080 : Ag st.data.dmem st'.data.dmem (fa m 2080) 264 := Ag.of_same hf fun q hq hx => (hF q hx).2.2.2.2 hq
-  have w88 : word st'.data.dmem (fa m 88) = word st.data.dmem (fa m 88) := by
-    have := a80.word (o := 8) (by decide); rwa [at_fa] at this
-  have w128 : word st'.data.dmem (fa m 128) = word st.data.dmem (fa m 128) := by
-    have := a128.word (o := 0) (by decide); rwa [at_fa] at this
-  have hR : ∀ t < 3, LvAt st'.data.dmem (fa m (400 + 48 * t)) ((popL ls).rows.getD t [], (popL ls).ones.getD t []) ∧
-      lvBlks st'.data.dmem (fa m (400 + 48 * t)) = lvBlks st.data.dmem (fa m (400 + 48 * t)) := fun t ht => by
-    refine LvAt.congr (h.rows t ht) ?_ (fun r hr => hag r (mem_lc_lv ht hr)) (fun r hr => hlB r (mem_lc_lv ht hr))
-    have := a400.sub (o := 48 * t) (w := 48) (by omega)
-    rwa [at_fa] at this
-  have hL : ∀ t < 3, LevelsAt st'.data.dmem (fa m (1728 + 24 * t)) ((ls.getD t []).dropLast) ∧
-      levBlks st'.data.dmem (fa m (1728 + 24 * t)) = levBlks st.data.dmem (fa m (1728 + 24 * t)) := fun t ht => by
-    refine LevelsAt.keep (h.lvs t ht) ?_ (fun r hr => hag r (mem_lc_lev ht hr))
-      (fun r hr => hlB r (mem_lc_lev ht hr))
-    have := a1728.sub (o := 24 * t) (w := 24) (by omega)
-    rwa [at_fa] at this
-  have hT := TreesAt.congr h.tr a2080 (fun r hr => hag r (mem_lc_tree hr)) (fun r hr => hlB r (mem_lc_tree hr))
-  have hlc : lcBlks st'.data.dmem m = lcBlks st.data.dmem m := by
-    unfold lcBlks
-    rw [hT.2, w88, w128]
-    congr 2
-    exact flatMap_congr' fun t ht => by
-      have ht := List.mem_range.mp ht
-      rw [(hR t ht).2, (hL t ht).2]
-  refine ⟨⟨hb, h.ne, h.n3, h.eqn, hr12.trans h.r12, h.ws.keep hf fun p hp i hi hx => ?_, ?_,
-    fun t ht => (hR t ht).1, hT.1, fun t ht => (hL t ht).1, by rw [hlc]; exact Own.keep h.own hlB hag hps hpc,
-    hr14.trans h.r14, h.pb, by rw [w88, w128]; exact h.pg⟩, hlc⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    rw [b_add] at hx
-    rcases hp with rfl | rfl | rfl
-    · exact (hF _ hx).1 (inF m (by omega) (by omega))
-    · exact (hF _ hx).1 (inF m (by omega) (by omega))
-    · exact (hF _ hx).2.1 (inF m (by omega) (by omega))
-  · obtain ⟨p1, p2, p3⟩ := h.pt
-    rw [w88, w128]
-    exact ⟨by rw [esAt_ag p2 (hag _ (mem_lc_pt _ m))]; exact p1, p2, p3⟩
 
 end
 

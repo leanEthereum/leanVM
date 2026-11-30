@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Witness_transpose64
-public meta import X86.Code.F.Witness_transpose64
+public import X86.Code.F.Witness_transpose64_595313c2
+public meta import X86.Code.F.Witness_transpose64_595313c2
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -20,7 +20,7 @@ contract; on symbolic words it is decided equal to the walk's output, and evalua
 
 namespace X86.Pilot.Transpose64
 
-open X86.Sym X86.Code.F.Witness_transpose64
+open X86.Sym X86.Code.F.Witness_transpose64_595313c2
 
 @[expose] public section
 
@@ -99,7 +99,7 @@ theorem trans_map {α β : Type} (o : Ops α) (o' : Ops β) (f : α → β) (hz 
   | nil => rfl
   | cons lv lvs ih => simp only [List.foldl_cons]; rw [ih, hlv]
 
-def maskL : Label := ".Lanon.eab1bcad989b71cd11c854090e398c6a.6"
+def maskL : Label := ".Lanon.d45d72142d0d"
 
 /-- The masks' bytes. -/
 def maskBytes : List UInt8 := masks.flatMap fun w => (List.range 8).map fun i => UInt8.ofNat (w / 256 ^ i)

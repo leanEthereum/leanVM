@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GkrMsgModel
 public import X86.Spec.CallStep
-public import X86.Code.F.Gkr_add_message
+public import X86.Code.F.Gkr_add_message_d8ca4e3e
 
 /-!
 # `gkr::add_message`: one step, a walk and its call
@@ -15,7 +15,7 @@ on the walk's leaf (`mulOk`, `redOk`).
 
 namespace X86.Pilot.GkrMsgStep
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)
 

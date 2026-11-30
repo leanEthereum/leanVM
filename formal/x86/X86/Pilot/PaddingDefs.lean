@@ -11,7 +11,7 @@ public import X86.Cfg.Tac2Kit
 
 `padding(self) -> Vec<F64>` (`crates/stable_prover/lean_vm_core/src/tables.rs`), the table in SIL, the result
 through RDI: for a table but `KECCAK` (5) a tail jump to `vec![F64::ZERO; TABLE_WIDTHS[t]]`, the widths read from
-`.Lanon.3825c34f5a8ce124acc549245dc313b3.9`; for `KECCAK` `keccak_padding()`: Keccak-f[1600] of the zero state
+`.Lanon.c5805368d20d`; for `KECCAK` `keccak_padding()`: Keccak-f[1600] of the zero state
 (`keccak_f`), `vec![F64::ZERO; 92]`, the state copied (`memcpy`), its 25 lanes into the row from column 40.
 -/
 
@@ -22,11 +22,11 @@ open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 
 @[expose] public section
 
-def keccakL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
-def feL : Label := "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCskB3gjX9qNab_17stable_primitives5field6\
-  gf2_643F64NtB3_12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs0YqWd25m9hN_10stable_pcs"
+def keccakL : Label := "_RNvCsdMKr2rK1sPb_9keccak2568keccak_f"
+def feL : Label := "_RINvXNtNtCsaWpKMZoDXGk_5alloc3vec14spec_from_elemNtNtNtCsfbRHrTo4UN0_17stable_primitives5field6\
+  gf2_643F64NtB3_12SpecFromElem9from_elemNtNtB7_5alloc6GlobalECs7AEUeLLfiuW_10stable_pcs"
 /-- `TABLE_WIDTHS`. -/
-def nL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
+def nL : Label := ".Lanon.c5805368d20d"
 def widths : List Nat := [13, 13, 7, 14, 14, 92]
 
 def outOf (m : MachineData) : BitVec 64 := reg m .rdi

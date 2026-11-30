@@ -12,12 +12,12 @@ chunk's child pairs into its parents (its precondition by `HashManyCall.pre_of`)
 
 namespace X86.Pilot.NC24.R
 
-open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_24 X86.Pilot.NC24Walks
+open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_de135192 X86.Pilot.NC24Walks
 open X86.Pilot.KeccakF (tbl)
 
 @[expose] public section
 
-def hmL : Label := "_RNvNtCs2PBT4gprX9H_9keccak2565lanes27hash_many_from_state_uninit"
+def hmL : Label := "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes27hash_many_from_state_uninit"
 
 section
 variable [XHost]

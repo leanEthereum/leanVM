@@ -34,23 +34,12 @@ public import X86.Cfg.SpecWNC7Steps9
 
 namespace X86.Pilot.NC7Spec
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC7Inv1 X86.Pilot.NC7Steps1
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.Pilot.NC7Inv1 X86.Pilot.NC7Steps1
   X86.Pilot.NC7Steps2 X86.Pilot.NC7Steps4 X86.Pilot.NC7Steps11 X86.Pilot.NC7Steps22
 open X86.Cfg
 
 section
 variable [AllocModel] [XHost]
-
-/-- **`New_call_7`'s contract**, its rounds' bodies assumed. -/
-theorem spec_ofW {k : Nat} (hp : Placed code k)
-    (hca : SpecWX Alloc.Reg (Labels.label "calloc") CallocPre Alloc.Win (MallocKit.NonNull CallocPost))
-    (hfr : SpecWX Alloc.Reg (Labels.label "free") FreePre Alloc.OldWin FreePost)
-    (htr : SpecWX Alloc.Reg (Labels.label trL) Transpose64.Pre Transpose64.Wt Transpose64.Post) (hR : ∀ m, PreA m
-        → RoundOkW k m) :
-    SpecWX Alloc.Reg (Host.addrOf k) PreA Wt Post := fun m hpre =>
-  Eventually.bindWX (entryW hp hpre.toPre) fun s0 h0 =>
-  Eventually.bindWX (tasksW hp hpre (hR m hpre) hca hfr htr s0 (h0.imp (fun h => ⟨_, h⟩) id)) fun s1 h1 =>
-  exitW hp hpre.toPre s1 h1
 
 end
 

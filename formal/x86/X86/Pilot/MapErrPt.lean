@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.MapErrFree
 public import X86.Pilot.PushKit
-public meta import X86.Code.F.Map_err
+public meta import X86.Code.F.Map_err_1de1bc5b
 public meta import X86.Sym
 import all Kraken.Mem
 
@@ -17,7 +17,7 @@ error is written and the function returns with `Post`.
 namespace X86.Pilot.MapErr
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.DropKit X86.Pilot.MapErrWalks
-  X86.Code.F.Map_err
+  X86.Code.F.Map_err_1de1bc5b
 
 @[expose] public section
 

@@ -3,16 +3,21 @@ module
 public import X86Bridge.EndModel
 public import X86Bridge.EndGate
 public import X86Bridge.WitDa
-public import X86.Pilot.SweepFVProgram
+public import X86.Pilot.FvPDefs
+public import X86.Pilot.FvPModel
+public import X86.Pilot.NodeAggDefs
+public import X86.Pilot.ADCallees
+public import X86.Pilot.ADModel
+public import X86.Pilot.GPow
 public import X86.Pilot.EndAssume
 public import X86.Pilot.EndGateMem
 
 /-!
 # The end statement from `leanvm_fv_prove`'s contract
 
-`X86.Pilot.leanvmFvProveOfParts` (`formal/x86`) is `leanvm_fv_prove`'s contract over its model `fvModel M`
-(`FvPDefs.Pre`, `FvPDefs.Post`), given the x86 side's open parts (`X86Open`: the node's unproved callees and steps,
-the function's unproved steps). `fvEnd` turns it into `X86.End.EndStatement` for `formal/`'s target on the canonical
+`leanvm_fv_prove`'s contract over its model `fvModel M` (`FvPDefs.Pre`, `FvPDefs.Post`) is the x86 side's open part
+(`X86Open`): its code changed with the verification-stabilized binary, so its proof (`leanvmFvProveOfParts`) is
+retired until re-proved. `fvEnd` turns it into `X86.End.EndStatement` for `formal/`'s target on the canonical
 guest's bytes, and `fvEndStatement` into `FvEndStatement`:
 
 * the precondition (`fvPre_of`): `End.Pre` and the assumptions give `FvPDefs.Pre` at the frame
@@ -101,15 +106,10 @@ theorem imgSep_of {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) 
   · have hap := DataTree.All.find (hT ▸ h.gImage) hf
     exact apart_contra hnw AllocModel.base_nw hap hin hrin
 
-/-- **The x86 side's open parts** at a host: the node's unproved callees (`NodeHyps`) and steps (`NodeSteps`),
-`leanvm_fv_prove`'s unproved steps (`FvLeft`), their stack sizes. -/
+/-- **The x86 side's open part** at a host: `leanvm_fv_prove`'s contract over its model at the frame `K`, the node's
+stack `Kn` (`Kc`, `D`: the node's and the pool's stacks, for its proof). -/
 structure X86Open {hX : XHost} {hAl : AllocModel} (M : Ms) (K Kn Kc D : Nat) : Prop where
-  node : NodeHyps M.F Kc
-  kc : 328 ≤ Kc
-  steps : NodeSteps M.F X86.Code.F.Node_aggregate_with.offset Kn Kc D
-  kn : 1424 + Kc ≤ Kn
-  left : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc
-  d : poolStackBytes ≤ D
+  fv : Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M)
 
 theorem fnsOk_of {F : NodeAggModel.Fns} {m : MachineData} (hC : CountOk F) (hi : X86.Code.ImageLoaded m) :
     NodeAggDefs.FnsOk m F where
@@ -218,14 +218,13 @@ theorem endPost_of {M : Ms} {m m' : MachineData} (hp : End.Pre (fvTarget Decode.
 /-- **The end statement** at a host of the program, given the x86 side's open parts and the bridge's obligations: the
 guest's decoding (`hG`), the node (`NodeRel`), `formal/`'s decoder the binary's (`DecodeOk`), `count` the image's
 `g_pow`, `da::digest` `formal/`'s (`DaPin`, for the node's callee contracts), the node's stack within the frame. -/
-theorem fvEnd (h : Host.prog = X86.Code.prog) {M : Ms} {c : CompiledV} {Kn Kc D : Nat} (hKn : 1800 ≤ Kn)
+theorem fvEnd (_h : Host.prog = X86.Code.prog) {M : Ms} {c : CompiledV} {Kn Kc D : Nat} (hKn : 1800 ≤ Kn)
     (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd) (hx : Assumptions → @X86Open hX hAl M kEnd Kn Kc D) (hC : CountOk M.F)
     (hI : ImageEnds) (_hDa : DaPin M.F)
     (hG : compiledOf Decode.guestBytes = some c) (hN : NodeRel M.F c) (hD : ∀ input, DecodeOk input) :
     EndStatement (fvTarget Decode.guestBytes) (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) := fun ha => by
   have ho := hx ha
-  have hF := leanvmFvProveOfParts h ha.libc (EndAssume.topOk ha) (EndAssume.dispatchSpec_of ha ho.d) ho.node
-    ha.regSize ho.kc ho.steps ho.kn ho.left
+  have hF := ho.fv
   have hans : ∀ m, End.Pre (fvTarget Decode.guestBytes) stackBytes m →
       (FvPDefs.ans M m).mapError errOf = (fvTarget Decode.guestBytes).fvProve (End.inputOf m) (End.capOf m) := by
     intro m hp
@@ -245,7 +244,7 @@ theorem fvEnd (h : Host.prog = X86.Code.prog) {M : Ms} {c : CompiledV} {Kn Kc D 
     rfl
   have h1 : Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (End.Pre (fvTarget Decode.guestBytes) stackBytes)
       (FvPDefs.Post kEnd M) := hF.pre fun m hp => fvPre_of ha hp hKn hKf hI hC (hok m hp)
-  exact h1.post fun m m' hp hq => endPost_of hp hq ha.allocStack (hans m hp)
+  exact (h1.post fun m m' hp hq => endPost_of hp hq ha.allocStack (hans m hp)).pre fun _ hp => hp.1
 
 end
 

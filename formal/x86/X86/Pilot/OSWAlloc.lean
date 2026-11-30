@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.OSWMem
-public meta import X86.Code.F.Open_slot_weights
+public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ namespace X86.Pilot.OSW
 
 open X86 X86.Sym X86.Model X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.EqTableSerial (El TblAt)
-open X86.Pilot.OSWWalks X86.Code.F.Open_slot_weights
+open X86.Pilot.OSWWalks X86.Code.F.Open_slot_weights_a7fa06b0
 
 @[expose] public section
 

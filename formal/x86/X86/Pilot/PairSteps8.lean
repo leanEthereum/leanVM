@@ -13,7 +13,7 @@ accumulators to 1760 (`leafC`, to `AM`). The branches test the flag byte, the tu
 
 namespace X86.Pilot.PairSteps8
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps6
 open X86.Pilot.Along (along)
 

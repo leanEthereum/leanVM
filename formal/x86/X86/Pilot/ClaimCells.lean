@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.MallocKit
 public import X86.Sym.Copy
-public import X86.Code.F.Statement_claim_cells
-public meta import X86.Code.F.Statement_claim_cells
+public import X86.Code.F.Statement_claim_cells_4b72d3d4
+public meta import X86.Code.F.Statement_claim_cells_4b72d3d4
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ two 32-byte halves, which are its 64 bytes in order: `malloc(64)`, a trap on nul
 
 namespace X86.Pilot.ClaimCells
 
-open X86.Sym X86.Code.F.Statement_claim_cells X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Statement_claim_cells_4b72d3d4 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

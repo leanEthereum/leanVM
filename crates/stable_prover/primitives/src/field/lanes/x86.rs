@@ -61,8 +61,10 @@ fn words(x: [V; Q]) -> [u64; 8] {
     unsafe { transmute(x) }
 }
 
-/// One product, the scalar [`F128`] multiply: [`karatsuba`] and [`reduce_pair`] on one XMM register.
-#[inline]
+/// One product, the scalar [`F128`] multiply: [`karatsuba`] and [`reduce_pair`] on one XMM register. Outlined in the FV
+/// build, so that an edit to it is one function to re-prove.
+#[cfg_attr(not(leanvm_fv), inline)]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn mul(a: F128, b: F128) -> F128 {
     // SAFETY: the build enables vpclmulqdq and avx2, which imply pclmulqdq and ssse3; each transmute is of 16
     // plain bytes.

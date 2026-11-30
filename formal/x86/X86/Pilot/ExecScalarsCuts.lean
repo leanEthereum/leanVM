@@ -18,7 +18,7 @@ the return address at 1688 to 1744). Frame words: 0 the hints table's pointer (`
 424, `steps` at 504, `pc + 1` (`u32`) at 60, the bytecode read (`u32`) at 48, and builds the row at 512. The
 structures: `Mem` at 272, `GPow` at 640, `Trace` at 736, `Advice` at 912 (`ExecScalarsDec`).
 
-The cuts of a turn, by directive: the loop head `Head` (261, `.LExecute_execute_scalars_37`: RDX `pc`, R14 `fp`,
+The cuts of a turn, by directive: the loop head `Head` (261, `.LExecute_execute_scalars_3f9f3033_37`: RDX `pc`, R14 `fp`,
 R12 `steps`, RBP and R13 the table's pointer and length), a hint's call `HintAt` (279, `_42`: R15 the `RHint`, R12
 the bytes of hints left, RBX `pc`), the hints done `At44` (291, `_44`), an opcode's arm `ArmAt` (`armDir`, after
 `grow_to`, the bytecode count and the jump through `.LJTI171_0`: RAX the `u32` at 4, R12 the word at 8, frame word 8
@@ -165,21 +165,21 @@ def jtT : BitVec 64 := (Labels.label jtL).toBitVec
 
 /-- The arm of tag `t`. -/
 def armLab : Nat → Label
-  | 0 => ".LExecute_execute_scalars_49" | 1 => ".LExecute_execute_scalars_49" | 2 => ".LExecute_execute_scalars_71"
-  | 3 => ".LExecute_execute_scalars_60" | 4 => ".LExecute_execute_scalars_96" | _ => ".LExecute_execute_scalars_74"
+  | 0 => ".LExecute_execute_scalars_3f9f3033_49" | 1 => ".LExecute_execute_scalars_3f9f3033_49" | 2 => ".LExecute_execute_scalars_3f9f3033_71"
+  | 3 => ".LExecute_execute_scalars_3f9f3033_60" | 4 => ".LExecute_execute_scalars_3f9f3033_96" | _ => ".LExecute_execute_scalars_3f9f3033_74"
 
 /-- `OutCells::cells` by the enum's byte (`.Lswitch.table` of `execute_scalars`). -/
 def swT : BitVec 64 :=
-  (Labels.label ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars").toBitVec
+  (Labels.label ".Lswitch.4c146abcf72c").toBitVec
 def swBytes : List UInt8 := [1, 2, 13]
 
 /-- `KECCAK_CELLS`: cell `c`'s operand (8 bytes) and step (4 bytes) at `16 c`. -/
-def kcT : BitVec 64 := (Labels.label ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34").toBitVec
+def kcT : BitVec 64 := (Labels.label ".Lanon.f689912efc3e").toBitVec
 def kcBytes : List UInt8 :=
   (List.range 26).flatMap fun c => KeccakF.leBytes 8 (KOp.cellOp c).1 ++ KeccakF.leBytes 8 (KOp.cellOp c).2
 
 /-- `field::mul`'s table `G_SPILL` (`FieldMul.tableAddr`). -/
-def mulT : BitVec 64 := (Labels.label ".LCPI301_0").toBitVec
+def mulT : BitVec 64 := (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec
 
 /-- `G_SPILL`'s value, `G1` then `G0`. -/
 def gSpillW : BitVec 128 := BitVec.ofNat 64 14112292170975327407 ++ BitVec.ofNat 64 7815787534036572928

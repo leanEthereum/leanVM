@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Bump_access_counts
-public meta import X86.Code.F.Bump_access_counts
+public import X86.Code.F.Bump_access_counts_e4dfe3e1
+public meta import X86.Code.F.Bump_access_counts_e4dfe3e1
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ region 3 output slot `i`.
 
 namespace X86.Pilot.Bump
 
-open X86.Sym X86.Code.F.Bump_access_counts
+open X86.Sym X86.Code.F.Bump_access_counts_e4dfe3e1
 
 @[expose] public section
 

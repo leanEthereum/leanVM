@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ApplyHintWalks
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ first 8 bytes) and either returns `Ok(())` through the pops (`.L_11`) or, past `
 
 namespace X86.Pilot.ApplyHint.Print
 
-open X86.Sym X86.Code.F.Execute_apply_hint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48
 
 @[expose] public section
 

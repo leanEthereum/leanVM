@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.FoldedCount
-public import X86.Code.F.Count
-public meta import X86.Code.F.Count
+public import X86.Code.F.Count_549ee9b3
+public meta import X86.Code.F.Count_549ee9b3
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -16,11 +16,11 @@ whose words' length is at 24; `Folded`'s length is at 16; the divisor at 32 in b
 
 namespace X86.Pilot.LanesCount
 
-open X86.Sym X86.Code.F.Count
+open X86.Sym X86.Code.F.Count_549ee9b3
 
 @[expose] public section
 
-def foldedL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs10whir_lanesNtB2_6Folded5count"
+def foldedL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs10whir_lanesNtB2_6Folded5count"
 
 def SB : SState := init [8, 40] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
 

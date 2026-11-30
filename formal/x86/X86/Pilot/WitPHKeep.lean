@@ -1,6 +1,11 @@
 module
 
-public import X86.Pilot.WitPH150
+public import X86.Pilot.WitPH119
+public import X86.Pilot.WitPHMalloc
+public import X86.Pilot.WitPHWalk
+public import X86.Pilot.WitPWalksKit
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 
 /-!
 # `Witness::prove`'s head: what a call keeps

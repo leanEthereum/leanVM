@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Sym.Div
-public import X86.Code.F.New_call_33
-public meta import X86.Code.F.New_call_33
+public import X86.Code.F.New_call_e2812849
+public meta import X86.Code.F.New_call_e2812849
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -19,21 +19,21 @@ The coefficient loops branch on each index, so they run one turn per walk at a k
 
 namespace X86.Pilot.NC33Walks
 
-open X86.Sym X86.Code.F.New_call_33
+open X86.Sym X86.Code.F.New_call_e2812849
 
 @[expose] public section
 
 def rowL : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs10whir_lanes3rowNtNtNtCsfbRHrTo4UN0_17stable_primitives5field8gf2_64x24F128EB4_"
 def row8L : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_643F64EB4_"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs10whir_lanes3rowNtNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_643F64EB4_"
 def xatL : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs4xmul4x_atNtNtNtCsfbRHrTo4UN0_17stable_primitives5field8gf2_64x24F128EB4_"
 def xat8L : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_643F64EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def mbuL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs4xmul4x_atNtNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_643F64EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def mbuL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-! ## States -/
 

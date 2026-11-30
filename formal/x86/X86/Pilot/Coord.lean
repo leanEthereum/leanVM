@@ -15,7 +15,7 @@ contract is the one being proved, at a smaller depth (`callStep`). The model is 
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section

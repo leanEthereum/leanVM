@@ -61,7 +61,7 @@ theorem fePre {D k : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre
 
 /-- **`FeOk`**: `from_elem`'s contract. -/
 theorem feOk {D k : Nat} {TP : MachineData → Prop}
-    (hfe : Spec (Labels.label X86.Code.F.From_elem_3.sym) FromElemF64.Pre FromElemF64.PostLv) : FeOk D TP k := by
+    (hfe : Spec (Labels.label X86.Code.F.From_elem_3d89b9f5.sym) FromElemF64.Pre FromElemF64.PostLv) : FeOk D TP k := by
   intro m G Q Wp st h hF
   have hN := nums h
   have nc := nc158 h

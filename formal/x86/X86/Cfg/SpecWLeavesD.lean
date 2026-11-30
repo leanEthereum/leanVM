@@ -10,7 +10,7 @@ The pilot's `termStep`, `termLoop`, `spec` over `wstep (Wt m)`: `SpecW` with `Wt
 
 namespace X86.Pilot.LeavesSpec
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
 
 @[expose] public section
 

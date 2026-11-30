@@ -12,7 +12,7 @@ row, `base` and tables, its stack the caller's below this frame (`recPre`); its 
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Cfg
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Cfg
 
 @[expose] public section
 

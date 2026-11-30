@@ -4,8 +4,8 @@ public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Pilot.ColKappaWalks
 public import X86.Cfg.Tac2Kit
-public import X86.Code.F.Cpu_finish_claims
-public meta import X86.Code.F.Cpu_finish_claims
+public import X86.Code.F.Cpu_finish_claims_232c408a
+public meta import X86.Code.F.Cpu_finish_claims_232c408a
 public meta import X86.Pilot.ColKappaWalks
 public meta import X86.Sym
 
@@ -22,7 +22,7 @@ the two public-input claims' calls; `w106a`, `w106b`: the loop's test, the resul
 
 namespace X86.Pilot.SweepFCWalks
 
-open X86.Sym X86.Cfg X86.Code.F.Cpu_finish_claims X86.Pilot.ColKappa
+open X86.Sym X86.Cfg X86.Code.F.Cpu_finish_claims_232c408a X86.Pilot.ColKappa
 
 @[expose] public section
 

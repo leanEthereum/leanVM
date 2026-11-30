@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddProdPush
-public meta import X86.Code.F.Add_product
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -14,11 +14,11 @@ to `add_term` (`tail`, its facts `TailAt`). `Mid`: what both paths give of the m
 namespace X86.Pilot.AddProd
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddProdWalks
-  X86.Code.F.Add_product
+  X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 
-def termL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core11constraints8add_term"
+def termL : Label := "_RNvNtCs6aX68PUoJQI_19stable_lean_vm_core11constraints8add_term"
 
 section
 variable [AllocModel]

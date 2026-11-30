@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.ZeroedKit
-public import X86.Code.F.Vec_from_elem_global_4
-public meta import X86.Code.F.Vec_from_elem_global_4
+public import X86.Code.F.Vec_from_elem_global_cd222801
+public meta import X86.Code.F.Vec_from_elem_global_cd222801
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ red zone from `ZeroedKit`.
 
 namespace X86.Pilot.FromElemU64
 
-open X86.Sym X86.Code.F.Vec_from_elem_global_4 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ZeroedKit
+open X86.Sym X86.Code.F.Vec_from_elem_global_cd222801 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ZeroedKit
 
 @[expose] public section
 

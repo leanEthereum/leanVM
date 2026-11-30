@@ -6,7 +6,7 @@ public import X86.Pilot.WhirCommitKit
 # `stable_pcs::whir::commit_words`: the cuts of `LeafHasher::new`
 
 `zero_prefix_state(zb)` and the hasher's copy (directives 0 to 50): the keccak loop's head (`K36`, at
-`.LWhir_commit_words_3` with `j` permutations done), back from `keccak_f` (`C40`), back from the `memcpy` of the state
+`.LWhir_commit_words_41efdcb8_3` with `j` permutations done), back from `keccak_f` (`C40`), back from the `memcpy` of the state
 into the hasher at `G + 864` (`H50`). Registers as the walks leave them: RBX the state (`G + 336`), R12 the turns
 left, R13 `zb`, R14 `8 row_words`, R15 `8 leaf_words`, RBP `leaf_words`.
 -/

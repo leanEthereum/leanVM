@@ -14,19 +14,6 @@ namespace X86.Pilot
 
 @[expose] public section
 
-/-- `__aggregate_with`'s witness task (`New_call`): its contract at its address in the program, given the child and
-leanSPHINCS branches and the leanXMSS branch's steps. -/
-theorem newCall0X [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {Pc Ps : MachineData → Prop}
-    {RVc RVs : NewCall0Model.SlotV} {BLc BLs : NewCall0Model.SlotB}
-    (hc : NewCall0Model.ChildOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc Ps) (NewCall0XModel.RVg RVc RVs)
-      (NewCall0XModel.BLg BLc BLs))
-    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
-    (hs : NewCall0Model.SphOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc Ps) (NewCall0XModel.RVg RVc RVs)
-      (NewCall0XModel.BLg BLc BLs)) :
-    Spec (Host.addrOf X86.Code.F.New_call.offset) (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg Pc Ps m)
-      (NewCall0Model.Post (NewCall0XModel.RVg RVc RVs) (NewCall0XModel.BLg BLc BLs)) :=
-  newCall0 h hc (NewCall0XComp.xmssOk_of hx) hs
-
 end
 
 end X86.Pilot

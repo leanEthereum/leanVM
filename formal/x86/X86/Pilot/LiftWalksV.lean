@@ -11,7 +11,7 @@ splat of `g` sits at 224..256: the turn's copies of `out` miss it, which `vSp` d
 
 namespace X86.Pilot.LiftWalks
 
-open X86.Sym X86.Code.F.New_call_31
+open X86.Sym X86.Code.F.New_call_95ffed1d
 
 @[expose] public section
 

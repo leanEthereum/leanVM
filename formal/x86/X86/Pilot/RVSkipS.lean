@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SkipSamples
-public meta import X86.Code.F.Skip_samples
+public meta import X86.Code.F.Skip_samples_42bcc216
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ caller of `next_scalar` or `skip_scalars` afterwards needs the whole ground word
 
 namespace X86.Pilot.RVSkipS
 
-open X86 X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples X86.Pilot.SkipSamples
+open X86 X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples_42bcc216 X86.Pilot.SkipSamples
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr sample_spec)

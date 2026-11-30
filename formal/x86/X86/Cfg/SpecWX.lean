@@ -246,14 +246,16 @@ theorem fresh_none {d d' : DataMem} {p : BitVec 64} {n : Nat} (hf : Fresh d d' p
 
 /-- **`malloc`, confined**: its stack, the registry, and the fresh block. -/
 theorem Libc.mallocWX (h : Libc) : SpecWX Reg (Labels.label "malloc") MallocPre Win (Success MallocPost) :=
-  SpecWX.of_ext h.mallocC nofun (fun _ _ _ hq => hq) fun m d _ hq p hp => by
+  SpecWX.of_ext h.mallocC nofun (fun _ _ _ hq => hq.1) fun m d _ hq p hp => by
+    replace hq := hq.1
     obtain ⟨hf, -, -, hfr⟩ := hq.1.2.1 hq.2
     exact hfr p fun h => h.elim (fun h => hp (.inr (.inr (fresh_none hf h)))) fun h => h.elim
       (fun h => hp (.inr (.inl h))) fun h => hp (.inl h)
 
 /-- **`calloc`, confined**: its stack, the registry, and the fresh block. -/
 theorem Libc.callocWX (h : Libc) : SpecWX Reg (Labels.label "calloc") CallocPre Win (Success CallocPost) :=
-  SpecWX.of_ext h.callocC nofun (fun _ _ _ hq => hq) fun m d _ hq p hp => by
+  SpecWX.of_ext h.callocC nofun (fun _ _ _ hq => hq.1) fun m d _ hq p hp => by
+    replace hq := hq.1
     obtain ⟨-, hf, -, -, -, hfr⟩ := hq.1.2.1 hq.2
     exact hfr p fun h => h.elim (fun h => hp (.inr (.inr (fresh_none hf h)))) fun h => h.elim
       (fun h => hp (.inr (.inl h))) fun h => hp (.inl h)

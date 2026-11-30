@@ -11,11 +11,11 @@ public import X86.Pilot.GrpOrdAlloc4
 
 namespace X86.Pilot.GrpOrd
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Child_group_order
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Child_group_order_2b94b1a9
 
 @[expose] public section
 
-def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
 section
 variable [AllocModel] [XHost]

@@ -1,14 +1,14 @@
 module
 
 public import X86.Pilot.GrowOne
-public import X86.Code.F.Reserve
-public import X86.Code.F.Reserve_2
-public import X86.Code.F.Reserve_3
-public import X86.Code.F.Reserve_4
-public meta import X86.Code.F.Reserve
-public meta import X86.Code.F.Reserve_2
-public meta import X86.Code.F.Reserve_3
-public meta import X86.Code.F.Reserve_4
+public import X86.Code.F.Reserve_6b940334
+public import X86.Code.F.Reserve_7affa5a9
+public import X86.Code.F.Reserve_b721962b
+public import X86.Code.F.Reserve_fde666a1
+public meta import X86.Code.F.Reserve_6b940334
+public meta import X86.Code.F.Reserve_7affa5a9
+public meta import X86.Code.F.Reserve_b721962b
+public meta import X86.Code.F.Reserve_fde666a1
 public meta import X86.Sym
 
 /-!
@@ -29,8 +29,8 @@ open X86.Pilot.FinishGrow (gt_iff)
 @[expose] public section
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Reserve.code
-abbrev rj := X86.Code.F.Reserve.jumps
+abbrev rc := X86.Code.F.Reserve_6b940334.code
+abbrev rj := X86.Code.F.Reserve_6b940334.jumps
 
 /-- `self` (region 0, the vector's capacity, pointer and length) and the frame (region 1, from 16 below RSP). -/
 def SA : SState := init [24, 24] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 16)]
@@ -335,20 +335,20 @@ end
 sym_walk r1 := run rc rj [] 0 SA
 theorem r1_call : callOk 1 64 r1.S0 = true := by decide +kernel
 theorem r1_ret : retOk r1.S1 = true := by decide +kernel
-sym_walk r2 := run X86.Code.F.Reserve_2.code X86.Code.F.Reserve_2.jumps [] 0 SA
+sym_walk r2 := run X86.Code.F.Reserve_7affa5a9.code X86.Code.F.Reserve_7affa5a9.jumps [] 0 SA
 theorem r2_call : callOk 8 16 r2.S0 = true := by decide +kernel
 theorem r2_ret : retOk r2.S1 = true := by decide +kernel
-theorem r2_b : run X86.Code.F.Reserve_2.code X86.Code.F.Reserve_2.jumps [] 15 SB =
+theorem r2_b : run X86.Code.F.Reserve_7affa5a9.code X86.Code.F.Reserve_7affa5a9.jumps [] 15 SB =
     run rc rj [] 15 SB := by decide +kernel
-sym_walk r3 := run X86.Code.F.Reserve_3.code X86.Code.F.Reserve_3.jumps [] 0 SA
+sym_walk r3 := run X86.Code.F.Reserve_b721962b.code X86.Code.F.Reserve_b721962b.jumps [] 0 SA
 theorem r3_call : callOk 8 16 r3.S0 = true := by decide +kernel
 theorem r3_ret : retOk r3.S1 = true := by decide +kernel
-theorem r3_b : run X86.Code.F.Reserve_3.code X86.Code.F.Reserve_3.jumps [] 15 SB =
+theorem r3_b : run X86.Code.F.Reserve_b721962b.code X86.Code.F.Reserve_b721962b.jumps [] 15 SB =
     run rc rj [] 15 SB := by decide +kernel
-sym_walk r4 := run X86.Code.F.Reserve_4.code X86.Code.F.Reserve_4.jumps [] 0 SA
+sym_walk r4 := run X86.Code.F.Reserve_fde666a1.code X86.Code.F.Reserve_fde666a1.jumps [] 0 SA
 theorem r4_call : callOk 8 8 r4.S0 = true := by decide +kernel
 theorem r4_ret : retOk r4.S1 = true := by decide +kernel
-theorem r4_b : run X86.Code.F.Reserve_4.code X86.Code.F.Reserve_4.jumps [] 15 SB =
+theorem r4_b : run X86.Code.F.Reserve_fde666a1.code X86.Code.F.Reserve_fde666a1.jumps [] 15 SB =
     run rc rj [] 15 SB := by decide +kernel
 
 end

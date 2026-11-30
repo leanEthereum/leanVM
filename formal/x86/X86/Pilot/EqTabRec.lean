@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.EqTabLoop
+public import X86.Pilot.EqTabKit
+public import X86.Pilot.EqTableSerialOuter
 
 /-!
 # `multilinear::eq_table`: the recursive call `high = eq_table(&r[10..])`
@@ -12,7 +13,7 @@ below the frame (`K` is the same, `Z` 112 less: `z_rec`). After it (`Mid`), `hig
 
 namespace X86.Pilot.EqTab
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.EqTabWalks X86.Code.F.Multilinear_eq_table
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.EqTabWalks X86.Code.F.Multilinear_eq_table_522dbc3e
 open X86.Pilot.EqTableSerial (El eqT TblAt outOf rP nOf rV lenOf szOf blk)
 
 @[expose] public section

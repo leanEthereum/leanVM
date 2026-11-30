@@ -13,7 +13,7 @@ product and `mul_base_unreduced` (`p2Step`). The product's lanes are `prod_lane`
 
 namespace X86.Pilot.LeavesProd
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo X86.Pilot.LeavesCalls X86.Pilot.LeavesLoop X86.Pilot.LeavesTail X86.Pilot.LeavesVec
   X86.Pilot.LeavesHeadKit X86.Pilot.LeavesHeadF X86.Pilot.LeavesHeadQ
 open X86.Pilot.XmulXAt (mulF64)

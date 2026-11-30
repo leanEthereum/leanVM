@@ -13,7 +13,7 @@ then the two loops as one (`Sym.loop` on `1601 (count - segment) - 1 - j`): the 
 namespace X86.Pilot.OSW
 
 open X86 X86.Sym X86.Model X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
-open X86.Code.F.Open_slot_weights
+open X86.Code.F.Open_slot_weights_a7fa06b0
 
 @[expose] public section
 

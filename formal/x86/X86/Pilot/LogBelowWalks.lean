@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Cfg.Tac2Kit
-public import X86.Code.F.Log_below
-public meta import X86.Code.F.Log_below
+public import X86.Code.F.Log_below_bcb8c248
+public meta import X86.Code.F.Log_below_bcb8c248
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ address at 112. `w0` the entry, to `get` on the index; `w15` back from it (to 77
 
 namespace X86.Pilot.LogBelowWalks
 
-open X86.Sym X86.Code.F.Log_below
+open X86.Sym X86.Code.F.Log_below_bcb8c248
 
 @[expose] public section
 

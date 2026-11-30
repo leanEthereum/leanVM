@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.LayoutOfFinFree2
+public import X86.Pilot.LayoutOfFinFree
+public import X86.Pilot.LayoutOfFinWalks
+public import X86.Pilot.LayoutOfFinWalks2
 public import X86.Pilot.LayoutOfFinLanes
 
 /-!

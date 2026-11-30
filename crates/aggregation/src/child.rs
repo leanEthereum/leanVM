@@ -25,6 +25,7 @@ pub(super) fn merkle_cap_depth(queries: usize, depth: usize) -> usize {
 /// `count(g)` for each run of one group `g` in the stacking order, `members` holding each member's place in that order
 /// and whether it starts a group, in member order. A group that came back after another would be named twice, so the
 /// run count checks each group is one run.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn group_order(members: &[((usize, usize), bool)]) -> Vec<F128> {
     // Each member's place and group, insertion sorted by place: a child has a few hundred members at most.
     let mut order: Vec<((usize, usize), usize)> = Vec::with_capacity(members.len());
@@ -54,6 +55,7 @@ fn group_order(members: &[((usize, usize), bool)]) -> Vec<F128> {
 /// the `2^kbc`-instruction inner program at the sizes the `summary` the `verifier` crate read out of the child's
 /// `proof` announces, and from that proof's Merkle paths, whose positions and sizes its replay pinned. Nothing here
 /// says the child verifies: the guest's run does.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn gen_verify(
     kbc: usize,
     proof: &verifier::Proof,
@@ -116,6 +118,7 @@ fn block_group_order(sides: [&[Block]; 3], layouts: &[leaf::Layout; 3]) -> Vec<F
 /// climbs through below the level's cap, then the cap, every node of the top [`merkle_cap_depth`] levels the queries
 /// reach, and which of its nodes they reach. The upper tree is shared by a level's queries; a subtree no query reaches
 /// stays zero, unread. A level's query count and tree depth are its paths', which the replay pinned.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn merkle_hints(hints: &mut Hints, proof: &verifier::Proof) {
     for (level, phase) in proof.merkle_openings.iter().enumerate() {
         let depth = phase.first().map_or(0, |opening| opening.siblings.len());

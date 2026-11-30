@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ExecGrowEntry
 public import X86.Pilot.ExecGrowStore
-public meta import X86.Code.F.Grow
+public meta import X86.Code.F.Grow_f4b3744c
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ grown from the entry's). `malloc` is taken nonnull and `grow_one` with a valid n
 namespace X86.Pilot.ExecGrow
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrowKit
-  X86.Pilot.ExecPages X86.Pilot.ExecGrowWalks X86.Code.F.Grow
+  X86.Pilot.ExecPages X86.Pilot.ExecGrowWalks X86.Code.F.Grow_f4b3744c
 
 @[expose] public section
 

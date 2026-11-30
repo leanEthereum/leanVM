@@ -11,7 +11,7 @@ at 160), then `spec`: the steps in order, the tag's three ways.
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_5d7b6841
 open X86.Pilot.DropSeq2 (pM)
 
 @[expose] public section
@@ -77,7 +77,7 @@ theorem loopO [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label
 /-- **The contract of the drop glue of `Program`**: placed anywhere, given `free`'s and `Drop4`'s contracts, it
 frees every block of the `Program` (`blkM`), its stack `K` the only other change. -/
 theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hd4 : Spec (Labels.label X86.Code.F.Drop_4.sym) Drop4.Pre Drop4.Post) : Spec (Host.addrOf k) Pre Post := by
+    (hd4 : Spec (Labels.label X86.Code.F.Drop_41d1754b.sym) Drop4.Pre Drop4.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hfree hpre) fun _ h1 => ?_
   refine Eventually.bind (s13 hp hd4 hpre h1) fun _ h2 => ?_

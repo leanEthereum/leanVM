@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdTurn
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ other entry kept (`A84`).
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 
 @[expose] public section
@@ -24,7 +24,7 @@ variable [AllocModel] [XHost]
 
 /-- **A turn's append.** -/
 theorem call77 {k : Nat} (hp : Placed code k)
-    (hse : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
+    (hse : Spec (Labels.label X86.Code.F.Spec_extend_0f894c1a.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
     (hpre : Pre m) {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64} {p : Nat} (fx : Fx m dw d0 c cw)
     (st : MachineState) (hT : T77 k m dw d0 c cw p st) (hsM : Mapped st.data.dmem (srcP m c p) 16)
     (hsN : NoWrap (srcP m c p) 16) (hsA : Apart (srcP m c p) 16 (Z m) 104)

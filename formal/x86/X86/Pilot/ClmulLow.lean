@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Field_clmul_low
-public meta import X86.Code.F.Field_clmul_low
+public import X86.Code.F.Field_clmul_low_9a83680f
+public meta import X86.Code.F.Field_clmul_low_9a83680f
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ bit there.
 
 namespace X86.Pilot.ClmulLow
 
-open X86.Sym X86.Code.F.Field_clmul_low
+open X86.Sym X86.Code.F.Field_clmul_low_9a83680f
 
 @[expose] public section
 

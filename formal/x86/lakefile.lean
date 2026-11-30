@@ -18,7 +18,7 @@ package x86 where
     -- Kraken's `[Labels]` has no parameters; the program supplies its instance.
     ⟨`weak.linter.concreteInstances, false⟩]
 
-require Kraken from git "https://github.com/TomWambsgans/kraken" @ "2fb5cd4e7eba6b9d154f25a06262e14f3682f0cc"
+require Kraken from git "https://github.com/TomWambsgans/kraken" @ "792d38f44382bc10b52e907ee800fddda3cc0943"
 
 /-- The assembly's reader and the generator of `X86/Code/`. -/
 lean_lib X86Ingest where

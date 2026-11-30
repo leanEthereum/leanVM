@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GPowNoteCall
 public import X86.Pilot.GPowNoteShortRet
-public meta import X86.Code.F.Note
+public meta import X86.Code.F.Note_4e443e88
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ from `MemB` and `TailOut`.
 namespace X86.Pilot.GPowN
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Pilot.GPowX X86.Cfg
-  X86.Code.F.Note X86.Pilot.GPowNoteWalks
+  X86.Code.F.Note_4e443e88 X86.Pilot.GPowNoteWalks
 
 @[expose] public section
 

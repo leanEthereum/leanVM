@@ -11,7 +11,7 @@ formula `at(8r)`; a block of eight rows or more gives the row by one call (`Afte
 
 namespace X86.Pilot.NC18Disp
 
-open X86.Sym X86.Code.F.New_call_18 X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit X86.Pilot.NC18Entry
+open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit X86.Pilot.NC18Entry
 open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Pilot.NC18Call X86.Cfg
 
 @[expose] public section

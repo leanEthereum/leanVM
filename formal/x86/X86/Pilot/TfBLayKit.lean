@@ -12,7 +12,7 @@ is in `Fr` (`lay_fr`); the block after it is the top `g` layers' output (`blk104
 
 namespace X86.Pilot.TfB
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Transform_block
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Transform_block_d4d1c2fa
 open X86.Cfg
 
 @[expose] public section

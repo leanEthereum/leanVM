@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.RV2Exit3
 public import X86.Pilot.RVKcPt
-public meta import X86.Code.F.Whir_replay_whir
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -18,13 +18,13 @@ namespace X86.Pilot.RV2
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf)
-open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir
+open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-def sscL : Label := X86.Code.F.Skip_scalars.sym
-def grL : Label := X86.Code.F.Grind_check.sym
-def sksL : Label := X86.Code.F.Skip_samples.sym
+def sscL : Label := X86.Code.F.Skip_scalars_b37c0158.sym
+def grL : Label := X86.Code.F.Grind_check_b736ba0a.sym
+def sksL : Label := X86.Code.F.Skip_samples_42bcc216.sym
 
 variable [AllocModel] [XHost]
 

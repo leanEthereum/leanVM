@@ -11,7 +11,7 @@ The pilot's `fstep`, `rstep`, `q_call` (`hash_from_state`), `qstep`, `q2step`, `
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 open X86.Pilot.KeccakF (lanesAt)
 open X86.Pilot.HashFromState (xorBlock)
 
@@ -53,7 +53,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 @[expose] public section
@@ -242,7 +242,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -325,7 +325,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 

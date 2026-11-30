@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddProdPost
-public meta import X86.Code.F.Add_product
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ target `add_term`'s contract gives the postcondition (`post`).
 namespace X86.Pilot.AddProd
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit
-  X86.Code.F.Add_product
+  X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 

@@ -43,8 +43,8 @@ def ReadsW (tab e k : Nat) : Prop :=
 
 /-- The reads table's label. -/
 def rdL (tab : Nat) : Label :=
-  if tab = 3 then ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.37"
-  else if tab = 4 then ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.38" else ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.39"
+  if tab = 3 then ".Lanon.4a3afcc46cce"
+  else if tab = 4 then ".Lanon.f99abf87574b" else ".Lanon.242419c8e0b0"
 
 section
 variable [AllocModel] [XHost]

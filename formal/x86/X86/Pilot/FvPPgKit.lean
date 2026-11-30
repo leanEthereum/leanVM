@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPHdPost3
+public import X86.Pilot.FvPHdPost
 
 /-!
 # `leanvm_fv_prove`: the program's drop, the kit

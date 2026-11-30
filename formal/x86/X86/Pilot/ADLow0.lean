@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ADGrind16
+public import X86.Pilot.ADGrind15
+public import X86.Pilot.ADWalks
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
 
 /-!
 # `aggregate_deferred_claims`'s low weights: the kit

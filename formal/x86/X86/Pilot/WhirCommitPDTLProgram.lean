@@ -18,60 +18,8 @@ open X86 X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-/-- `whirCommitWordsPDT3` with `PostRg`. -/
-theorem whirCommitWordsRg3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (htop : Sd.TopOk) {SX D : Nat} (hdisp : DispatchKit.DispatchSpec D)
-    (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
-    (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
-    (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
-    (hzL : (KeccakF.tbl NC24Walks.zL).toNat < 2 ^ 32)
-    (hSX : 296 ≤ SX) (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX)
-    (hj : WhirCommit.TopJ SX X86.Code.F.Whir_commit_words.offset)
-    (hb : WhirCommit.BlkOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.PostRg SX) :=
-  whirCommitWordsPDTRg2 h hlibc htop hdisp hz34 hz30 hz24 hzL hSX hS hD (WhirCommit.topOk_of h hlibc hSX hS hj) hb
-
-/-- `whirCommitWordsPDT4` with `PostRg`. -/
-theorem whirCommitWordsRg4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D)
-    (hadisp : DispatchAllocRg.ADispatchSpecRg D')
-    (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
-    (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
-    (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
-    (hz26 : (Labels.label WhirCommitPDTWalks.t26L).toBitVec.toNat < 2 ^ 32)
-    (hzL : (KeccakF.tbl NC24Walks.zL).toNat < 2 ^ 32) (hbf : WhirCommit.BflyOk SX)
-    (hl : ∀ m, WhirCommit.Pre SX m → 0 < (WhirCommit.argsOf m).lir)
-    (hSX : 296 ≤ SX) (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX)
-    (hD' : D' + AllocModel.stack + 280 ≤ SX)
-    (hb : WhirCommit.BlkOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.PostRg SX) :=
-  whirCommitWordsRg3 h hlibc htop hdisp hz34 hz30 hz24 hzL hSX hS hD
-    (WhirCommit.topJ (X86.Code.F.Whir_commit_words.placed h) hadisp
-      (Spec.at_entry (X86.Code.F.New_call_26.placed h) X86.Code.F.New_call_26.entry_at (newCall26Rg h hlibc))
-      hz26 hbf hSX hD' hl) hb
-
-/-- **`stable_pcs::whir::commit_words` with the registry and `RegInv` kept**: `whirCommitWordsPDT5` with `PostRg`,
-every step proved. -/
-theorem whirCommitWordsRg5 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D)
-    (hadisp : DispatchAllocRg.ADispatchSpecRg D')
-    (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
-    (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
-    (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
-    (hz26 : (Labels.label WhirCommitPDTWalks.t26L).toBitVec.toNat < 2 ^ 32)
-    (hz27 : (Labels.label WhirCommitPDTWalks.t27L).toBitVec.toNat < 2 ^ 32)
-    (hzL : (KeccakF.tbl NC24Walks.zL).toNat < 2 ^ 32) (hsz : 0 < AllocModel.size)
-    (hbL : (Labels.label NttButterfly.tblL).toBitVec.toNat < 2 ^ 32)
-    (hvL : (Labels.label WhirCommit.vtL).toBitVec.toNat < 2 ^ 32) (hSX : 296 ≤ SX)
-    (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX)
-    (hD' : D' + AllocModel.stack + 18200 ≤ SX) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.PostRg SX) :=
-  whirCommitWordsRg4 h hlibc htop hdisp hadisp hz34 hz30 hz24 hz26 hzL (WhirCommit.bflyOk_of hsz hbL)
-    (fun _ hm => hm.lir1) hSX hS hD (by omega)
-    (WhirCommit.blkOk_of h hlibc htop hadisp hz27 hsz hbL hvL hSX hS hD')
-
 /-- `whirCommitWordsRg5` as `stack_open::commit` assumes it (`SOCS0.CWPost0`). -/
-theorem whirCommitWordsCW [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+theorem whirCommitWordsCW [XHost] [AllocModel] (_h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D)
     (hadisp : DispatchAllocRg.ADispatchSpecRg D')
     (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
@@ -83,9 +31,10 @@ theorem whirCommitWordsCW [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     (hbL : (Labels.label NttButterfly.tblL).toBitVec.toNat < 2 ^ 32)
     (hvL : (Labels.label WhirCommit.vtL).toBitVec.toNat < 2 ^ 32) (hSX : 296 ≤ SX)
     (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX)
-    (hD' : D' + AllocModel.stack + 18200 ≤ SX) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (SOCS0.CWPost0 SX) :=
-  whirCommitWordsRg5 h hlibc htop hdisp hadisp hz34 hz30 hz24 hz26 hz27 hzL hsz hbL hvL hSX hS hD hD'
+    (hD' : D' + AllocModel.stack + 18200 ≤ SX)
+    (hWhirCommitWordsRg5 : ∀ (_ : Alloc.Libc) (_ : Sd.TopOk) {SX D D' : Nat} (_ : DispatchKit.DispatchSpec D) (_ : DispatchAllocRg.ADispatchSpecRg D') (_ : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32) (_ : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32) (_ : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32) (_ : (Labels.label WhirCommitPDTWalks.t26L).toBitVec.toNat < 2 ^ 32) (_ : (Labels.label WhirCommitPDTWalks.t27L).toBitVec.toNat < 2 ^ 32) (_ : (KeccakF.tbl NC24Walks.zL).toNat < 2 ^ 32) (_ : 0 < AllocModel.size) (_ : (Labels.label NttButterfly.tblL).toBitVec.toNat < 2 ^ 32) (_ : (Labels.label WhirCommit.vtL).toBitVec.toNat < 2 ^ 32) (_ : 296 ≤ SX) (_ : AllocModel.stack + 304 ≤ SX) (_ : D + 65680 ≤ SX) (_ : D' + AllocModel.stack + 18200 ≤ SX), Spec (Host.addrOf X86.Code.F.Whir_commit_words_41efdcb8.offset) (WhirCommit.Pre SX) (WhirCommit.PostRg SX)) :
+    Spec (Host.addrOf X86.Code.F.Whir_commit_words_41efdcb8.offset) (WhirCommit.Pre SX) (SOCS0.CWPost0 SX) :=
+  hWhirCommitWordsRg5 hlibc htop hdisp hadisp hz34 hz30 hz24 hz26 hz27 hzL hsz hbL hvL hSX hS hD hD'
 
 end
 

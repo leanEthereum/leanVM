@@ -19,7 +19,7 @@ the return address and 8 above (`F`, `nF`). The `C`'s bytes lie apart from the s
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section
@@ -41,7 +41,7 @@ def B (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 112
 
 /-- `.LJTI161_0`'s entries. -/
 def jtLab : Nat → Label
-  | 0 => ".LCoord_1" | 1 => ".LCoord_2" | 2 => ".LCoord_3" | 3 => ".LCoord_4" | _ => ".LCoord_5"
+  | 0 => ".LCoord_83ad8409_1" | 1 => ".LCoord_83ad8409_2" | 2 => ".LCoord_83ad8409_3" | 3 => ".LCoord_83ad8409_4" | _ => ".LCoord_83ad8409_5"
 
 section
 variable [AllocModel]

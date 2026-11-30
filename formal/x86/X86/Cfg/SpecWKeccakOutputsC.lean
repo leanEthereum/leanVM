@@ -1,7 +1,7 @@
 module
 
 public import X86.Cfg.SpecWKeccakOutputsB
-public meta import X86.Code.F.New_call_9
+public meta import X86.Code.F.New_call_b9e235f4
 public meta import X86.Sym
 public meta import X86.Pilot.KeccakOutputs
 
@@ -13,7 +13,7 @@ The pilot's `chunk_b`, `chunk_c`, `chunks` over `wstep W`, `W` holding the state
 
 namespace X86.Pilot.KeccakOutputs
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_call_9
+open X86.Sym X86.Model.Keccak X86.Code.F.New_call_b9e235f4
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 

@@ -112,6 +112,7 @@ const POINT_BUF_KECCAK_OUT: usize = 4;
 /// A greedy (Paar) straight-line program computing each row's sum, or product where a row repeats an input:
 /// value `inputs + k` is op `k`, the sum or product of two earlier values, the pair most rows share first.
 /// Returns the ops and the value holding each (nonempty) row.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn straight_line(rows: &[Vec<usize>], inputs: usize) -> (Vec<(usize, usize)>, Vec<usize>) {
     let mut rows: Vec<Vec<usize>> = rows.to_vec();
     let mut ops = Vec::new();
@@ -172,6 +173,7 @@ fn poly_divmod(mut a: u64, m: u64) -> (u64, u64) {
 }
 
 /// `p`'s irreducible factors, with multiplicity, smallest first.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn poly_factors(mut p: u64) -> Vec<u64> {
     let mut factors = Vec::new();
     let mut q = 2u64;
@@ -205,6 +207,7 @@ pub(super) fn compile_unified_guest() -> Program {
     panic!("the aggregation bytecode's self-referential compile did not converge");
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn compile_guest(kbc: usize) -> CompiledProgram {
     let replacements = placeholder_map(kbc);
     // `DBG_PLACEHOLDERS=path`: dump the baked guest constants, to read alongside
@@ -235,6 +238,7 @@ pub(super) fn compile_guest(kbc: usize) -> CompiledProgram {
 
 /// The recursion program's placeholder map depends on table structure and bytecode
 /// size, so one compiled guest serves every proof layout.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn placeholder_map(kbc: usize) -> BTreeMap<String, String> {
     // Only block and coordinate structure is used here; stand-in sizes let us derive it before the guest's
     // bytecode exists.
@@ -266,6 +270,7 @@ const QUERY_WINDOWS_CAP: usize = 36;
 /// The placeholders that do not depend on the bytecode: copies of the protocol's, the schemes' and this crate's
 /// constants, and the grinds, each `grinding_bits` of its challenge's numerator as the prover takes it (zero bits is
 /// no nonce).
+#[cfg_attr(leanvm_fv, inline(never))]
 fn constants(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
@@ -370,6 +375,7 @@ fn constants(ph: &mut Placeholders) {
 }
 
 /// The bus blocks and their coordinates and terms, given each coordinate's `(fresh, slot)` in the claim pool.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, coord_claims: &[(usize, usize)]) {
     let bks = block_kappa_sources(kbc);
     // Each side's first block, then the end.
@@ -481,6 +487,7 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
 }
 
 /// The claim pool's descriptors.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     // Each column's index among the committed ones.
     let mut committed = 0..;
@@ -539,6 +546,7 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
 
 /// The Keccak reduction's RMFE projection and embedding as straight-line programs, and its iota and linear layer, as
 /// index lists the guest unrolls.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn keccak_placeholders(ph: &mut Placeholders) {
     use verifier::keccak::{EMBED_BITS, PACK, PRODUCT_BITS, RMFE_EMBED, RMFE_PROJECT};
     let shape = KECCAK_MIN_SHAPE;
@@ -621,6 +629,7 @@ fn keccak_placeholders(ph: &mut Placeholders) {
 }
 
 /// The F128 coordinate basis and the ring switch's points.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn field_placeholders(ph: &mut Placeholders) {
     // Coordinate basis e_i of F128 over F2 (spans the whole field): the 64 binary
     // basis vectors in each of the two tower limbs. The guest uses these vectors to
@@ -653,6 +662,7 @@ type Scalar = fn(&OpeningShape) -> usize;
 type Level = fn(&OpeningShape, usize) -> usize;
 
 impl OpeningShape {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn new(mu: usize, log_inv_rate: usize) -> Self {
         let config = verifier::derive_config(mu, log_inv_rate).expect("every candidate stack has a WHIR config");
         let (mut cols, mut log_message_columns, mut tree_depths) = (mu, Vec::new(), Vec::new());
@@ -737,6 +747,7 @@ fn block_groups(sources: &[(usize, usize)], side_starts: &[usize]) -> Vec<usize>
 
 /// The stacked opening's candidate tables, one per committed size and rate: every size the native verifier accepts of
 /// an execution of the guest's bytecode, `min_execution_stacked_log(kbc)..=MAX_STACKED_LOG`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     let (minm, maxm) = (verifier::min_execution_stacked_log(kbc), verifier::MAX_STACKED_LOG);
     let n_log_sizes = maxm - minm + 1;
@@ -862,6 +873,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
 }
 
 /// The stacked bytecode's claim, the batch's seed, and the statement's layout.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize) {
     ph.set("BYTECODE_LOG", kbc);
     // The stacked bytecode: an encoding column per side for each two public coordinates, aligned with the bus
@@ -889,6 +901,7 @@ fn bytecode_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: us
 }
 
 /// LeanDA (`doc/leanvm` §sec:leanda).
+#[cfg_attr(leanvm_fv, inline(never))]
 fn da_placeholders(ph: &mut Placeholders) {
     let [pad_0, pad_1]: [F128; 2] = hash_to_scalars(&lean_da::root_of_padding_blob());
     ph.set("DA_PAD_BLOB_0", pad_0);
@@ -929,6 +942,7 @@ fn da_placeholders(ph: &mut Placeholders) {
 const _: () = assert!(lean_sphincs::internals::WOTS_HASH == 0);
 
 /// Both signature schemes' addresses and dispatch tables.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn signature_placeholders(ph: &mut Placeholders) {
     use lean_sphincs::internals::{self as sp, Adrs};
     use lean_xmss::internals as lx;

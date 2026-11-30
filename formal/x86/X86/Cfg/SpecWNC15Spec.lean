@@ -12,7 +12,7 @@ The pilot's loops and contract over `wstepX Alloc.Reg (Wt m)`, `from_elem`'s and
 
 namespace X86.Pilot.NC15Spec
 
-open X86.Sym X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps3
+open X86.Sym X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps3
 open X86.Pilot.NC15Steps4 X86.Pilot.NC15Steps5 X86.Pilot.NC15Steps6 X86.Pilot.NC15Steps7 X86.Pilot.NC15Steps9
 open X86.Pilot.NC15Steps10 X86.Pilot.NC15Steps12
 

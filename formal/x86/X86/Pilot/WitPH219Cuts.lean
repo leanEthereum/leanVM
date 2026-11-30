@@ -1,7 +1,10 @@
 module
 
-public import X86.Pilot.WitPH209
-public import X86.Pilot.WitPHWalks219
+public import X86.Pilot.WitPH209Q
+public import X86.Code.F.Open_slot_weights_a7fa06b0
+public import X86.Pilot.WitPWalksKit
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 
 /-!
 # `Witness::prove`'s head: the word weights' copy (219 to 265), its cuts

@@ -94,12 +94,6 @@ def NC3BPI (m : MachineData) : Prop := B93 m ∧ B168I m ∧ BPS298I m ∧ X86.C
 theorem NC3BPI.toOld {m : MachineData} (h : NC3BPI m) (hal : ImageFacts2.Aligned) : NC3BP m :=
   ⟨h.1, h.2.1.toOld h.2.2.2 hal, h.2.2.1.toOld h.2.2.2 hal, ImageFacts2.nc3_tab h.2.2.2⟩
 
-/-- **`product::polynomial`'s pool task, its tables from the image**: `polynomialTask'` under `NC3BPI`. -/
-theorem polynomialTaskImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_3.offset) (fun m => NC3Model.Pre m ∧ NC3BPI m)
-      (NC3Model.Post NC3BodyModel.cF) :=
-  (polynomialTask' h hlibc).pre fun _ hm => ⟨hm.1, hm.2.toOld hal⟩
-
 end
 
 end X86.Pilot.NC3Img

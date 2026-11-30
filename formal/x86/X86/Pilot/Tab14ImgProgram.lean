@@ -13,7 +13,7 @@ Covers: `LeafCoord.Pre`, `HashMany.Pre`, `Coord.Pre`.
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.XmulXAt
 
 @[expose] public section
 
@@ -81,7 +81,7 @@ end
 
 /-- **`leafCoordAt`, its tables from the image**: under `PreImg`. -/
 theorem leafCoordAtImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Leaf_coord_at.offset) LeafCoord.PreImg LeafCoord.Post :=
+    Spec (Host.addrOf X86.Code.F.Leaf_coord_at_a248cf66.offset) LeafCoord.PreImg LeafCoord.Post :=
   (_root_.X86.Pilot.leafCoordAt h).pre fun _ hm => hm.toOld
 
 end
@@ -184,7 +184,7 @@ end
 
 /-- **`hashMany`, its tables from the image**: under `PreImg`. -/
 theorem hashManyImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Lanes_hash_many_from_state_uninit.offset) HashMany.PreImg HashMany.Post :=
+    Spec (Host.addrOf X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.offset) HashMany.PreImg HashMany.Post :=
   (_root_.X86.Pilot.hashMany h).pre fun _ hm => hm.toOld hal
 
 end
@@ -193,7 +193,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section
@@ -246,7 +246,7 @@ end
 
 /-- **`coord`, its tables from the image**: under `PreImg`. -/
 theorem coordImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Coord.offset) Coord.PreImg Coord.Post :=
+    Spec (Host.addrOf X86.Code.F.Coord_83ad8409.offset) Coord.PreImg Coord.Post :=
   (_root_.X86.Pilot.coord h hlibc).pre fun _ hm => hm.toOld
 
 end

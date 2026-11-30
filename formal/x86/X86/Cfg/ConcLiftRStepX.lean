@@ -101,7 +101,7 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
   refine .inr ?_
   obtain ⟨t', L', hth', hcall, hrm, hgone⟩ := callR_of_call ha htr hcD (fun t' ht' ↦ hok f t' ha ht') hp.rpc.symm
     hp.rcpu (fun p hm ↦ (hvw p hm).1) hreq hp.rreal hp.rdom
-  obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr⟩, hkd, hkfs⟩ := hcD
+  obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr⟩, hkd, -⟩ := hcD
   rw [ha] at hf'; cases hf'
   rw [htr] at ht0; cases ht0
   have ht'' : t' = t'' := by rw [hth] at hth'; simpa [setThread] using hth'.symm
@@ -258,12 +258,9 @@ theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) 
     have hr : r ∉ q.1.dmem := by rw [ExtHashMap.mem_iff_isSome_getElem?, ← G, h]; simp
     simp [regStart, regIn, hr]
   -- thread `k`'s task after the call
-  have hfs : ta.fs = t'.fs := by
-    have e := congrArg Thread.fs hp.same
-    exact e.trans (hkfs tr t' htr hth').symm
   have hst : ta.status = t'.status := by rw [hp.run, hret.1]
   have hpk : PendA stack ext F m0 R0 x.1.1 σr' g' k q' ta t' := by
-    refine ⟨hp.hta, hp.run, hp.pc, hp.cpu, hp.lt, hp.le, hp.view, hth', thread_upd_eq hfs hst t'.cpu t'.pc, rfl,
+    refine ⟨hp.hta, hp.run, hp.pc, hp.cpu, hp.lt, hp.le, hp.view, hth', thread_upd_eq hst t'.cpu t'.pc, rfl,
       rfl, hev, fun p hm ↦ ?_, fun p hpr hm ↦ ?_, fun p hpd ↦ ?_, fun p hf ↦ ?_, fun r hr ↦ ?_, fun r n hr ↦ ?_,
       fun r n p hr hx hpr hin ↦ ?_, fun r hr ↦ ?_⟩
     · show (mv'.get? p).isSome

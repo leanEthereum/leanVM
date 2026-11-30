@@ -11,7 +11,7 @@ public import X86.Cfg.SpecWKit
 
 namespace X86.Pilot.Partial
 
-open X86.Sym X86.Code.F.Multilinear_partial
+open X86.Sym X86.Code.F.Multilinear_partial_6cec9a6e
 
 @[expose] public section
 

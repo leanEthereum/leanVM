@@ -98,7 +98,7 @@ theorem eq_pre (hpre : Pre K Kc m) {d : MachineData} (h : Env0 K m d) (himg : X8
       · exact hpre.imgSep q hb ⟨(base, size), by simp [wrL], hq⟩
       · rw [hO, inRange_iff (by omega)] at hq
         exact hpre.imgSep q hb (win_in hpre (by omega) (by omega))
-  obtain ⟨tn, ta, tg⟩ := hpre.tbls ".LCPI289_0" (by simp)
+  obtain ⟨tn, ta, tg⟩ := hpre.tbls ".LCPI.Leaves_4f5325c5.5" (by simp)
   refine ⟨⟨⟨by rw [hsp]; omega_only [hr0, h1, h2, h4], hWp.1, hWp.2,
     by unfold Apart; omega_only [hW, hw4, hw, h1, h2, h4, hr0, g], h.df⟩, by rw [hsp]; exact hal,
     by rw [hK]; decide, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, h.map hpre mT, ro_nw hpre mT, by simpa using hpre.tAl,

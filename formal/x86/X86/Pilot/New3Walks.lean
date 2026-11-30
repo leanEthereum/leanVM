@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_3
-public meta import X86.Code.F.New_3
+public import X86.Code.F.New_308451b4
+public meta import X86.Code.F.New_308451b4
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ or its first 40 bytes where a walk touches the table. Cuts: the chunk loop's hea
 
 namespace X86.Pilot.New3Walks
 
-open X86 X86.Sym X86.Code.F.New_3
+open X86 X86.Sym X86.Code.F.New_308451b4
 
 @[expose] public section
 

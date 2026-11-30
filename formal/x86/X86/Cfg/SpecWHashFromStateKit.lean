@@ -14,7 +14,7 @@ the return address (`covFr`) or the digest (`covOut`); `keccak_f`'s window (its 
 
 namespace X86.Pilot.HashFromState
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state
+open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state_5df1209d
 
 @[expose] public section
 

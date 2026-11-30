@@ -30,11 +30,8 @@ The two-phase machine's ghost does not follow a task's allocations while it runs
 the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
 zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
 
-**Vacuous for the ingested program.** The pool's obligation `PoolCode2R` holds for no `DispatchPre` state of
-`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
-(`poolCode2R_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
-cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
-needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
+**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
+yet (`pool-ingest-notes.md`'s plan).
 -/
 
 namespace X86.Conc

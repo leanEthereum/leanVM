@@ -194,6 +194,7 @@ impl Table<'_> {
     /// the summand, `Q` its quadratic part, `lo` and `hi` the rows `i` and `i + half`, `end` the upper ones when
     /// `ζ_m = 0`. `eqr` sums to one, so the form's constant is added once. The table joins in its first round, its
     /// state written from the `K` columns, and that round, from both endpoints, adds the table's `weight·σ` to `u`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn message(&mut self, eqr: &[F128], m: usize, zeta: F128, u: &mut F128) -> [F128; 2] {
         let (first, form, rows) = (self.state.is_none(), self.form, 2 << m);
         let state = &*self.state.get_or_insert_with(|| {
@@ -240,6 +241,7 @@ fn dot(terms: &Lin, v: impl Fn(usize) -> F64x8) -> Acc8 {
 }
 
 /// `Σ_b f(b)` over the vectors of eight rows `0..vectors`, reduced once per task.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn sum_vectors<const N: usize>(vectors: usize, f: impl Fn(usize, &mut [Acc8; N]) + Sync) -> [F128; N] {
     let chunk = crate::chunk(vectors);
     parallel::fold_reduce(

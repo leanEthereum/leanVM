@@ -16,7 +16,7 @@ fresh decision (`*_w`), read back by `covPair` (the group or state, the frame) o
 
 namespace X86.Pilot.KeccakOutputs
 
-open X86.Sym X86.Code.F.New_call_9
+open X86.Sym X86.Code.F.New_call_b9e235f4
 
 @[expose] public section
 

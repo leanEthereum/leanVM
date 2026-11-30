@@ -4,14 +4,14 @@ public import X86.Pilot.DropKit
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Kit
-public import X86.Code.F.Ptr_drop_glue_10
-public import X86.Code.F.Ptr_drop_glue_20
-public import X86.Code.F.Ptr_drop_glue_2
-public import X86.Code.F.Ptr_drop_glue_7
-public meta import X86.Code.F.Ptr_drop_glue_10
-public meta import X86.Code.F.Ptr_drop_glue_20
-public meta import X86.Code.F.Ptr_drop_glue_2
-public meta import X86.Code.F.Ptr_drop_glue_7
+public import X86.Code.F.Ptr_drop_glue_b5b0efbc
+public import X86.Code.F.Ptr_drop_glue_93b5a979
+public import X86.Code.F.Ptr_drop_glue_5ec22824
+public import X86.Code.F.Ptr_drop_glue_be10d26f
+public meta import X86.Code.F.Ptr_drop_glue_b5b0efbc
+public meta import X86.Code.F.Ptr_drop_glue_93b5a979
+public meta import X86.Code.F.Ptr_drop_glue_5ec22824
+public meta import X86.Code.F.Ptr_drop_glue_be10d26f
 public meta import X86.Sym
 
 /-!
@@ -35,8 +35,8 @@ def SA : SState := init [40, 24] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 16)]
 def SB : SState := init [40, 24] [(.rbx, .ptr 0 0), (.rsp, .ptr 1 8)]
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Ptr_drop_glue_10.code
-abbrev rj := X86.Code.F.Ptr_drop_glue_10.jumps
+abbrev rc := X86.Code.F.Ptr_drop_glue_b5b0efbc.code
+abbrev rj := X86.Code.F.Ptr_drop_glue_b5b0efbc.jumps
 
 sym_walk wA := run rc rj [] 0 SA
 sym_walk wB := run rc rj [] 7 SB
@@ -57,17 +57,17 @@ theorem wB_ok : (wB.S0.reg .rsp == some (.ptr 1 24) && wB.S0.reg .rbx == some (.
     wB.S1.reg .rbx == some (.load 1 8 8) && kept5.all (fun q => wB.S1.reg q == some (.reg q)) &&
     wB.S1.mem == []) = true := by decide +kernel
 
-theorem a22 : run X86.Code.F.Ptr_drop_glue_20.code X86.Code.F.Ptr_drop_glue_20.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a22 : run X86.Code.F.Ptr_drop_glue_93b5a979.code X86.Code.F.Ptr_drop_glue_93b5a979.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b22 : run X86.Code.F.Ptr_drop_glue_20.code X86.Code.F.Ptr_drop_glue_20.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b22 : run X86.Code.F.Ptr_drop_glue_93b5a979.code X86.Code.F.Ptr_drop_glue_93b5a979.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
-theorem a3 : run X86.Code.F.Ptr_drop_glue_2.code X86.Code.F.Ptr_drop_glue_2.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a3 : run X86.Code.F.Ptr_drop_glue_5ec22824.code X86.Code.F.Ptr_drop_glue_5ec22824.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b3 : run X86.Code.F.Ptr_drop_glue_2.code X86.Code.F.Ptr_drop_glue_2.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b3 : run X86.Code.F.Ptr_drop_glue_5ec22824.code X86.Code.F.Ptr_drop_glue_5ec22824.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
-theorem a8 : run X86.Code.F.Ptr_drop_glue_7.code X86.Code.F.Ptr_drop_glue_7.jumps [] 0 SA = run rc rj [] 0 SA := by
+theorem a8 : run X86.Code.F.Ptr_drop_glue_be10d26f.code X86.Code.F.Ptr_drop_glue_be10d26f.jumps [] 0 SA = run rc rj [] 0 SA := by
   decide +kernel
-theorem b8 : run X86.Code.F.Ptr_drop_glue_7.code X86.Code.F.Ptr_drop_glue_7.jumps [] 7 SB = run rc rj [] 7 SB := by
+theorem b8 : run X86.Code.F.Ptr_drop_glue_be10d26f.code X86.Code.F.Ptr_drop_glue_be10d26f.jumps [] 7 SB = run rc rj [] 7 SB := by
   decide +kernel
 
 theorem kept5_cs : ∀ r ∈ kept5, calleeSaved r = true := by

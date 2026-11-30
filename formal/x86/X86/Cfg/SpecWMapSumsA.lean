@@ -11,7 +11,7 @@ The pilot's `turn`, `quarter`, `toM`, `callT` over `wstep (Wt m)`: the walks wri
 
 namespace X86.Pilot.MapSums
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 
@@ -92,7 +92,7 @@ end X86.Pilot.MapSums
 
 namespace X86.Pilot.MapSums
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 
@@ -123,7 +123,7 @@ end X86.Pilot.MapSums
 
 namespace X86.Pilot.MapSums
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Execute_put_bits
-public meta import X86.Code.F.Execute_put_bits
+public import X86.Code.F.Execute_put_bits_5c09a072
+public meta import X86.Code.F.Execute_put_bits_5c09a072
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ at its offset in each walk.
 
 namespace X86.Pilot.PBitsWalks
 
-open X86.Sym X86.Code.F.Execute_put_bits
+open X86.Sym X86.Code.F.Execute_put_bits_5c09a072
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry. -/
 def S0 : SState := init [72] [(.rsp, .ptr 0 64)]
-/-- Walk `w14` from directive 14, `.LExecute_put_bits_1:`. -/
+/-- Walk `w14` from directive 14, `.LExecute_put_bits_5c09a072_1:`. -/
 def S14 : SState := init [72] [(.rsp, .ptr 0 8)]
 /-- Walk `w27` from directive 27, `movl %ebx, %ecx`. -/
 def S27 : SState := init [72] [(.rsp, .ptr 0 8)]

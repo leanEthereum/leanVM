@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.NodeAggStepLists3
+public import X86.Pilot.NodeAggLists
 
 /-!
 # `Node::__aggregate_with`: `claim_lists`' two vectors
@@ -87,119 +87,6 @@ variable [XHost] [AllocModel] {F : Fns} {K Kc D : Nat} {m : MachineData}
 omit [XHost] [AllocModel] in
 theorem fa_add (m : MachineData) (a b : Nat) : fa m a + BitVec.ofNat 64 b = fa m (a + b) := by
   unfold fa; rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
-/-- **`claim_lists`' two vectors**, back at 146. -/
-theorem new146 (hc : Calls F Kc D) (hpre : Pre K Kc F m) {i : Nat} {B : BitVec 64} {st : MachineState}
-    {d d' : MachineData} (h : AtCall K m i B st d) (hq : ClaimLists.Post d d') : NewAt m d'.dmem B (nCh m) i := by
-  have hB := h.bd
-  have hi := h.lt
-  have hb := h.blk
-  have hk01 : Kept m.dmem d.dmem := hB.ko.trans h.k1
-  have hf : SameOutside st.data.dmem d'.dmem (CY m d d') := h.f1.trans hq.2.2.2.2.2.2.2.2.1
-  obtain ⟨el1, en1, es1, el2, en2, es2⟩ := call_args hpre h
-  have hq0 := hq
-  obtain ⟨q0, q16, q24, q40, ph1, ph2, ap12, lo, -, -⟩ := hq
-  have hout : ClaimLists.outOf d = fa m 704 := h.rdi
-  rw [en1, es1] at ph1
-  rw [en2, es2] at ph2
-  rw [en1, en2] at ap12
-  rw [hout] at q0 q16 q24 q40
-  rw [el1] at q0 q16
-  rw [el2] at q24 q40
-  obtain ⟨lo1, lo2, -⟩ := lo
-  rw [en1] at lo1
-  rw [en2] at lo2
-  obtain ⟨hvX, hvS, -⟩ := hpre.vecs.2.2 i hi
-  -- The headers.
-  have e24 : fa m 704 + BitVec.ofNat 64 24 = fa m 728 := fa_add m 704 24
-  have e32 : fa m 704 + BitVec.ofNat 64 32 = fa m 728 + BitVec.ofNat 64 8 :=
-    (fa_add m 704 32).trans (fa_add m 728 8).symm
-  have e40 : fa m 704 + BitVec.ofNat 64 40 = fa m 728 + BitVec.ofNat 64 16 :=
-    (fa_add m 704 40).trans (fa_add m 728 16).symm
-  have c1 : capAt d'.dmem (fa m 704) = lenAt m.dmem (chA m i) := congrArg BitVec.toNat q0
-  have p1 : ptrAt d'.dmem (fa m 704) = ClaimLists.blk1 d d' := by
-    show word d'.dmem (fa m 704 + BitVec.ofNat 64 8) = word d'.dmem (ClaimLists.outOf d + BitVec.ofNat 64 8)
-    rw [hout]
-  have l1 : lenAt d'.dmem (fa m 704) = lenAt m.dmem (chA m i) := congrArg BitVec.toNat q16
-  have c2 : capAt d'.dmem (fa m 728) = lenAt m.dmem (chA m i + 24#64) := by
-    unfold capAt; rw [← e24]; exact congrArg BitVec.toNat q24
-  have p2 : ptrAt d'.dmem (fa m 728) = ClaimLists.blk2 d d' := by
-    show word d'.dmem (fa m 728 + BitVec.ofNat 64 8) = word d'.dmem (ClaimLists.outOf d + BitVec.ofNat 64 32)
-    rw [hout, e32]
-  have l2 : lenAt d'.dmem (fa m 728) = lenAt m.dmem (chA m i + 24#64) := by
-    unfold lenAt; rw [← e40]; exact congrArg BitVec.toNat q40
-  -- The frame's headers at the call.
-  have hR := (r0_map hpre hk01).1
-  have hM704 : Mapped d.dmem (fa m 704) 24 := by rw [← r0_fa]; exact hR.shift (by decide)
-  have hM728 : Mapped d.dmem (fa m 728) 24 := by rw [← r0_fa]; exact hR.shift (by decide)
-  -- The sources at the call.
-  have src : ∀ {v : BitVec 64}, VecAt m.dmem v 64 → blkR m.dmem v 64 ∈ roL m →
-      (lenAt m.dmem v ≠ 0 → Mapped d.dmem (ptrAt m.dmem v) (64 * lenAt m.dmem v)) ∧
-      claimsB d.dmem (ptrAt m.dmem v) (lenAt m.dmem v) = claimsV m.dmem v := by
-    intro v hv hr
-    have hle := hv.le
-    refine ⟨fun h0 => ?_, claimsB_congr fun t ht => ?_⟩
-    · have hc0 : capAt m.dmem v ≠ 0 := by omega
-      exact ((hv.own hc0).2.2.1.of_kept hk01).mono (by omega)
-    · have hc0 : capAt m.dmem v ≠ 0 := by omega
-      have := ro_lim hpre hB h.f1 (by decide) hr (i := t) (by
-        show t < blkAt m.dmem v 64
-        unfold blkAt; rw [ite_eq_right hc0]; omega)
-      exact this
-  obtain ⟨sX1, sX2⟩ := src hvX (roL_x hi)
-  obtain ⟨sS1, sS2⟩ := src hvS (roL_s hi)
-  -- The two vectors.
-  have bX := hvX.capOk
-  have bS := hvS.capOk
-  have lX := hvX.le
-  have lS := hvS.le
-  have v1 := newVec c1 p1 l1 (by omega_only [bX, lX]) ph1 lo1 hM704
-  have v2 := newVec c2 p2 l2 (by omega_only [bS, lS]) ph2 lo2 hM728
-  have hlB : lBlks d'.dmem B i = lBlks st.data.dmem B i := lBlks_keep (Nat.le_of_lt hi) hb.nw hf fun q hy hin =>
-    call_blk hc hpre h hq0 hb.fr hb.map hb.nw hb.ag (hin.mono (by omega)) hy
-  have fr : ∀ {p s : BitVec 64} {N : Nat}, ClaimLists.Ph d d'.dmem p s N →
-      (if N = 0 then 0 else N * 64) ≠ 0 → NoWrap p (if N = 0 then 0 else N * 64) ∧
-        ∀ t < (if N = 0 then 0 else N * 64), d.dmem.get? (p + BitVec.ofNat 64 t) = none := by
-    intro p s N hph h0
-    have hN : N ≠ 0 := fun e => h0 (by simp [e])
-    rw [ite_eq_right hN]
-    obtain ⟨-, ⟨a, b, -, -⟩, -⟩ := hph.2 hN
-    rw [Nat.mul_comm] at a b
-    exact ⟨a, b⟩
-  have bx := blkR_of c1 p1
-  have by' := blkR_of c2 p2
-  refine ⟨fun v hv => ?_, ⟨?_, ?_⟩, ?_, fun r hr t ht => ?_⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hv
-    rcases hv with rfl | rfl
-    · exact v1
-    · exact v2
-  · rw [newVal p1 l1 ph1 sX1, sX2]; rfl
-  · rw [newVal p2 l2 ph2 sS1, sS2]; rfl
-  · rw [hlB, bx, by']
-    refine newSep (d := d.dmem) h.ls.sep (fun r hr h0 => ?_) (fr ph1) (fr ph2) fun h0 h0' => ?_
-    · simp only [List.mem_cons] at hr
-      rcases hr with rfl | hr
-      · exact hb.map.of_kept h.k1
-      · exact (lists_blk h.ls r hr h0).1.of_kept h.k1
-    · dsimp only at h0 h0' ⊢
-      have hN1 : lenAt m.dmem (chA m i) ≠ 0 := fun e => h0 (by simp [e])
-      have hN2 : lenAt m.dmem (chA m i + 24#64) ≠ 0 := fun e => h0' (by simp [e])
-      rw [ite_eq_right hN1, ite_eq_right hN2, Nat.mul_comm, Nat.mul_comm (lenAt m.dmem (chA m i + 24#64))]
-      exact ap12 hN1 hN2
-  · have hn : ∀ {p s : BitVec 64} {N : Nat}, ClaimLists.Ph d d'.dmem p s N → t < (if N = 0 then 0 else N * 64) →
-        m.dmem.get? (p + BitVec.ofNat 64 t) = none := by
-      intro p s N hph ht
-      have h0 : (if N = 0 then 0 else N * 64) ≠ 0 := by omega
-      have hd := (fr hph h0).2 t ht
-      rcases e : m.dmem.get? (p + BitVec.ofNat 64 t) with _ | b
-      · rfl
-      · have := hk01 _ (by rw [e]; rfl)
-        rw [hd] at this
-        exact absurd this (by decide)
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-    rcases hr with rfl | rfl
-    · rw [bx] at ht ⊢; exact hn ph1 ht
-    · rw [by'] at ht ⊢; exact hn ph2 ht
 
 end
 

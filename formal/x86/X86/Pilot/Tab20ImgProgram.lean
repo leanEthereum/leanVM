@@ -80,7 +80,7 @@ end
 
 /-- **`proverAddScalars`, its tables from the image**: under `PreImg`. -/
 theorem proverAddScalarsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Add_scalars.offset) AddScalars.PreImg AddScalars.Post :=
+    Spec (Host.addrOf X86.Code.F.Add_scalars_7c6020c4.offset) AddScalars.PreImg AddScalars.Post :=
   (_root_.X86.Pilot.proverAddScalars h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -159,7 +159,7 @@ end
 
 /-- **`proverAddRoundPoly`, its tables from the image**: under `PreImg`. -/
 theorem proverAddRoundPolyImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Add_round_poly.offset) RoundPoly.PreImg RoundPoly.Post :=
+    Spec (Host.addrOf X86.Code.F.Add_round_poly_7884dce4.offset) RoundPoly.PreImg RoundPoly.Post :=
   (_root_.X86.Pilot.proverAddRoundPoly h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -263,7 +263,7 @@ end
 
 /-- **`replayKeccak`, its tables from the image**: under `PreImg`. -/
 theorem replayKeccakImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak.offset) RVKc.PreImg RVKc.Post :=
+    Spec (Host.addrOf X86.Code.F.Keccak_replay_keccak_72c08093.offset) RVKc.PreImg RVKc.Post :=
   (_root_.X86.Pilot.replayKeccak h hlibc).pre fun _ hm => hm.toOld
 
 end

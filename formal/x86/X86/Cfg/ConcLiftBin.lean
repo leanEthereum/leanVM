@@ -18,11 +18,8 @@ public import X86.Cfg.TsoKrakenRed2
   ghost `G`) gives the x86-TSO machine's (`TEventually` of `TsoGoal3`) by `tsoReduction3`, for a program whose stores
   Kraken models (`ProgStoresOk`). `ConcLiftDMain.dispatchLiftD` proves `ConcDispatchD` from `PoolCode2D`.
 
-**Vacuous for the ingested program.** The pool's obligations (`PoolCode2I`, `PoolCode2D`) hold for no `DispatchPre`
-state of `X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
-(`poolCode2I_dead`, `poolCode2D_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking them are conditional on
-what the current program cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker
-loop) is ingested, which needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
+**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
+yet (`pool-ingest-notes.md`'s plan).
 -/
 
 namespace X86.Conc
@@ -33,8 +30,7 @@ open Std
 
 variable [Host]
 
-/-- **`dispatch`'s contract on the machine with the binary's oracle**. It says nothing of `X86.Code.prog`: there
-`PoolCode2I` holds only where no state meets `DispatchPre` (`poolCode2I_dead`). -/
+/-- **`dispatch`'s contract on the machine with the binary's oracle**. -/
 theorem concDispatch_binOracle {P : PoolModel} {D : Nat} {F : TaskFamily} (hprog : Host.prog = X86.Code.prog)
     (stk : Nat) (img : List UInt8) (errno : BitVec 64 → BitVec 64 → Prop) (pext : Int64 → Option PoolFn)
     (stack : Nat) (hXp : ExtTraps (poolOracleR stk img errno pext)) (hN : InvNorm P)

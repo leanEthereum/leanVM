@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_24
-public meta import X86.Code.F.New_call_24
+public import X86.Code.F.New_call_de135192
+public meta import X86.Code.F.New_call_de135192
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ each walk; region 1 the closure at the entry, the children's header at the head.
 
 namespace X86.Pilot.NC24Walks
 
-open X86.Sym X86.Code.F.New_call_24
+open X86.Sym X86.Code.F.New_call_de135192
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ sym_walk wB := run code jumps cuts 57 SB
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
-def zL : Label := ".Lanon.d12256a0162cfca439d7922472b72cd2.1"
+def zL : Label := ".Lanon.09b481845936"
 def pops : List (Reg64 × Nat) := [(.rbx, 32), (.r12, 40), (.r13, 48), (.r14, 56), (.r15, 64), (.rbp, 72)]
 /-- The chunk's parents, `min(w, plen - w i)`. -/
 def cntS : Sym := .ite (.cmp .ult .W64 (.reg .r12) (.reg .r13)) (.reg .r12) (.reg .r13)

@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.MallocKit
 public import X86.Sym.Copy
-public import X86.Code.F.Execute_fault
-public meta import X86.Code.F.Execute_fault
+public import X86.Code.F.Execute_fault_890cbd70
+public meta import X86.Code.F.Execute_fault_890cbd70
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ reference: `malloc(56)`, a trap on null, the bytes copied into the block, the bl
 
 namespace X86.Pilot.ExecFault
 
-open X86.Sym X86.Code.F.Execute_fault X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_fault_890cbd70 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.New_call_2
-public meta import X86.Code.F.New_call_2
+public import X86.Code.F.New_call_bc1a32db
+public meta import X86.Code.F.New_call_bc1a32db
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ but for an alignment directive before the loop. One walk per slot, the slot and 
 
 namespace X86.Pilot.Filled16b
 
-open X86.Sym X86.Code.F.New_call_2
+open X86.Sym X86.Code.F.New_call_bc1a32db
 
 @[expose] public section
 

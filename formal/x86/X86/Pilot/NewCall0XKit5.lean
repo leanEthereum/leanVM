@@ -52,7 +52,7 @@ theorem pp_call {k ret : Nat} {env : Env} (hpp : PPk) (hpre : Pre m) (hx : PX m)
     (hlab : (Labels.label l).toBitVec.toNat < 2 ^ 32)
     (hrsi : reg st1.data .rsi = (Labels.label l).toBitVec) (hrdx : reg st1.data .rdx = BitVec.ofNat 64 n)
     {o : Nat} (ho : o + 16 ≤ 2468) (hrcx : reg st1.data .rcx = xT m i + BitVec.ofNat 64 o)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Push_packed.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Push_packed_e3db89c8.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       HAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 176) (hPush hs bs [word128 m.dmem (xT m i + BitVec.ofNat 64 o)]) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) → FK m st.data.dmem st2.data.dmem →

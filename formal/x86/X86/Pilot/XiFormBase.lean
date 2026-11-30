@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Cpu_xi_form_base
-public meta import X86.Code.F.Cpu_xi_form_base
+public import X86.Code.F.Cpu_xi_form_base_9c3ce6d9
+public meta import X86.Code.F.Cpu_xi_form_base_9c3ce6d9
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ compiler folds to a six-byte array in the red zone and a loop that counts its en
 
 namespace X86.Pilot.XiFormBase
 
-open X86.Sym X86.Code.F.Cpu_xi_form_base
+open X86.Sym X86.Code.F.Cpu_xi_form_base_9c3ce6d9
 
 @[expose] public section
 

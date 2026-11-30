@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Execute_hint_name
-public meta import X86.Code.F.Execute_hint_name
+public import X86.Code.F.Execute_hint_name_3cf3100f
+public meta import X86.Code.F.Execute_hint_name_3cf3100f
 public meta import X86.Sym
 
 /-!
@@ -16,12 +16,12 @@ table of 16 words, both read at the index, which the walk bounds by 16 (`SState.
 
 namespace X86.Pilot.HintName
 
-open X86.Sym X86.Code.F.Execute_hint_name
+open X86.Sym X86.Code.F.Execute_hint_name_3cf3100f
 
 @[expose] public section
 
-def lenL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute9hint_name"
-def ptrL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute9hint_name.808"
+def lenL : Label := ".Lswitch.8db940a09e01"
+def ptrL : Label := ".Lswitch.a5f3b59050dc"
 
 /-- The index, EDI. -/
 def xS : Sym := .un .trunc .W32 (.reg .rdi)

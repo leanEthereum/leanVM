@@ -5,8 +5,8 @@ public import X86.Pilot.ExecProgram
 public import X86.Pilot.SweepGProgram
 public import X86.Pilot.Store
 public import X86.Pilot.Padding
-public import X86.Code.F.Store
-public import X86.Code.F.Padding
+public import X86.Code.F.Store_57b0a0e0
+public import X86.Code.F.Padding_979ccbd7
 
 /-!
 # Sweep M in the program
@@ -21,18 +21,18 @@ namespace X86.Pilot
 
 /-- `cpu::execute::Mem::store`: its contract at its address in the program, libc's allocator succeeding. -/
 theorem memStore [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Store.offset) Store.Pre Store.Post :=
-  Store.spec (X86.Code.F.Store.placed h)
-    (Spec.at_entry (X86.Code.F.At.placed h) X86.Code.F.At.entry_at (execAt h hlibc))
-    (Spec.at_entry (X86.Code.F.Execute_fault.placed h) X86.Code.F.Execute_fault.entry_at (execFault h hlibc))
+    Spec (Host.addrOf X86.Code.F.Store_57b0a0e0.offset) Store.Pre Store.Post :=
+  Store.spec (X86.Code.F.Store_57b0a0e0.placed h)
+    (Spec.at_entry (X86.Code.F.At_69501356.placed h) X86.Code.F.At_69501356.entry_at (execAt h hlibc))
+    (Spec.at_entry (X86.Code.F.Execute_fault_890cbd70.placed h) X86.Code.F.Execute_fault_890cbd70.entry_at (execFault h hlibc))
 
 /-- `tables::Table::padding`: its contract at its address in the program, libc's allocator succeeding. -/
 theorem tablePadding [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Padding.offset) Padding.Pre Padding.Post :=
-  Padding.spec (X86.Code.F.Padding.placed h)
-    (Spec.at_entry (X86.Code.F.From_elem_3.placed h) X86.Code.F.From_elem_3.entry_at
+    Spec (Host.addrOf X86.Code.F.Padding_979ccbd7.offset) Padding.Pre Padding.Post :=
+  Padding.spec (X86.Code.F.Padding_979ccbd7.placed h)
+    (Spec.at_entry (X86.Code.F.From_elem_3d89b9f5.placed h) X86.Code.F.From_elem_3d89b9f5.entry_at
       (fromElemF64 h hlibc))
-    (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+    (Spec.at_entry (X86.Code.F.Keccak256_keccak_f_eceb2b89.placed h) X86.Code.F.Keccak256_keccak_f_eceb2b89.entry_at
       (keccak256KeccakF h))
     (memcpy h)
 

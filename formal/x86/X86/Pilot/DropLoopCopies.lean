@@ -1,14 +1,14 @@
 module
 
 public import X86.Pilot.DropLoop
-public import X86.Code.F.Drop_7
-public import X86.Code.F.Drop
-public import X86.Code.F.Ptr_drop_glue_3
-public import X86.Code.F.Ptr_drop_glue_17
-public meta import X86.Code.F.Drop_7
-public meta import X86.Code.F.Drop
-public meta import X86.Code.F.Ptr_drop_glue_3
-public meta import X86.Code.F.Ptr_drop_glue_17
+public import X86.Code.F.Drop_a05cf5a5
+public import X86.Code.F.Drop_10d7844f
+public import X86.Code.F.Ptr_drop_glue_62066940
+public import X86.Code.F.Ptr_drop_glue_97d6080b
+public meta import X86.Code.F.Drop_a05cf5a5
+public meta import X86.Code.F.Drop_10d7844f
+public meta import X86.Code.F.Ptr_drop_glue_62066940
+public meta import X86.Code.F.Ptr_drop_glue_97d6080b
 public meta import X86.Sym
 
 /-!
@@ -38,7 +38,7 @@ def merkleB : List Bnd :=
   let R := [(.r14, elemA 56 32), (.rbx, downA)]
   [⟨9, .loop, 0, R⟩, ⟨14, .loop, 1, R⟩, ⟨19, .loop, 2, R⟩, ⟨23, .post, 0, []⟩]
 
-theorem merkle_ok : allOk merkle X86.Code.F.Drop_7.code X86.Code.F.Drop_7.jumps merkleB = true := by
+theorem merkle_ok : allOk merkle X86.Code.F.Drop_a05cf5a5.code X86.Code.F.Drop_a05cf5a5.jumps merkleB = true := by
   decide +kernel
 
 /-- `Vec<[Vec<_>; 2]>`'s elements: 48 bytes, two vectors, a loop of two turns. -/
@@ -50,7 +50,7 @@ def pairsB : List Bnd :=
   [⟨17, .loop, 0, (.rax, .cst 0) :: (.r13, .cst 0) :: R⟩, ⟨24, .loop, 1, (.r13, .cst 0) :: R⟩,
     ⟨17, .loop, 1, (.rax, .cst 1) :: (.r13, .cst 1) :: R⟩, ⟨24, .loop, 2, (.r13, .cst 1) :: R⟩, ⟨32, .post, 0, []⟩]
 
-theorem pairs_ok : allOk pairs X86.Code.F.Drop.code X86.Code.F.Drop.jumps pairsB = true := by
+theorem pairs_ok : allOk pairs X86.Code.F.Drop_10d7844f.code X86.Code.F.Drop_10d7844f.jumps pairsB = true := by
   decide +kernel
 
 /-- `Vec<DeferredBytecodeClaim>`: 40-byte elements, one vector each; the outer buffer by a tail jump. -/
@@ -61,7 +61,7 @@ def claimsB : List Bnd :=
   [⟨6, .pre, 0, [(.rdi, selfA)]⟩, ⟨12, .loop, 0, R⟩, ⟨17, .loop, 1, R⟩, ⟨21, .post, 0, [(.r14, selfA), (.rbx, ptrA)]⟩]
 
 theorem claims_ok :
-    allOk claims X86.Code.F.Ptr_drop_glue_3.code X86.Code.F.Ptr_drop_glue_3.jumps claimsB = true := by
+    allOk claims X86.Code.F.Ptr_drop_glue_62066940.code X86.Code.F.Ptr_drop_glue_62066940.jumps claimsB = true := by
   decide +kernel
 
 /-- `whir::ProverData`: a vector, then a `Vec<Vec<_>>` (24-byte elements). -/
@@ -74,7 +74,7 @@ def proverDataB : List Bnd :=
     ⟨26, .post, 0, [(.rbx, selfA), (.r14, ptrA)]⟩]
 
 theorem proverData_ok :
-    allOk proverData X86.Code.F.Ptr_drop_glue_17.code X86.Code.F.Ptr_drop_glue_17.jumps proverDataB = true := by
+    allOk proverData X86.Code.F.Ptr_drop_glue_97d6080b.code X86.Code.F.Ptr_drop_glue_97d6080b.jumps proverDataB = true := by
   decide +kernel
 
 end

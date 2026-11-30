@@ -156,6 +156,7 @@ impl<F: Scalar> FiatShamirState<F> {
     }
 
     /// [`Self::grind`] from the nonce `from` on: the smallest passing nonce at least `from`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn grind_from<S: Search>(&mut self, bits: u32, from: u64) -> Option<u64> {
         assert!(bits < 64, "the grinding window fits a lane");
         if bits == 0 {

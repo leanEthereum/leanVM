@@ -2,7 +2,11 @@ module
 
 public import X86.Pilot.ConstraintsProveFoldDefs
 public import X86.Pilot.ConstraintsProveFoldFam
-public import X86.Pilot.ConstraintsProveWalksH
+public import X86.Spec.Kit
+public import X86.Sym.Div
+public import X86.Code.F.Constraints_prove_cc680035
+public import X86.Code.F.New_call_f5c4ae36
+public import X86.Sym
 
 /-!
 # `constraints::prove`: a joined table's fold up to `dispatch`, its interface
@@ -55,7 +59,7 @@ structure K701 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
   hj : mOf m j < (tbOf m j s t).air.tau
   sp : rspOf d1 = R0 m + BitVec.ofNat 64 24
   rdi : reg d1 .rdi = BitVec.ofNat 64 (tkF (lenAt st.data.dmem (tabA tp t)))
-  call : DispatchKit.callOf d1 = Labels.label X86.Code.F.New_call_12.sym
+  call : DispatchKit.callOf d1 = Labels.label X86.Code.F.New_call_f5c4ae36.sym
   rdx : reg d1 .rdx = fa m 200
   rbx : reg d1 .rbx = reg st.data .rbx
   rbp : reg d1 .rbp = reg st.data .rbp

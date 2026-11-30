@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Hints_digit_hints
-public meta import X86.Code.F.Hints_digit_hints
+public import X86.Code.F.Hints_digit_hints_05ea7afd
+public meta import X86.Code.F.Hints_digit_hints_05ea7afd
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ capacity's test, to the store (38) or `grow_one`; `wR`: back from it; `wS`: the 
 
 namespace X86.Pilot.DigHWalks
 
-open X86 X86.Sym X86.Code.F.Hints_digit_hints
+open X86 X86.Sym X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 

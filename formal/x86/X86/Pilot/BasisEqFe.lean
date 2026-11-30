@@ -12,13 +12,13 @@ in the frame; `A42` is the point after it returns: the zeroed buffer `p` of capa
 
 namespace X86.Pilot.BasisEq
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Basis_eq_part
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Basis_eq_part_396ddf76
 open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 open X86.Pilot.FromSums (inR_ex none_of_kept)
 
 @[expose] public section
 
-def feL : Label := X86.Code.F.From_elem_2.sym
+def feL : Label := X86.Code.F.From_elem_7ea7f35c.sym
 
 /-- A byte of a fresh block is no byte of a range that was data memory. -/
 theorem fresh_out [AllocModel] {d0 d : DataMem} {q : BitVec 64} {n : Nat} (hF : Fresh d0 d q n) {b : BitVec 64}

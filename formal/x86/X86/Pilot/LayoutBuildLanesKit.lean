@@ -1,7 +1,9 @@
 module
 
 public import X86.Pilot.LayoutBuildSplitFe
-public import X86.Pilot.LayoutBuildLWalks
+public import X86.Spec.Kit
+public import X86.Code.F.Layout_build_449cb0cf
+public import X86.Sym
 
 /-!
 # `cpu::layout::build`: the output lanes' and spare runs' loops, shared facts

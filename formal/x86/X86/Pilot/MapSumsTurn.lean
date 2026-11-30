@@ -12,7 +12,7 @@ keeps inside the words (`trapA`, `trapB`); each accumulator becomes the sum over
 
 namespace X86.Pilot.MapSums
 
-open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ theorem wI0' : run code jumps [22, 46] 46 (cI 0).S = some (lvI wI0.S0 wI0.S1 wI0
 theorem wI1' : run code jumps [22, 46] 46 (cI 1).S = some (lvI wI1.S0 wI1.S1 wI1.S2 wI1.S3 (.at 46)) := wI1
 theorem wI2' : run code jumps [22, 46] 46 (cI 2).S = some (lvI wI2.S0 wI2.S1 wI2.S2 wI2.S3 (.at 46)) := wI2
 theorem wI3' : run code jumps [22, 46] 46 (cI 3).S = some (lvI wI3.S0 wI3.S1 wI3.S2 wI3.S3
-    (.call "_RNvNtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x8615transpose_bytes" 96)) := wI3
+    (.call "_RNvNtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x8615transpose_bytes" 96)) := wI3
 
 theorem acc_form_at {f h p : Nat} (hf : f < 4) (hh : h < 2) (hp : p < 256) :
     vecBitG 12 (accV f h) p = some (accForm 3 (8 * f) 2 (32 * h) (accReg f h) p) := by

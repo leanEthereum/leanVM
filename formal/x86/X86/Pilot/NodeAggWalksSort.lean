@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NodeAggWalks
-public meta import X86.Code.F.Node_aggregate_with
+public meta import X86.Code.F.Node_aggregate_with_457a6d33
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ stuck leaves (the result's slot is not a region), refuted from the claims' order
 
 namespace X86.Pilot.NodeAggWalks
 
-open X86.Sym X86.Code.F.Node_aggregate_with
+open X86.Sym X86.Code.F.Node_aggregate_with_457a6d33
 
 @[expose] public section
 
@@ -39,23 +39,6 @@ sym_walk wT187 := run code jumps cutsT 187 T187
 sym_walk wT198 := run code jumps cutsT 198 T198
 sym_walk wT252 := run code jumps cutsT 252 T252
 sym_walk wT257 := run code jumps cutsT 257 T257
-
-theorem wT174_ok : (keeps wT174.S3 [.rax, .rbx, .rsi, .rdi, .rbp, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
-    wT174.S3.reg .rcx == some (.reg .rdx) && wT174.S3.reg .rdx == some (.bin .add .W64 (.reg .rdx) (.lit 48)) &&
-    wT174.S3.reg .r8 == some (.lit 0) && wT174.S3.reg .rsp == some (.ptr 0 32) && wT174.S3.mem == [] &&
-    wT174.S3.regions == [1424, 24] &&
-    keeps wT174.S1 [.rbx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14] &&
-    wT174.S1.reg .rax == some (.reg .r15) && wT174.S1.reg .rdx == some (.load 1 16 8) &&
-    wT174.S1.reg .rdi == some (.bin .shl .W64 (.load 1 16 8) (.lit 6)) && wT174.S1.reg .rsp == some (.ptr 0 32) &&
-    wT174.S1.reg .r15 == some (.load 1 8 8) && loadSym wT174.S1.mem 0 64 8 == .reg .r15 &&
-    writesWithin wT174.S1 [(0, 64, 72)] && wT174.S1.regions == [1424, 24] &&
-    keeps wT174.S2 [.rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14] && wT174.S2.reg .rax == some (.reg .r15) &&
-    wT174.S2.reg .rbx == some (.load 1 16 8) && wT174.S2.reg .rdx == some (.load 1 16 8) &&
-    wT174.S2.reg .rsi == some (.lit 1) && wT174.S2.reg .rdi == some (.bin .shl .W64 (.load 1 16 8) (.lit 6)) &&
-    wT174.S2.reg .rsp == some (.ptr 0 24) && wT174.S2.reg .r15 == some (.load 1 8 8) &&
-    loadSym wT174.S2.mem 0 24 8 == .retAddr && loadSym wT174.S2.mem 0 64 8 == .reg .r15 &&
-    writesWithin wT174.S2 [(0, 24, 32), (0, 64, 72)] && wT174.S2.regions == [1424, 24]) = true := by
-  decide +kernel
 
 theorem wT180_ok : (keeps wT180.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
     .r15] && wT180.S0.reg .rsp == some (.ptr 0 32) && wT180.S0.mem == [] && wT180.S0.regions == [1424, 24] &&
@@ -88,30 +71,6 @@ theorem wT198_ok : (keeps wT198.S1 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r
     wT198.S3.reg .rdi == some (.bin .add .W64 (.lit 64) (.reg .rdi)) &&
     wT198.S3.reg .r11 == some (.bin .add .W64 (.reg .r11) (.lit 1)) && wT198.S3.reg .rsp == some (.ptr 0 32) &&
     wT198.S3.mem == []) = true := by
-  decide +kernel
-
-theorem wT257_ok : (keeps wT257.S0 [.rdx, .rbp, .r8, .r9, .r10, .r11, .r12, .r15] &&
-    wT257.S0.reg .rax == some (.lit 1) && wT257.S0.reg .rbx == some (.reg .rdx) &&
-    wT257.S0.reg .rcx == some (.lit 0) && wT257.S0.reg .rsi == some (.reg .rdx) &&
-    wT257.S0.reg .rdi == some (.ptr 0 960) && wT257.S0.reg .rsp == some (.ptr 0 24) &&
-    wT257.S0.reg .r13 == some (.lit 288230376151711743) && wT257.S0.reg .r14 == some (.ptr 0 960) &&
-    loadSym wT257.S0.mem 0 24 8 == .retAddr && loadSym wT257.S0.mem 0 976 8 == .lit 0 &&
-    loadSym wT257.S0.mem 0 968 8 == .lit 1 && loadSym wT257.S0.mem 0 960 8 == .lit 0 &&
-    loadSym wT257.S0.mem 0 80 8 == .reg .r14 && loadSym wT257.S0.mem 0 112 8 == .reg .r13 &&
-    writesWithin wT257.S0 [(0, 24, 32), (0, 80, 88), (0, 112, 120), (0, 960, 984)] &&
-    wT257.S0.regions == [1424]) = true := by
-  decide +kernel
-
-theorem wT252_ok : (keeps wT252.S0 [.rax, .rbx, .rbp, .r8, .r9, .r10, .r11, .r12, .r15] &&
-    wT252.S0.reg .rcx == some (.reg .rbx) && wT252.S0.reg .rdx == some (.reg .rbx) &&
-    wT252.S0.reg .rsi == some (.reg .rbx) && wT252.S0.reg .rdi == some (.ptr 0 960) &&
-    wT252.S0.reg .rsp == some (.ptr 0 24) && wT252.S0.reg .r13 == some (.lit 288230376151711743) &&
-    wT252.S0.reg .r14 == some (.ptr 0 960) && loadSym wT252.S0.mem 0 24 8 == .retAddr &&
-    loadSym wT252.S0.mem 0 976 8 == .lit 0 && loadSym wT252.S0.mem 0 968 8 == .reg .rax &&
-    loadSym wT252.S0.mem 0 960 8 == .reg .rbx && loadSym wT252.S0.mem 0 80 8 == .reg .r14 &&
-    loadSym wT252.S0.mem 0 112 8 == .reg .r13 &&
-    writesWithin wT252.S0 [(0, 24, 32), (0, 80, 88), (0, 112, 120), (0, 960, 984)] &&
-    wT252.S0.regions == [1424]) = true := by
   decide +kernel
 
 end

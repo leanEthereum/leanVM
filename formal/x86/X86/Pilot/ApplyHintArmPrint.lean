@@ -12,7 +12,7 @@ public import X86.Pilot.ApplyHintOom
 
 namespace X86.Pilot.ApplyHint.Print
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

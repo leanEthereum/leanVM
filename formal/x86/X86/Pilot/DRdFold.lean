@@ -75,8 +75,8 @@ theorem fold_pre (hpre : Pre K m) (hTG : Apart MlFold.T 16 base size) {d : Machi
     by rw [e2]; omega, by rw [e1, e2]; exact hbm.1.mono (by omega), by rw [e1, e2]; exact hbm.2.mono (by omega),
     by rw [e1, e2]; unfold Apart; rw [hW]; omega, by rw [e1, e2]; unfold Apart; omega,
     ?_, ?_, by rw [e3]; unfold Apart; rw [hO, hW]; omega, by rw [e3]; unfold Apart; rw [hO]; omega,
-    by rw [e3, e1, e2]; unfold Apart; rw [hO]; omega, (hpre.rd.tbl ".LCPI298_0" (by simp)).1,
-    (hpre.rd.tbl ".LCPI298_0" (by simp)).2, by unfold Apart; rw [hW]; omega, hTG⟩
+    by rw [e3, e1, e2]; unfold Apart; rw [hO]; omega, (hpre.rd.tbl ".LCPI.Leaves_4f5325c5.5" (by simp)).1,
+    (hpre.rd.tbl ".LCPI.Leaves_4f5325c5.5" (by simp)).2, by unfold Apart; rw [hW]; omega, hTG⟩
   · exact (part_ok hWm.1 hWm.2 (Kept.refl _) (b := MallocKit.W 144 d) (n := stack + 144 + 8) (by rw [hW]; omega)
       (by rw [hW]; omega)).1
   · exact (part_ok hWm.1 hWm.2 (Kept.refl _) (b := MallocKit.W 144 d) (n := stack + 144 + 8) (by rw [hW]; omega)
@@ -250,7 +250,7 @@ end F2
 `Dty` kept, every data byte outside the registry, `out` and the stack below the frame's 16 kept. -/
 theorem fold_step {kk i : Nat} {env : Env} {st : MachineState} {R : MachineState → Prop}
     {ps : List (BitVec 64 × Nat)} {v : BitVec 64} (hpre : Pre K m) (hTG : Apart MlFold.T 16 base size)
-    (hcl : Calls) (hpc : Stop.Ok env kk st (.call X86.Code.F.Multilinear_fold.sym i)) (hv : v ∈ hdrs m)
+    (hcl : Calls) (hpc : Stop.Ok env kk st (.call X86.Code.F.Multilinear_fold_85cb3a14.sym i)) (hv : v ∈ hdrs m)
     (hb : blkR m.dmem v 16 ∈ ps) (hn2 : 2 ≤ lenAt m.dmem v) (hsp : rspOf st.data = B m + BitVec.ofNat 64 8)
     (hdi : reg st.data .rdi = B m + BitVec.ofNat 64 80) (hsi : reg st.data .rsi = ptrAt m.dmem v)
     (hdx : (reg st.data .rdx).toNat = lenAt m.dmem v) (hcx : reg st.data .rcx = 1)

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Add_scalar
-public meta import X86.Code.F.Add_scalar
+public import X86.Code.F.Add_scalar_364b598d
+public meta import X86.Code.F.Add_scalar_364b598d
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ so `self` is `.ptr 1 (-232)`); region 2 the slot written. The entry to the call 
 
 namespace X86.Pilot.AddScalarWalks
 
-open X86 X86.Sym X86.Code.F.Add_scalar
+open X86 X86.Sym X86.Code.F.Add_scalar_364b598d
 
 @[expose] public section
 

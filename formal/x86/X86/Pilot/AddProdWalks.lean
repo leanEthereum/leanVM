@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Add_product
-public meta import X86.Code.F.Add_product
+public import X86.Code.F.Add_product_c8be44e2
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ new slot region 1, the header region 2: to 52, or a trap on the length's overflo
 
 namespace X86.Pilot.AddProdWalks
 
-open X86 X86.Sym X86.Code.F.Add_product
+open X86 X86.Sym X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 

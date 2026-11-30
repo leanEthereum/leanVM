@@ -14,7 +14,7 @@ the slices' loop and the recursive calls' loop by `Sym.loop`. The entry is prove
 
 namespace X86.Pilot.TfB
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Transform_block
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Transform_block_d4d1c2fa
 
 @[expose] public section
 

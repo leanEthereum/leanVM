@@ -11,7 +11,7 @@ next turn or the head. `toHead`: from the entry to the head at level 0, index 0.
 
 namespace X86.Pilot.Mso
 
-open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets_1bbfae70 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.ZeroedKit
 
 @[expose] public section

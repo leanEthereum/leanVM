@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.TmTail
-public meta import X86.Code.F.Try_map
+public meta import X86.Code.F.Try_map_cffc5a46
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ layouts to `out` and returns (`storeRet`).
 
 namespace X86.Pilot.TryMap
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.TmWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X86.Pilot.TmWalks
 
 @[expose] public section
 

@@ -11,7 +11,7 @@ with `&lo`, `&columns`, `&lo_bits` and the rows' end stored (`i83Ok`).
 
 namespace X86.Pilot.NC39BI83
 
-open X86.Sym X86.Model X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Pilot.NC39BKit
+open X86.Sym X86.Model X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Pilot.NC39BKit
 open X86.Pilot.NC39BW X86.Pilot.NC39BE79 X86.Alloc X86.AllocModel
 
 @[expose] public section

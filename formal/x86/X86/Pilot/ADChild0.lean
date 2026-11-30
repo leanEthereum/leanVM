@@ -1,8 +1,8 @@
 module
 
-public import X86.Pilot.ADEntry7
+public import X86.Pilot.ADEntry6
 import all X86.Pilot.ADWalks
-public meta import X86.Code.F.Deferred_aggregate_deferred_claims
+public meta import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public meta import X86.Sym
 
 /-!

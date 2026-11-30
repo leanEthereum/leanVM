@@ -18,7 +18,7 @@ block the buffer (`InvA`).
 
 namespace X86.Auto.FI3
 
-open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_3 X86.Pilot.FI3 X86.Pilot.CoordModel X86.Alloc X86.AllocModel
+open X86 X86.Sym X86.Cfg X86.Code.F.From_iter_1798d114 X86.Pilot.FI3 X86.Pilot.CoordModel X86.Alloc X86.AllocModel
   X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 
 @[expose] public section

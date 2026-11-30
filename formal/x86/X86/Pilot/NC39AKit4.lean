@@ -11,7 +11,7 @@ Zero words from a zeroed range (`word_zero_of`), a block allocated since the ent
 
 namespace X86.Pilot.NC39A
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Alloc X86.AllocModel
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Alloc X86.AllocModel
 
 @[expose] public section
 

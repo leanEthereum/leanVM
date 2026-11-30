@@ -19,7 +19,7 @@ section
 variable [XHost]
 
 /-- **The tables loop**: from table `t`'s head, every table's product summed, to `reduce`. -/
-theorem tablesW {k : Nat} (hp : Placed X86.Code.F.New_call_25.code k)
+theorem tablesW {k : Nat} (hp : Placed X86.Code.F.New_call_def13893.code k)
     (hmul : SpecW (Labels.label mulL) MulBaseUnreduced.Pre MbuFrame.Wt MbuFrame.PostS) {m : MachineData} (hpre : Pre m)
     {i kk t : Nat} (st : MachineState) (hH : H85 k m i kk t st) : Eventually (wstep (Wt m)) (E144 k m i kk) st :=
   Sym.loop (tr := wstep (Wt m)) (Q := E144 k m i kk) (fun n st => ∃ t, H85 k m i kk t st ∧ n = tN m - t)
@@ -28,7 +28,7 @@ theorem tablesW {k : Nat} (hp : Placed X86.Code.F.New_call_25.code k)
         .inr ⟨tN m - (t + 1), by have := hH.tlt; omega, t + 1, h', rfl⟩) ⟨t, hH, rfl⟩
 
 /-- **The chunks loop**: from chunk `kk`'s head, every chunk updated, to the next task or past the range. -/
-theorem chunksW {k : Nat} (hp : Placed X86.Code.F.New_call_25.code k)
+theorem chunksW {k : Nat} (hp : Placed X86.Code.F.New_call_def13893.code k)
     (hmul : SpecW (Labels.label mulL) MulBaseUnreduced.Pre MbuFrame.Wt MbuFrame.PostS)
     (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post) {m : MachineData} (hpre : Pre m)
       {i kk : Nat}
@@ -47,7 +47,7 @@ theorem chunksW {k : Nat} (hp : Placed X86.Code.F.New_call_25.code k)
 
 /-- **The contract**: placed anywhere, the task leaves each element of its chunks `axpy`'s value plus the reduced sum
 of the tables' products. -/
-theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_25.code k)
+theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_def13893.code k)
     (hax : SpecW (Labels.label axpyL) FieldAxpy.Pre FieldAxpy.Wt FieldAxpy.Post)
     (hmul : SpecW (Labels.label mulL) MulBaseUnreduced.Pre MbuFrame.Wt MbuFrame.PostS)
     (hred : SpecW (Labels.label redL) AccReduce.Pre AccReduce.Wt AccReduce.Post) :

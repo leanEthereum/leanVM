@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.Program
 public import X86.Pilot.GrpOrd
-public import X86.Code.F.Child_group_order
+public import X86.Code.F.Child_group_order_2b94b1a9
 
 /-!
 # Sweep LMC2 in the program
@@ -17,11 +17,11 @@ namespace X86.Pilot
 
 /-- `aggregation::child::group_order`: its contract at its address in the program, libc's allocator succeeding. -/
 theorem childGroupOrder [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Child_group_order.offset) GrpOrd.Pre GrpOrd.Post :=
-  GrpOrd.spec (X86.Code.F.Child_group_order.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.Child_group_order_2b94b1a9.offset) GrpOrd.Pre GrpOrd.Post :=
+  GrpOrd.spec (X86.Code.F.Child_group_order_2b94b1a9.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
-    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h)) hlibc.free
+    (Spec.at_entry (X86.Code.F.Field_g_pow_4c6df8db.placed h) X86.Code.F.Field_g_pow_4c6df8db.entry_at (fieldGPow h)) hlibc.free
 
 end
 

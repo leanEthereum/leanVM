@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.XmulXAtF128
-public import X86.Code.F.New_call_20
-public meta import X86.Code.F.New_call_20
+public import X86.Code.F.New_call_69122d05
+public meta import X86.Code.F.New_call_69122d05
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ store after `try_map`. The frame is taken 16-aligned from 200 below RSP (the scr
 
 namespace X86.Pilot.DotRowsTask
 
-open X86.Sym X86.Code.F.New_call_20
+open X86.Sym X86.Code.F.New_call_69122d05
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.XmulXAtF128 (tmL pL pL_lane0 pL_lane1)
 

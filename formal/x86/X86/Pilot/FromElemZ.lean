@@ -14,7 +14,7 @@ result (`MallocKit.NonNull`); the loop's head `Head` (YMM0 zero, `withVReg`), it
 
 namespace X86.Pilot.FromElemZ
 
-open X86.Sym X86.Code.F.From_elem X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.From_elem_454346b3 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
 @[expose] public section

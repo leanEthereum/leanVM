@@ -5,8 +5,8 @@ public import X86.Pilot.FieldMul
 public import X86.Pilot.XmulXAt
 public import X86.Pilot.EndRun
 public import X86.Pilot.LayerMulAdd
-public import X86.Code.F.Field_dot
-public meta import X86.Code.F.Field_dot
+public import X86.Code.F.Field_dot_132b9ce2
+public meta import X86.Code.F.Field_dot_132b9ce2
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ accumulators' spill, so its invariant is the frame's words.
 
 namespace X86.Pilot.FieldDot
 
-open X86.Sym X86.Model X86.Code.F.Field_dot
+open X86.Sym X86.Model X86.Code.F.Field_dot_132b9ce2
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.XmulXAt (redX redX_eval)
 open X86.Pilot.ReduceMap (red64)
@@ -31,8 +31,8 @@ open X86.Pilot.LayerMulAdd (xor128)
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def fmL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def fmL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

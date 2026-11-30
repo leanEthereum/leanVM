@@ -17,13 +17,13 @@ callers' blocks keep their entries; every byte outside `out`, the blocks, the re
 namespace X86.Cfg.Boundary
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot X86.Pilot.MallocKit
-open X86.Code.F.Layout_boundary_blocks (code jumps)
+open X86.Code.F.Layout_boundary_blocks_9b0efd2c (code jumps)
 
 @[expose] public section
 
-def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 def gaL : Label :=
-  "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCskJOmfFTGJj7_8verifier"
+  "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCsfS5akGJsFWA_8verifier"
 def aBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 0, 1] ++ List.replicate 23 0
 def cBytes : List UInt8 := [5, 0, 8, 0]
 

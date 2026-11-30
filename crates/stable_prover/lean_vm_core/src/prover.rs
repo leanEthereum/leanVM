@@ -32,6 +32,7 @@ impl isa::Prover for StableProver {
         parallel::map_collect(n, f)
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn combine_rows(rows: &[u64], weights: &[E]) -> Vec<E> {
         let width = rows.len() / weights.len();
         let partial = parallel::fold_reduce(

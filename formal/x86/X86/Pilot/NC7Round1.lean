@@ -16,7 +16,7 @@ latch).
 
 namespace X86.Pilot.NC7Round1
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC7Walks X86.Pilot.NC7Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.Pilot.NC7Walks X86.Pilot.NC7Model
   X86.Pilot.NC7Inv1 X86.Pilot.NC7Inv2 X86.Pilot.NC7Steps1 X86.Pilot.NC7Steps2 X86.Pilot.NC7Steps4
   X86.Pilot.NC7Steps11 X86.Pilot.NC7Steps19 X86.Pilot.NC7Steps22
 
@@ -84,17 +84,6 @@ theorem roundOk_of {k : Nat} {m : MachineData} (hA : RoundA k m) (hB : RoundB k 
     · exact .done _ h
     · exact hB.1 g sP uP oP r s1 h
     · exact hB.2 g sP uP oP r s1 h
-
-/-- **`New_call_7`'s contract over `PreR`**, the two halves of a round assumed. -/
-theorem specR {k : Nat} (hp : Placed code k)
-    (hca : Spec (Labels.label "calloc") CallocPre (MallocKit.NonNull CallocPost))
-    (hfr : Spec (Labels.label "free") FreePre FreePost)
-    (htr : Spec (Labels.label trL) Transpose64.Pre Transpose64.Post) (hA : ∀ m, PreR m → RoundA k m)
-    (hB : ∀ m, PreR m → RoundB k m) : Spec (Host.addrOf k) PreR Post := fun m hpre =>
-  Eventually.bind (entry hp hpre.toPre) fun s0 h0 =>
-  Eventually.bind (tasks hp hpre.toPreA (roundOk_of (hA m hpre) (hB m hpre)) hca hfr htr s0
-    (h0.imp (fun h => ⟨_, h⟩) id)) fun s1 h1 =>
-  exit hp hpre.toPre s1 h1
 
 end
 

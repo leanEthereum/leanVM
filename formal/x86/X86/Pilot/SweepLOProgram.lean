@@ -16,15 +16,6 @@ namespace X86.Pilot
 
 @[expose] public section
 
-/-- `cpu::layout::layout_of`: its contract at its address in the program, given its four parts there. -/
-theorem layoutOfOfParts [XHost] [AllocModel]
-    (he : LayoutOf.EntryOk X86.Code.F.Layout_layout_of.offset)
-    (ht : LayoutOf.TurnOk X86.Code.F.Layout_layout_of.offset)
-    (hk : LayoutOf.KappaOk X86.Code.F.Layout_layout_of.offset)
-    (hf : LayoutOf.FinOk X86.Code.F.Layout_layout_of.offset) :
-    Spec (Host.addrOf X86.Code.F.Layout_layout_of.offset) LayoutOf.Pre LayoutOf.Post :=
-  LayoutOf.spec_of he ht hk hf
-
 end
 
 end X86.Pilot

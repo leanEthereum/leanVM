@@ -12,7 +12,7 @@ public import X86.Cfg.ConcLiftSWalk
 
 namespace X86.Pilot.NC32
 
-open X86 X86.Sym X86.Cfg X86.Code.F.New_call_32 X86.Pilot.NC32Walks
+open X86 X86.Sym X86.Cfg X86.Code.F.New_call_fc11af1c X86.Pilot.NC32Walks
 
 @[expose] public section
 

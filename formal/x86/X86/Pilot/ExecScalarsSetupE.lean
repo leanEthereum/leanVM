@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ExecScalarsSetupKit
-public meta import X86.Code.F.Execute_execute_scalars
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ namespace X86.Pilot.ExecScalarsSetup
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExecPages X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsKeep
-open X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsMemAt X86.Code.F.Execute_execute_scalars
+open X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsMemAt X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
@@ -125,66 +125,6 @@ theorem pro_of {m : MachineData} (he : EP m) {st : MachineState} (hwf : (Env.ofM
     rfl
   · rw [reg, reg_of hm g16]
     rfl
-
-/-- **The prologue** (`ProOk`). -/
-theorem proOk {k : Nat} (hp : Placed code k) : ProOk k := by
-  intro m he
-  have hs := he.stk
-  obtain ⟨hmF, hnF⟩ := f8_ok hs
-  have e1 := f8_nat hs
-  have e2 := wn_nat hs
-  have hsp := hs.sp
-  have hc : cStk = 4096 := rfl
-  have hpW := he.pW
-  unfold Apart nWn at hpW
-  have hpN := he.pNw
-  unfold NoWrap at hpN hnF
-  let E := Env.ofMachine m [(F8 m, 1752), (progP m, 100)] (fun _ => 0) 0
-  have hwf : E.WF := by
-    refine Env.wf_of ⟨⟨hmF, by unfold NoWrap; omega⟩, ⟨he.pMap, he.pNw⟩, trivial⟩ ?_
-    refine List.pairwise_pair.mpr ?_
-    show Apart (F8 m) 1752 (progP m) 100
-    unfold Apart
-    change (Wn m).toNat = _ at e2
-    omega
-  have hm : Match E SE m := by
-    match_with using [SE] [] []
-    · exact ((eval_ptr rfl 1744).trans (r_add 1744 m)).symm
-    rw [Env.base_eq (r := 1) rfl]
-    show m.regs.get64 .rsi = progP m + BitVec.ofInt 64 0
-    simp only [ofInt_natLit, add_ofNat_zero]
-    rfl
-  have hmf : (ctx m).mainFrame < 2 ^ 28 := he.mf
-  have hL : E.load 1 96 4 = BitVec.ofNat 64 (ctx m).mainFrame := by
-    rw [load_eqN (r := 1) rfl he.pMap (by decide)]
-    simp only [ctx, ctxOf, u32, BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    rfl
-  have cM := cMF hL hmf
-  have cN := c2 (E := E) (n := nStreams m) rfl
-  have hn : nStreams m + 1 < 2 ^ 64 := by
-    have := he.wit.nw
-    omega
-  have f := wE_f
-  simp only [Bool.and_eq_true, beq_iff_eq] at f
-  obtain ⟨⟨⟨f1, f2⟩, f3⟩, f4⟩ := f
-  walk_open hp wE hwf rfl hm [] [] as st1 hm1 hc1 hpc1
-  · exfalso
-    have h := hc1.1
-    simp only [cM, Bool.false_eq_true] at h
-  · have h1 := hc1.1
-    simp only [cN, decide_eq_true_eq] at h1
-    exact .done _ (.inr ⟨h1, hpc1, pro_of he hwf hm1 f1⟩)
-  · have h1 := hc1.1
-    simp only [cN, decide_eq_false_iff_not] at h1
-    refine .done _ (.inl ⟨by omega, hpc1, pro_of he hwf hm1 f2, ⟨Nat.le_refl 1, by omega⟩, ?_, ?_⟩)
-    · rw [reg, reg_of hm1 f3]
-      rfl
-    · rw [reg, reg_of hm1 f4]
-      show BinOp.apply .add .W64 (m.regs.get64 .rcx) (BitVec.ofNat 64 1) = _
-      apply BitVec.eq_of_toNat_eq
-      simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_add, BitVec.toNat_ofNat]
-      show ((m.regs.get64 .rcx).toNat + 1 % 2 ^ 64) % 2 ^ 64 = (nStreams m + 1) % 2 ^ 64
-      rfl
 
 end
 

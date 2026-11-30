@@ -15,6 +15,7 @@ use crate::xmul::novel_basis_at;
 ///
 /// `X_j` is the product of `What_k` over the bits `k` of `j`, so it splits into a factor `L(j_lo)` on the low bits
 /// and `H(j_hi)` on the high ones, and a run of coefficients that share `j_hi` is `sum_i (w_i H_i(j_hi)) L_i(j_lo)`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn induce_basis(
     basis: &mut [F128],
     lambda: F128,
@@ -86,6 +87,7 @@ pub(crate) mod tests {
     /// The induced basis is the query weights times each coefficient's basis polynomial at the query, written out,
     /// repeated positions included, added with the scaled `eq` to the weight.
     #[test]
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn induce_matches_the_basis_written_out() {
         let mut rng = Rng::new(9);
         for (log_msg_cols, log_inv_rate, n_queries) in [(0usize, 1usize, 3usize), (6, 2, 40), (7, 3, 40), (12, 2, 30)] {

@@ -16,11 +16,11 @@ namespace X86.Pilot
 
 /-- `ProverState::sample_vec`: its contract at its address in the program, given allocators that succeed. -/
 theorem sampleVec [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Sample_vec.offset) SampleVec.Pre SampleVec.Post :=
-  SampleVec.spec (X86.Code.F.Sample_vec.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.Sample_vec_3beaba58.offset) SampleVec.Pre SampleVec.Post :=
+  SampleVec.spec (X86.Code.F.Sample_vec_3beaba58.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
-    (Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h))
+    (Spec.at_entry (X86.Code.F.Sample_373eccbb.placed h) X86.Code.F.Sample_373eccbb.entry_at (sample h))
 
 end
 

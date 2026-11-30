@@ -1,6 +1,10 @@
 module
 
-public import X86.Pilot.NodeAggRawX4
+public import X86.Pilot.NodeAggRawX1
+public import X86.Pilot.NodeAggWalks
+public import X86.Sym.Copy
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: from 311 to 349, what the steps keep

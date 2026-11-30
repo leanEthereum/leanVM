@@ -13,7 +13,7 @@ namespace X86.Pilot.AHxAl
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecScalarsModel
   X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec X86.Pilot.PutModel
-  X86.Pilot.ExecPages X86.Pilot.ExtKit X86.Code.F.Execute_alloc X86.Pilot.AHxAlWalks X86.Cfg
+  X86.Pilot.ExecPages X86.Pilot.ExtKit X86.Code.F.Execute_alloc_be46df7b X86.Pilot.AHxAlWalks X86.Cfg
 open X86.Pilot.PBits (MemAt WinN)
 open X86.Pilot.AHxLimb (N)
 open X86.Pilot.AHxBd (BoxM withMem)

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddTermLoop
-public meta import X86.Code.F.Constraints_add_term
+public meta import X86.Code.F.Constraints_add_term_8066f1a7
 public meta import X86.Sym
 
 /-!
@@ -14,12 +14,12 @@ its precondition) and the walk back (`afterCall`), both reaching `St`.
 namespace X86.Pilot.AddTerm
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddTermWalks
-  X86.Code.F.Constraints_add_term
+  X86.Code.F.Constraints_add_term_8066f1a7
 
 @[expose] public section
 
 def growL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecAhj20_EE8grow_oneCs0YqWd25m9hN_10stable_pcs"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecINtNtB7_3vec3VecAhj20_EE8grow_oneCs7AEUeLLfiuW_10stable_pcs"
 
 variable [AllocModel]
 

@@ -2,21 +2,21 @@ module
 
 public import X86.Pilot.ExecGrowDefs
 public import X86.Pilot.ExecAtWalks
-public meta import X86.Code.F.At
+public meta import X86.Code.F.At_69501356
 public meta import X86.Sym
 
 /-!
 # `cpu::execute::Mem::at`: the contract and the index
 
 `at(&mut self, c: u32) -> &mut Cell` (`crates/stable_prover/lean_vm_core/src/cpu/execute.rs`): `grow(c)` unless
-`c < used`, then the address of cell `c & 0xffff` of page `c >> 16`. `L2` is the point `.LAt_2` both paths reach;
+`c < used`, then the address of cell `c & 0xffff` of page `c >> 16`. `L2` is the point `.LAt_69501356_2` both paths reach;
 `index` is the walk from there to the return (the two bound traps refuted by `PagesAt`).
 -/
 
 namespace X86.Pilot.ExecAt
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Pilot.ExecAtWalks X86.Code.F.At
+  X86.Pilot.ExecAtWalks X86.Code.F.At_69501356
 
 @[expose] public section
 
@@ -62,7 +62,7 @@ def Post (m m' : MachineData) : Prop :=
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
-/-- At `.LAt_2`. -/
+/-- At `.LAt_69501356_2`. -/
 structure L2 (m d : MachineData) : Prop where
   rbx : reg d .rbx = BitVec.ofNat 64 (cOf m)
   r14 : reg d .r14 = MOf m
@@ -146,7 +146,7 @@ theorem geoAt {m : MachineData} (hpre : Pre m) :
     omega
   exact ⟨by unfold F R; exact toNat_below (by omega), e, h, w, mW⟩
 
-/-- **The index**: from `.LAt_2`, page `c >> 16`'s descriptor, the cell's address, the return. -/
+/-- **The index**: from `.LAt_69501356_2`, page `c >> 16`'s descriptor, the cell's address, the return. -/
 theorem index {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 11)) (hL : L2 m st.data) :
     Eventually (stepX) (Ret m) st := by

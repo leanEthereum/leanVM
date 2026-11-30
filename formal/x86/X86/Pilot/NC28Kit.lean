@@ -12,7 +12,7 @@ environments' well-formedness, reads of the task's data.
 
 namespace X86.Pilot.NC28Kit
 
-open X86.Sym X86.Code.F.New_call_28 X86.Pilot.NC28Walks X86.Pilot.NC28Model
+open X86.Sym X86.Code.F.New_call_256db43a X86.Pilot.NC28Walks X86.Pilot.NC28Model
 
 @[expose] public section
 

@@ -13,7 +13,7 @@ is its destination and red zone in the frame (`mcWin`).
 
 namespace X86.Pilot.EmbedRunWalks
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel
 
 @[expose] public section
 
@@ -29,7 +29,7 @@ end X86.Pilot.EmbedRunWalks
 
 namespace X86.Pilot.EmbedRun
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
 
 @[expose] public section
 
@@ -275,7 +275,7 @@ theorem toLoopW {k : Nat} (hp : Placed code k) (hmc : SpecW (Labels.label "memcp
   have hmB : Match (Env.ofMachine st.data [(Fb m, 1728), (t0A, 32)] (fun _ => 0) (Host.addrOf (k + 108)).toBitVec)
       SB st.data := by
     have h0 : Match (Env.ofMachine st.data [(Fb m, 1728), (t0A, 32)] (fun _ => 0) (Host.addrOf (k + 108)).toBitVec)
-        (init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI129_0", 1)]) st.data :=
+        (init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI.Kernels_embed_run_82bfd8a1.0", 1)]) st.data :=
       match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hA.rsp.trans (eval_ptr rfl 64).symm, hA.r15.trans (eval_ptr rfl 192).symm,
         trivial⟩ ⟨rfl, trivial⟩ trivial trivial
     have hal := hpre.al0

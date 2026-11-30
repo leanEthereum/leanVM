@@ -11,7 +11,7 @@ public import X86.Pilot.StoreDefs
 namespace X86.Pilot.Store
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Code.F.Store
+  X86.Code.F.Store_57b0a0e0
 
 @[expose] public section
 

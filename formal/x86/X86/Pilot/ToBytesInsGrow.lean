@@ -3,7 +3,6 @@ module
 public import X86.Pilot.ToBytesInsKit
 public import X86.Pilot.GrowNNOne
 public import X86.Pilot.Memmove
-public meta import X86.Code.F.To_bytes
 public meta import X86.Sym
 
 /-!
@@ -16,7 +15,7 @@ the pointer; otherwise straight to 170.
 
 namespace X86.Pilot.ToBytes
 
-open X86.Sym X86.Code.F.To_bytes X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Cfg
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Cfg
 open X86.Pilot.ToBytesWalksA X86.Pilot.ToBytesSort X86.Pilot.GrowKit
 
 @[expose] public section

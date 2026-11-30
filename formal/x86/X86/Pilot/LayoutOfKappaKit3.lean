@@ -15,12 +15,12 @@ namespace X86.Pilot.LayoutOf
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 open X86.Pilot.LayoutOfKappaWalks
-open X86.Code.F.Layout_layout_of (code)
+open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
 /-- `col_kappa_sources`' label. -/
-def ckL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu6layout17col_kappa_sources"
+def ckL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu6layout17col_kappa_sources"
 
 theorem fb16 (m : MachineData) : Fb m + BitVec.ofNat 64 16 = F m := by
   have := Fb_add m 0

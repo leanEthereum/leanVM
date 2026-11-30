@@ -15,7 +15,7 @@ namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LayoutBuildPWalks X86.Cfg
 open X86.Pilot.KeccakF (tbl)
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 
 @[expose] public section
 
@@ -90,7 +90,7 @@ variable [AllocModel] [XHost]
 
 /-- **At `Table::padding`'s entry**, the call from directive 346. -/
 structure AtPd (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Labels.label X86.Code.F.Padding.sym
+  pc : st.pc = Labels.label X86.Code.F.Padding_979ccbd7.sym
   ret : retOf st.data = Host.addrOf (k + 347)
   t6 : t < 6
   rsp : rspOf st.data = B0 m

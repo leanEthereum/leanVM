@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0XModel
-public import X86.Code.F.Push_packed
+public import X86.Code.F.Push_packed_e3db89c8
 
 /-!
 # `Hints::push_packed` on the streams
@@ -112,7 +112,7 @@ def Post (hs : List Strm) (m m' : MachineData) : Prop :=
     SavedOut m m' (InAny (hBlksOf m.dmem (reg m .rdi) hs))
 
 /-- **`push_packed` on the streams**, at its label. -/
-def PPk [XHost] : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_packed.sym) (Pre hs) (Post hs)
+def PPk [XHost] : Prop := ∀ hs, Spec (Labels.label X86.Code.F.Push_packed_e3db89c8.sym) (Pre hs) (Post hs)
 
 end
 

@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Drop4
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Drop_4
-public meta import X86.Code.F.Drop_4
+public import X86.Code.F.Drop_41d1754b
+public meta import X86.Code.F.Drop_41d1754b
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ after the inner loop (42), after the outer buffer (48).
 
 namespace X86.Pilot.Drop4
 
-open X86.Sym X86.Code.F.Drop_4
+open X86.Sym X86.Code.F.Drop_41d1754b
 open X86.Pilot.DropSeq (saves com savesOk mid cl)
 
 @[expose] public section

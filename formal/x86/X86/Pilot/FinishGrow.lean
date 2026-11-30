@@ -5,10 +5,10 @@ public import X86.Pilot.Realloc
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Spec.CallStep
-public import X86.Code.F.Finish_grow_2
-public import X86.Code.F.Finish_grow_5
-public meta import X86.Code.F.Finish_grow_2
-public meta import X86.Code.F.Finish_grow_5
+public import X86.Code.F.Finish_grow_db4c5be0
+public import X86.Code.F.Finish_grow_e8932da2
+public meta import X86.Code.F.Finish_grow_db4c5be0
+public meta import X86.Code.F.Finish_grow_e8932da2
 public meta import X86.Sym
 
 /-!
@@ -33,8 +33,8 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GrowKit
 @[expose] public section
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Finish_grow_2.code
-abbrev rj := X86.Code.F.Finish_grow_2.jumps
+abbrev rc := X86.Code.F.Finish_grow_db4c5be0.code
+abbrev rj := X86.Code.F.Finish_grow_db4c5be0.jumps
 
 /-- `out` (region 0) and the frame (region 1). -/
 def SA : SState := init [24, 56] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 48)]
@@ -96,16 +96,16 @@ theorem b31 : run rc rj [] 31 SB = run rc rj [] 38 SB := by decide +kernel
 
 /-! The other copy's walks. -/
 
-theorem a6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [30, 37] 0 SA =
+theorem a6 : run X86.Code.F.Finish_grow_e8932da2.code X86.Code.F.Finish_grow_e8932da2.jumps [30, 37] 0 SA =
     run rc rj [30, 37] 0 SA := by
   decide +kernel
-theorem c6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 30 SC = run rc rj [] 30 SC := by
+theorem c6 : run X86.Code.F.Finish_grow_e8932da2.code X86.Code.F.Finish_grow_e8932da2.jumps [] 30 SC = run rc rj [] 30 SC := by
   decide +kernel
-theorem d6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 37 SC = run rc rj [] 37 SC := by
+theorem d6 : run X86.Code.F.Finish_grow_e8932da2.code X86.Code.F.Finish_grow_e8932da2.jumps [] 37 SC = run rc rj [] 37 SC := by
   decide +kernel
-theorem b6 : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 38 SB = run rc rj [] 38 SB := by
+theorem b6 : run X86.Code.F.Finish_grow_e8932da2.code X86.Code.F.Finish_grow_e8932da2.jumps [] 38 SB = run rc rj [] 38 SB := by
   decide +kernel
-theorem b6' : run X86.Code.F.Finish_grow_5.code X86.Code.F.Finish_grow_5.jumps [] 31 SB = run rc rj [] 38 SB := by
+theorem b6' : run X86.Code.F.Finish_grow_e8932da2.code X86.Code.F.Finish_grow_e8932da2.jumps [] 31 SB = run rc rj [] 38 SB := by
   decide +kernel
 
 /-! ## Arithmetic -/

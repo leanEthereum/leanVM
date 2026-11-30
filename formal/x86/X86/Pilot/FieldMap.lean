@@ -3,8 +3,8 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Pilot.DaDigestModel
-public import X86.Code.F.Kernels_field_map
-public meta import X86.Code.F.Kernels_field_map
+public import X86.Code.F.Kernels_field_map_4c89e21b
+public meta import X86.Code.F.Kernels_field_map_4c89e21b
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -21,7 +21,7 @@ carries one to the other (`fieldMap_map`).
 
 namespace X86.Pilot.FieldMap
 
-open X86.Sym X86.Code.F.Kernels_field_map
+open X86.Sym X86.Code.F.Kernels_field_map_4c89e21b
 
 @[expose] public section
 

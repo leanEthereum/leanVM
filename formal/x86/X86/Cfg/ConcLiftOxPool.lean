@@ -26,13 +26,12 @@ theorem normT_some {o : Option Thread} {t : Thread} (h : normT o = normT (some t
   | none => cases h
   | some tr =>
     refine ⟨tr.cpu.dmem, ?_⟩
-    obtain ⟨hc, hpc, hst, hfs⟩ := normT_eq h tr.cpu.dmem
+    obtain ⟨hc, hpc, hst, -⟩ := normT_eq h tr.cpu.dmem
     have hc' : tr.cpu = { t.cpu with dmem := tr.cpu.dmem } := hc
-    obtain ⟨c, pc, fs, st⟩ := tr
+    obtain ⟨c, pc, st⟩ := tr
     obtain rfl : pc = t.pc := hpc
     obtain rfl : st = t.status := hst
-    obtain rfl : fs = t.fs := hfs
-    exact congrArg (fun c' ↦ some (⟨c', t.pc, t.fs, t.status⟩ : Thread)) hc'
+    exact congrArg (fun c' ↦ some (⟨c', t.pc, t.status⟩ : Thread)) hc'
 
 theorem isSome_of_mapped {d : DataMem} {a p : BitVec 64} {n : Nat} (h : Mapped d a n) (hp : InRange a n p) :
     (d.get? p).isSome := by

@@ -436,6 +436,7 @@ fn keccak_f_many_with<S: Lane>(states: &mut [[u64; STATE_LANES]]) {
 
 /// The first of `nonces` that, written into lane `at` of `template`, leaves lane `out` of the permuted state zero under
 /// `mask`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn first_nonce(template: &[u64; STATE_LANES], at: usize, nonces: Range<u64>, out: usize, mask: u64) -> Option<u64> {
     assert!(
         out < 5,

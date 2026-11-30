@@ -13,7 +13,7 @@ namespace X86.Pilot.TWP
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.TWPWalks
 open X86.Pilot.TransposeProg (mapped_in fresh_none inN)
-open X86.Code.F.Table_write_pairs
+open X86.Code.F.Table_write_pairs_5f5a922d
 open X86.Pilot.DispatchKit (apart_of_notIn)
 
 @[expose] public section

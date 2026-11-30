@@ -3,8 +3,8 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Frame
-public import X86.Code.F.New_call_11
-public meta import X86.Code.F.New_call_11
+public import X86.Code.F.New_call_10801be7
+public meta import X86.Code.F.New_call_10801be7
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ their own reached by aliases (the power's address is a load's value).
 
 namespace X86.Pilot.FillCounts
 
-open X86.Sym X86.Code.F.New_call_11
+open X86.Sym X86.Code.F.New_call_10801be7
 
 @[expose] public section
 

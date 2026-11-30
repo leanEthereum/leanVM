@@ -13,18 +13,18 @@ The asm by phases:
    frame 136, `lane_vars = log_n - 6` to 624), the assertions (`claims.len() == lambdas.len()`, `lane_vars >= 6`),
    `__rust_alloc(40 (n + 1), 8)` for the claims' blocks, `dispatch` of their pool task (the closure at frame 1264),
    the `Terms` at frame 304 (claims at 304, patterns at 328, rings at 352, `lane_vars` at 376).
-2. **The patterns' loop** (353, `.LStack_open_open_45`, claim `c` in RBX, RBP its slot of the `Vec<&StackClaim>`):
+2. **The patterns' loop** (353, `.LStack_open_open_f2283302_45`, claim `c` in RBX, RBP its slot of the `Vec<&StackClaim>`):
    `eq_part(point, offset, 0..6)` into frame 688 (a block: `try_into` checks 64), `memcpy` of its 1024 bytes to frame
    1264, `free`; the search (380, 385: each pattern's `pi` against frame 1264); a match pushes `c` on its claims
    (`grow_one`), else `malloc(8)` for `vec![c]`, `grow_one` of the patterns, `memcpy` of `pi`.
 3. **`A`** (`from_elem` of `n_terms << (log_n - lane_vars)` zeros, frame 560), then **the claims' rows** (479,
-   `.LStack_open_open_60`, claim `c` in RDX): `eq_part(point, offset, lane_vars..log_n)` into frame 688, for each lane
+   `.LStack_open_open_f2283302_60`, claim `c` in RDX): `eq_part(point, offset, lane_vars..log_n)` into frame 688, for each lane
    (508) `a[l n_terms + c] = mul(lambda, lane)` (`field::mul`), `free`.
-4. **The rings** (547, `.LStack_open_open_87`, point `i` in RDX): `eq_part(.., lane_vars..log_n)`, for each nonzero
+4. **The rings** (547, `.LStack_open_open_f2283302_87`, point `i` in RDX): `eq_part(.., lane_vars..log_n)`, for each nonzero
    lane (582) and `w < 128` (601) `mul(1 << w, lane)`, its `apply` over `phi` at frame 3320 (621, its set bits),
    `mul(lambda, ..)`; `free`; `eq_part(.., 0..6)` (frame 192), `BitFold::new` (frame 688), `eq_part(.., 6..lane_vars)`
    (712), `Vec::clone` of the point (736), `grow_one` of the rings, the `Ring` pushed, `free`.
-5. **733 to 798** (`.LStack_open_open_69`): `LaneRounds::new` at frame 688 (its assertions), `folds[0]` to frame 160.
+5. **733 to 798** (`.LStack_open_open_f2283302_69`): `LaneRounds::new` at frame 688 (its assertions), `folds[0]` to frame 160.
 
 Cuts `At353 c`, `At479 c`, `At547 i`, `At733` sharing `FixB` (the body, the config, the claims' `Vec`, the vectors
 apart, the frame's values, `phi`, the powers of `lambda`, the rest of the program); the terms (`TermsAt` of

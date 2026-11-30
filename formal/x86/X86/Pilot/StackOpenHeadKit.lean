@@ -1,7 +1,9 @@
 module
 
 public import X86.Pilot.StackOpenHeadPs
-public import X86.Pilot.StackOpenWalksA
+public import X86.Spec.Kit
+public import X86.Code.F.Stack_open_open_f2283302
+public import X86.Sym
 
 /-!
 # `stack_open::open`'s head: the stack's geometry, and what every cut keeps through a callee

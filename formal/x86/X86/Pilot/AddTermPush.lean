@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddTermStore
-public meta import X86.Code.F.Constraints_add_term
+public meta import X86.Code.F.Constraints_add_term_8066f1a7
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ the elements passed.
 namespace X86.Pilot.AddTerm
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddTermWalks
-  X86.Code.F.Constraints_add_term
+  X86.Code.F.Constraints_add_term_8066f1a7
 
 @[expose] public section
 

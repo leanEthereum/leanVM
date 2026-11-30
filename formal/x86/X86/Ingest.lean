@@ -8,17 +8,17 @@ public import Kraken.X64.Parser
 
 `lake exe ingest` reads the assembly `formal/x86/build.sh` links the binary from and writes the program the proofs
 are about as Lean. The program is the functions reachable from the entry `leanvm_fv_prove` by calls, jumps and
-references, in the assembly's order, then the data they refer to, directly or through data words. An assumed
-function (the pool's machinery, `isAssumed`) is a trap: its label and `ud2`; the proofs take its contract as a
-hypothesis. Each function's local labels are renamed after the function (`.LBB<n>_<b>` to `.L<Fn>_<b>`, in jump
-tables too; `.Ltmp<k>` to `.L<Fn>_tmp<k>` when an instruction refers to it, otherwise dropped, as is
-`.Lfunc_begin<n>`), so a function rustc emits identically in two builds ingests identically. Inside a function,
-loop alignment (`.p2align`) is Kraken's `.align`; call-frame and line directives are dropped (the line table is the
-hint generator's).
+references, in the assembly's order, then the data they refer to, directly or through data words. A thread-local
+symbol (`sym@TPOFF`) is no data item: its offset from the thread pointer is the host's (`Labels.tpoff`). Each
+function's local labels are renamed after the function (`.LBB<n>_<b>` to `.L<Fn>_<b>`, in jump tables too; its
+constant pools and jump tables likewise; `.Ltmp<k>` and `.Lfunc_begin<n>` dropped), other local data labels after
+their contents, and a function's Lean name depends on its demangled name alone (`cli/Ingest.lean`), so a function
+rustc emits identically in two builds ingests identically. Inside a function, loop alignment (`.p2align`) is Kraken's
+`.align`; call-frame directives are dropped, line directives (`.loc`) kept as data beside the code.
 
 Adapted from Kevaundray Wedderburn's `RustcIngest` (leanVM PR #837): the text utilities, function splitting, label
-renaming, data directives and the Lean source of a term are his; reachability, data items by section, assumed
-functions and names from the demangled symbols are new.
+renaming, data directives and the Lean source of a term are his; reachability, data items by section, thread-local
+symbols and names from the demangled symbols are new.
 -/
 
 open Lean
@@ -39,14 +39,15 @@ def stripComment (marker s : String) : String :=
   | [] => ""
   | c :: _ => c
 
-/-- `s` with every token `t` (a maximal run of identifier characters starting with `.L`) replaced by `f t`. -/
+/-- `s` with every token `t` (a maximal run of identifier characters starting with `.L`, after a non-identifier
+character or an immediate's `$`) replaced by `f t`. -/
 def mapLocalTokens (f : String → String) (s : String) : String := Id.run do
   let cs := s.toList.toArray
   let mut out : Array Char := #[]
   let mut i := 0
   while i < cs.size do
     let c := cs[i]!
-    let prevIdent := i > 0 && isIdentChar cs[i-1]!
+    let prevIdent := i > 0 && isIdentChar cs[i-1]! && cs[i-1]! != '$'
     if !prevIdent && c == '.' && i + 1 < cs.size && cs[i+1]! == 'L' then
       let mut j := i
       while j < cs.size && isIdentChar cs[j]! do j := j + 1
@@ -63,7 +64,7 @@ def localTokens (s : String) : Array String := Id.run do
   let cs := s.toList.toArray
   let mut i := 0
   while i < cs.size do
-    let prevIdent := i > 0 && isIdentChar cs[i-1]!
+    let prevIdent := i > 0 && isIdentChar cs[i-1]! && cs[i-1]! != '$'
     if !prevIdent && cs[i]! == '.' && i + 1 < cs.size && cs[i+1]! == 'L' then
       let mut j := i
       while j < cs.size && isIdentChar cs[j]! do j := j + 1
@@ -114,21 +115,17 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
     | _, _ => i := i + 1
   return fns
 
-/-- The functions the proofs assume, by the end of their symbol (rustc's v0 mangling of the path): the pool's
-dispatch and thread count, as `reach.py` and `link_check.py` assume them. -/
-def assumedSuffixes : List String := ["15stable_parallel8dispatch", "15stable_parallel11num_threads"]
-
-def isAssumed (sym : String) : Bool := assumedSuffixes.any (sym.endsWith ·)
-
 /-! ## Data items -/
 
 /-- A data item: a label of a data section, the line it is defined at, the log of its alignment (the largest
-`.p2align` between it and the data before it) and its directives, up to the next label or section. -/
+`.p2align` between it and the data before it), its directives, up to the next label or section, and whether its
+section is writable (`.data`, `.bss`). -/
 structure DataItem where
   label : String
   pos : Nat
   align : Nat
   body : Array String
+  writable : Bool
 
 /-- Whether a section holds data: neither code nor debug information. -/
 def isDataSection (name : String) : Bool :=
@@ -138,17 +135,27 @@ def isDataSection (name : String) : Bool :=
 def isDataDirective (d : String) : Bool :=
   [".byte", ".short", ".value", ".word", ".long", ".quad", ".ascii", ".asciz", ".zero"].contains d
 
+/-- Whether a data section is writable: `.data` or `.bss` (`.data.rel.ro` is not). -/
+def isWritableSection (name : String) : Bool :=
+  name == ".data" || name == ".bss" || name.startsWith ".bss." ||
+    (name.startsWith ".data." && !name.startsWith ".data.rel.ro")
+
 /-- The data items of the assembly, by label. -/
 def dataItems (ls : Array String) : Except String (Std.HashMap String DataItem) := do
   let mut m := {}
   let mut inData := false
+  let mut writable := false
   let mut i := 0
   while i < ls.size do
     let (d, arg) := splitDirective ls[i]!
     if d == ".section" then
-      inData := isDataSection (trimStr (stripComment "," arg))
+      let name := trimStr (stripComment "," arg)
+      inData := isDataSection name
+      writable := isWritableSection name
     else if d == ".text" then inData := false
-    else if d == ".data" || d == ".bss" then inData := true
+    else if d == ".data" || d == ".bss" then
+      inData := true
+      writable := true
     else if let some l := labelOf? ls[i]! then
       if inData then
         let mut j := i + 1
@@ -169,7 +176,7 @@ def dataItems (ls : Array String) : Except String (Std.HashMap String DataItem) 
             align := max align a
           else if !(d'.isEmpty || [".section", ".type", ".globl", ".size", ".prefalign", ".weak"].contains d') then
             break
-        m := m.insert l { label := l, pos := i, align, body }
+        m := m.insert l { label := l, pos := i, align, body, writable }
     i := i + 1
   return m
 
@@ -296,11 +303,17 @@ partial def termSrc (env : Environment) (e : Expr) : Except String String := do
     return s!"({head} {" ".intercalate srcs.toList})"
   | _ => throw s!"unexpected term {e}"
 
-/-- The string literals of a term: in Kraken's syntax, the labels it names. -/
+/-- The string literals of a term outside `ConstExpr.tpoff`: in Kraken's syntax, the labels it names. -/
 partial def labelsIn (e : Expr) : Array String :=
   match e with
   | .lit (.strVal s) => #[s]
-  | _ => e.getAppArgs.foldl (fun acc a => acc ++ labelsIn a) #[]
+  | _ => if e.isAppOf ``ConstExpr.tpoff then #[] else e.getAppArgs.foldl (fun acc a => acc ++ labelsIn a) #[]
+
+/-- The thread-local symbols a term names (`ConstExpr.tpoff`). -/
+partial def tpoffsIn (e : Expr) : Array String :=
+  if e.isAppOf ``ConstExpr.tpoff then
+    e.getAppArgs.filterMap fun | .lit (.strVal s) => some s | _ => none
+  else e.getAppArgs.foldl (fun acc a => acc ++ tpoffsIn a) #[]
 
 /-- The source of a directive. -/
 def directiveSrc (env : Environment) : Directive → Except String String
@@ -311,10 +324,16 @@ def directiveSrc (env : Environment) : Directive → Except String String
     pure s!"@Kraken.Directive.byteArray Instr ConstExpr (ByteArray.mk #[{", ".intercalate elems}])"
   | .word n e => return s!"@Kraken.Directive.word Instr ConstExpr ({n} : Nat) {← termSrc env (toExpr e)}"
 
-/-- The labels a directive refers to. -/
+/-- The labels a directive refers to, thread-local symbols aside. -/
 def referencedLabels : Directive → Array String
   | .instr i => labelsIn (toExpr i)
   | .word _ e => labelsIn (toExpr e)
+  | _ => #[]
+
+/-- The thread-local symbols a directive refers to. -/
+def referencedTpoffs : Directive → Array String
+  | .instr i => tpoffsIn (toExpr i)
+  | .word _ e => tpoffsIn (toExpr e)
   | _ => #[]
 
 end

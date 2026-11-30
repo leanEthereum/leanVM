@@ -9,7 +9,7 @@ public import X86.Cfg.SpecWKit
 
 namespace X86.Pilot.NC4BodyWalks3
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel2
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel2
 
 @[expose] public section
 

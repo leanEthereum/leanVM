@@ -55,8 +55,8 @@ variable [XHost]
 
 /-- **A call to `hash_to_scalars`** from the frame. -/
 theorem htsStep {k i : Nat} {m : MachineData} (g : Geo m) (hkM : Mapped m.dmem (K m) (stack + 2432)) {env : Env}
-    {st : MachineState} (hpc : Stop.Ok env k st (.call X86.Code.F.Merkle_hash_to_scalars.sym i))
-    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post)
+    {st : MachineState} (hpc : Stop.Ok env k st (.call X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym i))
+    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym) HashScalars.Pre HashScalars.Post)
     (hcf : CallFrame m (Z m) (ws m) st.data) (hsp : rspOf st.data = Z m + BitVec.ofNat 64 8) {o : Nat}
     (ho1 : 16 ≤ o) (ho2 : o + 32 ≤ 232) (hdi : st.data.regs.get64 .rdi = Z m + BitVec.ofNat 64 o) {h : BitVec 64}
     (hsi : st.data.regs.get64 .rsi = h) (hhM : Mapped st.data.dmem h 32) (hhN : NoWrap h 32)
@@ -121,8 +121,8 @@ theorem htsStep {k i : Nat} {m : MachineData} (g : Geo m) (hkM : Mapped m.dmem (
 /-- **A call to `hash_from_state`** from the zero state, into `Z + 72`. -/
 theorem hfsStep {k i : Nat} {m : MachineData} (g : Geo m) (hkM : Mapped m.dmem (K m) (stack + 2432))
     (hal : (rspOf m).toNat % 16 = 8) {env : Env} {st : MachineState}
-    (hpc : Stop.Ok env k st (.call X86.Code.F.Keccak256_hash_from_state.sym i))
-    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state.sym) HashFromState.Pre HashFromState.Post)
+    (hpc : Stop.Ok env k st (.call X86.Code.F.Keccak256_hash_from_state_5df1209d.sym i))
+    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state_5df1209d.sym) HashFromState.Pre HashFromState.Post)
     (hcf : CallFrame m (Z m) (ws m) st.data) (hsp : rspOf st.data = Z m + BitVec.ofNat 64 8)
     (hdf : st.data.df = false) (hdi : st.data.regs.get64 .rdi = Z m + BitVec.ofNat 64 72) {a : BitVec 64} {n : Nat}
     (hsi : st.data.regs.get64 .rsi = a) (hdx : (st.data.regs.get64 .rdx).toNat = n)

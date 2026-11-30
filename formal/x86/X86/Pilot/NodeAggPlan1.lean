@@ -1,6 +1,10 @@
 module
 
-public import X86.Pilot.NodeAggRawS4
+public import X86.Pilot.NodeAggXDone2
+public import X86.Pilot.NodeAggWalks
+public import X86.Sym.Copy
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 public import X86.Pilot.NodeAggPlanDefs
 
 /-!

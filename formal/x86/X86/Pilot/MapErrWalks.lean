@@ -5,8 +5,8 @@ public import X86.Spec.CallFrame
 public import X86.Sym.Copy
 public import X86.Sym.Div
 public import X86.Pilot.BtcKit
-public import X86.Code.F.Map_err
-public meta import X86.Code.F.Map_err
+public import X86.Code.F.Map_err_1de1bc5b
+public meta import X86.Code.F.Map_err_1de1bc5b
 public meta import X86.Sym
 public meta import X86.Sym.Div
 public meta import X86.Pilot.BtcKit
@@ -23,7 +23,7 @@ destination's first 16 bytes; `w68`: the return.
 
 namespace X86.Pilot.MapErrWalks
 
-open X86 X86.Sym X86.Pilot.BtcKit X86.Code.F.Map_err
+open X86 X86.Sym X86.Pilot.BtcKit X86.Code.F.Map_err_1de1bc5b
 
 @[expose] public section
 

@@ -3,7 +3,7 @@ module
 public import X86.Pilot.LayoutBuildDefs
 public import X86.Model.Keccak
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_build
+public import X86.Code.F.Layout_build_449cb0cf
 
 /-!
 # `cpu::layout::build`: the frame and the first phase's cuts
@@ -16,16 +16,16 @@ the registry.
 
 The first phase (`g_powers`, then `q = vec![0; committed_len]`), one cut after each call's merge point:
 
-- `At6` (block 6, `.LLayout_build_4`): `g_powers`' buffer from `malloc` (or the dangling 8), before `dispatch`;
+- `At6` (block 6, `.LLayout_build_449cb0cf_4`): `g_powers`' buffer from `malloc` (or the dangling 8), before `dispatch`;
 - `At7` (block 7): its words `g_pow(i)`;
-- `At13` (block 13, `.LLayout_build_8`): `q`'s buffer from `__rust_alloc` (or 8), the fill value 0 at 432;
+- `At13` (block 13, `.LLayout_build_449cb0cf_8`): `q`'s buffer from `__rust_alloc` (or 8), the fill value 0 at 432;
 - `At14` (block 14): `q` zero.
 -/
 
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Model.Keccak
-open X86.Code.F.Layout_build (code b6Offset b7Offset b13Offset b14Offset)
+open X86.Code.F.Layout_build_449cb0cf (code b6Offset b7Offset b13Offset b14Offset)
 
 @[expose] public section
 

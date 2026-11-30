@@ -12,7 +12,7 @@ stored and the return. `fromHead`: the loop, to the return.
 
 namespace X86.Pilot.SpecExtendWith
 
-open X86.Sym X86.Code.F.Spec_extend_with X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_with_c4986e68 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 @[expose] public section
 

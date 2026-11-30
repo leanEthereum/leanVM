@@ -11,7 +11,7 @@ vector (`s97`), and the vector at 160's buffer: nothing then the return, or a ta
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_5d7b6841
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (F F_ret saves saves_off exit_cs6 nw ld ptr_eval cz_eval az_eval dec_eval inc_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq own_later wmap fmap eff_walk eff_app pt_mid)

@@ -11,7 +11,7 @@ The pilot's `tstart`, `wturn`, `twords`, `bstep`, `tstep` (`memcpy`), `ustep`, `
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -85,7 +85,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -177,7 +177,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -294,7 +294,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -487,7 +487,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 
@@ -626,7 +626,7 @@ end X86.Pilot.HashMany
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 open X86.Pilot.HashFromState (xorBlock)

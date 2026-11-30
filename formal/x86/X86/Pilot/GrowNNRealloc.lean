@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.Realloc
 public import X86.Pilot.RustAllocNN
-public meta import X86.Code.F.Rustc_rust_realloc
+public meta import X86.Code.F.Rustc_rust_realloc_db82aac5
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ zero (`RustAllocNN.PmOk`); the result is then nonnull (`MallocKit.NonNull Reallo
 
 namespace X86.Pilot.Realloc
 
-open X86.Sym X86.Code.F.Rustc_rust_realloc X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_realloc_db82aac5 X86.Alloc X86.AllocModel
 open X86.Pilot.RustAlloc (flags al8 pow2_dvd not_fresh)
 open X86.Pilot.AllocZeroed (okC okC_eval fresh_apart)
 open X86.Pilot.RustAllocNN (PmOk)

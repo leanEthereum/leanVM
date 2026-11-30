@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.PSumFreeKit
-public meta import X86.Code.F.Sumcheck_product_sumcheck
+public meta import X86.Code.F.Sumcheck_product_sumcheck_79cce789
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ namespace X86.Pilot.PSumFree
 
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
   X86.Pilot.StackOpenModel X86.Pilot.PSum X86.Pilot.PSumDefs X86.Pilot.PSumCuts X86.Pilot.PSumKit X86.Pilot.PSumKeep
-  X86.Pilot.PSumStep X86.Pilot.PSumSmp X86.Pilot.PSumFreeKit X86.Pilot.PSumWalks X86.Code.F.Sumcheck_product_sumcheck
+  X86.Pilot.PSumStep X86.Pilot.PSumSmp X86.Pilot.PSumFreeKit X86.Pilot.PSumWalks X86.Code.F.Sumcheck_product_sumcheck_79cce789
 open X86.Pilot.ADCallees (blkR)
 
 @[expose] public section
@@ -110,164 +110,6 @@ theorem freeCall {k i : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fre
     exact (hlo q (hq (by have := hv0.capOk; omega))).trans (hl2 q)
   · rw [hR0] at hq
     exact hko3 q hq (hk2 q hs)
-
-/-- **`free(a)`.** -/
-theorem freeAOk {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
-    FreeAOk k := by
-  intro m g c st hpre hA
-  have bd := hA.tl.bd
-  obtain ⟨hsp0, hhi, hb0, hr0, hs0, hsz0, -⟩ := geo hpre
-  have hK : KS = 856 := rfl
-  have haM : Mapped st.data.dmem (aV m) 24 :=
-    mapped_wr hpre bd (r := (aV m, 24)) (by simp [wrL]) (hpre.wMap (aV m, 24) (by simp)).1
-  have haN : NoWrap (aV m) 24 := (hpre.wMap (aV m, 24) (by simp)).2
-  obtain ⟨a1, -, -⟩ := PSumHead.sep3 hpre
-  unfold Apart at a1
-  rw [hs0, hsz0] at a1
-  let E := Env.ofMachine st.data [(r0 m, 232), (aV m, 24)] (fun _ => 0) (Host.addrOf (k + 199)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨r0_ok hpre bd, ⟨haM, haN⟩, trivial⟩
-    (List.Pairwise.cons (fun e he => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      subst he; show Apart (r0 m) 232 (aV m) 24; unfold Apart; rw [hr0]; omega)
-      (List.Pairwise.cons (fun _ h => by cases h) .nil))
-  have hsp : rspOf st.data = r0 m + BitVec.ofNat 64 16 := bd.rsp.trans (b_r0 m)
-  have hm0 : Match E (init [232, 24] [(.rsp, .ptr 0 16)]) st.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 16).symm, trivial⟩ trivial trivial trivial
-  have hm : Match E S195 st.data := (hm0.withAlign (r := 0) (k := 4) (r0_al hpre)).withAlias (x := .reg .r13)
-    (r := 1) (o := 0) (by rw [Env.base_eq (r := 1) rfl]; show reg st.data .r13 = _; rw [hA.tl.r13]; simp)
-  ok_split w195_ok with c0 k0 sp0 mem0 rg0 c1 k1 di1 sp1 w81 ww1 rg1
-  simp only [PSumWalks.keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at k0 k1
-  obtain ⟨-, b0, -, -, -, -, -, -, -, -, -, q0, r0', s0, t0⟩ := k0
-  obtain ⟨-, b1, -, -, -, -, -, -, -, -, q1, r1, s1, t1⟩ := k1
-  have hcap : E.load 1 0 8 = word st.data.dmem (aV m) := by
-    rw [load_eq (r := 1) rfl haM (by decide), BitVec.add_zero]
-  have hvs : ∀ v ∈ [bV m, sV m, pV m, oV m], v ∈ hd5 m := by simp [hd5, vs0]
-  have hsv : sV m ∈ [bV m, sV m, pV m, oV m] := by simp
-  have hmem : Mem m st.data.dmem (aV m :: [bV m, sV m, pV m, oV m]) := hA.mem
-  have fin : ∀ st3 : MachineState, st3.pc = Host.addrOf (k + 199) → rspOf st3.data = B m →
-      st3.data.df = m.df → reg st3.data .rbx = reg st.data .rbx → reg st3.data .r12 = reg st.data .r12 →
-      reg st3.data .r13 = reg st.data .r13 → reg st3.data .r14 = reg st.data .r14 →
-      reg st3.data .r15 = reg st.data .r15 → FreeOut m st.data.dmem st3.data.dmem [bV m, sV m, pV m, oV m] →
-      At199 k m g c st3 := by
-    intro st3 hpc3 hsp3 hdf3 hbx h12 h13 h14 h15 fo
-    have vp := fo.vec (pV m) (by simp)
-    have vs := fo.vec (sV m) (by simp)
-    have hlen : lenAt st3.data.dmem (sV m) = lenAt st.data.dmem (sV m) := by
-      have := congrArg List.length vs.1
-      simpa only [vecP, elP, List.length_map, List.length_range] using this
-    refine ⟨hpc3, ⟨⟨hsp3, fo.ws, hdf3, fo.fr, fo.ko, fo.lv⟩, hA.tl.gk, vp.1.trans hA.tl.ep, fo.lp.trans hA.tl.lp,
-      by unfold capAt; rw [vp.2]; exact hA.tl.pcap, ⟨hlen.trans hA.tl.tr.slen, fun r s' h => hA.tl.tr.cont r s'
-      (fo.ps ▸ h)⟩, h13.trans hA.tl.r13, h14.trans hA.tl.r14, h15.trans hA.tl.r15⟩, fo.mem,
-      (fo.vec (oV m) (by simp)).1.trans hA.ea, (fo.vec (bV m) (by simp)).1.trans hA.eb, hbx.trans hA.rbx,
-      h12.trans hA.r12⟩
-  refine walk_then hp w195 hwf (by walk_ret) hA.pc hm ⟨fun st2 ⟨hm2, hc2, hpc2⟩ => .done _ ?_,
-    fun st2 ⟨hm2, hc2, hpc2⟩ => ?_, trivial⟩
-  · -- no block
-    have hd : st2.data.dmem = st.data.dmem := Match.dmem_eq hm2 hwf mem0
-    have h0 : capAt st.data.dmem (aV m) = 0 := by
-      have h : CmpOp.apply .eq .W64 (E.load 1 0 8) (BitVec.ofNat 64 0) = true := hc2.1
-      rw [hcap] at h
-      simp only [CmpOp.apply, low_W64, beq_iff_eq] at h
-      unfold capAt; rw [h]; rfl
-    exact fin st2 hpc2 ((hm2.regs .rsp _ sp0).trans ((eval_ptr rfl 16).trans (b_r0 m).symm))
-      (hm2.df.trans bd.df) (hm2.regs _ _ b0) (hm2.regs _ _ q0) (hm2.regs _ _ r0') (hm2.regs _ _ s0)
-      (hm2.regs _ _ t0) (freeSkip hpre bd hmem hvs hsv hd)
-  · -- `free`
-    have h0 : capAt st.data.dmem (aV m) ≠ 0 := by
-      have h : CmpOp.apply .eq .W64 (E.load 1 0 8) (BitVec.ofNat 64 0) = false := hc2.1
-      rw [hcap] at h
-      simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne, ne_eq] at h
-      intro hc
-      exact h (by apply BitVec.eq_of_toNat_eq; unfold capAt at hc; rw [hc]; rfl)
-    have hf2 : SameOutside st.data.dmem st2.data.dmem (Blw m) :=
-      (hm2.sameOutside_range hwf ww1 (r := 0) (sz := 232) (lo := 8) (hi := 16) rfl
-        ((r0_ok hpre bd).2.mono (by decide)) (by simp [List.all_cons])).mono fun _ hq =>
-        blw_r0 hpre (by decide) (by decide) hq
-    refine freeCall hfree hpre bd hmem hvs hsv h0 hf2 (hm2.kept hwf)
-      ((hm2.regs .rsp _ sp1).trans (eval_ptr rfl 8)) hm2.df ((reg_of hm2 di1).trans hA.rbp) hpc2
-      fun st3 hpc3 hsp3 hdf3 hcs fo => .done _ ?_
-    exact fin st3 hpc3 hsp3 hdf3 ((hcs .rbx rfl).trans (hm2.regs _ _ b1)) ((hcs .r12 rfl).trans (hm2.regs _ _ q1))
-      ((hcs .r13 rfl).trans (hm2.regs _ _ r1)) ((hcs .r14 rfl).trans (hm2.regs _ _ s1))
-      ((hcs .r15 rfl).trans (hm2.regs _ _ t1)) fo
-
-/-- **`free(b)`.** -/
-theorem freeBOk {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost) :
-    FreeBOk k := by
-  intro m g c st hpre hA
-  have bd := hA.tl.bd
-  obtain ⟨hsp0, hhi, hb0, hr0, hs0, hsz0, -⟩ := geo hpre
-  have hK : KS = 856 := rfl
-  have hbM : Mapped st.data.dmem (bV m) 24 :=
-    mapped_wr hpre bd (r := (bV m, 24)) (by simp [wrL]) (hpre.wMap (bV m, 24) (by simp)).1
-  have hbN : NoWrap (bV m) 24 := (hpre.wMap (bV m, 24) (by simp)).2
-  obtain ⟨-, a1, -⟩ := PSumHead.sep3 hpre
-  unfold Apart at a1
-  rw [hs0, hsz0] at a1
-  let E := Env.ofMachine st.data [(r0 m, 232), (bV m, 24)] (fun _ => 0) (Host.addrOf (k + 218)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨r0_ok hpre bd, ⟨hbM, hbN⟩, trivial⟩
-    (List.Pairwise.cons (fun e he => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      subst he; show Apart (r0 m) 232 (bV m) 24; unfold Apart; rw [hr0]; omega)
-      (List.Pairwise.cons (fun _ h => by cases h) .nil))
-  have hsp : rspOf st.data = r0 m + BitVec.ofNat 64 16 := bd.rsp.trans (b_r0 m)
-  have hm0 : Match E (init [232, 24] [(.rsp, .ptr 0 16)]) st.data :=
-    match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨hsp.trans (eval_ptr rfl 16).symm, trivial⟩ trivial trivial trivial
-  have hm : Match E S214 st.data := (hm0.withAlign (r := 0) (k := 4) (r0_al hpre)).withAlias (x := .reg .rbx)
-    (r := 1) (o := 0) (by rw [Env.base_eq (r := 1) rfl]; show reg st.data .rbx = _; rw [hA.rbx]; simp)
-  ok_split w214_ok with c0 k0 sp0 mem0 rg0 c1 k1 di1 sp1 w81 ww1 rg1
-  simp only [PSumWalks.keeps, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at k0 k1
-  obtain ⟨-, b0, -, -, -, -, -, -, -, -, -, q0, r0', s0, t0⟩ := k0
-  obtain ⟨-, b1, -, -, -, -, -, -, -, -, q1, r1, s1, t1⟩ := k1
-  have hcap : E.load 1 0 8 = word st.data.dmem (bV m) := by
-    rw [load_eq (r := 1) rfl hbM (by decide), BitVec.add_zero]
-  have hvs : ∀ v ∈ [aV m, sV m, pV m, oV m], v ∈ hd5 m := by simp [hd5, vs0]
-  have hsv : sV m ∈ [aV m, sV m, pV m, oV m] := by simp
-  have hmem : Mem m st.data.dmem (bV m :: [aV m, sV m, pV m, oV m]) :=
-    hA.mem.perm (List.Perm.swap (bV m) (aV m) [sV m, pV m, oV m])
-  have fin : ∀ st3 : MachineState, st3.pc = Host.addrOf (k + 218) → rspOf st3.data = B m →
-      st3.data.df = m.df → reg st3.data .rbx = reg st.data .rbx → reg st3.data .r12 = reg st.data .r12 →
-      reg st3.data .r13 = reg st.data .r13 → reg st3.data .r14 = reg st.data .r14 →
-      reg st3.data .r15 = reg st.data .r15 → FreeOut m st.data.dmem st3.data.dmem [aV m, sV m, pV m, oV m] →
-      At218 k m g c st3 := by
-    intro st3 hpc3 hsp3 hdf3 hbx h12 h13 h14 h15 fo
-    have vp := fo.vec (pV m) (by simp)
-    have vs := fo.vec (sV m) (by simp)
-    have hlen : lenAt st3.data.dmem (sV m) = lenAt st.data.dmem (sV m) := by
-      have := congrArg List.length vs.1
-      simpa only [vecP, elP, List.length_map, List.length_range] using this
-    refine ⟨hpc3, ⟨⟨hsp3, fo.ws, hdf3, fo.fr, fo.ko, fo.lv⟩, hA.tl.gk, vp.1.trans hA.tl.ep, fo.lp.trans hA.tl.lp,
-      by unfold capAt; rw [vp.2]; exact hA.tl.pcap, ⟨hlen.trans hA.tl.tr.slen, fun r s' h => hA.tl.tr.cont r s'
-      (fo.ps ▸ h)⟩, h13.trans hA.tl.r13, h14.trans hA.tl.r14, h15.trans hA.tl.r15⟩, fo.mem,
-      (fo.vec (aV m) (by simp)).1.trans hA.ea, (fo.vec (oV m) (by simp)).1.trans hA.eb, hbx.trans hA.rbx⟩
-  refine walk_then hp w214 hwf (by walk_ret) hA.pc hm ⟨fun st2 ⟨hm2, hc2, hpc2⟩ => .done _ ?_,
-    fun st2 ⟨hm2, hc2, hpc2⟩ => ?_, trivial⟩
-  · -- no block
-    have hd : st2.data.dmem = st.data.dmem := Match.dmem_eq hm2 hwf mem0
-    have h0 : capAt st.data.dmem (bV m) = 0 := by
-      have h : CmpOp.apply .eq .W64 (E.load 1 0 8) (BitVec.ofNat 64 0) = true := hc2.1
-      rw [hcap] at h
-      simp only [CmpOp.apply, low_W64, beq_iff_eq] at h
-      unfold capAt; rw [h]; rfl
-    exact fin st2 hpc2 ((hm2.regs .rsp _ sp0).trans ((eval_ptr rfl 16).trans (b_r0 m).symm))
-      (hm2.df.trans bd.df) (hm2.regs _ _ b0) (hm2.regs _ _ q0) (hm2.regs _ _ r0') (hm2.regs _ _ s0)
-      (hm2.regs _ _ t0) (freeSkip hpre bd hmem hvs hsv hd)
-  · -- `free`
-    have h0 : capAt st.data.dmem (bV m) ≠ 0 := by
-      have h : CmpOp.apply .eq .W64 (E.load 1 0 8) (BitVec.ofNat 64 0) = false := hc2.1
-      rw [hcap] at h
-      simp only [CmpOp.apply, low_W64, beq_eq_false_iff_ne, ne_eq] at h
-      intro hc
-      exact h (by apply BitVec.eq_of_toNat_eq; unfold capAt at hc; rw [hc]; rfl)
-    have hf2 : SameOutside st.data.dmem st2.data.dmem (Blw m) :=
-      (hm2.sameOutside_range hwf ww1 (r := 0) (sz := 232) (lo := 8) (hi := 16) rfl
-        ((r0_ok hpre bd).2.mono (by decide)) (by simp [List.all_cons])).mono fun _ hq =>
-        blw_r0 hpre (by decide) (by decide) hq
-    refine freeCall hfree hpre bd hmem hvs hsv h0 hf2 (hm2.kept hwf)
-      ((hm2.regs .rsp _ sp1).trans (eval_ptr rfl 8)) hm2.df ((reg_of hm2 di1).trans hA.rbp) hpc2
-      fun st3 hpc3 hsp3 hdf3 hcs fo => .done _ ?_
-    exact fin st3 hpc3 hsp3 hdf3 ((hcs .rbx rfl).trans (hm2.regs _ _ b1)) ((hcs .r12 rfl).trans (hm2.regs _ _ q1))
-      ((hcs .r13 rfl).trans (hm2.regs _ _ r1)) ((hcs .r14 rfl).trans (hm2.regs _ _ s1))
-      ((hcs .r15 rfl).trans (hm2.regs _ _ t1)) fo
 
 end
 

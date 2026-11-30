@@ -166,7 +166,7 @@ theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) : Pre D m wher
 
 /-- **`cpu::layout::table_blocks`, its tables from the image**: `tableBlocks` under `PreImg`. -/
 theorem tableBlocksImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (D : Nat) :
-    Spec (Host.addrOf X86.Code.F.Layout_table_blocks.offset) (PreImg D) (PostC D) :=
+    Spec (Host.addrOf X86.Code.F.Layout_table_blocks_c7ee1e7c.offset) (PreImg D) (PostC D) :=
   (tableBlocks h hlibc D).pre fun _ hm => hm.toOld
 
 end

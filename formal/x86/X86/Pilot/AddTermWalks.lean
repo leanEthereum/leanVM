@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Constraints_add_term
-public meta import X86.Code.F.Constraints_add_term
+public import X86.Code.F.Constraints_add_term_8066f1a7
+public meta import X86.Code.F.Constraints_add_term_8066f1a7
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ match's XOR and the return); the push's capacity test (`wP`: the call to `grow_o
 
 namespace X86.Pilot.AddTermWalks
 
-open X86 X86.Sym X86.Code.F.Constraints_add_term
+open X86 X86.Sym X86.Code.F.Constraints_add_term_8066f1a7
 
 @[expose] public section
 

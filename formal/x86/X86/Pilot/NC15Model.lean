@@ -22,11 +22,11 @@ The closure: the init closure (0), `&n` (8), `&blocks` (16), the fold closure (2
 
 namespace X86.Pilot.NC15Model
 
-open X86.Sym X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Alloc X86.AllocModel
 
 @[expose] public section
 
-def feL : Label := X86.Code.F.From_elem.sym
+def feL : Label := X86.Code.F.From_elem_454346b3.sym
 
 /-- The XOR of `f k` for `k < n`. -/
 def xs : Nat → (Nat → BitVec 64) → BitVec 64

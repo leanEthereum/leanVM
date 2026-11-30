@@ -29,7 +29,7 @@ theorem tasks {k : Nat} (htask : TaskOk k) {m : MachineData} (hpre : PreX m) {b 
     ⟨task, hT, rfl⟩
 
 /-- **A block**: from its head, its output and its groups written, to the next block's head or the exit. -/
-theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOk k)
+theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOk k)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : PreX m) {b : Nat}
     (st : MachineState) (hH : At22 k m b st) :
@@ -42,7 +42,7 @@ theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : Tas
 
 /-- **The contract**: placed anywhere, the task stores each block's messages at its output and leaves each group's
 values as the Rust does, given one turn of the task loop (`TaskOk`), `stable_parallel::block` and `memcpy`. -/
-theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOk k)
+theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOk k)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) : Spec (Host.addrOf k) PreX Post := by
   intro m hpre

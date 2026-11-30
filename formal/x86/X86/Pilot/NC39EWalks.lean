@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NC39Walks
 public import X86.Pilot.F128Inv
 public import X86.Pilot.ReduceMap
-public meta import X86.Code.F.New_call_39
+public meta import X86.Code.F.New_call_08289a04
 public meta import X86.Sym
 public meta import X86.Pilot.NC39Walks
 
@@ -18,7 +18,7 @@ of both limbs (the two-turn loop L26 unrolled, its one-turn leaf spurious) and t
 
 namespace X86.Pilot.NC39EWalks
 
-open X86.Sym X86.Code.F.New_call_39 X86.Pilot.NC39Walks
+open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks
 open X86.Pilot.F128Inv (redK)
 
 @[expose] public section

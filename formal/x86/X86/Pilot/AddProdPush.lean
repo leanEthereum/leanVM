@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AddProdStore
 public import X86.Pilot.AddProdTurn
-public meta import X86.Code.F.Add_product
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ pushed (`MP`). The header after it (`stHdr`), the groups (`stElems`, `stNew`), t
 namespace X86.Pilot.AddProd
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddProdWalks
-  X86.Code.F.Add_product
+  X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 

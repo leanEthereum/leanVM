@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Try_map_2
-public meta import X86.Code.F.Try_map_2
+public import X86.Code.F.Try_map_d5110cf3
+public meta import X86.Code.F.Try_map_d5110cf3
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ where the first turn exits is refuted from its condition (`flag_set`).
 
 namespace X86.Pilot.ReduceMap
 
-open X86.Sym X86.Code.F.Try_map_2
+open X86.Sym X86.Code.F.Try_map_d5110cf3
 
 @[expose] public section
 

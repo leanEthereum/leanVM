@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.String
-public meta import X86.Code.F.String
+public import X86.Code.F.String_078c388f
+public meta import X86.Code.F.String_078c388f
 public meta import X86.Sym
 
 /-!
@@ -18,14 +18,14 @@ string's return; `wG`: back from `grow_amortized`, to the store or its error's t
 
 namespace X86.Pilot.RdStrWalks
 
-open X86 X86.Sym X86.Code.F.String
+open X86 X86.Sym X86.Code.F.String_078c388f
 
 @[expose] public section
 
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
-def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCskJOmfFTGJj7_8verifier"
+def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCsfS5akGJsFWA_8verifier"
 def freeL : Label := "free"
 
 def cuts : List Nat := [29, 35]

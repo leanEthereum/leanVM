@@ -11,12 +11,12 @@ the head, `w54` to `get(y)` on the box's map (`TblIs`: the probe and the slot th
 
 namespace X86.Pilot.Dlog
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog_53c7eb9e
   X86.Pilot.DlogWalks X86.Pilot.RustAllocKit
 
 @[expose] public section
 
-def getL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap3get"
+def getL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap3get"
 
 theorem trunc32_lt (x : BitVec 64) : (trunc32 x).toNat < 2 ^ 32 := by
   simp only [trunc32, UnOp.apply, ext, low, Width.bits, BitVec.toNat_setWidth]

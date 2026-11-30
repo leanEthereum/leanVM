@@ -33,7 +33,7 @@ theorem retRax_saved (m : MachineData) (v : BitVec 64) {r : Reg64} (h : calleeSa
 
 /-- The caller returned, RAX `v`, in run state `st`. -/
 def retThread (σ : CState) (t : Thread) (v : BitVec 64) (st : Status) : Thread :=
-  ⟨{ t.cpu with regs := retRax t.cpu v }, retOf (tdata t σ.mem), t.fs, st⟩
+  ⟨{ t.cpu with regs := retRax t.cpu v }, retOf (tdata t σ.mem), st⟩
 
 theorem retThread_ret (σ : CState) (t : Thread) (v : BitVec 64) (st : Status) :
     RetThread σ t (retThread σ t v st) st :=

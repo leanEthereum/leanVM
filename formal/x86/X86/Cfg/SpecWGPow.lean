@@ -13,7 +13,7 @@ address.
 
 namespace X86.Pilot.GPow
 
-open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow
+open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow_e150fc98
 
 @[expose] public section
 

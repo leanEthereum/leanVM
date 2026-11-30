@@ -16,7 +16,7 @@ open X86 X86.Code
 @[expose] public section
 
 /-- The zero state's item: 200 zero bytes. -/
-theorem zb : (image.find ".Lanon.d12256a0162cfca439d7922472b72cd2.1").bind (constBytes ·.1) =
+theorem zb : (image.find ".Lanon.09b481845936").bind (constBytes ·.1) =
     some (List.replicate 200 0) := by
   decide +kernel
 

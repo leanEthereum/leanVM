@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Twiddle
-public meta import X86.Code.F.Twiddle
+public import X86.Code.F.Twiddle_df208b16
+public meta import X86.Code.F.Twiddle_df208b16
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ for `layer = 0`, or the bounds' trap), one walk per turn, the turn's word a regi
 
 namespace X86.Pilot.Twiddle
 
-open X86.Sym X86.Code.F.Twiddle
+open X86.Sym X86.Code.F.Twiddle_df208b16
 
 @[expose] public section
 

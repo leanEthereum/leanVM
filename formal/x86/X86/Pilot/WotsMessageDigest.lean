@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.XmssTh
 public import X86.Sym.Copy
-public import X86.Code.F.Wots_message_digest
-public meta import X86.Code.F.Wots_message_digest
+public import X86.Code.F.Wots_message_digest_73f34978
+public meta import X86.Code.F.Wots_message_digest_73f34978
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ message | randomizer` (`HasherModel.keccak256L`); two `update`s are one over the
 
 namespace X86.Pilot.WotsMessageDigest
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Wots_message_digest
+open X86.Sym X86.Model.Keccak X86.Code.F.Wots_message_digest_73f34978
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 open X86.Pilot.HashFromState (xorBlock)

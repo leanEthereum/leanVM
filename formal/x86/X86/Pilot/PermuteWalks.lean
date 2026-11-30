@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.KeccakF
-public import X86.Code.F.Lanes_permute
-public meta import X86.Code.F.Lanes_permute
+public import X86.Code.F.Lanes_permute_d8b14267
+public meta import X86.Code.F.Lanes_permute_d8b14267
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ the spec's round (`X86.Model.Keccak.roundS`, `X86.Sym.Gf2`).
 
 namespace X86.Pilot.Permute
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_d8b14267
 open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a A lanesAt rounds rounds_succ rounds_24 lane_A)
 
 @[expose] public section

@@ -14,7 +14,7 @@ task or past the item (`sstep`).
 
 namespace X86.Pilot.MessageSteps4
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
 open X86.Pilot.MessageSteps2 X86.Pilot.MessageSteps3
 open X86.Pilot.ReduceMap (red64 vS add_self_shl mul8_shl)
 open X86.Pilot.VecLanes (lanes4_lane)

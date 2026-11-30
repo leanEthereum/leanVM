@@ -4,8 +4,8 @@ public import X86.Sym
 public import X86.Sym.LaneSimp
 public import X86.Spec.Frame
 public import X86.Pilot.FieldMul
-public import X86.Code.F.Field_axpy
-public meta import X86.Code.F.Field_axpy
+public import X86.Code.F.Field_axpy_9a733bc7
+public meta import X86.Code.F.Field_axpy_9a733bc7
 public meta import X86.Sym
 
 /-!
@@ -24,7 +24,7 @@ the frame lemmas (`X86.Spec.Frame`) and `range_omega` carry it across blocks and
 
 namespace X86.Pilot.FieldAxpy
 
-open X86.Sym X86.Model X86.Code.F.Field_axpy
+open X86.Sym X86.Model X86.Code.F.Field_axpy_9a733bc7
 open X86.Pilot.FieldMul (tableAddr)
 
 @[expose] public section
@@ -300,8 +300,8 @@ theorem append_xor (A B : BitVec 64) (P : BitVec 128) :
 
 /-- **One iteration**: from the loop's head with `i` elements done, `y[i] += mul(a, x[i])`, the call to
 `field::mul` by its contract, and the machine at the head with `i + 1` done or, the last, at the exit. -/
-theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul.code k')
-    {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState) (hH : Head k m i st) :
+theorem loop_step {k k' k'' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul_34eb0621.code k')
+    (hmx : Placed X86.Code.F.X86_mul_b93ad682.code k'') {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState) (hH : Head k m i st) :
     Eventually (stepX) (fun st' => AtExit k m st' ∨ Head k m (i + 1) st') st := by
   obtain ⟨y0, x0, t0, F0, hyx, hyF, hxF, htF, hty, htx⟩ := hpre.nat
   have hi := hH.lt
@@ -321,8 +321,8 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
       show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
     rfl
   refine walk_then hp head hwf (by walk_ret) hH.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-  have hspec := FieldMul.spec hmul
-  rw [← Nat.add_zero k', ← hmul.label X86.Code.F.Field_mul.entry_at] at hspec
+  have hspec := FieldMul.spec hmul hmx
+  rw [← Nat.add_zero k', ← hmul.label X86.Code.F.Field_mul_34eb0621.entry_at] at hspec
   have hrsp1 : rspOf st1.data = F m := (hm1.regs .rsp _ rfl).trans (BitVec.add_zero _)
   have hk1 : Kept m.dmem st1.data.dmem := hB.kept.trans (hm1.kept hwf)
   refine call_leaf hpc1 hspec ⟨hpre.tMap.of_kept hk1, hpre.tNw, hpre.tAl,
@@ -444,15 +444,15 @@ theorem loop_step {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Fi
     rw [show st2.data.regs.get64 .r12 = _ from h12, show st2.data.regs.get64 .rbp = _ from hbp, hsum, hiff] at hc
     exact hc ▸ hbody st3 hm3
 
-/-- **The contract**: placed anywhere, `field::mul` placed anywhere, `field::axpy` returns with
+/-- **The contract**: placed anywhere, `field::mul` and `lanes::x86::mul` placed anywhere, `field::axpy` returns with
 `y[j] += mul(a, x[j])` for each `j`, the rest of memory as it was but its stack, the callee-saved registers kept. -/
-theorem spec {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul.code k') :
-    Spec (Host.addrOf k) Pre Post := by
+theorem spec {k k' k'' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul_34eb0621.code k')
+    (hmx : Placed X86.Code.F.X86_mul_b93ad682.code k'') : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry_step hp hpre) fun st h => ?_
   rcases h with hH | hA
   · refine Eventually.bind (Sym.loop (Q := AtExit k m) (fun j st => ∃ i, i + j = n m ∧ Head k m i st)
-      (fun j st ⟨i, hij, hH⟩ => Eventually.mono (loop_step hp hmul hpre i st hH) fun st' h =>
+      (fun j st ⟨i, hij, hH⟩ => Eventually.mono (loop_step hp hmul hmx hpre i st hH) fun st' h =>
         h.elim .inl fun hH' => .inr ⟨j - 1, by have := hH.lt; omega, i + 1, by have := hH.lt; omega, hH'⟩)
       (n := n m) ⟨0, by omega, hH⟩) (exit_step hp hpre)
   · exact exit_step hp hpre st hA

@@ -13,7 +13,7 @@ namespace X86.Pilot.WitPHead
 
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
   X86.Pilot.WitPModel X86.Pilot.WitPDefs X86.Pilot.WitPCuts X86.Pilot.WitPWalks X86.Pilot.WitPWalksKit
-  X86.Code.F.Prove
+  X86.Code.F.Prove_a5ef7a26
 open X86.Pilot.StackOpenDefs (at' esAt vecE eAt)
 open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_gone aG mapped_get none_of_kept)
 
@@ -144,62 +144,6 @@ theorem m236_of {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Mach
   · show st2.data.regs.get64 .r15 = _
     rw [hcs2 .r15 rfl, r15, kf 8232 (by decide) (by decide)]
     unfold fw; rw [aG]
-
-/-- **The word weights' block** (219 to 236). -/
-theorem s219m {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400 ≤ K)
-    (hml : Spec (Labels.label "malloc") MallocPre (Success MallocPost)) {m : MachineData} (hpre : Pre C R K m)
-    {seg rl : List V} {st : MachineState} (a : H219 C R K k m seg rl st) :
-    Eventually stepX (fun st' => ∃ p, M236 C R K k m seg rl p st') st := by
-  have gm := geo hpre (by omega)
-  have hg := gm.g
-  have a1 := gm.al1
-  have a2 := gm.al2
-  have h0 := gm.h0
-  have h8 := gm.h8
-  have hga := gm.ga
-  have bd := a.hk.bd
-  obtain ⟨hsl, hc⟩ := cn_le hpre
-  obtain ⟨gM, gN, -⟩ := bd_stk hpre (by omega) bd (b := G m) (n := 87936) (by omega) (by omega)
-  let E := Env.ofMachine st.data [(G m, 87936)] (fun _ => 0) (Host.addrOf (k + 236)).toBitVec
-  have hwf : E.WF := by env_with [⟨gM, gN⟩] [hg, h0, h8, a1, a2]
-  have hBG : B m = G m + BitVec.ofNat 64 32 := (below_add _ _).symm
-  have hrsp : st.data.regs.get64 .rsp = G m + BitVec.ofNat 64 32 := bd.rsp.trans hBG
-  have hm : Match E S219c st.data := by match_with using [S219c] [hrsp] [hg, h0, h8, a1, a2, hga]
-  have hld : ∀ o, o + 8 ≤ 87936 → E.load 0 o 8 = word st.data.dmem (G m + BitVec.ofNat 64 o) := fun o ho =>
-    load_eq (r := 0) rfl gM ho
-  have hlen : E.load 0 8272 8 = BitVec.ofNat 64 (64 * 2 ^ (shapeOf m).slotLog) :=
-    (hld 8272 (by decide)).trans (swLen a.sw hc)
-  walk_keep hp w219c hwf a.pc hm as st1 hm1 hc1 hpc1
-  · ok_split w219c_ok with kp di sp r12 r13 r14 r15 l24 ww rg
-    have hf1 : SameOutside st.data.dmem st1.data.dmem (InRange (G m + BitVec.ofNat 64 24) 8) :=
-      hm1.sameOutside_range hwf ww (r := 0) (sz := 87936) (lo := 24) (hi := 32) rfl (gN.mono (by decide))
-        (by decide)
-    have h : CS m 8 st st1 :=
-      ⟨(reg_of hm1 sp).trans (eval_ptr rfl 24), hm1.kept hwf, hf1, hm1.df, by decide, by decide⟩
-    have hdi : reg st1.data .rdi = BitVec.ofNat 64 (cn m * 16) := by
-      refine (reg_of hm1 di).trans ?_
-      show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BinOp.apply .sub .W64
-        (E.load 0 8272 8) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 6)) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 4) = _
-      rw [hlen, size219 hsl]; rfl
-    have hdn : (reg st1.data .rdi).toNat = cn m * 16 := by
-      rw [hdi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    refine mlCall hK hml hpre bd h (by rw [hdn]; have := cn_pos m; omega) hpc1
-      fun st2 hpc2 hsp2 hf hk hlv hcf2 hcs2 hr0 hF _ hAd => .done _ ⟨reg st2.data .rax, ?_⟩
-    rw [hdn] at hF hAd
-    refine m236_of hK hpre a h hsp2 hf hk hlv hcf2 hcs2 hr0 hF hAd hpc2
-      (fun r hr => reg_all hm1 kp (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-        rcases hr with rfl | rfl <;> simp)) ((reg_of hm1 r12).trans hlen) ?_ (reg_of hm1 r14)
-      ((reg_of hm1 r15).trans (hld 8264 (by decide)))
-    refine (reg_of hm1 r13).trans ?_
-    show BinOp.apply .add .W64 (BinOp.apply .shr .W64 (BinOp.apply .sub .W64
-      (E.load 0 8272 8) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 6)) (BitVec.ofNat 64 1) = _
-    rw [hlen, cnt219 hsl]; rfl
-  · exfalso
-    have hl1 : ∀ s < 11, (BitVec.ofNat 64 (64 * 2 ^ s)).ult 1#64 = false := by decide +kernel
-    simp [CondsOk, AllOf, SBool.eval, Sym.eval, CmpOp.apply, hlen] at hc1
-    rw [hl1 _ (by omega)] at hc1
-    exact absurd hc1 (by decide)
 
 end
 

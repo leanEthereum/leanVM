@@ -5,7 +5,7 @@ public import X86.Pilot.StackOpenHeadDefs
 /-!
 # `stack_open::open`'s head, directives 155 to 281: `coordinate_weights` (interface)
 
-The asm (`.LStack_open_open_23` to `_27`): for each turn `w < 128` (RCX, saved at frame 48) the basis element
+The asm (`.LStack_open_open_f2283302_23` to `_27`): for each turn `w < 128` (RCX, saved at frame 48) the basis element
 `1 << w` (R15 low, R12 high); two stage descriptors at frame 3336 (`[ptr, len, sq]`, 24 bytes each: the challenges
 8 to 15 at frame 432 squared once, then 0 to 7 at frame 304 squared eight times); for each stage (RAX, the flag "last"
 in RSI's low bit, saved at frame 72) the fold over its eight coefficients (R9, the end at frame 56): the product

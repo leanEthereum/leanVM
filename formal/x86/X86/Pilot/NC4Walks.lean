@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallStep
-public import X86.Code.F.New_call_4
-public meta import X86.Code.F.New_call_4
+public import X86.Code.F.New_call_abe710e4
+public meta import X86.Code.F.New_call_abe710e4
 public meta import X86.Sym
 
 /-!
@@ -21,11 +21,11 @@ fold's scratch and the copy of the accumulator. The prologue probes the stack on
 
 namespace X86.Pilot.NC4Walks
 
-open X86.Sym X86.Code.F.New_call_4
+open X86.Sym X86.Code.F.New_call_abe710e4
 
 @[expose] public section
 
-def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
+def blockL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
 
 /-- The registers `qs` kept. -/
 def kp (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

@@ -147,7 +147,7 @@ theorem flag_set [Labels] (E : Env) : flagC.eval E = true := by
 section
 variable [XHost]
 
-/-- `transpose_bits`' tables (`.LCPI114_5`, `_6`, `_3`, `_7`) in the entry's memory: a field the body's `BP`
+/-- `transpose_bits`' tables (`.LCPI.Product_block_sums_9273493d.5`, `_6`, `_3`, `_7`) in the entry's memory: a field the body's `BP`
 gives. -/
 structure Tab (m : MachineData) : Prop where
   a5 : word m.dmem t5 = 0x0109010900080008#64

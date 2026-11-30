@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NewCall0XKit8
 public import X86.Pilot.NewCall0XKit10
-public import X86.Code.F.Field_g_pow
+public import X86.Code.F.Field_g_pow_4c6df8db
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): a leanXMSS slot's `g_pow` calls
@@ -24,14 +24,14 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `g_pow` call** from a walk's leaf. -/
 theorem gp_call {k ret : Nat} {env : Env}
-    (hgp : Spec (Labels.label X86.Code.F.Field_g_pow.sym) GPow.Pre GPow.Post) (hpre : Pre m) (hx : PX m)
+    (hgp : Spec (Labels.label X86.Code.F.Field_g_pow_4c6df8db.sym) GPow.Pre GPow.Post) (hpre : Pre m) (hx : PX m)
     (h0 : NewCall0XComp.M0 m i d0) {st st1 : MachineState} (hB : XB m i d0 st)
     {lim : List (Nat × Nat × Nat)}
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
       ∃ p ∈ lim, (R m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (R m).toNat + p.2.2)
     (hl : xbLim lim = true) (hk1 : Kept st.data.dmem st1.data.dmem)
     (hdf1 : st1.data.df = st.data.df) (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Field_g_pow.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Field_g_pow_4c6df8db.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st1.data.dmem st2.data.dmem (fun q => (R m).toNat - 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 8) →

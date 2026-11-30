@@ -7,7 +7,7 @@ public import X86.Pilot.StackOpenBasisDefs
 
 The asm: `sample` (`movq 104(%rsp), %rdi`, back at 283 with `lambda` in RDX:RAX); `field::powers(out = frame 1128,
 lambda, frame 64)` (back at 288); `lambdas.split_at(p)` and the assertions (`len - p` borrows, `n + 1 = len - p`,
-`lane_vars > 5`, else the panic at `.LStack_open_open_15`), `__rust_alloc(40 (n + 1), 8)` (back at 309, null a panic);
+`lane_vars > 5`, else the panic at `.LStack_open_open_f2283302_15`), `__rust_alloc(40 (n + 1), 8)` (back at 309, null a panic);
 the closure at frame 1264 (`&captures` 39, the claims' `Vec` 296, `n + 1`, `&lane_vars` 624, the block) and
 `dispatch(n + 1, ClaimBlocks task)` (back at 331); the `Terms` written at frame 304 to 376, to cut 353.
 

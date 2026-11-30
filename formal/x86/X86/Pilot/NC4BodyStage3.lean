@@ -14,7 +14,7 @@ the closure's, the tables' and `at`'s parts, and each task's.
 
 namespace X86.Pilot.NC4BodyStage3
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4BodyModel
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4BodyModel
 open X86.Pilot.NC4BodyModel2 X86.Pilot.NC4BodyModel3 X86.Pilot.NC4BodyModel5 X86.Pilot.NC4BodyModel6
 open X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodyWalks2 X86.Pilot.NC4BodyStage1 X86.Pilot.NC4BodyStage2
 open X86.Pilot.NC4BodySteps12 X86.Pilot.NC4BodySteps13 X86.Pilot.NC4BodySteps14 X86.Pilot.NC4BodySteps15

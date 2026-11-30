@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.DigHMem
-public import X86.Code.F.Field_g_pow
-public meta import X86.Code.F.Hints_digit_hints
+public import X86.Code.F.Field_g_pow_4c6df8db
+public meta import X86.Code.F.Hints_digit_hints_05ea7afd
 public meta import X86.Sym
 
 /-!
@@ -16,11 +16,11 @@ group's first digit, `g_pow(index)` (`P32`).
 namespace X86.Pilot.DigH
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints
+open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 
-def gpL : Label := X86.Code.F.Field_g_pow.sym
+def gpL : Label := X86.Code.F.Field_g_pow_4c6df8db.sym
 
 theorem zext8 : ∀ b < 2 ^ 8, UnOp.apply (.zext .W8) .W32 (BitVec.ofNat 64 b) = BitVec.ofNat 64 b := by
   decide +kernel

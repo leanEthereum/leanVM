@@ -4,7 +4,7 @@ public import X86.Pilot.NewCall0XKit20
 public import X86.Pilot.NewCall0XKit9
 public import X86.Pilot.PushSiteKit
 public import X86.Pilot.GrowOne
-public import X86.Code.F.Grow_one_12
+public import X86.Code.F.Grow_one_24935e26
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): a leanXMSS slot's index loop, its vectors' growth
@@ -114,7 +114,7 @@ theorem vat_keepY (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {d' : D
 
 /-- **A `grow_one` call** on the full vector at frame `ov` from a walk's leaf, the other vector at `ow`. -/
 theorem gr_call {k ret : Nat} {env : Env}
-    (hg : Spec (Labels.label X86.Code.F.Grow_one_12.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16))
+    (hg : Spec (Labels.label X86.Code.F.Grow_one_24935e26.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16))
     (hpre : Pre m) {st st1 : MachineState} (hB : XB m i d0 st) {ov ow : Nat}
     (hov : (ov = 824 ∧ ow = 848) ∨ (ov = 848 ∧ ow = 824)) {es es' : List V}
     (hV : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 ov) es)
@@ -126,7 +126,7 @@ theorem gr_call {k ret : Nat} {env : Env}
       ∃ p ∈ [((0 : Nat), (8 : Nat), (16 : Nat))], (R m).toNat + p.2.1 ≤ q.toNat ∧ q.toNat < (R m).toNat + p.2.2)
     (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrdi : reg st1.data .rdi = SP m + BitVec.ofNat 64 ov)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Grow_one_12.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Grow_one_24935e26.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       VAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 ov) es →

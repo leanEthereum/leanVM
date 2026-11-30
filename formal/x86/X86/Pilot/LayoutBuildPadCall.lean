@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.LayoutBuildPadStep
+public import X86.Pilot.LayoutBuildPadHead
 
 /-!
 # `cpu::layout::build`: `Table::padding`'s call

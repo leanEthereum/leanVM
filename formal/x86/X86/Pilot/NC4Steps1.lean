@@ -13,7 +13,7 @@ the exit for an empty range.
 
 namespace X86.Pilot.NC4Steps1
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4Model
+open X86.Sym X86.Cfg X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4Model
 open X86.Pilot.EndRun (mapped_sub)
 
 @[expose] public section

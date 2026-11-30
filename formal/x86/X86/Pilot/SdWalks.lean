@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Statement_statement_digest
-public meta import X86.Code.F.Statement_statement_digest
+public import X86.Code.F.Statement_statement_digest_33f03de4
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ header itself may be the pair read), region 1 the pair at R14.
 
 namespace X86.Pilot.SdWalks
 
-open X86.Sym X86.Code.F.Statement_statement_digest
+open X86.Sym X86.Code.F.Statement_statement_digest_33f03de4
 
 @[expose] public section
 
@@ -54,17 +54,17 @@ def S52 : SState := (init [288] [(.r12, .ptr 0 72), (.r14, .ptr 0 104), (.r15, .
 def S64 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w77` from directive 77, the copy: region 0 the frame below the header, region 1 the pair at R14. -/
 def S77 : SState := ((init [104, 16] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4).withAlias (.reg .r14) 1 0
-/-- Walk `w86` from directive 86, `.LStatement_statement_digest_7:`. -/
+/-- Walk `w86` from directive 86, `.LStatement_statement_digest_33f03de4_7:`. -/
 def S86 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w84` from directive 84, `movq %r15, %r14`. -/
 def S84 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
-/-- Walk `w91` from directive 91, `.LStatement_statement_digest_9:`. -/
+/-- Walk `w91` from directive 91, `.LStatement_statement_digest_33f03de4_9:`. -/
 def S91 : SState := (init [288] [(.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w100` from directive 100, `movq 24(%rsp), %rdi`. -/
 def S100 : SState := (init [288] [(.rbx, .ptr 0 72), (.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 /-- Walk `w103` from directive 103, `testq %r15, %r15`. -/
 def S103 : SState := (init [288] [(.rbx, .ptr 0 72), (.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
-/-- Walk `w107` from directive 107, `.LStatement_statement_digest_11:`. -/
+/-- Walk `w107` from directive 107, `.LStatement_statement_digest_33f03de4_11:`. -/
 def S107 : SState := (init [288] [(.rbx, .ptr 0 72), (.rsp, .ptr 0 16), (.rbp, .ptr 0 48)]).withAlign 0 4
 
 sym_walk w0 := run code jumps [64] 0 S0
@@ -102,7 +102,7 @@ theorem w0_ret : (loadSym w0.S0.mem 0 280 8 == .load 0 280 8) = true := by decid
 
 theorem w17_ok : (keeps w17.S0 [.rax, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
     w17.S0.reg .rbx == some (.ptr 0 136) &&
-    w17.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1")) &&
+    w17.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.09b481845936")) &&
     w17.S0.reg .rdx == some (.bin .shl .W64 (.load 1 16 8) (.lit 6)) && w17.S0.reg .rsi == some (.load 1 8 8) &&
     w17.S0.reg .rdi == some (.ptr 0 72) && w17.S0.reg .rsp == some (.ptr 0 8) &&
     w17.S0.reg .r12 == some (.ptr 0 72) && w17.S0.reg .r14 == some (.ptr 0 104) &&
@@ -118,7 +118,7 @@ theorem w25_ok : (keeps w25.S0 [.rax, .rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r
   decide +kernel
 
 theorem w28_ok : (keeps w28.S0 [.rax, .r8, .r9, .r10, .r11, .r13, .r15] && w28.S0.reg .rbx == some (.ptr 0 168) &&
-    w28.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1")) &&
+    w28.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.09b481845936")) &&
     w28.S0.reg .rdx == some (.bin .shl .W64 (.load 1 40 8) (.lit 6)) && w28.S0.reg .rsi == some (.load 1 32 8) &&
     w28.S0.reg .rdi == some (.ptr 0 72) && w28.S0.reg .rbp == some (.ptr 0 72) &&
     w28.S0.reg .rsp == some (.ptr 0 8) && w28.S0.reg .r12 == some (.ptr 0 72) &&
@@ -204,7 +204,7 @@ theorem w84_ok : (keeps w84.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r
   decide +kernel
 
 theorem w91_ok : (keeps w91.S0 [.rax, .r8, .r9, .r10, .r11, .r12, .r13] && w91.S0.reg .rbx == some (.ptr 0 72) &&
-    w91.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1")) &&
+    w91.S0.reg .rcx == some (.un .trunc .W32 (.label ".Lanon.09b481845936")) &&
     w91.S0.reg .rdx == some (.load 0 88 8) && w91.S0.reg .rsi == some (.load 0 80 8) &&
     w91.S0.reg .rdi == some (.ptr 0 72) && w91.S0.reg .rbp == some (.ptr 0 48) &&
     w91.S0.reg .rsp == some (.ptr 0 8) && w91.S0.reg .r14 == some (.load 0 80 8) &&

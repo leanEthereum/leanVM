@@ -12,14 +12,14 @@ public import X86.Pilot.AHxInvInv
 
 namespace X86.Pilot.AHxInv
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec
   X86.Pilot.ExecScalarsCuts X86.Pilot.PBits X86.Pilot.PutModel X86.Cfg X86.Pilot.ExecPages
 
 @[expose] public section
 
 /-- `F128::inv`. -/
-def invL : Label := "_RNvMNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x2NtB2_4F1283inv"
+def invL : Label := "_RNvMNtNtCsfbRHrTo4UN0_17stable_primitives5field8gf2_64x2NtB2_4F1283inv"
 
 /-- `w33`'s conditions: `word_at`'s tag, `fp + dst` past `MAX_CELLS`, the word zero. -/
 def byteS : SBool := .not (.cmp .eq .W8 (.load 0 72 1) (.lit 0))

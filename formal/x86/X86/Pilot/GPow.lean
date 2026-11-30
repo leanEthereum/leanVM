@@ -3,8 +3,8 @@ module
 public import X86.Pilot.ClmulLow
 public import X86.Pilot.XmulXAt
 public import X86.Pilot.VecLanes
-public import X86.Code.F.Program_g_pow
-public meta import X86.Code.F.Program_g_pow
+public import X86.Code.F.Program_g_pow_e150fc98
+public meta import X86.Code.F.Program_g_pow_e150fc98
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -19,7 +19,7 @@ for bits 63..126 (`rev_clmul`), then the reduction (`red64`). A bit reversal is 
 
 namespace X86.Pilot.GPow
 
-open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow
+open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow_e150fc98
 
 @[expose] public section
 
@@ -190,10 +190,10 @@ theorem red_eq (a b : BitVec 64) :
 
 /-! ## The walks -/
 
-def loL : Label := "_RNvNtCsaLbVFTWdKgj_3isa7program5G_LOW"
-def hiL : Label := "_RNvNtCsaLbVFTWdKgj_3isa7program6G_HIGH"
-def mL : Label := ".LCPI90_0"
-def clL : Label := "_RNvNtCskJOmfFTGJj7_8verifier5field9clmul_low"
+def loL : Label := "_RNvNtCsbGroKH0PH6o_3isa7program5G_LOW"
+def hiL : Label := "_RNvNtCsbGroKH0PH6o_3isa7program6G_HIGH"
+def mL : Label := ".LCPI.Program_g_pow_e150fc98.0"
+def clL : Label := "_RNvNtCsfS5akGJsFWA_8verifier5field9clmul_low"
 
 /-- `e & 0xFFFF`, `e >> 16` and `e`, as the binary computes them. -/
 def loS : Sym := .un (.zext .W16) .W32 (.reg .rdi)

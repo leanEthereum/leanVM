@@ -11,12 +11,12 @@ public import X86.Pilot.DlogEntry
 
 namespace X86.Pilot.Dlog
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog_53c7eb9e
   X86.Pilot.DlogWalks X86.Pilot.RustAllocKit
 
 @[expose] public section
 
-def goiL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
+def goiL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
 
 theorem trunc_lt {n : Nat} (h : n < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 n) = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq

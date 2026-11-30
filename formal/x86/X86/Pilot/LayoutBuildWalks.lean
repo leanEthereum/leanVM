@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_build
-public meta import X86.Code.F.Layout_build
+public import X86.Code.F.Layout_build_449cb0cf
+public meta import X86.Code.F.Layout_build_449cb0cf
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ the program's 24. `wE` runs from the entry to block 6 (`g_powers`' count zero), 
 
 namespace X86.Pilot.LayoutBuildWalks
 
-open X86 X86.Sym X86.Code.F.Layout_build
+open X86 X86.Sym X86.Code.F.Layout_build_449cb0cf
 
 @[expose] public section
 
@@ -46,24 +46,8 @@ def frameOk (S : SState) : Bool :=
     loadSym S.mem 0 736 8 == .reg .r15 && loadSym S.mem 0 744 8 == .reg .rbp &&
     loadSym S.mem 0 752 8 == .load 0 752 8
 
-theorem wE_ok : (wE.S1.reg .rax == some (.lit 8) && wE.S1.reg .rdi == some (.lit 0) && wE.S1.reg .rbx == some gS &&
-    wE.S1.reg .r13 == some (.reg .rcx) && wE.S1.reg .r14 == some (.ptr 1 0) && wE.S1.reg .r15 == some (.reg .rdi) &&
-    wE.S1.reg .rsp == some (.ptr 0 8) && frameOk wE.S1 &&
-    writesWithin wE.S1 [(0, 24, 32), (0, 600, 608), (0, 704, 752)] &&
-    wE.S1.regions == [760, 248, 24] &&
-    wE.S2.reg .rdi == some (.bin .mul .W64 gS (.lit 8)) && wE.S2.reg .rbx == some gS &&
-    wE.S2.reg .r13 == some (.reg .rcx) && wE.S2.reg .r14 == some (.ptr 1 0) && wE.S2.reg .r15 == some (.reg .rdi) &&
-    wE.S2.reg .rsp == some (.ptr 0 0) && frameOk wE.S2 &&
-    writesWithin wE.S2 [(0, 0, 8), (0, 24, 32), (0, 600, 608), (0, 704, 752)] &&
-    wE.S2.regions == [760, 248, 24]) = true := by
-  decide +kernel
-
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
-
-theorem wM_ok : (wM.S0.reg .rdi == some (.reg .rbx) && wM.S0.reg .rsp == some (.ptr 0 8) &&
-    keeps wM.S0 [.rax, .rbx, .r13, .r14, .r15] && wM.S0.mem == [] && wM.S0.regions == [760]) = true := by
-  decide +kernel
 
 end
 

@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_23
-public meta import X86.Code.F.New_call_23
+public import X86.Code.F.New_call_50580ca7
+public meta import X86.Code.F.New_call_50580ca7
 public meta import X86.Sym
 
 /-!
@@ -19,14 +19,14 @@ accumulators' spill before `reduce`), 416..544 the broadcast weight (`reduce`'s 
 
 namespace X86.Pilot.ExpandWalks
 
-open X86.Sym X86.Code.F.New_call_23
+open X86.Sym X86.Code.F.New_call_50580ca7
 
 @[expose] public section
 
 def partL : Label :=
-  "_RINvNtCskB3gjX9qNab_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECsadhuIQTyA0g_19stable_lean_vm_core"
-def mbuL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+  "_RINvNtCsfbRHrTo4UN0_17stable_primitives11multilinear7partialNtNtNtB4_5field6gf2_643F64ECs6aX68PUoJQI_19stable_lean_vm_core"
+def mbuL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- Accumulator `r` (YMM `r + 1`) at the term head: four environment variables. -/
 def vz (r : Nat) : VSym := .lanes4 (.var (4 * r)) (.var (4 * r + 1)) (.var (4 * r + 2)) (.var (4 * r + 3))

@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.State
-public meta import X86.Code.F.State
+public import X86.Code.F.State_81c6c04b
+public meta import X86.Code.F.State_81c6c04b
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ before the element read, which owns a region only once its index is checked.
 
 namespace X86.Pilot.LayerState
 
-open X86.Sym X86.Code.F.State
+open X86.Sym X86.Code.F.State_81c6c04b
 
 @[expose] public section
 

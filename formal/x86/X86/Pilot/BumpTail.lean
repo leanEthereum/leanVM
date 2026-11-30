@@ -15,7 +15,7 @@ namespace X86.Pilot.Bump
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExecPages X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsKeep
   X86.Pilot.ExecScalarsMemCall X86.Pilot.PutStore X86.Pilot.Put X86.Pilot.ExecScalarsMemSpec
-  X86.Pilot.ExecScalarsCuts X86.Code.F.Bump_access_counts
+  X86.Pilot.ExecScalarsCuts X86.Code.F.Bump_access_counts_e4dfe3e1
 
 @[expose] public section
 

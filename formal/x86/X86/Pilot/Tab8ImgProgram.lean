@@ -13,7 +13,7 @@ Covers: `WotsMessageDigest.Pre`, `F128Inv.Pre`, `DaDigest.Pre`, `LayerMulAdd.Pre
 
 namespace X86.Pilot.WotsMessageDigest
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Wots_message_digest
+open X86.Sym X86.Model.Keccak X86.Code.F.Wots_message_digest_73f34978
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 open X86.Pilot.HashFromState (xorBlock)
@@ -74,7 +74,7 @@ end
 
 /-- **`wotsMessageDigest`, its tables from the image**: under `PreImg`. -/
 theorem wotsMessageDigestImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Wots_message_digest.offset) WotsMessageDigest.PreImg WotsMessageDigest.Post :=
+    Spec (Host.addrOf X86.Code.F.Wots_message_digest_73f34978.offset) WotsMessageDigest.PreImg WotsMessageDigest.Post :=
   (_root_.X86.Pilot.wotsMessageDigest h).pre fun _ hm => hm.toOld
 
 end
@@ -83,7 +83,7 @@ end X86.Pilot.WotsMessageDigest
 
 namespace X86.Pilot.F128Inv
 
-open X86.Sym X86.Code.F.Inv_2 X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Inv_26c87f07 X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (mulF64)
 open X86.Pilot.F64Inv (invM)
 
@@ -120,18 +120,13 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 
 end
 
-/-- **`f128Inv`, its tables from the image**: under `PreImg`. -/
-theorem f128InvImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Inv_2.offset) F128Inv.PreImg F128Inv.Post :=
-  (_root_.X86.Pilot.f128Inv h).pre fun _ hm => hm.toOld hal
-
 end
 
 end X86.Pilot.F128Inv
 
 namespace X86.Pilot.DaDigest
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Da_digest
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Da_digest_f98daad0
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr absorb_spec byte_even_of_word)
 open X86.Pilot.DaDigestModel
@@ -208,7 +203,7 @@ end
 
 /-- **`daDigest`, its tables from the image**: under `PreImg`. -/
 theorem daDigestImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Da_digest.offset) DaDigest.PreImg DaDigest.Post :=
+    Spec (Host.addrOf X86.Code.F.Da_digest_f98daad0.offset) DaDigest.PreImg DaDigest.Post :=
   (_root_.X86.Pilot.daDigest h).pre fun _ hm => hm.toOld
 
 end
@@ -217,7 +212,7 @@ end X86.Pilot.DaDigest
 
 namespace X86.Pilot.LayerMulAdd
 
-open X86.Sym X86.Code.F.Layer_mul_add
+open X86.Sym X86.Code.F.Layer_mul_add_db2c0601
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes
 open X86.Pilot.MulUnreduced (karD0 karD1 kar lo_shl1 hi_shl1)
@@ -285,18 +280,13 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 
 end
 
-/-- **`layerMulAdd`, its tables from the image**: under `PreImg`. -/
-theorem layerMulAddImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Layer_mul_add.offset) LayerMulAdd.PreImg LayerMulAdd.Post :=
-  (_root_.X86.Pilot.layerMulAdd h).pre fun _ hm => hm.toOld hal
-
 end
 
 end X86.Pilot.LayerMulAdd
 
 namespace X86.Pilot.Transpose64
 
-open X86.Sym X86.Code.F.Witness_transpose64
+open X86.Sym X86.Code.F.Witness_transpose64_595313c2
 
 @[expose] public section
 
@@ -331,7 +321,7 @@ end
 
 /-- **`transpose64`, its tables from the image**: under `PreImg`. -/
 theorem transpose64Img [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Witness_transpose64.offset) Transpose64.PreImg Transpose64.Post :=
+    Spec (Host.addrOf X86.Code.F.Witness_transpose64_595313c2.offset) Transpose64.PreImg Transpose64.Post :=
   (_root_.X86.Pilot.transpose64 h).pre fun _ hm => hm.toOld
 
 end

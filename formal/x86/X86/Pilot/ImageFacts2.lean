@@ -92,15 +92,15 @@ theorem transposeBytes_tables (h : ImageLoaded m) :
 
 /-- **`transpose_bits`' constants**, `NC3BodyS218Ln.Tab`. -/
 theorem nc3_tab (h : ImageLoaded m) : NC3BodyS218Ln.Tab m where
-  a5 := word_img0 h ".LCPI114_5" (by decide +kernel) (by decide +kernel)
-  b5 := word_img h ".LCPI114_5" 8 (by decide +kernel) (by decide +kernel)
-  a6 := word_img0 h ".LCPI114_6" (by decide +kernel) (by decide +kernel)
-  b6 := word_img h ".LCPI114_6" 8 (by decide +kernel) (by decide +kernel)
-  a3 := word_img0 h ".LCPI114_3" (by decide +kernel) (by decide +kernel)
-  b3 := word_img h ".LCPI114_3" 8 (by decide +kernel) (by decide +kernel)
-  c3 := word_img h ".LCPI114_3" 16 (by decide +kernel) (by decide +kernel)
-  d3 := word_img h ".LCPI114_3" 24 (by decide +kernel) (by decide +kernel)
-  a7 := word_img0 h ".LCPI114_7" (by decide +kernel) (by decide +kernel)
+  a5 := word_img0 h ".LCPI.Product_block_sums_9273493d.5" (by decide +kernel) (by decide +kernel)
+  b5 := word_img h ".LCPI.Product_block_sums_9273493d.5" 8 (by decide +kernel) (by decide +kernel)
+  a6 := word_img0 h ".LCPI.Product_block_sums_9273493d.6" (by decide +kernel) (by decide +kernel)
+  b6 := word_img h ".LCPI.Product_block_sums_9273493d.6" 8 (by decide +kernel) (by decide +kernel)
+  a3 := word_img0 h ".LCPI.Product_block_sums_9273493d.3" (by decide +kernel) (by decide +kernel)
+  b3 := word_img h ".LCPI.Product_block_sums_9273493d.3" 8 (by decide +kernel) (by decide +kernel)
+  c3 := word_img h ".LCPI.Product_block_sums_9273493d.3" 16 (by decide +kernel) (by decide +kernel)
+  d3 := word_img h ".LCPI.Product_block_sums_9273493d.3" 24 (by decide +kernel) (by decide +kernel)
+  a7 := word_img0 h ".LCPI.Product_block_sums_9273493d.7" (by decide +kernel) (by decide +kernel)
 
 /-- **`F64::inv`'s steps**, `F64Inv.Pre`'s `tAt` (also `Dlog`'s, `LogBelow`'s, `ExecDlogAt`'s, `ExecLogAt`'s,
 `F128Inv`'s, `Round`'s, `WhirCommit`'s, `NC10RowTab`'s `inv`). -/
@@ -152,7 +152,7 @@ structure Aligned : Prop where
   eqTable : EqTableSerial.T.toNat % 16 = 0
   pv1 : PairValuesModel.T1.toNat % 32 = 0
   /-- `NC38.T`'s (`eq_table`'s pool task). -/
-  nc38 : (Labels.label ".LCPI290_0").toBitVec.toNat % 16 = 0
+  nc38 : (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec.toNat % 16 = 0
 
 /-- **The alignments hold where every data item is at its address in the binary.** -/
 theorem Aligned.of_atBinary (hb : image.AtBinary) : Aligned where

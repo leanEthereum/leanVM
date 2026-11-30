@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ApplyHintWalks
 public import X86.Spec.CallFrame
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ or `F128::inv` called on it. `w45`: the inverse put. Region 0 is the frame, RSP 
 
 namespace X86.Pilot.AHxInv
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 
 @[expose] public section
 

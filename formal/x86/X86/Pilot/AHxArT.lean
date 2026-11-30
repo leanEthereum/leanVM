@@ -14,13 +14,13 @@ registers the entry's.
 
 namespace X86.Pilot.AHxAr
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsMemSpec X86.Cfg
 
 @[expose] public section
 
 /-- `cpu::execute::alloc`. -/
-def allocL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute5alloc"
+def allocL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute5alloc"
 
 variable [AllocModel] [XHost]
 

@@ -32,7 +32,7 @@ def RwY (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
 
 /-- **A `replay_whir` call** from a walk's leaf. -/
 theorem rw_call {k ret n r : Nat} {env : Env}
-    (hrw : Spec (Labels.label X86.Code.F.Whir_replay_whir.sym) NewCall0CQv.PreI RV2.Post)
+    (hrw : Spec (Labels.label X86.Code.F.Whir_replay_whir_ccdce52b.sym) NewCall0CQv.PreI RV2.Post)
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m lim))
@@ -41,7 +41,7 @@ theorem rw_call {k ret n r : Nat} {env : Env}
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrdi : reg st1.data .rdi = T m)
     (hrsi : reg st1.data .rsi = BitVec.ofNat 64 n) (hn : n < 2 ^ 64)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 r) (hr : r < 2 ^ 64)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Whir_replay_whir.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Whir_replay_whir_ccdce52b.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim m lim q ∨ RwY m st.data.dmem q) →

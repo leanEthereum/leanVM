@@ -3,8 +3,8 @@ module
 public import X86.Pilot.MallocKit
 public import X86.Pilot.GPowersTask
 public import X86.Pilot.HashFromState
-public import X86.Code.F.Statement_list_split
-public meta import X86.Code.F.Statement_list_split
+public import X86.Code.F.Statement_list_split_51ac7473
+public meta import X86.Code.F.Statement_list_split_51ac7473
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ joined by `malloc`'s and `g_pow`'s contracts.
 
 namespace X86.Pilot.ListSplit
 
-open X86.Sym X86.Code.F.Statement_list_split X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Statement_list_split_51ac7473 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -129,7 +129,7 @@ theorem restS_eval [Labels] (E : Env) : restS.eval E = BitVec.ofNat 64 ((E.regs 
   omega
 
 /-- The callee. -/
-def gL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def gL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
 /-- The caller's words: the pushes and the return address. -/
 def ws (m : MachineData) : List (Nat × BitVec 64) :=

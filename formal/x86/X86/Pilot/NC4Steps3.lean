@@ -12,7 +12,7 @@ From the fold's end through `memcpy` of the accumulator to 6752 (`cstep`) and `m
 
 namespace X86.Pilot.NC4Steps3
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1
   X86.Pilot.NC4Steps2
 open X86.Pilot.EndRun (mapped_sub)
 

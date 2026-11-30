@@ -12,7 +12,7 @@ outside the registry and the stack are as they were. `w31` stores the point's `V
 
 namespace X86.Pilot.FromSums
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums_9778c5b9
 
 @[expose] public section
 

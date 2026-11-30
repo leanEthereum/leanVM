@@ -113,7 +113,7 @@ def hdLim (lim : List (Nat × Nat × Nat)) : Bool :=
 
 /-- **A `th` call** from a walk's leaf: the output at frame `oo`, the tweak at `ot`, `n` bytes of payload at `op`. -/
 theorem th_call {k ret : Nat} {env : Env}
-    (hth : Spec (Labels.label X86.Code.F.Hash_th_2.sym) XmssTh.Pre XmssTh.Post) (hpre : Pre m) (hx : PX m)
+    (hth : Spec (Labels.label X86.Code.F.Hash_th_f3ef5305.sym) XmssTh.Pre XmssTh.Post) (hpre : Pre m) (hx : PX m)
     (h0 : NewCall0XComp.M0 m i d0) {st st1 : MachineState} (hB : XB m i d0 st) {hs : List Strm}
     (hH : HAt d0 st.data.dmem (SP m + BitVec.ofNat 64 176) hs) {lim : List (Nat × Nat × Nat)}
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -124,7 +124,7 @@ theorem th_call {k ret : Nat} {env : Env}
     (hrdi : reg st1.data .rdi = SP m + BitVec.ofNat 64 oo) (hrsi : reg st1.data .rsi = xT m i + BitVec.ofNat 64 16)
     (hrdx : reg st1.data .rdx = SP m + BitVec.ofNat 64 ot) (hrcx : reg st1.data .rcx = SP m + BitVec.ofNat 64 op)
     (hr8 : reg st1.data .r8 = BitVec.ofNat 64 n)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Hash_th_2.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Hash_th_f3ef5305.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       HAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 176) hs →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →

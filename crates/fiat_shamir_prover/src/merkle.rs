@@ -22,6 +22,7 @@ pub use keccak256::hash_pair;
 /// Prover side: the paths of `positions` in a tree of `num_leaves` leaves held in pieces. `node(level, i)` is node `i`
 /// of `level`, leaves at level 0, and the leaf at `q` is the words `row(q)` behind the zeros that make it
 /// `leaf_words` long.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn open<R: ExactSizeIterator<Item = u64>>(
     num_leaves: usize,
     positions: &[usize],

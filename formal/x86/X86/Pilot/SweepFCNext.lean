@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SweepFCCol
-public meta import X86.Code.F.Cpu_finish_claims
+public meta import X86.Code.F.Cpu_finish_claims_232c408a
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ next table's head, or after the last, the call of `vec![F128::ZERO; placements[M
 namespace X86.Pilot.SweepFC
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ColKappa
-  X86.Pilot.SweepFCWalks X86.Code.F.Cpu_finish_claims
+  X86.Pilot.SweepFCWalks X86.Code.F.Cpu_finish_claims_232c408a
 
 @[expose] public section
 
@@ -68,7 +68,7 @@ theorem colNext {k : Nat} (hp : Placed code k) {m0 : MachineData} (hpre : Pre m0
     exact .done _ (.inr ((hnx st1 hm1).2 he hpc1))
 
 /-- `from_elem`'s label. -/
-def feL : Label := X86.Code.F.From_elem_2.sym
+def feL : Label := X86.Code.F.From_elem_7ea7f35c.sym
 
 /-- At the call of `from_elem` after the last table. -/
 structure AtFE (k : Nat) (m0 : MachineData) (st : MachineState) : Prop where

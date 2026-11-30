@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.RVKcLvDefs
 public import X86.Pilot.RVKcStepL
-public meta import X86.Code.F.Keccak_replay_keccak
+public meta import X86.Code.F.Keccak_replay_keccak_72c08093
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ namespace X86.Pilot.RVKc
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf)
-open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak
+open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak_72c08093
 open X86.Pilot.RVKcLv
 
 @[expose] public section

@@ -17,7 +17,7 @@ null trap excluded by libc's nonnull `malloc`). Region 0 of both walks is based 
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LayoutBuildWalks
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 
 @[expose] public section
 

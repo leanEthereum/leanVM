@@ -42,6 +42,7 @@ impl Bytecode {
 
     /// From the multilinear's values on the hypercube, LSB-first: what `isa::Program::stacked_bytecode` returns.
     /// Rejects a bytecode that is not the encoding of a program (`is_valid_encoding_of_a_leanisa_program`).
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn new(stacked_bytecode: &[u64]) -> Result<Self, VerifierError> {
         require(
             is_valid_encoding_of_a_leanisa_program(stacked_bytecode),
@@ -81,6 +82,7 @@ impl Bytecode {
     ///
     /// The low coordinates' eq table weighs the values of a block, and the high coordinates' weighs the blocks. Within
     /// a block, the weights of a value's positions are summed before it multiplies them, once per distinct value.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn evaluate(&self, point: &[E]) -> Result<E, VerifierError> {
         require(
             point.len() < 64 && self.len == 1 << point.len(),
@@ -104,6 +106,7 @@ impl Bytecode {
     }
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
     let n = stacked_bytecode.len() >> BUS_BITS;
     let instruction = |pc: usize| {

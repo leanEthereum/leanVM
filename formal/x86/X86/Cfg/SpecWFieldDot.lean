@@ -16,7 +16,7 @@ frame); `mul_unreduced`'s accumulator in the frame (`inG`), `field::mul` writing
 
 namespace X86.Pilot.FieldDot
 
-open X86.Sym X86.Code.F.Field_dot
+open X86.Sym X86.Code.F.Field_dot_132b9ce2
 
 theorem wE_w : allWithin (run code jumps [10] 0 SE) [(0, 0, 48)] = true := by decide +kernel
 theorem wP_w : allWithin (run code jumps [45, 155, 167] 10 SG) [(0, 0, 864)] = true := by decide +kernel
@@ -64,7 +64,7 @@ end X86.Pilot.FieldDot
 
 namespace X86.Pilot.FieldDot
 
-open X86.Sym X86.Model X86.Code.F.Field_dot
+open X86.Sym X86.Model X86.Code.F.Field_dot_132b9ce2
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.XmulXAt (redX redX_eval)
 open X86.Pilot.ReduceMap (red64)

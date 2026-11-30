@@ -13,7 +13,7 @@ namespace X86.Pilot.PBits
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.PutModel X86.Pilot.ExecScalarsMemCall
   X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsCuts X86.Pilot.Put X86.Pilot.PBitsWalks
-  X86.Code.F.Execute_put_bits
+  X86.Code.F.Execute_put_bits_5c09a072
 
 @[expose] public section
 

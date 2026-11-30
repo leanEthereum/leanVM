@@ -13,7 +13,7 @@ lengths) and the blocks `x`, `y`, the constant and zeros, to the `k` loop's firs
 
 namespace X86.Pilot.PairSteps4
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv X86.Pilot.PairSteps
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv X86.Pilot.PairSteps
 open X86.Pilot.PairSteps2
 open X86.Pilot.Along (along)
 

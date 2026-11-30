@@ -13,7 +13,7 @@ precondition holds the final `assert_eq` (`Pre.runsOk`); the pushes never grow t
 
 namespace X86.Pilot.GrpOrd
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_group_order
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_group_order_2b94b1a9
 
 @[expose] public section
 

@@ -94,7 +94,7 @@ theorem nin_fr (hpre : Pre m) {d1 : DataMem} (hmR : Mapped d1 (R m) 3392) {q : B
 
 /-- **A `replay_sumcheck` call** with the challenges' vector, from a walk's leaf. -/
 theorem rs_call {k ret c n : Nat} {env : Env}
-    (hrs : Spec (Labels.label X86.Code.F.Transcript_replay_sumcheck.sym) ReplaySc.PreImg ReplaySc.Post)
+    (hrs : Spec (Labels.label X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym) ReplaySc.PreImg ReplaySc.Post)
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m lim))
@@ -106,7 +106,7 @@ theorem rs_call {k ret c n : Nat} {env : Env}
     (hrcx : reg st1.data .rcx = R m + BitVec.ofNat 64 592)
     (hcap : word st1.data.dmem (R m + BitVec.ofNat 64 592) = 0)
     (hlen : word st1.data.dmem (R m + BitVec.ofNat 64 608) = 0)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Transcript_replay_sumcheck.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       (∀ o, 16 ≤ o → o + 8 ≤ 1232 → o + 8 ≤ 592 ∨ 616 ≤ o →

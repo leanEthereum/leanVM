@@ -55,6 +55,7 @@ pub fn whir_queries(log_n: usize, log_inv_rate: usize) -> Option<&'static [usize
 }
 
 /// The opening shape at this size and rate: the ladder geometry, then the tabulated query counts.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn derive_config(log_n: usize, log_inv_rate: usize) -> Result<WhirConfig, VerifierError> {
     let queries = whir_queries(log_n, log_inv_rate).ok_or(VerifierError::WhirShape)?;
     let mut folds = vec![INITIAL_FOLDING_FACTOR];
@@ -138,6 +139,7 @@ impl Subspace {
 }
 
 /// `X_c(x) = prod_{i: c_i = 1} What_i(x)` for every `c < count`, from `What_i(x)` (Annex D's novel basis).
+#[cfg_attr(leanvm_fv, inline(never))]
 fn novel_basis(what: &[K], count: usize) -> Vec<K> {
     let mut basis = vec![K(1)];
     for &value in what {
@@ -187,6 +189,7 @@ fn fold_row(mut values: Vec<E>, x: K, rounds: &[FoldRound]) -> E {
 /// Each query contributes the novel-basis column weight of doc annex D, Lemma
 /// lem:colweight, `prod_k (1 + p_k (1 + W-hat_k(x_q)))`, scaled by its power of
 /// the level's batching challenge.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn induced_weight(message_log: usize, queries: &[u64], query_weights: &[E], point: &[E]) -> Result<E, VerifierError> {
     require(point.len() == message_log, VerifierError::InducedBasisDimensions)?;
     let subspace = Subspace::new(message_log);
@@ -216,6 +219,7 @@ struct GluedClaim {
 }
 
 /// [`verify_whir`]'s transcript alone, for a replay: every level's rounds, openings and queries, no value computed.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn replay_whir(transcript: &mut Transcript, log_n: usize, log_inv_rate: usize) -> Result<(), VerifierError> {
     let config = derive_config(log_n, log_inv_rate)?;
     let mut folded = 0;
@@ -257,6 +261,7 @@ pub(crate) fn replay_whir(transcript: &mut Transcript, log_n: usize, log_inv_rat
 /// point. A non-final level then commits the folded lane's low part, sends its high part, and glues its OOD claim
 /// and its queries, each opened row folded as the lanes were and corrected by the high part. The final level sends
 /// the whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn verify_whir(
     transcript: &mut Transcript,
     log_n: usize,

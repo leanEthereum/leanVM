@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdCells
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ and RBX its ends) and puts an empty `Vec<u8>` there: the head after no turn (`Hd
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 
 @[expose] public section

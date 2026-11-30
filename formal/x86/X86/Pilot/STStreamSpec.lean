@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STStreamEnd
-public meta import X86.Code.F.Stream
+public meta import X86.Code.F.Stream_8ace1ff9
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ name, to the hit's return or the miss), `toZ` (the name's copy), `from64` (the c
 
 namespace X86.Pilot.STStream
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Code.F.Stream
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Code.F.Stream_8ace1ff9
 
 @[expose] public section
 

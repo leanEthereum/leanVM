@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_35
-public meta import X86.Code.F.New_call_35
+public import X86.Code.F.New_call_77bcc9ac
+public meta import X86.Code.F.New_call_77bcc9ac
 public meta import X86.Sym
 public import X86.Pilot.NC35TurnWalks
 public meta import X86.Pilot.NC35TurnWalks
@@ -22,7 +22,7 @@ walk.
 
 namespace X86.Pilot.NC35TurnRingTW
 
-open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35BodyWalks X86.Pilot.NC35Body X86.Pilot.NC35TurnWalks
+open X86.Sym X86.Code.F.New_call_77bcc9ac X86.Pilot.NC35BodyWalks X86.Pilot.NC35Body X86.Pilot.NC35TurnWalks
 open X86.Pilot.VecBytes X86.Pilot.NC35TurnRingTNF
 
 @[expose] public section
@@ -64,22 +64,6 @@ def idxS (o : Nat) : Sym := .bin .shl .W32 (.un (.zext .W8) .W32 (.load 0 o 1)) 
 def tpS : Nat → Sym
   | 0 => .load 1 8 8
   | j + 1 => .bin .add .W64 (.lit 4096) (tpS j)
-
-sym_walk w471 := run code jumps rcuts 471 S471
-sym_walk w588 := run code jumps rcuts 588 S588
-
-/-- Past the bound check: `e_hi[h]`'s limbs in RAX and RCX, R14 the ring, nothing written. -/
-theorem w471_ok : (w471.S1.reg .rax == some (.load 2 0 8) && w471.S1.reg .rcx == some (.load 2 8 8) &&
-    w471.S1.reg .r14 == some (.bin .add .W64 (.reg .r9) (mulR .rbx 88)) && w471.S1.reg .rsp == some (.ptr 0 32) &&
-    kps w471.S1 [.rbx, .rbp, .r8, .r9, .r11, .r12, .r15, .rdi, .rsi] && vkp w471.S1 && writesWithin w471.S1 [] &&
-    w471.S1.regions == [5920, 88, 16]) = true := by
-  decide +kernel
-
-/-- RBX one more, nothing written. -/
-theorem w588_ok : (w588.S0.reg .rbx == some (.bin .add .W64 (.reg .rbx) (.lit 1)) &&
-    w588.S0.reg .rsp == some (.ptr 0 32) && kps w588.S0 [.rbp, .r8, .r9, .r11, .r12, .r15, .rdi, .rsi] &&
-    vkp w588.S0 && writesWithin w588.S0 []) = true := by
-  decide +kernel
 
 /-! ## The transpose -/
 

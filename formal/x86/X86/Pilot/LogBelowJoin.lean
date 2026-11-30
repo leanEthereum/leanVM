@@ -11,13 +11,13 @@ returns, else `note(K)` (`At73`). `step73`: `w73`, the tag 1, to the exit.
 
 namespace X86.Pilot.LogBelow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below_bcb8c248
   X86.Pilot.LogBelowWalks
 
 @[expose] public section
 
 /-- The label of `GPow::note`. -/
-def noteL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
+def noteL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
 
 /-- `bound ≤ K` as `CMP` then `JBE` leaves it. -/
 theorem le_val (B X : BitVec 64) :

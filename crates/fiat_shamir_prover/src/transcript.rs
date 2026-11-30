@@ -125,6 +125,7 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
 
     /// [`Self::grind`] of `bits > 0`, then [`Self::sample`], stepping past passing nonces whose challenge is not
     /// `usable`: a verifier accepts any passing nonce.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn grind_sample(&mut self, bits: u32, usable: impl Fn(F) -> bool) -> F {
         let mut from = 0;
         loop {

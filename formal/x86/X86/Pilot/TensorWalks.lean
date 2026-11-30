@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.Whir_induce_tensor
-public meta import X86.Code.F.Whir_induce_tensor
+public import X86.Code.F.Whir_induce_tensor_7ea3d1ab
+public meta import X86.Code.F.Whir_induce_tensor_7ea3d1ab
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ multiply loop's (46).
 
 namespace X86.Pilot.TensorWalks
 
-open X86 X86.Sym X86.Code.F.Whir_induce_tensor
+open X86 X86.Sym X86.Code.F.Whir_induce_tensor_7ea3d1ab
 
 @[expose] public section
 

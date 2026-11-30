@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NodeAggKit2
 public import X86.Pilot.NodeAggWalks
 import all X86.Pilot.NodeAggWalks
-public meta import X86.Code.F.Node_aggregate_with
+public meta import X86.Code.F.Node_aggregate_with_457a6d33
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ namespace X86.Pilot.NodeAggStepDa
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs X86.Pilot.NodeAggCuts
-open X86.Pilot.NodeAggKit X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with
+open X86.Pilot.NodeAggKit X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with_457a6d33
 
 @[expose] public section
 

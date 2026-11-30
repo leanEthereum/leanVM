@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Spec_extend_with_2
-public meta import X86.Code.F.Spec_extend_with_2
+public import X86.Code.F.Spec_extend_with_e5b0e19e
+public meta import X86.Code.F.Spec_extend_with_e5b0e19e
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ region 2.
 
 namespace X86.Pilot.SpecExtendWith2
 
-open X86.Sym X86.Code.F.Spec_extend_with_2
+open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e
 
 @[expose] public section
 

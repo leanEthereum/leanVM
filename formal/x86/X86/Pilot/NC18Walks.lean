@@ -2,9 +2,9 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_18
-public import X86.Code.F.Leaves
-public meta import X86.Code.F.New_call_18
+public import X86.Code.F.New_call_d408634f
+public import X86.Code.F.Leaves_4f5325c5
+public meta import X86.Code.F.New_call_d408634f
 public meta import X86.Sym
 
 /-!
@@ -19,12 +19,12 @@ the dispatches (54, 108), the lane head (68). The lane walks (`wL j`, `wC j`) ar
 
 namespace X86.Pilot.NC18Walks
 
-open X86.Sym X86.Code.F.New_call_18
+open X86.Sym X86.Code.F.New_call_d408634f
 
 @[expose] public section
 
 /-- `stable_lean_vm_core::leaf::Formula::leaves`. -/
-def leavesL : Label := X86.Code.F.Leaves.sym
+def leavesL : Label := X86.Code.F.Leaves_4f5325c5.sym
 
 def cuts : List Nat := [20, 31, 46, 54, 68, 81, 100, 108]
 

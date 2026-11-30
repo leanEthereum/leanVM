@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GrindNFull
 public import X86.Pilot.AddScalarStore
-public meta import X86.Code.F.Grind
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ the contract (`spec`, `grind_from`'s and `grow_one`'s contracts at their labels)
 namespace X86.Pilot.GrindN
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrindNWalks
-  X86.Code.F.Grind X86.Pilot.ProverTr
+  X86.Code.F.Grind_ce796b59 X86.Pilot.ProverTr
 open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf self_ptr growL elem2 shl4 keepM in_below)
 
 @[expose] public section

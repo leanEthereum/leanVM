@@ -10,7 +10,7 @@ public import X86.Pilot.WhirCommitPDDefs
 `log_inv_rate..split` on each block of layer `log_inv_rate`: `ticG`, `Args.cwT`), then each block of layer `split`.
 
 The cuts: `H282` (past the division `len / n_lanes`), `H308 j` (the search for `split` at layer `j`), `T328`
-(`top_layers`' entry, `split > log_inv_rate`), `L421` (`.LWhir_commit_words_69`: the blocks' `Vec` next, the codeword
+(`top_layers`' entry, `split > log_inv_rate`), `L421` (`.LWhir_commit_words_41efdcb8_69`: the blocks' `Vec` next, the codeword
 `cwT`). The steps: `S1Ok` (`A272` to `H282`), `S2Ok` (to the blocks, or the search), `S3Ok` (a turn of the search),
 `TopOk` (`top_layers`, `New_call_26`'s dispatch), `RestLOk` (the blocks, the tree, the return). `restA_of`:
 `RestAOk` from them, the search by the layers left.
@@ -169,7 +169,7 @@ structure T328 (SX k : Nat) (m : MachineData) (st : MachineState) : Prop where
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 (argsOf m).cwLen
   r13 : st.data.regs.get64 .r13 = fw m st.data.dmem 176
 
-/-- **Before the blocks** (`.LWhir_commit_words_69`): the codeword `cwT`, `split` at `G + 208`. -/
+/-- **Before the blocks** (`.LWhir_commit_words_41efdcb8_69`): the codeword `cwT`, `split` at `G + 208`. -/
 structure L421 (SX k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 421)
   qf : QF2 SX m st

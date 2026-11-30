@@ -12,7 +12,7 @@ Shared helpers, then from a block's head through `block` (`hstep`) to its first 
 
 namespace X86.Pilot.NC28Steps2
 
-open X86.Sym X86.Code.F.New_call_28 X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit
+open X86.Sym X86.Code.F.New_call_256db43a X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit
 open X86.Pilot.EndRun (mapped_sub)
 
 @[expose] public section

@@ -15,8 +15,8 @@ namespace X86.Pilot
 
 /-- `cpu::layout::col_kappa_sources`: its contract at its address in the program, given a `malloc` that succeeds. -/
 theorem layoutColKappaSources [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Layout_col_kappa_sources.offset) ColKappa.Pre ColKappa.Post :=
-  ColKappa.spec (X86.Code.F.Layout_col_kappa_sources.placed h) hlibc.mallocOk
+    Spec (Host.addrOf X86.Code.F.Layout_col_kappa_sources_b1db2fba.offset) ColKappa.Pre ColKappa.Post :=
+  ColKappa.spec (X86.Code.F.Layout_col_kappa_sources_b1db2fba.placed h) hlibc.mallocOk
 
 end
 

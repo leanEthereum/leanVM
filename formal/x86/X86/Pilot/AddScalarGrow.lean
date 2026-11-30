@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.AddScalarAbs
-public import X86.Code.F.Grow_one_12
-public meta import X86.Code.F.Add_scalar
+public import X86.Code.F.Grow_one_24935e26
+public meta import X86.Code.F.Add_scalar_364b598d
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ Back from `absorb` (`Hd`): the store's point when the stream has room (`noGrow`)
 namespace X86.Pilot.AddScalar
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddScalarWalks
-  X86.Code.F.Add_scalar
+  X86.Code.F.Add_scalar_364b598d
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one_12.sym
+def growL : Label := X86.Code.F.Grow_one_24935e26.sym
 
 theorem cap_test [Labels] {E : Env} {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (h1 : E.load 1 16 8 = BitVec.ofNat 64 a) (h2 : E.load 1 0 8 = BitVec.ofNat 64 b) :

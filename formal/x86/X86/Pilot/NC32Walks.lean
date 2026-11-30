@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Sym.Div
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_32
-public meta import X86.Code.F.New_call_32
+public import X86.Code.F.New_call_fc11af1c
+public meta import X86.Code.F.New_call_fc11af1c
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -19,7 +19,7 @@ head `wB` to the `DIV` and `wC` after it; the element turn `wI j` (zero, the bou
 
 namespace X86.Pilot.NC32Walks
 
-open X86 X86.Sym X86.Code.F.New_call_32
+open X86 X86.Sym X86.Code.F.New_call_fc11af1c
 
 @[expose] public section
 

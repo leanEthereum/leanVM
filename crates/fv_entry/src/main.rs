@@ -6,6 +6,7 @@ use std::process::ExitCode;
 /// Room for the output: the proof is far smaller.
 const OUT_CAP: usize = 1 << 26;
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let [_, guest, input, output] = args.as_slice() else {

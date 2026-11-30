@@ -87,6 +87,7 @@ pub fn along(j: usize, k: usize) -> usize {
 }
 
 /// The transpose of theta, rho, pi on weight vectors: `<w, L(a)> = <L^T(w), a>`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn linear_transpose<T: Copy + Default + Add<Output = T> + AddAssign>(w: &[T]) -> Vec<T> {
     assert_eq!(w.len(), BITS);
     let mut g = [T::default(); BITS]; // the weight each position of theta's output carries
@@ -120,6 +121,7 @@ fn instance_weights(s: E) -> Vec<E> {
 }
 
 /// A claim on the states `step` layers below the committed outputs becomes one on the states a layer further down.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn verify_layer(
     transcript: &mut Transcript,
     shape: KeccakShape,
@@ -200,6 +202,7 @@ fn verify_layer(
 }
 
 /// A sumcheck over the slot: the point it ends on, the weight the claim puts on each slice there, and what is left to match.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn open(
     transcript: &mut Transcript,
     shape: KeccakShape,
@@ -234,6 +237,7 @@ pub(crate) struct KeccakOpenings {
 }
 
 /// [`verify_keccak`]'s transcript alone, for a replay, on the KECCAK table's `log_steps` rows.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn replay_keccak(
     transcript: &mut Transcript,
     shape: KeccakShape,
@@ -272,6 +276,7 @@ pub(crate) fn replay_keccak(
 /// The reduction: a random claim on every segment's output at `instance`, `depth` layers down to the committed inputs.
 /// The last segment's output is the permutation's, claimed by `output`, its lanes as words at `instance`; the others
 /// are committed.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn verify_keccak(
     transcript: &mut Transcript,
     shape: KeccakShape,

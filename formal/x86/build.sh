@@ -9,6 +9,14 @@
 # full debug information, which maps the binary back to the source, and which changes the code a little; its paths
 # relative, so that the assembly does not depend on where the repository, the toolchain and the crates are.
 #
+# Built from a copy of the Cargo workspace at version 0.0.0 (target/fv-src), so that a release's version bump, which
+# changes every crate's disambiguator and so LTO's inlining choices and every symbol, changes nothing; with
+# `--cfg leanvm_fv`, under which the reachable crates' functions of 12 lines or more, and the scalar `F128` multiply,
+# are `inline(never)`, so that an edit rewrites a small function rather than the large one it was inlined into.
+# `fv_entry` always recompiles, and the assembly must be newer than the build's start: cargo can find a unit fresh
+# while the assembly beside it is another build's. Each reachable function's normalized hash goes to
+# target/fv/functions.tsv (`scripts/fn-stability.py`), which `lake exe ingest --record` records as `fv-functions.tsv`.
+#
 # The binary is linked from rustc's assembly of the whole program after LTO, target/fv/fv_entry.s, which the proofs
 # read: rustc's own object can differ from its assembly (it did, in one function's registers). Its mergeable sections
 # of constants and strings are made plain (and renamed: LLVM takes `.rodata.cst16` for mergeable), so the linker places each whole and a reference into one stays a section
@@ -22,28 +30,40 @@ want=$(sed -n 's/^rustc //p' $lock)
 got=$(rustc +"$FV_TOOLCHAIN" --version)
 [ "$got" = "$want" ] || { echo "build.sh: $FV_TOOLCHAIN is $got, $lock wants $want" >&2; exit 1; }
 
+start=$(date +%s)
+src=$PWD/target/fv-src
+rm -rf "$src"
+mkdir -p "$src" target/fv
+tar -c --exclude=target Cargo.toml Cargo.lock crates bench guests | tar -x -C "$src"
+sed -i '/^\[workspace.package\]/,/^\[/ s/^version = .*/version = "0.0.0"/' "$src/Cargo.toml"
+grep -q '^version = "0.0.0"' "$src/Cargo.toml" || { echo "build.sh: no workspace version in Cargo.toml" >&2; exit 1; }
+touch "$src"/crates/fv_entry/src/*.rs
+
 flags=(
   -C target-cpu=haswell -C target-feature=+vpclmulqdq,+gfni
   -C relocation-model=static -C link-arg=-no-pie -Z plt=yes
   -Z unstable-options -C panic=immediate-abort -C force-unwind-tables=no
   -C llvm-args=-vectorize-loops=false -C llvm-args=-vectorize-slp=false
   -C llvm-args=-unroll-threshold=0 -C llvm-args=-unroll-full-max-count=1
-  --remap-path-prefix="$PWD=/leanvm" --remap-path-prefix="$(rustc +"$FV_TOOLCHAIN" --print sysroot)=/rustc"
+  --cfg leanvm_fv
+  --remap-path-prefix="$src=/leanvm" --remap-path-prefix="$(rustc +"$FV_TOOLCHAIN" --print sysroot)=/rustc"
   --remap-path-prefix="${CARGO_HOME:-$HOME/.cargo}=/cargo"
 )
 small=()
 for crate in verifier aggregation isa claims lean_xmss lean_sphincs lean_da fv_entry stable_lean_vm_core stable_pcs; do
   small+=(--config "profile.release.package.$crate.opt-level=\"s\"")
 done
-mkdir -p target/fv
+find target/fv-build -name 'fv_entry*.s' -delete 2>/dev/null || true
 RUSTFLAGS="${flags[*]}" CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_DEBUG=2 \
-  cargo +"$FV_TOOLCHAIN" rustc --release -p fv_entry --bin fv_entry "${small[@]}" \
-  --target x86_64-unknown-linux-gnu -Z build-std=std,panic_abort --target-dir target/fv-build \
+  cargo +"$FV_TOOLCHAIN" rustc --manifest-path "$src/Cargo.toml" --release -p fv_entry --bin fv_entry "${small[@]}" \
+  --target x86_64-unknown-linux-gnu -Z build-std=std,panic_abort --target-dir "$PWD/target/fv-build" \
   -- --emit=asm,link --print "link-args=$PWD/target/fv/link-args"
 # rustc's object, its first argument, and the assembly beside it.
 object=$(grep -o '"[^"]*\.rcgu\.o"' target/fv/link-args | head -1 | tr -d '"')
+asm=$(dirname "$object")/fv_entry.s
+[ "$(stat -c %Y "$asm")" -ge "$start" ] || { echo "build.sh: $asm is older than this build" >&2; exit 1; }
 sed -E 's/\.section\s+\.rodata\.([^,]*),"aMS?",@progbits,[0-9]+/.section .rodata.plain.\1,"a",@progbits/' \
-  "$(dirname "$object")/fv_entry.s" > target/fv/fv_entry.s
+  "$asm" > target/fv/fv_entry.s
 # Each label of a data section also a symbol, `__fvd` and the label, so that the binary's symbol table gives every data
 # item's address, which `lake exe ingest` lays the data out at; the sections' bytes and relocations are unchanged.
 awk '
@@ -59,4 +79,5 @@ formal/x86/asm-object.sh target/fv/fv_entry.syms.s target/fv/fv_entry.o
 link=$(sed -e "s#\"$object\"#\"$PWD/target/fv/fv_entry.o\"#" \
   -e "s#\"-o\" \"[^\"]*\"#\"-o\" \"$PWD/target/fv/fv_entry\"#" target/fv/link-args)
 eval "$link"
-sha256sum target/fv/fv_entry.s target/fv/fv_entry
+python3 -I formal/x86/scripts/fn-stability.py target/fv/fv_entry.s --hashes target/fv/functions.tsv
+sha256sum target/fv/fv_entry.s target/fv/fv_entry target/fv/functions.tsv

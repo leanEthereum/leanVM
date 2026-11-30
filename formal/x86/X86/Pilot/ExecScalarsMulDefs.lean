@@ -98,7 +98,7 @@ theorem mul_ok {S : Sem} {C : Ctx} {pc fp : Nat} {mem : MemW} {g : S.G} {a b c :
     exact absurd h (by simp [bind, Except.bind])
 
 /-- `field::mul`. -/
-def mulL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
+def mulL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul"
 
 /-- `field::mul`'s contract at its label. -/
 def FMulSpec [XHost] : Prop := Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post

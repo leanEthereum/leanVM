@@ -19,8 +19,8 @@ basis.rs`). This module fixes, for the two remaining parts to be proved apart:
   `ud2`s;
 - the model of the Rust (`blk`: `sequences.block`; `PSt.feed`: `feed`; `finish`): `V35 m t i`, word `i` of task `t`'s
   vector (two per `F128`), is the `V` of `TaskOk`;
-- the two cuts inside the body: the `h` loop's head `At134` (directive 134, `.LNew_call_35_15`) and `finish`'s start
-  `At600` (`.LNew_call_35_21`), with the frame's words as a table (`tbl`), the heap (`Heap`) and the model's state in
+- the two cuts inside the body: the `h` loop's head `At134` (directive 134, `.LNew_call_77bcc9ac_15`) and `finish`'s start
+  `At600` (`.LNew_call_77bcc9ac_21`), with the frame's words as a table (`tbl`), the heap (`Heap`) and the model's state in
   memory (`PsMem`);
 - the two hypotheses left: `HTurnOk` (one turn of the `h` loop, 134 to 134 or 600) and `FinishOk` (600 to 852).
 
@@ -111,10 +111,10 @@ section
 variable [XHost]
 
 /-- `transpose_bits`' constants: `PAIRS` twice, its second half twice, `order` as bytes, `UNITS`. -/
-def k4L : Label := ".LCPI247_4"
-def k5L : Label := ".LCPI247_5"
-def k6L : Label := ".LCPI247_6"
-def k7L : Label := ".LCPI247_7"
+def k4L : Label := ".LCPI.Product_block_sums_9273493d.5"
+def k5L : Label := ".LCPI.Product_block_sums_9273493d.6"
+def k6L : Label := ".LCPI.Feed_0f77e5e5.6"
+def k7L : Label := ".LCPI.Product_block_sums_9273493d.7"
 def k4B : List UInt8 := [8, 0, 8, 0, 9, 1, 9, 1, 10, 2, 10, 2, 11, 3, 11, 3]
 def k5B : List UInt8 := [12, 4, 12, 4, 13, 5, 13, 5, 14, 6, 14, 6, 15, 7, 15, 7]
 def k6B : List UInt8 := [0, 4, 1, 5, 2, 6, 3, 7]
@@ -536,7 +536,7 @@ structure At600 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (
   rdi : st.data.regs.get64 .rdi = A.rp
   rsi : st.data.regs.get64 .rsi = ew m (tmP m) 64
 
-/-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_35_15` to its back edge at 596): `sequences.block`
+/-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_77bcc9ac_15` to its back edge at 596): `sequences.block`
 (`whir_lanes::row`, `x_at`, `memcpy`, `memset`), `feed` (`end_run`, `memcpy`, `mul_base_unreduced`, `memset`,
 `memcpy`), to the next block's head, or past the range's last block to `finish`'s start. -/
 def HTurnOk (k : Nat) : Prop :=

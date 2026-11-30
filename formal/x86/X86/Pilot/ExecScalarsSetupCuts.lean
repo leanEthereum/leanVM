@@ -8,7 +8,7 @@ public import X86.Pilot.ExecScalarsImg
 /-!
 # `cpu::execute::execute_scalars`: the entry from 50, its cuts and steps
 
-After the witness names' check (`At50`), by directive (0-based, as `X86/Code/F/Execute_execute_scalars.lean`):
+After the witness names' check (`At50`), by directive (0-based, as `X86/Code/F/Execute_execute_scalars_3f9f3033.lean`):
 `malloc(8)` (57, the `GPow`'s powers), the inline `GPow::new` at frame offset 64 and `get_or_insert(Fr + 120, 1, 0)`
 (78, its coarse map), `GPow::extend(Fr + 64, max(B + 2, main_frame))` (83), the 96 bytes moved to 640, the `Mem` at
 272 and `Mem::grow(Fr + 272, max(main_frame, 2) - 1)` (117), `put(0, pi[0])` (122), `put(1, pi[1])` (130),

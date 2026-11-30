@@ -20,7 +20,7 @@ open X86.Pilot.ExecScalarsMemSpec
 @[expose] public section
 
 /-- `Mem::read`. -/
-def readL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4read"
+def readL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem4read"
 
 variable [AllocModel]
 

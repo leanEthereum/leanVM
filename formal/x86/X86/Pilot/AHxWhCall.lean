@@ -12,7 +12,7 @@ is the point after it returns: the frame's words and `lo`, the hint kept, the `M
 
 namespace X86.Pilot.AHxWh
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec
   X86.Pilot.ExecScalarsCuts X86.Cfg X86.Pilot.ExecPages
 open X86.Pilot.PBits (MemAt WinN)
@@ -22,7 +22,7 @@ open X86.Pilot.AHxWit (fpOf)
 
 @[expose] public section
 
-def logL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute6log_at"
+def logL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute6log_at"
 
 variable [AllocModel] [XHost]
 

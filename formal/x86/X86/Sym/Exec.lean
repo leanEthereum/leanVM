@@ -329,11 +329,12 @@ def relTarget : RelRegOrMem → Option Label
 
 namespace SState
 
-/-- The base register of an address, `0` if none; RIP is not a base here. -/
+/-- The base register of an address, `0` if none; RIP and the FS segment's base are not bases here. -/
 def baseSym (S : SState) : Option RegOrRip → Option Sym
   | none => some (.lit 0)
   | some (.reg r) => S.reg r
   | some .rip => none
+  | some .fs => none
 
 /-- The scaled index of an address, `0` if none. -/
 def indexSym (S : SState) : Option AddrIndex → Option Sym

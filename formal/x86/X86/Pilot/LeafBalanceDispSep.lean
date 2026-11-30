@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.LeafBalanceDisp1095
+public import X86.Pilot.LeafBalanceDispGrp
 
 /-!
 # `prove_balance`: where the pass's tasks' inputs and outputs lie
@@ -111,14 +111,6 @@ end
 section
 variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} {d : DataMem}
 
-/-- An owned block misses the stack. -/
-theorem own_stack (hpre : Pre C I K m) {rs : List (BitVec 64 × Nat)} (h : Own K m d rs) {r : BitVec 64 × Nat}
-    (hr : r ∈ rs) {q : BitVec 64} (h1 : InRange r.1 r.2 q) (h2 : InRange (Stack K m).1 (Stack K m).2 q) : False := by
-  have r0 : r.2 ≠ 0 := by unfold InRange at h1; omega
-  have s0 : (Stack K m).2 ≠ 0 := by unfold InRange at h2; omega
-  exact LeafBalanceStepKit.apart_notIn (Own.apart h hr r0 (b := Stack K m) (by simp) s0) (own_nw h hr h1)
-    (LeafBalanceStepKit.stack_ok hpre).1 h1 h2
-
 omit [XHost] in
 /-- An owned block misses a byte the call only reads. -/
 theorem own_rd {rs : List (BitVec 64 × Nat)} (h : Own K m d rs) {r : BitVec 64 × Nat} (hr : r ∈ rs) {q : BitVec 64}
@@ -132,19 +124,6 @@ theorem own_rd {rs : List (BitVec 64 × Nat)} (h : Own K m d rs) {r : BitVec 64 
   · rw [e] at h0
     exact hq.2.2.2.2.2.2 h0
 
-/-- The frame's bytes lie in the stack. -/
-theorem fr_stack (hpre : Pre C I K m) {q : BitVec 64} (h1 : (B m).toNat ≤ q.toNat)
-    (h2 : q.toNat < (B m).toNat + 2400) : InRange (Stack K m).1 (Stack K m).2 q := by
-  obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  rw [inStack_iff hpre]
-  omega
-
-/-- `Acc8::reduce`'s table's bytes, read only. -/
-theorem t_rd (hpre : Pre C I K m) {q : BitVec 64} (hq : InRange AccReduce.T 16 q) : Rd K m q := by
-  have e : at' AccReduce.T (q - AccReduce.T).toNat = q := at_off'
-  rw [← e]
-  exact hpre.ar.1.2 _ hq
-
 end
 
 /-! ## The inputs and the outputs -/
@@ -153,80 +132,6 @@ section
 variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
   {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
   {L : LSt} {chi : List V} {p : BitVec 64} {st0 : MachineState} {d1 : MachineData}
-
-/-- **Where an input lies**: in the frame, in a tree's rows' or `ones`' block or `eq`'s, or in the table. -/
-theorem roIn (hpre : Pre C I K m) (h : P1095 C I k K m al be point ls lam j r L chi p st0)
-    (hv : DV m point j L p st0.data d1) {q : BitVec 64} (hq : roP d1 q) :
-    ((B m).toNat ≤ q.toNat ∧ q.toNat < (B m).toNat + 2400) ∨
-      (∃ x, (x ∈ rcBlks st0.data.dmem m ∨ x ∈ eqBlks st0.data.dmem m (eqOf point j)) ∧ InRange x.1 x.2 q) ∨
-      InRange AccReduce.T 16 q := by
-  have fr : ∀ {o n : Nat}, o + n ≤ 2400 → InRange (fa m o) n q →
-      (B m).toNat ≤ q.toNat ∧ q.toNat < (B m).toNat + 2400 := fun ho hq => by
-    rw [inF_iff hpre ho] at hq; omega
-  rcases hq with ⟨x, hx, hq⟩ | ⟨t, ht, hq⟩ | hq | ⟨hne, hq⟩
-  · left
-    simp only [env0, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · rw [hv.cl] at hq; exact fr (by simp) hq
-    · rw [hv.np] at hq; exact fr (by simp) hq
-    · rw [hv.bp] at hq; exact fr (by simp) hq
-    · rw [hv.fp] at hq; exact fr (by simp) hq
-    · rw [hv.gp] at hq; exact fr (by simp) hq
-    · rw [hv.vp] at hq; exact fr (by simp) hq
-    · rw [hv.tp] at hq; exact fr (by simp) hq
-    · rw [hv.chp] at hq; exact fr (by simp) hq
-    · rw [hv.spp] at hq; exact fr (by simp) hq
-    · rw [hv.rp] at hq; exact fr (by simp) hq
-    · rw [hv.epp] at hq; exact fr (by simp) hq
-  · right; left
-    obtain ⟨e1, e2, e3, e4⟩ := hv.tw t ht
-    obtain ⟨hV, -, hO⟩ := h.rn.rows t ht
-    have mem : ∀ x ∈ lvBlks st0.data.dmem (fa m (400 + 48 * t)), x ∈ rcBlks st0.data.dmem m := fun x hx =>
-      List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_flatMap.mpr
-        ⟨t, List.mem_range.mpr ht, List.mem_append_left _ hx⟩)))
-    rcases hq with hq | hq
-    · rw [e1, e2] at hq
-      have hl : (word st0.data.dmem (fa m (416 + 48 * t))).toNat = lenAt st0.data.dmem (fa m (400 + 48 * t)) := by
-        unfold lenAt; rw [fa_add, show 400 + 48 * t + 16 = 416 + 48 * t by omega]
-      rw [hl] at hq
-      exact ⟨_, .inl (mem _ (List.mem_cons_self ..)), (inBlk hV (Nat.le_refl _) hq).1⟩
-    · rw [e3, e4] at hq
-      have ha : at' (fa m (400 + 48 * t)) 24 = fa m (424 + 48 * t) := by
-        rw [at_fa, show 400 + 48 * t + 24 = 424 + 48 * t by omega]
-      have hO' : VecAt st0.data.dmem (fa m (424 + 48 * t)) 16 := by rw [← ha]; exact hO.1
-      refine ⟨_, .inl (mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))), ?_⟩
-      rw [ha]
-      exact (inBlk hO' (Nat.le_refl _) hq).1
-  · right; right; exact hq
-  · have hj : j < point.length := by
-      rw [hv.es] at hne; unfold eqRef at hne
-      by_cases hj : j < point.length
-      · exact hj
-      · simp [hj] at hne
-    have hs : eqS (dv d1) = fa m 1816 := by rw [hv.es]; unfold eqRef; simp [hj]
-    have he : eqOf point j = some (splitEq (point.drop (j + 1))) := by simp [eqOf, hj]
-    have heq := h.eq
-    rw [he] at heq
-    obtain ⟨l1, -, h1, -, -⟩ := heq
-    have w : ∀ o, o + 8 ≤ 56 → eqW (dv d1) o = word st0.data.dmem (fa m (1816 + o)) := hv.eqw hne
-    rcases hq with hq | hq | hq
-    · left; rw [hs] at hq; exact fr (by simp) hq
-    · right; left
-      rw [w 8 (by decide), w 16 (by decide)] at hq
-      have hp : word st0.data.dmem (fa m (1816 + 8)) = ptrAt st0.data.dmem (fa m 1816) := by
-        unfold ptrAt; rw [fa_add]
-      have hl : (word st0.data.dmem (fa m (1816 + 16))).toNat = lenAt st0.data.dmem (fa m 1816) := by
-        unfold lenAt; rw [fa_add]
-      rw [hp, hl] at hq
-      exact ⟨_, .inr (by rw [he]; simp [eqBlks]), (inBlk l1 (Nat.le_refl _) hq).1⟩
-    · right; left
-      rw [w 32 (by decide), w 40 (by decide)] at hq
-      have hp : word st0.data.dmem (fa m (1816 + 32)) = ptrAt st0.data.dmem (fa m 1840) := by
-        unfold ptrAt; rw [fa_add]
-      have hl : (word st0.data.dmem (fa m (1816 + 40))).toNat = lenAt st0.data.dmem (fa m 1840) := by
-        unfold lenAt; rw [fa_add]
-      rw [hp, hl] at hq
-      exact ⟨_, .inr (by rw [he]; simp [eqBlks]), (inBlk h1 (Nat.le_refl _) hq).1⟩
 
 /-- The spare buffers' lengths below `2^58 + 128`. -/
 theorem spLen_lt95 (h : P1095 C I k K m al be point ls lam j r L chi p st0) {t : Nat} (ht : t < 3) :

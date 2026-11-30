@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdStep
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ and in the registry, the header's words and `out` kept (`A52`).
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Model.Keccak X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 open X86.Pilot.HasherModel (keccak256L)
 
@@ -60,7 +60,7 @@ structure A52 (k : Nat) (m : MachineData) (dw : Nat → BitVec 64) (st : Machine
 
 /-- **The cells.** -/
 theorem s46 {k : Nat} (hp : Placed code k)
-    (hcl : Spec (Labels.label X86.Code.F.Cells.sym) Cells.Pre Cells.Post)
+    (hcl : Spec (Labels.label X86.Code.F.Cells_19d5c705.sym) Cells.Pre Cells.Post)
     {m : MachineData} (hpre : Pre m) (st : MachineState) (hA : A46 k m st) :
     Eventually stepX (fun st' => ∃ dw, A52 k m dw st') st := by
   have g := geo hpre.sp hpre.kNw

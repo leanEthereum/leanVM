@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddScalarGrow
-public meta import X86.Code.F.Add_scalar
+public meta import X86.Code.F.Add_scalar_364b598d
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ block, the elements, the lanes and the frame words kept.
 namespace X86.Pilot.AddScalar
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddScalarWalks
-  X86.Code.F.Add_scalar
+  X86.Code.F.Add_scalar_364b598d
 
 @[expose] public section
 

@@ -19,8 +19,8 @@ open Std X86.End
 theorem normT_upd {a b : Thread} {c c' : MachineData} {p p' : Int64} (hab : normT (some a) = normT (some b))
     (hc : ({ c with dmem := ∅ } : MachineData) = { c' with dmem := ∅ }) (hp : p = p') :
     normT (some { a with cpu := c, pc := p }) = normT (some { b with cpu := c', pc := p' }) := by
-  obtain ⟨_, _, hst, hfs⟩ := normT_eq hab ∅
-  have := thread_upd_eq hfs hst ({ c with dmem := ∅ }) p
+  obtain ⟨_, _, hst, -⟩ := normT_eq hab ∅
+  have := thread_upd_eq hst ({ c with dmem := ∅ }) p
   show some ({ a with cpu := { c with dmem := ∅ }, pc := p } : Thread) =
     some ({ b with cpu := { c' with dmem := ∅ }, pc := p' } : Thread)
   rw [this, hc, hp]

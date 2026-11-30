@@ -2,7 +2,7 @@ module
 
 public import X86.Cfg.SimBoundaryWalks
 public import X86.Cfg.Sim3Grow
-public meta import X86.Code.F.Layout_boundary_blocks
+public meta import X86.Code.F.Layout_boundary_blocks_9b0efd2c
 public meta import X86.Sym
 public meta import X86.Cfg.Sim3Grow
 public meta import X86.Cfg.SimBoundaryWalks
@@ -16,7 +16,7 @@ checks decide on their states.
 
 namespace X86.Cfg.Boundary3
 
-open X86 X86.Sym X86.Cfg X86.Cfg.Boundary X86.Code.F.Layout_boundary_blocks
+open X86 X86.Sym X86.Cfg X86.Cfg.Boundary X86.Code.F.Layout_boundary_blocks_9b0efd2c
 
 @[expose] public section
 

@@ -15,7 +15,7 @@ public import X86.Pilot.TmEntry
 
 namespace X86.Pilot.TryMap
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46
 
 @[expose] public section
 

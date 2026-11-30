@@ -3,10 +3,10 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.LeafHashProgram
 public import X86.Pilot.TfBSteps
-public import X86.Code.F.Transform_block
-public import X86.Code.F.Transform_in_cache
-public import X86.Code.F.Commit_words_closure_0
-public import X86.Code.F.Rustc_rust_alloc
+public import X86.Code.F.Transform_block_d4d1c2fa
+public import X86.Code.F.Transform_in_cache_c61cfb78
+public import X86.Code.F.Commit_words_closure_0_6eccea46
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
 public import X86.Code.Placed
 
 /-!
@@ -25,13 +25,13 @@ namespace X86.Pilot
 `transform_in_cache`'s, `commit_words`' closure's, `__rust_alloc`'s and `free`'s discharged, given `layers`'. -/
 theorem transformBlock [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hly : Spec (Labels.label TfB.lyL) Lay.Pre TfB.LayPost) :
-    Spec (Host.addrOf X86.Code.F.Transform_block.offset) TfB.Pre TfB.Post :=
-  TfB.spec (X86.Code.F.Transform_block.placed h)
-    (Spec.at_entry (X86.Code.F.Transform_in_cache.placed h) X86.Code.F.Transform_in_cache.entry_at
+    Spec (Host.addrOf X86.Code.F.Transform_block_d4d1c2fa.offset) TfB.Pre TfB.Post :=
+  TfB.spec (X86.Code.F.Transform_block_d4d1c2fa.placed h)
+    (Spec.at_entry (X86.Code.F.Transform_in_cache_c61cfb78.placed h) X86.Code.F.Transform_in_cache_c61cfb78.entry_at
       (transformInCache h))
-    (Spec.at_entry (X86.Code.F.Commit_words_closure_0.placed h) X86.Code.F.Commit_words_closure_0.entry_at
+    (Spec.at_entry (X86.Code.F.Commit_words_closure_0_6eccea46.placed h) X86.Code.F.Commit_words_closure_0_6eccea46.entry_at
       (commitWordsClosure h hlibc))
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at (rustAllocNN h hlibc))
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at (rustAllocNN h hlibc))
     hly hlibc.free
 
 end

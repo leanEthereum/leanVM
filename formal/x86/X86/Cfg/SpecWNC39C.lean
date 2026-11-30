@@ -18,7 +18,7 @@ The pilot's `h109Ok`, `t132Ok`, `a244Ok` over `wstepX Alloc.Reg (NC39Iface.Wt m)
 
 namespace X86.Pilot.NC39CH109
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
 open X86.Pilot.NC39CKit X86.Pilot.NC39CVals X86.Alloc X86.AllocModel
 open X86.Pilot.NC39Model
 
@@ -145,7 +145,7 @@ end X86.Pilot.NC39CH109
 
 namespace X86.Pilot.NC39CT132
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
 open X86.Pilot.NC39CKit X86.Pilot.NC39CVals X86.Alloc X86.AllocModel
 open X86.Pilot.NC39Model
 
@@ -231,7 +231,7 @@ end X86.Pilot.NC39CT132
 
 namespace X86.Pilot.NC39CA244
 
-open X86.Sym X86.Cfg X86.Model X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks
+open X86.Sym X86.Cfg X86.Model X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks
 open X86.Pilot.NC39Model X86.Pilot.NC39CKit X86.Pilot.NC39CVals X86.Alloc X86.AllocModel
 open X86.Pilot.NC39Model
 

@@ -75,6 +75,7 @@ const CHI_RUNS: [[usize; 2]; 5] = [[1, 2], [2, 3], [3, 4], [4, 0], [0, 1]];
 /// The summand at every point of `{0, 1, infinity}^SKIP`, by its ternary digits, from the [`COEFFS`] `powers` of
 /// `s`. `tasks` are the tasks' weights in `eq(point[SKIP + 1..])`, and `per_pack` the packs' parts of `U` from the
 /// product pass.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn sums(
     layer: &Layer,
     claim: &Claim,
@@ -150,6 +151,7 @@ fn block_sums(block: &[u64], words: &[u64], out: &mut [[Wide8; 2]; 2 * MIXED]) {
 }
 
 /// Send the skip's rounds from the summand at every point they read.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: [F128; TERNARY], sumcheck: &mut Sumcheck) {
     let mut len = TERNARY;
     for i in 0..SKIP {
@@ -186,6 +188,7 @@ struct AtS {
 
 impl AtS {
     /// From the [`COEFFS`] powers of `s`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn new(powers: &[F128]) -> Self {
         // Gauss-Jordan on the powers of `s` below 128, each tagged with its exponent: the reduced rows are the unit
         // vectors, tagged with their polynomials.

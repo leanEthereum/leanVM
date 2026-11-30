@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.CallStep
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.Leaf_coord_at
-public meta import X86.Code.F.Leaf_coord_at
+public import X86.Code.F.Leaf_coord_at_a248cf66
+public meta import X86.Code.F.Leaf_coord_at_a248cf66
 public meta import X86.Sym
 
 /-!
@@ -18,13 +18,13 @@ loop head is 22, its turn calls `coord_at` itself (back at 28).
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.XmulXAt
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.XmulXAt
 
 @[expose] public section
 
-def jtL : Label := ".LJTI156_0"
-def selfL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core4leaf8coord_at"
-def gpowL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def jtL : Label := ".LJTI.Leaf_coord_at_a248cf66.0"
+def selfL : Label := "_RNvNtCs6aX68PUoJQI_19stable_lean_vm_core4leaf8coord_at"
+def gpowL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
 /-- `p + 8 i`. -/
 def ix (p i : Sym) : Sym := .bin .add .W64 p (.bin .mul .W64 i (.lit 8))
@@ -38,7 +38,7 @@ def SE (t : Nat) (l : Label) : SState :=
 /-- `Col`'s entry: the element too (region 3). -/
 def SE1 : SState :=
   (((init [72, 32, 56, 8] [(.rsp, .ptr 0 64), (.rdi, .ptr 1 0)] [(jtL, 2)]).withKnownBytes 1 0 4
-    (.lit 1)).withKnownBytes 2 8 8 (.label ".LLeaf_coord_at_2")).withAlias (ix (.reg .rsi) colS) 3 0
+    (.lit 1)).withKnownBytes 2 8 8 (.label ".LLeaf_coord_at_a248cf66_2")).withAlias (ix (.reg .rsi) colS) 3 0
 def SL : SState := init [72] [(.rsp, .ptr 0 8)]
 /-- Back from `Prod`'s `g_pow`: the element at `i` (region 1). -/
 def SP : SState :=
@@ -47,11 +47,11 @@ def SP : SState :=
 def SM : SState := ((init [72, 8] [(.rsp, .ptr 0 8)]).withAlias (ix (.reg .rbx) (.reg .r12)) 1 0).setVReg .mm0
   (some (.lanes4 (.var 0) (.lit 0) (.lit 0) (.lit 0)))
 
-sym_walk wE0 := run code ((12, 13) :: jumps) [] 0 (SE 0 ".LLeaf_coord_at_1")
+sym_walk wE0 := run code ((12, 13) :: jumps) [] 0 (SE 0 ".LLeaf_coord_at_a248cf66_1")
 sym_walk wE1 := run code ((12, 67) :: jumps) [] 0 SE1
-sym_walk wE2 := run code ((12, 74) :: jumps) [] 0 (SE 2 ".LLeaf_coord_at_4")
-sym_walk wE3 := run code ((12, 33) :: jumps) [] 0 (SE 3 ".LLeaf_coord_at_7")
-sym_walk wE6 := run code ((12, 16) :: jumps) [22] 0 (SE 6 ".LLeaf_coord_at_10")
+sym_walk wE2 := run code ((12, 74) :: jumps) [] 0 (SE 2 ".LLeaf_coord_at_a248cf66_4")
+sym_walk wE3 := run code ((12, 33) :: jumps) [] 0 (SE 3 ".LLeaf_coord_at_a248cf66_7")
+sym_walk wE6 := run code ((12, 16) :: jumps) [22] 0 (SE 6 ".LLeaf_coord_at_a248cf66_10")
 sym_walk wL := run code jumps [22] 22 SL
 sym_walk wC := run code jumps [22] 28 SL
 sym_walk wP := run code jumps [82] 38 SP

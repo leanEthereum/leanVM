@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.RV2Fin4
 public import X86.Pilot.WdcLvKit
-public import X86.Code.F.Whir_derive_config
-public meta import X86.Code.F.Whir_replay_whir
+public import X86.Code.F.Whir_derive_config_72b21fcd
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -20,11 +20,11 @@ open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf spongeOf_congr len_pending)
 open X86.Pilot.ReplaySc (nin0 nin_sub apart_in)
 open X86.Pilot.PushLoopKit (in_split)
-open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir
+open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-def dcL : Label := X86.Code.F.Whir_derive_config.sym
+def dcL : Label := X86.Code.F.Whir_derive_config_72b21fcd.sym
 
 variable [AllocModel] [XHost]
 

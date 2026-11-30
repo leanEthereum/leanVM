@@ -1,9 +1,9 @@
 module
 
 public import X86.Pilot.GrowNNInlineKit
-public import X86.Code.F.Grow_one_4
-public import X86.Code.F.Finish_grow
-public meta import X86.Code.F.Grow_one_4
+public import X86.Code.F.Grow_one_73dce839
+public import X86.Code.F.Finish_grow_b9964e29
+public meta import X86.Code.F.Grow_one_73dce839
 public meta import X86.Pilot.GrowNNInlineKit
 public meta import X86.Sym
 
@@ -16,7 +16,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.GrowNNOne4
 
-open X86.Sym X86.Code.F.Grow_one_4 X86.Alloc X86.AllocModel X86.Pilot.GrowNNInline
+open X86.Sym X86.Code.F.Grow_one_73dce839 X86.Alloc X86.AllocModel X86.Pilot.GrowNNInline
 
 @[expose] public section
 
@@ -68,7 +68,7 @@ variable [XHost] [AllocModel]
 /-- **The contract**, `finish_grow`'s from libc calls that succeed: placed anywhere, `grow_one` for bytes grows the
 vector to `max(8, 2 * cap)` when that layout is valid (`Pre`'s `fit`). -/
 theorem spec {k : Nat} (hp : Placed code k)
-    (hfg : Spec (Labels.label X86.Code.F.Finish_grow.sym) (FinishGrow1.Pre 1) (FinishGrow1.Post 1 1)) :
+    (hfg : Spec (Labels.label X86.Code.F.Finish_grow_b9964e29.sym) (FinishGrow1.Pre 1) (FinishGrow1.Post 1 1)) :
     Spec (Host.addrOf k) (Pre 1 1 nc) (Post 1 1 nc) := by
   intro m hpre
   have hc : capOf m < 2 ^ 63 := by have := hpre.capOk; omega

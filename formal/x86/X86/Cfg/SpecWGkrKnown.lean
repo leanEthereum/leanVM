@@ -11,7 +11,7 @@ The pilot's `turn`, `tail` and `spec` over `wstep (Wt m)`, `Wt m` empty: no walk
 
 namespace X86.Pilot.GkrKnown
 
-open X86.Sym X86.Code.F.Gkr_known
+open X86.Sym X86.Code.F.Gkr_known_f997f556
 
 @[expose] public section
 

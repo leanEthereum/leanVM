@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AHxArWalks
 public import X86.Spec.CallFrame
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ region 0 is `R 208`, RSP 8 into it.
 
 namespace X86.Pilot.AHxAf
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 open X86.Pilot.AHxAr (keeps)
 
 @[expose] public section

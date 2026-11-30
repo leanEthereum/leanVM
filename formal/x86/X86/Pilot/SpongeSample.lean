@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.Duplex
 public import X86.Pilot.Sample
-public import X86.Code.F.Sample_2
-public meta import X86.Code.F.Sample_2
+public import X86.Code.F.Sample_527dd245
+public meta import X86.Code.F.Sample_527dd245
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ before it writes only the tag.
 
 namespace X86.Pilot.SpongeSample
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_527dd245
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 open X86.Pilot.Sample (tag_test)
@@ -30,7 +30,7 @@ def SB : SState := init [328, 16] [(.rbx, .ptr 0 0), (.rsp, .ptr 1 0)]
 sym_walk wA := run code jumps [] 0 SA
 sym_walk wB := run code jumps [] 9 SB
 
-def dupL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6duplex"
+def dupL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6duplex"
 
 def kept5 : List Reg64 := [.rbp, .r12, .r13, .r14, .r15]
 

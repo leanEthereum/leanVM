@@ -69,44 +69,6 @@ section
 variable [XHost] [AllocModel] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
-/-- **A walk writing the destination's slot** (region 2, 8 bytes at slot `sl`) keeps `PB`, the source's words and the
-destination's words before the slot. -/
-theorem pb_slot {A : Cut2H} (hA : At2H k m0 176 (allocO m0 176 120) A P g st) (hc : A.heap = hpP)
-    (h0 : A.rs[0]? = some (17, 184)) (hh0 : isH A 0 = false) (h2 : A.rs[2]? = some (46, 8)) {S : SState}
-    (hm : Match (A.envAt k g st.data) S st'.data) (hlim : writesWithin S [(2, 0, 8)] = true)
-    (hfit : fits A.toCut [(2, 0, 8)] = true) (hpb : PB m0 g st.data) {sl : Nat} (hsl : sl < nOf m0)
-    (h46 : (g 46).toNat = (g 26).toNat + 8 * sl) {g' : Nat → BitVec 64} (he : ∀ j, 25 ≤ j → j ≤ 31 → g' j = g j) :
-    PB m0 g' st'.data ∧
-      (∀ (l : List Nat) (t : Nat), t ≤ nOf m0 → Words st.data (g 25) l t → Words st'.data (g 25) l t) ∧
-      (∀ (l : List Nat) (t : Nat), t ≤ sl → Words st.data (g 26) l t → Words st'.data (g 26) l t) := by
-  have hG := geo hA hc h0 hh0 (by have := hpb.n2; omega) hpb.nlt
-  have hb2 : (A.regions g)[2]? = some (g 46, 8) := by rw [Cut.regions_get, h2]; rfl
-  have hreg : ∀ q ∈ [((2 : Nat), (0 : Nat), (8 : Nat))], ∀ (b : BitVec 64) (nr : Nat),
-      (A.regions g)[q.1]? = some (b, nr) → b = g 46 ∧ nr = 8 ∧ q = (2, 0, 8) := by
-    intro q hq b nr hb
-    obtain rfl := List.mem_singleton.mp hq
-    rw [hb2, Option.some.injEq, Prod.mk.injEq] at hb
-    exact ⟨hb.1.symm, hb.2.symm, rfl⟩
-  have hs := hG.ns
-  have ht := hG.nt
-  have hst := hG.st
-  have htc := hG.tc
-  obtain ⟨hk, hbs, hcl⟩ := pb_keep hA hm hlim hfit hG.nc (fun q hq b nr hb => by
-    obtain ⟨rfl, rfl, -⟩ := hreg q hq b nr hb
-    unfold Apart
-    omega) hpb.bs hpb.keep hpb.cl
-  have hlv := hA.live_leaf (reg_memO m0 176 120) hm hlim hfit
-  refine ⟨pb_of hpb he hk hbs ⟨(hlv _).trans hpb.bd.lv, hpb.bd.nz, hpb.bd.born⟩ hcl, fun l t ht' hw => ?_,
-    fun l t ht' hw => ?_⟩
-  · refine words_keep hA hm hlim (by omega) (fun q hq b nr hb s hs' => ?_) hw
-    obtain ⟨rfl, rfl, rfl⟩ := hreg q hq b nr hb
-    dsimp only
-    omega
-  · refine words_keep hA hm hlim (by omega) (fun q hq b nr hb s hs' => ?_) hw
-    obtain ⟨rfl, rfl, rfl⟩ := hreg q hq b nr hb
-    dsimp only
-    omega
-
 end
 
 end

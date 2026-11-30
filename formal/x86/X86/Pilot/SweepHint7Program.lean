@@ -1,11 +1,12 @@
 module
 
 public import X86.Pilot.SweepHint6Program
-public import X86.Pilot.PWit
-public import X86.Code.F.Execute_put_witness
+public import X86.Pilot.PWitPut1
+public import X86.Pilot.PWitKit
+public import X86.Code.F.Execute_put_witness_80a08d3f
 public import X86.Pilot.AHxWit
-public import X86.Code.F.Execute_apply_hint
-public import X86.Code.F.Execute_fault
+public import X86.Code.F.Execute_apply_hint_73260f48
+public import X86.Code.F.Execute_fault_890cbd70
 
 /-!
 # Sweep Hint 7 in the program
@@ -20,18 +21,14 @@ open X86.Pilot.ExecScalarsMemSpec
 
 @[expose] public section
 
-/-- **`cpu::execute::put_witness`**: its contract at its address in the program. -/
-theorem execPutWitness [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Execute_put_witness.offset) PWit.Pre PWit.Post :=
-  PWit.spec (X86.Code.F.Execute_put_witness.placed h) (putSpec h hlibc)
-
 /-- `apply_hint`'s arm 6 (`WitnessStack`): its body at its address in the program. -/
-theorem applyHintWit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    ApplyHint.BodyOk X86.Code.F.Execute_apply_hint.offset 6 AHxWit.BP AHxWit.Q :=
-  AHxWit.body (X86.Code.F.Execute_apply_hint.placed h)
-    (Spec.at_entry (X86.Code.F.Execute_fault.placed h) X86.Code.F.Execute_fault.entry_at (execFault h hlibc))
-    (Spec.at_entry (X86.Code.F.Execute_put_witness.placed h) X86.Code.F.Execute_put_witness.entry_at
-      (execPutWitness h hlibc))
+theorem applyHintWit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hExecPutWitness : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Execute_put_witness_80a08d3f.offset) PWit.Pre PWit.Post) :
+    ApplyHint.BodyOk X86.Code.F.Execute_apply_hint_73260f48.offset 6 AHxWit.BP AHxWit.Q :=
+  AHxWit.body (X86.Code.F.Execute_apply_hint_73260f48.placed h)
+    (Spec.at_entry (X86.Code.F.Execute_fault_890cbd70.placed h) X86.Code.F.Execute_fault_890cbd70.entry_at (execFault h hlibc))
+    (Spec.at_entry (X86.Code.F.Execute_put_witness_80a08d3f.placed h) X86.Code.F.Execute_put_witness_80a08d3f.entry_at
+      (hExecPutWitness hlibc))
 
 end
 

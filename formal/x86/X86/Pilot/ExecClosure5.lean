@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.ExecClosureFin
 public import X86.Cfg.Tac
-public import X86.Code.F.Execute_scalars_closure_5
-public meta import X86.Code.F.Execute_scalars_closure_5
+public import X86.Code.F.Execute_scalars_closure_5_24b15ee8
+public meta import X86.Code.F.Execute_scalars_closure_5_24b15ee8
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ tail jump to `free` with the box. Two walks: the entry to the call (`w0`), and f
 namespace X86.Pilot.ExecClosure5
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Pilot.ExecClosure
-open X86.Code.F.Execute_scalars_closure_5 X86.Cfg
+open X86.Code.F.Execute_scalars_closure_5_24b15ee8 X86.Cfg
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ variable [XHost] [AllocModel]
 /-- **The contract**: placed anywhere, `closure#2` returns `ExecError::new(program, pc, *box)` in `out`, `pc` the low
 half of RDX, the box (RCX) freed. -/
 theorem spec {k : Nat} (hp : Placed code k)
-    (hen : Spec (Labels.label X86.Code.F.New_2.sym) ExecErrorNew.Pre ExecErrorNew.Post)
+    (hen : Spec (Labels.label X86.Code.F.New_d537d7ad.sym) ExecErrorNew.Pre ExecErrorNew.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (fun m => Pre (reg m .rdx) (reg m .rcx) m)
       (fun m m' => Post (reg m .rdx) (reg m .rcx) m m') := by

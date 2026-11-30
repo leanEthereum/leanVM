@@ -15,7 +15,7 @@ values (`cT0`, `cT1`, `cI`, `cJ`, `cN7`, `cN8`, `cZ`, `cL`), the spill (`spill_o
 
 namespace X86.Pilot.LeavesHeadKit
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo X86.Pilot.LeavesCalls X86.Pilot.LeavesLoop X86.Pilot.LeavesTail X86.Pilot.LeavesVec
 
 @[expose] public section

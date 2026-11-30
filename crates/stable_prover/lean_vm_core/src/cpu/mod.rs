@@ -56,6 +56,7 @@ pub enum ProveError {
 }
 
 impl std::fmt::Display for ProveError {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidRate { log_inv_rate } => write!(f, "log_inv_rate {log_inv_rate} is not supported"),
@@ -82,6 +83,7 @@ impl std::error::Error for ProveError {}
 /// The tables' entries in the table sumcheck, in table order: each table's committed columns and its summand (its
 /// identities weighted by its own range of `ξ`-powers, each tree's bus form by the tree's power at
 /// [`xi_form_base`]).
+#[cfg_attr(leanvm_fv, inline(never))]
 fn airs<'a>(
     taus: &[usize; tables::N_TABLES],
     bus: &leaf::BusProof,
@@ -145,6 +147,7 @@ pub fn prove(
 }
 
 /// [`prove`], the witness in the `verifier` crate's type.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn prove_scalars(
     program: &Program,
     witness: &[(String, Vec<Vec<verifier::E>>)],

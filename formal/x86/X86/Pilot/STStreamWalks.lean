@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Stream
-public meta import X86.Code.F.Stream
+public import X86.Code.F.Stream_8ace1ff9
+public meta import X86.Code.F.Stream_8ace1ff9
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ the slot) and the return.
 
 namespace X86.Pilot.STStreamWalks
 
-open X86 X86.Sym X86.Code.F.Stream
+open X86 X86.Sym X86.Code.F.Stream_8ace1ff9
 
 @[expose] public section
 

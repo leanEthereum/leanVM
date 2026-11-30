@@ -11,7 +11,7 @@ and `memcpy` confined.
 
 namespace X86.Pilot.HashFromState
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state
+open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state_5df1209d
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL zS zS_eval laneS byteS kept4 xb1 xb128)
 

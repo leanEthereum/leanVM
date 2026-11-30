@@ -12,7 +12,7 @@ and the callee's contract give the next point: the chunks outside the output as 
 
 namespace X86.Pilot.GkrMsgRed
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
 open X86.Pilot.GkrMsgCall
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)

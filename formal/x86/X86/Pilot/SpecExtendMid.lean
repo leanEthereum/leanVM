@@ -4,7 +4,7 @@ public import X86.Pilot.SpecExtendFin
 public meta import X86.Sym
 
 /-!
-# `Vec<u8>::spec_extend` from a slice: from `.LSpec_extend_4`
+# `Vec<u8>::spec_extend` from a slice: from `.LSpec_extend_0f894c1a_4`
 
 `At17`: the machine at the copy's block (`n ≠ 0`, room made), reached from the entry or from `grow_amortized`'s
 return. `fromAt17`: the walk to `memcpy`'s call (`wM`), then `fromMc`. Also the branch conditions as numbers.
@@ -12,7 +12,7 @@ return. `fromAt17`: the walk to `memcpy`'s call (`wM`), then `fromMc`. Also the 
 
 namespace X86.Pilot.SpecExtend
 
-open X86.Sym X86.Code.F.Spec_extend X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_0f894c1a X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -89,7 +89,7 @@ theorem fsMapped {m : MachineData} (h : Pre m) {d : DataMem}
 
 variable [XHost]
 
-/-- At `.LSpec_extend_4`: `n ≠ 0`, room made. -/
+/-- At `.LSpec_extend_0f894c1a_4`: `n ≠ 0`, room made. -/
 structure At17 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 17)
   n0 : nOf m ≠ 0
@@ -107,7 +107,7 @@ structure At17 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   data : ∀ q, ¬Old m q → (m.dmem.get? q).isSome → (st.data.dmem.get? q).isSome
   df : st.data.df = false
 
-/-- **From `.LSpec_extend_4`** to the return. -/
+/-- **From `.LSpec_extend_0f894c1a_4`** to the return. -/
 theorem fromAt17 {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     {m : MachineData} (h : Pre m) (st : MachineState) (hA : At17 k m st) :
     Eventually (stepX) (Ret m) st := by

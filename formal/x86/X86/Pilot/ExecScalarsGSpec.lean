@@ -22,7 +22,7 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCu
 @[expose] public section
 
 /-- `GPow::extend`. -/
-def extL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
+def extL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
 
 variable [AllocModel] {S : Sem}
 

@@ -10,7 +10,7 @@ public import X86.Pilot.RegVCoordKit
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section
@@ -21,7 +21,7 @@ theorem entryKV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
     (htag : TagAt m.dmem (pOf m) 0) (hv : word m.dmem (pOf m + 8#64) = v) :
     Eventually (stepX) (RetCV m (.const v)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 0 ".LCoord_1") m := ee_match hpre (t := 0) (by decide) htag
+  have hm : Match (EE m) (SE 0 ".LCoord_83ad8409_1") m := ee_match hpre (t := 0) (by decide) htag
   ok_split wE0_ok with hok h8
   walk_leaves hp wE0 hwf rfl hm []
   refine .done _ (RetC.v ?_ (exitRV hpre hm' hok))
@@ -34,7 +34,7 @@ theorem entryColV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     (htag : TagAt m.dmem (pOf m) 1) (hv : word m.dmem (pOf m + 8#64) = i) :
     Eventually (stepX) (RetCV m (.col (baseOf m + i))) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 1 ".LCoord_2") m := ee_match hpre (t := 1) (by decide) htag
+  have hm : Match (EE m) (SE 1 ".LCoord_83ad8409_2") m := ee_match hpre (t := 1) (by decide) htag
   ok_split wE1_ok with hok h8
   walk_leaves hp wE1 hwf rfl hm []
   refine .done _ (RetC.v ?_ (exitRV hpre hm' hok))
@@ -50,7 +50,7 @@ theorem entryGV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
     (htag : TagAt m.dmem (pOf m) 2) (hv : word m.dmem (pOf m + 8#64) = i) (he : wordN m.dmem (pOf m + 4#64) 4 = e) :
     Eventually (stepX) (RetCV m (.gcol (baseOf m + i) e)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 2 ".LCoord_3") m := ee_match hpre (t := 2) (by decide) htag
+  have hm : Match (EE m) (SE 2 ".LCoord_83ad8409_3") m := ee_match hpre (t := 2) (by decide) htag
   ok_split wE2_ok with hok h8 h4
   walk_leaves hp wE2 hwf rfl hm []
   refine .done _ (RetC.v ?_ (exitRV hpre hm' hok))
@@ -72,7 +72,7 @@ theorem entryPV {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
     (he : wordN m.dmem (pOf m + 4#64) 4 = e) :
     Eventually (stepX) (RetCV m (.prod (baseOf m + i) (baseOf m + j) e)) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 3 ".LCoord_4") m := ee_match hpre (t := 3) (by decide) htag
+  have hm : Match (EE m) (SE 3 ".LCoord_83ad8409_4") m := ee_match hpre (t := 3) (by decide) htag
   ok_split wE3_ok with hok h8 h16 h4
   walk_leaves hp wE3 hwf rfl hm []
   refine .done _ (RetC.v ?_ (exitRV hpre hm' hok))
@@ -218,7 +218,7 @@ theorem entrySV {k : Nat} (hp : Placed code k)
     Eventually (stepX) (fun st => (cs = [] ∧ RetCV m (.sum []) st) ∨ ∃ pb, HeadV k m q cs pb 0 st)
       ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := (Host.addrOf (k + 54)).toBitVec)
-  have hm : Match (EE m (Host.addrOf (k + 54)).toBitVec) (SE 4 ".LCoord_5") m :=
+  have hm : Match (EE m (Host.addrOf (k + 54)).toBitVec) (SE 4 ".LCoord_83ad8409_5") m :=
     ee_match hpre (t := 4) (by decide) htag
   ok_split wE4_ok with s0sp s0cs s0tag s0ww s0r s08 s016 s024 hdi1 hsi1 hbx1 hbp1 h141 h151 hsp1 hpu1 hww1 hr1
   have hlt := hs.lt

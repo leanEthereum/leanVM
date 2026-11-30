@@ -40,7 +40,7 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   kLo : 480 ≤ K
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   /-- `fold`'s table apart from the registry (`DRd.Pre.tG`). -/
-  tG : Apart (Labels.label ".LCPI298_0").toBitVec 16 base size
+  tG : Apart (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec 16 base size
   /-- The vectors' headers apart from the registry (`DRd.Pre.hG`). -/
   hG : ∀ v ∈ hdrs m, Apart v 24 base size
 

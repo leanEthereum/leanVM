@@ -52,7 +52,7 @@ def NsW (m : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **A `next_scalar` call** from a walk's leaf. -/
 theorem ns_call {k ret : Nat} {env : Env}
-    (hns : Spec (Labels.label X86.Code.F.Next_scalar.sym) NextScalar.PreImg NextScalar.Post)
+    (hns : Spec (Labels.label X86.Code.F.Next_scalar_de082897.sym) NextScalar.PreImg NextScalar.Post)
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {x : WS} (hT : TM m i x st.data.dmem)
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -60,7 +60,7 @@ theorem ns_call {k ret : Nat} {env : Env}
     (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrsi : reg st1.data .rsi = T m)
     (hrdi : reg st1.data .rdi = R m + BitVec.ofNat 64 592)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Next_scalar.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Next_scalar_de082897.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st.data.dmem st2.data.dmem (NsW m) → Kept st.data.dmem st2.data.dmem →

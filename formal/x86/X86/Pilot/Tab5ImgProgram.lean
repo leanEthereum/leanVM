@@ -14,7 +14,7 @@ Covers: `GrindCheck.Pre`, `SkipSamples.Pre`, `NextScalar.Pre`, `FsAbsorb.Pre`.
 
 namespace X86.Pilot.GrindCheck
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Grind_check
+open X86.Sym X86.Model.Keccak X86.Code.F.Grind_check_b736ba0a
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 
@@ -99,12 +99,12 @@ end
 
 /-- **`grindCheck`, its tables from the image**: under `PreImg`. -/
 theorem grindCheckImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Grind_check.offset) GrindCheck.PreImg GrindCheck.Post :=
+    Spec (Host.addrOf X86.Code.F.Grind_check_b736ba0a.offset) GrindCheck.PreImg GrindCheck.Post :=
   (_root_.X86.Pilot.grindCheck h).pre fun _ hm => hm.toOld
 
 /-- **`grindCheck2`, its tables from the image**: under `PreImg`. -/
 theorem grindCheck2Img [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Grind_check.offset) GrindCheck.PreImg RVGrind.Post2 :=
+    Spec (Host.addrOf X86.Code.F.Grind_check_b736ba0a.offset) GrindCheck.PreImg RVGrind.Post2 :=
   (_root_.X86.Pilot.grindCheck2 h).pre fun _ hm => hm.toOld
 
 end
@@ -113,7 +113,7 @@ end X86.Pilot.GrindCheck
 
 namespace X86.Pilot.SkipSamples
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples_42bcc216
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr sample_spec)
@@ -177,12 +177,12 @@ end
 
 /-- **`skipSamples`, its tables from the image**: under `PreImg`. -/
 theorem skipSamplesImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Skip_samples.offset) SkipSamples.PreImg SkipSamples.Post :=
+    Spec (Host.addrOf X86.Code.F.Skip_samples_42bcc216.offset) SkipSamples.PreImg SkipSamples.Post :=
   (_root_.X86.Pilot.skipSamples h).pre fun _ hm => hm.toOld
 
 /-- **`skipSamples2`, its tables from the image**: under `PreImg`. -/
 theorem skipSamples2Img [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Skip_samples.offset) SkipSamples.PreImg RVSkipS.Post2 :=
+    Spec (Host.addrOf X86.Code.F.Skip_samples_42bcc216.offset) SkipSamples.PreImg RVSkipS.Post2 :=
   (_root_.X86.Pilot.skipSamples2 h).pre fun _ hm => hm.toOld
 
 end
@@ -191,7 +191,7 @@ end X86.Pilot.SkipSamples
 
 namespace X86.Pilot.NextScalar
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Next_scalar
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Next_scalar_de082897
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
@@ -284,7 +284,7 @@ end
 
 /-- **`nextScalar`, its tables from the image**: under `PreImg`. -/
 theorem nextScalarImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Next_scalar.offset) NextScalar.PreImg NextScalar.Post :=
+    Spec (Host.addrOf X86.Code.F.Next_scalar_de082897.offset) NextScalar.PreImg NextScalar.Post :=
   (_root_.X86.Pilot.nextScalar h).pre fun _ hm => hm.toOld
 
 end
@@ -293,7 +293,7 @@ end X86.Pilot.NextScalar
 
 namespace X86.Pilot.FsAbsorb
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Absorb
+open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_b294ecf2
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL zS zS_eval)
 
@@ -336,7 +336,7 @@ end
 
 /-- **`fsAbsorb`, its tables from the image**: under `PreImg`. -/
 theorem fsAbsorbImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Absorb.offset) FsAbsorb.PreImg FsAbsorb.Post :=
+    Spec (Host.addrOf X86.Code.F.Absorb_b294ecf2.offset) FsAbsorb.PreImg FsAbsorb.Post :=
   (_root_.X86.Pilot.fsAbsorb h).pre fun _ hm => hm.toOld
 
 end

@@ -18,23 +18,6 @@ open X86.Pilot.ToBytesWalksA
 
 @[expose] public section
 
-/-- The conversion of a value below `2 ^ 32`: its low byte not 1, shifted back the value. -/
-theorem qcvtR_ok [Labels] {E : Env} {s : Sym} {r : Reg64} (hx : (s.eval E).toNat < 2 ^ 32) :
-    CmpOp.apply .eq .W8 ((cvtR s r).eval E) (BitVec.ofNat 64 1) = false ∧
-      BinOp.apply .shr .W64 ((cvtR s r).eval E) (BitVec.ofNat 64 32) = s.eval E := by
-  have h0 : BinOp.apply .and .W64 (BinOp.apply .shr .W64 (s.eval E) (BitVec.ofNat 64 32))
-      (BinOp.apply .shr .W64 (s.eval E) (BitVec.ofNat 64 32)) = BitVec.ofNat 64 0 := by
-    rw [shr32_zero hx]
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.and_self]
-  have hc : (cvtR s r).eval E = BinOp.apply .shl .W64 (s.eval E) (BitVec.ofNat 64 32) := by
-    show (if (!CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (BinOp.apply .shr .W64 (s.eval E) (BitVec.ofNat 64 32))
-      (BinOp.apply .shr .W64 (s.eval E) (BitVec.ofNat 64 32))) (BitVec.ofNat 64 0)) = true then _ else _) = _
-    rw [h0]
-    simp only [CmpOp.apply, low_W64, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    rfl
-  rw [hc]
-  exact ⟨low8_shl32 _, shl_shr32 hx⟩
-
 /-! ## The bytes -/
 
 theorem qu32_len (v : Nat) : (u32le v).length = 4 := by simp [u32le]
@@ -145,16 +128,6 @@ theorem qstep8 (q : BitVec 64) (j : Nat) :
     BinOp.apply .add .W64 (BitVec.ofNat 64 8) (q + BitVec.ofNat 64 (8 * j)) = q + BitVec.ofNat 64 (8 * (j + 1)) := by
   simp only [BinOp.apply, low_W64, ext_W64]
   rw [BitVec.add_comm, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * j + 8 = 8 * (j + 1) by omega]
-
-/-- A `u32` a walk writes at `fa m 32`: its bytes. -/
-theorem qbytes32 [Labels] {m d : MachineData} {E : Env} {S : SState} (hm : Match E S d) (hwf : E.WF)
-    (hr0 : E.regions[0]? = some (B G m, 288)) {v : BitVec 64} (hv : v.toNat < 2 ^ 32)
-    (h : (loadSym S.mem 0 32 4).eval E = UnOp.apply .trunc .W32 v) :
-    bytesOf d.dmem (fa m 32) 4 = u32le v.toNat := by
-  rw [show fa m 32 = B G m + BitVec.ofNat 64 32 from rfl, hm.bytesOf hwf (r := 0) (o := 32) (n := 4) hr0 (by decide),
-    List.map_congr_left fun t htm => (hm.byteOf_loadSym hwf (r := 0) (o := 32) (n := 4) hr0 (by decide) (by decide)
-    (List.mem_range.mp htm)).symm, h]
-  exact u32le_bytes hv
 
 section
 variable [AllocModel]

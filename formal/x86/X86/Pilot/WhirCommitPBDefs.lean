@@ -2,7 +2,10 @@ module
 
 public import X86.Pilot.WhirCommitPCC
 public import X86.Pilot.WhirCommitWalks
-public import X86.Pilot.WhirCommitPBWalks
+public import X86.Spec.Kit
+public import X86.Pilot.WhirCommitPCWalks
+public import X86.Code.F.Whir_commit_words_41efdcb8
+public import X86.Sym
 public import X86.Pilot.FromElemF64Lv
 public import X86.Pilot.DispatchKit
 
@@ -23,7 +26,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 
 /-- The callees' labels. -/
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
-def feL : Label := X86.Code.F.From_elem_3.sym
+def feL : Label := X86.Code.F.From_elem_3d89b9f5.sym
 
 section
 variable [AllocModel]

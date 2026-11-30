@@ -16,7 +16,7 @@ and `offset` in R8D and R9D, `nbits` and `what` on the stack. The window `W 400`
 
 namespace X86.Pilot.ExecDlogAt
 
-open X86.Sym X86.Code.F.Execute_dlog_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

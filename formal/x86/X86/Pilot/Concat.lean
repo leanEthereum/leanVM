@@ -13,7 +13,7 @@ and `malloc` (`ConcatAlloc`), then each slice's `extend_from_slice` (`ConcatLoop
 
 namespace X86.Pilot.Concat
 
-open X86.Sym X86.Code.F.Concat X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Concat_3cd5b863 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

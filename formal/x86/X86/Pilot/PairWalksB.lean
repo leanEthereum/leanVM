@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.PairWalks
-public meta import X86.Code.F.Pair
+public meta import X86.Code.F.Pair_5591b055
 public meta import X86.Pilot.PairWalks
 public meta import X86.Sym
 
@@ -15,7 +15,7 @@ and sets it, `wS0` keeps RAX and its regions.
 
 namespace X86.Pilot.PairWalksB
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks
 
 @[expose] public section
 

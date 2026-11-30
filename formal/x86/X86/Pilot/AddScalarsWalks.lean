@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.AddScalarWalks
-public import X86.Code.F.Add_scalars
-public meta import X86.Code.F.Add_scalars
+public import X86.Code.F.Add_scalars_7c6020c4
+public meta import X86.Code.F.Add_scalars_7c6020c4
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ from the last push), or 40 from the call's return slot; region 1 the element.
 
 namespace X86.Pilot.AddScalarsWalks
 
-open X86.Sym X86.Code.F.Add_scalars X86.Pilot.AddScalarWalks
+open X86.Sym X86.Code.F.Add_scalars_7c6020c4 X86.Pilot.AddScalarWalks
 
 @[expose] public section
 

@@ -11,7 +11,7 @@ items to `i` done after `out[i]` is written (`dn_next`), from the fold's end (`A
 
 namespace X86.Pilot.NC3Done
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_3 X86.Pilot.NC3Walks X86.Pilot.NC3Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks X86.Pilot.NC3Model
 open X86.Pilot.NC3Kit X86.Pilot.NC3Entry X86.Pilot.NC3Item X86.Pilot.NC3Zero
 
 @[expose] public section

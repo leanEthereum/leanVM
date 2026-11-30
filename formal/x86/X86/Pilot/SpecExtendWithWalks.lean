@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Spec_extend_with
-public meta import X86.Code.F.Spec_extend_with
+public import X86.Code.F.Spec_extend_with_c4986e68
+public meta import X86.Code.F.Spec_extend_with_c4986e68
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ From the entry to the return (`n = 0`), `grow_amortized`'s call or the fill loop
 
 namespace X86.Pilot.SpecExtendWith
 
-open X86.Sym X86.Code.F.Spec_extend_with
+open X86.Sym X86.Code.F.Spec_extend_with_c4986e68
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ public import X86.Pilot.PairModel
 
 namespace X86.Pilot.PairInv
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairModel
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.Along (along)

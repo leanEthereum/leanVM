@@ -1,10 +1,10 @@
 module
 
 public import X86.Pilot.LeafHashDefs
-public import X86.Code.F.Call_once_shim_vtable_0
-public meta import X86.Code.F.Call_once_shim_vtable_0
-public import X86.Code.F.Commit_words_closure_0
-public meta import X86.Code.F.Commit_words_closure_0
+public import X86.Code.F.Call_once_shim_vtable_0_5b770d18
+public meta import X86.Code.F.Call_once_shim_vtable_0_5b770d18
+public import X86.Code.F.Commit_words_closure_0_6eccea46
+public meta import X86.Code.F.Commit_words_closure_0_6eccea46
 public meta import X86.Sym
 
 /-!
@@ -20,13 +20,13 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.LeafHash X86.Cfg
 
 @[expose] public section
 
-def hashL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs6merkleNtB2_10LeafHasher4hash"
+def hashL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs6merkleNtB2_10LeafHasher4hash"
 
 /-- The closure, region 0. -/
 def SC : SState := init [8] [(.rdi, .ptr 0 0)]
 
-sym_walk wS := run X86.Code.F.Call_once_shim_vtable_0.code X86.Code.F.Call_once_shim_vtable_0.jumps [] 0 SC
-sym_walk wC := run X86.Code.F.Commit_words_closure_0.code X86.Code.F.Commit_words_closure_0.jumps [] 0 SC
+sym_walk wS := run X86.Code.F.Call_once_shim_vtable_0_5b770d18.code X86.Code.F.Call_once_shim_vtable_0_5b770d18.jumps [] 0 SC
+sym_walk wC := run X86.Code.F.Commit_words_closure_0_6eccea46.code X86.Code.F.Commit_words_closure_0_6eccea46.jumps [] 0 SC
 
 /-- The registers but RDI kept, RDI the closure's word. -/
 def keepsAll (S : SState) : Bool :=
@@ -95,7 +95,7 @@ theorem env_ok {m : MachineData} (hpre : Pre m) :
     match_ofMachine ⟨rfl, trivial⟩ ⟨(ptr0 rfl).symm, trivial⟩ trivial trivial trivial⟩
 
 /-- **The `FnOnce` shim**: `hash` over the closure's `self`. -/
-theorem specShim {k : Nat} (hp : Placed X86.Code.F.Call_once_shim_vtable_0.code k)
+theorem specShim {k : Nat} (hp : Placed X86.Code.F.Call_once_shim_vtable_0_5b770d18.code k)
     (hfc : Spec (Labels.label hashL) LeafHash.Pre LeafHash.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hwf, hm⟩ := env_ok hpre
@@ -106,7 +106,7 @@ theorem specShim {k : Nat} (hp : Placed X86.Code.F.Call_once_shim_vtable_0.code 
   exact leaf hfc hpre a b c e f g h i j
 
 /-- **`commit_words`'s closure**: `hash` over the closure's `self`. -/
-theorem specClosure {k : Nat} (hp : Placed X86.Code.F.Commit_words_closure_0.code k)
+theorem specClosure {k : Nat} (hp : Placed X86.Code.F.Commit_words_closure_0_6eccea46.code k)
     (hfc : Spec (Labels.label hashL) LeafHash.Pre LeafHash.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hwf, hm⟩ := env_ok hpre

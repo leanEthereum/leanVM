@@ -3,6 +3,7 @@
 use std::cmp::Ordering;
 
 /// The indices `0..n` sorted by `key`, stably: equal keys keep their order.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn order_by_key<K: Ord>(n: usize, mut key: impl FnMut(usize) -> K) -> Vec<usize> {
     let mut cmp = |a, b| key(a).cmp(&key(b));
     let mut order: Vec<usize> = (0..n).collect();

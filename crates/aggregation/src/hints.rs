@@ -137,6 +137,7 @@ fn digit_hints(codeword: &[u8], size: usize) -> Vec<F128> {
 /// `LX_WINDOW` and those windows in the exponent, then per layer, bottom first, the
 /// sibling of every node on the path, the randomizer, the codeword's digits and the
 /// chain values they start from.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -183,6 +184,7 @@ pub(super) fn lean_xmss_hints(
 /// The guest derives the index and every FORS leaf from the digest itself, so
 /// nothing here carries them. The signer's message is not hinted either: it rides
 /// its slot in the coverage table.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,

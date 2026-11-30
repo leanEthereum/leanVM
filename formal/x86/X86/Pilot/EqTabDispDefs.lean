@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.EqTabMallocStep
+public import X86.Pilot.EqTabMid
 public import X86.Pilot.EqTabFam2
 
 /-!

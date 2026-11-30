@@ -12,7 +12,7 @@ public import X86.Cfg.SpecWMemcpy
 
 namespace X86.Pilot.CommitStatesTask
 
-open X86.Sym X86.Code.F.New_call_8
+open X86.Sym X86.Code.F.New_call_32d0c18a
 
 @[expose] public section
 

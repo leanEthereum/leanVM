@@ -13,7 +13,7 @@ clobbers (the walk back sets it again).
 
 namespace X86.Pilot.PairSteps6
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps4
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)

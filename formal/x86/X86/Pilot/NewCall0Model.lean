@@ -25,7 +25,7 @@ length; 160 bytes each), 32 `&guest` (`Program`; its Fiat-Shamir IV at 128), 40 
 The slot's words (`slotWs`): `Ok((v, h))` is `v`'s capacity, pointer, length, then `h`'s; `Err(e)` is `2^64 - 1`,
 then `e`'s tag (1 `InvalidSignature`, 2 `InvalidChild`).
 
-The turn (directive 42, `.LNew_call_2`, to 1628, `.LNew_call_177`, the store) is the hypothesis `TurnOk`, for an
+The turn (directive 42, `.LNew_call_8b9d0ddb_2`, to 1628, `.LNew_call_8b9d0ddb_177`, the store) is the hypothesis `TurnOk`, for an
 extra precondition `P`, the meaning of a slot `RV` (`RV m i d ws`: words `ws` over the memory `d` at the store are
 `f(i)`) and the blocks the slot owns (`BL m i d ws`). The three branches are `ChildOk`, `XmssOk`, `SphOk`.
 

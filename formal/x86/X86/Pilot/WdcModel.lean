@@ -26,7 +26,7 @@ open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg
 /-! ## The Rust, closed -/
 
 /-- The table's label. -/
-def tL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.65"
+def tL : Label := ".Lanon.d44e4f291256"
 
 /-- The loop's turns. -/
 def rounds (n : Nat) : Nat := (n - 8) / 4

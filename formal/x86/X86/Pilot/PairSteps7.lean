@@ -11,7 +11,7 @@ From the reduction's return: `B = w x[k] + constant[k]` into 864 and `mul_unredu
 
 namespace X86.Pilot.PairSteps7
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps6
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)

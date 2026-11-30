@@ -16,7 +16,7 @@ the frame (`inG`).
 
 namespace X86.Pilot.EndRun
 
-open X86.Sym X86.Code.F.End_run
+open X86.Sym X86.Code.F.End_run_6e55a72e
 
 theorem wE_w : allWithin (run code jumps [12] 0 SE) [(0, 0, 48)] = true := by decide +kernel
 theorem wP_w : allWithin (run code jumps [19] 12 SP) [(0, 0, 512)] = true := by decide +kernel
@@ -86,7 +86,7 @@ end X86.Pilot.EndRun
 
 namespace X86.Pilot.EndRun
 
-open X86.Sym X86.Code.F.End_run
+open X86.Sym X86.Code.F.End_run_6e55a72e
 open X86.Pilot.MulUnreduced (kar)
 
 section

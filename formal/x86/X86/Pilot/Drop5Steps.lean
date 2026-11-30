@@ -12,7 +12,7 @@ after the outer buffer) and the steps `head`, `sstep`, `istep`, `bstep`.
 
 namespace X86.Pilot.Drop5
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_5
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_01ade6b1
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 
 @[expose] public section

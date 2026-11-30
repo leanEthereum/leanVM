@@ -13,7 +13,7 @@ Covers: `NC33Model.Pre`, `LeavesModel.Pre`, `MessageModel.Pre`.
 
 namespace X86.Pilot.NC33Model
 
-open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
+open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.XmulXAt (hAt xAt tz mulF64)
 open X86.Pilot.XmulXAtF128 (hAt2 xAt2)
@@ -129,7 +129,7 @@ end
 
 /-- **`foldTask`, its tables from the image**: under `PreImg`. -/
 theorem foldTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_33.offset) NC33Model.PreImg NC33Model.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_e2812849.offset) NC33Model.PreImg NC33Model.Post :=
   (_root_.X86.Pilot.foldTask h).pre fun _ hm => hm.toOld
 
 end
@@ -212,7 +212,7 @@ end
 
 /-- **`leaves`, its tables from the image**: under `PreImg`. -/
 theorem leavesImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Leaves.offset) LeavesModel.PreImg LeavesModel.Post :=
+    Spec (Host.addrOf X86.Code.F.Leaves_4f5325c5.offset) LeavesModel.PreImg LeavesModel.Post :=
   (_root_.X86.Pilot.leaves h).pre fun _ hm => hm.toOld
 
 end
@@ -221,7 +221,7 @@ end X86.Pilot.LeavesModel
 
 namespace X86.Pilot.MessageModel
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes (G0 G1)
@@ -324,7 +324,7 @@ end
 
 /-- **`messageTask`, its tables from the image**: under `PreImg`. -/
 theorem messageTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_14.offset) MessageModel.PreImg MessageModel.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_9c1f59df.offset) MessageModel.PreImg MessageModel.Post :=
   (_root_.X86.Pilot.messageTask h).pre fun _ hm => hm.toOld
 
 end

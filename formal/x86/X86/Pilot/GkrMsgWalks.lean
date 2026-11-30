@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.GkrMsgVal
-public import X86.Code.F.Gkr_add_message
-public meta import X86.Code.F.Gkr_add_message
+public import X86.Code.F.Gkr_add_message_d8ca4e3e
+public meta import X86.Code.F.Gkr_add_message_d8ca4e3e
 public meta import X86.Pilot.GkrMsgVal
 public meta import X86.Sym
 
@@ -15,7 +15,7 @@ call to the next up to the reduction of `g2 * g3`, each with its decided check (
 
 namespace X86.Pilot.GkrMsgWalks
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal
 
 @[expose] public section
 

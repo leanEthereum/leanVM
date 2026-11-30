@@ -12,7 +12,7 @@ the next element or the return. `elem`: an element, its inner loop by `Sym.loop`
 
 namespace X86.Pilot.Drop4
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_4
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_41d1754b
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (K pM nM W OwnB Core Com Pt F nums F_eq own_later wmap fmap eff_walk pt_mid pt_cl
   free_step nw ld ptr_eval cz_eval az_eval next_eval inc_eval saves com savesOk mid cl F_ret F_ret8 saves_off

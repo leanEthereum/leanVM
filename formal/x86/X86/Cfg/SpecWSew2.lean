@@ -16,7 +16,7 @@ the growth branch is refuted, so `grow_amortized` is not called (`specNG`).
 
 namespace X86.Pilot.SpecExtendWith2
 
-open X86.Sym X86.Code.F.Spec_extend_with_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit
+open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.Pilot.ExtKit
 
 theorem wA_w : allWithin (run code jumps [17] 0 SA) [(0, 0, 32)] = true := by decide +kernel
 theorem wL_w : allWithin (run code jumps [17] 17 SL) [(1, 16, 24), (2, 0, 8)] = true := by decide +kernel
@@ -84,7 +84,7 @@ end X86.Pilot.SpecExtendWith2
 
 namespace X86.Pilot.SpecExtendWith2
 
-open X86.Sym X86.Code.F.Spec_extend_with_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 section
 variable [AllocModel] [XHost]
@@ -201,7 +201,7 @@ end X86.Pilot.SpecExtendWith2
 
 namespace X86.Pilot.SpecExtendWith2
 
-open X86.Sym X86.Code.F.Spec_extend_with_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_with_e5b0e19e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 section
 variable [AllocModel] [XHost]

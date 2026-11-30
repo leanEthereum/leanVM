@@ -15,7 +15,7 @@ namespace X86.Pilot.LayoutOf
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 open X86.Pilot.LayoutOfKappaWalks
-open X86.Code.F.Layout_layout_of (code)
+open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
@@ -81,48 +81,6 @@ theorem KFix.fresh {m : MachineData} (hpre : Pre m) {d0 : DataMem} {st st' : Mac
   exact KFix.step hpre h (h.cf.keep hf (fun p hp => hw p.1 (ws_off m p hp).2) hdf hk)
     (h.fw.keep hf fun p hp => hw p.1 (by have := fws_off m p hp; omega)) hf
     (fun a ha => .inl (.inr (.inr (.inr (hX a ha))))) (fun q _ => hlv q) (h.kd.trans hk)
-
-/-- **To the map's head.** -/
-theorem stepK327 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {d0 : DataMem} {blk : BitVec 64}
-    (st : MachineState) (h : A327 k m d0 blk st) :
-    Eventually (stepX) (KL k m d0 blk (reg st.data .rax) 0) st := by
-  obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
-  have hk := h.fx.cf.kept
-  let E := Env.ofMachine st.data [(Fb m, 960)] (fun _ => 0) 0
-  have hwf : E.WF := wf0 hpre hk
-  have hrsp : st.data.regs.get64 .rsp = Fb m + BitVec.ofNat 64 16 := by rw [rsp_fold, h.rsp, fb16]
-  have hal := fb_al hpre
-  have hm : Match E SF st.data := by match_with using [SF] [hrsp] [hal]
-  have hra : st.data.regs.get64 .rax ≠ 0 := h.kb.ne
-  walk_open hp k327 hwf h.pc hm [] [] as st1 hm1 hc1 hpc1
-  · exfalso
-    have hc : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 (st.data.regs.get64 .rax) (st.data.regs.get64 .rax))
-        (BitVec.ofNat 64 0) = true := hc1.1
-    rw [andZ, eqN] at hc
-    exact hra (BitVec.eq_of_toNat_eq (by simpa using hc))
-  · ok_split k327_ok with a1kp a1ax a1cx a1dx a1bp a1sp a1mem a1rg
-    have hww : writesWithin k327.S1 [] = true := by rw [writesWithin, a1mem]; rfl
-    have hf0 : SameOutside st.data.dmem st1.data.dmem (fun _ => False) :=
-      (frR hm1 hwf hww (r := 0) rfl (by decide)).mono fun _ ⟨_, hp, _⟩ => absurd hp (List.not_mem_nil)
-    have hlv : ∀ q, live st1.data.dmem q = live st.data.dmem q := MallocKit.live_eq hf0 fun _ _ h => h
-    have hkp := a1kp
-    refine .done _ ⟨hpc1, by decide, ((reg_of hm1 a1sp).trans (eval_ptr rfl 16)).trans (fb16 m),
-      KFix.walk hpre h.fx hm1 hwf hww (by decide) (avoid_of (ws_off' m) (by omega) rfl)
-        (avoid_of (fws_off' m) (by omega) rfl),
-      of_wsh (WordsAt.walk1 (wsh_of h.vw) hm1 hwf hww (r := 0) rfl (avoid_of (valW_off m) (by omega) rfl) rfl),
-      ?_, ?_, ?_,
-      (reg_all hm1 hkp (by simp)).trans h.rbx, (reg_of hm1 a1bp), (reg_all hm1 hkp (by simp)).trans h.r14,
-      (reg_all hm1 hkp (by simp)).trans h.r15, h.src.keep hf0 (fun _ _ _ _ _ h => h) (fun _ _ h => h) (hlv _),
-      h.kb.keep hf0 (fun _ _ h => h) (hlv _), h.ap, fun i _ hi => absurd hi (Nat.not_lt_zero _)⟩
-    · refine (reg_of hm1 a1ax).trans ?_
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (st.data.regs.get64 .rax) = _
-      simp only [BinOp.apply, low_W64, ext_W64]
-      rw [BitVec.add_comm]
-    · refine (reg_of hm1 a1cx).trans ?_
-      show BinOp.apply .add .W64 (st.data.regs.get64 .r15) (BitVec.ofNat 64 16) = _
-      simp only [BinOp.apply, low_W64, ext_W64]
-      rw [show st.data.regs.get64 .r15 = blk from h.r15]
-    · exact (reg_of hm1 a1dx).trans h.rbx
 
 end
 

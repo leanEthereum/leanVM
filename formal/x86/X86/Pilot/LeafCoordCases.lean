@@ -11,7 +11,7 @@ public import X86.Pilot.LeafCoordEntry
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Cfg
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Cfg
 
 @[expose] public section
 
@@ -51,7 +51,7 @@ theorem entryConst {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
     (htag : TagAt m.dmem (pOf m) 0) (hv : word m.dmem (pOf m + 8#64) = v) :
     Eventually (stepX) (RetV m v) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 0 ".LLeaf_coord_at_1") m := ee_match hpre (t := 0) (by decide) htag
+  have hm : Match (EE m) (SE 0 ".LLeaf_coord_at_a248cf66_1") m := ee_match hpre (t := 0) (by decide) htag
   ok_split wE0_ok with hax hsp hcs hww hr
   walk_leaves hp wE0 hwf rfl hm []
   refine .done _ ?_
@@ -127,7 +127,7 @@ theorem entrySum {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hl : word m.dmem (pOf m + 24#64) = BitVec.ofNat 64 cs.length) (hlt : cs.length < 2 ^ 59) :
     Eventually (stepX) (fun st => (cs = [] ∧ RetV m 0 st) ∨ Head k m q cs 0 st) ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := 0)
-  have hm : Match (EE m) (SE 6 ".LLeaf_coord_at_10") m := ee_match hpre (t := 6) (by decide) htag
+  have hm : Match (EE m) (SE 6 ".LLeaf_coord_at_a248cf66_10") m := ee_match hpre (t := 6) (by decide) htag
   ok_split wE6_ok with hax0 hsp0 hcs0 hww0 hr0 hbp1 h121 h131 hbx1 h141 h151 hsp1 hpu1 hww1 hr1
   have hl24 : (EE m).load 1 24 8 = BitVec.ofNat 64 cs.length := by
     rw [load_eq (r := 1) rfl hpre.dec.mapped (by decide)]; exact hl

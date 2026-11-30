@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Child_group_order
-public meta import X86.Code.F.Child_group_order
+public import X86.Code.F.Child_group_order_2b94b1a9
+public meta import X86.Code.F.Child_group_order_2b94b1a9
 public meta import X86.Sym
 
 /-!
@@ -24,7 +24,7 @@ the entry `w33` writes.
 
 namespace X86.Pilot.GrpOrd
 
-open X86 X86.Sym X86.Code.F.Child_group_order
+open X86 X86.Sym X86.Code.F.Child_group_order_2b94b1a9
 
 @[expose] public section
 

@@ -17,24 +17,24 @@ namespace X86.Pilot
 
 /-- `<stable_pcs::merkle::LeafHasher>::hash`: its contract at its address in the program, given libc. -/
 theorem leafHasherHash [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Hash.offset) LeafHash.Pre LeafHash.Post :=
-  LeafHash.spec (X86.Code.F.Hash.placed h)
-    (Spec.at_entry (X86.Code.F.Vec_from_elem_global_2.placed h) X86.Code.F.Vec_from_elem_global_2.entry_at
+    Spec (Host.addrOf X86.Code.F.Hash_d0f4fd82.offset) LeafHash.Pre LeafHash.Post :=
+  LeafHash.spec (X86.Code.F.Hash_d0f4fd82.placed h)
+    (Spec.at_entry (X86.Code.F.Vec_from_elem_global_bcfacf79.placed h) X86.Code.F.Vec_from_elem_global_bcfacf79.entry_at
       (fromElemU8 h hlibc)) (memcpy h)
-    (Spec.at_entry (X86.Code.F.Lanes_hash_many_from_state_uninit.placed h)
-      X86.Code.F.Lanes_hash_many_from_state_uninit.entry_at (hashMany h)) hlibc.free
+    (Spec.at_entry (X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.placed h)
+      X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.entry_at (hashMany h)) hlibc.free
 
 /-- The `FnOnce` shim of `commit_words`' closure: `hash` over the closure's `self`, at its address in the program. -/
 theorem commitWordsShim [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Call_once_shim_vtable_0.offset) LeafHashShim.Pre LeafHashShim.Post :=
-  LeafHashShim.specShim (X86.Code.F.Call_once_shim_vtable_0.placed h)
-    (Spec.at_entry (X86.Code.F.Hash.placed h) X86.Code.F.Hash.entry_at (leafHasherHash h hlibc))
+    Spec (Host.addrOf X86.Code.F.Call_once_shim_vtable_0_5b770d18.offset) LeafHashShim.Pre LeafHashShim.Post :=
+  LeafHashShim.specShim (X86.Code.F.Call_once_shim_vtable_0_5b770d18.placed h)
+    (Spec.at_entry (X86.Code.F.Hash_d0f4fd82.placed h) X86.Code.F.Hash_d0f4fd82.entry_at (leafHasherHash h hlibc))
 
 /-- `commit_words`' closure: `hash` over the closure's `self`, at its address in the program. -/
 theorem commitWordsClosure [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Commit_words_closure_0.offset) LeafHashShim.Pre LeafHashShim.Post :=
-  LeafHashShim.specClosure (X86.Code.F.Commit_words_closure_0.placed h)
-    (Spec.at_entry (X86.Code.F.Hash.placed h) X86.Code.F.Hash.entry_at (leafHasherHash h hlibc))
+    Spec (Host.addrOf X86.Code.F.Commit_words_closure_0_6eccea46.offset) LeafHashShim.Pre LeafHashShim.Post :=
+  LeafHashShim.specClosure (X86.Code.F.Commit_words_closure_0_6eccea46.placed h)
+    (Spec.at_entry (X86.Code.F.Hash_d0f4fd82.placed h) X86.Code.F.Hash_d0f4fd82.entry_at (leafHasherHash h hlibc))
 
 end
 

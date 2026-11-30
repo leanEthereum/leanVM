@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.ReduceMap
 public import X86.Sym.LaneSimp
-public import X86.Code.F.Xmul_x_at_2
-public meta import X86.Code.F.Xmul_x_at_2
+public import X86.Code.F.Xmul_x_at_940e32ff
+public meta import X86.Code.F.Xmul_x_at_940e32ff
 public meta import X86.Sym
 
 /-!
@@ -19,11 +19,11 @@ is known nonzero.
 
 namespace X86.Pilot.XmulXAt
 
-open X86.Sym X86.Code.F.Xmul_x_at_2 X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Xmul_x_at_940e32ff X86.Pilot.ReduceMap
 
 @[expose] public section
 
-def cL : Label := "_RNvNtCs0YqWd25m9hN_10stable_pcs4xmul9CONSTANTS"
+def cL : Label := "_RNvNtCs7AEUeLLfiuW_10stable_pcs4xmul9CONSTANTS"
 
 /-- `RDI + 8 RDX`, `RDI + 8 RAX`: the reads' addresses. -/
 def aDx : Sym := .bin .add .W64 (.reg .rdi) (.bin .mul .W64 (.reg .rdx) (.lit 8))

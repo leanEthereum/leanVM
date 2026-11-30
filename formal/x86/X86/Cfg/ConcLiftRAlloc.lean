@@ -40,7 +40,7 @@ theorem failRegs_ne (m : MachineData) (v : BitVec 64) {r : Reg64} (h1 : r ≠ .r
 
 /-- The thread after a failed allocation. -/
 def failT (σ : CState) (t : Thread) (v : BitVec 64) : Thread :=
-  ⟨{ t.cpu with regs := failRegs t.cpu v }, retOf (tdata t σ.mem), t.fs, .run⟩
+  ⟨{ t.cpu with regs := failRegs t.cpu v }, retOf (tdata t σ.mem), .run⟩
 
 theorem allocOracleD_fail (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
     (ha : ext a = some f) {σ : CState} {i : Nat} {t : Thread} (ht : σ.threads i = some t) (v : BitVec 64)
@@ -74,7 +74,7 @@ theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : I
   | free =>
     obtain ⟨n, hl⟩ := hfree rfl
     let b := reg t.cpu .rdi
-    let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), t.fs, .run⟩
+    let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run⟩
     let σ' : CState := ⟨restrictTo σ.mem (fun p ↦ ¬ InRange b n p), setThread σ.threads i t',
       fun q ↦ if q = b then none else σ.live q⟩
     have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=
@@ -95,6 +95,7 @@ theorem allocOracleD_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : I
       change setThread σ.threads i t' i = some t1 at h1
       simp only [setThread, ↓reduceIte, Option.some.injEq] at h1
       rw [← h1]
+      rfl
 
 /-! ## Locality -/
 

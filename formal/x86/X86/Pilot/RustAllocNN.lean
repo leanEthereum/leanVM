@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.MallocKit
-public meta import X86.Code.F.Rustc_rust_alloc
+public meta import X86.Code.F.Rustc_rust_alloc_f38707ec
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ The walks are `RustAlloc`'s.
 
 namespace X86.Pilot.RustAllocNN
 
-open X86.Sym X86.Code.F.Rustc_rust_alloc X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_alloc_f38707ec X86.Alloc X86.AllocModel
 open X86.Pilot.RustAlloc
 
 @[expose] public section

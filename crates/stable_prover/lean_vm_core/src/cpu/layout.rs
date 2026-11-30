@@ -84,6 +84,7 @@ impl Witness {
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
     /// the private buffer for an output lane. Then the stacked bytecode's columns, which
     /// [`Coord::Public`] names.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn columns<'a>(&'a self, stacked_bytecode: &'a [u64]) -> Vec<&'a [F64]> {
         let q_keccak = self.layout.placements[QKECCAK].offset;
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
@@ -107,6 +108,7 @@ impl Witness {
 /// `kappa = value(source) + adj`: source 0 is the constant 0 (the bytecode's count column takes
 /// `adj = log_bytecode`), source 1 is `log_mem`, and source `2 + t` is `tau_t`. `None` marks a virtual column, never
 /// committed. `col_kappas` is derived from this, so the two cannot drift apart.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     let mut k = vec![Some((0usize, 0usize)); N_COLUMNS];
     k[MEMORY_0] = Some((1, 0));
@@ -131,6 +133,7 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
 
 /// The bus blocks' kappa sources, as [`col_kappa_sources`] numbers them, flattened in side order (push, pull,
 /// count) as [`layout_of`] builds the blocks: for the recursion guest's in-circuit pin of every hinted block kappa.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
     let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut pull = vec![(0, 0), (1, 0), (0, log_bytecode)];

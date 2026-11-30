@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Memset
 public import X86.Pilot.PermuteAvx2
 public import X86.Pilot.Permute
-public import X86.Code.F.New_call_9
-public meta import X86.Code.F.New_call_9
+public import X86.Code.F.New_call_b9e235f4
+public meta import X86.Code.F.New_call_b9e235f4
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ chunk, the remainder loop (`rems`) for its last one to three states, one `keccak
 
 namespace X86.Pilot.KeccakOutputs
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_call_9
+open X86.Sym X86.Model.Keccak X86.Code.F.New_call_b9e235f4
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
@@ -44,7 +44,7 @@ sym_walk gB := run code jumps cutsG 59 SG
 -- Back to the head or past the groups: the lanes scattered back.
 sym_walk gC := run code jumps cutsG 83 SG
 
-def permL : Label := "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
+def permL : Label := "_RINvNtCsdMKr2rK1sPb_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
 
 theorem gA_ok : gA.S0.reg .rdi == some (.ptr 1 1248) && gA.S0.reg .rsi == some (.lit 0) &&
     gA.S0.reg .rdx == some (.lit 800) && gA.S0.reg .rsp == some (.ptr 1 1016) &&
@@ -631,7 +631,7 @@ sym_walk rA := run code jumps cutsR 123 SR
 -- To the next state, or past the last.
 sym_walk rB := run code jumps cutsR 127 SR2
 
-def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
+def kfL : Label := "_RNvCsdMKr2rK1sPb_9keccak2568keccak_f"
 
 omit [XHost] in
 theorem rA_ok : (rA.S0.reg .rdi == some (.ptr 0 0) && rA.S0.reg .r15 == some (.ptr 0 200) &&

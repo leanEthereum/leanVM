@@ -50,6 +50,7 @@ impl StackShape {
 /// columns' log-sizes alone, largest-first at aligned offsets. A `None` kappa marks
 /// a virtual (uncommitted) column. Depends only on lengths, so the verifier can
 /// reconstruct it.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackShape) {
     let (mut committed, mut placed) = (Vec::new(), 0usize);
     for &k in kappas.iter().flatten() {
@@ -79,6 +80,7 @@ pub(crate) fn placements_of(kappas: &[Option<usize>]) -> (Vec<Placement>, StackS
 /// Carve the stack into one mutable window per committed column, in column order, so that each column is
 /// written in its final place. A virtual column gets an empty window: it is not in the stack, so its values need
 /// storage of their own.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn split_stack<'a>(q: &'a mut [F64], placements: &[Placement]) -> Vec<&'a mut [F64]> {
     let mut windows: Vec<&mut [F64]> = Vec::with_capacity(placements.len());
     windows.resize_with(placements.len(), || &mut []);

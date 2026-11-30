@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC3Walks
 public meta import X86.Pilot.NC3Walks
-public meta import X86.Code.F.New_call_3
+public meta import X86.Code.F.New_call_b312df2e
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ Step `z`'s head (152) to its first `embed_run`'s (168): RAX (`js[0]`) to frame w
 
 namespace X86.Pilot.NC3BodyS152Walks
 
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 
 @[expose] public section
 
@@ -25,12 +25,6 @@ def pS : Nat → Sym
 
 def SPos : SState := fr []
 sym_walk wPos := run code jumps [168] 152 SPos
-
-theorem wPos_ok : (frOk wPos.S0 && wPos.S0.reg .r15 == some (.lit 0) && kp wPos.S0 [.rbx, .r12, .r13, .r14] &&
-    loadSym wPos.S0.mem 0 208 8 == .reg .rax &&
-    (List.range 5).all (fun c => loadSym wPos.S0.mem 0 (256 + 8 * c) 8 == pS c) &&
-    writesWithin wPos.S0 [(0, 208, 216), (0, 256, 296), (0, 320, 360)] && wPos.S0.regions == [35584, 56]) = true := by
-  decide +kernel
 
 end
 

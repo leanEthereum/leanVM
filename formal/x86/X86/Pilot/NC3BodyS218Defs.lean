@@ -49,7 +49,7 @@ def vkept (S : SState) (rs : List RegMm) : Bool := rs.all fun r => S.vreg r == s
 /-! ## `pB` -/
 
 def lit4 (a b c d : Nat) : VSym := .lanes4 (.lit a) (.lit b) (.lit c) (.lit d)
-/-- `transpose_bits`' constants (`.LCPI114_5`, `_6`, `_3`, `_7`). -/
+/-- `transpose_bits`' constants (`.LCPI.Product_block_sums_9273493d.5`, `_6`, `_3`, `_7`). -/
 def c9S : VSym := lit4 0x0109010900080008 0x030B030B020A020A 0x0109010900080008 0x030B030B020A020A
 def c10S : VSym := lit4 0x050D050D040C040C 0x070F070F060E060E 0x050D050D040C040C 0x070F070F060E060E
 def c11S : VSym := lit4 0x0000000400000000 0x0000000500000001 0x0000000600000002 0x0000000700000003

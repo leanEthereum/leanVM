@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.FvPHdPre2
+public import X86.Pilot.FvPHdPre
+public import X86.Pilot.SOCStepKit
 
 /-!
 # `leanvm_fv_prove`'s guest: tools for `Program::from`'s return

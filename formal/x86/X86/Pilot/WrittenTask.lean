@@ -7,8 +7,8 @@ public import X86.Spec.Frame
 public import X86.Sym.ByteChain
 public import X86.Pilot.Memcpy
 public import X86.Pilot.Memset
-public import X86.Code.F.New_call_30
-public meta import X86.Code.F.New_call_30
+public import X86.Code.F.New_call_9b5348ec
+public meta import X86.Code.F.New_call_9b5348ec
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -27,7 +27,7 @@ lane and row (`done`).
 
 namespace X86.Pilot.WrittenTask
 
-open X86.Sym X86.Code.F.New_call_30
+open X86.Sym X86.Code.F.New_call_9b5348ec
 
 @[expose] public section
 

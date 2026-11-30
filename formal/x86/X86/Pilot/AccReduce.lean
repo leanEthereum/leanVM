@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.VecLanes
-public import X86.Code.F.Reduce
-public meta import X86.Code.F.Reduce
+public import X86.Code.F.Reduce_52eedc55
+public meta import X86.Code.F.Reduce_52eedc55
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -18,13 +18,13 @@ stored lane is decided equal to a template whose lanes are evaluated once.
 
 namespace X86.Pilot.AccReduce
 
-open X86.Sym X86.Code.F.Reduce
+open X86.Sym X86.Code.F.Reduce_52eedc55
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes
 
 @[expose] public section
 
-def tL : Label := ".LCPI293_1"
+def tL : Label := ".LCPI.Reduce_52eedc55.1"
 
 /-- The accumulator (region 0), the result (1), the return address (2), `G_SPILL` (3, its words known). -/
 def S0 : SState := (((init [256, 128, 8, 16] [(.rsi, .ptr 0 0), (.rdi, .ptr 1 0), (.rsp, .ptr 2 0)] [(tL, 3)]).withAlign

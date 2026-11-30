@@ -13,7 +13,7 @@ bytes from 2336 below `F0`) and its output (frame 96) on our stack (`pair_wl`), 
 
 namespace X86.Pilot.PairValuesStore
 
-open X86.Sym X86.Code.F.Table_pair_values X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
+open X86.Sym X86.Code.F.Table_pair_values_4db91217 X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
 open X86.Pilot.PairValuesWalks X86.Pilot.PairValuesKit
 open X86.Pilot.PairValuesCongr (word_keepW Xo)
 

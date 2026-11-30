@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.SpongeAbsorb
 public import X86.Sym.ByteChain
-public import X86.Code.F.Grind_check
-public meta import X86.Code.F.Grind_check
+public import X86.Code.F.Grind_check_b736ba0a
+public meta import X86.Code.F.Grind_check_b736ba0a
 public meta import X86.Sym
 
 /-!
@@ -22,14 +22,14 @@ the low byte of `bits`: the contract asks `bits < 256`, which the callers' grind
 
 namespace X86.Pilot.GrindCheck
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Grind_check
+open X86.Sym X86.Model.Keccak X86.Code.F.Grind_check_b736ba0a
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 
 @[expose] public section
 
-def absL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6absorb"
-def dupL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6duplex"
+def absL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6absorb"
+def dupL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6duplex"
 
 /-- The proof record's address and the stream element's. -/
 def pS : Sym := .load 0 328 8

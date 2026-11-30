@@ -147,12 +147,12 @@ end
 
 /-- **`transcriptReplaySumcheck`, its tables from the image**: under `PreImg`. -/
 theorem transcriptReplaySumcheckImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck.offset) ReplaySc.PreImg ReplaySc.Post :=
+    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.PreImg ReplaySc.Post :=
   (_root_.X86.Pilot.transcriptReplaySumcheck h hlibc).pre fun _ hm => hm.toOld
 
 /-- **`replaySumcheckRV`, its tables from the image**: under `PreImg`. -/
 theorem replaySumcheckRVImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck.offset) ReplaySc.PreImg ReplaySc.Post :=
+    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.PreImg ReplaySc.Post :=
   (_root_.X86.Pilot.replaySumcheckRV h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -231,7 +231,7 @@ end
 
 /-- **`hintsDigitHints`, its tables from the image**: under `PreImg`. -/
 theorem hintsDigitHintsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Hints_digit_hints.offset) DigH.PreImg DigH.Post :=
+    Spec (Host.addrOf X86.Code.F.Hints_digit_hints_05ea7afd.offset) DigH.PreImg DigH.Post :=
   (_root_.X86.Pilot.hintsDigitHints h hlibc).pre fun _ hm => hm.toOld
 
 end

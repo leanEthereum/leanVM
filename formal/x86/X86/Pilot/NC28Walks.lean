@@ -4,8 +4,8 @@ public import X86.Spec.Kit
 public import X86.Spec.CallStep
 public import X86.Sym.Div
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.New_call_28
-public meta import X86.Code.F.New_call_28
+public import X86.Code.F.New_call_256db43a
+public meta import X86.Code.F.New_call_256db43a
 public meta import X86.Sym
 
 /-!
@@ -27,17 +27,17 @@ w1`, 432..496 the products' operand pointers, 1632 the callees' outputs, 2656..3
 
 namespace X86.Pilot.NC28Walks
 
-open X86.Sym X86.Code.F.New_call_28
+open X86.Sym X86.Code.F.New_call_256db43a
 open X86.Pilot.XmulXAt (redX)
 
 @[expose] public section
 
-def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
+def blockL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
 def rowL : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs10whir_lanes3rowNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs10whir_lanes3rowNtNtNtCsfbRHrTo4UN0_17stable_primitives5field8gf2_64x24F128EB4_"
 def xatL : Label :=
-  "_RINvNtCs0YqWd25m9hN_10stable_pcs4xmul4x_atNtNtNtCskB3gjX9qNab_17stable_primitives5field8gf2_64x24F128EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+  "_RINvNtCs7AEUeLLfiuW_10stable_pcs4xmul4x_atNtNtNtCsfbRHrTo4UN0_17stable_primitives5field8gf2_64x24F128EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
 
 /-- The registers `qs` kept. -/
 def kp (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Cfg.Tac2Kit
-public import X86.Code.F.Whir_derive_config
-public meta import X86.Code.F.Whir_derive_config
+public import X86.Code.F.Whir_derive_config_72b21fcd
+public meta import X86.Code.F.Whir_derive_config_72b21fcd
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ entry's RSP less 200).
 
 namespace X86.Pilot.WdcWalks
 
-open X86.Sym X86.Cfg X86.Code.F.Whir_derive_config
+open X86.Sym X86.Cfg X86.Code.F.Whir_derive_config_72b21fcd
 
 @[expose] public section
 
@@ -61,7 +61,7 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- The table's row: `240 rate + T - 240`. -/
 def rowS : Sym := .bin .add .W64 (.bin .mul .W64 (.reg .rdx) (.lit 240)) (.bin .sub .W64 (.label
-  ".Lanon.3825c34f5a8ce124acc549245dc313b3.65") (.lit 240))
+  ".Lanon.d44e4f291256") (.lit 240))
 
 /-- The pushes. -/
 def savesS : List (Nat × Sym) :=

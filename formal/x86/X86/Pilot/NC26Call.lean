@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC26Out
 public import X86.Pilot.NC26Entry
-public import X86.Code.F.Layers
+public import X86.Code.F.Layers_5895b2a7
 
 /-!
 # `New_call_26`: a task through `layers`
@@ -13,12 +13,12 @@ task's runs (its precondition by `layPre`), the state back at directive 44 (`AtB
 
 namespace X86.Pilot.NC26
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_26 X86.Pilot.NC26Walks
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_7e7516b8 X86.Pilot.NC26Walks
 open X86.Pilot.DispatchAlloc (RegKept)
 
 @[expose] public section
 
-def layL : Label := X86.Code.F.Layers.sym
+def layL : Label := X86.Code.F.Layers_5895b2a7.sym
 
 theorem ofIn {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a + BitVec.ofNat 64 i := by
   refine ⟨(q - a).toNat, h, ?_⟩

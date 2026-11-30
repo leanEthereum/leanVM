@@ -119,7 +119,7 @@ namespace EqT
 open EqTS (outOf rOf kOf)
 
 /-- `eq_table_serial`'s reduction table (`G_SPILL`, 16 bytes). -/
-def tA : BitVec 64 := (Labels.label ".LCPI289_0").toBitVec
+def tA : BitVec 64 := (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec
 
 variable (K : Nat)
 
@@ -189,7 +189,7 @@ structure Pre (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   imgSep : ImgApart ((selfOf m, 232) :: (hdrs m).map (fun v => (v, 24)) ++ blks m ++
     [(W K m, stack + K + 8), (base, size)])
-  tbl : ∀ l ∈ [".LCPI26_0", ".LCPI298_0"], NoWrap (Labels.label l).toBitVec 16 ∧
+  tbl : ∀ l ∈ [".LCPI.Leaves_4f5325c5.5", ".LCPI.Leaves_4f5325c5.5"], NoWrap (Labels.label l).toBitVec 16 ∧
     (Labels.label l).toBitVec.toNat % 16 = 0
 
 /-- **`round`'s postcondition**: the state after observing `(g1, g_inf)` and sampling `c`; `[g1, g_inf]` appended to

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.HashManyEnd
-public meta import X86.Code.F.Lanes_hash_many_from_state_uninit
+public meta import X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 public meta import X86.Sym
 public meta import X86.Pilot.HashManyWalks
 
@@ -14,7 +14,7 @@ Past the groups (`wR`): the remaining inputs' index, digest offset and data offs
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 open X86.Pilot.KeccakF (rcL rcBytes tbl)
 
 @[expose] public section

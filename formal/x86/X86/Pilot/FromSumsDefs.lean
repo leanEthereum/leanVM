@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.FromSumsWalks
-public import X86.Pilot.EqTableSerial
+public import X86.Pilot.EqTableSerialOuter
 public import X86.Pilot.FieldDot
 public import X86.Cfg.Tac2
 public import X86.Cfg.Tac2Kit

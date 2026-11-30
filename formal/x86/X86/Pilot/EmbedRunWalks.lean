@@ -3,8 +3,8 @@ module
 public import X86.Pilot.EmbedRunModel
 public import X86.Spec.Kit
 public import X86.Spec.CallStep
-public import X86.Code.F.Kernels_embed_run
-public meta import X86.Code.F.Kernels_embed_run
+public import X86.Code.F.Kernels_embed_run_82bfd8a1
+public meta import X86.Code.F.Kernels_embed_run_82bfd8a1
 public meta import X86.Sym
 public meta import X86.Pilot.EmbedRunModel
 
@@ -21,7 +21,7 @@ turns' output bytes are decided in `EmbedRunTurns*` (`outOk`).
 
 namespace X86.Pilot.EmbedRunWalks
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel
 
 @[expose] public section
 
@@ -57,7 +57,7 @@ theorem wA_ok : (wA.S0.reg .rsi == some jS && wA.S1.reg .rsi == some jS &&
     writesWithin wA.S2 [(0, 56, 64)] && wA.S2.regions == [1728]) = true := by decide +kernel
 
 /-- After the first copy: the frame (region 0), `.LCPI135_0` (region 1), both 32-byte aligned. -/
-def SB : SState := (((init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI129_0", 1)]).withAlign 0
+def SB : SState := (((init [1728, 32] [(.rsp, .ptr 0 64), (.r15, .ptr 0 192)] [(".LCPI.Kernels_embed_run_82bfd8a1.0", 1)]).withAlign 0
   5).withAlign 1 5).withKnownList (knownOf 1 t0B)
 sym_walk wB := run code jumps [] 20 SB
 

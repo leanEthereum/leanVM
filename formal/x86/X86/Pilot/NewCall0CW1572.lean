@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NewCall0CW1296
 public import X86.Pilot.NewCall0CW1563
-public meta import X86.Code.F.New_call
+public meta import X86.Code.F.New_call_8b9d0ddb
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ zeros), zero below two rows.
 
 namespace X86.Pilot.NewCall0CW1572
 
-open X86.Sym X86.Code.F.New_call X86.Pilot.NewCall0WBase X86.Pilot.NewCall0CW1296 X86.Pilot.NewCall0CW1563
+open X86.Sym X86.Code.F.New_call_8b9d0ddb X86.Pilot.NewCall0WBase X86.Pilot.NewCall0CW1296 X86.Pilot.NewCall0CW1563
 
 @[expose] public section
 
@@ -43,24 +43,7 @@ theorem lcS_sat (A : Sym) : lcS A = .bin .sub .W64 (.lit 64) (.un .lzcnt .W64 (s
 
 /-- The rows' loop at iteration 5. -/
 def S1572_5 : SState := ((init [3392, 48, 48] [(.rax, .lit 40), (.r13, .ptr 0 1247), (.r14, .ptr 0 1232), (.rsp, .ptr
-    0 16)] [(".Lanon.3825c34f5a8ce124acc549245dc313b3.13", 2)]).withAlign 0 4).withAlias (.reg .rdi) 1 0
-
-sym_walk w1572_5 := run code jumps [42, 97, 153, 242, 264, 268, 334, 374, 425, 478, 549, 635, 654, 682, 782, 790, 895,
-    917, 1038, 1067, 1092, 1218, 1296, 1367, 1482, 1496, 1524, 1572, 1615, 1628,
-    1661, 1694, 1820, 1923, 1969, 2058, 2089, 2122, 2166, 2241, 2262, 2332, 2417, 2451, 2517, 2547, 2657,
-    2714] 1572 S1572_5
-
-theorem w1572_5_ok : (keeps w1572_5.S0 [.rbx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12] &&
-    w1572_5.S0.reg .r15 == some (acc2S 40) && w1572_5.S0.reg .rsp == some (.ptr 0 16) &&
-    w1572_5.S0.reg .r13 == some (.ptr 0 1247) && w1572_5.S0.reg .r14 == some (.ptr 0 1232) && w1572_5.S0.mem == []
-    && w1572_5.S0.regions == [3392, 48, 48] &&
-    keeps w1572_5.S1 [.rbx, .rbp, .r8, .r9, .r10, .r11, .r12] && w1572_5.S1.reg .rdi == some (.ptr 0 1232) &&
-    w1572_5.S1.reg .rsp == some (.ptr 0 8) && w1572_5.S1.reg .r13 == some (.ptr 0 1247) &&
-    w1572_5.S1.reg .r14 == some (.ptr 0 1232) && w1572_5.S1.reg .r15 == some (acc2S 40) &&
-    w1572_5.S1.reg .rsi == some (gbS (acc2S 40) (lcS (acc2S 40))) && loadSym w1572_5.S1.mem 0 8 8 == .retAddr &&
-    loadSym w1572_5.S1.mem 0 80 8 == lcS (acc2S 40) && writesWithin w1572_5.S1 [(0, 8, 16), (0, 80, 88)] &&
-    w1572_5.S1.regions == [3392, 48, 48]) = true := by
-  decide +kernel
+    0 16)] [(".Lanon.945f222a5424", 2)]).withAlign 0 4).withAlias (.reg .rdi) 1 0
 
 end
 

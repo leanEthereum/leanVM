@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ADLow8
+public import X86.Pilot.ADLow7
+public import X86.Pilot.ADWalks
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
 
 /-!
 # `aggregate_deferred_claims`'s low weights: `free` of an extra block (`free_pre`, `free_gen`)

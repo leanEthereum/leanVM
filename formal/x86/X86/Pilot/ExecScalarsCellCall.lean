@@ -22,7 +22,7 @@ open X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsMemAt
 @[expose] public section
 
 /-- `Mem::cell`. -/
-def cellL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
+def cellL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
 
 /-- Equal words, both data memory, have equal bytes. -/
 theorem bytes_eq {d d' : DataMem} {a a' : BitVec 64} (hm : Mapped d a 8) (hm' : Mapped d' a' 8)

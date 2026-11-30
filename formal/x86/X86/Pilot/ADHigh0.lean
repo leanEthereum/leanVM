@@ -1,6 +1,10 @@
 module
 
-public import X86.Pilot.ADLow14
+public import X86.Pilot.ADLow9
+public import X86.Spec.Kit
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
+public import X86.Pilot.ADWalks
 
 /-!
 # `aggregate_deferred_claims`'s rounds: the model's rounds one at a time, `round`'s contract as the loops need it

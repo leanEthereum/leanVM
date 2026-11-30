@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ApplyHintOom
 public meta import X86.Pilot.ApplyHintOomWalks
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ memory differs from only below the return address.
 
 namespace X86.Pilot.AHxAa
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
 
 @[expose] public section
 

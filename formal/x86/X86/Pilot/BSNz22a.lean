@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.BSNzSteps
+public import X86.Pilot.BSNzDefs
 public import X86.Pilot.BSZero1
 public import X86.Pilot.EqTabModel
 

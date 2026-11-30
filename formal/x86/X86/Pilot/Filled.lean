@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.New_call_21
-public meta import X86.Code.F.New_call_21
+public import X86.Code.F.New_call_02b4ebba
+public meta import X86.Code.F.New_call_02b4ebba
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ region of its own reached by an alias of its address.
 
 namespace X86.Pilot.Filled
 
-open X86.Sym X86.Code.F.New_call_21
+open X86.Sym X86.Code.F.New_call_02b4ebba
 
 @[expose] public section
 

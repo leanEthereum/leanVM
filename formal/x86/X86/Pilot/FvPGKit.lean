@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPG0
+public import X86.Pilot.FvPG0Kit
 
 /-!
 # `leanvm_fv_prove`'s guest: the loops' kit

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC13Task
 import all X86.Pilot.NC13Walks
-public meta import X86.Code.F.New_call_13
+public meta import X86.Code.F.New_call_48a0ed0b
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ From `block`'s return (38) to the first task's head (58), or, for an empty range
 
 namespace X86.Pilot.NC13Steps3
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task
 
 @[expose] public section

@@ -189,43 +189,50 @@ def PmSuccess (m m' : MachineData) : Prop := PosixMemalignPost m m' ∧ (reg m' 
 
 variable [XHost]
 
+/-- A libc call's postcondition `Q` with the caller's `%fs` base kept: no libc function the program calls moves the
+thread's thread-local storage. -/
+def FsKept (Q : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
+  Q m m' ∧ m'.regs.fsBase = m.regs.fsBase
+
 /-- **libc's allocator**: the host's external functions at `malloc`, `calloc`, `posix_memalign` and `realloc` return
 only on success and may abort the run (an allocation request failed); `free` returns, from every state of its
-precondition (`freeOk`: the registry can drop a live block). -/
+precondition (`freeOk`: the registry can drop a live block). Each keeps the caller's `%fs` base (`FsKept`), as does
+every external function of the host (`fsKept`). -/
 structure Libc : Prop where
-  mallocC : XHost.ext (Labels.label "malloc") = some ⟨MallocPre, Success MallocPost, true⟩
-  callocC : XHost.ext (Labels.label "calloc") = some ⟨CallocPre, Success CallocPost, true⟩
-  posixMemalignC : XHost.ext (Labels.label "posix_memalign") = some ⟨PosixMemalignPre, PmSuccess, true⟩
-  reallocC : XHost.ext (Labels.label "realloc") = some ⟨ReallocPre, Success ReallocPost, true⟩
-  freeC : XHost.ext (Labels.label "free") = some ⟨FreePre, FreePost, false⟩
-  freeOk : ∀ m, FreePre m → ∃ d, FreePost m d ∧ rspOf d = rspOf m + 8#64
+  mallocC : XHost.ext (Labels.label "malloc") = some ⟨MallocPre, FsKept (Success MallocPost), true⟩
+  callocC : XHost.ext (Labels.label "calloc") = some ⟨CallocPre, FsKept (Success CallocPost), true⟩
+  posixMemalignC : XHost.ext (Labels.label "posix_memalign") = some ⟨PosixMemalignPre, FsKept PmSuccess, true⟩
+  reallocC : XHost.ext (Labels.label "realloc") = some ⟨ReallocPre, FsKept (Success ReallocPost), true⟩
+  freeC : XHost.ext (Labels.label "free") = some ⟨FreePre, FsKept FreePost, false⟩
+  freeOk : ∀ m, FreePre m → ∃ d, FsKept FreePost m d ∧ rspOf d = rspOf m + 8#64
+  fsKept : ∀ a c, XHost.ext a = some c → ∀ m m', c.post m m' → m'.regs.fsBase = m.regs.fsBase
 
 theorem Libc.mallocOk (h : Libc) : Spec (Labels.label "malloc") MallocPre (Success MallocPost) :=
-  Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq
-
-theorem Libc.malloc (h : Libc) : Spec (Labels.label "malloc") MallocPre MallocPost :=
   Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq.1
 
-theorem Libc.callocOk (h : Libc) : Spec (Labels.label "calloc") CallocPre (Success CallocPost) :=
-  Spec.of_ext h.callocC nofun fun _ _ _ hq => hq
+theorem Libc.malloc (h : Libc) : Spec (Labels.label "malloc") MallocPre MallocPost :=
+  Spec.of_ext h.mallocC nofun fun _ _ _ hq => hq.1.1
 
-theorem Libc.calloc (h : Libc) : Spec (Labels.label "calloc") CallocPre CallocPost :=
+theorem Libc.callocOk (h : Libc) : Spec (Labels.label "calloc") CallocPre (Success CallocPost) :=
   Spec.of_ext h.callocC nofun fun _ _ _ hq => hq.1
 
-theorem Libc.posixMemalignOk (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess :=
-  Spec.of_ext h.posixMemalignC nofun fun _ _ _ hq => hq
+theorem Libc.calloc (h : Libc) : Spec (Labels.label "calloc") CallocPre CallocPost :=
+  Spec.of_ext h.callocC nofun fun _ _ _ hq => hq.1.1
 
-theorem Libc.posixMemalign (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PosixMemalignPost :=
+theorem Libc.posixMemalignOk (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PmSuccess :=
   Spec.of_ext h.posixMemalignC nofun fun _ _ _ hq => hq.1
 
-theorem Libc.reallocOk (h : Libc) : Spec (Labels.label "realloc") ReallocPre (Success ReallocPost) :=
-  Spec.of_ext h.reallocC nofun fun _ _ _ hq => hq
+theorem Libc.posixMemalign (h : Libc) : Spec (Labels.label "posix_memalign") PosixMemalignPre PosixMemalignPost :=
+  Spec.of_ext h.posixMemalignC nofun fun _ _ _ hq => hq.1.1
 
-theorem Libc.realloc (h : Libc) : Spec (Labels.label "realloc") ReallocPre ReallocPost :=
+theorem Libc.reallocOk (h : Libc) : Spec (Labels.label "realloc") ReallocPre (Success ReallocPost) :=
   Spec.of_ext h.reallocC nofun fun _ _ _ hq => hq.1
 
+theorem Libc.realloc (h : Libc) : Spec (Labels.label "realloc") ReallocPre ReallocPost :=
+  Spec.of_ext h.reallocC nofun fun _ _ _ hq => hq.1.1
+
 theorem Libc.free (h : Libc) : Spec (Labels.label "free") FreePre FreePost :=
-  Spec.of_ext h.freeC (fun _ => h.freeOk) fun _ _ _ hq => hq
+  Spec.of_ext h.freeC (fun _ => h.freeOk) fun _ _ _ hq => hq.1
 
 end Alloc
 

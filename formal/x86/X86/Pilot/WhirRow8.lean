@@ -3,9 +3,9 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Sym.Gf2
-public import X86.Code.F.Whir_lanes_row_2
+public import X86.Code.F.Whir_lanes_row_47b037e3
 public import X86.Pilot.WhirRow
-public meta import X86.Code.F.Whir_lanes_row_2
+public meta import X86.Code.F.Whir_lanes_row_47b037e3
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ reversed or past `v`'s end. Branch-free: one walk, the two tests' flags set in C
 
 namespace X86.Pilot.WhirRow8
 
-open X86.Sym X86.Code.F.Whir_lanes_row_2
+open X86.Sym X86.Code.F.Whir_lanes_row_47b037e3
 
 @[expose] public section
 

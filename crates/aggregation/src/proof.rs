@@ -79,6 +79,7 @@ impl AggregateProof {
 
     /// Whether this proves `claims`: the lists are sorted, the deferred claim holds, and the stark
     /// proof is valid.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn verify(&self, claims: &AggregateClaims) -> bool {
         // The cheap check first: the rest evaluates the bytecode at a point the sender chose.
         let lists = claim_lists(claims);

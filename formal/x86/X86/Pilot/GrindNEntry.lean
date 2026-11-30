@@ -1,10 +1,11 @@
 module
 
+public import X86.Code.F.Grind_from_2ec41040
 public import X86.Pilot.GrindNDefs
 public import X86.Pilot.GrindNWalks
 public import X86.Pilot.AddScalarAbs
 public import X86.Cfg.Tac2
-public meta import X86.Code.F.Grind
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-!
@@ -17,14 +18,14 @@ The pushes and the call `grind_from(self, bits, 0)` (`wA`, `gfPre` its precondit
 namespace X86.Pilot.GrindN
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrindNWalks
-  X86.Code.F.Grind X86.Pilot.ProverTr
+  X86.Code.F.Grind_ce796b59 X86.Pilot.ProverTr
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.AddScalar (selfOf vOf keep_of inRange_le)
 
 @[expose] public section
 
 /-- `grind_from`'s label. -/
-def gfL : Label := X86.Code.F.Grind_from.sym
+def gfL : Label := X86.Code.F.Grind_from_2ec41040.sym
 
 variable [AllocModel] [XHost]
 

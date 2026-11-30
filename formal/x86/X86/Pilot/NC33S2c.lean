@@ -11,7 +11,7 @@ public import X86.Pilot.NC33S2b
 
 namespace X86.Pilot.NC33Model
 
-open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
+open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 open X86.Pilot.XmulXAt (hAt)
 
 @[expose] public section

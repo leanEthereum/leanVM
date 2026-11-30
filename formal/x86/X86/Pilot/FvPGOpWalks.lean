@@ -28,15 +28,8 @@ open X86.Sym X86.Code.F.Leanvm_fv_prove X86.Pilot.FvPGuest
 
 def S0 : SState := init [19680] [(.rsp, .ptr 0 16)]
 
-sym_walk w49 := run code jumps [] 49 S0
-sym_walk w92 := run code jumps [119] 92 S0
-sym_walk w107 := run code jumps [119] 107 S0
-sym_walk w1094 := run code jumps [1100] 1094 S0
-
 /-- At 119: the record's slot, RBP + R12 - 32, region 1. -/
 def S119 : SState := (init [19680, 40] [(.rsp, .ptr 0 16)]).withAlias (.bin .add .W64 (.reg .rbp) (.reg .r12)) 1 32
-
-sym_walk w119 := run code jumps [49, 157] 119 S119
 
 /-! ## The dispatch -/
 
@@ -106,10 +99,6 @@ def dLeaf (t v : Nat) (lf : Leaf) : Bool :=
       (lf.stop = .at 81 && t == 3 && v == 3 && lf.conds.contains (bigS .W32 1952 2, false)) ||
       (lf.stop = .at 154 && t == 5 && v == 3 && lf.conds.contains (bigS .W32 1980 2, false))
 
-theorem wd_ok : ∀ t < 7, ∀ v < 4, (t = 3 ∨ t = 5 ∨ v = 0) →
-    (match wd t v with | some lv => lv.all (dLeaf t v) | none => false) = true := by
-  decide +kernel
-
 /-! ## The other walks' facts -/
 
 /-- Registers unchanged. -/
@@ -117,11 +106,6 @@ def keepR (S : SState) (rs : List Reg64) : Bool := rs.all fun r => S.reg r == so
 
 /-- The record's registers. -/
 def recRs : List Reg64 := [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r14, .r15, .rbx]
-
-theorem f49 : (w49.S0.reg .rsp == some (.ptr 0 8) && w49.S0.regions == [19680] &&
-    w49.S0.reg .rdi == some (.ptr 0 10624) && w49.S0.reg .rsi == some (.ptr 0 1936) &&
-    w49.S0.reg .rdx == some (.lit 12) && keepR w49.S0 [.rbp, .r12, .r13] &&
-    writesWithin w49.S0 [(0, 8, 16), (0, 1936, 1984)]) = true := by decide +kernel
 
 /-- `w92`'s writes before `grow_one`: the call slot and the saved fields. -/
 def lim92 : List (Nat × Nat × Nat) :=
@@ -133,30 +117,8 @@ def fullS : SBool := .not (.cmp .eq .W64 (.reg .r13) (.load 0 496 8))
 /-- `trunc` of a register. -/
 def tr (w : Width) (r : Reg64) : Sym := .un .trunc w (.reg r)
 
-theorem f92 : (w92.S0.reg .rsp == some (.ptr 0 16) && w92.S0.mem == [] && w92.S0.regions == [19680] &&
-    keepR w92.S0 (.rbp :: .r12 :: .r13 :: recRs) &&
-    w92.S1.reg .rsp == some (.ptr 0 8) && w92.S1.regions == [19680] && w92.S1.reg .rdi == some (.ptr 0 496) &&
-    keepR w92.S1 [.r12, .r13] && w92.S1.reg .rbx == some (tr .W32 .r10) && w92.S1.reg .rbp == some (tr .W32 .rdx) &&
-    w92.S1.reg .r14 == some (.reg .r8) && w92.S1.reg .r15 == some (.reg .rsi) &&
-    writesWithin w92.S1 lim92 &&
-    loadSym w92.S1.mem 0 40 1 == .un (.bytes 0 1) .W64 (tr .W8 .r11) &&
-    loadSym w92.S1.mem 0 32 1 == .un (.bytes 0 1) .W64 (tr .W8 .r14) &&
-    loadSym w92.S1.mem 0 56 1 == .un (.bytes 0 1) .W64 (tr .W8 .r15) &&
-    loadSym w92.S1.mem 0 96 4 == tr .W32 .rbx && loadSym w92.S1.mem 0 112 4 == tr .W32 .r9 &&
-    loadSym w92.S1.mem 0 80 4 == tr .W32 .rcx && loadSym w92.S1.mem 0 72 8 == .reg .rdi) = true := by
-  decide +kernel
-
 /-- A byte restored. -/
 def rb (r : Reg64) (o : Nat) : Sym := .bin .merge .W8 (.reg r) (.un .trunc .W8 (.load 0 o 1))
-
-theorem f107 : (w107.S0.reg .rsp == some (.ptr 0 16) && w107.S0.mem == [] && w107.S0.regions == [19680] &&
-    keepR w107.S0 [.r12, .r13] && w107.S0.reg .rbp == some (.load 0 504 8) &&
-    w107.S0.reg .rbx == some (.load 0 96 4) && w107.S0.reg .rcx == some (.load 0 80 4) &&
-    w107.S0.reg .rdx == some (tr .W32 .rbp) && w107.S0.reg .rsi == some (.reg .r15) &&
-    w107.S0.reg .rdi == some (.load 0 72 8) && w107.S0.reg .r8 == some (.reg .r14) &&
-    w107.S0.reg .r9 == some (.load 0 112 4) && w107.S0.reg .r10 == some (tr .W32 .rbx) &&
-    w107.S0.reg .r11 == some (rb .r11 40) && w107.S0.reg .r14 == some (rb .r14 32) &&
-    w107.S0.reg .r15 == some (rb .r15 56)) = true := by decide +kernel
 
 /-- `n` against the length after the push. -/
 def moreS : SBool := .not (.cmp .eq .W64 (.load 0 48 8) (.bin .add .W64 (.reg .r13) (.lit 1)))
@@ -182,14 +144,8 @@ def stOk (S : SState) : Bool :=
     loadSym S.mem 1 24 4 == tr .W32 .rbx && loadSym S.mem 1 28 4 == tr .W32 .r10 &&
     loadSym S.mem 1 32 4 == tr .W32 .r9
 
-theorem f119 : stOk w119.S0 = true := by decide +kernel
-
 /-- The capacity's test. -/
 def capZS : SBool := .cmp .eq .W64 (.load 0 496 8) (.lit 0)
-
-theorem f1094 : (w1094.S0.reg .rsp == some (.ptr 0 16) && w1094.S0.mem == [] && w1094.S0.regions == [19680] &&
-    w1094.S1.reg .rsp == some (.ptr 0 8) && w1094.S1.regions == [19680] &&
-    writesWithin w1094.S1 [(0, 8, 16)] && w1094.S1.reg .rdi == some (.load 0 504 8)) = true := by decide +kernel
 
 end
 

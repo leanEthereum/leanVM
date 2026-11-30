@@ -20,7 +20,7 @@ or dangling at 8 for an empty block; both fresh: not data memory at the entry (`
 
 namespace X86.Pilot.NC3Model
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 
 @[expose] public section
 
@@ -56,7 +56,7 @@ def hiN (m : MachineData) (i : Nat) : Nat := (hiV m i).toNat
 def accV (c : Cf) (m : MachineData) (i n w : Nat) : BitVec 64 := xs n fun u => c m (loN m i + u) w
 def outV (c : Cf) (m : MachineData) (i w : Nat) : BitVec 64 := accV c m i (hiN m i - loN m i) w
 
-/-- The broadcast constant's word (`.LCPI122_0`). -/
+/-- The broadcast constant's word (`.LCPI.Leaves_4f5325c5.5`). -/
 def onesV : BitVec 64 := BitVec.ofNat 64 11647409
 
 /-! ## The stack and the slots -/

@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.VecLanes
-public import X86.Code.F.Mul_unreduced
-public meta import X86.Code.F.Mul_unreduced
+public import X86.Code.F.Mul_unreduced_f67eb49f
+public meta import X86.Code.F.Mul_unreduced_f67eb49f
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -18,7 +18,7 @@ decided equal to a template whose lanes are evaluated once (`lane_simp`).
 
 namespace X86.Pilot.MulUnreduced
 
-open X86.Sym X86.Code.F.Mul_unreduced
+open X86.Sym X86.Code.F.Mul_unreduced_f67eb49f
 open X86.Pilot.VecLanes
 
 @[expose] public section

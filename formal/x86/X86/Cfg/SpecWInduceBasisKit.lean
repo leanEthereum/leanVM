@@ -13,7 +13,7 @@ window is frame bytes (`gWin`) or task `i`'s chunk (`oWin`). Each walk's writes 
 
 namespace X86.Pilot.InduceBasisTask
 
-open X86.Sym X86.Model X86.Code.F.New_call_25
+open X86.Sym X86.Model X86.Code.F.New_call_def13893
 
 @[expose] public section
 

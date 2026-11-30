@@ -6,7 +6,8 @@ public import X86.Sym.Sound
 # A label and a direct jump, from Kraken's semantics
 
 `label_ok`: a label falls through, the machine state as it was. `jmp_ok`: `jmp l` goes to `l`, the machine state as it
-was. A function that is a tail jump (`keccak256::keccak_f` to `lanes::permute`) has its target's contract.
+was. A function that is a tail jump (`keccak256::keccak_f` to `lanes::permute`) has its target's contract
+(`Spec.of_tail`, `Spec.of_tail_placed` for two placed functions).
 -/
 
 namespace X86.Sym
@@ -46,6 +47,16 @@ theorem Spec.of_tail {k : Nat} {s l : Label} {p : Program}
     exact Eventually.bind (jmp_ok hdp.cons.2 m) fun st hst => by
       subst hst
       exact h m hpre
+
+/-- **A placed tail jump has its placed target's contract.** -/
+theorem Spec.of_tail_placed {F G : List Directive} {k k' : Nat} {s l : Label} (hF : F = [.label s, jmpD l])
+    (hp : Placed F k) (hq : Placed G k') (he : G[0]? = some (.label l)) {P : MachineData → Prop}
+    {Q : MachineData → MachineData → Prop} (h : Spec (Host.addrOf k') P Q) : Spec (Host.addrOf k) P Q := by
+  have hk := hp.1
+  rw [hF] at hk
+  refine Spec.of_tail hk ?_
+  rw [hq.label he, Nat.add_zero]
+  exact h
 
 end
 

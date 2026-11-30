@@ -12,7 +12,7 @@ from `X86.Code.ImageLoaded`.
 
 namespace X86.Pilot.NC7Img
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_7 X86.Pilot.NC7Walks X86.Pilot.NC7Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_d2ffa4e2 X86.Pilot.NC7Walks X86.Pilot.NC7Model
   X86.Pilot.NC7Inv1 X86.Pilot.NC7Inv2 X86.Pilot.NC7Steps1 X86.Pilot.NC7Steps2 X86.Pilot.NC7Steps4
   X86.Pilot.NC7Steps11 X86.Pilot.NC7Steps19 X86.Pilot.NC7Steps22 X86.Pilot.NC7Round1
 
@@ -145,11 +145,6 @@ theorem PreRI.toOld {m : MachineData} (h : PreRI m) : NC7Round1.PreR m where
   rhoR := h.rhoR
   rcR := h.rcR
   al := h.al
-
-/-- **The Keccak permutation's pool task, its tables from the image**: `newCall7` under `PreRI`. -/
-theorem newCall7Img (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.New_call_7.offset) PreRI NC7Inv1.Post :=
-  (newCall7 h hlibc).pre fun _ hm => hm.toOld
 
 end
 

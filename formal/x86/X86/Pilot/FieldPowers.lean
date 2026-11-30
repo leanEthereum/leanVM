@@ -15,7 +15,7 @@ null, and a loop storing the running power `p` (held in RBP:R13) into each slot 
 
 namespace X86.Pilot.FieldPowers
 
-open X86.Sym X86.Model X86.Code.F.Field_powers X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Model X86.Code.F.Field_powers_c14b1e57 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
 @[expose] public section

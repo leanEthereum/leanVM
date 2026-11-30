@@ -12,7 +12,7 @@ The walks' terms as the model's: the products (`clS_lane`), the flags (`flagB_se
 
 namespace X86.Pilot.NC39EVals
 
-open X86.Sym X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39EWalks X86.Pilot.NC39Model
+open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39EWalks X86.Pilot.NC39Model
 
 @[expose] public section
 

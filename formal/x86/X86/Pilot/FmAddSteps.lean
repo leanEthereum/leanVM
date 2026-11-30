@@ -4,8 +4,8 @@ public import X86.Pilot.FmAddDefs
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.GrowNNOne
 public import X86.Cfg.Rec
-public import X86.Code.F.Try_map_2
-public import X86.Code.F.Grow_one_11
+public import X86.Code.F.Try_map_d5110cf3
+public import X86.Code.F.Grow_one_313e1134
 
 /-!
 # `leaf::Formula::add`, the interface
@@ -20,12 +20,12 @@ namespace X86.Pilot.FmAdd
 
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.LeafBalanceModel (Tm pushT mulBase)
-open X86.Code.F.Add (code)
+open X86.Code.F.Add_cbd8d89a (code)
 
 @[expose] public section
 
-def tmL : Label := X86.Code.F.Try_map_2.sym
-def groL : Label := X86.Code.F.Grow_one_11.sym
+def tmL : Label := X86.Code.F.Try_map_d5110cf3.sym
+def groL : Label := X86.Code.F.Grow_one_313e1134.sym
 
 /-! ## Term arms -/
 

@@ -13,7 +13,7 @@ the growth when the capacity is short, the copy and the multiply loop; the contr
 namespace X86.Pilot.Tensor
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.TensorModel
-open X86.Code.F.Whir_induce_tensor
+open X86.Code.F.Whir_induce_tensor_7ea3d1ab
 open X86.Pilot.GrowAmortized (PreNN PostNN)
 
 @[expose] public section

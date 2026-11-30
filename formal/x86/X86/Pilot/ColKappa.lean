@@ -15,7 +15,7 @@ the tables' words too.
 
 namespace X86.Pilot.ColKappa
 
-open X86.Sym X86.Code.F.Layout_col_kappa_sources X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Layout_col_kappa_sources_b1db2fba X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

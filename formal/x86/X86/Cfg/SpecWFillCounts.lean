@@ -12,7 +12,7 @@ entry writes the pushes (`hk`), each turn its slot (`hcw`).
 
 namespace X86.Pilot.FillCounts
 
-open X86.Sym X86.Code.F.New_call_11
+open X86.Sym X86.Code.F.New_call_10801be7
 
 @[expose] public section
 

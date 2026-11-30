@@ -19,7 +19,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts X86.Pilot.LeafBalanceCongr
 open X86.Pilot.LeafBalanceLayer
 open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -114,48 +114,7 @@ structure R745 (m : MachineData) (al : List V) (be : V) (t : Nat) (st : MachineS
 
 variable (Kc Kg D : Nat)
 
-/-- **The pop** (665 to 701 or 718). -/
-def StepPop : Prop := Placed code k → LeafBalanceCuts.Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  CR C I k K m al be t st →
-  Eventually stepX (fun st' => P701 C I k K m al be t 0 st' ∨ ((valsT I al be t).length = 0 ∧
-    P718 C I k K m al be t st')) st
-
-/-- **A product** (701 to 701 or 718). -/
-def StepProd : Prop := Placed code k → LeafBalanceCuts.Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t j st,
-  P701 C I k K m al be t j st →
-  Eventually stepX (fun st' => P701 C I k K m al be t (j + 1) st' ∨ P718 C I k K m al be t st') st
-
-/-- **The push** (718 to 745). -/
-def StepPush : Prop := Placed code k → LeafBalanceCuts.Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  P718 C I k K m al be t st → Eventually stepX (R745 C I k K m al be t) st
-
-/-- **The store** (745 to the next tree, or past the last to 779 or 1441). -/
-def StepStore : Prop := Placed code k → LeafBalanceCuts.Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  R745 C I k K m al be t st →
-  Eventually stepX (fun st' => CR C I k K m al be (t + 1) st' ∨
-    (t = 2 ∧ (CG C I k K m al be [] (stacksT I al be) st' ∨ CB C I k K m al be [] 0 [] st'))) st
-
 variable {C I k K Kc Kg D}
-
-/-- The product loop, to its end. -/
-theorem prodLoop (h : StepProd C I k K Kc Kg D) (hp : Placed code k) (hc : LeafBalanceCuts.Calls C Kc Kg D)
-    {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {t j : Nat} {st : MachineState}
-    (h0 : P701 C I k K m al be t j st) : Eventually stepX (P718 C I k K m al be t) st :=
-  Sym.loop (Q := P718 C I k K m al be t)
-    (fun r st => ∃ j, r = (valsT I al be t).length - j ∧ P701 C I k K m al be t j st)
-    (fun _ st ⟨j, hr, hj⟩ => Eventually.mono (h hp hc m hpre al be t j st hj) fun st' h' =>
-      h'.elim (fun h' => .inr ⟨_, by have := hj.lt; have := h'.lt; omega, j + 1, rfl, h'⟩) .inl)
-    ⟨j, rfl, h0⟩
-
-/-- **A tree's root from its four parts.** -/
-theorem rootOk (h665 : StepPop C I k K Kc Kg D) (h701 : StepProd C I k K Kc Kg D)
-    (h718 : StepPush C I k K Kc Kg D) (h745 : StepStore C I k K Kc Kg D) : RootOk C I k K Kc Kg D := by
-  intro hp hc m hpre al be t st h
-  refine Eventually.bind (h665 hp hc m hpre al be t st h) fun st1 h1 => ?_
-  have h2 : Eventually stepX (P718 C I k K m al be t) st1 :=
-    h1.elim (prodLoop h701 hp hc hpre) fun h => .done _ h.2
-  refine Eventually.bind h2 fun st2 h2 => ?_
-  exact Eventually.bind (h718 hp hc m hpre al be t st2 h2) fun st3 h3 => h745 hp hc m hpre al be t st3 h3
 
 end
 

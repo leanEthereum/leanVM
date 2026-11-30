@@ -15,7 +15,7 @@ Covers: `ColKappa.Pre`, `Drop4.Pre`, `FieldAxpy.Pre`, `KeccakF.Pre`, `Permute.Pr
 
 namespace X86.Pilot.ColKappa
 
-open X86.Sym X86.Code.F.Layout_col_kappa_sources X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Layout_col_kappa_sources_b1db2fba X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -92,7 +92,7 @@ end
 
 /-- **`layoutColKappaSources`, its tables from the image**: under `PreImg`. -/
 theorem layoutColKappaSourcesImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Layout_col_kappa_sources.offset) ColKappa.PreImg ColKappa.Post :=
+    Spec (Host.addrOf X86.Code.F.Layout_col_kappa_sources_b1db2fba.offset) ColKappa.PreImg ColKappa.Post :=
   (_root_.X86.Pilot.layoutColKappaSources h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -138,7 +138,7 @@ end
 
 /-- **`drop_d4`, its tables from the image**: under `PreImg`. -/
 theorem drop_d4Img [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Drop_4.offset) Drop4.PreImg Drop4.Post :=
+    Spec (Host.addrOf X86.Code.F.Drop_41d1754b.offset) Drop4.PreImg Drop4.Post :=
   (_root_.X86.Pilot.drop_d4 h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -147,7 +147,7 @@ end X86.Pilot.Drop4
 
 namespace X86.Pilot.FieldAxpy
 
-open X86.Sym X86.Model X86.Code.F.Field_axpy
+open X86.Sym X86.Model X86.Code.F.Field_axpy_9a733bc7
 open X86.Pilot.FieldMul (tableAddr)
 
 @[expose] public section
@@ -201,7 +201,7 @@ end
 
 /-- **`fieldAxpy`, its tables from the image**: under `PreImg`. -/
 theorem fieldAxpyImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Field_axpy.offset) FieldAxpy.PreImg FieldAxpy.Post :=
+    Spec (Host.addrOf X86.Code.F.Field_axpy_9a733bc7.offset) FieldAxpy.PreImg FieldAxpy.Post :=
   (_root_.X86.Pilot.fieldAxpy h).pre fun _ hm => hm.toOld hal
 
 end
@@ -210,7 +210,7 @@ end X86.Pilot.FieldAxpy
 
 namespace X86.Pilot.KeccakF
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_f
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_f_9e91eb10
 
 @[expose] public section
 
@@ -267,7 +267,7 @@ end
 
 /-- **`keccakF`, its tables from the image**: under `PreImg`. -/
 theorem keccakFImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Hash_keccak_f.offset) KeccakF.PreImg KeccakF.Post :=
+    Spec (Host.addrOf X86.Code.F.Hash_keccak_f_9e91eb10.offset) KeccakF.PreImg KeccakF.Post :=
   (_root_.X86.Pilot.keccakF h).pre fun _ hm => hm.toOld
 
 end
@@ -276,7 +276,7 @@ end X86.Pilot.KeccakF
 
 namespace X86.Pilot.Permute
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_d8b14267
 open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a A lanesAt rounds rounds_succ rounds_24 lane_A)
 
 @[expose] public section
@@ -314,12 +314,12 @@ end
 
 /-- **`permute`, its tables from the image**: under `PreImg`. -/
 theorem permuteImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Lanes_permute.offset) Permute.PreImg Permute.Post :=
+    Spec (Host.addrOf X86.Code.F.Lanes_permute_d8b14267.offset) Permute.PreImg Permute.Post :=
   (_root_.X86.Pilot.permute h).pre fun _ hm => hm.toOld
 
 /-- **`keccak256KeccakF`, its tables from the image**: under `PreImg`. -/
 theorem keccak256KeccakFImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Keccak256_keccak_f.offset) Permute.PreImg Permute.Post :=
+    Spec (Host.addrOf X86.Code.F.Keccak256_keccak_f_eceb2b89.offset) Permute.PreImg Permute.Post :=
   (_root_.X86.Pilot.keccak256KeccakF h).pre fun _ hm => hm.toOld
 
 end

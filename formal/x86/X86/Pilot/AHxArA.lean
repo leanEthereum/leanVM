@@ -13,7 +13,7 @@ tail call. `tm2 m`: the machine at `alloc`'s entry the arm makes, `BP`: the hint
 
 namespace X86.Pilot.AHxAr
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsMemSpec X86.Cfg X86.Pilot.ExecScalarsCuts
 open X86.Pilot.PBits (MemAt WinN)
 open X86.Pilot.AHxLimb (N)

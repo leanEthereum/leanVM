@@ -11,7 +11,7 @@ The update `out[c0 + j] ^= fold_row(...)` at directive 297 (`LiftWalks.wO c0`, `
 
 namespace X86.Pilot.LiftWalks
 
-open X86.Sym X86.Code.F.New_call_31
+open X86.Sym X86.Code.F.New_call_95ffed1d
 
 @[expose] public section
 
@@ -57,40 +57,6 @@ def oOk (c0 : Nat) : Bool :=
       [l0, l1, l2, l3].all (oWr c0)
   | _ => false
 
-
-theorem o_ok0 : ∀ c0 < 8, oOk (8 * 0 + c0) = true := by decide +kernel
-
-theorem o_ok1 : ∀ c0 < 8, oOk (8 * 1 + c0) = true := by decide +kernel
-
-theorem o_ok2 : ∀ c0 < 8, oOk (8 * 2 + c0) = true := by decide +kernel
-
-theorem o_ok3 : ∀ c0 < 8, oOk (8 * 3 + c0) = true := by decide +kernel
-
-theorem o_ok4 : ∀ c0 < 8, oOk (8 * 4 + c0) = true := by decide +kernel
-
-theorem o_ok5 : ∀ c0 < 8, oOk (8 * 5 + c0) = true := by decide +kernel
-
-theorem o_ok6 : ∀ c0 < 8, oOk (8 * 6 + c0) = true := by decide +kernel
-
-theorem o_ok7 : ∀ c0 < 8, oOk (8 * 7 + c0) = true := by decide +kernel
-
-theorem o_ok : ∀ c0 < 64, oOk c0 = true := fun c0 h => by
-  have e : c0 = 8 * (c0 / 8) + c0 % 8 := by omega
-  have hq : c0 / 8 < 8 := by omega
-  have hr : c0 % 8 < 8 := Nat.mod_lt _ (by decide)
-  rw [e]
-  generalize c0 / 8 = q at hq
-  generalize c0 % 8 = r at hr
-  rcases (by omega : q = 0 ∨ q = 1 ∨ q = 2 ∨ q = 3 ∨ q = 4 ∨ q = 5 ∨ q = 6 ∨ q = 7) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact o_ok0 r hr
-  · exact o_ok1 r hr
-  · exact o_ok2 r hr
-  · exact o_ok3 r hr
-  · exact o_ok4 r hr
-  · exact o_ok5 r hr
-  · exact o_ok6 r hr
-  · exact o_ok7 r hr
 
 end
 

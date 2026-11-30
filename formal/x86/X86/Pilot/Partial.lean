@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Multilinear_partial
-public meta import X86.Code.F.Multilinear_partial
+public import X86.Code.F.Multilinear_partial_6cec9a6e
+public meta import X86.Code.F.Multilinear_partial_6cec9a6e
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ are the return and one bounds check's trap per value, which the precondition exc
 
 namespace X86.Pilot.Partial
 
-open X86.Sym X86.Code.F.Multilinear_partial
+open X86.Sym X86.Code.F.Multilinear_partial_6cec9a6e
 
 @[expose] public section
 

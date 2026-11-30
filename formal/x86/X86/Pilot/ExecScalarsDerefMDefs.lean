@@ -1,7 +1,9 @@
 module
 
 public import X86.Pilot.ExecScalarsDerefDefs
-public import X86.Pilot.ExecScalarsDerefMWalks
+public import X86.Pilot.ExecScalarsXorWalks
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Spec.Kit
 
 /-!
 # `cpu::execute::execute_scalars`: the `DEREF` mode's contracts, laws and cuts
@@ -23,7 +25,7 @@ open X86.Pilot.ExecScalarsGSpec X86.Pilot.ExecScalarsXorDefs X86.Pilot.ExecScala
 @[expose] public section
 
 /-- `GPow::note`. -/
-def noteL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
+def noteL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
 
 /-- The powers' length, the `GPow`'s word at 16. -/
 def lenG (d : DataMem) (g : BitVec 64) : Nat := (word d (at' g 16)).toNat

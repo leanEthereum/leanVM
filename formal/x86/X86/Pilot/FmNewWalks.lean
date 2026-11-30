@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.New
-public meta import X86.Code.F.New
+public import X86.Code.F.New_180f7a81
+public meta import X86.Code.F.New_180f7a81
 public meta import X86.Sym
 
 /-!
@@ -18,12 +18,12 @@ or the exit; `wX`: the exit, the `Formula` written at `out` (region 2).
 
 namespace X86.Pilot.FmNew
 
-open X86.Sym X86.Code.F.New
+open X86.Sym X86.Code.F.New_180f7a81
 
 @[expose] public section
 
 def allocL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
-def addL : Label := "_RNvMs0_NtCsadhuIQTyA0g_19stable_lean_vm_core4leafNtB5_7Formula3add"
+def addL : Label := "_RNvMs0_NtCs6aX68PUoJQI_19stable_lean_vm_core4leafNtB5_7Formula3add"
 
 def SE : SState := init [152, 80] [(.rsp, .ptr 0 128), (.rsi, .ptr 1 0)]
 def SA : SState := (init [152, 80] [(.rsp, .ptr 0 8)]).withAlias (.load 0 16 8) 1 0

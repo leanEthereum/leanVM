@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.Inv
-public meta import X86.Code.F.Inv
+public import X86.Code.F.Inv_3a9d846e
+public meta import X86.Code.F.Inv_3a9d846e
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -18,13 +18,13 @@ walk for a squaring.
 
 namespace X86.Pilot.F64Inv
 
-open X86.Sym X86.Code.F.Inv X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Inv_3a9d846e X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_lane1)
 
 @[expose] public section
 
 /-- `STEPS`' label. -/
-def tL : Label := ".Lanon.7bb062e1bca038e9848d4a22917123f7.0"
+def tL : Label := ".Lanon.4bc4c96f53cf"
 
 /-- `STEPS`: squarings `n`, then the product with `t[k]`. -/
 def steps : List (Nat × Nat) := [(1, 0), (1, 0), (3, 2), (6, 3), (12, 4), (24, 5), (12, 4), (3, 2)]

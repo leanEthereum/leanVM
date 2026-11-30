@@ -7,6 +7,7 @@ use primitives::transcript::ProverState;
 /// The sumcheck of `scale * sum of a * b` over the row index, rows of `width`, its lowest variable first, down to one
 /// row of each: returns those rows and the point. A round sends its constant and `X^2` coefficients; the running claim
 /// fixes the linear one.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn product_sumcheck(
     ps: &mut ProverState,
     mut a: Vec<F128>,

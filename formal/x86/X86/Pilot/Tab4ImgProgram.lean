@@ -13,7 +13,7 @@ Covers: `HashFromState.Pre`, `KeccakHash.Pre`, `SpongeSample.Pre`, `SpongeAbsorb
 
 namespace X86.Pilot.HashFromState
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state
+open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state_5df1209d
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL zS zS_eval laneS byteS kept4 xb1 xb128)
 
@@ -69,7 +69,7 @@ end
 
 /-- **`hashFromState`, its tables from the image**: under `PreImg`. -/
 theorem hashFromStateImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Keccak256_hash_from_state.offset) HashFromState.PreImg HashFromState.Post :=
+    Spec (Host.addrOf X86.Code.F.Keccak256_hash_from_state_5df1209d.offset) HashFromState.PreImg HashFromState.Post :=
   (_root_.X86.Pilot.hashFromState h).pre fun _ hm => hm.toOld
 
 end
@@ -78,7 +78,7 @@ end X86.Pilot.HashFromState
 
 namespace X86.Pilot.KeccakHash
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_hash
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_hash_82f82e2e
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 open X86.Pilot.Finalize (zS zS_eval xb1 xb128)
@@ -144,7 +144,7 @@ end
 
 /-- **`keccakHash`, its tables from the image**: under `PreImg`. -/
 theorem keccakHashImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Hash_keccak_hash.offset) KeccakHash.PreImg KeccakHash.Post :=
+    Spec (Host.addrOf X86.Code.F.Hash_keccak_hash_82f82e2e.offset) KeccakHash.PreImg KeccakHash.Post :=
   (_root_.X86.Pilot.keccakHash h).pre fun _ hm => hm.toOld
 
 end
@@ -153,7 +153,7 @@ end X86.Pilot.KeccakHash
 
 namespace X86.Pilot.SpongeSample
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_527dd245
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 open X86.Pilot.Sample (tag_test)
@@ -217,7 +217,7 @@ end
 
 /-- **`spongeSample`, its tables from the image**: under `PreImg`. -/
 theorem spongeSampleImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Sample_2.offset) SpongeSample.PreImg SpongeSample.Post :=
+    Spec (Host.addrOf X86.Code.F.Sample_527dd245.offset) SpongeSample.PreImg SpongeSample.Post :=
   (_root_.X86.Pilot.spongeSample h).pre fun _ hm => hm.toOld
 
 end
@@ -226,7 +226,7 @@ end X86.Pilot.SpongeSample
 
 namespace X86.Pilot.SpongeAbsorb
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_c562d808
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 
@@ -285,7 +285,7 @@ end
 
 /-- **`spongeAbsorb`, its tables from the image**: under `PreImg`. -/
 theorem spongeAbsorbImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Absorb_2.offset) SpongeAbsorb.PreImg SpongeAbsorb.Post :=
+    Spec (Host.addrOf X86.Code.F.Absorb_c562d808.offset) SpongeAbsorb.PreImg SpongeAbsorb.Post :=
   (_root_.X86.Pilot.spongeAbsorb h).pre fun _ hm => hm.toOld
 
 end

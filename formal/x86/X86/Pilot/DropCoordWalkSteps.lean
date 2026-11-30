@@ -12,7 +12,7 @@ tail jump to `free` on the buffer.
 
 namespace X86.Pilot.DropCoord
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_13
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_177f19e7
 
 @[expose] public section
 

@@ -95,7 +95,7 @@ end
 
 /-- **`merkleLeavesTask`, its tables from the image**: under `PreImg`. -/
 theorem merkleLeavesTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_24.offset) NC24.PreImg NC24.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_de135192.offset) NC24.PreImg NC24.Post :=
   (_root_.X86.Pilot.merkleLeavesTask h).pre fun _ hm => hm.toOld
 
 end
@@ -183,7 +183,7 @@ end
 
 /-- **`whirSampleQueries`, its tables from the image**: under `PreImg`. -/
 theorem whirSampleQueriesImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Whir_sample_queries.offset) WsqModel.PreImg WsqModel.Post :=
+    Spec (Host.addrOf X86.Code.F.Whir_sample_queries_4a2092a6.offset) WsqModel.PreImg WsqModel.Post :=
   (_root_.X86.Pilot.whirSampleQueries h hlibc).pre fun _ hm => hm.toOld
 
 end

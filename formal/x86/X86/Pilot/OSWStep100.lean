@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.OSWStep78
-public import X86.Code.F.Field_mul
-public meta import X86.Code.F.Open_slot_weights
+public import X86.Code.F.Field_mul_34eb0621
+public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ namespace X86.Pilot.OSW
 open X86 X86.Sym X86.Model X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.EqTableSerial (El TblAt)
 open X86.Pilot.VecLanes (G0 G1)
-open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights
+open X86.Pilot.OSWWalks X86.Pilot.OSWWalksL X86.Code.F.Open_slot_weights_a7fa06b0
 
 @[expose] public section
 
-def mulL : Label := X86.Code.F.Field_mul.sym
+def mulL : Label := X86.Code.F.Field_mul_34eb0621.sym
 
 /-- The loop's words live from 16. -/
 theorem lwl_ge (m : MachineData) (blk : BitVec 64) (s : Nat) :

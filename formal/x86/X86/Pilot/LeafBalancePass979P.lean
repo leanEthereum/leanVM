@@ -39,7 +39,7 @@ theorem px1095 {al : List V} {be : V} {point : List V} {ls : List (List (List V 
     (h1408 : Ag st0.data.dmem st'.data.dmem (fa m 1408) 1) (h1440 : Ag st0.data.dmem st'.data.dmem (fa m 1440) 128)
     (hws : WordsAt st'.data.dmem (B m) (wkWs m L ++ viewWs st0.data.dmem m L ++ pWs m L p))
     (hpc : st'.pc = Host.addrOf (k + 1095)) (hdi : reg st'.data .rdi = BitVec.ofNat 64 (blkN L))
-    (hsi : DispatchKit.callOf st'.data = Labels.label X86.Code.F.New_call_13.sym)
+    (hsi : DispatchKit.callOf st'.data = Labels.label X86.Code.F.New_call_48a0ed0b.sym)
     (hdx : reg st'.data .rdx = fa m 672) (h12 : reg st'.data .r12 = fa m 672)
     (hbx : reg st'.data .rbx = BitVec.ofNat 64 (192 * blkN L)) (h15 : reg st'.data .r15 = BitVec.ofNat 64 (mxN L))
     (h14 : reg st'.data .r14 = fa m 160) (h13 : reg st'.data .r13 = fa m 864)

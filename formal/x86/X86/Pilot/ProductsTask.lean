@@ -3,8 +3,8 @@ module
 public import X86.Pilot.FoldStateTask
 public import X86.Pilot.GkrKnown
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_17
-public meta import X86.Code.F.New_call_17
+public import X86.Code.F.New_call_9e4341ad
+public meta import X86.Code.F.New_call_9e4341ad
 public meta import X86.Sym
 
 /-!
@@ -19,14 +19,14 @@ calls `gkr::known`, then `F128x8::mul_unreduced` and `Acc8::reduce` three times.
 
 namespace X86.Pilot.ProductsTask
 
-open X86.Sym X86.Code.F.New_call_17
+open X86.Sym X86.Code.F.New_call_9e4341ad
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub offE)
 open X86.Pilot.FoldStateTask (mulL redL keepW frR ofN_eq toN subW lt64 shl7)
 
 @[expose] public section
 
-def knL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr5known"
+def knL : Label := "_RNvNtCs6aX68PUoJQI_19stable_lean_vm_core3gkr5known"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

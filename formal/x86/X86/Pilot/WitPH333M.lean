@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.WitPH328
+public import X86.Pilot.WitPH317R
+public import X86.Pilot.WitPWalksKit
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 
 /-!
 # `Witness::prove`'s head: `dot`'s value is `dotM`'s

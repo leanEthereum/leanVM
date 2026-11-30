@@ -17,7 +17,7 @@ namespace X86.Pilot.StackOpenBasis
 
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Cfg
   X86.Pilot.StackOpenModel X86.Pilot.StackOpenDefs X86.Pilot.StackOpenCuts X86.Pilot.StackOpenPs
-  X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis309 X86.Code.F.Stack_open_open
+  X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis309 X86.Code.F.Stack_open_open_f2283302
 open X86.Pilot.NC36Model (resA ptA resT_eq resA_congr)
 
 @[expose] public section
@@ -225,11 +225,6 @@ theorem post353 {C : Callees} {K k : Nat} (hK : 368 ≤ K)
     exact WdcKit.none_of_kept hkm1 (fresh_none hF hq)
   · rw [e8, ec] at hq
     exact WdcKit.none_of_kept hk1 (fresh_none hF hq)
-
-/-- **`eq_part(point, offset, 0..6)`.** -/
-theorem h353 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
-    (heq : Spec (Labels.label NC36Model.eqPL) BasisEq.Pre BasisEq.PostRg) : H353 C K k :=
-  fun _ hpre _ _ _ _ a => walk353 hp hpre a fun st1 cc hpc => post353 hK heq hpre a st1 cc hpc
 
 end
 

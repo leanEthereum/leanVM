@@ -16,7 +16,7 @@ namespace X86.Pilot.StackOpenHead
 
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Cfg
   X86.Pilot.StackOpenModel X86.Pilot.StackOpenDefs X86.Pilot.StackOpenCuts X86.Pilot.StackOpenPs
-  X86.Pilot.StackOpenSpec X86.Code.F.Stack_open_open
+  X86.Pilot.StackOpenSpec X86.Code.F.Stack_open_open_f2283302
 
 @[expose] public section
 
@@ -246,36 +246,6 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
 `2 ^ 64 - 1`, `Reg0`, `first_nonce`'s mask tables): an obligation for the precondition. -/
 def GrindX (C : Callees) (K k KG D : Nat) : Prop :=
   ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → ∀ d, C118 K m st d → GrindN.Pre KG d → GrindN.Pre' KG D d
-
-/-- **The claims' loop's exit and `grind(13)`**, `216 ≤ KG ≤ K + 8`. -/
-theorem h118x {C : Callees} {K k KG D : Nat} (hp : Placed code k) (hKG : 216 ≤ KG) (hK : KG ≤ K + 8)
-    (hg : Spec (Labels.label grindL) (GrindN.Pre' KG D) (GrindN.Post KG)) (hx : GrindX C K k KG D) :
-    ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → Eventually stepX (At142 C K k m) st := by
-  intro m hpre st a
-  refine walk118 hp hpre a fun st1 c hpc1 => ?_
-  refine CallFrame.free (env := Env.ofMachine st1.data [] (fun _ => 0) 0) c.cf hpc1 hg
-    (hx m hpre st a st1.data c (pre118 hpre hKG hK a c))
-    (X := X118 KG st1.data) (Rf := InRange (AddScalar.ptrM st1.data) (AddScalar.blkM st1.data))
-    (fun _ hq => ⟨fr118 hq, by obtain ⟨_, -, -, -, -, -, -, hsv⟩ := hq; exact hsv⟩) ?_
-    fun st2 hpc2 hsp2 hq hcf2 hcs2 =>
-      .done _ (post118 hpre hK a c (pre118 hpre hKG hK a c) hpc2 hsp2 hq hcf2 hcs2)
-  intro p hp j hj
-  simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
-  have hp8 : p.1 + 8 ≤ 5424 := by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-  exact x118_frame hpre hK a c hp8 hj
-
-/-- **A claim's range checked**, or after the last the count's check and the grind. -/
-theorem h118 {C : Callees} {K k KG D : Nat} (hp : Placed code k) (hKG : 216 ≤ KG) (hK : KG ≤ K + 8)
-    (hg : Spec (Labels.label grindL) (GrindN.Pre' KG D) (GrindN.Post KG)) (hx : GrindX C K k KG D) :
-    H118 C K k := fun m hpre t st a => by
-  rcases Nat.lt_or_ge t (clN m) with ht | ht
-  · exact Eventually.mono (h118c hp m hpre t st a ht) fun _ h => .inl h
-  · rcases Nat.eq_or_lt_of_le ht with e | e
-    · subst e
-      exact Eventually.mono (h118o hp m hpre st a) fun _ h => .inl h
-    · have e' : t = clN m + 1 := Nat.le_antisymm a.le e
-      subst e'
-      exact Eventually.mono (h118x hp hKG hK hg hx m hpre st a) fun _ h => .inr h
 
 end
 

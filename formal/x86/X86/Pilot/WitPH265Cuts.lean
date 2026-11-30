@@ -1,7 +1,9 @@
 module
 
-public import X86.Pilot.WitPH219
-public import X86.Pilot.WitPHWalks265
+public import X86.Pilot.WitPH219A
+public import X86.Pilot.WitPWalksKit
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 
 /-!
 # `Witness::prove`'s head: the chunks' slices and `eq_sums` (265 to 324), the cuts

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.Pair
-public meta import X86.Code.F.Pair
+public import X86.Code.F.Pair_5591b055
+public meta import X86.Code.F.Pair_5591b055
 public meta import X86.Sym
 
 /-!
@@ -26,14 +26,14 @@ accumulators, 1760 `mul_unreduced`'s product and the final copy.
 
 namespace X86.Pilot.PairWalks
 
-open X86.Sym X86.Code.F.Pair
+open X86.Sym X86.Code.F.Pair_5591b055
 open X86.Pilot.XmulXAt (redX)
 
 @[expose] public section
 
-def alL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels5along"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def alL : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7kernels5along"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- The entry: the pushes (region 0, from the pushes' base). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

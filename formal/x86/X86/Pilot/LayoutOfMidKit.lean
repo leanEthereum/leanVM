@@ -84,17 +84,6 @@ theorem hvO_lt (i : Nat) : hvO i = 32 ∨ hvO i = 80 ∨ hvO i = 144 := by
 section
 variable [XHost]
 
-theorem sideB_zero (m : MachineData) (t i : Nat) : sideB m t 0 i = oldB m t i := by simp [sideB]
-
-theorem sideB_succ_ne (m : MachineData) {t s i : Nat} (h : i ≠ s) : sideB m t (s + 1) i = sideB m t s i := by
-  unfold sideB
-  by_cases h1 : i < s
-  · simp [h1, show i < s + 1 by omega]
-  · simp [h1, show ¬i < s + 1 by omega]
-
-theorem sideB_succ_eq (m : MachineData) (t s : Nat) : sideB m t (s + 1) s = oldB m t s ++ newB m t s := by
-  simp [sideB]
-
 end
 
 /-! ## A block read at another place -/

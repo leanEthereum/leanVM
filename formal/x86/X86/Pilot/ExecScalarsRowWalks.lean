@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.Execute_execute_scalars
-public meta import X86.Code.F.Execute_execute_scalars
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Spec.Kit
 
 /-!
@@ -16,7 +16,7 @@ at 1052). `wR2 t` (1052): `Ok` checked (the `ud2` at 228 otherwise), the length 
 
 namespace X86.Pilot.ExecScalarsRow
 
-open X86 X86.Sym X86.Code.F.Execute_execute_scalars
+open X86 X86.Sym X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
@@ -28,19 +28,6 @@ def SR1 (t : Nat) : SState :=
   init [1752] [(.rsp, .ptr 0 8), (.rax, .ptr 0 (520 + 4 * rW t)), (.r15, .ptr 0 (532 + 4 * rW t)), (.rbx, .lit t)]
 /-- Back from `grow_amortized`: R14 the header. -/
 def SR2 (t : Nat) : SState := init [1752] [(.rsp, .ptr 0 8), (.r14, .ptr 0 (744 + 24 * t))]
-
-sym_walk wR1_0 := run code jumps [887] 869 (SR1 0)
-sym_walk wR1_1 := run code jumps [887] 869 (SR1 1)
-sym_walk wR1_2 := run code jumps [887] 869 (SR1 2)
-sym_walk wR1_3 := run code jumps [887] 869 (SR1 3)
-sym_walk wR1_4 := run code jumps [887] 869 (SR1 4)
-sym_walk wR1_5 := run code jumps [887] 869 (SR1 5)
-sym_walk wR2_0 := run code jumps [887] 1052 (SR2 0)
-sym_walk wR2_1 := run code jumps [887] 1052 (SR2 1)
-sym_walk wR2_2 := run code jumps [887] 1052 (SR2 2)
-sym_walk wR2_3 := run code jumps [887] 1052 (SR2 3)
-sym_walk wR2_4 := run code jumps [887] 1052 (SR2 4)
-sym_walk wR2_5 := run code jumps [887] 1052 (SR2 5)
 
 /-- The room check: `3 + n > cap - len`. -/
 def gC (t : Nat) : SBool :=
@@ -72,19 +59,6 @@ def r2Cut (t : Nat) (S : SState) : Bool :=
   S.regions == [1752] && S.reg .rsp == some (.ptr 0 8) && writesWithin S [] &&
     S.reg .r13 == some (.load 0 (760 + 24 * t) 8) && S.reg .rbp == some (.reg .rbp) &&
     S.reg .r12 == some (.reg .r12) && S.reg .r14 == some (.ptr 0 (744 + 24 * t)) && S.reg .r15 == some (.reg .r15)
-
-theorem wR1_0_f : r1Call 0 wR1_0.S0 = true ∧ r1Cut 0 wR1_0.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR1_1_f : r1Call 1 wR1_1.S0 = true ∧ r1Cut 1 wR1_1.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR1_2_f : r1Call 2 wR1_2.S0 = true ∧ r1Cut 2 wR1_2.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR1_3_f : r1Call 3 wR1_3.S0 = true ∧ r1Cut 3 wR1_3.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR1_4_f : r1Call 4 wR1_4.S0 = true ∧ r1Cut 4 wR1_4.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR1_5_f : r1Call 5 wR1_5.S0 = true ∧ r1Cut 5 wR1_5.S1 = true := ⟨by decide +kernel, by decide +kernel⟩
-theorem wR2_0_f : r2Cut 0 wR2_0.S1 = true := by decide +kernel
-theorem wR2_1_f : r2Cut 1 wR2_1.S1 = true := by decide +kernel
-theorem wR2_2_f : r2Cut 2 wR2_2.S1 = true := by decide +kernel
-theorem wR2_3_f : r2Cut 3 wR2_3.S1 = true := by decide +kernel
-theorem wR2_4_f : r2Cut 4 wR2_4.S1 = true := by decide +kernel
-theorem wR2_5_f : r2Cut 5 wR2_5.S1 = true := by decide +kernel
 
 end
 

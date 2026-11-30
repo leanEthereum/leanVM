@@ -1,6 +1,12 @@
 module
 
-public import X86.Pilot.NewCall0CBdK
+public import X86.Pilot.NewCall0CBdE
+public import X86.Pilot.NewCall0CSs
+public import X86.Pilot.NewCall0CHb
+public import X86.Pilot.NewCall0CSteps
+public import X86.Pilot.NewCall0WBase
+public import X86.Code.F.New_call_8b9d0ddb
+public import X86.Sym
 
 /-!
 # `New_call`: the bus's layers, kit

@@ -11,7 +11,7 @@ return).
 
 namespace X86.Pilot.NC10Spec
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_10 X86.Pilot.NC10Model X86.Pilot.NC10Entry
+open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_f142c997 X86.Pilot.NC10Model X86.Pilot.NC10Entry
 
 @[expose] public section
 
@@ -25,12 +25,6 @@ theorem tasks {k : Nat} {cv : Cv} {BP : MachineData → Prop} (htask : TaskOk k 
     (fun _ st ⟨t, hT, hn⟩ => Eventually.mono (htask m hpre hbp t st hT) fun _ h => h.elim
       (fun hT' => .inr ⟨eOf m - (t + 1), by have := hT.hi; have := hT'.hi; omega, t + 1, hT', rfl⟩) .inl)
     ⟨t, hT, rfl⟩
-
-/-- **The contract**: placed anywhere, the task writes every row `r` of its tasks' columns `k` as `cv m r k` and keeps
-everything outside its frame, the registry, fresh bytes and its columns, given one turn of the task loop. -/
-theorem spec {k : Nat} (hp : Placed code k) {cv : Cv} {BP : MachineData → Prop} (htask : TaskOk k cv BP) :
-    Spec (Host.addrOf k) (fun m => Pre m ∧ BP m) (Post cv) := fun _ ⟨hpre, hbp⟩ =>
-  Eventually.bind (entry hp cv hpre) fun st h => h.elim (fun h => .done _ h) (tasks htask hpre hbp st)
 
 end
 

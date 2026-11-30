@@ -91,63 +91,6 @@ theorem ra_safe (hpre : Pre K Kc F m) {d1 : MachineData} (hsp1 : rspOf d1 = R0 m
   · rw [inRange_iff (by rw [hW1]; omega), hW1] at h
     exact .inl ⟨win_some hpre (by omega) (by omega), .inl (by omega)⟩
 
-/-- **`__rust_alloc(N, 8)`**, called at `G - 8` after a walk below the saves. -/
-theorem after_ra (hc : Calls F Kc D) (hpre : Pre K Kc F m) {st st1 : MachineState} (hB : Body K m st) {env : Env}
-    {r : Nat} (hpc : Stop.Ok env k st1 (.call X86.Code.F.Rustc_rust_alloc.sym r)) {lim : List (Nat × Nat × Nat)}
-    (hl : lim.all (fun p => decide (0 ≤ p.2.1) && decide (p.2.2 ≤ 1352)) = true)
-    (hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m lim)) (hk1 : Kept st.data.dmem st1.data.dmem)
-    (hdf1 : st1.data.df = st.data.df) (hsp1 : rspOf st1.data = R0 m + BitVec.ofNat 64 24) {N : Nat}
-    (hN0 : 0 < N) (hN : N < 2 ^ 63) (hdi : st1.data.regs.get64 .rdi = BitVec.ofNat 64 N)
-    (hsi : st1.data.regs.get64 .rsi = BitVec.ofNat 64 8) {Q : MachineState → Prop}
-    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + r) → RA K m st1.data N st2 → Eventually stepX Q st2) :
-    Eventually stepX Q st1 := by
-  obtain ⟨h1, h2, h3, hw, hg, hs', hr, h8⟩ := geo hpre
-  have hk01 : Kept m.dmem st1.data.dmem := hB.ko.trans hk1
-  have hW1 : (RustAlloc.W st1.data).toNat = (R0 m).toNat + 24 - (stack + 32) := by
-    unfold RustAlloc.W; rw [toNat_below (by rw [hsp1, toNat_add_ofNat _ _ (by omega)]; omega), hsp1,
-      toNat_add_ofNat _ _ (by omega)]
-  obtain ⟨wM, wN, wG⟩ := win_kept hpre hk01 (b := RustAlloc.W st1.data) (n := stack + 40) (by rw [hW1]; omega)
-    (by rw [hW1]; omega)
-  have hP : RustAlloc.Pre st1.data := by
-    refine ⟨?_, ?_, wM, wN, wG, hdf1.trans (hB.df.trans hpre.df)⟩
-    · unfold RustAlloc.alignOf; rw [show reg st1.data .rsi = _ from hsi]; decide
-    · rw [hsp1, toNat_add_ofNat _ _ (by omega)]; omega
-  refine call_leaf hpc hc.ra hP fun st2 hpc2 hsp2 hq => cont st2 hpc2 ?_
-  obtain ⟨⟨-, hok, hsv⟩, hnz⟩ := hq
-  obtain ⟨hfresh, -, hadds, hf2⟩ := hok hnz
-  have hsz : RustAlloc.sizeOf st1.data = N := by
-    unfold RustAlloc.sizeOf; rw [show reg st1.data .rdi = _ from hdi, BitVec.toNat_ofNat]; omega
-  rw [hsz] at hfresh hadds hf2
-  obtain ⟨fnw, fnone, fmap, fag⟩ := hfresh
-  have hfr0 : ∀ i < N, m.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) = none := fun i hi => by
-    rcases h : m.dmem.get? (reg st2.data .rax + BitVec.ofNat 64 i) with _ | b
-    · rfl
-    · have := hk01 _ (by rw [h]; rfl); rw [fnone i hi] at this; exact absurd this (by decide)
-  have hsp2' : rspOf st2.data = G m := by
-    rw [hsp2, hsp1, BitVec.add_assoc, ← BitVec.ofNat_add, r0_g]
-  have hlv2 : ∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q := fun q hq => by
-    have hne : q ≠ reg st2.data .rax := fun e => by
-      have := fnone 0 (by omega); rw [BitVec.add_zero, ← e] at this; rw [this] at hq; exact absurd hq (by decide)
-    exact hadds.2 q hne
-  have hlv1 := live_lim hpre hf1 (lim := lim) (by
-    refine List.all_eq_true.mpr fun p hp => ?_
-    have := List.all_eq_true.mp hl p hp
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at this ⊢
-    omega)
-  refine ⟨?_, ⟨hnz, hadds.1, fmap, fnw, fag, hfr0⟩, fnone, hf2, hsv, hlv2⟩
-  refine body_frame hpre hB (hf1.trans hf2) (fun q h => ?_) (hk1.trans hsv.2.1) (hsv.2.2.trans hdf1) hsp2' ?_
-  · rcases h with h | h | h | h
-    · have := inLim_le (lo := 0) (hi := 1352) hl h; exact .inl ⟨by omega, by omega⟩
-    · refine .inr (.inr ?_)
-      rcases hs : st.data.dmem.get? q with _ | b
-      · rfl
-      · have := hk1 q (by rw [hs]; rfl)
-        rw [in_blk (P := fun q => st1.data.dmem.get? q = none) fnone h] at this; exact absurd this (by decide)
-    · exact .inr (.inl h)
-    · rw [inRange_iff (by rw [hW1]; omega), hW1] at h; exact .inl ⟨by omega, by omega⟩
-  · intro q hq
-    exact (hlv2 q (hk01 q hq)).trans (hlv1 q)
-
 /-! ## At 544 -/
 
 /-- **At 544** (the deferred claims' vector at 256 built, `{2 n, block, 0}`, its block in RAX; the sums' at 280

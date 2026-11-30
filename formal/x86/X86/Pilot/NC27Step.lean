@@ -12,7 +12,7 @@ public import X86.Pilot.TfBKit
 
 namespace X86.Pilot.NC27
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_27 X86.Pilot.NC27Walks
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_5cc2dc65 X86.Pilot.NC27Walks
 open X86.Pilot.TransformCache X86.Pilot.LeafHash
 
 @[expose] public section

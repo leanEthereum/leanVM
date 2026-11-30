@@ -3,8 +3,8 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Frame
-public import X86.Code.F.Merkle_paths
-public meta import X86.Code.F.Merkle_paths
+public import X86.Code.F.Merkle_paths_ccc77754
+public meta import X86.Code.F.Merkle_paths_ccc77754
 public meta import X86.Sym
 
 /-!
@@ -22,7 +22,7 @@ shape loop, its head and its element, the position loop's head and element; ever
 
 namespace X86.Pilot.MerklePaths
 
-open X86.Sym X86.Code.F.Merkle_paths
+open X86.Sym X86.Code.F.Merkle_paths_ccc77754
 
 @[expose] public section
 

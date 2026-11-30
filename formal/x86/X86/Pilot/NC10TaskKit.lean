@@ -15,7 +15,7 @@ it (`done_keep`), from `Pre`'s columns apart from all three.
 
 namespace X86.Pilot.NC10TaskKit
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_10 X86.Pilot.NC10Model X86.Pilot.NC10Entry
+open X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_f142c997 X86.Pilot.NC10Model X86.Pilot.NC10Entry
   X86.Pilot.NC10TaskWalks
 
 @[expose] public section

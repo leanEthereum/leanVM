@@ -1,6 +1,10 @@
 module
 
-public import X86.Pilot.ExecScalarsKStep0b
+public import X86.Pilot.ExecScalarsKKit
+public import X86.Pilot.ExecScalarsXorStep1
+public import X86.Pilot.ExecScalarsFetchMatch
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Sym
 public import X86.Pilot.ExecScalarsRowDefs
 
 /-!

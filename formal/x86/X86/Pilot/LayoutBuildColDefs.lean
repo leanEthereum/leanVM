@@ -1,7 +1,11 @@
 module
 
-public import X86.Pilot.LayoutBuildVecTail
-public import X86.Pilot.LayoutBuildKWalks
+public import X86.Pilot.LayoutBuildVecHead
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Code.F.Layout_build_449cb0cf
+public import X86.Code.F.New_call_f142c997
+public import X86.Sym
 
 /-!
 # `cpu::layout::build`: the column loop's cuts

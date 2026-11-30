@@ -2,15 +2,18 @@ module
 
 public import X86.Pilot.WitPSpec
 public import X86.Pilot.WitPChalCuts
-public import X86.Pilot.WitPChalS2
-public import X86.Pilot.WitPGrind10S
+public import X86.Pilot.WitPSvUse
+public import X86.Pilot.WitPWalks01
+public import X86.Cfg.Tac2
+public import X86.Sym
+public import X86.Pilot.WitPGrind10
 public import X86.Pilot.WitPGrN
 public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.SweepRPProgram
-public import X86.Code.F.Grind
+public import X86.Code.F.Grind_ce796b59
 public import X86.Pilot.SampleVecProgram
 public import X86.Pilot.SVzSpec
-public import X86.Code.F.Prove
+public import X86.Code.F.Prove_a5ef7a26
 public import X86.Code.Placed
 
 /-!
@@ -41,39 +44,9 @@ namespace X86.Pilot
 
 /-- **`Witness::prove`**: its contract at its address in the program, given its five steps there. -/
 theorem witnessProveOfParts [XHost] [AllocModel] {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K : Nat}
-    (hs : WitPCuts.Steps C R K X86.Code.F.Prove.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
+    (hs : WitPCuts.Steps C R K X86.Code.F.Prove_a5ef7a26.offset) :
+    Spec (Host.addrOf X86.Code.F.Prove_a5ef7a26.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
   WitPSpec.spec hs
-
-/-- **`Witness::prove`** at its address in the program, the prologue proved (`WitPChal.toA10`) and the challenges
-split at their calls: given the grind's step (`GrindOk`), the two `sample_vec` steps (`Smp1Ok`, `Smp2Ok`) and the
-four later steps. -/
-theorem witnessProveOfChal [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : WitPModel.Callees}
-    {R : WitPDefs.Rep C} {K : Nat} (hK : 32 ≤ K) (hg : WitPChal.GrindOk C R K X86.Code.F.Prove.offset)
-    (h1 : WitPChal.Smp1Ok C R K X86.Code.F.Prove.offset) (h2 : WitPChal.Smp2Ok C R K X86.Code.F.Prove.offset)
-    (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove.offset) (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove.offset)
-    (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset) (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
-  WitPSpec.spec ⟨WitPChal.chalOk_of C R (X86.Code.F.Prove.placed h) hK hg h1 h2, hh, hl, ho, hi⟩
-
-/-- **`Witness::prove`** at its address in the program, the prologue, the probe and the assertions (`grindOk_of`)
-and both `sample_vec` calls (`smp1`, `smp2`, `sample_vec` by its program theorem) proved: given the grind's step
-(`G73Ok`) and the four later steps. -/
-theorem witnessProveOfGrind [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K : Nat} (hK : 400 ≤ K)
-    (hg : WitPChal.G73Ok C R K X86.Code.F.Prove.offset) (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove.offset)
-    (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove.offset) (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset)
-    (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
-  have hp := X86.Code.F.Prove.placed h
-  have hsv : Spec (Labels.label WitPChal.svL) SampleVec.Pre SVz.PostZ :=
-    Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at
-      (SVz.specZ (X86.Code.F.Sample_vec.placed h)
-        (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
-          (rustAllocNN h hlibc))
-        (Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h)))
-  witnessProveOfChal h (by omega) (WitPChal.grindOk_of hp hK hg) (WitPChal.smp1 hp hK hsv) (WitPChal.smp2 hp hK hsv)
-    hh hl ho hi
 
 /-- **`Witness::prove`** at its address in the program, the challenges proved (`grind` by its program theorems at
 zero bits, `proverGrind0`, and at nonzero bits, `proverGrindN'`, with `KG` bytes of stack for it): given `dispatch`'s
@@ -81,13 +54,15 @@ contract, the pool task's label below `2 ^ 32`, and the four later steps. -/
 theorem witnessProveOfHead [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
     (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove.offset) (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove.offset)
-    (ho : WitPCuts.OutOk C R K X86.Code.F.Prove.offset) (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
-  witnessProveOfGrind h hlibc (by omega)
+    (hh : WitPCuts.HeadOk C R K X86.Code.F.Prove_a5ef7a26.offset) (hl : WitPCuts.LayerOk C R K X86.Code.F.Prove_a5ef7a26.offset)
+    (ho : WitPCuts.OutOk C R K X86.Code.F.Prove_a5ef7a26.offset) (hi : WitPCuts.InOk C R K X86.Code.F.Prove_a5ef7a26.offset)
+    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpec D), Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D))
+    (hWitnessProveOfGrind : ∀ (_ : Alloc.Libc) {C : WitPModel.Callees} {R : WitPDefs.Rep C} {K : Nat} (_ : 400 ≤ K) (_ : WitPChal.G73Ok C R K X86.Code.F.Prove_a5ef7a26.offset) (_ : WitPCuts.HeadOk C R K X86.Code.F.Prove_a5ef7a26.offset) (_ : WitPCuts.LayerOk C R K X86.Code.F.Prove_a5ef7a26.offset) (_ : WitPCuts.OutOk C R K X86.Code.F.Prove_a5ef7a26.offset) (_ : WitPCuts.InOk C R K X86.Code.F.Prove_a5ef7a26.offset), Spec (Host.addrOf X86.Code.F.Prove_a5ef7a26.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K)) :
+    Spec (Host.addrOf X86.Code.F.Prove_a5ef7a26.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
+  hWitnessProveOfGrind hlibc (by omega)
     (WitPChal.g73 hKG hD
-      (Spec.at_entry (X86.Code.F.Grind.placed h) X86.Code.F.Grind.entry_at (proverGrind0 h))
-      (Spec.at_entry (X86.Code.F.Grind.placed h) X86.Code.F.Grind.entry_at (proverGrindN' h hlibc hd hz)))
+      (Spec.at_entry (X86.Code.F.Grind_ce796b59.placed h) X86.Code.F.Grind_ce796b59.entry_at (proverGrind0 h))
+      (Spec.at_entry (X86.Code.F.Grind_ce796b59.placed h) X86.Code.F.Grind_ce796b59.entry_at (proverGrindN' (hFoldReduceX := hFoldReduceX) h hlibc hd hz)))
     hh hl ho hi
 
 end

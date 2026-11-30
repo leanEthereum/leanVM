@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ExecGrowMalloc
-public meta import X86.Code.F.Grow
+public meta import X86.Code.F.Grow_f4b3744c
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ One turn writes cell `t` of the fresh page (24 zero bytes, `wF`); the loop runs 
 namespace X86.Pilot.ExecGrow
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Pilot.ExecGrowWalks X86.Code.F.Grow
+  X86.Pilot.ExecGrowWalks X86.Code.F.Grow_f4b3744c
 
 @[expose] public section
 

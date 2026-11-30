@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.WitPH177
+public import X86.Pilot.WitPH177K
 public import X86.Pilot.OSWModel
 
 /-!

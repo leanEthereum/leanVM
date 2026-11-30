@@ -17,11 +17,8 @@ gives `TasksWS famB m` where `Transpose` calls `dispatch` (`At`, the code pointe
 obligation holds with no hypothesis (`taskSpecsS_transpose`). `tsoDispatch_transpose` gives `dispatch` over it on
 x86-TSO from the pool's obligations, `PoolCode2D` among them.
 
-**Vacuous for the ingested program.** The pool's obligation `PoolCode2D` holds for no `DispatchPre` state of
-`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
-(`poolCode2D_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
-cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
-needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
+**Open.** The pool's obligation for the ingested pool code (`dispatch`, its drain, the worker loop) is not proved
+yet (`pool-ingest-notes.md`'s plan).
 -/
 
 namespace X86.Pilot.MTLiftS
@@ -83,8 +80,8 @@ open X86.Pilot.TransposeDispatch
 
 /-- **`New_call_32` in the program, its stores named in its frame.** -/
 theorem newCall32WS (h : Host.prog = X86.Code.prog) :
-    SpecWS (Host.addrOf X86.Code.F.New_call_32.offset) NC32.Pre NC32.Wt NC32.Post :=
-  NC32.specWS (X86.Code.F.New_call_32.placed h)
+    SpecWS (Host.addrOf X86.Code.F.New_call_fc11af1c.offset) NC32.Pre NC32.Wt NC32.Post :=
+  NC32.specWS (X86.Code.F.New_call_fc11af1c.placed h)
 
 omit [XHost] in
 /-- `New_call_32`'s write set lies in the bounded family's: the range's chunks and the task's stack. -/
@@ -110,18 +107,16 @@ theorem tasksWS {m : MachineData} {a : Int64} (h32 : SpecWS a NC32.Pre NC32.Wt N
 /-- **The lifting theorem's task obligation for `Folded::transpose`'s dispatch**, no hypothesis beyond the call
 site. -/
 theorem taskSpecsS_transpose (h : Host.prog = X86.Code.prog) {m : MachineData}
-    (hc : callOf m = Host.addrOf X86.Code.F.New_call_32.offset) (hA : At m) :
+    (hc : callOf m = Host.addrOf X86.Code.F.New_call_fc11af1c.offset) (hA : At m) :
     X86.Conc.TaskSpecsS (toConc famB m) :=
   taskSpecsS_of_tasksWS (tasksWS (newCall32WS h) hc hA)
 
 /-- **`Folded::transpose`'s dispatch on x86-TSO**: from `DispatchKit.Pre`, the call site, and the pool's obligations
-(`PoolCode2D`, `ExtTraps`, `KeepsRunning`, `InvNorm`, `ProgStoresOk`), the join over some tiling. It says nothing of
-`X86.Code.prog`: there `PoolCode2D` holds only where no state meets `DispatchPre` with an entry ghost
-(`poolCode2D_dead`). -/
+(`PoolCode2D`, `ExtTraps`, `KeepsRunning`, `InvNorm`, `ProgStoresOk`), the join over some tiling. -/
 theorem tsoDispatch_transpose (h : Host.prog = X86.Code.prog) {P : X86.Conc.PoolModel} {O : X86.Conc.Oracle}
     {D D' : Nat} {m : MachineData} {G : X86.Conc.CState → X86.Conc.Thread → X86.Conc.Ghost → Prop}
     (hok : X86.Conc.ProgStoresOk) (hX : X86.Conc.ExtTraps O) (hKR : X86.Conc.KeepsRunning O)
-    (hN : X86.Conc.InvNorm P) (hc : callOf m = Host.addrOf X86.Code.F.New_call_32.offset) (hA : At m)
+    (hN : X86.Conc.InvNorm P) (hc : callOf m = Host.addrOf X86.Code.F.New_call_fc11af1c.offset) (hA : At m)
     (hC : X86.Conc.PoolCode2D P O D' (toConc famB m) G) (hm : Pre D famB m)
     {σ : X86.Conc.CState} {i : Nat} {t : X86.Conc.Thread} {g : X86.Conc.Ghost}
     (hpre : X86.Conc.DispatchPre P (toConc famB m) D' σ i t) (hg : G σ t g) :

@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.OSWModel
 public import X86.Pilot.OSWWalks
-public import X86.Code.F.Multilinear_eq_table
-public meta import X86.Code.F.Open_slot_weights
+public import X86.Code.F.Multilinear_eq_table_522dbc3e
+public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 
 /-!
@@ -16,11 +16,11 @@ namespace X86.Pilot.OSW
 
 open X86 X86.Sym X86.Model X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.EqTableSerial (El TblAt)
-open X86.Pilot.OSWWalks X86.Code.F.Open_slot_weights
+open X86.Pilot.OSWWalks X86.Code.F.Open_slot_weights_a7fa06b0
 
 @[expose] public section
 
-def eqL : Label := X86.Code.F.Multilinear_eq_table.sym
+def eqL : Label := X86.Code.F.Multilinear_eq_table_522dbc3e.sym
 
 theorem fr_eq (D : Nat) : fr D = D + 880 := rfl
 

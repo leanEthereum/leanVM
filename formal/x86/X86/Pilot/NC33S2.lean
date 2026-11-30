@@ -11,7 +11,7 @@ sum's `reduce` at 480 (`P242`), then `G`'s loop's head (`P245 0`).
 
 namespace X86.Pilot.NC33Model
 
-open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
+open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 open X86.Pilot.ReduceMap (red64)
 
 @[expose] public section

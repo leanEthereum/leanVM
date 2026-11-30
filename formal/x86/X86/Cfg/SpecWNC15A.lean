@@ -13,7 +13,7 @@ The pilot's `entry`, `hstep`, `astep`, `bstep` over `wstepX Alloc.Reg (Wt m)`: t
 
 namespace X86.Pilot.NC15Steps3
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Alloc X86.AllocModel
 
 section
@@ -112,7 +112,7 @@ end X86.Pilot.NC15Steps3
 
 namespace X86.Pilot.NC15Steps4
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Alloc X86.AllocModel X86.Pilot.RustAllocKit
 
 section
@@ -283,7 +283,7 @@ end X86.Pilot.NC15Steps4
 
 namespace X86.Pilot.NC15Steps5
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps4 X86.Alloc X86.AllocModel
 
 section
@@ -373,7 +373,7 @@ end X86.Pilot.NC15Steps5
 
 namespace X86.Pilot.NC15Steps6
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps5 X86.Alloc X86.AllocModel
 
 section

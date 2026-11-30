@@ -13,7 +13,7 @@ the rows copied to the result (`cStep`, to `EX`).
 
 namespace X86.Pilot.LeavesTail
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo X86.Pilot.LeavesCalls X86.Pilot.LeavesLoop
 open X86.Pilot.ReduceMap (red64)
 

@@ -3,8 +3,8 @@ module
 public import X86.Pilot.MallocKit
 public import X86.Pilot.MemCell
 public import X86.Pilot.ExecFault
-public import X86.Code.F.Execute_word_at
-public meta import X86.Code.F.Execute_word_at
+public import X86.Code.F.Execute_word_at_435558bc
+public meta import X86.Code.F.Execute_word_at_435558bc
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ to the return.
 
 namespace X86.Pilot.WordAt
 
-open X86.Sym X86.Code.F.Execute_word_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_word_at_435558bc X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -42,8 +42,8 @@ sym_walk wC := run code jumps [] 19 SC
 def sumS : Sym := .bin .add .W64 (.un .trunc .W32 (.reg .rcx)) (.un .trunc .W32 (.reg .r8))
 
 /-- The callees. -/
-def cellL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
-def faultL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute5fault"
+def cellL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem4cell"
+def faultL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute5fault"
 
 def kept4 : List Reg64 := [.rbp, .r12, .r13, .r15]
 

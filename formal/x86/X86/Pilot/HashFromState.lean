@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.Finalize
-public import X86.Code.F.Keccak256_hash_from_state
-public meta import X86.Code.F.Keccak256_hash_from_state
+public import X86.Code.F.Keccak256_hash_from_state_5df1209d
+public meta import X86.Code.F.Keccak256_hash_from_state_5df1209d
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ holds `Mid` at its head and at its exit; the tail reuses `Finalize`'s walk famil
 
 namespace X86.Pilot.HashFromState
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state
+open X86.Sym X86.Model.Keccak X86.Code.F.Keccak256_hash_from_state_5df1209d
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL zS zS_eval laneS byteS kept4 xb1 xb128)
 

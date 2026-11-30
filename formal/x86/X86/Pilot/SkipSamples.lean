@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.SpongeModel
 public import X86.Spec.Kit
-public import X86.Code.F.Skip_samples
-public meta import X86.Code.F.Skip_samples
+public import X86.Code.F.Skip_samples_42bcc216
+public meta import X86.Code.F.Skip_samples_42bcc216
 public meta import X86.Sym
 
 /-!
@@ -16,14 +16,14 @@ sponge sits at the transcript's start (RDI), the count in RSI. The contract is t
 
 namespace X86.Pilot.SkipSamples
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_samples_42bcc216
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr sample_spec)
 
 @[expose] public section
 
-def smpL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6sample"
+def smpL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6sample"
 
 /-- The stack from `sample`'s return address up (region 0): that slot, the pushes, the return address. -/
 def S0 : SState := init [40] [(.rsp, .ptr 0 32)]

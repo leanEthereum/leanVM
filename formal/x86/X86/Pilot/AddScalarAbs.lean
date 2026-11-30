@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AddScalarDefs
 public import X86.Cfg.Tac2
-public meta import X86.Code.F.Add_scalar
+public meta import X86.Code.F.Add_scalar_364b598d
 public meta import X86.Sym
 
 /-!
@@ -15,12 +15,12 @@ The pushes and the call `absorb(self, c0, c1, 1)` (`wA`, `absPre` its preconditi
 namespace X86.Pilot.AddScalar
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddScalarWalks
-  X86.Code.F.Add_scalar
+  X86.Code.F.Add_scalar_364b598d
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 
 @[expose] public section
 
-def absL : Label := X86.Code.F.Absorb.sym
+def absL : Label := X86.Code.F.Absorb_b294ecf2.sym
 
 theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg64} (hm : Match E S d)
     (h : keeps S qs = true) {q : Reg64} (hq : q ∈ qs) : d.regs.get64 q = E.regs q :=

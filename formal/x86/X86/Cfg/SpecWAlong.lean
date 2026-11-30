@@ -11,7 +11,7 @@ The pilot's one walk writes no memory: `Wt` is empty.
 
 namespace X86.Pilot.Along
 
-open X86.Sym X86.Code.F.Kernels_along
+open X86.Sym X86.Code.F.Kernels_along_0a7fbf93
 
 @[expose] public section
 

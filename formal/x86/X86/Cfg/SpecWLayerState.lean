@@ -11,7 +11,7 @@ The pilot's walks over `wstep (Wt m)`, `Wt` empty: neither walk writes (`allWith
 
 namespace X86.Pilot.LayerState
 
-open X86.Sym X86.Code.F.State
+open X86.Sym X86.Code.F.State_81c6c04b
 
 @[expose] public section
 

@@ -14,7 +14,7 @@ Each walk's writes by a fresh decision (`*_w`, in its walks' namespace); `covLo`
 -/
 
 namespace X86.Pilot.NC3BodyS168Walks
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 @[expose] public section
 theorem wE_w : ∀ e < 5, allWithin (wE e) [(0, 0, 35584)] = true := by decide +kernel
 theorem wB_w : ∀ e < 5, allWithin (wB e) [(0, 0, 35584)] = true := by decide +kernel
@@ -23,26 +23,21 @@ end
 end X86.Pilot.NC3BodyS168Walks
 
 namespace X86.Pilot.NC3BodyS218W
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks X86.Pilot.NC3BodyS218Defs
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks X86.Pilot.NC3BodyS218Defs
 @[expose] public section
 theorem pA_w : allWithin (run code jumps [241] 218 SA0) [] = true := by decide +kernel
-theorem pB_w : allWithin (run code jumps cutsB 241 SB0) [(0, 0, 35584), (2, 0, 48)] = true := by decide +kernel
 end
 end X86.Pilot.NC3BodyS218W
 
 namespace X86.Pilot.NC3BodyS298Walks
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 @[expose] public section
-theorem wA_w : allWithin (run code jumps [] 298 SA0) [(0, 0, 35584)] = true := by decide +kernel
-theorem wB_w : allWithin (run code jumps [298, 327] 312 SB0) [(0, 0, 35584)] = true := by decide +kernel
 end
 end X86.Pilot.NC3BodyS298Walks
 
 namespace X86.Pilot.NC3BodyS327Walks
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 @[expose] public section
-theorem wC_w : allWithin (run code jumps [] 327 SC) [(0, 0, 35584)] = true := by decide +kernel
-theorem wD_w : allWithin (run code jumps [327, 67, 385] 346 SD) [(2, 0, 256)] = true := by decide +kernel
 end
 end X86.Pilot.NC3BodyS327Walks
 

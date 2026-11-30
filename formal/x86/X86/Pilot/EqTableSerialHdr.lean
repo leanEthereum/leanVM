@@ -8,7 +8,7 @@ public import X86.Pilot.EqTableSerialEntry
 
 namespace X86.Pilot.EqTableSerial
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Multilinear_eq_table_serial
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Multilinear_eq_table_serial_5b3c2f89
 open X86.Pilot.LayerMulAdd (tV tVal tV_val)
 open X86.Pilot.VecLanes (G0 G1)
 open X86.Pilot.FromElemUsize (zero_test word_zero)
@@ -164,102 +164,6 @@ theorem keep_cs {m d : MachineData} (h : ∀ r ∈ [Reg64.rbp, .r13], reg d r = 
   · exact h _ (by simp)
   · exact absurd (by simp [pops]) hn
   · exact absurd (by simp [pops]) hn
-
-/-- **The header**: from `calloc`'s return, the return for `n = 0`, else the first outer head. -/
-theorem hdrStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q : BitVec 64} (st : MachineState)
-    (hA : AtB k m q st) : Eventually (stepX) (fun st' => Ret m st' ∨ OHead k m q 0 st') st := by
-  obtain ⟨hRm, hRn, hRG, aRo, aRr, aRt⟩ := hpre.geo
-  have hF := hA.fresh
-  have hk := hA.cf.kept
-  have hsz : 16 ≤ szOf m := by have := len_pos m; unfold szOf; omega
-  have aRq : Apart q (szOf m) (R 48 m) 56 := AllocZeroed.fresh_apart hF (by omega) hRm (by decide) hRn
-  have aOq : Apart q (szOf m) (outOf m) 24 := AllocZeroed.fresh_apart hF (by omega) hpre.oMap (by decide) hpre.oNw
-  have aTq : Apart q (szOf m) T 16 := AllocZeroed.fresh_apart hF (by omega) hpre.tMap (by decide) hpre.tNw
-  have tO := hpre.tO
-  have hRm2 : Mapped st.data.dmem (R 48 m) 56 := hRm.of_kept hk
-  have tMap2 : Mapped st.data.dmem T 16 := hpre.tMap.of_kept hk
-  have hfC : SameOutside m.dmem st.data.dmem (Xc m q) := hA.frame.mono fun a h => .inr h
-  obtain ⟨tw0, tw8⟩ := tWords hpre hF hfC
-  have hwf : (EB m st.data q).WF := by
-    have a1 := aRo
-    have a2 := aRq
-    have a3 := aRt
-    have a4 := aOq
-    have a5 := aTq
-    unfold Apart at a1 a2 a3 a4 a5 tO
-    exact Env.wf_of ⟨⟨hRm2, hRn⟩, ⟨hpre.oMap.of_kept hk, hpre.oNw⟩, ⟨hF.2.2.1.mono hsz, hF.1.mono hsz⟩,
-      ⟨tMap2, hpre.tNw⟩, trivial⟩ (by pairwise_apart)
-  have h0 : Match (EB m st.data q) (init [56, 24, 16, 16] [(.rsp, .ptr 0 8)] [(tblL, 3)]) st.data :=
-    match_ofMachine ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨hA.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ ⟨rfl, trivial⟩
-      trivial trivial
-  have hm : Match (EB m st.data q) SB st.data := by
-    refine (((h0.withAlign ?_).withKnownWords ?_).withAlias ?_).withAlias ?_
-    · rw [Env.base_eq (b := T) (n := 16) rfl]
-      exact hpre.tAl
-    · intro w hw
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-      rcases hw with rfl | rfl
-      · exact ⟨rfl, T, 16, rfl, tMap2.shift (by decide), by rw [BitVec.add_zero]; exact tw0⟩
-      · exact ⟨rfl, T, 16, rfl, tMap2.shift (by decide), tw8⟩
-    · show st.data.regs.get64 .r15 = _
-      rw [Env.base_eq (b := outOf m) (n := 24) rfl, BitVec.ofInt_ofNat, BitVec.add_zero]
-      exact hA.r15
-    · show st.data.regs.get64 .rax = _
-      rw [Env.base_eq (b := q) (n := 16) rfl, BitVec.ofInt_ofNat, BitVec.add_zero]
-      exact hA.rax
-  ok_split wB_ok with b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13 b14
-  refine walk_then hp wB hwf (by walk_ret) hA.pc hm ⟨fun _ ⟨_, hc, _⟩ => ?_,
-    fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inl ?_), fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inr ?_), trivial⟩
-  · exact absurd (hA.rax.symm.trans ((zero_test .rax true hc.1).mp rfl)) hA.q0
-  · have hn0 : nOf m = 0 := by
-      have h := (zero_test .rbx true hc.1).mp rfl
-      rw [show (EB m st.data q).regs .rbx = reg st.data .rbx from rfl, hA.rbx] at h
-      unfold nOf
-      rw [h]
-      rfl
-    obtain ⟨fr, ad, w0, w8, w16, hf, tb, hcf⟩ := afterB hpre hA hwf hm' b1
-    have hb : blk m st'.data = q := w8
-    refine ⟨exit_ret (r := 0) rfl hRm2 (o := 48) (by decide) (hA.cf.word_at (by simp [ws])) hpc',
-      exit_rsp hm' rfl b2 (k := 56) (by rw [← r_add 48 m, BitVec.add_assoc, ← BitVec.ofNat_add]), ?_⟩
-    unfold Post
-    rw [hb, hn0]
-    exact ⟨w0, w16, hA.q0, hA.al, fr, ad, tb, hf, exit_saved hm' rfl hRm2 b3 (popsW hA.cf) (keep_cs hA.cs),
-      hk.trans (hm'.kept hwf), hm'.df.trans hA.cf.df⟩
-  · have hn0 : nOf m ≠ 0 := by
-      have h := zero_test .rbx false hc.1
-      simp only [Bool.false_eq_true, false_iff] at h
-      rw [show (EB m st.data q).regs .rbx = reg st.data .rbx from rfl, hA.rbx] at h
-      intro h0
-      exact h (by unfold nOf at h0; exact BitVec.eq_of_toNat_eq h0)
-    obtain ⟨fr, ad, w0, w8, w16, hf, tb, hcf⟩ := afterB hpre hA hwf hm' b5
-    have kr : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r := fun r hr =>
-      hm'.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp b13 r hr))
-    have h58 := hpre.n58
-    refine ⟨hpc', by omega, ⟨?_, ?_, ?_, hm'.regs .rdx _ b9, hm'.regs .rsi _ b10, hm'.regs .rdi _ b11, ?_⟩,
-      ⟨hA.q0, hA.al, fr, ad, w0, w8, w16, hf, hcf, fun r hr => ?_,
-        (hm'.regs .rsp _ b12).trans (eval_ptr rfl 8), (hm'.vregs .mm0 _ b14).trans (tV_val _)⟩, tb⟩
-    · refine (hm'.regs .rax _ b6).trans ?_
-      show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (st.data.regs.get64 .rax) = _
-      rw [addB, show st.data.regs.get64 .rax = q from hA.rax]
-      exact BitVec.add_comm _ _
-    · refine (hm'.regs .rbx _ b7).trans ?_
-      show BinOp.apply .add .W64 (st.data.regs.get64 .r14) (BinOp.apply .shl .W64 (st.data.regs.get64 .rbx)
-        (BitVec.ofNat 64 4)) = _
-      rw [addB, show st.data.regs.get64 .r14 = rP m from hA.r14, show st.data.regs.get64 .rbx = m.regs.get64 .rdx
-        from hA.rbx, shlB _ (by decide)]
-      unfold nOf
-      rw [show (m.regs.get64 .rdx).toNat * 2 ^ 4 = 16 * (m.regs.get64 .rdx).toNat by omega]
-    · refine (hm'.regs .rcx _ b8).trans ?_
-      show BinOp.apply .shl .W64 (BitVec.ofNat 64 1) (st.data.regs.get64 .r12) = _
-      rw [show st.data.regs.get64 .r12 = m.regs.get64 .rdx from hA.r12, shlR _ _ (Nat.lt_of_le_of_lt h58 (by decide)),
-        show (BitVec.ofNat 64 1).toNat = 1 from rfl, Nat.one_mul]
-      rfl
-    · refine (kr .r14 (by simp)).trans (hA.r14.trans ?_)
-      rw [Nat.mul_zero, BitVec.add_zero]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
-      rcases hr with rfl | rfl
-      · exact (kr .rbp (by simp)).trans (hA.cs .rbp (by simp))
-      · exact (kr .r13 (by simp)).trans (hA.cs .r13 (by simp))
 
 end
 

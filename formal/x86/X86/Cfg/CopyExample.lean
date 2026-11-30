@@ -19,12 +19,12 @@ open X86 X86.Alloc X86.Pilot
 
 /-- `Ptr_drop_glue_20`'s labels onto `Ptr_drop_glue_10`'s. -/
 abbrev π : LabelPerm := .swaps [
-  (X86.Code.F.Ptr_drop_glue_20.sym, X86.Code.F.Ptr_drop_glue_10.sym),
-  (".LPtr_drop_glue_20_2", ".LPtr_drop_glue_10_2"), (".LPtr_drop_glue_20_3", ".LPtr_drop_glue_10_3")]
+  (X86.Code.F.Ptr_drop_glue_93b5a979.sym, X86.Code.F.Ptr_drop_glue_b5b0efbc.sym),
+  (".LPtr_drop_glue_93b5a979_2", ".LPtr_drop_glue_b5b0efbc_2"), (".LPtr_drop_glue_93b5a979_3", ".LPtr_drop_glue_b5b0efbc_3")]
 
 theorem dropVec2_22 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_20.offset) DropVec2.Pre DropVec2.Post := by
-  have hp := Placed.relabel π (F := X86.Code.F.Ptr_drop_glue_10.code) (X86.Code.F.Ptr_drop_glue_20.placed h)
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_93b5a979.offset) DropVec2.Pre DropVec2.Post := by
+  have hp := Placed.relabel π (F := X86.Code.F.Ptr_drop_glue_b5b0efbc.code) (X86.Code.F.Ptr_drop_glue_93b5a979.placed h)
     (by decide +kernel)
   have hf := Spec.to_label π (by decide +kernel) hlibc.free
   exact Spec.of_relabel π (letI := XHost.relabel π; DropVec2.spec hp rfl rfl hf)

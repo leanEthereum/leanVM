@@ -23,7 +23,7 @@ each at a callee's return or a loop's head:
 
 namespace X86.Pilot.BS
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Deferred_bytecode_sums
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Deferred_bytecode_sums_ccb8c562
 open X86.Pilot.EqTableSerial (TblAt eqT)
 
 @[expose] public section

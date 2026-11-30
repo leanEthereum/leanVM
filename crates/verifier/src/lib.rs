@@ -94,6 +94,7 @@ pub enum VerifierError {
 }
 
 impl std::fmt::Display for VerifierError {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let message = match self {
             Self::MultilinearSize => "multilinear table has the wrong size",
@@ -150,6 +151,7 @@ type StackClaim<'a> = (Box<dyn Fn(&[E]) -> E + 'a>, E);
 ///
 /// The challenge is drawn right after the ring switch's map challenges, one verifier message under their one grind
 /// (`BATCH_GRINDING_BITS`), so it takes no grind of its own.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn verify_stacked_opening(
     transcript: &mut Transcript,
     root: Digest,
@@ -221,6 +223,7 @@ pub fn __walk_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Pr
 /// The proof is the commitment root and its OOD sample, the output lanes claimed at a challenge point, the reduction, then the ring
 /// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`, `depth`,
 /// `log_inv_rate` and zero, so a proof of one shape verifies for no other.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn verify_keccak_batch(
     fiat_shamir_iv: &[u8; 32],
     log_steps: usize,
@@ -286,6 +289,7 @@ const _: () = assert!(EXECUTION_STACKED_CLAIMS <= MAX_STACKED_CLAIMS);
 /// [`walk`]'s transcript alone, in its order: what it reads, grinds and samples, and its checks on the proof's shape
 /// (the announced sizes, the stream's and the openings' lengths, the paths' positions), but no value: the challenges
 /// depend on the stream alone.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn replay(
     bytecode_len: usize,
     fiat_shamir_iv: Digest,
@@ -350,6 +354,7 @@ fn replay(
     })
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bool) -> Result<Summary, VerifierError> {
     let public_input = Digest(*public_input);
     let mut transcript = Transcript::new(proof, bytecode.fiat_shamir_iv, public_input, checked);

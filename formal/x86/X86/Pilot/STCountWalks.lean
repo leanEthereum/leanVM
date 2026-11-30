@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Push_count
-public meta import X86.Code.F.Push_count
+public import X86.Code.F.Push_count_d778356d
+public meta import X86.Code.F.Push_count_d778356d
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ the pops, the return.
 
 namespace X86.Pilot.STCountWalks
 
-open X86 X86.Sym X86.Code.F.Push_count
+open X86 X86.Sym X86.Code.F.Push_count_d778356d
 
 @[expose] public section
 

@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.RustAllocKit
 public import X86.Pilot.Memcpy
-public import X86.Code.F.New_2
-public meta import X86.Code.F.New_2
+public import X86.Code.F.New_d537d7ad
+public meta import X86.Code.F.New_d537d7ad
 public meta import X86.Sym
 
 /-!
@@ -17,13 +17,13 @@ one turn of the search (the entry a region of its own at RAX), `wB` runs from `_
 
 namespace X86.Pilot.ExecErrorNew
 
-open X86.Sym X86.Code.F.New_2
+open X86.Sym X86.Code.F.New_d537d7ad
 
 @[expose] public section
 
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 /-- The default name, `"<unknown fn>"`. -/
-def anonL : Label := ".Lanon.307f68e657721b340738a2325a12f3e9.22"
+def anonL : Label := ".Lanon.f3af223c1b98"
 def anon32 : Sym := .un .trunc .W32 (.label anonL)
 
 def SA : SState := init [72, 96] [(.rsp, .ptr 0 64), (.rsi, .ptr 1 0)]

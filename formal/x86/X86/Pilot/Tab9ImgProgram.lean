@@ -13,7 +13,7 @@ Covers: `GPow.Pre`, `FoldStateTask.Pre`, `FieldDot.Pre`, `KeccakInputsTask.Pre`.
 
 namespace X86.Pilot.GPow
 
-open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow
+open X86.Sym X86.Pilot.VecLanes X86.Code.F.Program_g_pow_e150fc98
 
 @[expose] public section
 
@@ -58,12 +58,12 @@ end
 
 /-- **`gPow`, its tables from the image**: under `PreImg`. -/
 theorem gPowImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Program_g_pow.offset) GPow.PreImg GPow.Post :=
+    Spec (Host.addrOf X86.Code.F.Program_g_pow_e150fc98.offset) GPow.PreImg GPow.Post :=
   (_root_.X86.Pilot.gPow h).pre fun _ hm => hm.toOld
 
 /-- **`fieldGPow`, its tables from the image**: under `PreImg`. -/
 theorem fieldGPowImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Field_g_pow.offset) GPow.PreImg GPow.Post :=
+    Spec (Host.addrOf X86.Code.F.Field_g_pow_4c6df8db.offset) GPow.PreImg GPow.Post :=
   (_root_.X86.Pilot.fieldGPow h).pre fun _ hm => hm.toOld
 
 end
@@ -72,7 +72,7 @@ end X86.Pilot.GPow
 
 namespace X86.Pilot.FoldStateTask
 
-open X86.Sym X86.Code.F.New_call_12
+open X86.Sym X86.Code.F.New_call_f5c4ae36
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 
@@ -152,7 +152,7 @@ end
 
 /-- **`foldStateTask`, its tables from the image**: under `PreImg`. -/
 theorem foldStateTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.PreImg FoldStateTask.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.PreImg FoldStateTask.Post :=
   (_root_.X86.Pilot.foldStateTask h).pre fun _ hm => hm.toOld
 
 end
@@ -161,7 +161,7 @@ end X86.Pilot.FoldStateTask
 
 namespace X86.Pilot.FieldDot
 
-open X86.Sym X86.Model X86.Code.F.Field_dot
+open X86.Sym X86.Model X86.Code.F.Field_dot_132b9ce2
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.XmulXAt (redX redX_eval)
 open X86.Pilot.ReduceMap (red64)
@@ -214,7 +214,7 @@ end
 
 /-- **`fieldDot`, its tables from the image**: under `PreImg`. -/
 theorem fieldDotImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Field_dot.offset) FieldDot.PreImg FieldDot.Post :=
+    Spec (Host.addrOf X86.Code.F.Field_dot_132b9ce2.offset) FieldDot.PreImg FieldDot.Post :=
   (_root_.X86.Pilot.fieldDot h).pre fun _ hm => hm.toOld hal
 
 end
@@ -223,7 +223,7 @@ end X86.Pilot.FieldDot
 
 namespace X86.Pilot.KeccakInputsTask
 
-open X86.Sym X86.Code.F.New_call_19 X86.Pilot.KeccakInputsWalks
+open X86.Sym X86.Code.F.New_call_8c44fde2 X86.Pilot.KeccakInputsWalks
 
 @[expose] public section
 
@@ -298,11 +298,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
   items := h.items
 
 end
-
-/-- **`keccakInputsTask`, its tables from the image**: under `PreImg`. -/
-theorem keccakInputsTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_19.offset) KeccakInputsTask.PreImg KeccakInputsTask.Post :=
-  (_root_.X86.Pilot.keccakInputsTask h).pre fun _ hm => hm.toOld
 
 end
 

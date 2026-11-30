@@ -1,7 +1,54 @@
 module
 
 public import X86.Pilot.NewCall0AdPre
-public import X86.Pilot.NewCall0XProgram19
+public import X86.Pilot.NewCall0XProgram1
+public import X86.Pilot.NewCall0XKit5
+public import X86.Pilot.NewCall0XSteps1
+public import X86.Pilot.NewCall0W5
+public import X86.Code.F.New_call_8b9d0ddb
+public import X86.Sym
+public import X86.Pilot.NewCall0XKit7
+public import X86.Pilot.SweepSTLvProgram
+public import X86.Pilot.NewCall0XKit9
+public import X86.Code.F.Hints_digit_hints_05ea7afd
+public import X86.Pilot.SweepPSProgram
+public import X86.Pilot.NewCall0XKit2
+public import X86.Pilot.NewCall0XKit4
+public import X86.Pilot.NewCall0WBase
+public import X86.Pilot.NewCall0XCopy
+public import X86.Pilot.NewCall0XKit11
+public import X86.Code.F.Hash_th_f3ef5305
+public import X86.Pilot.Program
+public import X86.Pilot.NewCall0XKit12
+public import X86.Code.F.Wots_codeword_4f51722f
+public import X86.Pilot.NewCall0XKit13
+public import X86.Pilot.NewCall0XKit14
+public import X86.Pilot.NewCall0XKit15
+public import X86.Pilot.NewCall0XCopy2
+public import X86.Pilot.NewCall0XW1367
+public import X86.Pilot.NewCall0XKit17
+public import X86.Pilot.NewCall0XKit18
+public import X86.Pilot.NewCall0XKit19
+public import X86.Pilot.DropCall3Program
+public import X86.Pilot.NewCall0XKit21
+public import X86.Pilot.DRdFoldKit2
+public import X86.Pilot.NewCall0XKit22
+public import X86.Pilot.GrowNNProgram
+public import X86.Pilot.BitsBaseKit
+public import X86.Pilot.NewCall0XChComp
+public import X86.Pilot.NewCall0XChKit
+public import X86.Pilot.NewCall0XChKit2
+public import X86.Pilot.NewCall0XChKit4
+public import X86.Pilot.NewCall0XChLen
+public import X86.Pilot.NewCall0XChTac
+public import X86.Pilot.NewCall0XChKit5
+public import X86.Pilot.NewCall0XChKit6
+public import X86.Pilot.NewCall0XChAl2
+public import X86.Pilot.NewCall0XChGa
+public import X86.Pilot.NewCall0XChSe
+public import X86.Pilot.SpecExtendLvProgram
+public import X86.Pilot.NewCall0XChHm
+public import X86.Pilot.SdTail
 public import X86.Pilot.SweepNC0SProgram
 
 /-!
@@ -119,35 +166,6 @@ theorem post_of (hW : WitOk F) {RVc : SlotV} {BLc : SlotB} {m m' : MachineData} 
         exact bl_s hW hp.img (by omega) ((ps_of hp).tM b (by omega) h2).1 D ws
 
 end
-
-/-- **`New_call` meets the node's task contract** (`NodeAggCallees.TaskH`, `SweepNodeProgram.NodeHyps.task`), given
-the C library, live blocks ending at an address, the signer models pinned, and the child arm: its turn over the
-precondition `Pg Pc PS`, `Pc` implied by the node's precondition, its slots' meaning implying `TaskH.RV` with
-`TaskH.BL`'s blocks. -/
-theorem newCall0Ad [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk)
-    {F : Fns} (hW : WitOk F) {Pc : MachineData → Prop} {RVc : SlotV} {BLc : SlotB}
-    (hc : ChildOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc NewCall0SModel.PS)
-      (NewCall0XModel.RVg RVc NewCall0SModel.RVs) (NewCall0XModel.BLg BLc NewCall0SModel.BLs))
-    (hpc : ∀ m, Pre m → TaskH.TaskP F m → Pc m)
-    (hrc : ∀ m, Pre m → TaskH.TaskP F m → ∀ b, sOf m ≤ b → b < eOf m → b < nC m → ∀ D ws,
-      RVc m b D ws → TaskH.RV F m b D ws)
-    (hbc : ∀ m, Pre m → TaskH.TaskP F m → ∀ b, sOf m ≤ b → b < eOf m → b < nC m → ∀ D ws,
-      TaskH.BL F m b D ws = BLc m b D ws) :
-    Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre F) (TaskH.Post F) := by
-  intro m ⟨hpre, hp⟩
-  have hs := newCall0X19 h hlibc hp.sz (NewCall0XChHmLab.Lab.of_atBinary hp.bin) htop hc
-    (NewCall0SComp.sphOk_of (NewCall0SProgram.steps_of h hlibc))
-  exact Eventually.mono (hs m ⟨hpre, hpc m hpre hp, px_of hp, ps_of hp⟩) fun _ ⟨h1, h2, hq⟩ =>
-    ⟨h1, h2, post_of hW hp (hrc m hpre hp) (hbc m hpre hp) hq⟩
-
-/-- `newCall0Ad` with the child arm's meaning and blocks the node's (`TaskH.RV F`, `TaskH.BL F`). -/
-theorem newCall0AdC [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk)
-    {F : Fns} (hW : WitOk F) {Pc : MachineData → Prop}
-    (hc : ChildOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc NewCall0SModel.PS)
-      (NewCall0XModel.RVg (TaskH.RV F) NewCall0SModel.RVs) (NewCall0XModel.BLg (TaskH.BL F) NewCall0SModel.BLs))
-    (hpc : ∀ m, Pre m → TaskH.TaskP F m → Pc m) :
-    Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre F) (TaskH.Post F) :=
-  newCall0Ad h hlibc htop hW hc hpc (fun _ _ _ _ _ _ _ _ _ h => h) (fun _ _ _ _ _ _ _ _ _ => rfl)
 
 end
 

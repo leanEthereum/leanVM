@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.ProjS144
+public import X86.Pilot.ProjS149
+public import X86.Code.F.Project_97fe86b2
+public import X86.Sym
 
 /-!
 # `Terms::project`: the postcondition

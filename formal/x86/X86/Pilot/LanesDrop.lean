@@ -3,8 +3,8 @@ module
 public import X86.Spec.Alloc
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Ptr_drop_glue_16
-public meta import X86.Code.F.Ptr_drop_glue_16
+public import X86.Code.F.Ptr_drop_glue_48157cda
+public meta import X86.Code.F.Ptr_drop_glue_48157cda
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ tail jump.
 
 namespace X86.Pilot.LanesDrop
 
-open X86.Sym X86.Code.F.Ptr_drop_glue_16 X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Ptr_drop_glue_48157cda X86.Alloc X86.AllocModel
 
 @[expose] public section
 

@@ -11,7 +11,7 @@ accumulator), the turns left (`7 - t % 8`) and the next lane (`t / 8 + 1`), or c
 
 namespace X86.Pilot.PairSteps10
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps6 X86.Pilot.PairSteps8 X86.Pilot.PairSteps9
 
 @[expose] public section

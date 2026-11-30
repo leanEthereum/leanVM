@@ -11,7 +11,7 @@ The stages in order: the seed (`entry`), the lists' digests (`s17`, `s28`), the 
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4
 
 @[expose] public section
 
@@ -21,11 +21,11 @@ variable [AllocModel] [XHost]
 /-- **`statement_digest`'s contract**: from `Pre`, it returns with `Post` (or aborts), its callees' contracts given,
 libc's allocator, no live block ending at the top of the address space (`TopOk`). -/
 theorem spec {k : Nat} (hp : Placed code k) (hlibc : Alloc.Libc) (htop : TopOk)
-    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post)
-    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state.sym) HashFromState.Pre HashFromState.Post)
-    (hda : Spec (Labels.label X86.Code.F.Da_digest.sym) DaDigest.Pre DaDigest.Post)
-    (hcl : Spec (Labels.label X86.Code.F.Cells.sym) Cells.Pre Cells.Post)
-    (hse : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv) :
+    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym) HashScalars.Pre HashScalars.Post)
+    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state_5df1209d.sym) HashFromState.Pre HashFromState.Post)
+    (hda : Spec (Labels.label X86.Code.F.Da_digest_f98daad0.sym) DaDigest.Pre DaDigest.Post)
+    (hcl : Spec (Labels.label X86.Code.F.Cells_19d5c705.sym) Cells.Pre Cells.Post)
+    (hse : Spec (Labels.label X86.Code.F.Spec_extend_0f894c1a.sym) SpecExtend.Pre SpecExtend.PostLv) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hts hpre) fun s1 h1 => ?_

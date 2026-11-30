@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.RustAllocKit
-public import X86.Code.F.Vec_from_elem_global
-public meta import X86.Code.F.Vec_from_elem_global
+public import X86.Code.F.Vec_from_elem_global_e0acb8c1
+public meta import X86.Code.F.Vec_from_elem_global_e0acb8c1
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ loop's head, `wL` one turn of the loop (the destination a region of its own at R
 
 namespace X86.Pilot.FromElemB32
 
-open X86.Sym X86.Code.F.Vec_from_elem_global
+open X86.Sym X86.Code.F.Vec_from_elem_global_e0acb8c1
 
 @[expose] public section
 

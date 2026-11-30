@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ProjFreeKit
-public meta import X86.Code.F.Project
+public meta import X86.Code.F.Project_97fe86b2
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ last free (`step149`). Also the frees' state carried over a part without a buffe
 
 namespace X86.Pilot.Proj
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Project X86.Pilot.ProjWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Project_97fe86b2 X86.Pilot.ProjWalks
 
 @[expose] public section
 
@@ -75,39 +75,6 @@ theorem to_next {D k : Nat} {X : PIx} {m : MachineData} {p c q : BitVec 64} {d0 
   · exact .inl ⟨hpc, hfs, hlt, hbx, h14, h15⟩
   · rw [he] at hfs
     exact .inr ⟨hpc, hfs, h15⟩
-
-/-- **After a part's `free`.** -/
-theorem step149 {D k : Nat} {X : PIx} (hp : Placed code k) {m : MachineData} (h : Pre D X m) {p c q : BitVec 64}
-    {d0 : DataMem} {b : Nat} {st : MachineState} (hA : A149 D k X m p c q d0 b st) :
-    Eventually stepX (fun st' => F144 D k X m p c q d0 (b + 1) st' ∨ C160 D k X m p c q d0 st') st := by
-  obtain ⟨b0m, b0n, -, -, -⟩ := reg0 h
-  have b0m' := b0m.of_kept hA.fs.cf.kept
-  let E := Env.ofMachine st.data [(B m, 168)] (fun _ => 0) 0
-  have hwf : E.WF := Env.wf_of ⟨⟨b0m', b0n⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : st.data.regs.get64 .rsp = B m + BitVec.ofNat 64 8 := hA.fs.rsp
-  have hm : Match E S149 st.data := by match_with using [S149] [hrsp] []
-  have hb := hA.lt
-  have tC := h.totC
-  have hdec : BinOp.apply .sub .W64 (E.regs .r14) (BitVec.ofNat 64 1) = BitVec.ofNat 64 (tot m - (b + 1)) := by
-    rw [show E.regs .r14 = _ from hA.r14, subN (by omega) (by omega_only [tC]),
-      show tot m - b - 1 = tot m - (b + 1) by omega]
-  ok_split w149_ok with a_k a_bx a_sp a_14 a_mem a_rg
-  refine walk_then hp w149 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => ?_,
-    fun st1 ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩
-  all_goals
-    simp only [CondsOk, AllOf, SBool.eval, Sym.eval, and_true] at hc1
-    rw [hdec, eqV (by omega_only [tC]) (by decide)] at hc1
-    have hfs := fs_mem hA.fs (Match.dmem_eq hm1 hwf a_mem) hm1.df ((reg_of hm1 a_sp).trans (eval_ptr rfl 8))
-    have hbx : st1.data.regs.get64 .rbx = p + BitVec.ofNat 64 (24 * (b + 1) + 8) := (reg_of hm1 a_bx).trans (by
-      simp only [Sym.eval]
-      rw [show E.regs .rbx = _ from hA.rbx, add24, show 24 * b + 8 + 24 = 24 * (b + 1) + 8 by omega])
-    have h14 : st1.data.regs.get64 .r14 = BitVec.ofNat 64 (tot m - (b + 1)) :=
-      (reg_of hm1 a_14).trans (by simp only [Sym.eval]; exact hdec)
-    have h15 : st1.data.regs.get64 .r15 = p := (reg_all hm1 a_k (by simp)).trans hA.r15
-  · simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hc1
-    exact .done _ (to_next hfs hbx h14 h15 (.inl ⟨hpc1, by omega⟩))
-  · simp only [Bool.not_eq_false', decide_eq_true_eq] at hc1
-    exact .done _ (to_next hfs hbx h14 h15 (.inr ⟨hpc1, by omega⟩))
 
 end
 

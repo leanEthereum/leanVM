@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Try_map
-public meta import X86.Code.F.Try_map
+public import X86.Code.F.Try_map_cffc5a46
+public meta import X86.Code.F.Try_map_cffc5a46
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ head (13), the copy loop's head (42), the call to `stack_offsets` (52), the stor
 
 namespace X86.Pilot.TmWalks
 
-open X86 X86.Sym X86.Code.F.Try_map
+open X86 X86.Sym X86.Code.F.Try_map_cffc5a46
 
 @[expose] public section
 

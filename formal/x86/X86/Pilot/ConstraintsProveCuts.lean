@@ -17,22 +17,22 @@ public import X86.Pilot.RustAlloc
 public import X86.Pilot.RustAllocNN
 public import X86.Pilot.DispatchKit
 public import X86.Pilot.EqTabModel
-public import X86.Code.F.Constraints_prove
-public import X86.Code.F.Rustc_rust_alloc
-public import X86.Code.F.Multilinear_eq_table
-public import X86.Code.F.From_elem_2
-public import X86.Code.F.Constraints_unpack
-public import X86.Code.F.Field_mul
-public import X86.Code.F.Inv_2
-public import X86.Code.F.Add_round_poly
-public import X86.Code.F.Sample
-public import X86.Code.F.Multilinear_poly_eval
-public import X86.Code.F.Multilinear_eq_sums
-public import X86.Code.F.Add_scalars
-public import X86.Code.F.Spec_extend_2
-public import X86.Code.F.New_call_12
-public import X86.Code.F.New_call_14
-public import X86.Code.F.New_call_23
+public import X86.Code.F.Constraints_prove_cc680035
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
+public import X86.Code.F.Multilinear_eq_table_522dbc3e
+public import X86.Code.F.From_elem_7ea7f35c
+public import X86.Code.F.Constraints_unpack_f164af3b
+public import X86.Code.F.Field_mul_34eb0621
+public import X86.Code.F.Inv_26c87f07
+public import X86.Code.F.Add_round_poly_7884dce4
+public import X86.Code.F.Sample_373eccbb
+public import X86.Code.F.Multilinear_poly_eval_b6010970
+public import X86.Code.F.Multilinear_eq_sums_30834eaa
+public import X86.Code.F.Add_scalars_7c6020c4
+public import X86.Code.F.Spec_extend_a429291e
+public import X86.Code.F.New_call_f5c4ae36
+public import X86.Code.F.New_call_9c1f59df
+public import X86.Code.F.New_call_50580ca7
 
 /-!
 # `constraints::prove`: the callees, what every cut keeps, the cuts
@@ -72,18 +72,18 @@ open X86.Pilot.StackOpenDefs (psOf PSOk PsBytes at')
 
 /-! ## The callees -/
 
-def raL : Label := X86.Code.F.Rustc_rust_alloc.sym
-def eqtL : Label := X86.Code.F.Multilinear_eq_table.sym
-def feL : Label := X86.Code.F.From_elem_2.sym
-def upL : Label := X86.Code.F.Constraints_unpack.sym
-def mulL : Label := X86.Code.F.Field_mul.sym
-def invL : Label := X86.Code.F.Inv_2.sym
-def arpL : Label := X86.Code.F.Add_round_poly.sym
-def smpL : Label := X86.Code.F.Sample.sym
-def peL : Label := X86.Code.F.Multilinear_poly_eval.sym
-def eqsL : Label := X86.Code.F.Multilinear_eq_sums.sym
-def asL : Label := X86.Code.F.Add_scalars.sym
-def seL : Label := X86.Code.F.Spec_extend_2.sym
+def raL : Label := X86.Code.F.Rustc_rust_alloc_f38707ec.sym
+def eqtL : Label := X86.Code.F.Multilinear_eq_table_522dbc3e.sym
+def feL : Label := X86.Code.F.From_elem_7ea7f35c.sym
+def upL : Label := X86.Code.F.Constraints_unpack_f164af3b.sym
+def mulL : Label := X86.Code.F.Field_mul_34eb0621.sym
+def invL : Label := X86.Code.F.Inv_26c87f07.sym
+def arpL : Label := X86.Code.F.Add_round_poly_7884dce4.sym
+def smpL : Label := X86.Code.F.Sample_373eccbb.sym
+def peL : Label := X86.Code.F.Multilinear_poly_eval_b6010970.sym
+def eqsL : Label := X86.Code.F.Multilinear_eq_sums_30834eaa.sym
+def asL : Label := X86.Code.F.Add_scalars_7c6020c4.sym
+def seL : Label := X86.Code.F.Spec_extend_a429291e.sym
 
 section
 variable [XHost] [AllocModel]
@@ -98,16 +98,16 @@ structure Calls (Kc D : Nat) : Prop where
   fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.PostLv
   pm : Spec (Labels.label "posix_memalign") PosixMemalignPre RustAllocNN.PmOk
   dsp : DispatchKit.DispatchSpec D
-  ex : Spec (Labels.label X86.Code.F.New_call_23.sym) ExpandModel.Pre ExpandModel.Post
+  ex : Spec (Labels.label X86.Code.F.New_call_50580ca7.sym) ExpandModel.Pre ExpandModel.Post
   up : Spec (Labels.label upL) Unpack.Pre Unpack.Post
   fr : Spec (Labels.label "free") FreePre FreePost
-  msg : Spec (Labels.label X86.Code.F.New_call_14.sym) MessageModel.Pre MessageModel.Post
+  msg : Spec (Labels.label X86.Code.F.New_call_9c1f59df.sym) MessageModel.Pre MessageModel.Post
   mul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post
   inv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post
   arp : Spec (Labels.label arpL) RoundPoly.Pre RoundPoly.Post
   smp : Spec (Labels.label smpL) Sample.Pre Sample.Post
   pe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS
-  fs : Spec (Labels.label X86.Code.F.New_call_12.sym) FoldStateTask.PreR FoldStateTask.PostR
+  fs : Spec (Labels.label X86.Code.F.New_call_f5c4ae36.sym) FoldStateTask.PreR FoldStateTask.PostR
   eqs : Spec (Labels.label eqsL) (ConstraintsProveCallees.EqSums.Pre Kc) (ConstraintsProveCallees.EqSums.Post Kc)
   ads : Spec (Labels.label asL) AddScalars.Pre AddScalars.Post
   se : Spec (Labels.label seL) SpecExtend2.Pre SpecExtend2.Post

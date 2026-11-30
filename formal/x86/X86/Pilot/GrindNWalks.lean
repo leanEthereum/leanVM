@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Pilot.GrindFrom0
-public import X86.Code.F.Grind
-public meta import X86.Code.F.Grind
+public import X86.Code.F.Grind_ce796b59
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ return, the store, or the call to `grow_one`); the store and the return (`wS`).
 
 namespace X86.Pilot.GrindNWalks
 
-open X86 X86.Sym X86.Code.F.Grind
+open X86 X86.Sym X86.Code.F.Grind_ce796b59
 open X86.Pilot.GrindFrom0 (keeps)
 
 @[expose] public section

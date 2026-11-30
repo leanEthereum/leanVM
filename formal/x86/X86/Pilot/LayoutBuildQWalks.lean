@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_build
-public meta import X86.Code.F.Layout_build
+public import X86.Code.F.Layout_build_449cb0cf
+public meta import X86.Code.F.Layout_build_449cb0cf
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ block 13 or to the null trap.
 
 namespace X86.Pilot.LayoutBuildQWalks
 
-open X86 X86.Sym X86.Code.F.Layout_build
+open X86 X86.Sym X86.Code.F.Layout_build_449cb0cf
 
 @[expose] public section
 
@@ -44,22 +44,6 @@ def zC : SBool := .cmp .eq .W64 (.bin .and .W64 dS dS) (.lit 0)
 
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
-
-theorem wQ_ok : (wQ.S1.reg .rbp == some (.lit 8) && wQ.S1.reg .r12 == some qS &&
-    wQ.S1.reg .rsp == some (.ptr 0 8) && wQ.S1.reg .r13 == some (.ptr 1 0) && keeps wQ.S1 [.rbx, .r14, .r15] &&
-    loadSym wQ.S1.mem 0 240 8 == .lit 0 && loadSym wQ.S1.mem 0 392 8 == .reg .rbx &&
-    loadSym wQ.S1.mem 0 440 8 == .lit 0 && writesWithin wQ.S1 [(0, 240, 248), (0, 392, 400), (0, 440, 448)] &&
-    wQ.S1.regions == [760, 112] &&
-    wQ.S2.reg .rdi == some dS && wQ.S2.reg .rsi == some (.lit 8) && wQ.S2.reg .r12 == some qS &&
-    wQ.S2.reg .rsp == some (.ptr 0 0) && wQ.S2.reg .r13 == some (.ptr 1 0) && keeps wQ.S2 [.rbx, .r14, .r15] &&
-    loadSym wQ.S2.mem 0 392 8 == .reg .rbx && loadSym wQ.S2.mem 0 440 8 == .lit 0 &&
-    writesWithin wQ.S2 [(0, 0, 8), (0, 392, 400), (0, 440, 448)] && wQ.S2.regions == [760, 112]) = true := by
-  decide +kernel
-
-theorem wR_ok : (wR.S0.reg .rbp == some (.reg .rax) && wR.S0.reg .rsp == some (.ptr 0 8) &&
-    keeps wR.S0 [.rbx, .r12, .r13, .r14, .r15] && loadSym wR.S0.mem 0 240 8 == .reg .r12 &&
-    writesWithin wR.S0 [(0, 240, 248)] && wR.S0.regions == [760]) = true := by
-  decide +kernel
 
 end
 

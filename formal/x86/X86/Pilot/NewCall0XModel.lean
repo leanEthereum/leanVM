@@ -213,9 +213,9 @@ end
 /-- The stream names' labels (`.Lanon...15` to `20`: `lx_index`, `lx_windows`, `randomizer`, `lx_digits`,
 `chain_starts`, `lx_path`). -/
 def anonL : Nat → Label
-  | 15 => ".Lanon.d09385c813c708e36c6709a273464e33.15" | 16 => ".Lanon.d09385c813c708e36c6709a273464e33.16"
-  | 17 => ".Lanon.d09385c813c708e36c6709a273464e33.17" | 18 => ".Lanon.d09385c813c708e36c6709a273464e33.18"
-  | 19 => ".Lanon.d09385c813c708e36c6709a273464e33.19" | _ => ".Lanon.d09385c813c708e36c6709a273464e33.20"
+  | 15 => ".Lanon.c3443017b39d" | 16 => ".Lanon.3fa31a3c25aa"
+  | 17 => ".Lanon.b482f554c159" | 18 => ".Lanon.e7071a09eaf1"
+  | 19 => ".Lanon.765ea7f432a9" | _ => ".Lanon.6723d2d89536"
 
 /-- **An input range read in place**: data memory at the entry, not wrapping, apart from the stack window, the registry
 and the outputs. -/

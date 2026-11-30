@@ -12,7 +12,7 @@ four accumulators; the next term's turn, or the reduction's head past the last (
 
 namespace X86.Pilot.NC39ETurn
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Pilot.NC39EKit
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Pilot.NC39EKit
 open X86.Pilot.NC39EWalks X86.Pilot.NC39EKit2 X86.Pilot.NC39EVals X86.Alloc X86.AllocModel
 
 @[expose] public section

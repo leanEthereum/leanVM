@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NewCall0XChGa
 public import X86.Pilot.SpecExtendLvMc
 public import X86.Pilot.ByteVecKit
-public import X86.Code.F.Spec_extend
+public import X86.Code.F.Spec_extend_0f894c1a
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): `chain_ends`' loop, appending to the inputs
@@ -60,7 +60,7 @@ theorem src_frame (hpre : Pre m) {st : MachineState} (hB : XB m i d0 st) {o n : 
 
 /-- **A `spec_extend` call** appending `n` bytes at `src` to the inputs' vector from a walk's leaf. -/
 theorem se_call {k ret : Nat} {env : Env}
-    (hse : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv)
+    (hse : Spec (Labels.label X86.Code.F.Spec_extend_0f894c1a.sym) SpecExtend.Pre SpecExtend.PostLv)
     (hpre : Pre m) {f : Nat} {st st1 : MachineState} (hY : YB m i d0 f st)
     (hrb : RB m i d0 st.data.dmem (run m i f)) {bs : List UInt8} (hD : DV m i d0 st.data.dmem bs)
     {lim : List (Nat × Nat × Nat)} (hl : inF lim = true) (hxl : xbLim lim = true) (hlk : keepB lim 32 16 = true)
@@ -72,7 +72,7 @@ theorem se_call {k ret : Nat} {env : Env}
     (hn : 0 < n) (hbl : bs.length + n < 2 ^ 62) (hsM : Mapped d0 src n) (hsN : NoWrap src n)
     (hsW : Apart src n (R m + BitVec.ofNat 64 8 - BitVec.ofNat 64 (stack + 248)) (stack + 256))
     (hsV : Apart src n (SP m + BitVec.ofNat 64 96) 24) (hsG : Apart src n base size)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Spec_extend.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Spec_extend_0f894c1a.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → YB m i d0 f st2 →
       RB m i d0 st2.data.dmem (run m i f) → pR m st2.data.dmem = pR m st.data.dmem →
       DV m i d0 st2.data.dmem (bs ++ bytesOf st1.data.dmem src n) →

@@ -14,7 +14,7 @@ walk's writes by a fresh decision.
 
 namespace X86.Pilot.F64Inv
 
-open X86.Sym X86.Code.F.Inv
+open X86.Sym X86.Code.F.Inv_3a9d846e
 
 theorem wE_w : allWithin (run code jumps [12] 0 SE) [(0, 0, 72)] = true := by decide +kernel
 theorem wQ_w : allWithin (run code jumps [17, 40] 17 SQ) [(0, 0, 72)] = true := by decide +kernel
@@ -39,7 +39,7 @@ end X86.Pilot.F64Inv
 
 namespace X86.Pilot.F64Inv
 
-open X86.Sym X86.Code.F.Inv X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Inv_3a9d846e X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (pS redX redT redX_eval redT_eval mulF64 prod_lane0 prod_lane1)
 
 section

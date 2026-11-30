@@ -12,7 +12,7 @@ range), nor does a `DIV`.
 
 namespace X86.Pilot.Block
 
-open X86.Sym X86.Code.F.Stable_parallel_block
+open X86.Sym X86.Code.F.Stable_parallel_block_433b8b13
 
 @[expose] public section
 

@@ -13,7 +13,7 @@ an item's output (`oo_keep`).
 
 namespace X86.Pilot.NC3Kit
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_3 X86.Pilot.NC3Walks X86.Pilot.NC3Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks X86.Pilot.NC3Model
 
 @[expose] public section
 

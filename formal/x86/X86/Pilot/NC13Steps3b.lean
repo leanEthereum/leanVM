@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NC13Steps3
 public import X86.Pilot.Memcpy
 import all X86.Pilot.NC13Walks
-public meta import X86.Code.F.New_call_13
+public meta import X86.Code.F.New_call_48a0ed0b
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ The messages to the scratch at 1312 (`c1Step`, `memcpy`), the scratch to block `
 
 namespace X86.Pilot.NC13Steps3b
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task X86.Pilot.NC13Steps3
 
 @[expose] public section

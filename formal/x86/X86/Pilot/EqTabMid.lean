@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.EqTabRecStep
+public import X86.Pilot.EqTabRec
 
 /-!
 # `multilinear::eq_table`: what a callee past the recursive call keeps

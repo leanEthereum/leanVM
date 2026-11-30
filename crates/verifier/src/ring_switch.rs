@@ -52,6 +52,7 @@ fn ring_coefficients(f: &[E], g: &[E]) -> Vec<E> {
 
 /// The weight `W(u) = Phi(eq(r, u))`, extended and evaluated by the opening at
 /// `r_prime`: `sum_k c_k prod_n (1 + r_n^(2^k) + r'_n)`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn ring_weight(r: &[E], r_prime: &[E], coefficients: &[E]) -> E {
     assert_eq!(r.len(), r_prime.len());
     let mut total = ZERO;

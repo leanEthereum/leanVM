@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.XmulXAt
-public import X86.Code.F.Xmul_x_at
-public meta import X86.Code.F.Xmul_x_at
+public import X86.Code.F.Xmul_x_at_5fe99578
+public meta import X86.Code.F.Xmul_x_at_5fe99578
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ even path's tail (37): two products of the limbs by `A_t` staged in a 16-byte al
 
 namespace X86.Pilot.XmulXAtF128
 
-open X86.Sym X86.Code.F.Xmul_x_at X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Xmul_x_at_5fe99578 X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (cL tzS tabS pS mulF64 tz ctz_lt tz_eval idx_eq m1_eq m1_toNat odd_test zero_test ult_test
   Fix fix_of)
 
@@ -26,7 +26,7 @@ open X86.Pilot.XmulXAt (cL tzS tabS pS mulF64 tz ctz_lt tz_eval idx_eq m1_eq m1_
 
 def tmL : Label :=
   "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_\
-  10wrap_mut_1oNvNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_646reduceE0ECs0YqWd25m9hN_10stable_pcs"
+  10wrap_mut_1oNvNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_646reduceE0ECs7AEUeLLfiuW_10stable_pcs"
 
 /-- `RDI + 16 r`: an element's address. -/
 def aR (r : Reg64) : Sym := .bin .add .W64 (.reg .rdi) (.bin .shl .W64 (.reg r) (.lit 4))

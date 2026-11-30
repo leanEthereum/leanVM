@@ -14,7 +14,7 @@ walk (`w424`: the accumulators, the pops, the return), its sums the Rust's by `f
 
 namespace X86.Pilot.GkrMsgEnds
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
 open X86.Pilot.GkrMsgCall X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgFin
 
 @[expose] public section

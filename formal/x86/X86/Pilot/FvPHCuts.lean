@@ -168,65 +168,7 @@ end
 section
 variable [XHost] (M : Ms) (k K Kn Kc : Nat)
 
-/-- **The record read** (169 to 178). -/
-def HFill : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 169 (IHint K m j) st →
-  Eventually stepX (fun st' => ∃ hd ops l hs rest, A178 k K m j hd ops l hs rest st') st
-
-/-- **The dispatch** (178): to the push, the sizes' loop or the error. -/
-def HDisp : Prop := Step M k K Kn Kc fun m => ∀ j hd ops l hs rest st, A178 k K m j hd ops l hs rest st →
-  Eventually stepX (fun st' => (∃ pc h rest2, P213 k K m j hd ops l hs rest pc h rest2 st') ∨
-    (∃ sz rk, L384 k K m j hd ops l hs rest 0 sz rk st') ∨ E1084 k K m st') st
-
-/-- **A size** (384). -/
-def HSz : Prop := Step M k K Kn Kc fun m => ∀ j hd ops l hs rest kk sz rk st,
-  L384 k K m j hd ops l hs rest kk sz rk st →
-  Eventually stepX (fun st' => (∃ sz' rk', L384 k K m j hd ops l hs rest (kk + 1) sz' rk' st') ∨
-    (∃ pc h rest2, P213 k K m j hd ops l hs rest pc h rest2 st') ∨ E1084 k K m st') st
-
-/-- **The push** (213). -/
-def HPush : Prop := Step M k K Kn Kc fun m => ∀ j hd ops l hs rest pc h rest2 st,
-  P213 k K m j hd ops l hs rest pc h rest2 st →
-  Eventually stepX (fun st' => At k K m 169 (IHint K m (j + 1)) st' ∨ At k K m 512 (IHd K m) st') st
-
-/-- **The error** (1084). -/
-def HErr : Prop := Step M k K Kn Kc fun m => ∀ st, E1084 k K m st → Eventually stepX (Err' M k K m .guest) st
-
-/-- **A hint record's steps.** -/
-structure HSteps : Prop where
-  fill : HFill M k K Kn Kc
-  disp : HDisp M k K Kn Kc
-  sz : HSz M k K Kn Kc
-  push : HPush M k K Kn Kc
-  err : HErr M k K Kn Kc
-
 variable {M k K Kn Kc}
-
-/-- **`GHintOk` from a record's steps.** -/
-theorem hintOk' (hs : HSteps M k K Kn Kc) : GHintOk M k K Kn Kc := by
-  intro hp hc m hpre j st hA
-  refine Eventually.bind (hs.fill hp hc m hpre j st hA) fun st1 ⟨hd, ops, l, hh, rest, h1⟩ => ?_
-  have push : ∀ {st'}, (∃ pc h rest2, P213 k K m j hd ops l hh rest pc h rest2 st') →
-      Eventually stepX (fun st' => At k K m 169 (IHint K m (j + 1)) st' ∨ At k K m 512 (IHd K m) st' ∨
-        Err' M k K m .guest st') st' := fun ⟨pc, h, rest2, hP⟩ =>
-    Eventually.mono (hs.push hp hc m hpre j hd ops l hh rest pc h rest2 _ hP) fun _ h' =>
-      h'.elim .inl fun h' => .inr (.inl h')
-  have err : ∀ {st'}, E1084 k K m st' →
-      Eventually stepX (fun st' => At k K m 169 (IHint K m (j + 1)) st' ∨ At k K m 512 (IHd K m) st' ∨
-        Err' M k K m .guest st') st' := fun hE =>
-    Eventually.mono (hs.err hp hc m hpre _ hE) fun _ h' => .inr (.inr h')
-  refine Eventually.bind (hs.disp hp hc m hpre j hd ops l hh rest st1 h1) fun st2 h2 => ?_
-  rcases h2 with h2 | ⟨sz, rk, h2⟩ | h2
-  · exact push h2
-  · refine Eventually.bind (loopTo
-      (C := fun kk st => ∃ sz rk, L384 k K m j hd ops l hh rest kk sz rk st)
-      (Q := fun st => (∃ pc h rest2, P213 k K m j hd ops l hh rest pc h rest2 st) ∨ E1084 k K m st)
-      ((hW rest).getD 4 0) (fun _ _ ⟨_, _, h⟩ => Nat.le_of_lt h.klt)
-      (fun kk st ⟨sz, rk, h⟩ => Eventually.mono (hs.sz hp hc m hpre j hd ops l hh rest kk sz rk st h)
-        fun _ h' => h'.elim .inl .inr) ⟨sz, rk, h2⟩) fun _ h3 => ?_
-    rcases h3 with h3 | h3
-    · exact push h3
-    · exact err h3
-  · exact err h2
 
 end
 

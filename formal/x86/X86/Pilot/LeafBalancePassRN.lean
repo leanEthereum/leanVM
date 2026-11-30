@@ -144,88 +144,12 @@ theorem RN.keepAg {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : Machine
     rw [hps]
     exact hn
 
-/-- **`RN` through writes** to the stack, the prover state, the registry and fresh bytes, missing the frame's words
-`RN` reads. -/
-theorem RN.keep {m : MachineData} (hpre : Pre C I K m)
-    {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
-    {L : LSt} {chi : List V} {st st' : MachineState} (h : RN C I K m al be point ls lam j r L chi st)
-    (hb : Body K m st') {Z : List (BitVec 64 × Nat)} (hown : Own K m st.data.dmem (rcBlks st.data.dmem m ++ Z))
-    {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
-    (hX : ∀ q, X q → InRange (Stack K m).1 (Stack K m).2 q ∨ InRange (psR m) 280 q ∨ InRange base size q ∨
-      st.data.dmem.get? q = none)
-    (hF : ∀ q, X q → ¬InRange (fa m 24) 16 q ∧ ¬InRange (fa m 64) 8 q ∧ ¬InRange (fa m 80) 40 q ∧
-      ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 376) 168 q ∧ ¬InRange (fa m 1728) 72 q ∧
-      ¬InRange (fa m 2080) 264 q)
-    (hl : LiveK st.data.dmem st'.data.dmem) (hps : psOf st'.data.dmem (psR m) = psOf st.data.dmem (psR m)) :
-    RN C I K m al be point ls lam j r L chi st' ∧ rcBlks st'.data.dmem m = rcBlks st.data.dmem m ∧
-      ∀ r ∈ rcBlks st.data.dmem m ++ Z, Ag st.data.dmem st'.data.dmem r.1 r.2 ∧
-        (r.2 ≠ 0 → live st'.data.dmem r.1 = live st.data.dmem r.1) := by
-  have hag := Own.ag hown hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
-  exact RN.keepAg h hb hag (liveB hl hown hag) hf hF hps
-
 /-- The offsets (from `b0`) a walk after the setup must not write: what `RN` reads. -/
 def avoidRN : List (Nat × Nat) :=
   [(56, 72), (96, 104), (112, 152), (160, 176), (408, 576), (1760, 1832), (2112, 2376)]
 
 def limRN (lim : List (Nat × Nat × Nat)) : Bool :=
   lim.all fun p => avoidRN.all fun r => decide (p.2.2 ≤ r.1) || decide (r.2 ≤ p.2.1)
-
-theorem fw_rn {m : MachineData} (hpre : Pre C I K m)
-    (hK : 32 ≤ K) {lim : List (Nat × Nat × Nat)} (hlim : limOk lim = true) (hR : limRN lim = true) {q : BitVec 64}
-    (hq : FW m lim q) : ¬InRange (fa m 24) 16 q ∧ ¬InRange (fa m 64) 8 q ∧ ¬InRange (fa m 80) 40 q ∧
-      ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 376) 168 q ∧ ¬InRange (fa m 1728) 72 q ∧
-      ¬InRange (fa m 2080) 264 q := by
-  obtain ⟨p, hp, h1, h2⟩ := hq
-  obtain ⟨-, l2, -⟩ := limOk_mem hlim hp
-  have l3 := List.all_eq_true.mp (List.all_eq_true.mp hR p hp)
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at l3
-  obtain ⟨e0, eB⟩ := b0_toNat hpre hK
-  have a2 := l3 (56, 72) (by simp [avoidRN])
-  have a3 := l3 (96, 104) (by simp [avoidRN])
-  have a4 := l3 (112, 152) (by simp [avoidRN])
-  have a5 := l3 (160, 176) (by simp [avoidRN])
-  have a6 := l3 (408, 576) (by simp [avoidRN])
-  have a7 := l3 (1760, 1832) (by simp [avoidRN])
-  have a8 := l3 (2112, 2376) (by simp [avoidRN])
-  simp only [] at a2 a3 a4 a5 a6 a7 a8
-  rw [inF_iff hpre (by decide), inF_iff hpre (by decide), inF_iff hpre (by decide), inF_iff hpre (by decide),
-    inF_iff hpre (by decide), inF_iff hpre (by decide), inF_iff hpre (by decide)]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · omega_only [h1, h2, e0, eB, a2]
-  · omega_only [h1, h2, e0, eB, a3]
-  · omega_only [h1, h2, e0, eB, a4]
-  · omega_only [h1, h2, e0, eB, a5]
-  · omega_only [h1, h2, e0, eB, a6]
-  · omega_only [h1, h2, e0, eB, a7]
-  · omega_only [h1, h2, e0, eB, a8]
-
-/-- **`RN` and the owned blocks through a frame walk** missing `RN`'s words. -/
-theorem frameStepN (hK : 32 ≤ K) {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {point : List V}
-    {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V} {L : LSt} {chi : List V}
-    {st st1 : MachineState} (hrc : RN C I K m al be point ls lam j r L chi st) {Z : List (BitVec 64 × Nat)}
-    (hown : Own K m st.data.dmem (rcBlks st.data.dmem m ++ Z)) {lim : List (Nat × Nat × Nat)}
-    (hlim : limOk lim = true) (hlR : limRN lim = true) (hf1 : SameOutside st.data.dmem st1.data.dmem (FW m lim))
-    (hk1 : Kept st.data.dmem st1.data.dmem) (hrsp1 : rspOf st1.data = B m)
-    (hrbp1 : reg st1.data .rbp = reg st.data .rbp) (hdf1 : st1.data.df = st.data.df) :
-    RN C I K m al be point ls lam j r L chi st1 ∧ rcBlks st1.data.dmem m = rcBlks st.data.dmem m ∧
-      Own K m st1.data.dmem (rcBlks st.data.dmem m ++ Z) ∧
-      ∀ r ∈ rcBlks st.data.dmem m ++ Z, Ag st.data.dmem st1.data.dmem r.1 r.2 ∧
-        (r.2 ≠ 0 → live st1.data.dmem r.1 = live st.data.dmem r.1) := by
-  have hbd := hrc.bd
-  have hX : ∀ q, FW m lim q → InRange (Stack K m).1 (Stack K m).2 q := fun q hq => fw_stack hpre hK hlim hq
-  have hb1 : Body K m st1 := LeafBalanceStepKit.Body.stackOnly hpre hbd hX hf1 hk1 (fw_sv hpre hK hlim)
-    (fw_fix hpre hK hlim) hrsp1 (hrbp1.trans hbd.rbp) (hdf1.trans hbd.df)
-  have hpsA : ∀ q, PsBytes st.data.dmem (psR m) q → st1.data.dmem.get? q = st.data.dmem.get? q :=
-    fun q hq => hf1 q fun hx => (hbd.psS q hq).2.1 (hX q hx)
-  have hl : ∀ q, live st1.data.dmem q = live st.data.dmem q :=
-    live_eq hf1 fun i hi hx => LeafBalanceStepKit.stack_notBase hpre (hX _ hx) (inRange_add base_nw hi)
-  have hh : ∀ q, InRange (at' (psR m) 232) 48 q → st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
-    hf1 q fun hx => LeafBalanceStepKit.stack_notPs hpre (hX q hx) (StackOpenPs.inR_shift hq (by decide))
-  obtain ⟨hrc1, hrcE, hagL⟩ := RN.keep hpre hrc hb1 hown hf1 (fun q hq => .inl (hX q hq))
-    (fun q hq => fw_rn hpre hK hlim hlR hq) (LiveK.of_eq hl) (StackOpenPs.psOf_congr hpsA)
-  exact ⟨hrc1, hrcE, Own.keep hown (fun r hr => (hagL r hr).2) (fun r hr => (hagL r hr).1)
-    (fun q hq => (ConstraintsProvePs.psBytes_congr hpsA q).mp hq)
-    (fun q hq => (LeafBalanceStepKit.psCap_congr hh q).mp hq), hagL⟩
 
 end
 

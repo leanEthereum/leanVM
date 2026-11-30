@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_36
-public meta import X86.Code.F.New_call_36
+public import X86.Code.F.New_call_260288c3
+public meta import X86.Code.F.New_call_260288c3
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ the store), `w53` its element (nonzero: the store).
 
 namespace X86.Pilot.NC36Walks
 
-open X86.Sym X86.Code.F.New_call_36
+open X86.Sym X86.Code.F.New_call_260288c3
 
 @[expose] public section
 
@@ -26,15 +26,15 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry; regions 1 at `.reg .rdi`. -/
 def S0 : SState := (init [88, 40] [(.rsp, .ptr 0 80)]).withAlias (.reg .rdi) 1 0
-/-- Walk `w18` from directive 18, `.LNew_call_36_2:`; regions 1 at `.bin .add .W64 (.reg .r13) (.bin .mul .W64
+/-- Walk `w18` from directive 18, `.LNew_call_260288c3_2:`; regions 1 at `.bin .add .W64 (.reg .r13) (.bin .mul .W64
 (.reg .r14) (.lit 8))`, 2 at `.reg .r15`, 3 at `.load 1 0 8`. -/
 def S18 : SState := (((init [88, 8, 8, 32] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .r13) (.bin .mul .W64
     (.reg .r14) (.lit 8))) 1 0).withAlias (.reg .r15) 2 0).withAlias (.load 1 0 8) 3 0
 /-- Walk `w29` from directive 29, `movq 8(%rsp), %rdi`. -/
 def S29 : SState := init [88] [(.rsp, .ptr 0 8)]
-/-- Walk `w37` from directive 37, `.LNew_call_36_5:`; regions 1 at `.reg .rdi`. -/
+/-- Walk `w37` from directive 37, `.LNew_call_260288c3_5:`; regions 1 at `.reg .rdi`. -/
 def S37 : SState := (init [88, 16] [(.rsp, .ptr 0 8)]).withAlias (.reg .rdi) 1 0
-/-- Walk `w50` from directive 50, `.LNew_call_36_9:`; regions 1 at `.bin .add .W64 (.reg .r12) (.bin .mul .W64
+/-- Walk `w50` from directive 50, `.LNew_call_260288c3_9:`; regions 1 at `.bin .add .W64 (.reg .r12) (.bin .mul .W64
 (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 4))) (.lit 8))`. -/
 def S50 : SState := (init [88, 40] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .r12) (.bin .mul .W64 (.bin
     .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 4))) (.lit 8))) 1 0

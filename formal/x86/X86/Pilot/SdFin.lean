@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdTail2
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ order, the loop by `loop`.
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Model.Keccak X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 open X86.Pilot.HasherModel (keccak256L)
 

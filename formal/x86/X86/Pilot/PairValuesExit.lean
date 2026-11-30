@@ -14,7 +14,7 @@ return (`exitStep`, the walk `wX` over the pushes and the return address through
 
 namespace X86.Pilot.PairValuesExit
 
-open X86.Sym X86.Code.F.Table_pair_values X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
+open X86.Sym X86.Code.F.Table_pair_values_4db91217 X86.Pilot.PairValuesModel X86.Pilot.PairValuesDefs
 open X86.Pilot.PairValuesWalks
 
 @[expose] public section
@@ -81,44 +81,6 @@ theorem ret_kept {m : MachineData} (hpre : Pre m) {d : DataMem} (h : SameOutside
     · omega
     · omega
   · omega
-
-/-- **The exit**: the pops and the return. -/
-theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
-    (hX : X299 k m st) : Eventually (stepX) (Ret m) st := by
-  obtain ⟨hmS, hnS⟩ := sa_part hpre
-  have hmS' : Mapped st.data.dmem (SA m) 56 := hmS.of_kept hX.fix.kept
-  let E := Env.ofMachine st.data [(SA m, 56)] (fun _ => 0) 0
-  have hwf : E.WF := Env.wf_of ⟨⟨hmS', hnS⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match E SX st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hX.fix.rbp.trans (eval_ptr rfl 40).symm, trivial⟩ trivial trivial trivial
-  ok_split wX_ok with hsp hbx h12 h13 h14 h15 hbp hmem
-  refine walk_then hp wX hwf (by walk_ret) hX.pc hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
-  have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf hmem
-  have hok : popsOk wX.S0 0 [(.rbx, 0), (.r12, 8), (.r13, 16), (.r14, 24), (.r15, 32), (.rbp, 40)] = true := by
-    simp [popsOk, popOf, hbx, h12, h13, h14, h15, hbp]
-  refine ⟨exit_ret (r := 0) rfl hmS' (by decide) (ret_kept hpre hX.frame) hpc',
-    exit_rsp hm' rfl hsp (by rw [← sa_add m, BitVec.add_assoc]; rfl), ?_⟩
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [hd]
-    exact hX.out
-  · rw [hd]
-    exact hX.rows
-  · rw [hd]
-    exact hX.frame
-  · refine ⟨exit_saved hm' rfl hmS' hok (fun p hp => ?_) (fun q hq hn => ?_), hd ▸ hX.fix.kept,
-      hm'.df.trans hX.fix.df⟩
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
-      · exact ⟨by decide, by simpa using hX.fix.sv 0 (by decide)⟩
-      · exact ⟨by decide, hX.fix.sv 1 (by decide)⟩
-      · exact ⟨by decide, hX.fix.sv 2 (by decide)⟩
-      · exact ⟨by decide, hX.fix.sv 3 (by decide)⟩
-      · exact ⟨by decide, hX.fix.sv 4 (by decide)⟩
-      · exact ⟨by decide, hX.fix.sv 5 (by decide)⟩
-    · exfalso
-      have := calleeSaved_mem hq
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at this
-      rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> exact hn (by simp)
 
 end
 

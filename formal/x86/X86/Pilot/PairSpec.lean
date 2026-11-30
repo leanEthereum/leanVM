@@ -14,7 +14,7 @@ and `PairSteps.Apt` (`low`, `high` and `constant` apart, as `pair`'s callers pas
 
 namespace X86.Pilot.PairSpec
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.PairSteps X86.Pilot.PairSteps2 X86.Pilot.PairSteps8 X86.Pilot.PairSums
 
 @[expose] public section

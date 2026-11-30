@@ -11,7 +11,7 @@ block's head, or the return for an empty range.
 
 namespace X86.Pilot.NC28Steps1
 
-open X86.Sym X86.Code.F.New_call_28 X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit
+open X86.Sym X86.Code.F.New_call_256db43a X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit
 open X86.Pilot.EndRun (mapped_sub)
 
 @[expose] public section

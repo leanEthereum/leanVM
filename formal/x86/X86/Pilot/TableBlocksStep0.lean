@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.TableBlocksStepS
-public meta import X86.Code.F.Layout_table_blocks
+public meta import X86.Code.F.Layout_table_blocks_c7ee1e7c
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ as at the entry (`heap0`).
 namespace X86.Pilot.TableBlocks
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.CoordModel X86.Cfg
-  X86.Pilot.TableBlocksWalks X86.Code.F.Layout_table_blocks
+  X86.Pilot.TableBlocksWalks X86.Code.F.Layout_table_blocks_c7ee1e7c
 
 @[expose] public section
 

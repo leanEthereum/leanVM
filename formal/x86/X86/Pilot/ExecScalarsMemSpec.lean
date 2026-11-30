@@ -21,9 +21,9 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCu
 @[expose] public section
 
 /-- `Mem::put`. -/
-def putL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem3put"
+def putL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem3put"
 /-- `Mem::bump_access_counts`. -/
-def bumpL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem18bump_access_counts"
+def bumpL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem18bump_access_counts"
 
 variable [AllocModel]
 

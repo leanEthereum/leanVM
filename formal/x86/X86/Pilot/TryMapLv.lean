@@ -15,7 +15,7 @@ pairwise apart (`PostLv`).
 
 namespace X86.Pilot.TryMapLv
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.TryMap
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X86.Pilot.TryMap
 
 @[expose] public section
 

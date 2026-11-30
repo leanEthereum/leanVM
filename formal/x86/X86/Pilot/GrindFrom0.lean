@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.CallStep
 public import X86.Cfg.Tac
-public import X86.Code.F.Grind_from
-public meta import X86.Code.F.Grind_from
+public import X86.Code.F.Grind_from_836b3d50
+public meta import X86.Code.F.Grind_from_836b3d50
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ bits, ESI zero: RAX zero, every byte outside the frame as it was, the callee-sav
 
 namespace X86.Pilot.GrindFrom0
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Grind_from
+open X86 X86.Sym X86.Cfg X86.Code.F.Grind_from_836b3d50
 
 @[expose] public section
 

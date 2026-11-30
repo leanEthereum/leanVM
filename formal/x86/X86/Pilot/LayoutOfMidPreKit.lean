@@ -77,75 +77,12 @@ theorem oldB_len (m : MachineData) {t : Nat} (ht : t < 6) (i : Nat) : (oldB m t 
   · have := pullM_len (LeafCoord.gpw m) (rowsOf m) (flOf m) (lbOf m) (lmOf m) (fpcOf m) t; unfold pullOf; omega
   · have := countM_len (LeafCoord.gpw m) (rowsOf m) t; unfold countOf; omega
 
-theorem css_len (m : MachineData) {t : Nat} (ht : t < 6) (i : Nat) : (css m t i).length ≤ 28 := by
-  unfold css
-  split
-  · rw [pushCs_len]; exact nFl_le ht
-  · rw [pullCs_len]; exact nFl_le ht
-  · rw [cntCs_len]; have := cc_le t; unfold nCc; omega
-
-theorem css_pos (m : MachineData) {t : Nat} (ht : t < 6) (i : Nat) : 0 < (css m t i).length := by
-  unfold css
-  split
-  · rw [pushCs_len]; exact nFl_pos ht
-  · rw [pullCs_len]; exact nFl_pos ht
-  · rw [cntCs_len]; exact (nCc_pos ht).1
-
 omit [XHost] in
 theorem cc_lt_width {t : Nat} (ht : t < 6) : ccE t ≤ widths.getD t 0 ∧ ccS t ≤ ccE t ∧ widths.getD t 0 < 1000 := by
   rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl <;>
     decide
 
 variable [AllocModel]
-
-/-- **Each coordinate of each side**: depth at most 8, valid for `coord_at` on its table's row. -/
-theorem cssOk {m : MachineData} (hpre : Pre m) (htp : TPre m) {t : Nat} (ht : t < 6) {i : Nat} (hi : i < 3) {a : Nat}
-    (ha : a < (css m t i).length) {j : Nat} (hj : j < ((css m t i)[a]).length) :
-    ((css m t i)[a][j]).depth ≤ 8 ∧ TableOk (widths.getD t 0) (baseT t) (css m t i)[a][j] := by
-  rcases (show i = 0 ∨ i = 1 ∨ i = 2 by omega) with rfl | rfl | rfl
-  · have ha' : a < nFl t := by simpa [css, pushCs_len] using ha
-    have e : (css m t 0)[a] = pushC m t a := by simp [css, pushCs, pushC]
-    have hj' : j < (pushC m t a).length := by rw [← e]; exact hj
-    rw [List.getElem_of_eq e hj]
-    refine ⟨?_, (htp.2 t ht a ha').1 _ (List.getElem_mem hj')⟩
-    have hl : j < ((flOf m t a).push.take (flOf m t a).len).length := by
-      unfold pushC at hj'; rwa [C.coordL_length] at hj'
-    unfold pushC
-    rw [C.coordL_get _ _ j hl, coord_depth]
-    exact Nat.le_trans (FI3.depth_le _ j hl) (Nat.le_trans (depthL_take _ _) (hpre.dep t ht a ha').1)
-  · have ha' : a < nFl t := by simpa [css, pullCs_len] using ha
-    have e : (css m t 1)[a] = pullC m t a := by simp [css, pullCs, pullC]
-    have hj' : j < (pullC m t a).length := by rw [← e]; exact hj
-    rw [List.getElem_of_eq e hj]
-    refine ⟨?_, (htp.2 t ht a ha').2 _ (List.getElem_mem hj')⟩
-    have hl : j < ((flOf m t a).pulled.take (flOf m t a).len).length := by
-      unfold pullC at hj'; rwa [C.coordL_length] at hj'
-    unfold pullC
-    rw [C.coordL_get _ _ j hl, coord_depth]
-    obtain ⟨-, -, -, -, hl2, -⟩ := hpre.fl t ht a ha'
-    obtain ⟨hlen16, hcat⟩ := pulled_at hpre ht ha' 2 (Nat.le_refl _)
-    rw [List.getElem_take]
-    have hj16 : j < (pulledJ (flOf m t a) 2).length := by
-      rw [hlen16]; rw [List.length_take, pulled_eq _ hl2, hlen16] at hl; omega
-    have := (hcat j hj16).2
-    have e2 : (flOf m t a).pulled = pulledJ (flOf m t a) 2 := pulled_eq _ hl2
-    simp only [e2]
-    exact this
-  · have ha' : a < nCc t := by simpa [css, cntCs_len] using ha
-    have e : (css m t 2)[a] = [colC t a] := by simp [css, cntCs]
-    have hj0 : j = 0 := by rw [e] at hj; simp at hj; omega
-    subst hj0
-    rw [List.getElem_of_eq e hj]
-    refine ⟨by simp [colC, Coord.depth], ?_⟩
-    simp only [colC, List.getElem_cons_zero]
-    refine .col ?_
-    rw [BitVec.add_comm, BitVec.add_sub_cancel]
-    have := cc_lt_width ht
-    unfold nCc at ha'
-    have hb : ccS t + a < 2 ^ 64 := by unfold ccE ccS at *; omega
-    rw [lt64 hb]
-    unfold ccE ccS at *
-    omega
 
 /-- **`g_pow`'s powers** below `2^32` as at the entry, the tables kept. -/
 theorem gpw_eq {m : MachineData} (hpre : Pre m) {md : MachineData} (hfr : SameOutside m.dmem md.dmem (Wr m)) :

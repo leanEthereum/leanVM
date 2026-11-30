@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Add
-public meta import X86.Code.F.Add
+public import X86.Code.F.Add_cbd8d89a
+public meta import X86.Code.F.Add_cbd8d89a
 public meta import X86.Sym
 
 /-!
@@ -10,7 +10,7 @@ public meta import X86.Sym
 
 Region 0 is the frame: 224 bytes from 216 below the return address (a word below the callee's return slot at 8, the
 locals from 16, the pushes at 168 to 208, the return address at 216), 16-byte aligned. The entry dispatches through
-`.LJTI160_0` on the `Coord`'s tag: one walk per tag (`wE*`), the tag known bytes of the `Coord` (region 1), the table's
+`.LJTI.Add_cbd8d89a.0` on the `Coord`'s tag: one walk per tag (`wE*`), the tag known bytes of the `Coord` (region 1), the table's
 entry a known word (region 2). `Const` multiplies and calls `try_map` (back at 41, `wK` adds into the constant, region
 1). The term arms call `g_pow` (back at 80, `wG`), multiply and call `try_map` (back at 105). `wP` (the vector's
 header region 1, its last element region 2) and `wPz` (an empty vector) test the merge, which `wM` (at 126, the last
@@ -20,18 +20,18 @@ new slot region 2) stores the term. `Sum`'s loop head is 164 (`wL`, the recursiv
 
 namespace X86.Pilot.FmAdd
 
-open X86.Sym X86.Code.F.Add
+open X86.Sym X86.Code.F.Add_cbd8d89a
 
 @[expose] public section
 
-def jtL : Label := ".LJTI160_0"
-def selfL : Label := "_RNvMs0_NtCsadhuIQTyA0g_19stable_lean_vm_core4leafNtB5_7Formula3add"
-def gpowL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def jtL : Label := ".LJTI.Add_cbd8d89a.0"
+def selfL : Label := "_RNvMs0_NtCs6aX68PUoJQI_19stable_lean_vm_core4leafNtB5_7Formula3add"
+def gpowL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
-/-- `.LJTI160_0`'s entries, and the directive each starts at. -/
+/-- `.LJTI.Add_cbd8d89a.0`'s entries, and the directive each starts at. -/
 def jtLab : Nat → Label
-  | 0 => ".LAdd_1" | 1 => ".LAdd_7" | 2 => ".LAdd_5" | 3 => ".LAdd_6" | 4 => ".LAdd_4" | 5 => ".LAdd_8"
-  | _ => ".LAdd_22"
+  | 0 => ".LAdd_cbd8d89a_1" | 1 => ".LAdd_cbd8d89a_7" | 2 => ".LAdd_cbd8d89a_5" | 3 => ".LAdd_cbd8d89a_6" | 4 => ".LAdd_cbd8d89a_4" | 5 => ".LAdd_cbd8d89a_8"
+  | _ => ".LAdd_cbd8d89a_22"
 def jtDir : Nat → Nat
   | 0 => 15 | 1 => 67 | 2 => 52 | 3 => 57 | 4 => 46 | 5 => 70 | _ => 154
 

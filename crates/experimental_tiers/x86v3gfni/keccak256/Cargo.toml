@@ -20,7 +20,7 @@ bench = false
 doc = false
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)", "cfg(leanvm_fv)"] }
 
 [features]
 std = []

@@ -46,13 +46,6 @@ def IPlan1 (m : MachineData) (d : MachineData) : Prop :=
 
 variable (k K Kc D : Nat)
 
-/-- **The leanXMSS region** (383 to 398): `Region::plan` of the raw leanXMSS claims and the children's lists. -/
-def Plan1Ok : Prop := Step F k K Kc D fun m => ∀ st, At k K m 383 (ISDone m) st →
-  Eventually stepX (At k K m 398 (IPlan1 F m)) st
-
-/-- **The rest of the plans** (398 to `Mid`): the leanSPHINCS region, the checks, the vectors. -/
-def Plan2Ok : Prop := Step F k K Kc D fun m => ∀ st, At k K m 398 (IPlan1 F m) st → Eventually stepX (Mid F k K m) st
-
 /-- **The memory at 474** (both regions planned): `MP` with the leanXMSS claims' block `P` at 560, the leanXMSS region
 at 704 and the leanSPHINCS one at 800 (the cover array), their addresses less 48 at 648 and 656. -/
 structure M474 (m : MachineData) (d : DataMem) : Prop where
@@ -72,20 +65,7 @@ structure L474 (m : MachineData) (d : MachineData) : Prop where
 def IPlan2 (m : MachineData) (d : MachineData) : Prop :=
   (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L474 F m d
 
-/-- **The leanSPHINCS region** (398 to 474): the second `Region::plan`, the cover array, the coverage's check. -/
-def Plan2aOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 398 (IPlan1 F m) st →
-  Eventually stepX (At k K m 474 (IPlan2 F m)) st
-
-/-- **The vectors** (474 to `Mid`). -/
-def Plan2bOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 474 (IPlan2 F m) st → Eventually stepX (Mid F k K m) st
-
 variable {F k K Kc D}
-
-theorem plan2Ok_of (h1 : Plan2aOk F k K Kc D) (h2 : Plan2bOk F k K Kc D) : Plan2Ok F k K Kc D :=
-  fun hp hc m hpre st h => Eventually.bind (h1 hp hc m hpre st h) fun _ h => h2 hp hc m hpre _ h
-
-theorem planOk_of (h1 : Plan1Ok F k K Kc D) (h2 : Plan2Ok F k K Kc D) : PlanOk F k K Kc D :=
-  fun hp hc m hpre st h => Eventually.bind (h1 hp hc m hpre st h) fun _ h => h2 hp hc m hpre _ h
 
 end
 

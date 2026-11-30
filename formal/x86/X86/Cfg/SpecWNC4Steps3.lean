@@ -12,7 +12,7 @@ task loop.
 
 namespace X86.Pilot.NC4Steps3
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4Steps1
   X86.Pilot.NC4Steps2
 open X86.Pilot.EndRun (mapped_sub)
 
@@ -330,7 +330,7 @@ theorem tasksW {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOkW k
     ⟨j, hT, rfl⟩
 
 /-- **An item**: from its head, its output written, to the next item's head or the exit. -/
-theorem itemW {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP : MachineData → Prop}
+theorem itemW {k : Nat} (hp : Placed X86.Code.F.New_call_abe710e4.code k) {c : Cf} {BP : MachineData → Prop}
     (hbody : BodyOkW k c BP) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
     (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
     (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post) {m : MachineData} (hpre : Pre m) (hbp : BP m)
@@ -345,7 +345,7 @@ theorem itemW {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP 
 
 /-- **The contract**: placed anywhere, the task writes each item's output, `out[i]` the XOR over the block's tasks of
 their contributions `c`, given the fold's body (`BodyOk`) and the callees' contracts. -/
-theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP : MachineData → Prop}
+theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_abe710e4.code k) {c : Cf} {BP : MachineData → Prop}
     (hbody : BodyOkW k c BP) (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
     (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
     (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post) :

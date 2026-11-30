@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.Note
-public meta import X86.Code.F.Note
+public import X86.Code.F.Note_4e443e88
+public meta import X86.Code.F.Note_4e443e88
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ address's end, RSP at its offset in each walk. Further regions are the aliases e
 
 namespace X86.Pilot.GPowNoteWalks
 
-open X86.Sym X86.Code.F.Note
+open X86.Sym X86.Code.F.Note_4e443e88
 
 @[expose] public section
 

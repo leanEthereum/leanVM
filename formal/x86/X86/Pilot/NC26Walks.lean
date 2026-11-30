@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Sym.Div
-public import X86.Code.F.New_call_26
-public meta import X86.Code.F.New_call_26
+public import X86.Code.F.New_call_7e7516b8
+public meta import X86.Code.F.New_call_7e7516b8
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -19,7 +19,7 @@ head's environment.
 
 namespace X86.Pilot.NC26Walks
 
-open X86.Sym X86.Code.F.New_call_26
+open X86.Sym X86.Code.F.New_call_7e7516b8
 
 @[expose] public section
 

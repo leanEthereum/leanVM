@@ -2,9 +2,9 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_37
+public import X86.Code.F.New_call_ccde8afd
 public import X86.Pilot.NC37Lanes
-public meta import X86.Code.F.New_call_37
+public meta import X86.Code.F.New_call_ccde8afd
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ return address's end, RSP at its offset in each walk. Further regions are the al
 
 namespace X86.Pilot.NC37Walks
 
-open X86.Sym X86.Code.F.New_call_37
+open X86.Sym X86.Code.F.New_call_ccde8afd
 
 @[expose] public section
 
@@ -26,13 +26,13 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry; regions 1 at `.reg .rdi`. -/
 def S0 : SState := ((init [384, 56] [(.rsp, .ptr 0 376)]).withAlign 0 4).withAlias (.reg .rdi) 1 0
-/-- Walk `w28` from directive 28, `.LNew_call_37_2:`; regions 1 at `.load 0 40 8`, 2 at `.bin .add .W64 (.reg
+/-- Walk `w28` from directive 28, `.LNew_call_ccde8afd_2:`; regions 1 at `.load 0 40 8`, 2 at `.bin .add .W64 (.reg
 .rcx) (.bin .mul .W64 (.reg .rsi) (.lit 8))`. -/
 def S28 : SState := (((init [384, 8, 8] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.load 0 40
     8) 1 0).withAlias (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rsi) (.lit 8))) 2 0
 /-- Walk `w40` from directive 40, `testq %rax, %rax`. -/
 def S40 : SState := (init [384] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4
-/-- Walk `w52` from directive 52, `.LNew_call_37_6:`; regions 1 at `.reg .rax`, 2 at `.bin .add .W64 (.reg .rbp)
+/-- Walk `w52` from directive 52, `.LNew_call_ccde8afd_6:`; regions 1 at `.reg .rax`, 2 at `.bin .add .W64 (.reg .rbp)
 (.bin .mul .W64 (.reg .rbx) (.lit 8))`, 3 at `.load 0 32 8`. -/
 def S52 : SState := ((((init [384, 16, 8, 8] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg
     .rax) 1 0).withAlias (.bin .add .W64 (.reg .rbp) (.bin .mul .W64 (.reg .rbx) (.lit 8))) 2 0).withAlias (.load 0 32
@@ -40,7 +40,7 @@ def S52 : SState := ((((init [384, 16, 8, 8] [(.r12, .ptr 0 288), (.rsp, .ptr 0 
 /-- Walk `w125` from directive 125, `movq 216(%rsp), %rcx`; regions 1 at `.load 0 32 8`, 2 at `.load 0 40 8`. -/
 def S125 : SState := (((init [384, 8, 8] [(.r12, .ptr 0 288), (.r14, .ptr 0 216), (.rsp, .ptr 0 16)]).withAlign 0
     4).withAlias (.load 0 32 8) 1 0).withAlias (.load 0 40 8) 2 0
-/-- Walk `w134` from directive 134, `jmp .LNew_call_37_12`; regions 1 at `.load 0 32 8`, 2 at `.load 0 40 8`. -/
+/-- Walk `w134` from directive 134, `jmp .LNew_call_ccde8afd_12`; regions 1 at `.load 0 32 8`, 2 at `.load 0 40 8`. -/
 def S134 : SState := (((init [384, 8, 8] [(.r12, .ptr 0 288), (.r14, .ptr 0 216), (.rsp, .ptr 0 16)]).withAlign 0
     4).withAlias (.load 0 32 8) 1 0).withAlias (.load 0 40 8) 2 0
 /-- Walk `w152` from directive 152, `movq 48(%rsp), %r14`; regions 1 at `.bin .add .W64 (.load 0 176 8) (.bin .shl
@@ -50,10 +50,10 @@ def S152 : SState := ((init [384, 48] [(.r12, .ptr 0 288), (.r14, .ptr 0 216), (
     0 24 8) (.lit 2))) (.lit 4))) 1 0
 /-- Walk `w167` from directive 167, `testq %rax, %rax`. -/
 def S167 : SState := (init [384] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4
-/-- Walk `w180` from directive 180, `.LNew_call_37_19:`; regions 1 at `.reg .r14`, 2 at `.reg .r13`. -/
+/-- Walk `w180` from directive 180, `.LNew_call_ccde8afd_19:`; regions 1 at `.reg .r14`, 2 at `.reg .r13`. -/
 def S180 : SState := (((init [384, 16, 8] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg
     .r14) 1 0).withAlias (.reg .r13) 2 0
-/-- Walk `w191` from directive 191, `.LNew_call_37_21:`; regions 1 at `.reg .rax`, 2 at `.reg .rdx`. -/
+/-- Walk `w191` from directive 191, `.LNew_call_ccde8afd_21:`; regions 1 at `.reg .rax`, 2 at `.reg .rdx`. -/
 def S191 : SState := ((((init [384, 8, 16] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg
     .rax) 1 0).withAlias (.reg .rdx) 2 0).withAlign 2 4
 /-- Walk `w209` from directive 209, `vmovdqu 96(%rsp), %xmm0`; regions 1 at `.bin .add .W64 (.reg .rbx) (.bin .shl
@@ -62,12 +62,12 @@ def S191 : SState := ((((init [384, 8, 16] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16
 def S209 : SState := (((init [384, 16, 48] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.bin
     .add .W64 (.reg .rbx) (.bin .shl .W64 (.reg .r15) (.lit 4))) 1 0).withAlias (.bin .add .W64 (.load 0 176 8) (.bin
     .shl .W64 (.bin .add .W64 (.load 0 24 8) (.bin .mul .W64 (.load 0 24 8) (.lit 2))) (.lit 4))) 2 0
-/-- Walk `w228` from directive 228, `.LNew_call_37_25:`; regions 1 at `.bin .add .W64 (.load 0 176 8) (.bin .shl
+/-- Walk `w228` from directive 228, `.LNew_call_ccde8afd_25:`; regions 1 at `.bin .add .W64 (.load 0 176 8) (.bin .shl
 .W64 (.bin .add .W64 (.load 0 24 8) (.bin .mul .W64 (.load 0 24 8) (.lit 2))) (.lit 4))`. -/
 def S228 : SState := ((init [384, 48] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.bin .add
     .W64 (.load 0 176 8) (.bin .shl .W64 (.bin .add .W64 (.load 0 24 8) (.bin .mul .W64 (.load 0 24 8) (.lit 2)))
     (.lit 4))) 1 0
-/-- Walk `w245` from directive 245, `.LNew_call_37_27:`; regions 1 at `.bin .add .W64 (.load 0 176 8) (.bin .shl
+/-- Walk `w245` from directive 245, `.LNew_call_ccde8afd_27:`; regions 1 at `.bin .add .W64 (.load 0 176 8) (.bin .shl
 .W64 (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 2))) (.lit 4))`. -/
 def S245 : SState := ((init [384, 48] [(.r12, .ptr 0 288), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.bin .add
     .W64 (.load 0 176 8) (.bin .shl .W64 (.bin .add .W64 (.reg .r14) (.bin .mul .W64 (.reg .r14) (.lit 2))) (.lit 4)))
@@ -131,7 +131,7 @@ theorem w28_ok : (keeps w28.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .
 theorem w40_ok : (keeps w40.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r14, .r15] &&
     w40.S0.reg .rsp == some (.ptr 0 16) && w40.S0.reg .r12 == some (.ptr 0 288) && w40.S0.mem == [] &&
     w40.S0.regions == [384] && keeps w40.S1 [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r13, .r14] &&
-    w40.S1.reg .rax == some (.un .trunc .W32 (.label "_RNvNtCs0YqWd25m9hN_10stable_pcs4xmul9CONSTANTS")) &&
+    w40.S1.reg .rax == some (.un .trunc .W32 (.label "_RNvNtCs7AEUeLLfiuW_10stable_pcs4xmul9CONSTANTS")) &&
     w40.S1.reg .rbx == some (.lit 0) && w40.S1.reg .rbp == some (.reg .rax) && w40.S1.reg .rsp == some (.ptr 0 16) &&
     w40.S1.reg .r12 == some (.ptr 0 288) && w40.S1.reg .r15 == some (.bin .add .W64 (.reg .r15) (.lit 1)) &&
     loadSym w40.S1.mem 0 64 8 == .lit 0 && loadSym w40.S1.mem 0 56 8 == .reg .rax &&

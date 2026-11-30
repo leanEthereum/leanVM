@@ -1,21 +1,21 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.At
-public meta import X86.Code.F.At
+public import X86.Code.F.At_69501356
+public meta import X86.Code.F.At_69501356
 public meta import X86.Sym
 
 /-!
 # The walks of `cpu::execute::Mem::at`
 
-Region 0 is the frame: 40 bytes up to the return address's end. The entry (`w0`: `.LAt_2` when the cell is covered,
+Region 0 is the frame: 40 bytes up to the return address's end. The entry (`w0`: `.LAt_69501356_2` when the cell is covered,
 else the call to `grow`), the index (`w11`: two bound traps, the return), the header region 1, the page's descriptor
 region 2.
 -/
 
 namespace X86.Pilot.ExecAtWalks
 
-open X86.Sym X86.Code.F.At
+open X86.Sym X86.Code.F.At_69501356
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry; regions 1 at `.reg .rdi`. -/
 def S0 : SState := (init [40, 136] [(.rsp, .ptr 0 32)]).withAlias (.reg .rdi) 1 0
-/-- Walk `w11` from directive 11, `.LAt_2:`; regions 1 at `.reg .r14`, 2 at `.bin .add .W64 (.load 1 8 8) (.bin
+/-- Walk `w11` from directive 11, `.LAt_69501356_2:`; regions 1 at `.reg .r14`, 2 at `.bin .add .W64 (.load 1 8 8) (.bin
 .mul .W64 (.bin .add .W64 (.bin .shr .W32 (.un .trunc .W32 (.reg .rbx)) (.lit 16)) (.bin .mul .W64 (.bin .shr
 .W32 (.un .trunc .W32 (.reg .rbx)) (.lit 16)) (.lit 2))) (.lit 8))`. -/
 def S11 : SState := ((init [40, 24, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r14) 1 0).withAlias (.bin .add .W64

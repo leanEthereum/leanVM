@@ -12,7 +12,7 @@ divisions giving the leaves' count `n` (both `len / image` and `8 w / row_bytes`
 
 namespace X86.Pilot.LeafHash
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalks X86.Code.F.Hash X86.Cfg
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalks X86.Code.F.Hash_d0f4fd82 X86.Cfg
 
 @[expose] public section
 

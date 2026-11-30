@@ -1,18 +1,21 @@
 module
 
 public import X86.Cfg.EndStatement
-public import X86.Pilot.SdTail
-public import X86.Pilot.ToBytesInsert
-public import X86.Pilot.FvPDefs
+public import X86.Pilot.MallocKit
+public import X86.Code.Image
 public import X86.Pilot.PoolBridgeSpec
 public import X86.Pilot.PoolBridgeAlloc
 public import X86.Pilot.Reg0Inv
+public import X86.Pilot.PoolInlineA
 
 /-!
 # What the end statement's assumptions give the program theorems
 
-From `End.Assumptions`: the allocator model's top bounds (`Sd.TopOk`, `ToBytes.LiveTop`, from live blocks below
-`2^47`), `0 < size`, the pool's `DispatchSpec` and `ADispatchSpec` at every `D` from `poolStackBytes`. From
+From `End.Assumptions`: the allocator model's top bound (`topOk`: live blocks end below `2^64`, from live blocks below
+`2^47`), `0 < size`, `dispatch`'s inline path at every `D` from `poolStackBytes` (`dispatchSpec_of`,
+`adispatchSpec_of`: the program's own code, `PoolInline.dispatchInline`, from `DispatchKit.Pre` or
+`DispatchAlloc.APre` and `PoolInline.InlineEntry`), and `InlineEntry` at a dispatch entry from `End.Args`' statics
+(`inlineEntry_of_args`, `inlineEntryA_of_args`). From
 `End.Args` with the assumptions: a function's stack `MallocKit.Stk K` for every frame `K` with
 `K + allocStackBytes ≤ S` (`stk_of_args`), the stack window's apartness at that frame (`apart_win`), and the
 registry's `Reg0` at the entry (`reg0_of_args`: no entry at a byte that is not data memory, from `Alloc.RegInv`).
@@ -22,7 +25,7 @@ addresses, such as an empty vector's dangling pointer (its alignment, `1` to `40
 (`null_apart_reg`), the entry's stack window and every frame in it (`null_apart_stack`, `null_apart_win`), and
 every range of data memory at the entry (`null_apart_mapped`, `null_apart_mapped0` for `k = 0`), and every block
 live at any point (`null_apart_live`, `null_apart_owned`); hence
-`FvPDefs.Pre.wLo` (`wLo_of_args`) and the contracts' `e8` (`e8_of`).
+a frame above the first 16 addresses (`wLo_of_args`) and the contracts' `e8` (`e8_of`).
 -/
 
 namespace X86.Pilot.EndAssume
@@ -36,14 +39,12 @@ section
 variable [AllocModel]
 
 /-- Live blocks below `2^47` end below `2^64`. -/
-theorem topOk_of_low (hl : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47) : Sd.TopOk :=
+theorem topOk_of_low (hl : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47) :
+    ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 64 :=
   fun d p n h => by
     have h1 := hl d p n h
     have e : (2 : Nat) ^ 47 < 2 ^ 64 := by decide
     omega
-
-theorem liveTop_of_low (hl : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47) : ToBytes.LiveTop :=
-  fun d q n h _ => topOk_of_low hl d q n h
 
 /-- A range apart from the entry's stack window is apart from a frame of `K` bytes and an allocator call below it. -/
 theorem apart_win {S K : Nat} {m : MachineData} {x : BitVec 64} {n : Nat} (hS : S ≤ (rspOf m).toNat)
@@ -60,19 +61,25 @@ end
 
 variable [XHost] [AllocModel]
 
-/-- **`Sd.TopOk`**, the hypothesis of `toBytes`, `isaFrom`, `leanvmFvProveOfParts`. -/
-theorem topOk (h : Assumptions) : Sd.TopOk := topOk_of_low h.liveLow
+/-- **Live blocks end below `2^64`.** -/
+theorem topOk (h : Assumptions) : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 64 :=
+  topOk_of_low h.liveLow
 
-/-- **`ToBytes.LiveTop`.** -/
-theorem liveTop (h : Assumptions) : ToBytes.LiveTop := liveTop_of_low h.liveLow
+/-- **`dispatch`'s inline path** at every `D` from the pool's stack (`PoolInline.dispatchInline`): the program's own
+code, from `DispatchKit.Pre` and `PoolInline.InlineEntry` (one thread or one task, `IN_TASK` clear). -/
+theorem dispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D)
+    (F : DispatchKit.Family) :
+    Spec (Labels.label dispatchLabel) (fun m ↦ DispatchKit.Pre D F m ∧ PoolInline.InlineEntry D F m)
+      (DispatchKit.Post D F) :=
+  PoolInline.dispatchInline hprog h.libc (Nat.le_trans (by decide) hD) F
 
-/-- **The program theorems' `DispatchSpec`** at every `D` from the pool's stack. -/
-theorem dispatchSpec_of (h : Assumptions) {D : Nat} (hD : poolStackBytes ≤ D) : DispatchKit.DispatchSpec D :=
-  PoolBridge.dispatchSpec_of_poolK h.pool hD
-
-/-- **The program theorems' `ADispatchSpec`** at every `D` from the pool's stack. -/
-theorem adispatchSpec_of (h : Assumptions) {D : Nat} (hD : poolStackBytes ≤ D) : DispatchAlloc.ADispatchSpec D :=
-  PoolBridge.adispatchSpec_of_poolK h.pool hD
+/-- **`dispatch`'s inline path, tasks allocating**, at every `D` from the pool's stack
+(`PoolInline.dispatchInlineA`). -/
+theorem adispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D)
+    (F : DispatchKit.Family) :
+    Spec (Labels.label dispatchLabel) (fun m ↦ DispatchAlloc.APre D F m ∧ PoolInline.InlineEntryA D F m)
+      (DispatchAlloc.APost D F) :=
+  PoolInline.dispatchInlineA hprog h.libc (Nat.le_trans (by decide) hD) F
 
 /-- **A function's stack from the entry's**: with `K + allocStackBytes ≤ S`, the `S` bytes of `Args` hold a frame of
 `K` bytes and an allocator call below it (`MallocKit.Stk K`). -/
@@ -105,7 +112,7 @@ theorem null_apart_reg (ha : Assumptions) {p : BitVec 64} {k : Nat} (hp : p.toNa
     Apart p k base size :=
   .inl (by have := ha.baseLo; omega)
 
-/-- **Address 8 is off the registry** (the contracts' `e8`: `FvPDefs.Pre`, `StackOpenDefs.Pre`). -/
+/-- **Address 8 is off the registry** (the contracts' `e8`). -/
 theorem e8_of (ha : Assumptions) : Apart 8#64 0 base size := null_apart_reg ha (by decide)
 
 /-- **The entry's stack window is apart from the null page.** -/
@@ -128,7 +135,7 @@ theorem null_apart_win {T : Target} {S K : Nat} {m : MachineData} (ha : Assumpti
     Apart p k (MallocKit.W K m) (stack + K + 8) :=
   .inl (by have := h.stackLo; have := win_ge ha h hK; omega)
 
-/-- **`FvPDefs.Pre.wLo`**: the frame starts above the first 16 addresses. -/
+/-- The frame starts above the first 16 addresses. -/
 theorem wLo_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
     (hK : K + allocStackBytes ≤ S) : 16 ≤ (MallocKit.W K m).toNat := by
   have := h.stackLo
@@ -170,10 +177,61 @@ theorem null_apart_mapped0 {T : Target} {S : Nat} {m : MachineData} (h : Args T 
     omega
   · exact null_apart_mapped h (by omega) hm hn
 
-/-- The image apart from a frame of `K` bytes and an allocator call below it (`FvPDefs.Pre.imgW`). -/
+/-! ## `dispatch`'s inline entry from the statics -/
+
+/-- **`InlineEntry` at a dispatch entry `m` that the end statement's entry `m0` reaches**: from `Args`' statics and
+`PreS`'s thread count, with the FS base kept (`Sym.eventually_fs`), `NUM_THREADS`' and `IN_TASK`'s bytes as at the
+entry (only `dispatch` writes them, and restores `IN_TASK`), `dispatch`'s window inside the entry's stack window, and
+`IN_TASK` off the family's footprint. -/
+theorem inlineEntry_of_args {T : Target} {S D : Nat} {F : DispatchKit.Family} {m0 m : MachineData}
+    (hA : Args T S m0) (h1 : numThreads m0 ≤ 1) (hfs : m.regs.fsBase = m0.regs.fsBase)
+    (hnum : ∀ i < 8, m.dmem.get? (numThreadsAddr + BitVec.ofNat 64 i) =
+      m0.dmem.get? (numThreadsAddr + BitVec.ofNat 64 i))
+    (hin : m.dmem.get? (inTaskAddr m0) = m0.dmem.get? (inTaskAddr m0))
+    (hlo : (stackWin S m0).toNat ≤ (stackWin (D + F.S) m).toNat)
+    (hhi : (stackWin (D + F.S) m).toNat + (D + F.S + 8) ≤ (stackWin S m0).toNat + (S + 8))
+    (hro : ¬ F.ro m (inTaskAddr m0)) (hout : ¬ F.out m 0 (DispatchKit.nOf m) (inTaskAddr m0)) :
+    PoolInline.InlineEntry D F m := by
+  have hia : inTaskAddr m = inTaskAddr m0 := by simp only [inTaskAddr, hfs]
+  obtain ⟨nM, nN, nW, -⟩ := hA.statics _ _ (.tail _ (.head _))
+  obtain ⟨iM, iN, iW, -⟩ := hA.statics _ _ (.tail _ (.tail _ (.head _)))
+  have hS := hA.stack
+  have hw0 : (stackWin S m0).toNat = (rspOf m0).toNat - S := toNat_below hS.1
+  have hwnw : (stackWin (D + F.S) m).toNat + (D + F.S + 8) ≤ 2 ^ 64 := by have := hS.1; have := hS.2.1; omega
+  have hna := hA.staticsApart.2.2
+  unfold Apart at nW iW hna
+  unfold NoWrap at nN iN
+  refine ⟨.inl (by rw [numThreads, word_congr hnum]; exact h1), by rw [hia, hin]; exact hA.inTask,
+    fun i hi => by rw [hnum i hi]; exact nM i hi, nN, by unfold Apart; omega, ?_, ?_, by rw [hia]; exact hro,
+    by rw [hia]; exact hout⟩
+  · rw [hia, Sym.inRange_iff nN]
+    omega
+  · rw [hia, Sym.inRange_iff hwnw]
+    omega
+
+/-- **`InlineEntryA`** likewise, `IN_TASK` off the registry by `Args`' statics. -/
+theorem inlineEntryA_of_args {T : Target} {S D : Nat} {F : DispatchKit.Family} {m0 m : MachineData}
+    (hA : Args T S m0) (h1 : numThreads m0 ≤ 1) (hfs : m.regs.fsBase = m0.regs.fsBase)
+    (hnum : ∀ i < 8, m.dmem.get? (numThreadsAddr + BitVec.ofNat 64 i) =
+      m0.dmem.get? (numThreadsAddr + BitVec.ofNat 64 i))
+    (hin : m.dmem.get? (inTaskAddr m0) = m0.dmem.get? (inTaskAddr m0))
+    (hlo : (stackWin S m0).toNat ≤ (stackWin (D + F.S) m).toNat)
+    (hhi : (stackWin (D + F.S) m).toNat + (D + F.S + 8) ≤ (stackWin S m0).toNat + (S + 8))
+    (hro : ¬ F.ro m (inTaskAddr m0)) (hout : ¬ F.out m 0 (DispatchKit.nOf m) (inTaskAddr m0)) :
+    PoolInline.InlineEntryA D F m := by
+  refine ⟨inlineEntry_of_args hA h1 hfs hnum hin hlo hhi hro hout, ?_⟩
+  have hia : inTaskAddr m = inTaskAddr m0 := by simp only [inTaskAddr, hfs]
+  obtain ⟨-, iN, -, iG, -⟩ := hA.statics _ _ (.tail _ (.tail _ (.head _)))
+  have hb := base_nw
+  unfold Apart at iG
+  unfold NoWrap at iN hb
+  rw [hia, Sym.inRange_iff hb]
+  omega
+
+/-- The image apart from a frame of `K` bytes and an allocator call below it. -/
 theorem imgW_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
     (hT : T.image = X86.Code.image) (hK : K + allocStackBytes ≤ S) :
-    FvPDefs.ImgApart (MallocKit.W K m) (stack + K + 8) := by
+    X86.Code.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) (MallocKit.W K m) (stack + K + 8) := by
   have hs := ha.allocStack
   have hS := h.stack.1
   have hi := h.stackImage

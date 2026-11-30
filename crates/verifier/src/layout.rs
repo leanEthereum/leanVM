@@ -212,6 +212,7 @@ impl Table {
     }
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
     let [pc, fp, o_a, o_b, o_c, cnt_a, cnt_b, cnt_c, cnt_bc] = cols(
         ARITH_COLUMNS,
@@ -247,6 +248,7 @@ fn flushes_set() -> Flushes {
     flushes
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn flushes_deref() -> Flushes {
     let [pc, fp, o1, o2, o3, f_pc, f_fp, ptr] =
         cols(DEREF_COLUMNS, ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr"]);
@@ -271,6 +273,7 @@ fn flushes_deref() -> Flushes {
     flushes
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn flushes_jump() -> Flushes {
     let [pc, fp, o_c, o_d, o_f, cond, dest, frame, b] = cols(
         JUMP_COLUMNS,
@@ -318,6 +321,7 @@ pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KE
 
 /// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag` selects: `a + flag·(a + b)`,
 /// a missing lane being the column `missing`, or zero.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Option<usize>) -> Form {
     let (a, b) = (even.or(missing), odd.or(missing));
     if a == b {
@@ -334,6 +338,7 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Op
     )
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn flushes_keccak() -> Flushes {
     let [pc, fp, free] = cols(KECCAK_HEAD, ["pc", "fp", "free"]);
     let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2", "o_m3"]);
@@ -459,6 +464,7 @@ fn keccak_columns() -> Vec<String> {
         .collect()
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn tables() -> Vec<Table> {
     let table = |opcode, columns: Vec<String>, flushes, constraints| Table {
         opcode,
@@ -522,6 +528,7 @@ fn table_log_heights(table_rows: &[u64]) -> Vec<usize> {
         .collect()
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn table_bus_blocks(tables: &[Table], table_log_heights: &[usize], table_rows: &[u64]) -> [Vec<BusBlock>; 3] {
     let mut push = Vec::new();
     let mut pull = Vec::new();
@@ -541,6 +548,7 @@ fn table_bus_blocks(tables: &[Table], table_log_heights: &[usize], table_rows: &
 }
 
 /// Every column's log size, in global order: the framework's, q_keccak's, then each table's block.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn column_kappas(log_memory: usize, log_bytecode: usize, table_log_heights: &[usize]) -> Vec<usize> {
     let keccak = keccak_shape(table_log_heights);
     let mut kappas = vec![
@@ -580,6 +588,7 @@ fn stack(kappas: &[usize]) -> (Vec<(usize, u64)>, usize) {
 }
 
 /// Every column's placement in the [`stack`] of these log sizes: none for a Keccak output lane.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn placements(kappas: &[usize], offsets: &[(usize, u64)]) -> Vec<Option<Placement>> {
     let offset = |column: usize| {
         let at = offsets.binary_search_by_key(&column, |&(column, _)| column).ok()?;
@@ -626,6 +635,7 @@ pub(crate) struct Sizes {
     pub keccak: KeccakShape,
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn sizes(bytecode_len: usize, log_memory: u64, table_rows: &[u64]) -> Result<Sizes, VerifierError> {
     let log_bytecode = log2_strict(bytecode_len as u64)?;
     require(
@@ -654,6 +664,7 @@ pub(crate) fn sizes(bytecode_len: usize, log_memory: u64, table_rows: &[u64]) ->
     })
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn build_layout<'a>(
     bytecode: &'a Bytecode,
     log_memory: u64,

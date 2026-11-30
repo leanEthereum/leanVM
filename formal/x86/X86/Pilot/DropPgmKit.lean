@@ -12,7 +12,7 @@ walk decided by `capLeaf` (a capacity zero leads to the next cut, otherwise `fre
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_5d7b6841
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (F nw cz_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq own_later wmap fmap pt_mid pt_cl free_step mid cl)

@@ -7,10 +7,10 @@ public import X86.Cfg.CopyAvx
 # Contracts survive a renaming of the program's labels
 
 A bijection `π` of labels renames a host's program (`Host.relabel π`): same layout, each directive's labels renamed,
-GOT slots carried along. Sizes and addresses do not change, and each label `π.f l` of the renamed program is where
-`l` is in the program (`labelsRel`), so a renamed directive runs as the directive (`Directive.interp_relabel`): the
-two hosts step alike (`step1_relabel`, with the same external functions `stepX_relabel`) and have the same contracts
-(`Spec.of_relabel`).
+GOT slots and thread-local offsets carried along. Sizes and addresses do not change, and each label `π.f l` of the
+renamed program is where `l` is in the program (`labelsRel`), so a renamed directive runs as the directive
+(`Directive.interp_relabel`): the two hosts step alike (`step1_relabel`, with the same external functions
+`stepX_relabel`) and have the same contracts (`Spec.of_relabel`).
 
 So a contract proved for code `F` placed anywhere transfers to a copy `G` with `G.map (relabel π.f) = F`: in the
 renamed host `F` sits where `G` does (`Placed.relabel`), every other function placed where it was once renamed, a
@@ -113,11 +113,13 @@ theorem directivesAtAddress_relabel (a : Int64) :
 
 end Kraken.Executable
 
-/-- **A host with its program's labels renamed** by `π`: same layout, GOT slots carried along. -/
+/-- **A host with its program's labels renamed** by `π`: same layout, GOT slots and thread-local offsets carried
+along. -/
 @[instance_reducible] def Host.relabel (π : LabelPerm) [H : Host] : Host where
   prog := H.prog.map (Directive.relabel π.f)
   layout := H.layout
   gotSlot := fun l => H.gotSlot (π.g l)
+  tpoff := fun l => H.tpoff (π.g l)
   addr_determines_offset := fun j k hjk => by
     rw [Layout.apply_relabel] at hjk ⊢
     rw [Kraken.Executable.addrOf_relabel, Kraken.Executable.addrOf_relabel] at hjk
@@ -131,8 +133,8 @@ theorem Host.exe_relabel : (letI := Host.relabel π; Host.exe) = Host.exe.relabe
   Layout.apply_relabel _ _ _
 
 /-- The renamed host's labels are the host's through `π`. -/
-theorem Host.labelsRel : LabelsRel π.f (Executable.labels Host.exe Host.gotSlot)
-    (letI := Host.relabel π; Executable.labels Host.exe Host.gotSlot) where
+theorem Host.labelsRel : LabelsRel π.f (Executable.labels Host.exe Host.gotSlot Host.tpoff)
+    (letI := Host.relabel π; Executable.labels Host.exe Host.gotSlot Host.tpoff) where
   label l := by
     show ((letI := Host.relabel π; Host.exe).withAddresses.findSome? _).getD _ = _
     rw [Host.exe_relabel, Kraken.Executable.withAddresses_relabel, List.findSome?_map]
@@ -140,6 +142,7 @@ theorem Host.labelsRel : LabelsRel π.f (Executable.labels Host.exe Host.gotSlot
     funext x
     simp only [Function.comp_def, Kraken.Executable.relabelAddr, Directive.relabelSized, π.relabel_eq_label, π.gf]
   gotSlot l := congrArg H.gotSlot (π.gf l)
+  tpoff l := congrArg H.tpoff (π.gf l)
 
 /-- **The renamed host steps as the host.** -/
 theorem step1_relabel : (letI := Host.relabel π; step1 Host.exe) = step1 Host.exe := by

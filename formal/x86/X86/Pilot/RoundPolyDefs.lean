@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ProverTr
 public import X86.Pilot.AddScalarsDefs
-public import X86.Code.F.Add_round_poly
+public import X86.Code.F.Add_round_poly_7884dce4
 
 /-!
 # `ProverState::add_round_poly`: the contract, the loop's head, the kit

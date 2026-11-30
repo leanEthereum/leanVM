@@ -35,7 +35,7 @@ def daOf (m : MachineData) : BitVec 64 := m.regs.get64 .rcx
 def dfOf (m : MachineData) : BitVec 64 := m.regs.get64 .r8
 
 /-- The zero state `keccak256::hash` starts from. -/
-def zL : Label := ".Lanon.d12256a0162cfca439d7922472b72cd2.1"
+def zL : Label := ".Lanon.09b481845936"
 
 /-- Claim list `i` of the lists at `ls`: its pointer, its count, its bytes (64 per claim). -/
 def lp (d : DataMem) (ls : BitVec 64) (i : Nat) : BitVec 64 := word d (ls + BitVec.ofNat 64 (24 * i + 8))

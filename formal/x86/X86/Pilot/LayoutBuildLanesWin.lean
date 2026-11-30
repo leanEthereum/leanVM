@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.LayoutBuildLanesEntry
+public import X86.Pilot.LayoutBuildLanesKit
+public import X86.Cfg.Tac2
 
 /-!
 # `cpu::layout::build`: the windows through the output lanes' and spare runs' loops

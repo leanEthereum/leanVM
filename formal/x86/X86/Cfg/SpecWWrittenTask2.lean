@@ -8,7 +8,7 @@ public import X86.Cfg.SpecWWrittenTask
 
 namespace X86.Pilot.WrittenTask
 
-open X86.Sym X86.Code.F.New_call_30
+open X86.Sym X86.Code.F.New_call_9b5348ec
 
 @[expose] public section
 

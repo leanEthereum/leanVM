@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.ExecClosureFin
 public import X86.Cfg.Tac
-public import X86.Code.F.Execute_scalars_closure_2
-public meta import X86.Code.F.Execute_scalars_closure_2
+public import X86.Code.F.Execute_scalars_closure_2_c02a85e7
+public meta import X86.Code.F.Execute_scalars_closure_2_c02a85e7
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ The boxed fault (RDX) copied onto the stack, `ExecError::new(program, 0, fault)`
 namespace X86.Pilot.ExecClosure2
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Pilot.ExecClosure
-open X86.Code.F.Execute_scalars_closure_2 X86.Cfg
+open X86.Code.F.Execute_scalars_closure_2_c02a85e7 X86.Cfg
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ variable [XHost] [AllocModel]
 /-- **The contract**: placed anywhere, `closure#2` returns `ExecError::new(program, 0, *box)` in `out`, the box (RDX)
 freed. -/
 theorem spec {k : Nat} (hp : Placed code k)
-    (hen : Spec (Labels.label X86.Code.F.New_2.sym) ExecErrorNew.Pre ExecErrorNew.Post)
+    (hen : Spec (Labels.label X86.Code.F.New_d537d7ad.sym) ExecErrorNew.Pre ExecErrorNew.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) :
     Spec (Host.addrOf k) (fun m => Pre 0 (reg m .rdx) m) (fun m m' => Post 0 (reg m .rdx) m m') := by
   intro m hpre

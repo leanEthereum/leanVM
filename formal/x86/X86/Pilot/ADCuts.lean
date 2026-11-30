@@ -13,11 +13,11 @@ public import X86.Pilot.FromIter4Defs
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.DispatchKit
 public import X86.Pilot.DotRowsTask
-public import X86.Code.F.Deferred_aggregate_deferred_claims
-public import X86.Code.F.Absorb
-public import X86.Code.F.Reserve_2
-public import X86.Code.F.From_elem_2
-public import X86.Code.F.From_iter_4
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Code.F.Absorb_b294ecf2
+public import X86.Code.F.Reserve_7affa5a9
+public import X86.Code.F.From_elem_7ea7f35c
+public import X86.Code.F.From_iter_d085f9ef
 
 /-!
 # `aggregate_deferred_claims`: the interface (cuts, steps, composition)
@@ -44,7 +44,7 @@ namespace X86.Pilot.ADCuts
 
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADModel
 open X86.Pilot.ADCallees X86.Pilot.ADDefs X86.Pilot.SampleVecModel
-open X86.Code.F.Deferred_aggregate_deferred_claims (code)
+open X86.Code.F.Deferred_aggregate_deferred_claims_4926358f (code)
 
 @[expose] public section
 
@@ -105,20 +105,20 @@ end
 
 /-! ## The callees -/
 
-def hfsL : Label := "_RNvCs2PBT4gprX9H_9keccak25615hash_from_state"
-def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
-def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
-def abL : Label := X86.Code.F.Absorb.sym
-def fnL : Label := "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce"
-def rsL : Label := X86.Code.F.Reserve_2.sym
-def feL : Label := X86.Code.F.From_elem_2.sym
-def pwL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field6powers"
-def eqL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives11multilinear15eq_table_serial"
-def axL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field4axpy"
-def rdL : Label := "_RNvNtCs8SLQQgvuA4H_11aggregation8deferred5round"
-def fiL : Label := X86.Code.F.From_iter_4.sym
+def hfsL : Label := "_RNvCsdMKr2rK1sPb_9keccak25615hash_from_state"
+def kfL : Label := "_RNvCsdMKr2rK1sPb_9keccak2568keccak_f"
+def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
+def abL : Label := X86.Code.F.Absorb_b294ecf2.sym
+def fnL : Label := "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce"
+def rsL : Label := X86.Code.F.Reserve_7affa5a9.sym
+def feL : Label := X86.Code.F.From_elem_7ea7f35c.sym
+def pwL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field6powers"
+def eqL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives11multilinear15eq_table_serial"
+def axL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field4axpy"
+def rdL : Label := "_RNvNtCs8qCRhfCNfKk_11aggregation8deferred5round"
+def fiL : Label := X86.Code.F.From_iter_d085f9ef.sym
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
-def hpL : Label := "_RNvMNtCs8SLQQgvuA4H_11aggregation5hintsNtB2_5Hints4push"
+def hpL : Label := "_RNvMNtCs8qCRhfCNfKk_11aggregation5hintsNtB2_5Hints4push"
 
 section
 variable [XHost] [AllocModel]
@@ -149,7 +149,7 @@ structure Calls (Kc D : Nat) : Prop where
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
   dsp : DispatchKit.DispatchSpec D
-  task : Spec (Labels.label X86.Code.F.New_call_20.sym) DotRowsTask.Pre DotRowsTask.Post
+  task : Spec (Labels.label X86.Code.F.New_call_69122d05.sym) DotRowsTask.Pre DotRowsTask.Post
   hp : ∀ hs, Spec (Labels.label hpL) (HPush.Pre Kc hs) (HPush.Post Kc hs)
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
   fr : Spec (Labels.label "free") FreePre FreePost

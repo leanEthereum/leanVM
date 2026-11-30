@@ -12,7 +12,7 @@ jump (`w25`). `spec`: the walks in sequence.
 
 namespace X86.Pilot.DropGPow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_15
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Code.F.Ptr_drop_glue_592b49e8
 open X86.Pilot.DropCoord (SameB same_off)
 
 @[expose] public section

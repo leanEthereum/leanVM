@@ -55,8 +55,8 @@ theorem th_callS {k p' : Nat} {env : Env} (hpre : Pre m) (hP : PS m) {st st1 : M
     (hrdi : st1.data.regs.get64 .rdi = SP m + BitVec.ofNat 64 oo) (hrsi : st1.data.regs.get64 .rsi = sT m i)
     (hrdx : st1.data.regs.get64 .rdx = SP m + BitVec.ofNat 64 oa) (hrcx : st1.data.regs.get64 .rcx = ms)
     (hr8 : st1.data.regs.get64 .r8 = BitVec.ofNat 64 n)
-    (hth : Spec (Labels.label X86.Code.F.Hash_th.sym) HashTh.Pre HashTh.Post)
-    (hpc1 : Stop.Ok env k st1 (.call X86.Code.F.Hash_th.sym p')) {Q : MachineState → Prop}
+    (hth : Spec (Labels.label X86.Code.F.Hash_th_f887c0e6.sym) HashTh.Pre HashTh.Post)
+    (hpc1 : Stop.Ok env k st1 (.call X86.Code.F.Hash_th_f887c0e6.sym p')) {Q : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + p') → SH m i d0 hs st2 →
       bytesOf st2.data.dmem (SP m + BitVec.ofNat 64 oo) 16 =
         thB (seedB m.dmem (sT m i) ++ bytesOf st1.data.dmem (SP m + BitVec.ofNat 64 oa) 32 ++

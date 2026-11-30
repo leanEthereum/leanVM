@@ -358,31 +358,6 @@ theorem qdv_keep {m : MachineData} {d d' : DataMem} {X : BitVec 64 → Prop} (hf
   exact word_congr fun t ht => by rw [← add_ofNat_add]; exact hg _ (by omega)
 
 omit [AllocModel] in
-/-- The zeros' loops' registers through a walk keeping them. -/
-theorem qzregs [Labels] {m : MachineData} {p : Nat} {q : BitVec 64} {d d' : MachineData}
-    {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    (hm : Match (Env.ofMachine d R vars ret) S d') {qs : List Reg64} (hk : ToBytesWalksA.keeps S qs = true)
-    (h9 : Reg64.r9 ∈ qs) (h10 : Reg64.r10 ∈ qs) (h12 : Reg64.r12 ∈ qs) (hbx : Reg64.rbx ∈ qs)
-    (hbp : Reg64.rbp ∈ qs) (h13 : S.reg .r13 = some (.ptr 0 32)) (h14 : S.reg .r14 = some (.ptr 0 36))
-    (hr0 : R[0]? = some (B G m, 288)) (hr : ZRegs m p q d) : ZRegs m p q d' :=
-  ⟨(keepR hm hk h9).trans hr.r9, (keepR hm hk h10).trans hr.r10, (keepR hm hk h12).trans hr.r12,
-    (keepR hm hk hbx).trans hr.rbx, (reg_of hm h13).trans (eval_ptr hr0 32),
-    (reg_of hm h14).trans (eval_ptr hr0 36), (keepR hm hk hbp).trans hr.rbp⟩
-
-/-- **`distinct` through a walk** writing region 0 only, as `Mid.walk0`. -/
-theorem qdv_walk0 [Labels] {m d : MachineData} {ws : List (Nat × BitVec 64)} {bs : List UInt8} (h : Win G m)
-    (hM : Mid G ws m bs d) {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
-    {st : MachineState} (hm : Match (Env.ofMachine d R vars ret) S st.data) (hwf : (Env.ofMachine d R vars ret).WF)
-    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hr : R[0]? = some (B G m, 288))
-    (hl : limOk lim = true) {p : Nat} {c q : BitVec 64} {dl : List Nat} (hd : DV m p c q dl d.dmem) :
-    DV m p c q dl st.data.dmem := by
-  have hf := frR hm hwf hw (r := 0) hr (List.all_eq_true.mpr fun p hp => by
-    simp only [beq_iff_eq]
-    exact (limOk_mem hl hp).1)
-  refine qdv_keep hf (fun x ⟨p, hp, h1, h2⟩ => ?_) hM.vec.hdr.sNw hd
-  obtain ⟨-, l1, l2, l3⟩ := limOk_mem hl hp
-  exact (inWinT h (by omega) (by omega) (by omega)).2
-
 end
 
 end

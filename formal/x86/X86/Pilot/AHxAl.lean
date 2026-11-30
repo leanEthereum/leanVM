@@ -11,7 +11,7 @@ tail jump to `put` (`step41`, `step49`, `step53`).
 
 namespace X86.Pilot.AHxAl
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Execute_alloc X86.Pilot.ExecScalarsMemSpec
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Execute_alloc_be46df7b X86.Pilot.ExecScalarsMemSpec
 
 @[expose] public section
 

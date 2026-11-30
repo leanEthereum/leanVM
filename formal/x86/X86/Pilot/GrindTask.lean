@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.Block
 public import X86.Pilot.FirstNonceSpec
-public import X86.Code.F.New_call_29
-public meta import X86.Code.F.New_call_29
+public import X86.Code.F.New_call_6d209e4f
+public meta import X86.Code.F.New_call_6d209e4f
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ hypotheses.
 
 namespace X86.Pilot.GrindTask
 
-open X86.Sym X86.Code.F.New_call_29
+open X86.Sym X86.Code.F.New_call_6d209e4f
 
 @[expose] public section
 
@@ -263,7 +263,7 @@ structure OHead (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop
 
 /-- At `block`'s entry for block `b`. -/
 structure AtBlk (k : Nat) (m : MachineData) (b : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block"
+  pc : st.pc = Labels.label "_RNvCs6Asrera4wPK_15stable_parallel5block"
   ret : retOf st.data = Host.addrOf (k + 27)
   ge : sOf m ≤ b
   lt : b < eOf m
@@ -307,7 +307,7 @@ structure IHead (k : Nat) (m : MachineData) (b i : Nat) (st : MachineState) : Pr
 
 /-- At `first_nonce`'s entry for index `i` of block `b`, no hit before it. -/
 structure AtFN (k : Nat) (m : MachineData) (b i : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce"
+  pc : st.pc = Labels.label "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce"
   ret : retOf st.data = Host.addrOf (k + 56)
   ge : sOf m ≤ b
   lt : b < eOf m
@@ -551,7 +551,7 @@ theorem toBlk {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
   simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hrg
   obtain ⟨hdi, hsi, hdx, hsp, h14, hbx, hbp⟩ := hrg
   refine walk_then hp wO hwf (by walk_ret) hH.pc hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
-  have hpc'' : st'.pc = Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block" ∧
+  have hpc'' : st'.pc = Labels.label "_RNvCs6Asrera4wPK_15stable_parallel5block" ∧
     retOf st'.data = Host.addrOf (k + 27) := hpc'
   have hf := hm'.sameOutside_range hwf hww (r := 0) (sz := 2936) (lo := 2832) (hi := 2840) rfl
     (hpre.kNw.mono (by decide)) (by decide)
@@ -1060,7 +1060,7 @@ theorem inner {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
       rcases hH.acc with ⟨h1, -⟩ | ⟨-, hn⟩
       · rw [hax] at h1; exact absurd h1 (by decide)
       · exact hn
-    have hpc'' : st'.pc = Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce" ∧
+    have hpc'' : st'.pc = Labels.label "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce" ∧
       retOf st'.data = Host.addrOf (k + 56) := hpc'
     simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hrg3
     obtain ⟨hdi, hsi, hdx, hcx, h8, hsp, h15, h12, -, h14, hbx, hbp⟩ := hrg3
@@ -1357,8 +1357,8 @@ theorem postFN {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
 /-- **The contract**: placed anywhere, the task writes each block's first hit, `block`'s and `first_nonce`'s
 contracts hypotheses. -/
 theorem spec {k : Nat} (hp : Placed code k)
-    (hblk : Spec (Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block") Block.Pre Block.Post)
-    (hfn : Spec (Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce") FirstNonce.Pre FirstNonce.Post) :
+    (hblk : Spec (Labels.label "_RNvCs6Asrera4wPK_15stable_parallel5block") Block.Pre Block.Post)
+    (hfn : Spec (Labels.label "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce") FirstNonce.Pre FirstNonce.Post) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => ?_

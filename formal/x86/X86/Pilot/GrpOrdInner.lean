@@ -12,7 +12,7 @@ From 64 (`At64 i j`): the bounds check passes (`i - 1 < i + 1`); entry `j - 1`'s
 
 namespace X86.Pilot.GrpOrd
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_group_order
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Child_group_order_2b94b1a9
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ entry (`AtR`). `resPre`: its precondition (no growth). `afterR`: its contract, a
 
 namespace X86.Pilot.FromIter4
 
-open X86.Sym X86.Code.F.From_iter_4 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.From_iter_d085f9ef X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 
 @[expose] public section
 

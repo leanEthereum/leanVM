@@ -11,7 +11,7 @@ namespace X86.Pilot.StackOpenBasis309
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Cfg
   X86.Pilot.StackOpenModel X86.Pilot.StackOpenDefs X86.Pilot.StackOpenCuts X86.Pilot.StackOpenPs
   X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis X86.Pilot.DispatchKit
-  X86.Pilot.DispatchAlloc X86.Pilot.DispatchAllocRg X86.Code.F.Stack_open_open
+  X86.Pilot.DispatchAlloc X86.Pilot.DispatchAllocRg X86.Code.F.Stack_open_open_f2283302
 open X86.End (stackWin)
 
 @[expose] public section
@@ -127,29 +127,6 @@ theorem post309 {D : Nat} (hpre : Pre C K m) (hKD : D + 448 ≤ K) (a : At309 C 
   · rw [hX 136 (by decide), c.kw 136 (by decide) (by decide), a.lm.w136]
     show word st.data.dmem (at' (at' (B m) 1128) 8) = word st'.data.dmem (at' (at' (B m) 1128) 8)
     rw [at2, hX 1136 (by decide), c.kw 1136 (by decide) (by decide)]
-
-/-- **The claims' blocks' pool task.** -/
-theorem b309 {D : Nat} (hp : Placed code k) (hKD : D + 448 ≤ K) (hd : ADispatchSpecRg D)
-    (h36 : Spec (Labels.label X86.Code.F.New_call_36.sym) NC36Model.Pre
-      fun m1 m1' => NC36Model.Post m1 m1' ∧ (RegInv m1.dmem → RegInv m1'.dmem))
-    (hz : (Labels.label X86.Code.F.New_call_36.sym).toBitVec.toNat < 2 ^ 32) : B309 C K k := by
-  intro m hpre phi lam st a
-  obtain ⟨s0, pv⟩ := a.prev
-  refine walk309 hp hpre hz a fun st1 c hpc1 => ?_
-  refine adispatchRg_step (env := Env.ofMachine st1.data [] (fun _ => 0) 0) hd _ c.cf hpc1
-    (apre309 hpre hKD a pv c h36) (fun p hp j hj => ?_) (fun p hp j hj => ?_)
-    fun st2 hpc2 hsp2 hq hri hcf2 hcs2 => .done _ (post309 hpre hKD a pv c hpc2 hsp2 hq hri hcf2 hcs2)
-  · simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
-    have hp8 : p.1 + 8 ≤ 5424 := by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-    exact fun h => frNotAX hpre hKD a pv c (inB hpre hp8 hj) (by
-      rcases h with h | h | h
-      · exact .inl h
-      · exact .inr (.inl h)
-      · exact .inr (.inr (.inl h)))
-  · simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
-    have hp8 : p.1 + 8 ≤ 5424 := by rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-    exact c.cf.kept _ (inStk_mE hpre (stkR hpre (o := p.1) (n := 8) hp8
-      (inRange_add (frameP hpre hp8 (by decide)).2.1 hj)))
 
 end
 

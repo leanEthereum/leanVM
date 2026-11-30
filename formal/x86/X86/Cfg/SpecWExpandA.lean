@@ -11,7 +11,7 @@ public import X86.Cfg.SpecWLeaf
 
 namespace X86.Pilot.ExpandTask
 
-open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
+open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
 
 @[expose] public section
 
@@ -157,7 +157,7 @@ end X86.Pilot.ExpandCalls2
 
 namespace X86.Pilot.ExpandHead
 
-open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
+open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
   X86.Pilot.ExpandGeo
 
 @[expose] public section
@@ -339,7 +339,7 @@ end X86.Pilot.ExpandHead
 
 namespace X86.Pilot.ExpandCase
 
-open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
+open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
   X86.Pilot.ExpandGeo X86.Pilot.ExpandHead
 open X86.Pilot.ReduceMap (red64)
 

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_6
-public meta import X86.Code.F.New_call_6
+public import X86.Code.F.New_call_2f8a699f
+public meta import X86.Code.F.New_call_2f8a699f
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ the view (2), the captures (3), `eq[i]` (4) through the fold closure (1)), back 
 
 namespace X86.Pilot.NC6Walks
 
-open X86.Sym X86.Code.F.New_call_6
+open X86.Sym X86.Code.F.New_call_2f8a699f
 
 @[expose] public section
 
@@ -26,16 +26,16 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry; regions 1 at `.reg .rdi`. -/
 def S0 : SState := (init [312, 40] [(.rsp, .ptr 0 304)]).withAlias (.reg .rdi) 1 0
-/-- Walk `w35` from directive 35, `.LNew_call_6_10:`; regions 1 at `.bin .add .W64 (.reg .r15) (.bin .shl .W64
+/-- Walk `w35` from directive 35, `.LNew_call_2f8a699f_10:`; regions 1 at `.bin .add .W64 (.reg .r15) (.bin .shl .W64
 (.reg .r14) (.lit 6))`. -/
 def S35 : SState := (init [312, 64] [(.r12, .ptr 0 56), (.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .r15) (.bin
     .shl .W64 (.reg .r14) (.lit 6))) 1 0
-/-- Walk `w51` from directive 51, `.LNew_call_6_2:`; regions 1 at `.reg .r13`, 2 at `.reg .rbp`. -/
+/-- Walk `w51` from directive 51, `.LNew_call_2f8a699f_2:`; regions 1 at `.reg .r13`, 2 at `.reg .rbp`. -/
 def S51 : SState := ((init [312, 8, 8] [(.r12, .ptr 0 56), (.rsp, .ptr 0 8)]).withAlias (.reg .r13) 1 0).withAlias
     (.reg .rbp) 2 0
 /-- Walk `w60` from directive 60, `movq 16(%rsp), %r10`. -/
 def S60 : SState := init [312] [(.r12, .ptr 0 56), (.rsp, .ptr 0 8)]
-/-- Walk `w77` from directive 77, `.LNew_call_6_4:`; regions 1 at `.load 0 136 8`, 2 at `.load 1 0 8`, 3 at `.load
+/-- Walk `w77` from directive 77, `.LNew_call_2f8a699f_4:`; regions 1 at `.load 0 136 8`, 2 at `.load 1 0 8`, 3 at `.load
 1 8 8`, 4 at `.bin .add .W64 (.load 3 16 8) (.reg .r13)` -8. -/
 def S77 : SState := ((((init [312, 16, 32, 32, 16] [(.rsp, .ptr 0 8)]).withAlias (.load 0 136 8) 1 0).withAlias (.load
     1 0 8) 2 0).withAlias (.load 1 8 8) 3 0).withAlias (.bin .add .W64 (.load 3 16 8) (.reg .r13)) 4 8

@@ -11,7 +11,7 @@ walk's decided facts and its conditions.
 
 namespace X86.Pilot.NC39DLeaves
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep X86.Pilot.NC39DEnv X86.Pilot.NC39DWalks X86.Pilot.NC39DLeaf
 
 @[expose] public section

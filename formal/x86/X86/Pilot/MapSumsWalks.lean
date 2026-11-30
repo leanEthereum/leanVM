@@ -3,8 +3,8 @@ module
 public import X86.Cfg.SimAt
 public import X86.Pilot.Gf2Affine
 public import X86.Sym.Div
-public import X86.Code.F.Kernels_map_sums
-public meta import X86.Code.F.Kernels_map_sums
+public import X86.Code.F.Kernels_map_sums_ea3dd269
+public meta import X86.Code.F.Kernels_map_sums_ea3dd269
 public meta import X86.Sym
 public meta import X86.Cfg.SimAt
 
@@ -24,7 +24,7 @@ accumulator's bits after a turn are `accForm`s (`acc_form`), each store one of i
 
 namespace X86.Pilot.MapSumsWalks
 
-open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.Gf2Affine
+open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.Gf2Affine
 
 @[expose] public section
 

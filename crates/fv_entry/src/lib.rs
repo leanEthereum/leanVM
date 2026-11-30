@@ -84,9 +84,10 @@ pub unsafe extern "C" fn leanvm_fv_prove(
 ///
 /// # Errors
 /// [`Error`] says why there is no proof.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn prove(guest: &[u8], input: &[u8], out: &mut [u8]) -> Result<usize, Error> {
     let guest = Program::from_bytes(guest).ok_or(Error::Guest)?;
-    let (log_inv_rate, children, xmss, sphincs) = decode(input).ok_or(Error::Decode)?;
+    let (log_inv_rate, children, xmss, sphincs) = decode(input, &guest).ok_or(Error::Decode)?;
     let (claims, proof, _) =
         aggregation::__aggregate_with::<P>(&guest, &children, xmss, sphincs, None, OutputClaims::All, log_inv_rate)
             .map_err(|_| Error::Prove)?;
@@ -106,6 +107,7 @@ pub fn prove(guest: &[u8], input: &[u8], out: &mut [u8]) -> Result<usize, Error>
 }
 
 /// The input [`prove`] reads.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn encode(
     log_inv_rate: u8,
     children: &[(AggregateClaims, AggregateProof)],
@@ -163,13 +165,15 @@ type Input = (
     Vec<SphincsSigner>,
 );
 
-fn decode(input: &[u8]) -> Option<Input> {
+/// The input, every child's point as long as `guest`'s `bytecode_vars`.
+#[cfg_attr(leanvm_fv, inline(never))]
+fn decode(input: &[u8], guest: &Program) -> Option<Input> {
     let mut r = Reader(input);
     let log_inv_rate = usize::from(r.array::<1>()?[0]);
     let (mut children, mut xmss, mut sphincs) = (Vec::new(), Vec::new(), Vec::new());
     for _ in 0..r.len()? {
         let claims = AggregateClaims::from_bytes(r.bytes()?)?;
-        children.push((claims, r.proof()?));
+        children.push((claims, r.proof(guest)?));
     }
     for _ in 0..r.len()? {
         let pk = LeanXmssPublicKey::from_bytes(r.array()?);
@@ -217,9 +221,11 @@ impl<'a> Reader<'a> {
         Some(self.take(n.checked_mul(N)?)?.as_chunks().0)
     }
 
-    /// A child's proof, as [`encode`] writes it. Every item takes input bytes, so a forged count allocates little.
-    fn proof(&mut self) -> Option<AggregateProof> {
-        let point = self.items()?.iter().map(|x| from_scalar(scalar(x))).collect();
+    /// A child's proof, as [`encode`] writes it, `None` unless its point is as long as `guest`'s `bytecode_vars`. Every
+    /// item takes input bytes, so a forged count allocates little.
+    #[cfg_attr(leanvm_fv, inline(never))]
+    fn proof(&mut self, guest: &Program) -> Option<AggregateProof> {
+        let point: Vec<_> = self.items()?.iter().map(|x| from_scalar(scalar(x))).collect();
         let stream = self.items()?.iter().map(scalar).collect();
         let mut merkle_openings = Vec::new();
         for _ in 0..self.len()? {
@@ -235,6 +241,9 @@ impl<'a> Reader<'a> {
                 });
             }
             merkle_openings.push(paths);
+        }
+        if point.len() != guest.stacked_bytecode().len().trailing_zeros() as usize {
+            return None;
         }
         Some(AggregateProof::__from_parts(
             point,

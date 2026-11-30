@@ -5,7 +5,7 @@ public import X86.Pilot.StackOpenDefs
 /-!
 # `stack_open::open`: the cuts and the steps between them
 
-The body's phases (directives of `X86.Code.F.Stack_open_open`):
+The body's phases (directives of `X86.Code.F.Stack_open_open_f2283302`):
 
 1. **Head** (0 to 281): `derive_config`, the `Vec<&StackClaim>` (`__rust_alloc`), the assertions' loops, the grind
    of 13 bits, sixteen `sample`s, `coordinate_weights` (128 turns of `apply_map`, `field::mul` and
@@ -13,11 +13,11 @@ The body's phases (directives of `X86.Code.F.Stack_open_open`):
 2. **Basis** (281 to 798): `sample` for `lambda`, `powers`, `initial_basis` (the claims' pool task, the patterns,
    `from_elem` for `A`, the claims' and rings' rows, `eq_part`, `BitFold::new`, `Vec::clone`, the `grow_one`s),
    `LaneRounds::new` at frame 688.
-3. **Level 0's rounds** (the loop at 798, `.LStack_open_open_74`, round `r` in R15): `Lanes::count`, the projections
+3. **Level 0's rounds** (the loop at 798, `.LStack_open_open_f2283302_74`, round `r` in R15): `Lanes::count`, the projections
    (`Terms::project`, `from_elem`, `axpy`), the table's dots (`whir_lanes::row`, `field::dot`), `add_scalars`, the
    grind of 7 bits, two `sample`s, the fold (`multilinear::fold`, `row`, `memcpy`, `axpy`, `Lanes::fold`); after the
    last round `finish` (`RingFold::new`: `eq_table_serial` twice, `BitFold::new`; the lift's pool pass; the frees).
-4. **The levels** (the loop at 1554, `.LStack_open_open_192`, the level in RBX): `Dense::new` (`Folded::transpose`
+4. **The levels** (the loop at 1554, `.LStack_open_open_f2283302_192`, the level in RBX): `Dense::new` (`Folded::transpose`
    twice), its rounds (the table's pool pass, `add_scalars`, grind, `sample`s, `Lanes::fold`, `multilinear::fold`),
    then the last level's lane sent, or `commit_words`, `hash_to_scalars`, `add_scalars`, the OOD grind,
    `sample_vec`, `eq_table`, `dot`, `add_scalar`; the query grind, `sample_queries`, the paths (`MerkleTree::open`

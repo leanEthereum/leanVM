@@ -5,7 +5,7 @@ public import X86.Pilot.NC3BodyModel
 /-!
 # `product::polynomial`'s pool task (`New_call_3`): the fold's body, its cuts
 
-The points of task `j`'s body (directives 67 to 385, `X86.Code.F.New_call_3`), frame offsets (RSP + 32):
+The points of task `j`'s body (directives 67 to 385, `X86.Code.F.New_call_b312df2e`), frame offsets (RSP + 32):
 
 - 87 (`B87`): the bits allocated (first task: `calloc(307200, 1)`), 38400 words at frame word 56, R15 38400.
 - 93 (`M93`): back from `memset` of `block` (frame 10984, 24576 bytes).
@@ -61,10 +61,10 @@ variable [AllocModel] [XHost]
 
 /-- The constants' addresses. -/
 def tabA (l : Label) : BitVec 64 := (Labels.label l).toBitVec
-def t3 : BitVec 64 := tabA ".LCPI114_3"
-def t5 : BitVec 64 := tabA ".LCPI114_5"
-def t6 : BitVec 64 := tabA ".LCPI114_6"
-def t7 : BitVec 64 := tabA ".LCPI114_7"
+def t3 : BitVec 64 := tabA ".LCPI.Product_block_sums_9273493d.3"
+def t5 : BitVec 64 := tabA ".LCPI.Product_block_sums_9273493d.5"
+def t6 : BitVec 64 := tabA ".LCPI.Product_block_sums_9273493d.6"
+def t7 : BitVec 64 := tabA ".LCPI.Product_block_sums_9273493d.7"
 
 /-- The run loop's constants: `ONES`, the two byte shuffles, the dword order, the affine map's source. -/
 structure VRegs (m : MachineData) (st : MachineState) : Prop where

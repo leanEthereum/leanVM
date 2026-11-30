@@ -6,7 +6,7 @@ public import X86.Pilot.TransposeBytesWalks
 
 namespace X86.Pilot.TransposeBytes
 
-open X86.Sym X86.Code.F.X86_transpose_bytes
+open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869
 
 @[expose] public section
 

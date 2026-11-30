@@ -12,7 +12,7 @@ turn, `8 + (nC m + 1)` (the header's eight pairs, the cells').
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4
 open X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 
 @[expose] public section
@@ -40,7 +40,7 @@ theorem allW_cell {m : MachineData} {dw : Nat → BitVec 64} {d0 : DataMem} {c c
 
 /-- **A turn.** -/
 theorem turn {k : Nat} (hp : Placed code k)
-    (hse : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
+    (hse : Spec (Labels.label X86.Code.F.Spec_extend_0f894c1a.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
     (hpre : Pre m) {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64} {p : Nat} (fx : Fx m dw d0 c cw)
     (st : MachineState) (hH : Hd k m dw d0 c cw p st) (hlt : p < 8 + (nC m + 1)) :
     Eventually stepX (Hd k m dw d0 c cw (p + 1)) st := by
@@ -110,7 +110,7 @@ theorem turn {k : Nat} (hp : Placed code k)
 
 /-- **The loop**: the head after the last turn. -/
 theorem loop {k : Nat} (hp : Placed code k)
-    (hse : Spec (Labels.label X86.Code.F.Spec_extend.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
+    (hse : Spec (Labels.label X86.Code.F.Spec_extend_0f894c1a.sym) SpecExtend.Pre SpecExtend.PostLv) {m : MachineData}
     (hpre : Pre m) {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64} (fx : Fx m dw d0 c cw) :
     ∀ n p st, Hd k m dw d0 c cw p st → p + n = 8 + (nC m + 1) →
       Eventually stepX (Hd k m dw d0 c cw (8 + (nC m + 1))) st

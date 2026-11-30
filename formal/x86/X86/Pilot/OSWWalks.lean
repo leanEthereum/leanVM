@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Cfg.Tac2Kit
-public import X86.Code.F.Open_slot_weights
-public meta import X86.Code.F.Open_slot_weights
+public import X86.Code.F.Open_slot_weights_a7fa06b0
+public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ need.
 
 namespace X86.Pilot.OSWWalks
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Open_slot_weights
+open X86 X86.Sym X86.Cfg X86.Code.F.Open_slot_weights_a7fa06b0
 
 @[expose] public section
 
@@ -32,9 +32,9 @@ def T21 : SState := init [152] [(.rsp, .ptr 0 8)]
 def T28 : SState := ((init [152, 24, 48] [(.rsp, .ptr 0 8)]).withAlias (.reg .r13) 1 0).withAlias (.reg .rbp) 2 0
 /-- Walk `w54` from directive 54, `movq %rax, %r14`; regions 1 at `.reg .r13`, 2 at `.reg .rbp`. -/
 def T54 : SState := ((init [152, 24, 48] [(.rsp, .ptr 0 8)]).withAlias (.reg .r13) 1 0).withAlias (.reg .rbp) 2 0
-/-- Walk `w78` from directive 78, `.LOpen_slot_weights_8:`. -/
+/-- Walk `w78` from directive 78, `.LOpen_slot_weights_a7fa06b0_8:`. -/
 def T78 : SState := init [152] [(.rsp, .ptr 0 8)]
-/-- Walk `w100` from directive 100, `.LOpen_slot_weights_10:`; regions 1 at `.reg .rbp`, 2 at `.bin .add .W64
+/-- Walk `w100` from directive 100, `.LOpen_slot_weights_a7fa06b0_10:`; regions 1 at `.reg .rbp`, 2 at `.bin .add .W64
 (.reg .r12) (.reg .rbx)` -8. -/
 def T100 : SState := ((init [152, 16, 16] [(.rsp, .ptr 0 8)]).withAlias (.reg .rbp) 1 0).withAlias (.bin .add .W64
     (.reg .r12) (.reg .rbx)) 2 8

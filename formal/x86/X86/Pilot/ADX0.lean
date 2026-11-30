@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ADRows24
+public import X86.Pilot.ADRows15
+public import X86.Pilot.ADRw
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
 
 /-!
 # `aggregate_deferred_claims`'s exit: the vectors' kit

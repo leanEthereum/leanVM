@@ -46,6 +46,7 @@ pub const KECCAK_PI: [usize; STATE_LANES] = {
     }
     pi
 };
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn keccak_f(a: &mut [u64; STATE_LANES]) {
     for rc in KECCAK_RC {
         // Row by row, so every index is a constant: an index computed per lane vectorizes to gathers.
@@ -75,6 +76,7 @@ fn xor_block(state: &mut [u64; STATE_LANES], block: &[u8; RATE]) {
 
 /// Keccak-256 of `data`: 136-byte blocks, the last holding the remaining 0 to 135 bytes and the padding
 /// `0x01 ‖ 0^* ‖ 0x80`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn keccak_hash(data: &[u8]) -> Digest {
     let mut state = [0u64; STATE_LANES];
     let (blocks, tail) = data.as_chunks::<RATE>();

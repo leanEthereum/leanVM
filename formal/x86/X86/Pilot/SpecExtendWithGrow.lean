@@ -14,12 +14,12 @@ public meta import X86.Sym
 
 namespace X86.Pilot.SpecExtendWith
 
-open X86.Sym X86.Code.F.Spec_extend_with X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_with_c4986e68 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 @[expose] public section
 
 /-- `grow_amortized`'s `verifier` copy. -/
-def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCskJOmfFTGJj7_8verifier"
+def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCsfS5akGJsFWA_8verifier"
 
 theorem minNZ16 : GrowAmortized.minNZ 16 = 4 := by decide
 

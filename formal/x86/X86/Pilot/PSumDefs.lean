@@ -118,7 +118,7 @@ structure Pre (m : MachineData) : Prop where
   df : m.df = false
   img : X86.Code.ImageLoaded m
   imgSep : ImgApart (wrL m ++ blk0L m)
-  tbls : ∀ l ∈ [PSumWalks.tL, MlFold.tL, ".LCPI301_0"], NoWrap (Labels.label l).toBitVec 16 ∧
+  tbls : ∀ l ∈ [PSumWalks.tL, MlFold.tL, ".LCPI.Leaves_4f5325c5.5"], NoWrap (Labels.label l).toBitVec 16 ∧
     (Labels.label l).toBitVec.toNat % 16 = 0 ∧ Apart (Labels.label l).toBitVec 16 base size
   rcN : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   rcG : Apart (KeccakF.tbl KeccakF.rcL) 192 base size

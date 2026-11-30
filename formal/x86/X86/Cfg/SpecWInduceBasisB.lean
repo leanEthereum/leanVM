@@ -13,7 +13,7 @@ the frame), `rstep` (the add-in into task `i`'s chunk, `covO`) over `wstep (Wt m
 
 namespace X86.Pilot.InduceBasisTask
 
-open X86.Sym X86.Model X86.Code.F.New_call_25
+open X86.Sym X86.Model X86.Code.F.New_call_def13893
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 open X86.Pilot.FieldMul (tableAddr)
 open X86.Pilot.ReduceMap (red64)

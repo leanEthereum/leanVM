@@ -117,7 +117,7 @@ theorem allocOracle_free_total (stack : Nat) (ext : Int64 → Option AllocFn) {a
     (hl : σ.live (reg t.cpu .rdi) = some n) :
     ∃ σ', (allocOracle stack ext).call a i σ σ' := by
   let b := reg t.cpu .rdi
-  let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), t.fs, .run⟩
+  let t' : Thread := ⟨{ t.cpu with regs := retRegs t.cpu }, retOf (tdata t σ.mem), .run⟩
   let σ' : CState := ⟨restrictTo σ.mem (fun p ↦ ¬ InRange b n p), setThread σ.threads i t',
     fun q ↦ if q = b then none else σ.live q⟩
   have hfp : ∀ p, InRange b n p → allocFp stack σ.live .free (tdata t σ.mem) p :=

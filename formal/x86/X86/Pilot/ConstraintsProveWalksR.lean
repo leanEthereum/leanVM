@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ConstraintsProveCuts
-public meta import X86.Code.F.Constraints_prove
+public meta import X86.Code.F.Constraints_prove_cc680035
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ literal `mm + 1`, so every shape folds to a literal; `wR_ok` decides each leaf's
 
 namespace X86.Pilot.ConstraintsProveWalksR
 
-open X86.Sym X86.Code.F.Constraints_prove X86.Pilot.ConstraintsProveCuts
+open X86.Sym X86.Code.F.Constraints_prove_cc680035 X86.Pilot.ConstraintsProveCuts
 
 @[expose] public section
 
@@ -48,15 +48,6 @@ def rOk (mm : Nat) : Bool :=
   match wR mm with
   | some [lf] => rLeaf mm lf
   | _ => false
-
-theorem wR_ok : ∀ mm < 40, rOk mm = true := by decide +kernel
-
-theorem wR_some {mm : Nat} (h : mm < 40) : ∃ lf, wR mm = some [lf] ∧ rLeaf mm lf = true := by
-  have h := wR_ok mm h
-  unfold rOk at h
-  split at h
-  next lf hlf => exact ⟨lf, hlf, h⟩
-  next => exact absurd h Bool.false_ne_true
 
 end
 

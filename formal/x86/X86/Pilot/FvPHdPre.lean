@@ -37,11 +37,6 @@ noncomputable def lowI (l : Label) : Bool :=
   | some (_, a) => decide (a < 2 ^ 32)
   | none => false
 
-theorem isa_items : itemLe GPow.mL 8 = true ∧
-    itemLe IsaFrom.jtL 48 = true ∧ itemLe KeccakF.rcL 192 = true ∧ itemLe KeccakF.rhoL 100 = true ∧
-    itemLe KeccakF.piL 200 = true ∧ apartI GPow.loL GPow.hiL 524288 524288 = true ∧
-    apartI KeccakF.rhoL KeccakF.piL 100 200 = true ∧ lowI KeccakF.rcL = true := by decide +kernel
-
 section
 variable [XHost] [AllocModel] {K Kn : Nat} {M : Ms} {m : MachineData}
 

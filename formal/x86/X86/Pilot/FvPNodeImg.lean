@@ -54,9 +54,6 @@ theorem itemA_of {l : Label} {n : Nat} {ds : List Directive} (h : itemA l n = tr
 /-- The names' items. -/
 def nmL (k : String) : Label := ".Lanon.7a49f8768d5dc29dab6eac5d93ba9ced." ++ k
 
-theorem names_items : ∀ p ∈ NodeAggDefs.nameLabels, itemOk (nmL p.2) (nm p.1).length = true ∧
-    (image.find (nmL p.2)).bind (constBytes ·.1) = some (nm p.1) := by decide +kernel
-
 theorem tables_a : itemA GPow.loL 524288 = true ∧ itemA GPow.hiL 524288 = true := by decide +kernel
 
 theorem lo_item : ∃ ds a, image.find GPow.loL = some (ds, a) ∧ a + usizes ds < 2 ^ 64 ∧ usizes ds = 524288 := by
@@ -103,24 +100,6 @@ theorem keep_item (hpre : Pre K Kn M m) {d : DataMem}
   · rw [h] at hd; cases hd
 
 omit [AllocModel] in
-/-- The names' bytes at the entry. -/
-theorem names_img (h : ImageLoaded m) : ∀ p ∈ NodeAggDefs.nameLabels, BytesAt m.dmem (NodeAggDefs.labA p.2) (nm p.1) :=
-  fun p hp => Loaded.bytesAt h (names_items p hp).2
-
-/-- **The names** at a cut. -/
-theorem names_at (hpre : Pre K Kn M m) {d : DataMem}
-    (hfr : SameOutside m.dmem d (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none)) : NodeAggDefs.NamesAt d := by
-  intro p hp
-  have hb := names_img hpre.image p hp
-  unfold bytesAt
-  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
-  have hi : i < (nm p.1).length := by simpa using h1
-  simp only [List.getElem_map, List.getElem_range]
-  have hs := hb i hi
-  rw [show NodeAggDefs.labA p.2 = (Labels.label (nmL p.2)).toBitVec from rfl] at hs ⊢
-  rw [keep_item hpre hfr (item_of (names_items p hp).1) hi (by rw [hs]; rfl), hs]
-  rfl
-
 omit [XHost] [AllocModel] in
 theorem len_toList (t : ByteArray) : t.data.toList.length = t.size := by rw [Array.length_toList]; rfl
 

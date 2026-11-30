@@ -47,6 +47,7 @@ impl DeferredBytecodeClaim {
 
     /// The claim at `bytecode_point`, a point of [`bytecode_vars`] coordinates, on `guest`'s stacked bytecode,
     /// evaluated by the `verifier` crate, scalar and single threaded: what a received aggregate is checked with.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(super) fn recompute(guest: &Program, bytecode_point: Vec<F128>) -> Self {
         // Every leaf defers the all-zeros point, where the bytecode polynomial is just its table's first entry: a
         // leaf is the aggregate people verify most, and the general path is a pass over the whole table.
@@ -122,6 +123,7 @@ pub(super) fn bytecode_vars(table: &[u64]) -> usize {
 /// compressed message `(g1, g_inf)` (`g0` follows from the running claim), grind for the round's degree two, squeeze
 /// the challenge, record the two words and the nonce, if the grind sends one, and fold both tables on their low
 /// variable at the challenge.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn round(
     transcript: &mut FiatShamirState<F128>,
     messages: &mut Vec<F128>,
@@ -157,6 +159,7 @@ pub(super) const BATCH_LAM_GRIND_BITS: u32 = grinding_bits(2 * super::MAX_RECURS
 /// `claims` holds them child by child in that order, and `sums` their [`bytecode_sums`] end to end. A child's fresh
 /// claim is batched with its carried one at every child count, one included. Returns the guest hints and the single
 /// claim they reduce to.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn aggregate_deferred_claims<P: Prover>(
     table: &[u64],
     public_inputs: &[[F128; 2]],

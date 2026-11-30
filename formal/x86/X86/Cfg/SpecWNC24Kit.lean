@@ -13,7 +13,7 @@ writes by a fresh decision.
 
 namespace X86.Pilot.NC24Walks
 
-open X86.Sym X86.Code.F.New_call_24
+open X86.Sym X86.Code.F.New_call_de135192
 
 @[expose] public section
 

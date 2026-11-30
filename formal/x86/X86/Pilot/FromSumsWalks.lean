@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.From_sums
-public meta import X86.Code.F.From_sums
+public import X86.Code.F.From_sums_9778c5b9
+public meta import X86.Code.F.From_sums_9778c5b9
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ capacity, the return), `w31` from `free`'s return to the return.
 
 namespace X86.Pilot.FromSums
 
-open X86 X86.Sym X86.Code.F.From_sums
+open X86 X86.Sym X86.Code.F.From_sums_9778c5b9
 
 @[expose] public section
 

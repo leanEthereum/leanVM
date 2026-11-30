@@ -12,7 +12,7 @@ vector at 48 (`s22`, `s28`, `s33`) and the buffers at 48, 72 and 104 (`s37`, `s4
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_5d7b6841
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf notIn_apart)
 open X86.Pilot.DropSeq (F F_ret saves savesOk saves_off savesOk_spec nw ld ptr_eval cz_eval az_eval dec_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq own_later wmap fmap eff_app pt_mid pt_cl com_eff free_step
@@ -227,7 +227,7 @@ theorem d4_pre [Labels] (hpre : Pre m) {d : MachineData} (hrsp : rspOf d = F m)
 
 /-- **`Drop4` on the `Vec<(u32, Vec<RHint>)>`'s elements.** -/
 theorem s13 [XHost] {k : Nat} (hp : Placed code k)
-    (hd4 : Spec (Labels.label X86.Code.F.Drop_4.sym) Drop4.Pre Drop4.Post) (hpre : Pre m) {st : MachineState}
+    (hd4 : Spec (Labels.label X86.Code.F.Drop_41d1754b.sym) Drop4.Pre Drop4.Post) (hpre : Pre m) {st : MachineState}
     (h : At k 13 m (L13 m) [(.r12, pM m)] false st) :
     Eventually (stepX) (At k 18 m (L18 m) (rsA m (ptrOf m.dmem (fa (pM m) 24))) false) st := by
   have c := hpre.core

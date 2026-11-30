@@ -52,7 +52,7 @@ theorem cn_out (h : Pre D TP m) (hD : CnD D V m B d) (hi : TaskIn (cnF D m B) d 
     · exact .inr hp
 
 /-- **`Tasks` from `New_call_11`'s contract.** -/
-theorem cnTasks (h11 : Spec (Labels.label X86.Code.F.New_call_11.sym) FillCounts.Pre FillCounts.Post)
+theorem cnTasks (h11 : Spec (Labels.label X86.Code.F.New_call_10801be7.sym) FillCounts.Pre FillCounts.Post)
     (h : Pre D TP m) (hD : CnD D V m B d) : Tasks (cnF D m B) d := by
   have h' : Spec (callOf d) FillCounts.Pre FillCounts.Post := by rw [hD.call]; exact h11
   exact tasks_of h' (fun _ _ _ hs he hi => cn_pre h hD hi hs he) fun _ _ _ _ hs he hi hq => cn_out h hD hi hs he hq

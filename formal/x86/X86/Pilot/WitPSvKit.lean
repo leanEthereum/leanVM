@@ -4,7 +4,7 @@ public import X86.Pilot.WitPChalKit2
 public import X86.Pilot.WitPSmp
 public import X86.Pilot.StackOpenHeadPs2
 public import X86.Pilot.StackOpenHeadKit3
-public import X86.Code.F.Sample_vec
+public import X86.Code.F.Sample_vec_3beaba58
 
 /-!
 # `Witness::prove`'s `sample_vec` calls: the kit
@@ -25,7 +25,7 @@ open X86.Pilot.StackOpenHead (stream_congr merkle_congr)
 @[expose] public section
 
 /-- `sample_vec`'s label. -/
-def svL : Label := X86.Code.F.Sample_vec.sym
+def svL : Label := X86.Code.F.Sample_vec_3beaba58.sym
 
 section
 variable [XHost] [AllocModel]

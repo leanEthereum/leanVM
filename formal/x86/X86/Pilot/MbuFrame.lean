@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.MulBaseUnreduced
 public import X86.Sym.Facts
-public meta import X86.Code.F.Mul_base_unreduced
+public meta import X86.Code.F.Mul_base_unreduced_c2f8be89
 public meta import X86.Sym
 
 /-!
@@ -25,7 +25,7 @@ variable [XHost]
 def PostS (m m' : MachineData) : Prop :=
   Post m m' ∧ SameOutside m.dmem m'.dmem (InRange (reg m .rdi) 256) ∧ Saved m m'
 
-theorem spec {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced.code k) : Spec (Host.addrOf k) Pre PostS := by
+theorem spec {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code k) : Spec (Host.addrOf k) Pre PostS := by
   intro m hpre
   obtain ⟨hmi, hni, hai, hmo, hno, hao, hms, hns, hio, his, hos⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(reg m .rsi, 128), (reg m .rdi, 256), (rspOf m, 8)]

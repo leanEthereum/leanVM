@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.WitPH338W
+public import X86.Pilot.WitPH333M
+public import X86.Pilot.WitPWalksKit
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 public import X86.Pilot.ConstraintsProveKit2
 
 /-!

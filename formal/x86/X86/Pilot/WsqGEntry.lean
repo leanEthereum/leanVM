@@ -10,7 +10,7 @@ public import X86.Pilot.WsqEntry
 
 namespace X86.Pilot.WsqGEntry
 
-open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries
+open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries_4a2092a6
 open X86.Pilot.WsqWalks X86.Pilot.WsqModel X86.Pilot.WsqEntry
 
 @[expose] public section

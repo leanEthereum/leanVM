@@ -22,6 +22,7 @@ pub fn iota_bit(round: usize, z: usize) -> bool {
 }
 
 /// `pi(rho(theta(a)))`, over any XOR group.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn linear<T: Copy + Default>(a: &[T], out: &mut [T], xor: impl Fn(T, T) -> T) {
     let mut c = [T::default(); 5 * 64];
     for x in 0..5 {

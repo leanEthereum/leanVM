@@ -149,45 +149,6 @@ theorem limFix_mem {lim : List (Nat × Nat × Nat)} (h : limFix lim = true) {p :
 section
 variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-theorem fwF_stack (hpre : Pre C I K m) (hK : 32 ≤ K) {lim : List (Nat × Nat × Nat)} (hlim : limFix lim = true)
-    {q : BitVec 64} (hq : FW m lim q) : InRange (Stack K m).1 (Stack K m).2 q := by
-  obtain ⟨p, hp, h1, h2⟩ := hq
-  obtain ⟨l1, l2, -⟩ := limFix_mem hlim hp
-  obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  obtain ⟨e0, -⟩ := b0_toNat hpre hK
-  rw [inStack_iff hpre]
-  omega
-
-theorem fwF_fix (hpre : Pre C I K m) (hK : 32 ≤ K) {lim : List (Nat × Nat × Nat)} (hlim : limFix lim = true) :
-    ∀ p ∈ fixW m, ∀ i < 8, ¬FW m lim (B m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i) := by
-  intro p hp i hi ⟨w, hw, h1, h2⟩
-  obtain ⟨-, -, l3⟩ := limFix_mem hlim hw
-  obtain ⟨e0, eB⟩ := b0_toNat hpre hK
-  have ho : p.1 = 48 ∨ p.1 = 144 ∨ p.1 = 152 ∨ p.1 = 368 ∨ p.1 = 624 := by
-    simp only [fixW, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp
-  have e : (B m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i).toNat = (B m).toNat + (p.1 + i) := by
-    rw [b_add]; exact fa_toNat hpre (by omega)
-  rw [e] at h1 h2
-  rcases ho with ho | ho | ho | ho | ho
-  · have a := l3 (80, 88) (by simp [avoidF]); simp only [] at a; omega_only [h1, h2, e0, eB, a, ho, hi]
-  · have a := l3 (176, 192) (by simp [avoidF]); simp only [] at a; omega_only [h1, h2, e0, eB, a, ho, hi]
-  · have a := l3 (176, 192) (by simp [avoidF]); simp only [] at a; omega_only [h1, h2, e0, eB, a, ho, hi]
-  · have a := l3 (400, 408) (by simp [avoidF]); simp only [] at a; omega_only [h1, h2, e0, eB, a, ho, hi]
-  · have a := l3 (656, 664) (by simp [avoidF]); simp only [] at a; omega_only [h1, h2, e0, eB, a, ho, hi]
-
-theorem fwF_sv (hpre : Pre C I K m) (hK : 32 ≤ K) {lim : List (Nat × Nat × Nat)} (hlim : limFix lim = true) :
-    ∀ p ∈ svWs m, ∀ i < 8, ¬FW m lim (SA m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 i) := by
-  intro p hp i hi ⟨w, hw, h1, h2⟩
-  obtain ⟨-, l2, -⟩ := limFix_mem hlim hw
-  obtain ⟨g1, g2, g3, -⟩ := geo hpre
-  obtain ⟨e0, -⟩ := b0_toNat hpre hK
-  have ho : p.1 ≤ 48 := by
-    simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add, sa_toNat hpre (by omega)] at h1 h2
-  omega
-
 end
 
 end

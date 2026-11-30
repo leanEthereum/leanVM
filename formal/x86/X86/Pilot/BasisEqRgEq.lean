@@ -13,7 +13,7 @@ the entry had it: walks keep the registry and data memory (`regInv_same`), `eq_t
 
 namespace X86.Pilot.BasisEq
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Basis_eq_part
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Basis_eq_part_396ddf76
 open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 open X86.Pilot.FromSums (eqL inR_ex none_of_kept eqT_congr)
 

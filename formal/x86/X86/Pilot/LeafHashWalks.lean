@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Sym.Div
-public import X86.Code.F.Hash
-public meta import X86.Code.F.Hash
+public import X86.Code.F.Hash_d0f4fd82
+public meta import X86.Code.F.Hash_d0f4fd82
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -18,7 +18,7 @@ walks across the divisions continue in one environment (`wD1`, `wD2`, from `divS
 
 namespace X86.Pilot.LeafHashWalks
 
-open X86.Sym X86.Code.F.Hash
+open X86.Sym X86.Code.F.Hash_d0f4fd82
 
 @[expose] public section
 

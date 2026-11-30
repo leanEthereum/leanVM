@@ -157,6 +157,7 @@ impl Inputs<'_> {
 /// instance, slot `s` being lane `s % 25` of the state after `depth * (s / 25)` rounds: every state a segment starts
 /// from, the output not being committed. With `keep`, returns the state each round applies `chi` to, sliced, round
 /// after round.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn run_block(depth: usize, inputs: Inputs, g: usize, keep: bool) -> Vec<u64> {
     let (mut state, mut u) = (vec![0u64; BLOCK_LEN], vec![0u64; BLOCK_LEN]);
     let (state, u) = (
@@ -231,6 +232,7 @@ fn run_blocks(shape: Shape, inputs: Inputs, keep: bool) -> Vec<Vec<u64>> {
 /// `m` below the segment count, is slot `25 * m + l`, one word per instance. The slots past them are the caller's: in
 /// the VM other columns ride them (`lean_vm_core::cpu::keccak_value`). The blocks after the last input are run once,
 /// as the padding block.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [F64]) {
     let n = shape.n();
     assert!(inputs.len() <= n);
@@ -262,6 +264,7 @@ impl Witness {
     ///
     /// - `committed` is laid out as [`commit_states`] writes it.
     /// - The blocks past the last input are the padding block.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_committed(shape: Shape, instances: usize, committed: &[F64]) -> Self {
         let n = shape.n();
         assert!(instances <= n && committed.len() >= STATE_LANES * n);

@@ -31,11 +31,6 @@ structure TFix (m : MachineData) (t : Nat) (d0 : DataMem) (st : MachineState) : 
   k0 : Kept m.dmem d0
   kd : Kept d0 st.data.dmem
 
-/-- The turn's head as the base of its `TFix`. -/
-theorem AtL3.tfix {k t : Nat} {m : MachineData} {st : MachineState} (h : AtL3 k m t st) :
-    TFix m t st.data.dmem st :=
-  ⟨h.cf, h.fw, h.order, SameOutside.refl _ _, fun _ _ => rfl, h.bd, h.bd.kp, fun _ h => h⟩
-
 /-- A walk's writes miss the table order's bytes (region offsets 456 to 462). -/
 def odOk (lim : List (Nat × Nat × Nat)) : Bool := lim.all fun q => decide (q.2.2 ≤ 456) || decide (462 ≤ q.2.1)
 

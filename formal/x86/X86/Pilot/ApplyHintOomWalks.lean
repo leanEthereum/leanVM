@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ApplyHintWalks
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ return (700, `.L_62`) the box goes to RAX through the pops to `retq`. Region 0 i
 
 namespace X86.Pilot.ApplyHint
 
-open X86.Sym X86.Code.F.Execute_apply_hint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48
 
 @[expose] public section
 

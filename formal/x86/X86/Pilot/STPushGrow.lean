@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.STPushDefs
 public import X86.Pilot.GrowNNOne
-public import X86.Code.F.Grow_one
-public meta import X86.Code.F.Push
+public import X86.Code.F.Grow_one_62a63721
+public meta import X86.Code.F.Push_e369d0fd
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ public meta import X86.Sym
 namespace X86.Pilot.STPush
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrowKit
-  X86.Pilot.STPushWalks X86.Code.F.Push
+  X86.Pilot.STPushWalks X86.Code.F.Push_e369d0fd
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one.sym
+def growL : Label := X86.Code.F.Grow_one_62a63721.sym
 
 variable [AllocModel]
 

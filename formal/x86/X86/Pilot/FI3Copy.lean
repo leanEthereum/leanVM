@@ -11,7 +11,7 @@ Back from turn `j`'s call (`AtC`), `wC` copies the `Coord` from the frame at 48 
 
 namespace X86.Pilot.FI3
 
-open X86.Sym X86.Code.F.From_iter_3 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section

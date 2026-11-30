@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.RoundKit
-public meta import X86.Code.F.Round
+public meta import X86.Code.F.Round_2cec2052
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ coefficients written and the call to `add_round_poly` reached (`wS`, `Arp`).
 namespace X86.Pilot.Round
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.RoundWalks
-  X86.Code.F.Round
+  X86.Code.F.Round_2cec2052
 open X86.Pilot.AddScalar (keep_of inRange_le)
 
 @[expose] public section

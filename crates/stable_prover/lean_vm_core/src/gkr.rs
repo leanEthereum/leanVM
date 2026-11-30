@@ -43,6 +43,7 @@ pub fn y_grind(step: usize, last: bool) -> u32 {
 ///
 /// Per layer: a grind and the combiner `λ`, the sumcheck rounds, the trees' children, then a grind and `(u_0, u_1)`, or
 /// `u_0` in a binary layer.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn prove_products(
     trees: [(Vec<F128>, Ones); N_BUS_TREES],
     ps: &mut ProverState,
@@ -179,6 +180,7 @@ impl Layer {
 
     /// The sumcheck rounds of the claim on `Ṽ_i(point)`, the trees batched by `λ`: their challenges `χ`, and each
     /// tree's children at the end, its rows folded to one.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn sumcheck(
         mut self,
         point: &[F128],
@@ -213,6 +215,7 @@ impl Layer {
     /// Each tree's round polynomial, the pairs of its rows weighted by `eq`: with `r`, of the rows with the lowest row
     /// variable bound to `r`, written over the spare buffers, which then hold the rows they replace; without, of the
     /// rows as they are, read in place.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn pass(&mut self, r: Option<F128>, eq: Option<&SplitEq>) -> Messages {
         let span = 2 * GROUP;
         let mut groups = 0;

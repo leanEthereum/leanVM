@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.FinishGrow1Kit
-public import X86.Code.F.Finish_grow
-public meta import X86.Code.F.Finish_grow
+public import X86.Code.F.Finish_grow_b9964e29
+public meta import X86.Code.F.Finish_grow_b9964e29
 public meta import X86.Pilot.FinishGrow1Kit
 public meta import X86.Sym
 
@@ -17,7 +17,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.FinishGrow1
 
-open X86.Sym X86.Code.F.Finish_grow X86.Alloc X86.AllocModel X86.Pilot.GrowKit
+open X86.Sym X86.Code.F.Finish_grow_b9964e29 X86.Alloc X86.AllocModel X86.Pilot.GrowKit
 open X86.Pilot.FinishGrow (zS_eval raxC raxC_eval)
 
 @[expose] public section

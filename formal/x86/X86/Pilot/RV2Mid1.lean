@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.RV2S44
 public import X86.Pilot.GrowAmortized
-public import X86.Code.F.Next_scalar
-public meta import X86.Code.F.Whir_replay_whir
+public import X86.Code.F.Next_scalar_de082897
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ namespace X86.Pilot.RV2
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf)
-open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir
+open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ theorem callOk_of {S : SState} (h1 : S.reg .rdi = some (.reg .r14)) (h2 : S.reg 
     (h6 : csOk S = true) : callOk S = true := by
   unfold callOk; rw [h1, h2, h3, h4, h5, h6] <;> decide
 
-def nsL : Label := X86.Code.F.Next_scalar.sym
+def nsL : Label := X86.Code.F.Next_scalar_de082897.sym
 
 variable [AllocModel] [XHost]
 

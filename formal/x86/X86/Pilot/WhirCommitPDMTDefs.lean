@@ -1,6 +1,17 @@
 module
 
-public import X86.Pilot.WhirCommitPDME
+public import X86.Pilot.WhirCommitPDMDefs
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Pilot.WhirCommitWalks
+public import X86.Code.F.Whir_commit_words_41efdcb8
+public import X86.Sym
+public import X86.Pilot.WhirCommitPDSDefs
+public import X86.Pilot.WhirCommitPDWalks
+public import X86.Sym.Div
+public import X86.Pilot.WhirCommitPDKit
+public import X86.Pilot.WhirCommitPBKit
+public import X86.Pilot.AllocZeroed
 
 /-!
 # `commit_words`: the cuts of a turn of the tree's loop

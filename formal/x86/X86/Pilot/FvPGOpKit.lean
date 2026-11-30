@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.FvPGOpErr
+public import X86.Pilot.FvPGKit
+public import X86.Pilot.FvPGOpWalks
 
 /-!
 # `leanvm_fv_prove`'s guest: the instructions' loop's kit

@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.ExecScalarsLinkStepE
+public import X86.Pilot.ExecScalarsLinkSlot
 
 /-!
 # `cpu::execute::execute_scalars`: the edge pushed, the memory after

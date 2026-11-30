@@ -29,6 +29,7 @@ impl BitFold {
     /// # Panics
     ///
     /// Panics unless a row is a whole number of bytes.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn new(weights: &[F128]) -> Self {
         let (bytes, rest) = weights.as_chunks::<8>();
         assert!(rest.is_empty(), "a row is a whole number of bytes");

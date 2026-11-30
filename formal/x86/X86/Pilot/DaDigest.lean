@@ -4,8 +4,8 @@ public import X86.Pilot.DaDigestModel
 public import X86.Pilot.SkipSamples
 public import X86.Pilot.Memcpy
 public import X86.Pilot.Partial16
-public import X86.Code.F.Da_digest
-public meta import X86.Code.F.Da_digest
+public import X86.Code.F.Da_digest_f98daad0
+public meta import X86.Code.F.Da_digest_f98daad0
 public meta import X86.Sym
 
 /-!
@@ -22,19 +22,19 @@ sponge at B + 24, the hash buffer at B + 352, the seeded sponge at B + 416, the 
 
 namespace X86.Pilot.DaDigest
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Da_digest
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Da_digest_f98daad0
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr absorb_spec byte_even_of_word)
 open X86.Pilot.DaDigestModel
 
 @[expose] public section
 
-def labL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.12"
-def khL : Label := "_RNvNtCskJOmfFTGJj7_8verifier4hash11keccak_hash"
-def newL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge3new"
-def absL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6absorb"
-def dupL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6duplex"
-def smpL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6sample"
+def labL : Label := ".Lanon.2db3825d76d2"
+def khL : Label := "_RNvNtCsfS5akGJsFWA_8verifier4hash11keccak_hash"
+def newL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge3new"
+def absL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6absorb"
+def dupL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6duplex"
+def smpL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6sample"
 
 /-- The stack (region 0, from RSP - 2152), the output (1), the root option (2), the label (3, at its label). -/
 def SA : SState := init [2160, 32, 33, 23] [(.rsp, .ptr 0 2152), (.rdi, .ptr 1 0), (.rsi, .ptr 2 0)] [(labL, 3)]

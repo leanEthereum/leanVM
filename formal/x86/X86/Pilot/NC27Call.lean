@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NC27Entry
-public import X86.Code.F.Transform_block
+public import X86.Code.F.Transform_block_d4d1c2fa
 
 /-!
 # `New_call_27`: the head's environment, the frame above `transform_block`'s window
@@ -9,11 +9,11 @@ public import X86.Code.F.Transform_block
 
 namespace X86.Pilot.NC27
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_27 X86.Pilot.NC27Walks
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_5cc2dc65 X86.Pilot.NC27Walks
 
 @[expose] public section
 
-def tfL : Label := X86.Code.F.Transform_block.sym
+def tfL : Label := X86.Code.F.Transform_block_d4d1c2fa.sym
 
 theorem ofIn {a q : BitVec 64} {n : Nat} (h : InRange a n q) : ∃ i < n, q = a + BitVec.ofNat 64 i := by
   refine ⟨(q - a).toNat, h, ?_⟩

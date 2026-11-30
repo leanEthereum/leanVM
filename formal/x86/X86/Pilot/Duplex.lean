@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.SpongeNew
-public import X86.Code.F.Duplex
-public meta import X86.Code.F.Duplex
+public import X86.Code.F.Duplex_e347ad61
+public meta import X86.Code.F.Duplex_e347ad61
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ count, decided together (`p_ok`), its count a word the state knows (`withKnownLi
 
 namespace X86.Pilot.Duplex
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Duplex
+open X86.Sym X86.Model.Keccak X86.Code.F.Duplex_e347ad61
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 open X86.Pilot.SpongeNew (zS zS_eval kept3 kfL)

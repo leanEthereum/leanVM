@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_39
-public meta import X86.Code.F.New_call_39
+public import X86.Code.F.New_call_08289a04
+public meta import X86.Code.F.New_call_08289a04
 public meta import X86.Sym
 
 /-!
@@ -19,12 +19,12 @@ and after `malloc` (40), `block` (68) and `field::mul` (244). Each step's module
 
 namespace X86.Pilot.NC39Walks
 
-open X86.Sym X86.Code.F.New_call_39
+open X86.Sym X86.Code.F.New_call_08289a04
 
 @[expose] public section
 
-def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
-def mulL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
+def blockL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
+def mulL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul"
 
 def cuts : List Nat := [22, 60, 79, 83, 109, 132, 135, 160, 254]
 

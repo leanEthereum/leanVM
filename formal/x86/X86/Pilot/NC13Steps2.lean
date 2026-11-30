@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NC13Steps1
 public import X86.Pilot.Block
 import all X86.Pilot.NC13Walks
-public meta import X86.Code.F.New_call_13
+public meta import X86.Code.F.New_call_48a0ed0b
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ A read-only word kept (`envKeep`), the blocks done kept by a write to the stack 
 
 namespace X86.Pilot.NC13Steps2
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
 
 @[expose] public section
 
-def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
+def blockL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
 
 /-- An alias of a loaded pointer: the word at offset `o` of region `r0` is region `r`'s base. -/
 theorem alias_ld [Labels] {d : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64}

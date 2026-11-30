@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GrindNCall
 public import X86.Pilot.AddScalarPush
-public meta import X86.Code.F.Grind
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-! # `ProverState::grind`: the nonce test, the capacity test, the store's point through `grow_one` when full -/
@@ -10,7 +10,7 @@ public meta import X86.Sym
 namespace X86.Pilot.GrindN
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrindNWalks
-  X86.Code.F.Grind X86.Pilot.ProverTr
+  X86.Code.F.Grind_ce796b59 X86.Pilot.ProverTr
 open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM keep_of inRange_le cap_test self_ptr eval_ptrS growL)
 
 @[expose] public section

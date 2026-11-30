@@ -13,7 +13,7 @@ and `posix_memalign`'s confined contracts (`Libc.mallocWX`, `Libc.posixMemalignW
 
 namespace X86.Pilot.RustAllocNN
 
-open X86.Sym X86.Code.F.Rustc_rust_alloc X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_alloc_f38707ec X86.Alloc X86.AllocModel
 open X86.Pilot.RustAlloc
 
 @[expose] public section

@@ -2,7 +2,11 @@ module
 
 public import X86.Pilot.LayoutBuildTsKit
 public import X86.Pilot.LayoutBuildPadHead
-public import X86.Pilot.LayoutBuildCWalks
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Sym.Div
+public import X86.Code.F.Layout_build_449cb0cf
+public import X86.Sym
 
 /-!
 # `cpu::layout::build`: the counts' cuts

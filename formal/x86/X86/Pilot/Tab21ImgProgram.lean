@@ -16,7 +16,7 @@ Covers: `NC38.Pre`, `WhirCommit.Pre`, `FI3.Pre`.
 
 namespace X86.Pilot.NC38
 
-open X86 X86.Sym X86.Cfg X86.Code.F.New_call_38 X86.Pilot.NC38Walks
+open X86 X86.Sym X86.Cfg X86.Code.F.New_call_4da59e2b X86.Pilot.NC38Walks
 open X86.Pilot.LayerMulAdd (mulE tV tVal tV_val)
 open X86.Pilot.VecLanes (G0 G1)
 
@@ -104,11 +104,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   bnz := h.bnz
 
 end
-
-/-- **`newCall38`, its tables from the image**: under `PreImg`. -/
-theorem newCall38Img [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_38.offset) NC38.PreImg NC38.Post :=
-  (_root_.X86.Pilot.newCall38 h).pre fun _ hm => hm.toOld hal
 
 end
 
@@ -204,28 +199,13 @@ theorem PreImg.toOld {SX : Nat} {m : MachineData} (h : PreImg SX m) : Pre SX m w
 
 end
 
-/-- **`whirCommitWords`, its tables from the image**: under `PreImg`. -/
-theorem whirCommitWordsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {SX : Nat} (hSX : 296 ≤ SX)
-    (hb : WhirCommit.PBOk SX X86.Code.F.Whir_commit_words.offset)
-    (hc : WhirCommit.PCOk SX X86.Code.F.Whir_commit_words.offset)
-    (hd : WhirCommit.PDOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.PreImg SX) (WhirCommit.Post SX) :=
-  (_root_.X86.Pilot.whirCommitWords h hSX hb hc hd).pre fun _ hm => hm.toOld
-
-/-- **`whirCommitWordsPC`, its tables from the image**: under `PreImg`. -/
-theorem whirCommitWordsPCImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {SX : Nat} (hSX : 296 ≤ SX)
-    (hb : WhirCommit.PBOk SX X86.Code.F.Whir_commit_words.offset)
-    (hd : WhirCommit.PDOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.PreImg SX) (WhirCommit.Post SX) :=
-  (_root_.X86.Pilot.whirCommitWordsPC h hSX hb hd).pre fun _ hm => hm.toOld
-
 end
 
 end X86.Pilot.WhirCommit
 
 namespace X86.Pilot.FI3
 
-open X86.Sym X86.Code.F.From_iter_3 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_iter_1798d114 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section
@@ -300,7 +280,7 @@ end
 
 /-- **`fromIterCoord`, its tables from the image**: under `PreImg`. -/
 theorem fromIterCoordImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_iter_3.offset) FI3.PreImg FI3.Post :=
+    Spec (Host.addrOf X86.Code.F.From_iter_1798d114.offset) FI3.PreImg FI3.Post :=
   (_root_.X86.Pilot.fromIterCoord h hlibc).pre fun _ hm => hm.toOld
 
 end

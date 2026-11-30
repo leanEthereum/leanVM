@@ -3,7 +3,7 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.SweepPVProgram
 public import X86.Pilot.NC6Spec
-public import X86.Code.F.New_call_6
+public import X86.Code.F.New_call_2f8a699f
 public import X86.Code.Placed
 
 /-!
@@ -21,11 +21,12 @@ namespace X86.Pilot
 
 /-- **The pool task of `keccak_gkr::table::write_pairs`** (`New_call_6`): its contract at its address in the program,
 `block`'s and `pair_values`' contracts discharged. -/
-theorem writePairsTask [XHost] (h : Host.prog = X86.Code.prog) (P : NC6Model.PV) :
-    Spec (Host.addrOf X86.Code.F.New_call_6.offset) (NC6Model.Pre P) (NC6Model.Post P) :=
-  NC6Model.spec (X86.Code.F.New_call_6.placed h)
-    (Spec.at_entry (X86.Code.F.Stable_parallel_block.placed h) X86.Code.F.Stable_parallel_block.entry_at (block h))
-    (Spec.at_entry (X86.Code.F.Table_pair_values.placed h) X86.Code.F.Table_pair_values.entry_at (pairValues h))
+theorem writePairsTask [XHost] (h : Host.prog = X86.Code.prog) (P : NC6Model.PV)
+    (hPairValues : Spec (Host.addrOf X86.Code.F.Table_pair_values_4db91217.offset) PairValuesModel.Pre PairValuesModel.Post) :
+    Spec (Host.addrOf X86.Code.F.New_call_2f8a699f.offset) (NC6Model.Pre P) (NC6Model.Post P) :=
+  NC6Model.spec (X86.Code.F.New_call_2f8a699f.placed h)
+    (Spec.at_entry (X86.Code.F.Stable_parallel_block_433b8b13.placed h) X86.Code.F.Stable_parallel_block_433b8b13.entry_at (block h))
+    (Spec.at_entry (X86.Code.F.Table_pair_values_4db91217.placed h) X86.Code.F.Table_pair_values_4db91217.entry_at (hPairValues))
 
 end
 

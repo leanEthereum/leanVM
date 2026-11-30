@@ -73,6 +73,7 @@ impl ProverData {
 /// Only the lanes that carry data are encoded. The others' codewords are zero, and lane `t` of a row is message block
 /// `n_lanes - 1 - t`, so the absent lanes' zeros lead the leaf, where their whole blocks of zeros are one sponge state
 /// every leaf shares (Annex B, `sec:pcs-opt`).
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> ProverData {
     assert!(log_inv_rate >= MIN_LOG_INV_RATE && log_n > INITIAL_FOLDING_FACTOR);
     let log_rows = log_n - INITIAL_FOLDING_FACTOR;
@@ -107,6 +108,7 @@ fn commit_ext(message: &[F128], log_msg_cols: usize, log_lanes: usize, log_inv_r
 
 /// The oracle of `message`'s codeword on `2^log_domain` rows of `row_words`, leaves of `leaf_words`: the message lane
 /// by lane or row by row ([`AdditiveNttF64::encode`]).
+#[cfg_attr(leanvm_fv, inline(never))]
 fn commit_words(
     message: &[F64],
     row_words: usize,
@@ -192,6 +194,7 @@ impl Dense {
 }
 
 impl FoldRounds for Dense {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn table(&mut self) -> FoldTable {
         let (f, low) = (&self.f, self.low);
         let n_chunks = low.div_ceil(CHUNK);
@@ -242,6 +245,7 @@ fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<u
 
 /// Prove the weighted claim `<W, f>` on the stack `f` committed in `committed`, `level0` holding its lanes and the
 /// weight `W` as terms. The caller has bound the commitment and every claim the weight batches.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRounds, committed: ProverData) {
     let levels = config.folds.len();
     fold_rounds(ps, &mut level0, config.folds[0]);

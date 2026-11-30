@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.FoldReduceWalks
-public meta import X86.Code.F.Stable_parallel_fold_reduce
+public meta import X86.Code.F.Stable_parallel_fold_reduce_e8bfc546
 public meta import X86.Sym
 public meta import X86.Pilot.FoldReduceWalks
 
@@ -14,7 +14,7 @@ the states' facts the originals' checks leave out (R13 untouched) are decided in
 
 namespace X86.Pilot.FoldReduceWalks
 
-open X86 X86.Sym X86.Code.F.Stable_parallel_fold_reduce
+open X86 X86.Sym X86.Code.F.Stable_parallel_fold_reduce_e8bfc546
 
 @[expose] public section
 
@@ -31,36 +31,12 @@ theorem wA_r13 : keeps wA.S0 [.r13] = true := by
   rw [e]
   decide +kernel
 
-theorem wB_r13 : keeps wB.S1 [.r13] = true := by
-  have e := wB.symm.trans vB
-  injection e with e
-  injection e with _ e
-  injection e with e
-  injection e with _ e
-  rw [e]
-  decide +kernel
-
 theorem wC_r13 : keeps wC.S0 [.r13] = true := by
   have e := wC.symm.trans vC
   injection e with e
   injection e with e
   injection e with _ e
   rw [e]
-  decide +kernel
-
-theorem wL_r13 : keeps wL.S0 [.r13] = true ∧ keeps wL.S1 [.r13] = true ∧ keeps wL.S2 [.r13] = true ∧
-    keeps wL.S3 [.r13] = true := by
-  have e := wL.symm.trans vL
-  injection e with e
-  injection e with e0 e
-  injection e with e1 e
-  injection e with e2 e
-  injection e with e3 _
-  injection e0 with _ e0
-  injection e1 with _ e1
-  injection e2 with _ e2
-  injection e3 with _ e3
-  rw [e0, e1, e2, e3]
   decide +kernel
 
 end

@@ -16,7 +16,7 @@ contracts restoring it.
 
 namespace X86.Pilot.TfB
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Transform_block
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Transform_block_d4d1c2fa
 open X86.Pilot.DispatchAlloc (RegKept)
 
 @[expose] public section

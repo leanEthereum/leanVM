@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.LayoutOfTurnS174
+public import X86.Pilot.LayoutOfTurnDefs4
+public import X86.Pilot.LayoutOfTurnS107c
+public import X86.Pilot.LayoutOfTurnPulled2
 public import X86.Pilot.LayoutOfTurnWalks4
 
 /-!

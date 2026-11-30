@@ -15,6 +15,7 @@ const HINT_WORDS: usize = 11;
 
 impl Program {
     /// The compiled program, which [`Self::from_bytes`] reads back.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn to_bytes(&self) -> Vec<u8> {
         let n_hints = self.hints.iter().map(|(_, hints)| hints.len()).sum();
         let mut w = Vec::new();
@@ -34,6 +35,7 @@ impl Program {
 
     /// The program `bytes` encode, `None` unless they encode a program a power of two long, at most
     /// `2^MAX_LOG_BYTECODE`, its hints at pcs inside it, in order.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader(bytes);
         let [main_frame, n, n_hints] = r.words()?;
@@ -95,6 +97,7 @@ fn dest_words(d: BitsDest) -> [u32; 2] {
     }
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn op_words(op: &Op) -> Vec<u32> {
     match *op {
         Op::Xor { a, b, c } => vec![0, a, b, c],
@@ -121,6 +124,7 @@ fn op_words(op: &Op) -> Vec<u32> {
 }
 
 /// A hint's tag and fields, and the list or name bytes after its record.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn hint_words(hint: &RHint) -> (Vec<u32>, Vec<u8>) {
     let none = Vec::new();
     match hint {
@@ -205,6 +209,7 @@ fn u64_at(w: &[u32], i: usize) -> u64 {
     u64::from(w[i]) | u64::from(w[i + 1]) << 32
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn op(w: [u32; OP_WORDS]) -> Option<Op> {
     Some(match w[0] {
         0 => Op::Xor {
@@ -285,6 +290,7 @@ impl Reader<'_> {
     }
 
     /// The hint of the record `w`, its pc first, and its list or name.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn hint(&mut self, w: [u32; HINT_WORDS]) -> Option<RHint> {
         let w = &w[1..];
         Some(match w[0] {

@@ -36,11 +36,11 @@ def cls (t : Nat) : Option Nat := if t = 4 ∨ t = 6 ∨ t = 7 then some 16 else
 /-- `.LJTI92_0`'s entries. -/
 def jtLab (t : Nat) : Label :=
   match cls t with
-  | some 16 => ".LDrop_4_6"
-  | some _ => ".LDrop_4_5"
-  | none => ".LDrop_4_8"
+  | some 16 => ".LDrop_41d1754b_6"
+  | some _ => ".LDrop_41d1754b_5"
+  | none => ".LDrop_41d1754b_8"
 
-def jtL : Label := ".LJTI85_0"
+def jtL : Label := ".LJTI.Drop_41d1754b.0"
 
 theorem cls_cases (t : Nat) : cls t = none ∨ cls t = some 16 ∨ cls t = some 8 := by
   unfold cls; by_cases h1 : t = 4 ∨ t = 6 ∨ t = 7 <;> by_cases h2 : t = 15 <;> simp [h1, h2]

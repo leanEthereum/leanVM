@@ -11,7 +11,7 @@ The pilot's walk over `wstep (Wt m)`, `Wt m` the output (its leaf's `writesWithi
 
 namespace X86.Pilot.LanesOfCells
 
-open X86.Sym X86.Code.F.Keccak_lanes_of_cells
+open X86.Sym X86.Code.F.Keccak_lanes_of_cells_4e45055c
 
 @[expose] public section
 

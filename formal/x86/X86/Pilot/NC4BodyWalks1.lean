@@ -16,11 +16,11 @@ each row of the zeroing loop (61), the row at `58592 + RAX` a region of its own,
 
 namespace X86.Pilot.NC4BodyWalks1
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks
 
 @[expose] public section
 
-def lsL : Label := "_RNvMNtCs11sAhps5gAM_17stable_keccak_gkr5layerNtB2_5Layer5state"
+def lsL : Label := "_RNvMNtCs115nMNGgPDe_17stable_keccak_gkr5layerNtB2_5Layer5state"
 
 /-- The task's head: the zero source. -/
 def SZ0 : SState := fr []

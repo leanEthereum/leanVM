@@ -13,14 +13,14 @@ every slot access is at a constant offset: for `j = 0` back to the head (`p0 a`)
 
 namespace X86.Pilot.LayoutOfTurnWalks
 
-open X86.Sym X86.Code.F.Layout_layout_of
+open X86.Sym X86.Code.F.Layout_layout_of_b7fbef7d
 
 @[expose] public section
 
 /-- The cuts without the slot store's. -/
 def tc2 : List Nat := [50, 55, 94, 101, 107, 141, 145, 169, 174, 185, 227, 242, 245, 262, 280, 289, 298, 302, 306]
 
-def fiL : Label := "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec21spec_from_iter_nestedINtB6_3VecNtNtCsadhuIQTyA0g_\
+def fiL : Label := "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec21spec_from_iter_nestedINtB6_3VecNtNtCs6aX68PUoJQI_\
   19stable_lean_vm_core4leaf5CoordEINtB4_18SpecFromIterNestedB13_INtNtNtNtCseszRub6T7n2_4core4iter8adapters3map3\
   MapINtNtNtB2v_5slice4iter4IterNtNtB17_6tables1CENCNCNvMs0_B3D_NtB3D_5Table7flushes00EE9from_iterB17_"
 
@@ -67,12 +67,6 @@ def ok1 (a : Nat) (ls : List Leaf) : Bool :=
       slotOk l3.S 1 a && writesWithin l3.S [(0, 8, 16), (0, 160, 184), (0, 520 + 24 * a, 544 + 24 * a)] &&
       l3.S.regions == [960, 456]
   | _ => false
-
-theorem p0_ok : (List.range 16).all (fun a => match run code jumps tc2 107 (T107 0 a) with
-    | some ls => ok0 a ls | none => false) = true := by decide +kernel
-
-theorem p1_ok : (List.range 16).all (fun a => match run code jumps tc2 107 (T107 1 a) with
-    | some ls => ok1 a ls | none => false) = true := by decide +kernel
 
 /-- **A decided family of walks**: each member's leaves, with their property. -/
 theorem famL {n : Nat} {f : Nat → Option (List Leaf)} {P : Nat → List Leaf → Bool}

@@ -6,8 +6,8 @@ public import X86.Pilot.AccReduce
 public import X86.Pilot.EndRun
 public import X86.Pilot.DaDigestModel
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_25
-public meta import X86.Code.F.New_call_25
+public import X86.Code.F.New_call_def13893
+public meta import X86.Code.F.New_call_def13893
 public meta import X86.Sym
 
 /-!
@@ -23,16 +23,16 @@ turn in their spill slots, so every invariant but the one before `reduce` is fra
 
 namespace X86.Pilot.InduceBasisTask
 
-open X86.Sym X86.Model X86.Code.F.New_call_25
+open X86.Sym X86.Model X86.Code.F.New_call_def13893
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 open X86.Pilot.FieldMul (tableAddr)
 open X86.Pilot.ReduceMap (red64)
 
 @[expose] public section
 
-def axpyL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field4axpy"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def axpyL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field4axpy"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x818mul_base_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

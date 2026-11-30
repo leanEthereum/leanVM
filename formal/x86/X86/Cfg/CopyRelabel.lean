@@ -17,6 +17,7 @@ a layout is unchanged. When two label maps `L` and `L'` agree through `σ` (`Lab
 def ConstExpr.relabel (σ : Label → Label) : ConstExpr → ConstExpr
   | .label l => .label (σ l)
   | .gotSlot l => .gotSlot (σ l)
+  | .tpoff l => .tpoff (σ l)
   | .int64 i => .int64 i
   | .before_current_instruction => .before_current_instruction
   | .after_current_instruction => .after_current_instruction
@@ -118,6 +119,10 @@ def Operation.relabel {w} (σ : Label → Label) : Operation w → Operation w
   | .bzhi x0 x1 x2 => .bzhi x0 (x1.relabel σ) x2
   | .movbe x0 x1 => .movbe (x0.relabel σ) (x1.relabel σ)
   | .cmpxchg x0 x1 x2 => .cmpxchg x0 (x1.relabel σ) x2
+  | .xadd x0 x1 x2 => .xadd x0 (x1.relabel σ) x2
+  | .lockInc x0 => .lockInc (x0.relabel σ)
+  | .lockDec x0 => .lockDec (x0.relabel σ)
+  | .pause => .pause
   | .ud2 => .ud2
   | .jcc x0 x1 => .jcc x0 (σ x1)
   | .jmp x0 => .jmp (x0.relabel σ)
@@ -220,6 +225,7 @@ def Directive.relabelSized (σ : Label → Label) (c : Kraken.Sized Directive) :
 structure LabelsRel (σ : Label → Label) (L L' : Labels) : Prop where
   label : ∀ l, @Labels.label L' (σ l) = @Labels.label L l
   gotSlot : ∀ l, @Labels.gotSlot L' (σ l) = @Labels.gotSlot L l
+  tpoff : ∀ l, @Labels.tpoff L' (σ l) = @Labels.tpoff L l
 
 section
 variable {σ : Label → Label} {L L' : Labels} (h : LabelsRel σ L L') {A : AddressSize}
@@ -230,6 +236,7 @@ theorem ConstExpr.interp_relabel (c : ConstExpr) (p : Std.Rco Int64) :
   induction c with
   | label l => exact h.label l
   | gotSlot l => exact h.gotSlot l
+  | tpoff l => exact h.tpoff l
   | add a b iha ihb => simp only [ConstExpr.relabel, ConstExpr.interp, iha, ihb]
   | sub a b iha ihb => simp only [ConstExpr.relabel, ConstExpr.interp, iha, ihb]
   | _ => rfl

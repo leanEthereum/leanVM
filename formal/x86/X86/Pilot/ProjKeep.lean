@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.ProjCall
+public import X86.Pilot.ProjJoin
+public import X86.Code.F.Project_97fe86b2
+public import X86.Sym
 
 /-!
 # `Terms::project`: what keeps the parts

@@ -11,11 +11,11 @@ returned, or its word passed to `dlog` and on to `tailC`.
 
 namespace X86.Pilot.ExecDlogAt
 
-open X86.Sym X86.Code.F.Execute_dlog_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
-def dlogL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4dlog"
+def dlogL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4dlog"
 
 section
 variable [XHost] [AllocModel]

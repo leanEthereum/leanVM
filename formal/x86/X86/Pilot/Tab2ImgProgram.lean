@@ -13,7 +13,7 @@ Covers: `PermuteAvx2.Pre`, `KeccakOutputs.Pre`, `PathRange.Pre`, `LanesOfCells.P
 
 namespace X86.Pilot.PermuteAvx2
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_a37c7c33
 open X86.Pilot.KeccakF (rcL rcBytes rc_word rcBytes_length tbl a leBytes rounds rounds_succ rounds_24)
 
 @[expose] public section
@@ -75,7 +75,7 @@ end
 
 /-- **`permuteAvx2`, its tables from the image**: under `PreImg`. -/
 theorem permuteAvx2Img [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Lanes_permute_2.offset) PermuteAvx2.PreImg PermuteAvx2.Post :=
+    Spec (Host.addrOf X86.Code.F.Lanes_permute_a37c7c33.offset) PermuteAvx2.PreImg PermuteAvx2.Post :=
   (_root_.X86.Pilot.permuteAvx2 h).pre fun _ hm => hm.toOld hal
 
 end
@@ -84,7 +84,7 @@ end X86.Pilot.PermuteAvx2
 
 namespace X86.Pilot.KeccakOutputs
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_call_9
+open X86.Sym X86.Model.Keccak X86.Code.F.New_call_b9e235f4
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
@@ -160,7 +160,7 @@ end
 
 /-- **`keccakOutputsTask`, its tables from the image**: under `PreImg`. -/
 theorem keccakOutputsTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_9.offset) KeccakOutputs.PreImg KeccakOutputs.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_b9e235f4.offset) KeccakOutputs.PreImg KeccakOutputs.Post :=
   (_root_.X86.Pilot.keccakOutputsTask h).pre fun _ hm => hm.toOld hal
 
 end
@@ -169,7 +169,7 @@ end X86.Pilot.KeccakOutputs
 
 namespace X86.Pilot.PathRange
 
-open X86.Sym X86.Code.F.Scheme_path_range
+open X86.Sym X86.Code.F.Scheme_path_range_62f08758
 
 @[expose] public section
 
@@ -198,7 +198,7 @@ end
 
 /-- **`pathRange`, its tables from the image**: under `PreImg`. -/
 theorem pathRangeImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Scheme_path_range.offset) PathRange.PreImg PathRange.Post :=
+    Spec (Host.addrOf X86.Code.F.Scheme_path_range_62f08758.offset) PathRange.PreImg PathRange.Post :=
   (_root_.X86.Pilot.pathRange h).pre fun _ hm => hm.toOld
 
 end
@@ -207,7 +207,7 @@ end X86.Pilot.PathRange
 
 namespace X86.Pilot.LanesOfCells
 
-open X86.Sym X86.Code.F.Keccak_lanes_of_cells
+open X86.Sym X86.Code.F.Keccak_lanes_of_cells_4e45055c
 
 @[expose] public section
 
@@ -254,7 +254,7 @@ end
 
 /-- **`lanesOfCells`, its tables from the image**: under `PreImg`. -/
 theorem lanesOfCellsImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Keccak_lanes_of_cells.offset) LanesOfCells.PreImg LanesOfCells.Post :=
+    Spec (Host.addrOf X86.Code.F.Keccak_lanes_of_cells_4e45055c.offset) LanesOfCells.PreImg LanesOfCells.Post :=
   (_root_.X86.Pilot.lanesOfCells h).pre fun _ hm => hm.toOld
 
 end
@@ -263,7 +263,7 @@ end X86.Pilot.LanesOfCells
 
 namespace X86.Pilot.FirstNonce
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce_b25aaf49
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 open X86.Pilot.KeccakOutputs (SP1 SP3 add_ofNat ofNat_toNat64 and_m32 permL SA saves)
@@ -323,7 +323,7 @@ end
 
 /-- **`firstNonce`, its tables from the image**: under `PreImg`. -/
 theorem firstNonceImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Lanes_first_nonce.offset) FirstNonce.PreImg FirstNonce.Post :=
+    Spec (Host.addrOf X86.Code.F.Lanes_first_nonce_b25aaf49.offset) FirstNonce.PreImg FirstNonce.Post :=
   (_root_.X86.Pilot.firstNonce h).pre fun _ hm => hm.toOld hal
 
 end

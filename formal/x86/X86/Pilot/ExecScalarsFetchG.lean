@@ -3,7 +3,7 @@ module
 public import X86.Pilot.ExecScalarsFetchWalks
 public import X86.Pilot.ExecScalarsGKeep2
 public import X86.Pilot.ExecScalarsHead
-public meta import X86.Code.F.Execute_execute_scalars
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExecPages X86.Pilot.
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsKeep
 open X86.Pilot.ExecScalarsCongr X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsMemAt
 open X86.Pilot.ExecScalarsGSpec X86.Pilot.ExecScalarsGKeep X86.Pilot.ExecScalarsHeadStep
-open X86.Code.F.Execute_execute_scalars
+open X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 

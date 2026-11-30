@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.BasisEqWalks
-public import X86.Pilot.EqTableSerial
+public import X86.Pilot.EqTableSerialOuter
 public import X86.Sym.Facts
 
 /-!

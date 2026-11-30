@@ -8,7 +8,7 @@ public import X86.Cfg.SpecWFoldState
 
 namespace X86.Pilot.FoldStateTask
 
-open X86.Sym X86.Code.F.New_call_12
+open X86.Sym X86.Code.F.New_call_f5c4ae36
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 

@@ -11,12 +11,12 @@ to `tailC`; `log_below` keeps the frame, the result and the window's bottom, whi
 
 namespace X86.Pilot.ExecLogAt
 
-open X86.Sym X86.Code.F.Execute_log_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
+open X86.Sym X86.Code.F.Execute_log_at_8d4fe02a X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
 open X86.Pilot.ExecDlogAt (cD loD hiD BoxD G)
 
 @[expose] public section
 
-def lbL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
+def lbL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
 
 theorem away_sub {d : DataMem} {s V V' : BitVec 64} {n n' : Nat} (h : Away d s V n) (h1 : V.toNat ≤ V'.toNat)
     (h2 : V'.toNat + n' ≤ V.toNat + n) : Away d s V' n' :=

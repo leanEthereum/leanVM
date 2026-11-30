@@ -18,7 +18,7 @@ callers ensure, a precondition the Rust does not state (`Pre.jB`). The output is
 
 namespace X86.Pilot.EmbedRun
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ def Fb (m : MachineData) : BitVec 64 := G m - BitVec.ofNat 64 64
 def T (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 1800
 
 /-- The tables: `.LCPI135_0`, then the loop's. -/
-def t0A : BitVec 64 := (Labels.label ".LCPI129_0").toBitVec
+def t0A : BitVec 64 := (Labels.label ".LCPI.Kernels_embed_run_82bfd8a1.0").toBitVec
 def tabA (i : Nat) : BitVec 64 := (Labels.label (tabL.getD i "")).toBitVec
 def tabR : List (BitVec 64 × Nat) := (List.range 16).map fun i => (tabA i, (tabB.getD i []).length)
 def allTabs : List (BitVec 64 × Nat) := (t0A, 32) :: tabR

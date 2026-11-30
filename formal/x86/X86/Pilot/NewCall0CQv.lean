@@ -24,36 +24,36 @@ open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes tbl)
 
 /-- `WHIR_QUERIES`' entries: each slice's label and length. -/
 def ents : List (Label × Nat) := [
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.19", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.20", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.21", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.22", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.23", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.24", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.25", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.26", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.27", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.28", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.29", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.29", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.30", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.31", 6),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.31", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.32", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.33", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.34", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.35", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.36", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.37", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.38", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.39", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.40", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.41", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.41", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.41", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.42", 6),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.42", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.42", 6),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.43", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.44", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.45", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.46", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.47", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.48", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.48", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.49", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.50", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.51", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.51", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.51", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.52", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.53", 6),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.52", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.54", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.55", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.56", 3),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.57", 3), (".Lanon.3825c34f5a8ce124acc549245dc313b3.58", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.59", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.60", 4),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.60", 4), (".Lanon.3825c34f5a8ce124acc549245dc313b3.61", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.62", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.62", 5),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.62", 5), (".Lanon.3825c34f5a8ce124acc549245dc313b3.63", 6),
-  (".Lanon.3825c34f5a8ce124acc549245dc313b3.64", 6), (".Lanon.3825c34f5a8ce124acc549245dc313b3.64", 6)
+  (".Lanon.2786522f2625", 3), (".Lanon.e9f0223d2fa8", 3),
+  (".Lanon.76c97ba07586", 3), (".Lanon.c5950975b986", 3),
+  (".Lanon.fc5727fd9e69", 4), (".Lanon.be09f9ffc523", 4),
+  (".Lanon.edff54fef1c6", 4), (".Lanon.f8b7fb2547fa", 4),
+  (".Lanon.0995d48daca8", 5), (".Lanon.782f4e5a319b", 5),
+  (".Lanon.2eb8277a3cfe", 5), (".Lanon.2eb8277a3cfe", 5),
+  (".Lanon.a1a046c5d508", 6), (".Lanon.f02a03995a72", 6),
+  (".Lanon.f02a03995a72", 6), (".Lanon.6a7b1cc3e06c", 3),
+  (".Lanon.11c6eeedf777", 3), (".Lanon.0bd2f27e4c87", 3),
+  (".Lanon.9ac426028ee5", 3), (".Lanon.56b3e54627d8", 4),
+  (".Lanon.f8d5577c74f1", 4), (".Lanon.eaccf4c4bffc", 4),
+  (".Lanon.a5081add2013", 4), (".Lanon.672fb22b7c0b", 5),
+  (".Lanon.6fde043e6cf4", 5), (".Lanon.6fde043e6cf4", 5),
+  (".Lanon.6fde043e6cf4", 5), (".Lanon.f0a29c90c644", 6),
+  (".Lanon.f0a29c90c644", 6), (".Lanon.f0a29c90c644", 6),
+  (".Lanon.e5da9e292788", 3), (".Lanon.f30fbe0cb32f", 3),
+  (".Lanon.3351bdcc888e", 3), (".Lanon.4a91c7efbf2b", 3),
+  (".Lanon.185f6e8837ec", 4), (".Lanon.d5b89f8caba6", 4),
+  (".Lanon.d5b89f8caba6", 4), (".Lanon.2d356e976c45", 4),
+  (".Lanon.3f2831b33a72", 5), (".Lanon.980ad457144f", 5),
+  (".Lanon.980ad457144f", 5), (".Lanon.980ad457144f", 5),
+  (".Lanon.e94aab5bd8ff", 6), (".Lanon.11ed89d6cea2", 6),
+  (".Lanon.e94aab5bd8ff", 6), (".Lanon.bf2426834171", 3),
+  (".Lanon.df45054c0c8f", 3), (".Lanon.f1fe652b92b2", 3),
+  (".Lanon.9fd69e8d751e", 3), (".Lanon.f37637ab0884", 4),
+  (".Lanon.c8eedda684ff", 4), (".Lanon.f191bc217aa2", 4),
+  (".Lanon.f191bc217aa2", 4), (".Lanon.20572012b20c", 5),
+  (".Lanon.122c98d1528e", 5), (".Lanon.122c98d1528e", 5),
+  (".Lanon.122c98d1528e", 5), (".Lanon.d5777f82ef5f", 6),
+  (".Lanon.a48f1e9c2311", 6), (".Lanon.a48f1e9c2311", 6)
 ]
 
 /-- The table's directives after its label: per entry the slice's address, then its length. -/
@@ -197,7 +197,7 @@ namespace X86.Pilot
 /-- **`verifier::whir::replay_whir` over the loaded image**: `replayWhir` with the query counts' bounds taken from
 `derive_config`'s table in the image. -/
 theorem replayWhirImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Whir_replay_whir.offset) NewCall0CQv.PreI RV2.Post :=
+    Spec (Host.addrOf X86.Code.F.Whir_replay_whir_ccdce52b.offset) NewCall0CQv.PreI RV2.Post :=
   Spec.pre (replayWhir h hlibc) fun _ hm => NewCall0CQv.pre_of hm
 
 end

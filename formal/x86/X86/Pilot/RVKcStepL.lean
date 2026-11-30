@@ -1,10 +1,10 @@
 module
 
 public import X86.Pilot.RVKcStepA
-public import X86.Code.F.Skip_scalars
-public import X86.Code.F.Sample_2
-public import X86.Code.F.Transcript_replay_sumcheck
-public meta import X86.Code.F.Keccak_replay_keccak
+public import X86.Code.F.Skip_scalars_b37c0158
+public import X86.Code.F.Sample_527dd245
+public import X86.Code.F.Transcript_replay_sumcheck_d20929a6
+public meta import X86.Code.F.Keccak_replay_keccak_72c08093
 public meta import X86.Sym
 
 /-!
@@ -20,13 +20,13 @@ namespace X86.Pilot.RVKc
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf)
-open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak
+open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak_72c08093
 
 @[expose] public section
 
-def sscL : Label := X86.Code.F.Skip_scalars.sym
-def smL : Label := X86.Code.F.Sample_2.sym
-def rsL : Label := X86.Code.F.Transcript_replay_sumcheck.sym
+def sscL : Label := X86.Code.F.Skip_scalars_b37c0158.sym
+def smL : Label := X86.Code.F.Sample_527dd245.sym
+def rsL : Label := X86.Code.F.Transcript_replay_sumcheck_d20929a6.sym
 
 /-- The rest of a layer `f`, then `n` layers, then the tail. -/
 def KL (m : MachineData) (n : Nat) (f : TS → Res) (y : TS) : Res :=

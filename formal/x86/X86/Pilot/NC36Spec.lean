@@ -11,7 +11,7 @@ backward scan's `back50` and `back53`), each loop by `Sym.loop` on the remaining
 
 namespace X86.Pilot.NC36Model
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_36
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_260288c3
 
 @[expose] public section
 

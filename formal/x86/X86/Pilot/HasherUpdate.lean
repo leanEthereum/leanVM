@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.HashFromState
-public import X86.Code.F.Update
-public meta import X86.Code.F.Update
+public import X86.Code.F.Update_26e13f78
+public meta import X86.Code.F.Update_26e13f78
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ holds its tail. The loop's head holds `Head`; after `memcpy`, `AtM`.
 
 namespace X86.Pilot.HasherUpdate
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Update
+open X86.Sym X86.Model.Keccak X86.Code.F.Update_26e13f78
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL)
 open X86.Pilot.HashFromState (xorBlock)

@@ -12,7 +12,7 @@ precondition at `tmK` (`BP.fits`, the `Mem`'s facts from `H365`) carries to its 
 
 namespace X86.Pilot.AHxWh
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec
   X86.Pilot.ExecScalarsCuts X86.Cfg X86.Pilot.ExecPages
 open X86.Pilot.PBits (MemAt WinN)

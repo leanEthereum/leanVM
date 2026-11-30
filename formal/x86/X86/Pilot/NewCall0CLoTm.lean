@@ -1,9 +1,13 @@
 module
 
-public import X86.Pilot.NewCall0CLo
+public import X86.Pilot.NewCall0CRs
+public import X86.Pilot.NewCall0CSk
+public import X86.Pilot.Tab17ImgProgram
+public import X86.Pilot.LayoutOfDefs
+public import X86.Pilot.NewCall0XChHmLab
 public import X86.Pilot.TmDefs
 public import X86.Pilot.TryMapLvDefs
-public import X86.Code.F.Try_map
+public import X86.Code.F.Try_map_cffc5a46
 
 /-!
 # `New_call`: the `try_map` call on the layout's blocks
@@ -38,7 +42,7 @@ variable [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `try_map(&frame 2256, &frame 1184)` call** from a walk's leaf. -/
 theorem tm_call {k ret : Nat} {env : Env}
-    (htm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TmPostS)
+    (htm : Spec (Labels.label X86.Code.F.Try_map_cffc5a46.sym) TryMap.Pre TmPostS)
     (hpre : Pre m) {st st1 : MachineState} (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)}
     (hl : xbLim lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -53,7 +57,7 @@ theorem tm_call {k ret : Nat} {env : Env}
       Apart (TryMap.bpT st1.data t) (80 * TryMap.nT st1.data t) base size)
     (hbF : ∀ t < 3, TryMap.nT st1.data t ≠ 0 → ∀ j < 80 * TryMap.nT st1.data t,
       d0.get? (TryMap.bpT st1.data t + BitVec.ofNat 64 j) = none)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Try_map.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Try_map_cffc5a46.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st1.data.dmem st2.data.dmem (TmY m st1.data.dmem) → Kept st1.data.dmem st2.data.dmem →

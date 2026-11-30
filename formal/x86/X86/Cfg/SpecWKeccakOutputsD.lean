@@ -1,7 +1,7 @@
 module
 
 public import X86.Cfg.SpecWKeccakOutputsC
-public meta import X86.Code.F.New_call_9
+public meta import X86.Code.F.New_call_b9e235f4
 public meta import X86.Sym
 public meta import X86.Pilot.KeccakOutputs
 
@@ -14,7 +14,7 @@ The pilot's `epilogue`, `spec_tail`, `spec` over `wstep (Wt m)`: the pushes (`sa
 
 namespace X86.Pilot.KeccakOutputs
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_call_9
+open X86.Sym X86.Model.Keccak X86.Code.F.New_call_b9e235f4
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 

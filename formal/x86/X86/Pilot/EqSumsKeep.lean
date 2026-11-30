@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.EqSumsS88
+public import X86.Pilot.EqSumsJoin2
+public import X86.Code.F.Multilinear_eq_sums_30834eaa
+public import X86.Sym
 
 /-!
 # `multilinear::eq_sums`: the blocks through a change

@@ -14,7 +14,7 @@ half; the compiler turned the call on the bottom half into the loop at directive
 
 namespace X86.Pilot.TransformCache
 
-open X86.Sym X86.Code.F.Transform_in_cache
+open X86.Sym X86.Code.F.Transform_in_cache_c61cfb78
 
 @[expose] public section
 

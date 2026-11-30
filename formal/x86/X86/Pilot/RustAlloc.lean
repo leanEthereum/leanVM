@@ -4,8 +4,8 @@ public import X86.Spec.Alloc
 public import X86.Sym.Facts
 public import X86.Sym.Gf2
 public import X86.Spec.Word
-public import X86.Code.F.Rustc_rust_alloc
-public meta import X86.Code.F.Rustc_rust_alloc
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
+public meta import X86.Code.F.Rustc_rust_alloc_f38707ec
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ in the window the precondition gives (`W`).
 
 namespace X86.Pilot.RustAlloc
 
-open X86.Sym X86.Code.F.Rustc_rust_alloc X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_alloc_f38707ec X86.Alloc X86.AllocModel
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ A term's turn (`NC39ETurn.tstep`), and past the last term the reduction and `fie
 
 namespace X86.Pilot.NC39E
 
-open X86.Sym X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 
 @[expose] public section
 

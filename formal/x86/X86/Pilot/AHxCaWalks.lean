@@ -14,7 +14,7 @@ in RAX. `w462` (the power at `RAX + 8 R15`, region 1 by an alias): the tail jump
 
 namespace X86.Pilot.AHxCa
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint X86.Pilot.AHxBd
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint X86.Pilot.AHxBd
 
 @[expose] public section
 

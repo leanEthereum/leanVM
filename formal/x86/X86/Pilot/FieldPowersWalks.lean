@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.FieldMul
 public import X86.Pilot.MallocKit
-public import X86.Code.F.Field_powers
-public meta import X86.Code.F.Field_powers
+public import X86.Code.F.Field_powers_c14b1e57
+public meta import X86.Code.F.Field_powers_c14b1e57
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ pushes at 48 to 88, the return address at 96), `out` region 1, read back through
 
 namespace X86.Pilot.FieldPowers
 
-open X86.Sym X86.Code.F.Field_powers
+open X86.Sym X86.Code.F.Field_powers_c14b1e57
 
 @[expose] public section
 
-def mulL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul"
+def mulL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul"
 
 def SA : SState := init [104, 24] [(.rsp, .ptr 0 96), (.rdi, .ptr 1 0)]
 def SB : SState := (init [104, 24] [(.rsp, .ptr 0 8)]).withAlias (.load 0 40 8) 1 0

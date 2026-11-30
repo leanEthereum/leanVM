@@ -16,7 +16,7 @@ namespace X86.Pilot.LeafBalanceRound
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
 open X86.Pilot.StackOpenDefs (esAt vecE at' psOf)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -102,24 +102,7 @@ structure P911 (m : MachineData) (al : List V) (be : V) (point : List V) (ls : L
 
 variable (Kc Kg D : Nat)
 
-/-- **`SplitEq::new`** (872 to 911). -/
-def R872 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi st,
-  CS C I k K m al be point ls lam j r L chi st → Eventually stepX (P911 C I k K m al be point ls lam j r L chi 0) st
-
-/-- **The rest of a round** (911 to 872, 779 or 1441). -/
-def RRest : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi st,
-  P911 C I k K m al be point ls lam j r L chi 0 st →
-  Eventually stepX (fun st' => (∃ x L', j < point.length ∧
-      CS C I k K m al be point ls lam (j + 1) (some x) L' (chi ++ [x]) st') ∨
-    (∃ p, CG C I k K m al be p (ls.map List.dropLast) st') ∨ (∃ p, CB C I k K m al be p 0 [] st')) st
-
 variable {C I k K Kc Kg D}
-
-/-- **A round from its parts.** -/
-theorem roundOk (h872 : R872 C I k K Kc Kg D) (hrest : RRest C I k K Kc Kg D) : RoundOk C I k K Kc Kg D :=
-  fun hp hc m hpre al be point ls lam j r L chi st h =>
-    Eventually.bind (h872 hp hc m hpre al be point ls lam j r L chi st h) fun st1 h1 =>
-      hrest hp hc m hpre al be point ls lam j r L chi st1 h1
 
 end
 

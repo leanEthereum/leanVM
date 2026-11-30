@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.GPow
 public import X86.Spec.CallStep
-public import X86.Code.F.New_call_40
-public meta import X86.Code.F.New_call_40
+public import X86.Code.F.New_call_390ccfe5
+public meta import X86.Code.F.New_call_390ccfe5
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ head or to the return. The caller's words (the four pushes, the return address) 
 
 namespace X86.Pilot.GPowersTask
 
-open X86.Sym X86.Code.F.New_call_40
+open X86.Sym X86.Code.F.New_call_390ccfe5
 
 @[expose] public section
 
-def gpowL : Label := "_RNvNtCsaLbVFTWdKgj_3isa7program5g_pow"
+def gpowL : Label := "_RNvNtCsbGroKH0PH6o_3isa7program5g_pow"
 
 /-- The stack from 152 below the return address (region 0: `g_pow`'s frame, its return address, the pushes, the
 return address), the closure (region 1). -/

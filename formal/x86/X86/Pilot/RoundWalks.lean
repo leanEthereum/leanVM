@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Pilot.GrindFrom0
-public import X86.Code.F.Round
-public meta import X86.Code.F.Round
+public import X86.Code.F.Round_2cec2052
+public meta import X86.Code.F.Round_2cec2052
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ the capacity test (`wF`, the `Sumcheck` region 1: the store's point or `grow_one
 
 namespace X86.Pilot.RoundWalks
 
-open X86 X86.Sym X86.Code.F.Round
+open X86 X86.Sym X86.Code.F.Round_2cec2052
 open X86.Pilot.GrindFrom0 (keeps)
 
 @[expose] public section

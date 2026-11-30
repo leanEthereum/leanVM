@@ -4,7 +4,7 @@ public import X86.Pilot.NewCall0CFc
 public import X86.Pilot.NewCall0CLy
 public import X86.Pilot.GrowNNReserve
 public import X86.Pilot.PushLoopKit
-public import X86.Code.F.Reserve_2
+public import X86.Code.F.Reserve_7affa5a9
 
 /-!
 # `New_call`: a child slot's `reserve` on the point's copy
@@ -25,7 +25,7 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `reserve(&frame 1232, a)` call** that does not grow, from a walk's leaf. -/
 theorem rv_call {k ret : Nat} {env : Env}
-    (hrv : Spec (Labels.label X86.Code.F.Reserve_2.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16))
+    (hrv : Spec (Labels.label X86.Code.F.Reserve_7affa5a9.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16))
     (hpre : Pre m) {st st1 : MachineState} (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)}
     (hl : xbLim lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -38,7 +38,7 @@ theorem rv_call {k ret : Nat} {env : Env}
     (hown : capAt st1.data.dmem (vA m 1232) ≠ 0 →
       FB d0 st1.data.dmem (ptrAt st1.data.dmem (vA m 1232)) (capAt st1.data.dmem (vA m 1232) * 16) ∧
         ptrAt st1.data.dmem (vA m 1232) ≠ 0)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Reserve_2.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Reserve_7affa5a9.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       live st2.data.dmem = live st1.data.dmem → Kept st1.data.dmem st2.data.dmem →

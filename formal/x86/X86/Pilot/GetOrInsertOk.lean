@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Get_or_insert
-public meta import X86.Code.F.Get_or_insert
+public import X86.Code.F.Get_or_insert_9a0e55ef
+public meta import X86.Code.F.Get_or_insert_9a0e55ef
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ old slot (68), which past the table's end the walk does not own.
 
 namespace X86.Pilot.GetOrInsertOk
 
-open X86.Sym X86.Code.F.Get_or_insert
+open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef
 
 @[expose] public section
 

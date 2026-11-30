@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_table_blocks
-public meta import X86.Code.F.Layout_table_blocks
+public import X86.Code.F.Layout_table_blocks_c7ee1e7c
+public meta import X86.Code.F.Layout_table_blocks_c7ee1e7c
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ Walks: the entry (`w0`), the outer head (`w27`: the empty flush to 77, or the ca
 
 namespace X86.Pilot.TableBlocksWalks
 
-open X86 X86.Sym X86.Code.F.Layout_table_blocks
+open X86 X86.Sym X86.Code.F.Layout_table_blocks_c7ee1e7c
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ open X86 X86.Sym X86.Code.F.Layout_table_blocks
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
 def cuts : List Nat := [27, 53, 77, 85]
-def anonL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.8"
+def anonL : Label := ".Lanon.d6ef6121ece7"
 /-- `out`'s header, through the frame. -/
 def outH : Sym := .load 0 96 8
 /-- The pushed block's slot. -/

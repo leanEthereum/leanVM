@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_col_kappa_sources
-public meta import X86.Code.F.Layout_col_kappa_sources
+public import X86.Code.F.Layout_col_kappa_sources_b1db2fba
+public meta import X86.Code.F.Layout_col_kappa_sources_b1db2fba
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 
@@ -20,7 +20,7 @@ offset (`f1`, `f2`, `f3`), their composition `fin` decided against the model (`f
 
 namespace X86.Pilot.ColKappa
 
-open X86.Sym X86.Code.F.Layout_col_kappa_sources
+open X86.Sym X86.Code.F.Layout_col_kappa_sources_b1db2fba
 
 @[expose] public section
 
@@ -56,10 +56,10 @@ def colKappaSources : List (Option (Nat × Adj)) :=
     (fun k j => k.set (globalColumnBases.getD t 0 + j) (some (2 + t, .k 0))) k) k1
   k2.zipIdx.map fun (e, c) => if keccakVirtual c then none else e
 
-def t8L : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.8"
-def t9L : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
-def c2L : Label := ".LCPI186_2"
-def c3L : Label := ".LCPI186_3"
+def t8L : Label := ".Lanon.d6ef6121ece7"
+def t9L : Label := ".Lanon.c5805368d20d"
+def c2L : Label := ".LCPI.Layout_col_kappa_sources_b1db2fba.2"
+def c3L : Label := ".LCPI.Layout_col_kappa_sources_b1db2fba.3"
 
 /-- Words below 256 as little-endian bytes. -/
 def wordBytes (l : List Nat) : List UInt8 := (l.map fun w => [UInt8.ofNat w, 0, 0, 0, 0, 0, 0, 0]).flatten

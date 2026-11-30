@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Execute_log_at
-public meta import X86.Code.F.Execute_log_at
+public import X86.Code.F.Execute_log_at_8d4fe02a
+public meta import X86.Code.F.Execute_log_at_8d4fe02a
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ walk from `log_below` to `Ok` or to `fault` (`Fault::NotAGPower`, tag 3), a walk
 
 namespace X86.Pilot.ExecLogAt
 
-open X86.Sym X86.Code.F.Execute_log_at
+open X86.Sym X86.Code.F.Execute_log_at_8d4fe02a
 
 @[expose] public section
 

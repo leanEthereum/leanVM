@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.Execute_execute_scalars
-public meta import X86.Code.F.Execute_execute_scalars
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Spec.Kit
 
 /-!
@@ -16,7 +16,7 @@ maximum, back to 1069 or, with `RSI + 1 = RDX`, to 1080 (both leaves one state).
 
 namespace X86.Pilot.ExecScalarsFin
 
-open X86 X86.Sym X86.Code.F.Execute_execute_scalars
+open X86 X86.Sym X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
@@ -26,8 +26,6 @@ def keepR (S : SState) (rs : List Reg64) : Bool := rs.all fun q => S.reg q == so
 /-- At the end, region 1 the first count. -/
 def SM0 : SState := (init [1744, 4] [(.rsp, .ptr 0 0)]).withAlias (.load 0 888 8) 1 0
 
-sym_walk wM0 := run code jumps [1069, 1080] 1058 SM0
-
 /-- `bzhi(B - 1, 62)`. -/
 def bzS : Sym := .bin .bzhi .W64 (.bin .sub .W64 (.reg .rbx) (.lit 1)) (.bin .merge .W8 (.reg .rdx) (.lit 62))
 
@@ -35,18 +33,11 @@ def bzS : Sym := .bin .bzhi .W64 (.bin .sub .W64 (.reg .rbx) (.lit 1)) (.bin .me
 def okM (S : SState) : Bool :=
   S.reg .rsp == some (.ptr 0 0) && S.regions == [1744, 4] && writesWithin S [] && keepR S [.rbp, .r12]
 
-theorem wM0_f1 : (okM wM0.S1 && wM0.S1.reg .rax == some (.load 1 0 4)) = true := by decide +kernel
-
-theorem wM0_f2 : (okM wM0.S2 && wM0.S2.reg .rax == some (.load 1 0 4) && wM0.S2.reg .rcx == some (.load 0 888 8) &&
-    wM0.S2.reg .rdx == some bzS && wM0.S2.reg .rsi == some (.lit 0)) = true := by decide +kernel
-
 /-- Count `RSI + 1`'s address. -/
 def eS : Sym := .bin .add .W64 (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rsi) (.lit 4))) (.lit 4)
 
 /-- In the loop, region 1 count `RSI + 1`. -/
 def SM1 : SState := (init [1744, 4] [(.rsp, .ptr 0 0)]).withAlias eS 1 0
-
-sym_walk wM1 := run code jumps [1069, 1080] 1069 SM1
 
 /-- The running maximum after `cmova`. -/
 def mxS : Sym :=
@@ -58,8 +49,6 @@ def mxS : Sym :=
 def okT (S : SState) : Bool :=
   okM S && S.reg .rax == some mxS && S.reg .rsi == some (.bin .add .W64 (.reg .rsi) (.lit 1)) &&
     keepR S [.rcx, .rdx]
-
-theorem wM1_f : okT wM1.S0 = true := by decide +kernel
 
 /-- `used - 1`, saturated at 0 (frame word 400 from `F8`). -/
 def xS : Sym := .ite (.cmp .ult .W64 (.load 0 408 8) (.lit 1)) (.lit 0) (.bin .sub .W64 (.load 0 408 8) (.lit 1))
@@ -76,20 +65,6 @@ def cS : Sym :=
 
 /-- At 1080: the frame from its return slot, region 1 the result's 248 bytes (frame word 32). -/
 def SC : SState := (init [1752, 248] [(.rsp, .ptr 0 8)]).withAlias (.load 0 40 8) 1 0
-
-sym_walk wC := run code jumps [] 1080 SC
-
-/-- `memcpy(out + 56, Fr + 736, 176)`'s call: the trace's counts at frame word 904, the pages' and
-`unwritten_reads`' headers copied to the result's words 0 to 24 and 32 to 56, R14 `npotS`, RBX `used`, R15 `out`. -/
-theorem wC_f : (wC.S0.reg .rsp == some (.ptr 0 0) && wC.S0.regions == [1752, 248] &&
-    writesWithin wC.S0 [(0, 0, 8), (0, 912, 920), (1, 0, 24), (1, 32, 56)] && loadSym wC.S0.mem 0 912 8 == cS &&
-    loadSym wC.S0.mem 1 0 8 == .load 0 280 8 && loadSym wC.S0.mem 1 8 8 == .load 0 288 8 &&
-    loadSym wC.S0.mem 1 16 8 == .load 0 296 8 && loadSym wC.S0.mem 1 32 8 == .load 0 384 8 &&
-    loadSym wC.S0.mem 1 40 8 == .load 0 392 8 && loadSym wC.S0.mem 1 48 8 == .load 0 400 8 &&
-    wC.S0.reg .rdi == some (.bin .add .W64 (.load 0 40 8) (.lit 56)) && wC.S0.reg .rsi == some (.ptr 0 744) &&
-    wC.S0.reg .rdx == some (.lit 176) && wC.S0.reg .r14 == some npotS && wC.S0.reg .rbx == some (.load 0 408 8) &&
-    wC.S0.reg .r15 == some (.load 0 40 8) && keepR wC.S0 [.rbp, .r12]) = true := by
-  decide +kernel
 
 end
 

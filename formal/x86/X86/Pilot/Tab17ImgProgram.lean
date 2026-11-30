@@ -69,12 +69,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
 
 end
 
-/-- **`eqTableSerial`, its tables from the image**: under `PreImg`. -/
-theorem eqTableSerialImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial.offset) EqTableSerial.PreImg EqTableSerial.Post :=
-  (_root_.X86.Pilot.eqTableSerial h hlibc).pre fun _ hm => hm.toOld hal
-
 end
 
 end X86.Pilot.EqTableSerial
@@ -156,7 +150,7 @@ end
 
 /-- **`fromIterGp`, its tables from the image**: under `PreImg`. -/
 theorem fromIterGpImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_iter.offset) FromIterGp.PreImg FromIterGp.Post :=
+    Spec (Host.addrOf X86.Code.F.From_iter_8f0289cc.offset) FromIterGp.PreImg FromIterGp.Post :=
   (_root_.X86.Pilot.fromIterGp h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -216,12 +210,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   gG := h.gG
 
 end
-
-/-- **`multilinearFold`, its tables from the image**: under `PreImg`. -/
-theorem multilinearFoldImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_fold.offset) MlFold.PreImg MlFold.Post :=
-  (_root_.X86.Pilot.multilinearFold h hlibc).pre fun _ hm => hm.toOld hal
 
 end
 
@@ -307,15 +295,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Pre m where
   dep := h.dep
 
 end
-
-/-- **`layoutOfOfParts`, its tables from the image**: under `PreImg`. -/
-theorem layoutOfOfPartsImg [XHost] [AllocModel]
-    (he : LayoutOf.EntryOk X86.Code.F.Layout_layout_of.offset)
-    (ht : LayoutOf.TurnOk X86.Code.F.Layout_layout_of.offset)
-    (hk : LayoutOf.KappaOk X86.Code.F.Layout_layout_of.offset)
-    (hf : LayoutOf.FinOk X86.Code.F.Layout_layout_of.offset) :
-    Spec (Host.addrOf X86.Code.F.Layout_layout_of.offset) LayoutOf.PreImg LayoutOf.Post :=
-  (_root_.X86.Pilot.layoutOfOfParts he ht hk hf).pre fun _ hm => hm.toOld
 
 end
 

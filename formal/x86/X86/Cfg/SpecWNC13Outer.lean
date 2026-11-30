@@ -11,7 +11,7 @@ The pilot's `entry`, `exitStep`, `hstep` (`block`), `bstep`, `c1Step`, `c2Step` 
 
 namespace X86.Pilot.NC13Steps1
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
 
 @[expose] public section
 
@@ -155,7 +155,7 @@ end X86.Pilot.NC13Steps1
 
 namespace X86.Pilot.NC13Steps2
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
 
 @[expose] public section
 
@@ -235,7 +235,7 @@ end X86.Pilot.NC13Steps2
 
 namespace X86.Pilot.NC13Steps3
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task
 
 @[expose] public section
@@ -370,7 +370,7 @@ end X86.Pilot.NC13Steps3
 
 namespace X86.Pilot.NC13Steps3b
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task X86.Pilot.NC13Steps3
 
 @[expose] public section
@@ -604,7 +604,7 @@ theorem tasksW {k : Nat} (htask : TaskOkYW k) {m : MachineData} (hpre : PreY m) 
       (fun hT' => .inr ⟨bHi m b - (task + 1), by have := hT.hi; have := hT'.hi; omega, task + 1, hT', rfl⟩) .inl)
     ⟨task, hT, rfl⟩
 
-theorem blockW {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOkYW k)
+theorem blockW {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOkYW k)
     (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
     (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post) {m : MachineData} (hpre : PreY m) {b : Nat}
     (st : MachineState) (hH : At22 k m b st) :
@@ -617,7 +617,7 @@ theorem blockW {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : Ta
 
 /-- **The contract** over `PreY`, given one turn of the task loop (`TaskOkY`), `stable_parallel::block` and
 `memcpy`. -/
-theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOkYW k)
+theorem specW {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOkYW k)
     (hbl : SpecW (Labels.label blockL) Block.Pre Block.Wt Block.Post)
     (hmc : SpecW (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt Memcpy.Post) : SpecW (Host.addrOf k) PreY Wt Post := by
   intro m hpre

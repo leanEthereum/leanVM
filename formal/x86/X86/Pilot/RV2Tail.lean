@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.RV2Pt
 public import X86.Pilot.DropVec2
-public import X86.Code.F.Ptr_drop_glue_20
+public import X86.Code.F.Ptr_drop_glue_93b5a979
 
 /-!
 # `whir::replay_whir`: the return and the configuration's drop
@@ -20,11 +20,11 @@ open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 open X86.Pilot.ReplaySc (nin0 nin_sub apart_in)
 open X86.Pilot.PushLoopKit (in_split)
-open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir
+open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
-def dropL : Label := X86.Code.F.Ptr_drop_glue_20.sym
+def dropL : Label := X86.Code.F.Ptr_drop_glue_93b5a979.sym
 
 /-- No common byte gives `Apart` for nonempty ranges. -/
 theorem apart_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha : NoWrap a n)

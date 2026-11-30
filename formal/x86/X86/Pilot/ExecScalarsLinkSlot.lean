@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ExecScalarsLinkStepT
+public import X86.Pilot.ExecScalarsLinkKit
+public import X86.Pilot.ExecScalarsXorWalks
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Spec.Kit
 
 /-!
 # `cpu::execute::execute_scalars`: slots of the `Mem`'s blocks

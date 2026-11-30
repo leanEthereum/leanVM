@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.Duplex
-public import X86.Code.F.Absorb_2
-public meta import X86.Code.F.Absorb_2
+public import X86.Code.F.Absorb_c562d808
+public meta import X86.Code.F.Absorb_c562d808
 public meta import X86.Sym
 
 /-!
@@ -16,13 +16,13 @@ more. `self` at RDI, the value's limbs in RSI and RDX, the tag in RCX. One walk 
 
 namespace X86.Pilot.SpongeAbsorb
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_c562d808
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 
 @[expose] public section
 
-def dupL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6duplex"
+def dupL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6duplex"
 
 /-- `self` (region 0), the frame from the call's return address up (region 1); the tag and count words known. -/
 def SA (n : Nat) : SState :=

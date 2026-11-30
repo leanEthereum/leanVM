@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GPowNoteTail
 public import X86.Pilot.GPowNoteW
-public meta import X86.Code.F.Note
+public meta import X86.Code.F.Note_4e443e88
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ frame, the header and `pow[k]`. `short`: from the tail block with `k < len`, `wT
 namespace X86.Pilot.GPowN
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Pilot.GPowX X86.Cfg
-  X86.Code.F.Note X86.Pilot.GPowNoteWalks
+  X86.Code.F.Note_4e443e88 X86.Pilot.GPowNoteWalks
 
 @[expose] public section
 
-def extL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
+def extL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow6extend"
 
 theorem trunc_ofNat {k : Nat} (hk : k < 2 ^ 32) : UnOp.apply .trunc .W32 (BitVec.ofNat 64 k) = BitVec.ofNat 64 k := by
   apply BitVec.eq_of_toNat_eq

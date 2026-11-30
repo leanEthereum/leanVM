@@ -12,7 +12,7 @@ accumulators (`mstep`).
 
 namespace X86.Pilot.NC28Steps5
 
-open X86.Sym X86.Code.F.New_call_28 X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit X86.Pilot.NC28Steps2
+open X86.Sym X86.Code.F.New_call_256db43a X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Kit X86.Pilot.NC28Steps2
 open X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps4
 open X86.Pilot.EndRun (mapped_sub)
 

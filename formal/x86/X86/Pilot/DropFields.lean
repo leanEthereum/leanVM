@@ -5,10 +5,10 @@ public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Ptr_drop_glue_11
-public import X86.Code.F.Ptr_drop_glue_4
-public meta import X86.Code.F.Ptr_drop_glue_11
-public meta import X86.Code.F.Ptr_drop_glue_4
+public import X86.Code.F.Ptr_drop_glue_72617f71
+public import X86.Code.F.Ptr_drop_glue_e10e0473
+public meta import X86.Code.F.Ptr_drop_glue_72617f71
+public meta import X86.Code.F.Ptr_drop_glue_e10e0473
 public meta import X86.Sym
 
 /-!
@@ -848,7 +848,7 @@ def traceB : List Bnd :=
     (11, t + 1, [(.rbx, .ptr 0 0), (.r14, .lit (8 + 24 * t))])]) ++ [(15, 6, [(.rbx, .ptr 0 0), (.r14, .lit 152)])]
 
 theorem trace_ok :
-    allOk trace X86.Code.F.Ptr_drop_glue_11.code X86.Code.F.Ptr_drop_glue_11.jumps traceB = true := by
+    allOk trace X86.Code.F.Ptr_drop_glue_72617f71.code X86.Code.F.Ptr_drop_glue_72617f71.jumps traceB = true := by
   decide +kernel
 
 /-- `[aggregation::coverage::Region; 2]`: eight vectors, two turns of four. -/
@@ -863,7 +863,7 @@ def regionsB : List Bnd :=
       [(.rbx, .ptr 0 0), (.r14, .lit h), (.r15, .ptr 0 (96 * h))])
 
 theorem regions_ok :
-    allOk regions X86.Code.F.Ptr_drop_glue_4.code X86.Code.F.Ptr_drop_glue_4.jumps regionsB = true := by
+    allOk regions X86.Code.F.Ptr_drop_glue_e10e0473.code X86.Code.F.Ptr_drop_glue_e10e0473.jumps regionsB = true := by
   decide +kernel
 
 end

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC39Walks
 public meta import X86.Pilot.NC39Walks
-public meta import X86.Code.F.New_call_39
+public meta import X86.Code.F.New_call_08289a04
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ The entry (`w0`), the block head to `malloc` (`w22`), back from it to `memset` (
 
 namespace X86.Pilot.NC39A
 
-open X86.Sym X86.Code.F.New_call_39 X86.Pilot.NC39Walks
+open X86.Sym X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks
 
 @[expose] public section
 

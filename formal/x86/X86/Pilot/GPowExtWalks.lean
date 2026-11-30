@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Extend_2
-public meta import X86.Code.F.Extend_2
+public import X86.Code.F.Extend_3632611c
+public meta import X86.Code.F.Extend_3632611c
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ return address's end, RSP at its offset in each walk. Further regions are the al
 
 namespace X86.Pilot.GPowExtWalks
 
-open X86.Sym X86.Code.F.Extend_2
+open X86.Sym X86.Code.F.Extend_3632611c
 
 @[expose] public section
 
@@ -27,13 +27,13 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 def S0 : SState := (init [56, 24] [(.rsp, .ptr 0 48)]).withAlias (.reg .rdi) 1 0
 /-- Walk `w22` from directive 22, `leaq 56(%rbx), %r15`. -/
 def S22 : SState := init [56] [(.rsp, .ptr 0 8)]
-/-- Walk `w23` from directive 23, `.LExtend_2_5:`; regions 1 at `.reg .rbx`, 2 at `.bin .add .W64 (.load 1 8 8)
+/-- Walk `w23` from directive 23, `.LExtend_3632611c_5:`; regions 1 at `.reg .rbx`, 2 at `.bin .add .W64 (.load 1 8 8)
 (.bin .mul .W64 (.bin .add .W64 (.reg .r14) (.lit 1)) (.lit 8))` -16 (8 bytes), 3 at `.bin .add .W64 (.load 1 8 8) (.bin
 .mul .W64 (.reg .r14) (.lit 8))`. -/
 def S23 : SState := (((init [56, 24, 8, 8] [(.rsp, .ptr 0 8)]).withAlias (.reg .rbx) 1 0).withAlias (.bin .add .W64
     (.load 1 8 8) (.bin .mul .W64 (.bin .add .W64 (.reg .r14) (.lit 1)) (.lit 8))) 2 16).withAlias (.bin .add .W64
     (.load 1 8 8) (.bin .mul .W64 (.reg .r14) (.lit 8))) 3 0
-/-- Walk `w43` from directive 43, `.LExtend_2_8:`. -/
+/-- Walk `w43` from directive 43, `.LExtend_3632611c_8:`. -/
 def S43 : SState := init [56] [(.rsp, .ptr 0 8)]
 
 sym_walk w0 := run code jumps [23] 0 S0

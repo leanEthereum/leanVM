@@ -14,7 +14,7 @@ the contract with it. `LeafHashShim.specClosureRg`: `commit_words`' closure with
 
 namespace X86.Pilot.LeafHash
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalks X86.Code.F.Hash X86.Cfg
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHashWalks X86.Code.F.Hash_d0f4fd82 X86.Cfg
 
 @[expose] public section
 
@@ -222,7 +222,7 @@ theorem leafRg {m d : MachineData} (hfc : Spec (Labels.label hashL) LeafHash.Pre
   exact hq
 
 /-- **`commit_words`'s closure restoring the registry**: `specClosure` with `PostRg`. -/
-theorem specClosureRg {k : Nat} (hp : Placed X86.Code.F.Commit_words_closure_0.code k)
+theorem specClosureRg {k : Nat} (hp : Placed X86.Code.F.Commit_words_closure_0_6eccea46.code k)
     (hfc : Spec (Labels.label hashL) LeafHash.Pre LeafHash.PostRg) : Spec (Host.addrOf k) Pre PostRg := by
   intro m hpre
   obtain ⟨hwf, hm⟩ := env_ok hpre

@@ -5,27 +5,30 @@ public import X86.Sym.LaneSimp
 public import X86.Sym.XorNorm
 public import X86.Model.Lanes
 public import X86.Spec.Mem
-public import X86.Code.F.Field_mul
-public meta import X86.Code.F.Field_mul
+public import X86.Sym.Jump
+public import X86.Code.F.Field_mul_34eb0621
+public import X86.Code.F.X86_mul_b93ad682
+public meta import X86.Code.F.X86_mul_b93ad682
 public meta import X86.Sym
 
 /-!
 # Pilot: `field::mul`
 
-`field::mul(a, b)` (`crates/stable_prover/primitives/src/field/mod.rs`), `lanes::mul` out of line: `a` in RSI:RDI,
-`b` in RCX:RDX, the product in RDX:RAX. `spec`: the function returns the model's product (`X86.Model.mulF128`),
-leaves data memory as it was and keeps the callee-saved registers: what a caller needs to go on.
+`field::mul(a, b)` (`crates/stable_prover/primitives/src/field/mod.rs`), a tail jump to `lanes::x86::mul`: `a` in
+RSI:RDI, `b` in RCX:RDX, the product in RDX:RAX. `specX`: `lanes::x86::mul` returns the model's product
+(`X86.Model.mulF128`), leaves data memory as it was and keeps the callee-saved registers: what a caller needs to go on.
+`spec`: the same at `field::mul`.
 -/
 
 namespace X86.Pilot.FieldMul
 
-open X86.Sym X86.Model X86.Code.F.Field_mul
+open X86.Sym X86.Model X86.Code.F.X86_mul_b93ad682
 
 @[expose] public section
 
 /-- The state at the entry: the constant table `G_SPILL` at its label, region 0, 16-byte aligned; the return
 address at RSP, region 1. -/
-def S0 : SState := (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI301_0", 0)]).withAlign 0 4
+def S0 : SState := (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI.X86_mul_b93ad682.0", 0)]).withAlign 0 4
 
 sym_block run := exec b0 S0
 
@@ -78,7 +81,7 @@ section
 variable [XHost]
 
 /-- Where `G_SPILL` is. -/
-def tableAddr : BitVec 64 := (Labels.label ".LCPI301_0").toBitVec
+def tableAddr : BitVec 64 := (Labels.label ".LCPI.X86_mul_b93ad682.0").toBitVec
 
 /-- `a`, RSI:RDI, and `b`, RCX:RDX, at the entry. -/
 def a (m : MachineData) : V := pair (reg m .rsi) (reg m .rdi)
@@ -98,14 +101,14 @@ def Post (m m' : MachineData) : Prop :=
   reg m' .rax = (prod m).extractLsb' 0 64 ∧ reg m' .rdx = (prod m).extractLsb' 64 64 ∧ m'.dmem = m.dmem ∧
     Saved m m'
 
-/-- **The contract**: placed anywhere, `field::mul` returns the product. -/
-theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
+/-- **The contract**: placed anywhere, `lanes::x86::mul` returns the product. -/
+theorem specX {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hmT, hnT, haT, hmS, hnS, hTS⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(tableAddr, 16), (rspOf m, 8)]
   have hwf : (Env.ofMachine m R).WF :=
     Env.wf_of ⟨⟨hmT, hnT⟩, ⟨hmS, hnS⟩, trivial⟩ (by simp [R, List.pairwise_cons, hTS])
-  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI301_0", 0)]) m :=
+  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI.X86_mul_b93ad682.0", 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨(BitVec.add_zero _).symm.trans rfl, trivial⟩ ⟨rfl, trivial⟩ trivial
       trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) haT
@@ -126,6 +129,16 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
     · rw [prod, ← hg]
       exact (hm'.regs .rdx _ rfl).trans (run_rdx run rfl)
     · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr <;> exact (hm'.regs _ _ rfl).trans rfl
+
+/-- **The contract** at `field::mul`, a tail jump to `lanes::x86::mul`, both placed anywhere. -/
+theorem spec {k k' : Nat} (hp : Placed X86.Code.F.Field_mul_34eb0621.code k) (hx : Placed code k') :
+    Spec (Host.addrOf k) Pre Post := by
+  have hs := specX hx
+  rw [← Nat.add_zero k', ← hx.label entry_at] at hs
+  have hk := hp.1
+  rw [show X86.Code.F.Field_mul_34eb0621.code = (.label X86.Code.F.Field_mul_34eb0621.sym : Directive) ::
+    Sym.jmpD sym :: [] from rfl] at hk
+  exact Sym.Spec.of_tail hk hs
 
 end
 

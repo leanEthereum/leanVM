@@ -21,7 +21,7 @@ coefficient `c`, half `q`), `kar` of the reduced product plus the constant by `y
 
 namespace X86.Pilot.PairModel
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.Along (along)

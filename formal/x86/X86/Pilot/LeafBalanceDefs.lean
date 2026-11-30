@@ -8,10 +8,9 @@ public import X86.Pilot.EqTabModel
 public import X86.Pilot.AccReduce
 public import X86.Spec.CallFrame
 public import X86.Code.Image
-public import X86.Code.F.New_call_13
-public import X86.Code.F.New_call_17
-public import X86.Code.F.New_call_18
-public import X86.Code.F.New_call_22
+public import X86.Code.F.New_call_48a0ed0b
+public import X86.Code.F.New_call_9e4341ad
+public import X86.Code.F.New_call_d408634f
 
 /-!
 # `leaf::prove_balance` (`Leaf_prove_balance`): the arguments in memory, the contract
@@ -122,61 +121,6 @@ structure InAt (K : Nat) (m : MachineData) (I : In) : Prop where
   hR : RdR K m (colsP m) (16 * colsN m)
   nc : I.cols.length = colsN m
   col : ∀ i < colsN m, RdR K m (colP m i) (8 * colN m i) ∧ I.cols.getD i [] = wsAt m.dmem (colP m i) (colN m i)
-
-/-- **The precondition**, for `K` bytes of stack below the frame for the callees: the stack, aligned as at a call;
-the image loaded (the tables); the result's slot; the prover state as `stack_open::open` asks for it (nothing held,
-at most four scalars pending, its bytes and its vectors' blocks apart from the rest, its vectors well formed); the
-input; the shapes; the model has a run (every assertion holds, every grind finds its nonce), the stream below `2^58`
-elements in each; the pool tasks' labels below `2^32`; the tables the callees read, read only (`eq_table`'s holding
-`G_SPILL`). -/
-structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData) : Prop where
-  stk : Stk (FR + K) m
-  al : (rspOf m).toNat % 16 = 8
-  img : X86.Code.ImageLoaded m
-  oMap : Mapped m.dmem (outOf m) 312
-  oNw : NoWrap (outOf m) 312
-  oS : Apart (outOf m) 312 (Stack K m).1 (Stack K m).2
-  oG : Apart (outOf m) 312 base size
-  oP : Apart (outOf m) 312 (psR m) 280
-  psM : Mapped m.dmem (psR m) 280
-  psN : NoWrap (psR m) 280
-  psS : Apart (psR m) 280 (Stack K m).1 (Stack K m).2
-  psG : Apart (psR m) 280 base size
-  psB : ∀ q, PsBytes m.dmem (psR m) q → (m.dmem.get? q).isSome ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧
-    ¬InRange base size q ∧ ¬InRange (outOf m) 312 q
-  /-- The prover state's vectors' blocks, whole, apart from the stack, the slot and the state. -/
-  pbS : ∀ q, PsBlk m q → ¬InRange (Stack K m).1 (Stack K m).2 q
-  pbX : ∀ q, PsBlk m q → ¬InRange (outOf m) 312 q ∧ ¬InRange (psR m) 280 q
-  /-- The stream's and the hints' bytes outside the state's first 232. -/
-  psV : ∀ q, (StackOpenHead.MkBytes m.dmem (psR m) q ∨ StackOpenHead.StBytes m.dmem (psR m) q) →
-    ¬InRange (psR m) 232 q
-  psOk : PSOk m.dmem (psR m)
-  /-- The hints apart from the stream (`add_scalar` writes the state up to 256 and moves the stream). -/
-  mks : MkSep m.dmem (psR m)
-  ground : word m.dmem (psR m) = 0
-  n4 : (ProverTr.tOf m.dmem (psR m)).n ≤ 4
-  /-- The pool tasks' labels, which the code loads by `movl`, lie below `2^32`. -/
-  lab32 : ∀ l ∈ [X86.Code.F.New_call_18.sym, X86.Code.F.New_call_17.sym, X86.Code.F.New_call_22.sym,
-    X86.Code.F.New_call_13.sym], (Labels.label l).toBitVec.toNat < 2 ^ 32
-  inp : InAt K m I
-  /-- Keccak's round constants (`sample`'s), read only. -/
-  rc : RdR K m (KeccakF.tbl KeccakF.rcL) 192
-  /-- `field::mul`'s table (`G_SPILL`), read only, 16-byte aligned. -/
-  gs : RdR K m FieldMul.tableAddr 16
-  gsA : FieldMul.tableAddr.toNat % 2 ^ 4 = 0
-  /-- `eq_table`'s reduction tables (`G_SPILL`), read only, 16-byte aligned, apart from the registry. -/
-  tb : ∀ t ∈ [EqTab.T1, EqTab.T2, EqTab.T3], RdR K m t 16 ∧ t.toNat % 16 = 0 ∧
-    word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧ word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧
-    Apart t 16 base size
-  /-- `Acc8::reduce`'s table (`G_SPILL`), read only. -/
-  ar : RdR K m AccReduce.T 16 ∧ word m.dmem AccReduce.T = BitVec.ofNat 64 VecLanes.G0 ∧
-    word m.dmem (AccReduce.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1
-  /-- `eq_table`'s pool task's label, which it loads by `movl`, below `2^32`. -/
-  z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
-  sh : Shape I
-  run : ∃ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s'
-  /-- The stream stays below `2^58` elements in every run (its pushes' capacities fit). -/
-  fit : ∀ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s' → s'.stream.length < 2 ^ 58
 
 /-! ## The result -/
 

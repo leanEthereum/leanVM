@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.MallocKit
 public import X86.Sym.Copy
-public import X86.Code.F.To_vec
-public meta import X86.Code.F.To_vec
+public import X86.Code.F.To_vec_48c7530f
+public meta import X86.Code.F.To_vec_48c7530f
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ with a nonnull result (`MallocKit.NonNull`).
 
 namespace X86.Pilot.ToVec
 
-open X86.Sym X86.Code.F.To_vec X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.To_vec_48c7530f X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 

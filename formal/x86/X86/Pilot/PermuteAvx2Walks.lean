@@ -1,9 +1,9 @@
 module
 
 public import X86.Pilot.KeccakF
-public import X86.Code.F.Lanes_permute_2
+public import X86.Code.F.Lanes_permute_a37c7c33
 public import X86.Sym.Shift
-public meta import X86.Code.F.Lanes_permute_2
+public meta import X86.Code.F.Lanes_permute_a37c7c33
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ file (`X86.Pilot.PermuteAvx2Turns`).
 
 namespace X86.Pilot.PermuteAvx2
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_permute_a37c7c33
 open X86.Pilot.KeccakF (rcL)
 
 @[expose] public section
@@ -42,8 +42,8 @@ def slots1 : List (Nat × Nat) := [(0, 13), (32, 10), (64, 11), (96, 14), (128, 
   (608, 1), (640, 4), (704, 3), (768, 2), (800, 16)]
 
 /-- The `VPSHUFB` index vectors rotating each lane by one byte and by seven. -/
-def m0L : Label := ".LCPI97_0"
-def m1L : Label := ".LCPI97_1"
+def m0L : Label := ".LCPI.Lanes_permute_a37c7c33.0"
+def m1L : Label := ".LCPI.Lanes_permute_a37c7c33.1"
 
 /-- Lane `j` of state `s` as variable `4 j + s`. -/
 def vl (j s : Nat) : Sym := .var (4 * j + s)

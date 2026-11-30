@@ -15,7 +15,7 @@ moves (`lvSRg`); `Reg0Alloc.regInv_one` concludes. The steps are `FromElemF64Lv`
 
 namespace X86.Pilot.FromElemF64
 
-open X86.Sym X86.Code.F.From_elem_3 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
@@ -372,11 +372,11 @@ namespace X86.Pilot
 
 /-- `<F64 as SpecFromElem>::from_elem` at its address: `fromElemF64Lv` with `RegInv` kept. -/
 theorem fromElemF64Rg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_elem_3.offset) FromElemF64.Pre FromElemF64.PostRg :=
-  FromElemF64.specRg (X86.Code.F.From_elem_3.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.From_elem_3d89b9f5.offset) FromElemF64.Pre FromElemF64.PostRg :=
+  FromElemF64.specRg (X86.Code.F.From_elem_3d89b9f5.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
-    (Spec.at_entry (X86.Code.F.Spec_extend_with_2.placed h) X86.Code.F.Spec_extend_with_2.entry_at
+    (Spec.at_entry (X86.Code.F.Spec_extend_with_e5b0e19e.placed h) X86.Code.F.Spec_extend_with_e5b0e19e.entry_at
       (specExtendWith2Lv h hlibc))
 
 end

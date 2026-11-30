@@ -89,7 +89,7 @@ theorem out35 (hq : X.req m) (hP : DispatchAllocProject.PostR V35 m1 m1') :
 end
 
 /-- **`Terms::project`'s task contract** from `New_call_35`'s, at every dispatch entry `project` makes. -/
-theorem taskSpec (h35 : Spec (Labels.label X86.Code.F.New_call_35.sym) (fun m => NC35Model.Pre m ∧ BP m)
+theorem taskSpec (h35 : Spec (Labels.label X86.Code.F.New_call_77bcc9ac.sym) (fun m => NC35Model.Pre m ∧ BP m)
     (DispatchAllocProject.PostR V35)) (D : Nat) : Proj.TaskSpec D X := by
   intro m p md h hD
   have h35' : Spec (callOf md) (fun m => NC35Model.Pre m ∧ BP m) (DispatchAllocProject.PostR V35) := by

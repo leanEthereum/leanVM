@@ -32,33 +32,6 @@ def PostLv (m m' : MachineData) : Prop :=
 structure MidL (m : MachineData) (bs : List UInt8) (d : MachineData) : Prop extends Mid m bs d where
   lv : Lv m d.dmem
 
-/-- **`MidL` through a walk** writing only region 0 below the return address, off the header and the caller's
-words. -/
-theorem MidL.walk [Labels] {m d : MachineData} {bs : List UInt8} (h : Pre m) (hM : MidL m bs d)
-    {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState} {st : MachineState}
-    (hm : Match (Env.ofMachine d R vars ret) S st.data) (hwf : (Env.ofMachine d R vars ret).WF)
-    {lim : List (Nat × Nat × Nat)} (hw : writesWithin S lim = true) (hr : R[0]? = some (B m, 192))
-    (hl : lim.all (fun p => p.1 == 0 && decide (p.2.2 ≤ 184)) = true)
-    (hav : wordsAvoid (ws m ++ hdrW) 0 192 lim = true) : MidL m bs st.data := by
-  refine ⟨hM.toMid.walk h hm hwf hw hr hl hav, fun q hq => ?_⟩
-  have hl0 : lim.all (fun p => p.1 == 0) = true := List.all_eq_true.mpr fun p hp => by
-    have := List.all_eq_true.mp hl p hp
-    simp only [Bool.and_eq_true] at this
-    exact this.1
-  have hf := frR hm hwf hw hr hl0
-  obtain ⟨hW, hB, hE, -⟩ := geo h
-  obtain ⟨-, fN, fG⟩ := frame_ok h (Kept.refl m.dmem)
-  have h0 := h.sp
-  have b0 := base_nw (self := ‹AllocModel›)
-  unfold NoWrap at fN b0
-  unfold Apart at fG
-  refine (live_eq hf (fun j hj hx => ?_) q).trans (hM.lv q hq)
-  obtain ⟨p, hp, h1, h2⟩ := hx
-  have := List.all_eq_true.mp hl p hp
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at this
-  rw [toNat_add_ofNat _ _ (by omega)] at h1 h2
-  omega
-
 /-- **`MidL` through a change inside `Xc`** keeping the registry. -/
 theorem MidL.step {m d d' : MachineData} {bs bs' : List UInt8} (h : Pre m) (hM : MidL m bs d)
     {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → Xc m q) (hk : Kept m.dmem d'.dmem)

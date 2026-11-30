@@ -8,7 +8,7 @@ public import X86.Pilot.WsqInner
 
 namespace X86.Pilot.WsqTurn
 
-open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries
+open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries_4a2092a6
 open X86.Pilot.WsqWalks X86.Pilot.WsqModel X86.Pilot.WsqEntry X86.Pilot.WsqSetup X86.Pilot.WsqAlloc
 open X86.Pilot.WsqSample X86.Pilot.WsqElem X86.Pilot.WsqInner
 open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)

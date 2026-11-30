@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Coord
-public meta import X86.Code.F.Coord
+public import X86.Code.F.Coord_83ad8409
+public meta import X86.Code.F.Coord_83ad8409
 public meta import X86.Sym
 
 /-!
@@ -18,12 +18,12 @@ and, at the end, writes the `Vec` to the output (region 2).
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord
+open X86.Sym X86.Code.F.Coord_83ad8409
 
 @[expose] public section
 
-def jtL : Label := ".LJTI155_0"
-def selfL : Label := "_RNvMNtCsadhuIQTyA0g_19stable_lean_vm_core6tablesNtB2_1C5coord"
+def jtL : Label := ".LJTI.Coord_83ad8409.0"
+def selfL : Label := "_RNvMNtCs6aX68PUoJQI_19stable_lean_vm_core6tablesNtB2_1C5coord"
 def allocL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 
 /-- The entry at tag `t`, the table's entry `l`. -/
@@ -36,11 +36,11 @@ def SL : SState := init [120] [(.rsp, .ptr 0 8)]
 /-- Back from the recursive call: the buffer's element (region 1), the output (region 2). -/
 def SC : SState := ((init [120, 32, 32] [(.rsp, .ptr 0 8)]).withAlias (.reg .r12) 1 0).withAlias (.reg .rbx) 2 0
 
-sym_walk wE0 := run code ((11, 12) :: jumps) [] 0 (SE 0 ".LCoord_1")
-sym_walk wE1 := run code ((11, 43) :: jumps) [] 0 (SE 1 ".LCoord_2")
-sym_walk wE2 := run code ((11, 26) :: jumps) [] 0 (SE 2 ".LCoord_3")
-sym_walk wE3 := run code ((11, 33) :: jumps) [] 0 (SE 3 ".LCoord_4")
-sym_walk wE4 := run code ((11, 17) :: jumps) [70] 0 (SE 4 ".LCoord_5")
+sym_walk wE0 := run code ((11, 12) :: jumps) [] 0 (SE 0 ".LCoord_83ad8409_1")
+sym_walk wE1 := run code ((11, 43) :: jumps) [] 0 (SE 1 ".LCoord_83ad8409_2")
+sym_walk wE2 := run code ((11, 26) :: jumps) [] 0 (SE 2 ".LCoord_83ad8409_3")
+sym_walk wE3 := run code ((11, 33) :: jumps) [] 0 (SE 3 ".LCoord_83ad8409_4")
+sym_walk wE4 := run code ((11, 17) :: jumps) [70] 0 (SE 4 ".LCoord_83ad8409_5")
 sym_walk wA := run code jumps [70] 54 SA
 sym_walk wL := run code jumps [70] 70 SL
 sym_walk wC := run code jumps [70] 76 SC

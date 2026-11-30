@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallStep
 public import X86.Sym.Div
-public import X86.Code.F.Constraints_unpack
-public meta import X86.Code.F.Constraints_unpack
+public import X86.Code.F.Constraints_unpack_f164af3b
+public meta import X86.Code.F.Constraints_unpack_f164af3b
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ The pushes and the alignment (`wE`, region 0 the pushes and the return address);
 
 namespace X86.Pilot.UnpackWalks
 
-open X86.Sym X86.Code.F.Constraints_unpack
+open X86.Sym X86.Code.F.Constraints_unpack_f164af3b
 
 @[expose] public section
 

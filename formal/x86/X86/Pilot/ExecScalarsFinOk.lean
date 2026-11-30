@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.ExecScalarsFinCopy2
+public import X86.Pilot.ExecScalarsFinCopy
+public import X86.Pilot.ExecScalarsRowCopy
 
 /-!
 # `cpu::execute::execute_scalars`: the end from its pieces

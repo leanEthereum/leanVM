@@ -94,7 +94,7 @@ echo "$tiers" | while read -r tier arch features; do
             printf 'autobins = false\nautotests = false\nautobenches = false\nautoexamples = false\n\n'
             printf '[package.metadata.tier]\ntarget-features = "%s"\n\n' "$features"
             printf '[lib]\npath = "../../../%s/src/lib.rs"\ntest = false\ndoctest = false\nbench = false\ndoc = false\n\n' "$src"
-            printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }\n'
+            printf '[lints.rust]\nunexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)", "cfg(leanvm_fv)"] }\n'
             [ -z "$deps" ] || printf '\n[dependencies]\n'
             for dep in $deps; do
                 dependency "$tier" "${dep%%=*}" "${dep#*=}"

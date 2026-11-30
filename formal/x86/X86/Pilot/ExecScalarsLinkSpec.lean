@@ -20,12 +20,12 @@ open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsMe
 @[expose] public section
 
 /-- `Mem::at`. -/
-def atL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
+def atL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
 /-- `WordMap::get_or_insert`. -/
-def goiL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
+def goiL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
 /-- `RawVec<(u32, u32)>::grow_one`. -/
 def growPL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecTmmEE8grow_oneCsadhuIQTyA0g_19stable_lean_vm_core"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecTmmEE8grow_oneCs6aX68PUoJQI_19stable_lean_vm_core"
 
 variable [AllocModel]
 

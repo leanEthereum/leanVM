@@ -9,7 +9,7 @@ public import X86.Pilot.NC13BodyLanes
 
 namespace X86.Pilot.NC13BodyA3
 
-open X86.Sym X86.Code.F.New_call_13 X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyA2
+open X86.Sym X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyA2
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ numbers (`zW`, `gW`).
 
 namespace X86.Pilot.NC13Walks
 
-open X86.Sym X86.Code.F.New_call_13
+open X86.Sym X86.Code.F.New_call_48a0ed0b
 
 @[expose] public section
 

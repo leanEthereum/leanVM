@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC37CKit
 public import X86.Pilot.TensorDefs
-public import X86.Code.F.Whir_induce_tensor
+public import X86.Code.F.Whir_induce_tensor_7ea3d1ab
 public import X86.Cfg.Tac2Kit
 
 /-!
@@ -18,7 +18,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def tensorL : Label := X86.Code.F.Whir_induce_tensor.sym
+def tensorL : Label := X86.Code.F.Whir_induce_tensor_7ea3d1ab.sym
 
 section
 variable [XHost] [AllocModel]

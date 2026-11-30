@@ -191,7 +191,7 @@ open X86.Pilot.FieldDot (xs)
 section
 variable [AllocModel] [XHost]
 
-/-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_35_15` to its back edge at 596): `sequences.block`
+/-- **One turn of the `h` loop** (134 to 134 or 600, `.LNew_call_77bcc9ac_15` to its back edge at 596): `sequences.block`
 (`whir_lanes::row`, `x_at`, `memcpy`, `memset`), `feed` (`end_run`, `memcpy`, `mul_base_unreduced`, `memset`,
 `memcpy`), to the next block's head, or past the range's last block to `finish`'s start. -/
 def HTurnOkW (k : Nat) : Prop :=

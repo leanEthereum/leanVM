@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.EqTabWalks
-public import X86.Pilot.EqTableSerial
+public import X86.Pilot.EqTableSerialOuter
 public import X86.Pilot.NC38Model
 public import X86.Pilot.DispatchKit
 public import X86.Cfg.Tac2

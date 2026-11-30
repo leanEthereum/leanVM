@@ -4,8 +4,8 @@ public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Sym.Div
 public import X86.Pilot.RVKcModel
-public import X86.Code.F.Keccak_replay_keccak
-public meta import X86.Code.F.Keccak_replay_keccak
+public import X86.Code.F.Keccak_replay_keccak_72c08093
+public meta import X86.Code.F.Keccak_replay_keccak_72c08093
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -21,7 +21,7 @@ compute are functions of the segments `24 / depth` (`segV`), decided against the
 
 namespace X86.Pilot.RVKcWalks
 
-open X86 X86.Sym X86.Code.F.Keccak_replay_keccak
+open X86 X86.Sym X86.Code.F.Keccak_replay_keccak_72c08093
 
 @[expose] public section
 

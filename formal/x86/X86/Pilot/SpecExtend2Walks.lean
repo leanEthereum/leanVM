@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Spec_extend_2
-public meta import X86.Code.F.Spec_extend_2
+public import X86.Code.F.Spec_extend_a429291e
+public meta import X86.Code.F.Spec_extend_a429291e
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ vector's header region 1.
 
 namespace X86.Pilot.SpecExtend2
 
-open X86.Sym X86.Code.F.Spec_extend_2
+open X86.Sym X86.Code.F.Spec_extend_a429291e
 
 @[expose] public section
 

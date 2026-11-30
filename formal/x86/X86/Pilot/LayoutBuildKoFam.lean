@@ -1,6 +1,15 @@
 module
 
-public import X86.Pilot.LayoutBuildKiStep
+public import X86.Pilot.LayoutBuildKiPre
+public import X86.Pilot.LayoutBuildTailKit
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Code.F.Layout_build_449cb0cf
+public import X86.Code.F.New_call_8c44fde2
+public import X86.Code.F.New_call_b9e235f4
+public import X86.Sym
+public import X86.Pilot.LayoutBuildWinEntry
+public import X86.Cfg.Tac2
 public import X86.Pilot.KeccakOutputs
 
 /-!
@@ -54,7 +63,7 @@ structure KOut (D : Nat) (m : MachineData) : Prop where
   rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
   rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
   m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
-  lab : (Labels.label X86.Code.F.New_call_9.sym).toBitVec.toNat < 2 ^ 32
+  lab : (Labels.label X86.Code.F.New_call_b9e235f4.sym).toBitVec.toNat < 2 ^ 32
 
 /-- **What the dispatch entry knows**: the closure's words, `ceil(nrows / 64)` tasks, the closure data memory at the
 entry (the frame), the tables as at the entry, `O` data memory, fresh at the entry and holding the inputs' lanes. -/
@@ -73,7 +82,7 @@ structure KoD (D : Nat) (V : Vals) (m d : MachineData) (O : BitVec 64) : Prop wh
   oNone : ∀ p, InRange O (200 * nrows m) p → m.dmem.get? p = none
   inp : InAt V m d.dmem O
   kout : KOut D m
-  call : callOf d = Labels.label X86.Code.F.New_call_9.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_b9e235f4.sym
 
 section
 variable {D : Nat} {V : Vals} {m d m1 : MachineData} {O : BitVec 64} {s e : Nat}

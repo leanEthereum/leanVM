@@ -11,12 +11,12 @@ the frame, `offsets`' header and the zero block (`Fix`, `AtB`).
 
 namespace X86.Pilot.Mso
 
-open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Cfg X86.Code.F.Multilinear_stack_offsets_1bbfae70 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.ZeroedKit
 
 @[expose] public section
 
-def feL : Label := "_RINvNtCsaWpKMZoDXGk_5alloc3vec16from_elem_globalyECskJOmfFTGJj7_8verifier"
+def feL : Label := "_RINvNtCsaWpKMZoDXGk_5alloc3vec16from_elem_globalyECsfS5akGJsFWA_8verifier"
 
 section
 variable [AllocModel]

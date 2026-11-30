@@ -12,11 +12,11 @@ cannot import yet: the end statement's target, `formal/`'s executable specificat
 is proved; the statement is a `Prop` (`EndStatement`), and the theorem that proves it lives in the bridge project
 that imports both this project and `formal/lean_vm` (see `end-design.md`).
 
-**The statement.** Run from `leanvm_fv_prove`'s entry, with the canonical guest's bytes as its guest argument, any
-input bytes and any output capacity, `stackBytes` of stack below the return address, and the program's data loaded at
-its addresses in the binary, on every input where the specification does not answer `Error::Prove` (which covers every
-input it proves), the machine returns, or an allocation request failed (Abort, `X86.Contract.aborts`: the binary's
-immediate-abort handling ends the process), and on return:
+**The statement.** Run from `leanvm_fv_prove`'s entry, with the canonical guest's bytes as its guest argument, any input
+bytes and any output capacity, `stackBytes` of stack below the return address, the program's data loaded at its
+addresses in the binary, and the pool idle with a thread count of at most 1, on every input where the specification does
+not answer `Error::Prove` (which covers every input it proves), the machine returns, or an allocation request failed
+(Abort, `X86.Contract.aborts`: the binary's immediate-abort handling ends the process), and on return:
 
 * if the specification writes `out`, RAX is `out`'s length and the output buffer starts with `out`;
 * if it answers another error (`Decode`, `OutputTooSmall`, `Guest`), RAX is that error's code;
@@ -35,25 +35,22 @@ contract, cannot express.
 **The assumptions** (`Assumptions`), hypotheses and never axioms, as `formal/AGENTS.md` asks of code outside the
 binary:
 
-* the host's external functions are libc's allocator (`Alloc.Libc`: an allocation returns on success or aborts);
+* the host's external functions are libc's allocator (`Alloc.Libc`: an allocation returns on success or aborts;
+  every external function keeps the caller's `%fs` base);
 * the allocator model: its calls use at most `allocStackBytes` of stack (part of the entry's `stackBytes`), every
   live block ends below `2^47` (user-space addresses, so no block ends at the top of the address space) and starts
-  above the null page, its ghost registry is not empty (`0 < size`) and lies above the null page (`4096 ≤ base`);
-* `stable_parallel::dispatch`, which `reach.py` and `ingest` leave out, meets `PoolContractK` with `poolStackBytes`
-  of stack. It is a `Spec` hypothesis at a label the host gives an external contract or none; `dispatch` reads the
-  thread count (`NUM_THREADS`) and the pool (`POOL`) itself: no function of the program reads them, and they are
-  not in the image.
+  above the null page, its ghost registry is not empty (`0 < size`) and lies above the null page (`4096 ≤ base`).
 
-**What the pool assumption covers.** `PoolContractK` asks `dispatch(n, call, data)` to return with the effect of one
-call `call(data, 0, n)` on the dispatcher's stack, for every postcondition the task's code meets from that entry.
-That is the single-thread path of `stable_parallel::dispatch` (`num_threads() <= 1`), the one this statement is
-about. On several threads the pool runs the task on ranges tiling `0..n` on the workers' stacks, which does not meet
-`PoolContractK` as stated; `fv_entry`'s `main` sets one thread per core, so the statement covers the binary's runs
-only where the thread count is 1. The multithreaded contract (`X86.Cfg.ConcPool`'s `ConcDispatch`, a join over
-tilings) is not part of this statement. `PoolContractK` holds in a host whose `dispatch` always aborts, and there the
-statement says nothing of a run that reaches `dispatch` (Abort satisfies every goal); it fails in a host that gives
-`dispatch` no contract (no step), where the statement holds for want of its assumptions. The gate's host returns
-from `dispatch` with no task and aborts with some.
+**The pool.** `stable_parallel::dispatch` is the program's own code, as are its worker loop and the spawn: the
+statement assumes nothing of them. It reads the thread count (`NUM_THREADS`, which `main` sets before
+`leanvm_fv_prove`) and the pool's state (`POOL`), both writable statics outside the image (`X86.Code.statics`), and
+the calling thread's `IN_TASK` byte, at its `%fs` base plus the symbol's offset from the thread pointer
+(`Labels.tpoff`). At the entry (`Args`) the pool is idle and unlocked with no worker spawned, `IN_TASK` is clear, and
+all three are data memory apart from everything the run may write or reads as input. This statement is about a thread
+count of at most 1 (`PreS`), where `dispatch` runs `call(data, 0, n)` inline on the dispatcher's stack;
+`fv_entry`'s `main` sets one thread per core, so it covers the binary's runs only where that count is 1. On several
+threads `dispatch` spawns workers (`pthread_create`, a trap here with no contract), which the multithreaded machine
+(`X86.Cfg.ConcState`) models.
 
 **The registry at the entry** (`Args.reg`): every live block's bytes data memory and no other entry inside a block
 (`Alloc.RegInv`), which libc's allocator keeps.
@@ -135,6 +132,50 @@ variable [AllocModel]
 def Changes (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
   InRange (outOf m) (capOf m) p ∨ InRange (stackWin S m) S p ∨ InRange base size p
 
+end
+
+/-! ## The pool's statics -/
+
+/-- `stable_parallel::POOL`, the pool's state: 72 bytes, the job at `0x00..0x20`, `counter` at `0x20`, `panic` at
+`0x28`, the dispatchers' lock at `0x30`, `published` at `0x34`, `sleeping` at `0x38`, `running` at `0x3c`,
+`started` at `0x40`. -/
+def poolLabel : Label := "_RNvCs6Asrera4wPK_15stable_parallel4POOL"
+
+/-- `stable_parallel::NUM_THREADS`, the thread count (8 bytes). -/
+def numThreadsLabel : Label := "_RNvCs6Asrera4wPK_15stable_parallel11NUM_THREADS"
+
+/-- `stable_parallel::IN_TASK`, a byte of each thread's thread-local storage: set while the thread runs a task. -/
+def inTaskLabel : Label := "_RNvNCNKNvCs6Asrera4wPK_15stable_parallel7IN_TASK0s_023___RUST_STD_INTERNAL_VAL"
+
+section
+
+variable [Labels]
+
+/-- `POOL`'s address. -/
+def poolAddr : BitVec 64 := (Labels.label poolLabel).toBitVec
+
+/-- `NUM_THREADS`'s address. -/
+def numThreadsAddr : BitVec 64 := (Labels.label numThreadsLabel).toBitVec
+
+/-- The `IN_TASK` byte of the thread in `m`: its `%fs` base plus the symbol's offset from the thread pointer. -/
+def inTaskAddr (m : MachineData) : BitVec 64 := m.regs.fsBase.toBitVec + (Labels.tpoff inTaskLabel).toBitVec
+
+/-- The thread count. -/
+def numThreads (m : MachineData) : Nat := (word m.dmem numThreadsAddr).toNat
+
+/-- `POOL`'s bytes that are zero while it is idle, unlocked and has spawned no worker: `panic` and the lock
+(`0x28..0x34`), `sleeping`, `running` and `started` (`0x38..0x41`). -/
+def poolIdleOff (i : Nat) : Prop := (0x28 ≤ i ∧ i < 0x34) ∨ (0x38 ≤ i ∧ i < 0x41)
+
+/-- The statics' regions in `m`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte. -/
+def staticsOf (m : MachineData) : List (BitVec 64 × Nat) := [(poolAddr, 72), (numThreadsAddr, 8), (inTaskAddr m, 1)]
+
+end
+
+section
+
+variable [AllocModel]
+
 /-- **The entry's arguments**: the guest's bytes the canonical ones, the input and output buffers data memory, none
 wrapping, the output apart from the inputs, all three apart from the stack window and the allocator's registry, the
 stack (`S` bytes below the return address) data memory and apart from the registry, RSP as the ABI has it at an
@@ -144,7 +185,10 @@ the loader gives and `link_check.py` checks), its bytes there (`X86.Code.ImageLo
 bytes the binary writes; every label of the program below `2^32` (the binary is linked to load below 4 GiB, which
 `link_check.py` checks of its symbols, so a label fits a `movl` immediate); each buffer's length below `2^63`, as a
 Rust slice's (`slice::from_raw_parts`); the registry's invariant (`Alloc.RegInv`: each live block's bytes data
-memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory. -/
+memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory; the
+pool's statics (`staticsOf`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte) data memory, not wrapping, pairwise
+apart and apart from the stack window, the registry, the three buffers and the image, the pool idle (`poolIdleOff`)
+and `IN_TASK` clear. -/
 structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
@@ -177,10 +221,22 @@ structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   reg : Alloc.RegInv m.dmem
   stackLo : 4096 ≤ (stackWin S m).toNat
   nullPage : ∀ p : BitVec 64, p.toNat < 4096 → m.dmem.get? p = none
+  statics : ∀ a n, (a, n) ∈ staticsOf m → Mapped m.dmem a n ∧ NoWrap a n ∧ Apart a n (stackWin S m) (S + 8) ∧
+    Apart a n base size ∧ Apart a n (outOf m) (capOf m) ∧ Apart a n (X86.reg m .rdi) T.guestBytes.length ∧
+    Apart a n (X86.reg m .rdx) (X86.reg m .rcx).toNat ∧
+    T.image.All fun l ds _ => Apart (Labels.label l).toBitVec (usizes ds) a n
+  staticsApart : Apart poolAddr 72 numThreadsAddr 8 ∧ Apart poolAddr 72 (inTaskAddr m) 1 ∧
+    Apart numThreadsAddr 8 (inTaskAddr m) 1
+  poolIdle : ∀ i, poolIdleOff i → m.dmem.get? (poolAddr + BitVec.ofNat 64 i) = some 0
+  inTask : m.dmem.get? (inTaskAddr m) = some 0
 
 /-- **The precondition**: the arguments, on an input where the specification does not answer `Error::Prove`. -/
 def Pre [Host] (T : Target) (S : Nat) (m : MachineData) : Prop :=
   Args T S m ∧ T.fvProve (inputOf m) (capOf m) ≠ .error T.proveErr
+
+/-- **The single-thread precondition**: `Pre`, with a thread count of at most 1. -/
+def PreS [Host] (T : Target) (S : Nat) (m : MachineData) : Prop :=
+  Pre T S m ∧ numThreads m ≤ 1
 
 /-- **The result**: the specification's bytes in the output buffer and their length in RAX, or its error's code. -/
 def Result (T : Target) (m m' : MachineData) : Prop :=
@@ -202,7 +258,7 @@ section
 variable [XHost] [AllocModel]
 
 /-- `stable_parallel::dispatch`'s label. -/
-def dispatchLabel : Label := "_RNvCs48I2BCgYXOC_15stable_parallel8dispatch"
+def dispatchLabel : Label := "_RNvCs6Asrera4wPK_15stable_parallel8dispatch"
 
 /-- **The task's entry**: `m1` enters the task that `dispatch(n_tasks, call, data)` got in `m` (RDI `n_tasks`, RSI
 `call`, RDX `data`, as the binary passes the erased `Task`) the way `Task::run(0, n_tasks)` does: `call(data, 0,
@@ -234,12 +290,14 @@ def PoolPost (D : Nat) (TQ : MachineData → MachineData → Prop) (m m' : Machi
 def WinKept (D : Nat) (m m' : MachineData) : Prop :=
   ∀ p, InRange (stackWin D m) D p → (m.dmem.get? p).isSome → (m'.dmem.get? p).isSome
 
-/-- **The pool's contract** (`stable_parallel::dispatch`, with `D` bytes of stack), its single-thread path
-(`num_threads() <= 1`): for any task whose function, entered as `Task::run(0, n_tasks)` enters it with the dispatch
-entry's data memory kept (`TaskEntryK`), returns with `TQ m`, `dispatch` returns with the memory of some such return
-outside its stack window, the window's data memory kept, the callee-saved registers and DF kept; with no task, memory
-unchanged outside the window. It quantifies over every `TQ` the task meets, so it states one run of the task over
-the whole range `0..n_tasks`, not the pool's multithreaded runs over ranges tiling it. -/
+/-- **The pool's single-thread contract as the program theorems state it** (`stable_parallel::dispatch`, with `D` bytes
+of stack), not an assumption of the statement: `dispatch` is the program's code, whose inline path (thread count at most
+1 or at most one task, `IN_TASK` clear) is to meet it from such an entry. For any task whose function, entered as
+`Task::run(0, n_tasks)` enters it with the dispatch entry's data memory kept (`TaskEntryK`), returns with `TQ m`,
+`dispatch` returns with the memory of some such return outside its stack window, the window's data memory kept, the
+callee-saved registers and DF kept; with no task, memory unchanged outside the window. It quantifies over every `TQ` the
+task meets, so it states one run of the task over the whole range `0..n_tasks`, not the pool's multithreaded runs over
+ranges tiling it. -/
 def PoolContractK (D : Nat) : Prop :=
   ∀ (P : MachineData → Prop) (TQ : MachineData → MachineData → Prop),
     (∀ m, P m → StackOk m D ∧ m.df = false) →
@@ -248,7 +306,7 @@ def PoolContractK (D : Nat) : Prop :=
 
 /-- **Everything the end statement assumes**: libc's allocator; the allocator model's stack within
 `allocStackBytes`, its live blocks below `2^47` and above the null page, its registry nonempty and above the null
-page; the pool with `poolStackBytes` of stack, single-threaded (`PoolContractK`). -/
+page. -/
 structure Assumptions : Prop where
   libc : Alloc.Libc
   allocStack : AllocModel.stack ≤ allocStackBytes
@@ -256,16 +314,16 @@ structure Assumptions : Prop where
   liveHi : ∀ d p n, AllocModel.live d p = some n → 4096 ≤ p.toNat
   regSize : 0 < AllocModel.size
   baseLo : 4096 ≤ AllocModel.base.toNat
-  pool : PoolContractK poolStackBytes
 
 /-! ## The end statement -/
 
 /-- **The end statement**: under the assumptions, `leanvm_fv_prove` at `entry`, with `stackBytes` of stack (the
-allocator's calls included), returns with the specification's result or aborts (an allocation request failed). The
+allocator's calls included) and a thread count of at most 1, returns with the specification's result or aborts (an
+allocation request failed). The
 bridge project proves it at `entry := Host.addrOf
 X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the target of `formal/`'s definitions. -/
 def EndStatement (T : Target) (entry : Int64) : Prop :=
-  Assumptions → Spec entry (Pre T stackBytes) (Post T stackBytes)
+  Assumptions → Spec entry (PreS T stackBytes) (Post T stackBytes)
 
 end
 

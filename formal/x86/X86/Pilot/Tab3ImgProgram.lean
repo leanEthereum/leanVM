@@ -13,7 +13,7 @@ Covers: `Sample.Pre`, `HintName.Pre`, `SpongeNew.Pre`, `Duplex.Pre`, `Finalize.P
 
 namespace X86.Pilot.Sample
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_373eccbb
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 @[expose] public section
@@ -51,7 +51,7 @@ end
 
 /-- **`sample`, its tables from the image**: under `PreImg`. -/
 theorem sampleImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Sample.offset) Sample.PreImg Sample.Post :=
+    Spec (Host.addrOf X86.Code.F.Sample_373eccbb.offset) Sample.PreImg Sample.Post :=
   (_root_.X86.Pilot.sample h).pre fun _ hm => hm.toOld
 
 end
@@ -60,7 +60,7 @@ end X86.Pilot.Sample
 
 namespace X86.Pilot.HintName
 
-open X86.Sym X86.Code.F.Execute_hint_name
+open X86.Sym X86.Code.F.Execute_hint_name_3cf3100f
 
 @[expose] public section
 
@@ -97,7 +97,7 @@ end
 
 /-- **`hintName`, its tables from the image**: under `PreImg`. -/
 theorem hintNameImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Execute_hint_name.offset) HintName.PreImg HintName.Post :=
+    Spec (Host.addrOf X86.Code.F.Execute_hint_name_3cf3100f.offset) HintName.PreImg HintName.Post :=
   (_root_.X86.Pilot.hintName h).pre fun _ hm => hm.toOld
 
 end
@@ -106,7 +106,7 @@ end X86.Pilot.HintName
 
 namespace X86.Pilot.SpongeNew
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_5
+open X86.Sym X86.Model.Keccak X86.Code.F.New_ddd642e3
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 
@@ -179,7 +179,7 @@ end
 
 /-- **`spongeNew`, its tables from the image**: under `PreImg`. -/
 theorem spongeNewImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_5.offset) SpongeNew.PreImg SpongeNew.Post :=
+    Spec (Host.addrOf X86.Code.F.New_ddd642e3.offset) SpongeNew.PreImg SpongeNew.Post :=
   (_root_.X86.Pilot.spongeNew h).pre fun _ hm => hm.toOld
 
 end
@@ -188,7 +188,7 @@ end X86.Pilot.SpongeNew
 
 namespace X86.Pilot.Duplex
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Duplex
+open X86.Sym X86.Model.Keccak X86.Code.F.Duplex_e347ad61
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 open X86.Pilot.SpongeNew (zS zS_eval kept3 kfL)
@@ -246,7 +246,7 @@ end
 
 /-- **`duplex`, its tables from the image**: under `PreImg`. -/
 theorem duplexImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Duplex.offset) Duplex.PreImg Duplex.Post :=
+    Spec (Host.addrOf X86.Code.F.Duplex_e347ad61.offset) Duplex.PreImg Duplex.Post :=
   (_root_.X86.Pilot.duplex h).pre fun _ hm => hm.toOld
 
 end
@@ -255,7 +255,7 @@ end X86.Pilot.Duplex
 
 namespace X86.Pilot.Finalize
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Finalize
+open X86.Sym X86.Model.Keccak X86.Code.F.Finalize_1ce9c809
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 @[expose] public section
@@ -305,7 +305,7 @@ end
 
 /-- **`finalize`, its tables from the image**: under `PreImg`. -/
 theorem finalizeImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Finalize.offset) Finalize.PreImg Finalize.Post :=
+    Spec (Host.addrOf X86.Code.F.Finalize_1ce9c809.offset) Finalize.PreImg Finalize.Post :=
   (_root_.X86.Pilot.finalize h).pre fun _ hm => hm.toOld
 
 end

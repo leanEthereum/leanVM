@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.GPowExtShort
-public meta import X86.Code.F.Extend_2
+public meta import X86.Code.F.Extend_3632611c
 public meta import X86.Sym
 
 /-!
@@ -13,15 +13,15 @@ return (`len = upto + 1` stored when it shrinks): `shortRet`.
 
 namespace X86.Pilot.GPowX
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Cfg X86.Code.F.Extend_2
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.RustAllocKit X86.Cfg X86.Code.F.Extend_3632611c
   X86.Pilot.GPowExtWalks
 
 @[expose] public section
 
 def sewL : Label :=
-  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_\
-643F64EINtB4_14SpecExtendWithBY_E16spec_extend_withCs0YqWd25m9hN_10stable_pcs"
-def goiL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
+  "_RNvXs_NtNtCsaWpKMZoDXGk_5alloc3vec16spec_extend_withINtB6_3VecNtNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_\
+643F64EINtB4_14SpecExtendWithBY_E16spec_extend_withCs7AEUeLLfiuW_10stable_pcs"
+def goiL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap13get_or_insert"
 
 section
 variable [AllocModel]

@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.BSNz110
+public import X86.Pilot.BSNz38
+public import X86.Pilot.BSNzFree
+public import X86.Pilot.BSNzAlloc
 
 /-!
 # `deferred::bytecode_sums`: a cut through a walk to `free`

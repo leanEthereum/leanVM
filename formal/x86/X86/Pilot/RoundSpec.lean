@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.RoundRet
-public meta import X86.Code.F.Round
+public meta import X86.Code.F.Round_2cec2052
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ full, the store.
 namespace X86.Pilot.Round
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr
-  X86.Pilot.RoundWalks X86.Code.F.Round
+  X86.Pilot.RoundWalks X86.Code.F.Round_2cec2052
 open X86.Pilot.AddScalar (keepM shl4)
 
 @[expose] public section

@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.FvPOutB2
+public import X86.Pilot.FvPOutErr
+public import X86.Pilot.Memcpy
 
 /-!
 # `leanvm_fv_prove`: the output's checks

@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggSortEnd5
+public import X86.Pilot.NodeAggSortEnd3
+public import X86.Pilot.NodeAggWalksSort
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: what a raw claim's copy keeps

@@ -14,11 +14,11 @@ public import X86.Cfg.Tac2
 
 namespace X86.Pilot.ApplyHint.Frame
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
 
 @[expose] public section
 
-def noteL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
+def noteL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4note"
 
 theorem notIn_win {a q V : BitVec 64} {n k : Nat} (hA : Apart a n V k) (ha : NoWrap a n)
     (h1 : V.toNat ≤ q.toNat) (h2 : q.toNat < V.toNat + k) : ¬InRange a n q := by

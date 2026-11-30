@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.CellsDefs
-public meta import X86.Code.F.Cells
+public meta import X86.Code.F.Cells_19d5c705
 public meta import X86.Sym
 
 /-!
@@ -14,11 +14,11 @@ returns (`afterClone`, `Hc`).
 namespace X86.Pilot.Cells
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushSiteKit
-  X86.Pilot.CellsWalks X86.Code.F.Cells
+  X86.Pilot.CellsWalks X86.Code.F.Cells_19d5c705
 
 @[expose] public section
 
-def cloneL : Label := X86.Code.F.Clone.sym
+def cloneL : Label := X86.Code.F.Clone_07e8bec9.sym
 
 theorem keep_of [Labels] {E : Env} {S : SState} {d : MachineData} {qs : List Reg64} (hm : Match E S d)
     (h : keeps S qs = true) {q : Reg64} (hq : q ∈ qs) : d.regs.get64 q = E.regs q :=

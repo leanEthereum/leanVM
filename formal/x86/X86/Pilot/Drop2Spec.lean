@@ -11,7 +11,7 @@ loop by `Sym.loop`, `Drop5`'s contract and `free`'s assumed.
 
 namespace X86.Pilot.Drop2
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_2
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_f81826c4
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.Drop5 (eAt vv pM nM nw az_eval)
 
@@ -157,7 +157,7 @@ theorem ustep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m) {i : Nat} {s
       · exact h.pt.com.r15
 
 theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) (hpre : Pre m) {i : Nat}
+    (hd5 : Spec (Labels.label X86.Code.F.Drop_01ade6b1.sym) Drop5.Pre Drop5.Post) (hpre : Pre m) {i : Nat}
     {st : MachineState} (h : Hd k m i st) : Eventually (stepX) (Ud k m i) st :=
   Eventually.bind (head hp hfree hpre h) fun _ h1 => h1.elim (fun hu => .done _ hu) fun hs =>
     Eventually.bind (sstep hp hpre hd5 hs) fun _ h2 => cstep hp hfree hpre h2
@@ -166,7 +166,7 @@ theorem elem [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
 `free`'s contract and `Drop5`'s at its label, it frees every block of the elements (`blkM`), its stack `K` the only
 other change. -/
 theorem spec [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) : Spec (Host.addrOf k) Pre Post := by
+    (hd5 : Spec (Labels.label X86.Code.F.Drop_01ade6b1.sym) Drop5.Pre Drop5.Post) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h0 => ?_
   rcases h0 with hr | hh

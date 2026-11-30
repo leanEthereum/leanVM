@@ -7,7 +7,7 @@ public import X86.Cfg.Tac
 
 namespace X86.Cfg.TacCheckPair
 
-open X86.Sym X86.Pilot X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv X86.Pilot.PairSteps
+open X86.Sym X86.Pilot X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairModel X86.Pilot.PairInv X86.Pilot.PairSteps
   X86.Pilot.PairSteps2
 
 @[expose] public section

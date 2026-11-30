@@ -12,7 +12,7 @@ into lane `a` and the states permuted (`perm_step`), the count of states to test
 
 namespace X86.Pilot.FirstNonce
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce_b25aaf49
 open X86.Pilot.KeccakF (rcL tbl)
 open X86.Pilot.PermuteAvx2 (m0L m1L)
 open X86.Pilot.KeccakOutputs (add_ofNat permL SA saves)

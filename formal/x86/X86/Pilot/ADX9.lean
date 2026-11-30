@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ADX8
+public import X86.Pilot.ADX4
+public import X86.Spec.Kit
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
 
 /-!
 # `aggregate_deferred_claims`'s exit: after `Hints::push`

@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ADChild5
+public import X86.Pilot.ADChild3
+public import X86.Pilot.ADWalks
+public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
+public import X86.Sym
 public import X86.Pilot.ADEqT
 public import X86.Pilot.GFrSearch
 public import X86.Pilot.CovArith

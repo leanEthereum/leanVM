@@ -17,7 +17,7 @@ namespace X86.Pilot.StackOpenBasis
 
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Cfg
   X86.Pilot.StackOpenModel X86.Pilot.StackOpenDefs X86.Pilot.StackOpenCuts X86.Pilot.StackOpenPs
-  X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis309 X86.Code.F.Stack_open_open
+  X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis309 X86.Code.F.Stack_open_open_f2283302
 open X86.Pilot.NC36Model (resA ptA resT_eq resA_congr)
 
 @[expose] public section
@@ -321,11 +321,6 @@ theorem post479 {C : Callees} {K k : Nat} (hK : 368 ≤ K)
     have := mapped_get aM hA
     rw [h1] at this
     exact absurd this (by decide)
-
-/-- **`eq_part(point, offset, lane_vars..log_n)`** and `lambda_c`. -/
-theorem h479 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
-    (heq : Spec (Labels.label NC36Model.eqPL) BasisEq.Pre BasisEq.PostRg) : H479 C K k :=
-  fun _ hpre _ _ _ _ a => walk479 hp hpre a fun st1 cc hpc => post479 hK heq hpre a st1 cc hpc
 
 end
 

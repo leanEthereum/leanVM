@@ -42,6 +42,7 @@ pub(crate) struct ExpandedKey {
 }
 
 impl ExpandedKey {
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn new(sk_seed: &SecretKey) -> Self {
         let derive = |domain: u8| {
             Hasher::new()
@@ -102,6 +103,7 @@ impl LeanSphincsSignature {
     /// The specification's serialization, exactly [`SIG_SIZE`] bytes: the
     /// randomizer, the FORS openings, then each layer from the bottom up, its
     /// counter (big endian), chain values and path.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
@@ -123,6 +125,7 @@ impl LeanSphincsSignature {
         out
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_bytes(bytes: &[u8; SIG_SIZE]) -> Self {
         let mut at = 0;
         let mut take = |len: usize| {
@@ -239,6 +242,7 @@ fn keygen(sk: &ExpandedKey) -> (LeanSphincsPublicKey, Vec<Vec<Digest>>) {
 /// `slh_sign_internal`, deterministic (`opt_rand = PK.seed`): it builds the top tree for `PK.root`
 /// and the top path, then the FORS instance and the two trees below.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn sign(secret_key: &SecretKey, message: &Message) -> LeanSphincsSignature {
     let sk = &ExpandedKey::new(secret_key);
     let (pk, mut top) = keygen(sk);

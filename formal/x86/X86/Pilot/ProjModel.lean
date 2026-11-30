@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.TWPModel
 public import X86.Pilot.DispatchAlloc
-public import X86.Code.F.New_call_35
+public import X86.Code.F.New_call_77bcc9ac
 
 /-!
 # `stack_open::basis::Terms::project` (`Project`): the model and the contract
@@ -126,7 +126,7 @@ data memory as at the entry, every byte of the entry still data memory; DF clear
 structure DAt (D : Nat) (X : PIx) (m : MachineData) (p : BitVec 64) (md : MachineData) : Prop where
   rsp : rspOf md = B m
   n : nOf md = tot m
-  call : callOf md = Labels.label X86.Code.F.New_call_35.sym
+  call : callOf md = Labels.label X86.Code.F.New_call_77bcc9ac.sym
   data : dataOf md = B m + BitVec.ofNat 64 56
   words : ∀ w ∈ clW m p, word md.dmem (B m + BitVec.ofNat 64 w.1) = w.2
   parts : 0 < tot m → p ≠ 0 ∧ Fresh m.dmem md.dmem p (24 * tot m) ∧ live md.dmem p = some (24 * tot m)
@@ -160,7 +160,7 @@ structure Pre (D : Nat) (X : PIx) (m : MachineData) : Prop where
     ¬InRange base size a
   req : X.req m
   df : m.df = false
-  z32 : (Labels.label X86.Code.F.New_call_35.sym).toBitVec.toNat < 2 ^ 32
+  z32 : (Labels.label X86.Code.F.New_call_77bcc9ac.sym).toBitVec.toNat < 2 ^ 32
 
 /-- **The task's contract**, at every dispatch entry `project` makes. -/
 def TaskSpec (D : Nat) (X : PIx) : Prop :=

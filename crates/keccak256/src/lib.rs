@@ -207,6 +207,7 @@ pub fn truncate<const N: usize>(output: [u8; OUT_LEN]) -> [u8; N] {
 
 /// The root that `leaf`, at index `e`, and its authentication `path` reach, showing `visit` the two
 /// children of every node on the way up, `node(z, j, children)` hashing node `j` at height `z`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn path_fold<const N: usize>(
     leaf: [u8; N],
     e: usize,

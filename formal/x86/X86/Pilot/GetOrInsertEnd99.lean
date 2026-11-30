@@ -11,7 +11,7 @@ public import X86.Pilot.GetOrInsertFinal
 
 namespace X86.Pilot.GetOrInsert
 
-open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
   X86.Pilot.GetOrInsertOk X86.Cfg
 
 @[expose] public section

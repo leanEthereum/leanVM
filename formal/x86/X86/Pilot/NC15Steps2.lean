@@ -11,7 +11,7 @@ entry (`Blk.keep`), the vector's slots (`vals_keep`); the read-only inputs as th
 
 namespace X86.Pilot.NC15Steps2
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Alloc X86.AllocModel
 
 @[expose] public section

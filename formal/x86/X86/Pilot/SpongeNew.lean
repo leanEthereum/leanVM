@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.KeccakF
 public import X86.Pilot.Memcpy
-public import X86.Code.F.New_5
-public meta import X86.Code.F.New_5
+public import X86.Code.F.New_ddd642e3
+public meta import X86.Code.F.New_ddd642e3
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ count at 320), the IV at RSI, the public input at RDX; the state built in a fram
 
 namespace X86.Pilot.SpongeNew
 
-open X86.Sym X86.Model.Keccak X86.Code.F.New_5
+open X86.Sym X86.Model.Keccak X86.Code.F.New_ddd642e3
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 
@@ -36,7 +36,7 @@ sym_walk wA := run code jumps [] 0 SA
 sym_walk wB := run code jumps [] 21 SB
 sym_walk wC := run code jumps [] 30 SC
 
-def kfL : Label := "_RNvNtCskJOmfFTGJj7_8verifier4hash8keccak_f"
+def kfL : Label := "_RNvNtCsfS5akGJsFWA_8verifier4hash8keccak_f"
 
 /-- A lane of a `vxorps` of a value with itself. -/
 def zS (_v : VSym) (_k : Nat) : Sym := .lit 0

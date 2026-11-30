@@ -61,7 +61,7 @@ structure KiD (D : Nat) (V : Vals) (m d : MachineData) (I : BitVec 64) : Prop wh
   en : NoWrap (execP m) 24
   pe : Apart (progP m) 24 (execP m) 24
   kin : KIn D V m
-  call : callOf d = Labels.label X86.Code.F.New_call_19.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_8c44fde2.sym
 
 section
 variable {D : Nat} {V : Vals} {m d m1 : MachineData} {I : BitVec 64} {s e : Nat}

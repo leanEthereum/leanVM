@@ -86,7 +86,7 @@ structure KIn (D : Nat) (V : Vals) (m : MachineData) : Prop where
   lAt : BytesAt m.dmem LanesOfCells.lab LanesOfCells.cellBytes
   lNw : NoWrap LanesOfCells.lab 832
   zLo : KeccakInputsTask.zAddr.toNat < 2 ^ 32
-  lab : (Labels.label X86.Code.F.New_call_19.sym).toBitVec.toNat < 2 ^ 32
+  lab : (Labels.label X86.Code.F.New_call_8c44fde2.sym).toBitVec.toNat < 2 ^ 32
   rows : ∀ x < nrows m, KiRow m x
   inp : ∀ x < nrows m, ∀ l < lanes, V.inp x l = kiLane m x l
 

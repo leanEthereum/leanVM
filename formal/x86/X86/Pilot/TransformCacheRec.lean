@@ -11,7 +11,7 @@ its depth `r - j - 1`, its stack `80 j` above the caller's.
 
 namespace X86.Pilot.TransformCache
 
-open X86.Sym X86.Code.F.Transform_in_cache
+open X86.Sym X86.Code.F.Transform_in_cache_c61cfb78
 open X86.Pilot.NttButterfly (fwdU fwdV)
 
 @[expose] public section

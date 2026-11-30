@@ -19,7 +19,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
 open X86.Pilot.LeafBalanceCongr X86.Pilot.LeafBalanceLayer
 open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -46,28 +46,10 @@ def QAg (m : MachineData) (d d' : DataMem) : Prop :=
 section
 variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
 
-/-- A frame range a walk's writes miss agrees. -/
-theorem fwAg (hK : 32 ≤ K) (hpre : Pre C I K m) {lim : List (Nat × Nat × Nat)} {d d' : DataMem}
-    (hf : SameOutside d d' (FW m lim)) {o n : Nat} (ho : o + n ≤ 2368)
-    (hav : (lim.all fun p => decide (p.2.2 ≤ o + 32) || decide (o + n + 32 ≤ p.2.1)) = true) :
-    Ag d d' (fa m o) n := fun q hq => hf q fun ⟨w, hw, a1, a2⟩ => by
-  obtain ⟨e0, eB⟩ := b0_toNat hpre hK
-  have l := List.all_eq_true.mp hav w hw
-  simp only [Bool.or_eq_true, decide_eq_true_eq] at l
-  rw [inF_iff hpre (by omega)] at hq
-  omega
-
 /-- The writes a setup walk may make: missing `QAg`'s ranges. -/
 def limQ (lim : List (Nat × Nat × Nat)) : Bool :=
   [(16, 8), (56, 8), (376, 24), (544, 72), (632, 16), (1816, 56)].all fun r =>
     lim.all fun p => decide (p.2.2 ≤ r.1 + 32) || decide (r.1 + r.2 + 32 ≤ p.2.1)
-
-theorem qag_fw (hK : 32 ≤ K) (hpre : Pre C I K m) {lim : List (Nat × Nat × Nat)} {d d' : DataMem}
-    (hf : SameOutside d d' (FW m lim)) (hq : limQ lim = true) : QAg m d d' := by
-  have g := List.all_eq_true.mp hq
-  exact ⟨fwAg hK hpre hf (by decide) (g (16, 8) (by simp)), fwAg hK hpre hf (by decide) (g (56, 8) (by simp)),
-    fwAg hK hpre hf (by decide) (g (376, 24) (by simp)), fwAg hK hpre hf (by decide) (g (544, 72) (by simp)),
-    fwAg hK hpre hf (by decide) (g (632, 16) (by simp)), fwAg hK hpre hf (by decide) (g (1816, 56) (by simp))⟩
 
 omit [XHost] in
 /-- **`P952`'s words, `eq` and the spare buffers** through steps keeping `QAg`. -/
@@ -174,7 +156,7 @@ structure P1095 (m : MachineData) (al : List V) (be : V) (point : List V) (ls : 
   pc : st.pc = Host.addrOf (k + 1095)
   rn : RN C I K m al be point ls lam j r L chi st
   rdi : reg st.data .rdi = BitVec.ofNat 64 (blkN L)
-  rsi : DispatchKit.callOf st.data = Labels.label X86.Code.F.New_call_13.sym
+  rsi : DispatchKit.callOf st.data = Labels.label X86.Code.F.New_call_48a0ed0b.sym
   rdx : reg st.data .rdx = fa m 672
   r12 : reg st.data .r12 = fa m 672
   rbx : reg st.data .rbx = BitVec.ofNat 64 (192 * blkN L)
@@ -200,16 +182,6 @@ def RoundEnd (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
     (lam : V) (j : Nat) (chi : List V) (st' : MachineState) : Prop :=
   (∃ x L', j < point.length ∧ CS C I k K m al be point ls lam (j + 1) (some x) L' (chi ++ [x]) st') ∨
     (∃ p, CG C I k K m al be p (ls.map List.dropLast) st') ∨ (∃ p, CB C I k K m al be p 0 [] st')
-
-/-- **The setup from `r`'s splat to the pass's `dispatch`** (979 to 1095). -/
-def S979 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi st,
-  P979 C I k K m al be point ls lam j r L chi st →
-  Eventually stepX (fun st' => ∃ p, P1095 C I k K m al be point ls lam j r L chi p st') st
-
-/-- **The rest of a round from the pass's `dispatch`** (1095 to 872, 779 or 1441). -/
-def R1095 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st,
-  P1095 C I k K m al be point ls lam j r L chi p st →
-  Eventually stepX (RoundEnd C I k K m al be point ls lam j chi) st
 
 end
 

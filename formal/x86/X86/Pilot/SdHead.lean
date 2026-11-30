@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdCall
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 
 @[expose] public section
 
@@ -42,7 +42,7 @@ abbrev E0 (k : Nat) (m : MachineData) : Env := Env.ofMachine m [(Z m, 288)] (fun
 
 /-- **The entry**: the pushes, the saves, the seed's copy. -/
 theorem entry {k : Nat} (hp : Placed code k)
-    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post)
+    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym) HashScalars.Pre HashScalars.Post)
     {m : MachineData} (hpre : Pre m) : Eventually stepX (A17 k m) ⟨m, Host.addrOf k⟩ := by
   have g := geo hpre.sp hpre.kNw
   have hZ := g.hZ; have hK := g.hK; have h0 := g.h0; have k0 := g.k0; have e0 := g.e0

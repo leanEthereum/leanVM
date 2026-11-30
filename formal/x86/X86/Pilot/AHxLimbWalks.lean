@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ApplyHintWalks
 public import X86.Spec.CallFrame
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ at `len = 1` (`2`), else the second limb's `put` (the `ud2` at index 2). Region 
 
 namespace X86.Pilot.AHxLimb
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 
 @[expose] public section
 

@@ -91,6 +91,7 @@ const GRIND_BATCH: usize = 64;
 /// 16 bytes of `input`, makes its digest a codeword: the least, which keeps one key to one
 /// codeword. Those bytes are zero in `input` and lie in its last block, so the blocks before
 /// are absorbed once and a trial costs one permutation.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn least_trial(input: &[u8], base: u128) -> Option<u64> {
     let at = input.len() - RANDOMIZER_LEN;
     assert!(at.is_multiple_of(8) && at / RATE == input.len() / RATE);
@@ -114,6 +115,7 @@ fn least_trial(input: &[u8], base: u128) -> Option<u64> {
 /// in its inputs, so signing one message again gives the same signature and a key
 /// never opens two codewords.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn wots_sign(
     pp: &PublicParam,
     seed: &SchemeSeed,
@@ -178,6 +180,7 @@ fn chain_ends(pp: &PublicParam, layer: usize, e: u32, x: &[u8; V], values: &[Dig
 /// [`wots_leaf_hash`] compute them, each stage one batch over every key: the secrets,
 /// each chain step, then the leaves.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn wots_public_leaves(
     pp: &PublicParam,
     seed: &SchemeSeed,

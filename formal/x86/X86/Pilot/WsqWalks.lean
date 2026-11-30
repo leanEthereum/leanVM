@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.Whir_sample_queries
-public meta import X86.Code.F.Whir_sample_queries
+public import X86.Code.F.Whir_sample_queries_4a2092a6
+public meta import X86.Code.F.Whir_sample_queries_4a2092a6
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ need.
 
 namespace X86.Pilot.WsqWalks
 
-open X86.Sym X86.Code.F.Whir_sample_queries
+open X86.Sym X86.Code.F.Whir_sample_queries_4a2092a6
 
 @[expose] public section
 
@@ -29,11 +29,11 @@ def S0 : SState := (init [152, 16] [(.rsp, .ptr 0 144)]).withAlias (.reg .rdi) 1
 def S19 : SState := (init [152, 24] [(.rsp, .ptr 0 8)]).withAlias (.load 0 56 8) 1 0
 /-- Walk `w42` from directive 42, `movq %r15, %rdx`; regions 1 at `.load 0 56 8`. -/
 def S42 : SState := (init [152, 24] [(.rsp, .ptr 0 8)]).withAlias (.load 0 56 8) 1 0
-/-- Walk `w63` from directive 63, `.LWhir_sample_queries_9:`. -/
+/-- Walk `w63` from directive 63, `.LWhir_sample_queries_4a2092a6_9:`. -/
 def S63 : SState := init [152] [(.rsp, .ptr 0 8)]
 /-- Walk `w68` from directive 68, `movq 40(%rsp), %rsi`; regions 1 at `.load 0 56 8`. -/
 def S68 : SState := (init [152, 24] [(.rsp, .ptr 0 8)]).withAlias (.load 0 56 8) 1 0
-/-- Walk `w84` from directive 84, `.LWhir_sample_queries_11:`; regions 1 at `.bin .add .W64 (.reg .rdi) (.bin .mul
+/-- Walk `w84` from directive 84, `.LWhir_sample_queries_4a2092a6_11:`; regions 1 at `.bin .add .W64 (.reg .rdi) (.bin .mul
 .W64 (.reg .rbp) (.lit 8))`, 2 at `.load 0 56 8`. -/
 def S84 : SState := ((init [152, 8, 24] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rdi) (.bin .mul .W64
     (.reg .rbp) (.lit 8))) 1 0).withAlias (.load 0 56 8) 2 0

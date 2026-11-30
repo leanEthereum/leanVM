@@ -517,6 +517,7 @@ impl<T> Chunks<T> {
 ///
 /// Buffer `k` is cut into chunks of `widths[k]`, the last shorter. There are as many tasks as the
 /// buffer with the most chunks has, and a buffer with fewer gives an empty slice to the tasks past its end.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn map_reduce_chunks_mut<T, const N: usize, A, I, F, C>(
     bufs: [&mut [T]; N],
     widths: [usize; N],
@@ -567,6 +568,7 @@ pub fn filled<T: Copy + Send + Sync>(n: usize, value: T) -> Vec<T> {
 /// Parallel `(0..n_tasks).map(f).collect::<Vec<_>>()`: runs `f(i)` across the
 /// pool and writes each result straight into the output at its own index: one
 /// allocation, no `Option` slots, no per-worker intermediate vectors.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn map_collect<T: Send, F: Fn(usize) -> T + Sync>(n_tasks: usize, f: F) -> Vec<T> {
     let mut out: Vec<T> = Vec::with_capacity(n_tasks);
     let base = SendPtr(out.as_mut_ptr());
@@ -610,6 +612,7 @@ fn block(b: usize, n: usize, blocks: usize) -> std::ops::Range<usize> {
 /// This is the shape for a reduction whose accumulator is itself a buffer (a 64-slot bit-fold, say): the buffer is
 /// allocated once per block rather than once per item. Scratch a block reuses across items rides in the accumulator
 /// too, `combine` keeping either side's.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn fold_reduce<A, I, F, C>(n_tasks: usize, init: I, fold: F, combine: C) -> A
 where
     A: Send,
@@ -631,6 +634,7 @@ where
 /// Parallel map-reduce over `0..n_tasks`, i.e. `(0..n).map(map).fold(identity(), reduce)`. Each block of
 /// [`fold_reduce`] folds its indices into one partial from `identity()`; the partials combine on the dispatcher, so
 /// `reduce` must be associative, with `identity()` neutral.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn map_reduce<T, ID, M, R>(n_tasks: usize, identity: ID, map: M, reduce: R) -> T
 where
     T: Copy + Send,

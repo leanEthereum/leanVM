@@ -6,10 +6,10 @@ public import X86.Pilot.WhirCommitPDSDefs
 # `stable_pcs::whir::commit_words`: the cuts of the tree
 
 `MerkleTree::from_leaves` inlined, after the blocks: the levels' `Vec` at `G + 16` (capacity, pointer, length), level 0
-the leaves, the loop at `.LWhir_commit_words_84` (directive 538) pushing level `n` while level `n - 1` has two nodes or
+the leaves, the loop at `.LWhir_commit_words_41efdcb8_84` (directive 538) pushing level `n` while level `n - 1` has two nodes or
 more. `M538 n`: its head with `n` levels (`LevelAt`), the codeword (`cwM`) at `G + 40` with its items at `G + 96` and
 length at `G + 88`; each level's block ends below `2^64` (`hash_many` reads a level as children). From
-`.LWhir_commit_words_69` on, the frame words of `log_domain` (`G + 8`) and of the message (`G + 56`, `G + 72`) are
+`.LWhir_commit_words_41efdcb8_69` on, the frame words of `log_domain` (`G + 8`) and of the message (`G + 56`, `G + 72`) are
 reused, so the cuts keep `Fx2`: `Fx` with only `row_words` (`G + 192`) and `out` (`G + 280`) of the stored arguments.
 
 The steps: `BlkOk` (`L421` to `M538 1`: the blocks' `Vec`, `New_call_27`'s dispatch, the frees, the levels' `Vec`),

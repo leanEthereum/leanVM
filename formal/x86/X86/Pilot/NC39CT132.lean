@@ -13,7 +13,7 @@ column's turn (135). The walk writes nothing (`t132Ok`).
 
 namespace X86.Pilot.NC39CT132
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39CWalks X86.Pilot.NC39Model
 open X86.Pilot.NC39CKit X86.Pilot.NC39CVals X86.Alloc X86.AllocModel
 
 @[expose] public section

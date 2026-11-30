@@ -29,8 +29,8 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.lints.rust]
-# `scripts/tier-rustc` sets it on the CPU tiers' copies.
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
+# `scripts/tier-rustc` sets `leanvm_tier` on the CPU tiers' copies, `formal/x86/build.sh` `leanvm_fv` on the FV build.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)", "cfg(leanvm_fv)"] }
 
 # Numeric kernels legitimately index by loop variable and take many arguments.
 [workspace.lints.clippy]

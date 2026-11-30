@@ -85,6 +85,7 @@ pub fn get_signers<P: Prover>(n: usize) -> Vec<LeanXmssSigner> {
 
 /// The first `n` cached signers of cache `message_id`, signer `i` at `leaf_index_of(i, message_id)`: one cache file
 /// per message id, the keys shared across them.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn get_signers_for<P: Prover>(n: usize, message_id: u32) -> Vec<LeanXmssSigner> {
     static POOLS: Mutex<BTreeMap<u32, Vec<LeanXmssSigner>>> = Mutex::new(BTreeMap::new());
     assert!(
@@ -155,6 +156,7 @@ fn lean_sphincs_signer(index: usize) -> LeanSphincsSigner {
 }
 
 /// The first `n` cached leanSPHINCS signers, generated if not cached.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn get_lean_sphincs_signers<P: Prover>(n: usize) -> Vec<LeanSphincsSigner> {
     static POOL: Mutex<Vec<LeanSphincsSigner>> = Mutex::new(Vec::new());
     cached(
@@ -179,6 +181,7 @@ pub fn get_lean_sphincs_signers<P: Prover>(n: usize) -> Vec<LeanSphincsSigner> {
 }
 
 /// `f` over `range` on `P`'s pool, with a progress line naming `what`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn progress<P: Prover, T: Send>(what: &str, range: Range<usize>, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let (total, started, done) = (range.len(), Instant::now(), AtomicUsize::new(0));
     let generated = P::map_collect(total, |k| {
@@ -213,6 +216,7 @@ fn cache_path(scheme: &str, fingerprint: impl Hash) -> PathBuf {
 /// The first `n` signers of `pool`, extended first from the file at `path`, records of `record` bytes that `load`
 /// reads (given the signers before it, rejecting a stale one and all after it), then by `generate` on the indices
 /// still missing, the file then written anew with `save`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn cached<S: Clone>(
     pool: &mut Vec<S>,
     n: usize,

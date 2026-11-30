@@ -15,7 +15,7 @@ Covers: `NC5Model.Pre`, `SampleVec.Pre`, `FoldDisp.Pre`.
 
 namespace X86.Pilot.NC5Model
 
-open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64
+open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose64
 
 @[expose] public section
 
@@ -116,7 +116,7 @@ end
 
 /-- **`slicesTask`, its tables from the image**: under `PreImg`. -/
 theorem slicesTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_5.offset) NC5Model.PreImg NC5Model.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_a0181791.offset) NC5Model.PreImg NC5Model.Post :=
   (_root_.X86.Pilot.slicesTask h).pre fun _ hm => hm.toOld
 
 end
@@ -125,7 +125,7 @@ end X86.Pilot.NC5Model
 
 namespace X86.Pilot.SampleVec
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec_3beaba58 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.RustAllocKit X86.Pilot.SampleVecModel
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.FromElemUsize (zero_test)
@@ -191,7 +191,7 @@ end
 
 /-- **`sampleVec`, its tables from the image**: under `PreImg`. -/
 theorem sampleVecImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Sample_vec.offset) SampleVec.PreImg SampleVec.Post :=
+    Spec (Host.addrOf X86.Code.F.Sample_vec_3beaba58.offset) SampleVec.PreImg SampleVec.Post :=
   (_root_.X86.Pilot.sampleVec h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -289,12 +289,6 @@ theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) : Pre D m wher
   z32 := h.z32
 
 end
-
-/-- **`foldDisp`, its tables from the image**: under `PreImg`. -/
-theorem foldDispImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) :
-    Spec (Host.addrOf X86.Code.F.Fold.offset) (FoldDisp.PreImg D) (FoldDisp.Post D) :=
-  (_root_.X86.Pilot.foldDisp h hlibc hd).pre fun _ hm => hm.toOld
 
 end
 

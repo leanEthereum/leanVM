@@ -30,59 +30,48 @@ open X86.Pilot.ConstraintsProveCallees
 
 /-- `fold_state`'s pool task on the tasks' own elements (`FoldStateTask.specR`) at its address in the program. -/
 theorem foldStateTaskR [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.PreR FoldStateTask.PostR := by
-  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
-  have hr := Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h)
-  exact FoldStateTask.specR (X86.Code.F.New_call_12.placed h) hm hr
+    Spec (Host.addrOf X86.Code.F.New_call_f5c4ae36.offset) FoldStateTask.PreR FoldStateTask.PostR := by
+  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced_f67eb49f.placed h) X86.Code.F.Mul_unreduced_f67eb49f.entry_at (mulUnreduced h)
+  have hr := Spec.at_entry (X86.Code.F.Reduce_52eedc55.placed h) X86.Code.F.Reduce_52eedc55.entry_at (accReduce h)
+  exact FoldStateTask.specR (X86.Code.F.New_call_f5c4ae36.placed h) hm hr
 
 /-- `constraints::prove`'s callees' contracts in the program, given the unproved one (`eq_sums`) and `dispatch`'s. -/
 theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc D : Nat}
     (hd : DispatchKit.DispatchSpec D)
-    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (ConstraintsProveCallees.EqSums.Pre Kc)
-      (ConstraintsProveCallees.EqSums.Post Kc)) :
+    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums_30834eaa.offset) (ConstraintsProveCallees.EqSums.Pre Kc)
+      (ConstraintsProveCallees.EqSums.Post Kc))
+    (hF128Inv : Spec (Host.addrOf X86.Code.F.Inv_26c87f07.offset) F128Inv.Pre F128Inv.Post) (hPolyEvalS : Spec (Host.addrOf X86.Code.F.Multilinear_poly_eval_b6010970.offset) PolyEval.Pre PolyEvalFrame.PostS)
+    (hEqTable : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpec D), Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_522dbc3e.offset) (EqTab.Pre D) (EqTab.Post D)) :
     ConstraintsProveCuts.Calls Kc D where
-  ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+  ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (rustAllocNN h hlibc)
-  eqt := Spec.at_entry (X86.Code.F.Multilinear_eq_table.placed h) X86.Code.F.Multilinear_eq_table.entry_at
-    (eqTable h hlibc hd)
-  fe := Spec.at_entry (X86.Code.F.From_elem_2.placed h) X86.Code.F.From_elem_2.entry_at
-    (FromElemF128.specLv (X86.Code.F.From_elem_2.placed h)
-      (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+  eqt := Spec.at_entry (X86.Code.F.Multilinear_eq_table_522dbc3e.placed h) X86.Code.F.Multilinear_eq_table_522dbc3e.entry_at
+    (hEqTable hlibc hd)
+  fe := Spec.at_entry (X86.Code.F.From_elem_7ea7f35c.placed h) X86.Code.F.From_elem_7ea7f35c.entry_at
+    (FromElemF128.specLv (X86.Code.F.From_elem_7ea7f35c.placed h)
+      (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
         (rustAllocNN h hlibc))
-      (Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at
+      (Spec.at_entry (X86.Code.F.Spec_extend_with_c4986e68.placed h) X86.Code.F.Spec_extend_with_c4986e68.entry_at
         (specExtendWithLv h hlibc)))
   pm := hlibc.posixMemalignOk
   dsp := hd
-  ex := Spec.at_entry (X86.Code.F.New_call_23.placed h) X86.Code.F.New_call_23.entry_at (expandTask h)
-  up := Spec.at_entry (X86.Code.F.Constraints_unpack.placed h) X86.Code.F.Constraints_unpack.entry_at
+  ex := Spec.at_entry (X86.Code.F.New_call_50580ca7.placed h) X86.Code.F.New_call_50580ca7.entry_at (expandTask h)
+  up := Spec.at_entry (X86.Code.F.Constraints_unpack_f164af3b.placed h) X86.Code.F.Constraints_unpack_f164af3b.entry_at
     (constraintsUnpack h hlibc)
   fr := hlibc.free
-  msg := Spec.at_entry (X86.Code.F.New_call_14.placed h) X86.Code.F.New_call_14.entry_at (messageTask h)
-  mul := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
-  inv := Spec.at_entry (X86.Code.F.Inv_2.placed h) X86.Code.F.Inv_2.entry_at (f128Inv h)
-  arp := Spec.at_entry (X86.Code.F.Add_round_poly.placed h) X86.Code.F.Add_round_poly.entry_at
+  msg := Spec.at_entry (X86.Code.F.New_call_9c1f59df.placed h) X86.Code.F.New_call_9c1f59df.entry_at (messageTask h)
+  mul := Spec.at_entry (X86.Code.F.Field_mul_34eb0621.placed h) X86.Code.F.Field_mul_34eb0621.entry_at (fieldMul h)
+  inv := Spec.at_entry (X86.Code.F.Inv_26c87f07.placed h) X86.Code.F.Inv_26c87f07.entry_at (hF128Inv)
+  arp := Spec.at_entry (X86.Code.F.Add_round_poly_7884dce4.placed h) X86.Code.F.Add_round_poly_7884dce4.entry_at
     (proverAddRoundPoly h hlibc)
-  smp := Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h)
-  pe := Spec.at_entry (X86.Code.F.Multilinear_poly_eval.placed h) X86.Code.F.Multilinear_poly_eval.entry_at
-    (polyEvalS h)
-  fs := Spec.at_entry (X86.Code.F.New_call_12.placed h) X86.Code.F.New_call_12.entry_at (foldStateTaskR h)
-  eqs := Spec.at_entry (X86.Code.F.Multilinear_eq_sums.placed h) X86.Code.F.Multilinear_eq_sums.entry_at heqs
-  ads := Spec.at_entry (X86.Code.F.Add_scalars.placed h) X86.Code.F.Add_scalars.entry_at
+  smp := Spec.at_entry (X86.Code.F.Sample_373eccbb.placed h) X86.Code.F.Sample_373eccbb.entry_at (sample h)
+  pe := Spec.at_entry (X86.Code.F.Multilinear_poly_eval_b6010970.placed h) X86.Code.F.Multilinear_poly_eval_b6010970.entry_at
+    (hPolyEvalS)
+  fs := Spec.at_entry (X86.Code.F.New_call_f5c4ae36.placed h) X86.Code.F.New_call_f5c4ae36.entry_at (foldStateTaskR h)
+  eqs := Spec.at_entry (X86.Code.F.Multilinear_eq_sums_30834eaa.placed h) X86.Code.F.Multilinear_eq_sums_30834eaa.entry_at heqs
+  ads := Spec.at_entry (X86.Code.F.Add_scalars_7c6020c4.placed h) X86.Code.F.Add_scalars_7c6020c4.entry_at
     (proverAddScalars h hlibc)
-  se := Spec.at_entry (X86.Code.F.Spec_extend_2.placed h) X86.Code.F.Spec_extend_2.entry_at (specExtend2 h hlibc)
-
-/-- `stable_lean_vm_core::constraints::prove`, the table sumcheck: its contract at its address in the program (the
-transcript a run of `ConstraintsProveModel.proveM`, the claims its result), its proved callees discharged, libc's
-allocator succeeding; given `dispatch`'s contract, the unproved callee's (`eq_sums`) and the interface's steps not
-yet proved (`ConstraintsProveSteps.StepsLeft`). -/
-theorem constraintsProve [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K Kc D : Nat}
-    (hd : DispatchKit.DispatchSpec D)
-    (heqs : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (ConstraintsProveCallees.EqSums.Pre Kc)
-      (ConstraintsProveCallees.EqSums.Post Kc))
-    (hs : ConstraintsProveSteps.StepsLeft X86.Code.F.Constraints_prove.offset K Kc D) :
-    Spec (Host.addrOf X86.Code.F.Constraints_prove.offset) (ConstraintsProveDefs.Pre K Kc D)
-      (ConstraintsProveDefs.Post K) :=
-  ConstraintsProveSteps.spec (X86.Code.F.Constraints_prove.placed h) (cpCalls h hlibc hd heqs) hs.steps
+  se := Spec.at_entry (X86.Code.F.Spec_extend_a429291e.placed h) X86.Code.F.Spec_extend_a429291e.entry_at (specExtend2 h hlibc)
 
 end
 

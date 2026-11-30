@@ -13,7 +13,7 @@ the positions' words (`out_words`).
 
 namespace X86.Pilot.EmbedRun
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
 
 @[expose] public section
 

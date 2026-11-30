@@ -83,7 +83,7 @@ theorem gM (hb : image.AtBinary) : NoWrap GPow.mT 8 :=
 theorem gAp (hb : image.AtBinary) : Apart GPow.loT 524288 GPow.hiT 524288 :=
   atB2 (l := GPow.loL) (l' := GPow.hiL) (P := fun a b => a + 524288 ≤ b ∨ b + 524288 ≤ a) hb (by decide +kernel)
 
-theorem prN (hb : image.AtBinary) : NoWrap (Labels.label ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1").toBitVec 24 :=
+theorem prN (hb : image.AtBinary) : NoWrap (Labels.label ".Lanon.055857abc790").toBitVec 24 :=
   atB (P := fun a => a + 24 ≤ 2 ^ 64) hb (by decide +kernel)
 
 theorem rcN (hb : image.AtBinary) : NoWrap (KeccakF.tbl KeccakF.rcL) 192 :=

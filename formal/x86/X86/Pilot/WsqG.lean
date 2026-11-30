@@ -18,7 +18,7 @@ cleared) and `stepEG` (kept).
 
 namespace X86.Pilot.WsqG
 
-open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Whir_sample_queries
+open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Whir_sample_queries_4a2092a6
 open X86.Pilot.WsqModel X86.Pilot.WsqEntry X86.Pilot.WsqSetup X86.Pilot.WsqAlloc X86.Pilot.WsqSample
 open X86.Pilot.WsqTurn X86.Pilot.WsqGEntry X86.Pilot.WsqGSetup X86.Pilot.WsqGSample X86.Pilot.WsqGTurn
 

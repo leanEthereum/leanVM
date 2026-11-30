@@ -135,7 +135,7 @@ theorem eqtFresh {st1 st2 : MachineState} {D o n : Nat} {G0 : BitVec 64}
   exact fresh_none hfr (inRange_add hfr.1 hi)
 
 /-- `eq_table`'s label. -/
-def eqtL : Label := X86.Code.F.Multilinear_eq_table.sym
+def eqtL : Label := X86.Code.F.Multilinear_eq_table_522dbc3e.sym
 
 /-- **`eq_table(r)` from a call site**, by its contract: the continuation gets the frame (the slot and `Z D n`
 bytes of stack), the registry at data bytes, the caller's words and registers, and the vector at the slot. -/

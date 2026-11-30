@@ -14,7 +14,7 @@ the dangling 8 out, which a buffer of `Body` could be). `padOk`: `PadOk` from `p
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ExtKit
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ def PadPost (m m' : MachineData) : Prop :=
 
 /-- **Through `Table::padding`** to `At347`. -/
 theorem padRet {D k : Nat} {TP : MachineData → Prop} {V : Vals}
-    (hpad : Spec (Labels.label X86.Code.F.Padding.sym) Padding.Pre PadPost) {m : MachineData} {B : Bufs} {t : Nat}
+    (hpad : Spec (Labels.label X86.Code.F.Padding_979ccbd7.sym) Padding.Pre PadPost) {m : MachineData} {B : Bufs} {t : Nat}
     {st : MachineState} (h : Pre D TP m) (htt : TT D m) (hP : AtPd D V k m B t st) :
     Eventually stepX (fun st' => ∃ Pd pcap, At347 D V k m B t Pd pcap st') st := by
   have hN := nums h
@@ -171,12 +171,6 @@ theorem padRet {D k : Nat} {TP : MachineData → Prop} {V : Vals}
     subst hb
     exact xo
   · exact xd
-
-/-- **`PadOk`**. -/
-theorem padOk {D k : Nat} {TP : MachineData → Prop} {V : Vals} (hp : Placed code k)
-    (hpad : Spec (Labels.label X86.Code.F.Padding.sym) Padding.Pre PadPost) (htt : ∀ m, TP m → TT D m) :
-    PadOk D TP V k := fun m _ _ _ h hA =>
-  (padHead hp h (htt m h.tp) hA).bind fun _ h' => padRet hpad h (htt m h.tp) h'
 
 end
 

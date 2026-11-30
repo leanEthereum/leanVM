@@ -12,7 +12,7 @@ From the term head (`wF`, column `i`'s header and words regions): a column's wor
 
 namespace X86.Pilot.LeavesHeadF
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo X86.Pilot.LeavesCalls X86.Pilot.LeavesLoop X86.Pilot.LeavesTail X86.Pilot.LeavesVec
   X86.Pilot.LeavesHeadKit
 

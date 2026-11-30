@@ -14,14 +14,6 @@ namespace X86.Pilot
 
 @[expose] public section
 
-/-- **`stable_keccak_gkr::table::write_pairs`**: its contract at its address in the program, libc's allocator
-succeeding, given `dispatch`'s contract; result word `j` is `red64` of the XOR over the chunks of `pair_values`'
-words `2 j` and `2 j + 1` (`TWPC.X`, `TWPC.val_eq`), every chunk's rows as `pair_values` writes them. -/
-theorem tableWritePairsC [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) :
-    Spec (Host.addrOf X86.Code.F.Table_write_pairs.offset) (TWP.Pre D TWPC.X) (TWP.Post D TWPC.X) :=
-  tableWritePairs' h hlibc hd (TWPC.adapt D)
-
 end
 
 end X86.Pilot

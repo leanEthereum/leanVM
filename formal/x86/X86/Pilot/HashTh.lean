@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.HasherModel
 public import X86.Pilot.Memset
-public import X86.Code.F.Hash_th
-public meta import X86.Code.F.Hash_th
+public import X86.Code.F.Hash_th_f887c0e6
+public meta import X86.Code.F.Hash_th_f887c0e6
 public meta import X86.Sym
 
 /-!
@@ -18,14 +18,14 @@ message at RCX with its length in R8. The contract: the output is the first two 
 
 namespace X86.Pilot.HashTh
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_f887c0e6
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
 @[expose] public section
 
-def updL : Label := "_RNvMCs2PBT4gprX9H_9keccak256NtB2_6Hasher6update"
-def finL : Label := "_RNvMCs2PBT4gprX9H_9keccak256NtB2_6Hasher8finalize"
+def updL : Label := "_RNvMCsdMKr2rK1sPb_9keccak256NtB2_6Hasher6update"
+def finL : Label := "_RNvMCsdMKr2rK1sPb_9keccak256NtB2_6Hasher8finalize"
 
 /-- The frame from the calls' return address up (region 0). -/
 def SA : SState := init [440] [(.rsp, .ptr 0 432)]

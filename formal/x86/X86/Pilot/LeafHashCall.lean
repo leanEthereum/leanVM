@@ -17,7 +17,7 @@ open X86.Pilot.KeccakF (lanesAt)
 
 @[expose] public section
 
-def hmL : Label := "_RNvNtCs2PBT4gprX9H_9keccak2565lanes27hash_many_from_state_uninit"
+def hmL : Label := "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes27hash_many_from_state_uninit"
 
 section
 variable [AllocModel]

@@ -21,7 +21,7 @@ open X86.Model.Keccak
 open X86.Pilot.HasherModel (keccak256L zeroState absorbL laneL finM updM xorBlock_congr)
 open X86.Pilot.HashFromState (blk dataOf lenOf nbOf)
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
-open X86.Code.F.From
+open X86.Code.F.From_3aa22174
 
 @[expose] public section
 

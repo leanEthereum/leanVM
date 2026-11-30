@@ -30,7 +30,7 @@ the outputs) and which columns are written (`ColsP`).
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Model.Keccak
-open X86.Code.F.Layout_build (code b61Offset b102Offset b127Offset)
+open X86.Code.F.Layout_build_449cb0cf (code b61Offset)
 
 @[expose] public section
 
@@ -110,33 +110,6 @@ structure Body (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineDat
   kp : Keep D m d.dmem
   pc : lanes * steps m ≤ B.Pc ∧ B.Pc * 8 < 2 ^ 63
 
-/-- **The tables' loop head** (block 61) at table `t`, the tables below it written: RAX `t`, RDI 1, R8 15, R9 40
-(the skipped columns' range), R13 the layout; the table order's bytes at 152 (and 132), `t` at 160, 6 at 144; the
-outputs' words. -/
-structure AtL (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b61Offset)
-  t6 : t < 6
-  rsp : rspOf st.data = F m
-  rax : reg st.data .rax = BitVec.ofNat 64 t
-  rdi : reg st.data .rdi = 1#64
-  r8 : reg st.data .r8 = 15#64
-  r9 : reg st.data .r9 = 40#64
-  r13 : reg st.data .r13 = layP m
-  fw : WordsAt st.data.dmem (F m) (fws m B ++ [(144, 6#64), (160, BitVec.ofNat 64 t)])
-  order : (∀ i < 6, st.data.dmem.get? (F m + BitVec.ofNat 64 (152 + i)) = some (UInt8.ofNat i)) ∧
-    ∀ i < 4, st.data.dmem.get? (F m + BitVec.ofNat 64 (132 + i)) = some (UInt8.ofNat i)
-  out : OutAt V m st.data.dmem B.O
-  cols : ColsP (DoneB t) V m st.data.dmem B
-  bd : Body D V m B st.data
-
-/-- **Past the tables** (block 102): every table's columns (the skipped lanes aside). -/
-structure At102 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b102Offset)
-  rsp : rspOf st.data = F m
-  fw : WordsAt st.data.dmem (F m) (fws m B)
-  cols : ColsP (DoneB 6) V m st.data.dmem B
-  bd : Body D V m B st.data
-
 /-- The buffers but the outputs. -/
 def Bufs.listF (B : Bufs) (m : MachineData) : List (BitVec 64 × Nat) :=
   [(B.G, 8 * gpn m), (B.Q, 8 * qn m), (B.Wp, 16 * ncol m), (B.P, 8 * B.Pc), (B.I, 200 * nrows m)]
@@ -151,17 +124,6 @@ structure BodyF (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineDa
   inp : InAt V m d.dmem B.I
   kp : Keep D m d.dmem
   pc : lanes * steps m ≤ B.Pc ∧ B.Pc * 8 < 2 ^ 63
-
-/-- **The shared columns written** (block 127): the memory and bytecode columns too; the outputs freed; R12
-1, R15 the windows. -/
-structure At127 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b127Offset)
-  rsp : rspOf st.data = F m
-  r12 : reg st.data .r12 = 1#64
-  r15 : reg st.data .r15 = B.Wp
-  fw : WordsAt st.data.dmem (F m) (fws m B)
-  cols : ColsP (fun c => c < 4 ∨ DoneB 6 c) V m st.data.dmem B
-  bd : BodyF D V m B st.data
 
 /-! ## The parts -/
 
@@ -181,41 +143,7 @@ def QAllocOk : Prop :=
 /-- **`q`'s fill** (block 13 to 14). -/
 def QFillOk : Prop := ∀ m G Q st, Pre D TP m → At13 D k m G Q st → Eventually stepX (At14 D k m G Q) st
 
-/-- **The windows, `virt`, the inputs and the outputs** (block 14 to the tables' loop). -/
-def MidOk : Prop :=
-  ∀ m G Q st, Pre D TP m → At14 D k m G Q st →
-    Eventually stepX (fun st' => ∃ B : Bufs, B.G = G ∧ B.Q = Q ∧ AtL D V k m B 0 st') st
-
-/-- **One table** (block 61 to 61, or past the last table to block 102). -/
-def TurnOk : Prop :=
-  ∀ m B t st, Pre D TP m → AtL D V k m B t st →
-    Eventually stepX (fun st' => (t + 1 < 6 ∧ AtL D V k m B (t + 1) st') ∨ (t + 1 = 6 ∧ At102 D V k m B st')) st
-
-/-- **The shared columns** (block 102 to 127). -/
-def SharedOk : Prop := ∀ m B st, Pre D TP m → At102 D V k m B st → Eventually stepX (At127 D V k m B) st
-
-/-- **The committed states, the frees and the result** (block 127 to the return). -/
-def FinOk : Prop := ∀ m B st, Pre D TP m → At127 D V k m B st → Eventually stepX (Ret D V m) st
-
 variable {D TP V k}
-
-/-- The tables' loop, from table `t` with `n` tables left. -/
-theorem loop (ht : TurnOk D TP V k) {m : MachineData} (hpre : Pre D TP m) {B : Bufs} :
-    ∀ n t st, t + n = 6 → AtL D V k m B t st → Eventually stepX (At102 D V k m B) st
-  | 0, t, _, hn, h => absurd h.t6 (by omega)
-  | n + 1, t, st, hn, h => (ht m B t st hpre h).bind fun st' h' => by
-    rcases h' with ⟨_, h'⟩ | ⟨_, h'⟩
-    · exact loop ht hpre n (t + 1) st' (by omega) h'
-    · exact .done _ h'
-
-/-- **The contract** of `cpu::layout::build`, from its eight parts. -/
-theorem spec_of (h1 : MallocOk D TP k) (h2 : GpOk D TP k) (h3 : QAllocOk D TP k) (h4 : QFillOk D TP k)
-    (h5 : MidOk D TP V k) (h6 : TurnOk D TP V k) (h7 : SharedOk D TP V k) (h8 : FinOk D TP V k) :
-    Spec (Host.addrOf k) (Pre D TP) (Post D V) := fun m hpre =>
-  (h1 m hpre).bind fun st ⟨G, h⟩ => (h2 m G st hpre h).bind fun st h =>
-    (h3 m G st hpre h).bind fun st ⟨Q, h⟩ => (h4 m G Q st hpre h).bind fun st h =>
-      (h5 m G Q st hpre h).bind fun st ⟨B, _, _, h⟩ => (loop h6 hpre 6 0 st rfl h).bind fun st h =>
-        (h7 m B st hpre h).bind fun st h => h8 m B st hpre h
 
 end
 

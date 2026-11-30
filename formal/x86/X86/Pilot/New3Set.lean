@@ -13,7 +13,7 @@ head with entry 0 zero.
 namespace X86.Pilot.New3
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.New3Model X86.Pilot.New3Walks
-open X86.Code.F.New_3
+open X86.Code.F.New_308451b4
 
 @[expose] public section
 

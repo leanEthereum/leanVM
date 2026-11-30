@@ -4,8 +4,8 @@ public import X86.Sym
 public import X86.Sym.LaneSimp
 public import X86.Spec.Mem
 public import X86.Spec.Word
-public import X86.Code.F.Mul_base_unreduced
-public meta import X86.Code.F.Mul_base_unreduced
+public import X86.Code.F.Mul_base_unreduced_c2f8be89
+public meta import X86.Code.F.Mul_base_unreduced_c2f8be89
 public meta import X86.Sym
 
 /-!
@@ -32,7 +32,7 @@ open X86.Sym
 def S0 : SState :=
   ((init [128, 256, 8] [(.rsi, .ptr 0 0), (.rdi, .ptr 1 0), (.rsp, .ptr 2 0)]).withAlign 0 5).withAlign 1 5
 
-sym_block run := exec X86.Code.F.Mul_base_unreduced.code S0
+sym_block run := exec X86.Code.F.Mul_base_unreduced_c2f8be89.code S0
 
 /-- The precondition: the input (128 bytes at RSI) and the output (256 bytes at RDI) data memory, 32-byte aligned,
 apart from each other and from the return address at RSP; none wraps around. -/
@@ -66,7 +66,7 @@ def outSym (j : Nat) : Sym :=
     (.un (.permq (if r % 2 = 0 then 80 else 250)) .W256 (.reg (if r < 2 then .mm0 else .mm1))))) (j % 4)
 
 /-- The block stores `outSym j` in word `j`. -/
-theorem outs : ∀ j, j < 32 → (exec X86.Code.F.Mul_base_unreduced.code S0).map
+theorem outs : ∀ j, j < 32 → (exec X86.Code.F.Mul_base_unreduced_c2f8be89.code S0).map
     (fun p => loadSym p.1.mem 1 (8 * j) 8) = some (outSym j) := by decide
 
 /-- Word `j`'s value, `j < 32`. -/
@@ -80,7 +80,7 @@ macro "word_simp" : tactic => `(tactic| (
     | rw [BitVec.extractLsb'_lanes4_192])))
 
 /-- **The contract**: placed anywhere, the function returns with the products at RDI. -/
-theorem spec [XHost] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced.code k) :
+theorem spec [XHost] {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code k) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
   obtain ⟨hmi, hni, hai, hmo, hno, hao, hms, hns, hio, his, hos⟩ := hpre

@@ -30,34 +30,33 @@ public import X86.Pilot.AddScalarsDefs
 public import X86.Pilot.FieldDot
 public import X86.Pilot.EqSumsAdPre
 public import X86.Pilot.SpecExtend2Defs
-public import X86.Code.F.Leaf_prove_balance
-public import X86.Code.F.Try_map
-public import X86.Code.F.Grind
-public import X86.Code.F.Sample_vec
-public import X86.Code.F.Sample
-public import X86.Code.F.From_elem_2
-public import X86.Code.F.Clone
-public import X86.Code.F.Rustc_rust_alloc
-public import X86.Code.F.Grow_one_12
-public import X86.Code.F.Grow_one_13
-public import X86.Code.F.Grow_one_14
-public import X86.Code.F.New
-public import X86.Code.F.New_call_13
-public import X86.Code.F.New_call_17
-public import X86.Code.F.New_call_18
-public import X86.Code.F.New_call_22
-public import X86.Code.F.Spec_extend_with
-public import X86.Code.F.Gkr_coarsen
-public import X86.Code.F.Ptr_drop_glue_10
-public import X86.Code.F.Ptr_drop_glue_14
-public import X86.Code.F.Field_mul
-public import X86.Code.F.Add_scalar
-public import X86.Code.F.Add_scalars
-public import X86.Code.F.Multilinear_eq_table
-public import X86.Code.F.Multilinear_eq_sums
-public import X86.Code.F.Field_dot
-public import X86.Code.F.Spec_extend_2
-public import X86.Code.F.Sumcheck_product_sumcheck
+public import X86.Code.F.Leaf_prove_balance_bdf7219a
+public import X86.Code.F.Try_map_cffc5a46
+public import X86.Code.F.Grind_ce796b59
+public import X86.Code.F.Sample_vec_3beaba58
+public import X86.Code.F.Sample_373eccbb
+public import X86.Code.F.From_elem_7ea7f35c
+public import X86.Code.F.Clone_07e8bec9
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
+public import X86.Code.F.Grow_one_24935e26
+public import X86.Code.F.Grow_one_a036cbc7
+public import X86.Code.F.Grow_one_13f9e4e2
+public import X86.Code.F.New_180f7a81
+public import X86.Code.F.New_call_48a0ed0b
+public import X86.Code.F.New_call_9e4341ad
+public import X86.Code.F.New_call_d408634f
+public import X86.Code.F.Spec_extend_with_c4986e68
+public import X86.Code.F.Gkr_coarsen_2f593fe4
+public import X86.Code.F.Ptr_drop_glue_b5b0efbc
+public import X86.Code.F.Ptr_drop_glue_480a90c8
+public import X86.Code.F.Field_mul_34eb0621
+public import X86.Code.F.Add_scalar_364b598d
+public import X86.Code.F.Add_scalars_7c6020c4
+public import X86.Code.F.Multilinear_eq_table_522dbc3e
+public import X86.Code.F.Multilinear_eq_sums_30834eaa
+public import X86.Code.F.Field_dot_132b9ce2
+public import X86.Code.F.Spec_extend_a429291e
+public import X86.Code.F.Sumcheck_product_sumcheck_79cce789
 
 /-!
 # `prove_balance`: the interface (cuts, steps, composition)
@@ -87,7 +86,7 @@ namespace X86.Pilot.LeafBalanceCuts
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceCallees X86.Pilot.LeafBalanceDefs
 open X86.Pilot.StackOpenDefs (esAt wsAt vecE at' psOf PsBytes PSOk)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -104,46 +103,6 @@ def stepOf (mu : Nat) (point : List V) : Nat := if point = [] ∧ mu % 2 = 1 the
 
 section
 variable [XHost] [AllocModel]
-
-/-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), `Formula::new`'s as `FmNew`
-states it, `product_sumcheck`'s as `PSumDefs` states it, `eq_sums`' as `EqSumsAd.PreW` states it (`Kc` bytes of
-stack) and the grind with a nonzero count (`GrindN.Pre'`, `Kg` bytes of stack, at least `D + 3696`). -/
-structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
-  tm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TryMap.Post
-  g0 : Spec (Labels.label X86.Code.F.Grind.sym) GrindZero.Pre GrindZero.Post
-  gN : Spec (Labels.label X86.Code.F.Grind.sym) (GrindN.Pre' Kg D) (GrindN.Post Kg)
-  kG : D + 3696 ≤ Kg
-  sv : Spec (Labels.label X86.Code.F.Sample_vec.sym) SampleVec.Pre SampleVec.Post
-  sm : Spec (Labels.label X86.Code.F.Sample.sym) Sample.Pre Sample.Post
-  fe : Spec (Labels.label X86.Code.F.From_elem_2.sym) FromElemF128.Pre FromElemF128.Post
-  cl : Spec (Labels.label X86.Code.F.Clone.sym) VecClone.Pre VecClone.Post
-  ra : Spec (Labels.label X86.Code.F.Rustc_rust_alloc.sym) RustAlloc.Pre (NonNull RustAlloc.Post)
-  g12 : Spec (Labels.label X86.Code.F.Grow_one_12.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)
-  g13 : Spec (Labels.label X86.Code.F.Grow_one_13.sym) (GrowOne.PreNN 8 64) (GrowOne.Post 8 64)
-  g14 : Spec (Labels.label X86.Code.F.Grow_one_14.sym) (GrowOne.PreNN 8 48) (GrowOne.Post 8 48)
-  fn : ∀ b, Spec (Labels.label X86.Code.F.New.sym) (FmNew.Pre Kc b) (FmNew.Post Kc b)
-  dsp : DispatchKit.DispatchSpec D
-  tLeaves : Spec (Labels.label X86.Code.F.New_call_18.sym) NC18Model.Pre NC18Model.Post
-  tProducts : Spec (Labels.label X86.Code.F.New_call_17.sym) ProductsTask.Pre ProductsTask.Post
-  tFilled : Spec (Labels.label X86.Code.F.New_call_22.sym) Filled16.Pre Filled16.Post
-  tPass : Spec (Labels.label X86.Code.F.New_call_13.sym) NC13SpecY.PreY NC13Model.Post
-  mc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post
-  sew : Spec (Labels.label X86.Code.F.Spec_extend_with.sym) SpecExtendWith.Pre SpecExtendWith.Post
-  co : Spec (Labels.label X86.Code.F.Gkr_coarsen.sym) Coarsen.Pre Coarsen.Post
-  d10 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_10.sym) DropVec2.Pre DropVec2.Post
-  d14 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_14.sym) (DropNiche.Pre DropNiche.splitEq)
-    (DropNiche.Post DropNiche.splitEq)
-  mul : Spec (Labels.label X86.Code.F.Field_mul.sym) FieldMul.Pre FieldMul.Post
-  as1 : Spec (Labels.label X86.Code.F.Add_scalar.sym) AddScalar.Pre AddScalar.Post
-  asN : Spec (Labels.label X86.Code.F.Add_scalars.sym) AddScalars.Pre AddScalars.Post
-  et : Spec (Labels.label X86.Code.F.Multilinear_eq_table.sym) (EqTab.Pre D) (EqTab.Post D)
-  es : Spec (Labels.label X86.Code.F.Multilinear_eq_sums.sym) (EqSumsAd.PreW Kc) (EqSumsAd.PostW Kc)
-  dot : Spec (Labels.label X86.Code.F.Field_dot.sym) FieldDot.Pre FieldDot.Post
-  se2 : Spec (Labels.label X86.Code.F.Spec_extend_2.sym) SpecExtend2.Pre SpecExtend2.Post
-  psc : Spec (Labels.label X86.Code.F.Sumcheck_product_sumcheck.sym) PSumDefs.Pre PSumDefs.Post
-  mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
-  fr : Spec (Labels.label "free") FreePre FreePost
 
 /-! ## What every cut keeps -/
 
@@ -386,150 +345,14 @@ def Done (m : MachineData) (st : MachineState) : Prop :=
 
 variable (Kc Kg D : Nat)
 
-/-- **The entry** (0 to 153): the prologue, `blocks.map(layout)`, the layouts' checks, the grind, `α`, `β`, the count
-tree's weights (`from_elem`), `α`'s clone, the trees' fields. -/
-def EntryOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m →
-  Eventually stepX (fun st => ∃ al be, CT C I k K m al be 0 st) ⟨m, Host.addrOf k⟩
-
-/-- **A tree's leaves** (153 to 153, or past the last: the leaves' checks, to 460): the formulas (`__rust_alloc`, the
-blocks by size with `Formula::new` and the pushes), the leaves (`__rust_alloc`, `dispatch`, or `malloc` for none),
-the formulas freed. -/
-def TreeOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  CT C I k K m al be t st →
-  Eventually stepX (fun st' => CT C I k K m al be (t + 1) st' ∨ (t = 2 ∧ CL C I k K m al be 0 st')) st
-
-/-- **A tree's levels** (460 to 460 or 665): the leaves padded (`spec_extend_with`), the levels' vector (`malloc`),
-`coarsen`, the products' levels (`__rust_alloc`, `dispatch`, `coarsen`, the pushes), the runs freed. -/
-def LevelOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  CL C I k K m al be t st →
-  Eventually stepX (fun st' => CL C I k K m al be (t + 1) st' ∨ (t = 2 ∧ CR C I k K m al be 0 st')) st
-
-/-- **A tree's root** (665 to 665, or past the last: the roots' check and sends, to 779, or the levels dropped, to
-1441): the top popped, its runs freed, its product (`mul`), pushed back alone or freed. -/
-def RootOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be t st,
-  CR C I k K m al be t st →
-  Eventually stepX (fun st' => CR C I k K m al be (t + 1) st' ∨
-    (t = 2 ∧ (CG C I k K m al be [] (stacksT I al be) st' ∨ CB C I k K m al be [] 0 [] st'))) st
-
-/-- **A layer's start** (779 to 872): the tops popped, the layer's buffers, the grind and `λ`, `chi`'s vector. -/
-def LayerOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls st,
-  CG C I k K m al be point ls st →
-  Eventually stepX (fun st' => ∃ lam, CS C I k K m al be point ls lam 0 none (popL ls) [] st') st
-
-/-- **A round** (872 to 872; past the last: the children sent, `u`, the next point, to 779, or the levels dropped, to
-1441): `SplitEq::new` (`eq_table` twice), the pass (the spare buffers by `filled`, `dispatch` of the pass, the
-messages added, the rows swapped and `coarsen`), the coefficients (`mul`), `add_scalars`, the grind, the challenge,
-`chi`'s push, `SplitEq`'s drop. -/
-def RoundOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi st,
-  CS C I k K m al be point ls lam j r L chi st →
-  Eventually stepX (fun st' => (∃ x L', j < point.length ∧
-      CS C I k K m al be point ls lam (j + 1) (some x) L' (chi ++ [x]) st') ∨
-    (∃ p, CG C I k K m al be p (ls.map List.dropLast) st') ∨ (∃ p, CB C I k K m al be p 0 [] st')) st
-
-/-- **A tree's boundary blocks** (1441 to 1441, or past the last: the bytecode share (`eq_sums`, `dot`,
-`add_scalar`, `product_sumcheck`) and the result, to the return): per boundary block, its new claims and columns,
-`eq_sums`, `add_scalars`. -/
-def BoundaryOk : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be zeta t cl st,
-  CB C I k K m al be zeta t cl st →
-  Eventually stepX (fun st' => (∃ cl', CB C I k K m al be zeta (t + 1) cl' st') ∨ (t = 2 ∧ Done C I K m st')) st
-
 /-! ## The composition -/
 
 variable {C I k K Kc Kg D}
-
-theorem treeLoop (h : TreeOk C I k K Kc Kg D) (hp : Placed code k) (hc : Calls C Kc Kg D) {m : MachineData}
-    (hpre : Pre C I K m) {al : List V} {be : V} {t : Nat} {st : MachineState} (h0 : CT C I k K m al be t st) :
-    Eventually stepX (CL C I k K m al be 0) st :=
-  Sym.loop (Q := CL C I k K m al be 0) (fun r st => ∃ t, r = 3 - t ∧ CT C I k K m al be t st)
-    (fun _ st ⟨t, hr, ht⟩ => Eventually.mono (h hp hc m hpre al be t st ht) fun st' h' =>
-      h'.elim (fun h' => .inr ⟨_, by have := ht.lt; have := h'.lt; omega, t + 1, rfl, h'⟩) fun h' => .inl h'.2)
-    ⟨t, rfl, h0⟩
-
-theorem levelLoop (h : LevelOk C I k K Kc Kg D) (hp : Placed code k) (hc : Calls C Kc Kg D) {m : MachineData}
-    (hpre : Pre C I K m) {al : List V} {be : V} {t : Nat} {st : MachineState} (h0 : CL C I k K m al be t st) :
-    Eventually stepX (CR C I k K m al be 0) st :=
-  Sym.loop (Q := CR C I k K m al be 0) (fun r st => ∃ t, r = 3 - t ∧ CL C I k K m al be t st)
-    (fun _ st ⟨t, hr, ht⟩ => Eventually.mono (h hp hc m hpre al be t st ht) fun st' h' =>
-      h'.elim (fun h' => .inr ⟨_, by have := ht.lt; have := h'.lt; omega, t + 1, rfl, h'⟩) fun h' => .inl h'.2)
-    ⟨t, rfl, h0⟩
-
-theorem rootLoop (h : RootOk C I k K Kc Kg D) (hp : Placed code k) (hc : Calls C Kc Kg D) {m : MachineData}
-    (hpre : Pre C I K m) {al : List V} {be : V} {t : Nat} {st : MachineState} (h0 : CR C I k K m al be t st) :
-    Eventually stepX (fun st' => CG C I k K m al be [] (stacksT I al be) st' ∨ CB C I k K m al be [] 0 [] st') st :=
-  Sym.loop (fun r st => ∃ t, r = 3 - t ∧ CR C I k K m al be t st)
-    (fun _ st ⟨t, hr, ht⟩ => Eventually.mono (h hp hc m hpre al be t st ht) fun st' h' =>
-      h'.elim (fun h' => .inr ⟨_, by have := ht.lt; have := h'.lt; omega, t + 1, rfl, h'⟩) fun h' => .inl h'.2)
-    ⟨t, rfl, h0⟩
-
-/-- A layer's rounds, to the next layer or the boundary. -/
-theorem roundLoop (h : RoundOk C I k K Kc Kg D) (hp : Placed code k) (hc : Calls C Kc Kg D) {m : MachineData}
-    (hpre : Pre C I K m) {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V}
-    {j : Nat} {r : Option V} {L : LSt} {chi : List V} {st : MachineState}
-    (h0 : CS C I k K m al be point ls lam j r L chi st) :
-    Eventually stepX (fun st' => (∃ p, CG C I k K m al be p (ls.map List.dropLast) st') ∨
-      ∃ p, CB C I k K m al be p 0 [] st') st :=
-  Sym.loop (fun n st => ∃ j r L chi, n = point.length + 1 - j ∧ CS C I k K m al be point ls lam j r L chi st)
-    (fun _ st ⟨j, r, L, chi, hn, hj⟩ => Eventually.mono (h hp hc m hpre al be point ls lam j r L chi st hj)
-      fun st' h' => by
-        rcases h' with ⟨x, L', hlt, h'⟩ | h' | h'
-        · exact .inr ⟨_, by omega, j + 1, some x, L', chi ++ [x], rfl, h'⟩
-        · exact .inl (.inl h')
-        · exact .inl (.inr h'))
-    ⟨j, r, L, chi, rfl, h0⟩
 
 omit [XHost] [AllocModel] in
 theorem getD_map_dropLast (ls : List (List (List V × Ones))) :
     (ls.map List.dropLast).getD 0 [] = (ls.getD 0 []).dropLast := by
   cases ls <;> rfl
-
-/-- The layers, to the boundary. -/
-theorem gkrLoop (hl : LayerOk C I k K Kc Kg D) (hr : RoundOk C I k K Kc Kg D) (hp : Placed code k)
-    (hc : Calls C Kc Kg D) {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {point : List V}
-    {ls : List (List (List V × Ones))} {st : MachineState} (h0 : CG C I k K m al be point ls st) :
-    Eventually stepX (fun st' => ∃ p, CB C I k K m al be p 0 [] st') st :=
-  Sym.loop (fun n st => ∃ point ls, n = (ls.getD 0 []).length ∧ CG C I k K m al be point ls st)
-    (fun _ st ⟨point, ls, hn, hg⟩ => Eventually.bind (hl hp hc m hpre al be point ls st hg) fun st1 ⟨lam, h1⟩ =>
-      Eventually.mono (roundLoop hr hp hc hpre h1) fun st' h' => by
-        rcases h' with ⟨p, h'⟩ | h'
-        · refine .inr ⟨_, ?_, p, ls.map List.dropLast, rfl, h'⟩
-          rw [hn, getD_map_dropLast, List.length_dropLast]
-          have : (ls.getD 0 []).length ≠ 0 := fun h0 => hg.ne (List.eq_nil_of_length_eq_zero h0)
-          omega
-        · exact .inl h')
-    ⟨point, ls, rfl, h0⟩
-
-theorem bdryLoop (h : BoundaryOk C I k K Kc Kg D) (hp : Placed code k) (hc : Calls C Kc Kg D) {m : MachineData}
-    (hpre : Pre C I K m) {al : List V} {be : V} {zeta : List V} {t : Nat} {cl : List LeafBalanceModel.Claim}
-    {st : MachineState} (h0 : CB C I k K m al be zeta t cl st) : Eventually stepX (Done C I K m) st :=
-  Sym.loop (fun n st => ∃ t cl, n = 3 - t ∧ CB C I k K m al be zeta t cl st)
-    (fun _ st ⟨t, cl, hn, hb⟩ => Eventually.mono (h hp hc m hpre al be zeta t cl st hb) fun st' h' => by
-      rcases h' with ⟨cl', h'⟩ | h'
-      · exact .inr ⟨_, by have := hb.lt; have := h'.lt; omega, t + 1, cl', rfl, h'⟩
-      · exact .inl h'.2)
-    ⟨t, cl, rfl, h0⟩
-
-/-- **The steps left**, together. -/
-structure Steps (C : LeafBalanceModel.Callees) (I : In) (k K Kc Kg D : Nat) : Prop where
-  entry : EntryOk C I k K Kc Kg D
-  tree : TreeOk C I k K Kc Kg D
-  level : LevelOk C I k K Kc Kg D
-  root : RootOk C I k K Kc Kg D
-  layer : LayerOk C I k K Kc Kg D
-  round : RoundOk C I k K Kc Kg D
-  bdry : BoundaryOk C I k K Kc Kg D
-
-/-- **The contract from the steps.** -/
-theorem spec (hp : Placed code k) (hc : Calls C Kc Kg D) (hs : Steps C I k K Kc Kg D) :
-    Spec (Host.addrOf k) (Pre C I K) (Post C I K) := by
-  intro m hpre
-  refine Eventually.bind (hs.entry hp hc m hpre) fun st1 ⟨al, be, h1⟩ => ?_
-  refine Eventually.bind (treeLoop hs.tree hp hc hpre h1) fun st2 h2 => ?_
-  refine Eventually.bind (levelLoop hs.level hp hc hpre h2) fun st3 h3 => ?_
-  refine Eventually.bind (rootLoop hs.root hp hc hpre h3) fun st4 h4 => ?_
-  have h5 : Eventually stepX (fun st => ∃ p, CB C I k K m al be p 0 [] st) st4 :=
-    h4.elim (gkrLoop hs.layer hs.round hp hc hpre) fun h => .done _ ⟨[], h⟩
-  refine Eventually.bind h5 fun st6 ⟨p, h6⟩ => ?_
-  exact bdryLoop hs.bdry hp hc hpre h6
 
 end
 

@@ -64,6 +64,7 @@ fn slot_weights(shape: Shape, claim: &Claim, first: usize, count: usize) -> Vec<
 ///
 /// The words of 64 packs, bit-transposed, give per `z` a row of 64 bits, one per pack, whose weighted sum is a
 /// [`BitFold`] of those packs' weights.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn slices(shape: Shape, committed: &[F64], point: &[F128]) -> Vec<F128> {
     let n = shape.n();
     let mut eq = eq_table(point);
@@ -117,6 +118,7 @@ pub fn open_outputs(ps: &mut ProverState, instance: &[F128], words: Vec<F128>, w
 }
 
 /// Open the claim on the inputs: the instances of a pack first, then the slot. Returns the opening's point.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn open_inputs(ps: &mut ProverState, shape: Shape, committed: &[F64], claim: &Claim) -> Vec<F128> {
     let pack = &claim.point[..shape.pack_vars()];
     let folded = slices(shape, committed, pack);

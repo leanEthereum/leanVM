@@ -73,7 +73,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : Dlog.Pre m where
 
 /-- **`GPow::dlog`, `F64::inv`'s table from the image**: its contract under `PreImg`. -/
 theorem dlogImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Dlog.offset) PreImg Dlog.Post :=
+    Spec (Host.addrOf X86.Code.F.Dlog_53c7eb9e.offset) PreImg Dlog.Post :=
   (SweepDlogProgram.dlog h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -145,7 +145,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : LogBelow.Pre m where
 
 /-- **`GPow::log_below`, `F64::inv`'s table from the image**: its contract under `PreImg`. -/
 theorem gpowLogBelowImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Log_below.offset) PreImg LogBelow.Post :=
+    Spec (Host.addrOf X86.Code.F.Log_below_bcb8c248.offset) PreImg LogBelow.Post :=
   (gpowLogBelow h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -154,7 +154,7 @@ end X86.Pilot.LogBelow
 
 namespace X86.Pilot.ExecDlogAt
 
-open X86.Sym X86.Code.F.Execute_dlog_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -216,7 +216,7 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : ExecDlogAt.Pre m where
 
 /-- **`execute::dlog_at`, `F64::inv`'s table from the image**: its contract under `PreImg`. -/
 theorem execDlogAtImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Execute_dlog_at.offset) PreImg ExecDlogAt.Post :=
+    Spec (Host.addrOf X86.Code.F.Execute_dlog_at_8e8a41e6.offset) PreImg ExecDlogAt.Post :=
   (execDlogAt h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -225,7 +225,7 @@ end X86.Pilot.ExecDlogAt
 
 namespace X86.Pilot.ExecLogAt
 
-open X86.Sym X86.Code.F.Execute_log_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
+open X86.Sym X86.Code.F.Execute_log_at_8d4fe02a X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
 open X86.Pilot.ExtKit
 open X86.Pilot.ExecDlogAt (cD segD offD pageD srcD loD hiD BoxD)
 
@@ -302,12 +302,12 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) : ExecLogAt.Pre m where
 
 /-- **`execute::log_at`, `F64::inv`'s table from the image**: its contract under `PreImg`. -/
 theorem execLogAtImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Execute_log_at.offset) PreImg ExecLogAt.Post :=
+    Spec (Host.addrOf X86.Code.F.Execute_log_at_8d4fe02a.offset) PreImg ExecLogAt.Post :=
   (execLogAt h hlibc).pre fun _ hm => hm.toOld
 
 /-- **`execute::log_at`, its result slot still data memory, `F64::inv`'s table from the image.** -/
 theorem execLogAtMImg (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Execute_log_at.offset) PreImg ExecLogAt.PostM :=
+    Spec (Host.addrOf X86.Code.F.Execute_log_at_8d4fe02a.offset) PreImg ExecLogAt.PostM :=
   (execLogAtM h hlibc).pre fun _ hm => hm.toOld
 
 end

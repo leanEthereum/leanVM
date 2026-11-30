@@ -9,7 +9,7 @@ public import X86.Pilot.WitPNpsDefs
 /-!
 # `Witness::prove`: the cuts and the steps between them
 
-The body (directives of `X86.Code.F.Prove`), five steps:
+The body (directives of `X86.Code.F.Prove_a5ef7a26`), five steps:
 
 1. **`ChalOk`** (0 to 84): the prologue and the stack probe, the two assertions (`ud2` at 277), the grind (73),
    `sample_vec(seg_log)` (78) and `sample_vec(LANE_BITS)` (83).

@@ -15,7 +15,7 @@ open X86.Pilot.WdcKit X86.Pilot.WdcEntryKit X86.Pilot.WdcKit2 X86.Pilot.WdcLoopK
 
 /-- `RawVec<usize>::grow_one`'s label. -/
 def gL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecRNtNtCskJOmfFTGJj7_8verifier6merkle10MerklePathE8grow_oneBR_"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecRNtNtCsfS5akGJsFWA_8verifier6merkle10MerklePathE8grow_oneBR_"
 
 /-- The new capacity from a small one. -/
 theorem ncap_le {c : Nat} (h : c ≤ 6) : PushKit.ncap 8 c ≤ 16 := by

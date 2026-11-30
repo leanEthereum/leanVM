@@ -1,6 +1,8 @@
 module
 
-public import X86.Cfg.SpecWNC10RowC
+public import X86.Cfg.SpecWNC10Kit
+public import X86.Cfg.SpecWKit
+public import X86.Pilot.NC10Program
 
 /-!
 # `FillCtx::fill`'s pool task, every step's writes confined: a row from its steps
@@ -85,33 +87,11 @@ end X86.Pilot.NC10Row
 
 namespace X86.Pilot.NC10RowSteps
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_10 X86.Pilot.NC10Model X86.Pilot.NC10StageModel
+open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_f142c997 X86.Pilot.NC10Model X86.Pilot.NC10StageModel
 open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts X86.Pilot.NC10RowPre X86.Pilot.NC10RowTab
 
 section
 variable [AllocModel] [XHost]
-
-theorem tail393W {k : Nat} (hp : Placed code k) {cv : Cv} {BP : MachineData → Prop} (hc : ∀ m, BP m → BPc m) :
-    Tail393W k cv BP := fun m hpre hbp _ _ _ _ _ _ h => NC10RowTail.s393W hp hpre (hc m hbp) h
-
-theorem cnt208W {k : Nat} (hp : Placed code k) {BP : MachineData → Prop} (hc : ∀ m, BP m → BPc m)
-    (hr : ∀ m, BP m → BPr m) : Cnt208W k rcv BP := fun m hpre hbp _ _ _ _ _ _ _ h =>
-  NC10RowCnt.s208W hp hpre (hc m hbp) (hr m hbp) h
-
-theorem pad116W {k : Nat} (hp : Placed code k) (hmc : SpecWX Alloc.Reg (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt
-    Memcpy.Post) :
-    Pad116W k rcv BP := fun _ hpre hbp _ _ _ _ _ _ h hR =>
-  Eventually.bindWX (NC10RowHead.s116W hp hpre hbp.1 hbp.2.1 h) fun _ h1 => h1.elim
-    (fun h1 => NC10RowPad.s283W hp hmc hpre hbp.1 hbp.2.1 hbp.2.2.2 h1.1 hR) fun h1 => absurd hR (Nat.not_le.mpr h1.2)
-
-theorem row116W {k : Nat} (hp : Placed code k) : Row116W k rcv BP := fun _ hpre hbp _ _ _ _ _ _ h hR =>
-  Eventually.bindWX (NC10RowHead.s116W hp hpre hbp.1 hbp.2.1 h) fun _ h1 => h1.elim
-    (fun h1 => absurd h1.2 (Nat.not_le.mpr hR)) fun h1 =>
-      Eventually.bindWX (NC10RowTrace.s129W hp hpre hbp.1 hbp.2.1 hbp.2.2.1 h1.1 h1.2) fun _ h2 =>
-        NC10RowTrace.s157W hp hpre hbp.1 hbp.2.1 hbp.2.2.1 h2
-
-theorem op170W {k : Nat} (hp : Placed code k) : Op170W k rcv BP := fun _ hpre hbp _ _ _ _ _ _ _ h =>
-  NC10RowOp.s170W hp hpre hbp.1 hbp.2.1 hbp.2.2.1 h
 
 end
 
@@ -119,47 +99,13 @@ end X86.Pilot.NC10RowSteps
 
 namespace X86.Pilot.NC10RowFin
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_10 X86.Pilot.NC10Model X86.Pilot.NC10StageModel
+open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.New_call_f142c997 X86.Pilot.NC10Model X86.Pilot.NC10StageModel
 open X86.Pilot.NC10RowModel X86.Pilot.NC10RowCuts X86.Pilot.NC10RowPre X86.Pilot.NC10RowTab X86.Pilot.NC10RowSteps
-open X86.Pilot.NC10RowDisp X86.Pilot.NC10RowRd X86.Pilot.NC10RowRd1 X86.Pilot.NC10RowRd3 X86.Pilot.NC10RowJmp
-open X86.Pilot.NC10RowJmp2 X86.Pilot.NC10RowKec X86.Pilot.NC10RowKec1 X86.Pilot.NC10RowKec2 X86.Pilot.NC10RowKec3
+
+
 
 section
 variable [AllocModel] [XHost]
-
-theorem disp217W {k : Nat} (hp : Placed code k) : Disp217W k rcv BP := fun _ hpre hbp _ _ _ _ _ _ h h5 =>
-  Eventually.monoWX (s217W hpre hbp.1 hbp.2.1 h hp) fun _ h' => h'.elim (fun h' => .inl h'.2) fun h' =>
-    h'.elim .inr fun h' => absurd h'.tab h5
-
-theorem kec217W {k : Nat} (hp : Placed code k) (hmc : SpecWX Alloc.Reg (Labels.label "memcpy") Memcpy.Pre Memcpy.Wt
-    Memcpy.Post) :
-    Kec217W k rcv BP := fun m hpre hbp t j c p i _ h h5 =>
-  Eventually.bindWX (s217W hpre hbp.1 hbp.2.1 h hp) fun _ h1 => by
-    rcases h1 with h1 | h1 | h1
-    · exact absurd (h1.1.symm.trans h5) (by decide)
-    · exact absurd h5 (by have := h1.tab.1; omega)
-    · have tail : ∀ st, At264 k m t j c p i st → Eventually (wstepX Alloc.Reg (Wt m)) (At393 k rcv m t j c p i) st :=
-        fun _ h4 =>
-        Eventually.bindWX (k264W hp hpre hbp.1 hbp.2.1 hbp.2.2.1 h4) fun _ h5 =>
-          k272W hp hmc hpre hbp.1 hbp.2.1 hbp.2.2.2 h5
-      exact Eventually.bindWX (k232W hpre hbp.1 hbp.2.1 hbp.2.2.1 h1 hp) fun _ h2 =>
-        Eventually.bindWX (k248W hpre hbp.1 hbp.2.1 h2 hp) fun _ h3 => h3.elim (tail _) fun h3 =>
-          Eventually.bindWX (k255W hp hpre hbp.1 hbp.2.1 h3) fun _ h4 => tail _ h4
-
-theorem rd335W {k : Nat} (hp : Placed code k) : Rd335W k rcv BP := fun _ hpre hbp _ _ _ _ _ _ _ h hj =>
-  Eventually.bindWX (s335W hpre hbp.1 hbp.2.1 hbp.2.2.1 h hp) fun _ h1 => h1.elim
-    (fun h1 => Eventually.bindWX (s348W hpre hbp.1 hbp.2.1 h1 hp) fun _ h2 =>
-      s357W hpre hbp.1 hbp.2.1 hbp.2.2.1 h2 hp hj)
-    fun h1 => s357W hpre hbp.1 hbp.2.1 hbp.2.2.1 h1 hp hj
-
-theorem jmp335W {k : Nat} (hp : Placed code k) (hinv : SpecWX Alloc.Reg (Labels.label invL) F64Inv.Pre F64Inv.Wt
-    F64Inv.Post) :
-    Jmp335W k rcv BP := fun m hpre hbp t j c p i _ h h4 =>
-  have last : ∀ st, At357 k rcv m t j c p i 2 st → Eventually (wstepX Alloc.Reg (Wt m)) (At393 k rcv m t j c p i) st :=
-      fun _ h2 =>
-    Eventually.bindWX (jcallW hpre hbp.1 hbp.2.1 hbp.2.2.1 h2 h4 hp hinv) fun _ h3 => s380W hp hpre hbp.1 hbp.2.1 h3
-  Eventually.bindWX (s335W hpre hbp.1 hbp.2.1 hbp.2.2.1 h hp) fun _ h1 => h1.elim
-    (fun h1 => Eventually.bindWX (s348W hpre hbp.1 hbp.2.1 h1 hp) fun _ h2 => last _ h2) (last _)
 
 end
 

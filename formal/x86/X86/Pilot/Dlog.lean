@@ -16,7 +16,7 @@ the baby steps, a loop over `j < 2^17` (`goiStep`: `get_or_insert(g^j, j)`, `bSt
 
 namespace X86.Pilot.Dlog
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog_53c7eb9e
   X86.Pilot.MallocKit
 
 @[expose] public section

@@ -4,13 +4,13 @@ public import X86.Pilot.Program
 public import X86.Pilot.EqTabSpec
 public import X86.Pilot.SweepHPProgram
 public import X86.Pilot.SweepUProgram
-public import X86.Code.F.Multilinear_eq_table
-public import X86.Code.F.Multilinear_eq_table_serial
-public import X86.Code.F.New_call_38
+public import X86.Code.F.Multilinear_eq_table_522dbc3e
+public import X86.Code.F.Multilinear_eq_table_serial_5b3c2f89
+public import X86.Code.F.New_call_4da59e2b
 public import X86.Pilot.EqSumsSpec
 public import X86.Pilot.SweepN39Program
-public import X86.Code.F.Multilinear_eq_sums
-public import X86.Code.F.New_call_39
+public import X86.Code.F.Multilinear_eq_sums_30834eaa
+public import X86.Code.F.New_call_08289a04
 public import X86.Code.Placed
 
 /-!
@@ -26,29 +26,6 @@ libc's allocator (`calloc` and `malloc` succeeding, `free`), `New_call_38`'s (`n
 namespace X86.Pilot
 
 @[expose] public section
-
-/-- `stable_primitives::multilinear::eq_table(r)`: its contract at its address in the program, `eq_table_serial`'s
-and its pool task's discharged, libc's allocator succeeding, given `dispatch`'s contract. -/
-theorem eqTable [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D) :=
-  EqTab.spec (X86.Code.F.Multilinear_eq_table.placed h)
-    (Spec.at_entry (X86.Code.F.Multilinear_eq_table_serial.placed h) X86.Code.F.Multilinear_eq_table_serial.entry_at
-      (eqTableSerial h hlibc))
-    hlibc.callocOk hlibc.mallocOk hlibc.free hd
-    (Spec.at_entry (X86.Code.F.New_call_38.placed h) X86.Code.F.New_call_38.entry_at (newCall38 h))
-
-/-- `stable_primitives::multilinear::eq_sums(point, columns)`: its contract at its address in the program, `eq_table`'s,
-`malloc`'s, `free`'s, `memset`'s and its pool task's discharged, given `dispatch`'s contracts. -/
-theorem eqSums [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hda : DispatchAlloc.ADispatchSpec D) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre D) (EqSums.Post D) :=
-  EqSums.spec (X86.Code.F.Multilinear_eq_sums.placed h)
-    (Spec.at_entry (X86.Code.F.Multilinear_eq_table.placed h) X86.Code.F.Multilinear_eq_table.entry_at
-      (eqTable h hlibc hd))
-    hlibc.mallocOk hda
-    (Spec.at_entry (X86.Code.F.New_call_39.placed h) X86.Code.F.New_call_39.entry_at (eqSumsTaskR h hlibc))
-    (memset h) hlibc.free
 
 end
 

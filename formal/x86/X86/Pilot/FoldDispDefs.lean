@@ -3,7 +3,7 @@ module
 public import X86.Pilot.FoldDispWalks
 public import X86.Pilot.FoldDispFam
 public import X86.Pilot.LanesCount
-public import X86.Pilot.TransposeProgEntry
+public import X86.Pilot.TransposeProgPre
 
 /-!
 # `Lanes::fold` (`Fold`): the contract

@@ -20,7 +20,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExecPages X86.Pilot.
 open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.ExecScalarsCuts X86.Pilot.ExecScalarsKeep
 open X86.Pilot.ExecScalarsFin X86.Pilot.ExecScalarsFetch X86.Pilot.ExecScalarsHeadStep X86.Pilot.ExecScalarsCongr
 open X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsLoop X86.Pilot.ExecScalarsFinMax
-open X86.Pilot.ExecScalarsNpot X86.Pilot.ExecScalarsRow X86.Code.F.Execute_execute_scalars
+open X86.Pilot.ExecScalarsNpot X86.Pilot.ExecScalarsRow X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.LayoutBuildTurnIface
 public import X86.Pilot.NC7Model
-public import X86.Code.F.New_call_7
+public import X86.Code.F.New_call_d2ffa4e2
 
 /-!
 # `cpu::layout::build`: `FinOk`'s interface
@@ -24,7 +24,7 @@ public import X86.Code.F.New_call_7
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NC7Model
-open X86.Code.F.Layout_build (code b127Offset)
+open X86.Code.F.Layout_build_449cb0cf (code)
 
 @[expose] public section
 
@@ -53,7 +53,7 @@ structure At780 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (T7 
   pc : st.pc = Host.addrOf (k + 780)
   rsp : rspOf st.data = F m
   rdi : reg st.data .rdi = BitVec.ofNat 64 (nHeld m)
-  rsi : reg st.data .rsi = (Labels.label X86.Code.F.New_call_7.sym).toBitVec
+  rsi : reg st.data .rsi = (Labels.label X86.Code.F.New_call_d2ffa4e2.sym).toBitVec
   rdx : reg st.data .rdx = F m + BitVec.ofNat 64 264
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nHeld m)
   r12 : reg st.data .r12 = BitVec.ofNat 64 (2 ^ nLog (nrows m))
@@ -100,10 +100,6 @@ structure At781 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (T7 
 
 variable (D : Nat) (TP : MachineData → Prop) (V : Vals) (k : Nat)
 
-/-- **`n_log`, the checks, the slots' buffer** (722 to 780). -/
-def FinPreOk : Prop :=
-  ∀ m B st, Pre D TP m → At127 D V k m B st → Eventually stepX (fun st' => ∃ T7, At780 D V k m B T7 st') st
-
 /-- **`run_blocks`' dispatch** (780 to 781). -/
 def Nc7Ok : Prop :=
   ∀ m B T7 st, Pre D TP m → At780 D V k m B T7 st → Eventually stepX (fun st' => ∃ sp, At781 D V k m B T7 sp st') st
@@ -113,11 +109,6 @@ def FinPostOk : Prop :=
   ∀ m B T7 sp st, Pre D TP m → At781 D V k m B T7 sp st → Eventually stepX (Ret D V m) st
 
 variable {D TP V k}
-
-/-- **`FinOk`** from its parts. -/
-theorem finOk_of (h1 : FinPreOk D TP V k) (h2 : Nc7Ok D TP V k) (h3 : FinPostOk D TP V k) : FinOk D TP V k :=
-  fun m B st hpre h => (h1 m B st hpre h).bind fun st ⟨T7, h⟩ => (h2 m B T7 st hpre h).bind fun st ⟨sp, h⟩ =>
-    h3 m B T7 sp st hpre h
 
 end
 

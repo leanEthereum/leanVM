@@ -203,35 +203,6 @@ theorem Own.snoc {d : MachineData} {L : List Pd} {q : Pd} (h : Own K m d L) (hq 
     · rw [List.mem_singleton.mp hp]; exact hq
   · rw [List.mem_singleton.mp hb]; exact hs a ha
 
-/-- **`w554`'s first nine bytes**: R14's eight, RBP's low byte. -/
-theorem b554 (hpre : Pre K Kn M m) {d2 d3 : MachineData} (hk2 : Kept m.dmem d2.dmem)
-    (hm3 : Match (E m d2 0) w554.S0 d3) {d' : DataMem}
-    (h14 : ∀ t < 8, byteOf (reg d2 .r14) t = (d'.get? (fa m (11792 + t))).getD 0)
-    (hbp : byteOf (reg d2 .rbp) 0 = (d'.get? (fa m 11800)).getD 0) (hmp : Mapped d' (fa m 11792) 9) :
-    ∀ t < 9, d3.dmem.get? (fa m (6152 + t)) = d'.get? (fa m (11792 + t)) := by
-  have hwf := E_wf hpre hk2 (0 : BitVec 64)
-  ok_split f554 with _sp _rg _ww l1 l2
-  have hb0 : (E m d2 0).regions[0]? = some (G m - 16#64, 19680) := rfl
-  have hd : ∀ t < 9, d'.get? (fa m (11792 + t)) = some ((d'.get? (fa m (11792 + t))).getD 0) := fun t ht => by
-    have := hmp t ht
-    rw [FvPNode.fa_add] at this
-    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp this
-    rw [hy]; rfl
-  have hg : ∀ t < 9, d3.dmem.get? (fa m (6152 + t)) = some (memByteD (E m d2 0) w554.S0.mem 0 (G m - 16#64)
-      (6168 + t)) := fun t ht => by
-    rw [← fa_ptr, show 6152 + t + 16 = 6168 + t by omega, hm3.mem 0 _ 19680 hb0 _ (by omega),
-      memByte_eq hwf hb0 (by omega)]
-  intro t ht
-  rw [hg t ht, hd t ht]
-  by_cases h8 : t < 8
-  · rw [← Match.byteOf_loadSym hm3 hwf hb0 (o := 6168) (n := 8) (by omega) (by omega) h8, l1, ← h14 t h8]
-    rfl
-  · obtain rfl : t = 8 := by omega
-    rw [show 6168 + 8 = 6176 + 0 from rfl, ← Match.byteOf_loadSym hm3 hwf hb0 (o := 6176) (n := 1) (by omega)
-      (by omega) (by omega), l2, show 11792 + 8 = 11800 from rfl, ← hbp]
-    show some (byteOf (Sym.bytesOf (ext .W8 (low .W8 (reg d2 .rbp))) 0 1) 0) = _
-    rw [byteOf_b01, byteOf_trunc _ _ (by decide)]
-
 end
 
 end

@@ -2,9 +2,23 @@ module
 
 public import X86.Pilot.NewCall0XChSe
 public import X86.Pilot.NewCall0XChHmLab
-public import X86.Pilot.NewCall0XChHmDg
+public import X86.Pilot.NewCall0XChComp
+public import X86.Pilot.NewCall0XChKit
+public import X86.Pilot.NewCall0WBase
+public import X86.Code.F.New_call_8b9d0ddb
+public import X86.Sym
+public import X86.Pilot.NewCall0XSteps1
+public import X86.Pilot.NewCall0XChKit4
+public import X86.Pilot.NewCall0XChLen
+public import X86.Pilot.NewCall0XChTac
+public import X86.Pilot.NewCall0XChKit5
+public import X86.Pilot.NewCall0XChKit6
+public import X86.Pilot.NewCall0XChGa
+public import X86.Pilot.NewCall0XKit11
+public import X86.Pilot.HashBytesModel
+public import X86.Pilot.ImageFacts
 public import X86.Pilot.ADEqT
-public import X86.Code.F.Lanes_hash_many_from_state_uninit
+public import X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): `chain_ends`' loop, `hash_many`
@@ -119,7 +133,7 @@ theorem z_fresh (hx : PX m) {st : MachineState} (hB : XB m i d0 st) {p : BitVec 
 /-- **A `hash_many` call** from a walk's leaf: `hash_many(dat, dl, 64, zero state, out, ol)`, its stack the window
 `KW`. Back with the digests (`Done`), the bytes outside `out` and the window kept, the callee-saved registers. -/
 theorem hm_call {k ret : Nat} {env : Env}
-    (hhm : Spec (Labels.label X86.Code.F.Lanes_hash_many_from_state_uninit.sym) HashMany.Pre HashMany.Post)
+    (hhm : Spec (Labels.label X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.sym) HashMany.Pre HashMany.Post)
     (hL : Lab) (hpre : Pre m) (hx : PX m) (h0 : NewCall0XComp.M0 m i d0) {st st1 : MachineState}
     (hB : XB m i d0 st) {Y : BitVec 64 → Prop} (hf1 : SameOutside st.data.dmem st1.data.dmem Y)
     (hY : ∀ q, Y q → InRange (Z m) (stack + KS + 8) q ∨ InRange base size q ∨ d0.get? q = none)
@@ -133,7 +147,7 @@ theorem hm_call {k ret : Nat} {env : Env}
     (hoM : Mapped st1.data.dmem out ol) (hoN : NoWrap out ol)
     (hdK : Apart dat dl (KW m) 3032) (hoK : Apart out ol (KW m) 3032) (hdO : Apart dat dl out ol)
     (hsO : Apart (tbl zL) 200 out ol) (htO : TabsAp out ol)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Lanes_hash_many_from_state_uninit.sym ret))
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a.sym ret))
     {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → rspOf st2.data = SP m →
       BytesAt st1.data.dmem (tbl zL) (List.replicate 200 0) → HashMany.Done st1.data st2.data.dmem (ol / 32) →

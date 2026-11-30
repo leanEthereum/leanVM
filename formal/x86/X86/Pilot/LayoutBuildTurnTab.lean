@@ -17,8 +17,8 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.KeccakF
 
 @[expose] public section
 
-def bL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.8"
-def swL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu6layout5build"
+def bL : Label := ".Lanon.d6ef6121ece7"
+def swL : Label := ".Lswitch.ec8c8b4e1189"
 
 section
 variable [XHost]

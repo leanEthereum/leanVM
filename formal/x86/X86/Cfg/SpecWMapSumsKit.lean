@@ -16,7 +16,7 @@ public import X86.Cfg.SpecWNC15Kit
 
 namespace X86.Pilot.MapSums
 
-open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks
+open X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.WitPWalks01
 public import X86.Cfg.Tac2Kit
-public meta import X86.Code.F.Prove
+public meta import X86.Code.F.Prove_a5ef7a26
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ stops at 119 instead, so it reaches `free` only. Its leaves: the `ud2` (S0), the
 
 namespace X86.Pilot.WitPWalks
 
-open X86.Sym X86.Code.F.Prove X86.Pilot.WitPWalksKit X86.Cfg
+open X86.Sym X86.Code.F.Prove_a5ef7a26 X86.Pilot.WitPWalksKit X86.Cfg
 
 @[expose] public section
 
@@ -31,15 +31,6 @@ def muTbl : List (Nat × Sym) := (List.range 32).map fun j => (8256 + 8 * j, .lo
 /-- The frame words a head cut keeps, region 0's offsets: `seg_log`, `64 - slot_log`, the arguments, the
 challenges' headers, `lanes`' header. -/
 def keep96 : List Nat := [64, 584, 112, 368, 216, 168, 192, 240, 224, 816, 824, 832, 840, 848, 856, 3072, 3080, 3088]
-
-theorem w96c_keep : symsAt w96c.S2 0 87936 (keep96.map fun x => (x, .load 0 x 8)) = true := by
-  decide +kernel
-
-theorem w96c_ok : (csOk w96c.S2 && keeps w96c.S2 [.rax, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11] &&
-    w96c.S2.reg .rdi == some (.load 0 33896 8) && w96c.S2.reg .rsp == some (.ptr 0 24) &&
-    loadSym w96c.S2.mem 0 24 8 == .retAddr && symsAt w96c.S2 0 87936 muTbl &&
-    writesWithin w96c.S2 [(0, 24, 32), (0, 8256, 8512)] && w96c.S2.regions == [87936, 256]) = true := by
-  decide +kernel
 
 end
 

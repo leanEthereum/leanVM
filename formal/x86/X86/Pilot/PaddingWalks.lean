@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Padding
-public meta import X86.Code.F.Padding
+public import X86.Code.F.Padding_979ccbd7
+public meta import X86.Code.F.Padding_979ccbd7
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ region 2 of `w32` the result.
 
 namespace X86.Pilot.Padding
 
-open X86.Sym X86.Code.F.Padding
+open X86.Sym X86.Code.F.Padding_979ccbd7
 
 @[expose] public section
 
@@ -24,9 +24,9 @@ open X86.Sym X86.Code.F.Padding
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
 /-- Walk `w0` from directive 0, the entry; regions 1 at `.bin .add .W64 (.bin .mul .W64 (.un (.zext .W8) .W32
-(.reg .rsi)) (.lit 8)) (.label ".Lanon.3825c34f5a8ce124acc549245dc313b3.9")`. -/
+(.reg .rsi)) (.lit 8)) (.label ".Lanon.c5805368d20d")`. -/
 def S0 : SState := (init [520, 8] [(.rsp, .ptr 0 512)]).withAlias (.bin .add .W64 (.bin .mul .W64 (.un (.zext .W8)
-    .W32 (.reg .rsi)) (.lit 8)) (.label ".Lanon.3825c34f5a8ce124acc549245dc313b3.9" )) 1 0
+    .W32 (.reg .rsi)) (.lit 8)) (.label ".Lanon.c5805368d20d" )) 1 0
 /-- Walk `w23` from directive 23, `leaq 8(%rsp), %r15`. -/
 def S23 : SState := init [520] [(.r14, .ptr 0 264), (.rsp, .ptr 0 8)]
 /-- Walk `w27` from directive 27, `leaq 48(%rsp), %r12`. -/

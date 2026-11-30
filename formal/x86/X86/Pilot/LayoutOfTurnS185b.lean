@@ -14,7 +14,7 @@ namespace X86.Pilot.LayoutOf
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 open X86.Pilot.LayoutOfTurnWalks (nCc ccE ccS ralL)
-open X86.Code.F.Layout_layout_of (code)
+open X86.Code.F.Layout_layout_of_b7fbef7d (code)
 
 @[expose] public section
 
@@ -108,18 +108,6 @@ theorem swapFSC {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem} {st st
     rcases hv with rfl | rfl
     · rw [e32.1, e32.2.1]; exact h.rp _ (by simp [hs0])
     · rw [e80.1, e80.2.1]; exact h.rp _ (by simp [hs0])
-
-/-- **The swap**, to the count columns' `__rust_alloc`. -/
-theorem stepT185 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {t : Nat} {d0 : DataMem}
-    (st : MachineState) (h : B185 k m t d0 st) : Eventually stepX (AC k m t d0) st := by
-  refine walk185 hp hpre st h fun st1 env hok hfx hsp hdi hsi hbx hbp h12 h15 h13 hsw hf hk hlv => .done _ ?_
-  have w16 : word st.data.dmem (F m + BitVec.ofNat 64 16) = baseT t := h.fs.tw (16, baseT t) (by simp [twS])
-  obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
-  refine ⟨⟨env, hok⟩, swapFSC hpre h.fs hfx h13 hsw hf hk hlv, hsp, ?_, hdi, hsi, hbx, hbp, h12, h15⟩
-  refine (hf.word fun j hj hx => ?_).trans w16
-  unfold X185 at hx
-  rw [off2, toNat_add_ofNat _ _ (by omega)] at hx
-  omega
 
 end
 

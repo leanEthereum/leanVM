@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.DRdS173
+public import X86.Pilot.DRdS173d
+public import X86.Pilot.DRdWalks
+public import X86.Code.F.Deferred_round_58de4d22
+public import X86.Sym
 
 /-!
 # `round`: `u`'s new header stored (196), before `fold(m)`

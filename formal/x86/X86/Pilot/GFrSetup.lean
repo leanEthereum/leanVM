@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GFrDefs
 public import X86.Pilot.AddScalarAbs
-public meta import X86.Code.F.Grind_from
+public meta import X86.Code.F.Grind_from_836b3d50
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ frame's copy (`w0`, `setup1`); back from it (`A23`).
 namespace X86.Pilot.GFr
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Model.Keccak X86.Pilot.ProverTr
-  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from
+  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from_836b3d50
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 open X86.Pilot.AddScalar (selfOf keep_of)
 

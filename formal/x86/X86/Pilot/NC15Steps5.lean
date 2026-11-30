@@ -12,7 +12,7 @@ back from `from_elem` through `block(b, n, blocks)` (`astep`), to the first row'
 
 namespace X86.Pilot.NC15Steps5
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
+open X86.Sym X86.Cfg X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Pilot.NC15Model X86.Pilot.NC15Steps1
 open X86.Pilot.NC15Steps2 X86.Pilot.NC15Steps3 X86.Pilot.NC15Steps4 X86.Alloc X86.AllocModel
 
 @[expose] public section

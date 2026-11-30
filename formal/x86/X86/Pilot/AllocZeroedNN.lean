@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AllocZeroed
 public import X86.Pilot.RustAllocNN
-public meta import X86.Code.F.Rustc_rust_alloc_zeroed
+public meta import X86.Code.F.Rustc_rust_alloc_zeroed_9edba4aa
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ lemmas are `AllocZeroed`'s.
 
 namespace X86.Pilot.AllocZeroedNN
 
-open X86.Sym X86.Code.F.Rustc_rust_alloc_zeroed X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_alloc_zeroed_9edba4aa X86.Alloc X86.AllocModel
 open X86.Pilot.RustAlloc (W R nat_W r_eq r32 win_eq live_of none_of not_fresh wide w_of_r al8 pow2_dvd flags)
 open X86.Pilot.AllocZeroed
 open X86.Pilot.RustAllocNN (PmOk)

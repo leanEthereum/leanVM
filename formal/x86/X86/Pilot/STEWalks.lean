@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Extend
-public meta import X86.Code.F.Extend
+public import X86.Code.F.Extend_1a6ad599
+public meta import X86.Code.F.Extend_1a6ad599
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ back from `memcpy`, the lengths stored.
 
 namespace X86.Pilot.STE
 
-open X86.Sym X86.Code.F.Extend
+open X86.Sym X86.Code.F.Extend_1a6ad599
 
 @[expose] public section
 
@@ -29,7 +29,7 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 
 /-- Walk `w0` from directive 0, the entry. -/
 def S0 : SState := init [72] [(.rsp, .ptr 0 64)]
-/-- Walk `w15` from directive 15, `.LExtend_2:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.reg .r14)`. -/
+/-- Walk `w15` from directive 15, `.LExtend_1a6ad599_2:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.reg .r14)`. -/
 def S15 : SState := (init [72, 24] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rbx) (.reg .r14)) 1 0
 /-- Walk `w20` from directive 20, `movq %rax, %r15`; regions 1 at `.bin .add .W64 (.reg .rbx) (.reg .r14)`, 2 at
 `.reg .rax`. -/
@@ -41,7 +41,7 @@ def S38 : SState := ((init [72, 24, 48] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15
     .rbx) (.reg .r14)) 2 0
 /-- Walk `w53` from directive 53, `cmpq $-1, %rax`; regions 1 at `.reg .r15`. -/
 def S53 : SState := (init [72, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0
-/-- Walk `w30` from directive 30, `.LExtend_7:` (the copy); regions 1 at `.reg .r15`. -/
+/-- Walk `w30` from directive 30, `.LExtend_1a6ad599_7:` (the copy); regions 1 at `.reg .r15`. -/
 def S30 : SState := (init [72, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0
 
 sym_walk w0 := run code jumps [15] 0 S0

@@ -11,16 +11,15 @@ public import X86.Pilot.SweepNProgram
 public import X86.Pilot.DropCallProgram
 public import X86.Pilot.DropCall3Program
 public import X86.Pilot.DropLoopProgram
-public import X86.Code.F.Node_aggregate_with
-public import X86.Code.F.Plan
-public import X86.Code.F.Deferred_bytecode_sums
-public import X86.Code.F.From_sums
-public import X86.Code.F.Statement_statement_digest
-public import X86.Code.F.Push
-public import X86.Code.F.Push_count
-public import X86.Code.F.Extend
-public import X86.Code.F.New_call
-public import X86.Code.F.Prove_2
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Code.F.Plan_44ada0a6
+public import X86.Code.F.Deferred_bytecode_sums_ccb8c562
+public import X86.Code.F.From_sums_9778c5b9
+public import X86.Code.F.Statement_statement_digest_33f03de4
+public import X86.Code.F.Push_e369d0fd
+public import X86.Code.F.Push_count_d778356d
+public import X86.Code.F.Extend_1a6ad599
+public import X86.Code.F.New_call_8b9d0ddb
 
 /-!
 # `Node::__aggregate_with`: the interface (cuts, steps, composition)
@@ -53,7 +52,7 @@ namespace X86.Pilot.NodeAggCuts
 
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs
-open X86.Code.F.Node_aggregate_with (code)
+open X86.Code.F.Node_aggregate_with_457a6d33 (code)
 
 @[expose] public section
 
@@ -82,57 +81,6 @@ pointer, 8 at the sums' vector's first growth); `grow_amortized`'s `Moved` state
 def SewPost (m m' : MachineData) : Prop := SpecExtendWith.Post m m' ∧
   ∀ q, (SpecExtendWith.capOf m ≠ 0 → q ≠ SpecExtendWith.ptrOf m) →
     q ≠ ExtKit.ptrW m'.dmem (SpecExtendWith.selfOf m) → live m'.dmem q = live m.dmem q
-
-/-- **The callees' contracts**: the unproved ones over the models `F` (`Kc` bytes of stack each), the proved ones as
-their program theorems state them, `dispatch`'s for every task family, libc's allocator; the registry nonempty, `Kc`
-at least 328. -/
-structure Calls (F : Fns) (Kc D : Nat) : Prop where
-  plan : Spec (Labels.label X86.Code.F.Plan.sym) (PlanH.Pre F Kc) (PlanH.Post F Kc)
-  bsums : Spec (Labels.label X86.Code.F.Deferred_bytecode_sums.sym) (BSumsH.Pre F Kc) (BSumsH.Post F Kc)
-  fsums : Spec (Labels.label X86.Code.F.From_sums.sym) (FromSumsH.Pre F Kc) (FromSumsH.Post F Kc)
-  cells : Spec (Labels.label X86.Code.F.Cells.sym) (CellsH.Pre Kc) (CellsH.Post F Kc)
-  sd : Spec (Labels.label X86.Code.F.Statement_statement_digest.sym) (SdH.Pre F Kc) (SdH.Post F Kc)
-  da : Spec (Labels.label X86.Code.F.Da_digest.sym) (DaH.Pre F Kc) (DaH.Post F Kc)
-  push : ∀ hs, Spec (Labels.label X86.Code.F.Push.sym) (HPush.Pre Kc hs) (HPush.Post Kc hs)
-  pushCount : ∀ hs, Spec (Labels.label X86.Code.F.Push_count.sym) (PushCountH.Pre Kc hs) (PushCountH.Post F Kc hs)
-  extend : ∀ hs os, Spec (Labels.label X86.Code.F.Extend.sym) (ExtendH.Pre Kc hs os) (ExtendH.Post Kc hs os)
-  task : Spec (Labels.label X86.Code.F.New_call.sym) (TaskH.Pre F) (TaskH.Post F)
-  batch : Spec (Labels.label X86.Code.F.Deferred_aggregate_deferred_claims.sym) (BatchH.Pre F Kc) (BatchH.Post F Kc)
-  prove : ∀ v hs, Spec (Labels.label X86.Code.F.Prove_2.sym) (ProveH.Pre F Kc v hs) (ProveH.Post F Kc hs)
-  dsp : DispatchKit.DispatchSpec D
-  clists : Spec (Labels.label X86.Code.F.Statement_claim_lists.sym) ClaimLists.Pre ClaimLists.Post
-  ccells : Spec (Labels.label X86.Code.F.Statement_claim_cells.sym) ClaimCells.Pre ClaimCells.Post
-  split : Spec (Labels.label X86.Code.F.Statement_list_split.sym) ListSplit.Pre ListSplit.Post
-  h2s : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post
-  gp : Spec (Labels.label X86.Code.F.Field_g_pow.sym) GPow.Pre GPow.Post
-  tv : Spec (Labels.label X86.Code.F.To_vec.sym) ToVec.Pre ToVec.Post
-  cl : Spec (Labels.label X86.Code.F.Clone.sym) VecClone.Pre VecClone.Post
-  ra : Spec (Labels.label X86.Code.F.Rustc_rust_alloc.sym) RustAlloc.Pre (NonNull RustAlloc.Post)
-  rs1 : Spec (Labels.label X86.Code.F.Reserve.sym) (Reserve.PreNN 1 64) (Reserve.Post 1 64)
-  rs2 : Spec (Labels.label X86.Code.F.Reserve_2.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
-  g5 : Spec (Labels.label X86.Code.F.Grow_one_5.sym) (GrowOne.PreNN 8 32) (GrowOne.Post 8 32)
-  g6 : Spec (Labels.label X86.Code.F.Grow_one_6.sym) (GrowOne.PreNN 8 40) (GrowOne.Post 8 40)
-  sew : Spec (Labels.label X86.Code.F.Spec_extend_with.sym) SpecExtendWith.Pre SewPost
-  fe : Spec (Labels.label X86.Code.F.From_elem_2.sym) FromElemF128.Pre FromElemF128.Post
-  fi : Spec (Labels.label X86.Code.F.From_iter_2.sym) FromIter2.Pre FromIter2.Post
-  me : Spec (Labels.label X86.Code.F.Map_err.sym) MapErr.Pre MapErr.Post
-  d3 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_3.sym) (DropLoop.Pre DropLoop.claims) (DropLoop.Post DropLoop.claims)
-  d4 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_4.sym) (DropFields.Pre DropFields.regions)
-    (DropFields.Post DropFields.regions)
-  d5 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_5.sym) (DropCallSeq.Pre DropCallSeq.vecPairs vecPairsC)
-    (DropCallSeq.Post DropCallSeq.vecPairs vecPairsC)
-  d6 : Spec (Labels.label X86.Code.F.Ptr_drop_glue_6.sym) (DropCallSeq.Pre memDrop memDropC)
-    (DropCallSeq.Post memDrop memDropC)
-  dmem : Spec (Labels.label X86.Code.F.Mem_drop.sym) (DropCallSeq.Pre memDrop memDropC)
-    (DropCallSeq.Post memDrop memDropC)
-  dv : Spec (Labels.label X86.Code.F.Drop.sym) (DropLoop.Pre DropLoop.pairs) (DropLoop.Post DropLoop.pairs)
-  dv5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post
-  mc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post
-  mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)
-  fr : Spec (Labels.label "free") FreePre FreePost
-  /-- The registry is nonempty; the callees' stack holds `Hints::push`'s. -/
-  sz : 0 < AllocModel.size
-  kc : 328 ≤ Kc
 
 /-! ## What every cut keeps -/
 
@@ -664,227 +612,15 @@ def Done (K : Nat) (m : MachineData) (st : MachineState) : Prop :=
 
 variable (k K Kc D : Nat)
 
-/-- The steps' common hypotheses. -/
-def Step (P : MachineData → Prop) : Prop := Placed code k → Calls F Kc D → ∀ m, Pre K Kc F m → P m
-
-/-- **The entry** (0 to 56): the rate's and the count's checks. -/
-def EntryOk : Prop := Step F k K Kc D fun m =>
-  Eventually stepX (At k K m 56 (ILen m 0)) ⟨m, Host.addrOf k⟩
-
-/-- **A point's length** (56 to 56, or past the last to the root's search, or with no child to the sort). -/
-def LenOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 56 (ILen m i) st →
-  Eventually stepX (fun st' => At k K m 56 (ILen m (i + 1)) st' ∨ At k K m 81 (IDa m 0) st' ∨
-    (nC m = 0 ∧ At k K m 174 (ISort m 0) st')) st
-
-/-- **The root's search** (81 to 81, or `__rust_alloc` of the lists' vector, to 141). -/
-def DaOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 81 (IDa m i) st →
-  Eventually stepX (fun st' => At k K m 81 (IDa m (i + 1)) st' ∨ At k K m 141 (ILists m 0) st') st
-
-/-- **A child's claim lists** (141 to 141 or 174): `claim_lists`. -/
-def ListsOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 141 (ILists m i) st →
-  Eventually stepX (fun st' => At k K m 141 (ILists m (i + 1)) st' ∨ At k K m 174 (ISort m 0) st') st
-
 /-- After the raw claims: the plans, the checks, the vectors (`__rust_alloc`), to the children's loop or, with no
 child, to `dispatch`'s setup (691). -/
 def Mid (m : MachineData) (st : MachineState) : Prop :=
   At k K m 564 (IChild F m 0) st ∨ (nC m = 0 ∧ At k K m 691 (IDisp F m) st)
 
-/-- **A child's lists sorted** (174 to 174, a child left). -/
-def SortOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 174 (ISort m j) st → j < nC m →
-  Eventually stepX (At k K m 174 (ISort m (j + 1))) st
-
-/-- **Past the last child** (174): the raw leanXMSS claims' vector, `__rust_alloc` and `reserve`, to 273. -/
-def SortEndOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 174 (ISort m (nC m)) st →
-  Eventually stepX (At k K m 273 (IResX m)) st
-
-/-- **The raw leanXMSS claims' vector reserved** (273: to the copy's loop, or with none, to 311). -/
-def ResXOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 273 (IResX m) st →
-  Eventually stepX (fun st' => At k K m 287 (IRawX m 0) st' ∨ At k K m 311 (IXDone m) st') st
-
-/-- **A raw leanXMSS claim** (287; past the last, to 311). -/
-def RawXOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 287 (IRawX m j) st →
-  Eventually stepX (fun st' => At k K m 287 (IRawX m (j + 1)) st' ∨ At k K m 311 (IXDone m) st') st
-
-/-- **The raw leanXMSS claims copied** (311): the raw leanSPHINCS claims' vector, `__rust_alloc` and `reserve`, to
-349. -/
-def XDoneOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 311 (IXDone m) st →
-  Eventually stepX (At k K m 349 (IResS m)) st
-
-/-- **The raw leanSPHINCS claims' vector reserved** (349: to the copy's loop, or with none, to 383). -/
-def ResSOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 349 (IResS m) st →
-  Eventually stepX (fun st' => At k K m 362 (IRawS m 0) st' ∨ At k K m 383 (ISDone m) st') st
-
-/-- **A raw leanSPHINCS claim** (362; past the last, to 383). -/
-def RawSOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 362 (IRawS m j) st →
-  Eventually stepX (fun st' => At k K m 362 (IRawS m (j + 1)) st' ∨ At k K m 383 (ISDone m) st') st
-
-/-- **Both raw claims' vectors built** (383): both `Region::plan`s, the checks, the vectors. -/
-def PlanOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 383 (ISDone m) st → Eventually stepX (Mid F k K m) st
-
-/-- **A child's carried claim** (564): `bytecode_sums`, `clone`, `from_sums`, `statement_digest`, the pushes
-(`grow_one`), the sums (`spec_extend_with`, `reserve`, `memcpy`, `free`); past the last, to 691. -/
-def ChildOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 564 (IChild F m i) st →
-  Eventually stepX (fun st' => At k K m 564 (IChild F m (i + 1)) st' ∨ At k K m 691 (IDisp F m) st') st
-
-/-- **`dispatch`** (691 to 764): the witnesses' vector (`__rust_alloc`), the pool's closure, `dispatch`. -/
-def DispOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 691 (IDisp F m) st →
-  Eventually stepX (At k K m 764 (IScan F m 0)) st
-
-/-- **A witness checked** (764; past the last: `malloc`, the counts (`g_pow`), `meta` and `fs_seed` pushed). -/
-def ScanOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 764 (IScan F m i) st →
-  Eventually stepX (fun st' => At k K m 764 (IScan F m (i + 1)) st' ∨ At k K m 865 (IReg F m 0) st') st
-
-/-- **A region's declared claims** (865: `list_split`, `claim_cells`, `push`). -/
-def RegOk : Prop := Step F k K Kc D fun m => ∀ r st, At k K m 865 (IReg F m r) st →
-  Eventually stepX (fun st' => At k K m 865 (IReg F m (r + 1)) st' ∨ At k K m 900 (IDup F m 0) st') st
-
-/-- **A region's duplicates** (900). -/
-def DupOk : Prop := Step F k K Kc D fun m => ∀ r st, At k K m 900 (IDup F m r) st →
-  Eventually stepX (fun st' => At k K m 900 (IDup F m (r + 1)) st' ∨ At k K m 946 (IRaw F m 0) st') st
-
-/-- **A region's raw signatures** (946: `push_count`, `extend`); past the last, to the children's pushes or, with no
-child, the witnesses dropped. -/
-def RawOk : Prop := Step F k K Kc D fun m => ∀ r st, At k K m 946 (IRaw F m r) st →
-  Eventually stepX (fun st' => At k K m 946 (IRaw F m (r + 1)) st' ∨ At k K m 1015 (IWit F m 0) st' ∨
-    At k K m 1251 (IDefer F m) st') st
-
-/-- **A child's pushes** (1015): the meta, the slots, the carried claim (`cells`), the DA digest (`da::digest`,
-`hash_to_scalars`), the witness (`extend`), the fresh claim (`bytecode_sums`, `memcpy`, `from_sums`). -/
-def WitOk : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 1015 (IWit F m i) st →
-  Eventually stepX (fun st' => At k K m 1015 (IWit F m (i + 1)) st' ∨ At k K m 1251 (IDefer F m) st') st
-
-/-- **The exit** (1251 to the return): the deferred claim (`aggregate_deferred_claims` and `extend`, or the leaf's
-`from_elem`, `malloc`, `push`), `da_pick`, `statement_digest`, `prove`, `map_err`, the claims (`from_iter`), the
-result, the drops and frees. -/
-def ExitOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 1251 (IDefer F m) st → Eventually stepX (Done F K m) st
-
 /-! ## The composition -/
 
 variable {F k K Kc D}
 
-/-- **The steps left**, together. -/
-structure Steps (F : Fns) (k K Kc D : Nat) : Prop where
-  entry : EntryOk F k K Kc D
-  len : LenOk F k K Kc D
-  da : DaOk F k K Kc D
-  lists : ListsOk F k K Kc D
-  sort : SortOk F k K Kc D
-  sortEnd : SortEndOk F k K Kc D
-  resX : ResXOk F k K Kc D
-  rawX : RawXOk F k K Kc D
-  xDone : XDoneOk F k K Kc D
-  resS : ResSOk F k K Kc D
-  rawS : RawSOk F k K Kc D
-  plan : PlanOk F k K Kc D
-  child : ChildOk F k K Kc D
-  disp : DispOk F k K Kc D
-  scan : ScanOk F k K Kc D
-  reg : RegOk F k K Kc D
-  dup : DupOk F k K Kc D
-  raw : RawOk F k K Kc D
-  wit : WitOk F k K Kc D
-  exit : ExitOk F k K Kc D
-
-section Comp
-variable (hs : Steps F k K Kc D) (hp : Placed code k) (hc : Calls F Kc D) {m : MachineData} (hpre : Pre K Kc F m)
-include hs hp hc hpre
-
-theorem fromDefer {st : MachineState} (h : At k K m 1251 (IDefer F m) st) : Eventually stepX (Done F K m) st :=
-  hs.exit hp hc m hpre st h
-
-theorem fromWit {i : Nat} {st : MachineState} (h : At k K m 1015 (IWit F m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (nC m) (fun _ _ h => Nat.le_of_lt h.inv.1) (hs.wit hp hc m hpre) h)
-    fun _ h => fromDefer hs hp hc hpre h
-
-theorem fromRaw {r : Nat} {st : MachineState} (h : At k K m 946 (IRaw F m r) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1015 (IWit F m 0) st ∨ At k K m 1251 (IDefer F m) st) 2
-    (fun _ _ h => Nat.le_of_lt h.inv.1)
-    (fun i st h => Eventually.mono (hs.raw hp hc m hpre i st h) fun _ h' =>
-      h'.elim .inl fun h' => .inr h') h)
-    fun _ h => h.elim (fromWit hs hp hc hpre) (fromDefer hs hp hc hpre)
-
-theorem fromDup {r : Nat} {st : MachineState} (h : At k K m 900 (IDup F m r) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo 2 (fun _ _ h => Nat.le_of_lt h.inv.1) (hs.dup hp hc m hpre) h)
-    fun _ h => fromRaw hs hp hc hpre h
-
-theorem fromReg {r : Nat} {st : MachineState} (h : At k K m 865 (IReg F m r) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo 2 (fun _ _ h => Nat.le_of_lt h.inv.1) (hs.reg hp hc m hpre) h)
-    fun _ h => fromDup hs hp hc hpre h
-
-theorem fromScan {i : Nat} {st : MachineState} (h : At k K m 764 (IScan F m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo _ (fun _ _ h => h.inv.1) (hs.scan hp hc m hpre) h) fun _ h => fromReg hs hp hc hpre h
-
-theorem fromDisp {st : MachineState} (h : At k K m 691 (IDisp F m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.disp hp hc m hpre st h) fun _ h => fromScan hs hp hc hpre h
-
-theorem fromChild {i : Nat} {st : MachineState} (h : At k K m 564 (IChild F m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (nC m) (fun _ _ h => Nat.le_of_lt h.inv.1) (hs.child hp hc m hpre) h)
-    fun _ h => fromDisp hs hp hc hpre h
-
-theorem fromMid {st : MachineState} (h : Mid F k K m st) : Eventually stepX (Done F K m) st :=
-  h.elim (fromChild hs hp hc hpre) fun h => fromDisp hs hp hc hpre h.2
-
-theorem fromSDone {st : MachineState} (h : At k K m 383 (ISDone m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.plan hp hc m hpre st h) fun _ h => fromMid hs hp hc hpre h
-
-theorem fromRawS {j : Nat} {st : MachineState} (h : At k K m 362 (IRawS m j) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.rawS hp hc m hpre) h)
-    fun _ h => fromSDone hs hp hc hpre h
-
-theorem fromResS {st : MachineState} (h : At k K m 349 (IResS m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.resS hp hc m hpre st h) fun _ h =>
-    h.elim (fromRawS hs hp hc hpre) (fromSDone hs hp hc hpre)
-
-theorem fromXDone {st : MachineState} (h : At k K m 311 (IXDone m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.xDone hp hc m hpre st h) fun _ h => fromResS hs hp hc hpre h
-
-theorem fromRawX {j : Nat} {st : MachineState} (h : At k K m 287 (IRawX m j) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.rawX hp hc m hpre) h)
-    fun _ h => fromXDone hs hp hc hpre h
-
-theorem fromResX {st : MachineState} (h : At k K m 273 (IResX m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.resX hp hc m hpre st h) fun _ h => h.elim (fromRawX hs hp hc hpre) (fromXDone hs hp hc hpre)
-
-theorem fromSort {j : Nat} {st : MachineState} (h : At k K m 174 (ISort m j) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (Q := At k K m 273 (IResX m)) _ (fun _ _ h => h.inv.1)
-    (fun i st h => if hi : i < nC m then Eventually.mono (hs.sort hp hc m hpre i st h hi) fun _ h => .inl h
-      else Eventually.mono (hs.sortEnd hp hc m hpre st (by rwa [show i = nC m by have := h.inv.1; omega] at h))
-        fun _ h => .inr h) h)
-    fun _ h => fromResX hs hp hc hpre h
-
-theorem fromLists {i : Nat} {st : MachineState} (h : At k K m 141 (ILists m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (nC m) (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.lists hp hc m hpre) h)
-    fun _ h => fromSort hs hp hc hpre h
-
-theorem fromDa {i : Nat} {st : MachineState} (h : At k K m 81 (IDa m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (nC m) (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.da hp hc m hpre) h)
-    fun _ h => fromLists hs hp hc hpre h
-
-theorem fromLen {i : Nat} {st : MachineState} (h : At k K m 56 (ILen m i) st) :
-    Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 81 (IDa m 0) st ∨ (nC m = 0 ∧ At k K m 174 (ISort m 0) st))
-    (nC m) (fun _ _ h => h.inv.1)
-    (fun i st h => Eventually.mono (hs.len hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromDa hs hp hc hpre) fun h => fromSort hs hp hc hpre h.2
-
-end Comp
-
-/-- **The contract from the steps.** -/
-theorem spec (hp : Placed code k) (hc : Calls F Kc D) (hs : Steps F k K Kc D) :
-    Spec (Host.addrOf k) (Pre K Kc F) (Post K F) := by
-  intro m hpre
-  exact Eventually.bind (hs.entry hp hc m hpre) fun _ h => fromLen hs hp hc hpre h
 
 end
 

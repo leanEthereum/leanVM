@@ -8,7 +8,7 @@ public import X86.Pilot.NC39DEnv
 
 namespace X86.Pilot.NC39DMatch
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep X86.Pilot.NC39DEnv
 
 @[expose] public section

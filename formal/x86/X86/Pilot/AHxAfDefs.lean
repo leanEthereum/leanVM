@@ -18,7 +18,7 @@ the callees' preconditions at every call they can be made with, the `GPow`'s byt
 
 namespace X86.Pilot.AHxAf
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec X86.Pilot.ExecPages
 open X86.Pilot.PBits (MemAt WinN)
 open X86.Pilot.AHxLimb (N)

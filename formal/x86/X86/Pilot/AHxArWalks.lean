@@ -12,7 +12,7 @@ arguments as the arm left them. `w303` (arm 2, `Alloc`): `ptr`, `size` from the 
 
 namespace X86.Pilot.AHxAr
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 
 @[expose] public section
 

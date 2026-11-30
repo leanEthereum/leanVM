@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ExecGrowStoreMem
-public meta import X86.Code.F.Grow
+public meta import X86.Code.F.Grow_f4b3744c
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ The walk `wS`: the page's descriptor to slot `L`, the length `L + 1`, then the l
 namespace X86.Pilot.ExecGrow
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrowKit
-  X86.Pilot.ExecPages X86.Pilot.ExecGrowWalks X86.Code.F.Grow
+  X86.Pilot.ExecPages X86.Pilot.ExecGrowWalks X86.Code.F.Grow_f4b3744c
 
 @[expose] public section
 

@@ -12,7 +12,7 @@ the entry, its `i + 1` bytes the slice's, all ASCII, `self` advanced, the frame.
 namespace X86.Pilot.RdStr
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.RdStrWalks X86.Code.F.String
+open X86.Pilot.RdStrWalks X86.Code.F.String_078c388f
 
 @[expose] public section
 

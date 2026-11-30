@@ -183,6 +183,7 @@ pub(crate) fn prove_balance<'a>(
 impl BusProof<'_> {
     /// Add `Σ_s weights[s]·B^s_j` to each table's form, `airs[j]`'s (eq:gkr_leaves): its blocks' leaves at `ζ`, each
     /// block's share weighted by `eq(ζ_hi, ·)` at its index among the blocks of its height.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn add_forms(&self, weights: [F128; N_BUS_TREES], airs: &mut [crate::constraints::Air]) {
         for (tree, weight) in self.trees.iter().zip(weights) {
             for (block, &offset) in tree.blocks.iter().zip(&tree.layout.offsets) {
@@ -226,6 +227,7 @@ struct Formula {
 
 impl Formula {
     /// The block's formula, its public columns from column `public`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn new(block: &Block, offset: usize, alpha: &[F128], beta: F128, public: usize) -> Self {
         let mut constant = beta;
         let mut terms = Vec::with_capacity(block.coords.len());
@@ -243,6 +245,7 @@ impl Formula {
 
     /// Add coordinate `c` at weight `w`. A [`Coord::Sum`]'s terms share its weight, and the products of one pair in
     /// a sum (a gated count's) one term.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn add(c: &Coord, w: F128, public: usize, terms: &mut Vec<(Term, F128)>, constant: &mut F128) {
         let (term, k) = match *c {
             Coord::Const(v) => return *constant += w.mul_base(v),
@@ -306,6 +309,7 @@ const G_POWERS: [F64; 8] = {
 /// A tree's leaves, every block's rows at its offset up to the last block, padded with the identity to a multiple of
 /// [`gkr::BLOCK`], each written once, eight at a time; and the runs of padding rows, whose leaves are the identity.
 /// `cols` are the committed columns, then the public ones from `public`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn build_leaves(tree: &Tree, cols: &[&[F64]], public: usize) -> (Vec<F128>, Ones) {
     // [`verifier::stack_offsets`] places each size from the largest down, its blocks in index order.
     let largest = tree.blocks.iter().map(|b| b.kappa).max().unwrap_or(0);
@@ -348,6 +352,7 @@ fn build_leaves(tree: &Tree, cols: &[&[F64]], public: usize) -> (Vec<F128>, Ones
 /// A tree's boundary blocks' share of its leaf claim (eq:gkr_leaves): their committed columns are claimed at `ζ_{<κ}`,
 /// each value not already in `claims` sent and recorded, in coordinate order. The rest of the claim is public or the
 /// tables' ([`BusProof::add_forms`]), and the verifier derives the forms' share from it.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn claim_boundary(tree: &Tree, cols: &[&[F64]], zeta: &[F128], claims: &mut Vec<ColumnClaim>, ps: &mut ProverState) {
     assert_eq!(zeta.len(), tree.layout.mu);
     for block in tree.blocks.iter().filter(|b| b.owner.is_none()) {

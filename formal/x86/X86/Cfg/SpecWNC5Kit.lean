@@ -14,7 +14,7 @@ walk writes the frame below the return address (fresh `allWithin` decisions, `co
 
 namespace X86.Pilot.NC5Model
 
-open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks
+open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks
 
 @[expose] public section
 

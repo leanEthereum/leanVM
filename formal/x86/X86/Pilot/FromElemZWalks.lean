@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.RustAllocKit
-public import X86.Code.F.From_elem
-public meta import X86.Code.F.From_elem
+public import X86.Code.F.From_elem_454346b3
+public meta import X86.Code.F.From_elem_454346b3
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ zeroed), `wL` one turn of the loop (the slot a region of its own at RAX, YMM0 kn
 
 namespace X86.Pilot.FromElemZ
 
-open X86.Sym X86.Code.F.From_elem
+open X86.Sym X86.Code.F.From_elem_454346b3
 
 @[expose] public section
 

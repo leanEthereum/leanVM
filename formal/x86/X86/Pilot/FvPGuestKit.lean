@@ -22,7 +22,7 @@ open X86 X86.Code X86.Pilot.FvPModel X86.Pilot.IsaFrom
 
 def jt0L : Label := ".LJTI79_0"
 def jt1L : Label := ".LJTI79_1"
-def anonL : Label := ".Lanon.307f68e657721b340738a2325a12f3e9.31"
+def anonL : Label := ".Lanon.581b1ad0dff7"
 
 /-- `.LJTI79_0`'s entry for an instruction's tag `t < 6`. -/
 def opLab (t : Nat) : Label :=
@@ -44,24 +44,6 @@ variable [XHost]
 def jt0T : BitVec 64 := (Labels.label jt0L).toBitVec
 def jt1T : BitVec 64 := (Labels.label jt1L).toBitVec
 def anonT : BitVec 64 := (Labels.label anonL).toBitVec
-
-theorem jt0_img {m : MachineData} (h : ImageLoaded m) :
-    ∀ t < 6, word m.dmem (jt0T + BitVec.ofNat 64 (8 * t)) = (Labels.label (opLab t)).toBitVec := by
-  intro t ht
-  have hd := Loaded.dirsAt h (l := jt0L)
-    (ds := .label jt0L :: (List.range 6).map fun t => .word 8 (.label (opLab t))) (by decide +kernel)
-  have := ImageFacts.DirsAt.words (ls := (List.range 6).map opLab) (by rw [List.map_map]; exact hd) t
-    (by simpa using ht)
-  simpa [jt0T] using this
-
-theorem jt1_img {m : MachineData} (h : ImageLoaded m) :
-    ∀ t < 16, word m.dmem (jt1T + BitVec.ofNat 64 (8 * t)) = (Labels.label (hintLab t)).toBitVec := by
-  intro t ht
-  have hd := Loaded.dirsAt h (l := jt1L)
-    (ds := .label jt1L :: (List.range 16).map fun t => .word 8 (.label (hintLab t))) (by decide +kernel)
-  have := ImageFacts.DirsAt.words (ls := (List.range 16).map hintLab) (by rw [List.map_map]; exact hd) t
-    (by simpa using ht)
-  simpa [jt1T] using this
 
 /-- The enum bytes: `[0, 1, 2]`. -/
 theorem anon_img {m : MachineData} (h : ImageLoaded m) : BytesAt m.dmem anonT [0, 1, 2] :=

@@ -25,19 +25,20 @@ thread's TLS at `%fs`.
   `lock dec running`; the shared inputs `ro` during the dispatch.
 * Each thread's `IN_TASK` byte and its stack: its own.
 
-Locked instructions here need `conc-kraken.patch` (`lock xadd`, `lock inc`, `lock dec`, `pause`, `%fs`): with it
-they join `instrLocked`, and their destinations `opMemDst`.
+Its locked instructions (`lock cmpxchg`, `xchg`, `lock xadd`, `lock inc`, `lock dec`) are `instrLocked`, their
+destinations `opMemDst`.
 -/
 
 namespace X86.Conc
 
 @[expose] public section
 
-/-- Offsets of the pool's fields in the static `POOL` in this build: the job (function, data, task count) at
-`0x00..0x18`, `counter`, `panic`, the dispatchers' futex lock, `published`, `running`, `started`. -/
+/-- Offsets of the pool's fields in the static `POOL` in this build: the job (function, data, task count, thread
+count) at `0x00..0x20`, `counter`, `panic`, the dispatchers' futex lock, `published`, `sleeping`, `running`,
+`started`. -/
 def poolLayout : List (String × Nat × Nat) :=
-  [("job", 0x00, 0x18), ("counter", 0x20, 8), ("panic", 0x28, 8), ("lock", 0x30, 4), ("published", 0x34, 4),
-    ("running", 0x3c, 4), ("started", 0x40, 1)]
+  [("job", 0x00, 0x20), ("counter", 0x20, 8), ("panic", 0x28, 8), ("lock", 0x30, 4), ("published", 0x34, 4),
+    ("sleeping", 0x38, 4), ("running", 0x3c, 4), ("started", 0x40, 1)]
 
 /-- The bytes of the field `f` of the pool at `pool`. -/
 def poolField (pool : BitVec 64) (f : String) (p : BitVec 64) : Prop :=
@@ -50,11 +51,12 @@ def poolIdleOwn (pool : BitVec 64) (dispatcher : Nat) (g : Ghost) : Prop :=
   ∀ f p, f ≠ "job" → poolField pool f p → g.own p = .shared
 
 
-/-- **The start of the machine**: only the main thread, at `entry`, and the pool's static all zero (no worker
-started, the lock free, nothing published or running). -/
+/-- **The start of the machine**: only the main thread, at `entry`, and the pool's static zero outside the job (no
+worker started, the lock free, nothing published, sleeping or running). The job's initial words are `&no_task`, null,
+0 and 1, which no thread reads before the first publish. -/
 def PoolInit (entry : Int64) (pool : BitVec 64) (σ : CState) : Prop :=
   (∃ t, σ.threads 0 = some t ∧ t.status = .run ∧ t.pc = entry) ∧ (∀ j, j ≠ 0 → σ.threads j = none) ∧
-    ∀ f p, poolField pool f p → σ.mem[p]? = some 0
+    ∀ f p, f ≠ "job" → poolField pool f p → σ.mem[p]? = some 0
 
 end
 

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STETurnC
-public meta import X86.Code.F.Extend
+public meta import X86.Code.F.Extend_1a6ad599
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ public meta import X86.Sym
 namespace X86.Pilot.STE
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ADCallees
-  X86.Model X86.Pilot.STHPush X86.Pilot.STKAt X86.Code.F.Extend
+  X86.Model X86.Pilot.STHPush X86.Pilot.STKAt X86.Code.F.Extend_1a6ad599
 
 @[expose] public section
 

@@ -2,10 +2,10 @@ module
 
 public import X86.Pilot.FinishGrow
 public import X86.Spec.Bytes
-public import X86.Code.F.Grow_amortized
-public import X86.Code.F.Grow_amortized_2
-public meta import X86.Code.F.Grow_amortized
-public meta import X86.Code.F.Grow_amortized_2
+public import X86.Code.F.Grow_amortized_64a997ee
+public import X86.Code.F.Grow_amortized_85c4b444
+public meta import X86.Code.F.Grow_amortized_64a997ee
+public meta import X86.Code.F.Grow_amortized_85c4b444
 public meta import X86.Sym
 
 /-!
@@ -31,8 +31,8 @@ open X86.Pilot.FinishGrow (gt_iff pow2_le)
 @[expose] public section
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Grow_amortized.code
-abbrev rj := X86.Code.F.Grow_amortized.jumps
+abbrev rc := X86.Code.F.Grow_amortized_64a997ee.code
+abbrev rj := X86.Code.F.Grow_amortized_64a997ee.jumps
 
 /-- `self` (region 0) and the frame (region 1). -/
 def SA : SState := init [16, 72] [(.rdi, .ptr 0 0), (.rsp, .ptr 1 64)]
@@ -84,12 +84,12 @@ theorem wB_ok : (wB.S0.reg .rax == some (.lit 18446744073709551615) && wB.S0.reg
 
 /-! The other copy's walks. -/
 
-theorem a3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [31] 0 SA =
+theorem a3 : run X86.Code.F.Grow_amortized_85c4b444.code X86.Code.F.Grow_amortized_85c4b444.jumps [31] 0 SA =
     run rc rj [31] 0 SA := by
   decide +kernel
-theorem c3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [] 31 SC =
-    some [⟨[], wC.S0, .call X86.Code.F.Finish_grow_5.sym 32⟩] := by decide +kernel
-theorem b3 : run X86.Code.F.Grow_amortized_2.code X86.Code.F.Grow_amortized_2.jumps [] 32 SB = run rc rj [] 32 SB := by
+theorem c3 : run X86.Code.F.Grow_amortized_85c4b444.code X86.Code.F.Grow_amortized_85c4b444.jumps [] 31 SC =
+    some [⟨[], wC.S0, .call X86.Code.F.Finish_grow_e8932da2.sym 32⟩] := by decide +kernel
+theorem b3 : run X86.Code.F.Grow_amortized_85c4b444.code X86.Code.F.Grow_amortized_85c4b444.jumps [] 32 SB = run rc rj [] 32 SB := by
   decide +kernel
 
 /-! ## Arithmetic -/

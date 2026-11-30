@@ -15,7 +15,7 @@ fresh decision.
 
 namespace X86.Pilot.SplitEqLanes
 
-open X86.Sym X86.Code.F.Lanes
+open X86.Sym X86.Code.F.Lanes_1083684c
 
 @[expose] public section
 

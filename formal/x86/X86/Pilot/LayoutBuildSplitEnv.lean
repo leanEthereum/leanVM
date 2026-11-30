@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.LayoutBuildSplitOuter
+public import X86.Pilot.LayoutBuildWinLoop
 
 /-!
 # `cpu::layout::build`: the split's inner environment

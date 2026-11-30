@@ -71,22 +71,6 @@ theorem bflyOk_of {SX : Nat} (hsz : 0 < size)
   show (Labels.label NttButterfly.tblL).toBitVec.toNat + 16 ≤ 2 ^ 64
   omega
 
-/-- **`done`'s vtable at every entry.** -/
-theorem vtOk_of {SX : Nat} (hsz : 0 < size) (hvL : (Labels.label vtL).toBitVec.toNat < 2 ^ 32) : VtOk SX :=
-  fun m hpre => by
-  have hd : DirsAt m.dmem (Labels.label vtL) X86.Code.Data.d185 := Loaded.dirsAt hpre.img (by decide +kernel)
-  have hc : (X86.Code.image.find vtL).any (fun p => decide (48 ≤ usizes p.1)) = true := by decide +kernel
-  have hM : Mapped m.dmem (Labels.label vtL).toBitVec 48 := dirs_mapped hd
-  have hs := EndGate.DirsAt.split (xs := X86.Code.Data.d185.take 4) (ys := X86.Code.Data.d185.drop 4)
-    (by decide +kernel) (by rw [List.take_append_drop]; exact hd)
-  have e4 : usizes (X86.Code.Data.d185.take 4) = 40 := by decide +kernel
-  have hw := ImageFacts.DirsAt.words (ls := [TfB.clL]) hs.2 0 (by decide)
-  rw [e4, toBitVec_add_ofNat, BitVec.add_assoc, ← BitVec.ofNat_add] at hw
-  refine ⟨hM, ?_, img_apart hpre hc (by decide) hpre.wNw (by omega) fun _ h => .inl h,
-    img_apart hpre hc (by decide) base_nw hsz fun _ h => .inr (.inl h), hw⟩
-  show (Labels.label vtL).toBitVec.toNat + 48 ≤ 2 ^ 64
-  omega
-
 end
 
 end

@@ -42,6 +42,7 @@ impl Scaler {
     }
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn multilinear_eval<T: Copy + Into<E>>(mle: &[T], point: &[E]) -> Result<E, VerifierError> {
     require(
         point.len() < 64 && mle.len() == 1 << point.len(),

@@ -4,8 +4,8 @@ public import X86.Pilot.WordMapSlot
 public import X86.Spec.Frame
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Get
-public meta import X86.Code.F.Get
+public import X86.Code.F.Get_19ec259b
+public meta import X86.Code.F.Get_19ec259b
 public meta import X86.Sym
 
 /-!
@@ -19,12 +19,12 @@ only on the slots' bytes (`probe_congr`) and stays in the table (`probe_lt`).
 
 namespace X86.Pilot.WordMapGet
 
-open X86.Sym X86.Code.F.Get
+open X86.Sym X86.Code.F.Get_19ec259b
 open X86.Pilot.WordMapSlot (slotsOf lenOf keyOf stops probe probe_succ hashOf occ keyAt)
 
 @[expose] public section
 
-def slotL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
+def slotL : Label := "_RNvMNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB2_7WordMap4slot"
 
 /-- The pushes, `slot`'s return address and the return address (region 0, from `slot`'s RSP). -/
 def SA : SState := init [40] [(.rsp, .ptr 0 32)]

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.CellsGrow
-public meta import X86.Code.F.Cells
+public meta import X86.Code.F.Cells_19d5c705
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ The `F128` at the slot after the elements, the local length, the header copied t
 namespace X86.Pilot.Cells
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushSiteKit
-  X86.Pilot.CellsWalks X86.Code.F.Cells
+  X86.Pilot.CellsWalks X86.Code.F.Cells_19d5c705
 
 @[expose] public section
 

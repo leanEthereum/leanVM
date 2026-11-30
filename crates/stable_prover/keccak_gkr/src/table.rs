@@ -47,6 +47,7 @@ impl<'a> Summand<'a> {
 
     /// The round's values at `0` and infinity over one pair of rows, the variable being bound `0` on `low` and `1`
     /// on `high`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn pair(&self, low: &[F128], high: &[F128]) -> [F128; 2] {
         // At `0` the rows `low` with the constant, at infinity `low + high` without: one product site for both.
         let mut acc = [Acc8::ZERO; 2];
@@ -81,6 +82,7 @@ impl PackFold {
     }
 
     /// Both groups of a block, folded: entry `BITS * half + j` of `out` is group `half` at position `j`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn rows(&self, block: &[u64], out: &mut [F128]) {
         for j in (0..BITS).step_by(64) {
             // Byte `t` of a position's 64 bytes, for each of the 64 positions from `j`, in `bytes[t]`.
@@ -104,6 +106,7 @@ impl PackFold {
 /// Fill `tables` at the skip's challenges and return the first round's values, each pair of rows `p` weighted by
 /// `eq(point[SKIP + 1..], p)`. The rows of segments that do not exist are zero, and the padding blocks' rows are
 /// the padding block's, folded once.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn fill(
     layer: &Layer,
     summand: &Summand,
@@ -134,6 +137,7 @@ pub(crate) fn fill(
 
 /// Send the rounds after the skip, the first one's values being `values`, and return the table's last row: `T`, the
 /// state at the bound pack and segment. Each round folds one table into the other.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn prove_rounds(
     ps: &mut ProverState,
     claim: &Claim,
@@ -174,6 +178,7 @@ enum Source<'a> {
 
 impl Source<'_> {
     /// Write pair of rows `p` into `rows`. Returns the pair's values where they are known without the rows.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn write(&self, p: usize, rows: &mut [F128]) -> Option<[F128; 2]> {
         match self {
             Self::Witness { layer, fold, padding } => {
@@ -213,6 +218,7 @@ impl Source<'_> {
 
 /// Write each pair of rows `p` of `out` from `source`, and sum the next round's values over the pairs while they are
 /// at hand, each weighted by `eq[p]`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn write_pairs(summand: &Summand, source: &Source, out: &mut [F128], eq: &[F128]) -> [F128; 2] {
     let values = parallel::map_reduce_chunks_mut(
         [out],

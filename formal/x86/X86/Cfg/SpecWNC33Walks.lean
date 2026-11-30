@@ -12,7 +12,7 @@ also the task's output chunk (region 1 or 2), each decided on the walk by `allWi
 
 namespace X86.Pilot.NC33Walks
 
-open X86.Sym X86.Code.F.New_call_33
+open X86.Sym X86.Code.F.New_call_e2812849
 
 @[expose] public section
 

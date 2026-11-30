@@ -1,11 +1,15 @@
 module
 
-public import X86.Pilot.ToBytesLNd
-public import X86.Pilot.ToBytesLBs2
-public import X86.Pilot.ToBytesLFin2
-public import X86.Pilot.ToBytesLS466
-public import X86.Pilot.ToBytesLLv
-public import X86.Pilot.ToBytesLScan
+public import X86.Pilot.ToBytesLKit
+public import X86.Pilot.ToBytesWalksA
+public import X86.Sym
+public import X86.Pilot.ToBytesLModel
+public import X86.Pilot.ToBytesLBytes
+public import X86.Pilot.ToBytesLExt
+public import X86.Pilot.ToBytesLFreeKit
+public import X86.Cfg.Tac2Kit
+public import X86.Pilot.ToBytesLAllocKit
+public import X86.Pilot.ToBytesLDedup
 public import X86.Pilot.ToBytesLSlotKit
 
 /-! # `write_phase`'s levels: the proved steps -/

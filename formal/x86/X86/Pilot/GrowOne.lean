@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.GrowAmortized
-public import X86.Code.F.Grow_one
-public meta import X86.Code.F.Grow_one
+public import X86.Code.F.Grow_one_62a63721
+public meta import X86.Code.F.Grow_one_62a63721
 public meta import X86.Sym
 
 /-!
@@ -28,8 +28,8 @@ def SpecTrap [XHost] (entry trap : Int64) (P : MachineData → Prop) (Q : Machin
     (fun st => (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ st.pc = trap) ⟨m, entry⟩
 
 /-- The reference copy. -/
-abbrev rc := X86.Code.F.Grow_one.code
-abbrev rj := X86.Code.F.Grow_one.jumps
+abbrev rc := X86.Code.F.Grow_one_62a63721.code
+abbrev rj := X86.Code.F.Grow_one_62a63721.jumps
 
 /-- `self` (region 0) and the frame (region 1, from 16 below RSP): the callee's return slot, the push, the return
 address. -/

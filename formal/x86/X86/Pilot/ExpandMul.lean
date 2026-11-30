@@ -13,7 +13,7 @@ head (`TH` at `t + 1`) or, after the last, `reduce` (`mStep`).
 
 namespace X86.Pilot.ExpandMul
 
-open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
+open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
   X86.Pilot.ExpandGeo X86.Pilot.ExpandHead X86.Pilot.ExpandCase X86.Pilot.ExpandLin X86.Pilot.ExpandStore
   X86.Pilot.ExpandCalls2 X86.Pilot.ExpandOdd X86.Pilot.ExpandTerm
 open X86.Pilot.VecLanes (lanes4_lane)

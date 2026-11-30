@@ -12,11 +12,11 @@ twiddle the entry's (`tw`): `self` and the rows lie outside what the pair loops 
 
 namespace X86.Pilot.Lay
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Layers
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Layers_5895b2a7
 
 @[expose] public section
 
-def twL : Label := X86.Code.F.Twiddle.sym
+def twL : Label := X86.Code.F.Twiddle_df208b16.sym
 
 theorem shr_i (x : BitVec 64) {i : Nat} (hi : i < 64) : BinOp.apply .shr .W64 x (BitVec.ofNat 64 i) = x >>> i := by
   simp only [BinOp.apply, ext_W64, shiftCount, shiftMask, low, Width.bits]

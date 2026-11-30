@@ -19,11 +19,11 @@ open X86.Sym X86.Cfg X86.Pilot.NC13Model X86.Pilot.NC13Inv X86.Pilot.NC13Task X8
 
 @[expose] public section
 
-def knownL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr5known"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
-def lanesL : Label := "_RNvMNtCskB3gjX9qNab_17stable_primitives11multilinearNtB2_7SplitEq5lanes"
-def addL : Label := "_RNvNtCsadhuIQTyA0g_19stable_lean_vm_core3gkr11add_message"
+def knownL : Label := "_RNvNtCs6aX68PUoJQI_19stable_lean_vm_core3gkr5known"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def lanesL : Label := "_RNvMNtCsfbRHrTo4UN0_17stable_primitives11multilinearNtB2_7SplitEq5lanes"
+def addL : Label := "_RNvNtCs6aX68PUoJQI_19stable_lean_vm_core3gkr11add_message"
 
 section
 variable [XHost]

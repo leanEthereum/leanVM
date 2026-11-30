@@ -21,7 +21,7 @@ open X86.Pilot.PermuteAvx2 (m0L m1L)
 @[expose] public section
 
 /-- The zero state's label (`Hasher::new()`'s 200 zero bytes). -/
-def zL : Label := ".Lanon.d12256a0162cfca439d7922472b72cd2.1"
+def zL : Label := ".Lanon.09b481845936"
 
 /-- An address in `[1, 2^32)`, its item of `n` bytes below `2^32`. -/
 def Low (a : BitVec 64) (n : Nat) : Prop := 1 ≤ a.toNat ∧ a.toNat + n ≤ 2 ^ 32

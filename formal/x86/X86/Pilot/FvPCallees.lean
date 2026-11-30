@@ -95,17 +95,10 @@ def clC : Callee := DropVec2.vec2C
 /-- **The drops' contracts** as callees'. -/
 structure Specs [XHost] : Prop where
   fr : Spec (Labels.label "free") freeC.Q (CPost freeC.K freeC.blk)
-  ch : Spec (Labels.label X86.Code.F.Drop_3.sym) chC.Q (CPost chC.K chC.blk)
-  ap : Spec (Labels.label X86.Code.F.Ptr_drop_glue_8.sym) apC.Q (CPost apC.K apC.blk)
-  cl : Spec (Labels.label X86.Code.F.Ptr_drop_glue_7.sym) clC.Q (CPost clC.K clC.blk)
-  pg : Spec (Labels.label X86.Code.F.Ptr_drop_glue_9.sym) FvPPgm.pgmC.Q (CPost FvPPgm.pgmC.K FvPPgm.pgmC.blk)
-
-theorem specs [XHost] {M : FvPModel.Ms} {Kn Kc : Nat} (hc : FvPCalls.Calls M Kn Kc) : Specs where
-  fr := free_spec hc.fr
-  ch := DropCallLoop.loop_spec2 pairs3_off pairs3_ao pairs3_hC hc.dChildren
-  ap := DropCallSeq.seq_spec2 aggProof_off aggProof_ao aggProof_hC hc.dProof
-  cl := DropVec2.vec2_spec hc.dClaims
-  pg := hc.dProg
+  ch : Spec (Labels.label X86.Code.F.Drop_055c7d58.sym) chC.Q (CPost chC.K chC.blk)
+  ap : Spec (Labels.label X86.Code.F.Ptr_drop_glue_f200d807.sym) apC.Q (CPost apC.K apC.blk)
+  cl : Spec (Labels.label X86.Code.F.Ptr_drop_glue_be10d26f.sym) clC.Q (CPost clC.K clC.blk)
+  pg : Spec (Labels.label X86.Code.F.Ptr_drop_glue_5d7b6841.sym) FvPPgm.pgmC.Q (CPost FvPPgm.pgmC.K FvPPgm.pgmC.blk)
 
 end
 

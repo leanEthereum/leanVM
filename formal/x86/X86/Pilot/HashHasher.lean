@@ -3,8 +3,8 @@ module
 public import X86.Pilot.HasherModel
 public import X86.Pilot.Memset
 public import X86.Sym.Copy
-public import X86.Code.F.Hash_hasher
-public meta import X86.Code.F.Hash_hasher
+public import X86.Code.F.Hash_hasher_0cede920
+public meta import X86.Code.F.Hash_hasher_0cede920
 public meta import X86.Sym
 
 /-!
@@ -19,13 +19,13 @@ value the two `update`s leave (`HasherModel.updM`).
 
 namespace X86.Pilot.HashHasher
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_hasher
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_hasher_0cede920
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
 @[expose] public section
 
-def updL : Label := "_RNvMCs2PBT4gprX9H_9keccak256NtB2_6Hasher6update"
+def updL : Label := "_RNvMCsdMKr2rK1sPb_9keccak256NtB2_6Hasher6update"
 
 /-- At the entry: the tweak (region 0), the frame from the calls' return address up (region 1). -/
 def SA : SState := init [10, 408] [(.rdx, .ptr 0 0), (.rsp, .ptr 1 400)]

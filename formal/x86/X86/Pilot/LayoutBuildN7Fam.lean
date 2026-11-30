@@ -68,7 +68,7 @@ structure N7D (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (T7 : BitVec 64)
   rsp : rspOf d = B0 m
   data : dataOf d = F m + BitVec.ofNat 64 264
   nn : nOf d = nHeld m
-  call : callOf d = Labels.label X86.Code.F.New_call_7.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_d2ffa4e2.sym
   fw : WordsAt d.dmem (F m) (fws m B ++ LFn m B T7)
   keep : d.dmem.get? (F m + BitVec.ofNat 64 240) = some 0
   cols : ColsP (fun c => c < 4 ∨ DoneB 6 c) V m d.dmem B

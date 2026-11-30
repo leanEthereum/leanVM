@@ -23,19 +23,19 @@ the scan's two walks, each branch to the return; `spec_of_steps` composes them.
 
 namespace X86.Pilot.BS
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Deferred_bytecode_sums
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.Deferred_bytecode_sums_ccb8c562
 open X86.Pilot.BSWalks
 
 @[expose] public section
 
-def eqL : Label := X86.Code.F.Multilinear_eq_table_serial.sym
-def fiL : Label := X86.Code.F.From_iter_4.sym
-def raL : Label := X86.Code.F.Rustc_rust_alloc.sym
-def taskL : Label := X86.Code.F.New_call_15.sym
-def feL : Label := X86.Code.F.From_elem.sym
-def rs2L : Label := X86.Code.F.Reserve_2.sym
-def rs3L : Label := X86.Code.F.Reserve_3.sym
-def tmL : Label := X86.Code.F.Try_map_2.sym
+def eqL : Label := X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.sym
+def fiL : Label := X86.Code.F.From_iter_d085f9ef.sym
+def raL : Label := X86.Code.F.Rustc_rust_alloc_f38707ec.sym
+def taskL : Label := X86.Code.F.New_call_28e09140.sym
+def feL : Label := X86.Code.F.From_elem_454346b3.sym
+def rs2L : Label := X86.Code.F.Reserve_7affa5a9.sym
+def rs3L : Label := X86.Code.F.Reserve_b721962b.sym
+def tmL : Label := X86.Code.F.Try_map_d5110cf3.sym
 
 section
 variable [XHost] [AllocModel]

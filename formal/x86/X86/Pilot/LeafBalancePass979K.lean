@@ -36,48 +36,6 @@ theorem ptrE [Labels] {m : MachineData} {E : Env} (hr0 : E.regions[0]? = some (b
 section
 variable [XHost] [AllocModel] {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
 
-/-- `dispatch`'s task label, loaded by `movl`. -/
-theorem callOf13 (hpre : Pre C I K m) {E : Env} {S : SState} {d : MachineData} (hm : Match E S d)
-    (hs : S.reg .rsi = some (.un .trunc .W32 (.label X86.Code.F.New_call_13.sym))) :
-    DispatchKit.callOf d = Labels.label X86.Code.F.New_call_13.sym := by
-  unfold DispatchKit.callOf
-  rw [show reg d .rsi = _ from reg_of hm hs]
-  have hz := hpre.lab32 X86.Code.F.New_call_13.sym
-    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
-  have e : (Sym.un .trunc .W32 (.label X86.Code.F.New_call_13.sym)).eval E =
-      (Labels.label X86.Code.F.New_call_13.sym).toBitVec := by
-    apply BitVec.eq_of_toNat_eq
-    show (UnOp.apply .trunc .W32 (Labels.label X86.Code.F.New_call_13.sym).toBitVec).toNat = _
-    simp only [UnOp.apply, ext, low, BitVec.toNat_setWidth, Width.bits]
-    omega
-  rw [e]
-  rfl
-
-/-- A frame range a step's frame writes miss agrees through `SW`'s writes. -/
-theorem swAg (hK : 32 ≤ K) (hpre : Pre C I K m) {st : MachineState} (hbd : Body K m st) {d d' : DataMem}
-    {lim : List (Nat × Nat × Nat)} (hf : SameOutside d d' (SW K m lim st.data.dmem)) {o n : Nat} (ho : o + n ≤ 2368)
-    (hav : (lim.all fun p => decide (p.2.2 ≤ o + 32) || decide (o + n + 32 ≤ p.2.1)) = true) :
-    Ag d d' (fa m o) n := fun q hq => by
-  obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  obtain ⟨e0, eB⟩ := b0_toNat hpre hK
-  have hS : InRange (Stack K m).1 (Stack K m).2 q := by
-    rw [inF_iff hpre (by omega)] at hq
-    rw [inStack_iff hpre, g4, g5]
-    omega
-  refine hf q fun hx => ?_
-  rcases hx with ⟨w, hw, a1, a2⟩ | hx | hx | hx
-  · have l := List.all_eq_true.mp hav w hw
-    simp only [Bool.or_eq_true, decide_eq_true_eq] at l
-    rw [inF_iff hpre (by omega)] at hq
-    omega
-  · rw [inF_iff hpre (by omega)] at hq
-    have := hx.2
-    omega
-  · exact LeafBalanceStepKit.stack_notBase hpre hS hx
-  · have := stack_mapped hpre hbd _ hS
-    rw [LeafBalanceFree.at_off, hx] at this
-    exact absurd this (by decide)
-
 variable (C I k K)
 
 /-- **Back from `__rust_alloc`** (1071) with the partials `p`: `RC`, what `P979` gave, the walks' words, `p` owned,

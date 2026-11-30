@@ -12,7 +12,7 @@ only those (`allWithin`).
 
 namespace X86.Pilot.Partial16
 
-open X86.Sym X86.Code.F.Multilinear_partial_2
+open X86.Sym X86.Code.F.Multilinear_partial_5e18b88d
 
 @[expose] public section
 

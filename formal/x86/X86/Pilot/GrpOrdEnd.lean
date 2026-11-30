@@ -11,7 +11,7 @@ leaf moves `runs` to `out`, pops the saves and returns with `Post`.
 
 namespace X86.Pilot.GrpOrd
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Child_group_order
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Child_group_order_2b94b1a9
 
 @[expose] public section
 

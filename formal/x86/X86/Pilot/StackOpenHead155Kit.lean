@@ -1,7 +1,12 @@
 module
 
 public import X86.Pilot.StackOpenHead155Defs
-public import X86.Pilot.StackOpenHead146
+public import X86.Pilot.StackOpenHeadKit3
+public import X86.Code.F.Sample_373eccbb
+public import X86.Spec.Kit
+public import X86.Code.F.Stack_open_open_f2283302
+public import X86.Sym
+public import X86.Pilot.Memcpy
 public import X86.Pilot.FieldMul
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.StackOpenHead47Kit2

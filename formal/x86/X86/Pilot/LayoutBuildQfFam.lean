@@ -161,8 +161,8 @@ variable [XHost]
 
 /-- **`Tasks` from `New_call_21`'s contract.** -/
 theorem qfTasks {d : MachineData} {C Q : BitVec 64} {n : Nat}
-    (h21 : Spec (Labels.label X86.Code.F.New_call_21.sym) Filled.Pre Filled.Post) (hD : QfD d C Q n)
-    (hc : callOf d = Labels.label X86.Code.F.New_call_21.sym) : Tasks qfF d := by
+    (h21 : Spec (Labels.label X86.Code.F.New_call_02b4ebba.sym) Filled.Pre Filled.Post) (hD : QfD d C Q n)
+    (hc : callOf d = Labels.label X86.Code.F.New_call_02b4ebba.sym) : Tasks qfF d := by
   have h' : Spec (callOf d) Filled.Pre Filled.Post := by rw [hc]; exact h21
   exact tasks_of h' (fun _ _ _ hs he hi => qf_pre hD hi hs he) fun _ _ _ _ hs he hi hq => qf_out hD hi hs he hq
 

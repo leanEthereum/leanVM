@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.ExecScalarsRowStep3
+public import X86.Pilot.ExecScalarsRowGrow2
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Sym
 
 /-!
 # `cpu::execute::execute_scalars`: the row's copy

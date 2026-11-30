@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STPushGrow
-public meta import X86.Code.F.Push
+public meta import X86.Code.F.Push_e369d0fd
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ entry's words at the slot, the length, the pops, the return (`TPost`). `tail`: b
 namespace X86.Pilot.STPush
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STPushWalks
-  X86.Code.F.Push
+  X86.Code.F.Push_e369d0fd
 
 @[expose] public section
 

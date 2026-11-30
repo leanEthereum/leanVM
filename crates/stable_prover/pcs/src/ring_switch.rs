@@ -53,6 +53,7 @@ pub(crate) fn coordinate_weights(challenges: &[F128; MAP_CHALLENGES]) -> [F128; 
 
 /// `Phi(value)` of [`coordinate_weights`], stage by stage: `Psi` from the `g_b` on `value`'s Frobenius powers, then
 /// `Phi` from the `f_p` on `Psi`'s powers `2^(8p)`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn apply_map(value: F128, challenges: &[F128; MAP_CHALLENGES]) -> F128 {
     let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
     let mut base = value;
@@ -114,6 +115,7 @@ impl RingFold {
     }
 
     /// `out[j] += Phi(eq(point, start + j))`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn add_chunk(&self, start: usize, out: &mut [F128]) {
         let block_len = self.eq_lo.len();
         assert!(start + out.len() <= block_len * self.eq_hi.len());

@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.NC35TurnPatT4
+public import X86.Pilot.NC35TurnPatT3
+public import X86.Pilot.NC35TurnKit
+public import X86.Pilot.NC35TurnWalks
 import all X86.Pilot.NC35TurnPatTW
 
 /-!

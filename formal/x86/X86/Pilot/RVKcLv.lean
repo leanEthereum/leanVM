@@ -17,7 +17,7 @@ form for callers (`PostLv`: every entry at an address of data memory kept, `RegI
 
 namespace X86.Pilot.RVKc
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Keccak_replay_keccak
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Keccak_replay_keccak_72c08093
 open X86.Pilot.RVKcLv
 
 @[expose] public section

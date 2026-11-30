@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPGOpDisp2
+public import X86.Pilot.FvPGOpCase
 
 /-!
 # `leanvm_fv_prove`'s guest: the push's kit

@@ -1,6 +1,8 @@
 # The binary the x86 proofs are about: the toolchain `build.sh` builds it with (checked), and the SHA-256 of the
-# assembly `lake exe ingest` reads and of the binary linked from it (checked by the ingest).
+# assembly `lake exe ingest` reads, of the binary linked from it and of `fv-functions.tsv`, each reachable function's
+# normalized hash (`build.sh`'s `target/fv/functions.tsv`), all checked by the ingest.
 toolchain nightly-2026-11-14
 rustc rustc 1.102.0-nightly (5f4effd57 2026-11-13)
-asm 5c7f08c15c2e43795a15b9b0b7ddd5acd154e1f1da128a424309a007cbc4b6f7
-binary c3466cbe9b03b20fd5cc7aa3ba5cfabbc121355fb568d7d4a5b76461ded695fd
+asm e1973b1258bf3c7a2d0e788f65d44baec8cb2a378b74d3efe110e74db6c2df5b
+binary 69c59fd28a6eca445c2d0b921d874aee9c8c3804df4485eb3113db6e2f898eff
+functions f4bce105faba99ca774d02852ca622aa1f7ba1cd8313388813bcc5fc6d5f57c6

@@ -11,7 +11,7 @@ public import X86.Pilot.AHxWhS365
 
 namespace X86.Pilot.AHxWh
 
-open X86 X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
 open X86.Pilot.AHxWit (pwL)
 
 @[expose] public section

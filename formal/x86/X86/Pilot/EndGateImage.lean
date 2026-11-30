@@ -6,10 +6,10 @@ public import X86.Pilot.EndGateMem
 /-!
 # Where the image's items sit in the program
 
-Every data item of `X86.Code.image` is one of the program's data pieces (`ps314`, the pieces after the code and the
-traps), headed by its label (`image_pieces`), found piece by piece over subtrees of the image. The pieces' directives
-(`region`) sit in the program at `p314Offset` (`region_in`), hold no instruction (`region_free`), and span at most
-`regionMax` bytes (`region_size`).
+Every data item of `X86.Code.image` is one of the program's data pieces (`dataPieces`, the pieces after the code and
+the traps), headed by its label (`image_pieces`), found piece by piece over subtrees of the image. The pieces'
+directives (`region`) sit in the program at `dataOffset` (`region_in`), hold no instruction (`region_free`), and span
+at most `regionMax` bytes (`region_size`).
 -/
 
 namespace X86.Pilot.EndGate
@@ -49,9 +49,9 @@ theorem leaf_intro {P : Label → List Directive → Nat → Prop} : DataTree.le
 /-! ## Each item a data piece -/
 
 /-- The item is a data piece, headed by its label. -/
-def Piece (l : Label) (ds : List Directive) (_ : Nat) : Prop := ds ∈ ps314 ∧ ds[0]? = some (.label l)
+def Piece (l : Label) (ds : List Directive) (_ : Nat) : Prop := ds ∈ dataPieces ∧ ds[0]? = some (.label l)
 
-theorem piece_intro {l : Label} {ds : List Directive} {a : Nat} (h : ds ∈ ps314) (h0 : ds[0]? = some (.label l)) :
+theorem piece_intro {l : Label} {ds : List Directive} {a : Nat} (h : ds ∈ dataPieces) (h0 : ds[0]? = some (.label l)) :
     Piece l ds a := ⟨h, h0⟩
 
 macro "piece_item" : tactic =>
@@ -77,16 +77,16 @@ theorem image_pieces : image.All Piece :=
 /-! ## The data pieces in the program -/
 
 /-- The data pieces' directives. -/
-def region : List Directive := ps314.flatten
+def region : List Directive := dataPieces.flatten
 
-/-- **The data pieces sit at `p314Offset`.** -/
-theorem region_in : region.IsInfixAt prog p314Offset := by
-  have hp : prog = (ps0.take 314).flatten ++ ps314.flatten := by
-    rw [← p314_drop, ← List.flatten_append, List.take_append_drop]
+/-- **The data pieces sit at `dataOffset`.** -/
+theorem region_in : region.IsInfixAt prog dataOffset := by
+  have hp : prog = (ps0.take dataIdx).flatten ++ dataPieces.flatten := by
+    rw [← data_drop, ← List.flatten_append, List.take_append_drop]
     rfl
-  have hl : (ps0.take 314).flatten.length = p314Offset := by
+  have hl : (ps0.take dataIdx).flatten.length = dataOffset := by
     rw [List.length_flatten]
-    exact p314_sum
+    exact data_sum
   show List.IsPrefix _ _
   rw [hp, List.drop_left' hl]
   exact List.prefix_refl _
@@ -106,15 +106,16 @@ theorem region_free : instrFree region = true := by
   decide +kernel
 
 /-- The bytes the data pieces span, at most. -/
-abbrev regionMax : Nat := 1097254
+abbrev regionMax : Nat := dataBytes
 
 theorem apply_length (L : Layout) (p : Program) : (L.apply p).program.length = p.length := List.length_mapIdx
 
 theorem region_size : usizes region ≤ regionMax := by
   have h := sizeBefore_span (unitLayout 0) region_in fun d _ k => unit_size 0 d k
-  have hle := sizeBefore_le_length ((unitLayout 0).apply prog) (p314Offset + region.length)
-  rw [apply_length, prog_length, u581, h, u314] at hle
-  show usizes region ≤ 1097254
+  have hle := sizeBefore_le_length ((unitLayout 0).apply prog) (dataOffset + region.length)
+  have hu := u_data
+  rw [apply_length, prog_length, u_end, h] at hle
+  unfold regionMax
   omega
 
 end

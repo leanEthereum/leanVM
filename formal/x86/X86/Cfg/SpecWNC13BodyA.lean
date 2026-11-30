@@ -10,7 +10,7 @@ The pilot's `add_step`, `s246`, `s286`, `s270_lanes`, `s270'`, `s270` over `wste
 
 namespace X86.Pilot.NC13BodyA
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task X86.Pilot.NC13Steps3 X86.Pilot.NC13Steps3b
   X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyN
 open X86.Pilot.GkrMsgModel (V8 A8 addA add8 mul8 mulU8 message accOff)
@@ -309,7 +309,7 @@ end X86.Pilot.NC13BodyA
 
 namespace X86.Pilot.NC13BodyA2
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
   X86.Pilot.NC13Steps1 X86.Pilot.NC13Steps2 X86.Pilot.NC13Task X86.Pilot.NC13Steps3 X86.Pilot.NC13Steps3b
   X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyN X86.Pilot.NC13BodyA
 open X86.Pilot.GkrMsgModel (addA)
@@ -537,7 +537,7 @@ end X86.Pilot.NC13BodyA2
 
 namespace X86.Pilot.NC13BodyA3
 
-open X86.Sym X86.Code.F.New_call_13 X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyA2
+open X86.Sym X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13BodyInv X86.Pilot.NC13BodyKit X86.Pilot.NC13BodyA2
 
 @[expose] public section
 

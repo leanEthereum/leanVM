@@ -3,7 +3,7 @@ module
 public import X86.Pilot.NewCall0XChKit6
 public import X86.Pilot.RdStrKit
 public import X86.Pilot.PushSiteKit
-public import X86.Code.F.Grow_amortized
+public import X86.Code.F.Grow_amortized_64a997ee
 
 /-!
 # `__aggregate_with`'s witness task (`New_call`): `chain_ends`' loop, the running chains' vector's growth
@@ -47,7 +47,7 @@ variable [XHost]
 
 /-- **A `grow_amortized` call** on the full running chains' vector from a walk's leaf. -/
 theorem ga_call {k ret : Nat} {env : Env}
-    (hga : Spec (Labels.label X86.Code.F.Grow_amortized.sym) GrowAmortized.PreNN GrowAmortized.PostNN)
+    (hga : Spec (Labels.label X86.Code.F.Grow_amortized_64a997ee.sym) GrowAmortized.PreNN GrowAmortized.PostNN)
     (hpre : Pre m) {f : Nat} {st st1 : MachineState} (hY : YB m i d0 f st)
     (hE : EAt m st.data.dmem fun c => chAt m i c f) (h48 : F48 m st.data.dmem f) {es : List Nat}
     (hV : RV m i d0 st.data.dmem es) (hfull : es.length = capAt st.data.dmem (SP m + BitVec.ofNat 64 2240))
@@ -58,7 +58,7 @@ theorem ga_call {k ret : Nat} {env : Env}
     (hrdi : reg st1.data .rdi = SP m + BitVec.ofNat 64 2240) (hrsi : reg st1.data .rsi = BitVec.ofNat 64 es.length)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 1) (hrcx : reg st1.data .rcx = BitVec.ofNat 64 8)
     (hr8 : reg st1.data .r8 = BitVec.ofNat 64 8)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Grow_amortized.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Grow_amortized_64a997ee.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → YB m i d0 f st2 →
       EAt m st2.data.dmem (fun c => chAt m i c f) → F48 m st2.data.dmem f →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) → reg st2.data .rax = BitVec.allOnes 64 →

@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Transform_in_cache
-public meta import X86.Code.F.Transform_in_cache
+public import X86.Code.F.Transform_in_cache_c61cfb78
+public meta import X86.Code.F.Transform_in_cache_c61cfb78
 public meta import X86.Sym
 
 /-!
@@ -15,13 +15,13 @@ head is directive 16; its turn calls `twiddle` (back at 27), `butterfly` (back a
 
 namespace X86.Pilot.TransformCache
 
-open X86.Sym X86.Code.F.Transform_in_cache
+open X86.Sym X86.Code.F.Transform_in_cache_c61cfb78
 
 @[expose] public section
 
-def twL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF647twiddle"
-def bfL : Label := "_RNvNtCs0YqWd25m9hN_10stable_pcs3ntt9butterfly"
-def selfL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
+def twL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs3nttNtB2_14AdditiveNttF647twiddle"
+def bfL : Label := "_RNvNtCs7AEUeLLfiuW_10stable_pcs3ntt9butterfly"
+def selfL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
 
 def SE : SState := init [96] [(.rsp, .ptr 0 88)]
 def SL : SState := init [96] [(.rsp, .ptr 0 16)]

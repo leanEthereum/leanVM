@@ -16,7 +16,7 @@ steps: the entry, `block`'s range, back from it, each pair's `pair_values` and b
 
 namespace X86.Pilot.NC6Model
 
-open X86.Sym X86.Code.F.New_call_6
+open X86.Sym X86.Code.F.New_call_2f8a699f
 
 @[expose] public section
 

@@ -79,14 +79,6 @@ theorem post_of {D : Nat} {m m' : MachineData} (h : PreW (D + 944) m) (hq : EqSu
 
 end
 
-/-- **`stable_primitives::multilinear::eq_sums(point, columns)` in its callers' terms**: its contract at its address in
-the program for `D + 944` bytes of stack, `eq_table`'s, libc's, `memset`'s and its pool task's discharged, given
-`dispatch`'s contracts and the binary's layout (`Consts`). -/
-theorem eqSumsW [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hda : DispatchAlloc.ADispatchSpec D) (hc : Consts) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (PreW (D + 944)) (PostW (D + 944)) :=
-  ((eqSums h hlibc hd hda).pre fun _ hm => pre_of hc hm).post fun _ _ hm hq => post_of hm hq
-
 end
 
 end X86.Pilot.EqSumsAd

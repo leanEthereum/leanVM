@@ -2,10 +2,10 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Transform_block
+public import X86.Code.F.Transform_block_d4d1c2fa
 public import X86.Pilot.NC35FinDiv
 public import X86.Cfg.Tac2Kit
-public meta import X86.Code.F.Transform_block
+public meta import X86.Code.F.Transform_block_d4d1c2fa
 public meta import X86.Sym
 public meta import X86.Pilot.NC35FinDiv
 
@@ -21,17 +21,17 @@ vtable's `call` entry, region 1 at the vtable, its word at 40 the closure's labe
 
 namespace X86.Pilot.TfB
 
-open X86.Sym X86.Code.F.Transform_block X86.Pilot.NC35FinDiv X86.Cfg
+open X86.Sym X86.Code.F.Transform_block_d4d1c2fa X86.Pilot.NC35FinDiv X86.Cfg
 
 @[expose] public section
 
 /-- `commit_words`' closure, the only `done` this instance is called with. -/
-def clL : Label := "_RNCNvNtCs0YqWd25m9hN_10stable_pcs4whir12commit_words0B5_"
-def ticL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
-def lyL : Label := "_RNvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB2_14AdditiveNttF646layers"
+def clL : Label := "_RNCNvNtCs7AEUeLLfiuW_10stable_pcs4whir12commit_words0B5_"
+def ticL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs3nttNtB2_14AdditiveNttF6418transform_in_cache"
+def lyL : Label := "_RNvMNtCs7AEUeLLfiuW_10stable_pcs3nttNtB2_14AdditiveNttF646layers"
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def selfL : Label :=
-  "_RINvMNtCs0YqWd25m9hN_10stable_pcs3nttNtB3_14AdditiveNttF6415transform_blockAhj20_EB5_"
+  "_RINvMNtCs7AEUeLLfiuW_10stable_pcs3nttNtB3_14AdditiveNttF6415transform_blockAhj20_EB5_"
 
 def cuts : List Nat := [21, 65, 89, 113, 135]
 

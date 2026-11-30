@@ -17,7 +17,7 @@ open X86.Pilot.TmWalks (K)
 
 @[expose] public section
 
-def msoL : Label := X86.Code.F.Multilinear_stack_offsets.sym
+def msoL : Label := X86.Code.F.Multilinear_stack_offsets_1bbfae70.sym
 
 variable [AllocModel]
 

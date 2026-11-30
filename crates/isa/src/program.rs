@@ -80,6 +80,7 @@ impl Program {
 
 /// An instruction's bytecode tuple after its pc: the opcode `g^op`, then the operand slots, offsets as g-powers, a
 /// `SET` immediate as its two limbs and the flags as 0 or 1. Unused slots are zero.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn encode(op: &Op) -> [u64; 1 + BYTECODE_OPERANDS] {
     let flag = u64::from;
     // The opcode and the first `n` offsets as exponents, then four words.

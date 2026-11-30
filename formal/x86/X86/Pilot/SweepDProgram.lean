@@ -3,8 +3,8 @@ module
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.SpecExtendWith2
 public import X86.Pilot.SpecExtendWith
-public import X86.Code.F.Spec_extend_with_2
-public import X86.Code.F.Spec_extend_with
+public import X86.Code.F.Spec_extend_with_e5b0e19e
+public import X86.Code.F.Spec_extend_with_c4986e68
 
 /-!
 # Sweep D in the program
@@ -21,17 +21,17 @@ namespace X86.Pilot
 /-- `<Vec<F64> as SpecExtendWith<F64>>::spec_extend_with` (`stable_pcs`'s copy, zeros): its contract at its address in
 the program, libc's allocator succeeding. -/
 theorem specExtendWith2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Spec_extend_with_2.offset) SpecExtendWith2.Pre SpecExtendWith2.Post :=
-  SpecExtendWith2.spec (X86.Code.F.Spec_extend_with_2.placed h)
-    (Spec.at_entry (X86.Code.F.Grow_amortized_2.placed h) X86.Code.F.Grow_amortized_2.entry_at
+    Spec (Host.addrOf X86.Code.F.Spec_extend_with_e5b0e19e.offset) SpecExtendWith2.Pre SpecExtendWith2.Post :=
+  SpecExtendWith2.spec (X86.Code.F.Spec_extend_with_e5b0e19e.placed h)
+    (Spec.at_entry (X86.Code.F.Grow_amortized_85c4b444.placed h) X86.Code.F.Grow_amortized_85c4b444.entry_at
       (GrowNN.growAmortized3 h hlibc))
 
 /-- `<Vec<F128> as SpecExtendWith<F128>>::spec_extend_with` (`stable_pcs`'s copy): its contract at its address in
 the program, libc's allocator succeeding. -/
 theorem specExtendWith [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Spec_extend_with.offset) SpecExtendWith.Pre SpecExtendWith.Post :=
-  SpecExtendWith.spec (X86.Code.F.Spec_extend_with.placed h)
-    (Spec.at_entry (X86.Code.F.Grow_amortized_2.placed h) X86.Code.F.Grow_amortized_2.entry_at
+    Spec (Host.addrOf X86.Code.F.Spec_extend_with_c4986e68.offset) SpecExtendWith.Pre SpecExtendWith.Post :=
+  SpecExtendWith.spec (X86.Code.F.Spec_extend_with_c4986e68.placed h)
+    (Spec.at_entry (X86.Code.F.Grow_amortized_85c4b444.placed h) X86.Code.F.Grow_amortized_85c4b444.entry_at
       (GrowNN.growAmortized3 h hlibc))
 
 end

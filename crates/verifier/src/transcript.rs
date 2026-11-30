@@ -196,6 +196,7 @@ impl<'a> Transcript<'a> {
     }
 
     /// The leaf images at `queries`, authenticated against `root`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn merkle(
         &mut self,
         root: Digest,
@@ -215,6 +216,7 @@ impl<'a> Transcript<'a> {
     ///
     /// The paths' positions and sizes must be the protocol's, which is reading the proof, as the stream's length is,
     /// so a replay refuses paths that differ too.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn merkle_paths(
         &mut self,
         block_length: u64,
@@ -243,6 +245,7 @@ impl<'a> Transcript<'a> {
 
     /// returns q(X) := c0 + c1X + c2X^2 + ..., after the round's grind: the round's error is the degree of the whole
     /// round polynomial, eq factor included, over `|E|`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn sumcheck_round_poly(
         &mut self,
         count: usize,
@@ -282,6 +285,7 @@ impl<'a> Transcript<'a> {
 /// [`sumcheck`]'s transcript alone, for a replay: each of `rounds` rounds reads its `count - 1` coefficients, grinds as
 /// [`Transcript::sumcheck_round_poly`] does (one more for an eq factor) and draws its challenge, appended to
 /// `challenges` if given.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn replay_sumcheck(
     transcript: &mut Transcript,
     count: usize,
@@ -300,6 +304,7 @@ pub fn replay_sumcheck(
     Ok(())
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn sumcheck(
     transcript: &mut Transcript,
     mut claim: E,

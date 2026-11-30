@@ -11,7 +11,7 @@ the `DIV` the frame (`wM_s1`).
 
 namespace X86.Pilot.MapSums
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 

@@ -4,8 +4,8 @@ public import X86.Spec.Kit
 public import X86.Pilot.XmulXAt
 public import X86.Spec.CallFrame
 public import X86.Cfg.Tac2Kit
-public import X86.Code.F.Dlog
-public meta import X86.Code.F.Dlog
+public import X86.Code.F.Dlog_53c7eb9e
+public meta import X86.Code.F.Dlog_53c7eb9e
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ box filled (region 1, `self` region 2), `w46` the box's fields (region 1), `w54`
 
 namespace X86.Pilot.DlogWalks
 
-open X86.Sym X86.Code.F.Dlog
+open X86.Sym X86.Code.F.Dlog_53c7eb9e
 
 @[expose] public section
 

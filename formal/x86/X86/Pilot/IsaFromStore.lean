@@ -12,7 +12,7 @@ slot `j - 2` stored at `stacked[(3 + j - 2) n + pc]`, the head at `j + 1`. `M1.s
 
 namespace X86.Pilot.IsaFrom
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Code.F.From
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Code.F.From_3aa22174
 
 @[expose] public section
 
@@ -143,101 +143,6 @@ theorem M1.storeP {m d d' : MachineData} {P : BitVec 64} {cur : Nat → BitVec 6
     · rw [hA, hb] at h1 h2
       have : i < idx ∨ idx < i := by omega
       omega
-
-/-- **A store** at column `j < 14`. -/
-theorem sturn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {P : BitVec 64} {pc j : Nat}
-    {st : MachineState} (hA : AtS k m P pc j st) (hj : j < 14) :
-    Eventually (stepX) (AtS k m P pc (j + 1)) st := by
-  have g := geo hpre.sp hpre.al hpre.kNw
-  have b16 := g.b16
-  have hlt := hA.lt
-  have j2 := hA.j2
-  obtain ⟨S0, S1, hw, hc, hsp, hks, hww⟩ := s_some j2 hj
-  unfold sCommon at hc
-  simp only [Bool.and_eq_true, beq_iff_eq] at hc
-  obtain ⟨⟨⟨⟨c1, c2⟩, c3⟩, c4⟩, c5⟩ := hc
-  -- The row.
-  have hrow : 3 * nOf m + pc + (j - 2) * nOf m = pc + (3 + (j - 2)) * nOf m := idx_eq _ _ _
-  have hlt16 : pc + (3 + (j - 2)) * nOf m < 16 * nOf m := by
-    have : (3 + (j - 2)) * nOf m + nOf m ≤ 16 * nOf m := by
-      rw [← Nat.succ_mul]
-      exact Nat.mul_le_mul_right _ (by omega)
-    omega
-  generalize hidx : pc + (3 + (j - 2)) * nOf m = idx at hrow hlt16
-  obtain ⟨fnw, ffr, fmap, fg⟩ := hA.mid.fresh
-  have pn := fnw
-  unfold NoWrap at pn
-  have hAn : (P + BitVec.ofNat 64 (8 * idx)).toNat = P.toNat + 8 * idx := toNat_add_ofNat _ _ (by omega)
-  obtain ⟨fM, fN, -⟩ := Pre.fr0 hpre hA.mid.cf.kept
-  obtain ⟨fM0, -, -⟩ := Pre.fr0 hpre (Kept.refl m.dmem)
-  have aM : Mapped st.data.dmem (P + BitVec.ofNat 64 (8 * idx)) 8 := fmap.shift (by omega)
-  have aN : NoWrap (P + BitVec.ofNat 64 (8 * idx)) 8 := by unfold NoWrap; omega
-  have aF : ∀ i < 8, m.dmem.get? (P + BitVec.ofNat 64 (8 * idx) + BitVec.ofNat 64 i) = none := fun i hi => by
-    rw [← add_ofNat_add]
-    exact ffr _ (by omega)
-  have hap : Apart (B G m) 464 (P + BitVec.ofNat 64 (8 * idx)) 8 :=
-    (fresh_apart aF aN fM0 (by decide) (by decide)).symm
-  let E := Env.ofMachine st.data [(B G m, 464), (P + BitVec.ofNat 64 (8 * idx), 8)] (fun _ => 0) 0
-  have hwf : E.WF := Env.wf_of ⟨⟨fM, fN⟩, ⟨aM, aN⟩, trivial⟩ (List.pairwise_pair.mpr hap)
-  have hm : Match E (SS j) st.data := by
-    match_with using [SS] [hA.rsp, hA.rax] [b16]
-    show BinOp.apply .add .W64 (st.data.regs.get64 .r14)
-      (BinOp.apply .mul .W64 (st.data.regs.get64 .rcx) (BitVec.ofNat 64 8)) =
-        (P + BitVec.ofNat 64 (8 * idx)) + BitVec.ofInt 64 0
-    rw [show st.data.regs.get64 .r14 = P from hA.r14, show st.data.regs.get64 .rcx = _ from hA.rcx, hrow]
-    simp only [BinOp.apply, low_W64, ext_W64, BitVec.ofInt_ofNat, BitVec.add_zero]
-    rw [BitVec.ofNat_mul_ofNat, Nat.mul_comm]
-  refine walk_then hp hw hwf ⟨trivial, trivial, trivial⟩ hA.ip hm
-    ⟨fun st0 ⟨_, hc0, _⟩ => ?_, fun st1 ⟨hm1, _, hpc1⟩ => .done _ ?_, trivial⟩
-  · exfalso
-    have h := hc0.1
-    simp only [bC, SBool.eval, CmpOp.apply, low_W64, BitVec.ult, Sym.eval, Bool.not_eq_true',
-      decide_eq_false_iff_not] at h
-    rw [show E.regs .rcx = st.data.regs.get64 .rcx from rfl, show E.regs .r15 = st.data.regs.get64 .r15 from rfl,
-      show st.data.regs.get64 .rcx = _ from hA.rcx, show st.data.regs.get64 .r15 = _ from hA.r15, hrow,
-      BitVec.toNat_ofNat, BitVec.toNat_ofNat] at h
-    simp only [Width.bits] at h
-    have := hpre.nLe
-    omega_only [h, this, hlt16]
-  -- The store.
-  have hf := frR hm1 hwf hww (r := 1) rfl (by decide)
-  have hv : _root_.X86.word st1.data.dmem (P + BitVec.ofNat 64 (8 * idx)) = (tupM m pc).getD (j - 2) 0 := by
-    have h := hm1.word hwf (r := 1) (sz := 8) (o := 0) (by rw [c5]; rfl) rfl (by decide)
-    rw [BitVec.add_zero] at h
-    rw [h, c1, show (Sym.load 0 (280 + 8 * j) 8).eval E = E.load 0 (280 + 8 * j) 8 from rfl,
-      load_eq (r := 0) rfl fM (by omega), show 280 + 8 * j = 296 + 8 * (j - 2) by omega, hA.cp _ (by omega)]
-  have hfE : SameOutside st.data.dmem st1.data.dmem (ER P idx) := hf.mono fun q ⟨p, hp, h1, h2⟩ => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    subst hp
-    dsimp only at h1 h2
-    exact ⟨by omega, by omega⟩
-  have hM1 := hA.mid.storeP hpre hlt16 (X := fun _ => False) (hfE.mono fun q hq => .inr hq) (fun _ h => h.elim)
-    (hA.mid.cf.keep hfE (ws_notER hpre hA.mid hlt16) hm1.df (hm1.kept hwf)) (hm1.kept hwf) hv
-    (cur' := curF m pc (j + 1 - 2)) fun i _ => by
-      rw [show j + 1 - 2 = j - 2 + 1 by omega, curF_store m hlt (by omega) i, hidx]
-  refine ⟨hpc1, hlt, by omega, by omega, (reg_of hm1 hsp).trans (eval_ptr rfl 16), reg_of hm1 c2, ?_,
-    (reg_all hm1 hks (q := .rsi) (by simp)).trans hA.rsi, (reg_all hm1 c4 (q := .r12) (by simp)).trans hA.r12,
-    (reg_all hm1 c4 (q := .r13) (by simp)).trans hA.r13, (reg_all hm1 c4 (q := .r14) (by simp)).trans hA.r14,
-    (reg_all hm1 c4 (q := .r15) (by simp)).trans hA.r15, fun s hs => ?_, hM1⟩
-  · refine (reg_of hm1 c3).trans ?_
-    show BinOp.apply .add .W64 (st.data.regs.get64 .r12) (st.data.regs.get64 .rcx) = _
-    rw [show st.data.regs.get64 .r12 = _ from hA.r12, show st.data.regs.get64 .rcx = _ from hA.rcx]
-    simp only [BinOp.apply, low_W64, ext_W64]
-    rw [BitVec.ofNat_add_ofNat]
-    congr 1
-    rw [show j + 1 - 2 = (j - 2) + 1 by omega, Nat.add_mul, Nat.one_mul]
-    omega
-  · rw [hf.word fun i hi hx => ?_]
-    · exact hA.cp s hs
-    obtain ⟨p, hp, h1, h2⟩ := hx
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    subst hp
-    dsimp only at h1 h2
-    have hB := hap
-    unfold Apart at hB
-    rw [← add_ofNat_add] at h1 h2
-    rw [bo hpre (by omega)] at h1 h2
-    omega
 
 end
 

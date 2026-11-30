@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.ZeroedKit
 public import X86.Pilot.RustAllocKit
-public import X86.Code.F.Vec_from_elem_global_3
-public meta import X86.Code.F.Vec_from_elem_global_3
+public import X86.Code.F.Vec_from_elem_global_420bc056
+public meta import X86.Code.F.Vec_from_elem_global_420bc056
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ return of `n = 0` or a call (each its own walk: a call's return address is the e
 
 namespace X86.Pilot.FromElemUsize
 
-open X86.Sym X86.Code.F.Vec_from_elem_global_3
+open X86.Sym X86.Code.F.Vec_from_elem_global_420bc056
 
 @[expose] public section
 

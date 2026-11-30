@@ -26,7 +26,7 @@ output. A word `(el, c, q)` of an `Acc8` (element, coefficient, half) is at `acc
 
 namespace X86.Pilot.MessageModel
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes (G0 G1)

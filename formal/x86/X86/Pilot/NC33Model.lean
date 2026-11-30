@@ -22,7 +22,7 @@ count at 16, the stride at 32).
 
 namespace X86.Pilot.NC33Model
 
-open X86.Sym X86.Code.F.New_call_33 X86.Pilot.NC33Walks
+open X86.Sym X86.Code.F.New_call_e2812849 X86.Pilot.NC33Walks
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.XmulXAt (hAt xAt tz mulF64)
 open X86.Pilot.XmulXAtF128 (hAt2 xAt2)

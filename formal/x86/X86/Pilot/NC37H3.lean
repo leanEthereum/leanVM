@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NC37H2
-public import X86.Code.F.Try_map_2
+public import X86.Code.F.Try_map_d5110cf3
 
 /-!
 # `induce_basis`' tables task: a product, up to `try_map`
@@ -14,12 +14,12 @@ carry-less products by `t[j]` into the frame (the inner loop unrolled, its early
 namespace X86.Pilot.NC37Model
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.TensorModel
-open X86.Code.F.New_call_37 X86.Pilot.NC37Walks
+open X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 open X86.Pilot.XmulXAt (mulF64)
 
 @[expose] public section
 
-def tryL : Label := X86.Code.F.Try_map_2.sym
+def tryL : Label := X86.Code.F.Try_map_d5110cf3.sym
 
 theorem word_vals {d : DataMem} {p : BitVec 64} {n : Nat} {l : List (BitVec 64)} (h : vals d p n = l) {j : Nat}
     (hj : j < n) : word d (p + BitVec.ofNat 64 (8 * j)) = l.getD j 0 := by

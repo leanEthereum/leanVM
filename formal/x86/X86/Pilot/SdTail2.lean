@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SdTail
-public meta import X86.Code.F.Statement_statement_digest
+public meta import X86.Code.F.Statement_statement_digest_33f03de4
 public meta import X86.Sym
 
 /-!
@@ -12,7 +12,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.Sd
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest X86.Pilot.SdWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Statement_statement_digest_33f03de4 X86.Pilot.SdWalks
 open X86.Model.Keccak X86.Pilot.ExtKit X86.Pilot.ByteVecKit X86.Pilot.PushKit
 open X86.Pilot.HasherModel (keccak256L)
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
@@ -51,8 +51,8 @@ theorem ivK {m : MachineData} (g : Geo m) {X : BitVec 64 → Prop} {a b a' b' : 
 
 /-- **The digest.** -/
 theorem t91 {k : Nat} (hp : Placed code k) (htop : TopOk)
-    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state.sym) HashFromState.Pre HashFromState.Post)
-    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars.sym) HashScalars.Pre HashScalars.Post)
+    (hfs : Spec (Labels.label X86.Code.F.Keccak256_hash_from_state_5df1209d.sym) HashFromState.Pre HashFromState.Post)
+    (hts : Spec (Labels.label X86.Code.F.Merkle_hash_to_scalars_729d8cd6.sym) HashScalars.Pre HashScalars.Post)
     {m : MachineData} (hpre : Pre m) {dw : Nat → BitVec 64} {d0 : DataMem} {c cw : BitVec 64}
     (fx : Fx m dw d0 c cw) (st : MachineState) (hE : E91 k m dw d0 c cw st) :
     Eventually stepX (E103 k m dw (word st.data.dmem (Z m + BitVec.ofNat 64 80))

@@ -14,7 +14,7 @@ everything a block keeps through frame writes (`bs_keepF`); fresh blocks (`fresh
 
 namespace X86.Pilot.NC39A
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Alloc X86.AllocModel
+open X86.Sym X86.Cfg X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model X86.Alloc X86.AllocModel
 open X86.Pilot.RustAllocKit
 
 @[expose] public section

@@ -3,8 +3,8 @@ module
 public import X86.Sym.Div
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Stable_parallel_block
-public meta import X86.Code.F.Stable_parallel_block
+public import X86.Code.F.Stable_parallel_block_433b8b13
+public meta import X86.Code.F.Stable_parallel_block_433b8b13
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -19,7 +19,7 @@ starts afresh.
 
 namespace X86.Pilot.Block
 
-open X86.Sym X86.Code.F.Stable_parallel_block
+open X86.Sym X86.Code.F.Stable_parallel_block_433b8b13
 
 @[expose] public section
 

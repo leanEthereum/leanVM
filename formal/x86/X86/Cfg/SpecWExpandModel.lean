@@ -13,7 +13,7 @@ of the frame (`fbWin`, `partWin`).
 
 namespace X86.Pilot.ExpandWalks
 
-open X86.Sym X86.Code.F.New_call_23
+open X86.Sym X86.Code.F.New_call_50580ca7
 
 @[expose] public section
 

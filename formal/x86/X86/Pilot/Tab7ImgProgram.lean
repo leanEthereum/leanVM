@@ -13,7 +13,7 @@ Covers: `NttButterfly.Pre`, `GrindTask.Pre`, `AccReduce.Pre`, `XmssTh.Pre`.
 
 namespace X86.Pilot.NttButterfly
 
-open X86.Sym X86.Code.F.Ntt_butterfly
+open X86.Sym X86.Code.F.Ntt_butterfly_924a78d6
 open X86.Pilot.XmulXAt (mulF64 pS prod_lane0 prod_lane1)
 open X86.Pilot.ReduceMap (red64 vS add_self_shl mul8_shl)
 open X86.Pilot.VecLanes
@@ -64,7 +64,7 @@ end
 
 /-- **`nttButterfly`, its tables from the image**: under `PreImg`. -/
 theorem nttButterflyImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Ntt_butterfly.offset) NttButterfly.PreImg NttButterfly.Post :=
+    Spec (Host.addrOf X86.Code.F.Ntt_butterfly_924a78d6.offset) NttButterfly.PreImg NttButterfly.Post :=
   (_root_.X86.Pilot.nttButterfly h).pre fun _ hm => hm.toOld
 
 end
@@ -73,7 +73,7 @@ end X86.Pilot.NttButterfly
 
 namespace X86.Pilot.GrindTask
 
-open X86.Sym X86.Code.F.New_call_29
+open X86.Sym X86.Code.F.New_call_6d209e4f
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
@@ -172,7 +172,7 @@ end
 
 /-- **`grindTask`, its tables from the image**: under `PreImg`. -/
 theorem grindTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_29.offset) GrindTask.PreImg GrindTask.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_6d209e4f.offset) GrindTask.PreImg GrindTask.Post :=
   (_root_.X86.Pilot.grindTask h).pre fun _ hm => hm.toOld hal
 
 end
@@ -181,7 +181,7 @@ end X86.Pilot.GrindTask
 
 namespace X86.Pilot.AccReduce
 
-open X86.Sym X86.Code.F.Reduce
+open X86.Sym X86.Code.F.Reduce_52eedc55
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes
 
@@ -235,7 +235,7 @@ end
 
 /-- **`accReduce`, its tables from the image**: under `PreImg`. -/
 theorem accReduceImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Reduce.offset) AccReduce.PreImg AccReduce.Post :=
+    Spec (Host.addrOf X86.Code.F.Reduce_52eedc55.offset) AccReduce.PreImg AccReduce.Post :=
   (_root_.X86.Pilot.accReduce h).pre fun _ hm => hm.toOld
 
 end
@@ -244,7 +244,7 @@ end X86.Pilot.AccReduce
 
 namespace X86.Pilot.XmssTh
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_2
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_th_f3ef5305
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.HasherModel
 
@@ -303,7 +303,7 @@ end
 
 /-- **`xmssTh`, its tables from the image**: under `PreImg`. -/
 theorem xmssThImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Hash_th_2.offset) XmssTh.PreImg XmssTh.Post :=
+    Spec (Host.addrOf X86.Code.F.Hash_th_f3ef5305.offset) XmssTh.PreImg XmssTh.Post :=
   (_root_.X86.Pilot.xmssTh h).pre fun _ hm => hm.toOld
 
 end

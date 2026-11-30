@@ -15,7 +15,7 @@ the entry. Each walk writes the frame's words (`covG`), slot `t` of the block's 
 
 namespace X86.Pilot.NC15Model
 
-open X86.Sym X86.Code.F.New_call_15 X86.Pilot.NC15Walks X86.Alloc X86.AllocModel X86.Pilot.NC15Steps1
+open X86.Sym X86.Code.F.New_call_28e09140 X86.Pilot.NC15Walks X86.Alloc X86.AllocModel X86.Pilot.NC15Steps1
 
 @[expose] public section
 

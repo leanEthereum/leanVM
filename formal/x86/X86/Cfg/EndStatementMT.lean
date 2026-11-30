@@ -36,15 +36,15 @@ its writes, confined at every step, are invisible to them (a temporary write to 
 time would be observable, which `Spec` alone does not exclude); disjoint outputs make the order of the ranges' effects
 irrelevant. `X86.Pilot.MTBridge.taskSpecs_of_tasksW` and `X86.Pilot.MTLiftS.taskSpecsS_of_tasksWS` derive the
 concurrency layer's task obligations from these hypotheses. The proved lifts (`X86.Conc.dispatchLift2`, `dispatchLiftD`,
-`dispatchLiftR`) are conditional on a pool obligation (`PoolCode2*`) that the current ingested program cannot meet:
-`stable_parallel::dispatch` is a `ud2` trap there and `binOracle` does not implement it (`X86.Conc.poolCode2_dead`,
-`X86.Pilot.MTPoolTrap`). No theorem derives `PoolContractMT` from them. They become meaningful once the pool's code
-(`dispatch`, its drain, the worker loop) is ingested, which needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a
-decision not made). Allocation is one atomic step of glibc's thread-safe allocator, its blocks fresh across threads
-(`DispatchAllocConc`). A failed spawn or a nested dispatch panics, which the binary turns into Abort.
+`dispatchLiftR`) are conditional on a pool obligation (`PoolCode2*`) for the pool's ingested code (`dispatch`, its
+drain, the worker loop), not proved yet; no theorem derives `PoolContractMT` from them. As a `Spec` on the single-thread
+machine, `PoolContractMT` asks of `dispatch`'s code what it does only on several threads, whose `pthread_create` is a
+trap there: its proof is to come from the multithreaded machine. Allocation is one atomic step of glibc's thread-safe
+allocator, its blocks fresh across threads (`DispatchAllocConc`). A failed spawn or a nested dispatch panics, which the
+binary turns into Abort.
 
-**Satisfiable**: `X86.Pilot.MTGate.assumptionsMT_hold` shows `AssumptionsMT` in the gate's host, with the arguments
-(`assumptionsMT_pre`).
+**Satisfiable?** No longer shown: `X86.Pilot.MTGate` gave `dispatch` an external contract, which a host of the
+program, where `dispatch` is code, cannot.
 -/
 
 namespace X86.EndMT

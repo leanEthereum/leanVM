@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SweepFCTab
-public meta import X86.Code.F.Cpu_finish_claims
+public meta import X86.Code.F.Cpu_finish_claims_232c408a
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ table's end); else the bound `taus[t] ≤ chi.len` (a trap the precondition excl
 namespace X86.Pilot.SweepFC
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ColKappa
-  X86.Pilot.SweepFCWalks X86.Code.F.Cpu_finish_claims
+  X86.Pilot.SweepFCWalks X86.Code.F.Cpu_finish_claims_232c408a
 
 @[expose] public section
 

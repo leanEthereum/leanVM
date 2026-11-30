@@ -69,7 +69,7 @@ theorem rd_preL (hpre : Pre K Kc m) (hKc : 480 ≤ Kc) {d : MachineData} (hE : E
     by unfold Apart; omega_only [hW, hw4, hw, h1, h2, h4, hr0, g], hE.df⟩, by rw [hsp]; exact hal, ?_, ?_, ?_, ?_,
     ?_, ?_, ?_, ?_, ?_, hE.rcAt hpre, hE.map hpre mT, hpre.tAl, himg, ?_,
     fun l hl => ⟨(hpre.tbls l (List.mem_cons_of_mem _ hl)).1, (hpre.tbls l (List.mem_cons_of_mem _ hl)).2.1⟩⟩,
-    by rw [eS]; exact hfs.2, by rw [eU]; exact hu2, hKc, ro_nw hpre mR, (hpre.tbls ".LCPI298_0" (by simp)).2.2, ?_⟩
+    by rw [eS]; exact hfs.2, by rw [eU]; exact hu2, hKc, ro_nw hpre mR, (hpre.tbls ".LCPI.Leaves_4f5325c5.5" (by simp)).2.2, ?_⟩
   · rw [eS, hfs.1]; exact hg
   · rw [eS, hfs.1]; exact hpd
   · rw [eS]; exact (win_part hpre hE.win s1 s2).1

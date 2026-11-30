@@ -15,6 +15,7 @@ const REP_FROM: usize = 4096;
 /// # Safety
 /// `src` is readable and `dst` writable for `n` bytes, and the two do not overlap.
 #[unsafe(no_mangle)]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub unsafe extern "C" fn memcpy(dst: *mut c_void, src: *const c_void, n: usize) -> *mut c_void {
     let (d, s) = (dst.cast::<u8>(), src.cast::<u8>());
     // SAFETY: the caller's contract; each pair covers `[0, n)` with in-bounds moves, as `K <= n` for its `K`.
@@ -69,6 +70,7 @@ unsafe fn pair<const K: usize>(dst: *mut u8, src: *const u8, n: usize) {
 /// # Safety
 /// `src` is readable and `dst` writable for `n` bytes.
 #[unsafe(no_mangle)]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub unsafe extern "C" fn memmove(dst: *mut c_void, src: *const c_void, n: usize) -> *mut c_void {
     let (d, s) = (dst.addr(), src.addr());
     if d + n <= s || s + n <= d {
@@ -98,6 +100,7 @@ pub unsafe extern "C" fn memmove(dst: *mut c_void, src: *const c_void, n: usize)
 /// # Safety
 /// `dst` is writable for `n` bytes.
 #[unsafe(no_mangle)]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub unsafe extern "C" fn memset(dst: *mut c_void, c: i32, n: usize) -> *mut c_void {
     let (d, byte) = (dst.cast::<u8>(), c as u8);
     // SAFETY: the caller's contract; each pair covers `[0, n)` with in-bounds stores, as `K <= n` for its `K`.

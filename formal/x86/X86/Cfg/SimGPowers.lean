@@ -2,7 +2,7 @@ module
 
 public import X86.Cfg.SimAt
 public import X86.Pilot.GPowersTask
-public meta import X86.Code.F.New_call_40
+public meta import X86.Code.F.New_call_390ccfe5
 public meta import X86.Sym
 public meta import X86.Cfg.SimAt
 
@@ -15,7 +15,7 @@ at 16), each edge one decision; what is left is the frame's growth, slot `i`'s r
 
 namespace X86.Cfg.GPowers
 
-open X86 X86.Sym X86.Code.F.New_call_40 X86.Pilot X86.Pilot.GPowersTask
+open X86 X86.Sym X86.Code.F.New_call_390ccfe5 X86.Pilot X86.Pilot.GPowersTask
 
 @[expose] public section
 

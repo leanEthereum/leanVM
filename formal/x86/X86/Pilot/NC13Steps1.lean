@@ -4,7 +4,7 @@ public import X86.Pilot.NC13Inv
 public import X86.Cfg.Tac
 public import X86.Spec.Bytes
 import all X86.Pilot.NC13Walks
-public meta import X86.Code.F.New_call_13
+public meta import X86.Code.F.New_call_48a0ed0b
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ The prologue to the first block's head or the exit (`entry`: `wE`, `wP`), and th
 
 namespace X86.Pilot.NC13Steps1
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
 
 @[expose] public section
 

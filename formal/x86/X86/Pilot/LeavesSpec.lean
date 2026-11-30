@@ -12,7 +12,7 @@ then `reduce`, the constant and the identities, the result and the exit, with `p
 
 namespace X86.Pilot.LeavesSpec
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
 
 @[expose] public section
 

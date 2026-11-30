@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.ToBytesInsStore
+public import X86.Pilot.ToBytesInsGrow
+public import X86.Sym
 
 /-!
 # `write_phase`: freeing an owned block

@@ -8,7 +8,7 @@ public import X86.Pilot.EndGate
 
 The gate of `X86.Pilot.EndGate` for `formal/`'s target: on the empty input `fvProve` answers `Error::Decode`
 (`fvProve_nil`), so for any guest bytes of at most `2^32` bytes a state of a host of the program with libc's allocator
-satisfies `X86.End.Pre` (`fvPre_satisfiable`).
+satisfies `X86.End.PreS` (`fvPre_satisfiable`).
 -/
 
 @[expose] public section
@@ -23,10 +23,10 @@ theorem fvProve_nil (cap : ℕ) : LeanVM.FvEntry.fvProve [] cap = .error .decode
   simp only [LeanVM.FvEntry.fvProve, LeanVM.FvEntry.fvProveWith, h]
   rfl
 
-/-- **`Pre` is satisfiable for `formal/`'s target.** -/
+/-- **`PreS` is satisfiable for `formal/`'s target** (`Pre`, one thread). -/
 theorem fvPre_satisfiable (guestBytes : List UInt8) (hg : guestBytes.length ≤ 2 ^ 32) :
     ∃ (_ : XHost) (_ : AllocModel), Host.prog = X86.Code.prog ∧ Alloc.Libc ∧ ∃ m : MachineData,
-      Pre (fvTarget guestBytes) stackBytes m :=
+      PreS (fvTarget guestBytes) stackBytes m :=
   X86.Pilot.EndGate.pre_satisfiable (fvTarget guestBytes) rfl hg [] (by simp) 0 (by simp) fun h =>
     LeanVM.FvEntry.FvError.noConfusion (Except.error.inj ((fvProve_nil 0).symm.trans h))
 

@@ -12,7 +12,7 @@ public import X86.Cfg.SpecWLeaf
 
 namespace X86.Pilot.GrindTask
 
-open X86.Sym X86.Code.F.New_call_29
+open X86.Sym X86.Code.F.New_call_6d209e4f
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
@@ -155,7 +155,7 @@ theorem toBlkW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
   refine walk_thenW hp wO hwf (by walk_ret)
     ⟨written_box (r := 0) (lo := 0) (hi := 2928) hww rfl (by decide) (covG hpre), trivial⟩
     hH.pc hm ⟨fun st' ⟨hm', _, hpc'⟩ => .done _ ?_, trivial⟩
-  have hpc'' : st'.pc = Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block" ∧
+  have hpc'' : st'.pc = Labels.label "_RNvCs6Asrera4wPK_15stable_parallel5block" ∧
     retOf st'.data = Host.addrOf (k + 27) := hpc'
   have hf := hm'.sameOutside_range hwf hww (r := 0) (sz := 2936) (lo := 2832) (hi := 2840) rfl
     (hpre.kNw.mono (by decide)) (by decide)

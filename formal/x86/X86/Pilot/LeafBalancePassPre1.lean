@@ -139,31 +139,6 @@ variable {C : LeafBalanceModel.Callees} {I : In} {k K : Nat} {m : MachineData}
   {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
   {L : LSt} {chi : List V} {p : BitVec 64} {st0 : MachineState} {d1 : MachineData}
 
-/-- A frame range at a cut. -/
-theorem frm (hpre : Pre C I K m) {st : MachineState} (hbd : Body K m st) {o n : Nat} (ho : o + n ≤ 2368) :
-    Mapped st.data.dmem (fa m o) n ∧ NoWrap (fa m o) n := by
-  obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  have hfo := fa_toNat hpre (m := m) (o := o) (by omega)
-  exact stack_part hpre hbd (by rw [hfo, g4]; omega) (by rw [hfo, g4, g5]; omega)
-
-/-- The call's push lies in the stack. -/
-theorem b8_stack (hpre : Pre C I K m) (hK : 32 ≤ K) {q : BitVec 64} (hq : InRange (B m - 8#64) 8 q) :
-    InRange (Stack K m).1 (Stack K m).2 q := by
-  obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
-  obtain ⟨-, eB⟩ := b0_toNat hpre hK
-  have hB8 : (B m - 8#64).toNat = (B m).toNat - 8 := toNat_below (by omega)
-  rw [X86.Sym.inRange_iff (by rw [hB8]; omega), hB8] at hq
-  rw [inStack_iff hpre]
-  omega
-
-/-- `Acc8::reduce`'s table at the call as at the entry. -/
-theorem t_get (hpre : Pre C I K m) (hK : 32 ≤ K) (h : P1095 C I k K m al be point ls lam j r L chi p st0)
-    (hcl : Call1095 m st0.data d1) {q : BitVec 64} (hq : InRange AccReduce.T 16 q) :
-    d1.dmem.get? q = m.dmem.get? q := by
-  have hrd := t_rd hpre hq
-  rw [hcl.fr q fun hx => hrd.2.1 (b8_stack hpre hK hx)]
-  exact rd_keep hpre hK h.rn.bd (lim := []) rfl (fun _ _ => rfl) hrd
-
 /-- Where an output lies: the spare buffers' blocks or the partials'. -/
 theorem outIn (h : P1095 C I k K m al be point ls lam j r L chi p st0) (hv : DV m point j L p st0.data d1)
     {s e : Nat} {q : BitVec 64} (he : e ≤ blkN L) (hq : outP d1 s e q) :
@@ -189,17 +164,6 @@ theorem mem_rc {x : BitVec 64 × Nat}
     (hx : x ∈ rcBlks st0.data.dmem m ∨ x ∈ eqBlks st0.data.dmem m (eqOf point j)) :
     x ∈ rcBlks st0.data.dmem m ++ (spBlks st0.data.dmem m ++ eqBlks st0.data.dmem m (eqOf point j) ++ parB L p) := by
   rcases hx with hx | hx <;> simp [hx]
-
-/-- **An input is no output.** -/
-theorem ro_out (hpre : Pre C I K m) (h : P1095 C I k K m al be point ls lam j r L chi p st0)
-    (hv : DV m point j L p st0.data d1) {s e : Nat} (he : e ≤ blkN L) {q : BitVec 64} (hro : roP d1 q)
-    (hout : outP d1 s e q) : False := by
-  obtain ⟨x, hx, hq⟩ := outIn h hv he hout
-  have hown := h.own
-  rcases roIn hpre h hv hro with hf | ⟨y, hy, hq'⟩ | hT
-  · exact own_stack hpre hown (mem_sp hx) hq (fr_stack hpre hf.1 hf.2)
-  · exact sep_no (sepRO hown hy hx) (own_nw hown (mem_rc hy) hq') (own_nw hown (mem_sp hx) hq) hq' hq
-  · exact own_rd hown (mem_sp hx) hq (t_rd hpre hT)
 
 end
 

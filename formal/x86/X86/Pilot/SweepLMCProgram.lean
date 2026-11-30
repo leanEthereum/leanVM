@@ -1,7 +1,8 @@
 module
 
 public import X86.Code.Placed
-public import X86.Pilot.MlFold
+public import X86.Pilot.MlFoldArith
+public import X86.Pilot.Block
 
 /-!
 # Sweep LMC in the program
@@ -12,12 +13,6 @@ public import X86.Pilot.MlFold
 namespace X86.Pilot
 
 @[expose] public section
-
-/-- `stable_primitives::multilinear::fold`: its contract at its address in the program, given a `malloc` that
-succeeds. -/
-theorem multilinearFold [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_fold.offset) MlFold.Pre MlFold.Post :=
-  MlFold.spec (X86.Code.F.Multilinear_fold.placed h) hlibc.mallocOk
 
 end
 

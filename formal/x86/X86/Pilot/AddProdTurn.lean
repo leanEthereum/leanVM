@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.AddProdLoop
-public meta import X86.Code.F.Add_product
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -13,7 +13,7 @@ Group `j`'s key is `a.min(b)` (the tail jump with the group found), or not: the 
 namespace X86.Pilot.AddProd
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddProdWalks
-  X86.Code.F.Add_product
+  X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 

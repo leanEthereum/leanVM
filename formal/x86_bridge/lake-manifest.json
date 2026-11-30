@@ -25,10 +25,10 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "2fb5cd4e7eba6b9d154f25a06262e14f3682f0cc",
+   "rev": "792d38f44382bc10b52e907ee800fddda3cc0943",
    "name": "Kraken",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "2fb5cd4e7eba6b9d154f25a06262e14f3682f0cc",
+   "inputRev": "792d38f44382bc10b52e907ee800fddda3cc0943",
    "inherited": true,
    "configFile": "lakefile.toml"
   },

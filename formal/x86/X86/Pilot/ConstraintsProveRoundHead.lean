@@ -4,7 +4,7 @@ public import X86.Pilot.ConstraintsProveKit3
 public import X86.Pilot.ConstraintsProveWalksR
 public import X86.Pilot.ConstraintsProveInit
 public import X86.Pilot.ConstraintsProveMax
-public meta import X86.Code.F.Constraints_prove
+public meta import X86.Code.F.Constraints_prove_cc680035
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ namespace X86.Pilot.ConstraintsProveRoundHead
 open X86 X86.Model X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ADCallees X86.Pilot.StackOpenModel X86.Pilot.ConstraintsProveModel X86.Pilot.ConstraintsProveDefs
 open X86.Pilot.ConstraintsProveCuts X86.Pilot.ConstraintsProveSteps X86.Pilot.ConstraintsProveKit
-open X86.Pilot.ConstraintsProveWalksR X86.Code.F.Constraints_prove
+open X86.Pilot.ConstraintsProveWalksR X86.Code.F.Constraints_prove_cc680035
 open X86.Pilot.ConstraintsProveInit (addB)
 open X86.Pilot.StackOpenDefs (at' PsBytes)
 
@@ -135,38 +135,6 @@ theorem leaf {k : Nat} (hpre : Pre K Kc D m) {tp : BitVec 64} {j : Nat} {s : RS}
     exact hrd
   · rw [hps]
     exact h.cont
-
-/-- **A round's head** (102 to 159). -/
-theorem roundHeadOk {k : Nat} : RoundHeadOk k K Kc D := by
-  intro hp _ m hpre tp j s st h
-  obtain ⟨g1, g2, g3, gw, gs, gg, gr, ga⟩ := geo hpre
-  have hB := h.bd
-  obtain ⟨m0, n0⟩ := r0_map hpre hB.ko
-  have hn40 : nOf m ≤ 40 := ConstraintsProveMax.maxTau_le fun a ha => (hpre.airs a ha).tau
-  have hlt := h.lt
-  have hmm : mOf m j < 40 := by unfold mOf; omega
-  have hkk : nOf m - j = mOf m j + 1 := by unfold mOf; omega
-  obtain ⟨lf, hw, hrl⟩ := wR_some hmm
-  have hstop : lf.stop = .at 159 := by
-    have hr := hrl
-    simp only [rLeaf] at hr
-    ok_split hr with hs _a2 _a3 _a4 _a5 _a6 _a7 _a8 _a9 _a10 _a11 _a12 _a13 _a14 _a15 _a16 _a17 _a18 _a19 _a20 _a21
-      _a22 _a23 _a24
-    exact hs
-  let E := Env.ofMachine st.data [(R0 m, 832)] (fun _ => 0) 0
-  have hwf : E.WF := Env.wf_of ⟨⟨m0, n0⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : st.data.regs.get64 .rsp = R0 m + BitVec.ofNat 64 32 := hB.rsp.trans (r0_32 m).symm
-  have h15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (mOf m j + 1) := h.r15.trans (by rw [hkk])
-  have hm : Match E (SR (mOf m j)) st.data := by
-    have h0 : Match E (init [832] [(.rsp, .ptr 0 32), (.r15, .lit (mOf m j + 1))]) st.data :=
-      match_ofMachine ⟨rfl, trivial⟩ ⟨hrsp.trans (eval_ptr rfl 32).symm, h15, trivial⟩ trivial trivial trivial
-    refine h0.withAlign (r := 0) (k := 5) ?_
-    rw [Env.base_eq (b := R0 m) (n := 832) rfl]
-    omega
-  refine walk_cases hp hw hwf (fun l hl => by rw [List.mem_singleton.mp hl, hstop]; trivial) h.pc hm
-    fun l hl st1 ⟨hm1, _, hpc1⟩ => ?_
-  rw [List.mem_singleton.mp hl] at hm1 hpc1
-  exact .done _ (leaf hpre h hrl hwf hm1 hpc1)
 
 end
 

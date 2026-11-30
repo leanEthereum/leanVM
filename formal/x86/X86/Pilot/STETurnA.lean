@@ -12,11 +12,11 @@ after it returns: `AH` (`self` holds `hApp H name []`, RAX its stream `i`'s head
 namespace X86.Pilot.STE
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ADCallees
-  X86.Model X86.Pilot.STHPush X86.Pilot.STKAt X86.Code.F.Extend
+  X86.Model X86.Pilot.STHPush X86.Pilot.STKAt X86.Code.F.Extend_1a6ad599
 
 @[expose] public section
 
-def stL : Label := "_RNvMNtCs8SLQQgvuA4H_11aggregation5hintsNtB2_5Hints6stream"
+def stL : Label := "_RNvMNtCs8qCRhfCNfKk_11aggregation5hintsNtB2_5Hints6stream"
 
 variable [AllocModel] (K : Nat) (o : BitVec 64) (hs os : List Strm)
 

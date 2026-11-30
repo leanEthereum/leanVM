@@ -17,6 +17,7 @@ pub fn pretty_integer(value: impl ToString) -> String {
 /// A float with a grouped integer part and at most three meaningful fractional digits, leading zeroes after the
 /// point not counted, so tiny nonzero values stay visible; rounded, trailing zeroes trimmed, non-finite values in
 /// Rust's spelling.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn pretty_f64(value: f64) -> String {
     if !value.is_finite() {
         return value.to_string();

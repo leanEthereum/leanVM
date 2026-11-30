@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Whir_replay_whir
-public meta import X86.Code.F.Whir_replay_whir
+public import X86.Code.F.Whir_replay_whir_ccdce52b
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ configuration's blocks (regions 1 and 2), `w107` and `w185` the level's query co
 
 namespace X86.Pilot.RV2Walks
 
-open X86 X86.Sym X86.Code.F.Whir_replay_whir
+open X86 X86.Sym X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 
@@ -31,11 +31,11 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 def S0 : SState := init [280] [(.rsp, .ptr 0 272)]
 /-- Walk `w13` from directive 13, `movq (%rbx), %rax`. -/
 def S13 : SState := init [280] [(.rbx, .ptr 0 64), (.rsp, .ptr 0 8)]
-/-- Walk `w44` from directive 44, `.LWhir_replay_whir_3:`; regions 1 at `.bin .add .W64 (.reg .rcx) (.bin .mul
+/-- Walk `w44` from directive 44, `.LWhir_replay_whir_ccdce52b_3:`; regions 1 at `.bin .add .W64 (.reg .rcx) (.bin .mul
 .W64 (.reg .r13) (.lit 8))`, 2 at `.bin .add .W64 (.reg .rbp) (.bin .mul .W64 (.reg .r13) (.lit 8))`. -/
 def S44 : SState := ((init [280, 8, 8] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg
     .r13) (.lit 8))) 1 0).withAlias (.bin .add .W64 (.reg .rbp) (.bin .mul .W64 (.reg .r13) (.lit 8))) 2 0
-/-- Walk `w50` from directive 50, `.LWhir_replay_whir_4:`. -/
+/-- Walk `w50` from directive 50, `.LWhir_replay_whir_ccdce52b_4:`. -/
 def S50 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w55` from directive 55, `cmpq $-1, %rax`. -/
 def S55 : SState := init [280] [(.rsp, .ptr 0 8)]
@@ -61,25 +61,25 @@ def S119 : SState := init [280] [(.rsp, .ptr 0 8)]
 def S126 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w133` from directive 133, `cmpl $1, 56(%rsp)`. -/
 def S133 : SState := init [280] [(.rsp, .ptr 0 8)]
-/-- Walk `w139` from directive 139, `.LWhir_replay_whir_24:`. -/
+/-- Walk `w139` from directive 139, `.LWhir_replay_whir_ccdce52b_24:`. -/
 def S139 : SState := init [280] [(.rsp, .ptr 0 8)]
-/-- Walk `w146` from directive 146, `.LWhir_replay_whir_25:`. -/
+/-- Walk `w146` from directive 146, `.LWhir_replay_whir_ccdce52b_25:`. -/
 def S146 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w150` from directive 150, `movq $-1, %rbp`. -/
 def S150 : SState := init [280] [(.rsp, .ptr 0 8)]
-/-- Walk `w156` from directive 156, `.LWhir_replay_whir_12:`. -/
+/-- Walk `w156` from directive 156, `.LWhir_replay_whir_ccdce52b_12:`. -/
 def S156 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w164` from directive 164, `cmpq $-1, %rax`. -/
 def S164 : SState := init [280] [(.rsp, .ptr 0 8)]
-/-- Walk `w178` from directive 178, `.LWhir_replay_whir_21:`. -/
+/-- Walk `w178` from directive 178, `.LWhir_replay_whir_ccdce52b_21:`. -/
 def S178 : SState := init [280] [(.rsp, .ptr 0 8)]
-/-- Walk `w180` from directive 180, `jmp .LWhir_replay_whir_6`. -/
+/-- Walk `w180` from directive 180, `jmp .LWhir_replay_whir_ccdce52b_6`. -/
 def S180 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w185` from directive 185, `cmpq $-1, %rax`; regions 1 at `.bin .add .W64 (.load 0 16 8) (.bin .mul .W64
 (.load 0 48 8) (.lit 8))` -8. -/
 def S185 : SState := (init [280, 8] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.load 0 16 8) (.bin .mul .W64
     (.load 0 48 8) (.lit 8))) 1 8
-/-- Walk `w189` from directive 189, `.LWhir_replay_whir_6:`. -/
+/-- Walk `w189` from directive 189, `.LWhir_replay_whir_ccdce52b_6:`. -/
 def S189 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w192` from directive 192, `movq %r15, %rdx`. -/
 def S192 : SState := init [280] [(.rsp, .ptr 0 8)]
@@ -89,7 +89,7 @@ def S216 : SState := init [280] [(.r15, .ptr 0 64), (.rsp, .ptr 0 8)]
 def S229 : SState := init [280] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 64)]
 /-- Walk `w243` from directive 243, `cmpq $-1, %rax`. -/
 def S243 : SState := init [280] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 64)]
-/-- Walk `w257` from directive 257, `jmp .LWhir_replay_whir_25`. -/
+/-- Walk `w257` from directive 257, `jmp .LWhir_replay_whir_ccdce52b_25`. -/
 def S257 : SState := init [280] [(.rsp, .ptr 0 8), (.rbp, .ptr 0 64)]
 
 sym_walk w0 := run code jumps [44, 50, 146, 156, 178, 189] 0 S0

@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.KeccakOutputs
 public import X86.Pilot.Memcpy
-public import X86.Code.F.Lanes_first_nonce
-public meta import X86.Code.F.Lanes_first_nonce
+public import X86.Code.F.Lanes_first_nonce_b25aaf49
+public meta import X86.Code.F.Lanes_first_nonce_b25aaf49
 public meta import X86.Sym
 public meta import X86.Pilot.KeccakOutputs
 
@@ -21,7 +21,7 @@ reads its state's lane by an index below 4, a bound in the walk's state.
 
 namespace X86.Pilot.FirstNonce
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_first_nonce_b25aaf49
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 open X86.Pilot.KeccakOutputs (SP1 SP3 add_ofNat ofNat_mul_ofNat ofNat_sub_ofNat ofNat_toNat64 and_m32 permL SA saves)

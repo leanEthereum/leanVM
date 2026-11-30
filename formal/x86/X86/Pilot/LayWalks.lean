@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layers
-public meta import X86.Code.F.Layers
+public import X86.Code.F.Layers_5895b2a7
+public meta import X86.Code.F.Layers_5895b2a7
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ the stack: 168 bytes from the callees' return slot up to the return address's en
 
 namespace X86.Pilot.Lay
 
-open X86.Sym X86.Code.F.Layers
+open X86.Sym X86.Code.F.Layers_5895b2a7
 
 @[expose] public section
 

@@ -1,6 +1,11 @@
 module
 
-public import X86.Pilot.ToBytesIns
+public import X86.Pilot.ToBytesPh0
+public import X86.Pilot.ToBytesKit
+public import X86.Pilot.ToBytesWalksA
+public import X86.Sym
+public import X86.Pilot.MallocKit
+public import X86.Pilot.RustAlloc
 
 /-!
 # `write_phase`: the steps' kit

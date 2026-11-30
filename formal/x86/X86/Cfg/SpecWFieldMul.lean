@@ -3,7 +3,9 @@ module
 public import X86.Pilot.FieldAxpy
 public import X86.Cfg.SpecWExec
 public import X86.Cfg.SpecWKit
-public meta import X86.Code.F.Field_axpy
+public import X86.Cfg.SpecWTail
+public meta import X86.Code.F.X86_mul_b93ad682
+public meta import X86.Code.F.Field_axpy_9a733bc7
 public meta import X86.Sym
 public meta import X86.Pilot.FieldAxpy
 
@@ -17,7 +19,7 @@ public meta import X86.Pilot.FieldAxpy
 
 namespace X86.Pilot.FieldMul
 
-open X86.Sym X86.Model X86.Code.F.Field_mul
+open X86.Sym X86.Model X86.Code.F.X86_mul_b93ad682
 
 @[expose] public section
 
@@ -36,14 +38,14 @@ abbrev Wt (_ : MachineData) : BitVec 64 → Prop := fun _ => False
 section
 variable [XHost]
 
-/-- **The contract**: placed anywhere, `field::mul` returns the product. -/
-theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by
+/-- **The contract**: placed anywhere, `lanes::x86::mul` returns the product. -/
+theorem specWX {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post := by
   intro m hpre
   obtain ⟨hmT, hnT, haT, hmS, hnS, hTS⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(tableAddr, 16), (rspOf m, 8)]
   have hwf : (Env.ofMachine m R).WF :=
     Env.wf_of ⟨⟨hmT, hnT⟩, ⟨hmS, hnS⟩, trivial⟩ (by simp [R, List.pairwise_cons, hTS])
-  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI301_0", 0)]) m :=
+  have hm0 : Match (Env.ofMachine m R) (init [16, 8] [(.rsp, .ptr 1 0)] [(".LCPI.X86_mul_b93ad682.0", 0)]) m :=
     match_ofMachine ⟨rfl, rfl, trivial⟩ ⟨(BitVec.add_zero _).symm.trans rfl, trivial⟩ ⟨rfl, trivial⟩ trivial
       trivial
   have hm : Match (Env.ofMachine m R) S0 m := hm0.withAlign (r := 0) haT
@@ -68,6 +70,16 @@ theorem specW {k : Nat} (hp : Placed code k) : SpecW (Host.addrOf k) Pre Wt Post
       exact (hm'.regs .rdx _ rfl).trans (run_rdx run rfl)
     · cases r <;> simp only [calleeSaved, Bool.false_eq_true] at hr <;> exact (hm'.regs _ _ rfl).trans rfl
 
+/-- **The contract** at `field::mul`, a tail jump to `lanes::x86::mul`, both placed anywhere. -/
+theorem specW {k k' : Nat} (hp : Placed X86.Code.F.Field_mul_34eb0621.code k) (hx : Placed code k') :
+    SpecW (Host.addrOf k) Pre Wt Post := by
+  have hs := specWX hx
+  rw [← Nat.add_zero k', ← hx.label entry_at] at hs
+  have hk := hp.1
+  rw [show X86.Code.F.Field_mul_34eb0621.code = (.label X86.Code.F.Field_mul_34eb0621.sym : Directive) ::
+    Sym.jmpD sym :: [] from rfl] at hk
+  exact Sym.SpecW.of_tail hk hs
+
 end
 
 end
@@ -76,7 +88,7 @@ end X86.Pilot.FieldMul
 
 namespace X86.Pilot.FieldAxpy
 
-open X86.Sym X86.Model X86.Code.F.Field_axpy
+open X86.Sym X86.Model X86.Code.F.Field_axpy_9a733bc7
 open X86.Pilot.FieldMul (tableAddr)
 
 @[expose] public section
@@ -208,8 +220,9 @@ theorem exit_stepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre 
 
 /-- **One iteration**: from the loop's head with `i` elements done, `y[i] += mul(a, x[i])`, the call to
 `field::mul` by its contract, and the machine at the head with `i + 1` done or, the last, at the exit. -/
-theorem loop_stepW {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul.code k')
-    {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState) (hH : Head k m i st) :
+theorem loop_stepW {k k' k'' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul_34eb0621.code k')
+    (hmx : Placed X86.Code.F.X86_mul_b93ad682.code k'') {m : MachineData} (hpre : Pre m) (i : Nat) (st : MachineState)
+    (hH : Head k m i st) :
     Eventually (wstep (Wt m)) (fun st' => AtExit k m st' ∨ Head k m (i + 1) st') st := by
   obtain ⟨y0, x0, t0, F0, hyx, hyF, hxF, htF, hty, htx⟩ := hpre.nat
   have hi := hH.lt
@@ -231,8 +244,8 @@ theorem loop_stepW {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.F
   refine walk_thenW hp headL hwf (by walk_ret)
     (allWithin_box (r := 1) (lo := 0) (hi := 8) headL headL_w rfl (by decide) (covH hpre)) hH.pc hm
       ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
-  have hspec := FieldMul.specW hmul
-  rw [← Nat.add_zero k', ← hmul.label X86.Code.F.Field_mul.entry_at] at hspec
+  have hspec := FieldMul.specW hmul hmx
+  rw [← Nat.add_zero k', ← hmul.label X86.Code.F.Field_mul_34eb0621.entry_at] at hspec
   have hrsp1 : rspOf st1.data = F m := (hm1.regs .rsp _ rfl).trans (BitVec.add_zero _)
   have hk1 : Kept m.dmem st1.data.dmem := hB.kept.trans (hm1.kept hwf)
   refine call_leafW hpc1 hspec ⟨hpre.tMap.of_kept hk1, hpre.tNw, hpre.tAl,
@@ -360,14 +373,14 @@ theorem loop_stepW {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.F
 
 /-- **The contract**: placed anywhere, `field::mul` placed anywhere, `field::axpy` returns with
 `y[j] += mul(a, x[j])` for each `j`, the rest of memory as it was but its stack, the callee-saved registers kept. -/
-theorem specW {k k' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul.code k') :
-    SpecW (Host.addrOf k) Pre Wt Post := by
+theorem specW {k k' k'' : Nat} (hp : Placed code k) (hmul : Placed X86.Code.F.Field_mul_34eb0621.code k')
+    (hmx : Placed X86.Code.F.X86_mul_b93ad682.code k'') : SpecW (Host.addrOf k) Pre Wt Post := by
   intro m hpre
   refine Eventually.bindW (entry_stepW hp hpre) fun st h => ?_
   rcases h with hH | hA
   · refine Eventually.bindW
       (Sym.loop (tr := wstep (Wt m)) (Q := AtExit k m) (fun j st => ∃ i, i + j = n m ∧ Head k m i st)
-        (fun j st ⟨i, hij, hH⟩ => Eventually.monoW (loop_stepW hp hmul hpre i st hH) fun st' h =>
+        (fun j st ⟨i, hij, hH⟩ => Eventually.monoW (loop_stepW hp hmul hmx hpre i st hH) fun st' h =>
           h.elim .inl fun hH' => .inr ⟨j - 1, by have := hH.lt; omega, i + 1, by have := hH.lt; omega, hH'⟩)
         (n := n m) ⟨0, by omega, hH⟩) (exit_stepW hp hpre)
   · exact exit_stepW hp hpre st hA

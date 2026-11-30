@@ -9,7 +9,7 @@ public meta import Lean.Elab.Tactic
 
 namespace X86.Pilot.WdcEntryKit
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_derive_config
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_derive_config_72b21fcd
 open X86.Pilot.WdcWalks X86.Pilot.WdcModel X86.Pilot.WdcKit
 
 @[expose] public section
@@ -61,7 +61,7 @@ section
 variable [AllocModel] [XHost]
 
 omit [AllocModel] in
-theorem lblT : (Labels.label ".Lanon.3825c34f5a8ce124acc549245dc313b3.65").toBitVec = T := rfl
+theorem lblT : (Labels.label ".Lanon.d44e4f291256").toBitVec = T := rfl
 
 /-- A frame word's byte: data memory, outside the registry, at its offset. -/
 theorem frameByte {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o i : Nat} (ho : o + 8 ≤ 208)

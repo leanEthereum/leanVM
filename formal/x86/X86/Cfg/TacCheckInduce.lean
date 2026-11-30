@@ -7,7 +7,7 @@ public import X86.Cfg.Tac
 
 namespace X86.Cfg.TacCheckInduce
 
-open X86.Sym X86.Model X86.Code.F.New_call_25 X86.Pilot.InduceBasisTask
+open X86.Sym X86.Model X86.Code.F.New_call_def13893 X86.Pilot.InduceBasisTask
 
 @[expose] public section
 

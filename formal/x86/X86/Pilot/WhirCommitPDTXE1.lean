@@ -19,7 +19,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 @[expose] public section
 
 /-- The vtable of `done` (`&dyn Fn`) `transform` gets. -/
-def vtL : Label := ".Lanon.1857986d5c33f104646d32d847f0371c.5"
+def vtL : Label := ".Lanon.d068c4549d76"
 
 /-- The frame words `XB` reads below the hasher's state. -/
 def xbWE : List Nat := tq0W ++ [304, 208, 40, 96, 56]

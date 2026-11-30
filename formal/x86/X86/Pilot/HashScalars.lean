@@ -3,8 +3,8 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Sym.Gf2
-public import X86.Code.F.Merkle_hash_to_scalars
-public meta import X86.Code.F.Merkle_hash_to_scalars
+public import X86.Code.F.Merkle_hash_to_scalars_729d8cd6
+public meta import X86.Code.F.Merkle_hash_to_scalars_729d8cd6
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ unrolls).
 
 namespace X86.Pilot.HashScalars
 
-open X86.Sym X86.Code.F.Merkle_hash_to_scalars
+open X86.Sym X86.Code.F.Merkle_hash_to_scalars_729d8cd6
 
 @[expose] public section
 

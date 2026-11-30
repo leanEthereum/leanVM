@@ -11,7 +11,7 @@ model's, `TblIs`), back at 60 (`At60`).
 
 namespace X86.Pilot.Dlog
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog_53c7eb9e
   X86.Pilot.DlogWalks X86.Pilot.RustAllocKit
 
 @[expose] public section

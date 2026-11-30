@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.WdcWalks2
-public meta import X86.Code.F.Whir_derive_config
+public meta import X86.Code.F.Whir_derive_config_72b21fcd
 public meta import X86.Sym
 public meta import X86.Pilot.WdcWalks
 
@@ -11,7 +11,7 @@ public meta import X86.Pilot.WdcWalks
 
 namespace X86.Pilot.WdcWalks3
 
-open X86.Sym X86.Cfg X86.Code.F.Whir_derive_config X86.Pilot.WdcWalks X86.Pilot.WdcWalks2
+open X86.Sym X86.Cfg X86.Code.F.Whir_derive_config_72b21fcd X86.Pilot.WdcWalks X86.Pilot.WdcWalks2
 
 @[expose] public section
 

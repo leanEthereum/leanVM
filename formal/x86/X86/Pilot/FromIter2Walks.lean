@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.RustAllocKit
-public import X86.Code.F.From_iter_2
-public meta import X86.Code.F.From_iter_2
+public import X86.Code.F.From_iter_c8371441
+public meta import X86.Code.F.From_iter_c8371441
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ vector's return or the capacity trap; `wB` from `__rust_alloc`'s return to the n
 
 namespace X86.Pilot.FromIter2
 
-open X86.Sym X86.Code.F.From_iter_2
+open X86.Sym X86.Code.F.From_iter_c8371441
 
 @[expose] public section
 

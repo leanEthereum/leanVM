@@ -3,8 +3,8 @@ module
 public import X86.Pilot.VecBytes
 public import X86.Sym.Facts
 public import X86.Spec.CallFrame
-public import X86.Code.F.X86_transpose_bytes
-public meta import X86.Code.F.X86_transpose_bytes
+public import X86.Code.F.X86_transpose_bytes_83be3869
+public meta import X86.Code.F.X86_transpose_bytes_83be3869
 public meta import X86.Sym
 
 /-!
@@ -21,12 +21,12 @@ The checks of the later walks are in `TransposeBytesWalksG`, `T0` and `T1`, each
 
 namespace X86.Pilot.TransposeBytes
 
-open X86.Sym X86.Code.F.X86_transpose_bytes X86.Pilot.VecBytes
+open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 
 @[expose] public section
 
-def L1 : Label := ".LCPI308_1"
-def L2 : Label := ".LCPI308_2"
+def L1 : Label := ".LCPI.X86_transpose_bytes_83be3869.1"
+def L2 : Label := ".LCPI.X86_transpose_bytes_83be3869.2"
 
 /-- The strides `[8, 4, 2, 1]` as quadwords, and the bit-reversal matrix of `vgf2p8affineqb`. -/
 def t1Bytes : List UInt8 :=

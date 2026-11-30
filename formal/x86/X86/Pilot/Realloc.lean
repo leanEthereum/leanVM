@@ -4,8 +4,8 @@ public import X86.Pilot.AllocZeroed
 public import X86.Pilot.Memcpy
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Rustc_rust_realloc
-public meta import X86.Code.F.Rustc_rust_realloc
+public import X86.Code.F.Rustc_rust_realloc_db82aac5
+public meta import X86.Code.F.Rustc_rust_realloc_db82aac5
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ pushes, the return address; the libc calls' stacks lie below it in the window `W
 
 namespace X86.Pilot.Realloc
 
-open X86.Sym X86.Code.F.Rustc_rust_realloc X86.Alloc X86.AllocModel
+open X86.Sym X86.Code.F.Rustc_rust_realloc_db82aac5 X86.Alloc X86.AllocModel
 open X86.Pilot.RustAlloc (flags al8 pow2_dvd not_fresh)
 open X86.Pilot.AllocZeroed (okC okC_eval fresh_apart)
 

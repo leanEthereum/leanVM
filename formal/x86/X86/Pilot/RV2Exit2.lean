@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.RV2Kit
-public meta import X86.Code.F.Whir_replay_whir
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf spongeOf_congr)
 open X86.Pilot.ReplaySc (nin0 nin_sub apart_in)
 open X86.Pilot.PushLoopKit (in_split)
-open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir
+open X86.Pilot.RV2Walks X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 

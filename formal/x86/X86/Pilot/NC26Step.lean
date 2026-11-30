@@ -10,7 +10,7 @@ public import X86.Pilot.NC26Call
 
 namespace X86.Pilot.NC26
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_26 X86.Pilot.NC26Walks
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_7e7516b8 X86.Pilot.NC26Walks
 open X86.Pilot.DispatchAlloc (RegKept)
 
 @[expose] public section

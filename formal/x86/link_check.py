@@ -5,32 +5,33 @@ Usage: link_check.py OBJECT BINARY [--entry NAME]
 
 OBJECT is assembled from an assembly file whose every function has a `.text.<name>` section of its own (rustc's, or a
 program Kraken printed), by `asm-object.sh`; BINARY is the static, non-PIE executable `formal/x86/build.sh` links.
-Each function of OBJECT reachable from `--entry` (by default `leanvm_fv_prove`) through relocations, not entering the
-assumed ones (`reach.py`'s, the pool's), must be the function of BINARY of the same name: the same size and the same
-bytes, where each relocation field of OBJECT holds in BINARY the address of the same target. A target is a function
-of OBJECT (the binary's address of the function of that name), a function OBJECT leaves undefined (the binary's PLT
-stub for it), or data: the binary's bytes at the address the field gives are the data's bytes, their own relocations
-checked the same way (in a section of merged constants or strings, the one constant or string).
+Each function of OBJECT reachable from `--entry` (by default `leanvm_fv_prove`) through relocations must be the
+function of BINARY of the same name: the same size and the same bytes, where each relocation field of OBJECT holds in
+BINARY the address of the same target. A target is a function of OBJECT (the binary's address of the function of that
+name), a function OBJECT leaves undefined (the binary's PLT stub for it), or data: the binary's bytes at the address
+the field gives are the data's bytes, their own relocations checked the same way (in a section of merged constants or
+strings, the one constant or string). A thread-local symbol's offset from the thread pointer (`sym@TPOFF`, which
+OBJECT leaves undefined) is the binary's symbol's: its offset in the TLS segment less the segment's size rounded up to
+its alignment, the offset `lake exe ingest` gives the program.
 
 A data item of a program Kraken printed (a section `.rodata.<label>`) must also sit where the binary's symbol
 `__fvd<label>` says (`build.sh`), the address `lake exe ingest` lays it out at.
 
-What it trusts: the ELF reader below (after Kevaundray Wedderburn's `compare.py`, leanVM PR #837), the PLT layout
-(each 16-byte stub after the first jumps through its `.rela.plt` slot) and `c++filt` (the names of the assumed
-functions).
+What it trusts: the ELF reader below (after Kevaundray Wedderburn's `compare.py`, leanVM PR #837) and the PLT layout
+(each 16-byte stub after the first jumps through its `.rela.plt` slot).
 """
 
 import re
 import struct
-import subprocess
 import sys
 
 SHT_SYMTAB, SHT_RELA, SHT_NOBITS, SHT_DYNSYM = 2, 4, 8, 11
 SHF_MERGE, SHF_STRINGS = 0x10, 0x20
-STT_SECTION = 3
-ASSUMED = ["stable_parallel::dispatch", "stable_parallel::num_threads"]
-# Relocation types: a 32-bit field PC-relative, a 32-bit absolute field (zero- or sign-extended), a 64-bit one.
-R_64, R_PC32, R_PLT32, R_32, R_32S = 1, 2, 4, 10, 11
+STT_SECTION, STT_TLS = 3, 6
+PT_TLS = 7
+# Relocation types: a 32-bit field PC-relative, a 32-bit absolute field (zero- or sign-extended), a 64-bit one, a
+# 32-bit offset from the thread pointer.
+R_64, R_PC32, R_PLT32, R_32, R_32S, R_TPOFF32 = 1, 2, 4, 10, 11, 23
 
 
 class Elf:
@@ -51,6 +52,13 @@ class Elf:
             s["name"] = self._str(secs[shstrndx]["off"], s["name"])
             s["data"] = data[s["off"]:s["off"] + s["size"]] if s["type"] != SHT_NOBITS else b"\0" * s["size"]
         self.secs = secs
+        phoff, = struct.unpack_from("<Q", data, 0x20)
+        phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+        self.tls = None  # the TLS segment's size and alignment
+        for i in range(phnum):
+            typ, _, _, _, _, _, memsz, align = struct.unpack_from("<IIQQQQQQ", data, phoff + i * phentsize)
+            if typ == PT_TLS:
+                self.tls = (memsz, align)
         self.syms, self.dynsyms = self._symbols(SHT_SYMTAB), self._symbols(SHT_DYNSYM)
         # Relocations of each section: offset -> (type, symbol index, addend).
         self.relocs = {}
@@ -93,6 +101,14 @@ class Elf:
                 return s["data"][addr - s["addr"]:addr - s["addr"] + n]
         return None
 
+    def tpoff(self, name):
+        """The thread-local symbol's offset from the thread pointer (x86-64's TLS variant II), or `None`."""
+        vals = {s["value"] for s in self.syms if s["type"] == STT_TLS and s["name"] == name}
+        if len(vals) != 1 or self.tls is None:
+            return None
+        size, align = self.tls[0], max(self.tls[1], 1)
+        return vals.pop() - (size + align - 1) // align * align
+
     def plt(self):
         """Each PLT stub's symbol name -> its address."""
         rela = next(s for s in self.secs if s["name"] == ".rela.plt")
@@ -110,11 +126,6 @@ class Elf:
         return out
 
 
-def plain(name):
-    """A demangled name without its crates' disambiguators and its hash, as `reach.py` writes it."""
-    return re.sub(r"::h[0-9a-f]{16}$", "", re.sub(r"\[[0-9a-f]{6,16}\]", "", name))
-
-
 def main():
     args = sys.argv[1:]
     entry = "leanvm_fv_prove"
@@ -129,9 +140,6 @@ def main():
     by_section = {i: n for n, i in fns.items()}
     if entry not in fns:
         raise SystemExit(f"{obj.path}: no function {entry}")
-    names = sorted(fns)
-    demangled = subprocess.run(["c++filt"], input="\n".join(names), capture_output=True, text=True).stdout.split("\n")
-    assumed = {n for n, d in zip(names, demangled) if plain(d) in ASSUMED}
     addr = {}
     for s in binary.syms:
         if s["name"] in fns and s["type"] == 2:
@@ -191,6 +199,13 @@ def main():
         for o, (typ, symidx, addend) in sorted(obj.relocs.get(shndx, {}).items()):
             width = 8 if typ == R_64 else 4
             field = got[o:o + width]
+            if typ == R_TPOFF32:
+                name = obj.syms[symidx]["name"]
+                tp = binary.tpoff(name)
+                if tp is None or struct.unpack("<i", field)[0] != tp + addend:
+                    errors.append(f"{where}+{o:#x}: not {name}@TPOFF+{addend}")
+                want[o:o + width] = field
+                continue
             if typ == R_64:
                 s_addr = struct.unpack("<Q", field)[0] - addend
             elif typ in (R_PC32, R_PLT32):
@@ -210,8 +225,6 @@ def main():
 
     while todo:
         name = todo.pop()
-        if name in assumed:
-            continue
         if name not in addr:
             errors.append(f"{name}: not a function of the binary")
             continue
@@ -224,8 +237,8 @@ def main():
         print(f"MISMATCH {e}")
     if errors:
         raise SystemExit(f"{len(errors)} mismatches")
-    print(f"{len(reached - assumed)} functions and {len(checked_data)} data items identical to {binary.path}, "
-          f"{len(reached & assumed)} assumed, {len(at_symbol)} data items at their __fvd symbols")
+    print(f"{len(reached)} functions and {len(checked_data)} data items identical to {binary.path}, "
+          f"{len(at_symbol)} data items at their __fvd symbols")
 
 
 if __name__ == "__main__":

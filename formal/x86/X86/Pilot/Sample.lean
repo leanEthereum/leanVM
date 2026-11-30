@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.Permute
 public import X86.Spec.Word
-public import X86.Code.F.Sample
-public meta import X86.Code.F.Sample
+public import X86.Code.F.Sample_373eccbb
+public meta import X86.Code.F.Sample_373eccbb
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ RDI: the `Option<F>` at 0, the state at 24, `n_pending` at 224. Two walks around
 
 namespace X86.Pilot.Sample
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_373eccbb
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 @[expose] public section
@@ -32,7 +32,7 @@ def SB : SState := init [232, 16] [(.rbx, .ptr 0 0), (.rsp, .ptr 1 0)]
 sym_walk wA := run code jumps [] 0 SA
 sym_walk wB := run code jumps [] 10 SB
 
-def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
+def kfL : Label := "_RNvCsdMKr2rK1sPb_9keccak2568keccak_f"
 
 /-- A lane of the zero `vxorps` leaves. -/
 def zV (_k : Nat) : Sym := .lit 0

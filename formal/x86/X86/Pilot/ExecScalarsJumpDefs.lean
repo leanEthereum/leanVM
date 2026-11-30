@@ -22,7 +22,7 @@ open X86.Pilot.ExecScalarsGSpec
 @[expose] public section
 
 /-- `GPow::log_below`. -/
-def logL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
+def logL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
 
 /-- The model's log is below the bound. -/
 def LogLaw (S : Sem) : Prop := ∀ g x n K g', S.logBelow g x n = (some K, g') → K < n

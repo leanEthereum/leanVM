@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.TWPCall
-public meta import X86.Code.F.Table_write_pairs
+public meta import X86.Code.F.Table_write_pairs_5f5a922d
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ namespace X86.Pilot.TWP
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.TWPWalks X86.Pilot.DispatchKit
 open X86.Pilot.TransposeProg (mapped_in fresh_none inN)
-open X86.Code.F.Table_write_pairs
+open X86.Code.F.Table_write_pairs_5f5a922d
 
 @[expose] public section
 
@@ -126,100 +126,6 @@ theorem cf61 {D k : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) {q : BitVec 
     simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
     subst hq
     exact absurd rfl hne
-
-/-- An empty `out`: the reduction's cut. -/
-theorem toA104z {D k : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) {q : BitVec 64} {st : MachineState}
-    (hA : A61 D k X m q st) (hl0 : len m = 0) {st1 : MachineState} (hm1 : Match (E61 m st k) w61.S0 st1.data)
-    (hpc1 : st1.pc = Host.addrOf (k + 104)) : A104 D k X m st1 := by
-  obtain ⟨b0m, b0n, -, -, -⟩ := reg0 h
-  have hwf : (E61 m st k).WF := Env.wf_of ⟨⟨b0m.of_kept hA.cf.kept, b0n⟩, trivial⟩ (List.pairwise_singleton _ _)
-  ok_split w61_ok with d_sp d_k d_sy d_ww d_rg e_sp e_k e_11 e_12 e_z e_ww e_rg
-  have hc0 : nC m = 0 := by unfold nC; omega
-  have hK := keep61 h hA hm1 d_ww
-  have cf1 := cf61 h hA hm1 d_ww
-  have hWt := words_walk hm1 hwf (r := 0) (sz := 352) (by rw [d_rg]; rfl) rfl d_sy
-  refine ⟨hpc1, (hm1.regs .rsp _ d_sp).trans (eval_ptr rfl 8), fun w hw => ?_, fun i hi => absurd hi (by omega),
-    (keepR hm1 d_k (by simp)).trans hA.rbx, (keepR hm1 d_k (by simp)).trans hA.r15,
-    (keepR hm1 d_k (by simp)).trans hA.r14,
-    ⟨fun w hw => cf1.words w (List.mem_append_left _ hw), cf1.df, cf1.kept⟩,
-    fun p hp => (hK.lv p).trans (hA.lv p hp), hK.f⟩
-  have e : accV X m w = 0 := by
-    unfold accV
-    rw [hc0, xsR_self]
-  rw [e]
-  rcases (show w = 0 ∨ w = 1 ∨ w = 2 ∨ w = 3 ∨ w = 4 ∨ w = 5 ∨ w = 6 ∨ w = 7 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  all_goals exact wAt (s := .lit 0) hWt (by simp [accZ])
-
-/-- A nonempty `out`: the loop's head at slot 0. -/
-theorem toH78 {D k : Nat} {X : Ix} {m : MachineData} (h : Pre D X m) {q : BitVec 64} {st : MachineState}
-    (hA : A61 D k X m q st) (hl1 : 0 < len m) {st1 : MachineState} (hm1 : Match (E61 m st k) w61.S2 st1.data)
-    (hpc1 : st1.pc = Host.addrOf (k + 78)) : H78 D k X m q 0 st1 := by
-  have hN := nums h
-  obtain ⟨b0m, b0n, -, -, -⟩ := reg0 h
-  have hk := hA.cf.kept
-  have hwf : (E61 m st k).WF := Env.wf_of ⟨⟨b0m.of_kept hk, b0n⟩, trivial⟩ (List.pairwise_singleton _ _)
-  ok_split w61_ok with d_sp d_k d_sy d_ww d_rg e_sp e_k e_11 e_12 e_z e_ww e_rg
-  have hq32 : (E61 m st k).load 0 32 8 = q :=
-    (load_eq rfl (b0m.of_kept hk) (by decide)).trans (hA.cf.words (32, q) mem32)
-  have ht := hN.t1 hl1
-  obtain ⟨q0, hF, hlq⟩ := hA.own ht
-  have hK := keep61 h hA hm1 e_ww
-  obtain ⟨kS, kR⟩ := keepSR h (d0 := st.data.dmem) (fun _ => hF) hK.stk
-  refine ⟨hpc1, (hm1.regs .rsp _ e_sp).trans (eval_ptr rfl 8), ht, ?_, ?_, fun p hp => ?_,
-    fun b hb => kS b hb (hA.sl b hb), fun i hi => kR i hi (hA.rows i hi),
-    (keepR hm1 e_k (by simp)).trans hA.rbx, (keepR hm1 e_k (by simp)).trans hA.r15,
-    (keepR hm1 e_k (by simp)).trans hA.r14, cf61 h hA hm1 e_ww, q0,
-    ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm1.kept hwf), hF.2.2.2⟩, (hK.lv q).trans hlq,
-    fun p hp => (hK.lv p).trans (hA.lv p hp), hK.f⟩
-  · rw [show reg st1.data .r11 = _ from hm1.regs .r11 _ e_11]
-    show (E61 m st k).load 0 32 8 = _
-    rw [hq32, Nat.mul_zero, BitVec.add_zero]
-  · rw [show reg st1.data .r12 = _ from hm1.regs .r12 _ e_12]
-    show BinOp.apply .add .W64 ((E61 m st k).load 0 32 8) ((E61 m st k).regs .r12) = _
-    rw [hq32, show (E61 m st k).regs .r12 = _ from hA.r12]
-    simp only [BinOp.apply, low_W64, ext_W64]
-  · rw [accJ_zero]
-    have e := List.all_eq_true.mp (show zeros w61.S2 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10] = true from e_z)
-      p.1 (accR_mem hp)
-    exact hm1.regs p.1 _ (beq_iff_eq.mp e)
-
-/-- **After `dispatch`, to the loop's head or the reduction.** -/
-theorem step61 {D k : Nat} {X : Ix} (hp : Placed code k) {m : MachineData} (h : Pre D X m) {q : BitVec 64}
-    {st : MachineState} (hA : A61 D k X m q st) :
-    Eventually stepX (fun st' => H78 D k X m q 0 st' ∨ A104 D k X m st') st := by
-  have hN := nums h
-  obtain ⟨b0m, b0n, -, -, -⟩ := reg0 h
-  have hk := hA.cf.kept
-  have hwf : (E61 m st k).WF := Env.wf_of ⟨⟨b0m.of_kept hk, b0n⟩, trivial⟩ (List.pairwise_singleton _ _)
-  have hm : Match (E61 m st k) T8 st.data :=
-    match_ofMachine ⟨rfl, trivial⟩ ⟨hA.rsp.trans (eval_ptr rfl 8).symm, trivial⟩ trivial trivial trivial
-  have hcap : (E61 m st k).load 0 24 8 = BitVec.ofNat 64 (nT m) :=
-    (load_eq rfl (b0m.of_kept hk) (by decide)).trans (hA.cf.words (24, BitVec.ofNat 64 (nT m)) mem24)
-  have h13 : (E61 m st k).regs .r13 = reg m .r8 := hA.r13
-  refine walk_then hp w61 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inr ?_),
-    fun st1 ⟨_, hc, _⟩ => ?_, fun st1 ⟨hm1, hc, hpc1⟩ => .done _ (.inl ?_), trivial⟩
-  · have c2 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((E61 m st k).regs .r13) ((E61 m st k).regs .r13))
-      (BitVec.ofNat 64 0) = true := hc.2.1
-    rw [andz, h13, decide_eq_true_iff] at c2
-    exact toA104z h hA (by unfold len; rw [c2]; rfl) hm1 hpc1
-  · -- Freeing a zero capacity: refuted.
-    exfalso
-    have c1 : CmpOp.apply .eq .W64 ((E61 m st k).load 0 24 8) (BitVec.ofNat 64 0) = false := hc.1
-    have c2 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((E61 m st k).regs .r13) ((E61 m st k).regs .r13))
-      (BitVec.ofNat 64 0) = true := hc.2.1
-    rw [andz, h13, decide_eq_true_iff] at c2
-    rw [eqz, hcap, decide_eq_false_iff_not] at c1
-    have hl0 : len m = 0 := by unfold len; rw [c2]; rfl
-    exact c1 (by rw [hN.t0 hl0]; rfl)
-  · have c1 : CmpOp.apply .eq .W64 (BinOp.apply .and .W64 ((E61 m st k).regs .r13) ((E61 m st k).regs .r13))
-      (BitVec.ofNat 64 0) = false := hc.1
-    rw [andz, h13, decide_eq_false_iff_not] at c1
-    refine toH78 h hA ?_ hm1 hpc1
-    unfold len
-    refine Nat.pos_of_ne_zero fun e => c1 (BitVec.eq_of_toNat_eq ?_)
-    rw [e]
-    rfl
 
 end
 

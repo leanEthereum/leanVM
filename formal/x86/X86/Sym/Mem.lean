@@ -491,6 +491,7 @@ theorem eval_constSym : ∀ {c : ConstExpr} {x : Sym}, constSym c = some x →
   | .int64 _, _, h, _ => by cases h; exact eval_lit_toNat env _
   | .label _, _, h, _ => by cases h; rfl
   | .gotSlot _, _, h, _ => by cases h; rfl
+  | .tpoff _, _, h, _ => by cases h
   | .before_current_instruction, _, h, _ => by cases h
   | .after_current_instruction, _, h, _ => by cases h
   | .sub a b, x, h, p => by
@@ -551,7 +552,7 @@ theorem Match.addr (hm : Match env S m) {a : AddrExpr} {x : Sym} (h : S.addr a =
         exact ofInt_addr _ _ (disp.interp p) _ _ rfl (hI _ (fun _ _ h => by cases h; rfl) nofun)
     | some br =>
       cases br with
-      | rip => cases hb
+      | rip | fs => cases hb
       | reg r =>
         have hB := (ofInt_base (m.regs.get64 r)).trans (hm.regs r b hb)
         cases idx with

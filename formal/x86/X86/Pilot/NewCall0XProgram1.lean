@@ -2,8 +2,13 @@ module
 
 public import X86.Pilot.NewCall0XProgram
 public import X86.Pilot.NewCall0XSteps2
-public import X86.Pilot.NewCall0XSteps3
-public import X86.Pilot.NewCall0XSteps4
+public import X86.Pilot.NewCall0XSteps1
+public import X86.Pilot.NewCall0XKit2
+public import X86.Pilot.NewCall0W5
+public import X86.Code.F.New_call_8b9d0ddb
+public import X86.Sym
+public import X86.Pilot.NewCall0XKit3
+public import X86.Pilot.NewCall0WBase
 
 /-!
 # `__aggregate_with`'s witness task in the program, its leanXMSS arm by its remaining steps
@@ -15,7 +20,7 @@ and the C library (`free`).
 
 namespace X86.Pilot.NewCall0XRest
 
-open X86.AllocModel X86.Pilot.NewCall0XComp X86.Code.F.New_call
+open X86.AllocModel X86.Pilot.NewCall0XComp X86.Code.F.New_call_8b9d0ddb
 
 @[expose] public section
 
@@ -45,13 +50,6 @@ structure Rest (k : Nat) : Prop where
   s1517 : S1517 k
   s1524 : S1524 k
 
-/-- The steps, from those left. -/
-theorem steps_of {k : Nat} (hp : X86.Placed code k)
-    (hfree : Spec (Labels.label "free") X86.Alloc.FreePre X86.Alloc.FreePost) (r : Rest k) : Steps k :=
-  ⟨r.s42, r.s153, r.s158, r.s168, r.s174, r.s199, r.s204, r.s212, r.s217, r.sch, r.s1334, NewCall0XSteps3.s1344 hp,
-    r.s1367, r.s1393, r.s1438, r.s1442, r.s1482, r.s1496, r.s1504, r.s1511, r.s1517, NewCall0XSteps1.s1522 hp,
-    r.s1524, NewCall0XSteps4.s1530 hp, NewCall0XSteps2.s1180 hp hfree, NewCall0XSteps1.s1184 hp⟩
-
 end
 
 end X86.Pilot.NewCall0XRest
@@ -59,19 +57,6 @@ end X86.Pilot.NewCall0XRest
 namespace X86.Pilot
 
 @[expose] public section
-
-/-- `__aggregate_with`'s witness task (`New_call`): its contract at its address in the program, given the child and
-leanSPHINCS branches, the C library and the leanXMSS branch's steps left. -/
-theorem newCall0X1 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {Pc Ps : MachineData → Prop} {RVc RVs : NewCall0Model.SlotV} {BLc BLs : NewCall0Model.SlotB}
-    (hc : NewCall0Model.ChildOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc Ps) (NewCall0XModel.RVg RVc RVs)
-      (NewCall0XModel.BLg BLc BLs))
-    (hx : NewCall0XRest.Rest X86.Code.F.New_call.offset)
-    (hs : NewCall0Model.SphOk X86.Code.F.New_call.offset (NewCall0XModel.Pg Pc Ps) (NewCall0XModel.RVg RVc RVs)
-      (NewCall0XModel.BLg BLc BLs)) :
-    Spec (Host.addrOf X86.Code.F.New_call.offset) (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg Pc Ps m)
-      (NewCall0Model.Post (NewCall0XModel.RVg RVc RVs) (NewCall0XModel.BLg BLc BLs)) :=
-  newCall0X h hc (NewCall0XRest.steps_of (X86.Code.F.New_call.placed h) hlibc.free hx) hs
 
 end
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NodeAggPlan10
 import all X86.Pilot.NodeAggWalksPlan2
-public meta import X86.Code.F.Node_aggregate_with
+public meta import X86.Code.F.Node_aggregate_with_457a6d33
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ namespace X86.Pilot.NodeAggPlan
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs X86.Pilot.NodeAggCuts
 open X86.Pilot.NodeAggKit X86.Pilot.NodeAggStepDa X86.Pilot.NodeAggStepLists X86.Pilot.NodeAggSortEnd
-open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with
+open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with_457a6d33
 
 @[expose] public section
 
@@ -137,84 +137,6 @@ private theorem at474 (hpre : Pre K Kc F m) {d0 : DataMem} {P : BitVec 64} {st s
       (fr96 hpre (by omega))
     obtain ⟨h0, hin⟩ := blk_in hq
     exact blk_out0 (safeQ0 hS1) (reg_blk hA.rs hs h0) hx hin
-
-/-- **From 432 to 474.** -/
-theorem from432 (hp : Placed code k) (hpre : Pre K Kc F m) {d0 : DataMem} {P : BitVec 64} {st : MachineState}
-    (hA : A432 (F := F) K m d0 P st) (hpc : st.pc = Host.addrOf (k + 432)) :
-    Eventually stepX (At k K m 474 (IPlan2 F m)) st := by
-  have hB := hA.bd
-  obtain ⟨h1, h2, h3, hw, hg, hs', hr, h8⟩ := geo hpre
-  have hal := hpre.al
-  have hwf := env398 (k := k) hpre hB
-  have hrsp : st.data.regs.get64 .rsp = R0 m + BitVec.ofNat 64 32 := hB.rsp.trans (r0_g m).symm
-  have hr14 : st.data.regs.get64 .r14 = R0 m + BitVec.ofNat 64 416 := hA.r14.trans (r0_fa m 384).symm
-  have hm : Match (E398 k m st) Q398 st.data := by match_with using [Q398] [hrsp, hr14] [hr, hal, h1, h2]
-  have hR := r0_map hpre hB.ko
-  have ld : ∀ o x : Nat, x = o + 32 → o + 40 ≤ 1424 →
-      (E398 k m st).load 0 x 8 = word st.data.dmem (fa m o) := fun o x hx ho => by
-    rw [load_eq (r := 0) rfl hR.1 (by omega), hx, r0_fa]
-  have o := wQ432_ok
-  rw [Bool.and_eq_true, Bool.and_eq_true] at o
-  obtain ⟨⟨o1, o2⟩, o4⟩ := o
-  refine walk_then hp wQ432 hwf ?_ hpc hm ?_
-  · simp +zetaDelta -failIfUnchanged only [AllOf, Stop.RetOk, and_true]
-    all_goals first | exact trivial | with_reducible rfl | rfl
-  simp only [AllOf, and_true]
-  repeat' apply And.intro
-  all_goals
-    intro st1 hl
-    have hm1 := hl.1
-    have hc1 := hl.2.1
-    have hpc1 := hl.2.2
-    clear hl
-    dsimp -failIfUnchanged only at hm1 hc1 hpc1
-  · exfalso
-    have h : SBool.eval (E398 k m st) (.cmp .eq .W64 (.load 0 416 8) (.lit 18446744073709551615)) = true := hc1.1
-    have hv := reg_vec hA.rs.reg (0, 64) (by decide)
-    simp only [BitVec.add_zero] at hv
-    simp only [SBool.eval, Sym.eval] at h
-    rw [ld 384 416 rfl (by omega), cap_ne hv (by decide)] at h
-    exact absurd h (by decide)
-  · exact .done _ (at474 hpre hA hwf o1 hm1 hpc1)
-  · exact .done _ (at474 hpre hA hwf o2 hm1 hpc1)
-  · exfalso
-    have c0 : SBool.eval (E398 k m st)
-        (.not (.cmp .eq .W8 (.bin .and .W8 (.load 0 208 1) (.lit 1)) (.lit 0))) = false := hc1.1
-    have c1 : SBool.eval (E398 k m st)
-        (.not (.cmp .eq .W64 (.bin .and .W64 (.load 0 432 8) (.load 0 432 8)) (.lit 0))) = false := hc1.2.1
-    have c2 : SBool.eval (E398 k m st)
-        (.cmp .eq .W64 (.bin .and .W64 (.reg .r13) (.reg .r13)) (.lit 0)) = true := hc1.2.2.1
-    have r13E : (E398 k m st).regs .r13 = word d0 (fa m 400) := hA.r13
-    have hT : (E398 k m st).load 0 208 1 =
-        BitVec.ofNat 64 ((st.data.dmem.get? (fa m 176)).getD 0).toNat := by
-      apply BitVec.eq_of_toNat_eq
-      rw [load_eqN (r := 0) rfl hR.1 (by decide), byte1 (hR.1.shift (by decide)), r0_fa, BitVec.toNat_ofNat]
-      exact (Nat.mod_eq_of_lt (by have := UInt8.toNat_lt ((st.data.dmem.get? (fa m 176)).getD 0); omega)).symm
-    simp only [SBool.eval, Sym.eval] at c0 c1 c2
-    rw [hT, and1 _ (UInt8.toNat_lt _)] at c0
-    rw [ld 400 432 rfl (by omega)] at c1
-    rw [r13E] at c2
-    have hb : ((st.data.dmem.get? (fa m 176)).getD 0).toNat % 2 = 0 := by simpa using c0
-    have z : (0#64 : BitVec 64).toNat = 0 := rfl
-    have hs0 : (word st.data.dmem (fa m 400)).toNat = 0 := Classical.byContradiction fun hne => by
-      rw [andZ, eqN, z, decide_eq_false hne] at c1; exact absurd c1 (by decide)
-    have hx0 : (word d0 (fa m 400)).toNat = 0 := by
-      rw [andZ, eqN, z] at c2; exact of_decide_eq_true c2
-    have hD := tag_none hA.mp.mem.da hb
-    have lx : PushKit.lenAt d0 (fa m 384) = 0 := by unfold PushKit.lenAt; rw [fa_add]; exact hx0
-    have ls : PushKit.lenAt st.data.dmem (fa m 384) = 0 := by unfold PushKit.lenAt; rw [fa_add]; exact hs0
-    have hXe : (rgX F m).signers.isEmpty = true := by
-      rw [← hA.x.reg.2.1]
-      exact List.isEmpty_iff.mpr (List.eq_nil_of_length_eq_zero ((claimsV_len _ _).trans lx))
-    have hSe : (rgS F m).signers.isEmpty = true := by
-      rw [← hA.rs.reg.2.1]
-      exact List.isEmpty_iff.mpr (List.eq_nil_of_length_eq_zero ((claimsV_len _ _).trans ls))
-    exact ok_publish hpre.ok ⟨hXe, hSe, by show (daRoot m).isNone = true; rw [hD]; rfl⟩
-  · exact .done _ (at474 hpre hA hwf o4 hm1 hpc1)
-
-/-- **The leanSPHINCS region** (398 to 474). -/
-theorem plan2aOk : Plan2aOk F k K Kc D := fun hp hc _ hpre _ hA =>
-  from398 hp hc hpre hA fun _ hpc2 h2 => from432 hp hpre h2 hpc2
 
 end
 

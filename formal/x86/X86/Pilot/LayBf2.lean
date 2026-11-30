@@ -18,7 +18,7 @@ open X86.Pilot.NttButterfly (fwdU fwdV)
 
 @[expose] public section
 
-def bfL : Label := X86.Code.F.Ntt_butterfly.sym
+def bfL : Label := X86.Code.F.Ntt_butterfly_924a78d6.sym
 
 section
 variable [AllocModel] [XHost]

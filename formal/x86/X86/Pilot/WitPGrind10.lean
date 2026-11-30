@@ -3,8 +3,8 @@ module
 public import X86.Pilot.WitPChalKit2
 public import X86.Pilot.WitPChal0
 public import X86.Pilot.WitPTrap
-public import X86.Code.F.Grind
-public meta import X86.Code.F.Prove
+public import X86.Code.F.Grind_ce796b59
+public meta import X86.Code.F.Prove_a5ef7a26
 public meta import X86.Sym
 
 /-!
@@ -19,13 +19,13 @@ namespace X86.Pilot.WitPChal
 
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
   X86.Pilot.WitPModel X86.Pilot.WitPDefs X86.Pilot.WitPCuts X86.Pilot.WitPWalks X86.Pilot.WitPWalksKit
-  X86.Code.F.Prove
+  X86.Code.F.Prove_a5ef7a26
 open X86.Pilot.StackOpenDefs (at')
 
 @[expose] public section
 
 /-- `grind`'s label. -/
-def grL : Label := X86.Code.F.Grind.sym
+def grL : Label := X86.Code.F.Grind_ce796b59.sym
 
 /-- The segment count as one of its eight values. -/
 theorem seg8 {s : Shape} (h : s.Ok) : s.segments = 1 ∨ s.segments = 2 ∨ s.segments = 3 ∨ s.segments = 4 ∨

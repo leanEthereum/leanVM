@@ -25,7 +25,7 @@ open X86.Pilot.ExecScalarsKeep X86.Pilot.ExecScalarsMemAt X86.Pilot.ExecScalarsV
 
 /-- `RawVecInner::grow_amortized`, `verifier`'s copy. -/
 def growL : Label :=
-  "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCskJOmfFTGJj7_8verifier"
+  "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCsfS5akGJsFWA_8verifier"
 
 theorem rW_eq (t : Nat) : rW t = rowW t := rfl
 

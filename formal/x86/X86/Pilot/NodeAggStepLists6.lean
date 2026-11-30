@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggStepLists5
+public import X86.Pilot.NodeAggStepLists4
+public import X86.Pilot.NodeAggWalks
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: a child's vectors moved into the lists' block

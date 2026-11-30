@@ -32,7 +32,7 @@ theorem startD (hT : TaskSpecsS F) (hd : F.dpre m0) (hrel : RelD F m0 x σr pf N
   | none => rw [htr] at hn; cases hn
   | some tr =>
   rw [htr] at hn
-  obtain ⟨_, hpc', hst', hfs⟩ := normT_eq hn σr.mem
+  obtain ⟨_, hpc', hst', -⟩ := normT_eq hn σr.mem
   let m1 : MachineData := { ta.cpu with dmem := restrictTo x.1.1.mem (viewOf F m0 ta.cpu) }
   refine ⟨(x.1, setB x.2 k true), (m1, ⟨m1, F.fn⟩), hP, ⟨fun j hj ↦ ?_, hrel.live, fun j ↦ ?_, fun j hj ↦ ?_,
     fun j a ha ↦ ?_, fun p hno ↦ ?_, hrel.ro, hrel.roOwn, fun j a ha ↦ ?_⟩, rfl⟩
@@ -46,7 +46,7 @@ theorem startD (hT : TaskSpecsS F) (hd : F.dpre m0) (hrel : RelD F m0 x σr pf N
     exact hrel.thr j hj
   · by_cases hjk : j = k
     · subst hjk; rw [upd_self] at ha; cases ha
-      refine ⟨ta, tr, ⟨hta, hrun, hpc, rfl, hlt, hle, hview, htr, thread_upd_eq hfs.symm hst'.symm _ _,
+      refine ⟨ta, tr, ⟨hta, hrun, hpc, rfl, hlt, hle, hview, htr, thread_upd_eq hst'.symm _ _,
         hpc'.trans hpc, (normT_eq hn _).1, pend_evS (hT m0 hd _ _ hlt hle m1 hview), fun _ ↦ Iff.rfl,
         fun _ _ ↦ rfl, fun p hpd ↦ ?_⟩⟩
       have hV : viewOf F m0 ta.cpu p := .inr hpd.1

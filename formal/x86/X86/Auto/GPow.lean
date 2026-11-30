@@ -16,7 +16,7 @@ are `GPowCuts`' skeleton's; no register, frame offset, directive or leaf order a
 
 namespace X86.Auto.GPow
 
-open X86 X86.Sym X86.Cfg X86.Code.F.New_call_40 X86.Pilot X86.Pilot.GPowersTask
+open X86 X86.Sym X86.Cfg X86.Code.F.New_call_390ccfe5 X86.Pilot X86.Pilot.GPowersTask
 
 @[expose] public section
 

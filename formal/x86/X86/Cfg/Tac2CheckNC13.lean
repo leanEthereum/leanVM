@@ -7,7 +7,7 @@ public import X86.Cfg.Tac2
 
 namespace X86.Cfg.Tac2CheckNC13
 
-open X86.Sym X86.Cfg X86.Pilot X86.Code.F.New_call_13 X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
+open X86.Sym X86.Cfg X86.Pilot X86.Code.F.New_call_48a0ed0b X86.Pilot.NC13Walks X86.Pilot.NC13Model X86.Pilot.NC13Inv
 open X86.Pilot.NC13Steps2
 
 @[expose] public section

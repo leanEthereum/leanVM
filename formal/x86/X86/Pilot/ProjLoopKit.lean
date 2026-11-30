@@ -1,6 +1,10 @@
 module
 
-public import X86.Pilot.ProjS99
+public import X86.Pilot.ProjLoop
+public import X86.Pilot.ProjCuts
+public import X86.Pilot.ProjWalks
+public import X86.Code.F.Project_97fe86b2
+public import X86.Sym
 
 /-!
 # `Terms::project`: what the loops keep

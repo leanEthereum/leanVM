@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.CellsClone
-public import X86.Code.F.Grow_one_12
-public meta import X86.Code.F.Cells
+public import X86.Code.F.Grow_one_24935e26
+public meta import X86.Code.F.Cells_19d5c705
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ it returns to (`afterGrow`).
 namespace X86.Pilot.Cells
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushSiteKit
-  X86.Pilot.CellsWalks X86.Code.F.Cells
+  X86.Pilot.CellsWalks X86.Code.F.Cells_19d5c705
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one_12.sym
+def growL : Label := X86.Code.F.Grow_one_24935e26.sym
 
 theorem blk_eq (d : DataMem) (v : BitVec 64) (e : Nat) : blkAt d v e = capAt d v * e := by
   unfold blkAt

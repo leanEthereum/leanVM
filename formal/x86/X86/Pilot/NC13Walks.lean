@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_13
-public meta import X86.Code.F.New_call_13
+public import X86.Code.F.New_call_48a0ed0b
+public meta import X86.Code.F.New_call_48a0ed0b
 public meta import X86.Sym
 
 /-!
@@ -20,7 +20,7 @@ entries (`wK_ent`) and the reduction's words are templates.
 
 namespace X86.Pilot.NC13Walks
 
-open X86.Sym X86.Code.F.New_call_13
+open X86.Sym X86.Code.F.New_call_48a0ed0b
 
 @[expose] public section
 

@@ -11,11 +11,11 @@ public import X86.Pilot.LayS72
 
 namespace X86.Pilot.Lay
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Layers
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Code.F.Layers_5895b2a7
 
 @[expose] public section
 
-def raL : Label := X86.Code.F.Rustc_rust_alloc.sym
+def raL : Label := X86.Code.F.Rustc_rust_alloc_f38707ec.sym
 
 theorem lz_fin : ∀ g : Fin 32,
     UnOp.apply .lzcnt .W64 (BitVec.ofNat 64 (2 ^ g.val)) = BitVec.ofNat 64 (63 - g.val) := by decide +kernel

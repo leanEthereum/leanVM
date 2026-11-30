@@ -2,9 +2,9 @@ module
 
 public import X86.Pilot.GFrSetup3
 public import X86.Pilot.GFrSearch
-public import X86.Code.F.Stable_parallel_fold_reduce
-public import X86.Code.F.Keccak256_keccak_f
-public meta import X86.Code.F.Grind_from
+public import X86.Code.F.Stable_parallel_fold_reduce_e8bfc546
+public import X86.Code.F.Keccak256_keccak_f_eceb2b89
+public meta import X86.Code.F.Grind_from_836b3d50
 public meta import X86.Sym
 
 /-!
@@ -17,16 +17,16 @@ or the first window's `fold_reduce` (`HF0`). The absorb of the nonce found (`T76
 namespace X86.Pilot.GFr
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Model.Keccak X86.Pilot.ProverTr
-  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from
+  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from_836b3d50
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.AddScalar (selfOf keep_of)
 
 @[expose] public section
 
 /-- The callees' labels. -/
-def frL : Label := X86.Code.F.Stable_parallel_fold_reduce.sym
-def fnL : Label := "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce"
-def kfL : Label := X86.Code.F.Keccak256_keccak_f.sym
+def frL : Label := X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.sym
+def fnL : Label := "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce"
+def kfL : Label := X86.Code.F.Keccak256_keccak_f_eceb2b89.sym
 
 /-- `from` as a number. -/
 def frmOf (m : MachineData) : Nat := (reg m .rdx).toNat

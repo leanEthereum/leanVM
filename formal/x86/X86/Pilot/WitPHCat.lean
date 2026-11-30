@@ -21,7 +21,7 @@ open X86.Pilot.WitPChal (G geo stackPart stack_in bd_stk)
 @[expose] public section
 
 /-- `concat`'s label. -/
-def catL : Label := X86.Code.F.Concat.sym
+def catL : Label := X86.Code.F.Concat_3cd5b863.sym
 
 section
 variable [XHost] [AllocModel]

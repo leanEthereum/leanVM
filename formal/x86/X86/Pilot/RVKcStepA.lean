@@ -1,9 +1,9 @@
 module
 
 public import X86.Pilot.RVKcEntry
-public import X86.Code.F.Skip_samples
-public import X86.Code.F.Next_scalar
-public meta import X86.Code.F.Keccak_replay_keccak
+public import X86.Code.F.Skip_samples_42bcc216
+public import X86.Code.F.Next_scalar_de082897
+public meta import X86.Code.F.Keccak_replay_keccak_72c08093
 public meta import X86.Sym
 
 /-!
@@ -19,12 +19,12 @@ namespace X86.Pilot.RVKc
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
 open X86.Pilot.SpongeModel (spongeOf)
-open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak
+open X86.Pilot.RVKcWalks X86.Code.F.Keccak_replay_keccak_72c08093
 
 @[expose] public section
 
-def sksL : Label := X86.Code.F.Skip_samples.sym
-def nsL : Label := X86.Code.F.Next_scalar.sym
+def sksL : Label := X86.Code.F.Skip_samples_42bcc216.sym
+def nsL : Label := X86.Code.F.Next_scalar_de082897.sym
 
 /-- The registers after the call to `next_scalar` before the loop. -/
 def RB [AllocModel] (m d : MachineData) : Prop :=

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STCountRun
-public meta import X86.Code.F.Push_count
+public meta import X86.Code.F.Push_count_d778356d
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ Walk `wA` to `malloc`, `wB` to `g_pow` (its precondition: the frame below RSP an
 namespace X86.Pilot.STCount
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STKAt
-  X86.Pilot.STCountWalks X86.Code.F.Push_count
+  X86.Pilot.STCountWalks X86.Code.F.Push_count_d778356d
 
 @[expose] public section
 

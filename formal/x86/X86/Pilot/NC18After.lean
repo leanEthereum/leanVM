@@ -11,7 +11,7 @@ into `out[r]`, to row `r + 1`'s head or the return.
 
 namespace X86.Pilot.NC18After
 
-open X86.Sym X86.Code.F.New_call_18 X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit X86.Pilot.NC18Entry
+open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit X86.Pilot.NC18Entry
 open X86.Pilot.NC18Row X86.Pilot.NC18Search X86.Pilot.NC18Turn X86.Pilot.NC18Call X86.Pilot.NC18Disp
 open X86.Pilot.NC18Out X86.Cfg
 

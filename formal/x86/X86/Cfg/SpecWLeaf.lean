@@ -24,7 +24,7 @@ end
 
 namespace Pilot.MulUnreduced
 
-open X86.Sym X86.Code.F.Mul_unreduced
+open X86.Sym X86.Code.F.Mul_unreduced_f67eb49f
 open X86.Pilot.VecLanes
 
 @[expose] public section
@@ -93,7 +93,7 @@ end Pilot.MulUnreduced
 
 namespace Pilot.AccReduce
 
-open X86.Sym X86.Code.F.Reduce
+open X86.Sym X86.Code.F.Reduce_52eedc55
 open X86.Pilot.ReduceMap (red64)
 open X86.Pilot.VecLanes
 

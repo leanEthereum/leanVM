@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Permute
 public import X86.Pilot.Memcpy
 public import X86.Sym.ByteChain
-public import X86.Code.F.Finalize
-public meta import X86.Code.F.Finalize
+public import X86.Code.F.Finalize_1ce9c809
+public meta import X86.Code.F.Finalize_1ce9c809
 public meta import X86.Sym
 
 /-!
@@ -22,7 +22,7 @@ little-endian lanes byte by byte.
 
 namespace X86.Pilot.Finalize
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Finalize
+open X86.Sym X86.Model.Keccak X86.Code.F.Finalize_1ce9c809
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 
 @[expose] public section
@@ -38,7 +38,7 @@ sym_walk wA := run code jumps [] 0 SA
 def wB (n : Nat) : Option (List Leaf) := run code jumps [] 34 (SB n)
 sym_walk wC := run code jumps [] 46 SC
 
-def kfL : Label := "_RNvCs2PBT4gprX9H_9keccak2568keccak_f"
+def kfL : Label := "_RNvCsdMKr2rK1sPb_9keccak2568keccak_f"
 
 /-- A lane of a `vxorps` of a value with itself. -/
 def zS (_v : VSym) (_k : Nat) : Sym := .lit 0

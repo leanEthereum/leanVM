@@ -20,15 +20,15 @@ namespace X86.Pilot
 /-- `aggregation::statement::statement_digest`: its contract at its address in the program, its callees' contracts
 discharged, libc's allocator succeeding, no live block ending at the top of the address space. -/
 theorem statementDigest [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk) :
-    Spec (Host.addrOf X86.Code.F.Statement_statement_digest.offset) Sd.Pre Sd.Post :=
-  Sd.spec (X86.Code.F.Statement_statement_digest.placed h) hlibc htop
-    (Spec.at_entry (X86.Code.F.Merkle_hash_to_scalars.placed h) X86.Code.F.Merkle_hash_to_scalars.entry_at
+    Spec (Host.addrOf X86.Code.F.Statement_statement_digest_33f03de4.offset) Sd.Pre Sd.Post :=
+  Sd.spec (X86.Code.F.Statement_statement_digest_33f03de4.placed h) hlibc htop
+    (Spec.at_entry (X86.Code.F.Merkle_hash_to_scalars_729d8cd6.placed h) X86.Code.F.Merkle_hash_to_scalars_729d8cd6.entry_at
       (hashToScalars h))
-    (Spec.at_entry (X86.Code.F.Keccak256_hash_from_state.placed h) X86.Code.F.Keccak256_hash_from_state.entry_at
+    (Spec.at_entry (X86.Code.F.Keccak256_hash_from_state_5df1209d.placed h) X86.Code.F.Keccak256_hash_from_state_5df1209d.entry_at
       (hashFromState h))
-    (Spec.at_entry (X86.Code.F.Da_digest.placed h) X86.Code.F.Da_digest.entry_at (daDigest h))
-    (Spec.at_entry (X86.Code.F.Cells.placed h) X86.Code.F.Cells.entry_at (deferredCells h hlibc))
-    (Spec.at_entry (X86.Code.F.Spec_extend.placed h) X86.Code.F.Spec_extend.entry_at (specExtendLv h hlibc))
+    (Spec.at_entry (X86.Code.F.Da_digest_f98daad0.placed h) X86.Code.F.Da_digest_f98daad0.entry_at (daDigest h))
+    (Spec.at_entry (X86.Code.F.Cells_19d5c705.placed h) X86.Code.F.Cells_19d5c705.entry_at (deferredCells h hlibc))
+    (Spec.at_entry (X86.Code.F.Spec_extend_0f894c1a.placed h) X86.Code.F.Spec_extend_0f894c1a.entry_at (specExtendLv h hlibc))
 
 end
 

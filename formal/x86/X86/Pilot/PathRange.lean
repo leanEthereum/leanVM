@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Scheme_path_range
-public meta import X86.Code.F.Scheme_path_range
+public import X86.Code.F.Scheme_path_range_62f08758
+public meta import X86.Code.F.Scheme_path_range_62f08758
 public meta import X86.Sym
 
 /-!
@@ -15,12 +15,12 @@ the heights a read-only table. One walk per layer (three), each unrolling the su
 
 namespace X86.Pilot.PathRange
 
-open X86.Sym X86.Code.F.Scheme_path_range
+open X86.Sym X86.Code.F.Scheme_path_range_62f08758
 
 @[expose] public section
 
 /-- The heights' label. -/
-def hL : Label := ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1"
+def hL : Label := ".Lanon.055857abc790"
 
 /-- The heights, as their table's words. -/
 def heightsKnown : List Write := [⟨1, 0, 8, .lit 8⟩, ⟨1, 8, 8, .lit 8⟩, ⟨1, 16, 8, .lit 10⟩]

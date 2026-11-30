@@ -15,7 +15,7 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pil
 open X86.Cfg
 open X86.Pilot.LeafBalanceModel (Tm Blk Fm)
 open X86.Pilot.StackOpenDefs (at')
-open X86.Code.F.New (code)
+open X86.Code.F.New_180f7a81 (code)
 
 @[expose] public section
 

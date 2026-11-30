@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Store
-public meta import X86.Code.F.Store
+public import X86.Code.F.Store_57b0a0e0
+public meta import X86.Code.F.Store_57b0a0e0
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ first two bytes; region 1 of `w33` the result.
 
 namespace X86.Pilot.Store
 
-open X86.Sym X86.Code.F.Store
+open X86.Sym X86.Code.F.Store_57b0a0e0
 
 @[expose] public section
 

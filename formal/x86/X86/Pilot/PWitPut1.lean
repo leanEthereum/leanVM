@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.PWitS42
+public import X86.Pilot.PWitKit2
 
 /-!
 # `put_witness`: the `put` loop's facts and its end
@@ -15,7 +15,7 @@ namespace X86.Pilot.PWit
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.PutModel X86.Pilot.ExecScalarsMemCall
   X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsCuts X86.Pilot.Put X86.Pilot.PBits X86.Pilot.PWitWalks
-  X86.Code.F.Execute_put_witness
+  X86.Code.F.Execute_put_witness_80a08d3f
 
 @[expose] public section
 
@@ -89,32 +89,6 @@ theorem val_word (hM : MemAt N m (MOf m)) {i j : Nat} (hfi : Fits m i) (hj : j <
     word_congr fun t ht => by rw [← add_ofNat_add]; exact hg _ (by omega)⟩
 
 variable [XHost]
-
-theorem step65e {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (hfi : Fits m i)
-    {st : MachineState} {j : Nat} (hH : H65 k m i st j) (hj : j = lOf m) : Eventually (stepX) (Ret m) st := by
-  have hM := hpre.mem
-  obtain ⟨mw, hmw, he⟩ := hH.eff
-  have mF := fr_map hM he.kept
-  have hl32 : lOf m < 2 ^ 32 := Nat.mod_lt _ (by decide)
-  let E := Env.ofMachine st.data [(B m, 136)] (fun _ => 0) 0
-  have hwf : E.WF := by env_with [mF] []
-  have hm : Match E S65e st.data := by match_with using [S65e] [hH.fr.rsp] []
-  ok_split w65e_ok with k0 ax0 sp0 mem0
-  have h14 : E.regs .r14 = BitVec.ofNat 64 (16 * (lOf m - j)) := hH.r14
-  walk_open hp w65e hwf hH.pc hm [h14] [hj, hl32] as st1 hm1 hc1 hpc1
-  have hd1 : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf mem0
-  have hrets := rets_ok
-  simp only [Bool.and_eq_true] at hrets
-  obtain ⟨e1, e2, e3⟩ := exitR rfl hH.fr.words hH.fr.df mF.1 hm1 sp0 hrets.2 hpc1
-  have hax : reg st1.data .rax = 0 := by
-    show st1.data.regs.get64 _ = _; rw [reg_of hm1 ax0]; exact hH.rbx
-  refine .done _ ⟨e1, e2, fun i' hi' mw' h => ?_, e3⟩
-  obtain rfl := found_unique hfi.found hi'
-  unfold R0 at h
-  rw [← hj, hmw] at h
-  cases h
-  rw [hd1]
-  exact ⟨hax, he, hH.cnt⟩
 
 end
 

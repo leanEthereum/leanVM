@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ExecScalarsSetupWalks2
 public meta import X86.Pilot.ExecScalarsSetupWalks2
-public meta import X86.Code.F.Execute_execute_scalars
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Spec.Kit
 
 /-!
@@ -18,7 +18,7 @@ facts, decided.
 
 namespace X86.Pilot.ExecScalarsSetup
 
-open X86 X86.Sym X86.Code.F.Execute_execute_scalars
+open X86 X86.Sym X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
@@ -49,32 +49,8 @@ def putS (S : SState) (c : Nat) (lo hi : Sym) : Bool :=
     S.reg .rdi == some (.ptr 0 280) && S.reg .rsi == some (.lit c) && S.reg .rdx == some lo &&
     S.reg .rcx == some hi && keepS S [.r15, .rbx, .r14]
 
-theorem w118_f : putS w118.S0 0 (.load 1 0 8) (.load 1 8 8) = true := by decide +kernel
-theorem w123_f : putS w123.S1 1 (.load 1 16 8) (.load 1 24 8) = true := by decide +kernel
-
-/-- `w131`'s call of `vec![0; n]` with `out` at frame 912. -/
-theorem w131_f : (w131.S1.reg .rsp == some (.ptr 0 0) && w131.S1.regions == [1752, 100] &&
-    writesWithin w131.S1 [(0, 0, 8)] && w131.S1.reg .rdi == some (.ptr 0 920) && w131.S1.reg .rsi == some (.lit 0) &&
-    w131.S1.reg .rdx == some (.reg .rbx) && w131.S1.reg .rbp == some (.load 1 96 4) &&
-    w131.S1.reg .r12 == some (.load 0 32 8) && w131.S1.reg .r13 == some (.lit 0) &&
-    w131.S1.reg .r15 == some (.ptr 0 920) && keepS w131.S1 [.rbx, .r14]) = true := by decide +kernel
-
 /-- `B`, as `w142` reads it from the `Program`. -/
 def nS : Sym := .load 1 16 8
-
-/-- `w142`'s call of `__rust_alloc(16 B, 8)`, the `Advice`'s fields written. -/
-theorem w142_f : (w142.S1.reg .rsp == some (.ptr 0 0) && w142.S1.regions == [1752, 100] &&
-    writesWithin w142.S1 [(0, 0, 8), (0, 944, 964)] && w142.S1.reg .rdi == some (.bin .shl .W64 nS (.lit 4)) &&
-    w142.S1.reg .rsi == some (.lit 8) && w142.S1.reg .rbx == some (.bin .shl .W64 nS (.lit 4)) &&
-    w142.S1.reg .r14 == some nS && w142.S1.reg .r15 == some (.ptr 0 920) && keepS w142.S1 [.r12, .r13, .rbp] &&
-    loadSym w142.S1.mem 0 944 8 == .reg .r14 && loadSym w142.S1.mem 0 952 8 == .reg .rbx &&
-    loadSym w142.S1.mem 0 960 4 == .un .trunc .W32 (.reg .rbp)) = true := by decide +kernel
-
-/-- `w215`'s call of `__rust_alloc_zeroed(4 B, 4)`, frame 448 (`Fr + 440`) written `B`. -/
-theorem w215_f : (w215.S2.reg .rsp == some (.ptr 0 0) && w215.S2.regions == [1752, 100] &&
-    writesWithin w215.S2 [(0, 0, 8), (0, 448, 456)] && w215.S2.reg .rdi == some (.bin .mul .W64 nS (.lit 4)) &&
-    w215.S2.reg .rsi == some (.lit 4) && w215.S2.reg .rbx == some nS && keepS w215.S2 [.rbp, .r13, .r12, .r15] &&
-    loadSym w215.S2.mem 0 448 8 == .reg .r14) = true := by decide +kernel
 
 end
 

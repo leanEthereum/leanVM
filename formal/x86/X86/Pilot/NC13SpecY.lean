@@ -30,7 +30,7 @@ theorem tasks {k : Nat} (htask : TaskOkY k) {m : MachineData} (hpre : PreY m) {b
       (fun hT' => .inr ⟨bHi m b - (task + 1), by have := hT.hi; have := hT'.hi; omega, task + 1, hT', rfl⟩) .inl)
     ⟨task, hT, rfl⟩
 
-theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOkY k)
+theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOkY k)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : PreY m) {b : Nat}
     (st : MachineState) (hH : At22 k m b st) :
@@ -43,7 +43,7 @@ theorem block {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : Tas
 
 /-- **The contract** over `PreY`, given one turn of the task loop (`TaskOkY`), `stable_parallel::block` and
 `memcpy`. -/
-theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k) (htask : TaskOkY k)
+theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k) (htask : TaskOkY k)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) : Spec (Host.addrOf k) PreY Post := by
   intro m hpre

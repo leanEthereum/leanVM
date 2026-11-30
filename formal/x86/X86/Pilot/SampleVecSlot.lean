@@ -11,7 +11,7 @@ or writes `out` and returns (`exit`). Each step its own declaration, for the hea
 
 namespace X86.Pilot.SampleVec
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec_3beaba58 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.RustAllocKit X86.Pilot.SampleVecModel
 
 @[expose] public section

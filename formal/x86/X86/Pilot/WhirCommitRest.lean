@@ -7,7 +7,7 @@ public import X86.Pilot.WhirCommitSpec
 
 `RestOk` (`H50` to the return) through two more cuts:
 
-- `T120 i`: `AdditiveNttF64::standard`'s outer loop head (`.LWhir_commit_words_13`) with the steps `< i` done: `s`
+- `T120 i`: `AdditiveNttF64::standard`'s outer loop head (`.LWhir_commit_words_41efdcb8_13`) with the steps `< i` done: `s`
   (63 words at `G + 336`) is `sSt ld i`, rows `< i` written in the rows' block (`from_elem`'s `Vec` at `G + 16`, its
   pointer and length copied to `G + 40`, `G + 104`);
 - `D206`: the `divq` of `encode`'s `msg.len() / n_lanes` (directive 206), the twiddles' rows complete and the

@@ -37,6 +37,7 @@ use primitives::field::F128;
 /// - Signatures and children must be valid (children checked with [`AggregateProof::verify`]):
 ///   otherwise proving fails.
 /// - Call [`P::init`](Prover::init) once before the first.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn aggregate<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
     raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
@@ -58,6 +59,7 @@ pub fn aggregate<P: Prover>(
 
 /// [`aggregate`] on the guest `guest` in place of [`unified_guest`]: the guest as an argument, not a global.
 #[doc(hidden)]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn __aggregate_with<P: Prover>(
     guest: &Program,
     children: &[(AggregateClaims, AggregateProof)],

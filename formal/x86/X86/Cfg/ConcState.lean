@@ -10,10 +10,11 @@ the state and the step relation the multithreaded end statement is to be about.
 
 **The state** (`CState`): one shared data memory, threads by number, and the C library's allocator state (the live
 blocks, which only the C library reads or writes). A thread (`Thread`) is Kraken's `MachineData` for its registers,
-flags and DF (the `dmem` it carries is ignored: memory is shared), its program counter, its `%fs` base (thread-local
-storage; Kraken has none yet, see `conc-kraken.patch`) and its run state: running, blocked in `FUTEX_WAIT` on a word,
-exited, or aborted: the thread ended the process because an allocation request failed (**Abort**, an outcome of the
-allocator's oracle). As in the single-thread machine, Abort satisfies every goal: a goal `Q` is read `Q σ ∨ Aborted σ`.
+flags and DF (the `dmem` it carries is ignored: memory is shared; its `%fs` base, `Thread.fs`, is the register file's
+`fsBase`, which Kraken's `%fs:` addresses add and no instruction writes), its program counter and its run state:
+running, blocked in `FUTEX_WAIT` on a word, exited, or aborted: the thread ended the process because an allocation
+request failed (**Abort**, an outcome of the allocator's oracle). As in the single-thread machine, Abort satisfies
+every goal: a goal `Q` is read `Q σ ∨ Aborted σ`.
 
 **The step** (`cstep`): the scheduler is adversarial. Some thread must be able to run (a state where every thread is
 blocked is a deadlock, a fault), and whichever running thread runs, every outcome of its step must satisfy the goal.
@@ -46,13 +47,15 @@ inductive Status where
   A state with an aborted thread satisfies every goal (`Aborted`), as Abort does in the single-thread machine. -/
   | aborted
 
-/-- A thread: its registers, flags and DF (Kraken's; the `dmem` field is ignored), its program counter, its `%fs`
-base and its run state. -/
+/-- A thread: its registers (the `%fs` base among them), flags and DF (Kraken's; the `dmem` field is ignored), its
+program counter and its run state. -/
 structure Thread where
   cpu : MachineData
   pc : Int64
-  fs : BitVec 64
   status : Status
+
+/-- A thread's `%fs` base: its register file's, which Kraken's `%fs:` addresses use. -/
+def Thread.fs (t : Thread) : BitVec 64 := t.cpu.regs.fsBase.toBitVec
 
 /-- The machine: the shared data memory, the threads by number, and the C library's live blocks with their sizes. -/
 structure CState where

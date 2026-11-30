@@ -2,7 +2,7 @@ module
 
 public import X86.Cfg.SpecWLeavesC
 public import X86.Cfg.SpecWLeavesLoop
-public meta import X86.Code.F.Leaves
+public meta import X86.Code.F.Leaves_4f5325c5
 public meta import X86.Sym
 public meta import X86.Pilot.LeavesWalks
 
@@ -15,7 +15,7 @@ The pilot's `rStep` (`memcpy` into the frame), `cStep` (the output) over `wstep 
 
 namespace X86.Pilot.LeavesTail
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo X86.Pilot.LeavesCalls X86.Pilot.LeavesLoop
 open X86.Pilot.ReduceMap (red64)
 

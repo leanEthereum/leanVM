@@ -51,6 +51,7 @@ impl Proof {
     }
 
     /// The proof `bytes` encode, or `None` unless they are exactly one proof's encoding. Nothing is verified.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let mut input = Reader(bytes);
         let length = input.u32()? as usize;
@@ -70,6 +71,7 @@ impl Proof {
 
 /// Prune a phase into its octopus: the fewest siblings that authenticate all its paths together, a sibling being left
 /// out where another path's node gives it. No hashing.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
     assert!(!paths.is_empty(), "a Merkle phase opens at least one path");
     let (height, leaf_words) = (paths[0].siblings.len(), paths[0].leaf.len());
@@ -115,6 +117,7 @@ fn write_phase(out: &mut Vec<u8>, paths: &[MerklePath]) {
 
 /// Unprune a phase's octopus back into its paths, hashing the nodes they share. Nothing is authenticated here, the
 /// verifier checks every path; what is refused is anything but the one encoding of a phase within the bounds.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
     let count = input.u32().filter(|&count| count as usize <= MAX_QUERIES)?;
     let mut queries = Vec::with_capacity(count as usize);

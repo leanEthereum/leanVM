@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Transcript_replay_sumcheck
-public meta import X86.Code.F.Transcript_replay_sumcheck
+public import X86.Code.F.Transcript_replay_sumcheck_d20929a6
+public meta import X86.Code.F.Transcript_replay_sumcheck_d20929a6
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ store (35) or the call to `grow_one`; `wT`: the store (region 2 the slot), to th
 
 namespace X86.Pilot.ReplayScWalks
 
-open X86 X86.Sym X86.Code.F.Transcript_replay_sumcheck
+open X86 X86.Sym X86.Code.F.Transcript_replay_sumcheck_d20929a6
 
 @[expose] public section
 

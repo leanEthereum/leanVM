@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC37T2
 public import X86.Pilot.SpecExtendWith2Defs
-public import X86.Code.F.Spec_extend_with_2
+public import X86.Code.F.Spec_extend_with_e5b0e19e
 
 /-!
 # `induce_basis`' tables task: `low.resize(L8, 0)`
@@ -17,7 +17,7 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def sewL : Label := X86.Code.F.Spec_extend_with_2.sym
+def sewL : Label := X86.Code.F.Spec_extend_with_e5b0e19e.sym
 
 theorem apart_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha : NoWrap a n) (hb : NoWrap b k)
     (h : ∀ i < n, ¬InRange b k (a + BitVec.ofNat 64 i)) : Apart a n b k := by

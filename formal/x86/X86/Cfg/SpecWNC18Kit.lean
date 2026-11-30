@@ -13,7 +13,7 @@ below its frame (`lvWin`). Each walk's writes by a fresh decision (`*_w`).
 
 namespace X86.Pilot.NC18Walks
 
-open X86.Sym X86.Code.F.New_call_18
+open X86.Sym X86.Code.F.New_call_d408634f
 
 @[expose] public section
 

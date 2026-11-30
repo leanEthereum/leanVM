@@ -14,7 +14,7 @@ writes decided by `run_w`).
 
 namespace X86.Pilot.WhirRow
 
-open X86.Sym X86.Code.F.Whir_lanes_row
+open X86.Sym X86.Code.F.Whir_lanes_row_5dede984
 
 @[expose] public section
 
@@ -69,7 +69,7 @@ end X86.Pilot.WhirRow
 
 namespace X86.Pilot.WhirRow8
 
-open X86.Sym X86.Code.F.Whir_lanes_row_2
+open X86.Sym X86.Code.F.Whir_lanes_row_47b037e3
 
 @[expose] public section
 
@@ -128,7 +128,7 @@ open X86.Sym X86.Pilot.MulBaseUnreduced
 @[expose] public section
 
 /-- The block's writes: the output only. -/
-theorem run_w : (exec X86.Code.F.Mul_base_unreduced.code S0).map (fun p => writesWithin p.1 [(1, 0, 256)]) =
+theorem run_w : (exec X86.Code.F.Mul_base_unreduced_c2f8be89.code S0).map (fun p => writesWithin p.1 [(1, 0, 256)]) =
     some true := by decide +kernel
 
 section
@@ -138,7 +138,7 @@ variable [XHost]
 abbrev Wt (m : MachineData) : BitVec 64 → Prop := InRange (reg m .rdi) 256
 
 /-- **The contract**, every step writing only the output. -/
-theorem specW {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced.code k) : SpecW (Host.addrOf k) Pre Wt PostS := by
+theorem specW {k : Nat} (hp : Placed X86.Code.F.Mul_base_unreduced_c2f8be89.code k) : SpecW (Host.addrOf k) Pre Wt PostS := by
   intro m hpre
   obtain ⟨hmi, hni, hai, hmo, hno, hao, hms, hns, hio, his, hos⟩ := hpre
   let R : List (BitVec 64 × Nat) := [(reg m .rsi, 128), (reg m .rdi, 256), (rspOf m, 8)]

@@ -59,7 +59,7 @@ structure GpD (d : MachineData) (G : BitVec 64) (n : Nat) : Prop where
   oMap : Mapped d.dmem G (8 * n)
   oNw : NoWrap G (8 * n)
   oRo : ∀ p, InRange G (8 * n) p → ¬gpRo d p
-  call : callOf d = Labels.label X86.Code.F.New_call_40.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_390ccfe5.sym
 
 section
 variable {d m1 : MachineData} {G : BitVec 64} {n s e : Nat}
@@ -184,7 +184,7 @@ end
 
 /-- **`Tasks` from `New_call_40`'s contract.** -/
 theorem gpTasks {d : MachineData} {G : BitVec 64} {n : Nat}
-    (h40 : Spec (Labels.label X86.Code.F.New_call_40.sym) GPowersTask.Pre GPowersTask.Post) (hD : GpD d G n) :
+    (h40 : Spec (Labels.label X86.Code.F.New_call_390ccfe5.sym) GPowersTask.Pre GPowersTask.Post) (hD : GpD d G n) :
     Tasks gpF d := by
   have h' : Spec (callOf d) GPowersTask.Pre GPowersTask.Post := by rw [hD.call]; exact h40
   exact tasks_of h' (fun _ _ _ hs he hi => gp_pre hD hi hs he) fun _ _ _ _ hs he hi hq => gp_out hD hi hs he hq

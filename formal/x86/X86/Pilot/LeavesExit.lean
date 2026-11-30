@@ -11,7 +11,7 @@ The pops and the return (`wX`), from `EX`.
 
 namespace X86.Pilot.LeavesExit
 
-open X86.Sym X86.Code.F.Leaves X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
+open X86.Sym X86.Code.F.Leaves_4f5325c5 X86.Pilot.LeavesWalks X86.Pilot.LeavesModel X86.Pilot.LeavesInv
   X86.Pilot.LeavesGeo
 
 @[expose] public section

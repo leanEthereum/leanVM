@@ -13,7 +13,7 @@ public import X86.Cfg.SpecWBlock
 
 namespace X86.Pilot.GrindTask
 
-open X86.Sym X86.Code.F.New_call_29
+open X86.Sym X86.Code.F.New_call_6d209e4f
 open X86.Pilot.KeccakF (rcL rcBytes tbl lanesAt)
 open X86.Pilot.PermuteAvx2 (m0L m1L maskBytes)
 
@@ -208,7 +208,7 @@ theorem innerW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       rcases hH.acc with ⟨h1, -⟩ | ⟨-, hn⟩
       · rw [hax] at h1; exact absurd h1 (by decide)
       · exact hn
-    have hpc'' : st'.pc = Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce" ∧
+    have hpc'' : st'.pc = Labels.label "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce" ∧
       retOf st'.data = Host.addrOf (k + 56) := hpc'
     simp only [regsAre, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, beq_iff_eq] at hrg3
     obtain ⟨hdi, hsi, hdx, hcx, h8, hsp, h15, h12, -, h14, hbx, hbp⟩ := hrg3
@@ -411,8 +411,8 @@ theorem postFNW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
 /-- **The contract**: placed anywhere, the task writes each block's first hit, `block`'s and `first_nonce`'s
 contracts hypotheses. -/
 theorem specW {k : Nat} (hp : Placed code k)
-    (hblk : SpecW (Labels.label "_RNvCs48I2BCgYXOC_15stable_parallel5block") Block.Pre Block.Wt Block.Post)
-    (hfn : SpecW (Labels.label "_RNvNtCs2PBT4gprX9H_9keccak2565lanes11first_nonce") FirstNonce.Pre FirstNonce.Wt
+    (hblk : SpecW (Labels.label "_RNvCs6Asrera4wPK_15stable_parallel5block") Block.Pre Block.Wt Block.Post)
+    (hfn : SpecW (Labels.label "_RNvNtCsdMKr2rK1sPb_9keccak2565lanes11first_nonce") FirstNonce.Pre FirstNonce.Wt
       FirstNonce.Post) :
     SpecW (Host.addrOf k) Pre Wt Post := by
   intro m hpre

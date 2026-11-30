@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.HashFromState
 public import X86.Pilot.SpongeNew
-public import X86.Code.F.Hash_keccak_hash
-public meta import X86.Code.F.Hash_keccak_hash
+public import X86.Code.F.Hash_keccak_hash_82f82e2e
+public meta import X86.Code.F.Hash_keccak_hash_82f82e2e
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ written. The digest at RDI, `data` at RSI with its length in RDX. The model and 
 
 namespace X86.Pilot.KeccakHash
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_hash
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_hash_82f82e2e
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl
   lanesAt)
 open X86.Pilot.Finalize (zS zS_eval xb1 xb128)

@@ -12,7 +12,7 @@ From `P25`: with no vector, the rounds' counter to the head (`H (t + 1)`) or the
 namespace X86.Pilot.ReplaySc
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck
+open X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck_d20929a6
 open X86.Model.Sponge
 
 @[expose] public section

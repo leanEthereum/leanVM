@@ -18,7 +18,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
 open X86.Pilot.LeafBalanceCongr X86.Pilot.LeafBalanceLayer
 open X86.Pilot.StackOpenDefs (at' psOf PsBytes esAt vecE eAt)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -92,20 +92,6 @@ structure A1146 (m : MachineData) (al : List V) (be : V) (point : List V) (ls : 
   msg : ∀ t < 3, ∀ c < 4, eAt st.data.dmem (fa m (1216 + 64 * t)) c = msgOf L r point j t c
 
 variable (Kc Kg D : Nat)
-
-/-- **The pass's values** at `Q1096`: the partials' words XORed are the messages; with `r`, the spare buffers hold
-the folded rows. -/
-def PassVals : Prop := ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st0 d1 st,
-  Q1096 C I k K D m al be point ls lam j r L chi p st0 d1 st →
-  (∀ t < 3, ∀ c < 4, pair (parW st.data.dmem p (nbOf L) (64 * t + 16 * c + 8))
-    (parW st.data.dmem p (nbOf L) (64 * t + 16 * c)) = msgOf L r point j t c) ∧
-  (∀ x, r = some x → ∀ t < 3, vecE st.data.dmem (fa m (544 + 24 * t)) =
-    ((passAll L r (eqOf point j)).1.rows.getD t []))
-
-/-- **The rest of a round past the messages' copy** (1146 on). -/
-def R1146 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi st,
-  A1146 C I k K m al be point ls lam j r L chi st →
-  Eventually stepX (RoundEnd C I k K m al be point ls lam j chi) st
 
 end
 

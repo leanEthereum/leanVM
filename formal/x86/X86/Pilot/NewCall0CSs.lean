@@ -23,14 +23,14 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **A `skip_samples` call** from a walk's leaf. -/
 theorem ss_call {k ret c : Nat} {env : Env}
-    (hss : Spec (Labels.label X86.Code.F.Skip_samples.sym) SkipSamples.PreImg RVSkipS.Post2)
+    (hss : Spec (Labels.label X86.Code.F.Skip_samples_42bcc216.sym) SkipSamples.PreImg RVSkipS.Post2)
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {x : WS} (hT : TG m i x st.data.dmem) {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m lim))
     (hk1 : Kept st.data.dmem st1.data.dmem) (hdf1 : st1.data.df = st.data.df)
     (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8) (hrdi : reg st1.data .rdi = T m)
     (hrsi : reg st1.data .rsi = BitVec.ofNat 64 c) (hc64 : c < 2 ^ 64) (hc0 : c ≠ 0)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Skip_samples.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Skip_samples_42bcc216.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim m lim q ∨ SkW m q) →

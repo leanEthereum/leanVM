@@ -85,26 +85,6 @@ theorem x_hdr {q : BitVec 64} (hx : X q) {o n : Nat} (hH : o = 272 ∧ n = 144 �
   · rw [inF (own.fresh b' (List.mem_append_right _ hb')) hq'] at hm
     exact absurd hm (by decide)
 
-/-- **The `Mem` and the `GPow` through the change.** -/
-theorem bkeep (gi : GInv GR d (gG m)) (mi : MemInv d (mM m)) (hf : SameOutside d d' X)
-    (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) :
-    MemInv d' (mM m) ∧ memOf d' (mM m) = memOf d (mM m) ∧ memBlocks d' (mM m) = memBlocks d (mM m) ∧
-      GInv GR d' (gG m) ∧ GR.dec d' (gG m) = GR.dec d (gG m) ∧ GR.blk d' (gG m) = GR.blk d (gG m) := by
-  have hF := fr_nw hs
-  have hMn : NoWrap (mM m) 144 := by
-    unfold NoWrap; unfold mM at'; rw [X86.Sym.toNat_add_ofNat _ _ (by omega)]; omega
-  have hGn : NoWrap (gG m) 96 := by
-    unfold NoWrap; unfold gG at'; rw [X86.Sym.toNat_add_ofNat _ _ (by omega)]; omega
-  obtain ⟨mi', md, mb⟩ := MemInv.keepL mi hMn hf (fun q hx => ⟨fun hq => x_hdr hs hkm own hX hx (.inl ⟨rfl, rfl⟩) hq,
-    fun ⟨b, hb, hq⟩ => x_blk own hX hx (List.mem_append_left _ hb) hq⟩)
-    (fun b hb h0 => hlv _ (first_some (mi.own b hb h0).1 (Nat.pos_of_ne_zero h0)))
-  obtain ⟨gi', gd, gb⟩ := GInv.keepL gi
-    (fun i hi => hf _ fun hx => x_hdr hs hkm own hX hx (.inr ⟨rfl, rfl⟩) (X86.inRange_add hGn hi))
-    (fun b hb i hi => hf _ fun hx => x_blk own hX hx (List.mem_append_right _ hb)
-      (X86.inRange_add (GR.own _ _ gi.ok b hb).2 hi))
-    (fun b hb h0 hl => by rw [hlv _ (first_some (GR.own _ _ gi.ok b hb).1 (Nat.pos_of_ne_zero h0))]; exact hl)
-  exact ⟨mi', md, mb, gi', gd, gb⟩
-
 end
 
 /-- **The owned blocks with a new one**, fresh when nonempty. -/

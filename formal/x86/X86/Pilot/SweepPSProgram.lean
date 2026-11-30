@@ -3,9 +3,9 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.ReplaySc
-public import X86.Code.F.Transcript_replay_sumcheck
+public import X86.Code.F.Transcript_replay_sumcheck_d20929a6
 public import X86.Pilot.DigH
-public import X86.Code.F.Hints_digit_hints
+public import X86.Code.F.Hints_digit_hints_05ea7afd
 
 /-!
 # Sweep PS in the program
@@ -22,18 +22,18 @@ namespace X86.Pilot
 /-- `verifier::transcript::replay_sumcheck`: its contract at its address in the program, libc's allocator
 succeeding. -/
 theorem transcriptReplaySumcheck [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck.offset) ReplaySc.Pre ReplaySc.Post :=
-  ReplaySc.spec (X86.Code.F.Transcript_replay_sumcheck.placed h)
-    (Spec.at_entry (X86.Code.F.Skip_scalars.placed h) X86.Code.F.Skip_scalars.entry_at (skipScalars h))
-    (Spec.at_entry (X86.Code.F.Sample_2.placed h) X86.Code.F.Sample_2.entry_at (spongeSample h))
-    (Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at (GrowNN.growOne_12 h hlibc))
+    Spec (Host.addrOf X86.Code.F.Transcript_replay_sumcheck_d20929a6.offset) ReplaySc.Pre ReplaySc.Post :=
+  ReplaySc.spec (X86.Code.F.Transcript_replay_sumcheck_d20929a6.placed h)
+    (Spec.at_entry (X86.Code.F.Skip_scalars_b37c0158.placed h) X86.Code.F.Skip_scalars_b37c0158.entry_at (skipScalars h))
+    (Spec.at_entry (X86.Code.F.Sample_527dd245.placed h) X86.Code.F.Sample_527dd245.entry_at (spongeSample h))
+    (Spec.at_entry (X86.Code.F.Grow_one_24935e26.placed h) X86.Code.F.Grow_one_24935e26.entry_at (GrowNN.growOne_12 h hlibc))
 
 /-- `aggregation::hints::digit_hints`: its contract at its address in the program, libc's allocator succeeding. -/
 theorem hintsDigitHints [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Hints_digit_hints.offset) DigH.Pre DigH.Post :=
-  DigH.spec (X86.Code.F.Hints_digit_hints.placed h)
-    (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h))
-    (Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at (GrowNN.growOne_12 h hlibc))
+    Spec (Host.addrOf X86.Code.F.Hints_digit_hints_05ea7afd.offset) DigH.Pre DigH.Post :=
+  DigH.spec (X86.Code.F.Hints_digit_hints_05ea7afd.placed h)
+    (Spec.at_entry (X86.Code.F.Field_g_pow_4c6df8db.placed h) X86.Code.F.Field_g_pow_4c6df8db.entry_at (fieldGPow h))
+    (Spec.at_entry (X86.Code.F.Grow_one_24935e26.placed h) X86.Code.F.Grow_one_24935e26.entry_at (GrowNN.growOne_12 h hlibc))
 
 end
 

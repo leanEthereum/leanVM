@@ -12,10 +12,8 @@ call as `dispatch_step` and `adispatch_step` do. `tasksW_of` and `tasksWA_of` bu
 task's `SpecW` or `SpecWX` theorem, as `tasks_of` and `tasksA_of` build `Tasks` and `TasksA` from its `Spec`.
 
 `taskSpecs_of_tasksW` links the contract to the concurrency layer: `TasksW` gives the layer's task obligation
-(`TaskSpecs`) for `toConc F m`. The lifts that take it (`MTLift*`) are conditional on a pool obligation the ingested
-program cannot meet, where `dispatch` is a `ud2` trap (`poolCode2_dead`, `X86.Pilot.MTPoolTrap`); they become meaningful
-once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which needs Kraken's `lock xadd`, `lock inc`
-and `lock dec` (a decision not made).
+(`TaskSpecs`) for `toConc F m`. The lifts that take it (`MTLift*`) are conditional on the pool's obligation for its
+ingested code, not proved yet.
 -/
 
 namespace X86.Pilot.MTBridge

@@ -1,9 +1,10 @@
 module
 
+public import X86.Code.F.Grind_from_2ec41040
 public import X86.Pilot.GrindFrom0
 public import X86.Cfg.Tac2
-public import X86.Code.F.Grind
-public meta import X86.Code.F.Grind
+public import X86.Code.F.Grind_ce796b59
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-!
@@ -16,7 +17,7 @@ the call, the pops. The contract at zero bits: every byte outside the stack as i
 
 namespace X86.Pilot.GrindZero
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Grind
+open X86 X86.Sym X86.Cfg X86.Code.F.Grind_ce796b59
 open X86.Pilot.GrindFrom0 (keeps)
 
 @[expose] public section
@@ -61,7 +62,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(8, reg m .rbx), (16, reg m .r14), (24, reg m .r15), (32, word m.dmem (rspOf m))]
 
 /-- `grind_from`'s label. -/
-def gfL : Label := X86.Code.F.Grind_from.sym
+def gfL : Label := X86.Code.F.Grind_from_2ec41040.sym
 
 /-- **The contract** at zero bits, `grind_from`'s at its label. -/
 theorem spec {k : Nat} (hp : Placed code k) (hgf : Spec (Labels.label gfL) GrindFrom0.Pre GrindFrom0.Post) :

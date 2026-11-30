@@ -11,7 +11,7 @@ From a task's head through `memset` (`tstep`), to its first vector or past it wh
 
 namespace X86.Pilot.MessageSteps3
 
-open X86.Sym X86.Code.F.New_call_14 X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
+open X86.Sym X86.Code.F.New_call_9c1f59df X86.Pilot.MessageWalks X86.Pilot.MessageModel X86.Pilot.MessageSteps
 open X86.Pilot.MessageSteps2
 
 @[expose] public section

@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.LayoutBuildLanesSpare
+public import X86.Pilot.LayoutBuildLanesWin
 
 /-!
 # `cpu::layout::build`: the windows final are the model's

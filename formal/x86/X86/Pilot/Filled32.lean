@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.New_call_34
-public meta import X86.Code.F.New_call_34
+public import X86.Code.F.New_call_2d27f094
+public meta import X86.Code.F.New_call_2d27f094
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ read again from the value each turn. One walk per slot, the slot and the value r
 
 namespace X86.Pilot.Filled32
 
-open X86.Sym X86.Code.F.New_call_34
+open X86.Sym X86.Code.F.New_call_2d27f094
 
 @[expose] public section
 

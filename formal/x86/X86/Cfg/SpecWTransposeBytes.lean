@@ -11,7 +11,7 @@ The pilot's `seg`, `entry`, `final`, `spec` over `wstep (Wt m0)`: the walks writ
 
 namespace X86.Pilot.TransposeBytes
 
-open X86.Sym X86.Code.F.X86_transpose_bytes X86.Pilot.VecBytes
+open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 
 @[expose] public section
 

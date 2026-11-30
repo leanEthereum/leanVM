@@ -3,8 +3,8 @@ module
 public import X86.Pilot.NC6Walks
 public import X86.Pilot.Block
 public import X86.Pilot.PairValuesModel
-public import X86.Code.F.Table_pair_values
-public import X86.Code.F.Stable_parallel_block
+public import X86.Code.F.Table_pair_values_4db91217
+public import X86.Code.F.Stable_parallel_block_433b8b13
 
 /-!
 # `New_call_6`, the pool task of `table::write_pairs`: the model and the contract
@@ -25,12 +25,12 @@ writes (`XT`), at the call's registers, its precondition holds and its result is
 
 namespace X86.Pilot.NC6Model
 
-open X86.Sym X86.Code.F.New_call_6 X86.Pilot.NC6Walks
+open X86.Sym X86.Code.F.New_call_2f8a699f X86.Pilot.NC6Walks
 
 @[expose] public section
 
-def blockL : Label := X86.Code.F.Stable_parallel_block.sym
-def pvL : Label := X86.Code.F.Table_pair_values.sym
+def blockL : Label := X86.Code.F.Stable_parallel_block_433b8b13.sym
+def pvL : Label := X86.Code.F.Table_pair_values_4db91217.sym
 
 /-- The XOR of `f k` for `k < n`. -/
 def xs : Nat → (Nat → BitVec 64) → BitVec 64

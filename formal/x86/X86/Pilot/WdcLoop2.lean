@@ -8,7 +8,7 @@ public import X86.Pilot.WdcLoop
 
 namespace X86.Pilot.WdcLoop2
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_derive_config
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_derive_config_72b21fcd
 open X86.Pilot.WdcWalks X86.Pilot.WdcWalks2 X86.Pilot.WdcModel X86.Pilot.WdcKit X86.Pilot.WdcEntryKit
 open X86.Pilot.WdcKit2 X86.Pilot.WdcLoopKit X86.Pilot.WdcGrow X86.Pilot.WdcLoop
 

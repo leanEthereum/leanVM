@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.GFrSetup
-public import X86.Code.F.Absorb
-public meta import X86.Code.F.Grind_from
+public import X86.Code.F.Absorb_b294ecf2
+public meta import X86.Code.F.Grind_from_836b3d50
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ The copy's header (the challenge's tag, the count) and `absorb(copy, 0, 0, 4)` (
 namespace X86.Pilot.GFr
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Model.Keccak X86.Pilot.ProverTr
-  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from
+  X86.Pilot.GrindN X86.Pilot.GFrWalks X86.Code.F.Grind_from_836b3d50
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.AddScalar (selfOf keep_of)
 
@@ -25,7 +25,7 @@ section
 variable [AllocModel] [XHost]
 
 /-- `absorb`'s label. -/
-def absL : Label := X86.Code.F.Absorb.sym
+def absL : Label := X86.Code.F.Absorb_b294ecf2.sym
 
 omit [XHost] in
 /-- `SFix` through writes in the stack window missing `bits`' byte and the entry's words. -/

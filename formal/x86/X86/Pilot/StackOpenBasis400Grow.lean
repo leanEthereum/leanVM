@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.StackOpenBasis400Push
+public import X86.Pilot.StackOpenBasis400Terms
 
 /-!
 # `stack_open::open`'s basis: pattern `j`'s claims' block moved by `grow_one`, in memory

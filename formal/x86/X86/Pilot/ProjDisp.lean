@@ -1,6 +1,13 @@
 module
 
-public import X86.Pilot.ProjSteps3
+public import X86.Pilot.ProjCuts
+public import X86.Pilot.ProjWalks
+public import X86.Code.F.Project_97fe86b2
+public import X86.Sym
+public import X86.Pilot.ProjVal
+public import X86.Pilot.ProjKit
+public import X86.Pilot.ProjKit2
+public import X86.Pilot.RustAllocKit
 public import X86.Pilot.DispatchAlloc
 
 /-!

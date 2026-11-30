@@ -3,7 +3,7 @@ module
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.AddTermProgram
 public import X86.Pilot.AddProd
-public import X86.Code.F.Add_product
+public import X86.Code.F.Add_product_c8be44e2
 
 /-!
 # Sweep Y2 in the program
@@ -19,11 +19,11 @@ namespace X86.Pilot
 /-- `constraints::Form::add_product` (`stable_lean_vm_core`): its contract at its address in the program, `grow_one`'s
 and `add_term`'s discharged, libc's allocator succeeding. -/
 theorem formAddProduct [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Add_product.offset) AddProd.Pre AddProd.Post :=
-  AddProd.spec (X86.Code.F.Add_product.placed h)
-    (Spec.at_entry (X86.Code.F.Grow_one_15.placed h) X86.Code.F.Grow_one_15.entry_at
+    Spec (Host.addrOf X86.Code.F.Add_product_c8be44e2.offset) AddProd.Pre AddProd.Post :=
+  AddProd.spec (X86.Code.F.Add_product_c8be44e2.placed h)
+    (Spec.at_entry (X86.Code.F.Grow_one_f0b66d40.placed h) X86.Code.F.Grow_one_f0b66d40.entry_at
       (GrowNN.growOne_16 h hlibc))
-    (Spec.at_entry (X86.Code.F.Constraints_add_term.placed h) X86.Code.F.Constraints_add_term.entry_at
+    (Spec.at_entry (X86.Code.F.Constraints_add_term_8066f1a7.placed h) X86.Code.F.Constraints_add_term_8066f1a7.entry_at
       (GrowNN.constraintsAddTerm h hlibc))
 
 end

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ADRows0
 import all X86.Pilot.ADWalks
-public meta import X86.Code.F.Deferred_aggregate_deferred_claims
+public meta import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ open X86 X86.Model X86.Model.Keccak X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86
 open X86.Pilot.MallocKit X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.ADDefs X86.Pilot.ADCuts X86.Pilot.ADKit
 open X86.Pilot.ADKit2 X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADChild X86.Pilot.ADGrind X86.Pilot.ADLow
 open X86.Pilot.ADHigh X86.Pilot.ADLR X86.Pilot.SampleVecModel
-open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims
+open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 
 @[expose] public section
 
@@ -106,90 +106,6 @@ omit [XHost] [AllocModel] in
 /-- The table's length as a word. -/
 theorem nW_word (m : MachineData) : reg m .rdx = BitVec.ofNat 64 (nW m) := by
   unfold nW; simp
-
-/-- **Past the tenth round** (333 to 344): the walk, `from_elem` of the rows. -/
-theorem step333r {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K Kc m) {n : Nat} {st : MachineState}
-    (hA : A333 k K m n 9 st) : Eventually stepX (B344 k K m n) st := by
-  obtain ⟨hr0, h4, hal, hw4⟩ := r0_nat hpre
-  obtain ⟨h1, h2, h3, hw, hg, hs', hr, h8⟩ := geo hpre
-  have hR := r0_map hpre hA.rd.bd.ko
-  let E := Env.ofMachine st.data [(R0 m, 1032)] (fun _ => 0) (Host.addrOf (k + 344)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨hR, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : rspOf st.data = R0 m + BitVec.ofNat 64 8 := hA.rd.bd.rsp.trans (r0_8 m).symm
-  have hbx : st.data.regs.get64 .rbx = R0 m + BitVec.ofNat 64 496 := hA.rbx.trans (r0_fa m rfl).symm
-  have h14 : st.data.regs.get64 .r14 = R0 m + BitVec.ofNat 64 240 := hA.r14.trans (r0_fa m rfl).symm
-  have h12 : st.data.regs.get64 .r12 = R0 m + BitVec.ofNat 64 64 := hA.r12.trans (r0_fa m rfl).symm
-  have h13 : st.data.regs.get64 .r13 = R0 m + BitVec.ofNat 64 112 := hA.r13.trans (r0_fa m rfl).symm
-  have hm : Match E S333 st.data := by match_with using [S333] [hrsp, hbx, h12, h13, h14] []
-  ok_split w333_ok with k0 bx0 sp0 r120 r130 r140 r150 m0 rg0 k1 bx1 sp1 r121 r131 r141 r151 m1 rg1 k2 bx2 si2 di2
-    bp2 sp2 r122 r132 r142 r152 ra2 ww2 rg2
-  have hv17 := hpre.v17
-  have hv40 := hpre.v40
-  have hpw := hpre.pow2
-  have hl40 : E.load 0 40 8 = BitVec.ofNat 64 (nW m) := by
-    rw [load_eq (r := 0) rfl hR.1 (by decide), r0_fa m (o := 32) rfl]
-    exact (hA.rd.ws (32, reg m .rdx) (by simp [wsT])).trans (nW_word m)
-  have hl40' : E.load 0 40 8 = BitVec.ofNat 64 (2 ^ vars m) := by rw [hl40, hpw]
-  have hcl : 10 - 9 < 2 ^ 64 := by decide
-  have hcnd := fun {b : Bool} => c333 E (b := b) (c := 10 - 9) (by omega) hcl hA.r15
-  refine walk_then hp w333 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => ?_,
-    fun st1 ⟨hm1, hc1, hpc1⟩ => ?_, fun st1 ⟨hm1, hc1, hpc1⟩ => ?_, trivial⟩
-  · exfalso
-    have := hcnd hc1.1
-    simp at this
-  · exfalso
-    have := slot_cond E hv17 hv40 hl40' hc1.1
-    simp at this
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
-  have hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m [(0, 0, 8)]) := frR hm1 hwf ww2 (r := 0) rfl (by decide)
-  have hsp1 : rspOf st1.data = R0 m := (reg_of hm1 sp2).trans (ptr0 rfl)
-  have hdi1 : reg st1.data .rdi = fa m 128 := (reg_of hm1 di2).trans ((eval_ptr rfl 136).trans (r0_fa m rfl))
-  have hnwlt : nW m < 2 ^ 64 := by rw [hpw]; exact Nat.pow_lt_pow_right (by decide) (by omega)
-  have hsi1 : (reg st1.data .rsi).toNat = nW m / 2 ^ 10 := by
-    rw [show reg st1.data .rsi = BinOp.apply .shr .W64 (E.load 0 40 8) (BitVec.ofNat 64 10) from reg_of hm1 si2,
-      shr_eval _ 10 rfl, hl40, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnwlt]
-  have hlim : ∀ q, InLim m [(0, 0, 8)] q → (R0 m).toNat ≤ q.toNat ∧ q.toNat < (R0 m).toNat + 8 :=
-    fun q ⟨p, hp, x, y⟩ => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp; subst hp; dsimp only at x y; omega
-  have hko1 : KeptOut m.dmem st1.data.dmem (InRange (sBlk m).1 (sBlk m).2) := hA.rd.bd.ko.trans hk1
-  obtain ⟨hH1, hv1⟩ := walkL hpre hA.rd.hp hf1 hk1
-  have hlv1 : ∀ q, live st1.data.dmem q = live st.data.dmem q := fun q =>
-    live_eq hf1 (fun i hi hx => win_reg hpre (by have := hlim _ hx; omega) (by have := hlim _ hx; omega) i hi rfl) q
-  have hn16 : 16 * (reg st1.data .rsi).toNat ≤ 9223372036854775800 := by
-    rw [hsi1, hpw]
-    have : 2 ^ vars m / 2 ^ 10 ≤ 2 ^ 40 := Nat.le_trans (Nat.div_le_self _ _)
-      (Nat.pow_le_pow_right (by decide) hv40)
-    omega
-  refine call_leaf hpc1 hc.fe (fe_pre hpre (win_map hpre hko1) (by rw [hm1.df]; exact hA.rd.bd.df.trans hpre.df) hsp1
-    (by decide) hdi1 hn16) fun st2 hpc2 hsp2 hq => .done _ ?_
-  obtain ⟨hB2, hH2, hlen2, hz2, hvs2, hfr2, hcs2, -⟩ := fe_gen hpre hA.rd.bd (o := 128) (by decide)
-    (hs := hs3 m) (fun v hv => by
-      simp only [hs3, List.mem_cons, List.not_mem_nil, or_false] at hv
-      rcases hv with rfl | rfl | rfl | rfl
-      · exact .inl rfl
-      · exact .inr ⟨232, rfl, by decide, by decide⟩
-      · exact .inr ⟨56, rfl, by decide, by decide⟩
-      · exact .inr ⟨104, rfl, by decide, by decide⟩) hH1 hf1 (lim_lo hpre (by decide)) hk1 hm1.df hlv1 hsp1 hdi1
-    hsp2 hq
-  have hrc : RC K m n st2 := by
-    refine RC.keep hpre ⟨hA.rd.bd, hA.nonce, hA.rd.fs, hA.rd.ms, hA.rd.cs, hA.rd.us, hA.rd.lw, fun p hp =>
-      hA.rd.ws p (by
-        simp only [wsU, wsT, List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
-        rcases hp with h | h | h | h <;> simp [h])⟩ hB2
-      (fun v hv => (hvs2 v hv).trans (hv1 v hv)) fun q hq => ?_
-    unfold InFr at hq
-    rw [hfr2 q (by omega) (by omega) (by omega)]
-    exact hf1 q fun hx => by have := hlim q hx; omega
-  refine ⟨hpc2, hrc, hH2, by rw [hz2, hsi1], ?_, ?_, ?_, ?_, ?_⟩
-  · refine (hcs2 .rbp rfl).trans ((reg_of hm1 bp2).trans ?_)
-    apply BitVec.eq_of_toNat_eq
-    show (BinOp.apply .shr .W64 (E.load 0 40 8) (BitVec.ofNat 64 14)).toNat = _
-    rw [shr_eval _ 14 rfl, hl40, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnwlt,
-      Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hnwlt)]
-  · exact (hcs2 .r12 rfl).trans ((reg_of hm1 r122).trans hl40)
-  · exact (hcs2 .r13 rfl).trans ((reg_of hm1 r132).trans ((eval_ptr rfl 112).trans (r0_fa m rfl)))
-  · exact (hcs2 .r14 rfl).trans ((reg_of hm1 r142).trans ((eval_ptr rfl 240).trans (r0_fa m rfl)))
-  · exact (hcs2 .rbx rfl).trans ((reg_of hm1 bx2).trans ((eval_ptr rfl 496).trans (r0_fa m rfl)))
 
 end
 

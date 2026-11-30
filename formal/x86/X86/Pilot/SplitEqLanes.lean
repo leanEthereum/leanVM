@@ -5,8 +5,8 @@ public import X86.Pilot.AccReduce
 public import X86.Pilot.Partial16
 public import X86.Pilot.LayerMulAdd
 public import X86.Sym.ByteChain
-public import X86.Code.F.Lanes
-public meta import X86.Code.F.Lanes
+public import X86.Code.F.Lanes_1083684c
+public meta import X86.Code.F.Lanes_1083684c
 public meta import X86.Sym
 
 /-!
@@ -21,15 +21,15 @@ splat and `mul_unreduced`'s accumulator live there; `Acc8::reduce` writes the ou
 
 namespace X86.Pilot.SplitEqLanes
 
-open X86.Sym X86.Code.F.Lanes
+open X86.Sym X86.Code.F.Lanes_1083684c
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.LayerMulAdd (mulE)
 
 @[expose] public section
 
-def partL : Label := "_RINvNtCskB3gjX9qNab_17stable_primitives11multilinear7partialNtNtNtB4_5field8gf2_64x24F128EB4_"
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def partL : Label := "_RINvNtCsfbRHrTo4UN0_17stable_primitives11multilinear7partialNtNtNtB4_5field8gf2_64x24F128EB4_"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- The high value's address, `hi.as_ptr() + 16 block`. -/
 def hiS : Sym := .bin .add .W64 (.load 1 32 8) (.bin .shl .W64 (.reg .r8) (.lit 4))

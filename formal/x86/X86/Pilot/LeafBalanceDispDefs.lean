@@ -18,7 +18,7 @@ namespace X86.Pilot.LeafBalanceRound
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.StackOpenModel X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
 open X86.Pilot.NC13Model (env0 rowsP rowsN onesP onesN eqS eqW outB Grp grA blkMsg grpW sOf eOf)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -81,25 +81,6 @@ structure P1096 (D : Nat) (m : MachineData) (al : List V) (be : V) (point : List
     Call1095 m st0.data d1 ∧ DispatchKit.Post D famP d1 st.data
 
 variable (Kc Kg D : Nat)
-
-/-- **The pass's `dispatch`** (1095 to 1096). -/
-def D1095 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st,
-  P1095 C I k K m al be point ls lam j r L chi p st →
-  Eventually stepX (P1096 C I k K D m al be point ls lam j r L chi p) st
-
-/-- **The rest of a round after the pass's `dispatch`** (1096 to 872, 779 or 1441). -/
-def R1096 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st,
-  P1096 C I k K D m al be point ls lam j r L chi p st →
-  Eventually stepX (RoundEnd C I k K m al be point ls lam j chi) st
-
-/-- **The tasks' contracts at the call** (`New_call_13` over every range). -/
-def PassTasks : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st0 d1,
-  P1095 C I k K m al be point ls lam j r L chi p st0 → Call1095 m st0.data d1 → DispatchKit.Tasks famP d1
-
-theorem r1095 (h1 : D1095 C I k K Kc Kg D) (h2 : R1096 C I k K Kc Kg D) : R1095 C I k K Kc Kg D :=
-  fun hp hc m hpre al be point ls lam j r L chi p _ h =>
-    (h1 hp hc m hpre al be point ls lam j r L chi p _ h).bind fun st1 h' =>
-      h2 hp hc m hpre al be point ls lam j r L chi p st1 h'
 
 end
 

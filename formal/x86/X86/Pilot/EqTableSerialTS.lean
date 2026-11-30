@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.EqTableSerial
+public import X86.Pilot.EqTableSerialOuter
 public import X86.Pilot.EqTableSerialLanes
 public import X86.Pilot.ADCallees
 public import X86.Cfg.Rec
@@ -11,7 +11,7 @@ public import X86.Cfg.Rec
 `EqTableSerial.Post` gives `EqTS.Post 48`: the table `eqT r n` read as `F128` values is `ADModel.eqT g` of `r`'s
 (`eqT_list`, each product `lanes::mul` by `mulF128_toV`), `g` the `G_SPILL` table at `FieldMul.tableAddr`.
 `EqTS.Pre 48` gives `EqTableSerial.Pre` with the facts it does not state (`TSExtra`): `r` apart from the registry,
-`eq_table_serial`'s own reduction table `.LCPI289_0` (mapped, aligned, `G_SPILL`, apart from the stack, the registry and
+`eq_table_serial`'s own reduction table `.LCPI.Leaves_4f5325c5.5` (mapped, aligned, `G_SPILL`, apart from the stack, the registry and
 the output), and `FieldMul.tableAddr`'s bytes `G_SPILL` (`ImageFacts.fieldMul_table`).
 -/
 

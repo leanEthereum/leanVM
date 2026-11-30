@@ -11,7 +11,7 @@ partial word to the padding (`bstep`).
 
 namespace X86.Pilot.HashMany
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit
+open X86.Sym X86.Model.Keccak X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 
 @[expose] public section
 

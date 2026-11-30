@@ -11,7 +11,7 @@ The pilot's `entry`, `exit`, `stepMul` (`mul_unreduced` into the frame), `stepRe
 
 namespace X86.Pilot.GkrMsgEnds
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
 open X86.Pilot.GkrMsgCall X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgFin
 
 @[expose] public section
@@ -130,7 +130,7 @@ end X86.Pilot.GkrMsgEnds
 
 namespace X86.Pilot.GkrMsgMul
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
 open X86.Pilot.GkrMsgCall
 open X86.Pilot.MulUnreduced (kar)
 
@@ -243,7 +243,7 @@ end X86.Pilot.GkrMsgMul
 
 namespace X86.Pilot.GkrMsgRed
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgStep
 open X86.Pilot.GkrMsgCall
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.MulUnreduced (kar)
@@ -356,7 +356,7 @@ end X86.Pilot.GkrMsgRed
 
 namespace X86.Pilot.GkrMsgSpec
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgCall
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal X86.Pilot.GkrMsgModel X86.Pilot.GkrMsgCall
 open X86.Pilot.GkrMsgWalks X86.Pilot.GkrMsgWalks2 X86.Pilot.GkrMsgMul X86.Pilot.GkrMsgRed X86.Pilot.GkrMsgEnds
 
 @[expose] public section

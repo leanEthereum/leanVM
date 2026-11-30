@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.Block
-public import X86.Code.F.New_call_16
-public meta import X86.Code.F.New_call_16
+public import X86.Code.F.New_call_f0940e8a
+public meta import X86.Code.F.New_call_f0940e8a
 public meta import X86.Sym
 
 /-!
@@ -19,12 +19,12 @@ back from it, the chunk head, the column (page test, page, cell), the chunk's en
 
 namespace X86.Pilot.CellsTask
 
-open X86.Sym X86.Code.F.New_call_16
+open X86.Sym X86.Code.F.New_call_f0940e8a
 
 @[expose] public section
 
-def blkL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
-def zL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.33"
+def blkL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
+def zL : Label := ".Lanon.5596d99aa89b"
 
 /-- At the entry: the frame (region 0, from RSP - 184: the slot below the call's return address, the locals, the
 pushes, the return address), the closure (1). -/

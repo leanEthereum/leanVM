@@ -3,8 +3,8 @@ module
 public import X86.Pilot.XmulXAt
 public import X86.Pilot.VecLanes
 public import X86.Sym.LaneSimp
-public import X86.Code.F.Ntt_butterfly
-public meta import X86.Code.F.Ntt_butterfly
+public import X86.Code.F.Ntt_butterfly_924a78d6
+public meta import X86.Code.F.Ntt_butterfly_924a78d6
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ with shifts; both are the `F64` product (`red_vec`). The vector turn's stores ar
 
 namespace X86.Pilot.NttButterfly
 
-open X86.Sym X86.Code.F.Ntt_butterfly
+open X86.Sym X86.Code.F.Ntt_butterfly_924a78d6
 open X86.Pilot.XmulXAt (mulF64 pS prod_lane0 prod_lane1)
 open X86.Pilot.ReduceMap (red64 vS add_self_shl mul8_shl)
 open X86.Pilot.VecLanes
@@ -144,7 +144,7 @@ theorem uT_eval [Labels] (E : Env) (u b : Sym) : (uT u b).eval E = u.eval E ^^^ 
 
 /-! ## The walks -/
 
-def tblL : Label := ".LCPI229_1"
+def tblL : Label := ".LCPI.Ntt_butterfly_924a78d6.1"
 /-- `len / 8`, the slices' whole chunks. -/
 def n8T : Sym := .bin .shr .W64 (.reg .rsi) (.lit 3)
 def n8B : Sym := .bin .shr .W64 (.reg .rcx) (.lit 3)

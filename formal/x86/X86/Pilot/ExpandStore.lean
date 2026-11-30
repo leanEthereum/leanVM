@@ -12,7 +12,7 @@ exit (`rStep`). Also the slot as a walk's region (`slot_ok`, `matchSlot`) and th
 
 namespace X86.Pilot.ExpandStore
 
-open X86.Sym X86.Code.F.New_call_23 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
+open X86.Sym X86.Code.F.New_call_50580ca7 X86.Pilot.ExpandWalks X86.Pilot.ExpandModel X86.Pilot.ExpandInv
   X86.Pilot.ExpandGeo X86.Pilot.ExpandHead X86.Pilot.ExpandCase X86.Pilot.ExpandLin
 
 @[expose] public section

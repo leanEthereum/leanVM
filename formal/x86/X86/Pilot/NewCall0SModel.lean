@@ -230,10 +230,10 @@ def sT (m : MachineData) (i : Nat) : BitVec 64 := ptrAt m.dmem (rsV m) + BitVec.
 /-- The leanSPHINCS stream names' labels (`.Lanon...3`, `4`, `19`, `21` to `25`: `siblings`, `sp_fors_nodes`,
 `chain_starts`, `sp_rand`, `sp_unused`, `sp_counter`, `digits`, `sp_fors_secrets`). -/
 def anonS : Nat → Label
-  | 3 => ".Lanon.d09385c813c708e36c6709a273464e33.3" | 4 => ".Lanon.d09385c813c708e36c6709a273464e33.4"
-  | 19 => ".Lanon.d09385c813c708e36c6709a273464e33.19" | 21 => ".Lanon.d09385c813c708e36c6709a273464e33.21"
-  | 22 => ".Lanon.d09385c813c708e36c6709a273464e33.22" | 23 => ".Lanon.d09385c813c708e36c6709a273464e33.23"
-  | 24 => ".Lanon.d09385c813c708e36c6709a273464e33.24" | _ => ".Lanon.d09385c813c708e36c6709a273464e33.25"
+  | 3 => ".Lanon.7287b08814a5" | 4 => ".Lanon.07933720fe02"
+  | 19 => ".Lanon.765ea7f432a9" | 21 => ".Lanon.74da2b94b8ed"
+  | 22 => ".Lanon.6c5cb508ba36" | 23 => ".Lanon.0b9f6284f66c"
+  | 24 => ".Lanon.4fe7309401a6" | _ => ".Lanon.2fb17fa40aba"
 
 section
 variable [AllocModel] [XHost]
@@ -275,7 +275,7 @@ structure PS (m : MachineData) : Prop where
   gA : Apart GPow.loT 524288 GPow.hiT 524288
   lab : ∀ j ∈ [3, 4, 19, 21, 22, 23, 24, 25], (Labels.label (anonS j)).toBitVec.toNat < 2 ^ 32
   sz : 0 < size
-  prNw : NoWrap (Labels.label ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1").toBitVec 24
+  prNw : NoWrap (Labels.label ".Lanon.055857abc790").toBitVec 24
   c64R : RO m (cw m 64) 16
   roR : RO m (roS m) 24
   roER : ∀ i, nC m + nX m ≤ i → i < eOf m → RO m (ptrAt m.dmem (roS m) + BitVec.ofNat 64 (8 * sI m i)) 8

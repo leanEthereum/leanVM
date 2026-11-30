@@ -1,7 +1,10 @@
 module
 
 public import X86.Pilot.Prove2Spec
-public import X86.Pilot.Prove2StepsC
+public import X86.Pilot.Prove2BodyKit
+public import X86.Pilot.Prove2Calls
+public import X86.Spec.Kit
+public import X86.Sym
 public import X86.Pilot.Program
 public import X86.Pilot.SweepNProgram
 public import X86.Pilot.AddTermProgram
@@ -10,7 +13,6 @@ public import X86.Pilot.SweepFCProgram
 public import X86.Pilot.SweepRPProgram
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.DropCall2Program
-public import X86.Code.F.Prove_2
 public import X86.Code.Placed
 
 /-!
@@ -39,49 +41,34 @@ namespace X86.Pilot
 
 @[expose] public section
 
-/-- **`StableProver::prove`**: its contract at its address in the program, given its eleven steps there. -/
-theorem prove2OfSteps [XHost] [AllocModel] {C : Prove2Model.Callees} {R : Prove2Defs.Rep C} {K : Nat}
-    (hs : Prove2Cuts.Steps C R K X86.Code.F.Prove_2.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove_2.offset) (Prove2Defs.Pre C R K) (Prove2Defs.Post C R K) :=
-  Prove2Spec.spec hs
-
 /-- **`prove`'s proved callees** in the program, libc's allocator succeeding. -/
 theorem prove2Calls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Prove2Calls.Calls where
-  xfb := Spec.at_entry (X86.Code.F.Cpu_xi_form_base.placed h) X86.Code.F.Cpu_xi_form_base.entry_at (xiFormBase h)
-  g0 := Spec.at_entry (X86.Code.F.Grind.placed h) X86.Code.F.Grind.entry_at (proverGrind0 h)
-  smp := Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h)
-  pow := Spec.at_entry (X86.Code.F.Field_powers.placed h) X86.Code.F.Field_powers.entry_at (fieldPowers h hlibc)
-  fc := Spec.at_entry (X86.Code.F.Cpu_finish_claims.placed h) X86.Code.F.Cpu_finish_claims.entry_at
+  xfb := Spec.at_entry (X86.Code.F.Cpu_xi_form_base_9c3ce6d9.placed h) X86.Code.F.Cpu_xi_form_base_9c3ce6d9.entry_at (xiFormBase h)
+  g0 := Spec.at_entry (X86.Code.F.Grind_ce796b59.placed h) X86.Code.F.Grind_ce796b59.entry_at (proverGrind0 h)
+  smp := Spec.at_entry (X86.Code.F.Sample_373eccbb.placed h) X86.Code.F.Sample_373eccbb.entry_at (sample h)
+  pow := Spec.at_entry (X86.Code.F.Field_powers_c14b1e57.placed h) X86.Code.F.Field_powers_c14b1e57.entry_at (fieldPowers h hlibc)
+  fc := Spec.at_entry (X86.Code.F.Cpu_finish_claims_232c408a.placed h) X86.Code.F.Cpu_finish_claims_232c408a.entry_at
     (cpuFinishClaims h hlibc)
-  kf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+  kf := Spec.at_entry (X86.Code.F.Keccak256_keccak_f_eceb2b89.placed h) X86.Code.F.Keccak256_keccak_f_eceb2b89.entry_at
     (keccak256KeccakF h)
-  ads := Spec.at_entry (X86.Code.F.Add_scalar.placed h) X86.Code.F.Add_scalar.entry_at (proverAddScalar h hlibc)
+  ads := Spec.at_entry (X86.Code.F.Add_scalar_364b598d.placed h) X86.Code.F.Add_scalar_364b598d.entry_at (proverAddScalar h hlibc)
   mc := memcpy h
-  ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+  ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (GrowNN.rustAlloc h hlibc)
-  g12 := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at (GrowNN.growOne_12 h hlibc)
-  ga := Spec.at_entry (X86.Code.F.Grow_amortized_2.placed h) X86.Code.F.Grow_amortized_2.entry_at
+  g12 := Spec.at_entry (X86.Code.F.Grow_one_24935e26.placed h) X86.Code.F.Grow_one_24935e26.entry_at (GrowNN.growOne_12 h hlibc)
+  ga := Spec.at_entry (X86.Code.F.Grow_amortized_85c4b444.placed h) X86.Code.F.Grow_amortized_85c4b444.entry_at
     (GrowNN.growAmortized3 h hlibc)
-  dt := Spec.at_entry (X86.Code.F.Ptr_drop_glue_11.placed h) X86.Code.F.Ptr_drop_glue_11.entry_at
+  dt := Spec.at_entry (X86.Code.F.Ptr_drop_glue_72617f71.placed h) X86.Code.F.Ptr_drop_glue_72617f71.entry_at
     (dropFields_12 h hlibc)
-  dl := fun N => Spec.at_entry (X86.Code.F.Ptr_drop_glue_12.placed h) X86.Code.F.Ptr_drop_glue_12.entry_at
+  dl := fun N => Spec.at_entry (X86.Code.F.Ptr_drop_glue_ef5d1057.placed h) X86.Code.F.Ptr_drop_glue_ef5d1057.entry_at
     (dropCall_layout h hlibc N)
-  mul := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
-  at_ := Spec.at_entry (X86.Code.F.Constraints_add_term.placed h) X86.Code.F.Constraints_add_term.entry_at
+  mul := Spec.at_entry (X86.Code.F.Field_mul_34eb0621.placed h) X86.Code.F.Field_mul_34eb0621.entry_at (fieldMul h)
+  at_ := Spec.at_entry (X86.Code.F.Constraints_add_term_8066f1a7.placed h) X86.Code.F.Constraints_add_term_8066f1a7.entry_at
     (GrowNN.constraintsAddTerm h hlibc)
-  ap := Spec.at_entry (X86.Code.F.Add_product.placed h) X86.Code.F.Add_product.entry_at (formAddProduct h hlibc)
+  ap := Spec.at_entry (X86.Code.F.Add_product_c8be44e2.placed h) X86.Code.F.Add_product_c8be44e2.entry_at (formAddProduct h hlibc)
   ml := hlibc.mallocOk
   fr := hlibc.free
-
-/-- **`StableProver::prove`**: its contract at its address in the program, its proved callees discharged and `XiOk`
-proved, given `execute_scalars`' call step and the other steps over them (`Prove2StepsC.StepsC`), at least 656 bytes
-of the callees' stack. -/
-theorem prove2OfStepsC [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {C : Prove2Model.Callees} {R : Prove2Defs.Rep C} {K : Nat} (hK : 656 ≤ K)
-    (hs : Prove2StepsC.StepsC C R K X86.Code.F.Prove_2.offset) :
-    Spec (Host.addrOf X86.Code.F.Prove_2.offset) (Prove2Defs.Pre C R K) (Prove2Defs.Post C R K) :=
-  Prove2StepsC.specC (X86.Code.F.Prove_2.placed h) hK (prove2Calls h hlibc) hs
 
 end
 

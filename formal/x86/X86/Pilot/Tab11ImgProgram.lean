@@ -89,7 +89,7 @@ end
 
 /-- **`expandTask`, its tables from the image**: under `PreImg`. -/
 theorem expandTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_23.offset) ExpandModel.PreImg ExpandModel.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_50580ca7.offset) ExpandModel.PreImg ExpandModel.Post :=
   (_root_.X86.Pilot.expandTask h).pre fun _ hm => hm.toOld
 
 end
@@ -98,7 +98,7 @@ end X86.Pilot.ExpandModel
 
 namespace X86.Pilot.GPowersTask
 
-open X86.Sym X86.Code.F.New_call_40
+open X86.Sym X86.Code.F.New_call_390ccfe5
 
 @[expose] public section
 
@@ -161,7 +161,7 @@ end
 
 /-- **`gPowersTask`, its tables from the image**: under `PreImg`. -/
 theorem gPowersTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_40.offset) GPowersTask.PreImg GPowersTask.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_390ccfe5.offset) GPowersTask.PreImg GPowersTask.Post :=
   (_root_.X86.Pilot.gPowersTask h).pre fun _ hm => hm.toOld
 
 end
@@ -170,7 +170,7 @@ end X86.Pilot.GPowersTask
 
 namespace X86.Pilot.TransposeBytes
 
-open X86.Sym X86.Code.F.X86_transpose_bytes X86.Pilot.VecBytes
+open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 
 @[expose] public section
 
@@ -221,7 +221,7 @@ end
 
 /-- **`transposeBytes`, its tables from the image**: under `PreImg`. -/
 theorem transposeBytesImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.X86_transpose_bytes.offset) TransposeBytes.PreImg TransposeBytes.Post :=
+    Spec (Host.addrOf X86.Code.F.X86_transpose_bytes_83be3869.offset) TransposeBytes.PreImg TransposeBytes.Post :=
   (_root_.X86.Pilot.transposeBytes h).pre fun _ hm => hm.toOld hal
 
 end
@@ -230,7 +230,7 @@ end X86.Pilot.TransposeBytes
 
 namespace X86.Pilot.EmbedRun
 
-open X86.Sym X86.Code.F.Kernels_embed_run X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
+open X86.Sym X86.Code.F.Kernels_embed_run_82bfd8a1 X86.Pilot.VecBytes X86.Pilot.EmbedRunModel X86.Pilot.EmbedRunWalks
 
 @[expose] public section
 
@@ -283,7 +283,7 @@ end
 
 /-- **`embedRun`, its tables from the image**: under `PreImg`. -/
 theorem embedRunImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Kernels_embed_run.offset) EmbedRun.PreImg EmbedRun.Post :=
+    Spec (Host.addrOf X86.Code.F.Kernels_embed_run_82bfd8a1.offset) EmbedRun.PreImg EmbedRun.Post :=
   (_root_.X86.Pilot.embedRun h).pre fun _ hm => hm.toOld hal
 
 end

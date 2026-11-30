@@ -12,7 +12,7 @@ The regions of `w135` (`R135`: the frame, column `t`'s entry, `lo`, `hi`, `hi[h]
 
 namespace X86.Pilot.NC39DEnv
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep
 
 @[expose] public section

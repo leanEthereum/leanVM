@@ -15,11 +15,11 @@ stores does not reach memory: it is appended to the buffer as one entry (`Entry`
 Those are the bytes its syntax names as its memory destination (`instrStores`), with the bytes it changed (a store
 of the value already there is still a store, which a later flush can make visible over another thread's write).
 
-**Locked instructions** (`instrLocked`: `lock cmpxchg`, and `xchg` with a memory operand, which is always locked)
-run only with the thread's buffer empty and act on memory directly, atomically. **External functions** (the oracle of
-`ConcState`) likewise run only with the caller's buffer empty: the C library and the kernel drain it (a system call
-serializes; libc's allocator takes locks). Kraken has no `mfence`; it would be a locked instruction with no access.
-With `conc-kraken.patch`, `lock xadd`, `lock inc` and `lock dec` join `instrLocked`; `pause` is an ordinary no-op.
+**Locked instructions** (`instrLocked`: `lock cmpxchg`, `lock xadd`, `lock inc` and `lock dec`, and `xchg` with a
+memory operand, which is always locked) run only with the thread's buffer empty and act on memory directly,
+atomically. **External functions** (the oracle of `ConcState`) likewise run only with the caller's buffer empty: the C
+library and the kernel drain it (a system call serializes; libc's allocator takes locks). Kraken has no `mfence`; it
+would be a locked instruction with no access. `pause` is an ordinary instruction that does nothing.
 
 **A flush** (`tflush`) is a move of the scheduler: the oldest entry of a buffer reaches memory. An entry is atomic
 when it is one instruction's store within one aligned 8-byte block and not a string instruction's (Intel SDM vol. 3,
@@ -81,7 +81,8 @@ def opMemDst {w : Width} : Operation w → Option AddrExpr
   | .and (.mem a) _ | .not (.mem a) | .or (.mem a) _ | .xor (.mem a) _ | .shl (.mem a) _ | .shr (.mem a) _
   | .sar (.mem a) _ | .shld (.mem a) _ _ | .shrd (.mem a) _ _ | .rol (.mem a) _ | .ror (.mem a) _
   | .rcl (.mem a) _ | .rcr (.mem a) _ | .xchg (.mem a) _ | .movbe (.mem a) _ | .cmpxchg _ (.mem a) _
-  | .imul (some (.mem a)) _ _ | .imul none (.mem a) _ => some a
+  | .xadd _ (.mem a) _ | .lockInc (.mem a) | .lockDec (.mem a) | .imul (some (.mem a)) _ _ | .imul none (.mem a) _ =>
+    some a
   | _ => none
 
 /-- A vector operation's memory destination and the bytes it writes there. -/
@@ -132,9 +133,13 @@ def instrStores [Labels] (i : Instr) (regs : Reg64s) (df : Bool) (p : Std.Rco In
     | some (a, n) => [(memAddr asz a regs p, n)]
     | none => []
 
-/-- **A locked instruction**: `lock cmpxchg`, and `xchg` with a memory operand. -/
+/-- **A locked instruction**: `lock cmpxchg`, `lock xadd`, `lock inc`, `lock dec`, and `xchg` with a memory
+operand. -/
 def instrLocked : Instr → Bool
   | .regular _ _ (.cmpxchg true _ _) => true
+  | .regular _ _ (.xadd true (.mem _) _) => true
+  | .regular _ _ (.lockInc (.mem _)) => true
+  | .regular _ _ (.lockDec (.mem _)) => true
   | .regular _ _ (.xchg (.mem _) _) => true
   | _ => false
 

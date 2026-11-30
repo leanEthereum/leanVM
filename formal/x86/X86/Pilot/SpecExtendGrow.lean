@@ -14,12 +14,12 @@ public meta import X86.Sym
 
 namespace X86.Pilot.SpecExtend
 
-open X86.Sym X86.Code.F.Spec_extend X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_0f894c1a X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 
 @[expose] public section
 
 /-- `grow_amortized`'s `lean_xmss` copy. -/
-def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCs15Uoe0AK7G6_9lean_xmss"
+def gaL : Label := "_RNvMs8_NtCsaWpKMZoDXGk_5alloc7raw_vecNtB5_11RawVecInner14grow_amortizedCs5ElOBzjxxFd_9lean_xmss"
 
 section
 variable [AllocModel] [XHost]

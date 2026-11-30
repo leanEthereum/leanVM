@@ -12,7 +12,7 @@ The pilot's one walk over `wstep (Wt m)`, `Wt m` what its `Post` frames: the row
 
 namespace X86.Pilot.Transpose64
 
-open X86.Sym X86.Code.F.Witness_transpose64
+open X86.Sym X86.Code.F.Witness_transpose64_595313c2
 
 @[expose] public section
 

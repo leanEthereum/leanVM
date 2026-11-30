@@ -172,15 +172,6 @@ theorem lab_eq (A : BitVec 64) {e L : Nat} (he : e < L) (hL : L ≤ 3) :
 /-- A reads table's label. -/
 def rdN (tab : Nat) : String := if tab = 3 then "37" else if tab = 4 then "38" else "39"
 
-theorem rdL_eq : ∀ tab, NC10RowCuts.rdL tab = anL (rdN tab) := by
-  intro tab
-  unfold NC10RowCuts.rdL rdN anL
-  by_cases h3 : tab = 3
-  · simp only [h3, ↓reduceIte]; rfl
-  · by_cases h4 : tab = 4
-    · simp only [h4, ↓reduceIte]; rfl
-    · simp only [h3, h4, ↓reduceIte]; rfl
-
 /-- A read's entry, `(operand, column, both limbs)` at `24 e`. -/
 def ent (tab e : Nat) : Nat × Nat × Bool := (readsT tab).getD e (0, 0, false)
 /-- The little-endian number of `n` bytes from `o`. -/

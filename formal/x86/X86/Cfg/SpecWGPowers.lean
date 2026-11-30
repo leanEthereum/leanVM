@@ -14,7 +14,7 @@ window (its frame below the return address) inside the task's; `Sym.loop`, `Even
 
 namespace X86.Pilot.GPowersTask
 
-open X86.Sym X86.Code.F.New_call_40
+open X86.Sym X86.Code.F.New_call_390ccfe5
 
 @[expose] public section
 

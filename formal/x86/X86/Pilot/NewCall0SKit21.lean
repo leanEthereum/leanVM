@@ -111,7 +111,7 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 
 /-- **The hints' streams dropped** from a walk's leaf. -/
 theorem drop_callS {k ret : Nat} {env : Env}
-    (hdv : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post)
+    (hdv : Spec (Labels.label X86.Code.F.Drop_01ade6b1.sym) Drop5.Pre Drop5.Post)
     (hpre : Pre m) {st st1 : MachineState} (hB : SB m i d0 st) {hs : List Strm}
     (hH : HAt d0 st.data.dmem (SP m + BitVec.ofNat 64 96) hs) (hne : 0 < hs.length) {lim : List (Nat × Nat × Nat)}
     (hf1 : SameOutside st.data.dmem st1.data.dmem fun q =>
@@ -120,7 +120,7 @@ theorem drop_callS {k ret : Nat} {env : Env}
     (hdf1 : st1.data.df = st.data.df) (hsp1 : rspOf st1.data = R m + BitVec.ofNat 64 8)
     (hrdi : reg st1.data .rdi = ptrAt st.data.dmem (SP m + BitVec.ofNat 64 96))
     (hrsi : (reg st1.data .rsi).toNat = lenAt st.data.dmem (SP m + BitVec.ofNat 64 96))
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Drop_5.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Drop_01ade6b1.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → SB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       (∀ o, 16 ≤ o → o < 3392 →

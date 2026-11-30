@@ -1,8 +1,8 @@
 module
 
 public import X86.Cfg.Sim2Alloc
-public import X86.Code.F.Layout_boundary_blocks
-public meta import X86.Code.F.Layout_boundary_blocks
+public import X86.Code.F.Layout_boundary_blocks_9b0efd2c
+public meta import X86.Code.F.Layout_boundary_blocks_9b0efd2c
 public meta import X86.Sym
 public meta import X86.Cfg.Sim2Kit
 
@@ -18,12 +18,12 @@ decision.
 
 namespace X86.Cfg.Boundary
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Layout_boundary_blocks
+open X86 X86.Sym X86.Cfg X86.Code.F.Layout_boundary_blocks_9b0efd2c
 
 @[expose] public section
 
-def lAnon : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.41"
-def lCpi : Label := ".LCPI185_1"
+def lAnon : Label := ".Lanon.9e5b8a2d7c0f"
+def lCpi : Label := ".LCPI.Layout_boundary_blocks_9b0efd2c.1"
 /-- The constants' words. -/
 def lw : List Write :=
   [⟨2, 0, 8, .lit 0⟩, ⟨2, 8, 8, .lit 1⟩, ⟨2, 16, 8, .lit 0⟩, ⟨2, 24, 8, .lit 0⟩, ⟨3, 0, 4, .lit 0x80005⟩]

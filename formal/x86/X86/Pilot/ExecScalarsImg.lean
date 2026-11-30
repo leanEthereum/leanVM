@@ -155,51 +155,14 @@ omit [XHost] [AllocModel] in
 theorem data_size (b : ByteArray) : b.data.size = b.size := by cases b; rfl
 
 omit [XHost] [AllocModel] in
-/-- The tables' items, decided. -/
-theorem items : itemOk jtL 48 = true ∧ itemOk ".LCPI301_0" 16 = true ∧ itemOk MemCell.Ld 24 = true ∧
-    itemOk F128Inv.tL 16 = true ∧ itemOk F64Inv.tL 128 = true ∧ addrI GPow.loL 524288 = true ∧
-    addrI GPow.hiL 524288 = true ∧ itemOk GPow.mL 8 = true ∧ itemOk LanesOfCells.tL 832 = true ∧
-    itemOk ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars" 3 = true ∧
-    itemOk ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34" 416 = true ∧ itemOk KeccakF.rcL 192 = true := by
-  decide +kernel
-
 omit [XHost] [AllocModel] in
 theorem pairs : apartI GPow.loL GPow.hiL 524288 524288 = true ∧
-    apartI ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars"
-      ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34" 3 416 = true ∧ lowI MemCell.Ld 24 = true ∧
-    alignI ".LCPI301_0" = true ∧ alignI F128Inv.tL = true ∧ addrI GPow.loL 0 = true ∧ addrI GPow.hiL 0 = true ∧
-    addrI ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars" 0 = true ∧
-    addrI ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34" 0 = true ∧ addrI MemCell.Ld 0 = true := by
+    apartI ".Lswitch.4c146abcf72c"
+      ".Lanon.f689912efc3e" 3 416 = true ∧ lowI MemCell.Ld 24 = true ∧
+    alignI ".LCPI.Leaves_4f5325c5.5" = true ∧ alignI F128Inv.tL = true ∧ addrI GPow.loL 0 = true ∧ addrI GPow.hiL 0 = true ∧
+    addrI ".Lswitch.4c146abcf72c" 0 = true ∧
+    addrI ".Lanon.f689912efc3e" 0 = true ∧ addrI MemCell.Ld 0 = true := by
   decide +kernel
-
-/-- **`JtOk` from the image's placement.** -/
-theorem jtOk_img {m : MachineData} (h : ImgOk m) : JtOk m := by
-  obtain ⟨i1, i2, i3, i4, i5, a6, a7, i8, i9, i10, i11, i12⟩ := items
-  have e6 : (X86.Tables.gLow.data.toList ++ []).length = 524288 := by
-    rw [List.append_nil, Array.length_toList, data_size, X86.Tables.gLow_size]
-  have e7 : (X86.Tables.gHigh.data.toList ++ []).length = 524288 := by
-    rw [List.append_nil, Array.length_toList, data_size, X86.Tables.gHigh_size]
-  have i6 : ItemP GPow.loL 524288 := e6 ▸ big_of (l := GPow.loL) rfl (by rw [e6]; exact a6)
-  have i7 : ItemP GPow.hiL 524288 := e7 ▸ big_of (l := GPow.hiL) rfl (by rw [e7]; exact a7)
-  replace i1 := item_of i1
-  replace i2 := item_of i2
-  replace i3 := item_of i3
-  replace i4 := item_of i4
-  replace i5 := item_of i5
-  replace i8 := item_of i8
-  replace i9 := item_of i9
-  replace i10 := item_of i10
-  replace i11 := item_of i11
-  replace i12 := item_of i12
-  obtain ⟨p1, p2, p3, p4, p5, q6, q7, q10, q11, q3⟩ := pairs
-  have hb := h.atB
-  exact jtOk_of h.img (nw_of hb i1) (ap_of h.w i1) (ap_of h.g i1) (ap_of h.p i1) (fun pc hpc => ap_of (h.r pc hpc) i1)
-    (nw_of hb i2) (al_of hb p4) (ap_of h.w i2) (ap_of h.g i2) (low_of hb p3 q3) (ap_of h.w i3) (ap_of h.g i3)
-    (nw_of hb i4) (al_of hb p5) (ap_of h.w i4) (ap_of h.g i4) (nw_of hb i5) (ap_of h.w i5) (ap_of h.g i5)
-    (nw_of hb i6) (nw_of hb i7) (nw_of hb i8) (ap_of h.w i6) (ap_of h.w i7) (ap_of h.w i8) (ap_of h.g i6)
-    (ap_of h.g i7) (ap_of h.g i8) (apart_of hb p1 q6 q7) (nw_of hb i9) (ap_of h.w i9) (ap_of h.g i9)
-    (nw_of hb i10) (ap_of h.w i10) (ap_of h.g i10) (nw_of hb i11) (ap_of h.w i11) (ap_of h.g i11)
-    (apart_of hb p2 q10 q11) (nw_of hb i12) (ap_of h.w i12) (ap_of h.g i12)
 
 end
 

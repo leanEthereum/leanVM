@@ -50,7 +50,7 @@ theorem out_of (hA : Adapt D X) (h : TWP.Pre D X m) (hD : DAt D X m q md) (hi : 
 
 /-- **`write_pairs`' task contract** from `New_call_6`'s, given `Adapt D X`. -/
 theorem taskSpec (hA : Adapt D X)
-    (h6 : ∀ P, Spec (Labels.label X86.Code.F.New_call_6.sym) (NC6Model.Pre P) (NC6Model.Post P)) :
+    (h6 : ∀ P, Spec (Labels.label X86.Code.F.New_call_2f8a699f.sym) (NC6Model.Pre P) (NC6Model.Post P)) :
     TWP.TaskSpec D X := by
   intro m q md h hD s e hs he m1 hm1
   rw [show callOf md = _ from hD.call]

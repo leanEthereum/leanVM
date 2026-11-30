@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Multilinear_stack_offsets
-public meta import X86.Code.F.Multilinear_stack_offsets
+public import X86.Code.F.Multilinear_stack_offsets_1bbfae70
+public meta import X86.Code.F.Multilinear_stack_offsets_1bbfae70
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ and the offset's slot region 2: back to the head, the bounds check's `ud2`, or t
 
 namespace X86.Pilot.Mso
 
-open X86.Sym X86.Code.F.Multilinear_stack_offsets
+open X86.Sym X86.Code.F.Multilinear_stack_offsets_1bbfae70
 
 @[expose] public section
 

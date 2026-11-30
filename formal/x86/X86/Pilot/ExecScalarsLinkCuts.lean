@@ -1,6 +1,18 @@
 module
 
-public import X86.Pilot.ExecScalarsDerefC1
+public import X86.Pilot.ExecScalarsDerefMDefs
+public import X86.Pilot.ExecScalarsJumpCuts
+public import X86.Pilot.ExecScalarsXorWalks
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Spec.Kit
+public import X86.Pilot.ExecScalarsXorStep1
+public import X86.Sym
+public import X86.Pilot.ExecScalarsXorStep4
+public import X86.Pilot.ExecScalarsFetchEnv
+public import X86.Pilot.ExecScalarsGKeep2
+public import X86.Pilot.ExecScalarsPutLink
+public import X86.Pilot.ExecScalarsCellCall
+public import X86.Pilot.ExecScalarsBackCuts
 public import X86.Pilot.ExecScalarsLinkModel
 public import X86.Pilot.ExecScalarsLinkSpec
 

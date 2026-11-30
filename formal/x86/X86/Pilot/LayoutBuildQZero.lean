@@ -13,7 +13,7 @@ block 7's environment (`q_eval`); the walk's start (`hm7`); a frame word's bytes
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Pilot.LayoutBuildQWalks
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 
 @[expose] public section
 
@@ -123,50 +123,6 @@ theorem fword {m d : MachineData} {R : List (BitVec 64 × Nat)} {ret : BitVec 64
     word d'.dmem (F m + BitVec.ofNat 64 o) = (loadSym S.mem 0 (o + 8) 8).eval (Env.ofMachine d R (fun _ => 0) ret) := by
   rw [f_b0]
   exact hm.word hwf (r := 0) (sz := 760) hS hr (by omega)
-
-/-- **A zero length**: `wQ` to block 13, `q` the dangling 8. -/
-theorem zeroPath {D k : Nat} {TP : MachineData → Prop} {m : MachineData} (h : Pre D TP m) {G : BitVec 64}
-    {st st1 : MachineState} (h7 : At7 D k m G st) {ret : BitVec 64}
-    (hm1 : Match (E7 m st.data ret) wQ.S1 st1.data) (hpc1 : st1.pc = Host.addrOf (k + 68)) (hz : qn m = 0) :
-    At13 D k m G 8#64 st1 := by
-  have hN := nums h
-  have hwf := e7_wf h h7.cf.kept ret
-  ok_split wQ_ok with e_bp e_12 e_sp e_13 e_k e240 e392 e440 e_ww e_rg a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
-  have hrg : wQ.S1.regions[0]? = some 760 := by rw [e_rg]; rfl
-  have hf : SameOutside st.data.dmem st1.data.dmem (InRange (B0 m) 752) := by
-    have h' := hm1.sameOutside_range hwf e_ww (r := 0) (sz := 760) (lo := 0) (hi := 752) rfl
-      ((reg0 h).2.1.mono (by decide)) (by decide)
-    simp only [BitVec.add_zero, Nat.sub_zero] at h'
-    exact h'
-  obtain ⟨gV, kp, hl⟩ := memStep h h7.gB h7.gV h7.kp hf fun a ha => b0X h ha
-  have cf := cfW (cf7 h7) hm1 hwf e_ww rfl (by simp [wordsAvoid, sh, ws, L7]) (by decide)
-  have kk : ∀ q ∈ [Reg64.rbx, .r14, .r15], reg st1.data q = reg st.data q := fun q hq => keepR' hm1 e_k hq
-  have w240 := fword hm1 hwf rfl hrg (o := 232) (by decide)
-  have w392 := fword hm1 hwf rfl hrg (o := 384) (by decide)
-  have w440 := fword hm1 hwf rfl hrg (o := 432) (by decide)
-  rw [e240] at w240
-  rw [e392] at w392
-  rw [e440] at w440
-  refine ⟨hpc1, (hm1.regs .rsp _ e_sp).trans ((eval_ptr rfl 8).trans (fB hN)), hm1.regs .rbp _ e_bp,
-    (hm1.regs .r12 _ e_12).trans (q_eval h h7.kp ret), (hm1.regs .r13 _ e_13).trans (ptr0 rfl),
-    (kk .r14 (by simp)).trans h7.r14, (kk .r15 (by simp)).trans h7.r15,
-    ⟨fun p hp => cf.words p (List.mem_append_left _ hp), cf.df, cf.kept⟩, fun p hp => ?_,
-    h7.gB.keep (fun _ => hl G) (hm1.kept hwf), gV, ⟨fun _ => rfl, fun h0 => absurd (by rw [hz]) h0⟩,
-    List.pairwise_pair.mpr fun _ h2 => absurd (by rw [hz]) h2, kp, fun q hq => ?_⟩
-  · have hw : ∀ p ∈ L7 m G, word st1.data.dmem (F m + BitVec.ofNat 64 p.1) = p.2 :=
-      fun p hp => cf.words p (List.mem_append_right _ hp)
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-    · exact hw _ (by simp [L7])
-    · rw [w240, hz]; rfl
-    · exact hw _ (by simp [L7])
-    · exact hw _ (by simp [L7])
-    · rw [w392]; exact h7.rbx
-    · rw [w440]; rfl
-    · exact hw _ (by simp [L7])
-  · have := h7.lv q (by rwa [← hl q])
-    simp only [List.mem_singleton] at this
-    simp [this]
 
 end
 

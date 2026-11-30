@@ -10,11 +10,9 @@ public import X86.Cfg.PoolOracle
 * `ExtTraps`: an oracle whose every external entry is the label of a trap placed in the program (a label then
   nonempty data) meets it (`extTraps_of_traps`, from `trap_stuck`); oracles over such names join
   (`ExtTraps.join`). In the program `fv_entry` links (`X86.Code.prog`), the allocator's five functions are traps
-  (`X86.Code.trap0` .. `trap5` but `dispatch`'s), so the allocator oracle over their labels meets it
-  (`extTraps_binAlloc`). The pool's functions (`syscall`, `pthread_*`) are no traps of this program: its pool,
-  `dispatch`, is itself a trap here, so `ExtTraps` for `poolOracle` is a fact about the program the pool's code is
-  linked into, given by `extTraps_of_traps` once it is ingested. With `dispatch` a trap, no pool obligation holds at
-  a `dispatch` entry of this program (`poolCode2_dead`, `X86.Pilot.MTPoolTrap`).
+  (`X86.Code.Trap.malloc.placed`, ...), so the allocator oracle over their labels meets it (`extTraps_binAlloc`).
+  The pool's functions (`syscall`, `pthread_*`) are traps too, so `extTraps_of_traps` gives `ExtTraps` for the
+  pool's oracle over their labels.
 * `InvNorm`: a model whose invariant and bytes read threads only up to the memory field they carry
   (`PoolModel.ofNorm`) meets it (`invNorm_ofNorm`), and every model has a normal form (`PoolModel.norm`, the
   invariant closed under that equivalence) meeting it (`invNorm_norm`), equal to the model when it meets it already
@@ -72,15 +70,11 @@ theorem extTraps_binAlloc (hprog : Host.prog = X86.Code.prog) (stack : Nat) :
   refine extTraps_of_traps fun a ha ↦ ?_
   have u : ByteArray.isEmpty (ByteArray.mk #[(15 : UInt8), (11 : UInt8)]) = false := rfl
   rcases binAllocExt_isSome ha with rfl | rfl | rfl | rfl | rfl
-  · exact ⟨"malloc", _, _, malloc_placed hprog, u, rfl⟩
-  · exact ⟨"calloc", ByteArray.mk #[15, 11], _, Placed.of_labelsAt (by rw [hprog]; exact X86.Code.labels_ok)
-      (by rw [hprog]; exact X86.Code.p313_in), u, rfl⟩
-  · exact ⟨"posix_memalign", ByteArray.mk #[15, 11], _, Placed.of_labelsAt (by rw [hprog]; exact X86.Code.labels_ok)
-      (by rw [hprog]; exact X86.Code.p309_in), u, rfl⟩
-  · exact ⟨"realloc", ByteArray.mk #[15, 11], _, Placed.of_labelsAt (by rw [hprog]; exact X86.Code.labels_ok)
-      (by rw [hprog]; exact X86.Code.p311_in), u, rfl⟩
-  · exact ⟨"free", ByteArray.mk #[15, 11], _, Placed.of_labelsAt (by rw [hprog]; exact X86.Code.labels_ok)
-      (by rw [hprog]; exact X86.Code.p308_in), u, rfl⟩
+  · exact ⟨"malloc", _, _, X86.Code.Trap.malloc.placed hprog, u, rfl⟩
+  · exact ⟨"calloc", _, _, X86.Code.Trap.calloc.placed hprog, u, rfl⟩
+  · exact ⟨"posix_memalign", _, _, X86.Code.Trap.posix_memalign.placed hprog, u, rfl⟩
+  · exact ⟨"realloc", _, _, X86.Code.Trap.realloc.placed hprog, u, rfl⟩
+  · exact ⟨"free", _, _, X86.Code.Trap.free.placed hprog, u, rfl⟩
 
 end
 

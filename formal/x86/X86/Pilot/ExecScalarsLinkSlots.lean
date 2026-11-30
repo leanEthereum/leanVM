@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.ExecScalarsLinkStepF2
+public import X86.Pilot.ExecScalarsLinkStepF1
 
 /-!
 # `cpu::execute::execute_scalars`: writes to the chains' and edges' blocks only

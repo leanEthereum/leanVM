@@ -23,7 +23,7 @@ open X86.Pilot.ADCallees (InAny blkR ImgByte ImgApart)
 
 @[expose] public section
 
-theorem lcpi301 : ((X86.Code.image.find ".LCPI301_0").map fun p => usizes p.1) = some 16 := by decide +kernel
+theorem lcpi301 : ((X86.Code.image.find ".LCPI.Leaves_4f5325c5.5").map fun p => usizes p.1) = some 16 := by decide +kernel
 
 section
 variable [AllocModel] [XHost]
@@ -65,59 +65,6 @@ theorem walk_scr {m : MachineData} (hpre : Pre m) {st : MachineState} (bd : Body
 /-! ## `field::mul` -/
 
 omit [AllocModel] in
-/-- `field::mul`'s table: a byte of the image. -/
-theorem tbl_img {i : Nat} (hi : i < 16) : ImgByte (FieldMul.tableAddr + BitVec.ofNat 64 i) :=
-  ADEqT.imgByte_of lcpi301 (by decide) hi
-
-/-- The image misses what the call writes and the entry's blocks. -/
-theorem img_notWr {m : MachineData} (hpre : Pre m) {q : BitVec 64} (hq : ImgByte q) :
-    ¬InAny (wrL m) q ∧ ¬Blk0 m q := by
-  have h := hpre.imgSep q hq
-  exact ⟨fun h' => h (PSumKeep.inAny_append.mpr (.inl h')), fun h' => h (PSumKeep.inAny_append.mpr (.inr h'))⟩
-
-/-- **`field::mul`'s table as at the entry, `G_SPILL`, at every cut.** -/
-theorem tbl_at {m : MachineData} (hpre : Pre m) {d : DataMem} (hf : SameOutside m.dmem d (Wr m))
-    (hko : KeptOut m.dmem d (Blk0 m)) :
-    Mapped d FieldMul.tableAddr 16 ∧ word128 d FieldMul.tableAddr = EqTableSerial.gSpill := by
-  obtain ⟨hM, hG⟩ := ImageFacts.fieldMul_table hpre.img
-  have hn : ∀ i < 16, ¬Wr m (FieldMul.tableAddr + BitVec.ofNat 64 i) := fun i hi hw => by
-    obtain ⟨h1, h2⟩ := img_notWr hpre (tbl_img hi)
-    rcases hw with hw | hw | hw
-    · exact h1 hw
-    · exact h2 hw
-    · have := hM i hi; rw [hw] at this; exact absurd this (by simp)
-  refine ⟨fun i hi => hko _ (img_notWr hpre (tbl_img hi)).2 (hM i hi), ?_⟩
-  rw [hf.word128 hn, hG]
-  rfl
-
-/-- The table apart from the stack. -/
-theorem tbl_stack {m : MachineData} (hpre : Pre m) : Apart FieldMul.tableAddr 16 (Stack m).1 (Stack m).2 :=
-  ADEqT.apart_img lcpi301 (by decide) (by decide) hpre.imgSep (r := Stack m) (by simp [wrL]) hpre.sN
-    (by obtain ⟨-, -, -, -, -, hsz, -⟩ := geo hpre; omega)
-
-/-- **`field::mul`'s precondition** at a call from the body (RSP 8 below `B`). -/
-theorem fmPre {m : MachineData} (hpre : Pre m) {d : MachineData} (hf : SameOutside m.dmem d.dmem (Wr m))
-    (hko : KeptOut m.dmem d.dmem (Blk0 m)) (hsp : rspOf d = r0 m + BitVec.ofNat 64 8)
-    (hst : Mapped d.dmem (Stack m).1 (Stack m).2) : FieldMul.Pre d := by
-  obtain ⟨hsp0, hhi, -, hr, hs, hsz, -⟩ := geo hpre
-  have hk : KS = 856 := rfl
-  have tb := hpre.tbls ".LCPI301_0" (by simp)
-  have ha := tbl_stack hpre
-  unfold Apart at ha
-  rw [hs, hsz] at ha
-  have hs8 : (rspOf d).toNat = (rspOf m).toNat - 208 := by
-    rw [hsp, toNat_add_ofNat _ _ (by omega), hr]; omega
-  have hsN := hpre.sN
-  unfold NoWrap at hsN
-  rw [hs, hsz] at hsN
-  refine ⟨(tbl_at hpre hf hko).1, tb.1, tb.2.1, ?_, by unfold NoWrap; omega, by unfold Apart; rw [hs8]; omega⟩
-  have hsa : rspOf d = (Stack m).1 + BitVec.ofNat 64 (stack + KS - 208) := by
-    apply BitVec.eq_of_toNat_eq
-    rw [hs8, toNat_add_ofNat _ _ (by rw [hs]; omega), hs]
-    omega
-  rw [hsa]
-  exact hst.shift (by rw [hsz]; omega)
-
 omit [AllocModel] in
 /-- **The product** `field::mul` returns, as `mulX`. -/
 theorem prod_eq {d : MachineData} {x y : P} (ht : word128 d.dmem FieldMul.tableAddr = EqTableSerial.gSpill)

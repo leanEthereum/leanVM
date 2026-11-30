@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GrindNEntry
 public import X86.Pilot.AddScalarCall
-public meta import X86.Code.F.Grind
+public meta import X86.Code.F.Grind_ce796b59
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ What `grind_from`'s frame keeps of the stream (`hdr_keep`, `blk_outH`); the stor
 namespace X86.Pilot.GrindN
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.GrindNWalks
-  X86.Code.F.Grind X86.Pilot.ProverTr
+  X86.Code.F.Grind_ce796b59 X86.Pilot.ProverTr
 open X86.Pilot.AddScalar (selfOf vOf lenM capM ptrM blkM xsOf mapped_in out_grow if_neg')
 
 @[expose] public section

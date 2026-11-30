@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ApplyHintWalks
 public import X86.Spec.CallFrame
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.AHxWh
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 
 @[expose] public section
 

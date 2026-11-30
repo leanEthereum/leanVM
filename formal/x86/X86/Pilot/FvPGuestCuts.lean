@@ -162,77 +162,8 @@ structure IHd (K : Nat) (m : MachineData) (d : MachineData) : Prop where
 
 variable (M : Ms) (k K Kn Kc : Nat)
 
-/-- **The header** (0 to 49): the prologue, `fill` of three words; the vector set up; with no instruction, 157. -/
-def G0Ok : Prop := Step M k K Kn Kc fun m =>
-  Eventually stepX (fun st => At k K m 49 (IOp K m 0) st ∨ At k K m 157 (IH0 K m) st ∨ Err' M k K m .guest st)
-    ⟨m, Host.addrOf k⟩
-
-/-- **An instruction** (49): `fill` of twelve words, the dispatch through `.LJTI79_0`, the checks, `grow_one`, the
-store. -/
-def GOpOk : Prop := Step M k K Kn Kc fun m => ∀ i st, At k K m 49 (IOp K m i) st →
-  Eventually stepX (fun st' => At k K m 49 (IOp K m (i + 1)) st' ∨ At k K m 157 (IH0 K m) st' ∨
-    Err' M k K m .guest st') st
-
-/-- **The hints' vector** (157): set up; with no record, 512. -/
-def GH0Ok : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 157 (IH0 K m) st →
-  Eventually stepX (fun st' => At k K m 169 (IHint K m 0) st' ∨ At k K m 512 (IHd K m) st' ∨
-    Err' M k K m .guest st') st
-
-/-- **A hint record** (169): `fill` of eleven words, the pc's checks, the dispatch through `.LJTI79_1` (`string`, the
-sizes' loop over `fill` and `grow_one`), the push to the last group (`grow_one`) or a new one (`malloc`,
-`grow_one`). -/
-def GHintOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 169 (IHint K m j) st →
-  Eventually stepX (fun st' => At k K m 169 (IHint K m (j + 1)) st' ∨ At k K m 512 (IHd K m) st' ∨
-    Err' M k K m .guest st') st
-
-/-- **The program** (512): the checks, `Program::from` (its niche refuted), the copy to 6152 (`memcpy`). -/
-def GHdOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 512 (IHd K m) st →
-  Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st
-
-/-- **The guest's steps.** -/
-structure GSteps : Prop where
-  g0 : G0Ok M k K Kn Kc
-  op : GOpOk M k K Kn Kc
-  h0 : GH0Ok M k K Kn Kc
-  hint : GHintOk M k K Kn Kc
-  hd : GHdOk M k K Kn Kc
-
 variable {M k K Kn Kc}
 
-section Comp
-variable (hs : GSteps M k K Kn Kc) (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) {m : MachineData}
-  (hpre : Pre K Kn M m)
-include hs hp hc hpre
-
-theorem gFromHd {st : MachineState} (h : At k K m 512 (IHd K m) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
-  hs.hd hp hc m hpre st h
-
-theorem gFromHint {j : Nat} {st : MachineState} (h : At k K m 169 (IHint K m j) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 512 (IHd K m) st ∨ Err' M k K m .guest st) (nH m)
-    (fun _ _ h => Nat.le_of_lt h.inv.lt)
-    (fun j st h => Eventually.mono (hs.hint hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (gFromHd hs hp hc hpre) fun h => .done _ (.inr h)
-
-theorem gFromH0 {st : MachineState} (h : At k K m 157 (IH0 K m) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
-  Eventually.bind (hs.h0 hp hc m hpre st h) fun _ h =>
-    h.elim (gFromHint hs hp hc hpre) fun h => h.elim (gFromHd hs hp hc hpre) fun h => .done _ (.inr h)
-
-theorem gFromOp {i : Nat} {st : MachineState} (h : At k K m 49 (IOp K m i) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 157 (IH0 K m) st ∨ Err' M k K m .guest st) (nOp m)
-    (fun _ _ h => Nat.le_of_lt h.inv.lt)
-    (fun i st h => Eventually.mono (hs.op hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (gFromH0 hs hp hc hpre) fun h => .done _ (.inr h)
-
-end Comp
-
-/-- **`GuestOk` from the guest's steps.** -/
-theorem guestOk (hs : GSteps M k K Kn Kc) : GuestOk M k K Kn Kc := fun hp hc m hpre =>
-  Eventually.bind (hs.g0 hp hc m hpre) fun _ h =>
-    h.elim (gFromOp hs hp hc hpre) fun h => h.elim (gFromH0 hs hp hc hpre) fun h => .done _ (.inr h)
 
 end
 

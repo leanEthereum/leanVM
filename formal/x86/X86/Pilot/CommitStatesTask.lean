@@ -4,8 +4,8 @@ public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Spec.Frame
 public import X86.Pilot.Memcpy
-public import X86.Code.F.New_call_8
-public meta import X86.Code.F.New_call_8
+public import X86.Code.F.New_call_32d0c18a
+public meta import X86.Code.F.New_call_32d0c18a
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ the blocks of all slots.
 
 namespace X86.Pilot.CommitStatesTask
 
-open X86.Sym X86.Code.F.New_call_8
+open X86.Sym X86.Code.F.New_call_32d0c18a
 
 @[expose] public section
 

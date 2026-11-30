@@ -68,27 +68,6 @@ theorem rows_lt {al : List V} {be : V} {point : List V} {ls : List (List (List V
   have := rows_len hrc ht'
   omega
 
-/-- **The header's walk** from `M938`: the turn done. -/
-theorem hdrF (hK : 32 ≤ K) (hpre : Pre C I K m) {al : List V} {be : V} {point : List V}
-    {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V} {L : LSt} {chi : List V} {t : Nat}
-    {p : BitVec 64} {st st1 : MachineState} (h : M938 C I K m al be point ls lam j r L chi t p st)
-    (hf1 : SameOutside st.data.dmem st1.data.dmem (FW m [(0, 576 + 24 * t, 600 + 24 * t)]))
-    (hk1 : Kept st.data.dmem st1.data.dmem) (hrsp1 : rspOf st1.data = B m)
-    (hrbp1 : reg st1.data .rbp = reg st.data .rbp) (hdf1 : st1.data.df = st.data.df)
-    (h13 : reg st1.data .r13 = BitVec.ofNat 64 (184 + 24 * t))
-    (h12 : reg st1.data .r12 = BinOp.apply .add .W64 (BinOp.apply .shr .W64 (reg st.data .rbx) (BitVec.ofNat 64 6))
-      (reg st.data .r12)) (h14 : reg st1.data .r14 = reg st.data .r14)
-    (w0 : word st1.data.dmem (fa m (544 + 24 * t)) = reg st.data .rbx)
-    (w8 : word st1.data.dmem (fa m (552 + 24 * t)) = reg st.data .r15)
-    (w16 : word st1.data.dmem (fa m (560 + 24 * t)) = reg st.data .rbx) :
-    SpF C I K m al be point ls lam j r L chi t st1 := by
-  have hbig := h.big
-  refine finC hK hpre h hf1 hk1 hrsp1 hrbp1 hdf1 h13 (h12.trans (grp_next h.lt (rows_lt h.rc) h.rbx h.r12)) h14
-    (w0.trans h.rbx) ?_ ?_
-  · unfold ptrAt; rw [fa_add, show 544 + 24 * t + 8 = 552 + 24 * t by omega, w8, h.r15]
-  · unfold lenAt; rw [fa_add, show 544 + 24 * t + 16 = 560 + 24 * t by omega, w16, h.rbx, BitVec.toNat_ofNat]
-    exact Nat.mod_eq_of_lt (by omega)
-
 end
 
 end

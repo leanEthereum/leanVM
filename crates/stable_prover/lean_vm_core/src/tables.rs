@@ -151,6 +151,7 @@ impl FillCtx<'_> {
     /// Fill `table`'s columns from the trace: `out[i]` is local column `i`'s window of `height` rows, those past the
     /// trace's padding rows ([`Table::padding`]), but for `KECCAK`'s input lanes, which are `q_keccak`'s and have no
     /// window here. `outputs` are the `KECCAK` rows' output lanes ([`keccak_outputs`]).
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn fill(&self, table: Table, height: usize, out: &mut [&mut [F64]], outputs: &[[u64; STATE_LANES]]) {
         /// Rows per task.
         const CHUNK: usize = 1 << 12;
@@ -202,6 +203,7 @@ impl FillCtx<'_> {
     }
 
     /// The values of row `i`'s columns ([`Self::fill`]'s), `outputs` being `KECCAK`'s permutations.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn row(&self, table: Table, outputs: &[[u64; STATE_LANES]], i: usize, v: &mut [F64]) {
         let r = &self.trace.rows[table as usize][row_len(table) * i..][..row_len(table)];
         let (pc, fp) = (r[0], r[1]);
@@ -351,6 +353,7 @@ impl Table {
     }
 
     /// The table's bus interactions, their push tuples and their pull tuples, local column 0 being column `base`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn flushes(self, base: usize) -> [Vec<Vec<Coord>>; 2] {
         let flushes = if self == Table::Keccak {
             &KECCAK_FLUSHES
@@ -405,6 +408,7 @@ pub(crate) struct KeccakOp {
 }
 
 impl KeccakOp {
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn of(op: &Op) -> Self {
         match *op {
             Op::Keccak {

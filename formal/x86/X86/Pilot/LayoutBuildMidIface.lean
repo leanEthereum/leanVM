@@ -197,11 +197,6 @@ def InnerOk : Prop :=
 def LanesOk : Prop :=
   ∀ m G Q Wp P cap st, Pre D TP m → At159 D k m G Q Wp P cap st → Eventually stepX (AtV D k m G Q Wp P cap) st
 
-/-- **The inputs, the outputs, `FillCtx`** (216 to the tables' loop). -/
-def TailOk : Prop :=
-  ∀ m G Q Wp P cap st, Pre D TP m → AtV D k m G Q Wp P cap st →
-    Eventually stepX (fun st' => ∃ B : Bufs, B.G = G ∧ B.Q = Q ∧ AtL D V k m B 0 st') st
-
 variable {D TP V k}
 
 /-- The inner loop at size `d`, from column `c`. -/
@@ -229,12 +224,6 @@ theorem outerLoop (ho : OuterOk D TP k) (hi : InnerOk D TP k) {m : MachineData} 
         · exact .inr ⟨d - 1, by omega, d - 1, rfl, h2⟩
         · exact .inl h2)
     ⟨d, rfl, h⟩
-
-/-- **`MidOk`** from its parts. -/
-theorem midOk_of (h1 : WinOk D TP k) (h2 : OuterOk D TP k) (h3 : InnerOk D TP k) (h4 : LanesOk D TP k)
-    (h5 : TailOk D TP V k) : MidOk D TP V k := fun m G Q st hpre h =>
-  (h1 m G Q st hpre h).bind fun st ⟨_, h⟩ => (outerLoop h2 h3 hpre _ st h).bind fun st ⟨_, _, h⟩ =>
-    (h4 m G Q _ _ _ st hpre h).bind fun st h => h5 m G Q _ _ _ st hpre h
 
 end
 

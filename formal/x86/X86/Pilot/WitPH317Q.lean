@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.WitPH308
+public import X86.Pilot.WitPH287
 
 /-!
 # `Witness::prove`'s head: `eq_sums`' sums are the model's words

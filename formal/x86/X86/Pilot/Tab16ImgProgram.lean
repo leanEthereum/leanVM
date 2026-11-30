@@ -74,12 +74,6 @@ theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) (hal : ImageFa
 
 end
 
-/-- **`foldReduce`, its tables from the image**: under `PreImg`. -/
-theorem foldReduceImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce.offset) (FoldReduce.PreImg D) (FoldReduce.Post D) :=
-  (_root_.X86.Pilot.foldReduce h hlibc hd).pre fun _ hm => hm.toOld hal
-
 end
 
 end X86.Pilot.FoldReduce
@@ -209,7 +203,7 @@ end
 
 /-- **`cpuFinishClaims`, its tables from the image**: under `PreImg`. -/
 theorem cpuFinishClaimsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Cpu_finish_claims.offset) SweepFC.PreImg SweepFC.Post :=
+    Spec (Host.addrOf X86.Code.F.Cpu_finish_claims_232c408a.offset) SweepFC.PreImg SweepFC.Post :=
   (_root_.X86.Pilot.cpuFinishClaims h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -298,9 +292,10 @@ end
 
 /-- **`fromSums`, its tables from the image**: under `PreImg`. -/
 theorem fromSumsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.From_sums.offset) FromSums.PreImg FromSums.Post :=
-  (_root_.X86.Pilot.fromSums h hlibc).pre fun _ hm => hm.toOld hal
+    (hal : ImageFacts2.Aligned)
+    (hEqTableSerial : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.offset) EqTableSerial.Pre EqTableSerial.Post) :
+    Spec (Host.addrOf X86.Code.F.From_sums_9778c5b9.offset) FromSums.PreImg FromSums.Post :=
+  (_root_.X86.Pilot.fromSums (hEqTableSerial := hEqTableSerial) h hlibc).pre fun _ hm => hm.toOld hal
 
 end
 

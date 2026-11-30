@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.GrindFrom0
-public import X86.Code.F.Add_round_poly
-public meta import X86.Code.F.Add_round_poly
+public import X86.Code.F.Add_round_poly_7884dce4
+public meta import X86.Code.F.Add_round_poly_7884dce4
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ pushes, the return address (56 bytes from RSP - 48 at the entry); region 1 the c
 
 namespace X86.Pilot.RoundPolyWalks
 
-open X86 X86.Sym X86.Code.F.Add_round_poly
+open X86 X86.Sym X86.Code.F.Add_round_poly_7884dce4
 open X86.Pilot.GrindFrom0 (keeps)
 
 @[expose] public section

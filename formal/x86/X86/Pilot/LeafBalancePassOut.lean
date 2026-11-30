@@ -18,7 +18,7 @@ open X86.Pilot.StackOpenModel X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceDe
 open X86.Pilot.LeafBalanceCongr X86.Pilot.LeafBalanceLayer
 open X86.Pilot.NC13Model
 open X86.Pilot.StackOpenDefs (at')
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -95,21 +95,7 @@ theorem taskOut {d1 m1 m1' : MachineData} {s e : Nat} (hse : s < e) (he : e ≤ 
 
 variable (C : LeafBalanceModel.Callees) (I : In) (k K Kc Kg D : Nat)
 
-/-- **The pass's tasks' precondition** at each range's entry. -/
-def PassPre : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam j r L chi p st0 d1,
-  P1095 C I k K m al be point ls lam j r L chi p st0 → Call1095 m st0.data d1 →
-  ∀ s e m1, s < e → e ≤ DispatchKit.nOf d1 → DispatchKit.TaskIn famP d1 s e m1 → NC13SpecY.PreY m1
-
 variable {C I k K Kc Kg D}
-
-/-- **The tasks' contracts** from `New_call_13`'s, given its precondition at each range's entry. -/
-theorem passTasks (hpp : PassPre C I k K Kc Kg D) : PassTasks C I k K Kc Kg D :=
-  fun hp hc m hpre al be point ls lam j r L chi p st0 d1 h hcl => by
-    have e : DispatchKit.callOf d1 = Labels.label X86.Code.F.New_call_13.sym := by
-      unfold DispatchKit.callOf; rw [hcl.regs .rsi (by simp)]; exact h.rsi
-    exact DispatchKit.tasks_of (TP := NC13SpecY.PreY) (TQ := NC13Model.Post) (by rw [e]; exact hc.tPass)
-      (fun s e' m1 hs he hin => hpp hp hc m hpre al be point ls lam j r L chi p st0 d1 h hcl s e' m1 hs he hin)
-      (fun _ _ _ _ hs he hin hq => taskOut hs he hin hq)
 
 end
 

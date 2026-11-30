@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_27
-public meta import X86.Code.F.New_call_27
+public import X86.Code.F.New_call_5cc2dc65
+public meta import X86.Code.F.New_call_5cc2dc65
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ the head (R13 its last word); region 2 `num_ntts`, region 3 `split` at the head.
 
 namespace X86.Pilot.NC27Walks
 
-open X86.Sym X86.Code.F.New_call_27
+open X86.Sym X86.Code.F.New_call_5cc2dc65
 
 @[expose] public section
 

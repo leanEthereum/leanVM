@@ -11,7 +11,7 @@ The pilot's `entryStep`, `callStep` (`hash_many` confined to chunk `i`'s parents
 
 namespace X86.Pilot.NC24
 
-open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_24 X86.Pilot.NC24Walks
+open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_de135192 X86.Pilot.NC24Walks
 open X86.Pilot.KeccakF (tbl)
 
 @[expose] public section
@@ -127,7 +127,7 @@ end X86.Pilot.NC24
 
 namespace X86.Pilot.NC24
 
-open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_24 X86.Pilot.NC24Walks
+open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_de135192 X86.Pilot.NC24Walks
 open X86.Pilot.KeccakF (tbl)
 
 @[expose] public section
@@ -375,7 +375,7 @@ end X86.Pilot.NC24
 
 namespace X86.Pilot.NC24
 
-open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_24 X86.Pilot.NC24Walks
+open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_de135192 X86.Pilot.NC24Walks
 open X86.Pilot.KeccakF (tbl)
 
 @[expose] public section

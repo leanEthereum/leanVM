@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggPlan4
+public import X86.Pilot.NodeAggPlan3
+public import X86.Pilot.NodeAggWalksPlan
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 
 /-!
 # `Node::__aggregate_with`: the second `Region::plan` (398 to 474), the frame it may change

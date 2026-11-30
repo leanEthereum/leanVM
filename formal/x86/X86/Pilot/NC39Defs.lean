@@ -27,7 +27,7 @@ pointer and length), `&lo` (32, a `Vec`).
 
 namespace X86.Pilot.NC39Model
 
-open X86.Sym X86.Model X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Alloc X86.AllocModel
+open X86.Sym X86.Model X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Alloc X86.AllocModel
 
 @[expose] public section
 

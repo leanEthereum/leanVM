@@ -4,8 +4,8 @@ public import X86.Pilot.MulUnreduced
 public import X86.Pilot.AccReduce
 public import X86.Pilot.LayerMulAdd
 public import X86.Pilot.EndRun
-public import X86.Code.F.New_call_12
-public meta import X86.Code.F.New_call_12
+public import X86.Code.F.New_call_f5c4ae36
+public meta import X86.Code.F.New_call_f5c4ae36
 public meta import X86.Sym
 
 /-!
@@ -20,14 +20,14 @@ element it calls `F128x8::mul_unreduced` (`r` by the sum) and `Acc8::reduce`. Th
 
 namespace X86.Pilot.FoldStateTask
 
-open X86.Sym X86.Code.F.New_call_12
+open X86.Sym X86.Code.F.New_call_f5c4ae36
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
-def redL : Label := "_RNvMs0_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def redL : Label := "_RNvMs0_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB5_4Acc86reduce"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

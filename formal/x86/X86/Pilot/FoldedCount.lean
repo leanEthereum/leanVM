@@ -3,8 +3,8 @@ module
 public import X86.Sym.Div
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Count_2
-public meta import X86.Code.F.Count_2
+public import X86.Code.F.Count_d1f9d08a
+public meta import X86.Code.F.Count_d1f9d08a
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -18,7 +18,7 @@ past it).
 
 namespace X86.Pilot.FoldedCount
 
-open X86.Sym X86.Code.F.Count_2
+open X86.Sym X86.Code.F.Count_d1f9d08a
 
 @[expose] public section
 

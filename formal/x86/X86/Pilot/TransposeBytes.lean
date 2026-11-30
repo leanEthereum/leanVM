@@ -22,7 +22,7 @@ the saves and the return address are the caller's frame words (`CallFrame`).
 
 namespace X86.Pilot.TransposeBytes
 
-open X86.Sym X86.Code.F.X86_transpose_bytes X86.Pilot.VecBytes
+open X86.Sym X86.Code.F.X86_transpose_bytes_83be3869 X86.Pilot.VecBytes
 
 @[expose] public section
 

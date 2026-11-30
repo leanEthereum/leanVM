@@ -11,7 +11,7 @@ The pilot's `toAt8`, `stepB`, `stepC` (`partial`), `mulCall` (`mul_unreduced`, `
 
 namespace X86.Pilot.SplitEqLanes
 
-open X86.Sym X86.Code.F.Lanes
+open X86.Sym X86.Code.F.Lanes_1083684c
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.LayerMulAdd (mulE)
 

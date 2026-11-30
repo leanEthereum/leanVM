@@ -15,7 +15,7 @@ nonnull result (`MallocKit.NonNull`); the fill loop's head `Head`, its element a
 
 namespace X86.Pilot.FromElemUsize
 
-open X86.Sym X86.Code.F.Vec_from_elem_global_3 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ZeroedKit
+open X86.Sym X86.Code.F.Vec_from_elem_global_420bc056 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ZeroedKit
   X86.Pilot.RustAllocKit
 
 @[expose] public section

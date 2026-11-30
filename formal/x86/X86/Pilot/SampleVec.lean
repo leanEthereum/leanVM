@@ -17,7 +17,7 @@ RDI, `self` at RSI, `n` in RDX. The state is the model's (`SampleVecModel`): aft
 
 namespace X86.Pilot.SampleVec
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Model.Keccak X86.Code.F.Sample_vec_3beaba58 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.RustAllocKit X86.Pilot.SampleVecModel
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl)
 open X86.Pilot.FromElemUsize (zero_test)
@@ -25,7 +25,7 @@ open X86.Pilot.FromElemUsize (zero_test)
 @[expose] public section
 
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
-def smpL : Label := X86.Code.F.Sample.sym
+def smpL : Label := X86.Code.F.Sample_373eccbb.sym
 
 section
 variable [AllocModel] [XHost]

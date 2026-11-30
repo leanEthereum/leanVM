@@ -45,6 +45,7 @@ pub(crate) struct Folded {
 
 impl Folded {
     /// The `n_lanes` lanes of `v`, coefficient `c` of lane `l` at `c * n_lanes + l`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn transpose(v: &[F128], n_lanes: usize) -> Self {
         let len = v.len() / n_lanes;
         let stride = len.next_multiple_of(8);
@@ -142,6 +143,7 @@ pub(crate) enum Sequences<'a> {
 
 impl Sequences<'_> {
     /// Block `h` of pair `m`'s sequence `j`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn block(&self, m: usize, j: usize, h: usize, out: &mut [F64; BLOCK]) {
         let at = h * BLOCK;
         match *self {
@@ -207,6 +209,7 @@ impl LaneRounds {
 }
 
 impl FoldRounds for LaneRounds {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn table(&mut self) -> FoldTable {
         let (nt, n_pairs) = (self.terms.n_terms(), self.lanes.count().div_ceil(2));
         match &self.lanes {
@@ -243,6 +246,7 @@ impl FoldRounds for LaneRounds {
         table
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn fold(&mut self, ch: &FoldChallenges) {
         let (nt, n_pairs) = (self.terms.n_terms(), self.lanes.count().div_ceil(2));
         let FoldChallenges { alpha, beta } = *ch;

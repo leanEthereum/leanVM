@@ -102,6 +102,7 @@ pub struct AdditiveNttF64 {
 
 impl AdditiveNttF64 {
     /// The transform on domains of up to `2^dim` points, `dim <= 63` so that the domain stays in `K`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn standard(dim: usize) -> Self {
         assert!(dim <= 63, "standard NTT requires dim <= 63");
         // `s_0(v) = v` and `s_(i+1)(v) = s_i(v) (s_i(v) + s_i(x^i))`; row `i` is scaled so that `s_i(x^i) = 1`, which
@@ -138,6 +139,7 @@ impl AdditiveNttF64 {
 
     /// Layers `start..log_d` over `data`, `2^log_d` rows of `num_ntts` words, handing `done` each block of finished
     /// rows while it is still in cache, with the run of `out`, one element per row, at the same place.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn transform<O: Send>(
         &self,
         data: &mut [F64],
@@ -173,6 +175,7 @@ impl AdditiveNttF64 {
     ///
     /// Those layers pair rows at one place in different blocks of `split` inside one block of `start`, so a task takes
     /// the same run of words of each of those blocks and runs all the layers on it.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn top_layers(&self, data: &mut [F64], slab: usize, start: usize, split: usize) {
         let g = split - start;
         if g == 0 {
@@ -195,6 +198,7 @@ impl AdditiveNttF64 {
 
     /// Layers `layer..layer + g` over block `index` of `layer`, on equal runs of words at one place in each of its `2^g`
     /// blocks of `layer + g`, [`RUN`] words of each at a time.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn layers(&self, runs: &mut [&mut [F64]], layer: usize, index: usize) {
         let g = runs.len().ilog2() as usize;
         // Layer `layer + i` pairs the runs `2^(g - 1 - i)` apart, under one twiddle per `2^(g - i)` runs.
@@ -217,6 +221,7 @@ impl AdditiveNttF64 {
 
     /// Layers `layer..` over block `index` of `layer`, depth first: three per pass while the block is larger than a
     /// task's [`CHUNK`], as each pass goes to memory, then the rest in cache, after which the block goes to `done`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn transform_block<O>(
         &self,
         block: &mut [F64],
@@ -271,6 +276,7 @@ impl AdditiveNttF64 {
     /// The codeword of a message held apart, `n_lanes` lanes of a power of two rows, each block of its rows handed to
     /// `done` once finished, with their outputs in `out`, one per row. The message is row-major, or lane-major: blocks
     /// of a lane's words, block `n_lanes - 1 - t` in lane `t`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn encode<O: Send>(
         &self,
         msg: &[F64],

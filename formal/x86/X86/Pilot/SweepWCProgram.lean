@@ -1,8 +1,14 @@
 module
 
 public import X86.Pilot.Program
-public import X86.Pilot.WhirCommitMain
-public import X86.Code.F.Whir_commit_words
+public import X86.Pilot.WhirCommitA1
+public import X86.Pilot.WhirCommitSpec
+public import X86.Pilot.WhirCommitWalks
+public import X86.Sym
+public import X86.Pilot.Permute
+public import X86.Pilot.HasherUpdate
+public import X86.Pilot.WhirCommitRest
+public import X86.Code.F.Whir_commit_words_41efdcb8
 
 /-!
 # Sweep WC in the program
@@ -14,17 +20,6 @@ discharged. The steps after the hasher is built (`WhirCommit.PBOk`, `PCOk`, `PDO
 namespace X86.Pilot
 
 @[expose] public section
-
-/-- `stable_pcs::whir::commit_words`: its contract at its address in the program, the steps past the hasher as
-hypotheses. -/
-theorem whirCommitWords [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {SX : Nat} (hSX : 296 ≤ SX)
-    (hb : WhirCommit.PBOk SX X86.Code.F.Whir_commit_words.offset)
-    (hc : WhirCommit.PCOk SX X86.Code.F.Whir_commit_words.offset)
-    (hd : WhirCommit.PDOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.Post SX) :=
-  WhirCommit.spec (X86.Code.F.Whir_commit_words.placed h) (memcpy h)
-    (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
-      (keccak256KeccakF h)) hSX hb hc hd
 
 end
 

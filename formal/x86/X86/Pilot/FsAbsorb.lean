@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.Finalize
-public import X86.Code.F.Absorb
-public meta import X86.Code.F.Absorb
+public import X86.Code.F.Absorb_b294ecf2
+public meta import X86.Code.F.Absorb_b294ecf2
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ decided together (`p_ok`), the challenge's tag and the count words the walks kno
 
 namespace X86.Pilot.FsAbsorb
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Absorb
+open X86.Sym X86.Model.Keccak X86.Code.F.Absorb_b294ecf2
 open X86.Pilot.KeccakF (rcL rcBytes rcBytes_length tbl lanesAt)
 open X86.Pilot.Finalize (kfL zS zS_eval)
 

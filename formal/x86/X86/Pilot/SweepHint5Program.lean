@@ -22,12 +22,12 @@ open X86.Pilot.ExecScalarsMemSpec
 
 /-- **`cpu::execute::Mem::put`**: its contract at its address in the program. -/
 theorem memPut [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Put.offset) Put.Pre Put.Post :=
-  Put.spec (X86.Code.F.Put.placed h)
-    (Spec.at_entry (X86.Code.F.Store.placed h) X86.Code.F.Store.entry_at (memStoreX h hlibc))
+    Spec (Host.addrOf X86.Code.F.Put_b99e3a94.offset) Put.Pre Put.Post :=
+  Put.spec (X86.Code.F.Put_b99e3a94.placed h)
+    (Spec.at_entry (X86.Code.F.Store_57b0a0e0.placed h) X86.Code.F.Store_57b0a0e0.entry_at (memStoreX h hlibc))
     hlibc.mallocOk
-    (Spec.at_entry (X86.Code.F.Get.placed h) X86.Code.F.Get.entry_at (wordMapGet h))
-    (Spec.at_entry (X86.Code.F.Grow_one_10.placed h) X86.Code.F.Grow_one_10.entry_at (GrowNN.growOne_10 h hlibc))
+    (Spec.at_entry (X86.Code.F.Get_19ec259b.placed h) X86.Code.F.Get_19ec259b.entry_at (wordMapGet h))
+    (Spec.at_entry (X86.Code.F.Grow_one_6984a4ee.placed h) X86.Code.F.Grow_one_6984a4ee.entry_at (GrowNN.growOne_10 h hlibc))
     hlibc.free
 
 /-- **`ExecScalarsMemSpec.PutSpec`** from `memPut`, given at each call the stack aligned and the `Mem`'s blocks apart
@@ -36,7 +36,7 @@ theorem putSpec_of [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
     (hal : ∀ m, PutPre m → (rspOf m).toNat % 16 = 8)
     (hhdr : ∀ m, PutPre m → ∀ b ∈ ExecScalarsDec.memBlocks m.dmem (reg m .rdi), b.2 ≠ 0 →
       Apart b.1 b.2 (reg m .rdi) 144) : PutSpec :=
-  Spec.at_entry (X86.Code.F.Put.placed h) X86.Code.F.Put.entry_at fun m hm =>
+  Spec.at_entry (X86.Code.F.Put_b99e3a94.placed h) X86.Code.F.Put_b99e3a94.entry_at fun m hm =>
     memPut h hlibc m ⟨hm.1, hal m hm, hm.2.1, hhdr m hm, hm.2.2⟩
 
 end

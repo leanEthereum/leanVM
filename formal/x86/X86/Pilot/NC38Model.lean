@@ -14,7 +14,7 @@ bounds check), so does an empty `low` (the division).
 
 namespace X86.Pilot.NC38
 
-open X86 X86.Sym X86.Cfg X86.Code.F.New_call_38 X86.Pilot.NC38Walks
+open X86 X86.Sym X86.Cfg X86.Code.F.New_call_4da59e2b X86.Pilot.NC38Walks
 open X86.Pilot.LayerMulAdd (mulE tV tVal tV_val)
 open X86.Pilot.VecLanes (G0 G1)
 

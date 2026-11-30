@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Spec_extend
-public meta import X86.Code.F.Spec_extend
+public import X86.Code.F.Spec_extend_0f894c1a
+public meta import X86.Code.F.Spec_extend_0f894c1a
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ callees' return address up is region 0 (56 bytes), the vector's header region 1.
 
 namespace X86.Pilot.SpecExtend
 
-open X86.Sym X86.Code.F.Spec_extend
+open X86.Sym X86.Code.F.Spec_extend_0f894c1a
 
 @[expose] public section
 
@@ -52,7 +52,7 @@ theorem wA1_ok : (wA.S1.reg .rsp == some (.ptr 0 56) && popsOk wA.S1 0 [] &&
     loadSym wA.S1.mem 1 16 8 == .bin .add .W64 nS (.load 1 16 8) &&
     writesWithin wA.S1 [(0, 8, 48), (1, 16, 24)] && wA.S1.regions == [56, 24]) = true := by decide +kernel
 
-/-- The registers at `.LSpec_extend_4`. -/
+/-- The registers at `.LSpec_extend_0f894c1a_4`. -/
 def at17 (S : SState) (r12 r14 r15 : Sym) : Bool :=
   S.reg .rsp == some (.ptr 0 8) && S.reg .rbx == some (.ptr 1 0) && S.reg .r12 == some r12 &&
     S.reg .r14 == some r14 && S.reg .r15 == some r15 && kept2.all (fun q => S.reg q == some (.reg q)) &&

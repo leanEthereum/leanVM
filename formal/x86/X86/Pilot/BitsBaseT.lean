@@ -11,7 +11,7 @@ public import X86.Pilot.BitsBaseF
 
 namespace X86.Pilot.BitsBase
 
-open X86.Sym X86.Code.F.Execute_bits_base X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_bits_base_be8da4c4 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.ExecDlogAt (BoxD)
 
 @[expose] public section

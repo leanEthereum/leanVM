@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.BSNz22
+public import X86.Pilot.BSNz22a
+public import X86.Pilot.NC15Steps7
 
 /-!
 # `deferred::bytecode_sums`: facts for the nonzero branch's steps

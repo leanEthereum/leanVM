@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Statement_claim_lists
-public meta import X86.Code.F.Statement_claim_lists
+public import X86.Code.F.Statement_claim_lists_04e726e0
+public meta import X86.Code.F.Statement_claim_lists_04e726e0
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ ranges.
 
 namespace X86.Pilot.ClaimListsOk
 
-open X86.Sym X86.Code.F.Statement_claim_lists
+open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0
 
 @[expose] public section
 

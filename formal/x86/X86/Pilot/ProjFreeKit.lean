@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.ProjS122
+public import X86.Pilot.ProjLoopKit
+public import X86.Code.F.Project_97fe86b2
+public import X86.Sym
+public import X86.Pilot.ProjRows
 
 /-!
 # `Terms::project`: what the frees keep

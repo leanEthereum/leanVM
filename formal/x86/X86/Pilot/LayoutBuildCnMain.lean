@@ -15,7 +15,7 @@ namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.DispatchKit X86.Pilot.LayoutBuildCnWalks
 open X86.Cfg
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 open X86.End (stackWin dispatchLabel)
 
 @[expose] public section

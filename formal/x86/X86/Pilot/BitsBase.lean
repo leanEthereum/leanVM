@@ -11,11 +11,11 @@ slot kept, `ExecLogAt.specM`, then `tailH`).
 
 namespace X86.Pilot.BitsBase
 
-open X86.Sym X86.Code.F.Execute_bits_base X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
+open X86.Sym X86.Code.F.Execute_bits_base_be8da4c4 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.GPowX
 
 @[expose] public section
 
-def logL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute6log_at"
+def logL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute6log_at"
 
 theorem r120 (m : MachineData) : R 112 m + BitVec.ofNat 64 120 = rspOf m + BitVec.ofNat 64 8 := rtop m 8
 theorem r128 (m : MachineData) : R 112 m + BitVec.ofNat 64 128 = rspOf m + BitVec.ofNat 64 16 := rtop m 16

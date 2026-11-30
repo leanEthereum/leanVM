@@ -105,7 +105,7 @@ theorem ko_out (hD : KoD D V m d O) (hi : TaskIn (koF m V O) d s e m1) (hs : s <
     · exact .inr hp
 
 /-- **`Tasks` from `New_call_9`'s contract.** -/
-theorem koTasks (h9 : Spec (Labels.label X86.Code.F.New_call_9.sym) KeccakOutputs.Pre KeccakOutputs.Post)
+theorem koTasks (h9 : Spec (Labels.label X86.Code.F.New_call_b9e235f4.sym) KeccakOutputs.Pre KeccakOutputs.Post)
     (hD : KoD D V m d O) : Tasks (koF m V O) d := by
   have h' : Spec (callOf d) KeccakOutputs.Pre KeccakOutputs.Post := by rw [hD.call]; exact h9
   exact tasks_of h' (fun _ _ _ hs he hi => ko_pre hD hi hs he) fun _ _ _ _ hs he hi hq => ko_out hD hi hs he hq

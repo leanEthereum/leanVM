@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Grow
-public meta import X86.Code.F.Grow
+public import X86.Code.F.Grow_f4b3744c
+public meta import X86.Code.F.Grow_f4b3744c
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ the head again or the fill done at 29), the push's capacity test (`wE`: `grow_on
 
 namespace X86.Pilot.ExecGrowWalks
 
-open X86 X86.Sym X86.Code.F.Grow
+open X86 X86.Sym X86.Code.F.Grow_f4b3744c
 
 @[expose] public section
 

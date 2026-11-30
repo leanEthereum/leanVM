@@ -28,10 +28,10 @@ open X86.Pilot.HashFromState (xorBlock)
 
 @[expose] public section
 
-def permL : Label := "_RINvNtCs2PBT4gprX9H_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
-def hfsL : Label := "_RNvCs2PBT4gprX9H_9keccak25615hash_from_state"
+def permL : Label := "_RINvNtCsdMKr2rK1sPb_9keccak2565lanes7permuteNtNtB2_3x864Avx2EB4_"
+def hfsL : Label := "_RNvCsdMKr2rK1sPb_9keccak25615hash_from_state"
 /-- The splatted `END_BIT` constant. -/
-def endL : Label := ".LCPI98_0"
+def endL : Label := ".LCPI.Lanes_hash_many_from_state_uninit_ef7f690a.0"
 def endBytes : List UInt8 := [0, 0, 0, 0, 0, 0, 0, 128]
 
 /-! ## The model: `hash_from_state` on a region of memory -/

@@ -16,7 +16,7 @@ the prologue, to the lane loop's head), a lane's two calls of `along` (`lane`, t
 
 namespace X86.Pilot.PairSteps
 
-open X86.Sym X86.Code.F.Pair X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
+open X86.Sym X86.Code.F.Pair_5591b055 X86.Pilot.PairWalks X86.Pilot.PairWalksB X86.Pilot.PairModel X86.Pilot.PairInv
 open X86.Pilot.Along (along)
 
 @[expose] public section

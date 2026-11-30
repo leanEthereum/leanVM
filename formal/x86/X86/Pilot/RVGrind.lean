@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.GrindCheck
 public import X86.Pilot.SpongeModel
-public meta import X86.Code.F.Grind_check
+public meta import X86.Code.F.Grind_check_b736ba0a
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ turns it into the model's step: the nonce absorbed with tag 4 and duplexed, the 
 
 namespace X86.Pilot.RVGrind
 
-open X86 X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Grind_check X86.Pilot.GrindCheck
+open X86 X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Grind_check_b736ba0a X86.Pilot.GrindCheck
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes tbl)
 open X86.Pilot.Duplex (selfOf nOf inp)
 open X86.Pilot.SpongeModel (spongeOf)

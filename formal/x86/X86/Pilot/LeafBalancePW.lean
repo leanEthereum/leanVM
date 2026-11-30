@@ -2,12 +2,12 @@ module
 
 public import X86.Spec.Kit
 public import X86.Sym.Div
-public import X86.Code.F.Leaf_prove_balance
-public import X86.Code.F.New_call_13
-public meta import X86.Code.F.Leaf_prove_balance
+public import X86.Code.F.Leaf_prove_balance_bdf7219a
+public import X86.Code.F.New_call_48a0ed0b
+public meta import X86.Code.F.Leaf_prove_balance_bdf7219a
 public meta import X86.Sym
 public meta import X86.Sym.Div
-public meta import X86.Code.F.New_call_13
+public meta import X86.Code.F.New_call_48a0ed0b
 
 /-!
 # `prove_balance`: walks of the pass's setup (952 to the pass's `dispatch`)
@@ -21,7 +21,7 @@ closure and the call of `dispatch`). Region 0 is the frame from `B - 32`.
 
 namespace X86.Pilot.LeafBalancePW
 
-open X86.Sym X86.Code.F.Leaf_prove_balance
+open X86.Sym X86.Code.F.Leaf_prove_balance_bdf7219a
 
 @[expose] public section
 
@@ -80,124 +80,18 @@ def limX : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 40, 48), (0, 72, 80), (
 def limX1 : List (Nat × Nat × Nat) := [(0, 24, 32), (0, 192, 240), (0, 688, 800), (0, 1120, 1136), (0, 1600, 1696),
   (0, 1720, 1760), (0, 1904, 1968)]
 
-sym_walk wV := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 952 S0
-sym_walk wX0 := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 979 S0
 def SX1 : SState := (divState .W64 .rdi (leafState (run code jumps
     [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
     1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
     1476, 1488, 1695] 979 S0) 1 S0)).getD S0
-sym_walk wX1 := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1024 SX1
 def SX2 : SState := (divState .W64 .rdi (leafState (run code jumps
     [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
     1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
     1476, 1488, 1695] 1024 SX1) 1 S0)).getD S0
-sym_walk wX2 := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1024 SX2
 def SX3 : SState := (divState .W64 .rdi (leafState (run code jumps
     [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
     1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
     1476, 1488, 1695] 1024 SX2) 1 S0)).getD S0
-sym_walk wX3 := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1024 SX3
-sym_walk wY := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1071 S0
-sym_walk wZ := run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1095 S0
-
-theorem wV_S0 : (
-    keeps wV.S0 [.rbx, .rbp, .r12, .r15] && wV.S0.reg .rax == some chS && wV.S0.reg .rsp == some (.ptr 0 32) &&
-    wV.S0.reg .r13 == some (.ptr 0 896) && wV.S0.reg .r14 == some (.ptr 0 192) &&
-    loadSym wV.S0.mem 0 680 8 == .bin .bzhi .W64 chS (.lit 58) && wV.S0.regions == [2400] &&
-    loadSym wV.S0.mem 0 1440 1 == .lit 0 &&
-    writesWithin wV.S0 [(0, 680, 688), (0, 1440, 1441), (0, 1472, 1600)]) = true := by
-  decide +kernel
-
-theorem wV_S1 : (
-    keeps wV.S1 [.rbx, .rbp, .r12, .r15] && wV.S1.reg .rax == some chS && wV.S1.reg .rsp == some (.ptr 0 32) &&
-    wV.S1.reg .r13 == some (.ptr 0 896) && wV.S1.reg .r14 == some (.ptr 0 192) &&
-    loadSym wV.S1.mem 0 680 8 == .bin .bzhi .W64 chS (.lit 58) && wV.S1.regions == [2400] &&
-    loadSym wV.S1.mem 0 1440 1 == tagS && lanesOk wV.S1 &&
-    writesWithin wV.S1 [(0, 680, 688), (0, 1440, 1441), (0, 1472, 1600)]) = true := by
-  decide +kernel
-
-theorem wX0_ok : (
-    wX0.S1.reg .rdx == some (.lit 0) && wX0.S1.reg .rdi == some wdS && wX0.S1.reg .rax == some (lnS 0)) = true := by
-  decide +kernel
-
-theorem wX1_ok : (
-    wX1.S1.reg .rdx == some (.lit 0) && wX1.S1.reg .rdi == some wdS && wX1.S1.reg .rax == some (lnS 1)) = true := by
-  decide +kernel
-
-theorem wX2_ok : (
-    wX2.S1.reg .rdx == some (.lit 0) && wX2.S1.reg .rdi == some wdS && wX2.S1.reg .rax == some (lnS 2)) = true := by
-  decide +kernel
-
-theorem wX3_S0 : (
-    keeps wX3.S0 [.rbp, .r13, .r14] && views wX3.S0 && passC wX3.S0 && envC wX3.S0 &&
-    loadSym wX3.S0.mem 0 688 8 == mxS && loadSym wX3.S0.mem 0 696 8 == bkS && wX3.S0.regions == [2400] &&
-    wX3.S0.reg .r15 == some mxS && wX3.S0.reg .rbx == some b192S && writesWithin wX3.S0 limX &&
-    wX3.S0.reg .rsp == some (.ptr 0 32) && foldC wX3.S0 (.lit 8) && loadSym wX3.S0.mem 0 72 8 == .lit 0 &&
-    wX3.S0.reg .rdi == some bkS && wX3.S0.reg .rdx == some (.ptr 0 704) &&
-    wX3.S0.reg .r12 == some (.ptr 0 704) &&
-    wX3.S0.reg .rsi == some (.un .trunc .W32 (.label X86.Code.F.New_call_13.sym))) = true := by
-  decide +kernel
-
-theorem wX3_S1 : (
-    keeps wX3.S1 [.rbp, .r13, .r14] && views wX3.S1 && passC wX3.S1 && envC wX3.S1 &&
-    loadSym wX3.S1.mem 0 688 8 == mxS && loadSym wX3.S1.mem 0 696 8 == bkS && wX3.S1.regions == [2400] &&
-    wX3.S1.reg .r15 == some mxS && wX3.S1.reg .rbx == some b192S && writesWithin wX3.S1 limX &&
-    wX3.S1.reg .rsp == some (.ptr 0 24) && loadSym wX3.S1.mem 0 24 8 == .retAddr &&
-    wX3.S1.reg .r12 == some bkS && wX3.S1.reg .rdi == some b192S && wX3.S1.reg .rsi == some (.lit 8) &&
-    writesWithin wX3.S1 limX1) = true := by
-  decide +kernel
-
-theorem wY_ok : (
-    keeps wY.S1 [.rbx, .rbp, .r13, .r14, .r15] && foldC wY.S1 (.reg .rax) &&
-    loadSym wY.S1.mem 0 72 8 == .reg .r12 && wY.S1.reg .rdi == some (.reg .r12) &&
-    wY.S1.reg .rdx == some (.ptr 0 704) && wY.S1.reg .r12 == some (.ptr 0 704) &&
-    wY.S1.reg .rsi == some (.un .trunc .W32 (.label X86.Code.F.New_call_13.sym)) &&
-    wY.S1.reg .rsp == some (.ptr 0 32) && writesWithin wY.S1 [(0, 40, 48), (0, 72, 80), (0, 704, 744)] &&
-    wY.S1.regions == [2400]) = true := by
-  decide +kernel
-
-theorem wZ_ok : (
-    keeps wZ.S0 [.rbx, .rbp, .rdi, .rsi, .rdx, .r12, .r13, .r14, .r15] && wZ.S0.reg .rsp == some (.ptr 0 24) &&
-    loadSym wZ.S0.mem 0 24 8 == .retAddr && writesWithin wZ.S0 [(0, 24, 32)] && wZ.S0.regions == [2400]) = true := by
-  decide +kernel
-
-theorem wX0_d : (divState .W64 .rdi wX0.S1).isSome = true := by decide +kernel
-theorem wX1_d : (divState .W64 .rdi wX1.S1).isSome = true := by decide +kernel
-theorem wX2_d : (divState .W64 .rdi wX2.S1).isSome = true := by decide +kernel
-theorem lX0 : leafState (run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 979 S0) 1 S0 = wX0.S1 := by rw [wX0]; rfl
-theorem lX1 : leafState (run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1024 SX1) 1 S0 = wX1.S1 := by rw [wX1]; rfl
-theorem lX2 : leafState (run code jumps
-    [10, 140, 153, 172, 231, 239, 310, 387, 437, 460, 518, 640, 653, 665, 701, 779, 787, 806, 872, 911, 952, 979,
-    1023, 1095, 1108, 1119, 1151, 1157, 1191, 1197, 1226, 1293, 1309, 1339, 1352, 1385, 1410, 1416, 1441, 1451, 1453,
-    1476, 1488, 1695] 1024 SX2) 1 S0 = wX2.S1 := by rw [wX2]; rfl
-
 end
 
 end X86.Pilot.LeafBalancePW

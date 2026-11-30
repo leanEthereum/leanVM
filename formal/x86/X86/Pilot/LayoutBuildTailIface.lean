@@ -139,19 +139,7 @@ def PermOk : Prop :=
   ∀ m G Q Wp P cap I O st, Pre D TP m → At281 D V k m G Q Wp P cap I O st →
     Eventually stepX (At293 D V k m G Q Wp P cap I O) st
 
-/-- **`FillCtx`** (293 to the tables' loop). -/
-def CtxOk : Prop :=
-  ∀ m G Q Wp P cap I O st, Pre D TP m → At293 D V k m G Q Wp P cap I O st →
-    Eventually stepX (fun st' => ∃ B : Bufs, B.G = G ∧ B.Q = Q ∧ AtL D V k m B 0 st') st
-
 variable {D TP V k}
-
-/-- **`TailOk`** from its parts. -/
-theorem tailOk_of (h1 : InAllocOk D TP k) (h2 : InFillOk D TP V k) (h3 : OutAllocOk D TP V k) (h4 : CopyOk D TP V k)
-    (h5 : PermOk D TP V k) (h6 : CtxOk D TP V k) : TailOk D TP V k := fun m G Q Wp P cap st hpre h =>
-  (h1 m G Q Wp P cap st hpre h).bind fun st ⟨_, h⟩ => (h2 m G Q Wp P cap _ st hpre h).bind fun st h =>
-    (h3 m G Q Wp P cap _ st hpre h).bind fun st ⟨_, h⟩ => (h4 m G Q Wp P cap _ _ st hpre h).bind fun st h =>
-      (h5 m G Q Wp P cap _ _ st hpre h).bind fun st h => h6 m G Q Wp P cap _ _ st hpre h
 
 end
 

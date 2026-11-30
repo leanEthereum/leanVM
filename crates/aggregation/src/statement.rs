@@ -86,6 +86,7 @@ pub(super) const STATEMENT_HEADER: usize = 8;
 /// deferred cells, each hashed as its two lanes (the guest's `keccak_cells`). Each
 /// claim list's digest binds its own length through the hash's padding, so the
 /// pair binds both lists whole.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn statement_digest(
     guest: &Program,
     lists: &[Vec<Claim>; 2],

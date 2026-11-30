@@ -146,7 +146,7 @@ structure LB (SX : Nat) (m : MachineData) (p q : BitVec 64) (b len : Nat) (d : M
   ln : fw m d.dmem 32 = BitVec.ofNat 64 len
   runs : RunsAt (argsOf m) p q len d.dmem
 
-/-- **Block `b`'s head** (`.LWhir_commit_words_43`). -/
+/-- **Block `b`'s head** (`.LWhir_commit_words_41efdcb8_43`). -/
 structure B626 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 626)
   lb : LB SX m p q b (b * (argsOf m).nr * 2 ^ (argsOf m).tg) st.data
@@ -168,7 +168,7 @@ structure S636 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : 
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 (argsOf m).run
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 (b * (argsOf m).nr * 2 ^ (argsOf m).tg)
 
-/-- **The slabs' fill loop at slab `i`** (`.LWhir_commit_words_50`): slabs `< i` stored. -/
+/-- **The slabs' fill loop at slab `i`** (`.LWhir_commit_words_41efdcb8_50`): slabs `< i` stored. -/
 structure F657 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : BitVec 64) (i : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 657)
@@ -196,7 +196,7 @@ structure LN (SX : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : BitV
   sk : SB m p q sb d.dmem
   tn : WordsAt d.dmem (B0 m) (tN m p)
 
-/-- **Run `u`'s head** (`.LWhir_commit_words_58`): every slab past `u` runs. -/
+/-- **Run `u`'s head** (`.LWhir_commit_words_41efdcb8_58`): every slab past `u` runs. -/
 structure N678 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : BitVec 64) (u : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 678)
@@ -210,7 +210,7 @@ structure N678 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : 
   r8 : st.data.regs.get64 .r8 = q
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 ((b * (argsOf m).nr + u) * 2 ^ (argsOf m).tg)
 
-/-- **Slab `s` of run `u`** (`.LWhir_commit_words_60`): slabs `< s` past `u + 1` runs. -/
+/-- **Slab `s` of run `u`** (`.LWhir_commit_words_41efdcb8_60`): slabs `< s` past `u + 1` runs. -/
 structure P686 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : BitVec 64) (u s : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 686)
@@ -226,7 +226,7 @@ structure P686 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : 
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 (16 * ((b * (argsOf m).nr + u) * 2 ^ (argsOf m).tg + s) + 8)
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 ((b * (argsOf m).nr + u) * 2 ^ (argsOf m).tg + s)
 
-/-- **Run `u` pushed** (`.LWhir_commit_words_57`). -/
+/-- **Run `u` pushed** (`.LWhir_commit_words_41efdcb8_57`). -/
 structure Q718 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (sb : BitVec 64) (u : Nat)
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 718)
@@ -247,7 +247,7 @@ structure V730 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (b : Nat) (st : 
   rbx : st.data.regs.get64 .rbx = q
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 ((b + 1) * (argsOf m).nr * 2 ^ (argsOf m).tg)
 
-/-- **Every run pushed** (`.LWhir_commit_words_54`). -/
+/-- **Every run pushed** (`.LWhir_commit_words_41efdcb8_54`). -/
 structure X392 (SX k : Nat) (m : MachineData) (p q : BitVec 64) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 392)
   tb : TB SX m p q st.data

@@ -16,7 +16,7 @@ The pilot's `callLeaf` and `t135Ok` over `wstepX Alloc.Reg (NC39Iface.Wt m)`: th
 
 namespace X86.Pilot.NC39DCall
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model X86.Code.F.New_call_39 X86.Pilot.NC39Walks
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Model X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks
 open X86.Pilot.NC39Model X86.Pilot.NC39DKit X86.Pilot.NC39DKeep X86.Pilot.NC39DEnv X86.Pilot.NC39DWalks
 open X86.Pilot.NC39DLeaf X86.Pilot.NC39DLeaves
 open X86.Pilot.NC39Model
@@ -40,7 +40,7 @@ theorem callLeafW {k : Nat} (hmul : SpecWX Alloc.Reg (Labels.label mulL) FieldMu
     (hs : (SBool.or (.cmp .ult .W64 (.load 1 8 8) (.reg .r9)) (.cmp .eq .W64 (.load 1 8 8) (.reg .r9))).eval
       (Env.ofMachine st.data (R135 m t h) (fun _ => 0) (Host.addrOf (k + 244)).toBitVec) = false)
     (hpc : Stop.Ok (Env.ofMachine st.data (R135 m t h) (fun _ => 0) (Host.addrOf (k + 244)).toBitVec) k st1
-      (.call "_RNvNtCskB3gjX9qNab_17stable_primitives5field3mul" 244)) :
+      (.call "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field3mul" 244)) :
     Eventually (wstepX Alloc.Reg (NC39Iface.Wt m)) (A244 k m b i h t p) st1 := by
   have hcH := hT.tc.hc
   have hK := hcH.rw.bk
@@ -139,7 +139,7 @@ end X86.Pilot.NC39DCall
 
 namespace X86.Pilot.NC39DStep
 
-open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_39 X86.Pilot.NC39Walks X86.Pilot.NC39Model
+open X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.New_call_08289a04 X86.Pilot.NC39Walks X86.Pilot.NC39Model
 open X86.Pilot.NC39DKit X86.Pilot.NC39DKeep X86.Pilot.NC39DEnv X86.Pilot.NC39DMatch X86.Pilot.NC39DWalks
 open X86.Pilot.NC39DLeaf X86.Pilot.NC39DLeaves X86.Pilot.NC39DTerm X86.Pilot.NC39DCall
 open X86.Pilot.NC39Model

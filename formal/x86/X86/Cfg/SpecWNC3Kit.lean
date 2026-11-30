@@ -17,7 +17,7 @@ Each walk writes the pushes (`covSA`), the frame (`covF`) or slot `i` (`covO`), 
 
 namespace X86.Pilot.NC3Model
 
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks X86.Alloc X86.AllocModel X86.Pilot.NC3Kit
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks X86.Alloc X86.AllocModel X86.Pilot.NC3Kit
 
 @[expose] public section
 
@@ -27,9 +27,6 @@ theorem wI_w : allWithin (run code jumps [] 36 SI) [(0, 0, 35584)] = true := by 
 theorem wA_w : allWithin (run code jumps [] 43 SQ) [(0, 0, 35584)] = true := by decide +kernel
 theorem wM_w : allWithin (run code jumps [] 52 SM) [(0, 0, 35584)] = true := by decide +kernel
 theorem wB_w : allWithin (run code jumps [67, 385] 58 SB) [(0, 0, 35584)] = true := by decide +kernel
-theorem wN_w : allWithin (run code jumps [36, 403] 385 SN) [(0, 0, 35584), (2, 0, 48)] = true := by decide +kernel
-theorem wX_w : allWithin (run code jumps [] 403 SX) [] = true := by decide +kernel
-
 section
 variable [AllocModel]
 

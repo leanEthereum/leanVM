@@ -9,14 +9,14 @@ public import X86.Pilot.SkipSamples
 
 namespace X86.Pilot.WsqSample
 
-open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries
+open X86.Sym X86.Model.Sponge X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Cfg X86.Code.F.Whir_sample_queries_4a2092a6
 open X86.Pilot.WsqWalks X86.Pilot.WsqModel X86.Pilot.WsqEntry X86.Pilot.WsqSetup X86.Pilot.WsqAlloc
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes tbl rcBytes_length rhoBytes_length piBytes_length)
 open X86.Pilot.SpongeModel (spongeOf spongeOf_congr len_pending sample_spec)
 
 @[expose] public section
 
-def smpL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6sample"
+def smpL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6sample"
 
 variable [AllocModel] [XHost]
 

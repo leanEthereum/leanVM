@@ -11,7 +11,7 @@ after the string, `Cd` after the inner slice's drop, `Ud` at the element's end) 
 
 namespace X86.Pilot.Drop2
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_2
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Drop_f81826c4
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.Drop5 (eAt vv same_word same_cap same_ptr same_len pM nM nw buf_ne buf_zero cz_eval az_eval ld)
 
@@ -245,7 +245,7 @@ theorem head [XHost] {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label 
 
 /-- **After the string**: `Drop5` on the inner slice (its contract assumed). -/
 theorem sstep [XHost] {k : Nat} (hp : Placed code k) (hpre : Pre m)
-    (hd5 : Spec (Labels.label X86.Code.F.Drop_5.sym) Drop5.Pre Drop5.Post) {i : Nat} {st : MachineState}
+    (hd5 : Spec (Labels.label X86.Code.F.Drop_01ade6b1.sym) Drop5.Pre Drop5.Post) {i : Nat} {st : MachineState}
     (h : Sd k m i st) : Eventually (stepX) (Cd k m i) st := by
   obtain ⟨hwf, hem, hes⟩ := env1 hpre h.pt h.lt (vars := fun _ => 0) (ret := (Host.addrOf (k + 21)).toBitVec)
   have hm : Match (Env.ofMachine st.data [(F m, 40), (el m i, 48)] (fun _ => 0) (Host.addrOf (k + 21)).toBitVec)

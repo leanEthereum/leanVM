@@ -22,7 +22,7 @@ namespace X86.Pilot.DRd
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.SampleVecModel
 open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
-open X86.Code.F.Deferred_round (code)
+open X86.Code.F.Deferred_round_58de4d22 (code)
 
 @[expose] public section
 
@@ -223,26 +223,6 @@ structure Steps (k K : Nat) : Prop where
   s196 : S196 k K
   s209 : S209 k K
   s213 : S213 k K
-
-/-- **The contract from the steps.** -/
-theorem spec_of_steps {k K : Nat} (hp : Placed code k) (hcl : Calls) (hs : Steps k K) :
-    Spec (Host.addrOf k) (Pre K) (Post K) := by
-  intro m hpre
-  refine eventually_trans _ _ _ _ (toA124 hp hcl hpre) fun s1 h1 => ?_
-  refine eventually_trans _ _ _ _ (hs.s124 m s1 hpre h1) fun s2 h2 => ?_
-  refine eventually_trans _ _ _ _ (hs.s129 m s2 hpre h2) fun s3 h3 => ?_
-  refine eventually_trans _ _ _ _ (hs.s139 m s3 hpre h3) fun s4 h4 => ?_
-  refine eventually_trans _ _ _ _ (hs.s154 m s4 hpre h4) fun s5 h5 => ?_
-  refine eventually_trans _ _ _ _ (hs.s167 m s5 hpre h5) fun s6 h6 => ?_
-  have h7 : Eventually stepX (A191 k K m) s6 := by
-    rcases h6 with h6 | h6
-    · exact hs.s173 m s6 hpre h6
-    · exact .done _ h6
-  refine eventually_trans _ _ _ _ h7 fun s7 h7 => ?_
-  refine eventually_trans _ _ _ _ (hs.s191 m s7 hpre h7) fun s8 h8 => ?_
-  refine eventually_trans _ _ _ _ (hs.s196 m s8 hpre h8) fun s9 h9 => ?_
-  refine eventually_trans _ _ _ _ (hs.s209 m s9 hpre h9) fun s10 h10 => ?_
-  exact hs.s213 m s10 hpre h10
 
 end
 

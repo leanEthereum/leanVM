@@ -31,6 +31,7 @@ const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 /// then each layer from the root down: a grind and the combiner, the sumcheck rounds (each its coefficients, its grind
 /// and its challenge), every tree's children, a grind and `y`. Returns the count root, the point zeta and the trees'
 /// leaf values there.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Result<(E, Vec<E>, Vec<E>), VerifierError> {
     let (shared, count) = (transcript.next_scalar()?, transcript.next_scalar()?);
     let mut values = vec![shared, shared, count];
@@ -76,6 +77,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
 }
 
 /// [`verify_bus_balance`]'s transcript alone, for a replay: where the bytecode sumcheck leaves the stacked bytecode.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn replay_bus(sizes: &Sizes, transcript: &mut Transcript) -> Result<Vec<E>, VerifierError> {
     // The push side's depth, from its blocks' rows: the framework's (`framework_log_rows`), then each table's.
     let mut rows: u64 = 1 + (1 << sizes.log_memory) + (1 << sizes.log_bytecode);
@@ -131,6 +133,7 @@ pub(crate) fn bus_block_sizes(framework_log_rows: &[usize], blocks: &[BusBlock])
         .collect()
 }
 
+#[cfg_attr(leanvm_fv, inline(never))]
 fn bus_layout(framework_log_rows: &[usize], blocks: &[BusBlock]) -> BusLayout {
     let sizes = bus_block_sizes(framework_log_rows, blocks);
     let (offsets, depth) = stack_offsets(&sizes);
@@ -174,6 +177,7 @@ pub struct BusResult {
 
 /// The bus, in stream order: the grind and the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
 /// the framework blocks' committed columns at zeta; the bytecode's share and its sumcheck.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Result<BusResult, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);
     let push_layout = bus_layout(&framework_log_rows, &layout.push);
@@ -298,6 +302,7 @@ pub type TableEvaluations = (Vec<E>, Vec<E>);
 /// table's point, at which the Keccak reduction pins the committed middle states, adds one: four, as many bits.
 const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
 
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],

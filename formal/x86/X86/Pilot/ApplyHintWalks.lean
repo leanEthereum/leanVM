@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Execute_apply_hint
-public meta import X86.Code.F.Execute_apply_hint
+public import X86.Code.F.Execute_apply_hint_73260f48
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -16,20 +16,20 @@ label, a cut.
 
 namespace X86.Pilot.ApplyHint
 
-open X86.Sym X86.Code.F.Execute_apply_hint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48
 
 @[expose] public section
 
-def jtL : Label := ".LJTI196_0"
+def jtL : Label := ".LJTI.Execute_apply_hint_73260f48.0"
 
 /-- `.LJTI202_0`'s entry `t`: the arm of `RHint`'s variant `t`, in declaration order. -/
 def armLab : Nat → Label
-  | 0 => ".LExecute_apply_hint_8" | 1 => ".LExecute_apply_hint_12" | 2 => ".LExecute_apply_hint_1"
-  | 3 => ".LExecute_apply_hint_20" | 4 => ".LExecute_apply_hint_2" | 5 => ".LExecute_apply_hint_25"
-  | 6 => ".LExecute_apply_hint_32" | 7 => ".LExecute_apply_hint_35" | 8 => ".LExecute_apply_hint_38"
-  | 9 => ".LExecute_apply_hint_47" | 10 => ".LExecute_apply_hint_52" | 11 => ".LExecute_apply_hint_54"
-  | 12 => ".LExecute_apply_hint_63" | 13 => ".LExecute_apply_hint_73" | 14 => ".LExecute_apply_hint_80"
-  | _ => ".LExecute_apply_hint_5"
+  | 0 => ".LExecute_apply_hint_73260f48_8" | 1 => ".LExecute_apply_hint_73260f48_12" | 2 => ".LExecute_apply_hint_73260f48_1"
+  | 3 => ".LExecute_apply_hint_73260f48_20" | 4 => ".LExecute_apply_hint_73260f48_2" | 5 => ".LExecute_apply_hint_73260f48_25"
+  | 6 => ".LExecute_apply_hint_73260f48_32" | 7 => ".LExecute_apply_hint_73260f48_35" | 8 => ".LExecute_apply_hint_73260f48_38"
+  | 9 => ".LExecute_apply_hint_73260f48_47" | 10 => ".LExecute_apply_hint_73260f48_52" | 11 => ".LExecute_apply_hint_73260f48_54"
+  | 12 => ".LExecute_apply_hint_73260f48_63" | 13 => ".LExecute_apply_hint_73260f48_73" | 14 => ".LExecute_apply_hint_73260f48_80"
+  | _ => ".LExecute_apply_hint_73260f48_5"
 
 /-- Arm `t`'s directive. -/
 def armAt : Nat → Nat

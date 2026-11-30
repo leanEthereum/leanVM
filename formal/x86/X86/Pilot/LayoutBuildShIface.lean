@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.LayoutBuildTurnIface
-public import X86.Code.F.New_call_16
+public import X86.Code.F.New_call_f0940e8a
 
 /-!
 # `cpu::layout::build`: `SharedOk`'s interface
@@ -20,7 +20,7 @@ The shared columns (block 102 to 127, directives 558 to 722), split at the memor
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel
-open X86.Code.F.Layout_build (code b102Offset b127Offset)
+open X86.Code.F.Layout_build_449cb0cf (code)
 
 @[expose] public section
 
@@ -56,7 +56,7 @@ structure At707 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
   pc : st.pc = Host.addrOf (k + 707)
   rsp : rspOf st.data = F m
   rdi : reg st.data .rdi = BitVec.ofNat 64 (nbCe m)
-  rsi : reg st.data .rsi = (Labels.label X86.Code.F.New_call_16.sym).toBitVec
+  rsi : reg st.data .rsi = (Labels.label X86.Code.F.New_call_f0940e8a.sym).toBitVec
   rdx : reg st.data .rdx = F m + BitVec.ofNat 64 264
   rbx : reg st.data .rbx = F m + BitVec.ofNat 64 264
   r12 : reg st.data .r12 = 1#64
@@ -85,25 +85,13 @@ structure At708 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
 
 variable (D : Nat) (TP : MachineData → Prop) (V : Vals) (k : Nat)
 
-/-- **`free` of the outputs** (558 to 562). -/
-def ShFreeOk : Prop := ∀ m B st, Pre D TP m → At102 D V k m B st → Eventually stepX (At562 D V k m B) st
-
 /-- **The memory columns' checks and chunk views** (562 to 707). -/
 def ShChkOk : Prop := ∀ m B st, Pre D TP m → At562 D V k m B st → Eventually stepX (At707 D V k m B) st
 
 /-- **The cells' dispatch** (707 to 708). -/
 def CellsOk : Prop := ∀ m B st, Pre D TP m → At707 D V k m B st → Eventually stepX (At708 D V k m B) st
 
-/-- **The bytecode counters' dispatch** (708 to 722). -/
-def CountsOk : Prop := ∀ m B st, Pre D TP m → At708 D V k m B st → Eventually stepX (At127 D V k m B) st
-
 variable {D TP V k}
-
-/-- **`SharedOk`** from its parts. -/
-theorem sharedOk_of (h1 : ShFreeOk D TP V k) (h2 : ShChkOk D TP V k) (h3 : CellsOk D TP V k)
-    (h4 : CountsOk D TP V k) : SharedOk D TP V k := fun m B st hpre h =>
-  (h1 m B st hpre h).bind fun st h => (h2 m B st hpre h).bind fun st h => (h3 m B st hpre h).bind fun st h =>
-    h4 m B st hpre h
 
 end
 

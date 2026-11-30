@@ -55,7 +55,7 @@ theorem ph_callV {k ret : Nat} {env : Env} (hph : STHLv.PH 328) (hpre : Pre m) (
     (hlab : (Labels.label l).toBitVec.toNat < 2 ^ 32)
     (hrsi : reg st1.data .rsi = (Labels.label l).toBitVec) (hrdx : reg st1.data .rdx = BitVec.ofNat 64 n)
     (hrcx : reg st1.data .rcx = SP m + BitVec.ofNat 64 ov)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Push.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Push_e369d0fd.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       HAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 176) (hPush hs bs es) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) → FK m st.data.dmem st2.data.dmem →

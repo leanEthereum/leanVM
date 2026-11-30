@@ -1,6 +1,8 @@
 module
 
-public import X86.Pilot.ExecScalarsRestWalks
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
 public import X86.Pilot.ExecScalarsMemAt
 public import X86.Pilot.DropKit
 public import X86.Cfg.Tac2

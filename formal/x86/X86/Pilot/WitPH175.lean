@@ -1,7 +1,9 @@
 module
 
 public import X86.Pilot.WitPHBlk
-public import X86.Pilot.WitPHWalks175
+public import X86.Pilot.WitPHWalks96
+public import X86.Code.F.Prove_a5ef7a26
+public import X86.Sym
 public import X86.Pilot.FieldPowers
 
 /-!
@@ -15,7 +17,7 @@ namespace X86.Pilot.WitPHead
 
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
   X86.Pilot.WitPModel X86.Pilot.WitPDefs X86.Pilot.WitPCuts X86.Pilot.WitPWalks X86.Pilot.WitPWalksKit
-  X86.Code.F.Prove
+  X86.Code.F.Prove_a5ef7a26
 open X86.Pilot.StackOpenDefs (at' esAt vecE eAt)
 open X86.Pilot.WitPChal (G Geo geo stackPart stack_in bd_stk bd_gone aG mapped_get none_of_kept stkR nb2)
 

@@ -125,6 +125,7 @@ impl Terms {
 
     /// The projections of `n` items onto the terms, each item `s` sequences of `2^lane_vars` words read from
     /// `sequences`. A row of [`Self::n_terms`] per sequence, item by item.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn project(&self, n: usize, s: usize, sequences: &Sequences) -> Vec<F128> {
         let (row, n_blocks, n_sequences) = (self.n_terms(), self.n_blocks(), n * s);
         // Each sequence's blocks in ranges, enough tasks to balance the pool.
@@ -152,6 +153,7 @@ impl Terms {
     /// The weight over one lane block after level 0's rounds, from the last row `a` of the table:
     /// `W[h * 2^6 + x] = sum_claims a[c] * gamma_c(h) * pi_c(x) + sum_rings Phi'(e(x))`, where `Phi'` weighs the ring's
     /// coordinates by its 128 terms of `a`.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub(crate) fn lift(&self, a: &[F128]) -> Vec<F128> {
         let rings: Vec<_> = self
             .rings
@@ -211,6 +213,7 @@ struct Projection<'a> {
 }
 
 impl<'a> Projection<'a> {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn new(terms: &'a Terms, blocks: Range<usize>) -> Self {
         let run = |_| RingRun {
             fold: None,
@@ -226,6 +229,7 @@ impl<'a> Projection<'a> {
         }
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn feed(&mut self, h: usize, words: &[F64; BLOCK]) {
         let same = self.last.as_ref() == Some(words);
         if !same {
@@ -267,6 +271,7 @@ impl<'a> Projection<'a> {
     }
 
     /// The sequence's row of projections over the range.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn finish(mut self) -> Vec<F128> {
         self.end_run();
         let (terms, blocks) = (self.terms, &self.blocks);
@@ -301,6 +306,7 @@ impl<'a> Projection<'a> {
 /// the ring switch's map by its images of the coordinate basis.
 ///
 /// `lane_vars` must be at least [`LOW_VARS`], and every claim must lie inside `2^log_n` words.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn initial_basis(
     log_n: usize,
     lane_vars: usize,

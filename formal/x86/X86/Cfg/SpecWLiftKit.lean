@@ -16,7 +16,7 @@ Each walk's writes by a fresh decision (`*_w`).
 
 namespace X86.Pilot.LiftWalks
 
-open X86.Sym X86.Code.F.New_call_31
+open X86.Sym X86.Code.F.New_call_95ffed1d
 
 @[expose] public section
 
@@ -32,43 +32,8 @@ theorem wV2_w : allWithin (run code jumps [] 136 SM) [(0, 0, 2816)] = true := by
 theorem wR0_w : allWithin (run code jumps [174, 316] 158 SR0) [(0, 0, 2816)] = true := by decide +kernel
 theorem wR_w : allWithin (run code jumps [228, 174, 316] 174 SR) [(0, 0, 2816)] = true := by decide +kernel
 theorem wD1_w : allWithin (run code jumps [233] 228 SM) [(0, 0, 2816)] = true := by decide +kernel
-theorem wD2_w : allWithin (run code jumps [266, 228, 174, 316] 234 SD2) [(0, 0, 2816)] = true := by decide +kernel
-theorem wI_w : allWithin (run code jumps [] 266 SI) [(0, 0, 2816)] = true := by decide +kernel
-theorem wI2_w : allWithin (run code jumps [284, 297] 276 SM) [(0, 0, 2816)] = true := by decide +kernel
-theorem wF1_w : allWithin (run code jumps [] 316 SM) [(0, 0, 2816)] = true := by decide +kernel
-theorem wF2_w : allWithin (run code jumps [] 327 SM) [(0, 0, 2816)] = true := by decide +kernel
-theorem wF3_w : allWithin (run code jumps [24, 334] 331 SM) [(0, 0, 2816)] = true := by decide +kernel
-theorem wX_w : allWithin (run code jumps [] 334 SX) [] = true := by decide +kernel
-theorem wB_w : allWithin (run code jumps [284, 297] 284 SB) [(0, 0, 2816)] = true := by decide +kernel
 theorem wV_w : ∀ k < 8, allWithin (wV k) [(0, 0, 2816)] = true := by decide +kernel
 theorem wV3_w : ∀ k < 8, allWithin (wV3 k) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w0 : ∀ c0 < 8, allWithin (wO (8 * 0 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w1 : ∀ c0 < 8, allWithin (wO (8 * 1 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w2 : ∀ c0 < 8, allWithin (wO (8 * 2 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w3 : ∀ c0 < 8, allWithin (wO (8 * 3 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w4 : ∀ c0 < 8, allWithin (wO (8 * 4 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w5 : ∀ c0 < 8, allWithin (wO (8 * 5 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w6 : ∀ c0 < 8, allWithin (wO (8 * 6 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-theorem wO_w7 : ∀ c0 < 8, allWithin (wO (8 * 7 + c0)) [(0, 0, 2816)] = true := by decide +kernel
-
-theorem wO_w : ∀ c0 < 64, allWithin (wO c0) [(0, 0, 2816)] = true := fun c0 h => by
-  have e : c0 = 8 * (c0 / 8) + c0 % 8 := by omega
-  have hq : c0 / 8 < 8 := by omega
-  have hr : c0 % 8 < 8 := Nat.mod_lt _ (by decide)
-  rw [e]
-  generalize c0 / 8 = q at hq
-  generalize c0 % 8 = r at hr
-  rcases (by omega : q = 0 ∨ q = 1 ∨ q = 2 ∨ q = 3 ∨ q = 4 ∨ q = 5 ∨ q = 6 ∨ q = 7) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact wO_w0 r hr
-  · exact wO_w1 r hr
-  · exact wO_w2 r hr
-  · exact wO_w3 r hr
-  · exact wO_w4 r hr
-  · exact wO_w5 r hr
-  · exact wO_w6 r hr
-  · exact wO_w7 r hr
-
 end
 
 end X86.Pilot.LiftWalks

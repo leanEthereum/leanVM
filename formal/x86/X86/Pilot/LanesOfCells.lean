@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Keccak_lanes_of_cells
-public meta import X86.Code.F.Keccak_lanes_of_cells
+public import X86.Code.F.Keccak_lanes_of_cells_4e45055c
+public meta import X86.Code.F.Keccak_lanes_of_cells_4e45055c
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ of `cellLanes`); one walk per layout, the loop unrolled, decided together.
 
 namespace X86.Pilot.LanesOfCells
 
-open X86.Sym X86.Code.F.Keccak_lanes_of_cells
+open X86.Sym X86.Code.F.Keccak_lanes_of_cells_4e45055c
 
 @[expose] public section
 
@@ -53,7 +53,7 @@ def laneSym (odd : Bool) (l : Nat) : Sym :=
   | none => .lit 0
 
 /-- The table's label. -/
-def tL : Label := ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.40"
+def tL : Label := ".Lanon.faeefca68b26"
 
 /-- At the entry, layout `odd`: the output (region 0), the cells (region 1), the return address (region 2), the table
 (region 3). -/

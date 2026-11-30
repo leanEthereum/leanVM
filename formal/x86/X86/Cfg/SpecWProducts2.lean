@@ -8,7 +8,7 @@ public import X86.Cfg.SpecWProducts
 
 namespace X86.Pilot.ProductsTask
 
-open X86.Sym X86.Code.F.New_call_17
+open X86.Sym X86.Code.F.New_call_9e4341ad
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub offE)
 open X86.Pilot.FoldStateTask (mulL redL keepW frR ofN_eq toN subW lt64 shl7)

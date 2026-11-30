@@ -27,7 +27,7 @@ the table's byte at 120, the outputs, the columns `done`, `Body`, the padding ro
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Model.Keccak
-open X86.Code.F.Layout_build (code b61Offset b102Offset)
+open X86.Code.F.Layout_build_449cb0cf (code b61Offset)
 
 @[expose] public section
 
@@ -184,11 +184,6 @@ theorem doneT_eq (t : Nat) : DoneT t = DoneB (t + 1) := by
 
 variable (D : Nat) (TP : MachineData → Prop) (V : Vals) (k : Nat)
 
-/-- **The padding row** (314 to 347). -/
-def PadOk : Prop :=
-  ∀ m B t st, Pre D TP m → AtL D V k m B t st →
-    Eventually stepX (fun st' => ∃ Pd pcap, At347 D V k m B t Pd pcap st') st
-
 /-- **The counts and the tasks' vector** (347 to 402). -/
 def CountOk : Prop :=
   ∀ m B t Pd pcap st, Pre D TP m → At347 D V k m B t Pd pcap st →
@@ -210,11 +205,6 @@ def ColOk : Prop :=
 def FillOk : Prop :=
   ∀ m B t Pd pcap T vp st, Pre D TP m → AtC D V k m B t Pd pcap T vp (tw t) st →
     Eventually stepX (At529 D V k m B t Pd pcap T vp) st
-
-/-- **The frees** (529 to the next table or 558). -/
-def FreeOk : Prop :=
-  ∀ m B t Pd pcap T vp st, Pre D TP m → At529 D V k m B t Pd pcap T vp st →
-    Eventually stepX (fun st' => (t + 1 < 6 ∧ AtL D V k m B (t + 1) st') ∨ (t + 1 = 6 ∧ At102 D V k m B st')) st
 
 variable {D TP V k}
 
@@ -239,15 +229,6 @@ theorem colLoop (hc : ColOk D TP V k) {m : MachineData} (hpre : Pre D TP m) {B :
     exact .done _ h
   | n + 1, c, st, hn, h => (hc m B t Pd pcap T vp c st hpre h (by omega)).bind fun st' h' =>
     colLoop hc hpre n (c + 1) st' (by omega) h'
-
-/-- **`TurnOk`** from its parts. -/
-theorem turnOk_of (h1 : PadOk D TP V k) (h2 : CountOk D TP V k)
-    (h3 : VecOk D TP V k) (h4 : ColOk D TP V k) (h5 : FillOk D TP V k) (h6 : FreeOk D TP V k) :
-    TurnOk D TP V k := fun m B t st hpre h =>
-  (h1 m B t st hpre h).bind fun st ⟨Pd, pcap, h⟩ => (h2 m B t Pd pcap st hpre h).bind fun st ⟨T, vp, h⟩ =>
-    (vecLoop h3 hpre (nT m t) 0 vp st (by omega) h).bind fun st ⟨vp, h⟩ =>
-      (colLoop h4 hpre (tw t) 0 st (by omega) h).bind fun st h => (h5 m B t Pd pcap T vp st hpre h).bind
-        fun st h => h6 m B t Pd pcap T vp st hpre h
 
 end
 

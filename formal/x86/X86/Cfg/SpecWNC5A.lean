@@ -14,7 +14,7 @@ frame (`covF`), `memcpy` and `transpose64` their windows in the stack (`wrT`).
 
 namespace X86.Pilot.NC5Model
 
-open X86.Sym X86.Code.F.New_call_5 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.Cfg
+open X86.Sym X86.Code.F.New_call_a0181791 X86.Pilot.NC5Walks X86.Pilot.Transpose64 X86.Cfg
 
 @[expose] public section
 

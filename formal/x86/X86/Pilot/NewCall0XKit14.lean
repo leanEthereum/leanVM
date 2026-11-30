@@ -27,7 +27,7 @@ variable [AllocModel] [XHost] {m : MachineData} {i : Nat} {d0 : DataMem}
 /-- **A `message_digest` call** from a walk's leaf: the output at frame `oo`, the randomizer at tuple offset `ord`, `n`
 bytes of message at `ms`. -/
 theorem md_call {k ret : Nat} {env : Env}
-    (hmd : Spec (Labels.label X86.Code.F.Wots_message_digest.sym) WotsMessageDigest.Pre WotsMessageDigest.Post)
+    (hmd : Spec (Labels.label X86.Code.F.Wots_message_digest_73f34978.sym) WotsMessageDigest.Pre WotsMessageDigest.Post)
     (hpre : Pre m) (hx : PX m) (h0 : NewCall0XComp.M0 m i d0) {st st1 : MachineState} (hB : XB m i d0 st)
     {hs : List Strm}
     (hH : HAt d0 st.data.dmem (SP m + BitVec.ofNat 64 176) hs) {lim : List (Nat × Nat × Nat)}
@@ -42,7 +42,7 @@ theorem md_call {k ret : Nat} {env : Env}
     (hml : word st1.data.dmem (R m + BitVec.ofNat 64 16) = BitVec.ofNat 64 n) (hn : n < 3376)
     (hmM : Mapped st1.data.dmem ms n) (hmN : ms.toNat + n < 2 ^ 64)
     (hmF : (R m).toNat + 24 ≤ ms.toNat ∨ ms.toNat + n + 1320 ≤ (R m).toNat)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Wots_message_digest.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Wots_message_digest_73f34978.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       HAt d0 st2.data.dmem (SP m + BitVec.ofNat 64 176) hs →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →

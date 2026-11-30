@@ -13,7 +13,7 @@ window; the new block's bytes the old block's or not data memory before the call
 namespace X86.Pilot.ReadOwn
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Pilot.GrowKit X86.Code.F.Read_2
+  X86.Pilot.GrowKit X86.Code.F.Read_e7b57311
 
 @[expose] public section
 

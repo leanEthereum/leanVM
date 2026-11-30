@@ -12,7 +12,7 @@ The return (`Ret`, `exitRet` from a point whose blocks are all of them), the pre
 
 namespace X86.Pilot.DropPgm
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_9
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.DropKit X86.Pilot.DropCall X86.Code.F.Ptr_drop_glue_5d7b6841
 open X86.Pilot.DropCoord (capOf ptrOf lenOf szOf bufB SameB same_off mem_buf)
 open X86.Pilot.DropSeq (F F_ret F_ret8 saves savesOk saves_off exit_cs6 nw ld ptr_eval az_eval)
 open X86.Pilot.DropSeq2 (K pM W Core Com Pt nums F_eq fmap eff_walk pt_mid)

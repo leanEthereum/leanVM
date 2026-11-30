@@ -17,7 +17,7 @@ open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKi
 open X86.Pilot.StackOpenModel X86.Pilot.ConstraintsProveModel X86.Pilot.ConstraintsProveCallees
 open X86.Pilot.ConstraintsProveDefs X86.Pilot.ConstraintsProveCuts
 open X86.Pilot.StackOpenSpec (loop_up)
-open X86.Code.F.Constraints_prove (code)
+open X86.Code.F.Constraints_prove_cc680035 (code)
 
 @[expose] public section
 

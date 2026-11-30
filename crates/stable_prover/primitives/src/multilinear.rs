@@ -118,6 +118,7 @@ const EQ_SUMS_SERIAL: usize = 1 << 13;
 ///
 /// A task is a run of rows of the high table, one row unless the sum is small: each row's sums are taken against the
 /// low table, reduced once, and scaled once.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn eq_sums(point: &[F128], columns: &[&[F64]]) -> Vec<F128> {
     let SplitEq { lo, hi, lo_bits } = SplitEq::new(point);
     let rows = if hi.len() * lo.len() < EQ_SUMS_SERIAL {

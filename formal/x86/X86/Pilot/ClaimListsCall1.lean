@@ -10,7 +10,7 @@ public import X86.Pilot.ClaimListsPhase1
 
 namespace X86.Pilot.ClaimLists
 
-open X86.Sym X86.Code.F.Statement_claim_lists X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.Statement_claim_lists_04e726e0 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
   X86.Pilot.ClaimListsOk X86.Cfg
 
 @[expose] public section

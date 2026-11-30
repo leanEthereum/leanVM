@@ -11,7 +11,7 @@ it, to directive 41 (`At41`).
 
 namespace X86.Pilot.ExecErrorNew
 
-open X86.Sym X86.Code.F.New_2 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.New_d537d7ad X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
 @[expose] public section

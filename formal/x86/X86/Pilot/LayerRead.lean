@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Memcpy
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Read
-public meta import X86.Code.F.Read
+public import X86.Code.F.Read_c1934bed
+public meta import X86.Code.F.Read_c1934bed
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ loops copy each chunk after a bounds check: their walks unroll, one trap leaf pe
 
 namespace X86.Pilot.LayerRead
 
-open X86.Sym X86.Code.F.Read
+open X86.Sym X86.Code.F.Read_c1934bed
 
 @[expose] public section
 

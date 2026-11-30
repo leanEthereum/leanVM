@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.Program
+public import X86.Pilot.ToVec
+public import X86.Code.Placed
 public import X86.Cfg.ConcVacuity
 public import X86.Code.HostExists
 public import X86.Cfg.EndStatement
@@ -11,7 +12,7 @@ public import X86.Cfg.EndStatement
 A host of the program (`codeHost`: `X86.Code.host0`, every instruction one byte and every data item at its address in
 the binary), a toy allocator (`pool`: one block of
 16 bytes at `0x10000`, live when the registry's one byte, at `0x20000`, is 1), and the traps given libc's contracts
-(`codeXHost`), and `dispatch` a contract that returns with no task and aborts with some (`dispatchC`). Its `free`
+(`codeXHost`). Its `free`
 returns (`pool_freeOk`), `malloc(16)` can succeed (`pool_malloc_succeeds`), and any allocation may abort (an
 allocation request failed), so `Alloc.Libc` holds (`codeLibc`). A state satisfies
 `ToVec.Pre` (`toVecPre`): `toVec`'s assumptions are jointly satisfiable (`nonvacuous`), and from that state every run
@@ -21,7 +22,6 @@ returns with `ToVec.Post` or aborts (`toVec_runs`).
 namespace X86.NonVacuity
 
 open X86.Alloc X86.AllocModel
-open X86.Code (p308Offset)
 
 @[expose] public section
 
@@ -88,12 +88,12 @@ theorem inRange_one {b q : BitVec 64} : InRange b 1 q ↔ q = b := by
     simp
 
 /-- **`free` returns** in the pool: null, or the block, its bytes dropped and the registry byte 0. -/
-theorem pool_freeOk : letI := pool; ∀ m, FreePre m → ∃ d, FreePost m d ∧ rspOf d = rspOf m + 8#64 := by
+theorem pool_freeOk : letI := pool; ∀ m, FreePre m → ∃ d, FsKept FreePost m d ∧ rspOf d = rspOf m + 8#64 := by
   letI := pool
   intro m ⟨_, hp⟩
   by_cases h0 : reg m .rdi = 0
-  · refine ⟨ret m 0 m.dmem, ⟨fun _ => ⟨fun _ => rfl, fun _ _ => rfl, ret_saved m 0 _, fun _ _ h => h, rfl⟩,
-      fun _ _ hne => absurd h0 hne⟩, ret_rsp m 0 _⟩
+  · refine ⟨ret m 0 m.dmem, ⟨⟨fun _ => ⟨fun _ => rfl, fun _ _ => rfl, ret_saved m 0 _, fun _ _ h => h, rfl⟩,
+      fun _ _ hne => absurd h0 hne⟩, rfl⟩, ret_rsp m 0 _⟩
   · obtain ⟨n, hl, -⟩ := hp.resolve_left h0
     have hl' : m.dmem.get? regB = some 1 ∧ reg m .rdi = blkP := by
       by_cases hc : m.dmem.get? regB = some 1 ∧ reg m .rdi = blkP
@@ -115,7 +115,7 @@ theorem pool_freeOk : letI := pool; ∀ m, FreePre m → ∃ d, FreePost m d ∧
       rw [ite_eq_right]
       rw [hd, ite_eq_left rfl]
       exact fun h => absurd h.1 (by decide)
-    refine ⟨ret m 0 d', ⟨fun h => absurd h h0, fun n hn _ => ?_⟩, ret_rsp m 0 _⟩
+    refine ⟨ret m 0 d', ⟨⟨fun h => absurd h h0, fun n hn _ => ?_⟩, rfl⟩, ret_rsp m 0 _⟩
     have hn16 : n = 16 := by
       have : AllocModel.live m.dmem (reg m .rdi) = some 16 := by
         show (if _ then _ else _) = _
@@ -262,75 +262,35 @@ theorem pool_malloc_succeeds : letI := pool;
 
 /-! ## The traps given libc's contracts -/
 
-/-- `dispatch`'s contract in this host: with no task (RDI zero) it returns, memory, the callee-saved registers and DF
-unchanged; with a task it aborts (no return). -/
-def dispatchC : Contract :=
-  ⟨fun _ => True, fun m m' => reg m .rdi = 0 ∧ m'.dmem = m.dmem ∧
-    (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df, true⟩
-
-/-- libc's contracts at their traps, and `dispatch`'s (`dispatchC`). -/
+/-- libc's contracts at their traps. -/
 noncomputable def codeExt : Int64 → Option Contract :=
   letI := codeHost
   letI := pool
   fun a =>
-    if a = Labels.label "malloc" then some ⟨MallocPre, Success MallocPost, true⟩
-    else if a = Labels.label "calloc" then some ⟨CallocPre, Success CallocPost, true⟩
-    else if a = Labels.label "posix_memalign" then some ⟨PosixMemalignPre, PmSuccess, true⟩
-    else if a = Labels.label "realloc" then some ⟨ReallocPre, Success ReallocPost, true⟩
-    else if a = Labels.label "free" then some ⟨FreePre, FreePost, false⟩
-    else if a = Labels.label X86.End.dispatchLabel then some dispatchC
+    if a = Labels.label "malloc" then some ⟨MallocPre, FsKept (Success MallocPost), true⟩
+    else if a = Labels.label "calloc" then some ⟨CallocPre, FsKept (Success CallocPost), true⟩
+    else if a = Labels.label "posix_memalign" then some ⟨PosixMemalignPre, FsKept PmSuccess, true⟩
+    else if a = Labels.label "realloc" then some ⟨ReallocPre, FsKept (Success ReallocPost), true⟩
+    else if a = Labels.label "free" then some ⟨FreePre, FsKept FreePost, false⟩
     else none
 
 section
 attribute [local instance] codeHost
 
-theorem trap_placed {l : Label} {t : List Directive} {k : Nat}
-    (ht : t = [.label l, .byteArray (ByteArray.mk #[15, 11])])
-    (hin : t.IsInfixAt X86.Code.prog k) : Placed [.label l, .byteArray (ByteArray.mk #[15, 11])] k :=
-  ht ▸ Placed.of_labelsAt X86.Code.labels_ok hin
-
-theorem trap_none {l : Label} {t : List Directive} {k : Nat}
-    (ht : t = [.label l, .byteArray (ByteArray.mk #[15, 11])])
-    (hin : t.IsInfixAt X86.Code.prog k) (m : MachineData) (post : MachineState → Prop) :
-    ¬ step1 Host.exe ⟨m, Labels.label l⟩ post :=
-  X86.Conc.trap_stuck (trap_placed ht hin) rfl m post
-
-theorem trap_label {l : Label} {t : List Directive} {k : Nat}
-    (ht : t = [.label l, .byteArray (ByteArray.mk #[15, 11])])
-    (hin : t.IsInfixAt X86.Code.prog k) : Labels.label l = Host.addrOf k :=
-  (trap_placed ht hin).label (j := 0) rfl
-
-theorem trap_next {l : Label} {t : List Directive} {k : Nat}
-    (ht : t = [.label l, .byteArray (ByteArray.mk #[15, 11])])
-    (hin : t.IsInfixAt X86.Code.prog k) : Host.addrOf (k + 2) = Host.addrOf k + Int64.ofNat 0 + Int64.ofNat 2 := by
-  subst ht
-  rw [Host.addrOf_succ (d := .byteArray (ByteArray.mk #[15, 11])) (hin.getElem? (i := 1) rfl),
-    Host.addrOf_succ (d := .label l) (hin.getElem? (i := 0) rfl)]
-  rfl
-
-/-- The traps' addresses, 2 bytes apart: `free`, `posix_memalign`, `malloc`, `realloc`, `dispatch`, `calloc`. -/
-theorem labels :
-    Labels.label "posix_memalign" = Host.addrOf p308Offset + Int64.ofNat 0 + Int64.ofNat 2 ∧
-    Labels.label "malloc" = Host.addrOf p308Offset + Int64.ofNat 0 + Int64.ofNat 2 + Int64.ofNat 0 + Int64.ofNat 2 ∧
-    Labels.label "realloc" = Host.addrOf p308Offset + Int64.ofNat 0 + Int64.ofNat 2 + Int64.ofNat 0 + Int64.ofNat 2 +
-      Int64.ofNat 0 + Int64.ofNat 2 ∧
-    Labels.label "calloc" = Host.addrOf p308Offset + Int64.ofNat 0 + Int64.ofNat 2 + Int64.ofNat 0 + Int64.ofNat 2 +
-      Int64.ofNat 0 + Int64.ofNat 2 + Int64.ofNat 0 + Int64.ofNat 2 + Int64.ofNat 0 + Int64.ofNat 2 ∧
-    Labels.label "free" = Host.addrOf p308Offset := by
-  have e0 := trap_next rfl X86.Code.p308_in
-  have e1 := trap_next rfl X86.Code.p309_in
-  have e2 := trap_next rfl X86.Code.p310_in
-  have e3 := trap_next rfl X86.Code.p311_in
-  have e4 := trap_next rfl X86.Code.p312_in
-  refine ⟨?_, ?_, ?_, ?_, trap_label rfl X86.Code.p308_in⟩
-  · rw [trap_label rfl X86.Code.p309_in]; exact e0
-  · rw [trap_label rfl X86.Code.p310_in, ← e0]; exact e1
-  · rw [trap_label rfl X86.Code.p311_in, ← e0, ← e1]; exact e2
-  · rw [trap_label rfl X86.Code.p313_in, ← e0, ← e1, ← e2, ← e3]; exact e4
+/-- The allocator's labels, pairwise distinct (`X86.Code.Trap.*.addr`). -/
+theorem labels_ne : Labels.label "calloc" ≠ Labels.label "malloc" ∧
+    Labels.label "posix_memalign" ≠ Labels.label "malloc" ∧ Labels.label "posix_memalign" ≠ Labels.label "calloc" ∧
+    Labels.label "realloc" ≠ Labels.label "malloc" ∧ Labels.label "realloc" ≠ Labels.label "calloc" ∧
+    Labels.label "realloc" ≠ Labels.label "posix_memalign" ∧ Labels.label "free" ≠ Labels.label "malloc" ∧
+    Labels.label "free" ≠ Labels.label "calloc" ∧ Labels.label "free" ≠ Labels.label "posix_memalign" ∧
+    Labels.label "free" ≠ Labels.label "realloc" := by
+  rw [X86.Code.Trap.malloc.addr, X86.Code.Trap.calloc.addr, X86.Code.Trap.posix_memalign.addr,
+    X86.Code.Trap.realloc.addr, X86.Code.Trap.free.addr]
+  decide +kernel
 
 end
 
-/-- **The host with libc's contracts at the traps**, and `dispatch`'s (`dispatchC`). -/
+/-- **The host with libc's contracts at the traps.** -/
 @[instance_reducible] noncomputable def codeXHost : XHost where
   toHost := codeHost
   ext := codeExt
@@ -338,68 +298,62 @@ end
     letI := codeHost
     unfold codeExt at hc
     by_cases h1 : a = Labels.label "malloc"
-    · subst h1; exact trap_none rfl X86.Code.p310_in m post
+    · subst h1; exact X86.Conc.trap_stuck (X86.Code.Trap.malloc.placed rfl) rfl m post
     rw [ite_eq_right h1] at hc
     by_cases h2 : a = Labels.label "calloc"
-    · subst h2; exact trap_none rfl X86.Code.p313_in m post
+    · subst h2; exact X86.Conc.trap_stuck (X86.Code.Trap.calloc.placed rfl) rfl m post
     rw [ite_eq_right h2] at hc
     by_cases h3 : a = Labels.label "posix_memalign"
-    · subst h3; exact trap_none rfl X86.Code.p309_in m post
+    · subst h3; exact X86.Conc.trap_stuck (X86.Code.Trap.posix_memalign.placed rfl) rfl m post
     rw [ite_eq_right h3] at hc
     by_cases h4 : a = Labels.label "realloc"
-    · subst h4; exact trap_none rfl X86.Code.p311_in m post
+    · subst h4; exact X86.Conc.trap_stuck (X86.Code.Trap.realloc.placed rfl) rfl m post
     rw [ite_eq_right h4] at hc
     by_cases h5 : a = Labels.label "free"
-    · subst h5; exact trap_none rfl X86.Code.p308_in m post
+    · subst h5; exact X86.Conc.trap_stuck (X86.Code.Trap.free.placed rfl) rfl m post
     rw [ite_eq_right h5] at hc
-    by_cases h6 : a = Labels.label X86.End.dispatchLabel
-    · subst h6; exact trap_none rfl X86.Code.p312_in m post
-    rw [ite_eq_right h6] at hc
     cases hc
 
 /-- **libc's allocator** in the host, with the pool. -/
 theorem codeLibc : letI := codeXHost; letI := pool; Alloc.Libc := by
   letI := codeXHost
   letI := pool
-  obtain ⟨hp, hm, hr, hc, hf⟩ := labels
-  have d : ∀ x y : Nat, x < 2 ^ 16 → y < 2 ^ 16 → x ≠ y →
-      Host.addrOf p308Offset + Int64.ofNat x ≠ Host.addrOf p308Offset + Int64.ofNat y := by
-    intro x y hx hy hxy e
-    have := congrArg Int64.toBitVec e
-    simp only [Int64.toBitVec_add, Int64.toBitVec_ofNat'] at this
-    bv_omega
-  have norm : ∀ (A : Int64) (x y : Nat), A + Int64.ofNat x + Int64.ofNat y = A + Int64.ofNat (x + y) := by
-    intro A x y
-    rw [Int64.add_assoc, Int64.ofNat_add]
-  simp only [norm] at hp hm hr hc
-  refine ⟨?_, ?_, ?_, ?_, ?_, pool_freeOk⟩
+  obtain ⟨cm, pm, pc, rm, rc, rp, fm, fc, fp, fr⟩ := labels_ne
+  refine ⟨?_, ?_, ?_, ?_, ?_, pool_freeOk, ?_⟩
   · show codeExt _ = _
     unfold codeExt
     rw [ite_eq_left rfl]
   · show codeExt _ = _
     unfold codeExt
-    rw [ite_eq_right (by rw [hc, hm]; exact d _ _ (by decide) (by decide) (by decide)), ite_eq_left rfl]
+    rw [ite_eq_right cm, ite_eq_left rfl]
   · show codeExt _ = _
     unfold codeExt
-    rw [ite_eq_right (by rw [hp, hm]; exact d _ _ (by decide) (by decide) (by decide)),
-      ite_eq_right (by rw [hp, hc]; exact d _ _ (by decide) (by decide) (by decide)), ite_eq_left rfl]
+    rw [ite_eq_right pm, ite_eq_right pc, ite_eq_left rfl]
   · show codeExt _ = _
     unfold codeExt
-    rw [ite_eq_right (by rw [hr, hm]; exact d _ _ (by decide) (by decide) (by decide)),
-      ite_eq_right (by rw [hr, hc]; exact d _ _ (by decide) (by decide) (by decide)),
-      ite_eq_right (by rw [hr, hp]; exact d _ _ (by decide) (by decide) (by decide)), ite_eq_left rfl]
+    rw [ite_eq_right rm, ite_eq_right rc, ite_eq_right rp, ite_eq_left rfl]
   · show codeExt _ = _
     unfold codeExt
-    have e : ∀ x, x < 2 ^ 16 → x ≠ 0 → Labels.label "free" ≠ Host.addrOf p308Offset + Int64.ofNat x :=
-      fun x hx h0 => by
-        rw [hf]
-        have := d 0 x (by decide) hx (Ne.symm h0)
-        rwa [show Host.addrOf p308Offset + Int64.ofNat 0 = Host.addrOf p308Offset from Int64.add_zero _] at this
-    rw [ite_eq_right (by rw [hm]; exact e _ (by decide) (by decide)),
-      ite_eq_right (by rw [hc]; exact e _ (by decide) (by decide)),
-      ite_eq_right (by rw [hp]; exact e _ (by decide) (by decide)),
-      ite_eq_right (by rw [hr]; exact e _ (by decide) (by decide)),
-      ite_eq_left rfl]
+    rw [ite_eq_right fm, ite_eq_right fc, ite_eq_right fp, ite_eq_right fr, ite_eq_left rfl]
+  · intro a c hc m m' hq
+    change codeExt a = some c at hc
+    unfold codeExt at hc
+    by_cases h1 : a = Labels.label "malloc"
+    · rw [ite_eq_left h1] at hc; cases hc; exact hq.2
+    rw [ite_eq_right h1] at hc
+    by_cases h2 : a = Labels.label "calloc"
+    · rw [ite_eq_left h2] at hc; cases hc; exact hq.2
+    rw [ite_eq_right h2] at hc
+    by_cases h3 : a = Labels.label "posix_memalign"
+    · rw [ite_eq_left h3] at hc; cases hc; exact hq.2
+    rw [ite_eq_right h3] at hc
+    by_cases h4 : a = Labels.label "realloc"
+    · rw [ite_eq_left h4] at hc; cases hc; exact hq.2
+    rw [ite_eq_right h4] at hc
+    by_cases h5 : a = Labels.label "free"
+    · rw [ite_eq_left h5] at hc; cases hc; exact hq.2
+    rw [ite_eq_right h5] at hc
+    cases hc
 
 /-! ## A state for `to_vec`, and its contract's runs -/
 
@@ -436,10 +390,10 @@ theorem nonvacuous :
 /-- **`to_vec`'s contract in the program, from that state**: every run returns with `X86.Pilot.ToVec.Post` or aborts. -/
 theorem toVec_runs : letI := codeXHost; letI := pool;
     Eventually stepA (orAbort fun st => st.pc = retOf tvState ∧ rspOf st.data = rspOf tvState + 8#64 ∧
-      X86.Pilot.ToVec.Post tvState st.data) (some ⟨tvState, Host.addrOf X86.Code.F.To_vec.offset⟩) :=
+      X86.Pilot.ToVec.Post tvState st.data) (some ⟨tvState, Host.addrOf X86.Code.F.To_vec_48c7530f.offset⟩) :=
   letI := codeXHost
   letI := pool
-  Spec.stepA (X86.Pilot.toVec rfl codeLibc) toVecPre
+  Spec.stepA (X86.Pilot.ToVec.spec (X86.Code.F.To_vec_48c7530f.placed rfl) codeLibc.mallocOk) toVecPre
 
 end
 

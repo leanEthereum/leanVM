@@ -17,7 +17,7 @@ namespace X86.Pilot.StackOpenBasis309
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Cfg
   X86.Pilot.StackOpenModel X86.Pilot.StackOpenDefs X86.Pilot.StackOpenCuts X86.Pilot.StackOpenPs
   X86.Pilot.StackOpenSpec X86.Pilot.StackOpenHead X86.Pilot.StackOpenBasis X86.Pilot.DispatchKit
-  X86.Pilot.DispatchAlloc X86.Pilot.DispatchAllocRg X86.Code.F.Stack_open_open
+  X86.Pilot.DispatchAlloc X86.Pilot.DispatchAllocRg X86.Code.F.Stack_open_open_f2283302
 open X86.End (stackWin)
 
 @[expose] public section
@@ -42,7 +42,7 @@ theorem win309 {D : Nat} (hpre : Pre C K m) (hKD : D + 448 ≤ K) (c : C309 K m 
 /-- **`APreRg` at the call.** -/
 theorem apre309 {D : Nat} (hpre : Pre C K m) (hKD : D + 448 ≤ K) (a : At309 C K k m phi lam st)
     (pv : Prev309 K m phi lam st s0) (c : C309 K m st d)
-    (h36 : Spec (Labels.label X86.Code.F.New_call_36.sym) NC36Model.Pre
+    (h36 : Spec (Labels.label X86.Code.F.New_call_260288c3.sym) NC36Model.Pre
       fun m1 m1' => NC36Model.Post m1 m1' ∧ (RegInv m1.dmem → RegInv m1'.dmem)) :
     APreRg D (fam m (word st.data.dmem (at' (B m) 296)) (reg st.data .rax)) d := by
   have hD := dat309 hpre a pv c

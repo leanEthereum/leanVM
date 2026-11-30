@@ -61,6 +61,7 @@ fn fors_key(pk_seed: &PkSeed, idx: u64, roots: &[Digest; FORS_TREES]) -> Digest 
 /// `fors_sign` and the public key it opens, each tree being built once: the key
 /// of instance `idx`, and its opening at `leaves`.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]) -> (Digest, ForsOpening) {
     let pk_seed = &sk.pk_seed;
     let trees: Vec<_> = (0..FORS_TREES)
@@ -88,6 +89,7 @@ pub(crate) fn fors_open(sk: &ExpandedKey, idx: u64, leaves: &[usize; FORS_TREES]
 
 /// `fors_pkFromSig`: the FORS public key an opening reaches at `leaves`, showing
 /// `visit` the two children of every node on the way up.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn fors_recover(
     pk_seed: &PkSeed,
     idx: u64,

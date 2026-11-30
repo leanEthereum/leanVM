@@ -4,13 +4,13 @@ public import X86.Pilot.DRdAcc
 public import X86.Pilot.DRdAbs
 public import X86.Pilot.Reserve
 public import X86.Pilot.GrowOne
-public import X86.Code.F.Absorb
-public import X86.Code.F.Reserve_2
-public import X86.Code.F.Grow_one_12
-public import X86.Code.F.Multilinear_fold
-public import X86.Code.F.Keccak256_keccak_f
+public import X86.Code.F.Absorb_b294ecf2
+public import X86.Code.F.Reserve_7affa5a9
+public import X86.Code.F.Grow_one_24935e26
+public import X86.Code.F.Multilinear_fold_85cb3a14
+public import X86.Code.F.Keccak256_keccak_f_eceb2b89
 import all X86.Pilot.DRdWalks
-public meta import X86.Code.F.Deferred_round
+public meta import X86.Code.F.Deferred_round_58de4d22
 public meta import X86.Sym
 
 /-!
@@ -25,7 +25,7 @@ namespace X86.Pilot.DRd
 open X86 X86.Sym X86.Cfg X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.SampleVecModel
 open X86.Pilot.ADCallees.RoundAD (selfOf msOf csOf uOf mOf hdrs blks msg smp)
-open X86.Pilot.DRdWalks X86.Code.F.Deferred_round
+open X86.Pilot.DRdWalks X86.Code.F.Deferred_round_58de4d22
 open X86.Pilot.LayerMulAdd (tV tVal tV_val)
 
 @[expose] public section
@@ -35,11 +35,11 @@ variable [XHost] [AllocModel]
 
 /-- The callees' contracts. -/
 structure Calls : Prop where
-  ab : Spec (Labels.label X86.Code.F.Absorb.sym) FsAbsorb.Pre FsAbsorb.Post
-  kf : Spec (Labels.label X86.Code.F.Keccak256_keccak_f.sym) Permute.Pre Permute.Post
-  rs : Spec (Labels.label X86.Code.F.Reserve_2.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
-  go : Spec (Labels.label X86.Code.F.Grow_one_12.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)
-  fo : Spec (Labels.label X86.Code.F.Multilinear_fold.sym) MlFold.Pre MlFold.Post
+  ab : Spec (Labels.label X86.Code.F.Absorb_b294ecf2.sym) FsAbsorb.Pre FsAbsorb.Post
+  kf : Spec (Labels.label X86.Code.F.Keccak256_keccak_f_eceb2b89.sym) Permute.Pre Permute.Post
+  rs : Spec (Labels.label X86.Code.F.Reserve_7affa5a9.sym) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
+  go : Spec (Labels.label X86.Code.F.Grow_one_24935e26.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)
+  fo : Spec (Labels.label X86.Code.F.Multilinear_fold_85cb3a14.sym) MlFold.Pre MlFold.Post
   fr : Spec (Labels.label "free") FreePre FreePost
 
 /-- After `absorb(g1)`, at 124. -/

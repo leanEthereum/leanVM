@@ -2,19 +2,19 @@ module
 
 public import X86.Pilot.LayoutOfDefs
 public import X86.Spec.CallFrame
-public import X86.Code.F.Layout_layout_of
+public import X86.Code.F.Layout_layout_of_b7fbef7d
 
 /-!
 # `cpu::layout::layout_of`: the interface
 
 The body (`Layout_layout_of`, 85 blocks) in four parts, each a hypothesis to prove apart, joined by `spec_of`:
 
-- `EntryOk` (entry to block 5, `.LLayout_layout_of_3`): the pushes, `table_logs` (block 1, six unrolled turns),
+- `EntryOk` (entry to block 5, `.LLayout_layout_of_b7fbef7d_3`): the pushes, `table_logs` (block 1, six unrolled turns),
   `boundary_blocks(false)` and `(true)` (blocks 2, 3), the table order and `count`'s empty header (block 4);
 - `TurnOk` (block 5 to block 5 or 42, one table): `Table::padding`; `flushes` (blocks 6 to 25: per static flush
   `memcpy`, the pull's two entries, two `from_iter`s, two pushes with `grow_one`); the read-count columns (blocks 26
   to 35: `__rust_alloc`, a `malloc(32)` per column); three `table_blocks`; `free` of the padding row;
-- `KappaOk` (block 42 to block 56, `.LLayout_layout_of_16`): `col_kappa_sources`, `__rust_alloc`, `col_kappas`' map
+- `KappaOk` (block 42 to block 56, `.LLayout_layout_of_b7fbef7d_16`): `col_kappa_sources`, `__rust_alloc`, `col_kappas`' map
   (blocks 46 to 51), `free` of the sources;
 - `FinOk` (block 56 to the return): `placements_of` (the committed kappas with `grow_one`, `stack_offsets`,
   `__rust_alloc`, the placements' loop, three `free`s), the shape, the result's words, the pops.
@@ -27,7 +27,7 @@ entry, live and apart, and every byte the blocks' contents read lies outside the
 namespace X86.Pilot.LayoutOf
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
-open X86.Code.F.Layout_layout_of (code b5Offset b42Offset b56Offset)
+open X86.Code.F.Layout_layout_of_b7fbef7d (code b5Offset)
 
 @[expose] public section
 
@@ -83,80 +83,12 @@ structure Body [XHost] (m : MachineData) (d : DataMem) (n : Nat) : Prop where
 
 variable [XHost]
 
-/-- **The tables' loop head** (block 5) at table `t`: RBP `t`, R13 `F + 160` (the pull entries' copy), the table
-order's bytes at 440. -/
-structure AtL3 (k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b5Offset)
-  t6 : t < 6
-  rsp : rspOf st.data = F m
-  rbp : reg st.data .rbp = BitVec.ofNat 64 t
-  r13 : reg st.data .r13 = F m + 160#64
-  cf : CallFrame m (F m) (ws m) st.data
-  fw : WordsAt st.data.dmem (F m) (fws m)
-  order : ∀ i < 6, st.data.dmem.get? (F m + BitVec.ofNat 64 (440 + i)) = some (UInt8.ofNat i)
-  bd : Body m st.data.dmem t
-
-/-- **Past the tables** (block 42): every table's blocks. -/
-structure At42 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b42Offset)
-  rsp : rspOf st.data = F m
-  cf : CallFrame m (F m) (ws m) st.data
-  fw : WordsAt st.data.dmem (F m) (fws m)
-  bd : Body m st.data.dmem 6
-
 /-- `col_kappas`' buffer at `p`: `Option<usize>` entries (tag, value), 16 bytes each, the model's kappas. -/
 def KsAt (d : DataMem) (p : BitVec 64) (ks : List (Option (BitVec 64))) : Prop :=
   ∀ j (h : j < ks.length), word d (p + BitVec.ofNat 64 (16 * j)) = (if ks[j].isSome then 1 else 0) ∧
     ∀ v, ks[j] = some v → word d (p + BitVec.ofNat 64 (16 * j + 8)) = v
 
-/-- **`col_kappas` done** (block 56, `.LLayout_layout_of_16`): RBP its buffer, R14 its size, frame word 64 its
-length; the sources freed. The buffer live, fresh at the entry, apart from the registry and the `Vec<Block>`
-buffers. -/
-structure At56 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
-  pc : st.pc = Host.addrOf (k + b56Offset)
-  rsp : rspOf st.data = F m
-  cf : CallFrame m (F m) (ws m) st.data
-  fw : WordsAt st.data.dmem (F m) (fws m ++ [(64, BitVec.ofNat 64 nCols)])
-  r14 : reg st.data .r14 = BitVec.ofNat 64 (16 * nCols)
-  kb : reg st.data .rbp ≠ 0 ∧ live st.data.dmem (reg st.data .rbp) = some (16 * nCols) ∧
-    Mapped st.data.dmem (reg st.data .rbp) (16 * nCols) ∧ NoWrap (reg st.data .rbp) (16 * nCols) ∧
-    Apart (reg st.data .rbp) (16 * nCols) base size ∧
-    (∀ i < 16 * nCols, m.dmem.get? (reg st.data .rbp + BitVec.ofNat 64 i) = none) ∧
-    ∀ v ∈ vH m, capAt st.data.dmem v ≠ 0 →
-      Apart (reg st.data .rbp) (16 * nCols) (ptrAt st.data.dmem v) (capAt st.data.dmem v * 80)
-  ks : KsAt st.data.dmem (reg st.data .rbp) (ksOf m)
-  bd : Body m st.data.dmem 6
-
 /-! ## The parts -/
-
-/-- **Entry to the loop's head**: the pushes, `table_logs`, both `boundary_blocks`, the table order. -/
-def EntryOk (k : Nat) : Prop := ∀ m, Pre m → Eventually stepX (AtL3 k m 0) ⟨m, Host.addrOf k⟩
-
-/-- **One table** (block 5 to block 5, or past the last table to block 42). -/
-def TurnOk (k : Nat) : Prop :=
-  ∀ m, Pre m → ∀ t st, AtL3 k m t st →
-    Eventually stepX (fun st' => (t + 1 < 6 ∧ AtL3 k m (t + 1) st') ∨ (t + 1 = 6 ∧ At42 k m st')) st
-
-/-- **`col_kappas`** (block 42 to block 56). -/
-def KappaOk (k : Nat) : Prop := ∀ m, Pre m → ∀ st, At42 k m st → Eventually stepX (At56 k m) st
-
-/-- **`placements_of`, the shape and the result** (block 56 to the return). -/
-def FinOk (k : Nat) : Prop := ∀ m, Pre m → ∀ st, At56 k m st → Eventually stepX (Ret m) st
-
-/-- The tables' loop, from table `t` with `n` tables left. -/
-theorem loop {k : Nat} (ht : TurnOk k) {m : MachineData} (hpre : Pre m) :
-    ∀ n t st, t + n = 6 → AtL3 k m t st → Eventually stepX (At42 k m) st
-  | 0, t, _, hn, h => absurd h.t6 (by omega)
-  | n + 1, t, st, hn, h => (ht m hpre t st h).bind fun st' h' => by
-    rcases h' with ⟨_, h'⟩ | ⟨_, h'⟩
-    · exact loop ht hpre n (t + 1) st' (by omega) h'
-    · exact .done _ h'
-
-/-- **The contract** of `cpu::layout::layout_of`, from its four parts. -/
-theorem spec_of {k : Nat} (he : EntryOk k) (ht : TurnOk k) (hk : KappaOk k) (hf : FinOk k) :
-    Spec (Host.addrOf k) Pre Post := fun m hpre =>
-  (he m hpre).bind fun st h => (loop ht hpre 6 0 st rfl h).bind fun st h =>
-    (hk m hpre st h).bind fun st h => hf m hpre st h
 
 end
 

@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_5
-public meta import X86.Code.F.New_call_5
+public import X86.Code.F.New_call_a0181791
+public meta import X86.Code.F.New_call_a0181791
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ one walk per row, `wR`, its table lookups indexed by the row's bytes, bounded).
 
 namespace X86.Pilot.NC5Walks
 
-open X86.Sym X86.Code.F.New_call_5
+open X86.Sym X86.Code.F.New_call_a0181791
 
 @[expose] public section
 
-def t64L : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7witness11transpose64"
+def t64L : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7witness11transpose64"
 
 /-- The registers a state leaves as they were. -/
 def kept (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)

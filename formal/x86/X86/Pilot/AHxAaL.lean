@@ -13,7 +13,7 @@ returned, or `log_below(g, x, MAX_CELLS)` (its precondition from `BP.lb`); `H166
 
 namespace X86.Pilot.AHxAa
 
-open X86 X86.Sym X86.Code.F.Execute_apply_hint X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
+open X86 X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ApplyHint
   X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsMemCall X86.Pilot.ExecScalarsMemSpec X86.Pilot.ExecScalarsDec
   X86.Pilot.ExecScalarsCuts X86.Cfg X86.Pilot.ExecPages
 open X86.Pilot.PBits (MemAt WinN)
@@ -22,7 +22,7 @@ open X86.Pilot.AHxAr (ptW)
 
 @[expose] public section
 
-def lbL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
+def lbL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow9log_below"
 
 variable [AllocModel] [XHost]
 

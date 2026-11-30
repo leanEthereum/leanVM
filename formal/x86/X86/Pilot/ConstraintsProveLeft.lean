@@ -1,18 +1,34 @@
 module
 
-public import X86.Pilot.ConstraintsProveEntry2
+public import X86.Pilot.ConstraintsProveInit
+public import X86.Spec.Kit
+public import X86.Code.F.Constraints_prove_cc680035
+public import X86.Sym
+public import X86.Pilot.ConstraintsProveWalksA
+public import X86.Pilot.ConstraintsProveShrinkKit
+public import X86.Pilot.ConstraintsProveWalksE
+public import X86.Pilot.ConstraintsProveKit3
+public import X86.Pilot.ConstraintsProveWalksD
+public import X86.Pilot.ConstraintsProveCall
+public import X86.Pilot.ConstraintsProveSetupKit
+public import X86.Pilot.ConstraintsProveSetupPre
+public import X86.Pilot.ConstraintsProveEqTab
+public import X86.Pilot.ConstraintsProveCallFree
+public import X86.Spec.CallFrame
+public import X86.Code.F.New_call_f5c4ae36
+public import X86.Code.F.New_call_9c1f59df
+public import X86.Code.F.New_call_50580ca7
+public import X86.Pilot.ConstraintsProveFreeKit
+public import X86.Pilot.ConstraintsProveTailKit
+public import X86.Pilot.ConstraintsProveFoldKit
+public import X86.Pilot.ConstraintsProveFold3Defs
+public import X86.Pilot.ConstraintsProveFold3uKit
+public import X86.Pilot.ConstraintsProveFoldHDefs
+public import X86.Pilot.NC38Model
+public import X86.Sym.Div
 public import X86.Pilot.ConstraintsProveRoundHead
-public import X86.Pilot.ConstraintsProveShrink
-public import X86.Pilot.ConstraintsProveCombine
-public import X86.Pilot.ConstraintsProveAlloc
-public import X86.Pilot.ConstraintsProveSetup
-public import X86.Pilot.ConstraintsProveFree
 public import X86.Pilot.ConstraintsProveAccum3
 public import X86.Pilot.ConstraintsProveBind1
-public import X86.Pilot.ConstraintsProveTail2
-public import X86.Pilot.ConstraintsProveFoldTail1
-public import X86.Pilot.ConstraintsProveFold3u
-public import X86.Pilot.ConstraintsProveFoldH
 public import X86.Pilot.ConstraintsProveFoldHPost
 
 /-!
@@ -35,23 +51,23 @@ table not joined and `TailOk` (`ConstraintsProveTail2.tailOk`) proved), `FoldOk`
 
 namespace X86.Pilot.ConstraintsProveSteps
 
-open X86.Pilot.ConstraintsProveMax X86.Pilot.ConstraintsProveInit X86.Pilot.ConstraintsProveEntry
-open X86.Pilot.ConstraintsProveRoundHead X86.Pilot.ConstraintsProveShrink X86.Pilot.ConstraintsProveCombine
-open X86.Pilot.ConstraintsProveAlloc X86.Pilot.ConstraintsProveSetup X86.Pilot.ConstraintsProveFree
-open X86.Pilot.ConstraintsProveAccum3 (accumOk)
-open X86.Pilot.ConstraintsProvePoly7 (polyOk)
+open X86.Pilot.ConstraintsProveMax X86.Pilot.ConstraintsProveInit
+open X86.Pilot.ConstraintsProveRoundHead
+
+
+
 open X86.Pilot.ConstraintsProveFoldDefs (foldOk_of)
 open X86.Pilot.ConstraintsProveFoldHDefs (ValsOk)
-open X86.Pilot.ConstraintsProveFoldH (foldHeadOk_of)
+
 open X86.Pilot.ConstraintsProveFoldHPre (preOk)
 open X86.Pilot.ConstraintsProveFoldHPost (postOk_of)
 open X86.Pilot.ConstraintsProveFold3Defs (fold3_of)
-open X86.Pilot.ConstraintsProveFold3u (to718Ok)
-open X86.Pilot.ConstraintsProveFold3b (to722Ok)
-open X86.Pilot.ConstraintsProveFold3c (from722Ok)
-open X86.Pilot.ConstraintsProveFoldTail1 (foldTailOk_of)
-open X86.Pilot.ConstraintsProveTail2 (tailOk)
-open X86.Pilot.ConstraintsProveBind1 (bindOk_of)
+
+
+
+
+
+
 
 @[expose] public section
 
@@ -63,12 +79,6 @@ structure StepsLeft (k K Kc D : Nat) : Prop where
   table : TableOk k K Kc D
   foldVals : ValsOk k K Kc D
   eval : EvalOk k K Kc D
-
-/-- The steps, the proved ones added. -/
-theorem StepsLeft.steps {k K Kc D : Nat} (h : StepsLeft k K Kc D) : Steps k K Kc D :=
-  ⟨entryOk, maxOk, allocOk, initOk, setupOk, roundHeadOk, h.table, combineOk, accumOk, shrinkOk, polyOk,
-    bindOk_of (foldOk_of (foldHeadOk_of preOk (postOk_of h.foldVals))
-      (foldTailOk_of (fold3_of to718Ok to722Ok from722Ok))) tailOk, h.eval, freeOk⟩
 
 end
 

@@ -3,8 +3,8 @@ module
 public import X86.Pilot.Drop2
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Drop_2
-public meta import X86.Code.F.Drop_2
+public import X86.Code.F.Drop_f81826c4
+public meta import X86.Code.F.Drop_f81826c4
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ slice's drop (21), the element's end (25).
 
 namespace X86.Pilot.Drop2
 
-open X86.Sym X86.Code.F.Drop_2
+open X86.Sym X86.Code.F.Drop_f81826c4
 
 @[expose] public section
 

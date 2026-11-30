@@ -12,12 +12,12 @@ call, to `At59`.
 
 namespace X86.Pilot.LogBelow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below_bcb8c248
 
 @[expose] public section
 
 /-- The label of `GPow::dlog`. -/
-def dlogL : Label := "_RNvMs_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4dlog"
+def dlogL : Label := "_RNvMs_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu5hintsNtB4_4GPow4dlog"
 
 /-- A narrowed apartness, on the first range. -/
 theorem apart_out {a W b : BitVec 64} {n nW k : Nat} (h : Apart W nW b k) (h1 : W.toNat ≤ a.toNat)

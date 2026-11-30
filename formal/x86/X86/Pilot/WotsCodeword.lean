@@ -1,8 +1,8 @@
 module
 
 public import X86.Sym.ByteChain
-public import X86.Code.F.Wots_codeword
-public meta import X86.Code.F.Wots_codeword
+public import X86.Code.F.Wots_codeword_4f51722f
+public meta import X86.Code.F.Wots_codeword_4f51722f
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ out; each output byte is then a byte of a little-endian assembly of the red zone
 
 namespace X86.Pilot.WotsCodeword
 
-open X86.Sym X86.Code.F.Wots_codeword
+open X86.Sym X86.Code.F.Wots_codeword_4f51722f
 
 @[expose] public section
 

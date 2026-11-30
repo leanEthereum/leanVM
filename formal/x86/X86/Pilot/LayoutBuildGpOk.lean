@@ -13,7 +13,7 @@ registry, the matrix's bytes, the task's code pointer below `2^32`) come from th
 namespace X86.Pilot.LayoutBuild
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LayoutBuildDWalks
-open X86.Code.F.Layout_build (code jumps)
+open X86.Code.F.Layout_build_449cb0cf (code jumps)
 open X86.End (stackWin)
 
 @[expose] public section
@@ -36,7 +36,7 @@ structure GpTab (D : Nat) (m : MachineData) : Prop where
   lG : Apart GPow.loT 524288 base size
   hG : Apart GPow.hiT 524288 base size
   mG : Apart GPow.mT 8 base size
-  lab : (Labels.label X86.Code.F.New_call_40.sym).toBitVec.toNat < 2 ^ 32
+  lab : (Labels.label X86.Code.F.New_call_390ccfe5.sym).toBitVec.toNat < 2 ^ 32
 
 omit [XHost] in
 /-- A step writing inside the window only: `Keep`, the registry. -/

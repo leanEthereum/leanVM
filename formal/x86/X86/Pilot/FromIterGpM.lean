@@ -12,7 +12,7 @@ or `out` and the return. `turn`: `toG`, `g_pow`'s contract, `turnM`.
 
 namespace X86.Pilot.FromIterGp
 
-open X86.Sym X86.Code.F.From_iter X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.From_iter_8f0289cc X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 
 @[expose] public section
 

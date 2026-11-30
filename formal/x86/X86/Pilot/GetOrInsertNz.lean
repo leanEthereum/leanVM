@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.GetOrInsert
-public meta import X86.Code.F.Get_or_insert
+public meta import X86.Code.F.Get_or_insert_9a0e55ef
 public meta import X86.Sym
 public meta import X86.Pilot.GetOrInsertOk
 
@@ -15,7 +15,7 @@ header's pointer word: the block the rehash allocated (nonnull by `__rust_alloc`
 
 namespace X86.Pilot.GetOrInsert
 
-open X86.Sym X86.Code.F.Get_or_insert X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.Get_or_insert_9a0e55ef X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
   X86.Pilot.GetOrInsertOk X86.Cfg
 
 @[expose] public section

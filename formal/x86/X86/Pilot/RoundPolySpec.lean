@@ -12,12 +12,12 @@ tail call of `grind(0)`. `spec`: the loop over the coefficients left.
 namespace X86.Pilot.RoundPoly
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr
-  X86.Pilot.RoundPolyWalks X86.Code.F.Add_round_poly
+  X86.Pilot.RoundPolyWalks X86.Code.F.Add_round_poly_7884dce4
 
 @[expose] public section
 
 /-- `add_scalar`'s label. -/
-def asL : Label := X86.Code.F.Add_scalar.sym
+def asL : Label := X86.Code.F.Add_scalar_364b598d.sym
 
 theorem fix_le (m : MachineData) : fixOf m ≤ 1 := by unfold fixOf; split <;> omega
 

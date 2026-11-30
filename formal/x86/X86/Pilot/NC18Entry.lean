@@ -12,7 +12,7 @@ head.
 
 namespace X86.Pilot.NC18Entry
 
-open X86.Sym X86.Code.F.New_call_18 X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit
+open X86.Sym X86.Code.F.New_call_d408634f X86.Pilot.NC18Model X86.Pilot.NC18Walks X86.Pilot.NC18Kit
 
 @[expose] public section
 

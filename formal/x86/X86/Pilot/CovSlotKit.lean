@@ -95,13 +95,6 @@ theorem pw_two {B : Cut2H} {g' : Nat → BitVec 64} (hlen : B.rs.length = 3) {b1
     unfold Apart at hap ⊢
     omega
 
-/-- `src[x]`'s address inside the source. -/
-theorem srcAt_toNat {g : Nat → BitVec 64} {x : Nat} (hs : (g 25).toNat + nOf m0 * 8 ≤ 2 ^ 64) (hx : x < nOf m0)
-    {y : BitVec 64} (hy : y.toNat = x) :
-    (BinOp.apply .add .W64 (g 25) (BinOp.apply .mul .W64 y (BitVec.ofNat 64 8))).toNat = (g 25).toNat + 8 * x := by
-  rw [add_toNat (by rw [mul8_toNat (by omega)]; omega), mul8_toNat (by omega), hy]
-  omega
-
 /-- The slot's numbers. -/
 theorem slot_bounds {g : Nat → BitVec 64} {d : MachineData} {ord : List Nat} {lo : Nat} (hl : Sl m0 g d ord lo) :
     (g 42).toNat ≤ nOf m0 ∧ (g 41).toNat ≤ (g 42).toNat ∧ slotOf g = (g 43).toNat + (g 44).toNat - (g 41).toNat ∧

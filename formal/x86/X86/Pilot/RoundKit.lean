@@ -19,11 +19,11 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 
 @[expose] public section
 
-def invL : Label := X86.Code.F.Inv_2.sym
-def mulL : Label := X86.Code.F.Field_mul.sym
-def arpL : Label := X86.Code.F.Add_round_poly.sym
-def smpL : Label := X86.Code.F.Sample.sym
-def peL : Label := X86.Code.F.Multilinear_poly_eval.sym
+def invL : Label := X86.Code.F.Inv_26c87f07.sym
+def mulL : Label := X86.Code.F.Field_mul_34eb0621.sym
+def arpL : Label := X86.Code.F.Add_round_poly_7884dce4.sym
+def smpL : Label := X86.Code.F.Sample_373eccbb.sym
+def peL : Label := X86.Code.F.Multilinear_poly_eval_b6010970.sym
 
 section
 variable [AllocModel]

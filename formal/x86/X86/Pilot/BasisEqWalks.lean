@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Basis_eq_part
-public meta import X86.Code.F.Basis_eq_part
+public import X86.Code.F.Basis_eq_part_396ddf76
+public meta import X86.Code.F.Basis_eq_part_396ddf76
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ output).
 
 namespace X86.Pilot.BasisEq
 
-open X86 X86.Sym X86.Code.F.Basis_eq_part
+open X86 X86.Sym X86.Code.F.Basis_eq_part_396ddf76
 
 @[expose] public section
 

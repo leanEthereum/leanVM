@@ -13,7 +13,7 @@ no growth); the empty slice's return or the loop (`Head`, `turn`: `g_pow` on eac
 
 namespace X86.Pilot.FromIterGp
 
-open X86.Sym X86.Code.F.From_iter X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.From_iter_8f0289cc X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
 @[expose] public section

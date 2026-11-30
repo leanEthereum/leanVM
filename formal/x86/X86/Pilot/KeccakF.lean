@@ -5,8 +5,8 @@ public import X86.Sym.Facts
 public import X86.Spec.Frame
 public import X86.Model.Keccak
 public import X86.Pilot.Memcpy
-public import X86.Code.F.Hash_keccak_f
-public meta import X86.Code.F.Hash_keccak_f
+public import X86.Code.F.Hash_keccak_f_9e91eb10
+public meta import X86.Code.F.Hash_keccak_f_9e91eb10
 public meta import X86.Sym
 public meta import X86.Sym.Facts
 public meta import X86.Model.Keccak
@@ -24,16 +24,16 @@ defines it.
 
 namespace X86.Pilot.KeccakF
 
-open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_f
+open X86.Sym X86.Model.Keccak X86.Code.F.Hash_keccak_f_9e91eb10
 
 @[expose] public section
 
 /-! ## The tables -/
 
 /-- The round constants, ρ's rotations and π's targets, in the program's read-only data. -/
-def rcL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.16"
-def rhoL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.2"
-def piL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.1"
+def rcL : Label := ".Lanon.41ab8dc54bea"
+def rhoL : Label := ".Lanon.3c261df934b0"
+def piL : Label := ".Lanon.5422b9b06bc6"
 
 /-- `n` little-endian bytes of `c`. -/
 def leBytes (n c : Nat) : List UInt8 := (List.range n).map fun i => UInt8.ofNat (c / 2 ^ (8 * i))

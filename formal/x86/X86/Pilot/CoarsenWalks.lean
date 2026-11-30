@@ -3,8 +3,8 @@ module
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
 public import X86.Sym.Div
-public import X86.Code.F.Gkr_coarsen
-public meta import X86.Code.F.Gkr_coarsen
+public import X86.Code.F.Gkr_coarsen_2f593fe4
+public meta import X86.Code.F.Gkr_coarsen_2f593fe4
 public meta import X86.Sym
 public meta import X86.Sym.Div
 
@@ -20,7 +20,7 @@ to the first division; `wD1`: from it, to the second; `wD2`: from it, to the hea
 
 namespace X86.Pilot.CoarsenWalks
 
-open X86 X86.Sym X86.Code.F.Gkr_coarsen
+open X86 X86.Sym X86.Code.F.Gkr_coarsen_2f593fe4
 
 @[expose] public section
 

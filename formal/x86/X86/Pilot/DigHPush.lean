@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.DigHDigit
 public import X86.Pilot.GrowNNOne
-public import X86.Code.F.Grow_one_12
+public import X86.Code.F.Grow_one_24935e26
 
 /-!
 # `hints::digit_hints`: the capacity's test
@@ -14,11 +14,11 @@ From `P32`: the store's point (`St`) when the vector has room, else `grow_one` o
 namespace X86.Pilot.DigH
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints
+open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one_12.sym
+def growL : Label := X86.Code.F.Grow_one_24935e26.sym
 
 theorem ncap16 (c : Nat) : ncap 16 c * 16 ≤ 32 * c + 64 := by
   have h4 : GrowAmortized.minNZ 16 = 4 := by decide

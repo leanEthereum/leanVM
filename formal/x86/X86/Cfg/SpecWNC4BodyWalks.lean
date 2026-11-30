@@ -13,7 +13,7 @@ Each decided on the walk by `allWithin`: the frame (region 0), a zeroed row (reg
 
 namespace X86.Pilot.NC4BodyWalks1
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ end X86.Pilot.NC4BodyWalks1
 
 namespace X86.Pilot.NC4BodyWalks2
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ end X86.Pilot.NC4BodyWalks2
 
 namespace X86.Pilot.NC4BodyWalks2P
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel2
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel2
 
 @[expose] public section
 
@@ -73,7 +73,7 @@ end X86.Pilot.NC4BodyWalks2P
 
 namespace X86.Pilot.NC4BodyWalks5
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel4 X86.Pilot.NC4BodyWalks4
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4BodyModel4 X86.Pilot.NC4BodyWalks4
 open X86.Pilot.EmbedRunModel (knownOf)
 
 @[expose] public section

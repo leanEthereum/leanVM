@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AddProdLoop
 public import X86.Pilot.AddTermGrow
-public meta import X86.Code.F.Add_product
+public meta import X86.Code.F.Add_product_c8be44e2
 public meta import X86.Sym
 
 /-!
@@ -15,13 +15,13 @@ No group with the key: the store's point when the groups have room (`noGrow`), e
 namespace X86.Pilot.AddProd
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.AddProdWalks
-  X86.Code.F.Add_product
+  X86.Code.F.Add_product_c8be44e2
 
 @[expose] public section
 
 def growL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCs0YqWd25m9hN_10stable_pcs10stack_open10StackClaimE8grow_one\
-CsadhuIQTyA0g_19stable_lean_vm_core"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCs7AEUeLLfiuW_10stable_pcs10stack_open10StackClaimE8grow_one\
+Cs6aX68PUoJQI_19stable_lean_vm_core"
 
 variable [AllocModel]
 

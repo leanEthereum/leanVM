@@ -50,12 +50,12 @@ def GrpOk (ms : List ((BitVec 64 × BitVec 64) × Bool)) : Prop :=
 
 /-- `sizes`' floors (the heights' lower bounds) and the stack's words per row, the tables the replay's size
 computation reads. -/
-def fL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.127"
-def swL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.128"
+def fL : Label := ".Lanon.5c204f2643b2"
+def swL : Label := ".Lanon.8326bf15d5f4"
 /-- The bus's push blocks per row, `replay_bus`' row count's table. -/
-def pbL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.13"
+def pbL : Label := ".Lanon.945f222a5424"
 /-- The tables' widths, the replay's columns per table. -/
-def twL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.9"
+def twL : Label := ".Lanon.c5805368d20d"
 
 variable [XHost]
 

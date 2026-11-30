@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ADChild1
 import all X86.Pilot.ADWalks
-public meta import X86.Code.F.Deferred_aggregate_deferred_claims
+public meta import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ namespace X86.Pilot.ADChild
 
 open X86 X86.Model X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.ADDefs X86.Pilot.ADCuts X86.Pilot.ADKit X86.Pilot.ADKit2
-open X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims
+open X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 open X86.Pilot.SampleVecModel
 
 @[expose] public section
@@ -59,57 +59,6 @@ structure L110 (k K : Nat) (m : MachineData) (i j : Nat) (st : MachineState) : P
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (2 + j * (vars m + 1))
   fs : FsAt m st.data.dmem (obsAll (f0 (inOf m))
     (cellsTo (inOf m) i ++ [(inOf m).pi i 0, (inOf m).pi i 1] ++ clTo (inOf m) i j))
-
-/-- **To the claims** (98 to 110): the padding's branch refuted (`nc ≠ 2 i`), the claims' end stored at 0. -/
-theorem step98 {k : Nat} (hp : Placed code k) (hpre : Pre K Kc m) {i : Nat} {st : MachineState}
-    (hA : A98 k K m i st) : Eventually stepX (L110 k K m i 0) st := by
-  obtain ⟨-, h4, hal, hw4⟩ := r0_nat hpre
-  obtain ⟨-, -, h3, -, -, -, hr, -⟩ := geo hpre
-  have hR := r0_map hpre hA.bd.ko
-  let E := Env.ofMachine st.data [(R0 m, 1032)] (fun _ => 0) (Host.addrOf (k + 110)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨hR, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : rspOf st.data = R0 m + BitVec.ofNat 64 8 := hA.bd.rsp.trans (r0_8 m).symm
-  have hr14 : st.data.regs.get64 .r14 = R0 m + BitVec.ofNat 64 496 := hA.r14.trans (r0_fa m rfl).symm
-  have hm : Match E S98 st.data := by match_with using [S98] [hrsp, hr14] []
-  have hnc : E.load 0 1016 8 = BitVec.ofNat 64 (nc m) := nc_load hpre hA.bd
-  have hrbp := hA.rbp
-  have hn64 := nc_lt m
-  have hc2 := hpre.c2
-  have hlt := hA.lt
-  have hn32 := hpre.n32
-  have h16 : E.load 0 16 8 = BitVec.ofNat 64 i := by
-    rw [load_eq (r := 0) rfl hR.1 (by decide), r0_fa m (o := 8) rfl]
-    exact hA.w8
-  have h32 : E.load 0 32 8 = BitVec.ofNat 64 (npi m) := by
-    rw [load_eq (r := 0) rfl hR.1 (by decide), r0_fa m (o := 24) rfl]
-    exact hA.ws (24, BitVec.ofNat 64 (npi m)) (by simp only [List.mem_cons, true_or, or_true])
-  ok_split w98_ok with k0 a0 sp0 r120 r140 mem0 rg0 k1 a1 sp1 r121 r141 mem1 rg1 k2 bx2 sp2 r122 r142 ww2 rg2
-  ok_split w98_cl with cl2 end2
-  walk_open hp w98 hwf hA.pc hm [hnc, hrbp, h16, h32] [hn64, hc2, hlt, hn32] as st1 hm1 hc1 hpc1
-  have hk1 := hm1.kept hwf
-  have hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m [(0, 8, 16)]) := frR hm1 hwf ww2 (r := 0) rfl (by decide)
-  have h48 : E.load 0 48 8 = clP m := by
-    rw [load_eq (r := 0) rfl hR.1 (by decide), r0_fa m (o := 40) rfl]
-    exact hA.ws (40, clP m) (by simp [wsT])
-  refine .done _ ⟨cb_keep hpre hA.toCB hf1 (fun q h => ?_) hk1 hm1.df ?_ ?_, hpc1, by decide, ?_, ?_, ?_, ?_, ?_⟩
-  · have := lim_cb h (by decide); exact ⟨by omega, by omega, by omega⟩
-  · exact (reg_of hm1 sp2).trans ((eval_ptr rfl 8).trans (r0_8 m))
-  · exact (reg_of hm1 r142).trans ((eval_ptr rfl 496).trans hr14.symm)
-  · rw [← r0_fa m (o := 8) rfl, lim_word hf1 (by omega) (by decide) (by decide), r0_fa m rfl]
-    exact hA.w8
-  · rw [← r0_fa m (o := 0) rfl, hm1.word hwf (r := 0) (sz' := 1032) (by rw [rg2]; rfl) rfl (by decide), end2,
-      endS_eval E h48 h16 hA.r13]
-    show _ = clP m + BitVec.ofNat 64 (40 * (2 * i + 2))
-    rw [show 40 * (2 * i + 2) = 80 * i + 80 by omega]
-  · rw [reg_of hm1 cl2, clS_eval E h48 h16]
-    show _ = clP m + BitVec.ofNat 64 (40 * (2 * i + 0))
-    rw [show 40 * (2 * i + 0) = 80 * i by omega]
-  · rw [reg_of hm1 r122, Nat.zero_mul, Nat.add_zero]
-    rfl
-  · have := fs_low hpre hA.fs hf1 fun q h => (lim_cb h (by decide)).2.1
-    show FsAt m _ (obsAll _ (_ ++ []))
-    rw [List.append_nil]
-    exact this
 
 /-- **The coordinates' loop** (118) at coordinate `t` of claim `j` of child `i`. -/
 structure L118 (k K : Nat) (m : MachineData) (i j t : Nat) (st : MachineState) : Prop extends CB K m i st where

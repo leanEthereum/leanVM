@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.ApplyHintArmPrint
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 public meta import X86.Pilot.ApplyHintArmPrintWalks
 public meta import X86.Pilot.ApplyHintOomWalks
@@ -16,7 +16,7 @@ return (22) a walk to `Ok(())` through the pops.
 
 namespace X86.Pilot.ApplyHint.Frame
 
-open X86.Sym X86.Code.F.Execute_apply_hint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48
 
 @[expose] public section
 

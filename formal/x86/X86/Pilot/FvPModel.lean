@@ -430,7 +430,7 @@ def Err.code : Err → Int
   | .outputTooSmall => -3
   | .guest => -4
 
-/-- The error's index in the binary's code table (`.Lswitch.table.leanvm_fv_prove`). -/
+/-- The error's index in the binary's code table (`.Lswitch.75b5eb839daf`). -/
 def Err.idx : Err → Nat
   | .guest => 0
   | .decode => 1

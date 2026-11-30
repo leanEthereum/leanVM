@@ -16,7 +16,7 @@ calls `g_pow(0)`; `w259` calls `put(m, cell, (g_pow(window), 0))`; `w264` return
 
 namespace X86.Pilot.AHxWe
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint X86.Pilot.AHxBd
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint X86.Pilot.AHxBd
 
 @[expose] public section
 

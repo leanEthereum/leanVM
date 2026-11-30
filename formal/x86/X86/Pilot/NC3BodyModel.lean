@@ -33,10 +33,10 @@ open X86.Sym X86.Pilot.NC3Model
 
 /-! ## The callees -/
 
-def lsL : Label := "_RNvMNtCs11sAhps5gAM_17stable_keccak_gkr5layerNtB2_5Layer5state"
-def erL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels9embed_run"
-def msL : Label := "_RNvNtCs11sAhps5gAM_17stable_keccak_gkr7kernels8map_sums"
-def muL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def lsL : Label := "_RNvMNtCs115nMNGgPDe_17stable_keccak_gkr5layerNtB2_5Layer5state"
+def erL : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7kernels9embed_run"
+def msL : Label := "_RNvNtCs115nMNGgPDe_17stable_keccak_gkr7kernels8map_sums"
+def muL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
 
 /-! ## The closure: `&maps` (word 0), `&layer` (8), `tasks` (16, its length at 24) -/
 

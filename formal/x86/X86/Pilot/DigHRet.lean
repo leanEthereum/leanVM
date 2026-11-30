@@ -12,7 +12,7 @@ the next group's head or the return.
 namespace X86.Pilot.DigH
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints
+open X86.Pilot.DigHWalks X86.Code.F.Hints_digit_hints_05ea7afd
 
 @[expose] public section
 

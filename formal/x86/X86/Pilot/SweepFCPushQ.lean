@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.PushClaimEnd
-public meta import X86.Code.F.Cpu_push_claim
+public meta import X86.Code.F.Cpu_push_claim_48e1f77e
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ copies across later pushes needs. The store's point (`PushClaim.St.bq`) has it; 
 namespace X86.Pilot.SweepFC
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushClaimWalks
-  X86.Code.F.Cpu_push_claim X86.Pilot.PushClaim
+  X86.Code.F.Cpu_push_claim_48e1f77e X86.Pilot.PushClaim
 
 @[expose] public section
 

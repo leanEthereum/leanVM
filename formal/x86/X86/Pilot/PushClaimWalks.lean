@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Cpu_push_claim
-public meta import X86.Code.F.Cpu_push_claim
+public import X86.Code.F.Cpu_push_claim_48e1f77e
+public meta import X86.Code.F.Cpu_push_claim_48e1f77e
 public meta import X86.Sym
 
 /-!
@@ -19,7 +19,7 @@ return.
 
 namespace X86.Pilot.PushClaimWalks
 
-open X86 X86.Sym X86.Code.F.Cpu_push_claim
+open X86 X86.Sym X86.Code.F.Cpu_push_claim_48e1f77e
 
 @[expose] public section
 

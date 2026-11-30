@@ -9,7 +9,7 @@ public import X86.Pilot.WhirCommitKit
 
 Step `i` of `AdditiveNttF64::standard`: `inv = s[i]^-1`, then for `t < dim - 1 - i` (`j = i + 1 + t`)
 `rows[at + t] = s[j] * inv` and `s[j] *= s[j] + s[i]`, `at = rowAt dim i`. The inner loop's head (`I138 i t`, `t`
-turns done) and the turn's end (`A187 i`, at `.LWhir_commit_words_12`). `redY_eval`: the first product's reduction.
+turns done) and the turn's end (`A187 i`, at `.LWhir_commit_words_41efdcb8_12`). `redY_eval`: the first product's reduction.
 -/
 
 namespace X86.Pilot.WhirCommit
@@ -134,7 +134,7 @@ structure I138 (SX k : Nat) (m : MachineData) (i t : Nat) (st : MachineState) : 
   r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (rowAt (argsOf m).ld i)
   r10 : st.data.regs.get64 .r10 = BitVec.ofNat 64 (argsOf m).ld
 
-/-- **Step `i` done**, at `.LWhir_commit_words_12`. -/
+/-- **Step `i` done**, at `.LWhir_commit_words_41efdcb8_12`. -/
 structure A187 (SX k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 187)
   fx : Fx SX m st.data

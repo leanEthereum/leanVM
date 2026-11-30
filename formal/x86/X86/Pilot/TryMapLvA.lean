@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.TryMapLvDefs
 public import X86.Pilot.TmHead
-public meta import X86.Code.F.Try_map
+public meta import X86.Code.F.Try_map_cffc5a46
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ public meta import X86.Sym
 
 namespace X86.Pilot.TryMapLv
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.TmWalks X86.Pilot.TryMap
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X86.Pilot.TmWalks X86.Pilot.TryMap
 
 @[expose] public section
 

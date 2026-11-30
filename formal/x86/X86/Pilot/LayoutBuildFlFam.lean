@@ -63,7 +63,7 @@ structure FlD (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (t : Nat) (Pd : 
   rsp : rspOf d = B0 m
   data : dataOf d = F m + BitVec.ofNat 64 264
   nn : nOf d = nT m t
-  call : callOf d = Labels.label X86.Code.F.New_call_10.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_f142c997.sym
   ts : TS D V m B t Pd pcap ((T, 24 * nT m t) :: vecs vp (nT m t) (tw t)) (LD m B t T) (DoneB t) d
   tasks : TasksAt m B t T vp (tw t) d.dmem
 

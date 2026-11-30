@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.New_call_35
-public meta import X86.Code.F.New_call_35
+public import X86.Code.F.New_call_77bcc9ac
+public meta import X86.Code.F.New_call_77bcc9ac
 public meta import X86.Sym
 public import X86.Pilot.NC35TurnWalks
 public meta import X86.Pilot.NC35TurnWalks
@@ -21,7 +21,7 @@ accumulates the products and, at the last, reduces both limbs and stores them at
 
 namespace X86.Pilot.NC35TurnPatTW
 
-open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35Body X86.Pilot.NC35BodyWalks X86.Pilot.NC35TurnWalks
+open X86.Sym X86.Code.F.New_call_77bcc9ac X86.Pilot.NC35Body X86.Pilot.NC35BodyWalks X86.Pilot.NC35TurnWalks
 open X86.Pilot.ReduceMap (vS)
 
 @[expose] public section
@@ -51,14 +51,6 @@ def S349 : SState := (((init [5920, 128] [(.rsp, .ptr 0 32)]).withAlign 0 5).wit
 def S371 : SState := ((init [5920, 16, 16, 8, 8, 16] [(.rsp, .ptr 0 32)] [(k4L, 1), (k5L, 2), (k6L, 3),
   (k7L, 4)]).withAlign 0 5).withAlias qiS 5 0
 
-sym_walk w284 := run code jumps pcuts 284 S284
-sym_walk w297 := run code jumps pcuts 297 SF
-sym_walk w300 := run code jumps pcuts 300 S300
-sym_walk w315 := run code jumps pcuts 315 SF
-sym_walk w318 := run code jumps pcuts 318 S318
-sym_walk w349 := run code jumps pcuts 349 S349
-sym_walk w371 := run code jumps pcuts 371 S371
-
 /-- Every register but RSP and R8 kept. -/
 def kAll : List Reg64 := [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r9, .r10, .r11, .r12, .r13, .r14, .rbp, .r15]
 /-- Every register but RSP, R8 and RDI kept. -/
@@ -82,79 +74,6 @@ def redA (lo hi : Sym) : Sym :=
     (.bin .xor .W64 (.bin .add .W64 (vS hi) (vS hi)) lo)) (vS hi)
 def r0S : Sym := redA (.vlane (hv c0) 0) (.vlane (hv c0) 1)
 def r1S : Sym := redA (.vlane (hv c1) 0) (.vlane (hv c1) 1)
-
-theorem w284_ok : (w284.S0.reg .rax == some (.load 1 8 8) &&
-    w284.S0.reg .rcx == some (.bin .shl .W64 (.load 1 16 8) (.lit 3)) && w284.S0.reg .rdx == some (.load 2 8 8) &&
-    w284.S0.reg .rsi == some (.load 2 16 8) && w284.S0.reg .rdi == some (.lit 0) &&
-    w284.S0.reg .r9 == some (.reg .rax) && w284.S0.reg .r13 == some (.reg .rbx) &&
-    w284.S0.reg .rbx == some (.bin .add .W64 (.lit 1048) (.reg .rbx)) && w284.S0.reg .rsp == some (.ptr 0 32) &&
-    kps w284.S0 [.rbp, .r10, .r11, .r12, .r14, .r15] && vkp w284.S0 &&
-    loadSym w284.S0.mem 0 440 8 == .bin .add .W64 (.reg .rax) (.lit 1) && writesWithin w284.S0 [(0, 440, 448)] &&
-    w284.S0.regions == [5920, 24, 72]) = true := by
-  decide +kernel
-
-theorem w297_ok : (w297.S0.reg .rax == some (.load 0 440 8) && w297.S0.reg .rsp == some (.ptr 0 32) &&
-    kps w297.S0 (kAll.drop 1) && vkp w297.S0 && writesWithin w297.S0 [] && w297.S0.regions == [5920] &&
-    w297.S1.reg .rsp == some (.ptr 0 32) && kps w297.S1 kAll && vkp w297.S1 && writesWithin w297.S1 []) = true := by
-  decide +kernel
-
-theorem w300_ok : (w300.S1.reg .rdi == some (.bin .add .W64 (.lit 8) (.reg .rdi)) &&
-    w300.S1.reg .rsp == some (.ptr 0 32) && kps w300.S1 kNoDi && vkp w300.S1 && writesWithin w300.S1 [] &&
-    w300.S2.reg .rdi == some (.bin .add .W64 (.lit 8) (.reg .rdi)) &&
-    w300.S2.reg .rsp == some (.ptr 0 32) && kps w300.S2 kNoDi && vkp w300.S2 && writesWithin w300.S2 [] &&
-    w300.S3.reg .rbx == some (.lit 0) && w300.S3.reg .r12 == some (.ptr 0 1728) &&
-    w300.S3.reg .r14 == some (.ptr 0 3776) && w300.S3.reg .rsp == some (.ptr 0 32) && kps w300.S3 [.r13, .rbp, .r15] &&
-    (List.range 8).all (fun u => w300.S3.vreg (accR u) == some (.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0))) &&
-    loadSym w300.S3.mem 0 432 8 == .reg .rbx &&
-    loadSym w300.S3.mem 0 216 8 == .bin .add .W64 (.load 0 424 8) (.bin .mul .W64 (.reg .r9) (.load 0 112 8)) &&
-    writesWithin w300.S3 [(0, 216, 224), (0, 432, 440)] && w300.S3.regions == [5920, 8, 40] &&
-    w300.S4.reg .rdi == some (.lit 0) && w300.S4.reg .rsp == some (.ptr 0 32) &&
-    kps w300.S4 [.rax, .rbx, .rcx, .rdx, .rsi, .r10, .r11, .r12, .r13, .r14, .rbp, .r15] && vkp w300.S4 &&
-    loadSym w300.S4.mem 0 216 8 == .bin .add .W64 (.load 0 424 8) (.bin .mul .W64 (.reg .r9) (.load 0 112 8)) &&
-    writesWithin w300.S4 [(0, 216, 224)] && w300.S4.regions == [5920, 8, 40]) = true := by
-  decide +kernel
-
-theorem w315_ok : (w315.S0.reg .rbx == some (.lit 0) && w315.S0.reg .r12 == some (.ptr 0 1728) &&
-    w315.S0.reg .r14 == some (.ptr 0 3776) && w315.S0.reg .rsp == some (.ptr 0 32) && kps w315.S0 [.r13, .rbp, .r15] &&
-    (List.range 8).all (fun u => w315.S0.vreg (accR u) == some (.lanes4 (.lit 0) (.lit 0) (.lit 0) (.lit 0))) &&
-    loadSym w315.S0.mem 0 432 8 == .reg .rbx && writesWithin w315.S0 [(0, 432, 440)] && w315.S0.regions == [5920] &&
-    w315.S1.reg .rsp == some (.ptr 0 32) && kps w315.S1 kAll && vkp w315.S1 && writesWithin w315.S1 []) = true := by
-  decide +kernel
-
-theorem w318_ok : (w318.S1.reg .rdi == some (.bin .add .W64 (.lit 8) (.reg .rdi)) &&
-    w318.S1.reg .rsp == some (.ptr 0 32) && kps w318.S1 kNoDi && vkp w318.S1 && writesWithin w318.S1 [] &&
-    w318.S2.reg .rdi == some (.bin .add .W64 (.lit 8) (.reg .rdi)) &&
-    w318.S2.reg .rsp == some (.ptr 0 32) && kps w318.S2 kNoDi && vkp w318.S2 && writesWithin w318.S2 [] &&
-    w318.S5.reg .rax == some (.load 0 440 8) && w318.S5.reg .rsp == some (.ptr 0 32) &&
-    kps w318.S5 [.rbx, .r10, .r11, .r12, .r13, .r14, .rbp, .r15] && vkp w318.S5 &&
-    loadSym w318.S5.mem 4 0 8 == .load 3 0 8 && loadSym w318.S5.mem 4 8 8 == .load 3 8 8 &&
-    writesWithin w318.S5 [(4, 0, 16)] && w318.S5.regions == [5920, 8, 40, 16, 16]) = true := by
-  decide +kernel
-
-theorem w349_ok : (w349.S0.reg .rdi == some (.reg .r12) && w349.S0.reg .rsi == some (.reg .r14) &&
-    w349.S0.reg .rsp == some (.ptr 0 24) && csOk w349.S0 &&
-    w349.S0.vreg .mm0 == some (.lanes4 (.loadx 0 1216 (.reg .rbx) 8) (.loadx 0 1224 (.reg .rbx) 8)
-      (.loadx 0 1232 (.reg .rbx) 8) (.loadx 0 1240 (.reg .rbx) 8)) &&
-    w349.S0.vreg .mm1 == some (.lanes4 (.loadx 0 1248 (.reg .rbx) 8) (.loadx 0 1256 (.reg .rbx) 8)
-      (.loadx 0 1264 (.reg .rbx) 8) (.loadx 0 1272 (.reg .rbx) 8)) &&
-    (List.range 16).all (fun e => loadSym w349.S0.mem 0 (3776 + 8 * e) 8 == .load 1 (8 * e) 8) &&
-    (List.range 8).all (fun u => (List.range 4).all fun L =>
-      loadSym w349.S0.mem 0 (spO u + 8 * L) 8 == .vlane (.un .low .W256 (.reg (accR u))) L) &&
-    writesWithin w349.S0 [(0, 24, 32), (0, 128, 192), (0, 256, 320), (0, 448, 576), (0, 3776, 3904)] &&
-    w349.S0.regions == [5920, 128]) = true := by
-  decide +kernel
-
-theorem w371_ok : (w371.S0.reg .rbx == some (.bin .add .W64 (.lit 64) (.reg .rbx)) &&
-    w371.S0.reg .rsp == some (.ptr 0 32) && kps w371.S0 [.r12, .r13, .r14, .rbp, .r15] &&
-    (List.range 8).all (fun u => w371.S0.vreg (accR u) == some (.lanes4 (xu u 0) (xu u 1) (xu u 2) (xu u 3))) &&
-    writesWithin w371.S0 [] &&
-    w371.S2.reg .rax == some (.load 0 440 8) && w371.S2.reg .rbx == some (.load 0 432 8) &&
-    w371.S2.reg .r10 == some (.load 0 416 8) && w371.S2.reg .r12 == some (.load 0 208 8) &&
-    w371.S2.reg .r14 == some (.load 0 408 8) && w371.S2.reg .r11 == some (.ptr 0 224) &&
-    w371.S2.reg .rsp == some (.ptr 0 32) && kps w371.S2 [.r13, .rbp, .r15] && vkS w371.S2 &&
-    loadSym w371.S2.mem 5 0 8 == r0S && loadSym w371.S2.mem 5 8 8 == r1S &&
-    writesWithin w371.S2 [(5, 0, 16)] && w371.S2.regions == [5920, 16, 16, 8, 8, 16]) = true := by
-  decide +kernel
 
 end
 

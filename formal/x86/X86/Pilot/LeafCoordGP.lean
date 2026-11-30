@@ -11,7 +11,7 @@ it, `wG` (`GCol`) and `wP` (`Prod`, its first product) reach 82 (`AtM`).
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Pilot.ReduceMap X86.Cfg
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.XmulXAt X86.Pilot.ReduceMap X86.Cfg
 
 @[expose] public section
 
@@ -141,7 +141,7 @@ theorem entryG {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GP
     (he : wordN m.dmem (pOf m + 4#64) 4 = e) (hi : (i - baseOf m).toNat < lenOf m) :
     Eventually (stepX) (AtM k m (gpw m e.toNat) (i - baseOf m).toNat) ⟨m, Host.addrOf k⟩ := by
   have hwf : (EE m (Host.addrOf (k + 78)).toBitVec).WF := ee_wf hpre
-  have hm : Match (EE m (Host.addrOf (k + 78)).toBitVec) (SE 2 ".LLeaf_coord_at_4") m :=
+  have hm : Match (EE m (Host.addrOf (k + 78)).toBitVec) (SE 2 ".LLeaf_coord_at_a248cf66_4") m :=
     ee_match hpre (t := 2) (by decide) htag
   ok_split wE2_ok with hdi h12 hbx h14 h15 hsp hpu hww hr
   have hl8 : (EE m (Host.addrOf (k + 78)).toBitVec).load 1 8 8 = i := by
@@ -176,7 +176,7 @@ theorem entryP {k : Nat} (hp : Placed code k) (hg : Spec (Labels.label gpowL) GP
     Eventually (stepX)
       (AtM k m (mulF64 (gpw m e.toNat) (rowAt m (i - baseOf m).toNat)) (j - baseOf m).toNat) ⟨m, Host.addrOf k⟩ := by
   have hwf : (EE m (Host.addrOf (k + 38)).toBitVec).WF := ee_wf hpre
-  have hm : Match (EE m (Host.addrOf (k + 38)).toBitVec) (SE 3 ".LLeaf_coord_at_7") m :=
+  have hm : Match (EE m (Host.addrOf (k + 38)).toBitVec) (SE 3 ".LLeaf_coord_at_a248cf66_7") m :=
     ee_match hpre (t := 3) (by decide) htag
   ok_split wE3_ok with hdi h12 h13 hbx h14 h15 hsp hpu hww hr
   have hl8 : (EE m (Host.addrOf (k + 38)).toBitVec).load 1 8 8 = i := by

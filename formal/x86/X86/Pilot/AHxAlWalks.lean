@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Execute_alloc
-public meta import X86.Code.F.Execute_alloc
+public import X86.Code.F.Execute_alloc_be46df7b
+public meta import X86.Code.F.Execute_alloc_be46df7b
 public meta import X86.Sym
 
 /-!
@@ -21,7 +21,7 @@ after `fault`.
 
 namespace X86.Pilot.AHxAlWalks
 
-open X86.Sym X86.Code.F.Execute_alloc
+open X86.Sym X86.Code.F.Execute_alloc_be46df7b
 
 @[expose] public section
 
@@ -32,13 +32,13 @@ def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == so
 def S0 : SState := (init [120, 4] [(.rsp, .ptr 0 112)]).withAlias (.reg .rdx) 1 0
 /-- Walk `w21` from directive 21, `addq $64, %rsp`. -/
 def S21 : SState := init [120] [(.rsp, .ptr 0 8)]
-/-- Walk `w28` from directive 28, `.LExecute_alloc_2:`; regions 1 at `.reg .rdx`, 2 at `.reg .rsi`. -/
+/-- Walk `w28` from directive 28, `.LExecute_alloc_be46df7b_2:`; regions 1 at `.reg .rdx`, 2 at `.reg .rsi`. -/
 def S28 : SState := ((init [120, 4, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .rdx) 1 0).withAlias (.reg .rsi) 2 0
-/-- Walk `w37` from directive 37, `.LExecute_alloc_4:`. -/
+/-- Walk `w37` from directive 37, `.LExecute_alloc_be46df7b_4:`. -/
 def S37 : SState := init [120] [(.rsp, .ptr 0 8)]
 /-- Walk `w41` from directive 41, `cmpl %r13d, %r12d`; regions 1 at `.reg .r15`, 2 at `.reg .rbx`. -/
 def S41 : SState := ((init [120, 24, 136] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0).withAlias (.reg .rbx) 2 0
-/-- Walk `w49` from directive 49, `.LExecute_alloc_7:`; regions 1 at `.reg .r15`. -/
+/-- Walk `w49` from directive 49, `.LExecute_alloc_be46df7b_7:`; regions 1 at `.reg .r15`. -/
 def S49 : SState := (init [120, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0
 /-- Walk `w53` from directive 53, `movq (%rax,%r12,8), %rdx`; regions 1 at `.bin .add .W64 (.reg .rax) (.bin .mul
 .W64 (.reg .r12) (.lit 8))`. -/

@@ -1,7 +1,10 @@
 module
 
 public import X86.Pilot.ExecScalarsDerefStep1
-public import X86.Pilot.ExecScalarsDerefAWalks
+public import X86.Pilot.ExecScalarsXorWalks
+public import X86.Pilot.XmulXAt
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Spec.Kit
 public import X86.Pilot.ImageFacts
 
 /-!
@@ -46,7 +49,7 @@ theorem tbw_word {d : DataMem} {a : BitVec 64} {t : ByteArray} (h : BytesAt d a 
 variable [XHost]
 
 /-- `field::g_pow`. -/
-def gpL : Label := "_RNvNtCskB3gjX9qNab_17stable_primitives5field5g_pow"
+def gpL : Label := "_RNvNtCsfbRHrTo4UN0_17stable_primitives5field5g_pow"
 
 /-- **`field::g_pow`'s contract** at its label. -/
 def GPowSpec : Prop := Spec (Labels.label gpL) GPow.Pre GPow.Post

@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.OSWWalks
-public meta import X86.Code.F.Open_slot_weights
+public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 public meta import X86.Pilot.OSWWalks
 
@@ -15,7 +15,7 @@ module).
 
 namespace X86.Pilot.OSWWalksL
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Open_slot_weights X86.Pilot.OSWWalks
+open X86 X86.Sym X86.Cfg X86.Code.F.Open_slot_weights_a7fa06b0 X86.Pilot.OSWWalks
 
 @[expose] public section
 

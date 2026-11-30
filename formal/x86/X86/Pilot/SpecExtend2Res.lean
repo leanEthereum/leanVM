@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SpecExtend2Tail
-public import X86.Code.F.Reserve_2
+public import X86.Code.F.Reserve_7affa5a9
 public meta import X86.Sym
 
 /-!
@@ -13,13 +13,13 @@ public meta import X86.Sym
 
 namespace X86.Pilot.SpecExtend2
 
-open X86.Sym X86.Code.F.Spec_extend_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_a429291e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 open X86.Pilot.SpecExtend (apart_left apart_in nw_in)
 
 @[expose] public section
 
 /-- `Vec<F128>::reserve`'s `stable_pcs` copy. -/
-def rsL : Label := X86.Code.F.Reserve_2.sym
+def rsL : Label := X86.Code.F.Reserve_7affa5a9.sym
 
 theorem nS_eval [Labels] {m : MachineData} {R : List (BitVec 64 × Nat)} {vars : Nat → BitVec 64} {ret : BitVec 64} :
     nS.eval (Env.ofMachine m R vars ret) = BitVec.ofNat 64 (nOf m) := by

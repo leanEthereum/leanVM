@@ -11,7 +11,7 @@ and enters the resolve loop (`At30`, turn 0).
 
 namespace X86.Pilot.LogBelow
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GPowX X86.Pilot.ExtKit X86.Cfg X86.Code.F.Log_below_bcb8c248
   X86.Pilot.LogBelowWalks
 
 @[expose] public section

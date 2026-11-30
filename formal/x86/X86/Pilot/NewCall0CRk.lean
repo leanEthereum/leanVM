@@ -32,7 +32,7 @@ def RkY (m : MachineData) (q : BitVec 64) : Prop :=
 
 /-- **A `replay_keccak` call** from a walk's leaf. -/
 theorem rk_call {k ret ls dep la : Nat} {env : Env}
-    (hrk : Spec (Labels.label X86.Code.F.Keccak_replay_keccak.sym) RVKc.PreImg RVKcLv.PostS)
+    (hrk : Spec (Labels.label X86.Code.F.Keccak_replay_keccak_72c08093.sym) RVKc.PreImg RVKcLv.PostS)
     (hpre : Pre m) (hc : PC m) (h0 : i < eOf m ∧ SameOutside m.dmem d0 (XT m i)) {st st1 : MachineState}
     (hB : CB m i d0 st) {lim : List (Nat × Nat × Nat)} (hl : LimT lim = true)
     (hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m lim))
@@ -42,7 +42,7 @@ theorem rk_call {k ret ls dep la : Nat} {env : Env}
     (hrsi : reg st1.data .rsi = BitVec.ofNat 64 ls) (hls : ls < 2 ^ 64)
     (hrdx : reg st1.data .rdx = BitVec.ofNat 64 dep) (hdep : dep < 2 ^ 64) (hd0 : dep ≠ 0)
     (hrcx : reg st1.data .rcx = BitVec.ofNat 64 la) (hla : la < 2 ^ 64)
-    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Keccak_replay_keccak.sym ret)) {Rr : MachineState → Prop}
+    (hpc : Stop.Ok env k st1 (.call X86.Code.F.Keccak_replay_keccak_72c08093.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → CB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st.data.dmem st2.data.dmem (fun q => InLim m lim q ∨ RkY m q) →

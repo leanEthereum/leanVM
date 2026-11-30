@@ -12,12 +12,12 @@ the copy out and the return (`final`).
 
 namespace X86.Pilot.MapSums
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
+open X86 X86.Sym X86.Cfg X86.Code.F.Kernels_map_sums_ea3dd269 X86.Pilot.MapSumsWalks X86.Pilot.Gf2Affine X86.Pilot.VecBytes
 
 @[expose] public section
 
 /-- `transpose_bytes`' label. -/
-def tbL : Label := "_RNvNtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x8615transpose_bytes"
+def tbL : Label := "_RNvNtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x8615transpose_bytes"
 
 theorem inLim_mem {E : Env} {lim : List (Nat × Nat × Nat)} {r lo hi : Nat} (hq : (r, lo, hi) ∈ lim)
     {B : BitVec 64} {sz : Nat} (hb : E.regions[r]? = some (B, sz)) {a : BitVec 64} (h1 : B.toNat + lo ≤ a.toNat)

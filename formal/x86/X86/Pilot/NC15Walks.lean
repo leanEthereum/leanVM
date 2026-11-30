@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.New_call_15
-public meta import X86.Code.F.New_call_15
+public import X86.Code.F.New_call_28e09140
+public meta import X86.Code.F.New_call_28e09140
 public meta import X86.Sym
 
 /-!
@@ -17,11 +17,11 @@ traps), a slot turn (`w74`, both products of a row word), the row's end (`w103`)
 
 namespace X86.Pilot.NC15Walks
 
-open X86.Sym X86.Code.F.New_call_15
+open X86.Sym X86.Code.F.New_call_28e09140
 
 @[expose] public section
 
-def blockL : Label := "_RNvCs48I2BCgYXOC_15stable_parallel5block"
+def blockL : Label := "_RNvCs6Asrera4wPK_15stable_parallel5block"
 
 def regsAre (S : SState) (l : List (Reg64 × Sym)) : Bool := l.all fun p => S.reg p.1 == some p.2
 def memIs (S : SState) (r : Nat) (l : List (Nat × Sym)) : Bool := l.all fun p => loadSym S.mem r p.1 8 == p.2

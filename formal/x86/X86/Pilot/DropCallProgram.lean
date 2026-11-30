@@ -27,14 +27,14 @@ def vecPairsC [AllocModel] : Nat → Callee := fun _ => loopCallee DropLoop.pair
 /-- The drop glue of `Vec<[Vec<[[u8; 32]; 2]>; 2]>`: the elements' two vectors each, then the buffer, freed: its
 contract at its address in the program, libc's `free` assumed. -/
 theorem dropCall_vecPairs [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_5.offset) (DropCallSeq.Pre vecPairs vecPairsC)
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_20632ff3.offset) (DropCallSeq.Pre vecPairs vecPairsC)
       (DropCallSeq.Post vecPairs vecPairsC) := by
-  refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_5.placed h) vecPairs_ok hlibc.free fun v hv l as hs => ?_
+  refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_20632ff3.placed h) vecPairs_ok hlibc.free fun v hv l as hs => ?_
   obtain rfl | rfl : v = 0 ∨ v = 1 := by simp only [vecPairs, List.length_cons, List.length_nil] at hv; omega
-  · have h0 : stepAt vecPairs 0 = .call X86.Code.F.Drop.sym [(.rdi, .load 0 8 8), (.rsi, .load 0 16 8)] := rfl
+  · have h0 : stepAt vecPairs 0 = .call X86.Code.F.Drop_10d7844f.sym [(.rdi, .load 0 8 8), (.rsi, .load 0 16 8)] := rfl
     rw [h0] at hs
     cases hs
-    refine ⟨loop_spec _ _ (Spec.at_entry (X86.Code.F.Drop.placed h) X86.Code.F.Drop.entry_at
+    refine ⟨loop_spec _ _ (Spec.at_entry (X86.Code.F.Drop_10d7844f.placed h) X86.Code.F.Drop_10d7844f.entry_at
       (dropLoop_pairs h hlibc)), Nat.le_refl _, fun r hr => hr⟩
   · exact absurd hs (by simp [stepAt, vecPairs])
 
@@ -46,16 +46,16 @@ def merklesC [AllocModel] : Nat → Callee := fun _ => loopCallee DropLoop.merkl
 /-- `<Vec<Vec<MerklePath>> as Drop>::drop`: each element's paths' vectors, then its buffer, freed: its contract at its
 address in the program, libc's `free` assumed. -/
 theorem dropCall_merkles [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Drop_8.offset) (DropCallLoop.Pre DropCallLoop.merkles merklesC)
+    Spec (Host.addrOf X86.Code.F.Drop_aac5f578.offset) (DropCallLoop.Pre DropCallLoop.merkles merklesC)
       (DropCallLoop.Post DropCallLoop.merkles merklesC) := by
-  refine DropCallLoop.spec (X86.Code.F.Drop_8.placed h) DropCallLoop.merkles_ok hlibc.free fun v hv l as hs => ?_
+  refine DropCallLoop.spec (X86.Code.F.Drop_aac5f578.placed h) DropCallLoop.merkles_ok hlibc.free fun v hv l as hs => ?_
   obtain rfl | rfl : v = 0 ∨ v = 1 := by
     simp only [DropCallLoop.merkles, List.length_cons, List.length_nil] at hv; omega
   · have h0 : DropCallLoop.stepAt DropCallLoop.merkles 0 =
-        .call X86.Code.F.Drop_7.sym [(.rdi, .load 2 8 8), (.rsi, .load 2 16 8)] := rfl
+        .call X86.Code.F.Drop_a05cf5a5.sym [(.rdi, .load 2 8 8), (.rsi, .load 2 16 8)] := rfl
     rw [h0] at hs
     cases hs
-    refine ⟨loop_spec _ _ (Spec.at_entry (X86.Code.F.Drop_7.placed h) X86.Code.F.Drop_7.entry_at
+    refine ⟨loop_spec _ _ (Spec.at_entry (X86.Code.F.Drop_a05cf5a5.placed h) X86.Code.F.Drop_a05cf5a5.entry_at
       (dropLoop_merkle h hlibc)), Nat.le_refl _, fun r hr => hr⟩
   · exact absurd hs (by simp [DropCallLoop.stepAt, DropCallLoop.merkles])
 
@@ -69,7 +69,7 @@ theorem merkles_hC [AllocModel] : ∀ v < DropCallLoop.merkles.steps.length, ∀
   obtain rfl | rfl : v = 0 ∨ v = 1 := by
     simp only [DropCallLoop.merkles, List.length_cons, List.length_nil] at hv; omega
   · have h0 : DropCallLoop.stepAt DropCallLoop.merkles 0 =
-        .call X86.Code.F.Drop_7.sym [(.rdi, .load 2 8 8), (.rsi, .load 2 16 8)] := rfl
+        .call X86.Code.F.Drop_a05cf5a5.sym [(.rdi, .load 2 8 8), (.rsi, .load 2 16 8)] := rfl
     rw [h0] at hs
     cases hs
     exact ⟨Nat.le_refl _, fun r hr => hr⟩
@@ -83,17 +83,17 @@ def aggProofC [AllocModel] : Nat → Callee :=
 vectors, its elements' buffers and its buffer, freed: its contract at its address in the program, libc's `free`
 assumed. -/
 theorem dropCall_aggProof [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_8.offset) (DropCallSeq.Pre aggProof aggProofC)
+    Spec (Host.addrOf X86.Code.F.Ptr_drop_glue_f200d807.offset) (DropCallSeq.Pre aggProof aggProofC)
       (DropCallSeq.Post aggProof aggProofC) := by
-  refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_8.placed h) aggProof_ok hlibc.free fun v hv l as hs => ?_
+  refine DropCallSeq.spec (X86.Code.F.Ptr_drop_glue_f200d807.placed h) aggProof_ok hlibc.free fun v hv l as hs => ?_
   have hv' : v < 4 := hv
   obtain rfl | rfl | rfl | rfl : v = 0 ∨ v = 1 ∨ v = 2 ∨ v = 3 := by omega
   · exact absurd hs (by simp [stepAt, aggProof])
   · exact absurd hs (by simp [stepAt, aggProof])
-  · have h0 : stepAt aggProof 2 = .call X86.Code.F.Drop_8.sym [(.rdi, .load 0 56 8), (.rsi, .load 0 64 8)] := rfl
+  · have h0 : stepAt aggProof 2 = .call X86.Code.F.Drop_aac5f578.sym [(.rdi, .load 0 56 8), (.rsi, .load 0 64 8)] := rfl
     rw [h0] at hs
     cases hs
-    refine ⟨DropCallLoop.loop_spec2 _ _ _ (Spec.at_entry (X86.Code.F.Drop_8.placed h) X86.Code.F.Drop_8.entry_at
+    refine ⟨DropCallLoop.loop_spec2 _ _ _ (Spec.at_entry (X86.Code.F.Drop_aac5f578.placed h) X86.Code.F.Drop_aac5f578.entry_at
       (dropCall_merkles h hlibc)), ?_, fun r hr => hr⟩
     show AllocModel.stack + 32 + 24 + 8 ≤ AllocModel.stack + 64
     omega

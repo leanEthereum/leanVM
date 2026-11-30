@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallFrame
-public import X86.Code.F.Concat
-public meta import X86.Code.F.Concat
+public import X86.Code.F.Concat_3cd5b863
+public meta import X86.Code.F.Concat_3cd5b863
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ length update (69) and the copy loop's head (75). Region 0 is the stack: 104 byt
 
 namespace X86.Pilot.ConcatWalks
 
-open X86.Sym X86.Code.F.Concat
+open X86.Sym X86.Code.F.Concat_3cd5b863
 
 @[expose] public section
 

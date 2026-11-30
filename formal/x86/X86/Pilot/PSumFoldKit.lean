@@ -88,7 +88,7 @@ theorem ov_stack {m : MachineData} (hpre : Pre m) {q : BitVec 64} (h : InRange (
 
 /-- **`fold` called from the body** (RSP 8 below `B`) on the vector `v`'s elements, into the frame at 104. -/
 theorem foldCall {k i : Nat} {env : Env}
-    (hfo : Spec (Labels.label X86.Code.F.Multilinear_fold.sym) MlFold.Pre MlFold.Post) {m : MachineData}
+    (hfo : Spec (Labels.label X86.Code.F.Multilinear_fold_85cb3a14.sym) MlFold.Pre MlFold.Post) {m : MachineData}
     (hpre : Pre m) {st2 : MachineState} {ks : List (BitVec 64)} {v : BitVec 64} {c : P}
     (fr2 : SameOutside m.dmem st2.data.dmem (Wr m)) (ko2 : KeptOut m.dmem st2.data.dmem (Blk0 m))
     (lv2 : LiveK m st2.data.dmem) (ws2 : WordsAt st2.data.dmem (B m) (svWs m ++ rWs m))
@@ -98,7 +98,7 @@ theorem foldCall {k i : Nat} {env : Env}
     (hdf : st2.data.df = m.df) (hdi : reg st2.data .rdi = oV m) (hsi : reg st2.data .rsi = ptrAt st2.data.dmem v)
     (hdx : reg st2.data .rdx = BitVec.ofNat 64 (lenAt st2.data.dmem v))
     (hcx : reg st2.data .rcx = BitVec.ofNat 64 (wOf m)) (h8 : reg st2.data .r8 = c.1) (h9 : reg st2.data .r9 = c.2)
-    (hpc : Stop.Ok env k st2 (.call X86.Code.F.Multilinear_fold.sym i)) {R : MachineState → Prop}
+    (hpc : Stop.Ok env k st2 (.call X86.Code.F.Multilinear_fold_85cb3a14.sym i)) {R : MachineState → Prop}
     (cont : ∀ st3 : MachineState, st3.pc = Host.addrOf (k + i) → rspOf st3.data = B m → st3.data.df = m.df →
       (∀ r, calleeSaved r = true → reg st3.data r = reg st2.data r) →
       NewOut m (oV m, 24) st2.data.dmem st3.data.dmem ks (blkR st3.data.dmem (oV m) 16) →

@@ -9,7 +9,7 @@ public import X86.Cfg.SpecWNC28D
 
 namespace X86.Pilot.NC28Spec
 
-open X86.Sym X86.Code.F.New_call_28 X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Steps1
+open X86.Sym X86.Code.F.New_call_256db43a X86.Pilot.NC28Walks X86.Pilot.NC28Model X86.Pilot.NC28Steps1
 open X86.Pilot.NC28Steps2 X86.Pilot.NC28Steps3 X86.Pilot.NC28Steps4 X86.Pilot.NC28Steps5 X86.Pilot.NC28Steps6
 open X86.Pilot.NC28Steps9 X86.Pilot.NC28Steps10 X86.Pilot.NC28Steps12 X86.Pilot.NC28Steps13
 open X86.Pilot.NC28Steps14 X86.Pilot.NC28Steps15 X86.Pilot.NC28Steps16 X86.Pilot.NC28Steps17

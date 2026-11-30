@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.FmNewDefs
-public import X86.Code.F.Rustc_rust_alloc
+public import X86.Code.F.Rustc_rust_alloc_f38707ec
 
 /-!
 # `leaf::Formula::new`, the interface
@@ -17,7 +17,7 @@ namespace X86.Pilot.FmNew
 open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit X86.Pilot.MallocKit
 open X86.Pilot.LeafBalanceModel (Tm Blk Fm)
 open X86.Pilot.StackOpenDefs (at')
-open X86.Code.F.New (code)
+open X86.Code.F.New_180f7a81 (code)
 
 @[expose] public section
 

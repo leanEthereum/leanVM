@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Slot
-public meta import X86.Code.F.Slot
+public import X86.Code.F.Slot_a08c5409
+public meta import X86.Code.F.Slot_a08c5409
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ contract states the probe as it runs (`probe`), with the count as fuel.
 
 namespace X86.Pilot.WordMapSlot
 
-open X86.Sym X86.Code.F.Slot
+open X86.Sym X86.Code.F.Slot_a08c5409
 
 @[expose] public section
 

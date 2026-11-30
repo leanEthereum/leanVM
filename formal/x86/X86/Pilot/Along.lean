@@ -2,8 +2,8 @@ module
 
 public import X86.Sym.Facts
 public import X86.Spec.Word
-public import X86.Code.F.Kernels_along
-public meta import X86.Code.F.Kernels_along
+public import X86.Code.F.Kernels_along_0a7fbf93
+public meta import X86.Code.F.Kernels_along_0a7fbf93
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ the link-time optimizer knows `k` from every call site, so the contract asks `k 
 
 namespace X86.Pilot.Along
 
-open X86.Sym X86.Code.F.Kernels_along
+open X86.Sym X86.Code.F.Kernels_along_0a7fbf93
 
 @[expose] public section
 

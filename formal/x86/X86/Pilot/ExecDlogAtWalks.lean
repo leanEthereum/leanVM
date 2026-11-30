@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Execute_dlog_at
-public meta import X86.Code.F.Execute_dlog_at
+public import X86.Code.F.Execute_dlog_at_8e8a41e6
+public meta import X86.Code.F.Execute_dlog_at_8e8a41e6
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ to `GPow::dlog`, a walk from `dlog` to `Ok` or to `fault` (`Fault::NotAGPower`, 
 
 namespace X86.Pilot.ExecDlogAt
 
-open X86.Sym X86.Code.F.Execute_dlog_at
+open X86.Sym X86.Code.F.Execute_dlog_at_8e8a41e6
 
 @[expose] public section
 

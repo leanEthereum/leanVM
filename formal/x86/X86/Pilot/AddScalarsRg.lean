@@ -42,7 +42,7 @@ end X86.Pilot.AddScalar
 namespace X86.Pilot.AddScalars
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ProverTr
-  X86.Pilot.AddScalarsWalks X86.Code.F.Add_scalars
+  X86.Pilot.AddScalarsWalks X86.Code.F.Add_scalars_7c6020c4
 
 @[expose] public section
 

@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.SpongeModel
-public import X86.Code.F.Next_scalar
-public meta import X86.Code.F.Next_scalar
+public import X86.Code.F.Next_scalar_de082897
+public meta import X86.Code.F.Next_scalar_de082897
 public meta import X86.Sym
 
 /-!
@@ -18,13 +18,13 @@ Three walks: to the bounds check (`wA`, cut there, the element read only after i
 
 namespace X86.Pilot.NextScalar
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Next_scalar
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Next_scalar_de082897
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
 @[expose] public section
 
-def absL : Label := "_RNvMNtCskJOmfFTGJj7_8verifier10transcriptNtB2_6Sponge6absorb"
+def absL : Label := "_RNvMNtCsfS5akGJsFWA_8verifier10transcriptNtB2_6Sponge6absorb"
 
 /-- The proof record's address and the stream element's. -/
 def pS : Sym := .load 0 328 8

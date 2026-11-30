@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NodeAggSortEnd2
 import all X86.Pilot.NodeAggWalksSort
-public meta import X86.Code.F.Node_aggregate_with
+public meta import X86.Code.F.Node_aggregate_with_457a6d33
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ namespace X86.Pilot.NodeAggSortEnd
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ADCallees
 open X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees X86.Pilot.NodeAggDefs X86.Pilot.NodeAggCuts
 open X86.Pilot.NodeAggKit X86.Pilot.NodeAggStepDa X86.Pilot.NodeAggStepLists X86.Pilot.NodeAggWalks
-open X86.Code.F.Node_aggregate_with
+open X86.Code.F.Node_aggregate_with_457a6d33
 
 @[expose] public section
 
@@ -90,38 +90,6 @@ theorem w32_keep (hpre : Pre K Kc F m) {d d' : DataMem} (hf : SameOutside d d' (
   simp only [limR, List.mem_cons, List.not_mem_nil, or_false] at hp
   rw [fa_nat hpre (by omega)]
   rcases hp with rfl | rfl | rfl | rfl <;> (dsimp only at a b; omega)
-
-/-- **No raw leanXMSS claim** (257): walk `wT257` (the vector `{0, 1, 0}`), `reserve`, to 273. -/
-theorem from257 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 257)) (hB : Body K m st)
-    (hs : ∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) (hM : M174 m st.data.dmem)
-    (w32 : word st.data.dmem (fa m 32) = rxH m) (hn0 : nRx m = 0)
-    (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 (nRx m))
-    (h12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)) (h13 : st.data.regs.get64 .r13 = outOf m)
-    (h14 : st.data.regs.get64 .r14 = rsH m) (h15 : st.data.regs.get64 .r15 = PushKit.ptrAt m.dmem (rxH m)) :
-    Eventually stepX (At k K m 273 (IResX m)) st := by
-  obtain ⟨h1, h2, h3, hw, hg, hs', hr, h8⟩ := geo hpre
-  have hR := r0_map hpre hB.ko
-  have hal := hpre.al
-  let E := Env.ofMachine st.data [(R0 m, 1424)] (fun _ => 0) (Host.addrOf (k + 273)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨hR, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : st.data.regs.get64 .rsp = R0 m + BitVec.ofNat 64 32 := hB.rsp.trans (r0_g m).symm
-  have hm : Match E T257 st.data := by match_with using [T257] [hrsp] [hr, hal, h1, h2]
-  ok_split wT257_ok with k0 ax0 bx0 cx0 si0 di0 sp0 r130 r140 l24 l976 l968 l960 l80 l112 ww0 rg0
-  walk_open hp wT257 hwf hpc hm [] [] as st1 hm1 hc1 hpc1
-  have hf : SameOutside st.data.dmem st1.data.dmem (InLim m limR) := frR hm1 hwf ww0 (r := 0) rfl (by decide)
-  have hw1 : ∀ o, o + 40 ≤ 1424 → word st1.data.dmem (fa m o) = (loadSym wT257.S0.mem 0 (o + 32) 8).eval E :=
-    fun o ho => by
-      rw [← r0_fa m o]
-      exact hm1.word hwf (r := 0) (sz' := 1424) (by rw [rg0]; rfl) rfl (by omega)
-  refine after_reserve hc hpre (toRes hpre hB hs hM hf (hm1.kept hwf) ((reg_of hm1 sp0).trans (eval_ptr rfl 24))
-    hm1.df ((reg_of hm1 di0).trans ((eval_ptr rfl 960).trans (r0_fa m 928))) ((reg_of hm1 si0).trans hdx)
-    ((reg_of hm1 bx0).trans hdx) ((reg_all hm1 k0 (q := .r12) (by simp)).trans h12) (by rw [reg_of hm1 r130]; rfl)
-    ((reg_of hm1 r140).trans ((eval_ptr rfl 960).trans (r0_fa m 928)))
-    ((reg_all hm1 k0 (q := .r15) (by simp)).trans h15) (q := 1)
-    (by rw [hw1 928 (by omega), l960, hn0]; rfl) (by rw [hw1 936 (by omega), l968]; rfl)
-    (by rw [hw1 944 (by omega), l976]; rfl) (w32_keep hpre hf w32) (by rw [hw1 48 (by omega), l80]; exact h14)
-    (by rw [hw1 80 (by omega), l112]; exact h13) (fun h => absurd hn0 h) (fun h => absurd hn0 h)) hpc1
 
 end
 

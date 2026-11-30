@@ -13,7 +13,7 @@ zeros then row `i` (`leafH`). The entry and `vec![0u8; n * image]` (`allocStep`)
 
 namespace X86.Pilot.LeafHash
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Hash
+open X86.Sym X86.Alloc X86.AllocModel X86.Code.F.Hash_d0f4fd82
 
 @[expose] public section
 

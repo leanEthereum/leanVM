@@ -13,7 +13,7 @@ Covers: `SplitEqLanes.Pre`, `ProductsTask.Pre`, `InduceBasisTask.Pre`.
 
 namespace X86.Pilot.SplitEqLanes
 
-open X86.Sym X86.Code.F.Lanes
+open X86.Sym X86.Code.F.Lanes_1083684c
 open X86.Pilot.MulUnreduced (kar)
 open X86.Pilot.LayerMulAdd (mulE)
 
@@ -69,7 +69,7 @@ end
 
 /-- **`splitEqLanes`, its tables from the image**: under `PreImg`. -/
 theorem splitEqLanesImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Lanes.offset) SplitEqLanes.PreImg SplitEqLanes.Post :=
+    Spec (Host.addrOf X86.Code.F.Lanes_1083684c.offset) SplitEqLanes.PreImg SplitEqLanes.Post :=
   (_root_.X86.Pilot.splitEqLanes h).pre fun _ hm => hm.toOld
 
 end
@@ -78,7 +78,7 @@ end X86.Pilot.SplitEqLanes
 
 namespace X86.Pilot.ProductsTask
 
-open X86.Sym X86.Code.F.New_call_17
+open X86.Sym X86.Code.F.New_call_9e4341ad
 open X86.Pilot.LayerMulAdd (mulE)
 open X86.Pilot.EndRun (and_m32 mapped_sub offE)
 open X86.Pilot.FoldStateTask (mulL redL keepW frR ofN_eq toN subW lt64 shl7)
@@ -147,7 +147,7 @@ end
 
 /-- **`productsTask`, its tables from the image**: under `PreImg`. -/
 theorem productsTaskImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.New_call_17.offset) ProductsTask.PreImg ProductsTask.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_9e4341ad.offset) ProductsTask.PreImg ProductsTask.Post :=
   (_root_.X86.Pilot.productsTask h).pre fun _ hm => hm.toOld
 
 end
@@ -156,7 +156,7 @@ end X86.Pilot.ProductsTask
 
 namespace X86.Pilot.InduceBasisTask
 
-open X86.Sym X86.Model X86.Code.F.New_call_25
+open X86.Sym X86.Model X86.Code.F.New_call_def13893
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 open X86.Pilot.FieldMul (tableAddr)
 open X86.Pilot.ReduceMap (red64)
@@ -300,7 +300,7 @@ end
 
 /-- **`induceBasisTask`, its tables from the image**: under `PreImg`. -/
 theorem induceBasisTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_25.offset) InduceBasisTask.PreImg InduceBasisTask.Post :=
+    Spec (Host.addrOf X86.Code.F.New_call_def13893.offset) InduceBasisTask.PreImg InduceBasisTask.Post :=
   (_root_.X86.Pilot.induceBasisTask h).pre fun _ hm => hm.toOld hal
 
 end

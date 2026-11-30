@@ -3,7 +3,7 @@ module
 public import X86.Pilot.TmKit
 public import X86.Pilot.AllocZeroed
 public import X86.Pilot.RustAlloc
-public meta import X86.Code.F.Try_map
+public meta import X86.Code.F.Try_map_cffc5a46
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ empty slice the dangling 8 straight to the call to `stack_offsets` (`MP`).
 
 namespace X86.Pilot.TryMap
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map X86.Pilot.TmWalks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Code.F.Try_map_cffc5a46 X86.Pilot.TmWalks
 
 @[expose] public section
 
-def raL : Label := X86.Code.F.Rustc_rust_alloc.sym
+def raL : Label := X86.Code.F.Rustc_rust_alloc_f38707ec.sym
 
 /-- The overflow test passes for `8 n ≤ isize::MAX - 7`. -/
 theorem ovf_true [Labels] {env : Env} (h : 8 * (env.load 1 8 8).toNat ≤ K) : ovf.eval env = true := by

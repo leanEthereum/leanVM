@@ -287,12 +287,13 @@ theorem ofNat_inj_lt {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : Int64.
   simp only [Int64.toBitVec_ofNat', BitVec.toNat_ofNat] at this
   rwa [Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] at this
 
-/-- The host of unit instructions whose directive `k` is at `a`. -/
+/-- The host of unit instructions whose directive `k` is at `a`, its thread-local symbols at `tp`. -/
 @[instance_reducible] def unitHost (prog : Program) (k : Nat) (a : Int64)
-    (h : ((unitLayout 0).apply prog).sizeBefore prog.length < 2 ^ 64) : Host where
+    (h : ((unitLayout 0).apply prog).sizeBefore prog.length < 2 ^ 64) (tp : Label → Int64 := fun _ => 0) : Host where
   prog := prog
   layout := unitLayout (a - .ofNat (((unitLayout 0).apply prog).sizeBefore k))
   gotSlot _ := 0
+  tpoff := tp
   addr_determines_offset j j' he := by
     change ((unitLayout 0).apply prog).sizeBefore j = ((unitLayout 0).apply prog).sizeBefore j'
     have hlen : ((unitLayout 0).apply prog).program.length = prog.length := List.length_mapIdx
@@ -305,8 +306,8 @@ theorem ofNat_inj_lt {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : Int64.
     exact ofNat_inj_lt (Nat.lt_of_le_of_lt hj h) (Nat.lt_of_le_of_lt hj' h) he'
 
 theorem unitHost_addrOf {prog : Program} {k : Nat} {a : Int64}
-    {h : ((unitLayout 0).apply prog).sizeBefore prog.length < 2 ^ 64} (n : Nat) :
-    @Host.addrOf (unitHost prog k a h) n =
+    {h : ((unitLayout 0).apply prog).sizeBefore prog.length < 2 ^ 64} {tp : Label → Int64} (n : Nat) :
+    @Host.addrOf (unitHost prog k a h tp) n =
       a - .ofNat (((unitLayout 0).apply prog).sizeBefore k) + .ofNat (((unitLayout 0).apply prog).sizeBefore n) :=
   rfl
 

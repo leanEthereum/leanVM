@@ -4,7 +4,7 @@ public import X86.Pilot.STKAt
 public import X86.Pilot.STPackedWalks
 public import X86.Sym.Copy
 public import X86.Pilot.AllocZeroed
-public meta import X86.Code.F.Push_packed
+public meta import X86.Code.F.Push_packed_e3db89c8
 public meta import X86.Sym
 
 /-!
@@ -23,7 +23,7 @@ such a machine, data memory as it left it, the callee-saved registers restored.
 namespace X86.Pilot.STPacked
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STKAt
-  X86.Pilot.STPackedWalks X86.Code.F.Push_packed
+  X86.Pilot.STPackedWalks X86.Code.F.Push_packed_e3db89c8
 
 @[expose] public section
 
@@ -33,7 +33,7 @@ def srcOf (m : MachineData) : BitVec 64 := reg m .rcx
 def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(32, reg m .rbx), (40, reg m .r12), (48, reg m .r14), (56, reg m .r15), (64, word m.dmem (rspOf m))]
 
-def pushL : Label := X86.Code.F.Push.sym
+def pushL : Label := X86.Code.F.Push_e369d0fd.sym
 
 section
 variable [AllocModel]

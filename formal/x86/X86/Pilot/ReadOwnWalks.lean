@@ -1,8 +1,8 @@
 module
 
 public import X86.Cfg.Sim3OwnPush
-public import X86.Code.F.Read_2
-public meta import X86.Code.F.Read_2
+public import X86.Code.F.Read_e7b57311
+public meta import X86.Code.F.Read_e7b57311
 public meta import X86.Sym
 public meta import X86.Cfg.Sim3OwnPush
 
@@ -17,12 +17,12 @@ Ghost 18 is the cell, 20 the reads' length, 23 the slot, 24 and 25 the cell's va
 
 namespace X86.Pilot.ReadOwn
 
-open X86 X86.Sym X86.Cfg X86.Code.F.Read_2
+open X86 X86.Sym X86.Cfg X86.Code.F.Read_e7b57311
 
 @[expose] public section
 
-def atL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
-def goL : Label := "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecmE8grow_oneCsaLbVFTWdKgj_3isa"
+def atL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem2at"
+def goL : Label := "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecmE8grow_oneCsbGroKH0PH6o_3isa"
 
 /-- The pushes and the return address. -/
 def ws : List Write := [⟨0, 8, 8, .var 1⟩, ⟨0, 16, 8, .var 12⟩, ⟨0, 24, 8, .var 14⟩, ⟨0, 32, 8, .var 15⟩,

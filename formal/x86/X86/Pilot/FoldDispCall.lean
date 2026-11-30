@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FoldDispEntry
+public import X86.Pilot.FoldDispDefs
 
 /-!
 # `Lanes::fold` at its `dispatch` call

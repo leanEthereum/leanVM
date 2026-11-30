@@ -1,9 +1,9 @@
 module
 
 public import X86.Pilot.ReplayScPt
-public import X86.Code.F.Skip_scalars
-public import X86.Code.F.Sample_2
-public meta import X86.Code.F.Transcript_replay_sumcheck
+public import X86.Code.F.Skip_scalars_b37c0158
+public import X86.Code.F.Sample_527dd245
+public meta import X86.Code.F.Transcript_replay_sumcheck_d20929a6
 public meta import X86.Sym
 
 /-!
@@ -16,14 +16,14 @@ public meta import X86.Sym
 namespace X86.Pilot.ReplaySc
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushLoopKit
-open X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck
+open X86.Pilot.ReplayScWalks X86.Code.F.Transcript_replay_sumcheck_d20929a6
 open X86.Model.Sponge
 open X86.Pilot.SkipScalars (absN)
 
 @[expose] public section
 
-def ssL : Label := X86.Code.F.Skip_scalars.sym
-def smL : Label := X86.Code.F.Sample_2.sym
+def ssL : Label := X86.Code.F.Skip_scalars_b37c0158.sym
+def smL : Label := X86.Code.F.Sample_527dd245.sym
 
 variable [AllocModel] [XHost]
 

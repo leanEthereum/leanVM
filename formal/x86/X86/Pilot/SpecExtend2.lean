@@ -14,7 +14,7 @@ room made stated by `ExtKit.Room`.
 
 namespace X86.Pilot.SpecExtend2
 
-open X86.Sym X86.Code.F.Spec_extend_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Spec_extend_a429291e X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
 open X86.Pilot.SpecExtend (apart_left apart_in nw_in)
 
 @[expose] public section

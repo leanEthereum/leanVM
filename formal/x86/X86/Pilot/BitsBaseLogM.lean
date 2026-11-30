@@ -11,7 +11,7 @@ for `Ok`. `bits_base` reads `log_at`'s result back.
 
 namespace X86.Pilot.ExecLogAt
 
-open X86.Sym X86.Code.F.Execute_log_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_log_at_8d4fe02a X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.ExecDlogAt (BoxD)
 
 @[expose] public section

@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Put
-public meta import X86.Code.F.Put
+public import X86.Code.F.Put_b99e3a94
+public meta import X86.Code.F.Put_b99e3a94
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ accesses need.
 
 namespace X86.Pilot.PutWalks
 
-open X86.Sym X86.Code.F.Put
+open X86.Sym X86.Code.F.Put_b99e3a94
 
 @[expose] public section
 
@@ -31,7 +31,7 @@ def S0 : SState := init [120] [(.rsp, .ptr 0 112)]
 def S19 : SState := init [120] [(.r12, .ptr 0 16), (.rsp, .ptr 0 8)]
 /-- Walk `w28` from directive 28, `testq %rax, %rax`; regions 1 at `.reg .rax`. -/
 def S28 : SState := (init [120, 4] [(.r12, .ptr 0 16), (.rsp, .ptr 0 8)]).withAlias (.reg .rax) 1 0
-/-- Walk `w36` from directive 36, `.LPut_8:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbp)
+/-- Walk `w36` from directive 36, `.LPut_b99e3a94_8:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbp)
 (.lit 4))` -4, 2 at `.reg .r15`. -/
 def S36 : SState := ((init [120, 4, 48] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rbx) (.bin .mul .W64
     (.reg .rbp) (.lit 4))) 1 4).withAlias (.reg .r15) 2 0
@@ -41,7 +41,7 @@ def S44 : SState := init [120] [(.rsp, .ptr 0 8)]
 (.bin .mul .W64 (.un .trunc .W32 (.reg .rdx)) (.lit 8))`. -/
 def S46 : SState := ((init [120, 80, 8] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0).withAlias (.bin .add .W64
     (.load 1 64 8) (.bin .mul .W64 (.un .trunc .W32 (.reg .rdx)) (.lit 8))) 2 0
-/-- Walk `w56` from directive 56, `.LPut_11:`; regions 1 at `.reg .r15`, 2 at `.bin .add .W64 (.load 1 88 8) (.bin
+/-- Walk `w56` from directive 56, `.LPut_b99e3a94_11:`; regions 1 at `.reg .r15`, 2 at `.bin .add .W64 (.load 1 88 8) (.bin
 .mul .W64 (.un .trunc .W32 (.reg .r12)) (.lit 8))`. -/
 def S56 : SState := ((init [120, 104, 8] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0).withAlias (.bin .add .W64
     (.load 1 88 8) (.bin .mul .W64 (.un .trunc .W32 (.reg .r12)) (.lit 8))) 2 0
@@ -51,17 +51,17 @@ def S69 : SState := init [120] [(.rsp, .ptr 0 8)]
 def S73 : SState := init [120] [(.rsp, .ptr 0 8)]
 /-- Walk `w77` from directive 77, `movq 16(%rsp), %rbx`. -/
 def S77 : SState := init [120] [(.rsp, .ptr 0 8)]
-/-- Walk `w78` from directive 78, `.LPut_20:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg
+/-- Walk `w78` from directive 78, `.LPut_b99e3a94_20:`; regions 1 at `.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg
 .rbp) (.lit 4))`. -/
 def S78 : SState := (init [120, 4] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg
     .rbp) (.lit 4))) 1 0
-/-- Walk `w85` from directive 85, `.LPut_7:`. -/
+/-- Walk `w85` from directive 85, `.LPut_b99e3a94_7:`. -/
 def S85 : SState := init [120] [(.rsp, .ptr 0 8)]
-/-- Walk `w92` from directive 92, `.LPut_4:`. -/
+/-- Walk `w92` from directive 92, `.LPut_b99e3a94_4:`. -/
 def S92 : SState := init [120] [(.rsp, .ptr 0 8)]
-/-- Walk `w95` from directive 95, `.LPut_13:`. -/
+/-- Walk `w95` from directive 95, `.LPut_b99e3a94_13:`. -/
 def S95 : SState := init [120] [(.rsp, .ptr 0 8)]
-/-- Walk `w101` from directive 101, `.LPut_2:`. -/
+/-- Walk `w101` from directive 101, `.LPut_b99e3a94_2:`. -/
 def S101 : SState := init [120] [(.rsp, .ptr 0 8)]
 
 sym_walk w0 := run code jumps [36, 46, 56, 73, 78, 85, 95] 0 S0

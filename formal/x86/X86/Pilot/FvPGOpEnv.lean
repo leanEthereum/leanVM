@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPGOpFill
+public import X86.Pilot.FvPGOpKit
 
 /-!
 # `leanvm_fv_prove`'s guest: the dispatch's environment
@@ -18,9 +18,6 @@ open X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvPCuts X86.Pilot.FvPOwn X86
 open X86.Pilot.FvPGuest
 
 @[expose] public section
-
-theorem op_items : FvPHd.itemLe jt0L 48 = true ∧ FvPHd.itemLe anonL 3 = true ∧
-    FvPHd.apartI jt0L anonL 48 3 = true := by decide +kernel
 
 /-! ## Values -/
 
@@ -97,43 +94,9 @@ def E3 (m d : MachineData) (ret : BitVec 64) : Sym.Env :=
   Sym.Env.ofMachine d [(G m - 16#64, 19680), (jt0T, 48), (anonT, 3)] (fun _ => 0) ret
 
 omit [AllocModel] in
-theorem jt0_data {d : MachineData} (h : ImageLoaded d) : Mapped d.dmem jt0T 48 := by
-  have hd := Loaded.dirsAt h (l := jt0L)
-    (ds := .label jt0L :: (List.range 6).map fun t => .word 8 (.label (opLab t))) (by decide +kernel)
-  have := FvPHd.words_mapped (ls := (List.range 6).map opLab) (d := d.dmem) (by rw [List.map_map]; exact hd)
-  simpa [jt0T] using this
-
 omit [AllocModel] in
 theorem anon_data {d : MachineData} (h : ImageLoaded d) : Mapped d.dmem anonT 3 := fun i hi => by
   rw [anon_img h i hi]; rfl
-
-theorem E3_wf (hpre : Pre K Kn M m) {d : MachineData} (hk : Kept m.dmem d.dmem) (himg : ImageLoaded d)
-    (ret : BitVec 64) : (E3 m d ret).WF := by
-  obtain ⟨i1, i2, i3⟩ := op_items
-  obtain ⟨ds, a, hf, hlt, hle⟩ := FvPHd.item_le i1
-  obtain ⟨ds', b, hf', hlt', hle'⟩ := FvPHd.item_le i2
-  have ha : jt0T.toNat = a := FvPHd.lab_nat hpre.atBinary hf (by omega)
-  have hb : anonT.toNat = b := FvPHd.lab_nat hpre.atBinary hf' (by omega)
-  have iw := hpre.imgW.find hf
-  have iw' := hpre.imgW.find hf'
-  have ap := FvPHd.apart_of hpre.atBinary i3 hf (by omega) hf' (by omega)
-  obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
-  have g := g16_nat hpre
-  have hkl := hpre.kLo
-  unfold frame at hkl
-  rw [Apart, show (Labels.label jt0L).toBitVec.toNat = a from ha, n4] at iw
-  rw [Apart, show (Labels.label anonL).toBitVec.toNat = b from hb, n4] at iw'
-  refine Env.wf_of ⟨reg0 hpre hk, ⟨jt0_data himg, by unfold NoWrap; rw [ha]; omega⟩,
-    ⟨anon_data himg, by unfold NoWrap; rw [hb]; omega⟩, trivial⟩ ?_
-  refine List.Pairwise.cons (fun e he => ?_) (List.Pairwise.cons (fun e he => ?_)
-    (List.Pairwise.cons (fun _ h => nomatch h) .nil))
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl
-    · unfold Apart; dsimp only; rw [g, ha]; omega
-    · unfold Apart; dsimp only; rw [g, hb]; omega
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-    subst he
-    exact ap
 
 omit [AllocModel] in
 theorem E3_base (m d : MachineData) (ret : BitVec 64) (o : Nat) :
@@ -161,17 +124,6 @@ theorem fr_map (hpre : Pre K Kn M m) {d : MachineData} (hk : Kept m.dmem d.dmem)
     (h : off + n ≤ 19680) :
     ∀ i < n, ((E3 m d ret).mem0.get? ((E3 m d ret).base 0 + BitVec.ofNat 64 (off + i))).isSome :=
   fun i hi => (reg0 hpre hk).1 (off + i) (by omega)
-
-/-- **The tag known**: its bytes and its table entry. -/
-theorem mSD (hpre : Pre K Kn M m) {st : MachineState} (hsp : rspOf st.data = G m) (hk : Kept m.dmem st.data.dmem)
-    (himg : ImageLoaded st.data) (ret : BitVec 64) {t : Nat} (ht : t < 6)
-    (hx : (E3 m st.data ret).load 0 1936 4 = BitVec.ofNat 64 t) : Match (E3 m st.data ret) (SD t) st.data := by
-  refine ((mSB hsp ret).withKnownBytes (kb_of_load (by decide) (fr_map hpre hk ret (by decide)) hx)).withKnownBytes
-    fun i hi => ?_
-  have hj8 : Mapped st.data.dmem (jt0T + BitVec.ofNat 64 (8 * t)) 8 := (jt0_data himg).shift (by omega)
-  show st.data.dmem.get? ((E3 m st.data ret).base 1 + BitVec.ofNat 64 (8 * t + i)) = _
-  rw [Env.base_eq (b := jt0T) (n := 48) rfl, add_ofNat_add, get?_of_word hj8 hi, jt0_img himg t ht]
-  rfl
 
 /-- **The enum's index known** (`v < 3`): its bytes and the enum's byte. -/
 theorem mSV (hpre : Pre K Kn M m) {st : MachineState} (hk : Kept m.dmem st.data.dmem) (himg : ImageLoaded st.data)

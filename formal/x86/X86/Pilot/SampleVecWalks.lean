@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.VecClone
-public import X86.Code.F.Sample_vec
-public meta import X86.Code.F.Sample_vec
+public import X86.Code.F.Sample_vec_3beaba58
+public meta import X86.Code.F.Sample_vec_3beaba58
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ the loop's head, `wL` from the head to `sample`, `wC` from its return to the hea
 
 namespace X86.Pilot.SampleVec
 
-open X86.Sym X86.Code.F.Sample_vec
+open X86.Sym X86.Code.F.Sample_vec_3beaba58
 
 @[expose] public section
 

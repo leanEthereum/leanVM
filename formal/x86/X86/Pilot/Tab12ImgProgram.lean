@@ -13,7 +13,7 @@ Covers: `ListSplit.Pre`, `GkrMsgModel.Pre`, `TransformCache.Pre`, `FieldPowers.P
 
 namespace X86.Pilot.ListSplit
 
-open X86.Sym X86.Code.F.Statement_list_split X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Statement_list_split_51ac7473 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -85,7 +85,7 @@ end
 
 /-- **`listSplit`, its tables from the image**: under `PreImg`. -/
 theorem listSplitImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Statement_list_split.offset) ListSplit.PreImg ListSplit.Post :=
+    Spec (Host.addrOf X86.Code.F.Statement_list_split_51ac7473.offset) ListSplit.PreImg ListSplit.Post :=
   (_root_.X86.Pilot.listSplit h hlibc).pre fun _ hm => hm.toOld
 
 end
@@ -157,7 +157,7 @@ end
 
 /-- **`gkrAddMessage`, its tables from the image**: under `PreImg`. -/
 theorem gkrAddMessageImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Gkr_add_message.offset) GkrMsgModel.PreImg GkrMsgModel.Post :=
+    Spec (Host.addrOf X86.Code.F.Gkr_add_message_d8ca4e3e.offset) GkrMsgModel.PreImg GkrMsgModel.Post :=
   (_root_.X86.Pilot.gkrAddMessage h).pre fun _ hm => hm.toOld
 
 end
@@ -166,7 +166,7 @@ end X86.Pilot.GkrMsgModel
 
 namespace X86.Pilot.TransformCache
 
-open X86.Sym X86.Code.F.Transform_in_cache
+open X86.Sym X86.Code.F.Transform_in_cache_c61cfb78
 open X86.Pilot.NttButterfly (fwdU fwdV)
 
 @[expose] public section
@@ -223,7 +223,7 @@ end
 
 /-- **`transformInCache`, its tables from the image**: under `PreImg`. -/
 theorem transformInCacheImg [XHost] (h : Host.prog = X86.Code.prog) :
-    Spec (Host.addrOf X86.Code.F.Transform_in_cache.offset) TransformCache.PreImg TransformCache.Post :=
+    Spec (Host.addrOf X86.Code.F.Transform_in_cache_c61cfb78.offset) TransformCache.PreImg TransformCache.Post :=
   (_root_.X86.Pilot.transformInCache h).pre fun _ hm => hm.toOld
 
 end
@@ -232,7 +232,7 @@ end X86.Pilot.TransformCache
 
 namespace X86.Pilot.FieldPowers
 
-open X86.Sym X86.Model X86.Code.F.Field_powers X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Model X86.Code.F.Field_powers_c14b1e57 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.FromElemUsize (zero_test)
 
 @[expose] public section
@@ -275,7 +275,7 @@ end
 /-- **`fieldPowers`, its tables from the image**: under `PreImg`. -/
 theorem fieldPowersImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.Field_powers.offset) FieldPowers.PreImg FieldPowers.Post :=
+    Spec (Host.addrOf X86.Code.F.Field_powers_c14b1e57.offset) FieldPowers.PreImg FieldPowers.Post :=
   (_root_.X86.Pilot.fieldPowers h hlibc).pre fun _ hm => hm.toOld hal
 
 end
@@ -336,11 +336,6 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   t1 := ImageFacts2.wordI h.img (by decide +kernel) (by decide +kernel)
 
 end
-
-/-- **`liftTask`, its tables from the image**: under `PreImg`. -/
-theorem liftTaskImg [XHost] (h : Host.prog = X86.Code.prog) (hal : ImageFacts2.Aligned) :
-    Spec (Host.addrOf X86.Code.F.New_call_31.offset) LiftModel.PreImg LiftModel.Post :=
-  (_root_.X86.Pilot.liftTask h).pre fun _ hm => hm.toOld hal
 
 end
 

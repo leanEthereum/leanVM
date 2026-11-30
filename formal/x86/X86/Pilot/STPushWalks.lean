@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Spec.CallFrame
-public import X86.Code.F.Push
-public meta import X86.Code.F.Push
+public import X86.Code.F.Push_e369d0fd
+public meta import X86.Code.F.Push_e369d0fd
 public meta import X86.Sym
 
 /-!
@@ -16,7 +16,7 @@ its header), to 16 or `grow_one`. `wS`: the store (region 2 the slot), the lengt
 
 namespace X86.Pilot.STPushWalks
 
-open X86 X86.Sym X86.Code.F.Push
+open X86 X86.Sym X86.Code.F.Push_e369d0fd
 
 @[expose] public section
 

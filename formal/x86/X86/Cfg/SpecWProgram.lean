@@ -20,26 +20,26 @@ open X86.Pilot
 
 /-- `verifier::field::clmul_low`, confined to its pushes' slots. -/
 theorem clmulLowW [XHost] (h : Host.prog = X86.Code.prog) :
-    SpecW (Host.addrOf X86.Code.F.Field_clmul_low.offset) ClmulLow.Pre (fun m => InRange (ClmulLow.F m) 48)
+    SpecW (Host.addrOf X86.Code.F.Field_clmul_low_9a83680f.offset) ClmulLow.Pre (fun m => InRange (ClmulLow.F m) 48)
       ClmulLow.Post :=
-  ClmulLow.specW (X86.Code.F.Field_clmul_low.placed h)
+  ClmulLow.specW (X86.Code.F.Field_clmul_low_9a83680f.placed h)
 
 /-- `isa::program::g_pow`, confined to its stack below the return address. -/
 theorem gPowW [XHost] (h : Host.prog = X86.Code.prog) :
-    SpecW (Host.addrOf X86.Code.F.Program_g_pow.offset) GPow.Pre (fun m => InRange (GPow.F m) 104) GPow.Post :=
-  GPow.specW (X86.Code.F.Program_g_pow.placed h)
-    (SpecW.at_entry (X86.Code.F.Field_clmul_low.placed h) X86.Code.F.Field_clmul_low.entry_at (clmulLowW h))
+    SpecW (Host.addrOf X86.Code.F.Program_g_pow_e150fc98.offset) GPow.Pre (fun m => InRange (GPow.F m) 104) GPow.Post :=
+  GPow.specW (X86.Code.F.Program_g_pow_e150fc98.placed h)
+    (SpecW.at_entry (X86.Code.F.Field_clmul_low_9a83680f.placed h) X86.Code.F.Field_clmul_low_9a83680f.entry_at (clmulLowW h))
 
 /-- **The pool task of `stable_primitives::field::g_powers`**, confined to its range's slots and its stack below the
 return address. -/
 theorem gPowersTaskW [XHost] (h : Host.prog = X86.Code.prog) :
-    SpecW (Host.addrOf X86.Code.F.New_call_40.offset) GPowersTask.Pre GPowersTask.Wt GPowersTask.Post :=
-  GPowersTask.specW (X86.Code.F.New_call_40.placed h)
-    (SpecW.at_entry (X86.Code.F.Program_g_pow.placed h) X86.Code.F.Program_g_pow.entry_at (gPowW h))
+    SpecW (Host.addrOf X86.Code.F.New_call_390ccfe5.offset) GPowersTask.Pre GPowersTask.Wt GPowersTask.Post :=
+  GPowersTask.specW (X86.Code.F.New_call_390ccfe5.placed h)
+    (SpecW.at_entry (X86.Code.F.Program_g_pow_e150fc98.placed h) X86.Code.F.Program_g_pow_e150fc98.entry_at (gPowW h))
 
 /-- The same as the concurrency layer's contract, no external function. -/
 theorem gPowersTaskG [XHost] (h : Host.prog = X86.Code.prog) :
-    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_40.offset) GPowersTask.Pre GPowersTask.Wt
+    Conc.SpecG Conc.Oracle1.none (Host.addrOf X86.Code.F.New_call_390ccfe5.offset) GPowersTask.Pre GPowersTask.Wt
       GPowersTask.Post :=
   (gPowersTaskW h).specG
 

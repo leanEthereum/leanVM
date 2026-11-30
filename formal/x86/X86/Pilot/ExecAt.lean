@@ -2,25 +2,25 @@ module
 
 public import X86.Pilot.ExecAtDefs
 public import X86.Pilot.ExecGrowDefs
-public meta import X86.Code.F.At
+public meta import X86.Code.F.At_69501356
 public meta import X86.Sym
 
 /-!
 # Pilot: `cpu::execute::Mem::at`, a cell of the VM's memory, covered
 
-`at(&mut self, c)`: the entry walk to `.LAt_2` when `c < used`, else `grow(c)` (its contract a hypothesis, discharged
+`at(&mut self, c)`: the entry walk to `.LAt_69501356_2` when `c < used`, else `grow(c)` (its contract a hypothesis, discharged
 in `ExecProgram`), then `index`.
 -/
 
 namespace X86.Pilot.ExecAt
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Pilot.ExecAtWalks X86.Code.F.At
+  X86.Pilot.ExecAtWalks X86.Code.F.At_69501356
 
 @[expose] public section
 
 /-- `Mem::grow`. -/
-def growL : Label := "_RNvMs6_NtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7executeNtB5_3Mem4grow"
+def growL : Label := "_RNvMs6_NtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7executeNtB5_3Mem4grow"
 
 variable [AllocModel]
 
@@ -139,7 +139,7 @@ theorem growPre {m d : MachineData} (hpre : Pre m) (hA : AtG m d) : ExecGrow.Pre
     rw [hA.pp j hj]
     exact (hpre.pW j hj).mono (Nat.le_refl _) (by omega)
 
-/-- **Back from `grow`**: `.LAt_2`, the pages grown to page `c >> 16`. -/
+/-- **Back from `grow`**: `.LAt_69501356_2`, the pages grown to page `c >> 16`. -/
 theorem afterGrowAt {m d d2 : MachineData} (hpre : Pre m) (hA : AtG m d) (hsp2 : rspOf d2 = rspOf d + 8#64)
     (hq : ExecGrow.Post d d2) : L2 m d2 := by
   obtain ⟨hF, hW, h0, w0, mW, fw, mN, mG, wG, b0⟩ := geoA hpre
@@ -297,7 +297,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hgrow : Spec (Labels.label growL) E
     unfold Apart at a2 ⊢
     exec_omega
   walk_leaves hp w0 hwf rfl hm []
-  · -- covered: `.LAt_2`
+  · -- covered: `.LAt_69501356_2`
     have hgt : cOf m < usedAt m.dmem (MOf m) := (hcond _ hc.1).mp rfl
     obtain ⟨hG, hus, hX, hpg', hlen', hp', hcap', hpp', hl⟩ := keepA hpre (hframe hm' hww0 (by decide)) (hm'.kept hwf)
     have hW8 : ∀ o, o + 8 ≤ 40 → word st'.data.dmem (F m + BitVec.ofNat 64 o) = (loadSym w0.S0.mem 0 o 8).eval E :=

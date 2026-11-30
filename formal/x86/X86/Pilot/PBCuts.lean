@@ -5,7 +5,7 @@ public import X86.Pilot.PBEntryStep
 /-!
 # `coverage::Region::plan`: the cuts
 
-The function runs through these points (directive numbers of `X86.Code.F.Plan`, walks of `PBWalks`); offsets are from
+The function runs through these points (directive numbers of `X86.Code.F.Plan_44ada0a6`, walks of `PBWalks`); offsets are from
 the frame's base `B m` (RSP `B + 16` in the body):
 
 - `A19` (`PBEntry`): back from `sorted_firsts(raw)`, `raw_order` at 240.
@@ -30,7 +30,7 @@ The steps between cuts are `Steps`' fields; `spec_of_steps` composes them into t
 namespace X86.Pilot.PB
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.PBModel X86.Pilot.MallocKit X86.Cfg
-open X86.Code.F.Plan
+open X86.Code.F.Plan_44ada0a6
 
 @[expose] public section
 

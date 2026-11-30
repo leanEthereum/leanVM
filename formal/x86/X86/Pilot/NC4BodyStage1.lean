@@ -11,7 +11,7 @@ From the task's head (48) to the head of `block_sums`' loops (117): the `block` 
 
 namespace X86.Pilot.NC4BodyStage1
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4BodyModel
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks X86.Pilot.NC4Model X86.Pilot.NC4BodyModel
 open X86.Pilot.NC4BodyWalks1 X86.Pilot.NC4BodySteps1 X86.Pilot.NC4BodySteps4 X86.Pilot.NC4BodySteps5
 
 @[expose] public section

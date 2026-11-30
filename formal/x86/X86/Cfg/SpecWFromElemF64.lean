@@ -15,7 +15,7 @@ address and the bytes not data memory at the entry (the buffer). `spec_extend_wi
 
 namespace X86.Pilot.FromElemF64
 
-open X86.Sym X86.Code.F.From_elem_3 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit
 
 theorem wA_w : allWithin (run code jumps [30] 0 SA) [(0, 0, 64)] = true := by decide +kernel
@@ -126,7 +126,7 @@ end X86.Pilot.FromElemF64
 
 namespace X86.Pilot.FromElemF64
 
-open X86.Sym X86.Code.F.From_elem_3 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit
 
 section
@@ -236,7 +236,7 @@ end X86.Pilot.FromElemF64
 
 namespace X86.Pilot.FromElemF64
 
-open X86.Sym X86.Code.F.From_elem_3 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_elem_3d89b9f5 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 

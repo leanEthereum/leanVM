@@ -44,33 +44,6 @@ section
 variable [XHost] {k : Nat} {m0 : MachineData} {O : List (BitVec 64 × Nat)} {P : (Nat → BitVec 64) → MachineData → Prop}
   {g : Nat → BitVec 64} {st st' : MachineState}
 
-/-- **The dedup's heap** at a cut. -/
-theorem H_D {c : Cut2H} (hc : c.heap = hpD) {d : MachineData} (hf : Fixed m0 176 g) (hn : nOf m0 * 64 < 2 ^ 63) :
-    c.H k g d = [(g 18, nOf m0 * 8), (clOf m0, 64 * nOf m0), (outOf m0, 24)] := by
-  have hN : (g Reg64.rdx.idx).toNat = nOf m0 := by rw [hf.regs .rdx]; rfl
-  unfold Cut2H.H
-  rw [hc]
-  show [((Sym.var 18).eval _, (n8S.eval _).toNat), ((Sym.var Reg64.rsi.idx).eval _, (n64S.eval _).toNat),
-    ((Sym.var Reg64.rdi.idx).eval _, ((Sym.lit 24).eval _).toNat)] = _
-  rw [n8S, n64S, ev_bin, ev_bin, ev_var, ev_var, ev_var, ev_var, ev_lit, ev_lit, ev_lit, vars_env,
-    mul8_toNat (by omega), mul64_toNat (by omega), hN, hf.regs .rsi, hf.regs .rdi]
-  rw [Nat.mul_comm (nOf m0) 64]
-  rfl
-
-/-- **The dedup's geometry**. -/
-theorem geoD {c : Cut2H} (hA : At2H k m0 176 O c P g st) (hc : c.heap = hpD) (h0 : c.rs[0]? = some (17, 184))
-    (hh0 : isH c 0 = false) (hn : 1 ≤ nOf m0) (hnl : nOf m0 * 64 < 2 ^ 63) : GeoD m0 g := by
-  have hH := H_D (k := k) (d := st.data) hc hA.fixed hnl
-  have hb0 : (c.regions g)[0]? = some (g 17, 184) := by rw [Cut.regions_get, h0]; rfl
-  have nw : ∀ x ∈ c.H k g st.data, x.1.toNat + x.2 ≤ 2 ^ 64 := fun x hx => hA.hnw x hx
-  have pr := hA.hpair
-  have ho : ∀ x ∈ c.H k g st.data, SepH (g 17) 184 x.1 x.2 := fun x hx => hA.hout 0 _ _ hb0 hh0 x hx
-  rw [hH] at nw pr ho
-  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-    List.Pairwise.nil, and_true] at pr
-  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at nw ho
-  exact ⟨nw.1, nw.2.1, sep_apart pr.1.1 (by omega) (by omega), sep_apart ho.1 (by decide) (by omega)⟩
-
 end
 
 end

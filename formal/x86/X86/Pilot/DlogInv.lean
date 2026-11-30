@@ -11,12 +11,12 @@ the last turn `F64::inv(g^(2^17))` (`At36`).
 
 namespace X86.Pilot.Dlog
 
-open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog
+open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.GetOrInsert X86.Pilot.GPowX X86.Cfg X86.Code.F.Dlog_53c7eb9e
   X86.Pilot.DlogWalks X86.Pilot.RustAllocKit
 
 @[expose] public section
 
-def invL : Label := "_RNvMNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_64NtB2_3F643inv"
+def invL : Label := "_RNvMNtNtCsfbRHrTo4UN0_17stable_primitives5field6gf2_64NtB2_3F643inv"
 
 section
 variable [AllocModel] [XHost]

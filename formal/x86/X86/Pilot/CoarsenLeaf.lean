@@ -14,7 +14,7 @@ namespace X86.Pilot.Coarsen
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit X86.Pilot.PushKit
   X86.Pilot.PushLoopKit
-open X86.Pilot.CoarsenWalks X86.Code.F.Gkr_coarsen
+open X86.Pilot.CoarsenWalks X86.Code.F.Gkr_coarsen_2f593fe4
 
 @[expose] public section
 

@@ -25,7 +25,7 @@ section
 variable [XHost]
 
 /-- **The task body's steps**, from the callees' contracts. -/
-theorem steps {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k)
+theorem steps {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post)
     (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
@@ -38,7 +38,7 @@ theorem steps {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k)
 
 /-- **The contract**: placed anywhere, under `PreY`, the task stores each block's messages at its output and leaves
 each group's values as the Rust does, given its callees' contracts. -/
-theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_13.code k)
+theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_48a0ed0b.code k)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hkn : Spec (Labels.label knownL) GkrKnown.Pre GkrKnown.Post)

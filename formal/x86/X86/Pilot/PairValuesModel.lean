@@ -195,9 +195,9 @@ section
 variable [XHost]
 
 /-- `transpose_bytes`' tables and `G_SPILL` (`TransposeBytes.T1`, `T2`, `AccReduce.T`). -/
-def T1 : BitVec 64 := (Labels.label ".LCPI308_1").toBitVec
-def T2 : BitVec 64 := (Labels.label ".LCPI308_2").toBitVec
-def TG : BitVec 64 := (Labels.label ".LCPI293_1").toBitVec
+def T1 : BitVec 64 := (Labels.label ".LCPI.X86_transpose_bytes_83be3869.1").toBitVec
+def T2 : BitVec 64 := (Labels.label ".LCPI.X86_transpose_bytes_83be3869.2").toBitVec
+def TG : BitVec 64 := (Labels.label ".LCPI.Reduce_52eedc55.1").toBitVec
 
 /-- A read-only object: data memory, not wrapping, apart from what the function writes. -/
 structure RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where

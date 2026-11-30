@@ -11,7 +11,7 @@ public import X86.Pilot.NC37Alloc
 
 namespace X86.Pilot.NC37Model
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_37 X86.Pilot.NC37Walks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_ccde8afd X86.Pilot.NC37Walks
 
 @[expose] public section
 

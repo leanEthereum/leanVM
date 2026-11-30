@@ -29,7 +29,8 @@ theorem off_eq (a q : BitVec 64) : a + BitVec.ofNat 64 (q - a).toNat = q := by
 /-- **`posix_memalign`, confined**: its stack, the result's word, the registry and the fresh block. -/
 theorem Libc.posixMemalignWX (h : Libc) :
     SpecWX Reg (Labels.label "posix_memalign") PosixMemalignPre PmWin PmSuccess :=
-  SpecWX.of_ext h.posixMemalignC nofun (fun _ _ _ hq => hq) fun m d _ hq p hp => by
+  SpecWX.of_ext h.posixMemalignC nofun (fun _ _ _ hq => hq.1) fun m d _ hq p hp => by
+    replace hq := hq.1
     obtain ⟨-, hF, -, -, hfr⟩ := hq.1.1 hq.2
     refine hfr p fun h => ?_
     rcases h with (h | h) | h | h
@@ -41,7 +42,8 @@ theorem Libc.posixMemalignWX (h : Libc) :
 /-- **`realloc`, confined**: its stack, the old block, the registry, and the new block's bytes past the old block
 (not data memory before). -/
 theorem Libc.reallocWX (h : Libc) : SpecWX Reg (Labels.label "realloc") ReallocPre OldWin (Success ReallocPost) :=
-  SpecWX.of_ext h.reallocC nofun (fun _ _ _ hq => hq) fun m d _ hq p hp => by
+  SpecWX.of_ext h.reallocC nofun (fun _ _ _ hq => hq.1) fun m d _ hq p hp => by
+    replace hq := hq.1
     obtain ⟨-, -, -, -, -, hnew, -, -, -, -, hfr, -⟩ := hq.1.2 hq.2
     refine hfr p fun h => ?_
     rcases h with (h | h) | h | h
@@ -57,7 +59,8 @@ theorem Libc.reallocWX (h : Libc) : SpecWX Reg (Labels.label "realloc") ReallocP
 
 /-- **`free`, confined**: its stack, the old block and the registry. -/
 theorem Libc.freeWX (h : Libc) : SpecWX Reg (Labels.label "free") FreePre OldWin FreePost :=
-  SpecWX.of_ext h.freeC (fun _ => h.freeOk) (fun _ _ _ hq => hq) fun m d hpre hq p hp => by
+  SpecWX.of_ext h.freeC (fun _ => h.freeOk) (fun _ _ _ hq => hq.1) fun m d hpre hq p hp => by
+    replace hq := hq.1
     by_cases h0 : reg m .rdi = 0
     · refine (hq.1 h0).2.1 p fun h => ?_
       rcases h with h | h | h

@@ -1,7 +1,12 @@
 module
 
 public import X86.Pilot.LayoutBuildShChk
-public import X86.Pilot.LayoutBuildFlMain
+public import X86.Pilot.LayoutBuildFlCols
+public import X86.Spec.Kit
+public import X86.Spec.CallFrame
+public import X86.Code.F.Layout_build_449cb0cf
+public import X86.Code.F.New_call_f142c997
+public import X86.Sym
 public import X86.Pilot.FillCounts
 
 /-!
@@ -38,7 +43,7 @@ structure CnTab (D : Nat) (m : MachineData) : Prop where
     (m.dmem.get? p).isSome ∧ ¬InRange (W D m) (wN D + 8) p ∧ ¬InRange base size p
   nw : NoWrap (bcP m) (4 * bcL m)
   hE : Apart (execP m) 248 (bcP m) (4 * bcL m)
-  lab : (Labels.label X86.Code.F.New_call_11.sym).toBitVec.toNat < 2 ^ 32
+  lab : (Labels.label X86.Code.F.New_call_10801be7.sym).toBitVec.toNat < 2 ^ 32
 
 /-- **The counters' dispatch family.** -/
 noncomputable def cnF (D : Nat) (m : MachineData) (B : Bufs) : Family where
@@ -61,7 +66,7 @@ structure CnD (D : Nat) (V : Vals) (m : MachineData) (B : Bufs) (d : MachineData
   rsp : rspOf d = B0 m
   data : dataOf d = F m + BitVec.ofNat 64 264
   nn : nOf d = wl m 3
-  call : callOf d = Labels.label X86.Code.F.New_call_11.sym
+  call : callOf d = Labels.label X86.Code.F.New_call_10801be7.sym
   fw : WordsAt d.dmem (F m) (fws m B ++ LCn m)
   c272 : wl m 3 ≠ 0 → word d.dmem (F m + BitVec.ofNat 64 272) = wptr m B 3
   bd : BodyF D V m B d

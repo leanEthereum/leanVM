@@ -3,8 +3,8 @@ module
 public import X86.Pilot.STKAt
 public import X86.Pilot.STCountWalks
 public import X86.Pilot.GPow
-public import X86.Code.F.Field_g_pow
-public import X86.Code.F.Push
+public import X86.Code.F.Field_g_pow_4c6df8db
+public import X86.Code.F.Push_e369d0fd
 
 /-!
 # `Hints::push_count`: the model, the contract
@@ -31,8 +31,8 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(40, reg m .rbx), (48, reg m .r12), (56, reg m .r13), (64, reg m .r14), (72, reg m .r15),
     (80, word m.dmem (rspOf m))]
 
-def pushL : Label := X86.Code.F.Push.sym
-def gpL : Label := X86.Code.F.Field_g_pow.sym
+def pushL : Label := X86.Code.F.Push_e369d0fd.sym
+def gpL : Label := X86.Code.F.Field_g_pow_4c6df8db.sym
 
 section
 variable [XHost]

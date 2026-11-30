@@ -157,6 +157,7 @@ pub enum WitnessFault {
 }
 
 impl std::fmt::Display for WitnessFault {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Missing { name } => write!(f, "no witness stream `{name}`"),
@@ -217,6 +218,7 @@ fn word(w: F128) -> String {
 }
 
 impl std::fmt::Display for Fault {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Conflict { cell, had, new, hint } => {
@@ -375,6 +377,7 @@ impl Mem {
     }
 
     /// `put` on one cell; whether it was linked.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn store(&mut self, cell: u32, v: F128) -> Res<bool> {
         let c = self.at(cell);
         let state = c.state;
@@ -391,6 +394,7 @@ impl Mem {
         Ok(state == State::Linked)
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn link(&mut self, a: u32, b: u32) {
         for (x, y) in [(a, b), (b, a)] {
             let c = self.at(x);
@@ -451,6 +455,7 @@ impl<'a> Advice<'a> {
     }
 
     /// Why [`Self::pop`] found no entry of stream `name`, at `stream` in the witness if it is there.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn misfit(&self, name: &str, stream: Option<usize>, len: u32) -> Box<Fault> {
         let name = String::from(name);
         let problem = match stream {
@@ -531,6 +536,7 @@ fn bits_base(m: &Mem, g: &mut GPow, fp: u32, dest: BitsDest, len: u32, what: &'s
 
 /// A hint's name, for the conflict it caused.
 #[cold]
+#[cfg_attr(leanvm_fv, inline(never))]
 fn hint_name(h: &RHint) -> &'static str {
     match h {
         RHint::FrameAddress { .. } => "FrameAddress",
@@ -642,6 +648,7 @@ pub(crate) fn execute_scalars(
 }
 
 /// Execute the instruction at `pc` in frame `fp`, recording its row: the next `(pc, fp)`.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn step(program: &Program, pc: u32, fp: u32, m: &mut Mem, g: &mut GPow, tr: &mut Trace) -> Res<(u32, u32)> {
     use verifier::layout::{OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR};
     let bytecode_read = tr.bytecode_count[pc as usize];

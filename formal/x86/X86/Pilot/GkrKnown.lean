@@ -3,8 +3,8 @@ module
 public import X86.Sym.Facts
 public import X86.Spec.Word
 public import X86.Sym.Gf2
-public import X86.Code.F.Gkr_known
-public meta import X86.Code.F.Gkr_known
+public import X86.Code.F.Gkr_known_f997f556
+public meta import X86.Code.F.Gkr_known_f997f556
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ is a fact about `search` alone. Each read of an element is a region of its own, 
 
 namespace X86.Pilot.GkrKnown
 
-open X86.Sym X86.Code.F.Gkr_known
+open X86.Sym X86.Code.F.Gkr_known_f997f556
 
 @[expose] public section
 

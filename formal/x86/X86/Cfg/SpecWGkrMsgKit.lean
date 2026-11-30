@@ -13,7 +13,7 @@ are frame chunks (`gWin`).
 
 namespace X86.Pilot.GkrMsgWalks
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ end X86.Pilot.GkrMsgWalks
 
 namespace X86.Pilot.GkrMsgWalks2
 
-open X86.Sym X86.Code.F.Gkr_add_message X86.Pilot.GkrMsgVal
+open X86.Sym X86.Code.F.Gkr_add_message_d8ca4e3e X86.Pilot.GkrMsgVal
 
 @[expose] public section
 

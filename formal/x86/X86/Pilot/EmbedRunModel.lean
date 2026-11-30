@@ -116,9 +116,9 @@ def nibAt : List (Nat × Nat) := [(1, 1), (1, 0), (1, 3), (1, 2), (0, 3), (0, 2)
   (2, 2), (2, 0)]
 
 /-- The labels of the tables the loop reads, in region order from 3. -/
-def tabL : List Label := [".LCPI129_17", ".LCPI129_18", ".LCPI129_19", ".LCPI129_20", ".LCPI129_21", ".LCPI129_22",
-  ".LCPI129_23", ".LCPI129_24", ".LCPI129_25", ".LCPI129_26", ".LCPI129_27", ".LCPI129_28", ".LCPI129_29",
-  ".LCPI129_10", ".LCPI129_15", ".LCPI129_16"]
+def tabL : List Label := [".LCPI.Kernels_embed_run_82bfd8a1.17", ".LCPI.Kernels_embed_run_82bfd8a1.18", ".LCPI.Kernels_embed_run_82bfd8a1.19", ".LCPI.Kernels_embed_run_82bfd8a1.20", ".LCPI.Kernels_embed_run_82bfd8a1.21", ".LCPI.Kernels_embed_run_82bfd8a1.22",
+  ".LCPI.Kernels_embed_run_82bfd8a1.23", ".LCPI.Kernels_embed_run_82bfd8a1.24", ".LCPI.Kernels_embed_run_82bfd8a1.25", ".LCPI.Kernels_embed_run_82bfd8a1.26", ".LCPI.Kernels_embed_run_82bfd8a1.27", ".LCPI.Kernels_embed_run_82bfd8a1.28", ".LCPI.Kernels_embed_run_82bfd8a1.29",
+  ".LCPI.Kernels_embed_run_82bfd8a1.10", ".LCPI.Kernels_embed_run_82bfd8a1.15", ".LCPI.Kernels_embed_run_82bfd8a1.16"]
 
 /-- Their bytes. -/
 def tabB : List (List UInt8) := [t17B] ++ nibAt.map (fun p => nibB p.1 p.2) ++ [t10B, t15B, t16B]

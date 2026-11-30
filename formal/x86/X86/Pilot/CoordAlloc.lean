@@ -11,7 +11,7 @@ the loop's head (`Head`): turn `j` with the first `j` elements' `Coord`s in the 
 
 namespace X86.Pilot.Coord
 
-open X86.Sym X86.Code.F.Coord X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Coord_83ad8409 X86.Pilot.CoordModel X86.Alloc X86.AllocModel X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit X86.Cfg
 
 @[expose] public section
@@ -227,7 +227,7 @@ theorem entryS {k : Nat} (hp : Placed code k)
     Eventually (stepX) (fun st => (cs = [] ∧ RetC m (.sum []) st) ∨ ∃ pb, Head k m q cs pb 0 st)
       ⟨m, Host.addrOf k⟩ := by
   have hwf := ee_wf hpre (r := (Host.addrOf (k + 54)).toBitVec)
-  have hm : Match (EE m (Host.addrOf (k + 54)).toBitVec) (SE 4 ".LCoord_5") m :=
+  have hm : Match (EE m (Host.addrOf (k + 54)).toBitVec) (SE 4 ".LCoord_83ad8409_5") m :=
     ee_match hpre (t := 4) (by decide) htag
   ok_split wE4_ok with s0sp s0cs s0tag s0ww s0r s08 s016 s024 hdi1 hsi1 hbx1 hbp1 h141 h151 hsp1 hpu1 hww1 hr1
   have hlt := hs.lt

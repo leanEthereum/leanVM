@@ -5,9 +5,9 @@ public import X86.Pilot.SweepDProgram
 public import X86.Pilot.FromElemF128
 public import X86.Pilot.FromElemF64
 public import X86.Pilot.FromIter2
-public import X86.Code.F.From_elem_2
-public import X86.Code.F.From_elem_3
-public import X86.Code.F.From_iter_2
+public import X86.Code.F.From_elem_7ea7f35c
+public import X86.Code.F.From_elem_3d89b9f5
+public import X86.Code.F.From_iter_c8371441
 
 /-!
 # Sweep G in the program
@@ -24,29 +24,29 @@ namespace X86.Pilot
 /-- `<F128 as SpecFromElem>::from_elem` (`stable_pcs`, the zero element): its contract at its address in the program,
 libc's allocator succeeding. -/
 theorem fromElemF128 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_elem_2.offset) FromElemF128.Pre FromElemF128.Post :=
-  FromElemF128.spec (X86.Code.F.From_elem_2.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.From_elem_7ea7f35c.offset) FromElemF128.Pre FromElemF128.Post :=
+  FromElemF128.spec (X86.Code.F.From_elem_7ea7f35c.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
-    (Spec.at_entry (X86.Code.F.Spec_extend_with.placed h) X86.Code.F.Spec_extend_with.entry_at
+    (Spec.at_entry (X86.Code.F.Spec_extend_with_c4986e68.placed h) X86.Code.F.Spec_extend_with_c4986e68.entry_at
       (specExtendWith h hlibc))
 
 /-- `<F64 as SpecFromElem>::from_elem` (`stable_pcs`, the zero element): its contract at its address in the program,
 libc's allocator succeeding. -/
 theorem fromElemF64 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_elem_3.offset) FromElemF64.Pre FromElemF64.Post :=
-  FromElemF64.spec (X86.Code.F.From_elem_3.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.From_elem_3d89b9f5.offset) FromElemF64.Pre FromElemF64.Post :=
+  FromElemF64.spec (X86.Code.F.From_elem_3d89b9f5.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
-    (Spec.at_entry (X86.Code.F.Spec_extend_with_2.placed h) X86.Code.F.Spec_extend_with_2.entry_at
+    (Spec.at_entry (X86.Code.F.Spec_extend_with_e5b0e19e.placed h) X86.Code.F.Spec_extend_with_e5b0e19e.entry_at
       (specExtendWith2 h hlibc))
 
 /-- `Vec<(LeanXmssPublicKey, [u8; 32])>::from_iter` over 64-byte pairs (`aggregation::node`): its contract at its
 address in the program, given a `malloc` and a `posix_memalign` that succeed. -/
 theorem fromIter2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.From_iter_2.offset) FromIter2.Pre FromIter2.Post :=
-  FromIter2.spec (X86.Code.F.From_iter_2.placed h)
-    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    Spec (Host.addrOf X86.Code.F.From_iter_c8371441.offset) FromIter2.Pre FromIter2.Post :=
+  FromIter2.spec (X86.Code.F.From_iter_c8371441.placed h)
+    (Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
       (rustAllocNN h hlibc))
 
 end

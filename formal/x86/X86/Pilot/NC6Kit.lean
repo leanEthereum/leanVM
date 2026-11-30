@@ -9,7 +9,7 @@ public import X86.Cfg.Tac2
 
 namespace X86.Pilot.NC6Model
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_6 X86.Pilot.NC6Walks
+open X86.Sym X86.Cfg X86.Code.F.New_call_2f8a699f X86.Pilot.NC6Walks
 
 @[expose] public section
 

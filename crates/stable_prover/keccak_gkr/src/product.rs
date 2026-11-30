@@ -32,6 +32,7 @@ const SUMS: usize = PACKS * PACK_SUMS;
 
 /// `U`, and the 32 packs' parts of it before their weights `eq(point[..5], pack)`, which the skip's binary points
 /// read, pack `q`'s from `PACK_SUMS q`. `tasks` are the tasks' weights in `eq(point[5..])`.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(crate) fn polynomial(layer: &Layer, claim: &Claim, tasks: &[F128]) -> ([F128; PRODUCT_BITS], Vec<F128>) {
     let maps: Vec<FieldMap> = claim.weights.as_chunks::<8>().0.iter().map(field_map).collect();
     // Each worker's scratch rides beside its sums, allocated at its first task.
@@ -72,6 +73,7 @@ pub(crate) fn polynomial(layer: &Layer, claim: &Claim, tasks: &[F128]) -> ([F128
 
 /// A block's sums: entry `PACK_SUMS q + c` of `out` is the sum over positions `j` of `maps`' weights times
 /// coefficient `c` of `chi(q, j)`. `bits` holds each run's product bits.
+#[cfg_attr(leanvm_fv, inline(never))]
 fn block_sums(maps: &[FieldMap], block: &[u64], bits: &mut [[u64; RUN_WORDS]], out: &mut [F128; SUMS]) {
     let mut e = [[[0; 8]; PACKS]; 5];
     for r in 0..5 {

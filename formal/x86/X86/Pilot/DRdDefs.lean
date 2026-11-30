@@ -6,7 +6,8 @@ public import X86.Pilot.ADKit
 public import X86.Pilot.Permute
 public import X86.Pilot.GrowNNReserve
 public import X86.Pilot.GrowNNOne
-public import X86.Pilot.MlFold
+public import X86.Pilot.MlFoldArith
+public import X86.Pilot.Block
 public import X86.Pilot.EqTableSerialLanes
 public import X86.Cfg.Tac
 public import X86.Cfg.Tac2Kit
@@ -77,7 +78,7 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   /-- Keccak's round constants do not wrap (`absorb` and `keccak_f` ask it). -/
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   /-- `fold`'s table `G_SPILL` apart from the registry (`fold`'s precondition). -/
-  tG : Apart (Labels.label ".LCPI298_0").toBitVec 16 base size
+  tG : Apart (Labels.label ".LCPI.Leaves_4f5325c5.5").toBitVec 16 base size
   /-- The headers apart from the registry (`reserve`'s and `grow_one`'s preconditions). -/
   hG : ∀ v ∈ hdrs m, Apart v 24 base size
 

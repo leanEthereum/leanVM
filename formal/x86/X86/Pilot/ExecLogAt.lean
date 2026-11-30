@@ -10,12 +10,12 @@ public import X86.Pilot.ExecLogAtTail
 
 namespace X86.Pilot.ExecLogAt
 
-open X86.Sym X86.Code.F.Execute_log_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_log_at_8d4fe02a X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Pilot.ExecDlogAt (cD loD hiD BoxD G)
 
 @[expose] public section
 
-def kwL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute9k_word_at"
+def kwL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute9k_word_at"
 
 section
 variable [XHost] [AllocModel]

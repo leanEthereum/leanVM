@@ -151,136 +151,13 @@ def INRO (K Kn : Nat) (m d : MachineData) : Prop :=
 
 variable (k K Kn Kc : Nat)
 
-/-- The steps' common hypotheses (each step's callees enter its proof). -/
-def Step (P : MachineData → Prop) : Prop := Placed code k → FvPCalls.Calls M Kn Kc → ∀ m, Pre K Kn M m → P m
-
 /-- An error exit. -/
 def Err' (m : MachineData) (e : Err) (st : MachineState) : Prop := At k K m 1102 (IErr M m e) st
-
-/-- **The guest** (0 to 556): `Program::from_bytes` (`Reader::fill`, `Reader::string`, the vectors' `grow_one`,
-`malloc`, the checks, `Program::from`, `memcpy`), or its error with the vectors dropped. -/
-def GuestOk : Prop := Step M k K Kn Kc fun m =>
-  Eventually stepX (fun st => At k K m 556 (IDec K m) st ∨ Err' M k K m .guest st) ⟨m, Host.addrOf k⟩
-
-/-- **The input's head** (556): the rate and the children's count; with no child, the leanXMSS count. -/
-def DecOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 556 (IDec K m) st →
-  Eventually stepX (fun st' => At k K m 584 (IChild m 0) st' ∨ At k K m 1133 (IX m 0) st' ∨
-    At k K m 1262 (IS0 m) st' ∨ Err' M k K m .decode st') st
-
-/-- **A child** (584): its claims (`__rust_alloc`, the pairs), its DA root, its proof (the point and stream: `reserve`;
-the phases and paths: `grow_one`, `memcpy`), the push (`grow_one`); past the last, the leanXMSS count. -/
-def ChildOk : Prop := Step M k K Kn Kc fun m => ∀ i st, At k K m 584 (IChild m i) st →
-  Eventually stepX (fun st' => At k K m 584 (IChild m (i + 1)) st' ∨ At k K m 1133 (IX m 0) st' ∨
-    At k K m 1262 (IS0 m) st' ∨ Err' M k K m .decode st') st
-
-/-- **A leanXMSS signer** (1133): the key, the message, the signature (`LayerSignature::read` twice), the push. -/
-def XOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1133 (IX m j) st →
-  Eventually stepX (fun st' => At k K m 1133 (IX m (j + 1)) st' ∨ At k K m 1262 (IS0 m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **The leanSPHINCS count** (1262). -/
-def S0Ok : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1262 (IS0 m) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp m 0) st' ∨ At k K m 1480 (IEndO M K m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **A leanSPHINCS signer** (1279): the key, the message, the signature (FORS, `path_range`, the layers through
-`memcpy`), the push. -/
-def SpOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 1279 (ISp m j) st →
-  Eventually stepX (fun st' => At k K m 1279 (ISp m (j + 1)) st' ∨ At k K m 1480 (IEndO M K m) st' ∨
-    Err' M k K m .decode st') st
-
-/-- **The node** (1480): the trailing bytes' check, `__aggregate_with` (its error refuted by `Pre.ok`). -/
-def NodeOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1480 (IEndO M K m) st →
-  Eventually stepX (fun st' => At k K m 1513 (INRO M K Kn m) st' ∨ Err' M k K m .decode st') st
-
-/-- **The encodings** (1513): the result split (`memcpy`), `AggregateClaims::to_bytes`, `AggregateProof::to_bytes`. -/
-def TBOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1513 (INRO M K Kn m) st →
-  Eventually stepX (At k K m 1547 (ITB M K m)) st
-
-/-- **The output** (1547): the checks, the writes (`memcpy` twice), the frees and drops; or `OutputTooSmall`. -/
-def OutOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1547 (ITB M K m) st →
-  Eventually stepX (fun st' => At k K m 1104 (IRet M m) st' ∨ Err' M k K m .outputTooSmall st') st
-
-/-- **An error's code** (1102): the code table's load. -/
-def ErrOk : Prop := Step M k K Kn Kc fun m => ∀ e st, Err' M k K m e st →
-  Eventually stepX (At k K m 1104 (IRet M m)) st
-
-/-- **The epilogue** (1104): the answer in RAX, the saves popped, the return. -/
-def RetOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 1104 (IRet M m) st → Eventually stepX (Done M K m) st
 
 /-! ## The composition -/
 
 variable {M k K Kn Kc}
 
-/-- **The steps**, together. -/
-structure Steps (M : Ms) (k K Kn Kc : Nat) : Prop where
-  guest : GuestOk M k K Kn Kc
-  dec : DecOk M k K Kn Kc
-  child : ChildOk M k K Kn Kc
-  x : XOk M k K Kn Kc
-  s0 : S0Ok M k K Kn Kc
-  sp : SpOk M k K Kn Kc
-  node : NodeOk M k K Kn Kc
-  tb : TBOk M k K Kn Kc
-  out : OutOk M k K Kn Kc
-  err : ErrOk M k K Kn Kc
-  ret : RetOk M k K Kn Kc
-
-section Comp
-variable (hs : Steps M k K Kn Kc) (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) {m : MachineData}
-  (hpre : Pre K Kn M m)
-include hs hp hc hpre
-
-theorem fromRet {st : MachineState} (h : At k K m 1104 (IRet M m) st) : Eventually stepX (Done M K m) st :=
-  hs.ret hp hc m hpre st h
-
-theorem fromErr {e : Err} {st : MachineState} (h : Err' M k K m e st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.err hp hc m hpre e st h) fun _ h => fromRet hs hp hc hpre h
-
-theorem fromTB {st : MachineState} (h : At k K m 1547 (ITB M K m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.out hp hc m hpre st h) fun _ h => h.elim (fromRet hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromNR {st : MachineState} (h : At k K m 1513 (INRO M K Kn m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.tb hp hc m hpre st h) fun _ h => fromTB hs hp hc hpre h
-
-theorem fromEnd {st : MachineState} (h : At k K m 1480 (IEndO M K m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.node hp hc m hpre st h) fun _ h => h.elim (fromNR hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromSp {j : Nat} {st : MachineState} (h : At k K m 1279 (ISp m j) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1480 (IEndO M K m) st ∨ Err' M k K m .decode st) (nS m)
-    (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun j st h => Eventually.mono (hs.sp hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromEnd hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromS0 {st : MachineState} (h : At k K m 1262 (IS0 m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.s0 hp hc m hpre st h) fun _ h =>
-    h.elim (fromSp hs hp hc hpre) fun h => h.elim (fromEnd hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromX {j : Nat} {st : MachineState} (h : At k K m 1133 (IX m j) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1262 (IS0 m) st ∨ Err' M k K m .decode st) (nX m)
-    (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun j st h => Eventually.mono (hs.x hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromChild {i : Nat} {st : MachineState} (h : At k K m 584 (IChild m i) st) :
-    Eventually stepX (Done M K m) st :=
-  Eventually.bind (loopTo (Q := fun st => At k K m 1133 (IX m 0) st ∨ At k K m 1262 (IS0 m) st ∨
-    Err' M k K m .decode st) (nCh m) (fun _ _ h => Nat.le_of_lt h.inv.2.1)
-    (fun i st h => Eventually.mono (hs.child hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
-    fun _ h => h.elim (fromX hs hp hc hpre) fun h => h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-theorem fromDec {st : MachineState} (h : At k K m 556 (IDec K m) st) : Eventually stepX (Done M K m) st :=
-  Eventually.bind (hs.dec hp hc m hpre st h) fun _ h =>
-    h.elim (fromChild hs hp hc hpre) fun h => h.elim (fromX hs hp hc hpre) fun h =>
-      h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
-
-end Comp
-
-/-- **The contract from the steps.** -/
-theorem spec (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) (hs : Steps M k K Kn Kc) :
-    Spec (Host.addrOf k) (Pre K Kn M) (Post K M) := by
-  intro m hpre
-  exact Eventually.bind (hs.guest hp hc m hpre) fun _ h => h.elim (fromDec hs hp hc hpre) (fromErr hs hp hc hpre)
 
 end
 

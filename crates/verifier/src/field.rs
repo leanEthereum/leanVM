@@ -66,6 +66,7 @@ impl K {
     }
 
     /// `self^(2^64 - 2)` by Itoh-Tsujii, each `t_k = self^(2^k - 1)`; zero maps to zero.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn inv(self) -> Self {
         let sq = |mut v: Self, n: u32| {
             for _ in 0..n {
@@ -220,6 +221,7 @@ const WINDOWS_PER_LIMB: usize = 64usize.div_ceil(WINDOW);
 pub struct Scaled(Vec<E>);
 
 impl Scaled {
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn new(r: E) -> Self {
         // r * x^k * y^t, k ascending: each step multiplies every limb by x.
         let mut tables = vec![ZERO; (2 * WINDOWS_PER_LIMB) << WINDOW];

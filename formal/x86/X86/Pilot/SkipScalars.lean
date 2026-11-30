@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.NextScalar
-public import X86.Code.F.Skip_scalars
-public meta import X86.Code.F.Skip_scalars
+public import X86.Code.F.Skip_scalars_b37c0158
+public meta import X86.Code.F.Skip_scalars_b37c0158
 public meta import X86.Sym
 
 /-!
@@ -19,13 +19,13 @@ return with the result's tag a known word (0 back to the head, 1 to the return).
 
 namespace X86.Pilot.SkipScalars
 
-open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_scalars
+open X86.Sym X86.Model.Keccak X86.Model.Sponge X86.Code.F.Skip_scalars_b37c0158
 open X86.Pilot.KeccakF (rcL rhoL piL rcBytes rhoBytes piBytes rcBytes_length rhoBytes_length piBytes_length tbl)
 open X86.Pilot.SpongeModel (spongeOf len_pending spongeOf_congr)
 
 @[expose] public section
 
-def nsL : Label := "_RNvMs_NtCskJOmfFTGJj7_8verifier10transcriptNtB4_10Transcript11next_scalar"
+def nsL : Label := "_RNvMs_NtCsfS5akGJsFWA_8verifier10transcriptNtB4_10Transcript11next_scalar"
 
 /-- The stack from `next_scalar`'s return slot to the return address (region 0): the slot at 0, the result at 16, the
 pushes at 40, 48, 56, the return address at 64. -/

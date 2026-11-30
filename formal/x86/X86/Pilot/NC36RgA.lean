@@ -13,7 +13,7 @@ keeps the registry (`stored_lv`), `eq_part` keeps it (`BasisEq.PostRg`).
 
 namespace X86.Pilot.NC36Model
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_36 X86.Pilot.NC36Walks
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.New_call_260288c3 X86.Pilot.NC36Walks
 open X86.Pilot.EqTableSerial (El eqT TblAt ofNatTo)
 open X86.Pilot.BasisEq (fresh_out inR_mono midN posN)
 open X86.Pilot.FromSums (none_of_kept)

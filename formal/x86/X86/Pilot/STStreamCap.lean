@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.STStreamGrown
-public import X86.Code.F.Grow_one_2
-public meta import X86.Code.F.Stream
+public import X86.Code.F.Grow_one_8ca521be
+public meta import X86.Code.F.Stream_8ace1ff9
 public meta import X86.Sym
 
 /-!
@@ -15,11 +15,11 @@ From directive 64 (`Z`): the store's point 70 (`St`), directly when the vector h
 namespace X86.Pilot.STStream
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STStreamWalks
-  X86.Code.F.Stream
+  X86.Code.F.Stream_8ace1ff9
 
 @[expose] public section
 
-def growL : Label := X86.Code.F.Grow_one_2.sym
+def growL : Label := X86.Code.F.Grow_one_8ca521be.sym
 
 variable [AllocModel]
 

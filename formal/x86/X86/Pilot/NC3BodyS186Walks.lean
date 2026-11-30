@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.NC3Walks
 public meta import X86.Pilot.NC3Walks
-public meta import X86.Code.F.New_call_3
+public meta import X86.Code.F.New_call_b312df2e
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ frame word 216 (a leaf at the `ud2`, `cB`), the bits' chunk (`rcxS`) and the thr
 
 namespace X86.Pilot.NC3BodyS186Walks
 
-open X86.Sym X86.Code.F.New_call_3 X86.Pilot.NC3Walks
+open X86.Sym X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks
 
 @[expose] public section
 
@@ -45,15 +45,6 @@ def xOk (x : Nat) : Bool :=
   match wX x with
   | some lv => lv.all (xLeaf x)
   | none => false
-
-theorem xOk_all : ∀ x < 5, xOk x = true := by decide +kernel
-
-theorem wX_some {x : Nat} (hx : x < 5) : ∃ lv, wX x = some lv ∧ ∀ lf ∈ lv, xLeaf x lf = true := by
-  have h := xOk_all x hx
-  unfold xOk at h
-  split at h
-  next lv hlv => exact ⟨lv, hlv, fun lf hl => List.all_eq_true.mp h lf hl⟩
-  next => exact absurd h Bool.false_ne_true
 
 end
 

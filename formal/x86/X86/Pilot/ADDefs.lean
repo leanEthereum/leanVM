@@ -4,7 +4,7 @@ public import X86.Pilot.ADCallees
 public import X86.Pilot.GPow
 public import X86.Pilot.HashFromState
 public import X86.Pilot.PermuteAvx2
-public import X86.Code.F.New_call_20
+public import X86.Code.F.New_call_69122d05
 
 /-!
 # `aggregate_deferred_claims`: the contract
@@ -58,11 +58,11 @@ def ptN (m : MachineData) (i : Nat) : Nat := (word m.dmem (cla m i + 16#64)).toN
 def sBlk (m : MachineData) : BitVec 64 × Nat := blkR m.dmem (sv m) 16
 
 /-- The label's bytes, `RECURSION_AGG_LABEL`, and the hasher's initial state. -/
-def labA : BitVec 64 := (Labels.label ".Lanon.7a49f8768d5dc29dab6eac5d93ba9ced.26").toBitVec
-def ivA : BitVec 64 := (Labels.label ".Lanon.d12256a0162cfca439d7922472b72cd2.1").toBitVec
+def labA : BitVec 64 := (Labels.label ".Lanon.d1cc003f66e9").toBitVec
+def ivA : BitVec 64 := (Labels.label ".Lanon.09b481845936").toBitVec
 /-- The streams' names, `bc_sumcheck_msgs` (16 bytes) and `bc_star_hint` (12). -/
-def nmA : BitVec 64 := (Labels.label ".Lanon.7a49f8768d5dc29dab6eac5d93ba9ced.27").toBitVec
-def nsA : BitVec 64 := (Labels.label ".Lanon.7a49f8768d5dc29dab6eac5d93ba9ced.28").toBitVec
+def nmA : BitVec 64 := (Labels.label ".Lanon.d31108ae2da0").toBitVec
+def nsA : BitVec 64 := (Labels.label ".Lanon.8e5de037a2a8").toBitVec
 
 /-- `hash_from_state(label, iv)`'s lanes, as its contract states them on the entry's memory. -/
 def labH (m : MachineData) (j : Nat) : BitVec 64 :=
@@ -120,7 +120,7 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   /-- The stack arguments' end is an address. -/
   aLt : (rspOf m).toNat + 24 ≤ 2 ^ 64
   /-- The labels the code loads by `movl` lie below `2^32`. -/
-  lab32 : ∀ a ∈ [labA, ivA, nmA, nsA, (Labels.label X86.Code.F.New_call_20.sym).toBitVec], a.toNat < 2 ^ 32
+  lab32 : ∀ a ∈ [labA, ivA, nmA, nsA, (Labels.label X86.Code.F.New_call_69122d05.sym).toBitVec], a.toNat < 2 ^ 32
   oMap : Mapped m.dmem (outOf m) 64
   oNw : NoWrap (outOf m) 64
   sMap : Mapped m.dmem (sv m) 24
@@ -138,7 +138,7 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   imgSep : ImgApart (wrL K m)
   /-- The reduction tables of `eq_table_serial`, `round` and `fold`: aligned, not wrapping, apart from the registry. -/
-  tbls : ∀ l ∈ [".LCPI289_0", ".LCPI26_0", ".LCPI298_0"], NoWrap (Labels.label l).toBitVec 16 ∧
+  tbls : ∀ l ∈ [".LCPI.Leaves_4f5325c5.5", ".LCPI.Leaves_4f5325c5.5", ".LCPI.Leaves_4f5325c5.5"], NoWrap (Labels.label l).toBitVec 16 ∧
     (Labels.label l).toBitVec.toNat % 16 = 0 ∧ Apart (Labels.label l).toBitVec 16 base size
   tAl : FieldMul.tableAddr.toNat % 16 = 0
   /-- The registry is nonempty (`Hints::push` and `powers`' table apartness ask it). -/

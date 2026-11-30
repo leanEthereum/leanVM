@@ -16,10 +16,10 @@ namespace X86.Pilot
 
 /-- `cpu::execute::Mem::read` with `PostD`: its contract at its address in the program, libc's allocator succeeding. -/
 theorem memReadD [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Read_2.offset) ReadOwn.Pre ReadOwn.PostD :=
-  ReadOwn.specD (X86.Code.F.Read_2.placed h)
-    (Spec.at_entry (X86.Code.F.At.placed h) X86.Code.F.At.entry_at (execAt h hlibc))
-    (Spec.at_entry (X86.Code.F.Grow_one_10.placed h) X86.Code.F.Grow_one_10.entry_at (GrowNN.growOne_10 h hlibc))
+    Spec (Host.addrOf X86.Code.F.Read_e7b57311.offset) ReadOwn.Pre ReadOwn.PostD :=
+  ReadOwn.specD (X86.Code.F.Read_e7b57311.placed h)
+    (Spec.at_entry (X86.Code.F.At_69501356.placed h) X86.Code.F.At_69501356.entry_at (execAt h hlibc))
+    (Spec.at_entry (X86.Code.F.Grow_one_6984a4ee.placed h) X86.Code.F.Grow_one_6984a4ee.entry_at (GrowNN.growOne_10 h hlibc))
 
 end
 

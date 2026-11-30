@@ -133,7 +133,7 @@ theorem ki_out (hD : KiD D V m d I) (hi : TaskIn (kiF m I) d s e m1) (hs : s < e
     · exact .inr hp
 
 /-- **`Tasks` from `New_call_19`'s contract.** -/
-theorem kiTasks (h19 : Spec (Labels.label X86.Code.F.New_call_19.sym) KeccakInputsTask.Pre KeccakInputsTask.Post)
+theorem kiTasks (h19 : Spec (Labels.label X86.Code.F.New_call_8c44fde2.sym) KeccakInputsTask.Pre KeccakInputsTask.Post)
     (hD : KiD D V m d I) : Tasks (kiF m I) d := by
   have h' : Spec (callOf d) KeccakInputsTask.Pre KeccakInputsTask.Post := by rw [hD.call]; exact h19
   exact tasks_of h' (fun _ _ _ hs he hi => ki_pre hD hi hs he) fun _ _ _ _ hs he hi hq => ki_out hD hi hs he hq

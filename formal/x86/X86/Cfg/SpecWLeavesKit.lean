@@ -18,7 +18,7 @@ is frame bytes (`fbW`, `rspW`). Each walk's writes by a fresh decision (`*_w`).
 
 namespace X86.Pilot.LeavesWalks
 
-open X86.Sym X86.Code.F.Leaves
+open X86.Sym X86.Code.F.Leaves_4f5325c5
 
 @[expose] public section
 

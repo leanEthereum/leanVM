@@ -16,7 +16,7 @@ the tree's from the row and the jump table (`Ym`).
 
 namespace X86.Pilot.LeafCoord
 
-open X86.Sym X86.Code.F.Leaf_coord_at X86.Pilot.CoordModel X86.Pilot.XmulXAt
+open X86.Sym X86.Code.F.Leaf_coord_at_a248cf66 X86.Pilot.CoordModel X86.Pilot.XmulXAt
 
 @[expose] public section
 
@@ -44,8 +44,8 @@ def rowAt (m : MachineData) (i : Nat) : BitVec 64 := word m.dmem (rowOf m + BitV
 
 /-- `.LJTI162_0`'s entries. -/
 def jtLab : Nat → Label
-  | 0 => ".LLeaf_coord_at_1" | 1 => ".LLeaf_coord_at_2" | 2 => ".LLeaf_coord_at_4" | 3 => ".LLeaf_coord_at_7"
-  | 6 => ".LLeaf_coord_at_10" | _ => ".LLeaf_coord_at_15"
+  | 0 => ".LLeaf_coord_at_a248cf66_1" | 1 => ".LLeaf_coord_at_a248cf66_2" | 2 => ".LLeaf_coord_at_a248cf66_4" | 3 => ".LLeaf_coord_at_a248cf66_7"
+  | 6 => ".LLeaf_coord_at_a248cf66_10" | _ => ".LLeaf_coord_at_a248cf66_15"
 
 section
 variable [Labels]

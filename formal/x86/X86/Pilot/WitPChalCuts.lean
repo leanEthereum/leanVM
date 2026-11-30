@@ -86,16 +86,6 @@ def Smp2Ok (K k : Nat) : Prop :=
   ∀ m, Pre C R K m → ∀ seg st, At79 C R K k m seg st →
     Eventually stepX (fun st' => ∃ rl, At84 C R K k m seg rl st') st
 
-/-- **`ChalOk` from its steps.** -/
-theorem chalOk_of {K k : Nat} (hp : Placed X86.Code.F.Prove.code k) (hK : 32 ≤ K) (hg : GrindOk C R K k)
-    (h1 : Smp1Ok C R K k) (h2 : Smp2Ok C R K k) : ChalOk C R K k := by
-  intro m hpre
-  refine Eventually.bind (toA10 hp hK hpre) fun st h10 => ?_
-  refine Eventually.bind (hg m hpre st h10) fun st h74 => ?_
-  refine Eventually.bind (h1 m hpre st h74) fun st ⟨seg, h79⟩ => ?_
-  refine Eventually.bind (h2 m hpre seg st h79) fun st ⟨rl, h84⟩ => ?_
-  exact .done _ ⟨seg, rl, h84⟩
-
 end
 
 end

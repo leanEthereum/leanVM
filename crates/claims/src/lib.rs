@@ -80,6 +80,7 @@ impl AggregateClaims {
     }
 
     /// Decode claims, `None` if the bytes are not exactly one encoding.
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_bytes(mut bytes: &[u8]) -> Option<Self> {
         let lean_xmss = decode_claims(&mut bytes, LeanXmssPublicKey::from_bytes)?;
         let lean_sphincs = decode_claims(&mut bytes, LeanSphincsPublicKey::from_bytes)?;

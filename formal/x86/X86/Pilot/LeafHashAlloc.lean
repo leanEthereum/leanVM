@@ -12,11 +12,11 @@ block it returns, and the state back at directive 24 (`AtV`): the vector in the 
 namespace X86.Pilot.LeafHash
 
 open X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.ZeroedKit X86.Pilot.LeafHashWalks
-  X86.Code.F.Hash X86.Cfg
+  X86.Code.F.Hash_d0f4fd82 X86.Cfg
 
 @[expose] public section
 
-def feL : Label := "_RINvNtCsaWpKMZoDXGk_5alloc3vec16from_elem_globalhECs0YqWd25m9hN_10stable_pcs"
+def feL : Label := "_RINvNtCsaWpKMZoDXGk_5alloc3vec16from_elem_globalhECs7AEUeLLfiuW_10stable_pcs"
 
 theorem shl_nat (x : BitVec 64) {k : Nat} (hs : shiftCount .W64 (BitVec.ofNat 64 k) = k) :
     (BinOp.apply .shl .W64 x (BitVec.ofNat 64 k)).toNat = x.toNat * 2 ^ k % 2 ^ 64 := by

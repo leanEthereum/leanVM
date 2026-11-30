@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.RV2Entry3
 public import X86.Cfg.Rec
-public meta import X86.Code.F.Whir_replay_whir
+public meta import X86.Code.F.Whir_replay_whir_ccdce52b
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ namespace X86.Pilot.RV2
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 open X86.Model.Sponge
-open X86.Code.F.Whir_replay_whir
+open X86.Code.F.Whir_replay_whir_ccdce52b
 
 @[expose] public section
 

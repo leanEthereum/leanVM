@@ -1,6 +1,7 @@
 module
 
-public import X86.Pilot.FvPHdOk
+public import X86.Pilot.FvPHdPg2
+public import X86.Pilot.FvPHdCnt
 
 /-!
 # `leanvm_fv_prove`'s guest: `Reader::fill` at the reader at 10608

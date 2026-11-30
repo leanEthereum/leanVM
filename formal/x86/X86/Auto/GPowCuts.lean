@@ -1,8 +1,8 @@
 module
 
 public import X86.Auto.Cuts
-public import X86.Code.F.New_call_40
-public meta import X86.Code.F.New_call_40
+public import X86.Code.F.New_call_390ccfe5
+public meta import X86.Code.F.New_call_390ccfe5
 public meta import X86.Sym
 public meta import X86.Auto.Cuts
 
@@ -16,7 +16,7 @@ template from the binary. Named values: `i` (18) from `s`, the slots' base (19) 
 
 namespace X86.Auto.GPow
 
-open X86 X86.Sym X86.Cfg X86.Code.F.New_call_40
+open X86 X86.Sym X86.Cfg X86.Code.F.New_call_390ccfe5
 
 @[expose] public section
 

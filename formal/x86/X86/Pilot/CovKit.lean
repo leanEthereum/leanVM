@@ -63,42 +63,7 @@ theorem g'_lit {σ0 : List (Nat × Sym)} {A B : Cut2H} {S : SState} {env : Env} 
   At2H.g'_eq (by rw [hI]; exact hl)
 
 omit [AllocModel] in
-/-- **The passes' heap** at a cut. -/
-theorem H_P {c : Cut2H} (hc : c.heap = hpP) {d : MachineData} (hf : Fixed m0 176 g) (hn : nOf m0 * 64 < 2 ^ 63) :
-    c.H k g d = [(g 25, nOf m0 * 8), (g 26, nOf m0 * 8), (clOf m0, 64 * nOf m0), (outOf m0, 24)] := by
-  have hN : (g Reg64.rdx.idx).toNat = nOf m0 := by rw [hf.regs .rdx]; rfl
-  unfold Cut2H.H
-  rw [hc]
-  show [((Sym.var 25).eval _, (n8S.eval _).toNat), ((Sym.var 26).eval _, (n8S.eval _).toNat),
-    ((Sym.var Reg64.rsi.idx).eval _, (n64S.eval _).toNat),
-    ((Sym.var Reg64.rdi.idx).eval _, ((Sym.lit 24).eval _).toNat)]
-    = _
-  rw [n8S, n64S, ev_bin, ev_bin, ev_var, ev_var, ev_var, ev_var, ev_var, ev_lit, ev_lit, ev_lit, vars_env,
-    mul8_toNat (by omega), mul64_toNat (by omega), hN, hf.regs .rsi, hf.regs .rdi]
-  rw [Nat.mul_comm (nOf m0) 64]
-  rfl
-
 omit [AllocModel] in
-/-- **The geometry** at a cut of the passes. -/
-theorem geo {c : Cut2H} (hA : At2H k m0 176 O c P g st) (hc : c.heap = hpP) (h0 : c.rs[0]? = some (17, 184))
-    (hh0 : isH c 0 = false) (hn : 1 ≤ nOf m0) (hnl : nOf m0 * 64 < 2 ^ 63) : Geo m0 g := by
-  have hH := H_P (k := k) (d := st.data) hc hA.fixed hnl
-  have hb0 : (c.regions g)[0]? = some (g 17, 184) := by rw [Cut.regions_get, h0]; rfl
-  have nw : ∀ x ∈ c.H k g st.data, x.1.toNat + x.2 ≤ 2 ^ 64 := fun x hx => hA.hnw x hx
-  have pr := hA.hpair
-  have ho : ∀ x ∈ c.H k g st.data, SepH (g 17) 184 x.1 x.2 := fun x hx => hA.hout 0 _ _ hb0 hh0 x hx
-  rw [hH] at nw pr ho
-  simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-    List.Pairwise.nil, and_true] at pr
-  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at nw ho
-  obtain ⟨⟨p1, p2, p3⟩, ⟨p4, p5⟩, p6⟩ := pr
-  have h8 : 0 < nOf m0 * 8 := by omega
-  have h64 : 0 < 64 * nOf m0 := by omega
-  exact ⟨nw.1, nw.2.1, nw.2.2.1, nw.2.2.2, hA.wf.noWrap 0 _ _ hb0, sep_apart p1 h8 h8, sep_apart p2 h8 h64,
-    sep_apart p3 h8 (by decide), sep_apart p4 h8 h64, sep_apart p5 h8 (by decide), sep_apart p6.1 h64 (by decide),
-    sep_apart ho.1 (by decide) h8, sep_apart ho.2.1 (by decide) h8, sep_apart ho.2.2.1 (by decide) h64,
-    sep_apart ho.2.2.2 (by decide) (by decide)⟩
-
 omit [AllocModel] in
 /-- **A block's words kept** by a walk whose writes miss them. -/
 theorem words_keep {A : Cut2H} (hA : At2H k m0 176 O A P g st) {S : SState}

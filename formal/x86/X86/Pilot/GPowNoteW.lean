@@ -12,7 +12,7 @@ the jump to `get_or_insert`, reading `pow[k]`. After the call, `GPowNoteWalks.w1
 
 namespace X86.Pilot.GPowNoteWalks
 
-open X86.Sym X86.Code.F.Note
+open X86.Sym X86.Code.F.Note_4e443e88
 
 @[expose] public section
 

@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.ADGrind12
 import all X86.Pilot.ADWalks
-public meta import X86.Code.F.Deferred_aggregate_deferred_claims
+public meta import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ namespace X86.Pilot.ADGrind
 open X86 X86.Model X86.Model.Keccak X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.PushKit
 open X86.Pilot.MallocKit X86.Pilot.ADModel X86.Pilot.ADCallees X86.Pilot.ADDefs X86.Pilot.ADCuts X86.Pilot.ADKit
 open X86.Pilot.ADKit2 X86.Pilot.ADCallPre X86.Pilot.ADEntry X86.Pilot.ADChild X86.Pilot.SampleVecModel
-open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims
+open X86.Pilot.ADWalks X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 
 @[expose] public section
 
@@ -221,51 +221,6 @@ theorem pw_after (hpre : Pre K Kc m) {k n : Nat} {st st1 st2 : MachineState} (hA
   · by_cases hn0 : nc m = 0
     · rw [hn0]; intro i hi; omega
     · exact (hnz hn0).2.2.1.2.2.1
-
-/-- **`powers`** (245 to 252). -/
-theorem step245 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K Kc m) {n : Nat} {st : MachineState}
-    (hA : A245 k K m n st) : Eventually stepX (A252 k K m n) st := by
-  have hR := r0_map hpre hA.bd.ko
-  let E := Env.ofMachine st.data [(R0 m, 1032)] (fun _ => 0) (Host.addrOf (k + 252)).toBitVec
-  have hwf : E.WF := Env.wf_of ⟨hR, trivial⟩ (List.pairwise_singleton _ _)
-  have hrsp : rspOf st.data = R0 m + BitVec.ofNat 64 8 := hA.bd.rsp.trans (r0_8 m).symm
-  have hr14 : st.data.regs.get64 .r14 = R0 m + BitVec.ofNat 64 240 := hA.r14.trans (r0_fa m rfl).symm
-  have hm : Match E S245 st.data := by match_with using [S245] [hrsp, hr14] []
-  ok_split w245_ok with k245 hbx hcx hdx hsi hdi hsp h14 r0 hww hrg
-  walk_open hp w245 hwf hA.pc hm [] [] as st1 hm1 hc1 hpc1
-  have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
-  have hf1 : SameOutside st.data.dmem st1.data.dmem (InLim m [(0, 0, 8)]) := frR hm1 hwf hww (r := 0) rfl (by decide)
-  have hsp1 : rspOf st1.data = R0 m := (reg_of hm1 hsp).trans (ptr0 rfl)
-  have hdi1 : reg st1.data .rdi = fa m 256 := (reg_of hm1 hdi).trans ((eval_ptr rfl 264).trans (r0_fa m rfl))
-  have hnl : (Sym.load 0 1016 8).eval E = BitVec.ofNat 64 (nc m) := nc_load hpre hA.bd
-  have hcx1 : reg st1.data .rcx = BitVec.ofNat 64 (nc m) := (reg_of hm1 hcx).trans hnl
-  have hE1 : Env0 K m st1.data := (env0_body hpre hA.bd).lo hpre hf1 (lim_lo hpre (by decide)) hk1 hm1.df
-  have hx : FieldPowers.xOf st1.data = (gl (inOf m) n).2 := by
-    show pair (st1.data.regs.get64 .rdx) (st1.data.regs.get64 .rsi) = _
-    rw [reg_of hm1 hdx, reg_of hm1 hsi]
-    show pair (st.data.regs.get64 .rbx) (st.data.regs.get64 .r13) = _
-    rw [hA.rbx, hA.r13]
-    rfl
-  have mT : (FieldMul.tableAddr, 16) ∈ roL m := by simp [roL]
-  have hg1 : FieldPowers.gOf st1.data = gS := by
-    show word128 st1.data.dmem FieldMul.tableAddr = gS
-    have hw : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
-        word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho => word_congr fun i hi => by
-      rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact hE1.ro _ mT _ (by show o + i < 16; omega)
-    have h0 := hw 0 (by decide)
-    rw [BitVec.add_zero] at h0
-    unfold word128
-    rw [hw 8 (by decide), h0]
-    exact ADEqT.gOf_eq hpre.img
-  have hn16 : 16 * (reg st1.data .rcx).toNat ≤ 9223372036854775800 := by
-    have hnc := hpre.c2
-    have hnp := hpre.n32
-    rw [hcx1, BitVec.toNat_ofNat]
-    exact Nat.le_trans (Nat.mul_le_mul_left 16 (Nat.mod_le _ _)) (by omega_only [hnc, hnp])
-  refine call_leaf hpc1 hc.pw (pw_pre hpre hE1 hsp1 (o := 256) (by decide) hdi1 hn16)
-    fun st2 hpc2 hsp2 hq => .done _ ?_
-  exact pw_after hpre hA hf1 hk1 hm1.df hsp1 hdi1 hcx1 hx hg1
-    ((reg_of hm1 h14).trans ((eval_ptr rfl 264).trans (r0_fa m rfl))) ((reg_of hm1 hbx).trans hnl) hpc2 hsp2 hq
 
 end
 

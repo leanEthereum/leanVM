@@ -4,8 +4,8 @@ public import X86.Pilot.MulUnreduced
 public import X86.Pilot.VecLanes
 public import X86.Sym.ByteChain
 public import X86.Spec.EnvKit
-public import X86.Code.F.End_run
-public meta import X86.Code.F.End_run
+public import X86.Code.F.End_run_6e55a72e
+public meta import X86.Code.F.End_run_6e55a72e
 public meta import X86.Sym
 
 /-!
@@ -20,12 +20,12 @@ splat and `mul_unreduced`'s output live there.
 
 namespace X86.Pilot.EndRun
 
-open X86.Sym X86.Code.F.End_run
+open X86.Sym X86.Code.F.End_run_6e55a72e
 open X86.Pilot.MulUnreduced (kar)
 
 @[expose] public section
 
-def mulL : Label := "_RNvMs_NtNtNtCskB3gjX9qNab_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
+def mulL : Label := "_RNvMs_NtNtNtCsfbRHrTo4UN0_17stable_primitives5field5lanes3x86NtB4_6F128x813mul_unreduced"
 
 /-- At the entry: the saves' area and the return address, 56 bytes from RSP - 48 (region 0). -/
 def SE : SState := init [56] [(.rsp, .ptr 0 48)]

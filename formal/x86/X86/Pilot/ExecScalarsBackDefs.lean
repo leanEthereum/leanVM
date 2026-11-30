@@ -2,7 +2,9 @@ module
 
 public import X86.Pilot.ExecScalarsMulDefs
 public import X86.Pilot.ExecScalarsCellCall
-public import X86.Pilot.ExecScalarsBackWalks
+public import X86.Pilot.ExecScalarsXorWalks
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public import X86.Spec.Kit
 
 /-!
 # `cpu::execute::execute_scalars`: the `MUL` back-solve's kit

@@ -11,7 +11,7 @@ From walk `w22`'s call leaf (the entry's environment `E0`): `transform_in_cache`
 
 namespace X86.Pilot.TfB
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHash X86.Code.F.Transform_block
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.LeafHash X86.Code.F.Transform_block_d4d1c2fa
 
 @[expose] public section
 

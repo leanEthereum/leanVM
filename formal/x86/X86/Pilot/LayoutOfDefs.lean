@@ -35,20 +35,20 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.CoordModel X86.Pilot.PushKit
 
 /-! ## Labels and entry values -/
 
-def floorsL : Label := ".Lanon.3825c34f5a8ce124acc549245dc313b3.127"
+def floorsL : Label := ".Lanon.5c204f2643b2"
 def basesL : Label := ColKappa.t8L
 def widthsL : Label := ColKappa.t9L
 /-- `count_columns()`' ends and starts. -/
-def swEndL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu6layout9layout_of"
-def swStartL : Label := ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu6layout9layout_of.807"
+def swEndL : Label := ".Lswitch.892fdeedcaf5"
+def swStartL : Label := ".Lswitch.433738e9267d"
 /-- The flush arrays, by table. -/
 def flL : Nat → Label
-  | 0 => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.21"
-  | 1 => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.24"
-  | 2 => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.25"
-  | 3 => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.28"
-  | 4 => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.31"
-  | _ => ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.32"
+  | 0 => ".Lanon.76abba7775f6"
+  | 1 => ".Lanon.8e50ca979c64"
+  | 2 => ".Lanon.e538b0b4b161"
+  | 3 => ".Lanon.79e3f6c4034d"
+  | 4 => ".Lanon.a553bb8bcf02"
+  | _ => ".Lanon.f0063948c3e7"
 
 /-- Small words as little-endian bytes. -/
 def floorsBytes : List UInt8 := ColKappa.wordBytes floors

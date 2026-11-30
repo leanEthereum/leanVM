@@ -2,8 +2,8 @@ module
 
 public import X86.Spec.Kit
 public import X86.Sym.LaneSimp
-public import X86.Code.F.Constraints_prove
-public meta import X86.Code.F.Constraints_prove
+public import X86.Code.F.Constraints_prove_cc680035
+public meta import X86.Code.F.Constraints_prove_cc680035
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ head 656 with `r`'s splat at 736.
 
 namespace X86.Pilot.ConstraintsProveWalksV
 
-open X86.Sym X86.Code.F.Constraints_prove
+open X86.Sym X86.Code.F.Constraints_prove_cc680035
 
 @[expose] public section
 
@@ -29,42 +29,11 @@ def S638 : SState := ((init [832, 16] [(.rsp, .ptr 0 32)]).withAlign 0 5).withAl
   (.bin .add .W64 (.load 0 624 8) (.load 0 712 8)) 1 0
 def S642 : SState := (init [832] [(.rsp, .ptr 0 32)]).withAlign 0 5
 
-sym_walk w634v := run code jumps [10, 36, 44, 54, 71, 102, 156, 159, 366, 406, 512, 520, 638, 642, 656, 686, 742,
-  766, 819, 834] 634 S634v
-sym_walk w638 := run code jumps [10, 36, 44, 54, 71, 102, 156, 159, 366, 406, 512, 520, 638, 642, 656, 686, 742,
-  766, 819, 834] 638 S638
-sym_walk w642 := run code jumps [10, 36, 44, 54, 71, 102, 156, 159, 366, 406, 512, 520, 638, 642, 656, 686, 742,
-  766, 819, 834] 642 S642
-
 /-- `r`'s two words. -/
 def pairR : VSym := .bin (.unpack 64 false) .W128 (.lanes4 (.reg .rbx) (.lit 0) (.lit 0) (.lit 0))
   (.lanes4 (.reg .r12) (.lit 0) (.lit 0) (.lit 0))
 /-- `r`'s splat, word `j`. -/
 def splR (j : Nat) : Sym := .vlane (.un .low .W256 (.bin (.insert128 1) .W256 pairR pairR)) (j % 4)
-
-theorem w634v_ok : (keeps w634v.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15]
-    && w634v.S0.reg .rsp == some (.ptr 0 32) && loadSym w634v.S0.mem 0 64 8 == .reg .rdx &&
-    loadSym w634v.S0.mem 0 72 8 == .reg .rax && writesWithin w634v.S0 [(0, 64, 80)] &&
-    w634v.S0.regions == [832]) = true := by
-  decide +kernel
-
-theorem w638_ok : (keeps w638.S0 [.rbx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
-    w638.S0.reg .rsp == some (.ptr 0 32) && loadSym w638.S0.mem 1 0 8 == .reg .rbx &&
-    loadSym w638.S0.mem 1 8 8 == .reg .r12 && writesWithin w638.S0 [(1, 0, 16)] &&
-    w638.S0.regions == [832, 16]) = true := by
-  decide +kernel
-
-theorem w642_ok : (keeps w642.S1 [.rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r15] &&
-    w642.S1.reg .rbx == some (.load 0 208 8) && w642.S1.reg .rcx == some (.reg .r12) &&
-    w642.S1.reg .rdx == some (.reg .rbx) &&
-    w642.S1.reg .r13 == some (.load 0 216 8) && w642.S1.reg .rsp == some (.ptr 0 32) &&
-    loadSym w642.S1.mem 0 48 8 == .reg .rbx &&
-    loadSym w642.S1.mem 0 56 8 == .bin .xor .W64 (.load 0 56 8) (.reg .r12) &&
-    loadSym w642.S1.mem 0 96 8 == .bin .xor .W64 (.load 0 96 8) (.reg .rbx) &&
-    loadSym w642.S1.mem 0 768 8 == splR 0 && loadSym w642.S1.mem 0 776 8 == splR 1 &&
-    loadSym w642.S1.mem 0 784 8 == splR 2 && loadSym w642.S1.mem 0 792 8 == splR 3 &&
-    writesWithin w642.S1 [(0, 48, 64), (0, 96, 104), (0, 768, 800)] && w642.S1.regions == [832]) = true := by
-  decide +kernel
 
 theorem ext_ext128 {n : Nat} (x : BitVec n) {s : Nat} (hs : s + 64 ≤ 128) :
     (x.extractLsb' 0 128).extractLsb' s 64 = x.extractLsb' s 64 := by

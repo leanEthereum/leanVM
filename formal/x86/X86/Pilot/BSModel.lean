@@ -152,7 +152,7 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   gO : Apart EqTableSerial.T 16 (outOf m) 24
   big : 1024 ≤ tN m
   nz : ¬AllZero m → NZ m
-  z15 : (Labels.label X86.Code.F.New_call_15.sym).toBitVec.toNat < 2 ^ 32
+  z15 : (Labels.label X86.Code.F.New_call_28e09140.sym).toBitVec.toNat < 2 ^ 32
 
 /-- What `bytecode_sums` may write: `out`, its result's block, the registry, the stack below the return address,
 bytes that were not data memory. -/

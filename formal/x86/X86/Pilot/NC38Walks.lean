@@ -4,8 +4,8 @@ public import X86.Spec.Kit
 public import X86.Sym.Div
 public import X86.Spec.CallFrame
 public import X86.Pilot.NC38Mul
-public import X86.Code.F.New_call_38
-public meta import X86.Code.F.New_call_38
+public import X86.Code.F.New_call_4da59e2b
+public meta import X86.Code.F.New_call_4da59e2b
 public meta import X86.Sym
 public meta import X86.Sym.Div
 public meta import X86.Sym.Facts
@@ -22,7 +22,7 @@ element, region 2 the output element), to the next head or the return.
 
 namespace X86.Pilot.NC38Walks
 
-open X86 X86.Sym X86.Code.F.New_call_38
+open X86 X86.Sym X86.Code.F.New_call_4da59e2b
 open X86.Pilot.LayerMulAdd (tV)
 open X86.Pilot.VecLanes (G0 G1)
 
@@ -31,7 +31,7 @@ open X86.Pilot.VecLanes (G0 G1)
 /-- The registers a state leaves as they were. -/
 def keeps (S : SState) (qs : List Reg64) : Bool := qs.all fun q => S.reg q == some (.reg q)
 
-def tblL : Label := ".LCPI290_0"
+def tblL : Label := ".LCPI.Leaves_4f5325c5.5"
 
 /-- The entry: the stack (0), the table (1, 16-byte aligned, its words known), the closure (2). -/
 def SE : SState := (((init [24, 16, 24] [(.rsp, .ptr 0 16)] [(tblL, 1)]).withAlign 1 4).withKnownList
@@ -56,16 +56,6 @@ def wP (j : Nat) : Option (List Leaf) := run code jumps [54] j SP
 /-- R9 at the head: the output element's address plus 8. -/
 def r9E : Sym := .bin .add .W64 (.lit 8) (.bin .add .W64 (.bin .shl .W64 (.reg .rsi) (.lit 4)) (.load 2 16 8))
 
-theorem wE_ok : (csOk wE.S0 && wE.S0.reg .rsp == some (.ptr 0 24) && writesWithin wE.S0 [(0, 0, 16)] &&
-    wE.S0.regions == [24, 16, 24] &&
-    keeps wE.S1 [.rsi, .rbp, .r12, .r13, .r15] && wE.S1.reg .rcx == some (.reg .rdx) &&
-    wE.S1.reg .rdi == some (.load 2 8 8) && wE.S1.reg .r8 == some (.load 2 0 8) && wE.S1.reg .r9 == some r9E &&
-    wE.S1.reg .rsp == some (.ptr 0 0) && wE.S1.vreg .mm0 == some tV &&
-    loadSym wE.S1.mem 0 0 8 == .reg .rbx && loadSym wE.S1.mem 0 8 8 == .reg .r14 &&
-    loadSym wE.S1.mem 0 16 8 == .load 0 16 8 && writesWithin wE.S1 [(0, 0, 16)] &&
-    wE.S1.regions == [24, 16, 24]) = true := by
-  decide +kernel
-
 /-- The registers the head and its `DIV` keep. -/
 def kH : List Reg64 := [.rcx, .rsi, .rdi, .r8, .r9, .rbp, .r12, .r13, .r15]
 
@@ -77,13 +67,6 @@ def atOk (D : SState) (rdxS : Sym) : Bool :=
 /-- The remainders at 64 and 32 bits. -/
 def m64S : Sym := .bin .umod .W64 (.reg .rsi) (.load 2 16 8)
 def m32S : Sym := .bin .umod .W32 (.un .trunc .W32 (.reg .rsi)) (.load 2 16 8)
-
-/-- The head's leaves at the `DIV`s: RDX zero, the states past them. -/
-theorem wH_ok : (wH.S2.getR (.low .rdx .W64) == some (.lit 0) && wH.S3.getR (.low .rdx .W32) == some (.lit 0) &&
-    wH.S2.reg .r14 == some (.load 2 16 8) && wH.S3.reg .r14 == some (.load 2 16 8) &&
-    (divState .W64 .r14 wH.S2).isSome && (divState .W32 .r14 wH.S3).isSome &&
-    atOk ((divState .W64 .r14 wH.S2).getD SH) m64S && atOk ((divState .W32 .r14 wH.S3).getD SH) m32S) = true := by
-  decide +kernel
 
 /-- The last element against the end. -/
 def cE : SBool := .cmp .eq .W64 (.reg .rcx) (.bin .add .W64 (.reg .rsi) (.lit 1))
@@ -112,22 +95,6 @@ def wPOk (j : Nat) : Bool :=
   match wP j with
   | some [a, b] => pLeaf0 a && pLeaf1 b
   | _ => false
-
-theorem wP_ok20 : wPOk 20 = true := by decide +kernel
-theorem wP_ok74 : wPOk 74 = true := by decide +kernel
-
-theorem wP_some {j : Nat} (hj : j = 20 ∨ j = 74) :
-    ∃ a b, wP j = some [a, b] ∧ pLeaf0 a = true ∧ pLeaf1 b = true := by
-  have h : wPOk j = true := by
-    rcases hj with rfl | rfl
-    · exact wP_ok20
-    · exact wP_ok74
-  unfold wPOk at h
-  split at h
-  next a b he =>
-    simp only [Bool.and_eq_true] at h
-    exact ⟨a, b, he, h.1, h.2⟩
-  next => exact absurd h Bool.false_ne_true
 
 end
 

@@ -1,7 +1,7 @@
 module
 
 public import X86.Cfg.EndStatement
-public import X86.Code.Placed
+public import X86.Code.Traps
 
 /-!
 # The libc and pool hypotheses cannot hold at a trap the host gives no contract
@@ -69,8 +69,9 @@ theorem trap_stuck {l : Label} {bs : ByteArray} {k : Nat} (hp : Placed [.label l
       hstep
 
 /-- `malloc`'s trap in the program. -/
-theorem malloc_placed (h : Host.prog = X86.Code.prog) : Placed X86.Code.trap2 X86.Code.p310Offset :=
-  Placed.of_labelsAt (by rw [h]; exact X86.Code.labels_ok) (by rw [h]; exact X86.Code.p310_in)
+theorem malloc_placed (h : Host.prog = X86.Code.prog) :
+    Placed [.label "malloc", .byteArray (ByteArray.mk #[15, 11])] X86.Code.Trap.malloc.offset :=
+  X86.Code.Trap.malloc.placed h
 
 end
 

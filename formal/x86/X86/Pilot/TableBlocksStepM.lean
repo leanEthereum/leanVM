@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.TableBlocksStepMK
 public import X86.Pilot.TableBlocksStepC
-public meta import X86.Code.F.Layout_table_blocks
+public meta import X86.Code.F.Layout_table_blocks_c7ee1e7c
 public meta import X86.Sym
 
 /-!
@@ -15,13 +15,13 @@ the store.
 namespace X86.Pilot.TableBlocks
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.CoordModel X86.Cfg
-  X86.Pilot.TableBlocksWalks X86.Code.F.Layout_table_blocks X86.Pilot.GrowKit
+  X86.Pilot.TableBlocksWalks X86.Code.F.Layout_table_blocks_c7ee1e7c X86.Pilot.GrowKit
 
 @[expose] public section
 
 /-- `RawVec<Block>::grow_one`'s label. -/
 def goL : Label :=
-  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCsadhuIQTyA0g_19stable_lean_vm_core4leaf5BlockE8grow_oneBQ_"
+  "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecNtNtCs6aX68PUoJQI_19stable_lean_vm_core4leaf5BlockE8grow_oneBQ_"
 
 theorem ncap_mono {e c c' : Nat} (h : c ≤ c') : ncap e c ≤ ncap e c' := by
   unfold ncap

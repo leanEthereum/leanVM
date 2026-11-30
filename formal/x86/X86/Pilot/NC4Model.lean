@@ -16,7 +16,7 @@ realizes (`BodyOk`). `accV c m i n w` is word `w` after the item's first `n` tas
 
 namespace X86.Pilot.NC4Model
 
-open X86.Sym X86.Code.F.New_call_4 X86.Pilot.NC4Walks
+open X86.Sym X86.Code.F.New_call_abe710e4 X86.Pilot.NC4Walks
 open X86.Pilot.EndRun (and_m32 mapped_sub)
 
 @[expose] public section

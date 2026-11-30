@@ -54,7 +54,7 @@ end X86.Pilot.Reg0Alloc
 
 namespace X86.Pilot.FromElemF128
 
-open X86.Sym X86.Code.F.From_elem_2 X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.From_elem_7ea7f35c X86.Alloc X86.AllocModel X86.Pilot.ExtKit X86.Pilot.MallocKit
   X86.Pilot.RustAllocKit
 open X86.Pilot.FromElemUsize (zero_test)
 

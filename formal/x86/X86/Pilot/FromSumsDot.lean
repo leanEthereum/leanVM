@@ -11,12 +11,12 @@ value in RDX:RAX, `DotOk` describing what `dot` read.
 
 namespace X86.Pilot.FromSums
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums_9778c5b9
 open X86.Pilot.EqTableSerial (El eqT TblAt)
 
 @[expose] public section
 
-def dotL : Label := X86.Code.F.Field_dot.sym
+def dotL : Label := X86.Code.F.Field_dot_132b9ce2.sym
 
 section
 variable [XHost] [AllocModel]

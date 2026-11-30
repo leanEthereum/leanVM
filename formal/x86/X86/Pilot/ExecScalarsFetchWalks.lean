@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.Kit
-public import X86.Code.F.Execute_execute_scalars
-public meta import X86.Code.F.Execute_execute_scalars
+public import X86.Code.F.Execute_execute_scalars_3f9f3033
+public meta import X86.Code.F.Execute_execute_scalars_3f9f3033
 public meta import X86.Spec.Kit
 
 /-!
@@ -18,7 +18,7 @@ bounds checks' `ud2` (228) a cut.
 
 namespace X86.Pilot.ExecScalarsFetch
 
-open X86 X86.Sym X86.Code.F.Execute_execute_scalars
+open X86 X86.Sym X86.Code.F.Execute_execute_scalars_3f9f3033
 
 @[expose] public section
 
@@ -33,20 +33,7 @@ def nS : Sym :=
       (.not (.cmp .eq .W64 (.bin .add .W64 (.reg .rbx) (.lit 2)) (.un .trunc .W32 (.reg .r14)))))
     (.bin .add .W64 (.reg .rbx) (.lit 2)) (.un .trunc .W32 (.reg .r14))
 
-/-- No call: `upto` below the length. -/
-theorem wG_f0 : (wG.S0.reg .rsp == some (.ptr 0 8) && wG.S0.regions == [1752] && wG.S0.mem.isEmpty &&
-    wG.S0.reg .rbp == some (.un .trunc .W32 (.reg .r14)) &&
-    ([Reg64.rbx, .r14].all fun q => wG.S0.reg q == some (.reg q))) = true := by
-  decide +kernel
-
 theorem wG_w0 : writesWithin wG.S0 [] = true := by decide +kernel
-
-/-- `extend(&g, upto)`'s call. -/
-theorem wG_f1 : (wG.S1.reg .rsp == some (.ptr 0 0) && wG.S1.regions == [1752] && writesWithin wG.S1 [(0, 0, 8)] &&
-    wG.S1.reg .rdi == some (.ptr 0 648) && wG.S1.reg .rsi == some nS &&
-    wG.S1.reg .rbp == some (.un .trunc .W32 (.reg .r14)) &&
-    ([Reg64.rbx, .r14].all fun q => wG.S1.reg q == some (.reg q))) = true := by
-  decide +kernel
 
 /-- The count's address: frame word 888 plus `4 pc`. -/
 def bcS : Sym := .bin .add .W64 (.load 0 896 8) (.bin .mul .W64 (.reg .rbx) (.lit 4))
@@ -59,8 +46,8 @@ def jS (t : Nat) : Sym := .bin .add .W64
 
 /-- Arm `t`'s label and directive. -/
 def armL : Nat → Label
-  | 0 => ".LExecute_execute_scalars_49" | 1 => ".LExecute_execute_scalars_49" | 2 => ".LExecute_execute_scalars_71"
-  | 3 => ".LExecute_execute_scalars_60" | 4 => ".LExecute_execute_scalars_96" | _ => ".LExecute_execute_scalars_74"
+  | 0 => ".LExecute_execute_scalars_3f9f3033_49" | 1 => ".LExecute_execute_scalars_3f9f3033_49" | 2 => ".LExecute_execute_scalars_3f9f3033_71"
+  | 3 => ".LExecute_execute_scalars_3f9f3033_60" | 4 => ".LExecute_execute_scalars_3f9f3033_96" | _ => ".LExecute_execute_scalars_3f9f3033_74"
 def armD : Nat → Nat
   | 0 => 337 | 1 => 337 | 2 => 517 | 3 => 441 | 4 => 658 | _ => 540
 
@@ -98,18 +85,6 @@ def aK (S : SState) : Bool :=
 
 /-- R10's low byte: the tag. -/
 def aR10 (S : SState) (t : Nat) : Bool := S.reg .r10 == some (.bin .merge .W8 (.reg .r10) (.lit t))
-
-theorem wA_r10 : aR10 wA0.S2 0 = true ∧ aR10 wA1.S2 1 = true ∧ aR10 wA2.S2 2 = true ∧ aR10 wA3.S2 3 = true ∧
-    aR10 wA4.S2 4 = true ∧ aR10 wA5.S2 5 = true := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
-
-theorem wA_k : aK wA0.S2 = true ∧ aK wA1.S2 = true ∧ aK wA2.S2 = true ∧ aK wA3.S2 = true ∧ aK wA4.S2 = true ∧
-    aK wA5.S2 = true := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
-
-theorem wA_f : aLeaf wA0.S2 = true ∧ aLeaf wA1.S2 = true ∧ aLeaf wA2.S2 = true ∧ aLeaf wA3.S2 = true ∧
-    aLeaf wA4.S2 = true ∧ aLeaf wA5.S2 = true := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 end
 

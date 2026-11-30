@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.PushClaimHead
-public meta import X86.Code.F.Cpu_push_claim
+public meta import X86.Code.F.Cpu_push_claim_48e1f77e
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ into it (`cpyPre` its precondition), to directive 54 with the copy made (`Z`, `a
 namespace X86.Pilot.PushClaim
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.PushClaimWalks
-  X86.Pilot.RustAllocKit X86.Code.F.Cpu_push_claim
+  X86.Pilot.RustAllocKit X86.Code.F.Cpu_push_claim_48e1f77e
 
 @[expose] public section
 

@@ -7,7 +7,7 @@ public import X86.Cfg.Tac
 
 namespace X86.Cfg.TacCheckGPow
 
-open X86.Sym X86.Code.F.New_call_40 X86.Pilot X86.Pilot.GPowersTask
+open X86.Sym X86.Code.F.New_call_390ccfe5 X86.Pilot X86.Pilot.GPowersTask
 
 @[expose] public section
 

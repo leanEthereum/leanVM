@@ -14,7 +14,7 @@ the range, parent `t` is Keccak-256 of child pair `t` from the zero state. The e
 
 namespace X86.Pilot.NC24.R
 
-open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_24 X86.Pilot.NC24Walks
+open X86.Sym X86.Pilot.HashManyCall X86.Cfg X86.Code.F.New_call_de135192 X86.Pilot.NC24Walks
 open X86.Pilot.KeccakF (tbl)
 
 @[expose] public section

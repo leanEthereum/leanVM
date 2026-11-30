@@ -13,7 +13,7 @@ callee's window is a part of the frame (`limW`).
 
 namespace X86.Pilot.NC28Walks
 
-open X86.Sym X86.Code.F.New_call_28
+open X86.Sym X86.Code.F.New_call_256db43a
 
 @[expose] public section
 

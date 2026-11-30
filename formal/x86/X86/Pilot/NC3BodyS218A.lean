@@ -13,7 +13,7 @@ nothing written.
 
 namespace X86.Pilot.NC3BodyS218A
 
-open X86.Sym X86.Cfg X86.Code.F.New_call_3 X86.Pilot.NC3Walks X86.Pilot.NC3Model X86.Pilot.NC3Kit
+open X86.Sym X86.Cfg X86.Code.F.New_call_b312df2e X86.Pilot.NC3Walks X86.Pilot.NC3Model X86.Pilot.NC3Kit
 open X86.Pilot.NC3BodyModel X86.Pilot.NC3BodyCuts X86.Pilot.NC3BodyS218Defs X86.Pilot.NC3BodyS218Ln
 open X86.Pilot.NC3BodyS218W
 
@@ -70,88 +70,6 @@ theorem pk_add {m : MachineData} (hpre : Pre m) {c q o : Nat} (hc : c < 5) (hq :
   unfold pkA
   rw [← add_ofNat_add]
   exact f_add hpre (by omega)
-
-/-- **`chi`**: from pack `q`'s head to 241. -/
-theorem stepA {k : Nat} (hp : Placed code k) {c : Cf} {m : MachineData} (hpre : Pre m) {i j : Nat} {d0 : DataMem}
-    {sp bp : BitVec 64} {r z x q : Nat} (st : MachineState) (hH : H218 k c m i j d0 sp bp r z x q st) :
-    Eventually stepX (P241 k m j r z x q st) st := by
-  obtain ⟨g0, g1, g2, g3, g4, g5⟩ := gp hpre
-  have hI := hH.kz.kr.kt.bk.it
-  have hk := hI.fx.cf.kept
-  obtain ⟨hmF, hnF⟩ := mapF hpre hk
-  have hx := hH.lx
-  have hq := hH.lq
-  have e0 := pk_add (o := 0) hpre hx hq (by decide)
-  have e1 := pk_add (c := (x + 1) % 5) (o := 0) hpre (Nat.mod_lt _ (by decide)) hq (by decide)
-  have e2 := pk_add (c := (x + 2) % 5) (o := 0) hpre (Nat.mod_lt _ (by decide)) hq (by decide)
-  rw [BitVec.add_zero] at e0 e1 e2
-  have hsub : ∀ c' < 5, Mapped st.data.dmem (pkA m c' q) 64 := fun c' hc' => by
-    have e := pk_add (c := c') (o := 0) hpre hc' hq (by decide)
-    rw [BitVec.add_zero] at e
-    exact mapped_sub hmF hnF (by rw [e]; omega) (by rw [e]; omega)
-  have m0 := hsub x hx
-  have m1 := hsub ((x + 1) % 5) (Nat.mod_lt _ (by decide))
-  have m2 := hsub ((x + 2) % 5) (Nat.mod_lt _ (by decide))
-  rw [NoWrap] at hnF
-  let E := Env.ofMachine st.data [(pkA m x q, 64), (pkA m ((x + 1) % 5) q, 64), (pkA m ((x + 2) % 5) q, 64)]
-    (fun _ => 0) 0
-  have hwf : E.WF := by env_auto
-  have h8 : st.data.regs.get64 .r8 = BitVec.ofNat 64 q := hH.r8
-  have a0 : (pkS .rsi).eval E = E.base 0 + BitVec.ofInt 64 0 := by
-    rw [pk_eval E .rsi hH.rsi h8, ofInt_natLit, add_ofNat_zero]
-    show _ = pkA m x q
-    unfold pkA
-    rw [← add_ofNat_add]
-  have a1 : (pkS .rdi).eval E = E.base 1 + BitVec.ofInt 64 0 := by
-    rw [pk_eval E .rdi hH.rdi h8, ofInt_natLit, add_ofNat_zero]
-    show _ = pkA m ((x + 1) % 5) q
-    unfold pkA
-    rw [← add_ofNat_add]
-  have a2 : (pkS .rdx).eval E = E.base 2 + BitVec.ofInt 64 0 := by
-    rw [pk_eval E .rdx hH.rdx h8, ofInt_natLit, add_ofNat_zero]
-    show _ = pkA m ((x + 2) % 5) q
-    unfold pkA
-    rw [← add_ofNat_add]
-  have hm : Match E SA0 st.data := by
-    delta SA0
-    refine Match.withAlias (Match.withAlias (Match.withAlias (match_ofMachine ?_ ?_ ?_ ?_ ?_) a0) a1) a2
-    all_goals first
-      | exact trivial
-      | (show RegionsOk _ _; repeat (first | exact trivial | refine ⟨rfl, ?_⟩))
-  ok_split pA_ok with h0 h1 hkp hvk hww hrg
-  unfold kp at hkp
-  unfold vkept at hvk
-  walk_leaves hp pA hwf hH.pc hm [] as st1 hm1 hc1 hpc1
-  have hf : SameOutside st.data.dmem st1.data.dmem fun _ => False :=
-    (hm1.sameOutside_within hwf hww).mono fun _ ⟨_, hp, _⟩ => absurd hp (List.not_mem_nil)
-  have hL : ∀ i < 3, ∀ l < 8, E.load i (8 * l) 8 = embL m j (jsN r z ((x + i) % 5)) q l := by
-    intro i hi l hl
-    have hext := hH.ext ((x + i) % 5) (Nat.mod_lt _ (by decide)) q hq l hl
-    unfold fw at hext
-    obtain rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 := by omega
-    · rw [load_eq (r := 0) rfl m0 (by omega), pkA, ← add_ofNat_add, ← hext, Nat.add_zero, Nat.mod_eq_of_lt hx]
-    · rw [load_eq (r := 1) rfl m1 (by omega), pkA, ← add_ofNat_add, ← hext]
-    · rw [load_eq (r := 2) rfl m2 (by omega), pkA, ← add_ofNat_add, ← hext]
-  have h8v : ∀ e < 4, ln E (.reg .mm8) e = onesV := fun e he => by
-    show (st.data.zmms.get512 .mm8).extractLsb' (64 * e) 64 = onesV
-    rw [hH.vr.y8, V4_lane _ _ _ _ he]
-    obtain rfl | rfl | rfl | rfl : e = 0 ∨ e = 1 ∨ e = 2 ∨ e = 3 := by omega
-    all_goals rfl
-  have hv : ∀ v ∈ [RegMm.mm8, .mm9, .mm10, .mm11, .mm12], st1.data.zmms.get512 v = st.data.zmms.get512 v :=
-    fun v hv' => hm1.vregs v (.reg v) (beq_iff_eq.mp (List.all_eq_true.mp hvk v hv'))
-  refine .done _ ⟨hpc1, hf, hm1.kept hwf, fun g hg => reg_all hm1 hkp hg, hm1.df, hv,
-    fun l hl => ?_⟩
-  by_cases hl4 : l < 4
-  · simp only [hl4, ↓reduceIte]
-    rw [hm1.vregs .mm0 _ h0, Nat.mod_eq_of_lt hl4]
-    have := chi_of (h := 0) (e := l) hx h8v hL (by decide) hl4
-    rw [Nat.mul_zero, Nat.zero_add] at this
-    exact this
-  · simp only [hl4, ↓reduceIte]
-    rw [hm1.vregs .mm1 _ h1]
-    have := chi_of (h := 1) (e := l % 4) hx h8v hL (by decide) (Nat.mod_lt _ (by decide))
-    rw [show 4 * 1 + l % 4 = l by omega] at this
-    exact this
 
 end
 

@@ -13,7 +13,7 @@ slot (`hcw`).
 
 namespace X86.Pilot.Filled16b
 
-open X86.Sym X86.Code.F.New_call_2
+open X86.Sym X86.Code.F.New_call_bc1a32db
 
 @[expose] public section
 
@@ -246,7 +246,7 @@ end X86.Pilot.Filled16b
 
 namespace X86.Pilot.Filled32
 
-open X86.Sym X86.Code.F.New_call_34
+open X86.Sym X86.Code.F.New_call_2d27f094
 
 @[expose] public section
 

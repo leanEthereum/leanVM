@@ -13,7 +13,7 @@ as at the entry. `specKRg`: `NC27.specL` with the clause `RegKept` and that rest
 
 namespace X86.Pilot.NC27
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_27
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Code.F.New_call_5cc2dc65
 open X86.Pilot.DispatchAlloc (RegKept)
 
 @[expose] public section

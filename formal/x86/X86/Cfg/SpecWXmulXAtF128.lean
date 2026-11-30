@@ -12,7 +12,7 @@ public import X86.Cfg.SpecWLeaf
 
 namespace X86.Pilot.ReduceMap
 
-open X86.Sym X86.Code.F.Try_map_2
+open X86.Sym X86.Code.F.Try_map_d5110cf3
 
 @[expose] public section
 
@@ -95,7 +95,7 @@ end X86.Pilot.ReduceMap
 
 namespace X86.Pilot.XmulXAtF128
 
-open X86.Sym X86.Code.F.Xmul_x_at X86.Pilot.ReduceMap
+open X86.Sym X86.Code.F.Xmul_x_at_5fe99578 X86.Pilot.ReduceMap
 open X86.Pilot.XmulXAt (cL tzS tabS pS mulF64 tz ctz_lt tz_eval idx_eq m1_eq m1_toNat odd_test zero_test ult_test
   Fix fix_of)
 

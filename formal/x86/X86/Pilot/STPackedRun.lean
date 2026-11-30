@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.STPackedSpec
-public meta import X86.Code.F.Push_packed
+public meta import X86.Code.F.Push_packed_e3db89c8
 public meta import X86.Sym
 
 /-!
@@ -14,7 +14,7 @@ words kept across `Hints::push` by `STKAt.after`.
 namespace X86.Pilot.STPacked
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.STKAt
-  X86.Pilot.STPackedWalks X86.Code.F.Push_packed
+  X86.Pilot.STPackedWalks X86.Code.F.Push_packed_e3db89c8
 
 @[expose] public section
 

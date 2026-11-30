@@ -1,8 +1,8 @@
 module
 
 public import X86.Spec.CallStep
-public import X86.Code.F.Execute_bits_base
-public meta import X86.Code.F.Execute_bits_base
+public import X86.Code.F.Execute_bits_base_be8da4c4
+public meta import X86.Code.F.Execute_bits_base_be8da4c4
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ bytes, RDI). A walk to `log_at` or, for a frame run, to the bounds check (direct
 
 namespace X86.Pilot.BitsBase
 
-open X86.Sym X86.Code.F.Execute_bits_base
+open X86.Sym X86.Code.F.Execute_bits_base_be8da4c4
 
 @[expose] public section
 

@@ -29,7 +29,7 @@ theorem tasks {k : Nat} {c : Cf} {BP : MachineData → Prop} (hbody : BodyOk k c
     ⟨j, hT, rfl⟩
 
 /-- **An item**: from its head, its output written, to the next item's head or the exit. -/
-theorem item {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP : MachineData → Prop}
+theorem item {k : Nat} (hp : Placed X86.Code.F.New_call_abe710e4.code k) {c : Cf} {BP : MachineData → Prop}
     (hbody : BodyOk k c BP) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData} (hpre : Pre m) (hbp : BP m)
@@ -44,7 +44,7 @@ theorem item {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP :
 
 /-- **The contract**: placed anywhere, the task writes each item's output, `out[i]` the XOR over the block's tasks of
 their contributions `c`, given the fold's body (`BodyOk`) and the callees' contracts. -/
-theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_4.code k) {c : Cf} {BP : MachineData → Prop}
+theorem spec {k : Nat} (hp : Placed X86.Code.F.New_call_abe710e4.code k) {c : Cf} {BP : MachineData → Prop}
     (hbody : BodyOk k c BP) (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post)
     (hbl : Spec (Labels.label blockL) Block.Pre Block.Post)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) :

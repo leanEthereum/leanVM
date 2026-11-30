@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.WordAt
 public import X86.Pilot.GrowAmortized
-public import X86.Code.F.Execute_k_word_at
-public meta import X86.Code.F.Execute_k_word_at
+public import X86.Code.F.Execute_k_word_at_8244f796
+public meta import X86.Code.F.Execute_k_word_at_8244f796
 public meta import X86.Sym
 
 /-!
@@ -18,7 +18,7 @@ the returns or to `fault`, a walk back from `fault`.
 
 namespace X86.Pilot.KWordAt
 
-open X86.Sym X86.Code.F.Execute_k_word_at X86.Alloc X86.AllocModel X86.Pilot.MallocKit
+open X86.Sym X86.Code.F.Execute_k_word_at_8244f796 X86.Alloc X86.AllocModel X86.Pilot.MallocKit
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ sym_walk wC := run code jumps [] 30 SC
 
 def kept3 : List Reg64 := [.rbp, .r12, .r13]
 def t32 (q : Reg64) : Sym := .un .trunc .W32 (.reg q)
-def waL : Label := "_RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute7word_at"
+def waL : Label := "_RNvNtNtCs6aX68PUoJQI_19stable_lean_vm_core3cpu7execute7word_at"
 
 theorem wA_ok : (wA.S0.reg .rdi == some (.ptr 0 16) && wA.S0.reg .rsp == some (.ptr 0 0) &&
     wA.S0.reg .rsi == some (.reg .rdi) && wA.S0.reg .rdx == some (.reg .rsi) && wA.S0.reg .rcx == some (t32 .rdx) &&

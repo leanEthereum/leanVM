@@ -1,6 +1,9 @@
 module
 
-public import X86.Pilot.NodeAggSort5
+public import X86.Pilot.NodeAggSort1
+public import X86.Pilot.NodeAggWalksSort
+public import X86.Code.F.Node_aggregate_with_457a6d33
+public import X86.Sym
 public import X86.Pilot.NodeAggStepLists4
 
 /-!

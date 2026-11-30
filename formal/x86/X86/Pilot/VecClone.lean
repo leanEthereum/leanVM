@@ -2,8 +2,8 @@ module
 
 public import X86.Pilot.RustAllocKit
 public import X86.Pilot.Memcpy
-public import X86.Code.F.Clone
-public meta import X86.Code.F.Clone
+public import X86.Code.F.Clone_07e8bec9
+public meta import X86.Code.F.Clone_07e8bec9
 public meta import X86.Sym
 
 /-!
@@ -17,7 +17,7 @@ the elements, `Vec { cap: len, ptr, len }`. Three walks joined by `__rust_alloc`
 
 namespace X86.Pilot.VecClone
 
-open X86.Sym X86.Code.F.Clone X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
+open X86.Sym X86.Code.F.Clone_07e8bec9 X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.RustAllocKit
 
 @[expose] public section
 

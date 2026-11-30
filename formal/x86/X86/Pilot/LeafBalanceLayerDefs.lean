@@ -17,7 +17,7 @@ namespace X86.Pilot.LeafBalanceLayer
 open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
 open X86.Pilot.LeafBalanceModel X86.Pilot.LeafBalanceCallees X86.Pilot.LeafBalanceDefs X86.Pilot.LeafBalanceCuts
 open X86.Pilot.StackOpenDefs (esAt vecE at' psOf)
-open X86.Code.F.Leaf_prove_balance (code)
+open X86.Code.F.Leaf_prove_balance_bdf7219a (code)
 
 @[expose] public section
 
@@ -106,33 +106,7 @@ structure A852 (m : MachineData) (al : List V) (be : V) (point : List V) (ls : L
 
 variable (Kc Kg D : Nat)
 
-/-- **The tops popped** (779 to 835). -/
-def L779 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls st,
-  CG C I k K m al be point ls st → Eventually stepX (A835 C I k K m al be point ls) st
-
-/-- **The spare buffers and `grind(0)`** (835 to 850). -/
-def L835 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls st,
-  A835 C I k K m al be point ls st → Eventually stepX (A850 C I k K m al be point ls) st
-
-/-- **`λ`** (850 to 852). -/
-def L850 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls st,
-  A850 C I k K m al be point ls st → Eventually stepX (fun st' => ∃ lam, A852 C I k K m al be point ls lam st') st
-
-/-- **`chi`'s block** (852 to 872). -/
-def L852 : Prop := Placed code k → Calls C Kc Kg D → ∀ m, Pre C I K m → ∀ al be point ls lam st,
-  A852 C I k K m al be point ls lam st →
-  Eventually stepX (CS C I k K m al be point ls lam 0 none (popL ls) []) st
-
 variable {C I k K Kc Kg D}
-
-/-- **A layer's start from its four parts.** -/
-theorem layerOk (h779 : L779 C I k K Kc Kg D) (h835 : L835 C I k K Kc Kg D) (h850 : L850 C I k K Kc Kg D)
-    (h852 : L852 C I k K Kc Kg D) : LayerOk C I k K Kc Kg D := by
-  intro hp hc m hpre al be point ls st h
-  refine Eventually.bind (h779 hp hc m hpre al be point ls st h) fun st1 a1 => ?_
-  refine Eventually.bind (h835 hp hc m hpre al be point ls st1 a1) fun st2 a2 => ?_
-  refine Eventually.bind (h850 hp hc m hpre al be point ls st2 a2) fun st3 ⟨lam, a3⟩ => ?_
-  exact Eventually.mono (h852 hp hc m hpre al be point ls lam st3 a3) fun st' h' => ⟨lam, h'⟩
 
 end
 

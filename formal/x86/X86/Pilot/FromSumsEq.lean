@@ -11,12 +11,12 @@ slot at 8 in the frame; `A19` is the point after it returns: the table `eqT (ptV
 
 namespace X86.Pilot.FromSums
 
-open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums
+open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Code.F.From_sums_9778c5b9
 open X86.Pilot.EqTableSerial (El eqT TblAt)
 
 @[expose] public section
 
-def eqL : Label := X86.Code.F.Multilinear_eq_table_serial.sym
+def eqL : Label := X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.sym
 
 theorem inR_ex {p x : BitVec 64} {n : Nat} (h : InRange p n x) : ∃ j < n, x = p + BitVec.ofNat 64 j :=
   ⟨(x - p).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]⟩

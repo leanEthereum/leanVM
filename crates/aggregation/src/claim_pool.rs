@@ -45,6 +45,7 @@ pub(super) fn coord_scale(c: &Coord) -> F128 {
 /// Flatten one table-block coordinate into the guest's term arrays, in local
 /// column indices. A [`Coord::Sum`]'s children are its terms; every other kind is
 /// one term. `Index`/`Public` never reach a table block.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
     let (column_a, column_b) = match c {
         Coord::Const(_) => (0, 0),
@@ -68,6 +69,7 @@ pub(super) fn push_coord_terms(c: &Coord, base: usize, terms: &mut Vec<Term>) {
 
 /// The terms of `a + b` (characteristic 2), merged: constants summed, the scales of
 /// one column or one column product summed, and whatever sums to zero dropped.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
     let (konst, col, gcol) = (0, 1, 2); // coord_kind of Const, Col, GCol
     let one = u128::from(F128::ONE);
@@ -112,6 +114,7 @@ pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
 /// table's committed columns, then the PI memory limbs. With it, for every
 /// coordinate of every block in order, `(fresh, slot)`: whether it raises its
 /// framework claim first, and that claim's slot; zero for one that raises none.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>, Vec<(usize, usize)>) {
     let (mut pool, mut coords) = (Vec::new(), Vec::new());
     let mut slot_of: HashMap<(usize, usize), usize> = HashMap::new();

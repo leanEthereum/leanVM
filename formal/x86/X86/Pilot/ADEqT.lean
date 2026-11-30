@@ -6,7 +6,7 @@ public import X86.Pilot.ImageFacts
 /-!
 # `eq_table_serial` as `aggregate_deferred_claims` assumes it (`ADCallees.EqT`), in the program
 
-`EqT.Pre` gives `EqTableSerial.TSExtra` (the reduction table `.LCPI289_0` from the loaded image, apart from what the
+`EqT.Pre` gives `EqTableSerial.TSExtra` (the reduction table `.LCPI.Leaves_4f5325c5.5` from the loaded image, apart from what the
 function writes by `ImgApart`; `field::mul`'s table `G_SPILL`), and `EqTS.Post` is `EqT.Post` once `G_SPILL` is at
 `FieldMul.tableAddr` (`eqT48`).
 -/
@@ -51,7 +51,7 @@ theorem apart_img {l : Label} {n : Nat} (h : ((X86.Code.image.find l).map fun p 
   Or.symm (apart_of_out hnw h0 hn fun _ hi hin => hR _ (imgByte_of h hn' hi) ⟨r, hr, hin⟩)
 
 omit [XHost] [AllocModel] in
-theorem lcpi289 : ((X86.Code.image.find ".LCPI289_0").map fun p => usizes p.1) = some 16 := by decide +kernel
+theorem lcpi289 : ((X86.Code.image.find ".LCPI.Leaves_4f5325c5.5").map fun p => usizes p.1) = some 16 := by decide +kernel
 
 /-- **`EqT.Pre` gives `EqTableSerial`'s extra facts.** -/
 theorem tsExtra {m : MachineData} (hp : EqT.Pre 48 m) : EqTableSerial.TSExtra m := by
@@ -74,13 +74,6 @@ theorem gOf_eq {m : MachineData} (h : X86.Code.ImageLoaded m) : gOf m.dmem = gS 
   (ImageFacts.fieldMul_table h).2
 
 end
-
-/-- **`eq_table_serial(r)` as `aggregate_deferred_claims` assumes it**, at its address in the program. -/
-theorem _root_.X86.Pilot.eqT48 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
-    Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial.offset) (EqT.Pre 48) (EqT.Post 48) :=
-  Spec.post (Spec.pre (X86.Pilot.eqTableSerialTS h hlibc) fun _ hp => ⟨hp.ts, tsExtra hp⟩) fun m _ hp hq => by
-    obtain ⟨a, b, c, d, e, f, g⟩ := hq
-    exact ⟨a, b, by rw [c, gOf_eq hp.img], d, e, f, g⟩
 
 end
 

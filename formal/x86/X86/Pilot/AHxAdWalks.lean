@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.AHxWhWalks
 public import X86.Spec.CallFrame
-public meta import X86.Code.F.Execute_apply_hint
+public meta import X86.Code.F.Execute_apply_hint_73260f48
 public meta import X86.Sym
 
 /-!
@@ -15,7 +15,7 @@ read and the cut at 343 (`.L_19`, the tail jump to `alloc`). Region 0 is `R 224`
 
 namespace X86.Pilot.AHxAd
 
-open X86.Sym X86.Code.F.Execute_apply_hint X86.Pilot.ApplyHint
+open X86.Sym X86.Code.F.Execute_apply_hint_73260f48 X86.Pilot.ApplyHint
 
 @[expose] public section
 

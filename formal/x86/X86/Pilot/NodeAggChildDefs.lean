@@ -175,65 +175,7 @@ def I671 (m : MachineData) (i : Nat) (d : MachineData) : Prop := i < nC m ∧ L6
 
 variable (k K Kc D : Nat)
 
-/-- **`bytecode_sums`** (564 to 574). -/
-def C564Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 564 (IChild F m i) st →
-  Eventually stepX (At k K m 574 (I574 F m i)) st
-
-/-- **`clone`** (574 to 579). -/
-def C574Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 574 (I574 F m i) st →
-  Eventually stepX (At k K m 579 (I579 F m i)) st
-
-/-- **`from_sums`** (579 to 587). -/
-def C579Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 579 (I579 F m i) st →
-  Eventually stepX (At k K m 587 (I587 F m i)) st
-
-/-- **`statement_digest`** (587 to 595). -/
-def C587Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 587 (I587 F m i) st →
-  Eventually stepX (At k K m 595 (I595 F m i)) st
-
-/-- **The pushes and `spec_extend_with`** (595 to 647). -/
-def C595Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 595 (I595 F m i) st →
-  Eventually stepX (At k K m 647 (I647 F m i)) st
-
-/-- **`reserve`** (647 to 653). -/
-def C647Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 647 (I647 F m i) st →
-  Eventually stepX (At k K m 653 (I653 F m i)) st
-
-/-- **`memcpy`** (653 to 663). -/
-def C653Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 653 (I653 F m i) st →
-  Eventually stepX (At k K m 663 (I663 F m i)) st
-
-/-- **The sums' length and `free`** (663 to 671). -/
-def C663Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 663 (I663 F m i) st →
-  Eventually stepX (At k K m 671 (I671 F m i)) st
-
-/-- **The cursors** (671 to the next child, or past the last to 691). -/
-def C671Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 671 (I671 F m i) st →
-  Eventually stepX (fun st' => At k K m 564 (IChild F m (i + 1)) st' ∨ At k K m 691 (IDisp F m) st') st
-
 variable {F k K Kc D}
-
-/-- **The children's loop's steps**, together. -/
-structure ChildSteps (F : Fns) (k K Kc D : Nat) : Prop where
-  c564 : C564Ok F k K Kc D
-  c574 : C574Ok F k K Kc D
-  c579 : C579Ok F k K Kc D
-  c587 : C587Ok F k K Kc D
-  c595 : C595Ok F k K Kc D
-  c647 : C647Ok F k K Kc D
-  c653 : C653Ok F k K Kc D
-  c663 : C663Ok F k K Kc D
-  c671 : C671Ok F k K Kc D
-
-theorem childOk_of (h : ChildSteps F k K Kc D) : ChildOk F k K Kc D := fun hp hc m hpre _ st hA =>
-  (h.c564 hp hc m hpre _ st hA).bind fun _ h1 =>
-  (h.c574 hp hc m hpre _ _ h1).bind fun _ h2 =>
-  (h.c579 hp hc m hpre _ _ h2).bind fun _ h3 =>
-  (h.c587 hp hc m hpre _ _ h3).bind fun _ h4 =>
-  (h.c595 hp hc m hpre _ _ h4).bind fun _ h5 =>
-  (h.c647 hp hc m hpre _ _ h5).bind fun _ h6 =>
-  (h.c653 hp hc m hpre _ _ h6).bind fun _ h7 =>
-  (h.c663 hp hc m hpre _ _ h7).bind fun _ h8 => h.c671 hp hc m hpre _ _ h8
 
 end
 

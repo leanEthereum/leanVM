@@ -94,6 +94,7 @@ impl LeanXmssSignature {
         self.leaf_index
     }
 
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn to_bytes(&self) -> [u8; SIG_SIZE] {
         let mut out = [0; SIG_SIZE];
         let mut at = 0;
@@ -198,6 +199,7 @@ pub fn key_gen(key_seed: &SecretKey) -> (LeanXmssExpandedSecretKey, LeanXmssPubl
 /// When none of a layer's `2^32` randomizer trials gives a codeword, with probability below
 /// `2^-2954` (`doc/lean_xmss`): impossible in practice.
 #[cfg(feature = "std")]
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafIndex) -> LeanXmssSignature {
     let bottom = sk.bottom_tree(leaf_index);
     let (pp, seed) = (&sk.public_key.public_param, scheme_seed(&sk.key_seed));
@@ -215,6 +217,7 @@ pub fn sign(sk: &LeanXmssExpandedSecretKey, message: &Message, leaf_index: LeafI
 
 #[cfg(feature = "std")]
 impl LeanXmssExpandedSecretKey {
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn new(key_seed: &SecretKey, top: LayerTree) -> Self {
         let public_param = public_param(&scheme_seed(key_seed));
         Self {
@@ -249,6 +252,7 @@ impl LeanXmssExpandedSecretKey {
     /// each bottom tree's to a root its top-layer signature signs under the public key. The levels
     /// below are recomputed from the seed, so a loaded key signs as a built one. Its cache size is
     /// the number of loaded bottom trees, at least [`DEFAULT_BOTTOM_TREE_CACHE_SIZE`].
+    #[cfg_attr(leanvm_fv, inline(never))]
     pub fn from_cache_bytes(key_seed: &SecretKey, public_key: &LeanXmssPublicKey, bytes: &[u8]) -> Option<Self> {
         let (top, bottoms) = bytes.split_at_checked(CACHED_TREE_SIZE)?;
         let (bottoms, []) = bottoms.as_chunks::<CACHED_BOTTOM_SIZE>() else {
@@ -297,6 +301,7 @@ impl LeanXmssExpandedSecretKey {
     /// The bottom tree `leaf_index` is in, with the top layer's signature of its root:
     /// the cached one, or built and cached. Built outside the lock, which is only ever
     /// held to read or update the cache.
+    #[cfg_attr(leanvm_fv, inline(never))]
     fn bottom_tree(&self, leaf_index: LeafIndex) -> Arc<BottomTree> {
         let index = layer_index(leaf_index, 1);
         if let Some(bottom) = self.bottoms.lock().unwrap().get(index) {
@@ -342,6 +347,7 @@ pub fn verify(pk: &LeanXmssPublicKey, message: &Message, signature: &LeanXmssSig
 /// The codeword of a layer's signature by key `e` and the root it reaches, or `None`
 /// if its digest is not a codeword. `on_children` sees the two children of each node
 /// on the path, in order.
+#[cfg_attr(leanvm_fv, inline(never))]
 pub fn layer_root(
     pp: &PublicParam,
     layer: usize,
