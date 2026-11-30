@@ -117,6 +117,101 @@ theorem At2H.mallocH (hA : At2H k m0 fsz (allocO m0 fsz c ++ J) A P g st) (hw : 
       · unfold Apart at hs ⊢
         omega
 
+/-- **A call to `calloc(k, s)`** (libc's, never null) with outer ranges `allocO ++ J`: `B`'s new heap range the
+block of `k s` bytes (zeroed: `CallocPost`, which `hB` receives). -/
+theorem At2H.callocH (hA : At2H k m0 fsz (allocO m0 fsz c ++ J) A P g st) (hw : AllocWin m0 fsz c)
+    (hJ : ∀ o ∈ J, o.2 = 1 ∧ (st.data.dmem.get? o.1).isSome)
+    (hm : Match (A.envAt k g st.data) S st1.data) {i : Nat}
+    (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "calloc" i))
+    (hcal : Spec (Labels.label "calloc") CallocPre (Success CallocPost)) (hi : B.i = i) {σ0 : List (Nat × Sym)}
+    {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)} {lim : List (Nat × Nat × Nat)}
+    (hok : callOk2H σ0 res resM A B S lim [] = true) (hfc : frameCall A.toCut S fsz = true)
+    (hB : ∀ st2 : MachineState, Success CallocPost st1.data st2.data →
+      heapOf (B.heap.drop A.heap.length) (B.envAt k (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) =
+        [(reg st2.data .rax, (reg st1.data .rdi).toNat * (reg st1.data .rsi).toNat)] ∧
+      (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) =
+        (B.envAt k (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data).base q.2.1 +
+          BitVec.ofInt 64 q.2.2) ∧
+      P' (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2.data) :
+    Eventually (stepX)
+      (fun st2 => At2H k m0 fsz (allocO m0 fsz c ++ J) B P'
+        (gCH σ0 res resM A B S (A.envAt k g st.data) st2.data) st2) st1 := by
+  obtain ⟨hK0, hWm, hWn, hWg, hWo⟩ := At2H.winJ hA hw hm hfc (K := stack) (by omega)
+  have hdf : st1.data.df = false := (hm.df.trans hA.df).trans hw.df
+  have hk1 := hm.kept hA.wf
+  refine At2H.call hA hm hpc hcal ⟨hK0, hWm, hWn, hWg, hdf⟩ hi hok fun st2 hq => ?_
+  obtain ⟨hX, hal, hP⟩ := hB st2 hq
+  obtain ⟨⟨-, hok2, hsv⟩, h0⟩ := hq
+  obtain ⟨-, hF, -, -, -, hfr⟩ := hok2 h0
+  obtain ⟨hnw, hnone, hmap, hreg⟩ := hF
+  refine ⟨?_, hal, hP⟩
+  rw [hX]
+  refine CallEffH.one (hfr.mono fun a ha => ?_) hsv hnone hmap hnw fun hn o ho => ?_
+  · rcases ha with ha | ha | ha
+    · exact .inr (.inr ha)
+    · exact .inr (.inl ⟨_, List.mem_append_left _ (reg_memO m0 fsz c), ha⟩)
+    · exact .inr (.inl (by
+        obtain ⟨o, ho, h⟩ := hWo a ha
+        exact ⟨o, List.mem_append_left _ ho, h⟩))
+  · rcases List.mem_append.mp ho with ho | ho
+    · simp only [allocO, List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl
+      · have hs := sep_fresh (hw.map.of_kept (hA.kept.trans hk1)) hnone
+        show Apart _ _ (winBase m0 fsz c) (stack + c)
+        by_cases h0c : stack + c = 0
+        · -- an empty window: apart from the block as the frame above it is
+          simp only [frameCall, Bool.and_eq_true, beq_iff_eq] at hfc
+          have hb0 : (A.envAt k g st.data).regions[0]? = some (g 17, fsz + 8) := by
+            show (A.regions g)[0]? = _
+            rw [Cut.regions_get, hfc.1]
+            rfl
+          have hf := sep_fresh ((show Mapped st.data.dmem (g 17) (fsz + 8) from hA.wf.mapped 0 _ _ hb0).of_kept hk1)
+            hnone
+          have hbase : g 17 + BitVec.ofNat 64 fsz = rspOf m0 := hA.fixed.base
+          have hwb : winBase m0 fsz c = g 17 := by
+            unfold winBase
+            rw [h0c, Nat.zero_add, ← hbase, BitVec.add_sub_cancel]
+          rw [hwb, h0c]
+          unfold SepH at hf
+          unfold Apart at hf ⊢
+          omega
+        unfold SepH at hs
+        rcases hs with hs | hs | hs
+        · omega
+        · omega
+        · unfold Apart at hs ⊢
+          omega
+      · exact hreg
+    · obtain ⟨h1, h2⟩ := hJ o ho
+      have hs := sep_fresh (y := o.1) (m := 1) (fun i hi => by
+        rw [show i = 0 by omega, BitVec.add_zero]
+        exact hk1 _ h2) hnone
+      rw [h1]
+      unfold SepH at hs
+      rcases hs with hs | hs | hs
+      · omega
+      · omega
+      · unfold Apart at hs ⊢
+        omega
+
+omit [AllocModel] in
+/-- **The heap ranges reordered** at a cut (no instruction; no element regions): `free` of any heap range is
+`At2H.free` after this one brings it first. -/
+theorem At2H.heapPerm {O : List (BitVec 64 × Nat)} (hA : At2H k m0 fsz O A P g st) (hr : A.hregs = [])
+    {h' : List (Sym × Sym)} (hp : A.heap.Perm h') : At2H k m0 fsz O { A with heap := h' } P g st := by
+  have hH : (Cut2H.H { A with heap := h' } k g st.data).Perm (A.H k g st.data) := (hp.map _).symm
+  have mem : ∀ x, x ∈ Cut2H.H { A with heap := h' } k g st.data → x ∈ A.H k g st.data := fun x => hH.mem_iff.mp
+  refine ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.df, hA.frame.mono fun a h => ?_, hA.outer, hA.onw, hA.born,
+    fun x hx => hA.hnw x (mem x hx), fun x hx => hA.hmap x (mem x hx), fun x hx => hA.hO x (mem x hx),
+    (hH.pairwise_iff fun h => ?_).mpr hA.hpair, fun q hq => by simp [hr] at hq,
+    fun r b n hb hi x hx => hA.hout r b n hb hi x (mem x hx), hA.p⟩
+  · rcases h with h | h | ⟨o, ho, h⟩
+    · exact .inl h
+    · exact .inr (.inl h)
+    · exact .inr (.inr ⟨o, hH.mem_iff.mpr ho, h⟩)
+  · unfold SepH Apart at h ⊢
+    omega
+
 end
 
 end

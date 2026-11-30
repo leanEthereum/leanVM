@@ -34,7 +34,7 @@ macro "leaf_x " h:term:max " [" ts:Lean.Parser.Tactic.simpLemma,* "]" " [" fs:te
 
 /-- `walk_keep hp w hwf hpc hm (stops [s₁, …])? as st hm hc hpc`: `walk_open` without refuting leaves (its `leaf_only`
 under `all_goals` admits a leaf it cannot refute, with an error). -/
-syntax "walk_keep " term:max term:max term:max term:max term:max (" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")?
+syntax "walk_keep " term:max term:max term:max term:max term:max (&" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")?
   " as " ident ident ident ident : tactic
 
 macro_rules

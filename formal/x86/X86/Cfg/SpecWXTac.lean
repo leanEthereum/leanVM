@@ -19,7 +19,7 @@ open X86.Sym
 /-- `walk_openWX hp w hwf cov hpc hm (stops [s₁, …])? [rws] [facts] (as st hm hc hpc)?`: `walk_open` over
 `walk_thenWX`, `cov` the leaves' write cover. -/
 syntax "walk_openWX " term:max term:max term:max term:max term:max term:max
-  (" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")? " [" Lean.Parser.Tactic.simpLemma,* "]" " [" term,* "]"
+  (&" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")? " [" Lean.Parser.Tactic.simpLemma,* "]" " [" term,* "]"
   (" as " ident ident ident ident)? : tactic
 
 macro_rules

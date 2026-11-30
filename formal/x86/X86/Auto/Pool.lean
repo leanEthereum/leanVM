@@ -211,11 +211,11 @@ theorem mapped_at {d : DataMem} {x a : BitVec 64} {n : Nat} (hm : Mapped d x n) 
   obtain ⟨i, hi, rfl⟩ := addr_of_range h'.1 h'.2
   exact hm i hi
 
-/-- **A byte of ranges of a cut whose regions are the frame and the header** (each range inside its region, decided):
-in the stack window or the header. -/
+/-- **A byte of ranges of a cut whose regions 0 and 1 are the frame and the header** (each range inside one of them,
+decided): in the stack window or the header. -/
 theorem inLim_mc {O : List (BitVec 64 × Nat)} (hA : At2H k m0 fsz O A P g st) (hw : AllocWin m0 fsz c)
-    (hrs : A.rs = [(17, fsz + 8), (5, 24)])
-    {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => decide (q.2.2 ≤ sizeAt A.toCut q.1)) = true)
+    (hr0 : A.rs[0]? = some (17, fsz + 8)) (hr1 : A.rs[1]? = some (5, 24))
+    {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt A.toCut q.1)) = true)
     {a : BitVec 64} (h : InLim (A.envAt k g st.data) lim a) :
     InRange (winBase m0 fsz c) (stack + c + fsz + 8) a ∨ InRange (outOf m0) 24 a := by
   have hsp := hw.sp
@@ -226,28 +226,30 @@ theorem inLim_mc {O : List (BitVec 64 × Nat)} (hA : At2H k m0 fsz O A P g st) (
   have hbA : (A.regions g)[q.1]? = some (b, sz) := hb
   have hq' := of_decide_eq_true (List.all_eq_true.mp hlim q hq)
   rw [sizeAt_of hbA] at hq'
-  rw [Cut.regions_get, hrs] at hbA
+  rw [Cut.regions_get] at hbA
   match hq1 : q.1, hbA with
   | 0, hbA =>
-    simp only [List.getElem?_cons_zero, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hbA
+    rw [hr0] at hbA
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hbA
     obtain ⟨rfl, rfl⟩ := hbA
     rw [Fixed.frame hA.fixed, toNat_below (by omega)] at h1 h2
     exact .inl ((inRange_iff (by omega)).mpr (by omega))
   | 1, hbA =>
-    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-      Prod.mk.injEq] at hbA
+    rw [hr1] at hbA
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hbA
     obtain ⟨rfl, rfl⟩ := hbA
-    have hn := hA.wf.noWrap 1 (g 5) 24 (by show (A.regions g)[1]? = some (g 5, 24); rw [Cut.regions_get, hrs]; rfl)
+    have hn := hA.wf.noWrap 1 (g 5) 24 (by show (A.regions g)[1]? = some (g 5, 24); rw [Cut.regions_get, hr1]; rfl)
     unfold NoWrap at hn
     rw [show outOf m0 = g 5 from (Fixed.rdi hA.fixed).symm]
     exact .inr ((inRange_iff hn).mpr ⟨by omega, by omega⟩)
-  | r + 2, hbA => simp at hbA
+  | r + 2, _ => omega
 
 /-- **`DispEntry` at a leaf** of a cut whose regions are the frame and the header, no heap range, its writes inside
 its regions (decided). -/
 theorem dispEntry_of (hA : At2H k m0 fsz (allocO m0 fsz c ++ J) A P g st) (hJ : J1 m0 J) (hw : AllocWin m0 fsz c)
-    (hrs : A.rs = [(17, fsz + 8), (5, 24)]) (hH : A.heap = [])
-    (hlim : (A.dirty ++ limOf S).all (fun q => decide (q.2.2 ≤ sizeAt A.toCut q.1)) = true) {d : MachineData}
+    (hr0 : A.rs[0]? = some (17, fsz + 8)) (hr1 : A.rs[1]? = some (5, 24)) (hH : A.heap = [])
+    (hlim : (A.dirty ++ limOf S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt A.toCut q.1)) = true)
+    {d : MachineData}
     (hk : Kept m0.dmem d.dmem) (hf : SameOutside m0.dmem d.dmem (LeafFoot A k g st.data (allocO m0 fsz c ++ J) S))
     (hr : rspOf d = rspOf m0 - BitVec.ofNat 64 fsz) (hfs : d.regs.fsBase = m0.regs.fsBase) :
     DispEntry fsz c m0 d := by
@@ -256,7 +258,7 @@ theorem dispEntry_of (hA : At2H k m0 fsz (allocO m0 fsz c ++ J) A P g st) (hJ : 
   have hnw := hw.nw
   unfold NoWrap at hnw
   rcases h with h | ⟨o, ho, h⟩ | ⟨o, ho, _⟩
-  · rcases inLim_mc hA hw hrs hlim h with h | h
+  · rcases inLim_mc hA hw hr0 hr1 hlim h with h | h
     · exact .inr (.inl h)
     · exact .inl h
   · rcases List.mem_append.mp ho with ho | ho
@@ -331,12 +333,13 @@ theorem MCWin.mapped (hW : MCWin fsz c m) {a : BitVec 64}
 /-- **Bytes not data memory at the entry are kept by a leaf** of a cut whose regions are the frame and the header. -/
 theorem leaf_fresh [XHost] {k : Nat} {O : List (BitVec 64 × Nat)} {A : Cut2H}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState} {S : SState}
-    {d' : MachineData} (hW : MCWin fsz c m) (hA : At2H k m fsz O A P g st) (hrs : A.rs = [(17, fsz + 8), (5, 24)])
-    (hlim : (limOf S).all (fun q => decide (q.2.2 ≤ sizeAt A.toCut q.1)) = true)
+    {d' : MachineData} (hW : MCWin fsz c m) (hA : At2H k m fsz O A P g st) (hr0 : A.rs[0]? = some (17, fsz + 8))
+    (hr1 : A.rs[1]? = some (5, 24))
+    (hlim : (limOf S).all (fun q => decide (q.1 < 2 ∧ q.2.2 ≤ sizeAt A.toCut q.1)) = true)
     (hm : Match (A.envAt k g st.data) S d') {a : BitVec 64} (ha : m.dmem.get? a = none) :
     d'.dmem.get? a = st.data.dmem.get? a :=
   hm.sameOutside_within hA.wf (writesWithin_limOf S) a fun h => by
-    have := hW.mapped (inLim_mc hA hW.win hrs hlim h)
+    have := hW.mapped (inLim_mc hA hW.win hr0 hr1 hlim h)
     rw [ha] at this
     cases this
 
@@ -548,7 +551,7 @@ theorem inline_of_amb [XHost] {d : MachineData} {D : Nat} {F : Family} (hW : MCW
 /-- **The wrapper's footprint at its return**: the frame, the allocator's outer ranges and `J`, the header (region 1)
 are the header, the stack window, the registry, bytes not data memory at the entry. -/
 theorem mc_frame {J : List (BitVec 64 × Nat)} (hW : MCWin fsz c m) (hJ : J1 m J) {g : Nat → BitVec 64}
-    {A : Cut2H} (hrs : A.rs = [(17, fsz + 8), (5, 24)]) (hfx : Fixed m fsz g) {a : BitVec 64}
+    {A : Cut2H} (hr1 : A.rs[1]? = some (5, 24)) (hfx : Fixed m fsz g) {a : BitVec 64}
     (h : Foot m fsz (allocO m fsz c ++ J) [] a ∨ ∃ r ∈ [1], ∃ b n, (A.regions g)[r]? = some (b, n) ∧ InRange b n a) :
     InRange (outOf m) 24 a ∨ InRange (winBase m fsz c) (stack + c + fsz) a ∨ InRange base size a ∨
       m.dmem.get? a = none := by
@@ -576,9 +579,8 @@ theorem mc_frame {J : List (BitVec 64 × Nat)} (hW : MCWin fsz c m) (hJ : J1 m J
   · cases ho
   · rw [List.mem_singleton] at hr
     subst hr
-    rw [Cut.regions_get, hrs] at hb
-    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some, Option.some.injEq,
-      Prod.mk.injEq] at hb
+    rw [Cut.regions_get, hr1] at hb
+    simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hb
     obtain ⟨rfl, rfl⟩ := hb
     rw [show g 5 = outOf m from Fixed.rdi hfx] at h
     exact .inl h

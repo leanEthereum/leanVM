@@ -82,7 +82,7 @@ macro_rules
 
 /-- `auto_to hA B P' [l…] (with σ)?`: a leaf at cut `B` (`leafTo`, `σ` the edge's substitution, `[]` by default,
 `named` from the entry). -/
-syntax "auto_to " term:max term:max term:max " [" term,* "]" (" with " term:max)? (" pre " "(" tacticSeq ")")? :
+syntax "auto_to " term:max term:max term:max " [" term,* "]" (" with " term:max)? (&" pre " "(" tacticSeq ")")? :
   tactic
 
 macro_rules
@@ -102,7 +102,7 @@ macro_rules
 
 /-- `auto_toH hA B P' [l…] (with σ)?`: a leaf at cut `B` with an element region (`leafToH`); the region's place is
 left first. -/
-syntax "auto_toH " term:max term:max term:max " [" term,* "]" (" with " term:max)? (" pre " "(" tacticSeq ")")? :
+syntax "auto_toH " term:max term:max term:max " [" term,* "]" (" with " term:max)? (&" pre " "(" tacticSeq ")")? :
   tactic
 
 macro_rules
@@ -122,7 +122,7 @@ macro_rules
 
 /-- `auto_add hA B P' [l…] (with σ)?`: a leaf at cut `B` with one more heap range (`leafAdd`); the range's ends named
 by the edge's ghosts, its facts and `B`'s by `auto_vc`. -/
-syntax "auto_add " term:max term:max term:max " [" term,* "]" (" with " term:max)? (" pre " "(" tacticSeq ")")? :
+syntax "auto_add " term:max term:max term:max " [" term,* "]" (" with " term:max)? (&" pre " "(" tacticSeq ")")? :
   tactic
 
 macro_rules

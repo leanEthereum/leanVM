@@ -143,7 +143,7 @@ end
 /-- `walk_open_fs hx hp w hwf hpc hm (stops [s₁, …])? [rws] [facts] as st hm hc hpc hfs`: `walk_open` by
 `walkThenFs`, each leaf also with `hfs`, its FS base the start's. -/
 syntax "walk_open_fs " term:max term:max term:max term:max term:max term:max
-  (" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")? " [" Lean.Parser.Tactic.simpLemma,* "]" " [" term,* "]"
+  (&" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")? " [" Lean.Parser.Tactic.simpLemma,* "]" " [" term,* "]"
   " as " ident ident ident ident ident : tactic
 
 macro_rules

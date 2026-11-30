@@ -101,7 +101,7 @@ def infer1O (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
   | .carve src g x sz h => (cs[src]?).map fun A =>
     let c := carveCut A g x sz h
     { c with ret := retOf sk.code sk.jumps sk.stops c }
-  | c@(.head _ _ init _ forms _) => (sk.infer1 cs j c).map fun B => if forms.isEmpty then B else
+  | c@(.head _ _ init _ forms _ _) => (sk.infer1 cs j c).map fun B => if forms.isEmpty then B else
     { B with regs := B.regs.filter fun q => !(init.any fun p => q.2 == .var p.1) }
   | c => sk.infer1 cs j c
 

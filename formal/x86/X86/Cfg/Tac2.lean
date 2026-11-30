@@ -114,7 +114,7 @@ macro_rules
 /-- `walk_open hp w hwf hpc hm (stops [s₁, …])? [rws] [facts] (as st hm hc hpc)?`: `walk_then` over `w`, the calls'
 return addresses by the stop facts, each leaf opened (`st'`, `hm'`, `hc`, `hpc'` or the names given, the stop
 rewritten in `hpc'`, still a `Stop.Ok`), the leaves `leaf_only hc [rws] [facts]` refutes closed. -/
-syntax "walk_open " term:max term:max term:max term:max term:max (" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")?
+syntax "walk_open " term:max term:max term:max term:max term:max (&" stops " "[" Lean.Parser.Tactic.simpLemma,* "]")?
   " [" Lean.Parser.Tactic.simpLemma,* "]" " [" term,* "]" (" as " ident ident ident ident)? : tactic
 
 macro_rules

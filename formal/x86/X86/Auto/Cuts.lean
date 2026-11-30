@@ -25,9 +25,10 @@ inductive CutKind where
   values born here with their values at the first edge, element regions `(g, sz, h)` placed here (base ghost `g` a
   named value, heap range `h`), affine forms over the named values the loop steps (`q + 24 j`), preferred as
   locations (at the first edge they may coincide with a named value, `j = 0`), the cuts whose edges into it are
-  feasible (the first defines it; `[]`: every walked cut). -/
+  feasible (the first defines it; `[]`: every walked cut), the named values its loop steps (`none`: `Skel.stepped`). -/
   | head (k : Nat) (heap : Option (List (Sym × Sym)) := none) (init : List (Nat × Sym) := [])
       (elems : List (Nat × Nat × Nat) := []) (forms : List Sym := []) (srcs : List Nat := [])
+      (stepped : Option (List Nat) := none)
   /-- Back from the call the walk from cut `src` reaches, its results `res`, its heap ranges (`none`: `src`'s), the
   named values born at the call `born` (ghost, term over `src`'s environment: a value loaded before the call and
   kept in a callee-saved register, e.g. `.un .trunc .W32 (.load 1 72 4)`; the rule's `σ0`), and words the callee
@@ -42,6 +43,7 @@ inductive CutKind where
   instruction after a pointer is loaded); inferred as a head is, its fields as `.head`'s. -/
   | stop (i : Nat) (heap : Option (List (Sym × Sym)) := none) (init : List (Nat × Sym) := [])
       (elems : List (Nat × Nat × Nat) := []) (forms : List Sym := []) (srcs : List Nat := [])
+      (stepped : Option (List Nat) := none)
   /-- Cut `src` with one more heap range `e` (`At2H.outToHeap`, `At2H.addHeap`), no instruction; walks start here. -/
   | heapAdd (src : Nat) (e : Sym × Sym)
   /-- Cut `src` without its last heap range (`At2H.heapToOut`), no instruction; walks start here. -/
@@ -66,7 +68,7 @@ structure Skel where
   dirty : List (Nat × Nat × Nat) := []
   /-- The named values loops step (`some l`): on an edge from a cut after the entry into a head, every other named
   value is kept as it is (`keepσ`), instead of solved from the leaf (`solveσ` may rebind a loop-invariant value
-  located only inside a pointer). `none`: solved. -/
+  located only inside a pointer). `none`: solved. A head's own `stepped` overrides it. -/
   stepped : Option (List Nat) := none
   /-- The directives walks stop at, when not the loop heads and the `.stop` cuts (`some l`): inner loops whose
   frame accesses are indexed by their counter are unrolled by walks that do not stop at their heads. -/
@@ -75,6 +77,11 @@ structure Skel where
   aligned vector moves at its offsets takes `fsz` with its base so aligned (`fsz ≡ 8 mod 16` for `align = 4`, the
   calls' return slot then at offset 8). -/
   align : Nat := 0
+  /-- Hook: the named values kept as they are on an edge from cut `s` into head `j` (template `A`): `keepAt j s A`
+  replaces `keepσ`'s rule (`stepped`). -/
+  keepAt : Option (Nat → Nat → Cut2H → List (Nat × Sym)) := none
+  /-- Hook: head `j`'s defining edge (`some s`), replacing `defSrc`'s (the edge locating the most named values). -/
+  defAt : Option (Nat → Option Nat) := none
   cuts : List CutKind
 
 /-- `x` in an increasing list without repetition. -/
@@ -196,8 +203,8 @@ def leaves (c : Cut2H) : List Leaf :=
 
 /-- Every heap range the skeleton names. -/
 def heaps : List (Sym × Sym) := sk.heap ++ sk.cuts.flatMap fun c => match c with
-  | .head _ (some h) _ _ _ _ => h
-  | .stop _ (some h) _ _ _ _ => h
+  | .head _ (some h) _ _ _ _ _ => h
+  | .stop _ (some h) _ _ _ _ _ => h
   | .heapAdd _ e => [e]
   | .call _ _ (some h) _ _ => h
   | .callRet _ _ (some h) _ _ => h
@@ -210,8 +217,8 @@ def live : List (Nat × Sym) := sk.named.filter fun p =>
 
 /-- Every named value a cut after the entry keeps: the live entry ones, those born at a head, the results. -/
 def kept : List (Nat × Sym) := keepNamed (sk.live ++ sk.cuts.flatMap fun c => match c with
-  | .head _ _ init _ _ _ => init
-  | .stop _ _ init _ _ _ => init
+  | .head _ _ init _ _ _ _ => init
+  | .stop _ _ init _ _ _ _ => init
   | .call _ res _ born resM => res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
   | .callRet _ res _ born resM =>
     res.map (fun q => (q.2, Sym.var q.2)) ++ born ++ resM.map fun q => (q.2.2, .var q.2.2)
@@ -290,14 +297,14 @@ def unPtrs (nm : List (Nat × Sym)) (forms : List Sym) (A : Cut2H) (S : SState) 
 /-- The named values born at the skeleton's head `j` (its own, so two heads at one directive, a loop unrolled, each
 have theirs). -/
 def initOf (j : Nat) : List (Nat × Sym) := match sk.cuts[j]? with
-  | some (.head _ _ init _ _ _) => init
-  | some (.stop _ _ init _ _ _) => init
+  | some (.head _ _ init _ _ _ _) => init
+  | some (.stop _ _ init _ _ _ _) => init
   | _ => []
 
 /-- The cuts whose edges into the skeleton's head `j` are feasible (`[]`: all). -/
 def srcsOf (j : Nat) : List Nat := match sk.cuts[j]? with
-  | some (.head _ _ _ _ _ srcs) => srcs
-  | some (.stop _ _ _ _ _ srcs) => srcs
+  | some (.head _ _ _ _ _ srcs _) => srcs
+  | some (.stop _ _ _ _ _ srcs _) => srcs
   | _ => []
 
 /-- An edge from cut `s` into the skeleton's head `j` is one the proof takes. -/
@@ -309,7 +316,9 @@ def reaching (cs : List Cut2H) (j i : Nat) : List Nat := (sk.srcsOf j ++ List.ra
 
 /-- A head's defining edge: the reaching cut whose edge locates the most named values in `B`'s inference (`B`
 itself was inferred from it), the first among equals. -/
-def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat :=
+def defSrc (cs : List Cut2H) (j i : Nat) : Option Nat := match sk.defAt with
+  | some f => f j
+  | none =>
   let rs := sk.reaching cs j i
   let score : Nat → Nat := fun s => match cs[s]? with
     | some c => (((sk.leaves c).find? fun lf : Leaf => lf.stop == Stop.at i).map fun lf : Leaf =>
@@ -357,10 +366,10 @@ def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym)))
 
 /-- Cut `j + 1`'s template from the current ones `cs` (entry first). -/
 def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
-  | .head k heap init elems forms srcs => do
+  | .head k heap init elems forms srcs _ => do
     let hd ← (heads sk.code sk.jumps)[k]?
     sk.inferHead cs j hd heap init elems forms srcs
-  | .stop i heap init elems forms srcs => sk.inferHead cs j i heap init elems forms srcs
+  | .stop i heap init elems forms srcs _ => sk.inferHead cs j i heap init elems forms srcs
   | .call src res heap born resM => do
     let A ← cs[src]?
     let lf ← (sk.leaves A).find? fun lf => match lf.stop with
@@ -388,10 +397,18 @@ def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
     let c := carveTemplate A g x sz h
     some { c with ret := retOf sk.code sk.jumps sk.stops c sk.align }
 
+/-- The named values head `j` steps: its own `stepped`, else the skeleton's. -/
+def steppedOf (j : Nat) : Option (List Nat) := match sk.cuts[j]? with
+  | some (.head _ _ _ _ _ _ (some st)) => some st
+  | some (.stop _ _ _ _ _ _ (some st)) => some st
+  | _ => sk.stepped
+
 /-- On an edge from cut `s` (after the entry) into the skeleton's head `j`: the named values kept as they are (every
-kept one `A` locates but the stepped and the born, `Skel.stepped`). The proof's edge decision takes the same `σ0`
+kept one `A` locates but the stepped and the born, `steppedOf`). The proof's edge decision takes the same `σ0`
 (`idσ [..]`). -/
-def keepσ (j s : Nat) (A : Cut2H) : List (Nat × Sym) := match sk.stepped with
+def keepσ (j s : Nat) (A : Cut2H) : List (Nat × Sym) := match sk.keepAt with
+  | some f => f j s A
+  | none => match sk.steppedOf j with
   | some st => if sk.isEntry s then [] else
     idσ ((sk.kept.map (·.1)).filter fun v => !st.contains v && !(sk.initOf j).any (·.1 == v) && (locN A).contains v)
   | none => []
@@ -443,6 +460,15 @@ open Lean Elab Command
 public meta def addCuts (names : List Name) (cs : List Cut2H) : CommandElabM Unit := do
   unless names.length == cs.length do throwError "auto_cuts: {names.length} names for {cs.length} cuts"
   for (n, c) in names.zip cs do addCut n c
+
+/-- `auto_cuts_from [c₁, …, cₙ] := cs`: the templates `cs` (a `List Cut2H` computed by a custom inference), as the
+definitions `c₁ … cₙ`. Every use is checked: each edge the proof takes is a kernel decision. -/
+syntax (name := autoCutsFrom) "auto_cuts_from " "[" ident,* "]" " := " term : command
+
+macro_rules
+  | `(auto_cuts_from [$ns,*] := $t) => do
+    let names := ns.getElems.toList.map (·.getId)
+    `(#eval show Lean.Elab.Command.CommandElabM Unit from X86.Auto.addCuts $(quote names) ($t))
 
 /-- `auto_cuts [c₁, …, cₙ] := sk`: the templates of the skeleton `sk`'s cuts, as the definitions `c₁ … cₙ`. -/
 syntax (name := autoCutsCmd) "auto_cuts " "[" ident,* "]" " := " term : command

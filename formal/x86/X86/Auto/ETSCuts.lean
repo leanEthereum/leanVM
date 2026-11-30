@@ -99,7 +99,7 @@ def keepσ (j s : Nat) : List (Nat × Sym) :=
 /-- Each head's defining edge: the first in its `srcs` (`Skel.defSrc` takes the one locating the most values, here
 the back edge). -/
 def defAt (j : Nat) : Option Nat := match sk.cuts[j]? with
-  | some (.stop _ _ _ _ _ (s :: _)) => some s
+  | some (.stop _ _ _ _ _ (s :: _) _) => some s
   | _ => none
 
 /-- `Skel.inferHead` from `defAt`. -/
@@ -115,7 +115,7 @@ def inferHead (cs : List Cut2H) (j hd : Nat) (heap : Option (List (Sym × Sym)))
 
 /-- `Skel.infer1` with `inferHead`. -/
 def infer1 (cs : List Cut2H) (j : Nat) : CutKind → Option Cut2H
-  | .stop i heap init elems forms _ => inferHead cs j i heap init elems forms
+  | .stop i heap init elems forms _ _ => inferHead cs j i heap init elems forms
   | c => sk.infer1 cs j c
 
 /-- `Skel.prune1` with `keepσ`, every edge pruning (the heads' `srcs` are the feasible edges). -/
