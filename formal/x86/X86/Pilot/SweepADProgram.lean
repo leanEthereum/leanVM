@@ -9,6 +9,8 @@ public import X86.Pilot.ADEqT
 public import X86.Pilot.ADChild5
 public import X86.Pilot.ADGrind16
 public import X86.Pilot.ADLow14
+public import X86.Pilot.ADHigh9
+public import X86.Pilot.ADWt8
 public import X86.Pilot.SweepST2Program
 public import X86.Pilot.FromElemLvProgram
 public import X86.Pilot.SweepDRdProgram
@@ -65,21 +67,35 @@ theorem adCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   mal := hlibc.mallocOk
   fr := hlibc.free
 
+/-- `round`'s contract with the held-challenge word zero and every other registry entry kept (`ADHigh.PostZ`), at its
+address: `DRd.Post` does not state these two yet. -/
+def RdZProg [XHost] [AllocModel] (Kc : Nat) : Prop :=
+  Spec (Host.addrOf X86.Code.F.Deferred_round.offset) (DRd.Pre Kc) fun m m' => DRd.Post Kc m m' ∧
+    word m'.dmem (RoundAD.selfOf m) = 0 ∧
+    ∀ q, (m.dmem.get? q).isSome → ¬InAny (RoundAD.blks m) q →
+      AllocModel.live m'.dmem q = AllocModel.live m.dmem q
+
+theorem rdZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {Kc : Nat} (hz : RdZProg Kc) : ADHigh.RdZ Kc :=
+  Spec.at_entry (X86.Code.F.Deferred_round.placed h) X86.Code.F.Deferred_round.entry_at
+    (Spec.post (Spec.pre (show Spec _ _ _ from hz) fun _ hp => ⟨hp.rd, hp.g0, hp.u2, hp.kLo, hp.rcNw, hp.tG, hp.hG⟩)
+      fun _ _ _ hq => hq)
+
 /-- `aggregation::deferred::aggregate_deferred_claims::<StableProver>`: its contract at its address in the program,
 its proved callees discharged (`Hints::push` with a window of at least 328 bytes, a nonempty registry), libc's
-allocator succeeding; given `dispatch`'s contract and the interface's steps but the entry, a child, the grind and a
-low weight (`ADEntry.entryOk`, `ADChild.childOk`, `ADGrind.grindOk`, `ADLow.lowOk`). -/
+allocator succeeding; given `dispatch`'s contract, `round`'s with the two facts `DRd.Post` lacks (`RdZProg`, `480`
+bytes of its stack), and the interface's steps but the entry, a child, the grind, a low weight, a weight and a high
+round (`ADEntry.entryOk`, `ADChild.childOk`, `ADGrind.grindOk`, `ADLow.lowOk`, `ADWt.weightOk`,
+`ADHigh.highRoundOk`). -/
 theorem aggregateDeferredClaims [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D)
-    (hsz : 0 < AllocModel.size) (hKc : 328 ≤ Kc)
+    (hsz : 0 < AllocModel.size) (hKc : 328 ≤ Kc) (hK480 : 480 ≤ Kc) (hz : RdZProg Kc)
     (hr : ADCuts.LowRoundOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
-    (hw : ADCuts.WeightOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
-    (hh : ADCuts.HighRoundOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
     (hx : ADCuts.ExitOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D) :
     Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (ADDefs.Pre K Kc) (ADDefs.Post K) :=
   ADCuts.spec (X86.Code.F.Deferred_aggregate_deferred_claims.placed h)
     (adCalls h hlibc hd fun hs => hintsPushH h hlibc hsz hKc hs)
-    ⟨ADEntry.entryOk, ADChild.childOk, ADGrind.grindOk, ADLow.lowOk, hr, hw, hh, hx⟩
+    ⟨ADEntry.entryOk, ADChild.childOk, ADGrind.grindOk, ADLow.lowOk, hr, ADWt.weightOk,
+      ADHigh.highRoundOk (rdZ h hz) hK480, hx⟩
 
 end
 
