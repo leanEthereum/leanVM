@@ -33,7 +33,7 @@ variable [XHost]
 
 theorem pk_walk (hpre : Pre m) {l : Nat} {d d' : MachineData} {lim : List (Nat × Nat × Nat)}
     (hf : SameOutside d.dmem d'.dmem (WY m lim)) (hl : pkLim lim = true) (h : PK m i l d)
-    (rbp : d'.regs.get64 .rbp = d.regs.get64 .rbp) (r12 : d'.regs.get64 .r12 = d.regs.get64 .r12) : PK m i l d' := by
+    (rbp : d'.regs.get64 .rbp = d.regs.get64 .rbp) : PK m i l d' := by
   simp only [pkLim, Bool.and_eq_true] at hl
   obtain ⟨⟨⟨⟨⟨⟨hw, h16⟩, h72⟩, h88⟩, h144⟩, h784⟩, h1216⟩ := hl
   have hw' := fun o (ho : o ∈ [56, 64, 80, 128, 248, 424, 440, 448, 456]) => List.all_eq_true.mp hw o ho
@@ -42,7 +42,7 @@ theorem pk_walk (hpre : Pre m) {l : Nat} {d d' : MachineData} {lim : List (Nat �
     ⟨by rw [bytes_walk hpre hf h16]; exact h.kf.tr, by rw [bytes_walk hpre hf h72]; exact h.kf.ly,
       by rw [bytes_walk hpre hf h88]; exact h.kf.lf, ws_walk' hpre hf h.kf.ws (by simp [hw'])⟩,
     h.cw, ws_walk' hpre hf h.ws (by simp [hw']), by rw [bytes_walk hpre hf h144]; exact h.leaf,
-    dg_walk hpre hf h1216 h.dg, rbp.trans h.rbp, r12.trans h.r12⟩
+    dg_walk hpre hf h1216 h.dg, rbp.trans h.rbp⟩
 
 omit [XHost] in
 /-- A byte fresh since the head through a frame walk. -/

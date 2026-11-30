@@ -217,7 +217,7 @@ structure X974 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (s
   lk : LK m i l st.data
   lf : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 1280) 16 = lfB m i l
 
-/-- The pushes' common facts: the leaf at 144, the digits at 1216; RBP 1, R12 1216. -/
+/-- The pushes' common facts: the leaf at 144, the digits at 1216; RBP 1. -/
 structure PK (m : MachineData) (i l : Nat) (d : MachineData) : Prop where
   lf : LF m i l d.dmem
   kf : KF m i l d.dmem
@@ -226,13 +226,13 @@ structure PK (m : MachineData) (i l : Nat) (d : MachineData) : Prop where
   leaf : bytesOf d.dmem (SP m + BitVec.ofNat 64 144) 16 = lfB m i l
   dg : DgAt d.dmem (SP m + BitVec.ofNat 64 1216) (enL m i l)
   rbp : d.regs.get64 .rbp = 1
-  r12 : d.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
 
-/-- The registers before the digits' pushes: R13 1231, R14 2240, R15 176. -/
+/-- The registers before the digits' pushes: R13 1231, R14 2240, R15 176, R12 1216. -/
 structure PR (m : MachineData) (d : MachineData) : Prop where
   r13 : d.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
   r14 : d.regs.get64 .r14 = SP m + BitVec.ofNat 64 2240
   r15 : d.regs.get64 .r15 = SP m + BitVec.ofNat 64 176
+  r12 : d.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
 
 /-- **Back from `exponent_bytes(counter)`** (1019): its vector at 2240; RBX 2240. -/
 structure X1019 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where
@@ -277,7 +277,8 @@ structure X1038 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) st
   gk : GK m i l g d0 st.data
 
-/-- **Back from the hint's `malloc`** (1043): the block fresh, R12 and R15 the hint's words. -/
+/-- **Back from the hint's `malloc`** (1043): the block fresh and apart from the hints' blocks, R12 and R15 the hint's
+words. -/
 structure X1043 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1043)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) st
@@ -285,6 +286,7 @@ structure X1043 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat)
   r12 : st.data.regs.get64 .r12 = word st.data.dmem (st.data.regs.get64 .rbx)
   r15 : st.data.regs.get64 .r15 = word st.data.dmem (st.data.regs.get64 .rbx + BitVec.ofNat 64 8)
   blk' : Fresh0 d0 st.data.dmem (st.data.regs.get64 .rax) 16
+  sep : BSep m st.data.dmem (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) (st.data.regs.get64 .rax) 16
 
 /-- **Back from the hint's push** (1055). -/
 structure X1055 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat) (st : MachineState) : Prop where
@@ -366,13 +368,14 @@ structure X1092 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l z : Nat)
   tz : TZ m i l z st.data
   cur : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 144) 16 = tcur m.dmem (sT m i) l (lfB m i l) (z - 1)
 
-/-- **Back from the node's `malloc`** (1109): the block fresh, the children at 320. -/
+/-- **Back from the node's `malloc`** (1109): the block fresh and apart from the hints' blocks, the children at 320. -/
 structure X1109 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l z : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1109)
   sh : SH m i d0 (hsT m i l (z - 1)) st
   tz : TZ m i l z st.data
   ch : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 320) 32 = (tch m i l z).1 ++ (tch m i l z).2
   blk : Fresh0 d0 st.data.dmem (st.data.regs.get64 .rax) 32
+  sep : BSep m st.data.dmem (hsT m i l (z - 1)) (st.data.regs.get64 .rax) 32
 
 /-- **Back from the siblings' push** (1123). -/
 structure X1123 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l z : Nat) (st : MachineState) : Prop where

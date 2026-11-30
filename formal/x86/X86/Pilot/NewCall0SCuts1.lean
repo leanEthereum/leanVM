@@ -45,6 +45,10 @@ def Fresh0 (d0 d : DataMem) (p : BitVec 64) (n : Nat) : Prop := p ≠ 0 ∧ FB d
 
 variable [XHost]
 
+/-- A block apart from the hints' blocks at `SP m + 96`. -/
+def BSep (m : MachineData) (d : DataMem) (hs : List Strm) (p : BitVec 64) (n : Nat) : Prop :=
+  ∀ x ∈ hBlksOf d (SP m + BitVec.ofNat 64 96) hs, x.2 ≠ 0 → Apart p n x.1 x.2
+
 /-- **What every cut keeps**. -/
 structure SB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   rng : nC m + nX m ≤ i ∧ i < eOf m
@@ -235,6 +239,25 @@ structure FZ (m : MachineData) (i : Nat) (c z : Nat) (d : MachineData) : Prop wh
   r14 : d.regs.get64 .r14 = BitVec.ofNat 64 z
   r12 : d.regs.get64 .r12 = fpA (sT m i) c (z - 1)
 
+/-- `FT`'s memory: the phase's words and leaves, the bottom key, the roots before `c`. -/
+structure FTm (m : MachineData) (i : Nat) (c : Nat) (d : DataMem) : Prop where
+  ws : WordsAt d (SP m) (tF m i)
+  lv : LvAt m i d (SP m + BitVec.ofNat 64 584)
+  lt : c < 24
+  tr : bytesOf d (SP m + BitVec.ofNat 64 40) 8 = be64 (tr0 m.dmem (sT m i))
+  lf : bytesOf d (SP m + BitVec.ofNat 64 32) 4 = be32 (lf0 m.dmem (sT m i))
+  rt : RtAt m i d (SP m + BitVec.ofNat 64 1216) c
+
+/-- `FZ` with `FT`'s registers left out: while the children are in RBP, R15, R13 and RBX (704 to 740). -/
+structure FZm (m : MachineData) (i : Nat) (c z : Nat) (d : MachineData) : Prop where
+  ft : FTm m i c d.dmem
+  lo : 1 ≤ z
+  hi : z ≤ 10
+  ws : WordsAt d.dmem (SP m) [(16, BitVec.ofNat 64 (10 - z)), (24, BitVec.ofNat 64 (leafS m.dmem (sT m i) c)),
+    (48, BitVec.ofNat 64 c), (72, fpA (sT m i) c 0)]
+  r14 : d.regs.get64 .r14 = BitVec.ofNat 64 z
+  r12 : d.regs.get64 .r12 = fpA (sT m i) c (z - 1)
+
 /-- Height `z`'s children over tree `c`'s node below. -/
 def fch (m : MachineData) (i c z : Nat) : List UInt8 × List UInt8 :=
   fkids m.dmem (sT m i) c (fcur m.dmem (sT m i) c (z - 1)) (z - 1)
@@ -247,32 +270,37 @@ structure X682 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c z : Nat) 
   cur : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 896) 16 = fcur m.dmem (sT m i) c (z - 1)
   r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 896
 
-/-- **Back from the node's `malloc`** (704): the block fresh, the children at 320 and in RBP, R15, R13, RBX. -/
+/-- **Back from the node's `malloc`** (704): the block fresh and apart from the hints' blocks, the children at 320 and
+in RBP, R15, R13, RBX. -/
 structure X704 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c z : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 704)
   sh : SH m i d0 (hsNode m.dmem (sT m i) c (z - 1) (hsF m.dmem (sT m i) c)) st
-  fz : FZ m i c z st.data
+  fz : FZm m i c z st.data
   ch : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 320) 32 = (fch m i c z).1 ++ (fch m i c z).2
   w : [st.data.regs.get64 .rbp, st.data.regs.get64 .r15, st.data.regs.get64 .r13, st.data.regs.get64 .rbx] =
     (List.range 4).map fun j => word st.data.dmem (SP m + BitVec.ofNat 64 (320 + 8 * j))
   blk : Fresh0 d0 st.data.dmem (st.data.regs.get64 .rax) 32
+  sep : BSep m st.data.dmem (hsNode m.dmem (sT m i) c (z - 1) (hsF m.dmem (sT m i) c))
+    (st.data.regs.get64 .rax) 32
 
 /-- **Back from the node's push** (720): the streams through `z` nodes, the children at 320. -/
 structure X720 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c z : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 720)
   sh : SH m i d0 (hsNode m.dmem (sT m i) c z (hsF m.dmem (sT m i) c)) st
-  fz : FZ m i c z st.data
+  fz : FZm m i c z st.data
   ch : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 320) 32 = (fch m i c z).1 ++ (fch m i c z).2
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
-/-- **Back from the node** (740): the node at 896; R15 `10 - z`. -/
+/-- **Back from the node** (740): the node at 896; R15 `10 - z`, RBP the tuple, RBX 2240. -/
 structure X740 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c z : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 740)
   sh : SH m i d0 (hsNode m.dmem (sT m i) c z (hsF m.dmem (sT m i) c)) st
-  fz : FZ m i c z st.data
+  fz : FZm m i c z st.data
   cur : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 896) 16 = fcur m.dmem (sT m i) c z
   r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 896
   r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (10 - z)
+  rbp : st.data.regs.get64 .rbp = sT m i
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
 /-- **Back from the roots' copy** (761): the roots at 1216 and 2240. -/
 structure X761 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

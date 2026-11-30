@@ -9,6 +9,9 @@ public import X86.Pilot.NewCall0SSteps8
 public import X86.Pilot.NewCall0SSteps9
 public import X86.Pilot.NewCall0SSteps10
 public import X86.Pilot.NewCall0SSteps11
+public import X86.Pilot.NewCall0SSteps12
+public import X86.Pilot.NewCall0SSteps13
+public import X86.Pilot.NewCall0SSteps14
 
 /-!
 # `__aggregate_with`'s witness task in the program, its leanXMSS and leanSPHINCS arms by steps
@@ -17,7 +20,8 @@ public import X86.Pilot.NewCall0SSteps11
 `NewCall0XModel.RVg` with a leanSPHINCS slot's `lean_sphincs_hints` result (`NewCall0SModel.RVs`), the precondition
 `NewCall0XModel.Pg` with `NewCall0SModel.PS`; the child's meaning and precondition still parameters (`newCall0XS`).
 The leanSPHINCS steps proved so far are discharged in the program (`steps_of`, their callees `memset`, `memcpy`,
-`Hasher::update` by their program theorems), the rest assumed (`Rest`, `newCall0XSR`).
+`Hasher::update`, `finalize` by their program theorems, `malloc` and `free` by libc's), the rest assumed (`Rest`,
+`newCall0XSR`).
 -/
 
 namespace X86.Pilot
@@ -55,7 +59,6 @@ structure Rest (k : Nat) : Prop where
   s635 : NewCall0SComp.S635 k
   s641 : NewCall0SComp.S641 k
   s654 : NewCall0SComp.S654 k
-  s682 : NewCall0SComp.S682 k
   s704 : NewCall0SComp.S704 k
   s720 : NewCall0SComp.S720 k
   s740 : NewCall0SComp.S740 k
@@ -70,12 +73,10 @@ structure Rest (k : Nat) : Prop where
   s974 : NewCall0SComp.S974 k
   s1019 : NewCall0SComp.S1019 k
   s1024 : NewCall0SComp.S1024 k
-  s1038 : NewCall0SComp.S1038 k
   s1043 : NewCall0SComp.S1043 k
   s1055 : NewCall0SComp.S1055 k
   s1067 : NewCall0SComp.S1067 k
   s1074 : NewCall0SComp.S1074 k
-  s1092 : NewCall0SComp.S1092 k
   s1109 : NewCall0SComp.S1109 k
   s1123 : NewCall0SComp.S1123 k
   s1138 : NewCall0SComp.S1138 k
@@ -92,16 +93,17 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s544 := NewCall0SSteps1.s544 hp, s549 := NewCall0SSteps4.s549 hp (memcpy h), s557 := NewCall0SSteps8.s557 hp hup,
     s562 := NewCall0SSteps8.s562 hp hfin, s565 := hr.s565, s624 := hr.s624, s628 := hr.s628,
     s634 := NewCall0SSteps1.s634 hp, s635 := hr.s635, s641 := hr.s641, s654 := hr.s654,
-    s678 := NewCall0SSteps10.s678 hp, s682 := hr.s682, s704 := hr.s704, s720 := hr.s720, s740 := hr.s740,
-    s761 := hr.s761, s775 := NewCall0SSteps10.s775 hp, s782 := hr.s782, s790 := hr.s790,
-    s831 := NewCall0SSteps5.s831 hp hup, s835 := NewCall0SSteps5.s835 hp hup,
+    s678 := NewCall0SSteps10.s678 hp, s682 := NewCall0SSteps12.s682 hp hlibc.mallocOk, s704 := hr.s704,
+    s720 := hr.s720, s740 := hr.s740, s761 := hr.s761, s775 := NewCall0SSteps10.s775 hp, s782 := hr.s782,
+    s790 := hr.s790, s831 := NewCall0SSteps5.s831 hp hup, s835 := NewCall0SSteps5.s835 hp hup,
     s839 := NewCall0SSteps6.s839 hp (memcpy h), s843 := NewCall0SSteps5.s843 hp hup,
     s847 := NewCall0SSteps6.s847 hp (memcpy h), s851 := NewCall0SSteps7.s851 hp hup,
     s858 := NewCall0SSteps7.s858 hp hfin, s861 := hr.s861, s895 := hr.s895, s917 := hr.s917, s938 := hr.s938,
     s959 := hr.s959, s974 := hr.s974, s1019 := hr.s1019, s1024 := hr.s1024, s1029 := NewCall0SSteps11.s1029 hp,
-    s1038 := hr.s1038, s1043 := hr.s1043, s1055 := hr.s1055, s1063 := NewCall0SSteps10.s1063 hp, s1067 := hr.s1067,
-    s1074 := hr.s1074, s1079 := NewCall0SSteps10.s1079 hp, s1092 := hr.s1092, s1109 := hr.s1109, s1123 := hr.s1123,
-    s1138 := hr.s1138, s1233 := NewCall0SSteps9.s1233 hp hlibc.free, s1237 := NewCall0SSteps9.s1237 hp }
+    s1038 := NewCall0SSteps14.s1038 hp hlibc.mallocOk, s1043 := hr.s1043, s1055 := hr.s1055,
+    s1063 := NewCall0SSteps10.s1063 hp, s1067 := hr.s1067, s1074 := hr.s1074, s1079 := NewCall0SSteps10.s1079 hp,
+    s1092 := NewCall0SSteps13.s1092 hp hlibc.mallocOk, s1109 := hr.s1109, s1123 := hr.s1123, s1138 := hr.s1138,
+    s1233 := NewCall0SSteps9.s1233 hp hlibc.free, s1237 := NewCall0SSteps9.s1237 hp }
 
 end
 

@@ -41,7 +41,7 @@ theorem s1029 {k : Nat} (hp : Placed code k) : S1029 k := by
   have hm : Match E S1029 st.data := by
     have h0 : Match E (init [3392] [(.r12, .ptr 0 1232), (.r13, .ptr 0 1247), (.r14, .ptr 0 2256),
         (.r15, .ptr 0 192), (.rbx, .ptr 0 2256), (.rsp, .ptr 0 16)]) st.data :=
-      match_ofMachine ⟨rfl, trivial⟩ ⟨(hX.pk.r12.trans (sp_r m 1216)).trans (eval_ptr rfl 1232).symm,
+      match_ofMachine ⟨rfl, trivial⟩ ⟨(hX.pr.r12.trans (sp_r m 1216)).trans (eval_ptr rfl 1232).symm,
         (hX.pr.r13.trans (sp_r m 1231)).trans (eval_ptr rfl 1247).symm,
         (hX.pr.r14.trans (sp_r m 2240)).trans (eval_ptr rfl 2256).symm,
         (hX.pr.r15.trans (sp_r m 176)).trans (eval_ptr rfl 192).symm,
@@ -68,8 +68,7 @@ theorem s1029 {k : Nat} (hp : Placed code k) : S1029 k := by
     exact hc8
   have hFB := hX.v.2.2 (by omega)
   refine .done _ ⟨hpc1, sh_walk hpre hX.sh hm1 hwf ww (by decide) hsp,
-    ⟨pk_walk hpre hf1 (by decide) hX.pk (reg_all hm1 kp (q := .rbp) (by simp))
-      ((reg_of hm1 r12).trans ((eval_ptr rfl 1232).trans ((sp_r m 1216).symm.trans hX.pk.r12.symm))), by decide,
+    ⟨pk_walk hpre hf1 (by decide) hX.pk (reg_all hm1 kp (q := .rbp) (by simp)), by decide,
       by rw [hw24]; exact hcap, ?_, ?_, ?_, ?_⟩⟩
   · rw [hp13, elV_walk hpre hX.sh.sb hf1 (by decide) hFB (by omega), ← hX.v.2.1, vecV, hlen]
   · rw [hp13, hw24]
