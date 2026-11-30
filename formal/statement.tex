@@ -691,7 +691,7 @@ outer verifier (\texttt{AggregateProof::verify}) accepts an honest root. \lean{l
 outside the statement (\lean{LeanVM.Guest.Batch.honest_batching},
 \lean{deferredClaimBatched_honest}, \lean{deferredClaimBatched_leaf},
 \lean{honest_root_holdsWithShape}), that the batching's honest hints
-(\lean{LeanVM.Guest.Batch.honestHints}) make the batching accept children whose claims are true and
+(\lean{LeanVM.Guest.Batch.honestHints}) make the batching accept at most \lean{maxRecursions} children whose claims are true and
 of the bytecode's shape, with a deferred claim that holds (\lean{DeferredBytecodeClaim.HoldsWithShape},
 the value the outer verifier recomputes); a leaf's deferred claim at the zero point holds too, so
 every honest level's deferred claim holds. The one hypothesis is the hint's nonce: it must pass the
