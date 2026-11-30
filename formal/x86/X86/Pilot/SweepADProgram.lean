@@ -6,7 +6,7 @@ public import X86.Pilot.SweepGProgram
 public import X86.Pilot.SweepKProgram
 public import X86.Pilot.ADCuts
 public import X86.Pilot.ADEqT
-public import X86.Pilot.ADEntry7
+public import X86.Pilot.ADChild5
 public import X86.Code.F.Multilinear_eq_table_serial
 public import X86.Code.F.Deferred_round
 public import X86.Code.F.Push
@@ -19,7 +19,7 @@ public import X86.Code.Placed
 `aggregate_deferred_claims::<StableProver>` (`Deferred_aggregate_deferred_claims`) by `ADCuts.spec`: its proved callees
 discharged by their program theorems (`eq_table_serial` as `ADCallees.EqT` by `eqT48`), libc's allocator succeeding;
 left as hypotheses: `dispatch`'s contract (the pool), the contracts of `round` and `Hints::push` (`ADCallees`, not yet
-proved), and the function's steps (`ADCuts.Steps`) but the entry (`ADEntry.entryOk`).
+proved), and the function's steps (`ADCuts.Steps`) but the entry (`ADEntry.entryOk`) and a child (`ADChild.childOk`).
 -/
 
 namespace X86.Pilot
@@ -60,12 +60,12 @@ theorem adCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
 
 /-- `aggregation::deferred::aggregate_deferred_claims::<StableProver>`: its contract at its address in the program,
 its proved callees discharged, libc's allocator succeeding; given `dispatch`'s contract, the two unproved callees'
-(`round`, `Hints::push`) and the interface's steps but the entry (`ADEntry.entryOk`). -/
+(`round`, `Hints::push`) and the interface's steps but the entry and a child (`ADEntry.entryOk`,
+`ADChild.childOk`). -/
 theorem aggregateDeferredClaims [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {K Kc D : Nat} (hd : DispatchKit.DispatchSpec D)
     (hrd : Spec (Host.addrOf X86.Code.F.Deferred_round.offset) (RoundAD.Pre Kc) (RoundAD.Post Kc))
     (hhp : ∀ hs, Spec (Host.addrOf X86.Code.F.Push.offset) (HPush.Pre Kc hs) (HPush.Post Kc hs))
-    (hch : ADCuts.ChildOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
     (hg : ADCuts.GrindOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
     (hl : ADCuts.LowOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
     (hr : ADCuts.LowRoundOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D)
@@ -74,7 +74,7 @@ theorem aggregateDeferredClaims [XHost] [AllocModel] (h : Host.prog = X86.Code.p
     (hx : ADCuts.ExitOk X86.Code.F.Deferred_aggregate_deferred_claims.offset K Kc D) :
     Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (ADDefs.Pre K Kc) (ADDefs.Post K) :=
   ADCuts.spec (X86.Code.F.Deferred_aggregate_deferred_claims.placed h) (adCalls h hlibc hd hrd hhp)
-    ⟨ADEntry.entryOk, hch, hg, hl, hr, hw, hh, hx⟩
+    ⟨ADEntry.entryOk, ADChild.childOk, hg, hl, hr, hw, hh, hx⟩
 
 end
 

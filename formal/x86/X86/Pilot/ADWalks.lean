@@ -63,9 +63,9 @@ def S145 : SState := init [1032] [(.r14, .ptr 0 496), (.rsp, .ptr 0 8)]
 /-- Walk `w151` from directive 151, `incq %r12`. -/
 def S151 : SState := init [1032] [(.r14, .ptr 0 496), (.rsp, .ptr 0 8)]
 /-- Walk `w158` from directive 158, `.LDeferred_aggregate_deferred_claims_14:`. -/
-def S158 : SState := init [1032] [(.r14, .ptr 0 496), (.rsp, .ptr 0 8)]
+def S158 : SState := init [1032] [(.rsp, .ptr 0 8)]
 /-- Walk `w168` from directive 168, `movq 200(%rbx), %rax`. -/
-def S168 : SState := init [1032] [(.r13, .ptr 0 752), (.r14, .ptr 0 496), (.rbx, .ptr 0 520), (.rsp, .ptr 0 8)]
+def S168 : SState := init [1032] [(.r13, .ptr 0 752), (.rbx, .ptr 0 520), (.rsp, .ptr 0 8)]
 /-- Walk `w183` from directive 183, `movq 224(%r12), %rax`. -/
 def S183 : SState := init [1032] [(.r12, .ptr 0 728), (.r13, .ptr 0 752), (.rbx, .ptr 0 520), (.rsp, .ptr 0 8)]
 /-- Walk `w187` from directive 187, `.LDeferred_aggregate_deferred_claims_15:`. -/
@@ -410,6 +410,12 @@ w135.S2.reg .rax == some (.bin .and .W64 (.bin .add .W64 (.bin .add .W64 (.reg .
     w135.S2.reg .r14 == some (.ptr 0 496) && w135.S2.mem == [] && w135.S2.regions == [1032]) = true := by
   decide +kernel
 
+/-- The padding's count after the rounding, `(r15 + r12 + 1) - ((r15 + r12 + 4) & -4)`, as `w135` leaves it at 145. -/
+theorem w135_r12 : (w135.S2.reg .r12 == some (.bin .sub .W64 (.bin .add .W64 (.bin .add .W64 (.reg .r15) (.reg .r12))
+    (.lit 1)) (.bin .and .W64 (.bin .add .W64 (.bin .add .W64 (.reg .r15) (.reg .r12)) (.lit 4))
+      (.lit 18446744073709551612)))) = true := by
+  decide +kernel
+
 theorem w145_ok : (keeps w145.S0 [.rax, .rbx, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
     w145.S0.reg .rcx == some (.lit 1) && w145.S0.reg .rdx == some (.lit 0) && w145.S0.reg .rsi == some (.lit 0) &&
     w145.S0.reg .rdi == some (.ptr 0 496) && w145.S0.reg .rsp == some (.ptr 0 0) &&
@@ -426,11 +432,11 @@ theorem w151_ok : (keeps w151.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8,
     w151.S1.mem == [] && w151.S1.regions == [1032]) = true := by
   decide +kernel
 
-theorem w158_ok : (keeps w158.S0 [.rcx, .rbp, .r8, .r9, .r10, .r11, .r12, .r15] &&
+theorem w158_ok : (keeps w158.S0 [.rcx, .rbp, .r8, .r9, .r10, .r11, .r12, .r14, .r15] &&
     w158.S0.reg .rax == some (.un .tzcnt .W64 (.load 0 40 8)) && w158.S0.reg .rbx == some (.ptr 0 520) &&
     w158.S0.reg .rdx == some (.lit 200) && w158.S0.reg .rsi == some (.ptr 0 520) &&
     w158.S0.reg .rdi == some (.ptr 0 752) && w158.S0.reg .rsp == some (.ptr 0 0) &&
-    w158.S0.reg .r13 == some (.ptr 0 752) && w158.S0.reg .r14 == some (.ptr 0 496) &&
+    w158.S0.reg .r13 == some (.ptr 0 752) &&
     loadSym w158.S0.mem 0 0 8 == .retAddr && loadSym w158.S0.mem 0 168 8 == .un .tzcnt .W64 (.load 0 40 8) &&
     writesWithin w158.S0 [(0, 0, 8), (0, 168, 176)] && w158.S0.regions == [1032]) = true := by
   decide +kernel
