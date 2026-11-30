@@ -3,7 +3,7 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.SweepLMCProgram
-public import X86.Pilot.DRdSpec
+public import X86.Pilot.DRdRest
 public import X86.Code.F.Deferred_round
 public import X86.Code.Placed
 
@@ -12,7 +12,8 @@ public import X86.Code.Placed
 
 `aggregation::deferred::round` (`Deferred_round`) by `DRd.spec`: its callees (`absorb`, `keccak_f`,
 `Vec::<F128>::reserve`, `RawVec::grow_one`, `multilinear::fold`, libc's `free`) discharged by their program theorems,
-libc's allocator succeeding; left as hypotheses: the steps after `keccak_f`'s return (`DRd.Rest`, not yet proved).
+libc's allocator succeeding (`deferredRound'`; `deferredRound` takes the steps after `keccak_f`'s return, `DRd.Rest`,
+as a hypothesis).
 -/
 
 namespace X86.Pilot
@@ -36,6 +37,12 @@ theorem deferredRound [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     (hr : DRd.Rest X86.Code.F.Deferred_round.offset K) :
     Spec (Host.addrOf X86.Code.F.Deferred_round.offset) (DRd.Pre K) (DRd.Post K) :=
   DRd.spec (X86.Code.F.Deferred_round.placed h) (drdCalls h hlibc) hr
+
+/-- **`aggregation::deferred::round`**: its contract (`DRd.Pre`, `DRd.Post`) at its address in the program, its
+callees discharged, libc's allocator succeeding. -/
+theorem deferredRound' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K : Nat} :
+    Spec (Host.addrOf X86.Code.F.Deferred_round.offset) (DRd.Pre K) (DRd.Post K) :=
+  DRd.spec' (X86.Code.F.Deferred_round.placed h) (drdCalls h hlibc)
 
 end
 

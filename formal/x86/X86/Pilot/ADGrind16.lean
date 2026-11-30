@@ -118,8 +118,8 @@ theorem step252 {k : Nat} (hp : Placed code k) (hpre : Pre K Kc m) {n : Nat}
       rw [fa_off, ← r0_add]
       exact lim_word hf1 (by omega) (by decide) (by decide)
     have hn1024 : E.load 0 1016 8 = BitVec.ofNat 64 (nc m) := nc_load hpre hA.bd
-    refine .done _ (.inl ⟨(word st.data.dmem (fa m 264), nc m), hpc1, hB, hn, Nat.zero_le _, ?_, ?_, ?_, ?_,
-      fun p hp => ?_, hfs, ⟨Nat.le_refl _, hpw⟩, hH, hA.pnw, hms, hcs, ?_, hsm⟩)
+    refine .done _ (.inl ⟨(word st.data.dmem (fa m 264), nc m), hpc1, hB, hn, Nat.pos_of_ne_zero hnz, ?_, ?_, ?_,
+      ?_, fun p hp => ?_, hfs, ⟨Nat.le_refl _, hpw⟩, hH, hA.pnw, hA.pmap.of_kept hk1, hms, hcs, ?_, hsm⟩)
     · rw [reg_of hm1 r132]; rfl
     · rw [reg_of hm1 bp2]; rfl
     · rw [reg_of hm1 r152]; show E.load 0 272 8 = _; rw [hl272]; exact (BitVec.add_zero _).symm

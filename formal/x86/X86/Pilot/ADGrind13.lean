@@ -40,6 +40,7 @@ structure A252 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Pro
   pw : ∀ t < nc m, word128 st.data.dmem (word st.data.dmem (fa m 264) + BitVec.ofNat 64 (16 * t)) =
     FieldPowers.powF gS (gl (inOf m) n).2 t
   pnw : NoWrap (word st.data.dmem (fa m 264)) (16 * nc m)
+  pmap : Mapped st.data.dmem (word st.data.dmem (fa m 264)) (16 * nc m)
 
 /-- **After `powers`**: `A252` from the walk's facts and `powers`' contract. -/
 theorem pw_after (hpre : Pre K Kc m) {k n : Nat} {st st1 st2 : MachineState} (hA : A245 k K m n st)
@@ -214,9 +215,12 @@ theorem pw_after (hpre : Pre K Kc m) {k n : Nat} {st st1 st2 : MachineState} (hA
     (by rw [fs_nat hpre hi]; omega) (by rw [fs_nat hpre hi]; omega) (by rw [fs_nat hpre hi]; omega) hx,
     by rw [hsv2.1 .r14 rfl]; exact h14, by rw [hsv2.1 .rbx rfl]; exact hbx,
     by rw [hvk _ (by simp [hs3])]; exact hA.ms, by rw [hvk _ (by simp [hs3])]; exact hA.cs, hl104,
-    by rw [hvk _ (by simp [hs3])]; exact vecV_zero hA.lwl hA.lw0, by rw [hcap, hcx1], ?_, fun t ht => ?_, hpnw⟩
+    by rw [hvk _ (by simp [hs3])]; exact vecV_zero hA.lwl hA.lw0, by rw [hcap, hcx1], ?_, fun t ht => ?_, hpnw, ?_⟩
   · rw [show fa m 272 = fa m 256 + BitVec.ofNat 64 16 from (fa_off m 256 16).symm, hlen, hcx1]
   · rw [(hnz (by omega)).2.2.2.1 t ht, hg1, hx]
+  · by_cases hn0 : nc m = 0
+    · rw [hn0]; intro i hi; omega
+    · exact (hnz hn0).2.2.1.2.2.1
 
 /-- **`powers`** (245 to 252). -/
 theorem step245 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K Kc m) {n : Nat} {st : MachineState}

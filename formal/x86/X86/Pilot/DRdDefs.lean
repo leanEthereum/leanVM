@@ -20,11 +20,12 @@ words observed (`absorb`, tag 1), the inlined `sample` (`keccak_f`, the rate zer
 words, `reserve(0)` (the empty nonce), `challenges.push`, then each table folded (`multilinear::fold`), the old block
 freed and the new header stored.
 
-`Pre` is `ADCallees.RoundAD.Pre` with four more facts the binary needs: the held challenge's whole tag word zero
+`Pre` is `ADCallees.RoundAD.Pre` with six more facts the binary needs: the held challenge's whole tag word zero
 (`absorb` traps on any nonzero word, `fsOf` reads its low bit), `u` at least two long (`fold`'s precondition on a
-non-dangling block), the stack, and Keccak's round constants not wrapping (`absorb`'s and `keccak_f`'s
-preconditions). `Post` is `RoundAD.Post` with each new block's bytes in any old block or not data memory (the
-allocator may reuse a block freed or moved earlier in the call), and the new layout separated.
+non-dangling block), the stack, Keccak's round constants not wrapping (`absorb`'s and `keccak_f`'s preconditions),
+`fold`'s table and the headers apart from the registry. `Post` is `RoundAD.Post` with each new block's bytes in any
+old block or not data memory (the allocator may reuse a block freed or moved earlier in the call), and the new layout
+separated.
 -/
 
 namespace X86.Pilot.DRd
@@ -75,6 +76,10 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   kLo : 480 ≤ K
   /-- Keccak's round constants do not wrap (`absorb` and `keccak_f` ask it). -/
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
+  /-- `fold`'s table `G_SPILL` apart from the registry (`fold`'s precondition). -/
+  tG : Apart (Labels.label ".LCPI298_0").toBitVec 16 base size
+  /-- The headers apart from the registry (`reserve`'s and `grow_one`'s preconditions). -/
+  hG : ∀ v ∈ hdrs m, Apart v 24 base size
 
 /-- **`round`'s postcondition**: `RoundAD.Post` with each vector's block new (`NewB`) and the new layout separated. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=

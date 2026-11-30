@@ -92,12 +92,14 @@ def MsDone (m : MachineData) (d : DataMem) : Prop :=
 def CsDone (m : MachineData) (d : DataMem) : Prop :=
   VecAt d (csOf m) 16 ∧ vecV d (csOf m) = vecV m.dmem (csOf m) ++ [(smp m).2]
 
-/-- `fold(v)`'s result in the frame's 80: `n / 2` elements of capacity `n / 2`, `foldT` of the entry's. -/
+/-- `fold(v)`'s result in the frame's 80: `n / 2` elements of capacity `n / 2`, `foldT` of the entry's, the block apart
+from the registry. -/
 def OutAt (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop :=
   word d (B m + BitVec.ofNat 64 80) = BitVec.ofNat 64 (lenAt m.dmem v / 2) ∧
     word d (B m + BitVec.ofNat 64 96) = BitVec.ofNat 64 (lenAt m.dmem v / 2) ∧
     word d (B m + BitVec.ofNat 64 88) ≠ 0 ∧
-    elV d (word d (B m + BitVec.ofNat 64 88)) (lenAt m.dmem v / 2) = foldT gS (vecV m.dmem v) (smp m).2
+    elV d (word d (B m + BitVec.ofNat 64 88)) (lenAt m.dmem v / 2) = foldT gS (vecV m.dmem v) (smp m).2 ∧
+    Apart (word d (B m + BitVec.ofNat 64 88)) (lenAt m.dmem v / 2 * 16) base size
 
 /-- `fold(v)`'s block. -/
 def outB (m : MachineData) (d : DataMem) (v : BitVec 64) : BitVec 64 × Nat :=

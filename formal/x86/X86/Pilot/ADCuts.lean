@@ -28,7 +28,8 @@ cut keeps (`Body`). RSP is `G m` (1000 below the entry's) at every cut; frame of
 
 - `C1 i` (77, `.L…_5`): the transcript loop at child `i`, the cells of the count and children `< i` observed;
 - `C2` (158, `.L…_14`): the cells observed (`f1`);
-- `C3 n i P` (274, `.L…_18`): after the grind (nonce `n`) and `powers` (block `P`), the low weights of claims `< i`;
+- `C3 n i P` (274, `.L…_18`): after the grind (nonce `n`) and `powers` (block `P`), the low weights of claims `< i`
+  (`i < nc`: the loop is entered only with a claim and left from its foot);
 - `C4 n j` (326, `.L…_28`): the low rounds' loop at round `j < 10`;
 - `C5 n i` (472, `.L…_47`): after the rows (`eq_table_serial`, `from_iter`, `dot_rows`), the weights of claims `< i`;
 - `C6 n j` (514, `.L…_53`): the high rounds' loop at round `j < vars - 10`;
@@ -230,7 +231,7 @@ structure C3 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) (s
   pc : st.pc = Host.addrOf (k + 274)
   bd : Body K m st
   nonce : IsNonce (f1 (inOf m)) lamBits n
-  le : i ≤ nc m
+  lt : i < nc m
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 (40 * i)
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 (1024 * i)
   r15 : st.data.regs.get64 .r15 = P.1 + BitVec.ofNat 64 (16 * i)
@@ -244,6 +245,7 @@ structure C3 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) (s
     word128 st.data.dmem (P.1 + BitVec.ofNat 64 (16 * t)) = FieldPowers.powF gS (gl (inOf m) n).2 t
   hp : Heap K m st.data.dmem (hs3 m) [(P.1, 16 * P.2)]
   pnw : NoWrap P.1 (16 * P.2)
+  pmap : Mapped st.data.dmem P.1 (16 * P.2)
   ms : vecV st.data.dmem (fa m 232) = [ofW (BitVec.ofNat 64 n)]
   cs : vecV st.data.dmem (fa m 56) = []
   lw : vecV st.data.dmem (fa m 104) = lowWTo gS (inOf m) (gl (inOf m) n).2 i
@@ -366,7 +368,7 @@ def GrindOk : Prop := Placed code k → Calls Kc D → ∀ m, Pre K Kc m → ∀
 /-- **A low weight** (274 to 274 or 326): `eq_table_serial` of the point's low coordinates, `axpy` into the claim's
 block, `free`; past the last, `powers`' block freed. -/
 def LowOk : Prop := Placed code k → Calls Kc D → ∀ m, Pre K Kc m → ∀ n i P st, C3 k K m n i P st →
-  Eventually stepX (fun st' => C3 k K m n (i + 1) P st' ∨ (i = nc m ∧ C4 k K m n 0 st')) st
+  Eventually stepX (fun st' => C3 k K m n (i + 1) P st' ∨ C4 k K m n 0 st') st
 
 /-- **A low round** (326 to 326, or past the tenth: the rows (`from_elem`, `eq_table_serial`, `from_iter`, `free`,
 `__rust_alloc`, `dispatch`, the copy, `free`) and the weights' vector (`from_elem`), to 472 or 514). -/
@@ -400,9 +402,9 @@ theorem childLoop (hc1 : ChildOk k K Kc D) (hp : Placed code k) (hc : Calls Kc D
 theorem lowLoop (hl : LowOk k K Kc D) (hp : Placed code k) (hc : Calls Kc D) {m : MachineData} (hpre : Pre K Kc m)
     {n i : Nat} {P : BitVec 64 × Nat} {st : MachineState} (h : C3 k K m n i P st) :
     Eventually stepX (C4 k K m n 0) st :=
-  Sym.loop (Q := C4 k K m n 0) (fun r st => ∃ i, r = nc m + 1 - i ∧ C3 k K m n i P st)
+  Sym.loop (Q := C4 k K m n 0) (fun r st => ∃ i, r = nc m - i ∧ C3 k K m n i P st)
     (fun _ st ⟨i, hr, hi⟩ => Eventually.mono (hl hp hc m hpre n i P st hi) fun st' h' =>
-      h'.elim (fun h' => .inr ⟨_, by have := hi.le; have := h'.le; omega, i + 1, rfl, h'⟩) fun h' => .inl h'.2)
+      h'.elim (fun h' => .inr ⟨_, by have := hi.lt; have := h'.lt; omega, i + 1, rfl, h'⟩) .inl)
     ⟨i, rfl, h⟩
 
 theorem weightLoop (hw : WeightOk k K Kc D) (hp : Placed code k) (hc : Calls Kc D) {m : MachineData}
