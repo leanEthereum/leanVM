@@ -12,12 +12,15 @@ public import X86.Pilot.WhirCommitPDTH
 public import X86.Pilot.WhirCommitPDTI
 public import X86.Pilot.WhirCommitPDTK
 public import X86.Code.F.Rustc_rust_alloc
+public import X86.Pilot.WhirCommitPDTJ
+public import X86.Pilot.SweepNC26Program
 
 /-!
 # `commit_words`' `top_layers` in the program
 
 `WhirCommit.topOk_of`: `TopOk` at `commit_words`' address from its steps, `__rust_alloc` and `free` discharged, the
 dispatch of `New_call_26` (`TopJ`) left. `whirCommitWordsPDT3`: `whirCommitWordsPDT2` with `TopJ` in place of `TopOk`.
+`whirCommitWordsPDT4`: `TopJ` discharged (`topJ`, `newCall26`), the blocks to the tree's loop (`BlkOk`) left.
 -/
 
 namespace X86.Pilot
@@ -51,6 +54,25 @@ theorem whirCommitWordsPDT3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hb : WhirCommit.BlkOk SX X86.Code.F.Whir_commit_words.offset) :
     Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.Post SX) :=
   whirCommitWordsPDT2 h hlibc htop hdisp hz34 hz30 hz24 hzL hSX hS hD (WhirCommit.topOk_of h hlibc hSX hS hj) hb
+
+/-- `stable_pcs::whir::commit_words`: its contract at its address in the program, `top_layers` discharged, given the
+allocator's top bound, `butterfly`'s table at the entry and `log_inv_rate > 0`, with the blocks to the tree's loop
+(`BlkOk`) as a hypothesis. -/
+theorem whirCommitWordsPDT4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D) (hadisp : DispatchAlloc.ADispatchSpec D')
+    (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
+    (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
+    (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
+    (hz26 : (Labels.label WhirCommitPDTWalks.t26L).toBitVec.toNat < 2 ^ 32)
+    (hzL : (KeccakF.tbl NC24Walks.zL).toNat < 2 ^ 32) (hbf : WhirCommit.BflyOk SX)
+    (hl : ∀ m, WhirCommit.Pre SX m → 0 < (WhirCommit.argsOf m).lir)
+    (hSX : 296 ≤ SX) (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX) (hD' : D' + AllocModel.stack + 280 ≤ SX)
+    (hb : WhirCommit.BlkOk SX X86.Code.F.Whir_commit_words.offset) :
+    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.Post SX) :=
+  whirCommitWordsPDT3 h hlibc htop hdisp hz34 hz30 hz24 hzL hSX hS hD
+    (WhirCommit.topJ (X86.Code.F.Whir_commit_words.placed h) hadisp
+      (Spec.at_entry (X86.Code.F.New_call_26.placed h) X86.Code.F.New_call_26.entry_at (newCall26 h hlibc)) hz26 hbf
+      hSX hD' hl) hb
 
 end
 
