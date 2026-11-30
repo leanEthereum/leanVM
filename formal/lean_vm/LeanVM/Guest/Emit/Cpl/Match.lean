@@ -242,7 +242,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
     have hcells' : (statImm X q jn (.pc tJ) = true ∧ inF q en = true) ∧
         armOk q x en (Nat.add X.tblBase s.tbl) = true := by simpa only [Bool.and_eq_true] using hcells
     obtain ⟨⟨hjn, hen⟩, harm⟩ := hcells'
-    set S2 := need (selOk X st1.sc (cl x) arms.length s.sel) 46
+    set S2 := need (selOk X st1.sc st1.pc (cl x) arms.length s.sel) 46
       (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1) with hS2
     set S3 := put (.set jn (.pc tJ)) S2 with hS3
     set S4 := put (.slot (cl x) s.tbl en) S3 with hS4

@@ -29,7 +29,8 @@ checks (`staticFast`: cells consecutive, insertions, the parameters at cells `2,
 every `ret` returns the certificate's number of words, with no bounds after (`retOk`), and every
 call names one of its certificate's callees of its arity (`arityOk`), and its entry's cells are the
 certificate's (`entryOk`: the parameters, a loop helper's own frame pointer), and its callees are
-functions the program checks, with contracts the emitter's calls establish (`calleesOk`).
+functions the program checks, with contracts the emitter's calls establish (`calleesOk`), and
+each cut's statements before it end at most at its offset (`cutsOk`).
 `FreshAt j X A` adds the freshness walk and the frame size, for completeness and sharing.
 
 **The targets**, each implying an interface a consumer reads today:
@@ -58,13 +59,15 @@ open LeanVM.Guest.Exec
 /-! ## The premise -/
 
 /-- **Function `j`'s context**: its entry pc, whether it is `main`, powers of `g` that are, its
-callees' entries those of the program's functions of those names, its precondition bounds the
-certificate's (which the selector-bound test reads, `selOk`). The jump tables' base needs no
+callees' entries those of the program's functions of those names, its precondition bounds, tagged
+tuples and memory bounds the certificate's, its cuts some of the certificate's (which the selector
+and call tests read, `selOk`, `semCallOk`). The jump tables' base needs no
 condition: `tablesOk` reads the program's table from it, and `JTHolds` places the table. -/
 def CtxOf (j : ℕ) (X : Ctx) : Prop :=
   X.entry = (fnOf j).entryPc ∧ X.main = (j == 1) ∧ X.pows.Ok ∧
     (∀ f e, entryOf X f = some e → ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).id = f ∧ (fnOf i).entryPc = e) ∧
-    (X.main = true → (Registers.final guestProgram).pc = addressOfIndex X.halt) ∧ X.pre = (certOf j).pre
+    (X.main = true → (Registers.final guestProgram).pc = addressOfIndex X.halt) ∧ X.pre = (certOf j).pre ∧
+    X.sem = (certOf j).sem ∧ X.mem = (certOf j).mem ∧ ∀ c ∈ X.cuts, c ∈ (certOf j).cuts
 
 /-- **Function `j`'s emitter checks** at choices `A` in context `X`. -/
 def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
@@ -72,7 +75,7 @@ def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
     A.locs = (certOf j).locs ∧ (certOf j).facts.fpOne = (j == 1) ∧ staticFast (coreOf j) (certOf j) = true ∧
     retOk (coreOf j) (certOf j) = true ∧ arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true ∧
     entryOk (coreOf j) (certOf j) A = true ∧ calleesOk X ((certOf j).callees.map glob.sig) = true ∧
-    (certOf j).callees.all good = true
+    (certOf j).callees.all good = true ∧ cutsOk X (coreOf j) A = true
 
 /-- **Function `j`'s freshness**, for completeness and sharing. -/
 def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=

@@ -708,7 +708,7 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
@@ -716,7 +716,7 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cellOf loc x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (selOk X st1.sc (cellOf loc x) arms.length s.sel) 46
+                        (need (selOk X st1.sc st1.pc (cellOf loc x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)) = some v → Grows st v.2.2.2.2 := by
       intro v hv

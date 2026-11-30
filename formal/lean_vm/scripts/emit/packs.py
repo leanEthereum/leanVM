@@ -7,10 +7,10 @@
 * `Emit/All.lean`: every function's `RunSound`, from `EmitSound` where the emitter's modules check it, from its local
   check elsewhere (`runSound_of_localPass`), and the list of functions on the emitter.
 
-A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), it is not `main` (whose `CtxOf` names the halting
-pc), its code is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees'
-contracts are ones its calls establish (`Emit.calleesOk`: no bounds, memory or tagged tuples, a loop callee's own
-pointer). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
+A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
+is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees' contracts are ones its calls
+establish (`Emit.calleesOk`: no bounds or memory, tagged tuples its calls test, a loop callee's own pointer); `main`'s
+context names the halting pc (`final_halt`). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
 index (`Core.FnId`, `data.fn_id` of the compiler's name).
 
 It reports the conformance of every function first (`conform.report`), and fails if one does not conform.
@@ -146,7 +146,7 @@ class Packs:
         return sorted(G.callees(self.prog.D['core'][k][1]))
 
     def on(self, k):
-        if k == 'main' or self.prog.D['comp'][k]['count'] > MAX_FN:
+        if self.prog.D['comp'][k]['count'] > MAX_FN:
             return False
         ok, _, det = C.check(self.prog, k)
         # a selector `selOk` does not bound, or bounds after (`retOk`): the local pass
@@ -180,14 +180,18 @@ class Packs:
         X = self.prog.ctx(k)
         sites, fp0 = G.choices(self.prog, k)
         ents = lst('(%d, %d)' % (G.BD.fn_id(f), X.entries[f]) for f in self.callees(k))
+        csem = lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %s)' % (t, lst(str(o) for o in os_)) for t, os_ in X.csem[f]))
+                   for f in self.callees(k) if X.csem.get(f))
         return ('/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
                 'noncomputable def emitSites : List Emit.Site := data% [\n  ' +
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
-                'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, %d, %d⟩\n\n' % (D['fs'][k], fp0) +
+                'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
                 '/-- `%s`: its context. -/\n' % k +
-                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s⟩\n\n' % (
-                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops)))
+                'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, cert.sem, cert.mem,\n'
+                '    cert.cuts.filter Emit.cutKnows, data%% %s⟩\n\n' % (
+                    X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops),
+                    csem))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -211,6 +215,14 @@ class Packs:
         kc = self.kc(k)
         return ('namespace LeanVM.Guest.Fn.«%s»\n\n@[expose] public section\n\n' % k + self.data_text(k) +
                 (self.cpl_text(k) if kc else '') +
+                ('/-- `%s`: the pack\'s check, from completeness\'s run. -/\n' % k +
+                 'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code true\n'
+                 '    (cert.withPows Data.powTree) %s = true := (Emit.emitOkK2C_spec emit_cpl).1\n\n' % self.sigs(k)
+                 if kc else
+                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                 '/-- `%s`: the pack\'s check, in one run of the walk. -/\n' % k +
+                 'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code false\n'
+                 '    (cert.withPows Data.powTree) %s = true := by\n  decide +kernel\n\n' % self.sigs(k)) +
                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
@@ -218,12 +230,11 @@ class Packs:
                 '      Check.staticFast core (cert.withPows Data.powTree) && Emit.retOk core (cert.withPows Data.powTree) &&\n'
                 '      (Emit.arityOk core %s && Emit.entryOk core (cert.withPows Data.powTree) emitChoices)) = true := by\n'
                 % self.sigs(k) +
-                ('  have h := Emit.emitOkK2_spec (Emit.emitOkK2C_spec emit_cpl).1 rfl\n' if kc else
-                 '  have h := Emit.emitOkK2_spec (X := emitCtx) (jt := Data.jtTrie) (cf := core) (A := emitChoices)\n'
-                 '    (code := code.code) (fresh := false) (C := cert.withPows Data.powTree) (ss := %s) (by decide +kernel) rfl\n'
-                 % self.sigs(k)) +
+                '  have h := Emit.emitOkK2_spec emit_k2 rfl\n'
                 '  exact Emit.emitOk_and_of h.1\n'
                 '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' +
+                '/-- `%s`: each cut\'s statements before it end at most at its offset. -/\n' % k +
+                'theorem emit_cuts : Emit.cutsOk emitCtx core emitChoices = true := Emit.emitOkK2_cuts emit_k2\n\n' +
                 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
 
     def files(self):
@@ -282,10 +293,13 @@ class Packs:
                       % (j, lst(str(i) for i in cs), sigs, ''.join(', sig%d' % i for i in cs)))
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
                          '  emitAt_of (ss := %s)\n' % sigs +
-                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s (.inl rfl) (by rw [cert%d]; try rfl))\n' % (j, ents, j) +
+                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
+                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; try rfl)))\n'
+                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
-                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n\n' % j +
+                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
+                         '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
                          (self.cpl_glue(k) if self.kc(k) else ''))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +

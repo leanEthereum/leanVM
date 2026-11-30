@@ -120,8 +120,10 @@ structure Choices where
 frame pointer is the cell holding `1`), the powers of `g` the constants name (`Exec.PowTree`,
 checked once, `Checked.powTree_ok`), its callees' entries by index, the halting pc and the jump
 tables' base, the function's precondition bounds, which the selector-bound test reads
-(`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`). The glue checks
-it against the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
+(`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`); the certificate's
+tagged tuples, memory bounds and cuts, which the selector and call tests read past each cut's offset
+(`memsAt`, `semsAt`), and its callees' tagged tuples by index (`semOf`). The glue checks it against
+the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
 structure Ctx where
   entry : ℕ
   main : Bool
@@ -131,6 +133,10 @@ structure Ctx where
   tblBase : ℕ
   pre : List (ℕ × ℕ) := []
   loops : List FnId := []
+  sem : List (ℕ × List ℕ) := []
+  mem : List (ℕ × ℕ × ℕ) := []
+  cuts : List Check.Cut := []
+  csem : List (FnId × List (ℕ × List ℕ)) := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote

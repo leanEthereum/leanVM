@@ -22,9 +22,31 @@ class Ctx:
     """`Emit.Ctx`: the entry, whether `main`, the powers of `g` (bits to exponent), the callees' entries by name, the
     halting pc, the jump tables' base, the precondition's bounds `(cell, n)` and the loop callees' names."""
 
-    def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=(), loops=()):
+    def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=(), loops=(), sem=(), mem=(), cuts=(),
+                 csem=None):
         self.entry, self.main, self.pows, self.entries = entry, main, pows, entries
         self.halt, self.tbl_base, self.pre, self.loops = halt, tbl_base, list(pre), list(loops)
+        # the certificate's tuples, memory bounds and cuts (`J`, `known`, `knownIf`, `sems`), and the callees' tuples
+        self.sem, self.mem, self.cuts = list(sem), list(mem), list(cuts)
+        self.csem = dict(csem or {})
+
+    def cuts_at(self, pc):
+        """`Emit.cutsAt`: the cuts a statement at offset `pc` is past."""
+        return [c for c in self.cuts if c['J'] <= pc]
+
+    def mems_at(self, pc):
+        """`Emit.memsAt`: the memory bounds known at offset `pc`."""
+        out = [m for m in self.mem if m[1] < 2 ** 32]
+        for c in self.cuts_at(pc):
+            out += [m for m in c['known'] if m[1] < 2 ** 32] + list(c['knownIf'])
+        return out
+
+    def sems_at(self, pc):
+        """`Emit.semsAt`: the tagged tuples known at offset `pc`."""
+        out = list(self.sem)
+        for c in self.cuts_at(pc):
+            out += list(c['sems'])
+        return out
 
     def loop_ok(self, f, form):
         """`Emit.loopOk`: a call of a loop callee stores its own pointer (`form` bit `1`)."""
@@ -223,10 +245,25 @@ class Emitter:
                 and i[3] == k and (i[1], i[2]) in ((y, xc), (xc, y)) and self.holds_gp(sc, k, e) and e < n
                 and e < 2 ** 32)
 
-    def sel_ok(self, sc, xc, n, w, st):
-        """`selOk`: a precondition bound `(xc, m)`, `m <= n`, or a dominating range check. Under `soft` (`conform.py`) a
-        selector the test does not cover is recorded as on the local pass instead of failing."""
-        ok = any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w)
+    def sel_mem(self, sc, pc, xc, n):
+        """`selMem`: `xc` loaded from `fp[p]·g^off` (or through a pointer loaded from `fp[p0]·g^c1`) where a known
+        memory bound at most `n` holds."""
+        ms = self.X.mems_at(pc)
+        for p, off in sc.loads.get(xc, []):
+            if off >= 2 ** 32:
+                continue
+            if any(m[0] == p and m[1] == off and m[2] <= n for m in ms):
+                return True
+            for p0, c1 in sc.loads.get(p, []):
+                if c1 < 2 ** 32 and any(m[0] == p0 and m[1] == 2 ** 32 * (off + 1) + c1 and m[2] <= n for m in ms):
+                    return True
+        return False
+
+    def sel_ok(self, sc, xc, n, w, st, mem=True):
+        """`selOk`: a precondition bound `(xc, m)`, `m <= n`, a dominating range check, or a known memory bound. Under
+        `soft` (`conform.py`) a selector the test does not cover is recorded as on the local pass instead of failing."""
+        ok = (any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w) or
+              (mem and self.sel_mem(sc, st.pc, xc, n)))
         if not ok and self.soft:
             st.local += 1
             return True
@@ -405,6 +442,36 @@ class Emitter:
         for j, x in enumerate(cells):
             self.put(('deref', nfp, o + j, x, 'cell'), st)
 
+    def sem_call_ok(self, sc, pc, oc, sel, f, args):
+        """`Emit.semCallOk`: each tagged tuple the callee `f` assumes, on the argument cells, is known at `pc` (with its
+        tag, or conditional on a cell a dominating `SET` holds the immediate of), or a pair the condition `oc`'s `XOR`
+        makes differ, or at a dispatch's arm `(xc, e)` known with the selector appended."""
+        known = self.X.sems_at(pc)
+        for t, os_ in self.X.csem.get(f, []):
+            if not all(2 <= o < 2 + len(args) for o in os_):
+                return False
+            cells = [args[o - 2] for o in os_]
+            ok = False
+            for qt, qc in known:
+                if list(qc) != cells:
+                    continue
+                if qt == t:
+                    ok = True
+                elif qt >= 2 ** 32:
+                    b, pos, imm = qt % 2 ** 32, (qt // 2 ** 32 - 1) % 8, (qt // 2 ** 32 - 1) // 8
+                    ok = b == t and t < 2 ** 31 and pos < len(cells) and self.holds(sc, cells[pos], imm)
+                if ok:
+                    break
+            if not ok and t == 1 and len(cells) == 2:
+                ok = self.avail_xor(sc, oc, cells[0], cells[1])
+            if not ok and sel is not None:
+                xc, e = sel
+                ok = t < 2 ** 26 and e < 32 and any(
+                    qt == 2 ** 31 + 32 * t + e and list(qc) == cells + [xc] for qt, qc in known)
+            if not ok:
+                return False
+        return True
+
     def emit_call(self, form, f, nfp, en, oc, args, rets, st):
         self.need(bool(oc), 51, st)
         self.put(('set', en, ('entry', f)), st)
@@ -537,7 +604,7 @@ class Emitter:
                 self.need(self.c(xv) == ch['x'] and s['tbl'] == ch['nf'], 43, st)
                 # the chain's jumps land in the arms: nothing above them runs
                 self.need(not s["pre"], 47, st)
-                self.need(self.sel_ok(st.sc, ch['x'], len(arms), s['sel'], st), 46, st)
+                self.need(self.sel_ok(st.sc, ch['x'], len(arms), s['sel'], st, mem=False), 46, st)
                 sc1 = st.sc.copy()
             else:
                 if not (len(s['cells']) >= 4 and s['tgts']):
@@ -582,7 +649,8 @@ class Emitter:
                 self.push(('fail', 50), st)
                 return
             nfp, en, one = s['cells'][:3]
-            self.need(self.holds(st.sc, one, 1) and self.X.loop_ok(f, s['form']), 52, st)
+            self.need(self.holds(st.sc, one, 1) and self.X.loop_ok(f, s['form']) and
+                      self.sem_call_ok(st.sc, st.pc, one, None, f, self.cs(args)), 52, st)
             # only a `callIf` may be a tail call (bit `2`)
             self.emit_call(s['form'] & 1, f, nfp, en, one, self.cs(args), self.cs(rets), st)
         elif k == 'callIf':
@@ -590,15 +658,18 @@ class Emitter:
             # a tail call (bit `2`, or the loop tail) is outside `main` and followed by `ret []`
             if s['form'] & 4 and len(s['cells']) >= 2:
                 if s['form'] & 2:
-                    self.need(not self.X.main and self.X.loop_ok(f, s['form']), 62, st)
+                    self.need(not self.X.main and self.X.loop_ok(f, s['form']) and
+                              self.sem_call_ok(st.sc, st.pc, self.c(cv), None, f, self.cs(args)), 62, st)
                 else:
-                    self.need(self.X.loop_ok(f, s['form']), 63, st)
+                    self.need(self.X.loop_ok(f, s['form']) and
+                              self.sem_call_ok(st.sc, st.pc, self.c(cv), None, f, self.cs(args)), 63, st)
                 self.emit_call(s['form'], f, s['cells'][0], s['cells'][1], self.c(cv), self.cs(args), [], st)
                 if s['form'] & 2:
                     st.tail = True
             elif not s['form'] & 4 and len(s['cells']) >= 4:
                 scale, nfp, en, fpc = s['cells'][:4]
-                self.need(not self.X.main, 62, st)
+                self.need(not self.X.main and self.sem_call_ok(st.sc, st.pc, self.c(cv), None, f, self.cs(args)), 62,
+                          st)
                 self.emit_tail(f, s['mid'], scale, nfp, en, fpc, self.c(cv), self.cs(args), st)
                 st.tail = True
             else:
@@ -610,7 +681,9 @@ class Emitter:
                 return
             nfp, jn, en, one = s['cells'][:4]
             self.need(self.sel_ok(st.sc, self.c(xv), len(fs_), s['sel'], st) and
-                      all(g not in self.X.loops for g in fs_), 73, st)
+                      all(g not in self.X.loops for g in fs_) and
+                      all(self.sem_call_ok(st.sc, st.pc, None, (self.c(xv), e), g, self.cs(args))
+                          for e, g in enumerate(fs_)), 73, st)
             self.emit_dispatch(self.c(xv), fs_, s['tbl'], nfp, jn, en, one, s['tgts'][0], self.cs(args), self.cs(rets),
                                st)
         elif k == 'ret':

@@ -367,7 +367,7 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
       (fun q : St × CplK.CS ↦ finalOk X jt code fresh q.1 && finalC P q.2)
           (walkLH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body
             (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
-        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
+        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl && cutsOkT X cf A cl) (cellOf (mkT indexDepth A.locs))
 
 open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
@@ -378,7 +378,7 @@ theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {c
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
         (c0Of cf A X (qOf cf A P selfs))).2 = true := by
   simp only [emitOkK2C, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩ := h
+  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
   have hfst := walkLH_fst (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X
     (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
     (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))
@@ -386,7 +386,7 @@ theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {c
       (init cf.params.length X.main A.fp0 A.sites)) = true := by rw [← hfst]; exact h1
   refine ⟨?_, List.isEmpty_iff.mp ha, hl, fun hh ↦ by simpa [hh] using hf, h2⟩
   unfold emitOkK2
-  simp only [hn, hw, h3, h4, h5, Bool.and_self]
+  simp only [hn, hw, h3, h4, h5, h6, Bool.and_self]
 
 end
 end LeanVM.Guest.Emit

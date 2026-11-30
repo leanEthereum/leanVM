@@ -391,11 +391,11 @@ theorem chain_plumbsS (X : Emit.Ctx) (ps : List Plumb) (st : Emit.St) : (plumbsS
   show (need _ 54 (plumbs X ps st)).chain = _
   rw [Ctl.chain_need, chain_plumbs]
 
-/-- **A selector the scope bounds** (`selOk`), the function's precondition bounds holding. -/
+/-- **A selector the scope bounds** (`selBase`), the function's precondition bounds holding. -/
 theorem ScopeHolds.selBound {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc)
-    (hpre : BndHolds E.L E.fp E.X.pre) {xc n : ℕ} {w : List ℕ} (hs : selOk E.X sc xc n w = true) :
+    (hpre : BndHolds E.L E.fp E.X.pre) {xc n : ℕ} {w : List ℕ} (hs : selBase E.X sc xc n w = true) :
     ∃ e < n, CellIs E.L E.fp xc (.gp e) := by
-  refine selOk_sound hE.le hE.pows hpre (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
+  refine selBase_sound hE.le hE.pows hpre (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
   · unfold availLoad at hl
     split at hl
     · rename_i l hl'
@@ -629,6 +629,7 @@ open Ctl in
 /-- **A `match`'s step**: its arms' claims give its own, its selector bounded by the emitter's test
 (`selOk`) and the function's precondition's bounds. -/
 theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHolds E.L E.fp E.X.pre)
+    (hmem : Kn → ∀ pc < E.code.length, MemIf E.L E.fp (memsAt E.X pc))
     {x : Core.V} {arms : List (List Core.Stmt)} (ha : ∀ a ∈ arms, BlockSim E Kn a) :
     StmtSim E Kn (.match_ x arms) := by
   intro st k hKn hS hAg N hN
@@ -673,8 +674,8 @@ theorem stmtSim_match {E : Env} {Kn : Prop} (hE : EnvOk E) (hpre : Kn → BndHol
         obtain ⟨k1, hk1, hS1, -⟩ := hPl (hc1 ▸ hc1') fin hag ((((Grows.refl _).put _).put _).put _ |>.trans hg)
         have hfc := hS1.scope.fpOk hE hfpok
         have hoc := hS1.scope.one honeok
-        obtain ⟨e, he, hx⟩ := hS1.scope.selBound hE (hpre hKn) h46
         obtain ⟨i1, hw1, hok1⟩ := agrees_put hag ((((Grows.refl _).put _).put _).trans hg) hpc1
+        obtain ⟨e, he, hx⟩ := hS1.scope.sel hE (hpre hKn) (hmem hKn _ (List.getElem?_eq_some_iff.mp hw1).1) h46
         obtain ⟨i2, hw2, hok2⟩ := agrees_put hag (((Grows.refl _).put _).trans hg) (pc_inv_put hpc1)
         obtain ⟨i3, hw3, hok3⟩ := agrees_put hag hg (pc_inv_put (pc_inv_put hpc1))
         rw [put_pc] at hw2

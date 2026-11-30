@@ -32,8 +32,8 @@ starting with a conditional call: a tail call has no claim of its own, as its ta
 reaches the state after it, but the emitter makes `ret []` follow it (`St.tail`, `tail_next`),
 whose `kret []` the return to the caller gives.
 
-The callee's contract is `CalleeOk`: its precondition from the frame a call sets up is an explicit
-hypothesis (callee contracts are discharged by the local check in phase 1). A return's claim reads
+The callee's contract is `CalleeOk`: its precondition from the frame a call sets up, given the
+call's test of the callee's tagged tuples (`semCallOk`, discharged in `Emit/SoundGlue.lean`). A return's claim reads
 its continuation through a hook (`RetFacts`), which the final assembly discharges for `Local.RetW`.
 -/
 
@@ -210,7 +210,7 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {a
     {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitCall form f nfp en oc args rets st) fin) (hnt : Nat.beq (Nat.land form 2) 2 = false)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
-    (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → P pv) :
+    (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → wd E.L E.fp oc ≠ 0 → P pv) :
     ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
       (c ≠ 0 → ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
         rets.map (wd E.L E.fp) = frameWords E.L pv (2 + args.length) rets.length) ∧
@@ -257,7 +257,8 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {a
     · simp only [hc0, ↓reduceIte] at hs
       exact ⟨k1, le_rfl, hs8 ▸ hS7.put_at hc7 hj (by have := hS7.le; omega) hs, fun h ↦ absurd hc0 h⟩
     · simp only [hc0, ↓reduceIte, limb_ofK0] at hs
-      obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC e he (f'.limb 0) k1 (by have := hS7.le; omega) (hP _ hframe) hs
+      obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC e he (f'.limb 0) k1 (by have := hS7.le; omega)
+        (hP _ hframe (by rw [wd_of hc]; exact hc0)) hs
       rw [hret] at hr
       obtain rfl := Option.some.inj hr
       rw [← hto] at hs2
@@ -291,13 +292,86 @@ theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w)
 
 /-- **What a call of `f` with `na` arguments and `nr` returns may assume of its callee**: a
 contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
-words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known and the call's scope
-holding, the frame holding its own pointer if `f` is a loop callee (`loopOk`, `noLoops`). -/
+words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known, the call's scope
+holding, the call emitted before the code's end, its test of the callee's tagged tuples passing
+(`semCallOk` at its offset `pc`, its condition `oc` not zero, a dispatch's selector at its arm),
+the frame holding its own pointer if `f` is a loop callee (`loopOk`, `noLoops`). -/
 @[expose] def CalleeOk (E : Env) (Kn : Prop) (f : FnId) (na nr : ℕ) : Prop :=
   ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
     (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
-    ∀ (sc : Scope) (nfp : ℕ) (args : List ℕ) (loop : Bool) (pv : K), Kn → ScopeHolds E sc →
+    ∀ (sc : Scope) (pc : ℕ) (oc : Option ℕ) (sel : Option (ℕ × ℕ)) (nfp : ℕ) (args : List ℕ) (loop : Bool)
+      (pv : K), Kn → ScopeHolds E sc → pc < E.code.length → semCallOk E.X sc pc oc sel f args = true →
+      (∀ c ∈ oc, wd E.L E.fp c ≠ 0) → (∀ p ∈ sel, CellIs E.L E.fp p.1 (.gp p.2)) →
       args.length = na → (E.X.loops.contains f = true → loop = true) → CallFrame E nfp args loop pv → P pv
+
+theorem Grows.pc_le {a b : Emit.St} (h : Grows a b) : a.pc ≤ b.pc := by
+  obtain ⟨n, -, hp, -⟩ := h; omega
+
+/-- A state before an instruction the code agrees with is before the code's end. -/
+theorem pc_lt_code {st D fin : Emit.St} {i : EInstr} (hA : Agrees E fin) (h1 : Grows st D) (h2 : Grows (put i D) fin)
+    (hst : st.pc = st.out.length) : st.pc < E.code.length := by
+  have hD : D.pc = D.out.length := by
+    obtain ⟨new, h1o, h1p, -⟩ := h1
+    rw [h1p, h1o, hst, List.length_append]; omega
+  obtain ⟨ins, hw, -⟩ := agrees_put hA h2 hD
+  exact lt_of_le_of_lt h1.pc_le (List.getElem?_eq_some_iff.mp hw).1
+
+/-- A call's head, its entry's `SET`, before the rest of its lowering. -/
+theorem grows_callHead (form : ℕ) (f : FnId) (nfp en oc : ℕ) (args rets : List ℕ) (st : Emit.St) :
+    Grows (put (.set en (.entry f)) (need (has oc) 51 st)) (emitCall form f nfp en oc args rets st) := by
+  have hZ := (keeps_freshW nfp (put (.set en (.entry f)) (need (has oc) 51 st))).grows.trans
+    (grows_derefsFrom nfp 2 args _)
+  have hY := grows_cond (c := Nat.beq (Nat.land form 1) 1) (hZ.put (.deref nfp (Nat.add 2 args.length) nfp .cell)) hZ
+  have hX := grows_cond (c := Nat.beq (Nat.land form 2) 2)
+    ((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)) ((hY.put (.deref nfp 1 0 .fp)).put (.deref nfp 0 0 .pc))
+  exact (hX.put (.jump oc en nfp)).trans (grows_derefsFrom nfp (Nat.add 2 args.length) rets _)
+
+/-- A call emitted from `st`, the code agreeing past it: `st` is before the code's end. -/
+theorem pc_lt_emitCall {form : ℕ} {f : FnId} {nfp en oc : ℕ} {args rets : List ℕ} {st fin : Emit.St}
+    (hA : Agrees E fin) (hg : Grows (emitCall form f nfp en oc args rets st) fin) (hst : st.pc = st.out.length) :
+    st.pc < E.code.length :=
+  pc_lt_code hA ((Grows.refl st).need (has oc) 51) ((grows_callHead form f nfp en oc args rets st).trans hg) hst
+
+/-- A loop tail emitted from `st`, the code agreeing past it: `st` is before the code's end. -/
+theorem pc_lt_emitTail {X : Emit.Ctx} {fs : ℕ} {f : FnId} {mid : List Plumb} {scale nfp en fpc oc : ℕ}
+    {args : List ℕ} {st fin : Emit.St} (hA : Agrees E fin) (hg : Grows (emitTail X fs f mid scale nfp en fpc oc args st) fin)
+    (hst : st.pc = st.out.length) : st.pc < E.code.length := by
+  have hZ := ((((Grows.refl (put (.set scale (.gp fs)) (need (fpOk X st.sc fpc && has oc) 60 st))).put
+    (.mul fpc scale nfp)).trans (grows_plumbs X mid _)).put (.set en (.entry f))).trans
+    (grows_storesNext nfp fs 2 args _)
+  have hY := grows_cond (c := Nat.beq nfp (Nat.add fs (Nat.add 2 args.length))) hZ
+    (hZ.put (.deref nfp (Nat.add 2 args.length) nfp .cell))
+  exact pc_lt_code hA ((Grows.refl st).need (fpOk X st.sc fpc && has oc) 60)
+    ((((hY.put (.deref nfp 1 1 .cell)).put (.deref nfp 0 0 .cell)).put (.jump oc en nfp)).trans hg) hst
+
+/-- A dispatch emitted from `st`, the code agreeing past it: `st` is before the code's end. -/
+theorem pc_lt_emitDispatch {xc : ℕ} {fs : List FnId} {first nfp jn en one tJ : ℕ} {args rets : List ℕ}
+    {st fin : Emit.St} (hA : Agrees E fin) (hg : Grows (emitDispatch xc fs first nfp jn en one tJ args rets st) fin)
+    (hst : st.pc = st.out.length) : st.pc < E.code.length := by
+  have hZ := (((Grows.refl st).need (holds st.sc one 1) 70).trans (keeps_freshW nfp _).grows).trans
+    (grows_derefsFrom nfp 2 args _)
+  have hY := ((((((Grows.refl (put (.deref nfp 1 0 .fp)
+      (derefsFrom nfp 2 args (freshW nfp (need (holds st.sc one 1) 70 st))))).put (.set jn (.pc tJ))).put
+      (.deref nfp 0 jn .cell)).put
+    (.slot xc first en)).put (.jump one en nfp)))
+  have hW := hY.need (Nat.beq (put (.jump one en nfp) (put (.slot xc first en)
+    (put (.deref nfp 0 jn .cell) (put (.set jn (.pc tJ)) (put (.deref nfp 1 0 .fp)
+      (derefsFrom nfp 2 args (freshW nfp (need (holds st.sc one 1) 70 st)))))))).pc tJ) 71
+  exact pc_lt_code hA hZ (((hW.trans (grows_tbl _ _ (entriesObl_ext first fs _))).trans
+    (grows_derefsFrom nfp (Nat.add 2 args.length) rets _)).trans hg) hst
+
+/-- `semDispOk` at arm `k + j`: `semCallOk` of the callee there. -/
+theorem semDispOk_get {X : Emit.Ctx} {sc : Scope} {pc xc : ℕ} {args : List ℕ} :
+    ∀ {k : ℕ} {fs : List FnId}, semDispOk X sc pc xc args k fs = true → ∀ j (hj : j < fs.length),
+      semCallOk X sc pc none (some (xc, k + j)) fs[j] args = true
+  | _, [], _, _, hj => absurd hj (Nat.not_lt_zero _)
+  | k, f :: fs, h, j, hj => by
+    simp only [semDispOk, Bool.and_eq_true] at h
+    cases j with
+    | zero => exact h.1
+    | succ j =>
+      have := semDispOk_get h.2 j (by simpa using hj)
+      rwa [show Nat.succ k + j = k + (j + 1) by omega] at this
 
 /-- A loop callee's call stores its own pointer. -/
 theorem loopOk_loop {X : Emit.Ctx} {f : FnId} {form : ℕ} (h : loopOk X f form = true) (hc : X.loops.contains f = true) :
@@ -353,12 +427,19 @@ theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : FnId} {args rets : List Cor
       obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ k hS0 hc0 hA ((grows_need _ 52 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
       have hone := need_true hA (grows_emitCall _ _ _ _ _ _ _ _)
       rw [need_eq hone] at hA hN
-      rw [Bool.and_eq_true] at hone
+      have hpc := pc_lt_emitCall hA (Grows.refl _) hS1.pc
+      simp only [Bool.and_eq_true] at hone
       obtain ⟨c, k', hc, -, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) (land_one_two s.form) hspec
-        fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _)
-          (fun hl ↦ by rw [land_one_one]; exact loopOk_loop hone.2 hl) hf
+        fun pv hf _ ↦ hpre st1.sc st1.pc (some one) none nfp _ _ pv hKn hS1.scope hpc hone.2
+          (fun c hc ↦ by
+            simp only [Option.mem_def, Option.some.injEq] at hc
+            subst hc
+            rw [wd_one (hS1.scope.one hone.1.1)]
+            exact one_ne_zero)
+          (fun p hp ↦ by cases hp) (cellsOf_length _ _)
+          (fun hl ↦ by rw [land_one_one]; exact loopOk_loop hone.1.2 hl) hf
       have hc0 : c ≠ 0 := by
-        have h1 := hS1.scope.one hone.1
+        have h1 := hS1.scope.one hone.1.1
         unfold CellIs at h1
         rw [Option.some.inj (hc.symm.trans h1)]
         exact gp_ne_zero 0 E.fp
@@ -490,7 +571,7 @@ theorem tailJump_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {oc en nfp e : 
     (hen : E.L.read (E.fp * addressOfIndex en) = some (ofK (addressOfIndex e)))
     {w : Parameters.E} (hw : E.L.read (E.fp * addressOfIndex nfp) = some w)
     (hregs : retRegs E.L (w.limb 0) = retRegs E.L E.fp)
-    {P Q : K → Prop} (hC : FunSpecLtReached guestProgram E.L E.Kb e P Q) (hP : P (w.limb 0)) :
+    {P Q : K → Prop} (hC : FunSpecLtReached guestProgram E.L E.Kb e P Q) (hP : wd E.L E.fp oc ≠ 0 → P (w.limb 0)) :
     ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
       (c = 0 → Sim E (put (.jump oc en nfp) st) k') ∧
       (c ≠ 0 → k' < k ∧ Q (w.limb 0) ∧ ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r) := by
@@ -503,7 +584,7 @@ theorem tailJump_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {oc en nfp e : 
   · simp only [hc0, ↓reduceIte] at hs
     exact ⟨c, k1, hc, hcK, fun _ ↦ hS.put_at hch hjs (by have := hS.le; omega) hs, fun h ↦ absurd hc0 h⟩
   · simp only [hc0, ↓reduceIte, limb_ofK0] at hs
-    obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ := hC _ k1 (by have := hS.le; omega) hP hs
+    obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ := hC _ k1 (by have := hS.le; omega) (hP (by rw [wd_of hc]; exact hc0)) hs
     rw [hregs] at hr
     exact ⟨c, k2, hc, hcK, fun h ↦ absurd h hc0, fun _ ↦ ⟨by omega, hQ, r, hr, hs2⟩⟩
 
@@ -564,7 +645,7 @@ theorem emitCallTail_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ
     {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = []) (hA : Agrees E fin)
     (hg : Grows (emitCall form f nfp en oc args [] st) fin) (htl : Nat.beq (Nat.land form 2) 2 = true)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
-    (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → P pv) :
+    (hP : ∀ pv, CallFrame E nfp args (Nat.beq (Nat.land form 1) 1) pv → wd E.L E.fp oc ≠ 0 → P pv) :
     ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
       (c = 0 → Sim E (emitCall form f nfp en oc args [] st) k') ∧
       (c ≠ 0 → k' < k ∧ ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
@@ -610,7 +691,7 @@ theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : FnId} {mid : List Plumb}
     {scale nfp en fpc oc : ℕ} {args : List ℕ} {st fin : Emit.St} {k : ℕ} (hS : Sim E st k) (hch : st.chain = [])
     (hA : Agrees E fin) (hg : Grows (emitTail E.X fs f mid scale nfp en fpc oc args st) fin)
     {P Q : K → Prop} (hC : ∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q)
-    (hP : ∀ pv, CallFrame E nfp args true pv → P pv) :
+    (hP : ∀ pv, CallFrame E nfp args true pv → wd E.L E.fp oc ≠ 0 → P pv) :
     ∃ c k', E.L.read (E.fp * addressOfIndex oc) = some c ∧ IsInK c ∧
       (c = 0 → Sim E (emitTail E.X fs f mid scale nfp en fpc oc args st) k') ∧
       (c ≠ 0 → k' < k ∧ ∃ pv, Q pv ∧ args.map (wd E.L E.fp) = frameWords E.L pv 2 args.length ∧
@@ -701,7 +782,8 @@ theorem emitTail_sim (hE : EnvOk E) {fs : ℕ} {f : FnId} {mid : List Plumb}
         obtain rfl := Option.some.inj (hp.symm.trans hW)
         rw [limb_ofK0] at h4
         rw [hv, h4]
-  have hP' : P ((ofK (E.fp * addressOfIndex fs)).limb 0) := by rw [limb_ofK0]; exact hP _ hframe
+  have hP' : wd E.L E.fp oc ≠ 0 → P ((ofK (E.fp * addressOfIndex fs)).limb 0) := by
+    rw [limb_ofK0]; exact hP _ hframe
   obtain ⟨c, k', hc, hcK, hz, hnz⟩ := tailJump_sim hE hS9 hc9 hA hg hen hW hregs (hC e he) hP'
   refine ⟨c, k', hc, hcK, hz, fun hc0 ↦ ?_⟩
   obtain ⟨hk', hQ, r, hr, hs⟩ := hnz hc0
@@ -789,8 +871,12 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
           obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 63 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
           have hl := need_true hA (grows_emitCall _ _ _ _ _ _ _ _)
           rw [need_eq hl] at hA hnext
+          have hpc := pc_lt_emitCall hA (Grows.refl _) hS1.pc
+          rw [Bool.and_eq_true] at hl
           obtain ⟨cv, k', hcv, hcK, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) hb2 hspec
-            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (loopOk_loop hl) hf
+            fun pv hf hne ↦ hpre st1.sc st1.pc _ none nfp _ _ pv hKn hS1.scope hpc hl.2
+              (fun c' hc' ↦ by simp only [Option.mem_def, Option.some.injEq] at hc'; subst hc'; exact hne)
+              (fun p hp ↦ by cases hp) (cellsOf_length _ _) (loopOk_loop hl.1) hf
           rw [hσ hcv]
           refine ⟨hcK, fun h0 ↦ ?_, hnext k' hSf⟩
           obtain ⟨pv, hQ, ha, -⟩ := hcall h0
@@ -801,9 +887,12 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
           obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hAc ((grows_need _ 62 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
           have hm := need_true hAc (grows_emitCall _ _ _ _ _ _ _ _)
           rw [need_eq hm] at hAc hnext
-          rw [Bool.and_eq_true] at hm
+          have hpc := pc_lt_emitCall hAc (Grows.refl _) hS1.pc
+          simp only [Bool.and_eq_true] at hm
           obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitCallTail_sim hE hS1 hc1 hAc (Grows.refl _) hb2 hspec
-            fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (loopOk_loop hm.2) hf
+            fun pv hf hne ↦ hpre st1.sc st1.pc _ none nfp _ _ pv hKn hS1.scope hpc hm.2
+              (fun c' hc' ↦ by simp only [Option.mem_def, Option.some.injEq] at hc'; subst hc'; exact hne)
+              (fun p hp ↦ by cases hp) (cellsOf_length _ _) (loopOk_loop hm.1.2) hf
           rw [hσ hcv]
           refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
           · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
@@ -831,8 +920,12 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
         obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hAc ((grows_need _ 62 st1).trans (grows_emitTail _ _ _ _ _ _ _ _ _ _ _))
         have hm := need_true hAc (grows_emitTail _ _ _ _ _ _ _ _ _ _ _)
         rw [need_eq hm] at hAc hnext
+        have hpc := pc_lt_emitTail hAc (Grows.refl _) hS1.pc
+        rw [Bool.and_eq_true] at hm
         obtain ⟨cv, k', hcv, hcK, hz, hnz⟩ := emitTail_sim hE hS1 hc1 hAc (Grows.refl _) hspec
-          fun pv hf ↦ hpre st1.sc nfp _ _ pv hKn hS1.scope (cellsOf_length _ _) (fun _ ↦ rfl) hf
+          fun pv hf hne ↦ hpre st1.sc st1.pc _ none nfp _ _ pv hKn hS1.scope hpc hm.2
+            (fun c' hc' ↦ by simp only [Option.mem_def, Option.some.injEq] at hc'; subst hc'; exact hne)
+            (fun p hp ↦ by cases hp) (cellsOf_length _ _) (fun _ ↦ rfl) hf
         rw [hσ hcv]
         refine ⟨hcK, fun h0 ↦ ?_, ?_⟩
         · obtain ⟨-, pv, hQ, ha, -⟩ := hnz h0
@@ -847,8 +940,9 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
 /-- **The selector-bound test** at the scope (`selOk_sound`): the function's bounds holding, the
 selector is `g^e` below the arms' number. -/
 theorem ScopeHolds.sel (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) (hpre : BndHolds E.L E.fp E.X.pre)
-    {xc n : ℕ} {w : List ℕ} (hs : selOk E.X sc xc n w = true) : ∃ e < n, CellIs E.L E.fp xc (.gp e) := by
-  refine selOk_sound hE.le hE.pows hpre (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
+    {pc : ℕ} (hmem : MemIf E.L E.fp (memsAt E.X pc)) {xc n : ℕ} {w : List ℕ} (hs : selOk E.X sc pc xc n w = true) :
+    ∃ e < n, CellIs E.L E.fp xc (.gp e) := by
+  refine selOk_sound hE.le hE.pows hpre hmem (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
   · unfold availLoad at hl
     split at hl
     · rename_i l hl'
@@ -887,7 +981,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
     (hg : Grows (emitDispatch xc fs first nfp jn en one tJ args rets st) fin)
     (hsel : ∃ j < fs.length, CellIs E.L E.fp xc (.gp j))
     {R : ℕ → K → Prop}
-    (hC : ∀ j (hj : j < fs.length) e, entryOf E.X fs[j] = some e → ∀ pv k1, k1 < E.Kb →
+    (hC : ∀ j (hj : j < fs.length) e, entryOf E.X fs[j] = some e → CellIs E.L E.fp xc (.gp j) → ∀ pv k1, k1 < E.Kb →
       CallFrame E nfp args false pv → SafeReached guestProgram E.L k1 ⟨addressOfIndex e, pv⟩ →
       ∃ k2 < k1, ∃ r, retRegs E.L pv = some r ∧ R j pv ∧ SafeReached guestProgram E.L k2 r) :
     ∃ k', Sim E (emitDispatch xc fs first nfp jn en one tJ args rets st) k' ∧
@@ -947,6 +1041,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
   have hret : retRegs E.L (p.limb 0) = some ⟨addressOfIndex (E.X.entry + tJ), E.fp⟩ := retRegs_of_ofK h0 h1
   -- the slot the selector picks
   obtain ⟨j, hj, hxj⟩ := hsel
+  have hxj0 := hxj
   obtain ⟨q, ve, hq, -, hve, hslot⟩ := deref_cell (hsl : Guest.Holds E.L _ E.fp (.deref xc (E.X.tblBase + first) en .cell))
   unfold CellIs at hxj
   obtain rfl := Option.some.inj (hq.symm.trans hxj)
@@ -970,7 +1065,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
   obtain rfl := Option.some.inj (hf'.symm.trans hp)
   simp only [limb_ofK0] at hs
   have hframe : CallFrame E nfp args false (f'.limb 0) := callFrame_of hp hpK hst (fun h ↦ absurd h (by simp))
-  obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc (f'.limb 0) k1 (by have := hS6.le; omega) hframe hs
+  obtain ⟨k2', hk2', r, hr, hQ, hs2⟩ := hC j hj pc hpc hxj0 (f'.limb 0) k1 (by have := hS6.le; omega) hframe hs
   rw [hret] at hr
   obtain rfl := Option.some.inj hr
   have hj' : ∃ pc, ESem E pc (.jump one en nfp) := ⟨0, _, _, _, hone', hd, hf', isInK_ofK _, hdK, hfK⟩
@@ -994,7 +1089,8 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
 
 /-- **A dispatch's claim**: the selector-bound test (73) read with the function's bounds, each
 callee's contract given (`CalleeOk`), none a loop callee. -/
-theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L E.fp E.X.pre) {x : Core.V}
+theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L E.fp E.X.pre)
+    (hmem : Kn → ∀ pc < E.code.length, MemIf E.L E.fp (memsAt E.X pc)) {x : Core.V}
     {fs : List FnId} {args rets : List Core.V}
     (hcal : ∀ j (hj : j < fs.length), CalleeOk E Kn fs[j] args.length rets.length) :
     StmtSim E Kn (.dispatch x fs args rets) := by
@@ -1033,15 +1129,21 @@ theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L 
     obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ hA ((grows_need _ 73 st1).trans (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _))
     have hs := need_true hA (grows_emitDispatch _ _ _ _ _ _ _ _ _ _ _)
     rw [need_eq hs] at hA hN
-    rw [Bool.and_eq_true] at hs
-    have hsel := hS1.scope.sel hE (hpre hKn) hs.1
+    have hpc := pc_lt_emitDispatch hA (Grows.refl _) hS1.pc
+    simp only [Bool.and_eq_true] at hs
+    have hsel := hS1.scope.sel hE (hpre hKn) (hmem hKn _ hpc) hs.1.1
     obtain ⟨k', hSf, -, j, hj, hxj, pv, hR, ha, hr⟩ := emitDispatch_sim (R := fun j pv ↦ ∀ hj : j < fs.length,
         E.CR fs[j] (frameWords E.L pv 2 args.length) (frameWords E.L pv (2 + args.length) rets.length))
-      hE hS1 hc1 hA (Grows.refl _) hsel fun j hj e he pv k1 hk1 hf hs1 ↦ by
+      hE hS1 hc1 hA (Grows.refl _) hsel fun j hj e he hxj pv k1 hk1 hf hs1 ↦ by
         obtain ⟨P, Q, hspec, hrel, hpre'⟩ := hcal j hj
+        have hsj := semDispOk_get hs.2 j hj
+        rw [Nat.zero_add] at hsj
         obtain ⟨k2, hk2, r, hr, hQ, hs2⟩ :=
-          hspec e he pv k1 hk1 (hpre' st1.sc nfp _ false pv hKn hS1.scope (cellsOf_length _ _) (fun hl ↦ by
-            have := List.all_eq_true.mp hs.2 _ (List.getElem_mem hj)
+          hspec e he pv k1 hk1 (hpre' st1.sc st1.pc none _ nfp _ false pv hKn hS1.scope hpc hsj
+            (fun c hc ↦ by cases hc)
+            (fun p hp ↦ by simp only [Option.mem_def, Option.some.injEq] at hp; subst hp; exact hxj)
+            (cellsOf_length _ _) (fun hl ↦ by
+            have := List.all_eq_true.mp hs.1.2 _ (List.getElem_mem hj)
             simp only [hl, Bool.not_true, Bool.false_eq_true] at this) hf) hs1
         exact ⟨k2, hk2, r, hr, fun _ ↦ hrel pv hQ, hs2⟩
     refine ⟨⟨j, hj, hxj, ?_⟩, hN k' hSf⟩

@@ -43,7 +43,7 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
     (h : emitOkK2C X glob.jt (coreOf j) A (fnOf j).code true C ss (plumbOf j) acs selfs = true) : CplOk j := by
   obtain ⟨hK2, -, hlast, hfp0, hfin⟩ := emitOkK2C_spec h
   simp only [emitOkK2, Bool.and_eq_true] at hK2
-  obtain ⟨hn, ⟨⟨hfo, -⟩, -⟩, -⟩ := hK2
+  obtain ⟨hn, ⟨⟨⟨hfo, -⟩, -⟩, -⟩, -⟩ := hK2
   have hlen : A.locs.length < 2 ^ indexDepth := by
     have := Nat.blt_eq.mp hn; unfold indexDepth; omega
   set cl := cellOf (mkT indexDepth A.locs) with hcl

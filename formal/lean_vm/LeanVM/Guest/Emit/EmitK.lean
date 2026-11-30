@@ -135,7 +135,7 @@ noncomputable def matchHead (X : Ctx) (cl : Core.V → ℕ) (x : Core.V) (arms :
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selOk X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cl x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else
@@ -143,7 +143,7 @@ noncomputable def matchHead (X : Ctx) (cl : Core.V → ℕ) (x : Core.V) (arms :
                 | jn :: en :: fp :: one :: _, tJ :: _ =>
                     some (jn, fp, one, tJ, put (.jump one en fp) (put (.slot (cl x) s.tbl en)
                       (put (.set jn (.pc tJ))
-                        (need (selOk X st1.sc (cl x) arms.length s.sel) 46
+                        (need (selOk X st1.sc st1.pc (cl x) arms.length s.sel) 46
                           (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1)))))
                 | _, _ => none)
 
@@ -173,7 +173,8 @@ noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : FnId)
         match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
             emitCall (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
-              (need (holds st1.sc one 1 && loopOk X f s.form) 52 st1)
+              (need (holds st1.sc one 1 && loopOk X f s.form &&
+                semCallOk X st1.sc st1.pc (some one) none f (cellsOfK cl args)) 52 st1)
         | _, st1 => push (.fail 50) st1
 
 /-- `emitS` at `.callIf`. -/
@@ -184,11 +185,14 @@ noncomputable def sCallIf (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Cor
         | true, nfp :: en :: _, st1 =>
             bif Nat.beq (Nat.land s.form 2) 2 then
               { emitCall s.form f nfp en (cl c) (cellsOfK cl args) []
-                  (need (!X.main && loopOk X f s.form) 62 st1) with
+                  (need (!X.main && loopOk X f s.form &&
+                    semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 62 st1) with
                 tail := true }
-            else emitCall s.form f nfp en (cl c) (cellsOfK cl args) [] (need (loopOk X f s.form) 63 st1)
+            else emitCall s.form f nfp en (cl c) (cellsOfK cl args) [] (need (loopOk X f s.form &&
+              semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 63 st1)
         | false, scale :: nfp :: en :: fpc :: _, st1 =>
-            { emitTail X fs f s.mid scale nfp en fpc (cl c) (cellsOfK cl args) (need (!X.main) 62 st1) with
+            { emitTail X fs f s.mid scale nfp en fpc (cl c) (cellsOfK cl args)
+              (need (!X.main && semCallOk X st1.sc st1.pc (some (cl c)) none f (cellsOfK cl args)) 62 st1) with
               tail := true }
         | _, _, st1 => push (.fail 61) st1
 
@@ -199,7 +203,8 @@ noncomputable def sDispatch (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (x : C
         match s.cells, s.tgts, plumbsS X s.pre st0 with
         | nfp :: jn :: en :: one :: _, tJ :: _, st1 =>
             emitDispatch (cl x) fs' s.tbl nfp jn en one tJ (cellsOfK cl args) (cellsOfK cl rets)
-              (need (selOk X st1.sc (cl x) fs'.length s.sel && noLoops X fs') 73 st1)
+              (need (selOk X st1.sc st1.pc (cl x) fs'.length s.sel && noLoops X fs' &&
+                semDispOk X st1.sc st1.pc (cl x) (cellsOfK cl args) 0 fs') 73 st1)
         | _, _, st1 => push (.fail 72) st1
 
 /-- `emitS` at `.ret`. -/

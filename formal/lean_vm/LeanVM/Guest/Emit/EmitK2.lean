@@ -12,11 +12,12 @@ public import LeanVM.Guest.Emit.EmitK
 /-!
 # The pack's check, for the kernel
 
-`emitOkK2` decides `emitOkK`, `retOk`, `arityOk` and `entryOk` (`Emit/Check.lean`) from one run:
+`emitOkK2` decides `emitOkK`, `retOk`, `arityOk`, `entryOk` and `cutsOk` (`Emit/Check.lean`) from one run:
 the walk and the entry's run of the parameters read their cells through one trie (`mkT`), and the
 returns' and arities' checks walk the body on `Core.Stmt.rec` (`retsK`, `aritiesK`) rather than the
 structural recursions' `brecOn`. Each part is proved equal
-to its check (`retOkK_eq`, `arityOkK_eq`, `entryOkT_eq`), and `emitOkK2_spec` gives the four.
+to its check (`retOkK_eq`, `arityOkK_eq`, `entryOkT_eq`, `cutsOkT_spec`); `emitOkK2_spec` gives the
+first four, `emitOkK2_cuts` the cuts'.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -223,6 +224,51 @@ theorem entryOkT_eq (cf : Core.Fn) (C : Cert) (A : Choices) (h : C.locs.length <
   simp only [entryOkT, entryOk, cellsBelowK_eq, cellOf_mkT h, runAtK_eq]
   rfl
 
+/-! ## The cuts -/
+
+/-- **The cuts' walk**: from the state `st` at statement `s0` of the body (`rest` the statements
+from there), each cut's statements since the previous cut walked once, its state then tested
+(`cutEnd`); the cuts in order of their start. -/
+noncomputable def cutsWalk (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    List Check.Cut → ℕ → List Core.Stmt → St → Bool
+  | [], _, _, _ => true
+  | c :: cs, s0, rest, st =>
+    Nat.ble s0 c.start && (fun st' ↦ cutEnd c.J st' && cutsWalk X cl fs np cs c.start (rest.drop (c.start - s0)) st')
+      (walkL X cl fs np (rest.take (c.start - s0)) st)
+
+/-- `cutsOk` for the kernel: the cuts' walk from the entry, cells read through `cl`. -/
+noncomputable def cutsOkT (X : Ctx) (cf : Core.Fn) (A : Choices) (cl : Core.V → ℕ) : Bool :=
+  cutsWalk X cl A.fs cf.params.length X.cuts 0 cf.body (init cf.params.length X.main A.fp0 A.sites)
+
+/-- **The cuts' walk is sound**: `st` the run of the body's first `s0` statements from `st0`
+(as a prefix of any longer block's), each cut's test passes on the run of its statements. -/
+theorem cutsWalk_sound {X : Ctx} {loc : Trie ℕ} {fs np : ℕ} {body : List Core.Stmt} {st0 : St} :
+    ∀ (cuts : List Check.Cut) (s0 : ℕ) (st : St),
+      (∀ b, emitL X loc fs np (body.take s0 ++ b) st0 = emitL X loc fs np b st) →
+      cutsWalk X (cellOf loc) fs np cuts s0 (body.drop s0) st = true →
+      ∀ c ∈ cuts, cutEnd c.J (emitL X loc fs np (body.take c.start) st0) = true
+  | [], _, _, _, _ => fun _ h ↦ absurd h List.not_mem_nil
+  | c :: cs, s0, st, hst, h => by
+    simp only [cutsWalk, Bool.and_eq_true, Nat.ble_eq, walkL_eq] at h
+    obtain ⟨hle, hc, hcs⟩ := h
+    -- the cut's prefix is the previous one's and the statements since
+    have htake : body.take c.start = body.take s0 ++ (body.drop s0).take (c.start - s0) := by
+      rw [← List.take_add, Nat.add_sub_cancel' hle]
+    have hrun : emitL X loc fs np (body.take c.start) st0 =
+        emitL X loc fs np ((body.drop s0).take (c.start - s0)) st := by
+      rw [htake, hst]
+    rw [List.drop_drop, Nat.add_sub_cancel' hle] at hcs
+    refine List.forall_mem_cons.mpr ⟨by rw [hrun]; exact hc, cutsWalk_sound cs c.start _ (fun b ↦ ?_) hcs⟩
+    rw [htake, List.append_assoc, hst, emitL_append _ _ _ hc]
+
+/-- `cutsOkT` on the cell trie gives `cutsOk`. -/
+theorem cutsOkT_spec (X : Ctx) (cf : Core.Fn) (A : Choices) (h : A.locs.length < 2 ^ indexDepth)
+    (hc : cutsOkT X cf A (cellOf (mkT indexDepth A.locs)) = true) : cutsOk X cf A = true := by
+  rw [cellOf_mkT h] at hc
+  have hall := cutsWalk_sound (body := cf.body) (st0 := init cf.params.length X.main A.fp0 A.sites) X.cuts 0 _
+    (fun b ↦ by rw [List.take_zero, List.nil_append]) hc
+  exact List.all_eq_true.mpr hall
+
 /-! ## The pack's check -/
 
 /-- **A pack's emitter check in one run**: `emitOkK`'s, and the returns', arities' and entry's
@@ -233,14 +279,14 @@ noncomputable def emitOkK2 (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
     (fun cl : Core.V → ℕ ↦
       finalOk X jt code fresh
           (walkL X cl A.fs cf.params.length cf.body (init cf.params.length X.main A.fp0 A.sites)) &&
-        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
+        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl && cutsOkT X cf A cl) (cellOf (mkT indexDepth A.locs))
 
 theorem emitOkK2_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} (h : emitOkK2 X jt cf A code fresh C ss = true)
     (hl : A.locs = C.locs) :
     emitOkK X jt cf A code fresh = true ∧ retOk cf C = true ∧ arityOk cf ss = true ∧ entryOk cf C A = true := by
   simp only [emitOkK2, Bool.and_eq_true] at h
-  obtain ⟨hn, ⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  obtain ⟨hn, ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, -⟩ := h
   have hl' : A.locs.length < 2 ^ indexDepth := by
     have := Nat.blt_eq.mp hn
     unfold indexDepth
@@ -250,6 +296,19 @@ theorem emitOkK2_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {co
     exact ⟨hn, h1⟩
   · rw [hl] at h4 hl'
     rwa [entryOkT_eq _ _ _ hl'] at h4
+
+/-- **The cuts' offsets from a pack's check**: `emitOkK2` tests `cutsOk` on the same run's cell
+trie. -/
+theorem emitOkK2_cuts {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {C : Cert} {ss : List Sig} (h : emitOkK2 X jt cf A code fresh C ss = true) :
+    cutsOk X cf A = true := by
+  simp only [emitOkK2, Bool.and_eq_true] at h
+  obtain ⟨hn, -, h5⟩ := h
+  have hl : A.locs.length < 2 ^ indexDepth := by
+    have := Nat.blt_eq.mp hn
+    unfold indexDepth
+    omega
+  exact cutsOkT_spec _ _ _ hl h5
 
 end
 end LeanVM.Guest.Emit
