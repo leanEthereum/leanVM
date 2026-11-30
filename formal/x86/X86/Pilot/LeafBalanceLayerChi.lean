@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.LeafBalanceLayerPs
+public import X86.Pilot.LeafBalanceRowsM
 
 /-!
 # `prove_balance`: the round's cut from a layer's start
@@ -101,7 +102,8 @@ theorem toCS (hpre : Pre C I K m) (hK : 32 ≤ K) {al : List V} {be : V} {point 
   rw [hblk] at hown'
   obtain ⟨g1, g2, g3, g4, g5⟩ := geo hpre
   have h376 : (fa m 376).toNat = (B m).toNat + 376 := fa_toNat hpre (by decide)
-  refine ⟨hpc, hbd, Nat.zero_le _, ⟨hlc.n3, by simp [popL, hlc.n3], by simp [popL, hlc.n3]⟩, hrcx, hlc.r12,
+  refine ⟨hpc, hbd, Nat.zero_le _,
+    ⟨hlc.n3.1, by simp [popL, hlc.n3.1], by simp [popL, hlc.n3.1], rowsM_pop hlc.n3.2, hlc.n3.2⟩, hrcx, hlc.r12,
     hptr.symm, fun p hp => ?_, ⟨by rw [hW 8 0#64 (by simp)]; rfl, fun x h => nomatch h⟩, ⟨p1, p2, p3⟩,
     ⟨⟨by rw [hlen]; exact Nat.zero_le _, by rw [hcap]; omega, fun h0 => ?_⟩, by unfold vecE; rw [hlen]; rfl, rfl,
       by rw [hcap]; exact Nat.le_refl _⟩, hlc.rows, fun t ht => ?_, hlc.tr, hlc.lvs, ?_, hcont,

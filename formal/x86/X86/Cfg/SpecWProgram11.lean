@@ -103,7 +103,7 @@ theorem nc13StepsW [XHost] (h : Host.prog = X86.Code.prog) :
     NC13BodyN.s291W hp, NC13BodyN.s164W hp, NC13BodyZ.s300W hp⟩
 
 /-- **The pool task of `gkr::Layer::pass`** (`New_call_13`), every step's writes confined to the blocks' outputs,
-their groups and the stack (`Post`'s frame), under `PreY`; every callee's confined contract discharged (`block`,
+their groups and the stack, under `PreY`; every callee's confined contract discharged (`block`,
 `memset`, `known`, `mul_unreduced`, `reduce`, `SplitEq::lanes`, `add_message`, `memcpy`). -/
 theorem layerPassTaskW [XHost] (h : Host.prog = X86.Code.prog) :
     SpecW (Host.addrOf X86.Code.F.New_call_13.offset) NC13SpecY.PreY NC13Model.Wt NC13Model.Post :=

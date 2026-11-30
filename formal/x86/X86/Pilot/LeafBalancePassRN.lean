@@ -30,7 +30,7 @@ structure RN (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
     (lam : V) (j : Nat) (r : Option V) (L : LSt) (chi : List V) (st : MachineState) : Prop where
   bd : Body K m st
   le : j ≤ point.length
-  n3 : ls.length = 3 ∧ L.rows.length = 3 ∧ L.ones.length = 3
+  n3 : ls.length = 3 ∧ L.rows.length = 3 ∧ L.ones.length = 3 ∧ RowsM L ∧ RM ls
   ws : WordsAt st.data.dmem (B m) [(24, FieldPowers.lo lam), (112, FieldPowers.hi lam),
     (32, BitVec.ofNat 64 point.length), (80, BitVec.ofNat 64 (muP I al be)), (96, BitVec.ofNat 64 (2 ^ 59 - 128)),
     (136, BitVec.ofNat 64 (stepOf (muP I al be) point))]

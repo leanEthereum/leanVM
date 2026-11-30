@@ -5,6 +5,7 @@ public import X86.Pilot.KeccakF
 public import X86.Pilot.FieldMul
 public import X86.Pilot.StackOpenCuts
 public import X86.Pilot.EqTabModel
+public import X86.Pilot.AccReduce
 public import X86.Spec.CallFrame
 public import X86.Code.Image
 public import X86.Code.F.New_call_13
@@ -167,6 +168,9 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   tb : ∀ t ∈ [EqTab.T1, EqTab.T2, EqTab.T3], RdR K m t 16 ∧ t.toNat % 16 = 0 ∧
     word m.dmem t = BitVec.ofNat 64 VecLanes.G0 ∧ word m.dmem (t + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1 ∧
     Apart t 16 base size
+  /-- `Acc8::reduce`'s table (`G_SPILL`), read only. -/
+  ar : RdR K m AccReduce.T 16 ∧ word m.dmem AccReduce.T = BitVec.ofNat 64 VecLanes.G0 ∧
+    word m.dmem (AccReduce.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 VecLanes.G1
   /-- `eq_table`'s pool task's label, which it loads by `movl`, below `2^32`. -/
   z32 : (Labels.label EqTabWalks.taskL).toBitVec.toNat < 2 ^ 32
   sh : Shape I

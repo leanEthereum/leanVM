@@ -9,8 +9,9 @@ public import X86.Cfg.SpecWBlock
 /-!
 # `gkr::Layer::pass`' pool task, every step's writes confined: the window
 
-`Wt m` is what `Post` frames (`Wr m` written out): the blocks' outputs, their groups, the stack (the return address
-included). The frame (`covG`), the pushes (`covSA`), a group (`covGrp`), a range of the stack as numbers (`zW`, `gW`).
+`Wt m` is `Wr m` written out: the blocks' outputs, their groups, the stack (the return address included; `Post`
+frames `WrP`, without it). The frame (`covG`), the pushes (`covSA`), a group (`covGrp`), a range of the stack as
+numbers (`zW`, `gW`).
 -/
 
 namespace X86.Pilot.NC13Walks

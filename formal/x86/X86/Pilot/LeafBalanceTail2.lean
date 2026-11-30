@@ -5,6 +5,7 @@ public import X86.Pilot.LeafBalanceDrop
 public import X86.Pilot.LeafBalanceRootStore
 public import X86.Pilot.LeafBalanceRootPushOdd
 public import X86.Pilot.LeafBalanceMuBound
+public import X86.Pilot.LeafBalanceRowsM
 
 /-!
 # `prove_balance`: the roots' tail, to the layers or the drop (769 to 779 or 1441); `StepStore`
@@ -157,8 +158,8 @@ theorem step769 (hK : 392 ≤ K) (hp : Placed code k) (hc : Calls C Kc Kg D) (hp
     have h13 : reg st1.data .r13 = 0#64 := by show st1.data.regs.get64 .r13 = _; rw [reg_of hm1 b13]; rfl
     have h14 : reg st1.data .r14 = BitVec.ofNat 64 (2 ^ 59 - 128) := by
       show st1.data.regs.get64 .r14 = _; rw [reg_of hm1 b14]; rfl
-    refine .done _ (.inl ⟨hpc1, hb1, ?_, by simp [stacksT], fun t ht => ?_, ?_, ?_, fun p hp' => ?_, hT1,
-      fun t ht => ?_, ?_, ⟨muP I al be + 1, ?_⟩, h14, ?_, fun h0 => absurd (by rw [h13]; rfl) h0⟩)
+    refine .done _ (.inl ⟨hpc1, hb1, ?_, ⟨by simp [stacksT], rm_stacks I al be⟩, fun t ht => ?_, ?_, ?_,
+      fun p hp' => ?_, hT1, fun t ht => ?_, ?_, ⟨muP I al be + 1, ?_⟩, h14, ?_, fun h0 => absurd (by rw [h13]; rfl) h0⟩)
     · rw [stacksT_getD I al be (by decide)]
       exact fun h0 => hne (by rw [h0]; rfl)
     · rw [stacksT_getD I al be ht, stacksT_getD I al be (by decide)]; exact stack_len I al be t

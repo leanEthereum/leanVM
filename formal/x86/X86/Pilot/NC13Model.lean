@@ -157,10 +157,15 @@ def retOf (m : MachineData) : BitVec 64 := word m.dmem (rspOf m)
 def Grp (m : MachineData) (b task t j : Nat) : Prop :=
   sOf m ≤ b ∧ b < eOf m ∧ bLo m b ≤ task ∧ task < bHi m b ∧ t < 3 ∧ j < nGr m t task
 
-/-- What the task writes: the blocks' outputs, their groups, the stack. -/
+/-- What the task's steps may write: the blocks' outputs, their groups, the stack (its return slot included). -/
 def Wr (m : MachineData) (p : BitVec 64) : Prop :=
   InRange (outB m + BitVec.ofNat 64 (192 * sOf m)) (192 * (eOf m - sOf m)) p ∨
     (∃ b task t j, Grp m b task t j ∧ InRange (grA m t task j) 1024 p) ∨ InRange (Z m) 8200 p
+
+/-- What the task changes (`Post`'s frame): `Wr` without the return slot, the stack the 8192 bytes below it. -/
+def WrP (m : MachineData) (p : BitVec 64) : Prop :=
+  InRange (outB m + BitVec.ofNat 64 (192 * sOf m)) (192 * (eOf m - sOf m)) p ∨
+    (∃ b task t j, Grp m b task t j ∧ InRange (grA m t task j) 1024 p) ∨ InRange (Z m) 8192 p
 
 section
 variable [XHost]
@@ -217,13 +222,13 @@ structure Pre (m : MachineData) : Prop where
       NoWrap (eqW m 8 + BitVec.ofNat 64 (16 * eqAt m k)) (16 * min 8 ((eqW m 16).toNat - eqAt m k)))
 
 /-- The postcondition: each block's messages at its output, each group's values as the Rust leaves them, nothing
-else written, the callee-saved registers kept. -/
+else changed (`WrP`: the return slot kept), the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
   (∀ b, sOf m ≤ b → b < eOf m → ∀ t < 3, ∀ c < 4, ∀ w < 2,
     word m'.dmem (outB m + BitVec.ofNat 64 (192 * b + 64 * t + 16 * c + 8 * w)) = blkMsg m b t c w) ∧
   (∀ b task t j, Grp m b task t j → ∀ q < 128, word m'.dmem (grA m t task j + BitVec.ofNat 64 (8 * q)) =
     grpW m t task j q) ∧
-  SameOutside m.dmem m'.dmem (Wr m) ∧ Saved m m'
+  SameOutside m.dmem m'.dmem (WrP m) ∧ Saved m m'
 
 end
 

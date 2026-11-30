@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.NC13Inv
 public import X86.Cfg.Tac
+public import X86.Spec.Bytes
 import all X86.Pilot.NC13Walks
 public meta import X86.Code.F.New_call_13
 public meta import X86.Sym
@@ -163,6 +164,34 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreX m) :
     · exact (hw 120 (by decide)).trans (by rw [p1120]; exact hcl1 8 (by decide))
     · exact (hw 128 (by decide)).trans (by rw [p1128]; exact hrdx1)
 
+/-- The bytes written, the return slot apart: its word as at the entry, so its bytes too. -/
+theorem retFrame {m : MachineData} (hpre : Pre m) {d : DataMem} {b : Nat} (hf : SameOutside m.dmem d (Fr m b))
+    (hk : Kept m.dmem d) (hw : word d (rspOf m) = word m.dmem (rspOf m)) : SameOutside m.dmem d (WrP m) := by
+  obtain ⟨g0, g1, g2, g3, g4, g5⟩ := geo hpre
+  have hl := hpre.kLo
+  obtain ⟨hm0, -⟩ := part_ok (b := rspOf m) (n := 8) hpre.kMap hpre.kNw (fun _ h => h) (by omega) (by omega)
+  obtain ⟨hm1, -⟩ := part_ok (b := rspOf m) (n := 8) hpre.kMap hpre.kNw hk (by omega) (by omega)
+  intro p hp
+  by_cases hr : InRange (rspOf m) 8 p
+  · obtain ⟨i, hi, rfl⟩ : ∃ i < 8, p = rspOf m + BitVec.ofNat 64 i :=
+      ⟨_, hr, by rw [← toN, BitVec.add_comm, BitVec.sub_add_cancel]⟩
+    obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp (hm1 i hi)
+    obtain ⟨y', hy'⟩ := Option.isSome_iff_exists.mp (hm0 i hi)
+    have b1 := byteOf_word hm1 hw hi
+    have b0 := byteOf_word hm0 rfl hi
+    rw [hy, Option.getD_some] at b1
+    rw [hy', Option.getD_some] at b0
+    rw [hy, hy', b1, b0]
+  · refine hf p fun h => hp ?_
+    rcases h with h | ⟨b', task, t, j, -, hg, h⟩ | h
+    · exact .inl h
+    · exact .inr (.inl ⟨b', task, t, j, hg, h⟩)
+    · refine .inr (.inr ?_)
+      have hr' : ¬ ((rspOf m).toNat ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 8) := fun h' =>
+        hr ((inRange_iff (by omega)).2 h')
+      rw [inRange_iff (by omega)] at h ⊢
+      omega
+
 /-- **The exit**: the saves popped, the return. -/
 theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState)
     (hX : EX k m st) : Eventually (stepX) (Ret m) st := by
@@ -188,11 +217,10 @@ theorem exitStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
   · rw [hd]
     exact hX.done.grp b task t j hg.2.1 hg q hq
   · rw [hd]
-    refine hX.frame.mono fun p h => ?_
-    rcases h with h | ⟨b', task, t, j, -, hg, h⟩ | h
-    · exact .inl h
-    · exact .inr (.inl ⟨b', task, t, j, hg, h⟩)
-    · exact .inr (.inr h)
+    have h48 : word st.data.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m) :=
+      hw (48, word m.dmem (rspOf m)) (by simp [svWs])
+    rw [sa48] at h48
+    exact retFrame hpre hX.frame hcf.kept h48
   · simp only [pops, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨by decide, hw (0, m.regs.get64 .rbx) (by simp [svWs])⟩

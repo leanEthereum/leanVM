@@ -134,11 +134,10 @@ theorem exitStepW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
   · rw [hd]
     exact hX.done.grp b task t j hg.2.1 hg q hq
   · rw [hd]
-    refine hX.frame.mono fun p h => ?_
-    rcases h with h | ⟨b', task, t, j, -, hg, h⟩ | h
-    · exact .inl h
-    · exact .inr (.inl ⟨b', task, t, j, hg, h⟩)
-    · exact .inr (.inr h)
+    have h48 : word st.data.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m) :=
+      hw (48, word m.dmem (rspOf m)) (by simp [svWs])
+    rw [sa48] at h48
+    exact retFrame hpre hX.frame hcf.kept h48
   · simp only [pops, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl
     · exact ⟨by decide, hw (0, m.regs.get64 .rbx) (by simp [svWs])⟩

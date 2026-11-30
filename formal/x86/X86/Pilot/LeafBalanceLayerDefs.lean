@@ -50,7 +50,7 @@ structure LC (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
     (st : MachineState) : Prop where
   bd : Body K m st
   ne : ls.getD 0 [] ≠ []
-  n3 : ls.length = 3
+  n3 : ls.length = 3 ∧ RM ls
   eqn : ∀ t < 3, (ls.getD t []).length = (ls.getD 0 []).length
   r12 : reg st.data .r12 = BitVec.ofNat 64 point.length
   ws : WordsAt st.data.dmem (B m) [(80, BitVec.ofNat 64 (muP I al be)), (96, BitVec.ofNat 64 (2 ^ 59 - 128)),

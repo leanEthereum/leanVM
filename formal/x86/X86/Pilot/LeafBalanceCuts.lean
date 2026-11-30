@@ -289,6 +289,12 @@ structure CR (m : MachineData) (al : List V) (be : V) (t : Nat) (st : MachineSta
 def PtAt (d : DataMem) (m : MachineData) (cap : BitVec 64) (len : Nat) (point : List V) : Prop :=
   len = point.length ∧ esAt d (word d (fa m 16)) len = point ∧ len ≤ cap.toNat ∧ 16 * cap.toNat < 2 ^ 63
 
+/-- Every level of each tree a multiple of `BLOCK` values. -/
+def RM (ls : List (List (List V × Ones))) : Prop := ∀ t < 3, ∀ lv ∈ ls.getD t [], lv.1.length % 128 = 0
+
+/-- Each tree's rows a multiple of `BLOCK` values. -/
+def RowsM (L : LSt) : Prop := ∀ t < 3, (L.rows.getD t []).length % 128 = 0
+
 /-- **A GKR layer** (779) from `point`, the levels left `ls` (as many for each tree, push's nonempty); RSI frame 672
 (the tops' copy), R14 the mask `2^59 - 128`. -/
 structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
@@ -296,7 +302,7 @@ structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
   pc : st.pc = Host.addrOf (k + 779)
   bd : Body K m st
   ne : ls.getD 0 [] ≠ []
-  n3 : ls.length = 3
+  n3 : ls.length = 3 ∧ RM ls
   eqn : ∀ t < 3, (ls.getD t []).length = (ls.getD 0 []).length
   pt : PtAt st.data.dmem m (reg st.data .r13) (reg st.data .r12).toNat point
   rsi : reg st.data .rsi = fa m 672
@@ -321,7 +327,7 @@ structure CS (m : MachineData) (al : List V) (be : V) (point : List V) (ls : Lis
   pc : st.pc = Host.addrOf (k + 872)
   bd : Body K m st
   le : j ≤ point.length
-  n3 : ls.length = 3 ∧ L.rows.length = 3 ∧ L.ones.length = 3
+  n3 : ls.length = 3 ∧ L.rows.length = 3 ∧ L.ones.length = 3 ∧ RowsM L ∧ RM ls
   rcx : reg st.data .rcx = BitVec.ofNat 64 j
   r12 : reg st.data .r12 = BitVec.ofNat 64 point.length
   r15 : reg st.data .r15 = ptrAt st.data.dmem (fa m 376)
