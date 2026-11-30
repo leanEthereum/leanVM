@@ -2,6 +2,7 @@ module
 
 public import X86.Spec.Kit
 public import X86.Code.F.New_call_37
+public import X86.Pilot.NC37Lanes
 public meta import X86.Code.F.New_call_37
 public meta import X86.Sym
 
@@ -84,6 +85,8 @@ sym_walk w191 := run code jumps [28, 52, 180, 191] 191 S191
 sym_walk w209 := run code jumps [28, 52, 180, 191] 209 S209
 sym_walk w228 := run code jumps [28, 52, 180, 191] 228 S228
 sym_walk w245 := run code jumps [28, 52, 180, 191] 245 S245
+sym_walk w125b := run code jumps [28, 52, 138, 180, 191] 125 S125
+sym_walk w138 := run code jumps [28, 52, 180, 191] 138 S134
 
 theorem w0_ok : (csOk w0.S0 && keeps w0.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
     w0.S0.reg .rsp == some (.ptr 0 384) && loadSym w0.S0.mem 0 328 8 == .reg .rbx &&
@@ -222,6 +225,36 @@ theorem w134_ok : (keeps w134.S0 [.rbx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, 
     w134.S2.reg .r12 == some (.ptr 0 288) && w134.S2.reg .r14 == some (.ptr 0 216) &&
     loadSym w134.S2.mem 0 8 8 == .retAddr && writesWithin w134.S2 [(0, 8, 16)] &&
     w134.S2.regions == [384, 8, 8]) = true := by
+  decide +kernel
+
+/-- `w125` cut at the merge `138`, so it reaches one call. -/
+theorem w125b_ok : (keeps w125b.S0 [.rbx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
+    w125b.S0.reg .rsp == some (.ptr 0 16) && w125b.S0.reg .r12 == some (.ptr 0 288) &&
+    w125b.S0.reg .r14 == some (.ptr 0 216) && w125b.S0.mem == [] && w125b.S0.regions == [384, 8, 8] &&
+    keeps w125b.S2 [.rbx, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
+    w125b.S2.reg .rsi == some (.bin .sub .W64 (.bin .and .W64 (.bin .add .W64 (.load 0 232 8) (.lit 7))
+      (.lit 2305843009213693944)) (.load 0 232 8)) && w125b.S2.reg .rdi == some (.ptr 0 216) &&
+    w125b.S2.reg .rsp == some (.ptr 0 8) && w125b.S2.reg .r12 == some (.ptr 0 288) &&
+    w125b.S2.reg .r14 == some (.ptr 0 216) && loadSym w125b.S2.mem 0 8 8 == .retAddr &&
+    writesWithin w125b.S2 [(0, 8, 16)] && w125b.S2.regions == [384, 8, 8]) = true := by
+  decide +kernel
+
+theorem w138_ok : (keeps w138.S0 [.rbx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
+    w138.S0.reg .rax == some (.load 1 0 8) && w138.S0.reg .rcx == some (.load 2 0 8) &&
+    w138.S0.reg .rdx == some (.bin .sub .W64 (.load 2 0 8) (.load 1 0 8)) && w138.S0.reg .rsp == some (.ptr 0 16) &&
+    w138.S0.reg .r12 == some (.ptr 0 288) && w138.S0.reg .r14 == some (.ptr 0 216) && w138.S0.mem == [] &&
+    w138.S0.regions == [384, 8, 8] && keeps w138.S1 [.rbx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
+    w138.S1.reg .rax == some (.load 1 0 8) && w138.S1.reg .rcx == some (.load 2 0 8) &&
+    w138.S1.reg .rdx == some (.bin .sub .W64 (.load 2 0 8) (.load 1 0 8)) && w138.S1.reg .rsp == some (.ptr 0 16) &&
+    w138.S1.reg .r12 == some (.ptr 0 288) && w138.S1.reg .r14 == some (.ptr 0 216) && w138.S1.mem == [] &&
+    w138.S1.regions == [384, 8, 8] && keeps w138.S2 [.rbx, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
+    w138.S2.reg .rax == some (.load 1 0 8) && w138.S2.reg .rcx == some (.load 2 0 8) &&
+    w138.S2.reg .rdx == some (.bin .sub .W64 (.load 2 0 8) (.load 1 0 8)) &&
+    w138.S2.reg .rsi == some (.bin .add .W64 (.reg .rbp) (.bin .mul .W64 (.load 1 0 8) (.lit 8))) &&
+    w138.S2.reg .rdi == some (.ptr 0 48) && w138.S2.reg .rsp == some (.ptr 0 8) &&
+    w138.S2.reg .r12 == some (.ptr 0 288) && w138.S2.reg .r14 == some (.ptr 0 216) &&
+    loadSym w138.S2.mem 0 8 8 == .retAddr && writesWithin w138.S2 [(0, 8, 16)] &&
+    w138.S2.regions == [384, 8, 8]) = true := by
   decide +kernel
 
 theorem w152_ok : (keeps w152.S0 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] &&
@@ -453,6 +486,11 @@ theorem w245_ok : (keeps w245.S0 [.rbx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, 
     loadSym w245.S1.mem 1 40 8 == .load 0 280 8 && loadSym w245.S1.mem 1 8 8 == .load 0 248 8 &&
     loadSym w245.S1.mem 1 0 8 == .load 0 240 8 && loadSym w245.S1.mem 1 32 8 == .load 0 272 8 &&
     writesWithin w245.S1 [(1, 0, 48)] && w245.S1.regions == [384, 48]) = true := by
+  decide +kernel
+
+/-- The loop's values the walk leaves: the next `w` and `what[t]`. -/
+theorem w52_vals : (w52.S0.reg .r14 == some NC37Lanes.nxW && loadSym w52.S0.mem 2 0 8 == NC37Lanes.whS &&
+    loadSym w52.S2.mem 2 0 8 == NC37Lanes.whS) = true := by
   decide +kernel
 
 end
