@@ -33,14 +33,14 @@ variable [AllocModel] [XHost]
 
 /-- The frame's words at the cells' dispatch: the closure (264: `&()`, `&nChunks`, `&nb`, `&(views, &mem, &gpow)`, 1),
 the captures at 136 (the views at 432, the execution's pointer at 104, `g_powers`' vector at 368), `nb` at 120, the
-chunk count at 648, each view `(ptr, 4096, cells, nChunks)` at `432 + 32 k`. -/
-noncomputable def LCe (m : MachineData) (B : Bufs) : List (Nat × BitVec 64) :=
+chunk count at 648, each view `(ptr, 4096, cells, nChunks)` at `432 + 32 k` (its pointer, the window's, in `At707`). -/
+noncomputable def LCe (m : MachineData) : List (Nat × BitVec 64) :=
   [(264, F m + BitVec.ofNat 64 15), (272, F m + BitVec.ofNat 64 648), (280, F m + BitVec.ofNat 64 120),
     (288, F m + BitVec.ofNat 64 136), (296, 1#64), (136, F m + BitVec.ofNat 64 432),
     (144, F m + BitVec.ofNat 64 104), (104, execP m), (112, F m + BitVec.ofNat 64 368),
     (120, BitVec.ofNat 64 (nbCe m)), (648, BitVec.ofNat 64 (nCe m))] ++
-  (List.range 3).flatMap fun k => [(432 + 32 * k, wptr m B k), (440 + 32 * k, 4096#64),
-    (448 + 32 * k, BitVec.ofNat 64 (cells m)), (456 + 32 * k, BitVec.ofNat 64 (nCe m))]
+  (List.range 3).flatMap fun k => [(440 + 32 * k, 4096#64), (448 + 32 * k, BitVec.ofNat 64 (cells m)),
+    (456 + 32 * k, BitVec.ofNat 64 (nCe m))]
 
 /-- **After `free` of the outputs** (directive 562). -/
 structure At562 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
@@ -51,7 +51,7 @@ structure At562 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
   bd : BodyF D V m B st.data
 
 /-- **At the cells' dispatch** (the `callq` at 707): RDI `nb`, RSI `New_call_16`, RDX and RBX the closure, R12 1,
-R13 the views, R14 `g_powers`' vector; the frame's words `LCe`. -/
+R13 the views, R14 `g_powers`' vector; the frame's words `LCe`, each view's pointer its window's. -/
 structure At707 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 707)
   rsp : rspOf st.data = F m
@@ -63,7 +63,9 @@ structure At707 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st 
   r13 : reg st.data .r13 = F m + BitVec.ofNat 64 432
   r14 : reg st.data .r14 = F m + BitVec.ofNat 64 368
   df : st.data.df = false
-  fw : WordsAt st.data.dmem (F m) (fws m B ++ LCe m B)
+  fw : WordsAt st.data.dmem (F m) (fws m B ++ LCe m)
+  vp : ∀ c < 3, word st.data.dmem (F m + BitVec.ofNat 64 (432 + 32 * c)) =
+    word st.data.dmem (B.Wp + BitVec.ofNat 64 (16 * c))
   cols : ColsP (DoneB 6) V m st.data.dmem B
   bd : BodyF D V m B st.data
 
