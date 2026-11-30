@@ -12,7 +12,7 @@
 
 ## Security and simplicity before speed
 
-Security comes before performance. The verifiers, the guest, the signature schemes and the stable prover stay simple enough to check. Aggressive optimizations belong only in the experimental prover. **A change that removes code, cleans up or simplifies is particularly welcome.**
+Security comes before performance. The verifiers, the guest, the signature schemes and the stable prover stay simple enough to check. Aggressive optimizations, that are not (yet) backed by Formal Verification, belong only in the experimental prover. **A change that removes code, cleans up or simplifies is particularly welcome.**
 
 ## The pull request
 
