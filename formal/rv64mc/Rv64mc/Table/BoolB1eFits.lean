@@ -1,0 +1,72 @@
+/-
+  Rv64mc.Table.BoolB1eFits
+
+  The closed budgets of track B1e's `flushes_*` no-abort contracts are below `2 ^ 30` bytes, less than the image's
+  heap from where `NEXT` starts (`HEAP_END - heapStart`, `heap_room`), so their `Fits` preconditions are
+  satisfiable and the contracts are not vacuous: `flushes_set` (189, `setB bcR mcR`), `flushes_jump` (191,
+  `JT (jJ …)`), `flushes_deref` (190, `DT (dJ cD sD)`), `flushes_arith` (188, `arT (bcA 0)` and `arT (bcA 1)`, its
+  two call sites' opcodes), and `flushes_keccak` (187, `kTC bcK`, its additive budget for `FlushesKeccakC.SpecC`;
+  its first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`). Each budget is closed, so the kernel
+  evaluates it (`decide +kernel`); no tactic unfolds the sum.
+
+  ## Main results
+
+  * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`
+-/
+
+import Rv64mc.Table.BoolB1e12
+import Rv64mc.Proof.Layout.FlushesKeccakBudC
+import Rv64mc.Final.MainSpec
+
+namespace Rv64mc.Table.BoolB1eFits
+
+open Rv64mc.Proof.Layout
+
+/-- `2 ^ 30` bytes fit between `heapStart`, where `NEXT` starts, and the image's heap end. -/
+theorem heap_room : 2 ^ 30 < 0x78000000 - heapStart.toNat := by decide
+
+theorem setFits : FlushesSetB.setB FlushesSetB.bcR FlushesSetB.mcR < 2 ^ 30 := by decide +kernel
+
+theorem jumpFits :
+    FlushesJumpTailB.JT (FlushesJumpB.jJ FlushesJumpB.aN1 FlushesJumpB.aN2 FlushesJumpB.aF1 FlushesJumpB.aF2) <
+      2 ^ 30 := by
+  decide +kernel
+
+theorem derefFits : FlushesDerefTailB.DT (FlushesDerefB.dJ FlushesDerefB.cD FlushesDerefB.sD) < 2 ^ 30 := by
+  decide +kernel
+
+theorem arith0Fits : FlushesArithB.arT (FlushesArithB.bcA 0#64) < 2 ^ 30 := by decide +kernel
+
+theorem arith1Fits : FlushesArithB.arT (FlushesArithB.bcA 1#64) < 2 ^ 30 := by decide +kernel
+
+theorem keccakFits : FlushesKeccakBudC.kTC FlushesKeccakBudB.bcK < 2 ^ 30 := by decide +kernel
+
+end Rv64mc.Table.BoolB1eFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.heap_room' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.heap_room
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.setFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.setFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.jumpFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.jumpFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.derefFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.derefFits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.arith0Fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.arith0Fits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.arith1Fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.arith1Fits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.keccakFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.keccakFits
