@@ -100,10 +100,11 @@ def gen():
         by_mod.setdefault(ctxs[k][2], []).append(k)
     for cm, ks in sorted(by_mod.items()):
         mod = check_module(cm)
-        # a function of many cell lookups runs the check over its cells packed in a trie (`Bridge.pairChk_of_fast`)
+        # a function of many cell lookups runs the check over its cells packed in a trie (`Bridge.pairChk_of_fast`); both
+        # read the atoms by the recursor (`Bridge.pairAtomK`)
         body = data.fn_thms((k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true',
                              ':= Bridge.pairChk_of_fast (by decide +kernel)' if by_trie(k, cores, bund) else
-                             'decide +kernel') for k in ks)
+                             ':= Bridge.pairChk_of_K (by decide +kernel)') for k in ks)
         files[os.path.join(OUT, mod.split('PairChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' computed hints pass the data check.")
             + 'public import LeanVM.Guest.Bridge.PairFast\n' + ''.join(f'public import {m}\n' for m in pack_imports(cm))

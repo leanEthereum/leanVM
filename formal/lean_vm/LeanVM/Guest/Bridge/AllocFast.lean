@@ -65,13 +65,13 @@ noncomputable def frameOkJ (X : AlignCtx) (js : List (ℕ × ℕ × ℕ × ℕ))
   | _, _ => false
 
 /-- `pendIn` over the frame hints with their next jumps. -/
-def pendJ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off : ℕ) : Bool :=
-  frJ.any fun r ↦ decide (r.2.1 < off) && decide (off ≤ r.1)
+noncomputable def pendJ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off : ℕ) : Bool :=
+  B2C.anyR (fun r ↦ Nat.blt r.2.1 off && Nat.ble off r.1) frJ
 
 /-- `sitesOk`'s test of the jump at offset `i` through `q`, over the frame hints with their next jumps. -/
 noncomputable def siteJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (i q : ℕ) : Bool :=
   (!(getF X.sites q).isSome || frJ.any (fun r ↦ allocPtr r.2.2 == some q && Nat.beq r.1 i)) &&
-    decide ((frJ.filter fun r ↦ Nat.beq r.1 i).length ≤ 1)
+    Nat.ble (frJ.filter fun r ↦ Nat.beq r.1 i).length 1
 
 /-- `targetsOk`'s test of a jump to `od`, over the frame hints with their next jumps. -/
 noncomputable def targetJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (od : ℕ) : Bool :=
@@ -335,6 +335,12 @@ private theorem frameOk_eq_frameOkJ (code : List OffsetInstruction) (a : ℕ) (h
   rw [hj]
   rcases jumpAt (jumpsFrom 0 code) a with _ | ⟨_, oc, od, q⟩ <;> cases allocPtr h <;> rfl
 
+private theorem blt_dec (a b : ℕ) : Nat.blt a b = decide (a < b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.blt_eq])
+
+private theorem ble_dec (a b : ℕ) : Nat.ble a b = decide (a ≤ b) :=
+  Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq])
+
 /-- `bufsJumps` is a test of each listed jump. -/
 theorem bufsJumps_eq (bs : List (ℕ × Prover.Exec.Hint)) (code : List OffsetInstruction) :
     bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
@@ -346,14 +352,14 @@ theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : Lis
   simp only [curCode, curCodeJ, Exec.listSeq_eq, ← nextJump_eq_nextJ]
   have hpend : ∀ (fr : List (ℕ × Prover.Exec.Hint)) off,
       pendIn code fr off = pendJ (fr.map fun q ↦ (nextJump code q.1, q)) off := fun fr off ↦ by
-    simp [pendIn, pendJ, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, B2C.anyR_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
   have hb : ∀ bs, bufsJumps X bs 0 code = (jumpsFrom 0 code).all fun j ↦ bufJumpJ X bs j.1 j.2.1 j.2.2.1 j.2.2.2 :=
     fun bs ↦ bufsJumps_eq bs code
   have hs : ∀ fr, sitesOk X code fr 0 code = (jumpsFrom 0 code).all fun j ↦
       siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.1 j.2.2.2 := fun fr ↦
     scan_eq (fun i _ _ q ↦ siteJ X (fr.map fun q ↦ (nextJump code q.1, q)) i q) (sitesOk X code fr) (fun _ ↦ rfl)
       (fun i ins rest ↦ by
-        cases ins <;> simp [sitesOk, siteJ, List.any_map, List.filter_map, Function.comp_def]) 0 code
+        cases ins <;> simp [sitesOk, siteJ, ble_dec, List.any_map, List.filter_map, Function.comp_def]) 0 code
   have ht : ∀ fr, targetsOk X code fr code = (jumpsFrom 0 code).all fun j ↦
       targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) j.2.2.1 := fun fr ↦
     scan_eq (fun _ _ od _ ↦ targetJ X (fr.map fun q ↦ (nextJump code q.1, q)) od) (fun _ l ↦ targetsOk X code fr l)
@@ -374,7 +380,7 @@ theorem curBody_of_fast {P : B2C.Plumb} {body : List Stmt} {code : List OffsetIn
   simp only [curBody, curBodyJ, Exec.listSeq_eq, ← nextJump_eq_nextJ, List.isEmpty_map]
   have hpend : ∀ off, pendIn code ((allocHints d).filter fun q ↦ isFrame X q.2) off =
       pendJ (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) off := fun off ↦ by
-    simp [pendIn, pendJ, List.any_map, Function.comp_def]
+    simp [pendIn, pendJ, B2C.anyR_eq, blt_dec, ble_dec, List.any_map, Function.comp_def]
   have : armTgtsOk X P code ((allocHints d).filter fun q ↦ isFrame X q.2) =
       armTgtsJ X P (((allocHints d).filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJump code q.1, q)) := by
     funext x n

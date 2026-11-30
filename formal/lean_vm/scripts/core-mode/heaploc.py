@@ -222,7 +222,7 @@ class Wits:
 class Gen:
     """One certificate's walk: its tables' rows and its items by position."""
 
-    def __init__(self, H, sigOf, params, body):
+    def __init__(self, H, sigOf, params, body, keep=None):
         self.H, self.params = H, params
         self.X = C.X(dict(I.POWS), H, sigOf, params)
         self.P = C.Pass(self.X, sigOf, body)
@@ -246,6 +246,12 @@ class Gen:
         self.rview = {}                                 # R row -> its run, where not the walk's (`run`)
         self.eqs = []                                   # (EQ row, a, b, live from, live to): a callee's equations
         self.trow = None                                # at an arm, the selector's base row (kind 13)
+        self.keep = keep                                # the `env_def` calls whose rows are kept (`kept`); all if None
+        self.ndef = 0                                   # `env_def` calls so far
+        self.def_of = {}                                # E row defined by `env_def` -> its call
+        self.deps = {}                                  # E row defined by `env_def` -> the E rows its item cites
+        self.cited = set()                              # E rows cited by the other items
+        self.dep = None                                 # inside `env_def`: the E rows its item cites
 
     # -- encoding
     def cell(self, c):
@@ -284,8 +290,26 @@ class Gen:
                 raise Unsup('opaque', v)
             if v not in st.re:
                 raise Unsup('env-norow', v)
-            return st.re[v]
-        return self.brow(v, q)
+            return self.cite(st.re[v])
+        return self.cite(self.brow(v, q))
+
+    def cite(self, r):
+        """The E row `r`, cited by the item being built (`env_def`'s, else another)."""
+        if self.dep is None:
+            self.cited.add(r)
+        else:
+            self.dep.append(r)
+        return r
+
+    def kept(self):
+        """The `env_def` calls whose rows an item cites, directly or through rows `env_def` defines."""
+        need, todo = set(), list(self.cited)
+        while todo:
+            r = todo.pop()
+            if r not in need:
+                need.add(r)
+                todo += self.deps.get(r, ())
+        return {n for r, n in self.def_of.items() if r in need}
 
     @staticmethod
     def encodable(m):
@@ -698,7 +722,7 @@ class Gen:
             return NONE
         if p not in st.re:
             raise Unsup('ptr-norow')
-        return st.re[p]
+        return self.cite(st.re[p])
 
     def load(self, st, a, q, ctx, n0):
         """Kind 7 of `load d p off`: a read (its witness next) or not (`notRead`); its `W` row; a read of an own
@@ -749,7 +773,20 @@ class Gen:
         return d if gw or stored else None
 
     def env_def(self, st, a, v, m, before, q, ctx):
-        """The item of the value `v` the atom `a` defines, of monomial `m`."""
+        """The item of the value `v` the atom `a` defines, of monomial `m`, unless no item cites its row (`keep`)."""
+        n = self.ndef
+        self.ndef += 1
+        if self.keep is not None and n not in self.keep:
+            return
+        self.dep = []
+        try:
+            self.env_item(st, a, v, m, before, q, ctx)
+        finally:
+            dep, self.dep = self.dep, None
+        self.def_of[st.re[v]] = n
+        self.deps[st.re[v]] = dep
+
+    def env_item(self, st, a, v, m, before, q, ctx):
         k, sc = a[0], def_scope(q, ctx)
         if k == 'mul':
             d, x, y = a[1:]
@@ -926,7 +963,7 @@ class Gen:
             ra = [r for r, m in rows if m == a]
             rb = [r for r, m in rows if m == b]
             if ra and rb:
-                return (v,) + tuple(self.brow(v, q) if r is None else r for r in (ra[0], rb[0]))
+                return (v,) + tuple(self.cite(self.brow(v, q) if r is None else r) for r in (ra[0], rb[0]))
         return None
 
     def eq_of(self, q, a, b):
@@ -1544,6 +1581,8 @@ class Gen:
             ra = [r for r, m in l if m == ca]
             rb = [r for r, m in l if m == ((), b[1])]
             if ra and rb:
+                self.cite(ra[0])
+                self.cite(rb[0])
                 lv, row, pv, off, facs = self.sref(st, sl, a, q)
                 return [dict(kind=K.RETM, hv=1, r1=ra[0], r2=row, r3=off, c=self.cell(ca), J=v, Y=pv, lv=lv, X=b[1],
                              r4=rb[0])] + facs
@@ -2468,9 +2507,18 @@ def functions(only=None):
 
 
 def walk(H, sigOf, params, body):
+    """The walk, then again without the values' rows no item cites (`Gen.kept`), if that walk goes through."""
     g = Gen(H, sigOf, params, body)
     g.run(body)
-    return g
+    keep = g.kept()
+    if len(keep) == g.ndef:
+        return g
+    g2 = Gen(H, sigOf, params, body, keep)
+    try:
+        g2.run(body)
+    except (Unsup, C.Fail):
+        return g
+    return g2
 
 
 def collect(only=None):

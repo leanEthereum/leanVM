@@ -33,56 +33,129 @@ open LeanVM.Guest.Exec (natSeq PowTree)
 
 /-! ## The items -/
 
-/-- `defItem` past its fields, a base (kind 13, the most frequent after loads) first. -/
-def defGoK (T : Tabs) (x k p r1 c r2 r3 X : ℕ) : Bool :=
-  kif (Nat.beq k 13) (dBase T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 7) (dLoad T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 8) (dMul T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 9) (dCopy T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 10) (dConst T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 11) (dFact T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 14) (dDiv T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 15) (dHint T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 19) (dRun T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 20 || Nat.beq k 22) (dRet T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 21) (dRdef T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 23) (dFac T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 24) (dAdd T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 25) (dSum T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 16) (dJoin T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 12) (dPf T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 26) (dQcov T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 28) (kif (Nat.beq (fld x 301 16) 1) (dEqd T x p r1 c r2 r3 X) (dPfd T x p r1 c r2 r3 X))
-  (kif (Nat.beq k 29) (dQd T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 30) (dPfr T x p r1 c r2 r3 X)
-  (kif (Nat.beq k 31) (kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
-  (kif (Nat.beq k 27) (!Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X)
-    (kif (Nat.beq k 18) (!Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X)
-      (Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)))))))))))))))))))))))
+/-- A kind's check of `defItem`, from its fields `T x p r1 c r2 r3 X`. -/
+abbrev DCase := Tabs → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+
+/-- **`defItem`'s check of kind `k`**, a base (kind 13, the most frequent after loads) first: each case a closed
+term, so that the dispatch substitutes the kind alone and the case taken then its fields. -/
+def defSel (k : ℕ) : DCase :=
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase) (
+  Bool.rec (motive := fun _ => DCase)
+    (fun T x p r1 c r2 r3 X => Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)
+    (fun T x p r1 c r2 r3 X => !Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X) (Nat.beq k 18))
+    (fun T x p r1 c r2 r3 X => !Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X) (Nat.beq k 27))
+    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
+    (Nat.beq k 31))
+    dPfr (Nat.beq k 30))
+    dQd (Nat.beq k 29))
+    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 1) (dEqd T x p r1 c r2 r3 X) (dPfd T x p r1 c r2 r3 X))
+    (Nat.beq k 28))
+    dQcov (Nat.beq k 26))
+    dPf (Nat.beq k 12))
+    dJoin (Nat.beq k 16))
+    dSum (Nat.beq k 25))
+    dAdd (Nat.beq k 24))
+    dFac (Nat.beq k 23))
+    dRdef (Nat.beq k 21))
+    dRet (Nat.beq k 20 || Nat.beq k 22))
+    dRun (Nat.beq k 19))
+    dHint (Nat.beq k 15))
+    dDiv (Nat.beq k 14))
+    dFact (Nat.beq k 11))
+    dConst (Nat.beq k 10))
+    dCopy (Nat.beq k 9))
+    dMul (Nat.beq k 8))
+    dLoad (Nat.beq k 7))
+    dBase (Nat.beq k 13)
 
 /-- **`defItem`**, its fields `r2`, `r3`, `X` read where a kind reads them. -/
 def defItemK (T : Tabs) (x k p r1 c : ℕ) : Bool :=
-  defGoK T x k p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616)
+  defSel k T x p r1 c (fld x 109 1048576) (fld x 129 1048576) (fld x 233 18446744073709551616)
+
+/-- `witItem`'s kinds 2 to 6 past the run row's lanes `rb`, `rS`, `rlo`, `rhi`. -/
+def witRunGo (T : Tabs) (x k p r1 c r2 : ℕ) (q : Bool) (i rb rS rlo rhi : ℕ) : Bool :=
+   Nat.blt r1 (kif q T.nQ T.nR) && live (runLane T q (kif q (i + 5) (i + 4))) p &&
+   kif (Nat.beq k 2) (Nat.blt rlo 4294967296 && Nat.blt rhi 4294967296 && inRun c rb rS rlo rhi)
+   (kif (Nat.beq k 3)
+     (natSeq (lane T.F (4 * r2)) fun fa =>
+       ltF T (fld x 305 18446744073709551616) r2 p && Nat.blt rlo 4294967296 && Nat.blt fa 4294967296 &&
+       Nat.beq (lane T.F (4 * r2 + 1)) rhi &&
+       kif (Nat.beq (fld x 297 16) 0) (inRun c rb rS rlo (Nat.add fa 1))
+         (natSeq (fld x 169 18446744073709551616) fun k =>
+           Nat.beq (fld x 297 16) 1 && Nat.ble 1 k && Nat.ble (Nat.add (Nat.sub k 1) rlo) fa &&
+             isM T (fld x 129 1048576) c rb rhi rS &&
+             Nat.beq (Nat.add (Nat.mod c 4294967296) (Nat.mul rS k))
+               (Nat.add (Nat.mod rb 4294967296) (Nat.mul rS (Nat.mod rhi 4294967296)))))
+   (kif (Nat.beq k 4)
+     (natSeq (fld x 305 18446744073709551616) fun Y =>
+       sideR T p (fld x 129 1048576) (Nat.mod Y 2097152) rlo &&
+         sideR T p (fld x 149 1048576) (Nat.mod (Nat.div Y 2097152) 2097152) rhi)
+     (runItem T x k p r2 c rb rS rlo rhi)))
+
+/-- `witItem`'s kinds 2 to 6 from the run row's first lane `i`. -/
+def witRuns (T : Tabs) (x k p r1 c r2 : ℕ) (q : Bool) (i : ℕ) : Bool :=
+  natSeq (runLane T q i) fun rb => natSeq (runLane T q (i + 1)) fun rS =>
+  natSeq (runLane T q (i + 2)) fun rlo => natSeq (runLane T q (i + 3)) fun rhi =>
+  witRunGo T x k p r1 c r2 q i rb rS rlo rhi
+
+/-- **`witItem`**, the run rows' cases a definition of their own, so that each lane forced substitutes into a small
+body. -/
+def witItemK (T : Tabs) (x k p r1 c : ℕ) : Bool :=
+  kif (Nat.beq k 0) (Nat.blt r1 T.nW && Nat.beq (lane T.W (3 * r1)) c && live (lane T.W (3 * r1 + 1)) p)
+  (kif (Nat.beq k 1) (Nat.blt r1 T.nP && Nat.beq (lane T.P r1) c)
+  (natSeq (fld x 109 1048576) fun r2 =>
+  kif (Nat.beq k 3 && Nat.beq (fld x 301 16) 2) (derItem T x p r2 c)
+  (bseq (Nat.beq (fld x 301 16) 1 && !Nat.beq k 6) fun q =>
+  natSeq (kif q (6 * r1) (5 * r1)) fun i => witRuns T x k p r1 c r2 q i)))
+
+theorem witItemK_eq : witItemK = witItem := rfl
 
 /-- **One item**, against the tables (`item`). -/
 def itemK (T : Tabs) (x : ℕ) : Bool :=
   natSeq (Nat.mod x 32) fun k => natSeq (fld x 5 1048576) fun p => natSeq (fld x 89 1048576) fun r1 =>
   natSeq (fld x 25 18446744073709551616) fun c =>
-  kif (Nat.blt k 7) (witItem T x k p r1 c) (defItemK T x k p r1 c)
+  kif (Nat.blt k 7) (witItemK T x k p r1 c) (defItemK T x k p r1 c)
 
 /-- Every item of a chunk of the stream (`items`). -/
 def itemsK (T : Tabs) (L : List ℕ) : Bool :=
   List.rec (motive := fun _ => Bool) true (fun x _ r => kif (itemK T x) r false) L
 
+/-- A dispatch on a `Bool` applied to the fields: the dispatch of the cases applied. -/
+theorem rec_dcase (e t : DCase) (b : Bool) (T : Tabs) (x p r1 c r2 r3 X : ℕ) :
+    Bool.rec (motive := fun _ => DCase) e t b T x p r1 c r2 r3 X =
+      kif b (t T x p r1 c r2 r3 X) (e T x p r1 c r2 r3 X) := by
+  cases b <;> rfl
+
 theorem defItemK_eq : defItemK = defItem := by
   funext T x k p r1 c
-  simp only [defItemK, defItem, Exec.natSeq_eq, defGoK]
+  simp only [defItemK, defItem, Exec.natSeq_eq, defSel, rec_dcase]
   cases h : Nat.beq k 13
   · rfl
   · rw [Nat.eq_of_beq_eq_true h]; rfl
 
 theorem itemK_eq : itemK = item := by
-  funext T x; simp only [itemK, item, defItemK_eq]
+  funext T x; simp only [itemK, item, defItemK_eq, witItemK_eq]
 
 theorem itemsK_eq : itemsK = items := by
   funext T L; simp only [itemsK, items, itemK_eq]
@@ -237,14 +310,54 @@ theorem oneExK_eq (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) 
     cases runsNext c0 S lo hi d n nx <;> rfl
   | _ => rfl
 
+/-- The kinds a guard applies to (`guardOk`: 3, 5, 6, 11, 18, 26, 31): bit `k` of `2214856808`. -/
+theorem guard_bits : ∀ k, k < 32 → Nat.beq (Nat.land (Nat.shiftRight 2214856808 k) 1) 0 =
+    !(Nat.beq k 3 || Nat.beq k 5 || Nat.beq k 6 || Nat.beq k 11 || Nat.beq k 18 || Nat.beq k 26 || Nat.beq k 31) := by
+  decide +kernel
+
+/-- **An item's guard** (`guardOk`), its kind tested by one bit. -/
+def guardOkK (gq x : ℕ) : Bool :=
+  natSeq (Nat.mod x 32) fun k =>
+    kif (Nat.beq (Nat.land (Nat.shiftRight 2214856808 k) 1) 0) true
+      (kif (Nat.beq (fld x 305 18446744073709551616) 0) true (Nat.beq (fld x 305 18446744073709551616) gq))
+
+theorem kif_or3 (b c d : Bool) : kif (!b) true (kif c true d) = (!b || c || d) := by
+  cases b <;> cases c <;> rfl
+
+theorem guardOkK_eq : guardOkK = guardOk := by
+  funext gq x
+  simp only [guardOkK, guardOk, Exec.natSeq_eq]
+  rw [guard_bits (Nat.mod x 32) (Nat.mod_lt _ (by decide))]
+  exact kif_or3 _ _ _
+
+/-- The kinds `oneNone` takes before the statement's own (9, 10, 11, 13, 16): bit `k` of `77312`. -/
+theorem none_bits : ∀ k, k < 32 → Nat.beq (Nat.land (Nat.shiftRight 77312 k) 1) 0 = true →
+    Nat.beq k 11 = false ∧ Nat.beq k 13 = false ∧ Nat.beq k 16 = false ∧ Nat.beq k 9 = false ∧
+      Nat.beq k 10 = false := by
+  decide +kernel
+
+/-- **One item at `q`, nothing expected** (`oneNone`): a kind of the statement's own found by one bit. -/
+def oneNoneK (g : G) (q : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (x : ℕ) : Out :=
+  natSeq (Nat.mod x 32) fun k =>
+    kif (Nat.beq (Nat.land (Nat.shiftRight 77312 k) 1) 0) (si cn cu x k) (oneNone g q si c pp fs cn cu x)
+
+theorem oneNoneK_eq : oneNoneK = oneNone := by
+  funext g q si c pp fs cn cu x
+  simp only [oneNoneK, Exec.natSeq_eq]
+  cases h : Nat.beq (Nat.land (Nat.shiftRight 77312 (Nat.mod x 32)) 1) 0
+  · rfl
+  · obtain ⟨h11, h13, h16, h9, h10⟩ := none_bits (Nat.mod x 32) (Nat.mod_lt _ (by decide)) h
+    rw [oneNone, h11, h13, h16, h9, h10]
+    rfl
+
 /-- **One item at `q`** (`one`). -/
 def oneK (g : G) (q gq : ℕ) (si : SI) (c : Local.Ctx) (pp fs : List Fr) (cn : Cn) (cu : Cur) (ex : Ex) (x : ℕ) :
     Out :=
-  kif (guardOk gq x) (kif (exNoneB ex) (oneNone g q si c pp fs cn cu x) (oneExK g q si c pp fs cn cu ex x)) none
+  kif (guardOkK gq x) (kif (exNoneB ex) (oneNoneK g q si c pp fs cn cu x) (oneExK g q si c pp fs cn cu ex x)) none
 
 theorem oneK_eq : oneK = one := by
   funext g q gq si c pp fs cn cu ex x
-  rw [one_eq, oneK, oneExK_eq]
+  rw [one_eq, oneK, oneExK_eq, guardOkK_eq, oneNoneK_eq]
   cases ex <;> rfl
 
 /-- A position's end (`posEnd`), nothing expected by the recursor. -/
