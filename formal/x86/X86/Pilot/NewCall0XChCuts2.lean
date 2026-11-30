@@ -132,7 +132,6 @@ structure YD (m : MachineData) (i : Nat) (d0 : DataMem) (f : Nat) (st : MachineS
 structure Y474 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (f : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 474)
   yd : YD m i d0 f st
-  zt : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 2240) 32 = List.replicate 32 0
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 (32 * nR m i f)
   nz : st.data.regs.get64 .rax ≠ 0
   blk : OB m i d0 st.data.dmem (st.data.regs.get64 .rax) (32 * nR m i f)
@@ -140,11 +139,10 @@ structure Y474 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (f : Nat) (s
     (capAt st.data.dmem (SP m + BitVec.ofNat 64 96) * 1)
   sepR : Apart (st.data.regs.get64 .rax) (32 * nR m i f) (pR m st.data.dmem) (cR m st.data.dmem * 8)
 
-/-- **The zero fill** (478) at hash `o`: R15 the hashes' block, its first `32 o` bytes zero, RAX `32 o`. -/
+/-- **The zero fill** (478) at hash `o`: R15 the hashes' block, RAX `32 o` (`hash_many` needs no initial output). -/
 structure Y478 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (f o : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 478)
   yd : YD m i d0 f st
-  zt : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 2240) 32 = List.replicate 32 0
   lt : o < nR m i f
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 (32 * nR m i f)
   rax : st.data.regs.get64 .rax = BitVec.ofNat 64 (32 * o)
@@ -152,7 +150,6 @@ structure Y478 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (f o : Nat) 
   sepD : Apart (st.data.regs.get64 .r15) (32 * nR m i f) (ptrAt st.data.dmem (SP m + BitVec.ofNat 64 96))
     (capAt st.data.dmem (SP m + BitVec.ofNat 64 96) * 1)
   sepR : Apart (st.data.regs.get64 .r15) (32 * nR m i f) (pR m st.data.dmem) (cR m st.data.dmem * 8)
-  zero : bytesOf st.data.dmem (st.data.regs.get64 .r15) (32 * o) = List.replicate (32 * o) 0
 
 /-- **Back from `hash_many`** (317): the round's digests at R15, 32 bytes apart; RBP the running chains' capacity. -/
 structure Y317 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (f : Nat) (st : MachineState) : Prop where

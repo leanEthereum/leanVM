@@ -73,10 +73,10 @@ theorem t474 {k : Nat} (hp : Placed code k) : T474 k := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hq ⊢
         rcases hq with h | h | h | h <;> simp [h])
     have hr15 : st1.data.regs.get64 .r15 = st.data.regs.get64 .rax := reg_of hm1 r15
-    refine .done _ ⟨hpc1, yd_same hX.yd he hm1.df hsp hr, by rw [he]; exact hX.zt,
+    refine .done _ ⟨hpc1, yd_same hX.yd he hm1.df hsp hr,
       Nat.pos_of_ne_zero fun h => hX.yd.yr.ne (List.eq_nil_of_length_eq_zero h),
       by rw [reg_all hm1 kp (q := .rbp) (by simp)]; exact hX.rbp, reg_of hm1 ax, by rw [hr15, he]; exact hX.blk,
-      by rw [hr15, he]; exact hX.sepD, by rw [hr15, he]; exact hX.sepR, rfl⟩
+      by rw [hr15, he]; exact hX.sepD, by rw [hr15, he]; exact hX.sepR⟩
 
 end
 

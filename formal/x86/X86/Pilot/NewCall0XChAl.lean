@@ -364,8 +364,8 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
     (hpc : Stop.Ok env k st1 (.call "free" ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → XB m i d0 st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      SameOutside st1.data.dmem st2.data.dmem
-        (fun q => InRange p n q ∨ q.toNat < (R m).toNat + 8 ∨ (R m).toNat + 3392 ≤ q.toNat) →
+      SameOutside st1.data.dmem st2.data.dmem (fun q => InRange p n q ∨ InRange base size q ∨
+        (R m).toNat + 8 - stack ≤ q.toNat ∧ q.toNat < (R m).toNat + 8) →
       (∀ q, ¬InRange p n q → (st1.data.dmem.get? q).isSome → (st2.data.dmem.get? q).isSome) →
       (∀ q, q ≠ p → live st2.data.dmem q = live st1.data.dmem q) →
       Eventually (stepX) Rr st2) :
@@ -461,10 +461,9 @@ theorem fc_call {k ret : Nat} {env : Env} (hfree : Spec (Labels.label "free") Fr
   refine cont st2 hpc2 hB2 hcs (hfr.mono fun q hq => ?_) hk2 hlv2
   rcases hq with h | h | h
   · exact .inl h
-  · rw [inRange_iff hbn] at h
-    exact .inr (by omega)
+  · exact .inr (.inl h)
   · rw [inRange_iff (by omega), hwin] at h
-    exact .inr (by omega)
+    exact .inr (.inr ⟨h.1, by omega⟩)
 
 omit [XHost] in
 /-- A byte of a block fresh since the head: outside the frame. -/
