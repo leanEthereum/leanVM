@@ -122,6 +122,10 @@ public import X86.Auto.Vc
 public import X86.Auto.WPCuts
 public import X86.Auto.WPDefs
 public import X86.Auto.WPProbe
+public import X86.Auto.View
+public import X86.Auto.ViewAt
+public import X86.Auto.ViewETab
+public import X86.Auto.ViewETabRec
 
 /-! Words that tactic syntax must not reserve as tokens (`walk_open … stops […]`, `auto_to … pre (…)`): user files
 name walks' stop lists and definitions so. -/
