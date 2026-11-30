@@ -44,8 +44,9 @@ So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a 
 queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
 * `isWeightBound_verifier`: the verifier, `13708` queries, at most `verifierPermCalls`;
-* `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
-  13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+* `isWeightBound_romHonest`: the honest prover of any strategy committing well-shaped words, then
+  the verifier, `completenessQueries fuel = 13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most
+  `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.Rpm
@@ -699,17 +700,6 @@ theorem allQ_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : St
     allQueriesSatisfy_bind (allQ_proveM _ _ seed fuel (widthsLE_leanVmProgram _ _) hs)
       fun _ ↦ allQ_pure _
 
-/-- The honest strategy of a witness commits well-shaped words. -/
-theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ} {s : LeanIsa.Sizes}
-    {w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog t.logMemorySize)}
-    (hw : Complete.HonestFor prog input t ρ w s) (chal : List Ev → E) :
-    shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-      (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) chal := by
-  -- Destructuring `hw` or elaborating against the goal would unfold the strategy's run.
-  unfold Complete.HonestFor at hw
-  with_reducible exact (Complete.runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
-    (LeanIsa.m3Honest_stackOf hw.2.1 hw.2.2.1) chal).2
-
 end Prover
 
 /-- **A prover of at most `2 + 54825 · (2^29 + 2·fuel + 2)` short queries and the verifier make
@@ -747,19 +737,17 @@ theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicI
   rw [hc] at h
   exact h
 
-/-- **The specification's honest prover at an honest witness, then the verifier, make at most
-`completenessPermCalls fuel` permutation calls.** -/
-theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    {ρ : ℕ}
-    {s : LeanIsa.Sizes} {w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog t.logMemorySize)}
-    (hw : Complete.HonestFor prog input t ρ w s) (fuel : ℕ) :
+/-- **The specification's honest prover of a strategy committing well-shaped words, then the
+verifier, make at most `completenessPermCalls fuel` permutation calls.** -/
+theorem isWeightBound_romHonest {prog : LeanIsaProgram} {input : PublicInput} (S : Strategy)
+    (hs : ∀ chal, shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
+        chal) (fuel : ℕ) :
     Common.QueryCostAtMost
       (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-        (Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
+        (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel >>= fun proof ↦
           verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks (completenessPermCalls fuel) :=
-  isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input _ fuel)
-    (allQ_romHonestComp prog input _ fuel (by with_reducible exact shaped_of hw))
+  isWeightBound_proverVerifier prog input (isTotalQueryBound_romHonestComp prog input S fuel)
+    (allQ_romHonestComp prog input S fuel hs)
 
 end LeanVM.Rpm
 

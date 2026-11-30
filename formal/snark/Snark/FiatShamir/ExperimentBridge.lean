@@ -22,14 +22,14 @@ model (`keccakCallsOverRandomPermutation`), after the adversary's run with its p
 recorded (`Rpm.runAdversaryThen`).
 
 * `keccakCallsOverQueryPermutation`: the two calls answered over `π` in the model's oracles; the
-  verifier and the prover over `π` are the two-call ones so answered (`verifier_queryPermutation`,
-  `prover_queryPermutation`), and the lazy permutation after it answers the two calls as the model
-  does (`lazy_comp_keccakCallsOverQueryPermutation`).
+  verifier and a compiled prover over `π` are the two-call ones so answered
+  (`verifier_queryPermutation`, `runProver_queryPermutation`), and the lazy permutation after it
+  answers the two calls as the model does (`lazy_comp_keccakCallsOverQueryPermutation`).
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
   the lazy permutation, is its run with its permutation queries recorded, the coins left out.
 * `map_soundnessExperiment`: so the statement's soundness experiment, its transcript's coins left
-  out, is the two-call experiment; `completeness_of_withHash` gives the end statement from the
-  two-call one.
+  out, is the two-call experiment; `completenessFor_of_withHash` gives completeness for a prover
+  from the two-call experiment.
 -/
 
 open OracleComp OracleSpec
@@ -97,6 +97,13 @@ theorem simulateQ_proveWithHash (prog : LeanIsaProgram) (input : PublicInput) (t
     · exact Prover.simulateQ_seedRunScript impl _ _ _ _ _
     · simp
 
+/-- A compiled prover with the two calls commutes with simulation. -/
+theorem simulateQ_runProverWithHash (P : ProverScript) (prog : LeanIsaProgram)
+    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
+    simulateQ impl (Prover.runProverWithHash callKeccak256 callKeccakF1600 P prog input t ρ fuel) =
+      Prover.runProverWithHash (implH impl) (implF impl) P prog input t ρ fuel :=
+  Prover.simulateQ_seedRunScript impl _ _ _ _ _
+
 end Commute
 
 theorem verifier_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
@@ -104,12 +111,6 @@ theorem verifier_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) 
       simulateQ keccakCallsOverQueryPermutation
         (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) := by
   rw [verifier_eq_withHash, simulateQ_verifierWithHash]; rfl
-
-theorem prover_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
-    (ρ fuel : ℕ) :
-    LeanVM.Prover.prove queryPermutation prog input t ρ fuel =
-      simulateQ keccakCallsOverQueryPermutation (proverWithHash prog input t ρ fuel) := by
-  rw [Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
 
 /-! ## The adversary's transcript -/
 
@@ -171,22 +172,29 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
 
 /-! ## Completeness -/
 
-theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
+theorem runProver_queryPermutation (P : ProverScript) (prog : LeanIsaProgram) (input : PublicInput)
     (t : Execution prog) (ρ fuel : ℕ) :
-    completenessExperiment prog input t ρ fuel =
-      verifierCompletenessExperimentWithHash proverWithHash prog input t ρ fuel := by
+    runProver P queryPermutation prog input t ρ fuel =
+      simulateQ keccakCallsOverQueryPermutation (scriptProverWithHash P prog input t ρ fuel) := by
+  rw [Prover.runProver_eq_withHash, scriptProverWithHash, simulateQ_runProverWithHash]; rfl
+
+theorem completenessExperiment_eq_withHash (P : ProverScript) (prog : LeanIsaProgram)
+    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
+    completenessExperiment P prog input t ρ fuel =
+      verifierCompletenessExperimentWithHash (scriptProverWithHash P) prog input t ρ fuel := by
   simp only [completenessExperiment, verifierCompletenessExperimentWithHash,
-    runWithRandomPermutation, prover_queryPermutation, verifier_queryPermutation]
+    runWithRandomPermutation, runProver_queryPermutation, verifier_queryPermutation]
   rw [← simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
   simp only [simulateQ_bind]
   congr 2
   funext x
   cases x <;> simp only [simulateQ_pure]
 
-/-- **Completeness, from the two-call experiment.** -/
-theorem completeness_of_withHash (h : CompletenessWithHash) : Completeness := by
+/-- **Completeness for a prover, from the two-call experiment.** -/
+theorem completenessFor_of_withHash (P : ProverScript)
+    (h : CompletenessWithHash (scriptProverWithHash P)) : CompletenessFor P := by
   intro prog input t ρ hv hl hs hρ
-  rw [verifierCompletenessExperiment_eq_withHash]
+  rw [completenessExperiment_eq_withHash]
   exact h prog input t ρ hv hl hs hρ
 
 end LeanVM

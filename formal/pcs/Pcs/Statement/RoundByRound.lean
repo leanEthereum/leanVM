@@ -30,7 +30,8 @@ round-by-round soundness contract on it.
   well shaped (`WellShaped`).
 * `VerifierProgram.interact chal p S h`: the interactive run of `p` against a prover's script `S`
   (`Pcs/Statement/Prover/Script.lean`) after the history `h`, the challenge drawn after a history
-  `h'` being `chal h'`; completeness statements quantify over every `chal`.
+  `h'` being `chal h'`; completeness statements quantify over every `chal`, and
+  `VerifierProgram.AlwaysAccepts p S` says `S` makes `p` accept for every `chal`.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
   It carries a doom predicate `D h₀ l` on the local history ("the prover has lost") and an
   escape potential `V h₀ l ≤ 1`, an upper bound on the probability, over the challenges still to
@@ -155,6 +156,12 @@ noncomputable def interact {β : Type} (chal : List Ev → E) :
     | some rows => interact chal (k rows) (S rows) (h ++ [Ev.query rows])
     | none => none
   | _, _, _ => none
+
+/-- **The script `S` always wins against `p`**: the interactive run of `p` against `S` from the
+empty history accepts for every choice of the verifier's challenges, perfect interactive
+completeness. -/
+def AlwaysAccepts {β : Type} (p : VerifierProgram Bool) (S : LeanVM.Prover.Script β) : Prop :=
+  ∀ chal : List Ev → E, p.interact chal S [] = some true
 
 end VerifierProgram
 

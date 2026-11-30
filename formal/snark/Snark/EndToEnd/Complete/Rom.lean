@@ -126,30 +126,42 @@ theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy)
   rw [map_bind]
   simp only [map_eq_bind_pure_comp, Function.comp_def]
 
-/-- **Completeness in the random-oracle model, at a witness.** For an honest witness `w` at the
-sizes `s` (`HonestFor`) and a fuel of at most `2^64` nonces, the verifier rejects the proof of the
-specification's honest prover at that witness with probability at most `completenessError fuel`. -/
-theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
-    {w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)} {s : Sizes}
-    (hw : HonestFor prog input t ρ w s)
+/-- **The specification's honest strategy at an honest witness wins** every interactive run of the
+verifier program, committing well-shaped words (`runI_leanVmProgram`). -/
+theorem wins_of_honestFor {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
+    {ρ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)} {s : Sizes}
+    (hw : HonestFor prog input t ρ w s) (chal : List Ev → E) :
+    runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
+        (leanVmProver prog s ρ (stackOf prog s w)) chal = some true ∧
+      shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
+        (leanVmProver prog s ρ (stackOf prog s w)) chal := by
+  -- Destructuring `hw` or elaborating against the goal would unfold the strategy's run.
+  unfold HonestFor at hw
+  with_reducible
+    exact runI_leanVmProgram (input := input) hw.2.2.2.1 hw.1
+      (m3Honest_stackOf hw.2.1 hw.2.2.1) chal
+
+/-- **Completeness in the random-oracle model, for a strategy that always wins.** For a strategy
+`S` that wins every interactive run of the verifier program with well-shaped words, and a fuel of
+at most `2^64` nonces, the verifier rejects the proof of the specification's honest prover of `S`
+with probability at most `completenessError fuel`. The proofs of work and the queries are bounded
+by the verifier program's moves alone (`moves_leanVm_twentySeven`, `costLE_leanVmProgram`). -/
+theorem romComplete_of_wins {prog : LeanIsaProgram} {input : PublicInput} (S : Strategy)
+    (hS : ∀ chal, runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
+        chal = some true ∧
+      shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal)
     {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← romExperiment (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest
         input))
-          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-          (leanVmProver prog s ρ (stackOf prog s w)) fuel)
+          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
         (verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
           (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)))}[z.1.2 = false] ≤
       completenessError fuel := by
-  obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
-  have hq := m3Honest_stackOf hw' hs'
-  have hrun := runI_leanVmProgram hadm' hρ hq
-  -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
-  generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun ⊢
-  have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _
+  have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
     (leanVmSeed (bytecodeWords prog) (publicInputDigest input)) (bits := 27)
     (by norm_num) hfuel (Sound.grindThenSample_leanVmProgram _ _)
     (fun _ _ _ hg _ ↦ ((moves_leanVm_twentySeven prog _).after hg).1)
-    (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
+    (fun chal ↦ (hS chal).1) (fun chal ↦ (hS chal).2)
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input))
   refine h.trans (le_of_eq ?_)
   rfl
@@ -169,7 +181,7 @@ theorem romComplete_leanVm {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
   have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
   unfold honestComp
   simp only [hex, ↓reduceDIte]
-  exact romComplete_at hex.choose_spec.choose_spec hfuel
+  exact romComplete_of_wins _ (wins_of_honestFor hex.choose_spec.choose_spec) hfuel
 
 /-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the completeness error is
 below `2^-257`: at most `2^52` queries, each missing a proof of work of at most `27` bits with

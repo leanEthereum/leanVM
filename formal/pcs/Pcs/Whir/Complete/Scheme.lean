@@ -51,7 +51,7 @@ theorem stackedOpeningComplete_holds : LeanVM.Protocol.Pcs.StackedOpeningComplet
     Follows.bind_of (follows_commitStack hadm q []) fun cs _ _ hcs ↦ by
       rw [hcs, List.nil_append]
       exact openingComplete hadm q claims hlen hholds hml
-  obtain ⟨⟨⟩, hb⟩ := interact_of_follows chal _ _ [] hF
+  obtain ⟨⟨⟩, hb, -⟩ := interact_of_follows chal _ _ [] hF
   rw [LeanVM.Protocol.Pcs.honestStackedProver,
     Enc.stackWordFast_eq (hadm.2.1.trans (by decide)), openingByWeights_eq]
   exact hb

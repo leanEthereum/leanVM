@@ -231,27 +231,30 @@ theorem rpm_le_of_rom (X : OracleComp KeccakCalls Proof) (V : Proof → OracleCo
     simp [Common.romRun2, Common.advS2]
   rw [e1, (run'_toRHF _ _).prEvent_eq, cmap_empty, run'_bind_eq, prEvent_map]
 
-/-- **Completeness in the random-permutation model, at a witness**: the specification's honest
-prover at an honest witness `w` at the sizes `s` (`HonestFor`), then the verifier, at a fuel of at
-most `2^64` nonces. -/
-theorem completenessRpm_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    {ρ : ℕ}
-    {w : Air.Flat.EnsembleWitness (Arithmetization.leanIsaEnsemble prog t.logMemorySize)} {s : LeanIsa.Sizes}
-    (hw : EndToEnd.Complete.HonestFor prog input t ρ w s) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
+/-- **Completeness in the random-permutation model, for a strategy that always wins**: the
+specification's honest prover of a strategy `S` that wins every interactive run of the verifier
+program with well-shaped words, then the verifier, at a fuel of at most `2^64` nonces. The duplex
+discipline, the permutation calls and the proofs of work are bounded by the verifier program's
+moves alone. -/
+theorem completenessRpm_of_wins {prog : LeanIsaProgram} {input : PublicInput} (S : Strategy)
+    (hS : ∀ chal, runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
+        chal = some true ∧
+      shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal)
+    {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let v ← (simulateQ keccakCallsOverRandomPermutation
         (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-          (EndToEnd.Complete.leanVmProver prog s ρ (LeanIsa.stackOf prog s w)) fuel >>= fun proof ↦
-            verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []}[v = false] ≤
+          (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel >>=
+            fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []}[
+        v = false] ≤
       completenessError fuel + rpmError (completenessPermCalls fuel) := by
-  refine rpm_le_of_rom _ _ ((duplexVm_romHonestComp prog input _ fuel).bind fun proof ↦
-    duplexVm_verifier prog input proof) (isWeightBound_romHonest hw fuel) ?_
+  refine rpm_le_of_rom _ _ ((duplexVm_romHonestComp prog input S fuel).bind fun proof ↦
+    duplexVm_verifier prog input proof) (isWeightBound_romHonest S (fun chal ↦ (hS chal).2) fuel) ?_
   have hV : verifierWithHash callKeccak256 callKeccakF1600 prog input =
       LeanVM.Protocol.Compile.Rom.verifierComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) :=
     funext fun π ↦ (verifierComp_leanVm _ _ π).symm
   rw [hV, completenessError_eq]
-  exact EndToEnd.Complete.romComplete_at hw hfuel
+  exact EndToEnd.Complete.romComplete_of_wins S hS hfuel
 
 /-- **Completeness in the random-permutation model**, for the honest prover
 `LeanVM.Protocol.EndToEnd.Complete.honestComp`. -/
@@ -273,7 +276,8 @@ theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   rw [e0]
   unfold EndToEnd.Complete.honestComp
   simp only [hex, ↓reduceDIte]
-  exact completenessRpm_at hex.choose_spec.choose_spec hfuel
+  exact completenessRpm_of_wins _ (EndToEnd.Complete.wins_of_honestFor hex.choose_spec.choose_spec)
+    hfuel
 
 /-! ## The numbers -/
 

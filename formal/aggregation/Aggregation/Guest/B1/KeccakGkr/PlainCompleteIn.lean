@@ -43,7 +43,7 @@ theorem plain41_leafOk : Stmt.leafOkList (plainLoad 4) (fn% «keccak_plain_round
     true := by
   decide +kernel
 
-theorem plain_loads {n : ℕ} {σ : Val} {es : List Ev} (h : ∀ e ∈ es, EvLeafOk (plainLoad n) e) :
+theorem plain_loads {n : ℕ} {σ : Val} {es : List Memory.Ev} (h : ∀ e ∈ es, EvLeafOk (plainLoad n) e) :
     ∀ A ∈ loadAddrs σ es, (∃ off < 2 * n, A = (σ (.n (valf% «keccak_plain_rounds» "cursor"))).limb 0 * Parameters.addressOfIndex off) ∨
       (∃ off < n, A = (σ (.n (valf% «keccak_plain_rounds» "point"))).limb 0 * Parameters.addressOfIndex off) := by
   intro A hA

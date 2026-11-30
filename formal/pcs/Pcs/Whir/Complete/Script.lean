@@ -39,7 +39,11 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
   that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
   every challenge function, and commits well-shaped words on the way.
 * `interact_of_follows`: if `H` follows `P` from the commitments of `h`, the interactive run
-  `P.interact chal H h` (`Pcs/Statement/RoundByRound.lean`) returns, for every `chal`.
+  `P.interact chal H h` (`Pcs/Statement/RoundByRound.lean`) returns, for every `chal`, a result
+  related by `R`.
+* `runFrom_of_interact`, `wins_of_alwaysAccepts`: conversely, a script whose interactive run
+  returns has a replay that runs to the same result with well-shaped words; one that always wins
+  (`VerifierProgram.AlwaysAccepts`) is a strategy that always wins.
 
 Nothing here is specific to WHIR: the module is generic over verifier programs and is a candidate
 for `LeanVM.Protocol.Compile`, next to `Strategy`, for the honest provers of the other phases.
@@ -416,16 +420,17 @@ theorem runFrom_of_follows' {α β : Type} {R : Commits → α → β → Prop} 
 
 /-- **A followed program accepts in the interactive run**: if `H` follows `P` from the
 commitments of the history `h`, the interactive run of `P` against `H` after `h` returns, for
-every challenge function. -/
+every challenge function, a result related by `R` to one of the script's. -/
 theorem interact_of_follows {α β : Type} {R : Commits → α → β → Prop} (chal : List Ev → E) :
     ∀ (H : Script α) (P : VerifierProgram β) (h : List Ev), Follows R H P (commits h) →
-      ∃ b, P.interact chal H h = some b := by
+      ∃ b, P.interact chal H h = some b ∧ ∃ cs a, R cs a b := by
   intro H
   induction H with
   | ret a =>
     intro P h hf
     cases P <;> simp only [Follows] at hf
-    simp [VerifierProgram.interact]
+    simp only [VerifierProgram.interact]
+    exact ⟨_, rfl, _, a, hf⟩
   | send x k ih =>
     intro P h hf
     cases P with
@@ -468,6 +473,89 @@ theorem interact_of_follows {α β : Type} {R : Commits → α → β → Prop} 
       simp only [VerifierProgram.interact, ha]
       exact ih rows (k' rows) _ (by simpa [commits_append, commits] using hf)
     | _ => simp [Follows] at hf
+
+/-- **An interactive win is a win of the replay**: along a history `h` whose walk through `H₀`
+ends at `H`, if the interactive run of `P` against `H` after `h` returns `b`, the replay of `H₀`
+runs `P` from `h` to `b` against the same challenges, committing well-shaped words. -/
+theorem runFrom_of_interact {α β : Type} (chal : List Ev → E) (H₀ : Script β) :
+    ∀ (P : VerifierProgram α) (H : Script β) (h : List Ev) (b : α), H₀.walk h = some H →
+      P.interact chal H h = some b →
+      (Strategy.ofScript H₀ 0).runFrom chal P h = some b ∧
+        (Strategy.ofScript H₀ 0).ShapedFrom chal P h := by
+  intro P
+  induction P with
+  | ret a =>
+    intro H h b _ hi
+    simp only [VerifierProgram.interact, Option.some.injEq] at hi
+    subst hi
+    exact ⟨rfl, trivial⟩
+  | fail => intro H h b _ hi; cases H <;> simp [VerifierProgram.interact] at hi
+  | read k ih =>
+    intro H h b hw hi
+    cases H with
+    | send x S =>
+      have hx : (Strategy.ofScript H₀ 0).msg h = x := by
+        simp only [Strategy.ofScript, List.drop_zero, Script.msgAt, hw]
+      have hw' : H₀.walk (h ++ [Ev.read x]) = some S := by rw [Script.walk_append, hw]; rfl
+      simp only [VerifierProgram.interact] at hi
+      simp only [Strategy.runFrom, Strategy.ShapedFrom, hx]
+      exact ih x S _ b hw' hi
+    | _ => simp [VerifierProgram.interact] at hi
+  | sample k ih =>
+    intro H h b hw hi
+    cases H with
+    | sample S =>
+      have hw' : H₀.walk (h ++ [Ev.sample (chal h)]) = some (S (chal h)) := by
+        rw [Script.walk_append, hw]; rfl
+      simp only [VerifierProgram.interact] at hi
+      simp only [Strategy.runFrom, Strategy.ShapedFrom]
+      exact ih (chal h) (S (chal h)) _ b hw' hi
+    | _ => simp [VerifierProgram.interact] at hi
+  | grind bits k ih =>
+    intro H h b hw hi
+    cases H with
+    | grind o S =>
+      have hw' : H₀.walk (h ++ [Ev.grind bits]) = some S := by rw [Script.walk_append, hw]; rfl
+      simp only [VerifierProgram.interact] at hi
+      simp only [Strategy.runFrom, Strategy.ShapedFrom]
+      exact ih S _ b hw' hi
+    | _ => simp [VerifierProgram.interact] at hi
+  | commit ht w k ih =>
+    intro H h b hw hi
+    cases H with
+    | commit W S =>
+      have hW : (Strategy.ofScript H₀ 0).word h = W := by
+        simp only [Strategy.ofScript, List.drop_zero, Script.wordAt, hw]
+      have hw' : H₀.walk (h ++ [Ev.commit ht w W]) = some S := by rw [Script.walk_append, hw]; rfl
+      simp only [VerifierProgram.interact] at hi
+      by_cases hs : WellShaped w W
+      · simp only [hs, ↓reduceIte] at hi
+        simp only [Strategy.runFrom, Strategy.ShapedFrom, hW]
+        exact (ih S _ b hw' hi).imp_right fun h' ↦ ⟨hs, h'⟩
+      · simp [hs] at hi
+    | _ => simp [VerifierProgram.interact] at hi
+  | query i ps k ih =>
+    intro H h b hw hi
+    cases H with
+    | query S =>
+      simp only [VerifierProgram.interact] at hi
+      rcases ha : answer h i ps with _ | rows
+      · simp only [ha] at hi
+        cases hi
+      · simp only [ha] at hi
+        have hw' : H₀.walk (h ++ [Ev.query rows]) = some (S rows) := by
+          rw [Script.walk_append, hw]; rfl
+        simp only [Strategy.runFrom, Strategy.ShapedFrom, ha]
+        exact ih rows (S rows) _ b hw' hi
+    | _ => simp [VerifierProgram.interact] at hi
+
+/-- **A script that always wins is a strategy that always wins**: if the interactive run of `P`
+against `H` accepts for every challenge function (`AlwaysAccepts`), the replay of `H` wins every
+interactive run of `P` and commits well-shaped words. -/
+theorem wins_of_alwaysAccepts {β : Type} {P : VerifierProgram Bool} {H : Script β}
+    (hH : P.AlwaysAccepts H) (chal : List Ev → E) :
+    runI P (Strategy.ofScript H 0) chal = some true ∧ shapedI P (Strategy.ofScript H 0) chal :=
+  runFrom_of_interact chal H P H [] true rfl (hH chal)
 
 end
 end LeanVM.Protocol.Whir.Complete

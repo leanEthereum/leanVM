@@ -284,6 +284,44 @@ theorem runScript_corr (fuel : ℕ) (P : VerifierProgram Bool) {H₁ : Script α
     runScriptWithHash H F P H₁ seed fuel = runScriptWithHash H F P H₂ seed fuel := by
   simp only [runScriptWithHash, runFrom_corr H F fuel P h]
 
+/-- **The interactive run sees only the moves**: scripts that make the same moves give the same
+result. -/
+theorem interact_corr (chal : List Ev → E) {γ : Type} :
+    ∀ (P : VerifierProgram γ) (H₁ : Script α) (H₂ : Script β) (h : List Ev), Corr R H₁ H₂ →
+      P.interact chal H₁ h = P.interact chal H₂ h := by
+  intro P
+  induction P with
+  | ret a => intros; rfl
+  | fail => intro H₁ H₂ h hc; cases H₁ <;> cases H₂ <;> rfl
+  | read k ih =>
+    intro H₁ H₂ h hc
+    cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
+    obtain ⟨rfl, hc⟩ := hc
+    simp only [VerifierProgram.interact]
+    exact ih _ _ _ _ hc
+  | sample k ih =>
+    intro H₁ H₂ h hc
+    cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
+    simp only [VerifierProgram.interact]
+    exact ih _ _ _ _ (hc _)
+  | grind b k ih =>
+    intro H₁ H₂ h hc
+    cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
+    simp only [VerifierProgram.interact]
+    exact ih _ _ _ hc.2
+  | commit ht w k ih =>
+    intro H₁ H₂ h hc
+    cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
+    obtain ⟨rfl, hc⟩ := hc
+    simp only [VerifierProgram.interact, fun h' ↦ ih _ _ h' hc]
+  | query i ps k ih =>
+    intro H₁ H₂ h hc
+    cases H₁ <;> cases H₂ <;> simp only [Corr] at hc <;> try rfl
+    simp only [VerifierProgram.interact]
+    rcases answer h i ps with _ | rows
+    · rfl
+    · exact ih rows _ _ _ (hc rows)
+
 end Run
 
 end

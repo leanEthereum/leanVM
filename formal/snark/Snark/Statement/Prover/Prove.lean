@@ -13,8 +13,9 @@ public import Snark.Statement.Prover.Whir
 
 `LeanVM.Prover.prove F prog input t ρ fuel`: leanVM's honest prover over the permutation `F` in any
 monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the executable
-(`lake exe leanvm-prove`); with the model's permutation (`Common.queryPermutation`) it is the
-prover the completeness statements name (`LeanVm.lean`, `LeanVmGuestCompleteness.lean`).
+(`lake exe leanvm-prove`); on a valid execution it is its script `executableScript` compiled
+(`LeanVM.ProveRunsExecutableScript`, `LeanVm.lean`), the honest prover the completeness statements
+instantiate.
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest
 script, one executable prover per phase of `verify_execution`, against the verifier's own program
@@ -61,6 +62,14 @@ def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest) : Script Unit :
     (fun c ↦ c.column ∉ keccakOutputColumns) ++ keccak.1
   openingFast layout.stackLog ρ W.stack
     (r.claim layout :: claims.map (ClaimDesc.column layout) ++ [.ood ood.1 ood.2])
+
+/-- **The honest prover as a script**: the honest script of the execution's witness (`witness?`),
+or no move for a trace that has none. -/
+def executableScript (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ) :
+    Script Unit :=
+  match witness? prog input t with
+  | none => .ret ()
+  | some W => honestScript W ρ (publicInputDigest input)
 
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution

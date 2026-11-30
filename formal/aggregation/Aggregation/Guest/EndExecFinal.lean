@@ -169,13 +169,15 @@ theorem guestExecution_complete_on_verified_honest_children (s : NodeStatement) 
 
 open OracleComp OracleSpec in
 /-- **The guest's prover makes the honest prover's proof of its execution**: where `guestExecution`
-returns `t`, `guestProve`'s proof is rejected or not made exactly as the honest prover's proof of
-`t` (`Completeness`), for any program `guest`. -/
+returns `t`, `guestProve`'s proof is rejected or not made exactly as the executable prover's proof
+of `t`, which is its honest script compiled (`ProveRunsExecutableScript`, `IsHonest`), so
+`Completeness` bounds it, for any program `guest`. -/
 theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : NodeWitness}
     {t : Execution guest} (he : guestExecution guest s w = .ok t)
     (hv : ValidExecution guest (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t)
     (hl : WithinLimits t) (hsz : t.committedSize ≤ 2 ^ 30) {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
-    (hC : LeanVM.Completeness) :
+    (hC : LeanVM.Completeness) (hH : LeanVM.IsHonest LeanVM.Prover.executableScript)
+    (hR : LeanVM.ProveRunsExecutableScript) :
     let input := PublicInput.ofDigest (statementDigest (deployedSeed guest) s)
     Pr{let accepted ← Common.runWithRandomPermutation (do
         match ← guestProve Common.queryPermutation guest s w ρ (2 ^ 35) with
@@ -187,8 +189,8 @@ theorem guestProve_complete {guest : LeanIsaProgram} {s : NodeStatement} {w : No
         (PublicInput.ofDigest (statementDigest (deployedSeed guest) s)) t ρ (2 ^ 35) := by
     simp only [guestProve, he]
   intro input
-  rw [hp]
-  exact hC _ _ t ρ hv hl hsz hρ
+  rw [hp, hR Common.queryPermutation guest _ t ρ (2 ^ 35) hv hsz hρ]
+  exact hC _ hH _ _ t ρ hv hl hsz hρ
 
 end LeanVM.Guest.EndExec
 

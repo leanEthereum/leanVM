@@ -82,7 +82,8 @@ collision.** On every node `GuestExecutionComplete` covers (`NodeRelation` under
 the random-permutation model, at an inverse rate `2^ρ`, `1 ≤ ρ ≤ 4`, with `2^35` nonces per proof
 of work: the guest's prover (`LeanVM.Guest.guestProve`, `LeanVmGuestProver.lean`: the advice from
 the statement and the witness, the executor, then the honest prover) makes no proof, or the verifier
-rejects it, with probability at most `2^-256`. From `GuestExecutionComplete` and `Completeness`. -/
+rejects it, with probability at most `2^-256`. From `GuestExecutionComplete`, `Completeness` and
+the executable prover's honesty (`IsHonest Prover.executableScript`, `ProveRunsExecutableScript`). -/
 def GuestProverComplete : Prop :=
   ∀ (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) (deployedSeed guestProgram) statement witness →
@@ -116,8 +117,8 @@ structure Corollaries
   /-- The guest's prover (`LeanVM.Guest.guestProve`), run on the statement and the witness of a
   node `guestExecutionComplete` covers, unless a child's proof exhibits a Keccak-256 collision,
   makes a proof the verifier rejects, or none, with probability at most `2^-256` in the
-  random-permutation model: from `guestExecutionComplete` and `leanVmCompleteness`
-  (`GuestProverComplete`). -/
+  random-permutation model: from `guestExecutionComplete`, `leanVmCompleteness`,
+  `executableProverHonest` and `proveRunsExecutableScript` (`GuestProverComplete`). -/
   guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Aggregation.Statement

@@ -22,8 +22,13 @@ structure Theorems (leanVmKnowledgeExtractor : LeanVM.Cost.MachineProgram) : Pro
   /-- leanVM is knowledge sound for the extractor the program computes (`LeanVm.lean`). -/
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
-  /-- leanVM is complete for its honest prover, `LeanVM.Prover.prove` (`LeanVm.lean`). -/
+  /-- leanVM is complete for every honest prover: Fiat-Shamir compilation keeps perfect
+  interactive completeness (`LeanVm.lean`). -/
   leanVmCompleteness : LeanVM.Completeness
+  /-- The executable prover's script, `LeanVM.Prover.executableScript`, is honest (`LeanVm.lean`). -/
+  executableProverHonest : LeanVM.IsHonest LeanVM.Prover.executableScript
+  /-- The executable prover, `LeanVM.Prover.prove`, is its script compiled (`LeanVm.lean`). -/
+  proveRunsExecutableScript : LeanVM.ProveRunsExecutableScript
 
 end Snark.Statement
 

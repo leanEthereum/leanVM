@@ -133,6 +133,15 @@ def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
         (honestScript W ρ (publicInputDigest input)) seed fuel
     else pure none
 
+/-- **The prover `P` compiled by Fiat-Shamir** (`LeanVM.runProver`), for a hash function `H` and a
+permutation `F`: the seed, then `P`'s script run against the verifier's program. -/
+def runProverWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
+    (F : KeccakState → m KeccakState) (P : ProverScript) (prog : LeanIsaProgram)
+    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option Proof) := do
+  let seed ← seedWithHash H F (bytecodeWords prog) (publicInputDigest input)
+  runScriptWithHash H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
+    (P prog input t ρ) seed fuel
+
 end LeanVM.Prover
 
 namespace LeanVM
@@ -183,6 +192,11 @@ runs the honest script against the verifier's own program `leanVmVerifierProgram
 nonces per proof of work. -/
 def proverWithHash : HonestProverWithHash :=
   fun prog input t ρ fuel ↦ Prover.proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel
+
+/-- **The prover `P`, compiled** (`LeanVM.runProver`), with Keccak-256 and Keccak-f[1600] the
+oracle calls. -/
+def scriptProverWithHash (P : ProverScript) : HonestProverWithHash :=
+  fun prog input t ρ fuel ↦ Prover.runProverWithHash callKeccak256 callKeccakF1600 P prog input t ρ fuel
 
 /-! ### The random permutation -/
 
@@ -258,13 +272,13 @@ noncomputable def verifierCompletenessExperimentWithHash (proverWithHash : Hones
     | none => pure false
     | some proof => verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []
 
-/-- **Completeness in the random-permutation model**: trying `2^35` nonces per proof of work, the
-honest prover's (`prover`) proof of an execution within leanVM's limits and the verifier's size cap
-is rejected with probability at most `2^-256`. -/
-def CompletenessWithHash : Prop :=
+/-- **Completeness in the random-permutation model** for the prover `A`: trying `2^35` nonces per
+proof of work, `A`'s proof of an execution within leanVM's limits and the verifier's size cap is
+rejected with probability at most `2^-256`. -/
+def CompletenessWithHash (A : HonestProverWithHash) : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
     ValidExecution prog input t → WithinLimits t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← verifierCompletenessExperimentWithHash proverWithHash prog input t ρ
+    Pr{let v ← verifierCompletenessExperimentWithHash A prog input t ρ
           (2 ^ 35)}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256
 

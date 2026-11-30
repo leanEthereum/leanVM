@@ -209,6 +209,12 @@ theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m K
     prove F prog input t ρ fuel = proveWithHash (keccak256With F) F prog input t ρ fuel := by
   simp only [prove, proveWithHash, seedWith_eq_withHash, runScript_eq_withHash]; rfl
 
+theorem runProver_eq_withHash {m : Type → Type} [Monad m] (P : ProverScript)
+    (F : KeccakState → m KeccakState) (prog : LeanIsaProgram) (input : PublicInput)
+    (t : Execution prog) (ρ fuel : ℕ) :
+    runProver P F prog input t ρ fuel = runProverWithHash (keccak256With F) F P prog input t ρ fuel := by
+  simp only [runProver, runProverWithHash, seedWith_eq_withHash, runScript_eq_withHash]
+
 end Prover
 
 end LeanVM

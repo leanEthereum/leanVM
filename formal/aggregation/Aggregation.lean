@@ -71,8 +71,10 @@ random-permutation model where an adversary is involved, except the memory-decod
   (`Aggregation/Statement/LeanVmGuestCompleteness.lean`): the executor runs the guest program to completion on
   the advice `Aggregation/Statement/LeanVmGuestProver.lean` makes from the statement and the witness, on every node
   within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
-  Keccak-256 collision (`OpeningsCollide`); with `LeanVM.completeness_holds` it gives
-  `GuestProverComplete` (`Aggregation/Statement/Corollaries.lean`), the guest's prover's proof accepted.
+  Keccak-256 collision (`OpeningsCollide`); with `LeanVM.completeness_holds` and the executable
+  prover's honesty (`LeanVM.Prover.executableScript_isHonest`,
+  `LeanVM.Prover.proveRunsExecutableScript_holds`) it gives `GuestProverComplete`
+  (`Aggregation/Statement/Corollaries.lean`), the guest's prover's proof accepted.
 
 **The executor on the guest.** `LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children :
 ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`Aggregation/Guest/EndExecHonest.lean`): the
@@ -296,8 +298,9 @@ open OracleComp in
 `statementDigestBinds` (an accepted proof whose extracted execution decodes, by
 `guestKnowledgeSoundness`, to a statement of the accepted digest, which `statementDigestBinds`
 identifies with the accepted statement or turns into a collision); `guestProverComplete` from
-`guestExecutionComplete` and `leanVmCompleteness` (the guest's prover proves the execution the
-executor returns with the honest prover). -/
+`guestExecutionComplete`, `leanVmCompleteness`, `executableProverHonest` and
+`proveRunsExecutableScript` (the guest's prover proves the execution the executor returns with the
+executable prover, its honest script compiled). -/
 theorem Aggregation.corollaries_of_theorems
     {extractorProgram decoderProgram : LeanVM.Cost.MachineProgram}
     (hsnark : Snark.Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram))
@@ -321,6 +324,7 @@ theorem Aggregation.corollaries_of_theorems
   guestProverComplete s w hrel hlim :=
     (hguest.guestExecutionComplete s w hrel hlim).imp_left fun ⟨_, he, hv, hl, hsz⟩ _ hρ ↦
       LeanVM.Guest.EndExec.guestProve_complete he hv hl hsz hρ hsnark.leanVmCompleteness
+        hsnark.executableProverHonest hsnark.proveRunsExecutableScript
 
 /-- info: 'Aggregation.corollaries_of_theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

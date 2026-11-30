@@ -26,9 +26,12 @@ for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hyp
 * `LeanVM.knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor`
   (`Snark/EndToEnd/KnowledgeSoundness.lean`): the verifier, knowledge sound for the straight-line
   extractor `transcriptExtractor`;
-* `LeanVM.completeness_holds : Completeness` (`Snark/Prover/Complete.lean`): the verifier complete for
-  the honest prover `LeanVM.Prover.prove`, the specification's honest prover at the execution's
-  witness.
+* `LeanVM.completeness_holds : Completeness` (`Snark/Prover/Complete.lean`): every honest prover,
+  a script the verifier program accepts against every choice of challenges, compiled by the
+  Fiat-Shamir runner, is complete;
+* `LeanVM.Prover.executableScript_isHonest` and `LeanVM.Prover.proveRunsExecutableScript_holds`
+  (`Snark/Prover/Complete.lean`): the executable prover `LeanVM.Prover.prove` is such a prover,
+  its script making the specification's honest moves at the execution's witness.
 
 **The extractor.** `Snark.Statement.Theorems` takes the extractor as a cost-machine program
 (`Snark/Statement/CostMachine.lean`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), the
@@ -53,6 +56,8 @@ Lean's three standard axioms. -/
 
 example : LeanVM.KnowledgeSoundness LeanVM.transcriptExtractor := LeanVM.knowledgeSoundness_holds
 example : LeanVM.Completeness := LeanVM.completeness_holds
+example : LeanVM.IsHonest LeanVM.Prover.executableScript := LeanVM.Prover.executableScript_isHonest
+example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
 
 /-- info: 'LeanVM.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -81,6 +86,14 @@ example : LeanVM.Completeness := LeanVM.completeness_holds
 /-- info: 'LeanVM.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.completeness_holds
+
+/-- info: 'LeanVM.Prover.executableScript_isHonest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Prover.executableScript_isHonest
+
+/-- info: 'LeanVM.Prover.proveRunsExecutableScript_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Prover.proveRunsExecutableScript_holds
 
 /-- info: 'LeanVM.Rpm.completenessRpm_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -146,6 +159,8 @@ theorem Snark.theorems_hold :
     rw [LeanVM.Cost.extractorOf_extractorProgram]
     exact LeanVM.knowledgeSoundness_holds
   leanVmCompleteness := LeanVM.completeness_holds
+  executableProverHonest := LeanVM.Prover.executableScript_isHonest
+  proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
