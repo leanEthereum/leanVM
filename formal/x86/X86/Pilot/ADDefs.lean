@@ -171,11 +171,14 @@ def OutAt (d : DataMem) (o : BitVec 64) (nm ns : List UInt8) (r : Out) : Prop :=
     word128 d (o + 48#64) = r.value
 
 /-- **The postcondition**: at the least passing nonce, the result is `ADModel.run`; every byte outside the slot, the
-stack, the stack arguments, `sums`' header and block, the registry and bytes not data memory as it was; data memory
-outside `sums`' block kept, the callee-saved registers kept. -/
+stack, the stack arguments, `sums`' header and block, the registry and bytes not data memory as it was; the return
+address kept; the registry's entries at data bytes outside `sums`' block kept; data memory outside `sums`' block kept,
+the callee-saved registers kept. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=
   (∃ n, IsNonce (f1 (inOf m)) lamBits n ∧ OutAt m'.dmem (outOf m) (nmB m) (nsB m) (run gS (inOf m) n)) ∧
     SameOutside m.dmem m'.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) ∧
+    word m'.dmem (rspOf m) = word m.dmem (rspOf m) ∧
+    (∀ q, (m.dmem.get? q).isSome → ¬InRange (sBlk m).1 (sBlk m).2 q → live m'.dmem q = live m.dmem q) ∧
     SavedOut m m' (InRange (sBlk m).1 (sBlk m).2)
 
 end

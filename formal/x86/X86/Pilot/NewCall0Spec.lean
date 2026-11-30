@@ -23,7 +23,7 @@ theorem turn {k : Nat} (hp : Placed code k) {P : MachineData → Prop} {RV : Slo
     (hturn : TurnOk k P RV BL) {m : MachineData} (hpre : Pre m) (hP : P m) {i : Nat} (st : MachineState)
     (hH : At42 k m RV BL i st) : Eventually (stepX) (fun st' => At42 k m RV BL (i + 1) st' ∨ Ret RV BL m st') st :=
   Eventually.bind (hturn m hpre hP i st trivial hH.h) fun st1 h1 =>
-    jstep hp hpre hH.h.lo hH.h.hi hH.done hH.h.frame hH.h.cf.kept st1 h1
+    jstep hp hpre hH.h.lo hH.h.hi hH.done hH.h.frame hH.h.cf.kept hH.lv st1 h1
 
 /-- **The contract**: placed anywhere, the task stores at each output slot of `s..e` the result its turn leaves
 (words meaning `RV`, blocks `BL` allocated by the task and live), given the turn (`TurnOk`). -/

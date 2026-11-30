@@ -97,6 +97,12 @@ theorem svWs_off {m : MachineData} (hpre : Pre m) : ∀ p ∈ svWs m, ∀ j < 8,
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
   omega
 
+/-- The registry's entries through writes inside the stack window. -/
+theorem live_Z {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+    (hX : ∀ q, X q → InRange (Z m) (stack + KS + 8) q) : ∀ q, live d' q = live d q :=
+  fun q => congrFun (AllocModel.live_congr fun _ hi =>
+    hf _ fun hx => not_inRange_of_apart hpre.kG.symm AllocModel.base_nw hpre.kNw hi (hX _ hx)) q
+
 /-- No slot below `s`. -/
 theorem done_le {m : MachineData} {RV : SlotV} {BL : SlotB} {d : DataMem} {b : Nat} (h : b ≤ sOf m) :
     Done m RV BL d b :=
@@ -149,6 +155,10 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (R
       ∀ b, SameOutside m.dmem d (XT m b) := fun d hf b => hf.mono fun q hq => .inr (.inr (.inl
         (r_in_Z hpre hq.1 (by omega))))
   have hret : word m.dmem (R m + BitVec.ofNat 64 3384) = word m.dmem (rspOf m) := by rw [r_add]
+  have hlv : ∀ (d : DataMem),
+      SameOutside m.dmem d (fun q => (R m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3384) →
+      ∀ q, live d q = live m.dmem q := fun d hf =>
+    live_Z hpre hf fun q hq => r_in_Z hpre hq.1 (by omega)
   refine walk_then hp w0 hwf (by walk_ret) rfl hm ⟨fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inr ?_),
     fun st' ⟨hm', hc, hpc'⟩ => .done _ (.inl ?_), trivial⟩
   · -- No index: the return.
@@ -160,8 +170,8 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (R
     have hes : eOf m ≤ sOf m := hes0
     have hf := keep _ st' _ hm' e0ww (by decide)
     refine ⟨exit_ret (r := 0) (sz := 3392) (o := 3384) rfl hmR (by decide) hret hpc',
-      exit_rsp hm' rfl e0sp (r_ret8 m), ⟨done_le hes, toZ _ hf _, fun q hq => reg_cs hm' e0cs hq,
-      hm'.kept hwf, hm'.df⟩⟩
+      exit_rsp hm' rfl e0sp (r_ret8 m), ⟨done_le hes, toZ _ hf _, fun q _ => hlv _ hf q,
+      fun q hq => reg_cs hm' e0cs hq, hm'.kept hwf, hm'.df⟩⟩
   · -- The first head.
     have hlt0 : (m.regs.get64 .rsi).toNat < (m.regs.get64 .rdx).toNat := by
       have h1 := hc
@@ -191,7 +201,8 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (R
     refine ⟨⟨hpc', Nat.le_refl _, hlt, (keep_reg hm' e1kp .rsi (by simp)).trans (toN _),
       (reg_of hm' e112).trans (eval_ptr rfl 1232), (reg_of hm' e113).trans (eval_ptr rfl 1247),
       (reg_of hm' e115).trans (eval_ptr rfl 592), reg_of hm' e1bp, (reg_of hm' e1sp).trans (eval_ptr rfl 16), hcf,
-      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, toZ _ hf _⟩, done_le (Nat.le_refl _)⟩
+      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, toZ _ hf _⟩, done_le (Nat.le_refl _),
+      fun q _ => hlv _ hf q⟩
     · exact (hw 832 (by decide)).trans (by rw [e832]; exact hcl 64 (by decide))
     · exact (hw 1072 (by decide)).trans (by rw [e1072]; rfl)
     · exact (hw 1080 (by decide)).trans (by rw [e1080]; exact hcl 40 (by decide))

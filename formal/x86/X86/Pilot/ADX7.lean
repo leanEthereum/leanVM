@@ -91,6 +91,10 @@ theorem step594 {k : Nat} (hp : Placed code k) (hpre : Pre K Kc m) {n : Nat} {EX
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
     rw [load_eq (r := 0) rfl hR.1 (by omega)]
     exact hwd p hp
+  have hra : word st.data.dmem (rspOf m) = word m.dmem (rspOf m) := by
+    have hw : word st.data.dmem (SA m + BitVec.ofNat 64 48) = word m.dmem (rspOf m) :=
+      hA.bd.saves (48, word m.dmem (rspOf m)) (by simp [svWs])
+    rwa [show SA m + BitVec.ofNat 64 48 = rspOf m from BitVec.sub_add_cancel _ _] at hw
   refine walk_then hp x594 hwf (by walk_ret) hA.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
   have hd : st1.data.dmem = st.data.dmem := hm1.dmem_eq hwf m0
   have hcs : ∀ r, calleeSaved r = true → reg st1.data r = reg m r := by
@@ -103,7 +107,8 @@ theorem step594 {k : Nat} (hp : Placed code k) (hpre : Pre K Kc m) {n : Nat} {EX
     · exact (reg_of hm1 r140).trans (hld (24, reg m .r14) (by simp [svWs]))
     · exact (reg_of hm1 r150).trans (hld (32, reg m .r15) (by simp [svWs]))
   refine .done _ ⟨exit_ret (r := 0) rfl hR.1 (o := 1008) (by decide) ?_ hpc1, exit_rsp hm1 rfl sp0 (k := 1016) ?_,
-    ⟨n, hA.nonce, by rw [hd]; exact hA.out⟩, by rw [hd]; exact hA.bd.fr,
+    ⟨n, hA.nonce, by rw [hd]; exact hA.out⟩, by rw [hd]; exact hA.bd.fr, by rw [hd]; exact hra, fun q hq hn => by
+      rw [hd]; exact hA.bd.lv q hq hn,
     hcs, fun q hq hq' => by rw [hd]; exact hA.bd.ko q hq hq', hm1.df.trans hA.bd.df⟩
   · exact hwd (48, word m.dmem (rspOf m)) (by simp [svWs])
   · apply BitVec.eq_of_toNat_eq

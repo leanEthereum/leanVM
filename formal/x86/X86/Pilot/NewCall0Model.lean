@@ -133,9 +133,11 @@ def XT (m : MachineData) (b : Nat) (q : BitVec 64) : Prop :=
   InRange (outE m (sOf m)) (48 * (b - sOf m)) q ∨ InRange base size q ∨ InRange (Z m) (stack + KS + 8) q ∨
     m.dmem.get? q = none
 
-/-- The postcondition: every slot of the range done; every byte outside `XT` as it was; `Saved`. -/
+/-- The postcondition: every slot of the range done; every byte outside `XT` as it was; the registry's entries at
+the entry's data bytes kept (`DispatchAlloc.RegKept`); `Saved`. -/
 def Post (RV : SlotV) (BL : SlotB) (m m' : MachineData) : Prop :=
-  Done m RV BL m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (XT m (eOf m)) ∧ Saved m m'
+  Done m RV BL m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (XT m (eOf m)) ∧
+    (∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q) ∧ Saved m m'
 
 def Ret [XHost] (RV : SlotV) (BL : SlotB) (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post RV BL m st.data
@@ -228,10 +230,12 @@ theorem turnOk_of {k : Nat} {P : MachineData → Prop} {RV : SlotV} {BL : SlotB}
     · exact hx m hpre hP i st ⟨h, h'⟩ hH
     · exact hs m hpre hP i st h' hH
 
-/-- The loop's invariant at the head: `AtH` and the slots before done. -/
+/-- The loop's invariant at the head: `AtH`, the slots before done, the registry's entries at the entry's data bytes
+kept. -/
 structure At42 (k : Nat) (m : MachineData) (RV : SlotV) (BL : SlotB) (i : Nat) (st : MachineState) : Prop where
   h : AtH k m i st
   done : Done m RV BL st.data.dmem i
+  lv : ∀ q, (m.dmem.get? q).isSome → live st.data.dmem q = live m.dmem q
 
 end
 

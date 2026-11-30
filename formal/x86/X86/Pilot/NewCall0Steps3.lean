@@ -43,7 +43,8 @@ variable [AllocModel] [XHost]
 /-- **The store of `out[i]`**: the next head, or the return. -/
 theorem jstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {RV : SlotV} {BL : SlotB} {i : Nat}
     {d0 : DataMem} (hlo : sOf m ≤ i) (hhi : i < eOf m) (hD0 : Done m RV BL d0 i)
-    (hF0 : SameOutside m.dmem d0 (XT m i)) (hK0 : Kept m.dmem d0) (st : MachineState)
+    (hF0 : SameOutside m.dmem d0 (XT m i)) (hK0 : Kept m.dmem d0)
+    (hL0 : ∀ q, (m.dmem.get? q).isSome → live d0 q = live m.dmem q) (st : MachineState)
     (hA : AtJ k m RV BL i d0 st) :
     Eventually (stepX) (fun st' => At42 k m RV BL (i + 1) st' ∨ Ret RV BL m st') st := by
   obtain ⟨g0, g1, g2, g3, g4, g5, g6⟩ := geo hpre
@@ -60,6 +61,13 @@ theorem jstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R
   have aRO : Apart (R m) 3392 (outE m i) 48 := by
     unfold Apart
     omega_only [oK, eT, g0, g2, g3, hK, hlo, hhi, g6]
+  have aGO : Apart base size (outE m i) 48 := by
+    unfold Apart
+    omega_only [oG, eT, hlo, hhi]
+  have hlvS : ∀ st1 : MachineState, SameOutside st.data.dmem st1.data.dmem (InRange (outE m i) 48) →
+      ∀ q, (m.dmem.get? q).isSome → live st1.data.dmem q = live m.dmem q := fun st1 hf q hq => by
+    rw [congrFun (AllocModel.live_congr fun _ hj => hf _ (not_inRange_of_apart aGO AllocModel.base_nw hnO hj)) q,
+      hA.lv q (hK0 q hq), hL0 q hq]
   let E := Env.ofMachine st.data [(R m, 3392), (outE m i, 48)] (fun _ => 0) 0
   have hwf : E.WF := Env.wf_of ⟨⟨hmR, hnR⟩, ⟨hmO, hnO⟩, trivial⟩ (List.pairwise_pair.mpr aRO)
   have hld : ∀ o, o + 8 ≤ 3392 → E.load 0 o 8 = fwd m st.data.dmem o := fun o ho => load_eq (r := 0) rfl hmR ho
@@ -146,7 +154,7 @@ theorem jstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R
     refine ⟨⟨hpc1, by omega_only [hlo], hlt1, ?_, (reg_of hm1 s12).trans (eval_ptr rfl 1232),
       (reg_of hm1 s13).trans (eval_ptr rfl 1247), (reg_of hm1 s15).trans (eval_ptr rfl 592),
       (keep_reg hm1 skp .rbp (by simp)).trans hA.rbp, (reg_of hm1 ssp).trans (eval_ptr rfl 16), hcf st1 hm1 hf,
-      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hF⟩, hD⟩
+      ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hF⟩, hD, hlvS st1 hf⟩
     · rw [reg_of hm1 ssi]
       show BinOp.apply .add .W64 (E.load 0 1176 8) (BitVec.ofNat 64 1) = _
       rw [l1176, inc_val]
@@ -174,7 +182,7 @@ theorem jstep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {R
     have hcw := hA.cf.words
     refine ⟨exit_ret (r := 0) (sz := 3392) (o := 3384) rfl hmR (by decide)
       ((hsv 48 (by decide)).trans (hcw (48, word m.dmem (rspOf m)) (by simp [svWs]))) hpc1,
-      exit_rsp hm1 rfl x1sp (r_ret8 m), hD, hF,
+      exit_rsp hm1 rfl x1sp (r_ret8 m), hD, hF, hlvS st1 hf,
       exit_saved hm1 rfl hmR wJ_pops (fun p hp => ?_)
         (fun q hq hn => (hn (by cases q <;> simp_all [calleeSaved, pops])).elim), hkm.trans hk2,
       hm1.df.trans hA.cf.df⟩
