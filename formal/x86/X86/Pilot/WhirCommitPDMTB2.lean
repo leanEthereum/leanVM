@@ -91,6 +91,7 @@ theorem tB {SX k D : Nat} (hp : Placed code k) (hd : DispatchSpec D)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp' ho
     rcases hp' with rfl | rfl <;> rcases ho with rfl | rfl | rfl <;> (dsimp only at a1 a2; omega)
   have hP1 : Par SX m n st1.data := hPar.keep hpre (by omega) hcf1 hf1 hk1 (fun q _ => hlv1 q) hX1
+    (rgOf hlv1 hk1)
   have hL1 := hP1.lv
   have fK1 := fwK hBn hf1 fun q hq => (hX1 q hq).2.1.fws
   have f24 : fw m st1.data.dmem 24 = fw m st.data.dmem 24 := fK1 24 (by simp [lvW])
@@ -270,6 +271,7 @@ theorem tB {SX k D : Nat} (hp : Placed code k) (hd : DispatchSpec D)
       omega_only [hx, hi, g.w0, g.wG, g.hG, g.hW, g.sp]
   have hX2 := fun q hq => hiw_ok hpre (by omega) hP1 (q := q) hq
   have hP2 : Par SX m n st'.data := hP1.keep hpre (by omega) hcf' hf'' hsv'.2.1 (fun q _ => hlv2 q) hX2
+    (rgOf hlv2 hsv'.2.1)
   have fK2 := fwK hBn hf'' fun q hq => (hX2 q hq).2.1.fws
   have f120' : fw m st'.data.dmem 120 = fw m st1.data.dmem 120 := by
     have hol : 120 + 8 ≤ 1152 := by omega

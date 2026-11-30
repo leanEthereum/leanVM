@@ -111,6 +111,7 @@ theorem tA {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label fbL) From
     have hlv1 := lim_live hpre (by omega) (lim := [(0, 8, 16), (0, 352, 384)]) rfl hf1
     have hX1 := fun q hq => lim_notLv hpre (by omega) hLv (lim := [(0, 8, 16), (0, 352, 384)]) rfl (q := q) hq
     have hL1 : LvAt SX m n st1.data := hLv.keep hpre (by omega) hcf1 hf1 hk1 (fun q _ => hlv1 q) hX1
+      (rgOf hlv1 hk1)
     have fK1 := fwK hBn hf1 fun q hq => (hX1 q hq).2.fws
     obtain ⟨hBm1, -⟩ := frame_ok hpre (by omega) hcf1.kept
     have hs1 : rspOf st1.data = B0 m + BitVec.ofNat 64 8 := (reg_of hm1 sp1).trans (eval_ptr (sz := 1168) rfl 8)
@@ -215,6 +216,7 @@ theorem tA {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label fbL) From
         rw [e, ← BitVec.add_zero (FromElemB32.blk st1.data st'.data), hF.2.1 0 hpos] at hq
         exact absurd hq (by decide)
     have hL2 : LvAt SX m n st'.data := hL1.keep hpre (by omega) hcf' hf' hsv.2.1 hlv' hXw
+      fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by omega) hF hadd
     have fK2 := fwK hBn hf' fun q hq => (hXw q hq).2.fws
     have hfw : ∀ o ∈ lvW, fw m st'.data.dmem o = fw m st.data.dmem o := fun o ho => (fK2 o ho).trans (fK1 o ho)
     have hblk : FromElemB32.blk st1.data st'.data = fw m st'.data.dmem 120 := by

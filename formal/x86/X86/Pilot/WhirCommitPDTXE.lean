@@ -34,8 +34,8 @@ theorem Blk.keepD {d0 : DataMem} {d d' : MachineData} {a : BitVec 64} {n : Nat} 
   exact ⟨h.ne, h.nw, h.map.of_kept hk, h.rg, h.fresh, (hr a h0).trans h.lv⟩
 
 /-- **`transform`'s dispatch.** -/
-theorem xE {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
-    (h27 : ∀ R, Spec (Labels.label t27L) (NC27.Pre R) (NC27.PostK R))
+theorem xE {SX k D : Nat} (hp : Placed code k) (hd : DispatchAllocRg.ADispatchSpecRg D)
+    (h27 : ∀ R, Spec (Labels.label t27L) (NC27.Pre R) (NC27.PostKRg R))
     (hz : (Labels.label t27L).toBitVec.toNat < 2 ^ 32) (hbf : BflyOk SX) (hvt : VtOk SX)
     (htr : ∀ d p n, live d p = some n → p.toNat + n < 2 ^ 64) (hSX : 296 ≤ SX) (hD : D + stack + 18200 ≤ SX)
     (hl : ∀ m, Pre SX m → 0 < (argsOf m).lir) : XEOk SX k := by
@@ -164,10 +164,11 @@ theorem xE {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
   have hbf1 := hbf m hpre
   have hvt1 := hvt m hpre
   have hBm1 := (frame_ok hpre (by omega) hk1).1
+  have htk := TXF.tasksRg hA (by rw [hcall]; exact h27 _)
   have hPre : APre D (fam (argsOf m).bR) st1.data := by
     rw [← hSv] at hst
     refine TXF.preA hA hst (by rw [hs1, e8]; omega_only [hz0]) (hb1.fx.cf.df.trans hpre.df) (fun x hx hro => ?_)
-      ?_ (TXF.tasks hA (by rw [hcall]; exact h27 _))
+      ?_ htk.toA
     · rw [hSv] at hx
       have hx' := winN x hx
       rcases hro with (h | h | h | h | h | ⟨j, hj, h⟩ | h | h | h | h | h) | h
@@ -202,8 +203,8 @@ theorem xE {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
         base.toNat + size ≤ (stackWin (D + Sv) st1.data).toNat
       rw [hwin]
       omega_only [g.wG, g.hB, g.hW, g.sp, hD, hSf]
-  refine adispatch_step hd (fam (argsOf m).bR) hb1.fx.cf hpc1 hPre (fun w hw j hj hx => ?_) (fun w hw j hj => ?_)
-    fun st' hpc' hsp' hq hcf' hcs => .done _ ?_
+  refine DispatchAllocRg.adispatchRg_step hd (fam (argsOf m).bR) hb1.fx.cf hpc1 ⟨hPre, htk⟩
+    (fun w hw j hj hx => ?_) (fun w hw j hj => ?_) fun st' hpc' hsp' hq hrgD hcf' hcs => .done _ ?_
   · have hol : 1080 ≤ w.1 ∧ w.1 + 8 ≤ 1136 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -296,7 +297,8 @@ theorem xE {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
   have e176 := fK 176 (by omega)
   refine ⟨hpc', ⟨⟨⟨hcf', (hb1.fx.fr.trans hf').mono fun x hx => hx.elim id (hXf x),
     fun x hx => (hrk' x (hk1 x hx)).trans (hb1.fx.lv x hx), by rw [fK 192 (by omega)]; exact hb1.fx.w192,
-    by rw [fK 280 (by omega)]; exact hb1.fx.w280⟩, by rw [e176]; exact hlb', by rw [fK 184 (by omega)]; exact hmf1.ln,
+    by rw [fK 280 (by omega)]; exact hb1.fx.w280, hrgD ∘ hb1.fx.rg⟩, by rw [e176]; exact hlb',
+    by rw [fK 184 (by omega)]; exact hmf1.ln,
     by rw [fK 272 (by omega)]; exact hmf1.lw, hdb', by rw [e176]; exact hcb1.aL, hcw', by rw [e176]; exact hlv',
     by rw [fK 40 (by omega)]; exact hb1.w40, by rw [fK 96 (by omega)]; exact hb1.w96⟩,
     fun h0 => by rw [e112] at h0 ⊢; rw [e120]; exact Blk.keepD (hmf1.rbk h0) (by omega) hkd hrk',

@@ -24,9 +24,9 @@ public import X86.Code.Placed
 `eq_sums`, `add_scalar`, the sums' `free` and the return (`SOCCuts.rest55`). Discharged by program theorems:
 `hash_to_scalars`, `grind` (`proverGrindN'`, given `dispatch`'s contract and the pool task's label below `2 ^ 32`),
 `sample_vec` with `self`'s first word zero after a sample (`sampleVecZ`, here), `add_scalar` (`proverAddScalar`),
-libc's `free`. Hypotheses: `commit_words`' contract with the registry kept and `Reg0` kept (`SOCS0.CWPost0`; the
-program's `whirCommitWordsPDTL` gives `CWPost`, not `Reg0`), `add_scalars`' with `Reg0` kept (`SOCS48.ASPost`;
-`grind` needs `Reg0` at its entry), `eq_sums`' (`LeafBalanceCallees.EqSums`).
+libc's `free`. Hypotheses: `commit_words`' contract with the registry and its invariant `Alloc.RegInv` kept
+(`SOCS0.CWPost0`, the program's `whirCommitWordsCW` given the pool tasks'), `add_scalars`' with `RegInv` kept
+(`SOCS48.ASPost`; `grind` needs `Reg0`, from `RegInv`, at its entry), `eq_sums`' (`LeafBalanceCallees.EqSums`).
 -/
 
 namespace X86.Pilot
@@ -44,7 +44,7 @@ theorem sampleVecZ [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
 
 /-- **`stable_pcs::stack_open::commit`**: its contract at its address in the program, for `K` bytes of stack below its
 frame (`KG` of them for `grind`, `D` for `dispatch`, `KE` for `eq_sums`), given `dispatch`'s contract, the pool
-task's label below `2 ^ 32`, `commit_words`' and `add_scalars`' contracts keeping `Reg0` and `eq_sums`' contract. -/
+task's label below `2 ^ 32`, `commit_words`' and `add_scalars`' contracts keeping `RegInv` and `eq_sums`' contract. -/
 theorem stackOpenCommit [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {K SX KG D : Nat} (hK : SX + 1128 ≤ K) (hKG : KG + 16 ≤ K) (hD : D + 3696 ≤ KG)
     (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)

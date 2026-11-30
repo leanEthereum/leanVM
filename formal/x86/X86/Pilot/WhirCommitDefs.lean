@@ -5,6 +5,7 @@ public import X86.Pilot.HashManyCall
 public import X86.Spec.CallStep
 public import X86.Spec.Alloc
 public import X86.Code.Image
+public import X86.Pilot.Reg0Inv
 
 /-!
 # `stable_pcs::whir::commit_words`: the contract
@@ -189,6 +190,27 @@ structure Fx (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
   ew : WordsAt d.dmem (G m) (etbl m)
   fr : SameOutside m.dmem d.dmem (Xf SX m)
   lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
+  rg : RegInv m.dmem → RegInv d.dmem
+
+omit [XHost] in
+/-- `RegInv` through a change that keeps the registry and data memory. -/
+theorem rg_same {m d d' : MachineData} (h : RegInv m.dmem → RegInv d.dmem) (hl : ∀ q, live d'.dmem q = live d.dmem q)
+    (hk : Kept d.dmem d'.dmem) : RegInv m.dmem → RegInv d'.dmem :=
+  fun r => Reg0Alloc.regInv_same (h r) hl hk
+
+omit [XHost] in
+/-- `RegInv` through a change that keeps the registry and data memory. -/
+theorem rgOf {d d' : MachineData} (hl : ∀ q, live d'.dmem q = live d.dmem q) (hk : Kept d.dmem d'.dmem) :
+    RegInv d.dmem → RegInv d'.dmem :=
+  fun r => Reg0Alloc.regInv_same r hl hk
+
+omit [XHost] [AllocModel] in
+/-- Data memory kept by a change outside `X`, every byte of `X` data memory after it. -/
+theorem kept_of_so {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+    (hX : ∀ q, X q → (d'.get? q).isSome) : Kept d d' := fun q hq => by
+  by_cases hx : X q
+  · exact hX q hx
+  · rw [hf q hx]; exact hq
 
 end
 

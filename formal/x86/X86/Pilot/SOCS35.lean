@@ -235,7 +235,7 @@ theorem post35 {K SX k : Nat} {m : MachineData} (hpre : Pre K m) (hK : SX + 1128
   refine ⟨hpc2, by rw [hsp2, hsp1, BitVec.add_assoc, BitVec.ofNat_add_ofNat], bd2,
     (kr .r13 (by simp) rfl).trans a35.r13, fun q hq => (fX q fun h => (hpre.psR q hq).2.1 (sw (hX q h).1)).trans
       (a35.psE q hq), fun t ht => ?_,
-    SOCS0.Reg0.keep a35.r0 fX (fun q h => stk_data hpre bd.cf (sw (hX q h).1)) hk2 hlv,
+    Reg0Alloc.regInv_same a35.rg hlv hk2,
     (hcs2 .rbp rfl).trans c.rbp⟩
   have e : at' (B m) (64 + 8 * t) = B m + BitVec.ofNat 64 64 + BitVec.ofNat 64 (8 * t) := by
     simp only [at', BitVec.add_assoc, BitVec.ofNat_add_ofNat]

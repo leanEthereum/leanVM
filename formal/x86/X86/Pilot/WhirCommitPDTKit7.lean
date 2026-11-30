@@ -111,8 +111,8 @@ theorem LB.walk2 [Labels] {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b l
       rw [inRange_iff hsn, e] at hx
       omega
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => hlv0 x) hrsp hlen
-    fun x hx => hx.elim (fun h' => notB_lim hpre hSX h.tb hw0 h')
-      (fun h' => notB_sb hpre hSX h.tb hs (by decide) h'), hf2, hlv0⟩
+    (fun x hx => hx.elim (fun h' => notB_lim hpre hSX h.tb hw0 h')
+      (fun h' => notB_sb hpre hSX h.tb hs (by decide) h')) (rgOf hlv0 (hm.kept hwf)), hf2, hlv0⟩
 
 end
 

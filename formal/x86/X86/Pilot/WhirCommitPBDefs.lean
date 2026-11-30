@@ -25,6 +25,14 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 def raL : Label := "_RNvCseLJZi906U4A_7___rustc12___rust_alloc"
 def feL : Label := X86.Code.F.From_elem_3.sym
 
+section
+variable [AllocModel]
+
+/-- `from_elem::<f64>`'s contract with the registry kept and `RegInv` kept. -/
+def FE64Rg (m m' : MachineData) : Prop := FromElemF64.PostLv m m' ∧ (RegInv m.dmem → RegInv m'.dmem)
+
+end
+
 /-- `log_domain & 63` as the binary computes it (a 32-bit `and`). -/
 theorem and63_eval (x : BitVec 64) (h : x.toNat < 64) :
     BinOp.apply .and .W32 (UnOp.apply .trunc .W32 x) (BitVec.ofNat 64 63) = x := by

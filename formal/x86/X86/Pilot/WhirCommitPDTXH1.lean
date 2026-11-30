@@ -41,7 +41,7 @@ theorem XR.keep {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineData
     (hSX : 16 ≤ SX) (h : XR SX m p d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hk : Kept d.dmem d'.dmem)
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
-    (hX : ∀ x, X x → Xf SX m x ∧ NotXR m p d.dmem x) : XR SX m p d' := by
+    (hX : ∀ x, X x → Xf SX m x ∧ NotXR m p d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) : XR SX m p d' := by
   obtain ⟨-, hBn⟩ := frame_ok hpre hSX (Kept.refl _)
   have fK : ∀ o ∈ xrW, fw m d'.dmem o = fw m d.dmem o := fun o ho => by
     have hol := xrW_le ho
@@ -58,7 +58,8 @@ theorem XR.keep {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineData
       exact hlv _ hm0
   have hpos : 0 < 32 * 2 ^ (argsOf m).ld := by have := Nat.two_pow_pos (argsOf m).ld; omega
   refine ⟨⟨hcf, (hfx.fr.trans hf).mono fun x hx => hx.elim id fun hx => (hX x hx).1,
-    fun x hx => (hlv x (hfx.cf.kept x hx)).trans (hfx.lv x hx), ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, fun w hw => ?_,
+    fun x hx => (hlv x (hfx.cf.kept x hx)).trans (hfx.lv x hx), ?_, ?_, hrg ∘ hfx.rg⟩, ?_, ?_, ?_, ?_, ?_,
+    fun w hw => ?_,
     fun t ht j hj => ?_, ?_, ?_⟩
   · rw [fK 192 (by simp [xrW])]; exact hfx.w192
   · rw [fK 280 (by simp [xrW])]; exact hfx.w280
@@ -117,7 +118,7 @@ theorem XR.walk [Labels] {SX : Nat} {m : MachineData} {p : BitVec 64} {d : Machi
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x)
-    fun x hx => notXR_lim hpre hSX h hw hx, hf⟩
+    (fun x hx => notXR_lim hpre hSX h hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 end
 

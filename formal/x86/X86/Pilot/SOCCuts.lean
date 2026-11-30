@@ -76,7 +76,7 @@ structure A35 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   psE : ∀ q, PsBytes m.dmem (psA m) q → st.data.dmem.get? q = m.dmem.get? q
   rbp : reg st.data .rbp = at' (B m) 96
-  r0 : Reg0 st.data.dmem
+  rg : RegInv st.data.dmem
 
 /-- **Cut 48**, back from `hash_to_scalars`: the root's words at frame 64. -/
 structure A48 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -86,7 +86,7 @@ structure A48 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   psE : ∀ q, PsBytes m.dmem (psA m) q → st.data.dmem.get? q = m.dmem.get? q
   rt : ∀ t < 4, word st.data.dmem (at' (B m) (64 + 8 * t)) = (rootM m).getD t 0
-  r0 : Reg0 st.data.dmem
+  rg : RegInv st.data.dmem
   rbp : reg st.data .rbp = at' (B m) 64
 
 /-- **Cut 52**, back from `add_scalars`: the root sent. -/
@@ -97,7 +97,7 @@ structure A52 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   g0 : word st.data.dmem (psA m) = 0
   run : Runs (sendRoot m) (s0 m) () (psOf st.data.dmem (psA m))
-  r0 : Reg0 st.data.dmem
+  rg : RegInv st.data.dmem
   ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 2
   rbp : reg st.data .rbp = at' (B m) 64
   n4 : (psOf st.data.dmem (psA m)).t.n ≤ 4

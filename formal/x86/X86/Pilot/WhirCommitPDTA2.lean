@@ -108,7 +108,7 @@ theorem tA2 {SX k : Nat} (hp : Placed code k)
       show (BinOp.apply .shl .W64 (BinOp.apply .mul .W64 (E.regs .rax) (E.regs .rsi)) (BitVec.ofNat 64 4)).toNat = _
       rw [hmul, hsh, tnl (by omega)]
     refine tq_alloc hpre hSX hS hra ⟨hq1, htt, hW.sl⟩ hpc1 ((reg_of hm1 rsp3).trans (eval_ptr (sz := 1168) rfl 8))
-      (reg_of hm1 rsi3) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' _ hlv hcs =>
+      (reg_of hm1 rsi3) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' _ hlv hcs _ =>
         .done _ ⟨st'.data.regs.get64 .rax, ?_⟩
     have hk1 := hq1.fx.cf.kept
     have e176 : fw m st'.data.dmem 176 = fw m st1.data.dmem 176 :=

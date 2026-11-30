@@ -160,7 +160,7 @@ theorem turnCore {SX k : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 296 ≤
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> (dsimp only; omega)) (by
       simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> (dsimp only; omega)) jj hjj)
-    fun q _ => hlv q
+    (fun q _ => hlv q) fun r => Reg0Alloc.regInv_same r hlv hk
   have hn : NFix m st1.data.dmem := hI.nf.keep hf hk hlv
     (fun o ho => fwX o (by unfold nfO at ho; omega) (by unfold nfO at ho; omega))
     fun ii hii hx => by

@@ -24,9 +24,10 @@ omit [XHost] in
 theorem Fx.call {SX : Nat} {m d d' : MachineData} (hI : Fx SX m d) (hcf : CallFrame m (G m) (ws m) d')
     {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → Xf SX m q)
     (he : ∀ p ∈ etbl m, ∀ j < 8, ¬X (G m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j))
-    (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q) : Fx SX m d' :=
+    (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q)
+    (hrg : RegInv d.dmem → RegInv d'.dmem) : Fx SX m d' :=
   ⟨hcf, hI.ew.keep hf he, (hI.fr.trans hf).mono fun q h => h.elim id (hX q),
-    fun q hq => (hlv q hq).trans (hI.lv q hq)⟩
+    fun q hq => (hlv q hq).trans (hI.lv q hq), fun r => hrg (hI.rg r)⟩
 
 /-- **The hasher's copy**: `memcpy(G + 864, G + 336, 200)` from RSP `G - 8`, to `H50`. -/
 theorem toH50 {SX k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
@@ -94,6 +95,11 @@ theorem toH50 {SX k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy
       (rw [e _ (by dsimp only; omega)] at this; omega_only [this, hj])
   obtain ⟨hcp, -, hf0, hsv⟩ := hq
   have hf' : SameOutside st.data.dmem st'.data.dmem X := hf0.mono fun q h => by rw [hdst, hlen, eZ] at h; exact h
+  have hsame : ∀ q, live st'.data.dmem q = live st.data.dmem q := MallocKit.live_eq hf' fun i hi hx => by
+    have := hXn _ hx
+    have e : (base + BitVec.ofNat 64 i).toNat = base.toNat + i := toNat_add_ofNat _ _ (by omega_only [g.b0, hi])
+    rw [e] at this
+    omega_only [this, hi, g.hB, g.hW, g.sp, g.w0, g.wG, hSX]
   have hfx' : Fx SX m st'.data := hfx.call hcf' hf' hXf (fun p hp j hj hx => by
     have := hXn _ hx
     simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -101,11 +107,7 @@ theorem toH50 {SX k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy
       fun o ho => by
         rw [eG, ← add_ofNat_add, frame_nat hBn (by omega_only [ho, hj])]; omega_only []
     rcases hp with rfl | rfl | rfl | rfl | rfl <;> (rw [e _ (by dsimp only; omega)] at this; omega_only [this, hj]))
-    (fun q _ => MallocKit.live_eq hf' (fun i hi hx => by
-      have := hXn _ hx
-      have e : (base + BitVec.ofNat 64 i).toNat = base.toNat + i := toNat_add_ofNat _ _ (by omega_only [g.b0, hi])
-      rw [e] at this
-      omega_only [this, hi, g.hB, g.hW, g.sp, g.w0, g.wG, hSX]) q)
+    (fun q _ => hsame q) fun r => Reg0Alloc.regInv_same r hsame hsv.2.1
   have hrsp : rspOf st'.data = G m := by
     rw [hsp', hsp, G_B0, BitVec.add_assoc]; rfl
   refine ⟨hpc', hfx', ⟨hrsp, by rw [hcs _ rfl]; exact hr13, by rw [hcs _ rfl]; exact hr14,

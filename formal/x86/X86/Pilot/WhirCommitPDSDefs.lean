@@ -75,10 +75,11 @@ structure Fx2 (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
   lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
   w192 : fw m d.dmem 192 = reg m .rcx
   w280 : fw m d.dmem 280 = outOf m
+  rg : RegInv m.dmem → RegInv d.dmem
 
 omit [XHost] in
 theorem Fx.fx2 {SX : Nat} {m d : MachineData} (h : Fx SX m d) : Fx2 SX m d := by
-  refine ⟨h.cf, h.fr, h.lv, ?_, ?_⟩
+  refine ⟨h.cf, h.fr, h.lv, ?_, ?_, h.rg⟩
   · exact h.ew (192, reg m .rcx) (by unfold etbl; simp)
   · exact h.ew (280, outOf m) (by unfold etbl; simp)
 

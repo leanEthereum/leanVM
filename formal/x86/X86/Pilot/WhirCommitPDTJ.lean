@@ -47,8 +47,8 @@ section
 variable [XHost] [AllocModel]
 
 /-- **`top_layers`' dispatch.** -/
-theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
-    (h26 : Spec (Labels.label t26L) NC26.Pre NC26.Post) (hz : (Labels.label t26L).toBitVec.toNat < 2 ^ 32)
+theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : DispatchAllocRg.ADispatchSpecRg D)
+    (h26 : Spec (Labels.label t26L) NC26.Pre NC26.PostRg) (hz : (Labels.label t26L).toBitVec.toNat < 2 ^ 32)
     (hbf : BflyOk SX) (hSX : 296 ≤ SX) (hD : D + stack + 280 ≤ SX) {m : MachineData} (hpre : Pre SX m)
     (hl : 0 < (argsOf m).lir) {p q : BitVec 64} {st : MachineState} (hX : X392 SX k m p q st) :
     Eventually stepX (D413 SX k m p q) st := by
@@ -142,9 +142,10 @@ theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
     unfold NoWrap at hpn
     rw [inRange_iff hpn]; omega
   have hbf1 := hbf m hpre
+  have htk := TJF.tasksRg hA (by rw [hcall]; exact h26)
   have hPre : APre D fam st1.data := by
     refine TJF.preA hA hst (by rw [hs1, e8]; omega_only [hz0]) (hb1.fx.cf.df.trans hpre.df) (fun x hx hro => ?_)
-      ?_ (TJF.tasks hA (by rw [hcall]; exact h26))
+      ?_ htk.toA
     · have hx' := winN x hx
       rcases hro with (h | h | h | h | h | ⟨i, hi, h⟩ | h) | h
       · rw [hdt] at h; have := frX 336 48 (by omega) (by decide) x h; omega
@@ -177,8 +178,8 @@ theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
       rw [hwin]
       omega_only [g.wG, g.hB, g.hW, g.sp, hD]
   have hBm1 := (frame_ok hpre (by omega) hk1).1
-  refine adispatch_step hd fam hb1.fx.cf hpc1 hPre (fun w hw j hj hx => ?_) (fun w hw j hj => ?_)
-    fun st' hpc' hsp' hq hcf' hcs => .done _ ?_
+  refine DispatchAllocRg.adispatchRg_step hd fam hb1.fx.cf hpc1 ⟨hPre, htk⟩ (fun w hw j hj hx => ?_)
+    (fun w hw j hj => ?_) fun st' hpc' hsp' hq hrgD hcf' hcs => .done _ ?_
   · have hol : 1080 ≤ w.1 ∧ w.1 + 8 ≤ 1136 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -208,7 +209,7 @@ theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
       exact ⟨by omega_only [hx, g.hB, g.hW, g.sp, hD], by omega_only [hx, g.hB, g.hG, g.sp, hD]⟩
     · exact notTQ_lo hpre (by omega) hk1 hb1.mf (by decide) (.inr (.inl hx))
     · exact notTQ_lo hpre (by omega) hk1 hb1.mf (by decide) (.inl hx)
-  have hb2 := hb1.keep hpre (by omega) hcf' hf' hsv'.2.1 (fun x hx => hrk' x hx) hXd
+  have hb2 := hb1.keep hpre (by omega) hcf' hf' hsv'.2.1 (fun x hx => hrk' x hx) hXd hrgD
   have hcw1 : CwP m p st1.data.dmem (argsOf m).cw0 := hX.cw.keep hpre hb.cb.db.nw hf1 fun x hx =>
     lim_notBlk hpre (by omega) hb.cb.db (by omega) (l := []) rfl hx
   have hkr : ∀ r, r ∈ [Reg64.rbx, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] →
@@ -228,8 +229,8 @@ theorem tJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
   · rw [hcs .r13 rfl, hkr .r13 (by simp), hX.r13, hfw]
 
 /-- **`TopJ`**: `tJ`. -/
-theorem topJ {SX k D : Nat} (hp : Placed code k) (hd : ADispatchSpec D)
-    (h26 : Spec (Labels.label t26L) NC26.Pre NC26.Post) (hz : (Labels.label t26L).toBitVec.toNat < 2 ^ 32)
+theorem topJ {SX k D : Nat} (hp : Placed code k) (hd : DispatchAllocRg.ADispatchSpecRg D)
+    (h26 : Spec (Labels.label t26L) NC26.Pre NC26.PostRg) (hz : (Labels.label t26L).toBitVec.toNat < 2 ^ 32)
     (hbf : BflyOk SX) (hSX : 296 ≤ SX) (hD : D + stack + 280 ≤ SX)
     (hl : ∀ m, Pre SX m → 0 < (argsOf m).lir) : TopJ SX k :=
   fun m _ _ hpre _ hX => tJ hp hd h26 hz hbf hSX hD hpre (hl m hpre) hX

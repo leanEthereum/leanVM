@@ -151,7 +151,8 @@ theorem TQ0.keepR {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDa
     (hRm : ∀ x, Rf x → m.dmem.get? x = none) (hpR : ∀ i < 32768 * (argsOf m).items, ¬Rf (p + BitVec.ofNat 64 i))
     (hbR : ∀ i < 32 * 2 ^ (argsOf m).ld, ¬Rf (fw m d.dmem 176 + BitVec.ofNat 64 i))
     (hrR : (fw m d.dmem 112).toNat ≠ 0 → ∀ i < 8 * (fw m d.dmem 112).toNat, ¬Rf (fw m d.dmem 120 + BitVec.ofNat 64 i))
-    (hX : ∀ x, X x → Xf SX m x ∧ NotW tq0W m d.dmem x) : TQ0 SX m p d' := by
+    (hX : ∀ x, X x → Xf SX m x ∧ NotW tq0W m d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) :
+    TQ0 SX m p d' := by
   obtain ⟨-, hBn⟩ := frame_ok hpre hSX (Kept.refl _)
   have fK : ∀ o, wO tq0W o → fw m d'.dmem o = fw m d.dmem o := fun o ho => by
     have hol : o + 8 ≤ 1152 := wO_le (by decide) ho
@@ -165,7 +166,7 @@ theorem TQ0.keepR {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDa
   have cn := cwN hpre
   refine ⟨⟨hcf, (hfx.fr.trans hf).mono fun x hx => hx.elim id fun hx => (hX x hx).1,
     fun x hx => (hlv x (fun hr => by rw [hRm x hr] at hx; exact absurd hx (by decide))
-      (hfx.cf.kept x hx)).trans (hfx.lv x hx), ?_, ?_⟩, ?_, ?_, ⟨?_, ?_, fun h0 => ?_⟩⟩
+      (hfx.cf.kept x hx)).trans (hfx.lv x hx), ?_, ?_, fun r => hrg (hfx.rg r)⟩, ?_, ?_, ⟨?_, ?_, fun h0 => ?_⟩⟩
   · rw [fK 192 (tq _ (by simp [tq0W]))]; exact hfx.w192
   · rw [fK 280 (tq _ (by simp [tq0W]))]; exact hfx.w280
   · refine h.mf.keepR hf hk hlv (fun o ho j hj hx => ?_) (fun i hi hx => (hX _ hx).2.lb ?_)
@@ -187,9 +188,9 @@ theorem TQ0.keepR {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDa
 theorem TQ0.keep {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX)
     (h : TQ0 SX m p d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X)
     (hk : Kept d.dmem d'.dmem) (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
-    (hX : ∀ x, X x → Xf SX m x ∧ NotW tq0W m d.dmem x) : TQ0 SX m p d' :=
+    (hX : ∀ x, X x → Xf SX m x ∧ NotW tq0W m d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) : TQ0 SX m p d' :=
   h.keepR hpre hSX hcf hf (Rf := fun _ => False) (fun x _ hx => hk x hx) (fun x _ hx => hlv x hx) (fun _ h => h.elim)
-    (fun _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h) hX
+    (fun _ _ h => h) (fun _ _ h => h) (fun _ _ _ h => h) hX hrg
 
 /-- `top_layers`' constants through a change off `TQ`'s frame words. -/
 theorem tt_keep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX) {d d' : DataMem}
@@ -221,8 +222,8 @@ theorem tt_keep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX)
 theorem TQ.keep {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX)
     (h : TQ SX m p d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X)
     (hk : Kept d.dmem d'.dmem) (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
-    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) : TQ SX m p d' :=
-  ⟨h.toTQ0.keep hpre hSX hcf hf hk hlv fun x hx => ⟨(hX x hx).1, (hX x hx).2.tq0⟩,
+    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) : TQ SX m p d' :=
+  ⟨h.toTQ0.keep hpre hSX hcf hf hk hlv (fun x hx => ⟨(hX x hx).1, (hX x hx).2.tq0⟩) hrg,
     tt_keep hpre hSX h.tt hf fun x hx => (hX x hx).2, h.sl⟩
 
 /-- The frame words `TQ` reads through a change off them. -/
@@ -238,13 +239,13 @@ theorem TB.keep {SX : Nat} {m : MachineData} {p q : BitVec 64} {d d' : MachineDa
     (hSX : 16 ≤ SX) (h : TB SX m p q d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hk : Kept d.dmem d'.dmem)
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
-    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) : TB SX m p q d' := by
+    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) : TB SX m p q d' := by
   have e : ∀ o, o ∈ tqW → fw m d'.dmem o = fw m d.dmem o := fun o ho =>
     tq_fw hpre hSX (by decide) hf (fun x hx => (hX x hx).2) (.inl ho)
   have hqb := h.qb
   have hm0 := hqb.map 0 (by have := h.rc0; omega)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at hm0
-  refine ⟨h.toTQ.keep hpre hSX hcf hf hk hlv hX, h.rc0, hqb.keep hk (hlv _ hm0), h.qp, ?_, fun h0 => ?_⟩
+  refine ⟨h.toTQ.keep hpre hSX hcf hf hk hlv hX hrg, h.rc0, hqb.keep hk (hlv _ hm0), h.qp, ?_, fun h0 => ?_⟩
   · rw [e 176 (by simp [tqW, tq0W])]; exact h.qL
   · rw [e 112 (by simp [tqW, tq0W])] at h0; rw [e 120 (by simp [tqW, tq0W]), e 112 (by simp [tqW, tq0W])]; exact h.qR h0
 

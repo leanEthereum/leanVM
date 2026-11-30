@@ -158,7 +158,7 @@ theorem pbOk {SX k D : Nat} (hp : Placed code k)
     (hra : Spec (Labels.label raL) RustAlloc.Pre (MallocKit.NonNull RustAlloc.Post)) (hd : DispatchKit.DispatchSpec D)
     (h34 : Spec (Labels.label WhirCommitWalks.t34L) Filled32.Pre Filled32.Post)
     (hz : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
-    (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.PostLv)
+    (hfe : Spec (Labels.label feL) FromElemF64.Pre FE64Rg)
     (hms : Spec (Labels.label "memset") Memset.Pre Memset.Post) (hSX : 296 ≤ SX) (hS : stack + 304 ≤ SX)
     (hD : D + 8 ≤ SX) : PBOk SX k := fun _ hpre _ hH =>
   (pbAlloc hp hra hSX hS hpre hH).bind fun _ h1 => (pbDisp hp hd h34 hz hSX hD hpre h1).bind fun _ h2 =>

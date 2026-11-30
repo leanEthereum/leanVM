@@ -116,17 +116,17 @@ theorem Fx.walk [Labels] {SX : Nat} {m d : MachineData} (hpre : Pre SX m) (h16 :
       have := List.all_eq_true.mp hs p hp
       simp only [decide_eq_true_eq] at this
       exact xf_of_fr hpre h16 (by omega) (by omega)
-  refine ⟨⟨⟨hshift _ hI.cf.words hav, hm.df.trans hI.cf.df, hI.cf.kept.trans hk⟩, hshift _ hI.ew hae,
-    (hI.fr.trans hf).mono fun q h => h.elim id (hxf q), fun q hq => ?_⟩, hf⟩
-  rw [← hI.lv q hq]
-  refine MallocKit.live_eq hf (fun j hj h => ?_) q
-  show False
-  have e : (base + BitVec.ofNat 64 j).toNat = base.toNat + j := toNat_add_ofNat _ _ (by omega_only [g.b0, hj])
-  obtain ⟨p, hp, h1, h2⟩ := h
-  have := List.all_eq_true.mp hs p hp
-  simp only [decide_eq_true_eq] at this
-  rw [e] at h1 h2
-  omega_only [h1, h2, this, g.hB, g.hW, g.sp, g.w0, g.wG, hj, h16]
+  have hsame : ∀ q, live st.data.dmem q = live d.dmem q := MallocKit.live_eq hf fun j hj h => by
+    show False
+    have e : (base + BitVec.ofNat 64 j).toNat = base.toNat + j := toNat_add_ofNat _ _ (by omega_only [g.b0, hj])
+    obtain ⟨p, hp, h1, h2⟩ := h
+    have := List.all_eq_true.mp hs p hp
+    simp only [decide_eq_true_eq] at this
+    rw [e] at h1 h2
+    omega_only [h1, h2, this, g.hB, g.hW, g.sp, g.w0, g.wG, hj, h16]
+  exact ⟨⟨⟨hshift _ hI.cf.words hav, hm.df.trans hI.cf.df, hI.cf.kept.trans hk⟩, hshift _ hI.ew hae,
+    (hI.fr.trans hf).mono fun q h => h.elim id (hxf q), fun q hq => (hsame q).trans (hI.lv q hq),
+    rg_same hI.rg hsame hk⟩, hf⟩
 
 omit [XHost] [AllocModel] in
 /-- A frame word's bytes as numbers. -/
@@ -161,18 +161,21 @@ theorem Fx.callW {SX : Nat} {m d d' : MachineData} (hpre : Pre SX m) (h16 : 16 �
     have := hX q h
     unfold CalleeW at this
     omega_only [this, g.hB, g.hW, g.sp, h16]
-  refine ⟨hcf, hI.ew.keep hf fun p hp j hj hx => ?_, (hI.fr.trans hf).mono fun q h => h.elim id fun h =>
-    .inl ((inW hpre (by omega)).mpr (hin q h)), fun q hq => ?_⟩
-  · have h := (hX _ hx).2
-    simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp
-    rcases hp with rfl | rfl | rfl | rfl | rfl <;>
-      (rw [frame_word_nat hBn (by dsimp only; omega) hj] at h; dsimp only at h; omega_only [h, hj])
-  · rw [← hI.lv q hq]
-    refine MallocKit.live_eq hf (fun i hi hx => ?_) q
+  have hsame : ∀ q, live d'.dmem q = live d.dmem q := MallocKit.live_eq hf fun i hi hx => by
     have e : (base + BitVec.ofNat 64 i).toNat = base.toNat + i := toNat_add_ofNat _ _ (by omega_only [g.b0, hi])
     have := hin _ hx
     rw [e] at this
     omega_only [this, hi, g.w0, g.wG]
+  have hkd : Kept d.dmem d'.dmem := kept_of_so hf fun q hx => by
+    have h1 := hin q hx
+    exact hcf.kept _ (Reg0Alloc.mapped_at hpre.wMap ((inW hpre (Nat.le_refl _)).mpr
+      ⟨h1.1, by omega_only [h1]⟩))
+  refine ⟨hcf, hI.ew.keep hf fun p hp j hj hx => ?_, (hI.fr.trans hf).mono fun q h => h.elim id fun h =>
+    .inl ((inW hpre (by omega)).mpr (hin q h)), fun q hq => (hsame q).trans (hI.lv q hq), rg_same hI.rg hsame hkd⟩
+  have h := (hX _ hx).2
+  simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl <;>
+    (rw [frame_word_nat hBn (by dsimp only; omega) hj] at h; dsimp only at h; omega_only [h, hj])
 
 end
 

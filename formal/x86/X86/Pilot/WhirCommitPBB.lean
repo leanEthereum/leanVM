@@ -50,7 +50,8 @@ theorem hi_fw {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) {
 registry. -/
 theorem hiKeep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) {d d' : MachineData}
     (hI : Fx SX m d) (hcf : CallFrame m (G m) (ws m) d') {p : BitVec 64} {n : Nat} (hb : Blk m.dmem d.dmem p n)
-    {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → HiW SX m p n q) :
+    {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X) (hX : ∀ q, X q → HiW SX m p n q)
+    (hk : Kept d.dmem d'.dmem) :
     Fx SX m d' ∧ (∀ o, o + 8 ≤ 1152 → fw m d'.dmem o = fw m d.dmem o) ∧ ∀ q, live d'.dmem q = live d.dmem q := by
   have g := geo hpre h16
   have hnw := hb.nw
@@ -64,7 +65,8 @@ theorem hiKeep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) 
       omega
     · rw [e] at hx
       omega_only [hx, hi, g.w0, g.wG, g.hG, g.hW, g.sp]
-  refine ⟨hI.call hcf hf (fun q hq => ?_) (fun w hw j hj hx => ?_) fun q _ => hlv q,
+  refine ⟨hI.call hcf hf (fun q hq => ?_) (fun w hw j hj hx => ?_) (fun q _ => hlv q)
+    (fun r => Reg0Alloc.regInv_same r hlv hk),
     fun o ho => fw_keep hf fun j hj hx => hi_fw hpre h16 hb ho j hj (hX _ hx), hlv⟩
   · rcases hX q hq with hx | hx
     · refine .inr (.inr ?_)
@@ -213,7 +215,7 @@ theorem pbDisp {SX k D : Nat} (hp : Placed code k) (hd : DispatchSpec D)
         rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
       exact hi_fw hpre (by omega) hlb ho j hj (hXd _ hx)
     obtain ⟨hj, hf', hsv'⟩ := hq
-    obtain ⟨hfx', kw2, hlv2⟩ := hiKeep hpre (by omega) hfx1 hcf' hlb hf' hXd
+    obtain ⟨hfx', kw2, hlv2⟩ := hiKeep hpre (by omega) hfx1 hcf' hlb hf' hXd hsv'.2.1
     have hkr : ∀ r, r ∈ [Reg64.rcx, .rbp, .r8, .r9, .r10, .r11, .r13, .r15] →
         st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr => reg_all hm1 k1 hr
     have h14 : st'.data.regs.get64 .r14 = st.data.regs.get64 .rax := by rw [hcs .r14 rfl, reg_of hm1 r141]; rfl

@@ -85,6 +85,17 @@ omit [XHost] in
 theorem RetL.ret {SX : Nat} {m : MachineData} {st : MachineState} (h : RetL SX m st) : Ret SX m st :=
   ⟨h.1, h.2.1, h.2.2.1⟩
 
+/-- **`PostL` with `Alloc.RegInv` kept.** -/
+def PostRg (SX : Nat) (m m' : MachineData) : Prop := PostL SX m m' ∧ (RegInv m.dmem → RegInv m'.dmem)
+
+/-- At the return, with `PostRg`. -/
+def RetRg (SX : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostRg SX m st.data
+
+omit [XHost] in
+theorem RetRg.retL {SX : Nat} {m : MachineData} {st : MachineState} (h : RetRg SX m st) : RetL SX m st :=
+  ⟨h.1, h.2.1, h.2.2.1⟩
+
 def MExitOkL (SX k : Nat) : Prop :=
   ∀ m, Pre SX m → ∀ st, M538 SX k m ((argsOf m).ld + 1) st → Eventually stepX (RetL SX m) st
 

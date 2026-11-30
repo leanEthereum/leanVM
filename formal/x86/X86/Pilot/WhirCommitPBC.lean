@@ -24,7 +24,7 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The rows' vector**: `w81` and `from_elem(nRows)`. -/
-theorem pbElem {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF64.Pre FromElemF64.PostLv)
+theorem pbElem {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) FromElemF64.Pre FE64Rg)
     (hSX : 296 ≤ SX) (hS : stack + 304 ≤ SX) {m : MachineData} (hpre : Pre SX m) {st : MachineState}
     (hP : P81 SX k m st) : Eventually stepX (P96 SX k m) st := by
   have g := geo hpre (by omega)
@@ -138,15 +138,15 @@ theorem pbElem {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) 
           rw [inRange_iff (by omega_only [hoN, hBn']), hoN, e] at hx
           omega_only [hx, h2, hj]
         · exact lo_fw hpre (by omega) hk1 ho j hj hx
-    refine CallFrame.step hfx1.cf hpc1 hfe hPre (X := X) (fun d' hq => ⟨hXf d' hq, hq.1.2.2.2.2.2.2.2⟩)
+    refine CallFrame.step hfx1.cf hpc1 hfe hPre (X := X) (fun d' hq => ⟨hXf d' hq.1, hq.1.1.2.2.2.2.2.2.2⟩)
       (fun w hw j hj hx => ?_) fun st' hpc' hsp' hq hcf' hcs => .done _ ?_
     · have ho : w.1 + 8 ≤ 1152 ∧ 40 ≤ w.1 := by
         simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hw
         rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
       exact hXo _ ho.1 (.inr ho.2) j hj hx
-    have hf' := hXf _ hq
-    have hlvC := FromElemF64.PostLv.lvC hq
-    obtain ⟨⟨hlen, hcap, hcb, hfr, -, -, -, hsv⟩, -⟩ := hq
+    have hf' := hXf _ hq.1
+    have hlvC := FromElemF64.PostLv.lvC hq.1
+    obtain ⟨⟨⟨hlen, hcap, hcb, hfr, -, -, -, hsv⟩, -⟩, hrg⟩ := hq
     rw [hn1] at hcap
     -- the registry: kept but at the new buffer
     have hpq : ∀ q, (st1.data.dmem.get? q).isSome → FromElemF64.capO st1.data st'.data ≠ 0 →
@@ -159,7 +159,7 @@ theorem pbElem {SX k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) 
     have hlvq : ∀ q, (st1.data.dmem.get? q).isSome → live st'.data.dmem q = live st1.data.dmem q := fun q hq =>
       hlvC q (hpq q hq) hq
     have hfx' : Fx SX m st'.data := by
-      refine hfx1.call hcf' hf' (fun q h => ?_) (fun w hw j hj hx => ?_) fun q hq => hlvq q (hk1 q hq)
+      refine hfx1.call hcf' hf' (fun q h => ?_) (fun w hw j hj hx => ?_) (fun q hq => hlvq q (hk1 q hq)) hrg
       · rcases h with h | h
         · rw [inRange_iff (by omega_only [hoN, hBn']), hoN] at h
           exact .inl ((inW hpre (by omega)).mpr (by omega_only [h, g.hB, g.hW, g.sp, hSX]))

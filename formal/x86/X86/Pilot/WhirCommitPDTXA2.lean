@@ -106,7 +106,7 @@ theorem xB {SX k : Nat} (hp : Placed code k)
         hW1 72 (by omega), m72]
       exact rdiE
     refine xq_alloc hpre hSX hS hra hq1 hpc1 ((reg_of hm1 rsp3).trans (eval_ptr (sz := 1168) rfl 8))
-      (reg_of hm1 rsi3) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' _ hlv hcs =>
+      (reg_of hm1 rsi3) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' _ hlv hcs _ =>
         .done _ ⟨st'.data.regs.get64 .rax, ?_⟩
     have hk1 := hq1.fx.cf.kept
     have fA : ∀ o, o ∈ [40, 56, 96, 176, 112, 120, 208, 304] → fw m st'.data.dmem o = fw m st1.data.dmem o :=

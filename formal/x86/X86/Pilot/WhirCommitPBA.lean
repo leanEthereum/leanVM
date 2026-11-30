@@ -160,6 +160,7 @@ theorem pbAlloc {SX k : Nat} (hp : Placed code k)
           at h1
         exact absurd h1 (by decide)
     obtain ⟨hfx', kw2⟩ := loKeep hpre (by omega) hfx1 hcf' hf' (fun _ h => h) hlv
+      fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by have := Nat.two_pow_pos (argsOf m).ld; omega) hF hadd
     have hkp : ∀ r, r ∈ [Reg64.rdx, .rbp, .r8, .r9, .r10, .r11, .r13, .r14] →
         st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr => reg_all hm1 k1 hr
     refine ⟨hpc', hfx', ?_, fun l hl => ?_, ?_, ?_, fun j hj => ?_, ?_, ?_, ?_, ?_, ?_⟩

@@ -97,7 +97,7 @@ theorem blk_word {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d
 theorem LvAt.keep {SX n : Nat} {m d d' : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX) (h : LvAt SX m n d)
     (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X)
     (hk : Kept d.dmem d'.dmem) (hlv : ∀ q, (d.dmem.get? q).isSome → live d'.dmem q = live d.dmem q)
-    (hX : ∀ q, X q → Xf SX m q ∧ NotLv SX m n d.dmem q) : LvAt SX m n d' := by
+    (hX : ∀ q, X q → Xf SX m q ∧ NotLv SX m n d.dmem q) (hrg : RegInv d.dmem → RegInv d'.dmem) : LvAt SX m n d' := by
   obtain ⟨-, hBn⟩ := frame_ok hpre hSX (Kept.refl _)
   have fK : ∀ o ∈ lvW, fw m d'.dmem o = fw m d.dmem o := fun o ho => by
     have hol : o + 8 ≤ 1152 := by simp only [lvW, List.mem_cons, List.not_mem_nil, or_false] at ho; omega
@@ -117,8 +117,8 @@ theorem LvAt.keep {SX n : Nat} {m d d' : MachineData} (hpre : Pre SX m) (hSX : 1
     have := hb.map 0 hN; rwa [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   have hfx := h.fx
   refine ⟨⟨hcf, (hfx.fr.trans hf).mono fun q hq => hq.elim id fun hx => (hX q hx).1,
-    fun q hq => (hlv q (hfx.cf.kept q hq)).trans (hfx.lv q hq), ?_, ?_⟩, h.n1, h.nle, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    fun q hq => (hlv q (hfx.cf.kept q hq)).trans (hfx.lv q hq), ?_, ?_, fun r => hrg (hfx.rg r)⟩, h.n1, h.nle,
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [fK 192 (by simp [lvW])]; exact hfx.w192
   · rw [fK 280 (by simp [lvW])]; exact hfx.w280
   · rw [h16]; exact h.cap
@@ -296,7 +296,8 @@ def NotPar (m : MachineData) (q : BitVec 64) : Prop :=
 theorem Par.keep {SX n : Nat} {m d d' : MachineData} (hpre : Pre SX m) (hSX : 16 ≤ SX) (h : Par SX m n d)
     (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X)
     (hk : Kept d.dmem d'.dmem) (hlv : ∀ q, (d.dmem.get? q).isSome → live d'.dmem q = live d.dmem q)
-    (hX : ∀ q, X q → Xf SX m q ∧ NotLv SX m n d.dmem q ∧ NotPar m q) : Par SX m n d' := by
+    (hX : ∀ q, X q → Xf SX m q ∧ NotLv SX m n d.dmem q ∧ NotPar m q) (hrg : RegInv d.dmem → RegInv d'.dmem) :
+    Par SX m n d' := by
   obtain ⟨-, hBn⟩ := frame_ok hpre hSX (Kept.refl _)
   have hL := h.lv
   have fK := fwK hBn hf fun q hq => (hX q hq).2.1.fws
@@ -309,7 +310,7 @@ theorem Par.keep {SX n : Nat} {m d d' : MachineData} (hpre : Pre SX m) (hSX : 16
   have h40 := fK 40 (by simp [lvW])
   have h120 := pK 120 (by simp)
   have hpb := h.pb
-  refine ⟨hL.keep hpre hSX hcf hf hk hlv fun q hq => ⟨(hX q hq).1, (hX q hq).2.1⟩, h.nld, ?_, ?_, ?_, ?_,
+  refine ⟨hL.keep hpre hSX hcf hf hk hlv (fun q hq => ⟨(hX q hq).1, (hX q hq).2.1⟩) hrg, h.nld, ?_, ?_, ?_, ?_,
     fun t ht => ?_, ?_, ?_⟩
   · rw [pK 112 (by simp)]; exact h.w112
   · rw [pK 128 (by simp)]; exact h.w128

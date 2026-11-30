@@ -57,7 +57,7 @@ theorem tK {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
     have hqn := hb1.qb.nw
     have hkm := hb1.fx.cf.kept
     refine tq_free hpre hSX hS hfree hb1.toTQ0 hpc1 ((reg_of hm1 rsp1).trans (eval_ptr (sz := 1168) rfl 8)) hb1.qb
-      (by omega) (by rw [reg_of hm1 rdi1]; exact hD.r14) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs => ?_
+      (by omega) (by rw [reg_of hm1 rdi1]; exact hD.r14) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs hrgF => ?_
     have nIn : ∀ {b' : BitVec 64} {k' : Nat}, Apart q (16 * (argsOf m).rc) b' k' → NoWrap b' k' →
         ∀ i < k', ¬InRange q (16 * (argsOf m).rc) (b' + BitVec.ofNat 64 i) := fun {b' k'} hA hnb i hi => by
       have := Apart.notIn hA hqn hnb (o := 0) (w := k') (Nat.le_refl _) (by omega) hi
@@ -74,7 +74,7 @@ theorem tK {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
       fun l hl8 x hx => hx.elim (fun h' => notTQ_blk hpre (by omega) hb1.mf hl8 hb1.qb hb1.qL hb1.qR h')
         (fun h' => notTQ_lo hpre (by omega) hkm hb1.mf hl8 h')
     have hq2 := hb1.toTQ0.keepR hpre (by omega) hcf' hf' hk' hlv' hRm (nIn hb1.qp hb1.cb.db.nw)
-      (nIn hb1.qL hb1.mf.lb.nw) (fun h0 => nIn (hb1.qR h0) (hb1.mf.rbk h0).nw) (hXl tq0W (by decide))
+      (nIn hb1.qL hb1.mf.lb.nw) (fun h0 => nIn (hb1.qR h0) (hb1.mf.rbk h0).nw) (hXl tq0W (by decide)) hrgF
     have htt2 := tt_keep hpre (by omega) hb1.tt hf' fun x hx => (hXl tqW (by decide) x hx).2
     have hfw : ∀ o, o ∈ tqW → fw m st'.data.dmem o = fw m st.data.dmem o := fun o ho =>
       (tq_fw hpre (by omega) (by decide) hf' (fun x hx => (hXl tqW (by decide) x hx).2) (.inl ho)).trans

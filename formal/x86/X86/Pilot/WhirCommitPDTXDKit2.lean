@@ -28,7 +28,8 @@ theorem xr_free {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineState
       SameOutside st.data.dmem st'.data.dmem (fun x => InRange a n x ∨ LoW SX m st.data.dmem x) →
       (∀ x, ¬InRange a n x → (st.data.dmem.get? x).isSome → (st'.data.dmem.get? x).isSome) →
       (∀ x, ¬InRange a n x → (st.data.dmem.get? x).isSome → live st'.data.dmem x = live st.data.dmem x) →
-      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually stepX R st') :
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
+      (RegInv st.data.dmem → RegInv st'.data.dmem) → Eventually stepX R st') :
     Eventually stepX R st := by
   have g := geo hpre (by omega)
   have hk1 := hcf.kept
@@ -71,7 +72,7 @@ theorem xr_free {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineState
     rw [reg, hdi] at hlvo hfr hso
     refine cont st' hpc' ?_ (CallFrame.rebase hcfo rfl fun x hx => hcfo.kept x (fun hi => ?_) hx)
       (hfr.mono fun x hx => ?_) (fun x hx hm => hso.2.1 x hx hm) (fun x hx _ => hlvo x fun e => hx (by
-        rw [e]; exact inRange_iff hnw |>.mpr (by omega))) hcs
+        rw [e]; exact inRange_iff hnw |>.mpr (by omega))) hcs fun r => Reg0Alloc.regInv_free r hP hq'
     · rw [hsp', hrsp, G_B0, BitVec.add_assoc]; rfl
     · rw [inRange_iff hnw] at hi
       have := hb.fresh (x.toNat - a.toNat) (by omega)
@@ -148,9 +149,10 @@ theorem XRr.free {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDat
     (har : (fw m d.dmem 112).toNat ≠ 0 → Apart a n (fw m d.dmem 120) (8 * (fw m d.dmem 112).toNat))
     (hf : SameOutside d.dmem d'.dmem (fun x => InRange a n x ∨ LoW SX m d.dmem x))
     (hk : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → (d'.dmem.get? x).isSome)
-    (hlv : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) :
+    (hlv : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
+    (hrg : RegInv d.dmem → RegInv d'.dmem) :
     XRr SX m p d' ∧ ∀ o, o + 8 ≤ 1152 → fw m d'.dmem o = fw m d.dmem o := by
-  obtain ⟨hx, fK⟩ := h.toXR.free hpre hSX hcf hb hap hal hf hk hlv
+  obtain ⟨hx, fK⟩ := h.toXR.free hpre hSX hcf hb hap hal hf hk hlv hrg
   have e112 := fK 112 (by omega)
   have e120 := fK 120 (by omega)
   have e176 := fK 176 (by omega)

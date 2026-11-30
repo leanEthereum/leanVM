@@ -90,9 +90,10 @@ theorem tlC {SX k : Nat} (hp : Placed code k)
     have hkp : ∀ r, r ∈ [Reg64.rax, .rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r12, .r14, .r15] →
         st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr => reg_all hm1 k5 hr
     refine tq_alloc hpre hSX hS hra hb1.toTQ hpc1 ((reg_of hm1 rsp5).trans (eval_ptr (sz := 1168) rfl 8))
-      (reg_of hm1 rsi5) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' hk' hlv hcs =>
+      (reg_of hm1 rsi5) hsz (by omega) fun st' hpc' hsp' hq' hblk hap hf' hk' hlv hcs hrgA =>
         .done _ ⟨st'.data.regs.get64 .rax, ?_⟩
     have hlb := hl.walk_lo hpre (by omega) hm1 hwf ww5 rfl rfl (by decide) hb1 hq'.fx.cf hf' hk' hlv hsp' hlen
+      hrgA
     have hk1 := hb1.fx.cf.kept
     have e : ∀ o, o ∈ tq0W → fw m st'.data.dmem o = fw m st1.data.dmem o := fun o ho =>
       tq_fw hpre (by omega) (l := tq0W) (by decide) hf'

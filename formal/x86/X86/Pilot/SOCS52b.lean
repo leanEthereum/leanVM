@@ -96,8 +96,8 @@ theorem pre52 {K KG D k : Nat} {m : MachineData} (hpre : Pre K m) (hK : KG + 16 
   obtain ⟨hm0, hm1⟩ := ImageFacts.permute_masks bd.img
   obtain ⟨n, hn, hpn⟩ := hpre.gx _ a52.run
   refine ⟨hpre0, hD, ⟨n, hn, by rw [tIn52 hpre a52 c, bits52 c]; exact hpn⟩,
-    SOCS0.Reg0.keep a52.r0 c.fr (fun q h => stk_data hpre bd.cf (frame_stk hpre (by decide) (by decide) h))
-      c.cf.kept c.lv, hpre.tG.rc, hm0.of_sameOutside c.fr fun i hi => tw m0In i (by rwa [HashManyCall.m0_len] at hi),
+    (Reg0Alloc.regInv_same a52.rg c.lv c.cf.kept).r0, hpre.tG.rc,
+    hm0.of_sameOutside c.fr fun i hi => tw m0In i (by rwa [HashManyCall.m0_len] at hi),
     hpre.tabs.m0Nw, hpre.tabs.m0Al, hm1.of_sameOutside c.fr fun i hi => tw m1In i (by rwa [HashManyCall.m1_len] at hi),
     hpre.tabs.m1Nw, hpre.tabs.m1Al,
     apart_part hpre hpre.tS.m0 (by rw [hW]; omega_only [h0, hK]) (by rw [hW]; omega_only [h0, hK]),

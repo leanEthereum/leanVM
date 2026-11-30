@@ -27,8 +27,8 @@ def asL : Label := X86.Code.F.Add_scalars.sym
 section
 variable [XHost] [AllocModel]
 
-/-- `add_scalars`' contract keeping `Reg0`. -/
-def ASPost (m m' : MachineData) : Prop := AddScalars.Post m m' ∧ (Reg0 m.dmem → Reg0 m'.dmem)
+/-- `add_scalars`' contract keeping the registry's invariant. -/
+def ASPost (m m' : MachineData) : Prop := AddScalars.Post m m' ∧ (RegInv m.dmem → RegInv m'.dmem)
 
 /-- The machine at `add_scalars`' call. -/
 structure C48 (m : MachineData) (st : MachineState) (d : MachineData) : Prop where

@@ -170,7 +170,8 @@ theorem tD {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineData
       · have := hP8; rw [f24] at this; unfold lvP at this; rw [this, ← hP.nodes t ht j hj]
         exact word_congr fun i hi => by rw [← add_ofNat_add]; exact pK _ (by omega)
     have hcw := (cwN hpre)
-    refine .done _ ⟨hpc1, ⟨hcf1, ?_, fun q hq => (hlvq q).trans (hfx.lv q hq), ?_, ?_⟩, ?_, by omega, by omega,
+    refine .done _ ⟨hpc1, ⟨hcf1, ?_, fun q hq => (hlvq q).trans (hfx.lv q hq), ?_, ?_, rgOf hlvq hk1 ∘ hfx.rg⟩, ?_,
+      by omega, by omega,
       ?_, ?_, ?_, ?_, fun t ht => ?_, fun t ht => ?_, fun t u htu hu => ?_, fun t ht => ?_, ?_, ?_, ?_,
       fun i hi => ?_, ?_, fun t ht => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · refine (hfx.fr.trans hf1).mono fun q hq => hq.elim id fun hx => ?_

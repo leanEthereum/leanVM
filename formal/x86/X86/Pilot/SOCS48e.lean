@@ -140,8 +140,7 @@ theorem post48 {K k : Nat} {m : MachineData} (hpre : Pre K m) (hK : 400 ≤ K) {
   have hrun : Runs (sendRoot m) (s0 m) () (psOf st2.data.dmem (psA m)) := by
     rw [ps52 hpre hK a48 c hP bd2.mkE, ← hs0]
     exact StackOpenSpec.runs_sendAll _ hg
-  have r01 : Reg0 st1.data.dmem := SOCS0.Reg0.keep a48.r0 c.fr (fun q h => stk_data hpre bd.cf
-    (frame_stk hpre (by decide) (by decide) h)) c.cf.kept c.lv
+  have r01 : RegInv st1.data.dmem := Reg0Alloc.regInv_same a48.rg c.lv c.cf.kept
   have hn4 : (psOf st2.data.dmem (psA m)).t.n ≤ 4 := by
     rw [ps52 hpre hK a48 c hP bd2.mkE, hs0]
     exact absorb_n (absorb_n hpre.n4)

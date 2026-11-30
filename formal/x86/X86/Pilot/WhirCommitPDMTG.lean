@@ -68,7 +68,7 @@ theorem Par.grow {SX n : Nat} {m d1 d2 : MachineData} (hpre : Pre SX m) (hSX : 1
       InRange (fw m d1.dmem 24) (n * 24) q ∨ InRange (fw m d2.dmem 24) (nc * 24) q ∨ InRange base size q ∨
       InRange Wg nW q))
     (hmp : ∀ q, ¬InRange (fw m d1.dmem 24) (n * 24) q → (d1.dmem.get? q).isSome → (d2.dmem.get? q).isSome)
-    (hdf : d2.df = d1.df) :
+    (hdf : d2.df = d1.df) (hrg : RegInv d1.dmem → RegInv d2.dmem) :
     Par SX m n d2 ∧ Nodes m n d2.dmem ∧ n < (fw m d2.dmem 16).toNat := by
   have g := geo hpre hSX
   obtain ⟨hBm, hBn⟩ := frame_ok hpre hSX h.lv.fx.cf.kept
@@ -236,7 +236,8 @@ theorem Par.grow {SX n : Nat} {m d1 d2 : MachineData} (hpre : Pre SX m) (hSX : 1
         rw [mv7 i hi hx] at this
         exact absurd this (by decide)
   have hLv2 : LvAt SX m n d2 := by
-    refine ⟨⟨hcf2, hfr, hlv2, ?_, ?_⟩, hn1, hL.nle, by rw [hn16]; omega, by rw [hn16]; exact hnc2, hlb2, ?_,
+    refine ⟨⟨hcf2, hfr, hlv2, ?_, ?_, fun r => hrg (hfx.rg r)⟩, hn1, hL.nle, by rw [hn16]; omega,
+      by rw [hn16]; exact hnc2, hlb2, ?_,
       fun t ht => ?_, fun t ht => ?_, fun t u htu hu => ?_, fun t ht => ?_, ?_, ?_, ?_, fun i hi => ?_, ?_,
       fun t ht => ?_, ?_⟩
     · rw [frK 192 (by omega) (by omega)]; exact hfx.w192

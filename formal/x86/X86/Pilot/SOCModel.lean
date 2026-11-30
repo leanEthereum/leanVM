@@ -129,7 +129,7 @@ four scalars pending, the stream far from full; the prover state's bytes data me
 registry and the result, its vectors well formed, the hints apart from the stream's block; the result's 112 bytes and
 the stack's words data memory, apart from each other, the stack, the registry, `ps` and the stream's block;
 `commit_words`' tables; the hints' bytes outside `ps`'s first 256 and the stream's block, the hints' block apart from
-the stream's; no registry entry at a byte that is not data memory; a passing nonce for the grind after the root. -/
+the stream's; the registry's invariant (`Alloc.RegInv`); a passing nonce for the grind after the root. -/
 structure Pre (K : Nat) (m : MachineData) : Prop where
   stk : Stk (224 + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -158,7 +158,7 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
   mkP : ∀ q, MkBytes m.dmem (psA m) q → ¬InRange (psA m) 256 q
   sbH : capAt m.dmem (strV m) ≠ 0 → capAt m.dmem (mkV m) ≠ 0 →
     Apart (ptrAt m.dmem (strV m)) (capAt m.dmem (strV m) * 16) (ptrAt m.dmem (mkV m)) (capAt m.dmem (mkV m) * 24)
-  r0 : Reg0 m.dmem
+  rg : RegInv m.dmem
   gx : ∀ s, Runs (Mv.sendAll (hashToScalars (rootOf (argsOf m)))) (psOf m.dmem (psA m)) () s →
     ∃ n, n + 1 < 2 ^ 64 ∧ GrindN.passes s.t 15 n
   sbS : capAt m.dmem (strV m) ≠ 0 → Apart (sBlk m).1 (sBlk m).2 (psA m) 280

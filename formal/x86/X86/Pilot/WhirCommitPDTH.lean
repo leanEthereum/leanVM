@@ -126,7 +126,7 @@ theorem tH {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
         hx).2) (.inl ho)
     refine tq_free hpre hSX hS hfree hb1.toTQ0 hpc1 ((reg_of hm1 rsp3).trans (eval_ptr (sz := 1168) rfl 8)) hsb1
       (by have := Nat.two_pow_pos (argsOf m).tg; omega) (by rw [reg_of hm1 rdi3]; exact hQ.rax)
-      fun st' hpc' hsp' hcf' hf' hk' hlv' hcs => .done _ (.inr ?_)
+      fun st' hpc' hsp' hcf' hf' hk' hlv' hcs hrgF => .done _ (.inr ?_)
     have hfc := hf1.trans hf'
     have nIn : ∀ {b' : BitVec 64} {k' : Nat}, Apart sb (24 * 2 ^ (argsOf m).tg) b' k' → NoWrap b' k' →
         ∀ i < k', ¬InRange sb (24 * 2 ^ (argsOf m).tg) (b' + BitVec.ofNat 64 i) := fun {b' k'} hA hnb i hi => by
@@ -159,7 +159,7 @@ theorem tH {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
       rw [← hL]
       exact hl.keepR hpre (by omega) hcf' hfc hkc hlc hRm (nIn hsk.sp hb.cb.db.nw) (nIn hsk.sq hb.qb.nw)
         (nIn hsk.sL hb.mf.lb.nw) (fun h0 => nIn (hsk.sR h0) (hb.mf.rbk h0).nw) hsp' hlen1
-        (hX (tqW ++ lbW) (by decide) (by decide))
+        (hX (tqW ++ lbW) (by decide) (by decide)) (hrgF ∘ rgOf hlv1 hk1)
     refine ⟨hpc', hlb, tbl_keep hpre (by omega) (l := lnW) (by decide) (by rfl) hn.tn hfc
       (fun x hx => (hX lnW (by decide) (by decide) x hx).2.1), ?_, ?_⟩
     · rw [hcs .rbx rfl, reg_of hm1 rbx3]; exact hQ.r8

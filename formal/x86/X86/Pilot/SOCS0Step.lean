@@ -57,8 +57,7 @@ theorem s0 {K SX k : Nat} (hp : Placed code k) (hK : SX + 1128 ≤ K)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact miss _ (by omega) (by omega)
   obtain ⟨⟨⟨hres, hfr, hsv⟩, hlv⟩, hr0⟩ := hq
-  have r01 : Reg0 st1.data.dmem := Reg0.keep hpre.r0 c.fr (fun q hq => SOCBody.mapped_q bM hq (by decide))
-    c.cf.kept c.lv
+  have r01 : RegInv st1.data.dmem := Reg0Alloc.regInv_same hpre.rg c.lv c.cf.kept
   have hX := fun q (h : InRange (B m) 224 q ∨ _) => x35 hpre hK c h
   have fr : SameOutside m.dmem st2.data.dmem (Wr K m) := (c.fr.trans hfr).mono fun q h => by
     rcases hX q h with h | h | h

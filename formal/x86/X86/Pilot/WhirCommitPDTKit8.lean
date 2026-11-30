@@ -31,8 +31,8 @@ theorem LN.push {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} 
       InRange (sb + BitVec.ofNat 64 (24 * s)) 24 x ∨ InRange (q + BitVec.ofNat 64 (16 * len)) 16 x)
     (hln : fw m d'.dmem 32 = BitVec.ofNat 64 (len + 1))
     (he0 : word d'.dmem (q + BitVec.ofNat 64 (16 * len)) = p + BitVec.ofNat 64 (8 * (argsOf m).rOff len))
-    (he8 : word d'.dmem (q + BitVec.ofNat 64 (16 * len + 8)) = BitVec.ofNat 64 ((argsOf m).rLen len)) :
-    LN SX m p q b sb (len + 1) d' := by
+    (he8 : word d'.dmem (q + BitVec.ofNat 64 (16 * len + 8)) = BitVec.ofNat 64 ((argsOf m).rLen len))
+    (hrg : RegInv d.dmem → RegInv d'.dmem) : LN SX m p q b sb (len + 1) d' := by
   have g := geo hpre hSX
   have hl := h.lb
   have hb := hl.tb
@@ -101,7 +101,7 @@ theorem LN.push {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} 
     · omega_only [hi, hx, hqf, g.hB, g.hW, g.sp, hSX, he, hlen]
     · rw [inRange_iff (by rw [e1]; omega), e1] at hx; omega
     · rw [inRange_iff (by rw [e2]; omega), e2] at hx; omega
-  refine ⟨⟨hb.keep hpre hSX hcf hf hk hlv hTQ, hrsp, hl.cw.keep hpre hb.cb.db.nw hf fun x hx => (hX' x hx).2.2,
+  refine ⟨⟨hb.keep hpre hSX hcf hf hk hlv hTQ hrg, hrsp, hl.cw.keep hpre hb.cb.db.nw hf fun x hx => (hX' x hx).2.2,
     hl.lt, tbl_keep hpre hSX (l := tqW ++ lbW' ++ lnW) (by decide) (by rfl) hl.tl hf fun x hx => (hX' x hx).2.1,
     hln, fun e he => ?_⟩, hsk.keep hpre hSX hf hk hlv fun x hx => (hTQ x hx).2,
     tbl_keep hpre hSX (l := tqW ++ lbW' ++ lnW) (by decide) (by rfl) h.tn hf fun x hx => (hX' x hx).2.1⟩

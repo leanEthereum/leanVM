@@ -156,7 +156,15 @@ theorem fx_entry [Labels] {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 
       have := List.all_eq_true.mp hs p hp
       simp only [decide_eq_true_eq] at this
       exact xf_of_fr hpre h16 (by omega) (by omega)
-  refine ⟨⟨⟨fun p hp => ?_, hm.df, hk⟩, fun p hp => ?_, hf.mono hxf, fun q _ => ?_⟩, fun l hl => ?_⟩
+  have hsame : ∀ q, live st.data.dmem q = live m.dmem q := MallocKit.live_eq hf fun j hj h => by
+    have e : (base + BitVec.ofNat 64 j).toNat = base.toNat + j := toNat_add_ofNat _ _ (by omega_only [g.b0, hj])
+    obtain ⟨p, hp, h1, h2⟩ := h
+    have := List.all_eq_true.mp hs p hp
+    simp only [decide_eq_true_eq] at this
+    rw [e] at h1 h2
+    omega_only [h1, h2, this, g.hB, g.hW, g.sp, g.w0, g.wG, hj, h16]
+  refine ⟨⟨⟨fun p hp => ?_, hm.df, hk⟩, fun p hp => ?_, hf.mono hxf, fun q _ => hsame q,
+    fun r => Reg0Alloc.regInv_same r hsame hk⟩, fun l hl => ?_⟩
   · simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · exact hreg 1096 .rbx (by simp)
@@ -178,13 +186,6 @@ theorem fx_entry [Labels] {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 
     · exact hreg 88 .rdx (by simp)
     · exact hreg 208 .rcx (by simp)
     · exact hreg 296 .rdi (by simp)
-  · refine MallocKit.live_eq hf (fun j hj h => ?_) q
-    have e : (base + BitVec.ofNat 64 j).toNat = base.toNat + j := toNat_add_ofNat _ _ (by omega_only [g.b0, hj])
-    obtain ⟨p, hp, h1, h2⟩ := h
-    have := List.all_eq_true.mp hs p hp
-    simp only [decide_eq_true_eq] at this
-    rw [e] at h1 h2
-    omega_only [h1, h2, this, g.hB, g.hW, g.sp, g.w0, g.wG, hj, h16]
   · unfold fw
     rw [G_off, show 336 + 8 * l + 16 = 352 + 8 * l by omega, hW _ (by omega),
       beq_iff_eq.mp (List.all_eq_true.mp hz l (List.mem_range.mpr hl)), lane_zero]

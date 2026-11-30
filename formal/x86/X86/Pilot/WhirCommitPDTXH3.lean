@@ -117,7 +117,7 @@ theorem hLv {SX k : Nat} (hp : Placed code k) (htop : Sd.TopOk) (hSX : 296 ≤ S
         rcases hx' with hx' | hx'
         · omega
         · omega_only [hx', hro, ho, hj, g.hB, g.hW, g.sp, hSX]) hm1.df hk1
-    have hx1 := hx.keep hpre (by omega) hcf1 hf1 hk1 (fun x _ => hlvq x) hX
+    have hx1 := hx.keep hpre (by omega) hcf1 hf1 hk1 (fun x _ => hlvq x) hX (rgOf hlvq hk1)
     have fK : ∀ o, o + 8 ≤ 1152 → (o + 24 ≤ 32 ∨ 56 ≤ o + 16) →
         fw m st1.data.dmem o = fw m st.data.dmem o :=
       fun o h1 h2 => hf1.word fun j hj hx' => by

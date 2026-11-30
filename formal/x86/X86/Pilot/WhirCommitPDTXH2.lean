@@ -105,7 +105,8 @@ theorem hMal {SX k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "mallo
     hadd.2 x fun e => by
       rw [e, ← BitVec.add_zero (reg st'.data .rax), hF'.2.1 0 (by decide)] at hx'
       exact absurd hx' (by decide)
-  have hx2 := hx1.keep hpre (by omega) hcf' hf' hsv.2.1 hlv fun x hx' => notXR_lo hpre (by omega) hx1 hx'
+  have hx2 := hx1.keep hpre (by omega) hcf' hf' hsv.2.1 hlv (fun x hx' => notXR_lo hpre (by omega) hx1 hx')
+    fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by decide) hF' hadd
   have fK : ∀ o, o + 8 ≤ 1152 → fw m st'.data.dmem o = fw m st1.data.dmem o := fun o ho =>
     fw_keep hf' (lo_fw hpre (by omega) hk1 ho)
   have hpos : 0 < 32 * 2 ^ (argsOf m).ld := by have := Nat.two_pow_pos (argsOf m).ld; omega

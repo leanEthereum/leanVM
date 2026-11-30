@@ -40,14 +40,16 @@ theorem LB.walk_lo [Labels] {SX : Nat} {m : MachineData} {p q : BitVec 64} {b le
     (hw : limW (tqW ++ lbW) lim = true) (hb1 : TB SX m p q st.data) {d' : MachineData}
     (hcf : CallFrame m (G m) (ws m) d') (hf : SameOutside st.data.dmem d'.dmem (LoW SX m st.data.dmem))
     (hk : Kept st.data.dmem d'.dmem) (hlv : ∀ x, (st.data.dmem.get? x).isSome → live d'.dmem x = live st.data.dmem x)
-    (hrsp : rspOf d' = G m) (hlen : len ≤ (argsOf m).rc) : LB SX m p q b len d' := by
+    (hrsp : rspOf d' = G m) (hlen : len ≤ (argsOf m).rc) (hrg : RegInv st.data.dmem → RegInv d'.dmem) :
+    LB SX m p q b len d' := by
   have hf1 := frR hm hwf hww hr hl
   have hk1 := hm.kept hwf
   have hw0 : limW tq0W lim = true := limW_sub (fun o ho => List.mem_append_left _ (List.mem_append_left _ ho)) hw
   have e : ∀ o, o ∈ tq0W → fw m st.data.dmem o = fw m d.dmem o := fun o ho =>
     tq_fw hpre hSX (by decide) hf1 (fun x hx => (notTQ_lim hpre hSX h.tb.mf hw0 hx).2) (.inl ho)
   refine h.keep hpre hSX hcf (hf1.trans hf) (hk1.trans hk)
-    (fun x hx => (hlv x (hk1 x hx)).trans (live_lim hpre hSX hw hf1 x)) hrsp hlen fun x hx => ?_
+    (fun x hx => (hlv x (hk1 x hx)).trans (live_lim hpre hSX hw hf1 x)) hrsp hlen (fun x hx => ?_)
+    (hrg ∘ rgOf (live_lim hpre hSX hw hf1) hk1)
   rcases hx with hx | hx
   · exact notB_lim hpre hSX h.tb hw hx
   · obtain ⟨h1, h2, h3, h4⟩ := notB_lo hpre hSX hb1 (l := tqW ++ lbW) (by decide) hx
@@ -62,7 +64,8 @@ theorem LN.walk_lo [Labels] {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b
     (hw : limW (tqW ++ lbW ++ lnW) lim = true) (hb1 : TB SX m p q st.data) {d' : MachineData}
     (hcf : CallFrame m (G m) (ws m) d') (hf : SameOutside st.data.dmem d'.dmem (LoW SX m st.data.dmem))
     (hk : Kept st.data.dmem d'.dmem) (hlv : ∀ x, (st.data.dmem.get? x).isSome → live d'.dmem x = live st.data.dmem x)
-    (hrsp : rspOf d' = G m) (hlen : len ≤ (argsOf m).rc) : LN SX m p q b sb len d' := by
+    (hrsp : rspOf d' = G m) (hlen : len ≤ (argsOf m).rc) (hrg : RegInv st.data.dmem → RegInv d'.dmem) :
+    LN SX m p q b sb len d' := by
   have hf1 := frR hm hwf hww hr hl
   have hk1 := hm.kept hwf
   have hw0 : limW tq0W lim = true :=
@@ -70,7 +73,8 @@ theorem LN.walk_lo [Labels] {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b
   have e : ∀ o, o ∈ tq0W → fw m st.data.dmem o = fw m d.dmem o := fun o ho =>
     tq_fw hpre hSX (by decide) hf1 (fun x hx => (notTQ_lim hpre hSX h.lb.tb.mf hw0 hx).2) (.inl ho)
   refine h.keep hpre hSX hcf (hf1.trans hf) (hk1.trans hk)
-    (fun x hx => (hlv x (hk1 x hx)).trans (live_lim hpre hSX hw hf1 x)) hrsp hlen fun x hx => ?_
+    (fun x hx => (hlv x (hk1 x hx)).trans (live_lim hpre hSX hw hf1 x)) hrsp hlen (fun x hx => ?_)
+    (hrg ∘ rgOf (live_lim hpre hSX hw hf1) hk1)
   rcases hx with hx | hx
   · exact notB_lim hpre hSX h.lb.tb hw hx
   · obtain ⟨h1, h2, h3, h4⟩ := notB_lo hpre hSX hb1 (l := tqW ++ lbW ++ lnW) (by decide) hx

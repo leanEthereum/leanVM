@@ -80,10 +80,10 @@ theorem lo_blk {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) 
 theorem loKeep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ SX) {d d' : MachineData}
     (hI : Fx SX m d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop} (hf : SameOutside d.dmem d'.dmem X)
     (hX : ∀ q, X q → LoW SX m d.dmem q)
-    (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q) :
+    (hlv : ∀ q, (m.dmem.get? q).isSome → live d'.dmem q = live d.dmem q) (hrg : RegInv d.dmem → RegInv d'.dmem) :
     Fx SX m d' ∧ ∀ o, o + 8 ≤ 1152 → fw m d'.dmem o = fw m d.dmem o := by
   have hk := hI.cf.kept
-  refine ⟨hI.call hcf hf (fun q h => lo_xf hpre h16 hk (hX q h)) (fun p hp j hj hx => ?_) hlv,
+  refine ⟨hI.call hcf hf (fun q h => lo_xf hpre h16 hk (hX q h)) (fun p hp j hj hx => ?_) hlv hrg,
     fun o ho => fw_keep hf fun j hj hx => lo_fw hpre h16 hk ho j hj (hX _ hx)⟩
   have ho : p.1 + 8 ≤ 1152 := by
     simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp

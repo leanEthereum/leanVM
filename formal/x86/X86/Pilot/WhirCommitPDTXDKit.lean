@@ -30,14 +30,14 @@ theorem XB.keep {SX : Nat} {m : MachineData} {p q : BitVec 64} {d d' : MachineDa
     (hSX : 16 ≤ SX) (h : XB SX m p q d) (hcf : CallFrame m (G m) (ws m) d') {X : BitVec 64 → Prop}
     (hf : SameOutside d.dmem d'.dmem X) (hk : Kept d.dmem d'.dmem)
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
-    (hX : ∀ x, X x → InRange q (32 * (argsOf m).nbk) x) :
+    (hX : ∀ x, X x → InRange q (32 * (argsOf m).nbk) x) (hrg : RegInv d.dmem → RegInv d'.dmem) :
     XB SX m p q d' ∧ ∀ o, wO xbW o → fw m d'.dmem o = fw m d.dmem o := by
   have hX' : ∀ x, X x → Xf SX m x ∧ NotW xbW m d.dmem x := fun x hx =>
     notTQ_blk hpre hSX h.mf (by decide) h.qb h.qL h.qR (hX x hx)
   have fK : ∀ o, wO xbW o → fw m d'.dmem o = fw m d.dmem o := fun o ho =>
     tq_fw hpre hSX (l := xbW) (by decide) hf (fun x hx => (hX' x hx).2) ho
-  have tq := h.toTQ0.keep hpre hSX hcf hf hk hlv fun x hx =>
-    ⟨(hX' x hx).1, (hX' x hx).2.sub fun o ho => List.mem_append_left _ ho⟩
+  have tq := h.toTQ0.keep hpre hSX hcf hf hk hlv (fun x hx =>
+    ⟨(hX' x hx).1, (hX' x hx).2.sub fun o ho => List.mem_append_left _ ho⟩) hrg
   have w : ∀ o, o ∈ xbW → wO xbW o := fun o h => .inl h
   have qn := h.qb.nw
   have pn := h.cb.db.nw
@@ -115,8 +115,8 @@ theorem XB.walk1 [Labels] {SX : Nat} {m : MachineData} {p q : BitVec 64} {d : Ma
     unfold Apart at hrg
     rw [inRange_iff han, e] at hx
     omega
-  obtain ⟨hxb, fK⟩ := h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => hlv0 x) fun x hx => by
-    rw [inRange_iff han] at hx; rw [inRange_iff hqn]; omega
+  obtain ⟨hxb, fK⟩ := h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => hlv0 x) (fun x hx => by
+    rw [inRange_iff han] at hx; rw [inRange_iff hqn]; omega) (rgOf hlv0 (hm.kept hwf))
   exact ⟨hxb, hf, fK, hlv0⟩
 
 /-- A `LoW` byte misses a block of the run. -/
@@ -184,7 +184,8 @@ theorem XR.keepR {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDat
     (hRl : ∀ x, Rf x → ¬InRange (fw m d.dmem 176) (32 * 2 ^ (argsOf m).ld) x)
     (hf : SameOutside d.dmem d'.dmem (fun x => Rf x ∨ LoW SX m d.dmem x))
     (hk : ∀ x, ¬Rf x → (d.dmem.get? x).isSome → (d'.dmem.get? x).isSome)
-    (hlv : ∀ x, ¬Rf x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) :
+    (hlv : ∀ x, ¬Rf x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
+    (hrg : RegInv d.dmem → RegInv d'.dmem) :
     XR SX m p d' ∧ ∀ o, o + 8 ≤ 1152 → fw m d'.dmem o = fw m d.dmem o := by
   have hk0 := h.fx.cf.kept
   obtain ⟨hBm, -⟩ := frame_ok hpre hSX (Kept.refl _)
@@ -209,7 +210,7 @@ theorem XR.keepR {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineDat
   have e176 := fK 176 (by omega)
   refine ⟨⟨⟨hcf, (h.fx.fr.trans hf).mono fun x hx => hx.elim id fun hx => hx.elim
     (fun hr => .inr (.inr (hRm x hr))) (lo_xf hpre hSX hk0),
-    fun x hx => (hlv x (nM x hx) (hk0 x hx)).trans (h.fx.lv x hx), ?_, ?_⟩,
+    fun x hx => (hlv x (nM x hx) (hk0 x hx)).trans (h.fx.lv x hx), ?_, ?_, hrg ∘ h.fx.rg⟩,
     ?_, ?_, ?_, hdb.keepR hk hlv nP (by omega), ?_, h.cw.keep hpre hdb.nw hf fun x hx hi => ?_, fun t ht j hj => ?_,
     ?_, ?_⟩, fK⟩
   · rw [fK 192 (by omega)]; exact h.fx.w192
@@ -238,10 +239,11 @@ theorem XR.free {SX : Nat} {m : MachineData} {p : BitVec 64} {d d' : MachineData
     (hal : Apart a n (fw m d.dmem 176) (32 * 2 ^ (argsOf m).ld))
     (hf : SameOutside d.dmem d'.dmem (fun x => InRange a n x ∨ LoW SX m d.dmem x))
     (hk : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → (d'.dmem.get? x).isSome)
-    (hlv : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) :
+    (hlv : ∀ x, ¬InRange a n x → (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x)
+    (hrg : RegInv d.dmem → RegInv d'.dmem) :
     XR SX m p d' ∧ ∀ o, o + 8 ≤ 1152 → fw m d'.dmem o = fw m d.dmem o :=
   h.keepR hpre hSX hcf (fun _ hx => blk_none hb hx)
-    (fun _ hx hi => apNot hap hb.nw h.db.nw hx hi) (fun _ hx hi => apNot hal hb.nw h.lb.nw hx hi) hf hk hlv
+    (fun _ hx hi => apNot hap hb.nw h.db.nw hx hi) (fun _ hx hi => apNot hal hb.nw h.lb.nw hx hi) hf hk hlv hrg
 
 end
 

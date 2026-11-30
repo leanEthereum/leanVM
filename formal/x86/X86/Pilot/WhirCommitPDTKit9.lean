@@ -30,10 +30,10 @@ theorem TB.keepR {SX : Nat} {m : MachineData} {p q : BitVec 64} {d d' : MachineD
     (hqR : ∀ i < 16 * (argsOf m).rc, ¬Rf (q + BitVec.ofNat 64 i))
     (hbR : ∀ i < 32 * 2 ^ (argsOf m).ld, ¬Rf (fw m d.dmem 176 + BitVec.ofNat 64 i))
     (hrR : (fw m d.dmem 112).toNat ≠ 0 → ∀ i < 8 * (fw m d.dmem 112).toNat, ¬Rf (fw m d.dmem 120 + BitVec.ofNat 64 i))
-    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) : TB SX m p q d' := by
+    (hX : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x) (hrg : RegInv d.dmem → RegInv d'.dmem) : TB SX m p q d' := by
   have e : ∀ o, o ∈ tqW → fw m d'.dmem o = fw m d.dmem o := fun o ho =>
     tq_fw hpre hSX (by decide) hf (fun x hx => (hX x hx).2) (.inl ho)
-  refine ⟨⟨h.toTQ0.keepR hpre hSX hcf hf hk hlv hRm hpR hbR hrR fun x hx => ⟨(hX x hx).1, (hX x hx).2.tq0⟩,
+  refine ⟨⟨h.toTQ0.keepR hpre hSX hcf hf hk hlv hRm hpR hbR hrR (fun x hx => ⟨(hX x hx).1, (hX x hx).2.tq0⟩) hrg,
     tt_keep hpre hSX h.tt hf (fun x hx => (hX x hx).2), h.sl⟩, h.rc0, h.qb.keepR hk hlv hqR (by have := h.rc0; omega),
     h.qp, ?_, fun h0 => ?_⟩
   · rw [e 176 (by simp [tqW, tq0W])]; exact h.qL
@@ -52,10 +52,10 @@ theorem LB.keepR {SX : Nat} {m : MachineData} {p q : BitVec 64} {b len : Nat} {d
     (hrR : (fw m d.dmem 112).toNat ≠ 0 → ∀ i < 8 * (fw m d.dmem 112).toNat, ¬Rf (fw m d.dmem 120 + BitVec.ofNat 64 i))
     (hrsp : rspOf d' = G m) (hlen : len ≤ (argsOf m).rc)
     (hX : ∀ x, X x → Xf SX m x ∧ NotW (tqW ++ lbW) m d.dmem x ∧ ¬InRange q (16 * (argsOf m).rc) x ∧
-      ¬InRange p (32768 * (argsOf m).items) x) : LB SX m p q b len d' := by
+      ¬InRange p (32768 * (argsOf m).items) x) (hrg : RegInv d.dmem → RegInv d'.dmem) : LB SX m p q b len d' := by
   have hX1 : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x := fun x hx =>
     ⟨(hX x hx).1, (hX x hx).2.1.sub fun _ ho => List.mem_append_left _ ho⟩
-  refine ⟨h.tb.keepR hpre hSX hcf hf hk hlv hRm hpR hqR hbR hrR hX1, hrsp,
+  refine ⟨h.tb.keepR hpre hSX hcf hf hk hlv hRm hpR hqR hbR hrR hX1 hrg, hrsp,
     h.cw.keep hpre h.tb.cb.db.nw hf fun x hx => (hX x hx).2.2.2,
     h.lt, tbl_keep hpre hSX (by decide) (by rfl) h.tl hf fun x hx => (hX x hx).2.1, ?_,
     h.runs.keep (by omega) h.tb.qb.nw hf fun x hx => (hX x hx).2.2.1⟩
@@ -72,7 +72,8 @@ theorem tq_free {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineState
       SameOutside st.data.dmem st'.data.dmem (fun x => InRange a n x ∨ LoW SX m st.data.dmem x) →
       (∀ x, ¬InRange a n x → (st.data.dmem.get? x).isSome → (st'.data.dmem.get? x).isSome) →
       (∀ x, ¬InRange a n x → (st.data.dmem.get? x).isSome → live st'.data.dmem x = live st.data.dmem x) →
-      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually stepX R st') :
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
+      (RegInv st.data.dmem → RegInv st'.data.dmem) → Eventually stepX R st') :
     Eventually stepX R st := by
   have g := geo hpre (by omega)
   have hk1 := hq.fx.cf.kept
@@ -115,7 +116,7 @@ theorem tq_free {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineState
     rw [reg, hdi] at hlvo hfr hso
     refine cont st' hpc' ?_ (CallFrame.rebase hcfo rfl fun x hx => hcfo.kept x (fun hi => ?_) hx)
       (hfr.mono fun x hx => ?_) (fun x hx hm => hso.2.1 x hx hm) (fun x hx _ => hlvo x fun e => hx (by
-        rw [e]; exact inRange_iff hnw |>.mpr (by omega))) hcs
+        rw [e]; exact inRange_iff hnw |>.mpr (by omega))) hcs fun r => Reg0Alloc.regInv_free r hP hq'
     · rw [hsp', hrsp, G_B0, BitVec.add_assoc]; rfl
     · rw [inRange_iff hnw] at hi
       have := hb.fresh (x.toNat - a.toNat) (by omega)

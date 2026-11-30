@@ -77,10 +77,10 @@ theorem LB.keep {SX : Nat} {m : MachineData} {p q : BitVec 64} {b len : Nat} {d 
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) (hrsp : rspOf d' = G m)
     (hlen : len ≤ (argsOf m).rc)
     (hX : ∀ x, X x → Xf SX m x ∧ NotW (tqW ++ lbW) m d.dmem x ∧ ¬InRange q (16 * (argsOf m).rc) x ∧
-      ¬InRange p (32768 * (argsOf m).items) x) : LB SX m p q b len d' := by
+      ¬InRange p (32768 * (argsOf m).items) x) (hrg : RegInv d.dmem → RegInv d'.dmem) : LB SX m p q b len d' := by
   have hX1 : ∀ x, X x → Xf SX m x ∧ NotTQ m d.dmem x := fun x hx =>
     ⟨(hX x hx).1, (hX x hx).2.1.sub fun _ ho => List.mem_append_left _ ho⟩
-  refine ⟨h.tb.keep hpre hSX hcf hf hk hlv hX1, hrsp, h.cw.keep hpre h.tb.cb.db.nw hf fun x hx => (hX x hx).2.2.2,
+  refine ⟨h.tb.keep hpre hSX hcf hf hk hlv hX1 hrg, hrsp, h.cw.keep hpre h.tb.cb.db.nw hf fun x hx => (hX x hx).2.2.2,
     h.lt, tbl_keep hpre hSX (by decide) (by rfl) h.tl hf fun x hx => (hX x hx).2.1, ?_,
     h.runs.keep (by omega) h.tb.qb.nw hf fun x hx => (hX x hx).2.2.1⟩
   rw [tq_fw hpre hSX (l := tqW ++ lbW) (by decide) hf (fun x hx => (hX x hx).2.1) (.inl (by simp [lbW]))]
@@ -106,9 +106,10 @@ theorem LN.keep {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} 
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) (hrsp : rspOf d' = G m)
     (hlen : len ≤ (argsOf m).rc)
     (hX : ∀ x, X x → Xf SX m x ∧ NotW (tqW ++ lbW ++ lnW) m d.dmem x ∧ ¬InRange q (16 * (argsOf m).rc) x ∧
-      ¬InRange p (32768 * (argsOf m).items) x) : LN SX m p q b sb len d' := by
-  refine ⟨h.lb.keep hpre hSX hcf hf hk hlv hrsp hlen fun x hx => ⟨(hX x hx).1,
-      (hX x hx).2.1.sub fun _ ho => List.mem_append_left _ ho, (hX x hx).2.2⟩,
+      ¬InRange p (32768 * (argsOf m).items) x) (hrg : RegInv d.dmem → RegInv d'.dmem) :
+    LN SX m p q b sb len d' := by
+  refine ⟨h.lb.keep hpre hSX hcf hf hk hlv hrsp hlen (fun x hx => ⟨(hX x hx).1,
+      (hX x hx).2.1.sub fun _ ho => List.mem_append_left _ ho, (hX x hx).2.2⟩) hrg,
     h.sk.keep hpre hSX hf hk hlv fun x hx => (hX x hx).2.1.sub fun _ ho =>
       List.mem_append_left _ (List.mem_append_left _ ho),
     tbl_keep hpre hSX (by decide) (by rfl) h.tn hf fun x hx => (hX x hx).2.1⟩

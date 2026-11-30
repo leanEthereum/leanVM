@@ -20,7 +20,7 @@ discharged. `whirCommitMT`: `WhirCommit.MTurnOk` (a turn of the tree's loop) at 
 and the task discharged; `dispatch`'s contract (`DispatchSpec D`), the task's and the zero state's labels 32-bit
 immediates, and `from_elem::<[u8; 32]>` returning a block that ends below `2^64` (`FEPostT`; `FromElemB32`'s
 contract gives the rest) hypotheses. `whirCommitWordsPDT`: the contract with `TopOk` and `BlkOk` left;
-`whirCommitWordsPDTL`: the same with `PostL` (the registry's entries at the entry's data bytes kept).
+`whirCommitWordsPDTRg`: the same with `PostRg` (the registry's entries at the entry's data bytes and `RegInv` kept).
 -/
 
 namespace X86.Pilot
@@ -71,8 +71,8 @@ theorem whirCommitWordsPDT [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
   whirCommitWordsPDM h hlibc hdisp hz34 hz30 hSX hS hD ht hb
     (whirCommitMT h hlibc hdisp hz24 hzL hfe hSX hS (by omega))
 
-/-- `whirCommitWordsPDT` with the registry's entries at the entry's data bytes kept (`PostL`). -/
-theorem whirCommitWordsPDTL [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {SX D : Nat}
+/-- `whirCommitWordsPDT` with the registry's entries at the entry's data bytes and `RegInv` kept (`PostRg`). -/
+theorem whirCommitWordsPDTRg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {SX D : Nat}
     (hdisp : DispatchKit.DispatchSpec D) (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
     (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
     (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
@@ -81,18 +81,18 @@ theorem whirCommitWordsPDTL [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hSX : 296 ≤ SX) (hS : AllocModel.stack + 304 ≤ SX) (hD : D + 65680 ≤ SX)
     (ht : WhirCommit.TopOk SX X86.Code.F.Whir_commit_words.offset)
     (hb : WhirCommit.BlkOk SX X86.Code.F.Whir_commit_words.offset) :
-    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.PostL SX) :=
+    Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.PostRg SX) :=
   have hp := X86.Code.F.Whir_commit_words.placed h
-  WhirCommit.specL_of (WhirCommit.entry hp (memcpy h) hSX)
+  WhirCommit.specRg_of (WhirCommit.entry hp (memcpy h) hSX)
     (WhirCommit.kTurn hp (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h)
       X86.Code.F.Keccak256_keccak_f.entry_at (keccak256KeccakF h)) hSX)
     (WhirCommit.kBack hp (memcpy h) hSX)
-    (WhirCommit.restOkL_of (whirCommitPB h hlibc hdisp hz34 hSX hS (by omega)) (whirCommitPC h hSX)
-      (WhirCommit.pdOkL_of (whirCommitW h hlibc hdisp hz30 hSX hS hD)
-        (WhirCommit.restAL_of (fun _ hpre _ hA => WhirCommit.pdS1 hp hSX hpre hA)
+    (WhirCommit.restOkRg_of (whirCommitPB h hlibc hdisp hz34 hSX hS (by omega)) (whirCommitPC h hSX)
+      (WhirCommit.pdOkRg_of (whirCommitW h hlibc hdisp hz30 hSX hS hD)
+        (WhirCommit.restARg_of (fun _ hpre _ hA => WhirCommit.pdS1 hp hSX hpre hA)
           (fun _ hpre _ hH => WhirCommit.pdS2 hp hSX hpre hH) (fun _ hpre _ _ hH => WhirCommit.pdS3 hp hSX hpre hH) ht
-          (WhirCommit.restLL_of hb (whirCommitMT h hlibc hdisp hz24 hzL hfe hSX hS (by omega))
-            fun _ hpre _ hM => WhirCommit.pdMExitL hp hSX hpre hM))))
+          (WhirCommit.restLRg_of hb (whirCommitMT h hlibc hdisp hz24 hzL hfe hSX hS (by omega))
+            fun _ hpre _ hM => WhirCommit.pdMExitRg hp hSX hpre hM))))
 
 end
 

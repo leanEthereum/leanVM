@@ -78,7 +78,7 @@ theorem LB.walk [Labels] {SX : Nat} {m : MachineData} {p q : BitVec 64} {b len :
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.tb.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x) hrsp hlen
-    fun x hx => notB_lim hpre hSX h.tb hw hx, hf⟩
+    (fun x hx => notB_lim hpre hSX h.tb hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 /-- **`LN` through a walk** writing region 0 off the caller's words, `TQ`'s and the loops' frame words. -/
 theorem LN.walk [Labels] {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} {d : MachineData}
@@ -93,23 +93,23 @@ theorem LN.walk [Labels] {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b le
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.lb.tb.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x) hrsp hlen
-    fun x hx => notB_lim hpre hSX h.lb.tb hw hx, hf⟩
+    (fun x hx => notB_lim hpre hSX h.lb.tb hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 /-- **`LB` through a callee** writing `LoW` bytes. -/
 theorem LB.lo {SX : Nat} {m : MachineData} {p q : BitVec 64} {b len : Nat} {d d' : MachineData} (hpre : Pre SX m)
     (hSX : 16 ≤ SX) (h : LB SX m p q b len d) (hcf : CallFrame m (G m) (ws m) d')
     (hf : SameOutside d.dmem d'.dmem (LoW SX m d.dmem)) (hk : Kept d.dmem d'.dmem)
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) (hrsp : rspOf d' = G m)
-    (hlen : len ≤ (argsOf m).rc) : LB SX m p q b len d' :=
-  h.keep hpre hSX hcf hf hk hlv hrsp hlen fun _ hx => notB_lo hpre hSX h.tb (by decide) hx
+    (hlen : len ≤ (argsOf m).rc) (hrg : RegInv d.dmem → RegInv d'.dmem) : LB SX m p q b len d' :=
+  h.keep hpre hSX hcf hf hk hlv hrsp hlen (fun _ hx => notB_lo hpre hSX h.tb (by decide) hx) hrg
 
 /-- **`LN` through a callee** writing `LoW` bytes. -/
 theorem LN.lo {SX : Nat} {m : MachineData} {p q sb : BitVec 64} {b len : Nat} {d d' : MachineData}
     (hpre : Pre SX m) (hSX : 16 ≤ SX) (h : LN SX m p q b sb len d) (hcf : CallFrame m (G m) (ws m) d')
     (hf : SameOutside d.dmem d'.dmem (LoW SX m d.dmem)) (hk : Kept d.dmem d'.dmem)
     (hlv : ∀ x, (d.dmem.get? x).isSome → live d'.dmem x = live d.dmem x) (hrsp : rspOf d' = G m)
-    (hlen : len ≤ (argsOf m).rc) : LN SX m p q b sb len d' :=
-  h.keep hpre hSX hcf hf hk hlv hrsp hlen fun _ hx => notB_lo hpre hSX h.lb.tb (by decide) hx
+    (hlen : len ≤ (argsOf m).rc) (hrg : RegInv d.dmem → RegInv d'.dmem) : LN SX m p q b sb len d' :=
+  h.keep hpre hSX hcf hf hk hlv hrsp hlen (fun _ hx => notB_lo hpre hSX h.lb.tb (by decide) hx) hrg
 
 end
 

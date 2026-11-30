@@ -103,7 +103,8 @@ theorem pbSet {SX k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memse
     · rw [e] at hx
       omega_only [hx, hi, g.w0, g.wG, g.hG, g.hW, g.sp]
   have hfx' : Fx SX m st'.data := by
-    refine hfx1.call hcf' hf' (fun q h => ?_) (fun w hw j hj hx => ?_) fun q _ => hlv q
+    refine hfx1.call hcf' hf' (fun q h => ?_) (fun w hw j hj hx => ?_) (fun q _ => hlv q)
+      fun r => Reg0Alloc.regInv_same r hlv hsv.2.1
     · rcases h with h | h
       · rw [inRange_iff (by omega_only [hdN, hBn']), hdN] at h
         exact .inl ((inW hpre (by omega)).mpr (by omega_only [h, g.hB, g.hW, g.sp, hSX]))

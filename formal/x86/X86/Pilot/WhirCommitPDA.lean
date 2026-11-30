@@ -244,6 +244,7 @@ theorem pdAlloc {SX k : Nat} (hp : Placed code k)
         rw [e, ← BitVec.add_zero (reg st'.data .rax), hF.2.1 0 hpos] at h1
         exact absurd h1 (by decide)
     obtain ⟨hfx', kw'⟩ := loKeep hpre (by omega) hfx1 hcf' hf' (fun _ h => h) hlv
+      fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by omega) hF hadd
     have hblk : Blk m.dmem st'.data.dmem (reg st'.data .rax) (32768 * (argsOf m).items) := by
       refine ⟨h0, hF.1, hF.2.2.1, hF.2.2.2, fun i hi => ?_, hadd.1⟩
       cases hq : m.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 i) with

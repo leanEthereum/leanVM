@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.WhirCommitPDTJFam
+public import X86.Pilot.NC26RgDefs
+public import X86.Pilot.DispatchAllocRg
 
 /-!
 # `New_call_26`'s dispatch family: the return, the tasks, the join
@@ -96,6 +98,11 @@ theorem post_of (hA : At m c cn) (hi : TaskInA fam m s e m1) (hs : s < e) (he : 
 /-- **`TasksA` from `New_call_26`'s contract** at the closure's code pointer. -/
 theorem tasks (hA : At m c cn) (h26 : Spec (callOf m) NC26.Pre NC26.Post) : TasksA fam m :=
   tasksA_of h26 (fun _ _ _ hs he hi => pre_of hA hi hs he) fun _ _ _ _ hs he hi hq => post_of hA hi hs he hq
+
+/-- **`TasksRg` from `New_call_26`'s contract keeping `RegInv`** at the closure's code pointer. -/
+theorem tasksRg (hA : At m c cn) (h26 : Spec (callOf m) NC26.Pre NC26.PostRg) : DispatchAllocRg.TasksRg fam m :=
+  DispatchAllocRg.tasksRg_of h26 (fun _ _ _ hs he hi => pre_of hA hi hs he) fun _ _ _ _ hs he hi hq =>
+    post_of hA hi hs he hq
 
 /-- **`dispatch`'s precondition** from the stack's facts. -/
 theorem preA {D : Nat} (hA : At m c cn) (hst : StackOk m (D + fam.S)) (hal : (rspOf m).toNat % 16 = 8)

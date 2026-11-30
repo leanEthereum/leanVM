@@ -235,7 +235,8 @@ theorem tG {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineData
     refine ⟨hn.push hpre (by omega) hcf hso (hm1.kept hwf) (fun x _ => hlv x)
       ((reg_of hm1 rsp2).trans ((eval_ptr (sz := 1168) rfl 16).trans (G_B0 m).symm)) hlen1 hs
       (fun x hx => (hX x hx).imp_right fun h' => h'.imp_left fun h'' => by
-        rw [inRange_iff (by rw [e1]; omega), e1] at h'' ⊢; omega) ?_ ?_ ?_, fun s' hs' => ?_, ?_⟩
+        rw [inRange_iff (by rw [e1]; omega), e1] at h'' ⊢; omega) ?_ ?_ ?_ (rgOf hlv (hm1.kept hwf)),
+      fun s' hs' => ?_, ?_⟩
     · rw [fwB, hW0 48 (by omega), m48]
       show BinOp.apply .add .W64 (E.regs .r14) (BitVec.ofNat 64 1) = _
       rw [r14E]; simp only [BinOp.apply, low_W64, ext_W64]; rw [← BitVec.ofNat_add]

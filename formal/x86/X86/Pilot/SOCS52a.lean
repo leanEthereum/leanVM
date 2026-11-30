@@ -8,8 +8,8 @@ public import X86.Code.F.Grind
 # `stack_open::commit`: `grind(15)` (`S52`), the walk and the precondition
 
 Walk `w52`: `grind(ps, 15)`; the machine at the call (`C52`) and `grind`'s precondition with `grind_from`'s extras
-there (`pre52`): `dispatch`'s `D` bytes within the callee's `KG`, the passing nonce from `Pre.gx`, `Reg0` from the cut,
-the tables from the image and the precondition.
+there (`pre52`): `dispatch`'s `D` bytes within the callee's `KG`, the passing nonce from `Pre.gx`, `Reg0` from the cut's
+`Alloc.RegInv`, the tables from the image and the precondition.
 -/
 
 namespace X86.Pilot.SOCS52

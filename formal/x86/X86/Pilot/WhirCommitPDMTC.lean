@@ -3,6 +3,7 @@ module
 public import X86.Pilot.WhirCommitPDMTG
 public import X86.Pilot.WhirCommitPDMTWalks
 public import X86.Pilot.GrowNNOne
+public import X86.Pilot.WdcRgKit
 public import X86.Code.F.Grow_one_18
 public meta import X86.Code.F.Whir_commit_words
 public meta import X86.Sym
@@ -66,7 +67,8 @@ theorem tC {SX k : Nat} (hp : Placed code k) (hg : Spec (Labels.label g18L) (Gro
     have hk1 : Kept st.data.dmem st1.data.dmem := fun q hq => by rw [hsame q]; exact hq
     have hcf1 := cf_walk0 hL.fx.cf hm1 hwf wn0 rfl rfl rfl
     have hP1 := hPar.keep hpre (by omega) hcf1 hf1 hk1 (fun q _ => MallocKit.live_eq hf1 (fun i hi hx => by
-      obtain ⟨_, hp', _⟩ := hx; simp at hp') q) fun q hq => by obtain ⟨_, hp', _⟩ := hq; simp at hp'
+      obtain ⟨_, hp', _⟩ := hx; simp at hp') q) (fun q hq => by obtain ⟨_, hp', _⟩ := hq; simp at hp')
+      (rgOf (MallocKit.live_eq hf1 fun i hi hx => by obtain ⟨_, hp', _⟩ := hx; simp at hp') hk1)
     have fwS : ∀ o, fw m st1.data.dmem o = fw m st.data.dmem o := fun o => word_congr fun i _ => hsame _
     have hkr : ∀ r, r ∈ [Reg64.rbp, .r14, .r15] → st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
       reg_all hm1 k0 (by
@@ -98,7 +100,7 @@ theorem tC {SX k : Nat} (hp : Placed code k) (hg : Spec (Labels.label g18L) (Gro
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hp' ho
       subst hp'
       rcases ho with rfl | rfl | rfl <;> (dsimp only at a1 a2; omega)
-    have hP1 := hPar.keep hpre (by omega) hcf1 hf1 hk1 (fun q _ => hlv1 q) hX1
+    have hP1 := hPar.keep hpre (by omega) hcf1 hf1 hk1 (fun q _ => hlv1 q) hX1 (rgOf hlv1 hk1)
     have fwS1 : ∀ o, 16 ≤ o → o + 8 ≤ 1152 → fw m st1.data.dmem o = fw m st.data.dmem o := fun o h1 h2 =>
       fw_lim hBn hf1 h2 (by
         simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.or_eq_true, decide_eq_true_eq]; omega)
@@ -158,6 +160,8 @@ theorem tC {SX k : Nat} (hp : Placed code k) (hg : Spec (Labels.label g18L) (Gro
         rw [hcapOf, show (if (24 : Nat) = 1 then 8 else if (24 : Nat) < 1025 then 4 else 1) = 4 from rfl]
         omega
     refine call_leaf hpc1 hg hpreG fun st2 hpc2 hsp2 hq => ?_
+    have hrgG : RegInv st1.data.dmem → RegInv st2.data.dmem := fun r =>
+      Reg0Alloc.regInv_grow r hpreG.pre hq (by decide)
     obtain ⟨hc2, hMv, hfr2, hsv2⟩ := hq
     have hosz : GrowOne.osz 24 st1.data = n * 24 := by unfold GrowOne.osz; rw [hcapOf]; simp; omega
     have hncv : GrowOne.newCap 24 st1.data = max 4 (max (2 * n) (n + 1)) := by
@@ -173,7 +177,7 @@ theorem tC {SX k : Nat} (hp : Placed code k) (hg : Spec (Labels.label g18L) (Gro
         rw [inRange_iff (by omega_only [gW, g.hB, g.sp, hS, g.w0, g.hW]), gW] at hq
         exact ⟨by omega_only [hq, g.hB, g.hW, g.sp, hS], by omega_only [hq, g.hB, g.hG, g.sp, hS]⟩)
       (nc := max 4 (max (2 * n) (n + 1))) (by omega) (by omega) hc2 hMv hfr2 (fun q h1 h2 => hsv2.2.1 q h1 h2)
-      hsv2.2.2
+      hsv2.2.2 hrgG
     -- back from `grow_one`: `w568`
     obtain ⟨hBm2, -⟩ := frame_ok hpre (by omega) hP2.lv.fx.cf.kept
     let E2 := Env.ofMachine st2.data [(B0 m, 1168)] (fun _ => 0) (Host.addrOf (k + 568)).toBitVec
@@ -193,7 +197,9 @@ theorem tC {SX k : Nat} (hp : Placed code k) (hg : Spec (Labels.label g18L) (Gro
     have hcf3 := cf_walk0 hP2.lv.fx.cf hm3 hwf2 wn8 rfl rfl rfl
     have hP3 := hP2.keep hpre (by omega) hcf3 hf3 (fun q hq => by rw [hsame q]; exact hq)
       (fun q _ => MallocKit.live_eq hf3 (fun i hi hx => by obtain ⟨_, hp', _⟩ := hx; simp at hp') q)
-      fun q hq => by obtain ⟨_, hp', _⟩ := hq; simp at hp'
+      (fun q hq => by obtain ⟨_, hp', _⟩ := hq; simp at hp')
+      (rgOf (MallocKit.live_eq hf3 fun i hi hx => by obtain ⟨_, hp', _⟩ := hx; simp at hp')
+        fun q hq => by rw [hsame q]; exact hq)
     have fwS : ∀ o, fw m st3.data.dmem o = fw m st2.data.dmem o := fun o => word_congr fun i _ => hsame _
     have hkr : ∀ r, r ∈ [Reg64.rbx, .rbp, .r14] → st3.data.regs.get64 r = st2.data.regs.get64 r := fun r hr =>
       reg_all hm3 k3 hr

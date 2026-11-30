@@ -43,7 +43,7 @@ theorem TQ0.walk [Labels] {SX : Nat} {m : MachineData} {p : BitVec 64} {d : Mach
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x)
-    fun x hx => notTQ_lim hpre hSX h.mf hw hx, hf⟩
+    (fun x hx => notTQ_lim hpre hSX h.mf hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 /-- **`TQ` through a walk** writing region 0 off the caller's words and `TQ`'s frame words. -/
 theorem TQ.walk [Labels] {SX : Nat} {m : MachineData} {p : BitVec 64} {d : MachineData} (hpre : Pre SX m)
@@ -57,7 +57,7 @@ theorem TQ.walk [Labels] {SX : Nat} {m : MachineData} {p : BitVec 64} {d : Machi
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x)
-    fun x hx => notTQ_lim hpre hSX h.mf hw hx, hf⟩
+    (fun x hx => notTQ_lim hpre hSX h.mf hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 /-- **`TB` through a walk** writing region 0 off the caller's words and `TQ`'s frame words. -/
 theorem TB.walk [Labels] {SX : Nat} {m : MachineData} {p q : BitVec 64} {d : MachineData} (hpre : Pre SX m)
@@ -71,7 +71,7 @@ theorem TB.walk [Labels] {SX : Nat} {m : MachineData} {p q : BitVec 64} {d : Mac
   have hf := frR hm hwf hww hr hl
   have hcf := cf_walk0 h.fx.cf hm hwf hww hr hl hav
   exact ⟨h.keep hpre hSX hcf hf (hm.kept hwf) (fun x _ => live_lim hpre hSX hw hf x)
-    fun x hx => notTQ_lim hpre hSX h.mf hw hx, hf⟩
+    (fun x hx => notTQ_lim hpre hSX h.mf hw hx) (rgOf (live_lim hpre hSX hw hf) (hm.kept hwf)), hf⟩
 
 end
 

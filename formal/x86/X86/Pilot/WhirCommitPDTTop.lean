@@ -14,13 +14,14 @@ public import X86.Pilot.WhirCommitPDTK
 public import X86.Code.F.Rustc_rust_alloc
 public import X86.Pilot.WhirCommitPDTJ
 public import X86.Pilot.SweepNC26Program
+public import X86.Pilot.NC26RgProgram
 
 /-!
 # `commit_words`' `top_layers` in the program
 
 `WhirCommit.topOk_of`: `TopOk` at `commit_words`' address from its steps, `__rust_alloc` and `free` discharged, the
 dispatch of `New_call_26` (`TopJ`) left. `whirCommitWordsPDT3`: `whirCommitWordsPDT2` with `TopJ` in place of `TopOk`.
-`whirCommitWordsPDT4`: `TopJ` discharged (`topJ`, `newCall26`), the blocks to the tree's loop (`BlkOk`) left.
+`whirCommitWordsPDT4`: `TopJ` discharged (`topJ`, `newCall26Rg`), the blocks to the tree's loop (`BlkOk`) left.
 -/
 
 namespace X86.Pilot
@@ -59,7 +60,8 @@ theorem whirCommitWordsPDT3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
 allocator's top bound, `butterfly`'s table at the entry and `log_inv_rate > 0`, with the blocks to the tree's loop
 (`BlkOk`) as a hypothesis. -/
 theorem whirCommitWordsPDT4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D) (hadisp : DispatchAlloc.ADispatchSpec D')
+    (htop : Sd.TopOk) {SX D D' : Nat} (hdisp : DispatchKit.DispatchSpec D)
+    (hadisp : DispatchAllocRg.ADispatchSpecRg D')
     (hz34 : (Labels.label WhirCommitWalks.t34L).toBitVec.toNat < 2 ^ 32)
     (hz30 : (Labels.label WhirCommitWalks.t30L).toBitVec.toNat < 2 ^ 32)
     (hz24 : (Labels.label WhirCommitWalks.t24L).toBitVec.toNat < 2 ^ 32)
@@ -71,8 +73,8 @@ theorem whirCommitWordsPDT4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     Spec (Host.addrOf X86.Code.F.Whir_commit_words.offset) (WhirCommit.Pre SX) (WhirCommit.Post SX) :=
   whirCommitWordsPDT3 h hlibc htop hdisp hz34 hz30 hz24 hzL hSX hS hD
     (WhirCommit.topJ (X86.Code.F.Whir_commit_words.placed h) hadisp
-      (Spec.at_entry (X86.Code.F.New_call_26.placed h) X86.Code.F.New_call_26.entry_at (newCall26 h hlibc)) hz26 hbf
-      hSX hD' hl) hb
+      (Spec.at_entry (X86.Code.F.New_call_26.placed h) X86.Code.F.New_call_26.entry_at (newCall26Rg h hlibc))
+      hz26 hbf hSX hD' hl) hb
 
 end
 

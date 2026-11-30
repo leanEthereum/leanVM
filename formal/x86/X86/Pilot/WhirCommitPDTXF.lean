@@ -57,7 +57,7 @@ theorem tXF {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
     obtain ⟨hf1, hk1, hcf1, hlv1⟩ := walk_ret hpre (by omega) hx.fx.cf hm1 hwf ww1 rfl rfl
     have hq1 : Blk m.dmem st1.data.dmem q (32 * (argsOf m).nbk) := hD.qb.keep hk1 (hlv1 _)
     refine xr_free hpre hSX hS hfree hcf1 hpc1 ((reg_of hm1 rsp1).trans (eval_ptr (sz := 1168) rfl 8)) hq1
-      (by omega) (by rw [reg_of hm1 rdi1]; exact hD.rbx) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs => .done _ ?_
+      (by omega) (by rw [reg_of hm1 rdi1]; exact hD.rbx) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs hrgF => .done _ ?_
     have hfc : SameOutside st.data.dmem st'.data.dmem (fun x => InRange q (32 * (argsOf m).nbk) x ∨
         LoW SX m st.data.dmem x) := (hf1.trans hf').mono fun x hx' => by
       rcases hx' with h | h | h
@@ -66,6 +66,7 @@ theorem tXF {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
       · exact .inr (lo_back hk1 h)
     obtain ⟨hxr, fK⟩ := hx.free hpre (by omega) hcf' hD.qb hD.qp hD.qL hD.qR hfc
       (fun x hx' hm' => hk' x hx' (hk1 x hm')) (fun x hx' hm' => (hlv' x hx' (hk1 x hm')).trans (hlv1 x))
+      (hrgF ∘ rgOf hlv1 hk1)
     have hcs1 : ∀ r, calleeSaved r = true → st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
       reg_cs hm1 cs1 hr
     refine ⟨hpc', hxr, hsp', ?_, ?_⟩
@@ -107,7 +108,7 @@ theorem tXG {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
     obtain ⟨hf1, hk1, hcf1, hlv1⟩ := walk_ret hpre (by omega) hx.fx.cf hm1 hwf hw0 rfl rfl
     obtain ⟨hxr, fK⟩ := hx.toXR.keepR hpre (by omega) hcf1 (Rf := fun _ => False) (fun _ h => h.elim)
       (fun _ h => h.elim) (fun _ h => h.elim) (hf1.mono fun _ h => .inr h) (fun x _ hm' => hk1 x hm')
-      (fun x _ _ => hlv1 x)
+      (fun x _ _ => hlv1 x) (rgOf hlv1 hk1)
     have hcs0 : ∀ r, calleeSaved r = true → st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
       reg_cs hm1 cs0 hr
     refine .done _ ⟨hpc1, hxr, (reg_of hm1 rsp0).trans ((eval_ptr (sz := 1168) rfl 16).trans (G_B0 m).symm), ?_, ?_⟩
@@ -123,7 +124,7 @@ theorem tXG {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
     have hr1 : Blk m.dmem st1.data.dmem (fw m st.data.dmem 120) (8 * (fw m st.data.dmem 112).toNat) :=
       hrb.keep hk1 (hlv1 _)
     refine xr_free hpre hSX hS hfree hcf1 hpc1 ((reg_of hm1 rsp1).trans (eval_ptr (sz := 1168) rfl 8)) hr1
-      (by omega) (by rw [reg_of hm1 rdi1]; exact l136) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs => .done _ ?_
+      (by omega) (by rw [reg_of hm1 rdi1]; exact l136) fun st' hpc' hsp' hcf' hf' hk' hlv' hcs hrgF => .done _ ?_
     have hfc : SameOutside st.data.dmem st'.data.dmem (fun x =>
         InRange (fw m st.data.dmem 120) (8 * (fw m st.data.dmem 112).toNat) x ∨ LoW SX m st.data.dmem x) :=
       (hf1.trans hf').mono fun x hx' => by
@@ -133,6 +134,7 @@ theorem tXG {SX k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free"
         · exact .inr (lo_back hk1 h)
     obtain ⟨hxr, fK⟩ := hx.toXR.free hpre (by omega) hcf' hrb (hx.rp h0) (hx.rl h0) hfc
       (fun x hx' hm' => hk' x hx' (hk1 x hm')) (fun x hx' hm' => (hlv' x hx' (hk1 x hm')).trans (hlv1 x))
+      (hrgF ∘ rgOf hlv1 hk1)
     have hcs1 : ∀ r, calleeSaved r = true → st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr =>
       reg_cs hm1 cs1 hr
     refine ⟨hpc', hxr, hsp', ?_, ?_⟩

@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.WhirCommitPDTXFam2
+public import X86.Pilot.NC26RgDefs
+public import X86.Pilot.DispatchAllocRg
 
 /-!
 # `New_call_27`'s dispatch family: the return, the tasks, the join
@@ -104,6 +106,12 @@ theorem out_ap (hA : At R m c1 n1 c2 n2) {s1 e1 s2 e2 : Nat} (hle : e1 ≤ s2) {
   · exact nIn (ap_sub (ap_sub hA.c12.symm (hA.bin t h1)).symm (hA.oin t' h2)) bn1 on2 hp hp'
   · exact nIn (ap_sub (ap_sub hA.c12.symm (hA.bin t' h2)).symm (hA.oin t h1)) bn2 on1 hp' hp
   · exact nIn (hA.oo t t' h1 h2 hne) on1 on2 hp hp'
+
+/-- **`TasksRg` from `New_call_27`'s contract keeping `RegInv`** at the closure's code pointer. -/
+theorem tasksRg (hA : At R m c1 n1 c2 n2) (h27 : Spec (callOf m) (NC27.Pre R) (NC27.PostKRg R)) :
+    DispatchAllocRg.TasksRg (fam R) m :=
+  DispatchAllocRg.tasksRg_of h27 (fun _ _ _ hs he hi => pre_of hA hi hs he) fun _ _ _ _ hs he hi hq =>
+    post_of hA hi hs he hq
 
 /-- **`dispatch`'s precondition** from the stack's facts. -/
 theorem preA {D : Nat} (hA : At R m c1 n1 c2 n2) (hst : StackOk m (D + (fam R).S)) (hal : (rspOf m).toNat % 16 = 8)

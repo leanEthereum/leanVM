@@ -225,7 +225,7 @@ theorem pdDisp {SX k D : Nat} (hp : Placed code k) (hd : DispatchSpec D)
         rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
       exact hi_fw hpre (by omega) hdb ho j hj (hXd _ hx)
     obtain ⟨hj, hf', hsv'⟩ := hq
-    obtain ⟨hfx', kw2, hlv2⟩ := hiKeep hpre (by omega) hfx1 hcf' hdb hf' hXd
+    obtain ⟨hfx', kw2, hlv2⟩ := hiKeep hpre (by omega) hfx1 hcf' hdb hf' hXd hsv'.2.1
     have h15 : st'.data.regs.get64 .r15 = st.data.regs.get64 .rax := by rw [hcs .r15 rfl, reg_of hm1 r150]; rfl
     have hkr : ∀ r, r ∈ [Reg64.rbx, .rcx, .rbp, .r8, .r9, .r10, .r11, .r13, .r14] →
         st1.data.regs.get64 r = st.data.regs.get64 r := fun r hr => reg_all hm1 k0 hr

@@ -30,7 +30,8 @@ theorem tq_alloc {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineStat
       (∀ a N, Mapped st.data.dmem a N → NoWrap a N → 0 < N → Apart (st'.data.regs.get64 .rax) n a N) →
       SameOutside st.data.dmem st'.data.dmem (LoW SX m st.data.dmem) → Kept st.data.dmem st'.data.dmem →
       (∀ x, (st.data.dmem.get? x).isSome → live st'.data.dmem x = live st.data.dmem x) →
-      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) → Eventually stepX R st') :
+      (∀ r, calleeSaved r = true → st'.data.regs.get64 r = st.data.regs.get64 r) →
+      (RegInv st.data.dmem → RegInv st'.data.dmem) → Eventually stepX R st') :
     Eventually stepX R st := by
   have g := geo hpre (by omega)
   have hk1 := hq.fx.cf.kept
@@ -74,8 +75,11 @@ theorem tq_alloc {SX k i : Nat} {env : Env} {st : MachineState} {R : MachineStat
     hadd.2 x fun e => by
       rw [e, ← BitVec.add_zero (reg st'.data .rax), hF.2.1 0 hn] at hx
       exact absurd hx (by decide)
-  have hq2 := hq.keep hpre (by omega) hcf' hf' hsv.2.1 hlv fun x hx => notTQ_lo hpre (by omega) hk1 hq.mf (by decide) hx
+  have hq2 := hq.keep hpre (by omega) hcf' hf' hsv.2.1 hlv
+    (fun x hx => notTQ_lo hpre (by omega) hk1 hq.mf (by decide) hx)
+    fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by omega) hF hadd
   refine cont st' hpc' ?_ hq2 ?_ (fun a N hm hnw hN => fresh_apart hm hnw hF.2.1 hN hn) hf' hsv.2.1 hlv hcs
+    (fun r => Reg0Alloc.regInv_adds r hsv.2.1 (by omega) hF hadd)
   · rw [hsp', hrsp, G_B0, BitVec.add_assoc]; rfl
   · refine ⟨h0, hF.1, hF.2.2.1, hF.2.2.2, fun j hj => ?_, hadd.1⟩
     cases hm' : m.dmem.get? (reg st'.data .rax + BitVec.ofNat 64 j) with
