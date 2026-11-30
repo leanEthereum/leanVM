@@ -3,16 +3,18 @@ module
 public import Snark.Statement.LeanVm
 public import Snark.Statement.CostMachine
 public import Snark.Statement.Compiler.Snark
+public import Snark.Statement.Compiler.Paper
 
 /-!
 # The theorems of `snark`
 
 leanVM's end statements, one field of `Theorems` each, defined in `LeanVm.lean`, for the extractor
 a cost-machine program computes (`CostMachine.lean`); the polynomial IOP compiler's, generic over
-the polynomial commitment scheme (`Compiler/Iop.lean`, `Compiler/PolyCommitment.lean`); and the
-Fiat-Shamir SNARK's, generic over the polynomial IOP and the scheme (`Compiler/Snark.lean`), of
-which leanVM's are an instance. `snark/Snark.lean` proves `Theorems` for the compiled extractor
-(`Snark.theorems_hold`) with Lean's three axioms.
+the polynomial commitment scheme (`Compiler/Iop.lean`, `Compiler/PolyCommitment.lean`), also in
+WHIR's round-by-round terms (`Compiler/Paper.lean`); and the Fiat-Shamir SNARK's, generic over the
+polynomial IOP and the scheme (`Compiler/Snark.lean`), of which leanVM's are an instance.
+`snark/Snark.lean` proves `Theorems` for the compiled extractor (`Snark.theorems_hold`) with
+Lean's three axioms.
 -/
 
 @[expose] public section
@@ -39,6 +41,15 @@ structure Theorems (leanVmKnowledgeExtractor : LeanVM.CostMachine.Program) : Pro
   /-- A complete reduction compiles with any complete polynomial commitment scheme to a complete
   verifier (`Compiler/Iop.lean`). -/
   compiledComplete : LeanVM.Protocol.Compiler.CompiledComplete
+  /-- WHIR's compiler theorem (Theorem 7.5) in its round-by-round terms: a reduction knowledge
+  sound as a polynomial IOP compiles with any scheme in WHIR's sense (its opening round-by-round
+  sound, its words list decoded) to a verifier round-by-round knowledge sound for WHIR's
+  extractor (`Compiler/Paper.lean`). -/
+  paperCompiledKnowledgeSound : LeanVM.Protocol.Compiler.PaperCompiledKnowledgeSound
+  /-- On a run where the scheme's extractor finds a candidate consistent with the out-of-domain
+  claim, of which there is at most one, it returns WHIR's extractor's stack
+  (`Compiler/Paper.lean`). -/
+  extractorsAgree : LeanVM.Protocol.Compiler.ExtractorsAgree
   /-- The Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge
   sound in the random-permutation model, for a straight-line extractor that reads the adversary's
   transcript (`Compiler/Snark.lean`). -/

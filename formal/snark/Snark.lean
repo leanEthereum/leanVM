@@ -13,6 +13,8 @@ public import Snark.Wire.OneEncoding
 public import Snark.Wire.Honest
 public import Snark.Compiler.Sound
 public import Snark.Compiler.Complete
+public import Snark.Compiler.Paper.Sound
+public import Snark.PcsBridge.StackedWhirPaper
 public import Snark.Compiler.FiatShamir.Sound
 public import Snark.Compiler.FiatShamir.Complete
 
@@ -39,6 +41,11 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   knowledge sound from the root (complete); leanVM's verifier after its announced sizes is the
   compilation of its reduction with stacked WHIR (`Snark/EndToEnd/Sound/Assemble.lean`,
   `veBody_eq_compile`, `Snark/PcsBridge/StackedWhir.lean`).
+* `LeanVM.Protocol.Compiler.paperCompiledKnowledgeSound_holds` and
+  `LeanVM.Protocol.Compiler.extractorsAgree_holds` (`Snark/Compiler/Paper/Sound.lean`): the same
+  compilation in WHIR's round-by-round terms (Theorem 7.5, with proofs of work), for any scheme in
+  WHIR's sense, stacked WHIR one (`Snark/PcsBridge/StackedWhirPaper.lean`); and the agreement of
+  WHIR's extractor with the scheme's on good runs.
 * `LeanVM.Protocol.Compiler.genericKnowledgeSound_holds` (`Snark/Compiler/FiatShamir/Sound.lean`)
   and `LeanVM.Protocol.Compiler.genericComplete_holds` (`Snark/Compiler/FiatShamir/Complete.lean`):
   the Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge sound
@@ -183,6 +190,8 @@ theorem Snark.theorems_hold :
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
   compiledKnowledgeSound := LeanVM.Protocol.Compiler.compiledKnowledgeSound_holds
   compiledComplete := LeanVM.Protocol.Compiler.compiledComplete_holds
+  paperCompiledKnowledgeSound := LeanVM.Protocol.Compiler.paperCompiledKnowledgeSound_holds
+  extractorsAgree := LeanVM.Protocol.Compiler.extractorsAgree_holds
   genericKnowledgeSound := LeanVM.Protocol.Compiler.genericKnowledgeSound_holds
   genericComplete := LeanVM.Protocol.Compiler.genericComplete_holds
 
