@@ -141,9 +141,7 @@ cap_threads=$(( (${LEAN_VMEM_KB:-40000000} / 1000000 - 6) * 3 / 4 ))
 # function's choices and its kernel check in its pack (`Pack/*/Emit*`), its `EmitAt` (`Emit/Glue/Fn*`), every function's
 # `RunSound` (`Emit/All`), after every function's conformance (the verified emitter, as `scripts/emit/emit.py`
 # transcribes it, at the choices `scripts/emit/gen.py` reads off the code, gives every function's code, `Emit.emitOk`,
-# `scripts/emit/conform.py`: a change to the compiler fails here); then, from the same certificates, the local soundness
-# checks of the functions the verified emitter does not cover (`Emit/All.lean`'s `onEmitter`). One run of guest-cert,
-# part `cert_local`; part `cert` ends once the first set is written, so that what reads only it starts then.
+# `scripts/emit/conform.py`: a change to the compiler fails here). One run of guest-cert, part `cert_local`; part `cert` ends once the first set is written, so that what reads only it starts then.
 part_cert() {
   step "cert: the certificates (guest-cert's first set)"
   # `cert_local.failed` too: a part it waits on that failed leaves guest-cert unrun
@@ -152,7 +150,7 @@ part_cert() {
 }
 
 part_cert_local() {
-  step "cert: the certificates, the verified emitter's modules and the local soundness checks off it (guest-cert, scripts/emit/packs.py)"
+  step "cert: the certificates and the verified emitter's modules (guest-cert, scripts/emit/packs.py)"
   local rc=0
   LEAN_NUM_THREADS=$cert_threads gen guest-cert --first-done "$tmp/cert-first" || rc=$?
   touch "$tmp/cert-run.end"

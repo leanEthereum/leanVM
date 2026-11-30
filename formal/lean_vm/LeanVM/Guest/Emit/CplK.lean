@@ -293,7 +293,7 @@ previous `match` chains into this one (`form` bit `2`): its selector named, its 
 chained into. -/
 noncomputable def matchOk (s : Site) (pend nm : ℕ) (x : Core.V) : Bool :=
   vOk cl q x && selN nm x &&
-    (bif Nat.beq (Nat.land s.form 2) 2 then false else Nat.beq (Nat.land s.form 1) 0 && Nat.beq pend 0 &&
+    (bif Nat.beq (Nat.land s.form 2) 2 then !Nat.beq pend 0 else Nat.beq pend 0 &&
       plumbsOk X q s.pre &&
       (match s.cells, s.tgts with
        | jn :: en :: _, tJ :: _ => statImm X q jn (.pc tJ) && inF q en && armOk q x en (Nat.add X.tblBase s.tbl)

@@ -151,6 +151,10 @@ class Chk(E.Emitter):
         self.nx = [self.fs + 2 + j for j, v in enumerate(ta) if self.c(v) == self.fs + 2 + j]
         self.spans = {}
         self.info = {}
+        # past a `match` chained into the next one: one more than the chain's target cells left (`CS.pend`)
+        self.pend = 0
+        # the chained `match`es' next selectors, named at the `match` (`chainCk`'s `selN`)
+        self.chain_sel = {}
 
     def bad(self, why):
         if len(self.why) < 5:
@@ -230,6 +234,7 @@ class Chk(E.Emitter):
 
     def emit_l(self, stmts, st):
         a = st.pc
+        self.pend = 0
         sp = []
         outer = (st.fas, st.fas_out)
         st.fas, st.fas_out = [], st.fas + st.fas_out
@@ -246,7 +251,10 @@ class Chk(E.Emitter):
     def emit_s(self, stmt, st):
         s = st.sites[-1] if st.sites else E.site()
         k = stmt[0]
+        # the companion's `pend` before the statement; its blocks start with none
+        pend, self.pend = self.pend, 0
         super().emit_s(stmt, st)
+        self.pend = 0
         X = self.X
         if k == 'a':
             if not (self.plumbs_ok(s['pre']) and self.atom_ok(s, stmt[1])):
@@ -264,14 +272,32 @@ class Chk(E.Emitter):
             if not ok:
                 self.bad(('ite',))
         elif k == 'match':
+            # `matchOk`: chained into (`form` bit 2) exactly when a chain is pending
             xv = stmt[1]
             cs, ts = s['cells'], s['tgts']
-            ok = (s['form'] & 3) == 0 and self.plumbs_ok(s['pre']) and self.vok(xv)
-            if len(cs) >= 2 and ts:
-                ok = ok and self.stat_imm(cs[0], ('pc', ts[0])) and self.inF(cs[1]) and any(
-                    a[0] == xv and a[1] == cs[1] and a[2] == X.tbl_base + s['tbl'] for a in self.P['arms'])
+            ok = self.vok(xv)
+            if s['form'] & 2:
+                ok = ok and pend != 0
+            elif len(cs) >= 2 and ts:
+                ok = ok and pend == 0 and self.plumbs_ok(s['pre']) and self.stat_imm(cs[0], ('pc', ts[0])) and \
+                    self.inF(cs[1]) and any(a[0] == xv and a[1] == cs[1] and a[2] == X.tbl_base + s['tbl']
+                                            for a in self.P['arms'])
             else:
                 ok = False
+            # `chainStep`: chained out (`form` bit 1), the chain's checks, `pend` one more than its target cells
+            if s['form'] & 1:
+                ch = next((c for c in self.P.get('chains', []) if c[1] == xv), None)
+                if len(s['chain']) >= 3 and ch is not None:
+                    en2, xn, nf = s['chain'][:3]
+                    y = ch[3]
+                    ok = ok and self.inF(en2) and all(t == en2 for t in ch[2]) and ch[4] == X.tbl_base + nf and \
+                        self.c(y) == xn and self.vok(y)
+                    self.chain_sel[id(stmt)] = y
+                    # `pendOk` past each arm: a target cell left for it
+                    ok = ok and len(stmt[2]) <= len(ch[2])
+                    self.pend = len(ch[2]) + 1 - len(stmt[2])
+                else:
+                    ok = False
             self.info[id(stmt)] = s
             if not ok:
                 self.bad(('match', s['form']))
@@ -369,26 +395,28 @@ class Chk(E.Emitter):
         return _cnt(out, p, q)
 
 
-def _sel_l(b, nm, bad):
+def _sel_l(b, nm, bad, chain_sel):
     for x in b:
-        nm = _sel_s(x, nm, bad)
+        nm = _sel_s(x, nm, bad, chain_sel)
     return nm
 
 
-def _sel_s(x, nm, bad):
+def _sel_s(x, nm, bad, chain_sel):
     k = x[0]
     if k == 'a':
         return nm | set(_atom_uses(x[1]))
     if k == 'ite':
         n2 = nm | {x[1]}
-        _sel_l(x[2], n2, bad)
-        _sel_l(x[3], n2, bad)
+        _sel_l(x[2], n2, bad, chain_sel)
+        _sel_l(x[3], n2, bad, chain_sel)
         return n2
     if k == 'match':
         if x[1] not in nm:
             bad.append(('selector', x[1]))
+        if id(x) in chain_sel and chain_sel[id(x)] not in nm:
+            bad.append(('chain selector', chain_sel[id(x)]))
         for arm in x[2]:
-            _sel_l(arm, nm, bad)
+            _sel_l(arm, nm, bad, chain_sel)
         return nm
     if k == 'call':
         return nm | set(x[2]) | set(x[3])
@@ -436,7 +464,7 @@ def why_not(prog, k, acs=None):
     em.emit_l(body, st)
     cnt = em.cnt_l(body, st.out)
     why += em.why
-    _sel_l(body, set(params), why)
+    _sel_l(body, set(params), why, em.chain_sel)
     pm = P['pmax']
     if any(cnt[i] > (pm[i] if i < len(pm) else 0) for i in range(6)):
         why.append(('pmax', cnt, pm))

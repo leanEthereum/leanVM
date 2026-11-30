@@ -90,6 +90,7 @@ theorem cplOk_of_emitOkK2C {j : ℕ} (hj1 : 1 ≤ j) (hj2 : j < nFns) {X : Ctx} 
     stat := rfl
     sites := rfl
     arms := rfl
+    chains := rfl
     nx := by rw [hq]; show nextCells A.locs A.fs _ = _; rw [hl, hfs]
     loop := rfl
     name := rfl

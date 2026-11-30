@@ -167,6 +167,36 @@ theorem walkAH_pend (fs np : ℕ) : ∀ (as : List (List Stmt)) (first jn one fp
     · exact walkAH_pend fs np as first jn one fpc nx sc0 ent c0 _ _ _ (hO _ _ _)
     · exact hO _ _ _
 
+/-- Past a chained `match`'s arms, a chain is pending: each arm left a target cell (`pendOk`). -/
+theorem walkAH_pendPos (fs np : ℕ) : ∀ (as : List (List Stmt)) (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope)
+    (ent : St) (c0 : CplK.CS) (j0 : ℕ) (st : St) (c : CplK.CS), c.pend ≠ 0 →
+      (walkAH (hooks X cl np q) X cl fs np as first jn one fpc nx sc0 ent c0 j0 (st, c)).2.ok = true →
+      (walkAH (hooks X cl np q) X cl fs np as first jn one fpc nx sc0 ent c0 j0 (st, c)).2.pend ≠ 0
+  | [], _, _, _, _, _, _, _, _, _, _, _, h, _ => h
+  | a :: as, first, jn, one, fpc, nx, sc0, ent, c0, j0, st, c, h, hok => by
+    have hO : ∀ sA sJ a', ((hooks X cl np q).armOut sA sJ c0 c a').ok = true →
+        ((hooks X cl np q).armOut sA sJ c0 c a').pend ≠ 0 := fun sA sJ a' ho ↦ by
+      have := pend_two (armOut_pendOk (X := X) (cl := cl) (q := q) ho) h
+      rw [armOut_pend]; omega
+    have hR : ∀ sA sJ a', (walkAH (hooks X cl np q) X cl fs np as first jn one fpc nx sc0 ent c0 (j0 + 1)
+        (sJ, (hooks X cl np q).armOut sA sJ c0 c a')).2.ok = true →
+        (walkAH (hooks X cl np q) X cl fs np as first jn one fpc nx sc0 ent c0 (j0 + 1)
+          (sJ, (hooks X cl np q).armOut sA sJ c0 c a')).2.pend ≠ 0 := fun sA sJ a' ho ↦ by
+      have hb' := (armOut_spec X cl np q sA sJ c0 c a').1
+      refine walkAH_pendPos fs np as first jn one fpc nx sc0 ent c0 (j0 + 1) _ _ (hO _ _ _ ?_) ho
+      exact (mono_walkAH X cl np q fs as first jn one fpc nx sc0 ent c0 (j0 + 1) sJ _ (by rw [hb']; exact Grows.refl _)
+        (by rw [hb'])).1.ok ho
+    revert hok
+    show (aConsH (hooks X cl np q) X cl fs np first jn one fpc nx sc0 ent c0 j0 a as (walkLH _ X cl fs np a)
+      (walkAH _ X cl fs np as first jn one fpc nx sc0 ent c0) (st, c)).2.ok = true → (aConsH (hooks X cl np q) X cl fs np
+        first jn one fpc nx sc0 ent c0 j0 a as (walkLH _ X cl fs np a) (walkAH _ X cl fs np as first jn one fpc nx sc0 ent c0)
+        (st, c)).2.pend ≠ 0
+    unfold aConsH
+    dsimp only
+    cases as.isEmpty
+    · exact hR _ _ _
+    · exact hO _ _ _
+
 theorem walk_cons_out (s : Stmt) (ss : List Stmt) : Memory.walk σ (s :: ss) = (walk1 σ s).seq (Memory.walk σ ss) := rfl
 
 variable (S : SEnv j X cl q fin σ es vs)
@@ -258,12 +288,15 @@ theorem run_stm : ∀ (s : Stmt), SOk j X q.acs fin σ es vs (walkSH H X cl q.fs
         (hch fun _ _ h ↦ by cases h) hw ho hes hret hb hnm hW hok
   | .match_ x arms => by
       intro st c pre post o hw ho hes hret hb hnm _ _ hW hok
-      exact stm_match S x arms _ (fun first jn one fpc tJ sc0 ent c0 ↦ run_arms arms x first jn one fpc tJ sc0 ent c0)
+      exact stm_match S x arms _ (fun first jn one fpc tJ sc0 ent c0 ↦ (run_arms arms x first jn one fpc tJ sc0 ent c0).1)
+        (fun first jn one fpc en2 xn nf rest tJ sc0 ent c0 ↦
+          (run_arms arms x first jn one fpc tJ sc0 ent c0).2 en2 xn nf rest)
         (mono_walkAH X cl _ q q.fs arms)
         (fun first jn one fpc nx sc0 ent c0 j0 st c h ↦ by
           show Weak st (walkAH H X cl q.fs (coreOf j).params.length arms first jn one fpc nx sc0 ent c0 j0 (st, c)).1
           rw [walkAH_fst]; exact (adv_walkA X cl q.fs _ arms first jn one fpc nx sc0 ent j0 st h).1)
         (fun first jn one fpc nx sc0 ent c0 j0 st c h ↦ walkAH_pend q.fs _ arms first jn one fpc nx sc0 ent c0 j0 st c h)
+        (fun first jn one fpc nx sc0 ent c0 j0 st c h ↦ walkAH_pendPos q.fs _ arms first jn one fpc nx sc0 ent c0 j0 st c h)
         hw ho hes hret hb hnm hW hok
   | .call f args rets => by
       intro st c pre post o hw ho hes hret hb hnm _ hch hW hok
@@ -285,17 +318,32 @@ theorem run_stm : ∀ (s : Stmt), SOk j X q.acs fin σ es vs (walkSH H X cl q.fs
       exact ConclW.of_concl (leaf_ret S hb hW hok) (hch fun _ _ h ↦ by cases h) rfl |>.mono fun _ ↦ Nat.zero_le _
 
 theorem run_arms : ∀ (as : List (List Stmt)) (x : V) (first jn one fpc tJ : ℕ) (sc0 : Scope) (ent : St)
-    (c0 : CplK.CS), AOk j X q fin σ es vs x first jn one fpc tJ sc0 ent c0 as
-      (fun j0 ↦ walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc [] sc0 ent c0 j0)
-  | [], x, first, jn, one, fpc, tJ, sc0, ent, c0 => aOk_nil x first jn one fpc tJ sc0 ent c0 _
+    (c0 : CplK.CS), AOk j X cl q fin σ es vs x first jn one fpc [] tJ sc0 ent c0 as
+      (fun j0 ↦ walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc [] sc0 ent c0 j0) ∧
+    ∀ en2 xn nf rest, AOk j X cl q fin σ es vs x first jn one fpc (en2 :: xn :: nf :: rest) tJ sc0 ent c0 as
+      (fun j0 ↦ walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc (en2 :: xn :: nf :: rest) sc0 ent c0 j0)
+  | [], x, first, jn, one, fpc, tJ, sc0, ent, c0 =>
+      ⟨aOk_nil x first jn one fpc [] tJ sc0 ent c0 _, fun en2 xn nf rest ↦
+        aOk_nil x first jn one fpc (en2 :: xn :: nf :: rest) tJ sc0 ent c0 _⟩
   | a :: as, x, first, jn, one, fpc, tJ, sc0, ent, c0 =>
-      arm_cons S x first jn one fpc tJ sc0 ent c0 a as _ _ (run_blk a) (mono_walkLH X cl _ q q.fs a)
-        (walkLH_end q.fs _ a) (walkLH_endP q.fs _ a) (run_arms as x first jn one fpc tJ sc0 ent c0)
+      ⟨arm_cons S x first jn one fpc tJ sc0 ent c0 a as _ _ (run_blk a) (mono_walkLH X cl _ q q.fs a)
+        (walkLH_end q.fs _ a) (walkLH_endP q.fs _ a) (run_arms as x first jn one fpc tJ sc0 ent c0).1
         (fun j0 st c hb hpc ↦ mono_walkAH X cl _ q q.fs as first jn one fpc [] sc0 ent c0 j0 st c hb hpc)
         (fun j0 st c h ↦ by
           show Weak st (walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc [] sc0 ent c0 j0 (st, c)).1 ∧
             MayLe ent (walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc [] sc0 ent c0 j0 (st, c)).1
-          rw [walkAH_fst]; exact adv_walkA X cl q.fs _ as first jn one fpc [] sc0 ent j0 st h)
+          rw [walkAH_fst]; exact adv_walkA X cl q.fs _ as first jn one fpc [] sc0 ent j0 st h),
+       fun en2 xn nf rest ↦ arm_cons_chain S x first jn one fpc en2 xn nf rest tJ sc0 ent c0 a as _ _ (run_blk a)
+        (mono_walkLH X cl _ q q.fs a) (walkLH_end q.fs _ a) (walkLH_endP q.fs _ a)
+        ((run_arms as x first jn one fpc tJ sc0 ent c0).2 en2 xn nf rest)
+        (fun j0 st c hb hpc ↦ mono_walkAH X cl _ q q.fs as first jn one fpc (en2 :: xn :: nf :: rest) sc0 ent c0 j0 st c
+          hb hpc)
+        (fun j0 st c h ↦ by
+          show Weak st (walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc (en2 :: xn :: nf :: rest) sc0 ent
+              c0 j0 (st, c)).1 ∧
+            MayLe ent (walkAH H X cl q.fs (coreOf j).params.length as first jn one fpc (en2 :: xn :: nf :: rest) sc0 ent
+              c0 j0 (st, c)).1
+          rw [walkAH_fst]; exact adv_walkA X cl q.fs _ as first jn one fpc (en2 :: xn :: nf :: rest) sc0 ent j0 st h)⟩
 end
 
 end

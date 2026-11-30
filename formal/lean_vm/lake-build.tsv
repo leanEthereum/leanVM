@@ -117,17 +117,4 @@ LeanVM.Guest.JumpTable.Code	20.0	20.0	4500	3100
 LeanVM.Guest.Lift.XmssLeaf	20.0	20.0	6700	5400
 LeanVM.Guest.Mode.JumpTables	20.0	20.0	4500	3200
 LeanVM.Guest.Pack.P43.Bundle	60.0	80.0	6200	5200
-LeanVM.Guest.Pack.P43.CplcOk1	90.0	50.0	2400	1800
-LeanVM.Guest.Pack.P43.CplcOk2	90.0	50.0	2400	1800
-LeanVM.Guest.Pack.P43.CplcOk3	80.0	40.0	2500	1800
-LeanVM.Guest.Pack.P43.CplcOk4	80.0	40.0	2500	1800
-LeanVM.Guest.Pack.P43.CplcOk5	80.0	40.0	2800	1900
-LeanVM.Guest.Pack.P43.CplcOk6	90.0	50.0	2500	1900
-LeanVM.Guest.Pack.P43.CplcOk7	70.0	30.0	2700	1700
-LeanVM.Guest.Pack.P43.CplcSk1	250.0	130.0	3400	2300
-LeanVM.Guest.Pack.P43.CplcSk2	260.0	130.0	3500	2400
-LeanVM.Guest.Pack.P43.CplcSk3	240.0	120.0	3100	2000
-LeanVM.Guest.Pack.P43.CplcSk4	250.0	130.0	3500	2400
-LeanVM.Guest.Pack.P43.CplcSk5	250.0	130.0	3400	2300
-LeanVM.Guest.Pack.P43.CplcSk6	160.0	80.0	2600	1700
 LeanVM.Protocol.Keccak.Rmfe	30.0	30.0	6900	5600
