@@ -209,16 +209,16 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     (a.bd.fr.trans hf12).mono fun q h => h.elim id (cls_wr hk),
     fun q hq h1 h2 => (hl2 q (a.bd.ko q (fun h => h.elim h1 h2) hq)).trans (a.bd.lv q hq h1 h2),
     psOk_keep (m := { m with dmem := st.data.dmem }) a.bd.psOk
-      (fun q hq => hf12 q (ps_cls hpre a.psb (.inl hq))) hk12 hl2⟩, hcfg,
+      (fun q hq => hf12 q (ps_cls hpre a.psb (.inl hq))) hk12 hl2,
+    Reg0Alloc.regInv_adds (Reg0Alloc.regInv_same a.bd.ri (live_eq hf1 fun i hi h =>
+      not_inRange_of_apart g24A.symm base_nw g24N hi h) hk1) hk2 (by omega) hF hadd⟩, hcfg,
     ⟨hnz, hadd.1, hF.2.2.1, hF.1, hF.2.2.2, fun i hi => WdcKit.none_of_kept hkm1 (hF.2.1 i hi)⟩,
     hcm,
     (hcs2 _ rfl).trans ((reg_of hm1 r121).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r14) (by simp)).trans a.r14),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r15) (by simp)).trans a.r15),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .rbx) (by simp)).trans a.rbx), hws2,
-    by rw [psOf_congr hps2]; exact hc, hps2, hk.trans hk12,
-    Reg0Alloc.regInv_adds (Reg0Alloc.regInv_same a.ri (live_eq hf1 fun i hi h =>
-      not_inRange_of_apart g24A.symm base_nw g24N hi h) hk1) hk2 (by omega) hF hadd⟩
+    by rw [psOf_congr hps2]; exact hc, hps2, hk.trans hk12⟩
 end
 
 end

@@ -86,6 +86,7 @@ structure Fix155 (C : Callees) (K : Nat) (m : MachineData) (ch : List V) (st : M
   cont : Cont (whole C m) (psOf m.dmem (psP m))
     (restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m) (coordWeights ch))
     (psOf st.data.dmem (psP m))
+  fw : WordsAt st.data.dmem (B m) (frameWs m)
 
 /-- **Cut 159**, turn `w < 128`: RCX `w`, RDX frame 3336, the first `w` outputs at frame 1264. -/
 structure At159 (C : Callees) (K k : Nat) (m : MachineData) (ch : List V) (w : Nat) (st : MachineState) :

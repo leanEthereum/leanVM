@@ -42,7 +42,7 @@ theorem h142 {C : Callees} {K k : Nat} (hp : Placed code k) : H142 C K k := by
     exact (eval_ptr rfl 32).trans hrsp.symm
   refine .done _ ⟨hpc1, Body.of_mem a.bd hd hsp hm1.df, by rw [hd]; exact a.cfg, by decide, (reg_of hm1 bx).trans rfl,
     (reg_all hm1 kp (q := .r14) (by simp)).trans a.r14, by rw [hd]; exact a.sep,
-    by rw [hd]; exact a.clv, by rw [hd]; exact a.cont⟩
+    by rw [hd]; exact a.clv, by rw [hd]; exact a.cont, by rw [hd]; exact a.fw⟩
 
 end
 

@@ -232,7 +232,7 @@ theorem h268 {C : Callees} {K k : Nat} (hp : Placed code k)
         have hb := hq.1
         rw [hdst, hsrc, hlen] at hb
         exact word_of_bytesOf hb (sM.of_kept hkm1) (dM.of_kept (hkm1.trans hq.2.2.2.2.1)) (by omega)
-    refine ⟨coordWeights ch, hpc2, fx2.bd, ?_, fx2.cfg, fx2.clv, fx2.sep, fx2.cont⟩
+    refine ⟨coordWeights ch, hpc2, fx2.bd, ?_, fx2.cfg, fx2.clv, fx2.sep, fx2.cont, fx2.fw⟩
     rw [hmv]
     subst hw7
     rw [show esAt st1.data.dmem (at' (B m) 1264) 128 = _ from hes, a.out, ← coord_take hw]

@@ -40,6 +40,7 @@ structure C118 (K : Nat) (m : MachineData) (st : MachineState) (d : MachineData)
   cfg : CfgF m d.dmem
   clv : ClV m d.dmem
   ws : WordsAt d.dmem (B m) (headWs m)
+  lw : WordsAt d.dmem (B m) (loopWs m)
 
 theorem rG24 {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {o i : Nat} (ho : o + 8 ≤ 5424)
     (hi : i < 8) : ¬InRange (G m + BitVec.ofNat 64 24) 8 (at' (B m) o + BitVec.ofNat 64 i) := by
@@ -77,6 +78,7 @@ theorem walk118 {C : Callees} {K k : Nat} (hp : Placed code k) {m : MachineData}
     exact this
   have hr12 : E.regs .r12 = BitVec.ofNat 64 (clN m + 1) := fx.r12
   have hr15 : E.regs .r15 = BitVec.ofNat 64 (nPts m) := fx.r15
+  have hr11 : E.regs .r11 = BitVec.ofNat 64 (lenAt m.dmem (stkV m)) := fx.r11
   walk_keep hp wQx hwf a.pc hm as st1 hm1 hc1 hpc1
   all_goals cnd hc1
   · exfalso
@@ -138,7 +140,7 @@ theorem walk118 {C : Callees} {K k : Nat} (hp : Placed code k) {m : MachineData}
     ww (r := 0) (sz := 5456) rfl (by simp [wordsAvoid, shiftWs, svWs]) (by decide))
   refine cont st1 ⟨by show st1.data.regs.get64 .rsp = _; rw [reg_of hm1 sp0]; exact eval_ptr rfl 24,
     (reg_of hm1 di0).trans fx.r14, (reg_of hm1 si0).trans rfl, (reg_all hm1 kp0 (q := .r14) (by simp)).trans fx.r14,
-    hcf1, hk1, hfS, hl1, ?_, ?_, ?_⟩ hpc1
+    hcf1, hk1, hfS, hl1, ?_, ?_, ?_, ?_⟩ hpc1
   · refine CfgF.keepX fx.cfg hf hk1 hl1 (fun q h => cfgMiss_stk hpre fx.cfg (hY q h)) ?_
     intro o ho
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
@@ -154,6 +156,28 @@ theorem walk118 {C : Callees} {K k : Nat} (hp : Placed code k) {m : MachineData}
     simp only [headWs, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;>
       exact kw _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+  · intro pr hp
+    simp only [loopWs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    have kw' : ∀ o ∈ [96, 120, 144], word st1.data.dmem (at' (B m) o) = word st.data.dmem (at' (B m) o) := by
+      intro o ho
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+      rcases ho with rfl | rfl | rfl <;>
+        exact kw _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only
+    · show word _ (at' (B m) 64) = _
+      rw [aG hpre, hw1 _ (by decide), l96]
+      show _ = BitVec.ofNat 64 (clN m + 1 + nPts m)
+      simp only [Sym.eval]
+      rw [hr12, hr15, addN]
+    · exact (kw' 96 (by simp)).trans fx.w96
+    · show word _ (at' (B m) 112) = _
+      rw [aG hpre, hw1 _ (by decide), l144]
+      exact hr15
+    · exact (kw' 120 (by simp)).trans fx.w120
+    · exact (kw' 144 (by simp)).trans fx.w144
+    · show word _ (at' (B m) 160) = _
+      rw [aG hpre, hw1 _ (by decide), l192]
+      exact hr11
 
 end
 

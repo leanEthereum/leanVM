@@ -72,7 +72,7 @@ theorem Body.of_mem {K : Nat} {m : MachineData} {st st' : MachineState} (h : Bod
     (hd : st'.data.dmem = st.data.dmem) (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df) :
     Body K m st' :=
   ⟨hsp.trans h.rsp, ⟨by rw [hd]; exact h.cf.words, hdf.trans h.cf.df, by rw [hd]; exact h.cf.kept⟩,
-    by rw [hd]; exact h.fr, by rw [hd]; exact h.lv, by rw [hd]; exact h.psOk⟩
+    by rw [hd]; exact h.fr, by rw [hd]; exact h.lv, by rw [hd]; exact h.psOk, by rw [hd]; exact h.ri⟩
 
 omit [XHost] in
 /-- The cut's frame over the entry, while nothing is freed. -/

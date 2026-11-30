@@ -29,13 +29,6 @@ variable [XHost] [AllocModel]
 
 /-! ## Values in the frame -/
 
-/-- The entry's values the head keeps in the frame: `log_n` (88), `ps` (104), `&stack` (152), `&committed` (272), the
-OOD claim's four words (1056 to 1080). -/
-def headWs (m : MachineData) : List (Nat × BitVec 64) :=
-  [(88, word m.dmem (at' (comP m) 96)), (104, psP m), (152, stkV m), (272, comP m),
-    (1056, word m.dmem (at' (comP m) 64)), (1064, word m.dmem (at' (comP m) 72)),
-    (1072, word m.dmem (at' (comP m) 80)), (1080, word m.dmem (at' (comP m) 88))]
-
 /-- **The config's blocks missed** by the bytes of `n` at `p`. -/
 def CfgMiss (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop :=
   ∀ q, InRange p n q → ¬InRange (word d (at' (B m) 880)) ((word d (at' (B m) 952)).toNat * 8) q ∧
@@ -68,7 +61,6 @@ structure At26 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
-  ri : Alloc.RegInv st.data.dmem
 
 /-- **Cut 47**, back from `__rust_alloc(8 n + 8, 8)` (`n` the point claims): the block at RAX, fresh since the entry;
 the config in the frame (`CfgF`). -/
@@ -86,7 +78,6 @@ structure At47 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
-  ri : Alloc.RegInv st.data.dmem
 
 /-- **Cut 142**, back from `grind(13)`: the assertions passed, the `Vec<&StackClaim>` built (`ClV`), R14 `ps`, the
 vectors' bytes apart (`PsSep`); the grind run. -/
@@ -98,6 +89,7 @@ structure At142 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) 
   sep : ∃ dg, PsSep K m dg st.data.dmem
   clv : ClV m st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (restSamples C m [] 16) (psOf st.data.dmem (psP m))
+  fw : WordsAt st.data.dmem (B m) (frameWs m)
 
 /-- **Cut 143**, the samples' loop head, `i < 16` drawn: RBX `16 i`, R14 `ps`, the challenges at frame `1264 + 16 j`. -/
 structure At143 (C : Callees) (K k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -111,6 +103,7 @@ structure At143 (C : Callees) (K k : Nat) (m : MachineData) (i : Nat) (st : Mach
   clv : ClV m st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (restSamples C m (esAt st.data.dmem (at' (B m) 1264) i) (16 - i))
     (psOf st.data.dmem (psP m))
+  fw : WordsAt st.data.dmem (B m) (frameWs m)
 
 /-- **Cut 155**, back from the challenges' `memcpy` to frame 304. -/
 structure At155 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -123,6 +116,7 @@ structure At155 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) 
     (restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m)
       (coordWeights (esAt st.data.dmem (at' (B m) 304) 16)))
     (psOf st.data.dmem (psP m))
+  fw : WordsAt st.data.dmem (B m) (frameWs m)
 
 /-! ## The steps -/
 

@@ -148,7 +148,7 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
     rw [L224, L316, L416, and63 hq64, shl1 hq64, add_toNat (by rw [h2q]; omega_only [ins', hlen]), h2q] at h
     omega_only [h, ins']
   -- the main leaf
-  ok_split wRp_ok with kp0 cx0 dx0 si0 sp0 r100 r110 r120 r140 r150 l176 l128 l10 ww0 rg0
+  ok_split wRp_ok with kp0 cx0 dx0 si0 sp0 r100 r110 r120 r140 r150 l176 l128 l152 l10 ww0 rg0
   have hk1 : Kept st.data.dmem st1.data.dmem := hm1.kept hwf
   let Y : BitVec 64 → Prop := fun q => SR m 96 104 q ∨ SR m 120 128 q ∨ SR m 144 152 q
   have hfw : SameOutside st.data.dmem st1.data.dmem (fun q => Y q ∨ InRange (at' (reg st.data .rax) (8 * clN m)) 8 q) :=
@@ -227,7 +227,6 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
     simp only [headWs, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;>
       exact kw _ (by decide) (by decide) (by decide) (by decide)
-  have hri : Alloc.RegInv st1.data.dmem := Reg0Alloc.regInv_same a.ri hl1 hk1
   have hpsb : ∀ q, PsBytes m.dmem (psP m) q → st1.data.dmem.get? q = m.dmem.get? q :=
     fun q hq => (hps1 q hq).trans (a.psb q hq)
   have hc1' : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st1.data.dmem (psP m)) := by
@@ -237,8 +236,7 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
   have hw1 : ∀ o, o + 8 ≤ 5456 → word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym wRp.S5.mem 0 o 8).eval E :=
     fun o ho => hm1.word hwf (r := 0) (sz := 5456) (by rw [rg0]; rfl) rfl ho
   have hn64 : clN m + 1 < 2 ^ 64 := by omega
-  refine .done _ ⟨hpc1, ⟨hbd, hcfg, hcb, by rw [hrax]; exact hslot, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hws, hpsb, hkp1,
-    hri⟩,
+  refine .done _ ⟨hpc1, ⟨hbd, hcfg, hcb, by rw [hrax]; exact hslot, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hws, hpsb, hkp1, ?_⟩,
     Nat.zero_le _, ?_, ?_, hc1'⟩
   · -- r10
     refine (reg_of hm1 r100).trans ?_
@@ -273,6 +271,11 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
     refine (hw1 176 (by decide)).trans ?_
     rw [l176]
     exact L28
+  · -- w120
+    rw [aG hpre]
+    refine (hw1 152 (by decide)).trans ?_
+    rw [l152]
+    exact L224
   · -- rcx
     refine (reg_of hm1 cx0).trans ?_
     show E.load 2 8 8 = _

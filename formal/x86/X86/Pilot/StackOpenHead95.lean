@@ -44,8 +44,7 @@ theorem At95Fix.move {K : Nat} {m : MachineData} {st st' : MachineState} (h : At
   refine ⟨Body.of_mem h.bd hd hsp hdf, by rw [hd]; exact h.cfg, by rw [hd, ea]; exact h.cb, by rw [hd, ea]; exact h.ood,
     (e .r10 (by simp)).trans h.r10, (e .r12 (by simp)).trans h.r12, (e .r11 (by simp)).trans h.r11,
     (e .r15 (by simp)).trans h.r15, (e .r14 (by simp)).trans h.r14, by rw [hd]; exact h.w96, by rw [hd]; exact h.w144,
-    by rw [hd]; exact h.ws, by rw [hd]; exact h.psb, by rw [hd]; exact h.kp,
-    by rw [hd]; exact h.ri⟩
+    by rw [hd]; exact h.ws, by rw [hd]; exact h.psb, by rw [hd]; exact h.kp, by rw [hd]; exact h.w120⟩
 
 /-- Point `t`'s length is `q_keccak_vars`. -/
 theorem pt_len {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {t : Nat} (ht : t < nPts m) :

@@ -41,8 +41,8 @@ theorem h155a {C : Callees} {K k : Nat} (hp : Placed code k) : H155a C K k := by
     rw [reg_of hm1 sp]
     exact (eval_ptr rfl 32).trans hrsp.symm
   refine .done _ ⟨hpc1, ⟨Body.of_mem a.bd hd hsp hm1.df, by rw [hd]; exact a.cfg, by rw [hd]; exact a.clv,
-    by rw [hd]; exact a.sep, by rw [hd], ?_, ?_, by rw [hd]; exact a.cont⟩, by decide, (reg_of hm1 cx).trans rfl, ?_,
-    by rw [hd]; rfl⟩
+    by rw [hd]; exact a.sep, by rw [hd], ?_, ?_, by rw [hd]; exact a.cont, by rw [hd]; exact a.fw⟩, by decide,
+    (reg_of hm1 cx).trans rfl, ?_, by rw [hd]; rfl⟩
   · show st1.data.regs.get64 .rbx = _
     rw [reg_of hm1 bx]
     exact (eval_ptr rfl 720).trans (aG hpre 688).symm

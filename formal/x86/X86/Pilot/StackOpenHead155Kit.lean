@@ -35,9 +35,10 @@ theorem atG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {o : Na
   simp only [at']; rw [toNat_add_ofNat _ _ (by omega), hB, hG]; omega
 
 /-- The frame words `Fix155` reads, which `coordinate_weights` never writes: the claims' `Vec` (168, 296, 936), the
-challenges (304 to 560), the config (280, 288, 880 to 984). -/
+challenges (304 to 560), the config (280, 288, 880 to 984), the frame's values (`frameWs`). -/
 def KeepO (o : Nat) : Prop :=
-  168 ≤ o ∧ o + 8 ≤ 176 ∨ 280 ≤ o ∧ o + 8 ≤ 560 ∨ 880 ≤ o ∧ o + 8 ≤ 984
+  168 ≤ o ∧ o + 8 ≤ 176 ∨ 272 ≤ o ∧ o + 8 ≤ 560 ∨ 880 ≤ o ∧ o + 8 ≤ 984 ∨ 64 ≤ o ∧ o + 8 ≤ 72 ∨
+    88 ≤ o ∧ o + 8 ≤ 168 ∨ 1056 ≤ o ∧ o + 8 ≤ 1088
 
 /-- **`Fix155` through a step writing only the stack**, the words it reads and RBX, R14 kept. -/
 theorem Fix155.move {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {st st' : MachineState}
@@ -54,7 +55,7 @@ theorem Fix155.move {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {st 
   have hc := h.cont
   rw [← hps] at hc
   refine ⟨body_stk hpre h.bd hf hk hsp hcf, ?_, ?_, ⟨dg, hdg.keep hf fun q h => .inr (inStk_stack hpre h)⟩, ?_,
-    hbx.trans h.rbx, h14.trans h.r14, hc⟩
+    hbx.trans h.rbx, h14.trans h.r14, hc, fw_keep h.fw fun o ho => kw o ?_⟩
   · refine CfgAt.move h.cfg (hf.mono fun q h => inStk_wb hpre h) hk (fun q _ => hl q) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     all_goals exact kw _ (by unfold KeepO; omega)
   · refine ClV.keep h.clv (hf.mono fun q h => inStk_wb hpre h) hk (fun q _ => hl q) ?_ ?_ ?_
@@ -63,6 +64,9 @@ theorem Fix155.move {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {st 
     refine esAt_congr fun o ho => ?_
     rw [atAdd]
     exact kw _ (by unfold KeepO; omega)
+  · simp only [fwO, List.mem_cons, List.not_mem_nil, or_false] at ho
+    unfold KeepO
+    omega
 
 omit [AllocModel] in
 /-- **A one-region walk's frame**, as numbers. -/
@@ -302,7 +306,7 @@ theorem Fix155.of_mem {C : Callees} {K : Nat} {m : MachineData} {ch : List V} {s
     (hdf : st'.data.df = st.data.df) (hbx : reg st'.data .rbx = reg st.data .rbx)
     (h14 : reg st'.data .r14 = reg st.data .r14) : Fix155 C K m ch st' :=
   ⟨Body.of_mem h.bd hd hsp hdf, by rw [hd]; exact h.cfg, by rw [hd]; exact h.clv, by rw [hd]; exact h.sep,
-    by rw [hd]; exact h.chAt, hbx.trans h.rbx, h14.trans h.r14, by rw [hd]; exact h.cont⟩
+    by rw [hd]; exact h.chAt, hbx.trans h.rbx, h14.trans h.r14, by rw [hd]; exact h.cont, by rw [hd]; exact h.fw⟩
 
 omit [XHost] [AllocModel] in
 /-- **`St155` through a step writing no memory.** -/

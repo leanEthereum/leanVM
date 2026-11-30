@@ -95,7 +95,8 @@ theorem wRp_ok : (keeps wRp.S5 [.rax, .rbx, .rbp, .rdi, .r8, .r9, .r13] &&
     wRp.S5.reg .r10 == some (.load 0 1296 8) && wRp.S5.reg .r11 == some (.load 4 16 8) &&
     wRp.S5.reg .r12 == some (.bin .add .W64 (.reg .rdi) (.lit 1)) && wRp.S5.reg .r14 == some (.load 0 136 8) &&
     wRp.S5.reg .r15 == some (.load 2 16 8) && loadSym wRp.S5.mem 0 176 8 == .load 2 8 8 &&
-    loadSym wRp.S5.mem 0 128 8 == .reg .rdi && loadSym wRp.S5.mem 1 0 8 == .ptr 0 1088 &&
+    loadSym wRp.S5.mem 0 128 8 == .reg .rdi && loadSym wRp.S5.mem 0 152 8 == .load 2 24 8 &&
+    loadSym wRp.S5.mem 1 0 8 == .ptr 0 1088 &&
     writesWithin wRp.S5 [(0, 128, 136), (0, 152, 160), (0, 176, 184), (1, 0, 8)] &&
     wRp.S5.regions == [5456, 8, 32, 24, 24]) = true := by
   decide +kernel
@@ -107,7 +108,8 @@ theorem wRe_ok : (keeps wRe.S2 [.rax, .rbx, .rbp, .rdi, .r8, .r9, .r13] &&
     wRe.S2.reg .r10 == some (.load 0 1296 8) && wRe.S2.reg .r11 == some (.load 3 16 8) &&
     wRe.S2.reg .r12 == some (.bin .add .W64 (.reg .rdi) (.lit 1)) && wRe.S2.reg .r14 == some (.load 0 136 8) &&
     wRe.S2.reg .r15 == some (.load 2 16 8) && loadSym wRe.S2.mem 0 176 8 == .load 2 8 8 &&
-    loadSym wRe.S2.mem 0 128 8 == .reg .rdi && loadSym wRe.S2.mem 1 0 8 == .ptr 0 1088 &&
+    loadSym wRe.S2.mem 0 128 8 == .reg .rdi && loadSym wRe.S2.mem 0 152 8 == .load 2 24 8 &&
+    loadSym wRe.S2.mem 1 0 8 == .ptr 0 1088 &&
     writesWithin wRe.S2 [(0, 128, 136), (0, 152, 160), (0, 176, 184), (1, 0, 8)] &&
     wRe.S2.regions == [5456, 8, 32, 24]) = true := by
   decide +kernel

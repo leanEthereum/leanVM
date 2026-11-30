@@ -66,7 +66,7 @@ theorem body_blk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {s
     · exact not_inRange_of_apart hbg.symm base_nw hbn hi hx
   refine ⟨⟨hsp, h.cf.keep hf (fun pr hp j hj hx => ?_) hdf hk, (h.fr.trans hf).mono fun q hq => ?_,
     fun q hq h1 h2 => (hl q).trans (h.lv q hq h1 h2), psOk_keep2 h.psOk (fun q hq => hf q fun hx => ?_) hk
-      fun q _ => hl q⟩, hkp.trans hk, fun q hq => hf q fun hx => ?_, hl⟩
+      fun q _ => hl q, Reg0Alloc.regInv_same h.ri hl hk⟩, hkp.trans hk, fun q hq => hf q fun hx => ?_, hl⟩
   · rcases hx with hx | hx
     · exact hsv pr hp j hj hx
     · exact nb _ (inStk_some hpre (svWs_stk hpre pr hp j hj)) hx

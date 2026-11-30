@@ -130,7 +130,8 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     rw [← hes, ← hps, show 15 - i = 16 - (i + 1) by omega] at hc
     refine .done _ (.inl ⟨hpc1, body_stk hpre a.bd hfS hk1 hsp1 hcf1, ?_, hi1, ?_,
       (reg_all hm1 k0 (q := .r14) (by simp)).trans a.r14,
-      ⟨dg, hdg.keep hfS fun q h => .inr (inStk_stack hpre h)⟩, ?_, hc⟩)
+      ⟨dg, hdg.keep hfS fun q h => .inr (inStk_stack hpre h)⟩, ?_, hc,
+      fw_keep a.fw fun o ho => by have := fwO_le o ho; exact kw _ (by omega) (.inl (by omega))⟩)
     · refine CfgAt.move a.cfg (hfS.mono fun q h => inStk_wb hpre h) hk1 (fun q _ => hl1 q) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals exact kw _ (by decide) (.inl (by omega))
     · show st1.data.regs.get64 .rbx = _
@@ -246,7 +247,8 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     have hc := a.cont
     rw [show 15 - 15 = 0 from rfl, restSamples_zero, ← hes, ← hmv, ← hps] at hc
     refine ⟨hpc2, body_stk hpre a.bd hfS hk12 hsp2 hcf2, ?_, ⟨dg, hdg.keep hfS fun q h => .inr (inStk_stack hpre h)⟩,
-      ?_, hc⟩
+      ?_, hc, fw_keep a.fw fun o ho => by
+        simp only [fwO, List.mem_cons, List.not_mem_nil, or_false] at ho; exact kw _ (by omega) (by omega)⟩
     · refine CfgAt.move a.cfg (hfS.mono fun q h => inStk_wb hpre h) hk12 (fun q _ => hl2 q) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals exact kw _ (by decide) (by decide)
     · refine ClV.keep a.clv (hfS.mono fun q h => inStk_wb hpre h) hk12 (fun q _ => hl2 q) ?_ ?_ ?_

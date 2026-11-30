@@ -77,6 +77,44 @@ structure ClV (m : MachineData) (d : DataMem) : Prop where
   el : ∀ j < clN m, word d (at' (word d (at' (B m) 296)) (8 * j)) = at' (clP m) (32 * j)
   ood : word d (at' (word d (at' (B m) 296)) (8 * clN m)) = at' (B m) 1056
 
+/-- The entry's values the head keeps in the frame: `log_n` (88), `ps` (104), `&stack` (152), `&committed` (272), the
+OOD claim's four words (1056 to 1080). -/
+def headWs (m : MachineData) : List (Nat × BitVec 64) :=
+  [(88, word m.dmem (at' (comP m) 96)), (104, psP m), (152, stkV m), (272, comP m),
+    (1056, word m.dmem (at' (comP m) 64)), (1064, word m.dmem (at' (comP m) 72)),
+    (1072, word m.dmem (at' (comP m) 80)), (1080, word m.dmem (at' (comP m) 88))]
+
+/-- **The values the head's loops leave in the frame** for the basis: the terms' count `n + 1 + p` (64), the point
+claims' count `n` (96), the ring's points' count `p` (112), its offset (120) and points' block (144), the stack's
+length (160). -/
+def loopWs (m : MachineData) : List (Nat × BitVec 64) :=
+  [(64, BitVec.ofNat 64 (clN m + 1 + lenAt m.dmem (rgP m))), (96, BitVec.ofNat 64 (clN m)),
+    (112, BitVec.ofNat 64 (lenAt m.dmem (rgP m))), (120, word m.dmem (at' (rgP m) 24)), (144, ptrAt m.dmem (rgP m)),
+    (160, BitVec.ofNat 64 (lenAt m.dmem (stkV m)))]
+
+/-- The frame's values from cut 142 on. -/
+def frameWs (m : MachineData) : List (Nat × BitVec 64) := headWs m ++ loopWs m
+
+/-- Their offsets. -/
+def fwO : List Nat := [88, 104, 152, 272, 1056, 1064, 1072, 1080, 64, 96, 112, 120, 144, 160]
+
+omit [XHost] [AllocModel] in
+theorem fwO_le : ∀ o ∈ fwO, 64 ≤ o ∧ o + 8 ≤ 1088 := by decide
+
+omit [XHost] [AllocModel] in
+theorem fw_off (m : MachineData) : ∀ p ∈ frameWs m, p.1 ∈ fwO := by
+  intro p hp
+  simp only [frameWs, headWs, loopWs, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    (dsimp only; decide)
+
+omit [XHost] [AllocModel] in
+/-- **The frame's values through a step** keeping their words. -/
+theorem fw_keep {m : MachineData} {d d' : DataMem} (h : WordsAt d (B m) (frameWs m))
+    (hk : ∀ o ∈ fwO, word d' (at' (B m) o) = word d (at' (B m) o)) : WordsAt d' (B m) (frameWs m) :=
+  fun p hp => (hk p.1 (fw_off m p hp)).trans (h p hp)
+
 /-- **The vectors' bytes as in `dg`**, outside the state's first 232 bytes and the stack. -/
 def PsSep (K : Nat) (m : MachineData) (dg d : DataMem) : Prop :=
   ∀ q, (MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) →
@@ -156,13 +194,14 @@ theorem mE_out {m : MachineData} {a : BitVec 64} (h : ¬OutX m a) : (mE m).dmem.
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
 words and DF, every entry's data byte outside the freed and reallocated blocks still data memory (`CallFrame` over
 `mE m`); only `Wr` written; the live blocks there kept; the prover state's vectors well formed; nothing held at a
-cut. -/
+cut; the registry's invariant. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
   cf : CallFrame (mE m) (B m) (svWs m) st.data
   fr : SameOutside m.dmem st.data.dmem (Wr K m)
   lv : ∀ q, (m.dmem.get? q).isSome → ¬Freed m q → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
   psOk : PSOk st.data.dmem (psP m)
+  ri : Alloc.RegInv st.data.dmem
 
 omit [XHost] [AllocModel] in
 theorem mE_df (m : MachineData) : (mE m).df = m.df := rfl
@@ -218,7 +257,7 @@ def VecEAt (d : DataMem) (v : BitVec 64) (xs : List V) : Prop := VecAt d v 16 �
 /-- **Cut 281**, back from the map's copy: the map's 128 images `phi` at frame 3320; the configuration's vectors at
 frame 952 (`log_inv_rates`: capacity, then pointer at 880, length at 960) and 944 (`folds`: capacity, pointer at 280,
 length at 288), the queries' slice at 968 and 976 (`CfgF`); the `Vec<&StackClaim>` (`ClV`); the prover state's
-vectors' bytes apart (`PsSep`); the rest from `lambda` on. -/
+vectors' bytes apart (`PsSep`); the frame's values (`frameWs`); the rest from `lambda` on. -/
 structure At281 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 281)
   bd : Body K m st
@@ -229,6 +268,7 @@ structure At281 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (st :
   cont : Cont (whole C m) (psOf m.dmem (psP m))
     (restBasis C (cfgOf m) (oracleAt m.dmem (comP m)) (logN m) (stackOf m) (claimsOf m) (ringOf m) phi)
     (psOf st.data.dmem (psP m))
+  fw : WordsAt st.data.dmem (B m) (frameWs m)
 
 /-- **Cut 798**, level 0's round head: round `r < 6` in R15, `LaneRounds` at frame 688 (`LRAt`), its vectors well
 formed, R14 its lanes (frame 840), R12 frame 304, the round count `folds[0] = 6` at frame 160; the rest from round

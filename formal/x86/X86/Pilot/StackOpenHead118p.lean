@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.StackOpenHead118q
 public import X86.Pilot.GFrGrind
+public import X86.Pilot.WdcRgKit
 
 /-!
 # `stack_open::open`'s head: back from `grind(13)` (`post118`), the claims' loop's exit (`h118x`), `h118`
@@ -34,7 +35,7 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
   have hsel : AddScalar.selfOf st1.data = psP m := c.rdi
   have hv := vOf118 c
   have hq' := hq
-  obtain ⟨n, -, -, hvec, -, hre, -, hsv⟩ := id hq'
+  obtain ⟨n, -, -, hvec, hel, hre, -, hsv⟩ := id hq'
   have hf2 := fr118 hq
   have hold : ∀ q, InRange (AddScalar.ptrM st1.data) (AddScalar.blkM st1.data) q →
       PsBlocks m q ∧ (m.dmem.get? q).isSome := fun q h => old118 hpre a c h
@@ -126,12 +127,30 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
     fun q hq h1 h2 => by
       have hs : (st1.data.dmem.get? q).isSome := c.cf.kept q (by rw [mE_out fun h => h.elim h1 h2]; exact hq)
       exact (live118 hq' hs fun hr => h2 (hold q hr).1).trans ((c.lv q).trans (a.fx.bd.lv q hq h1 h2))
+  -- the registry's invariant through the stream's resize
+  have hri : Alloc.RegInv st2.data.dmem := by
+    have h1 := Reg0Alloc.regInv_same a.fx.bd.ri c.lv c.kp
+    have hc0 : capAt st2.data.dmem (AddScalar.vOf st1.data) ≠ 0 := by
+      have hl := congrArg List.length hel
+      simp only [elems, List.length_map, List.length_range, List.length_append, List.length_cons,
+        List.length_nil] at hl
+      have := hvec.le
+      omega
+    obtain ⟨-, hl2, hM2, -⟩ := hvec.own hc0
+    refine Reg0Alloc.regInv_resized h1 hre hM2 hl2 (by omega) (fun h0 => ?_) hsv.2.1
+    have hs1 : VecAt st1.data.dmem (AddScalar.vOf st1.data) 16 := by rw [hv]; exact hpsOk1.stream
+    by_cases hc : capAt st1.data.dmem (AddScalar.vOf st1.data) = 0
+    · exfalso; apply h0; simp only [AddScalar.blkM, blkAt, hc, ite_true]
+    · have e : AddScalar.blkM st1.data = capAt st1.data.dmem (AddScalar.vOf st1.data) * 16 := by
+        simp only [AddScalar.blkM, blkAt, hc, ite_false]
+      rw [e]
+      exact (hs1.own hc).2.1
   have hbd : Body K m st2 := ⟨hsp, hcf, (a.fx.bd.fr.trans (c.fr.trans hf2)).mono fun q h => by
       rcases h with h | h | h
       · exact h
       · exact inStk_wr hpre h
       · exact x118_wr hpre hK a c h,
-    hlv, ⟨hv ▸ hvec, hvH⟩⟩
+    hlv, ⟨hv ▸ hvec, hvH⟩, hri⟩
   have hcfg : CfgF m st2.data.dmem :=
     CfgAt.moveF c.cfg hfWb hkF hlF (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide))
       (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide))
@@ -193,8 +212,11 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
   have hrun := grind_runs hsel (((psME hpre).mono (by decide)).of_kept hcf.kept) hq hmk (by rw [hb13]; decide)
     (by rw [hb13]; decide) (ground_none hm8 hw0)
   rw [hb13] at hrun
+  have hfw : WordsAt st2.data.dmem (B m) (frameWs m) :=
+    fw_keep (fun p hp => (List.mem_append.mp hp).elim (c.ws p) (c.lw p)) fun o ho => kw2 o (by
+      have := fwO_le o ho; omega)
   exact ⟨hpc2, hbd, hcfg, (hcs2 .r14 rfl).trans c.r14, ⟨_, hsep⟩, hclv,
-    Cont.bind (f := fun _ => restSamples C m [] 16) hc hrun⟩
+    Cont.bind (f := fun _ => restSamples C m [] 16) hc hrun, hfw⟩
 
 /-- **What `grind`'s contract adds at the call** to `GrindN.Pre` (`GrindN.Pre'`: `D + 3696 ≤ KG`, a passing nonce below
 `2 ^ 64 - 1`, `Reg0`, `first_nonce`'s mask tables): an obligation for the precondition. -/

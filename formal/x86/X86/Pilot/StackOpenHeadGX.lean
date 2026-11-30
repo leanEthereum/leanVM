@@ -30,9 +30,9 @@ def R0At (C : Callees) (K k : Nat) : Prop :=
   ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → ∀ d, C118 K m st d →
     ∀ q, d.dmem.get? q = none → live d.dmem q = none
 
-/-- **`R0At`**: `RegInv` at cut 118 (`At95Fix.ri`), the walk to the call keeping the registry and data memory. -/
+/-- **`R0At`**: `RegInv` at cut 118 (`Body.ri`), the walk to the call keeping the registry and data memory. -/
 theorem r0At {C : Callees} {K k : Nat} : R0At C K k := fun _ _ _ a _ c =>
-  (Reg0Alloc.regInv_same a.fx.ri c.lv c.kp).r0
+  (Reg0Alloc.regInv_same a.fx.bd.ri c.lv c.kp).r0
 
 /-- **An image table at a cut**: read-only and in no freed or reallocated block, its bytes the entry's. -/
 theorem tab_at {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st : MachineState} (bd : Body K m st)

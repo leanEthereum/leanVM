@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.StackOpenHeadPs2
+public import X86.Pilot.Reg0Inv
 
 /-!
 # `stack_open::open`'s head: the prover state's vectors by their headers, challenges in the frame
@@ -155,7 +156,8 @@ theorem body_stk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {s
     (h : Body K m st) (hf : SameOutside st.data.dmem st'.data.dmem (InStk K m)) (hk : Kept st.data.dmem st'.data.dmem)
     (hsp : rspOf st'.data = B m) (hcf : CallFrame (mE m) (B m) (svWs m) st'.data) : Body K m st' :=
   ⟨hsp, hcf, (h.fr.trans hf).mono fun _ h' => h'.elim id (inStk_wr hpre),
-    fun q hq h1 h2 => (live_stk hpre hf q).trans (h.lv q hq h1 h2), psOk_stk hpre hf hk h.psOk⟩
+    fun q hq h1 h2 => (live_stk hpre hf q).trans (h.lv q hq h1 h2), psOk_stk hpre hf hk h.psOk,
+    Reg0Alloc.regInv_same h.ri (live_stk hpre hf) hk⟩
 
 end
 
