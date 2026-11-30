@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0SKit5
+public import X86.Pilot.NewCall0SKit15
 import all X86.Pilot.NewCall0W4
 public meta import X86.Code.F.New_call
 public meta import X86.Sym
@@ -69,7 +70,7 @@ theorem s1029 {k : Nat} (hp : Placed code k) : S1029 k := by
   have hFB := hX.v.2.2 (by omega)
   refine .done _ ⟨hpc1, sh_walk hpre hX.sh hm1 hwf ww (by decide) hsp,
     ⟨pk_walk hpre hf1 (by decide) hX.pk (reg_all hm1 kp (q := .rbp) (by simp)), by decide,
-      by rw [hw24]; exact hcap, ?_, ?_, ?_, ?_⟩⟩
+      by rw [hw24]; exact hcap, ?_, ?_, ?_, ?_⟩, ?_⟩
   · rw [hp13, elV_walk hpre hX.sh.sb hf1 (by decide) hFB (by omega), ← hX.v.2.1, vecV, hlen]
   · rw [hp13, hw24]
     exact fb_walk hpre hf1 (by decide) hk1 hFB
@@ -80,6 +81,11 @@ theorem s1029 {k : Nat} (hp : Placed code k) : S1029 k := by
   · rw [reg_of hm1 bx, hp13]
     show E.load 0 2264 8 = _
     rw [hp8, Nat.mul_zero, BitVec.add_zero]
+  · intro x hx hx0
+    rw [NewCall0SKit15.blks_walk hpre hX.sh.sb hX.sh.h hf1 (by decide) (live_walk hpre hf1 (by decide))] at hx
+    rw [hp13, hw24]
+    have hc0 : capAt st.data.dmem (SP m + BitVec.ofNat 64 2240) ≠ 0 := by omega
+    exact hX.dsep x hx hx0 hc0
 
 end
 

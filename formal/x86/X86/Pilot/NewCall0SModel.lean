@@ -253,8 +253,8 @@ def BLs : SlotB := fun m i d ws =>
 /-- **What a leanSPHINCS slot needs of the inputs**: the closure's raw order and signature words, for each slot its
 raw-order entry and its tuple in range, the tuple data memory, not wrapping, apart from the stack window, the outputs
 and the registry; the program's image loaded, apart from the stack window, the registry and the outputs; the tables
-the hashes and `g_pow` read not wrapping; the stream names' labels below `2 ^ 32` (`movl` immediates); the registry
-nonempty; `path_range`'s heights table not wrapping. -/
+the hashes and `g_pow` read not wrapping, `g_pow`'s two apart; the stream names' labels below `2 ^ 32` (`movl`
+immediates); the registry nonempty; `path_range`'s heights table not wrapping. -/
 structure PS (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   cM : Mapped m.dmem (cw m 64 + BitVec.ofNat 64 8) 8 ∧ NoWrap (cw m 64 + BitVec.ofNat 64 8) 8
@@ -270,6 +270,7 @@ structure PS (m : MachineData) : Prop where
   imgK : ImgApart [(Z m, stack + KS + 8), (base, size), (outE m (sOf m), 48 * (eOf m - sOf m))]
   rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
   gNw : NoWrap GPow.loT 524288 ∧ NoWrap GPow.hiT 524288 ∧ NoWrap GPow.mT 8
+  gA : Apart GPow.loT 524288 GPow.hiT 524288
   lab : ∀ j ∈ [3, 4, 19, 21, 22, 23, 24, 25], (Labels.label (anonS j)).toBitVec.toNat < 2 ^ 32
   sz : 0 < size
   prNw : NoWrap (Labels.label ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1").toBitVec 24

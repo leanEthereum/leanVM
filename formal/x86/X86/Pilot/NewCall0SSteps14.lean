@@ -96,7 +96,7 @@ theorem s1038 {k : Nat} (hp : Placed code k)
     all_goals exact reg_all hm1 kp (by simp)
   refine mal_call (n := 16) hpre hX.sh hf1 (fun q hq => stk_wy hpre (by decide) (by decide) hq) hk1 hm1.df
     ((reg_of hm1 sp).trans (eval_ptr rfl 8)) (by decide) (by rw [reg_of hm1 di]; rfl) hmal hpc1
-    fun st2 hpc2 _ hsh2 hblk hcs hfr2 hfrH hlv2 hsep => ?_
+    fun st2 hpc2 _ hsh2 hblk hcs hfr2 hfrH hlv2 hsep hbl2 hfr1 => ?_
   have hf2 : SameOutside st1.data.dmem st2.data.dmem (WZ m []) := fun q hq =>
     hfr2 q (Nat.le_of_not_lt fun h => hq (.inr (.inl h))) (Nat.lt_of_not_le fun h => hq (.inr (.inr h)))
   have hfA : SameOutside st.data.dmem st2.data.dmem (WZ m [(0, 8, 16)]) :=
@@ -126,7 +126,7 @@ theorem s1038 {k : Nat} (hp : Placed code k)
     rwa [BitVec.add_zero] at this
   refine .done _ ⟨hpc2, hsh2, ⟨pk_wz hpre hfA (by decide) hX.gk.pk (e2 .rbp (by simp)), hg,
     by rw [word_wz hpre hfA (by decide)]; exact hcap, ?_, ?_, by rw [e2 .r14 (by simp), e13]; exact hX.gk.r14,
-    by rw [e2 .rbx (by simp), e13]; exact hX.gk.rbx⟩, ?_, ?_, hblk, hsep⟩
+    by rw [e2 .rbx (by simp), e13]; exact hX.gk.rbx⟩, ?_, ?_, hblk, hsep, ?_, ?_⟩
   · rw [e13, ← hX.gk.els]
     refine List.map_congr_left fun t ht => word128_congr fun j hj => ?_
     have := List.mem_range.mp ht
@@ -141,6 +141,12 @@ theorem s1038 {k : Nat} (hp : Placed code k)
   · rw [hcs .r15 rfl, reg_of hm1 r15, e2 .rbx (by simp)]
     show E.load 1 8 8 = _
     rw [load_eq (r := 1) rfl hmB (by decide), ← hwB 8 (by decide)]
+  · intro x hx hx0
+    rw [hbl2] at hx
+    rw [e13, word_wz hpre hfA (by decide)]
+    exact hX.db x hx hx0
+  · rw [e13, word_wz hpre hfA (by decide)]
+    exact NewCall0XKit.apart_fresh (by decide) (by omega) hblk.2.nw hfr1 fun j hj => hk1 _ (fb.map j hj)
 
 end
 

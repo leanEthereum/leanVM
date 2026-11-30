@@ -23,6 +23,12 @@ public import X86.Pilot.NewCall0SSteps22
 public import X86.Pilot.NewCall0SSteps23
 public import X86.Pilot.NewCall0SSteps24
 public import X86.Pilot.NewCall0SSteps25
+public import X86.Pilot.NewCall0SSteps26
+public import X86.Pilot.NewCall0SSteps28
+public import X86.Pilot.NewCall0SSteps29
+public import X86.Pilot.NewCall0SSteps30
+public import X86.Pilot.SweepKProgram
+public import X86.Pilot.SweepPSProgram
 public import X86.Pilot.SweepSTLvProgram
 
 /-!
@@ -66,8 +72,6 @@ variable [XHost] [AllocModel]
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0SComp.S42 k
   s565 : NewCall0SComp.S565 k
-  s624 : NewCall0SComp.S624 k
-  s641 : NewCall0SComp.S641 k
   s654 : NewCall0SComp.S654 k
   s740 : NewCall0SComp.S740 k
   s782 : NewCall0SComp.S782 k
@@ -76,9 +80,6 @@ structure Rest (k : Nat) : Prop where
   s895 : NewCall0SComp.S895 k
   s938 : NewCall0SComp.S938 k
   s974 : NewCall0SComp.S974 k
-  s1024 : NewCall0SComp.S1024 k
-  s1043 : NewCall0SComp.S1043 k
-  s1055 : NewCall0SComp.S1055 k
 
 /-- **The steps**: the proved ones in the program, the rest assumed. -/
 theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest X86.Code.F.New_call.offset) :
@@ -91,23 +92,27 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
   have hpr := Spec.at_entry (X86.Code.F.Scheme_path_range.placed h) X86.Code.F.Scheme_path_range.entry_at
     (pathRange h)
   have hth := Spec.at_entry (X86.Code.F.Hash_th.placed h) X86.Code.F.Hash_th.entry_at (hashTh h)
+  have hfi := Spec.at_entry (X86.Code.F.From_iter.placed h) X86.Code.F.From_iter.entry_at (fromIterGp h hlibc)
+  have hdh := Spec.at_entry (X86.Code.F.Hints_digit_hints.placed h) X86.Code.F.Hints_digit_hints.entry_at
+    (hintsDigitHints h hlibc)
   exact {
     s42 := hr.s42, s520 := NewCall0SSteps2.s520 hp (memset h), s527 := NewCall0SSteps3.s527 hp hup,
     s531 := NewCall0SSteps3.s531 hp hup, s536 := NewCall0SSteps3.s536 hp hup, s540 := NewCall0SSteps3.s540 hp hup,
     s544 := NewCall0SSteps1.s544 hp, s549 := NewCall0SSteps4.s549 hp (memcpy h), s557 := NewCall0SSteps8.s557 hp hup,
-    s562 := NewCall0SSteps8.s562 hp hfin, s565 := hr.s565, s624 := hr.s624, s628 := NewCall0SSteps17.s628 hp hph,
-    s634 := NewCall0SSteps1.s634 hp, s635 := NewCall0SSteps18.s635 hp hpp, s641 := hr.s641, s654 := hr.s654,
-    s678 := NewCall0SSteps10.s678 hp, s682 := NewCall0SSteps12.s682 hp hlibc.mallocOk,
-    s704 := NewCall0SSteps15.s704 hp hph, s720 := NewCall0SSteps19.s720 hp hth, s740 := hr.s740,
-    s761 := NewCall0SSteps21.s761 hp hth, s775 := NewCall0SSteps10.s775 hp, s782 := hr.s782, s790 := hr.s790,
-    s831 := NewCall0SSteps5.s831 hp hup, s835 := NewCall0SSteps5.s835 hp hup,
-    s839 := NewCall0SSteps6.s839 hp (memcpy h), s843 := NewCall0SSteps5.s843 hp hup,
-    s847 := NewCall0SSteps6.s847 hp (memcpy h), s851 := NewCall0SSteps7.s851 hp hup,
-    s858 := NewCall0SSteps7.s858 hp hfin, s861 := hr.s861, s895 := hr.s895, s917 := NewCall0SSteps23.s917 hp hth,
-    s938 := hr.s938, s959 := NewCall0SSteps22.s959 hp hth, s974 := hr.s974, s1019 := NewCall0SSteps17.s1019 hp hph,
-    s1024 := hr.s1024, s1029 := NewCall0SSteps11.s1029 hp, s1038 := NewCall0SSteps14.s1038 hp hlibc.mallocOk,
-    s1043 := hr.s1043, s1055 := hr.s1055, s1063 := NewCall0SSteps10.s1063 hp, s1067 := NewCall0SSteps18.s1067 hp hpp,
-    s1074 := NewCall0SSteps24.s1074 hp hpr, s1079 := NewCall0SSteps10.s1079 hp,
+    s562 := NewCall0SSteps8.s562 hp hfin, s565 := hr.s565, s624 := NewCall0SSteps30.s624 hp hfi,
+    s628 := NewCall0SSteps17.s628 hp hph, s634 := NewCall0SSteps1.s634 hp, s635 := NewCall0SSteps18.s635 hp hpp,
+    s641 := NewCall0SSteps26.s641 hp, s654 := hr.s654, s678 := NewCall0SSteps10.s678 hp,
+    s682 := NewCall0SSteps12.s682 hp hlibc.mallocOk, s704 := NewCall0SSteps15.s704 hp hph,
+    s720 := NewCall0SSteps19.s720 hp hth, s740 := hr.s740, s761 := NewCall0SSteps21.s761 hp hth,
+    s775 := NewCall0SSteps10.s775 hp, s782 := hr.s782, s790 := hr.s790, s831 := NewCall0SSteps5.s831 hp hup,
+    s835 := NewCall0SSteps5.s835 hp hup, s839 := NewCall0SSteps6.s839 hp (memcpy h),
+    s843 := NewCall0SSteps5.s843 hp hup, s847 := NewCall0SSteps6.s847 hp (memcpy h),
+    s851 := NewCall0SSteps7.s851 hp hup, s858 := NewCall0SSteps7.s858 hp hfin, s861 := hr.s861, s895 := hr.s895,
+    s917 := NewCall0SSteps23.s917 hp hth, s938 := hr.s938, s959 := NewCall0SSteps22.s959 hp hth, s974 := hr.s974,
+    s1019 := NewCall0SSteps17.s1019 hp hph, s1024 := NewCall0SSteps29.s1024 hp hdh, s1029 := NewCall0SSteps11.s1029 hp,
+    s1038 := NewCall0SSteps14.s1038 hp hlibc.mallocOk, s1043 := NewCall0SSteps27.s1043 hp hph,
+    s1055 := NewCall0SSteps28.s1055 hp hlibc.free, s1063 := NewCall0SSteps10.s1063 hp,
+    s1067 := NewCall0SSteps18.s1067 hp hpp, s1074 := NewCall0SSteps24.s1074 hp hpr, s1079 := NewCall0SSteps10.s1079 hp,
     s1092 := NewCall0SSteps13.s1092 hp hlibc.mallocOk, s1109 := NewCall0SSteps16.s1109 hp hph,
     s1123 := NewCall0SSteps20.s1123 hp hth, s1138 := NewCall0SSteps25.s1138 hp,
     s1233 := NewCall0SSteps9.s1233 hp hlibc.free, s1237 := NewCall0SSteps9.s1237 hp }

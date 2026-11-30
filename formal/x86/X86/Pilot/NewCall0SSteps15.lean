@@ -142,7 +142,7 @@ theorem s704 {k : Nat} (hp : Placed code k) (hph : 0 < size → STHLv.PH 328) : 
     (by decide +kernel) (by decide) (by decide) hlab
     ((reg_of hm1 si).trans (NewCall0XSteps5.trunc_lab _ hlab)) (reg_of hm1 dx)
     ((reg_of hm1 cx).trans ((eval_ptr rfl 2256).trans (sp_r m 2240).symm)) hpc1
-    fun st2 hpc2 hsh2 hcs hfk => .done _ ?_
+    fun st2 hpc2 hsh2 hcs hfk _ _ => .done _ ?_
   have eN : hsNode m.dmem (sT m i) c z (hsF m.dmem (sT m i) c) = hPush (hsNode m.dmem (sT m i) c (z - 1)
       (hsF m.dmem (sT m i) c)) (nm "sp_fors_nodes") [v16 (fch m i c z).1, v16 (fch m i c z).2] := by
     obtain ⟨z', rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩

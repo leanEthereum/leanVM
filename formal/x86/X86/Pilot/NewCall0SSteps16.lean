@@ -139,7 +139,7 @@ theorem s1109 {k : Nat} (hp : Placed code k) (hph : 0 < size → STHLv.PH 328) :
     ((reg_of hm1 di).trans ((eval_ptr rfl 112).trans (sp_r m 96).symm)) sizeS3
     (nameS 3 "siblings" (by simp) hP.img) (by decide +kernel) (by decide) (by decide) hlab
     ((reg_of hm1 si).trans (NewCall0XSteps5.trunc_lab _ hlab)) (reg_of hm1 dx)
-    ((reg_of hm1 cx).trans hX.tz.tk.rbx) hpc1 fun st2 hpc2 hsh2 hcs hfk => .done _ ?_
+    ((reg_of hm1 cx).trans hX.tz.tk.rbx) hpc1 fun st2 hpc2 hsh2 hcs hfk _ _ => .done _ ?_
   have eN : hsT m i l z = hPush (hsT m i l (z - 1)) (nm "siblings") [v16 (tch m i l z).1, v16 (tch m i l z).2] := by
     obtain ⟨z', rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
     simp only [hsT, tch, Nat.add_sub_cancel]

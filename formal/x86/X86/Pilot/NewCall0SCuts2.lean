@@ -276,6 +276,8 @@ structure X1029 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (
   pk : PK m i l st.data
   pr : PR m st.data
   v : VAt d0 st.data.dmem (SP m + BitVec.ofNat 64 2240) (digS m.dmem (enL m i l))
+  dsep : DSep st.data.dmem (SP m + BitVec.ofNat 64 96) (SP m + BitVec.ofNat 64 2240)
+    (hsDig m.dmem (sT m i) l (enL m i l) 0 (hsOf m i l))
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
 
 /-- The digits' pushes' common facts at hint `g`: the hints' vector's words at 24 (its capacity, at least 22), R13
@@ -289,11 +291,17 @@ structure GK (m : MachineData) (i l g : Nat) (d0 : DataMem) (d : MachineData) : 
   r14 : d.regs.get64 .r14 = d.regs.get64 .r13 + BitVec.ofNat 64 (16 * 22)
   rbx : d.regs.get64 .rbx = d.regs.get64 .r13 + BitVec.ofNat 64 (16 * g)
 
+/-- The hints' vector's block (R13, its capacity at 24) apart from the hints' blocks after `g` digits. -/
+def DB (m : MachineData) (i l g : Nat) (d : MachineData) : Prop :=
+  BSep m d.dmem (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) (d.regs.get64 .r13)
+    ((word d.dmem (SP m + BitVec.ofNat 64 24)).toNat * 16)
+
 /-- **A digit hint's head** (1038) at `g`. -/
 structure X1038 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1038)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) st
   gk : GK m i l g d0 st.data
+  db : DB m i l g st.data
 
 /-- **Back from the hint's `malloc`** (1043): the block fresh and apart from the hints' blocks, R12 and R15 the hint's
 words. -/
@@ -305,12 +313,16 @@ structure X1043 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat)
   r15 : st.data.regs.get64 .r15 = word st.data.dmem (st.data.regs.get64 .rbx + BitVec.ofNat 64 8)
   blk' : Fresh0 d0 st.data.dmem (st.data.regs.get64 .rax) 16
   sep : BSep m st.data.dmem (hsDig m.dmem (sT m i) l (enL m i l) g (hsOf m i l)) (st.data.regs.get64 .rax) 16
+  db : DB m i l g st.data
+  ap : Apart (st.data.regs.get64 .rax) 16 (st.data.regs.get64 .r13)
+    ((word st.data.dmem (SP m + BitVec.ofNat 64 24)).toNat * 16)
 
 /-- **Back from the hint's push** (1055). -/
 structure X1055 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l g : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1055)
   sh : SH m i d0 (hsDig m.dmem (sT m i) l (enL m i l) (g + 1) (hsOf m i l)) st
   gk : GK m i l g d0 st.data
+  db : DB m i l (g + 1) st.data
 
 /-- **Back from freeing the hints' vector** (1063). -/
 structure X1063 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (l : Nat) (st : MachineState) : Prop where

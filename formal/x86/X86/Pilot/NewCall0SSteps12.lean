@@ -55,7 +55,7 @@ theorem fin682 {k : Nat} (hmal : Spec (Labels.label "malloc") MallocPre (MallocK
     (hch : bytesOf st2.data.dmem (SP m + BitVec.ofNat 64 320) 32 = (fch m i c z).1 ++ (fch m i c z).2) :
     Eventually (stepX) (X704 k m i d0 c z) st2 := by
   refine mal_call (n := 32) hpre hX.sh (hf1.trans hf2) (fun q hq => ?_) (hk1.trans hk2) (hdf2.trans hdf1) hsp2
-    (by decide) hrdi hmal hpc2 fun st3 hpc3 _ hsh3 hblk hcs hfr3 _ _ hsep => ?_
+    (by decide) hrdi hmal hpc2 fun st3 hpc3 _ hsh3 hblk hcs hfr3 _ _ hsep _ _ => ?_
   · rcases hq with hq | hq
     · exact stk_wy hpre (by decide) (by decide) hq
     · exact stk_wy hpre (by decide) (by decide) hq

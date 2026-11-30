@@ -62,6 +62,8 @@ theorem mal_call {k p' : Nat} {env : Env} (hpre : Pre m) {st st1 : MachineState}
       (∀ q, (st1.data.dmem.get? q).isSome → live st2.data.dmem q = live st1.data.dmem q) →
       (∀ x ∈ hBlksOf st2.data.dmem (SP m + BitVec.ofNat 64 96) hs, x.2 ≠ 0 →
         Apart (st2.data.regs.get64 .rax) n x.1 x.2) →
+      hBlksOf st2.data.dmem (SP m + BitVec.ofNat 64 96) hs = hBlksOf st.data.dmem (SP m + BitVec.ofNat 64 96) hs →
+      (∀ j < n, st1.data.dmem.get? (st2.data.regs.get64 .rax + BitVec.ofNat 64 j) = none) →
       Eventually (stepX) Q st2) :
     Eventually (stepX) Q st1 := by
   obtain ⟨g0, -, g2, g3, g4, g5, g6⟩ := geo hpre
@@ -166,7 +168,7 @@ theorem mal_call {k p' : Nat} {env : Env} (hpre : Pre m) {st st1 : MachineState}
   refine cont st2 hpc2 hsp ⟨sb_move hpre hsh.sb hf (fun q hq => ?_) (fun q hq => ?_)
     (hsh.sb.kp.trans (hk1.trans hsv.2.1)) (hsv.2.2.trans hdf1) hsp (fun q hq => ?_), hH2.1⟩
     ⟨h0, hn, hF.1, hF.2.2.1, hF.2.2.2, hd0, hadd.1⟩ hsv.1 (fun q h1 h2 => hfr q fun hy => ?_)
-    (fun q hq hb hz => hfr q fun hy => ?_) (fun q hq => hadd.2 q (hne q hq)) fun x hx hx0 => ?_
+    (fun q hq hb hz => hfr q fun hy => ?_) (fun q hq => hadd.2 q (hne q hq)) (fun x hx hx0 => ?_) hH2.2 hF.2.1
   · rcases hq with hq | hq | hq | hq
     · obtain ⟨y1, y2, -, -⟩ := hY1 q hq
       exact .inl (by rw [inRange_iff g4]; omega)

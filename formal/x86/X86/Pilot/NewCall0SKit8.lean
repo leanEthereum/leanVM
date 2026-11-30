@@ -62,6 +62,12 @@ theorem ph_callS {k ret e : Nat} {env : Env} (hph : STHLv.PH 328) (hpre : Pre m)
     (hpc : Stop.Ok env k st1 (.call X86.Code.F.Push.sym ret)) {Rr : MachineState → Prop}
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + ret) → SH m i d0 (hPush hs bs es) st2 →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) → FKs m st.data.dmem st2.data.dmem →
+      (∀ q, (st.data.dmem.get? q).isSome → d0.get? q = none →
+        ¬InAny (hBlksOf st.data.dmem (SP m + BitVec.ofNat 64 96) hs) q → ¬InRange base size q →
+        st2.data.dmem.get? q = st.data.dmem.get? q ∧ live st2.data.dmem q = live st.data.dmem q) →
+      (∀ r ∈ hBlksOf st2.data.dmem (SP m + BitVec.ofNat 64 96) (hPush hs bs es), ∀ j < r.2,
+        InAny (blkR st.data.dmem (SP m + BitVec.ofNat 64 e) 16 :: hBlksOf st.data.dmem (SP m + BitVec.ofNat 64 96) hs)
+          (r.1 + BitVec.ofNat 64 j) ∨ st.data.dmem.get? (r.1 + BitVec.ofNat 64 j) = none) →
       Eventually (stepX) Rr st2) :
     Eventually (stepX) Rr st1 := by
   have hB := hsh.sb
@@ -270,7 +276,46 @@ theorem ph_callS {k ret e : Nat} {env : Env} (hph : STHLv.PH 328) (hpre : Pre m)
       · rw [hold q hin] at hq; exact absurd hq (by decide)
       · exact hk2 q hin h1
     · rw [hlv2 q (hk01 q hq) fun hin => by rw [hold q hin] at hq; exact absurd hq (by decide), hlv1]
-  refine cont st2 hpc2 ⟨hB2, hat_push2 holdB hk01 hH2 hS2 hb2⟩ hcs fun o' h16 h3 hh => ?_
+  have hZd : ∀ q, InRange (Z m) (stack + KS + 8) q → (d0.get? q).isSome := fun q hq =>
+    STKAt.mapped_in (NewCall0SKit.z_d0 hpre hB) hq
+  have hblkR : blkR st1.data.dmem (SP m + BitVec.ofNat 64 e) 16 = blkR st.data.dmem (SP m + BitVec.ofNat 64 e) 16 := by
+    unfold blkR blkAt
+    rw [hp1, hc1]
+  refine cont st2 hpc2 ⟨hB2, hat_push2 holdB hk01 hH2 hS2 hb2⟩ hcs (fun o' h16 h3 hh => ?_)
+    (fun q hq hq0 hnin hnb => ?_) (fun r hr j hj => ?_)
+  rotate_left
+  · have hq1 : (st1.data.dmem.get? q).isSome := hk1 q hq
+    have hfq : st1.data.dmem.get? q = st.data.dmem.get? q := hf1 q fun ⟨p, hp, h1, h2⟩ => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      subst hp
+      dsimp only at h1 h2
+      have := hfr0 q (by omega_only [h1]) (by omega_only [h2])
+      rw [hq0] at this
+      exact absurd this (by decide)
+    have hnin1 : ¬InAny (hBlksOf st1.data.dmem (SP m + BitVec.ofNat 64 96) hs) q := by rw [hbl]; exact hnin
+    refine ⟨(hf2 q fun h => ?_).trans hfq, (hlv2 q hq1 hnin1).trans (by rw [hlv1])⟩
+    rcases h with h | h | h | h | h
+    · rw [inRange_iff hvN, hv] at h
+      have := hfr0 q (by omega_only [h]) (by omega_only [h])
+      rw [hq0] at this
+      exact absurd this (by decide)
+    · exact hnin1 h
+    · exact hnb h
+    · rw [inRange_iff hWN, hW1] at h
+      have := hZd q (by rw [inRange_iff g4]; omega_only [h, g0, g2, g3, hK])
+      rw [hq0] at this
+      exact absurd this (by decide)
+    · rw [h] at hq1
+      exact absurd hq1 (by decide)
+  · rcases hpv2 r hr j hj with h | h
+    · rw [hblkR, hbl] at h
+      exact .inl h
+    · refine .inr ?_
+      rcases h0 : st.data.dmem.get? (r.1 + BitVec.ofNat 64 j) with _ | x
+      · rfl
+      · have := hk1 _ (by rw [h0]; rfl)
+        rw [h] at this
+        exact absurd this (by decide)
   have hq : (R m + BitVec.ofNat 64 o').toNat = (R m).toNat + o' := r_off hpre h3
   have hs0 := hfr0 (R m + BitVec.ofNat 64 o') (by omega_only [hq]) (by omega_only [hq, h3])
   have e1 : st1.data.dmem.get? (R m + BitVec.ofNat 64 o') = st.data.dmem.get? (R m + BitVec.ofNat 64 o') :=

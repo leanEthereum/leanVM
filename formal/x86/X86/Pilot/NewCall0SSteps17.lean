@@ -50,7 +50,7 @@ theorem s628 {k : Nat} (hp : Placed code k) (hph : 0 < size → STHLv.PH 328) : 
     (nameS 22 "sp_unused" (by simp) hP.img) (by decide +kernel) (by decide) (by decide) hlab
     ((reg_of hm1 si).trans (NewCall0XSteps5.trunc_lab _ hlab)) (reg_of hm1 dx)
     ((reg_of hm1 cx).trans ((eval_ptr rfl 1232).trans (sp_r m 1216).symm)) hpc1
-    fun st2 hpc2 hsh2 hcs hfk => .done _ ?_
+    fun st2 hpc2 hsh2 hcs hfk _ _ => .done _ ?_
   have hfA := fks_wz hpre hfk
   have e : hsSec m.dmem (sT m i) 0 = hPush (hsR m i) (nm "sp_unused") (expB m.dmem (((dgS m i).drop 34).take 6)) := by
     simp only [hsSec, List.range_zero, List.foldl_nil]
@@ -91,7 +91,7 @@ theorem s1019 {k : Nat} (hp : Placed code k) (hph : 0 < size → STHLv.PH 328) :
     (nameS 23 "sp_counter" (by simp) hP.img) (by decide +kernel) (by decide) (by decide) hlab
     ((reg_of hm1 si).trans (NewCall0XSteps5.trunc_lab _ hlab)) (reg_of hm1 dx)
     ((reg_of hm1 cx).trans ((eval_ptr rfl 2256).trans (sp_r m 2240).symm)) hpc1
-    fun st2 hpc2 hsh2 hcs hfk => .done _ ?_
+    fun st2 hpc2 hsh2 hcs hfk _ _ => .done _ ?_
   have hfA := fks_wz hpre hfk
   have e : hsDig m.dmem (sT m i) l (enL m i l) 0 (hsOf m i l) =
       hPush (hsOf m i l) (nm "sp_counter") (expB m.dmem (be32 (ctS m i l))) := by
