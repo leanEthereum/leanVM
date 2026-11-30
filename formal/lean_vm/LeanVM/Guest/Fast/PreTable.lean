@@ -43,7 +43,7 @@ theorem pre_nth {α : Type} : ∀ (l : List α) (n : ℕ) (d : α), listElementO
 theorem certs_length : nFns ≤ Data.certs.length := by decide +kernel
 
 /-- **The functions' preconditions**, entry `j` function `j`'s. -/
-kernel_lit preTable : Array (Option FnPre) :=
+kernel_lit compiled preTable : Array (Option FnPre) :=
   ((Data.certs.take nFns).map preOfCert).toArray
 
 /-- Entry `j < nFns` of the table is function `j`'s precondition. -/

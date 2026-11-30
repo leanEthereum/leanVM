@@ -29,11 +29,11 @@ def decoderMainBody : Term :=
   .field 1 (.call decoderFlatDC.costIdx [.literal dictToken, .position 0])
 
 /-- The program's bodies: function `0`, then the entry's dependencies at their indices. -/
-noncomputable def decoderBodies : List (ℕ × Term) :=
+def decoderBodies : List (ℕ × Term) :=
   (0, decoderMainBody) :: decoderFlatDC.costDeps
 
 /-- **The one-machine decoder program.** -/
-noncomputable def decoderProgram : MachineProgram := MachineProgram.ofList decoderBodies
+def decoderProgram : MachineProgram := MachineProgram.ofList decoderBodies
 
 /-- **The program's price** on the input array `a`: the entry's from the empty dictionary and
 function `0`'s own (the call of two arguments, the field, the body). -/

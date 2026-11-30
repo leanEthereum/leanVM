@@ -67,7 +67,7 @@ namespace LeanVM.CostMachine
 
 /-- **The guest decoder's program**: the compiled decoder (`Ram.End.decoderProgram`), on the
 statement's machine. -/
-@[expose] public noncomputable def guestWitnessDecoderProgram : Program :=
+@[expose] public def guestWitnessDecoderProgram : Program :=
   Ram.compile Ram.End.decoderProgram
 
 /-- **Knowledge soundness of the guest decoder's program.** -/

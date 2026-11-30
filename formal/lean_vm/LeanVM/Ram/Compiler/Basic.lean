@@ -534,15 +534,13 @@ def solvePending (pending : Array (MVarId × Array (Nat × Name))) (P hP deps : 
     m.assign (mkAppN (mkConst ``Includes.ofSublist) #[P, deps, l', hP, hs])
 
 /-- Add a definition with its body exposed (visible to importing modules without `import all`)
-and compile it, unless it uses a noncomputable constant or a literal (`ram_literal`, whose
-encoding the code generator need not build). -/
+and compile it, unless it uses a noncomputable constant. -/
 def addExposedDef (n : Name) (ty val : Expr) (red : ReducibilityHints := .abbrev) :
     MetaM Unit := do
   let decl := Declaration.defnDecl (mkDefinitionValEx n [] ty val red .safe [])
   addDecl decl (forceExpose := true)
   let env ← getEnv
-  let lits := literalExt.getState env
-  if val.getUsedConstants.any fun c ↦ isNoncomputable env c || lits.contains c then
+  if val.getUsedConstants.any (isNoncomputable env) then
     modifyEnv (addNoncomputable · n)
   else compileDecl decl
 

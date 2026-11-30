@@ -60,7 +60,7 @@ structure CellTabs where
   oqLoopSibs : Array ℕ
 
 /-- **The sites' packed cells**, built from the literals. -/
-noncomputable def cellTabs : CellTabs :=
+def cellTabs : CellTabs :=
   ⟨mainRowCells.toArray, xmssWinsCells.toArray, xmssRhosCells.toArray, xmssDigitsCells.toArray,
     xmssStartsIds.toArray, xmssStartsCls.toArray, xmssSibsCells.toArray,
     sphincsWordsCells.toArray, forsSecretsCells.toArray, forsBitsCells.toArray,

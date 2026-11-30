@@ -36,7 +36,7 @@ ram_compile decWitRC := @decWitR
 
 /-- **The fast decoder from the dictionary `d`** (`decodeSites`), the dictionary it leaves; the
 sites' cells built once. -/
-noncomputable def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
+def decodeSitesD (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
     (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
   let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
   let T := cellTabs
@@ -50,7 +50,7 @@ ram_compile decodeSitesDC := @decodeSitesD
 
 /-- **The flat decoder from the dictionary `d`**: the input read, the decoder run from `d`, its
 decoding flattened, or nothing; the dictionary it leaves. -/
-noncomputable def decoderFlatD (d : Dict) (a : Array ℕ) : Dict × List ℕ :=
+def decoderFlatD (d : Dict) (a : Array ℕ) : Dict × List ℕ :=
   match readDecoderInput a with
   | some ⟨prog, t⟩ =>
     match decodeSitesD d (discreteLogWith discreteLogTables) prog t.memory t.stepCount with

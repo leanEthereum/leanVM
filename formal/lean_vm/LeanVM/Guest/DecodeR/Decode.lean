@@ -81,7 +81,7 @@ def memR : List (ℕ × ℕ × ℕ) → Bool
 
 /-- **Function `j`'s precondition at the frame `fp`** (`preTestWith`), from its entry of the
 table (`preTable`), the powers `g^o` read off `Pw` (`genPows`). -/
-noncomputable def preR (j : ℕ) : Bool :=
+def preR (j : ℕ) : Bool :=
   decide (2 ≤ j) && decide (j < nFns) && match preTable.getD j none with
     | none => true
     | some t => envR d L Pw fp t.env && bndR d dl₀ L Pw fp t.pre && memR d dl₀ L Pw fp t.mem
@@ -110,7 +110,7 @@ def entryAddrR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : �
 
 /-- **Function `j` filed at state `r`**: under its key, unless the key has a frame, the frame if
 the precondition holds (`fileState`'s step). -/
-noncomputable def fileOne (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
+def fileOne (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
     (r : Registers K) (j : ℕ) : Dict :=
   let k := entryAddrR d L r.fp j
   if d.get k = 0 then
@@ -118,13 +118,13 @@ noncomputable def fileOne (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : 
   else d
 
 /-- The functions `js` filed at state `r`, in order. -/
-noncomputable def fileFns (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
+def fileFns (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
     (r : Registers K) : List ℕ → Dict
   | [] => d
   | j :: js => fileFns (fileOne d dl₀ L Pw r j) dl₀ L Pw r js
 
 /-- **State `r` filed**: the functions entered at its pc, off the pc table (`fileState`). -/
-noncomputable def fileR (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
+def fileR (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
     (r : Registers K) : Dict :=
   fileFns d dl₀ L Pw r (unpackFns (d.get (pcKey (laneCode r.pc))))
 
@@ -139,7 +139,7 @@ def stepR (d : Dict) (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) (r 
   | _ => r.next
 
 /-- **The replay**: `n` unchecked steps from `r`, each state filed before its step, the last too. -/
-noncomputable def replayR (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ)
+def replayR (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ)
     (Pw : Array E) : ℕ → Dict → Registers K → Dict
   | 0, d, r => fileR d dl₀ L Pw r
   | n + 1, d, r =>

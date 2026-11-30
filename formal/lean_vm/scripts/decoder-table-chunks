@@ -218,11 +218,11 @@ def cells_file(cells, splits):
                    "(`pairs_chk`, and each two-level table's `_chk`, `Guest/Sites/Check.lean`), and each "
                    "site's `_ok`, given that the certificates' windows are consecutive (`Conts`).")
             + "\n\nnamespace LeanVM.Guest.Sites\n\n@[expose] public section\n\n"
-            + "".join(f"/-- {doc} -/\nnoncomputable def {name} : List ℕ := {nat_list(xs)}\n\n"
+            + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := {nat_list(xs)}\n\n"
                       for name, doc, xs in packed)
-            + "".join(f"/-- {doc} -/\nnoncomputable def {name} : List ℕ := {xs}\n\n"
+            + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := {xs}\n\n"
                       for name, doc, xs in plain)
-            + "".join(f"/-- {doc} -/\nnoncomputable def {name} : List ℕ := [\n    "
+            + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := [\n    "
                       + ",\n    ".join(f'nat_hex% "{x:x}"' for x in xs) + "]\n\n"
                       for name, doc, xs in hexes)
             + "/-- The sites and their cells. -/\nnoncomputable def pairs : List (Site × (ℕ → List ℕ)) := [\n  "
