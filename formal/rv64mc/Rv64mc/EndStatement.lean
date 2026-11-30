@@ -10,13 +10,18 @@ The trusted statement. `Sound image`: a run of the loaded image that halts with 
 statement's verifier `verifyWith` over Keccak-f[1600] accepts. `AllDecode image`: every code word decodes to an
 instruction the machine runs, so that no word the decoder cannot read, and no `EBREAK` or `CSRS`, makes `Sound`
 hold by stopping the machine. The end theorem is `rv64_sound` (`Final/End.lean`), `AllDecode image ∧ Sound image`
-for the concrete image; until `main`'s proof lands, `main`'s contract (`MainSpec`) is its one hypothesis.
+for the concrete image, with `main`'s contract (`MainSpec`) its one hypothesis; the headline below does not need it.
 `HaltsSafely image`: on every input of fewer than `maxInputWords` words, the loaded image runs, every step taken by
-`step`, to the halting `ECALL` with `a0` one of the guest's verdicts. Its end theorem is `rv64_halts_of_main`
-(`Final/EndT.lean`), with `main`'s total contract (`MainSpecT`) its one hypothesis until that is proved.
+`step`, to the halting `ECALL` with `a0` one of the guest's verdicts. It is proved with no hypothesis
+(`rv64_haltsSafely_image`, `Final/HaltsSafelyImage.lean`).
 `SafeVerdict image` is the two together, the headline: every input under 512 KiB ends at the halting `ECALL`, and
-exit code `0` only on a proof the verifier accepts (`rv64_safeVerdict`, `Final/Headline.lean`). `BoolVerdict` is
-the target beyond it: exit code `2` (abort) only on an input that does not decode. It is not proved.
+exit code `0` only on a proof the verifier accepts. `BoolVerdict` adds exit code `2` (abort) only on an input that
+does not decode. Both are proved with no hypothesis (`rv64_safeVerdict_image`, `rv64_boolVerdict_image`,
+`Final/MainSpecWRProof.lean`).
+`CompleteVerdict image`: on every input of fewer than `maxInputWords` words that decodes to a program's bytecode
+(`bytecodeWords`) and a proof the verifier accepts, the loaded image halts with exit code `0`. It is proved only
+from `ModelComplete`, a statement about the Rust verifier's Lean mirror (`rv64_completeVerdict_of`,
+`Final/Complete.lean`), which is not proved.
 
 ## The loader (`Loaded`)
 
@@ -49,11 +54,13 @@ the inputs it covers (`stops_at_halt`, `Final/HaltsSafely.lean`).
 * Word operations: #738's machine executes all RV64IM 32-bit operations; here those outside `Instr` stop it, and
   `AllDecode` must hold of the image instead.
 * The verdict is `a0 = 0` (#738: `1`).
-* No completeness (#738 names `Complete` but never defines it). `Sound` is partial: a run that stops elsewhere or
-  never halts is not constrained by it. `HaltsSafely` adds termination at a verdict, but only for inputs of fewer
-  than `maxInputWords` words, and with any of the three verdicts: a proof the verifier accepts may be answered `1`
-  or `2` (the guest aborts with `2` when memory runs out), so it is not completeness either. It bounds no number of
-  steps. Its end theorem is conditional on `MainSpecT`, which is not proved.
+* Completeness only as `CompleteVerdict` (#738 names `Complete` but never defines it), and only from
+  `ModelComplete`. `Sound` is partial: a run that stops elsewhere or never halts is not constrained by it.
+  `HaltsSafely` adds termination at a verdict, but only for inputs of fewer than `maxInputWords` words, and with any
+  of the three verdicts: a proof the verifier accepts may be answered `1` or `2` (the guest aborts with `2` when
+  memory runs out), so it is not completeness. `CompleteVerdict` is, for programs' bytecodes (exactly those the
+  guest's `Bytecode::new` accepts) and inputs of fewer than `maxInputWords` words, which caps the program at
+  `2^11` instructions. It bounds no number of steps.
 * The image is the build of `scripts/nostd-verifier.sh`'s `no_std` copy of `crates/verifier`, with the inline
   attributes it inserts (`boundaries.txt`), and `guest/`; the end theorem is about the ELF whose sha256 is
   `image.sha256`, read by `Rv64mc/ImageOfElf.lean`.
@@ -255,5 +262,16 @@ def BoolVerdict (img : Image) : Prop :=
     ∃ n v, Halts s n v ∧ (v = 0 ∨ v = 1 ∨ (v = 2 ∧ decodeInput words = none)) ∧
       (v = 0 → ∃ bytecode publicInput proof, decodeInput words = some (bytecode, publicInput, proof) ∧
         verify bytecode publicInput proof = true)
+
+/-- **Completeness on programs' bytecodes**: on every input of fewer than `maxInputWords` words that decodes to a
+    program's bytecode (`bytecodeWords`, the encoding of any `LeanIsaProgram`), a public input and a proof the
+    verifier accepts, the loaded image halts with exit code `0`. A program of `2^logSize` instructions has
+    `16 · 2^logSize` words of bytecode, so the bound admits programs of at most `2^11` instructions (`2^11` itself
+    only with a proof of fewer than `2^15` words). Says nothing of other bytecodes, which the guest rejects
+    (`Bytecode::new`) whatever the proof. Proved only from `ModelComplete` (`Final/Complete.lean`). -/
+def CompleteVerdict (img : Image) : Prop :=
+  ∀ words s, words.length < maxInputWords → Loaded img words s →
+    ∀ program publicInput proof, decodeInput words = some (LeanVM.bytecodeWords program, publicInput, proof) →
+      verify (LeanVM.bytecodeWords program) publicInput proof = true → ∃ n, Halts s n 0
 
 end Rv64mc
