@@ -146,9 +146,10 @@ def snapshots(prog, k):
     return out
 
 
-def counts(prog, k, at):
+def counts(prog, k, at, acs=None):
     """The completeness companion's counts (`CplK.C6`, in `Opcode`'s order) past the top-level statements before each
-    statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`)."""
+    statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`), the arms counted
+    separately (`acs`) apart."""
     D = prog.D
     if not hasattr(prog, '_plumbs'):
         prog._plumbs = K.plumbs()
@@ -156,7 +157,7 @@ def counts(prog, k, at):
     c = D['comp'][k]
     sites, fp0 = G.choices(prog, k)
     em = K.Chk(prog.ctx(k), c['locs'], D['fs'][k], len(params))
-    em.setup(prog, k, prog._plumbs[k], body)
+    em.setup(prog, k, prog._plumbs[k], body, acs)
     st = em.init(sites, fp0)
     em.emit_l(body, st)
     _, _, sp = em.spans[id(body)]
@@ -200,11 +201,12 @@ def texts(P, k, header, guest, sig_imports, site):
                  % (i, ',\n  '.join('(%d, %s)' % (s, imm(m)) for s, m in w[5]))
                  for i, w in enumerate(ws[:-1]))
     if kc:
-        ks = counts(P.prog, k, [w[0] for w in ws])
+        ks = counts(P.prog, k, [w[0] for w in ws], P.arms.get(P.j[k]))
         d += ('/-- `%s`: its callees\' self cells, by name. -/\n' % k +
               'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % P.selfs(k) +
               '/-- `%s`: its completeness data. -/\n' % k +
-              'noncomputable def emitQ : Emit.CplK.Q := Emit.CplK.qOf core emitChoices plumb emitSelfs\n\n')
+              'noncomputable def emitQ : Emit.CplK.Q :=\n  Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d [])\n\n'
+              % P.j[k])
         d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
                      'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i]))) for i in range(len(ws)))
         d += ('/-- `%s`: the named values at the entry. -/\n' % k +
@@ -215,6 +217,7 @@ def texts(P, k, header, guest, sig_imports, site):
     out[os.path.join(guest, 'Pack', pack, 'EmitD.lean')] = (
         header(base + 'EmitD', 'The verified emitter\'s choices, context and windows of `%s`.' % k) +
         'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Data.Pows\n' % ('WinC' if kc else 'Win') +
+        ('public import LeanVM.Guest.Data.CplArms\n' if kc else '') +
         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
         'meta import LeanVM.Guest.DataLit\n\nset_option maxRecDepth 100000\n\n' + ns + data + d + end)
     # the windows, in modules of about `PER_MODULE` instructions

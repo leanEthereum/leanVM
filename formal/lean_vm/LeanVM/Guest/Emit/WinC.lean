@@ -83,7 +83,7 @@ end Prefix
 namespace CplK
 
 /-- The companion under output `o` and obligations `t` added before: its base's. -/
-def CS.ap (o : List EInstr) (t : List (ℕ × Imm)) (c : CS) : CS := ⟨c.cnt, c.base.app o t, c.nm, c.ok⟩
+def CS.ap (o : List EInstr) (t : List (ℕ × Imm)) (c : CS) : CS := ⟨c.cnt, c.base.app o t, c.nm, c.ok, c.ac, c.pend⟩
 
 /-- A pair under output `o` and obligations `t` added before. -/
 def pap (o : List EInstr) (t : List (ℕ × Imm)) (p : St × CS) : St × CS := (p.1.app o t, p.2.ap o t)
@@ -92,7 +92,7 @@ theorem pap_mk (o : List EInstr) (t : List (ℕ × Imm)) (st : St) (c : CS) : pa
   rfl
 
 theorem CS.ap_nil (c : CS) : c.ap [] [] = c := by
-  obtain ⟨k, b, nm, ok⟩ := c; simp [CS.ap, St.app_nil]
+  obtain ⟨k, b, nm, ok, ac, pend⟩ := c; simp [CS.ap, St.app_nil]
 
 theorem CS.ap_ap (o o' : List EInstr) (t t' : List (ℕ × Imm)) (c : CS) : (c.ap o t).ap o' t' = c.ap (o ++ o') (t ++ t') := by
   simp [CS.ap, St.app_app]
@@ -132,8 +132,8 @@ theorem stmt_ap (u : Core.Stmt) {st st' : St} (c : CS) (hb : Grows c.base st') :
 theorem iteIn_ap (cv : Core.V) {st st2 : St} (c : CS) (hb : Grows c.base st2) :
     (H).iteIn cv (st.app o tb) (st2.app o tb) (c.ap o tb) = ((H).iteIn cv st st2 c).ap o tb := by
   show (⟨spanAdd (c.base.app o tb) (st2.app o tb) c.cnt, st2.app o tb, addN q c.nm [cv],
-    c.ok && iteOk X cl q (pop (st.app o tb)).1 cv⟩ : CS) = ⟨spanAdd c.base st2 c.cnt, st2.app o tb, addN q c.nm [cv],
-    c.ok && iteOk X cl q (pop st).1 cv⟩
+    c.ok && iteOk X cl q (pop (st.app o tb)).1 cv, c.ac, 0⟩ : CS) = ⟨spanAdd c.base st2 c.cnt, st2.app o tb,
+    addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv, c.ac, 0⟩
   rw [pop_app, spanAdd_app hb]
 
 theorem iteElse_ap (sA sA' : St) (c2 cA : CS) (o' : List EInstr) (t' : List (ℕ × Imm)) :
@@ -145,15 +145,17 @@ theorem iteEnd1_ap (sA : St) (c2 cA : CS) (o' : List EInstr) (t' : List (ℕ × 
 theorem iteEnd_ap {sA sA' : St} (c2 cA cB : CS) (h : Grows sA sA') :
     (H).iteEnd (sA.app o tb) (sA'.app o tb) (c2.ap o tb) (cA.ap o tb) (cB.ap o tb) =
       ((H).iteEnd sA sA' c2 cA cB).ap o tb := by
-  show (⟨C6.max (spanAdd (sA.app o tb) (sA'.app o tb) cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok⟩ : CS) =
-    ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok⟩
+  show (⟨C6.max (spanAdd (sA.app o tb) (sA'.app o tb) cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩ : CS) =
+    ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩
   rw [spanAdd_app h]
 
 theorem matchIn_ap (x : Core.V) {st st2 : St} (c : CS) (hb : Grows c.base st2) :
     (H).matchIn x (st.app o tb) (st2.app o tb) (c.ap o tb) = ((H).matchIn x st st2 c).ap o tb := by
   show (⟨spanAdd (c.base.app o tb) (st2.app o tb) c.cnt, st2.app o tb, c.nm,
-    c.ok && matchOk X cl q (pop (st.app o tb)).1 c.nm x⟩ : CS) = ⟨spanAdd c.base st2 c.cnt, st2.app o tb, c.nm,
-    c.ok && matchOk X cl q (pop st).1 c.nm x⟩
+    c.ok && matchOk X cl q (pop (st.app o tb)).1 c.pend c.nm x && (chainStep X cl q (pop (st.app o tb)).1 c.nm x).1,
+    armList q x, (chainStep X cl q (pop (st.app o tb)).1 c.nm x).2⟩ : CS) = ⟨spanAdd c.base st2 c.cnt, st2.app o tb, c.nm,
+    c.ok && matchOk X cl q (pop st).1 c.pend c.nm x && (chainStep X cl q (pop st).1 c.nm x).1, armList q x,
+    (chainStep X cl q (pop st).1 c.nm x).2⟩
   rw [pop_app, spanAdd_app hb]
 
 theorem armIn_ap (c0 r : CS) : (H).armIn (c0.ap o tb) (r.ap o tb) = ((H).armIn c0 r).ap o tb := rfl
@@ -161,15 +163,14 @@ theorem armIn_ap (c0 r : CS) : (H).armIn (c0.ap o tb) (r.ap o tb) = ((H).armIn c
 theorem armOut_ap {sA sJ : St} (c0 r a : CS) (h : Grows sA sJ) :
     (H).armOut (sA.app o tb) (sJ.app o tb) (c0.ap o tb) (r.ap o tb) (a.ap o tb) =
       ((H).armOut sA sJ c0 r a).ap o tb := by
-  show (⟨C6.max r.cnt (spanAdd (sA.app o tb) (sJ.app o tb) a.cnt), sJ.app o tb, c0.nm, a.ok⟩ : CS) =
-    ⟨C6.max r.cnt (spanAdd sA sJ a.cnt), sJ.app o tb, c0.nm, a.ok⟩
-  rw [spanAdd_app h]
+  simp only [hooks, CS.ap]
+  rcases r.ac with _ | ⟨b, bs⟩ <;> simp only [spanAdd_app h]
 
 theorem matchOut_ap (c r : CS) : (H).matchOut (c.ap o tb) (r.ap o tb) = ((H).matchOut c r).ap o tb := rfl
 
 theorem nil_ap {st : St} (c : CS) (hb : Grows c.base st) : (H).nil (st.app o tb) (c.ap o tb) = ((H).nil st c).ap o tb := by
-  show (⟨spanAdd (c.base.app o tb) (st.app o tb) c.cnt, st.app o tb, c.nm, c.ok⟩ : CS) =
-    ⟨spanAdd c.base st c.cnt, st.app o tb, c.nm, c.ok⟩
+  show (⟨spanAdd (c.base.app o tb) (st.app o tb) c.cnt, st.app o tb, c.nm, c.ok, c.ac, 0⟩ : CS) =
+    ⟨spanAdd c.base st c.cnt, st.app o tb, c.nm, c.ok, c.ac, 0⟩
   rw [spanAdd_app hb]
 
 theorem force_ap (c : CS) : (H).force (c.ap o tb) = ((H).force c).ap o tb := by
@@ -300,6 +301,7 @@ theorem aConsH_ap (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope) (ent : 
   cases as.isEmpty <;> rcases nx with _ | ⟨en2, _ | ⟨xn, _ | ⟨nf, nx⟩⟩⟩ <;>
     dsimp only [Bool.cond_true, Bool.cond_false] <;> (try simp only [put_app]) <;> rw [armOut_ap] <;> (try rw [hs]) <;>
     first
+    | (rw [(armOut_spec X cl np q _ _ _ _ _).1]; exact Grows.refl _)
     | rfl
     | exact Grows.refl _
     | exact (adv_put _ _).gr
@@ -351,9 +353,9 @@ theorem walkPH_ap : ∀ (ss : List Core.Stmt), ApW o tb (walkPH H X cl fs np ss)
 
 /-- `walkPH_ap` from a companion based at the state. -/
 theorem walkPH_ap₀ (ss : List Core.Stmt) (st : St) (k : C6) (nm : ℕ) (ok : Bool) :
-    walkPH H X cl fs np ss ((st.app o tb), (⟨k, st, nm, ok⟩ : CS).ap o tb) =
-      pap o tb (walkPH H X cl fs np ss (st, ⟨k, st, nm, ok⟩)) :=
-  walkPH_ap X loc np q fs o tb ss st ⟨k, st, nm, ok⟩ (Grows.refl st)
+    walkPH H X cl fs np ss ((st.app o tb), (⟨k, st, nm, ok, [], 0⟩ : CS).ap o tb) =
+      pap o tb (walkPH H X cl fs np ss (st, ⟨k, st, nm, ok, [], 0⟩)) :=
+  walkPH_ap X loc np q fs o tb ss st ⟨k, st, nm, ok, [], 0⟩ (Grows.refl st)
 
 end Walk
 
@@ -400,8 +402,8 @@ rest `R` and the companion of counts `k` and named values `nm` based there, ends
 passing. -/
 def WinEqC (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (b : List Core.Stmt) (L : St) (k : CplK.C6) (nm : ℕ)
     (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' : ℕ) (W : List EInstr) (T : List (ℕ × Imm)) : Prop :=
-  walkPH (CplK.hooks X cl np q) X cl fs np b (L.setSites (ch ++ R), ⟨k, L.setSites (ch ++ R), nm, true⟩) =
-    ((L'.setSites R).app W T, ⟨k', (L'.setSites R).app W T, nm', true⟩)
+  walkPH (CplK.hooks X cl np q) X cl fs np b (L.setSites (ch ++ R), ⟨k, L.setSites (ch ++ R), nm, true, [], 0⟩) =
+    ((L'.setSites R).app W T, ⟨k', (L'.setSites R).app W T, nm', true, [], 0⟩)
 
 /-- **Windows on pairs**: `WinsR`'s, each window's equation on pairs (`WinEqC`). -/
 def WinsRC (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (body : List Core.Stmt)
@@ -441,8 +443,8 @@ theorem winsRC_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q 
       (((a, c, L, ch, W0, T0), k, nm) :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE) → ∀ o t, ∃ W T,
         walkPH (hooks X (cellOf loc) np q) X (cellOf loc) fs np (seg body a aE)
             (pap o t (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ws)),
-              ⟨k, L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ws)), nm, true⟩)) =
-          pap (W ++ o) (T ++ t) (LE.setSites chE, ⟨kE, LE.setSites chE, nmE, true⟩) ∧ a ≤ aE
+              ⟨k, L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ws)), nm, true, [], 0⟩)) =
+          pap (W ++ o) (T ++ t) (LE.setSites chE, ⟨kE, LE.setSites chE, nmE, true, [], 0⟩) ∧ a ≤ aE
   | [], a, c, L, ch, W0, T0, k, nm, aE, cE, LE, chE, WE, TE, kE, nmE, _, hl, o, t => by
     simp only [List.getLast?_singleton, Option.some.injEq, Prod.mk.injEq] at hl
     obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩ := hl
@@ -461,9 +463,9 @@ theorem winsRC_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q 
     refine ⟨W2 ++ W0, T2 ++ T0, ?_, le_trans ha ha'⟩
     rw [← seg_append body ha ha', walkPH_append, hs, pap_mk, walkPH_ap₀, hw,
       show (((L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws))).app W0 T0,
-        (⟨k', (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws))).app W0 T0, nm', true⟩ : CplK.CS)) :
+        (⟨k', (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws))).app W0 T0, nm', true, [], 0⟩ : CplK.CS)) :
           St × CplK.CS) = pap W0 T0 (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws)),
-            ⟨k', L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws)), nm', true⟩) from rfl,
+            ⟨k', L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws)), nm', true, [], 0⟩) from rfl,
       pap_pap, pap_mk, walkPH_ap₀, h1, pap_pap,
       List.append_assoc, List.append_assoc]
 
@@ -478,40 +480,40 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
     {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE : ℕ}
     (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
     (hs : A.sites = sitesOfC (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN (qOf cf A P selfs) 0 cf.params) :: ws))
-    (hw : WinsRC X jt (cellOf T) A.fs cf.params.length (qOf cf A P selfs) cf.body C
-      (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs) 0 cf.params) :: ws))
-    (hl : (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs) 0 cf.params) ::
+      addN (qOf cf A P selfs acs) 0 cf.params) :: ws))
+    (hw : WinsRC X jt (cellOf T) A.fs cf.params.length (qOf cf A P selfs acs) cf.body C
+      (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params) :: ws))
+    (hl : (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params) ::
       ws).getLast? = some ((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE))
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
-    (hr : (acs.isEmpty && B2C.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
+    (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
       retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T) && C6.le kE P.pmax) = true)
     (hB : Nat.beq (lNil LE).bad 0 = true) :
     emitOkK2CL X jt cf A code true Cs ss P acs selfs T = true := by
   simp only [Bool.and_eq_true] at hr
-  obtain ⟨⟨⟨⟨⟨⟨hacs, hlast⟩, hfp⟩, hret⟩, har⟩, hent⟩, hpm⟩ := hr
+  obtain ⟨⟨⟨⟨⟨hlast, hfp⟩, hret⟩, har⟩, hent⟩, hpm⟩ := hr
   have hl0 : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN (qOf cf A P selfs) 0 cf.params) :: ws).map (·.1)).getLast? = some (aE, (C.length, 0), LE, chE, WE, TE) := by
+      addN (qOf cf A P selfs acs) 0 cf.params) :: ws).map (·.1)).getLast? = some (aE, (C.length, 0), LE, chE, WE, TE) := by
     rw [List.getLast?_map, hl]; rfl
   have hfin := finalOk_of_winsR (fresh := true) hcode hs (winsR_of_winsRC _ _ _ _ _ _ _ _ _ hw) hl0 ha hE
     (by rw [hB]; rfl)
-  obtain ⟨W, T', h1, -⟩ := winsRC_spec X jt T A.fs cf.params.length (qOf cf A P selfs) cf.body C ws 0 (0, 0) _ ch0 W0 T0
-    {} (addN (qOf cf A P selfs) 0 cf.params) aE _ LE chE WE TE kE nmE hw hl [] []
+  obtain ⟨W, T', h1, -⟩ := winsRC_spec X jt T A.fs cf.params.length (qOf cf A P selfs acs) cf.body C ws 0 (0, 0) _ ch0 W0 T0
+    {} (addN (qOf cf A P selfs acs) 0 cf.params) aE _ LE chE WE TE kE nmE hw hl [] []
   have hb : seg cf.body 0 aE = cf.body := by subst ha; simp [seg]
   rw [hb, pap_nil, List.append_nil, List.append_nil, ← hs, ← init_setSites] at h1
-  have hc0 : c0Of cf A X (qOf cf A P selfs) = ⟨{}, init cf.params.length X.main A.fp0 A.sites,
-      addN (qOf cf A P selfs) 0 cf.params, true⟩ := rfl
-  show (acs.isEmpty && B2C.lastOkC cf.body &&
-    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) && locOk T A.locs &&
+  have hc0 : c0Of cf A X (qOf cf A P selfs acs) = ⟨{}, init cf.params.length X.main A.fp0 A.sites,
+      addN (qOf cf A P selfs acs) 0 cf.params, true, [], 0⟩ := rfl
+  show (B2C.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) && locOk T A.locs &&
     ((fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code true q.1.1 && finalC P q.1.2 && q.2)
-        (walkCutsH (hooks X (cellOf T) cf.params.length (qOf cf A P selfs)) X (cellOf T) A.fs cf.params.length cf.body 0
-          X.cuts true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
+        (walkCutsH (hooks X (cellOf T) cf.params.length (qOf cf A P selfs acs)) X (cellOf T) A.fs cf.params.length cf.body 0
+          X.cuts true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))) &&
       retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T))) = true
   rw [hX, walkCutsH_noCuts]
   dsimp only
   rw [walkLH_fst, hc0, walkLH_walkPH, h1]
-  simp only [pap, hacs, hlast, hfp, hT, hfin, hret, har, hent, Bool.and_true, Bool.true_and]
+  simp only [pap, hlast, hfp, hT, hfin, hret, har, hent, Bool.and_true, Bool.true_and]
   show (true && C6.le (spanAdd ((LE.setSites chE).app W T') ((LE.setSites chE).app W T') kE) P.pmax) = true
   rw [spanAdd_self, hpm]
   rfl

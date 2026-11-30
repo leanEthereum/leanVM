@@ -106,7 +106,7 @@ class Packs:
         self.j = {k: i + 1 for i, k in enumerate(self.order)}
         self.n = len(self.order)
         # the functions whose `match`es count arms apart (`Data.cplArms`), by index; completeness's checks, by function
-        self.arms = K.arms_of()
+        self.arms = K.cpl_arms()
         self.kcs = {}
         import data as BD
         # each function's certificate's callees, by index (`Cert.callees`), and the module of each `sig`
@@ -135,7 +135,7 @@ class Packs:
         """Function `k` passes completeness's checks (`Emit.emitOkK2C`): its `emit_cpl` decides them with the
         emitter's."""
         if k not in self.kcs:
-            self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
+            self.kcs[k] = K.kc_ok(self.prog, k, self.arms.get(self.j[k]))
         return self.kcs[k]
 
     def selfs_of(self, k):

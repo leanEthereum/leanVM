@@ -29,7 +29,7 @@ open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 namespace CplK
 
 theorem forceC_eq (c : CS) : forceC c = c := by
-  obtain ⟨⟨a, b, d, e, f, g⟩, base, nm, ok⟩ := c
+  obtain ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩ := c
   simp only [forceC, nseqK_eq, bseqK_eq]
 
 /-- The path's count at `st` past the companion's base. -/
@@ -48,7 +48,7 @@ variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
 
 theorem hooks_stmt (t : Core.Stmt) (st st' : St) (c : CS) : (hooks X cl np q).stmt t st st' c =
     ⟨spanAdd c.base st' c.cnt, st', (stmtStep X cl np q (pop st).1 c.nm st' t).2,
-      c.ok && plumbsOk X q (pop st).1.pre && (stmtStep X cl np q (pop st).1 c.nm st' t).1⟩ := rfl
+      c.ok && plumbsOk X q (pop st).1.pre && (stmtStep X cl np q (pop st).1 c.nm st' t).1, c.ac, 0⟩ := rfl
 
 /-- The companion's verdict falls and its count grows from `c` at `st` to `c'` at `st'`, `c'`'s base
 before `st'`. -/
@@ -76,8 +76,8 @@ theorem cnt_le_eff (c : CS) (st : St) (op : Opcode) : c.cnt.f op ≤ Eff c st op
 
 /-- A rebase onto `s` past `c`'s state. -/
 theorem mono_rebase {c : CS} {st s s' : St} (hb : Grows c.base st) (h : Grows st s) (hs' : Grows s s')
-    (nm : ℕ) (ok : Bool) (hok : ok = true → c.ok = true) :
-    Mono c st ⟨spanAdd c.base s c.cnt, s, nm, ok⟩ s' := by
+    (nm : ℕ) (ok : Bool) (hok : ok = true → c.ok = true) {ac : List (List ℕ)} {pend : ℕ} :
+    Mono c st ⟨spanAdd c.base s c.cnt, s, nm, ok, ac, pend⟩ s' := by
   refine ⟨hok, fun op ↦ ?_, hs'⟩
   have := eff_le hb h op
   unfold Eff at this ⊢
@@ -153,6 +153,42 @@ theorem mono_sIteH (cv : Core.V) (z n : List Core.Stmt) (rz rn : St × CS → St
     have := C6.le_max_right (spanAdd (nest st2 qA.1) sA' qA.2.cnt) qB.2.cnt op
     omega
 
+/-- Past an arm: the running companion's base is past the arm, its verdict the arm's and more, its
+counts at least the running ones. -/
+theorem armOut_spec (sA sJ : St) (c0 r a : CS) :
+    ((H).armOut sA sJ c0 r a).base = sJ ∧ (((H).armOut sA sJ c0 r a).ok = true → a.ok = true) ∧
+      ∀ op, r.cnt.f op ≤ ((H).armOut sA sJ c0 r a).cnt.f op := by
+  simp only [hooks]
+  rcases r.ac with _ | ⟨b, bs⟩
+  · exact ⟨rfl, fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1, fun op ↦ C6.le_max_left _ _ op⟩
+  · exact ⟨rfl, fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1.1, fun _ ↦ le_refl _⟩
+
+/-- Past an arm, the counts of the arms to come. -/
+theorem armOut_ac (sA sJ : St) (c0 r a : CS) : ((H).armOut sA sJ c0 r a).ac = r.ac.tail := by
+  simp only [hooks]
+  rcases r.ac with _ | ⟨b, bs⟩ <;> rfl
+
+/-- Past an arm, from the running counts `r` at least the header's `c0`: the header's counts, the arm's
+from its entry companion's (`armIn`) and its closing span are at most the running counts past it and the
+arm's own counts if counted separately (the head of `ac`). -/
+theorem armOut_le (sA sJ : St) (c0 r a : CS) (hok : ((H).armOut sA sJ c0 r a).ok = true)
+    (h0 : ∀ op, c0.cnt.f op ≤ r.cnt.f op) (op : Opcode) :
+    c0.cnt.f op + (spanAdd sA sJ a.cnt).f op ≤
+      ((H).armOut sA sJ c0 r a).cnt.f op + ((H).armIn c0 r).cnt.f op + (r.ac.headD []).getD (opIdx op) 0 := by
+  revert hok
+  simp only [hooks]
+  rcases r.ac with _ | ⟨b, bs⟩
+  · intro _
+    have := C6.le_max_right r.cnt (spanAdd sA sJ a.cnt) op
+    simp only [List.isEmpty_nil, Bool.cond_true, List.headD_nil, List.getD_nil]
+    omega
+  · intro hok
+    simp only [Bool.and_eq_true] at hok
+    have := C6.le_sound hok.2 op
+    have := h0 op
+    simp only [List.isEmpty_cons, Bool.cond_false, List.headD_cons, C6.zero_f]
+    omega
+
 /-- What a `match`'s arms' walk on pairs gives the running companion, at its base. -/
 def MonoA (ra : ℕ → ℕ → ℕ → ℕ → List ℕ → Scope → St → CS → ℕ → St × CS → St × CS) : Prop :=
   ∀ first jn one fpc nx sc0 ent c0 j st c, Grows c.base st → st.pc ≤ c.base.pc →
@@ -174,7 +210,7 @@ theorem mono_sMatchH (x : Core.V) (arms : List (List Core.Stmt))
   · dsimp only
     have h2 := h1.trans (adv_matchHead X cl hm)
     have hc2 : Mono c st ((H).matchIn x st st2 c) st2 :=
-      mono_rebase hb h2.gr (Grows.refl _) _ _ fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1
+      mono_rebase hb h2.gr (Grows.refl _) _ _ fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1.1
     have key : ∀ nx, Mono c st ((H).matchIn x st st2 c)
         st2 ∧ Mono ((H).matchIn x st st2 c) st2 (ra s.tbl jn one fp nx st1.sc st2 ((H).matchIn x st st2 c) 0
           (st2, (H).matchIn x st st2 c)).2 (ra s.tbl jn one fp nx st1.sc st2 ((H).matchIn x st st2 c) 0
@@ -207,15 +243,26 @@ theorem mono_aConsH (first jn one fpc : ℕ) (nx : List ℕ) (sc0 : Scope) (ent 
   obtain ⟨hA, aA⟩ := hr (open1 sF) ((H).armIn c0 c) gF
   generalize ra (open1 sF, (H).armIn c0 c) = qA at hA aA ⊢
   have key : ∀ sJ, Mono c st ((H).armOut (nest sF qA.1) sJ c0 c qA.2) sJ := fun sJ ↦ by
-    refine ⟨fun h ↦ hA.ok h, fun op ↦ ?_, Grows.refl _⟩
-    rw [eff_base hpc, eff_base (c := (H).armOut (nest sF qA.1) sJ c0 c qA.2) (st := sJ) (le_refl _)]
-    exact C6.le_max_left _ _ op
+    obtain ⟨hb', hok', hcnt⟩ := armOut_spec X cl np q (nest sF qA.1) sJ c0 c qA.2
+    refine ⟨fun h ↦ hA.ok (hok' h), fun op ↦ ?_, by rw [hb']; exact Grows.refl _⟩
+    rw [eff_base hpc, eff_base (c := (H).armOut (nest sF qA.1) sJ c0 c qA.2) (st := sJ) (by rw [hb'])]
+    exact hcnt op
+  have key2 : ∀ sJ, Mono c st (ras (j + 1) (sJ, (H).armOut (nest sF qA.1) sJ c0 c qA.2)).2
+      (ras (j + 1) (sJ, (H).armOut (nest sF qA.1) sJ c0 c qA.2)).1 ∧
+      (ras (j + 1) (sJ, (H).armOut (nest sF qA.1) sJ c0 c qA.2)).1.pc ≤
+        (ras (j + 1) (sJ, (H).armOut (nest sF qA.1) sJ c0 c qA.2)).2.base.pc := fun sJ ↦ by
+    have hb' := (armOut_spec X cl np q (nest sF qA.1) sJ c0 c qA.2).1
+    obtain ⟨h1, h2⟩ := hs sJ ((H).armOut (nest sF qA.1) sJ c0 c qA.2) (by rw [hb']; exact Grows.refl _) (by rw [hb'])
+    exact ⟨(key sJ).trans h1, h2⟩
   cases as.isEmpty with
-  | true => exact ⟨key _, le_refl _⟩
+  | true =>
+    have key3 : ∀ sJ, sJ.pc ≤ ((H).armOut (nest sF qA.1) sJ c0 c qA.2).base.pc := fun sJ ↦ by
+      rw [(armOut_spec X cl np q (nest sF qA.1) sJ c0 c qA.2).1]
+    exact ⟨key _, key3 _⟩
   | false =>
     dsimp only [Bool.cond_false]
-    obtain ⟨h1, h2⟩ := hs _ ((H).armOut (nest sF qA.1) _ c0 c qA.2) (Grows.refl _) (le_refl _)
-    exact ⟨(key _).trans (h1.trans (Mono.grow' h1.base (Keeps.grows ⟨rfl, rfl⟩) (by rfl) (by rfl) (by rfl))), h2⟩
+    obtain ⟨h1, h2⟩ := key2 _
+    exact ⟨h1.trans (Mono.grow' h1.base (Keeps.grows ⟨rfl, rfl⟩) (by rfl) (by rfl) (by rfl)), h2⟩
 
 mutual
 theorem mono_walkLH : ∀ (ss : List Core.Stmt), MonoW (walkLH H X cl fs np ss)

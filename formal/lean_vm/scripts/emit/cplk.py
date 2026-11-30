@@ -1,8 +1,8 @@
 """Which functions pass `Emit.emitOkKC` beyond `emitOkK` (`Emit/CplK.lean`): a Python mirror of completeness's
 checks, run on the Python emitter's states. `kc_ok(prog, k)` is true only when every check the kernel decides holds:
-no separately counted arms, the body returning only at its end (`lastOkC`), a loop helper's own frame pointer a
-fixed cell, and the companion's verdict (`finalC`): each statement's checks at its site and every path's counts
-within `pmax`. The plumbing data (`B2C.Plumb`) and the self cells are read off the packs' `Bundle.lean`.
+the body returning only at its end (`lastOkC`), a loop helper's own frame pointer a fixed cell, and the companion's
+verdict (`finalC`): each statement's checks at its site, each separately counted arm (`Data.cplArms`) within its
+counts, and every path's other counts within `pmax`. The plumbing data (`B2C.Plumb`) and the self cells are read off the packs' `Bundle.lean`.
 
 Usage: python3 -I scripts/emit/cplk.py [--only F ...]  (prints the functions that fail and why)"""
 import ast
@@ -127,9 +127,11 @@ def _atom_uses(a):
 class Chk(E.Emitter):
     """The emitter, its statements checked as `CplK.hooks` does."""
 
-    def setup(self, prog, k, P, body):
+    def setup(self, prog, k, P, body, acs=None):
         D = prog.D
         self.why = []
+        # the `match`es counted separately: each arm's counts, by selector
+        self.acs = acs or {}
         self.P = P
         self.stat = {}
         for c, w in P['stat']:
@@ -337,6 +339,8 @@ class Chk(E.Emitter):
         return tot
 
     def cnt_s(self, x, p, q, out):
+        """`CplK.hooks`' counts of statement `x` (offsets `p` to `q`): a counted arm adds nothing, its counts and
+        closing jumps checked against its row of `Data.cplArms`."""
         if x[0] == 'ite':
             z, n = x[2], x[3]
             za, zb, _ = self.spans[id(z)]
@@ -350,11 +354,17 @@ class Chk(E.Emitter):
             if not arms:
                 return _cnt(out, p, q)
             hd = _cnt(out, p, self.spans[id(arms[0])][0])
+            cs = self.acs.get(x[1], [])
             best = [0] * 6
             for j, arm in enumerate(arms):
                 aa, ab, _ = self.spans[id(arm)]
-                nxt = self.spans[id(arms[j + 1])][0] if j + 1 < len(arms) else ab
-                best = _max(best, _add(self.cnt_l(arm, out), _cnt(out, ab, nxt)))
+                nxt = self.spans[id(arms[j + 1])][0] if j + 1 < len(arms) else q
+                a = _add(self.cnt_l(arm, out), _cnt(out, ab, nxt))
+                if j < len(cs):
+                    if any(a[i] > (cs[j][i] if i < len(cs[j]) else 0) for i in range(6)):
+                        self.bad(('arm', x[1], j, a, cs[j]))
+                else:
+                    best = _max(best, a)
             return _add(hd, best)
         return _cnt(out, p, q)
 
@@ -402,8 +412,9 @@ def _no_ret(stmts):
     return True
 
 
-def why_not(prog, k, j_arms):
-    """Why function `k` fails `emitOkKC` beyond `emitOkK` (`[]` when it passes)."""
+def why_not(prog, k, acs=None):
+    """Why function `k` fails `emitOkKC` beyond `emitOkK` (`[]` when it passes); `acs`: its counted arms
+    (`cpl_arms`)."""
     D = prog.D
     if not hasattr(prog, '_plumbs'):
         prog._plumbs = plumbs()
@@ -415,35 +426,42 @@ def why_not(prog, k, j_arms):
     X = prog.ctx(k)
     sites, fp0 = G.choices(prog, k)
     why = []
-    if j_arms:
-        why.append(('cplArms',))
     if not (body and body[-1][0] == 'ret' and _no_ret(body[:-1])):
         why.append(('lastOkC',))
     em = Chk(X, c['locs'], D['fs'][k], len(params))
-    em.setup(prog, k, P, body)
+    em.setup(prog, k, P, body, acs)
     if fp0 and not em.stat_fpg(fp0, 0):
         why.append(('fp0',))
     st = em.init(sites, fp0)
     em.emit_l(body, st)
+    cnt = em.cnt_l(body, st.out)
     why += em.why
     _sel_l(body, set(params), why)
-    cnt = em.cnt_l(body, st.out)
     pm = P['pmax']
     if any(cnt[i] > (pm[i] if i < len(pm) else 0) for i in range(6)):
         why.append(('pmax', cnt, pm))
     return why
 
 
-def kc_ok(prog, k, j_arms=False):
-    return not why_not(prog, k, j_arms)
+def kc_ok(prog, k, acs=None):
+    return not why_not(prog, k, acs)
+
+
+def cpl_arms():
+    """The separately counted arms (`Data.cplArms`): by function index, by selector, each arm's counts."""
+    t = open(os.path.join(LEAN_VM, 'LeanVM/Guest/Data/CplArms.lean')).read()
+    defs = {}
+    for m in re.finditer(r'noncomputable def (cplArms\d+_\d+) : List \(List ℕ\) :=\n  \((.*?)\[\]\)', t, re.S):
+        defs[m.group(1)] = [[int(v) for v in r.split(',')] for r in re.findall(r'\[([\d, ]+)\]', m.group(2))]
+    blk = t[t.index('def cplArms :'):]
+    rows = re.findall(r'^  (\[.*?\])[,\]]', blk, re.M)
+    return {i: {int(x): defs[d] for x, d in re.findall(r'\((\d+), (cplArms\d+_\d+)\)', r)}
+            for i, r in enumerate(rows) if r != '[]'}
 
 
 def arms_of():
     """The functions with separately counted arms (`Data.cplArms`), by index."""
-    t = open(os.path.join(LEAN_VM, 'LeanVM/Guest/Data/CplArms.lean')).read()
-    blk = t[t.index('def cplArms :'):]
-    rows = re.findall(r'^  (\[.*?\])[,\]]', blk, re.M)
-    return {i for i, r in enumerate(rows) if r != '[]'}
+    return set(cpl_arms())
 
 
 def main(argv):
@@ -451,13 +469,13 @@ def main(argv):
     prog = G.Prog(G.load())
     D = prog.D
     order = sorted(D['core'], key=lambda k: D['comp'][k]['entry'])
-    arms = arms_of()
+    arms = cpl_arms()
     n = bad = 0
     for i, k in enumerate(order):
         if only and k not in only:
             continue
         n += 1
-        w = why_not(prog, k, (i + 1) in arms)
+        w = why_not(prog, k, arms.get(i + 1))
         if w:
             bad += 1
             print('%s: %s' % (k, w[:3]))

@@ -47,6 +47,7 @@ structure SEnv (j : ℕ) (X : Ctx) (cl : V → ℕ) (q : Q) (fin : St) (σ : Val
   loop : q.loop = (coreOf j).loop
   name : q.name = (coreOf j).id
   selfs : ∀ f o, o ∈ selfsOf q.selfs f → o ∈ selfCells f
+  acs : q.acs = listElementOrDefault Data.cplArms j []
   walk : walk σ (coreOf j).body = .ret es vs
   last : lastOkC (coreOf j).body = true
   j1 : 1 ≤ j
