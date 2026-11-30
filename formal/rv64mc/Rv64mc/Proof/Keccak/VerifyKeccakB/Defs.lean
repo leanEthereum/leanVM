@@ -6,17 +6,17 @@
   (`kA` to `kO`), its callees' second contracts with their heap use (the forms the `Table` theorems give), the entry's
   facts with no abort (`CtxB`), what every part carries besides `VerifyKeccakT`'s invariants (`XK`: `NEXT` within a
   running bound and no ground challenge waiting), the invariants at the parts' joins (`EInvB`, `I214B`, `I326B`,
-  `I441B`, `I512B`, the epilogue's `FInvB`) and the postcondition with no abort (`PostX`, `PostB`).
+  `I441B`, `I512B`, the epilogue's `FInvB`) and the postcondition with no abort (`PostX`, `PostXL`, `PostB`).
 
   ## Main definitions
 
   * `bCc`, `bSa`, `kA` .. `kO`, `vkB`, `vkBudget`, `GbW`, `GcW`, `SasW`, `NxW`, `CcW`, `AlW`, `BmW`, `DtW`, `VlW`,
-    `OpW`, `McW`, `MlW`, `CtxB`, `XK`, `PostX`, `PostB`, `EInvB`, `I214B`, `I326B`, `I441B`, `I512B`, `FInvB`
+    `OpW`, `McW`, `MlW`, `CtxB`, `XK`, `PostX`, `PostXL`, `PostB`, `EInvB`, `I214B`, `I326B`, `I441B`, `I512B`, `FInvB`
 
   ## Main results
 
   * `k_vals`, `tag_lt`, `tag_notIn`, `tag_store`, `tag_fresh`, `tag_res`, `xk_store`, `xk_mono`, `xk_call`, `sp_at`,
-    `ret_okB`
+    `postXL_of`, `ret_okB`
 -/
 
 import Rv64mc.Proof.Keccak.VerifyKeccakT.Entry
@@ -103,8 +103,9 @@ def kO (n d : Nat) : Nat := kN n d + bMl
     the point's first `n - 1`, the slot: `n + 9` elements). -/
 def vkB (n d : Nat) : Nat := kO n d + bCc (n + 9) 3
 
-/-- `vkB` at the entry (`HoldsT.within`'s form): `n = instance.len - 3`, `d = depth`. -/
-def vkBudget (regs : Reg → Word) (_m : MachineState) : Nat := vkB ((regs .x15).toNat - 3) (regs .x13).toNat
+/-- `vkB` at the entry (`HoldsT.within`'s form): `n = log_steps - 3` (`a2`), `d = depth`. The parts read it as
+    `instance.len - 3` (`nK`): the shape's check returns `Err` before any call unless the two are equal. -/
+def vkBudget (regs : Reg → Word) (_m : MachineState) : Nat := vkB ((regs .x12).toNat - 3) (regs .x13).toNat
 
 theorem bOp_val : bOp = 649177 := by
   simp only [bOp, OpenB.feoB, OpenB.scB, OpenB.eq1B, OpenB.eq6B, Field.ScaledNewB.scaledBudget,
@@ -210,7 +211,7 @@ structure CtxB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop where
 def XK (env : Env) (regs : Reg → Word) (m : MachineState) (c : Nat) (M : MachineState) : Prop :=
   (env.next M).toNat ≤ (env.next m).toNat + c ∧ M.getMem (regs .x11) = 0#64
 
-/-- **The postcondition's addition with no abort**: unless the result holds `Err`, no ground challenge waiting, the
+/-- **What the parts give at the epilogue**: unless the result holds `Err`, no ground challenge waiting, the
     inputs' point of `instance.len + 6` elements (`low`, the point's first `instance.len - 4`, the slot's `6`), `64`
     slices, and, unless `None`, the outputs' point of `instance.len + 6` elements (`instance`, the slot). -/
 def PostX (regs : Reg → Word) (m' : MachineState) : Prop :=
@@ -220,9 +221,26 @@ def PostX (regs : Reg → Word) (m' : MachineState) : Prop :=
       (m'.getMem (regs .x10 + 48#64) ≠ 18446744073709551615#64 →
         (m'.getMem (regs .x10 + 64#64)).toNat = (regs .x15).toNat + 6)
 
-/-- The postcondition with no abort: `VerifyKeccakT.PostT` and `PostX`. -/
+/-- **The postcondition's addition with no abort**: `PostX` in `log_steps` (`a2`): unless the result holds `Err`, no
+    ground challenge waiting, the inputs' point of `log_steps + 6` elements, `64` slices, and, unless `None`, the
+    outputs' point of `log_steps + 6` elements. -/
+def PostXL (regs : Reg → Word) (m' : MachineState) : Prop :=
+  m'.getMem (regs .x10) ≠ 18446744073709551615#64 →
+    m'.getMem (regs .x11) = 0#64 ∧ (m'.getMem (regs .x10 + 16#64)).toNat = (regs .x12).toNat + 6 ∧
+      (m'.getMem (regs .x10 + 40#64)).toNat = 64 ∧
+      (m'.getMem (regs .x10 + 48#64) ≠ 18446744073709551615#64 →
+        (m'.getMem (regs .x10 + 64#64)).toNat = (regs .x12).toNat + 6)
+
+/-- `PostX` is `PostXL` once `instance.len = log_steps`. -/
+theorem postXL_of {regs : Reg → Word} {m' : MachineState} (hx : regs .x15 = regs .x12) (h : PostX regs m') :
+    PostXL regs m' := by
+  unfold PostX at h
+  rw [hx] at h
+  exact h
+
+/-- The postcondition with no abort: `VerifyKeccakT.PostT` and `PostXL`. -/
 def PostB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
-  PostT env regs m r' m' ∧ PostX regs m'
+  PostT env regs m r' m' ∧ PostXL regs m'
 
 /-- **After the prologue's stores** (label 14): `EInv`, `NEXT` and the tag as at the entry. -/
 def EInvB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (R : Reg → Word) (M : MachineState) :
@@ -381,16 +399,16 @@ theorem sp_at (hCB : CtxB env regs m) (hC : Ctx env top regs m) (hB : BaseM env 
     omega
 
 set_option rv_sym.heap true in
-/-- **The epilogue and the return** (`VerifyKeccakT.ret_ok`), `PostX` given apart (`hk` curried, so that the
-    executor does not try it). -/
+/-- **The epilogue and the return** (`VerifyKeccakT.ret_ok`) from `FInv` and `PostXL`, `PostXL` given apart (`hk`
+    curried, so that the executor does not try it). -/
 theorem ret_okB (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L))
     {need : Nat} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
     {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (PostT env) Out ret top regs m r' m' → PostX regs m' →
+    (hk : ∀ r' m', HoldsT.post env (PostT env) Out ret top regs m r' m' → PostXL regs m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hstk : env.stackLimit.toNat + need ≤ top.toNat) (hn : 2544 ≤ need) (hal : top.toNat % 16 = 0)
     (hW : Windows env top m) (h2 : regs .x2 = top) :
-    ∀ R M, FInvB env ret top regs m R M →
+    ∀ R M, FInv env ret top regs m R M ∧ PostXL regs M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 130, ret, top⟩ :: rest, R, M⟩ := by
   intro R M ⟨⟨hR, ⟨hM, hT, hO, hP⟩, hRes⟩, hx⟩
   have hlim : env.stackLimit.toNat + 2544 ≤ top.toNat := by omega
