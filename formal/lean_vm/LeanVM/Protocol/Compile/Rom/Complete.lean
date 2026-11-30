@@ -48,18 +48,18 @@ and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over t
 `missK bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof of
 work with a challenge outside `K`), or `0` once one passed (`powTerm`); a nonce that fails the
 prover's search, of a narrower grind, outside `K` or not, fails `passK` too (`nonceOk_of_passK`).
-It is `1` on a log in which the prover failed (`one_le_powPot`). A fresh permutation query keeps a
-position's term a martingale (a nonce fails with probability exactly `missK bits`,
-`avg_missK_eq`), and a position new to the log starts with its first nonce, its term averaging to
-`missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
+It is `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
+permutation query keeps a position's term a martingale (a nonce fails with probability exactly
+`missK bits`, `avg_missK_eq`), and a position new to the log starts with its first nonce, its
+term averaging to `missK bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
 potential engine of `LeanVM.Protocol.ToVCVio.Rom` turns this into the bound. No collision term
 is needed: a position's term counts the nonce inputs in the log, whoever queried them.
 
 So the bound holds with any computation in front (`prEvent_romExperiment_le_powPot`): an
 adversary `A`, then a computation `V` on its output, of `Q` queries together, where every log on
-which `V` rejects has potential at least `1` (for the honest prover then the verifier,
-`one_le_powPot_of_look`). `romComplete` is its instance with the honest prover as `A` and the
-verifier as `V`.
+which `A`'s output meets an event `E` and `V` rejects has potential at least `1` (for the honest
+prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection together.
+`romComplete` is its instance with the honest prover as `A` and the verifier as `V`.
 -/
 
 namespace LeanVM.Protocol.Compile.Rom
