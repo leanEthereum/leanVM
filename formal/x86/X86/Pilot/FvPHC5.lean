@@ -158,7 +158,7 @@ theorem post274 (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat} {ops : List (Lis
     (wk 16 (by decide)).trans c.w16, (wk 24 (by decide)).trans c.w24, (wk 40 (by decide)).trans c.w40,
     (wkN 80 4 (by decide)).trans c.w80, (hsv.1 .rbx rfl).trans c.rbx, (hsv.1 .r12 rfl).trans c.r12,
     by show lo32 (st2.data.regs.get64 .r13) = _; rw [hsv.1 .r13 rfl]; exact c.r13, (hsv.1 .rbp rfl).trans c.rbp,
-    (hsv.1 .r15 rfl).trans c.r15⟩
+    (hsv.1 .r15 rfl).trans c.r15, by have := hP.edi; unfold lo32 at this; omega⟩
 
 /-- **A new group's block** (264 to 274). -/
 theorem s264 (hp : Placed code k) (hc : FvPCalls.Calls M Kn Kc) (hpre : Pre K Kn M m) {j : Nat} {hd : List Nat}

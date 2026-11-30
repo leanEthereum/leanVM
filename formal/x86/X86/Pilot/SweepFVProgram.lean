@@ -75,7 +75,7 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   fr := hlibc.free
 
 /-- The interface's steps not yet proved (`FvPCuts.Steps` but the node's, the output's and the exit's two, the guest's
-but a hint record's dispatch, size and store into a new group, `FvPH.HLeft`). -/
+but a hint record's dispatch and size, `FvPH.HLeft`). -/
 structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
   guest : FvPH.HLeft M k K Kn Kc
   dec : FvPCuts.DecOk M k K Kn Kc
