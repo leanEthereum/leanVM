@@ -1,0 +1,7 @@
+# Wave 8, track B2c batch 8: verify_bus_balance's claims with no abort
+
+Worktree `/home/devops/leanEthereum/leanVM-t7`, branch `formal/rv64mc-boolb-b2c8`, base the B2c7 merge on `formal/rv64mc-safety`. Defence: `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/runW8b2c8/DEFENCE.md`. Read `W8common.md` (all of it, with its rules at the end), `campaign/defences/runW8b2c5.md` and `runW8b2c7.md` (48's no-abort proofs; the claims finding), the review `/tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/review/review-w8b2c7-R1.md` (its R1-4: parts over a join parameter), `notes/walk-obligations.md` (`P48B`'s claims, and `walk`'s `ClaimOk` in `Proof/WalkB/Defs.lean` on branch `formal/rv64mc-boolb-b3d`), and the pitfalls in `campaign/PROVING.md`. Build before each commit and check its exit status.
+
+## List
+
+1. A fourth no-abort contract of 48 whose post adds, unless `Err`, at most four claims each `ClaimOk` (the column words `c + 24` and point lengths `c + 16` written in part A at `Cl1`, `Cl2a` to `Cl2e`), carried through parts B and C's joins (from `C2InvB` on, `LInv`'s snapshot tied to pc 532). State the parts over a join parameter (an extra invariant `J` kept by every store and call outside the claims' words) so this contract and any later one reuse them without copying; budget `bbB` unchanged. Its `Table` theorems.
