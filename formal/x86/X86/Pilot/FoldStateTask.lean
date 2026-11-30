@@ -203,6 +203,10 @@ def newW (m : MachineData) (i j w : Nat) : BitVec 64 :=
   loW m (Wn m * i + j) w ^^^ mulE (rW m (2 * (w / 2))) (rW m (2 * (w / 2) + 1)) (sW m i j (2 * (w / 2)))
     (sW m i j (2 * (w / 2) + 1)) (w % 2)
 
+/-- The elements of `lows` the tasks `s..e` own: from `chunk * s` to `min (chunk * e) len`. -/
+def lo0 (m : MachineData) : Nat := Wn m * sOf m
+def lo1 (m : MachineData) : Nat := min (Wn m * eOf m) (Ln m)
+
 /-- The saves' area, the frame (32 below the aligned RSP), the stack the task may use. -/
 def SA (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 48
 def G (m : MachineData) : BitVec 64 := (SA m &&& BitVec.ofNat 64 18446744073709551584) - BitVec.ofNat 64 800
@@ -255,6 +259,49 @@ structure Pre (m : MachineData) : Prop where
   lR : Apart (loP m) (128 * Ln m) (rP m) 128
   lT : Apart (loP m) (128 * Ln m) AccReduce.T 16
 
+/-- **The precondition on the tasks' own elements**: as `Pre`, but of `lows` only the elements `lo0 .. lo1` the tasks
+own are data memory and apart from the stack (a worker's view maps no other range's). -/
+structure PreR (m : MachineData) : Prop where
+  vB : ∀ i, sOf m ≤ i → i < eOf m → Wn m * i ≤ Ln m
+  hB : ∀ i, sOf m ≤ i → i < eOf m → Cn m * i ≤ Hn m
+  kLo : 880 ≤ (rspOf m).toNat
+  kMap : Mapped m.dmem (T m) 888
+  kNw : NoWrap (T m) 888
+  cMap : Mapped m.dmem (clOf m) 56
+  cNw : NoWrap (clOf m) 56
+  pMap : Mapped m.dmem (cpOf m) 8
+  pNw : NoWrap (cpOf m) 8
+  lMap : Mapped m.dmem (loE m (lo0 m)) (128 * (lo1 m - lo0 m))
+  lNw : NoWrap (loP m) (128 * Ln m)
+  hMap : Mapped m.dmem (hiP m) (128 * Hn m)
+  hNw : NoWrap (hiP m) (128 * Hn m)
+  rMap : Mapped m.dmem (rP m) 128
+  rNw : NoWrap (rP m) 128
+  lAl : (loP m).toNat % 32 = 0
+  rAl : (rP m).toNat % 32 = 0
+  tMap : Mapped m.dmem AccReduce.T 16
+  tNw : NoWrap AccReduce.T 16
+  t0 : word m.dmem AccReduce.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  t1 : word m.dmem (AccReduce.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  cK : Apart (clOf m) 56 (T m) 888
+  pK : Apart (cpOf m) 8 (T m) 888
+  cP : Apart (clOf m) 56 (cpOf m) 8
+  lK : (loP m).toNat + 128 * lo1 m ≤ (T m).toNat ∨ (T m).toNat + 888 ≤ (loP m).toNat + 128 * lo0 m
+  hK : Apart (hiP m) (128 * Hn m) (T m) 888
+  rK : Apart (rP m) 128 (T m) 888
+  tK : Apart AccReduce.T 16 (T m) 888
+  lH : Apart (loP m) (128 * Ln m) (hiP m) (128 * Hn m)
+  lR : Apart (loP m) (128 * Ln m) (rP m) 128
+  lT : Apart (loP m) (128 * Ln m) AccReduce.T 16
+
+/-- The postcondition on the tasks' own elements: as `Post`, nothing of `lows` written but elements
+`lo0 .. lo1`. -/
+def PostR (m m' : MachineData) : Prop :=
+  (∀ i, sOf m ≤ i → i < eOf m → ∀ j < cnt m i, ∀ w < 16,
+    word m'.dmem (loE m (Wn m * i + j) + BitVec.ofNat 64 (8 * w)) = newW m i j w) ∧
+    SameOutside m.dmem m'.dmem (fun p => InRange (loE m (lo0 m)) (128 * (lo1 m - lo0 m)) p ∨ InRange (T m) 880 p) ∧
+      Saved m m'
+
 /-- The postcondition: each task's elements `lo + r * (lo + hi)`; nothing written but `lows` and the stack below the
 return address; the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
@@ -263,7 +310,7 @@ def Post (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (fun p => InRange (loP m) (128 * Ln m) p ∨ InRange (T m) 880 p) ∧ Saved m m'
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostR m st.data
 
 /-- What every point after the prologue keeps: RBP, the saves, the return address. -/
 structure Fix (m : MachineData) (st : MachineState) : Prop where
@@ -291,9 +338,10 @@ structure TF (m : MachineData) (i : Nat) (st : MachineState) : Prop where
   w96 : word st.data.dmem (G m + BitVec.ofNat 64 96) = BitVec.ofNat 64 (Ln m - Wn m * i)
   w104 : word st.data.dmem (G m + BitVec.ofNat 64 104) = BitVec.ofNat 64 (Hn m - Cn m * i)
 
-/-- Written so far: `lows` below element `x`, and the stack. -/
+/-- Written so far: `lows` from element `lo0` below element `x`, and the stack. -/
 def Fr (m : MachineData) (x : Nat) (p : BitVec 64) : Prop :=
-  ((loP m).toNat ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * x) ∨ ((T m).toNat ≤ p.toNat ∧ p.toNat < (T m).toNat + 880)
+  ((loP m).toNat + 128 * lo0 m ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * x) ∨
+    ((T m).toNat ≤ p.toNat ∧ p.toNat < (T m).toNat + 880)
 
 /-- At task `i`'s head. -/
 structure OH (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop where
@@ -402,7 +450,8 @@ structure TE (k : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop wh
 structure EX (k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 128)
   fix : Fix m st
-  frame : SameOutside m.dmem st.data.dmem (fun p => InRange (loP m) (128 * Ln m) p ∨ InRange (T m) 880 p)
+  frame : SameOutside m.dmem st.data.dmem
+    (fun p => InRange (loE m (lo0 m)) (128 * (lo1 m - lo0 m)) p ∨ InRange (T m) 880 p)
   done : ∀ i, sOf m ≤ i → i < eOf m → ∀ j < cnt m i, ∀ w < 16,
     word st.data.dmem (loE m (Wn m * i + j) + BitVec.ofNat 64 (8 * w)) = newW m i j w
 
@@ -485,7 +534,7 @@ section
 variable [XHost]
 
 /-- The places of the frame, the saves and the stack. -/
-theorem gp {m : MachineData} (hpre : Pre m) :
+theorem gp {m : MachineData} (hpre : PreR m) :
     (G m).toNat % 32 = 0 ∧ (T m).toNat ≤ (G m).toNat ∧ (G m).toNat + 800 ≤ (SA m).toNat ∧
       (SA m).toNat + 48 = (rspOf m).toNat ∧ (T m).toNat + 880 = (rspOf m).toNat ∧ (T m).toNat + 888 ≤ 2 ^ 64 := by
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
@@ -494,27 +543,48 @@ theorem gp {m : MachineData} (hpre : Pre m) :
   unfold NoWrap at k0
   omega
 
-theorem mapG {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :
+theorem mapG {m : MachineData} (hpre : PreR m) {d : DataMem} (hk : Kept m.dmem d) :
     Mapped d (G m) 800 ∧ NoWrap (G m) 800 := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   exact ⟨(mapped_sub hpre.kMap hpre.kNw (by omega) (by omega)).of_kept hk, by unfold NoWrap; omega⟩
 
-theorem lo_nat {m : MachineData} (hpre : Pre m) {x o : Nat} (hx : x < Ln m) (ho : o < 128) :
+theorem lo_nat {m : MachineData} (hpre : PreR m) {x o : Nat} (hx : x < Ln m) (ho : o < 128) :
     (loE m x + BitVec.ofNat 64 o).toNat = (loP m).toNat + 128 * x + o := by
   have h := hpre.lNw
   unfold NoWrap at h
   unfold loE
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
 
-theorem hi_nat {m : MachineData} (hpre : Pre m) {x o : Nat} (hx : x < Hn m) (ho : o < 128) :
+theorem hi_nat {m : MachineData} (hpre : PreR m) {x o : Nat} (hx : x < Hn m) (ho : o < 128) :
     (hiE m x + BitVec.ofNat 64 o).toNat = (hiP m).toNat + 128 * x + o := by
   have h := hpre.hNw
   unfold NoWrap at h
   unfold hiE
   rw [toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)]
 
+/-- The owned elements' first address. -/
+theorem lo0_nat {m : MachineData} (hpre : PreR m) (h : lo0 m < Ln m) :
+    (loE m (lo0 m)).toNat = (loP m).toNat + 128 * lo0 m := by
+  have l0 := hpre.lNw
+  unfold NoWrap at l0
+  unfold loE
+  rw [toNat_add_ofNat _ _ (by omega)]
+
+theorem lo_nw {m : MachineData} (hpre : PreR m) : NoWrap (loE m (lo0 m)) (128 * (lo1 m - lo0 m)) := by
+  unfold NoWrap
+  by_cases h : lo0 m < Ln m
+  · have l0 := hpre.lNw
+    unfold NoWrap at l0
+    have : lo1 m ≤ Ln m := Nat.min_le_right _ _
+    rw [lo0_nat hpre h]
+    omega
+  · have : lo1 m ≤ Ln m := Nat.min_le_right _ _
+    rw [show lo1 m - lo0 m = 0 by omega]
+    have := (loE m (lo0 m)).isLt
+    omega
+
 /-- A frame word keeps its value outside a write. -/
-theorem keepG {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+theorem keepG {m : MachineData} (hpre : PreR m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     {o : Nat} (ho : o + 8 ≤ 800)
     (hX : ∀ p, X p → p.toNat < (G m).toNat + o ∨ (G m).toNat + o + 8 ≤ p.toNat) :
     word d' (G m + BitVec.ofNat 64 o) = word d (G m + BitVec.ofNat 64 o) := by
@@ -523,16 +593,16 @@ theorem keepG {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 �
   exact keepW hf (by omega) fun p hp => by rw [hg]; exact hX p hp
 
 /-- `lows`' bytes. -/
-def LA (m : MachineData) (p : BitVec 64) : Prop := (loP m).toNat ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * Ln m
+def LA (m : MachineData) (p : BitVec 64) : Prop :=
+  (loP m).toNat + 128 * lo0 m ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * lo1 m
 
-theorem fix_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hF : Fix m st) {X : BitVec 64 → Prop}
+theorem fix_keep {m : MachineData} (hpre : PreR m) {st st' : MachineState} (hF : Fix m st) {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem X)
     (hX : ∀ p, X p → ((G m).toNat ≤ p.toNat ∧ p.toNat < (G m).toNat + 800) ∨ LA m p)
     (hrbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) (hdf : st'.data.df = st.data.df)
     (hk : Kept st.data.dmem st'.data.dmem) : Fix m st' := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have lK := hpre.lK
-  unfold Apart at lK
   have hw : ∀ o, o + 8 ≤ 56 → word st'.data.dmem (SA m + BitVec.ofNat 64 o) = word st.data.dmem (SA m + BitVec.ofNat 64 o) :=
     fun o ho => keepW hf (by rw [toNat_add_ofNat _ _ (by omega)]; omega) fun p hp => by
       rw [toNat_add_ofNat _ _ (by omega)]
@@ -546,11 +616,10 @@ def AvC (m : MachineData) (p : BitVec 64) : Prop :=
     ((G m).toNat + 120 ≤ p.toNat ∧ p.toNat < (G m).toNat + 800) ∨ LA m p ∨
     ((T m).toNat ≤ p.toNat ∧ p.toNat < (G m).toNat)
 
-theorem cst_keep {m : MachineData} (hpre : Pre m) {st st' : MachineState} (hC : Cst m st) {X : BitVec 64 → Prop}
+theorem cst_keep {m : MachineData} (hpre : PreR m) {st st' : MachineState} (hC : Cst m st) {X : BitVec 64 → Prop}
     (hf : SameOutside st.data.dmem st'.data.dmem X) (hX : ∀ p, X p → AvC m p) : Cst m st' := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have lK := hpre.lK
-  unfold Apart at lK
   have hw : ∀ o, 32 ≤ o → o + 8 ≤ 120 → (o + 8 ≤ 88 ∨ 112 ≤ o) →
       word st'.data.dmem (G m + BitVec.ofNat 64 o) = word st.data.dmem (G m + BitVec.ofNat 64 o) :=
     fun o h1' h2' h3' => keepG hpre hf (by omega) fun p hp => by
@@ -567,11 +636,10 @@ def AvT (m : MachineData) (p : BitVec 64) : Prop :=
   ((G m).toNat + 24 ≤ p.toNat ∧ p.toNat < (G m).toNat + 32) ∨ ((G m).toNat + 128 ≤ p.toNat ∧ p.toNat < (G m).toNat + 800) ∨
     LA m p ∨ ((T m).toNat ≤ p.toNat ∧ p.toNat < (G m).toNat)
 
-theorem tf_keep {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : MachineState} (hT : TF m i st)
+theorem tf_keep {m : MachineData} (hpre : PreR m) {i : Nat} {st st' : MachineState} (hT : TF m i st)
     {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X) (hX : ∀ p, X p → AvT m p) : TF m i st' := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have lK := hpre.lK
-  unfold Apart at lK
   have hw : ∀ o, 88 ≤ o → o + 8 ≤ 128 →
       word st'.data.dmem (G m + BitVec.ofNat 64 o) = word st.data.dmem (G m + BitVec.ofNat 64 o) :=
     fun o h1' h2' => keepG hpre hf (by omega) fun p hp => by
@@ -581,11 +649,10 @@ theorem tf_keep {m : MachineData} (hpre : Pre m) {i : Nat} {st st' : MachineStat
   exact ⟨(hw 88 (by decide) (by decide)).trans hT.w88, (hw 96 (by decide) (by decide)).trans hT.w96,
     (hw 104 (by decide) (by decide)).trans hT.w104⟩
 
-theorem w120_keep {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+theorem w120_keep {m : MachineData} (hpre : PreR m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ p, X p → AvT m p) : word d' (G m + BitVec.ofNat 64 120) = word d (G m + BitVec.ofNat 64 120) := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have lK := hpre.lK
-  unfold Apart at lK
   exact keepG hpre hf (by decide) fun p hp => by
     have := hX p hp
     unfold AvT LA at this
@@ -603,19 +670,33 @@ theorem done_lt {m : MachineData} {i j i' j' : Nat} (hi : i' ≤ i) (hj : if i' 
   · obtain rfl : i' = i := by omega
     omega
 
-theorem cnt_le {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
+theorem cnt_le {m : MachineData} (hpre : PreR m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
     Wn m * i + cnt m i ≤ Ln m ∧ Cn m * i + cnt m i ≤ Hn m ∧ cnt m i ≤ Wn m := by
   have := hpre.vB i h1 h2
   have := hpre.hB i h1 h2
   unfold cnt
   refine ⟨?_, ?_, Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)⟩ <;> omega
 
+/-- Task `i`'s elements lie among the owned ones. -/
+theorem cnt_range {m : MachineData} (hpre : PreR m) {i : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) :
+    lo0 m ≤ Wn m * i ∧ Wn m * i + cnt m i ≤ lo1 m := by
+  have hv := hpre.vB i h1 h2
+  have hc : cnt m i ≤ Wn m := Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_left _ _)
+  have hc2 : cnt m i ≤ Ln m - Wn m * i := Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_right _ _)
+  have e1 := Nat.mul_le_mul_left (Wn m) h1
+  have e2 := Nat.mul_le_mul_left (Wn m) (show i + 1 ≤ eOf m by omega)
+  rw [Nat.mul_succ] at e2
+  unfold lo0 lo1
+  omega
+
 /-- Done elements keep their values through a write that misses them. -/
-theorem prog_keep {m : MachineData} (hpre : Pre m) {i j : Nat} (hx : Wn m * i + j ≤ Ln m)
+theorem prog_keep {m : MachineData} (hpre : PreR m) {i j : Nat} (hx : Wn m * i + j ≤ Ln m)
     {d d' : DataMem} (hP : Prog m d i j) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
-    (hX : ∀ p, X p → ¬((loP m).toNat ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * (Wn m * i + j))) : Prog m d' i j := by
+    (hX : ∀ p, X p → ¬((loP m).toNat + 128 * lo0 m ≤ p.toNat ∧ p.toNat < (loP m).toNat + 128 * (Wn m * i + j))) :
+    Prog m d' i j := by
   intro i' h1 h2 j' hj w hw
   have hlt := done_lt h2 hj
+  have hs0 : lo0 m ≤ Wn m * i' := Nat.mul_le_mul_left _ h1
   have e := lo_nat hpre (x := Wn m * i' + j') (o := 8 * w) (by omega) (by omega)
   have l0 := hpre.lNw
   unfold NoWrap at l0
@@ -634,7 +715,7 @@ theorem prog_next {m : MachineData} {i : Nat} {d : DataMem} (hP : Prog m d i (cn
   · exact absurd hj (Nat.not_lt_zero _)
 
 /-- **Past the last task**: the pops and the return. -/
-theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st : MachineState) (hX : EX k m st) :
+theorem exit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) (st : MachineState) (hX : EX k m st) :
     Eventually (stepX) (Ret m) st := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have hmS : Mapped st.data.dmem (SA m) 56 :=
@@ -697,7 +778,7 @@ theorem fix_of_eq {m : MachineData} {st st' : MachineState} (hd : st'.data.dmem 
   ⟨hb.trans hF.rbp, fun i hi => hd ▸ hF.sv i hi, hd ▸ hF.ret, hdf.trans hF.df, hd ▸ hF.kept⟩
 
 /-- The frame's environment and its match, at a point with RSP 32 into the frame. -/
-theorem envG {m : MachineData} (hpre : Pre m) {st : MachineState} (hk : Kept m.dmem st.data.dmem)
+theorem envG {m : MachineData} (hpre : PreR m) {st : MachineState} (hk : Kept m.dmem st.data.dmem)
     (hsp : rspOf st.data = G m + BitVec.ofNat 64 32) (ret : BitVec 64) :
     (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) ret).WF ∧ Match (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) ret) SH st.data ∧
       ∀ o, o + 8 ≤ 800 → (Sym.load 0 o 8).eval (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) ret) =
@@ -710,7 +791,7 @@ theorem envG {m : MachineData} (hpre : Pre m) {st : MachineState} (hk : Kept m.d
   exact h0.withAlign (r := 0) (k := 5) (by rw [Env.base_eq (b := G m) (n := 800) rfl]; omega)
 
 /-- **A task's end**: the next task's head, or past the last. -/
-theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
+theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i : Nat} (st : MachineState)
     (hT : TE k m i st) : Eventually (stepX) (fun st' => OH k m (i + 1) st' ∨ EX k m st') st := by
   obtain ⟨hga, h1, h2, h3, h4, h5⟩ := gp hpre
   have hi1 := hT.ge
@@ -793,7 +874,9 @@ theorem tail {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i 
     · rw [hd]
       refine hT.frame.mono fun p hp => ?_
       rcases hp with h | h
-      · exact .inl ((inRange_iff hpre.lNw).mpr ⟨h.1, by omega⟩)
+      · obtain ⟨c0, c1⟩ := cnt_range hpre hT.ge hT.lt
+        have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+        exact .inl ((inRange_iff (lo_nw hpre)).mpr (by rw [lo0_nat hpre (by omega)]; omega))
       · exact .inr ((inRange_iff (show NoWrap (T m) 880 by unfold NoWrap; omega)).mpr ⟨h.1, h.2⟩)
     · rw [hd]
       refine hT.done i' g1 (by omega) j' ?_ w hw
@@ -820,7 +903,7 @@ section
 variable [XHost]
 
 /-- A task's count and its tests, from the registers and the frame at its head. -/
-theorem head_vals {k : Nat} {m : MachineData} (hpre : Pre m) {i : Nat} {st : MachineState} (hH : OH k m i st) :
+theorem head_vals {k : Nat} {m : MachineData} (hpre : PreR m) {i : Nat} {st : MachineState} (hH : OH k m i st) :
     cntF.eval (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) 0) = BitVec.ofNat 64 (cnt m i) ∧
       cntR.eval (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) 0) = BitVec.ofNat 64 (cnt m i) ∧
       hiC.eval (Env.ofMachine st.data [(G m, 800)] (fun _ => 0) 0) = false := by
@@ -883,22 +966,22 @@ theorem inLim {m : MachineData} {lim : List (Nat × Nat × Nat)} {lo hi : Nat}
   omega
 
 /-- What frame writes keep: the saves, the constants (outside `lo..hi`), `lows`, the task's done elements. -/
-theorem frG {m : MachineData} (hpre : Pre m) {lo hi : Nat} (hlh : hi ≤ 800) {p : BitVec 64}
+theorem frG {m : MachineData} (hpre : PreR m) {lo hi : Nat} (hlh : hi ≤ 800) {p : BitVec 64}
     (h : (G m).toNat + lo ≤ p.toNat ∧ p.toNat < (G m).toNat + hi) :
     ((G m).toNat ≤ p.toNat ∧ p.toNat < (G m).toNat + 800) ∧ ¬LA m p ∧
       ((T m).toNat ≤ p.toNat ∧ p.toNat < (T m).toNat + 880) := by
   obtain ⟨_, h1, h2, h3, h4, h5⟩ := gp hpre
   have lK := hpre.lK
-  unfold Apart at lK
   unfold LA
   omega
 
 /-- **A task's head**: its first element, or its end when it has none. -/
-theorem ohead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i : Nat} (st : MachineState)
+theorem ohead {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i : Nat} (st : MachineState)
     (hH : OH k m i st) : Eventually (stepX) (fun st' => IH k m i 0 st' ∨ TE k m i st') st := by
   obtain ⟨hga, h1, h2, h3, h4, h5⟩ := gp hpre
   have hi1 := hH.ge
   have hi2 := hH.lt
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hi1 hi2
   obtain ⟨hwf, hm, hld⟩ := envG hpre hH.fix.kept hH.rsp 0
   obtain ⟨hF, hR, hhc⟩ := head_vals hpre hH
   have hcl := cnt_le hpre hi1 hi2
@@ -982,13 +1065,15 @@ end
 section
 variable [XHost]
 
-theorem loE_nat {m : MachineData} (hpre : Pre m) {x : Nat} (hx : x < Ln m) : (loE m x).toNat = (loP m).toNat + 128 * x := by
+theorem loE_nat {m : MachineData} (hpre : PreR m) {x : Nat} (hx : x < Ln m) :
+    (loE m x).toNat = (loP m).toNat + 128 * x := by
   have h := hpre.lNw
   unfold NoWrap at h
   unfold loE
   rw [toNat_add_ofNat _ _ (by omega)]
 
-theorem hiE_nat {m : MachineData} (hpre : Pre m) {x : Nat} (hx : x < Hn m) : (hiE m x).toNat = (hiP m).toNat + 128 * x := by
+theorem hiE_nat {m : MachineData} (hpre : PreR m) {x : Nat} (hx : x < Hn m) :
+    (hiE m x).toNat = (hiP m).toNat + 128 * x := by
   have h := hpre.hNw
   unfold NoWrap at h
   unfold hiE
@@ -1013,26 +1098,44 @@ theorem hiA_eq {m : MachineData} (i j : Nat) :
   rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add,
     show 128 * (Cn m * i) + 96 + 128 * j = 128 * (Cn m * i + j) + 96 by rw [Nat.mul_add]; omega]
 
+/-- Task `i`'s element `j` lies among the owned ones. -/
+theorem el_range {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i) :
+    lo0 m ≤ Wn m * i + j ∧ Wn m * i + j < lo1 m := by
+  have := cnt_range hpre h1 h2
+  omega
+
+/-- An owned element, mapped. -/
+theorem lo_map {m : MachineData} (hpre : PreR m) {x : Nat} (h0 : lo0 m ≤ x) (h1 : x < lo1 m) {d : DataMem}
+    (hk : Kept m.dmem d) : Mapped d (loE m x) 128 := by
+  have l0 := hpre.lNw
+  unfold NoWrap at l0
+  have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+  have e0 := lo0_nat hpre (by omega)
+  have ex := loE_nat hpre (x := x) (by omega)
+  exact (mapped_sub hpre.lMap (lo_nw hpre) (b := loE m x) (n' := 128) (by rw [e0, ex]; omega)
+    (by rw [e0, ex]; omega)).of_kept hk
+
 /-- An element's environment: the frame, its `lo`, its `hi`. -/
 abbrev EI (m d : MachineData) (i j : Nat) (ret : BitVec 64) : Env :=
   Env.ofMachine d [(G m, 800), (loE m (Wn m * i + j), 128), (hiE m (Cn m * i + j), 128)] (fun _ => 0) ret
 
-theorem el_bounds {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i) :
+theorem el_bounds {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i) :
     Wn m * i + j < Ln m ∧ Cn m * i + j < Hn m := by
   have := cnt_le hpre h1 h2
   omega
 
-theorem wf_EI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
+theorem wf_EI {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
     {d : MachineData} (hk : Kept m.dmem d.dmem) (ret : BitVec 64) : (EI m d i j ret).WF := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hx, hy⟩ := el_bounds hpre h1 h2 hj
+  obtain ⟨b0, b1⟩ := el_range hpre h1 h2 hj
   obtain ⟨hmG, hnG⟩ := mapG hpre hk
   have lK := hpre.lK
   have hK := hpre.hK
   have lH := hpre.lH
   have l0 := hpre.lNw
   have h0 := hpre.hNw
-  unfold Apart at lK hK lH
+  unfold Apart at hK lH
   unfold NoWrap at l0 h0
   have el := loE_nat hpre (x := Wn m * i + j) (by omega)
   have eh := hiE_nat hpre (x := Cn m * i + j) (by omega)
@@ -1041,14 +1144,13 @@ theorem wf_EI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h
   have a3 : Apart (loE m (Wn m * i + j)) 128 (hiE m (Cn m * i + j)) 128 := by unfold Apart; omega
   have n1 : NoWrap (loE m (Wn m * i + j)) 128 := by unfold NoWrap; rw [el]; omega
   have n2 : NoWrap (hiE m (Cn m * i + j)) 128 := by unfold NoWrap; rw [eh]; omega
-  have m1 : Mapped d.dmem (loE m (Wn m * i + j)) 128 :=
-    (mapped_sub hpre.lMap hpre.lNw (b := loE m (Wn m * i + j)) (n' := 128) (by rw [el]; omega) (by rw [el]; omega)).of_kept hk
+  have m1 : Mapped d.dmem (loE m (Wn m * i + j)) 128 := lo_map hpre b0 b1 hk
   have m2 : Mapped d.dmem (hiE m (Cn m * i + j)) 128 :=
     (mapped_sub hpre.hMap hpre.hNw (b := hiE m (Cn m * i + j)) (n' := 128) (by rw [eh]; omega) (by rw [eh]; omega)).of_kept hk
   exact Env.wf_of ⟨⟨hmG, hnG⟩, ⟨m1, n1⟩, ⟨m2, n2⟩, trivial⟩
     (by simp [a1, a2, a3])
 
-theorem match_EI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
+theorem match_EI {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
     {d : MachineData} (ret : BitVec 64) (hsp : rspOf d = G m + BitVec.ofNat 64 32)
     (hdi : d.regs.get64 .rdi = G m + BitVec.ofNat 64 512) (hdx : d.regs.get64 .rdx = G m + BitVec.ofNat 64 384)
     (h12 : d.regs.get64 .r12 = hiB m i) (h13 : d.regs.get64 .r13 = loB m i)
@@ -1069,13 +1171,14 @@ theorem match_EI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i)
   · rw [Env.base_eq (b := loE m (Wn m * i + j)) (n := 128) rfl, el]; omega
 
 /-- The element's words are as at the start: past what is written. -/
-theorem el_keep {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
+theorem el_keep {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
     {d : DataMem} (hf : SameOutside m.dmem d (Fr m (Wn m * i + j))) {w : Nat} (hw : w < 16) :
     word d (loE m (Wn m * i + j) + BitVec.ofNat 64 (8 * w)) = loW m (Wn m * i + j) w ∧
       word d (hiE m (Cn m * i + j) + BitVec.ofNat 64 (8 * w)) = hiW m (Cn m * i + j) w ∧
       word d (rP m + BitVec.ofNat 64 (8 * w)) = rW m w := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hx, hy⟩ := el_bounds hpre h1 h2 hj
+  obtain ⟨b0, b1⟩ := el_range hpre h1 h2 hj
   have lK := hpre.lK
   have hK := hpre.hK
   have lH := hpre.lH
@@ -1084,7 +1187,7 @@ theorem el_keep {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) 
   have l0 := hpre.lNw
   have h0 := hpre.hNw
   have r0 := hpre.rNw
-  unfold Apart at lK hK lH rK lR
+  unfold Apart at hK lH rK lR
   unfold NoWrap at l0 h0 r0
   have e1 := lo_nat hpre (x := Wn m * i + j) (o := 8 * w) hx (by omega)
   have e2 := hi_nat hpre (x := Cn m * i + j) (o := 8 * w) hy (by omega)
@@ -1097,7 +1200,7 @@ end
 section
 variable [XHost]
 
-theorem mapEI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
+theorem mapEI {m : MachineData} (hpre : PreR m) {i j : Nat} (h1 : sOf m ≤ i) (h2 : i < eOf m) (hj : j < cnt m i)
     {d : MachineData} (hk : Kept m.dmem d.dmem) :
     Mapped d.dmem (loE m (Wn m * i + j)) 128 ∧ Mapped d.dmem (hiE m (Cn m * i + j)) 128 := by
   obtain ⟨hx, hy⟩ := el_bounds hpre h1 h2 hj
@@ -1106,12 +1209,12 @@ theorem mapEI {m : MachineData} (hpre : Pre m) {i j : Nat} (h1 : sOf m ≤ i) (h
   unfold NoWrap at l0 h0
   have el := loE_nat hpre (x := Wn m * i + j) (by omega)
   have eh := hiE_nat hpre (x := Cn m * i + j) (by omega)
-  exact ⟨(mapped_sub hpre.lMap hpre.lNw (b := loE m (Wn m * i + j)) (n' := 128) (by rw [el]; omega)
-    (by rw [el]; omega)).of_kept hk,
+  obtain ⟨b0, b1⟩ := el_range hpre h1 h2 hj
+  exact ⟨lo_map hpre b0 b1 hk,
     (mapped_sub hpre.hMap hpre.hNw (b := hiE m (Cn m * i + j)) (n' := 128) (by rw [eh]; omega) (by rw [eh]; omega)).of_kept hk⟩
 
 /-- A part of the frame, mapped. -/
-theorem mapT {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 800) :
+theorem mapT {m : MachineData} (hpre : PreR m) {d : DataMem} (hk : Kept m.dmem d) {o n : Nat} (h : o + n ≤ 800) :
     Mapped d (G m + BitVec.ofNat 64 o) n ∧ NoWrap (G m + BitVec.ofNat 64 o) n := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have e := g_add hpre.kLo (o := o) (by omega)
@@ -1120,9 +1223,10 @@ theorem mapT {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d)
 
 /-- **An element's first call**: `lo` saved, `lo + hi` stored, `mul_unreduced` of `r` and it. -/
 theorem icall {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
-    {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState) (hH : IH k m i j st) :
+    {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState) (hH : IH k m i j st) :
     Eventually (stepX) (AtM k m i j) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hH.ge hH.lt
   have hi1 := hH.ge
   have hi2 := hH.lt
   have hj := hH.jl
@@ -1247,9 +1351,10 @@ variable [XHost]
 
 /-- **An element's second call**: `reduce` of the product. -/
 theorem mcall {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post)
-    {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState) (hA : AtM k m i j st) :
+    {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState) (hA : AtM k m i j st) :
     Eventually (stepX) (AtR k m i j) st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
+  obtain ⟨cr0, cr1⟩ := cnt_range hpre hA.ge hA.lt
   have hi1 := hA.ge
   have hi2 := hA.lt
   have hj := hA.jl
@@ -1359,7 +1464,7 @@ theorem mcall {k : Nat} (hp : Placed code k) (hred : Spec (Labels.label redL) Ac
     rfl
 
 /-- Elements done through task `i`'s element `j`, after it is written. -/
-theorem prog_step {m : MachineData} (hpre : Pre m) {i j : Nat} (hx : Wn m * i + j < Ln m) {d d' : DataMem}
+theorem prog_step {m : MachineData} (hpre : PreR m) {i j : Nat} (hx : Wn m * i + j < Ln m) {d d' : DataMem}
     (hP : Prog m d i j) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
     (hX : ∀ p, X p → (loP m).toNat + 128 * (Wn m * i + j) ≤ p.toNat)
     (hnew : ∀ w < 16, word d' (loE m (Wn m * i + j) + BitVec.ofNat 64 (8 * w)) = newW m i j w) : Prog m d' i (j + 1) := by
@@ -1387,7 +1492,7 @@ section
 variable [XHost]
 
 /-- **An element's end**: `lo + reduce(...)` stored; the next element, or the task's end. -/
-theorem iback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i j : Nat} (st : MachineState)
+theorem iback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) {i j : Nat} (st : MachineState)
     (hR : AtR k m i j st) : Eventually (stepX) (fun st' => IH k m i (j + 1) st' ∨ TE k m i st') st := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   have hi1 := hR.ge
@@ -1400,8 +1505,8 @@ theorem iback {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {i
   have lK := hpre.lK
   have l0 := hpre.lNw
   have la := hpre.lAl
-  unfold Apart at lK
   unfold NoWrap at l0
+  obtain ⟨b0, b1⟩ := el_range hpre hi1 hi2 hj
   have el := loE_nat hpre (x := Wn m * i + j) hx
   let E := Env.ofMachine st.data [(G m, 800), (loE m (Wn m * i + j), 128)] (fun _ => 0) 0
   have hn1 : NoWrap (loE m (Wn m * i + j)) 128 := by unfold NoWrap; rw [el]; omega
@@ -1520,7 +1625,7 @@ section
 variable [XHost]
 
 /-- **The entry**: the prologue; no tasks and the exit, or the first task's head. -/
-theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
+theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : PreR m) :
     Eventually (stepX) (fun st => OH k m (sOf m) st ∨ EX k m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hga, g1, g2, g3, g4, g5⟩ := gp hpre
   obtain ⟨hsa, hg, ht⟩ := geo hpre.kLo
@@ -1729,9 +1834,10 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       obtain rfl : i' = sOf m := by omega
       simp only [Nat.lt_irrefl, ↓reduceIte, Nat.not_lt_zero] at hj
 
-/-- **The contract**: placed anywhere, the task folds its chunks' elements, `lo + r * (lo + hi)`. -/
-theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
-    (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) : Spec (Host.addrOf k) Pre Post := by
+/-- **The contract on the tasks' own elements**: placed anywhere, the task folds its chunks' elements,
+`lo + r * (lo + hi)`, reading and writing of `lows` only those. -/
+theorem specR {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
+    (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) : Spec (Host.addrOf k) PreR PostR := by
   intro m hpre
   refine Eventually.bind (entry hp hpre) fun st h => h.elim (fun hO => ?_) fun hX => exit hp hpre st hX
   refine Sym.loop (Q := Ret m) (fun n st => (∃ i, OH k m i st ∧ n = Mo m i) ∨
@@ -1751,6 +1857,47 @@ theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) Mul
     exact Eventually.bind (tail hp hpre st hT) fun st' h => h.elim
       (fun hO' => .done _ (.inr ⟨_, by omega, .inl ⟨i + 1, hO', rfl⟩⟩)) fun hX => Eventually.mono (exit hp hpre st' hX)
         fun _ h => .inl h
+
+/-- The whole of `lows` gives its owned elements. -/
+theorem Pre.toR {m : MachineData} (h : Pre m) : PreR m := by
+  have l0 := h.lNw
+  unfold NoWrap at l0
+  have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+  have lK := h.lK
+  unfold Apart at lK
+  refine ⟨h.vB, h.hB, h.kLo, h.kMap, h.kNw, h.cMap, h.cNw, h.pMap, h.pNw, ?_, h.lNw, h.hMap, h.hNw, h.rMap, h.rNw,
+    h.lAl, h.rAl, h.tMap, h.tNw, h.t0, h.t1, h.cK, h.pK, h.cP, by omega, h.hK, h.rK, h.tK, h.lH, h.lR, h.lT⟩
+  by_cases h0 : lo0 m < Ln m
+  · have e : (loE m (lo0 m)).toNat = (loP m).toNat + 128 * lo0 m := by
+      unfold loE; rw [toNat_add_ofNat _ _ (by omega)]
+    exact mapped_sub h.lMap h.lNw (by rw [e]; omega) (by rw [e]; omega)
+  · intro i hi
+    omega
+
+/-- The owned elements' postcondition gives the whole's. -/
+theorem PostR.toPost {m m' : MachineData} (h : Pre m) (hq : PostR m m') : Post m m' := by
+  refine ⟨hq.1, hq.2.1.mono fun p hp => ?_, hq.2.2⟩
+  rcases hp with hp | hp
+  · refine .inl ?_
+    have l0 := h.lNw
+    unfold NoWrap at l0
+    have hL : lo1 m ≤ Ln m := Nat.min_le_right _ _
+    by_cases h0 : lo0 m < Ln m
+    · have e : (loE m (lo0 m)).toNat = (loP m).toNat + 128 * lo0 m := by
+        unfold loE; rw [toNat_add_ofNat _ _ (by omega)]
+      have hn := lo_nw h.toR
+      unfold NoWrap at hn
+      rw [inRange_iff hn, e] at hp
+      rw [inRange_iff l0]
+      omega
+    · unfold InRange at hp
+      omega
+  · exact .inr hp
+
+/-- **The contract**: placed anywhere, the task folds its chunks' elements, `lo + r * (lo + hi)`. -/
+theorem spec {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL) MulUnreduced.Pre MulUnreduced.Post)
+    (hred : Spec (Labels.label redL) AccReduce.Pre AccReduce.Post) : Spec (Host.addrOf k) Pre Post :=
+  fun m hpre => Eventually.mono (specR hp hmul hred m hpre.toR) fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.toPost hpre⟩
 
 end
 

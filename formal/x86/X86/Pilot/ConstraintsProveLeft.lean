@@ -11,7 +11,7 @@ public import X86.Pilot.ConstraintsProveAccum3
 public import X86.Pilot.ConstraintsProveBind1
 public import X86.Pilot.ConstraintsProveTail2
 public import X86.Pilot.ConstraintsProveFoldTail1
-public import X86.Pilot.ConstraintsProveFold3c
+public import X86.Pilot.ConstraintsProveFold3u
 
 /-!
 # `constraints::prove`: the steps left
@@ -24,9 +24,9 @@ public import X86.Pilot.ConstraintsProveFold3c
 (`ConstraintsProveFree.freeOk`) proved, `BindOk` from `FoldOk` and `TailOk` (`ConstraintsProveBind1.bindOk_of`, a
 table not joined and `TailOk` (`ConstraintsProveTail2.tailOk`) proved), `FoldOk` from `FoldHeadOk` (to `fold_state`'s
 `dispatch` return) and `FoldTailOk` (`ConstraintsProveFoldDefs.foldOk_of`), `FoldTailOk` off eight rows proved
-(`ConstraintsProveFoldTail1.tailN`), at eight rows from `To718Ok`, `To722Ok` (`ConstraintsProveFold3b.to722Ok`) and
-`From722Ok` (`ConstraintsProveFold3c.from722Ok`) by `ConstraintsProveFold3Defs.fold3_of`: the steps not yet proved,
-and the whole from them.
+(`ConstraintsProveFoldTail1.tailN`), at eight rows from `To718Ok` (`ConstraintsProveFold3u.to718Ok`), `To722Ok`
+(`ConstraintsProveFold3b.to722Ok`) and `From722Ok` (`ConstraintsProveFold3c.from722Ok`) by
+`ConstraintsProveFold3Defs.fold3_of`: the steps not yet proved, and the whole from them.
 -/
 
 namespace X86.Pilot.ConstraintsProveSteps
@@ -37,7 +37,8 @@ open X86.Pilot.ConstraintsProveAlloc X86.Pilot.ConstraintsProveSetup X86.Pilot.C
 open X86.Pilot.ConstraintsProveAccum3 (accumOk)
 open X86.Pilot.ConstraintsProvePoly7 (polyOk)
 open X86.Pilot.ConstraintsProveFoldDefs (FoldHeadOk foldOk_of)
-open X86.Pilot.ConstraintsProveFold3Defs (To718Ok fold3_of)
+open X86.Pilot.ConstraintsProveFold3Defs (fold3_of)
+open X86.Pilot.ConstraintsProveFold3u (to718Ok)
 open X86.Pilot.ConstraintsProveFold3b (to722Ok)
 open X86.Pilot.ConstraintsProveFold3c (from722Ok)
 open X86.Pilot.ConstraintsProveFoldTail1 (foldTailOk_of)
@@ -53,13 +54,12 @@ variable [XHost] [AllocModel]
 structure StepsLeft (k K Kc D : Nat) : Prop where
   table : TableOk k K Kc D
   foldHead : FoldHeadOk k K Kc D
-  to718 : To718Ok k K Kc D
   eval : EvalOk k K Kc D
 
 /-- The steps, the proved ones added. -/
 theorem StepsLeft.steps {k K Kc D : Nat} (h : StepsLeft k K Kc D) : Steps k K Kc D :=
   ⟨entryOk, maxOk, allocOk, initOk, setupOk, roundHeadOk, h.table, combineOk, accumOk, shrinkOk, polyOk,
-    bindOk_of (foldOk_of h.foldHead (foldTailOk_of (fold3_of h.to718 to722Ok from722Ok))) tailOk, h.eval, freeOk⟩
+    bindOk_of (foldOk_of h.foldHead (foldTailOk_of (fold3_of to718Ok to722Ok from722Ok))) tailOk, h.eval, freeOk⟩
 
 end
 

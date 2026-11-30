@@ -18,9 +18,8 @@ discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem` (t
 `expand`, `message_joined` and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s
 contract (the pool), the contract of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps
 not yet proved (`ConstraintsProveSteps.StepsLeft`: `TableOk`, `EvalOk`, and of `BindOk`'s fold of a joined table the
-part to `fold_state`'s `dispatch` return and, at eight rows left, the part to `unpack`'s return; `EntryOk`,
-`MaxOk`, `AllocOk`, `InitOk`, `SetupOk`, `RoundHeadOk`, `CombineOk`, `AccumOk`, `ShrinkOk`, `PolyOk`, `FreeOk` and the
-rest of `BindOk` proved).
+part to `fold_state`'s `dispatch` return; `EntryOk`, `MaxOk`, `AllocOk`, `InitOk`, `SetupOk`, `RoundHeadOk`,
+`CombineOk`, `AccumOk`, `ShrinkOk`, `PolyOk`, `FreeOk` and the rest of `BindOk` proved).
 -/
 
 namespace X86.Pilot
@@ -28,6 +27,13 @@ namespace X86.Pilot
 open X86.Pilot.ConstraintsProveCallees
 
 @[expose] public section
+
+/-- `fold_state`'s pool task on the tasks' own elements (`FoldStateTask.specR`) at its address in the program. -/
+theorem foldStateTaskR [XHost] (h : Host.prog = X86.Code.prog) :
+    Spec (Host.addrOf X86.Code.F.New_call_12.offset) FoldStateTask.PreR FoldStateTask.PostR := by
+  have hm := Spec.at_entry (X86.Code.F.Mul_unreduced.placed h) X86.Code.F.Mul_unreduced.entry_at (mulUnreduced h)
+  have hr := Spec.at_entry (X86.Code.F.Reduce.placed h) X86.Code.F.Reduce.entry_at (accReduce h)
+  exact FoldStateTask.specR (X86.Code.F.New_call_12.placed h) hm hr
 
 /-- `constraints::prove`'s callees' contracts in the program, given the unproved one (`eq_sums`) and `dispatch`'s. -/
 theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {Kc D : Nat}
@@ -59,7 +65,7 @@ theorem cpCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   smp := Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h)
   pe := Spec.at_entry (X86.Code.F.Multilinear_poly_eval.placed h) X86.Code.F.Multilinear_poly_eval.entry_at
     (polyEvalS h)
-  fs := Spec.at_entry (X86.Code.F.New_call_12.placed h) X86.Code.F.New_call_12.entry_at (foldStateTask h)
+  fs := Spec.at_entry (X86.Code.F.New_call_12.placed h) X86.Code.F.New_call_12.entry_at (foldStateTaskR h)
   eqs := Spec.at_entry (X86.Code.F.Multilinear_eq_sums.placed h) X86.Code.F.Multilinear_eq_sums.entry_at heqs
   ads := Spec.at_entry (X86.Code.F.Add_scalars.placed h) X86.Code.F.Add_scalars.entry_at
     (proverAddScalars h hlibc)

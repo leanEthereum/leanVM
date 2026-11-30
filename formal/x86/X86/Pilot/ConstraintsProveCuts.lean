@@ -107,7 +107,7 @@ structure Calls (Kc D : Nat) : Prop where
   arp : Spec (Labels.label arpL) RoundPoly.Pre RoundPoly.Post
   smp : Spec (Labels.label smpL) Sample.Pre Sample.Post
   pe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS
-  fs : Spec (Labels.label X86.Code.F.New_call_12.sym) FoldStateTask.Pre FoldStateTask.Post
+  fs : Spec (Labels.label X86.Code.F.New_call_12.sym) FoldStateTask.PreR FoldStateTask.PostR
   eqs : Spec (Labels.label eqsL) (ConstraintsProveCallees.EqSums.Pre Kc) (ConstraintsProveCallees.EqSums.Post Kc)
   ads : Spec (Labels.label asL) AddScalars.Pre AddScalars.Post
   se : Spec (Labels.label seL) SpecExtend2.Pre SpecExtend2.Post
