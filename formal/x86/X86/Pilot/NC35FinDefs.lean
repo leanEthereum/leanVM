@@ -286,6 +286,7 @@ structure C809 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r
   lt : b < rgN m
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (fst m b)
   r14 : st.data.regs.get64 .r14 = nTW m
+  r13 : st.data.regs.get64 .r13 = G m + BitVec.ofNat 64 4768
   wr : WordsAt st.data.dmem (G m) ((96, BitVec.ofNat 64 (b + 1)) :: tbR m rp)
   tb : ∀ w < 128, fwd m st.data.dmem (1728 + 8 * w) = sHat (rnB m t b) w
   row : RowAt m st.data.dmem rp (rowR m t b)
@@ -301,6 +302,7 @@ structure C818 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r
   rax : st.data.regs.get64 .rax = BitVec.ofNat 64 (8 * w)
   r12 : st.data.regs.get64 .r12 = rp + BitVec.ofNat 64 (16 * fst m b)
   rsi : st.data.regs.get64 .rsi = rp + BitVec.ofNat 64 (16 * nT m)
+  r13 : st.data.regs.get64 .r13 = G m + BitVec.ofNat 64 4768
   wr : WordsAt st.data.dmem (G m) ((96, BitVec.ofNat 64 (b + 1)) :: tbR m rp)
   tb : ∀ w < 128, fwd m st.data.dmem (1728 + 8 * w) = sHat (rnB m t b) w
   row : RowAt m st.data.dmem rp (ringA m (rnB m t b) b w (rowR m t b))
