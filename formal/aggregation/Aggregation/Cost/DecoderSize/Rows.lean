@@ -2,7 +2,7 @@ module
 
 public import Aggregation.Cost.Decoder.GuestTables
 public import Aggregation.Cost.Decoder.GuestLanes
-public import Snark.Statement.CostMachine
+public import Cost.Statement.Encoding
 
 /-!
 # The size of the guest's packed table of frame cells: the definitions and the check

@@ -1,4 +1,4 @@
-import Snark.Cost.Encoding
+import Cost.Encoding
 
 /-!
 # Tests: the cost machine

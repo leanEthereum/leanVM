@@ -9,6 +9,7 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 | project | what |
 |---|---|
 | `common` | Keccak-256, the random-permutation model, the fields, the Fiat-Shamir transcript, the SUF-CMA game |
+| `cost` | the cost machine, a first-order language with prices, and the compiler of Lean definitions to its programs |
 | `isa` | the leanISA machine and its executor: nothing about proofs |
 | `snark` | the proof system: the verifier, the honest prover, knowledge soundness and completeness |
 | `lean_xmss`, `lean_sphincs`, `lean_da` | the signature schemes and LeanDA |

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds and checks the eight Lean projects (`fast_fields`, `common`, `isa`, `snark`, `lean_xmss`,
+# Builds and checks the nine Lean projects (`fast_fields`, `common`, `cost`, `isa`, `snark`, `lean_xmss`,
 # `lean_sphincs`, `lean_da`, `aggregation`), each with its statement libraries, as
 # .github/workflows/lean.yml does, each in its own directory with its own manifest, then aggregation
 # against this repository's Rust (`leanvm`). The files derived from the guest are not committed: the
 # first build that reads them writes them (`regen-guest.sh`), so `statement`, `aggregation`, `leanvm`
 # and `lean` need cargo. `lake build` at the root runs it.
 #
-#   ./check-all.sh [lean] [vectors] [statement] [common] [isa] [snark] [lean_xmss] [lean_sphincs] [lean_da] [aggregation] [leanvm]
+#   ./check-all.sh [lean] [vectors] [statement] [common] [cost] [isa] [snark] [lean_xmss] [lean_sphincs] [lean_da] [aggregation] [leanvm]
 #   (default: all; `lean` is every Lean project, built together first, `vectors` is `leanvm`)
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
@@ -182,8 +182,8 @@ axioms_of() {
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
 # VCVio, CompPoly, `fast_fields` and statements, and `import all` only of the guest's generated data
 # (`Aggregation.Statement.Data`). Its generated guest data is heavy, so its modules are admitted by memory.
-STATEMENT_DIRS=(common/Common/Statement isa/Isa/Statement snark/Snark/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
-STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @common/CommonStatement
+STATEMENT_DIRS=(common/Common/Statement cost/Cost/Statement isa/Isa/Statement snark/Snark/Statement lean_xmss/LeanXmss/Statement lean_sphincs/Sphincs/Statement lean_da/LeanDa/Statement aggregation/Aggregation/Statement)
+STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @cost/CostStatement @common/CommonStatement
   @lean-xmss-security/LeanXmssStatement @lean-sphincs-security/SphincsStatement @lean-da-security/DaStatement)
 lakefiles() {
   once lakefiles || return 0
@@ -200,7 +200,7 @@ statement() {
   lakefiles
   step "statements: import only Mathlib, VCVio, CompPoly, fast_fields and statements"
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake "${STATEMENT_DIRS[@]}" \
-      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Isa|Snark|Aggregation|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
+      | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields)\.|(Common|Cost|Isa|Snark|Aggregation|Sphincs|LeanDa|LeanXmss)\.Statement\.|all[[:space:]]+Aggregation\.Statement\.Data\.)'; then
     fail "a statement imports more than Mathlib, VCVio, CompPoly, fast_fields and statements, or \`import all\` beyond Statement.Data"
   fi
   if grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake fast_fields \
@@ -223,6 +223,14 @@ common() {
     Common.keccak256_transfer Common.keccak256_transfer2 \
     Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
     Common.SeedDuplex.duplex_le
+}
+
+# The cost machine and its compiler: no axiom of its own to pin (its theorems are pinned where they are used,
+# `aggregation/Aggregation.lean`).
+cost() {
+  no_escapes cost
+  cache_get cost
+  build cost 'Cost'
 }
 
 # The machine: no axiom of its own to pin (its theorems are pinned where they are used, `aggregation/Aggregation.lean`).
@@ -271,22 +279,22 @@ EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff 
   @snark/leanvm-prove @snark/leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff @snark/leanvm-verify @snark/wire-diff @snark/leanvm-prove @snark/leanvm-execute guest-run)
 
-# Every project's targets and the executables in one build from aggregation, whose workspace holds the other seven,
+# Every project's targets and the executables in one build from aggregation, whose workspace holds the other eight,
 # so that their modules build beside aggregation's instead of one project after another. The projects' own builds
 # below are then skipped.
 TOGETHER=(AggregationProofs AggregationTests "${EXES[@]}" "${STATEMENT_LIBS[@]}"
-  @snark/SnarkProofs @snark/SnarkTests @isa/IsaProofs @isa/IsaTests @common/Common
+  @snark/SnarkProofs @snark/SnarkTests @isa/IsaProofs @isa/IsaTests @cost/CostProofs @cost/CostTests @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
   @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
-  for p in fast_fields common isa snark lean_xmss lean_sphincs lean_da aggregation; do
+  for p in fast_fields common cost isa snark lean_xmss lean_sphincs lean_da aggregation; do
     no_escapes "$p"
   done
   # Mathlib's cache in aggregation's workspace alone: the other projects build in it, from its packages, and their
   # axioms are asked there, so their own packages are never read.
-  for p in common isa snark lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
+  for p in common cost isa snark lean_xmss lean_sphincs lean_da; do once "cache:$p" || true; done
   cache_get aggregation
   # the checks that need no build but their executables, during the regeneration
   if wants aggregation; then aggregation_runs; fi
@@ -296,10 +304,10 @@ together() {
   step "every project: one build, its modules admitted by memory"
   python3 -I lake-build.py aggregation "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|Cost|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
-  for p in statement common isa snark lean_xmss lean_sphincs lean_da aggregation; do once "build:$p"; done
+  for p in statement common cost isa snark lean_xmss lean_sphincs lean_da aggregation; do once "build:$p"; done
   axioms_in=aggregation
 }
 
@@ -310,9 +318,10 @@ executables() {
   touch "$log/exes.ok"
 }
 
-# leanVM's libraries, from aggregation's workspace: the guest's, the proof system's and the machine's, tests included.
+# leanVM's libraries, from aggregation's workspace: the guest's, the proof system's, the machine's and the cost
+# machine's, tests included.
 LEANVM=(AggregationStatement AggregationProofs AggregationTests @snark/SnarkStatement @snark/SnarkProofs @snark/SnarkTests
-  @isa/IsaStatement @isa/IsaProofs @isa/IsaTests)
+  @isa/IsaStatement @isa/IsaProofs @isa/IsaTests @cost/CostStatement @cost/CostProofs @cost/CostTests)
 aggregation() {
   no_escapes aggregation
   cache_get aggregation
@@ -413,16 +422,16 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the eight Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the nine Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in
-    lean) projects+=(together statement common isa snark lean_xmss lean_sphincs lean_da aggregation) ;;
+    lean) projects+=(together statement common cost isa snark lean_xmss lean_sphincs lean_da aggregation) ;;
     vectors) projects+=(leanvm) ;;
     *) projects+=("$p") ;;
   esac
 done
-[ ${#projects[@]} -gt 0 ] || projects=(together statement common isa snark lean_xmss lean_sphincs lean_da aggregation leanvm)
+[ ${#projects[@]} -gt 0 ] || projects=(together statement common cost isa snark lean_xmss lean_sphincs lean_da aggregation leanvm)
 # what the early build takes the early part of: the aggregation builds and executables to come
 for p in "${projects[@]}"; do
   case $p in
@@ -433,7 +442,7 @@ for p in "${projects[@]}"; do
 done
 for p in "${projects[@]}"; do
   case $p in
-    together | statement | common | isa | snark | lean_xmss | lean_sphincs | lean_da | aggregation | leanvm) "$p" ;;
+    together | statement | common | cost | isa | snark | lean_xmss | lean_sphincs | lean_da | aggregation | leanvm) "$p" ;;
     *) fail "unknown project $p" ;;
   esac
 done

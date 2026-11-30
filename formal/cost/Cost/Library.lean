@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Compiler
+public import Cost.Compiler
 
 /-!
 # The compiler's library

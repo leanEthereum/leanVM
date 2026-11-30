@@ -1,13 +1,13 @@
 module
 
-public import Snark.Cost.Rules
-public import Snark.Cost.Fold
-public meta import Snark.Cost.Fold
+public import Cost.Rules
+public import Cost.Fold
+public meta import Cost.Fold
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
 public meta import Lean.Meta.Match.MatcherApp.Basic
 public meta import Lean.Meta.Constructions.SparseCasesOn
-public meta import Snark.Cost.Rules
+public meta import Cost.Rules
 
 /-!
 # The compiler
@@ -133,7 +133,8 @@ def rules : List (Name × Name) := [
   (``BitVec.toNat, ``Rule.bvToNat),
   (``BitVec.toFin, ``Rule.bvToFin),
   (``BitVec.ofNat, ``Rule.bvOfNat),
-  -- the guest decoder's tables (`Cost/Decoder/GuestTables.lean`), as literals
+  -- the guest decoder's tables (`aggregation`'s `Aggregation/Cost/Decoder/GuestTables.lean`), as
+  -- literals: names only, unresolved here, so `cost` imports nothing of `aggregation`
   (`LeanVM.Cost.Decoder.guestEntries, ``Rule.literalNats),
   (`LeanVM.Cost.Decoder.guestArgCounts, ``Rule.literalNats),
   (`LeanVM.Cost.Decoder.guestRetCounts, ``Rule.literalNats),

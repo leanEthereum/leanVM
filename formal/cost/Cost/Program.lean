@@ -1,36 +1,27 @@
 module
 
-public import Snark.Cost.Spec
+public import Cost.Spec
+public import Mathlib.Algebra.BigOperators.Group.List.Basic
+public import Mathlib.Algebra.Group.Action.Defs
+public import Mathlib.Order.Basic
 
 /-!
-# The extractor's program: the entry and programs from lists of bodies
+# Programs from lists of bodies
 
-The end statement's extractor program (`LeanVM.extractorComputedBy`, `Snark/Statement/CostMachine.lean`)
-runs its function `0` on the input `encodeLeanVmKnowledgeExtractorInput prog input T proof` (a
-constructor of four fields): `entryBody j` destructures it, calls function `j` (a compiled
-extractor's top) on the fields and unwraps its optional output. The program is the entry at `0`
-and the bodies the top's spec needs (`MachineProgram.ofList`; the compiler allocates indices from
-`1`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`) for the agreement-set
-extractor.
+A program is an entry at `0` and the bodies its spec needs (`MachineProgram.ofList`; the compiler
+allocates indices from `1`): the knowledge extractor's (`Snark/Cost/AS/Program.lean`) and the guest
+decoder's (`Aggregation/Cost/DecoderProgram.lean`).
 
 * `includes_ofList`: a program built by `MachineProgram.ofList` holds its bodies if their indices are
   distinct; `nodup_of_increasing`: they are if they increase (a linear check, by evaluation);
 * `size_ofList_le`, `size_ofList_add_length`: its size from its bodies' sizes and two per index
-  without a body, a sum to evaluate, not an array to build (`Cost/AS/ProgramSize.lean`, a module
-  of its own: it is slow).
+  without a body, a sum to evaluate, not an array to build (`Snark/Cost/AS/ProgramSize.lean`, a
+  module of its own: it is slow).
 -/
 
 namespace LeanVM.Cost
 
 public section
-
-/-- **The entry body**: the input's four fields passed to function `j`, its optional output
-unwrapped. -/
-@[expose] def entryBody (j : ℕ) : Term :=
-  .case (.position 0) [.case (.call j [.position 0, .position 1, .position 2, .position 3])
-      [.constructor 0 [], .position 0]]
-
-/-! ## Programs from lists of bodies -/
 
 theorem getElem?_foldl_set_of_not_mem (l : List (ℕ × Term)) (A : MachineProgram) {i : ℕ}
     (hi : i ∉ l.map (·.1)) :

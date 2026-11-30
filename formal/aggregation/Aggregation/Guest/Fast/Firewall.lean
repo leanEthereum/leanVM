@@ -28,7 +28,8 @@ open Lean Elab Command in
     `Aggregation.Guest.B1.VerifySub, `Aggregation.Guest.B1.Main.SoundV, `Aggregation.Guest.B1.Main.Interface,
     `Snark.Cost, `Aggregation.Cost, `Aggregation.Guest.End, `Aggregation.Guest.EndFinal, `Aggregation.Statement.Theorems,
     `Aggregation.Statement.Corollaries]
-  let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
+  let reached := (← getEnv).header.moduleNames.filter fun m ↦
+    forbidden.any (·.isPrefixOf m) || ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the decoder's table checks import {reached.toList}: keep the functions they \
       evaluate in modules that do not (see `Aggregation/Guest/Fast/Firewall.lean`)"

@@ -10,7 +10,7 @@ public import Aggregation.Cost.Bounds.Decoder.ReplayLength
 public import Aggregation.Cost.DecoderSpec
 public import Aggregation.Cost.Bounds.Guest.BudgetIncludes
 public import Aggregation.Cost.Bounds.Guest.Valid
-public import Snark.Cost.Prices
+public import Aggregation.Cost.Prices
 
 /-!
 # Bounds on the guest decoder's prices: within the budget

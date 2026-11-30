@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Library
+public import Cost.Library
 import all Init.Data.List.Sort.Basic
 
 /-!

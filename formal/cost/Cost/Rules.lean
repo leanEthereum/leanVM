@@ -1,8 +1,9 @@
 module
 
-public import Snark.Cost.Spec
-public import Snark.Cost.Encoding
-public import Snark.Cost.FieldMul
+public import Cost.Spec
+public import Cost.Encoding
+public import Cost.FieldMul
+public import Common.Field
 
 /-!
 # The compiler's rules
@@ -21,7 +22,6 @@ expression, so the code and the price of the whole are what the rule's conclusio
 namespace LeanVM.Cost
 
 open LeanVM.Parameters
-open LeanVM.Protocol.Verifier (carryless)
 
 @[expose] public section
 
@@ -36,6 +36,9 @@ theorem limbs_of_lt {n : ℕ} (h : n < 2 ^ 64) : limbCount n = 1 := by
     omega
 
 theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount; omega
+
+/-- The limbs of a natural below `2^E`, at most. -/
+def limbsBelowTwoPow (E : ℕ) : ℕ := E / 64 + 1
 
 /-- At most `L` limbs: below `2^(64 L)`. -/
 theorem limbs_le_iff {n L : ℕ} (hL : 1 ≤ L) : limbCount n ≤ L ↔ n < 2 ^ (64 * L) := by
@@ -1206,9 +1209,9 @@ theorem literalNatArrays (l : List (List ℕ)) :
 
 /-! ### Bit vectors, encoded as their number
 
-The statement's encoding of `BitVec w` (`Snark/Statement/CostMachine.lean`) is `.nat v.toNat`; it is not
-imported here, so each rule takes the encoding as an instance with its defining equation, which
-the compiler proves by `rfl`. -/
+The statement's encoding of `BitVec w` (`Cost/Statement/Encoding.lean`) is `.nat v.toNat`; each
+rule takes the encoding as an instance with its defining equation, which the compiler proves by
+`rfl`. -/
 
 /-- `BitVec.ofFin`: the same number. -/
 theorem bvOfFin {w : ℕ} [MachineEncoding (BitVec w)] (henc : ∀ v : BitVec w, encodeValue v = .nat v.toNat)

@@ -1,17 +1,18 @@
 module
 
-public import Snark.Statement.CostMachine
+public import Cost.Statement.Machine
+public import Common.Statement.Field
 public import FastFields.FieldWords
 
 /-!
 # The product in `GF(2^64)` on the machine
 
-The cost machine (`Snark.Statement.CostMachine`, v2) has no field product: a `K` element is the natural
+The cost machine (`Cost.Statement.Machine`) has no field product: a `K` element is the natural
 number of its lane, and its product is compiled code on the machine's natural-number primitives.
 This module gives that code and proves it:
 
-* `carryless_eq`: the machine's carry-less product (`carrylessMultiply`, the verifier's
-  `carryless`) on two words is CompPoly's `carryLessMul (w := 128)` (the product `BF64.mul`
+* `carryless_eq`: the machine's carry-less product (`carrylessMultiply`, `carryless`) on two
+  words is CompPoly's `carryLessMul (w := 128)` (the product `BF64.mul`
   reduces);
 * `mulKNat a b`: the product of the elements of lanes `a`, `b`, a straight line of primitives,
   and `mulKNat_eq`: it is `(a * b).lane.toNat`, below `2^64` (`mulKNat_lt`).
@@ -41,14 +42,14 @@ bit-spreading square needs many more operations): a square is `mulKNat a a`.
 
 namespace LeanVM.Cost
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier BF64 BinaryField
+open LeanVM.Parameters BF64 BinaryField
 
 @[expose] public section
 
 /-! ## The carry-less product -/
 
-/-- The sum of `b·x^i` over the bits `i < n` of `a`: CompPoly's `carryLessMul`, and the
-verifier's `carryless` with its factors swapped. -/
+/-- The sum of `b·x^i` over the bits `i < n` of `a`: CompPoly's `carryLessMul`, and
+`carryless` with its factors swapped. -/
 def carrylessFold (a b n : ℕ) : ℕ :=
   (List.range n).foldl (fun acc i ↦ if a.testBit i then acc ^^^ (b <<< i) else acc) 0
 
@@ -103,7 +104,7 @@ theorem carrylessFold_succ (a b n : ℕ) :
     funext acc i
     simp only [Nat.testBit_shiftRight, ← Nat.shiftLeft_add, Nat.add_comm 1 i, Nat.succ_eq_add_one]
 
-/-- The verifier's loop is the fold over the bits of its second factor. -/
+/-- `carryless`'s loop is the fold over the bits of its second factor. -/
 theorem carrylessAux_eq (fuel a b out : ℕ) (hb : b < 2 ^ fuel) :
     carrylessAux fuel a b out = out ^^^ carrylessFold b a fuel := by
   induction fuel generalizing a b out with

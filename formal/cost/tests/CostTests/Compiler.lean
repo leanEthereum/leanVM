@@ -1,4 +1,4 @@
-import Snark.Cost.Compiler
+import Cost.Compiler
 
 /-!
 # Tests: the compiler on small functions

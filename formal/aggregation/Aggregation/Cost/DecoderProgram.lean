@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.ExtractorProgram
+public import Cost.Program
 public import Aggregation.Cost.Decoder.Ends
 
 /-!

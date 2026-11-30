@@ -1,8 +1,8 @@
 module
 
-public import Snark.Cost.Library
+public import Cost.Library
 public meta import Lean.Elab.Tactic
-meta import Snark.Cost.Compiler
+meta import Cost.Compiler
 
 /-!
 # Bounds on prices: the method and its library

@@ -1,7 +1,6 @@
 module
 
-public import Snark.Cost.ExtractorProgram
-public import Snark.Cost.Spec
+public import Cost.Program
 public import Snark.Cost.Encoding
 
 /-!
@@ -12,13 +11,13 @@ the program's function `0` on one value, `encodeLeanVmKnowledgeExtractorInput pr
 .ctor 0 [encodeValue prog, encodeValue input, encodeValue qs, encodeValue proof]` with
 `qs = permutationQueries T`, and decodes its output with `decodeExecution prog`, which parses an
 execution's encoding. The compiled extractor is a function of four encoded arguments whose output
-encodes an `Option (Execution prog)`. The glue is the entry body `entryBody j`
-(`Cost/ExtractorProgram.lean`): it destructures the input, calls function `j` on its four fields
-and unwraps the option (`none` to `.ctor 0 []`, which no execution decodes from; `some t` to `t`'s
-encoding), at most `14` more than the call (`runsBody_entry`: two `case`s and their five fields,
-four variables, the call). `decodeExecution_unwrap` decodes the unwrapped option, and
-`runsBody_of_outputWithin` reads a run off an output within a budget. The agreement-set
-extractor's glue is `Cost/AS/Glue.lean`.
+encodes an `Option (Execution prog)`. The glue is the entry body `entryBody j`: it destructures
+the input, calls function `j` on its four fields and unwraps the option (`none` to `.ctor 0 []`,
+which no execution decodes from; `some t` to `t`'s encoding), at most `14` more than the call
+(`runsBody_entry`: two `case`s and their five fields, four variables, the call).
+`decodeExecution_unwrap` decodes the unwrapped option, and `runsBody_of_outputWithin`
+(`Cost/Spec.lean`) reads a run off an output within a budget. The agreement-set extractor's glue
+is `Cost/AS/Glue.lean`.
 -/
 
 namespace LeanVM.Cost
@@ -29,6 +28,12 @@ open Common
 public section
 
 /-! ## The entry -/
+
+/-- **The entry body**: the input's four fields passed to function `j`, its optional output
+unwrapped. -/
+@[expose] def entryBody (j : ℕ) : Term :=
+  .case (.position 0) [.case (.call j [.position 0, .position 1, .position 2, .position 3])
+      [.constructor 0 [], .position 0]]
 
 /-- The value the entry returns for an optional output. -/
 @[expose] def unwrapOption {α : Type} [MachineEncoding α] : Option α → MachineValue
@@ -71,20 +76,6 @@ theorem decodeExecution_unwrap (prog : Semantics.LeanIsaProgram) (o : Option (Ex
   cases o with
   | none => rfl
   | some t => exact decodeExecution_enc prog t
-
-/-- An output within a budget is the value of a run. -/
-theorem runsBody_of_outputWithin {P : MachineProgram} {s : ℕ} {x v : MachineValue} {b : ℕ}
-    (h : outputWithin P s b x = some v) : ∃ c, RunsBody P 0 [x] v c := by
-  unfold outputWithin runMachineProgram at h
-  split at h
-  · split at h
-    · rename_i v' c hr
-      split at h
-      · obtain rfl : v' = v := Option.some.inj h
-        exact ⟨c, b + 1, hr⟩
-      · exact absurd h (by simp)
-    · exact absurd h (by simp)
-  · exact absurd h (by simp)
 
 end
 

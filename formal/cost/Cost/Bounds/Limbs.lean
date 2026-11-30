@@ -1,19 +1,14 @@
 module
 
-public import Snark.Cost.Bounds.Basic
+public import Cost.Bounds.Basic
 public meta import Lean.Elab.Tactic
 
 /-!
-# Bounds on the guest decoder's prices: tactics
-
-The guest decoder's compiled functions (`Cost/Decoder/`) take closures: the memory's reader `rd`,
-a valuation `σ`, the frame map `Vn`, the cursor's length `cl`, the callees' witness functions.
-Their prices are bounded in the prices of those closures' applications (`R`, `S`, `F`, …), each a
-hypothesis `∀ a, appCost P v [encodeValue a] ≤ R`, beside the closure's spec
-`∀ a, RunsApp P v [encodeValue a] (encodeValue (f a))` the price equations take.
+# Bounds on prices: word-sized limbs
 
 `limbs_one` adds `limbCount t = 1` for every `limbCount t` of the goal that `omega` shows
-word-sized.
+word-sized. The guest decoder's bounds (`aggregation`'s `Aggregation/Cost/Bounds/Guest/`) use it;
+its namespace is theirs.
 -/
 
 namespace LeanVM.Cost.Bounds.Guest

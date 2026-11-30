@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Bounds.Basic
+public import Cost.Bounds.Basic
 public import Aggregation.Cost.DecoderSpec
 
 /-!

@@ -6,7 +6,7 @@ public import Aggregation.Guest.Fast.FunctionNames
 public import Aggregation.Guest.B1.Sig.Interface
 public import Aggregation.Guest.B1.Sig.SphincsSig
 public import Aggregation.Guest.B1.Sig.Bytes
-public import Snark.Cost.Rules
+public import Cost.Rules
 import Aggregation.Guest.ValRef
 import Aggregation.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 public import Aggregation.Guest.Data.NameStrings

@@ -1,7 +1,8 @@
 module
 
-public import Snark.Cost.CompPolyLib
-public import Snark.Cost.InitLib
+public import Cost.CompPolyLib
+public import Cost.InitLib
+public import Snark.Cost.Encoding
 public import Snark.Extraction.Fast.Transcript
 public import Snark.Extraction.Fast.Address
 import all Snark.Extraction.Fast.SortedMap

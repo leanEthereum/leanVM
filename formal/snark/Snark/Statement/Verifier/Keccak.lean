@@ -47,17 +47,6 @@ def rmfeProject : List ℕ :=
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
     0x1ba84b3e3750, 0x0ad0c9f715a1, 0x064fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
-/-- The loop of `carryless`: while `b ≠ 0`, add `a` if `b`'s low bit is set, then shift. -/
-def carrylessAux : (fuel a b out : ℕ) → ℕ
-  | 0, _, _, out => out
-  | fuel + 1, a, b, out =>
-    if b = 0 then out
-    else carrylessAux fuel (a <<< 1) (b >>> 1) (if b % 2 = 1 then out ^^^ a else out)
-
-/-- `carryless a b`: the product of two binary polynomials, the cost machine's carry-less
-product (`CostMachine.lean`). -/
-def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
-
 /-! ### Claims and the round's linear map (`keccak.rs`) -/
 
 /-- `Claim` (`keccak.rs`): a claim's value, the weight of each instance of a pack, its point

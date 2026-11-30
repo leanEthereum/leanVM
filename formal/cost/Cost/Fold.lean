@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Rules
+public import Cost.Rules
 public meta import Lean.Meta.Tactic.Simp.Main
 public meta import Lean.Meta.LitValues
 

@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Bounds.Basic
+public import Cost.Bounds.Basic
 public import Snark.Cost.Bounds.Sizes.Transcript
 public import Snark.Cost.Prices
 public meta import Lean.Elab.Tactic

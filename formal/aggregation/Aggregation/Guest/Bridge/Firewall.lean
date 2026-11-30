@@ -18,9 +18,10 @@ open Lean Elab Command in
     `Aggregation.Guest.B1, `Snark.Piop, `Snark.Pcs, `Snark.FiatShamir, `Snark.EndToEnd, `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
     `Aggregation.Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Aggregation.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
-    `Snark.Statement.CostMachine, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
+    `Snark.Statement.CostMachine, `Cost, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (`Common.Statement).isPrefixOf m)) ||
+    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
+      m == `Common.Field || m == `Common.GetElemDecide))) ||
       ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \

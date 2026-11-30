@@ -1,6 +1,6 @@
 module
 
-public import Snark.Cost.Library
+public import Cost.Library
 public import CompPoly.LinearAlgebra.PolynomialMatrix.ShiftedReduction
 import all CompPoly.Univariate.Basic
 import all CompPoly.Univariate.Raw.Core

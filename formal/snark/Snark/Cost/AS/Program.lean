@@ -1,12 +1,12 @@
 module
 
 public import Snark.Cost.AS.Top
-public import Snark.Cost.ExtractorProgram
+public import Snark.Cost.Efficient
 
 /-!
 # The agreement-set extractor's program
 
-`compiledASExtractor`: function `0` is the entry `entryBody j` (`Cost/ExtractorProgram.lean`) with
+`compiledASExtractor`: function `0` is the entry `entryBody j` (`Cost/Efficient.lean`) with
 `j = extractLC.costIdx`, the compiled agreement-set extractor (`Cost/AS/Top.lean`), the other
 functions the bodies its spec needs (`extractLC.costDeps`).
 -/

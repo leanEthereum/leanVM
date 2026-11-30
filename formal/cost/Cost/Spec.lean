@@ -1,6 +1,8 @@
 module
 
-public import Snark.Cost.Machine
+public import Cost.Statement.Machine
+public import Mathlib.Data.List.Basic
+public import Mathlib.Data.Nat.Basic
 
 /-!
 # Runs of the cost machine
@@ -389,6 +391,20 @@ theorem outputWithin_of_runs {P : MachineProgram} {s : ℕ} {x v : MachineValue}
   obtain ⟨n, h⟩ := h
   have := evalBody_le (show c + 1 ≤ b + 1 by omega) ((eval_fuel P).2.2 _ _ _ _ _ h)
   simp [outputWithin, runMachineProgram, this, hc, hs]
+
+/-- An output within a budget is the value of a run. -/
+theorem runsBody_of_outputWithin {P : MachineProgram} {s : ℕ} {x v : MachineValue} {b : ℕ}
+    (h : outputWithin P s b x = some v) : ∃ c, RunsBody P 0 [x] v c := by
+  unfold outputWithin runMachineProgram at h
+  split at h
+  · split at h
+    · rename_i v' c hr
+      split at h
+      · obtain rfl : v' = v := Option.some.inj h
+        exact ⟨c, b + 1, hr⟩
+      · exact absurd h (by simp)
+    · exact absurd h (by simp)
+  · exact absurd h (by simp)
 
 end
 

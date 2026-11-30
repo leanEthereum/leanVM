@@ -22,6 +22,11 @@ path = "../isa"
 name = "common"
 path = "../common"
 
+# The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
+[[require]]
+name = "cost"
+path = "../cost"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

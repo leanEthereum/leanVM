@@ -1,6 +1,6 @@
 module
 
-public import Aggregation.Cost.Bounds.Guest.Basic
+public import Cost.Bounds.Limbs
 public import Snark.Cost.Bounds.FieldLib
 public import Snark.Cost.Bounds.ListLib
 public import Snark.Cost.Bounds.Step

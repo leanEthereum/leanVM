@@ -1,7 +1,7 @@
 module
 
 public import Snark.Cost.Bounds.ListLib
-public import Aggregation.Cost.Bounds.Guest.Basic
+public import Cost.Bounds.Limbs
 public import Snark.Cost.Bounds.SortedMap
 public import Aggregation.Cost.Decoder.Kids
 import all Snark.Extraction.Fast.SortedMap

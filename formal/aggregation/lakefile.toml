@@ -27,6 +27,11 @@ path = "../isa"
 name = "common"
 path = "../common"
 
+# The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
+[[require]]
+name = "cost"
+path = "../cost"
+
 # The signature schemes and LeanDA, whose security formal/lean_xmss, formal/lean_sphincs and formal/lean_da
 # prove: the guest's modules import what is left of their Scheme modules, built here with this
 # package's toolchain and dependencies, so they come first: a later requirement's versions take precedence.
