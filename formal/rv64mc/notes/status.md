@@ -274,7 +274,7 @@ Family totals are `class count/instructions`.
 | 137 | `verifier::multilinear::eq_kernel` | 102 | A | Table/MultilinearP8P2l `eqKernelW` (windowed, from the functional total `eqKernelF`, `Proof/Multilinear/EqKernelWF` over `FromElemEW.FnT` and `MultilinearP8P3k.scalerNewF`: `EqKernel.PreR`, the slot in the caller's frame, to `FreshVecE` of `Model.eqKernelRust point`; the first contract `EqKernel.spec` is false, slot may overlap the point; earlier form conditional on 58, 96: Table/MultilinearP8P2k) | env; clmul table; data: Scaled::new constant (InData) |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
-| 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
+| 174 | `verifier::multilinear::stack_offsets` | 122 | A | Table/MultilinearP8P6d `stackOffsetsW` (windowed, from the functional total `stackOffsetsF`, `Proof/Multilinear/StackOffsetsW`: `StackOffsetsT.PreT` with the sizes `ws` at `a1`, `a2` their count, apart from `sret` (or none), to `ClonePostT` and `StackOffsets.Post`, the offsets and the log `Model.stackOffsetsRust` gives; the first `StackOffsets.spec` (not windowed) stays unproved) | env |
 
 ### Verifier.RingSwitch (A 3/69, C 4/408)
 
