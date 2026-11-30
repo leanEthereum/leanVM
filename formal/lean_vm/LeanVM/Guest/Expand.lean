@@ -2,8 +2,8 @@
   LeanVM.Guest.Expand
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
-  the compiler lowers, by the compiler's own rules (`crates/lean_compiler/src/lower.rs` and
-  `lower/*.rs`, leanVM main `40f877dc`).
+  the compiler lowers, by the compiler's own rules (`crates/zkdsl_compiler/src/lower.rs` and
+  `lower/*.rs`, leanVM main `6e64720409`).
 -/
 
 module
@@ -164,6 +164,8 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
+  /-- The frame's next cell (`FnLower::next`). -/
+  cells : Nat := 0
   out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
@@ -205,14 +207,22 @@ def fail {α : Type} (msg : String) : M α := do
 /-- The context. -/
 def ctx : M Ctx := return (← get).ctx
 
+/-- Claim `n` cells of the frame (`alloc_stack`), which fits `u32`. -/
+def claim (n : Nat) : M Unit := do
+  let st ← get
+  if u32Bound ≤ st.cells + n then fail "the frame outgrows 2^32 cells"
+  set { st with cells := st.cells + n }
+
 /-- A fresh value at the current position. -/
 def fresh : M V := do
+  claim 1
   let st ← get
   set { st with tag := st.tag + 1 }
   return ⟨st.path, st.tag, 0⟩
 
 /-- `n` fresh consecutive cells (`alloc_stack`). -/
 def freshRun (n : Nat) : M (List V) := do
+  claim n
   let st ← get
   set { st with tag := st.tag + 1 }
   return (List.range n).map fun k => ⟨st.path, st.tag, k⟩
@@ -1453,9 +1463,6 @@ def lowerAssertNe : Nat → Expr → Expr → M Unit
     let p ← fresh
     emitAtom (.assertNe x inv p)
 
-/-- `MAX_LOG_MEMORY` (`crates/verifier/src/layout.rs`): the largest memory, `2^30` words. -/
-def maxLogMemory : Nat := 30
-
 /-- `assert log e < bound` (`lower_assert_lt`). -/
 def lowerAssertLt : Nat → Expr → LtBound → M Unit
   | 0, _, _ => fail "expansion fuel exhausted"
@@ -1463,8 +1470,8 @@ def lowerAssertLt : Nat → Expr → LtBound → M Unit
     let kcell ← match bound with
       | .const k => do
           if k < 1 then fail "range-check bound GEN ** 0 names the empty set"
-          if 2 ^ maxLogMemory < k then
-            fail s!"range-check bound GEN ** {k} exceeds 2^{maxLogMemory} (the largest memory size)"
+          if 2 ^ maxLogMem < k then
+            fail s!"range-check bound GEN ** {k} exceeds 2^{maxLogMem} (the largest memory size)"
           constCell (gpowE (k - 1))
       | .runtime b => do
           if (← tryFieldConst b).isSome then
@@ -1993,27 +2000,19 @@ def paramBindings (f : Func) : List (String × Bound) × List V := Id.run do
         pos := pos + 1
   return (names, (List.range pos).map V.param)
 
+/-- The call area: the `pc` and `fp` slots, the arguments and the returns (`Abi::end`). -/
+def callArea (f : Func) : Nat :=
+  2 + (f.params.map (·.shape.cells)).sum + (f.returnShapes.map Shape.cells).sum
+
 /-- The state lowering `f` starts in, the parameters `own` unbound: the captures of a loop helper
-that are its body's own names. -/
+that are its body's own names. The frame's cells start past the call area. -/
 def initState (p : Program) (f : Func) (queue : Array Func) (own : List String := []) : St :=
   { ctx := { defs := p.funcs, arrays := p.constArrays, fnName := f.name, isMain := f.name == "main",
              returnShapes := f.returnShapes, params := (paramBindings f).1.reverse },
     names := (paramBindings f).1.filter fun q => !own.contains q.1,
-    heapSizes := [], path := [], tag := 0, out := #[],
+    heapSizes := [], path := [], tag := 0, cells := callArea f, out := #[],
     pending := false, inlineCalls := [],
     keccakPad := none, queue }
-
-/-- Whether `body` holds a `return`, in its branches and `unroll`s but not its `mul_range` bodies,
-which are functions of their own (`has_return`). -/
-def hasReturn : Nat → List Source.Stmt → Bool
-  | 0, _ => true
-  | _, [] => false
-  | n + 1, .mk _ k :: rest =>
-      (match k with
-        | .ret _ => true
-        | .ite _ _ _ thn els _ => hasReturn n thn || hasReturn n els
-        | .unroll _ _ _ body => hasReturn n body
-        | _ => false) || hasReturn n rest
 
 /-- Lower a function's body (`lower_func`). -/
 def lowerFunc (f : Func) : M Unit := do
@@ -2022,7 +2021,7 @@ def lowerFunc (f : Func) : M Unit := do
     -- not happen (`lower_func`).
     for (s, i) in f.body.zipIdx do
       let trailing := i + 1 == f.body.length && match s with | .mk _ (.ret _) => true | _ => false
-      if !trailing && hasReturn fuel [s] then
+      if !trailing && s.hasReturn then
         fail s!"line {s.line}: `return` in `main` is allowed only as its last statement"
       -- `main` has no caller, so its `return` evaluates nothing (`lower_return`): a value would be
       -- dropped, with the assertions in it.
@@ -2045,11 +2044,6 @@ read. -/
 def lowerFnOwn (p : Program) (f : Func) (queue : Array Func) : Nat → List String → Except String St
   | 0, _ => throw s!"in {f.name}: internal: the loop's captures do not settle"
   | passes + 1, own => do
-      -- The call area, `pc` and `fp` slots, the arguments and the returns, is addressed in `u32`
-      -- (`Abi::fit`).
-      let cells := 2 + (f.params.map (·.shape.cells)).sum + (f.returnShapes.map Shape.cells).sum
-      if u32Bound - 1 ≤ cells then
-        throw s!"in {f.name}: a call's arguments and returns outgrow 2^32 frame cells"
       let ((), st) ← (lowerFunc f).run (initState p f queue own)
       let new := st.rebound.filter fun x => !own.contains x
       if new.isEmpty then return st
@@ -2061,6 +2055,9 @@ def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) :
     Except String (NFn × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
     throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+  -- The call area, addressed in `u32` (`Abi::fit`).
+  if u32Bound - 1 ≤ callArea f then
+    throw s!"in {f.name}: a call's arguments and returns outgrow 2^32 frame cells"
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
   return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue)
 
