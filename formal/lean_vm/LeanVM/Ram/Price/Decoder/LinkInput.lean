@@ -6,7 +6,7 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmRead
 /-!
 # The decoder compiled: its input read
 
-The decoder's input (the program, then the execution, `Cost/Flat/Read.lean`'s
+The decoder's input (the program, then the execution, `Ram/Lang/Flat/Read.lean`'s
 `readDecoderInput`) read off an honest encoding in place: the memory `913` a number
 (`readMemory_c0_le`), the execution (`readExecution_c0_le`), **the input** at most `1100` a number
 (`readDecoderInputC_le`, the program's read `readProgram_price`).
@@ -15,7 +15,7 @@ The decoder's input (the program, then the execution, `Cost/Flat/Read.lean`'s
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Cost.Flat LeanVM.Cost.Parse LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ variable {A : Array ℕ}
 /-- **A memory image read**: `913` a number. -/
 theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (Machine.encode f))
     (hA : A.size < 2 ^ 190) (hκ : κ < 64) :
-    LeanVM.Cost.Flat.readMemory.c0.price κ A i ≤ 913 * (Machine.encode f).length + 700 := by
+    LeanVM.Ram.Lang.Flat.readMemory.c0.price κ A i ≤ 913 * (Machine.encode f).length + 700 := by
   have h' : At A i ((List.ofFn f).flatMap Machine.encode) := h
   have hc := readEs_price hA (List.ofFn f) i h'
   have hr := readEs_at h'
@@ -42,7 +42,7 @@ theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (
 /-- **An execution read**: `913` a number. -/
 theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : ℕ}
     (h : At A i (Machine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
-    LeanVM.Cost.Flat.readExecution.c0.price prog A i ≤ 913 * (Machine.encode t).length + 1000 := by
+    LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤ 913 * (Machine.encode t).length + 1000 := by
   obtain ⟨κ, m, st⟩ := t
   have hs := at_le_size h
   change At A i ((κ :: Machine.encode m) ++ [st]) at h
@@ -60,7 +60,7 @@ theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : �
   rw [readExecution.c0.price_eq]
   simp only [hlt, ↓reduceIte, h0, readMemory_at h1, hlt2, hg]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 /-- **The decoder's input read**: `1100` a number. -/
 theorem readDecoderInputC_le (prog : LeanIsaProgram) (t : Execution prog)
@@ -81,7 +81,7 @@ theorem readDecoderInputC_le (prog : LeanIsaProgram) (t : Execution prog)
   rw [readDecoderInputC.price_eq]
   simp only [readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
   rw [hl]
-  read_omega
+  kit_omega [read_atoms]
 
 end
 

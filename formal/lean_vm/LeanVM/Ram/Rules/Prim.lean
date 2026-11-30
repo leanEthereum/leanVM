@@ -16,7 +16,7 @@ above it, so the dictionary stays (`DictOK.frame`). A body ends with a put (`Bod
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

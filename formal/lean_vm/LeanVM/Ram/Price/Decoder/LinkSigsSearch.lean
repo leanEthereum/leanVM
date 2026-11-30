@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkSigsReads
+public import LeanVM.Ram.Price.Decoder.LinkLists
 
 /-!
 # Compiled prices: the coverage table's searches
@@ -16,7 +16,7 @@ namespace LeanVM.Ram.Price.Dec
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext
 open LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Guest.Fast
 open LeanVM.Guest.Fast
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 
 @[expose] public section
 
@@ -74,7 +74,7 @@ theorem countIn_lt {tm : Array ℕ} (hs : tm.size < 2 ^ 40) (a b : ℕ) :
 
 /-- The marks: below `2^64`, fewer than `2^40`. -/
 structure Marks (tm : Array ℕ) : Prop where
-  small : Small tm
+  small : Words tm
   size : tm.size < 2 ^ 40
 
 variable {tm : Array ℕ}
@@ -122,7 +122,7 @@ theorem kidSlotsIn_le (hm : Marks tm) (ts : Array ℕ) {a b : ℕ} (ha : a < 2 ^
   have h1 : ∀ f : ℕ → ℕ, ∀ n, n < 2 ^ 40 → List.map.c0.price f
       (fun i ↦ slotsIn.c0.lam0.price tm ts a i + capture 3) (List.range n) ≤
         n * (13995 + Ext.step) + (case + body) := fun f n hn ↦ by
-    simpa using map_le_mem f (fun i ↦ slotsIn.c0.lam0.price tm ts a i + capture 3) (c := 13995)
+    simpa using Sharp.map_le f (fun i ↦ slotsIn.c0.lam0.price tm ts a i + capture 3) (c := 13995)
       (List.range n) fun i hi ↦ by
         have := List.mem_range.1 hi
         have := lb_le hm (e := a) (by omega)
@@ -135,7 +135,7 @@ theorem kidSlotsIn_le (hm : Marks tm) (ts : Array ℕ) {a b : ℕ} (ha : a < 2 ^
   have h2 : ∀ f : ℕ → ℕ, ∀ n, n < 2 ^ 40 → List.map.c0.price f
       (fun j ↦ kidSlotsIn.c0.lam0.price tm ts a j + capture 3) (List.range n) ≤
         n * (14181 + Ext.step) + (case + body) := fun f n hn ↦ by
-    simpa using map_le_mem f (fun j ↦ kidSlotsIn.c0.lam0.price tm ts a j + capture 3)
+    simpa using Sharp.map_le f (fun j ↦ kidSlotsIn.c0.lam0.price tm ts a j + capture 3)
       (c := 14181) (List.range n) fun j hj ↦ by
         have := List.mem_range.1 hj
         have := slotIn_le hm ts (e := a + j) (by omega)
@@ -145,8 +145,8 @@ theorem kidSlotsIn_le (hm : Marks tm) (ts : Array ℕ) {a b : ℕ} (ha : a < 2 ^
         omega
   have := h1 (fun i ↦ ts.getD (LeanVM.Guest.Fast.lowerBound tm a 0 tm.size + i) 0) _ hn1
   have := h2 (fun j ↦ LeanVM.Guest.Fast.slotIn tm ts (a + j)) _ hn
-  have := rangeLoop_le' (n := LeanVM.Guest.Fast.countIn tm a b) (by omega) []
-  have := rangeLoop_le' (n := LeanVM.Guest.Fast.countIn tm a (a + 1)) (by omega) []
+  have := Sharp.rangeLoop_le (n := LeanVM.Guest.Fast.countIn tm a b) (by omega) []
+  have := Sharp.rangeLoop_le (n := LeanVM.Guest.Fast.countIn tm a (a + 1)) (by omega) []
   rw [kidSlotsIn.c0.price_eq, length_kidSlotsIn]
   bound_ops
   split

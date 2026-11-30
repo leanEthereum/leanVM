@@ -8,7 +8,7 @@ import LeanVM.Facts.Encode
 /-!
 # Compiled prices: the extractor's input read
 
-The compiled readers (`Cost/Flat/Read.lean`, `ram_compile`d in `CompiledEntry.lean`) on honest
+The compiled readers (`Ram/Lang/Flat/Read.lean`, `ram_compile`d in `CompiledEntry.lean`) on honest
 inputs: an encoding `encode x` in place in an array of fewer than `2^190` numbers
 (`At A i (encode x)`, `A.size < 2^190`), so that every cursor, length and count has at most three
 limbs and every primitive costs at most `num` (`op_le_three`).
@@ -21,9 +21,9 @@ limbs and every primitive costs at most `num` (`op_le_three`).
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Cost.Flat
-open LeanVM.Cost (PrimitiveOperation)
-open LeanVM.Cost.Flat LeanVM.Cost.Parse LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat
+open LeanVM.Ram.Lang (PrimitiveOperation)
+open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Protocol LeanVM.Protocol.Compile Common
 open LeanVM.Machine (Op limbs)
 
@@ -33,7 +33,7 @@ open LeanVM.Machine (Op limbs)
 
 /-- Below `2^192`: at most three limbs. -/
 theorem limbs_le_three {n : ℕ} (h : n < 2 ^ 192) : limbs n ≤ 3 :=
-  (LeanVM.Cost.limbs_le_iff (L := 3) (by omega)).2 h
+  (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
 
 /-- A primitive but `·`, `/`, `%`, `|||`, `<<<` and the carry-less product, on numbers whose sum
 is below `2^192`: at most `num`. -/

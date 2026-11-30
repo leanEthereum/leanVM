@@ -36,7 +36,7 @@ Every judgment is monotone in its price (`RunsS.mono`, …): the prices are uppe
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

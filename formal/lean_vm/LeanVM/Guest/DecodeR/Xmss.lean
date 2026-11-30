@@ -5,8 +5,9 @@ public import LeanVM.Guest.DecodeR.Cells
 /-!
 # leanXMSS's signature, off the sites
 
-`xmssSigR T lanes d L fo` reads the leanXMSS signature `main_loop2`'s iteration checks off its
-frame `fo`, the dictionary `d` an argument: the windows', randomizers' and digits' words, then each
+`xmssSigR T d L fo` reads the leanXMSS signature `main_loop2`'s iteration checks off its
+frame `fo`, the dictionary `d` an argument: the windows', randomizers' and digits' words (the
+exponents of the windows and digits off the lane table, `logGTR`), then each
 chain's start at the arm its group's digit takes (`xmssStartCells`), each level's sibling (one
 cell at every arm), at the sites' cells (`Sites/Inventory.lean`). **`xmssSigR_eq`**: it is
 `Fast.xmssSigOfN` of the frame map's frame.
@@ -29,11 +30,11 @@ def xmssStartCells (T : CellTabs) (ks : List ℕ) : List ℕ :=
       ks.getD (q / 58 * 15 + q % 58 / 4) 0))
 
 /-- **leanXMSS's signature, off `main_loop2`'s frame `fo`** (`xmssSigOfN`). -/
-def xmssSigR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+def xmssSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     LeanXmss.Signature :=
-  let kw := (fwList d L fo (siteList T.xmssWins 4)).map (logGTWith lanes · 256)
+  let kw := logGTList d 256 (fwList d L fo (siteList T.xmssWins 4))
   let rhos := (fwList d L fo (siteList T.xmssRhos 2)).toArray
-  let ks := (fwList d L fo (siteList T.xmssDigits 30)).map (logGTWith lanes · 256)
+  let ks := logGTList d 256 (fwList d L fo (siteList T.xmssDigits 30))
   let starts := (fwList d L fo (xmssStartCells T ks)).toArray
   let sibs := (fwList d L fo (siteList T.xmssSibs 32)).toArray
   ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, fun lay ↦ ⟨xv (rhos.getD lay.val 0),
@@ -42,10 +43,13 @@ def xmssSigR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (
 
 /-! ## The reader is `xmssSigOfN` -/
 
-/-- **Off the frame map's frame, the reader is `xmssSigOfN`.** -/
-theorem xmssSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
-    xmssSigR cellTabs gLanes d L (frR d (fn_idx% main_loop2) args []) =
+/-- **Off the frame map's frame, the reader is `xmssSigOfN`**, the lane table holding the first
+`256` powers (`Lanes256`). -/
+theorem xmssSigR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : List E) :
+    xmssSigR cellTabs d L (frR d (fn_idx% main_loop2) args []) =
       xmssSigOfN (framesR d L (fn_idx% main_loop2) args []) := by
+  have hg : (logGTR d · 256) = (logGTWith gLanes · 256) :=
+    funext (hl.logGTR_eq le_rfl)
   generalize hσ' : framesR d L (fn_idx% main_loop2) args [] = σ
   generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop2) v) := fun v ↦ by
@@ -59,7 +63,7 @@ theorem xmssSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
     simp only [xmssDigits_list, fwList_map, List.map_map, Function.comp_def, hσ]
   have hk256 : ∀ x : E, logGTWith gLanes x 256 < 256 := fun x ↦ logGTWith_lt _ x (by norm_num)
   unfold xmssSigR xmssSigOfN xmssSigOfA
-  simp only [hkw]
+  simp only [logGTList_eq, hg, hkw]
   rw [LeanXmss.Signature.mk.injEq]
   refine ⟨rfl, funext fun lay ↦ ?_⟩
   have hl : lay.val < 2 := lay.isLt

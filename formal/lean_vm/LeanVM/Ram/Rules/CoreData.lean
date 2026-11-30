@@ -10,13 +10,13 @@ The rules of the data constructs. Each price is a sum: the children's, then the 
 (each below `heapCap`, `DictOK.frame`). A rule's run is its children's `RunPost`s and its own
 code's, joined by `RunPost.trans`. A leaf costs `0` (its consumer fetches it); a leaf in a
 destination costs `Price.leaf` (`RunsS.code`), which `letIn`, `case` and `RunsBodyS.intro`
-include. The construct's own code runs the snippets of `Ram/SimData.lean` at `heapCap - 1`
+include. The construct's own code runs the snippets of `Ram/Code/Data.lean` at `heapCap - 1`
 (`Ram/Rules/Kit.lean`).
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
 open LeanVM.Machine (State limbs)
 
 @[expose] public section

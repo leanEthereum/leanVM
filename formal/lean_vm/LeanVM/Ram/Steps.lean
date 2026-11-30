@@ -24,7 +24,7 @@ lemmas state `Steps` and the price exactly instead.
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -167,7 +167,7 @@ theorem CodeAt.tail {Q : Program} {pc : ℕ} {i : Instruction} {c : List Instruc
   (codeAt_cons.1 h).2
 
 /-- A word-sized number is one limb. -/
-theorem limbs_eq_one {n : ℕ} (h : n < 2 ^ 64) : limbs n = 1 := LeanVM.Cost.limbs_of_lt h
+theorem limbs_eq_one {n : ℕ} (h : n < 2 ^ 64) : limbs n = 1 := LeanVM.Ram.Lang.limbs_of_lt h
 
 /-! ## One instruction -/
 

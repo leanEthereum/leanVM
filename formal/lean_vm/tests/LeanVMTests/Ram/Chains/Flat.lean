@@ -1,19 +1,19 @@
 import LeanVM.Ram.Library
 import LeanVM.Ram.Rules.Flat
-import LeanVM.Cost.Flat.Read
-import LeanVM.Cost.Flat.Encode
+import LeanVM.Ram.Lang.Flat.Read
+import LeanVM.Ram.Lang.Flat.Encode
 
 /-!
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
-`Cost/Flat/Read.lean`'s readers and `Cost/Flat/Encode.lean`'s encoders, under fresh names; a
+`Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names; a
 leanSPHINCS signature's layers read through `layerAt` and the decoder's memory vector, both
 compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Cost.Flat
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Ram.Lang.Flat
 
 /-! ## The readers -/
 
@@ -39,18 +39,18 @@ ram_compile flatSphincsSignatureC := flatSphincsSignature
 ram_given memoryVectorC := LeanVM.Ram.memoryVector_ramRuns
 
 /-- A function of the memory vector: `memoryVectorC` called on the memory, held as data. -/
-def memSize (p : ℕ × MemoryImage 2) : ℕ := (LeanVM.Cost.Decoder.memoryVector p.2).toArray.size
+def memSize (p : ℕ × MemoryImage 2) : ℕ := (LeanVM.Ram.Lang.Decoder.memoryVector p.2).toArray.size
 ram_compile memSizeC := memSize
 
 /--
-info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array FnId) (i : FnId),
+info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ),
   readExecutionC.price prog a i =
     ((LeanVM.Ram.Price.arrSize + LeanVM.Ram.Price.op PrimitiveOperation.lessThan i a.size +
               if i < a.size then LeanVM.Ram.Price.arrGet + LeanVM.Ram.Price.ctor 1 else 0) +
             LeanVM.Ram.Price.case +
           Option.casesOn a[i]? 0 fun val ↦
             (LeanVM.Ram.Price.op PrimitiveOperation.add i 1 +
-                      LeanVM.Ram.Auto.LeanVM.Cost.Flat.readMemory.c0.price val a (i + 1) +
+                      LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.readMemory.c0.price val a (i + 1) +
                     LeanVM.Ram.Price.call 3 +
                   Option.casesOn (readMemory val a (i + 1)) 0 fun val_1 ↦
                     (Prod.casesOn val_1 fun fst snd ↦
@@ -86,7 +86,7 @@ info: layerAtC.costSpec : ∀ (P : MachineProgram),
 #guard_msgs (whitespace := lax) in
 #check @layerAtC.costSpec
 /--
-info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List FnId),
+info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List ℕ),
   flatSphincsSignatureC.price σ tail =
     LeanVM.Ram.Price.field + LeanVM.Ram.Price.closure 1 + flatSphincsLayersFromC.price σ 0 tail +
               LeanVM.Ram.Price.call 3 +
@@ -102,7 +102,7 @@ info: flatSphincsSignatureC.price_eq : ∀ (σ : Sphincs.Signature) (tail : List
 /--
 info: memoryVectorC.costSpec : ∀ (P : MachineProgram),
   Includes P memoryVectorC.costDeps →
-    ∀ {κ : FnId} (L : MemoryImage κ),
+    ∀ {κ : ℕ} (L : MemoryImage κ),
       LeanVM.Ram.RunsBody P memoryVectorC.costIdx [encodeValue κ, encodeValue L] (encodeValue
         (Decoder.memoryVector L))
         (memoryVectorC.price L)
@@ -110,7 +110,7 @@ info: memoryVectorC.costSpec : ∀ (P : MachineProgram),
 #guard_msgs (whitespace := lax) in
 #check @memoryVectorC.costSpec
 /--
-info: memSizeC.price_eq : ∀ (p : FnId × MemoryImage 2),
+info: memSizeC.price_eq : ∀ (p : ℕ × MemoryImage 2),
   memSizeC.price p =
     LeanVM.Ram.Price.field + memoryVectorC.price p.2 + LeanVM.Ram.Price.call 2 +
       LeanVM.Ram.Price.arrSize +

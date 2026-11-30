@@ -21,7 +21,7 @@ cells from `heapCap` on, the dictionary's, are never written here: each step kee
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term limbs_mono)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term limbs_mono)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

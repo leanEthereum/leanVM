@@ -6,12 +6,11 @@ public import LeanVM.Ram.Rules.CoreData
 /-!
 # Rules: variables, literals, `let`, constructors, fields, matches, calls, closures
 
-`Cost/Rules.lean`'s rules of the same names, over the new judgment (`LeanVM.Ram.Rule`, the
-compiler's rule table switching namespace): the same hypotheses and terms, the prices sums of
-named `Price`s. A leaf costs `0` (`1` before), a constructor of `n` fields `Price.ctor n`, a field
-`Price.field`, a `let` `Price.letIn`, a `case` `Price.fields n + Price.case` (`n` the taken
-alternative's fields), a call `Price.call n`, a closure applied `Price.apply n` and its captured
-values through `RunsApp`. Each proof is the old one from the core rules (`Ram/Rules/Core*.lean`).
+The compiler's rules (`LeanVM.Ram.Rule`) for these constructs, their prices sums of named `Price`s:
+a leaf costs `0`, a constructor of `n` fields `Price.ctor n`, a field `Price.field`, a `let`
+`Price.letIn`, a `case` `Price.fields n + Price.case` (`n` the taken alternative's fields), a call
+`Price.call n`, a closure applied `Price.apply n` and its captured values through `RunsApp`. Each
+follows from the core rules (`Ram/Rules/Core*.lean`).
 
 A rule that binds (`let`, a match, `if`) is stated over `RunsS` first (`letInS`, `caseListS`, …):
 the dictionary threaded from the scrutinee into the branches, each ending with its own, as a
@@ -20,7 +19,7 @@ function taking a dictionary compiles. Its form over `Runs` follows at every dic
 
 namespace LeanVM.Ram.Rule
 
-open LeanVM.Cost (MachineValue MachineProgram Term MachineEncoding encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
 
 @[expose] public section
 

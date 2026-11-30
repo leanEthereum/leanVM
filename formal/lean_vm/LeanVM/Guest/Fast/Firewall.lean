@@ -14,7 +14,7 @@ starts off the shared codeword's `WotsSound`, `B1/Whir/InterfaceW`), the functio
 `Fast/PreSig` and the certificates' data), not the readers (`Fast/Xmss`, `Sphincs`, `Whir`) or the
 precondition's test (`Fast/PreTest`), the lemmas proving the numbers equal to the generators
 (`Fast/Wots`, `SpWots`, `LogG`), the checker (`CheckSound`), the
-replay (`Located/`), the schemes' soundness, `verify_sub`'s, `main`'s, the cost compiler or the
+replay (`Located/`), the schemes' soundness, `verify_sub`'s, `main`'s, the compiler (`LeanVM.Ram`) or the
 statement's end: an edit there rebuilds no table. This module, which imports the five checks, fails
 to build if their imports reach any of those. -/
 
@@ -26,7 +26,7 @@ open Lean Elab Command in
     `LeanVM.Guest.Located, `LeanVM.Guest.B1.Sig.XmssSegSound, `LeanVM.Guest.B1.Sig.XmssLoop2,
     `LeanVM.Guest.B1.Sig.SphincsSound,
     `LeanVM.Guest.B1.VerifySub, `LeanVM.Guest.B1.Main.SoundV, `LeanVM.Guest.B1.Main.Interface,
-    `LeanVM.Cost, `LeanVM.Guest.End, `LeanVM.Guest.EndFinal, `Statement.Theorems,
+    `LeanVM.Ram, `LeanVM.Guest.End, `LeanVM.Guest.EndFinal, `Statement.Theorems,
     `Statement.Corollaries]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦ forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do

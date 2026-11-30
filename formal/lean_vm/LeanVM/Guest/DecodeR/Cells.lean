@@ -80,6 +80,35 @@ theorem siteAt_toArray (cs : List ℕ) (k : ℕ) : siteAt cs.toArray k = cell cs
 /-- A site's first `n` cells. -/
 def siteList (a : Array ℕ) (n : ℕ) : List ℕ := (List.range n).map (siteAt a)
 
+section Fused
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Ram
+
+variable {κ : ℕ}
+
+/-- The words at a site's cells `k, k + 1, …`, `n` of them, off the frame `fo`, read cell by cell
+(`fwList` over `siteList`, `fwSitesFrom_zero`): no list of cells built. -/
+def fwSitesFrom (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ℕ → ℕ → List E
+  | _, 0 => []
+  | k, n + 1 => fwR d L fo (siteAt a k) :: fwSitesFrom d L fo a (k + 1) n
+
+theorem fwSitesFrom_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
+    ∀ n k, fwSitesFrom d L fo a k n = (List.range' k n).map fun j ↦ fwR d L fo (siteAt a j)
+  | 0, _ => rfl
+  | n + 1, k => by
+    rw [fwSitesFrom, fwSitesFrom_eq d L fo a n (k + 1), List.range'_succ, List.map_cons]
+
+@[simp] theorem length_fwSitesFrom (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
+    ∀ n k, (fwSitesFrom d L fo a k n).length = n
+  | 0, _ => rfl
+  | n + 1, k => congrArg (· + 1) (length_fwSitesFrom d L fo a n (k + 1))
+
+theorem fwSitesFrom_zero (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) (n : ℕ) :
+    fwSitesFrom d L fo a 0 n = fwList d L fo (siteList a n) := by
+  rw [fwSitesFrom_eq, siteList, fwList_map, List.range_eq_range']
+
+end Fused
+
 /-! ## A site's fact, as the readers read it -/
 
 theorem siteAt_rows {n K : ℕ} {r : ℕ → Row} {cs : List ℕ}
@@ -118,19 +147,19 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 
 /-- Past `main`'s cells, its packed cells are `0`. -/
 theorem main_pad :
-    ((List.range' (LeanVM.Cost.Decoder.guestLocsList.getD (fn_idx% «main») []).length
+    ((List.range' (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length
       (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
   decide +kernel
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
   have hL : (certOf (fn_idx% «main»)).locs.length =
-      (LeanVM.Cost.Decoder.guestLocsList.getD (fn_idx% «main») []).length := by
-    rw [LeanVM.Cost.Decoder.guestLocsList_eq _ (by decide)]
+      (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length := by
+    rw [LeanVM.Ram.Lang.Decoder.guestLocsList_eq _ (by decide)]
   by_cases hk : k < (certOf (fn_idx% «main»)).locs.length
   · exact ((mainRow_ok conts).whole hk).symm
   · rw [cellOf, List.getD_eq_default _ _ (by omega)]
-    by_cases h4 : k < (LeanVM.Cost.Decoder.guestLocsList.getD (fn_idx% «main») []).length +
+    by_cases h4 : k < (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length +
         4 * mainRowCells.length
     · have := List.all_eq_true.mp main_pad k (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       simpa using this

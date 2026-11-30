@@ -1,5 +1,4 @@
 # module	wall s	cpu s	peak rss MB	peak anon MB
-LeanVM.Cost.Extractor.Runner	70.0	50.0	1700	400
 LeanVM.Guest.B1.Da.VerifyChk	10.0	10.0	4800	3400
 LeanVM.Guest.B1.Exact.VerifyTables	20.0	20.0	5700	3700
 LeanVM.Guest.B1.KeccakGkr.VkCB	10.0	10.0	4900	3600
@@ -33,7 +32,6 @@ LeanVM.Guest.CoreMode.Gen.Down3	30.0	30.0	5800	4300
 LeanVM.Guest.CoreMode.Gen.Down9	40.0	40.0	4600	3100
 LeanVM.Guest.CoreMode.Gen.P17.Core	80.0	70.0	3500	1800
 LeanVM.Guest.CoreMode.Gen.P24.CoreW0	50.0	50.0	5400	3800
-LeanVM.Guest.CoreMode.Gen.P24.CoreW6	60.0	50.0	5600	4000
 LeanVM.Guest.CoreMode.Gen.P43.Core	70.0	70.0	3800	2100
 LeanVM.Guest.CoreMode.Gen.main_loop2.CW0	10.0	10.0	4800	3000
 LeanVM.Guest.CoreMode.Gen.main_loop2.CW10	20.0	20.0	6100	4300
@@ -101,21 +99,7 @@ LeanVM.Guest.CoreMode.Pack.P43.FrameD0W0	20.0	20.0	5100	3600
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W1	20.0	20.0	5200	3700
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W10	20.0	20.0	5100	3600
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W12	20.0	20.0	5100	3600
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W14	20.0	20.0	5300	3800
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W15	20.0	20.0	5600	4100
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W16	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W17	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W18	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W19	20.0	20.0	5700	4200
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W2	20.0	20.0	5300	3800
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W20	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W21	20.0	20.0	5800	4300
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W22	20.0	20.0	5800	4300
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W23	20.0	20.0	5900	4400
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W24	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W25	20.0	20.0	5500	4000
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W27	20.0	20.0	5700	4200
-LeanVM.Guest.CoreMode.Pack.P43.FrameD0W28	10.0	10.0	4700	3200
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W3	20.0	20.0	5300	3800
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W4	20.0	20.0	5300	3900
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W5	20.0	20.0	5300	3800
@@ -125,7 +109,6 @@ LeanVM.Guest.CoreMode.Pack.P43.FrameD0W8	20.0	20.0	5400	3900
 LeanVM.Guest.CoreMode.Pack.P43.FrameD0W9	20.0	20.0	5300	3900
 LeanVM.Guest.CoreMode.Pack.sp_wots.FrameD0W0	20.0	20.0	4600	3200
 LeanVM.Guest.CoreMode.Pack.sp_wots.FrameD0W1	20.0	20.0	4800	3400
-LeanVM.Guest.CoreMode.Pack.sp_wots.FrameD0W2	20.0	20.0	4900	3400
 LeanVM.Guest.Count.VsBound	20.0	20.0	5100	3600
 LeanVM.Guest.ExecDecodable	20.0	20.0	4500	3100
 LeanVM.Guest.Executor	20.0	20.0	4800	3600
@@ -160,5 +143,3 @@ LeanVM.Guest.Pack.P43.CplcSk4	250.0	130.0	3500	2400
 LeanVM.Guest.Pack.P43.CplcSk5	250.0	130.0	3400	2300
 LeanVM.Guest.Pack.P43.CplcSk6	160.0	80.0	2600	1700
 LeanVM.Protocol.Keccak.Rmfe	30.0	30.0	6900	5600
-LeanVM.Ram.DecoderSize	30.0	30.0	7700	5600
-LeanVM.Ram.ExtractorSize	20.0	20.0	6900	4800

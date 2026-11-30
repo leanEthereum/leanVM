@@ -15,7 +15,7 @@ registered for `ram_compile` over the compiler's library (`Ram/Library.lean`).
 
 namespace LeanVM.Ram.Extractor
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir.Sound
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir.Sound
 open LeanVM.Extraction.Fast LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

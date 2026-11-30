@@ -2,22 +2,23 @@ module
 
 public import LeanVM.Ram.End.Decoder
 public import LeanVM.Ram.End.DecoderSize
+public import LeanVM.Ram.Price.Decoder.LinkTotal
 
 /-!
 # The one-machine decoder's facts
 
-`decoderFacts`: `DecoderFacts decoderProgram (decode ·.memory)` from its price bound (`price_le`,
-the one field left to the price proofs): the compilation covers it, its size and layout
-(`Ram/End/DecoderSize.lean`), and on a valid execution of the guest its function `0` runs from
-the input array to the decoding's encoding (`decoderProgram_spec`, by `decoderFlatD_encode`) at
-`decoderPrice`.
+`decoderFacts : DecoderFacts decoderProgram (decode ·.memory)`: the compilation covers it, its
+size and layout (`Ram/End/DecoderSize.lean`), on a valid execution of the guest its function `0`
+runs from the input array to the decoding's encoding (`decoderProgram_spec`, by
+`decoderFlatD_encode`) at `decoderPrice`, within the components' prices (`decoder_price_le`, by
+`Price.Dec.decoderPrice_le`).
 -/
 
 namespace LeanVM.Ram.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
 open LeanVM.Ram.Decoder
-open LeanVM.Cost (encodeValue)
+open LeanVM.Ram.Lang (encodeValue)
 
 @[expose] public section
 
@@ -32,14 +33,21 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
   rw [← decoderFlatD_encode hv]
   exact decoderProgram_runs _
 
-/-- **The decoder's facts**, from its price bound. -/
-noncomputable def decoderFacts
-    (price_le : ∀ input t, ValidExecution guestProgram input t →
-      decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
-        Dec.parse * (Machine.encodeGuestWitnessDecoderInput guestProgram t).length +
-          Dec.core t.stepCount t.logMemorySize +
-          Dec.flat * (Machine.encode (decode t.memory)).length) :
-    DecoderFacts decoderProgram fun t ↦ decode t.memory where
+/-- **The decoder's price within the components'**: the input's, the core's, the output's. -/
+theorem decoder_price_le (input : PublicInput) (t : Execution guestProgram)
+    (hv : ValidExecution guestProgram input t) :
+    decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
+      Dec.parse * (Machine.encodeGuestWitnessDecoderInput guestProgram t).length +
+        Dec.core t.stepCount t.logMemorySize +
+        Dec.flat * (Machine.encode (decode t.memory)).length := by
+  have h := Price.Dec.decoderPrice_le hv
+  unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB at h
+  unfold Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord Dec.coreConst
+  generalize 2 ^ t.logMemorySize = M at *
+  omega
+
+/-- **The decoder's facts.** -/
+noncomputable def decoderFacts : DecoderFacts decoderProgram fun t ↦ decode t.memory where
   supported := decoderProgram_supported
   size_le := by
     rw [decoderProgram_size]
@@ -49,8 +57,22 @@ noncomputable def decoderFacts
     decide
   price t := decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray
   spec _ _ hv := ⟨_, decoderProgram_spec hv⟩
-  price_le := price_le
+  price_le := decoder_price_le
 
 end
 
 end LeanVM.Ram.End
+
+namespace LeanVM.Machine
+
+/-- **The guest decoder's program**: the compiled decoder (`Ram.End.decoderProgram`), on the
+statement's machine. -/
+@[expose] public noncomputable def guestWitnessDecoderProgram : Program :=
+  Ram.compile Ram.End.decoderProgram
+
+/-- **Knowledge soundness of the guest decoder's program.** -/
+public theorem guestWitnessDecoderProgram_sound :
+    Node.GuestKnowledgeSoundness guestWitnessDecoderProgram :=
+  Ram.End.guestKnowledge_of_decode Ram.End.decoderFacts
+
+end LeanVM.Machine

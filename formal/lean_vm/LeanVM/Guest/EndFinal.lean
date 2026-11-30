@@ -31,7 +31,7 @@ So each leanXMSS and leanSPHINCS signature is read off the frame of its check, t
 memory (`VerifySub.vsPiOf`: the stream words `verify_sub` reads, the openings `open_stacked`'s
 queries hash), the batching's hints off `aggregate_claims`' frame and the memory. It chooses
 nothing: it is computed by the compiled decoder program, a cost-machine program with no classical
-choice (`Cost/Decoder/TopEq.lean`, `decTop_eq`). That it runs no verifier, only the machine
+choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
 (whose `KECCAK` instruction checks Keccak-f[1600]), is checked by a test alone,
 `tests/LeanVMTests/Guest/Vc.lean`, which follows every definition it unfolds to.
 

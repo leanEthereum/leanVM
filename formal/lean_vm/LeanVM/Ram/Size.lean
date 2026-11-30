@@ -28,13 +28,12 @@ slot's `5`, a constant `n`'s `1 + limbs n`), as its length does through which ar
 * `eval_ofList`, `eval_ofList_table`: a program `ofList l`'s support and size from evaluated
   numbers, the second with a body that is a table of numbers (`natTable`), split off by its index
   (`jtSizeOf_densify_split`, `badLiteral_densify`) and counted by lemmas (`litCells_natTable`,
-  `litLimbs_natTable`), so that no evaluation walks it (`Ram/ExtractorSize.lean`,
-  `Ram/DecoderSize.lean`).
+  `litLimbs_natTable`), so that no evaluation walks it.
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

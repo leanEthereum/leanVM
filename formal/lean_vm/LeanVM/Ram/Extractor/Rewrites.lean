@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Cost.Encoding
+public import LeanVM.Ram.Lang.Encoding
 public import LeanVM.Protocol.Extraction.Fast.Transcript
 public import LeanVM.Protocol.Extraction.Fast.Address
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
@@ -17,7 +17,7 @@ descriptors as literals), registered in `Ram/Extractor/Lib.lean`.
 
 namespace LeanVM.Ram.Extractor
 
-open LeanVM.Cost LeanVM.Extraction.Fast LeanVM.Parameters
+open LeanVM.Ram.Lang LeanVM.Extraction.Fast LeanVM.Parameters
 
 @[expose] public section
 

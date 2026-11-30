@@ -5,7 +5,7 @@ public import LeanVM.Ram.Price.Decoder.LinkLanes
 /-!
 # The decoder compiled: its output flattened
 
-The decoding written as a list of numbers (`Cost/Flat/Encode.lean`), each writer onto a `tail`:
+The decoding written as a list of numbers (`Ram/Lang/Flat/Encode.lean`), each writer onto a `tail`:
 every number written costs at most `600`. A writer (`flatE`, a claim, a proof, the statement, the
 witness, …) leaves `500` of its share: `price + 500 + 600·|tail| ≤ 600·|out|`; a walk over a list
 leaves `150` an element, for its length's walk in its caller (`133` an element, `length_c0_le`):
@@ -19,7 +19,7 @@ leaves `200` a value: `price + 200·(n − i) + 600·|tail| ≤ 600·|out| + 76`
 namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
-open LeanVM.Cost.Flat LeanVM.Parameters LeanVM.Node LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Ram.Lang.Flat LeanVM.Parameters LeanVM.Node LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 

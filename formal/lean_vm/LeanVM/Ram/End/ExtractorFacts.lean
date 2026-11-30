@@ -33,7 +33,7 @@ namespace LeanVM.Ram.End
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Sound
 open LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Ram.Extractor
-open LeanVM.Cost (encodeValue)
+open LeanVM.Ram.Lang (encodeValue)
 open Common OracleComp
 
 /-! ## The announced stack -/

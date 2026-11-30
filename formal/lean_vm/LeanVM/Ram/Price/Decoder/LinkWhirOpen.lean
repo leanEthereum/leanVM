@@ -12,7 +12,7 @@ With them the facts the bounds read off the values: a query's position is below 
 its path has `pd` digests (`oqQueryR_fst_lt`, `oqQueryR_path`).
 -/
 
-namespace LeanVM.Ram.Price.Whir
+namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
@@ -24,26 +24,26 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 
 /-! ## A query's values -/
 
-theorem oqQueryR_fst_lt (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (s : Guest.B1.Oq)
+theorem oqQueryR_fst_lt (d : Dict) (L : MemoryImage κ) (s : Guest.B1.Oq)
     (cd : ℕ) (fo : Option K) (hc : ℕ) (rowC sibC : List ℕ) :
-    (oqQueryR lanes d L s cd fo hc rowC sibC).1 < 2 ^ (s.pd + cd) := by
+    (oqQueryR d L s cd fo hc rowC sibC).1 < 2 ^ (s.pd + cd) := by
   have := bitsB_lt ((List.range (s.pd + cd)).map (Guest.Fast.winBit
-    ((wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)).map
-      (Guest.Fast.logGTWith lanes · 128)) (s.pd + cd) cd))
+    (logGTList d 128 (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)))
+      (s.pd + cd) cd))
   simpa [oqQueryR, Guest.Fast.winPosAt] using this
 
-theorem oqQueryR_path (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (s : Guest.B1.Oq)
+theorem oqQueryR_path (d : Dict) (L : MemoryImage κ) (s : Guest.B1.Oq)
     (cd : ℕ) (fo : Option K) (hc : ℕ) (rowC sibC : List ℕ) :
-    (oqQueryR lanes d L s cd fo hc rowC sibC).2.2.length = s.pd := by
+    (oqQueryR d L s cd fo hc rowC sibC).2.2.length = s.pd := by
   simp [oqQueryR]
 
 theorem length_siteRun (a : Array ℕ) (k n : ℕ) : (siteRun a k n).length = n := by
   simp [siteRun]
 
-theorem siteRun_lt (a : Array ℕ) (k n : ℕ) : ∀ c ∈ siteRun a k n, c < 2 ^ 16 := by
+theorem siteRun_lt {a : Array ℕ} (ha : Small a) (k n : ℕ) : ∀ c ∈ siteRun a k n, c < 2 ^ 14 := by
   intro c hc
   obtain ⟨j, -, rfl⟩ := List.mem_map.1 hc
-  exact siteAt_lt a _
+  exact siteAt_lt14 ha _
 
 /-! ## A loop's query -/
 
@@ -54,10 +54,10 @@ def loopQM (cW : ℕ) (s : Guest.B1.Oq) (cd : ℕ) : ℕ :=
 
 /-- **A loop's query `q` of shape `sh`**: within `loopQM`. -/
 theorem loopQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
-    {lanes : List ℕ} (hl : ∀ x ∈ lanes, x < 2 ^ 64) (s : Guest.B1.Oq) (hs : s.base < 2 ^ 64)
+    (s : Guest.B1.Oq) (hs : s.base < 2 ^ 64)
     (hf : s.folds ≤ 6) {sh cd q : ℕ} (hsh : sh < 2 ^ 20) (hq : q < 2) (hD : s.pd + cd ≤ 40)
     (fl : Option K) :
-    Auto.LeanVM.Guest.DecodeR.loopQueryR.c0.price T lanes d L s sh cd q fl ≤ loopQM cW s cd := by
+    Auto.LeanVM.Guest.DecodeR.loopQueryR.c0.price T d L s sh cd q fl ≤ loopQM cW s cd := by
   have hI : s.I ≤ 64 := by
     unfold Guest.B1.Oq.I
     exact (Nat.pow_le_pow_right (by omega) hf).trans (by norm_num)
@@ -66,9 +66,9 @@ theorem loopQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
     (by unfold Guest.Sites.oqRowMax; omega)
   have e3 := siteRun_le hT.oqLoopSibs (k := (sh * 2 + q) * Guest.Sites.oqSibMax) (n := 2 * s.pd)
     (by unfold Guest.Sites.oqSibMax; omega)
-  have e4 := oqQueryR_le h hl s hs cd hD fl (siteAt_lt T.oqLoopHeads (sh * 2 + q))
-    (siteRun_lt T.oqLoopRows ((sh * 2 + q) * Guest.Sites.oqRowMax) s.I)
-    (siteRun_lt T.oqLoopSibs ((sh * 2 + q) * Guest.Sites.oqSibMax) (2 * s.pd))
+  have e4 := oqQueryR_le h s hs cd hD fl (siteAt_lt14 hT.oqLoopHeads (sh * 2 + q))
+    (siteRun_lt hT.oqLoopRows ((sh * 2 + q) * Guest.Sites.oqRowMax) s.I)
+    (siteRun_lt hT.oqLoopSibs ((sh * 2 + q) * Guest.Sites.oqSibMax) (2 * s.pd))
   have e5 := op_shl_one_le_word (k := s.folds) (by omega)
   rw [length_siteRun, length_siteRun] at e4
   rw [Auto.LeanVM.Guest.DecodeR.loopQueryR.c0.price_eq]
@@ -82,11 +82,11 @@ theorem loopQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : T
 
 /-- **The loop's `n` iterations**: the frame's lookup, at most two queries each. -/
 theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsSmall T)
-    {lanes : List ℕ} (hl : ∀ x ∈ lanes, x < 2 ^ 64) (c : Guest.Fast.OsCall) (s : Guest.B1.Oq)
+    (c : Guest.Fast.OsCall) (s : Guest.B1.Oq)
     (hs : s.base < 2 ^ 64) (hf : s.folds ≤ 6) (hsh : c.sh < 2 ^ 20) (hD : s.pd + c.cd ≤ 40)
     {la : List E} (hla : la.length = 9) :
     ∀ (n : ℕ) (x : E), n < 2 ^ 64 →
-      Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price T lanes d L c s la n x ≤
+      Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price T d L c s la n x ≤
         n * (2 * loopQM cW s c.cd + 40000) + 100
   | 0, x, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price_eq]
@@ -95,20 +95,20 @@ theorem oqItersR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tab
     link_norm
     link_omega
   | n + 1, x, hn => by
-    have ih := oqItersR_le h hT hl c s hs hf hsh hD hla n (x * Protocol.Verifier.gen) (by omega)
+    have ih := oqItersR_le h hT c s hs hf hsh hD hla n (x * Protocol.Verifier.gen) (by omega)
     have e1 := frR_le h c.loop (args := x :: la) (rets := []) (by simp [hla])
-    have e2 := loopQueryR_le h hT hl s hs hf (sh := c.sh) (cd := c.cd) (q := 0) hsh (by omega) hD
+    have e2 := loopQueryR_le h hT s hs hf (sh := c.sh) (cd := c.cd) (q := 0) hsh (by omega) hD
       (frR d c.loop (x :: la) [])
-    have e3 := loopQueryR_le h hT hl s hs hf (sh := c.sh) (cd := c.cd) (q := 1) hsh (by omega) hD
+    have e3 := loopQueryR_le h hT s hs hf (sh := c.sh) (cd := c.cd) (q := 1) hsh (by omega) hD
       (frR d c.loop (x :: la) [])
     simp only [List.length_cons, List.length_nil, hla] at e1
     rw [Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
     bound_ops
-    have e4 := append_le (oqItersR T lanes d L c s la n (x * Protocol.Verifier.gen))
-      (if s.base = 1 then [loopQueryR T lanes d L s c.sh c.cd 0 (frR d c.loop (x :: la) []),
-        loopQueryR T lanes d L s c.sh c.cd 1 (frR d c.loop (x :: la) [])]
-      else [loopQueryR T lanes d L s c.sh c.cd 0 (frR d c.loop (x :: la) [])])
+    have e4 := append_le (oqItersR T d L c s la n (x * Protocol.Verifier.gen))
+      (if s.base = 1 then [loopQueryR T d L s c.sh c.cd 0 (frR d c.loop (x :: la) []),
+        loopQueryR T d L s c.sh c.cd 1 (frR d c.loop (x :: la) [])]
+      else [loopQueryR T d L s c.sh c.cd 0 (frR d c.loop (x :: la) [])])
     rw [Nat.succ_mul]
     split at e4 <;> simp only [List.length_cons, List.length_nil] at e4 <;> split <;>
       link_norm <;> link_omega
@@ -156,9 +156,9 @@ theorem capSibsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {D p : ℕ} (h
     have c1 := capSibP_le hD hp (j := j) (by omega)
     have c2 := capSib_le hp (j := j) (by omega)
     have c3 : 2 ^ (D + 1) ≤ 2 ^ 41 := Nat.pow_le_pow_right (by omega) (by omega)
-    have p1 := powSq_le g (n := 2 * Guest.B1.Whir.capSib D p j) (k := D + 3)
+    have p1 := cellPow_le (c := 2 * Guest.B1.Whir.capSib D p j) (k := D + 3)
       (by rw [pow_add, pow_succ] at *; omega) (by omega)
-    have p2 := powSq_le g (n := 2 * Guest.B1.Whir.capSib D p j + 1) (k := D + 3)
+    have p2 := cellPow_le (c := 2 * Guest.B1.Whir.capSib D p j + 1) (k := D + 3)
       (by rw [pow_add, pow_succ] at *; omega) (by omega)
     have w1 := h.word (cap.limb 0 * addressOfIndex (2 * Guest.B1.Whir.capSib D p j))
     have w2 := h.word (cap.limb 0 * addressOfIndex (2 * Guest.B1.Whir.capSib D p j + 1))
@@ -213,4 +213,4 @@ theorem openingsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (cap : E) {cd depth P :
 
 end
 
-end LeanVM.Ram.Price.Whir
+end LeanVM.Ram.Price.Dec

@@ -2,28 +2,23 @@ module
 
 public import LeanVM.Ram.Rules.CoreArrays
 public import LeanVM.Ram.Rules.Words
-public import LeanVM.Cost.Rewrite
+public import LeanVM.Ram.Lang.Rewrite
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors
 
-`Cost/Rules.lean`'s rules on arrays and their kin (`arrSize` to `bvOfNat`), over the new judgment:
-an array primitive costs its `Price` (`arrSize`, `arrGet`, `arrOfList n`, `arrToList n`,
-`arrReplicate n`), a rule that only changes a value's type nothing.
+The compiler's rules on arrays and their kin (`arrSize` to `bvOfNat`): an array primitive costs its
+`Price` (`arrSize`, `arrGet`, `arrOfList n`, `arrToList n`, `arrReplicate n`), a rule that only
+changes a value's type nothing.
 
-The mutators' rules (`arrAppend`, `arrPush`, `arrSetIfInBounds`, `arrExtract`) have no core rule
-and are dropped. Two compiled bodies use them, both by `setIfInBounds` or `++` on arrays: Keccak's
-round (`keccakRoundShared`, `Cost/Extractor/Runner.lean`, through `Vector.setIfInBounds`: ρπ's
-25 writes into `Vector.replicate 25 0` and ι's write of lane `0`) and the Merkle inversion
-(`subtreeLeavesWith`, `Protocol/Extraction/Fast/Lookup.lean`: the two subtrees' leaves
-appended). Their sources are rewritten (T6): ρπ as `Vector.ofFn` through `π`'s inverse, ι folded
-into χ's `Vector.ofFn` (`if i = 0`), the leaves as a list (an accumulator, right subtree first)
-then `List.toArray` (`listToArray`); in place, the dictionary.
+There is no rule for an array's mutators (`push`, `++`, `setIfInBounds`, `extract`): a compiled
+function builds an array whole (`Array.ofFn`, `List.toArray`), and updates in place go through the
+dictionary.
 -/
 
 namespace LeanVM.Ram.Rule
 
-open LeanVM.Cost (MachineValue MachineProgram Term MachineEncoding encodeValue enc_word)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue enc_word)
 open LeanVM.Parameters (E K)
 
 @[expose] public section
@@ -162,7 +157,7 @@ theorem depFin3 {β : Fin 3 → Type} [∀ i, MachineEncoding (β i)] {ta tb tc 
     (hb : Runs P env tb (encodeValue b) cb) (hc : Runs P env tc (encodeValue c) cc) :
     Runs P env (.primitive .arrayOfList [.constructor 1 [ta, .constructor 1 [tb,
         .constructor 1 [tc, .constructor 0 []]]]])
-      (encodeValue (LeanVM.Cost.depFin3 a b c))
+      (encodeValue (LeanVM.Ram.Lang.depFin3 a b c))
       (ca + cb + cc + 3 * Price.ctor 2 + Price.arrOfList 3) := by
   have h3 := Runs.ctor (k := 1) (List.cons_ne_nil _ _)
     (RunsList.cons hc (RunsList.cons (Runs.tag (P := P) (env := env) 0) RunsList.nil))
@@ -172,11 +167,11 @@ theorem depFin3 {β : Fin 3 → Type} [∀ i, MachineEncoding (β i)] {ta tb tc 
     (RunsList.cons ha (RunsList.cons h2 RunsList.nil))
   have h' := Runs.arrOfList (xs := [encodeValue a, encodeValue b, encodeValue c])
     (RunsList.cons h1 RunsList.nil)
-  have e : (Array.ofFn fun i ↦ encodeValue (LeanVM.Cost.depFin3 a b c i)) =
+  have e : (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i)) =
       [encodeValue a, encodeValue b, encodeValue c].toArray := by
     apply Array.ext'
-    simp [List.ofFn_succ, LeanVM.Cost.depFin3]
-  show Runs P env _ (.array (Array.ofFn fun i ↦ encodeValue (LeanVM.Cost.depFin3 a b c i))) _
+    simp [List.ofFn_succ, LeanVM.Ram.Lang.depFin3]
+  show Runs P env _ (.array (Array.ofFn fun i ↦ encodeValue (LeanVM.Ram.Lang.depFin3 a b c i))) _
   rw [e]
   exact h'.of_eq (by simp only [List.length_cons, List.length_nil, Nat.reduceAdd]; omega)
 

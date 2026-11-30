@@ -15,7 +15,7 @@ nested to the left, and the cases of a `case` at a known constructor.
 
 namespace LeanVM.Ram.Compiler
 
-open LeanVM.Cost (MachineValue MachineProgram Term encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term encodeValue)
 
 @[expose] public section
 

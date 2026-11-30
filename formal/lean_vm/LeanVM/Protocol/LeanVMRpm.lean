@@ -35,7 +35,7 @@ not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's expe
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
 verifier's permutation calls follow the duplex discipline (`duplex_postR`, from `Duplex.lean`), and
 the game makes at most `Q + verifierPermCalls` permutation calls (`isWeightBound_game`, from
-`Cost.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle model, at
+`Ram.Lang.lean`); `Common.keccak256_transfer2` moves the event to the two-oracle random-oracle model, at
 a cost of `q² / 2^508`; there, the adversary's cached Keccak-256 answers are the evaluations of its
 transcript (`transcriptHashes_eq_of_mem_support`, `Extract.lean`) and the random-oracle adversary
 `romAdv` makes at most `Q` oracle queries (`isWeightBound_romAdv`). The bound is

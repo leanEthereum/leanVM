@@ -106,7 +106,7 @@ theorem rhoPi_price_le (pi : Array ℕ) {rho : Array ℕ} (hr : RotsBelow rho) (
 theorem chiIotaLam0_price_le (b : KeccakState) (rc : UInt64) (i : Fin 25) :
     chiIotaD.c0.lam0.price b rc i ≤ 507 := by
   have hi := i.isLt
-  have h {o : LeanVM.Cost.PrimitiveOperation} {x y : ℕ} (hx : x < 64) (hy : y < 64)
+  have h {o : LeanVM.Ram.Lang.PrimitiveOperation} {x y : ℕ} (hx : x < 64) (hy : y < 64)
       (ho : o ≠ .shiftLeft := by decide) : op o x y ≤ word :=
     op_le_word (by omega) (by omega) ho
   have := h (o := .modulo) (x := i.val) (y := 5) (by omega) (by omega)

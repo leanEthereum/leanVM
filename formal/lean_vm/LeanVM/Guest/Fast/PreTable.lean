@@ -11,8 +11,7 @@ public meta import LeanVM.Guest.KernelLit
 `Fast/PreSig.lean`), for the guest's functions (`nFns`), written out by the kernel (`kernel_lit`:
 `preTable_eq`, the kernel's check that it is the table computed from the certificates, in one pass
 over them, `preOfCert`). The
-decoder's compiled precondition test reads this literal (`Cost/Decoder/PreTable.lean`), not the
-certificates.
+decoder's compiled precondition test reads this literal, not the certificates.
 
 A slow module (the kernel reads every certificate's tables), importing only the definitions it
 evaluates (`Fast/Firewall.lean` checks it).

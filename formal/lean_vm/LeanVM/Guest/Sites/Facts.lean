@@ -1,15 +1,15 @@
 module
 
 public import LeanVM.Guest.Sites.Cells
-public import LeanVM.Cost.Decoder.LanesCheck
-public import LeanVM.Cost.Decoder.GuestTablesCheck
+public import LeanVM.Guest.DecoderTables.LanesCheck
+public import LeanVM.Guest.DecoderTables.GuestTablesCheck
 public import LeanVM.Guest.SoundFacts
 
 /-!
 # The sites' cells are the frame-cell table's
 
 The functional decoder reads a frame's word of function `j`'s value `v` at `locAt j v`, off the
-packed table of every function's cells (`Cost/Decoder/Lanes.lean`). That is the certificate's
+packed table of every function's cells (`Guest/DecoderTables/Lanes.lean`). That is the certificate's
 cell `cellOf j v` (`locAt_eq_cellOf`), which each site's literal holds at its reads
 (`Sites/Cells.lean`), given that the certificates' windows are consecutive (`conts`, the static
 checks'): the sites' cells read what the table does. `xmssStart_cell`, `xmssSib_cell`: sites'
@@ -18,7 +18,7 @@ facts in their readers' terms.
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Cost.Decoder
+open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Ram.Lang.Decoder
 
 @[expose] public section
 

@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Ram.End.Budget
-public import LeanVM.Guest.DecoderProgram
+public import LeanVM.Guest.DecodeBounds
+public import LeanVM.Ram.Side
 
 /-!
 # The guest decoder's end theorem on the RAM
@@ -18,7 +19,7 @@ statement's (`decoderBudget_le_statement`).
 namespace LeanVM.Ram.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.Guest LeanVM.Guest.End
-open LeanVM.Cost (MachineProgram encodeValue)
+open LeanVM.Ram.Lang (MachineProgram encodeValue)
 
 @[expose] public section
 

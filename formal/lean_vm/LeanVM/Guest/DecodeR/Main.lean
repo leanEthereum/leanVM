@@ -304,19 +304,19 @@ def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
 
 /-- The raw leanXMSS signatures of the marks `j, j + 1, …`, `n` of them, `x = g^j`: each the
 claim of the slot holding its mark (`tx`), with the signature of `main_loop2`'s iteration. -/
-def rawXmssR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ)
+def rawXmssR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (tx : Array ℕ × Array ℕ) (la : List E) (lx : K) :
     ℕ → E → ℕ → List (LeanXmssClaim × LeanXmss.Signature)
   | 0, _, _ => []
   | n + 1, x, j =>
     (xmssAtR d L (lx * addressOfIndex (4 * slotIn tx.1 tx.2 j)),
-      xmssSigR T lanes d L (frR d (fn_idx% main_loop2) (x :: la) [])) ::
-      rawXmssR T lanes d L tx la lx n (x * gen) (j + 1)
+      xmssSigR T d L (frR d (fn_idx% main_loop2) (x :: la) [])) ::
+      rawXmssR T d L tx la lx n (x * gen) (j + 1)
 
 /-- The raw leanSPHINCS signatures of the marks `m + j, …`, `n` of them: each the claim of the
 slot holding its mark (`ts`), with the signature `verify_sig_lean_sphincs` checks at the slot's
 address (`g^(4s)` computed once). -/
-def rawSphincsR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ)
+def rawSphincsR (T : CellTabs) (d : Dict) (L : MemoryImage κ)
     (ts : Array ℕ × Array ℕ) (ls bb : E) (m : ℕ) :
     ℕ → ℕ → List (LeanSphincsClaim × Sphincs.Signature)
   | 0, _ => []
@@ -324,8 +324,8 @@ def rawSphincsR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ
     let s := slotIn ts.1 ts.2 (m + j)
     let p := addressOfIndex (4 * s)
     (sphincsAtR d L (ls.limb 0 * p),
-      sphincsSigR T lanes d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] [])) ::
-      rawSphincsR T lanes d L ts ls bb m n (j + 1)
+      sphincsSigR T d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] [])) ::
+      rawSphincsR T d L ts ls bb m n (j + 1)
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/
 def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :

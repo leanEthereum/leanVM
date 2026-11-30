@@ -1,19 +1,19 @@
 module
 
 public import LeanVM.Ram.Compiler
-public import LeanVM.Cost.InitLib
+public import LeanVM.Ram.Lang.InitLib
 
 /-!
 # The RAM compiler's library
 
 Init's functions the compiled chains use, compiled once for all types (their specs quantified over
 the types' encodings), the measures their recursions decrease, and Init's merge sort through its
-exposed copy (`Cost/InitLib.lean`).
+exposed copy (`Ram/Lang/InitLib.lean`).
 -/
 
 namespace LeanVM.Ram.Library
 
-open LeanVM.Cost
+open LeanVM.Ram.Lang
 
 -- The product in `K`, one body every product calls (`Rule.kMulCall`).
 ram_compile kMulC := @Rule.kMulFn

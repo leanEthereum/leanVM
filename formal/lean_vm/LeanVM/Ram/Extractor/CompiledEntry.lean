@@ -1,15 +1,15 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledRunner
-public import LeanVM.Cost.Flat.Read
-public import LeanVM.Cost.Flat.Encode
+public import LeanVM.Ram.Lang.Flat.Read
+public import LeanVM.Ram.Lang.Flat.Encode
 public import LeanVM.Protocol.KnowledgeSoundness
 
 /-!
 # The fast extractor compiled: the finish, the extractor, the entry
 
 The finish (`finishF`), the extractor from a dictionary (`extractFD`), and the entry
-(`extractorFlatD`): the flat input read (`Cost/Flat/Read.lean`'s `readExtractorInput`), the
+(`extractorFlatD`): the flat input read (`Ram/Lang/Flat/Read.lean`'s `readExtractorInput`), the
 extractor run from the dictionary it is given, the execution flattened (`flatExecution`). The
 program's function `0` calls the entry with the empty dictionary's token; from the empty
 dictionary, on an encoded input, the entry's output is the extraction's encoding
@@ -19,7 +19,7 @@ dictionary, on an encoded input, the entry's output is the extraction's encoding
 namespace LeanVM.Ram.Extractor
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct LeanVM.Cost.Flat Common
+open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct LeanVM.Ram.Lang.Flat Common
 
 @[expose] public section
 

@@ -104,9 +104,9 @@ def packWordsR (d : Dict) {κ : ℕ} (L : MemoryImage κ) : K → ℕ → ℕ �
 its arguments' and returns' words read off the frame from cell `2` on, packed as read. -/
 def entryAddrR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : ℕ :=
   let p := packWordsR d L (fp * Parameters.g * Parameters.g)
-    (Cost.Decoder.guestArgCounts.getD j 0) (keyBase + j)
+    (Ram.Lang.Decoder.guestArgCounts.getD j 0) (keyBase + j)
   tagKey tagEntries
-    (packWordsR d L p.2 (Cost.Decoder.guestRetCounts.getD j 0) (p.1 * keyBase + keySep)).1
+    (packWordsR d L p.2 (Ram.Lang.Decoder.guestRetCounts.getD j 0) (p.1 * keyBase + keySep)).1
 
 /-- **Function `j` filed at state `r`**: under its key, unless the key has a frame, the frame if
 the precondition holds (`fileState`'s step). -/
@@ -258,25 +258,25 @@ theorem wordsWith_eq_wordsFrom (rd : Reader) (fp : K) (o n : ℕ) :
 
 /-- **The key packed as read is the entry's** (`entryKeyT`). -/
 theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
-    entryAddrR d L r.fp j = callAddr (Cost.Decoder.entryKeyT (rdR d L) r j) := by
+    entryAddrR d L r.fp j = callAddr (Ram.Lang.Decoder.entryKeyT (rdR d L) r j) := by
   have h2 : r.fp * Parameters.g * Parameters.g = r.fp * addressOfIndex 2 := by
     rw [mul_assoc, ← pow_two]
-  have h3 : r.fp * addressOfIndex 2 * Parameters.g ^ Cost.Decoder.guestArgCounts.getD j 0 =
-      r.fp * addressOfIndex (2 + Cost.Decoder.guestArgCounts.getD j 0) := by
+  have h3 : r.fp * addressOfIndex 2 * Parameters.g ^ Ram.Lang.Decoder.guestArgCounts.getD j 0 =
+      r.fp * addressOfIndex (2 + Ram.Lang.Decoder.guestArgCounts.getD j 0) := by
     rw [mul_assoc, addressOfIndex, addressOfIndex, ← pow_add]
-  simp only [entryAddrR, packWordsR_eq, h2, h3, Cost.Decoder.entryKeyT, callAddr, callKey,
+  simp only [entryAddrR, packWordsR_eq, h2, h3, Ram.Lang.Decoder.entryKeyT, callAddr, callKey,
     keyDigits, wordsWith_eq_wordsFrom, packF, packF_append, Nat.one_mul]
 
 /-- **Function `j` filed is the map's filing if absent** at the entry's key. -/
 theorem fileOne_eq (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
     (r : Registers K) (j : ℕ) :
     fileOne d dl₀ L Pw r j =
-      if (emGet d (Cost.Decoder.entryKeyT (rdR d L) r j)).isSome then d
-      else if preR d dl₀ L Pw r.fp j then emSet d (Cost.Decoder.entryKeyT (rdR d L) r j) r.fp
+      if (emGet d (Ram.Lang.Decoder.entryKeyT (rdR d L) r j)).isSome then d
+      else if preR d dl₀ L Pw r.fp j then emSet d (Ram.Lang.Decoder.entryKeyT (rdR d L) r j) r.fp
       else d := by
   unfold fileOne emGet emSet
   rw [entryAddrR_eq]
-  rcases h : d.get (callAddr (Cost.Decoder.entryKeyT (rdR d L) r j)) with _ | c <;> simp [h]
+  rcases h : d.get (callAddr (Ram.Lang.Decoder.entryKeyT (rdR d L) r j)) with _ | c <;> simp [h]
 
 /-! ## The tables survive -/
 
@@ -419,8 +419,8 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : Discr
     have hj := hjs j List.mem_cons_self
     have hpre : preR d dl₀ L genPows r.fp j = preTest L.read j r.fp := by
       rw [preR_eq hd h34 hdl, rdR_eq hd hN hκ, preTestWith_eq (dlR_spec hd hN hdl)]
-    have hkey : Cost.Decoder.entryKeyT (rdR d L) r j = entryKey L.read r j := by
-      rw [Cost.Decoder.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
+    have hkey : Ram.Lang.Decoder.entryKeyT (rdR d L) r j = entryKey L.read r j := by
+      rw [Ram.Lang.Decoder.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
     have hd' := powsOK_fileIf hd (entryKey L.read r j) (preTest L.read j r.fp) r.fp
     have hc' : PcsOK (if (emGet d (entryKey L.read r j)).isSome then d
         else if preTest L.read j r.fp then emSet d (entryKey L.read r j) r.fp else d) := by

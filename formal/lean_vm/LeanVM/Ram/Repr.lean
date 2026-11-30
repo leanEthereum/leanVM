@@ -18,7 +18,7 @@ composes (`Footprint.trans`, `Footprint.mono`). Freezing `x` is `fun y â†¦ D y â
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding encodeValue)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

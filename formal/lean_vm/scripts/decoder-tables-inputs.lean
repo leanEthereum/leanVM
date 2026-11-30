@@ -7,11 +7,11 @@
   Run from lean_vm after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
-import LeanVM.Cost.Decoder.GuestTables
+import LeanVM.Guest.DecoderTables.GuestTables
 import LeanVM.Guest.Glob
 import LeanVM.Guest.Sites.Inventory
 
-open LeanVM.Guest LeanVM.Cost.Decoder LeanVM.Guest.Sites
+open LeanVM.Guest LeanVM.Ram.Lang.Decoder LeanVM.Guest.Sites
 
 #eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
 #eval IO.println s!"rows: {guestLocsList.map List.length}"

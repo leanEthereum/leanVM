@@ -15,7 +15,7 @@ public meta section
 namespace LeanVM.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Cost (MachineValue MachineProgram MachineEncoding Term Includes)
+open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 /-- `e = e'` by `rfl`, `e` definitionally `e'`. -/
 def rflProof (e e' : Expr) : MetaM Expr := do

@@ -21,7 +21,7 @@ public meta section
 namespace LeanVM.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Cost (MachineValue MachineProgram MachineEncoding Term Includes)
+open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 initialize registerTraceClass `ram.compile
 
@@ -64,12 +64,12 @@ def rules : List (Name × Name) := [
   (``Array.mk, ``Rule.arrayMk), (``Fin.val, ``Rule.finVal), (``Fin.mk, ``Rule.finMk),
   (``HSub.hSub, ``Rule.kSub), (``BitVec.ofFin, ``Rule.bvOfFin), (``BitVec.toNat, ``Rule.bvToNat),
   (``BitVec.toFin, ``Rule.bvToFin), (``BitVec.ofNat, ``Rule.bvOfNat),
-  (`LeanVM.Cost.depFin3, ``Rule.depFin3),
-  -- the guest decoder's tables (`Cost/Decoder/GuestTables.lean`), as literals
-  (`LeanVM.Cost.Decoder.guestEntries, ``Rule.literalNats),
-  (`LeanVM.Cost.Decoder.guestArgCounts, ``Rule.literalNats),
-  (`LeanVM.Cost.Decoder.guestRetCounts, ``Rule.literalNats),
-  (`LeanVM.Cost.Decoder.guestLocsLit, ``Rule.literalNatArrays)
+  (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3),
+  -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
+  (`LeanVM.Ram.Lang.Decoder.guestEntries, ``Rule.literalNats),
+  (`LeanVM.Ram.Lang.Decoder.guestArgCounts, ``Rule.literalNats),
+  (`LeanVM.Ram.Lang.Decoder.guestRetCounts, ``Rule.literalNats),
+  (`LeanVM.Ram.Lang.Decoder.guestLocsLit, ``Rule.literalNatArrays)
 ]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and
@@ -81,7 +81,7 @@ def rulesS : List (Name × Name × Name) := [
   (``cond, ``Rule.condS, ``Rule.condP), (``Nat.casesOn, ``Rule.caseNatS, ``Rule.caseNatP)
 ]
 
-open LeanVM.Cost in
+open LeanVM.Ram.Lang in
 /-- Rewrites: a library function compiled through an equal form (`lhs = rhs`). -/
 def rewrites : List (Name × Name) := [
   (``Array.zipWith, ``Rewrite.arrayZipWith), (``HPow.hPow, ``Rewrite.natTwoPow),
@@ -319,7 +319,7 @@ def idxExpr (i : Nat) (b : Name) : MetaM Expr := do
 
 /-- The list `[(f.costIdx, f.costBody), …]` of a spec's needed bodies. -/
 def depsExpr (deps : Array (Nat × Name)) : MetaM Expr := do
-  let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Cost.Term]
+  let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]
   let mut l ← mkAppOptM ``List.nil #[pairTy]
   for (i, b) in deps.reverse do
     l ← mkAppM ``List.cons #[← mkAppM ``Prod.mk #[← idxExpr i b, mkConst b], l]
@@ -529,7 +529,7 @@ def solvePending (pending : Array (MVarId × Array (Nat × Name))) (P hP deps : 
     MetaM Unit := do
   for (m, depsH) in pending do
     let l' ← depsExpr depsH
-    let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Cost.Term]
+    let pairTy ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]
     let hs ← sublistProof pairTy l' deps
     m.assign (mkAppN (mkConst ``Includes.ofSublist) #[P, deps, l', hP, hs])
 

@@ -12,8 +12,8 @@ extractor run (`extractFD`: the parts' links, `LinkAsm*.lean`), the execution fl
 
 namespace LeanVM.Ram.Price.Ext
 
-open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Cost.Flat LeanVM.Ram.Extractor
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Price LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat LeanVM.Ram.Extractor
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
@@ -68,7 +68,7 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
         1000 * ((permutationQueries T).flatMap Machine.encode).length +
         1800 * (Machine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
   have hr := readExtractorInput_price_le prog input T π hA
-  rw [extractorFlatDC.price_eq, LeanVM.Cost.Flat.readExtractorInput_encode]
+  rw [extractorFlatDC.price_eq, LeanVM.Ram.Lang.Flat.readExtractorInput_encode]
   dsimp only
   rcases he : extractFD Ram.Dict.empty prog input (permutationQueries T) π with ⟨d', _ | t⟩
   · dsimp only

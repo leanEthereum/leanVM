@@ -105,6 +105,83 @@ theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWi
   · simpa using idxBelow_lt _ lanes 0 b hb
   · exact hb
 
+/-- **The exponent `k < b` with `x = g^k`, off the lane table** (`0` if none): one lookup where
+`logGTWith` searches the lanes (`logGTR_eq`). -/
+def logGTR (d : Dict) (x : E) (b : ℕ) : ℕ :=
+  if x.limb 1 = 0 then
+    match d.get (tagKey tagLanes (laneCode (x.limb 0))) with
+    | 0 => 0
+    | c + 1 => if c < b then c else 0
+  else 0
+
+theorem logGTR_lt (d : Dict) (x : E) {b : ℕ} (hb : 0 < b) : logGTR d x b < b := by
+  unfold logGTR
+  split
+  · split
+    · exact hb
+    · split <;> omega
+  · exact hb
+
+open LeanVM.Guest.B1.Sig in
+/-- **Off a lane table of the first `N ≥ b` powers, `b ≤ 256`, the lookup is the search.** -/
+theorem logGTR_eq {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {b : ℕ}
+    (hbN : b ≤ N) (hb : b ≤ 256) (x : E) : logGTR d x b = logGTWith gLanes x b := by
+  classical
+  rw [logGTWith_gLanes, ← logG_eq_logGT x hb]
+  unfold logGTR
+  by_cases h1 : x.limb 1 = 0
+  · simp only [h1, ↓reduceIte]
+    have hx : ∀ k, x = ofK (addressOfIndex k) ↔ addressOfIndex k = x.limb 0 := fun k ↦ by
+      rw [eq_ofK_iff]
+      exact ⟨fun h ↦ (lane_inj h.2).symm, fun h ↦ ⟨h1, by rw [h]⟩⟩
+    have hnone : (∀ k < b, addressOfIndex k ≠ x.limb 0) → logG x b = 0 := fun h ↦ by
+      unfold logG
+      rw [List.find?_eq_none.2 fun k hk ↦ by
+        simpa only [decide_eq_true_eq, hx] using h k (List.mem_range.1 hk)]
+      rfl
+    rcases hg : d.get (tagKey tagLanes (laneCode (x.limb 0))) with _ | c
+    · refine (hnone fun k hk h ↦ ?_).symm
+      have := (hd _ k).2 ⟨by omega, h⟩
+      rw [laneCode] at hg
+      omega
+    · obtain ⟨hcN, hc⟩ := (hd _ c).1 hg
+      dsimp only
+      split_ifs with hcb
+      · exact (logG_eq hcb (by omega) ((hx c).2 hc)).symm
+      · refine (hnone fun k hk h ↦ ?_).symm
+        have := gpow_injOn (show k < 2 ^ 64 - 1 by omega) (show c < 2 ^ 64 - 1 by omega)
+          (h.trans hc.symm)
+        omega
+  · simp only [h1, ↓reduceIte]
+    symm
+    unfold logG
+    rw [List.find?_eq_none.2 fun k _ ↦ by
+      simp only [decide_eq_true_eq, eq_ofK_iff]
+      exact fun h ↦ h1 h.1]
+    rfl
+
+/-- `logGTR` of each word, by recursion: no closure holds the dictionary. -/
+def logGTList (d : Dict) (b : ℕ) : List E → List ℕ
+  | [] => []
+  | x :: xs => logGTR d x b :: logGTList d b xs
+
+theorem logGTList_eq (d : Dict) (b : ℕ) : ∀ l, logGTList d b l = l.map (logGTR d · b)
+  | [] => rfl
+  | _ :: l => congrArg (_ :: ·) (logGTList_eq d b l)
+
+@[simp] theorem length_logGTList (d : Dict) (b : ℕ) (l : List E) :
+    (logGTList d b l).length = l.length := by
+  rw [logGTList_eq, List.length_map]
+
+/-- **The lane table holds the first `256` powers** (or more): every bound of the readers'
+`logGTR`. -/
+def Lanes256 (d : Dict) : Prop := ∃ N, PowsOK d tagLanes N ∧ N ≤ 2 ^ 64 - 1 ∧ 256 ≤ N
+
+theorem Lanes256.logGTR_eq {d : Dict} (hl : Lanes256 d) {b : ℕ} (hb : b ≤ 256) (x : E) :
+    logGTR d x b = logGTWith gLanes x b :=
+  let ⟨_, hd, hN, h256⟩ := hl
+  DecodeR.logGTR_eq hd hN (hb.trans h256) hb x
+
 
 /-- `B1.Main.gLog` off the table's logarithm: the exponent below `2^34`, `0` if none. -/
 def gLogR (d : Dict) (dl₀ : K → Option ℕ) (x : E) : ℕ :=

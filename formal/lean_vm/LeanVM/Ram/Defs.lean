@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Cost.Machine
-public import LeanVM.Cost.Encoding
+public import LeanVM.Ram.Lang
+public import LeanVM.Ram.Lang.Encoding
 
 /-!
 # The RAM simulation's interface
 
-The compiler's machine `LeanVM.Cost` compiles to the statement's machine, a RAM
+The compiler's machine `LeanVM.Ram.Lang` compiles to the statement's machine, a RAM
 (`Statement/CostMachine.lean`, `LeanVM.Machine`): `Ram.compile` (`Ram/Compile.lean`). This module
 holds what the compilation and its simulation proof share.
 
@@ -24,7 +24,7 @@ and a closure `f us` are a pointer `p` to their record, `m[p] = k` and the field
 `m[p] = xs.size` and the entries from `p + 1`, `m[p] = entry f`, `m[p + 1] = us.length` and the
 captured values from `p + 2`. A record's cells are frozen (`D`) once written and no later step
 changes them (`Extends`). A word's kind is never tested at run time: the simulation follows only
-successful runs of `LeanVM.Cost`, where every construct got the kind it needs.
+successful runs of `LeanVM.Ram.Lang`, where every construct got the kind it needs.
 
 **Frames.** A call of `f` has its frame at `fp`: `m[fp]` the caller's frame pointer, `m[fp + 1]`
 the return address, the arguments from `fp + 2` (`argCap` cells), then one slot per node of the
@@ -37,15 +37,15 @@ consumer reads their operand. Every other node writes its value to a destination
 slot, or `rRes` for a body's result.
 
 Also here: the invariants (`StaticOK`, `Inv`, `FrameInv`, `CallFrame`, `Footprint`), runs inside a
-program (`Steps`, `CodeAt`), the price factor `priceFactor a = 20a + 16` at `a` limbs of address
-and the reserve `4a` each node keeps for its consumer, the snippets the compiler is written with
+program (`Steps`, `CodeAt`), the reserve `4a` each node keeps for its consumer at `a` limbs of
+address, the snippets the compiler is written with
 (`addrI`, `fetchI`, `putI`, `fwdI`, `jmpI`, `jnzI`, `copyI`, each moving a value by `load` and
 `store`, priced by its address) and the terms the simulation follows (`InProgram`).
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -220,11 +220,6 @@ def CodeAt (Q : Program) (pc : ℕ) (code : List Instruction) : Prop :=
   ∀ i (h : i < code.length), Q[pc + i]? = some code[i]
 
 /-! ## Prices -/
-
-/-- The price factor at `a` limbs of address: the RAM's price of a node's code, its consumer's
-reserve included, per unit of the compiler's machine's price (each construct's code is priced in
-its lemma, `Ram/SimPrim.lean`, `Ram/SimData.lean`, `Ram/SimCall.lean`). -/
-def priceFactor (a : ℕ) : ℕ := 20 * a + 16
 
 /-- The reserve a node's code leaves for its consumer: one `fetch` and one `fwd`. -/
 def reserve (a : ℕ) : ℕ := 4 * a

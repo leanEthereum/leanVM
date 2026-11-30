@@ -16,12 +16,12 @@ public import Statement.Theorems
 
 `theorems_hold_of`: `Statement.Theorems` at the compiled extractor and decoder, `compile PE` and
 `compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`) and the stack's
-(`StackFacts`). `LeanVM.theorems_hold` takes this form once the compiled programs exist.
+(`StackFacts`). `LeanVM.theorems_hold` is this at the compiled programs.
 -/
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Cost (MachineProgram)
+open LeanVM.Ram.Lang (MachineProgram)
 
 /-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)

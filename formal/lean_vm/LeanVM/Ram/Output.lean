@@ -15,7 +15,7 @@ and the output's (`Price.io`).
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram encodeValue)
 open LeanVM.Machine (Program State)
 
 @[expose] public section

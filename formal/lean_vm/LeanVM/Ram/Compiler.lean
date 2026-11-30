@@ -49,7 +49,7 @@ public meta section
 namespace LeanVM.Ram.Compiler
 
 open Lean Meta Elab
-open LeanVM.Cost (MachineValue MachineProgram MachineEncoding Term Includes)
+open LeanVM.Ram.Lang (MachineValue MachineProgram MachineEncoding Term Includes)
 
 /-- `ram_compile name [at i] [measure m] := term`: compile `term` (a function: a constant applied
 to its fixed arguments, such as types and instances) to the body of function `i` (the next free
@@ -214,11 +214,11 @@ elab "ram_given " id:ident " := " h:ident : command => Command.liftTermElabM do
     return ParamKind.enc
   let idx ← nextIndex
   let bodyName := name.str "costBody"
-  addExposedDef bodyName (mkConst ``LeanVM.Cost.Term) b
+  addExposedDef bodyName (mkConst ``LeanVM.Ram.Lang.Term) b
   addExposedDef (name.str "costIdx") (mkConst ``Nat) (mkNatLit idx)
   let idxE := mkConst (name.str "costIdx")
   let deps := #[(idx, bodyName)]
-  let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Cost.Term]]
+  let depsTy ← mkAppM ``List #[← mkAppM ``Prod #[mkConst ``Nat, mkConst ``LeanVM.Ram.Lang.Term]]
   addExposedDef (name.str "costDeps") depsTy (← depsExpr deps)
   let priceName := name.str "price"
   addPriceDef priceName (← mkForallFVars xs (mkConst ``Nat)) (← mkLambdaFVars xs c)

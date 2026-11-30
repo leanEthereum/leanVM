@@ -15,7 +15,7 @@ dictionary's token (`rZero`). The only constructs that change the dictionary.
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term encodeValue limbs_mono)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term encodeValue limbs_mono)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -55,7 +55,7 @@ private theorem dictAddr_run {Q : Program} {s : State} {k : ℕ} {rest : List In
   have e₃ : Op.price .shiftLeft (k + 1) (64 * A) ≤ limbs (k + 1) + A := by
     simp only [Op.price, Op.eval]
     have h64 : limbs (64 * A) = 1 := limbs_eq_one (by decide)
-    have := LeanVM.Cost.one_le_limbs (k + 1)
+    have := LeanVM.Ram.Lang.one_le_limbs (k + 1)
     exact Nat.max_le.2 ⟨(limbs_dictAddr k).le,
       Nat.max_le.2 ⟨Nat.le_add_right _ _, h64 ▸ Nat.le_trans this (Nat.le_add_right _ _)⟩⟩
   unfold Price.dictCell

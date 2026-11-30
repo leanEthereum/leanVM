@@ -3,23 +3,20 @@ module
 public import LeanVM.Ram.Rules.CoreScalar
 public import LeanVM.Ram.Rules.CoreCall
 public import LeanVM.Ram.Rules.CoreData
-import LeanVM.Cost.Rewrite
+import LeanVM.Ram.Lang.Rewrite
 
 /-!
 # Rules: words, `K`, bytes, `decide`
 
-`Cost/Rules.lean`'s rules on `UInt64`, `K` and `UInt8` (`wordLit` to `decideNot`), over the new
-judgment. A word, a byte and an element of `K` are numbers below `2^64`, one limb: a primitive on
-them costs at most `Price.word` whatever their values (`Price.opBody_le_word`), so their rules
-have constant prices. A primitive on numbers of any size costs `Price.op o a b` (`nat₂`).
-
-Prices being upper bounds, the shapes that only made a price exact are gone: the shift's
-`||| 2^64`, and the `case` on the size of `K`'s product with its padding.
+The compiler's rules on `UInt64`, `K` and `UInt8` (`wordLit` to `decideNot`). A word, a byte and an
+element of `K` are numbers below `2^64`, one limb: a primitive on them costs at most `Price.word`
+whatever their values (`Price.opBody_le_word`), so their rules have constant prices. A primitive on
+numbers of any size costs `Price.op o a b` (`nat₂`).
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
 open LeanVM.Machine (Op limbs)
 open LeanVM.Parameters (K)
 open LeanVM.Protocol.Verifier (carryless)
@@ -40,7 +37,7 @@ theorem op_le_word {o : PrimitiveOperation} {a b : ℕ} (h : opBody o a b ≤ 4)
   unfold op word; omega
 
 theorem limbs_le_two {x : ℕ} (h : x < 2 ^ 128) : limbs x ≤ 2 :=
-  (LeanVM.Cost.limbs_le_iff (by omega)).2 h
+  (LeanVM.Ram.Lang.limbs_le_iff (by omega)).2 h
 
 /-- A primitive's own operations on two words, but `<<<`'s: at most four limb operations. -/
 theorem opBody_le_word {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
@@ -73,7 +70,7 @@ theorem opBody_le_word {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 64) (h
     simp only [opBody, Op.price, Op.eval, ha1, hb1, one (Nat.div_le_self a b),
       one (Nat.mul_div_le a b), one (Nat.sub_le a (b * (a / b)))]; omega
   | carrylessMultiply =>
-    have := limbs_le_two (Nat.lt_of_lt_of_le (LeanVM.Cost.carryless_lt ha hb)
+    have := limbs_le_two (Nat.lt_of_lt_of_le (LeanVM.Ram.Lang.carryless_lt ha hb)
       (Nat.pow_le_pow_right (by omega) (by omega)))
     simp only [opBody, Op.price, Op.eval, ha1, hb1]; omega
   | lessThan => simp only [opBody, Op.price, ha1, hb1]; omega
@@ -93,7 +90,7 @@ end Price
 
 namespace Rule
 
-open LeanVM.Cost (enc_word enc_u8 enc_k enc_bool uint64_toNat_not u8_lt mulKNat mulKNat_eq
+open LeanVM.Ram.Lang (enc_word enc_u8 enc_k enc_bool uint64_toNat_not u8_lt mulKNat mulKNat_eq
   mulKNat_lt)
 
 variable {P : MachineProgram} {env : List MachineValue}
@@ -276,7 +273,7 @@ theorem kBEq {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
 
 /-! ## The product in `K`
 
-`mulKNat` (`Cost/FieldMul.lean`): the carry-less product `p` of the lanes, then Barrett's
+`mulKNat` (`Ram/Lang/FieldMul.lean`): the carry-less product `p` of the lanes, then Barrett's
 reduction by the modulus `x^64 + x^4 + x^3 + x + 1` (`0x1000000000000001B`), every number of at
 most two limbs. -/
 
@@ -296,7 +293,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
   rw [enc_k] at h hb
   generalize a.lane.toNat = A at *
   generalize b.lane.toNat = B at *
-  have hp : carryless A B < 2 ^ 127 := LeanVM.Cost.carryless_lt (n := 64) (m := 64) hA hB
+  have hp : carryless A B < 2 ^ 127 := LeanVM.Ram.Lang.carryless_lt (n := 64) (m := 64) hA hB
   have hM : (0x1000000000000001B : ℕ) < 2 ^ 65 := by norm_num
   have hv : Runs P (.nat (carryless A B) :: env) (.position 0) (.nat (carryless A B)) 0 :=
     Runs.var rfl
@@ -312,9 +309,9 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
   generalize hz : y >>> 64 = z
   generalize hw : carryless z 0x1000000000000001B = w
   have hx' : x < 2 ^ 63 := by omega
-  have hy' : y < 2 ^ 127 := hy ▸ LeanVM.Cost.carryless_lt hx' hM
+  have hy' : y < 2 ^ 127 := hy ▸ LeanVM.Ram.Lang.carryless_lt hx' hM
   have hz' : z < 2 ^ 63 := by omega
-  have hw' : w < 2 ^ 127 := hw ▸ LeanVM.Cost.carryless_lt hz' hM
+  have hw' : w < 2 ^ 127 := hw ▸ LeanVM.Ram.Lang.carryless_lt hz' hM
   have e1 := Price.opPrice_le_four (o := .shiftRight) (a := p) (b := 64) (by omega) (by norm_num)
     (by simp only [Op.eval]; omega)
   have e2 := Price.opPrice_le_four (o := .carrylessMultiply) (a := x) (b := 0x1000000000000001B)
@@ -328,7 +325,7 @@ theorem kMul {t u : Term} {a b : K} {c d : ℕ} (h : Runs P env t (encodeValue a
   simp only [Price.kMul, Price.op, Price.opBody, Price.word]
   omega
 
-/-- The product in `K` as a function, compiled once (`Cost/Library.lean`, `kMulC`): its body is
+/-- The product in `K` as a function, compiled once: its body is
 `kMul`'s code on the two arguments (`kMulBody`), and every product is a call of it (`kMulCall`). -/
 def kMulFn (a b : K) : K := a * b
 

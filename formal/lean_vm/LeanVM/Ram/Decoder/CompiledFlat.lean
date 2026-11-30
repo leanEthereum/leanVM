@@ -5,8 +5,8 @@ public import LeanVM.Ram.Decoder.CompiledLog
 /-!
 # The fast decoder compiled: the flat input and output
 
-The decoder's input read off the flat array (`Cost/Flat/Read.lean`'s `readDecoderInput`) and its
-decoding flattened (`Cost/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
+The decoder's input read off the flat array (`Ram/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
+decoding flattened (`Ram/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
 `layerAt` (`Ram/Rules/Flat.lean`).
 -/
 
@@ -16,7 +16,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 
 @[expose] public section
 
-open LeanVM.Cost.Flat
+open LeanVM.Ram.Lang.Flat
 
 ram_compile readDecoderInputC := readDecoderInput
 

@@ -93,7 +93,7 @@ theorem babyTable_c0_le (b : K) {k s : ℕ} (hs : s ≤ 2 ^ k) (h63 : s < 2 ^ 63
       rw [babyTable.c0.lam0.price_eq]
       link_norm; omega
   have hm := length_mergeSortList (fun u v : ℕ × ℕ ↦ decide (u.1 ≤ v.1)) (powPairsBy b s 0 1)
-  rw [babyTable.c0.price_eq, ← LeanVM.Cost.InitLib.mergeSort_eq_mergeSortList] at *
+  rw [babyTable.c0.price_eq, ← LeanVM.Ram.Lang.InitLib.mergeSort_eq_mergeSortList] at *
   rw [hl] at h2 hm
   rw [hm]
   have e : s * (k * (0 + 7000) + 3000) + s * 514 = s * (k * 7000 + 3514) := by ring

@@ -302,12 +302,13 @@ namespace LeanVM.Guest
 
 /-- The deployed guest's instructions from pc `0`, in order: the generated `Statement/Data/`'s
 blocks, joined. Irreducible, so that elaboration never unfolds the whole code. -/
-@[irreducible] def guestCode : Array OffsetInstruction := Data.blocks.flatten.toArray
+@[irreducible] def guestCode : Array LeanVM.Semantics.LeanIsaInstruction :=
+  Data.blocks.flatten.toArray
 
 /-- **The deployed leanISA guest program**: `2^19` slots, the guest's instructions from pc `0`, then
-the padding `SET fp[0] = 0`. -/
+the padding `SET fp[0] = 0` (`Data.padding`). -/
 def guestProgram : LeanVM.Semantics.LeanIsaProgram :=
-  ⟨19, by decide, fun i ↦ (guestCode.getD i.val .padding).toLeanIsaInstruction⟩
+  ⟨19, by decide, fun i ↦ guestCode.getD i.val Data.padding⟩
 
 end LeanVM.Guest
 
@@ -399,9 +400,8 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
-/-- **The bound on the guest decoder program's size** (`Machine.Program.size`): the compiled
-decoder's size on this machine and a slack of `430` (`statement.tex`, *Soundness*, says why). -/
-def guestWitnessDecoderSizeBound : ℕ := 787241
+/-- **The bound on the guest decoder program's size** (`Machine.Program.size`). -/
+def guestWitnessDecoderSizeBound : ℕ := 2 ^ 18
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's
@@ -412,12 +412,11 @@ def ExplainsPublicInput (input : PublicInput) (decoding : Decoding) : Prop :=
       decoding.witness
 
 /-- **The guest decoder's budget** on an execution of `steps` steps on a memory of `2^κ` words:
-the most the decoder's run may cost, in the machine's price,
-`(steps + 2^κ + 2^22)·(2^31 + 2^22·log₂(steps + 1))`. Its constants are the deployed guest
-program's, and `program` is only ever `LeanVM.Guest.guestProgram`. -/
+the most the decoder's run may cost, in the machine's price, `2^18·steps + 2^22·2^κ + 2^35`. Its
+constants are the deployed guest program's, and `program` is only ever
+`LeanVM.Guest.guestProgram`. -/
 def guestWitnessDecoderBudget {program : LeanIsaProgram} (execution : Execution program) : ℕ :=
-  (execution.stepCount + 2 ^ execution.logMemorySize + 2 ^ 22) *
-    (2 ^ 31 + 2 ^ 22 * Nat.log2 (execution.stepCount + 1))
+  2 ^ 18 * execution.stepCount + 2 ^ 22 * 2 ^ execution.logMemorySize + 2 ^ 35
 
 /-- **Knowledge soundness of the leanISA guest program, its witness named**: on every valid
 execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program

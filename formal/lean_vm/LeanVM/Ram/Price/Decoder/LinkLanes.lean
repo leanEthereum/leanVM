@@ -1,10 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.Replay
-public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Ram.Price.Extractor.LinkAsmKit
-public import LeanVM.Ram.Decoder.CompiledEntry
-public meta import Lean.Elab.Tactic
+public import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: the lane table's reads
@@ -20,77 +17,6 @@ namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
-
-@[expose] public section
-
-/-- `1 <<< k`, `k < 127`: at most `wide`. -/
-theorem op_shl_one_le_wide {k : ℕ} (hk : k < 127) :
-    op .shiftLeft 1 k ≤ LeanVM.Ram.Glue.wide := by
-  have h1 : 1 <<< k < 2 ^ 127 := by
-    rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) hk
-  have := limbs_le_two (show 1 <<< k < 2 ^ 128 by omega)
-  have := limbs_eq_one (show 1 < 2 ^ 64 by omega)
-  have := limbs_le_two (show k < 2 ^ 128 by omega)
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, Glue.wide, fetch, put,
-    A] at *
-  omega
-
-/-- `x = y` or `x - y` on numbers below `2^128`: at most `wide`. -/
-theorem op_eqsub_le_wide {o : LeanVM.Cost.PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 128)
-    (hb : b < 2 ^ 128) (ho : o = .equal ∨ o = .truncatedSubtract) :
-    op o a b ≤ LeanVM.Ram.Glue.wide := by
-  have := limbs_le_two ha
-  have := limbs_le_two hb
-  have := limbs_le_two (Nat.xor_lt_two_pow (n := 128) ha hb)
-  have := limbs_le_two (show a - b < 2 ^ 128 by omega)
-  rcases ho with rfl | rfl <;>
-    simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, Glue.wide, fetch,
-      put, A] <;> omega
-
-end
-
-open Lean in
-/-- The scalar primitives `op o a b` of `e` with no bound variable. -/
-meta partial def opsIn (e : Expr) (acc : Array Expr) : Array Expr :=
-  let acc := if e.isAppOfArity ``LeanVM.Ram.Price.op 3 && !e.hasLooseBVars && !acc.contains e
-    then acc.push e else acc
-  match e with
-  | .app f a => opsIn a (opsIn f acc)
-  | .lam _ t b _ | .forallE _ t b _ => opsIn b (opsIn t acc)
-  | .letE _ t v b _ => opsIn b (opsIn v (opsIn t acc))
-  | .mdata _ b | .proj _ _ b => opsIn b acc
-  | _ => acc
-
-open Lean Meta Elab Tactic in
-/-- `dl_ops`: for every scalar primitive `op o a b` of the goal, `op o a b ≤ word` (its operands
-below `2^64`, a shift's result too) or `op o a b ≤ wide` (operands below `2^127`, not a product
-nor a shift; `1 <<< k`, `k < 127`; `=` and `-` below `2^128`), each by `omega` from the
-context, then `op o a b` generalized; a primitive with neither is left. -/
-elab "dl_ops" : tactic => withMainContext do
-  let ops := opsIn (← instantiateMVars (← getMainTarget)) #[]
-  for e in ops do
-    let ex ← Term.exprToSyntax e
-    let tyW ← Term.exprToSyntax (← mkAppM ``LE.le #[e, mkConst ``LeanVM.Ram.Price.word])
-    let tyN ← Term.exprToSyntax (← mkAppM ``LE.le #[e, mkConst ``LeanVM.Ram.Glue.wide])
-    let ok ← (do
-        Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $tyW := by
-          first
-          | (apply LeanVM.Ram.Price.Ext.op_le_word' <;> first | omega | decide)
-          | (apply LeanVM.Ram.Price.Ext.op_shl_one_le_word; omega)
-          | (apply LeanVM.Ram.Price.Ext.op_shl_le_word' <;> omega)))
-        pure true) <|> (do
-        Term.withoutErrToSorry <| evalTactic (← `(tactic| have : $tyN := by
-          first
-          | (apply LeanVM.Ram.Glue.op_le_wide <;> first | omega | decide)
-          | (apply LeanVM.Ram.Price.Dec.op_shl_one_le_wide; omega)
-          | (apply LeanVM.Ram.Price.Dec.op_eqsub_le_wide <;> first | omega | decide)))
-        pure true) <|> pure false
-    if ok then evalTactic (← `(tactic| generalize $ex = _x at *))
-
-/-- **`omega` on a price bound**: any `if` split, the constructs' prices as numerals. -/
-macro "dl_omega" : tactic =>
-  `(tactic| ((try split_ifs) <;> first | omega | (link_norm; omega) |
-    (simp only [LeanVM.Ram.Glue.wide] at *; link_norm; omega) | link_norm))
 
 @[expose] public section
 
@@ -176,6 +102,20 @@ theorem dlRC_le {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl�
   cases v with
   | zero => simp only [Nat.rec_zero]; bound_ops; dl_omega
   | succ k => simp only []; bound_ops; dl_omega
+
+/-- **The logarithm off the table**, a lane the table holds: `306`, no fallback. -/
+theorem dlRC_le_hit {d : Dict} (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀ : K → ℕ} {x : K}
+    {k : ℕ} (hk : d.get (tagKey tagLanes (laneCode x)) = k + 1) :
+    dlRC.price d dl₀ pdl₀ x ≤ 306 := by
+  have h1 := tagKey_c0_le (t := tagLanes) (by decide) x
+  have h2 := (dict_lane_le (t := tagLanes) (by decide) (laneCode_lt64 x)).1
+  have hv := hd x
+  rw [dlRC.price_eq, hk]
+  rw [hk] at hv
+  generalize LeanVM.Ram.tagKey.c0.price tagLanes (laneCode x) = u at *
+  simp only []
+  bound_ops
+  dl_omega
 
 end
 

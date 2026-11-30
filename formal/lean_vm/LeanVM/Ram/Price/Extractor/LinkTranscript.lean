@@ -34,7 +34,7 @@ set_option exponentiation.threshold 2048
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Ram
 open LeanVM.Ram.Auto.LeanVM.Extraction.AS.Direct LeanVM.Ram.Extractor
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Extraction.AS.Direct Common
 open LeanVM.Protocol.KeccakHash (rate)
@@ -691,7 +691,7 @@ theorem preStepD_price_le (hv : Vals d m) (hm : m < 2 ^ 188) {L i : ℕ} (hL : L
   | some e =>
     obtain ⟨len, dg⟩ := e
     obtain ⟨hlL, -⟩ := evalAtD_some he
-    have hK : limbs len = 1 := LeanVM.Cost.limbs_of_lt (by omega)
+    have hK : limbs len = 1 := LeanVM.Ram.Lang.limbs_of_lt (by omega)
     have hdk := digestKey_lt dg len
     rw [hK] at hdk
     have := digestKey_price_le dg len
@@ -926,7 +926,7 @@ theorem preimageInD_price_le {n L : ℕ} (hv : Vals d m) (hm : m < 2 ^ 188) (hn 
   split_ifs with h2
   · kit_omega [tr_atoms]
   · obtain ⟨hlL, hi, hl⟩ := hQ dg len (by omega)
-    have hK1 : limbs len = 1 := LeanVM.Cost.limbs_of_lt (by omega)
+    have hK1 : limbs len = 1 := LeanVM.Ram.Lang.limbs_of_lt (by omega)
     have := op_le_lin (o := .truncatedSubtract) (k := 3)
       (a := d.get (tagKey tagPre (digestKey dg len))) (b := 2) (by omega) (by omega) (by norm_num)
       (by simp)

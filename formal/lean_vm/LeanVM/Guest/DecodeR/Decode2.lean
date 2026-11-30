@@ -17,7 +17,7 @@ direct DA check, the batching's hints).
 
 * `decWitR_eq`: off a dictionary whose logarithm is a logarithm, `decWitR` is `decWitN` at the
   frame map `framesR` (what `decodeR` reads);
-* `decodeR2_eq_decodeR`: on a lane table of at most `2^63` powers, `decodeR2 = decodeR`;
+* `decodeR2_eq_decodeR`: on a lane table of `2^8` to `2^63` powers, `decodeR2 = decodeR`;
 * **`decodeR2_eq`**: on a valid execution of the guest, `decodeR2` is `End.decode`.
 -/
 
@@ -61,9 +61,9 @@ def decWitR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀
   let rg := regionsR T d L dl₀
   let nx := gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))
   ⟨kidsR T W d L dl₀ rg.1 rg.2 (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0,
-    rawXmssR T W.lanes d L rg.1 (l2ArgsR T d L) ((mw T d L (val% «main» "lx_table")).limb 0) nx
+    rawXmssR T d L rg.1 (l2ArgsR T d L) ((mw T d L (val% «main» "lx_table")).limb 0) nx
       1 0,
-    rawSphincsR T W.lanes d L rg.2 (mw T d L (val% «main» "lean_sphincs_table"))
+    rawSphincsR T d L rg.2 (mw T d L (val% «main» "lean_sphincs_table"))
       (mw T d L (val% «main» "byte_bits")) nx (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 0,
     daOptR T d L dl₀,
     aggHintsR T d L (frR d (fn_idx% aggregate_claims)
@@ -72,8 +72,9 @@ def decWitR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀
 
 section Witness
 
-variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (L : MemoryImage κ)
-include hdl
+variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hls : Lanes256 d)
+  (L : MemoryImage κ)
+include hdl hls
 
 theorem decKidR_eq (c : ℕ) :
     decKidR cellTabs whirTabs d L dl₀ (regionsR cellTabs d L dl₀).1
@@ -83,7 +84,8 @@ theorem decKidR_eq (c : ℕ) :
           (cursorLenWith (dlR d dl₀))) c := by
   have hs : subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
     simp only [subArgsR, subArgs, mw_eq, cellAt_eq]
-  rw [decKidR, decKid, kidStmtR_eq hdl L, hs, vsPiR_eq, readCells_eq, limb0_mul_gen_pow, mw_eq]
+  rw [decKidR, decKid, kidStmtR_eq hdl L, hs, vsPiR_eq d hls, readCells_eq, limb0_mul_gen_pow,
+    mw_eq]
 
 theorem kidsR_eq : ∀ n c,
     kidsR cellTabs whirTabs d L dl₀ (regionsR cellTabs d L dl₀).1
@@ -92,10 +94,11 @@ theorem kidsR_eq : ∀ n c,
         (fun args ↦ vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub) args []) (framesR d L)
           (cursorLenWith (dlR d dl₀))))
   | 0, _ => rfl
-  | n + 1, c => by rw [kidsR, kidsR_eq n (c + 1), List.range'_succ, List.map_cons, decKidR_eq hdl]
+  | n + 1, c => by
+    rw [kidsR, kidsR_eq n (c + 1), List.range'_succ, List.map_cons, decKidR_eq hdl hls]
 
 theorem rawXmssR_eq : ∀ n k,
-    rawXmssR cellTabs gLanes d L (regionsR cellTabs d L dl₀).1 (l2ArgsR cellTabs d L)
+    rawXmssR cellTabs d L (regionsR cellTabs d L dl₀).1 (l2ArgsR cellTabs d L)
         ((mw cellTabs d L (val% «main» "lx_table")).limb 0) n (gen ^ k) k =
       (List.range' k n).map (rawXmss (rdR d L) (End.mainValWith (rdR d L))
         (fun args ↦ xmssSigOfN (framesR d L (fn_idx% main_loop2) args [])))
@@ -103,13 +106,13 @@ theorem rawXmssR_eq : ∀ n k,
   | n + 1, k => by
     rw [rawXmssR, gen_pow_succ, rawXmssR_eq n (k + 1), List.range'_succ, List.map_cons,
       regionsR_eq hdl L, slotIn_regionR (regionsR_fst hdl L), mw_eq, ← xmssAt_eq, l2ArgsR,
-      mwList_eq, xmssSigR_eq]
+      mwList_eq, xmssSigR_eq hls]
     unfold rawXmss l2Args
     simp only [List.cons_append, List.nil_append, List.map_cons, List.map_map,
       Function.comp_def]
 
 theorem rawSphincsR_eq : ∀ n j,
-    rawSphincsR cellTabs gLanes d L (regionsR cellTabs d L dl₀).2
+    rawSphincsR cellTabs d L (regionsR cellTabs d L dl₀).2
         (mw cellTabs d L (val% «main» "lean_sphincs_table"))
         (mw cellTabs d L (val% «main» "byte_bits"))
         (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]"))) n j =
@@ -120,7 +123,7 @@ theorem rawSphincsR_eq : ∀ n j,
   | n + 1, j => by
     rw [rawSphincsR, rawSphincsR_eq n (j + 1), List.range'_succ, List.map_cons]
     rw [regionsR_eq hdl L, slotIn_regionR (regionsR_snd hdl L), mw_eq, mw_eq,
-      ← sphincsAt_eq, ← Value.gen_pow_eq_ofK, sphincsSigR_eq, gLogR_eq hdl, mw_eq]
+      ← sphincsAt_eq, ← Value.gen_pow_eq_ofK, sphincsSigR_eq hls, gLogR_eq hdl, mw_eq]
     rfl
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
@@ -131,13 +134,13 @@ theorem decWitR_eq :
   dsimp only
   rw [NodeWitness.mk.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [kidsR_eq hdl L, mw_eq, gLogR_eq hdl, ← List.range_eq_range']
+  · rw [kidsR_eq hdl hls L, mw_eq, gLogR_eq hdl, ← List.range_eq_range']
     rfl
-  · have h := rawXmssR_eq hdl L (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]"))) 0
+  · have h := rawXmssR_eq hdl hls L (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]"))) 0
     rw [pow_zero, ← List.range_eq_range'] at h
-    rw [show whirTabs.lanes = gLanes from rfl, h, mw_eq, gLogR_eq hdl]
+    rw [h, mw_eq, gLogR_eq hdl]
     rfl
-  · rw [show whirTabs.lanes = gLanes from rfl, rawSphincsR_eq hdl L, ← List.range_eq_range', mw_eq,
+  · rw [rawSphincsR_eq hdl hls L, ← List.range_eq_range', mw_eq,
       gLogR_eq hdl]
     rfl
   · unfold daOptR
@@ -157,10 +160,10 @@ noncomputable def decodeR2 (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsa
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   ⟨decSeedR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
 
-/-- **On a lane table of at most `2^63` powers, `decodeR2` is `decodeR`.** -/
+/-- **On a lane table of `2^8` to `2^63` powers, `decodeR2` is `decodeR`.** -/
 theorem decodeR2_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (prog : LeanIsaProgram) (L : MemoryImage κ)
-    (S : ℕ) (hm : max κ prog.logSize < 64) :
+    (S : ℕ) (hm : max κ prog.logSize < 64) (h8 : 8 ≤ prog.logSize) :
     decodeR2 d dl₀ prog L S = decodeR d dl₀ prog L S := by
   have hN : 2 ^ max κ prog.logSize ≤ 2 ^ 64 - 1 := by
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
@@ -169,7 +172,10 @@ theorem decodeR2_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tag
   have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
   unfold decodeR2 decodeR
   dsimp only
-  rw [decSeedR_eq, decStmtR_eq (dlR_spec hd hN hdl), decWitR_eq (dlR_spec hd hN hdl)]
+  have h256 : 256 ≤ 2 ^ max κ prog.logSize :=
+    Nat.pow_le_pow_right (show 0 < 2 by omega) (show 8 ≤ max κ prog.logSize by omega)
+  rw [decSeedR_eq, decStmtR_eq (dlR_spec hd hN hdl),
+    decWitR_eq (dlR_spec hd hN hdl) ⟨_, hd, hN, h256⟩]
 
 /-- **On a valid execution of the guest, `decodeR2` is `End.decode`**, for any fallback logarithm
 and any dictionary whose two tables are empty. -/
@@ -179,7 +185,7 @@ theorem decodeR2_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     decodeR2 d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
-  rw [decodeR2_eq_decodeR hl he hdl _ _ _ (by omega), decodeR_eq hl he hdl hv]
+  rw [decodeR2_eq_decodeR hl he hdl _ _ _ (by omega) (by omega), decodeR_eq hl he hdl hv]
 
 end
 

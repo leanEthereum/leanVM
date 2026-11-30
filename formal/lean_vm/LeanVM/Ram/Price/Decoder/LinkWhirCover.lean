@@ -14,7 +14,7 @@ weight `2^e` holds `700·(B − e)`, each level `1000`, so `n` insertions cost `
 (`flattenLevels`), at most `B + 1` of them. **`regionsR_le`**: `O((nx + ns)·(cW + cL + B))`.
 -/
 
-namespace LeanVM.Ram.Price.Whir
+namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Extraction.Fast
@@ -452,7 +452,7 @@ theorem regionR_le (B : ℕ) (hB64 : B ≤ 62) {ms : Array ℕ} (hms : ∀ i, ms
     {lo len : ℕ} (hlo : lo + len < 2 ^ 64) (hlen : len ≤ 2 ^ B) :
     Auto.LeanVM.Guest.DecodeR.regionR.c0.price ms lo len ≤
       len * (1800 * B + 6900) + 1000 * B + 3600 := by
-  have h1 := rangeLoop_le' (n := len) (by omega) []
+  have h1 := Sharp.rangeLoop_le (n := len) (by omega) []
   have h2 := map_le (fun s ↦ (ms.getD (lo + s) 0, s))
     (fun s ↦ Auto.LeanVM.Guest.DecodeR.regionR.c0.lam0.price ms lo s + capture 2) (c := 130)
     (List.range len) fun s hs ↦ by
@@ -478,19 +478,20 @@ theorem regionR_le (B : ℕ) (hB64 : B ≤ 62) {ms : Array ℕ} (hms : ∀ i, ms
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
-/-- **The coverage table's `n` marks**, each read and its logarithm taken. -/
-theorem marksR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {n : ℕ}
-    (hn : n < 2 ^ 64) :
+/-- **The coverage table's `n` marks**, each read and its logarithm taken, each within `cM`. -/
+theorem marksR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {n cM : ℕ}
+    (hn : n < 2 ^ 64)
+    (hM : ∀ x ∈ wordsFromR d L ((mw T d L 59).limb 0) n, dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
     Auto.LeanVM.Guest.DecodeR.marksR.c0.price T d L dl₀ pdl₀ n ≤
-      n * (cW + cL + 1200) + cW + 13000 := by
+      n * (cW + cM + 1200) + cW + 13000 := by
   have h1 := mw_le h hT (k := 59) (by omega)
   have h2 := wordsFromR_le h n ((mw T d L 59).limb 0) hn
-  have h3 := gLogList_le h (wordsFromR d L ((mw T d L 59).limb 0) n)
+  have h3 := gLogList_le_of (wordsFromR d L ((mw T d L 59).limb 0) n) hM
   have hl : (gLogList d dl₀ (wordsFromR d L ((mw T d L 59).limb 0) n)).length = n := by
     rw [gLogList_eq, List.length_map, length_wordsFromR]
   rw [length_wordsFromR] at h3
   rw [Auto.LeanVM.Guest.DecodeR.marksR.c0.price_eq, hl]
-  have e1 : n * (cW + cL + 1200) = n * (cW + 600) + n * (cL + 520) + 80 * n := by ring
+  have e1 : n * (cW + cM + 1200) = n * (cW + 600) + n * (cM + 520) + 80 * n := by ring
   link_norm
   link_omega
 
@@ -502,14 +503,18 @@ theorem marksR_getD_lt (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K
   · simp
   · rw [gLogList_eq] at h
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? h)
-    exact (gLogR_lt y).trans (by norm_num)
+    exact (gLogR_lt _ _ y).trans (by norm_num)
 
 /-- **The two regions' tables**: `N = nx + ns` marks read (`nx`, `ns` the `gLogR`s of `main`'s
-words `22` and `23`), each region sorted in `O(len·B)`, `B = log₂ N + 1`. -/
-theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) :
+words `22` and `23`), each mark's logarithm within `cM`, each region sorted in `O(len·B)`,
+`B = log₂ N + 1`. -/
+theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.main) {cM : ℕ}
+    (hM : ∀ x ∈ wordsFromR d L ((mw T d L 59).limb 0)
+        (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)),
+      dlRC.price d dl₀ pdl₀ (x.limb 0) ≤ cM) :
     regionsRC.price T d L dl₀ pdl₀ ≤
       (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)) *
-          (cW + cL + 1800 * ((gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1) +
+          (cW + cM + 1800 * ((gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1) +
             8100) +
         3 * cW + 2 * cL +
         2000 * ((gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1) + 60000 := by
@@ -520,7 +525,7 @@ theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   have e3 := gLogR_le h (mw T d L 22)
   have e4 := gLogR_le h (mw T d L 23)
   have e5 := marksR_le h hT (n := gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23))
-    (by omega)
+    (by omega) hM
   have hN := Nat.lt_log2_self (n := gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23))
   have hB : (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1 ≤ 62 := by
     by_cases hz : gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23) = 0
@@ -538,11 +543,11 @@ theorem regionsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Sma
   generalize (gLogR d dl₀ (mw T d L 22) + gLogR d dl₀ (mw T d L 23)).log2 + 1 = B at *
   generalize gLogR d dl₀ (mw T d L 22) = nx at *
   generalize gLogR d dl₀ (mw T d L 23) = ns at *
-  have f1 : (nx + ns) * (cW + cL + 1800 * B + 8100) =
-      (nx + ns) * (cW + cL + 1200) + nx * (1800 * B + 6900) + ns * (1800 * B + 6900) := by ring
+  have f1 : (nx + ns) * (cW + cM + 1800 * B + 8100) =
+      (nx + ns) * (cW + cM + 1200) + nx * (1800 * B + 6900) + ns * (1800 * B + 6900) := by ring
   link_norm
   link_omega
 
 end
 
-end LeanVM.Ram.Price.Whir
+end LeanVM.Ram.Price.Dec

@@ -58,10 +58,10 @@ def countBig : ℕ := count 100000
 ram_compile countBigC := countBig
 
 /--
-info: sortNatC.costSpec : ∀ (P : LeanVM.Cost.MachineProgram),
-  LeanVM.Cost.Includes P sortNatC.costDeps →
+info: sortNatC.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
+  LeanVM.Ram.Lang.Includes P sortNatC.costDeps →
     ∀ (l : List ℕ),
-      LeanVM.Ram.RunsBody P sortNatC.costIdx [LeanVM.Cost.encodeValue l] (LeanVM.Cost.encodeValue
+      LeanVM.Ram.RunsBody P sortNatC.costIdx [LeanVM.Ram.Lang.encodeValue l] (LeanVM.Ram.Lang.encodeValue
         (sortNat l))
         (sortNatC.price l)
 -/
@@ -71,7 +71,7 @@ info: sortNatC.costSpec : ∀ (P : LeanVM.Cost.MachineProgram),
 info: succsC.price_eq : ∀ (n : ℕ),
   succsC.price n =
     LeanVM.Ram.Price.closure 1 +
-          LeanVM.Ram.Auto.LeanVM.Cost.Rewrite.ofFnFrom.c0.price (fun i ↦ ↑i + 1)
+          LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price (fun i ↦ ↑i + 1)
             (fun i ↦ succsC.lam0.price n i + LeanVM.Ram.Price.capture 1) 0 +
         LeanVM.Ram.Price.call 3 +
       LeanVM.Ram.Price.body
@@ -81,7 +81,7 @@ info: succsC.price_eq : ∀ (n : ℕ),
 /--
 info: finRangeC.price_eq : ∀ (n : ℕ),
   finRangeC.price n =
-    LeanVM.Ram.Auto.LeanVM.Cost.Rewrite.finRangeFrom.c0.price n 0 + LeanVM.Ram.Price.call 2 +
+    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price n 0 + LeanVM.Ram.Price.call 2 +
       LeanVM.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
@@ -89,7 +89,7 @@ info: finRangeC.price_eq : ∀ (n : ℕ),
 /--
 info: kPowC.price_eq : ∀ (a : K) (n : ℕ),
   kPowC.price a n =
-    LeanVM.Ram.Auto.LeanVM.Cost.Rewrite.powSq.c0.price a n + LeanVM.Ram.Price.call 2 +
+    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n + LeanVM.Ram.Price.call 2 +
       LeanVM.Ram.Price.body
 -/
 #guard_msgs (whitespace := lax) in
@@ -103,7 +103,7 @@ info: liftC.price_eq : ∀ (a : K), liftC.price a = LeanVM.Ram.Price.ctor 2 + Le
 info: triSumC.price_c : ∀ (x : ℕ) (l : List ℕ),
   triSumC.price (Tri.c x l) =
     LeanVM.Ram.Auto.List.length.c0.price l + LeanVM.Ram.Price.call 1 +
-            LeanVM.Ram.Price.op LeanVM.Cost.PrimitiveOperation.add x l.length +
+            LeanVM.Ram.Price.op LeanVM.Ram.Lang.PrimitiveOperation.add x l.length +
           LeanVM.Ram.Price.fields 2 +
         LeanVM.Ram.Price.case +
       LeanVM.Ram.Price.body

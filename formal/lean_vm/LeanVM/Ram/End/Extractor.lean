@@ -23,7 +23,7 @@ the output decodes to the extraction (`decodeExecution_encode`).
 namespace LeanVM.Ram.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Cost (MachineProgram encodeValue)
+open LeanVM.Ram.Lang (MachineProgram encodeValue)
 open Common OracleComp
 
 @[expose] public section

@@ -50,15 +50,13 @@ literal hold a closure.
 list at `rRes` (cons records, `nil` the tag record `tagBase`) and outputs each number, then jumps
 past the program's end, where the run stops.
 
-**Prices** (`ramPrice`): a run of function `0` at price `c` on the compiler's machine, an input of
-`n` numbers and an output of `o`, at `a` limbs of address, costs at most
-`(20a + 16)(c + 1) + (3a + 5)n + (5a + 5)o + preludePrice`, and its heap stays below
-`heapBound P n c` (`Ram/Bridge.lean`).
+**Prices**: the prelude and the epilogue cost `Price.io` (`Ram/Output.lean`) beside function
+`0`'s run, and the heap stays below `heapBound P n c` (`Ram/Bridge.lean`).
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -686,11 +684,6 @@ def heapBound (P : MachineProgram) (n c : ℕ) : ℕ :=
 /-- The price of the prelude and the epilogue but per input and output number. -/
 def preludePrice (L : Layout) (a : ℕ) : ℕ :=
   L.poolSize + L.tagCount + L.jtSize + 16 * a + 16
-
-/-- The bound on the price of a run of input length `n`, output length `o` and price `c`, at `a`
-limbs of address. -/
-def ramPrice (P : MachineProgram) (a n o c : ℕ) : ℕ :=
-  priceFactor a * (c + 1) + (3 * a + 5) * n + (5 * a + 5) * o + preludePrice (layoutOf P) a
 
 /-! ## Code lengths -/
 

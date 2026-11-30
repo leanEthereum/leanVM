@@ -6,7 +6,7 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 /-!
 # The decoder compiled: the tables
 
-* **the pc table's fill** (`fillPcs_c0_le`): `14424` a function, each function's word read at most
+* **the pc table's fill** (`fillPcs_c0_le`): `14900` a function, each function's word read at most
   `nFns` as filled so far (`PcsUpTo`: at most one function at a pc);
 * **the tables** (`tablesRC_le`): the lane table of `2^max(κ, ℓ)` powers (`698` a power,
   `powTableD_price_le`) and the pc table;
@@ -30,7 +30,7 @@ theorem pow_max_le (a b : ℕ) : 2 ^ max a b ≤ 2 ^ a + 2 ^ b := by
 /-- **The pc table filled with the functions below `j`.** -/
 def PcsUpTo (j : ℕ) (d : Dict) : Prop :=
   ∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) =
-    ((List.range j).foldl Cost.Decoder.addEntry .empty).getD l []
+    ((List.range j).foldl Ram.Lang.Decoder.addEntry .empty).getD l []
 
 /-- A function more filed. -/
 theorem PcsUpTo.succ {j : ℕ} {d : Dict} (h : PcsUpTo j d) (hj : j < LeanVM.Guest.nFns) :
@@ -53,31 +53,31 @@ theorem op_mul_pow64_le {v : ℕ} (hv : v < 2 ^ 64) :
   simp only [Glue.wide] at *
   omega
 
-/-- **The pc table's fill, functions `j, …, j + n − 1`**: `14424` a function. -/
+/-- **The pc table's fill, functions `j, …, j + n − 1`**: `14900` a function. -/
 theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns → PcsUpTo j d →
-    LeanVM.Guest.DecodeR.fillPcs.c0.price d j n ≤ 14424 * n + 76
+    LeanVM.Guest.DecodeR.fillPcs.c0.price d j n ≤ 14900 * n + 76
   | 0, j, d, _, _ => by
     rw [LeanVM.Guest.DecodeR.fillPcs.c0.price_eq]
     simp only [Nat.rec_zero]
     dl_ops; dl_omega
   | n + 1, j, d, hn, h => by
     have hn' : LeanVM.Guest.nFns < 2 ^ 12 := by decide
-    have he := Cost.Bounds.entry_lt j
-    have hk := laneCode_lt64 (addressOfIndex (Cost.Decoder.guestEntries.getD j 0))
+    have he := Ram.Lang.Bounds.entry_lt j
+    have hk := laneCode_lt64 (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))
     have hv := h.get_le (by omega) hk
     have ih := fillPcs_c0_le n (j + 1) (fillPcs d j 1) (by omega) (h.succ (by omega))
-    have h1 := powSq_price_le g 19 _ he (by omega)
+    have h1 := cellPow_le (c := Ram.Lang.Decoder.guestEntries.getD j 0) (k := 19) he (by omega)
     have h2 := tagKey_c0_le (t := tagEntries) (by decide)
-      (addressOfIndex (Cost.Decoder.guestEntries.getD j 0))
+      (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))
     have h3 := dict_lane_le (t := tagEntries) (by decide) hk
     rw [LeanVM.Guest.DecodeR.fillPcs.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
-    rw [show d.set (pcKey (laneCode (addressOfIndex (Cost.Decoder.guestEntries.getD j 0))))
+    rw [show d.set (pcKey (laneCode (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))))
         (j + 1 + 2 ^ 64 * d.get (pcKey (laneCode (addressOfIndex
-          (Cost.Decoder.guestEntries.getD j 0))))) = fillPcs d j 1 from rfl]
+          (Ram.Lang.Decoder.guestEntries.getD j 0))))) = fillPcs d j 1 from rfl]
     unfold pcKey at *
     generalize d.get (tagKey tagEntries (laneCode (addressOfIndex
-      (Cost.Decoder.guestEntries.getD j 0)))) = v at *
+      (Ram.Lang.Decoder.guestEntries.getD j 0)))) = v at *
     have h4 := op_mul_pow64_le (v := v) (by omega)
     have h5 := Glue.op_le_wide (o := .add) (a := j + 1) (b := 2 ^ 64 * v) (by omega) (by omega)
       (by decide) (by decide) (by decide)
@@ -86,7 +86,7 @@ theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns 
 /-- **The tables**: the lane table of `2^max(κ, ℓ)` powers, the pc table. -/
 theorem tablesRC_le {d : Dict} (he : Fresh d tagEntries) {κ : ℕ} {prog : LeanIsaProgram}
     (hm : max κ prog.logSize < 64) :
-    tablesRC.price d κ prog ≤ 698 * 2 ^ max κ prog.logSize + 14424 * LeanVM.Guest.nFns + 453 := by
+    tablesRC.price d κ prog ≤ 698 * 2 ^ max κ prog.logSize + 14900 * LeanVM.Guest.nFns + 453 := by
   have hp : 2 ^ max κ prog.logSize < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hm
   have h1 := powTableD_price_le (t := tagLanes) (by decide) (2 ^ max κ prog.logSize) d 0 1
     (by omega)

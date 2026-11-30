@@ -15,7 +15,7 @@ a lane, an index, a count or an offset costs at most `Glue.wide`, an operation o
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 
 @[expose] public section
@@ -126,7 +126,7 @@ theorem op_mul_le_wide {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 /-- A number below `2^(64m)` has at most `m` limbs. -/
 theorem limbs_le {x m : ℕ} (hm : 1 ≤ m) (h : x < 2 ^ (64 * m)) : limbs x ≤ m :=
-  (LeanVM.Cost.limbs_le_iff hm).2 h
+  (LeanVM.Ram.Lang.limbs_le_iff hm).2 h
 
 /-- **A sum or a bitwise operation on numbers below `2^(64m)`**, its result too: at most `3m`
 limb operations. -/

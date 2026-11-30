@@ -24,10 +24,8 @@ public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 public import LeanVM.Ram.End.ExtractorFacts
-public import LeanVM.Cost.Flat.Parse
-public import LeanVM.Guest.DecoderProgram
-public import LeanVM.Cost.DecoderSpec
-public import LeanVM.Cost.Bounds.Guest.Budget
+public import LeanVM.Ram.End.DecoderFacts
+public import LeanVM.Ram.End.Theorems
 public import LeanVM.Wire.OneEncoding
 public import LeanVM.Wire.Honest
 public import LeanVM.Guest.CoreMode.HeapLocSound
@@ -43,27 +41,15 @@ the compiled extractor and decoder programs, and `LeanVM.corollaries_hold` prove
 build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-all.sh`) also checks
 every `lean_vm` theorem `statement.tex` cites. -/
 
-/-- **Every end theorem**, `Statement/Theorems.lean`: the extractor
-`LeanVM.Machine.knowledgeExtractorProgram` (`Ram/End/ExtractorFacts.lean`), and the decoder
-`LeanVM.Machine.guestWitnessDecoderProgram`, which computes `LeanVM.Guest.End.decode` within its size
-bound and budget (`Cost/DecoderSpec.lean`): the compiled programs, compiled to the statement's
-machine (`Ram.compile`, `Ram.simulate_all`). -/
+/-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
+`LeanVM.Machine.knowledgeExtractorProgram` and decoder `LeanVM.Machine.guestWitnessDecoderProgram`,
+programs of the statement's machine (`Ram.compile`): from their facts
+(`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`) by `Ram.End.theorems_hold_of`. -/
 theorem LeanVM.theorems_hold :
     Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
-      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) where
-  leanVmKnowledgeSoundness := LeanVM.Machine.knowledgeExtractorProgram_sound
-  leanVmCompleteness := LeanVM.completeness_holds
-  guestKnowledgeSoundness := LeanVM.Guest.End.guestKnowledge_of_decode
-    LeanVM.Cost.flatDecoderProgram_spec LeanVM.Machine.flatDecoder_supported
-    LeanVM.Machine.flatDecoder_layout LeanVM.Machine.guestWitnessDecoderProgram_size_le
-  statementDigestBinds := LeanVM.Guest.Binding.digest_binds
-  guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
-  batchingSound := LeanVM.Guest.Batch.batch_sound_holds
-  leanXmssStronglyUnforgeable := XmssSecurity.leanXmss_rpm_security
-  leanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyUnforgeable
-  leanDaComplete := LeanDa.leanDa_complete
-  leanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
-  leanDaMembershipSound := LeanDa.leanDa_membershipSound_rpm
+      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) :=
+  LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
+    LeanVM.Ram.End.decoderFacts
 
 /-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

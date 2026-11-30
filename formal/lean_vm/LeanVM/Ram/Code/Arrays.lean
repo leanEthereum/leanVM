@@ -11,7 +11,7 @@ entries. The loops of `arrayOfList` (`OfListInv`, `ofList_loop`) and `arrayToLis
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

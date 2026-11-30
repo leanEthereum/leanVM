@@ -5,8 +5,8 @@ public import LeanVM.Guest.DecodeR.Decode2
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Ram.Rules.Flat
-public import LeanVM.Cost.Flat.Read
-public import LeanVM.Cost.Flat.Encode
+public import LeanVM.Ram.Lang.Flat.Read
+public import LeanVM.Ram.Lang.Flat.Encode
 import LeanVM.ToMathlib.List
 
 /-!
@@ -23,7 +23,7 @@ names (`f.c<k>`) do not collide with its.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
+open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
 
 @[expose] public section
 
@@ -150,12 +150,12 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure LeanVM.Cost.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
-ram_measure LeanVM.Cost.Flat.flatXmssLayersFrom := fun _ i _ ↦ LeanXmss.layerCount - i
-ram_measure LeanVM.Cost.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
-ram_measure LeanVM.Cost.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
+ram_measure LeanVM.Ram.Lang.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
+ram_measure LeanVM.Ram.Lang.Flat.flatXmssLayersFrom := fun _ i _ ↦ LeanXmss.layerCount - i
+ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
+ram_measure LeanVM.Ram.Lang.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
 
-ram_rewrite LeanVM.Cost.Flat.layers_eq_layerAt
+ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
 
 /-! ## A cell's bits, as their number -/
 

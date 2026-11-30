@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Cost.Machine
+public import LeanVM.Ram.Lang
 
 /-!
 # The prices of the RAM's constructs
@@ -20,7 +20,7 @@ pay.
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 
 @[expose] public section

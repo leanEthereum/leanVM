@@ -10,9 +10,8 @@ public import LeanVM.Ram.Code.Call
 
 The prelude reads the input into an array and calls function `0` on it (`prelude_spec`); the
 epilogue writes the output list out (`epilogue_spec`). Between them a run of function `0`'s body
-(`Ram/Output.lean`): `ramPrice P a n o c = (20a + 16)(c + 1) + (3a + 5)n + (5a + 5)o +
-preludePrice`, `n` the input's length and `o` the output's (`3a + 5` per number read, `5a + 5` per
-number written, `preludePrice` the static cells, `heapBase + 16a` in all, `preludePrice_layoutOf`).
+(`Ram/Output.lean`): beside it they cost `Price.io` (`3a + 5` per number read, `5a + 5` per number
+written, `preludePrice` the static cells).
 
 The prelude's memory is followed through `Agrees img m b`: `m` holds `img`'s values at `rZero`,
 `rOne` and the cells from `regEnd` below `b`, which grows as the prelude writes the static cells
@@ -22,7 +21,7 @@ and the input (`preImg`), and `0` from `b + 3` on, so the prelude leaves the dic
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation encodeValue limbs_mono)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation encodeValue limbs_mono)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

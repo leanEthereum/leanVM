@@ -60,8 +60,7 @@ open scoped ENNReal
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance explained, for a decoder of memories**: `AggregateSound`
 (`Statement/Corollaries.lean`) with the decoding of the extracted execution read off its memory by
-`decode` instead of output by a decoder program; `LeanVM/Guest/DecoderProgram.lean` relates the
-two. -/
+`decode` instead of output by a decoder program; `Ram/End/Decoder.lean` relates the two. -/
 def MemoryAggregateSound (decode : MemoryDecoder)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (A : RandomPermutationAdversary) (Q : ℕ),

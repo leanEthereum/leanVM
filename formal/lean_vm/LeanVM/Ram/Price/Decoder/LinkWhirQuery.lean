@@ -1,18 +1,18 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWhirRead
+public import LeanVM.Ram.Price.Decoder.LinkRead
 
 /-!
 # The decoder's readers within their bounds: a query
 
 A query's witness off its frame (`oqQueryR`, `Guest/DecodeR/Whir.lean`) compiled, under
 `ReadOK`: its window pointer, its row's and path's cells (`siteRun_le`), their words
-(`fwList_le`), the windows' words and their exponents off the lanes (`logGTWith_le`: a scan of at
-most `128` lanes), the position's bits (`winBit_le`, `bitsB_le`), the row (`rowOfWords_le`), the
+(`fwList_le`), the windows' words and their exponents off the lane table (`logGTList_le`), the
+position's bits (`winBit_le`, `bitsB_le`), the row (`rowOfWords_le`), the
 path's digests. **`oqQueryR_le`**: within `oqQueryM`, linear in the words read.
 -/
 
-namespace LeanVM.Ram.Price.Whir
+namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
@@ -23,7 +23,7 @@ open LeanVM.Machine (Op limbs)
 /-- **A site's run of `n` cells from `k`**: the range, a cell each. -/
 theorem siteRun_le {a : Array ℕ} (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 63) :
     Auto.LeanVM.Guest.DecodeR.siteRun.c0.price a k n ≤ n * 1200 + 1000 := by
-  have h1 := rangeLoop_le' (n := n) (by omega) []
+  have h1 := Sharp.rangeLoop_le (n := n) (by omega) []
   have h2 := map_le (fun j ↦ siteAt a (k + j))
     (fun j ↦ Auto.LeanVM.Guest.DecodeR.siteRun.c0.lam0.price a k j + capture 2) (c := 300)
     (List.range n) fun j hj ↦ by
@@ -37,41 +37,6 @@ theorem siteRun_le {a : Array ℕ} (ha : Small a) {k n : ℕ} (hk : k + n < 2 ^ 
   rw [List.length_range] at h2
   link_norm
   link_omega
-
-/-! ## Logarithms off the lanes -/
-
-/-- **The index of `w` among the first `m` lanes**: `400` a lane. -/
-theorem idxBelow_le {lanes : List ℕ} (hl : ∀ x ∈ lanes, x < 2 ^ 64) {w : ℕ} (hw : w < 2 ^ 64) :
-    ∀ (l : List ℕ), (∀ x ∈ l, x ∈ lanes) → ∀ (i m : ℕ), i + m < 2 ^ 64 →
-      Auto.LeanVM.Guest.Fast.idxBelow.c0.price w l i m ≤ m * 400 + 200
-  | [], _, i, m, _ => by
-    rw [Auto.LeanVM.Guest.Fast.idxBelow.c0.price_eq]
-    simp only
-    link_norm
-    link_omega
-  | x :: l, hx, i, 0, _ => by
-    rw [Auto.LeanVM.Guest.Fast.idxBelow.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    link_omega
-  | x :: l, hx, i, m + 1, him => by
-    have hx0 := hl x (hx x List.mem_cons_self)
-    have ih := idxBelow_le hl hw l (fun y hy ↦ hx y (List.mem_cons_of_mem _ hy)) (i + 1) m
-      (by omega)
-    rw [Auto.LeanVM.Guest.Fast.idxBelow.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    rw [Nat.succ_mul]
-    split <;> link_norm <;> link_omega
-
-/-- **A word's exponent off the lanes, below `b`**: `400` a lane. -/
-theorem logGTWith_le {lanes : List ℕ} (hl : ∀ x ∈ lanes, x < 2 ^ 64) (x : E) {b : ℕ}
-    (hb : b < 2 ^ 63) : Auto.LeanVM.Guest.Fast.logGTWith.c0.price lanes x b ≤ b * 400 + 400 := by
-  have := idxBelow_le hl (w := (x.limb 0).lane.toNat) (UInt64.toNat_lt_size _) lanes
-    (fun _ h ↦ h) 0 b (by omega)
-  rw [Auto.LeanVM.Guest.Fast.logGTWith.c0.price_eq]
-  split <;> link_norm <;> link_omega
 
 /-! ## The position's bits -/
 
@@ -214,24 +179,19 @@ theorem digestFromHalves_le (p : E × E) :
   link_norm
   link_omega
 
-theorem length_fwList {κ : ℕ} (d : Dict) (L : MemoryImage κ) (fo : Option K) (cs : List ℕ) :
-    (fwList d L fo cs).length = cs.length := by
-  rw [fwList_eq, List.length_map]
-
 /-- **A query's bound**: `ns` path cells and `nr` row cells read, `Q` windows' words, the
 position's `D` bits, the path's `P` digests. -/
 def oqQueryM (cW ns nr P D Q : ℕ) : ℕ :=
-  ns * (cW + 13000) + nr * (cW + 15000) + Q * (cW + 53000) + D * (439 * Q + 4700) + 1900 * P +
+  ns * (cW + 1500) + nr * (cW + 4000) + Q * (cW + 1400) + D * (439 * Q + 4700) + 1900 * P +
     cW + 20000
 
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
 
 /-- **A query's witness off its frame**: within `oqQueryM`. -/
-theorem oqQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {lanes : List ℕ}
-    (hl : ∀ x ∈ lanes, x < 2 ^ 64) (s : Guest.B1.Oq) (hs : s.base < 2 ^ 64) (cd : ℕ)
-    (hD : s.pd + cd ≤ 40) (fo : Option K) {hc : ℕ} (hhc : hc < 2 ^ 16) {rowC sibC : List ℕ}
-    (hr : ∀ c ∈ rowC, c < 2 ^ 16) (hsb : ∀ c ∈ sibC, c < 2 ^ 16) :
-    Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.price lanes d L s cd fo hc rowC sibC ≤
+theorem oqQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (s : Guest.B1.Oq) (hs : s.base < 2 ^ 64)
+    (cd : ℕ) (hD : s.pd + cd ≤ 40) (fo : Option K) {hc : ℕ} (hhc : hc < 2 ^ 14)
+    {rowC sibC : List ℕ} (hr : ∀ c ∈ rowC, c < 2 ^ 14) (hsb : ∀ c ∈ sibC, c < 2 ^ 14) :
+    Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.price d L s cd fo hc rowC sibC ≤
       oqQueryM cW sibC.length rowC.length s.pd (s.pd + cd) (Guest.B1.qwN (s.pd + cd) cd) := by
   have hQ : Guest.B1.qwN (s.pd + cd) cd ≤ 12 := by
     unfold Guest.B1.qwN Guest.B1.qwNp; omega
@@ -241,24 +201,20 @@ theorem oqQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {lanes : List ℕ}
   have e4 := qwNp_le (d := s.pd + cd) (cd := cd) (by omega) (by omega)
   have e4' := qwNp_lt (d := s.pd + cd) (cd := cd) (by omega)
   have e5 := wordsFromR_le h (Guest.B1.qwN (s.pd + cd) cd) ((fwR d L fo hc).limb 0) (by omega)
-  have e6 := map_le (fun x ↦ Guest.Fast.logGTWith lanes x 128)
-    (fun x ↦ Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam1.price lanes x + capture 1) (c := 51700)
-    (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)) fun x _ ↦ by
-      have := logGTWith_le hl x (b := 128) (by omega)
-      rw [Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam1.price_eq]
-      link_norm
-      link_omega
-  have hlogs : ∀ x ∈ (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)).map
-      (fun x ↦ Guest.Fast.logGTWith lanes x 128), x < 2 ^ 64 := by
+  have e6 := logGTList_le h (b := 128) (by omega)
+    (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd))
+  have hlogs : ∀ x ∈ Guest.DecodeR.logGTList d 128
+      (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)), x < 2 ^ 64 := by
     intro x hx
+    rw [Guest.DecodeR.logGTList_eq] at hx
     obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
-    exact (logGTWith_lt lanes y (by omega)).trans (by omega)
-  have e7 := rangeLoop_le' (n := s.pd + cd) (by omega) []
-  have e8 := map_le (Guest.Fast.winBit ((wordsFromR d L ((fwR d L fo hc).limb 0)
-      (Guest.B1.qwN (s.pd + cd) cd)).map (fun x ↦ Guest.Fast.logGTWith lanes x 128)) (s.pd + cd) cd)
-    (fun l ↦ Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam0.price cd ((wordsFromR d L
-      ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)).map
-        (fun x ↦ Guest.Fast.logGTWith lanes x 128)) (s.pd + cd) l + capture 3)
+    exact (Guest.DecodeR.logGTR_lt d y (by omega)).trans (by omega)
+  have e7 := Sharp.rangeLoop_le (n := s.pd + cd) (by omega) []
+  have e8 := map_le (Guest.Fast.winBit (Guest.DecodeR.logGTList d 128 (wordsFromR d L
+      ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd))) (s.pd + cd) cd)
+    (fun l ↦ Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam0.price cd (Guest.DecodeR.logGTList d 128
+      (wordsFromR d L ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd))) (s.pd + cd) l +
+        capture 3)
     (c := 439 * Guest.B1.qwN (s.pd + cd) cd + 3600) (List.range (s.pd + cd)) fun l hl' ↦ by
       have := List.mem_range.1 hl'
       have := winBit_le hlogs (d := s.pd + cd) (cd := cd) (l := l) (by omega) (by omega)
@@ -266,19 +222,19 @@ theorem oqQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {lanes : List ℕ}
       rw [Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam0.price_eq]
       link_norm
       link_omega
-  have e9 := bitsB_le ((List.range (s.pd + cd)).map (Guest.Fast.winBit ((wordsFromR d L
-    ((fwR d L fo hc).limb 0) (Guest.B1.qwN (s.pd + cd) cd)).map
-      (fun x ↦ Guest.Fast.logGTWith lanes x 128)) (s.pd + cd) cd)) (by simp; omega)
+  have e9 := bitsB_le ((List.range (s.pd + cd)).map (Guest.Fast.winBit
+    (Guest.DecodeR.logGTList d 128 (wordsFromR d L ((fwR d L fo hc).limb 0)
+      (Guest.B1.qwN (s.pd + cd) cd))) (s.pd + cd) cd)) (by simp; omega)
   have e10 := rowOfWords_le s hs (fwList d L fo rowC)
-  have e11 := rangeLoop_le' (n := s.pd) (by omega) []
+  have e11 := Sharp.rangeLoop_le (n := s.pd) (by omega) []
   have e12 := map_le (fun l ↦ Guest.B1.digestOfCells ((fwList d L fo sibC).toArray.getD (2 * l) 0)
       ((fwList d L fo sibC).toArray.getD (2 * l + 1) 0))
-    (fun l ↦ Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam2.price (fwList d L fo sibC).toArray l +
+    (fun l ↦ Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam1.price (fwList d L fo sibC).toArray l +
       capture 1) (c := 1000) (List.range s.pd) fun l hl' ↦ by
       have := List.mem_range.1 hl'
       have := digestFromHalves_le ((fwList d L fo sibC).toArray.getD (2 * l) 0,
         (fwList d L fo sibC).toArray.getD (2 * l + 1) 0)
-      rw [Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam2.price_eq]
+      rw [Auto.LeanVM.Guest.DecodeR.oqQueryR.c0.lam1.price_eq]
       bound_ops
       link_norm
       link_omega
@@ -295,4 +251,4 @@ theorem oqQueryR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {lanes : List ℕ}
 
 end
 
-end LeanVM.Ram.Price.Whir
+end LeanVM.Ram.Price.Dec

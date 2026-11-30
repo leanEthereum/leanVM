@@ -181,16 +181,16 @@ theorem powTableD_price_le {t : ℕ} (ht : t < 256) :
 
 /-- `a ^ n` by squaring, `n < 2^k`: at most `k` rounds. -/
 theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Cost.Rewrite.powSq.c0.price a n ≤ k * 656 + 76
+    LeanVM.Ram.Lang.Rewrite.powSq.c0.price a n ≤ k * 656 + 76
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
-    rw [LeanVM.Cost.Rewrite.powSq.c0.price_eq]
+    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
     have := op_eq0_le_word (a := 0) (by decide)
     simp only [↓reduceIte]
     kit_omega [run_atoms]
   | k + 1, n, hn, hk => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Cost.Rewrite.powSq.c0.price_eq]
+    rw [LeanVM.Ram.Lang.Rewrite.powSq.c0.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · have := op_eq0_le_word (a := 0) (by decide)
       simp only [↓reduceIte]

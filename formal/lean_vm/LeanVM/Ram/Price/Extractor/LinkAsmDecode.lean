@@ -14,7 +14,7 @@ body's decoder (`decBodyLC`) within constants, on the shapes the sizes' check ad
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 
 @[expose] public section
@@ -143,15 +143,15 @@ theorem skSum_le {c : ℕ} (hc : c ≤ 5) (eqs : List Bool) :
 /-- A merge, each comparison within `c` and a closure. -/
 theorem mergeList_le {α : Type} (le : α → α → Bool) (pa : α → α → ℕ) {c : ℕ} :
     ∀ (a b : List α), (∀ x ∈ a, ∀ y ∈ b, pa x y ≤ c + capture cap) →
-      LeanVM.Cost.InitLib.mergeList.c0.price a b le pa ≤ (a.length + b.length) * (c + 510) + 200
+      LeanVM.Ram.Lang.InitLib.mergeList.c0.price a b le pa ≤ (a.length + b.length) * (c + 510) + 200
   | [], b, _ => by
-    rw [LeanVM.Cost.InitLib.mergeList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
+    rw [LeanVM.Ram.Lang.InitLib.mergeList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | x :: a, [], _ => by
-    rw [LeanVM.Cost.InitLib.mergeList.c0.price_eq]; simp only [List.length_cons]
+    rw [LeanVM.Ram.Lang.InitLib.mergeList.c0.price_eq]; simp only [List.length_cons]
     rw [Nat.add_mul]; kit_omega [dec_atoms]
   | x :: a, y :: b, h => by
     have hxy := h x List.mem_cons_self y List.mem_cons_self
-    rw [LeanVM.Cost.InitLib.mergeList.c0.price_eq]
+    rw [LeanVM.Ram.Lang.InitLib.mergeList.c0.price_eq]
     simp only [List.length_cons, show a.length + (b.length + 1) < a.length + 1 + (b.length + 1)
       by omega, show a.length + 1 + b.length < a.length + 1 + (b.length + 1) by omega,
       ↓reduceIte]
@@ -171,13 +171,13 @@ theorem mergeList_le {α : Type} (le : α → α → Bool) (pa : α → α → �
 termination_by a b => a.length + b.length
 
 theorem mem_mergeSortList {α : Type} {le : α → α → Bool} {l : List α} {x : α}
-    (h : x ∈ LeanVM.Cost.InitLib.mergeSortList l le) : x ∈ l := by
-  rw [← LeanVM.Cost.InitLib.mergeSort_eq_mergeSortList] at h
+    (h : x ∈ LeanVM.Ram.Lang.InitLib.mergeSortList l le) : x ∈ l := by
+  rw [← LeanVM.Ram.Lang.InitLib.mergeSort_eq_mergeSortList] at h
   exact (List.mergeSort_perm l le).mem_iff.mp h
 
 theorem length_mergeSortList {α : Type} (le : α → α → Bool) (l : List α) :
-    (LeanVM.Cost.InitLib.mergeSortList l le).length = l.length := by
-  rw [← LeanVM.Cost.InitLib.mergeSort_eq_mergeSortList]
+    (LeanVM.Ram.Lang.InitLib.mergeSortList l le).length = l.length := by
+  rw [← LeanVM.Ram.Lang.InitLib.mergeSort_eq_mergeSortList]
   exact (List.mergeSort_perm l le).length_eq
 
 /-- Merge sort on at most `2^k` elements, each comparison within `c` and a closure: `k` rounds of
@@ -185,12 +185,12 @@ merges. -/
 theorem mergeSortList_le {α : Type} (le : α → α → Bool) (pa : α → α → ℕ) {c : ℕ} :
     ∀ (k : ℕ) (l : List α), l.length ≤ 2 ^ k → l.length < 2 ^ 63 →
       (∀ x ∈ l, ∀ y ∈ l, pa x y ≤ c + capture cap) →
-      LeanVM.Cost.InitLib.mergeSortList.c0.price l le pa ≤
+      LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price l le pa ≤
         l.length * (k * (c + 7000) + 3000) + 3000
   | _, [], _, _, _ => by
-    rw [LeanVM.Cost.InitLib.mergeSortList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
+    rw [LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | _, [x], _, _, _ => by
-    rw [LeanVM.Cost.InitLib.mergeSortList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
+    rw [LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price_eq]; simp only []; kit_omega [dec_atoms]
   | 0, x :: y :: xs, hk, _, _ => by simp at hk
   | k + 1, x :: y :: xs, hk, h64, hm => by
     have hn : (x :: y :: xs).length = xs.length + 2 := rfl
@@ -207,8 +207,8 @@ theorem mergeSortList_le {α : Type} (le : α → α → Bool) (pa : α → α �
       (by omega) (by omega)
       fun x hx y hy ↦ hm x (List.mem_of_mem_drop hx) y (List.mem_of_mem_drop hy)
     have hmg := mergeList_le le pa
-      (LeanVM.Cost.InitLib.mergeSortList ((x :: y :: xs).take ((xs.length + 2 + 1) / 2)) le)
-      (LeanVM.Cost.InitLib.mergeSortList ((x :: y :: xs).drop ((xs.length + 2 + 1) / 2)) le)
+      (LeanVM.Ram.Lang.InitLib.mergeSortList ((x :: y :: xs).take ((xs.length + 2 + 1) / 2)) le)
+      (LeanVM.Ram.Lang.InitLib.mergeSortList ((x :: y :: xs).drop ((xs.length + 2 + 1) / 2)) le)
       fun x hx y hy ↦ hm x (List.mem_of_mem_take (mem_mergeSortList hx)) y
           (List.mem_of_mem_drop (mem_mergeSortList hy))
     rw [length_mergeSortList, length_mergeSortList, ht, hd] at hmg
@@ -220,7 +220,7 @@ theorem mergeSortList_le {α : Type} (le : α → α → Bool) (pa : α → α �
     have := op_le_word (o := .add) (a := xs.length) (b := 2) (by omega) (by decide)
     have := op_le_word (o := .add) (a := xs.length + 2) (b := 1) (by omega) (by decide)
     have := op_le_word (o := .divide) (a := xs.length + 2 + 1) (b := 2) (by omega) (by decide)
-    rw [LeanVM.Cost.InitLib.mergeSortList.c0.price_eq]
+    rw [LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price_eq]
     simp only [ht, hd, hn, show (xs.length + 2 + 1) / 2 < xs.length + 2 by omega,
       show xs.length + 2 - (xs.length + 2 + 1) / 2 < xs.length + 2 by omega, ↓reduceIte]
     rw [loop_eq] at *
@@ -373,7 +373,7 @@ theorem stackOffsets_le {sizes : List ℕ} (hn : sizes.length ≤ 128) (hs : ∀
     (fun (acc : List ℕ × ℕ) i ↦ (acc.1.set i acc.2, acc.2 + 2 ^ sizes.getD i 0))
       (List.replicate sizes.length 0, 0) ((List.range sizes.length).mergeSort le)).2 - 1)
     (by omega)
-  generalize LeanVM.Cost.InitLib.mergeSortList.c0.price (List.range sizes.length) le
+  generalize LeanVM.Ram.Lang.InitLib.mergeSortList.c0.price (List.range sizes.length) le
     (fun i j ↦ LeanVM.Protocol.Verifier.stackOffsets.c0.lam0.price sizes i j + capture 1) = S
     at *
   generalize LeanVM.Ram.Library.listFoldl.price _ _ _ _ = F at *

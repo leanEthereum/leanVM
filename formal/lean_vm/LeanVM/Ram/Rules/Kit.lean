@@ -6,7 +6,7 @@ public import LeanVM.Ram.Code.Data
 /-!
 # What the core rules share
 
-The snippets' lemmas (`Ram/SimData.lean`, re-exported here for the core rules: `fetch_op`,
+The snippets' lemmas (`Ram/Code/Data.lean`, re-exported here for the core rules: `fetch_op`,
 `put_word`, `alloc_tail`, `fields_spec`, …) are stated at a bound `Hmax` on the heap pointer and
 `limbs Hmax ≤ a`. The core rules run them at `Hmax = heapCap - 1` and `a = A`: a construct's own
 price is positive, so the heap pointer is below `heapCap` when its own code runs (`Inv.below`),
@@ -17,7 +17,7 @@ a destination by `RunsS.code`.
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
 open LeanVM.Machine (Instruction State limbs)
 
 @[expose] public section
@@ -26,7 +26,7 @@ theorem heapTop_lt : heapCap - 1 < heapCap := Nat.sub_lt (Nat.two_pow_pos _) Nat
 
 /-- The heap's last address has `A` limbs. -/
 theorem limbs_heapTop : limbs (heapCap - 1) ≤ A :=
-  (LeanVM.Cost.limbs_le_iff (by decide)).2 heapTop_lt
+  (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 heapTop_lt
 
 /-- Below `heapCap`, an address has at most `A` limbs. -/
 theorem limbs_le_A {x : ℕ} (hx : x < heapCap) : limbs x ≤ A := limbs_le limbs_heapTop (by omega)

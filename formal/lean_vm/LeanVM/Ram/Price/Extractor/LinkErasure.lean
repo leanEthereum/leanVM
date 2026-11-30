@@ -25,7 +25,7 @@ erasureDecWithM N d m |cols|` where at most four subsets are tried.
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
-open LeanVM.Cost.Rewrite (ofFnFrom)
+open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
 open LeanVM.Protocol.Whir.Sound (AV)
 
 public section

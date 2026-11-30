@@ -105,7 +105,7 @@ def jump_table(pows):
     for c in sorted((n for n in ds if re.fullmatch(r'f0c\d+', n)), key=lambda n: int(n[3:])):
         for x in as_list(env(c), env):
             h, a = head(x)
-            if h == '.set' and a[2] == 0 and a[1] in pows:
+            if h == 'set' and a[2] == 0 and a[1] in pows:
                 jt[a[0]] = pows[a[1]]
     return jt
 

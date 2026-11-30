@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Ram.Decoder.CompiledEntry
 public import LeanVM.Ram.Size
-import LeanVM.Cost.ExtractorProgram
 
 /-!
 # The one-machine decoder's program
@@ -19,7 +18,7 @@ The program's definition lives apart from the proofs about it so that its evalua
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Cost (MachineProgram Term encodeValue Includes includes_ofList)
+open LeanVM.Ram.Lang (MachineProgram Term encodeValue Includes includes_ofList)
 open LeanVM.Ram.Decoder
 
 @[expose] public section

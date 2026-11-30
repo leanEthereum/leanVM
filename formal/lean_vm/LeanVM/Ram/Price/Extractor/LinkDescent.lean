@@ -19,7 +19,7 @@ rounds for any decoder within `pd` at its thresholds (`descRevF_le`).
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
-open LeanVM.Cost.Rewrite (ofFnFrom)
+open LeanVM.Ram.Lang.Rewrite (ofFnFrom)
 open LeanVM.Protocol.Whir.Sound (AV)
 
 public section
@@ -94,8 +94,8 @@ theorem polyBitsC_le {L : ℕ} (hL : L < 128) :
     polyBits.c0.price L ≤ 2 * (7 * (word + step) + (word + 2 * case + body)) + 2 * call 1 +
       4 * word + 2 * case + body := by
   have h7 := log2Rec_le 7 L (by omega) (by omega)
-  have hl : LeanVM.Cost.Rewrite.log2Rec L ≤ L := by
-    rw [← LeanVM.Cost.Rewrite.natLog2]; exact Nat.log2_le_self _
+  have hl : LeanVM.Ram.Lang.Rewrite.log2Rec L ≤ L := by
+    rw [← LeanVM.Ram.Lang.Rewrite.natLog2]; exact Nat.log2_le_self _
   have hl' : L.log2 ≤ L := Nat.log2_le_self _
   rw [polyBits.c0.price_eq]
   bound_ops

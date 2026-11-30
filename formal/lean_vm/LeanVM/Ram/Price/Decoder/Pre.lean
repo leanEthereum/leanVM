@@ -15,7 +15,7 @@ bounds at most `34`. The compiled test is bounded in `LinkPre.lean`.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Ram LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Cost.Bounds
+open LeanVM.Ram LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Ram.Lang.Bounds
 
 @[expose] public section
 

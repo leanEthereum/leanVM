@@ -6,15 +6,15 @@ public import LeanVM.Ram.Rules.CoreScalar
 /-!
 # Rules: natural numbers
 
-`Cost/Rules.lean`'s rules on `ℕ` (`natAdd` to `natShiftLeft`, `caseNat`), over the new judgment:
-a primitive of two numbers costs `Price.op o a b`, the operation's `Machine.Op.price` with both
-fetches and the put. `Price.op`'s value on one-limb operands is a lemma per operation
-(`Price.op_add_lt`, …), for the bounds.
+The compiler's rules on `ℕ` (`natAdd` to `natShiftLeft`, `caseNat`): a primitive of two numbers
+costs `Price.op o a b`, the operation's `Machine.Op.price` with both fetches and the put.
+`Price.op`'s value on one-limb operands is a lemma per operation (`Price.op_add_lt`, …), for the
+bounds.
 -/
 
 namespace LeanVM.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term MachineEncoding encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term MachineEncoding encodeValue)
 open LeanVM.Machine (Op limbs)
 
 @[expose] public section

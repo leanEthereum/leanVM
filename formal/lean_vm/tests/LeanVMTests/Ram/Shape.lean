@@ -19,7 +19,7 @@ the branch equations; `f.costSpec`, the run at `f.price` from the rules.
 
 namespace LeanVMTests.Ram
 
-open LeanVM.Cost (MachineValue MachineProgram Term Includes encodeValue)
+open LeanVM.Ram.Lang (MachineValue MachineProgram Term Includes encodeValue)
 open LeanVM.Ram
 
 /-! ## Non-recursive -/

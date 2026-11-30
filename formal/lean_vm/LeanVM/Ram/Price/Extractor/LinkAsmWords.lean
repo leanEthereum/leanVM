@@ -15,7 +15,7 @@ public import LeanVM.Ram.Price.Extractor.LinkLevels
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
-open LeanVM.Cost (PrimitiveOperation)
+open LeanVM.Ram.Lang (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction LeanVM.Extraction.AS.Direct
 
@@ -118,9 +118,9 @@ theorem bytesDigest_le (b : List UInt8) : bytesDigest.c0.price b ≤ bytesDigest
       have := nth_mono (show (i : ℕ) ≤ 4 by omega)
       rw [bytesDigest.c0.lam0.price_eq]
       words_omega
-  have hn : (LeanVM.Cost.Rewrite.ofFnFrom (fun i : Fin 4 ↦ (bytesLanes 4 b).getD (↑i) 0)
+  have hn : (LeanVM.Ram.Lang.Rewrite.ofFnFrom (fun i : Fin 4 ↦ (bytesLanes 4 b).getD (↑i) 0)
       0).length = 4 := by
-    rw [LeanVM.Cost.Rewrite.ofFnFrom_eq _ 4 0 rfl]; simp
+    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq _ 4 0 rfl]; simp
   rw [bytesDigest.c0.price_eq, hn]
   unfold bytesDigestM ofFn
   words_omega
@@ -336,9 +336,9 @@ theorem laneRows_le {n i h w : ℕ} (lv : Array (List K)) (hn : n < 2 ^ 64) (hi 
       rw [hrow] at *
       rw [AS.laneRows.c0.lam0.price_eq]
       words_omega
-  have hn' : (LeanVM.Cost.Rewrite.ofFnFrom (fun v : Fin n ↦ AS.laneRow i lv h w ↑v) 0).length =
+  have hn' : (LeanVM.Ram.Lang.Rewrite.ofFnFrom (fun v : Fin n ↦ AS.laneRow i lv h w ↑v) 0).length =
       n := by
-    rw [LeanVM.Cost.Rewrite.ofFnFrom_eq _ n 0 (Nat.sub_zero n)]; simp
+    rw [LeanVM.Ram.Lang.Rewrite.ofFnFrom_eq _ n 0 (Nat.sub_zero n)]; simp
   rw [AS.laneRows.c0.price_eq, hn']
   rw [loop_eq] at hl
   have := kit_atoms; have := words_link_atoms

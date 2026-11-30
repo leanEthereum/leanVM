@@ -1,20 +1,20 @@
 module
 
-public import LeanVM.Cost.Bounds.Decoder.PreTestDefs
+public import LeanVM.Guest.DecoderTables.Bounds
 public import LeanVM.Guest.Fast.PreTable
 
 /-!
 # The preconditions' table, the shape the decoder's prices use, by evaluation
 
-A module of its own, importing the table (`Guest.Fast.preTable`) and the shape alone, as
-`Cost/Bounds/Decoder/PreTableShape.lean` does: **`preTable_shape8`**, every entry has at most one
+A module of its own, importing the table (`Guest.Fast.preTable`) and the shape alone:
+**`preTable_shape8`**, every entry has at most one
 entry check and at most `8` bounds and memory cells (`preTable_shape` proves `99`), its offsets
 and exponents below `2^7`, its logarithms' bounds at most `34`.
 -/
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Guest.Fast LeanVM.Cost.Bounds
+open LeanVM.Guest.Fast LeanVM.Ram.Lang.Bounds
 
 @[expose] public section
 
