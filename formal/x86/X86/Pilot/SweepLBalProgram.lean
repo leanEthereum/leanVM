@@ -25,6 +25,7 @@ public import X86.Pilot.LeafBalanceRootProd
 public import X86.Pilot.LeafBalanceTail2
 public import X86.Pilot.LeafBalanceR872
 public import X86.Pilot.LeafBalanceSpLoop
+public import X86.Pilot.LeafBalancePass952
 public import X86.Code.Placed
 
 /-!
@@ -159,6 +160,24 @@ theorem leafProveBalanceRd [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
   leafProveBalanceR h hlibc hK hd hz hKg hes hen htr hlv
     (LeafBalanceRound.roundOk (LeafBalanceRound.r872 hKe) (LeafBalanceRound.rrest hKe hr952)) hbd
+
+/-- `leaf::prove_balance` with a pass's chunk and `r`'s splat proved (`LeafBalanceRound.step952`): as
+`leafProveBalanceRd`, `R952` from the setup's rest to the pass's `dispatch` (`LeafBalanceRound.S979`) and the round's
+rest from there (`LeafBalanceRound.R1095`). -/
+theorem leafProveBalanceS [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K) (hKe : D + 640 ≤ K)
+    (hd : DispatchKit.DispatchSpec D)
+    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32) (hKg : D + 3696 ≤ Kg)
+    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (LeafBalanceCallees.EqSums.Pre Kc)
+      (LeafBalanceCallees.EqSums.Post Kc))
+    (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hs979 : LeafBalanceRound.S979 C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hr1095 : LeafBalanceRound.R1095 C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
+    Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
+  leafProveBalanceRd h hlibc hK hKe hd hz hKg hes hen htr hlv (LeafBalanceRound.r952 (by omega) hs979 hr1095) hbd
 
 end
 
