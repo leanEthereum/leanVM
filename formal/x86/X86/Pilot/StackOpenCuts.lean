@@ -115,10 +115,12 @@ theorem fw_keep {m : MachineData} {d d' : DataMem} (h : WordsAt d (B m) (frameWs
     (hk : ∀ o ∈ fwO, word d' (at' (B m) o) = word d (at' (B m) o)) : WordsAt d' (B m) (frameWs m) :=
   fun p hp => (hk p.1 (fw_off m p hp)).trans (h p hp)
 
-/-- **The vectors' bytes as in `dg`**, outside the state's first 232 bytes and the stack. -/
+/-- **The vectors' bytes as in `dg`**, outside the state's first 232 bytes, the stack and the registry, data memory
+in `dg`. -/
 def PsSep (K : Nat) (m : MachineData) (dg d : DataMem) : Prop :=
   ∀ q, (MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) →
-    d.get? q = dg.get? q ∧ ¬InRange (psP m) 232 q ∧ ¬InRange (Stack K m).1 (Stack K m).2 q
+    d.get? q = dg.get? q ∧ ¬InRange (psP m) 232 q ∧ ¬InRange (Stack K m).1 (Stack K m).2 q ∧
+      ¬InRange base size q ∧ (dg.get? q).isSome
 
 
 end

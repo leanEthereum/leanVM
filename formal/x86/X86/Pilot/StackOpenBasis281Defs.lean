@@ -79,7 +79,7 @@ structure Lam309 (m : MachineData) (lam : V) (st : MachineState) : Prop where
   w136 : word st.data.dmem (at' (B m) 136) = ptrAt st.data.dmem (at' (B m) 1128)
   r14 : reg st.data .r14 = 8
 
-/-- **Cut 309**, back from `__rust_alloc(40 (n + 1), 8)`: the block at RAX (owned), R12 `n + 1`. -/
+/-- **Cut 309**, back from `__rust_alloc(40 (n + 1), 8)`: the block at RAX (owned, live, mapped), R12 `n + 1`. -/
 structure At309 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (lam : V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 309)
   fx : Fix281 K m phi st
@@ -87,6 +87,10 @@ structure At309 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (lam 
   r12 : reg st.data .r12 = BitVec.ofNat 64 (clN m + 1)
   lv : live st.data.dmem (reg st.data .rax) = some (40 * (clN m + 1))
   fr : ∀ q, InRange (reg st.data .rax) (40 * (clN m + 1)) q → (mE m).dmem.get? q = none
+  nz : reg st.data .rax ≠ 0
+  mp : Mapped st.data.dmem (reg st.data .rax) (40 * (clN m + 1))
+  nw : NoWrap (reg st.data .rax) (40 * (clN m + 1))
+  ag : Apart (reg st.data .rax) (40 * (clN m + 1)) base size
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (afterLam C m phi lam) (psOf st.data.dmem (psP m))
 
 /-- **Cut 331**, back from `dispatch`: the claims' blocks at RBX (`n + 1` of them, `claimBlocks`, each `gamma` owned),
@@ -97,6 +101,10 @@ structure At331 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (lam 
   lm : Lam309 m lam st
   rbx : live st.data.dmem (reg st.data .rbx) = some (40 * (clN m + 1))
   fr : ∀ q, InRange (reg st.data .rbx) (40 * (clN m + 1)) q → (mE m).dmem.get? q = none
+  nz : reg st.data .rbx ≠ 0
+  mp : Mapped st.data.dmem (reg st.data .rbx) (40 * (clN m + 1))
+  nw : NoWrap (reg st.data .rbx) (40 * (clN m + 1))
+  ag : Apart (reg st.data .rbx) (40 * (clN m + 1)) base size
   r15 : reg st.data .r15 = BitVec.ofNat 64 (clN m + 1)
   r12 : reg st.data .r12 = at' (B m) 624
   r13 : reg st.data .r13 = BitVec.ofNat 64 (clN m)

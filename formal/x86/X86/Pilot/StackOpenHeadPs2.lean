@@ -93,8 +93,8 @@ omit [XHost] in
 theorem PsSep.keep {K : Nat} {m : MachineData} {dg d d' : DataMem} (h : PsSep K m dg d) {X : BitVec 64 → Prop}
     (hf : SameOutside d d' X) (hX : ∀ q, X q → InRange (psP m) 232 q ∨ InRange (Stack K m).1 (Stack K m).2 q) :
     PsSep K m dg d' := fun q hq => by
-  obtain ⟨h1, h2, h3⟩ := h q hq
-  refine ⟨(hf q fun hx => ?_).trans h1, h2, h3⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h q hq
+  refine ⟨(hf q fun hx => ?_).trans h1, h2, h3, h4, h5⟩
   rcases hX q hx with h' | h'
   · exact h2 h'
   · exact h3 h'

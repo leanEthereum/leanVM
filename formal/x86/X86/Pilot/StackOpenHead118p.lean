@@ -175,11 +175,19 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
   have hsep : PsSep K m st2.data.dmem st2.data.dmem := fun q hq => by
     refine ⟨rfl, ?_⟩
     rcases hq with hq | hq | hq
-    · have hm := (mk_congr hmk1 q).mp ((mk_congr hmk q).mp hq)
+    · have hm1' := (mk_congr hmk q).mp hq
+      have hm := (mk_congr hmk1 q).mp hm1'
+      have hR := hpre.psR q (mk_sub hm)
+      have e : st2.data.dmem.get? q = m.dmem.get? q := (hmk q hm1').trans (hmk1 q hm)
       exact ⟨fun h => (hpre.mkA q hm).1 (inR_shift (o := 0) (m := 232) (by rwa [BitVec.add_zero]) (by decide)),
-        (hpre.psR q (mk_sub hm)).2.1⟩
+        hR.2.1, hR.2.2, by rw [e]; exact hR.1⟩
     · have hq' : InRange (psP m) 280 q := inR_shift (o := 232) hq (by decide)
-      refine ⟨fun h => ?_, fun hs => inStk_ps hpre (inStk_of hpre hs) hq'⟩
+      have hx : ¬OutX m q := fun hx => by
+        have := hpre.psX q hq'
+        exact hx.elim this.1 this.2
+      refine ⟨fun h => ?_, fun hs => inStk_ps hpre (inStk_of hpre hs) hq',
+        notIn_of_apart hpre.psG hpre.psN base_nw hq',
+        hcf.kept q (by rw [mE_out hx]; exact psByte_some hpre hq')⟩
       have e232 : (at' (psP m) 232).toNat = (psP m).toNat + 232 := toNat_add_ofNat _ _ (by omega)
       rw [inRange_iff (by rw [e232]; omega), e232] at hq
       rw [inRange_iff (by omega)] at h
@@ -188,11 +196,18 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
       have hq2 : InRange (ptrAt st2.data.dmem (AddScalar.vOf st1.data))
           (capAt st2.data.dmem (AddScalar.vOf st1.data) * 16) q := by
         rw [hv]; unfold InRange at hq ⊢; omega
+      have hc0 : capAt st2.data.dmem (AddScalar.vOf st1.data) ≠ 0 := fun h0 => by
+        rw [h0] at hq2; unfold InRange at hq2; omega
+      obtain ⟨-, -, oM, oN, oA, -⟩ := hvec.own hc0
+      have hsm : (st2.data.dmem.get? q).isSome := by
+        have := oM (q - ptrAt st2.data.dmem (AddScalar.vOf st1.data)).toNat hq2
+        rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      have hnb : ¬InRange base size q := notIn_of_apart oA oN base_nw hq2
       rcases hnew q hq2 with h | h
       · have hb := (hold q h).1
         exact ⟨fun h' => (hpre.psX q (inR_shift (o := 0) (m := 232) (by rwa [BitVec.add_zero]) (by decide))).2 hb,
-          fun hs => (hpre.stkX q hs).2 hb⟩
-      · refine ⟨fun h' => ?_, fun hs => ?_⟩
+          fun hs => (hpre.stkX q hs).2 hb, hnb, hsm⟩
+      · refine ⟨fun h' => ?_, fun hs => ?_, hnb, hsm⟩
         · have := hdata q (inR_shift (o := 0) (m := 232) (by rwa [BitVec.add_zero]) (by decide))
           rw [h] at this; exact absurd this (by decide)
         · have := hstk1 q hs
