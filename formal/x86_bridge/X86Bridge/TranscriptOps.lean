@@ -371,8 +371,8 @@ section Contracts
 variable {hA : X86.AllocModel} {hHost : X86.XHost}
 
 /-- **`grind`'s contract is `grind`**: from a state holding `σ` with no challenge held, some nonce below `fuel`
-passing, the contract's nonce is `grind`'s, and the state at `self` after (lanes, count, the held challenge `Ground` writes) and the stream hold the
-state `grind` leaves. -/
+passing, the contract's nonce is `grind`'s, and the state at `self` after (lanes, count, the held challenge `Ground`
+writes) and the stream hold the state `grind` leaves. -/
 theorem grind_post_rel {K : Nat} {m m' : MachineData} (hq : X86.Pilot.GrindN.Post K m m') {σ : PState}
     (h : PRel (fsOfT (X86.Pilot.GrindN.tIn m) none) (streamOf m.dmem (X86.Pilot.AddScalar.selfOf m)) σ)
     (hn : (X86.Pilot.GrindN.tIn m).n ≤ 4) {fuel : Nat}
