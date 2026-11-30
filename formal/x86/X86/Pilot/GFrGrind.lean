@@ -10,8 +10,9 @@ public meta import X86.Sym
 
 `grind` calls `grind_from(self, bits, 0)`; `GFr.Pre` asks more than `GFPre`: a passing nonce below `2 ^ 64 - 1`
 (from `0`, as `grind` calls it), no registry entry at an address that is not data memory, `dispatch`'s stack, the
-round constants apart from the registry, `first_nonce`'s mask tables. `Pre'` adds them to `Pre` at `grind`'s entry;
-`gfPre'` carries them through the frame's writes to the call; `entry'` and `spec'` compose.
+round constants apart from the registry, `first_nonce`'s mask tables, the single-thread ambient state (`Amb`). `Pre'`
+adds them to `Pre` at `grind`'s entry; `gfPre'` carries them through the frame's writes to the call (the FS base by
+`walkThenFs`); `entry'` and `spec'` compose.
 -/
 
 namespace X86.Pilot.GrindN
@@ -29,7 +30,7 @@ variable [AllocModel] [XHost]
 /-- **`grind`'s precondition with `grind_from`'s extras**: `Pre`; `dispatch`'s `D` bytes within `K`; a passing nonce
 below `2 ^ 64 - 1`; no registry entry at an address that is not data memory; the round constants apart from the
 registry; `first_nonce`'s mask tables, not wrapping, aligned, apart from the stack, the registry, the round constants
-and each other. -/
+and each other; the single-thread ambient state over the window. -/
 structure Pre' (K D : Nat) (m : MachineData) : Prop where
   pre : Pre K m
   kG : D + 3696 ≤ K
@@ -49,6 +50,7 @@ structure Pre' (K D : Nat) (m : MachineData) : Prop where
   rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
   rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
   m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+  amb : Amb (stack + (K + 32)) m
 
 /-- A table apart from the stack keeps its bytes through writes to the frame. -/
 theorem tabW {K : Nat} {m : MachineData} (hpre : Pre K m) {d : DataMem}
@@ -64,10 +66,11 @@ theorem tabW {K : Nat} {m : MachineData} (hpre : Pre K m) {d : DataMem}
   rw [inRange_iff (by omega_only [hW, h0, w0]), toNat_add_ofNat _ _ (by omega_only [hn, hi])] at h'
   omega_only [h', ha, hi, hW, h0]
 
-/-- **`GFr.Pre` at the call**, after writes to the frame only, RDX zero. -/
+/-- **`GFr.Pre` at the call**, after writes to the frame only, RDX zero, the FS base kept. -/
 theorem gfPre' {K D : Nat} {m d : MachineData} (hp : Pre' K D m) (hrdi : reg d .rdi = selfOf m)
     (hrsi : reg d .rsi = reg m .rsi) (hdx : (reg d .rdx).toNat = 0) (hsp : rspOf d = B m)
-    (hf : SameOutside m.dmem d.dmem (InRange (B m) 32)) (hk : Kept m.dmem d.dmem) (hdf : d.df = m.df) :
+    (hf : SameOutside m.dmem d.dmem (InRange (B m) 32)) (hk : Kept m.dmem d.dmem) (hdf : d.df = m.df)
+    (hfs : d.regs.fsBase = m.regs.fsBase) :
     GFr.Pre K D d := by
   have hpre := hp.pre
   have hs : selfOf d = selfOf m := hrdi
@@ -83,7 +86,16 @@ theorem gfPre' {K D : Nat} {m d : MachineData} (hp : Pre' K D m) (hrdi : reg d .
     ⟨n, by rw [hdx]; exact Nat.zero_le _, hn1, by rw [ht, hb]; exact hn2⟩, fun q hq => ?_, hp.rcG,
     tabW hpre hf rfl hp.m0Nw hp.m0W hp.m0At, hp.m0Nw, hp.m0Al, tabW hpre hf rfl hp.m1Nw hp.m1W hp.m1At, hp.m1Nw,
     hp.m1Al, by rw [hw]; exact hp.m0W.mono (Nat.le_refl _) (by omega),
-    by rw [hw]; exact hp.m1W.mono (Nat.le_refl _) (by omega), hp.m0G, hp.m1G, hp.rcM0, hp.rcM1, hp.m0M1⟩
+    by rw [hw]; exact hp.m1W.mono (Nat.le_refl _) (by omega), hp.m0G, hp.m1G, hp.rcM0, hp.rcM1, hp.m0M1, ?amb⟩
+  case amb =>
+    obtain ⟨-, hW, h0, w0, -, -, -, -, -, -, -⟩ := geo hpre
+    have hW' : (End.stackWin (stack + K) d).toNat = (W (K + 32) m).toNat := by
+      show (W K d).toNat = _
+      rw [hw]
+    have hW0 : (End.stackWin (stack + (K + 32)) m).toNat = (W (K + 32) m).toNat := rfl
+    exact hp.amb.frame hfs hf (fun q h => .inl (inRange_mono (B_in hpre h) (by omega)))
+      (fun q n hq => .inl (by rw [← hl q]; exact hq)) (by omega_only [hW0, w0]) (by omega_only [hW', hW0])
+      (by omega_only [hW', hW0])
   rw [hl q]
   refine hp.reg0 q ?_
   cases hm : m.dmem.get? q with
@@ -95,7 +107,8 @@ theorem gfPre' {K D : Nat} {m d : MachineData} (hp : Pre' K D m) (hrdi : reg d .
 
 /-- **The entry and `grind_from`** (a copy of `entry`), `grind_from`'s contract over `GFr.Pre`: the pushes, the
 call, the nonce found. -/
-theorem entry' {K D : Nat} {k : Nat} (hp : Placed code k) (hgf : Spec (Labels.label gfL) (GFr.Pre K D) (GFPost K))
+theorem entry' {K D : Nat} {k : Nat} (hp : Placed code k) (hx : ExtFs)
+    (hgf : Spec (Labels.label gfL) (GFr.Pre K D) (GFPost K))
     {m : MachineData} (hpre' : Pre' K D m) :
     Eventually (stepX) (fun st => st.pc = Host.addrOf (k + 7) ∧ ∃ n, IsNonce (tIn m) (bitsOf m) 0 n ∧
       Hd K m n st) ⟨m, Host.addrOf k⟩ := by
@@ -107,7 +120,7 @@ theorem entry' {K D : Nat} {k : Nat} (hp : Placed code k) (hgf : Spec (Labels.la
   have hwf : E.WF := by env_auto
   have hm : Match E SA m := by match_auto using [SA] [hrsp]
   ok_split wA_ok with hk hbx hdx hsp hw0 hw8 hw16 hw24 hw32 hww hr
-  refine walk_then hp wA hwf (by walk_ret) rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  refine walkThenFs hx hp wA hwf (by walk_ret) rfl hm ⟨fun st1 ⟨hm1, _, hpc1⟩ hfs1 => ?_, trivial⟩
   have hW8 : ∀ o, o + 8 ≤ 40 → word st1.data.dmem (B m + BitVec.ofNat 64 o) = (loadSym wA.S0.mem 0 o 8).eval E :=
     fun o ho => hm1.word hwf (r := 0) (sz := 40) (by rw [hr]; rfl) rfl ho
   have hf1 : SameOutside m.dmem st1.data.dmem (InRange (B m) 32) := by
@@ -139,7 +152,7 @@ theorem entry' {K D : Nat} {k : Nat} (hp : Placed code k) (hgf : Spec (Labels.la
     exact tCut_congr fun o ho => selfW hpre hf1 (by omega)
   have hl1 : ∀ q, live st1.data.dmem q = live m.dmem q := GrowKit.live_of_same hf1 (base_outB hpre)
   have hd0 : (reg st1.data .rdx).toNat = 0 := by rw [show reg st1.data .rdx = _ from reg_of hm1 hdx]; rfl
-  refine CallFrame.step hcf1 hpc1 hgf (gfPre' hpre' hdi1 (keep_of hm1 hk (by simp)) hd0 hsp1 hf1 hk1 hm1.df)
+  refine CallFrame.step hcf1 hpc1 hgf (gfPre' hpre' hdi1 (keep_of hm1 hk (by simp)) hd0 hsp1 hf1 hk1 hm1.df hfs1)
     (X := fun q => InRange (selfOf m) 232 q ∨ InRange base size q ∨ InRange (W (K + 32) m) (stack + K) q)
     (fun d' hq => by
       obtain ⟨n, -, -, -, -, hfr, -, hsv⟩ := hq
@@ -175,11 +188,12 @@ theorem entry' {K D : Nat} {k : Nat} (hp : Placed code k) (hgf : Spec (Labels.la
 
 
 /-- **The contract with `grind_from`'s over `GFr.Pre`** for `0 < bits < 64`: as `spec`, under `Pre'`. -/
-theorem spec' {K D k : Nat} (hp : Placed code k) (hgf : Spec (Labels.label gfL) (GFr.Pre K D) (GFPost K))
+theorem spec' {K D k : Nat} (hp : Placed code k) (hx : ExtFs)
+    (hgf : Spec (Labels.label gfL) (GFr.Pre K D) (GFPost K))
     (hg : Spec (Labels.label growL) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)) :
     Spec (Host.addrOf k) (Pre' K D) (Post K) := by
   intro m hpre'
-  refine Eventually.bind (entry' hp hgf hpre') fun st0 ⟨hpc0, n, hn, hH0⟩ => ?_
+  refine Eventually.bind (entry' hp hx hgf hpre') fun st0 ⟨hpc0, n, hn, hH0⟩ => ?_
   exact Eventually.bind (full hp hg hpre'.pre hpc0 hH0) fun st1 ⟨hpc1, hS⟩ => store hp hpre'.pre hn hpc1 hS
 
 end

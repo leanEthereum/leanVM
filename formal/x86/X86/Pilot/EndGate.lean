@@ -490,7 +490,7 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
   refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_,
     labels_low, by simp only [Nat.reducePow]; omega, by rw [hrcx]; simp only [Nat.reducePow]; omega,
     by rw [hr9]; simp only [Nat.reducePow]; omega, ?_, by rw [hwin, tS]; omega,
-    fun q hq => gate_low _ _ _ hg hi hc q (by omega), ?_, ?_, ?_, ?_⟩, ?_, hr9⟩
+    fun q hq => gate_low _ _ _ hg hi hc q (by omega), ?_, ?_, ?_, ?_, ?_⟩, ?_, hr9⟩
   · rw [hrdi]; exact hgu
   · rw [hrdx, hrcx]; exact Mapped.of_bytesAt hin
   · rw [hr8, hr9]; exact hout
@@ -567,6 +567,9 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
   · rw [hta, hm]
     unfold statW
     rw [fill_get _ _ _ 1 (by decide), ite_eq_left (by unfold InRange; decide)]
+  · intro q n hq
+    rw [gate_live T.guestBytes input cap hg hi hc] at hq
+    exact nomatch hq
   · show bytesOf _ (reg _ .rdx) (reg _ .rcx).toNat = input
     rw [hrdx, hrcx]
     exact bytesOf_of_bytesAt hin

@@ -6,6 +6,7 @@ public import X86.Pilot.DispatchView
 public import X86.Pilot.RustAllocKit
 public import X86.Cfg.Tac2Kit
 public import X86.Pilot.TransposeProgPre
+public import X86.Pilot.Amb
 
 /-!
 # `fold_reduce` for `find_first` (`Stable_parallel_fold_reduce`): the model and the contract
@@ -206,7 +207,7 @@ def K (D : Nat) (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 (Z D)
 nonzero and `n * blocks < 2 ^ 64` (the blocks tile `0..n`); `bits < 64` and `lane < 25` (`GrindTask`'s); the
 captures, the template and the tables data memory, not wrapping, apart from the stack and the registry, the captures
 pairwise apart; the tables' bytes and alignments, the tables apart; the task's label below `2 ^ 32` (`movl`); DF
-clear. -/
+clear; the single-thread ambient state over the stack (`Amb`: `dispatch` runs inline). -/
 structure Pre (D : Nat) (m : MachineData) : Prop where
   sp : Z D ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -230,6 +231,7 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
   df : m.df = false
   z32 : (Labels.label taskL).toBitVec.toNat < 2 ^ 32
+  amb : Amb (Z D) m
 
 /-- The postcondition: `(RAX, RDX)` the `Option<usize>` `resE`; every registry entry kept or gone (the buffer's);
 every byte outside the stack, the registry and what was not data memory as it was; the callee-saved registers and the

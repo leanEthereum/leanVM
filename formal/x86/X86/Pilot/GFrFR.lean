@@ -8,7 +8,8 @@ public meta import X86.Sym
 # `grind_from`: a window's `fold_reduce`
 
 `frStep`: at a call of `fold_reduce(W, &closure)` from the frame's base (the closure at 120: `&captures` (40) and `&w`
-(16)), window `w` with `from / 64 ≤ w ≤ n0 / 64`: `fold_reduce`'s precondition, and back from it `Fix`, the frame's
+(16)), window `w` with `from / 64 ≤ w ≤ n0 / 64`, the FS base the entry's: `fold_reduce`'s precondition (its `Amb`
+from the entry's by `Fix`), and back from it `Fix`, the frame's
 words, and the result: `Some(n0 / 64 - w)` when `n0`'s batch is in the window, else `None` with the window below it.
 -/
 
@@ -38,7 +39,7 @@ theorem frStep {K D k i : Nat} {m : MachineData} (h : Pre K D m)
     (hfr : Spec (Labels.label frL) (FoldReduce.Pre D) (FRPost D)) {n0 w : Nat}
     (hl : IsNonce (tIn m) (bitsOf m) (frmOf m) n0) (hn0 : n0 + 1 < 2 ^ 64) (h10 : 10 ≤ bitsOf m)
     (hw2 : w ≤ n0 / 64) {env : Env} {st : MachineState}
-    (hpc : Stop.Ok env k st (.call frL i)) (hsp : rspOf st.data = G m)
+    (hpc : Stop.Ok env k st (.call frL i)) (hfs : st.data.regs.fsBase = m.regs.fsBase) (hsp : rspOf st.data = G m)
     (hdi : reg st.data .rdi = BitVec.ofNat 64 (Wn (bitsOf m))) (hsi : reg st.data .rsi = G m + BitVec.ofNat 64 120)
     (h16 : word st.data.dmem (G m + BitVec.ofNat 64 16) = BitVec.ofNat 64 w)
     (h120 : word st.data.dmem (G m + BitVec.ofNat 64 120) = G m + BitVec.ofNat 64 40)
@@ -113,6 +114,13 @@ theorem frStep {K D k i : Nat} {m : MachineData} (h : Pre K D m)
   obtain ⟨kM, kN⟩ := part_ok h.gf.stk.wMap h.gf.stk.wNw hF.kept (b := FoldReduce.K D st.data)
     (n := FoldReduce.Z D + 8) (by rw [hZ]; omega_only [hG, h0, kG, hW]) (by
       rw [hZ]; unfold FoldReduce.Z; omega_only [hG, h0, kG, hW, ww])
+  have hamb : Amb (FoldReduce.Z D) st.data := by
+    have hZ' : (End.stackWin (FoldReduce.Z D) st.data).toNat = (G m).toNat - (stack + D + 3072) := hZ
+    have hW' : (End.stackWin (stack + K) m).toNat = (rspOf m).toNat - (stack + K) := hW
+    have hZd : FoldReduce.Z D = stack + D + 3072 := rfl
+    exact h.amb.frame hfs hF.fr (fun q hq => hq.elim (fun hq => .inl (inRange_mono hq (by omega))) .inr)
+      (fun q n hq => .inl (by rw [← hF.lv q]; exact hq)) (by omega_only [hW', hW, ww])
+      (by omega_only [hW', hZ', hG, h0, kG]) (by omega_only [hW', hZ', hZd, hG, h0, kG])
   have hP : FoldReduce.Pre D st.data := by
     refine ⟨by rw [hsp]; unfold FoldReduce.Z; omega, by rw [hsp]; have := h.gf.al; omega, kM, kN,
       by unfold Apart FoldReduce.Z; omega, by rw [eN]; omega, ?_, by rw [eB]; exact hb64,
@@ -122,7 +130,7 @@ theorem frStep {K D k i : Nat} {m : MachineData} (h : Pre K D m)
       hF.tbl h.m0At (by rw [mask_len1]; exact h.m0Nw) (by rw [mask_len1]; exact h.m0W) (by rw [mask_len1]; exact h.m0G)
         h.gf.stk.wNw, h.m0Al,
       hF.tbl h.m1At (by rw [mask_len7]; exact h.m1Nw) (by rw [mask_len7]; exact h.m1W) (by rw [mask_len7]; exact h.m1G)
-        h.gf.stk.wNw, h.m1Al, h.rcM0, h.rcM1, h.m0M1, hF.df.trans h.gf.stk.df, hz⟩
+        h.gf.stk.wNw, h.m1Al, h.rcM0, h.rcM1, h.m0M1, hF.df.trans h.gf.stk.df, hz, hamb⟩
     · unfold FoldReduce.nb
       rw [eN]
       exact Nat.lt_of_le_of_lt (Nat.mul_le_mul hW18 (Nat.min_le_right _ _)) (by decide)

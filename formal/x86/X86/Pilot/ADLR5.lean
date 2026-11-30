@@ -65,8 +65,8 @@ theorem rd_afterL (hpre : Pre K Kc m) {k n j : Nat} {st st1 st2 : MachineState} 
       unfold FrL at hF
       rw [faI_nat hpre (by omega)] at hF
       omega
-  refine ⟨hB2, fun p hp => ?_, ⟨by rw [← eS, hfs2, hsmp, rlo_succ, step1_fs], by rw [← eS]; exact hg02⟩, hH2, ?_, ?_,
-    ?_, ?_⟩
+  refine ⟨hB2, fun p hp => ?_, ⟨by rw [← eS, hfs2, hsmp, rlo_succ, ADHigh.step1_fs], by rw [← eS]; exact hg02⟩,
+    hH2, ?_, ?_, ?_, ?_⟩
   · rw [← hC.ws p hp]
     simp only [wsT, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl

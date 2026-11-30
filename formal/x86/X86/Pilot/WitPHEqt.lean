@@ -137,10 +137,13 @@ theorem eqtFresh {st1 st2 : MachineState} {D o n : Nat} {G0 : BitVec 64}
 /-- `eq_table`'s label. -/
 def eqtL : Label := X86.Code.F.Multilinear_eq_table_522dbc3e.sym
 
-/-- **`eq_table(r)` from a call site**, by its contract: the continuation gets the frame (the slot and `Z D n`
-bytes of stack), the registry at data bytes, the caller's words and registers, and the vector at the slot. -/
+/-- **`eq_table(r)` from a call site**, by its contract for fewer than 10 coordinates (`eq_table` then runs
+`eq_table_serial` and reaches no `dispatch`, so the contract needs no single-thread ambient state): the continuation
+gets the frame (the slot and `Z D n` bytes of stack), the registry at data bytes, the caller's words and registers,
+and the vector at the slot. -/
 theorem eqtCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat} (hD : D + 200 ≤ K)
-    (heq : Spec (Labels.label eqtL) (EqTab.Pre D) (EqTab.Post D)) {m : MachineData} (hpre : Pre C R K m)
+    (heq : Spec (Labels.label eqtL) (fun m => EqTab.Pre D m ∧ EqTableSerial.nOf m < 10) (EqTab.Post D))
+    {m : MachineData} (hpre : Pre C R K m)
     {st st1 : MachineState} (bd : Body K m st) {L : Nat} (h : CS m L st st1) {o n i : Nat}
     (ho1 : 32 ≤ o) (ho2 : o + 24 ≤ 87936) (hdi : EqTableSerial.outOf st1.data = G m + BitVec.ofNat 64 o)
     (hdx : EqTableSerial.nOf st1.data = n) (hn0 : 0 < n) (hn : n < 10)
@@ -165,7 +168,8 @@ theorem eqtCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {D : Nat}
     unfold EqTab.Z; rw [hdx, Nat.div_eq_of_lt hn]; omega
   have hKD : EqTab.K D st1.data = G m + BitVec.ofNat 64 24 - BitVec.ofNat 64 (stack + D + 176) := by
     unfold EqTab.K; rw [hZ, h.sp]
-  refine CallFrame.step (hcCf hK hpre bd h) hpc1 heq (eqtPre hK hD hpre bd h ho1 ho2 hdi hdx hn0 hn hrM hrN hrG hrS hz)
+  refine CallFrame.step (hcCf hK hpre bd h) hpc1 heq
+    ⟨eqtPre hK hD hpre bd h ho1 ho2 hdi hdx hn0 hn hrM hrN hrG hrS hz, by rw [hdx]; exact hn⟩
     (X := CX m o 24 (stack + D + 176) st1.data) (fun d' hq => ⟨hq.2.2.2.2.2.2.2.2.1.mono fun q hx => ?_,
       hq.2.2.2.2.2.2.2.2.2⟩) (hcWs hK hpre bd h ⟨ho1, ho2, by omega⟩)
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => cont st2 hpc2 hsp2 ?_ hq.2.2.2.2.2.2.2.2.2.2.1 ?_ hcf2 hcs2

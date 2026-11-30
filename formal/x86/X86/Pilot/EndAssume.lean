@@ -3,19 +3,20 @@ module
 public import X86.Cfg.EndStatement
 public import X86.Pilot.MallocKit
 public import X86.Code.Image
-public import X86.Pilot.PoolBridgeSpec
-public import X86.Pilot.PoolBridgeAlloc
+public import X86.Pilot.PoolBridgeKit
 public import X86.Pilot.Reg0Inv
-public import X86.Pilot.PoolInlineA
+public import X86.Pilot.PoolInlineRg
 
 /-!
 # What the end statement's assumptions give the program theorems
 
 From `End.Assumptions`: the allocator model's top bound (`topOk`: live blocks end below `2^64`, from live blocks below
-`2^47`), `0 < size`, `dispatch`'s inline path at every `D` from `poolStackBytes` (`dispatchSpec_of`,
-`adispatchSpec_of`: the program's own code, `PoolInline.dispatchInline`, from `DispatchKit.Pre` or
-`DispatchAlloc.APre` and `PoolInline.InlineEntry`), and `InlineEntry` at a dispatch entry from `End.Args`' statics
-(`inlineEntry_of_args`, `inlineEntryA_of_args`). From
+`2^47`), `0 < size`, `dispatch`'s single-thread contracts at every `D` from `poolStackBytes` (`dispatchSpec_of`,
+`adispatchSpec_of`, `adispatchSpecRg_of`: `DispatchKit.DispatchSpecI` and its allocating forms, the program's own
+code by `PoolInline.dispatchInline`, from `DispatchKit.Pre` or `DispatchAlloc.APre` and `PoolInline.InlineEntry`),
+the single-thread ambient state `Amb` at the entry from `End.Args` and `PreS`'s thread count (`amb_of_args`, which a
+contract on a path to `dispatch` carries down to the call), and `InlineEntry` at a dispatch entry from `End.Args`'
+statics directly (`inlineEntry_of_args`, `inlineEntryA_of_args`). From
 `End.Args` with the assumptions: a function's stack `MallocKit.Stk K` for every frame `K` with
 `K + allocStackBytes ≤ S` (`stk_of_args`), the stack window's apartness at that frame (`apart_win`), and the
 registry's `Reg0` at the entry (`reg0_of_args`: no entry at a byte that is not data memory, from `Alloc.RegInv`).
@@ -65,21 +66,23 @@ variable [XHost] [AllocModel]
 theorem topOk (h : Assumptions) : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 64 :=
   topOk_of_low h.liveLow
 
-/-- **`dispatch`'s inline path** at every `D` from the pool's stack (`PoolInline.dispatchInline`): the program's own
-code, from `DispatchKit.Pre` and `PoolInline.InlineEntry` (one thread or one task, `IN_TASK` clear). -/
-theorem dispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D)
-    (F : DispatchKit.Family) :
-    Spec (Labels.label dispatchLabel) (fun m ↦ DispatchKit.Pre D F m ∧ PoolInline.InlineEntry D F m)
-      (DispatchKit.Post D F) :=
-  PoolInline.dispatchInline hprog h.libc (Nat.le_trans (by decide) hD) F
+/-- **`dispatch`'s single-thread contract** at every `D` from the pool's stack (`PoolInline.dispatchInline`): the
+program's own code, from `DispatchKit.Pre` and `PoolInline.InlineEntry` (one thread or one task, `IN_TASK` clear). -/
+theorem dispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D) :
+    DispatchKit.DispatchSpecI D :=
+  DispatchKit.dispatchSpecI_of hprog h.libc (Nat.le_trans (by decide) hD)
 
-/-- **`dispatch`'s inline path, tasks allocating**, at every `D` from the pool's stack
+/-- **`dispatch`'s single-thread contract, tasks allocating**, at every `D` from the pool's stack
 (`PoolInline.dispatchInlineA`). -/
-theorem adispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D)
-    (F : DispatchKit.Family) :
-    Spec (Labels.label dispatchLabel) (fun m ↦ DispatchAlloc.APre D F m ∧ PoolInline.InlineEntryA D F m)
-      (DispatchAlloc.APost D F) :=
-  PoolInline.dispatchInlineA hprog h.libc (Nat.le_trans (by decide) hD) F
+theorem adispatchSpec_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat} (hD : poolStackBytes ≤ D) :
+    DispatchAlloc.ADispatchSpecI D :=
+  DispatchAlloc.adispatchSpecI_of hprog h.libc (Nat.le_trans (by decide) hD)
+
+/-- **`dispatch`'s single-thread contract, tasks allocating and keeping `RegInv`**, at every `D` from the pool's
+stack (`PoolInline.dispatchInlineRg`). -/
+theorem adispatchSpecRg_of (h : Assumptions) (hprog : Host.prog = X86.Code.prog) {D : Nat}
+    (hD : poolStackBytes ≤ D) : DispatchAllocRg.ADispatchSpecRgI D :=
+  DispatchAllocRg.adispatchSpecRgI_of hprog h.libc (Nat.le_trans (by decide) hD)
 
 /-- **A function's stack from the entry's**: with `K + allocStackBytes ≤ S`, the `S` bytes of `Args` hold a frame of
 `K` bytes and an allocator call below it (`MallocKit.Stk K`). -/
@@ -227,6 +230,43 @@ theorem inlineEntryA_of_args {T : Target} {S D : Nat} {F : DispatchKit.Family} {
   unfold NoWrap at iN hb
   rw [hia, Sym.inRange_iff hb]
   omega
+
+/-- **The single-thread ambient state at the entry**, over any window `stackWin K m` within the entry's: from
+`Args`' statics (`statics`, `staticsApart`, `staticsLive`, `inTask`) and `PreS`'s thread count. -/
+theorem amb_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (hA : Args T S m)
+    (h1 : numThreads m ≤ 1) (hK : K ≤ S) : Amb K m := by
+  obtain ⟨nM, nN, nW, nG, -⟩ := hA.statics _ _ (.tail _ (.head _))
+  obtain ⟨-, iN, iW, iG, -⟩ := hA.statics _ _ (.tail _ (.tail _ (.head _)))
+  have hS := hA.stack
+  have hS1 := hS.1
+  have hS2 := hS.2.1
+  have hw0 : (stackWin S m).toNat = (rspOf m).toNat - S := toNat_below hS1
+  have hwK : (stackWin K m).toNat = (rspOf m).toNat - K := toNat_below (by omega)
+  have hna := hA.staticsApart.2.2
+  have hb := base_nw (self := ‹AllocModel›)
+  have htop := topOk ha
+  unfold Apart at nW iW iG hna
+  unfold NoWrap at nN iN hb
+  refine ⟨h1, hA.inTask, nM, nN, ?_, ?_, ?_, nG, ?_, fun q n hq i hi hr => ?_, fun q n hq hr => ?_⟩
+  · rw [Sym.inRange_iff nN]
+    omega
+  · unfold Apart
+    rw [hwK]
+    omega
+  · rw [Sym.inRange_iff (by omega)]
+    omega
+  · rw [Sym.inRange_iff hb]
+    omega
+  · have hl := hA.staticsLive q n hq _ _ (.tail _ (.head _))
+    have ht := htop _ q n hq
+    unfold Apart at hl
+    rw [Sym.inRange_iff (by omega), Sym.toNat_add_ofNat _ _ (by omega)] at hr
+    omega
+  · have hl := hA.staticsLive q n hq _ _ (.tail _ (.tail _ (.head _)))
+    have ht := htop _ q n hq
+    unfold Apart at hl
+    rw [Sym.inRange_iff (by omega)] at hr
+    omega
 
 /-- The image apart from a frame of `K` bytes and an allocator call below it. -/
 theorem imgW_of_args {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)

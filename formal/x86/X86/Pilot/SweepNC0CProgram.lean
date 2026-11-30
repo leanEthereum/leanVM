@@ -97,8 +97,10 @@ public import X86.Pilot.TryMapLvProgram
 `newCall0XS` with the child branch from its steps (`NewCall0CComp.Steps`): every slot's meaning concrete,
 `NewCall0XModel.RVg` of a child's replay and `gen_verify` (`NewCall0CModel.RVc`), a leanXMSS slot's and a leanSPHINCS
 slot's hints, under `NewCall0XModel.Pg` of the child's precondition `NewCall0CCuts.PC` and the leanSPHINCS one's.
-The child steps proved so far are discharged in the program (`NewCall0CProgram.steps_of`), the rest assumed
-(`NewCall0CProgram.Rest`, `newCall0CRR`).
+`newCall0C` and `newCall0CR` take the whole child branch's steps as a hypothesis (`hc : NewCall0CComp.Steps`): the
+step proofs were retired with the switch to the verification-stabilized binary (`NewCall0CProgram.Rest` lists the
+steps not proved before it), as are the other arms' steps (`hx`, `hs`) and the old composition's statement
+(`hNewCall0XS`, `hNewCall0XSP`), all hypotheses.
 -/
 
 namespace X86.Pilot

@@ -3,6 +3,7 @@ module
 public import X86.Pilot.FvPModel
 public import X86.Pilot.NodeAggDefs
 public import X86.Code.Image
+public import X86.Pilot.Amb
 
 /-!
 # `leanvm_fv_prove`: the contract
@@ -16,8 +17,11 @@ RDX:RCX the input's, R8:R9 the output buffer. `K` is the stack below the return 
 `2 ^ 63` (a Rust slice's), the output apart from the inputs; all three apart from the stack window and the registry;
 the program's data loaded (`X86.Code.ImageLoaded`) at its addresses in the binary (`AtBinary`), apart from the
 window, the registry and the output (each item's range, and no byte of it in a writable range); the node's
-models pinned where the image fixes them (`NodeAggDefs.FnsOk`); and the model's answer not `Error::Prove` (which the
-end statement excludes: a proof of work may not end).
+models pinned where the image fixes them (`NodeAggDefs.FnsOk`); the model's answer not `Error::Prove` (which the
+end statement excludes: a proof of work may not end); and the single-thread ambient state over the stack window
+(`Amb`: a thread count of at most 1, the thread's `IN_TASK` byte clear, `NUM_THREADS` data memory, both apart from
+the window, the registry and every live block), without which `stable_parallel::dispatch`, reached from every input
+the model accepts, traps.
 
 **Post**: RAX is `retW` of the model's answer (the bytes written, or the error's code) and, on success, the output
 buffer starts with the model's bytes; every byte outside the output buffer, the stack below the return address, the
@@ -95,6 +99,8 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   wLo : 16 ≤ (W K m).toNat
   /-- The registry off address 8 (an empty vector's dangling pointer, as `Drop4.Pre` asks). -/
   e8 : Apart 8#64 0 base size
+  /-- The single-thread ambient state over the stack window, for `dispatch`'s inline path. -/
+  amb : Amb (stack + K) m
 
 /-- **The result**: RAX the answer's word; on success the output buffer starts with the bytes. -/
 def Result (M : Ms) (m m' : MachineData) : Prop :=

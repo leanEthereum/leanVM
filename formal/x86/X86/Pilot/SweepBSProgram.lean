@@ -25,16 +25,17 @@ public import X86.Pilot.SdTail
 public import X86.Code.F.Deferred_bytecode_sums_ccb8c562
 public import X86.Code.F.New_call_28e09140
 public import X86.Code.Placed
+public import X86.Pilot.DispatchInline
 
 /-!
 # Sweep BS in the program
 
-`deferred::bytecode_sums::<StableProver>` (`Deferred_bytecode_sums`) by `BS.spec_of_steps`: its proved callees
-(`eq_table_serial`, `from_iter`, `__rust_alloc`, `from_elem`, both `reserve`s, `try_map`) discharged by their program
-theorems, the pool task `New_call_15` by `combineRowsTask` (its `Post` keeps the registry's entries), libc's allocator
-succeeding; every step proved (`BS.entry`, `BS.scan`, `BS.read`, `BS.zeroOk`, `BS.nonzeroOk'`). `bytecodeSums'` is
-the contract given `dispatch`'s contract for allocating families (the pool) and `Sd.TopOk`; the earlier theorems take
-the steps then left as hypotheses.
+`deferred::bytecode_sums::<StableProver>`'s callees' contracts (`BS.Calls`, `bsCalls`); the function's own proof
+was retired with the switch to the verification-stabilized binary (it now calls `Combine_rows`, which reaches
+`dispatch`), so nothing consumes `Calls` yet. Proved: `from_iter`, `__rust_alloc`, `from_elem`, both `reserve`s,
+`try_map`, by their program theorems, the pool task `New_call_15` by `combineRowsTask` (its `Post` keeps the
+registry's entries), libc's allocator succeeding, and `dispatch`'s single-thread contract for allocating families
+(`ADispatchSpecI`, for `144 ≤ D`). Hypothesis: `eq_table_serial`'s contract (`hEqTableSerial`).
 -/
 
 namespace X86.Pilot
@@ -48,16 +49,17 @@ theorem bsTask [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : All
     Spec (Host.addrOf X86.Code.F.New_call_28e09140.offset) NC15Model.Pre BS.TaskPost :=
   (combineRowsTask h hlibc).post fun _ _ _ hq => ⟨hq, hq.2.2.1⟩
 
-/-- The callees' contracts in the program, given `dispatch`'s. -/
+/-- The callees' contracts in the program, given `eq_table_serial`'s, `dispatch`'s single-thread contract
+discharged. -/
 theorem bsCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
-    (hd : DispatchAlloc.ADispatchSpec D)
+    (hD : 144 ≤ D)
     (hEqTableSerial : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.offset) EqTableSerial.Pre EqTableSerial.Post) : BS.Calls D where
   eq := Spec.at_entry (X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.placed h)
     X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.entry_at (hEqTableSerial hlibc)
   fi := Spec.at_entry (X86.Code.F.From_iter_d085f9ef.placed h) X86.Code.F.From_iter_d085f9ef.entry_at (fromIter4 h hlibc)
   ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (rustAllocNN h hlibc)
-  dsp := hd
+  dsp := DispatchAlloc.adispatchSpecI_of h hlibc hD
   task := Spec.at_entry (X86.Code.F.New_call_28e09140.placed h) X86.Code.F.New_call_28e09140.entry_at (bsTask h hlibc)
   fe := Spec.at_entry (X86.Code.F.From_elem_454346b3.placed h) X86.Code.F.From_elem_454346b3.entry_at (fromElemZ h hlibc)
   rs2 := Spec.at_entry (X86.Code.F.Reserve_7affa5a9.placed h) X86.Code.F.Reserve_7affa5a9.entry_at (GrowNN.reserve_2 h hlibc)

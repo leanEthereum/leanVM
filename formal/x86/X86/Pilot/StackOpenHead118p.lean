@@ -243,9 +243,11 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
     Cont.bind (f := fun _ => restSamples C m [] 16) hc hrun, hfw⟩
 
 /-- **What `grind`'s contract adds at the call** to `GrindN.Pre` (`GrindN.Pre'`: `D + 3696 ≤ KG`, a passing nonce below
-`2 ^ 64 - 1`, `Reg0`, `first_nonce`'s mask tables): an obligation for the precondition. -/
+`2 ^ 64 - 1`, `Reg0`, `first_nonce`'s mask tables) from the single-thread ambient state at the call (`Amb`): an
+obligation for the precondition. -/
 def GrindX (C : Callees) (K k KG D : Nat) : Prop :=
-  ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → ∀ d, C118 K m st d → GrindN.Pre KG d → GrindN.Pre' KG D d
+  ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → ∀ d, C118 K m st d → GrindN.Pre KG d →
+    Amb (stack + (KG + 32)) d → GrindN.Pre' KG D d
 
 end
 

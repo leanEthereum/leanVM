@@ -11,7 +11,7 @@ public import X86.Pilot.FromElemF128Defs
 public import X86.Pilot.FieldAxpy
 public import X86.Pilot.FromIter4Defs
 public import X86.Pilot.RustAlloc
-public import X86.Pilot.DispatchKit
+public import X86.Pilot.DispatchInline
 public import X86.Pilot.DotRowsTask
 public import X86.Code.F.Deferred_aggregate_deferred_claims_4926358f
 public import X86.Code.F.Absorb_b294ecf2
@@ -131,7 +131,8 @@ def FeLv (m m' : MachineData) : Prop :=
     live m'.dmem q = live m.dmem q
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them (`from_elem` as `FeLv`),
-`dispatch`'s for every task family (`D` its frames' stack), the dot product's task, `ADCallees`' `EqT` (48 bytes of
+`dispatch`'s single-thread contract for every task family (`DispatchSpecI`, `D` its frames' stack), the dot
+product's task, `ADCallees`' `EqT` (48 bytes of
 stack), `round` (`ADRound`, `DRd`'s contract) and `HPush` (`Kc` bytes each). -/
 structure Calls (Kc D : Nat) : Prop where
   hfs : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.Post
@@ -148,7 +149,7 @@ structure Calls (Kc D : Nat) : Prop where
   rd : Spec (Labels.label rdL) (ADRound.Pre Kc) (ADRound.Post Kc)
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
-  dsp : DispatchKit.DispatchSpec D
+  dsp : DispatchKit.DispatchSpecI D
   task : Spec (Labels.label X86.Code.F.New_call_69122d05.sym) DotRowsTask.Pre DotRowsTask.Post
   hp : ∀ hs, Spec (Labels.label hpL) (HPush.Pre Kc hs) (HPush.Post Kc hs)
   mal : Spec (Labels.label "malloc") MallocPre (NonNull MallocPost)

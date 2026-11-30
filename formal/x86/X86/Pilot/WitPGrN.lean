@@ -41,7 +41,8 @@ theorem sfN {C : Callees} {R : Rep C} {K k KG : Nat} {m : MachineData} (hpre : P
 /-- **The grind at nonzero bits** (73 to 74). -/
 theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
     (hgr : Spec (Labels.label grL) (GrindN.Pre' KG D) (GrindN.Post KG)) {m : MachineData} (hpre : Pre C R K m)
-    {st : MachineState} (a : At73 k m st) (hb : Prove2Model.grindBits ((shapeOf m).segLog + laneBits) = 1) :
+    {st : MachineState} (a : At73 k m st) (hfs : st.data.regs.fsBase = m.regs.fsBase)
+    (hb : Prove2Model.grindBits ((shapeOf m).segLog + laneBits) = 1) :
     Eventually stepX (At74 C R K k m) st := by
   have hK : 32 ≤ K := by omega
   have gm := geo hpre hK
@@ -53,7 +54,7 @@ theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (h
   have pb := gm.pb
   obtain ⟨-, hW, w1, w2, w3⟩ := stk73 hpre hKG a
   refine CallFrame.free (env := Env.ofMachine st.data [] (fun _ => 0) 0) a.cf ⟨a.pc, a.ret⟩ hgr
-    (preN hpre hKG hD a hb) (X := XN KG st.data)
+    (preN hpre hKG hD a hfs hb) (X := XN KG st.data)
     (Rf := InRange (AddScalar.ptrM st.data) (AddScalar.blkM st.data))
     (fun _ hq => ⟨grFr hq, by obtain ⟨_, -, -, -, -, -, -, hsv⟩ := hq; exact hsv⟩) ?_
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => ?_
@@ -78,10 +79,10 @@ theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (h
 theorem g73 {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)
     (h0s : Spec (Labels.label grL) GrindZero.Pre GrindZero.Post)
     (hgr : Spec (Labels.label grL) (GrindN.Pre' KG D) (GrindN.Post KG)) : G73Ok C R K k := by
-  intro m hpre st a
+  intro m hpre st a hfs
   rcases gb01 hpre.sh with hb | hb
   · exact g73z (by omega) h0s hpre a hb
-  · exact g73n hKG hD hgr hpre a hb
+  · exact g73n hKG hD hgr hpre a hfs hb
 
 end
 

@@ -4,7 +4,7 @@ public import X86.Pilot.BSModel
 public import X86.Pilot.BSWalks
 public import X86.Pilot.FromIter4Defs
 public import X86.Pilot.RustAlloc
-public import X86.Pilot.DispatchAlloc
+public import X86.Pilot.DispatchInline
 public import X86.Pilot.FromElemZ
 public import X86.Pilot.GrowNNReserve
 public import X86.Cfg.Tac2
@@ -18,7 +18,8 @@ read coordinate `i`), the zero point's branch (`Z154`), the nonzero point's (`N2
 the scan's two walks, each branch to the return; `spec_of_steps` composes them.
 
 `dispatch` runs the task `New_call_15` (`NC15Model`), which allocates its accumulators, so the contract is
-`DispatchAlloc.ADispatchSpec`, whose tasks must keep the registry's entries (`RegKept`, `NC15Model.Post`'s `RK`).
+`DispatchAlloc.ADispatchSpecI` (single-thread, from the inline entry), whose tasks must keep the registry's entries
+(`RegKept`, `NC15Model.Post`'s `RK`).
 -/
 
 namespace X86.Pilot.BS
@@ -49,7 +50,7 @@ structure Calls (D : Nat) : Prop where
   eq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
-  dsp : DispatchAlloc.ADispatchSpec D
+  dsp : DispatchAlloc.ADispatchSpecI D
   task : Spec (Labels.label taskL) NC15Model.Pre TaskPost
   fe : Spec (Labels.label feL) FromElemZ.Pre FromElemZ.Post
   rs2 : Spec (Labels.label rs2L) (Reserve.PreNN 8 16) (Reserve.Post 8 16)

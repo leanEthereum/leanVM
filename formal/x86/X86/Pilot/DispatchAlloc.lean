@@ -26,10 +26,11 @@ output. This module is the contract for such families, over the same `Family`:
   the frame widened by the registry and the bytes that were not data memory (`AX`), and the dispatcher's entries
   kept (`RegKept`).
 
-A caller applies it by `adispatch_step`, builds `TasksA` from its task's Program theorem by `tasksA_of` (or from a
-non-allocating family's `Tasks` by `tasksA_of_tasks`), and reads the join per index by `AJoined.each` and per pair of
-indices by `AJoined.pair`, a block a task made by `newIn_of_block` and `apart_of_newIn`. `DispatchAllocConc` links it to
-the concurrency layer.
+As `DispatchSpec`, `ADispatchSpec` is false of the code on the single-thread machine; `ADispatchSpecI`
+(`DispatchInline`) is the form it meets, applied by `adispatch_stepI`. A caller builds `TasksA` from its task's
+Program theorem by `tasksA_of` (or from a non-allocating family's `Tasks` by `tasksA_of_tasks`), and reads the join
+per index by `AJoined.each` and per pair of indices by `AJoined.pair`, a block a task made by `newIn_of_block` and
+`apart_of_newIn`. `DispatchAllocConc` links it to the concurrency layer.
 -/
 
 namespace X86.Pilot.DispatchAlloc

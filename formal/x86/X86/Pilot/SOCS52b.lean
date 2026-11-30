@@ -29,9 +29,11 @@ omit [XHost] in
 theorem bits52 {m : MachineData} {st : MachineState} {d : MachineData} (c : C52 m st d) : GrindN.bitsOf d = 15 := by
   unfold GrindN.bitsOf; rw [c.rsi]; rfl
 
-/-- **`grind`'s precondition with `grind_from`'s extras at the call.** -/
+/-- **`grind`'s precondition with `grind_from`'s extras at the call**, given the single-thread ambient state there
+(`stack_open::commit`'s cuts do not carry it yet). -/
 theorem pre52 {K KG D k : Nat} {m : MachineData} (hpre : Pre K m) (hK : KG + 16 ≤ K) (hD : D + 3696 ≤ KG)
-    {st : MachineState} (a52 : A52 K k m st) {d : MachineData} (c : C52 m st d) : GrindN.Pre' KG D d := by
+    {st : MachineState} (a52 : A52 K k m st) {d : MachineData} (c : C52 m st d) (hamb : Amb (stack + (KG + 32)) d) :
+    GrindN.Pre' KG D d := by
   obtain ⟨hB, hS1, hS2, h0, h8⟩ := geo hpre
   have bd := a52.bd
   have eB : ∀ o, o ≤ 224 → (B m + BitVec.ofNat 64 o).toNat = (rspOf m).toNat - 224 + o := fun o ho => bN hpre ho
@@ -102,7 +104,7 @@ theorem pre52 {K KG D k : Nat} {m : MachineData} (hpre : Pre K m) (hK : KG + 16 
     hpre.tabs.m1Nw, hpre.tabs.m1Al,
     apart_part hpre hpre.tS.m0 (by rw [hW]; omega_only [h0, hK]) (by rw [hW]; omega_only [h0, hK]),
     apart_part hpre hpre.tS.m1 (by rw [hW]; omega_only [h0, hK]) (by rw [hW]; omega_only [h0, hK]),
-    hpre.tG.m0, hpre.tG.m1, hpre.tabs.rcM0, hpre.tabs.rcM1, hpre.tabs.m0M1⟩
+    hpre.tG.m0, hpre.tG.m1, hpre.tabs.rcM0, hpre.tabs.rcM1, hpre.tabs.m0M1, hamb⟩
 
 end
 

@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.OSWEqPre
+public import X86.Pilot.Amb
 public meta import X86.Code.F.Open_slot_weights_a7fa06b0
 public meta import X86.Sym
 
@@ -8,7 +9,8 @@ public meta import X86.Sym
 # `slot_weights`: the entry to `eq_table`'s return
 
 `entry`: walk `w0` (the pushes, `count` at 8, the point's bounds check) to `eq_table(&point[pack_vars..])` into the
-frame's slot at 72, then `A21`: the table a fresh live block holding `eqV`, the frame kept.
+frame's slot at 72 (`eq_table`'s single-thread ambient state from the entry's, the FS base kept), then `A21`: the table
+a fresh live block holding `eqV`, the frame kept.
 -/
 
 namespace X86.Pilot.OSW
@@ -95,8 +97,9 @@ structure A21 (k D : Nat) (m : MachineData) (blk : BitVec 64) (st : MachineState
     m.dmem.get? q = none)
 
 /-- **The entry**: walk `w0` to `eq_table`, its contract, `A21`. -/
-theorem entry {k D : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (EqTab.Pre D) (EqTab.Post D))
-    {m : MachineData} (hpre : Pre D m) :
+theorem entry {k D : Nat} (hp : Placed code k) (hx : ExtFs)
+    (heq : Spec (Labels.label eqL) (fun m => EqTab.Pre D m ∧ Amb (EqTab.Z D (EqTableSerial.nOf m)) m) (EqTab.Post D))
+    {m : MachineData} (hpre : Pre D m) (hamb : Amb (stack + fr D) m) :
     Eventually stepX (fun st => ∃ blk, A21 k D m blk st) ⟨m, Host.addrOf k⟩ := by
   have hs := hpre.stk
   obtain ⟨hsp, hW, hB, hr8⟩ := geo hs
@@ -126,7 +129,7 @@ theorem entry {k D : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (E
   have hlt : ptL m < 2 ^ 64 := BitVec.isLt _
   have hlt' : nLog m < 2 ^ 64 := BitVec.isLt _
   ok_split w0_call with hdi hsp1 hbp h13 h14 h15 hkp hdx hsi hsy hww hrg
-  walk_open hp w0 hwf rfl hm [] [] as st1 hm1 hc1 hpc1
+  walk_open_fs hx hp w0 hwf rfl hm [] [] as st1 hm1 hc1 hpc1 hfs1
   · exfalso
     have hc := hc1.1
     change CmpOp.apply .ult .W64 (E.load 1 16 8)
@@ -179,7 +182,34 @@ theorem entry {k D : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (E
       · exact (hw 144 (.load 0 144 8) (by simp)).trans hret
     have hdf1 : st1.data.df = false := hm1.df.trans hs.df
     have hP := eqPre hpre hk1 hfW hsp1' hdi1 hsi1 hdx1 hdf1
-    refine CallFrame.step hcf hpc1 heq hP (fun _ hq => ⟨hq.2.2.2.2.2.2.2.2.1, hq.2.2.2.2.2.2.2.2.2⟩)
+    have hambE : Amb (EqTab.Z D (EqTableSerial.nOf st1.data)) st1.data := by
+      have hn : EqTableSerial.nOf st1.data = nE m := by
+        unfold EqTableSerial.nOf
+        rw [hdx1, BitVec.toNat_ofNat]
+        have := hpre.n58
+        omega
+      obtain ⟨z1, z2, z3, -⟩ := eq_nums hpre
+      have gw := hs.wG
+      unfold Apart at gw
+      have hbn := base_nw (self := ‹AllocModel›)
+      unfold NoWrap at hbn
+      have hw0 := hs.wNw
+      unfold NoWrap at hw0
+      have hlv1 : ∀ q, live st1.data.dmem q = live m.dmem q := live_eq hf1 fun i hi h => by
+        rw [inRange_iff (hs.wNw.mono (by omega_only [])), toNat_add_ofNat _ _ (by omega_only [hi, hbn])] at h
+        omega_only [h, gw, hi]
+      have hB1 : (End.stackWin (EqTab.Z D (EqTableSerial.nOf st1.data)) st1.data).toNat =
+          (B m).toNat - EqTab.Z D (nE m) := by
+        rw [hn]
+        unfold End.stackWin
+        rw [hsp1', toNat_below z1]
+      have hWm : (End.stackWin (stack + fr D) m).toNat = (W (fr D) m).toNat := rfl
+      refine hamb.frame hfs1 hf1 (fun q h => .inl (inRange_mono h (by omega_only []))) (fun q n hq => .inl ?_)
+        (by omega_only [hWm, hw0]) (by omega_only [hWm, hB1, z2])
+        (by rw [hn] at hB1 ⊢; omega_only [hWm, hB1, z1, z2, z3, hW, hsp])
+      rw [← hlv1 q]
+      exact hq
+    refine CallFrame.step hcf hpc1 heq ⟨hP, hambE⟩ (fun _ hq => ⟨hq.2.2.2.2.2.2.2.2.1, hq.2.2.2.2.2.2.2.2.2⟩)
       (fun p hp j hj => ?_) fun st2 hpc2 hsp2 hq2 hcf2 hcs2 => ?_
     · simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
       have hn := hP.n58

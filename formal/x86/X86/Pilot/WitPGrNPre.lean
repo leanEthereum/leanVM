@@ -89,9 +89,10 @@ theorem stk73 {C : Callees} {R : Rep C} {K k KG : Nat} {m : MachineData} (hpre :
   unfold W
   rw [toNat_below (by omega), hr]
 
-/-- **`grind`'s precondition with `grind_from`'s extras** at its call. -/
+/-- **`grind`'s precondition with `grind_from`'s extras** at its call, the FS base the entry's: the single-thread
+ambient state from the entry's (`Amb.frame`: the statics outside the stack, the registry kept). -/
 theorem preN {C : Callees} {R : Rep C} {K k KG D : Nat} {m : MachineData} (hpre : Pre C R K m) (hKG : KG + 64 ≤ K)
-    (hD : D + 3696 ≤ KG) {st : MachineState} (a : At73 k m st)
+    (hD : D + 3696 ≤ KG) {st : MachineState} (a : At73 k m st) (hfs : st.data.regs.fsBase = m.regs.fsBase)
     (hb : Prove2Model.grindBits ((shapeOf m).segLog + laneBits) = 1) : GrindN.Pre' KG D st.data := by
   have hK : 32 ≤ K := by omega
   obtain ⟨hr, hW, w1, w2, w3⟩ := stk73 hpre hKG a
@@ -155,7 +156,21 @@ theorem preN {C : Callees} {R : Rep C} {K k KG D : Nat} {m : MachineData} (hpre 
     tk (by decide) hpre.m0 hm0, hpre.m0.2.1, hpre.m0Al, tk (by decide) hpre.m1 hm1, hpre.m1.2.1,
     hpre.m1Al, ap_stk hpre hK hpre.m0.2.2.1 (by rw [hW]; omega) (by rw [hW]; omega),
     ap_stk hpre hK hpre.m1.2.2.1 (by rw [hW]; omega) (by rw [hW]; omega), hpre.m0.2.2.2.1, hpre.m1.2.2.2.1,
-    hpre.rcM0, hpre.rcM1, hpre.m0M1⟩
+    hpre.rcM0, hpre.rcM1, hpre.m0M1, ?amb⟩
+  case amb =>
+    have gm := geo hpre hK
+    have hs1 := gm.s1
+    have hs2 := gm.s2
+    have hw0 := hpre.stk.wNw
+    unfold NoWrap at hw0
+    have hS0 : (End.stackWin (stack + (FR + K)) m).toNat = (Stack K m).1.toNat := rfl
+    have hS1 : (End.stackWin (stack + (KG + 32)) st.data).toNat = (W (KG + 32) st.data).toNat := rfl
+    have hW0 : (W (FR + K) m).toNat = (Stack K m).1.toNat := rfl
+    have hF : FR = 87976 := rfl
+    have hsp0 := hpre.stk.sp
+    exact hpre.amb.frame hfs hS (fun q h => .inl (by rw [hs2] at h; exact inRange_mono h (by omega_only [hF])))
+      (fun q n hq => .inl (by rw [← live_stk hpre hK hS q]; exact hq)) (by omega_only [hS0, hW0, hw0])
+      (by omega_only [hS0, hS1, hs1, hW, w1, hF]) (by omega_only [hS0, hS1, hs1, hW, w2, w3, hF, hsp0])
   rw [live_stk hpre hK hS q]
   exact hpre.reg0 q (none_of_kept hk hq)
 

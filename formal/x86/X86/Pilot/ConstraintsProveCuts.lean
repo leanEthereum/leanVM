@@ -15,7 +15,7 @@ public import X86.Pilot.MessageModel
 public import X86.Pilot.FoldStateTask
 public import X86.Pilot.RustAlloc
 public import X86.Pilot.RustAllocNN
-public import X86.Pilot.DispatchKit
+public import X86.Pilot.DispatchInline
 public import X86.Pilot.EqTabModel
 public import X86.Code.F.Constraints_prove_cc680035
 public import X86.Code.F.Rustc_rust_alloc_f38707ec
@@ -88,16 +88,18 @@ def seL : Label := X86.Code.F.Spec_extend_a429291e.sym
 section
 variable [XHost] [AllocModel]
 
-/-- **The callees' contracts**: the proved ones as their program theorems state them (`eq_table`'s with the pool's
-frames `D`, `from_elem`'s with the registry kept), `dispatch`'s for every task family (`D` its frames' stack), the
-three pool tasks (`expand`, `message_joined`, `fold_state`), and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes
-of stack). -/
+/-- **The callees' contracts**: the proved ones as their program theorems state them (`from_elem`'s with the
+registry kept), `eq_table`'s with the pool's frames `D` and `eq_sums`' of `ConstraintsProveCallees` (`Kc` bytes of
+stack), both from their preconditions with the single-thread ambient state (`Amb`: both reach `dispatch`),
+`dispatch`'s single-thread contract for every task family (`DispatchSpecI`, `D` its frames' stack), the three pool
+tasks (`expand`, `message_joined`, `fold_state`). -/
 structure Calls (Kc D : Nat) : Prop where
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
-  eqt : Spec (Labels.label eqtL) (X86.Pilot.EqTab.Pre D) (X86.Pilot.EqTab.Post D)
+  eqt : Spec (Labels.label eqtL)
+    (fun m => X86.Pilot.EqTab.Pre D m ∧ Amb (X86.Pilot.EqTab.Z D (EqTableSerial.nOf m)) m) (X86.Pilot.EqTab.Post D)
   fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.PostLv
   pm : Spec (Labels.label "posix_memalign") PosixMemalignPre RustAllocNN.PmOk
-  dsp : DispatchKit.DispatchSpec D
+  dsp : DispatchKit.DispatchSpecI D
   ex : Spec (Labels.label X86.Code.F.New_call_50580ca7.sym) ExpandModel.Pre ExpandModel.Post
   up : Spec (Labels.label upL) Unpack.Pre Unpack.Post
   fr : Spec (Labels.label "free") FreePre FreePost
@@ -108,7 +110,8 @@ structure Calls (Kc D : Nat) : Prop where
   smp : Spec (Labels.label smpL) Sample.Pre Sample.Post
   pe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS
   fs : Spec (Labels.label X86.Code.F.New_call_f5c4ae36.sym) FoldStateTask.PreR FoldStateTask.PostR
-  eqs : Spec (Labels.label eqsL) (ConstraintsProveCallees.EqSums.Pre Kc) (ConstraintsProveCallees.EqSums.Post Kc)
+  eqs : Spec (Labels.label eqsL) (fun m => ConstraintsProveCallees.EqSums.Pre Kc m ∧ Amb (AllocModel.stack + Kc) m)
+    (ConstraintsProveCallees.EqSums.Post Kc)
   ads : Spec (Labels.label asL) AddScalars.Pre AddScalars.Post
   se : Spec (Labels.label seL) SpecExtend2.Pre SpecExtend2.Post
 

@@ -57,9 +57,9 @@ structure At73 (k : Nat) (m : MachineData) (st : MachineState) : Prop where
 
 variable (C : Callees) (R : Rep C)
 
-/-- **The grind** (73 to 74). -/
+/-- **The grind** (73 to 74), the FS base the entry's (every run keeps it, `Sym.eventually_fs`). -/
 def G73Ok (K k : Nat) : Prop :=
-  ∀ m, Pre C R K m → ∀ st, At73 k m st → Eventually stepX (At74 C R K k m) st
+  ∀ m, Pre C R K m → ∀ st, At73 k m st → st.data.regs.fsBase = m.regs.fsBase → Eventually stepX (At74 C R K k m) st
 
 end
 

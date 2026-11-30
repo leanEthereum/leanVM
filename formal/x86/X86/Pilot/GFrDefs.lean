@@ -7,6 +7,7 @@ public import X86.Pilot.FsAbsorb
 public import X86.Pilot.Permute
 public import X86.Pilot.Memcpy
 public import X86.Cfg.Tac2
+public import X86.Pilot.Amb
 
 /-!
 # `grind_from` for nonzero bits: the contract and what every point keeps
@@ -53,7 +54,7 @@ def FRPost (D : Nat) (m m' : MachineData) : Prop :=
 /-- **`grind_from`'s precondition**, `0 < bits < 64`: `GFPre`; `K` covers the callees' stacks, `dispatch`'s `D`
 bytes included; a nonce at least `from` and below `2 ^ 64 - 1` passes; the registry holds no address that is not
 data memory; the round constants apart from the registry; `first_nonce`'s mask tables, aligned, apart from the stack
-window, the registry and each other. -/
+window, the registry and each other; the single-thread ambient state over the window (`Amb`). -/
 structure Pre (K D : Nat) (m : MachineData) : Prop where
   gf : GFPre K m
   kG : D + 3696 ≤ K
@@ -73,6 +74,7 @@ structure Pre (K D : Nat) (m : MachineData) : Prop where
   rcM0 : Apart (tbl rcL) 192 (tbl m0L) 32
   rcM1 : Apart (tbl rcL) 192 (tbl m1L) 32
   m0M1 : Apart (tbl m0L) 32 (tbl m1L) 32
+  amb : Amb (stack + K) m
 
 /-- The frame's base: the calls' return slot, 624 below the entry RSP. -/
 def G (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 624

@@ -11,7 +11,8 @@ public import X86.Pilot.ImageFacts2
 transcript at the call the entry's), the round constants and `first_nonce`'s mask tables (`Pre.ro .rc`, `Pre.m0`,
 `Pre.m1`, their bytes from the image kept by every write before the call, `tab_at`), their alignments
 (`ImageFacts2.Aligned`), the registry's `Reg0` (`r0At`: `RegInv` carried by the cuts from `Pre.reg0`, through
-`derive_config` by `WdcRg.PostRg`).
+`derive_config` by `WdcRg.PostRg`). The single-thread ambient state at the call (`Amb`, for `grind`'s `dispatch`) is
+`GrindX`'s premise: `stack_open::open`'s cuts do not carry it yet.
 -/
 
 namespace X86.Pilot.StackOpenHead
@@ -56,7 +57,7 @@ theorem tab_at {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st 
 /-- **`GrindX`** from the precondition. -/
 theorem grindX {C : Callees} {K k KG D : Nat} (hD : D + 3696 ≤ KG) (hK : KG ≤ K + 8) (hal : ImageFacts2.Aligned) :
     GrindX C K k KG D := by
-  intro m hpre st a d c hg
+  intro m hpre st a d c hg hamb
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
   have hSn := stack_nw' hpre
   have hd : (rspOf d).toNat = (rspOf m).toNat - 5424 := by
@@ -86,7 +87,7 @@ theorem grindX {C : Callees} {K k KG D : Nat} (hD : D + 3696 ≤ KG) (hK : KG �
   refine ⟨hg, hD, ⟨n, hn, by rw [htIn, hbits]; exact hpn⟩, r0At m hpre st a d c, (hpre.ro .rc trivial).2.2.2.1,
     mv hpre.m0 (fun q h => hpre.mB q (.inl h)) hm0, hpre.m0.2.1, hal.m0,
     mv hpre.m1 (fun q h => hpre.mB q (.inr h)) hm1, hpre.m1.2.1, hal.m1, wA hpre.m0, wA hpre.m1,
-    hpre.m0.2.2.2.1, hpre.m1.2.2.2.1, hpre.rcM0, hpre.rcM1, hpre.m0M1⟩
+    hpre.m0.2.2.2.1, hpre.m1.2.2.2.1, hpre.rcM0, hpre.rcM1, hpre.m0M1, hamb⟩
 
 end
 

@@ -2,3 +2,5 @@
 /X86/Code/
 /X86/Code.lean
 /.walkgen/
+# Migration scripts' state.
+/.migrate-*.state

@@ -6,38 +6,46 @@ public import X86.Pilot.SweepNProgram
 public import X86.Pilot.GrindNStore
 public import X86.Pilot.FRxSpec
 public import X86.Pilot.GFrGrind
+public import X86.Pilot.DispatchInline
 
 /-!
 # `grind_from` and `grind` for nonzero bits in the program, `fold_reduce` discharged
 
-`fold_reduce` for `find_first` with an exact frame (`FRx.spec`: `GFr.FRPost`), `__rust_alloc` and its task
-`New_call_29` discharged, libc's allocator succeeding and its `free`, `dispatch`'s contract a hypothesis; then
-`grind_from` (`grindFromN`) with it, and `grind` (`GrindN.spec'`) with `grind_from` and `grow_one`. The pool task's
-label below `2 ^ 32` (its `movl`) stays a hypothesis: the host's layout places code labels anywhere.
+`grind_from` (`grindFromN`) and `grind` (`GrindN.spec'`, with `grind_from` and `grow_one`) for nonzero bits, from
+`fold_reduce`'s contract for `find_first` with an exact frame (`GFr.FRPost`), a hypothesis (`hFoldReduceX`: the
+contract the retired `FRx.spec` proved for the code before the switch to the verification-stabilized binary, over
+`FoldReduce.Pre` with its single-thread ambient state, given `dispatch`'s single-thread contract), with `dispatch`'s
+single-thread contract discharged for `144 ≤ D` (`DispatchKit.dispatchSpecI_of`). The pool task's label below
+`2 ^ 32` (its `movl`) stays a hypothesis: the host's layout places code labels anywhere.
 -/
 
 namespace X86.Pilot
 
 @[expose] public section
 
-/-- `FiatShamirState::grind_from` for `0 < bits < 64`: its contract at its address in the program, `fold_reduce`
-discharged, given `dispatch`'s contract and the pool task's label below `2 ^ 32`. -/
+/-- `FiatShamirState::grind_from` for `0 < bits < 64`: its contract at its address in the program, given
+`fold_reduce`'s contract (`hFoldReduceX`) and the pool task's label below `2 ^ 32`, `dispatch`'s single-thread
+contract discharged. -/
 theorem grindFromN' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpec D), Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
+    (hD : 144 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D),
+      Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
     Spec (Host.addrOf X86.Code.F.Grind_from_2ec41040.offset) (GFr.Pre K D) (GrindN.GFPost K) :=
-  grindFromN h hz (Spec.at_entry (X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.placed h)
-    X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.entry_at (hFoldReduceX hlibc hd))
+  grindFromN h hlibc hz (Spec.at_entry (X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.placed h)
+    X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.entry_at
+    (hFoldReduceX hlibc (DispatchKit.dispatchSpecI_of h hlibc hD)))
 
 /-- `fiat_shamir_prover::transcript::ProverState::grind` for `0 < bits < 64`: its contract at its address in the
-program under `GrindN.Pre'`, `grind_from` and `grow_one` discharged, libc's allocator succeeding, given `dispatch`'s
-contract and the pool task's label below `2 ^ 32`. -/
+program under `GrindN.Pre'` (with its single-thread ambient state), `grind_from` and `grow_one` discharged, libc's
+allocator succeeding, given `fold_reduce`'s contract (`hFoldReduceX`) and the pool task's label below `2 ^ 32`. -/
 theorem proverGrindN' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {K D : Nat}
-    (hd : DispatchKit.DispatchSpec D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpec D), Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
+    (hD : 144 ≤ D) (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
+    (hFoldReduceX : ∀ (_ : Alloc.Libc) {D : Nat} (_ : DispatchKit.DispatchSpecI D),
+      Spec (Host.addrOf X86.Code.F.Stable_parallel_fold_reduce_e8bfc546.offset) (FoldReduce.Pre D) (GFr.FRPost D)) :
     Spec (Host.addrOf X86.Code.F.Grind_ce796b59.offset) (GrindN.Pre' K D) (GrindN.Post K) :=
-  GrindN.spec' (X86.Code.F.Grind_ce796b59.placed h)
-    (Spec.at_entry (X86.Code.F.Grind_from_2ec41040.placed h) X86.Code.F.Grind_from_2ec41040.entry_at (grindFromN' (hFoldReduceX := hFoldReduceX) h hlibc hd hz))
+  GrindN.spec' (X86.Code.F.Grind_ce796b59.placed h) hlibc.fsKept
+    (Spec.at_entry (X86.Code.F.Grind_from_2ec41040.placed h) X86.Code.F.Grind_from_2ec41040.entry_at
+      (grindFromN' (hFoldReduceX := hFoldReduceX) h hlibc hD hz))
     (Spec.at_entry (X86.Code.F.Grow_one_24935e26.placed h) X86.Code.F.Grow_one_24935e26.entry_at (GrowNN.growOne_12 h hlibc))
 
 end

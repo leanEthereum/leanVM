@@ -73,11 +73,12 @@ structure A185 (K k : Nat) (m : MachineData) (n0 w : Nat) (st : MachineState) : 
     (reg st.data .rax = 0 ∧ w + Wn (bitsOf m) ≤ n0 / 64)
 
 /-- **The loop's `fold_reduce`.** -/
-theorem hiTurn1 {K D k : Nat} (hp : Placed code k)
+theorem hiTurn1 {K D k : Nat} (hp : Placed code k) (hx : ExtFs)
     (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
     (hfr : Spec (Labels.label frL) (FoldReduce.Pre D) (FRPost D)) {m : MachineData} (h : Pre K D m) {n0 w : Nat}
     (hl : IsNonce (tIn m) (bitsOf m) (frmOf m) n0) (hn0 : n0 + 1 < 2 ^ 64) {st : MachineState}
-    (hH : HHead K k m n0 w st) : Eventually stepX (A185 K k m n0 w) st := by
+    (hH : HHead K k m n0 w st) (hfs : st.data.regs.fsBase = m.regs.fsBase) :
+    Eventually stepX (A185 K k m n0 w) st := by
   obtain ⟨hG, hW, h0, k6, ww, sN, sW, wG, sG, b0⟩ := geo h
   obtain ⟨fM, fN⟩ := frm_ok h
   have hb64 := bits64 h
@@ -89,14 +90,14 @@ theorem hiTurn1 {K D k : Nat} (hp : Placed code k)
     match_ofMachine ⟨rfl, trivial⟩ ⟨hH.r15.trans (eval_ptr rfl 120).symm, hH.rbx.trans (eval_ptr rfl 16).symm,
       hH.rsp.trans (eval_ptr rfl 8).symm, hH.rbp.trans (eval_ptr rfl 376).symm, trivial⟩ trivial trivial trivial
   ok_split w177_0 with hk hax hbx hsi hdi hbp hsp h15 l0 l128 l120 l16 hww hrg
-  refine walk_then hp w177 hwf (by walk_ret) hH.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ => ?_, trivial⟩
+  refine walkThenFs hx hp w177 hwf (by walk_ret) hH.pc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ hfs1 => ?_, trivial⟩
   have hf1 := X86.Match.sameOutside_lim hm1 hwf hww (r := 0) (b := G m) (sz := 632) rfl fN (by decide)
   have hF1 : Fix K m st1.data := hH.fx.frame h hf1 (by decide) (hm1.kept hwf) hm1.df
   have hcp1 : WordsAt st1.data.dmem (G m) (wsC m) := wsC_frame h hH.cp hf1 (by decide)
   have hW8 : ∀ o, o + 8 ≤ 632 →
       word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym w177.S0.mem 0 o 8).eval E :=
     fun o ho => hm1.word hwf (r := 0) (sz := 632) (by rw [hrg]; rfl) rfl ho
-  refine frStep h hz hfr hl hn0 hH.b10 hle hpc1 ((reg_of hm1 hsp).trans (ptr0 rfl))
+  refine frStep h hz hfr hl hn0 hH.b10 hle hpc1 (hfs1.trans hfs) ((reg_of hm1 hsp).trans (ptr0 rfl))
     ((reg_of hm1 hdi).trans hH.r12) ((reg_of hm1 hsi).trans (eval_ptr rfl 120))
     ((hW8 16 (by omega)).trans (by rw [l16]; exact hH.r14))
     ((hW8 120 (by omega)).trans (by rw [l120]; exact eval_ptr rfl 40))

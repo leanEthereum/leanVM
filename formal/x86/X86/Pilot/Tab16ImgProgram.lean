@@ -28,7 +28,8 @@ section
 
 variable [AllocModel] [XHost]
 
-/-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`. -/
+/-- `Pre` with no table: `rcAt`, `m0At`, `m0Al`, `m1At`, `m1Al` from the loaded image, alignments from `Aligned`;
+the single-thread ambient state (`Amb`) as `Pre`'s. -/
 structure PreImg (D : Nat) (m : MachineData) : Prop where
   sp : Z D ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -48,6 +49,7 @@ structure PreImg (D : Nat) (m : MachineData) : Prop where
   df : m.df = false
   z32 : (Labels.label taskL).toBitVec.toNat < 2 ^ 32
   img : X86.Code.ImageLoaded m
+  amb : Amb (Z D) m
 
 theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) (hal : ImageFacts2.Aligned) : Pre D m where
   sp := h.sp
@@ -71,6 +73,7 @@ theorem PreImg.toOld {D : Nat} {m : MachineData} (h : PreImg D m) (hal : ImageFa
   m0M1 := h.m0M1
   df := h.df
   z32 := h.z32
+  amb := h.amb
 
 end
 

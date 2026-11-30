@@ -32,7 +32,7 @@ theorem least {K D : Nat} {m : MachineData} (h : Pre K D m) :
 
 /-- **`grind_from`'s contract** for `0 < bits < 64`: placed anywhere, given its callees' contracts (`memcpy`,
 `absorb`, `first_nonce`, `keccak_f`, and `fold_reduce`'s with an exact frame) and the task's label below `2 ^ 32`. -/
-theorem spec {K D k : Nat} (hp : Placed code k)
+theorem spec {K D k : Nat} (hp : Placed code k) (hx : ExtFs)
     (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hab : Spec (Labels.label absL) FsAbsorb.Pre FsAbsorb.Post)
@@ -46,25 +46,29 @@ theorem spec {K D k : Nat} (hp : Placed code k)
   have tail : ∀ st, T76 K k m n0 st → Eventually stepX (Ret K m) st := fun st hT =>
     Eventually.bind (tail1 hp hab h hT) fun _ h1 => Eventually.bind (tail2 hp hkf h h1) fun _ h2 =>
       tail3 hp h hl h2
-  have hiLoop : ∀ w st, HHead K k m n0 w st → Eventually stepX (T76 K k m n0) st := fun w st hH =>
-    Sym.loop (I := fun n s => ∃ w', n = n0 / 64 + 1 - w' ∧ HHead K k m n0 w' s) (Q := T76 K k m n0)
-      (fun _ _ ⟨w', hn, hH'⟩ => Eventually.bind (hiTurn1 hp hz hfr h hl hn0 hH') fun _ hA =>
-        Eventually.mono (hiTurn2 hp hfn h hl hn0 hA) fun _ h' => h'.elim (fun h2 => by
+  have hiLoop : ∀ w st, HHead K k m n0 w st → st.data.regs.fsBase = m.regs.fsBase →
+      Eventually stepX (T76 K k m n0) st := fun w st hH hf =>
+    Sym.loop (I := fun n s => ∃ w', n = n0 / 64 + 1 - w' ∧ HHead K k m n0 w' s ∧
+        s.data.regs.fsBase = m.regs.fsBase) (Q := T76 K k m n0)
+      (fun _ _ ⟨w', hn, hH', hf'⟩ => Eventually.mono (eventually_fs hx (Eventually.bind
+        (hiTurn1 hp hx hz hfr h hl hn0 hH' hf') fun _ hA => hiTurn2 hp hfn h hl hn0 hA)) fun _ ⟨h', hf2⟩ =>
+        h'.elim (fun h2 => by
           have := hH'.le
           have hw := (win_tab ⟨bitsOf m, bits64 h⟩ hH'.b10).2.2.2.1
           simp only at hw
-          exact .inr ⟨n0 / 64 + 1 - (w' + Wn (bitsOf m)), by omega, _, rfl, h2⟩) .inl) ⟨w, rfl, hH⟩
-  refine Eventually.bind (setup1 hp hmc h) fun _ h1 => Eventually.bind (setup2 hp hab h h1) fun _ h2 =>
-    Eventually.bind (setup3 hp hmc h h2) fun _ h3 => Eventually.bind (setup4 hp h hl h3) fun st4 h4 => ?_
+          exact .inr ⟨n0 / 64 + 1 - (w' + Wn (bitsOf m)), by omega, _, rfl, h2, hf2.trans hf'⟩) .inl) ⟨w, rfl, hH, hf⟩
+  refine bindFs hx (setup1 hp hmc h) fun _ h1 f1 => bindFs hx (setup2 hp hab h h1) fun _ h2 f2 =>
+    bindFs hx (setup3 hp hmc h h2) fun _ h3 f3 => bindFs hx (setup4 hp h hl h3) fun st4 h4 f4 => ?_
+  have hf4 : st4.data.regs.fsBase = m.regs.fsBase := f4.trans (f3.trans (f2.trans f1))
   rcases h4 with hL | hF0
   · refine Eventually.bind (Sym.loop (I := fun n s => ∃ b, n = n0 / 64 + 1 - b ∧ LHead K k m n0 b s)
       (Q := T76 K k m n0) (fun _ _ ⟨b, hn, hH'⟩ => Eventually.mono (loTurn hp hfn h hl hn0 hH') fun _ h' =>
         h'.elim (fun h2 => by have := hH'.le; exact .inr ⟨n0 / 64 + 1 - (b + 1), by omega, _, rfl, h2⟩) .inl)
       ⟨_, rfl, hL⟩) tail
-  · refine Eventually.bind (hiFirst1 hz hfr h hl hn0 hF0) fun _ hA => ?_
-    refine Eventually.bind (hiFirst2 hp hfn h hl hn0 hA) fun st5 h5 => ?_
+  · refine bindFs hx (hiFirst1 hz hfr h hl hn0 hF0 hf4) fun _ hA f5 => ?_
+    refine bindFs hx (hiFirst2 hp hfn h hl hn0 hA) fun st5 h5 f6 => ?_
     rcases h5 with hH | hT
-    · exact Eventually.bind (hiLoop _ _ hH) tail
+    · exact Eventually.bind (hiLoop _ _ hH (f6.trans (f5.trans hf4))) tail
     · exact tail _ hT
 
 end

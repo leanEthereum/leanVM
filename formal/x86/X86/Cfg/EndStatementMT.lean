@@ -7,9 +7,12 @@ public import X86.Pilot.DispatchAlloc
 /-!
 # The end statement over the multithreaded binary (proposal)
 
-`X86.End.EndStatement` with its pool assumption replaced: `PoolContractMT` states `stable_parallel::dispatch` on any
-number of threads, where `PoolContractK` states only its single-thread path. Nothing else changes: the target, the
-arguments, the precondition, the postcondition and the other assumptions are `EndStatement`'s.
+`X86.End.EndStatement` with a pool assumption added: `PoolContractMT` states `stable_parallel::dispatch` on any
+number of threads, where `EndStatement` (a thread count of at most 1) assumes nothing of it, its code's inline path
+being proved. Nothing else changes: the target, the arguments, the precondition, the postcondition and the other
+assumptions are `EndStatement`'s. Since `dispatch` is the program's code, `PoolContractMT` as a `Spec` on the
+single-thread machine is false of it (several threads reach `pthread_create`, which has no contract there): this
+statement is to be restated over the concurrent machine (`X86.Cfg.ConcState`).
 
 **What `dispatch(n_tasks, call, data)` does on `threads` threads.** With `threads <= 1` or `n_tasks <= 1` it runs
 `call(data, 0, n_tasks)` inline (none with no task). Otherwise the dispatcher publishes the job to the pool's workers
@@ -82,7 +85,7 @@ def PoolContractMT (D : Nat) : Prop :=
     ∀ F : Family, Spec (Labels.label dispatchLabel) (fun m ↦ APre D F m ∧ F.S ≤ D ∧ TasksWA F m) (APost D F)
 
 /-- **Everything the end statement assumes**, the pool on any number of threads: `X86.End.Assumptions` with
-`PoolContractMT` in place of `PoolContractK`. -/
+`PoolContractMT`. -/
 structure AssumptionsMT : Prop where
   libc : Alloc.Libc
   allocStack : AllocModel.stack ≤ X86.End.allocStackBytes

@@ -54,8 +54,9 @@ nonnull contract: `layoutBuildOfParts2`), and `GpOk` and `QFillOk` (`LayoutBuild
 labels below `2^32`: `layoutBuildOfParts3`); the others are hypotheses, each to be discharged with
 its callees' program theorems
 (libc's `malloc` and `free`, `__rust_alloc` (`rustAllocNN`), `memcpy`, `from_elem` (`fromElemF64Lv`),
-`Table::padding` (`tablePadding`), `grow_one` (`GrowNN.growOne_12`), `dispatch`'s contract
-`DispatchKit.DispatchSpec D`, and the tasks `New_call_40` (`gPowersTask`), `New_call_21` (`filledTask`),
+`Table::padding` (`tablePadding`), `grow_one` (`GrowNN.growOne_12`), `dispatch`'s single-thread contract
+`DispatchKit.DispatchSpecI D` (proved, `DispatchKit.dispatchSpecI_of`; its entry condition from an `Amb` in the
+precondition), and the tasks `New_call_40` (`gPowersTask`), `New_call_21` (`filledTask`),
 `New_call_19` (`keccakInputsTask`), `New_call_9` (`keccakOutputsTask`), `New_call_10` (`fillTask`, conditional),
 `New_call_16` (`cellsTask`), `New_call_11` (`fillCounts`), `New_call_7` (`newCall7Img`), `New_call_8`
 (`commitStatesTask`)).

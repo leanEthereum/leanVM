@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.OSWStep110b
+public import X86.Pilot.OSWStart
 
 /-!
 # `keccak_gkr::open::slot_weights`: the contract
@@ -43,13 +44,17 @@ theorem loops {k D : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
     · exact .inr ⟨1601 * (cOf m - (s + 1)), by omega, .inl ⟨s + 1, rfl, h1⟩⟩
     · exact .inl h1
 
-/-- **`slot_weights`' contract**, given `eq_table`'s, the allocator's and `field::mul`'s. -/
-theorem spec {k D : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) (EqTab.Pre D) (EqTab.Post D))
+/-- **`slot_weights`' contract** from its precondition with the single-thread ambient state (`Amb`, for
+`eq_table`'s `dispatch`), given `eq_table`'s (from its precondition with its `Amb`), the allocator's and
+`field::mul`'s; every external function keeping the FS base. -/
+theorem spec {k D : Nat} (hp : Placed code k) (hx : ExtFs)
+    (heq : Spec (Labels.label eqL) (fun m => EqTab.Pre D m ∧ Amb (EqTab.Z D (EqTableSerial.nOf m)) m) (EqTab.Post D))
     (hcal : Spec (Labels.label "calloc") CallocPre (NonNull CallocPost))
     (hfree : Spec (Labels.label "free") FreePre FreePost)
-    (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post) : Spec (Host.addrOf k) (Pre D) (Post D) :=
-  fun m hpre =>
-    Eventually.bind (entry hp heq hpre) fun _ ⟨_, h21⟩ =>
+    (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post) :
+    Spec (Host.addrOf k) (fun m => Pre D m ∧ Amb (stack + fr D) m) (Post D) :=
+  fun m ⟨hpre, hamb⟩ =>
+    Eventually.bind (entry hp hx heq hpre hamb) fun _ ⟨_, h21⟩ =>
     Eventually.bind (step21 hp hpre h21) fun _ h28 =>
     Eventually.bind (step28 hp hcal hpre h28) fun _ ⟨_, h54⟩ =>
     Eventually.bind (step54 hp hfree hpre h54) fun _ h => by

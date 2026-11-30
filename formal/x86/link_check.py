@@ -15,7 +15,7 @@ OBJECT leaves undefined) is the binary's symbol's: its offset in the TLS segment
 its alignment, the offset `lake exe ingest` gives the program.
 
 A data item of a program Kraken printed (a section `.rodata.<label>`) must also sit where the binary's symbol
-`__fvd<label>` says (`build.sh`), the address `lake exe ingest` lays it out at.
+`__fvd<label>` says (`build.sh`), the address `lake exe ingest` lays it out at; one with no such symbol is a mismatch.
 
 What it trusts: the ELF reader below (after Kevaundray Wedderburn's `compare.py`, leanVM PR #837) and the PLT layout
 (each 16-byte stub after the first jumps through its `.rela.plt` slot).
@@ -181,10 +181,13 @@ def main():
         # Data: the section's bytes at the address its start lands on, which its `__fvd` symbol names.
         base = s_addr - sym["value"]
         label = sec["name"][len(".rodata."):]
-        if sec["name"].startswith(".rodata.") and label in fvd:
-            if base != fvd[label]:
+        if sec["name"].startswith(".rodata."):
+            if label not in fvd:
+                errors.append(f"{where}: {label} has no __fvd symbol in the binary")
+            elif base != fvd[label]:
                 errors.append(f"{where}: {label} at {base:#x}, its __fvd symbol at {fvd[label]:#x}")
-            at_symbol.add(label)
+            else:
+                at_symbol.add(label)
         if (sym["shndx"], base) not in checked_data:
             checked_data.add((sym["shndx"], base))
             compare(sec["name"], sym["shndx"], base)

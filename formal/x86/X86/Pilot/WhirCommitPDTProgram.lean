@@ -34,11 +34,12 @@ public import X86.Code.F.Lanes_hash_many_from_state_uninit_ef7f690a
 # `commit_words`' Merkle loop in the program
 
 `merkleTaskR`: the pool task of `MerkleTree::from_leaves` (`New_call_24`) under `NC24.R.PreR`, `hash_many`'s contract
-discharged. `whirCommitMT`: `WhirCommit.MTurnOk` (a turn of the tree's loop) at `commit_words`' address, `grow_one`
-and the task discharged; `dispatch`'s contract (`DispatchSpec D`), the task's and the zero state's labels 32-bit
-immediates, and `from_elem::<[u8; 32]>` returning a block that ends below `2^64` (`FEPostT`; `FromElemB32`'s
-contract gives the rest) hypotheses. `whirCommitWordsPDT`: the contract with `TopOk` and `BlkOk` left;
-`whirCommitWordsPDTRg`: the same with `PostRg` (the registry's entries at the entry's data bytes and `RegInv` kept).
+discharged. `whirCommitMT`: `WhirCommit.MTurnOk` (a turn of the tree's loop) at `commit_words`' address, `grow_one` and
+the task discharged; `dispatch`'s contract (now `DispatchSpecI D`, proved, from an `Amb` in the precondition), the
+task's and the zero state's labels 32-bit immediates, and `from_elem::<[u8; 32]>` returning a block that ends below
+`2^64` (`FEPostT`; `FromElemB32`'s contract gives the rest) hypotheses. `whirCommitWordsPDT`: the contract with `TopOk`
+and `BlkOk` left; `whirCommitWordsPDTRg`: the same with `PostRg` (the registry's entries at the entry's data bytes and
+`RegInv` kept).
 -/
 
 namespace X86.Pilot

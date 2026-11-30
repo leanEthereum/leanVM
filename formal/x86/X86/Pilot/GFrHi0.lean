@@ -45,10 +45,10 @@ structure A133 (K k : Nat) (m : MachineData) (n0 : Nat) (st : MachineState) : Pr
 theorem hiFirst1 {K D k : Nat} (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
     (hfr : Spec (Labels.label frL) (FoldReduce.Pre D) (FRPost D)) {m : MachineData} (h : Pre K D m) {n0 : Nat}
     (hl : IsNonce (tIn m) (bitsOf m) (frmOf m) n0) (hn0 : n0 + 1 < 2 ^ 64) {st : MachineState}
-    (hH : HF0 K k m st) : Eventually stepX (A133 K k m n0) st := by
+    (hH : HF0 K k m st) (hfs : st.data.regs.fsBase = m.regs.fsBase) : Eventually stepX (A133 K k m n0) st := by
   have hle : frmOf m / 64 ≤ n0 / 64 := Nat.div_le_div_right hl.1
   refine frStep (env := Env.ofMachine st.data [] (fun _ => 0) 0) (i := 133) h hz hfr hl hn0 hH.b10 hle
-    ⟨hH.pc, hH.ret⟩ hH.rsp hH.rdi hH.rsi hH.s16 hH.s120 hH.s128 hH.fx (ex := []) (fun _ h => by cases h)
+    ⟨hH.pc, hH.ret⟩ hfs hH.rsp hH.rdi hH.rsi hH.s16 hH.s120 hH.s128 hH.fx (ex := []) (fun _ h => by cases h)
     (fun _ h => by cases h) fun st2 hpc2 hsp2 hcs2 hF2 hws2 hres => .done _ ⟨hpc2, hH.b10, hle, hsp2,
       (hcs2 .rbx rfl).trans hH.rbx, (hcs2 .r12 rfl).trans hH.r12, (hcs2 .r13 rfl).trans hH.r13,
       (hcs2 .r14 rfl).trans hH.r14, (hcs2 .r15 rfl).trans hH.r15, (hcs2 .rbp rfl).trans hH.rbp,

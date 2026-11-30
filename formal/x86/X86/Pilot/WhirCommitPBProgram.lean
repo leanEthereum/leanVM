@@ -21,8 +21,9 @@ public import X86.Code.F.Rustc_rust_alloc_f38707ec
 
 `WhirCommit.PBOk` at `commit_words`' address (`whirCommitPB`): `__rust_alloc`, `filled`'s task (`New_call_34`),
 `from_elem::<F64>` with the registry and `RegInv` kept (`fromElemF64Rg`) and `memset` discharged, libc's allocator
-succeeding; `dispatch`'s contract (`DispatchSpec D`) a hypothesis, its frames and `from_elem`'s within the callees'
-stack `SX`, the task's label a 32-bit immediate. `whirCommitWordsPB`: the contract with `PDOk` the one step left.
+succeeding; `dispatch`'s contract a hypothesis (now `DispatchSpecI D`, proved, from an `Amb` in the precondition), its
+frames and `from_elem`'s within the callees' stack `SX`, the task's label a 32-bit immediate. `whirCommitWordsPB`: the
+contract with `PDOk` the one step left.
 -/
 
 namespace X86.Pilot

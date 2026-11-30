@@ -188,7 +188,7 @@ Rust slice's (`slice::from_raw_parts`); the registry's invariant (`Alloc.RegInv`
 memory, no entry inside another block); the null page (addresses below 4096) neither stack nor data memory; the
 pool's statics (`staticsOf`: `POOL`, `NUM_THREADS`, the thread's `IN_TASK` byte) data memory, not wrapping, pairwise
 apart and apart from the stack window, the registry, the three buffers and the image, the pool idle (`poolIdleOff`)
-and `IN_TASK` clear. -/
+and `IN_TASK` clear, and apart from every block the allocator has live (`staticsLive`). -/
 structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
   guest : BytesAt m.dmem (reg m .rdi) T.guestBytes
   guestLen : (reg m .rsi).toNat = T.guestBytes.length
@@ -229,6 +229,10 @@ structure Args [Host] (T : Target) (S : Nat) (m : MachineData) : Prop where
     Apart numThreadsAddr 8 (inTaskAddr m) 1
   poolIdle : ∀ i, poolIdleOff i → m.dmem.get? (poolAddr + BitVec.ofNat 64 i) = some 0
   inTask : m.dmem.get? (inTaskAddr m) = some 0
+  /-- The statics apart from every live block: `POOL` and `NUM_THREADS` are in `.data` and `.bss`, the `IN_TASK` byte
+  in the thread's static TLS block, which the loader maps before the allocator's first block, and the allocator
+  returns none of them. -/
+  staticsLive : ∀ q n, AllocModel.live m.dmem q = some n → ∀ a k, (a, k) ∈ staticsOf m → Apart a k q n
 
 /-- **The precondition**: the arguments, on an input where the specification does not answer `Error::Prove`. -/
 def Pre [Host] (T : Target) (S : Nat) (m : MachineData) : Prop :=
@@ -259,50 +263,6 @@ variable [XHost] [AllocModel]
 
 /-- `stable_parallel::dispatch`'s label. -/
 def dispatchLabel : Label := "_RNvCs6Asrera4wPK_15stable_parallel8dispatch"
-
-/-- **The task's entry**: `m1` enters the task that `dispatch(n_tasks, call, data)` got in `m` (RDI `n_tasks`, RSI
-`call`, RDX `data`, as the binary passes the erased `Task`) the way `Task::run(0, n_tasks)` does: `call(data, 0,
-n_tasks)` (RDI, RSI, RDX), on a stack at most `D` bytes below `m`'s, ABI-aligned, every byte above that stack as in
-`m`, DF clear. -/
-structure TaskEntry (D : Nat) (m m1 : MachineData) : Prop where
-  data : reg m1 .rdi = reg m .rdx
-  start : reg m1 .rsi = 0
-  stop : reg m1 .rdx = reg m .rdi
-  below : (stackWin D m).toNat ≤ (rspOf m1).toNat ∧ (rspOf m1).toNat + 8 ≤ (rspOf m).toNat
-  stack : StackOk m1 ((rspOf m1).toNat - (stackWin D m).toNat)
-  align : (rspOf m1).toNat % 16 = 8
-  mem : ∀ p, ¬ InRange (rspOf m1) ((rspOf m).toNat - (rspOf m1).toNat) p → m1.dmem.get? p = m.dmem.get? p
-  df : m1.df = false
-
-/-- `TaskEntry`, the dispatch entry's data memory still data memory at the task's entry. -/
-structure TaskEntryK (D : Nat) (m m1 : MachineData) : Prop where
-  toEntry : TaskEntry D m m1
-  kept : Kept m.dmem m1.dmem
-
-/-- What `dispatch` returns with: with no task, memory unchanged outside its stack window; else the memory of a
-return of the task (`TQ`) outside the window; the callee-saved registers and DF kept. -/
-def PoolPost (D : Nat) (TQ : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
-  (reg m .rdi = 0 → SameOutside m.dmem m'.dmem (InRange (stackWin D m) D)) ∧
-  (reg m .rdi ≠ 0 → ∃ m2, TQ m m2 ∧ ∀ p, ¬ InRange (stackWin D m) D p → m'.dmem.get? p = m2.dmem.get? p) ∧
-  (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df
-
-/-- The window's data memory is still data memory at the return. -/
-def WinKept (D : Nat) (m m' : MachineData) : Prop :=
-  ∀ p, InRange (stackWin D m) D p → (m.dmem.get? p).isSome → (m'.dmem.get? p).isSome
-
-/-- **The pool's single-thread contract as the program theorems state it** (`stable_parallel::dispatch`, with `D` bytes
-of stack), not an assumption of the statement: `dispatch` is the program's code, whose inline path (thread count at most
-1 or at most one task, `IN_TASK` clear) is to meet it from such an entry. For any task whose function, entered as
-`Task::run(0, n_tasks)` enters it with the dispatch entry's data memory kept (`TaskEntryK`), returns with `TQ m`,
-`dispatch` returns with the memory of some such return outside its stack window, the window's data memory kept, the
-callee-saved registers and DF kept; with no task, memory unchanged outside the window. It quantifies over every `TQ` the
-task meets, so it states one run of the task over the whole range `0..n_tasks`, not the pool's multithreaded runs over
-ranges tiling it. -/
-def PoolContractK (D : Nat) : Prop :=
-  ∀ (P : MachineData → Prop) (TQ : MachineData → MachineData → Prop),
-    (∀ m, P m → StackOk m D ∧ m.df = false) →
-    (∀ m, P m → reg m .rdi ≠ 0 → Spec (Int64.ofBitVec (reg m .rsi)) (TaskEntryK D m) (fun _ m2 ↦ TQ m m2)) →
-    Spec (Labels.label dispatchLabel) P (fun m m' ↦ PoolPost D TQ m m' ∧ WinKept D m m')
 
 /-- **Everything the end statement assumes**: libc's allocator; the allocator model's stack within
 `allocStackBytes`, its live blocks below `2^47` and above the null page, its registry nonempty and above the null

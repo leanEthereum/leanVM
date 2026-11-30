@@ -10,10 +10,13 @@ public import X86.Cfg.PoolDefs
 
 `dispatch(n_tasks, call, data)` (`crates/stable_prover/parallel/src/lib.rs`, the erased `Task` passed as RSI `call`,
 RDX `data`) runs `call(data, s, e)` (RDI, RSI, RDX) over ranges `s..e` tiling `0..n_tasks` and returns when every
-range is done. It is an external label of the ingested program, so a caller takes its contract as a hypothesis,
-`DispatchSpec D` (`D` the bytes of stack `dispatch`'s own frames take): for every task `Family` the caller describes
-at the entry `m` (the task's stack `S`, the inputs `ro`, range `s..e`'s outputs `out`, its result `post`),
-`Spec (label dispatch) (Pre D F) (Post D F)`.
+range is done. `DispatchSpec D` (`D` the bytes of stack `dispatch`'s own frames take) is its contract from any entry:
+for every task `Family` the caller describes at the entry `m` (the task's stack `S`, the inputs `ro`, range `s..e`'s
+outputs `out`, its result `post`), `Spec (label dispatch) (Pre D F) (Post D F)`. `dispatch` is the program's code, and
+on the single-thread machine `DispatchSpec` is false of it (from an entry with `IN_TASK` set it runs `ud2`; with two
+threads and two tasks or more it calls `pthread_create`, which has no contract there): it is the interface the
+concurrency layer targets (below). On one thread a caller uses `DispatchSpecI` (`DispatchInline`), the same contract
+from entries with `PoolInline.InlineEntry`, which the code meets (`dispatchSpecI_of`), at a call by `dispatch_stepI`.
 
 * `Pre D F m`: `D + S` bytes of stack, ABI-aligned, DF clear, the window apart from the footprint; outputs within the
   whole range's, apart from the inputs and pairwise (`TileDisjoint`); and `Tasks F m`: for every range, the task's
@@ -23,7 +26,7 @@ at the entry `m` (the task's stack `S`, the inputs `ro`, range `s..e`'s outputs 
 * `Post D F m m'`: the join (`Joined`: for some tiling, each range has a run from an entry `TaskIn` to a `TaskOut`
   whose outputs `m'` holds), every byte outside the outputs and the window as it was, `Saved`.
 
-A caller applies it at the call by `dispatch_step` (its `CallFrame` carried), builds `Tasks` from the task's Program
+`dispatch_step` applies it at a call (its `CallFrame` carried); a caller builds `Tasks` from the task's Program
 theorem by `tasks_of`, and turns the join into its whole-range result by `Joined.each` (additivity: from each range's
 post over a tiling, a fact per index local to the outputs).
 

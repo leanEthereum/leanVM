@@ -34,19 +34,11 @@ public import X86.Pilot.ConstraintsProveFoldHPost
 /-!
 # `constraints::prove`: the steps left
 
-`Steps` with `EntryOk` (`ConstraintsProveEntry.entryOk`), `MaxOk` (`ConstraintsProveMax.maxOk`), `AllocOk`
-(`ConstraintsProveAlloc.allocOk`), `InitOk` (`ConstraintsProveInit.initOk`), `SetupOk`
-(`ConstraintsProveSetup.setupOk`), `RoundHeadOk` (`ConstraintsProveRoundHead.roundHeadOk`), `CombineOk`
-(`ConstraintsProveCombine.combineOk`), `AccumOk` (`ConstraintsProveAccum3.accumOk`), `ShrinkOk`
-(`ConstraintsProveShrink.shrinkOk`), `PolyOk` (`ConstraintsProvePoly7.polyOk`) and `FreeOk`
-(`ConstraintsProveFree.freeOk`) proved, `BindOk` from `FoldOk` and `TailOk` (`ConstraintsProveBind1.bindOk_of`, a
-table not joined and `TailOk` (`ConstraintsProveTail2.tailOk`) proved), `FoldOk` from `FoldHeadOk` (to `fold_state`'s
-`dispatch` return; `ConstraintsProveFoldH.foldHeadOk_of` from `ConstraintsProveFoldHPre.preOk` and
-`ConstraintsProveFoldHPost.postOk_of`, which leaves the tasks' values, `ValsOk`) and `FoldTailOk`
-(`ConstraintsProveFoldDefs.foldOk_of`), `FoldTailOk` off eight rows proved
-(`ConstraintsProveFoldTail1.tailN`), at eight rows from `To718Ok` (`ConstraintsProveFold3u.to718Ok`), `To722Ok`
-(`ConstraintsProveFold3b.to722Ok`) and `From722Ok` (`ConstraintsProveFold3c.from722Ok`) by
-`ConstraintsProveFold3Defs.fold3_of`: the steps not yet proved, and the whole from them.
+`StepsLeft`: the steps of `ConstraintsProveSteps.Steps` not proved before the switch to the verification-stabilized
+binary (`TableOk`, the values `fold_state`'s tasks leave (`ValsOk`), `EvalOk`). The switch retired the proofs of the
+other steps and the composition; what remains of the fold is `ConstraintsProveFoldHPre.preOk`,
+`ConstraintsProveFoldHPost.postOk_of`, `ConstraintsProveFoldDefs.foldOk_of` and `ConstraintsProveFold3Defs.fold3_of`,
+lemmas about the old code that no program theorem uses.
 -/
 
 namespace X86.Pilot.ConstraintsProveSteps
