@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.SweepHint13Program
+public import X86.Pilot.SweepHint15Program
 public import X86.Pilot.SweepHint10Program
 public import X86.Pilot.SweepHint9Program
 public import X86.Pilot.SweepHint8Program
@@ -12,8 +12,7 @@ public import X86.Pilot.SweepHint2Program
 # `cpu::execute::apply_hint` over its arms
 
 `hintBP`, `hintQ`: each arm's precondition and postcondition by the hint's tag (`RHint`'s variants in order).
-`applyHintArms`: `apply_hint` in the program with the proved arms discharged; the bodies of arms 1 (`AllocFrames`), 3
-(`AllocDyn`) and 4 (`AllocArm`) are still hypotheses, under their own `BP` and `Q`.
+`applyHintArms`: `apply_hint` in the program, every arm discharged.
 -/
 
 namespace X86.Pilot.AHxAr
@@ -23,12 +22,12 @@ namespace X86.Pilot.AHxAr
 variable [XHost] [AllocModel]
 
 /-- Arm `t`'s precondition. -/
-def hintBP (BP1 BP3 BP4 : MachineData → Prop) : Nat → MachineData → Prop
+def hintBP : Nat → MachineData → Prop
   | 0 => ApplyHint.Frame.BP
-  | 1 => BP1
+  | 1 => AHxAf.BP
   | 2 => BP2
-  | 3 => BP3
-  | 4 => BP4
+  | 3 => AHxAd.BP
+  | 4 => AHxAa.BP
   | 5 => AHxCa.BP
   | 6 => AHxWit.BP
   | 7 => AHxWh.BP
@@ -43,12 +42,12 @@ def hintBP (BP1 BP3 BP4 : MachineData → Prop) : Nat → MachineData → Prop
   | _ => fun _ => False
 
 /-- Arm `t`'s postcondition. -/
-def hintQ (Q1 Q3 Q4 : MachineData → MachineData → Prop) : Nat → MachineData → MachineData → Prop
+def hintQ : Nat → MachineData → MachineData → Prop
   | 0 => ApplyHint.Frame.Q
-  | 1 => Q1
+  | 1 => AHxAf.Q
   | 2 => Q2
-  | 3 => Q3
-  | 4 => Q4
+  | 3 => AHxAd.Q
+  | 4 => AHxAa.Q
   | 5 => AHxCa.Q
   | 6 => AHxWit.Q
   | 7 => AHxWh.Q
@@ -71,21 +70,17 @@ namespace X86.Pilot
 @[expose] public section
 
 /-- **`cpu::execute::apply_hint`** at its address in the program: arm `t`'s postcondition at the hint's tag `t` under
-the dispatch's and the arm's preconditions, the arms 1, 3 and 4 given. -/
-theorem applyHintArms [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    {BP1 BP3 BP4 : MachineData → Prop} {Q1 Q3 Q4 : MachineData → MachineData → Prop}
-    (h1 : ApplyHint.BodyOk X86.Code.F.Execute_apply_hint.offset 1 BP1 Q1)
-    (h3 : ApplyHint.BodyOk X86.Code.F.Execute_apply_hint.offset 3 BP3 Q3)
-    (h4 : ApplyHint.BodyOk X86.Code.F.Execute_apply_hint.offset 4 BP4 Q4) :
+the dispatch's and the arm's preconditions. -/
+theorem applyHintArms [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
     Spec (Host.addrOf X86.Code.F.Execute_apply_hint.offset)
-      (fun m => ApplyHint.Pre m ∧ AHxAr.hintBP BP1 BP3 BP4 (ApplyHint.tagOf m) m)
-      (fun m m' => AHxAr.hintQ Q1 Q3 Q4 (ApplyHint.tagOf m) m m') :=
+      (fun m => ApplyHint.Pre m ∧ AHxAr.hintBP (ApplyHint.tagOf m) m)
+      (fun m m' => AHxAr.hintQ (ApplyHint.tagOf m) m m') :=
   applyHint h fun t ht => match t, ht with
     | 0, _ => applyHintFrame h hlibc
-    | 1, _ => h1
+    | 1, _ => applyHintAllocFrames h hlibc
     | 2, _ => applyHintAlloc h hlibc
-    | 3, _ => h3
-    | 4, _ => h4
+    | 3, _ => applyHintAllocDyn h hlibc
+    | 4, _ => applyHintAllocArm h hlibc
     | 5, _ => applyHintCellAddr h hlibc
     | 6, _ => applyHintWit h hlibc
     | 7, _ => applyHintWitHeap h hlibc
