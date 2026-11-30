@@ -92,9 +92,10 @@ variable [XHost]
 
 /-- The precondition: the stack below the return address (`Stk 1400`), aligned as at a call; no challenge held, at
 most four scalars pending; the transcript's 360 bytes data memory, not wrapping, apart from the registry and the stack;
-read only: the proof record (48 bytes), every stream scalar, every Merkle opening's header and paths, `keccak_f`'s
-tables, `derive_config`'s table (nonnull) and, at an admitted shape, the query counts' slice, each count from 1 to
-`2 ^ 20` (the binary's table; `sample_queries` needs `8 count` below `isize::MAX`). -/
+read only: the proof record (48 bytes), every stream scalar, every Merkle opening's header and paths (an empty paths
+vector dangling at 8, its alignment), `keccak_f`'s tables, `derive_config`'s table (nonnull) and, at an admitted shape,
+the query counts' slice, each count from 1 to `2 ^ 20` (the binary's table; `sample_queries` needs `8 count` below
+`isize::MAX`). -/
 structure Pre (m : MachineData) : Prop where
   stk : Stk 1400 m
   al : (rspOf m).toNat % 16 = 8
@@ -110,6 +111,7 @@ structure Pre (m : MachineData) : Prop where
   hd : ∀ o < (wpOf m).oc, RO m ((wpOf m).hd o) 24
   hdP : ∀ o < (wpOf m).oc, Apart ((wpOf m).hd o) 24 (prOf m) 48
   pp : ∀ o < (wpOf m).oc, RO m ((wpOf m).pp o) (56 * (wpOf m).pl o)
+  ppE : ∀ o < (wpOf m).oc, (wpOf m).pl o = 0 → (wpOf m).pp o = 8
   rc : RO m (tbl rcL) 192
   rcAt : BytesAt m.dmem (tbl rcL) rcBytes
   rcLo : (tbl rcL).toNat < 2 ^ 32
@@ -436,13 +438,15 @@ structure QB (m : MachineData) (q : BitVec 64) (qs : List (BitVec 64)) (d : Data
   ag : Apart q (8 * qs.length) base size
   fr : ∀ i < 8 * qs.length, m.dmem.get? (q + BitVec.ofNat 64 i) = none
   vals : ∀ t < qs.length, X86.word d (q + BitVec.ofNat 64 (8 * t)) = qs.getD t 0
+  al : q.toNat % 8 = 0
 
 omit [XHost] in
 theorem QB.keep {m : MachineData} {q : BitVec 64} {qs : List (BitVec 64)} {d1 d2 : DataMem} (h : QB m q qs d1)
     (hK : KeepH m d1 d2) (hk : Kept d1 d2) : QB m q qs d2 :=
   ⟨h.nz, (hK.2 q).trans h.live, h.map.of_kept hk, h.nw, h.ag, h.fr, fun t ht => (word_congr fun j hj => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-    exact hK.1 _ (h.fr _ (by omega)) (nin0 h.nw base_nw h.ag (Nat.le_refl _) (by omega))).trans (h.vals t ht)⟩
+    exact hK.1 _ (h.fr _ (by omega)) (nin0 h.nw base_nw h.ag (Nat.le_refl _) (by omega))).trans (h.vals t ht),
+    h.al⟩
 
 theorem QB.xt {m : MachineData} (hpre : Pre m) {q : BitVec 64} {qs : List (BitVec 64)} {d1 d2 : DataMem}
     (h : QB m q qs d1) {X : BitVec 64 → Prop} (hf : SameOutside d1 d2 X) (hX : ∀ q, X q → XT m q)

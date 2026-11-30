@@ -77,7 +77,7 @@ def S178 : SState := init [280] [(.rsp, .ptr 0 8)]
 def S180 : SState := init [280] [(.rsp, .ptr 0 8)]
 /-- Walk `w185` from directive 185, `cmpq $-1, %rax`; regions 1 at `.bin .add .W64 (.load 0 16 8) (.bin .mul .W64
 (.load 0 48 8) (.lit 8))` -8. -/
-def S185 : SState := (init [280, 16] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.load 0 16 8) (.bin .mul .W64
+def S185 : SState := (init [280, 8] [(.rsp, .ptr 0 8)]).withAlias (.bin .add .W64 (.load 0 16 8) (.bin .mul .W64
     (.load 0 48 8) (.lit 8))) 1 8
 /-- Walk `w189` from directive 189, `.LWhir_replay_whir_6:`. -/
 def S189 : SState := init [280] [(.rsp, .ptr 0 8)]
@@ -365,15 +365,15 @@ theorem w180_ok : (csOk w180.S0 && keeps w180.S0 [.rax, .rcx, .rdx, .rsi, .rdi, 
 
 theorem w185_ok : (csOk w185.S0 && keeps w185.S0 [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
     w185.S0.reg .rax == some (.load 0 24 8) && w185.S0.reg .rsp == some (.ptr 0 8) && w185.S0.mem == [] &&
-    w185.S0.regions == [280, 16] && keeps w185.S1 [.rbx, .r8, .r9, .r10, .r11, .r12, .r13, .r14] &&
+    w185.S0.regions == [280, 8] && keeps w185.S1 [.rbx, .r8, .r9, .r10, .r11, .r12, .r13, .r14] &&
     w185.S1.reg .rax == some (.load 0 48 8) && w185.S1.reg .rcx == some (.load 1 0 8) &&
     w185.S1.reg .rdx == some (.load 0 32 8) && w185.S1.reg .rsi == some (.reg .r14) &&
     w185.S1.reg .rdi == some (.ptr 0 64) && w185.S1.reg .rbp == some (.load 0 32 8) &&
     w185.S1.reg .rsp == some (.ptr 0 0) && w185.S1.reg .r15 == some (.ptr 0 64) &&
-    loadSym w185.S1.mem 0 0 8 == .retAddr && writesWithin w185.S1 [(0, 0, 8)] && w185.S1.regions == [280, 16] &&
+    loadSym w185.S1.mem 0 0 8 == .retAddr && writesWithin w185.S1 [(0, 0, 8)] && w185.S1.regions == [280, 8] &&
     keeps w185.S2 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
     w185.S2.reg .rbp == some (.reg .rax) && w185.S2.reg .rsp == some (.ptr 0 8) && w185.S2.mem == [] &&
-    w185.S2.regions == [280, 16]) = true := by
+    w185.S2.regions == [280, 8]) = true := by
   decide +kernel
 
 theorem w189_ok : (csOk w189.S0 && keeps w189.S0 [.rax, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11] &&
