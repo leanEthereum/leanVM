@@ -52,7 +52,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 ## Verified leanSPHINCS notes (Linux)
 
-- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/native/rustc/asm/signatures-{x86_64,aarch64}.s`).
+- Linux `x86_64` and `aarch64` bindings execute the proved `leanSPHINCS` machine code (`formal/native/rustc/asm/signatures-{x86_64,aarch64}.s`). That assembly is generated, not committed: `formal/native/rustc/build.sh` writes it from this checkout's crates with the compiler pinned in `formal/native/rustc/rust-toolchain.toml`, and `proved_sphincs`'s build script runs it when the file is absent. Either way the file is refused unless it is the one `formal/native/rustc/SHA256SUMS` pins. Every other platform runs the ordinary Rust build of `lean_sphincs`; `formal/native/README.md` says what the proofs cover.
 - On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Gate final statically linked client binaries with `formal/native/run/check-linked-elf.py`.
 
 ## Build and test

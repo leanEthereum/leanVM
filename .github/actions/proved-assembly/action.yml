@@ -1,0 +1,25 @@
+name: Generate the proved assembly
+description: >
+  Writes formal/native/rustc/asm/*.s from this commit's Rust with the pinned compiler, and fails
+  unless it is the assembly formal/native/rustc/SHA256SUMS pins: the one the proofs are about.
+  Run after checkout in every job that builds the proofs or links the assembly on Linux.
+inputs:
+  check:
+    description: Also rebuild in two fresh trees and compare (build.sh --check).
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned compiler
+      shell: bash
+      run: |
+        toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/native/rustc/rust-toolchain.toml)
+        rustup toolchain install "$toolchain" --profile minimal \
+          --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+    - name: Write the assembly and compare it with SHA256SUMS
+      shell: bash
+      run: formal/native/rustc/build.sh
+    - name: Rebuild in two trees
+      if: inputs.check == 'true'
+      shell: bash
+      run: formal/native/rustc/build.sh --check

@@ -40,6 +40,9 @@ jobs:
             target: x64
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Stage Python license notices
         shell: bash
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
@@ -95,6 +98,9 @@ jobs:
             target: aarch64
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Use the CPU tiers' rustc wrapper
@@ -136,6 +142,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Stage Python license notices
         run: cp LICENSE-APACHE LICENSE-MIT bindings/python/
       - name: Build sdist
@@ -175,6 +184,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: wheels-windows-latest-x64
@@ -254,6 +266,9 @@ jobs:
             bundle_dir: x86_64-windows-gnu
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
@@ -284,6 +299,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           path: native
@@ -317,6 +335,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: zig-package
@@ -337,6 +358,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: zig-package
@@ -356,6 +380,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           path: native
@@ -390,6 +417,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: go-module
@@ -428,6 +458,9 @@ jobs:
       MODULE: leanvm.org/go
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: go-module
@@ -468,6 +501,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           path: native
@@ -501,6 +537,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: nim-package
@@ -535,6 +574,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: nim-package
@@ -581,6 +623,9 @@ jobs:
             build_args: --cross-compile
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
@@ -668,6 +713,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -753,6 +801,9 @@ jobs:
             package: win32-x64-msvc
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: node-packages
@@ -861,6 +912,9 @@ jobs:
             rust_targets: x86_64-pc-windows-gnu
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: llvm-tools
@@ -918,6 +972,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           path: native
@@ -1027,6 +1084,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           path: native
@@ -1065,6 +1125,9 @@ jobs:
         runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - uses: actions/download-artifact@v4
         with:
           name: dotnet-package

@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
-# The deployed signature verifiers and the no_std leanVM verifier compiled by rustc to x86-64 and AArch64 assembly.
-# `signatures.rs` exports `xmss_verify` and `sphincs_verify`; `vm/src/lib.rs` exports `leanvm_verify`.
-# `run/check.sh` links the output, byte for byte the same in every checkout.
+# The deployed signature verifiers compiled by rustc to x86-64 and AArch64 assembly: `signatures.rs` exports
+# `xmss_verify` and `sphincs_verify`. The output, `asm/*.s`, is generated and not committed (`formal/.gitignore`);
+# it is byte for byte the same on every host and in every checkout.
+#
+# `SHA256SUMS` is committed: the hashes of the assembly the proofs of this commit are about. Nothing but `--pin`
+# writes it, so a change to the Rust, the compiler or the flags that changes an instruction fails here until the
+# proofs follow.
 #
 # Usage, from anywhere:
-#   rustc/build.sh            # full asm/*.s, vm/asm/*.s and one SHA256SUMS
-#   rustc/build.sh --check    # rebuilds twice and checks hashes and committed assembly
+#   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
+#   rustc/build.sh --check    # builds twice, in two fresh trees, and compares both with SHA256SUMS (and asm/, if written)
+#   rustc/build.sh --pin      # writes asm/*.s and SHA256SUMS: after a change that moves the assembly, with the proofs
 #
-# Needs rustup with the toolchain of `rust-toolchain.toml` and the four targets below (`rustup target add`).
+# Needs rustup with the toolchain of `rust-toolchain.toml` and the two targets below (`rustup target add`).
 #
 # Plain rustc, not cargo: cargo derives each crate's `-C metadata` (which every symbol name hashes) from the
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
@@ -83,9 +88,29 @@ build() {
   ) >"$out/SHA256SUMS"
 }
 
+# matches_pin OUT WHAT: OUT's hashes are SHA256SUMS'.
+matches_pin() {
+  if diff "$here/SHA256SUMS" "$1/SHA256SUMS" >&2; then
+    return 0
+  fi
+  echo "$2: the assembly is not the one SHA256SUMS pins (above: pinned <, built >)." >&2
+  echo "The proofs are about the pinned assembly. If the Rust, the compiler or the flags were meant to change," >&2
+  echo "see formal/native/README.md, \"The assembly is generated, not committed\"." >&2
+  return 1
+}
+
 case ${1:-} in
-  "")
-    build "$root" "$here"
+  "" | --pin)
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    build "$root" "$scratch"
+    if [ "${1:-}" = --pin ]; then
+      cp "$scratch/SHA256SUMS" "$here/SHA256SUMS"
+    else
+      matches_pin "$scratch" "$root"
+    fi
+    mkdir -p "$here/asm"
+    cp "$scratch"/asm/*.s "$here/asm/"
     cat "$here/SHA256SUMS"
     ;;
   --check)
@@ -99,23 +124,25 @@ case ${1:-} in
         cp -R "$root/$path" "$tree/$path"
       done
       build "$tree" "$tree.artifacts"
-      if diff "$here/SHA256SUMS" "$tree.artifacts/SHA256SUMS"; then
+      if matches_pin "$tree.artifacts" "$tree"; then
         echo "$tree: identical to SHA256SUMS"
       else
-        echo "$tree: DIFFERS from SHA256SUMS" >&2
         status=1
       fi
-      for asm in asm; do
-        if ! diff -r "$here/$asm" "$tree.artifacts/$asm"; then
-          echo "$tree/$asm: DIFFERS from committed assembly" >&2
-          status=1
-        fi
-      done
     done
+    # The assembly written here, if any, is the pinned one too.
+    if [ -d "$here/asm" ]; then
+      if (cd "$here" && sha256sum -c --quiet SHA256SUMS); then
+        echo "$here/asm: identical to SHA256SUMS"
+      else
+        echo "$here/asm: DIFFERS from SHA256SUMS; run rustc/build.sh" >&2
+        status=1
+      fi
+    fi
     exit $status
     ;;
   *)
-    echo "usage: $0 [--check]" >&2
+    echo "usage: $0 [--check | --pin]" >&2
     exit 2
     ;;
 esac

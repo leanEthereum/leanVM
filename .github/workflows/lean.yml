@@ -473,16 +473,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang llvm gdb
       - name: Forbid proof escapes
         run: python3 -I formal/tools/escape-scan.py formal/native
-      # The proofs are about `rustc/asm/*.s`, which `rustc/build.sh` writes from the three crates and the
-      # entry crate beside it. `--check` rebuilds it in two trees with the pinned compiler and compares
-      # both with the committed assembly and `SHA256SUMS`, so the proved instructions are the ones this
-      # commit's Rust compiles to.
-      - name: Check the proved assembly is what this commit's Rust compiles to
-        run: |
-          toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' formal/native/rustc/rust-toolchain.toml)
-          rustup toolchain install "$toolchain" --profile minimal \
-            --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
-          formal/native/rustc/build.sh --check
+      # The proofs are about `rustc/asm/*.s`, which is not committed: `rustc/build.sh` writes it from this
+      # commit's three crates and the entry crate with the pinned compiler, and fails unless it is the
+      # assembly `rustc/SHA256SUMS` pins. `check` builds it again in two fresh trees.
+      - uses: ./.github/actions/proved-assembly
+        with:
+          check: "true"
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4

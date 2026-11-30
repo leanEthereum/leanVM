@@ -1,5 +1,9 @@
 //! Build script that verifies, assembles, and localizes the proved leanSPHINCS assembly on Linux.
 //!
+//! The assembly is not committed: `formal/native/rustc/build.sh` generates it from the crates of this
+//! checkout, and this script runs it when the file is absent. Either way the file is compared with
+//! the committed `SHA256SUMS`, the hashes of the assembly the proofs are about, before it is used.
+//!
 //! Platform notes for Linux `AArch64` consumers:
 //! - `signatures-aarch64.s` does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI`
 //!   notes. Direct `bl` calls from Rust wrappers work; indirect calls under enforced BTI require care.
@@ -39,6 +43,21 @@ fn main() {
 
     println!("cargo:rerun-if-changed={}", sha_path.display());
     println!("cargo:rerun-if-changed={}", asm_path.display());
+
+    // The assembly is generated from the crates, not committed: `build.sh` writes it, and refuses
+    // one that is not the assembly `SHA256SUMS` pins, the one the proofs are about.
+    if !asm_path.exists() {
+        let build_sh = rustc_dir.join("build.sh");
+        let generated = Command::new("bash").arg(&build_sh).status();
+        assert!(
+            matches!(generated, Ok(status) if status.success()),
+            "{} is generated and absent, and {} did not write it ({generated:?}). It needs rustup \
+             with the toolchain of formal/native/rustc/rust-toolchain.toml and the targets \
+             x86_64-unknown-linux-musl and aarch64-unknown-linux-musl; see formal/native/README.md.",
+            asm_path.display(),
+            build_sh.display(),
+        );
+    }
 
     verify_sha256(&sha_path, asm_rel, &asm_path);
 

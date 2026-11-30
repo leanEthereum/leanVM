@@ -14,8 +14,8 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
+      - formal/native/rustc/**
+      - .github/actions/proved-assembly/**
       - formal/native/run/check-linked-elf.py
       - .github/workflows/bindings-ci.yml
   pull_request:
@@ -28,8 +28,8 @@ on:
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
-      - formal/native/rustc/asm/**
-      - formal/native/rustc/SHA256SUMS
+      - formal/native/rustc/**
+      - .github/actions/proved-assembly/**
       - formal/native/run/check-linked-elf.py
       - .github/workflows/bindings-ci.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
@@ -48,6 +48,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -113,6 +116,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       # A Windows host cannot run the wrapper.
       - name: Use the CPU tiers' rustc wrapper
         if: runner.os != 'Windows'
@@ -153,6 +159,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -193,6 +202,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       - uses: actions/setup-java@v5
         with:
@@ -220,6 +232,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -256,6 +271,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -283,6 +301,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
       - name: Use the CPU tiers' rustc wrapper
         run: echo "RUSTC_WRAPPER=$GITHUB_WORKSPACE/scripts/tier-rustc" >> "$GITHUB_ENV"
 
@@ -360,6 +381,9 @@ jobs:
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       # llvm-tools strips the LLVM bitcode Go refuses from the archive.
       - uses: dtolnay/rust-toolchain@stable
@@ -413,6 +437,9 @@ jobs:
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       - uses: actions/download-artifact@v4
         with:
@@ -448,6 +475,9 @@ jobs:
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       - uses: actions/download-artifact@v4
         with:
@@ -521,6 +551,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      # The proved assembly is generated, not committed (formal/native/README.md).
+      - uses: ./.github/actions/proved-assembly
+        if: runner.os == 'Linux'
 
       - uses: actions/download-artifact@v4
         with:

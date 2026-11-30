@@ -134,3 +134,7 @@ __pycache__/
 /lean_vm/LeanVM/Guest/CoreMode/GlueG.lean
 /lean_vm/LeanVM/Guest/CoreMode/Pack/
 /lean_vm/LeanVM/Guest/CoreMode/Pows/
+
+# What `native/rustc/build.sh` writes from the crates: never committed, generated before a build.
+# `native/rustc/SHA256SUMS` pins it.
+/native/rustc/asm/
