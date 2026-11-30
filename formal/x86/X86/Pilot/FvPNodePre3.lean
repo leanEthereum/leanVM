@@ -34,7 +34,7 @@ structure NIn (m : MachineData) (d : DataMem) (c : CompiledV) (r : InputW) : Pro
 def NodeX (M : Ms) (K Kn : Nat) : Prop :=
   ∀ (m d mn : MachineData) (c : CompiledV) (r : InputW), Pre K Kn M m → AtCall m d.dmem mn → Kept m.dmem d.dmem →
     SameOutside m.dmem d.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) →
-    compiledOf (guestOf m) = some c → decodeW (inputOf m) = some r → NIn m d.dmem c r → NXd M m d c r →
+    compiledOf (guestOf m) = some c → decodeW (varsOf c) (inputOf m) = some r → NIn m d.dmem c r → NXd M m d c r →
     NodeXAt M Kn mn c r
 
 omit [XHost] in

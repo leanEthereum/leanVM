@@ -54,7 +54,7 @@ theorem frP_facts {d : MachineData} {p : BitVec 64} (h : PdOk K m d (frP p)) :
 
 omit [XHost] [AllocModel] in
 theorem ans_eq {m : MachineData} {c : CompiledV} {i : InputW} {o : NodeAggModel.Out}
-    (hc : compiledOf (guestOf m) = some c) (hd : decodeW (inputOf m) = some i)
+    (hc : compiledOf (guestOf m) = some c) (hd : decodeW (varsOf c) (inputOf m) = some i)
     (hr : NodeAggModel.run M.F (guestOfC c) (nodeIn (progOf c) i) = some o) :
     ans M m = encodeOutput (claimsBytes o) (proofBytesO o) (oN m) := by
   unfold ans fvModel

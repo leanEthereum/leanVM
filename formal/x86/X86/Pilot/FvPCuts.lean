@@ -52,41 +52,45 @@ theorem loopTo [XHost] {C : Nat → MachineState → Prop} {Q : MachineState →
 def Got {α : Type} (R : Rd α) (m : MachineData) (P : α → List UInt8 → Prop) : Prop :=
   ∃ a rest, R.run (inputOf m) = some (a, rest) ∧ P a rest
 
+/-- The number of variables `decode` checks each child's point against: the decoded guest's (`varsOf`). -/
+def vG (m : MachineData) : Nat := ((compiledOf (guestOf m)).map varsOf).getD 0
+
 /-- The inverse rate's byte. -/
 def rateR : Rd Nat := do return ((← takeR 1).headD 0).toNat
 
 /-- The reads before the children's turn `i`: the rate, the count, children `< i`. -/
-def chPre (i : Nat) : Rd (Nat × List (ClaimsW × ProofW)) := do
+def chPre (v i : Nat) : Rd (Nat × List (ClaimsW × ProofW)) := do
   let _ ← rateR
   let n ← lenR
-  return (n, ← loopR childW i [])
+  return (n, ← loopR (childW v) i [])
 
 /-- The reads before the leanXMSS signers' turn `j`: the rate, the children, the count, signers `< j`. -/
-def xPre (j : Nat) : Rd (List (ClaimsW × ProofW) × Nat × List (List UInt8 × List UInt8 × List UInt8)) := do
+def xPre (v j : Nat) : Rd (List (ClaimsW × ProofW) × Nat × List (List UInt8 × List UInt8 × List UInt8)) := do
   let _ ← rateR
-  let cs ← childrenW
+  let cs ← childrenW v
   let n ← lenR
   return (cs, n, ← loopR (signerW 2404) j [])
 
 /-- The reads before the leanSPHINCS count. -/
-def s0Pre : Rd (List (ClaimsW × ProofW) × List (List UInt8 × List UInt8 × List UInt8)) := do
+def s0Pre (v : Nat) : Rd (List (ClaimsW × ProofW) × List (List UInt8 × List UInt8 × List UInt8)) := do
   let _ ← rateR
-  let cs ← childrenW
+  let cs ← childrenW v
   return (cs, ← signersW 2404)
 
 /-- The reads before the leanSPHINCS signers' turn `j`. -/
-def sPre (j : Nat) : Rd (List (ClaimsW × ProofW) × List (List UInt8 × List UInt8 × List UInt8) × Nat ×
+def sPre (v j : Nat) : Rd (List (ClaimsW × ProofW) × List (List UInt8 × List UInt8 × List UInt8) × Nat ×
     List (List UInt8 × List UInt8 × List UInt8)) := do
   let _ ← rateR
-  let cs ← childrenW
+  let cs ← childrenW v
   let xs ← signersW 2404
   let n ← lenR
   return (cs, xs, n, ← loopR (signerW 7740) j [])
 
 /-- The counts the loops run to (zero where the reads before them fail). -/
-def nCh (m : MachineData) : Nat := match (chPre 0).run (inputOf m) with | some ((n, _), _) => n | none => 0
-def nX (m : MachineData) : Nat := match (xPre 0).run (inputOf m) with | some ((_, n, _), _) => n | none => 0
-def nS (m : MachineData) : Nat := match (sPre 0).run (inputOf m) with | some ((_, _, n, _), _) => n | none => 0
+def nCh (m : MachineData) : Nat := match (chPre (vG m) 0).run (inputOf m) with | some ((n, _), _) => n | none => 0
+def nX (m : MachineData) : Nat := match (xPre (vG m) 0).run (inputOf m) with | some ((_, n, _), _) => n | none => 0
+def nS (m : MachineData) : Nat :=
+  match (sPre (vG m) 0).run (inputOf m) with | some ((_, _, n, _), _) => n | none => 0
 
 /-! ## What every cut keeps -/
 
@@ -129,33 +133,33 @@ def IProg (m d : MachineData) : Prop :=
 
 /-- **At 584**: children `< i` read and in the vector at 120, more to read. -/
 def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
-  IProg m d ∧ i < nCh m ∧ Got (chPre i) m fun r _ => VecOf ChildAt 160 d.dmem (fa m 120) r.2
+  IProg m d ∧ i < nCh m ∧ Got (chPre (vG m) i) m fun r _ => VecOf ChildAt 160 d.dmem (fa m 120) r.2
 
 /-- **At 1133**: the children read, leanXMSS signers `< j` in the vector at 144, more to read. -/
 def IX (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
-  IProg m d ∧ j < nX m ∧ Got (xPre j) m fun r _ =>
+  IProg m d ∧ j < nX m ∧ Got (xPre (vG m) j) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2.2
 
 /-- **At 1262**: the leanXMSS signers read. -/
 def IS0 (m d : MachineData) : Prop :=
-  IProg m d ∧ Got s0Pre m fun r _ =>
+  IProg m d ∧ Got (s0Pre (vG m)) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2
 
 /-- **At 1279**: leanSPHINCS signers `< j` in the vector at 168, more to read. -/
 def ISp (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
-  IProg m d ∧ j < nS m ∧ Got (sPre j) m fun r _ =>
+  IProg m d ∧ j < nS m ∧ Got (sPre (vG m) j) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.1 ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.2.1 ∧
       VecOf SignerAt 7804 d.dmem (fa m 168) r.2.2.2
 
 /-- **At 1480**: every read done; the trailing bytes' check next. -/
 def IEnd (m d : MachineData) : Prop :=
-  IProg m d ∧ Got inputW m fun r _ =>
+  IProg m d ∧ Got (inputW (vG m)) m fun r _ =>
     VecOf ChildAt 160 d.dmem (fa m 120) r.children ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.xmss ∧
       VecOf SignerAt 7804 d.dmem (fa m 168) r.sphincs
 
 /-- **At 1513**: the node's result at 11792. -/
 def INR (m d : MachineData) : Prop :=
-  ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
+  ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (varsOf c) (inputOf m) = some i ∧
     run M.F (guestOfC c) (nodeIn (progOf c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
 
 /-- **At 1102**: the answer is the error `e`, its index in RAX. -/

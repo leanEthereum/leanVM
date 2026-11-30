@@ -62,7 +62,7 @@ variable (M : Ms)
 (pointer, length) at 24 and 40, its capacity in RBP; the output's pointer and capacity at 256 and 264; RBX and R12 the
 encodings' vectors; pending, the encodings' buffers, then `dropsT`. -/
 def ITB (K : Nat) (m d : MachineData) : Prop :=
-  ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
+  ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (varsOf c) (inputOf m) = some i ∧
     run M.F (guestOfC c) (nodeIn (progOf c) i) = some o ∧ EncAt m d 6384 (claimsBytes o) ∧
     EncAt m d 456 (proofBytesO o) ∧
     4 + (claimsBytes o).length + (proofBytesO o).length < 2 ^ 64 ∧
@@ -127,7 +127,7 @@ R13, the rate a byte), the program, the three vectors, the heap blocks (`NF`); t
 pointer and length
 copied at 24 and 40, the rate at 80, the vectors' headers, the output); the pending drops (`dropsE`, `OwnX`). -/
 def IEndO (K : Nat) (m d : MachineData) : Prop :=
-  ∃ r rest, inputW.run (inputOf m) = some (r, rest) ∧ r.logInvRate < 256 ∧ IProg m d ∧
+  ∃ r rest, (inputW (vG m)).run (inputOf m) = some (r, rest) ∧ r.logInvRate < 256 ∧ IProg m d ∧
     VecOf ChildAt 160 d.dmem (fa m 120) r.children ∧ VecOf SignerAt 2468 d.dmem (fa m 144) r.xmss ∧
     VecOf SignerAt 7804 d.dmem (fa m 168) r.sphincs ∧ NF m d.dmem ∧
     (∀ c, compiledOf (guestOf m) = some c → NXd M m d c r) ∧ (reg d .r13).toNat = rest.length ∧
@@ -139,7 +139,7 @@ def IEndO (K : Nat) (m d : MachineData) : Prop :=
 blocks were not data memory at the entry); RBX the result's slot, RBP the children's capacity; the frame's words; the
 children, their buffer and the program pending (`OwnX`). -/
 def INRO (K Kn : Nat) (m d : MachineData) : Prop :=
-  ∃ c i mn, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
+  ∃ c i mn, compiledOf (guestOf m) = some c ∧ decodeW (varsOf c) (inputOf m) = some i ∧
     NodeAggDefs.inOf mn = nodeIn (progOf c) i ∧ progV M.F mn.dmem (NodeAggDefs.gP mn) = guestOfC c ∧
     NodeAggDefs.outOf mn = fa m 11792 ∧ rspOf mn = G m - 8#64 ∧
     Kept m.dmem mn.dmem ∧ NodeAggDefs.Post Kn M.F mn d ∧

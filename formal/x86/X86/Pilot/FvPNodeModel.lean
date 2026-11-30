@@ -8,7 +8,8 @@ public import X86.Pilot.FvPPop
 
 At the node's call, what `__aggregate_with`'s precondition asks of the model: its input (`NodeAggDefs.inOf`) is the
 model's (`nodeIn`) when the rate, the program and the three vectors are in memory and the inputs past the claims
-are (`inOf_eq`); the stacked bytecode's length is `2 ^ vars` (`pow2`); the node succeeds (`ok_of`, from `Pre.ok`).
+are (`inOf_eq`); the stacked bytecode's length is `2 ^ vars` (`pow2`), `vars` the number `decode` checks each child's
+point against (`varsOf_eq`, `pow_varsOf`); the node succeeds (`ok_of`, from `Pre.ok`).
 `NodeXAt`: what the node's call needs past 1480's facts. `decode_some` and `decode_none`: `decodeW`
 from the reads' rest.
 -/
@@ -22,12 +23,12 @@ open X86.Pilot.NodeAggCallees X86.Pilot.FvPModel X86.Pilot.FvPDefs X86.Pilot.FvP
 
 /-! ## `decode` -/
 
-theorem decode_some {inp : List UInt8} {r : InputW} {rest : List UInt8} (h : inputW.run inp = some (r, rest))
-    (h0 : rest = []) : decodeW inp = some r := by
+theorem decode_some {v : Nat} {inp : List UInt8} {r : InputW} {rest : List UInt8}
+    (h : (inputW v).run inp = some (r, rest)) (h0 : rest = []) : decodeW v inp = some r := by
   subst h0; unfold decodeW; rw [h]
 
-theorem decode_none {inp : List UInt8} {r : InputW} {rest : List UInt8} (h : inputW.run inp = some (r, rest))
-    (h0 : rest ≠ []) : decodeW inp = none := by
+theorem decode_none {v : Nat} {inp : List UInt8} {r : InputW} {rest : List UInt8}
+    (h : (inputW v).run inp = some (r, rest)) (h0 : rest ≠ []) : decodeW v inp = none := by
   unfold decodeW; rw [h]
   cases rest with
   | nil => exact absurd rfl h0
@@ -54,14 +55,23 @@ theorem pow2 {g : List UInt8} {c : CompiledV} (h : compiledOf g = some c) (i : I
   rw [ops_pow h, show 16 * 2 ^ c.ops.length.log2 = 2 ^ (c.ops.length.log2 + 4) by rw [Nat.pow_add]; omega,
     Nat.log2_two_pow]
 
+/-- **The number of variables `decode` checks the points against is the node's** (`vars`). -/
+theorem varsOf_eq (c : CompiledV) (i : InputW) : varsOf c = vars (nodeIn (progOf c) i) := rfl
+
+/-- The table's length is `2 ^ varsOf c`. -/
+theorem pow_varsOf {g : List UInt8} {c : CompiledV} (h : compiledOf g = some c) : (progOf c).nTable = 2 ^ varsOf c :=
+  pow2 h ⟨0, [], [], []⟩
+
 /-! ## The node succeeds -/
 
 /-- **The node succeeds** where the model's answer is not `Error::Prove`. -/
 theorem ok_of {M : Ms} {g inp : List UInt8} {cap : Nat} {c : CompiledV} {i : InputW} (hc : compiledOf g = some c)
-    (hi : decodeW inp = some i) (h : fvModel M g inp cap ≠ .error .prove) :
+    (hi : decodeW (varsOf c) inp = some i) (h : fvModel M g inp cap ≠ .error .prove) :
     (run M.F (guestOfC c) (nodeIn (progOf c) i)).isSome := by
   unfold fvModel at h
-  rw [hc, hi] at h
+  rw [hc] at h
+  dsimp only at h
+  rw [hi] at h
   dsimp only at h
   cases hr : run M.F (guestOfC c) (nodeIn (progOf c) i) with
   | none => rw [hr] at h; exact absurd rfl h

@@ -14,8 +14,10 @@ public import X86.Pilot.IsaFromDefs
   first, with an `AllocArm`'s sizes or a name after it (`hintsR`), nothing left, `n` a power of two at most `2^30`
   (`compiledOf`); then `Program::from` (`progOf`: the stacked bytecode's length `16 n` and its Fiat-Shamir IV, the
   words of `IsaFrom.encode` over `g_pow`'s tables `G_LOW` and `G_HIGH`);
-- the input: `decode` over `Reader` (`decodeR`), as `formal/x86_bridge`'s `X86Bridge.Decode.decodeW` states it, word
-  for word (each definition here is the bridge's of the same shape);
+- the input: `decode(input, &guest)` over `Reader` (`decodeW`), as `formal/x86_bridge`'s `X86Bridge.Decode.decodeW`
+  states it, word for word (each definition here is the bridge's of the same shape): `Reader::proof` refuses a child
+  whose point is not `varsOf c` long, the stacked bytecode's length's trailing zeros (its log: the length is a power
+  of two);
 - the node: `__aggregate_with` (`NodeAggModel.run` over `Ms.F`) on the guest as `prove` reads it (`guestOfC`) and
   the input `nodeIn` builds (the raw signers' elements laid out as the binary holds them, `xElem`, `sElem`);
 - the output: `encodeOutput` over the claims' bytes (`claimsBytes`, `AggregateClaims::to_bytes`) and the proof's
@@ -237,6 +239,10 @@ def guestOfC (c : CompiledV) : Guest :=
 
 /-! ## The input (`decode`) -/
 
+/-- `guest.stacked_bytecode().len().trailing_zeros()`, the number of variables of a child's point: the log of the
+stacked bytecode's length `16 n`, a power of two (`compiledOf`). -/
+def varsOf (c : CompiledV) : Nat := Nat.log2 (progOf c).nTable
+
 /-- A Merkle path (`MerklePath`): its leaf index, its leaf's words, its siblings' bytes. -/
 structure PathW where
   leafIndex : BitVec 64
@@ -263,12 +269,12 @@ def pathW : Rd PathW := do
 /-- The phases: a count, then each phase's paths, a count and the paths. -/
 def openingsW : Rd (List (List PathW)) := do loopR (do loopR pathW (← lenR) []) (← lenR) []
 
-/-- **`Reader::proof`**: the point, the stream, the phases. -/
-def proofW : Rd ProofW := do
+/-- **`Reader::proof`**: the point, the stream, the phases; `None` unless the point is `vars` long. -/
+def proofW (vars : Nat) : Rd ProofW := do
   let point := (← itemsR 16).map scalarW
   let stream := (← itemsR 16).map scalarW
   let openings ← openingsW
-  return ⟨point, stream, openings⟩
+  if point.length = vars then return ⟨point, stream, openings⟩ else failR
 
 /-- Claims (`AggregateClaims`): the leanXMSS and leanSPHINCS key and message bytes, the DA root's bytes. -/
 structure ClaimsW where
@@ -307,12 +313,12 @@ structure InputW where
   sphincs : List (List UInt8 × List UInt8 × List UInt8)
 
 /-- A child: its claims' bytes decoded, then its proof. -/
-def childW : Rd (ClaimsW × ProofW) := do
+def childW (vars : Nat) : Rd (ClaimsW × ProofW) := do
   let some claims := claimsFromBytesW (← bytesR) | failure
-  return (claims, ← proofW)
+  return (claims, ← proofW vars)
 
 /-- The children: a count, then each child. -/
-def childrenW : Rd (List (ClaimsW × ProofW)) := do loopR childW (← lenR) []
+def childrenW (vars : Nat) : Rd (List (ClaimsW × ProofW)) := do loopR (childW vars) (← lenR) []
 
 /-- A signer: its 32-byte key, 32-byte message and `sigLen`-byte signature. -/
 def signerW (sigLen : Nat) : Rd (List UInt8 × List UInt8 × List UInt8) := do
@@ -323,17 +329,17 @@ def signerW (sigLen : Nat) : Rd (List UInt8 × List UInt8 × List UInt8) := do
 def signersW (sigLen : Nat) : Rd (List (List UInt8 × List UInt8 × List UInt8)) := do
   loopR (signerW sigLen) (← lenR) []
 
-/-- The reads of `decode`. -/
-def inputW : Rd InputW := do
+/-- The reads of `decode`, children's points `vars` long. -/
+def inputW (vars : Nat) : Rd InputW := do
   let logInvRate := ((← takeR 1).headD 0).toNat
-  let children ← childrenW
+  let children ← childrenW vars
   let xmss ← signersW 2404
   let sphincs ← signersW 7740
   return ⟨logInvRate, children, xmss, sphincs⟩
 
-/-- **`decode`**: the input, `None` where a read fails or bytes are left. -/
-def decodeW (input : List UInt8) : Option InputW :=
-  match inputW.run input with
+/-- **`decode`**: the input, `None` where a read fails, a child's point is not `vars` long, or bytes are left. -/
+def decodeW (vars : Nat) (input : List UInt8) : Option InputW :=
+  match (inputW vars).run input with
   | some (decoded, []) => some decoded
   | _ => none
 
@@ -453,7 +459,7 @@ def fvModel (M : Ms) (guest input : List UInt8) (cap : Nat) : Except Err (List U
   match compiledOf guest with
   | none => .error .guest
   | some c =>
-    match decodeW input with
+    match decodeW (varsOf c) input with
     | none => .error .decode
     | some i =>
       match run M.F (guestOfC c) (nodeIn (progOf c) i) with
