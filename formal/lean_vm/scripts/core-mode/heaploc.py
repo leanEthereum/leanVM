@@ -17,8 +17,8 @@ arm `r`'s `okArm` into `okSel` (the arm solved at the root `arm x r`, `x`'s mono
 `lv = 1`; `sel_certs`): `Fn.«f».heap_okL`. The modules are `GenHL/` (this script's alone): the functions of a group
 of packs (`genfiles.pack_group`) share modules `GenHL/<group>/Heap<i>.lean`, each of about `GROUP_BUDGET` units; a
 function over `BUDGET` has its own,
-`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units), `Pre.lean`
-(the checks of its data alone, beside the pieces) and `Ok.lean` (the chain).
+`GenHL/<pack>/<f>/Data.lean` (its data), `Pieces<i>.lean` (its pieces' checks, of about `PIECES` units) and `Ok.lean`
+(the smallest part of the pieces, the checks of its data alone and the chain).
 
 Usage (from formal/lean_vm): python3 -I scripts/core-mode/heaploc.py [--check] [--scan] [--fn NAME,...]
 [--pack PACK,...] (`--fn` and `--pack` write the modules of those functions' groups of packs only, removing none)
@@ -2358,21 +2358,21 @@ def big(files, pack, f):
     groups, cur, acc = [], [], 0
     for ns, u, ds in f.checks():
         if cur and acc + u > PIECES:
-            groups.append(cur)
+            groups.append((acc, cur))
             cur, acc = [], 0
         cur.append((ns, ds))
         acc += u
-    groups.append(cur)
+    groups.append((acc, cur))
+    # the smallest part goes with the chain, which waits for the others
+    last = min(range(len(groups)), key=lambda i: groups[i][0])
     mods = []
-    for i, grp in enumerate(groups):
+    for i, (_, grp) in enumerate(g for j, g in enumerate(groups) if j != last):
         mods.append(lean_mod(pack, f.k, f'Pieces{i}'))
         files[os.path.join(d, f'Pieces{i}.lean')] = module(mods[-1], f'`{f.k}`\'s pieces checked, part {i}.',
                                                            {data}, [namespace(ns, ds) for ns, ds in grp])
-    # what the chain reads of the data alone, built beside the pieces, not after them
-    pre = lean_mod(pack, f.k, 'Pre')
-    files[os.path.join(d, 'Pre.lean')] = module(pre, f'`{f.k}`\'s checks of its data alone.', {data}, f.pre())
     files[os.path.join(d, 'Ok.lean')] = module(lean_mod(pack, f.k, 'Ok'), f'`{f.k}`\'s heap check by lean items.',
-                                               set(mods) | {pre}, f.chain())
+                                               set(mods) | {data},
+                                               [namespace(ns, ds) for ns, ds in groups[last][1]] + f.pre() + f.chain())
 
 
 # -- the functions

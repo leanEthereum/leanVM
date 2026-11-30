@@ -5215,7 +5215,7 @@ def fnNs (key : String) : String := s!"LeanVM.Guest.Fn.«{key}»"
 
 /-- The group holding pack `p`'s part of a family written by groups of packs (`scripts/genfiles.py`'s `pack_group`,
 of its `GROUPS`). -/
-def packGroup (p : String) : String := s!"G{packOf 8 p}"
+def packGroup (p : String) : String := s!"G{packOf 2 p}"
 
 /-- The glue module naming the index of the function whose core IR is module `m` (`CoreMode/GlueA/`, by the group of
 the pack of its core: `scripts/core-mode/glue.py`). -/
