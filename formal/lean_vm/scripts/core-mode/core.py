@@ -942,9 +942,11 @@ def loop_long(k, j, frame):
 
 def cfun_m(k, j, frame):
     """A body without calls: its core data and promised cells, the kernel's checks."""
+    post = 'CoreMode.postOk cfun.pows cfun.H cfun.post cfun.fn.body'
+    # a promised cell: the guarantees' pass checked with the heap check's (`heap.py`'s `post_ok`)
+    pre, own = ([], thm(k, 'core_post', f'{post} = true', 'post_ok')) if ROUTE[k]['post'] else ([('core_post', post)], '')
     return (cfun_def(k, j, 'hpost, [], [], false, [], []'),
-            checks(k, j, frame, f'.m1 heap_ok core_post {DK} rfl rfl rfl',
-                   pre=[('core_post', 'CoreMode.postOk cfun.pows cfun.H cfun.post cfun.fn.body')]))
+            own + checks(k, j, frame, f'.m1 heap_ok core_post {DK} rfl rfl rfl', pre=pre))
 
 
 def core_file(ks, parts):
@@ -1068,8 +1070,12 @@ def hctab_file(packs):
             'counts. -/\nnoncomputable def hcTab : List HcEnt :=\n  [%s]\n\nend\n\nend LeanVM.Guest.CoreMode\n' % items)
 
 
+ROUTE = {}
+
+
 def main(check=False):
     R = route.route_sub()
+    ROUTE.update(R)
     po = heap.pack_of()
     # by the pack of its code, by key (the pack's `coreFns`);
     # a function's heap data and pairing are in its heap pack's `Gen/<pack>/` (`heap.pack_of`)
@@ -1245,6 +1251,9 @@ def main(check=False):
                                 'by decide +kernel\n')
                     lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
                 prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
+                       # its body's statements, checked with its route's (`core_body`) where both are in this module
+                       **({'body': f'Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».core_body)'}
+                          if R[k].get('kind') != 'lc' and os.path.join(GEN, p, 'Defs.lean') not in files else {}),
                        'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
