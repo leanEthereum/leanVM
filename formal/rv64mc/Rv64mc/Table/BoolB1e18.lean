@@ -15,6 +15,11 @@
     closure's captures `Placed`, and its heap use that budget; over `cloneFormsW` and `BoolB1a.reserveBusBlockW`. At
     `build_layout`'s calls, with its capacity bound (`BuildLayoutBudB.capB`), the budget is at most `rsvK k` and the
     table's `pushC` or `pullC` (`CloneFormsBudB.srcB_eq`), below `2 ^ 30` (`BoolB1eFits.extendTrustedFits`).
+  * `tablesBF`: `tables` (175) with no abort and the Model's values, at every heap end `e₀.lowerHeap h` below an `e₀`
+    whose heap ends at `HEAP_END` (`hend`, which the functional proof needs): `BoolB1e16.tablesW` (`TablesBaseT.PostT`
+    and its heap use, at the lower end) with `LayoutP8P5m.tablesF`'s `TablesT.PostF` (each `Table` the
+    `Model.tablesRust` one's, at `e₀`) by `HoldsT.of_holds_lower`. `build_layout`'s budget (`BuildLayoutBudB.blBud`)
+    reads the clones' sizes from these values.
 
   ## Main results
 
@@ -25,6 +30,9 @@ import Rv64mc.Table.BoolB1a3
 import Rv64mc.Table.RuntimeT
 import Rv64mc.Proof.Layout.CloneFormsB
 import Rv64mc.Proof.Layout.ExtendTrustedB
+import Rv64mc.Table.BoolB1e16
+import Rv64mc.Table.LayoutP8P5m
+import Rv64mc.Proof.Runtime.RaiseB
 
 namespace Rv64mc.Table.BoolB1e18
 
@@ -73,6 +81,61 @@ theorem extendTrustedW :
 
 end
 
+section
+variable (e₀ : Env) (h : Word) (hnext : VerifierRv64.Bump.AsGlobalAlloc.Alloc.link.d_NEXT.addr = e₀.nextAddr)
+  (hend : e₀.heapEnd = 0x78000000#64) (hd : FieldT.ClmulTable e₀) (hk : HashT.KeccakTables e₀)
+  (hdk : DataRef.InData e₀ [(Verifier.Layout.FlushesKeccak.link.d_c32_b0e6f25f,
+    Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words)])
+  (hdb : DataRef.InData e₀ [(Verifier.Layout.Flushes.Bytecode.link.d_c8_d6dfd6bc,
+    Verifier.Layout.Flushes.Bytecode.d_c8_d6dfd6bc_words)])
+  (hdc : DataRef.InData e₀ [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
+    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)])
+  (hds : DataRef.InData e₀
+    [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
+      Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)])
+  (hm0 : DataRef.InData e₀ [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)])
+  (hm1 : DataRef.InData e₀ [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
+    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)])
+  (ha0 : DataRef.InData e₀ [(Verifier.Layout.FlushesArith.link.d_c16_493630ab,
+    Verifier.Layout.FlushesArith.d_c16_493630ab_words)])
+  (ha1 : DataRef.InData e₀ [(Verifier.Layout.FlushesArith.link.d_c16_1f281a4e,
+    Verifier.Layout.FlushesArith.d_c16_1f281a4e_words)])
+  (ha2 : DataRef.InData e₀ [(Verifier.Layout.FlushesArith.link.d_c48_d54022a9,
+    Verifier.Layout.FlushesArith.d_c48_d54022a9_words)])
+  (ha3 : DataRef.InData e₀ [(Verifier.Layout.FlushesArith.link.d_c72_414ecd3a,
+    Verifier.Layout.FlushesArith.d_c72_414ecd3a_words)])
+  (hdf : DataRef.InData e₀ [(Verifier.Layout.FlushesSet.link.d_c16_fd223b85,
+    Verifier.Layout.FlushesSet.d_c16_fd223b85_words)])
+  (hdd : DataRef.InData e₀ [(Verifier.Layout.FlushesDeref.link.d_c8_aae89fc0,
+    Verifier.Layout.FlushesDeref.d_c8_aae89fc0_words), (Verifier.Layout.FlushesDeref.link.d_c16_5ec0616d,
+    Verifier.Layout.FlushesDeref.d_c16_5ec0616d_words)])
+  (hd1 : DataRef.InData e₀ [(Verifier.Layout.FlushesJump.link.d_c8_f13ee6ed,
+    Verifier.Layout.FlushesJump.d_c8_f13ee6ed_words)])
+  (hd2 : DataRef.InData e₀ [(Verifier.Layout.FlushesJump.link.d_c8_23d7f42b,
+    Verifier.Layout.FlushesJump.d_c8_23d7f42b_words)])
+  (hd3 : DataRef.InData e₀ [(Verifier.Layout.FlushesJump.link.d_c8_aae89fc0,
+    Verifier.Layout.FlushesJump.d_c8_aae89fc0_words)])
+include hnext hend hd hk hdk hdb hdc hds hm0 hm1 ha0 ha1 ha2 ha3 hdf hdd hd1 hd2 hd3
+
+/-- **`tables` with no abort and the Model's values**: its no-abort contract and heap use at `e₀.lowerHeap h`, with
+    the functional postcondition at `e₀`. -/
+theorem tablesBF :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.Layout.Tables Needs.Verifier.Layout.Tables
+      (TablesB.PreB (e₀.lowerHeap h))
+      (fun regs m r' m' => (TablesBaseT.PostT (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + TablesBudB.tB) ∧
+        TablesT.PostF e₀ regs m r' m')
+      Spec.Runtime.SretVecOut :=
+  HoldsT.of_holds_lower
+    (BoolB1e16.tablesW (e₀.lowerHeap h) hnext
+      (by have := e₀.layout; show 0x78000000 ≤ e₀.staticLo.toNat; rw [hend] at this; exact this.1)
+      hd hk hdk hdb hdc hds hm0 hm1 ha0 ha1 ha2 ha3 hdf hdd hd1 hd2 hd3)
+    (LayoutP8P5m.tablesF e₀ hnext hend hd hk hdk hdb hdc hds hdf hd1 hd2 hd3 hdd hm0 hm1 ha0 ha1 ha2 ha3).holds_abort
+    fun _ _ hP hw => ⟨hP.1, hw.raise (by rw [hend]; decide)⟩
+
+end
+
 end Rv64mc.Table.BoolB1e18
 
 /-- info: 'Rv64mc.Table.BoolB1e18.cloneFormsB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -90,3 +153,7 @@ end Rv64mc.Table.BoolB1e18
 /-- info: 'Rv64mc.Table.BoolB1e18.extendTrustedW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1e18.extendTrustedW
+
+/-- info: 'Rv64mc.Table.BoolB1e18.tablesBF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1e18.tablesBF
