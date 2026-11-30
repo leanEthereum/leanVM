@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0CCutsR
-public import X86.Pilot.NewCall0CSw
+public import X86.Pilot.NewCall0CLoSt
 
 /-!
 # `New_call`: a child slot's cuts, `gen_verify`'s
@@ -74,12 +74,16 @@ structure X1932 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
 structure X1946 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1946)
   cb : CB m i d0 st
+  lo : ∃ pt c m1 d1, GS m i d0 pt st ∧ CV m d0 pt c st.data.dmem ∧ st.data.regs.get64 .r15 = BitVec.ofNat 64 c ∧ LoIn
+    m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem)
 
 /-- Back from `try_map(layout)` (1957). -/
 structure X1957 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1957)
   cb : CB m i d0 st
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
+  lo : ∃ pt c m1 d1 m2, GM m i d0 pt st.data.dmem ∧ CV m d0 pt c st.data.dmem ∧ st.data.regs.get64 .r15 = BitVec.ofNat
+    64 c ∧ LoIn m i d0 m1 ∧ LayoutOf.Post m1 d1 ∧ SameOutside d1.dmem st.data.dmem (LoX m d1.dmem) ∧ TmIn m d1.dmem m2
+    ∧ ∀ t < 3, TryMap.LayAt m2 st.data.dmem (vA m 2256 + BitVec.ofNat 64 (32 * t)) t
 
 /-- Back from `__rust_alloc` (2044). -/
 structure X2044 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

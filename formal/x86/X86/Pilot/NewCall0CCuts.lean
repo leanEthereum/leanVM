@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0CModel
+public import X86.Pilot.NewCall0CLoImg
 
 /-!
 # `New_call`: a child slot's precondition and what every cut keeps
@@ -11,8 +12,9 @@ stream scalars and Merkle openings: header, paths, leaves, siblings; Keccak-f's 
 `swL`, the bus's `pbL`, the tables' widths `twL`, `derive_config`'s `WHIR_QUERIES` table (nonnull) and its query
 counts' slices) data memory, not wrapping, apart from the stack window, the registry and the outputs (`RC`), the
 stream's scalars and the openings' headers apart from the proof record, an opening's empty paths vector dangling at 8
-or at a data byte (a block with capacity); the loaded image apart from those; `group_order`'s assertion (each group
-one run) at the child's layout. `CB`: what every cut keeps, as `NewCall0XCuts.XB` for a child.
+or at a data byte (a block with capacity); `layout_of`'s read-only objects (`RC`, pairwise apart) and its static
+flushes as the image holds them (`LoFl`); the loaded image apart from those; `group_order`'s assertion (each group one
+run) at the child's layout. `CB`: what every cut keeps, as `NewCall0XCuts.XB` for a child.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -89,6 +91,10 @@ structure PC (m : MachineData) : Prop where
   wt0 : WdcModel.T ≠ 0
   wq : ∀ t < 60, RC m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t)))
     (8 * (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t + 8))).toNat)
+  lo : ∀ o, LayoutOf.Ob.ok o → RC m (LayoutOf.oAt o).1 (LayoutOf.oAt o).2
+  loAp : ∀ o o', LayoutOf.Ob.ok o → LayoutOf.Ob.ok o' → o ≠ o' →
+    Apart (LayoutOf.oAt o).1 (LayoutOf.oAt o).2 (LayoutOf.oAt o').1 (LayoutOf.oAt o').2
+  loF : LoFl
   grp : ∀ i < nC m, ∀ sm, rpl (cIn m i) (s0 m i) = some sm →
     GrpOk (colMs (kbcOf m) (LayoutOf.placements (ksL (kbcOf m) sm))) ∧
       GrpOk (blockMs (sidesL m.dmem (kbcOf m) sm))
