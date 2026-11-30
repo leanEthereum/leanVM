@@ -152,7 +152,7 @@ Family totals are `class count/instructions`.
 | 217 | `verifier::bytecode::block_members` | 123 | D | - | - |
 | 218 | `verifier::bytecode::group_by_word` | 193 | D | - | - |
 | 219 | `verifier::bytecode::counting_sort::<usize, verifier::bytecode::bloc...` | 130 | C | Spec/Bytecode/CountingSortUsize; partial proof: two loops (Proof/Bytecode/CountingSortUsize); use CountingSortUsize.specR (Spec/Bytecode/CountingSortUsizeR): slot in the frame | - |
-| 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | D | - | - |
+| 220 | `verifier::bytecode::counting_sort::<(u64, u16), verifier::bytecode:...` | 105 | A | Table/BytecodeP8P3n `countingSortPairsW` (windowed, `CountingSortPairsW.PreF`: `CountingSortPairsT.PreT`, the slot at or above the stack pointer, the items `ps` (`ArrayAt 16 PairAt`); post `ClonePostT` and the buffer holding `Model.countingSortRust ps 256 (byteKey a3)`; from the functional total `countingSortPairsF`, `Proof/Bytecode/CountingSortPairsW`) | env |
 
 ### Verifier.Field (A 11/933, C 3/345, D 10/557)
 
