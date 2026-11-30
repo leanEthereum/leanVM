@@ -211,7 +211,7 @@ jobs:
         working-directory: formal/lean_xmss
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
+          lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity LeanXmss.theorems_hold \
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - uses: actions/upload-artifact@v4
@@ -262,7 +262,7 @@ jobs:
         working-directory: formal/lean_sphincs
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' \
+          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' Sphincs.theorems_hold \
             Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary \
             FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Save the Lake build
@@ -318,7 +318,7 @@ jobs:
         working-directory: formal/lean_da
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_da LeanDa \
+          lake env bash ../tools/axiom-footprint.sh lean_da LeanDa LeanDa.theorems_hold \
             LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_membershipSound_rpm \
             LeanDa.commitCodewords_eq_commitCells 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Save the Lake build
@@ -353,8 +353,7 @@ jobs:
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git fetch --quiet --depth=1 origin "$BASE"; then
             echo changed=true >> "$GITHUB_OUTPUT"
-          # `aggregation/Aggregation.lean` proves `Statement.Theorems` with the other projects' end theorems, so it
-          # builds all of them.
+          # aggregation's workspace builds every project leanVM imports, the schemes' and LeanDA's included.
           elif git diff --name-only "$BASE" HEAD -- formal crates guests Cargo.toml Cargo.lock .cargo/config.toml \
               .github/workflows/lean.yml | grep -q .; then
             echo changed=true >> "$GITHUB_OUTPUT"
@@ -429,11 +428,13 @@ jobs:
       # built meanwhile; the checks against the Rust started at once in the background, their Lean parts as
       # soon as their executables are built; then the build of leanVM's libraries (`aggregation`, `snark`, `isa`, `pcs`, `cost`, tests included) (`lake-build.py`, its
       # modules admitted by their recorded memory; any warning fails, and so does an axiom footprint beyond
-      # Lean's three, `Aggregation.lean`'s `#guard_msgs`), the executables, and the checks that read the build.
+      # Lean's three, the `#guard_msgs` of `Aggregation.lean`, `Snark.lean`, `Pcs.lean` and `Isa.lean`), the
+      # executables, and the checks that read the build: the axiom footprints of aggregation's, snark's and pcs's
+      # end theorems among them (`pcs` and `snark` after `aggregation`: from its build, not one of their own).
       # Each check's output is printed when all are done; any failure fails the step.
-      - name: Regenerate, build and check (check-all.sh aggregation vectors)
+      - name: Regenerate, build and check (check-all.sh aggregation pcs snark vectors)
         working-directory: formal
-        run: CHECK_ALL_BUILT="$RUNNER_TEMP/leanvm-built" ./check-all.sh aggregation vectors
+        run: CHECK_ALL_BUILT="$RUNNER_TEMP/leanvm-built" ./check-all.sh aggregation pcs snark vectors
       - name: Whether leanVM's build completed
         id: built
         if: success() || failure()

@@ -1,7 +1,7 @@
 module
 
 public import Aggregation.Guest.EndFinal
-public import Aggregation.Statement.Theorems
+public import Aggregation.Statement.LeanVmGuest
 
 /-!
 # The guest decoder as a program: from its specification to `GuestKnowledgeSoundness`
@@ -21,7 +21,7 @@ a decoding. The proofs read a decoding off an execution (`decoder : Execution gu
 From them, **`guestKnowledge_of_spec : GuestKnowledgeSoundness D`**, the decoding `decoder t`.
 For the compiled decoder `LeanVM.Cost.compiledGuestWitnessDecoder` and `decode`, both are proved
 (`Cost/DecoderSpec.lean`'s `decoderProgram_spec` with `Cost/Bounds/Guest/Budget.lean`'s
-`decoderPriceWithinBudget`; `decoderExplains_decode`), and `LeanVM.theorems_hold` takes no
+`decoderPriceWithinBudget`; `decoderExplains_decode`), and `Aggregation.theorems_hold` takes no
 hypothesis.
 -/
 

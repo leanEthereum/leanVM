@@ -45,7 +45,7 @@ globs = ["Isa.Statement.+"]
 
 [[lean_lib]]
 name = "IsaProofs"
-globs = ["Isa.+"]
+globs = ["Isa.*"]
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.

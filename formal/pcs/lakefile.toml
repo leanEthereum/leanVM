@@ -54,7 +54,7 @@ globs = ["Pcs.Statement.+"]
 
 [[lean_lib]]
 name = "PcsProofs"
-globs = ["Pcs.+"]
+globs = ["Pcs.*"]
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.

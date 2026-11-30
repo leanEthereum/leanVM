@@ -6,7 +6,7 @@ public import Snark.EndToEnd.KnowledgeSoundness
 /-!
 # The extractor program
 
-`compiledKnowledgeExtractor`, the cost-machine program `LeanVM.theorems_hold` names as the end
+`compiledKnowledgeExtractor`, the cost-machine program `Snark.theorems_hold` (`snark/Snark.lean`) names as the end
 statement's extractor (`LeanVM.extractorComputedBy`, `Snark/Statement/CostMachine.lean`): the compiled
 agreement-set extractor behind its entry (`Cost/AS/Program.lean`).
 

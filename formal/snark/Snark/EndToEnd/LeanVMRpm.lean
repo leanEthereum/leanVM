@@ -297,7 +297,7 @@ namespace LeanVM
 /-! ## The statements of `Snark/Statement/LeanVm.lean` -/
 
 -- `LeanVM.completeness_holds`, for the statement's prover `LeanVM.Prover.prove`, is proved in
--- `Aggregation/Prover/EndChild.lean` from `completeness_of_spec` (`Aggregation/Prover/EndChild.lean`).
+-- `Snark/Prover/Complete.lean` from `completeness_of_spec`.
 
 /-- Keccak-256 over the deployed Keccak-f[1600] is the deployed Keccak-256, and `common`'s
 Keccak-256 sponge over it, read on bytes. -/

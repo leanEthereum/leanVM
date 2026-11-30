@@ -170,13 +170,15 @@ build() {
   fi
 }
 
-# Check the listed declarations in the workspace that built them, or in aggregation's workspace
-# after `together`.
-axioms_in=""
+# Check the listed declarations in the workspace that built them: aggregation's after `together`, and for
+# the projects aggregation's build of leanVM's libraries built (`leanvm_built`) once it has.
+axioms_in="" leanvm_built=" "
 axioms() { bg "$1: axiom footprint" axioms_of "$@"; }
 axioms_of() {
-  local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh"; shift 2
-  (cd "${axioms_in:-$dir}" && capped lake env bash "$checker" "$dir" "$modules" "$@")
+  local dir=$1 modules=$2 checker="$PWD/tools/axiom-footprint.sh" at; shift 2
+  at=${axioms_in:-$dir}
+  case $leanvm_built in *" $dir "*) at=aggregation ;; esac
+  (cd "$at" && capped lake env bash "$checker" "$dir" "$modules" "$@")
 }
 
 # The statements: every project's `Statement/`, definitions and end statements only, importing Mathlib,
@@ -226,41 +228,45 @@ common() {
     Common.SeedDuplex.duplex_le
 }
 
-# The cost machine and its compiler: no axiom of its own to pin (its theorems are pinned where they are used,
-# `aggregation/Aggregation.lean`).
+# The cost machine and its compiler: no end theorem of its own (its theorems are pinned where they are used,
+# `snark/Snark.lean`, `aggregation/Aggregation.lean`).
 cost() {
   no_escapes cost
   cache_get cost
   build cost 'Cost'
 }
 
-# The polynomial commitment scheme: no axiom of its own to pin (its theorems are pinned where they are used,
-# `aggregation/Aggregation.lean`).
+# The polynomial commitment scheme: its end theorems (`Pcs.lean`). Built by aggregation's build of leanVM's
+# libraries instead when that ran first (`aggregation pcs`, as CI runs it).
 pcs() {
   no_escapes pcs
   cache_get pcs
   build pcs 'Pcs'
+  axioms pcs Pcs Pcs.theorems_hold
 }
 
-# The machine: no axiom of its own to pin (its theorems are pinned where they are used, `aggregation/Aggregation.lean`).
+# The machine: no end theorem; its executor's theorems are pinned in `Isa.lean`.
 isa() {
   no_escapes isa
   cache_get isa
   build isa 'Isa'
 }
 
-# The proof system; its end theorems are pinned in `aggregation/Aggregation.lean`.
+# The proof system: its end theorems and the wire encoding's (`Snark.lean`). Built by aggregation's build of
+# leanVM's libraries instead when that ran first (`aggregation snark`, as CI runs it).
 snark() {
   no_escapes snark
   cache_get snark
   build snark 'Snark'
+  axioms snark Snark Snark.theorems_hold \
+    LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
 }
 
 lean_xmss() {
   no_escapes lean_xmss
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
-  axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
+  axioms lean_xmss XmssSecurity LeanXmss.theorems_hold XmssSecurity.leanXmss_rom_adversary_bound \
     XmssSecurity.leanXmss_rpm_security
 }
 
@@ -269,7 +275,8 @@ lean_sphincs() {
   cache_get lean_sphincs
   # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
   build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  axioms lean_sphincs "Sphincs FORS" Sphincs.theorems_hold Sphincs.leanSphincsStronglyUnforgeable \
+    FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -278,7 +285,7 @@ lean_da() {
   no_escapes lean_da
   cache_get lean_da
   build lean_da '(LeanDa|PqDas)'
-  axioms lean_da LeanDa LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
+  axioms lean_da LeanDa LeanDa.theorems_hold LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm \
     LeanDa.leanDa_membershipSound_rpm LeanDa.commitCodewords_eq_commitCells
 }
 
@@ -334,6 +341,7 @@ LEANVM=(AggregationStatement AggregationProofs AggregationTests @snark/SnarkStat
   @isa/IsaStatement @isa/IsaProofs @isa/IsaTests @pcs/PcsStatement @pcs/PcsProofs @pcs/PcsTests @cost/CostStatement
   @cost/CostProofs @cost/CostTests)
 aggregation() {
+  local p
   no_escapes aggregation
   cache_get aggregation
   # the checks that need no build but their executables, during the regeneration
@@ -341,13 +349,19 @@ aggregation() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three (`Aggregation.lean`).
+  # Fails on any warning and on an axiom footprint beyond Lean's three (`Aggregation.lean`, `Snark.lean`,
+  # `Pcs.lean`, `Isa.lean`). The projects it builds are not built again, and their axioms are asked in its
+  # workspace (`leanvm_built`).
   if once "build:aggregation"; then
     step "aggregation: build leanVM's libraries, their modules admitted by memory"
     python3 -I lake-build.py aggregation "${LEANVM[@]}"
+    for p in cost pcs isa snark; do
+      once "build:$p" || true
+      once "cache:$p" || true
+      leanvm_built+="$p "
+    done
   fi
-  axioms aggregation Aggregation LeanVM.theorems_hold LeanVM.corollaries_hold \
-    LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
+  axioms aggregation Aggregation Aggregation.theorems_hold Aggregation.corollaries_hold
   executables
   # `CHECK_ALL_BUILT`: a file touched once aggregation's build is complete, for CI's cache, which keeps it whatever
   # the checks after it say (`lean.yml`)

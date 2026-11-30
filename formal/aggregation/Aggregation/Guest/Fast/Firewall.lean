@@ -27,7 +27,9 @@ open Lean Elab Command in
     `Aggregation.Guest.B1.Sig.SphincsSound,
     `Aggregation.Guest.B1.VerifySub, `Aggregation.Guest.B1.Main.SoundV, `Aggregation.Guest.B1.Main.Interface,
     `Snark.Cost, `Aggregation.Cost, `Aggregation.Guest.End, `Aggregation.Guest.EndFinal, `Aggregation.Statement.Theorems,
-    `Aggregation.Statement.Corollaries]
+    `Aggregation.Statement.Corollaries,
+    `Snark.Statement.Theorems, `Pcs.Statement.Theorems,
+    `LeanXmss.Statement.Theorems, `Sphincs.Statement.Theorems, `LeanDa.Statement.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     forbidden.any (·.isPrefixOf m) || ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)
   unless reached.isEmpty do

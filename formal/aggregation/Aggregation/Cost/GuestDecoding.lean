@@ -1,7 +1,7 @@
 module
 
 public import Snark.Cost.Encoding
-public import Aggregation.Statement.Theorems
+public import Aggregation.Statement.LeanVmGuest
 
 /-!
 # The encoding of a guest decoding is injective

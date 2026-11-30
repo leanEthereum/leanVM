@@ -24,7 +24,8 @@ open Lean Elab Command in
     `Aggregation.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Aggregation.Statement.LeanVmGuest, `Snark.Statement.Prover, `Pcs.Statement.Prover,
     `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Snark.Statement.CostMachine, `Cost,
-    `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
+    `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries,
+    `Snark.Statement.Theorems, `Pcs.Statement.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide)) &&

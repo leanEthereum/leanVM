@@ -1,17 +1,20 @@
 module
 
 public import Aggregation.Statement.Theorems
+public import Snark.Statement.Theorems
 
 /-!
 # Corollaries
 
-End statements that follow from `Aggregation.Statement.Theorems`, stated in their composed form: what an
-accepted proof of the leanISA guest program establishes (`AggregateSound`), and that the guest's
-prover, run on a node's statement and witness, makes a proof the verifier accepts
-(`GuestProverComplete`). `lean_vm` proves
-`LeanVM.corollaries_of_theorems`, that `Aggregation.Statement.Theorems` implies `Aggregation.Statement.Corollaries` for the
-same extractor and decoder programs, from the fields of `Theorems` alone, and
-`LeanVM.corollaries_hold`. A reviewer who trusts `Theorems` need not read this file.
+End statements that follow from leanVM's end theorems (`Snark.Statement.Theorems`,
+`Snark/Statement/Theorems.lean`) and the guest's (`Aggregation.Statement.Theorems`,
+`Theorems.lean`), stated in their composed form: what an accepted proof of the leanISA guest
+program establishes (`AggregateSound`), and that the guest's prover, run on a node's statement and
+witness, makes a proof the verifier accepts (`GuestProverComplete`). `aggregation/Aggregation.lean`
+proves `Aggregation.corollaries_of_theorems`, that the two bundles imply
+`Aggregation.Statement.Corollaries` for the same extractor and decoder programs, from their fields
+alone, and `Aggregation.corollaries_hold`. A reviewer who trusts the two bundles need not read this
+file.
 -/
 
 @[expose] public section
@@ -96,10 +99,10 @@ def GuestProverComplete : Prop :=
 
 end LeanVM.Guest.Completeness
 
-namespace Statement
+namespace Aggregation.Statement
 
-/-- **The corollaries**, each following from `Theorems`, for the same extractor and decoder
-programs (two parameters of the same type: every use names them). -/
+/-- **The corollaries**, each following from `Snark.Statement.Theorems` and `Theorems`, for the
+same extractor and decoder programs (two parameters of the same type: every use names them). -/
 structure Corollaries
     (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.Cost.MachineProgram) : Prop where
   /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed seed,
@@ -117,6 +120,6 @@ structure Corollaries
   (`GuestProverComplete`). -/
   guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
-end Statement
+end Aggregation.Statement
 
 end

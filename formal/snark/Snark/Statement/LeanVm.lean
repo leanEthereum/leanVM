@@ -25,7 +25,7 @@ edge (`Common.runWithRandomPermutation`).
 
 **Knowledge soundness** is stated for a straight-line extractor (`StraightLineExtractor`), which
 reads the statement, the proof and the adversary's transcript, and nothing else;
-`Aggregation.Statement.Theorems` states it for the extractor a cost-machine program computes
+`Snark.Statement.Theorems` (`Theorems.lean`) states it for the extractor a cost-machine program computes
 (`LeanVM.extractorComputedBy`, `CostMachine.lean`). **Completeness** is stated for one honest
 prover, `LeanVM.Prover.prove` (`Snark/Statement/Prover/Prove.lean`). A proof is the Rust verifier's
 `Proof`; its wire encoding is a compression layer, formalized in `lean_vm` (`statement.tex`).

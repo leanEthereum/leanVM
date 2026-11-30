@@ -19,7 +19,8 @@ open Lean Elab Command in
     `Snark.Extraction, `Snark.Verifier, `Snark.Bridges, `Snark.Facts.Verifier, `Aggregation.Guest.Logic,
     `Aggregation.Guest.Bytecode, `Snark.Prover, `Isa.Execute, `Aggregation.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Snark.Statement.LeanVm,
     `Aggregation.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
-    `Snark.Statement.CostMachine, `Cost, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries]
+    `Snark.Statement.CostMachine, `Cost, `Aggregation.Statement.Theorems, `Aggregation.Statement.Corollaries,
+    `Snark.Statement.Theorems, `Pcs.Statement.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide)) &&

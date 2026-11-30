@@ -2,7 +2,7 @@ module
 
 public import Aggregation.Cost.Decoder.Log
 public import Aggregation.Guest.B1.Sig.Bytes
-public import Aggregation.Statement.Theorems
+public import Aggregation.Statement.LeanVmGuest
 import all Aggregation.Guest.B1.Sig.Interface
 import all Aggregation.Guest.B1.Main.Interface
 import Aggregation.Guest.ValRef

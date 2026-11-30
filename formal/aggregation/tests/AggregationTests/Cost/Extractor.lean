@@ -1,6 +1,6 @@
 import Aggregation.Cost.FastLibGuest
 import Aggregation.Guest.Fast.Sphincs
-import Aggregation.Statement.Theorems
+import Aggregation.Statement.LeanVmGuest
 import Snark.Cost.Efficient
 import Snark.Cost.KnowledgeExtractor
 import Snark.Cost.Extractor.Transcript

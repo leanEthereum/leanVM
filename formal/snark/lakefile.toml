@@ -77,7 +77,7 @@ globs = ["Snark.Statement.+"]
 
 [[lean_lib]]
 name = "SnarkProofs"
-globs = ["Snark.+"]
+globs = ["Snark.*"]
 
 [[lean_lib]]
 # Tests deliberately load full module bodies for kernel evaluation and axiom inspection.

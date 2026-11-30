@@ -1,4 +1,5 @@
 import LeanDa.End
+import LeanDa.Statement.Theorems
 import LeanDa.SimWorld
 import LeanDa.Commitment
 import LeanDa.Subspace
@@ -35,8 +36,9 @@ them.
 
 Each proves a proposition of `LeanDa/Statement/LeanDa.lean`, all three in `LeanDa/End.lean`:
 `leanDa_complete : LeanDaComplete`, `leanDa_positionBinding_rpm : LeanDaPositionBinding` and
-`leanDa_membershipSound_rpm : LeanDaMembershipSound`; the axioms are pinned at the end of this
-file. -/
+`leanDa_membershipSound_rpm : LeanDaMembershipSound`; `LeanDa.theorems_hold` bundles them as the
+project's end theorems, `LeanDa.Statement.Theorems` (`LeanDa/Statement/Theorems.lean`); the axioms
+are pinned at the end of this file. -/
 
 example : LeanDa.LeanDaComplete := LeanDa.leanDa_complete
 
@@ -44,8 +46,18 @@ example : LeanDa.LeanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
 
 example : LeanDa.LeanDaMembershipSound := LeanDa.leanDa_membershipSound_rpm
 
+/-- **The end theorems of LeanDA**, `LeanDa/Statement/Theorems.lean`. -/
+theorem LeanDa.theorems_hold : LeanDa.Statement.Theorems where
+  leanDaComplete := LeanDa.leanDa_complete
+  leanDaPositionBinding := LeanDa.leanDa_positionBinding_rpm
+  leanDaMembershipSound := LeanDa.leanDa_membershipSound_rpm
+
 /-! The build fails if a front-page theorem's axiom footprint ever grows beyond Lean's three
 standard axioms. -/
+
+/-- info: 'LeanDa.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanDa.theorems_hold
 
 /-- info: 'LeanDa.leanDa_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
