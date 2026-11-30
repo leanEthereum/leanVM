@@ -15,6 +15,9 @@ public import X86.Pilot.NewCall0CSteps26
 public import X86.Pilot.NewCall0CSteps27
 public import X86.Pilot.NewCall0CSteps30
 public import X86.Pilot.NewCall0CSteps35
+public import X86.Pilot.NewCall0CSteps36
+public import X86.Pilot.NewCall0CSteps37
+public import X86.Pilot.NewCall0XProgram19
 public import X86.Pilot.SweepRScLvProgram
 public import X86.Pilot.ToBytesInsert
 public import X86.Pilot.Program
@@ -46,16 +49,15 @@ theorem newCall0C [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
   newCall0XS h (NewCall0CComp.childOk_of hc) hx hs
 
-/-- `newCall0C` with the leanSPHINCS steps proved so far discharged (`NewCall0SProgram.Rest` the rest). -/
+/-- `newCall0C` with the leanSPHINCS steps discharged. -/
 theorem newCall0CR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hc : NewCall0CComp.Steps X86.Code.F.New_call.offset)
-    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
-    (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
+    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset) :
     Spec (Host.addrOf X86.Code.F.New_call.offset)
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0XSR h hlibc (NewCall0CComp.childOk_of hc) hx hr
+  newCall0XSP h hlibc (NewCall0CComp.childOk_of hc) hx
 
 end
 
@@ -68,8 +70,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1833 : NewCall0CComp.S1833 k
-  s1854 : NewCall0CComp.S1854 k
   s1858 : NewCall0CComp.S1858 k
   s1869 : NewCall0CComp.S1869 k
   s1897 : NewCall0CComp.S1897 k
@@ -160,6 +160,10 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
   have hrsL := Spec.at_entry (X86.Code.F.Transcript_replay_sumcheck.placed h)
     X86.Code.F.Transcript_replay_sumcheck.entry_at
     ((replaySumcheckLv' h hlibc).pre fun _ hm => ReplaySc.PreImg.toOld hm)
+  have hrk := Spec.at_entry (X86.Code.F.Keccak_replay_keccak.placed h) X86.Code.F.Keccak_replay_keccak.entry_at
+    ((replayKeccakS h hlibc).pre fun _ hm => RVKc.PreImg.toOld hm)
+  have hrw := Spec.at_entry (X86.Code.F.Whir_replay_whir.placed h) X86.Code.F.Whir_replay_whir.entry_at
+    (replayWhirImg h hlibc)
   have hmv := Spec.at_entry (X86.Code.F.Memmove.placed h) X86.Code.F.Memmove.entry_at (memmove h)
   have hgo := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at
     (GrowNN.growOne_12 h hlibc)
@@ -180,8 +184,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s1743 := NewCall0CSteps28.s1743 hp hrs, s1754 := NewCall0CSteps29.s1754 hp hns,
     s1759 := NewCall0CSteps29.s1759 hp hsm, s1773 := NewCall0CSteps30.s1773 hp hrsL,
     s1788 := NewCall0CSteps32.s1788 hp, s1820 := NewCall0CSteps33.s1820 hp hsk, s1825 := NewCall0CSteps34.s1825 hp hsm,
-    s1833 := hr.s1833, s1840 := NewCall0CSteps35.s1840 hp hgr, s1846 := NewCall0CSteps35.s1846 hp hss,
-    s1852 := NewCall0CSteps35.s1852 hp hsm, s1854 := hr.s1854,
+    s1833 := NewCall0CSteps37.s1833 hp hrk, s1840 := NewCall0CSteps35.s1840 hp hgr,
+    s1846 := NewCall0CSteps35.s1846 hp hss, s1852 := NewCall0CSteps35.s1852 hp hsm,
+    s1854 := NewCall0CSteps36.s1854 hp hrw,
     s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 := hr.s1923, s1946 := hr.s1946,
     s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
     s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106,
@@ -207,18 +212,19 @@ end NewCall0CProgram
 
 @[expose] public section
 
-/-- `newCall0CR` with the child steps proved so far discharged: given live blocks ending below `2 ^ 64`
-(`ToBytes.LiveTop`, for `memmove`), the child steps not yet proved (`NewCall0CProgram.Rest`), the leanXMSS steps and
-the leanSPHINCS steps not yet proved. -/
+/-- **`__aggregate_with`'s witness task** with the leanXMSS and leanSPHINCS arms and the child steps proved so far
+discharged: given the host facts (a nonempty registry, `NewCall0XChHmLab.Lab`, live blocks ending below `2 ^ 64`:
+`Sd.TopOk`) and the child steps not yet proved (`NewCall0CProgram.Rest`). -/
 theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (htop : ToBytes.LiveTop) (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset)
-    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
-    (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
+    (hsz : 0 < AllocModel.size) (hL : NewCall0XChHmLab.Lab) (hsd : Sd.TopOk)
+    (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset) :
     Spec (Host.addrOf X86.Code.F.New_call.offset)
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0CR h hlibc (NewCall0CProgram.steps_of h hlibc htop hc) hx hr
+  newCall0X19 h hlibc hsz hL hsd
+    (NewCall0CComp.childOk_of (NewCall0CProgram.steps_of h hlibc (fun d q n hl _ => hsd d q n hl) hc))
+    (NewCall0SComp.sphOk_of (NewCall0SProgram.steps_of h hlibc))
 
 end
 

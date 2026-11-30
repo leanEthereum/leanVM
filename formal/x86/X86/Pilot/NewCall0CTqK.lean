@@ -97,11 +97,13 @@ theorem HQ.keep (hpre : Pre m) {st st' : MachineState} (h : HQ m i d0 st) {Y : B
   · rw [h32, kf h.hb (fun q hq => (hY q hq).2.1) (8 * k) (by omega)]
     exact h.hw k hk
 
-/-- **`TQ` through a change** that is `TqOk` or in the registry, the registry's entries, RBX, R14 and RBP kept. -/
-theorem TQ.keep (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : List E × WS} {v : WS}
+/-- **`TQ` through a change** that is `TqOk`, in the registry or not data memory, the registry's entries, RBX, R14
+and RBP kept (the registry at data bytes). -/
+theorem TQ.keepL (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : List E × WS} {v : WS}
     (h : TQ m i d0 r v st) {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem Y)
-    (hY : ∀ q, Y q → TqOk m q ∨ InRange base size q) (hk : Kept st.data.dmem st'.data.dmem)
-    (hlv : live st'.data.dmem = live st.data.dmem)
+    (hY : ∀ q, Y q → TqOk m q ∨ InRange base size q ∨ st.data.dmem.get? q = none)
+    (hk : Kept st.data.dmem st'.data.dmem)
+    (hlv : ∀ q, (st.data.dmem.get? q).isSome → live st'.data.dmem q = live st.data.dmem q)
     (hbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
     (h14 : st'.data.regs.get64 .r14 = st.data.regs.get64 .r14)
     (hbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) : TQ m i d0 r v st' := by
@@ -114,15 +116,15 @@ theorem TQ.keep (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : 
       rcases hY q hq with h' | h'
       · unfold TqOk at h'
         omega
-      · have := nin_fr hpre hmR (.inl h')
+      · have := nin_fr hpre hmR h'
         omega
-  refine ⟨h.bq, h.ns, h.vf.keep hpre (by decide) hf (fun q hq => ?_) hk (fun q _ => congrFun hlv q) hbx, ?_, ?_, ?_,
-    h.y4, h.dp, h.hs.keep hpre hf (fun q hq => ?_) hk (fun q _ => congrFun hlv q) hbx⟩
+  refine ⟨h.bq, h.ns, h.vf.keep hpre (by decide) hf (fun q hq => ?_) hk hlv hbx, ?_, ?_, ?_,
+    h.y4, h.dp, h.hs.keep hpre hf (fun q hq => ?_) hk hlv hbx⟩
   · rcases hY q hq with h' | h'
     · unfold TqOk at h'
       exact ⟨by omega, by omega, fun h0 hi => fresh_Z hpre hB (h.vf.blk h0).fresh hi ⟨h'.1, h'.2.1⟩⟩
-    · have := nin_fr hpre hmR (.inl h')
-      exact ⟨by omega, by omega, fun h0 => nin_blk hpre hB (h.vf.blk h0) (.inr (.inl h'))⟩
+    · have := nin_fr hpre hmR h'
+      exact ⟨by omega, by omega, fun h0 => nin_blk hpre hB (h.vf.blk h0) (.inr h')⟩
   · rw [h14, kw 480 (by omega)]
     exact h.r14
   · rw [hbp]
@@ -133,8 +135,21 @@ theorem TQ.keep (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : 
     · unfold TqOk at h'
       exact ⟨fun hi => fresh_Z hpre hB h.hs.blk.fresh hi ⟨h'.1, h'.2.1⟩,
         fun hi => fresh_Z hpre hB h.hs.hb.fresh hi ⟨h'.1, h'.2.1⟩, by omega⟩
-    · have := nin_fr hpre hmR (.inl h')
-      exact ⟨nin_blk hpre hB h.hs.blk (.inr (.inl h')), nin_blk hpre hB h.hs.hb (.inr (.inl h')), by omega⟩
+    · have := nin_fr hpre hmR h'
+      exact ⟨nin_blk hpre hB h.hs.blk (.inr h'), nin_blk hpre hB h.hs.hb (.inr h'), by omega⟩
+
+
+/-- **`TQ` through a change** that is `TqOk`, in the registry or not data memory, the registry, RBX, R14 and RBP
+kept. -/
+theorem TQ.keep (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : List E × WS} {v : WS}
+    (h : TQ m i d0 r v st) {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem Y)
+    (hY : ∀ q, Y q → TqOk m q ∨ InRange base size q ∨ st.data.dmem.get? q = none)
+    (hk : Kept st.data.dmem st'.data.dmem)
+    (hlv : live st'.data.dmem = live st.data.dmem)
+    (hbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
+    (h14 : st'.data.regs.get64 .r14 = st.data.regs.get64 .r14)
+    (hbp : st'.data.regs.get64 .rbp = st.data.regs.get64 .rbp) : TQ m i d0 r v st' :=
+  h.keepL hpre hB hf hY hk (fun q _ => congrFun hlv q) hbx h14 hbp
 
 end
 

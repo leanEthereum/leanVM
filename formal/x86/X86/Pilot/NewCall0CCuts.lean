@@ -8,10 +8,11 @@ public import X86.Pilot.NewCall0CModel
 `PC`: what a child slot needs of the inputs, for every child: `i` below `public_inputs.len()` and `children.len()`
 (the bounds checks' `ud2`s), the inputs it reads (`public_inputs[i]`, `children[i]`, the guest, `kbc`, the proof's
 stream scalars and Merkle openings: header, paths, leaves, siblings; Keccak-f's tables, the size computation's `fL`,
-`swL`, the bus's `pbL`, the tables' widths `twL`) data memory, not wrapping, apart from the stack window, the registry
-and the outputs (`RC`), the stream's scalars apart from the proof record; the loaded image apart from those;
-`group_order`'s assertion (each group one run) at the child's layout. `CB`: what every cut keeps, as
-`NewCall0XCuts.XB` for a child.
+`swL`, the bus's `pbL`, the tables' widths `twL`, `derive_config`'s `WHIR_QUERIES` table (nonnull) and its query
+counts' slices) data memory, not wrapping, apart from the stack window, the registry and the outputs (`RC`), the
+stream's scalars and the openings' headers apart from the proof record, an opening's empty paths vector dangling at 8;
+the loaded image apart from those; `group_order`'s assertion (each group one run) at the child's layout. `CB`: what
+every cut keeps, as `NewCall0XCuts.XB` for a child.
 -/
 
 namespace X86.Pilot.NewCall0CCuts
@@ -80,6 +81,13 @@ structure PC (m : MachineData) : Prop where
     RC m (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 8))
       (8 * (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 16)).toNat) ∧
     RC m (word m.dmem (pA (cIn m i) l j + BitVec.ofNat 64 32)) (32 * nSib (cIn m i) l j)
+  oHP : ∀ i < nC m, ∀ l < oc (cIn m i), Apart (ob (cIn m i) + BitVec.ofNat 64 (24 * l)) 24 (prA m i) 48
+  oPP : ∀ i < nC m, ∀ l < oc (cIn m i), RC m (pp (cIn m i) l) (56 * pl (cIn m i) l)
+  oPE : ∀ i < nC m, ∀ l < oc (cIn m i), pl (cIn m i) l = 0 → pp (cIn m i) l = 8
+  wt : RC m WdcModel.T 960
+  wt0 : WdcModel.T ≠ 0
+  wq : ∀ t < 60, RC m (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t)))
+    (8 * (word m.dmem (WdcModel.T + BitVec.ofNat 64 (16 * t + 8))).toNat)
   grp : ∀ i < nC m, ∀ sm, rpl (cIn m i) (s0 m i) = some sm →
     GrpOk (colMs (kbcOf m) (LayoutOf.placements (ksL (kbcOf m) sm))) ∧
       GrpOk (blockMs (sidesL m.dmem (kbcOf m) sm))
