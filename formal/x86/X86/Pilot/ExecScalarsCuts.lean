@@ -1,0 +1,254 @@
+module
+
+public import X86.Pilot.ExecScalarsDec
+public import X86.Spec.CallFrame
+
+/-!
+# `cpu::execute::execute_scalars`: the cuts and the steps
+
+`execute_scalars(program, witness, public_input)` (RDI the result's slot, RSI `&Program`, RDX and RCX the witness
+slice, R8 `&[F128; 2]`) pushes six registers and takes a 1688-byte frame (`Fr m`, RSP at every cut, the pushes and
+the return address at 1688 to 1744). Frame words: 0 the hints table's pointer (`Vec<&[RHint]>`, 16 bytes a `pc`),
+24 `&Program`, 32 the result's slot, 40 `B - 1` (`u32`), 440 the table's capacity, 496 `B`; the step saves `pc` at
+424, `steps` at 504, `pc + 1` (`u32`) at 60, the bytecode read (`u32`) at 48, and builds the row at 512. The
+structures: `Mem` at 272, `GPow` at 640, `Trace` at 736, `Advice` at 912 (`ExecScalarsDec`).
+
+The cuts of a turn, by directive: the loop head `Head` (261, `.LExecute_execute_scalars_37`: RDX `pc`, R14 `fp`,
+R12 `steps`, RBP and R13 the table's pointer and length), a hint's call `HintAt` (279, `_42`: R15 the `RHint`, R12
+the bytes of hints left, RBX `pc`), the hints done `At44` (291, `_44`), an opcode's arm `ArmAt` (`armDir`, after
+`grow_to`, the bytecode count and the jump through `.LJTI171_0`: RAX the `u32` at 4, R12 the word at 8, frame word 8
+its high half, RCX the word at 16, R13 the `DerefMode` byte, R11 the bytecode read), the row `RowAt` (869, `_131`:
+RBX the table, RAX and R15 the row's last count and end, EBP the next `fp`, frame word 60 the next `pc`), and the end
+`DoneAt` (1058, `_168`: RBX `B`). Every cut holds `Body`: the frame, the caller's words, the entry's data memory
+outside the stack window unchanged, the representation (`Rep`), the constant frame words and the hints table as
+`ctx m`'s hints.
+
+The steps left as hypotheses, one per piece of the binary: `HeadOk` (the two checks at 261), `HintOk` (one
+`apply_hint` call, through `ApplyHint.dispatch` and the arms' contracts), `FetchOk` (`grow_to`, the fetch, the
+jump), one per opcode (`XorOk`, `MulOk`, `SetOk`, `DerefOk`, `JumpOk`, `KeccakOk`), `RowOk` (the row appended, the
+back edge), `SetupOk` (the entry to the first head) and `FinOk` (the `Execution` built and the frees).
+`ExecScalarsLoop` composes them. The contract is for a run that succeeds (`runW = .ok sF`), as its callers need:
+each step's model is then `.ok`, which rules out the binary's fault paths.
+-/
+
+namespace X86.Pilot.ExecScalarsCuts
+
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit
+open X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec
+
+@[expose] public section
+
+variable [AllocModel]
+
+/-- The frame: RSP at every cut. -/
+def Fr (m : MachineData) : BitVec 64 := R 1736 m
+/-- The stack window: the callees' stacks, the frame, the return address. -/
+def Wn (m : MachineData) : BitVec 64 := W 1736 m
+def nWn : Nat := stack + 1744
+
+/-- The caller's words: the pushes and the return address. -/
+def ws (m : MachineData) : List (Nat × BitVec 64) :=
+  [(1688, reg m .rbx), (1696, reg m .r12), (1704, reg m .r13), (1712, reg m .r14), (1720, reg m .r15),
+    (1728, reg m .rbp), (1736, word m.dmem (rspOf m))]
+
+/-- The arguments: the result's slot, `&Program`, the witness slice, `&public_input`. -/
+def outP (m : MachineData) : BitVec 64 := reg m .rdi
+def progP (m : MachineData) : BitVec 64 := reg m .rsi
+def nStreams (m : MachineData) : Nat := (reg m .rcx).toNat
+def piP (m : MachineData) : BitVec 64 := reg m .r8
+
+/-- The program as the loop reads it. -/
+def ctx (m : MachineData) : Ctx := ctxOf m.dmem (progP m)
+
+/-- The public input. -/
+def piOf (m : MachineData) : W2 × W2 :=
+  ((word m.dmem (piP m), word m.dmem (at' (piP m) 8)), (word m.dmem (at' (piP m) 16), word m.dmem (at' (piP m) 24)))
+
+/-- Instruction `pc`'s record. -/
+def opA (m : MachineData) (pc : Nat) : BitVec 64 := at' (word m.dmem (at' (progP m) 8)) (40 * pc)
+
+/-- An opcode's arm, by directive. -/
+def armDir : OpW → Nat
+  | .xor .. | .mul .. => 337
+  | .set .. => 517
+  | .deref .. => 441
+  | .jump .. => 658
+  | .keccak _ => 540
+
+/-- The model's bounds the registers need. -/
+structure OkW {G : Type} (s : StW G) : Prop where
+  pc : s.pc < 2 ^ 32
+  fp : s.fp < 2 ^ 32
+  steps : s.steps ≤ maxSteps
+
+section
+variable {S : Sem} (GR : GRep S)
+
+/-- The decoded structures at `d` are `(x, tr)`. -/
+def DecAt (m : MachineData) (d : DataMem) (x : MemW × S.G × AdvW) (tr : TrW) : Prop :=
+  memOf d (at' (Fr m) 272) = x.1 ∧ GR.dec d (at' (Fr m) 640) = x.2.1 ∧ advOf d (at' (Fr m) 912) = x.2.2 ∧
+    trOf d (at' (Fr m) 736) = tr
+
+/-- **What every cut holds.** -/
+structure Body (m : MachineData) (st : MachineState) : Prop where
+  stk : Stk 1736 m
+  rsp : rspOf st.data = Fr m
+  cf : CallFrame m (Fr m) (ws m) st.data
+  keep : ∀ q, ¬InRange (Wn m) nWn q → (m.dmem.get? q).isSome → st.data.dmem.get? q = m.dmem.get? q
+  rep : Rep GR m (Wn m) nWn st.data.dmem (Fr m) (ctx m).nops (nStreams m)
+  pos : 0 < (ctx m).nops
+  hlen : ∀ pc < (ctx m).nops, ((ctx m).hints pc).length < 2 ^ 58
+  w24 : word st.data.dmem (at' (Fr m) 24) = progP m
+  w32 : word st.data.dmem (at' (Fr m) 32) = outP m
+  w40 : u32 st.data.dmem (at' (Fr m) 40) = (ctx m).nops - 1
+  w496 : word st.data.dmem (at' (Fr m) 496) = BitVec.ofNat 64 (ctx m).nops
+  tbl : ∀ pc < (ctx m).nops,
+    hintList (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc)))
+      (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc + 8))).toNat = (ctx m).hints pc
+
+variable [XHost]
+
+/-- **The loop head** (261) at state `s`, which does not halt. -/
+structure Head (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 261)
+  bd : Body GR m st
+  rdx : reg st.data .rdx = BitVec.ofNat 64 s.pc
+  r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
+  r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
+  rbp : reg st.data .rbp = word st.data.dmem (Fr m)
+  r13 : reg st.data .r13 = word st.data.dmem (at' (Fr m) 496)
+  dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
+  ok : OkW s
+  nh : ¬halts S (ctx m) s
+
+/-- The words a turn saves at 261: `pc` at 424, `steps` at 504. -/
+def Saved2 (m : MachineData) (s : StW S.G) (d : DataMem) : Prop :=
+  word d (at' (Fr m) 424) = BitVec.ofNat 64 s.pc ∧ word d (at' (Fr m) 504) = BitVec.ofNat 64 s.steps
+
+/-- **Hint `i`'s call** (279) in the turn from `s`, the structures at `x` after the hints before it. -/
+structure HintAt (k : Nat) (m : MachineData) (s : StW S.G) (i : Nat) (x : MemW × S.G × AdvW) (st : MachineState) :
+    Prop where
+  pc : st.pc = Host.addrOf (k + 279)
+  bd : Body GR m st
+  lt : i < ((ctx m).hints s.pc).length
+  r15 : reg st.data .r15 = ((ctx m).hints s.pc).getD i 0
+  r12 : reg st.data .r12 = BitVec.ofNat 64 (40 * (((ctx m).hints s.pc).length - i))
+  rbx : reg st.data .rbx = BitVec.ofNat 64 s.pc
+  r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
+  sv : Saved2 m s st.data.dmem
+  dec : DecAt GR m st.data.dmem x s.tr
+  ok : OkW s
+
+/-- **The hints done** (291) in the turn from `s`, the structures at `x`. -/
+structure At44 (k : Nat) (m : MachineData) (s : StW S.G) (x : MemW × S.G × AdvW) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 291)
+  bd : Body GR m st
+  rbx : reg st.data .rbx = BitVec.ofNat 64 s.pc
+  r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
+  sv : Saved2 m s st.data.dmem
+  dec : DecAt GR m st.data.dmem x s.tr
+  ok : OkW s
+
+/-- The state the step runs on: the hints' structures `x`, the `GPow` grown to `max(pc + 2, fp)`. -/
+def preStep (s : StW S.G) (x : MemW × S.G × AdvW) : StW S.G :=
+  { s with mem := x.1, g := S.grow x.2.1 (max (s.pc + 2) s.fp), adv := x.2.2 }
+
+/-- The trace once instruction `pc` is counted. -/
+def trCounted (s : StW S.G) : TrW := { s.tr with bc := upd s.tr.bc s.pc (s.tr.bc s.pc + 1) }
+
+/-- **An opcode's arm** (`armDir`) on state `s` (`preStep`'s), its record's fields in registers. -/
+structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + armDir ((ctx m).op s.pc))
+  bd : Body GR m st
+  lt : s.pc < (ctx m).nops
+  rax : reg st.data .rax = BitVec.ofNat 64 (u32 m.dmem (at' (opA m s.pc) 4))
+  r12 : reg st.data .r12 = word m.dmem (at' (opA m s.pc) 8)
+  w8 : word st.data.dmem (at' (Fr m) 8) = word m.dmem (at' (opA m s.pc) 8) >>> 32
+  rcx : reg st.data .rcx = word m.dmem (at' (opA m s.pc) 16)
+  r13 : reg st.data .r13 = wordN m.dmem (at' (opA m s.pc) 1) 1
+  r11 : reg st.data .r11 = BitVec.ofNat 64 (s.tr.bc s.pc)
+  rbx : reg st.data .rbx = BitVec.ofNat 64 s.pc
+  rbp : reg st.data .rbp = BitVec.ofNat 64 s.fp
+  r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
+  w60 : u32 st.data.dmem (at' (Fr m) 60) = s.pc + 1
+  sv : Saved2 m s st.data.dmem
+  dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) (trCounted s)
+  ok : OkW s
+
+/-- **The row** (869) of the step on `s`, its arm's result `r`: table, counts, memory, `GPow`, next `(pc, fp)`. -/
+structure RowAt (k : Nat) (m : MachineData) (s : StW S.G) (r : ArmR S) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 869)
+  bd : Body GR m st
+  rbx : reg st.data .rbx = BitVec.ofNat 64 r.1
+  rax : reg st.data .rax = at' (Fr m) (512 + 4 * r.2.1.length)
+  r15 : reg st.data .r15 = at' (Fr m) (524 + 4 * r.2.1.length)
+  rbp : reg st.data .rbp = BitVec.ofNat 64 r.2.2.2.2.2
+  r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp
+  w60 : u32 st.data.dmem (at' (Fr m) 60) = r.2.2.2.2.1
+  w48 : u32 st.data.dmem (at' (Fr m) 48) = s.tr.bc s.pc
+  row : ∀ i < r.2.1.length, u32 st.data.dmem (at' (Fr m) (520 + 4 * i)) = r.2.1.getD i 0
+  sv : Saved2 m s st.data.dmem
+  dec : DecAt GR m st.data.dmem (r.2.2.1, r.2.2.2.1, s.adv) (trCounted s)
+  ok : OkW s
+  nxt : r.2.2.2.2.1 < 2 ^ 32 ∧ r.2.2.2.2.2 < 2 ^ 32
+
+/-- The state after the step on `s` with the arm's result `r` (`stepW`'s), one more step counted. -/
+def afterRow (s : StW S.G) (r : ArmR S) : StW S.G :=
+  let (t, cs, m, g, pc', fp') := r
+  ⟨m, g, s.adv, ⟨upd s.tr.rows t (s.tr.rows t ++ ([s.pc, s.fp] ++ cs ++ [s.tr.bc s.pc])), (trCounted s).bc⟩,
+    pc', fp', s.steps + 1⟩
+
+/-- **The end** (1058): the loop left at `s`. -/
+structure DoneAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + 1058)
+  bd : Body GR m st
+  rbx : reg st.data .rbx = BitVec.ofNat 64 (ctx m).nops
+  r12 : reg st.data .r12 = BitVec.ofNat 64 s.steps
+  dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) s.tr
+  ok : OkW s
+
+/-- The head, or the end if `s` halts. -/
+def HeadOrDone (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop :=
+  (halts S (ctx m) s ∧ DoneAt GR k m s st) ∨ Head GR k m s st
+
+/-! ## The steps -/
+
+/-- **The checks at the head**: past `pc ≤ B - 1` and `steps < MAX_STEPS`, to the first hint's call or, with none, to
+the hints done. -/
+def HeadOk (k : Nat) : Prop :=
+  ∀ m s st, Head GR k m s st → ¬(ctx m).nops - 1 < s.pc → s.steps < maxSteps →
+    Eventually stepX (fun st' => (((ctx m).hints s.pc) ≠ [] ∧ HintAt GR k m s 0 (s.mem, s.g, s.adv) st') ∨
+      (((ctx m).hints s.pc) = [] ∧ At44 GR k m s (s.mem, s.g, s.adv) st')) st
+
+/-- **One hint** (`apply_hint` on hint `i`, the loop's increment): to the next hint's call or the hints done. -/
+def HintOk (k : Nat) : Prop :=
+  ∀ m s i x x' st, HintAt GR k m s i x st →
+    S.hint (((ctx m).hints s.pc).getD i 0) s.fp x.1 x.2.1 x.2.2 = .ok x' →
+    Eventually stepX (fun st' => (i + 1 < ((ctx m).hints s.pc).length ∧ HintAt GR k m s (i + 1) x' st') ∨
+      (i + 1 = ((ctx m).hints s.pc).length ∧ At44 GR k m s x' st')) st
+
+/-- **The fetch**: `grow_to(max(pc + 2, fp))`, the bytecode count, the record's fields, the jump to the arm. -/
+def FetchOk (k : Nat) : Prop :=
+  ∀ m s x st, At44 GR k m s x st → s.pc < (ctx m).nops → Eventually stepX (ArmAt GR k m (preStep s x)) st
+
+/-- An opcode's step: from its arm, under the model's result, to the row. -/
+def OpStepOk (k : Nat) (isOp : OpW → Prop) : Prop :=
+  ∀ m s r st, isOp ((ctx m).op s.pc) → ArmAt GR k m s st →
+    opStep S (ctx m) s.pc s.fp s.mem s.g ((ctx m).op s.pc) = .ok r → Eventually stepX (RowAt GR k m s r) st
+
+def XorOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ a b c, o = .xor a b c
+def MulOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ a b c, o = .mul a b c
+def SetOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ a v, o = .set a v
+def DerefOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ a b c md, o = .deref a b c md
+def JumpOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ a b c, o = .jump a b c
+def KeccakOk (k : Nat) : Prop := OpStepOk GR k fun o => ∃ ra, o = .keccak ra
+
+/-- **The row and the back edge**: the row appended to its table, then the head or the end. -/
+def RowOk (k : Nat) : Prop :=
+  ∀ m s r st, RowAt GR k m s r st → Eventually stepX (HeadOrDone GR k m (afterRow s r)) st
+
+end
+
+end
+
+end X86.Pilot.ExecScalarsCuts
