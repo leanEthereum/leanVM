@@ -413,7 +413,8 @@ theorem p294W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     simp only [hcs, ↓reduceIte]
 
 /-- **The corrected functional total contract of `verify_layer`**: `FnT`'s with the step below `2 ^ 63`, which every
-    caller's step (below `24`) satisfies. `FnT` itself is false for a step near `2 ^ 64` (`step_wrap`). -/
+    caller's step (below the depth, `KECCAK_DEPTH = 12` at the image) satisfies. `FnT` itself is false for a step
+    near `2 ^ 64` (`step_wrap`). -/
 def FnTS (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ t c, HoldsT env p i need (fun regs m => PreF env t c regs m ∧ (regs .x14).toNat < 2 ^ 63) (PostF env t c) Out
     AbortStop

@@ -11,7 +11,8 @@
   The index `depth * (segment + 1) - step - 1` wraps in the binary and truncates in `Model.iotaRust`: they agree on
   every index the bounds check passes once `step < 2 ^ 63` (`idx_toNat`). For a step near `2 ^ 64` they differ
   (`step_wrap`: at depth `1`, step `2 ^ 64 - 1`, the code reads `KECCAK_RC[1]`, the model `KECCAK_RC[0]`), so the
-  checked branch's parts assume `step < 2 ^ 63`, which every caller's step (below `24`) satisfies.
+  checked branch's parts assume `step < 2 ^ 63`, which every caller's step (below the depth, `KECCAK_DEPTH = 12` at
+  the image) satisfies.
 
   ## Main definitions
 
