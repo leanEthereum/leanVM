@@ -7,8 +7,9 @@ public import X86.Pilot.FvPPop
 # `leanvm_fv_prove`: the node's input
 
 At the node's call, what `__aggregate_with`'s precondition asks of the model: its input (`NodeAggDefs.inOf`) is the
-model's (`nodeIn`) when the rate, the program and the three vectors are in memory (`inOf_eq`); the stacked bytecode's
-length is `2 ^ vars` (`pow2`); the node succeeds (`ok_of`, from `Pre.ok`). `decode_some` and `decode_none`: `decodeW`
+model's (`nodeIn`) when the rate, the program and the three vectors are in memory and the inputs past the claims
+are (`inOf_eq`); the stacked bytecode's length is `2 ^ vars` (`pow2`); the node succeeds (`ok_of`, from `Pre.ok`).
+`NodeXAt`: what the node's call needs past 1480's facts. `decode_some` and `decode_none`: `decodeW`
 from the reads' rest.
 -/
 
@@ -57,11 +58,12 @@ theorem pow2 {g : List UInt8} {c : CompiledV} (h : compiledOf g = some c) (i : I
 
 /-- **The node succeeds** where the model's answer is not `Error::Prove`. -/
 theorem ok_of {M : Ms} {g inp : List UInt8} {cap : Nat} {c : CompiledV} {i : InputW} (hc : compiledOf g = some c)
-    (hi : decodeW inp = some i) (h : fvModel M g inp cap ≠ .error .prove) : (run M.F (nodeIn (progOf c) i)).isSome := by
+    (hi : decodeW inp = some i) (h : fvModel M g inp cap ≠ .error .prove) :
+    (run M.F (guestOfC c) (nodeIn (progOf c) i)).isSome := by
   unfold fvModel at h
   rw [hc, hi] at h
   dsimp only at h
-  cases hr : run M.F (nodeIn (progOf c) i) with
+  cases hr : run M.F (guestOfC c) (nodeIn (progOf c) i) with
   | none => rw [hr] at h; exact absurd rfl h
   | some _ => rfl
 
@@ -117,7 +119,12 @@ theorem inOf_eq {mn : MachineData} {c : CompiledV} {r : InputW} {cv xv sv : BitV
     (hx : VecOf SignerAt 2468 mn.dmem xv r.xmss) (hxp : ptrAt mn.dmem (NodeAggDefs.rxH mn) = ptrAt mn.dmem xv)
     (hxl : lenAt mn.dmem (NodeAggDefs.rxH mn) = lenAt mn.dmem xv)
     (hs : VecOf SignerAt 7804 mn.dmem sv r.sphincs) (hsp : ptrAt mn.dmem (NodeAggDefs.rsH mn) = ptrAt mn.dmem sv)
-    (hsl : lenAt mn.dmem (NodeAggDefs.rsH mn) = lenAt mn.dmem sv) :
+    (hsl : lenAt mn.dmem (NodeAggDefs.rsH mn) = lenAt mn.dmem sv)
+    (htab : NodeAggDefs.tblWords mn = (progOf c).table) (hops : lenAt mn.dmem (NodeAggDefs.gP mn) = (progOf c).nOps)
+    (hpr : (List.range (NodeAggDefs.nCh mn)).map (fun i => proofOf mn.dmem (NodeAggDefs.chA mn i + 112#64)) =
+      r.children.map fun ch => proofV ch.2)
+    (hxe : NodeAggDefs.rawEls mn.dmem (NodeAggDefs.rxH mn) 2468 = r.xmss.map xElem)
+    (hse : NodeAggDefs.rawEls mn.dmem (NodeAggDefs.rsH mn) 7804 = r.sphincs.map sElem) :
     NodeAggDefs.inOf mn = nodeIn (progOf c) r := by
   obtain ⟨-, hlen, hiv⟩ := hg
   unfold NodeAggDefs.inOf nodeIn
@@ -125,7 +132,21 @@ theorem inOf_eq {mn : MachineData} {c : CompiledV} {r : InputW} {cv xv sv : BitV
     unfold NodeAggDefs.rate; rw [hrate, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hr
   have e2 : NodeAggDefs.nTbl mn = (progOf c).nTable := by
     unfold NodeAggDefs.nTbl; rw [← hlen]; unfold lenAt; rw [add120]
-  rw [e1, e2, hiv, children_eq hch hp hn, raw_eq hx hxp hxl, raw_eq hs hsp hsl]
+  rw [e1, e2, hiv, children_eq hch hp hn, raw_eq hx hxp hxl, raw_eq hs hsp hsl, htab, hops, hpr, hxe, hse]
+
+variable [XHost]
+
+/-- **What the node's call needs past 1480's facts**: the node's `PreX`; the guest decoding to `guestOfC c`; the
+stacked words, the instruction count, the children's proofs and the raw signers' elements the node reads. -/
+structure NodeXAt (M : Ms) (Kn : Nat) (mn : MachineData) (c : CompiledV) (r : InputW) : Prop where
+  x : NodeAggDefs.PreX Kn mn
+  guest : progV M.F mn.dmem (NodeAggDefs.gP mn) = guestOfC c
+  table : NodeAggDefs.tblWords mn = (progOf c).table
+  nOps : lenAt mn.dmem (NodeAggDefs.gP mn) = (progOf c).nOps
+  proofs : (List.range (NodeAggDefs.nCh mn)).map (fun i => proofOf mn.dmem (NodeAggDefs.chA mn i + 112#64)) =
+    r.children.map fun ch => proofV ch.2
+  xEl : NodeAggDefs.rawEls mn.dmem (NodeAggDefs.rxH mn) 2468 = r.xmss.map xElem
+  sEl : NodeAggDefs.rawEls mn.dmem (NodeAggDefs.rsH mn) 7804 = r.sphincs.map sElem
 
 end
 

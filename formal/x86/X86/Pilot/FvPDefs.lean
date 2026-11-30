@@ -9,12 +9,13 @@ public import X86.Code.Image
 
 `leanvm_fv_prove(guest, guest_len, input, input_len, out, out_cap)` (`Leanvm_fv_prove`): RDI:RSI the guest's bytes,
 RDX:RCX the input's, R8:R9 the output buffer. `K` is the stack below the return address (the function's frame of
-19656 bytes, its pushes included, a callee's return address, and `Kn` for the deepest callee, the node).
+19656 bytes, its pushes included, a callee's return address, and `Kn` for the deepest callees, the node and
+`Program::from`).
 
 **Pre**: the stack (`Stk`), RSP as at a call; the three buffers data memory, not wrapping, each length below
 `2 ^ 63` (a Rust slice's), the output apart from the inputs; all three apart from the stack window and the registry;
 the program's data loaded (`X86.Code.ImageLoaded`) at its addresses in the binary (`AtBinary`), apart from the
-window, the registry and the output; the node's
+window, the registry and the output (each item's range, and no byte of it in a writable range); the node's
 models pinned where the image fixes them (`NodeAggDefs.FnsOk`); and the model's answer not `Error::Prove` (which the
 end statement excludes: a proof of work may not end).
 
@@ -64,7 +65,7 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   stk : Stk K m
   al : (rspOf m).toNat % 16 = 8
   kLo : frame + 8 + Kn ≤ K
-  kN : 1424 ≤ Kn
+  kN : 1800 ≤ Kn
   gMap : Mapped m.dmem (gP m) (gN m)
   gNw : NoWrap (gP m) (gN m)
   iMap : Mapped m.dmem (iP m) (iN m)
@@ -87,6 +88,7 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   imgW : ImgApart (W K m) (stack + K + 8)
   imgR : ImgApart base size
   imgO : ImgApart (oP m) (oN m)
+  imgSep : ADCallees.ImgApart (wrL K m)
   fok : NodeAggDefs.FnsOk m M.F
   ok : ans M m ≠ .error .prove
 

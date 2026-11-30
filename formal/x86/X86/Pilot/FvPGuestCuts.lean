@@ -37,7 +37,7 @@ def hintsA (n : Nat) : Nat → Nat → List (Nat × List HintV) → Rd (Nat × L
   | k + 1, last, hs => do
     let w ← wordsR 11
     let pc := w.getD 0 0
-    if pc < last ∨ n ≤ pc then failure
+    if pc < last ∨ n ≤ pc then failR
     else
       let h ← hintR (w.drop 1)
       hintsA n k pc (pushHint hs pc h)
@@ -74,7 +74,8 @@ variable [AllocModel]
 
 /-- The reader at 10608 holds the bytes `rest` left of the guest. -/
 def RdAt (m : MachineData) (d : DataMem) (rest : List UInt8) : Prop :=
-  WordsAt d (G m) [(10608, gP m + BitVec.ofNat 64 (gN m - rest.length)), (10616, BitVec.ofNat 64 rest.length)]
+  WordsAt d (G m) [(10608, gP m + BitVec.ofNat 64 (gN m - rest.length)), (10616, BitVec.ofNat 64 rest.length)] ∧
+    rest.length ≤ gN m
 
 /-- The header (`main_frame` at 112 and the hints' count at 104 as `u32`s, the instructions' count at 32) and the
 arguments' words kept for later. -/
@@ -88,7 +89,8 @@ def OpM (d : DataMem) (a : BitVec 64) (w : List Nat) : Prop :=
 
 /-- **The instructions' vector at `v`** holds `ops`. -/
 def OpsAt (d : DataMem) (v : BitVec 64) (ops : List (List Nat)) : Prop :=
-  VecAt d v 40 ∧ lenAt d v = ops.length ∧ ∀ j (h : j < ops.length), OpM d (ptrAt d v + BitVec.ofNat 64 (40 * j)) ops[j]
+  VecAt d v 40 ∧ lenAt d v = ops.length ∧
+    ∀ j (h : j < ops.length), OpM d (ptrAt d v + BitVec.ofNat 64 (40 * j)) ops[j]
 
 /-- **The hints' vector at `v`** holds the groups `hs`: their pcs (`u32`s at 0), each group's `Vec<RHint>` within
 its buffer and its tags below 16 (`Drop4.Good`). -/
@@ -114,7 +116,8 @@ def hintDrops (m : MachineData) (d : DataMem) : List Pd :=
 /-- **At 49**: instructions `< i` read and in the vector, more to read; RBP its pointer, R12 `32 + 40 i`, R13 `i`. -/
 structure IOp (K : Nat) (m : MachineData) (i : Nat) (d : MachineData) : Prop where
   lt : i < nOp m
-  got : GotG (opsPre i) m fun r rest => RdAt m d.dmem rest ∧ HdAt m d.dmem r.1 ∧ OpsAt d.dmem (fa m 480) r.2
+  got : GotG (opsPre i) m fun r rest =>
+    RdAt m d.dmem rest ∧ HdAt m d.dmem r.1 ∧ OpsAt d.dmem (fa m 480) r.2
   rbp : reg d .rbp = word d.dmem (fa m 488)
   r12 : reg d .r12 = BitVec.ofNat 64 (32 + 40 * i)
   r13 : reg d .r13 = BitVec.ofNat 64 i

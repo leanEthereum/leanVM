@@ -136,6 +136,7 @@ theorem afterNode (hpre : Pre K Kn M m) {st st1 st' : MachineState} (hbd : Body 
     (hown : FvPCuts.OwnX K m st.data (dropsE m cs ps cx px a n cc))
     (ha : AtCall m st.data.dmem st1.data) (hbx : reg st1.data .rbx = fa m 11792) (hbp : reg st1.data .rbp = cc)
     (hin : NodeAggDefs.inOf st1.data = nodeIn (progOf c) r)
+    (hg : NodeAggCallees.progV M.F st1.data.dmem (NodeAggDefs.gP st1.data) = guestOfC c)
     (hpc' : st'.pc = Host.addrOf (k + 1513)) (hsp' : rspOf st'.data = rspOf st1.data + 8#64)
     (hpost : NodeAggDefs.Post Kn M.F st1.data st'.data) : At k K m 1513 (INRO M K Kn m) st' := by
   obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
@@ -161,7 +162,7 @@ theorem afterNode (hpre : Pre K Kn M m) {st st1 st' : MachineState} (hbd : Body 
   have hw : ∀ o v, (o, v) ∈ wsE m rate cs ps cx px a n cc → word st.data.dmem (fa m o) = v := fun o v h => hws _ h
   refine ⟨hpc', ⟨by rw [hsp', ha.rsp]; exact BitVec.sub_add_cancel _ _, hbd.saves.keep hY fun w hw' j hj => ?_, hdf',
     (hbd.fr.trans hY).mono fun q h => h.elim id (y_wr hpre ha hn.nf hk1), hk'⟩,
-    c, r, st1.data, hc, hi, hin, ha.rdi, ha.rsp, hk1, hpost', hrf, a, n, cc, ?_, (hsv.1 .rbx rfl).trans hbx,
+    c, r, st1.data, hc, hi, hin, hg, ha.rdi, ha.rsp, hk1, hpost', hrf, a, n, cc, ?_, (hsv.1 .rbx rfl).trans hbx,
     (hsv.1 .rbp rfl).trans hbp, ?_⟩
   · have hw1 : w.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hw'
@@ -215,10 +216,11 @@ theorem wsE_ok (rate cs ps cx px a n c : BitVec 64) : WsOk (wsE m rate cs ps cx 
   unfold frame
   rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
 
-/-- **The node's step**, given the node's stack covering its callees'. -/
-theorem nodeOk (hKc : 1424 + Kc ≤ Kn) : NodeOk M k K Kn Kc := by
+/-- **The node's step**, given the node's stack covering its callees' and the decoded data at its call (`NodeX`). -/
+theorem nodeOk (hKc : 1424 + Kc ≤ Kn) (hnx : NodeX M K Kn) : NodeOk M k K Kn Kc := by
   intro hp hc m hpre st hA
-  obtain ⟨r, rest, hrun, hlr, ⟨c, hc', hpg⟩, hch, hx, hs, hnf, h13, cs, ps, cx, px, a, n, cc, hws, hown⟩ := hA.inv
+  obtain ⟨r, rest, hrun, hlr, ⟨c, hc', hpg⟩, hch, hx, hs, hnf, hnd, h13, cs, ps, cx, px, a, n, cc, hws, hown⟩ :=
+    hA.inv
   obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
   have hal := hpre.al
   have hk := hA.bd.kept
@@ -264,10 +266,11 @@ theorem nodeOk (hKc : 1424 + Kc ≤ Kn) : NodeOk M k K Kn Kc := by
       rw [← h13]; show (reg st.data .r13).toNat = 0; rw [show reg st.data .r13 = 0 from h1]; rfl)
     obtain ⟨ha, hbx, hbp, -⟩ := atCall_of hpre hA.bd hm1 hws'
     have hi := decode_some hrun hr0
-    obtain ⟨hpreN, hin⟩ :=
+    obtain ⟨hpreN, hin, hg⟩ :=
       nodePre hpre hKc ha hk hA.bd.fr hc' hi hn (hws (80, BitVec.ofNat 64 r.logInvRate) (by simp)) (by omega)
+        (hnx m st.data st1.data c r hpre ha hk hA.bd.fr hc' hi hn (hnd c hc'))
     exact call_leaf hpc1 hc.node hpreN fun st' hpc' hsp' hpost =>
-      .done _ (.inl (afterNode hpre hA.bd hc' hi hn hws' hown ha hbx hbp hin hpc' hsp' hpost))
+      .done _ (.inl (afterNode hpre hA.bd hc' hi hn hws' hown ha hbx hbp hin hg hpc' hsp' hpost))
 
 end
 

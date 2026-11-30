@@ -5,6 +5,7 @@ public import X86.Pilot.NodeAggStepLen2
 public import X86.Pilot.NodeAggStepDa4
 public import X86.Pilot.NodeAggStepLists9
 public import X86.Pilot.NodeAggSortEnd5
+public import X86.Pilot.NodeAggRawS4
 public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
@@ -16,10 +17,12 @@ by their program theorems (`Hints::push` by `hintsPushH`, given a nonempty regis
 allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the
 contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode_sums`, `from_sums`, `cells`,
 `statement_digest`, `da::digest`, `push_count`, `extend`, the pool's task, `aggregate_deferred_claims`,
-`prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), and the function's steps
-left (`NodeSteps`: eleven of the interface's seventeen; the entry, the points' lengths, the root's search, the claim
-lists, the sort check and the raw leanXMSS claims' vector are proved, `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`,
-`sortEndOk`).
+`prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), each model a function of
+everything its callee reads and `none` where the callee does not return normally, so that `NodeHyps` holds for the
+models of the binary's callees (with `Kc` at least each callee's stack), and the function's steps
+left (`NodeSteps`: eight of the interface's nineteen; the entry, the points' lengths, the root's search, the claim
+lists, the sort check and both raw claims' vectors are proved, `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`,
+`sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`, `rawSOk`).
 -/
 
 namespace X86.Pilot
@@ -31,16 +34,16 @@ open X86.Pilot.ADCallees X86.Pilot.NodeAggModel X86.Pilot.NodeAggCallees
 /-- The unproved callees' contracts at their addresses, over the models `F` with `Kc` bytes of stack each. -/
 structure NodeHyps [XHost] [AllocModel] (F : Fns) (Kc : Nat) : Prop where
   plan : Spec (Host.addrOf X86.Code.F.Plan.offset) (PlanH.Pre F Kc) (PlanH.Post F Kc)
-  bsums : Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BSumsH.Pre Kc) (BSumsH.Post F Kc)
-  fsums : Spec (Host.addrOf X86.Code.F.From_sums.offset) (FromSumsH.Pre Kc) (FromSumsH.Post F Kc)
+  bsums : Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BSumsH.Pre F Kc) (BSumsH.Post F Kc)
+  fsums : Spec (Host.addrOf X86.Code.F.From_sums.offset) (FromSumsH.Pre F Kc) (FromSumsH.Post F Kc)
   cells : Spec (Host.addrOf X86.Code.F.Cells.offset) (CellsH.Pre Kc) (CellsH.Post F Kc)
-  sd : Spec (Host.addrOf X86.Code.F.Statement_statement_digest.offset) (SdH.Pre Kc) (SdH.Post F Kc)
-  da : Spec (Host.addrOf X86.Code.F.Da_digest.offset) (DaH.Pre Kc) (DaH.Post F Kc)
+  sd : Spec (Host.addrOf X86.Code.F.Statement_statement_digest.offset) (SdH.Pre F Kc) (SdH.Post F Kc)
+  da : Spec (Host.addrOf X86.Code.F.Da_digest.offset) (DaH.Pre F Kc) (DaH.Post F Kc)
   pushCount : ∀ hs, Spec (Host.addrOf X86.Code.F.Push_count.offset) (PushCountH.Pre Kc hs) (PushCountH.Post F Kc hs)
   extend : ∀ hs os, Spec (Host.addrOf X86.Code.F.Extend.offset) (ExtendH.Pre Kc hs os) (ExtendH.Post Kc hs os)
-  task : Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre Kc) (TaskH.Post F Kc)
+  task : Spec (Host.addrOf X86.Code.F.New_call.offset) (TaskH.Pre F) (TaskH.Post F)
   batch : Spec (Host.addrOf X86.Code.F.Deferred_aggregate_deferred_claims.offset) (BatchH.Pre F Kc) (BatchH.Post F Kc)
-  prove : Spec (Host.addrOf X86.Code.F.Prove_2.offset) (ProveH.Pre F Kc) (ProveH.Post F Kc)
+  prove : ∀ v hs, Spec (Host.addrOf X86.Code.F.Prove_2.offset) (ProveH.Pre F Kc v hs) (ProveH.Post F Kc hs)
 
 /-- The callees' contracts in the program, given the unproved ones and `dispatch`'s. -/
 theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {F : Fns} {Kc D : Nat}
@@ -60,7 +63,7 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
   task := Spec.at_entry (X86.Code.F.New_call.placed h) X86.Code.F.New_call.entry_at hy.task
   batch := Spec.at_entry (X86.Code.F.Deferred_aggregate_deferred_claims.placed h)
     X86.Code.F.Deferred_aggregate_deferred_claims.entry_at hy.batch
-  prove := Spec.at_entry (X86.Code.F.Prove_2.placed h) X86.Code.F.Prove_2.entry_at hy.prove
+  prove v hs := Spec.at_entry (X86.Code.F.Prove_2.placed h) X86.Code.F.Prove_2.entry_at (hy.prove v hs)
   dsp := hd
   clists := Spec.at_entry (X86.Code.F.Statement_claim_lists.placed h) X86.Code.F.Statement_claim_lists.entry_at
     (claimLists h hlibc)
@@ -101,11 +104,7 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- The interface's steps not yet proved. -/
 structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
-  resX : NodeAggCuts.ResXOk F k K Kc D
-  rawX : NodeAggCuts.RawXOk F k K Kc D
-  xDone : NodeAggCuts.XDoneOk F k K Kc D
-  resS : NodeAggCuts.ResSOk F k K Kc D
-  rawS : NodeAggCuts.RawSOk F k K Kc D
+  plan : NodeAggCuts.PlanOk F k K Kc D
   child : NodeAggCuts.ChildOk F k K Kc D
   scan : NodeAggCuts.ScanOk F k K Kc D
   reg : NodeAggCuts.RegOk F k K Kc D
@@ -117,7 +116,8 @@ structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
 theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : NodeSteps F k K Kc D) :
     NodeAggCuts.Steps F k K Kc D :=
   ⟨NodeAggStepEntry.entryOk, NodeAggStepLen.lenOk, NodeAggStepDa.daOk, NodeAggStepLists.listsOk, NodeAggSort.sortOk,
-    NodeAggSortEnd.sortEndOk, h.resX, h.rawX, h.xDone, h.resS, h.rawS, h.child, h.scan, h.reg, h.dup, h.raw,
+    NodeAggSortEnd.sortEndOk, NodeAggRaw.resXOk, NodeAggRaw.rawXOk,
+    NodeAggRaw.xDoneOk, NodeAggRaw.resSOk, NodeAggRaw.rawSOk, h.plan, h.child, h.scan, h.reg, h.dup, h.raw,
     h.wit, h.exit⟩
 
 /-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved

@@ -34,12 +34,6 @@ variable [AllocModel]
 def ProgAt (d : DataMem) (p : BitVec 64) (v : ProgV) : Prop :=
   VecAt d (p + 104#64) 8 ∧ lenAt d (p + 104#64) = v.nTable ∧ bytesAt d (p + 128#64) 32 = v.iv
 
-/-- A Merkle path as `to_bytes` reads it. -/
-def pathT (q : PathW) : ToBytes.Path := ⟨q.leafIndex.toNat, q.leaf, q.siblings⟩
-
-/-- A decoded proof as the node's model holds it. -/
-def proofV (p : ProofW) : ProofV := ⟨p.stream, p.openings.map (·.map pathT)⟩
-
 /-- **A decoded child at `a`**. -/
 def ChildAt (d : DataMem) (a : BitVec 64) (c : ClaimsW × ProofW) : Prop :=
   VecAt d a 64 ∧ claimsV d a = c.1.xmss.map claimOf ∧ VecAt d (a + 24#64) 64 ∧

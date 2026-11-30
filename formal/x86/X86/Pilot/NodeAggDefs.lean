@@ -20,10 +20,12 @@ the `AggregateProof` at 88 (the point's vector, then the `verifier::Proof` at 11
 These are the layouts `ToBytes2` and `ToBytes` read (`self` the slot, and the slot plus 88), so the bridge's
 `claimsOf` and `aggProofOf` of the machine with RSI at those addresses read `OutAt`'s values.
 
-`inOf m` reads the model's input; `Pre` assumes the Rust's success (`run F (inOf m)` is a value, the caller's
-`fvProve ≠ .error .prove`), so every error exit is refuted. `F` is the callees' models: `count` pinned to `g_pow`
-here (`FnsOk`), the others by their contracts (`NodeAggCallees`, hypotheses of the proof). `K` is the stack below
-the return address, `Kc` the callees'.
+`inOf m` reads the model's input, `progV F m.dmem (gP m)` the guest as `prove` reads it; `Pre` assumes the Rust's
+success (`run` of them is a value, the caller's `fvProve ≠ .error .prove`), so every error exit is refuted. `F` is
+the callees' models: `count` pinned to `g_pow` here (`FnsOk`), the others by their contracts (`NodeAggCallees`,
+hypotheses of the proof). `PreX` is what the callees' contracts need beyond the node's own reads: the loaded image,
+the labels, the bytes the guest and the children's proofs are read through apart from the node's writes. `K` is the
+stack below the return address, `Kc` the callees'.
 -/
 
 namespace X86.Pilot.NodeAggDefs
@@ -63,14 +65,27 @@ def childOf (m : MachineData) (i : Nat) : ChildV where
 def rawClaims (d : DataMem) (v : BitVec 64) (e : Nat) : List Claim :=
   (List.range (lenAt d v)).map fun j => bytesAt d (ptrAt d v + BitVec.ofNat 64 (e * j)) 64
 
+/-- Raw signer `j`'s element: its `e` bytes. -/
+def rawEls (d : DataMem) (v : BitVec 64) (e : Nat) : List (List UInt8) :=
+  (List.range (lenAt d v)).map fun j => bytesAt d (ptrAt d v + BitVec.ofNat 64 (e * j)) e
+
+/-- The stacked bytecode's words. -/
+def tblWords (m : MachineData) : List (BitVec 64) :=
+  (List.range (nTbl m)).map fun i => word m.dmem (tblP m + BitVec.ofNat 64 (8 * i))
+
 /-- **The model's input** at the entry. -/
 def inOf (m : MachineData) : In where
   rate := rate m
   nTable := nTbl m
   iv := bytesAt m.dmem (gP m + 128#64) 32
+  table := tblWords m
+  nOps := lenAt m.dmem (gP m)
   children := (List.range (nCh m)).map (childOf m)
+  proofs := (List.range (nCh m)).map fun i => proofOf m.dmem (chA m i + 112#64)
   xmss := rawClaims m.dmem (rxH m) 2468
   sphincs := rawClaims m.dmem (rsH m) 7804
+  xmssEl := rawEls m.dmem (rxH m) 2468
+  sphincsEl := rawEls m.dmem (rsH m) 7804
 
 /-- `g_pow(n)`, as its contract states it on the entry's memory. -/
 def gpowAt (m : MachineData) (n : Nat) : BitVec 64 :=
@@ -110,6 +125,21 @@ def wrL (K : Nat) (m : MachineData) : List (BitVec 64 × Nat) :=
 
 /-! ## The contract -/
 
+/-- A range read past the entry: data memory, not wrapping, apart from every writable range. -/
+def RoOk (K : Nat) (m : MachineData) (r : BitVec 64 × Nat) : Prop :=
+  Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ ∀ w ∈ wrL K m, r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
+
+/-- **What the callees need beyond the node's reads**: the loaded image at the binary's addresses, apart from the
+writable ranges; the labels below `2 ^ 32`; the guest's bytes (`guestFoot`) and each child's proof's (`proofFoot`)
+read-only. -/
+structure PreX (K : Nat) (m : MachineData) : Prop where
+  img : X86.Code.ImageLoaded m
+  bin : X86.Code.image.AtBinary
+  lab : LabelsLow
+  imgA : ImgApart (wrL K m)
+  gFoot : ∀ r ∈ guestFoot m.dmem (gP m), RoOk K m r
+  pFoot : ∀ i < nCh m, ∀ r ∈ proofFoot m.dmem (chA m i + 112#64), RoOk K m r
+
 /-- **The precondition.** -/
 structure Pre (K Kc : Nat) (F : Fns) (m : MachineData) : Prop where
   stk : Stk K m
@@ -134,8 +164,9 @@ structure Pre (K Kc : Nat) (F : Fns) (m : MachineData) : Prop where
   /-- The table: `2^vars` words (`bytecode_vars` is its length's trailing zeros). -/
   pow2 : nTbl m = 2 ^ vars (inOf m)
   fok : FnsOk m F
+  x : PreX K m
   /-- The Rust's success. -/
-  ok : (run F (inOf m)).isSome
+  ok : (run F (progV F m.dmem (gP m)) (inOf m)).isSome
 
 /-- **The result at `o`** holds `r`: the claims, the DA commitment, the point, the proof. -/
 def OutAt (d : DataMem) (o : BitVec 64) (r : Out) : Prop :=
@@ -164,7 +195,7 @@ def DropReady (C : DropCall.Callee) (m m' : MachineData) (self : BitVec 64) : Pr
 memory as it was; data memory outside the raw blocks kept, the callee-saved registers kept; the registry's entries
 for data memory outside the raw blocks kept; the result's two drop glues ready (`DropReady`). -/
 def Post (K : Nat) (F : Fns) (m m' : MachineData) : Prop :=
-  (∃ o, run F (inOf m) = some o ∧ OutAt m'.dmem (outOf m) o) ∧
+  (∃ o, run F (progV F m.dmem (gP m)) (inOf m) = some o ∧ OutAt m'.dmem (outOf m) o) ∧
     SameOutside m.dmem m'.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) ∧
     SavedOut m m' (InAny (rawBlks m)) ∧
     (∀ q, (m.dmem.get? q).isSome → ¬InAny (rawBlks m) q → live m'.dmem q = live m.dmem q) ∧

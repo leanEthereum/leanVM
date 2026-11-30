@@ -160,7 +160,7 @@ def IEnd (m d : MachineData) : Prop :=
 /-- **At 1513**: the node's result at 11792. -/
 def INR (m d : MachineData) : Prop :=
   ∃ c i o, compiledOf (guestOf m) = some c ∧ decodeW (inputOf m) = some i ∧
-    run M.F (nodeIn (progOf c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
+    run M.F (guestOfC c) (nodeIn (progOf c) i) = some o ∧ NodeAggDefs.OutAt d.dmem (fa m 11792) o
 
 /-- **At 1102**: the answer is the error `e`, its index in RAX. -/
 def IErr (m : MachineData) (e : Err) (d : MachineData) : Prop :=

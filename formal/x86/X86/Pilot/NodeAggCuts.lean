@@ -34,7 +34,7 @@ six saves and the return address, the stack argument, DF, the frame). Frame offs
 - `CLists i` (141): `claim_lists` of children `< i` in the vector at 384;
 - `CSort j` (174): `is_sorted` of children `< j`'s lists (inner loops at 180, 187, 193, 198);
 - `CResX` (273): the raw leanXMSS claims' vector reserved; `CRawX j` (287): those claims `< j`; `CXDone` (311): all;
-- `CResS` (349), `CRawS j` (362): the same for leanSPHINCS;
+- `CResS` (349), `CRawS j` (362), `CSDone` (383): the same for leanSPHINCS;
 - `CChild i` (564): after both `Region::plan`s, children `< i`'s carried claims, statements and sums;
 - `CScan i` (764): after `dispatch`, witnesses `< i` checked `Ok`;
 - `CReg r`, `CDup r`, `CRaw r` (865, 900, 946): the declared claims', duplicates' and raw signatures' pushes of
@@ -80,17 +80,17 @@ their program theorems state them, `dispatch`'s for every task family, libc's al
 at least 328. -/
 structure Calls (F : Fns) (Kc D : Nat) : Prop where
   plan : Spec (Labels.label X86.Code.F.Plan.sym) (PlanH.Pre F Kc) (PlanH.Post F Kc)
-  bsums : Spec (Labels.label X86.Code.F.Deferred_bytecode_sums.sym) (BSumsH.Pre Kc) (BSumsH.Post F Kc)
-  fsums : Spec (Labels.label X86.Code.F.From_sums.sym) (FromSumsH.Pre Kc) (FromSumsH.Post F Kc)
+  bsums : Spec (Labels.label X86.Code.F.Deferred_bytecode_sums.sym) (BSumsH.Pre F Kc) (BSumsH.Post F Kc)
+  fsums : Spec (Labels.label X86.Code.F.From_sums.sym) (FromSumsH.Pre F Kc) (FromSumsH.Post F Kc)
   cells : Spec (Labels.label X86.Code.F.Cells.sym) (CellsH.Pre Kc) (CellsH.Post F Kc)
-  sd : Spec (Labels.label X86.Code.F.Statement_statement_digest.sym) (SdH.Pre Kc) (SdH.Post F Kc)
-  da : Spec (Labels.label X86.Code.F.Da_digest.sym) (DaH.Pre Kc) (DaH.Post F Kc)
+  sd : Spec (Labels.label X86.Code.F.Statement_statement_digest.sym) (SdH.Pre F Kc) (SdH.Post F Kc)
+  da : Spec (Labels.label X86.Code.F.Da_digest.sym) (DaH.Pre F Kc) (DaH.Post F Kc)
   push : ∀ hs, Spec (Labels.label X86.Code.F.Push.sym) (HPush.Pre Kc hs) (HPush.Post Kc hs)
   pushCount : ∀ hs, Spec (Labels.label X86.Code.F.Push_count.sym) (PushCountH.Pre Kc hs) (PushCountH.Post F Kc hs)
   extend : ∀ hs os, Spec (Labels.label X86.Code.F.Extend.sym) (ExtendH.Pre Kc hs os) (ExtendH.Post Kc hs os)
-  task : Spec (Labels.label X86.Code.F.New_call.sym) (TaskH.Pre Kc) (TaskH.Post F Kc)
+  task : Spec (Labels.label X86.Code.F.New_call.sym) (TaskH.Pre F) (TaskH.Post F)
   batch : Spec (Labels.label X86.Code.F.Deferred_aggregate_deferred_claims.sym) (BatchH.Pre F Kc) (BatchH.Post F Kc)
-  prove : Spec (Labels.label X86.Code.F.Prove_2.sym) (ProveH.Pre F Kc) (ProveH.Post F Kc)
+  prove : ∀ v hs, Spec (Labels.label X86.Code.F.Prove_2.sym) (ProveH.Pre F Kc v hs) (ProveH.Post F Kc hs)
   dsp : DispatchKit.DispatchSpec D
   clists : Spec (Labels.label X86.Code.F.Statement_claim_lists.sym) ClaimLists.Pre ClaimLists.Post
   ccells : Spec (Labels.label X86.Code.F.Statement_claim_cells.sym) ClaimCells.Pre ClaimCells.Post
@@ -171,9 +171,20 @@ def rgX (m : MachineData) : Region := (F.plan (inOf m).xmss ((inOf m).children.m
 def rgS (m : MachineData) : Region :=
   (F.plan (inOf m).sphincs ((inOf m).children.map (·.sphincs))).getD ⟨[], [], [], []⟩
 
+/-- The carried claims' sums, the carried claims, the children's statements, as `run` computes them. -/
+def cSumsM (m : MachineData) : List (List V) := (cSums F (inOf m)).getD []
+def carried (m : MachineData) : List Defer := (cClaims F (inOf m) (cSumsM F m)).getD []
+def pisM (m : MachineData) : List (List V) := (cPis F (inOf m) (carried F m)).getD []
+
+/-- The pool's result for index `i`. -/
+def itemM (m : MachineData) (i : Nat) : Option (List V × List Strm) := item F (inOf m) (rgX F m) (rgS F m) (pisM F m) i
+
 /-- The pool's results. -/
 def wits (m : MachineData) : List (List V × List Strm) :=
-  (List.range (nC m + (rgX F m).rawOrder.length + (rgS F m).rawOrder.length)).map fun i => (F.wit i).getD ([], [])
+  (List.range (nC m + (rgX F m).rawOrder.length + (rgS F m).rawOrder.length)).map fun i => (itemM F m i).getD ([], [])
+
+/-- The children's DA digests. -/
+def dasM (m : MachineData) : List (List UInt8) := ((inOf m).children.mapM fun c => F.daDigest c.da).getD []
 
 /-- The hints after `meta`, `fs_seed` and the declared claims of regions `< r`. -/
 def hsReg (m : MachineData) (r : Nat) : List Strm :=
@@ -195,10 +206,6 @@ def hsDup (m : MachineData) (r : Nat) : List Strm :=
 /-- The hints before the children's (`headHints`). -/
 def hsHead (m : MachineData) : List Strm :=
   headHints F (inOf m) (rgX F m) (rgS F m) (((wits F m).drop (nC m)).map (·.2))
-
-/-- The carried claims. -/
-def carried (m : MachineData) : List Defer :=
-  (inOf m).children.map fun c => (c.point, F.value c.point (F.sums c.point))
 
 /-! ## The cuts' registers and frame words -/
 
@@ -401,6 +408,54 @@ structure L349 (m : MachineData) (d : MachineData) : Prop where
   ls : ListsAt m d.dmem (word d.dmem (fa m 312)) (nCh m) (nCh m)
   blk : nCh m ≠ 0 → Blk m d.dmem (word d.dmem (fa m 312)) (48 * nCh m)
 
+/-- **The memory from 362 to 383**: 349's frame words and the leanSPHINCS claims' block at 104; the leanXMSS claims
+(block `P`); the leanSPHINCS claims' vector at 928 (capacity the count, length 0, its block fresh and apart from the
+others); the root, the lists. -/
+structure M362 (m : MachineData) (d : DataMem) (P : BitVec 64) : Prop where
+  ws : WordsAt d (G m) ((8, word d (fa m 312)) :: (16, reg m .rcx) :: (32, rxH m) :: (48, rsH m) ::
+    (80, outOf m) :: (104, ptrAt d (fa m 928)) :: (120, BitVec.ofNat 64 (nRx m)) :: (304, reg m .rcx) ::
+    (320, reg m .rcx) :: ws66 m)
+  xblk : nRx m ≠ 0 → Blk m d P (64 * nRx m)
+  xraw : RawAt m d P (ptrAt m.dmem (rxH m)) 2468 (nRx m)
+  cap : capAt d (fa m 928) = nRs m
+  len : lenAt d (fa m 928) = 0
+  vblk : nRs m ≠ 0 → Blk m d (ptrAt d (fa m 928)) (64 * nRs m)
+  vsep : Sep ((ptrAt d (fa m 928), if nRs m = 0 then 0 else 64 * nRs m) ::
+    (P, if nRx m = 0 then 0 else 64 * nRx m) :: (word d (fa m 312), 48 * nCh m) ::
+    lBlks d (word d (fa m 312)) (nCh m))
+  ne : (d.get? (fa m 6)).getD 0 = if nCh m = 0 then 0 else 1
+  da : daFr m d = daRoot m
+  ls : ListsAt m d (word d (fa m 312)) (nCh m) (nCh m)
+  blk : nCh m ≠ 0 → Blk m d (word d (fa m 312)) (48 * nCh m)
+
+/-- **At 362** (the raw leanSPHINCS claims' copy, claim `j` next): the staging slots in RAX and RCX, the destination
+in RDX, the block in RDI (its length 0 in R8), the counts negated in RSI and R13, the vector's address in R14, the
+source past the key in R15, the leanXMSS claims' count in RBX and block in RBP, `da_pick` in R12; `M362`; claims
+`< j` copied. -/
+structure L362 (m : MachineData) (j : Nat) (d : MachineData) : Prop where
+  rax : d.regs.get64 .rax = fa m 736
+  rcx : d.regs.get64 .rcx = fa m 400
+  rdx : d.regs.get64 .rdx = ptrAt d.dmem (fa m 928) + BitVec.ofNat 64 (64 * j)
+  rsi : d.regs.get64 .rsi = 0 - BitVec.ofNat 64 j
+  rdi : d.regs.get64 .rdi = ptrAt d.dmem (fa m 928)
+  r8 : d.regs.get64 .r8 = 0
+  rbx : d.regs.get64 .rbx = BitVec.ofNat 64 (nRx m)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)
+  r13 : d.regs.get64 .r13 = 0 - BitVec.ofNat 64 (nRs m)
+  r14 : d.regs.get64 .r14 = fa m 928
+  r15 : d.regs.get64 .r15 = ptrAt m.dmem (rsH m) + BitVec.ofNat 64 (32 + 7804 * j)
+  mem : M362 m d.dmem (d.regs.get64 .rbp)
+  raw : RawAt m d.dmem (ptrAt d.dmem (fa m 928)) (ptrAt m.dmem (rsH m)) 7804 j
+
+/-- **At 383** (both raw claims' vectors built): the leanXMSS claims' count in RBX and block in RBP, the leanSPHINCS
+claims' count in R8, `da_pick` in R12; `M362`; every leanSPHINCS claim copied. -/
+structure L383 (m : MachineData) (d : MachineData) : Prop where
+  rbx : d.regs.get64 .rbx = BitVec.ofNat 64 (nRx m)
+  r8 : d.regs.get64 .r8 = BitVec.ofNat 64 (nRs m)
+  r12 : d.regs.get64 .r12 = BitVec.ofNat 64 (daPick m)
+  mem : M362 m d.dmem (d.regs.get64 .rbp)
+  raw : RawAt m d.dmem (ptrAt d.dmem (fa m 928)) (ptrAt m.dmem (rsH m)) 7804 (nRs m)
+
 /-! ## The cuts' facts -/
 
 /-- Children `< i`'s points of `vars` coordinates. -/
@@ -437,9 +492,13 @@ def IXDone (m : MachineData) (d : MachineData) : Prop :=
 def IResS (m : MachineData) (d : MachineData) : Prop :=
   (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L349 m d
 
-/-- The raw leanSPHINCS claims `< j` collected (its facts to be stated when `RawSOk` is proved). -/
-def IRawS (m : MachineData) (j : Nat) (_ : MachineData) : Prop :=
-  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ j < (inOf m).sphincs.length
+/-- The raw leanSPHINCS claims `< j` copied. -/
+def IRawS (m : MachineData) (j : Nat) (d : MachineData) : Prop :=
+  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ j < nRs m ∧ L362 m j d
+
+/-- Every raw leanSPHINCS claim copied. -/
+def ISDone (m : MachineData) (d : MachineData) : Prop :=
+  (∀ i < nC m, sorted (childOf m i).xmss && sorted (childOf m i).sphincs) ∧ L383 m d
 
 /-- After the plans: the claims vector at 192 holds children `< i`'s placeholder and carried claims. -/
 def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
@@ -449,7 +508,7 @@ def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
 
 /-- After `dispatch`: witnesses `< i` checked. -/
 def IScan (m : MachineData) (i : Nat) (_ : MachineData) : Prop :=
-  i ≤ nC m + (rgX F m).rawOrder.length + (rgS F m).rawOrder.length ∧ ∀ j < i, (F.wit j).isSome
+  i ≤ nC m + (rgX F m).rawOrder.length + (rgS F m).rawOrder.length ∧ ∀ j < i, (itemM F m j).isSome
 
 /-- The hints at 128. -/
 def IHs (m : MachineData) (hs : List Strm) (d : MachineData) : Prop := HintsAt d.dmem (fa m 128) hs
@@ -463,11 +522,11 @@ def IRaw (m : MachineData) (r : Nat) (d : MachineData) : Prop :=
 /-- Children `< i`'s pushes. -/
 def IWit (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
   i < nC m ∧ IHs m ((childHints F { inOf m with children := (inOf m).children.take i } (rgX F m) (rgS F m)
-    (carried F m) (((wits F m).take i).map (·.2)) (hsHead F m))) d
+    (carried F m) (dasM F m) (((wits F m).take i).map (·.2)) (hsHead F m))) d
 
 /-- All the children's pushes. -/
 def IDefer (m : MachineData) (d : MachineData) : Prop :=
-  IHs m (childHints F (inOf m) (rgX F m) (rgS F m) (carried F m) (((wits F m).take (nC m)).map (·.2))
+  IHs m (childHints F (inOf m) (rgX F m) (rgS F m) (carried F m) (dasM F m) (((wits F m).take (nC m)).map (·.2))
     (hsHead F m)) d
 
 /-- The contract's goal. -/
@@ -524,14 +583,16 @@ def RawXOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 287 (IRawX m j)
 def XDoneOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 311 (IXDone m) st →
   Eventually stepX (At k K m 349 (IResS m)) st
 
-/-- **The raw leanSPHINCS claims' vector reserved** (349: to the copy's loop, or with none, both `Region::plan`s, the
-checks, the vectors). -/
+/-- **The raw leanSPHINCS claims' vector reserved** (349: to the copy's loop, or with none, to 383). -/
 def ResSOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 349 (IResS m) st →
-  Eventually stepX (fun st' => At k K m 362 (IRawS m 0) st' ∨ Mid F k K m st') st
+  Eventually stepX (fun st' => At k K m 362 (IRawS m 0) st' ∨ At k K m 383 (ISDone m) st') st
 
-/-- **A raw leanSPHINCS claim** (362; past the last: both `Region::plan`s, the checks, the vectors). -/
+/-- **A raw leanSPHINCS claim** (362; past the last, to 383). -/
 def RawSOk : Prop := Step F k K Kc D fun m => ∀ j st, At k K m 362 (IRawS m j) st →
-  Eventually stepX (fun st' => At k K m 362 (IRawS m (j + 1)) st' ∨ Mid F k K m st') st
+  Eventually stepX (fun st' => At k K m 362 (IRawS m (j + 1)) st' ∨ At k K m 383 (ISDone m) st') st
+
+/-- **Both raw claims' vectors built** (383): both `Region::plan`s, the checks, the vectors. -/
+def PlanOk : Prop := Step F k K Kc D fun m => ∀ st, At k K m 383 (ISDone m) st → Eventually stepX (Mid F k K m) st
 
 /-- **A child's carried claim** (564): `bytecode_sums`, `clone`, `from_sums`, `statement_digest`, the pushes
 (`grow_one`), the sums (`spec_extend_with`, `reserve`, `memcpy`, `free`); past the last: `dispatch`. -/
@@ -583,6 +644,7 @@ structure Steps (F : Fns) (k K Kc D : Nat) : Prop where
   xDone : XDoneOk F k K Kc D
   resS : ResSOk F k K Kc D
   rawS : RawSOk F k K Kc D
+  plan : PlanOk F k K Kc D
   child : ChildOk F k K Kc D
   scan : ScanOk F k K Kc D
   reg : RegOk F k K Kc D
@@ -633,13 +695,17 @@ theorem fromChild {i : Nat} {st : MachineState} (h : At k K m 564 (IChild F m i)
 theorem fromMid {st : MachineState} (h : Mid F k K m st) : Eventually stepX (Done F K m) st :=
   h.elim (fromChild hs hp hc hpre) fun h => fromScan hs hp hc hpre h.2
 
+theorem fromSDone {st : MachineState} (h : At k K m 383 (ISDone m) st) : Eventually stepX (Done F K m) st :=
+  Eventually.bind (hs.plan hp hc m hpre st h) fun _ h => fromMid hs hp hc hpre h
+
 theorem fromRawS {j : Nat} {st : MachineState} (h : At k K m 362 (IRawS m j) st) :
     Eventually stepX (Done F K m) st :=
-  Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2) (hs.rawS hp hc m hpre) h)
-    fun _ h => fromMid hs hp hc hpre h
+  Eventually.bind (loopTo _ (fun _ _ h => Nat.le_of_lt h.inv.2.1) (hs.rawS hp hc m hpre) h)
+    fun _ h => fromSDone hs hp hc hpre h
 
 theorem fromResS {st : MachineState} (h : At k K m 349 (IResS m) st) : Eventually stepX (Done F K m) st :=
-  Eventually.bind (hs.resS hp hc m hpre st h) fun _ h => h.elim (fromRawS hs hp hc hpre) (fromMid hs hp hc hpre)
+  Eventually.bind (hs.resS hp hc m hpre st h) fun _ h =>
+    h.elim (fromRawS hs hp hc hpre) (fromSDone hs hp hc hpre)
 
 theorem fromXDone {st : MachineState} (h : At k K m 311 (IXDone m) st) : Eventually stepX (Done F K m) st :=
   Eventually.bind (hs.xDone hp hc m hpre st h) fun _ h => fromResS hs hp hc hpre h

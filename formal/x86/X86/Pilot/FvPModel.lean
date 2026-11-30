@@ -16,7 +16,8 @@ public import X86.Pilot.IsaFromDefs
   words of `IsaFrom.encode` over `g_pow`'s tables `G_LOW` and `G_HIGH`);
 - the input: `decode` over `Reader` (`decodeR`), as `formal/x86_bridge`'s `X86Bridge.Decode.decodeW` states it, word
   for word (each definition here is the bridge's of the same shape);
-- the node: `__aggregate_with` (`NodeAggModel.run` over `Ms.F`) on the input `nodeIn` builds;
+- the node: `__aggregate_with` (`NodeAggModel.run` over `Ms.F`) on the guest as `prove` reads it (`guestOfC`) and
+  the input `nodeIn` builds (the raw signers' elements laid out as the binary holds them, `xElem`, `sElem`);
 - the output: `encodeOutput` over the claims' bytes (`claimsBytes`, `AggregateClaims::to_bytes`) and the proof's
   (`proofBytesO`, `AggregateProof::to_bytes`).
 
@@ -35,6 +36,9 @@ open X86 X86.Model X86.Pilot.NodeAggModel
 
 /-- A step of a reader: the value and the bytes left, or `None`. -/
 abbrev Rd (α : Type) : Type := StateT (List UInt8) Option α
+
+/-- A failed read: `None` (`failure`, written out so that proofs compute it). -/
+def failR {α : Type} : Rd α := fun _ => none
 
 /-- `take(n)`: `split_at_checked`. -/
 def takeR (n : Nat) : Rd (List UInt8) := fun r => if n ≤ r.length then some (r.take n, r.drop n) else none
@@ -87,7 +91,7 @@ def opOk (w : List Nat) : Bool :=
 /-- An instruction record: twelve words, decoded by `op`. -/
 def opR : Rd (List Nat) := do
   let w ← wordsR 12
-  if opOk w then return w.take (opLen w) else failure
+  if opOk w then return w.take (opLen w) else failR
 
 /-- A hint (`RHint`): the words it keeps (its tag first), an `AllocArm`'s sizes, a name's bytes. -/
 structure HintV where
@@ -119,7 +123,7 @@ def hintOk (w : List Nat) : Bool :=
 /-- `string(n)`: `n` bytes, each ASCII. -/
 def nameR (n : Nat) : Rd (List UInt8) := do
   let bs ← takeR n
-  if bs.all (·.toNat < 128) then return bs else failure
+  if bs.all (·.toNat < 128) then return bs else failR
 
 /-- **`hint`**: a hint record's ten words after its pc, then its sizes or name. -/
 def hintR (w : List Nat) : Rd HintV :=
@@ -130,7 +134,7 @@ def hintR (w : List Nat) : Rd HintV :=
     | 7 => do return ⟨w.take 4, [], ← nameR (w.getD 4 0)⟩
     | 15 => do return ⟨w.take 2, [], ← nameR (w.getD 2 0)⟩
     | _ => pure ⟨w.take (hintLen w), [], []⟩
-  else failure
+  else failR
 
 /-- `hints.last_mut()`: the hint joins the last group if its pc is that group's, else starts one. -/
 def pushHint (hs : List (Nat × List HintV)) (pc : Nat) (h : HintV) : List (Nat × List HintV) :=
@@ -144,7 +148,7 @@ def hintsR (n : Nat) : Nat → Nat → List (Nat × List HintV) → Rd (List (Na
   | k + 1, last, hs => do
     let w ← wordsR 11
     let pc := w.getD 0 0
-    if pc < last ∨ n ≤ pc then failure
+    if pc < last ∨ n ≤ pc then failR
     else
       let h ← hintR (w.drop 1)
       hintsR n k pc (pushHint hs pc h)
@@ -172,10 +176,12 @@ def compiledOf (g : List UInt8) : Option CompiledV :=
   | _ => none
 
 /-- What the node reads of a `Program` (`Program::from`'s result): the stacked bytecode's length, the Fiat-Shamir
-IV's 32 bytes. -/
+IV's 32 bytes, the stacked words, the instruction count. -/
 structure ProgV where
   nTable : Nat
   iv : List UInt8
+  table : List (BitVec 64)
+  nOps : Nat
 
 /-! ## `Program::from` -/
 
@@ -220,7 +226,14 @@ def ivBytes (s : X86.Model.Keccak.KeccakState) : List UInt8 :=
 /-- **`Program::from`**: the stacked bytecode's length and `fiat_shamir_iv`, Keccak-256 of `TAG` and the words'
 little-endian bytes. -/
 def progOf (c : CompiledV) : ProgV :=
-  ⟨16 * c.ops.length, ivBytes (HasherModel.keccak256L (IsaFrom.tagB ++ (stackedM c.ops).flatMap ByteVecKit.le8))⟩
+  ⟨16 * c.ops.length, ivBytes (HasherModel.keccak256L (IsaFrom.tagB ++ (stackedM c.ops).flatMap ByteVecKit.le8)),
+    stackedM c.ops, c.ops.length⟩
+
+/-- **The guest as `prove` reads it** (`NodeAggModel.Guest`): `main_frame`, the instructions, each hint's kept words,
+sizes and name, the stacked words, the IV. -/
+def guestOfC (c : CompiledV) : Guest :=
+  ⟨c.mainFrame, c.ops.map opOfW, c.hints.map fun g => (g.1, g.2.map fun h => (h.w, h.sizes, h.name)), stackedM c.ops,
+    (progOf c).iv⟩
 
 /-! ## The input (`decode`) -/
 
@@ -335,13 +348,53 @@ def signerClaim (s : List UInt8 × List UInt8 × List UInt8) : Claim := s.1 ++ s
 /-- An element of two words, the low one first. -/
 def toV (x : BitVec 64 × BitVec 64) : V := pair x.2 x.1
 
+/-- A Merkle path as `to_bytes` reads it. -/
+def pathT (q : PathW) : ToBytes.Path := ⟨q.leafIndex.toNat, q.leaf, q.siblings⟩
+
+/-- A decoded proof as the node's model holds it. -/
+def proofV (p : ProofW) : ProofV := ⟨p.stream, p.openings.map (·.map pathT)⟩
+
+/-- **A raw leanXMSS signer's element** as the binary lays out `(pk, message, sig)` (2468 bytes): the key, the
+message, each layer's signature (its path's 16 nodes, its 58 chain values, its randomizer: the wire's
+randomizer, chain values, path reordered), the leaf index (`u32`) last. -/
+def xElem (s : List UInt8 × List UInt8 × List UInt8) : List UInt8 :=
+  let lay := fun l => (s.2.2.drop (4 + 1200 * l)).take 1200
+  s.1 ++ s.2.1 ++ (List.range 2).flatMap (fun l => (lay l).drop 944 ++ ((lay l).drop 16).take 928 ++ (lay l).take 16) ++
+    s.2.2.take 4
+
+/-- A leanSPHINCS layer's height, its offset in the wire signature (after the randomizer and the FORS openings). -/
+def sHt (l : Nat) : Nat := if l = 2 then 10 else 8
+def sOff (l : Nat) : Nat := 4240 + 1156 * l
+
+/-- **A raw leanSPHINCS signer's element** as the binary lays out `(pk, message, sig)` (7804 bytes): the key, the
+message, the 24 FORS openings (path then secret), the layers' path nodes, the randomizer, each layer's WOTS values
+then its counter (`u32`, the wire's big-endian bytes reversed). -/
+def sElem (s : List UInt8 × List UInt8 × List UInt8) : List UInt8 :=
+  let g := s.2.2
+  let tree := fun c => (g.drop (16 + 176 * c)).take 176
+  let lay := fun l => (g.drop (sOff l)).take (1028 + 16 * sHt l)
+  s.1 ++ s.2.1 ++ (List.range 24).flatMap (fun c => (tree c).drop 16 ++ (tree c).take 16) ++
+    (List.range 3).flatMap (fun l => (lay l).drop 1028) ++ g.take 16 ++
+    (List.range 3).flatMap (fun l => ((lay l).drop 4).take 1024 ++ ((lay l).take 4).reverse)
+
 /-- A child as the node reads it: its claims, its DA root, its proof's point. -/
 def childV (c : ClaimsW × ProofW) : ChildV :=
   ⟨c.1.xmss.map claimOf, c.1.sphincs.map claimOf, c.1.da, c.2.point.map toV⟩
 
-/-- **The node's input**: the rate, the guest's table length and IV, the children, the signers' claims. -/
-def nodeIn (p : ProgV) (i : InputW) : In :=
-  ⟨i.logInvRate, p.nTable, p.iv, i.children.map childV, i.xmss.map signerClaim, i.sphincs.map signerClaim⟩
+/-- **The node's input**: the rate, the guest's table, IV and instruction count, the children and their proofs, the
+signers' claims and elements. -/
+def nodeIn (p : ProgV) (i : InputW) : In where
+  rate := i.logInvRate
+  nTable := p.nTable
+  iv := p.iv
+  table := p.table
+  nOps := p.nOps
+  children := i.children.map childV
+  proofs := i.children.map fun c => proofV c.2
+  xmss := i.xmss.map signerClaim
+  sphincs := i.sphincs.map signerClaim
+  xmssEl := i.xmss.map xElem
+  sphincsEl := i.sphincs.map sElem
 
 /-! ## The output -/
 
@@ -403,7 +456,7 @@ def fvModel (M : Ms) (guest input : List UInt8) (cap : Nat) : Except Err (List U
     match decodeW input with
     | none => .error .decode
     | some i =>
-      match run M.F (nodeIn (progOf c) i) with
+      match run M.F (guestOfC c) (nodeIn (progOf c) i) with
       | none => .error .prove
       | some o => encodeOutput (claimsBytes o) (proofBytesO o) cap
 

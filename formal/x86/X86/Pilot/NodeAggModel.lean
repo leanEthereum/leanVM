@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.ADCallees
 public import X86.Pilot.ToBytesDefs
+public import X86.Pilot.IsaFromDefs
 
 /-!
 # `Node::__aggregate_with`: the model
@@ -12,10 +13,13 @@ checks, the coverage (`Region::plan`), the children's carried claims and stateme
 streams in the Rust's order, the deferred claim (a leaf's or the batching's), the statement's digest and the proof.
 
 The callees' values are `Fns`, the models of the functions it calls for a value (each tied to the binary by its
-contract: a program theorem's model where one is proved, a hypothesis contract otherwise, `NodeAggCallees`). A claim
-is its 64 bytes (`[pk.to_bytes(), message]`), an element a `V` (low limb first), a stream `ADCallees.Strm`.
+contract: a program theorem's model where one is proved, a hypothesis contract otherwise, `NodeAggCallees`). Each is
+a function of everything its callee reads, as a value without addresses, and is `none` exactly where the callee
+does not return normally (an error, a panic, a search that does not end). A claim is its 64 bytes (`[pk.to_bytes(),
+message]`), an element a `V` (low limb first), a stream `ADCallees.Strm`.
 
-`run F I` is `none` where the Rust returns an error; the contract assumes `run F I = some o` (the caller's success).
+`run F G I` is `none` where the Rust returns an error or does not return, on the guest `G` (what `prove` reads of it)
+and the input `I`; the contract assumes `run F G I = some o` (the caller's success).
 -/
 
 namespace X86.Pilot.NodeAggModel
@@ -45,15 +49,38 @@ structure ChildV where
   da : Option Root
   point : List V
 
-/-- **The input**: the rate, the guest's stacked bytecode's length, the children, the raw signatures' claims. -/
+/-- **The input**: the rate, the guest's stacked bytecode, its IV and instruction count, the children and their
+proofs, the raw signatures' claims and elements. -/
 structure In where
   rate : Nat
   nTable : Nat
   /-- The guest's Fiat-Shamir IV's 32 bytes. -/
   iv : List UInt8
+  /-- The stacked bytecode's words (`guest.stacked_bytecode()`). -/
+  table : List (BitVec 64)
+  /-- `guest.prog.len()`, whose trailing zeros are `kbc`. -/
+  nOps : Nat
   children : List ChildV
+  /-- The children's proofs (`children[i].1.proof`). -/
+  proofs : List ProofV
   xmss : List Claim
   sphincs : List Claim
+  /-- The raw signers' elements as laid out (`(pk, message, sig)`, 2468 and 7804 bytes). -/
+  xmssEl : List (List UInt8)
+  sphincsEl : List (List UInt8)
+
+/-- An `RHint` as the guest's bytes carry it: the words its variant keeps (its tag first), an `AllocArm`'s sizes, a
+name's bytes. -/
+abbrev RH := List Nat × List Nat × List UInt8
+
+/-- **The guest as `prove` reads it** (`isa::Program`): `main_frame`, the instructions, the hints by pc, the stacked
+bytecode, the Fiat-Shamir IV. -/
+structure Guest where
+  mainFrame : Nat
+  ops : List IsaFrom.Op
+  hints : List (Nat × List RH)
+  table : List (BitVec 64)
+  iv : List UInt8
 
 /-- One scheme's coverage (`coverage::Region`): the declared claims, the duplicates, the raw signatures' order, the
 slots. -/
@@ -63,30 +90,36 @@ structure Region where
   rawOrder : List Nat
   slots : List Nat
 
-/-- **The callees' models.** -/
+/-- **The callees' models**, each over what its callee reads, `none` where it does not return normally. -/
 structure Fns where
   /-- `cells::count` (`g_pow`). -/
   count : Nat → V
-  /-- `verifier::da::digest`. -/
-  daDigest : Option Root → List UInt8
+  /-- `verifier::da::digest` (`none`: no passing nonce). -/
+  daDigest : Option Root → Option (List UInt8)
   /-- `Region::plan(raw, children, None)`. -/
   plan : List Claim → List (List Claim) → Option Region
   /-- `bytecode_sums(table, point)`. -/
-  sums : List V → List V
+  sums : List (BitVec 64) → List V → Option (List V)
   /-- `DeferredBytecodeClaim::from_sums(point, sums)`'s value. -/
-  value : List V → List V → V
+  value : List V → List V → Option V
   /-- `DeferredBytecodeClaim::cells`. -/
   dcells : Defer → List V
-  /-- `statement_digest(guest, [xmss, sphincs], da, defer)`. -/
-  digest : List Claim → List Claim → Option Root → Defer → List V
-  /-- The pool task's result for item `i` (`P::map_collect`'s closure): the fresh point and the hints, or an error. -/
-  wit : Nat → Option (List V × List Strm)
-  /-- `DeferredBytecodeClaim::leaf(table)`. -/
-  leaf : Defer
+  /-- `statement_digest(guest, [xmss, sphincs], da, defer)`: the guest's IV, the lists, the root, the claim. -/
+  digest : List UInt8 → List Claim → List Claim → Option Root → Defer → Option (List V)
+  /-- The pool task of a child (`replay_unchecked` and `gen_verify`): the guest's bytecode length and IV, `kbc`,
+  `public_inputs[i]`, the child's proof; the fresh point and the hints. -/
+  witC : Nat → List UInt8 → Nat → List V → ProofV → Option (List V × List Strm)
+  /-- The pool task of a raw leanXMSS signer (`lean_xmss_hints`), over its element's 2468 bytes. -/
+  witX : List UInt8 → Option (List Strm)
+  /-- The pool task of a raw leanSPHINCS signer (`lean_sphincs_hints`), over its element's 7804 bytes. -/
+  witS : List UInt8 → Option (List Strm)
   /-- `aggregate_deferred_claims(table, public_inputs, claims, sums)`: the hints and the reduced claim. -/
-  batch : List (List V) → List Defer → List V → Option (List Strm × Defer)
-  /-- `P::prove(guest, hints, public_input, log_inv_rate)` with its error mapped. -/
-  prove : List Strm → List V → Nat → Option ProofV
+  batch : List (BitVec 64) → List (List V) → List Defer → List V → Option (List Strm × Defer)
+  /-- An `RHint`'s meaning from its view (`NodeAggCallees.rhView`: its bytes without pointers, its vector's bytes):
+  the layout `prove` reads it by. -/
+  hintOf : List UInt8 → List UInt8 → RH
+  /-- `P::prove(guest, hints, public_input, log_inv_rate)`: the proof. -/
+  prove : Guest → List Strm → List V → Nat → Option ProofV
 
 /-! ## The value helpers -/
 
@@ -132,6 +165,15 @@ def sorted (l : List Claim) : Bool := (l.zip l.tail).all fun (a, b) => ltB a b
 /-- `bytecode_vars(table)`: the table's length's trailing zeros. -/
 def vars (I : In) : Nat := Nat.log2 I.nTable
 
+/-- `usize::trailing_zeros` of a count below `2 ^ 64`. -/
+def tz (n : Nat) : Nat := ((List.range 64).find? fun k => n / 2 ^ k % 2 = 1).getD 64
+
+/-- `kbc`: the instruction count's trailing zeros. -/
+def kbc (I : In) : Nat := tz I.nOps
+
+/-- `DeferredBytecodeClaim::leaf(table)`: `vars` zeros, the table's first word. -/
+def leafOf (I : In) : Defer := (List.replicate (vars I) 0, ADModel.ofW (I.table.getD 0 0))
+
 /-! ## The children's slots -/
 
 /-- One region's slot pushes for a child's `len` claims from slot `at`: the split, the monotonicity flag, then each
@@ -146,15 +188,15 @@ def slotPushes (F : Fns) (r : Region) (at_ len : Nat) (hs : List Strm) : List St
     if mono then (hPush acc.1 (nm "child_claim_gap") [F.count (o - acc.2)], o + 1)
     else (hPush acc.1 (nm "child_claim_index") [F.count o], acc.2)) (hs, 0)).1
 
-/-- **Child `i`'s pushes**, its slots from `at`: the meta, the two regions' slots, the carried claim, the DA digest,
-the verification's witness. -/
-def childPushes (F : Fns) (rx rs : Region) (c : ChildV) (carried : Defer) (verified : List Strm) (atX atS : Nat)
-    (hs : List Strm) : List Strm :=
+/-- **Child `i`'s pushes**, its slots from `at`: the meta, the two regions' slots, the carried claim, the DA digest
+`daD`, the verification's witness. -/
+def childPushes (F : Fns) (rx rs : Region) (c : ChildV) (carried : Defer) (daD : List UInt8) (verified : List Strm)
+    (atX atS : Nat) (hs : List Strm) : List Strm :=
   let hs := hPush hs (nm "child_meta") [F.count c.xmss.length, F.count c.sphincs.length]
   let hs := slotPushes F rx atX c.xmss.length hs
   let hs := slotPushes F rs atS c.sphincs.length hs
   let hs := hPush hs (nm "child_defer") (F.dcells carried)
-  let hs := hPush hs (nm "child_da") (h2s (F.daDigest c.da))
+  let hs := hPush hs (nm "child_da") (h2s daD)
   hExt hs verified
 
 /-! ## The node -/
@@ -183,16 +225,36 @@ def headHints (F : Fns) (I : In) (rx rs : Region) (sigs : List (List Strm)) : Li
     (fun hs (o, s) => hExt (hPush hs (nm "sp_raw_index") [F.count o]) s) hs
 
 /-- The children's hints after `hs`, child by child, each region's slots continuing from the raw signatures'. -/
-def childHints (F : Fns) (I : In) (rx rs : Region) (carried : List Defer) (verified : List (List Strm))
-    (hs : List Strm) : List Strm :=
+def childHints (F : Fns) (I : In) (rx rs : Region) (carried : List Defer) (das : List (List UInt8))
+    (verified : List (List Strm)) (hs : List Strm) : List Strm :=
   ((List.range I.children.length).foldl (fun (acc : List Strm × Nat × Nat) i =>
     let c := I.children.getD i ⟨[], [], none, []⟩
-    (childPushes F rx rs c (carried.getD i ([], 0)) (verified.getD i []) acc.2.1 acc.2.2 acc.1,
+    (childPushes F rx rs c (carried.getD i ([], 0)) (das.getD i []) (verified.getD i []) acc.2.1 acc.2.2 acc.1,
       acc.2.1 + c.xmss.length, acc.2.2 + c.sphincs.length))
     (hs, rx.rawOrder.length, rs.rawOrder.length)).1
 
-/-- **`__aggregate_with`**: the result's values, or `none` where the Rust returns an error. -/
-def run (F : Fns) (I : In) : Option Out := do
+/-- The carried claims' sums: `bytecode_sums` of each child's point. -/
+def cSums (F : Fns) (I : In) : Option (List (List V)) := I.children.mapM fun c => F.sums I.table c.point
+
+/-- The carried claims (`from_sums`) from their sums. -/
+def cClaims (F : Fns) (I : In) (ss : List (List V)) : Option (List Defer) :=
+  (I.children.zip ss).mapM fun (c, s) => (F.value c.point s).map fun v => (c.point, v)
+
+/-- The children's statements (`statement_digest` of each child's claims and carried claim). -/
+def cPis (F : Fns) (I : In) (cs : List Defer) : Option (List (List V)) :=
+  (I.children.zip cs).mapM fun (c, d) => F.digest I.iv c.xmss c.sphincs c.da d
+
+/-- **The pool closure's result for index `i`**: a child's replay and witness, then the raw leanXMSS signers' in the
+region's raw order, then the leanSPHINCS ones'. -/
+def item (F : Fns) (I : In) (rx rs : Region) (pis : List (List V)) (i : Nat) : Option (List V × List Strm) :=
+  let n := I.children.length
+  if i < n then F.witC I.nTable I.iv (kbc I) (pis.getD i []) (I.proofs.getD i ⟨[], []⟩)
+  else if i < n + rx.rawOrder.length then
+    (F.witX (I.xmssEl.getD (rx.rawOrder.getD (i - n) 0) [])).map fun hs => ([], hs)
+  else (F.witS (I.sphincsEl.getD (rs.rawOrder.getD (i - n - rx.rawOrder.length) 0) [])).map fun hs => ([], hs)
+
+/-- **`__aggregate_with`**: the result's values, or `none` where the Rust returns an error or does not return. -/
+def run (F : Fns) (G : Guest) (I : In) : Option Out := do
   guard (1 ≤ I.rate ∧ I.rate ≤ 4)
   guard (I.children.length ≤ 16)
   guard (I.children.all fun c => c.point.length = vars I)
@@ -202,23 +264,26 @@ def run (F : Fns) (I : In) : Option Out := do
   let rx ← F.plan I.xmss (I.children.map (·.xmss))
   let rs ← F.plan I.sphincs (I.children.map (·.sphincs))
   guard ¬(rx.signers.isEmpty ∧ rs.signers.isEmpty ∧ daRoot.isNone)
-  let carriedSums := I.children.map fun c => F.sums c.point
-  let carried := I.children.zipWith (fun c s => (c.point, F.value c.point s)) carriedSums
-  let pis := (I.children.zip carried).map fun (c, d) => F.digest c.xmss c.sphincs c.da d
+  guard ((rx.rawOrder.all fun j => decide (j < I.xmssEl.length)) &&
+    (rs.rawOrder.all fun j => decide (j < I.sphincsEl.length)))
+  let carriedSums ← cSums F I
+  let carried ← cClaims F I carriedSums
+  let pis ← cPis F I carried
   let n := I.children.length
-  let ws ← (List.range (n + rx.rawOrder.length + rs.rawOrder.length)).mapM F.wit
+  let ws ← (List.range (n + rx.rawOrder.length + rs.rawOrder.length)).mapM (item F I rx rs pis)
+  let das ← I.children.mapM fun c => F.daDigest c.da
   let hs := headHints F I rx rs ((ws.drop n).map (·.2))
-  let hs := childHints F I rx rs carried ((ws.take n).map (·.2)) hs
-  let fresh := (ws.take n).map fun w => (w.1, F.value w.1 (F.sums w.1))
-  let freshSums := (ws.take n).map fun w => F.sums w.1
-  let (hs, defer) ← if n = 0 then pure (hPush hs (nm "leaf_defer") [F.leaf.2], F.leaf) else do
+  let hs := childHints F I rx rs carried das ((ws.take n).map (·.2)) hs
+  let freshSums ← (ws.take n).mapM fun w => F.sums I.table w.1
+  let fresh ← ((ws.take n).zip freshSums).mapM fun (w, s) => (F.value w.1 s).map fun v => (w.1, v)
+  let (hs, defer) ← if n = 0 then pure (hPush hs (nm "leaf_defer") [(leafOf I).2], leafOf I) else do
     let claims := (fresh.zip carried).flatMap fun (f, c) => [f, c]
     let sums := (freshSums.zip carriedSums).flatMap fun (f, c) => f ++ c
-    let (bh, reduced) ← F.batch pis claims sums
+    let (bh, reduced) ← F.batch I.table pis claims sums
     pure (hExt hs bh, reduced)
   let hs := hPush hs (nm "da_pick") [F.count daPick]
-  let pi := F.digest rx.signers rs.signers daRoot defer
-  let proof ← F.prove hs pi I.rate
+  let pi ← F.digest I.iv rx.signers rs.signers daRoot defer
+  let proof ← F.prove G hs pi I.rate
   pure ⟨rx.signers, rs.signers, daRoot, defer.1, proof⟩
 
 end

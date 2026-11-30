@@ -6,7 +6,8 @@ public import X86.Pilot.FvPNodePre2
 # `leanvm_fv_prove`: the node's precondition
 
 `nodePre`: at the node's entry (`AtCall`) after 1480's facts (`NIn`: the program, the children, the signers, the heap
-blocks), `NodeAggDefs.Pre` holds and the node's input is the model's.
+blocks) and what the call needs past them (`NodeXAt`), `NodeAggDefs.Pre` holds, the node's input is the model's and its
+guest `guestOfC`. `NodeX`: that 1480's facts with `NXd` give `NodeXAt` at the call (to be proved).
 -/
 
 namespace X86.Pilot.FvPNode
@@ -27,6 +28,14 @@ structure NIn (m : MachineData) (d : DataMem) (c : CompiledV) (r : InputW) : Pro
   x : VecOf SignerAt 2468 d (fa m 144) r.xmss
   s : VecOf SignerAt 7804 d (fa m 168) r.sphincs
   nf : NF m d
+
+/-- **The decoded data at the node's call** (to be proved): from 1480's facts (`NIn`, `NXd`) and the frame, the call's
+`NodeXAt`. -/
+def NodeX (M : Ms) (K Kn : Nat) : Prop :=
+  ∀ (m d mn : MachineData) (c : CompiledV) (r : InputW), Pre K Kn M m → AtCall m d.dmem mn → Kept m.dmem d.dmem →
+    SameOutside m.dmem d.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) →
+    compiledOf (guestOf m) = some c → decodeW (inputOf m) = some r → NIn m d.dmem c r → NXd M m d c r →
+    NodeXAt M Kn mn c r
 
 omit [XHost] in
 theorem vT_of {d : DataMem} {v : ProgV} (h : ProgAt d (fa m 6152) v) : VecAt d (fa m 6256) 8 := by
@@ -67,8 +76,10 @@ theorem wr_in (hpre : Pre K Kn M m) {q : BitVec 64} (h : Wr m q) : InAny (wrL K 
 theorem nodePre (hpre : Pre K Kn M m) (hKc : 1424 + Kc ≤ Kn) {d : DataMem} {mn : MachineData} (ha : AtCall m d mn)
     (hk : Kept m.dmem d) (hfr : SameOutside m.dmem d (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none))
     {c : CompiledV} {r : InputW} (hc : compiledOf (guestOf m) = some c) (hi : decodeW (inputOf m) = some r)
-    (hn : NIn m d c r) (h80 : word d (fa m 80) = BitVec.ofNat 64 r.logInvRate) (hr : r.logInvRate < 2 ^ 64) :
-    NodeAggDefs.Pre Kn Kc M.F mn ∧ NodeAggDefs.inOf mn = nodeIn (progOf c) r := by
+    (hn : NIn m d c r) (h80 : word d (fa m 80) = BitVec.ofNat 64 r.logInvRate) (hr : r.logInvRate < 2 ^ 64)
+    (hXa : NodeXAt M Kn mn c r) :
+    NodeAggDefs.Pre Kn Kc M.F mn ∧ NodeAggDefs.inOf mn = nodeIn (progOf c) r ∧
+      progV M.F mn.dmem (NodeAggDefs.gP mn) = guestOfC c := by
   obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10⟩ := nums hpre
   have hkl := hpre.kLo
   unfold frame at hkl
@@ -95,6 +106,7 @@ theorem nodePre (hpre : Pre K Kn M m) (hKc : 1424 + Kc ≤ Kn) {d : DataMem} {mn
       (by rw [show NodeAggDefs.rxH mn = fa m 400 from ha.r8, ha.hx.2.2, hh144.2.2]) hs
       (by rw [show NodeAggDefs.rsH mn = fa m 432 from ha.r9, ha.hs.2.1, hh168.2.1])
       (by rw [show NodeAggDefs.rsH mn = fa m 432 from ha.r9, ha.hs.2.2, hh168.2.2])
+      hXa.table hXa.nOps hXa.proofs hXa.xEl hXa.sEl
   have hfr' : SameOutside m.dmem mn.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) := fun q hq =>
     (ha.wr q fun hw => hq (.inl (wr_in hpre hw))).trans (hfr q hq)
   -- the ranges
@@ -145,7 +157,7 @@ theorem nodePre (hpre : Pre K Kn M m) (hKc : 1424 + Kc ≤ Kn) {d : DataMem} {mn
   have hA : ∀ i, NodeAggDefs.chA mn i = ptrAt mn.dmem (fa m 120) + BitVec.ofNat 64 (160 * i) := fun i => by
     unfold NodeAggDefs.chA NodeAggDefs.chP; rw [ha.rdx, hh120.2.1]
   refine ⟨⟨⟨?_, ?_, ?_, ?_, ha.df⟩, ?_, hKc, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, names_at hpre hfr', ha.df, ?_,
-    fok_at hpre hfr', by rw [hin]; exact ok_of hc hi hpre.ok⟩, hin⟩
+    fok_at hpre hfr', hXa.x, by rw [hin, hXa.guest]; exact ok_of hc hi hpre.ok⟩, hin, hXa.guest⟩
   · rw [ha.rsp, h8]; omega
   · exact (part_ok hpre.stk.wMap hpre.stk.wNw hkn (by rw [hW, n4]; omega) (by rw [hW, n4]; omega)).1
   · unfold NoWrap; rw [hW]; omega
