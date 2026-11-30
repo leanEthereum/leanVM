@@ -9,6 +9,8 @@ public import X86.Cfg.ConcLiftR
   every function but `free`, and `free` of a live block (its bytes leave data memory, nothing else does).
 * `localCall3_allocOracleD`: `localCall3_allocOracle` for `allocOracleD`; that a call unmaps only its freed block
   moves with the outcome (`keepDom_transfer`).
+* Abort: `allocOracleA` has an outcome (`allocOracleA_total`), is local where `allocOracleD` is
+  (`localCall3_allocOracleA`) and keeps other running threads (`keepsRunning_allocOracleA`).
 * `callR_of_call`: a machine call by a thread whose run's memory is the machine's on its domain, under `ReqR` and a
   registry whose entries are the machine's and in the run's domain, is a call of the run (`callR`) to the machine's
   memory on the run's domain and on the bytes that were not data memory; the run's registry moves as the machine's
@@ -158,6 +160,75 @@ theorem localCall3_allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) {
   · obtain ⟨σ'', hc', hsm⟩ := alloc_transfer ha hag.symm hc2.1
     exact ⟨σ'', ⟨hc', keepDom_transfer ha hag.symm hc2.2.1 hsm, fs_transfer hag.symm hc2.2.2 hsm
       (call_thread hc2.1)⟩, hsm.symm⟩
+
+/-! ## Abort -/
+
+theorem allocOk_regs {f : AllocFn} {m m' : MachineData} (h : m.regs = m'.regs) (hk : AllocOk f m) :
+    AllocOk f m' := by
+  cases f <;> simp_all [AllocOk, reg]
+
+/-- **A call of `allocOracleA` has an outcome**: Abort, or for `free` `allocOracleD`'s. -/
+theorem allocOracleA_total (stack : Nat) (ext : Int64 → Option AllocFn) {a : Int64} {f : AllocFn}
+    (ha : ext a = some f) {σ : CState} {i : Nat} {t : Thread} (ht : σ.threads i = some t)
+    (hex : f = .free → ∃ σ', (allocOracleD stack ext).call a i σ σ') :
+    ∃ σ', (allocOracleA stack ext).call a i σ σ' := by
+  cases f with
+  | free =>
+    obtain ⟨σ', hc⟩ := hex rfl
+    exact ⟨σ', .inl ⟨hc, fun f' _ hf' _ ↦ by rw [ha] at hf'; cases hf'; trivial⟩⟩
+  | malloc => exact ⟨_, .inr ⟨_, t, ha, nofun, ht, rfl⟩⟩
+  | calloc => exact ⟨_, .inr ⟨_, t, ha, nofun, ht, rfl⟩⟩
+  | posixMemalign => exact ⟨_, .inr ⟨_, t, ha, nofun, ht, rfl⟩⟩
+  | realloc => exact ⟨_, .inr ⟨_, t, ha, nofun, ht, rfl⟩⟩
+
+theorem normThreads_eq_some {ts : Nat → Option Thread} {i : Nat} {t : Thread}
+    (h : normThreads ts i = some t.norm) :
+    ∃ t2, ts i = some t2 ∧ t2.norm = t.norm := by
+  cases h2 : ts i with
+  | none => simp [normThreads, h2] at h
+  | some t2 => simp only [normThreads, h2, Option.map_some, Option.some.injEq] at h; exact ⟨t2, rfl, h⟩
+
+/-- **`allocOracleA`'s calls are local** where `allocOracleD`'s are: a success moves as `allocOracleD`'s, Abort only
+marks the caller. -/
+theorem localCall3_allocOracleA {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn}
+    (ha : ext a = some f) {σ : CState} {g : Ghost} {i : Nat} {t : Thread} (ht : σ.threads i = some t)
+    (hD : LocalCall3 (allocOracleD stack ext) a σ g i) : LocalCall3 (allocOracleA stack ext) a σ g i := by
+  intro σ2 hu
+  obtain ⟨hex2, hcorr⟩ := hD σ2 hu
+  have hn2 : normThreads σ2.threads i = some t.norm := by rw [hu.2.1]; simp [normThreads, ht]
+  obtain ⟨t2, ht2, htn⟩ := normThreads_eq_some hn2
+  refine ⟨?_, fun σ2' hc2 ↦ ?_⟩
+  · obtain ⟨σ2', hc⟩ := hex2
+    exact allocOracleA_total stack ext ha ht2 fun _ ↦ ⟨σ2', hc⟩
+  rcases hc2 with ⟨hc2, hok⟩ | ⟨f', t2', hf', hnf, ht2', rfl⟩
+  · obtain ⟨σ', hc, hsm⟩ := hcorr σ2' hc2
+    refine ⟨σ', .inl ⟨hc, fun f1 t' hf1 ht' ↦ ?_⟩, hsm⟩
+    have hn' := (hsm.2.1 i).1 hu.2.1
+    rw [show normThreads σ'.threads i = some t'.norm by simp [normThreads, ht']] at hn'
+    obtain ⟨t3, ht3, h3⟩ := normThreads_eq_some hn'
+    exact allocOk_regs (by have e := congrArg (fun u : Thread ↦ u.cpu.regs) h3; exact e) (hok f1 t3 hf1 ht3)
+  · rw [ht2] at ht2'; cases ht2'
+    refine ⟨abortAt σ i t, .inr ⟨f', t, hf', hnf, ht, rfl⟩, ⟨hu.1, fun j ↦ ⟨fun hj0 ↦ ?_, fun hne ↦ ?_⟩,
+      fun p ↦ ⟨fun h ↦ h, fun _ ↦ ⟨rfl, rfl⟩⟩⟩⟩
+    · by_cases hj : j = i
+      · subst hj
+        show (setThread σ2.threads j _ j).map Thread.norm = (setThread σ.threads j _ j).map Thread.norm
+        simp only [setThread, ↓reduceIte, Option.map_some, Option.some.injEq]
+        exact congrArg (fun u : Thread ↦ { u with status := .aborted }) htn
+      · show (setThread σ2.threads i _ j).map Thread.norm = (setThread σ.threads i _ j).map Thread.norm
+        simp only [setThread, hj, ↓reduceIte]
+        exact hj0
+    · by_cases hj : j = i
+      · subst hj; exact absurd hu.2.1 hne
+      · exact ⟨by simp [abortAt, setThread, hj], by simp [abortAt, setThread, hj]⟩
+
+/-- `allocOracleA` keeps other running threads: a success is `allocOracle`'s, Abort marks only the caller. -/
+theorem keepsRunning_allocOracleA (stack : Nat) (ext : Int64 → Option AllocFn) :
+    KeepsRunning (allocOracleA stack ext) := by
+  rintro a i σ σ' (⟨hc, -⟩ | ⟨f, t, -, -, -, rfl⟩) k hk u hu hr
+  · exact keepsRunning_allocOracle stack ext a i σ σ' hc.1 k hk u hu hr
+  · show setThread σ.threads i _ k = some u
+    rw [setThread_ne hk, hu]
 
 /-! ## A machine call as a call of the run -/
 

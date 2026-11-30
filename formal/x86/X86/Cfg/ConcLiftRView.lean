@@ -5,9 +5,10 @@ public import X86.Cfg.ConcLiftRAlloc
 /-!
 # A machine call of the allocator as a call of the task's run (`callR_of_call`)
 
-A busy thread's allocator call on the machine, its run's memory the machine's on the run's domain, the run's registry
-entries the machine's and in the run's domain, and the call meeting `ReqR`: the outcome on the run's domain and on the
-bytes that were not data memory is a `callR` outcome of the run, whose registry moves as the machine's (`RegMove`).
+A busy thread's successful allocator call on the machine, its run's memory the machine's on the run's domain, the
+run's registry entries the machine's and in the run's domain, and the call meeting `ReqR`: the outcome on the run's
+domain and on the bytes that were not data memory is a `callR` outcome of the run, whose registry moves as the
+machine's (`RegMove`).
 -/
 
 namespace X86.Conc
@@ -140,7 +141,8 @@ theorem single_set (t t' : Thread) : setThread (single t) 0 t' = single t' := by
 /-- **A machine call of the allocator by a busy thread is a call of its run.** -/
 theorem callR_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64} {f : AllocFn} (ha : ext a = some f)
     {σ σ' : CState} {k : Nat} {tr : Thread} (htr : σ.threads k = some tr)
-    (hc : (allocOracleD stack ext).call a k σ σ') {s : MachineState} {L : Reg} (hpc : s.pc = a)
+    (hc : (allocOracleD stack ext).call a k σ σ') (hok : ∀ t', σ'.threads k = some t' → AllocOk f t'.cpu)
+    {s : MachineState} {L : Reg} (hpc : s.pc = a)
     (hdata : { tr.cpu with dmem := s.data.dmem } = s.data)
     (hV : ∀ p, (s.data.dmem.get? p).isSome → σ.mem.get? p = s.data.dmem.get? p)
     {W Fr : BitVec 64 → Prop} (hreq : ReqR stack L f s.data W Fr) (hreal : ∀ q n, L q = some n → σ.live q = some n)
@@ -210,7 +212,7 @@ theorem callR_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64}
     intro L' heff' hnn hrm hgone
     refine ⟨t', L', hth', ⟨tv, tv', hdata, rfl, rfl,
       ⟨⟨f, tv, tv', by rw [hpc]; exact ha, rfl, (single_set tv tv').symm, ?_, heff', fun p hn hs ↦ ?_⟩,
-        fun f1 t1 ha1 ht1 p hs hn ↦ ?_, fun t1 t2 h1 h2 ↦ ?_⟩, hnn⟩, hrm, hgone⟩
+        fun f1 t1 ha1 ht1 p hs hn ↦ ?_, fun t1 t2 h1 h2 ↦ ?_⟩, hnn, fun f1 hf1 ↦ ?_⟩, hrm, hgone⟩
     · have hrt : retOf (tdata tv s.data.dmem) = retOf (tdata tr σ.mem) := by
         show Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt s.data.dmem (rspOf tr.cpu) 8).getD 0)) =
           Int64.ofBitVec (BitVec.ofInt 64 ((Mem.loadInt σ.mem (rspOf tr.cpu) 8).getD 0))
@@ -242,6 +244,9 @@ theorem callR_of_call {stack : Nat} {ext : Int64 → Option AllocFn} {a : Int64}
       simp only [single, ↓reduceIte, Option.some.injEq] at e1 e2
       rw [← e1, ← e2]
       exact hkfs tr t' htr hth'
+    · change ext s.pc = some f1 at hf1
+      rw [hpc, ha] at hf1; cases hf1
+      exact hok t' hth'
   cases f with
   | malloc | calloc =>
     have hn : 0 < (reg tr.cpu .rdi).toNat := by have := hreq.2; rwa [hreg] at this

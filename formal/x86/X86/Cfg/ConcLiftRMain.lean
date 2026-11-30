@@ -6,15 +6,21 @@ public import X86.Cfg.ConcLiftRPool2
 # The lifting theorem for allocating families (`dispatchLiftR`), and `dispatch` on x86-TSO
 
 `PoolCode2R` (the two-phase machine reaches `dispatch`'s return, tasks allocating) and the tasks' contracts with their
-registry carried (`TaskSpecsSR`) give `dispatch`'s contract on the disciplined SC machine (`ConcDispatchDA`), and so,
-by `tsoReduction3`, on x86-TSO (`tsoDispatchR`).
+registry carried (`TaskSpecsSR`) give `dispatch`'s contract on the disciplined SC machine, its return reached or Abort
+(`ConcDispatchR`), and so, by `tsoReduction3`, on x86-TSO (`tsoDispatchR`).
 
 The proof (`lift_mainR`) is `lift_mainD`'s simulation with `RelR`: an outer induction on the two-phase machine's run,
 and inside each of its steps an induction over the runs of the tasks in progress (`funEv`). A returned run ends
 (`finishR`), a thread at the task's entry starts one (`startR`), both on the two-phase machine alone; otherwise every
 enabled real thread's disciplined step is a step of its task's run (`stutterR` at an instruction, `allocR` at an
-allocator call, the two-phase machine standing still) or the same step as the two-phase machine's (`poolLockedR`,
-`poolUnlockedR`, `poolExtR`).
+allocator call, where Abort ends the run in the goal, the two-phase machine standing still) or the same step as the
+two-phase machine's (`poolLockedR`, `poolUnlockedR`, `poolExtR`).
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2R` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2R_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc
@@ -81,23 +87,23 @@ theorem goal_ofR {P : PoolModel} {D : Nat} {σ : CState} {i : Nat} {t : Thread} 
 
 /-- **The simulation**. -/
 theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hDm : KrakenSameDom)
-    (hS : KrakenStores) (hX : ExtTraps O) (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInD O stack ext)
+    (hS : KrakenStores) (hX : ExtTraps O) (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInA O stack ext)
     (hT : TaskSpecsSR stack ext R0 F) (hTD : TileDisjoint F) {σ : CState} {i : Nat} {t : Thread}
     (hpre : DispatchPre P F D σ i t) :
     ∀ x, Eventually (astepR O F (dstate σ t) (poolU P F D σ t))
       (fun x ↦ DispatchPostA P F D σ i t x.1.1 ∧ ∀ j, x.2 j = false) x →
       ∀ pf N σr gr, RelR stack ext F (dstate σ t) R0 x σr gr pf N →
-        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1) (σr, gr) := by
+        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr, gr) := by
   have hd : F.dpre (dstate σ t) := hpre.dpre
   have hU : ∀ p, F.ro (dstate σ t) p → ¬ poolU P F D σ t p := fun _ hro hu ↦ hu.2 hro
   intro x hx
   induction hx with
-  | done x hg => exact fun pf N σr gr hrel ↦ .done _ (goal_ofR hN hrel hg.2 hg.1)
+  | done x hg => exact fun pf N σr gr hrel ↦ .done _ (.inl (goal_ofR hN hrel hg.2 hg.1))
   | step x mid hstep _ ih =>
   intro pf N σr gr hrel
   refine funEv (step := pstepR stack ext F (dstate σ t)) (Q := pQR F)
     (fun pf ↦ ∀ σr gr, RelR stack ext F (dstate σ t) R0 x σr gr pf N →
-      DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1) (σr, gr)) ?_ N pf hrel.bound
+      DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr, gr)) ?_ N pf hrel.bound
     (fun k q hq ↦ by obtain ⟨_, _, hp⟩ := hrel.pend k q hq; exact hp.ev) σr gr hrel
   intro pf _ hst σr gr hrel
   by_cases hdone : ∃ k q, pf k = some q ∧ pQR F q
@@ -115,7 +121,7 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
       (((hstep.2 k ⟨ta, hta, hrun⟩) ta hta hrun).2.1 hb hpc)
     exact ih x' hx' _ _ σr gr hrel'
   have hnd : ∀ k q, pf k = some q → ¬ pQR F q := fun k q hk hq ↦ hdone ⟨k, q, hk, hq⟩
-  refine .step (σr, gr) (DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1)) ⟨?_, fun k hen ↦ ?_⟩
+  refine .step (σr, gr) (DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1)) ⟨?_, fun k hen ↦ ?_⟩
     fun _ h ↦ h
   · obtain ⟨j, ta, hta, hrun⟩ := hstep.1
     cases hpj : pf j with
@@ -158,8 +164,11 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
       refine ⟨fun tr htr _ ↦ ?_, fun tr htr _ _ ↦ ?_⟩
       · obtain ⟨hext, -, hex, hout⟩ := allocR hAI hTD hd hrel hpk htr hf hreq hall
         refine ⟨fun _ ↦ ⟨hex, fun σr' hc ↦ ?_⟩, fun hn ↦ absurd hext hn, fun hn ↦ absurd hext hn⟩
-        obtain ⟨hchg, g', hof, y, hy, hrel'⟩ := hout σr' hc
-        exact ⟨hchg, g', hof, (hm y hy).2 _ _ (hrel' (hm y hy).1)⟩
+        rcases hout σr' hc with rfl | ⟨hchg, g', hof, y, hy, hrel'⟩
+        · refine ⟨fun p h ↦ (h rfl).elim, gr, ⟨fun p h ↦ (h rfl).elim, ?_, fun _ _ ↦ rfl⟩,
+            .done _ (.inr ⟨k, { tr with status := .aborted }, by simp [abortAt, setThread], rfl⟩)⟩
+          rw [hrel.dirty]; exact hrel.clean k q hpk
+        · exact ⟨hchg, g', hof, (hm y hy).2 _ _ (hrel' (hm y hy).1)⟩
       · exact (allocR hAI hTD hd hrel hpk htr hf hreq hall).2.1
   | none =>
     have hn := hrel.thr k hpk
@@ -178,7 +187,7 @@ theorem lift_mainR {P : PoolModel} {O : Oracle} {D : Nat} (hK : KrakenFrame) (hD
     obtain ⟨hloc, hdx⟩ := ((hstep.2 k ⟨ta, hta, hrun'⟩) ta hta hrun').2.2 hb hfn
     obtain ⟨hdE, hdL, hdU⟩ := hdx ta hta hrun'
     have hQ : ∀ x', mid x' → ∀ σr' gr', RelR stack ext F (dstate σ t) R0 x' σr' gr' pf N →
-        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1) (σr', gr') :=
+        DEventually3 O (fun y ↦ DispatchPostA P F D σ i t y.1 ∨ Aborted y.1) (σr', gr') :=
       fun x' hx' σr' gr' hr ↦ ih x' hx' pf N σr' gr' hr
     refine ⟨fun tr htr _ ↦ ?_, fun tr htr _ hext ↦ ?_⟩
     · rw [hd'] at htr; cases htr
@@ -203,13 +212,14 @@ theorem dispatchLiftR (P : PoolModel) (O : Oracle) (D stack : Nat) (ext : Int64 
     (relR_init σ t g hro hu hz he)
 
 /-- **`dispatch` on x86-TSO, tasks allocating**: from the pool's code on the two-phase machine, every schedule of the
-TSO machine from `dispatch`'s entry reaches a state coupled to an SC replay passing through `dispatch`'s return. -/
+TSO machine from `dispatch`'s entry reaches a state coupled to an SC replay passing through `dispatch`'s return or
+Abort. -/
 theorem tsoDispatchR {P : PoolModel} {O : Oracle} {D stack : Nat} {ext : Int64 → Option AllocFn} {F : TaskFamily}
     {G : CState → Thread → Ghost → Prop} {R0 : MachineData → Reg} (hok : ProgStoresOk) (hX : ExtTraps O)
-    (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInD O stack ext) (hT : TaskSpecsSR stack ext R0 F)
+    (hKR : KeepsRunning O) (hN : InvNorm P) (hAI : AllocInA O stack ext) (hT : TaskSpecsSR stack ext R0 F)
     (hTD : TileDisjoint F) (hE : EntryR F R0 G) (hC : PoolCode2R P O D F G) {σ : CState} {i : Nat} {t : Thread}
     {g : Ghost} (hpre : DispatchPre P F D σ i t) (hg : G σ t g) :
-    TEventually O (TsoGoal3 O (DispatchPostA P F D σ i t)) σ.toT :=
+    TEventually O (TsoGoal3 O (fun σ' ↦ DispatchPostA P F D σ i t σ' ∨ Aborted σ')) σ.toT :=
   tsoReduction3 hKR krakenFrame krakenFrameConv krakenKeeps (krakenStores hok) _ σ g
     (dispatchLiftR P O D stack ext F G R0 hok hX hKR hN hAI hT hTD hE hC σ i t g hpre hg)
 

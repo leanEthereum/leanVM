@@ -10,16 +10,17 @@ public import X86.Cfg.ConcLiftDA
 `p ↦ 0`), so a task meeting `TaskSpecsSA` may free a pointer the machine's registry does not hold, and the machine's
 call then has no outcome, which the disciplined machine (`dexec`) does not allow. Tracking the task's blocks on the
 lift's side cannot help: nothing in the obligation says the task frees only them. So the task's run carries its
-registry (`RState`), and its allocator calls are `allocOracleD`'s on a one-thread machine with that registry
-(`callR`), under requirements (`ReqR`) that make the machine's call total and local: the call's stack window (and
-`posix_memalign`'s word) in the task's write set and data memory, a freed or moved block one the run's registry holds,
-of nonzero size, made by the task (bytes not data memory at its entry), and nonzero sizes. The run starts with the
-dispatch entry's registry `R0 m0` at the inputs and outputs it holds (`regIn`), as the single-thread contracts
+registry (`RState`), and its allocator calls are `allocOracleD`'s successful ones on a one-thread machine with that
+registry (`callR`), under requirements (`ReqR`) that make the machine's call total and local: the call's stack window
+(and `posix_memalign`'s word) in the task's write set and data memory, a freed or moved block one the run's registry
+holds, of nonzero size, made by the task (bytes not data memory at its entry), and nonzero sizes. The run starts with
+the dispatch entry's registry `R0 m0` at the inputs and outputs it holds (`regIn`), as the single-thread contracts
 (`DispatchAlloc.TaskInA.reg`) assume.
 
-The machine's allocator is `allocOracleD`: `allocOracle` whose calls unmap only the block they free or move and keep
-the caller's `%fs` (glibc's calls keep the caller's stack and every other block), so a task's private bytes stay data
-memory to its end.
+The machine's allocator is `allocOracleA`: `allocOracleD` (`allocOracle` whose calls unmap only the block they free or
+move and keep the caller's `%fs`: glibc's calls keep the caller's stack and every other block, so a task's private
+bytes stay data memory to its end), an allocation returning only on success or ending the process in Abort, as
+`Alloc.Libc` has it in the single-thread machine. The lift's goal accepts Abort (`ConcDispatchR`).
 
 On the pool's side (`PoolCode2R`): a pool step (`PoolStepA`) writes neither inputs nor outputs, keeps the registry and
 gives a thread no byte that is not data memory after it; a pool call is local on every state a task's allocations
@@ -28,6 +29,12 @@ the outcomes correspond both ways); a task's end (`TileEndR`) takes the task's f
 The two-phase machine's ghost does not follow a task's allocations while it runs (the real one does): they are bytes
 the two-phase machine does not have. The entry ghost owns no unmapped byte by a thread, the registry has no
 zero-sized block and holds `R0` at the inputs and outputs (`EntryR`).
+
+**Vacuous for the ingested program.** The pool's obligation `PoolCode2R` holds for no `DispatchPre` state of
+`X86.Code.prog`, where `stable_parallel::dispatch` is a `ud2` trap that `binOracle` does not implement
+(`poolCode2R_dead`, `X86.Pilot.MTPoolTrap`), so the lift theorems taking it are conditional on what the current program
+cannot meet. They become meaningful once the pool's code (`dispatch`, its drain, the worker loop) is ingested, which
+needs Kraken's `lock xadd`, `lock inc` and `lock dec` (a decision not made).
 -/
 
 namespace X86.Conc
@@ -54,9 +61,30 @@ def allocOracleD (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
       σ'.live (reg t.cpu .rdi) = none) ∧
     ∀ t t', σ.threads i = some t → σ'.threads i = some t' → t'.fs = t.fs
 
-/-- The machine's oracle is `allocOracleD` at the allocator's entries. -/
-def AllocInD (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
-  ∀ a, (ext a).isSome → O.isExt a ∧ ∀ i σ σ', O.call a i σ σ' ↔ (allocOracleD stack ext).call a i σ σ'
+/-- An allocator call's success, on the registers it returns with: a nonnull result (`malloc`, `calloc`, `realloc`),
+EAX zero (`posix_memalign`); `free` always. -/
+def AllocOk (f : AllocFn) (m : MachineData) : Prop :=
+  match f with
+  | .malloc | .calloc | .realloc => reg m .rax ≠ 0
+  | .posixMemalign => (reg m .rax).toNat % 2 ^ 32 = 0
+  | .free => True
+
+/-- Thread `i`, which is `t`, ends the process: Abort. -/
+def abortAt (σ : CState) (i : Nat) (t : Thread) : CState :=
+  { σ with threads := setThread σ.threads i { t with status := .aborted } }
+
+/-- **The allocator with Abort**, as libc's in the single-thread machine (`Alloc.Libc`): an allocation returns only on
+success (`allocOracleD`'s outcomes with `AllocOk`) or ends the process (Abort: the allocation request failed, and the
+binary's immediate-abort handling ends the process); `free` returns. -/
+def allocOracleA (stack : Nat) (ext : Int64 → Option AllocFn) : Oracle where
+  isExt a := (ext a).isSome
+  call a i σ σ' := ((allocOracleD stack ext).call a i σ σ' ∧
+      ∀ f t', ext a = some f → σ'.threads i = some t' → AllocOk f t'.cpu) ∨
+    ∃ f t, ext a = some f ∧ f ≠ .free ∧ σ.threads i = some t ∧ σ' = abortAt σ i t
+
+/-- The machine's oracle is `allocOracleA` at the allocator's entries. -/
+def AllocInA (O : Oracle) (stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
+  ∀ a, (ext a).isSome → O.isExt a ∧ ∀ i σ σ', O.call a i σ σ' ↔ (allocOracleA stack ext).call a i σ σ'
 
 /-- A task's run: its state on its view and its registry. -/
 abbrev RState := MachineState × Reg
@@ -64,12 +92,13 @@ abbrev RState := MachineState × Reg
 /-- One thread, numbered 0. -/
 def single (t : Thread) : Nat → Option Thread := fun j ↦ if j = 0 then some t else none
 
-/-- **The allocator on a task's view, its registry carried**: `allocOracleD`'s call by a machine of one thread on the
-view's memory with the run's registry; an entry that changes was empty or becomes so. -/
+/-- **The allocator on a task's view, its registry carried**: `allocOracleD`'s successful call (`AllocOk`; a failed
+one is Abort) by a machine of one thread on the view's memory with the run's registry; an entry that changes was
+empty or becomes so. -/
 def callR (stack : Nat) (ext : Int64 → Option AllocFn) (x y : RState) : Prop :=
   ∃ t t' : Thread, t.cpu = x.1.data ∧ t'.cpu = y.1.data ∧ t'.pc = y.1.pc ∧
     (allocOracleD stack ext).call x.1.pc 0 ⟨x.1.data.dmem, single t, x.2⟩ ⟨y.1.data.dmem, single t', y.2⟩ ∧
-    ∀ q, y.2 q ≠ x.2 q → y.2 q = none ∨ x.2 q = none
+    (∀ q, y.2 q ≠ x.2 q → y.2 q = none ∨ x.2 q = none) ∧ ∀ f, ext x.1.pc = some f → AllocOk f y.1.data
 
 /-- **What a task's allocator call needs**, `W` the task's write set, `Fr` the bytes not data memory at its entry:
 its stack window and return address written by it and data memory; nonzero sizes; `posix_memalign`'s word written by
@@ -195,11 +224,18 @@ def EntryR (F : TaskFamily) (R0 : MachineData → Reg) (G : CState → Thread �
   ∀ σ t g, G σ t g → (∀ p k, σ.mem.get? p = none → g.own p ≠ .thread k) ∧ (∀ q, σ.live q ≠ some 0) ∧
     ∀ q, (F.ro (dstate σ t) q ∨ F.out 0 F.n (dstate σ t) q) → (σ.mem.get? q).isSome → σ.live q = R0 (dstate σ t) q
 
+/-- `dispatch`'s contract on the disciplined SC machine, tasks allocating: `ConcDispatchDA`, the goal reached or Abort
+(an allocation request failed). -/
+def ConcDispatchR (P : PoolModel) (O : Oracle) (D : Nat) (F : TaskFamily) (G : CState → Thread → Ghost → Prop) :
+    Prop :=
+  ∀ σ i t g, DispatchPre P F D σ i t → G σ t g →
+    DEventually3 O (fun x ↦ DispatchPostA P F D σ i t x.1 ∨ Aborted x.1) (σ, g)
+
 /-- **The lifting theorem for allocating families, the registry carried** (proved: `ConcLiftRMain.dispatchLiftR`). -/
 def DispatchLiftR (P : PoolModel) (O : Oracle) (D stack : Nat) (ext : Int64 → Option AllocFn) : Prop :=
   ∀ (F : TaskFamily) (G : CState → Thread → Ghost → Prop) (R0 : MachineData → Reg), ProgStoresOk → ExtTraps O →
-    KeepsRunning O → InvNorm P → AllocInD O stack ext → TaskSpecsSR stack ext R0 F → TileDisjoint F →
-    EntryR F R0 G → PoolCode2R P O D F G → ConcDispatchDA P O D F G
+    KeepsRunning O → InvNorm P → AllocInA O stack ext → TaskSpecsSR stack ext R0 F → TileDisjoint F →
+    EntryR F R0 G → PoolCode2R P O D F G → ConcDispatchR P O D F G
 
 end
 

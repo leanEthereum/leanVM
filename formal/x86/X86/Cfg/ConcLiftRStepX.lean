@@ -6,11 +6,11 @@ public import X86.Cfg.ConcLiftRStep
 # The lifting theorem for allocating families: a task's allocator call
 
 `allocR`: a busy thread at an allocator entry. Its requirements (`ReqR`) put the call's footprint among the bytes the
-task holds and its freed block among its fresh ones, so the real call has an outcome (`allocOracleD_total`, a freed
-entry being the real registry's), is local (`localCall3_allocOracleD`) and writes only the thread's bytes or bytes that
-were not data memory. Each outcome is a `callR` outcome of the run (`callR_of_call`), so the run goes on. The real
-ghost gives the thread the bytes that became data memory and frees the ones that stopped being so; the two-phase
-machine and its ghost stand still.
+task holds and its freed block among its fresh ones, so the real call has an outcome (Abort, or for `free`
+`allocOracleD_total`, a freed entry being the real registry's), is local (`localCall3_allocOracleA`) and writes only the
+thread's bytes or bytes that were not data memory. An outcome is Abort or a `callR` outcome of the run
+(`callR_of_call`), so the run goes on. The real ghost gives the thread the bytes that became data memory and frees the
+ones that stopped being so; the two-phase machine and its ghost stand still.
 -/
 
 namespace X86.Conc
@@ -37,14 +37,14 @@ theorem RelR.run_not_own (hTD : TileDisjoint F) (hd : F.dpre m0) (hrel : RelR st
   · cases h
 
 /-- **A task's allocator call**, on the disciplined machine. -/
-theorem allocR {O : Oracle} (hAI : AllocInD O stack ext) (hTD : TileDisjoint F) (hd : F.dpre m0)
+theorem allocR {O : Oracle} (hAI : AllocInA O stack ext) (hTD : TileDisjoint F) (hd : F.dpre m0)
     (hrel : RelR stack ext F m0 R0 x σr gr pf N) {k : Nat} {q : PendRun} {tr : Thread}
     (hk : pf k = some q) (htr : σr.threads k = some tr) {f : AllocFn} (hf : ext q.2.1.pc = some f)
     {mid : PendRun → Prop}
     (hreq : ReqR stack q.2.2 f q.2.1.data (taskW F m0 q.1) (fun p ↦ q.1.dmem.get? p = none))
     (hall : ∀ y, callR stack ext q.2 y → SameOutside q.2.1.data.dmem y.1.data.dmem (taskW F m0 q.1) ∧ mid (q.1, y)) :
     O.isExt tr.pc ∧ LocalCall3 O tr.pc σr gr k ∧ (∃ σr', O.call tr.pc k σr σr') ∧
-    ∀ σr', O.call tr.pc k σr σr' →
+    ∀ σr', O.call tr.pc k σr σr' → σr' = abortAt σr k tr ∨
       (∀ p, σr'.mem[p]? ≠ σr.mem[p]? → gr.own p = .thread k ∨ σr.mem[p]? = none) ∧
       ∃ g', ownFrame σr gr g' k ∧ ∃ y, mid y ∧
         (Eventually (pstepR stack ext F m0) (pQR F) y →
@@ -89,14 +89,18 @@ theorem allocR {O : Oracle} (hAI : AllocInD O stack ext) (hTD : TileDisjoint F) 
     obtain ⟨_, n, hL, -⟩ := hreq
     rw [hreg] at hL
     exact ⟨n, hp.rreal _ _ hL⟩
-  have hloc := localCall3_allocOracleD stack ext ha htr hown hex
-  refine ⟨hext, fun σ2 hu ↦ ?_, hex.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σr' hc ↦ ?_⟩
+  have hloc := localCall3_allocOracleA ha htr (localCall3_allocOracleD stack ext ha htr hown hex)
+  have hexA := allocOracleA_total stack ext ha htr fun _ ↦ hex
+  refine ⟨hext, fun σ2 hu ↦ ?_, hexA.imp fun _ h ↦ (hiff _ _ _).mpr h, fun σr' hc ↦ ?_⟩
   · obtain ⟨h1, h2⟩ := hloc σ2 hu
     exact ⟨h1.imp fun _ h ↦ (hiff _ _ _).mpr h,
       fun σ2' hc2 ↦ (h2 σ2' ((hiff _ _ _).mp hc2)).imp fun _ h ↦ ⟨(hiff _ _ _).mpr h.1, h.2⟩⟩
-  have hcD := (hiff _ _ _).mp hc
-  obtain ⟨t', L', hth', hcall, hrm, hgone⟩ := callR_of_call ha htr hcD hp.rpc.symm hp.rcpu
-    (fun p hm ↦ (hvw p hm).1) hreq hp.rreal hp.rdom
+  rcases (hiff _ _ _).mp hc with ⟨hcD, hok⟩ | ⟨f1, t1, -, -, ht1, rfl⟩
+  rotate_left
+  · rw [htr] at ht1; cases ht1; exact .inl rfl
+  refine .inr ?_
+  obtain ⟨t', L', hth', hcall, hrm, hgone⟩ := callR_of_call ha htr hcD (fun t' ht' ↦ hok f t' ha ht') hp.rpc.symm
+    hp.rcpu (fun p hm ↦ (hvw p hm).1) hreq hp.rreal hp.rdom
   obtain ⟨⟨f', t0, t'', hf', ht0, hth, hret, -, hfr⟩, hkd, hkfs⟩ := hcD
   rw [ha] at hf'; cases hf'
   rw [htr] at ht0; cases ht0

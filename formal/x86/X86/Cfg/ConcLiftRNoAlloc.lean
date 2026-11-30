@@ -6,7 +6,7 @@ public import X86.Cfg.ConcLiftRMain
 # Families that do not allocate meet the allocating lift's task obligation
 
 `TaskSpecsS.toSR`: a task whose run steps only through Kraken (`TaskSpecsS`) never reaches an allocator entry, which
-is a trap (`ExtTraps`, `AllocInD`), so its run is one of `stepRA` with the registry standing still, whatever the
+is a trap (`ExtTraps`, `AllocInA`), so its run is one of `stepRA` with the registry standing still, whatever the
 registry it starts with. `dispatchLiftR` thus covers the families `dispatchLiftD` covers.
 -/
 
@@ -20,7 +20,7 @@ variable [Host]
 
 /-- **A task obligation with no allocation is one with its registry carried.** -/
 theorem TaskSpecsS.toSR {O : Oracle} {stack : Nat} {ext : Int64 → Option AllocFn} {R0 : MachineData → Reg}
-    {F : TaskFamily} (hX : ExtTraps O) (hAI : AllocInD O stack ext) (h : TaskSpecsS F) :
+    {F : TaskFamily} (hX : ExtTraps O) (hAI : AllocInA O stack ext) (h : TaskSpecsS F) :
     TaskSpecsSR stack ext R0 F := by
   intro m0 hd s e hs he m hv
   have key : ∀ (L : Reg) (W Fr : BitVec 64 → Prop) (Q : MachineState → Prop) (st : MachineState),
