@@ -7,6 +7,7 @@ public import X86.Pilot.NodeAggStepLists9
 public import X86.Pilot.NodeAggSortEnd5
 public import X86.Pilot.NodeAggRawS4
 public import X86.Pilot.NodeAggPlan17
+public import X86.Pilot.NodeAggChild10
 public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
@@ -21,10 +22,10 @@ contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode
 `prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), each model a function of
 everything its callee reads and `none` where the callee does not return normally, so that `NodeHyps` holds for the
 models of the binary's callees (with `Kc` at least each callee's stack), and the function's steps
-left (`NodeSteps`: eight of the interface's twenty; the entry, the points' lengths, the root's search, the claim
-lists, the sort check, both raw claims' vectors, both plans and the children's vectors are proved, `entryOk`, `lenOk`,
-`daOk`, `listsOk`, `sortOk`, `sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`, `rawSOk`, `plan1Ok`, `plan2aOk`,
-`plan2bOk`).
+left (`NodeSteps`; the entry, the points' lengths, the root's search, the claim lists, the sort check, both raw
+claims' vectors, both plans, the children's vectors and the children's loop up to `statement_digest` are proved,
+`entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`, `sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`, `rawSOk`,
+`plan1Ok`, `plan2aOk`, `plan2bOk`, `c564Ok`, `c574Ok_of` (but a point of capacity zero), `c579Ok`, `c587Ok`).
 -/
 
 namespace X86.Pilot
@@ -106,7 +107,13 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- The interface's steps not yet proved. -/
 structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
-  child : NodeAggCuts.ChildOk F k K Kc D
+  /-- `clone` of a child's point of capacity zero (`VecClone.Pre` asks its pointer apart from the stack). -/
+  c574z : NodeAggCuts.C574ZOk F k K Kc D
+  c595 : NodeAggCuts.C595Ok F k K Kc D
+  c647 : NodeAggCuts.C647Ok F k K Kc D
+  c653 : NodeAggCuts.C653Ok F k K Kc D
+  c663 : NodeAggCuts.C663Ok F k K Kc D
+  c671 : NodeAggCuts.C671Ok F k K Kc D
   disp : NodeAggCuts.DispOk F k K Kc D
   scan : NodeAggCuts.ScanOk F k K Kc D
   reg : NodeAggCuts.RegOk F k K Kc D
@@ -121,7 +128,8 @@ theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : Nod
     NodeAggSortEnd.sortEndOk, NodeAggRaw.resXOk, NodeAggRaw.rawXOk,
     NodeAggRaw.xDoneOk, NodeAggRaw.resSOk, NodeAggRaw.rawSOk, NodeAggCuts.planOk_of NodeAggPlan.plan1Ok
       (NodeAggCuts.plan2Ok_of NodeAggPlan.plan2aOk NodeAggPlan.plan2bOk),
-    h.child, h.disp, h.scan, h.reg, h.dup, h.raw,
+    NodeAggCuts.childOk_of ⟨NodeAggChild.c564Ok, NodeAggChild.c574Ok_of h.c574z, NodeAggChild.c579Ok,
+      NodeAggChild.c587Ok, h.c595, h.c647, h.c653, h.c663, h.c671⟩, h.disp, h.scan, h.reg, h.dup, h.raw,
     h.wit, h.exit⟩
 
 /-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved

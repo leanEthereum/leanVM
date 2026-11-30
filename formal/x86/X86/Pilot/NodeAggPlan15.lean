@@ -57,10 +57,12 @@ theorem from474 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
     hM3.ws (16, _) (by (iterate 1 apply List.Mem.tail); exact .head _)
   have w56 : word st.data.dmem (fa m 56) = BitVec.ofNat 64 (160 * nCh m) :=
     hM3.ws (56, _) (by (iterate 10 apply List.Mem.tail); exact .head _)
-  have x32 : word st.data.dmem (fa m 32) = rxH m := M0.ws (32, _) (by (iterate 1 apply List.Mem.tail); exact .head _)
-  have x48 : word st.data.dmem (fa m 48) = rsH m := M0.ws (48, _) (by (iterate 2 apply List.Mem.tail); exact .head _)
+  have x24 : word st.data.dmem (fa m 24) = BitVec.ofNat 64 (32 * nCh m) := hM3.ws (24, _)
+    (by (iterate 9 apply List.Mem.tail); exact .head _)
+  have x32 : word st.data.dmem (fa m 32) = rxH m := M0.ws (32, _) (.head _)
+  have x48 : word st.data.dmem (fa m 48) = rsH m := M0.ws (48, _) (by (iterate 1 apply List.Mem.tail); exact .head _)
   have x88 : word st.data.dmem (fa m 88) = reg m .rcx :=
-    M0.ws (88, _) (by (iterate 4 apply List.Mem.tail); exact .head _)
+    M0.ws (88, _) (by (iterate 3 apply List.Mem.tail); exact .head _)
   ok_split wQ474_ok with k0 ax0 bx0 cx0 dx0 sp0 r140 l288 l296 l304 l312 l320 l328 ww0 rg0 k1 bx1 cx1 si1 di1 sp1
     r141 r151 l24 ww1 rg1
   refine walk_then hp wQ474 hwf ?_ hA.pc hm ?_
@@ -98,7 +100,8 @@ theorem from474 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
       (reg_of hm1 r140).trans ((ld 48 80 rfl (by omega)).trans x48),
       (kw 8 (by omega) (by omega)).trans (w8.trans (kw 312 (by omega) (by omega)).symm),
       (kw 16 (by omega) (by omega)).trans w16, (kw 56 (by omega) (by omega)).trans w56,
-      (wr 256 288 _ rfl (by omega) l288).trans (by rw [hn]; rfl), (wr 272 304 _ rfl (by omega) l304).trans rfl,
+      (kw 24 (by omega) (by omega)).trans x24, (wr 256 288 _ rfl (by omega) l288).trans (by rw [hn]; rfl),
+      (wr 272 304 _ rfl (by omega) l304).trans rfl,
       (wr 280 312 _ rfl (by omega) l312).trans rfl, (wr 288 320 _ rfl (by omega) l320).trans rfl,
       (wr 296 328 _ rfl (by omega) l328).trans rfl, MK1, fun h => absurd hn h, fun _ _ h => absurd hn h⟩
     rw [reg_of hm1 ax0]
@@ -180,7 +183,8 @@ theorem from474 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
         (reg_all hm3 k3 (q := .r14) (by simp)).trans ((hcs .r14 rfl).trans ((reg_of hm1 r141).trans
           ((ld 48 80 rfl (by omega)).trans x48))),
         (kw 8 (by omega) (by omega)).trans (w8.trans (kw 312 (by omega) (by omega)).symm),
-        (kw 16 (by omega) (by omega)).trans w16, (kw 56 (by omega) (by omega)).trans w56, ?_,
+        (kw 16 (by omega) (by omega)).trans w16, (kw 56 (by omega) (by omega)).trans w56,
+        (kw 24 (by omega) (by omega)).trans x24, ?_,
         (wr 272 304 _ rfl (by omega) m304).trans rfl, (wr 280 312 _ rfl (by omega) m312).trans rfl,
         (wr 288 320 _ rfl (by omega) m320).trans rfl, (wr 296 328 _ rfl (by omega) m328).trans rfl, MK3,
         fun _ => by rw [hP]; exact blk_keep hR.blk hk3 (hlv3 _), ?_⟩

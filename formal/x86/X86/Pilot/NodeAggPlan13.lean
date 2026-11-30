@@ -163,6 +163,7 @@ structure A544 (F : Fns) (K : Nat) (m : MachineData) (st : MachineState) : Prop 
   w8 : word st.data.dmem (fa m 8) = word st.data.dmem (fa m 312)
   w16 : word st.data.dmem (fa m 16) = reg m .rcx
   w56 : word st.data.dmem (fa m 56) = BitVec.ofNat 64 (160 * nCh m)
+  w24 : word st.data.dmem (fa m 24) = BitVec.ofNat 64 (32 * nCh m)
   c0 : word st.data.dmem (fa m 256) = BitVec.ofNat 64 (2 * nCh m)
   c16 : word st.data.dmem (fa m 272) = 0
   s0 : word st.data.dmem (fa m 280) = 0

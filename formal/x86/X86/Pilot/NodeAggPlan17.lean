@@ -23,6 +23,29 @@ open X86.Pilot.NodeAggRaw X86.Pilot.NodeAggWalks X86.Code.F.Node_aggregate_with
 
 variable [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} {m : MachineData}
 
+omit [XHost] [AllocModel] in
+/-- `VSep` before the first child, from the two blocks' apartness with `MK`'s, the sums' vector empty. -/
+theorem vsep_init {d : DataMem} {L P S : BitVec 64} (hc : capAt d (fa m 280) = 0)
+    (h : ∀ r ∈ mkBlks m d L P S, Sep [(ptrAt d (fa m 192), 32 * nCh m), (ptrAt d (fa m 256), 80 * nCh m), r]) :
+    VSep m d L P S 0 := by
+  have hs : (blkR d (fa m 280) 16).2 = 0 := by simp [blkR, blkAt, hc]
+  have hr0 : (S, if nRs m = 0 then 0 else 64 * nRs m) ∈ mkBlks m d L P S := List.mem_cons_self ..
+  have hab := (List.pairwise_cons.mp (h _ hr0)).1 (ptrAt d (fa m 256), 80 * nCh m) (by simp)
+  refine ⟨?_, fun r hr b hb => ?_⟩
+  · simp only [List.nil_append, vsBlks, List.range_zero, List.map_nil]
+    refine .cons (fun x hx => ?_) (.cons (fun x hx => ?_) (List.pairwise_singleton _ _))
+    · rcases List.mem_cons.mp hx with rfl | hx
+      · exact hab
+      · rw [List.mem_singleton.mp hx]; exact fun _ h0 => absurd hs h0
+    · rw [List.mem_singleton.mp hx]; exact fun _ h0 => absurd hs h0
+  · have p1 := List.pairwise_cons.mp (h r hr)
+    simp only [List.nil_append, vsBlks, List.range_zero, List.map_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hb
+    rcases hb with rfl | rfl | rfl
+    · exact p1.1 r (by simp)
+    · exact (List.pairwise_cons.mp p1.2).1 r (by simp)
+    · exact fun h0 => absurd hs h0
+
 /-- **From 551 to 564** (child 0 next). -/
 theorem from551 (hp : Placed code k) (hpre : Pre K Kc F m) {st : MachineState} (hA : A551 F K m st)
     (hpc : st.pc = Host.addrOf (k + 551)) : Eventually stepX (Mid F k K m) st := by
@@ -36,9 +59,9 @@ theorem from551 (hp : Placed code k) (hpre : Pre K Kc F m) {st : MachineState} (
   have hm : Match (EB k m st 551) B474 st.data := by match_with using [B474] [hrsp] [hr, hal, h1, h2]
   have ld := ldB (k := k) hpre hB 551
   have x88 : word st.data.dmem (fa m 88) = reg m .rcx :=
-    M0.ws (88, _) (by (iterate 4 apply List.Mem.tail); exact .head _)
+    M0.ws (88, _) (by (iterate 3 apply List.Mem.tail); exact .head _)
   have x96 : word st.data.dmem (fa m 96) = chP m :=
-    M0.ws (96, _) (by (iterate 5 apply List.Mem.tail); exact .head _)
+    M0.ws (96, _) (by (iterate 4 apply List.Mem.tail); exact .head _)
   have hp0 : (st.data.regs.get64 .rax).toNat ≠ 0 := fun h => hA.blk.nz (BitVec.eq_of_toNat_eq h)
   ok_split wQ551_ok with k3 ax3 cx3 dx3 si3 bp3 sp3 r143 m48 m72 m224 m232 m240 ww3 rg3
   refine walk_then hp wQ551 hwf ?_ hpc hm ?_
@@ -85,16 +108,19 @@ theorem from551 (hp : Placed code k) (hpre : Pre K Kc F m) {st : MachineState} (
       unfold PushKit.ptrAt; rw [fa_add]; exact kw 264 (by omega) (by omega)
     have hv := vec0 (e := 16) ((kw 280 (by omega) (by omega)).trans hA.s0)
       (by rw [fa_add]; exact (kw 296 (by omega) (by omega)).trans hA.s16)
+    have hc0 : capAt st1.data.dmem (fa m 280) = 0 := by unfold capAt; rw [kw 280 (by omega) (by omega), hA.s0]; rfl
     refine .done _ (.inl ⟨hpc1, body_r0 hpre hB hf1 (by decide) hk1 hm1.df hsp1,
       by rw [nC_eq]; exact Nat.pos_of_ne_zero hA.hn,
       (reg_of hm1 si3).trans ((ld 96 128 rfl (by omega)).trans x96), (reg_of hm1 bp3).trans rfl,
       (reg_all hm1 k3 (q := .r12) (by simp)).trans hA.r12, (reg_of hm1 r143).trans rfl,
       (kw 8 (by omega) (by omega)).trans (hA.w8.trans ((kw 312 (by omega) (by omega)).symm.trans
         (add_ofNat_zero _).symm)), ?_, ?_, (kw 56 (by omega) (by omega)).trans (hA.w56.trans (by rw [Nat.sub_zero])),
-      MK1, ⟨?_, ?_, fun _ => by rw [hP1]; exact blk_keep hA.blk hk1 (hlv _), ?_, ?_,
+      MK1, ⟨⟨?_, ?_, fun _ => by rw [hP1]; exact blk_keep hA.blk hk1 (hlv _),
+      fun j hj => absurd hj (Nat.not_lt_zero _), ?_, ?_,
       fun _ => by rw [hP2]; exact blk_keep hA.cblk hk1 (hlv _), (kw 72 (by omega) (by omega)).trans
-        (hA.w72.trans hP2.symm), hv.1, hv.2.trans rfl, fun j hj => absurd hj (Nat.not_lt_zero _)⟩,
-      fun r hr => ?_⟩)
+        (hA.w72.trans hP2.symm), fun j hj => absurd hj (Nat.not_lt_zero _),
+      fun j hj => absurd hj (Nat.not_lt_zero _)⟩, hv.1, by unfold vecV elV; rw [hv.2]; rfl,
+      fun j hj => absurd hj (by simp [blkR, blkAt, hc0])⟩, vsep_init hc0 fun r hr => ?_⟩)
     · rw [wr 16 48 _ rfl (by omega) m48, Nat.sub_zero]
       simp only [Sym.eval]
       rw [ld 16 48 rfl (by omega), hA.w16, rcx_eq, addN]

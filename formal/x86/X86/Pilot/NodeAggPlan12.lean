@@ -22,7 +22,7 @@ open X86.Pilot.NodeAggRaw
 
 /-- Frame offsets `MK` does not read. -/
 def MKFree (o : Nat) : Prop :=
-  (8 ≤ o ∧ o < 24) ∨ (40 ≤ o ∧ o < 48) ∨ (56 ≤ o ∧ o < 80) ∨ (112 ≤ o ∧ o < 120) ∨ (128 ≤ o ∧ o < 152) ∨
+  (8 ≤ o ∧ o < 32) ∨ (40 ≤ o ∧ o < 48) ∨ (56 ≤ o ∧ o < 80) ∨ (112 ≤ o ∧ o < 120) ∨ (128 ≤ o ∧ o < 152) ∨
     (168 ≤ o ∧ o < 176) ∨ (192 ≤ o ∧ o < 240) ∨ (256 ≤ o ∧ o < 304) ∨ (328 ≤ o ∧ o < 560) ∨
     (592 ≤ o ∧ o < 640) ∨ (664 ≤ o ∧ o < 704) ∨ 896 ≤ o
 
@@ -96,8 +96,7 @@ theorem mk_of474 {d : DataMem} (h : M474 F m d) :
   intro p hp
   simp only [wsK, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl
-  · exact hM.ws (24, _) (by simp [ws66])
+    rfl | rfl
   · exact hM.ws (32, _) (by simp)
   · exact hM.ws (48, _) (by simp)
   · exact hM.ws (80, _) (by simp)
@@ -144,7 +143,7 @@ theorem mk_keepG (hpre : Pre K Kc F m) {B : Nat → Prop} (hB : ∀ o, B o → M
     have ho : p.1 + 8 ≤ 1376 ∧ ∀ i < 8, ¬MKFree (p.1 + i) := by
       simp only [wsK, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-        rfl | rfl | rfl <;> (dsimp only; exact ⟨by omega, fun i hi => by unfold MKFree; omega⟩)
+        rfl | rfl <;> (dsimp only; exact ⟨by omega, fun i hi => by unfold MKFree; omega⟩)
     exact (fwordMK hpre hB hk0 hS hf ho.1 ho.2).trans (hM.ws p hp)
   · rw [hf _ (hnb 6 (by omega) (by unfold MKFree; omega))]; exact hM.ne
   · rw [daFr_keep hf fun o ho => hnb o (by omega) (by unfold MKFree; omega)]; exact hM.da
@@ -189,13 +188,26 @@ theorem mk_apart {d : DataMem} {L P S : BitVec 64} (hM : MK F m d L P S) {p : Bi
   apart_fresh hf (mk_map hM r hr h0) hnw (Nat.pos_of_ne_zero hn) (Nat.pos_of_ne_zero h0)
 
 omit [XHost] [AllocModel] in
-/-- `VSep` with no child. -/
-theorem vsep_zero {d : DataMem} {L P S : BitVec 64} (h0 : nCh m = 0) : VSep m d L P S := by
-  unfold VSep ADCallees.Sep
-  intro r _
-  rw [h0]
-  exact List.Pairwise.cons (fun _ _ h _ => (h rfl).elim)
-    (List.Pairwise.cons (fun _ _ h _ => (h rfl).elim) (List.pairwise_singleton _ _))
+/-- Ranges all empty are apart. -/
+theorem sep_zeros {l : List (BitVec 64 × Nat)} (h : ∀ r ∈ l, r.2 = 0) : Sep l := by
+  induction l with
+  | nil => exact .nil
+  | cons a l ih =>
+    exact .cons (fun _ _ ha => absurd (h a (List.mem_cons_self ..)) ha) (ih fun r hr => h r (List.mem_cons_of_mem _ hr))
+
+omit [XHost] [AllocModel] in
+/-- `VSep` with no child, the sums' vector empty. -/
+theorem vsep_zero {d : DataMem} {L P S : BitVec 64} (h0 : nCh m = 0) (hc : capAt d (fa m 280) = 0) :
+    VSep m d L P S 0 := by
+  have hz : ∀ b ∈ ([] : List (BitVec 64 × Nat)) ++ vsBlks m d 0, b.2 = 0 := by
+    intro b hb
+    simp only [List.nil_append, vsBlks, List.range_zero, List.map_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hb
+    rcases hb with rfl | rfl | rfl
+    · simp [h0]
+    · simp [h0]
+    · simp [blkR, blkAt, hc]
+  exact ⟨sep_zeros hz, fun _ _ b hb h => absurd (hz b hb) h⟩
 
 end
 

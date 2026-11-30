@@ -96,9 +96,9 @@ theorem from544 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
   have hrsp : st.data.regs.get64 .rsp = R0 m + BitVec.ofNat 64 32 := hB.rsp.trans (r0_g m).symm
   have hm : Match (EB k m st 551) B474 st.data := by match_with using [B474] [hrsp] [hr, hal, h1, h2]
   have ld := ldB (k := k) hpre hB 551
-  have x24 : word st.data.dmem (fa m 24) = BitVec.ofNat 64 (32 * nCh m) := M0.ws (24, _) (.head _)
+  have x24 : word st.data.dmem (fa m 24) = BitVec.ofNat 64 (32 * nCh m) := hA.w24
   have x96 : word st.data.dmem (fa m 96) = chP m :=
-    M0.ws (96, _) (by (iterate 5 apply List.Mem.tail); exact .head _)
+    M0.ws (96, _) (by (iterate 4 apply List.Mem.tail); exact .head _)
   ok_split wQ544_ok with k0 ax0 si0 sp0 l96 l104 l200 l224 l232 l240 ww0 rg0 k1 si1 di1 sp1 l24 n104 ww1 rg1
   refine walk_then hp wQ544 hwf ?_ hpc hm ?_
   · simp +zetaDelta -failIfUnchanged only [AllOf, Stop.RetOk, Env.ofMachine_ret, and_true]
@@ -136,13 +136,16 @@ theorem from544 (hp : Placed code k) (hc : Calls F Kc D) (hpre : Pre K Kc F m) {
       (by rw [fa_add]; exact (kw 296 (by omega) (by omega)).trans hA.s16)
     have hP : ptrAt st1.data.dmem (fa m 256) = ptrAt st.data.dmem (fa m 256) := by
       unfold PushKit.ptrAt; rw [fa_add]; exact kw 264 (by omega) (by omega)
+    have hc0 : capAt st1.data.dmem (fa m 280) = 0 := by unfold capAt; rw [kw 280 (by omega) (by omega), hA.s0]; rfl
     refine .done _ (.inr ⟨(nC_eq m).trans hn, hpc1, body_r0 hpre hB hf1 (by decide) hk1 hm1.df hsp1,
       (reg_all hm1 k0 (q := .rbx) (by simp)).trans hA.rbx, (reg_all hm1 k0 (q := .rcx) (by simp)).trans hA.rcx,
       (reg_of hm1 si0).trans ((ld 96 128 rfl (by omega)).trans x96),
       (reg_all hm1 k0 (q := .r12) (by simp)).trans hA.r12, (reg_all hm1 k0 (q := .r14) (by simp)).trans hA.r14,
-      (wr 64 96 _ rfl (by omega) l96).trans (by rw [hn]; rfl), MK1, ⟨?_, ?_, fun h => absurd hn h, ?_, ?_,
-      fun h => absurd hn h, (wr 72 104 _ rfl (by omega) l104).trans (hA.rax.trans hP.symm), hv.1,
-      hv.2.trans (by rw [hn]; rfl), fun j hj => absurd hj (by omega)⟩, vsep_zero hn⟩)
+      (wr 64 96 _ rfl (by omega) l96).trans (by rw [hn]; rfl), MK1, ⟨⟨?_, ?_, fun h => absurd hn h,
+      fun j hj => absurd hj (by omega), ?_, ?_, fun h => absurd hn h,
+      (wr 72 104 _ rfl (by omega) l104).trans (hA.rax.trans hP.symm), fun j hj => absurd hj (by omega),
+      fun j hj => absurd hj (by omega)⟩, hv.1, by unfold vecV elV; rw [hv.2, hn]; rfl,
+      fun j hj => absurd hj (by simp [blkR, blkAt, hc0])⟩, by rw [hn]; exact vsep_zero hn hc0⟩)
     · unfold capAt; rw [wr 192 224 _ rfl (by omega) l224, hn]; rfl
     · unfold lenAt; rw [fa_add, wr 208 240 _ rfl (by omega) l240, hn]; rfl
     · unfold capAt; rw [kw 256 (by omega) (by omega), hA.c0, hn]; rfl
