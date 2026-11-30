@@ -100,6 +100,9 @@ def PsBlocks (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (ptrAt m.dmem (at' (psP m) 232)) (16 * capAt m.dmem (at' (psP m) 232)) q ∨
     InRange (ptrAt m.dmem (at' (psP m) 256)) (24 * capAt m.dmem (at' (psP m) 256)) q
 
+/-- A byte not data memory at the entry, or of the prover state's old blocks (which a push may free). -/
+def OldFree (m : MachineData) (q : BitVec 64) : Prop := m.dmem.get? q = none ∨ PsBlocks m q
+
 /-- The stack the body and its callees use: the pushes, the aligned frame (at most 832 bytes below the pushes),
 `K - 880` bytes below it for the callees, and the window an allocator call may write. -/
 def Stack (K : Nat) (m : MachineData) : BitVec 64 × Nat := (W K m, stack + K + 8)

@@ -139,16 +139,25 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   psOk : PSOk st.data.dmem (psP m)
   /-- The transcript's bytes miss the stack below the saves. -/
   psSt : ∀ q, PsBytes st.data.dmem (psP m) q → ¬((W K m).toNat ≤ q.toNat ∧ q.toNat < (SA m).toNat)
+  /-- They are data memory, outside the registry. -/
+  psD : ∀ q, PsBytes st.data.dmem (psP m) q → (st.data.dmem.get? q).isSome ∧ ¬InRange base size q
+
+/-- The transcript's vectors' blocks (their capacities). -/
+def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
+  InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q ∨
+    InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
 
 /-- **The blocks the call owns at a cut** (`bs`): pairwise apart and apart from the writable ranges, not data memory
-at the entry, data memory now, live, apart from the transcript's bytes. -/
+at the entry (or the prover state's old blocks), data memory now, live, apart from the transcript's bytes. -/
 structure Heap (K : Nat) (m : MachineData) (d : DataMem) (bs : List (BitVec 64 × Nat)) : Prop where
   sep : Sep (bs ++ wrL K m)
-  new : ∀ r ∈ bs, NewBlk m.dmem 0 0 r
+  new : ∀ r ∈ bs, ∀ i < r.2, OldFree m (r.1 + BitVec.ofNat 64 i)
   map : ∀ r ∈ bs, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2
   live : ∀ r ∈ bs, r.2 ≠ 0 → live d r.1 = some r.2
   /-- The transcript's bytes miss them. -/
   ps : ∀ r ∈ bs, ∀ q, PsBytes d (psP m) q → ¬InRange r.1 r.2 q
+  /-- So do its vectors' blocks. -/
+  pc : ∀ r ∈ bs, ∀ q, PsCap d (psP m) q → ¬InRange r.1 r.2 q
 
 /-! ## Values in the frame -/
 
@@ -389,8 +398,8 @@ def trips (d : DataMem) (buf : BitVec 64) (b : Nat) : V × V × V :=
     a.2.2 ^^^ word128 d (at' buf (48 * i + 32)))) (0, 0, 0)
 
 /-- **Table `t`'s tasks' sums, combined up to block `b`** (366, a draft): the buffer at `buf` (its `blocksOf m`
-triples, which XOR to `sumsOf`), the cursor in RCX, its end in RAX, the six partial sums in R14, RBX, R15, R13, RSI,
-RDX; the table at R12, joined. -/
+triples, which XOR to `sumsOf`), also in RDI, the cursor in RCX, its end in RAX, the six partial sums in R14, RBX,
+R15, R13, RSI, RDX, frame 368 in R8; the table at R12, joined. -/
 structure C366 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS) (t : Nat) (buf : BitVec 64)
     (b : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 366)
@@ -401,6 +410,8 @@ structure C366 (k K : Nat) (m : MachineData) (tp : BitVec 64) (j : Nat) (s : RS)
   joins : mOf m j < (s.tabs.getD t tab0).air.tau
   rcx : reg st.data .rcx = at' buf (48 * b)
   rax : reg st.data .rax = at' buf (48 * blocksOf (mOf m j))
+  rdi : reg st.data .rdi = buf
+  r8 : reg st.data .r8 = fa m 368
   r12 : reg st.data .r12 = tabA tp t
   acc : [reg st.data .r14, reg st.data .rbx, reg st.data .r15, reg st.data .r13, reg st.data .rsi,
     reg st.data .rdx] = [FieldPowers.lo (trips st.data.dmem buf b).1, FieldPowers.hi (trips st.data.dmem buf b).1,

@@ -68,14 +68,14 @@ section
 variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 
 omit [XHost] in
-/-- A byte of an owned block is not data memory at the entry. -/
+/-- A byte of an owned block is not data memory at the entry, or of the prover state's old blocks. -/
 theorem blk_new {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs) {r : BitVec 64 × Nat}
-    (hr : r ∈ bs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : m.dmem.get? q = none := by
+    (hr : r ∈ bs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : OldFree m q := by
   have hnw := (hH.map r hr).2
   unfold NoWrap at hnw
   have e : r.1 + BitVec.ofNat 64 (q - r.1).toNat = q := by
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-  have := hH.new r hr (q - r.1).toNat hq (by unfold InRange; simp)
+  have := hH.new r hr (q - r.1).toNat hq
   rwa [e] at this
 
 omit [XHost] in
@@ -86,6 +86,41 @@ theorem blk_wr {d : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)
   unfold ADCallees.Sep at hs
   rw [List.pairwise_append] at hs
   exact hs.2.2 r hr w hw h1 h2
+
+omit [XHost] [AllocModel] in
+/-- Two ranges with no common byte, both nonempty, are apart. -/
+theorem apart_of_notIn {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k) (ha : NoWrap a n)
+    (h : ∀ i < n, ¬InRange b k (a + BitVec.ofNat 64 i)) : Apart a n b k := by
+  unfold NoWrap at ha
+  unfold Apart
+  refine Classical.byContradiction fun hc => ?_
+  simp only [not_or, Nat.not_le] at hc
+  rcases Nat.lt_or_ge a.toNat b.toNat with hab | hab
+  · refine h (b.toNat - a.toNat) (by omega) ?_
+    unfold InRange
+    rw [show a + BitVec.ofNat 64 (b.toNat - a.toNat) = b by
+      apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat _ _ (by omega)]; omega]
+    simp only [BitVec.sub_self, BitVec.toNat_zero]
+    exact hk
+  · refine h 0 hn ?_
+    unfold InRange
+    rw [BitVec.add_zero, BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hab)]
+    omega
+
+omit [XHost] [AllocModel] in
+/-- **A block of bytes `OldFree` is apart from a range data memory at the entry off the prover state's old blocks**,
+neither empty. -/
+theorem apart_old {r : BitVec 64 × Nat} (hn : ∀ i < r.2, OldFree m (r.1 + BitVec.ofNat 64 i)) (hrn : NoWrap r.1 r.2)
+    {a : BitVec 64} {n : Nat} (hm : Mapped m.dmem a n) (hp : ∀ q, InRange a n q → ¬PsBlocks m q) (hr0 : r.2 ≠ 0)
+    (ha0 : n ≠ 0) : Apart r.1 r.2 a n :=
+  apart_of_notIn (by omega) (by omega) hrn fun i hi hin => by
+    have e : a + BitVec.ofNat 64 (r.1 + BitVec.ofNat 64 i - a).toNat = r.1 + BitVec.ofNat 64 i := by
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
+    have hd := hm _ hin
+    rw [e] at hd
+    rcases hn i hi with h | h
+    · rw [h] at hd; exact absurd hd (by simp)
+    · exact hp _ hin h
 
 /-- **What every cut keeps, through writes inside an owned block.** -/
 theorem body_blk (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {bs : List (BitVec 64 × Nat)}
@@ -126,7 +161,9 @@ theorem body_blk (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
     fun q hq => hf q fun hx => hH.ps r hr q hq (hX q hx)
   refine ⟨hsp, hbp, hB.saves.keep hf fun p hp i hi hx => ?_, hdf.trans hB.df, ?_, hB.ko.trans hk, ?_,
     ⟨hv 232 16 (by decide) hB.psOk.stream, hv 256 24 (by decide) hB.psOk.merkle⟩,
-    fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq)⟩
+    fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
+      have hq' := (psBytes_congr hps q).mp hq
+      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -135,7 +172,7 @@ theorem body_blk (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {b
     rw [inRange_iff hst, toNat_add_ofNat _ _ (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
       toNat_add_ofNat _ _ (by omega)]
     omega
-  · exact (hB.fr.trans hf).mono fun q h => h.elim id fun hx => .inr (.inl (blk_new hH hr (hX q hx)))
+  · exact (hB.fr.trans hf).mono fun q h => h.elim id fun hx => .inr (blk_new hH hr (hX q hx))
   · intro q hq hn
     rw [hlv q]
     exact hB.lv q hq hn
@@ -159,7 +196,8 @@ theorem heap_blk {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m 
     omega
   have hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q := fun q hq => hf q fun hx => hH.ps r hr q hq (hX q hx)
   exact ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩,
-    fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r' hr' q hq => hH.ps r' hr' q ((psBytes_congr hps q).mp hq)⟩
+    fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r' hr' q hq => hH.ps r' hr' q ((psBytes_congr hps q).mp hq),
+    fun r' hr' q hq => hH.pc r' hr' q ((psCap_congr hps q).mp hq)⟩
 
 end
 

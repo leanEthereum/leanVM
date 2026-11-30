@@ -52,7 +52,8 @@ variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 /-- No owned block. -/
 theorem heap_nil (hpre : Pre K Kc D m) (d : DataMem) : Heap K m d [] :=
   ⟨by rw [List.nil_append]; exact hpre.wSep, fun _ h => absurd h List.not_mem_nil,
-    fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil⟩
+    fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil, fun _ h => absurd h List.not_mem_nil,
+    fun _ h => absurd h List.not_mem_nil⟩
 
 /-- **What every cut keeps, from the entry through writes among the saves.** -/
 theorem body_stk (hpre : Pre K Kc D m) {d' : MachineData} {pc : Int64} {X : BitVec 64 → Prop}
@@ -92,7 +93,9 @@ theorem body_stk (hpre : Pre K Kc D m) {d' : MachineData} {pc : Int64} {X : BitV
     fun q hq => hf q fun hx => hnS q hq (by have := hS q hx; omega)
   refine ⟨hsp, hbp, hsv, hdf, hf.mono fun q hx => .inl ⟨Stack K m, by simp [wrL], ?_⟩, KeptOut.of_kept hk _,
     fun q _ _ => hlv q, ⟨hv 232 16 (by decide) hpre.psOk.stream, hv 256 24 (by decide) hpre.psOk.merkle⟩,
-    fun q hq h' => hnS q ((psBytes_congr hps q).mp hq) (by omega)⟩
+    fun q hq h' => hnS q ((psBytes_congr hps q).mp hq) (by omega), fun q hq => by
+      have hq' := (psBytes_congr hps q).mp hq
+      exact ⟨by rw [hps q hq']; exact (hpre.psR q hq').1, (hpre.psR q hq').2.2.1⟩⟩
   show InRange (W K m) (stack + K + 8) q
   have := hS q hx
   rw [inRange_iff (by omega)]

@@ -16,8 +16,8 @@ discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem`, `
 `add_round_poly`, `sample`, `poly_eval`, `add_scalars`, `spec_extend`, the pool tasks of `expand`, `message_joined`
 and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), the contract
 of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps not yet proved
-(`ConstraintsProveSteps.StepsLeft`: nine of the interface's fourteen, `EntryOk`, `MaxOk`, `InitOk`, `RoundHeadOk`
-and `ShrinkOk` proved).
+(`ConstraintsProveSteps.StepsLeft`: seven of the interface's fourteen, `EntryOk`, `MaxOk`, `AllocOk`, `InitOk`,
+`RoundHeadOk`, `CombineOk` and `ShrinkOk` proved).
 -/
 
 namespace X86.Pilot

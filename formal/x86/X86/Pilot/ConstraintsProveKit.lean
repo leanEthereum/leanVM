@@ -148,7 +148,9 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
     fun q hq => hf q fun hx => hB.psSt q hq (hX q hx)
   refine ⟨hsp, hbp, hB.saves.keep hf fun p hp i hi hx => ?_, hdf.trans hB.df, ?_, hB.ko.trans hk, ?_,
     ⟨hv 232 16 (by decide) hB.psOk.stream, hv 256 24 (by decide) hB.psOk.merkle⟩,
-    fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq)⟩
+    fun q hq => hB.psSt q ((psBytes_congr hps q).mp hq), fun q hq => by
+      have hq' := (psBytes_congr hps q).mp hq
+      exact ⟨by rw [hps q hq']; exact (hB.psD q hq').1, (hB.psD q hq').2⟩⟩
   · have hp1 : p.1 ≤ 48 := by
       simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
@@ -164,6 +166,20 @@ theorem body_lo (hpre : Pre K Kc D m) {st : MachineState} (hB : Body K m st) {d'
     rw [hlv q]
     exact hB.lv q hq hn
 
+omit [XHost] [AllocModel] in
+/-- **The transcript's vectors' blocks, the memories agreeing on the transcript's bytes.** -/
+theorem psCap_congr {d d' : DataMem} {p : BitVec 64} (h : ∀ q, PsBytes d p q → d'.get? q = d.get? q)
+    (q : BitVec 64) : PsCap d' p q ↔ PsCap d p q := by
+  have h280 : ∀ q, InRange p 280 q → d'.get? q = d.get? q := fun q hq => h q (.inl hq)
+  obtain ⟨sp, -⟩ := StackOpenPs.hdr_in (o := 232) (by decide) h280
+  obtain ⟨mp, -⟩ := StackOpenPs.hdr_in (o := 256) (by decide) h280
+  have sc : capAt d' (at' p 232) = capAt d (at' p 232) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 232) (by decide) h280]
+  have mc : capAt d' (at' p 256) = capAt d (at' p 256) := by
+    unfold capAt; rw [StackOpenPs.word_in (o := 256) (by decide) h280]
+  unfold PsCap
+  rw [sp, mp, sc, mc]
+
 /-- **The owned blocks, through writes below the saves.** -/
 theorem heap_lo (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × Nat)} (hH : Heap K m d bs)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (hX : ∀ q, X q → Lo K m q) (hk : Kept d d')
@@ -171,7 +187,8 @@ theorem heap_lo (hpre : Pre K Kc D m) {d d' : DataMem} {bs : List (BitVec 64 × 
   have hlv : ∀ q, live d' q = live d q := live_eq hf fun i hi hx => lo_reg hpre (hX _ hx) i hi rfl
   have hps : ∀ q, PsBytes d (psP m) q → d'.get? q = d.get? q := fun q hq => hf q fun hx => hp q hq (hX q hx)
   exact ⟨hH.sep, hH.new, fun r hr => ⟨(hH.map r hr).1.of_kept hk, (hH.map r hr).2⟩,
-    fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r hr q hq => hH.ps r hr q ((psBytes_congr hps q).mp hq)⟩
+    fun r hr hn => (hlv _).trans (hH.live r hr hn), fun r hr q hq => hH.ps r hr q ((psBytes_congr hps q).mp hq),
+    fun r hr q hq => hH.pc r hr q ((psCap_congr hps q).mp hq)⟩
 
 /-- **A read-only byte keeps the entry's value** at a cut. -/
 theorem ro_keep (hpre : Pre K Kc D m) {d : DataMem} (hfr : SameOutside m.dmem d (Wr K m)) {r : BitVec 64 × Nat}

@@ -124,7 +124,8 @@ theorem initOk {k K Kc D : Nat} : InitOk k K Kc D := by
     ConstraintsProveKit.blk_wr h.hp hT (w := Stack K m) (by simp [wrL]) (by show 72 * nA m ≠ 0; omega)
       (by show stack + K + 8 ≠ 0; omega)
   have hS12 : Apart tp (72 * nA m) (airP m) (88 * nA m) :=
-    apart_new (h.hp.new _ hT) htn (hpre.roMap _ hA).1 (by show 72 * nA m ≠ 0; omega) (by omega)
+    ConstraintsProveKit.apart_old (h.hp.new _ hT) htn (hpre.roMap _ hA).1
+      (fun q hq hp => (hpre.psBlk q hp).2 _ hA hq) (by show 72 * nA m ≠ 0; omega) (by omega)
   have a01 : Apart (R0 m) 832 (airA m i) 88 := by unfold Apart at hS ⊢; rw [e1]; omega
   have a02 : Apart (R0 m) 832 (tabA tp i) 72 := by unfold Apart at hS2 ⊢; rw [e2]; omega
   have a12 : Apart (airA m i) 88 (tabA tp i) 72 := by unfold Apart at hS12 ⊢; rw [e1, e2]; omega
