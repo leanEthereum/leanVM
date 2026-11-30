@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NC27Step
+public import X86.Pilot.TfBKTail
 
 /-!
 # Pilot: `New_call_27`, the pool task of `transform`
@@ -40,8 +41,9 @@ variable [AllocModel] [XHost]
 variable {R : Nat}
 
 /-- **The loop's test**: the next task's head, or the exit. -/
-theorem backStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R m) {t : Nat} (st : MachineState)
-    (hB : AtB R k m t st) : Eventually (stepX) (fun st' => Hd R k m (t + 1) st' ∨ Ret R m st') st := by
+theorem backStep {L : MachineData → MachineData → Prop} (hL : LvOk L) {k : Nat} (hp : Placed code k)
+    {m : MachineData} (hpre : Pre R m) {t : Nat} (st : MachineState) (hB : AtB L R k m t st) :
+    Eventually (stepX) (fun st' => Hd L R k m (t + 1) st' ∨ Ret L R m st') st := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
   have hk := hB.cf.kept
   obtain ⟨fm, fn⟩ := frame_ok hpre hk
@@ -81,8 +83,7 @@ theorem backStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R 
       (reg_of hm' sp0).trans (eval_ptr (sz := 136) rfl 40),
       by rw [hd]; exact hB.w40, by rw [hd]; exact hB.w48, by rw [hd]; exact hB.w56, by rw [hd]; exact hB.w64,
       by rw [hd]; exact hB.w72, ⟨by rw [hd]; exact hB.cf.words, hm'.df.trans hB.cf.df, by rw [hd]; exact hk⟩,
-      by rw [hd]; exact hB.done, by rw [hd]; exact hB.fr, fun q hq => by
-        rw [show live st'.data.dmem = live st.data.dmem by rw [hd]]; exact hB.lv q hq⟩
+      by rw [hd]; exact hB.done, by rw [hd]; exact hB.fr, hL.congr hB.lv (by rw [hd])⟩
     · show BinOp.apply .sub .W64 (E.regs .r12) (E.regs .r15) = _
       rw [show E.regs .r12 = _ from hB.r12, show E.regs .r15 = _ from hB.r15]
       simp only [BinOp.apply, low_W64, ext_W64]
@@ -104,26 +105,41 @@ theorem backStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R 
     have hd : st'.data.dmem = st.data.dmem := Match.dmem_eq hm' hwf m1
     refine ⟨exit_ret (r := 0) (o := 128) rfl fm (by decide)
       (hB.cf.words (128, word m.dmem (rspOf m)) (by simp [ws])) hpc', exit_rsp hm' rfl sp1 (b136 m), ?_, ?_,
-      fun q hq => ?_, exit_saved hm' rfl fm p1 (pops_words hB.cf) fun q hq hn => (pops_all q hq hn).elim,
+      hL.congr hB.lv (by rw [hd]), exit_saved hm' rfl fm p1 (pops_words hB.cf) fun q hq hn => (pops_all q hq hn).elim,
       by rw [hd]; exact hk, hm'.df.trans hB.cf.df⟩
     · rw [hd, ← heq]; exact hB.done
     · rw [hd, ← heq]; exact hB.fr
-    · rw [show live st'.data.dmem = live st.data.dmem by rw [hd]]; exact hB.lv q hq
 
-/-- **The contract**: placed anywhere, given `transform_block`'s, the task transforms every task's block and hashes
-its rows. -/
-theorem spec {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TfB.Post) :
-    Spec (Host.addrOf k) (Pre R) (Post R) := by
+/-- **The contract with the registry clause `L`**, given `transform_block`'s contract with a postcondition `TQ`
+giving `TfB.Post` and carrying `L`. -/
+theorem specL {L : MachineData → MachineData → Prop} (hL : LvOk L) {TQ : MachineData → MachineData → Prop} {k : Nat}
+    (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TQ) (hTQ : ∀ a b, TQ a b → TfB.Post a b)
+    (hLQ : ∀ m d1 d2, L m d1 → Kept m.dmem d1.dmem → TQ d1 d2 → L m d2) :
+    Spec (Host.addrOf k) (Pre R) (PostL L R) := by
   intro m hpre
-  refine Eventually.bind (entryStep hp hpre) fun st h => ?_
+  refine Eventually.bind (entryStep hL hp hpre) fun st h => ?_
   rcases h with hH | hr
-  · exact Sym.loop (Q := Ret R m)
-      (fun n st => ∃ t, n = eOf m - t ∧ Hd R k m t st)
-      (fun _ st ⟨t, hn, hH⟩ => Eventually.bind (callStep hp htf hpre st hH) fun st' hB =>
-        Eventually.mono (backStep hp hpre st' hB) fun _ h => h.elim
+  · exact Sym.loop (Q := Ret L R m)
+      (fun n st => ∃ t, n = eOf m - t ∧ Hd L R k m t st)
+      (fun _ st ⟨t, hn, hH⟩ => Eventually.bind (callStep hL hp htf hTQ (hLQ m) hpre st hH) fun st' hB =>
+        Eventually.mono (backStep hL hp hpre st' hB) fun _ h => h.elim
           (fun hH' => .inr ⟨eOf m - (t + 1), by have := hH.lt; omega, t + 1, rfl, hH'⟩) .inl)
       ⟨sOf m, rfl, hH⟩
   · exact .done _ hr
+
+/-- **The contract**: placed anywhere, given `transform_block`'s, the task transforms every task's block and hashes
+its rows; the registry's entries kept or gone. -/
+theorem spec {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TfB.Post) :
+    Spec (Host.addrOf k) (Pre R) (Post R) :=
+  specL lvOk_kg hp htf (fun _ _ h => h) fun _ d1 d2 h1 hk h2 q hq => by
+    rcases h2.2.2.2.1 q (hk q hq) with h | h
+    · rw [h]; exact h1 q hq
+    · exact .inr h
+
+/-- **The contract with `RegKept`**, given `transform_block`'s with it. -/
+theorem specK {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TfB.PostK) :
+    Spec (Host.addrOf k) (Pre R) (PostK R) :=
+  specL lvOk_kept hp htf (fun _ _ h => h.1) fun _ _ _ h1 hk h2 q hq => (h2.2 q (hk q hq)).trans (h1 q hq)
 
 end
 

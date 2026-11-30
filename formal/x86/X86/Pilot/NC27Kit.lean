@@ -88,12 +88,11 @@ theorem ap_word0 (hpre : Pre R m) {a : BitVec 64} {n t : Nat} (h : Ap R m a n) (
   rwa [BitVec.add_zero] at this
 
 /-- Writes in the stack keep the registry. -/
-theorem lv_frame {d d' : MachineData} (hpre : Pre R m) (hk : LiveKG m d)
-    (hf : SameOutside d.dmem d'.dmem (fun q => InRange (K R m) (wsz R + 128) q)) : LiveKG m d' := by
-  intro q hq
+theorem lv_frame {L : MachineData → MachineData → Prop} (hL : LvOk L) {d d' : MachineData} (hpre : Pre R m)
+    (hk : L m d) (hf : SameOutside d.dmem d'.dmem (fun q => InRange (K R m) (wsz R + 128) q)) : L m d' := by
   have hA : Apart base size (K R m) (wsz R + 128) := (hpre.kG.mono (by omega) (Nat.le_refl _)).symm
-  rw [live_congr fun i hi => hf _ fun hin => not_inRange_of_apart hA base_nw (hpre.kNw.mono (by omega)) hi hin]
-  exact hk q hq
+  exact hL.congr hk (live_congr fun i hi => hf _ fun hin => not_inRange_of_apart hA base_nw (hpre.kNw.mono (by omega))
+    hi hin)
 
 end
 

@@ -32,9 +32,10 @@ variable [AllocModel] [XHost]
 variable {R : Nat}
 
 /-- **A task**: the chunk's check, `transform_block` on its element, the state at directive 52. -/
-theorem callStep {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TfB.Post)
-    {m : MachineData} (hpre : Pre R m) {t : Nat} (st : MachineState) (hH : Hd R k m t st) :
-    Eventually (stepX) (AtB R k m t) st := by
+theorem callStep {L : MachineData → MachineData → Prop} (hL : LvOk L) {TQ : MachineData → MachineData → Prop}
+    {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) TfB.Pre TQ) (hTQ : ∀ a b, TQ a b → TfB.Post a b)
+    {m : MachineData} (hLQ : ∀ d1 d2, L m d1 → Kept m.dmem d1.dmem → TQ d1 d2 → L m d2) (hpre : Pre R m) {t : Nat}
+    (st : MachineState) (hH : Hd L R k m t st) : Eventually (stepX) (AtB L R k m t) st := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
   have hk := hH.cf.kept
   obtain ⟨fm, fn⟩ := frame_ok hpre hk
@@ -114,18 +115,19 @@ theorem callStep {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) T
       (hW1 32 (by decide)).trans (by rw [w321]; exact hH.r14),
       hm1.df.trans (hH.cf.df.trans hpre.df), hk1, hfd⟩
   have hcf1 : CallFrame m (B m) (ws m) st1.data := CallFrame.walk1 hH.cf hm1 hwf ww1 (r := 0) rfl rfl rfl
-  have hlv1 : LiveKG m st1.data := lv_frame hpre hH.lv hfK
+  have hlv1 : L m st1.data := lv_frame hL hpre hH.lv hfK
   have hB : ∀ o, o < 136 → (B m + BitVec.ofNat 64 o).toNat = (B m).toNat + o := fun o ho =>
     toNat_add_ofNat _ _ (by omega_only [g1, g2, g3, ho])
   refine CallFrame.step hcf1 hpc1 htf (tfbPre hpre hA) (X := TfB.Fr st1.data)
-    (fun _ hq => ⟨hq.2.2.1, hq.2.2.2.2⟩) (fun q hq j hj hx => ?_) fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
+    (fun _ hq => ⟨(hTQ _ _ hq).2.2.1, (hTQ _ _ hq).2.2.2.2⟩) (fun q hq j hj hx => ?_)
+    fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   · have ho : 80 ≤ q.1 ∧ q.1 ≤ 128 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
     rw [← add_ofNat_add] at hx
     have e := hB (q.1 + j) (by omega)
     exact frNot hpre hA (by omega) (by omega) hx
-  obtain ⟨hblk, hdig, hfr2, hlv2, -⟩ := hq
+  obtain ⟨hblk, hdig, hfr2, -, -⟩ := hTQ _ _ hq
   have hW2 : ∀ o, 40 ≤ o → o + 8 ≤ 136 →
       word st2.data.dmem (B m + BitVec.ofNat 64 o) = word st1.data.dmem (B m + BitVec.ofNat 64 o) :=
     fun o h40 ho => hfr2.word fun j hj h => by
@@ -152,7 +154,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) T
     (hWk 56 (by decide) (by decide) w561).trans hH.w56,
     (hWk 64 (by decide) (by decide) w641).trans hH.w64,
     (hWk 72 (by decide) (by decide) w721).trans hH.w72,
-    hcf2, ?_, (hfd.trans hfr2).mono fun q h => ?_, fun q hq => ?_⟩
+    hcf2, ?_, (hfd.trans hfr2).mono fun q h => ?_, hLQ _ _ hlv1 hk1 hq⟩
   · show BinOp.apply .add .W64 (E.regs .rax) (BitVec.ofNat 64 1) = _
     rw [show E.regs .rax = _ from hH.rax, addN]
   · -- The blocks and digests: the earlier tasks' kept, task `t`'s from `transform_block`.
@@ -230,9 +232,6 @@ theorem callStep {k : Nat} (hp : Placed code k) (htf : Spec (Labels.label tfL) T
         have := hk1 q hs
         rw [h] at this
         exact absurd this (by decide)
-  · rcases hlv2 q (hk1 q hq) with h | h
-    · rw [h]; exact hlv1 q hq
-    · exact .inr h
 
 end
 

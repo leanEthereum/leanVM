@@ -26,14 +26,15 @@ hasher (`TfB.Pre`).
 The postcondition: task `t`'s block is `tic` of layers `split..split + R` at index `t` over the entry's block (`TT`);
 its digest `i` the first four lanes of `LeafHasher::hash` of row `i` of the final block; every byte outside the
 range's blocks and `out`s, the stack below the return address, the registry and bytes not data memory at the entry as
-it was; the registry's entries at the entry's data memory kept or gone (as `transform_block`'s contract gives); the
-callee-saved registers kept.
+it was; a registry clause `L` (`LvOk`): kept or gone (`Post`, as `TfB.Post` gives) or kept (`PostK`, `RegKept`, from
+`TfB.PostK`, what a dispatch task that allocates must give); the callee-saved registers kept.
 -/
 
 namespace X86.Pilot.NC27
 
 open X86 X86.Sym X86.Alloc X86.AllocModel X86.Cfg X86.Pilot.TransformCache X86.Pilot.LeafHash
 open X86.Pilot.HashManyCall (Tabs TabsAp)
+open X86.Pilot.DispatchAlloc (RegKept)
 
 @[expose] public section
 
@@ -175,15 +176,32 @@ def Done (R : Nat) (m : MachineData) (d : DataMem) (t : Nat) : Prop :=
 def LiveKG (m m' : MachineData) : Prop :=
   ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q ∨ live m'.dmem q = none
 
-/-- The postcondition. -/
-def Post (R : Nat) (m m' : MachineData) : Prop :=
-  Done R m m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (Wr R m (eOf m)) ∧ LiveKG m m' ∧ Saved m m'
+/-- A registry clause the task carries: true at the entry, kept by every write outside the registry. -/
+structure LvOk (L : MachineData → MachineData → Prop) : Prop where
+  refl : ∀ m, L m m
+  congr : ∀ {m d d' : MachineData}, L m d → live d'.dmem = live d.dmem → L m d'
 
-def Ret (R : Nat) (m : MachineData) (st : MachineState) : Prop :=
-  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post R m st.data
+omit [XHost] in
+theorem lvOk_kg : LvOk LiveKG := ⟨fun _ _ _ => .inl rfl, fun h e q hq => by rw [e]; exact h q hq⟩
+omit [XHost] in
+theorem lvOk_kept : LvOk RegKept := ⟨fun _ _ _ => rfl, fun h e q hq => by rw [e]; exact h q hq⟩
+
+/-- The postcondition, with the registry clause `L`. -/
+def PostL (L : MachineData → MachineData → Prop) (R : Nat) (m m' : MachineData) : Prop :=
+  Done R m m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (Wr R m (eOf m)) ∧ L m m' ∧ Saved m m'
+
+/-- The postcondition: the registry's entries kept or gone. -/
+def Post (R : Nat) : MachineData → MachineData → Prop := PostL LiveKG R
+
+/-- The postcondition: the registry's entries kept. -/
+def PostK (R : Nat) : MachineData → MachineData → Prop := PostL RegKept R
+
+def Ret (L : MachineData → MachineData → Prop) (R : Nat) (m : MachineData) (st : MachineState) : Prop :=
+  st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ PostL L R m st.data
 
 /-- The loop's head with tasks `[s, t)` done. -/
-structure Hd (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
+structure Hd (L : MachineData → MachineData → Prop) (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) :
+    Prop where
   pc : st.pc = Host.addrOf (k + 32)
   lo : sOf m ≤ t
   lt : t < eOf m
@@ -202,10 +220,11 @@ structure Hd (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop 
   cf : CallFrame m (B m) (ws m) st.data
   done : Done R m st.data.dmem t
   fr : SameOutside m.dmem st.data.dmem (Wr R m t)
-  lv : LiveKG m st.data
+  lv : L m st.data
 
 /-- Back from task `t`'s `transform_block` at directive 52. -/
-structure AtB (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where
+structure AtB (L : MachineData → MachineData → Prop) (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) :
+    Prop where
   pc : st.pc = Host.addrOf (k + 52)
   lo : sOf m ≤ t
   lt : t < eOf m
@@ -224,7 +243,7 @@ structure AtB (R k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop
   cf : CallFrame m (B m) (ws m) st.data
   done : Done R m st.data.dmem (t + 1)
   fr : SameOutside m.dmem st.data.dmem (Wr R m (t + 1))
-  lv : LiveKG m st.data
+  lv : L m st.data
 
 end
 

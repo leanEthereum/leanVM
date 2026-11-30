@@ -113,8 +113,9 @@ theorem fr_entry {m : MachineData} (hpre : Pre R m) {S : SState} {d : MachineDat
   omega_only [h1, h2, g0, g1, g2, hlo]
 
 /-- **The entry**: the return for an empty range, else the head of task `s`. -/
-theorem entryStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R m) :
-    Eventually (stepX) (fun st => Hd R k m (sOf m) st ∨ Ret R m st) ⟨m, Host.addrOf k⟩ := by
+theorem entryStep {L : MachineData → MachineData → Prop} (hL : LvOk L) {k : Nat} (hp : Placed code k)
+    {m : MachineData} (hpre : Pre R m) :
+    Eventually (stepX) (fun st => Hd L R k m (sOf m) st ∨ Ret L R m st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
   obtain ⟨fm, fn⟩ := frame_ok hpre (Kept.refl _)
   have hwf := ee_wf hpre
@@ -133,7 +134,7 @@ theorem entryStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R
     have hfr := fr_entry hpre hm' (by decide) s0ww
     refine ⟨exit_ret (r := 0) (o := 128) rfl fm (by decide) (by rw [b128]) hpc', exit_rsp hm' rfl s0sp (b136 m),
       fun i h1 h2 => absurd h2 (by omega), hfr.mono fun _ h => .inr (.inl h),
-      lv_frame hpre (fun _ _ => .inl rfl) hfr, hm'.calleeSaved s0cs, hk, hm'.df⟩
+      lv_frame hL hpre (hL.refl m) hfr, hm'.calleeSaved s0cs, hk, hm'.df⟩
   · have hlt : sOf m < eOf m := Nat.lt_of_not_le fun h => absurd ((rng hc.1).mpr h) (by decide)
     have hc0 := hpre.cs0
     have hfu := hpre.full
@@ -165,7 +166,7 @@ theorem entryStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre R
       (hm'.regs .r15 _ e115).trans ((ld 48 (by decide)).trans hw48), (hm'.regs .rbp _ e1bp).trans ?_,
       (hm'.regs .rsp _ e1sp).trans (eval_ptr rfl 40), ?_, ?_, ?_, ?_, ?_,
       cf_entry hpre hm' e1r m80 m88 m96 m104 m112 m120 e1ww, fun i h1 h2 => absurd h2 (by omega),
-      hfr.mono fun _ h => .inr (.inl h), lv_frame hpre (fun _ _ => .inl rfl) hfr⟩
+      hfr.mono fun _ h => .inr (.inl h), lv_frame hL hpre (hL.refl m) hfr⟩
     · show m.regs.get64 .rsi = _
       rw [← es, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     · show BinOp.apply .sub .W64 ((EE m m).load 1 56 8)
