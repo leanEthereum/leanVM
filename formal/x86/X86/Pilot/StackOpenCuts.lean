@@ -77,20 +77,6 @@ structure ClV (m : MachineData) (d : DataMem) : Prop where
   el : ∀ j < clN m, word d (at' (word d (at' (B m) 296)) (8 * j)) = at' (clP m) (32 * j)
   ood : word d (at' (word d (at' (B m) 296)) (8 * clN m)) = at' (B m) 1056
 
-/-! ## The prover state's vectors -/
-
-/-- **The hints' bytes `psOf` reads**: their header at 256, its block, each hint's paths, each path's leaf and
-siblings. -/
-def MkBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
-  InRange (at' p 256) 24 q ∨ InRange (ptrAt d (at' p 256)) (24 * lenAt d (at' p 256)) q ∨
-    ∃ i < lenAt d (at' p 256), let v := at' (ptrAt d (at' p 256)) (24 * i);
-      InRange (ptrAt d v) (56 * lenAt d v) q ∨ ∃ j < lenAt d v, let a := at' (ptrAt d v) (56 * j);
-        InRange (ptrAt d a) (8 * lenAt d a) q ∨ InRange (ptrAt d (at' a 24)) (32 * lenAt d (at' a 24)) q
-
-/-- **The stream's bytes**: its header at 232 and its elements. -/
-def StBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
-  InRange (at' p 232) 24 q ∨ InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q
-
 /-- **The vectors' bytes as in `dg`**, outside the state's first 232 bytes and the stack. -/
 def PsSep (K : Nat) (m : MachineData) (dg d : DataMem) : Prop :=
   ∀ q, (MkBytes dg (psP m) q ∨ StBytes dg (psP m) q) →
@@ -142,16 +128,87 @@ theorem whole_eq (C : Callees) [XHost] (m : MachineData) :
 section
 variable [XHost] [AllocModel]
 
+/-- The blocks the call frees or reallocates. -/
+def OutX (m : MachineData) (q : BitVec 64) : Prop := Freed m q ∨ PsBlocks m q
+
+open Classical in
+/-- **The entry with those blocks erased**: what a cut's `CallFrame` keeps, through frees of them. -/
+noncomputable def mE (m : MachineData) : MachineData := { m with dmem := m.dmem.filter fun a _ => !decide (OutX m a) }
+
+omit [XHost] [AllocModel] in
+open Classical in
+theorem mE_get (m : MachineData) (a : BitVec 64) :
+    (mE m).dmem.get? a = if OutX m a then none else m.dmem.get? a := by
+  unfold mE
+  simp only [Std.ExtHashMap.get?_eq_getElem?, Std.ExtHashMap.getElem?_filter']
+  by_cases h : OutX m a
+  · simp [h]
+  · cases hx : m.dmem[a]? <;> simp [h, Option.filter]
+
+omit [XHost] [AllocModel] in
+theorem mE_none {m : MachineData} {a : BitVec 64} (h : OutX m a) : (mE m).dmem.get? a = none := by
+  rw [mE_get, ite_eq_left_of_eq_true _ _ (eq_true h)]
+
+omit [XHost] [AllocModel] in
+theorem mE_out {m : MachineData} {a : BitVec 64} (h : ¬OutX m a) : (mE m).dmem.get? a = m.dmem.get? a := by
+  rw [mE_get, ite_eq_right_of_eq_false _ _ (eq_false h)]
+
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
-words and DF (`CallFrame`); only `Wr` written; every entry's data byte outside the freed and reallocated blocks still
-data memory, its live block kept; the prover state's vectors well formed; nothing held at a cut. -/
+words and DF, every entry's data byte outside the freed and reallocated blocks still data memory (`CallFrame` over
+`mE m`); only `Wr` written; the live blocks there kept; the prover state's vectors well formed; nothing held at a
+cut. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
-  cf : CallFrame m (B m) (svWs m) st.data
+  cf : CallFrame (mE m) (B m) (svWs m) st.data
   fr : SameOutside m.dmem st.data.dmem (Wr K m)
-  ko : KeptOut m.dmem st.data.dmem (fun q => Freed m q ∨ PsBlocks m q)
   lv : ∀ q, (m.dmem.get? q).isSome → ¬Freed m q → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
   psOk : PSOk st.data.dmem (psP m)
+
+omit [XHost] [AllocModel] in
+theorem mE_df (m : MachineData) : (mE m).df = m.df := rfl
+
+omit [XHost] in
+/-- Every entry's data byte outside the freed and reallocated blocks is still data memory. -/
+theorem Body.ko {K : Nat} {m : MachineData} {st : MachineState} (h : Body K m st) :
+    KeptOut m.dmem st.data.dmem (fun q => Freed m q ∨ PsBlocks m q) :=
+  fun q hq h0 => h.cf.kept q (by rw [mE_out hq]; exact h0)
+
+omit [XHost] [AllocModel] in
+/-- What the entry keeps, its erasure keeps. -/
+theorem kept_mE {m : MachineData} {d : DataMem} (h : Kept m.dmem d) : Kept (mE m).dmem d := fun q hq => by
+  by_cases hx : OutX m q
+  · rw [mE_none hx] at hq; exact absurd hq (by decide)
+  · rw [mE_out hx] at hq; exact h q hq
+
+omit [XHost] [AllocModel] in
+theorem _root_.X86.CallFrame.toE {m d : MachineData} {b : BitVec 64} {ws : List (Nat × BitVec 64)}
+    (h : CallFrame m b ws d) :
+    CallFrame (mE m) b ws d := ⟨h.words, h.df, kept_mE h.kept⟩
+
+omit [XHost] [AllocModel] in
+/-- Back at the entry's base while nothing is freed. -/
+theorem _root_.X86.CallFrame.ofE {m d : MachineData} {b : BitVec 64} {ws : List (Nat × BitVec 64)}
+    (h : CallFrame (mE m) b ws d)
+    (hk : Kept m.dmem d.dmem) : CallFrame m b ws d := ⟨h.words, h.df, hk⟩
+
+omit [XHost] [AllocModel] in
+/-- A range of the entry's data memory outside the freed and reallocated blocks is the erasure's. -/
+theorem mapped_mE {m : MachineData} {a : BitVec 64} {n : Nat} (h : Mapped m.dmem a n)
+    (hx : ∀ i < n, ¬OutX m (a + BitVec.ofNat 64 i)) : Mapped (mE m).dmem a n := fun i hi => by
+  rw [mE_out (hx i hi)]; exact h i hi
+
+omit [XHost] [AllocModel] in
+/-- A byte not data memory now was not at the entry, or is in a freed or reallocated block. -/
+theorem none_mE {m : MachineData} {d : DataMem} (hk : Kept (mE m).dmem d) {q : BitVec 64} (h : d.get? q = none) :
+    m.dmem.get? q = none ∨ OutX m q := by
+  by_cases hx : OutX m q
+  · exact .inr hx
+  · refine .inl ?_
+    have := hk q
+    rw [mE_out hx, h] at this
+    cases e : m.dmem.get? q with
+    | none => rfl
+    | some _ => rw [e] at this; exact absurd (this rfl) (by decide)
 
 /-- The block of a `Vec<F128>` header at `v`: its elements are `xs`, the vector well formed. -/
 def VecEAt (d : DataMem) (v : BitVec 64) (xs : List V) : Prop := VecAt d v 16 ∧ vecE d v = xs

@@ -8,9 +8,9 @@ public import X86.Pilot.StackOpenDefs
 # `prove_balance`'s `eq_table` calls by `EqTab`'s contract
 
 `prove_balance` calls `eq_table` (`SplitEq::new`) under `EqTab`'s contract (`EqTab.Pre`, `EqTab.Post`, the stack of
-`dispatch`'s frames `D` the same as `prove_balance`'s). Its value `eqTab` is the model's `eqTable` below 26 variables
-(`eqTable_eqTab`: `eq_table_serial` is `eqT`, `eqSerial_eqT`; above 25 the model's high half is serial, `eqTab`'s
-recursive), and its output a vector holding it (`post_vec`).
+`dispatch`'s frames `D` the same as `prove_balance`'s). Its value `eqTab` is the model's `eqTable`
+(`eqTable_eqTab_all`: `eq_table_serial` is `eqT`, `eqSerial_eqT`; both recursive in the high half), and its output
+a vector holding it (`post_vec`).
 -/
 
 namespace X86.Pilot.LeafBalanceEqTab
@@ -61,27 +61,34 @@ theorem getD_map_range {f : Nat → V} {n i : Nat} (h : i < n) : ((List.range n)
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range h]
   rfl
 
-/-- **`eq_table` is the model's `eqTable`** below 26 variables. -/
-theorem eqTable_eqTab (r : Nat → El) {n : Nat} (hn : n < 26) :
+/-- **`eq_table` is the model's `eqTable`.** -/
+theorem eqTable_eqTab_all (r : Nat → El) (n : Nat) :
     eqTable ((List.range n).map (toV ∘ r)) = (List.range (2 ^ n)).map (toV ∘ eqTab r n) := by
-  unfold eqTable
+  rw [eqTable]
   rw [List.length_map, List.length_range]
   by_cases h16 : n < 16
-  · simp only [h16, ↓reduceIte]
+  · simp only [h16, ↓reduceDIte]
     rw [eqSerial_eqT]
     refine List.map_congr_left fun j _ => ?_
     simp only [Function.comp, eqTab_lt r h16]
-  · simp only [h16, ↓reduceIte]
+  · simp only [h16, ↓reduceDIte]
     rw [take_map_range (by omega : 10 ≤ n), drop_map_range (by omega : 10 ≤ n), eqSerial_eqT,
-      show (fun i => (toV ∘ r) (i + 10)) = toV ∘ fun k => r (k + 10) from rfl, eqSerial_eqT]
+      show (fun i => (toV ∘ r) (i + 10)) = toV ∘ fun k => r (k + 10) from rfl, eqTable_eqTab_all _ (n - 10)]
     refine List.map_congr_left fun j hj => ?_
     have hj := List.mem_range.mp hj
     have hp : 2 ^ n = 2 ^ (n - 10) * 1024 := by
       rw [show (1024 : Nat) = 2 ^ 10 from rfl, ← Nat.pow_add, Nat.sub_add_cancel (by omega)]
     rw [getD_map_range ((Nat.div_lt_iff_lt_mul (by decide)).mpr (hp ▸ hj)), getD_map_range (Nat.mod_lt _ (by decide))]
     simp only [Function.comp_apply]
-    rw [eqTab_ge r h16, eqTab_lt _ (by omega : n - 10 < 16)]
+    rw [eqTab_ge r h16]
     exact mulE_toV _ _
+termination_by n
+decreasing_by omega
+
+/-- **`eq_table` is the model's `eqTable`** (here below 26 variables, as `post_vec` needs). -/
+theorem eqTable_eqTab (r : Nat → El) {n : Nat} (_hn : n < 26) :
+    eqTable ((List.range n).map (toV ∘ r)) = (List.range (2 ^ n)).map (toV ∘ eqTab r n) :=
+  eqTable_eqTab_all r n
 
 theorem esAt_rV [XHost] (m : MachineData) (n : Nat) : esAt m.dmem (rP m) n = (List.range n).map (toV ∘ rV m) := by
   unfold esAt

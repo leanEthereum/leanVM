@@ -153,8 +153,8 @@ theorem psOk_stk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d
 /-- `Body` through a step writing only the stack, the frame's words kept. -/
 theorem body_stk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st st' : MachineState}
     (h : Body K m st) (hf : SameOutside st.data.dmem st'.data.dmem (InStk K m)) (hk : Kept st.data.dmem st'.data.dmem)
-    (hsp : rspOf st'.data = B m) (hcf : CallFrame m (B m) (svWs m) st'.data) : Body K m st' :=
-  ⟨hsp, hcf, (h.fr.trans hf).mono fun _ h' => h'.elim id (inStk_wr hpre), fun q hq hs => hk q (h.ko q hq hs),
+    (hsp : rspOf st'.data = B m) (hcf : CallFrame (mE m) (B m) (svWs m) st'.data) : Body K m st' :=
+  ⟨hsp, hcf, (h.fr.trans hf).mono fun _ h' => h'.elim id (inStk_wr hpre),
     fun q hq h1 h2 => (live_stk hpre hf q).trans (h.lv q hq h1 h2), psOk_stk hpre hf hk h.psOk⟩
 
 end

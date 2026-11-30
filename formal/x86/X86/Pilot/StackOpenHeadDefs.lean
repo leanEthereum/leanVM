@@ -36,6 +36,11 @@ def headWs (m : MachineData) : List (Nat × BitVec 64) :=
     (1056, word m.dmem (at' (comP m) 64)), (1064, word m.dmem (at' (comP m) 72)),
     (1072, word m.dmem (at' (comP m) 80)), (1080, word m.dmem (at' (comP m) 88))]
 
+/-- **The config's blocks missed** by the bytes of `n` at `p`. -/
+def CfgMiss (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop :=
+  ∀ q, InRange p n q → ¬InRange (word d (at' (B m) 880)) ((word d (at' (B m) 952)).toNat * 8) q ∧
+    ¬InRange (word d (at' (B m) 280)) ((word d (at' (B m) 944)).toNat * 8) q
+
 /-! ## The rest of the program -/
 
 /-- From the samples on, `cs` drawn and `n` to go: the rest of the sixteen, then `restBasis` on their map. -/
@@ -62,6 +67,7 @@ structure At26 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   ws : WordsAt st.data.dmem (B m) (headWs m)
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
+  kp : Kept m.dmem st.data.dmem
 
 /-- **Cut 47**, back from `__rust_alloc(8 n + 8, 8)` (`n` the point claims): the block at RAX, fresh since the entry;
 the config in the frame (`CfgF`). -/
@@ -70,6 +76,7 @@ structure At47 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   bd : Body K m st
   cfg : CfgF m st.data.dmem
   blk : WdcModel.Blk m st.data.dmem (reg st.data .rax) (clN m + 1)
+  cm : CfgMiss m st.data.dmem (reg st.data .rax) ((clN m + 1) * 8)
   r12 : reg st.data .r12 = at' (B m) 1264
   r14 : reg st.data .r14 = reg m .r8
   r15 : reg st.data .r15 = reg m .rcx
@@ -77,6 +84,7 @@ structure At47 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   ws : WordsAt st.data.dmem (B m) (headWs m)
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
+  kp : Kept m.dmem st.data.dmem
 
 /-- **Cut 142**, back from `grind(13)`: the assertions passed, the `Vec<&StackClaim>` built (`ClV`), R14 `ps`, the
 vectors' bytes apart (`PsSep`); the grind run. -/

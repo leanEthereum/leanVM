@@ -89,12 +89,15 @@ def eqStep (t : List V) (rk : V) : List V := t.map (fun l => l ^^^ mulE l rk) ++
 /-- `eq_table_serial(r)`. -/
 def eqSerial (r : List V) : List V := r.foldl eqStep [oneE]
 
-/-- `eq_table(r)`: serial below 16 variables, else `high[i >> 10] * low[i % 1024]`. -/
+/-- `eq_table(r)`: serial below 16 variables, else `high[i >> 10] * low[i % 1024]`, `low` serial over `r[..10]`,
+`high` `eq_table(r[10..])`. -/
 def eqTable (r : List V) : List V :=
-  if r.length < 16 then eqSerial r else
+  if h : r.length < 16 then eqSerial r else
     let low := eqSerial (r.take 10)
-    let high := eqSerial (r.drop 10)
+    let high := eqTable (r.drop 10)
     (List.range (2 ^ r.length)).map fun i => mulE (high.getD (i / 1024) 0) (low.getD (i % 1024) 0)
+termination_by r.length
+decreasing_by simp only [List.length_drop]; omega
 
 /-- `basis::eq_part(point, offset, bs..be)`: the point's coordinates `bs..mid` as an `eq` table placed at the
 offset's bits `mid..be`, zero elsewhere (`mid` the point's length clamped to `bs..be`). -/

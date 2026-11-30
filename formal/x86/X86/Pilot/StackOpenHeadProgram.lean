@@ -4,6 +4,9 @@ public import X86.Pilot.StackOpenHead0
 public import X86.Pilot.StackOpenHead26
 public import X86.Pilot.StackOpenHead142
 public import X86.Pilot.StackOpenHead146
+public import X86.Pilot.StackOpenHead56
+public import X86.Pilot.StackOpenHead62e
+public import X86.Pilot.StackOpenHead95
 public import X86.Pilot.Program
 public import X86.Pilot.WdcLvProgram
 public import X86.Code.F.Stack_open_open
@@ -45,6 +48,27 @@ theorem stackOpenH143 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : 
   StackOpenHead.h143 (X86.Code.F.Stack_open_open.placed h) hK
     (Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h))
     (memcpy h)
+
+
+/-- The claims' block opened, in the program. -/
+theorem stackOpenH47a [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : StackOpenModel.Callees} {K : Nat} :
+    StackOpenHead.H47a C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenHead.h47a (X86.Code.F.Stack_open_open.placed h)
+
+/-- A collect turn, in the program. -/
+theorem stackOpenH56 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : StackOpenModel.Callees} {K : Nat} :
+    StackOpenHead.H56 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenHead.h56 (X86.Code.F.Stack_open_open.placed h)
+
+/-- The OOD claim's slot and the ring's assertions, in the program. -/
+theorem stackOpenH62 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : StackOpenModel.Callees} {K : Nat} :
+    StackOpenHead.H62 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenHead.h62 (X86.Code.F.Stack_open_open.placed h)
+
+/-- A ring point's length, or the claims' loop, in the program. -/
+theorem stackOpenH95 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) {C : StackOpenModel.Callees} {K : Nat} :
+    StackOpenHead.H95 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenHead.h95 (X86.Code.F.Stack_open_open.placed h)
 
 end
 

@@ -91,6 +91,39 @@ def oracleAt (d : DataMem) (a : BitVec 64) : Oracle :=
     leafWords := (word d (at' a 56)).toNat
     blockLen := lenAt d a / rw }
 
+end
+
+end X86.Pilot.StackOpenDefs
+
+namespace X86.Pilot.StackOpenHead
+
+open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.StackOpenDefs
+
+@[expose] public section
+
+/-- **The hints' bytes `psOf` reads**: their header at 256, its block, each hint's paths, each path's leaf and
+siblings. -/
+def MkBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
+  InRange (at' p 256) 24 q ∨ InRange (ptrAt d (at' p 256)) (24 * lenAt d (at' p 256)) q ∨
+    ∃ i < lenAt d (at' p 256), let v := at' (ptrAt d (at' p 256)) (24 * i);
+      InRange (ptrAt d v) (56 * lenAt d v) q ∨ ∃ j < lenAt d v, let a := at' (ptrAt d v) (56 * j);
+        InRange (ptrAt d a) (8 * lenAt d a) q ∨ InRange (ptrAt d (at' a 24)) (32 * lenAt d (at' a 24)) q
+
+/-- **The stream's bytes**: its header at 232 and its elements. -/
+def StBytes (d : DataMem) (p : BitVec 64) (q : BitVec 64) : Prop :=
+  InRange (at' p 232) 24 q ∨ InRange (ptrAt d (at' p 232)) (16 * lenAt d (at' p 232)) q
+
+end
+
+end X86.Pilot.StackOpenHead
+
+namespace X86.Pilot.StackOpenDefs
+
+open X86 X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.MallocKit X86.Pilot.StackOpenModel
+open X86.Pilot.StackOpenHead (MkBytes)
+
+@[expose] public section
+
 /-! ## The entry -/
 
 def psP (m : MachineData) : BitVec 64 := reg m .rdi
@@ -216,6 +249,11 @@ def Ob.ok (m : MachineData) : Ob → Prop
   | .level l => l < lenAt m.dmem (at' (comP m) 24)
   | _ => True
 
+/-- An object `open` never frees (the codeword, the tree and the OOD point it frees). -/
+def Ob.kept : Ob → Prop
+  | .code | .levels | .level _ | .oodPt => False
+  | _ => True
+
 /-- An object's bytes. -/
 def oAt (m : MachineData) : Ob → BitVec 64 × Nat
   | .com => (comP m, 112)
@@ -291,6 +329,21 @@ structure Pre (C : Callees) (K : Nat) (m : MachineData) : Prop where
   fO : Owned m (ptrAt m.dmem (at' (comP m) 64)) (16 * capAt m.dmem (at' (comP m) 64))
   /-- Keccak's round constants (image data) in no block the call frees or reallocates. -/
   rcB : ∀ q, InRange (KeccakF.tbl KeccakF.rcL) 192 q → ¬PsBlocks m q ∧ ¬Freed m q
+  /-- `field::mul`'s table (image data) in no such block. -/
+  ftB : ∀ q, InRange FieldMul.tableAddr 16 q → ¬PsBlocks m q ∧ ¬Freed m q
+  /-- The objects `open` keeps, the stack and the prover state's bytes in no such block. -/
+  roX : ∀ o, Ob.ok m o → Ob.kept o → ∀ q, InRange (oAt m o).1 (oAt m o).2 q → ¬Freed m q ∧ ¬PsBlocks m q
+  stkX : ∀ q, InRange (Stack K m).1 (Stack K m).2 q → ¬Freed m q ∧ ¬PsBlocks m q
+  psX : ∀ q, InRange (psP m) 280 q → ¬Freed m q ∧ ¬PsBlocks m q
+  /-- The hints' bytes outside the state's first 256 and the stream's block; the hints' block apart from it. -/
+  mkA : ∀ q, MkBytes m.dmem (psP m) q → ¬InRange (psP m) 256 q ∧
+    ¬InRange (ptrAt m.dmem (at' (psP m) 232)) (capAt m.dmem (at' (psP m) 232) * 16) q
+  sbH : capAt m.dmem (at' (psP m) 232) ≠ 0 → capAt m.dmem (at' (psP m) 256) ≠ 0 →
+    Apart (ptrAt m.dmem (at' (psP m) 232)) (capAt m.dmem (at' (psP m) 232) * 16) (ptrAt m.dmem (at' (psP m) 256))
+      (capAt m.dmem (at' (psP m) 256) * 24)
+  /-- The first push's growth fits (`grind`'s `fit`). -/
+  fit : lenAt m.dmem (at' (psP m) 232) = capAt m.dmem (at' (psP m) 232) →
+    ncap 16 (capAt m.dmem (at' (psP m) 232)) * 16 ≤ 2 ^ 63 - 8
 
 /-- What the call may write: the prover state, the stack, the registry, bytes not data memory at the entry, the freed
 blocks and the prover state's old blocks. -/

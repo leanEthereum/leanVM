@@ -220,11 +220,11 @@ theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
       word st1.data.dmem (G m + BitVec.ofNat 64 o) := fun o h1 h2 => hfr.word fun j hj => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact dcMiss hpre hK hk1 hsp1 hdi1 (by omega_only [h1]) (by omega_only [h2, hj]) (.inl (by omega_only [h2, hj]))
-  refine ⟨hpc2, ⟨eB, hcf2, hfX.mono fun q hq => ?_, fun q _ hq => hk2 q hq, fun q hq _ _ => hlv2 q hq,
+  refine ⟨hpc2, ⟨eB, hcf2.toE, hfX.mono fun q hq => ?_, fun q hq _ _ => hlv2 q hq,
     psOk_keep hpre.psOk (fun q hq => hps q (.inl hq)) hk2 hlv2⟩, hcfg,
     (hcs2 _ rfl).trans ((reg_of hm1 r12).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),
     (hcs2 _ rfl).trans (reg_of hm1 r14), (hcs2 _ rfl).trans (reg_of hm1 r15), (hcs2 _ rfl).trans (reg_of hm1 bx),
-    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run, hps⟩
+    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run, hps, hk2⟩
   · rcases hX q hq with h | h | h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))

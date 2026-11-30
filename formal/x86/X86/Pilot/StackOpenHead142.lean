@@ -23,7 +23,7 @@ variable [XHost] [AllocModel]
 theorem h142 {C : Callees} {K k : Nat} (hp : Placed code k) : H142 C K k := by
   intro m hpre st a
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
-  obtain ⟨gM, gN, gA⟩ := stackPart hpre (b := G m) (n := 5456) (by omega) (by omega)
+  obtain ⟨gM, gN, gA⟩ := stackPartE hpre (b := G m) (n := 5456) (by omega) (by omega)
   have hk := a.bd.cf.kept
   have hal := hpre.al
   have hGa : (G m).toNat % 16 = 0 := by omega

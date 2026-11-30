@@ -46,7 +46,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     ∀ m, Pre C K m → ∀ i st, At143 C K k m i st → Eventually stepX (fun st' => ∃ x, At146 C K k m i x st') st := by
   intro m hpre i st a
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
-  obtain ⟨gM, gN, gA⟩ := stackPart hpre (b := G m) (n := 5456) (by omega) (by omega)
+  obtain ⟨gM, gN, gA⟩ := stackPartE hpre (b := G m) (n := 5456) (by omega) (by omega)
   have hk := a.bd.cf.kept
   have hal := hpre.al
   have hGa : (G m).toNat % 16 = 0 := by omega
@@ -63,7 +63,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
   have hs1 : (rspOf st1.data).toNat = (rspOf m).toNat - 5424 := by
     rw [hsp1, toNat_add_ofNat _ _ (by omega), hG]; omega
   have hself : Sample.selfOf st1.data = psP m := (reg_of hm1 di).trans a.r14
-  have hcf1 : CallFrame m (B m) (svWs m) st1.data := cf_ofG hpre (CallFrame.walk (cf_toG hpre a.bd.cf) hm1 hwf ww
+  have hcf1 : CallFrame (mE m) (B m) (svWs m) st1.data := cf_ofG hpre (CallFrame.walk (cf_toG hpre a.bd.cf) hm1 hwf ww
     (r := 0) (sz := 5456) rfl (by simp [wordsAvoid, shiftWs, svWs]) fun q hq hne => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       subst hq
@@ -71,7 +71,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
   -- `sample`'s window and the round constants
   have hF : (Sample.F st1.data).toNat = (rspOf m).toNat - 5728 := by
     unfold Sample.F; rw [toNat_below (by omega), hs1]; omega
-  obtain ⟨fM, fN, -⟩ := stackPart hpre (b := Sample.F st1.data) (n := 312) (by omega) (by omega)
+  obtain ⟨fM, fN, -⟩ := stackPartE hpre (b := Sample.F st1.data) (n := 312) (by omega) (by omega)
   have hpS := hpre.psS
   have hpN := hpre.psN
   have hpG := hpre.psG
@@ -94,7 +94,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
   have hl : KeccakF.rcBytes.length = 192 := by decide +kernel
   have hP : Sample.Pre st1.data := by
     refine ⟨?_, ?_, by omega, fM.of_kept (hk.trans hk1), fN, ?_, fun j hj => ?_, rN, ?_, ?_⟩
-    · rw [hself]; exact (hpre.psM.mono (by decide)).of_kept (hk.trans hk1)
+    · rw [hself]; exact ((psME hpre).mono (by decide)).of_kept (hk.trans hk1)
     · rw [hself]; exact hpre.psN.mono (by decide)
     · rw [hself]; unfold Apart; rw [hF]; omega
     · rw [← hrc j hj]
@@ -181,7 +181,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
   have hsep1 := hdg.keep hf1 fun q h => .inr (hG24 q h)
   have hsep2 := hsep1.keep hf2 fun q h => h.elim .inl fun h' => .inr (hFS q h')
   have hps1 : psOf st1.data.dmem (psP m) = psOf st.data.dmem (psP m) := hdg.psOf hpre (hf1.mono hG24)
-  have hrun := sample_runs2 hself ((hpre.psM.mono (by decide)).of_kept (hk.trans hk1)) (hpre.psN.mono (by decide))
+  have hrun := sample_runs2 hself (((psME hpre).mono (by decide)).of_kept (hk.trans hk1)) (hpre.psN.mono (by decide))
     hq (hsep2.stream.trans hsep1.stream.symm) (hsep2.merkle.trans hsep1.merkle.symm)
   rw [hps1] at hrun
   have hc := a.cont
@@ -192,7 +192,7 @@ theorem h143a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     have := a.lt
     exact kw _ (by omega) (by omega)] at hc2
   · refine ⟨hpc2, ⟨by rw [hsp2, hsp1, BitVec.add_assoc, bG hpre]; rfl, hcf2,
-      (a.bd.fr.trans hf12).mono fun q h => ?_, fun q hq hs => hk12 q (a.bd.ko q hq hs),
+      (a.bd.fr.trans hf12).mono fun q h => ?_,
       fun q hq h1 h2 => (hl2 q (a.bd.ko q (fun h => h.elim h1 h2) hq)).trans (a.bd.lv q hq h1 h2),
       psOk_keep2 a.bd.psOk (fun q hq => hf12 q fun h => ?_) hk12 hl2⟩, hcfg, a.lt,
       (hcs2 _ rfl).trans ((reg_cs hm1 cs rfl).trans a.rbx), (hcs2 _ rfl).trans ((reg_cs hm1 cs rfl).trans a.r14),

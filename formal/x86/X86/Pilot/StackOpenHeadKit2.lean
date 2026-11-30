@@ -45,12 +45,12 @@ theorem bG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) : B m = 
   rw [at', Nat.add_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at this
   exact this
 
-theorem cf_toG {C : Callees} {K : Nat} {m d : MachineData} (hpre : Pre C K m) {ws : List (Nat × BitVec 64)}
-    (h : CallFrame m (B m) ws d) : CallFrame m (G m) (shiftWs 32 ws) d :=
+theorem cf_toG {C : Callees} {K : Nat} {m m0 d : MachineData} (hpre : Pre C K m) {ws : List (Nat × BitVec 64)}
+    (h : CallFrame m0 (B m) ws d) : CallFrame m0 (G m) (shiftWs 32 ws) d :=
   ⟨wordsAt_shift.mp (by rw [← bG hpre]; exact h.words), h.df, h.kept⟩
 
-theorem cf_ofG {C : Callees} {K : Nat} {m d : MachineData} (hpre : Pre C K m) {ws : List (Nat × BitVec 64)}
-    (h : CallFrame m (G m) (shiftWs 32 ws) d) : CallFrame m (B m) ws d :=
+theorem cf_ofG {C : Callees} {K : Nat} {m m0 d : MachineData} (hpre : Pre C K m) {ws : List (Nat × BitVec 64)}
+    (h : CallFrame m0 (G m) (shiftWs 32 ws) d) : CallFrame m0 (B m) ws d :=
   ⟨by rw [bG hpre]; exact wordsAt_shift.mpr h.words, h.df, h.kept⟩
 
 theorem ws_toG {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {d : DataMem}
@@ -72,7 +72,28 @@ theorem Body.of_mem {K : Nat} {m : MachineData} {st st' : MachineState} (h : Bod
     (hd : st'.data.dmem = st.data.dmem) (hsp : rspOf st'.data = rspOf st.data) (hdf : st'.data.df = st.data.df) :
     Body K m st' :=
   ⟨hsp.trans h.rsp, ⟨by rw [hd]; exact h.cf.words, hdf.trans h.cf.df, by rw [hd]; exact h.cf.kept⟩,
-    by rw [hd]; exact h.fr, by rw [hd]; exact h.ko, by rw [hd]; exact h.lv, by rw [hd]; exact h.psOk⟩
+    by rw [hd]; exact h.fr, by rw [hd]; exact h.lv, by rw [hd]; exact h.psOk⟩
+
+omit [XHost] in
+/-- The cut's frame over the entry, while nothing is freed. -/
+theorem _root_.X86.Pilot.StackOpenCuts.Body.cfm {K : Nat} {m : MachineData} {st : MachineState} (h : Body K m st)
+    (hk : Kept m.dmem st.data.dmem) :
+    CallFrame m (B m) (svWs m) st.data := h.cf.ofE hk
+
+/-- **A part of the stack** in the erased entry. -/
+theorem stackPartE {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {b : BitVec 64} {n : Nat}
+    (h1 : (rspOf m).toNat - (stack + 5464 + K) ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m).toNat + 8) :
+    Mapped (mE m).dmem b n ∧ NoWrap b n ∧ Apart b n base size := by
+  obtain ⟨hm, hn, ha⟩ := stackPart hpre h1 h2
+  refine ⟨mapped_mE hm fun i hi hx => ?_, hn, ha⟩
+  have := hpre.stkX _ (stack_in hpre h1 h2 (inRange_add hn hi))
+  exact hx.elim this.1 this.2
+
+/-- The prover state's bytes in the erased entry. -/
+theorem psME {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) : Mapped (mE m).dmem (psP m) 280 :=
+  mapped_mE hpre.psM fun i hi hx => by
+    have := hpre.psX _ (inRange_add hpre.psN hi)
+    exact hx.elim this.1 this.2
 
 /-! ## What a step's writes keep -/
 
@@ -101,6 +122,18 @@ theorem cls_wr {K : Nat} {m : MachineData} {d : DataMem} (hk : Kept m.dmem d) {q
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr (.inl (WdcKit.none_of_kept hk h))))
+
+omit [XHost] in
+/-- `Body.fr`'s frame from a step's, over the erased entry. -/
+theorem cls_wrE {K : Nat} {m : MachineData} {d : DataMem} (hk : Kept (mE m).dmem d) {q : BitVec 64}
+    (h : Cls K m d q) : Wr K m q := by
+  rcases h with h | h | h
+  · exact .inr (.inl h)
+  · exact .inr (.inr (.inl h))
+  · rcases none_mE hk h with h | h | h
+    · exact .inr (.inr (.inr (.inl h)))
+    · exact .inr (.inr (.inr (.inr (.inl h))))
+    · exact .inr (.inr (.inr (.inr (.inr h))))
 
 /-- **A byte a step may write, for the blocks fresh since the entry**: in the registry, not data memory before the
 step, or data memory at the entry (the stack, the prover state). -/

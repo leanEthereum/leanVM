@@ -47,10 +47,10 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
   intro m hpre i x st a
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
   have hi := a.lt
-  obtain ⟨g0M, g0N, -⟩ := stackPart hpre (b := G m) (n := 32) (by omega) (by omega)
+  obtain ⟨g0M, g0N, -⟩ := stackPartE hpre (b := G m) (n := 32) (by omega) (by omega)
   have eB : (B m + BitVec.ofNat 64 (16 * i)).toNat = (rspOf m).toNat - 5416 + 16 * i := by
     rw [toNat_add_ofNat _ _ (by omega), hB]
-  obtain ⟨g1M, g1N, -⟩ := stackPart hpre (b := B m + BitVec.ofNat 64 (16 * i)) (n := 1280) (by rw [eB]; omega)
+  obtain ⟨g1M, g1N, -⟩ := stackPartE hpre (b := B m + BitVec.ofNat 64 (16 * i)) (n := 1280) (by rw [eB]; omega)
     (by rw [eB]; omega)
   have hk := a.bd.cf.kept
   have hal := hpre.al
@@ -114,7 +114,7 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
       hfa.word fun j hj h => by
         rw [eBj o j (by omega)] at h
         omega
-    have hcf1 : CallFrame m (B m) (svWs m) st1.data :=
+    have hcf1 : CallFrame (mE m) (B m) (svWs m) st1.data :=
       a.bd.cf.keep hfa (svX (fun q => (rspOf m).toNat - 4152 + 16 * i ≤ q.toNat ∧
         q.toNat < (rspOf m).toNat - 4136 + 16 * i) fun q h => by omega) hm1.df hk1
     have hsp1 : rspOf st1.data = B m := by
@@ -163,7 +163,7 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
           dsimp only at h1 h2
           rw [eB] at h1 h2
           exact .inr ⟨by omega, by omega⟩
-    have hcf1 : CallFrame m (B m) (svWs m) st1.data := a.bd.cf.keep hfa (svX Y fun q h => by omega) hm1.df hk1
+    have hcf1 : CallFrame (mE m) (B m) (svWs m) st1.data := a.bd.cf.keep hfa (svX Y fun q h => by omega) hm1.df hk1
     have hsp1 : rspOf st1.data = G m + BitVec.ofNat 64 24 := by
       show st1.data.regs.get64 .rsp = _
       rw [reg_of hm1 sp1]
@@ -185,11 +185,11 @@ theorem h146 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     have hz : (Memcpy.zone st1.data).toNat = (rspOf m).toNat - 5464 := by
       unfold Memcpy.zone; rw [toNat_below (by omega), hs1]; omega
     have hkm1 := hk.trans hk1
-    obtain ⟨dM, dN, -⟩ := stackPart hpre (b := at' (B m) 304) (n := 256) (by rw [eBo 304 (by decide)]; omega)
+    obtain ⟨dM, dN, -⟩ := stackPartE hpre (b := at' (B m) 304) (n := 256) (by rw [eBo 304 (by decide)]; omega)
       (by rw [eBo 304 (by decide)]; omega)
-    obtain ⟨sM, sN, -⟩ := stackPart hpre (b := at' (B m) 1264) (n := 256) (by rw [eBo 1264 (by decide)]; omega)
+    obtain ⟨sM, sN, -⟩ := stackPartE hpre (b := at' (B m) 1264) (n := 256) (by rw [eBo 1264 (by decide)]; omega)
       (by rw [eBo 1264 (by decide)]; omega)
-    obtain ⟨zM, zN, -⟩ := stackPart hpre (b := Memcpy.zone st1.data) (n := 48) (by rw [hz]; omega)
+    obtain ⟨zM, zN, -⟩ := stackPartE hpre (b := Memcpy.zone st1.data) (n := 48) (by rw [hz]; omega)
       (by rw [hz]; omega)
     have hP : Memcpy.Pre st1.data := by
       refine ⟨?_, ?_, ?_, ?_, ?_, zM.of_kept hkm1, zN, ?_, ?_, by omega,

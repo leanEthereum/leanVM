@@ -29,7 +29,7 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
   intro m hpre st a
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
   obtain ⟨gM, gN, gA⟩ := stackPart hpre (b := G m) (n := 5456) (by omega) (by omega)
-  have hk := a.bd.cf.kept
+  have hk := a.kp
   have hal := hpre.al
   have hGa : (G m).toNat % 16 = 0 := by omega
   let E := Env.ofMachine st.data [(G m, 5456)] (fun _ => 0) (Host.addrOf (k + 47)).toBitVec
@@ -87,7 +87,8 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     show (st1.data.regs.get64 .rsi).toNat = 2 ^ (st1.data.regs.get64 .rsi).toNat.log2
     rw [hsi]
     rfl
-  have hcf1 : CallFrame m (B m) (svWs m) st1.data := cf_ofG hpre (CallFrame.walk (cf_toG hpre a.bd.cf) hm1 hwf ww1
+  have hcf1 : CallFrame m (B m) (svWs m) st1.data :=
+    cf_ofG hpre (CallFrame.walk (cf_toG hpre (a.bd.cfm a.kp)) hm1 hwf ww1
     (r := 0) (sz := 5456) rfl (by simp [wordsAvoid, shiftWs, svWs]) fun q hq hne => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl <;> exact absurd rfl hne)
@@ -170,6 +171,25 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     · exact mv _ _ l320 (by decide) (by decide) (by decide)
     · exact mv _ _ l1000 (by decide) (by decide) (by decide)
     · exact mv _ _ l1008 (by decide) (by decide) (by decide)
+  have hcm : CfgMiss m st2.data.dmem (reg st2.data .rax) ((clN m + 1) * 8) := fun q hq => by
+    have hn : st1.data.dmem.get? q = none := fresh_none hF hq
+    have nb : ∀ {p : BitVec 64} {c : Nat}, WdcModel.Blk m st.data.dmem p c → ¬InRange p (c * 8) q :=
+      fun {p} {_} hb hr => by
+      have h1 := hb.map (q - p).toNat hr
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h1
+      have h2 := hk1 _ h1
+      rw [hn] at h2
+      exact absurd h2 (by decide)
+    have e1 : word st2.data.dmem (at' (B m) 880) = word st.data.dmem (at' (B m) 1272) := by
+      rw [aG hpre, aG hpre]; exact mv _ _ l912 (by decide) (by decide) (by decide)
+    have e2 : word st2.data.dmem (at' (B m) 952) = word st.data.dmem (at' (B m) 1264) := by
+      rw [aG hpre, aG hpre]; exact mv _ _ l984 (by decide) (by decide) (by decide)
+    have e3 : word st2.data.dmem (at' (B m) 280) = word st.data.dmem (at' (B m) 1296) := by
+      rw [aG hpre, aG hpre]; exact mv _ _ l312 (by decide) (by decide) (by decide)
+    have e4 : word st2.data.dmem (at' (B m) 944) = word st.data.dmem (at' (B m) 1288) := by
+      rw [aG hpre, aG hpre]; exact mv _ _ l976 (by decide) (by decide) (by decide)
+    rw [e1, e2, e3, e4]
+    exact ⟨nb a.cfg.rBlk, nb a.cfg.fBlk⟩
   have hws1 : WordsAt st1.data.dmem (G m) (shiftWs 32 (headWs m)) :=
     WordsAt.walk (ws_toG hpre a.ws) hm1 hwf ww1 (r := 0) (sz := 5456) rfl
       (by simp [wordsAvoid, shiftWs, headWs]) fun q hq hne => by
@@ -183,17 +203,18 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     exact hGX (p.1 + i) (by omega) (by omega) (toX _ h))
   have hc := a.cont
   rw [psOf_congr a.psb] at hc
-  refine ⟨hpc2, ⟨by rw [hsp2, hsp1, BitVec.add_assoc, bG hpre]; rfl, hcf2,
-    (a.bd.fr.trans hf12).mono fun q h => h.elim id (cls_wr hk), fun q hq hs => hk12 q (a.bd.ko q hq hs),
+  refine ⟨hpc2, ⟨by rw [hsp2, hsp1, BitVec.add_assoc, bG hpre]; rfl, hcf2.toE,
+    (a.bd.fr.trans hf12).mono fun q h => h.elim id (cls_wr hk),
     fun q hq h1 h2 => (hl2 q (a.bd.ko q (fun h => h.elim h1 h2) hq)).trans (a.bd.lv q hq h1 h2),
     psOk_keep (m := { m with dmem := st.data.dmem }) a.bd.psOk
       (fun q hq => hf12 q (ps_cls hpre a.psb (.inl hq))) hk12 hl2⟩, hcfg,
     ⟨hnz, hadd.1, hF.2.2.1, hF.1, hF.2.2.2, fun i hi => WdcKit.none_of_kept hkm1 (hF.2.1 i hi)⟩,
+    hcm,
     (hcs2 _ rfl).trans ((reg_of hm1 r121).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r14) (by simp)).trans a.r14),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r15) (by simp)).trans a.r15),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .rbx) (by simp)).trans a.rbx), hws2,
-    by rw [psOf_congr hps2]; exact hc, hps2⟩
+    by rw [psOf_congr hps2]; exact hc, hps2, hk.trans hk12⟩
 end
 
 end
