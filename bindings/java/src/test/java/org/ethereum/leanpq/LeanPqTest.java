@@ -79,7 +79,7 @@ class LeanPqTest {
     @Test
     void vrfMatchesThePinnedVector() {
         byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
-        try (VrfKey key = VrfKey.fromSeed(bytes(9), 100, 200)) {
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
             assertArrayEquals(root, key.root());
             byte[] proof = key.proof(150);
             assertEquals(1024, proof.length);
@@ -95,7 +95,7 @@ class LeanPqTest {
     @Test
     void vrfKeyLoadsFromItsCache() {
         byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
-        try (VrfKey key = VrfKey.fromSeed(bytes(9), 100, 200)) {
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
             byte[] cache = key.cacheToBytes();
             try (VrfKey loaded = VrfKey.fromCacheBytes(bytes(9), root, cache)) {
                 assertArrayEquals(cache, loaded.cacheToBytes());
@@ -110,13 +110,14 @@ class LeanPqTest {
 
     @Test
     void vrfRejectsBadInput() {
-        try (VrfKey key = VrfKey.fromSeed(bytes(9), 100, 200)) {
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
             assertThrows(LeanPqException.class, () -> key.proof(99));
             assertThrows(LeanPqException.class, () -> key.proof(200));
         }
-        assertThrows(LeanPqException.class, () -> VrfKey.fromSeed(bytes(9), 100, 100));
-        assertThrows(LeanPqException.class, () -> VrfKey.fromSeed(bytes(9), 0, (1L << 31) + 1));
-        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeed(new byte[31], 100, 200));
+        assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 100, 100));
+        assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, (1L << 31) + 1));
+        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, 1L << 32));
+        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(new byte[31], 100, 200));
     }
 
     @Test

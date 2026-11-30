@@ -76,6 +76,11 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "def main():\n    b = StackBuf(41)\n    hint_decompose_bits_exponent(b, GEN, 41)\n    return\n",
             "at most 40 bits",
         ),
+        // A start past `u32` became a runtime field value: `2^32` read as `GEN ** 32`, so the digits of `n >> 32`.
+        (
+            "def main():\n    d = StackBuf(2)\n    hint_decompose_digits_exponent(d, GEN ** 5, 8, 2, 4, 4294967296)\n    return\n",
+            "does not fit in u32",
+        ),
         // `at + count` wrapped to 1, and the windows were written below the buffer.
         (
             "def main():\n    b = StackBuf(1)\n    hint_windows_exponent(b, GEN, 0, 1, 2, 4294967295)\n    return\n",
@@ -170,6 +175,31 @@ fn nested_return_in_main_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
+/// makes.
+#[test]
+fn valued_return_in_main_is_rejected() {
+    let check = "def check(v):\n    assert v == 1\n    return v\n\n";
+    for src in [
+        format!("{check}def main():\n    x = hint_witness(\"x\")\n    return check(x)\n"),
+        "def main():\n    x = hint_witness(\"x\")\n    return 1 / (x + 2)\n".to_string(),
+        "def main():\n    return 0\n".to_string(),
+    ] {
+        let ast = parse(&src).expect("parse");
+        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
+            panic!("compiled: {src:?}");
+        };
+        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        assert!(msg.contains("`return` in `main` takes no value"), "{msg}, for {src:?}");
+    }
+    compile(
+        &parse(&format!(
+            "{check}def main():\n    x = hint_witness(\"x\")\n    y = check(x)\n    return\n"
+        ))
+        .unwrap(),
+    );
+}
+
 /// The copy-removal pass (`opt.rs`) across branches and dispatch arms: an honest program runs, and one whose assert
 /// fails does not. Arms of a `match` share their frame cells, and a branch's join cell has one writer per path.
 #[test]
@@ -222,4 +252,135 @@ fn fused_match_evaluates_its_selector_first() {
             format!("{head}    r = match(log(sel(saved)), {arms})\n    assert r == saved[1] * GEN ** 11\n    return\n");
         execute(&compile(&parse(&src).unwrap()), &[], [F128::ZERO; 2]).unwrap_or_else(|e| panic!("{e:?}, for:\n{src}"));
     }
+}
+
+/// Python ends a line at a lone carriage return, restarts the indentation after a form feed and reads an identifier
+/// NFKC-normalized, so a program spelled with any of them compiled to something other than what Python, and an
+/// editor, show: the `assert` after a comment ended by `\r` was dropped as part of the comment, the `assert` after a
+/// form feed ran only in the `if` above it, and `𝐱` was a second name beside `x`. A tab is one column to the parser
+/// and four or eight to an editor, so an `if` body indented by spaces under tab-indented lines showed outside the `if`.
+/// All are rejected.
+#[test]
+fn source_python_reads_otherwise_is_rejected() {
+    for (src, want) in [
+        (
+            "def main():\n    x = hint_witness(\"x\")  # note\r    assert x == 1\n    return\n",
+            "control character '\\r'",
+        ),
+        (
+            "def main():\r\n    x = hint_witness(\"x\")  # note\r    assert x == 1\r\n    return\r\n",
+            "control character '\\r'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    p = GEN ** 0\n    if x == 1:\n        p[1] = 7\n   \x0c    assert x == 2\n    return\n",
+            "control character '\\u{c}'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n\x0b   assert x == 1\n    return\n",
+            "control character '\\u{b}'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    assert x == 1  # \0\n    return\n",
+            "control character '\\0'",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    \u{1d431} = 5\n    p = GEN ** 0\n    p[1] = x\n    return\n",
+            "non-ASCII",
+        ),
+        (
+            "def main():\n    \u{ff58} = hint_witness(\"x\")\n    return\n",
+            "non-ASCII",
+        ),
+        (
+            "def main():\n    x = hint_witness(\"x\")\n    print(\"#\", \u{1d431})\n    return\n",
+            "non-ASCII",
+        ),
+        (
+            "def main():\n\tx = hint_witness(\"x\")\n\tif x == 1:\n        p = GEN ** 0\n        p[1] = 7\n\tassert x == 2\n\treturn\n",
+            "a tab in the indentation",
+        ),
+    ] {
+        let err = parse(src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(err.contains(want), "`{err}` does not say `{want}`, for: {src:?}");
+    }
+    // `\r\n` line ends, tabs past the indentation, and non-ASCII text in a comment or a string literal stay accepted.
+    parse("def main():\r\n    x =\thint_witness(\"x\")  # r\u{e9}sum\u{e9}\r\n\t# a tab-indented comment\r\n    print(\"\u{e9}\", x)\r\n    return\r\n")
+        .unwrap();
+}
+
+/// `GEN` always reads the generator, so a binding of that name was never read where Python reads it from then on:
+/// `GEN = x` then `assert GEN == 2` compiled as `assert g == 2`, true whatever `x` is.
+#[test]
+fn binding_named_gen_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("{main}    GEN = x\n    assert GEN == 2\n    return\n"),
+        format!("def check(GEN):\n    assert GEN == 2\n    return\n\n{main}    check(x)\n    return\n"),
+        format!("{main}    for GEN in unroll(0, 2):\n        assert x != GEN\n    return\n"),
+        format!("{main}    r = match(log(x), range(0, 2), lambda GEN: GEN)\n    return\n"),
+        format!("{main}    out = StackBuf(2)\n    keccak_cells([GEN for GEN in unroll(0, 2)], out)\n    return\n"),
+        format!("{main}    GEN, y = f(x)\n    return\n"),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(
+            err.contains("`GEN` is the generator") || err.contains("comprehension"),
+            "{err}, for {src:?}"
+        );
+    }
+    parse(&format!(
+        "{main}    gen = x\n    GEN_X = x\n    assert gen == GEN_X\n    return\n"
+    ))
+    .unwrap();
+}
+
+/// A `def` named like a top-level constant left both live, where Python's `def` rebinds the name: a call `f(x)` ran
+/// the function while a value `f` read the constant, so `assert y == f` compiled as `assert y == 3`.
+#[test]
+fn def_named_like_a_constant_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("f = 3\n\ndef f(a):\n    return a\n\n{main}    y = f(x)\n    assert y == f\n    return\n"),
+        format!("A = [3]\n\ndef A(a):\n    return a\n\n{main}    y = A(x)\n    assert y == A[0]\n    return\n"),
+        format!("def f[T](a):\n    return a\n\n{main}    return\n"),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(
+            err.contains("reserved") || err.contains("plain identifier"),
+            "{err}, for {src:?}"
+        );
+    }
+    parse(&format!(
+        "N = 3\n\ndef fN(a):\n    return a * N\n\n{main}    y = fN(x)\n    return\n"
+    ))
+    .unwrap();
+}
+
+/// Python and the parser found a string literal's end in different places, so what one read as a comment the other
+/// read as code: the `assert` after `"x\"` and `"""x"`, or the parameter rebinding behind `'''`, compiled where Python
+/// reads string text, or nothing compiled for the `check(x)` that Python's f-string runs.
+#[test]
+fn string_syntax_python_reads_otherwise_is_rejected() {
+    let main = "def main():\n    x = hint_witness(\"x\")\n";
+    for src in [
+        format!("{main}    y = hint_witness(\"y\\\")  # \"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\\\", x)  # \"); assert x == 1\n    return\n"),
+        format!("{main}    y = hint_witness(\"\"\"y\")  # \"\"\"); assert x == 1\n    return\n"),
+        format!("{main}    print(\"x\"f\"{{check(x)}}\", x)\n    return\n"),
+        format!("{main}    y = hint_witness(\"y\" f\"{{check(x)}}\")\n    return\n"),
+        format!("{main}    print(\"a\"\"b\", x)\n    return\n"),
+        format!(
+            "def check(v) -> \"\"\":\n    v = 1  # \"\"\":\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+        format!(
+            "def check(v) -> ''':\n    v = 1  # ''':\n    assert v == 1\n    return\n\n{main}    check(x)\n    return\n"
+        ),
+    ] {
+        let err = parse(&src).err().unwrap_or_else(|| panic!("accepted: {src:?}"));
+        assert!(err.contains("Python"), "{err}, for {src:?}");
+    }
+    // Quotes, `#` and backslashes in a comment, and `#` and `'` inside a string literal, are as Python reads them.
+    parse(&format!(
+        "{main}    print(\"x # it's\", x)  # a \"quote\", a 'quote', a \\ and \"\"\"\n    return\n"
+    ))
+    .unwrap();
 }

@@ -122,6 +122,7 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `lake env lean --run ../tools/NeededImports.lean MODULE`: the imports `MODULE` does not need, and the modules to split.
 - `lake env lean --run ../tools/Unused.lean ROOT... --prefix P`: declarations under `P` that no root uses; read before deleting.
 - `python3 -I tools/escape-scan.py DIR...`: fails on a proof escape outside comments (the gate runs it).
+- `python3 -I tools/lakefile-scan.py .`: fails on an option that skips the kernel in a project's lakefile, read as TOML, or on a project's lakefile in Lean (the gate runs it); `bash tools/test-lakefile-scan.sh` tests it.
 - `python3 -I tools/early.py TARGET...`: the modules and executables of a build from `aggregation` that import nothing the regeneration writes after the export, which the gate builds during it.
 - `bash tools/test-axiom-footprint.sh`: tests the axiom footprint check on small compiled modules.
 - `python3 -I tools/explain-check.py MODULE [THEOREM…]` (from the module's project, as `../tools/explain-check.py`): where a generated `decide +kernel` check fails, by the kernel, step by step (`notes/kernel-cost.md`, A failing check); test-only, outside the build.

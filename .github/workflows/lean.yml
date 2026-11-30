@@ -9,8 +9,9 @@ on:
 permissions:
   contents: read
 
-# A new push cancels a pull request's run, never main's: each push to main checks its own diff, so a
-# cancelled run could leave a change to `crates/` unchecked, and main's runs save the caches.
+# A new push cancels a pull request's run, never main's, whose runs save the caches. On main, a run still
+# waiting is replaced by the next push's, which checks the whole tree (`lean-vm-changes`), so nothing is left
+# unchecked.
 concurrency:
   group: lean-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -44,10 +45,12 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/common/Common/Statement formal/cost/Cost/Statement formal/pcs/Pcs/Statement formal/isa/Isa/Statement formal/snark/Snark/Statement formal/lean_xmss/LeanXmss/Statement formal/lean_sphincs/Sphincs/Statement formal/lean_da/LeanDa/Statement formal/aggregation/Aggregation/Statement formal/fast_fields
-      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option).
+      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
+      # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
       - name: Forbid kernel-skipping options in the lakefiles
         run: |
-          ! grep -nE 'skipKernelTC|debug\.' $(ls formal/lakefile.lean formal/*/lakefile.toml formal/*/lakefile.lean 2>/dev/null)
+          bash formal/tools/test-lakefile-scan.sh
+          python3 -I formal/tools/lakefile-scan.py formal
       # The statements import Mathlib, VCVio, CompPoly, `fast_fields` and statements, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and
       # itself), and `import all` only of the guest's generated data (`Aggregation.Statement.Data`); an indented import line counts too.
       - name: Keep the statement apart from the proofs
@@ -340,7 +343,9 @@ jobs:
   # what is left of the two signature schemes' and LeanDA's Scheme modules, and `common`, so a change to any of them re-checks it. It also holds the checks
   # against the Rust it transcribes (the files derived from the guest, written from it, and the differentials), so a
   # change to those (`crates`, `guests`, the Cargo manifests) re-runs it too: otherwise the proofs and the
-  # transcriptions could go stale with green CI. A skipped job counts as passed for branch protection.
+  # transcriptions could go stale with green CI. A skipped job counts as passed for branch protection. Only a pull
+  # request is filtered: a push to main always runs it, as a run replaced in the queue (`concurrency`) may have held
+  # the change, and the diff from `github.event.before` would not show it (#892).
   lean-vm-changes:
     runs-on: ubuntu-latest
     outputs:
@@ -349,9 +354,9 @@ jobs:
       - uses: actions/checkout@v4
       - id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git fetch --quiet --depth=1 origin "$BASE"; then
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git fetch --quiet --depth=1 origin "$BASE"; then
             echo changed=true >> "$GITHUB_OUTPUT"
           # aggregation's workspace builds every project leanVM imports, the schemes' and LeanDA's included.
           elif git diff --name-only "$BASE" HEAD -- formal crates guests Cargo.toml Cargo.lock .cargo/config.toml \

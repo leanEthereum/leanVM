@@ -106,7 +106,7 @@ Let $\keccak:\bits{*}\to\bits{256}$ be Keccak-256~\cite{keccak}, Ethereum's hash
   \PRFmsg(\skprf,\mathit{opt\_rand},M)&=\Truncate_n\!\left(\keccak(\skprf\concat\mathit{opt\_rand}\concat M)\right).
 \end{aligned}
 \]
-$\Th$ is FIPS~205's $\mathsf F$, $\mathsf H$ and $\mathsf T_\ell$ alike, and the text keeps those names. As in pure SLH-DSA (FIPS~205 Algorithms~22 and~24), $\PRFmsg$ takes the 45-byte framed message, with $\mathit{ctx}$ the 11 ASCII bytes of \texttt{leanSPHINCS}. The framing only separates $\PRFmsg$ from the other calls: verification never computes $\PRFmsg$, so no signature depends on $\mathit{ctx}$.
+$\Th$ is FIPS~205's $\mathsf F$, $\mathsf H$ and $\mathsf T_\ell$ alike, and the text keeps those names. As in pure SLH-DSA (FIPS~205 Algorithms~22 and~24), $\PRFmsg$ takes the 45-byte framed message, with $\mathit{ctx}$ the 11 ASCII bytes of \texttt{leanSPHINCS}. The context separates $\PRFmsg$ from the other calls and affects the deterministic randomizer $R$ in the signature. Verification reads $R$ from the signature rather than recomputing $\PRFmsg$, so it does not check the context.
 \[
   M'=\BE_8(0)\concat\BE_8(|\mathit{ctx}|)\concat\mathit{ctx}\concat M.
 \]

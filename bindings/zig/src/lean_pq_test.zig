@@ -73,7 +73,7 @@ test "secret keys round trip through bytes" {
 
 test "VRF key opens its slots" {
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.init(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
     defer key.deinit();
     var expected_root: lpq.VrfRoot = undefined;
     _ = try std.fmt.hexToBytes(&expected_root, "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
@@ -89,14 +89,14 @@ test "VRF key opens its slots" {
 
     try std.testing.expectError(error.NativeFailure, key.proof(99));
     try std.testing.expectError(error.NativeFailure, key.proof(200));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.init(seed, 5, 5));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.init(seed, 0, (1 << 31) + 1));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 5, 5));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 0, (1 << 31) + 1));
 }
 
 test "VRF key loads from its cache" {
     const allocator = std.testing.allocator;
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.init(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
     defer key.deinit();
     const cache = try key.cacheToBytes(allocator);
     defer allocator.free(cache);
@@ -133,6 +133,11 @@ test "aggregates recursively and round trips through bytes" {
         .signature = try xmss_key.sign(message, 0),
     }}, &.{});
     defer xmss_leaf.deinit();
+    const too_many = [_]*const lpq.Aggregate{&xmss_leaf} ** (lpq.max_children + 1);
+    try std.testing.expectError(error.TooManyChildren, lpq.Aggregate.create(&too_many, &.{}, &.{}));
+    const detail = try lpq.lastError(allocator);
+    defer allocator.free(detail);
+    try std.testing.expectEqual(@as(usize, 0), detail.len);
     var sphincs_leaf = try lpq.Aggregate.create(&.{}, &.{}, &.{.{
         .public_key = sphincs_public_key,
         .message = message,

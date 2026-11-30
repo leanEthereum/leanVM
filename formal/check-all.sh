@@ -191,9 +191,7 @@ STATEMENT_LIBS=(AggregationStatement @snark/SnarkStatement @isa/IsaStatement @pc
 lakefiles() {
   once lakefiles || return 0
   step "lakefiles: no option that skips the kernel"
-  if grep -nE 'skipKernelTC|debug\.' $(ls lakefile.lean */lakefile.toml */lakefile.lean 2>/dev/null); then
-    fail "a lakefile sets an option that skips the kernel"
-  fi
+  python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
 }
 
 statement() {
