@@ -6,6 +6,7 @@ public import X86.Pilot.StackOpenBasis369
 public import X86.Pilot.StackOpenBasis460
 public import X86.Pilot.BasisEqRgProgram
 public import X86.Pilot.StackOpenBasis400
+public import X86.Pilot.StackOpenBasis427
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.Program
 public import X86.Code.F.Stack_open_open
@@ -15,7 +16,8 @@ public import X86.Code.F.Stack_open_open
 
 At `Stack_open_open`'s address: `stackOpenH362` (the length check and `memcpy` of `pi`), `stackOpenH373` (into the
 search), `stackOpenH380`/`stackOpenH385` (a pattern, an element) and `stackOpenSearch` (the search to a match or none),
-`stackOpenH400` (a match: the claim pushed on its pattern's claims).
+`stackOpenH400` (a match: the claim pushed on its pattern's claims), `stackOpenH415` (no match: a new pattern), and
+`stackOpenB353` (a claim's pattern, cut 353 to the next claim or the rows' loop).
 -/
 
 namespace X86.Pilot
@@ -73,6 +75,22 @@ theorem stackOpenH400 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     StackOpenBasis.H400 C K X86.Code.F.Stack_open_open.offset :=
   StackOpenBasis.h400 (X86.Code.F.Stack_open_open.placed h) hK
     (Spec.at_entry (X86.Code.F.Grow_one_23.placed h) X86.Code.F.Grow_one_23.entry_at (GrowNN.growOne_24 h hlibc))
+
+/-- **No match: a new pattern `⟨pi, [c]⟩`** (cut 415 to 442) in the program. -/
+theorem stackOpenH415 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
+    StackOpenBasis.H415 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.h415 (StackOpenBasis.h415a (X86.Code.F.Stack_open_open.placed h) hK hlibc.mallocOk)
+    (StackOpenBasis.h419 (X86.Code.F.Stack_open_open.placed h) hK
+      (Spec.at_entry (X86.Code.F.Grow_one_20.placed h) X86.Code.F.Grow_one_20.entry_at (GrowNN.growOne_20 h hlibc)))
+    (StackOpenBasis.h427 (X86.Code.F.Stack_open_open.placed h) hK (memcpy h))
+
+/-- **A claim's pattern** (cut 353 to the next claim's, or after the last to the rows' loop) in the program. -/
+theorem stackOpenB353 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) :
+    StackOpenBasis.B353 C K X86.Code.F.Stack_open_open.offset :=
+  StackOpenBasis.b353 (stackOpenH353 h hlibc hK) (stackOpenH362 h) (stackOpenH369 h hlibc) (stackOpenH373 h)
+    (stackOpenH380 h) (stackOpenH385 h) (stackOpenH400 h hlibc hK) (stackOpenH415 h hlibc hK) (stackOpenH442 h hlibc hK)
 
 end
 
