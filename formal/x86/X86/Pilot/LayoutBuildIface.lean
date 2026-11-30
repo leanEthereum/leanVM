@@ -69,6 +69,13 @@ def OutAt (V : Vals) (m : MachineData) (d : DataMem) (O : BitVec 64) : Prop :=
   ∀ x < nrows m, ∀ l < lanes,
     word d (O + BitVec.ofNat 64 (200 * x + 8 * l)) = (lane (keccakF1600 (stOf (V.inp x))) l).toBitVec
 
+/-- A table's columns, the skipped lanes (`KECCAK`'s inputs, which have no window here) aside. -/
+def TCol (t c : Nat) : Prop := 5 ≤ c ∧ tableOf c = t ∧ ¬(skipS t ≤ localOf c ∧ localOf c < skipE t)
+
+/-- The columns of the tables before `t`, and to `t`. -/
+def DoneB (t c : Nat) : Prop := ∃ t' < t, TCol t' c
+def DoneT (t c : Nat) : Prop := ∃ t' ≤ t, TCol t' c
+
 /-- **The columns `done` written**, every other word of `q` and `virt` zero. -/
 def ColsP (done : Nat → Prop) (V : Vals) (m : MachineData) (d : DataMem) (B : Bufs) : Prop :=
   (∀ c < ncol m, done c → ∀ pos n, winOf m c = .q pos n → ∀ i < n,
@@ -119,25 +126,26 @@ structure AtL (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : N
   order : (∀ i < 6, st.data.dmem.get? (F m + BitVec.ofNat 64 (152 + i)) = some (UInt8.ofNat i)) ∧
     ∀ i < 4, st.data.dmem.get? (F m + BitVec.ofNat 64 (132 + i)) = some (UInt8.ofNat i)
   out : OutAt V m st.data.dmem B.O
-  cols : ColsP (fun c => 5 ≤ c ∧ tableOf c < t) V m st.data.dmem B
+  cols : ColsP (DoneB t) V m st.data.dmem B
   bd : Body D V m B st.data
 
-/-- **Past the tables** (block 102): every table's columns. -/
+/-- **Past the tables** (block 102): every table's columns (the skipped lanes aside). -/
 structure At102 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + b102Offset)
   rsp : rspOf st.data = F m
   fw : WordsAt st.data.dmem (F m) (fws m B)
-  cols : ColsP (fun c => 5 ≤ c) V m st.data.dmem B
+  cols : ColsP (DoneB 6) V m st.data.dmem B
   bd : Body D V m B st.data
 
-/-- **The shared columns written** (block 127): the outputs freed; R12 1, R15 the windows. -/
+/-- **The shared columns written** (block 127): the memory and bytecode columns too; the outputs freed; R12 1, R15
+the windows. -/
 structure At127 (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + b127Offset)
   rsp : rspOf st.data = F m
   r12 : reg st.data .r12 = 1#64
   r15 : reg st.data .r15 = B.Wp
   fw : WordsAt st.data.dmem (F m) (fws m B)
-  cols : ColsP (fun c => c ≠ 4) V m st.data.dmem B
+  cols : ColsP (fun c => c < 4 ∨ DoneB 6 c) V m st.data.dmem B
   bd : Body D V m { B with O := 8#64 } st.data
   oFree : nrows m ≠ 0 → live st.data.dmem B.O = live m.dmem B.O
 

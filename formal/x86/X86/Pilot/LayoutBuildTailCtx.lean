@@ -143,8 +143,8 @@ theorem ctxOk {D k : Nat} {TP : MachineData → Prop} {V : Vals} (hp : Placed co
   refine .done _ ⟨⟨G, Q, Wp, P, I, O, cap⟩, rfl, rfl, hpc1, by decide,
     (hm1.regs .rsp _ a_sp).trans ((eval_ptr rfl 8).trans (fB hN)), hm1.regs .rax _ a_ax, hm1.regs .rdi _ a_di,
     hm1.regs .r8 _ a_r8, hm1.regs .r9 _ a_r9, (keepR' hm1 a_k (by simp)).trans hA.r13, fun p hp => ?_, ord, out1,
-    ⟨fun c _ hd => absurd hd.2 (Nat.not_lt_zero _), fun j hj _ => hT1.kk.qZ j hj, fun l hl x hx =>
-      ⟨fun hd => absurd hd.2 (Nat.not_lt_zero _), fun _ => hT1.pZ _ (by
+    ⟨fun c _ hd => hd.elim fun _ h => absurd h.1 (Nat.not_lt_zero _), fun j hj _ => hT1.kk.qZ j hj, fun l hl x hx =>
+      ⟨fun hd => hd.elim fun _ h => absurd h.1 (Nat.not_lt_zero _), fun _ => hT1.pZ _ (by
         have := Nat.mul_le_mul_right (steps m) (show l + 1 ≤ lanes from hl)
         rw [Nat.succ_mul] at this
         omega)⟩⟩,

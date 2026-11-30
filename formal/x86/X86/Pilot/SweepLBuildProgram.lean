@@ -13,6 +13,7 @@ public import X86.Pilot.FromElemF64LvProgram
 public import X86.Pilot.LayoutBuildKiStep
 public import X86.Pilot.LayoutBuildTailCtx
 public import X86.Pilot.LayoutBuildKoStep
+public import X86.Pilot.LayoutBuildPadRet
 
 /-!
 # Sweep LBuild in the program
@@ -165,6 +166,27 @@ theorem layoutBuildOfParts7 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     (LayoutBuild.permOk (X86.Code.F.Layout_build.placed h) hd
       (Spec.at_entry (X86.Code.F.New_call_9.placed h) X86.Code.F.New_call_9.entry_at (keccakOutputsTask h)) hko)
     h6 h7 h8
+
+/-- **`cpu::layout::build`, the turns' head discharged**: `TurnOk` from its parts (`LayoutBuild.turnOk_of`), the
+padding row (`LayoutBuild.padOk`: the walk to `Table::padding` over the tables `TT` from `TP`, then `padding`'s
+contract with its registry clause for every entry but its buffer's, `PadPost`), the other five parts hypotheses. -/
+theorem layoutBuildOfParts8 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m)
+    (hpad : Spec (Labels.label X86.Code.F.Padding.sym) Padding.Pre LayoutBuild.PadPost)
+    (hc : LayoutBuild.CountOk D TP V X86.Code.F.Layout_build.offset)
+    (hv : LayoutBuild.VecOk D TP V X86.Code.F.Layout_build.offset)
+    (hcol : LayoutBuild.ColOk D TP V X86.Code.F.Layout_build.offset)
+    (hf : LayoutBuild.FillOk D TP V X86.Code.F.Layout_build.offset)
+    (hfr : LayoutBuild.FreeOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts7 h hlibc hd htp hlab hki hko
+    (LayoutBuild.turnOk_of (LayoutBuild.padOk (X86.Code.F.Layout_build.placed h) hpad htt) hc hv hcol hf hfr) h7 h8
 
 end
 
