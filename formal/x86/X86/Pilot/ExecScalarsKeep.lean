@@ -402,7 +402,7 @@ theorem keep_scr {S : Sem} {GR : GRep S} {m : MachineData} {st st' : MachineStat
     hdf hk, fun q hq hb hq' => (hf q fun h => hq (scr_win hs h)).trans (bd.keep q hq hb hq'),
     rep_keep hs bd.rep hf hk, bd.pos, bd.hlen, by rw [fw hs hf (by decide) (by decide)]; exact bd.w24,
     by rw [fw hs hf (by decide) (by decide)]; exact bd.w32, by rw [fu hs hf (by decide) (by decide)]; exact bd.w40,
-    by rw [fw hs hf (by decide) (by decide)]; exact bd.w496, fun pc hpc => ?_⟩, dec_keep hs bd.rep hf hd⟩
+    by rw [fw hs hf (by decide) (by decide)]; exact bd.w496, fun pc hpc => ?_, bd.al⟩, dec_keep hs bd.rep hf hd⟩
   have ht := blk_agree hs hf bd.rep (mem_O GR _ (Fr m) _ (b := (word st.data.dmem (Fr m), 16 * (ctx m).nops))
     (by simp))
   rw [w0_eq hs hf, ht.at (o := 16 * pc) (by omega), ht.at (o := 16 * pc + 8) (by omega)]

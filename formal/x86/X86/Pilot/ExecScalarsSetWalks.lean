@@ -54,6 +54,9 @@ theorem wS3_f0 : (wS3.S0.reg .rsp == some (.ptr 0 8) && wS3.S0.regions == [1752]
     ([Reg64.r12, .r13, .r14].all fun q => wS3.S0.reg q == some (.reg q))) = true := by
   decide +kernel
 
+/-- The row's walk writes nothing. -/
+theorem wS3_f1 : writesWithin wS3.S0 [] = true := by decide +kernel
+
 end
 
 end X86.Pilot.ExecScalarsSet

@@ -29,7 +29,7 @@ variable [AllocModel]
 
 /-- What a `Mem` callee may assume at its entry with the `Mem` at `M`: its window (the stack, `cStk - 8` bytes and
 the return address), the `Mem`'s invariant, its header mapped, not wrapping, apart from the window and the registry,
-its blocks apart from the window. -/
+its blocks apart from the window and the header, RSP 8 above a multiple of 16 (the ABI's entry alignment). -/
 structure MemCallAt (m : MachineData) (M : BitVec 64) : Prop where
   stk : Stk (cStk - 8) m
   inv : MemInv m.dmem M
@@ -38,6 +38,8 @@ structure MemCallAt (m : MachineData) (M : BitVec 64) : Prop where
   hW : Apart M 144 (W (cStk - 8) m) (stack + cStk)
   hG : Apart M 144 base size
   win : ∀ b ∈ memBlocks m.dmem M, b.2 ≠ 0 → Apart b.1 b.2 (W (cStk - 8) m) (stack + cStk)
+  hdr : ∀ b ∈ memBlocks m.dmem M, b.2 ≠ 0 → Apart b.1 b.2 M 144
+  al : (rspOf m).toNat % 16 = 8
 
 /-- The callee's window. -/
 def Win (m : MachineData) (q : BitVec 64) : Prop := InRange (W (cStk - 8) m) (stack + cStk) q

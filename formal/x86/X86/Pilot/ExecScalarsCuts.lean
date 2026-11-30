@@ -110,6 +110,7 @@ structure Body (m : MachineData) (st : MachineState) : Prop where
   tbl : ∀ pc < (ctx m).nops,
     hintList (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc)))
       (word st.data.dmem (at' (word st.data.dmem (Fr m)) (16 * pc + 8))).toNat = (ctx m).hints pc
+  al : (rspOf m).toNat % 16 = 8
 
 variable [XHost]
 
@@ -172,6 +173,7 @@ structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : 
   rcx : reg st.data .rcx = word m.dmem (at' (opA m s.pc) 16)
   r13 : reg st.data .r13 = wordN m.dmem (at' (opA m s.pc) 1) 1
   r11 : reg st.data .r11 = BitVec.ofNat 64 (s.tr.bc s.pc)
+  bc32 : s.tr.bc s.pc < 2 ^ 32
   rbx : reg st.data .rbx = BitVec.ofNat 64 s.pc
   rbp : reg st.data .rbp = BitVec.ofNat 64 s.fp
   r14 : reg st.data .r14 = BitVec.ofNat 64 s.fp

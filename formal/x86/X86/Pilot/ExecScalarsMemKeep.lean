@@ -186,7 +186,7 @@ theorem keep_mem {x : MemW × S.G × AdvW} {tr : TrW} (hd : DecAt GR m st.data.d
       (bd.cf.kept q hq') hb).trans (bd.keep q hq hb hq'), rep_mem bd he, bd.pos, bd.hlen,
     by rw [fw' 24 (by decide) (by decide) (.inl (by decide))]; exact bd.w24,
     by rw [fw' 32 (by decide) (by decide) (.inl (by decide))]; exact bd.w32, ?_,
-    by rw [fw' 496 (by decide) (by decide) (.inr (by decide))]; exact bd.w496, fun pc hpc => ?_⟩, ?_⟩
+    by rw [fw' 496 (by decide) (by decide) (.inr (by decide))]; exact bd.w496, fun pc hpc => ?_, bd.al⟩, ?_⟩
   · have e : u32 st'.data.dmem (at' (Fr m) 40) = u32 st.data.dmem (at' (Fr m) 40) := by
       unfold u32
       rw [(fr_agree' bd he (o := 40) (n := 4) (by decide) (by decide) (.inl (by decide))).wdN (Nat.le_refl 4)]
