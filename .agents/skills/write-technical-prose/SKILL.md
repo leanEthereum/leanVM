@@ -39,7 +39,7 @@ Read the passage once for each group, in this order, because a later group depen
 2. **Words** (`W1` to `W8`): Is each term the one in `WRITING.md`, "Terms"? Is each identifier in backticks? Is each abbreviation spelled out the first time?
 3. **Verbs and sentences** (`V1` to `V4`, `S1` to `S5`): Is the actor named? Does each sentence have one topic? Does a condition come before its instruction?
 4. **Punctuation and format** (`P1` to `P5`): No em-dashes or en-dashes, no semicolon where two sentences work, no hard wrap.
-5. **Code comments** (`D1` to `D5`), **change text** (`G1` to `G5`) and **mathematics** (`M1` to `M4`), where they apply.
+5. **Code comments** (`D1` to `D5`, then `R1` and `R2` for Rust, `F1` to `F4` for Lean), **change text** (`G1` to `G5`) and **mathematics** (`M1` to `M4`), where they apply.
 
 ## 5. Run the checker
 

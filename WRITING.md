@@ -9,7 +9,7 @@ This guide covers all prose in leanVM:
 
 The readers are cryptographers, Rust and Lean engineers, client teams and agents. Many do not read English as a first language, and many arrive at one paragraph from a search. Write so that such a reader can understand that paragraph and act on it.
 
-Each rule has an identifier, such as `W1`, so that a review can cite it. `scripts/check-writing.py` suggests where rules `W1`, `W6`, `W7`, `S1`, `S5` and `C3` may apply, in Markdown and in Lean comments. A suggestion is a prompt to read the passage again, not a verdict. Leave clear, correct text as it is. The checker comes from PolyFun, so its `W1` message names PolyFun's `writing-vocabulary.md`. Here the vocabulary is the "Vocabulary" section below.
+Each rule has an identifier, such as `W1`, so that a review can cite it. Most rules hold for every kind of text. "Rust" and "Lean" add the rules for each language's documentation, with an example of each from the tree.
 
 ## Text types
 
@@ -62,14 +62,14 @@ A code span, a formula, a quotation and a parenthesis each count as one word. A 
 
 - **P1.** Do not use an em-dash or an en-dash in prose. Use a colon, parentheses, a comma or a new sentence. Write a range in words: "1 to 4".
 - **P2.** Prefer two sentences to a semicolon.
-- **P3.** Do not hard-wrap prose in Markdown or LaTeX. One paragraph is one line. Code and code comments wrap at the formatter's width (120 for Rust).
+- **P3.** Do not hard-wrap prose in Markdown or LaTeX. One paragraph is one line. Format Rust with `cargo fmt`, which takes the nearest `rustfmt.toml`. The width is 120 columns at the root, and rustfmt's default of 100 in `bindings/`. rustfmt does not wrap comments, so wrap a comment or a doc comment by hand, at the width of the file around it. Wrap Lean comments and docstrings the same way.
 - **P4.** Use backticks for code, commands, paths and identifiers. Use bold for a term where it is defined, for a rule label or for a warning, not for emphasis in running text.
 - **P5.** Use parentheses for a reference, an identifier, an abbreviation or a short explanation.
 
 ## Claims and evidence
 
 - **C1.** State only what the code, a check you ran or a source you cite establishes.
-- **C2.** Keep the strength of a claim: its quantifiers, hypotheses, bounds and model. "Sound in the random-permutation model, with error at most `2^-125` per verifier message" is a different claim from "secure". leanVM is not zero knowledge, so do not call its proofs zero-knowledge proofs.
+- **C2.** Keep the strength of a claim: its quantifiers, hypotheses, bounds and model. "Every verifier message has round-by-round error at most `2^-125` after its grind" is a claim about one message. The end-to-end theorem (`formal/Statement/LeanVm.lean`) is a different claim, in the random-permutation model. An adversary that makes at most `Q` permutation queries breaks knowledge soundness with probability at most `knowledgeSoundnessBound Q`, which grows with `Q`. Neither claim is "secure". leanVM is not zero knowledge, so do not call its proofs zero-knowledge proofs.
 - **C3.** Reference text describes the present. Words such as "now", "no longer" and "previously" describe a change: move them to the commit message, or rewrite the sentence to state the present fact.
 - **C4.** Keep plans, session notes, task numbers and planning codes out of committed text.
 - **C5.** Replace a quality claim ("robust", "fast", "efficient") with the fact or the reason behind it.
@@ -81,10 +81,58 @@ A code span, a formula, a quotation and a parenthesis each count as one word. A 
 ## Code comments and doc comments
 
 - **D1.** Comment only where the code cannot say it: an invariant, a reason, a reference to the specification. Do not restate what the next line does.
-- **D2.** Start a doc comment with what the item does or is. A function's doc comment starts with a verb in the imperative ("Verify that `proof` shows an execution of `bytecode`."). A function that returns a value can instead start with a noun phrase for that value ("The Fiat-Shamir IV every transcript of this program starts from.", on `Bytecode::fiat_shamir_iv`). A type's or a constant's doc comment starts with a noun phrase ("Why a proof was rejected.").
+- **D2.** Start a doc comment or a docstring with a short summary of what the item does or is, as its user sees it. Keep the voice of the file around it. leanVM uses three forms. A function can take the third person ("Decodes a public key.") or the imperative ("Verify that `proof` shows an execution of `bytecode`."). A returned value, a type or a constant takes a noun phrase ("Why a proof was rejected."). In a new Rust file, prefer the third person for a function, as RFC 1574 does.
 - **D3.** Cite the leanVM specification by label (`thm:rbr`, `lem:colweight`, a section label). Labels are an API: crates cite them, so a rename changes every citation.
 - **D4.** Put a detail next to the line of code that it describes, not in a header block.
-- **D5.** A comment that transcribes a source (the specification, the Rust verifier, a paper) names the source and says where the code departs from it, and why.
+- **D5.** A comment that transcribes a source (the specification, a paper, a standard, or the Rust that Lean mirrors) names the source and says where the code departs from it, and why. In `formal/Statement/`, `F4` limits which sources a comment can cite.
+
+### Rust
+
+The primary references are the [rustdoc book](https://doc.rust-lang.org/rustdoc/how-to-write-documentation.html) and [RFC 1574](https://rust-lang.github.io/rfcs/1574-more-api-documentation-conventions.html). The [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html#when-and-how-to-write-documentation) is a secondary reference for API contracts, panics and `unsafe` invariants.
+
+- **R1.** After the summary, a public item's doc comment says what a caller needs and the types do not show. That can be what the inputs mean, what the result holds, or an obligation that no type enforces. Then it gives each section that applies:
+  - `# Errors` for a `Result`
+  - `# Panics` for a panic that an input can reach
+  - `# Safety` for the contract of an `unsafe fn`
+- **R2.** Give every `unsafe` block a `// SAFETY:` comment that says why the contract holds at that call.
+
+From `bindings/rust/src/xmss.rs`, a public API contract:
+
+```rust
+/// Signs a message at a leaf index.
+///
+/// Never sign two different messages at the same leaf index.
+///
+/// # Panics
+///
+/// Panics when none of `2^32` randomizers gives an admissible encoding, which happens with
+/// probability below `2^-2954`.
+#[must_use]
+pub fn sign(&self, message: &Message, leaf_index: LeafIndex) -> Signature {
+```
+
+The summary says what the call does. The second paragraph states the caller's obligation, which no type enforces and on which the scheme's security depends. The panic section names the condition and its probability, so a caller can decide not to handle it.
+
+### Lean
+
+The authority for `formal/` is `formal/AGENTS.md`. Where this guide and that file differ, that file holds. The general references are Mathlib's [documentation style](https://mathlib.org/contribute/doc.html) and the docstring section of the [Lean 4 style guide](https://github.com/leanprover/lean4/blob/master/doc/style.md).
+
+- **F1.** Start each file with a module docstring (`/-! ... -/`): a title, then what the file states or proves. A project's root module and each module's docstring say how its proof goes.
+- **F2.** Give a definition or a theorem a docstring (`/-- ... -/`). It states the mathematical meaning and every hypothesis that changes that meaning, in prose that reads well in an editor hover. A theorem's docstring is its statement in English.
+- **F3.** Put a transcription note or a proof step in an ordinary comment (`--` or `/- ... -/`), next to the line it explains, not in the docstring.
+- **F4.** In `formal/Statement/`, a comment describes each definition in its own terms and cites no Rust: no file, crate or Rust item. It can cite Lean names, the specifications in `doc/`, standards, papers and the guest's items. Outside `formal/Statement/`, cite by name, never by line number.
+
+From `formal/Statement/LeanVm.lean`, a theorem's statement:
+
+```lean
+/-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
+adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) breaks soundness with
+probability at most `knowledgeSoundnessBound Q`. The extractor must output some valid execution
+of the program on the input, not necessarily the one the proof commits to. -/
+def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
+```
+
+The docstring names the model, what the adversary may do (`Q` queries, its coins free) and the bound, by its Lean name. Its last sentence rules out a stronger reading: the extractor need not output the execution that the proof commits to. It cites no Rust.
 
 ## Commit messages and pull requests
 
@@ -99,9 +147,13 @@ A code span, a formula, a quotation and a parenthesis each count as one word. A 
 ## Mathematics and the specifications
 
 - **M1.** Define a symbol in `doc/leanvm/preamble/macros.tex` and write it through its macro. A sumcheck challenge is `\fc`, and `\rho` is the rate.
-- **M2.** In Markdown and in comments, write mathematics in plain text, as the code does: `GF(2^64)`, `2^-125`, `x^64 + x^4 + x^3 + x + 1`.
+- **M2.** In Markdown and in Rust comments, write mathematics in plain text, as the code does: `GF(2^64)`, `2^-125`, `x^64 + x^4 + x^3 + x + 1`. In a Lean docstring, use Lean's notation where the declaration uses it (`π⁻¹`, `ℝ≥0∞`), and a displayed formula where a sentence cannot carry it.
 - **M3.** Give each security claim its model and its bound (`C2`).
 - **M4.** Keep each `body/NN-*.tex` prefix equal to its section number.
+
+## The checker
+
+`scripts/check-writing.py` runs PolyFun's writing checker on Markdown and on Lean comments, not on Rust or LaTeX. It suggests where rules `W1`, `W6`, `W7`, `S1`, `S5` and `C3` may apply. A suggestion is a prompt to read the passage again, not a verdict. Leave clear, correct text as it is. `CONTRIBUTING.md` gives the commands. The checker's `W1` message names PolyFun's `writing-vocabulary.md`, which here is the "Vocabulary" section.
 
 ## Vocabulary
 

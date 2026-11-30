@@ -166,7 +166,7 @@ The guest:
 
 ## Writing conventions
 
-- Prose follows [`WRITING.md`](WRITING.md): the specification's symbols and labels (`M1` to `M4`, `D3`), comments (`D1` to `D5`), claims and measurements (`C1` to `C9`), punctuation and wrapping (`P1` to `P5`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
+- Prose follows [`WRITING.md`](WRITING.md): the specification's symbols and labels (`M1` to `M4`, `D3`), comments (`D1` to `D5`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C9`), punctuation and wrapping (`P1` to `P5`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
 - `python3 -I scripts/check-writing.py --base origin/main` (or the branch a stacked pull request targets) suggests where `WRITING.md`'s rules may apply, in Markdown and Lean comments. `.github/workflows/writing.yml` runs it on every pull request and never fails on a suggestion.
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
