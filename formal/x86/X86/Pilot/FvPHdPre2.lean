@@ -75,8 +75,8 @@ theorem isaPre (hpre : Pre K Kn M m) {st : MachineState} (hbd : Body K m st) {mc
   have hb := base_nw
   rw [NoWrap] at hb
   -- The instructions' vector.
-  have hv := hops.1
-  have hlen : lenAt st.data.dmem (fa m 480) = ops.length := hops.2.1
+  have hv := hops.vec
+  have hlen : lenAt st.data.dmem (fa m 480) = ops.length := hops.len
   have hc0 : capAt st.data.dmem (fa m 480) ≠ 0 := fun h => by have := hv.le; rw [h, hlen] at this; omega
   obtain ⟨-, -, hvm, hvn, hvg, -⟩ := hv.own hc0
   have hle : 40 * ops.length ≤ capAt st.data.dmem (fa m 480) * 40 := by have := hv.le; rw [hlen] at this; omega
@@ -131,7 +131,7 @@ theorem isaPre (hpre : Pre K Kn M m) {st : MachineState} (hbd : Body K m st) {mc
     rw [hN] at hpc
     unfold IsaFrom.opA
     rw [hP]
-    refine opOk_keep (hops.2.2 pc hpc).2.1 fun i hi => ha.wr _ fun hw => ?_
+    refine opOk_keep (hops.op pc hpc).2.1 fun i hi => ha.wr _ fun hw => ?_
     have := wrF_data hpre hw
     rw [← add_ofNat_add, hfr _ (by omega)] at this
     cases this

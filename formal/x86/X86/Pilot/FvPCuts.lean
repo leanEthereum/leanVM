@@ -127,10 +127,6 @@ variable (M : Ms)
 def IProg (m d : MachineData) : Prop :=
   ∃ c, compiledOf (guestOf m) = some c ∧ ProgAt d.dmem (fa m 6152) (progOf c)
 
-/-- **At 556**: the program; the input's pointer and length at 48 and 88, the output's at 256 and 264. -/
-def IDec (m d : MachineData) : Prop :=
-  IProg m d ∧ WordsAt d.dmem (G m) [(48, iP m), (88, reg m .rcx), (256, oP m), (264, reg m .r9)]
-
 /-- **At 584**: children `< i` read and in the vector at 120, more to read. -/
 def IChild (m : MachineData) (i : Nat) (d : MachineData) : Prop :=
   IProg m d ∧ i < nCh m ∧ Got (chPre i) m fun r _ => VecOf ChildAt 160 d.dmem (fa m 120) r.2

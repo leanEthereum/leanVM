@@ -72,10 +72,11 @@ def nH (m : MachineData) : Nat := match (wordsR 3).run (guestOf m) with | some (
 section
 variable [AllocModel]
 
-/-- The reader at 10608 holds the bytes `rest` left of the guest. -/
-def RdAt (m : MachineData) (d : DataMem) (rest : List UInt8) : Prop :=
-  WordsAt d (G m) [(10608, gP m + BitVec.ofNat 64 (gN m - rest.length)), (10616, BitVec.ofNat 64 rest.length)] ∧
-    rest.length ≤ gN m
+/-- The reader at 10608 holds the bytes `rest` left of the guest, its suffix. -/
+structure RdAt (m : MachineData) (d : DataMem) (rest : List UInt8) : Prop where
+  ws : WordsAt d (G m) [(10608, gP m + BitVec.ofNat 64 (gN m - rest.length)), (10616, BitVec.ofNat 64 rest.length)]
+  le : rest.length ≤ gN m
+  sfx : rest = (guestOf m).drop (gN m - rest.length)
 
 /-- The header (`main_frame` at 112 and the hints' count at 104 as `u32`s, the instructions' count at 32) and the
 arguments' words kept for later. -/
@@ -87,17 +88,22 @@ def HdAt (m : MachineData) (d : DataMem) (hd : List Nat) : Prop :=
 def OpM (d : DataMem) (a : BitVec 64) (w : List Nat) : Prop :=
   IsaFrom.opAt d a = opOfW w ∧ IsaFrom.OpOk d a ∧ ∀ i, w.getD i 0 < 2 ^ 32
 
-/-- **The instructions' vector at `v`** holds `ops`. -/
-def OpsAt (d : DataMem) (v : BitVec 64) (ops : List (List Nat)) : Prop :=
-  VecAt d v 40 ∧ lenAt d v = ops.length ∧
-    ∀ j (h : j < ops.length), OpM d (ptrAt d v + BitVec.ofNat 64 (40 * j)) ops[j]
+/-- **The instructions' vector at `v`** holds `ops`; its buffer 8-aligned (`grow_one`'s). -/
+structure OpsAt (d : DataMem) (v : BitVec 64) (ops : List (List Nat)) : Prop where
+  vec : VecAt d v 40
+  len : lenAt d v = ops.length
+  op : ∀ j (h : j < ops.length), OpM d (ptrAt d v + BitVec.ofNat 64 (40 * j)) ops[j]
+  al : capAt d v ≠ 0 → (ptrAt d v).toNat % 8 = 0
 
 /-- **The hints' vector at `v`** holds the groups `hs`: their pcs (`u32`s at 0), each group's `Vec<RHint>` within
-its buffer and its tags below 16 (`Drop4.Good`). -/
-def HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) : Prop :=
-  VecAt d v 32 ∧ lenAt d v = hs.length ∧
-    (∀ g (h : g < hs.length), wordN d (ptrAt d v + BitVec.ofNat 64 (32 * g)) 4 = BitVec.ofNat 64 hs[g].1) ∧
-    Drop4.Good d (ptrAt d v) hs.length
+its buffer and its tags below 16 (`Drop4.Good`), the groups' blocks nonempty; with no buffer, the dangling 8. -/
+structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) : Prop where
+  vec : VecAt d v 32
+  len : lenAt d v = hs.length
+  pc : ∀ g (h : g < hs.length), wordN d (ptrAt d v + BitVec.ofNat 64 (32 * g)) 4 = BitVec.ofNat 64 hs[g].1
+  good : Drop4.Good d (ptrAt d v) hs.length
+  pos : ∀ b ∈ Drop4.blks d (ptrAt d v) hs.length, b.2 ≠ 0
+  p8 : capAt d v = 0 → ptrAt d v = 8#64
 
 variable [XHost]
 
@@ -174,7 +180,7 @@ def GHintOk : Prop := Step M k K Kn Kc fun m => ∀ j st, At k K m 169 (IHint K 
 
 /-- **The program** (512): the checks, `Program::from` (its niche refuted), the copy to 6152 (`memcpy`). -/
 def GHdOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 512 (IHd K m) st →
-  Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st
+  Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st
 
 /-- **The guest's steps.** -/
 structure GSteps : Prop where
@@ -192,23 +198,23 @@ variable (hs : GSteps M k K Kn Kc) (hp : Placed code k) (hc : FvPCalls.Calls M K
 include hs hp hc hpre
 
 theorem gFromHd {st : MachineState} (h : At k K m 512 (IHd K m) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st :=
+    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
   hs.hd hp hc m hpre st h
 
 theorem gFromHint {j : Nat} {st : MachineState} (h : At k K m 169 (IHint K m j) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st :=
+    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
   Eventually.bind (loopTo (Q := fun st => At k K m 512 (IHd K m) st ∨ Err' M k K m .guest st) (nH m)
     (fun _ _ h => Nat.le_of_lt h.inv.lt)
     (fun j st h => Eventually.mono (hs.hint hp hc m hpre j st h) fun _ h' => h'.elim .inl .inr) h)
     fun _ h => h.elim (gFromHd hs hp hc hpre) fun h => .done _ (.inr h)
 
 theorem gFromH0 {st : MachineState} (h : At k K m 157 (IH0 K m) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st :=
+    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
   Eventually.bind (hs.h0 hp hc m hpre st h) fun _ h =>
     h.elim (gFromHint hs hp hc hpre) fun h => h.elim (gFromHd hs hp hc hpre) fun h => .done _ (.inr h)
 
 theorem gFromOp {i : Nat} {st : MachineState} (h : At k K m 49 (IOp K m i) st) :
-    Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st :=
+    Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st :=
   Eventually.bind (loopTo (Q := fun st => At k K m 157 (IH0 K m) st ∨ Err' M k K m .guest st) (nOp m)
     (fun _ _ h => Nat.le_of_lt h.inv.lt)
     (fun i st h => Eventually.mono (hs.op hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)

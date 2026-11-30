@@ -47,7 +47,7 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
     rw [hlen]; exact (E_load hpre hk _ (o := 32) (by decide)).trans (hhd.1 _ (List.mem_cons_self ..))
   have l10632 : (E m st.data (Host.addrOf (k + 545)).toBitVec).load 0 10632 8 = BitVec.ofNat 64 rest.length := by
     have h1 : word st.data.dmem (fa m 10616) = BitVec.ofNat 64 rest.length :=
-      hrd.1 (10616, BitVec.ofNat 64 rest.length) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      hrd.ws (10616, BitVec.ofNat 64 rest.length) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     exact (E_load hpre hk _ (o := 10616) (by decide)).trans h1
   -- The error's point.
   have hT0 : TP k K m 512 (optF (word st.data.dmem (fa m 480)) (word st.data.dmem (fa m 488)) ++
@@ -55,13 +55,13 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
         optF (word st.data.dmem (fa m 6384)) (word st.data.dmem (fa m 6392)))
       (wsG (word st.data.dmem (fa m 480)) (word st.data.dmem (fa m 488)) (word st.data.dmem (fa m 6384))
         (word st.data.dmem (fa m 6392)) (word st.data.dmem (fa m 6400))) st :=
-    ⟨hA.pc, hA.bd, own_ops hpre hown hhs.1 rfl (by unfold ptrAt; rw [FvPNode.fa_add])
+    ⟨hA.pc, hA.bd, own_ops hpre hown hhs.vec rfl (by unfold ptrAt; rw [FvPNode.fa_add])
       (by unfold lenAt; rw [FvPNode.fa_add]), fun p hp => by
         simp only [wsG, List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl | rfl | rfl | rfl <;> rfl⟩
   have herr : ∀ {st1 : MachineState} {lf : Leaf}, lf.Holds (E m st.data (Host.addrOf (k + 545)).toBitVec) k st1 →
       lf.stop = .at 1062 → lf.S.reg .rsp = some (.ptr 0 16) → lf.S.mem = [] → compiledOf (guestOf m) = none →
-      Eventually stepX (fun st' => At k K m 556 (IDec m) st' ∨ Err' M k K m .guest st') st1 :=
+      Eventually stepX (fun st' => At k K m 556 (IDec K m) st' ∨ Err' M k K m .guest st') st1 :=
     fun hh hst hsp hmem hnone => Eventually.mono (errG hp hpre (specs hc) hc.dHints
       (leafAt hpre hT0 hh hst hsp hmem).1 (ans_guest hnone)) fun _ h => .inr h
   have hm := (E_match hA.bd.rsp (Host.addrOf (k + 545)).toBitVec).withAlign (r := 0) (k := 4) (by
@@ -89,7 +89,7 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
     rw [leftZ, l10632, Bool.not_eq_false', beq_iff_eq] at h1
     have hr0 : rest = [] := List.eq_nil_of_length_eq_zero (by
       have := congrArg BitVec.toNat h1
-      rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hrd.2; have := hpre.gLt; omega)] at this)
+      rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hrd.le; have := hpre.gLt; omega)] at this)
     refine herr hh rfl a1 m1 (cmp_cnt (hr0 ▸ hprog) fun hc' => ?_)
     have := (FvPPop.pop_iff hN32).mpr hc'
     simp [this.1, this.2] at h0
@@ -103,7 +103,7 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
     rw [leftZ, l10632, Bool.not_eq_false', beq_iff_eq] at h1
     have hr0 : rest = [] := List.eq_nil_of_length_eq_zero (by
       have := congrArg BitVec.toNat h1
-      rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hrd.2; have := hpre.gLt; omega)] at this)
+      rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := hrd.le; have := hpre.gLt; omega)] at this)
     have hpop : (BitVec.ofNat 32 r.2.1.length).cpop.toNat = 1 ∧ r.2.1.length < 2 ^ 30 + 1 := by
       simp only [Bool.not_eq_false', Bool.and_eq_true, decide_eq_true_eq] at h0
       exact ⟨h0.2, h0.1⟩
@@ -111,8 +111,8 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
     have hcmp := cmp_ok (c := ⟨r.1.getD 0 0, r.2.1, r.2.2.2⟩) (hr0 ▸ hprog) hcnt
     obtain ⟨ha, hbx, -⟩ := atFrom_of hpre hA.bd hm1
     -- The instructions' buffer: fresh since the entry.
-    have hv := hops.1
-    have hla : lenAt st.data.dmem (fa m 480) = r.2.1.length := hops.2.1
+    have hv := hops.vec
+    have hla : lenAt st.data.dmem (fa m 480) = r.2.1.length := hops.len
     have hc0 : capAt st.data.dmem (fa m 480) ≠ 0 := fun h => by have := hv.le; rw [h, hla] at this; omega
     have hoc : word st.data.dmem (fa m 480) ≠ 0 := fun h => hc0 (by unfold capAt; rw [h]; rfl)
     obtain ⟨-, hlv, -⟩ := hv.own hc0
@@ -135,7 +135,10 @@ theorem ghdOk : GHdOk M k K Kn Kc := by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
         rcases hp with rfl | rfl | rfl | rfl <;> simp)
     exact call_leaf hpc1 hc.isa (isaPre hpre hA.bd ha hops hcnt hfr) fun st' hpc' hsp' hpost =>
-      Eventually.mono (fromRet hp hpre hc.mc hA.bd hw hcmp hops hcnt.2.2 hfr ha hbx hpc' hsp' hpost)
+      Eventually.mono (fromRet hp hpre hc.mc hA.bd hw hcmp hops hcnt.1 hcnt.2.2
+        (own_ops hpre hown hhs.vec rfl (by unfold ptrAt; rw [FvPNode.fa_add])
+          (by unfold lenAt; rw [FvPNode.fa_add])) hhs
+        hfr ha hbx hpc' hsp' hpost)
         fun _ h => .inl h
 
 /-- The guest's steps but 512's. -/

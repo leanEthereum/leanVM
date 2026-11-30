@@ -77,6 +77,12 @@ structure OwnX (K : Nat) (m d : MachineData) (ps : List Pd) : Prop where
   fm : ∀ p ∈ ps, ∀ x ∈ p.C.foot (vm m d p), ∀ i < x.2, (d.dmem.get? (x.1 + BitVec.ofNat 64 i)).isSome
   bf : ∀ p ∈ ps, ∀ b ∈ p.C.blk (vm m d p), ∃ x ∈ p.C.foot (vm m d p), ∃ i < x.2, x.1 + BitVec.ofNat 64 i = b.1
 
+/-- **At 556**: the program; the input's pointer and length at 48 and 88, the output's at 256 and 264; the program's
+drop pending. -/
+def IDec (K : Nat) (m d : MachineData) : Prop :=
+  IProg m d ∧ WordsAt d.dmem (G m) [(48, iP m), (88, reg m .rcx), (256, oP m), (264, reg m .r9)] ∧
+    OwnX K m d [pgP m]
+
 /-- The heap blocks the node reads or frees (`NodeAggDefs.roL`, `rawBlks`): the stacked bytecode's (its vector at
 6256), the children's buffer, each child's three vectors', the raw signers' vectors'. -/
 def hpL (m : MachineData) (d : DataMem) : List (BitVec 64 × Nat) :=
@@ -154,10 +160,10 @@ def Err' (m : MachineData) (e : Err) (st : MachineState) : Prop := At k K m 1102
 /-- **The guest** (0 to 556): `Program::from_bytes` (`Reader::fill`, `Reader::string`, the vectors' `grow_one`,
 `malloc`, the checks, `Program::from`, `memcpy`), or its error with the vectors dropped. -/
 def GuestOk : Prop := Step M k K Kn Kc fun m =>
-  Eventually stepX (fun st => At k K m 556 (IDec m) st ∨ Err' M k K m .guest st) ⟨m, Host.addrOf k⟩
+  Eventually stepX (fun st => At k K m 556 (IDec K m) st ∨ Err' M k K m .guest st) ⟨m, Host.addrOf k⟩
 
 /-- **The input's head** (556): the rate and the children's count; with no child, the leanXMSS count. -/
-def DecOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 556 (IDec m) st →
+def DecOk : Prop := Step M k K Kn Kc fun m => ∀ st, At k K m 556 (IDec K m) st →
   Eventually stepX (fun st' => At k K m 584 (IChild m 0) st' ∨ At k K m 1133 (IX m 0) st' ∨
     At k K m 1262 (IS0 m) st' ∨ Err' M k K m .decode st') st
 
@@ -263,7 +269,7 @@ theorem fromChild {i : Nat} {st : MachineState} (h : At k K m 584 (IChild m i) s
     (fun i st h => Eventually.mono (hs.child hp hc m hpre i st h) fun _ h' => h'.elim .inl .inr) h)
     fun _ h => h.elim (fromX hs hp hc hpre) fun h => h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)
 
-theorem fromDec {st : MachineState} (h : At k K m 556 (IDec m) st) : Eventually stepX (Done M K m) st :=
+theorem fromDec {st : MachineState} (h : At k K m 556 (IDec K m) st) : Eventually stepX (Done M K m) st :=
   Eventually.bind (hs.dec hp hc m hpre st h) fun _ h =>
     h.elim (fromChild hs hp hc hpre) fun h => h.elim (fromX hs hp hc hpre) fun h =>
       h.elim (fromS0 hs hp hc hpre) (fromErr hs hp hc hpre)

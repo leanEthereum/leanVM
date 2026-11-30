@@ -1,6 +1,6 @@
 module
 
-public import X86.Pilot.FvPHdPost3
+public import X86.Pilot.FvPHdPg2
 
 /-!
 # `leanvm_fv_prove`'s guest: the program at 556
@@ -27,11 +27,14 @@ theorem fromRet (hp : Placed code k) (hpre : Pre K Kn M m)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {st : MachineState} (hbd : Body K m st)
     (hw : WordsAt st.data.dmem (G m) [(48, iP m), (88, reg m .rcx), (256, oP m), (264, reg m .r9)])
     {c : CompiledV} (hcmp : compiledOf (guestOf m) = some c) (hops : OpsAt st.data.dmem (fa m 480) c.ops)
-    (hcnt : c.ops.length ≤ 2 ^ 30)
+    (hn0 : c.ops.length ≠ 0) (hcnt : c.ops.length ≤ 2 ^ 30)
+    (hown : Own K m st.data (l0 (word st.data.dmem (fa m 480)) (word st.data.dmem (fa m 488))
+      (word st.data.dmem (fa m 6384)) (word st.data.dmem (fa m 6392)) (word st.data.dmem (fa m 6400))))
+    {hs : List (Nat × List HintV)} (hhs : HintsAt st.data.dmem (fa m 6384) hs)
     (hfr : ∀ i < 40 * c.ops.length, m.dmem.get? (ptrAt st.data.dmem (fa m 480) + BitVec.ofNat 64 i) = none)
     {mc : MachineData} (ha : AtFrom m st.data.dmem mc) (hbx : reg mc .rbx = fa m 11792) {st' : MachineState}
     (hpc' : st'.pc = Host.addrOf (k + 545)) (hsp' : rspOf st'.data = rspOf mc + 8#64)
-    (hpost : IsaFrom.Post mc st'.data) : Eventually stepX (At k K m 556 (IDec m)) st' := by
+    (hpost : IsaFrom.Post mc st'.data) : Eventually stepX (At k K m 556 (IDec K m)) st' := by
   obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
   have hkl := hpre.kLo
   have hkn := hpre.kN
@@ -42,11 +45,11 @@ theorem fromRet (hp : Placed code k) (hpre : Pre K Kn M m)
   have hk' : Kept m.dmem st'.data.dmem := hkm.trans hsv.2.1
   have hX1 : SameOutside st.data.dmem st'.data.dmem (Fz K m) := fz_from hpre hbd.kept ha hso
   obtain ⟨hP, hN⟩ := pn_of ha
-  rw [hops.2.1] at hN
+  rw [hops.len] at hN
   have hout : IsaFrom.outOf mc = fa m 11792 := ha.rdi
   have himg : ImageLoaded mc := img_at hpre fun q hq =>
     (ha.wr q fun hw => hq (.inl (wrF_wr hpre hw))).trans (hbd.fr q hq)
-  refine s545 hp hpre hmc hbd hops.1 ha hbx hpc' hsp' hpost' fun st2 hpc2 hsp2 hdf2 hk2 hs2 hcp2 hbx2 => ?_
+  refine s545 hp hpre hmc hbd hops.vec ha hbx hpc' hsp' hpost' fun st2 hpc2 hsp2 hdf2 hk2 hs2 hcp2 hbx2 hr14 hrbp => ?_
   have hk2' : Kept m.dmem st2.data.dmem := hk'.trans hk2
   have hwf := E_wf hpre hk2' (0 : BitVec 64)
   have hm : Match (E m st2.data 0) S554 st2.data :=
@@ -113,7 +116,24 @@ theorem fromRet (hp : Placed code k) (hpre : Pre K Kn M m)
     · have f' := FvPNode.fa_nat hpre (o := 6161) (by omega)
       rw [inRange_iff (by rw [f']; omega_only [n2, n3, hkl, hkn]), f', hq] at h; omega
     · exact h.2.2.1 (by rw [inRange_iff base_nw, hq]; omega)
-  refine .done _ ⟨hpc3, ?_, ⟨c, hcmp, ?_, ?_, ?_⟩, hw.keep hX fun p hp' j hj => ?_⟩
+  -- The program's bytes: those at 11792.
+  have h9 := b554 hpre hk2' hm3 hr14 hrbp (hmq 11792 9 (by omega) (by omega))
+  have hb3 : ∀ o, 6152 ≤ o → o < 6384 →
+      st3.data.dmem.get? (fa m o) = st'.data.dmem.get? (fa m (o + 5640)) := by
+    intro o h1 h2
+    by_cases ho : 6161 ≤ o
+    · exact hs3' o ho h2
+    · have := h9 (o - 6152) (by omega)
+      rwa [show 6152 + (o - 6152) = o by omega, show 11792 + (o - 6152) = o + 5640 by omega] at this
+  have hch : SameOutside st.data.dmem st3.data.dmem (fun q => FzW K m q ∨ st.data.dmem.get? q = none) :=
+    ((fzw_from hpre ha hso).trans hs2).trans hs3 |>.mono fun q hq => by
+      rcases hq with (h | h) | h
+      · exact h
+      · rcases h with h | h
+        · exact .inl (fzw_in hpre (o := 6161) (n := 223) (.inr (.inl ⟨by decide, by decide⟩)) h)
+        · exact .inl (fzw_of h.1 h.2.2.2)
+      · exact .inl (fzw_in hpre (o := 6152) (n := 9) (.inr (.inl ⟨by decide, by decide⟩)) h)
+  refine .done _ ⟨hpc3, ?_, ⟨c, hcmp, ?_, ?_, ?_⟩, hw.keep hX fun p hp' j hj => ?_, ?_⟩
   · exact body_fz hpre hbd st3.pc hsp3 (hm3.df.trans hdf2) hX hk3
   · -- The stacked bytecode's vector.
     rw [show fa m 6152 + 104#64 = fa m 6256 from FvPNode.fa_add m 6152 104]
@@ -151,7 +171,7 @@ theorem fromRet (hp : Placed code k) (hpre : Pre K Kn M m)
       (IsaFrom.progP mc) (IsaFrom.nOf mc)).flatMap ByteVecKit.le8)) = _
     rw [hP, hN, FvPGuest.stackedL_eq (fun e he => FvPGuest.gpD_eq himg he) fun pc hpc => ?_]
     · rfl
-    · have hop := hops.2.2 pc hpc
+    · have hop := hops.op pc hpc
       have hg : c.ops.getD pc [] = c.ops[pc] := by
         simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hpc, Option.getD_some]
       rw [hg]
@@ -165,6 +185,9 @@ theorem fromRet (hp : Placed code k) (hpre : Pre K Kn M m)
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hp'
     refine fz_frame hpre ?_ (by unfold frame; rcases hp' with rfl | rfl | rfl | rfl <;> omega)
     rcases hp' with rfl | rfl | rfl | rfl <;> omega
+  · -- The program's drop pending.
+    exact FvPPg.pgOwnX hpre (pgIn_of hpre hbd.kept (hbd.df.trans hpre.stk.df) rfl rfl rfl rfl rfl hown hops hn0 hcnt
+      hhs ha hpost' hb3 hch hlv (hk2.trans (hm3.kept hwf)) ((hm3.df.trans hdf2).trans hpre.stk.df))
 
 end
 

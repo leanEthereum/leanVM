@@ -51,7 +51,10 @@ theorem s545 (hp : Placed code k) (hpre : Pre K Kn M m)
         ¬InRange (fa m 6152) 232 q ∧ ¬InRange base size q ∧ (m.dmem.get? q).isSome) →
       (∀ i < 223, st2.data.dmem.get? (fa m 6161 + BitVec.ofNat 64 i) =
         st'.data.dmem.get? (fa m 11801 + BitVec.ofNat 64 i)) →
-      reg st2.data .rbx = fa m 6161 → Eventually stepX R st2) : Eventually stepX R st' := by
+      reg st2.data .rbx = fa m 6161 →
+      (∀ t < 8, byteOf (reg st2.data .r14) t = (st'.data.dmem.get? (fa m (11792 + t))).getD 0) →
+      byteOf (reg st2.data .rbp) 0 = (st'.data.dmem.get? (fa m 11800)).getD 0 → Eventually stepX R st2) :
+    Eventually stepX R st' := by
   obtain ⟨n1, n2, n3, n4, n5, -⟩ := nums hpre
   have hkl := hpre.kLo
   have hkn := hpre.kN
@@ -126,6 +129,18 @@ theorem s545 (hp : Placed code k) (hpre : Pre K Kn M m)
       ((hm1.kept hwf).trans hsv2.2.1) ((hs1.trans hso2).mono fun q hq => ?_)
       (fun i hi => (getB hcpy hsm.1 (hdm.1.of_kept hsv2.2.1) i hi).trans (hs1 _ fun hq => ?_))
       ((hsv2.1 .rbx rfl).trans ((hm1.regs .rbx _ bx).trans ((E_base _ _ _ _).trans (fa_ptr m 6161))))
+      (fun t ht => by
+        rw [show reg st2.data .r14 = reg st1.data .r14 from hsv2.1 .r14 rfl,
+          show reg st1.data .r14 = _ from hm1.regs .r14 _ r14,
+          byteSrc_eval (show byteSrc (.load 0 11808 8) t = some (0, 11808 + t) by simp [byteSrc, ht])]
+        show (st'.data.dmem.get? (G m - 16#64 + BitVec.ofNat 64 (11808 + t))).getD 0 = _
+        rw [show 11808 + t = 11792 + t + 16 by omega, fa_ptr])
+      (by
+        rw [show reg st2.data .rbp = reg st1.data .rbp from hsv2.1 .rbp rfl,
+          show reg st1.data .rbp = _ from hm1.regs .rbp _ rbp, byteSrc_eval (show byteSrc (.bin .merge .W8 (.reg .rbp)
+          (.un .trunc .W8 (.load 0 11816 1))) 0 = some (0, 11816) by decide)]
+        show (st'.data.dmem.get? (G m - 16#64 + BitVec.ofNat 64 11816)).getD 0 = _
+        rw [show 11816 = 11800 + 16 by rfl, fa_ptr])
     · rcases hq with hq | hq | hq
       · refine .inr ⟨fz_lo hpre ?_ ?_, fun h => ?_, fun h => ?_, ?_⟩ <;>
           rw [inRange_iff (by rw [h8]; omega_only [n2, n3, hkl, hkn]), h8] at hq
