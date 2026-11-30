@@ -133,15 +133,6 @@ def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
         (honestScript W ρ (publicInputDigest input)) seed fuel
     else pure none
 
-/-- **The prover `P` compiled by Fiat-Shamir** (`LeanVM.runProver`), for a hash function `H` and a
-permutation `F`: the seed, then `P`'s script run against the verifier's program. -/
-def runProverWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest)
-    (F : KeccakState → m KeccakState) (P : ProverScript) (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option Proof) := do
-  let seed ← seedWithHash H F (bytecodeWords prog) (publicInputDigest input)
-  runScriptWithHash H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-    (P prog input t ρ) seed fuel
-
 end LeanVM.Prover
 
 namespace LeanVM
@@ -193,11 +184,6 @@ nonces per proof of work. -/
 def proverWithHash : HonestProverWithHash :=
   fun prog input t ρ fuel ↦ Prover.proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel
 
-/-- **The prover `P`, compiled** (`LeanVM.runProver`), with Keccak-256 and Keccak-f[1600] the
-oracle calls. -/
-def scriptProverWithHash (P : ProverScript) : HonestProverWithHash :=
-  fun prog input t ρ fuel ↦ Prover.runProverWithHash callKeccak256 callKeccakF1600 P prog input t ρ fuel
-
 /-! ### The random permutation -/
 
 /-- `π x`: a forward query to the lazily sampled uniform permutation
@@ -229,19 +215,6 @@ noncomputable def loggedRandomPermutationOracles :
   | .inr q => StateT.mk fun s ↦
     (fun r ↦ (r.1, (r.2, s.2 ++ [(q, r.1)]))) <$> (Common.lazyRandomPermutation q).run s.1
 
-/-- An outcome of the experiment: the statement (`program`, `input`) and the `proof`, the
-verdict (`accepted`), and the adversary's `transcript`. -/
-abbrev ExperimentOutcomeWithHash : Type :=
-  ((ProgramAndInput × Proof) × Bool) × PermutationTranscript
-
-abbrev ExperimentOutcomeWithHash.program (z : ExperimentOutcomeWithHash) : LeanIsaProgram :=
-    z.1.1.1.1
-abbrev ExperimentOutcomeWithHash.input (z : ExperimentOutcomeWithHash) : PublicInput := z.1.1.1.2
-abbrev ExperimentOutcomeWithHash.proof (z : ExperimentOutcomeWithHash) : Proof := z.1.1.2
-abbrev ExperimentOutcomeWithHash.accepted (z : ExperimentOutcomeWithHash) : Prop := z.1.2 = true
-abbrev ExperimentOutcomeWithHash.transcript (z : ExperimentOutcomeWithHash) :
-    PermutationTranscript := z.2
-
 /-- **The random-permutation experiment of an adversary and a computation**: the adversary
 against the lazily sampled permutation from no edge, its queries recorded; then a computation `V`
 over the verifier's calls on its output, with Keccak-256 the sponge over the same permutation and
@@ -252,12 +225,6 @@ noncomputable def Rpm.runAdversaryThen {α β : Type}
   let (z, perms, transcript) ← (simulateQ loggedRandomPermutationOracles A).run ([], [])
   let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
   return ((z, v), transcript)
-
-/-- **The random-permutation experiment**: the verifier on the adversary's statement and proof. -/
-noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversary) :
-    ProbComp ExperimentOutcomeWithHash :=
-  Rpm.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
-
 
 /-! ### Completeness -/
 
@@ -271,16 +238,6 @@ noncomputable def verifierCompletenessExperimentWithHash (proverWithHash : Hones
     match ← proverWithHash prog input t ρ fuel with
     | none => pure false
     | some proof => verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []
-
-/-- **Completeness in the random-permutation model** for the prover `A`: trying `2^35` nonces per
-proof of work, `A`'s proof of an execution within leanVM's limits and the verifier's size cap is
-rejected with probability at most `2^-256`. -/
-def CompletenessWithHash (A : HonestProverWithHash) : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ : ℕ),
-    ValidExecution prog input t → WithinLimits t → t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← verifierCompletenessExperimentWithHash A prog input t ρ
-          (2 ^ 35)}[v = false] ≤
-      (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end LeanVM
 

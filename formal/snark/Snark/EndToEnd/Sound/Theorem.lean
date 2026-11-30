@@ -441,12 +441,6 @@ theorem good_of_readSizes {l : List Ev} {a : Verifier.Layout × ℕ}
   obtain ⟨xs, -, -, -, hρ1, hρ2, -, -, hμ1, hμ2⟩ := readSizes_ret h
   exact ⟨s, ⟨hl, hs, ⟨hμ1, hμ2, hρ1, hρ2⟩⟩, hreads⟩
 
-/-- The commitments of reads. -/
-theorem commits_map_read (xs : List E) : commits (xs.map Ev.read) = [] := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simpa [commits] using ih
-
 /-! ## The doom after the stack's root -/
 
 /-- The commitment's OOD sample starts with its grind: it does not return without an event. -/

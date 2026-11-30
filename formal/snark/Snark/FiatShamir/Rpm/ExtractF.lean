@@ -95,7 +95,7 @@ theorem advImpl2_logRel {α : Type} (A : OracleComp (Common.permutationOracleSpe
 
 /-- The transfer's adversary is the adversary with the simulator logging the byte queries, its
 log read on lanes. -/
-theorem advS2_advR (A : DetAdversary) :
+theorem advS2_advR {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
     Common.advS2 Common.keccakPadding Common.KState.zero (advR A) =
       (fun y ↦ (y.1, y.2.2.map entryOfRpm)) <$>
         (simulateQ (Common.advImplLog2 Common.keccakPadding) (simulateQ relP A)).run
@@ -211,8 +211,9 @@ theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec K
 
 /-- On every reachable state of the transfer's ROM adversary (from the empty cache), the
 Keccak-256 evaluations of the adversary's transcript are the random oracle's cached hash answers. -/
-theorem transcriptHashes_eq_of_mem_support (A : DetAdversary)
-    {z : ((ProgramAndInput × Proof) × PermutationTranscript) ×
+theorem transcriptHashes_eq_of_mem_support {α : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    {z : (α × PermutationTranscript) ×
       (Common.hfSpec Bytes Common.DigestBytes Common.KState).QueryCache}
     (hz : z ∈ support ((simulateQ (Common.hfSpec Bytes Common.DigestBytes Common.KState).romImpl
       (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))).run ∅)) :
@@ -299,10 +300,6 @@ open OracleComp OracleSpec
 /-- The answer of the first forward query of a byte log at `x`. -/
 def firstFwdB (log : RLog) (x : Common.KState) : Option Common.KState :=
   (log.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
-
-/-- **The answer of the first forward query of a transcript at `x`.** -/
-def firstForward (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
-  (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
 theorem firstFwdB_append_of_some {log : RLog} {x y : Common.KState} (h : firstFwdB log x = some y)
     (e : Common.PermutationQuery Common.KState × Common.KState) :
@@ -495,8 +492,9 @@ theorem permQueryOfRpm_eq_forward {q : Common.PermutationQuery Common.KState} {s
 
 /-- **Every `F` answer the adversary's simulator cached is the transcript's first forward answer
 at its input**, on every reachable state of the transfer's random-oracle adversary. -/
-theorem cacheF_firstForward (A : DetAdversary)
-    {z : ((ProgramAndInput × Proof) × PermutationTranscript) ×
+theorem cacheF_firstForward {α : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    {z : (α × PermutationTranscript) ×
       (Common.hfSpec Bytes Common.DigestBytes Common.KState).QueryCache}
     (hz : z ∈ support ((simulateQ (Common.hfSpec Bytes Common.DigestBytes Common.KState).romImpl
       (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))).run ∅))

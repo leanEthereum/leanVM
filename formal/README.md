@@ -4,6 +4,8 @@ Lean 4 proofs, all in the random-permutation model, that leanVM is knowledge sou
 
 Key files: each project's end theorems, one structure in its `Statement/Theorems.lean`, proved in its top file: [pcs](./pcs/Pcs/Statement/Theorems.lean) ([Pcs.lean](./pcs/Pcs.lean)), [snark](./snark/Snark/Statement/Theorems.lean) ([Snark.lean](./snark/Snark.lean)), [lean_xmss](./lean_xmss/LeanXmss/Statement/Theorems.lean) ([XmssSecurity.lean](./lean_xmss/XmssSecurity.lean)), [lean_sphincs](./lean_sphincs/Sphincs/Statement/Theorems.lean) ([Sphincs.lean](./lean_sphincs/Sphincs.lean)), [lean_da](./lean_da/LeanDa/Statement/Theorems.lean) ([LeanDa.lean](./lean_da/LeanDa.lean)) and [guest](./guest/Guest/Statement/Theorems.lean) ([Guest.lean](./guest/Guest.lean)), which also composes snark's and its own into [Corollaries.lean](./guest/Guest/Statement/Corollaries.lean).
 
+The Fiat-Shamir transform, generic over the polynomial IOP and the polynomial commitment scheme, is stated in [Compiler/Snark.lean](./snark/Snark/Statement/Compiler/Snark.lean): knowledge soundness in the random-permutation model for a straight-line extractor that reads the adversary's transcript alone, and completeness. Its proofs are [Compiler/FiatShamir/](./snark/Snark/Compiler/FiatShamir/) (`Defs.lean`, `Transform.lean`, `Rom/`, `Rpm.lean`, `Sound.lean`; `Complete.lean`; shared `Calls.lean`); stacked WHIR's opening cut before its final query is [StackedWhirCut.lean](./snark/Snark/PcsBridge/StackedWhirCut.lean), from [CutK.lean](./pcs/Pcs/Whir/Sound/CutK.lean); leanVM is an instance, its argument [Argument.lean](./snark/Snark/EndToEnd/Argument.lean) and its end theorems from the generic ones [Instance.lean](./snark/Snark/EndToEnd/Instance.lean).
+
 One Lake project per component, each with its statement (`Statement/`: definitions and end statements only) beside its proofs:
 
 | project | what |
@@ -12,7 +14,7 @@ One Lake project per component, each with its statement (`Statement/`: definitio
 | `cost` | the cost machine, a first-order language with prices, and the compiler of Lean definitions to its programs |
 | `isa` | the leanISA machine and its executor: nothing about proofs |
 | `pcs` | the polynomial commitment scheme: the stacked WHIR opening with ring switching, its completeness and round-by-round knowledge soundness |
-| `snark` | the proof system on the commitment scheme: the polynomial IOP compiler over any polynomial commitment scheme, stacked WHIR as one, the PIOP, the verifier, the honest prover, knowledge soundness and completeness |
+| `snark` | the proof system on the commitment scheme: the polynomial IOP compiler over any polynomial commitment scheme, stacked WHIR as one, the Fiat-Shamir transform of a compiled IOP with its knowledge soundness and completeness, the PIOP, the verifier, the honest prover, and leanVM's knowledge soundness and completeness as an instance |
 | `lean_xmss`, `lean_sphincs`, `lean_da` | the signature schemes and LeanDA |
 | `guest` | the guest program, one leanISA program, proved with `snark` |
 | `fast_fields` | proved `@[csimp]` lemmas that compile the fields on machine words |

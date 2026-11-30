@@ -1,0 +1,198 @@
+/-
+  Snark.Compiler.FiatShamir.Complete
+
+  Completeness of the Fiat-Shamir transform (`GenericComplete`, `Snark/Statement/Compiler/Snark.lean`):
+  for every argument whose program reads first, every script that always wins, compiled, is rejected
+  with probability at most `fsCompletenessError height n bits fuel`.
+-/
+
+module
+
+public import Snark.Compiler.FiatShamir.Calls
+public import Snark.FiatShamir.Rpm.Transfer
+public import Snark.EndToEnd.Complete.Rom
+public import Snark.FiatShamir.ExperimentBridge
+public import Snark.FiatShamir.WithHashBridge
+public import Snark.Prover.Refine
+
+/-!
+# Completeness of the transform
+
+Fix an argument `A`, a statement `x` whose program `P = A.program x` reads first and has the
+resources `(height, n, bits)` (`Resources`), and a script `H` that always wins `P`'s interactive run
+(`VerifierProgram.AlwaysAccepts`). With `σ = A.seeding.toSeed x` and `S` the replay of `H`
+(`Strategy.ofScript`):
+
+* **The two calls** (`Argument.completenessExperiment_eq`): over `π`, the seed is `σ`'s, the
+  compiled script is the specification's honest prover of `S` (`runScript_eq_proveM`,
+  `Argument.prover_queryPermutation`) and the verifier `verifierComp σ P`
+  (`Argument.verifier_queryPermutation`), so the experiment is the one with Keccak-256 and
+  Keccak-f[1600] two calls answered by the model.
+* **No proof is a rejection** (`noProof_evalDistEq`): a program reading first rejects the empty
+  proof once it has its seed (`verifierComp_empty`), so in distribution the experiment runs the
+  verifier on the empty proof where the prover makes none, that is on `Rom.honestComp σ P S`'s
+  proof (`honestComp_eq_getD`).
+* **The random-oracle model** (`Rom.romComplete`): `S` wins every interactive run with well-shaped
+  words (`wins_of_alwaysAccepts`), so the rejection probability with two random functions is at
+  most `fsCompletenessCalls height n fuel · (1 - 2^-bits (1 - 2^-64))^fuel`.
+* **The transfer** (`Rpm.rpm_le_of_rom`): the honest prover and the verifier follow the duplex
+  discipline (`duplexVm_honestComp`, `duplexVm_verifierComp`: the seed's permutation input is zero
+  past the IV and the digest) and make at most `fsCompletenessCalls height n fuel · 2^30`
+  permutation calls (`isWeightBound_honestVerifier`): every query is a permutation or a hash of a
+  preimage of at most `2^37 + 9` bytes (`Seeding.short`) or of a commitment's row of at most `128`
+  words (`widthsLE_of_after`), at most `2^30` blocks.
+-/
+
+@[expose] public section
+
+namespace LeanVM.Protocol.Compiler
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Complete
+open LeanVM.Prover (Script)
+open OracleComp OracleSpec
+open Common (queryPermutation)
+open scoped ENNReal
+
+/-! ## The two calls -/
+
+namespace Argument
+
+variable (A : Argument)
+
+/-- **The compiled script over `π`** is the specification's honest prover of its replay, with the
+two calls answered over `π`. -/
+theorem prover_queryPermutation (script : Script Unit) (x : A.Statement) (fuel : ℕ) :
+    A.prover queryPermutation script x fuel =
+      simulateQ LeanVM.keccakCallsOverQueryPermutation
+        (Rom.honestComp? (A.seeding.toSeed x) (A.program x) (Strategy.ofScript script 0) fuel) := by
+  simp only [Rom.honestComp?, simulateQ_bind, Rom.simulateQ_seedRun, simulateQ_proveM,
+    Argument.prover, Seeding.seedWith_eq, LeanVM.Prover.runScript_eq_withHash,
+    LeanVM.Prover.runScript_eq_proveM]
+  rfl
+
+/-- **The completeness experiment is the one with the two calls**: the specification's honest
+prover of the script's replay, then the random-oracle theorem's verifier, both with Keccak-256
+and Keccak-f[1600] answered by the model. -/
+theorem completenessExperiment_eq (script : Script Unit) (x : A.Statement) (fuel : ℕ) :
+    A.completenessExperiment script x fuel =
+      (simulateQ keccakCallsOverRandomPermutation (do
+        match ← Rom.honestComp? (A.seeding.toSeed x) (A.program x) (Strategy.ofScript script 0)
+            fuel with
+        | none => pure false
+        | some proof => Rom.verifierComp (A.seeding.toSeed x) (A.program x) proof)).run' [] := by
+  simp only [Argument.completenessExperiment, Common.runWithRandomPermutation,
+    prover_queryPermutation, verifier_queryPermutation]
+  rw [← LeanVM.simulateQ_lazy_keccakCallsOverQueryPermutation, simulateQ_bind, simulateQ_bind]
+  simp only [simulateQ_bind]
+  congr 2
+  funext r
+  cases r <;> simp only [simulateQ_pure]
+
+end Argument
+
+/-! ## No proof is a rejection -/
+
+section Empty
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest)
+  (F : KeccakState → m KeccakState)
+
+/-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
+theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : KeccakState) :
+    runProofWithHash H F (VerifierProgram.read k) sd ⟨[], []⟩ = pure false := by
+  simp only [runProofWithHash, runWithHash, pure_bind]
+
+end Empty
+
+/-- **The verifier of a program reading first rejects the empty proof**, once it has its seed. -/
+theorem verifierComp_empty (σ : Rom.Seed) {P : VerifierProgram Bool}
+    (hP : ∃ k, P = VerifierProgram.read k) :
+    Rom.verifierComp σ P ⟨[], []⟩ =
+      σ.run callKeccak256 callKeccakF1600 >>= fun _ ↦ pure false := by
+  obtain ⟨k, rfl⟩ := hP
+  simp only [Rom.verifierComp, Rom.verify, runProof_read_empty]
+
+/-- **No proof is a rejection**: where the verifier `V` rejects the empty proof after some calls
+`Y`, the experiment that fails when the prover `X` makes no proof is, in distribution, the one
+that runs `V` on the empty proof instead, against any stateful implementation of the calls. -/
+theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT σ ProbComp))
+    (X : OracleComp KeccakCalls (Option Proof)) (V : Proof → OracleComp KeccakCalls Bool)
+    (Y : OracleComp KeccakCalls α) (hV : V ⟨[], []⟩ = Y >>= fun _ ↦ pure false) (s : σ) :
+    (simulateQ impl (do
+      match ← X with
+      | none => pure false
+      | some proof => V proof)).run' s =ᵈ
+      (simulateQ impl ((·.getD ⟨[], []⟩) <$> X >>= V)).run' s := by
+  rw [bind_map_left]
+  simp only [simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
+  refine EvalDistEq.bind_right _ fun ⟨r, s'⟩ ↦ ?_
+  cases r with
+  | none =>
+    simp only [Option.getD_none, hV, simulateQ_bind, simulateQ_pure, StateT.run_bind,
+      StateT.run_pure, map_bind, map_pure]
+    refine EvalDistEq.of_evalDist_eq ?_
+    rw [OracleComp.evalDist_bind_const]
+  | some p => exact EvalDistEq.rfl
+
+/-! ## The duplex discipline -/
+
+/-- **The specification's honest prover of any strategy follows the duplex discipline.** -/
+theorem duplexVm_honestComp {X : Type} (σ : Seeding X) (x : X) (P : VerifierProgram Bool)
+    (S : Strategy) (fuel : ℕ) : Rpm.DuplexVm (Rom.honestComp (σ.toSeed x) P S fuel) [] := by
+  rw [Rpm.duplexVm_iff_duplexP]
+  simp only [Rom.honestComp, proveM, bind_assoc]
+  exact (duplexP_seedRun_toSeed σ x []).bind fun seed h' hs ↦
+    (Rpm.duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
+
+/-! ## The permutation calls -/
+
+/-- **The specification's honest prover of a strategy committing well-shaped words, then the
+verifier, make at most `fsCompletenessCalls height n fuel · 2^30` permutation calls**, for a
+program of cost `n` whose commitments are at most `128` words wide. -/
+theorem isWeightBound_honestVerifier {X : Type} (σ : Seeding X) (x : X) {P : VerifierProgram Bool}
+    {height n : ℕ} (hP : P.CostLE height n) (hW : Rpm.WidthsLE Rpm.maxWidth P) (S : Strategy)
+    (hs : ∀ chal, shapedI P S chal) (fuel : ℕ) :
+    Common.QueryCostAtMost (Rom.honestComp (σ.toSeed x) P S fuel >>= Rom.verifierComp (σ.toSeed x) P)
+      Rpm.hashBlocks (fsCompletenessCalls height n fuel * 2 ^ 30) := by
+  have hN : IsTotalQueryBound (Rom.honestComp (σ.toSeed x) P S fuel >>=
+      Rom.verifierComp (σ.toSeed x) P) (fsCompletenessCalls height n fuel) := by
+    refine (isTotalQueryBound_bind (Rom.isTotalQueryBound_honestComp hP S fuel) fun proof ↦
+      isTotalQueryBound_verifierComp hP _ proof).mono ?_
+    simp only [Seeding.toSeed, List.length_cons, List.length_nil, fsCompletenessCalls,
+      fsVerifierCalls, proverFactor]
+    omega
+  refine Rpm.isWeightBound_of_isTotalQueryBound Rpm.hashBlocks (2 ^ 30) hN
+    ((allQueriesSatisfy_bind ?_ fun proof ↦ ?_).mono fun _ h ↦ Rpm.hashBlocks_le_of_short h)
+  · unfold Rom.honestComp
+    exact allQueriesSatisfy_bind (allQ_seedRun_toSeed σ x) fun seed ↦
+      allQueriesSatisfy_bind (Rpm.allQ_proveM _ _ seed fuel hW hs) fun _ ↦ Rpm.allQ_pure _
+  · exact allQueriesSatisfy_bind (allQ_seedRun_toSeed σ x) fun seed ↦
+      Rpm.allQ_runProof _ seed proof hW
+
+/-! ## The theorem -/
+
+/-- **Fiat-Shamir compilation keeps perfect interactive completeness** (`GenericComplete`). -/
+theorem genericComplete_holds : GenericComplete := by
+  intro A height n bits hb x hread hres script hacc fuel hfuel
+  have hS := wins_of_alwaysAccepts hacc
+  have hW : Rpm.WidthsLE Rpm.maxWidth (A.program x) := widthsLE_of_after hres.widths
+  have hQ : ((A.seeding.toSeed x).hs.length + 1 + n * proverFactor height fuel +
+      ((A.seeding.toSeed x).hs.length + 1 + n / 4) : ℕ) = fsCompletenessCalls height n fuel := by
+    simp only [Seeding.toSeed, List.length_cons, List.length_nil, fsCompletenessCalls,
+      fsVerifierCalls, proverFactor]
+  have hrom := Rom.romComplete (A.program x) (Strategy.ofScript script 0) (A.seeding.toSeed x) hb
+    hfuel hres.grindThenSample (fun h b k hg _ ↦ hres.grindBits h b k hg) (fun chal ↦ (hS chal).1)
+    (fun chal ↦ (hS chal).2) hres.cost
+  rw [hQ] at hrom
+  rw [A.completenessExperiment_eq]
+  refine le_of_eq_of_le ((noProof_evalDistEq keccakCallsOverRandomPermutation _ _ _
+    (verifierComp_empty _ hread) []).prEvent_eq (· = false)) ?_
+  rw [← EndToEnd.Complete.honestComp_eq_getD]
+  exact Rpm.rpm_le_of_rom _ _ ((duplexVm_honestComp _ x _ _ fuel).bind fun proof ↦
+    duplexVm_verifierComp _ x _ proof)
+    (isWeightBound_honestVerifier _ x hres.cost hW _ (fun chal ↦ (hS chal).2) fuel) hrom
+
+end LeanVM.Protocol.Compiler
+
+end

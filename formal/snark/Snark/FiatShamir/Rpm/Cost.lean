@@ -41,12 +41,10 @@ bytes (`Short`): the IV's preimage (the `9`-byte version tag, then the bytecode,
 words of `8` bytes, `logSize ≤ 30`), Merkle nodes (`64` bytes) and Merkle leaves (`8 · width`
 bytes, every commitment of the leanVM verifier program having width at most `192`, `WidthsLE`).
 So every query costs at most `⌊(2^37 + 9) / 136⌋ + 1 ≤ 2^30` calls, and a computation of `N`
-queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
-
-* `isWeightBound_verifier`: the verifier, `13708` queries, at most `verifierPermCalls`;
-* `isWeightBound_romHonest`: the honest prover of any strategy committing well-shaped words, then
-  the verifier, `completenessQueries fuel = 13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most
-  `completenessPermCalls fuel`.
+queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`). So the honest prover of any
+strategy committing well-shaped words, then the verifier, make at most
+`completenessPermCalls fuel` permutation calls (`isWeightBound_romHonest`): they make
+`completenessQueries fuel = 13710 + 54825 · (2^29 + 2·fuel + 2)` queries.
 -/
 
 namespace LeanVM.Rpm
@@ -471,16 +469,6 @@ theorem allQ_verifier (prog : LeanIsaProgram) (input : PublicInput) (proof : Pro
   rw [verifier_eq]
   exact allQueriesSatisfy_bind (allQ_seedRun prog input) fun seed ↦
     allQ_runProof _ seed proof (widthsLE_leanVmProgram _ _)
-
-/-- **The verifier makes at most `verifierPermCalls` permutation calls** on every statement and
-proof. -/
-theorem isWeightBound_verifier (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    Common.QueryCostAtMost (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
-      verifierPermCalls := by
-  have hN := isTotalQueryBound_leanVm (bytecodeWords prog) (publicInputDigest input) proof
-  rw [leanVmQueryBound_eq, ← verifier_eq] at hN
-  exact isWeightBound_of_isTotalQueryBound hashBlocks (2 ^ 30) hN
-    ((allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 end Verifier
 

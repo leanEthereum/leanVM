@@ -9,6 +9,8 @@ module
 
 public import Snark.Extraction.AgreementSet.Lite
 import Snark.EndToEnd.LeanVMRpmASC
+import Snark.EndToEnd.Instance
+import Snark.Compiler.FiatShamir.Sound
 
 /-!
 # The knowledge extractor and its knowledge soundness
@@ -22,8 +24,9 @@ round's word with at most one error on the columns where the current tuple agree
 runs the one stack it finds. **`knowledgeSoundness_holds`**: it satisfies `KnowledgeSoundness`,
 with the end statement's bound: whatever it returns, the agreement-set extractor over Newton's
 decoder returns (`extractL_eq`, `extractP_eq`, `extractC_eq`, `extractA_eq`, `extractM_of_ASF`,
-`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound
-(`knowledgeSoundnessAS_holds`).
+`extractASF_of_extractASC`, `transcriptExtractorASC_eq`), which is knowledge sound: an instance of
+the generic Fiat-Shamir theorem (`knowledgeSoundnessAS_of_generic`,
+`Compiler.genericKnowledgeSound_holds`).
 -/
 
 namespace LeanVM
@@ -51,7 +54,9 @@ theorem knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor :=
     show Extraction.AgreementSet.extractL prog input (permutationQueries T) π = some t
     rw [Extraction.AgreementSet.extractL_eq, Extraction.AgreementSet.extractP_eq, Extraction.AgreementSet.extractC_eq,
       Extraction.AgreementSet.extractA_eq]
-    exact h3) (knowledgeSoundnessAS_holds Protocol.Whir.Sound.newtonNearDecoder)
+    exact h3)
+    (knowledgeSoundnessAS_of_generic Protocol.Compiler.genericKnowledgeSound_holds
+      Protocol.Whir.Sound.newtonNearDecoder)
 
 end
 

@@ -1,9 +1,9 @@
 /-
   Snark.EndToEnd.LeanVM
 
-  Knowledge soundness (`Snark.EndToEnd.LeanVMSound`) and completeness of the leanVM verifier in
-  the two-oracle random-oracle model (`Snark/FiatShamir/Rom/Statement.lean`): the step of the proofs
-  of `Snark/Statement/LeanVm.lean`'s statements before the random-permutation model.
+  Completeness of the leanVM verifier in the two-oracle random-oracle model
+  (`Snark/FiatShamir/Rom/Statement.lean`): the step of the completeness proof of
+  `Snark/Statement/LeanVm.lean` before the random-permutation model.
 -/
 
 module
@@ -23,10 +23,11 @@ public import Mathlib.Tactic
 
 The statements are in `snark/Snark/Statement/` (the verifier, the extractor, `LeanVm.lean`), on the
 ISA's (`isa/Isa/Statement/`) and the commitment scheme's (`pcs/Pcs/Statement/`), and import no proof;
-their proofs (`Snark/EndToEnd/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
-`Snark/FiatShamir/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
-is proved in `Snark.EndToEnd.LeanVMSoundAS`, and its numbers in `Snark.EndToEnd.ErrorBounds`;
-this page proves completeness, `completenessRom_holds`, with an explicit honest prover.
+the completeness proof (`Snark/EndToEnd/LeanVMRpm.lean`) goes through the two-oracle random-oracle
+model of `Snark/FiatShamir/Rom/Statement.lean`, and knowledge soundness is an instance of the
+generic Fiat-Shamir theorem (`Snark/EndToEnd/Instance.lean`), its numbers in
+`Snark.EndToEnd.ErrorBounds`; this page proves completeness in the two-oracle model,
+`completenessRom_holds`, with an explicit honest prover.
 
 **Completeness** (`completenessRom`): for a valid execution whose committed size
 (`Execution.committedSize`: the memory, the bytecode and a table per opcode, each at its height) is at

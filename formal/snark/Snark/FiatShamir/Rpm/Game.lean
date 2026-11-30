@@ -45,11 +45,11 @@ the best continuation at each answer. Two instances:
 * **the random oracles** (`exists_det`): the random-oracle adversary that the random-permutation
   transfer produces (`Common.advS2`: the adversary with the indifferentiability simulator) also
   flips coins, and the random-oracle bound is for adversaries querying the two oracles only;
-* **the random permutation** (`exists_det_rpm`): the end statements of `Snark/Statement/LeanVm.lean`
-  quantify over adversaries with coins against `loggedRandomPermutationOracles`, the state the permutation's edges
-  and the transcript the extractor reads. Each experiment is bounded by the experiment of a
-  deterministic adversary (`DetAdversary`; `rpmExperiment_le_det`, `rpmRun_le_det`), against
-  which the proofs run (`detExperiment`, `detRun`).
+* **the random permutation** (`exists_det_rpm`): the end statements quantify over adversaries
+  with coins against `loggedRandomPermutationOracles`, the state the permutation's edges and the
+  transcript the extractor reads. Each experiment (`runAdversaryThen`) is bounded by the
+  experiment of a deterministic adversary (`rpmRunLogged_le_det`, `rpmRun_le_det`), against which
+  the proofs run (`detRunLogged`, `detRun`).
 -/
 
 open OracleComp OracleSpec
@@ -153,14 +153,6 @@ theorem exists_det {α γ : Type} (g : α × KeccakCalls.QueryCache → ProbComp
       rfl)
     (fun _ _ _ hz ↦ snd_eq_stepCache hz) hashCalls (fun _ ↦ rfl) (fun _ ↦ rfl) g E X
 
-/-- The random-oracle experiment (`Snark/FiatShamir/Rom/Statement.lean`) against an adversary that also has private coins. -/
-noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (ProgramAndInput × Proof)) :
-    ProbComp Outcome := do
-  let (z, adversaryCache) ← (simulateQ KeccakCalls.romImpl B).run ∅
-  let (verdict, cache) ←
-    (simulateQ KeccakCalls.randomOracle (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run adversaryCache
-  return ((z, verdict), cache, adversaryCache)
-
 /-! ## The random-permutation experiments -/
 
 /-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Snark/Statement/LeanVm.lean`) on `π` and
@@ -168,22 +160,27 @@ noncomputable def experimentCoins (B : OracleComp (unifSpec + KeccakCalls) (Prog
 noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
   fun q ↦ loggedRandomPermutationOracles (.inr q)
 
-/-- A deterministic adversary in the random-permutation model: oracle access to `π` and `π⁻¹`,
-no coins. -/
-abbrev DetAdversary : Type := OracleComp (Common.permutationOracleSpec KeccakState) (ProgramAndInput × Proof)
-
-/-- `knowledgeSoundnessExperiment` (`Snark/Statement/LeanVm.lean`) for a deterministic adversary. -/
-noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeWithHash := do
-  let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
-  let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
-  return ((z, verdict), transcript)
-
 /-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary, without the transcript. -/
 noncomputable def detRun {α β : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
     (V : α → OracleComp KeccakCalls β) : ProbComp (α × β) := do
   let (z, perms, _) ← (simulateQ loggedPermDet A).run ([], [])
   let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
   return (z, v)
+
+/-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary. -/
+noncomputable def detRunLogged {α β : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (V : α → OracleComp KeccakCalls β) : ProbComp ((α × β) × PermutationTranscript) := do
+  let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
+  let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
+  return ((z, v), transcript)
+
+theorem detRun_eq_map {α β : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (V : α → OracleComp KeccakCalls β) : detRun A V = (fun z ↦ z.1) <$> detRunLogged A V := by
+  rw [detRun, detRunLogged, map_bind]
+  refine bind_congr fun p ↦ ?_
+  obtain ⟨z, perms, T⟩ := p
+  simp
 
 /-- The edges after the lazily sampled permutation answers `a` to `q` from the edges `E`. -/
 def stepLog (E : Common.PermutationEdges KeccakState) : (q : Common.PermutationQuery KeccakState) → KeccakState → (Common.PermutationEdges KeccakState)
@@ -240,30 +237,26 @@ theorem exists_det_rpm {α γ : Type} (g : α × (Common.PermutationEdges Keccak
       rfl)
     (fun _ _ _ hz ↦ snd_eq_stepLog hz) Common.permutationCallCost (fun _ ↦ rfl) (fun _ ↦ rfl) g E B Q hB ([], [])
 
-/-- **The experiment against an adversary with coins is bounded by a deterministic one's**:
-for every event, some deterministic adversary of as many queries to `π` and `π⁻¹`. -/
-theorem rpmExperiment_le_det {B : RandomPermutationAdversary} {Q : ℕ}
-    (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) (E : ExperimentOutcomeWithHash → Prop) :
-    ∃ A : DetAdversary, A.IsTotalQueryBound Q ∧
-      Pr{let z ← soundnessExperimentWithHash B}[E z] ≤ Pr{let z ← detExperiment A}[E z] :=
+/-- **`runAdversaryThen` against an adversary with coins is bounded by a deterministic one's**: for
+every event of the outputs and the transcript, some deterministic adversary of as many queries to
+`π` and `π⁻¹`. -/
+theorem rpmRunLogged_le_det {α β : Type}
+    {B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) (V : α → OracleComp KeccakCalls β)
+    (E : (α × β) × PermutationTranscript → Prop) :
+    ∃ A : OracleComp (Common.permutationOracleSpec KeccakState) α, A.IsTotalQueryBound Q ∧
+      Pr{let z ← runAdversaryThen B V}[E z] ≤ Pr{let z ← detRunLogged A V}[E z] :=
   exists_det_rpm _ E hB
 
-/-- **`runAdversaryThen` against an adversary with coins is bounded by a deterministic one's**: for every
-event of the outputs, some deterministic adversary of as many queries to `π` and `π⁻¹`. -/
+/-- The same, for an event of the outputs, against `detRun`. -/
 theorem rpmRun_le_det {α β : Type} {B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) (V : α → OracleComp KeccakCalls β)
     (E : α × β → Prop) :
     ∃ A : OracleComp (Common.permutationOracleSpec KeccakState) α, A.IsTotalQueryBound Q ∧
       Pr{let z ← runAdversaryThen B V}[E z.1] ≤ Pr{let z ← detRun A V}[E z] := by
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ do
-      let v ← (simulateQ keccakCallsOverRandomPermutation (V p.1)).run' p.2.1
-      return ((p.1, v), p.2.2)) (fun z ↦ E z.1) hB
+  obtain ⟨A, hA, hle⟩ := rpmRunLogged_le_det hB V fun z ↦ E z.1
   refine ⟨A, hA, hle.trans (le_of_eq ?_)⟩
-  have h : detRun A V = (fun z ↦ z.1) <$> ((simulateQ loggedPermDet A).run ([], []) >>= fun p ↦ do
-      let v ← (simulateQ keccakCallsOverRandomPermutation (V p.1)).run' p.2.1
-      return ((p.1, v), p.2.2)) := by
-    simp only [detRun, map_bind, map_pure]
-  rw [h, prEvent_map]
+  rw [detRun_eq_map, prEvent_map]
 
 end LeanVM.Rpm
 
@@ -283,10 +276,9 @@ section
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
 (`Common.DigestBytes`). Here:
 
-* `relP`, `logRel`, `advR`: the adversary of `Snark/Statement/LeanVm.lean`, its queries read on bytes
-  (`permQueryToRpm`) and its answers on lanes (`KState.ofRpm`), recording its transcript;
-* `toRHF`, `postR`: the verifier, its hash and permutation queries read on bytes;
-* `game`: the transfer game (`pre` does nothing);
+* `relP`, `logRel`, `advR`: the adversary, its queries read on bytes (`permQueryToRpm`) and its
+  answers on lanes (`KState.ofRpm`), recording its transcript;
+* `toRHF`: the verifier's calls, read on bytes;
 * `ofRHF`, `romAdv`: the random-oracle adversary of the transfer (`Common.advS2`, the adversary
   with the indifferentiability simulator), its queries read back on lanes, as an adversary with
   coins against the two oracles of `Statement.lean`;
@@ -329,22 +321,14 @@ def logRel : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT Permut
   StateT.mk fun T ↦ (fun a ↦ (a, T ++ [(q, a)])) <$> relP q
 
 /-- The adversary of the transfer: the adversary on bytes, with its transcript. -/
-def advR (A : DetAdversary) : OracleComp RSpec ((ProgramAndInput × Proof) × PermutationTranscript) :=
+def advR {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    OracleComp RSpec (α × PermutationTranscript) :=
   (simulateQ logRel A).run []
 
 /-- The two oracles of `Statement.lean`, read on bytes. -/
 def toRHF : QueryImpl KeccakCalls (OracleComp HFSpec)
   | .inl m => Digest.ofRpm <$> Common.hQuery (E := Common.KRest) (C := Common.KCap) m
   | .inr s => KState.ofRpm <$> Common.fQuery (Msg := Bytes) (KState.toRpm s)
-
-/-- The verifier on the adversary's statement and proof, its queries read on bytes, with the
-adversary's transcript. -/
-def postR (z : (ProgramAndInput × Proof) × PermutationTranscript) : OracleComp HFSpec ExperimentOutcomeWithHash :=
-  (fun v ↦ ((z.1, v), z.2)) <$> simulateQ toRHF (verifierWithHash callKeccak256 callKeccakF1600 z.1.1.1 z.1.1.2 z.1.2)
-
-/-- **The transfer game** of the random-permutation experiment. -/
-def game (A : DetAdversary) : OracleComp D2Spec ExperimentOutcomeWithHash :=
-  Common.rpmGame2 (pure ()) (fun _ ↦ advR A) (fun _ z ↦ postR z)
 
 /-- The transfer's oracles read on lanes: coins, the hash (its 32 bytes), the permutation. -/
 def ofRHF : QueryImpl HFSpec (OracleComp CSpec)
@@ -355,7 +339,8 @@ def ofRHF : QueryImpl HFSpec (OracleComp CSpec)
 
 /-- **The random-oracle adversary of the transfer**: the adversary with the indifferentiability
 simulator (`Common.advS2`), its oracle queries read on lanes, its transcript dropped. -/
-noncomputable def romAdv (A : DetAdversary) : OracleComp CSpec (ProgramAndInput × Proof) :=
+noncomputable def romAdv {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    OracleComp CSpec α :=
   (fun z ↦ z.1) <$> simulateQ ofRHF
     (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))
 

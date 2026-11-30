@@ -82,13 +82,6 @@ noncomputable def committedWord (answers : Bytes → Option Digest) (root : Dige
   if h : ∃ o : Opening, openOneWithHash answers root height width v o = some true then h.choose.leaf
   else List.replicate width 0
 
-/-- **The committed word, computed**, as a function of the position: leaf `v mod 2^height` of
-`committedLeaves`. (Compiled, it would rebuild the leaves at every position; the extractor binds
-`committedLeaves` once and reads it with `leafAt`, which is this by `rfl`.) -/
-def committedWordC (answers : Bytes → Option Digest) (keys : List Bytes) (root : Digest)
-    (height width : ℕ) : ℕ → List K :=
-  leafAt (committedLeaves answers keys root height width) height width
-
 open Classical in
 /-- The byte strings `answers` answers, when they are finitely many (a classical enumeration);
 `[]` otherwise. The keys the random-oracle model's extractor is given (`LeanVM.extractor`). -/

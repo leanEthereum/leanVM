@@ -4,6 +4,7 @@ public import Snark.Statement.Prover.Prove
 public import Common.Statement.Verifier.RoundByRound
 public import Snark.Statement.Limits
 public import Common.Statement.RandomPermutation
+public import Snark.Statement.Compiler.Transcript
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
@@ -96,13 +97,6 @@ noncomputable def knowledgeSoundnessExperiment (adversary : RandomPermutationAdv
     return ⟨program, input, proof, accepted, transcript⟩
 
 /-! ### The extractor -/
-
-/-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
-def permutationQueries (transcript : OracleQueryLog) : List
-    (PermutationQuery KeccakState × KeccakState) :=
-  transcript.filterMap fun
-    | ⟨.inl _, _⟩ => none
-    | ⟨.inr q, y⟩ => some (q, y)
 
 /-- **A straight-line extractor**: from the statement (a program and a public input), the
 adversary's transcript and the proof, an execution of the program, or none. It reads nothing

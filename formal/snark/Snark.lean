@@ -16,6 +16,8 @@ public import Snark.Wire.OneEncoding
 public import Snark.Wire.Honest
 public import Snark.Compiler.Sound
 public import Snark.Compiler.Complete
+public import Snark.Compiler.FiatShamir.Sound
+public import Snark.Compiler.FiatShamir.Complete
 
 public section
 
@@ -40,6 +42,13 @@ for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hyp
   knowledge sound from the root (complete); leanVM's verifier after its announced sizes is the
   compilation of its reduction with stacked WHIR (`Snark/EndToEnd/Sound/Assemble.lean`,
   `veBody_eq_compile`, `Snark/PcsBridge/StackedWhir.lean`).
+* `LeanVM.Protocol.Compiler.genericKnowledgeSound_holds` (`Snark/Compiler/FiatShamir/Sound.lean`)
+  and `LeanVM.Protocol.Compiler.genericComplete_holds` (`Snark/Compiler/FiatShamir/Complete.lean`):
+  the Fiat-Shamir SNARK of a polynomial IOP and a polynomial commitment scheme is knowledge sound
+  in the random-permutation model, for the straight-line extractor that reads the adversary's
+  transcript, and every script that always wins its interactive run is complete; leanVM's
+  knowledge soundness and completeness are their instances (`Snark/EndToEnd/Instance.lean`,
+  `Snark/Prover/Complete.lean`).
 
 **The extractor.** `Snark.Statement.Theorems` takes the extractor as a cost-machine program
 (`Snark/Statement/CostMachine.lean`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), the
@@ -56,11 +65,11 @@ errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AgreementSet.ext
 `LeanVM.Cost.Bounds.AgreementSet.asPrice_le`, `LeanVM.Cost.AgreementSet.asPrice_within`), and the deferring verifier: a
 proof the verifier accepts, the deferring verifier accepts with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), which the guest's completeness uses. The two-oracle
-random-oracle model the proofs pass through (`Snark/FiatShamir/Rom/Statement.lean`:
-`LeanVM.knowledgeSoundnessRomAS`, `LeanVM.completenessRom_holds`) is a proof step: its theorems
-are not pinned here (`guest/tests/GuestTests/Protocol/Typed.lean` checks
-`completenessRom_holds`'s footprint). The build fails if their axiom footprint ever grows beyond
-Lean's three standard axioms. -/
+random-oracle model the proofs pass through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
+`LeanVM.Protocol.Compiler.Argument.romKnowledgeSound`; `Snark/FiatShamir/Rom/Statement.lean`:
+`LeanVM.completenessRom_holds`) is a proof step: its theorems are not pinned here
+(`guest/tests/GuestTests/Protocol/Typed.lean` checks `completenessRom_holds`'s footprint). The
+build fails if their axiom footprint ever grows beyond Lean's three standard axioms. -/
 
 example : LeanVM.KnowledgeSoundness LeanVM.transcriptExtractor := LeanVM.knowledgeSoundness_holds
 example : LeanVM.Completeness := LeanVM.completeness_holds
@@ -171,6 +180,8 @@ theorem Snark.theorems_hold :
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
   compiledKnowledgeSound := LeanVM.Protocol.Compiler.compiledKnowledgeSound_holds
   compiledComplete := LeanVM.Protocol.Compiler.compiledComplete_holds
+  genericKnowledgeSound := LeanVM.Protocol.Compiler.genericKnowledgeSound_holds
+  genericComplete := LeanVM.Protocol.Compiler.genericComplete_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

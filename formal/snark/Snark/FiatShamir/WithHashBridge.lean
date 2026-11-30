@@ -154,12 +154,6 @@ namespace LeanVM
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-theorem verifier_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
-    (prog : LeanIsaProgram)
-    (input : PublicInput) (proof : Proof) :
-    leanVmVerifier F prog input proof = verifierWithHash (keccak256With F) F prog input proof := by
-  simp only [leanVmVerifier, verifierWithHash, verifyWith_eq_withHash]
-
 namespace Prover
 
 section Monadic
@@ -208,12 +202,6 @@ theorem prove_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m K
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
     prove F prog input t ρ fuel = proveWithHash (keccak256With F) F prog input t ρ fuel := by
   simp only [prove, proveWithHash, seedWith_eq_withHash, runScript_eq_withHash]; rfl
-
-theorem runProver_eq_withHash {m : Type → Type} [Monad m] (P : ProverScript)
-    (F : KeccakState → m KeccakState) (prog : LeanIsaProgram) (input : PublicInput)
-    (t : Execution prog) (ρ fuel : ℕ) :
-    runProver P F prog input t ρ fuel = runProverWithHash (keccak256With F) F P prog input t ρ fuel := by
-  simp only [runProver, runProverWithHash, seedWith_eq_withHash, runScript_eq_withHash]
 
 end Prover
 

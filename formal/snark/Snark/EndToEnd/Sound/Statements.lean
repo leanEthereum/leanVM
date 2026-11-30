@@ -10,6 +10,7 @@ module
 public import Snark.EndToEnd.Sound.Theorem
 public import Snark.FiatShamir.WithHash
 public import Snark.FiatShamir.Compile.Rom.Sound
+public import Snark.Compiler.FiatShamir.Rom.Runs
 import Snark.EndToEnd.Execution
 
 /-!
@@ -55,156 +56,6 @@ open scoped ENNReal
 
 /- The enumeration of `Digest` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
-
-/-! ## Histories of reads -/
-
-/-- A history of reads: the program's node at it, if any, is reached through read nodes. -/
-theorem reachable_of_after_reads {P : VerifierProgram Bool} :
-    ∀ (l : List E) {p : VerifierProgram Bool}, P.after (l.map Ev.read) = some p →
-      P.Reachable (l.map Ev.read) := by
-  intro l
-  induction l using List.reverseRecOn with
-  | nil => intros; exact VerifierProgram.Reachable.nil
-  | append_singleton l e ih =>
-    intro p hp
-    rw [List.map_append, List.map_singleton, VerifierProgram.after_append] at hp
-    rcases hq : P.after (l.map Ev.read) with _ | q
-    · rw [hq] at hp; cases hp
-    · rw [hq, Option.bind_some] at hp
-      cases q with
-      | read k =>
-        rw [List.map_append, List.map_singleton]
-        exact VerifierProgram.Reachable.read e (ih hq) hq
-      | _ => simp [VerifierProgram.after] at hp
-
-/-! ## Transport past a prefix without commitments -/
-
-section Transport
-
-variable {P p : VerifierProgram Bool} {h₀ : List Ev}
-
-theorem answer_append (hc : commits h₀ = []) (h : List Ev) (i : ℕ) (ps : List ℕ) :
-    answer (h₀ ++ h) i ps = answer h i ps := by
-  simp [answer, Compile.commits_append, hc]
-
-/-- A history one event past a split one splits at the same place. -/
-private theorem split_concat {h₀ h h' : List Ev} {a b : Ev} (he : h ++ [a] = h₀ ++ h'.concat b) :
-    h = h₀ ++ h' ∧ a = b := by
-  rw [List.concat_eq_append, ← List.append_assoc] at he
-  obtain ⟨h1, h2⟩ := List.append_inj' he rfl
-  exact ⟨h1, List.singleton_inj.mp h2⟩
-
-/-- A reachable history past a prefix without commitments is a reachable history of the node
-at the prefix. -/
-theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
-    ∀ {h : List Ev}, P.Reachable h → ∀ h', h = h₀ ++ h' → p.Reachable h' := by
-  intro h hr
-  have hk' : ∀ {h''} {q : VerifierProgram Bool}, P.after (h₀ ++ h'') = some q → p.after h'' = some q :=
-    fun h ↦ by rwa [VerifierProgram.after_append, ha, Option.bind_some] at h
-  induction hr with
-  | nil =>
-    intro h' he
-    obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp he.symm
-    exact VerifierProgram.Reachable.nil
-  | @read h k x hr hk ih =>
-    intro h' he
-    rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-    · exact VerifierProgram.Reachable.nil
-    obtain ⟨rfl, rfl⟩ := split_concat he
-    rw [List.concat_eq_append]
-    exact VerifierProgram.Reachable.read (k := k) x (ih h'' rfl) (hk' hk)
-  | @sample h k c hr hk ih =>
-    intro h' he
-    rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-    · exact VerifierProgram.Reachable.nil
-    obtain ⟨rfl, rfl⟩ := split_concat he
-    rw [List.concat_eq_append]
-    exact VerifierProgram.Reachable.sample (k := k) c (ih h'' rfl) (hk' hk)
-  | @grind h b k hr hk ih =>
-    intro h' he
-    rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-    · exact VerifierProgram.Reachable.nil
-    obtain ⟨rfl, rfl⟩ := split_concat he
-    rw [List.concat_eq_append]
-    exact VerifierProgram.Reachable.grind (k := k) (ih h'' rfl) (hk' hk)
-  | @commit h ht w k word hr hk hw ih =>
-    intro h' he
-    rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-    · exact VerifierProgram.Reachable.nil
-    obtain ⟨rfl, rfl⟩ := split_concat he
-    rw [List.concat_eq_append]
-    exact VerifierProgram.Reachable.commit (k := k) word (ih h'' rfl) (hk' hk) hw
-  | @query h i ps k rows hr hk hans ih =>
-    intro h' he
-    rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-    · exact VerifierProgram.Reachable.nil
-    obtain ⟨rfl, rfl⟩ := split_concat he
-    rw [List.concat_eq_append]
-    exact VerifierProgram.Reachable.query (i := i) (ps := ps) (k := k) (ih h'' rfl) (hk' hk)
-      (by rwa [answer_append hc] at hans)
-
-theorem after_drop (ha : P.after h₀ = some p) (h' : List Ev) :
-    P.after (h₀ ++ h') = p.after h' := by
-  rw [VerifierProgram.after_append, ha, Option.bind_some]
-
-/-- Escape probabilities past a prefix without commitments, for doom predicates that agree
-past it. -/
-theorem esc_drop (hc : commits h₀ = []) {D D' : List Ev → Prop}
-    (hD : ∀ h', D (h₀ ++ h') ↔ D' h') :
-    ∀ (h' : List Ev) (q : VerifierProgram Bool), esc D (h₀ ++ h') q = esc D' h' q
-  | h', .sample k => by
-    rw [esc_sample, esc_sample]
-    congr 1
-    refine Finset.sum_congr rfl fun c _ ↦ ?_
-    rw [List.append_assoc]
-    exact esc_drop hc hD _ _
-  | h', .query i ps k => by
-    rw [esc_query, esc_query, answer_append hc]
-    split
-    · rw [List.append_assoc]; exact esc_drop hc hD _ _
-    · rfl
-  | h', .ret true => by
-    simp only [esc]
-    by_cases hd : D' h'
-    · simp [hd, (hD h').mpr hd]
-    · simp [hd, mt (hD h').mp hd]
-  | h', .ret false => rfl
-  | h', .fail => rfl
-  | h', .read k => by
-    simp only [esc]
-    by_cases hd : D' h'
-    · simp [hd, (hD h').mpr hd]
-    · simp [hd, mt (hD h').mp hd]
-  | h', .grind b k => by
-    simp only [esc]
-    by_cases hd : D' h'
-    · simp [hd, (hD h').mpr hd]
-    · simp [hd, mt (hD h').mp hd]
-  | h', .commit ht w k => by
-    simp only [esc]
-    by_cases hd : D' h'
-    · simp [hd, (hD h').mpr hd]
-    · simp [hd, mt (hD h').mp hd]
-
-/-- A boundary history ending in one more event. -/
-theorem boundary_append_of {h h' : List Ev} {e : Ev} (hb : Boundary (h ++ [e])) :
-    Boundary (h' ++ [e]) := by
-  cases e with
-  | read x => exact boundary_append_read _ _
-  | grind b => exact boundary_append_grind _ _
-  | commit ht w W => exact boundary_append_commit _ _ _ _
-  | sample c => exact absurd hb (not_boundary_append_sample _ _)
-  | query rows => exact absurd hb (not_boundary_append_query _ _)
-
-/-- A boundary past a prefix is a boundary of the rest. -/
-theorem boundary_drop {h' : List Ev} (hb : Boundary (h₀ ++ h')) : Boundary h' := by
-  rcases List.eq_nil_or_concat h' with rfl | ⟨h'', e, rfl⟩
-  · trivial
-  · rw [List.concat_eq_append] at hb ⊢
-    rw [← List.append_assoc] at hb
-    exact boundary_append_of hb
-
-end Transport
 
 /-! ## The statements and their program -/
 
@@ -286,18 +137,6 @@ theorem nodeAt_stmtHistory (x : Statement) :
     nodeAt anyProgram (stmtHistory x) = leanVmVerifierProgram (bytecodeWords x.1) (publicInputDigest
         x.2) := by
   simp [nodeAt, after_stmtHistory]
-
-theorem boundary_map_read {l : List E} (hl : l ≠ []) : Boundary (l.map Ev.read) := by
-  rcases List.eq_nil_or_concat l with rfl | ⟨l', e, rfl⟩
-  · exact absurd rfl hl
-  · rw [List.concat_eq_append, List.map_append, List.map_singleton]
-    exact boundary_append_read _ _
-
-theorem grindBits_map_read (l : List E) : grindBits (l.map Ev.read) = 0 := by
-  rcases List.eq_nil_or_concat l with rfl | ⟨l', e, rfl⟩
-  · rfl
-  · rw [List.concat_eq_append, List.map_append, List.map_singleton]
-    exact grindBits_append_read _ _
 
 theorem commits_stmtHistory (x : Statement) : commits (stmtHistory x) = [] :=
   commits_map_read _
@@ -533,65 +372,6 @@ theorem isTotalQueryBound_leanVmFam (z : Statement × Proof) :
   exact isTotalQueryBound_leanVm _ _ _
 
 /-! ## From a statement's doom to doom for every statement -/
-
-/-- A compiled run from a longer history extends the same history. -/
-theorem xrun_append_hist (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) {α : Type} :
-    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (h₀ h : List Ev),
-      xrun H F p s (h₀ ++ h) = (xrun H F p s h).map fun r ↦ (r.1, r.2.1, h₀ ++ r.2.2)
-  | .ret a, s, h₀, h => rfl
-  | .fail, s, h₀, h => rfl
-  | .read k, s, h₀, h => by
-    simp only [xrun]
-    split
-    · rcases absorb (m := Option) F s.sponge _ _ with _ | sp
-      · rfl
-      · simp only [Option.bind_some, List.append_assoc]
-        exact xrun_append_hist H F _ _ h₀ _
-    · rfl
-  | .sample k, s, h₀, h => by
-    simp only [xrun]
-    rcases squeeze (m := Option) F s.sponge with _ | r
-    · rfl
-    · simp only [Option.bind_some, List.append_assoc]
-      exact xrun_append_hist H F _ _ h₀ _
-  | .grind bits k, s, h₀, h => by
-    simp only [xrun]
-    split
-    · rcases absorbNonce (m := Option) F s.sponge _ with _ | r
-      · rfl
-      · simp only [Option.bind_some]
-        split
-        · rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
-        · rfl
-    · rfl
-  | .commit height width k, s, h₀, h => by
-    simp only [xrun]
-    split
-    · rcases absorb (m := Option) F s.sponge _ _ with _ | sp0
-      · rfl
-      · simp only [Option.bind_some]
-        rcases absorb (m := Option) F sp0 _ _ with _ | sp1
-        · rfl
-        · simp only [Option.bind_some]
-          rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
-    · rfl
-  | .query i ps k, s, h₀, h => by
-    simp only [xrun]
-    split
-    · split
-      · rw [List.append_assoc]; exact xrun_append_hist H F _ _ h₀ _
-      · rfl
-    · rfl
-
-/-- The extracted history of a run from a statement's root is the root followed by the
-extracted history from the empty history. -/
-theorem extractedFrom_eq (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState) (σ : Seed)
-    (p : VerifierProgram Bool) (h₀ : List Ev) (π : Proof) (hv : Rom.verify H F σ p π = some true) :
-    extractedFrom H F σ p h₀ π = h₀ ++ extractedHistory H F σ p π := by
-  obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
-  have hx' := xrun_append_hist H F p ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ h₀ []
-  rw [List.append_nil, hx, Option.map_some] at hx'
-  simp only [extractedFrom, hseed, hx']
 
 /-- **A statement's doom is doom for every statement.** -/
 theorem doomed_of_doomedRun {x : Statement} {π : Proof} {c : KeccakCalls.QueryCache}

@@ -132,6 +132,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayIn]
     split at h
     · rename_i x xs hst hg
+      simp only [hst, hg]
       obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hs hsp
       obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf (k x) _ h hout₁
@@ -151,6 +152,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayIn]
     split at h
     · rename_i n xs hst hg
+      simp only [hst, hg]
       obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
       split_ifs at h with hp
       have hr' := hr
@@ -175,6 +177,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayIn]
     split at h
     · rename_i x0 x1 xs hst hg
+      simp only [hst, hg]
       obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨i₀, hi₀, hout₀, hc₀⟩ := absorb_chain hf hs hsp0
@@ -189,6 +192,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayIn]
     split at h
     · rename_i r phase rest hr ho
+      simp only [hr, ho]
       exact replay_chain hf _ _ h hs
     · simp at h
 

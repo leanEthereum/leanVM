@@ -1,51 +1,35 @@
 /-
   Snark.EndToEnd.LeanVMSoundAS
 
-  Knowledge soundness of the leanVM verifier in the two-oracle random-oracle model, for the
-  agreement-set extractor over any near-tuple decoder.
+  The knowledge-soundness error of the leanVM verifier for the agreement-set extractor, and its
+  fit in the end statement's bound.
 -/
 
 module
 
-import Snark.EndToEnd.LeanVMSound
 public import Snark.EndToEnd.Sound.AgreementExtractor
+public import Snark.EndToEnd.Errors
 import Snark.EndToEnd.ErrorBounds
-public import Snark.FiatShamir.Rom.Statement
-import Snark.Extraction.Sound
-import Snark.Extraction.Extract
 import Common.Linear
 
 /-!
-# leanVM, knowledge soundness for the agreement-set extractor
+# leanVM, the knowledge-soundness error for the agreement-set extractor
 
-`knowledgeSoundnessRomAS`: for an adversary of at most `Q` queries, the verifier accepts while the
-agreement-set extractor (`Sound.extractAS`, over any near-tuple decoder `D`, on the adversary's
-answers) does not return a valid execution with probability at most `soundnessErrorAS Q`: the
-random-oracle theorem's `(Q + V) · (2^-125 + 5 (Q + V) / 2^256)` (an accepted proof whose extracted
-history is not a good run is doomed, `Sound.doomedRun_of_verify`), a fresh hit of the final query's
-proof of work, `2^-127` once in all (`Sound.prEvent_logged2_hit_le`), and a fresh hash answer of
-the verifier that is a root the replay reads, `rootCap · 2^-256` per verifier query
-(`Sound.prEvent_logged2_roots_le`). Outside those, the adversary's answers cover the extractor's
-queries (`Sound.avail_or_hit`) and the extractor returns a valid execution
-(`Sound.extractAS_valid`).
+`soundnessErrorAS Q`: leanVM's two-oracle error `fsRomError` (`Compiler/FiatShamir/Defs.lean`) for
+an adversary of `Q` queries: `(Q + V) · (2^-125 + 5 (Q + V) / 2^256)` for the rounds, `2^-127` for a
+fresh hit of the final query's proof of work, and `V · rootCap · 2^-256` for a fresh root, `V` the
+verifier's queries. `soundnessRpmAS_le_statement`: with the transfer to the random-permutation
+model, it fits the end statement's bound up to `2^128` queries.
 -/
 
 namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
-open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Rom (cacheOf)
+open LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.EndToEnd
 open scoped ENNReal
 
 @[expose] public section
-
-/-- **The agreement-set extractor of the random-oracle model**, over the near-tuple decoder `D`,
-on the adversary's cached answers. -/
-noncomputable def extractorAS (D : NearDecoder) : Extractor := fun prog input answers π ↦
-  Sound.extractAS D prog input (fun x ↦ answers (.inl x))
-    (Extraction.supportKeys fun x ↦ answers (.inl x)) (fun t ↦ answers (.inr t)) π
 
 /-- **The knowledge-soundness error for the agreement-set extractor**: the random-oracle theorem's,
 a fresh hit of the final proof of work (`2^-127`, once), and a fresh hash answer of the verifier
@@ -54,79 +38,6 @@ noncomputable def soundnessErrorAS (Q : ℕ) : ℝ≥0∞ :=
   ((Q + verifierQueries : ℕ) : ℝ≥0∞) *
       ((2 : ℝ≥0∞)⁻¹ ^ 125 + ((5 * (Q + verifierQueries) : ℕ) : ℝ≥0∞) / 2 ^ 256) +
     (2 : ℝ≥0∞)⁻¹ ^ 127 + (verifierQueries : ℝ≥0∞) * (Sound.rootCap * (2 ^ 256 : ℝ≥0∞)⁻¹)
-
-/-- **Knowledge soundness in the random-oracle model, for the agreement-set extractor.** For an
-adversary making at most `Q` queries, which chooses the program, the public input and the proof,
-the verifier accepts while `extractorAS D` does not return a valid execution of the program on
-the public input with probability at most `soundnessErrorAS Q`. -/
-theorem knowledgeSoundnessRomAS (D : NearDecoder) {A : Adversary} {Q : ℕ}
-    (hA : A.IsTotalQueryBound Q) :
-    Pr{let z ← experiment A}[Breaks (extractorAS D) z] ≤ soundnessErrorAS Q := by
-  -- Doom or failure, read off the final log.
-  have h1 := romSound_logG Sound.anyProgram (Sound.anyCert (Whir.Params.openingIface D))
-    Sound.leanVmSeeds (fun x ↦ Sound.rootOk_stmtHistory x) εmsg
-    (Sound.anyCert_bound (Whir.Params.openingIface D)) A Q hA leanVmQueryBound
-    Sound.isTotalQueryBound_leanVmFam
-    (fun z ℓ ↦ Fail Sound.leanVmSeeds ℓ ∨
-      Rom.verify (lookH ℓ) (lookF ℓ)
-        (leanVmSeed (bytecodeWords z.1.1) (publicInputDigest z.1.2))
-        (leanVmVerifierProgram (bytecodeWords z.1.1) (publicInputDigest z.1.2)) z.2 ≠ some true ∨
-      ¬ Sound.stmtG (Whir.Params.openingIface D) z.1.1 z.1.2 (extractedHistory (lookH ℓ) (lookF ℓ)
-        (leanVmSeed (bytecodeWords z.1.1) (publicInputDigest z.1.2))
-        (leanVmVerifierProgram (bytecodeWords z.1.1) (publicInputDigest z.1.2)) z.2))
-    (fun z ℓ hf hv hb ↦ by
-      simp only [Sound.leanVmSeeds, Sound.nodeAt_stmtHistory] at hv
-      rcases hb with hb | hb | hb
-      · exact absurd hb hf
-      · exact absurd hv hb
-      · exact ⟨Sound.doomed_of_doomedRun (Whir.Params.openingIface D) hv
-          (Sound.doomedRun_of_verify (Whir.Params.openingIface D) z.1.1 z.1.2 hv),
-          Sound.not_anyG_of (c := cacheOf ℓ) (Whir.Params.openingIface D) hv hb⟩)
-  rw [Sound.logExperiment_eq_logged2, prEvent_map] at h1
-  -- A fresh hit of the final proof of work, and a fresh root.
-  have h2 := Sound.prEvent_logged2_hit_le A (Rom.verifierFam Sound.leanVmSeeds Sound.anyProgram)
-    leanVmQueryBound Sound.isTotalQueryBound_leanVmFam (fun z ↦ bytecodeWords z.1.1)
-    (fun z ↦ publicInputDigest z.1.2) (fun z ↦ z.2)
-  have h3 := Sound.prEvent_logged2_roots_le A (Rom.verifierFam Sound.leanVmSeeds Sound.anyProgram)
-    leanVmQueryBound Sound.isTotalQueryBound_leanVmFam (fun z ↦ bytecodeWords z.1.1)
-    (fun z ↦ publicInputDigest z.1.2) (fun z ↦ z.2)
-  rw [experiment_eq, expVerifier_eq, prEvent_map, soundnessErrorAS]
-  refine (prEvent_mono _ _ _ ?_).trans ((prEvent_or_le _ _ _).trans
-    (add_le_add ((prEvent_or_le _ _ _).trans (add_le_add (h1.trans (le_of_eq ?_)) h2))
-      (h3.trans (le_of_eq ?_))))
-  · rintro w ⟨hacc, hno⟩
-    dsimp only at hacc hno ⊢
-    by_contra hne
-    simp only [not_or] at hne
-    obtain ⟨⟨hn1, hn2, hn2'⟩, hn3, hn3'⟩ := hne
-    have hf : ¬ Fail Sound.leanVmSeeds w.2.2 := fun h ↦ hn1 ⟨hacc, Or.inl h⟩
-    have hv : Rom.verify (lookH w.2.2) (lookF w.2.2)
-        (leanVmSeed (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
-        (leanVmVerifierProgram (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
-        w.1.1.2 = some true := by
-      by_contra h
-      exact hn1 ⟨hacc, Or.inr (Or.inl h)⟩
-    have hG : Sound.stmtG (Whir.Params.openingIface D) w.1.1.1.1 w.1.1.1.2
-        (extractedHistory (lookH w.2.2) (lookF w.2.2)
-          (leanVmSeed (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
-          (leanVmVerifierProgram (bytecodeWords w.1.1.1.1) (publicInputDigest w.1.1.1.2))
-          w.1.1.2) := by
-      by_contra h
-      exact hn1 ⟨hacc, Or.inr (Or.inr h)⟩
-    have hpre : w.1.2 <+: w.2.2 := not_not.mp hn2
-    obtain ⟨seed, hseed, hav | ⟨j, hkj, hj, t, u, hej, hhit⟩⟩ := Sound.avail_or_hit hf hv w.1.2.length
-    · obtain ⟨t, ht, htv⟩ := Sound.extractAS_valid D hf hpre hv hG
-        (fun seed' hseed' ↦ by
-          rw [hseed] at hseed'
-          cases hseed'
-          exact hav) hn3' (Extraction.ExtractProofs.keysCover_supportKeys
-            (Extraction.ExtractProofs.finite_of_keysCover (Sound.keysCover_lookH w.1.2)))
-      exact hno ⟨t, ht, htv⟩
-    · exact hn2' ⟨j, hkj, hj, t, u, hej, hhit⟩
-  · rw [leanVmQueryBound_eq, failBound]
-    rfl
-  · rw [leanVmQueryBound_eq]
-    rfl
 
 /-! ## The numbers -/
 

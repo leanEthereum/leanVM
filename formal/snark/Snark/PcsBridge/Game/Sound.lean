@@ -57,9 +57,7 @@ namespace LeanVM.Protocol.Pcs.Game
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom
   LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.EndToEnd.Front (firstWordC)
-open LeanVM.Protocol.EndToEnd.Sound (eBatchOf wordE kNat limb_wordE kNat_ofBits reachable_drop
-  after_drop esc_drop boundary_drop boundary_map_read grindBits_map_read commits_map_read
-  boundary_append_of reachable_of_after_reads extractedFrom_eq after_bind_ret
+open LeanVM.Protocol.EndToEnd.Sound (eBatchOf wordE kNat limb_wordE kNat_ofBits after_bind_ret
   retSplit_eq_none_of_after)
 open LeanVM.Protocol.Whir.Sound (ShapeOK₀)
 open LeanVM.Protocol.Rom (romExperiment)
@@ -591,7 +589,7 @@ theorem doomedRun (hS : StackedOpeningSoundWith thr listMax ext) {x : Statement}
     (hv : Rom.verify H F (seed x) (program x) π = some true) :
     ∃ h₀, h₀ <+: extractedHistory H F (seed x) (program x) π ∧ Boundary h₀ ∧
       (stmtCert hS x).D h₀ := by
-  obtain ⟨hafter, hws⟩ := EndToEnd.Sound.after_extractedHistory H F hv
+  obtain ⟨hafter, hws⟩ := after_extractedHistory H F hv
   have hafter' : (commitStack x.μ x.R >>= fun _ ↦ verifyStackedOpening x.μ x.R x.stackClaims >>=
       fun _ ↦ VerifierProgram.ret true).after (extractedHistory H F (seed x) (program x) π) =
       some (.ret true) := by

@@ -8,6 +8,7 @@
 module
 
 public import Snark.FiatShamir.Compile.Rom.History
+public import Snark.Statement.Compiler.Transcript
 
 /-!
 # The replay
@@ -16,8 +17,8 @@ The agreement-set extractor reads the challenges of an accepted run off the adve
 permutation queries. It needs no hash: commitments are absorbed as their roots, and openings,
 which the sponge never absorbs, are returned as the proof's leaves unverified.
 
-* `replayU F p s`: `xrun` with the permutation answered by `F`, without the history, the
-  commitments' words or the openings' authentication.
+* `replayU F p s` (`Snark/Statement/Compiler/Transcript.lean`): `xrun` with the permutation
+  answered by `F`, without the history, the commitments' words or the openings' authentication.
 * `replayIn F p s`: the permutation inputs the replay makes, in order.
 * `replayU_of_xrun`: where `xrun` returns, the replay returns the same value and state.
 * `replayU_congr`: answers that agree on the replay's inputs give the same replay.
@@ -32,31 +33,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protoc
 section Replay
 
 variable (F : KeccakState → Option KeccakState)
-
-/-- **The replay**: `xrun` with the permutation answered by `F`, the openings unverified, no
-history. -/
-def replayU {α : Type} : VerifierProgram α → VerifierProgramState → Option (α × VerifierProgramState)
-  | .ret a, s => some (a, s)
-  | .fail, _ => none
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
-      replayU (k x) { s with sponge := sp, stream := xs }
-    | _, _ => none
-  | .sample k, s => (squeeze (m := Option) F s.sponge).bind fun r ↦
-      replayU (k r.1) { s with sponge := r.2 }
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
-      if powOk bits r.1 then replayU k { s with sponge := r.2, stream := xs } else none
-    | _, _ => none
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-      (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-      let root := digestFromHalves (x0, x1)
-      replayU k { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, height, width)] }
-    | _, _ => none
-  | .query i _ k, s => match s.roots[i]?, s.openings with
-    | some _, phase :: rest => replayU (k (phase.map (·.leaf))) { s with openings := rest }
-    | _, _ => none
 
 /-- The permutation inputs of absorbing a scalar: the waiting queue's, if it is full. -/
 def absorbIn (sp : Sponge) : List KeccakState :=
@@ -363,7 +339,9 @@ theorem replayU_answered {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
+    · rename_i x xs hs hg
+      simp only [hs, hg]
+      obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
       rw [hsp]
       intro x hx
       rcases List.mem_append.mp hx with hx | hx
@@ -383,7 +361,8 @@ theorem replayU_answered {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i n xs _ _
+    · rename_i n xs hs hg
+      simp only [hs, hg]
       obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
       split_ifs at h with hp
       have hr' := hr
@@ -406,7 +385,9 @@ theorem replayU_answered {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
+    · rename_i x0 x1 xs hs hg
+      simp only [hs, hg]
+      obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
       rw [hsp0]
       simp only [hsp1]
@@ -421,7 +402,9 @@ theorem replayU_answered {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · exact replayU_answered _ _ h
+    · rename_i v phase rest hr ho
+      simp only [hr, ho]
+      exact replayU_answered _ _ h
     · simp at h
 
 /-- **A replay returns the same on answers that extend its own.** -/

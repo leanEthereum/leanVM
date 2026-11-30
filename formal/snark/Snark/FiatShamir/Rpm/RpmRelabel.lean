@@ -19,11 +19,11 @@ public import Snark.FiatShamir.WithHash
 A uniformly random permutation of the lane states, read on bytes through `stateEquiv`, is a
 uniformly random permutation of the byte states: the lazily sampled permutation on lanes
 (`Common.lazyRandomPermutation` at `KState`) is the one on bytes (at `Common.KState`) with its edges read
-on lanes (`lazyPerm_relabel`, `Common/Lanes.lean`). With Keccak-256 over the permutation on lanes being `common`'s sponge
-over it (`keccak256With_rpm`), the experiment `knowledgeSoundnessExperiment` (`Snark/Statement/LeanVm.lean`) of a
-deterministic adversary (`detExperiment`, `Game.lean`) is the real world `Common.realGame2` of the
-transfer game `game` (`detExperiment_evalDistEq`), and so is an
-honest computation such as the completeness experiment (`rpmHonest_evalDistEq`).
+on lanes (`lazyPerm_relabel`, `Common/Lanes.lean`). With Keccak-256 over the permutation on lanes
+being `common`'s sponge over it (`keccak256With_rpm`), the adversary on bytes in the real world is
+the adversary of the random-permutation experiment (`adv_relabel`), the verifier's calls on bytes
+are its calls in the model (`post_relabel`), and an honest computation in the model is the real
+world `Common.realGame2` of its game (`rpmHonest_evalDistEq`).
 -/
 
 namespace LeanVM.Rpm
@@ -133,25 +133,6 @@ theorem post_relabel' {β : Type} (X : OracleComp KeccakCalls β) (s : Common.Pe
 theorem realGame2_eq {δ : Type} (D : OracleComp D2Spec δ) :
     Common.realGame2 Common.keccakPadding Common.KState.zero D = (simulateQ RR D).run' [] := by
   rw [Common.realGame2, Common.realGame, QueryImpl.simulateQ_compose]
-
-/-- **The random-permutation experiment is the real world of the transfer game.** -/
-theorem detExperiment_evalDistEq (A : DetAdversary) :
-    detExperiment A =ᵈ Common.realGame2 Common.keccakPadding Common.KState.zero (game A) := by
-  rw [realGame2_eq, game, Common.rpmGame2]
-  simp only [simulateQ_pure, pure_bind, simulateQ_bind, StateT.run'_eq, StateT.run_bind, map_bind]
-  simp only [postR, simulateQ_map, StateT.run_map, Functor.map_map, RR,
-    QueryImpl.simulateQ_compose]
-  have hadv := (adv_relabel A [] []).symm
-  simp only [projLog, logMap, List.map_nil, QueryImpl.simulateQ_compose] at hadv
-  rw [detExperiment, advR]
-  refine EvalDistEq.trans (EvalDistEq.bind_left hadv _) ?_
-  rw [bind_map_left]
-  refine EvalDistEq.bind_right _ fun p ↦ ?_
-  have h := (post_relabel' (verifierWithHash callKeccak256 callKeccakF1600 p.1.1.1.1 p.1.1.1.2 p.1.1.2) p.2).symm.map
-    fun v ↦ ((p.1.1, v), p.1.2)
-  simp only [StateT.run'_eq, Functor.map_map, QueryImpl.simulateQ_compose, projLog, logMap] at h
-  simp only [StateT.run'_eq, bind_pure_comp, Functor.map_map]
-  exact h
 
 /-- The completeness game: nothing before, no adversary, then the honest computation with the
 hash and the direct permutation calls. -/
