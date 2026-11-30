@@ -136,7 +136,7 @@ Family totals are `class count/instructions`.
 | 48 | `verifier::bus::verify_bus_balance` | 949 | C | Spec/Bus/VerifyBusBalance (unprovable: no `ProofSafe`, reads apart from writes missing); use VerifyBusBalance.specR (Spec/Bus/BusR) | - |
 | 54 | `verifier::bus::table_sumcheck` | 517 | C | Spec/Bus/TableSumcheck (unprovable: no `ProofSafe`, transcript may overlap the stack arguments); use TableSumcheck.specR (Spec/Bus/BusR) | - |
 | 130 | `<verifier::bus::ColumnClaim>::on_stack` | 45 | A | Table/Bus `onStack` (over the first `StackPoint.spec`, too strong: vacuous); Table/BusP8P6 `onStackW` (windowed, `OnStack.Post` and `OnStackT.PostT`, adding `OnStackT.PreT` and every placement's `variables ≤ stack_log`, `Bound`, which `Proof/Bus/OnStackBound.of_buildLayout` proves of every layout `buildLayoutRust` returns, through `LayoutOk.vars`; the link from the caller's memory to that value is owed through `extend_desugared` and `walk`) | env |
-| 150 | `verifier::bus::bus_layout` | 147 | D | - | - |
+| 150 | `verifier::bus::bus_layout` | 147 | A | Table/BusP8P6d `busLayoutW` (windowed, from the functional total `busLayoutF`, `Proof/Bus/BusLayoutW`: `BusLayoutT.PreT` with the framework's sizes `fw` (aligned, at or above `sp` or below `NEXT`, unless none) and the blocks' `log_rows` at entry (`Ent`), to `BusLayoutT.PostT` and the framework's placements, the blocks' (`PlW`, 16 bytes each) and the depth of `Model.busLayoutRust fw bs`; over `StackOffsetsW.SpecF`) | env |
 | 151 | `verifier::bus::bus_grinding_bits` | 10 | A | Table/Bus `busGrindingBits` | none |
 | 152 | `verifier::bus::verify_gkr_grand_products` | 462 | D | - | - |
 | 155 | `verifier::bus::verify_bus_balance::{closure#0} @verifier` | 52 | A | Table/BusP8P6 `columnClaimW` (windowed; `ColumnClaimAt` of the claim) | env |
@@ -274,7 +274,7 @@ Family totals are `class count/instructions`.
 | 137 | `verifier::multilinear::eq_kernel` | 102 | A | Table/MultilinearP8P2l `eqKernelW` (windowed, from the functional total `eqKernelF`, `Proof/Multilinear/EqKernelWF` over `FromElemEW.FnT` and `MultilinearP8P3k.scalerNewF`: `EqKernel.PreR`, the slot in the caller's frame, to `FreshVecE` of `Model.eqKernelRust point`; the first contract `EqKernel.spec` is false, slot may overlap the point; earlier form conditional on 58, 96: Table/MultilinearP8P2k) | env; clmul table; data: Scaled::new constant (InData) |
 | 156 | `verifier::multilinear::index_mle` | 52 | A | Table/Multilinear `indexMle`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `indexMleOwn` (Proof/Multilinear/IndexMleOwn) | none |
 | 164 | `verifier::multilinear::padding_weight` | 68 | A | Table/Multilinear `paddingWeight`; over owned slices (`OwnSliceT.OwnSlice`): Table/MultilinearP8p4 `paddingWeightOwn` (Proof/Multilinear/PaddingWeightOwn) | none |
-| 174 | `verifier::multilinear::stack_offsets` | 122 | C | Spec/Multilinear/StackOffsets | - |
+| 174 | `verifier::multilinear::stack_offsets` | 122 | A | Table/MultilinearP8P6d `stackOffsetsW` (windowed, from the functional total `stackOffsetsF`, `Proof/Multilinear/StackOffsetsW`: `StackOffsetsT.PreT` with the sizes `ws` at `a1`, `a2` their count, apart from `sret` (or none), to `ClonePostT` and `StackOffsets.Post`, the offsets and the log `Model.stackOffsetsRust` gives; the first `StackOffsets.spec` (not windowed) stays unproved) | env |
 
 ### Verifier.RingSwitch (A 3/69, C 4/408)
 
