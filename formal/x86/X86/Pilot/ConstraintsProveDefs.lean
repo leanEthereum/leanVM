@@ -5,6 +5,9 @@ public import X86.Pilot.StackOpenDefs
 public import X86.Pilot.AccReduce
 public import X86.Pilot.EqTabModel
 public import X86.Pilot.ConstraintsProveLen
+public import X86.Code.F.New_call_12
+public import X86.Code.F.New_call_14
+public import X86.Code.F.New_call_23
 
 /-!
 # `constraints::prove` (`Constraints_prove`): the arguments in memory, the contract
@@ -191,6 +194,10 @@ structure Pre (K Kc D : Nat) (m : MachineData) : Prop where
   pG : Apart (psP m) 280 base size
   /-- The stream stays below `2 ^ 58` elements through the call's sends. -/
   sfit : lenAt m.dmem (at' (psP m) 232) + ConstraintsProveLen.sendsB (airsOf m) + 2 < 2 ^ 58
+  /-- The `dispatch` task labels below `2 ^ 32` (`movl`): `fold_state`'s, `message`'s, `expand`'s. -/
+  z12 : (Labels.label X86.Code.F.New_call_12.sym).toBitVec.toNat < 2 ^ 32
+  z14 : (Labels.label X86.Code.F.New_call_14.sym).toBitVec.toNat < 2 ^ 32
+  z23 : (Labels.label X86.Code.F.New_call_23.sym).toBitVec.toNat < 2 ^ 32
 
 /-- **The postcondition**: the transcript after the call is a run of the model from the one before, its result the
 claims at the slot; the prover state's vectors well formed; every byte outside `Wr` as it was; the callee-saved

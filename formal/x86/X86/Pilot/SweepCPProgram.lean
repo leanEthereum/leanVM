@@ -18,7 +18,7 @@ discharged by their program theorems (`__rust_alloc`, `eq_table`, `from_elem` (t
 `expand`, `message_joined` and `fold_state`), libc's allocator succeeding; left as hypotheses: `dispatch`'s
 contract (the pool), the contract of `eq_sums` (`ConstraintsProveCallees`, not yet proved), and the function's steps
 not yet proved (`ConstraintsProveSteps.StepsLeft`: `TableOk`, `EvalOk`, and of `BindOk`'s fold of a joined table the
-part to `fold_state`'s `dispatch` return; `EntryOk`, `MaxOk`, `AllocOk`, `InitOk`, `SetupOk`, `RoundHeadOk`,
+values `fold_state`'s tasks leave (`ValsOk`); `EntryOk`, `MaxOk`, `AllocOk`, `InitOk`, `SetupOk`, `RoundHeadOk`,
 `CombineOk`, `AccumOk`, `ShrinkOk`, `PolyOk`, `FreeOk` and the rest of `BindOk` proved).
 -/
 
