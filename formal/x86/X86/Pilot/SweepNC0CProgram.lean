@@ -1,0 +1,208 @@
+module
+
+public import X86.Pilot.SweepNC0SProgram
+public import X86.Pilot.NewCall0CComp
+public import X86.Pilot.NewCall0CSteps1
+
+/-!
+# `__aggregate_with`'s witness task in the program, its three arms by steps
+
+`newCall0XS` with the child branch from its steps (`NewCall0CComp.Steps`): every slot's meaning concrete,
+`NewCall0XModel.RVg` of a child's replay and `gen_verify` (`NewCall0CModel.RVc`), a leanXMSS slot's and a leanSPHINCS
+slot's hints, under `NewCall0XModel.Pg` of the child's precondition `NewCall0CCuts.PC` and the leanSPHINCS one's.
+The child steps proved so far are discharged in the program (`NewCall0CProgram.steps_of`), the rest assumed
+(`NewCall0CProgram.Rest`, `newCall0CRR`).
+-/
+
+namespace X86.Pilot
+
+@[expose] public section
+
+/-- `__aggregate_with`'s witness task (`New_call`): its contract at its address in the program, given the three
+branches' steps. -/
+theorem newCall0C [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hc : NewCall0CComp.Steps X86.Code.F.New_call.offset)
+    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
+    (hs : NewCall0SComp.Steps X86.Code.F.New_call.offset) :
+    Spec (Host.addrOf X86.Code.F.New_call.offset)
+      (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
+      (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
+        (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
+  newCall0XS h (NewCall0CComp.childOk_of hc) hx hs
+
+/-- `newCall0C` with the leanSPHINCS steps proved so far discharged (`NewCall0SProgram.Rest` the rest). -/
+theorem newCall0CR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hc : NewCall0CComp.Steps X86.Code.F.New_call.offset)
+    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
+    (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
+    Spec (Host.addrOf X86.Code.F.New_call.offset)
+      (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
+      (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
+        (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
+  newCall0XSR h (NewCall0CComp.childOk_of hc) hx hr
+
+end
+
+namespace NewCall0CProgram
+
+@[expose] public section
+
+variable [XHost] [AllocModel]
+
+/-- **The child steps not yet proved**. -/
+structure Rest (k : Nat) : Prop where
+  s42 : NewCall0CComp.S42 k
+  s97 : NewCall0CComp.S97 k
+  s102 : NewCall0CComp.S102 k
+  s1193 : NewCall0CComp.S1193 k
+  s1218 : NewCall0CComp.S1218 k
+  s1267 : NewCall0CComp.S1267 k
+  s1296 : NewCall0CComp.S1296 k
+  s1323 : NewCall0CComp.S1323 k
+  s1553 : NewCall0CComp.S1553 k
+  s1560 : NewCall0CComp.S1560 k
+  s1563 : NewCall0CComp.S1563 k
+  s1572 : NewCall0CComp.S1572 k
+  s1612 : NewCall0CComp.S1612 k
+  s1649 : NewCall0CComp.S1649 k
+  s1652 : NewCall0CComp.S1652 k
+  s1661 : NewCall0CComp.S1661 k
+  s1667 : NewCall0CComp.S1667 k
+  s1678 : NewCall0CComp.S1678 k
+  s1684 : NewCall0CComp.S1684 k
+  s1694 : NewCall0CComp.S1694 k
+  s1697 : NewCall0CComp.S1697 k
+  s1703 : NewCall0CComp.S1703 k
+  s1717 : NewCall0CComp.S1717 k
+  s1731 : NewCall0CComp.S1731 k
+  s1743 : NewCall0CComp.S1743 k
+  s1754 : NewCall0CComp.S1754 k
+  s1759 : NewCall0CComp.S1759 k
+  s1773 : NewCall0CComp.S1773 k
+  s1788 : NewCall0CComp.S1788 k
+  s1820 : NewCall0CComp.S1820 k
+  s1825 : NewCall0CComp.S1825 k
+  s1833 : NewCall0CComp.S1833 k
+  s1840 : NewCall0CComp.S1840 k
+  s1846 : NewCall0CComp.S1846 k
+  s1852 : NewCall0CComp.S1852 k
+  s1854 : NewCall0CComp.S1854 k
+  s1858 : NewCall0CComp.S1858 k
+  s1869 : NewCall0CComp.S1869 k
+  s1897 : NewCall0CComp.S1897 k
+  s1911 : NewCall0CComp.S1911 k
+  s1923 : NewCall0CComp.S1923 k
+  s1946 : NewCall0CComp.S1946 k
+  s1957 : NewCall0CComp.S1957 k
+  s2044 : NewCall0CComp.S2044 k
+  s2058 : NewCall0CComp.S2058 k
+  s2089 : NewCall0CComp.S2089 k
+  s2104 : NewCall0CComp.S2104 k
+  s2106 : NewCall0CComp.S2106 k
+  s2122 : NewCall0CComp.S2122 k
+  s2125 : NewCall0CComp.S2125 k
+  s2138 : NewCall0CComp.S2138 k
+  s2148 : NewCall0CComp.S2148 k
+  s2166 : NewCall0CComp.S2166 k
+  s2192 : NewCall0CComp.S2192 k
+  s2218 : NewCall0CComp.S2218 k
+  s2224 : NewCall0CComp.S2224 k
+  s2228 : NewCall0CComp.S2228 k
+  s2241 : NewCall0CComp.S2241 k
+  s2262 : NewCall0CComp.S2262 k
+  s2283 : NewCall0CComp.S2283 k
+  s2311 : NewCall0CComp.S2311 k
+  s2315 : NewCall0CComp.S2315 k
+  s2321 : NewCall0CComp.S2321 k
+  s2332 : NewCall0CComp.S2332 k
+  s2373 : NewCall0CComp.S2373 k
+  s2377 : NewCall0CComp.S2377 k
+  s2417 : NewCall0CComp.S2417 k
+  s2429 : NewCall0CComp.S2429 k
+  s2443 : NewCall0CComp.S2443 k
+  s2451 : NewCall0CComp.S2451 k
+  s2486 : NewCall0CComp.S2486 k
+  s2493 : NewCall0CComp.S2493 k
+  s2513 : NewCall0CComp.S2513 k
+  s2517 : NewCall0CComp.S2517 k
+  s2527 : NewCall0CComp.S2527 k
+  s2529 : NewCall0CComp.S2529 k
+  s2536 : NewCall0CComp.S2536 k
+  s2547 : NewCall0CComp.S2547 k
+  s2559 : NewCall0CComp.S2559 k
+  s2562 : NewCall0CComp.S2562 k
+  s2610 : NewCall0CComp.S2610 k
+  s2627 : NewCall0CComp.S2627 k
+  s2648 : NewCall0CComp.S2648 k
+  s2657 : NewCall0CComp.S2657 k
+  s2662 : NewCall0CComp.S2662 k
+  s2665 : NewCall0CComp.S2665 k
+  s2691 : NewCall0CComp.S2691 k
+  s2696 : NewCall0CComp.S2696 k
+  s2700 : NewCall0CComp.S2700 k
+  s2714 : NewCall0CComp.S2714 k
+  s2719 : NewCall0CComp.S2719 k
+  s1969 : NewCall0CComp.S1969 k
+  s1974 : NewCall0CComp.S1974 k
+  s1984 : NewCall0CComp.S1984 k
+  s1988 : NewCall0CComp.S1988 k
+  s1993 : NewCall0CComp.S1993 k
+  s1997 : NewCall0CComp.S1997 k
+  s2002 : NewCall0CComp.S2002 k
+  s2006 : NewCall0CComp.S2006 k
+  s2011 : NewCall0CComp.S2011 k
+  s2018 : NewCall0CComp.S2018 k
+  s2021 : NewCall0CComp.S2021 k
+  s2028 : NewCall0CComp.S2028 k
+  s1798 : NewCall0CComp.S1798 k
+  s1804 : NewCall0CComp.S1804 k
+  s1809 : NewCall0CComp.S1809 k
+  s1617 : NewCall0CComp.S1617 k
+  s1620 : NewCall0CComp.S1620 k
+
+/-- **The child steps**: the proved ones in the program, the rest assumed. -/
+theorem steps_of (h : Host.prog = X86.Code.prog) (hr : Rest X86.Code.F.New_call.offset) :
+    NewCall0CComp.Steps X86.Code.F.New_call.offset := by
+  have hp := X86.Code.F.New_call.placed h
+  exact { s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := hr.s97, s102 := hr.s102, s1193 := hr.s1193, s1218 :=
+    hr.s1218, s1267 := hr.s1267, s1296 := hr.s1296, s1323 := hr.s1323, s1553 := hr.s1553, s1560 := hr.s1560, s1563 :=
+    hr.s1563, s1572 := hr.s1572, s1612 := hr.s1612, s1649 := hr.s1649, s1652 := hr.s1652, s1661 := hr.s1661, s1667 :=
+    hr.s1667, s1678 := hr.s1678, s1684 := hr.s1684, s1694 := hr.s1694, s1697 := hr.s1697, s1703 := hr.s1703, s1717 :=
+    hr.s1717, s1731 := hr.s1731, s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 :=
+    hr.s1788, s1820 := hr.s1820, s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 :=
+    hr.s1852, s1854 := hr.s1854, s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 :=
+    hr.s1923, s1946 := hr.s1946, s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 :=
+    hr.s2058, s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106, s2114 :=
+    NewCall0CSteps1.s2114 hp, s2122 := hr.s2122, s2125 := hr.s2125, s2138 := hr.s2138, s2148 := hr.s2148, s2166 :=
+    hr.s2166, s2192 := hr.s2192, s2218 := hr.s2218, s2224 := hr.s2224, s2228 := hr.s2228, s2234 :=
+    NewCall0CSteps1.s2234 hp, s2241 := hr.s2241, s2262 := hr.s2262, s2283 := hr.s2283, s2311 := hr.s2311, s2315 :=
+    hr.s2315, s2321 := hr.s2321, s2332 := hr.s2332, s2373 := hr.s2373, s2377 := hr.s2377, s2417 := hr.s2417, s2429 :=
+    hr.s2429, s2443 := hr.s2443, s2451 := hr.s2451, s2486 := hr.s2486, s2493 := hr.s2493, s2513 := hr.s2513, s2517 :=
+    hr.s2517, s2527 := hr.s2527, s2529 := hr.s2529, s2536 := hr.s2536, s2547 := hr.s2547, s2559 := hr.s2559, s2562 :=
+    hr.s2562, s2610 := hr.s2610, s2627 := hr.s2627, s2648 := hr.s2648, s2657 := hr.s2657, s2662 := hr.s2662, s2665 :=
+    hr.s2665, s2691 := hr.s2691, s2696 := hr.s2696, s2700 := hr.s2700, s2714 := hr.s2714, s2719 := hr.s2719, s1969 :=
+    hr.s1969, s1974 := hr.s1974, s1984 := hr.s1984, s1988 := hr.s1988, s1993 := hr.s1993, s1997 := hr.s1997, s2002 :=
+    hr.s2002, s2006 := hr.s2006, s2011 := hr.s2011, s2018 := hr.s2018, s2021 := hr.s2021, s2028 := hr.s2028, s1798 :=
+    hr.s1798, s1804 := hr.s1804, s1809 := hr.s1809, s1617 := hr.s1617, s1620 := hr.s1620 }
+
+end
+
+end NewCall0CProgram
+
+@[expose] public section
+
+/-- `newCall0CR` with the child steps proved so far discharged: given the child steps not yet proved
+(`NewCall0CProgram.Rest`), the leanXMSS steps and the leanSPHINCS steps not yet proved. -/
+theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
+    (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset)
+    (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
+    (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
+    Spec (Host.addrOf X86.Code.F.New_call.offset)
+      (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
+      (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
+        (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
+  newCall0CR h (NewCall0CProgram.steps_of h hc) hx hr
+
+end
+
+end X86.Pilot
