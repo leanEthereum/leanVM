@@ -293,7 +293,7 @@ Family totals are `class count/instructions`.
 | # | function | instr | class | where | remaining hypotheses |
 | --- | --- | --- | --- | --- | --- |
 | 43 | `<verifier::transcript::Transcript>::new` | 20 | A | Table/Transcript `new`; with Sponge::new proved: Table/TranscriptP8P2b `transcriptNew` | keccak tables (`hk`) (the old theorem: Sponge::new (213)) |
-| 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | A | Table/TranscriptP8P2h `nextScalars` (`Proof/Transcript/NextScalarsP`, over `reserve`'s corrected `ReserveSpecA`) | keccak tables, env |
+| 44 | `<verifier::transcript::Transcript>::next_scalars` | 97 | A | Table/TranscriptP8P2h `nextScalars` (`Proof/Transcript/NextScalarsP`, over `reserve`'s corrected `ReserveSpecA`); with the error's payload (`Err`'s first word not `ResultUnit.Ok.tag`, which the shunt 171 copies into its residual): Table/TranscriptP8P6e `nextScalarsE` (`Proof/Transcript/NextScalarsPE`, `specE`, `NextScalarsP`'s parts with the exit re-proved) | keccak tables, env |
 | 50 | `verifier::transcript::grinding_bits` | 88 | A | Table/Transcript `grindingBits` | none |
 | 51 | `<verifier::transcript::Transcript>::grind_check` | 42 | A | Table/Transcript `grindCheck`; over MemsetSpecO: Table/TranscriptP8P1 `grindCheck`; with keccak_f proved: Table/TranscriptP8P2b `grindCheck` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
 | 52 | `<verifier::transcript::Sponge>::sample` | 19 | A | Table/Transcript `sample`; over MemsetSpecO: Table/TranscriptP8P1 `sample`; with keccak_f proved: Table/TranscriptP8P2b `sample` | keccak tables (`hk`) (the P8P1 theorem: keccak_f; the old theorem: memset (224, the false MemsetSpec); keccak_f; memcpy (223)) |
