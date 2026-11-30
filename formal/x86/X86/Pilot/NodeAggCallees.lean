@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NodeAggModel
+public import X86.Pilot.RHintDefs
 public import X86.Pilot.PushKit
 public import X86.Pilot.MallocKit
 public import X86.Pilot.Drop4
@@ -129,13 +130,14 @@ def gEnt (d : DataMem) (p : BitVec 64) (g : Nat) : BitVec 64 := ptrAt d (p + 24#
 def gRh (d : DataMem) (e : BitVec 64) (j : Nat) : BitVec 64 := ptrAt d (e + 8#64) + BitVec.ofNat 64 (40 * j)
 
 /-- **The guest at `p`** (`isa::Program`): `main_frame` (`u32` at 96), the 40-byte `Op`s (vector at 0), the hint
-groups (vector at 24), each `RHint` by `F.hintOf` of its view, the stacked words (vector at 104), the IV (at 128). -/
-def progV (F : Fns) (d : DataMem) (p : BitVec 64) : Guest where
+groups (vector at 24), each `RHint` by `RHint.rhintOf` of its view (its layout per tag), the stacked words (vector
+at 104), the IV (at 128). -/
+def progV (_F : Fns) (d : DataMem) (p : BitVec 64) : Guest where
   mainFrame := (wordN d (p + 96#64) 4).toNat
   ops := (List.range (lenAt d p)).map fun i => IsaFrom.opAt d (ptrAt d p + BitVec.ofNat 64 (40 * i))
   hints := (List.range (lenAt d (p + 24#64))).map fun g =>
     ((wordN d (gEnt d p g) 4).toNat, (List.range (lenAt d (gEnt d p g + 8#64))).map fun j =>
-      F.hintOf (rhView d (gRh d (gEnt d p g) j)).1 (rhView d (gRh d (gEnt d p g) j)).2)
+      RHint.rhintOf (rhView d (gRh d (gEnt d p g) j)).1 (rhView d (gRh d (gEnt d p g) j)).2)
   table := (List.range (lenAt d (p + 104#64))).map fun i => word d (ptrAt d (p + 104#64) + BitVec.ofNat 64 (8 * i))
   iv := bytesAt d (p + 128#64) 32
 
@@ -423,10 +425,15 @@ def rd (m : MachineData) : List (BitVec 64 × Nat) :=
 def wr (m : MachineData) : List (BitVec 64 × Nat) :=
   [(a1 m, 64), (rspOf m + 8#64, 16), (sv m, 24), blkR m.dmem (sv m) 16]
 def val (m : MachineData) : Option (List Strm × Defer) := F.batch (tbl m) (pis m) (cls m) (vecV m.dmem (sv m))
-def A (m : MachineData) : Prop := VecAt m.dmem (sv m) 16 ∧ (val F m).isSome
+/-- The reads apart from the writes, the callee's stack and the registry. -/
+def RdSep (m : MachineData) : Prop :=
+  ∀ r ∈ rd m, ∀ w ∈ wr m ++ [(W K m, stack + K + 8), (base, size)], r.2 ≠ 0 → w.2 ≠ 0 → Apart r.1 r.2 w.1 w.2
+/-- `sums`' header and each claim's a vector, the model defined, the reads apart (`RdSep`). -/
+def A (m : MachineData) : Prop := VecAt m.dmem (sv m) 16 ∧ (val F m).isSome ∧
+  (∀ i < nc m, VecAt m.dmem (a6 m + BitVec.ofNat 64 (40 * i)) 16) ∧ RdSep K m
 def R (m m' : MachineData) : Prop := ∃ hs c, val F m = some (hs, c) ∧
   HintsAt m'.dmem (a1 m) hs ∧ DeferAt m'.dmem (a1 m + 24#64) c
-abbrev Pre := CPre K (A F) rd wr
+abbrev Pre := CPre K (A F K) rd wr
 abbrev Post := CPost K wr (fun m => [blkR m.dmem (sv m) 16]) (R F)
 end BatchH
 

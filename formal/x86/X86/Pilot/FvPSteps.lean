@@ -108,7 +108,7 @@ def proofsFoot (d : DataMem) (v : BitVec 64) : List (BitVec 64 × Nat) :=
   (List.range (lenAt d v)).flatMap fun j => (proofFoot d (ptrAt d v + BitVec.ofNat 64 (160 * j) + 112#64)).tail
 
 /-- **What the node's callees read of the decoded data at 1480**, past what the node itself reads: the guest as
-`prove` reads it (`progV`, the models' `hintOf` its hints' layout); the raw signers' elements as laid out; the bytes
+`prove` reads it (`progV`, each hint by `RHint.rhintOf` of its layout); the raw signers' elements as laid out; the bytes
 the guest and the children's proofs are read through past the program's first 160 and the proofs' records, not
 wrapping, apart from the registry and the raw signers' blocks, data memory fresh since the entry; the labels below
 `2 ^ 32`. -/

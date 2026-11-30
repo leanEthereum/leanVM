@@ -65,6 +65,14 @@ theorem f213c : (w213.S4.reg .rsp == some (.ptr 0 8) && w213.S4.regions == [1968
     w213.S4.reg .r13 == some (.reg .r11) && w213.S4.reg .r14 == some (.load 1 24 8) &&
     w213.S4.reg .r15 == some eR) = true := by decide +kernel
 
+/-- The leaves to 264 (a new group): RBP the groups' count, R15 32 times it, nothing written, the record's registers
+kept. -/
+def at264 (S : SState) : Bool :=
+  S.reg .rsp == some (.ptr 0 16) && S.mem == [] && keepR S stRs &&
+    S.reg .rbp == some (.load 0 6416 8) && S.reg .r15 == some (.bin .shl .W64 (.load 0 6416 8) (.lit 5))
+
+theorem f264 : (at264 w213.S0 && at264 w213.S1 && at264 w213.S2) = true := by decide +kernel
+
 def S250 : SState := ((init [19680, 32, 40] [(.rsp, .ptr 0 16)]).withAlias (.reg .r15) 1 32).withAlias sl 2 0
 
 sym_walk w250 := run code jumps [307] 250 S250

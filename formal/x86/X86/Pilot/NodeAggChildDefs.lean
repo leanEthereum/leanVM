@@ -175,11 +175,6 @@ def C564Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 564 (IChild F m
 def C574Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 574 (I574 F m i) st →
   Eventually stepX (At k K m 579 (I579 F m i)) st
 
-/-- **`clone` of a point of capacity zero** (574 to 579). `VecClone.Pre` asks the source's elements apart from the
-stack even when there is none to copy, and the entry says nothing of an empty point's pointer: this case is left. -/
-def C574ZOk : Prop := Step F k K Kc D fun m => ∀ i st, capAt m.dmem (chA m i + 88#64) = 0 →
-  At k K m 574 (I574 F m i) st → Eventually stepX (At k K m 579 (I579 F m i)) st
-
 /-- **`from_sums`** (579 to 587). -/
 def C579Ok : Prop := Step F k K Kc D fun m => ∀ i st, At k K m 579 (I579 F m i) st →
   Eventually stepX (At k K m 587 (I587 F m i)) st

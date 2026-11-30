@@ -5,7 +5,7 @@ public import X86.Pilot.NodeAggChild5
 /-!
 # `Node::__aggregate_with`: the children's loop, `clone` of child `i`'s point (574)
 
-`clonePre`: `VecClone.Pre` at the call (RDI the frame's 928, RSI:RDX the point), the point's capacity nonzero.
+`clonePre`: `VecClone.Pre` at the call (RDI the frame's 928, RSI:RDX the point).
 `clone_post`: back from it, the copy at 928 a vector new since the entry holding the point; the change (`CX`) is safe
 and inside the window, the copy's block or the registry.
 -/
@@ -29,7 +29,7 @@ theorem len104 {i : Nat} : (word m.dmem (chA m i + 104#64)).toNat = lenAt m.dmem
 /-- **`clone`'s precondition** at 574's call. -/
 theorem clonePre (hpre : Pre K Kc F m) (hkc : 328 ≤ Kc) {d : MachineData} (hk0 : Kept m.dmem d.dmem)
     (hsp : rspOf d = R0 m + BitVec.ofNat 64 24) (hdf : d.df = false) {i : Nat} (hi : i < nCh m)
-    (hc0 : capAt m.dmem (chA m i + 88#64) ≠ 0) (hdi : d.regs.get64 .rdi = fa m 928)
+    (hdi : d.regs.get64 .rdi = fa m 928)
     (hsi : d.regs.get64 .rsi = ptrAt m.dmem (chA m i + 88#64))
     (hdx : d.regs.get64 .rdx = word m.dmem (chA m i + 104#64))
     (hsM : Mapped d.dmem (ptrAt m.dmem (chA m i + 88#64)) (16 * lenAt m.dmem (chA m i + 88#64))) :
@@ -58,20 +58,35 @@ theorem clonePre (hpre : Pre K Kc F m) (hkc : 328 ≤ Kc) {d : MachineData} (hk0
     (by omega_only [hZ, hg, h1, h2])
   obtain ⟨oM, oN, oG⟩ := win_kept hpre hk0 (b := fa m 928) (n := 24) (by omega_only [h928, hw, hg, h1, h2])
     (by omega_only [h928, hg, h1, h2])
-  obtain ⟨-, -, -, pN, pG, -⟩ := hv.own hc0
-  have pW := (ro_ap hpre (ptB_mem hi) (by simp only [blkR, blkAt, ite_eq_right hc0]; omega)).2.1
-  simp only [blkR, blkAt, ite_eq_right hc0] at pW
-  unfold Apart at pW pG
-  unfold NoWrap at pN
+  -- The source's facts, for a nonempty point (its capacity then nonzero).
+  have key : lenAt m.dmem (chA m i + 88#64) ≠ 0 →
+      (ptrAt m.dmem (chA m i + 88#64)).toNat + capAt m.dmem (chA m i + 88#64) * 16 ≤ 2 ^ 64 ∧
+      Apart (ptrAt m.dmem (chA m i + 88#64)) (capAt m.dmem (chA m i + 88#64) * 16) base size ∧
+      Apart (ptrAt m.dmem (chA m i + 88#64)) (capAt m.dmem (chA m i + 88#64) * 16) (W K m) (stack + K + 8) :=
+    fun hn0 => by
+      have hc0 : capAt m.dmem (chA m i + 88#64) ≠ 0 := by omega
+      obtain ⟨-, -, -, pN, pG, -⟩ := hv.own hc0
+      have pW := (ro_ap hpre (ptB_mem hi) (by simp only [blkR, blkAt, ite_eq_right hc0]; omega)).2.1
+      simp only [blkR, blkAt, ite_eq_right hc0] at pW
+      exact ⟨pN, pG, pW⟩
   refine ⟨⟨by omega_only [hsp', hg, h1, h2, hkc], wM, wN, wG, hdf⟩, by omega_only [hsp', hg, hal, h1, h2],
     by omega_only [hsp', hg, h1, h2, hkc], zM, zN, zG, by rw [hn]; omega_only [hl64], by rw [ho]; exact oM,
     by rw [ho]; exact oN, by rw [ho]; unfold Apart; omega_only [h928, hWR, hg, h1, h2, hkc],
     by rw [ho]; unfold Apart; omega_only [h928, hZ, hg, h1, h2], by rw [ho]; exact oG, by rw [hs0, hn]; exact hsM,
-    by rw [hs0, hn]; unfold NoWrap; omega_only [pN, hle],
-    by rw [hs0, hn]; unfold Apart; omega_only [pW, hWR, hw, hg, hle, h1, h2, hkc],
-    by rw [hs0, hn]; unfold Apart; omega_only [pW, hZ, hw, hg, hle, h1, h2, hkc],
-    by rw [hs0, hn]; unfold Apart; omega_only [pG, hle],
-    by rw [ho, hs0, hn]; unfold Apart; omega_only [pW, h928, hw, hg, hle, h1, h2, h3]⟩
+    ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+  · rw [hs0, hn]; unfold NoWrap
+    by_cases h0 : lenAt m.dmem (chA m i + 88#64) = 0
+    · have := (ptrAt m.dmem (chA m i + 88#64)).isLt; rw [h0]; omega
+    · obtain ⟨pN, -, -⟩ := key h0; omega_only [pN, hle]
+  all_goals rw [hn] at h
+  · obtain ⟨-, -, pW⟩ := key h; unfold Apart at pW
+    rw [hs0, hn]; unfold Apart; omega_only [pW, hWR, hw, hg, hle, h1, h2, hkc]
+  · obtain ⟨-, -, pW⟩ := key h; unfold Apart at pW
+    rw [hs0, hn]; unfold Apart; omega_only [pW, hZ, hw, hg, hle, h1, h2, hkc]
+  · obtain ⟨-, pG, -⟩ := key h; unfold Apart at pG
+    rw [hs0, hn]; unfold Apart; omega_only [pG, hle]
+  · obtain ⟨-, -, pW⟩ := key h; unfold Apart at pW
+    rw [ho, hs0, hn]; unfold Apart; omega_only [pW, h928, hw, hg, hle, h1, h2, h3]
 
 /-- What `clone` may change: the copy's header (928) and block, the registry, its stack and red zone. -/
 def CX (m : MachineData) (d1 d2 : MachineData) (q : BitVec 64) : Prop :=

@@ -115,9 +115,6 @@ structure Fns where
   witS : List UInt8 → Option (List Strm)
   /-- `aggregate_deferred_claims(table, public_inputs, claims, sums)`: the hints and the reduced claim. -/
   batch : List (BitVec 64) → List (List V) → List Defer → List V → Option (List Strm × Defer)
-  /-- An `RHint`'s meaning from its view (`NodeAggCallees.rhView`: its bytes without pointers, its vector's bytes):
-  the layout `prove` reads it by. -/
-  hintOf : List UInt8 → List UInt8 → RH
   /-- `P::prove(guest, hints, public_input, log_inv_rate)`: the proof. -/
   prove : Guest → List Strm → List V → Nat → Option ProofV
 

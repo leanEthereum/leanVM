@@ -61,8 +61,8 @@ theorem clonePre {m d : MachineData} (hpre : Pre m) (hrdi : reg d .rdi = L m) (h
     by unfold Apart; omega_only [hZ, hW, h0, w0, wG], by rw [hn]; exact hn16, by rw [ho]; exact oM,
     by rw [ho]; exact oN, by rw [ho]; unfold Apart; omega_only [hL, hWR, h0],
     by rw [ho]; unfold Apart; omega_only [hL, hZ, h0], by rw [ho]; unfold Apart; omega_only [hL, hW, h0, w0, wG],
-    by rw [hs, hn]; exact hpre.eM.of_kept hk, by rw [hs, hn]; exact hpre.eN, ?_, ?_, by rw [hs, hn]; exact hpre.eG,
-    ?_⟩
+    by rw [hs, hn]; exact hpre.eM.of_kept hk, by rw [hs, hn]; exact hpre.eN, fun _ => ?_, fun _ => ?_,
+    fun _ => by rw [hs, hn]; exact hpre.eG, fun _ => ?_⟩
   · rw [hs, hn]; unfold Apart; omega_only [eW, hWR, hW, h0]
   · rw [hs, hn]; unfold Apart; omega_only [eW, hZ, hW, h0]
   · rw [hs, hn, ho]; unfold Apart; omega_only [eW, hL, hW, h0]

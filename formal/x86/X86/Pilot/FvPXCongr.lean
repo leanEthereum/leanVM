@@ -161,8 +161,7 @@ theorem progV_congr (F : Fns) {p : BitVec 64} (hA : AgL d d' (guestFoot d p)) :
       refine List.map_congr_left fun g hg => ?_
       have hg' := List.mem_range.mp hg
       rw [hgE, (hgA g hg').wdN (k := 4) (by omega), (hgH g hg').2]
-      congr 1
-      refine List.map_congr_left fun j hj => ?_
+      refine Prod.ext rfl (List.map_congr_left fun j hj => ?_)
       obtain ⟨e1, e2, -⟩ := hgR g hg' j (List.mem_range.mp hj)
       rw [e1, e2]
     · rw [l104, p104]

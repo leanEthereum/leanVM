@@ -118,7 +118,7 @@ def ws (m : MachineData) : List (Nat × BitVec 64) :=
 
 /-- The precondition: `16 len ≤ isize::MAX - 7` (the Rust panics otherwise); the stack `__rust_alloc` and the pushes
 use (`RStk 48`), aligned as at a call, and `memcpy`'s red zone; `out`'s 24 bytes and the elements data memory, not
-wrapping, apart from each other, the stack, the red zone and the registry. -/
+wrapping, apart from each other, the stack, the red zone and the registry (the elements only when `len ≠ 0`). -/
 structure Pre (m : MachineData) : Prop where
   stk : RStk 48 m
   al : (rspOf m).toNat % 16 = 8
@@ -134,10 +134,10 @@ structure Pre (m : MachineData) : Prop where
   oG : Apart (outOf m) 24 base size
   sMap : Mapped m.dmem (srcOf m) (16 * nOf m)
   sNw : NoWrap (srcOf m) (16 * nOf m)
-  sW : Apart (srcOf m) (16 * nOf m) (WR 48 m) (stack + 88)
-  sZ : Apart (srcOf m) (16 * nOf m) (Zc m) 48
-  sG : Apart (srcOf m) (16 * nOf m) base size
-  os : Apart (outOf m) 24 (srcOf m) (16 * nOf m)
+  sW : nOf m ≠ 0 → Apart (srcOf m) (16 * nOf m) (WR 48 m) (stack + 88)
+  sZ : nOf m ≠ 0 → Apart (srcOf m) (16 * nOf m) (Zc m) 48
+  sG : nOf m ≠ 0 → Apart (srcOf m) (16 * nOf m) base size
+  os : nOf m ≠ 0 → Apart (outOf m) 24 (srcOf m) (16 * nOf m)
 
 /-- The postcondition: `out` is `Vec { cap: len, ptr, len }`, `ptr` dangling (8) for `len = 0`, else a fresh 8-byte
 aligned block of `16 len` bytes in the registry holding the elements; every byte outside `out`, the block, the
@@ -264,16 +264,17 @@ theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
     rw [hfB _ fun hx => ?_, hB.frame _ fun hx => ?_]
     · rcases hx with hx | hx | hx
       · exact not_inRange_of_apart asp.symm hpre.sNw hF.1 hi hx
-      · exact not_inRange_of_apart hpre.sG hpre.sNw base_nw hi hx
-      · exact not_inRange_of_apart (hpre.sW.mono (Nat.le_refl _) (by omega)) hpre.sNw (hs.wNw.mono (by omega)) hi hx
+      · exact not_inRange_of_apart (hpre.sG hB.n0) hpre.sNw base_nw hi hx
+      · exact not_inRange_of_apart ((hpre.sW hB.n0).mono (Nat.le_refl _) (by omega)) hpre.sNw
+          (hs.wNw.mono (by omega)) hi hx
     · rcases hx with hx | hx
       · revert hx
-        have sW := hpre.sW
+        have sW := hpre.sW hB.n0
         have s0 := hpre.sNw
         unfold Apart at sW
         unfold NoWrap at s0 hRn
         range_omega
-      · exact not_inRange_of_apart hpre.os.symm hpre.sNw hpre.oNw hi hx
+      · exact not_inRange_of_apart (hpre.os hB.n0).symm hpre.sNw hpre.oNw hi hx
   have hpreM : Memcpy.Pre st3.data := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hm3.df.trans (hB.cf.df.trans hs.df)⟩
     · rw [hdst, hlen]; exact hF.2.2.1.of_kept (hm3.kept hwfB)
@@ -284,7 +285,7 @@ theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
     · rw [hzone]; exact hpre.zMap.of_kept hk3
     · rw [hzone]; exact hpre.zNw
     · rw [hdst, hlen, hzone]; exact azp
-    · rw [hsrc, hlen, hzone]; exact hpre.sZ
+    · rw [hsrc, hlen, hzone]; exact hpre.sZ hB.n0
     · rw [hsp3', hR]; have := hpre.al; omega
   refine call_leaf hpc3 hmc hpreM fun st4 hpc4 hsp4 hq4 => ?_
   obtain ⟨hby, -, hf4, hsv4⟩ := hq4

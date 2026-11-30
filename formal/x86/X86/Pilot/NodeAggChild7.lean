@@ -9,7 +9,7 @@ public meta import X86.Sym
 # `Node::__aggregate_with`: the children's loop, 574 to 579
 
 Walk `wC574`: `clone(928, point)`; back at 579 the copy at 928 holds child `i`'s point, its block new and apart from
-the others (`c574Ok_of`, given the case of a point of capacity zero, `C574ZOk`).
+the others (`c574Ok`).
 -/
 
 namespace X86.Pilot.NodeAggChild
@@ -44,11 +44,9 @@ theorem newvec_keepG (hpre : Pre K Kc F m) {B : Nat → Prop} {d d' : DataMem} (
   obtain ⟨h1, h2⟩ := newvec_keepX hf hk hlv h (by decide) hh
   exact ⟨h1, h2, vecV_keepX hf h.1 (hdr_eqX hf hh) fun q hq => vec_missX (freshOut_safeG hS) h.1 h.2 hq⟩
 
-/-- **`clone`** (574 to 579), a point of capacity zero aside. -/
-theorem c574Ok_of (hz : C574ZOk F k K Kc D) : C574Ok F k K Kc D := by
+/-- **`clone`** (574 to 579). -/
+theorem c574Ok : C574Ok F k K Kc D := by
   intro hp hc m hpre i st hA
-  by_cases hc0 : capAt m.dmem (chA m i + 88#64) = 0
-  · exact hz hp hc m hpre i st hc0 hA
   obtain ⟨hi0, L⟩ := hA.inv
   have hi : i < nCh m := by rw [nC_eq] at hi0; exact hi0
   have hB := hA.bd
@@ -91,7 +89,7 @@ theorem c574Ok_of (hz : C574ZOk F k K Kc D) : C574Ok F k K Kc D := by
     rw [← len104, show chA m i + 104#64 = chA m i + BitVec.ofNat 64 104 from rfl, pt_len hpre hi, lt64 (by
       have := vars_lt m; omega)]
     exact vars_lt m
-  have hPre := clonePre hpre hc.kc hk01 hsp1 (hm1.df.trans (hB.df.trans hpre.df)) hi hc0 hdi hsi hdx hsM
+  have hPre := clonePre hpre hc.kc hk01 hsp1 (hm1.df.trans (hB.df.trans hpre.df)) hi hdi hsi hdx hsM
   refine call_leaf hpc1 hc.cl hPre fun st2 hpc2 hsp2 hq => .done _ ?_
   obtain ⟨hS, hf, hY, hkC, hlvC, hcs, hdf2, hV9, hN9, hv9⟩ :=
     clone_post hpre hc.kc hk01 hsp1 hdi (by rw [hn]; exact hl64) (by rw [hsrc, hn]; exact hsM) hq
