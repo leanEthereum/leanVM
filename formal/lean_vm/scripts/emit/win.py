@@ -216,7 +216,8 @@ def texts(P, k, header, guest, sig_imports, site):
                      % (i, ws[i - 1][0], ws[i][0], i - 1) for i in range(1, len(ws)))
     out[os.path.join(guest, 'Pack', pack, 'EmitD.lean')] = (
         header(base + 'EmitD', 'The verified emitter\'s choices, context and windows of `%s`.' % k) +
-        'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Data.Pows\n' % ('WinC' if kc else 'Win') +
+        'public import LeanVM.Guest.Emit.%s\npublic import LeanVM.Guest.Emit.Fast\npublic import LeanVM.Guest.Data.Pows\n'
+        % ('WinC' if kc else 'Win') +
         ('public import LeanVM.Guest.Data.CplArms\n' if kc else '') +
         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + 'public import %s\n' % P.core[k] +
         'meta import LeanVM.Guest.DataLit\n\nset_option maxRecDepth 100000\n\n' + ns + data + d + end)
@@ -243,11 +244,11 @@ def texts(P, k, header, guest, sig_imports, site):
             '/-- `%s`: its window %d, statements %d to %d, offsets %d to %d. -/\n' % (k, i, ws[i][0], ws[i + 1][0], ws[i][1], ws[i + 1][1]) +
             (('theorem emit_w%d : Emit.WinEqC emitCtx (%s) emitChoices.fs core.params.length emitQ\n'
               '    (Emit.seg core.body %d %d) %s emitK%d emitN%d emitSitesC%d\n    (List.flatten %s) emitL%d emitK%d emitN%d '
-              'emitW%d emitT%d := by\n  unfold Emit.WinEqC\n  kernel_rfl\n\n'
+              'emitW%d emitT%d := by\n  unfold Emit.WinEqC\n  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq]\n  kernel_rfl\n\n'
               % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, i, rest(i), i + 1, i + 1, i + 1, i, i)) if kc else
              ('theorem emit_w%d : Emit.WinEq emitCtx (%s) emitChoices.fs core.params.length\n'
               '    (Emit.seg core.body %d %d) %s emitSitesC%d\n    (List.flatten %s) emitL%d emitW%d emitT%d := by\n'
-              '  unfold Emit.WinEq\n  kernel_rfl\n\n' % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, rest(i), i + 1, i, i))) +
+              '  unfold Emit.WinEq\n  rw [← Emit.walkP.kc_eq]\n  kernel_rfl\n\n' % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, rest(i), i + 1, i, i))) +
             '/-- `%s`: window %d\'s output is the code, its table obligations hold. -/\n' % (k, i) +
             'theorem emit_c%d : (Emit.lockstepK emitCtx (Bridge.slice code.chunks %s %s) (Emit.revK emitW%d []) &&\n'
             '    Emit.tblOkK emitCtx Data.jtTrie emitT%d && Bridge.sliceOk code.chunks %s %s) = true := by\n'

@@ -243,7 +243,7 @@ class Packs:
                 '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
                 'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
                 '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT = true := by\n'
-                '  decide +kernel\n\n' % (self.sigs(k), self.j[k]) +
+                '  rw [← Emit.emitOkK2CL.kc_eq]\n  decide +kernel\n\n' % (self.sigs(k), self.j[k]) +
                 '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
                 '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true :=\n'
@@ -260,7 +260,8 @@ class Packs:
                  ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                  '/-- `%s`: the pack\'s check, in one run of the walk. -/\n' % k +
                  'theorem emit_k2L : Emit.emitOkK2L emitCtx Data.jtTrie core emitChoices code.code false\n'
-                 '    (cert.withPows Data.powTree) %s emitLocT = true := by\n  decide +kernel\n\n' % self.sigs(k) +
+                 '    (cert.withPows Data.powTree) %s emitLocT = true := by\n  rw [← Emit.emitOkK2L.kc_eq]\n  decide +kernel\n\n'
+                 % self.sigs(k) +
                  '/-- `%s`: `emit_k2L` on the cells\' trie `mkT` builds. -/\n' % k +
                  'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code false\n'
                  '    (cert.withPows Data.powTree) %s = true := Emit.emitOkK2_of_L rfl emit_k2L\n\n' % self.sigs(k)) +
@@ -308,7 +309,7 @@ class Packs:
             for m, ks in enumerate(groups):
                 mod = 'LeanVM.Guest.Pack.«%s».Emit%d' % (pack, m)
                 text = (header(mod, 'The verified emitter\'s choices and checks of compiled functions %s.' % names(ks)) +
-                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.EmitK2\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
+                        'public import LeanVM.Guest.Emit.PackOk\npublic import LeanVM.Guest.Emit.Fast\npublic import LeanVM.Guest.CheckStatic\npublic import LeanVM.Guest.CheckView\npublic import LeanVM.Guest.Data.Pows\n' +
                         ('public import LeanVM.Guest.Emit.CplK\npublic import LeanVM.Guest.Data.CplArms\n'
                          if any(self.kc(k) for k in ks) else '') +
                         'public import LeanVM.Guest.Pack.«%s».Bundle\n' % pack + self.sig_imports(ks) +
