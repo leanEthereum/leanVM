@@ -15,7 +15,8 @@ public import X86.Pilot.WhirCommitSpec
 
 What both keep past the hasher (`NFix`): the hasher (`G + 864`: state, `row_bytes`, `image`), the leaves (the `filled`
 block of `2^ld` zero digests, its pointer at `G + 176` and count at `G + 184`), `log_domain` at `G + 64`,
-`leaf_words` at `G + 272`, the hasher's address at `G + 288`, the rows' `Vec`.
+`leaf_words` at `G + 272`, the hasher's address at `G + 288`, the rows' `Vec` (length `nRows`, a capacity at least
+that, as `from_elem`'s contract states it).
 
 The steps: `PBOk` (`H50` to `T120 0`, or with `log_domain = 0` to `D206`: `__rust_alloc` and the `filled` dispatch,
 `from_elem`, `memset`, `s`'s powers), `PCOk` (a turn of the outer loop: `F64::inv`, the inner loop), `PDOk` (`D206` to
@@ -46,11 +47,11 @@ structure NFix (m : MachineData) (d : DataMem) : Prop where
   ld : fw m d 64 = BitVec.ofNat 64 (argsOf m).ld
   lw : fw m d 272 = reg m .r8
   ha : fw m d 288 = G m + BitVec.ofNat 64 864
-  rc : fw m d 16 = BitVec.ofNat 64 (nRows (argsOf m).ld)
+  rc : nRows (argsOf m).ld ≤ (fw m d 16).toNat
+  cb : 8 * (fw m d 16).toNat < 2 ^ 63
   rl : fw m d 32 = BitVec.ofNat 64 (nRows (argsOf m).ld)
-  rb0 : nRows (argsOf m).ld = 0 → fw m d 24 = BitVec.ofNat 64 8
-  rbk : nRows (argsOf m).ld ≠ 0 → Blk m.dmem d (fw m d 24) (8 * nRows (argsOf m).ld)
-  ap : nRows (argsOf m).ld ≠ 0 → Apart (fw m d 24) (8 * nRows (argsOf m).ld) (fw m d 176) (32 * 2 ^ (argsOf m).ld)
+  rbk : (fw m d 16).toNat ≠ 0 → Blk m.dmem d (fw m d 24) (8 * (fw m d 16).toNat)
+  ap : (fw m d 16).toNat ≠ 0 → Apart (fw m d 24) (8 * (fw m d 16).toNat) (fw m d 176) (32 * 2 ^ (argsOf m).ld)
 
 /-- Row `i`'s words in the rows' block at `p`. -/
 def RowsAt (dim : Nat) (d : DataMem) (p : BitVec 64) (i : Nat) : Prop :=

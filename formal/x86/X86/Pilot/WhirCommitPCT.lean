@@ -54,15 +54,15 @@ theorem tnums {SX k : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 296 ≤ SX
   have hrs := rowAt_succ (dim := (argsOf m).ld) (i := i) (by omega)
   have hra := rowAt_mono (dim := (argsOf m).ld) (i := i + 1) (by omega)
   have h0 : nRows (argsOf m).ld ≠ 0 := by omega
-  have hR := hI.nf.rbk h0
+  obtain ⟨hR, hle, ap⟩ := hI.nf.rows h0
   have rnw := hR.nw
   have hL := hI.nf.lb
   have lnw := hL.nw
-  have ap := hI.nf.ap h0
   unfold NoWrap at rnw lnw
   unfold Apart at ap
   have p2 := Nat.two_pow_pos (argsOf m).ld
-  refine ⟨h0, by omega, ?_, by omega, ?_, rnw, blk_out hpre hR (by omega), lnw, blk_out hpre hL (by omega), ap⟩
+  have ro := blk_out hpre hR (by omega)
+  refine ⟨h0, by omega, ?_, by omega, ?_, by omega, by omega, lnw, blk_out hpre hL (by omega), by omega⟩
   · unfold sE; rw [G_off, frame_nat hBn (by omega)]; omega
   · unfold rE; rw [toNat_add_ofNat _ _ (by omega)]
 
@@ -125,11 +125,12 @@ theorem turnCore {SX k : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 296 ≤
     omega_only [h, h1, h2, rn, pout, idx]
   have hlv : ∀ q, live st1.data.dmem q = live st.data.dmem q := MallocKit.live_eq hf fun i hi hx => by
     have e : (base + BitVec.ofNat 64 i).toNat = base.toNat + i := toNat_add_ofNat _ _ (by omega_only [g.b0, hi])
-    have rg' := (hI.nf.rbk N.h0).rg
+    obtain ⟨hR, hle, -⟩ := hI.nf.rows N.h0
+    have rg' := hR.rg
     unfold Apart at rg'
     rcases hx with hx | hx
     · rw [e] at hx; omega_only [hx, hi, sn, g.w0, g.wG, g.hB, g.hW, g.sp, hSX, j55]
-    · rw [e] at hx; omega_only [hx, hi, rn, rg', idx, g.b0]
+    · rw [e] at hx; omega_only [hx, hi, rn, rg', idx, g.b0, hle]
   have fwN : ∀ o jj, o + 8 ≤ 1152 → jj < 8 →
       (G m + BitVec.ofNat 64 o + BitVec.ofNat 64 jj).toNat = (B0 m).toNat + 16 + o + jj :=
     fun o jj ho hjj => frame_word_nat hBn ho hjj
@@ -152,7 +153,8 @@ theorem turnCore {SX k : Nat} {m : MachineData} (hpre : Pre SX m) (hSX : 296 ≤
       · exact .inl ((inW hpre (by omega)).mpr (by omega_only [hx, sn, g.hB, g.hW, g.sp, hSX, j55]))
       · refine .inr (.inr ?_)
         rw [rows_idx (p := fw m st.data.dmem 24) (q := q) (a := 0) (by omega_only [hx, rn])]
-        exact (hI.nf.rbk N.h0).fresh _ (by omega_only [hx, rn, idx, pnw]))
+        obtain ⟨hR, hle, -⟩ := hI.nf.rows N.h0
+        exact hR.fresh _ (by omega_only [hx, rn, idx, pnw, hle]))
     (fun pp hp jj hjj => fwX pp.1 (by
       simp only [etbl, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl <;> (dsimp only; omega)) (by

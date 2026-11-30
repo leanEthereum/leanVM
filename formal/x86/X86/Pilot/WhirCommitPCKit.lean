@@ -41,7 +41,8 @@ theorem NFix.keep {m : MachineData} {d d' : DataMem} (h : NFix m d) {X : BitVec 
   unfold NoWrap at bnw
   have e176 := e 176 (by unfold nfO; omega)
   have e24 := e 24 (by unfold nfO; omega)
-  refine ⟨fun l hl => ?_, ?_, ?_, ?_, fun t ht j hj => ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun h0 => ?_, fun h0 => ?_,
+  have e16 := e 16 (by unfold nfO; omega)
+  refine ⟨fun l hl => ?_, ?_, ?_, ?_, fun t ht j hj => ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun h0 => ?_,
     fun h0 => ?_⟩
   · rw [e _ (by unfold nfO; omega)]; exact h.hs l hl
   · rw [e _ (by unfold nfO; omega)]; exact h.rb
@@ -57,13 +58,20 @@ theorem NFix.keep {m : MachineData} {d d' : DataMem} (h : NFix m d) {X : BitVec 
   · rw [e _ (by unfold nfO; omega)]; exact h.ld
   · rw [e _ (by unfold nfO; omega)]; exact h.lw
   · rw [e _ (by unfold nfO; omega)]; exact h.ha
-  · rw [e _ (by unfold nfO; omega)]; exact h.rc
+  · rw [e16]; exact h.rc
+  · rw [e16]; exact h.cb
   · rw [e _ (by unfold nfO; omega)]; exact h.rl
-  · rw [e24]; exact h.rb0 h0
-  · rw [e24]
-    have hr := h.rbk h0
+  · rw [e24, e16]
+    have hr := h.rbk (by rwa [e16] at h0)
     exact ⟨hr.ne, hr.nw, hr.map.of_kept hk, hr.rg, hr.fresh, (hlv _).trans hr.lv⟩
-  · rw [e24, e176]; exact h.ap h0
+  · rw [e24, e176, e16]; exact h.ap (by rwa [e16] at h0)
+
+/-- The rows' block when there are rows: its capacity covers them. -/
+theorem NFix.rows {m : MachineData} {d : DataMem} (h : NFix m d) (h0 : nRows (argsOf m).ld ≠ 0) :
+    Blk m.dmem d (fw m d 24) (8 * (fw m d 16).toNat) ∧ 8 * nRows (argsOf m).ld ≤ 8 * (fw m d 16).toNat ∧
+      Apart (fw m d 24) (8 * (fw m d 16).toNat) (fw m d 176) (32 * 2 ^ (argsOf m).ld) := by
+  have := h.rc
+  exact ⟨h.rbk (by omega), by omega, h.ap (by omega)⟩
 
 omit [AllocModel] in
 /-- **The rows written** through a change off the rows' block. -/

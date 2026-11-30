@@ -76,7 +76,8 @@ theorem belowKeep {SX : Nat} {m : MachineData} (hpre : Pre SX m) (h16 : 16 ≤ S
   rw [hfw 24 (by omega)]
   refine hr.keep hf (fun o ho j hj hx => ?_) hi
   have h0 : nRows (argsOf m).ld ≠ 0 := by omega
-  exact blkX _ _ (hn.rbk h0) (by omega) (o + j) (by omega) (by simpa only [add_ofNat_add] using hx)
+  obtain ⟨hR, hle, -⟩ := hn.rows h0
+  exact blkX _ _ hR (by omega) (o + j) (by omega) (by simpa only [add_ofNat_add] using hx)
 
 /-- `F64::inv`'s table kept. -/
 theorem iv_keep {SX : Nat} {m d : MachineData} (hpre : Pre SX m) (hfx : Fx SX m d) :

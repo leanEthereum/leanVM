@@ -31,15 +31,15 @@ theorem pcTurn {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : Machine
   have rn := N.rn
   have hlt := hI.lt
   have hld := (ld_le hpre).1
-  have hR := hI.nf.rbk N.h0
+  obtain ⟨hR, hle, -⟩ := hI.nf.rows N.h0
   have hRn := hR.nw
   unfold NoWrap at hRn
   obtain ⟨sM, sN⟩ := part_ok hpre.wMap hpre.wNw hk (b := sE m (i + 1 + t)) (n := 8)
     (by omega_only [sn, g.hB, g.hW, g.sp, hSX]) (by omega_only [sn, g.hB, g.hW, g.sp, hSX, N.j55])
   have rM : Mapped st.data.dmem (rE m st.data.dmem (rowAt (argsOf m).ld i + t)) 8 :=
-    mapped_sub hR.map hR.nw (by omega_only [rn]) (by omega_only [rn, N.idx])
+    mapped_sub hR.map hR.nw (by omega_only [rn]) (by omega_only [rn, N.idx, hle])
   have rN : NoWrap (rE m st.data.dmem (rowAt (argsOf m).ld i + t)) 8 := by
-    unfold NoWrap; omega_only [rn, N.idx, hRn]
+    unfold NoWrap; omega_only [rn, N.idx, hRn, hle]
   have pout := N.pout
   have idx := N.idx
   have hmo := rowAt_mono (dim := (argsOf m).ld) (i := i) (by omega)
