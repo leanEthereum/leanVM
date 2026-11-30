@@ -83,7 +83,7 @@ WIDE = N + 1             # compile-time INTEGER arithmetic (`+ - * / **`);
 def main():
     buf = StackBuf(N)    # a constant is a plain literal: usable as a size,
     x = GEN ** N         # a `**` exponent, a stack/slice index, an operand,
-    assert log x < N     # an `assert log _ < _` bound, or a `Const` argument
+    assert log(x) < WIDE # an `assert log _ < _` bound, or a `Const` argument
     return
 ```
 
@@ -383,7 +383,7 @@ A proof-enforced inequality, in **3 instructions and no branch**: `XOR` for `x =
 
 ### Range checks: `assert log x < log Y` and `assert log x < k`
 
-The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30` (the largest memory size). The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack (four memory columns, so a memory of at most about `2^27` cells). `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
+The *range check in the exponent*: proves `x ∈ {g^0, g^1, …, g^{k-1}}`, i.e. `log_g(x) < k`. A compile-time bound is either `log GEN ** k` or a plain integer exponent `k`, with `1 ≤ k ≤ 2^30`. The gadget is sound at every memory size, and complete at the memory an honest prover announces, which holds every cell the run touches, the complement `g^{k-1-e}` included, as long as the run's committed witness fits the `2^30` stack. Three memory columns fit at `2^28` cells, but not at `2^29`; the other committed columns can limit a run sooner. `log x` and `log(x)` both parse; the parenthesized form is the valid-Python spelling, and its parentheses must close the side: `log(x) * 2` is rejected, Python reading it as `2·log x`. A bare `assert x < y` is rejected: field elements have no order, only their logs do.
 
 ```python
 assert log(x) < log(GEN ** 8)
@@ -399,7 +399,7 @@ Cost: **3 cycles** (leanVM's DEREF range-check trick, in the exponent) plus one 
 2. `MUL x·y` into the write-once cell holding `g^{k-1}`: the runner back-solves the complement `y = g^{k-1-e}` (the one unknown operand of a known product), and the double-write asserts `x·y = g^{k-1}`;
 3. `DEREF` through `y`: bounds the complement; a "negative" `k-1-e` would wrap to `≈ 2^64`, far beyond any memory size, so together `e ≤ k-1`.
 
-The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. A failing check surfaces at witness generation as the complement's `DEREF` panic ("not a small g-power … a failed range check").
+The two `DEREF` target cells are unconstrained touches, back-filled at the end of execution. If the exponent is at or past the bound, the complement is a negative power of `g` (`g^-1` when it equals the bound), and its `DEREF` returns an execution error during witness generation.
 
 A runtime bound written `c * GEN ** j` with `j ≥ 1` needs no `g^{-1}`: its target `c·g^{j-1}` is built directly (no instruction at all for `j = 1`), so a loop that hoists `last = n / GEN` and checks `assert log x < log(last * GEN)` pays 3 cycles a check. `assert_gpow(x)` is step 1 alone, one `DEREF`: `x = g^e` with `e` below the memory size, a lower bound with no upper one, for walks whose offsets only move forward.
 
@@ -488,7 +488,7 @@ A single hinted value needs no destination at all:
 
 ```python
 m = hint_witness("m")        # one value, bound to a name
-assert log m < 8             # still unconstrained: pin it
+assert log(m) < 8            # still unconstrained: pin it
 ```
 
 which is the one-line form of allocating a `StackBuf(1)`, filling a slice of it, and reading the cell back out, and costs exactly the same (nothing). Everything below about a stream's entries applies to it: each such binding pops one entry, whose length must be 1.
