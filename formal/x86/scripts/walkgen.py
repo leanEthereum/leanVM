@@ -16,7 +16,9 @@ paths, default 48), `--iters N` (fixed-point rounds, default 25), `--no-checks` 
 `--keep` (keep the scratch files in `.walkgen/`), `--no-unroll` (cut every loop head), `--unroll-fuel N` (directives
 a path may run when testing a loop for a constant trip count, default 6000), `--lean CMD` (default `lake env lean`),
 `--timeout S` (per Lean run), `--jobs N` (Lean processes at once, default 8), `--explore N` (alias rounds inside one
-Lean run, default 400), `--no-propagate` (no stack pointers carried between walks), `--quiet`, `--verbose`.
+Lean run, default 400), `--no-propagate` (no stack pointers carried between walks), `--no-split-calls` (keep walks
+that reach calls with different return addresses), `--split-rounds N` (at most N rounds of such splits, default 6),
+`--quiet`, `--verbose`.
 
 What it does:
 1. Parses `X86/Code/F/<Name>.lean` (one directive per line, each with its assembly as a `-- ` comment; `jumps`):
@@ -43,10 +45,17 @@ What it does:
    from every leaf that reaches its head:
    if every such run (its aliases explored too) ends within the fuel with few leaves, none stuck but at a `ud2` (the
    executor folded the exit test, a constant trip count), the cut goes and the walk unrolls the loop (`--no-unroll`
-   keeps every cut). A symbolic count runs out of fuel, so its cut stays.
+   keeps every cut). A symbolic count runs out of fuel, so its cut stays. Then each walk whose leaves are calls with
+   different return addresses (a walk environment has one return address) is split: it keeps one call and is cut at
+   each directive past which that call is out of reach but another is not (just after the branch that parts them;
+   the call kept is the one needing the fewest cuts, the walks this starts split likewise; never inside an unrolled
+   loop, else at the calls), and the fixed point runs again with the new walks, until no walk reaches two.
 4. Emits `sym_walk`s and one decided check per walk (`wX_ok`: each leaf state's changed registers, the callee-saved
    ones kept, each write as `loadSym`, `writesWithin`, `regions`), each fact read off Lean's evaluation, and a summary
-   (`.walkgen/<Name>.txt`: every walk's `Sym.probe` printout and the leaves left unexplained).
+   (`.walkgen/<Name>.txt`: every walk's `Sym.probe` printout and the leaves left unexplained; at its top the cuts the
+   split added, the walks still reaching several return addresses, and the regions that may overlap, which
+   `Env.WF.disjoint` forbids: an alias whose term is computed from a region's pointer, the stack's included, or a
+   label's address, and two aliases over one base, an unscaled register, load or variable).
 
 Leaves left unexplained (reported, never patched over): a stuck directive with no memory access (an unsupported
 instruction, an indirect jump or call through a value that is not a label: a jump table needs `withKnownTable` and a
@@ -498,6 +507,170 @@ def succ_walk(fn, u, cuts, first):
     if k in ("call", "icall"):
         return []
     return fn.succs(u)
+
+
+# ---------------------------------------------------------------- one return address per walk
+
+def call_dirs(w):
+    """The call directives `w`'s call leaves stop at (each returns to the directive after it)."""
+    return sorted({int(lf["stop"].split()[1]) - 1 for lf in (w.leaves or []) if lf["stop"].startswith("call ")})
+
+
+def walk_graph(fn, s, cuts):
+    """The successors of walk `s`'s start, and of each directive it runs through after it (a cut, a call, a return
+    end it)."""
+    first = succ_walk(fn, s, cuts, True)
+    succ, work = {}, list(first)
+    while work:
+        u = work.pop()
+        if u not in succ:
+            succ[u] = succ_walk(fn, u, cuts, False)
+            work.extend(succ[u])
+    return first, succ
+
+
+def call_reach(fn, s, first, succ, R, cuts):
+    """The calls of `R` each directive of the walk reaches, and those its start reaches."""
+    rc = {u: ({u} & R if u not in cuts else set()) for u in succ}
+    changed = True
+    while changed:
+        changed = False
+        for u, vs in succ.items():
+            new = rc[u].union(*(rc[v] for v in vs))
+            if new != rc[u]:
+                rc[u], changed = new, True
+    top = set().union(*(rc[v] for v in first)) | ({s} & R if fn.dirs[s].kind() in ("call", "icall") else set())
+    return rc, top
+
+
+def plan_split(fn, s, R, cuts, forbid, exhaustive=True, depth=0):
+    """Cuts after which walk `s` and the walks they start each reach at most one of the calls `R`: keep one call `c`
+    in the walk, cut at each directive past which `c` is out of reach but another call is not (just after the branch
+    that parts them). The call kept is the one needing the fewest cuts in all, the walks below choosing greedily; a
+    cut in `forbid` (inside an unrolled loop, RSP unknown) rules a choice out, and if every choice is ruled out the
+    cuts are at the calls but one."""
+    first, succ = walk_graph(fn, s, cuts)
+    rc, top = call_reach(fn, s, first, succ, R, cuts)
+    R = R & top
+    if len(R) <= 1:
+        return set()
+    edges = [(None, v) for v in first] + [(u, v) for u, vs in succ.items() for v in vs]
+    best = None
+    for c in sorted(R):
+        F = {v for u, v in edges if c in (top if u is None else rc[u]) and rc[v] and c not in rc[v]}
+        if not F or F & forbid:
+            continue
+        if best is not None and not exhaustive and len(F) >= len(best):
+            continue
+        new = set(F)
+        if exhaustive and depth < 12:
+            for v in sorted(F):
+                new |= plan_split(fn, v, rc[v], cuts | new, forbid, False, depth + 1)
+        if best is None or len(new) < len(best):
+            best = new
+    if best is None:
+        return set(sorted(R)[1:])
+    if not exhaustive and depth < 12:
+        for v in sorted(best):
+            best = best | plan_split(fn, v, R, cuts | best, forbid, False, depth + 1)
+    return best
+
+
+def split_forbid(fn, cuts, at):
+    """Where a new cut must not go: inside a loop a walk unrolls, at a directive whose RSP is unknown, a `div`, a
+    `rep`."""
+    bad = set()
+    for h in fn.back:
+        if h not in cuts:
+            bad |= loop_body(fn, h)
+    for i in fn.reach:
+        rsp = at[i][0]
+        if rsp is None or rsp[1] is None or fn.dirs[i].kind() in ("div", "rep"):
+            bad.add(i)
+    return bad
+
+
+def split_calls(fn, walks, cuts, at):
+    """New cuts for the walks reaching calls with different return addresses (a walk environment has one)."""
+    cs, new = set(cuts), set()
+    forbid = split_forbid(fn, cs, at)
+    for w in walks:
+        R = set(call_dirs(w))
+        if len(R) > 1:
+            add = plan_split(fn, w.start, R, cs, forbid)
+            new |= add
+            cs |= add
+    return sorted(new)
+
+
+def several_rets(walks):
+    return [(w.name, [c + 1 for c in call_dirs(w)]) for w in walks if len(call_dirs(w)) > 1]
+
+
+# ---------------------------------------------------------------- regions that may overlap
+
+def term_tree(s):
+    """A shortened `Sym` term as nested lists: `.bin .add .W64 (.reg .rdi) (.lit 8)` is
+    `['.bin', '.add', '.W64', ['.reg', '.rdi'], ['.lit', '8']]`."""
+    toks = re.findall(r'\(|\)|"[^"]*"|[^\s()]+', s)
+
+    def seq(i):
+        out = []
+        while i < len(toks) and toks[i] != ")":
+            if toks[i] == "(":
+                sub, i = seq(i + 1)
+                out.append(sub)
+            else:
+                out.append(toks[i])
+            i += 1
+        return out, i
+    return seq(0)[0]
+
+
+def tree_str(t):
+    return " ".join(("(%s)" % tree_str(x)) if isinstance(x, list) else x for x in t)
+
+
+def tree_ptrs(t):
+    """The regions (`.ptr r o`) and labels (`.label "l"`) a term's value is computed from."""
+    if not isinstance(t, list) or not t:
+        return
+    if t[0] == ".ptr" and len(t) > 1:
+        yield ("r", int(t[1]))
+    if t[0] == ".label" and len(t) > 1:
+        yield ("l", t[1].strip('"'))
+    for x in t[1:]:
+        yield from tree_ptrs(x)
+
+
+def summands(t):
+    if isinstance(t, list) and t[:3] == [".bin", ".add", ".W64"] and len(t) == 5:
+        return summands(t[3]) + summands(t[4])
+    return [t if isinstance(t, list) else [t]]
+
+
+def overlaps_of(w):
+    """Why `w`'s regions may overlap (`Env.WF.disjoint` then fails): an alias whose term is computed from a region's
+    pointer or a label's address lies inside that region; two aliases whose one unscaled register, load or variable
+    is the same (`p` and `p + 8 i`) may be one object."""
+    out = []
+    nb = 1 + len(w.lab)
+    labs = {l["label"]: 1 + k for k, l in enumerate(w.lab)}
+    trees = [term_tree(short(a["term"])) for a in w.aliases]
+    for k, t in enumerate(trees):
+        for kind, x in sorted(set(tree_ptrs(t))):
+            r = x if kind == "r" else labs.get(x)
+            if r is None:
+                continue
+            out.append("region %d (`%s`) lies inside region %d%s" % (nb + k, tree_str(t), r,
+                                                                     " (the stack)" if r == 0 else " (a label)"))
+    bases = [{tree_str(x) for x in summands(t) if x and x[0] in (".reg", ".load", ".var", ".label")} for t in trees]
+    for k in range(len(trees)):
+        for j in range(k):
+            if len(bases[k]) == 1 and bases[j] == bases[k]:
+                out.append("regions %d and %d (`%s`, `%s`) may overlap: both are `%s` plus an offset" % (
+                    nb + j, nb + k, tree_str(trees[j]), tree_str(trees[k]), min(bases[k])))
+    return out
 
 
 # ---------------------------------------------------------------- Lean text
@@ -1347,6 +1520,8 @@ def main():
     ap.add_argument("--lean", default="lake env lean")
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--no-split-calls", action="store_true")
+    ap.add_argument("--split-rounds", type=int, default=6)
     args = ap.parse_args()
     os.environ["PATH"] = os.path.expanduser("~/.elan/bin") + ":" + os.environ.get("PATH", "")
     code = os.path.join(args.root, "X86", "Code", "F", args.name + ".lean")
@@ -1363,7 +1538,8 @@ def main():
                 ctx["align"] = k.bit_length() - 1
         ctx["marginF"] = 0
     walks = initial_walks(fn, starts, at, aligned)
-    if not aligned and any(aligned_move(fn.dirs[i]) and fn.dirs[i].addrs for i in fn.reach):
+    align_all = not aligned and any(aligned_move(fn.dirs[i]) and fn.dirs[i].addrs for i in fn.reach)
+    if align_all:
         # an aligned vector move may reach the stack through a pointer kept in a register: the ABI's 16-byte RSP
         ctx["stack_align"] = True
         for w in walks:
@@ -1386,6 +1562,28 @@ def main():
             keep = set(cuts) | {0} | {i + 1 for i in fn.reach if fn.dirs[i].kind() in ("call", "icall", "div", "rep")}
             walks = [w for w in walks if w.start in keep]
             err = fixed_point(args, fn, walks, cuts, at, ctx, scratch)
+    multi0, added = several_rets(walks), []
+    for _ in range(0 if args.no_split_calls else args.split_rounds):
+        new = split_calls(fn, walks, cuts, at)
+        if not new:
+            break
+        if not args.quiet:
+            print("walks reaching calls with different return addresses: %s; cuts added %s" % (
+                [n for n, _ in several_rets(walks)], new), file=sys.stderr)
+        old = {w.start: walk_graph(fn, w.start, set(cuts)) for w in walks}
+        added += new
+        cuts = sorted(set(cuts) | set(new))
+        for w in walks:
+            if walk_graph(fn, w.start, set(cuts)) != old[w.start]:
+                w.aliases, w.lab = [], []
+        have = {w.start for w in walks}
+        fresh = initial_walks(fn, [s for s in new if s not in have], at, aligned)
+        for w in fresh:
+            w.stack_align = align_all and w.mode == "E" and not w.exit
+        walks = sorted(walks + fresh, key=lambda w: w.start)
+        err = fixed_point(args, fn, walks, cuts, at, ctx, scratch)
+    multi = several_rets(walks)
+    overl = [(w.name, o) for w in walks for o in overlaps_of(w)]
     out = args.out or os.path.join(args.root, "X86", "Pilot", "Gen%sWalks.lean" % fn.name)
     mod = emit(args, fn, walks, cuts, ctx, out, not args.no_checks)
     summary = []
@@ -1394,6 +1592,14 @@ def main():
         summary.append("FIXED POINT: " + err)
     for p in fn.problems:
         summary.append("frame: " + p)
+    if added:
+        summary.append("SPLIT CALLS: cuts %s added; walks reaching calls with different return addresses: %d before "
+                       "(%s), %d after" % (added, len(multi0), ", ".join(n for n, _ in multi0), len(multi)))
+    for n, rs in multi:
+        summary.append("SEVERAL RETURN ADDRESSES: %s reaches calls returning to %s (a walk environment has one: cut "
+                       "between them, `--cuts`)" % (n, ", ".join(map(str, rs))))
+    for n, o in overl:
+        summary.append("OVERLAPPING REGIONS (Env.WF.disjoint): %s: %s" % (n, o))
     for w in walks:
         summary.append("\n== %s from %d (%d leaves)" % (w.name, w.start, len(w.leaves or [])))
         for lf in (w.leaves or []):
@@ -1415,9 +1621,17 @@ def main():
     with open(sfile, "w") as f:
         f.write("\n".join(summary) + "\n")
     unexp = sum(len(w.unexplained) for w in walks)
-    print("%s: wrote %s (%d walks, %d leaves, %d unexplained)%s; summary %s" % (
-        fn.name, out, len(walks), sum(len(w.leaves or []) for w in walks), unexp,
+    extra_info = ""
+    if multi:
+        extra_info += ", %d walks with several return addresses" % len(multi)
+    if overl:
+        extra_info += ", %d walks with overlapping regions" % len({n for n, _ in overl})
+    print("%s: wrote %s (%d walks, %d leaves, %d unexplained%s)%s; summary %s" % (
+        fn.name, out, len(walks), sum(len(w.leaves or []) for w in walks), unexp, extra_info,
         "" if built is None else (", built" if built else ", BUILD FAILED"), sfile))
+    if added:
+        print("  split calls: %d cuts added %s; walks with several return addresses %d before, %d after" % (
+            len(added), added, len(multi0), len(multi)))
     if err:
         print("  " + err.split("\n")[0])
     if not args.keep:
@@ -1425,7 +1639,7 @@ def main():
             os.remove(scratch)
         except OSError:
             pass
-    return 0 if (not err and unexp == 0 and built is not False) else 1
+    return 0 if (not err and unexp == 0 and not multi and built is not False) else 1
 
 
 if __name__ == "__main__":
