@@ -100,16 +100,18 @@ variable [XHost]
 /-- `G_SPILL` in this function's constant pool. -/
 def T280 : BitVec 64 := (Labels.label PSumWalks.tL).toBitVec
 
-/-- **The precondition**: the stack, aligned as at a call; the loaded image apart from what the call writes and the
-entry's blocks; the reduction tables (this function's, `field::mul`'s, `fold`'s) aligned, not wrapping, apart from the
-registry, the round constants not wrapping; `width` positive, `32 width` a size; nothing held and at most four scalars
-pending; the slot, the prover state (280 bytes) and the two headers data memory, not wrapping; `a`, `b` and the
-prover state's vectors well formed; the written ranges and the entry's blocks pairwise apart; the hints' bytes data
-memory outside them; `a` shorter than `2^56`, the stream far from `2^58` after the rounds' pushes. -/
+/-- **The precondition**: the stack, aligned as at a call, apart from the registry; the loaded image apart from what
+the call writes and the entry's blocks; the reduction tables (this function's, `field::mul`'s, `fold`'s) aligned, not
+wrapping, apart from the registry, the round constants not wrapping; `width` positive, `32 width` a size; nothing held
+and at most four scalars pending; the slot, the prover state (280 bytes) and the two headers data memory, not
+wrapping; `a`, `b` and the prover state's vectors well formed; the written ranges and the entry's blocks pairwise
+apart; the hints' bytes and the hints' block data memory outside them; `a` shorter than `2^56`, the stream far from
+`2^58` after the rounds' pushes. -/
 structure Pre (m : MachineData) : Prop where
   sp : stack + KS ≤ (rspOf m).toNat
   sM : Mapped m.dmem (Stack m).1 (Stack m).2
   sN : NoWrap (Stack m).1 (Stack m).2
+  sG : Apart (Stack m).1 (Stack m).2 base size
   al : (rspOf m).toNat % 16 = 8
   df : m.df = false
   img : X86.Code.ImageLoaded m
@@ -126,6 +128,8 @@ structure Pre (m : MachineData) : Prop where
   psOk : PSOk m.dmem (psP m)
   sep : Sep (wrL m ++ blk0L m)
   hk : ∀ q, MkBytes m.dmem (psP m) q → (m.dmem.get? q).isSome ∧ ¬InAny (wrL m ++ blk0L m) q
+  mkB : ∀ q, InRange (blkR m.dmem (at' (psP m) 256) 24).1 (blkR m.dmem (at' (psP m) 256) 24).2 q →
+    (m.dmem.get? q).isSome ∧ ¬InAny (wrL m ++ blk0L m) q
   aLen : lenAt m.dmem (aV m) < 2 ^ 56
   fitS : lenAt m.dmem (sV m) + 2 * lenAt m.dmem (aV m) + 4 < 2 ^ 58
 

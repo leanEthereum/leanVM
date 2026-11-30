@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Spec.CallFrame
 public import X86.Sym.Div
 public import X86.Pilot.LayerMulAdd
 public import X86.Code.F.Sumcheck_product_sumcheck
@@ -271,6 +272,18 @@ theorem w218_ok : (csOk w218.S0 && keeps w218.S0 [.rbx, .rcx, .rdx, .rsi, .rdi, 
     loadSym w218.S1.mem 0 216 8 == .load 0 216 8 &&
     writesWithin w218.S1 [(2, 0, 24), (4, 0, 72)] && w218.S1.regions == [232, 16, 24, 24, 72]) = true := by
   decide +kernel
+
+theorem w32_d : (divState .W64 .r9 w32.S0).isSome = true := by decide +kernel
+theorem w39_d : (divState .W64 .r9 w39.S0).isSome = true := by decide +kernel
+theorem div_dx : (w32.S0.getR (.low .rdx .W64) == some (.lit 0) &&
+    w32.S0.getR (.low .r9 .W64) == some (.load 0 56 8) && w39.S0.getR (.low .rdx .W64) == some (.lit 0) &&
+    w39.S0.getR (.low .r9 .W64) == some (.load 0 56 8)) = true := by
+  decide +kernel
+
+/-- The exit's pops: the saves at region offsets 168 to 208. -/
+def pops : List (Reg64 × Nat) := [(.rbx, 168), (.r12, 176), (.r13, 184), (.r14, 192), (.r15, 200), (.rbp, 208)]
+
+theorem w218_pops : X86.popsOk w218.S1 0 pops = true := by decide +kernel
 
 end
 

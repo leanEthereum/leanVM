@@ -202,13 +202,13 @@ structure At142 (k : Nat) (m : MachineData) (g : G) (st : MachineState) : Prop w
 
 /-! ## The round's polynomial and challenge -/
 
-/-- **Back from `mul(scale, zero)`** (147): it in RBP:R13, `infinity` in R12:RBX, `scale.lo` in R15. -/
+/-- **Back from `mul(scale, zero)`** (147): it in RAX:RDX, `infinity` in R12:RBX, `scale.lo` in R15. -/
 structure At147 (k : Nat) (m : MachineData) (g : G) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 147)
   rd : Rd m g st
   tr : Tr m st.data.dmem (restG m g) (2 * g.pt.length)
-  rbp : reg st.data .rbp = (c0 m g).1
-  r13 : reg st.data .r13 = (c0 m g).2
+  rax : reg st.data .rax = (c0 m g).1
+  rdx : reg st.data .rdx = (c0 m g).2
   r12 : reg st.data .r12 = (sm m g).2.1
   rbx : reg st.data .rbx = (sm m g).2.2
   r15 : reg st.data .r15 = sc0 m
