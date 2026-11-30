@@ -93,7 +93,7 @@ theorem otsLeaf_id (seed : PublicParameter) (L : Layer) (tree : TreeIndex) (leaf
     (msg : Digest) (c : EncodingCounter) (vals : ChainIndex → Digest) :
     Id.run (Verification.otsLeaf (m := Id) LeanVM.Semantics.keccakF1600 seed L tree leaf msg c
       vals) =
-      if TargetSum.sum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128 then
+      if digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128 then
         some (Id.run (Verification.addressedHash (m := Id) LeanVM.Semantics.keccakF1600 seed
           (makeAddress L.val tree.val .wotsPublicKey leaf.val 0 0)
           (digestsPayload fun i ↦ Id.run (Verification.chainWalk (m := Id)
@@ -106,7 +106,7 @@ theorem otsLeaf_id (seed : PublicParameter) (L : Layer) (tree : TreeIndex) (leaf
       encDigest seed L tree leaf msg c := rfl
   simp only [Verification.otsLeaf, Verification.encode, Id.run_bind, Id.run_pure, he,
     TargetSum.decodeDigest, TargetSum.Valid, targetSum]
-  by_cases h : TargetSum.sum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128
+  by_cases h : digitSum (TargetSum.base2bDigits (encDigest seed L tree leaf msg c)) = 128
   · simp only [h, ite_true, Id.run_bind, Id.run_pure, sequenceFin_id]
     rfl
   · simp only [h, ite_false]

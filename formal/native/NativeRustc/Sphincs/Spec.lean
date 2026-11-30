@@ -165,7 +165,7 @@ theorem wotsLeaf_eq (seed : PublicParameter) (layer : Layer) (tree : TreeIndex)
   rw [encodeDigest_eq seed layer tree leaf hl ht hf msg hc, codeword_eq]
   generalize Native.SphincsVerifier.encDigest seed layer tree leaf msg c' = D
   unfold TargetSum.Valid targetSum
-  by_cases hv : TargetSum.sum (TargetSum.base2bDigits D) = 128
+  by_cases hv : HashSig.digitSum (TargetSum.base2bDigits D) = 128
   · rw [ite_eq_left hv, ite_eq_left hv]
     have hends : ((List.range 64).map fun i ↦ chain (littleEndianBytes 16 seed) key i
         ((digits (beNat (le16 D))).getD i 0).toNat (3 - ((digits (beNat (le16 D))).getD i 0).toNat)

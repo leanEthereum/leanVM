@@ -55,7 +55,7 @@ theorem mdWords_bytes (R seed root : BitVec 128) (m : BitVec 256) {c : Nat} (hc 
 
 /-- Digest call `c`'s lanes. -/
 def mdLanes (pk : _root_.Sphincs.PublicKey) (R : BitVec 128) (m : BitVec 256) (c : Nat) :
-    LeanVM.Protocol.Digest :=
+    LeanVM.Protocol.Digest256 :=
   keccak256 ((wordsBytes (mdWords R pk.publicSeed pk.root m c)).take 84)
 
 /-- Lane `k mod 4` of digest call `k / 4`. -/

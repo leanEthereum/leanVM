@@ -59,8 +59,8 @@ theorem codeword_eq (D : Digest) :
     codeword (le16 D) =
       if TargetSum.Valid (TargetSum.base2bDigits D) then some (digits (beNat (le16 D))) else none := by
   have hsum : ((digits (beNat (le16 D))).map UInt8.toNat).sum =
-      TargetSum.sum (TargetSum.base2bDigits D) := by
-    rw [digits, List.map_map, sum_map_range, TargetSum.sum]
+      HashSig.digitSum (TargetSum.base2bDigits D) := by
+    rw [digits, List.map_map, sum_map_range, HashSig.digitSum]
     rw [← Fin.sum_univ_eq_sum_range (fun i ↦ (UInt8.toNat ∘ fun i ↦
       UInt8.ofNat (beNat (le16 D) >>> (2 * (63 - i)) &&& 3)) i) 64]
     refine Finset.sum_congr rfl fun i _ ↦ ?_

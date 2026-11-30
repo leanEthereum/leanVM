@@ -1,0 +1,134 @@
+name = "native"
+version = "0.1.0"
+defaultTargets = ["Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "NativeRustcArmCode", "NativeRustcX64Code"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+# Kraken's `[Labels]` has no parameters; the loaded program supplies its instance.
+weak.linter.concreteInstances = false
+
+[[require]]
+name = "statement"
+path = "../Statement"
+
+[[require]]
+name = "fast_fields"
+path = "../fast_fields"
+
+[[require]]
+name = "lean-vm"
+path = "../lean_vm"
+
+[[require]]
+name = "Kraken"
+git = "https://github.com/kevaundray/kraken"
+rev = "6930e39c710ac5e5307612e985f97520858023ab"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio.git"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+[[input_file]]
+name = "rustcArmInputs"
+path = "rustc/asm/signatures-aarch64.s"
+
+[[input_file]]
+name = "rustcX64Inputs"
+path = "rustc/asm/signatures-x86_64.s"
+
+[[lean_lib]]
+name = "RustcIngest"
+globs = ["RustcIngest.+"]
+
+# Model facts shared by the rustc proofs, without a compiler or intermediate machine.
+[[lean_lib]]
+name = "Native"
+globs = ["Native.+"]
+
+[[lean_lib]]
+name = "NativeRustc"
+globs = ["NativeRustc.+"]
+
+# Each architecture uses its own Kraken semantics and symbolic executor.
+# Proof globs exclude Code, whose libraries attach the assembly dependencies.
+[[lean_lib]]
+name = "NativeRustcArm"
+globs = [
+  "NativeRustcArm",
+  "NativeRustcArm.Basic",
+  "NativeRustcArm.Data",
+  "NativeRustcArm.Host",
+  "NativeRustcArm.Restrict",
+  "NativeRustcArm.Hasher.+",
+  "NativeRustcArm.KeccakF.+",
+  "NativeRustcArm.LayerRead.Glue",
+  "NativeRustcArm.Mem.+",
+  "NativeRustcArm.Rodata",
+  "NativeRustcArm.Spec.+",
+  "NativeRustcArm.Sphincs",
+  "NativeRustcArm.SphincsVerify.+",
+  "NativeRustcArm.Sym.+",
+  "NativeRustcArm.Sym",
+]
+
+[[lean_lib]]
+name = "NativeRustcX64"
+globs = [
+  "NativeRustcX64",
+  "NativeRustcX64.Basic",
+  "NativeRustcX64.Data",
+  "NativeRustcX64.Got",
+  "NativeRustcX64.Restrict",
+  "NativeRustcX64.Hasher.+",
+  "NativeRustcX64.KeccakF.+",
+  "NativeRustcX64.LayerRead.Glue",
+  "NativeRustcX64.Mem.+",
+  "NativeRustcX64.Mem",
+  "NativeRustcX64.Rodata",
+  "NativeRustcX64.Spec.+",
+  "NativeRustcX64.Sphincs",
+  "NativeRustcX64.SphincsVerify.+",
+  "NativeRustcX64.Sym.+",
+  "NativeRustcX64.Sym",
+]
+
+[[lean_lib]]
+name = "NativeRustcArmCode"
+roots = ["NativeRustcArm.Code"]
+globs = ["NativeRustcArm.Code.*"]
+needs = ["@/rustcArmInputs"]
+
+[[lean_lib]]
+name = "NativeRustcX64Code"
+roots = ["NativeRustcX64.Code"]
+globs = ["NativeRustcX64.Code.*"]
+needs = ["@/rustcX64Inputs"]
+
+[[lean_exe]]
+name = "print-rustc-code-arm"
+root = "PrintRustcCodeArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "print-rustc-code-x64"
+root = "PrintRustcCodeX64"
+srcDir = "cli"

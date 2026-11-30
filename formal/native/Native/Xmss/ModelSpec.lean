@@ -204,9 +204,9 @@ theorem digitSumW_toNat (D : W2) : ∀ n, n ≤ 58 →
 /-- **`codewordW` is `Codeword.Valid`.** -/
 theorem codewordW_iff (D : W2) : codewordW D = true ↔ Codeword.Valid (toDigest D) := by
   obtain ⟨hs, -⟩ := digitSumW_toNat D 58 le_rfl
-  have hsum : Codeword.sum (digestDigits (toDigest D)) =
+  have hsum : HashSig.digitSum (digestDigits (n := chainCount) (toDigest D)) =
       ∑ i ∈ Finset.range 58, (digitW D i).toNat := by
-    rw [Codeword.sum]
+    rw [HashSig.digitSum]
     simp only [digestDigits_toDigest D (n := chainCount) (by decide)]
     exact Fin.sum_univ_eq_sum_range (fun i ↦ (digitW D i).toNat) 58
   have h1 := D.1.toNat_lt

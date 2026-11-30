@@ -79,7 +79,7 @@ theorem foldr_wordBytes (w : UInt64) (acc : Nat) :
     norm_num
 
 /-- **The little-endian number of a digest's bytes** is the sum of its words. -/
-theorem foldr_digestBytes (D : LeanVM.Protocol.Digest) :
+theorem foldr_digestBytes (D : LeanVM.Protocol.Digest256) :
     (digestBytes D).foldr (fun b acc ↦ b.toNat + 256 * acc) 0 =
       ∑ i : Fin 4, D[i].toNat * 2 ^ (64 * i.val) := by
   obtain ⟨⟨l⟩, hl⟩ := D
@@ -91,7 +91,7 @@ theorem foldr_digestBytes (D : LeanVM.Protocol.Digest) :
     ring
 
 /-- The low 128 bits of the little-endian number of a digest's words are its first two words. -/
-theorem truncateHash_sum (D : LeanVM.Protocol.Digest) :
+theorem truncateHash_sum (D : LeanVM.Protocol.Digest256) :
     truncateHash (BitVec.ofNat 256 (∑ i : Fin 4, D[i].toNat * 2 ^ (64 * i.val))) =
       BitVec.ofNat 128 (D[0].toNat + 2 ^ 64 * D[1].toNat) := by
   apply BitVec.eq_of_toNat_eq

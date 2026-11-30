@@ -39,7 +39,7 @@ theorem le16_ofWords (lo hi : UInt64) : le16 (ofWords lo hi) = wordsBytes [lo, h
   rw [littleEndianBytes_16, digestLo_ofWords, digestHi_ofWords]
 
 /-- The first 16 bytes of a Keccak-256 digest are its first two words'. -/
-theorem take16_digestBytes (D : LeanVM.Protocol.Digest) :
+theorem take16_digestBytes (D : LeanVM.Protocol.Digest256) :
     (digestBytes D).take 16 = wordsBytes [D[0], D[1]] := by
   rw [show digestBytes D = wordsBytes D.toList from rfl, show (16 : Nat) = 8 * 2 from rfl,
     take_wordsBytes]
