@@ -2,6 +2,7 @@ module
 
 public import X86.Spec.Kit
 public import X86.Code.F.Deferred_bytecode_sums
+public import X86.Code.F.New_call_15
 public meta import X86.Code.F.Deferred_bytecode_sums
 public meta import X86.Sym
 
@@ -214,6 +215,9 @@ theorem w88_ok : (csOk w88.S0 && keeps w88.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8
     loadSym w88.S1.mem 0 32 8 == .ptr 0 104 && loadSym w88.S1.mem 0 24 8 == .ptr 0 88 &&
     loadSym w88.S1.mem 0 16 8 == .ptr 0 96 && writesWithin w88.S1 [(0, 8, 56)] &&
     w88.S1.regions == [240]) = true := by
+  decide +kernel
+
+theorem w88_rsi : (w88.S1.reg .rsi == some (.un .trunc .W32 (.label X86.Code.F.New_call_15.sym))) = true := by
   decide +kernel
 
 theorem w104_ok : (keeps w104.S0 [.rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r14, .r15] &&

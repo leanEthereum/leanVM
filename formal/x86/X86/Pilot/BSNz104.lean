@@ -50,7 +50,7 @@ theorem fe_post {k D : Nat} {m : MachineData} (hpre : Pre D m) {w bb : BitVec 64
   have hl1 : ∀ q, live st1.data.dmem q = live st.data.dmem q := live_frame hpre hf1B
   have hc72 : word st.data.dmem (B m + BitVec.ofNat 64 72) = w := h.clo _ (.head _)
   obtain ⟨hw0, hw16, -, hnz, hso, hsv⟩ := hq
-  obtain ⟨hne, -, hF, hzero, hA⟩ := hnz (by rw [hn1]; decide)
+  obtain ⟨hne, hal16, hF, hzero, hA⟩ := hnz (by rw [hn1]; decide)
   rw [hn1] at hF hzero hA
   have hk2 : Kept st1.data.dmem st2.data.dmem := hsv.2.1
   have haq : ∀ q n, NBlk m q n st.data.dmem → 0 < n → Apart (FromElemZ.blk st1.data st2.data) 32768 q n :=
@@ -121,7 +121,7 @@ theorem fe_post {k D : Nat} {m : MachineData} (hpre : Pre D m) {w bb : BitVec 64
       fun b h1' h2' t ht j hj => (hwq _ _ (hsl.bk b h1' h2') (by decide) _ (by omega_only [ht, hj])).trans
         (hsl.val b h1' h2' t ht j hj), hsl.ap, hsl.apW, hsl.apB⟩,
     ⟨NBlk.of_fresh hkm hF hne hA.1, haq _ _ h.wts.bk hnw, haq _ _ hbk hbn,
-      fun b _ h2' => haq _ _ (hsl.bk b (Nat.zero_le _) h2') (by decide)⟩,
+      fun b _ h2' => haq _ _ (hsl.bk b (Nat.zero_le _) h2') (by decide), hal16⟩,
     fun t ht j hj => hzero t ht j hj, (hfw 72 (by decide) (by decide)).trans hc72, hbp, h12, h13, hbx⟩
   · refine ((h.nf.fr.trans hf1B).trans hso).mono fun q hq => ?_
     rcases hq with ((hq | hq | hq) | hq) | hq | hq | hq | hq

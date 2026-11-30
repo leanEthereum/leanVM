@@ -92,13 +92,14 @@ def AccV (a : BitVec 64) (d : DataMem) (c : Nat → Nat → BitVec 64) : Prop :=
 /-- The accumulator after the blocks `< b`. -/
 def accP (m : MachineData) (b t j : Nat) : BitVec 64 := NC15Model.xs b fun b' => slotB m b' t j
 
-/-- The accumulator's block `a`, live, apart from the weights, `bb` and the slots from `lo` on. -/
+/-- The accumulator's block `a`, live, 16-byte aligned, apart from the weights, `bb` and the slots from `lo` on. -/
 structure AccB (m : MachineData) (w bb : BitVec 64) (sp : Nat → BitVec 64) (a : BitVec 64) (d : DataMem) (lo : Nat) :
     Prop where
   bk : NBlk m a 32768 d
   apW : Apart a 32768 w (16 * nW m)
   apB : Apart a 32768 bb (24 * nB m)
   apS : ∀ b, lo ≤ b → b < nB m → Apart a 32768 (sp b) 32768
+  al : a.toNat % 16 = 0
 
 /-- The result's elements `< t`: element `t'`'s words `sumW m t'`. -/
 def ResV (m : MachineData) (r : BitVec 64) (d : DataMem) (t : Nat) : Prop :=

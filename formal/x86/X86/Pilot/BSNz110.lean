@@ -28,7 +28,7 @@ theorem Slots.same {m : MachineData} {w bb : BitVec 64} {sp : Nat → BitVec 64}
 theorem AccB.same {m : MachineData} {w bb : BitVec 64} {sp : Nat → BitVec 64} {a : BitVec 64} {d d' : DataMem}
     {lo : Nat} (h : AccB m w bb sp a d lo) (hk : Kept d d') (hl : ∀ q, live d' q = live d q) :
     AccB m w bb sp a d' lo :=
-  ⟨h.bk.keep hk (hl _), h.apW, h.apB, h.apS⟩
+  ⟨h.bk.keep hk (hl _), h.apW, h.apB, h.apS, h.al⟩
 
 theorem Wts.same {m : MachineData} {w : BitVec 64} {d d' : DataMem} (h : Wts m w d) (hw : ∀ a, word d' a = word d a)
     (hk : Kept d d') (hl : ∀ q, live d' q = live d q) : Wts m w d' :=

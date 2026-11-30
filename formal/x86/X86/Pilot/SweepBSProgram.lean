@@ -12,6 +12,7 @@ public import X86.Pilot.BSNzRest
 public import X86.Pilot.BSNzRest2
 public import X86.Pilot.BSNzRest3
 public import X86.Pilot.BSNzRest4
+public import X86.Pilot.BSNzAll
 public import X86.Pilot.SdTail
 public import X86.Code.F.Deferred_bytecode_sums
 public import X86.Code.F.New_call_15
@@ -23,10 +24,9 @@ public import X86.Code.Placed
 `deferred::bytecode_sums::<StableProver>` (`Deferred_bytecode_sums`) by `BS.spec_of_steps`: its proved callees
 (`eq_table_serial`, `from_iter`, `__rust_alloc`, `from_elem`, both `reserve`s, `try_map`) discharged by their program
 theorems, the pool task `New_call_15` by `combineRowsTask` (its `Post` keeps the registry's entries), libc's allocator
-succeeding; the entry, the point's scan and the zero point's branch proved (`BS.entry`, `BS.scan`, `BS.read`,
-`BS.zeroOk`). Left as hypotheses: `dispatch`'s contract for allocating families (the pool) and the nonzero point's
-branch (`BS.NonzeroOk`); `bytecodeSumsNz` takes the branch's steps not yet proved instead (`BS.NzRest`: its first,
-`eq_table_serial`, is `BS.nz22`).
+succeeding; every step proved (`BS.entry`, `BS.scan`, `BS.read`, `BS.zeroOk`, `BS.nonzeroOk'`). `bytecodeSums'` is
+the contract given `dispatch`'s contract for allocating families (the pool) and `Sd.TopOk`; the earlier theorems take
+the steps then left as hypotheses.
 -/
 
 namespace X86.Pilot
@@ -95,6 +95,14 @@ theorem bytecodeSumsNz3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hl
     (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest3 X86.Code.F.Deferred_bytecode_sums.offset D) :
     Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
   bytecodeSums h hlibc hd hs.nonzeroOk
+
+/-- **`aggregation::deferred::bytecode_sums::<StableProver>`**, every step proved: its contract at its address in the
+program, given `dispatch`'s contract for allocating families and no live block ending at the top of the address space
+(`Sd.TopOk`). -/
+theorem bytecodeSums' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk)
+    {D : Nat} (hd : DispatchAlloc.ADispatchSpec D) :
+    Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
+  bytecodeSums h hlibc hd (BS.nonzeroOk' htop)
 
 end
 
