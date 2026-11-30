@@ -33,6 +33,9 @@ Everything else exists once, leaves first:
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
 - `bench/`: the benchmark CLI, `leanvm-bench`.
+- `CONTRIBUTING.md`: what a contribution must meet, for people and agents.
+- `WRITING.md`: how to write prose, from a doc comment to a review comment.
+- `.agents/skills/`: the skills ("Skills" below), with stubs in `.claude/skills/` for Claude Code.
 - `bindings/`: language bindings of the schemes and aggregation. A separate Cargo workspace: run cargo from `bindings/`, see `bindings/README.md`.
 - `doc/leanvm/`: the LaTeX spec. `cd doc/leanvm && latexmk -pdf main.tex` builds into the gitignored `.build/` (delete it if latexmk fails oddly). Sections `body/01` to `10`, annexes `a` (ring switching), `b` (PCS), `c` (Keccak GKR), `d` (NTT). Run `make-drafts.sh` after adding, renaming or renumbering a section.
 - `doc/lean_xmss/`, `doc/lean_sphincs/`: the schemes' specs.
@@ -163,14 +166,22 @@ The guest:
 
 ## Writing conventions
 
-- One symbol, one meaning across the leanVM document, defined in `preamble/macros.tex`. Check a letter is free first. A sumcheck challenge is `\fc`, `\rho` is the rate.
-- Doc labels are an API: crates cite `thm:rbr`, `lem:colweight` and section labels. `body/NN-*.tex` prefixes match section numbers.
-- Comments only where necessary, and concise.
-- No measurement in a comment, a doc comment or this file. It goes in the commit message.
-- No em-dashes or en-dashes in prose. Never hard-wrap prose in Markdown or LaTeX.
+- Prose follows [`WRITING.md`](WRITING.md): the specification's symbols and labels (`M1` to `M4`, `D3`), comments (`D1` to `D5`, Rust `R1` and `R2`, Lean `F1` to `F4`), claims and measurements (`C1` to `C9`), punctuation and wrapping (`P1` to `P5`). The rules most often missed: no em-dashes or en-dashes, no hard-wrapped prose, no measurement in code, comments or this file, no history in reference text.
+- `python3 -I scripts/check-writing.py --base origin/main` (or the branch a stacked pull request targets) suggests where `WRITING.md`'s rules may apply, in Markdown and Lean comments. `.github/workflows/writing.yml` runs it on every pull request and never fails on a suggestion.
 - Commit only tests useful against future regressions.
 - Never commit what a script can write: gitignore it and generate it before use, as `formal/.gitignore` does. Except what cargo reads before any script runs: `generate.sh`'s output, which CI checks. CI fails a pull request that adds a file over 1 MiB or commits an ignored one (`size.yml`).
 - `formal/`'s Lean build is most of CI's time (a cold build on a 4-core runner, at every push), so build time matters, but never at the price of the proofs' quality: keep proofs readable, structured and maintainable first, and take a speedup only where it keeps them so. A proof or a generator that adds kernel or elaboration work is a cost, reviewed like a regression; a speedup that makes proofs obscure, duplicated or fragile is one too. Before writing proofs read `formal/AGENTS.md`'s "Build time" and `formal/notes/kernel-cost.md`, and compare a change's instructions in `.lake/lake-build.tsv` before and after.
+
+## Skills
+
+Procedures for agents, in `.agents/skills/` (plain Markdown, for any agent), with stubs in `.claude/skills/`:
+
+| task | skill |
+| --- | --- |
+| make a branch ready for review: scope, companion changes, gates, versions, title and description | `make-pr-ready` |
+| review a pull request or a branch, your own included | `review-pr` |
+| change the protocol: the specification, both trees, the three verifiers, `formal/`, `PROTOCOL_VERSION` | `protocol-change` |
+| write or revise prose, from a doc comment to a review comment | `write-technical-prose` |
 
 ## Env knobs
 
