@@ -158,7 +158,7 @@ theorem pdS2 {SX k : Nat} (hp : Placed code k) (hSX : 296 ≤ SX) {m : MachineDa
       rw [tzE, lirE, sub32_63 hll (by omega)]
     have hpw : (argsOf m).rw * 2 ^ ((argsOf m).ld - (argsOf m).lir) ≤ (argsOf m).cwLen := by
       rw [cn.cl]; exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) (by omega))
-    refine ⟨hpc1, ⟨hfx1, hmf1, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, fun w hw => ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨hpc1, QF.q2 ⟨hfx1, hmf1, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, fun w hw => ?_, ?_, ?_, ?_, ?_⟩
     · exact (reg_of hm1 rsp5).trans ((eval_ptr (sz := 1168) rfl 16).trans (G_B0 m).symm)
     · rw [kw 200 (by omega) (by omega)]; exact hq.nl
     · rw [r15]

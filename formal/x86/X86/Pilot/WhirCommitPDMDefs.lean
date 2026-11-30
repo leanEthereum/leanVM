@@ -27,20 +27,6 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel
 section
 variable [XHost] [AllocModel]
 
-/-- **What the cuts past the blocks keep**: `Fx` but the reused argument words. -/
-structure Fx2 (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
-  cf : CallFrame m (G m) (ws m) d
-  fr : SameOutside m.dmem d.dmem (Xf SX m)
-  lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
-  w192 : fw m d.dmem 192 = reg m .rcx
-  w280 : fw m d.dmem 280 = outOf m
-
-omit [XHost] in
-theorem Fx.fx2 {SX : Nat} {m d : MachineData} (h : Fx SX m d) : Fx2 SX m d := by
-  refine ⟨h.cf, h.fr, h.lv, ?_, ?_⟩
-  · exact h.ew (192, reg m .rcx) (by unfold etbl; simp)
-  · exact h.ew (280, outOf m) (by unfold etbl; simp)
-
 /-- Level `t`'s block in the levels at `lp`. -/
 def lvP (d : DataMem) (lp : BitVec 64) (t : Nat) : BitVec 64 := word d (lp + BitVec.ofNat 64 (24 * t + 8))
 

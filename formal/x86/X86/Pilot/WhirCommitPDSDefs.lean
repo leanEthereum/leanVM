@@ -68,6 +68,56 @@ structure QF (SX : Nat) (m : MachineData) (st : MachineState) : Prop where
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (argsOf m).items
   r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 9223372036854775800
 
+/-- **What the cuts past `top_layers` keep**: `Fx` but the reused argument words. -/
+structure Fx2 (SX : Nat) (m : MachineData) (d : MachineData) : Prop where
+  cf : CallFrame m (G m) (ws m) d
+  fr : SameOutside m.dmem d.dmem (Xf SX m)
+  lv : ∀ q, (m.dmem.get? q).isSome → live d.dmem q = live m.dmem q
+  w192 : fw m d.dmem 192 = reg m .rcx
+  w280 : fw m d.dmem 280 = outOf m
+
+omit [XHost] in
+theorem Fx.fx2 {SX : Nat} {m d : MachineData} (h : Fx SX m d) : Fx2 SX m d := by
+  refine ⟨h.cf, h.fr, h.lv, ?_, ?_⟩
+  · exact h.ew (192, reg m .rcx) (by unfold etbl; simp)
+  · exact h.ew (280, outOf m) (by unfold etbl; simp)
+
+/-- **`MFix` but `log_domain`'s frame word** (`G + 64`, reused by `top_layers`). -/
+structure MFix2 (m : MachineData) (d : DataMem) : Prop where
+  hs : StAt m d 864 (argsOf m).hst
+  rb : fw m d 1064 = BitVec.ofNat 64 (8 * (argsOf m).rw)
+  im : fw m d 1072 = BitVec.ofNat 64 (argsOf m).img
+  lb : Blk m.dmem d (fw m d 176) (32 * 2 ^ (argsOf m).ld)
+  lz : ∀ t < 2 ^ (argsOf m).ld, ∀ j < 4, word d (fw m d 176 + BitVec.ofNat 64 (32 * t + 8 * j)) = 0
+  ln : fw m d 184 = BitVec.ofNat 64 (2 ^ (argsOf m).ld)
+  lw : fw m d 272 = reg m .r8
+  ha : fw m d 288 = G m + BitVec.ofNat 64 864
+  rc : nRows (argsOf m).ld ≤ (fw m d 112).toNat
+  cb : 8 * (fw m d 112).toNat < 2 ^ 63
+  rl : fw m d 128 = BitVec.ofNat 64 (nRows (argsOf m).ld)
+  dm : fw m d 136 = BitVec.ofNat 64 (argsOf m).ld
+  rbk : (fw m d 112).toNat ≠ 0 → Blk m.dmem d (fw m d 120) (8 * (fw m d 112).toNat)
+  ap : (fw m d 112).toNat ≠ 0 → Apart (fw m d 120) (8 * (fw m d 112).toNat) (fw m d 176) (32 * 2 ^ (argsOf m).ld)
+  rows : ∀ i < (argsOf m).ld, RowsAt (argsOf m).ld d (fw m d 120) i
+
+omit [XHost] in
+theorem MFix.m2 {m : MachineData} {d : DataMem} (h : MFix m d) : MFix2 m d :=
+  ⟨h.hs, h.rb, h.im, h.lb, h.lz, h.ln, h.lw, h.ha, h.rc, h.cb, h.rl, h.dm, h.rbk, h.ap, h.rows⟩
+
+/-- **`QF` past `top_layers`**: `Fx2` (the argument words `G + 8`, `G + 56`, `G + 72` reused) and `MFix2`. -/
+structure QF2 (SX : Nat) (m : MachineData) (st : MachineState) : Prop where
+  fx : Fx2 SX m st.data
+  mf : MFix2 m st.data.dmem
+  rsp : rspOf st.data = G m
+  nl : fw m st.data.dmem 200 = BitVec.ofNat 64 (argsOf m).rw
+  cb : CwB m st.data.dmem (st.data.regs.get64 .r15)
+  r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (argsOf m).items
+  r14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 9223372036854775800
+
+omit [XHost] in
+theorem QF.q2 {SX : Nat} {m : MachineData} {st : MachineState} (h : QF SX m st) : QF2 SX m st :=
+  ⟨h.fx.fx2, h.mf.m2, h.rsp, h.nl, h.cb, h.r12, h.r14⟩
+
 /-- The codeword's words, `f`. -/
 def CwAt (m : MachineData) (st : MachineState) (f : Nat → BitVec 64) : Prop :=
   ∀ w < (argsOf m).cwLen, word st.data.dmem (st.data.regs.get64 .r15 + BitVec.ofNat 64 (8 * w)) = f w
@@ -121,7 +171,7 @@ structure T328 (SX k : Nat) (m : MachineData) (st : MachineState) : Prop where
 /-- **Before the blocks** (`.LWhir_commit_words_69`): the codeword `cwT`, `split` at `G + 208`. -/
 structure L421 (SX k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 421)
-  qf : QF SX m st
+  qf : QF2 SX m st
   n304 : fw m st.data.dmem 304 = BitVec.ofNat 64 (argsOf m).rw
   n208 : fw m st.data.dmem 208 = BitVec.ofNat 64 (argsOf m).split
   cw : CwAt m st (argsOf m).cwT

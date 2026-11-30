@@ -100,7 +100,7 @@ theorem pdExit {SX k : Nat} (hSX : 296 ≤ SX) {m : MachineData} (hpre : Pre SX 
     rw [reg_of hm1 rdi, hspS, hs]
   rcases hpc with ⟨hpc, hsl'⟩ | ⟨hpc, hsl'⟩
   · left
-    refine ⟨hpc, hqf, n304, n208, fun w hw => ?_, hrdi, by rw [hr8, hs], hrbp, r13⟩
+    refine ⟨hpc, hqf.q2, n304, n208, fun w hw => ?_, hrdi, by rw [hr8, hs], hrbp, r13⟩
     rw [cwT_of (hs.symm.trans hsl')]
     exact hcw w hw
   · right
