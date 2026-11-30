@@ -142,8 +142,8 @@ def fix : Nat → List Cut2H → List Cut2H
   | 0, cs => cs
   | n + 1, cs => let cs' := round cs; if (cs'.zip cs).all fun p => Skel.cutEq p.1 p.2 then cs else fix n cs'
 
-#eval show Lean.Elab.Command.CommandElabM Unit from X86.Auto.addCuts [`cA, `cZ, `cO, `cR, `cI, `cS, `cK, `cH, `cX,
-  `cL] ((fix 8 (sk.entry :: sk.cuts.map fun _ => sk.entry)).drop 1)
+auto_cuts_from [cA, cZ, cO, cR, cI, cS, cK, cH, cX, cL] :=
+  (fix 8 (sk.entry :: sk.cuts.map fun _ => sk.entry)).drop 1
 
 end
 

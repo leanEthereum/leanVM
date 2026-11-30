@@ -12,7 +12,9 @@ public import X86.Code.F.Execute_put_witness_80a08d3f
 # Sweep Hint 10 in the program
 
 `applyHintWitHeap`: `apply_hint`'s arm 7 (`WitnessHeap`) by `AHxWh.body`, `log_at` (with its result slot kept,
-`execLogAtM`), `fault` and `put_witness` discharged.
+`execLogAtM`) and `fault` discharged by their program theorems. `put_witness` is the hypothesis `hExecPutWitness`, not
+proved here: `AutoPutWitnessProgram.execPutWitness` proves it of the present code, and its `applyHintWitHeapP` is this
+theorem with it discharged.
 -/
 
 namespace X86.Pilot

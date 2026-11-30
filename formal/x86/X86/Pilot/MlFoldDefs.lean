@@ -13,6 +13,12 @@ the challenge `t = (t0, t1)` in R8 and R9. The result is `Vec { cap: n / 2, ptr,
 element `q` of pair `p = q / width` at `j = q % width` being `lo + t (lo + hi)` for `lo = table[2 width p + j]` and
 `hi = table[2 width p + width + j]` (`foldE`). The frame `B` is 144 bytes below the return address (`MallocKit.R`),
 `malloc`'s window below it (`Stk 144`).
+
+This is the contract of `fold` before the verification-stabilized build, not of its present code: that code has a
+frame of 168 bytes, calls `malloc` with the stack at 176 below the return address (outside `Stk 144`) and multiplies
+through `lanes::x86::mul` (its table `FieldMul.tableAddr`), not `G_SPILL` of the constant pool. `X86.Auto.MlFDefs`
+restates the contract for the present code (`Stk 176`, `mul`'s table). No theorem here proves the present code
+(`SweepDRdProgram` takes this contract as a hypothesis false of it).
 -/
 
 namespace X86.Pilot.MlFold

@@ -5,9 +5,10 @@ public import X86.Pilot.LayoutBuildGpFam
 /-!
 # `cpu::layout::build`: `GpOk` proved
 
-Block 6 to 7: `wG` to `dispatch(count, New_call_40, &[G])`, `dispatch`'s contract (`DispatchSpec D`) over `gpF`, and
-on the join `g_powers`' words. `g_pow`'s tables at the entry (`GpTab`: data memory apart from the window and the
-registry, the matrix's bytes, the task's code pointer below `2^32`) come from the precondition's `TP`.
+Block 6 to 7: `wG` to `dispatch(count, New_call_40, &[G])`, `dispatch`'s single-thread contract (`DispatchSpecI D`,
+from an inline entry) over `gpF`, and on the join `g_powers`' words. `g_pow`'s tables at the entry (`GpTab`: data memory
+apart from the window and the registry, the matrix's bytes, the task's code pointer below `2^32`) come from the
+precondition's `TP`.
 -/
 
 namespace X86.Pilot.LayoutBuild

@@ -11,8 +11,9 @@ public import X86.Code.F.Execute_fault_890cbd70
 /-!
 # Sweep Hint 7 in the program
 
-`execPutWitness`: `cpu::execute::put_witness` by `PWit.spec`, `Mem::put` discharged. `applyHintWit`: `apply_hint`'s
-arm 6 (`WitnessStack`) by `AHxWit.body`, `fault` and `put_witness` discharged.
+`applyHintWit`: `apply_hint`'s arm 6 (`WitnessStack`) by `AHxWit.body`, `fault` discharged by its program theorem.
+`put_witness` is the hypothesis `hExecPutWitness`, not proved here: `AutoPutWitnessProgram.execPutWitness` proves it of
+the present code, and its `applyHintWitP` is this theorem with it discharged.
 -/
 
 namespace X86.Pilot

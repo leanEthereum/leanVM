@@ -18,10 +18,11 @@ public import X86.Code.Placed
 /-!
 # Sweep DRd in the program
 
-`aggregation::deferred::round` (`Deferred_round`) by `DRd.spec`: its callees (`absorb`, `keccak_f`,
-`Vec::<F128>::reserve`, `RawVec::grow_one`, `multilinear::fold`, libc's `free`) discharged by their program theorems,
-libc's allocator succeeding (`deferredRound'`; `deferredRound` takes the steps after `keccak_f`'s return, `DRd.Rest`,
-as a hypothesis).
+`drdCalls`: the callees of `aggregation::deferred::round` (`absorb`, `keccak_f`, `Vec::<F128>::reserve`,
+`RawVec::grow_one`, libc's `free`) by their program theorems, and `multilinear::fold` by the hypothesis
+`hMultilinearFold`, the contract `MlFold` of the code before the verification-stabilized build. That contract is false
+of the new code (its frame is 168 bytes and it calls `malloc` at `rsp - 176`, outside `MlFold.Pre`'s 144-byte window),
+so `drdCalls` is vacuous: nothing in the program uses it, and it proves nothing about `round`.
 -/
 
 namespace X86.Pilot

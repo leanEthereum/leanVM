@@ -12,7 +12,9 @@ public import X86.Pilot.SweepHint2Program
 # `cpu::execute::apply_hint` over its arms
 
 `hintBP`, `hintQ`: each arm's precondition and postcondition by the hint's tag (`RHint`'s variants in order).
-`applyHintArms`: `apply_hint` in the program, every arm discharged.
+`applyHintArms`: `apply_hint` in the program, every arm proved from its callees' program theorems except
+`put_witness`, the hypothesis `hExecPutWitness` (arms 6 and 7 use it), which `AutoPutWitnessProgram.execPutWitness`
+proves of the present code: its `applyHintArmsP` is this theorem with it discharged.
 -/
 
 namespace X86.Pilot.AHxAr

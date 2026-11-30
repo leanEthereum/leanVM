@@ -279,9 +279,16 @@ structure Assumptions : Prop where
 
 /-- **The end statement**: under the assumptions, `leanvm_fv_prove` at `entry`, with `stackBytes` of stack (the
 allocator's calls included) and a thread count of at most 1, returns with the specification's result or aborts (an
-allocation request failed). The
-bridge project proves it at `entry := Host.addrOf
-X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the target of `formal/`'s definitions. -/
+allocation request failed).
+
+This is the statement, not a proof of it. The bridge project reduces it, at `entry := Host.addrOf
+X86.Code.F.Leanvm_fv_prove.offset` under `Host.prog = X86.Code.prog`, for the target of `formal/`'s definitions
+(`X86Bridge.EndSpec.fvEndStatementG`), to `leanvm_fv_prove`'s whole contract at every host of the program
+(`X86Open`, assumed: no contract of `leanvm_fv_prove` is proved on the x86 side yet), the node model's agreement with
+`formal/`'s aggregation (`NodeRel`, open) and the model's `count` being the image's `g_pow` (`CountOk`). The pool is
+the program's own code (`stable_parallel::dispatch`, ingested), its single-thread path proved, not assumed. `NodeRel`
+and a model faithful to the binary agree only if no decoded child root's DA digest is zeros (`X86Bridge.Wit.daPick_of`'s
+`hnz`, a Keccak-256 non-preimage fact no theorem proves or the end theorems state). -/
 def EndStatement (T : Target) (entry : Int64) : Prop :=
   Assumptions → Spec entry (PreS T stackBytes) (Post T stackBytes)
 
