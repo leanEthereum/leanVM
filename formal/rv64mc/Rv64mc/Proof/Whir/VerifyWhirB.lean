@@ -5,7 +5,7 @@
   `VerifyWhirB.Lower`) from `PreB`: `VerifyWhirT.PreT` and `CtxB` (the stream `Placed`, no ground challenge waiting,
   the captures' stacked claims fitting a point of `log_n`, the heap holding `vwBudget`). `total` is `Total.total_of`
   with the final level `Fin.fin7B`; `within` its heap use, `NEXT` at most `vwBudget` higher, which `vwBudget_lt`
-  bounds below `2^30` with at most `512` stacked claims (`verify_stacked_opening`'s check).
+  bounds below `2^23` with at most `512` stacked claims (`verify_stacked_opening`'s check).
 
   ## Main results
 

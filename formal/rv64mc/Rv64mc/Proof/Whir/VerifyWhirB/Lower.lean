@@ -56,10 +56,10 @@ theorem preB_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : Mach
   rw [Env.lowerHeap_heapEnd hhE]
   exact Nat.le_of_eq hle
 
-/-- **The entry's budget is below `2^30`** with at most `512` stacked claims (`MAX_STACKED_CLAIMS`, which
+/-- **The entry's budget is below `2^23`** with at most `512` stacked claims (`MAX_STACKED_CLAIMS`, which
     `verify_stacked_opening` checks before the call): `vwN_lt` where `whir_queries` answers, else `derive_config`'s
     alone. -/
-theorem vwBudget_lt {regs : Reg → Word} {m : MachineState} (hn : nOf regs m ≤ 512) : vwBudget regs m < 2 ^ 30 := by
+theorem vwBudget_lt {regs : Reg → Word} {m : MachineState} (hn : nOf regs m ≤ 512) : vwBudget regs m < 2 ^ 23 := by
   unfold vwBudget
   cases hq : Model.whirQueriesRust (LOf regs) (regs .x12).toNat with
   | none =>

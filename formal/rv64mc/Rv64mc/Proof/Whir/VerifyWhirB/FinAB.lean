@@ -461,7 +461,7 @@ theorem spill_ne_scr {t a s c : Nat} (e : s + c = t) (hc1 : 320 < c) (hc2 : c �
     (h : ¬ (t - 440 ≤ a ∧ a < t - 320)) : a ≠ s := by
   omega
 
--- The run over the two spills and `merkle`, with the B facts carried, passes the default budget.
+-- The run over the two spills and `merkle`, with the B facts carried, exceeds the default budget.
 set_option maxHeartbeats 365000 in
 set_option rv_sym.heap true in
 /-- **The final level's openings with no abort** (steps 694 to 710): `sample_queries`' `Err` to the exit, the

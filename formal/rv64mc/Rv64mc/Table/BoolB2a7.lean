@@ -9,7 +9,10 @@
   * `verifyWhirB`, `verifyWhirW`: `verify_whir::<verify_stacked_opening::{closure#1}>` (function 74) with no abort
     from `VerifyWhirB.PreB`, its heap use `vwBudget`, at every `e₀.lowerHeap h` (`derive_config`'s value,
     `BoolB2a.deriveConfigBFW`, holds there, from `e₀`'s heap end `0x78000000`); `vwBudget_lt` bounds the budget below
-    `2^30` with at most `512` stacked claims.
+    `2^23` with at most `512` stacked claims.
+  * `verifyStackedOpeningB`, `verifyStackedOpeningW`: `verify_stacked_opening` (function 66) with no abort from
+    `VerifyStackedOpeningB.PreB`, its heap use `svBudget`, at every `e₀.lowerHeap h`; `svBudget_lt` bounds the budget
+    below `2^24` with at most `512` claims.
 
   Left as hypotheses: the environment facts (the allocator's `NEXT`, the carry-less multiplication table,
   `keccak_f`'s tables, the WHIR query tables, `merkle`'s and `sample_queries`' tables, `from_elem`'s and
@@ -17,10 +20,12 @@
 
   ## Main results
 
-  * the theorems above, `lowerHeap_twice`
+  * the theorems above
 -/
 
 import Rv64mc.Proof.Whir.VerifyWhirB
+import Rv64mc.Proof.Whir.VerifyStackedOpeningB
+import Rv64mc.Table.BoolB1b
 import Rv64mc.Proof.Transcript.MerkleRowsB
 import Rv64mc.Table.BoolB0
 import Rv64mc.Table.BoolB1a
@@ -38,21 +43,12 @@ import Rv64mc.Table.BoolB2a5
 import Rv64mc.Table.BoolB2b2
 import Rv64mc.Table.DigestT
 import Rv64mc.Table.RuntimeT
+import Rv64mc.Proof.Runtime.RaiseB
 
 namespace Rv64mc.Table.BoolB2a7
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV
 open MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof Rv64mc.Proof.Whir
-
-/-- Lowering the heap twice is lowering it once. -/
-theorem lowerHeap_twice (e : Env) (h hE : Word) :
-    (e.lowerHeap h).lowerHeap hE = e.lowerHeap ((e.lowerHeap h).lowerHeap hE).heapEnd := by
-  have h1 := Env.lowerHeap_heapEnd_le (e.lowerHeap h) hE
-  have h2 := Env.lowerHeap_heapEnd_le e h
-  unfold Env.lowerHeap at *
-  congr 1
-  simp only at h1 h2 ⊢
-  repeat' (first | rfl | omega | split)
 
 section
 
@@ -141,8 +137,28 @@ theorem verifyWhirW (h : Word) :
         ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + VerifyWhirB.vwBudget regs m)
       VerifyWhirT.Out :=
   VerifyWhirB.within (verifyWhirB e₀ hc hk hq hmt hst hfe hdiv hnext hend h) fun hE => by
-    rw [lowerHeap_twice]
+    rw [Env.lowerHeap_lowerHeap]
     exact verifyWhirB e₀ hc hk hq hmt hst hfe hdiv hnext hend _
+
+/-- **`verify_stacked_opening` with no abort** (function 66), at every `e₀.lowerHeap h`. -/
+theorem verifyStackedOpeningB (h : Word) :
+    VerifyStackedOpeningB.specB (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.VerifyStackedOpening
+      Needs.Verifier.VerifyStackedOpening :=
+  VerifyStackedOpeningB.total (e₀.lowerHeap h) _ _ _ Verifier.VerifyStackedOpening.tmpl_eq
+    Verifier.VerifyStackedOpening.wf (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (BoolB1a.allocW _ hnext) (BoolB1a.reserveEW _ hnext) (RuntimeT.handleError _) (BoolB1c.sampleW _ hk)
+    (BoolB1b3.powersW _ hnext hc) (BoolB1b.dotSliceW _ hc) (verifyWhirB e₀ hc hk hq hmt hst hfe hdiv hnext hend h)
+
+/-- **`verify_stacked_opening`'s heap use** at every `e₀.lowerHeap h`: `NEXT` at most `svBudget` higher. -/
+theorem verifyStackedOpeningW (h : Word) :
+    HoldsT (e₀.lowerHeap h) (liftProg fns) Idx.Verifier.VerifyStackedOpening Needs.Verifier.VerifyStackedOpening
+      (VerifyStackedOpeningB.PreB (e₀.lowerHeap h))
+      (fun regs m r' m' => VerifyStackedOpeningT.PostT (e₀.lowerHeap h) regs m r' m' ∧
+        ((e₀.lowerHeap h).next m').toNat ≤ ((e₀.lowerHeap h).next m).toNat + VerifyStackedOpeningB.svBudget regs m)
+      VerifyStackedOpeningT.Out :=
+  VerifyStackedOpeningB.within (verifyStackedOpeningB e₀ hc hk hq hmt hst hfe hdiv hnext hend h) fun hE => by
+    rw [Env.lowerHeap_lowerHeap]
+    exact verifyStackedOpeningB e₀ hc hk hq hmt hst hfe hdiv hnext hend _
 
 end
 
@@ -164,6 +180,19 @@ end Rv64mc.Table.BoolB2a7
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB2a7.verifyWhirW
 
+/-- info: 'Rv64mc.Table.BoolB2a7.verifyStackedOpeningB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a7.verifyStackedOpeningB
+
+/-- info: 'Rv64mc.Table.BoolB2a7.verifyStackedOpeningW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB2a7.verifyStackedOpeningW
+
 /-- info: 'Rv64mc.Proof.Whir.VerifyWhirB.vwBudget_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Proof.Whir.VerifyWhirB.vwBudget_lt
+
+/-- info: 'Rv64mc.Proof.Whir.VerifyStackedOpeningB.svBudget_lt' depends on axioms: [propext, Classical.choice,
+  Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.Proof.Whir.VerifyStackedOpeningB.svBudget_lt

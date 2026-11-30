@@ -3,7 +3,7 @@
 
   **Function 74's no-abort budget is satisfiable**: at every size and rate `whir_queries` tabulates
   (`16 ≤ log_n ≤ 30`, rates `1` to `4`) and at most `MAX_STACKED_CLAIMS = 512` stacked claims, `vwN` is below
-  `2^30`, so `CtxB.fit` holds on the image's heap for every admissible shape. No callee's charge is bounded by the
+  `2^23`, so `CtxB.fit` holds on the image's heap for every admissible shape. No callee's charge is bounded by the
   heap used so far: each term of `vwN` is a closed form in the level's sizes (`VerifyWhirB.Defs`).
 
   ## Main results
@@ -34,12 +34,12 @@ theorem vwN_mono {L n n' : Nat} (qs : List Nat) (h : n ≤ n') : vwN L n qs ≤ 
   have := levelsN_mono (L := L) h (DeriveConfigW.foldsOf L) qs 0 0
   omega
 
-private theorem vwN_lt512 : ∀ k < 15, ∀ r < 4, vwN (16 + k) 512 (qsOf (16 + k) (r + 1)) < 2 ^ 30 := by
+private theorem vwN_lt512 : ∀ k < 15, ∀ r < 4, vwN (16 + k) 512 (qsOf (16 + k) (r + 1)) < 2 ^ 23 := by
   decide +kernel
 
-/-- **`vwN` is below `2^30`** at every tabulated size and rate and at most `512` stacked claims. -/
+/-- **`vwN` is below `2^23`** at every tabulated size and rate and at most `512` stacked claims. -/
 theorem vwN_lt {L r n : Nat} (hL : 16 ≤ L ∧ L ≤ 30) (hr : 1 ≤ r ∧ r ≤ 4) (hn : n ≤ 512) :
-    vwN L n (qsOf L r) < 2 ^ 30 := by
+    vwN L n (qsOf L r) < 2 ^ 23 := by
   have h := vwN_lt512 (L - 16) (by omega) (r - 1) (by omega)
   rw [show 16 + (L - 16) = L by omega, show r - 1 + 1 = r by omega] at h
   exact Nat.lt_of_le_of_lt (vwN_mono _ hn) h
