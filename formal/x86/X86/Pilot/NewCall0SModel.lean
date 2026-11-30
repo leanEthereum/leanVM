@@ -254,7 +254,9 @@ def BLs : SlotB := fun m i d ws =>
 raw-order entry and its tuple in range, the tuple data memory, not wrapping, apart from the stack window, the outputs
 and the registry; the program's image loaded, apart from the stack window, the registry and the outputs; the tables
 the hashes and `g_pow` read not wrapping, `g_pow`'s two apart; the stream names' labels below `2 ^ 32` (`movl`
-immediates); the registry nonempty; `path_range`'s heights table not wrapping. -/
+immediates); the registry nonempty; `path_range`'s heights table not wrapping; the objects the head reads in place
+(the raw orders' pair, the leanSPHINCS raw order's header and slot entries, the signatures' header) as at the
+entry (`NewCall0XModel.RO`). -/
 structure PS (m : MachineData) : Prop where
   img : X86.Code.ImageLoaded m
   cM : Mapped m.dmem (cw m 64 + BitVec.ofNat 64 8) 8 ∧ NoWrap (cw m 64 + BitVec.ofNat 64 8) 8
@@ -274,6 +276,10 @@ structure PS (m : MachineData) : Prop where
   lab : ∀ j ∈ [3, 4, 19, 21, 22, 23, 24, 25], (Labels.label (anonS j)).toBitVec.toNat < 2 ^ 32
   sz : 0 < size
   prNw : NoWrap (Labels.label ".Lanon.2a5b96b8005186808ee6a69cd09d91e1.1").toBitVec 24
+  c64R : RO m (cw m 64) 16
+  roR : RO m (roS m) 24
+  roER : ∀ i, nC m + nX m ≤ i → i < eOf m → RO m (ptrAt m.dmem (roS m) + BitVec.ofNat 64 (8 * sI m i)) 8
+  rsR : RO m (rsV m) 24
 
 end
 

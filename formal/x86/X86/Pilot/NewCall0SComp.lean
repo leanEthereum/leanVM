@@ -156,7 +156,7 @@ abbrev JS (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) : MachineState �
 
 /-- To `push_packed("sp_rand")`'s return (42 to 520). -/
 def S42 (k : Nat) : Prop :=
-  ∀ m, Pre m → PS m → ∀ i st, nC m + nX m ≤ i → AtH k m i st →
+  ∀ m, Pre m → PX m → PS m → ∀ i st, nC m + nX m ≤ i → AtH k m i st →
     Eventually (stepX) (X520 k m i st.data.dmem) st
 
 /-- A step from the cut family `A` to the cuts `B`. -/
@@ -717,10 +717,10 @@ theorem gen {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hp : PS m
 
 
 /-- **The branch**: from the head, a leanSPHINCS slot's result at the store. -/
-theorem sbranch {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hp : PS m) {i : Nat}
+theorem sbranch {k : Nat} (hs : Steps k) {m : MachineData} (hpre : Pre m) (hx : PX m) (hp : PS m) {i : Nat}
     (hi : nC m + nX m ≤ i) {st : MachineState} (hH : AtH k m i st) :
     Eventually (stepX) (JS k m i st.data.dmem) st := by
-  refine Eventually.bind (hs.s42 m hpre hp i st hi hH) fun st1 h1 => ?_
+  refine Eventually.bind (hs.s42 m hpre hx hp i st hi hH) fun st1 h1 => ?_
   have hl : ∀ {n : Nat} {s : MachineState},
       (∃ p, n = 40000 - rk p ∧ rk p < 40000 ∧ XAt k m i st.data.dmem p s) →
       Eventually (stepX) (JS k m i st.data.dmem) s :=
@@ -740,7 +740,7 @@ theorem atJ_g {k : Nat} {RVc : SlotV} {BLc : SlotB} {m : MachineData} {i : Nat} 
 /-- **`SphOk` from the steps**, for the slots' meaning `RVg` with `RVs` and the precondition `Pg` with `PS`. -/
 theorem sphOk_of {k : Nat} (hs : Steps k) {Pc : MachineData → Prop} {RVc : SlotV} {BLc : SlotB} :
     SphOk k (Pg Pc PS) (RVg RVc RVs) (BLg BLc BLs) := fun _ hpre hP _ _ hi hH =>
-  Eventually.mono (sbranch hs hpre hP.2.2 hi hH) fun _ h => atJ_g hi h
+  Eventually.mono (sbranch hs hpre hP.2.1 hP.2.2 hi hH) fun _ h => atJ_g hi h
 
 end
 
