@@ -30,6 +30,7 @@ public import X86.Code.F.Field_mul
 public import X86.Pilot.SweepReadSProgram
 public import X86.Code.F.Grow_amortized_2
 public import X86.Code.Placed
+public import X86.Pilot.ExecScalarsKOk
 
 /-!
 # `cpu::execute::execute_scalars`' steps in the program
@@ -39,8 +40,9 @@ The steps whose callees' contracts are proved, with them discharged: `SET`'s arm
 back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken), `JUMP`'s
 (`GPow::log_below` in the model's terms taken), `DEREF`'s but the `Cell` mode's link (`field::g_pow` by `fieldGPow`,
 `Mem::cell` by `memCell`, the link's `Mem::at` by `execAt`, `get_or_insert` by `getOrInsertNz`, `grow_one` by
-`growOne_17`; `note` and the `GPow`'s representation laws taken), and the row (`grow_amortized`, `memcpy`), libc's
-allocator succeeding.
+`growOne_17`; `note` and the `GPow`'s representation laws taken), `KECCAK`'s (`memcpy`, `lanes_of_cells` by
+`lanesOfCells`, `keccak_f` by `keccak256KeccakF`), and the row (`grow_amortized`, `memcpy`), libc's allocator
+succeeding.
 -/
 
 namespace X86.Pilot.ExecScalarsProgram
@@ -125,6 +127,16 @@ theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc 
       (ExecScalarsDerefM.derefCellOk GR hp (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at
         (memCell h)) (putSpec h hlibc)
         (ExecScalarsLink.derefLinkOk GR hp (atSpecP h hlibc) (goiSpecP h hlibc) (growPSpecP h hlibc))))
+
+/-- **`KECCAK`'s arm** in the program. -/
+theorem keccakOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    KeccakOk GR X86.Code.F.Execute_execute_scalars.offset :=
+  ExecScalarsK.keccakOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc) (putSpec h hlibc)
+    (bumpAccessCounts h hlibc) (X86.Pilot.memcpy h)
+    (Spec.at_entry (X86.Code.F.Keccak_lanes_of_cells.placed h) X86.Code.F.Keccak_lanes_of_cells.entry_at
+      (lanesOfCells h))
+    (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+      (keccak256KeccakF h))
 
 end
 

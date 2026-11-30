@@ -26,7 +26,8 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
     {st : MachineState} (hF : F1At GR k m s x st) (hj : JtOk m) {t : Nat} (ht : t < 6) (hlt : s.pc < (ctx m).nops)
     (htag : (wordN m.dmem (opA m s.pc) 1).toNat = t) {S' : SState} {st1 : MachineState}
     (hm1 : Match (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0) S' st1.data)
-    (hl : aLeaf S' = true) (hr10 : aR10 S' t = true) (hpc1 : st1.pc = Host.addrOf (k + armD t)) :
+    (hl : aLeaf S' = true) (hr10 : aR10 S' t = true) (hk : aK S' = true)
+    (hpc1 : st1.pc = Host.addrOf (k + armD t)) :
     ArmAt GR k m (preStep s x) st1 := by
   have bd := hF.bd
   have hs := bd.stk
@@ -35,6 +36,8 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   have hwf := envA bd hj ht hlt
   simp only [aLeaf, Bool.and_eq_true, beq_iff_eq] at hl
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨g1, g2⟩, g3⟩, g4⟩, g5⟩, g6⟩, g7⟩, g8⟩, g9⟩, g10⟩, g11⟩, g12⟩ := hl
+  simp only [aK, Bool.and_eq_true, beq_iff_eq] at hk
+  obtain ⟨⟨⟨⟨⟨k1, k2⟩, k3⟩, k4⟩, k5⟩, k6⟩ := hk
   have hF8 := f8_map hs bd
   have e3 := f8_nat hs
   have e1 := fr_nat hs
@@ -183,7 +186,7 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   refine ⟨hpc1.trans (by
       show Host.addrOf (k + armD t) = Host.addrOf (k + armDir (opOf m.dmem (opA m s.pc)))
       rw [armDir_op htag ht]), b1, hlt, ?_, ?_, ?_, ?_, ?_, ?_, by show s.tr.bc s.pc < 2 ^ 32; omega, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩, ?_, hj⟩
+    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩, ?_, hj, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine (reg_of hm1 g7).trans ?_
     show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 4 4 = _
     rw [hld 4 4 (by decide) (by decide)]
@@ -225,6 +228,38 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
     simp only [BinOp.apply]
     rw [X86.Sym.Gf2.low8_replaceLow]
     exact congrArg (fun n => low .W8 (BitVec.ofNat 64 n)) htag.symm
+  · refine (reg_of hm1 k1).trans ?_
+    show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 24 4 = _
+    rw [hld 24 4 (by decide) (by decide)]
+    exact (ofNat_toNat' _).symm
+  · refine (reg_of hm1 k2).trans ?_
+    show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 28 4 = _
+    rw [hld 28 4 (by decide) (by decide)]
+    exact (ofNat_toNat' _).symm
+  · refine (reg_of hm1 k3).trans ?_
+    show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 32 4 = _
+    rw [hld 32 4 (by decide) (by decide)]
+    exact (ofNat_toNat' _).symm
+  · rw [reg, reg_of hm1 k4]
+    show low .W8 (BinOp.apply .merge .W8 (st.data.regs.get64 .r15) (UnOp.apply .trunc .W8
+      ((Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 2 1))) = _
+    simp only [BinOp.apply]
+    rw [X86.Sym.Gf2.low8_replaceLow, hld 2 1 (by decide) (by decide)]
+    simp only [UnOp.apply, low_ext]
+    rfl
+  · rw [reg, reg_of hm1 k5]
+    show low .W8 (BinOp.apply .merge .W8 _ (UnOp.apply .trunc .W8
+      ((Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 3 1))) = _
+    simp only [BinOp.apply]
+    rw [X86.Sym.Gf2.low8_replaceLow, hld 3 1 (by decide) (by decide)]
+    simp only [UnOp.apply, low_ext]
+    rfl
+  · intro i hi
+    have hz := beq_iff_eq.mp (List.all_eq_true.mp k6 i (List.mem_range.mpr hi))
+    unfold u32
+    rw [← f8_at hs (512 + 4 * i), show 8 + (512 + 4 * i) = 520 + 4 * i by omega,
+      match_wordN hm1 hwf (r := 0) (sz := 1752) (by rw [g2]; rfl) rfl (by omega) (by decide), hz]
+    rfl
 
 end
 

@@ -73,6 +73,11 @@ def trOf (d : DataMem) (T : BitVec 64) : TrW where
   rows t := if t < 6 then u32s d (ptrAt d (at' T (24 * t))) (lenAt d (at' T (24 * t))) else []
   bc i := if i < lenAt d (at' T 144) then u32 d (at' (ptrAt d (at' T 144)) (4 * i)) else 0
 
+/-- A `KECCAK`'s record at `a`: the offsets the `u32`s from 4, the flags bytes 2 and 3, the output cells byte 1. -/
+def kopOf (d : DataMem) (a : BitVec 64) : KOp :=
+  ⟨fun i => u32 d (at' a (4 + 4 * i)), (wordN d (at' a 2) 1).toNat, (wordN d (at' a 3) 1).toNat,
+    (wordN d (at' a 1) 1).toNat⟩
+
 /-- The instruction at `a`. -/
 def opOf (d : DataMem) (a : BitVec 64) : OpW :=
   let t := (wordN d a 1).toNat
@@ -84,7 +89,7 @@ def opOf (d : DataMem) (a : BitVec 64) : OpW :=
   else if t = 2 then .set u4 (word d (at' a 8), word d (at' a 16))
   else if t = 3 then .deref u4 u8 u12 (wordN d (at' a 1) 1).toNat
   else if t = 4 then .jump u4 u8 u12
-  else .keccak a
+  else .keccak (kopOf d a)
 
 /-- The program's hint entries: entry `j` at `hp + 32 j`. -/
 def hpOf (d : DataMem) (P : BitVec 64) : BitVec 64 := word d (at' P 32)

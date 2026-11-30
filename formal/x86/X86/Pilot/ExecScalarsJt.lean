@@ -9,7 +9,9 @@ public import X86.Pilot.ExecScalarsCuts
 `.LJTI171_0`'s six words are the arms' labels and its 48 bytes data memory, from `ImageLoaded` (`jt_words`,
 `jt_map`); `field::mul`'s table is `G_SPILL` (`ImageFacts.fieldMul_table`). `jtOk_of` gives `JtOk` with the facts the
 image does not fix (the tables not wrapping, apart from the stack window, the registry and the program's bytes, the
-alignment) taken from the caller; `g_pow`'s tables from `ImageFacts.gPow_tables`.
+alignment) taken from the caller; `g_pow`'s tables from `ImageFacts.gPow_tables`, `KECCAK`'s (`CELL_LANES`,
+`OutCells::cells`, `KECCAK_CELLS`) decided against the image, Keccak-f's round constants from
+`ImageFacts.keccakF_tables`.
 -/
 
 namespace X86.Pilot.ExecScalarsJt
@@ -62,11 +64,19 @@ theorem jtOk_of (h : ImageLoaded m) (nw : NoWrap jtT 48) (w : Apart jtT 48 (Wn m
     (tg : Apart F64Inv.T 128 base size) (lnw : NoWrap GPow.loT 524288) (hnw : NoWrap GPow.hiT 524288)
     (pmnw : NoWrap GPow.mT 8) (lW : Apart GPow.loT 524288 (Wn m) nWn) (hW : Apart GPow.hiT 524288 (Wn m) nWn)
     (pmW : Apart GPow.mT 8 (Wn m) nWn) (lG : Apart GPow.loT 524288 base size) (hG : Apart GPow.hiT 524288 base size)
-    (pmG : Apart GPow.mT 8 base size) (lh : Apart GPow.loT 524288 GPow.hiT 524288) : JtOk m :=
+    (pmG : Apart GPow.mT 8 base size) (lh : Apart GPow.loT 524288 GPow.hiT 524288)
+    (lcnw : NoWrap LanesOfCells.lab 832) (lcw : Apart LanesOfCells.lab 832 (Wn m) nWn)
+    (lcg : Apart LanesOfCells.lab 832 base size) (swnw : NoWrap swT 3) (sww : Apart swT 3 (Wn m) nWn)
+    (swg : Apart swT 3 base size) (kcnw : NoWrap kcT 416) (kcw : Apart kcT 416 (Wn m) nWn)
+    (kcg : Apart kcT 416 base size) (swkc : Apart swT 3 kcT 416) (rcnw : NoWrap (KeccakF.tbl KeccakF.rcL) 192)
+    (rcw : Apart (KeccakF.tbl KeccakF.rcL) 192 (Wn m) nWn) (rcg : Apart (KeccakF.tbl KeccakF.rcL) 192 base size) :
+    JtOk m :=
   ⟨jt_words h, jt_map h, nw, w, g, hdr, recs, (fieldMul_table h).1, mnw, mal, mw, mg, (fieldMul_table h).2,
     Loaded.bytesAt h (by decide +kernel), l32, lw, lg, Loaded.bytesAt h (by decide +kernel), gnw, gal, gw, gg,
     Loaded.bytesAt h (by decide +kernel), tnw, tw, tg, (gPow_tables h).1, (gPow_tables h).2,
-    Loaded.bytesAt h (by decide +kernel), lnw, hnw, pmnw, lW, hW, pmW, lG, hG, pmG, lh⟩
+    Loaded.bytesAt h (by decide +kernel), lnw, hnw, pmnw, lW, hW, pmW, lG, hG, pmG, lh,
+    Loaded.bytesAt h (by decide +kernel), lcnw, lcw, lcg, Loaded.bytesAt h (by decide +kernel), swnw, sww, swg,
+    Loaded.bytesAt h (by decide +kernel), kcnw, kcw, kcg, swkc, (keccakF_tables h).1, rcnw, rcw, rcg⟩
 
 end
 

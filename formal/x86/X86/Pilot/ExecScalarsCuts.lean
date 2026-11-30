@@ -6,6 +6,7 @@ public import X86.Pilot.MemCell
 public import X86.Pilot.F128Inv
 public import X86.Pilot.GPow
 public import X86.Tables
+public import X86.Pilot.KeccakF
 
 /-!
 # `cpu::execute::execute_scalars`: the cuts and the steps
@@ -21,7 +22,8 @@ The cuts of a turn, by directive: the loop head `Head` (261, `.LExecute_execute_
 R12 `steps`, RBP and R13 the table's pointer and length), a hint's call `HintAt` (279, `_42`: R15 the `RHint`, R12
 the bytes of hints left, RBX `pc`), the hints done `At44` (291, `_44`), an opcode's arm `ArmAt` (`armDir`, after
 `grow_to`, the bytecode count and the jump through `.LJTI171_0`: RAX the `u32` at 4, R12 the word at 8, frame word 8
-its high half, RCX the word at 16, R13 the `DerefMode` byte, R11 the bytecode read, R10's low byte the tag), the
+its high half, RCX the word at 16, RSI, RDI, R8 the `u32`s at 24, 28, 32, R13 byte 1 (the `DerefMode`, `OutCells`),
+R15's and RDX's low bytes bytes 2 and 3, R11 the bytecode read, R10's low byte the tag; the row's counts zero), the
 row `RowAt` (869, `_131`: RBX the table, RAX and R15 the row's last count and end, EBP the next `fp`, frame word 60
 the next `pc`), and the end `DoneAt` (1058, `_168`: RBX `B`). Every cut holds `Body`: the frame, the caller's words,
 the entry's data memory outside the stack window unchanged, the representation (`Rep`), the constant frame words and
@@ -94,7 +96,7 @@ structure OkW {G : Type} (s : StW G) : Prop where
 
 /-- The program's bytes the fetch reads, data memory at the entry outside the stack window and the registry: the
 `prog` vector's header (`P` to `P + 24`) and each instruction's record, its tag below 6; `B + 2 < 2^30` (`GPow::new`
-asserts it). -/
+asserts it); a `KECCAK`'s `OutCells` and flags valid (the enum's three values, the booleans). -/
 structure ProgOk (m : MachineData) : Prop where
   hMap : Mapped m.dmem (progP m) 24
   hNw : NoWrap (progP m) 24
@@ -104,6 +106,8 @@ structure ProgOk (m : MachineData) : Prop where
     Apart (opA m pc) 40 base size ∧ Apart (opA m pc) 40 (progP m) 24
   tag : ∀ pc < (ctx m).nops, (wordN m.dmem (opA m pc) 1).toNat < 6
   small : (ctx m).nops + 2 < 2 ^ 30
+  kb : ∀ pc < (ctx m).nops, (wordN m.dmem (opA m pc) 1).toNat = 5 → (wordN m.dmem (at' (opA m pc) 1) 1).toNat < 3 ∧
+    (wordN m.dmem (at' (opA m pc) 2) 1).toNat < 2 ∧ (wordN m.dmem (at' (opA m pc) 3) 1).toNat < 2
 
 section
 variable {S : Sem} (GR : GRep S)
@@ -144,6 +148,16 @@ def armLab : Nat → Label
   | 0 => ".LExecute_execute_scalars_49" | 1 => ".LExecute_execute_scalars_49" | 2 => ".LExecute_execute_scalars_71"
   | 3 => ".LExecute_execute_scalars_60" | 4 => ".LExecute_execute_scalars_96" | _ => ".LExecute_execute_scalars_74"
 
+/-- `OutCells::cells` by the enum's byte (`.Lswitch.table` of `execute_scalars`). -/
+def swT : BitVec 64 :=
+  (Labels.label ".Lswitch.table._RNvNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu7execute15execute_scalars").toBitVec
+def swBytes : List UInt8 := [1, 2, 13]
+
+/-- `KECCAK_CELLS`: cell `c`'s operand (8 bytes) and step (4 bytes) at `16 c`. -/
+def kcT : BitVec 64 := (Labels.label ".Lanon.d2f9437bc0fe25e7dea6e2f592fd4de7.34").toBitVec
+def kcBytes : List UInt8 :=
+  (List.range 26).flatMap fun c => KeccakF.leBytes 8 (KOp.cellOp c).1 ++ KeccakF.leBytes 8 (KOp.cellOp c).2
+
 /-- `field::mul`'s table `G_SPILL` (`FieldMul.tableAddr`). -/
 def mulT : BitVec 64 := (Labels.label ".LCPI301_0").toBitVec
 
@@ -154,7 +168,8 @@ def gSpillW : BitVec 128 := BitVec.ofNat 64 14112292170975327407 ++ BitVec.ofNat
 window and the registry, apart from the program's bytes the fetch reads; `field::mul`'s table, `G_SPILL`, data memory
 at the entry outside the window and the registry, 16-byte aligned; `Cell::UNWRITTEN` (`Mem::cell` past the pages),
 24 zero bytes below `2 ^ 32`; `F128::inv`'s tables (`G_SPILL`, `F64::inv`'s `STEPS`); `g_pow`'s (`G_LOW`, `G_HIGH`,
-its bit masks). -/
+its bit masks); `KECCAK`'s: `CELL_LANES` (`lanes_of_cells`' and `cells_of_state`'s), `OutCells::cells`,
+`KECCAK_CELLS`, Keccak-f's round constants. -/
 structure JtOk (m : MachineData) : Prop where
   jt : ∀ t < 6, word m.dmem (jtT + BitVec.ofNat 64 (8 * t)) = (Labels.label (armLab t)).toBitVec
   map : Mapped m.dmem jtT 48
@@ -195,6 +210,23 @@ structure JtOk (m : MachineData) : Prop where
   pHiG : Apart GPow.hiT 524288 base size
   pMG : Apart GPow.mT 8 base size
   pLH : Apart GPow.loT 524288 GPow.hiT 524288
+  lcAt : BytesAt m.dmem LanesOfCells.lab LanesOfCells.cellBytes
+  lcNw : NoWrap LanesOfCells.lab 832
+  lcW : Apart LanesOfCells.lab 832 (Wn m) nWn
+  lcG : Apart LanesOfCells.lab 832 base size
+  swAt : BytesAt m.dmem swT swBytes
+  swNw : NoWrap swT 3
+  swW : Apart swT 3 (Wn m) nWn
+  swG : Apart swT 3 base size
+  kcAt : BytesAt m.dmem kcT kcBytes
+  kcNw : NoWrap kcT 416
+  kcW : Apart kcT 416 (Wn m) nWn
+  kcG : Apart kcT 416 base size
+  swKc : Apart swT 3 kcT 416
+  rcAt : BytesAt m.dmem (KeccakF.tbl KeccakF.rcL) KeccakF.rcBytes
+  rcNw : NoWrap (KeccakF.tbl KeccakF.rcL) 192
+  rcW : Apart (KeccakF.tbl KeccakF.rcL) 192 (Wn m) nWn
+  rcG : Apart (KeccakF.tbl KeccakF.rcL) 192 base size
 
 /-- **The loop head** (261) at state `s`, which does not halt. -/
 structure Head (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where
@@ -265,6 +297,12 @@ structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : 
   ok : OkW s
   r10 : low .W8 (reg st.data .r10) = low .W8 (BitVec.ofNat 64 (wordN m.dmem (opA m s.pc) 1).toNat)
   jt : JtOk m
+  rsi : reg st.data .rsi = BitVec.ofNat 64 (u32 m.dmem (at' (opA m s.pc) 24))
+  rdi : reg st.data .rdi = BitVec.ofNat 64 (u32 m.dmem (at' (opA m s.pc) 28))
+  r8 : reg st.data .r8 = BitVec.ofNat 64 (u32 m.dmem (at' (opA m s.pc) 32))
+  r15 : low .W8 (reg st.data .r15) = low .W8 (wordN m.dmem (at' (opA m s.pc) 2) 1)
+  dl : low .W8 (reg st.data .rdx) = low .W8 (wordN m.dmem (at' (opA m s.pc) 3) 1)
+  z : ∀ i < 29, u32 st.data.dmem (at' (Fr m) (512 + 4 * i)) = 0
 
 /-- Table `t`'s access counts a row: `SET` one, `KECCAK` 26, the others three. -/
 def rowW (t : Nat) : Nat := if t = 2 then 1 else if t = 5 then 26 else 3

@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.GPowMap
+public import X86.Pilot.LanesOfCells
+public import X86.Model.Keccak
 
 /-!
 # `cpu::execute::execute_scalars`: the model
@@ -18,8 +20,9 @@ that succeeds never reaches them; likewise `linkS` where `link`'s indices leave 
 
 What other contracts model enters as a semantics `Sem`: the `GPow` (its decoded state `G`, `GPow::new`, `pow`,
 `grow_to`, `note`, `log_below`), `field::g_pow`, the inline `K` product, `crate::mul`, `F128::inv`, `apply_hint` (one
-hint at its `RHint`'s address) and the `KECCAK` arm. The instantiation names those contracts' models
-(`GPowExtDefs`, `LogBelowDefs`, `FieldMul`, `F128Inv`, `ApplyHintSpec`).
+hint at its `RHint`'s address). The instantiation names those contracts' models (`GPowExtDefs`, `LogBelowDefs`,
+`FieldMul`, `F128Inv`, `ApplyHintSpec`). The `KECCAK` arm (`keccakW`) is concrete: `lanes_of_cells`' table
+(`LanesOfCells.laneSrc`), Keccak-f[1600] (`keccakF1600`), `cells_of_state` over the same table.
 
 `loopW` is the Rust's loop with the step budget as fuel (`MAX_STEPS - steps`); `iter` one turn: the hints at `pc`
 (`hintsW`), `grow_to(max(pc + 2, fp))`, then `stepW` (`step`: the bytecode count, the opcode's arm, the row).
@@ -244,14 +247,96 @@ structure TrW where
   rows : Nat → List Nat
   bc : Nat → Nat
 
-/-- An instruction (`Op`), its fields as the binary reads them; a `KECCAK` by its record's address. -/
+/-- A `KECCAK` (`KeccakOp`): its eight offset operands in the order of their bytecode slots, its layout flags' bytes
+(`in_odd`, `out_odd`) and its output cells' byte (`OutCells`). -/
+structure KOp where
+  off : Nat → Nat
+  inOdd : Nat
+  outOdd : Nat
+  oc : Nat
+
+namespace KOp
+
+/-- `KECCAK_CELLS[c]`: the operand cell `c` follows and how far. -/
+def cellOp (c : Nat) : Nat × Nat :=
+  if c < 4 then (c, 0) else if c < 8 then (4, c - 4) else if c = 8 then (5, 0) else if c < 13 then (6, c - 9)
+  else (7, c - 13)
+
+/-- `OutCells::cells`. -/
+def outN (k : KOp) : Nat := if k.oc = 0 then 1 else if k.oc = 1 then 2 else 13
+
+/-- The cells accessed: the thirteen read, then the outputs written. -/
+def written (k : KOp) : Nat := 13 + k.outN
+
+/-- Cell `c` at frame `fp`. -/
+def cell (k : KOp) (fp c : Nat) : Nat := fp + k.off (cellOp c).1 + (cellOp c).2
+
+/-- `cell_at(cell_at(fp, offset)?, step)?` succeeds. -/
+def cellOk (k : KOp) (fp c : Nat) : Prop := fp + k.off (cellOp c).1 < maxCells ∧ k.cell fp c < maxCells
+
+instance (k : KOp) (fp c : Nat) : Decidable (k.cellOk fp c) := by unfold cellOk; infer_instance
+
+/-- The cells accessed, in flush order. -/
+def cells (k : KOp) (fp : Nat) : List Nat := (List.range k.written).map (k.cell fp)
+
+end KOp
+
+/-- Reads in order: the words and the memory after. -/
+def readsW : List Nat → MemW → List W2 × MemW
+  | [], m => ([], m)
+  | c :: cs, m =>
+    let (v, m) := m.read c
+    let (vs, m) := readsW cs m
+    (v :: vs, m)
+
+/-- Each read within the model's bound on the unwritten reads (`MemW.readS`). -/
+def readsOk : List Nat → MemW → Bool
+  | [], _ => true
+  | c :: cs, m => decide (m.unread.length < 2 ^ 32) && readsOk cs (m.read c).2
+
+/-- `put`s in order. -/
+def putsW : List (Nat × W2) → MemW → Except FaultW MemW
+  | [], m => .ok m
+  | p :: ps, m => do putsW ps (← m.putS p.1 p.2)
+
+/-- Lane `l` of the cells' words in a layout (`lanes_of_cells`): the limb the layout places it in, else zero. -/
+def laneOf (odd : Bool) (vs : List W2) (l : Nat) : BitVec 64 :=
+  match LanesOfCells.laneSrc odd l with
+  | some o => if o % 16 = 0 then (vs.getD (o / 16) (0, 0)).1 else (vs.getD (o / 16) (0, 0)).2
+  | none => 0
+
+/-- The state the cells' words hold in a layout. -/
+def stateOf (odd : Bool) (vs : List W2) : X86.Model.Keccak.KeccakState :=
+  Vector.ofFn fun l => UInt64.ofBitVec (laneOf odd vs l)
+
+/-- `cells_of_state`: the thirteen cells holding the lanes in a layout, a free limb zero. -/
+def cellsOfSt (s : X86.Model.Keccak.KeccakState) (odd : Bool) : List W2 :=
+  (LanesOfCells.cellLanes odd).map fun p =>
+    ((p.1.map fun l => (X86.Model.Keccak.lane s l).toBitVec).getD 0,
+      (p.2.map fun l => (X86.Model.Keccak.lane s l).toBitVec).getD 0)
+
+/-- **The `KECCAK` arm**: the cells' addresses (`OutOfMemory` past `MAX_CELLS`), the thirteen reads, Keccak-f of
+their lanes, the outputs `put`, the counts bumped; the row's 26 counts, those past the cells accessed zero. -/
+def keccakW (k : KOp) (fp : Nat) (m : MemW) : Except FaultW (List Nat × MemW) :=
+  if ∀ c < k.written, k.cellOk fp c then
+    if readsOk ((k.cells fp).take 13) m then
+      let (vs, m) := readsW ((k.cells fp).take 13) m
+      let out := cellsOfSt (X86.Model.Keccak.keccakF1600 (stateOf (k.inOdd == 1) vs)) (k.outOdd == 1)
+      do
+        let m ← putsW (((k.cells fp).drop 13).zip out) m
+        let (r, m) := MemW.bump (k.cells fp) m
+        return (r ++ List.replicate (26 - k.written) 0, m)
+    else .error .panic
+  else .error .outOfMemory
+
+/-- An instruction (`Op`), its fields as the binary reads them. -/
 inductive OpW where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
   | set (o : Nat) (k : W2)
   | deref (o1 o2 o3 mode : Nat)
   | jump (c d f : Nat)
-  | keccak (r : BitVec 64)
+  | keccak (k : KOp)
 
 /-- The program as the loop reads it: its length, its instructions, each `pc`'s hints (their addresses), `main`'s
 frame. -/
@@ -274,7 +359,6 @@ structure Sem where
   mulE : W2 → W2 → W2
   invE : W2 → W2
   hint : BitVec 64 → Nat → MemW → G → AdvW → Except FaultW (MemW × G × AdvW)
-  keccak : BitVec 64 → Nat → MemW → Except FaultW (List Nat × MemW)
 
 /-- The state between two turns of the loop. -/
 structure StW (G : Type) where
@@ -388,8 +472,8 @@ def opStep (C : Ctx) (pc fp : Nat) (m : MemW) (g : S.G) : OpW → Except FaultW 
     let (lf, g) := S.logBelow g f maxCells
     let some nfp := lf | throw (.notAGPower 2 f)
     return (4, r, m, g, npc, nfp)
-  | .keccak ra => do
-    let (r, m) ← S.keccak ra fp m
+  | .keccak k => do
+    let (r, m) ← keccakW k fp m
     return (5, r, m, g, pc + 1, fp)
 
 /-- `step`: the bytecode count, the arm, the row `[pc, fp, counts.., bytecode_read]` appended to its table. -/

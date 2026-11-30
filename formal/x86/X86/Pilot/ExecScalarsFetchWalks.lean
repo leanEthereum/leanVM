@@ -88,11 +88,23 @@ def aLeaf (S : SState) : Bool :=
     S.reg .r13 == some (.un (.zext .W8) .W32 (.bin .merge .W8 (.load 0 896 8) (.un .trunc .W8 (.load 3 1 1)))) &&
     ([Reg64.rbx, .rbp, .r14].all fun q => S.reg q == some (.reg q))
 
+/-- The arm's leaf, the fields `KECCAK` reads: RSI, RDI, R8 the `u32`s at 24, 28, 32, R15's and RDX's low bytes bytes 2
+and 3; the row's counts zero (frame offsets 512 to 628). -/
+def aK (S : SState) : Bool :=
+  S.reg .rsi == some (.load 3 24 4) && S.reg .rdi == some (.load 3 28 4) && S.reg .r8 == some (.load 3 32 4) &&
+    S.reg .r15 == some (.bin .merge .W8 (.reg .r15) (.un .trunc .W8 (.load 3 2 1))) &&
+    S.reg .rdx == some (.bin .merge .W8 (.load 0 32 8) (.un .trunc .W8 (.load 3 3 1))) &&
+    (List.range 29).all fun i => loadSym S.mem 0 (520 + 4 * i) 4 == .lit 0
+
 /-- R10's low byte: the tag. -/
 def aR10 (S : SState) (t : Nat) : Bool := S.reg .r10 == some (.bin .merge .W8 (.reg .r10) (.lit t))
 
 theorem wA_r10 : aR10 wA0.S2 0 = true ∧ aR10 wA1.S2 1 = true ∧ aR10 wA2.S2 2 = true ∧ aR10 wA3.S2 3 = true ∧
     aR10 wA4.S2 4 = true ∧ aR10 wA5.S2 5 = true := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
+
+theorem wA_k : aK wA0.S2 = true ∧ aK wA1.S2 = true ∧ aK wA2.S2 = true ∧ aK wA3.S2 = true ∧ aK wA4.S2 = true ∧
+    aK wA5.S2 = true := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 theorem wA_f : aLeaf wA0.S2 = true ∧ aLeaf wA1.S2 = true ∧ aLeaf wA2.S2 = true ∧ aLeaf wA3.S2 = true ∧

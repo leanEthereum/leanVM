@@ -54,17 +54,17 @@ theorem fetchA {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) {m : Machi
     exact (ofNat_toNat' _).symm
   rcases (show t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3 ∨ t = 4 ∨ t = 5 by omega) with rfl | rfl | rfl | rfl | rfl | rfl
   · walk_open hp wA0 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.1 wA_r10.1 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.1 wA_r10.1 wA_k.1 hpc1)
   · walk_open hp wA1 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.1 wA_r10.2.1 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.1 wA_r10.2.1 wA_k.2.1 hpc1)
   · walk_open hp wA2 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.1 wA_r10.2.2.1 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.1 wA_r10.2.2.1 wA_k.2.2.1 hpc1)
   · walk_open hp wA3 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.1 wA_r10.2.2.2.1 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.1 wA_r10.2.2.2.1 wA_k.2.2.2.1 hpc1)
   · walk_open hp wA4 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.2.1 wA_r10.2.2.2.2.1 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.2.1 wA_r10.2.2.2.2.1 wA_k.2.2.2.2.1 hpc1)
   · walk_open hp wA5 hwf hF.pc hm [h904, h216, hrbx] [hlt, hsm] as st1 hm1 hc1 hpc1
-    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.2.2 wA_r10.2.2.2.2.2 hpc1)
+    exact .done _ (post_wA hF hj (by decide) hlt htag hm1 wA_f.2.2.2.2.2 wA_r10.2.2.2.2.2 wA_k.2.2.2.2.2 hpc1)
 
 /-- **The fetch**, from `GPow::extend`'s contract and `grow_to`'s identity below the powers' length. -/
 theorem fetchOk {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hgrow : GrowSpec GR) (hskip : GrowSkip GR) :
