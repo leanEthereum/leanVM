@@ -8,11 +8,19 @@ columns decided -/
 
 namespace X86.Pilot.NC35TurnRingTWT
 
-open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35TurnRingTW
+open X86.Sym X86.Code.F.New_call_35 X86.Pilot.NC35BodyWalks X86.Pilot.NC35TurnRingTW
 
 @[expose] public section
 
 sym_walk w490 := run code jumps rcuts 490 S490
+
+/-- The walk's writes, the call to `memset(G + 1696, 0, 1024)`, the registers the turn keeps. -/
+theorem w490_ok : (w490.S0.reg .rdi == some (.ptr 0 1728) && w490.S0.reg .rdx == some (.lit 1024) &&
+    w490.S0.reg .rsp == some (.ptr 0 24) && w490.S0.reg .r15 == some (.ptr 0 576) &&
+    kps w490.S0 [.rbx, .rbp, .r12, .r13, .r14] &&
+    writesWithin w490.S0 [(0, 24, 32), (0, 224, 256), (0, 576, 608), (0, 1728, 1792), (0, 3776, 3840),
+      (0, 4800, 5312)] && w490.S0.regions == [5920]) = true := by
+  decide +kernel
 
 /-! ## The columns, decided (a walk state does not unfold in another module) -/
 
