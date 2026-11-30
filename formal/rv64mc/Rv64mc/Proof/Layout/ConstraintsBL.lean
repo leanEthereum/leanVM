@@ -2,7 +2,8 @@
   Rv64mc.Proof.Layout.ConstraintsBL
 
   `Table::constraints` (145) with no abort and its result's length stated (`SpecBL`): `ConstraintsB.SpecB`'s
-  precondition, and besides `ConstraintsT.PostT` the result has `N_CONSTRAINTS[opcode]` elements (`LenNc`), two for
+  precondition, and besides `ConstraintsOwnT.PostT` (`ConstraintsT.PostT`, an empty result's pointer `8`, which
+  `dot`'s ownership of the empty slice reads) the result has `N_CONSTRAINTS[opcode]` elements (`LenNc`), two for
   the jump table (opcode `4`, `jump_constraints`' two) and none for any other. `table_sumcheck` (54) needs it: its
   `dot` of the constraint powers' range of `n_constraints()` elements with the constraints asserts equal lengths.
   The proof is `ConstraintsB.total`'s.
@@ -17,6 +18,7 @@
 -/
 
 import Rv64mc.Proof.Layout.ConstraintsB
+import Rv64mc.Proof.Layout.ConstraintsOwnT
 import Rv64mc.Model.Layout
 
 namespace Rv64mc.Proof.Layout.ConstraintsBL
@@ -32,9 +34,11 @@ open Rv64mc.Gen.Verifier.Layout.Table.Constraints (Link tmpl)
 def LenNc (regs : Reg → Word) (m' : MachineState) : Prop :=
   (vecLen m' (regs .x10)).toNat = Model.nConstraintsRust.getD (regs .x11).toNat 0
 
-/-- **`Table::constraints` with no abort and its length**: `PreB` to `PostT` and `LenNc`. -/
+/-- **`Table::constraints` with no abort and its length**: `PreB` to `ConstraintsOwnT.PostT` (`PostT`, the empty
+    result's pointer `8`) and `LenNc`. -/
 def SpecBL (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreB env) (fun regs m r' m' => PostT env regs m r' m' ∧ LenNc regs m') SretVecOut
+  HoldsT env p i need (PreB env) (fun regs m r' m' => ConstraintsOwnT.PostT env regs m r' m' ∧ LenNc regs m')
+    SretVecOut
 
 /-- Every opcode but the jump table's has no constraint. -/
 theorem nc_ne4 {k : Nat} (h : k ≠ 4) : Model.nConstraintsRust.getD k 0 = 0 := by
@@ -66,7 +70,7 @@ theorem totalL (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p
 theorem withinL {env : Env} {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecBL env p i need)
     (hl : ∀ hE, SpecBL (env.lowerHeap hE) p i need) :
     HoldsT env p i need (PreB env)
-      (fun regs m r' m' => (PostT env regs m r' m' ∧ LenNc regs m') ∧
+      (fun regs m r' m' => (ConstraintsOwnT.PostT env regs m r' m' ∧ LenNc regs m') ∧
         (env.next m').toNat ≤ (env.next m).toNat + jcBudget regs m)
       SretVecOut :=
   HoldsT.within (Pre := PreB) h hl fun _ _ _ _ _ h hE => ConstraintsB.preB_lower h hE

@@ -93,7 +93,8 @@ def ncSum (regs : Reg → Word) (m : MachineState) : Nat → Nat
     weights (`tables`). -/
 abbrev zN (regs : Reg → Word) : Nat := min (min (nT regs) (nH regs)) (nB regs)
 
-/-- **The arguments' shape**: what refutes `table_sumcheck`'s aborts (the module's docstring). -/
+/-- **The arguments' shape**: what refutes `table_sumcheck`'s aborts (the module's docstring), and the equality
+    point `Placed` (for `HoldsT.within`, which lowers the heap's end). -/
 structure Shape (env : Env) (regs : Reg → Word) (m : MachineState) : Prop where
   tabLow : nT regs = 0 ∨ (regs .x11).toNat + 80 * nT regs ≤ (env.next m).toNat
   hLow : nH regs = 0 ∨ (regs .x13).toNat + 8 * nH regs ≤ (env.next m).toNat
@@ -103,6 +104,7 @@ structure Shape (env : Env) (regs : Reg → Word) (m : MachineState) : Prop wher
   nc : ncSum regs m (zN regs) ≤ (regs .x28).toNat
   forms : ∀ k, k < zN regs → ∃ fs, FormsAt env m (regs .x15 + BitVec.ofNat 64 (24 * k)) fs ∧
     fs.length = nF regs ∧ ∀ f ∈ fs, FormIdxOk (wOf (opN regs m k)) f
+  eqP : eqN regs m = 0 ∨ Placed env m (regs .x31) (16 * eqN regs m)
 
 /-! ### The budget -/
 
@@ -252,7 +254,7 @@ def NcW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-- `Table::constraints` with no abort and its length (`BoolB2c4.constraintsWL`). -/
 def CsW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   HoldsT env p i need (Layout.ConstraintsB.PreB env)
-    (fun regs m r' m' => (Layout.ConstraintsT.PostT env regs m r' m' ∧ Layout.ConstraintsBL.LenNc regs m') ∧
+    (fun regs m r' m' => (Layout.ConstraintsOwnT.PostT env regs m r' m' ∧ Layout.ConstraintsBL.LenNc regs m') ∧
       (env.next m').toNat ≤ (env.next m).toNat + Layout.JumpConstraintsB.jcBudget regs m)
     SretVecOut
 
@@ -326,22 +328,22 @@ def L6B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (W
     TX env top m (cR (eqN regs m) (nT regs) + t * pT (nF regs)) M ∧ RowsX env regs m M RP n ∧
     n = min (nT regs) (nH regs) ∧ Z = zN regs ∧ (R .x20).toNat = ncSum regs m t
 
-/-- **A pass's constraint powers' range checked** (instruction 349): `S349`, as `L6B`, and the table's
-    `n_constraints` in `x21`. -/
+/-- **A pass's constraint powers' range checked** (instruction 349): `S349`, as `L6B`, the table's
+    `n_constraints` in `x21` and its opcode in `x25` (`Table::constraints`' argument). -/
 def S349B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (W RP : Word) (n Z t : Nat)
     (R : Reg → Word) (M : MachineState) : Prop :=
   S349 env ret top regs m W RP n Z t R M ∧
     TX env top m (cR (eqN regs m) (nT regs) + t * pT (nF regs)) M ∧ RowsX env regs m M RP n ∧
     n = min (nT regs) (nH regs) ∧ Z = zN regs ∧ (R .x20).toNat = ncSum regs m t ∧
-    (R .x21).toNat = ncOf (opN regs m t)
+    (R .x21).toNat = ncOf (opN regs m t) ∧ (R .x25).toNat = opN regs m t
 
 /-- **A pass's forms' values** (instruction 427): `S427`, `TX` within `cR + (t + 1) pT`, the rows' values, the
-    zip's length, the next cursor (`x18`). -/
+    zip's length, the next cursor (`x18`), the forms' count the form powers'. -/
 def S427B (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (W RP : Word) (n Z t : Nat) (B : Word)
     (c : Nat) (R : Reg → Word) (M : MachineState) : Prop :=
   S427 env ret top regs m W RP n Z t B c R M ∧
     TX env top m (cR (eqN regs m) (nT regs) + t * pT (nF regs) + pT (nF regs)) M ∧ RowsX env regs m M RP n ∧
-    n = min (nT regs) (nH regs) ∧ Z = zN regs ∧ (R .x18).toNat = ncSum regs m (t + 1)
+    n = min (nT regs) (nH regs) ∧ Z = zN regs ∧ (R .x18).toNat = ncSum regs m (t + 1) ∧ c = nF regs
 
 /-- **The terminal check** (instruction 455): `SF`, no ground challenge waiting. -/
 def SFB (env : Env) (ret top : Word) (regs : Reg → Word) (m : MachineState) (RP : Word) (n : Nat) (R : Reg → Word)
