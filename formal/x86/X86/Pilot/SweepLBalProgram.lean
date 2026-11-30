@@ -15,6 +15,9 @@ public import X86.Pilot.SweepRProgram
 public import X86.Pilot.DropLoop2Program
 public import X86.Pilot.LeafBalanceCuts
 public import X86.Pilot.LeafBalanceLayerOk
+public import X86.Pilot.SweepFmProgram
+public import X86.Pilot.LeafBalanceRootPop2
+public import X86.Pilot.LeafBalanceRootProd
 public import X86.Code.Placed
 
 /-!
@@ -22,9 +25,9 @@ public import X86.Code.Placed
 
 `leaf::prove_balance` (`Leaf_prove_balance`) by `LeafBalanceCuts.spec`: its proved callees discharged by their program
 theorems, libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), `grind_from`'s (as
-`proverGrindN` takes it), `eq_table`'s as `EqTab` states it (being proved), `Formula::new`'s as `FmNew` states it
-(`formulaNew`, its steps being proved), the contracts of `eq_sums` and `product_sumcheck` (`LeafBalanceCallees`, not
-yet proved), and the function's steps (`LeafBalanceCuts.Steps`, the interface's seven parts, not yet proved).
+`proverGrindN` takes it), `eq_table`'s as `EqTab` states it (being proved), the contracts of `eq_sums` and
+`product_sumcheck` (`LeafBalanceCallees`), and the function's steps (`LeafBalanceCuts.Steps`, the interface's seven
+parts).
 -/
 
 namespace X86.Pilot
@@ -37,7 +40,6 @@ open X86.Pilot.LeafBalanceCallees
 theorem lbalCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : LeafBalanceModel.Callees} {Kc Kg D : Nat} (hd : DispatchKit.DispatchSpec D)
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
-    (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre Kc b) (FmNew.Post Kc b))
     (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
     (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
@@ -55,7 +57,7 @@ theorem lbalCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
   g12 := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at (GrowNN.growOne_12 h hlibc)
   g13 := Spec.at_entry (X86.Code.F.Grow_one_13.placed h) X86.Code.F.Grow_one_13.entry_at (GrowNN.growOne_13 h hlibc)
   g14 := Spec.at_entry (X86.Code.F.Grow_one_14.placed h) X86.Code.F.Grow_one_14.entry_at (GrowNN.growOne_14 h hlibc)
-  fn b := Spec.at_entry (X86.Code.F.New.placed h) X86.Code.F.New.entry_at (hfn b)
+  fn b := Spec.at_entry (X86.Code.F.New.placed h) X86.Code.F.New.entry_at (formulaNew' h hlibc Kc b)
   dsp := hd
   tLeaves := Spec.at_entry (X86.Code.F.New_call_18.placed h) X86.Code.F.New_call_18.entry_at (buildLeavesTask h)
   tProducts := Spec.at_entry (X86.Code.F.New_call_17.placed h) X86.Code.F.New_call_17.entry_at (productsTask h)
@@ -83,19 +85,18 @@ theorem lbalCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- `stable_lean_vm_core::leaf::prove_balance`: its contract at its address in the program, for any input `I` and
 `product_sumcheck`'s moves `C`, its proved callees discharged, libc's allocator succeeding; given `dispatch`'s
-contract, `grind_from`'s, `eq_table`'s (`EqTab`), `Formula::new`'s (`FmNew`), the two unproved callees' (`eq_sums`,
+contract, `grind_from`'s, `eq_table`'s (`EqTab`), the two unproved callees' (`eq_sums`,
 `product_sumcheck`) and the interface's steps (`LeafBalanceCuts.Steps`). -/
 theorem leafProveBalance [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hd : DispatchKit.DispatchSpec D)
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
-    (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre Kc b) (FmNew.Post Kc b))
     (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
     (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
       (ProductSumcheck.Post C Kc))
     (hs : LeafBalanceCuts.Steps C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
-  LeafBalanceCuts.spec (X86.Code.F.Leaf_prove_balance.placed h) (lbalCalls h hlibc hd hgf hfn het hes hpsc) hs
+  LeafBalanceCuts.spec (X86.Code.F.Leaf_prove_balance.placed h) (lbalCalls h hlibc hd hgf het hes hpsc) hs
 
 /-- `leaf::prove_balance` with a layer's start proved (`LeafBalanceLayer.layerOkOf`, for `656 ≤ K`): as
 `leafProveBalance`, the steps left the other six. -/
@@ -103,7 +104,6 @@ theorem leafProveBalanceL [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K)
     (hd : DispatchKit.DispatchSpec D)
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
-    (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre Kc b) (FmNew.Post Kc b))
     (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
     (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
@@ -115,7 +115,29 @@ theorem leafProveBalanceL [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     (hrd : LeafBalanceCuts.RoundOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
     (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
-  leafProveBalance h hlibc hd hgf hfn het hes hpsc ⟨hen, htr, hlv, hro, LeafBalanceLayer.layerOkOf hK, hrd, hbd⟩
+  leafProveBalance h hlibc hd hgf het hes hpsc ⟨hen, htr, hlv, hro, LeafBalanceLayer.layerOkOf hK, hrd, hbd⟩
+
+
+/-- `leaf::prove_balance` with a tree's root's pop, product and push proved (`LeafBalanceRoot.stepPop`, `stepProd`,
+`stepPush`): as `leafProveBalanceL`, `RootOk` given the root's store (`LeafBalanceRoot.StepStore`). -/
+theorem leafProveBalanceR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K)
+    (hd : DispatchKit.DispatchSpec D)
+    (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
+    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
+    (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
+    (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
+      (ProductSumcheck.Post C Kc))
+    (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hst : LeafBalanceRoot.StepStore C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hrd : LeafBalanceCuts.RoundOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
+    Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
+  leafProveBalanceL h hlibc hK hd hgf het hes hpsc hen htr hlv
+    (LeafBalanceRoot.rootOk (LeafBalanceRoot.stepPop (by omega)) (LeafBalanceRoot.stepProd (by omega))
+      (LeafBalanceRoot.stepPush (by omega)) hst) hrd hbd
 
 end
 
