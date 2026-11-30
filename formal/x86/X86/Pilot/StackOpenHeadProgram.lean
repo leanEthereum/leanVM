@@ -19,17 +19,16 @@ public import X86.Pilot.ImageFacts2
 public import X86.Pilot.StackOpenHeadGX
 public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.Program
-public import X86.Pilot.WdcLvProgram
+public import X86.Pilot.WdcRgProgram
 public import X86.Code.F.Stack_open_open
 
 /-!
 # `stack_open::open`'s head in the program
 
-The head's steps at `Stack_open_open`'s address: `derive_config` discharged by `whirDeriveConfigLv`, `__rust_alloc`
+The head's steps at `Stack_open_open`'s address: `derive_config` discharged by `whirDeriveConfigRg`, `__rust_alloc`
 by `rustAllocNN`, `sample`, `memcpy`, `field::mul` and `try_map(reduce)` by theirs, `grind` by `proverGrindN'` (given
 `dispatch`'s contract), libc's allocator succeeding, for a callee stack of at least 368 bytes. `stackOpenHead`: the
-whole head (`HeadOk`), `GrindN.Pre'`'s extras discharged (`grindX`) but the registry's `Reg0` at `grind(13)`'s call
-(`R0At`).
+whole head (`HeadOk`), `GrindN.Pre'`'s extras discharged (`grindX`).
 -/
 
 namespace X86.Pilot
@@ -41,8 +40,7 @@ theorem stackOpenH0 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc 
     {C : StackOpenModel.Callees} {K : Nat} (hK : 368 ≤ K) : StackOpenHead.H0 C K X86.Code.F.Stack_open_open.offset :=
   StackOpenHead.h0 (X86.Code.F.Stack_open_open.placed h) hK
     (Spec.at_entry (X86.Code.F.Whir_derive_config.placed h) X86.Code.F.Whir_derive_config.entry_at
-      (whirDeriveConfigLv h hlibc))
-
+      (whirDeriveConfigRg h hlibc))
 
 /-- The claims' `Vec` allocated, in the program. -/
 theorem stackOpenH26 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
@@ -116,15 +114,14 @@ theorem stackOpenH155 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hal 
       (StackOpenHead.h256 hp) (StackOpenHead.h268 hp (memcpy h)))
 
 /-- **`stack_open::open`'s head** (the entry to cut 281), in the program: `grind`'s `KG` bytes of stack holding
-`dispatch`'s `D` and within the precondition's `K`; the registry's `Reg0` at `grind(13)`'s call assumed (`R0At`). -/
+`dispatch`'s `D` and within the precondition's `K`. -/
 theorem stackOpenHead [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned) {C : StackOpenModel.Callees} {K KG D : Nat} (hK : 368 ≤ K) (hKG : 216 ≤ KG)
     (hKK : KG ≤ K + 8) (hD : D + 3696 ≤ KG) (hd : DispatchKit.DispatchSpec D)
-    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32)
-    (hr : StackOpenHead.R0At C K X86.Code.F.Stack_open_open.offset) :
+    (hz : (Labels.label FoldReduceWalks.taskL).toBitVec.toNat < 2 ^ 32) :
     StackOpenCuts.HeadOk C K X86.Code.F.Stack_open_open.offset :=
   StackOpenHead.headOk (stackOpenH0 h hlibc hK) (stackOpenH26 h hlibc)
-    (stackOpenH47 h hlibc hKG hKK hd hz (StackOpenHead.grindX hD hKK hal hr)) (stackOpenH142 h) (stackOpenH143 h hK)
+    (stackOpenH47 h hlibc hKG hKK hd hz (StackOpenHead.grindX hD hKK hal)) (stackOpenH142 h) (stackOpenH143 h hK)
     (stackOpenH155 h hal)
 
 end

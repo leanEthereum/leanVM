@@ -110,6 +110,7 @@ theorem h56 {C : Callees} {K k : Nat} (hp : Placed code k) : H56 C K k := by
         omega)⟩
     have hws : WordsAt st1.data.dmem (B m) (headWs m) := a.ws.keep hf1 fun p hp i hi h =>
       h.elim (fun h => h.elim) fun h => hZ _ h (inStk_frame hpre (by have := headWs_le m p hp; omega) hi)
+    have hri : Alloc.RegInv st1.data.dmem := Reg0Alloc.regInv_same a.ri hl1 hk1
     have hpsb : ∀ q, PsBytes m.dmem (psP m) q → st1.data.dmem.get? q = m.dmem.get? q :=
       fun q hq => (hps1 q hq).trans (a.psb q hq)
     have hc1' : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st1.data.dmem (psP m)) := by
@@ -127,7 +128,7 @@ theorem h56 {C : Callees} {K k : Nat} (hp : Placed code k) : H56 C K k := by
     refine .done _ (.inl ⟨hpc1, hbd, hcfg, hn, hdi, ?_, (reg_all hm1 kp0 (q := .r14) (by simp)).trans a.r14,
       (reg_all hm1 kp0 (q := .rbx) (by simp)).trans a.rbx,
       (reg_of hm1 r120).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm), hcb,
-      (kw 1264 (by decide)).trans a.w1264, hws, hpsb, hkp1, hc1'⟩)
+      (kw 1264 (by decide)).trans a.w1264, hws, hpsb, hkp1, hri, hc1'⟩)
     refine (reg_of hm1 r150).trans ?_
     simp only [Sym.eval]
     rw [show E.regs .r15 = at' (clP m) (32 * j) from a.r15, show (32#64 : BitVec 64) = BitVec.ofNat 64 32 from rfl]
@@ -141,7 +142,7 @@ theorem h56 {C : Callees} {K k : Nat} (hp : Placed code k) : H56 C K k := by
       omega_only [this, hj, hcl]
     refine .done _ (.inr ⟨hpc1, hbd, hcfg, by rw [hdi, hn], (reg_all hm1 kp0 (q := .r14) (by simp)).trans a.r14,
       (reg_all hm1 kp0 (q := .rbx) (by simp)).trans a.rbx, by rw [← hn]; exact hcb,
-      (kw 1264 (by decide)).trans a.w1264, hws, hpsb, hkp1, hc1'⟩)
+      (kw 1264 (by decide)).trans a.w1264, hws, hpsb, hkp1, hri, hc1'⟩)
 
 end
 

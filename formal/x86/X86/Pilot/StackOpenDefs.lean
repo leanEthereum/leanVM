@@ -347,8 +347,8 @@ structure Pre (C : Callees) (K : Nat) (m : MachineData) : Prop where
     ncap 16 (capAt m.dmem (at' (psP m) 232)) * 16 ≤ 2 ^ 63 - 8
   /-- `grind(13)`'s passing nonce below `2 ^ 64 - 1` (`grind_from` never tries the last). -/
   exG : ∃ n, n + 1 < 2 ^ 64 ∧ GrindN.passes (psOf m.dmem (psP m)).t 13 n
-  /-- No registry entry at a byte that is not data memory (`grind`'s `reg0`). -/
-  reg0 : ∀ q, m.dmem.get? q = none → live m.dmem q = none
+  /-- The registry's invariant (`Alloc.RegInv`, what the end statement assumes; `grind`'s `reg0` is its `RegInv.r0`). -/
+  reg0 : Alloc.RegInv m.dmem
   /-- `first_nonce`'s mask tables (image data): read-only, in no freed or reallocated block, apart from the round
   constants and each other. -/
   m0 : RO K m (KeccakF.tbl PermuteAvx2.m0L) 32

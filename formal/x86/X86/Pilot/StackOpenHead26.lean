@@ -1,12 +1,14 @@
 module
 
 public import X86.Pilot.StackOpenHeadKit2
+public import X86.Pilot.Reg0Inv
 
 /-!
 # `stack_open::open`'s head: the claims' `Vec` allocated (`H26`)
 
 Walk `w26`: `derive_config`'s `Err` (the capacity word `-1`) refuted by the levels' block not wrapping; the config
-copied to the body's slots (`CfgF`); `__rust_alloc(8 n + 8, 8)` by its contract, nonnull, to `At47`.
+copied to the body's slots (`CfgF`); `__rust_alloc(8 n + 8, 8)` by its contract, nonnull, to `At47` (`RegInv` by
+`regInv_adds`).
 -/
 
 namespace X86.Pilot.StackOpenHead
@@ -214,7 +216,9 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r14) (by simp)).trans a.r14),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .r15) (by simp)).trans a.r15),
     (hcs2 _ rfl).trans ((reg_all hm1 kp1 (q := .rbx) (by simp)).trans a.rbx), hws2,
-    by rw [psOf_congr hps2]; exact hc, hps2, hk.trans hk12⟩
+    by rw [psOf_congr hps2]; exact hc, hps2, hk.trans hk12,
+    Reg0Alloc.regInv_adds (Reg0Alloc.regInv_same a.ri (live_eq hf1 fun i hi h =>
+      not_inRange_of_apart g24A.symm base_nw g24N hi h) hk1) hk2 (by omega) hF hadd⟩
 end
 
 end

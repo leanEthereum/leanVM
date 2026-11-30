@@ -95,6 +95,7 @@ theorem h47a {C : Callees} {K k : Nat} (hp : Placed code k) : H47a C K k := by
         addN]
     have hws : WordsAt st1.data.dmem (B m) (headWs m) := a.ws.keep hf1 fun p hp i hi =>
       sr_off hpre (by have := headWs_le m p hp; omega) hi (.inl (by have := headWs_le m p hp; omega))
+    have hri : Alloc.RegInv st1.data.dmem := Reg0Alloc.regInv_same a.ri hl1 hk1
     have hpsb : ∀ q, PsBytes m.dmem (psP m) q → st1.data.dmem.get? q = m.dmem.get? q :=
       fun q hq => (hps1 q hq).trans (a.psb q hq)
     have hc1' : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st1.data.dmem (psP m)) := by
@@ -105,7 +106,8 @@ theorem h47a {C : Callees} {K k : Nat} (hp : Placed code k) : H47a C K k := by
       rw [show E.regs .r14 = BitVec.ofNat 64 (clN m) from h14, BitVec.toNat_ofNat] at this
       omega_only [this, hcl]
     refine .done _ (.inr ⟨hpc1, hbd, hcfg, ?_, (reg_all hm1 kp0 (q := .r14) (by simp)).trans a.r14,
-      (reg_all hm1 kp0 (q := .rbx) (by simp)).trans a.rbx, by rw [hn]; exact hcb, hw, hws, hpsb, hkp1, hc1'⟩)
+      (reg_all hm1 kp0 (q := .rbx) (by simp)).trans a.rbx, by rw [hn]; exact hcb, hw, hws, hpsb, hkp1, hri,
+      hc1'⟩)
     exact (reg_of hm1 di0).trans (by rw [hn]; rfl)
   · -- the collect
     have hn : 0 < clN m := by
@@ -114,7 +116,8 @@ theorem h47a {C : Callees} {K k : Nat} (hp : Placed code k) : H47a C K k := by
       omega_only [this, hcl]
     refine .done _ (.inl ⟨hpc1, hbd, hcfg, hn, (reg_of hm1 di0).trans rfl, ?_,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans a.r14, (reg_all hm1 kp0 (q := .rbx) (by simp)).trans a.rbx,
-      (reg_of hm1 r120).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm), hcb, hw, hws, hpsb, hkp1, hc1'⟩)
+      (reg_of hm1 r120).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm), hcb, hw, hws, hpsb, hkp1,
+      hri, hc1'⟩)
     refine (reg_all hm1 kp0 (q := .r15) (by simp)).trans (a.r15.trans ?_)
     show reg m .rcx = reg m .rcx + BitVec.ofNat 64 (32 * 0)
     rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]

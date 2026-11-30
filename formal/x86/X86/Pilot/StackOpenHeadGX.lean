@@ -5,13 +5,13 @@ public import X86.Pilot.GFrGrind
 public import X86.Pilot.ImageFacts2
 
 /-!
-# `stack_open::open`'s head: `GrindX` from the precondition, the registry at the call assumed
+# `stack_open::open`'s head: `GrindX` from the precondition
 
 `GrindN.Pre'` at `grind(13)`'s call: `dispatch`'s `D` bytes within the grind's `KG`, the passing nonce (`Pre.exG`, the
 transcript at the call the entry's), the round constants and `first_nonce`'s mask tables (`Pre.ro .rc`, `Pre.m0`,
 `Pre.m1`, their bytes from the image kept by every write before the call, `tab_at`), their alignments
-(`ImageFacts2.Aligned`). The registry's `Reg0` at the call is the one assumption left (`R0At`): `derive_config`'s
-contract does not keep it.
+(`ImageFacts2.Aligned`), the registry's `Reg0` (`r0At`: `RegInv` carried by the cuts from `Pre.reg0`, through
+`derive_config` by `WdcRg.PostRg`).
 -/
 
 namespace X86.Pilot.StackOpenHead
@@ -29,6 +29,10 @@ variable [XHost] [AllocModel]
 def R0At (C : Callees) (K k : Nat) : Prop :=
   ∀ m, Pre C K m → ∀ st, At118 C K k m (clN m + 1) st → ∀ d, C118 K m st d →
     ∀ q, d.dmem.get? q = none → live d.dmem q = none
+
+/-- **`R0At`**: `RegInv` at cut 118 (`At95Fix.ri`), the walk to the call keeping the registry and data memory. -/
+theorem r0At {C : Callees} {K k : Nat} : R0At C K k := fun _ _ _ a _ c =>
+  (Reg0Alloc.regInv_same a.fx.ri c.lv c.kp).r0
 
 /-- **An image table at a cut**: read-only and in no freed or reallocated block, its bytes the entry's. -/
 theorem tab_at {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st : MachineState} (bd : Body K m st)
@@ -49,9 +53,9 @@ theorem tab_at {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {st 
   · exact (hB _ (inRange_add rN hi')).2 h1
   · exact (hB _ (inRange_add rN hi')).1 h1
 
-/-- **`GrindX`**, the registry at the call assumed. -/
-theorem grindX {C : Callees} {K k KG D : Nat} (hD : D + 3696 ≤ KG) (hK : KG ≤ K + 8) (hal : ImageFacts2.Aligned)
-    (hr : R0At C K k) : GrindX C K k KG D := by
+/-- **`GrindX`** from the precondition. -/
+theorem grindX {C : Callees} {K k KG D : Nat} (hD : D + 3696 ≤ KG) (hK : KG ≤ K + 8) (hal : ImageFacts2.Aligned) :
+    GrindX C K k KG D := by
   intro m hpre st a d c hg
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
   have hSn := stack_nw' hpre
@@ -79,7 +83,7 @@ theorem grindX {C : Callees} {K k KG D : Nat} (hD : D + 3696 ≤ KG) (hK : KG �
   have hbits : GrindN.bitsOf d = 13 := by unfold GrindN.bitsOf; rw [c.rsi]; decide
   obtain ⟨hm0, hm1⟩ := ImageFacts.permute_masks hpre.img
   obtain ⟨n, hn, hpn⟩ := hpre.exG
-  refine ⟨hg, hD, ⟨n, hn, by rw [htIn, hbits]; exact hpn⟩, hr m hpre st a d c, (hpre.ro .rc trivial).2.2.2.1,
+  refine ⟨hg, hD, ⟨n, hn, by rw [htIn, hbits]; exact hpn⟩, r0At m hpre st a d c, (hpre.ro .rc trivial).2.2.2.1,
     mv hpre.m0 (fun q h => hpre.mB q (.inl h)) hm0, hpre.m0.2.1, hal.m0,
     mv hpre.m1 (fun q h => hpre.mB q (.inr h)) hm1, hpre.m1.2.1, hal.m1, wA hpre.m0, wA hpre.m1,
     hpre.m0.2.2.2.1, hpre.m1.2.2.2.1, hpre.rcM0, hpre.rcM1, hpre.m0M1⟩

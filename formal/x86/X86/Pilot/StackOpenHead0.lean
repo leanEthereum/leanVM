@@ -1,14 +1,15 @@
 module
 
 public import X86.Pilot.StackOpenHeadKit
+public import X86.Pilot.WdcRgKit
 
 /-!
 # `stack_open::open`'s head: the entry to `derive_config`'s return (`H0`)
 
 Walk `w0` (the pushes, the frame, the spills of `ps`, `&stack`, `&committed`, `log_n` and the OOD claim), then
-`derive_config(log_n, log_inv_rate)` by its contract with the registry kept (`WdcLv.PostLv`, its stack `Stk 408`
+`derive_config(log_n, log_inv_rate)` by its contract with the registry kept (`WdcRg.PostRg`, its stack `Stk 408`
 inside the precondition's for `K ≥ 368`), to `At26`: the config's `Ok` at frame 1264, `Body` (the entry's live blocks
-by `LvI`), nothing of the transcript run.
+by `LvI`), `RegInv` (`Pre.reg0` through the walk and the call), nothing of the transcript run.
 -/
 
 namespace X86.Pilot.StackOpenHead
@@ -58,7 +59,7 @@ theorem dcMiss {C : Callees} {K : Nat} {m d : MachineData} (hpre : Pre C K m) (h
 
 /-- **The entry to `derive_config`'s return.** -/
 theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
-    (hdc : Spec (Labels.label dcL) WdcModel.Pre WdcLv.PostLv) : H0 C K k := by
+    (hdc : Spec (Labels.label dcL) WdcModel.Pre WdcRg.PostRg) : H0 C K k := by
   intro m hpre
   obtain ⟨hB, hG, hS1, hS2, h0, h8⟩ := geo hpre
   obtain ⟨gM, gN, gA⟩ := stackPart hpre (b := G m) (n := 5456) (by omega) (by omega)
@@ -145,7 +146,7 @@ theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     · exact oG
     · unfold Apart; rw [hw408]; omega_only [tS', h0, hK]
     · unfold Apart; rw [eO]; omega_only [tS', h0, hK, h8]
-  refine CallFrame.step hcf1 hpc1 hdc hP (fun d' hq => ⟨hq.1.2.2.2.1, hq.1.2.2.2.2⟩) ?_
+  refine CallFrame.step hcf1 hpc1 hdc hP (fun d' hq => ⟨hq.1.1.2.2.2.1, hq.1.1.2.2.2.2⟩) ?_
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   · intro p hp j hj
     simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -154,7 +155,7 @@ theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     rw [BitVec.add_assoc, ← BitVec.ofNat_add, show B m + BitVec.ofNat 64 (p.1 + j) =
       G m + BitVec.ofNat 64 (32 + (p.1 + j)) from aG hpre _]
     exact dcMiss hpre hK hk1 hsp1 hdi1 (by omega_only [o1]) (by omega_only [o2, hj]) (.inr (by omega_only [o1]))
-  obtain ⟨⟨-, -, hok, hfr, hsv⟩, hlv⟩ := hq
+  obtain ⟨⟨⟨-, -, hok, hfr, hsv⟩, hlv⟩, hri⟩ := hq
   -- `derive_config`'s arguments and its table
   have hn : WdcModel.nOf st1.data = logN m := by unfold WdcModel.nOf logN; rw [hsi1]
   have hr : WdcModel.rOf st1.data = rateOf m := by unfold WdcModel.rOf rateOf; rw [hdx1]
@@ -224,7 +225,8 @@ theorem h0 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
     psOk_keep hpre.psOk (fun q hq => hps q (.inl hq)) hk2 hlv2⟩, hcfg,
     (hcs2 _ rfl).trans ((reg_of hm1 r12).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),
     (hcs2 _ rfl).trans (reg_of hm1 r14), (hcs2 _ rfl).trans (reg_of hm1 r15), (hcs2 _ rfl).trans (reg_of hm1 bx),
-    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run, hps, hk2⟩
+    fun p hp => ?_, by rw [psOf_congr hps]; exact Cont.start hpre.run, hps, hk2,
+    hri (Reg0Alloc.regInv_same hpre.reg0 hl1 hk1)⟩
   · rcases hX q hq with h | h | h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))

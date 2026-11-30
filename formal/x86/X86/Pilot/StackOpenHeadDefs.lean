@@ -68,6 +68,7 @@ structure At26 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
+  ri : Alloc.RegInv st.data.dmem
 
 /-- **Cut 47**, back from `__rust_alloc(8 n + 8, 8)` (`n` the point claims): the block at RAX, fresh since the entry;
 the config in the frame (`CfgF`). -/
@@ -85,6 +86,7 @@ structure At47 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
+  ri : Alloc.RegInv st.data.dmem
 
 /-- **Cut 142**, back from `grind(13)`: the assertions passed, the `Vec<&StackClaim>` built (`ClV`), R14 `ps`, the
 vectors' bytes apart (`PsSep`); the grind run. -/

@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.StackOpenHeadDefs
+public import X86.Pilot.Reg0Inv
 
 /-!
 # `stack_open::open`'s head, directives 47 to 142: the collect, the assertions' loops, the grind (interface)
@@ -54,6 +55,7 @@ structure At56 (C : Callees) (K k : Nat) (m : MachineData) (j : Nat) (st : Machi
   ws : WordsAt st.data.dmem (B m) (headWs m)
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
+  ri : Alloc.RegInv st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
 
 /-- **Cut 62**, the collect done: slots `0..n` the point claims' addresses, RDI `n`, R14 `n`, RBX `&ring`. -/
@@ -69,6 +71,7 @@ structure At62 (C : Callees) (K k : Nat) (m : MachineData) (st : MachineState) :
   ws : WordsAt st.data.dmem (B m) (headWs m)
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
+  ri : Alloc.RegInv st.data.dmem
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st.data.dmem (psP m))
 
 /-- What cuts 95 and 118 keep: the block full (the OOD claim's address in slot `n`) at RAX; R10 and R12 `n + 1`, R11
@@ -88,6 +91,7 @@ structure At95Fix (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ws : WordsAt st.data.dmem (B m) (headWs m)
   psb : ∀ q, PsBytes m.dmem (psP m) q → st.data.dmem.get? q = m.dmem.get? q
   kp : Kept m.dmem st.data.dmem
+  ri : Alloc.RegInv st.data.dmem
 
 /-- **Cut 95**, the points' loop head, `t` points checked: RCX point `t`'s header, RSI `24` per point left. -/
 structure At95 (C : Callees) (K k : Nat) (m : MachineData) (t : Nat) (st : MachineState) : Prop where

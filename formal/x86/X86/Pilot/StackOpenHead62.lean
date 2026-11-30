@@ -227,6 +227,7 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
     simp only [headWs, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> dsimp only <;>
       exact kw _ (by decide) (by decide) (by decide) (by decide)
+  have hri : Alloc.RegInv st1.data.dmem := Reg0Alloc.regInv_same a.ri hl1 hk1
   have hpsb : ∀ q, PsBytes m.dmem (psP m) q → st1.data.dmem.get? q = m.dmem.get? q :=
     fun q hq => (hps1 q hq).trans (a.psb q hq)
   have hc1' : Cont (whole C m) (psOf m.dmem (psP m)) (whole C m) (psOf st1.data.dmem (psP m)) := by
@@ -236,7 +237,8 @@ theorem h62p {C : Callees} {K k : Nat} (hp : Placed code k) :
   have hw1 : ∀ o, o + 8 ≤ 5456 → word st1.data.dmem (G m + BitVec.ofNat 64 o) = (loadSym wRp.S5.mem 0 o 8).eval E :=
     fun o ho => hm1.word hwf (r := 0) (sz := 5456) (by rw [rg0]; rfl) rfl ho
   have hn64 : clN m + 1 < 2 ^ 64 := by omega
-  refine .done _ ⟨hpc1, ⟨hbd, hcfg, hcb, by rw [hrax]; exact hslot, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hws, hpsb, hkp1⟩,
+  refine .done _ ⟨hpc1, ⟨hbd, hcfg, hcb, by rw [hrax]; exact hslot, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hws, hpsb, hkp1,
+    hri⟩,
     Nat.zero_le _, ?_, ?_, hc1'⟩
   · -- r10
     refine (reg_of hm1 r100).trans ?_
