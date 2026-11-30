@@ -116,13 +116,14 @@ def OpeningsAt (d : DataMem) (p : BitVec 64) (o : Openings) : Prop :=
 
 /-! ## The cuts -/
 
-/-- **Cut 31**, back from `execute_scalars`: its `Execution` `e` at frame 1176; the result in R12, the program in
-RBP, the rate in R14; the statement's words at 856. -/
+/-- **Cut 31**, back from `execute_scalars`: its `Execution` `e` at frame 1176 (its address in RBX); the result in
+R12, the program in RBP, the rate in R14; the statement's words at 856. -/
 structure At31 (K k : Nat) (m : MachineData) (e : C.Ex) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 31)
   bd : Body K m st
   ran : Ran C R m e
   exAt : R.exAt st.data.dmem (at' (B m) 1176) e
+  rbx : reg st.data .rbx = at' (B m) 1176
   r12 : reg st.data .r12 = outP m
   rbp : reg st.data .rbp = progP m
   r14 : reg st.data .r14 = reg m .r9
