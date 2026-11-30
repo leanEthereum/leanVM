@@ -17,11 +17,11 @@ The cuts of a turn, by directive: the loop head `Head` (261, `.LExecute_execute_
 R12 `steps`, RBP and R13 the table's pointer and length), a hint's call `HintAt` (279, `_42`: R15 the `RHint`, R12
 the bytes of hints left, RBX `pc`), the hints done `At44` (291, `_44`), an opcode's arm `ArmAt` (`armDir`, after
 `grow_to`, the bytecode count and the jump through `.LJTI171_0`: RAX the `u32` at 4, R12 the word at 8, frame word 8
-its high half, RCX the word at 16, R13 the `DerefMode` byte, R11 the bytecode read), the row `RowAt` (869, `_131`:
-RBX the table, RAX and R15 the row's last count and end, EBP the next `fp`, frame word 60 the next `pc`), and the end
-`DoneAt` (1058, `_168`: RBX `B`). Every cut holds `Body`: the frame, the caller's words, the entry's data memory
-outside the stack window unchanged, the representation (`Rep`), the constant frame words and the hints table as
-`ctx m`'s hints.
+its high half, RCX the word at 16, R13 the `DerefMode` byte, R11 the bytecode read, R10's low byte the tag), the
+row `RowAt` (869, `_131`: RBX the table, RAX and R15 the row's last count and end, EBP the next `fp`, frame word 60
+the next `pc`), and the end `DoneAt` (1058, `_168`: RBX `B`). Every cut holds `Body`: the frame, the caller's words,
+the entry's data memory outside the stack window unchanged, the representation (`Rep`), the constant frame words and
+the hints table as `ctx m`'s hints.
 
 The steps left as hypotheses, one per piece of the binary: `HeadOk` (the two checks at 261), `HintOk` (one
 `apply_hint` call, through `ApplyHint.dispatch` and the arms' contracts), `FetchOk` (`grow_to`, the fetch, the
@@ -218,6 +218,7 @@ structure ArmAt (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : 
   sv : Saved2 m s st.data.dmem
   dec : DecAt GR m st.data.dmem (s.mem, s.g, s.adv) (trCounted s)
   ok : OkW s
+  r10 : low .W8 (reg st.data .r10) = low .W8 (BitVec.ofNat 64 (wordN m.dmem (opA m s.pc) 1).toNat)
 
 /-- Table `t`'s access counts a row: `SET` one, `KECCAK` 26, the others three. -/
 def rowW (t : Nat) : Nat := if t = 2 then 1 else if t = 5 then 26 else 3

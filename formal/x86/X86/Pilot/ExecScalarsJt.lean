@@ -1,0 +1,61 @@
+module
+
+public import X86.Pilot.ImageFacts
+public import X86.Pilot.ExecScalarsCuts
+
+/-!
+# `cpu::execute::execute_scalars`: the jump table from the loaded image
+
+`.LJTI171_0`'s six words are the arms' labels and its 48 bytes data memory, from `ImageLoaded` (`jt_words`,
+`jt_map`); `jtOk_of` gives `JtOk` with the facts the image does not fix (the table not wrapping, apart from the stack
+window, the registry and the program's bytes) taken from the caller.
+-/
+
+namespace X86.Pilot.ExecScalarsJt
+
+open X86 X86.Alloc X86.AllocModel X86.Code X86.Pilot.ImageFacts X86.Pilot.ExecScalarsCuts
+
+@[expose] public section
+
+/-- A table of 8-byte label words is data memory. -/
+theorem dirsAt_mapped [Labels] {d : DataMem} : ∀ {ls : List Label} {a : Int64},
+    DirsAt d a (ls.map fun l => .word 8 (.label l)) → Mapped d a.toBitVec (8 * ls.length)
+  | [], _, _ => fun i hi => absurd hi (by simp)
+  | l :: ls, a, ⟨h1, h2⟩ => by
+    intro i hi
+    by_cases hlt : i < 8
+    · have := h1 i (by simpa [leBytesOf] using hlt)
+      rw [this]
+      rfl
+    · have := dirsAt_mapped h2 (i - 8) (by simp at hi; omega)
+      rw [toBitVec_add_ofNat, BitVec.add_assoc, ← BitVec.ofNat_add] at this
+      rwa [show 8 + (i - 8) = i by omega] at this
+
+variable [XHost] {m : MachineData}
+
+theorem jt_dirs (h : ImageLoaded m) :
+    DirsAt m.dmem (Labels.label jtL) (.label jtL :: (List.range 6).map fun t => .word 8 (.label (armLab t))) :=
+  Loaded.dirsAt h (by decide +kernel)
+
+/-- **The jump table's words** are the arms' labels. -/
+theorem jt_words (h : ImageLoaded m) :
+    ∀ t < 6, word m.dmem (jtT + BitVec.ofNat 64 (8 * t)) = (Labels.label (armLab t)).toBitVec := by
+  intro t ht
+  have := DirsAt.words (ls := (List.range 6).map armLab) (by rw [List.map_map]; exact jt_dirs h) t
+    (by simpa using ht)
+  simpa [jtT] using this
+
+/-- **The jump table is data memory.** -/
+theorem jt_map (h : ImageLoaded m) : Mapped m.dmem jtT 48 := by
+  have := dirsAt_mapped (ls := (List.range 6).map armLab) (by rw [List.map_map]; exact jt_dirs h)
+  simpa [jtT] using this
+
+variable [AllocModel] in
+/-- **`JtOk` from the image**, the table's placement facts given. -/
+theorem jtOk_of (h : ImageLoaded m) (nw : NoWrap jtT 48) (w : Apart jtT 48 (Wn m) nWn) (g : Apart jtT 48 base size)
+    (hdr : Apart jtT 48 (progP m) 24) (recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40) : JtOk m :=
+  ⟨jt_words h, jt_map h, nw, w, g, hdr, recs⟩
+
+end
+
+end X86.Pilot.ExecScalarsJt

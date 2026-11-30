@@ -26,7 +26,7 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
     {st : MachineState} (hF : F1At GR k m s x st) (hj : JtOk m) {t : Nat} (ht : t < 6) (hlt : s.pc < (ctx m).nops)
     (htag : (wordN m.dmem (opA m s.pc) 1).toNat = t) {S' : SState} {st1 : MachineState}
     (hm1 : Match (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0) S' st1.data)
-    (hl : aLeaf S' = true) (hpc1 : st1.pc = Host.addrOf (k + armD t)) :
+    (hl : aLeaf S' = true) (hr10 : aR10 S' t = true) (hpc1 : st1.pc = Host.addrOf (k + armD t)) :
     ArmAt GR k m (preStep s x) st1 := by
   have bd := hF.bd
   have hs := bd.stk
@@ -183,7 +183,7 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
   refine ⟨hpc1.trans (by
       show Host.addrOf (k + armD t) = Host.addrOf (k + armDir (opOf m.dmem (opA m s.pc)))
       rw [armDir_op htag ht]), b1, hlt, ?_, ?_, ?_, ?_, ?_, ?_, by show s.tr.bc s.pc < 2 ^ 32; omega, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩⟩
+    ⟨?_, ?_⟩, d1, ⟨hF.ok.pc, hF.ok.fp, hF.ok.steps, hF.ok.bc, hF.ok.fpc, hF.ok.rl⟩, ?_⟩
   · refine (reg_of hm1 g7).trans ?_
     show (Env.ofMachine st.data (RA st.data.dmem m s.pc t) (fun _ => 0) 0).load 3 4 4 = _
     rw [hld 4 4 (by decide) (by decide)]
@@ -220,6 +220,11 @@ theorem post_wA {S : Sem} {GR : GRep S} {k : Nat} {m : MachineData} {s : StW S.G
     exact add32 (by omega)
   · exact ((fA 424 8 (by decide) (by decide)).wd (Nat.le_refl 8)).trans hF.sv.1
   · exact ((fA 504 8 (by decide) (by decide)).wd (Nat.le_refl 8)).trans hF.sv.2
+  · rw [reg, reg_of hm1 (beq_iff_eq.mp hr10)]
+    show low .W8 (BinOp.apply .merge .W8 (st.data.regs.get64 .r10) (BitVec.ofNat 64 t)) = _
+    simp only [BinOp.apply]
+    rw [X86.Sym.Gf2.low8_replaceLow]
+    exact congrArg (fun n => low .W8 (BitVec.ofNat 64 n)) htag.symm
 
 end
 
