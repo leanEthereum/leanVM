@@ -10,14 +10,14 @@ The statement is the deliverable. A proof is an implementation detail, and a mai
 
 ## The trusted statement
 
-Every change to `Statement/` changes what is proved, and the maintainers decide it: ask before you make one. A pull request that changes a definition or theorem statement there ships:
+Any change to `Statement/` can change what is proved, and the maintainers decide it: ask before you make one. A pull request that changes a definition or theorem statement there ships:
 
 1. a proved relation between the old and the new statement, kept in a proof project's tests (as `lean_vm/tests/LeanVMTests/Statement/` does): an equivalence, or the implication that shows the new one is stronger, or, if it is weaker, why it must be;
 2. one witness that satisfies all the new statement's hypotheses together, at the deployed parameters (two hypotheses can each have a witness and still exclude each other);
 3. `LIMITATIONS.md` changed in step;
 4. the changed definitions and statements before and after in the description, in a `text` block, and how the two relate.
 
-A change that leaves every definition and statement as it was (a docstring, a comment, an import) needs none of these; say so in the description.
+A change only to docstrings or comments needs none of these; say so in the description. An import, `open`, `variable` or notation can change how an unchanged definition elaborates, so it counts as a change to what it reaches.
 
 ### Definitions
 

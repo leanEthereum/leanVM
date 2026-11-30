@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests `pr-report.py` on a throwaway repository with `diff.noprefix` and `diff.interHunkContext` set. Five
+"""Tests `pr-report.py` on a throwaway repository with `diff.noprefix` and `diff.interHunkContext` set. Six
 changes: one that plants violations in every section and hides `.lean` diffs with `*.lean -diff` in
-`.gitattributes`, which the report must list; a clean one, which it must not; three one-file changes to the
+`.gitattributes`, which the report must list; a clean one, which it must not; four one-file changes to the
 statement's edges.
 
   python3 -I formal/tools/test_pr_report.py
@@ -73,12 +73,13 @@ PLANTED = {
 }
 CLEAN = ["No file under `formal/Statement/` changed.", "None added or removed.", "None added.",
          "No file or declaration crosses a threshold or grows past one.", "Nothing found."]
-GUEST = "guest or compiler files changed, this one first: they can change the guest's bytecode"
+GUEST = "changed, this one first: they can change the guest's bytecode"
 # (name, files changed from the base, expected in the report, not expected in it)
 SCENARIOS = [
     ("planted", PLANTED, [
         "This PR changes files of the trusted statement.", "`formal/LIMITATIONS.md` did not change with it.",
-        "`crates/zkdsl_compiler/src/lib.rs:1`: 2 " + GUEST,
+        "`crates/zkdsl_compiler/src/lib.rs:1`: 2 guest or compiler files " + GUEST,
+        "description carries what `formal/CONTRIBUTING.md` (\"The trusted statement\") asks for.",
         "theorem `fresh` added", "def `gone` removed", "theorem `shape` changed", "theorem `keep` changed",
         "instance `foo` changed", "instance `(anonymous) : Inhabited Bool` added",
         "Foo.lean:10`: line outside any declaration added: `variable (h : False)`",
@@ -97,7 +98,7 @@ SCENARIOS = [
         "formal/notes.md:1`: em-dash or en-dash", ".agents/skills/x/SKILL.md:1`: em-dash or en-dash",
         "`README.md:3`: em-dash or en-dash", "crates/x.rs:1`: bidirectional or invisible character U+202E",
     ], ["Proj.lean:2", "tests/T.lean", "A.lean:8", "A.lean:20", "Gen.lean", "Lemmas/L.lean", "Inhabited Nat` ",
-        "Edited.lean", "Grown.lean:1`: theorem"]),
+        "Edited.lean", "Grown.lean:1`: theorem", "guests/g.py"]),
     ("clean", {"formal/proj/Proj/A.lean": "set_option maxRecDepth 2000 in\ntheorem a : True := by\n  exact trivial\n",
                "README.md": "# readme\n\nMore.\n"}, CLEAN, ["`: "]),
     ("LIMITATIONS.md alone", {"formal/LIMITATIONS.md": "Changed.\n"},
@@ -107,7 +108,7 @@ SCENARIOS = [
       "build configuration: `formal/Statement/lake-manifest.json` (M)"],
      []),
     ("guest alone", {"guests/g.py": "x = 3\n"},
-     ["No file under `formal/Statement/` changed.", "`guests/g.py:1`: 1 " + GUEST], []),
+     ["No file under `formal/Statement/` changed.", "`guests/g.py:1`: 1 guest or compiler file " + GUEST], []),
     ("Lemmas alone", {"formal/Statement/Lemmas/L.lean": "theorem l : True := by trivial\n"},
      ["Only `Statement/Fast/` or `Statement/Lemmas/` changed"], ["This PR changes files of the trusted statement."]),
 ]

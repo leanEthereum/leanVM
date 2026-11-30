@@ -221,8 +221,9 @@ def statement(files, base):
     changed = [f"- {k}: {', '.join(v)}" for k, v in kinds.items() if v]
     lim = "formal/LIMITATIONS.md" in files
     paths = [p for p in sorted(files) if p.startswith(GUEST_INPUTS)]
-    guest = [finding(paths[0], 1, f"{len(paths)} guest or compiler files changed, this one first: they can change "
-                     "the guest's bytecode, so the generated `Statement/Data/`, a possible statement change")
+    files_ = f"{len(paths)} guest or compiler file{'s' * (len(paths) > 1)}"
+    guest = [finding(paths[0], 1, f"{files_} changed, this one first: they can change the guest's bytecode, "
+                     "so the generated `Statement/Data/`, a possible statement change")
              ] if paths else []
     not_checked = ("whether the change is right; namespaces (one entry per kind and name); other crates the guest's "
                    "bytecode reads constants from (such as `aggregation`'s placeholders).")
