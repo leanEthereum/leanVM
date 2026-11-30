@@ -9,10 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ChildList
-public import LeanVM.Guest.B1.Digest.Mono0
-public import LeanVM.Guest.B1.Digest.Mono1
-public import LeanVM.Guest.B1.Digest.Mono2
-public import LeanVM.Guest.B1.Digest.Mono3
+public import LeanVM.Guest.B1.Digest.MonoDefs
 public import LeanVM.Guest.B1.Digest.MonoLasts
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
@@ -383,23 +380,10 @@ theorem mono136_nb : (monoSpec 136 1377 (loopAtoms (coreProgram.getD
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem mono136_head :
-    monoHead (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
-        fn_idx% «child_claim_list_mono_loop0» 136 1377 83200 72058697844523035 = true := by
-  decide +kernel
-
 theorem mono136_ok :
     monoOk (coreProgram.getD idx% «child_claim_list_mono_loop0» default)
         fn_idx% «child_claim_list_mono_loop0» 136 9 1377 83200 72058697844523035 = true := by
-  have hw : ∀ i < 16, monoWinOk i = true := by
-    intro i hi
-    interval_cases i
-    exacts [monoWin_0, monoWin_1, monoWin_2, monoWin_3, monoWin_4, monoWin_5, monoWin_6,
-      monoWin_7, monoWin_8, monoWin_9, monoWin_10, monoWin_11, monoWin_12, monoWin_13, monoWin_14,
-      monoWin_15]
-  simp only [monoWinOk, mono136Spec, ← mono136Atoms_eq, Bool.and_eq_true] at hw
-  exact monoOk_of_parts (w := 4) (W := 16) (v := 9) (U := 16) mono136_head (by rw [mono136_nb])
-    (fun i hi => ChainSpec.blocksOk_of_from (hw i hi).1) (by norm_num) (fun i hi => (hw i hi).2)
+  rw [monoOk_eq, mono136Atoms_eq, mono136Idx_eq]; decide +kernel
 
 -- `child_claim_list_mono_loop1`: 17 claims a frame, 8 blocks.
 set_option maxRecDepth 100000 in
@@ -415,7 +399,7 @@ theorem mono17_nb : (monoSpec 17 187 (loopAtoms (coreProgram.getD
 set_option maxRecDepth 100000 in
 theorem mono17_ok : monoOk (coreProgram.getD idx% «child_claim_list_mono_loop1» default)
     fn_idx% «child_claim_list_mono_loop1» 17 9 187 131072 432 = true := by
-  decide +kernel
+  rw [monoOk_eq]; decide +kernel
 
 theorem word_g17 : word 131072 0 = gen ^ 17 := word_two_pow (a := 17) (by decide)
 
