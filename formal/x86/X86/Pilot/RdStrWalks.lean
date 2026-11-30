@@ -79,6 +79,9 @@ theorem wH_ok : (loadSym wH.S0.mem 2 0 8 == .lit 18446744073709551615 && popsOk 
     wH.S3.reg .rsp == some (.ptr 0 8) && wH.S3.mem == []) = true := by
   decide +kernel
 
+theorem wH_r15 : (wH.S2.reg .r15 == some (.ptr 0 8)) = true := by
+  decide +kernel
+
 /-- The store's writes: the length, the byte. -/
 def stOk (S : SState) : Bool :=
   loadSym S.mem 0 24 8 == .bin .add .W64 (.reg .r14) (.lit 1) &&
