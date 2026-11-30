@@ -36,7 +36,7 @@ lean_lib X86Code where
 
 /-- Proofs about the program, as `lake exe ingest` writes it. -/
 lean_lib X86Pilot where
-  globs := #[.submodules `X86.Pilot, .submodules `X86.Cfg]
+  globs := #[.submodules `X86.Pilot, .submodules `X86.Cfg, .submodules `X86.Auto]
 
 lean_exe ingest where
   root := `cli.Ingest
