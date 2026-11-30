@@ -467,6 +467,25 @@ theorem w244_ok : (keeps w244.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, 
     w244.S0.reg .r15 == some (.load 0 216 8) && w244.S0.mem == [] && w244.S0.regions == [240]) = true := by
   decide +kernel
 
+
+/-! ## Facts the checks above leave out -/
+
+/-- `(len & mask) - 3 (ps << 10)`: `w54`'s RAX and R12 at the division. -/
+def q54 : Sym := .bin .sub .W64 (.bin .and .W64 (.reg .r12) (.lit 1152921504606715904))
+  (.bin .add .W64 (.bin .shl .W64 (.reg .rbp) (.lit 10)) (.bin .mul .W64 (.bin .shl .W64 (.reg .rbp) (.lit 10))
+    (.lit 2)))
+
+theorem w54_x : (w54.S1.reg .rax == some q54 && w54.S1.reg .r12 == some q54) = true := by
+  decide +kernel
+
+/-- `8 min(n, 128)` truncated to 32 bits. -/
+def t69 : Sym := .un .trunc .W32 (.bin .mul .W64 (.ite (.cmp .ult .W64 (.reg .rcx) (.lit 128)) (.reg .rcx) (.lit 128))
+  (.lit 8))
+
+theorem w69_x : (w69.S0.reg .rdi == some (.bin .add .W64 t69 (.bin .mul .W64 t69 (.lit 2))) &&
+    w69.S0.reg .r13 == some (.bin .add .W64 t69 (.bin .mul .W64 t69 (.lit 2)))) = true := by
+  decide +kernel
+
 end
 
 end X86.Pilot.BSWalks

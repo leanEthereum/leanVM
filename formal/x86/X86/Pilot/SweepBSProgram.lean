@@ -9,6 +9,8 @@ public import X86.Cfg.Rec
 public import X86.Pilot.BSScanSteps
 public import X86.Pilot.BSZero
 public import X86.Pilot.BSNzRest
+public import X86.Pilot.BSNzRest2
+public import X86.Pilot.BSNzRest3
 public import X86.Code.F.Deferred_bytecode_sums
 public import X86.Code.F.New_call_15
 public import X86.Code.Placed
@@ -66,6 +68,21 @@ theorem bytecodeSums [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc
 the steps not yet proved. -/
 theorem bytecodeSumsNz [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
     (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest X86.Code.F.Deferred_bytecode_sums.offset D) :
+    Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
+  bytecodeSums h hlibc hd hs.nonzeroOk
+
+/-- **`bytecode_sums`**, the nonzero point's branch by its steps, `eq_table_serial`, `from_iter`, the eq block's `free`,
+the division and `__rust_alloc` of the blocks' slots proved (`BS.nz22`, `BS.nz38`, `BS.nz50`, `BS.nz54`, `BS.nz68`);
+given `dispatch`'s contract and `BS.NzRest2` (the steps from `dispatch` on, and `BS.EndBelow` for `from_iter`). -/
+theorem bytecodeSumsNz2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest2 X86.Code.F.Deferred_bytecode_sums.offset D) :
+    Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
+  bytecodeSums h hlibc hd hs.nonzeroOk
+
+/-- **`bytecode_sums`**, as `bytecodeSumsNz2` with the blocks loop's entry proved (`BS.nz110`): given `dispatch`'s
+contract and `BS.NzRest3`. -/
+theorem bytecodeSumsNz3 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest3 X86.Code.F.Deferred_bytecode_sums.offset D) :
     Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
   bytecodeSums h hlibc hd hs.nonzeroOk
 

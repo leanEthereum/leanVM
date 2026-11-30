@@ -197,6 +197,7 @@ structure XFix (D : Nat) (m : MachineData) (w bb a : BitVec 64) (d : MachineData
   r12 : d.regs.get64 .r12 = BitVec.ofNat 64 1024
   r13 : d.regs.get64 .r13 = bb + BitVec.ofNat 64 (24 * nB m)
   r15 : d.regs.get64 .r15 = a
+  rbx : d.regs.get64 .rbx = B m + BitVec.ofNat 64 96
 
 /-- Back from `from_elem` (110). -/
 structure A110 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → BitVec 64) (a : BitVec 64)
@@ -214,6 +215,7 @@ structure A110 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → Bi
   rbp : st.data.regs.get64 .rbp = bb
   r12 : st.data.regs.get64 .r12 = B m + BitVec.ofNat 64 16
   r13 : st.data.regs.get64 .r13 = bb + BitVec.ofNat 64 (24 * nB m)
+  rbx : st.data.regs.get64 .rbx = B m + BitVec.ofNat 64 96
 
 /-- The blocks loop's head (113): blocks `< b` XOR'd into the accumulator, their slots freed. -/
 structure L113 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → BitVec 64) (a : BitVec 64) (b : Nat)
@@ -269,6 +271,7 @@ structure A143 (k D : Nat) (m : MachineData) (w a : BitVec 64) (st : MachineStat
   hd : Hd m 16 1024 a 1024 st.data.dmem
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 1024
   r15 : st.data.regs.get64 .r15 = a
+  rbx : st.data.regs.get64 .rbx = B m + BitVec.ofNat 64 96
 
 /-- The result's block `r`, apart from the weights and the accumulator. -/
 structure RBlk (m : MachineData) (w a r : BitVec 64) (d : DataMem) : Prop where
