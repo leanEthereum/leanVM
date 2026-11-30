@@ -6,13 +6,12 @@ public import X86.Pilot.StackOpenDefs
 /-!
 # `prove_balance`'s unproved callees: their contracts
 
-`prove_balance` calls four functions no program theorem covers yet; their contracts are hypotheses of its proof,
-stated here over `LeafBalanceModel`:
+`prove_balance` calls three functions no proof covers yet; their contracts are hypotheses of its proof, stated here
+over `LeafBalanceModel` (`eq_table`'s is `EqTab`'s, `LeafBalanceEqTab`):
 
 - `FormulaNew`: `leaf::Formula::new(block, offset, alpha, beta, public)` (`New`), into a 64-byte `Formula` (`terms` at
   0, `offset` at 24, `size` at 32, `rows` at 40, `constant` at 48); a term is 40 bytes (kind at 0: 0 `Col`, 1 `Prod`,
   2 `Index`; `i` at 8, `j` at 16, the weight at 24 and 32), as `Formula::leaves`' contract reads it.
-- `EqTable`: `primitives::multilinear::eq_table(r)` (`Multilinear_eq_table`): a fresh vector, `eqTable r`.
 - `EqSums`: `primitives::multilinear::eq_sums(point, columns)` (`Multilinear_eq_sums`): a fresh vector, `eqSumsV`.
 - `ProductSumcheck`: `pcs::sumcheck::product_sumcheck(ps, p, w, 1, ONE)` (`Sumcheck_product_sumcheck`): the
   transcript moves `Callees.productSumcheck` gives, its three result vectors (the folded `w` second), `p` and `w`
@@ -122,37 +121,6 @@ def Post (m m' : MachineData) : Prop :=
 end
 
 end FormulaNew
-
-/-! ## `eq_table` -/
-
-namespace EqTable
-
-def outOf (m : MachineData) : BitVec 64 := reg m .rdi
-def rOf (m : MachineData) : BitVec 64 := reg m .rsi
-def kOf (m : MachineData) : Nat := (reg m .rdx).toNat
-
-section
-variable [XHost] [AllocModel] (K : Nat)
-
-/-- **`eq_table(r)`'s precondition**: `k ≤ 40` coordinates read only, the output header, the image (`G_SPILL`). -/
-structure Pre (m : MachineData) : Prop where
-  stk : Stk K m
-  al : (rspOf m).toNat % 16 = 8
-  img : X86.Code.ImageLoaded m
-  k40 : kOf m ≤ 40
-  out : OutC K m (outOf m) 24
-  r : RdC K m (outOf m) 24 (rOf m) (16 * kOf m)
-
-/-- **`eq_table(r)`'s postcondition**: a vector of `2^k` elements, `eqTable r`, in a fresh block. -/
-def Post (m m' : MachineData) : Prop :=
-  VecAt m'.dmem (outOf m) 16 ∧ vecE m'.dmem (outOf m) = eqTable (esAt m.dmem (rOf m) (kOf m)) ∧
-    FreshV m.dmem m'.dmem (outOf m) 16 ∧
-    SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ InRange (ptrAt m'.dmem (outOf m))
-      (blkAt m'.dmem (outOf m) 16) q ∨ InRange base size q ∨ InRange (W K m) (stack + K) q) ∧ Saved m m'
-
-end
-
-end EqTable
 
 /-! ## `eq_sums` -/
 

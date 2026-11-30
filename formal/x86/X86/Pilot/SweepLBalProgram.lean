@@ -21,9 +21,9 @@ public import X86.Code.Placed
 
 `leaf::prove_balance` (`Leaf_prove_balance`) by `LeafBalanceCuts.spec`: its proved callees discharged by their program
 theorems, libc's allocator succeeding; left as hypotheses: `dispatch`'s contract (the pool), `grind_from`'s (as
-`proverGrindN` takes it), the contracts of `Formula::new`, `eq_table`, `eq_sums` and `product_sumcheck`
-(`LeafBalanceCallees`, not yet proved), and the function's steps (`LeafBalanceCuts.Steps`, the interface's seven
-parts, not yet proved).
+`proverGrindN` takes it), `eq_table`'s as `EqTab` states it (being proved), the contracts of `Formula::new`, `eq_sums`
+and `product_sumcheck` (`LeafBalanceCallees`, not yet proved), and the function's steps (`LeafBalanceCuts.Steps`, the
+interface's seven parts, not yet proved).
 -/
 
 namespace X86.Pilot
@@ -37,7 +37,7 @@ theorem lbalCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
     {C : LeafBalanceModel.Callees} {Kc Kg D : Nat} (hd : DispatchKit.DispatchSpec D)
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
     (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FormulaNew.Pre Kc b) (FormulaNew.Post Kc b))
-    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTable.Pre Kc) (EqTable.Post Kc))
+    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
     (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
       (ProductSumcheck.Post C Kc)) :
@@ -82,13 +82,13 @@ theorem lbalCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- `stable_lean_vm_core::leaf::prove_balance`: its contract at its address in the program, for any input `I` and
 `product_sumcheck`'s moves `C`, its proved callees discharged, libc's allocator succeeding; given `dispatch`'s
-contract, `grind_from`'s, the four unproved callees' (`Formula::new`, `eq_table`, `eq_sums`, `product_sumcheck`)
-and the interface's steps (`LeafBalanceCuts.Steps`). -/
+contract, `grind_from`'s, `eq_table`'s (`EqTab`), the three unproved callees' (`Formula::new`, `eq_sums`,
+`product_sumcheck`) and the interface's steps (`LeafBalanceCuts.Steps`). -/
 theorem leafProveBalance [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hd : DispatchKit.DispatchSpec D)
     (hgf : Spec (Labels.label GrindN.gfL) (GrindN.GFPre Kg) (GrindN.GFPost Kg))
     (hfn : ∀ b, Spec (Host.addrOf X86.Code.F.New.offset) (FormulaNew.Pre Kc b) (FormulaNew.Post Kc b))
-    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTable.Pre Kc) (EqTable.Post Kc))
+    (het : Spec (Host.addrOf X86.Code.F.Multilinear_eq_table.offset) (EqTab.Pre D) (EqTab.Post D))
     (hes : Spec (Host.addrOf X86.Code.F.Multilinear_eq_sums.offset) (EqSums.Pre Kc) (EqSums.Post Kc))
     (hpsc : Spec (Host.addrOf X86.Code.F.Sumcheck_product_sumcheck.offset) (ProductSumcheck.Pre C Kc)
       (ProductSumcheck.Post C Kc))

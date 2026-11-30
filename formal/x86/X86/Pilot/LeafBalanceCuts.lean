@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.LeafBalanceDefs
+public import X86.Pilot.LeafBalanceEqTab
 public import X86.Pilot.TmDefs
 public import X86.Pilot.GrindZero
 public import X86.Pilot.GrindNDefs
@@ -72,7 +73,8 @@ run ends one of the whole program's runs.
 
 The steps (`EntryOk` to `BoundaryOk`) each run from one cut to the next ones; `spec_of_steps` composes them, by
 `Sym.loop` over each loop's remaining count, into the contract. The callees' contracts are `Calls`: the proved ones as
-their program theorems state them, the four of `LeafBalanceCallees`, `dispatch`'s.
+their program theorems state them, `eq_table`'s as `EqTab` states it, the three of `LeafBalanceCallees`,
+`dispatch`'s.
 -/
 
 namespace X86.Pilot.LeafBalanceCuts
@@ -99,8 +101,8 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), the four of `LeafBalanceCallees` (`Kc` bytes of stack each) and the grind with a
-nonzero count (`GrindN`, `Kg`). -/
+family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), the three of
+`LeafBalanceCallees` (`Kc` bytes of stack each) and the grind with a nonzero count (`GrindN`, `Kg`). -/
 structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   tm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TryMap.Post
   g0 : Spec (Labels.label X86.Code.F.Grind.sym) GrindZero.Pre GrindZero.Post
@@ -128,7 +130,7 @@ structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   mul : Spec (Labels.label X86.Code.F.Field_mul.sym) FieldMul.Pre FieldMul.Post
   as1 : Spec (Labels.label X86.Code.F.Add_scalar.sym) AddScalar.Pre AddScalar.Post
   asN : Spec (Labels.label X86.Code.F.Add_scalars.sym) AddScalars.Pre AddScalars.Post
-  et : Spec (Labels.label X86.Code.F.Multilinear_eq_table.sym) (EqTable.Pre Kc) (EqTable.Post Kc)
+  et : Spec (Labels.label X86.Code.F.Multilinear_eq_table.sym) (EqTab.Pre D) (EqTab.Post D)
   es : Spec (Labels.label X86.Code.F.Multilinear_eq_sums.sym) (EqSums.Pre Kc) (EqSums.Post Kc)
   dot : Spec (Labels.label X86.Code.F.Field_dot.sym) FieldDot.Pre FieldDot.Post
   se2 : Spec (Labels.label X86.Code.F.Spec_extend_2.sym) SpecExtend2.Pre SpecExtend2.Post
@@ -171,11 +173,12 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   psOk : PSOk st.data.dmem (psR m)
   ground : word st.data.dmem (psR m) = 0
 
-/-- The vectors' blocks a cut owns: live, data memory, new since the entry, pairwise apart and apart from the slot,
-the stack, the registry, the prover state and the bytes `psOf` reads. -/
+/-- The vectors' blocks a cut owns: live, data memory, new since the entry (or in the prover state's old blocks, which
+an allocation may reuse once freed), pairwise apart and apart from the slot, the stack, the registry, the prover state
+and the bytes `psOf` reads. -/
 structure Own (K : Nat) (m : MachineData) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop where
   live : ∀ r ∈ rs, r.2 ≠ 0 → live d r.1 = some r.2 ∧ Mapped d r.1 r.2 ∧ NoWrap r.1 r.2
-  new : ∀ r ∈ rs, ∀ i < r.2, m.dmem.get? (at' r.1 i) = none
+  new : ∀ r ∈ rs, ∀ i < r.2, m.dmem.get? (at' r.1 i) = none ∨ PsBlk m (at' r.1 i)
   sep : (rs ++ [(outOf m, 312), Stack K m, (base, size), (psR m, 280)]).Pairwise fun a b =>
     a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2
   ps : ∀ r ∈ rs, ∀ i < r.2, ¬PsBytes d (psR m) (at' r.1 i)
@@ -268,13 +271,14 @@ structure CR (m : MachineData) (al : List V) (be : V) (t : Nat) (st : MachineSta
 def PtAt (d : DataMem) (m : MachineData) (cap : BitVec 64) (len : Nat) (point : List V) : Prop :=
   len = point.length ∧ esAt d (word d (fa m 16)) len = point ∧ len ≤ cap.toNat ∧ 16 * cap.toNat < 2 ^ 63
 
-/-- **A GKR layer** (779) from `point`, the levels left `ls` (push's nonempty). -/
+/-- **A GKR layer** (779) from `point`, the levels left `ls` (as many for each tree, push's nonempty). -/
 structure CG (m : MachineData) (al : List V) (be : V) (point : List V) (ls : List (List (List V × Ones)))
     (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 779)
   bd : Body K m st
   ne : ls.getD 0 [] ≠ []
   n3 : ls.length = 3
+  eqn : ∀ t < 3, (ls.getD t []).length = (ls.getD 0 []).length
   pt : PtAt st.data.dmem m (reg st.data .r13) (reg st.data .r12).toNat point
   ws : WordsAt st.data.dmem (B m) [(80, BitVec.ofNat 64 (muP I al be)), (96, BitVec.ofNat 64 (2 ^ 59 - 128))]
   tr : TreesAt st.data.dmem m I al be

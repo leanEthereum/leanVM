@@ -156,12 +156,13 @@ def treeBlks (d : DataMem) (a : BitVec 64) : List (BitVec 64 × Nat) :=
 def busBlks (d : DataMem) (o : BitVec 64) : List (BitVec 64 × Nat) :=
   [blkR d o 16, blkR d (at' o 24) 16] ++ treeBlks d (at' o 48)
 
-/-- **The result at the slot**: the claims, `ζ`, the three trees; its blocks new since the entry, pairwise apart. -/
+/-- **The result at the slot**: the claims, `ζ`, the three trees; its blocks new since the entry (or in the prover
+state's old blocks, which pushes may free and an allocation reuse), pairwise apart. -/
 structure BusAt (d : DataMem) (m : MachineData) (I : In) (r : Out) : Prop where
   cl : VecAt d (outOf m) 16 ∧ (List.range (lenAt d (outOf m))).map (pairAt d (ptrAt d (outOf m))) = r.claims
   pt : VecAt d (at' (outOf m) 24) 16 ∧ vecE d (at' (outOf m) 24) = r.point
   tr : ∀ t < 3, TreeAt d m I r.alpha r.beta (at' (outOf m) (48 + 88 * t)) t
-  new : ∀ b ∈ busBlks d (outOf m), ∀ i < b.2, m.dmem.get? (at' b.1 i) = none
+  new : ∀ b ∈ busBlks d (outOf m), ∀ i < b.2, m.dmem.get? (at' b.1 i) = none ∨ PsBlk m (at' b.1 i)
   sep : (busBlks d (outOf m)).Pairwise fun a b => a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2
 
 /-- What the call may write: the slot, the stack, the registry, bytes not data memory at the entry, the prover state
