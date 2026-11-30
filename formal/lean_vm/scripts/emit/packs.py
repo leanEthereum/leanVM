@@ -79,15 +79,11 @@ class Packs:
         # the functions whose `match`es count arms apart (`Data.cplArms`), by index; completeness's checks, by function
         self.arms = K.arms_of()
         self.kcs = {}
-        # the functions whose certificate has bounds after (`Cert.post`), which `Emit.retOk` rejects
         import data as BD
-        self.post = set()
         # each function's certificate's callees, by index (`Cert.callees`), and the module of each `sig`
         self.cidx = {}
         for key, (_, blk) in BD.bundle_blocks().items():
             m = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', blk, re.S)
-            if m and re.search(r'^  post := (?!\[\])', m.group(1), re.M):
-                self.post.add(key)
             c = re.search(r'^  callees := \[([^\]]*)\]', m.group(1), re.M) if m else None
             self.cidx[key] = [int(x) for x in re.findall(r'\d+', c.group(1))] if c else []
         self.sigmod = {}
@@ -149,9 +145,9 @@ class Packs:
         if self.prog.D['comp'][k]['count'] > MAX_FN:
             return False
         ok, _, det = C.check(self.prog, k)
-        # a selector `selOk` does not bound, or bounds after (`retOk`): the local pass
-        on = ok and not det[1] and k not in self.post
-        if on != (self.strict(k) and k not in self.post):
+        # a selector `selOk` does not bound: the local pass
+        on = ok and not det[1]
+        if on != self.strict(k):
             raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
         return on and self.callees_ok(k)
 
@@ -189,7 +185,7 @@ class Packs:
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
                 '/-- `%s`: its context. -/\n' % k +
                 'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, cert.sem, cert.mem,\n'
-                '    cert.cuts.filter Emit.cutKnows, data%% %s⟩\n\n' % (
+                '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post⟩\n\n' % (
                     X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops),
                     csem))
 
@@ -294,8 +290,9 @@ class Packs:
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
                          '  emitAt_of (ss := %s)\n' % sigs +
                          '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
-                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; try rfl)))\n'
-                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j) +
+                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; try rfl))\n'
+                         '      (by rw [cert%d]; try rfl))\n'
+                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j, j) +
                          '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
                          '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
                          '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +

@@ -34,6 +34,8 @@ def load():
     sizes = [int(x) for x in re.search(r'def frameSizes : List ℕ := \[([^\]]*)\]', t).group(1).split(',')]
     # each function's precondition bounds (`Cert.pre`), which the selector-bound test reads
     D['pre'] = {}
+    # each function's bounds after (`Cert.post`), which each `ret` tests (`postOk`)
+    D['post'] = {}
     # each function's tagged tuples, memory bounds and cuts (`Cert.sem`, `mem`, `cuts`), which the emitter's call and
     # selector tests read
     D['certx'] = {}
@@ -44,6 +46,10 @@ def load():
             if m:
                 D['pre'][k] = [(int(a), int(b)) for a, b in
                                re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
+            m = re.search(r'^  post := \[(.*)\]$', seg, re.M)
+            if m:
+                D['post'][k] = [(int(a), int(b)) for a, b in
+                                re.findall(r'\(\(nat_lit (\d+)\), \(nat_lit (\d+)\)\)', m.group(1))]
             c = re.search(r'noncomputable def cert : Check\.Cert where\n(.*?)\n(?:/--|\Z)', seg, re.S)
             if c:
                 D['certx'][k] = cert_lists(c.group(1))
@@ -165,7 +171,8 @@ class Prog:
         csem = {f: [(x[0], list(x[1])) for x in nlit(self.D['sig'][f]['sem'])]
                 for f in callees(self.D['core'][k][1]) if f in self.D['sig']}
         return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base,
-                     self.D['pre'].get(k, []), loops, cx['sem'], cx['mem'], cx['cuts'], csem)
+                     self.D['pre'].get(k, []), loops, cx['sem'], cx['mem'], cx['cuts'], csem,
+                     self.D['post'].get(k, []))
 
 
 def k_exp(X, k0, k1):

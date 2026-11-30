@@ -60,14 +60,15 @@ open LeanVM.Guest.Exec
 
 /-- **Function `j`'s context**: its entry pc, whether it is `main`, powers of `g` that are, its
 callees' entries those of the program's functions of those names, its precondition bounds, tagged
-tuples and memory bounds the certificate's, its cuts some of the certificate's (which the selector
-and call tests read, `selOk`, `semCallOk`). The jump tables' base needs no
+tuples, memory bounds and bounds after the certificate's, its cuts some of the certificate's (which
+the selector and call tests read, `selOk`, `semCallOk`). The jump tables' base needs no
 condition: `tablesOk` reads the program's table from it, and `JTHolds` places the table. -/
 def CtxOf (j : ℕ) (X : Ctx) : Prop :=
   X.entry = (fnOf j).entryPc ∧ X.main = (j == 1) ∧ X.pows.Ok ∧
     (∀ f e, entryOf X f = some e → ∃ i, 1 ≤ i ∧ i < nFns ∧ (coreOf i).id = f ∧ (fnOf i).entryPc = e) ∧
     (X.main = true → (Registers.final guestProgram).pc = addressOfIndex X.halt) ∧ X.pre = (certOf j).pre ∧
-    X.sem = (certOf j).sem ∧ X.mem = (certOf j).mem ∧ ∀ c ∈ X.cuts, c ∈ (certOf j).cuts
+    X.sem = (certOf j).sem ∧ X.mem = (certOf j).mem ∧ (∀ c ∈ X.cuts, c ∈ (certOf j).cuts) ∧
+    X.post = (certOf j).post
 
 /-- **Function `j`'s emitter checks** at choices `A` in context `X`. -/
 def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=

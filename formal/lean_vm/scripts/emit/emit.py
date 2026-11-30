@@ -23,12 +23,14 @@ class Ctx:
     halting pc, the jump tables' base, the precondition's bounds `(cell, n)` and the loop callees' names."""
 
     def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=(), loops=(), sem=(), mem=(), cuts=(),
-                 csem=None):
+                 csem=None, post=()):
         self.entry, self.main, self.pows, self.entries = entry, main, pows, entries
         self.halt, self.tbl_base, self.pre, self.loops = halt, tbl_base, list(pre), list(loops)
         # the certificate's tuples, memory bounds and cuts (`J`, `known`, `knownIf`, `sems`), and the callees' tuples
         self.sem, self.mem, self.cuts = list(sem), list(mem), list(cuts)
         self.csem = dict(csem or {})
+        # the function's bounds after, `(return cell, n)`, which each `ret` tests (`postOk`)
+        self.post = list(post)
 
     def cuts_at(self, pc):
         """`Emit.cutsAt`: the cuts a statement at offset `pc` is past."""
@@ -57,16 +59,18 @@ class Scope:
     """What dominates: the self frame pointer cell, the instructions filed by the cell they write (`avail`), the
     `DEREF`s of mode `cell` by their frame cell (`loads`, `Scope::load_cells`), and the frame addresses (`fa`: cell to
     `(base, e, written)`, the value `base·g^e`, `Binding::Gaddr` of an `addr()` and `Scope::mat_cells`)."""
-    __slots__ = ('fp', 'avail', 'loads', 'fa')
+    __slots__ = ('fp', 'avail', 'loads', 'fa', 'bnd')
 
-    def __init__(self, fp=0, avail=None, loads=None, fa=None):
+    def __init__(self, fp=0, avail=None, loads=None, fa=None, bnd=None):
         self.fp = fp
         self.avail = {} if avail is None else avail
         self.loads = {} if loads is None else loads
         self.fa = {} if fa is None else fa
+        # the bounds known on cells (`Scope.bnd`: a range check's, a copy's)
+        self.bnd = {} if bnd is None else bnd
 
     def copy(self):
-        return Scope(self.fp, dict(self.avail), dict(self.loads), dict(self.fa))
+        return Scope(self.fp, dict(self.avail), dict(self.loads), dict(self.fa), dict(self.bnd))
 
 
 class St:
@@ -227,6 +231,23 @@ class Emitter:
         return c != 0 and i is not None and i[0] == 'set' and (
             i[2] == ('lit', k0, 0) or (k0 == 1 and i[2] == ('gp', 0)))
 
+    def gp_of(self, sc, c):
+        """`gpOf`: the `e` of a dominating `SET` of `g^e` in cell `c`."""
+        i = sc.avail.get(c)
+        if i is None or i[0] != 'set' or i[1] != c:
+            return None
+        m = i[2]
+        if m[0] == 'gp':
+            return m[1]
+        if m[0] == 'lit' and m[2] == 0:
+            return 0 if m[1] == 1 else self.X.pows.get(m[1])
+        return None
+
+    def post_ok(self, sc, vs):
+        """`postOk`: each bound after on a return cell, its returned cell's filed bound at most it."""
+        b = 2 + self.np
+        return all(b <= o and o - b < len(vs) and sc.bnd.get(vs[o - b], n + 1) <= n for o, n in self.X.post)
+
     def holds_gp(self, sc, c, e):
         """A dominating `SET` put `g^e` in cell `c`."""
         i = sc.avail.get(c)
@@ -377,6 +398,9 @@ class Emitter:
                 one = (s['cells'] or [0])[0]
                 self.need(self.holds(sc, one, 1), 13, st)
                 self.put(('mul', s_, one, d), st)
+                # `copyBnd`: the copy's bound
+                if s_ in st.sc.bnd:
+                    st.sc.bnd[d] = st.sc.bnd[s_]
         elif k == 'load':
             d, p, off = c(a[1]), c(a[2]), a[3]
             if s['form'] == 1:
@@ -411,6 +435,10 @@ class Emitter:
             self.put(('deref', y, 0, t2, 'cell'), st)
             # filed under `t2` for a selector's bound (`selRange`)
             self.set_avail(t2, ('mul', y, x, kk), st)
+            # `fileRange`: the bound filed on `x`
+            K = self.gp_of(st.sc, kk)
+            if K is not None and K < 2 ** 32:
+                st.sc.bnd[x] = K + 1
         elif k == 'assertInK':
             zero = (s['cells'] or [0])[0]
             self.need(self.holds(sc, zero, 0), 15, st)
@@ -699,6 +727,7 @@ class Emitter:
                 self.put(('jump', one, d, one), st)
             else:
                 one = (s['cells'] or [0])[0]
+                self.need(self.post_ok(st.sc, self.cs(vs)), 84, st)
                 self.ret_copies(2 + self.np, self.cs(vs), one, st)
                 self.plumbs(s['mid'], st)
                 self.need(self.holds(st.sc, one, 1), 82, st)

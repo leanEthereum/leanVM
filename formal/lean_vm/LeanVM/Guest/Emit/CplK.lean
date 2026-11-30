@@ -28,8 +28,8 @@ given per function (`Q`): the fixed cells (a trie by cell), the call sites, the 
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 
 `emitOkKC` is `emitOkK` and the companion's verdict, from one run: `emitOkKC_spec`; `emitOkK2C` is a
-pack's `emitOkK2` (the emitter, returns, arities, entry) and the verdict, from one run:
-`emitOkK2C_spec`.
+pack's `emitOkK2` (the emitter, the cuts, returns, arities, entry) and the verdict, from one run
+(`walkCutsH`, `walkLH` with the cuts' tests): `emitOkK2C_spec`.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -354,9 +354,42 @@ theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {co
   refine ⟨h1, List.isEmpty_iff.mp ha, hl, fun hh ↦ ?_, h2⟩
   simpa [hh] using hf
 
+/-- **`walkLH` with the cuts' tests**: `walkCuts` on pairs, the body's walk with a companion. -/
+noncomputable def walkCutsH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    List Core.Stmt → ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool :=
+  List.rec (motive := fun _ ↦ ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool)
+    (fun i cs ok p ↦ ((lNil p.1, H.nil p.1 p.2), ok && (cutsHere i p.1 cs).1 && (cutsHere i p.1 cs).2.isEmpty))
+    (fun s _ r i cs ok p ↦ bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦
+      r (Nat.succ i) (cutsHere i p.1 cs).2 ok' (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)))
+
+/-- `walkCutsH`'s pair is `walkLH`'s. -/
+theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (i : ℕ) (cs : List Check.Cut) (ok : Bool) (p : St × C),
+      (walkCutsH H X cl fs np ss i cs ok p).1 = walkLH H X cl fs np ss p
+  | [], _, _, _, _ => rfl
+  | s :: ss, i, cs, ok, p => by
+    show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
+        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))
+    simp only [bseqK_eq]
+    exact walkCutsH_fst H X cl fs np ss _ _ _ _
+
+/-- `walkCutsH`'s verdict is `walkCuts`' on the emitter's states. -/
+theorem walkCutsH_snd {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (i : ℕ) (cs : List Check.Cut) (ok : Bool) (p : St × C),
+      (walkCutsH H X cl fs np ss i cs ok p).2 = (walkCuts X cl fs np ss i cs ok p.1).2
+  | [], _, _, _, _ => rfl
+  | s :: ss, i, cs, ok, p => by
+    show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).2 =
+        (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCuts X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+          (walkS X cl fs np s (chainOk s (forceS p.1)))).2
+    simp only [bseqK_eq]
+    rw [walkCutsH_snd H X cl fs np ss, walkSH_fst]
+
 open CplK in
-/-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter, returns,
-arities, entry) on the walk with the completeness hooks, and their verdict. -/
+/-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter and the cuts on
+the walk with the completeness hooks, the returns, arities, entry), and the hooks' verdict. -/
 noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
     (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) : Bool :=
@@ -364,10 +397,10 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     Nat.blt A.locs.length 1048576 &&
     (fun cl : Core.V → ℕ ↦
-      (fun q : St × CplK.CS ↦ finalOk X jt code fresh q.1 && finalC P q.2)
-          (walkLH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body
-            (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
-        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl && cutsOkT X cf A cl) (cellOf (mkT indexDepth A.locs))
+      (fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
+          (walkCutsH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body 0 X.cuts
+            true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
+        retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
 
 open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
@@ -378,7 +411,9 @@ theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {c
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
         (c0Of cf A X (qOf cf A P selfs))).2 = true := by
   simp only [emitOkK2C, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+  obtain ⟨⟨⟨⟨ha, hl⟩, hf⟩, hn⟩, ⟨⟨⟨⟨⟨h1, h2⟩, hcut⟩, h3⟩, h4⟩, h5⟩⟩ := h
+  rw [walkCutsH_fst] at h1 h2
+  rw [walkCutsH_snd] at hcut
   have hfst := walkLH_fst (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X
     (cellOf (mkT indexDepth A.locs)) A.fs cf.params.length cf.body
     (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))
@@ -386,7 +421,7 @@ theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {c
       (init cf.params.length X.main A.fp0 A.sites)) = true := by rw [← hfst]; exact h1
   refine ⟨?_, List.isEmpty_iff.mp ha, hl, fun hh ↦ by simpa [hh] using hf, h2⟩
   unfold emitOkK2
-  simp only [hn, hw, h3, h4, h5, h6, Bool.and_self]
+  simp only [walkCuts_fst, hn, hw, hcut, h3, h4, h5, Bool.and_self]
 
 end
 end LeanVM.Guest.Emit

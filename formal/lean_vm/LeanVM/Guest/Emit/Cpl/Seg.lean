@@ -458,6 +458,27 @@ theorem seg_setAvail {a b : St} {k : Opcode → ℕ} {c : ℕ} {i : EInstr} (h :
   obtain ⟨r, s⟩ := h hs
   exact ⟨r, s.setAvail (hi s)⟩
 
+/-- Filing a bound: the run and the scope's `SET`s and addresses unchanged. -/
+theorem seg_fileBnd {a b : St} {k : Opcode → ℕ} {c n : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (fileBnd c n b) k := by
+  intro hs
+  obtain ⟨r, s⟩ := h hs
+  exact ⟨r, ⟨s.self, s.av, s.addr⟩⟩
+
+theorem seg_fileRange {a b : St} {k : Opcode → ℕ} {x c : ℕ} (h : Seg X L fp a b k) :
+    Seg X L fp a (fileRange X x c b) k := by
+  unfold fileRange
+  split
+  · cases Nat.blt _ (2 ^ 32)
+    · exact h
+    · exact seg_fileBnd h
+  · exact h
+
+theorem seg_copyBnd {a b : St} {k : Opcode → ℕ} {d s : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (copyBnd d s b) k := by
+  unfold copyBnd
+  split
+  · exact seg_fileBnd h
+  · exact h
+
 end
 
 end

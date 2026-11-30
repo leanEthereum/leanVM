@@ -70,7 +70,8 @@ noncomputable abbrev walkEnv (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : M
 theorem CtxOf.pre {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.pre = (certOf j).pre := h.2.2.2.2.2.1
 theorem CtxOf.sem {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.sem = (certOf j).sem := h.2.2.2.2.2.2.1
 theorem CtxOf.mem {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.mem = (certOf j).mem := h.2.2.2.2.2.2.2.1
-theorem CtxOf.cuts {j : ℕ} {X : Ctx} (h : CtxOf j X) : ∀ c ∈ X.cuts, c ∈ (certOf j).cuts := h.2.2.2.2.2.2.2.2
+theorem CtxOf.cuts {j : ℕ} {X : Ctx} (h : CtxOf j X) : ∀ c ∈ X.cuts, c ∈ (certOf j).cuts := h.2.2.2.2.2.2.2.2.1
+theorem CtxOf.post {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.post = (certOf j).post := h.2.2.2.2.2.2.2.2.2
 
 theorem sigIs_spec {ss : List Sig} {f : FnId} {na nr : ℕ} (h : sigIs ss f na nr = true) :
     ∃ s ∈ ss, s.id = f ∧ s.nargs = na ∧ s.nret = nr := by
@@ -155,7 +156,7 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
   rcases hk with (hk | hk) | hk
   · -- known, with its tag or conditional on a `SET`
     obtain ⟨q, hq, hq'⟩ := List.any_eq_true.mp hk
-    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq] at hq'
+    simp only [Bool.and_eq_true, Bool.or_eq_true, beqN_eq, beq_iff_eq, Nat.beq_eq, Nat.ble_eq, Nat.blt_eq] at hq'
     obtain ⟨hq2, hq1 | ⟨⟨⟨⟨h32, hb⟩, hlt⟩, hkp⟩, hset⟩⟩ := hq'
     · rw [hmap, ← hq2, ← hq1]
       exact hsems q hq
@@ -198,14 +199,14 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
         exact hc0 hsum
       rw [hmap, ht']
       exact hw
-    · cases hm'
+    · cases hm' 
   · -- at a dispatch's arm, known with the selector appended
     obtain - | ⟨xc, e⟩ := sel
     · cases hk
     · simp only [Bool.and_eq_true, Nat.blt_eq] at hk
       obtain ⟨⟨hlt, he⟩, hq⟩ := hk
       obtain ⟨q, hq, hq'⟩ := List.any_eq_true.mp hq
-      simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq] at hq'
+      simp only [Bool.and_eq_true, beqN_eq, beq_iff_eq, Nat.beq_eq] at hq'
       obtain ⟨hq1, hq2⟩ := hq'
       have hq := hsems q hq
       obtain ⟨h1, h2, hb, ha⟩ := selTag_decode hlt he
@@ -270,7 +271,8 @@ theorem sim_init {E : Env} {np : ℕ} {fp0 : ℕ} {sites : List Site} {k : ℕ} 
     (hfp0 : has fp0 = true → CellIs E.L E.fp fp0 (.fpg 0)) : Sim E (init np E.X.main fp0 sites) k := by
   unfold init
   dsimp only
-  refine ⟨hk, RunAt.of_safe rfl (by simpa using hs), ⟨hfp0, fun c e h ↦ ?_, fun d l h ↦ ?_, fun p b e w h ↦ ?_⟩, rfl⟩
+  refine ⟨hk, RunAt.of_safe rfl (by simpa using hs), ⟨hfp0, fun c e h ↦ ?_, fun d l h ↦ ?_, fun p b e w h ↦ ?_,
+    fun c n h ↦ ?_⟩, rfl⟩
   all_goals simp [getF] at h
 
 /-! ## A body's prefix -/
@@ -440,18 +442,23 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
     rcases hmainret with h | h
     · rw [hfp1, hm] at h; cases h
     · exact h
+  have hpost0 : (certOf j).nret = 0 → (certOf j).post = [] := fun h0 ↦ by
+    rcases hpost with h | h
+    · rw [h0] at h; cases h
+    · exact h
   have hB := bodyHyps_of (n := (fnOf j).code.length)
     (kret := RetW L fp (certOf j) (coreOf j).params.length (j == 1) k) hj hX hlocs hlen hcells hs hg hκ hfpm hC hjt
     hpre hmem hsem (fun vs hl ↦ ⟨fun hm st k' hR ↦ ?_, fun hm ↦ ?_⟩) (fun h0 k' hk' r hr hs' ↦ ?_)
   rotate_left
-  · refine ⟨by rw [hR.words, hl]; rfl, fun _ ↦ ?_, by rw [hpost]; intro p hp; simp at hp⟩
+  · refine ⟨by rw [hR.words, hl]; rfl, fun _ ↦ ?_, fun p hp ↦ hR.post p (by rw [← hX.post] at hp; exact hp)⟩
     obtain ⟨k'', hk'', r, hr, hs'⟩ := hR.back
     exact ⟨k'', by have := hR.sim.le; exact lt_of_lt_of_le hk'' this, r, hr, hs'⟩
   · have h0 := hnret0 (hX.2.1 ▸ hm)
     rw [h0] at hl
     obtain rfl := List.eq_nil_of_length_eq_zero hl
-    exact ⟨by rw [h0]; rfl, fun h ↦ absurd (hX.2.1 ▸ hm) (by rw [h]; decide), by rw [hpost]; intro p hp; simp at hp⟩
-  · exact ⟨by rw [h0]; rfl, fun _ ↦ ⟨k', hk', r, hr, hs'⟩, by rw [hpost]; intro p hp; simp at hp⟩
+    exact ⟨by rw [h0]; rfl, fun h ↦ absurd (hX.2.1 ▸ hm) (by rw [h]; decide),
+      by rw [hpost0 h0]; intro p hp; simp at hp⟩
+  · exact ⟨by rw [h0]; rfl, fun _ ↦ ⟨k', hk', r, hr, hs'⟩, by rw [hpost0 h0]; intro p hp; simp at hp⟩
   rw [hcode] at hB
   have hAgB : Agrees E (E.B (coreOf j).body (init (coreOf j).params.length E.X.main A.fp0 A.sites)) := by
     rw [← run_eq_B (E := E) (A := A) rfl rfl rfl]

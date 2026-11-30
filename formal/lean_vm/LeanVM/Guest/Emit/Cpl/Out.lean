@@ -189,10 +189,34 @@ theorem adv_put (i : EInstr) (st : St) : Adv st (put i st) :=
 
 theorem adv_setAvail (c : ℕ) (i : EInstr) (st : St) : Adv st (setAvail c i st) := adv_same rfl rfl rfl rfl rfl
 
+theorem adv_fileBnd (c n : ℕ) (st : St) : Adv st (fileBnd c n st) := adv_same rfl rfl rfl rfl rfl
+
+theorem adv_fileRange (X : Ctx) (x k : ℕ) (st : St) : Adv st (fileRange X x k st) := by
+  unfold fileRange
+  split
+  · cases Nat.blt _ (2 ^ 32)
+    · exact Adv.refl _
+    · exact adv_fileBnd _ _ _
+  · exact Adv.refl _
+
+theorem adv_copyBnd (d s : ℕ) (st : St) : Adv st (copyBnd d s st) := by
+  unfold copyBnd
+  split
+  · exact adv_fileBnd _ _ _
+  · exact Adv.refl _
+
 theorem grows_put (i : EInstr) (st : St) : Grows st (put i st) := (adv_put i st).gr
 theorem grows_push (i : EInstr) (st : St) : Grows st (push i st) := (adv_push i st).gr
 theorem grows_need (b : Bool) (why : ℕ) (st : St) : Grows st (need b why st) := (adv_need b why st).gr
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : St) : Keeps st (setAvail c i st) := ⟨rfl, rfl⟩
+theorem keeps_fileRange (X : Ctx) (x k : ℕ) (st : St) : Keeps st (fileRange X x k st) := by
+  unfold fileRange
+  split
+  · cases Nat.blt _ (2 ^ 32) <;> exact ⟨rfl, rfl⟩
+  · exact ⟨rfl, rfl⟩
+theorem keeps_copyBnd (d s : ℕ) (st : St) : Keeps st (copyBnd d s st) := by
+  unfold copyBnd
+  split <;> exact ⟨rfl, rfl⟩
 
 theorem adv_withSc {a b : St} (sc : Scope) (h : Adv a b) : Adv a { b with sc := sc } := h.congr rfl rfl rfl rfl rfl
 
@@ -273,6 +297,8 @@ macro "adv" : tactic => `(tactic| repeat' first
   | refine Adv.trans ?_ (adv_push _ _)
   | refine Adv.trans ?_ (adv_need _ _ _)
   | refine Adv.trans ?_ (adv_setAvail _ _ _)
+  | refine Adv.trans ?_ (adv_fileRange _ _ _ _)
+  | refine Adv.trans ?_ (adv_copyBnd _ _ _)
   | refine Adv.trans ?_ (adv_freshW _ _)
   | refine Adv.trans ?_ (adv_freshL _ _)
   | refine Adv.trans ?_ (adv_setConst _ _ _ _)
@@ -488,7 +514,8 @@ theorem adv_sRet (vs : List Core.V) (st : St) : Adv st (sRet X cl fs np vs st) :
   split
   · exact h1.trans (((adv_need _ _ _).trans (adv_put _ _)).trans (adv_put _ _))
   · exact h1.trans (adv_push _ _)
-  · exact h1.trans ((((adv_retCopies _ _ _ _).trans (adv_plumbs _ _ _)).trans (adv_need _ _ _)).trans (adv_put _ _))
+  · exact h1.trans (((((adv_need _ _ _).trans (adv_retCopies _ _ _ _)).trans (adv_plumbs _ _ _)).trans
+      (adv_need _ _ _)).trans (adv_put _ _))
 
 theorem adv_sIte (c : Core.V) (z n : List Core.Stmt) (rz rn : St → St) (hz : ∀ st, Adv st (rz st))
     (hn : ∀ st, Adv st (rn st)) (st : St) : Adv st (sIte X cl fs np c z n rz rn st) := by

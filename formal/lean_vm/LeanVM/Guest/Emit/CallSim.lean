@@ -503,6 +503,31 @@ structure RetFacts (E : Env) (st : Emit.St) (k : ℕ) (vs : List Core.V) : Prop 
   sim : Sim E st k
   words : vs.map E.σ = frameWords E.L E.fp (2 + E.np) vs.length
   back : ∃ k' < k, ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r
+  /-- The function's bounds after hold (`postOk`). -/
+  post : ∀ p ∈ E.X.post, ∃ e < p.2, CellIs E.L E.fp p.1 (.gp e)
+
+/-- **The bounds after, at a return** (`postOk`): each on a return cell `o = 2 + np + i`, the
+returned cell `cs[i]` bounded, its word the frame's at `o`. -/
+theorem postOk_sound {sc : Scope} (h : ScopeHolds E sc) {np : ℕ} {cs : List ℕ}
+    (hp : postOk E.X sc np cs = true) (hw : cs.map (wd E.L E.fp) = frameWords E.L E.fp (Nat.add 2 np) cs.length) :
+    ∀ p ∈ E.X.post, ∃ e < p.2, CellIs E.L E.fp p.1 (.gp e) := by
+  intro p hp'
+  have h1 := List.all_eq_true.mp hp p hp'
+  simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h1
+  obtain ⟨⟨hlo, hlt⟩, hb⟩ := h1
+  simp only [Nat.add_eq, Nat.sub_eq] at hlo hlt hb hw
+  unfold bndOk at hb
+  split at hb
+  · rename_i m hm
+    obtain ⟨e, he, hc⟩ := h.bnd _ m hm
+    refine ⟨e, by have := Nat.ble_eq.mp hb; omega, cellIs_of_wd ?_⟩
+    have hi : (cs.map (wd E.L E.fp))[p.1 - (2 + np)]? = (frameWords E.L E.fp (2 + np) cs.length)[p.1 - (2 + np)]? := by
+      rw [hw]
+    rw [List.getElem?_map, List.getElem?_eq_getElem hlt, Option.map_some] at hi
+    simp only [frameWords, List.getElem?_map, List.getElem?_range hlt, Option.map_some, Option.some.injEq] at hi
+    rw [show p.1 = 2 + np + (p.1 - (2 + np)) by omega, ← hi, ← nth_eq hlt]
+    exact wd_cellIs hc
+  · cases hb
 
 /-- **A return's claim**, outside `main`, from its continuation's hook: `kret` of the returned words
 whenever a return's facts hold (`RetFacts`). The final assembly takes `kret = Local.RetW` and the
@@ -523,17 +548,22 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   have hc0 : st0.chain = [] := by have := (keeps_pop st').2.2.2; rw [hp] at this; exact this.trans hch
   generalize hs0 : plumbsS E.X s.pre st0 = s0 at hA
   generalize hs1 : need (fasOk s0 (s0.fas ++ s0.fasOut)) 49 s0 = s1 at hA
-  generalize hs2 : retCopies (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) s1 = s2 at hA
+  generalize hs1p : need (postOk E.X s1.sc E.np (cellsOf E.loc vs)) 84 s1 = s1p at hA
+  generalize hs2 : retCopies (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) s1p = s2 at hA
   generalize hs3 : plumbs E.X s.mid s2 = s3 at hA
   have g3 : Grows s3 (put (.jump (cell0 s) 0 1) (need (holds s3.sc (cell0 s) 1) 82 s3)) :=
     ((Grows.refl s3).need (holds s3.sc (cell0 s) 1) 82).put (.jump (cell0 s) 0 1)
   have g2 : Grows s2 _ := (show Grows s2 s3 by rw [← hs3]; exact grows_plumbs _ _ _).trans g3
-  have g1 : Grows s1 _ := (show Grows s1 s2 by rw [← hs2]; exact grows_retCopies _ _ _ _).trans g2
+  have g1p : Grows s1p _ := (show Grows s1p s2 by rw [← hs2]; exact grows_retCopies _ _ _ _).trans g2
+  have g1 : Grows s1 _ := (show Grows s1 s1p by rw [← hs1p]; exact grows_need _ _ _).trans g1p
   have g0 : Grows s0 _ := (show Grows s0 s1 by rw [← hs1]; exact grows_need _ _ _).trans g1
   obtain ⟨k1, -, hS1, hc1⟩ := sim_plumbsS hE s.pre hS0 hc0 hA (by rw [hs0]; exact g0)
   rw [hs0] at hS1 hc1
   rw [need_eq (need_true hA (by rw [hs1]; exact g1))] at hs1
   subst hs1
+  have hpost := need_true hA (by rw [hs1p]; exact g1p)
+  rw [need_eq hpost] at hs1p
+  subst hs1p
   obtain ⟨k2, -, hS2, hc2, hws⟩ :=
     retCopies_sim hE (cell0 s) (Nat.add 2 E.np) (cellsOf E.loc vs) hS1 hc1 hA (by rw [hs2]; exact g2)
   rw [hs2] at hS2 hc2
@@ -548,9 +578,10 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
     step_taken hE.fetch hw hone (gp_ne_zero 0 E.fp) (hS3.safe hc3)
   have hr : retRegs E.L E.fp = some ⟨d.limb 0, f'.limb 0⟩ :=
     retRegs_eq_some_iff.mpr ⟨d, f', by simpa using hd, by simpa using hf', rfl⟩
-  refine hkret s3 (k4 + 1) ⟨hS3, ?_, k4, Nat.lt_succ_self _, _, hr, hs⟩
-  rw [map_σ, hws, cellsOf_length]
-  rfl
+  refine hkret s3 (k4 + 1) ⟨hS3, ?_, ⟨k4, Nat.lt_succ_self _, _, hr, hs⟩, fun p hp ↦ ?_⟩
+  · rw [map_σ, hws, cellsOf_length]
+    rfl
+  · exact postOk_sound hS1.scope hpost hws p hp
 
 /-! ## Tail calls -/
 

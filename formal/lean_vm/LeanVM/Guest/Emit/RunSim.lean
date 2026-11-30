@@ -126,6 +126,7 @@ structure ScopeHolds (E : Env) (sc : Scope) : Prop where
   loads : ∀ d l, getF sc.loads d = some l → ∀ q ∈ l, ∃ pc, ESem E pc (.deref q.1 q.2 d .cell)
   fa : ∀ p b e w, getF sc.fa p = some (b, e, w) →
     CellIs E.L E.fp b (.fpg 0) ∧ (w = true ∨ E.Q → CellIs E.L E.fp p (.fpg e))
+  bnd : ∀ c n, getF sc.bnd c = some n → ∃ e < n, CellIs E.L E.fp c (.gp e)
 
 /-! ## Agreement with the code -/
 
@@ -389,6 +390,22 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
 
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl, rfl⟩
 
+theorem keeps_fileBnd (c n : ℕ) (st : Emit.St) : Keeps st (fileBnd c n st) := ⟨rfl, rfl, rfl, rfl⟩
+
+theorem keeps_fileRange (X : Emit.Ctx) (x k : ℕ) (st : Emit.St) : Keeps st (fileRange X x k st) := by
+  unfold fileRange
+  split
+  · cases Nat.blt _ (2 ^ 32)
+    · exact ⟨rfl, rfl, rfl, rfl⟩
+    · exact keeps_fileBnd _ _ _
+  · exact ⟨rfl, rfl, rfl, rfl⟩
+
+theorem keeps_copyBnd (d s : ℕ) (st : Emit.St) : Keeps st (copyBnd d s st) := by
+  unfold copyBnd
+  split
+  · exact keeps_fileBnd _ _ _
+  · exact ⟨rfl, rfl, rfl, rfl⟩
+
 theorem grows_push (i : EInstr) (st : Emit.St) : Grows st (push i st) := ⟨[i], rfl, by simp [push], [], rfl⟩
 
 theorem keeps_fileLoad (i : EInstr) (st : Emit.St) : Keeps st (fileLoad i st) := by
@@ -544,7 +561,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | copy d s' =>
     simp only [emitAtom]
     cases Nat.beq (cellOf loc d) (cellOf loc s')
-    · exact (grows_need _ _ _).trans (grows_put _ _)
+    · exact ((grows_need _ _ _).trans (grows_put _ _)).trans (keeps_copyBnd _ _ _).grows
     · exact Grows.refl _
   | load d p off =>
     simp only [emitAtom]
@@ -561,7 +578,8 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
     cases Nat.beq s.form 1
     · exact ((grows_put _ _).trans (grows_push _ _)).trans (keeps_setAvail _ _ _).grows
     · exact ((grows_put _ _).trans (grows_put _ _)).trans (keeps_setAvail _ _ _).grows
-  | rangeCheck => exact (((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans (keeps_setAvail _ _ _).grows
+  | rangeCheck => exact ((((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans
+      (keeps_setAvail _ _ _).grows).trans (keeps_fileRange _ _ _ _).grows
   | assertInK => exact (grows_need _ _ _).trans (grows_put _ _)
   | keccak => exact grows_emitKeccak _ _ _ _ _
   | frameAddr p run =>
@@ -832,7 +850,7 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
         | cons one cs' => dsimp only; exact ((h1.need _ _).put _).put _
     | false =>
       dsimp only
-      have h2 := (h1.trans (grows_retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) st1)).trans
+      have h2 := ((h1.trans (grows_need (postOk X st1.sc np (cellsOf loc vs)) 84 st1)).trans (grows_retCopies (cell0 s) (Nat.add 2 np) (cellsOf loc vs) _)).trans
         (grows_plumbs X s.mid _)
       exact (h2.need _ _).put _
 

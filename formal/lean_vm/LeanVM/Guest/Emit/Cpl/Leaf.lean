@@ -771,10 +771,17 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
     rw [hm] at hco
     simp only [Bool.and_eq_true] at hco
     obtain ⟨⟨hmid, hrun⟩, hin⟩ := hco
+    have g84 : Grows (need (postOk X (need (fasOk (plumbsS X s.pre st0) ((plumbsS X s.pre st0).fas ++
+        (plumbsS X s.pre st0).fasOut)) 49 (plumbsS X s.pre st0)).sc (coreOf j).params.length (cellsOfK cl vs)) 84
+        (need (fasOk (plumbsS X s.pre st0) ((plumbsS X s.pre st0).fas ++ (plumbsS X s.pre st0).fasOut)) 49
+          (plumbsS X s.pre st0))) fin := by
+      have h := hW.gr
+      unfold sRet at h; rw [hp] at h; dsimp only at h; rw [hm] at h; dsimp only at h
+      exact (((adv_retCopies _ _ _ _).trans (adv_plumbs _ _ _)).trans ((adv_need _ _ _).trans (adv_put _ _))).gr.trans h
     have hres : sRet X cl q.fs (coreOf j).params.length vs st = put (.jump (cell0 s) 0 1)
         (need (holds (plumbs X s.mid N1).sc (cell0 s) 1) 82 (plumbs X s.mid N1)) := by
       unfold sRet; rw [hp]; dsimp only; rw [hm]; dsimp only
-      rw [retCopies_id _ _ (cellsOfK cl vs) _ hrun]
+      rw [need_eq g84 S.nofail, retCopies_id _ _ (cellsOfK cl vs) _ hrun]
     have hj1 : j ≠ 1 := fun h ↦ by have := S.ctx.2.1; rw [h, hm] at this; cases this
     rw [hres] at hW hbound ⊢
     have g82 : Grows (need (holds (plumbs X s.mid N1).sc (cell0 s) 1) 82 (plumbs X s.mid N1)) fin :=

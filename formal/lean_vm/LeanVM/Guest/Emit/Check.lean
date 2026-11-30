@@ -22,7 +22,7 @@ public import LeanVM.Guest.Emit.Emit
 * `tablesOk X jt cf A`: the jump-table slots the emitted code reads hold the targets it assumes
   (`St.tbl`), against the program's table `Glob.jt`.
 * `retOk cf C`: the body ends in a `ret`, every `ret` returns `C.nret` words (none in `main`), and
-  `C.post` is empty.
+  `C.post` is empty if it returns none (the bounds after on return cells each `ret` tests, `postOk`).
 * `entryOk cf C A`: the parameters at the cells from `2`, a loop helper's own frame pointer cell in
   its entry environment.
 * `arityOk cf ss`: every call names a callee of `ss` of its arity.
@@ -137,10 +137,11 @@ def lastRet : List Core.Stmt → Bool
   | _ :: s :: ss => lastRet (s :: ss)
 
 /-- **The returns' check**: the body ends in a `ret`, every `ret` returns the certificate's number of
-words (none in `main`), and the function has no bounds after (`Cert.post`), which the emitter does
-not discharge: a function with them takes the local check (`runSound_of_localPass`). -/
+words (none in `main`), and a function returning none has no bounds after (`Cert.post`): those of
+one returning words each `ret` tests (`postOk`). -/
 def retOk (cf : Core.Fn) (C : Cert) : Bool :=
-  lastRet cf.body && retsL C.nret cf.body && C.post.isEmpty && (!C.facts.fpOne || Nat.beq C.nret 0)
+  lastRet cf.body && retsL C.nret cf.body && (Nat.blt 0 C.nret || C.post.isEmpty) &&
+    (!C.facts.fpOne || Nat.beq C.nret 0)
 
 /-- **The entry's check**: the cells within the cells' tree (`indexDepth`), the parameters in the
 cells from `2` (`runAt`), and a loop helper's own

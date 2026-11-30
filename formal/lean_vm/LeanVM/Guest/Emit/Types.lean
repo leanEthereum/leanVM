@@ -122,7 +122,8 @@ checked once, `Checked.powTree_ok`), its callees' entries by index, the halting 
 tables' base, the function's precondition bounds, which the selector-bound test reads
 (`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`); the certificate's
 tagged tuples, memory bounds and cuts, which the selector and call tests read past each cut's offset
-(`memsAt`, `semsAt`), and its callees' tagged tuples by index (`semOf`). The glue checks it against
+(`memsAt`, `semsAt`), its callees' tagged tuples by index (`semOf`), and its bounds after, on its
+return cells (`postOk`). The glue checks it against
 the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
 structure Ctx where
   entry : ℕ
@@ -137,19 +138,25 @@ structure Ctx where
   mem : List (ℕ × ℕ × ℕ) := []
   cuts : List Check.Cut := []
   csem : List (FnId × List (ℕ × List ℕ)) := []
+  /-- The function's bounds after (`Cert.post`), on its return cells, which each `ret` tests
+  (`postOk`). -/
+  post : List (ℕ × ℕ) := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote
 (pooled constants, interned products, `FnLower::pure`); the `DEREF`s of mode `cell`, by their
 frame cell, as `(pointer cell, offset)` (`Scope::load_cells`); the frame addresses, by cell,
 as `(base, e, written)`: the value `base·g^e` of an `addr()` (`Binding::Gaddr`), and whether its
-product is written (`Scope::mat_cells`). Reverts at a join (`FnLower::scoped`). A cell holding
+product is written (`Scope::mat_cells`); the bounds known on cells (`bnd`). Reverts at a join (`FnLower::scoped`). A cell holding
 `1` or `0` is named where it is used and checked against `avail`. -/
 structure Scope where
   fp : ℕ := 0
   avail : Trie EInstr := .nil
   loads : Trie (List (ℕ × ℕ)) := .nil
   fa : Trie (ℕ × ℕ × Bool) := .nil
+  /-- Bounds on cells, by cell: `fp[c] = g^e` with `e` below the bound, filed by a dominating range
+  check (`assert log(x) < N`) or a copy of a cell filed (`bndOk`). -/
+  bnd : Trie ℕ := .nil
 
 /-- **The emitter's state**: the next offset, the instructions emitted (last first), the sites
 not yet consumed, the scope, the jump-table obligations `(slot, target)`, and, for completeness

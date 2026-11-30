@@ -54,8 +54,9 @@ theorem ctxOf_of {j : ℕ} {X : Ctx} (hE : X.entry = (fnOf j).entryPc) (hM : X.m
     (hP : X.pows = Data.powTree) (hes : EntriesOk X.entries)
     (hH : X.main = false ∨ (Registers.final guestProgram).pc = addressOfIndex X.halt)
     (hpre : X.pre = (certOf j).pre) (hsem : X.sem = (certOf j).sem) (hmem : X.mem = (certOf j).mem)
-    (hcuts : ∀ c ∈ X.cuts, c ∈ (certOf j).cuts) : CtxOf j X := by
-  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_, hpre, hsem, hmem, hcuts⟩
+    (hcuts : ∀ c ∈ X.cuts, c ∈ (certOf j).cuts) (hpost : X.post = (certOf j).post) : CtxOf j X := by
+  refine ⟨hE, hM, hP ▸ PowTree.ok_of_okW Checked.powTree_ok, fun f e h ↦ ?_, fun hm ↦ ?_, hpre, hsem, hmem, hcuts,
+    hpost⟩
   · unfold entryOf at h
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h
     obtain ⟨i, h1, h2, hn, he⟩ := hes p (List.mem_of_find?_eq_some hp)
