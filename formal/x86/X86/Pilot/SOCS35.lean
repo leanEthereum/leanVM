@@ -36,6 +36,7 @@ structure C35 (m : MachineData) (st : MachineState) (d : MachineData) : Prop whe
   kr : ∀ r ∈ [Reg64.rbx, .rdx, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15], reg d r = reg st.data r
   cf : CallFrame st.data (B m) (ws m) d
   fr : SameOutside st.data.dmem d.dmem (InRange (B m + BitVec.ofNat 64 16) 8)
+  rbp : reg d .rbp = B m + BitVec.ofNat 64 64
 
 theorem ld50 {K : Nat} {m : MachineData} (hpre : Pre K m) : (argsOf m).ld ≤ 50 := by
   have := hpre.lnrt; have := hpre.ln7; show lnOf m - 6 + rtOf m ≤ 50; omega
@@ -111,7 +112,8 @@ theorem walk35 {K k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre K 
   ok_split SOCWalks.w35_2 with kp si di bp sp ra ww rg
   refine ⟨(reg_of hm1 sp).trans (eval_ptr rfl 16), (reg_of hm1 di).trans (eval_ptr rfl 64),
     (reg_of hm1 si).trans l10, fun r hr => reg_of hm1 (keeps_reg kp hr), ?_,
-    hm1.sameOutside_range hwf ww (r := 0) (sz := 232) (lo := 16) (hi := 24) rfl (fN.mono (by decide)) (by decide)⟩
+    hm1.sameOutside_range hwf ww (r := 0) (sz := 232) (lo := 16) (hi := 24) rfl (fN.mono (by decide)) (by decide),
+    (reg_of hm1 bp).trans (eval_ptr rfl 64)⟩
   have hf1 := hm1.sameOutside_range hwf ww (r := 0) (sz := 232) (lo := 16) (hi := 24) rfl (fN.mono (by decide))
     (by decide)
   have eB : ∀ o, o ≤ 224 → (B m + BitVec.ofNat 64 o).toNat = (rspOf m).toNat - 224 + o := fun o ho => bN hpre ho
@@ -232,7 +234,9 @@ theorem post35 {K SX k : Nat} {m : MachineData} (hpre : Pre K m) (hK : SX + 1128
     apart_new m16 n16 (by decide) (by decide) fun i hi => lb.fresh i hi
   refine ⟨hpc2, by rw [hsp2, hsp1, BitVec.add_assoc, BitVec.ofNat_add_ofNat], bd2,
     (kr .r13 (by simp) rfl).trans a35.r13, fun q hq => (fX q fun h => (hpre.psR q hq).2.1 (sw (hX q h).1)).trans
-      (a35.psE q hq), fun t ht => ?_⟩
+      (a35.psE q hq), fun t ht => ?_,
+    SOCS0.Reg0.keep a35.r0 fX (fun q h => stk_data hpre bd.cf (sw (hX q h).1)) hk2 hlv,
+    (hcs2 .rbp rfl).trans c.rbp⟩
   have e : at' (B m) (64 + 8 * t) = B m + BitVec.ofNat 64 64 + BitVec.ofNat 64 (8 * t) := by
     simp only [at', BitVec.add_assoc, BitVec.ofNat_add_ofNat]
   rw [e, hw t ht, hf1.word fun j hj h => not_inRange_of_apart aHB.symm lb.nw n16 (i := 8 * t + j) (by omega)

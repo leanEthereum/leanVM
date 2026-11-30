@@ -28,6 +28,21 @@ variable [XHost] [AllocModel]
 def CWPost (SX : Nat) (m m' : MachineData) : Prop :=
   WhirCommit.Post SX m m' ∧ ∀ q, (m.dmem.get? q).isSome → live m'.dmem q = live m.dmem q
 
+/-- `CWPost` keeping `Reg0`. -/
+def CWPost0 (SX : Nat) (m m' : MachineData) : Prop := CWPost SX m m' ∧ (Reg0 m.dmem → Reg0 m'.dmem)
+
+omit [XHost] in
+/-- `Reg0` through writes to data bytes that keep data memory and the registry. -/
+theorem Reg0.keep {d d' : DataMem} (h : Reg0 d) {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+    (hX : ∀ q, X q → (d.get? q).isSome) (hk : Kept d d') (hl : ∀ q, live d' q = live d q) : Reg0 d' := by
+  intro q hq
+  rw [hl q]
+  by_cases hx : X q
+  · have := hk q (hX q hx)
+    rw [hq] at this
+    exact absurd this (by decide)
+  · exact h q ((hf q hx).symm.trans hq)
+
 omit [XHost] in
 /-- A block fresh since a later machine is fresh since an earlier one that it keeps. -/
 theorem blk_of {d0 d1 d : DataMem} (hk : Kept d0 d1) {p : BitVec 64} {n : Nat} (h : Blk d1 d p n) : Blk d0 d p n :=

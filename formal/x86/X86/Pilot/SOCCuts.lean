@@ -48,7 +48,7 @@ structure NewV (m : MachineData) (d : DataMem) (v : BitVec 64) : Prop where
 /-- **What every cut after `commit_words` keeps**: the caller's words and what is still data memory, what is
 written, the registry's entries of the entry's data, the image, the registers of the arguments, the stack's pointer at
 frame 32, the `ProverData` at frame 96, the prover state's vectors (the stream's block the entry's or fresh, the hints
-as at the entry, the stream at most four longer). -/
+as at the entry, the stream at most four longer), the stream's block apart from the `ProverData`'s blocks. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   cf : CallFrameOut m (B m) (ws m) (PsBlk m) st.data
   fr : SameOutside m.dmem st.data.dmem (Wr K m)
@@ -65,6 +65,8 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
     PsBlk m q ∨ m.dmem.get? q = none
   mkE : ∀ q, MkBytes m.dmem (psA m) q → st.data.dmem.get? q = m.dmem.get? q
   len : lenAt st.data.dmem (strV m) ≤ lenAt m.dmem (strV m) + 4
+  sPD : ∀ q, InRange (ptrAt st.data.dmem (strV m)) (blkAt st.data.dmem (strV m) 16) q →
+    ¬PDB (argsOf m) st.data.dmem (at' (B m) 96) q
 
 /-- **Cut 35**, back from `commit_words`: the prover state's bytes as at the entry. -/
 structure A35 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -74,6 +76,7 @@ structure A35 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   psE : ∀ q, PsBytes m.dmem (psA m) q → st.data.dmem.get? q = m.dmem.get? q
   rbp : reg st.data .rbp = at' (B m) 96
+  r0 : Reg0 st.data.dmem
 
 /-- **Cut 48**, back from `hash_to_scalars`: the root's words at frame 64. -/
 structure A48 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -83,6 +86,8 @@ structure A48 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   psE : ∀ q, PsBytes m.dmem (psA m) q → st.data.dmem.get? q = m.dmem.get? q
   rt : ∀ t < 4, word st.data.dmem (at' (B m) (64 + 8 * t)) = (rootM m).getD t 0
+  r0 : Reg0 st.data.dmem
+  rbp : reg st.data .rbp = at' (B m) 64
 
 /-- **Cut 52**, back from `add_scalars`: the root sent. -/
 structure A52 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -92,6 +97,10 @@ structure A52 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = reg m .rcx
   g0 : word st.data.dmem (psA m) = 0
   run : Runs (sendRoot m) (s0 m) () (psOf st.data.dmem (psA m))
+  r0 : Reg0 st.data.dmem
+  ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 2
+  rbp : reg st.data .rbp = at' (B m) 64
+  n4 : (psOf st.data.dmem (psA m)).t.n ≤ 4
 
 /-- **Cut 55**, back from `grind(15)`. -/
 structure A55 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -100,43 +109,68 @@ structure A55 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   bd : Body K m st
   r13 : reg st.data .r13 = reg m .rcx
   run : ∃ s1, Runs (sendRoot m) (s0 m) () s1 ∧ Runs (Mv.grindE 15) s1 () (psOf st.data.dmem (psA m))
+  ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 3
+  rbp : reg st.data .rbp = at' (B m) 64
 
 /-- The run to the OOD point `z`, the prover state `σ`. -/
 def RunZ (m : MachineData) (z : List V) (σ : PS) : Prop :=
   ∃ s1 s2, Runs (sendRoot m) (s0 m) () s1 ∧ Runs (Mv.grindE 15) s1 () s2 ∧ Runs (Mv.sampleN (lnOf m)) s2 z σ
 
-/-- **Cut 60**, back from `sample_vec`: the point at frame 40, nothing held. -/
+/-- The stream's block at `d`. -/
+def SBlk (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
+  InRange (ptrAt d (strV m)) (blkAt d (strV m) 16) q
+
+/-- The block of a vector whose header is at frame `o`. -/
+def VBlk (m : MachineData) (d : DataMem) (o : Nat) (q : BitVec 64) : Prop :=
+  InRange (ptrAt d (at' (B m) o)) (blkAt d (at' (B m) o) 16) q
+
+/-- **Cut 60**, back from `sample_vec`: the point at frame 40, nothing held, its block apart from the stream's. -/
 structure A60 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 60)
   rsp : rspOf st.data = at' (B m) 24
   bd : Body K m st
   r13 : reg st.data .r13 = reg m .rcx
+  rbp : reg st.data .rbp = at' (B m) 40
   pt : NewV m st.data.dmem (at' (B m) 40)
   ptN : lenAt st.data.dmem (at' (B m) 40) = lnOf m
   g0 : word st.data.dmem (psA m) = 0
   run : RunZ m (vecE st.data.dmem (at' (B m) 40)) (psOf st.data.dmem (psA m))
+  ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 3
+  ptS : ∀ q, VBlk m st.data.dmem 40 q → ¬SBlk m st.data.dmem q
 
-/-- **Cut 70**, back from `eq_sums`: the sums at frame 64 (R13). -/
+/-- **Cut 70**, back from `eq_sums`: the sums at frame 64 (R13), their block apart from the stream's, the point's and
+the `ProverData`'s. -/
 structure A70 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 70)
   rsp : rspOf st.data = at' (B m) 24
   bd : Body K m st
   r13 : reg st.data .r13 = at' (B m) 64
+  rbp : reg st.data .rbp = at' (B m) 40
   pt : NewV m st.data.dmem (at' (B m) 40)
   ptN : lenAt st.data.dmem (at' (B m) 40) = lnOf m
   g0 : word st.data.dmem (psA m) = 0
   run : RunZ m (vecE st.data.dmem (at' (B m) 40)) (psOf st.data.dmem (psA m))
+  ln : lenAt st.data.dmem (strV m) = lenAt m.dmem (strV m) + 3
+  ptS : ∀ q, VBlk m st.data.dmem 40 q → ¬SBlk m st.data.dmem q
   sm : NewV m st.data.dmem (at' (B m) 64)
   smV : vecE st.data.dmem (at' (B m) 64) = eqSumsV (vecE st.data.dmem (at' (B m) 40)) [stackOf m]
+  smS : ∀ q, VBlk m st.data.dmem 64 q → ¬SBlk m st.data.dmem q
+  smP : ∀ q, VBlk m st.data.dmem 64 q → ¬VBlk m st.data.dmem 40 q
+  smD : ∀ q, VBlk m st.data.dmem 64 q → ¬PDB (argsOf m) st.data.dmem (at' (B m) 96) q
 
-/-- **Cut 77**, back from `add_scalar`: the transcript's whole run. -/
+/-- **Cut 77**, back from `add_scalar`: the transcript's whole run; the sums' pointer in R13. -/
 structure A77 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 77)
   rsp : rspOf st.data = at' (B m) 24
   bd : Body K m st
+  r13 : reg st.data .r13 = ptrAt st.data.dmem (at' (B m) 64)
+  rbp : reg st.data .rbp = at' (B m) 40
   pt : NewV m st.data.dmem (at' (B m) 40)
   ptN : lenAt st.data.dmem (at' (B m) 40) = lnOf m
   sm : NewV m st.data.dmem (at' (B m) 64)
+  smS : ∀ q, VBlk m st.data.dmem 64 q → ¬SBlk m st.data.dmem q
+  smP : ∀ q, VBlk m st.data.dmem 64 q → ¬VBlk m st.data.dmem 40 q
+  smD : ∀ q, VBlk m st.data.dmem 64 q → ¬PDB (argsOf m) st.data.dmem (at' (B m) 96) q
   run : Runs (commitM (rootM m) (lnOf m) (stackOf m)) (s0 m) (vecE st.data.dmem (at' (B m) 40))
     (psOf st.data.dmem (psA m))
 
@@ -145,6 +179,7 @@ structure A81 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 81)
   rsp : rspOf st.data = at' (B m) 24
   bd : Body K m st
+  rbp : reg st.data .rbp = at' (B m) 40
   pt : NewV m st.data.dmem (at' (B m) 40)
   ptN : lenAt st.data.dmem (at' (B m) 40) = lnOf m
   run : Runs (commitM (rootM m) (lnOf m) (stackOf m)) (s0 m) (vecE st.data.dmem (at' (B m) 40))

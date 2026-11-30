@@ -19,11 +19,6 @@ open X86.Pilot.WhirCommit (Args Blk LevelAt)
 
 @[expose] public section
 
-/-- The bytes of the blocks of a `ProverData` at `o`. -/
-def PDB (a : Args) (d : DataMem) (o q : BitVec 64) : Prop :=
-  InRange (word d (at' o 8)) (8 * a.cwCap) q ∨ InRange (word d (at' o 32)) (24 * (word d (at' o 24)).toNat) q ∨
-    ∃ k ≤ a.ld, InRange (word d (at' (word d (at' o 32)) (24 * k + 8))) (32 * 2 ^ (a.ld - k)) q
-
 theorem cwLen_le (a : Args) : a.cwLen ≤ a.cwCap := by
   unfold Args.cwCap
   omega
@@ -72,7 +67,8 @@ omit [XHost] in
 /-- **The `ProverData` kept.** -/
 theorem PDAt.keep {a : Args} {d0 d d' : DataMem} {o : BitVec 64} (h : PDAt a d0 d o) (hpos : 0 < a.cwLen)
     {X : BitVec 64 → Prop} (hf : SameOutside d d' X) (ho : ∀ q, X q → ¬InRange o 64 q)
-    (hb : ∀ q, X q → ¬PDB a d o q) (hl : ∀ q, PDB a d o q → live d' q = live d q) (hk : Kept d d') :
+    (hb : ∀ q, X q → ¬PDB a d o q) (hl : ∀ q, PDB a d o q → live d' q = live d q)
+    (hk : ∀ q, PDB a d o q → (d.get? q).isSome → (d'.get? q).isSome) :
     PDAt a d0 d' o ∧ ∀ q, PDB a d' o q ↔ PDB a d o q := by
   have hw : ∀ off, off + 8 ≤ 64 → word d' (at' o off) = word d (at' o off) := fun off hoff =>
     hf.word fun j hj hx => ho _ hx (inR2 (by omega))
@@ -81,7 +77,8 @@ theorem PDAt.keep {a : Args} {d0 d d' : DataMem} {o : BitVec 64} (h : PDAt a d0 
     hf.word fun j hj hx => hb _ hx (hin _ (inR2 (by omega)))
   have hblk : ∀ {p : BitVec 64} {n : Nat}, 0 < n → (∀ q, InRange p n q → PDB a d o q) → Blk d0 d p n →
       Blk d0 d' p n := fun hn hin hB =>
-    ⟨hB.ne, hB.nw, hB.map.of_kept hk, hB.rg, hB.fresh, (hl _ (hin _ (inR0 hn))).trans hB.lv⟩
+    ⟨hB.ne, hB.nw, fun i hi => hk _ (hin _ (inR hi)) (hB.map i hi), hB.rg, hB.fresh,
+      (hl _ (hin _ (inR0 hn))).trans hB.lv⟩
   obtain ⟨rcap, rlen, rnlv, rrw, rlw, rcwB, rcw, rlcap, rlvB, rlv⟩ := h
   have e8 := hw 8 (by decide)
   have e24 := hw 24 (by decide)

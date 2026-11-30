@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.SOCS0Post
-public import X86.Pilot.SOCKit2
+public import X86.Pilot.SOCBody
 
 /-!
 # `stack_open::commit`: the entry to cut 35 (`S0`)
@@ -23,7 +23,7 @@ variable [XHost] [AllocModel]
 
 /-- **The entry to `commit_words`' return.** -/
 theorem s0 {K SX k : Nat} (hp : Placed code k) (hK : SX + 1128 ≤ K)
-    (hcw : Spec (Labels.label cwL) (WhirCommit.Pre SX) (CWPost SX)) : SOCCuts.S0 K k := by
+    (hcw : Spec (Labels.label cwL) (WhirCommit.Pre SX) (CWPost0 SX)) : SOCCuts.S0 K k := by
   intro m hpre
   obtain ⟨hB, hS1, hS2, h0, h8⟩ := geo hpre
   refine walk0 hp hpre fun st1 c hpc1 => ?_
@@ -48,7 +48,7 @@ theorem s0 {K SX k : Nat} (hp : Placed code k) (hK : SX + 1128 ≤ K)
     · have := c.cf.kept _ (bM o h2)
       rw [h] at this
       exact absurd this (by decide)
-  refine CallFrame.step c.cf hpc1 hcw (cwPre hpre hK c) (fun _ hq => ⟨hq.1.2.1, hq.1.2.2⟩) ?_
+  refine CallFrame.step c.cf hpc1 hcw (cwPre hpre hK c) (fun _ hq => ⟨hq.1.1.2.1, hq.1.1.2.2⟩) ?_
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => .done _ ?_
   · intro p hp j hj
     simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
@@ -56,7 +56,9 @@ theorem s0 {K SX k : Nat} (hp : Placed code k) (hK : SX + 1128 ≤ K)
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact miss _ (by omega) (by omega)
-  obtain ⟨⟨hres, hfr, hsv⟩, hlv⟩ := hq
+  obtain ⟨⟨⟨hres, hfr, hsv⟩, hlv⟩, hr0⟩ := hq
+  have r01 : Reg0 st1.data.dmem := Reg0.keep hpre.r0 c.fr (fun q hq => SOCBody.mapped_q bM hq (by decide))
+    c.cf.kept c.lv
   have hX := fun q (h : InRange (B m) 224 q ∨ _) => x35 hpre hK c h
   have fr : SameOutside m.dmem st2.data.dmem (Wr K m) := (c.fr.trans hfr).mono fun q h => by
     rcases hX q h with h | h | h
@@ -90,8 +92,11 @@ theorem s0 {K SX k : Nat} (hp : Placed code k) (hK : SX + 1128 ≤ K)
     fun q hq _ => hlv2 q hq, img_keep hpre fr, (hcs2 _ rfl).trans c.r12, (hcs2 _ rfl).trans c.r14,
     (hcs2 _ rfl).trans c.r15, (hcs2 _ rfl).trans c.rbx, w32, pd35 hpre c hres,
     psOk_at hpre.psOk h280 hk2 hlv2, sOld_of fun q hq => h280 q (strV_in hq),
-    fun q hq => hps q (mk_sub hq), by rw [hsl]; omega⟩, (hcs2 _ rfl).trans c.r13, hps,
-    (hcs2 _ rfl).trans c.rbp⟩
+    fun q hq => hps q (mk_sub hq), by rw [hsl]; omega, fun q hq hpd => ?_⟩, (hcs2 _ rfl).trans c.r13, hps,
+    (hcs2 _ rfl).trans c.rbp, hr0 r01⟩
+  have hd := SOCBody.blk_data hpre (SOCBody.blk_entry (fun q hq => h280 q (strV_in hq)) hq)
+  rw [(SOCFresh.pdb_byte (pd35 hpre c hres) hpd).1] at hd
+  exact absurd hd (by decide)
 
 end
 

@@ -29,6 +29,29 @@ theorem kept_at {m : MachineData} {d : MachineData} (hcf : CallFrameOut m (B m) 
     {q : BitVec 64} (hm : (m.dmem.get? q).isSome) (hb : ¬PsBlk m q) : (d.dmem.get? q).isSome :=
   hcf.kept q hb hm
 
+omit [XHost] [AllocModel] in
+/-- A byte of a mapped range. -/
+theorem mapped_q {d : DataMem} {a q : BitVec 64} {n k : Nat} (h : Mapped d a n) (hq : InRange a k q) (hk : k ≤ n) :
+    (d.get? q).isSome := by
+  have hq' : (q - a).toNat < k := hq
+  have := h _ (show (q - a).toNat < n by omega)
+  rwa [add_sub_q] at this
+
+omit [XHost] [AllocModel] in
+/-- The stream's block, its header the entry's, is the entry's block. -/
+theorem blk_entry {m : MachineData} {d : DataMem} (h : ∀ q, InRange (strV m) 24 q → d.get? q = m.dmem.get? q)
+    {q : BitVec 64} (hq : InRange (ptrAt d (strV m)) (blkAt d (strV m) 16) q) : PsBlk m q := by
+  obtain ⟨hp, -⟩ := StackOpenPs.hdr_in (a := strV m) (o := 0) (by decide) h
+  have hc := StackOpenPs.word_in (a := strV m) (o := 0) (by decide) h
+  simp only [at', BitVec.add_zero] at hp hc
+  have hc' : capAt d (strV m) = capAt m.dmem (strV m) := by unfold capAt; rw [hc]
+  unfold blkAt at hq
+  rw [hc', hp] at hq
+  unfold PsBlk
+  split at hq
+  · unfold InRange at hq; omega
+  · rwa [Nat.mul_comm] at hq
+
 /-- The precondition's stack as a range. -/
 theorem stk_ok {K : Nat} {m : MachineData} (hpre : Pre K m) : Mapped m.dmem (Stack K m).1 (Stack K m).2 ∧
     NoWrap (Stack K m).1 (Stack K m).2 ∧ Apart (Stack K m).1 (Stack K m).2 base size := by
@@ -60,6 +83,13 @@ theorem sblk {K : Nat} {m : MachineData} (hpre : Pre K m) {q : BitVec 64} (hb : 
   unfold blkAt
   simp only [hc, ite_false]
   omega
+
+/-- A byte of the stream's block at the entry is data memory there. -/
+theorem blk_data {K : Nat} {m : MachineData} (hpre : Pre K m) {q : BitVec 64} (hb : PsBlk m q) :
+    (m.dmem.get? q).isSome := by
+  obtain ⟨hc, -, -, -⟩ := sblk hpre hb
+  obtain ⟨-, -, o3, -, -, -⟩ := hpre.psOk.stream.own hc
+  exact mapped_q o3 hb (by show 16 * capAt m.dmem (strV m) ≤ capAt m.dmem (strV m) * 16; omega)
 
 /-- A stack byte is outside the stream's block. -/
 theorem stk_notB {K : Nat} {m : MachineData} (hpre : Pre K m) {q : BitVec 64}
@@ -167,11 +197,12 @@ theorem Body.keep {K : Nat} {m : MachineData} (hpre : Pre K m) {st st' : Machine
         rw [e, hn] at this
         exact absurd this (by decide)
       · exact hg h)
-    (fun q hq => hlv q (pdb_byte bd.pd hq).2.1) hk
+    (fun q hq => hlv q (pdb_byte bd.pd hq).2.1) (fun q _ => hk q)
   refine ⟨hcf, fr, fun q hq hb => (hlv q (kept_at bd.cf hq hb)).trans (bd.lv q hq hb), img_keep hpre fr,
     h12.trans bd.r12, h14.trans bd.r14, h15.trans bd.r15, hbx.trans bd.rbx, ?_, pdk.1,
     psOk_at bd.psOk h280 hk hlv, fun q hq => bd.sOld q (by unfold blkAt at hq ⊢; rwa [hdr.1, hcap] at hq),
-    fun q hq => ?_, by rw [hdr.2]; exact bd.len⟩
+    fun q hq => ?_, by rw [hdr.2]; exact bd.len, fun q hq hb => bd.sPD q
+      (by unfold blkAt at hq ⊢; rwa [hdr.1, hcap] at hq) ((pdk.2 q).mp hb)⟩
   · refine (hf.word fun j hj hx => ?_).trans bd.w32
     have hq : InRange (at' (B m) 32) 8 (at' (B m) 32 + BitVec.ofNat 64 j) := inR hj
     rcases hnd _ hx (stk_data hpre bd.cf (frame_stk hpre (by decide) (by decide) hq)) with h | h

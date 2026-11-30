@@ -93,6 +93,11 @@ structure PDAt (a : WhirCommit.Args) (d0 d : DataMem) (o : BitVec 64) : Prop whe
   lvB : Blk d0 d (word d (at' o 32)) (24 * (word d (at' o 24)).toNat)
   lv : ∀ k ≤ a.ld, LevelAt a d0 d (word d (at' o 32)) k
 
+/-- The bytes of the blocks of a `ProverData` at `o`. -/
+def PDB (a : WhirCommit.Args) (d : DataMem) (o q : BitVec 64) : Prop :=
+  InRange (word d (at' o 8)) (8 * a.cwCap) q ∨ InRange (word d (at' o 32)) (24 * (word d (at' o 24)).toNat) q ∨
+    ∃ k ≤ a.ld, InRange (word d (at' (word d (at' o 32)) (24 * k + 8))) (32 * 2 ^ (a.ld - k)) q
+
 /-! ## The contract -/
 
 /-- The stack the body and its callees use: `K` bytes below the frame, the frame, the return address. -/
@@ -105,13 +110,20 @@ def ImgSep (R : BitVec 64 → Prop) : Prop :=
 /-- The stream's block at the entry, as a range. -/
 def sBlk (m : MachineData) : BitVec 64 × Nat := blkR m.dmem (strV m) 16
 
+/-- The hints' header in `ps`. -/
+def mkV (m : MachineData) : BitVec 64 := at' (psA m) 256
+
+/-- No registry entry at a byte that is not data memory. -/
+def Reg0 (d : DataMem) : Prop := ∀ q, d.get? q = none → live d q = none
+
 /-- **The precondition**, for `K` bytes of stack below the frame: the stack, aligned as at a call; the image loaded,
 apart from what the call writes; `whir::commit`'s assertions (`7 ≤ log_n`, `1 ≤ log_inv_rate`, the stack whole lane
 blocks, one to 64 of them) and the callees' bounds (`log_n ≤ 40`, `log_n + log_inv_rate ≤ 56`); nothing held, at most
 four scalars pending, the stream far from full; the prover state's bytes data memory, apart from the stack, the
 registry and the result, its vectors well formed, the hints apart from the stream's block; the result's 112 bytes and
 the stack's words data memory, apart from each other, the stack, the registry, `ps` and the stream's block;
-`commit_words`' tables. -/
+`commit_words`' tables; the hints' bytes outside `ps`'s first 256 and the stream's block, the hints' block apart from
+the stream's; no registry entry at a byte that is not data memory; a passing nonce for the grind after the root. -/
 structure Pre (K : Nat) (m : MachineData) : Prop where
   stk : Stk (224 + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -137,6 +149,12 @@ structure Pre (K : Nat) (m : MachineData) : Prop where
       ¬InRange (outP m) 112 q
   psOk : PSOk m.dmem (psA m)
   mkB : ∀ q, MkBytes m.dmem (psA m) q → ¬PsBlk m q
+  mkP : ∀ q, MkBytes m.dmem (psA m) q → ¬InRange (psA m) 256 q
+  sbH : capAt m.dmem (strV m) ≠ 0 → capAt m.dmem (mkV m) ≠ 0 →
+    Apart (ptrAt m.dmem (strV m)) (capAt m.dmem (strV m) * 16) (ptrAt m.dmem (mkV m)) (capAt m.dmem (mkV m) * 24)
+  r0 : Reg0 m.dmem
+  gx : ∀ s, Runs (Mv.sendAll (hashToScalars (rootOf (argsOf m)))) (psOf m.dmem (psA m)) () s →
+    ∃ n, n + 1 < 2 ^ 64 ∧ GrindN.passes s.t 15 n
   sbS : capAt m.dmem (strV m) ≠ 0 → Apart (sBlk m).1 (sBlk m).2 (psA m) 280
   sbK : capAt m.dmem (strV m) ≠ 0 → Apart (sBlk m).1 (sBlk m).2 (Stack K m).1 (Stack K m).2
   oM : Mapped m.dmem (outP m) 112
