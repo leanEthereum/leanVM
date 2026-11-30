@@ -313,6 +313,8 @@ structure C835 (k : Nat) (m : MachineData) (t : Nat) (d0 : DataMem) (A : Alc) (r
   pc : st.pc = Host.addrOf (k + 835)
   fb : FB m t d0 A rc rp st
   row : RowAt m st.data.dmem rp (V35 m t)
+  /-- The runs' pointer, for the free at 851. -/
+  rdi : st.data.regs.get64 .rdi = A.rp
 
 /-! ## The steps -/
 
