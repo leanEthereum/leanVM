@@ -3,6 +3,7 @@ module
 public import X86.Pilot.FvPRet
 public import X86.Pilot.FvPOut
 public import X86.Pilot.FvPGOp
+public import X86.Pilot.FvPHOk
 public import X86.Pilot.FvPXAt
 public import X86.Pilot.FvPNodeOk
 public import X86.Pilot.SweepFTProgram
@@ -16,8 +17,8 @@ hypotheses: `dispatch`'s contract, the node's unproved callees, its steps); `Pro
 `to_bytes` by `toBytes2Lv` and `toBytesLv` (no live block ending at the top of the address space, `Sd.TopOk`); left
 as hypotheses: the function's steps (`FvLeft`: the interface's steps but `NodeOk`, `OutOk`, `RetOk` and `ErrOk`,
 which `FvPNodeOk`, `FvPOut` and `FvPRet` prove, and the guest's at 0, 157 and 512, `FvPG.g0Ok`, `FvPG.gh0Ok` and
-`FvPHd.ghdOk`; the decoded data at the node's call, `FvPNode.NodeX`, by `FvPX.nodeX`) and the node's stack covering
-its callees' (`1424 + Kc ≤ Kn`).
+`FvPHd.ghdOk`, a hint record's read, error and exit, `FvPH.hFill`, `FvPH.hErr` and `FvPH.s307`; the decoded data
+at the node's call, `FvPNode.NodeX`, by `FvPX.nodeX`) and the node's stack covering its callees' (`1424 + Kc ≤ Kn`).
 -/
 
 namespace X86.Pilot
@@ -74,9 +75,9 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
   fr := hlibc.free
 
 /-- The interface's steps not yet proved (`FvPCuts.Steps` but the node's, the output's and the exit's two, the guest's
-but its hint records). -/
+but a hint record's dispatch, size and store, `FvPH.HLeft`). -/
 structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
-  guest : FvPG.GLeft3 M k K Kn Kc
+  guest : FvPH.HLeft M k K Kn Kc
   dec : FvPCuts.DecOk M k K Kn Kc
   child : FvPCuts.ChildOk M k K Kn Kc
   x : FvPCuts.XOk M k K Kn Kc
@@ -93,7 +94,8 @@ theorem leanvmFvProveOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog
     (hKc : 1424 + Kc ≤ Kn) (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
     Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M) :=
   FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc htop hd hy hsz hK hns)
-    ⟨FvPCuts.guestOk (FvPHd.gSteps (FvPG.gLeft (FvPG.gLeft2 (FvPG.gLeft3 hs.guest)))), hs.dec, hs.child, hs.x,
+    ⟨FvPCuts.guestOk (FvPHd.gSteps (FvPG.gLeft (FvPG.gLeft2 (FvPG.gLeft3 ⟨FvPH.hintOk' (FvPH.hLeft hs.guest)⟩)))),
+      hs.dec, hs.child, hs.x,
       hs.s0, hs.sp, FvPNode.nodeOk hKc FvPX.nodeX, hs.tb, FvPOut.outOk, FvPRet.errOk, FvPRet.retOk⟩
 
 end

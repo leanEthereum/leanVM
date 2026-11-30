@@ -96,7 +96,8 @@ structure OpsAt (d : DataMem) (v : BitVec 64) (ops : List (List Nat)) : Prop whe
   al : capAt d v ≠ 0 → (ptrAt d v).toNat % 8 = 0
 
 /-- **The hints' vector at `v`** holds the groups `hs`: their pcs (`u32`s at 0), each group's `Vec<RHint>` within
-its buffer and its tags below 16 (`Drop4.Good`), the groups' blocks nonempty; with no buffer, the dangling 8. -/
+its buffer and its tags below 16 (`Drop4.Good`), the groups' blocks nonempty; with no buffer, the dangling 8; each
+group's `Vec<RHint>` a vector of 40-byte elements holding the group's hints; the pcs `u32`s. -/
 structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) : Prop where
   vec : VecAt d v 32
   len : lenAt d v = hs.length
@@ -104,6 +105,9 @@ structure HintsAt (d : DataMem) (v : BitVec 64) (hs : List (Nat × List HintV)) 
   good : Drop4.Good d (ptrAt d v) hs.length
   pos : ∀ b ∈ Drop4.blks d (ptrAt d v) hs.length, b.2 ≠ 0
   p8 : capAt d v = 0 → ptrAt d v = 8#64
+  inner : ∀ g (h : g < hs.length), VecAt d (Drop4.vv (Drop4.eAt (ptrAt d v) g)) 40 ∧
+    lenAt d (Drop4.vv (Drop4.eAt (ptrAt d v) g)) = hs[g].2.length
+  pcLt : ∀ g (h : g < hs.length), hs[g].1 < 2 ^ 32
 
 variable [XHost]
 

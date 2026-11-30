@@ -43,7 +43,8 @@ theorem hints_nil {d : DataMem} {v : BitVec 64} (h0 : word d v = 0) (h8 : word d
   have hc : capAt d v = 0 := by unfold capAt; rw [h0]; rfl
   have hl : lenAt d v = 0 := by unfold lenAt; rw [h16]; rfl
   refine ⟨⟨by rw [hl, hc]; exact Nat.le_refl 0, by rw [hc]; decide, fun h => absurd hc h⟩, hl,
-    fun g h => absurd h (Nat.not_lt_zero _), fun i h => absurd h (Nat.not_lt_zero _), fun b hb => ?_, fun _ => h8⟩
+    fun g h => absurd h (Nat.not_lt_zero _), fun i h => absurd h (Nat.not_lt_zero _), fun b hb => ?_, fun _ => h8,
+    fun g h => absurd h (Nat.not_lt_zero _), fun g h => absurd h (Nat.not_lt_zero _)⟩
   change b ∈ ([] : List (BitVec 64 × Nat)) at hb
   cases hb
 
