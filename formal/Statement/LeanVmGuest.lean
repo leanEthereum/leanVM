@@ -400,8 +400,9 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
-/-- **The bound on the guest decoder program's size** (`Machine.Program.size`). -/
-def guestWitnessDecoderSizeBound : ℕ := 2 ^ 18
+/-- **The bound on the guest decoder program's size** (`Machine.Program.size`): the compiled
+decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
+def guestWitnessDecoderSizeBound : ℕ := 166700
 
 /-- **The decoding explains the public input `input`**: its seed and statement have the input's
 digest (the statement is the one the input commits to), and its witness holds that statement's

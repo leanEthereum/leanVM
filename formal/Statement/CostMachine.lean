@@ -230,8 +230,9 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`Machine.Program.size`). -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 2 ^ 19
+/-- **The bound on the extractor program's size** (`Machine.Program.size`): the compiled
+extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
+def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
