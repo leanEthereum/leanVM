@@ -11,7 +11,11 @@ public import X86.Pilot.NewCall0CSteps8
 public import X86.Pilot.NewCall0CSteps9
 public import X86.Pilot.NewCall0CSteps11
 public import X86.Pilot.NewCall0CSteps15
-public import X86.Pilot.NewCall0CSteps24
+public import X86.Pilot.NewCall0CSteps26
+public import X86.Pilot.NewCall0CSteps27
+public import X86.Pilot.ToBytesInsert
+public import X86.Pilot.Program
+public import X86.Pilot.GrowNNProgram
 
 /-!
 # `__aggregate_with`'s witness task in the program, its three arms by steps
@@ -61,9 +65,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1697 : NewCall0CComp.S1697 k
-  s1705 : NewCall0CComp.S1705 k
-  s1719 : NewCall0CComp.S1719 k
   s1743 : NewCall0CComp.S1743 k
   s1754 : NewCall0CComp.S1754 k
   s1759 : NewCall0CComp.S1759 k
@@ -146,7 +147,8 @@ structure Rest (k : Nat) : Prop where
   s1798 : NewCall0CComp.S1798 k
 
 /-- **The child steps**: the proved ones in the program, the rest assumed. -/
-theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest X86.Code.F.New_call.offset) :
+theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : ToBytes.LiveTop)
+    (hr : Rest X86.Code.F.New_call.offset) :
     NewCall0CComp.Steps X86.Code.F.New_call.offset := by
   have hp := X86.Code.F.New_call.placed h
   have hns := Spec.at_entry (X86.Code.F.Next_scalar.placed h) X86.Code.F.Next_scalar.entry_at
@@ -163,6 +165,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     (SpongeSample.spongeSampleImg h)
   have hrs := Spec.at_entry (X86.Code.F.Transcript_replay_sumcheck.placed h)
     X86.Code.F.Transcript_replay_sumcheck.entry_at (ReplaySc.replaySumcheckRVImg h hlibc)
+  have hmv := Spec.at_entry (X86.Code.F.Memmove.placed h) X86.Code.F.Memmove.entry_at (memmove h)
+  have hgo := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at
+    (GrowNN.growOne_12 h hlibc)
   exact {
     s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := NewCall0CSteps2.s97 hp hns,
     s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := NewCall0CSteps6.s1193 hp hlibc.free,
@@ -173,9 +178,10 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s1612 := NewCall0CSteps15.s1612 hp hss, s1649 := NewCall0CSteps15.s1649 hp hsk, s1652 := NewCall0CSteps16.s1652 hp,
     s1661 := NewCall0CSteps17.s1661 hp hsm, s1667 := NewCall0CSteps18.s1667 hp hrs,
     s1678 := NewCall0CSteps19.s1678 hp hsk, s1684 := NewCall0CSteps19.s1684 hp,
-    s1694 := NewCall0CSteps20.s1694 hp hsm, s1697 := hr.s1697,
-    s1703 := NewCall0CSteps22.s1703 hp, s1705 := hr.s1705, s1717 := NewCall0CSteps22.s1717 hp,
-    s1719 := hr.s1719, s1727 := NewCall0CSteps23.s1727 hp hlibc.free, s1731 := NewCall0CSteps24.s1731 hp hsk,
+    s1694 := NewCall0CSteps20.s1694 hp hsm, s1697 := NewCall0CSteps26.s1697 hp hgo,
+    s1703 := NewCall0CSteps22.s1703 hp, s1705 := NewCall0CSteps27.s1705 hp hmv htop,
+    s1717 := NewCall0CSteps22.s1717 hp, s1719 := NewCall0CSteps25.s1719 hp,
+    s1727 := NewCall0CSteps23.s1727 hp hlibc.free, s1731 := NewCall0CSteps24.s1731 hp hsk,
     s1743 := hr.s1743, s1754 := hr.s1754, s1759 := hr.s1759, s1773 := hr.s1773, s1788 := hr.s1788, s1820 := hr.s1820,
     s1825 := hr.s1825, s1833 := hr.s1833, s1840 := hr.s1840, s1846 := hr.s1846, s1852 := hr.s1852, s1854 := hr.s1854,
     s1858 := hr.s1858, s1869 := hr.s1869, s1897 := hr.s1897, s1911 := hr.s1911, s1923 := hr.s1923, s1946 := hr.s1946,
@@ -202,17 +208,18 @@ end NewCall0CProgram
 
 @[expose] public section
 
-/-- `newCall0CR` with the child steps proved so far discharged: given the child steps not yet proved
-(`NewCall0CProgram.Rest`), the leanXMSS steps and the leanSPHINCS steps not yet proved. -/
+/-- `newCall0CR` with the child steps proved so far discharged: given live blocks ending below `2 ^ 64`
+(`ToBytes.LiveTop`, for `memmove`), the child steps not yet proved (`NewCall0CProgram.Rest`), the leanXMSS steps and
+the leanSPHINCS steps not yet proved. -/
 theorem newCall0CRR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset)
+    (htop : ToBytes.LiveTop) (hc : NewCall0CProgram.Rest X86.Code.F.New_call.offset)
     (hx : NewCall0XComp.Steps X86.Code.F.New_call.offset)
     (hr : NewCall0SProgram.Rest X86.Code.F.New_call.offset) :
     Spec (Host.addrOf X86.Code.F.New_call.offset)
       (fun m => NewCall0Model.Pre m ∧ NewCall0XModel.Pg NewCall0CCuts.PC NewCall0SModel.PS m)
       (NewCall0Model.Post (NewCall0XModel.RVg NewCall0CModel.RVc NewCall0SModel.RVs)
         (NewCall0XModel.BLg NewCall0CModel.BLc NewCall0SModel.BLs)) :=
-  newCall0CR h hlibc (NewCall0CProgram.steps_of h hlibc hc) hx hr
+  newCall0CR h hlibc (NewCall0CProgram.steps_of h hlibc htop hc) hx hr
 
 end
 
