@@ -86,7 +86,7 @@ Family totals are `class count/instructions`.
 | 168 | `<alloc::vec::Vec<verifier::layout::Form> as core::clone::Clone>::cl...` | 142 | D | - | - |
 | 169 | `<alloc::vec::Vec<verifier::layout::Form>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveForm` | env |
 | 171 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 62 | D | - | - |
-| 172 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 39 | D | - | - |
+| 172 | `<core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<...` | 39 | A | Table/MultilinearP8P6e `shuntEvalW` (windowed, from the functional total `shuntEvalF`, `Proof/Multilinear/ShuntEvalW`: `ShuntEvalT.PreT` with the current vector's (unless at the end) and the point's elements live `E`s (`ESl`), the residual apart from the slot, the shunt at or above `sp`; post `ShuntEvalT.PostT` and, before the end, `Some` of `Model.multilinearEvalRust c pt` with the residual's first word kept, or `None` with it not `Ok`'s niche; at the end the residual's first word kept); spec new in `ShuntEvalW/Defs` | env; clmul table; Scaled::new divisor (InData) |
 | 173 | `<alloc::vec::Vec<usize>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveUsize` | env |
 | 176 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::extend_trusted::<cor...` | 73 | D | - | - |
 | 178 | `<alloc::vec::Vec<verifier::layout::BusBlock>>::reserve @verifier` | 10 | A | Table/AllocP8P1 `reserveBusBlock` | env |
