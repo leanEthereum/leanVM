@@ -8,10 +8,10 @@ public meta import X86.Sym
 /-!
 # The walks of `Deferred_bytecode_sums`, generated
 
-Written by `scripts/walkgen.py Deferred_bytecode_sums`: a draft for a pilot's walks module. Walk `wI` starts at
-directive `I`; the cuts are the loop heads, the divisions, the frame's restores and joins. Region 0 is the stack: 240
-bytes up to the return address's end, RSP at its offset in each walk. Further regions are the aliases each walk's
-accesses need.
+Written by `scripts/walkgen.py Deferred_bytecode_sums --cuts 17,22,154,133,137,189,229,235` (each walk reaches at most
+one call): a draft for a pilot's walks module. Walk `wI` starts at directive `I`; the cuts are the loop heads, the
+divisions, the frame's restores and joins. Region 0 is the stack: 240 bytes up to the return address's end, RSP at its
+offset in each walk. Further regions are the aliases each walk's accesses need.
 -/
 
 namespace X86.Pilot.BSWalks
@@ -41,9 +41,10 @@ def S54 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
 def S69 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w88` from directive 88, `testq %rax, %rax`. -/
 def S88 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
-/-- Walk `w104` from directive 104, `addq %rbp, %r13`; regions 1 at `.load 0 96 8`. -/
-def S104 : SState := ((init [240, 8] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.load 0 96 8) 1
-    0
+/-- Walk `w104` from directive 104, `addq %rbp, %r13`; `.load 0 96 8` (the init closure's `&width`) is the frame's 176
+(set by hand: walkgen gave it a region of its own, which overlaps the frame). -/
+def S104 : SState := ((init [240] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.load 0 96 8) 0
+    176
 /-- Walk `w110` from directive 110, `movq 8(%r12), %r15`. -/
 def S110 : SState := (init [240] [(.r12, .ptr 0 16), (.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w113` from directive 113, `.LDeferred_bytecode_sums_11:`; regions 1 at `.reg .r14`. -/
@@ -52,6 +53,8 @@ def S113 : SState := ((init [240, 24] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).wi
 .rdx)`, 2 at `.bin .add .W64 (.reg .rdi) (.reg .rdx)`. -/
 def S123 : SState := ((((init [240, 32, 32] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.bin
     .add .W64 (.reg .r15) (.reg .rdx)) 1 0).withAlign 1 4).withAlias (.bin .add .W64 (.reg .rdi) (.reg .rdx)) 2 0
+/-- Walk `w133` from directive 133, `.LDeferred_bytecode_sums_14:`. -/
+def S133 : SState := (init [240] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w137` from directive 137, `.LDeferred_bytecode_sums_16:`. -/
 def S137 : SState := (init [240] [(.rbx, .ptr 0 96), (.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w143` from directive 143, `movq (%rsp), %rbx`. -/
@@ -69,44 +72,50 @@ def S169 : SState := (init [240] [(.r14, .ptr 0 16), (.rsp, .ptr 0 16)]).withAli
 def S177 : SState := ((((init [240, 8, 16, 24] [(.r14, .ptr 0 16), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.bin
     .add .W64 (.reg .r15) (.reg .rdx)) 1 0).withAlias (.bin .add .W64 (.reg .rcx) (.bin .mul .W64 (.reg .rdx) (.lit
     2))) 2 8).withAlias (.reg .r13) 3 0
-/-- Walk `w200` from directive 200, `movq 8(%r13), %r14`; regions 1 at `.load 0 80 8`. -/
-def S200 : SState := ((init [240, 24] [(.r13, .ptr 0 16), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.load 0 80 8)
-    1 0
+/-- Walk `w189` from directive 189, `.LDeferred_bytecode_sums_18:`. -/
+def S189 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
+/-- Walk `w200` from directive 200, `movq 8(%r13), %r14`. -/
+def S200 : SState := (init [240] [(.r13, .ptr 0 16), (.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w217` from directive 217, `.LDeferred_bytecode_sums_22:`. -/
 def S217 : SState := (init [240] [(.r13, .ptr 0 112), (.rsp, .ptr 0 16)]).withAlign 0 4
-/-- Walk `w221` from directive 221, `vmovups 96(%rsp), %xmm0`; regions 1 at `.reg .rbx` -8, 2 at `.load 0 80 8`. -/
-def S221 : SState := (((init [240, 24, 24] [(.r13, .ptr 0 112), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg
-    .rbx) 1 8).withAlias (.load 0 80 8) 2 0
+/-- Walk `w221` from directive 221, `vmovups 96(%rsp), %xmm0`; regions 1 at `.reg .rbx` -8. -/
+def S221 : SState := ((init [240, 16] [(.r13, .ptr 0 112), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg .rbx) 1
+    8
+/-- Walk `w229` from directive 229, `.LDeferred_bytecode_sums_24:`. -/
+def S229 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
 /-- Walk `w235` from directive 235, `.LDeferred_bytecode_sums_26:`; regions 1 at `.reg .rbx`. -/
 def S235 : SState := ((init [240, 24] [(.rsp, .ptr 0 16)]).withAlign 0 4).withAlias (.reg .rbx) 1 0
 /-- Walk `w244` from directive 244, `.LDeferred_bytecode_sums_33:`. -/
 def S244 : SState := (init [240] [(.rsp, .ptr 0 16)]).withAlign 0 4
 
-sym_walk w0 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 0 S0
-sym_walk w14 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 14 S14
-sym_walk w17 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 17 S17
-sym_walk w22 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 22 S22
-sym_walk w38 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 38 S38
-sym_walk w50 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 50 S50
-sym_walk w54 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 54 S54
-sym_walk w69 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 69 S69
-sym_walk w88 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 88 S88
-sym_walk w104 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 104 S104
-sym_walk w110 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 110 S110
-sym_walk w113 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 113 S113
-sym_walk w123 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 123 S123
-sym_walk w137 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 137 S137
-sym_walk w143 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 143 S143
-sym_walk w150 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 150 S150
-sym_walk w154 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 154 S154
-sym_walk w159 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 159 S159
-sym_walk w169 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 169 S169
-sym_walk w177 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 177 S177
-sym_walk w200 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 200 S200
-sym_walk w217 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 217 S217
-sym_walk w221 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 221 S221
-sym_walk w235 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 235 S235
-sym_walk w244 := run code jumps [14, 17, 22, 68, 113, 123, 154, 177, 217] 244 S244
+sym_walk w0 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 0 S0
+sym_walk w14 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 14 S14
+sym_walk w17 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 17 S17
+sym_walk w22 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 22 S22
+sym_walk w38 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 38 S38
+sym_walk w50 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 50 S50
+sym_walk w54 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 54 S54
+sym_walk w69 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 69 S69
+sym_walk w88 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 88 S88
+sym_walk w104 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 104 S104
+sym_walk w110 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 110 S110
+sym_walk w113 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 113 S113
+sym_walk w123 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 123 S123
+sym_walk w133 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 133 S133
+sym_walk w137 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 137 S137
+sym_walk w143 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 143 S143
+sym_walk w150 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 150 S150
+sym_walk w154 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 154 S154
+sym_walk w159 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 159 S159
+sym_walk w169 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 169 S169
+sym_walk w177 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 177 S177
+sym_walk w189 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 189 S189
+sym_walk w200 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 200 S200
+sym_walk w217 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 217 S217
+sym_walk w221 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 221 S221
+sym_walk w229 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 229 S229
+sym_walk w235 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 235 S235
+sym_walk w244 := run code jumps [14, 17, 22, 68, 113, 123, 133, 137, 154, 177, 189, 217, 229, 235] 244 S244
 
 theorem w0_ok : (keeps w0.S0 [.rbx, .rcx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r14] &&
     w0.S0.reg .rax == some (.bin .shl .W64 (.reg .r8) (.lit 4)) && w0.S0.reg .rdx == some (.reg .rcx) &&
@@ -209,10 +218,10 @@ theorem w88_ok : (csOk w88.S0 && keeps w88.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8
 
 theorem w104_ok : (keeps w104.S0 [.rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r14, .r15] &&
     w104.S0.reg .rax == some (.load 0 96 8) && w104.S0.reg .rbx == some (.ptr 0 96) &&
-    w104.S0.reg .rsi == some (.load 1 0 8) && w104.S0.reg .rdi == some (.ptr 0 16) &&
+    w104.S0.reg .rsi == some (.load 0 176 8) && w104.S0.reg .rdi == some (.ptr 0 16) &&
     w104.S0.reg .rsp == some (.ptr 0 8) && w104.S0.reg .r12 == some (.ptr 0 16) &&
     w104.S0.reg .r13 == some (.bin .add .W64 (.reg .rbp) (.reg .r13)) && loadSym w104.S0.mem 0 8 8 == .retAddr &&
-    writesWithin w104.S0 [(0, 8, 16)] && w104.S0.regions == [240, 8]) = true := by
+    writesWithin w104.S0 [(0, 8, 16)] && w104.S0.regions == [240]) = true := by
   decide +kernel
 
 theorem w110_ok : (keeps w110.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13] &&
@@ -221,27 +230,15 @@ theorem w110_ok : (keeps w110.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, 
     w110.S0.reg .r15 == some (.load 0 24 8) && w110.S0.mem == [] && w110.S0.regions == [240]) = true := by
   decide +kernel
 
-theorem w113_ok : (keeps w113.S0 [.rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
+theorem w113_ok : (keeps w113.S0 [.rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
     w113.S0.reg .rax == some (.load 1 0 8) && w113.S0.reg .rbx == some (.ptr 0 96) &&
     w113.S0.reg .rcx == some (.ite (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)) (.reg .r12) (.load 1 16 8)) &&
-    w113.S0.reg .rdi == some (.load 1 8 8) && w113.S0.reg .rsp == some (.ptr 0 16) &&
-    w113.S0.reg .r14 == some (.bin .add .W64 (.lit 24) (.reg .r14)) && w113.S0.mem == [] &&
-    w113.S0.regions == [240, 24] && keeps w113.S1 [.rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
+    w113.S0.reg .rdi == some (.load 1 8 8) && w113.S0.reg .rsp == some (.ptr 0 16) && w113.S0.mem == [] &&
+    w113.S0.regions == [240, 24] && keeps w113.S1 [.rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
     w113.S1.reg .rax == some (.load 1 0 8) && w113.S1.reg .rbx == some (.ptr 0 96) &&
-    w113.S1.reg .rcx == some (.ite (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)) (.reg .r12) (.load 1 16 8)) &&
-    w113.S1.reg .rdi == some (.reg .rbp) && w113.S1.reg .rsp == some (.ptr 0 8) &&
-    w113.S1.reg .r14 == some (.bin .add .W64 (.lit 24) (.reg .r14)) && loadSym w113.S1.mem 0 8 8 == .retAddr &&
-    writesWithin w113.S1 [(0, 8, 16)] && w113.S1.regions == [240, 24] &&
-    keeps w113.S2 [.rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
-    w113.S2.reg .rax == some (.load 1 0 8) && w113.S2.reg .rbx == some (.ptr 0 96) &&
-    w113.S2.reg .rcx == some (.ite (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)) (.reg .r12) (.load 1 16 8)) &&
-    w113.S2.reg .rdi == some (.load 1 8 8) && w113.S2.reg .rsp == some (.ptr 0 8) &&
-    loadSym w113.S2.mem 0 8 8 == .retAddr && writesWithin w113.S2 [(0, 8, 16)] && w113.S2.regions == [240, 24] &&
-    keeps w113.S3 [.rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
-    w113.S3.reg .rax == some (.load 1 0 8) && w113.S3.reg .rbx == some (.ptr 0 96) &&
-w113.S3.reg .rcx == some (.bin .shl .W64 (.ite (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)) (.reg .r12) (.load 1 16 8))
-      (.lit 5)) && w113.S3.reg .rdx == some (.lit 0) && w113.S3.reg .rdi == some (.load 1 8 8) &&
-    w113.S3.reg .rsp == some (.ptr 0 16) && w113.S3.mem == [] && w113.S3.regions == [240, 24]) = true := by
+w113.S1.reg .rcx == some (.bin .shl .W64 (.ite (.cmp .ult .W64 (.reg .r12) (.load 1 16 8)) (.reg .r12) (.load 1 16 8))
+      (.lit 5)) && w113.S1.reg .rdx == some (.lit 0) && w113.S1.reg .rdi == some (.load 1 8 8) &&
+    w113.S1.reg .rsp == some (.ptr 0 16) && w113.S1.mem == [] && w113.S1.regions == [240, 24]) = true := by
   decide +kernel
 
 theorem w123_ok : (keeps w123.S0 [.rax, .rcx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
@@ -255,44 +252,17 @@ loadSym w123.S0.mem 1 8 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.
       (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 1 &&
 loadSym w123.S0.mem 1 0 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
       (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 0 && writesWithin w123.S0 [(1, 0, 32)] &&
-    w123.S0.regions == [240, 32, 32] &&
-    keeps w123.S1 [.rax, .rcx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
-    w123.S1.reg .rbx == some (.ptr 0 96) && w123.S1.reg .rdx == some (.bin .add .W64 (.lit 32) (.reg .rdx)) &&
-    w123.S1.reg .rsp == some (.ptr 0 16) && w123.S1.reg .r14 == some (.bin .add .W64 (.lit 24) (.reg .r14)) &&
-loadSym w123.S1.mem 1 24 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S1.mem 1 16 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 0 &&
-loadSym w123.S1.mem 1 8 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S1.mem 1 0 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 0 && writesWithin w123.S1 [(1, 0, 32)] &&
-    w123.S1.regions == [240, 32, 32] &&
-    keeps w123.S2 [.rax, .rcx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
-    w123.S2.reg .rbx == some (.ptr 0 96) && w123.S2.reg .rdx == some (.bin .add .W64 (.lit 32) (.reg .rdx)) &&
-    w123.S2.reg .rdi == some (.reg .rbp) && w123.S2.reg .rsp == some (.ptr 0 8) &&
-    w123.S2.reg .r14 == some (.bin .add .W64 (.lit 24) (.reg .r14)) && loadSym w123.S2.mem 0 8 8 == .retAddr &&
-loadSym w123.S2.mem 1 24 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S2.mem 1 16 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 0 &&
-loadSym w123.S2.mem 1 8 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S2.mem 1 0 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 0 &&
-    writesWithin w123.S2 [(0, 8, 16), (1, 0, 32)] && w123.S2.regions == [240, 32, 32] &&
-    keeps w123.S3 [.rax, .rcx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
-    w123.S3.reg .rbx == some (.ptr 0 96) && w123.S3.reg .rdx == some (.bin .add .W64 (.lit 32) (.reg .rdx)) &&
-    w123.S3.reg .rsp == some (.ptr 0 8) && loadSym w123.S3.mem 0 8 8 == .retAddr &&
-loadSym w123.S3.mem 1 24 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S3.mem 1 16 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 16 8) (.load 1 24 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 16 8) (.load 2 24 8) (.lit 0) (.lit 0)))) 0 &&
-loadSym w123.S3.mem 1 8 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 1 &&
-loadSym w123.S3.mem 1 0 8 == .vlane (.un .low .W128 (.bin .xor .W128 (.lanes4 (.load 1 0 8) (.load 1 8 8) (.lit 0)
-      (.lit 0)) (.lanes4 (.load 2 0 8) (.load 2 8 8) (.lit 0) (.lit 0)))) 0 &&
-    writesWithin w123.S3 [(0, 8, 16), (1, 0, 32)] && w123.S3.regions == [240, 32, 32]) = true := by
+    w123.S0.regions == [240, 32, 32]) = true := by
+  decide +kernel
+
+theorem w133_ok : (
+    keeps w133.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w133.S0.reg .rbx == some (.ptr 0 96) && w133.S0.reg .rsp == some (.ptr 0 16) && w133.S0.mem == [] &&
+    w133.S0.regions == [240] &&
+    keeps w133.S1 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w133.S1.reg .rbx == some (.ptr 0 96) && w133.S1.reg .rsp == some (.ptr 0 8) &&
+    loadSym w133.S1.mem 0 8 8 == .retAddr && writesWithin w133.S1 [(0, 8, 16)] &&
+    w133.S1.regions == [240]) = true := by
   decide +kernel
 
 theorem w137_ok : (keeps w137.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
@@ -306,13 +276,10 @@ theorem w137_ok : (keeps w137.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, 
     w137.S1.regions == [240]) = true := by
   decide +kernel
 
-theorem w143_ok : (keeps w143.S0 [.rdx, .rbp, .r8, .r9, .r10, .r11, .r12, .r14, .r15] &&
-    w143.S0.reg .rax == some (.lit 8) && w143.S0.reg .rbx == some (.load 0 16 8) &&
-    w143.S0.reg .rcx == some (.lit 0) && w143.S0.reg .rsi == some (.reg .r12) &&
-    w143.S0.reg .rdi == some (.ptr 0 16) && w143.S0.reg .rsp == some (.ptr 0 8) &&
-    w143.S0.reg .r13 == some (.ptr 0 16) && loadSym w143.S0.mem 0 8 8 == .retAddr &&
-    loadSym w143.S0.mem 0 32 8 == .lit 0 && loadSym w143.S0.mem 0 24 8 == .lit 8 &&
-    loadSym w143.S0.mem 0 16 8 == .lit 0 && writesWithin w143.S0 [(0, 8, 40)] && w143.S0.regions == [240] &&
+theorem w143_ok : (
+    keeps w143.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w143.S0.reg .rbx == some (.load 0 16 8) && w143.S0.reg .rsp == some (.ptr 0 16) && w143.S0.mem == [] &&
+    w143.S0.regions == [240] &&
     keeps w143.S1 [.rax, .rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
     w143.S1.reg .rbx == some (.load 0 16 8) && w143.S1.reg .rsi == some (.lit 8) &&
     w143.S1.reg .rdi == some (.bin .shl .W64 (.reg .r12) (.lit 4)) && w143.S1.reg .rsp == some (.ptr 0 8) &&
@@ -372,36 +339,29 @@ theorem w177_ok : (keeps w177.S0 [.rax, .rbx, .rcx, .rdi, .rbp, .r8, .r9, .r10, 
     writesWithin w177.S1 [(0, 32, 40), (2, 0, 16), (3, 0, 24)] && w177.S1.regions == [240, 8, 16, 24]) = true := by
   decide +kernel
 
-theorem w200_ok : (keeps w200.S0 [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
-    w200.S0.reg .rax == some (.load 0 16 8) && w200.S0.reg .rbx == some (.load 0 184 8) &&
-    w200.S0.reg .rbp == some (.load 0 224 8) && w200.S0.reg .rsp == some (.ptr 0 240) &&
-    w200.S0.reg .r12 == some (.load 0 192 8) && w200.S0.reg .r13 == some (.load 0 200 8) &&
-    w200.S0.reg .r14 == some (.load 0 208 8) && w200.S0.reg .r15 == some (.load 0 216 8) &&
-    loadSym w200.S0.mem 1 16 8 == .load 0 32 8 && loadSym w200.S0.mem 1 8 8 == .load 0 24 8 &&
-    loadSym w200.S0.mem 1 0 8 == .load 0 16 8 && writesWithin w200.S0 [(1, 0, 24)] && w200.S0.regions == [240, 24] &&
-    keeps w200.S1 [.rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r15] && w200.S1.reg .rax == some (.load 0 16 8) &&
-    w200.S1.reg .rbx == some (.load 0 80 8) && w200.S1.reg .rdi == some (.load 0 72 8) &&
-    w200.S1.reg .rbp == some (.load 0 32 8) && w200.S1.reg .rsp == some (.ptr 0 8) &&
-    w200.S1.reg .r13 == some (.ptr 0 16) && w200.S1.reg .r14 == some (.load 0 24 8) &&
-    loadSym w200.S1.mem 0 8 8 == .retAddr && loadSym w200.S1.mem 1 16 8 == .load 0 32 8 &&
-    loadSym w200.S1.mem 1 8 8 == .load 0 24 8 && loadSym w200.S1.mem 1 0 8 == .load 0 16 8 &&
-    writesWithin w200.S1 [(0, 8, 16), (1, 0, 24)] && w200.S1.regions == [240, 24] &&
-    keeps w200.S2 [.rax, .rcx, .rdx, .rsi, .r8, .r9, .r10, .r11, .r12, .r15] &&
-    w200.S2.reg .rbx == some (.load 0 80 8) && w200.S2.reg .rdi == some (.reg .r15) &&
-    w200.S2.reg .rbp == some (.load 0 32 8) && w200.S2.reg .rsp == some (.ptr 0 8) &&
-    w200.S2.reg .r13 == some (.ptr 0 16) && w200.S2.reg .r14 == some (.load 0 24 8) &&
-    loadSym w200.S2.mem 0 8 8 == .retAddr && writesWithin w200.S2 [(0, 8, 16)] && w200.S2.regions == [240, 24] &&
-    keeps w200.S3 [.rcx, .rdx, .rdi, .r8, .r9, .r10, .r11, .r15] &&
-w200.S3.reg .rax == some (.bin .shr .W64 (.bin .add .W64 (.bin .shl .W64 (.reg .r12) (.lit 5)) (.lit
+theorem w189_ok : (keeps w189.S0 [.rbx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r12, .r14, .r15] &&
+    w189.S0.reg .rax == some (.lit 8) && w189.S0.reg .rcx == some (.lit 0) && w189.S0.reg .rsi == some (.reg .r12) &&
+    w189.S0.reg .rdi == some (.ptr 0 16) && w189.S0.reg .rsp == some (.ptr 0 8) &&
+    w189.S0.reg .r13 == some (.ptr 0 16) && loadSym w189.S0.mem 0 8 8 == .retAddr &&
+    loadSym w189.S0.mem 0 32 8 == .lit 0 && loadSym w189.S0.mem 0 24 8 == .lit 8 &&
+    loadSym w189.S0.mem 0 16 8 == .lit 0 && writesWithin w189.S0 [(0, 8, 40)] &&
+    w189.S0.regions == [240]) = true := by
+  decide +kernel
+
+theorem w200_ok : (keeps w200.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11, .r12, .r15] &&
+    w200.S0.reg .rbp == some (.load 0 32 8) && w200.S0.reg .rsp == some (.ptr 0 16) &&
+    w200.S0.reg .r13 == some (.ptr 0 16) && w200.S0.reg .r14 == some (.load 0 24 8) && w200.S0.mem == [] &&
+    w200.S0.regions == [240] && keeps w200.S1 [.rcx, .rdx, .rdi, .r8, .r9, .r10, .r11, .r15] &&
+w200.S1.reg .rax == some (.bin .shr .W64 (.bin .add .W64 (.bin .shl .W64 (.reg .r12) (.lit 5)) (.lit
       18446744073709551584)) (.lit 5)) &&
-w200.S3.reg .rbx == some (.bin .add .W64 (.lit 8) (.bin .add .W64 (.bin .shl .W64 (.load 0 32 8) (.lit 4)) (.load 0 24
-      8))) && w200.S3.reg .rsi == some (.reg .r15) &&
-w200.S3.reg .rbp == some (.bin .add .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .shl .W64 (.reg .r12)
+w200.S1.reg .rbx == some (.bin .add .W64 (.lit 8) (.bin .add .W64 (.bin .shl .W64 (.load 0 32 8) (.lit 4)) (.load 0 24
+      8))) && w200.S1.reg .rsi == some (.reg .r15) &&
+w200.S1.reg .rbp == some (.bin .add .W64 (.bin .add .W64 (.bin .shr .W64 (.bin .add .W64 (.bin .shl .W64 (.reg .r12)
       (.lit 5)) (.lit 18446744073709551584)) (.lit 5)) (.load 0 32 8)) (.lit 1)) &&
-    w200.S3.reg .rsp == some (.ptr 0 16) && w200.S3.reg .r12 == some (.bin .shl .W64 (.reg .r12) (.lit 5)) &&
-    w200.S3.reg .r13 == some (.ptr 0 112) && w200.S3.reg .r14 == some (.load 0 24 8) &&
-    loadSym w200.S3.mem 0 56 8 == .load 0 24 8 && loadSym w200.S3.mem 0 64 8 == .reg .rbx &&
-    writesWithin w200.S3 [(0, 56, 72)] && w200.S3.regions == [240, 24]) = true := by
+    w200.S1.reg .rsp == some (.ptr 0 16) && w200.S1.reg .r12 == some (.bin .shl .W64 (.reg .r12) (.lit 5)) &&
+    w200.S1.reg .r13 == some (.ptr 0 112) && w200.S1.reg .r14 == some (.load 0 24 8) &&
+    loadSym w200.S1.mem 0 56 8 == .load 0 24 8 && loadSym w200.S1.mem 0 64 8 == .reg .rbx &&
+    writesWithin w200.S1 [(0, 56, 72)] && w200.S1.regions == [240]) = true := by
   decide +kernel
 
 theorem w217_ok : (keeps w217.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r15] &&
@@ -417,32 +377,23 @@ theorem w221_ok : (keeps w221.S0 [.rax, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r10, 
     w221.S0.reg .r12 == some (.bin .add .W64 (.lit 18446744073709551584) (.reg .r12)) &&
     w221.S0.reg .r13 == some (.ptr 0 112) && loadSym w221.S0.mem 1 8 8 == .load 0 120 8 &&
     loadSym w221.S0.mem 1 0 8 == .load 0 112 8 && writesWithin w221.S0 [(1, 0, 16)] &&
-    w221.S0.regions == [240, 24, 24] && keeps w221.S1 [.rcx, .rdx, .rdi, .r8, .r9, .r10, .r11] &&
-    w221.S1.reg .rax == some (.load 0 16 8) && w221.S1.reg .rbx == some (.load 0 184 8) &&
-    w221.S1.reg .rsi == some (.reg .r14) && w221.S1.reg .rbp == some (.load 0 224 8) &&
-    w221.S1.reg .rsp == some (.ptr 0 240) && w221.S1.reg .r12 == some (.load 0 192 8) &&
-    w221.S1.reg .r13 == some (.load 0 200 8) && w221.S1.reg .r14 == some (.load 0 208 8) &&
-    w221.S1.reg .r15 == some (.load 0 216 8) && loadSym w221.S1.mem 2 16 8 == .reg .rbp &&
-    loadSym w221.S1.mem 2 8 8 == .load 0 56 8 && loadSym w221.S1.mem 2 0 8 == .load 0 16 8 &&
+    w221.S0.regions == [240, 16] && keeps w221.S1 [.rax, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r15] &&
+    w221.S1.reg .rbx == some (.load 0 64 8) && w221.S1.reg .rsi == some (.reg .r14) &&
+    w221.S1.reg .rsp == some (.ptr 0 16) &&
+    w221.S1.reg .r12 == some (.bin .add .W64 (.lit 18446744073709551584) (.reg .r12)) &&
+    w221.S1.reg .r13 == some (.ptr 0 112) && w221.S1.reg .r14 == some (.load 0 56 8) &&
     loadSym w221.S1.mem 1 8 8 == .load 0 120 8 && loadSym w221.S1.mem 1 0 8 == .load 0 112 8 &&
-    writesWithin w221.S1 [(1, 0, 16), (2, 0, 24)] && w221.S1.regions == [240, 24, 24] &&
-    keeps w221.S2 [.rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r15] && w221.S2.reg .rax == some (.load 0 16 8) &&
-    w221.S2.reg .rbx == some (.load 0 80 8) && w221.S2.reg .rsi == some (.reg .r14) &&
-    w221.S2.reg .rdi == some (.load 0 72 8) && w221.S2.reg .rsp == some (.ptr 0 8) &&
-    w221.S2.reg .r12 == some (.bin .add .W64 (.lit 18446744073709551584) (.reg .r12)) &&
-    w221.S2.reg .r13 == some (.ptr 0 112) && w221.S2.reg .r14 == some (.load 0 56 8) &&
-    loadSym w221.S2.mem 0 8 8 == .retAddr && loadSym w221.S2.mem 2 16 8 == .reg .rbp &&
-    loadSym w221.S2.mem 2 8 8 == .load 0 56 8 && loadSym w221.S2.mem 2 0 8 == .load 0 16 8 &&
-    loadSym w221.S2.mem 1 8 8 == .load 0 120 8 && loadSym w221.S2.mem 1 0 8 == .load 0 112 8 &&
-    writesWithin w221.S2 [(0, 8, 16), (1, 0, 16), (2, 0, 24)] && w221.S2.regions == [240, 24, 24] &&
-    keeps w221.S3 [.rax, .rcx, .rdx, .rbp, .r8, .r9, .r10, .r11, .r15] && w221.S3.reg .rbx == some (.load 0 80 8) &&
-    w221.S3.reg .rsi == some (.reg .r14) && w221.S3.reg .rdi == some (.reg .r15) &&
-    w221.S3.reg .rsp == some (.ptr 0 8) &&
-    w221.S3.reg .r12 == some (.bin .add .W64 (.lit 18446744073709551584) (.reg .r12)) &&
-    w221.S3.reg .r13 == some (.ptr 0 112) && w221.S3.reg .r14 == some (.load 0 56 8) &&
-    loadSym w221.S3.mem 0 8 8 == .retAddr && loadSym w221.S3.mem 1 8 8 == .load 0 120 8 &&
-    loadSym w221.S3.mem 1 0 8 == .load 0 112 8 && writesWithin w221.S3 [(0, 8, 16), (1, 0, 16)] &&
-    w221.S3.regions == [240, 24, 24]) = true := by
+    writesWithin w221.S1 [(1, 0, 16)] && w221.S1.regions == [240, 16]) = true := by
+  decide +kernel
+
+theorem w229_ok : (
+    keeps w229.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w229.S0.reg .rbx == some (.load 0 80 8) && w229.S0.reg .rsp == some (.ptr 0 16) && w229.S0.mem == [] &&
+    w229.S0.regions == [240] &&
+    keeps w229.S1 [.rax, .rcx, .rdx, .rsi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w229.S1.reg .rbx == some (.load 0 80 8) && w229.S1.reg .rdi == some (.reg .r15) &&
+    w229.S1.reg .rsp == some (.ptr 0 8) && loadSym w229.S1.mem 0 8 8 == .retAddr &&
+    writesWithin w229.S1 [(0, 8, 16)] && w229.S1.regions == [240]) = true := by
   decide +kernel
 
 theorem w235_ok : (keeps w235.S0 [.rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
@@ -466,7 +417,6 @@ theorem w244_ok : (keeps w244.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, 
     w244.S0.reg .r13 == some (.load 0 200 8) && w244.S0.reg .r14 == some (.load 0 208 8) &&
     w244.S0.reg .r15 == some (.load 0 216 8) && w244.S0.mem == [] && w244.S0.regions == [240]) = true := by
   decide +kernel
-
 
 /-! ## Facts the checks above leave out -/
 

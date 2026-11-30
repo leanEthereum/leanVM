@@ -11,6 +11,8 @@ public import X86.Pilot.BSZero
 public import X86.Pilot.BSNzRest
 public import X86.Pilot.BSNzRest2
 public import X86.Pilot.BSNzRest3
+public import X86.Pilot.BSNzRest4
+public import X86.Pilot.SdTail
 public import X86.Code.F.Deferred_bytecode_sums
 public import X86.Code.F.New_call_15
 public import X86.Code.Placed
@@ -78,6 +80,14 @@ theorem bytecodeSumsNz2 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hl
     (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest2 X86.Code.F.Deferred_bytecode_sums.offset D) :
     Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
   bytecodeSums h hlibc hd hs.nonzeroOk
+
+/-- **`bytecode_sums`**, every step of the nonzero branch proved but `dispatch` of the blocks (`BS.Nz88`) and the XOR
+loop's turn (`BS.Nz123`): given `dispatch`'s contract, `BS.NzRest4` and no live block ending at the top of the address
+space (`Sd.TopOk`, as `statementDigest` takes it). -/
+theorem bytecodeSumsNz4 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : Sd.TopOk)
+    {D : Nat} (hd : DispatchAlloc.ADispatchSpec D) (hs : BS.NzRest4 X86.Code.F.Deferred_bytecode_sums.offset D) :
+    Spec (Host.addrOf X86.Code.F.Deferred_bytecode_sums.offset) (BS.Pre D) (BS.Post D) :=
+  bytecodeSums h hlibc hd (hs.nonzeroOk htop)
 
 /-- **`bytecode_sums`**, as `bytecodeSumsNz2` with the blocks loop's entry proved (`BS.nz110`): given `dispatch`'s
 contract and `BS.NzRest3`. -/

@@ -67,6 +67,7 @@ theorem nz110 {k D : Nat} : Nz110 k D := fun ⟨hp, _⟩ m hpre w bb sp a st h =
     X86.Cfg.CallFrame.walk1 h.nf.cf hm1 hwf hww (r := 0) (sz := 240) rfl (ws_av m) rfl,
     (h.nf.fr.trans hf).mono fun q hq => hq.elim id False.elim, fun q hq => (hl1 q).trans (h.nf.lv q hq),
     (hwd _).trans h.nf.out⟩, h.nz, h.wts.same hwd hk1 hl1, h.bk.keep hk1 (hl1 _), h.ap, h.hd.same hwd,
+    (hwd _).trans h.w72,
     (reg_all hm1 c0kp (by simp)).trans h.rbp,
     (reg_of hm1 c0r12).trans ((hl 32 (by decide)).trans h.hd.2.2),
     (reg_all hm1 c0kp (by simp)).trans h.r13,

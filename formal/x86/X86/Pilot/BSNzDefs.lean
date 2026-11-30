@@ -185,7 +185,8 @@ structure A104 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → Bi
   rbp : st.data.regs.get64 .rbp = bb
   r13 : st.data.regs.get64 .r13 = BitVec.ofNat 64 (24 * nB m)
 
-/-- What the blocks loop keeps: the weights, `bb`, the accumulator's `Vec` at 16 and block, RBP, R13, R15, R12. -/
+/-- What the blocks loop keeps: the weights (their pointer at 72 too), `bb`, the accumulator's `Vec` at 16 and block,
+RBP, R13, R15, R12, RBX. -/
 structure XFix (D : Nat) (m : MachineData) (w bb a : BitVec 64) (d : MachineData) : Prop where
   nf : NFix D m d
   nz : ¬AllZero m
@@ -193,6 +194,7 @@ structure XFix (D : Nat) (m : MachineData) (w bb a : BitVec 64) (d : MachineData
   bk : NBlk m bb (24 * nB m) d.dmem
   ap : Apart bb (24 * nB m) w (16 * nW m)
   hd : Hd m 16 1024 a 1024 d.dmem
+  w72 : word d.dmem (B m + BitVec.ofNat 64 72) = w
   rbp : d.regs.get64 .rbp = bb
   r12 : d.regs.get64 .r12 = BitVec.ofNat 64 1024
   r13 : d.regs.get64 .r13 = bb + BitVec.ofNat 64 (24 * nB m)
@@ -212,6 +214,7 @@ structure A110 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → Bi
   sl : Slots m w bb sp st.data.dmem 0
   acc : AccB m w bb sp a st.data.dmem 0
   av : AccV a st.data.dmem fun _ _ => 0
+  w72 : word st.data.dmem (B m + BitVec.ofNat 64 72) = w
   rbp : st.data.regs.get64 .rbp = bb
   r12 : st.data.regs.get64 .r12 = B m + BitVec.ofNat 64 16
   r13 : st.data.regs.get64 .r13 = bb + BitVec.ofNat 64 (24 * nB m)
@@ -255,7 +258,8 @@ structure A137 (k D : Nat) (m : MachineData) (w bb : BitVec 64) (sp : Nat → Bi
   av : AccV a st.data.dmem (accP m (b + 1))
   r14 : st.data.regs.get64 .r14 = bb + BitVec.ofNat 64 (24 * b)
 
-/-- What every cut past the blocks keeps: the weights, the accumulator's block holding `accB m`. -/
+/-- What every cut past the blocks keeps: the weights (their pointer at 72 too), the accumulator's block holding
+`accB m`. -/
 structure RFix (D : Nat) (m : MachineData) (w a : BitVec 64) (d : MachineData) : Prop where
   nf : NFix D m d
   nz : ¬AllZero m
@@ -263,6 +267,7 @@ structure RFix (D : Nat) (m : MachineData) (w a : BitVec 64) (d : MachineData) :
   bk : NBlk m a 32768 d.dmem
   apW : Apart a 32768 w (16 * nW m)
   av : AccV a d.dmem (accB m)
+  w72 : word d.dmem (B m + BitVec.ofNat 64 72) = w
 
 /-- Back from `free(bb)` (143). -/
 structure A143 (k D : Nat) (m : MachineData) (w a : BitVec 64) (st : MachineState) : Prop where
@@ -342,6 +347,7 @@ structure A235 (k D : Nat) (m : MachineData) (w r : BitVec 64) (st : MachineStat
   apW : Apart r 16384 w (16 * nW m)
   res : ResV m r st.data.dmem 1024
   c16 : word st.data.dmem (B m + BitVec.ofNat 64 16) = BitVec.ofNat 64 1024
+  w72 : word st.data.dmem (B m + BitVec.ofNat 64 72) = w
   rbx : st.data.regs.get64 .rbx = outOf m
   r14 : st.data.regs.get64 .r14 = r
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1024
