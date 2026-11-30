@@ -48,7 +48,7 @@ theorem c2_of (hpre : Pre K Kc m) {k : Nat} {st st' : MachineState} (hA : A62 k 
   have hB : Body K m ⟨st'.data, st'.pc⟩ :=
     body_lo hpre hA.bd (X := fun _ => False) (fun q _ => by rw [hd]) (fun _ h => h.elim)
       (by rw [hd]; exact Kept.refl _) hdf hsp
-  refine ⟨hpc, hB, fun p hp => ?_, ?_, by rw [hd]; exact hA.hp⟩
+  refine ⟨hpc, hB, fun p hp => ?_, ?_, by rw [hd]; exact hA.hp, by rw [hd]; exact hA.sm⟩
   · rw [hd]; exact hA.ws p (List.mem_cons_of_mem _ hp)
   · rw [hd]
     have := hA.fs
@@ -78,7 +78,8 @@ theorem c1_of (hpre : Pre K Kc m) {k : Nat} {st st' : MachineState} (hA : A62 k 
   have hws1 := ws_keep hpre hws1' hf (a := 16) (b := 24) (fun q h => .inr (by have := hX q h; omega)) (by simp)
   have hws2 := ws_keep hpre hws2' hf (a := 32) (b := 176) (fun q h => .inl (by have := hX q h; omega))
     (by simp [wsT])
-  refine ⟨hpc, hB, hlt, hax, h14, fun p hp => ?_, ?_, ?_⟩
+  refine ⟨hpc, hB, hlt, hax, h14, fun p hp => ?_, ?_, ?_,
+    sums_lo hpre hA.sm hf fun q h => lo_nat hpre (by have := hX q h; omega) (by have := hX q h; omega)⟩
   · simp only [List.mem_cons] at hp
     rcases hp with rfl | rfl | hp
     · exact hws1 _ (by simp)

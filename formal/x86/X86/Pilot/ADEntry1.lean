@@ -88,6 +88,7 @@ structure EB (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ws : WordsAt st.data.dmem (G m) ((16, piP m) :: wsT m)
   r14 : st.data.regs.get64 .r14 = reg m .r8
   hp : Heap K m st.data.dmem [sv m] []
+  sm : SumsAt m st.data.dmem
 
 /-- `sums`' header misses the window. -/
 theorem sv_win (hpre : Pre K Kc m) {q : BitVec 64} (hq : (W K m).toNat ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8) :
@@ -113,7 +114,7 @@ theorem eb_step (hpre : Pre K Kc m) {st : MachineState} (hE : EB K m st) {d' : M
     have := hX q h; exact ⟨this.1, by have := this.2; omega⟩
   exact ⟨body_lo hpre hE.bd hf hX hk hdf hsp, ws_keep hpre hE.ws hf hX2 (by simp [wsT]), h14.trans hE.r14,
     heap_lo hpre hE.hp hf hX3 (fun v hv i hi hx => by
-      rw [List.mem_singleton] at hv; subst hv; exact sv_win hpre (hX3 _ hx) i hi rfl) hk⟩
+      rw [List.mem_singleton] at hv; subst hv; exact sv_win hpre (hX3 _ hx) i hi rfl) hk, sums_lo hpre hE.sm hf hX⟩
 
 /-! ## The pushes and `hash_from_state` -/
 
@@ -208,7 +209,8 @@ theorem entry20 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K K
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat, hs, hr]
     omega
   refine ⟨⟨body_entry hpre hf02 hX02 (fun p hp _ => ?_) (hk1.trans hsv2.2.1) (hsv2.2.2.trans hm1.df) hsp2', ?_,
-    ?_, ?_⟩, hpc2, ?_, fun j hj => ?_⟩
+    ?_, ?_, sums_win hpre (fun _ _ => rfl) hf02 fun q h => ⟨(hX02 q h).1, by have := (hX02 q h).2; omega⟩⟩, hpc2, ?_,
+    fun j hj => ?_⟩
   · simp only [svWs, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · show word _ (SA m + BitVec.ofNat 64 0) = _

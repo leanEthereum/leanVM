@@ -3,6 +3,7 @@ module
 public import X86.Pilot.ADCallees
 public import X86.Pilot.GPow
 public import X86.Pilot.HashFromState
+public import X86.Pilot.PermuteAvx2
 public import X86.Code.F.New_call_20
 
 /-!
@@ -21,9 +22,9 @@ value), the point the challenges. `sums`' block is the function's: it is freed (
 
 The loaded image is in the precondition (`ImageLoaded`, apart from every byte the function writes), so the products
 are by `G_SPILL` (`gS`) and the transcript is the model's Keccak. The precondition fixes the shapes the caller
-(`Node::aggregate_with`) passes and excludes every `ud2`: two claims per
-public input, `1024` sums per claim, a table of `2^vars` words with `17 ≤ vars ≤ 40`, every point of `vars`
-coordinates, and a passing batching nonce. `K` is the stack below the return address, `Kc` the unproved callees'.
+(`Node::aggregate_with`) passes and excludes every `ud2`: two claims per public input, `1024` sums per claim, a table
+of `2^vars` words with `17 ≤ vars ≤ 40`, every point of `vars` coordinates, and a passing batching nonce below
+`u64::MAX`. `K` is the stack below the return address, `Kc` the unproved callees'.
 -/
 
 namespace X86.Pilot.ADDefs
@@ -140,6 +141,8 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   tbls : ∀ l ∈ [".LCPI289_0", ".LCPI26_0", ".LCPI298_0"], NoWrap (Labels.label l).toBitVec 16 ∧
     (Labels.label l).toBitVec.toNat % 16 = 0 ∧ Apart (Labels.label l).toBitVec 16 base size
   tAl : FieldMul.tableAddr.toNat % 16 = 0
+  /-- The registry is nonempty (`Hints::push` and `powers`' table apartness ask it). -/
+  szPos : 0 < AllocModel.size
   df : m.df = false
   /-- Two claims per public input, `1024` sums per claim. -/
   c2 : nc m = 2 * npi m
@@ -150,8 +153,15 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   v17 : 17 ≤ vars m
   v40 : vars m ≤ 40
   ptLen : ∀ i < nc m, ptN m i = vars m
-  /-- A passing batching nonce exists (the Rust's `expect`). -/
-  nonce : ∃ n, IsNonce (f1 (inOf m)) lamBits n
+  /-- `first_nonce`'s masks: not wrapping, 32-byte aligned, apart from each other and the round constants. -/
+  msk : NoWrap (KeccakF.tbl PermuteAvx2.m0L) 32 ∧ NoWrap (KeccakF.tbl PermuteAvx2.m1L) 32 ∧
+    (KeccakF.tbl PermuteAvx2.m0L).toNat % 2 ^ 5 = 0 ∧ (KeccakF.tbl PermuteAvx2.m1L).toNat % 2 ^ 5 = 0 ∧
+    Apart (KeccakF.tbl KeccakF.rcL) 192 (KeccakF.tbl PermuteAvx2.m0L) 32 ∧
+    Apart (KeccakF.tbl KeccakF.rcL) 192 (KeccakF.tbl PermuteAvx2.m1L) 32 ∧
+    Apart (KeccakF.tbl PermuteAvx2.m0L) 32 (KeccakF.tbl PermuteAvx2.m1L) 32
+  /-- A passing batching nonce exists (the Rust's `expect`), below `u64::MAX`: the search's last batch ends at
+  `u64::MAX` (`saturating_add`) and the binary's loop then starts over. -/
+  nonce : ∃ n, IsNonce (f1 (inOf m)) lamBits n ∧ n + 1 < 2 ^ 64
 
 /-- **The result at `o`**: the hints after the two pushes, the challenges' vector, the value. -/
 def OutAt (d : DataMem) (o : BitVec 64) (nm ns : List UInt8) (r : Out) : Prop :=

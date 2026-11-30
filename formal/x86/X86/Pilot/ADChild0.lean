@@ -72,8 +72,10 @@ structure CB (K : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop wh
   r14 : st.data.regs.get64 .r14 = fa m 488
   ws : WordsAt st.data.dmem (G m) ((16, piP m) :: (24, BitVec.ofNat 64 (npi m)) :: wsT m)
   hp : Heap K m st.data.dmem [sv m] []
+  sm : SumsAt m st.data.dmem
 
-theorem cb_of {k i : Nat} {st : MachineState} (h : C1 k K m i st) : CB K m i st := ⟨h.bd, h.lt, h.r14, h.ws, h.hp⟩
+theorem cb_of {k i : Nat} {st : MachineState} (h : C1 k K m i st) : CB K m i st :=
+  ⟨h.bd, h.lt, h.r14, h.ws, h.hp, h.sm⟩
 
 /-- **The child loop's points, through writes below the saves** that miss the frame words. -/
 theorem cb_keep (hpre : Pre K Kc m) {i : Nat} {st : MachineState} (hC : CB K m i st) {d' : MachineData} {pc : Int64}
@@ -90,7 +92,8 @@ theorem cb_keep (hpre : Pre K Kc m) {i : Nat} {st : MachineState} (hC : CB K m i
     h14.trans hC.r14, ws_keep hpre hC.ws hf (a := 16) (b := 176) (fun q h => by have := (hX q h).2.2; omega)
       (by simp [wsT]),
     heap_lo hpre hC.hp hf hX3 (fun v hv i hi hx => by
-      rw [List.mem_singleton] at hv; subst hv; exact sv_win hpre (hX3 _ hx) i hi rfl) hk⟩
+      rw [List.mem_singleton] at hv; subst hv; exact sv_win hpre (hX3 _ hx) i hi rfl) hk,
+    sums_lo hpre hC.sm hf fun q h => lo_nat hpre (hX q h).1 (hX q h).2.1⟩
 
 omit [XHost] [AllocModel] in
 /-- A walk's frame in region 0 below the transcript, off the frame words, as numbers. -/

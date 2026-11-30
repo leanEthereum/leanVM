@@ -158,8 +158,8 @@ def cells (I : In) : List V :=
 /-- The state the grind starts from. -/
 def f1 (I : In) : Fs := obsAll (fsNew I.h fun _ => 0) (cells I)
 
-/-- `BATCH_LAM_GRIND_BITS`. -/
-def lamBits : Nat := 3
+/-- `BATCH_LAM_GRIND_BITS`: `grinding_bits(2 * MAX_RECURSIONS - 1)`, `2`. -/
+def lamBits : Nat := 2
 
 /-- `BLOCK`. -/
 def blk : Nat := 1024

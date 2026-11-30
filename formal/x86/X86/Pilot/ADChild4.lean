@@ -120,13 +120,13 @@ theorem cells_next (hpre : Pre K Kc m) {i : Nat} (hi : i < npi m) :
 theorem exit77 {k : Nat} {i : Nat} {st : MachineState} (hC : CB K m i st) (hpc : st.pc = Host.addrOf (k + 77))
     (hlt : i + 1 < npi m) (hax : st.data.regs.get64 .rax = BitVec.ofNat 64 (i + 1))
     (hfs : FsAt m st.data.dmem (obsAll (f0 (inOf m)) (cellsTo (inOf m) (i + 1)))) : C1 k K m (i + 1) st :=
-  ⟨hpc, hC.bd, hlt, hax, hC.r14, hC.ws, hfs, hC.hp⟩
+  ⟨hpc, hC.bd, hlt, hax, hC.r14, hC.ws, hfs, hC.hp, hC.sm⟩
 
 /-- **Past the last child, at 158**: the cells observed. -/
 theorem exit158 {k : Nat} {i : Nat} {st : MachineState} (hC : CB K m i st) (hpc : st.pc = Host.addrOf (k + 158))
     (he : i + 1 = npi m) (hfs : FsAt m st.data.dmem (obsAll (f0 (inOf m)) (cellsTo (inOf m) (i + 1)))) :
     C2 k K m st := by
-  refine ⟨hpc, hC.bd, fun p hp => hC.ws p (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)), ?_, hC.hp⟩
+  refine ⟨hpc, hC.bd, fun p hp => hC.ws p (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)), ?_, hC.hp, hC.sm⟩
   show FsAt m _ (obsAll (f0 (inOf m)) (cells (inOf m)))
   rw [cells_eq, inOf_npi, ← he]
   exact hfs

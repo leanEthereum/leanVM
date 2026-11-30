@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.ADDefs
+public import X86.Pilot.ADRound
 public import X86.Pilot.FsAbsorb
 public import X86.Pilot.FirstNonceSpec
 public import X86.Pilot.Permute
@@ -121,9 +122,16 @@ def hpL : Label := "_RNvMNtCs8SLQQgvuA4H_11aggregation5hintsNtB2_5Hints4push"
 section
 variable [XHost] [AllocModel]
 
-/-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), the dot product's task, `ADCallees`' `EqT` (48 bytes of stack), `RoundAD` and `HPush`
-(`Kc` bytes each). -/
+/-- `from_elem`'s Post with every registry entry at a byte of data memory kept but the new block's (`NC35Body.FeLv`,
+proved in the program by `fromElemF128Lv`). -/
+def FeLv (m m' : MachineData) : Prop :=
+  FromElemF128.Post m m' ∧
+    ∀ q, (FromElemF128.nOf m ≠ 0 → q ≠ FromElemF128.ptrO m m') → (m.dmem.get? q).isSome →
+    live m'.dmem q = live m.dmem q
+
+/-- **The callees' contracts**: the proved ones as their program theorems state them (`from_elem` as `FeLv`),
+`dispatch`'s for every task family (`D` its frames' stack), the dot product's task, `ADCallees`' `EqT` (48 bytes of
+stack), `round` (`ADRound`, `DRd`'s contract) and `HPush` (`Kc` bytes each). -/
 structure Calls (Kc D : Nat) : Prop where
   hfs : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.Post
   kf : Spec (Labels.label kfL) Permute.Pre Permute.Post
@@ -132,11 +140,11 @@ structure Calls (Kc D : Nat) : Prop where
   ab : Spec (Labels.label abL) FsAbsorb.Pre FsAbsorb.Post
   fn : Spec (Labels.label fnL) FirstNonce.Pre FirstNonce.Post
   rs : Spec (Labels.label rsL) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
-  fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.Post
+  fe : Spec (Labels.label feL) FromElemF128.Pre FeLv
   pw : Spec (Labels.label pwL) FieldPowers.Pre FieldPowers.Post
   eq : Spec (Labels.label eqL) (EqT.Pre 48) (EqT.Post 48)
   ax : Spec (Labels.label axL) FieldAxpy.Pre FieldAxpy.Post
-  rd : Spec (Labels.label rdL) (RoundAD.Pre Kc) (RoundAD.Post Kc)
+  rd : Spec (Labels.label rdL) (ADRound.Pre Kc) (ADRound.Post Kc)
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
   dsp : DispatchKit.DispatchSpec D
@@ -181,6 +189,10 @@ structure Heap (K : Nat) (m : MachineData) (d : DataMem) (hs : List (BitVec 64))
   new : ∀ r ∈ hs.map (blkR d · 16) ++ ex, NewBlk m.dmem (sBlk m).1 (sBlk m).2 r
   exLive : ∀ r ∈ ex, r.2 ≠ 0 → live d r.1 = some r.2
 
+/-- `sums`' header and block as at the entry. -/
+def SumsAt (m : MachineData) (d : DataMem) : Prop :=
+  ∀ q, InRange (sv m) 24 q ∨ InRange (sBlk m).1 (sBlk m).2 q → d.get? q = m.dmem.get? q
+
 /-- The transcript's state in the frame, its held challenge's word zero. -/
 def FsAt (m : MachineData) (d : DataMem) (f : Fs) : Prop := fsOf d (fa m 488) = f ∧ word d (fa m 488) = 0
 
@@ -199,6 +211,7 @@ structure C1 (k K : Nat) (m : MachineData) (i : Nat) (st : MachineState) : Prop 
   ws : WordsAt st.data.dmem (G m) ((16, piP m) :: (24, BitVec.ofNat 64 (npi m)) :: wsT m)
   fs : FsAt m st.data.dmem (obsAll (f0 (inOf m)) (cellsTo (inOf m) i))
   hp : Heap K m st.data.dmem [sv m] []
+  sm : SumsAt m st.data.dmem
 
 /-- **The cells observed** (158). -/
 structure C2 (k K : Nat) (m : MachineData) (st : MachineState) : Prop where
@@ -207,6 +220,7 @@ structure C2 (k K : Nat) (m : MachineData) (st : MachineState) : Prop where
   ws : WordsAt st.data.dmem (G m) (wsT m)
   fs : FsAt m st.data.dmem (f1 (inOf m))
   hp : Heap K m st.data.dmem [sv m] []
+  sm : SumsAt m st.data.dmem
 
 /-- The vectors after the grind: the messages (232), the challenges (56), the low weights (104). -/
 def hs3 (m : MachineData) : List (BitVec 64) := [sv m, fa m 232, fa m 56, fa m 104]
@@ -229,9 +243,11 @@ structure C3 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) (s
   pw : nc m ≤ P.2 ∧ ∀ t < nc m,
     word128 st.data.dmem (P.1 + BitVec.ofNat 64 (16 * t)) = FieldPowers.powF gS (gl (inOf m) n).2 t
   hp : Heap K m st.data.dmem (hs3 m) [(P.1, 16 * P.2)]
+  pnw : NoWrap P.1 (16 * P.2)
   ms : vecV st.data.dmem (fa m 232) = [ofW (BitVec.ofNat 64 n)]
   cs : vecV st.data.dmem (fa m 56) = []
   lw : vecV st.data.dmem (fa m 104) = lowWTo gS (inOf m) (gl (inOf m) n).2 i
+  sm : SumsAt m st.data.dmem
 
 /-- **The low rounds' loop** (326) at round `j`. -/
 structure C4 (k K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Prop where

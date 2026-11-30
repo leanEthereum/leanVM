@@ -305,6 +305,35 @@ theorem win_map (hpre : Pre K Kc m) {d : DataMem} (hk : KeptOut m.dmem d (InRang
   rw [inRange_iff hsn, toNat_add_ofNat _ _ (by omega)] at hin
   omega
 
+/-- **`sums`' header and block, through writes in the window.** -/
+theorem sums_win (hpre : Pre K Kc m) {d d' : DataMem} (h : SumsAt m d) {X : BitVec 64 → Prop}
+    (hf : SameOutside d d' X) (hX : ∀ q, X q → (W K m).toNat ≤ q.toNat ∧ q.toNat < (rspOf m).toNat + 8) :
+    SumsAt m d' := fun q hq => by
+  refine (hf q fun hx => ?_).trans (h q hq)
+  obtain ⟨h1, -, h3, hw, -, hs, -, -⟩ := geo hpre
+  obtain ⟨a, b⟩ := hX q hx
+  have hsn := wr_nw hpre (sBlk m) (by simp [wrL])
+  have hvn := hpre.sNw
+  have hA : Apart (W K m) (stack + K + 8) (sv m) 24 := Sep.ap hpre.wSep (i := 1) (j := 3) (by decide)
+    (by simp [wrL]) (by show stack + K + 8 ≠ 0; omega) (by simp [wrL])
+  unfold NoWrap at hsn hvn
+  unfold Apart at hA
+  rcases hq with hq | hq
+  · rw [inRange_iff hvn] at hq; omega
+  · have h0 : (sBlk m).2 ≠ 0 := fun e => by unfold InRange at hq; rw [e] at hq; omega
+    have a1 := (wsep hpre h0).1
+    unfold Apart at a1
+    rw [inRange_iff hsn] at hq
+    omega
+
+/-- **`sums`' header and block, through writes below the saves.** -/
+theorem sums_lo (hpre : Pre K Kc m) {d d' : DataMem} (h : SumsAt m d) {X : BitVec 64 → Prop}
+    (hf : SameOutside d d' X) (hX : ∀ q, X q → Lo K m q) : SumsAt m d' :=
+  sums_win hpre h hf fun q hx => by
+    obtain ⟨-, -, -, -, -, hs, -, -⟩ := geo hpre
+    have := w_le hpre
+    exact ⟨(hX q hx).1, by have := (hX q hx).2; omega⟩
+
 /-- A part of the window. -/
 theorem win_part (hpre : Pre K Kc m) {d : DataMem} (hM : Mapped d (W K m) (stack + K + 8)) {b : BitVec 64} {n : Nat}
     (h1 : (W K m).toNat ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m).toNat + 8) : Mapped d b n ∧ NoWrap b n := by
