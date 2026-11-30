@@ -20,4 +20,6 @@
 
 * `Input::digest` (5), `Main` 50 and 222 (owed by `main`): use `BoolB3a.inputDigestBS` (`InputDigestB.shortStop`), whose precondition is `InputDigestBSpecT`'s (discharged by `MainT.s28`, `MainT.sSb`) and whose stop `DigestStop` (fewer than four words left) `main` maps to `MainStopB` by its decoder invariant; its post `PostW` gives `ReaderB`, `InputDigestPostS` and `NEXT` kept.
 
+* `verify_bus_balance` (48), no abort: `Table/BoolB2c6C.verifyBusBalanceB`/`W` owe `CtxB` (the ground tag, the stream `Placed`, `LayoutAt l` with `LayoutOkI l` and `RowsOk l` (`buildLayoutRust_rowsOk`), `Bytecode::evaluate`'s `PosW`) and `Fits bbB` (`bbB = 850000000 < 2^30`, 58% of the heap `0x58000000`, leaving about 626 MB for the rest of `walk` and `main`). Its post's `FormsOut` is indexed by owner; to get 54's `Shape.forms` (indexed by table with `TABLE_WIDTHS[opN k]`) `walk` needs `opN k = k` (`tablesRust_push`), `nF = 3` and the forms' base.
+
 See also the notes after the no-abort table in `notes/total-status.md`: `verify_stacked_opening` (66), `table_sumcheck` (54), `build_layout`'s `RowsB` and `Fits blBudget`, `verify_keccak`'s `log_steps` bound.
