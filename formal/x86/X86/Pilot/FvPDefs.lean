@@ -91,6 +91,8 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   imgSep : ADCallees.ImgApart (wrL K m)
   fok : NodeAggDefs.FnsOk m M.F
   ok : ans M m ≠ .error .prove
+  /-- The stack window above the first 16 addresses (a vector's dangling pointer, 8, is outside it). -/
+  wLo : 16 ≤ (W K m).toNat
 
 /-- **The result**: RAX the answer's word; on success the output buffer starts with the bytes. -/
 def Result (M : Ms) (m m' : MachineData) : Prop :=
