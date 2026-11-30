@@ -31,6 +31,7 @@ public import X86.Pilot.NewCall0SSteps31
 public import X86.Pilot.NewCall0SSteps32
 public import X86.Pilot.NewCall0SSteps34
 public import X86.Pilot.NewCall0SSteps35
+public import X86.Pilot.NewCall0SSteps37
 public import X86.Pilot.SweepKProgram
 public import X86.Pilot.SweepPSProgram
 public import X86.Pilot.SweepSTLvProgram
@@ -76,8 +77,6 @@ variable [XHost] [AllocModel]
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0SComp.S42 k
   s565 : NewCall0SComp.S565 k
-  s782 : NewCall0SComp.S782 k
-  s790 : NewCall0SComp.S790 k
   s861 : NewCall0SComp.S861 k
 
 /-- **The steps**: the proved ones in the program, the rest assumed. -/
@@ -103,7 +102,8 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (hr : Rest
     s641 := NewCall0SSteps26.s641 hp, s654 := NewCall0SSteps32.s654 hp hth, s678 := NewCall0SSteps10.s678 hp,
     s682 := NewCall0SSteps12.s682 hp hlibc.mallocOk, s704 := NewCall0SSteps15.s704 hp hph,
     s720 := NewCall0SSteps19.s720 hp hth, s740 := NewCall0SSteps35.s740 hp (memcpy h),
-    s761 := NewCall0SSteps21.s761 hp hth, s775 := NewCall0SSteps10.s775 hp, s782 := hr.s782, s790 := hr.s790,
+    s761 := NewCall0SSteps21.s761 hp hth, s775 := NewCall0SSteps10.s775 hp,
+    s782 := NewCall0SSteps37.s782 hp (memset h), s790 := NewCall0SSteps37.s790 hp (memset h),
     s831 := NewCall0SSteps5.s831 hp hup, s835 := NewCall0SSteps5.s835 hp hup,
     s839 := NewCall0SSteps6.s839 hp (memcpy h), s843 := NewCall0SSteps5.s843 hp hup,
     s847 := NewCall0SSteps6.s847 hp (memcpy h), s851 := NewCall0SSteps7.s851 hp hup,
