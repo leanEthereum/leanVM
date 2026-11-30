@@ -100,8 +100,8 @@ theorem toA74 {C : Callees} {R : Rep C} {K k : Nat} {m : MachineData} (hpre : Pr
     (pok : PSOk st2.data.dmem (psP m))
     (hw : ∀ o, 56 ≤ o → o + 8 ≤ 87936 → word st2.data.dmem (G m + BitVec.ofNat 64 o) =
       word st.data.dmem (G m + BitVec.ofNat 64 o))
-    (hcs : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st.data.regs.get64 r) (sf : SFr m st2.data.dmem) :
-    At74 C R K k m st2 := by
+    (hcs : ∀ r, calleeSaved r = true → st2.data.regs.get64 r = st.data.regs.get64 r) (sf : SFr m st2.data.dmem)
+    (mks : MkS m st2.data.dmem) : At74 C R K k m st2 := by
   obtain ⟨h1, h2⟩ := run_ok hpre
   have e := WitPSpec.whole_eq (C := C) (R := R) (m := m) (by rw [instOf_length]; exact h1)
     (by rw [cmOf_length]; exact h2)
@@ -111,7 +111,7 @@ theorem toA74 {C : Callees} {R : Rep C} {K k : Nat} {m : MachineData} (hpre : Pr
     unfold fw
     rw [aG]
     exact hw _ (by omega) hx2
-  refine ⟨hpc2, bd2, sep2, ⟨tr2, pok⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, sf⟩
+  refine ⟨hpc2, bd2, sep2, ⟨tr2, pok⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, sf, mks⟩
   · exact (kf 336 (by decide) (by decide)).trans a.wd.self
   · exact (kf 184 (by decide) (by decide)).trans a.wd.depth
   · exact (kf 136 (by decide) (by decide)).trans a.wd.seg

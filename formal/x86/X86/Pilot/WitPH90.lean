@@ -129,7 +129,9 @@ theorem s90 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400
     refine .done _ ⟨hpc2, ⟨hcBody hK hpre bd h hx hsp2 hf hlv hcf2, hcSep hK hpre h hx hf a.hk.sep,
       a.hk.sgL, a.hk.rlL, ?_, ?_, ?_, ?_,
       ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_,
-      FsZ.keep (hcPsSame hK hpre bd a.hk.sep h hx hf) a.hk.fz⟩,
+      FsZ.keep (hcPsSame hK hpre bd a.hk.sep h hx hf) a.hk.fz,
+      onp_keep (hcPsSame hK hpre bd a.hk.sep h hx hf) (fun o ho => by
+        rcases ho with rfl | rfl | rfl | rfl <;> exact kf _ (by decide)) a.hk.onp⟩,
       hcTr hK hpre bd a.hk.sep h hx hf hk hlv a.tr, ?_, ?_, ?_,
       ?_, ?_, ?_, ?_⟩
     · rw [aG]; exact own _ _ (by decide) (by decide) sg

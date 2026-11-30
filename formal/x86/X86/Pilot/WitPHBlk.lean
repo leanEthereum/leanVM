@@ -184,7 +184,8 @@ theorem bwHK {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
   have rlv := a.rl
   rw [aG] at sg rlv
   refine ⟨bwBody hK hpre a.bd h, bwSep h a.sep, a.sgL, a.rlL, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp, FsZ.keep (bwPs h) a.fz⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp, FsZ.keep (bwPs h) a.fz,
+    onp_keep (bwPs h) (fun o ho => by rcases ho with rfl | rfl | rfl | rfl <;> exact kf _ (by decide)) a.onp⟩
   · rw [aG]
     exact bwOwn hK hpre h (by decide) sg fun hc hn =>
       hA (vb st.data.dmem (G m + BitVec.ofNat 64 (32 + 784))) (by simp [old, aG]) hn (by simp only [vb]; omega)

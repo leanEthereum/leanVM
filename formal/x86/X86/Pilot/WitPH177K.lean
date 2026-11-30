@@ -109,7 +109,8 @@ theorem hkFree {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   have rlv := a.rl
   rw [aG] at sg rlv
   refine ⟨bd2, sep2, a.sgL, a.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, hrbp.trans a.rbp,
-    FsZ.keep hps a.fz⟩
+    FsZ.keep hps a.fz,
+    onp_keep hps (fun o ho => by rcases ho with rfl | rfl | rfl | rfl <;> exact kf _ (by decide)) a.onp⟩
   · rw [aG]; exact own _ _ (by intro x hx; rcases hx with rfl | rfl | rfl <;> decide) (by simp [old, aG]) sg
   · rw [aG]; exact own _ _ (by intro x hx; rcases hx with rfl | rfl | rfl <;> decide) (by simp [old, aG]) rlv
   · exact (kf 32 (by decide)).trans a.sg

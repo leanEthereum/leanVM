@@ -49,9 +49,10 @@ structure At74 (K k : Nat) (m : MachineData) (st : MachineState) : Prop where
   r13 : reg st.data .r13 = word m.dmem (at' (rspOf m) 8)
   rbp : reg st.data .rbp = at' (PB m) 40
   sf : SFr m st.data.dmem
+  mks : MkS m st.data.dmem
 
 /-- **Cut 79**, back from `sample_vec(seg_log)`: the segment's challenges `seg` at frame 784, `seg_log` at 32; the
-rest the lane's challenges on. -/
+rest the lane's challenges on; the vector's block apart from the transcript. -/
 structure At79 (K k : Nat) (m : MachineData) (seg : List V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 79)
   bd : Body K m st
@@ -68,6 +69,9 @@ structure At79 (K k : Nat) (m : MachineData) (seg : List V) (st : MachineState) 
   rbp : reg st.data .rbp = at' (PB m) 40
   sgL : seg.length = (shapeOf m).segLog
   sf : SFr m st.data.dmem
+  snp : WitPHead.NPs m st.data.dmem (WitPHead.vb st.data.dmem (at' (B m) 784)).1
+    (WitPHead.vb st.data.dmem (at' (B m) 784)).2
+  mks : MkS m st.data.dmem
 
 /-- **The probe, the assertions and the grind** (10 to 74). -/
 def GrindOk (K k : Nat) : Prop :=

@@ -6,9 +6,9 @@ public import X86.Pilot.WitPGrNPre
 /-!
 # `Witness::prove`'s `add_scalar` calls: the precondition at a call site
 
-`asPre`: `AddScalar.Pre` at a call site reached from a cut by a walk on the frame (`CS`), `ps` in RDI, given the
-transcript's tag word zero at the cut (`tg`). The rest comes from the cut: the stream's block (`SFr`) apart from
-the stack and the state, at most four scalars pending (`FsZ`), the stream shorter than `2 ^ 56` (`tr_len`).
+`asPre`: `AddScalar.Pre` at a call site reached from a cut by a walk on the frame (`CS`), `ps` in RDI. It comes
+from the cut: the stream's block (`SFr`) apart from the stack and the state, at most four scalars pending and the
+tag's word zero (`FsZ`), the stream shorter than `2 ^ 56` (`tr_len`).
 -/
 
 namespace X86.Pilot.WitPHead
@@ -28,7 +28,7 @@ variable [XHost] [AllocModel]
 /-- **`add_scalar`'s precondition at a call site.** -/
 theorem asPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 : MachineState} (bd : Body K m st) {rest : Mv Openings} (tr : TrW C R m rest st)
-    (fz : FsZ m st.data.dmem) (tg : word st.data.dmem (psP m) = 0) {L : Nat} (cs : CS m L st st1)
+    (fz : FsZ m st.data.dmem) {L : Nat} (cs : CS m L st st1)
     (hdi : reg st1.data .rdi = psP m) : AddScalar.Pre st1.data := by
   have gm := geo hpre (by omega)
   have hg := gm.g
@@ -77,7 +77,7 @@ theorem asPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
   · rw [hsel]
     have := StackOpenPs.word_in (a := psP m) (o := 0) (by decide) h280
     simp only [at', BitVec.add_zero] at this
-    rw [this, tg]
+    rw [this, fz.2.2.2.1]
   · unfold FsAbsorb.nOf FsAbsorb.selfOf
     rw [show st1.data.regs.get64 .rdi = psP m from hdi,
       show psP m + BitVec.ofNat 64 224 = at' (psP m) 224 from rfl,
@@ -91,13 +91,13 @@ theorem asPre {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineD
     unfold AddScalar.capM AddScalar.ptrM
     rw [hv, hcap] at hc ⊢
     rw [hpt]
-    exact sfr_apart fz.2.2 hvS hc (by omega_only []) wE
+    exact sfr_apart fz.2.2.1 hvS hc (by omega_only []) wE
   · intro hc
     unfold AddScalar.capM at hc
     unfold AddScalar.capM AddScalar.ptrM
     rw [hv, hcap] at hc ⊢
     rw [hpt, hsel]
-    exact sfr_apart fz.2.2 hvS hc (by decide) pE
+    exact sfr_apart fz.2.2.1 hvS hc (by decide) pE
   · intro i hi
     refine (cs.f1 _ fun hx => nb2 rc.2.2.1 rc.2.1 (stkR hpre k32).2.1 (inRange_add rc.2.1 ?_)
       (hsS _ hx)).trans (rc_at hpre k32 bd i hi)

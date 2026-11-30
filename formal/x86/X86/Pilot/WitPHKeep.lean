@@ -50,7 +50,9 @@ theorem hkCall {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
   have rlv := a.rl
   rw [aG] at sg rlv
   refine ⟨hcBody hK hpre bd h hx hsp2 hf hlv hcf2, hcSep hK hpre h hx hf a.sep, a.sgL, a.rlL, ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, FsZ.keep (hcPsSame hK hpre bd a.sep h hx hf) a.fz⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, FsZ.keep (hcPsSame hK hpre bd a.sep h hx hf) a.fz,
+    onp_keep (hcPsSame hK hpre bd a.sep h hx hf) (fun o ho => by
+      rcases ho with rfl | rfl | rfl | rfl <;> exact kf _ (by decide) (by decide)) a.onp⟩
   · rw [aG]; exact own _ _ (by decide) (by decide) sg
   · rw [aG]; exact own _ _ (by decide) (by decide) rlv
   · exact (kf 32 (by decide) (by decide)).trans a.sg

@@ -18,28 +18,6 @@ open X86.Pilot.StackOpenDefs (at' psOf PSOk PsBytes)
 
 @[expose] public section
 
-theorem vb_eq {d d' : DataMem} {v : BitVec 64} (h0 : word d' v = word d v)
-    (h8 : word d' (v + BitVec.ofNat 64 8) = word d (v + BitVec.ofNat 64 8)) : vb d' v = vb d v := by
-  unfold vb capAt ptrAt
-  rw [h0, h8]
-
-theorem at_8 (m : MachineData) (o : Nat) : at' (B m) o + BitVec.ofNat 64 8 = at' (B m) (o + 8) := by
-  show B m + BitVec.ofNat 64 o + BitVec.ofNat 64 8 = _
-  rw [BitVec.add_assoc, ← BitVec.ofNat_add]
-
-/-- A vector's block by its frame words. -/
-theorem vb_fw {m : MachineData} {d d' : DataMem} {o : Nat} (h0 : fw m d' o = fw m d o)
-    (h8 : fw m d' (o + 8) = fw m d (o + 8)) : vb d' (at' (B m) o) = vb d (at' (B m) o) := by
-  unfold fw at h0 h8
-  rw [← at_8] at h8
-  exact vb_eq h0 h8
-
-/-- The challenges' blocks by their frame words. -/
-theorem old_eq {m : MachineData} {d d' : DataMem} (h : ∀ o, o = 784 ∨ o = 792 ∨ o = 808 ∨ o = 816 →
-    fw m d' o = fw m d o) : old m d' = old m d := by
-  unfold old
-  rw [vb_fw (h 784 (by simp)) (h 792 (by simp)), vb_fw (h 808 (by simp)) (h 816 (by simp))]
-
 theorem vecAt_map [AllocModel] {d : DataMem} {v : BitVec 64} (h : VecAt d v 16) :
     (vb d v).2 ≠ 0 → Mapped d (vb d v).1 (vb d v).2 ∧ NoWrap (vb d v).1 (vb d v).2 := fun h0 => by
   have hc : capAt d v ≠ 0 := fun hc => h0 (by simp [vb, hc])

@@ -9,6 +9,7 @@ public import X86.Pilot.SweepGF2Program
 public import X86.Pilot.SweepRPProgram
 public import X86.Code.F.Grind
 public import X86.Pilot.SampleVecProgram
+public import X86.Pilot.SVzSpec
 public import X86.Code.F.Prove
 public import X86.Code.Placed
 
@@ -19,7 +20,7 @@ public import X86.Code.Placed
 (`WitPCuts.Steps`: `ChalOk`, `HeadOk`, `LayerOk`, `OutOk`, `InOk`), which are not proved yet, for any instantiation
 of the inlined phases' meanings and objects (`WitPModel.Callees`, `WitPDefs.Rep`). Each step is to be proved for
 the instantiation its callees' contracts fix, with their program theorems: `grind` (`ProverState::grind`),
-`sample_vec` (`sampleVec`), `eq_table` (`eqTableSerial`), `concat`, `field::mul` (`fieldMul`), `slot_weights`,
+`sample_vec` (`SVz.specZ`), `eq_table` (`eqTableSerial`), `concat`, `field::mul` (`fieldMul`), `slot_weights`,
 `eq_sums`, `dot`, `add_scalar` (`proverAddScalar`), the pool's `dispatch` (under `DispatchKit.DispatchSpec`, from
 `End.PoolContractK`), the
 layer's callees (`Sumcheck::round`, `kernels::along`, `field_map`, `map_sums`, `Layer::state`, `Summand::pair`,
@@ -65,8 +66,12 @@ theorem witnessProveOfGrind [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     (hi : WitPCuts.InOk C R K X86.Code.F.Prove.offset) :
     Spec (Host.addrOf X86.Code.F.Prove.offset) (WitPDefs.Pre C R K) (WitPDefs.Post C R K) :=
   have hp := X86.Code.F.Prove.placed h
-  have hsv : Spec (Labels.label WitPChal.svL) SampleVec.Pre SampleVec.Post :=
-    Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at (sampleVec h hlibc)
+  have hsv : Spec (Labels.label WitPChal.svL) SampleVec.Pre SVz.PostZ :=
+    Spec.at_entry (X86.Code.F.Sample_vec.placed h) X86.Code.F.Sample_vec.entry_at
+      (SVz.specZ (X86.Code.F.Sample_vec.placed h)
+        (Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+          (rustAllocNN h hlibc))
+        (Spec.at_entry (X86.Code.F.Sample.placed h) X86.Code.F.Sample.entry_at (sample h)))
   witnessProveOfChal h (by omega) (WitPChal.grindOk_of hp hK hg) (WitPChal.smp1 hp hK hsv) (WitPChal.smp2 hp hK hsv)
     hh hl ho hi
 

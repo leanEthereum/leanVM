@@ -49,11 +49,12 @@ theorem trB_send {C : Callees} {R : Rep C} {m : MachineData} {seg rl : List V} {
   exact h2
 
 omit [XHost] [AllocModel] in
-/-- **`FsZ` after the send**, the new stream block the call's or the entry's. -/
+/-- **`FsZ` after the send**, the new stream block the call's or the entry's, the tag's word zero, the hints apart. -/
 theorem fz_send {m : MachineData} {d d2 : DataMem} {x : V} (fz : FsZ m d)
-    (hps : psOf d2 (psP m) = (psOf d (psP m)).send x) (hz : SFr m d2) : FsZ m d2 := by
+    (hps : psOf d2 (psP m) = (psOf d (psP m)).send x) (hz : SFr m d2) (hw : word d2 (psP m) = 0)
+    (hk : MkS m d2) : FsZ m d2 := by
   obtain ⟨h1, h2⟩ := send_fz (x := x) fz.1 fz.2.1
-  exact ⟨hps ▸ h1, hps ▸ h2, hz⟩
+  exact ⟨hps ▸ h1, hps ▸ h2, hz, hw, hk⟩
 
 end
 

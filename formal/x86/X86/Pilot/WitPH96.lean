@@ -148,7 +148,9 @@ theorem s96 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400
       old m st.data.dmem := by
     simp only [old, aG]; simp
   refine .done _ ⟨hpc2, ⟨bd2, sep2, a.hk.sgL, a.hk.rlL, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_,
-      FsZ.keep hps a.hk.fz⟩,
+      FsZ.keep hps a.hk.fz,
+      onp_keep hps (fun o ho => by
+        rcases ho with rfl | rfl | rfl | rfl <;> exact kf _ (by decide)) a.hk.onp⟩,
     hfTr hK hpre h hpos hP hps hko hlvO a.tr, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [aG]; exact own _ _ (by decide) (by decide) (by decide) mem784 sg
   · rw [aG]; exact own _ _ (by decide) (by decide) (by decide) mem808 rlv

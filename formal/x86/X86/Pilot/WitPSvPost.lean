@@ -1,6 +1,8 @@
 module
 
 public import X86.Pilot.WitPSvPre
+public import X86.Pilot.WitPNps
+public import X86.Pilot.SVzStep
 
 /-!
 # `Witness::prove`'s `sample_vec` calls: back from the callee
@@ -8,7 +10,8 @@ public import X86.Pilot.WitPSvPre
 From a call site (`SvAt`) and `sample_vec`'s postcondition: what every cut keeps (`Body`), the stream and hints
 apart (`Sep`), the run of `Mv.sampleN n` from the cut's state, the vector at the result slot (its elements the
 challenges, its block fresh), the frame words outside the slot, the fresh bytes and the registry's entries at data
-bytes kept (`SvOut`, `svPost`).
+bytes kept, the stream's and hints' bytes kept, the new block apart from the transcript, the tag's word zero
+(`SvOut`, `svPost`).
 -/
 
 namespace X86.Pilot.WitPChal
@@ -18,25 +21,10 @@ open X86 X86.Sym X86.Model X86.Alloc X86.AllocModel X86.Pilot.PushKit X86.Pilot.
 open X86.Pilot.StackOpenDefs (at' vecE psOf PSOk)
 open X86.Pilot.StackOpenModel (Runs Mv)
 open X86.Pilot.SampleVecModel (fsOf)
+open X86.Pilot.StackOpenHead (StBytes MkBytes)
+open X86.Pilot.WitPHead (NPs vb nps_fresh nps_sm)
 
 @[expose] public section
-
-/-- A byte of a mapped range is data memory. -/
-theorem mapped_get {d : DataMem} {a q : BitVec 64} {n : Nat} (h : Mapped d a n) (hq : InRange a n q) :
-    (d.get? q).isSome := by
-  have e : a + BitVec.ofNat 64 (q - a).toNat = q := by
-    rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel]
-  have := h _ hq
-  rwa [e] at this
-
-/-- A byte not data memory stays so backwards through `Kept`. -/
-theorem none_of_kept {d d' : DataMem} (hk : Kept d d') {q : BitVec 64} (h : d'.get? q = none) : d.get? q = none := by
-  cases hq : d.get? q with
-  | none => rfl
-  | some y =>
-    have := hk q (by rw [hq]; rfl)
-    rw [h] at this
-    exact absurd this (by decide)
 
 section
 variable [XHost] [AllocModel]
@@ -59,6 +47,11 @@ structure SvOut (K : Nat) (m : MachineData) (o n : Nat) (st st1 st2 : MachineSta
   k12 : Kept st1.data.dmem st2.data.dmem
   hdr : ∀ i, 232 ≤ i → i < 256 →
     st2.data.dmem.get? (psP m + BitVec.ofNat 64 i) = st.data.dmem.get? (psP m + BitVec.ofNat 64 i)
+  sk : ∀ q, (StBytes st.data.dmem (psP m) q ∨ MkBytes st.data.dmem (psP m) q) →
+    st2.data.dmem.get? q = st.data.dmem.get? q
+  nps : NPs m st2.data.dmem (vb st2.data.dmem (G m + BitVec.ofNat 64 o)).1
+    (vb st2.data.dmem (G m + BitVec.ofNat 64 o)).2
+  tg : n ≠ 0 → word st2.data.dmem (psP m) = 0
 
 omit [XHost] in
 /-- The registry's entries at data bytes through `sample_vec`. -/
@@ -135,8 +128,10 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
     (∃ dg, Sep K m dg st2.data.dmem) ∧
       Runs (Mv.sampleN n) (psOf st.data.dmem (psP m)) (chals (fsOf st1.data.dmem (psP m)) n)
         (psOf st2.data.dmem (psP m)) ∧ PSOk st2.data.dmem (psP m) ∧
-      ∀ i, 232 ≤ i → i < 256 →
-        st2.data.dmem.get? (psP m + BitVec.ofNat 64 i) = st.data.dmem.get? (psP m + BitVec.ofNat 64 i) := by
+      (∀ i, 232 ≤ i → i < 256 →
+        st2.data.dmem.get? (psP m + BitVec.ofNat 64 i) = st.data.dmem.get? (psP m + BitVec.ofNat 64 i)) ∧
+      ∀ q, (StBytes st.data.dmem (psP m) q ∨ MkBytes st.data.dmem (psP m) q) →
+        st2.data.dmem.get? q = st.data.dmem.get? q := by
   have gm := geo hpre (by omega)
   have hs1 := gm.s1
   have hs2 := gm.s2
@@ -203,7 +198,7 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
     ((Sep.merkle sep2).trans (Sep.merkle sep1).symm)
   rw [e1, h.dx] at hr
   refine ⟨⟨dg, sep2⟩, hr, StackOpenHead.psOk_keep2 pok (fun q hq1 => ?_) (h.k1.trans hk12) fun q hq1 => ?_,
-    fun i h1 h2 => hps _ (StackOpenPs.inR (by omega)) (notIn_ge h1 (by omega))⟩
+    fun i h1 h2 => hps _ (StackOpenPs.inR (by omega)) (notIn_ge h1 (by omega)), fun q hx => ?_⟩
   · have hpn : (psP m).toNat + 280 ≤ 2 ^ 64 := psN
     unfold at' at hq1
     rw [inRange_iff (by rw [toNat_add_ofNat _ _ (by omega)]; omega), toNat_add_ofNat _ _ (by omega)] at hq1
@@ -211,6 +206,10 @@ theorem svTr {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineDa
     · rw [inRange_iff (by omega)]; omega
     · rw [inRange_iff (by omega)]; omega
   · rw [sv_lv hq q (h.k1 q hq1), svWalkLive hK hpre h q]
+  · have hg : MkBytes dg (psP m) q ∨ StBytes dg (psP m) q := hx.elim
+      (fun h2 => .inr ((Prove2BodyKit.st_congr (fun q h => (hdg q (.inr h)).1) q).mp h2))
+      (fun h2 => .inl ((Prove2BodyKit.mk_congr (fun q h => (hdg q (.inl h)).1) q).mp h2))
+    exact (sep2 q hg).1.trans (hdg q hg).1.symm
 
 /-- **The vector back from `sample_vec`**: its elements the challenges, its block fresh. -/
 theorem svVec {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
@@ -311,20 +310,48 @@ theorem svKeep {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : Machine
       exact hm.elim (fun h0 => by have := mapped_get hpre.psM hp; rw [h0] at this; exact absurd this (by decide))
         (hpre.psB q hp)
 
+/-- **The new block apart from the transcript** back from `sample_vec`. -/
+theorem svNps {C : Callees} {R : Rep C} {K : Nat} {m : MachineData} (hpre : Pre C R K m)
+    {st st1 st2 : MachineState} (bd : Body K m st) (sep : ∃ dg, Sep K m dg st.data.dmem)
+    (pok : PSOk st.data.dmem (psP m)) {o L n : Nat} (h : SvAt K m o L n st st1)
+    (hq : SampleVec.Post st1.data st2.data)
+    (sk : ∀ q, (StBytes st.data.dmem (psP m) q ∨ MkBytes st.data.dmem (psP m) q) →
+      st2.data.dmem.get? q = st.data.dmem.get? q) :
+    NPs m st2.data.dmem (vb st2.data.dmem (G m + BitVec.ofNat 64 o)).1
+      (vb st2.data.dmem (G m + BitVec.ofNat 64 o)).2 := by
+  obtain ⟨hw0, -, -, -, hnz, -, -⟩ := hq
+  rw [h.di] at hw0
+  have hcap : capAt st2.data.dmem (G m + BitVec.ofNat 64 o) = n := by
+    unfold capAt; rw [hw0]; exact h.dx
+  have hptr : ptrAt st2.data.dmem (G m + BitVec.ofNat 64 o) = SampleVec.blk st1.data st2.data := by
+    unfold ptrAt SampleVec.blk; rw [h.di]
+  show NPs m st2.data.dmem (ptrAt st2.data.dmem _) (capAt st2.data.dmem _ * 16)
+  rw [hcap, hptr]
+  rcases Nat.eq_zero_or_pos n with hz | hz
+  · intro i hi
+    rw [hz] at hi
+    exact absurd hi (Nat.not_lt_zero _)
+  · obtain ⟨-, -, ⟨-, fz, -, -⟩, -, -⟩ := hnz (by rw [h.dx]; omega)
+    exact nps_sm sk (nps_fresh hpre bd sep pok h.k1 fun i hi => fz i (by rw [h.dx]; omega))
+
 /-- **Back from `sample_vec`.** -/
 theorem svPost {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 st2 : MachineState} (bd : Body K m st) (sep : ∃ dg, Sep K m dg st.data.dmem)
     (pok : PSOk st.data.dmem (psP m)) {o L n : Nat} (h : SvAt K m o L n st st1)
-    (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hq : SampleVec.Post st1.data st2.data)
+    (hsp2 : rspOf st2.data = rspOf st1.data + 8#64) (hqz : SVz.PostZ st1.data st2.data)
     (hcf2 : CallFrame st.data (PB m) (svWs m) st2.data) : SvOut K m o n st st1 st2 := by
-  obtain ⟨s1, s2, s3, s4⟩ := svTr hK hpre bd sep pok h hq
+  have hq := hqz.1
+  obtain ⟨s1, s2, s3, s4, s5⟩ := svTr hK hpre bd sep pok h hq
   obtain ⟨v1, v2, v3⟩ := svVec hK hpre bd h hq
   obtain ⟨k1, k2⟩ := svKeep hK hpre bd h hq
-  exact ⟨svBody hK hpre bd h hsp2 hq hcf2, s1, s2, s3, v1, v2, v3, k1, k2, sv_lv hq, hq.2.2.2.2.2.2.2.1, s4⟩
+  refine ⟨svBody hK hpre bd h hsp2 hq hcf2, s1, s2, s3, v1, v2, v3, k1, k2, sv_lv hq, hq.2.2.2.2.2.2.2.1, s4, s5,
+    svNps hpre bd sep pok h hq s5, fun hn => ?_⟩
+  have := hqz.2 (by rw [h.dx]; exact hn)
+  rwa [h.si] at this
 
 /-- **A call of `sample_vec`** from its call site, by its contract. -/
 theorem svCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)
-    (hsv : Spec (Labels.label svL) SampleVec.Pre SampleVec.Post) {m : MachineData} (hpre : Pre C R K m)
+    (hsv : Spec (Labels.label svL) SampleVec.Pre SVz.PostZ) {m : MachineData} (hpre : Pre C R K m)
     {st st1 : MachineState} (bd : Body K m st) (sep : ∃ dg, Sep K m dg st.data.dmem)
     (pok : PSOk st.data.dmem (psP m)) {o L n i : Nat} (h : SvAt K m o L n st st1) {env : Env}
     (hpc1 : Stop.Ok env k st1 (.call svL i)) {Q : MachineState → Prop}
@@ -332,7 +359,7 @@ theorem svCall {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K)
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) → Eventually stepX Q st2) :
     Eventually stepX Q st1 :=
   CallFrame.step (svCf hK hpre bd h) hpc1 hsv (svPre hK hpre bd h) (X := SvX m o st1.data)
-    (fun _ hq => ⟨svX_frame h hq, hq.2.2.2.2.2.2⟩) (svX_ws hK hpre bd h)
+    (fun _ hq => ⟨svX_frame h hq.1, hq.1.2.2.2.2.2.2⟩) (svX_ws hK hpre bd h)
     fun st2 hpc2 hsp2 hq hcf2 hcs2 => cont st2 hpc2 (svPost hK hpre bd sep pok h hsp2 hq hcf2) hcs2
 
 end

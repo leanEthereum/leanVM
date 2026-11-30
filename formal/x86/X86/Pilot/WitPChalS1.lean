@@ -38,7 +38,8 @@ theorem toA79 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
     sv_fw hK hpre h so (by omega) (by omega) (.inl h2)
   have tr2 := WitPSpec.ContW.bind a.tr.1 so.run
   refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simp [chals], SFr.keep so.hdr a.sf⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, by simp [chals], SFr.keep so.hdr a.sf, ?_,
+    MkS.keep so.sk a.mks⟩
   · exact (kf 336 (by decide) (by decide)).trans a.wd.self
   · exact (kf 184 (by decide) (by decide)).trans a.wd.depth
   · exact (kf 136 (by decide) (by decide)).trans a.wd.seg
@@ -55,10 +56,12 @@ theorem toA79 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   · exact (hcs .rbx rfl).trans a.rbx
   · exact (hcs .r13 rfl).trans a.r13
   · exact (hcs .rbp rfl).trans a.rbp
+  · rw [aG]
+    exact so.nps
 
 /-- **`sample_vec(seg_log)`.** -/
 theorem smp1 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400 ≤ K)
-    (hsv : Spec (Labels.label svL) SampleVec.Pre SampleVec.Post) : Smp1Ok C R K k := by
+    (hsv : Spec (Labels.label svL) SampleVec.Pre SVz.PostZ) : Smp1Ok C R K k := by
   intro m hpre st a
   have gm := geo hpre (by omega)
   have hg := gm.g

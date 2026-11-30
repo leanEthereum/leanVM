@@ -38,7 +38,7 @@ theorem toA84 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   obtain ⟨v1, v2, v3⟩ := sv_vecKeep hK hpre h so (v := 816) (by decide) (by decide) (.inl (by decide)) sv.1 sv.2.1
     sv.2.2
   refine ⟨hpc2, so.bd, so.sep, ⟨tr2, so.psok⟩, a.sgL, by simp [chals], ?_, ?_, ?_, ?_,
-    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+    ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · rw [aG]
     exact ⟨v1, v2, v3⟩
   · rw [aG]
@@ -62,11 +62,19 @@ theorem toA84 {C : Callees} {R : Rep C} {K k : Nat} (hK : 400 ≤ K) {m : Machin
   · exact (hcs .r13 rfl).trans a.r13
   · exact (hcs .rbp rfl).trans a.rbp
   · obtain ⟨g, z⟩ := sampleN_fz 4 (show StackOpenModel.Runs (StackOpenModel.Mv.sampleN (4 + 1)) _ _ _ from so.run)
-    exact ⟨by rw [z (.inr (by decide))]; decide, g, SFr.keep so.hdr a.sf⟩
+    exact ⟨by rw [z (.inr (by decide))]; decide, g, SFr.keep so.hdr a.sf, so.tg (by decide),
+      MkS.keep so.sk a.mks⟩
+  · intro r hr
+    simp only [WitPHead.old, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · rw [WitPHead.vb_fw (kf 784 (by decide) (by decide)) (kf 792 (by decide) (by decide))]
+      exact WitPHead.nps_sm so.sk a.snp
+    · rw [aG]
+      exact so.nps
 
 /-- **`sample_vec(LANE_BITS)`.** -/
 theorem smp2 {C : Callees} {R : Rep C} {K k : Nat} (hp : Placed code k) (hK : 400 ≤ K)
-    (hsv : Spec (Labels.label svL) SampleVec.Pre SampleVec.Post) : Smp2Ok C R K k := by
+    (hsv : Spec (Labels.label svL) SampleVec.Pre SVz.PostZ) : Smp2Ok C R K k := by
   intro m hpre seg st a
   have gm := geo hpre (by omega)
   have hg := gm.g

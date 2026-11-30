@@ -72,7 +72,7 @@ theorem g73n {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (h
     omega
   have bd2 := bodyN hKG hpre a hsp2 hq hcf2
   exact .done _ (toA74 hpre a hpc2 bd2 (sepN hKG hpre a hq bd2) (runN hKG hpre a hb hq bd2) (pokN hKG hpre a hq hcf2)
-    (hwN hKG hpre a hq) hcs2 (sfN hpre (by omega) a hq))
+    (hwN hKG hpre a hq) hcs2 (sfN hpre (by omega) a hq) (mksN hKG hpre a hq))
 
 /-- **The grind** (73 to 74), both cases. -/
 theorem g73 {C : Callees} {R : Rep C} {K k KG D : Nat} (hKG : KG + 64 ≤ K) (hD : D + 3696 ≤ KG)

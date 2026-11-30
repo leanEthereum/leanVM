@@ -28,16 +28,6 @@ open X86.Pilot.Prove2Model (Openings)
 section
 variable [XHost] [AllocModel]
 
-omit [XHost] [AllocModel] in
-/-- The state's bytes: its 280, the stream's, the hints'. -/
-theorem ps_cases {d : DataMem} {p q : BitVec 64} (h : PsBytes d p q) :
-    InRange p 280 q ∨ StBytes d p q ∨ MkBytes d p q := by
-  rcases h with h | h | h | h
-  · exact .inl h
-  · exact .inr (.inl (.inr h))
-  · exact .inr (.inr (.inr (.inl h)))
-  · exact .inr (.inr (.inr (.inr h)))
-
 /-- **The bytes the call changes** were not the state's at the cut. -/
 theorem hcPs {C : Callees} {R : Rep C} {K : Nat} (hK : 400 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st1 : MachineState} (bd : Body K m st) (sep : ∃ dg, Sep K m dg st.data.dmem) {L : Nat} (h : CS m L st st1)

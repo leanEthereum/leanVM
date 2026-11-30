@@ -78,6 +78,33 @@ theorem sepN {C : Callees} {R : Rep C} {K k KG : Nat} (hKG : KG + 64 ≤ K) {m :
         rw [h] at this
         exact absurd this (by decide)
 
+/-- **The hints apart** after the push: the new block the entry's stream block or not data memory at the call. -/
+theorem mksN {C : Callees} {R : Rep C} {K k KG : Nat} (hKG : KG + 64 ≤ K) {m : MachineData} (hpre : Pre C R K m)
+    {st st2 : MachineState} (a : At73 k m st) (hq : GrindN.Post KG st.data st2.data) : MkS m st2.data.dmem := by
+  have hK : 32 ≤ K := by omega
+  have hmk := mkN hKG hpre a hq
+  have hk := LeafBalancePsKit.mk_congr hmk
+  have hb := mbk_congr (d := m.dmem) (d' := st2.data.dmem) (p := psP m) fun q hq => hmk q (.inl hq)
+  refine ⟨fun q hs => ⟨fun hx => ?_, fun hx => ?_⟩, fun q hx => (hpre.mkA q ((hk q).mp hx)).1⟩
+  · have hm := (hk q).mp hx
+    rcases newB hpre hK a hq (by rw [v73 a]; unfold ConstraintsProveCuts.SBk at hs; rwa [Nat.mul_comm] at hs)
+      with h | h
+    · exact (hpre.mkA q hm).2 h
+    · have := a.cf.kept q (hpre.psR q (mk_ps hm)).1
+      rw [h] at this
+      exact absurd this (by decide)
+  · have hm := (hb q).mp hx
+    rcases newB hpre hK a hq (by rw [v73 a]; unfold ConstraintsProveCuts.SBk at hs; rwa [Nat.mul_comm] at hs)
+      with h | h
+    · exact ((mks_entry hpre).1 q (by unfold ConstraintsProveCuts.SBk; rwa [Nat.mul_comm])).2 hm
+    · have hm' := hm
+      unfold ConstraintsProveCuts.MBk at hm'
+      have c2 : capAt m.dmem (at' (psP m) 256) ≠ 0 := fun h0 => by rw [h0] at hm'; unfold InRange at hm'; omega
+      obtain ⟨-, -, oM, -, -, -⟩ := hpre.psOk.merkle.own c2
+      have := a.cf.kept q (mapped_get oM (by rwa [Nat.mul_comm] at hm'))
+      rw [h] at this
+      exact absurd this (by decide)
+
 /-- **The grind's run** from the entry's state. -/
 theorem runN {C : Callees} {R : Rep C} {K k KG : Nat} (hKG : KG + 64 ≤ K) {m : MachineData} (hpre : Pre C R K m)
     {st st2 : MachineState} (a : At73 k m st) (hb : Prove2Model.grindBits ((shapeOf m).segLog + laneBits) = 1)

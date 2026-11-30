@@ -104,7 +104,8 @@ section
 variable [XHost] [AllocModel]
 
 /-- **What every head cut keeps**: `Body`, the stream and hints apart, the challenges' vectors, `seg_log` at 32,
-`64 - slot_log` at 552, the arguments' words, RBP, the challenges' counts, `FsZ`. -/
+`64 - slot_log` at 552, the arguments' words, RBP, the challenges' counts, `FsZ`, the challenges' blocks apart
+from the transcript. -/
 structure HK (K : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) : Prop where
   bd : Body K m st
   sep : ∃ dg, Sep K m dg st.data.dmem
@@ -117,6 +118,7 @@ structure HK (K : Nat) (m : MachineData) (seg rl : List V) (st : MachineState) :
   args : Args m st.data.dmem
   rbp : reg st.data .rbp = at' (PB m) 40
   fz : FsZ m st.data.dmem
+  onp : ∀ r ∈ old m st.data.dmem, NPs m st.data.dmem r.1 r.2
 
 end
 
