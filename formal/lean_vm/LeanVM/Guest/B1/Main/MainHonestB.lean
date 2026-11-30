@@ -59,7 +59,7 @@ def MainPreds.withTotal (p : MainPreds) (fs : FnId → ℕ) (b : MainBs) : MainP
     fun t => p.Pd t ∧ t.total fs ≤ b.Bd, fun t => p.Pa t ∧ t.total fs ≤ b.Ba,
     fun t => p.T5 t ∧ t.total fs ≤ b.B5⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s static callees within their bounds.** -/

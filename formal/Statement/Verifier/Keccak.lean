@@ -3,16 +3,13 @@ module
 public import Statement.Verifier.Bus
 
 /-!
-# Keccak, by GKR over its rounds (`keccak.rs`)
+# Keccak, by GKR over its rounds
 
-The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; `KECCAK_RC`, `KECCAK_RHO`, `KECCAK_PI`
-(`crates/verifier/src/hash.rs`) are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`.
-A claim is a weighted sum of the bits of one state per segment, the weight of bit `j` of instance
-`i` of pack `y` (sixteen consecutive steps) in segment `m` being
-`eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns a claim on the states after a round into
-one on the states before it.
-
-The weight array `g` of `linear_transpose` is an array here, set where the Rust sets it.
+The protocol is `doc/leanvm/body/c-keccak-gkr.tex`; the round constants, rotations and lane
+permutation are `keccakRC`, `keccakRho`, `keccakPi` of `Keccak.lean`. A claim is a weighted sum of
+the bits of one state per segment, the weight of bit `j` of instance `i` of pack `y` (sixteen
+consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
+a claim on the states after a round into one on the states before it.
 -/
 
 @[expose] public section
@@ -23,25 +20,24 @@ open LeanVM.Parameters
 open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
-/-! ### Constants (`keccak.rs`) -/
+/-! ### Constants -/
 
-/-- `EMBED_BITS`: a pack's bits embed in a polynomial of `24` coefficients (`keccak.rs`). -/
+/-- A pack's bits embed in a polynomial of `24` coefficients. -/
 def embedBits : ℕ := 24
 
-/-- `PRODUCT_BITS = 2 · EMBED_BITS − 1`: the product of two embeddings has `47` coefficients
-(`keccak.rs`). -/
+/-- `2 · embedBits − 1`: the product of two embeddings has `47` coefficients. -/
 def productBits : ℕ := 2 * embedBits - 1
 
-/-! ### The embedding (`RMFE_EMBED`, `RMFE_PROJECT`, `keccak.rs`) -/
+/-! ### The embedding -/
 
-/-- `RMFE_EMBED` (`keccak.rs`): sixteen bits embed in a binary polynomial of degree at most `23`,
+/-- Sixteen bits embed in a binary polynomial of degree at most `23`,
 bit `i` of a number the coefficient of `x^i`; entry `i` is the embedding of unit vector `i`. -/
 def rmfeEmbed : List ℕ :=
   [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x04be6e, 0x785246, 0x097cdc,
     0x109e7e, 0x1f1454, 0x213cfc, 0x4cfcc8, 0x775770, 0x187386, 0x818a16]
 
-/-- `RMFE_PROJECT` (`keccak.rs`): a product of two embeddings projects to the AND of what they
-embed; bit `i` of the projection is the parity of the product's coefficients in mask `i`. -/
+/-- A product of two embeddings projects to the AND of what they embed; bit `i` of the projection
+is the parity of the product's coefficients in mask `i`. -/
 def rmfeProject : List ℕ :=
   [0x1, 0x7fffffffffff, 0x274e9d3a74e9, 0x1d3a74e9d3a7, 0x65cb972e5cb9, 0x5cb972e5cb97,
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
@@ -58,10 +54,10 @@ def carrylessAux : (fuel a b out : ℕ) → ℕ
 product (`CostMachine.lean`). -/
 def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
 
-/-! ### Claims and the round's linear map (`keccak.rs`) -/
+/-! ### Claims and the round's linear map -/
 
-/-- `Claim` (`keccak.rs`): a claim's value, the weight of each instance of a pack, its point
-(a pack index, then a segment index), and the weight of each bit position. -/
+/-- A claim: its value, the weight of each instance of a pack, its point (a pack index, then a
+segment index), and the weight of each bit position. -/
 structure KeccakClaim where
   /-- The claimed value. -/
   value : E
@@ -73,15 +69,14 @@ structure KeccakClaim where
   weights : List E
   deriving Inhabited
 
-/-- `along(j, k)`: the position `k` columns along from `j`, in the same row and slice
-(`keccak.rs`). -/
+/-- The position `k` columns along from `j`, in the same row and slice. -/
 def keccakAlong (j k : ℕ) : ℕ :=
   let lane := j / 64
   let z := j % 64
   64 * ((lane % 5 + k) % 5 + 5 * (lane / 5)) + z
 
-/-- `linear_transpose(w)` (`keccak.rs`): the transpose of θ, ρ, π on weight
-vectors, `⟨w, L(a)⟩ = ⟨Lᵀ(w), a⟩`. `g` is the weight each position of θ's output carries. -/
+/-- The transpose of θ, ρ, π on weight vectors, `⟨w, L(a)⟩ = ⟨Lᵀ(w), a⟩`. `g` is the weight each
+position of θ's output carries. -/
 def keccakLinearTranspose (w : List E) : List E :=
   let w := w.toArray
   let g : Array E := (List.range 25).foldl (fun g lane ↦ (List.range 64).foldl (fun g z ↦
@@ -94,20 +89,18 @@ def keccakLinearTranspose (w : List E) : List E :=
     g.getD (64 * lane + z) 0 + columns.getD (64 * ((lane % 5 + 1) % 5) + z) 0 +
       columns.getD (64 * ((lane % 5 + 4) % 5) + (z + 1) % 64) 0
 
-/-- `instance_weights(s)` (`keccak.rs`): the instance weights of a claim made
-at the polynomial point `s`, each unit vector's embedding at `s`. -/
+/-- The instance weights of a claim made at the polynomial point `s`, each unit vector's
+embedding at `s`. -/
 def keccakInstanceWeights (s : E) : List E :=
   let sPowers := powers s embedBits
   rmfeEmbed.map fun e ↦
     sumE ((List.range embedBits).filterMap fun b ↦
       if e.testBit b then some (sPowers.getD b 0) else none)
 
-/-! ### A layer (`keccak.rs`) -/
+/-! ### A layer -/
 
-/-- `verify_layer(transcript, shape, step, claim)` (`keccak.rs`): a claim on the states
-`step` layers below the committed outputs becomes one on the states a layer further down. The Rust
-splits `eq(local, j)`, `j = 64 · lane + z`, into `eq_z[z] · eq_lane[lane]` (`keccak.rs`);
-here it is the one kernel `eqKernel localPoint`, the same values. -/
+/-- A layer: a claim on the states `step` layers below the committed outputs becomes one on the
+states a layer further down. -/
 def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
   let packBits := logSteps - 4
   -- 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
@@ -123,7 +116,7 @@ def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProg
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `PRODUCT_BITS - 1`.
+  -- claim. The polynomial has degree `productBits - 1`.
   VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
   let s ← VerifierProgram.sampleChallenge
   let mu := keccakInstanceWeights s
@@ -147,16 +140,16 @@ def verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) : VerifierProg
     eq.getD j 0 + beta * (eq.getD (keccakAlong j 4) 0 + beta * eq.getD (keccakAlong j 3) 0)
   return ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
 
-/-- The layers, `step` from `0` to `KECCAK_DEPTH - 1` (`keccak.rs`). -/
+/-- The layers, `step` from `0` to `keccakDepth - 1`. -/
 def keccakLayers (logSteps : ℕ) : List ℕ → KeccakClaim → VerifierProgram KeccakClaim
   | [], claim => return claim
   | step :: steps, claim => do
     let claim ← verifyKeccakLayer logSteps step claim
     keccakLayers logSteps steps claim
 
-/-! ### Opening `q_keccak` (`keccak.rs`) -/
+/-! ### Opening `q_keccak` -/
 
-/-- The weights of `open` (`keccak.rs`): the weight a claim puts on each
+/-- The weights of `keccakOpen`: the weight a claim puts on each
 `(slot, z)`, its position weights on the slots of the states it speaks of, scaled by the segment;
 `first` is the state segment `0` claims, and only the first `count` segments' states are committed.
 The slots above the states (`qkeccakSlots …`), which carry `KECCAK` columns, weigh nothing. -/
@@ -170,11 +163,10 @@ def keccakSlotWeights (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
     (Array.replicate (2 ^ qkeccakSlotBits) (Array.replicate 64 0))
   rows.toList.map Array.toList
 
-/-- `open(transcript, shape, claim, first, count, value)` (`keccak.rs`): a sumcheck over
-the slot; the point it ends on, the weight the claim puts on each slice there, and what is left to
-match. The sumcheck draws nothing from the weights, so computing them after it, as the Rust does,
-or before is the same. The Rust sums each slot's row scaled by `eq(slot, ·)` (`eq_kernel(&slot)`);
-here the table of rows is folded by the slot's challenges, the same values. -/
+/-- A sumcheck over the slot; the point it ends on, the weight the claim puts on each slice
+there, and what is left to match. The sumcheck draws nothing from the weights, so computing them
+after it or before is the same. Folding the table of rows by the slot's challenges sums each slot's
+row scaled by `eq(slot, ·)`. -/
 def keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
     VerifierProgram (List E × List E × E) := do
   let (slot, value) ← sumcheck value 3 (List.replicate qkeccakSlotBits none)
@@ -184,27 +176,25 @@ def keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value
         (rows.getD (2 * i + 1) [])) (keccakSlotWeights logSteps claim first count)
   return (slot, rows.headD [], value)
 
-/-- The first claim of `verify_keccak` (`keccak.rs`), on every segment's output at
-`instance` and the segment `segment`: the last segment's output is the permutation's, claimed by
-the table's lanes `output`, the others' `committed`; the lanes are combined as words at
-`lanePoint`, bit `z` of a word weighing `x^z`. -/
+/-- The first claim of `verifyKeccak`, on every segment's output at `inst` and the segment
+`segment`: the last segment's output is the permutation's, claimed by the table's lanes `output`,
+the others' `committed`; the lanes are combined as words at `lanePoint`, bit `z` of a word weighing
+`x^z`. -/
 def keccakFirstClaim (inst segment lanePoint output : List E) (committed : E) : KeccakClaim :=
   let lanes := eqKernel lanePoint
   let weights := (List.range keccakBits).map fun j ↦ lanes.getD (j / 64) 0 * eOfNat (2 ^ (j % 64))
   let last := (eqKernel segment).getD (keccakSegments - 1) 0 * dot (lanes.take 25) output
   ⟨committed + last, eqKernel (inst.take 4), inst.drop 4 ++ segment, weights⟩
 
-/-- `verify_keccak(transcript, shape, instance, output)` (`keccak.rs`): the reduction, a
-random claim on every segment's output at `instance`, `KECCAK_DEPTH` layers down to the committed
-inputs. The last segment's output is the permutation's, claimed by the table's lanes `output` at
-`instance`; the others are committed. It leaves openings of `q_keccak`: the committed outputs as
-words at one point (column claims), and the column's 64 slices at another (the point and the
-slices, for ring switching). The Rust first checks the shape (`keccak.rs`), which the
-`KECCAK` table's point and lanes always meet, its log-height at least `keccakMinStepsLog`. -/
+/-- The reduction, a random claim on every segment's output at `inst`, `keccakDepth` layers down
+to the committed inputs. The last segment's output is the permutation's, claimed by the table's
+lanes `output` at `inst`; the others are committed. It leaves openings of `q_keccak`: the committed
+outputs as words at one point (column claims), and the column's 64 slices at another (the point and
+the slices, for ring switching). The `KECCAK` table's point and lanes always have the shape the
+reduction needs, its log-height at least `keccakMinStepsLog`, so the shape is not checked. -/
 def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
     (List ColumnClaim × List E × List E) := do
   let packBits := logSteps - 4
-  let rLow := inst.take 4
   -- One message, the segment then the lane: the first claim is multilinear in them.
   VerifierProgram.grindProofOfWork (grindingBits (keccakSegmentBits + keccakLaneBits))
   let segment ← VerifierProgram.sampleChallenges keccakSegmentBits
@@ -218,7 +208,7 @@ def verifyKeccak (logSteps : ℕ) (inst output : List E) : VerifierProgram
       let (slot, weights, value) ← keccakOpen logSteps first 1 (keccakSegments - 1) committed
       let word ← VerifierProgram.readScalar
       VerifierProgram.require (weights.headD 0 * word = value)
-      pure [(⟨qkeccak, rLow ++ inst.drop 4 ++ slot, word⟩ : ColumnClaim)]
+      pure [(⟨qkeccak, inst ++ slot, word⟩ : ColumnClaim)]
     else pure []
   -- The inputs: the instances of a pack first, then the slot.
   let (low, value) ← sumcheck claim.value 3 (List.replicate 4 none)

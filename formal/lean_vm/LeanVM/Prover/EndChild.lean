@@ -46,7 +46,7 @@ open scoped ENNReal
 
 section Empty
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
   (F : KeccakState → m KeccakState)
 
 /-- **No program reading first accepts the empty proof**: it rejects, with no call. -/
@@ -55,7 +55,7 @@ theorem runProof_read_empty (k : E → VerifierProgram Bool) (sd : KeccakState) 
   simp only [runProofWithHash, runWithHash, pure_bind]
 
 /-- The verifier's program reads first. -/
-theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest) :
+theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
     ∃ k, leanVmVerifierProgram bytecode publicInput = VerifierProgram.read k :=
   ⟨_, rfl⟩
 

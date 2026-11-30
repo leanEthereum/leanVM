@@ -17,7 +17,7 @@ import LeanVM.Facts.BytecodeShape
 * `claimedBytecodeValue` answers with the claimed value at the claimed point and rejects
   elsewhere, and the deferring verifier's seed is the deployed verifier's.
 * The deferring verifier rejects garbage, and so does the deployed one on the same proof.
-* `DeferredBytecodeClaim.HasBytecodeShape` rejects a bytecode point one coordinate short (whose cells, hashed
+* `BytecodeClaim.HasBytecodeShape` rejects a bytecode point one coordinate short (whose cells, hashed
   unpadded, also change the digest).
 * Known answers for the claim lists' digests (`claimListDigest` of each scheme's claims) and the
   batching transcript's seed (`batchSeed`), computed by an independent transcription of
@@ -46,7 +46,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 def utf8 (s : String) : List UInt8 := s.toUTF8.toList
 
 /-- A seed. -/
-def seed0 : Digest := keccak256 (utf8 "seed")
+def seed0 : Digest256 := keccak256 (utf8 "seed")
 
 /-! ## The deferring verifier -/
 
@@ -62,7 +62,7 @@ example (words : List K) : claimedBytecodeValue c words [0, 0] c.bytecodeValue =
   simp [claimedBytecodeValue, VerifierProgram.require, c]
 
 /-- The deferring verifier's seed is the deployed verifier's, from the deployed IV. -/
-example (bytecode : List K) (publicInput : Digest) :
+example (bytecode : List K) (publicInput : Digest256) :
     seed bytecode publicInput = keccakF1600 (seedInput (fiatShamirIv bytecode) publicInput) := rfl
 
 /-- A bytecode of 32 words. -/
@@ -74,13 +74,13 @@ def bytecode : List K := (List.range 32).map K.ofBits
 /-! ## The deferred claim's shape -/
 
 /-- A deferred claim of the bytecode's shape, at zero. -/
-def zeroClaim : DeferredBytecodeClaim := ⟨List.replicate 5 0, 0⟩
+def zeroClaim : BytecodeClaim := ⟨List.replicate 5 0, 0⟩
 
 /-- A deferred claim one coordinate short. -/
-def shortClaim : DeferredBytecodeClaim := ⟨List.replicate 4 0, 0⟩
+def shortClaim : BytecodeClaim := ⟨List.replicate 4 0, 0⟩
 
 example : zeroClaim.HasBytecodeShape bytecode ∧ zeroClaim.HasZeroPoint bytecode := by
-  simp [DeferredBytecodeClaim.HasBytecodeShape, DeferredBytecodeClaim.HasZeroPoint, zeroClaim, bytecode]
+  simp [BytecodeClaim.HasBytecodeShape, BytecodeClaim.HasZeroPoint, zeroClaim, bytecode]
 
 /-- No claims. -/
 def noClaims : NodeClaims := ⟨[], [], zeroDigest⟩
@@ -90,10 +90,10 @@ def noClaims : NodeClaims := ⟨[], [], zeroDigest⟩
 #guard statementDigest default ⟨noClaims, zeroClaim⟩ ≠ statementDigest default ⟨noClaims, shortClaim⟩
 
 example : ¬ shortClaim.HasBytecodeShape bytecode := by
-  simp [DeferredBytecodeClaim.HasBytecodeShape, shortClaim, bytecode]
+  simp [BytecodeClaim.HasBytecodeShape, shortClaim, bytecode]
 
 /-- The digest is Keccak-256 of the preimage the collision candidates name. -/
-example (seed : Digest) (s : NodeStatement) :
+example (seed : Digest256) (s : NodeStatement) :
     statementDigest seed s = keccak256 (statementPreimage seed s) := rfl
 
 /-! ## The statement's encodings: known answers -/
@@ -111,14 +111,14 @@ def sphincs : List LeanSphincsClaim :=
   [(⟨BitVec.ofNat 128 0xfedcba98765432100123456789abcdef, BitVec.ofNat 128 1⟩,
     BitVec.ofNat 256 (2 ^ 256 - 1))]
 
-#guard claimListDigest xmssPublicKeyBytes xmss =
+#guard claimListDigest HashSig.PublicKey.toBytes xmss =
   #v[0x414fd0b2c209e3b8, 0x6538b0954fa462a9, 0xe56f9cc0c9d4fdc7, 0xa490bc2e93724856]
 
 #guard claimListDigest Sphincs.PublicKey.toBytes sphincs =
   #v[0xe8d78086d65bb925, 0x7ace3a6c82dbaf4e, 0xbf24729b60a19887, 0xc1ffa4b8c5dee59e]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest xmssPublicKeyBytes [] =
+#guard claimListDigest HashSig.PublicKey.toBytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ## The batching's seed -/
@@ -139,7 +139,7 @@ work. -/
 
 /-! ## The Rust vectors -/
 
-#guard claimListDigest xmssPublicKeyBytes NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest HashSig.PublicKey.toBytes NodeVectors.xmss = NodeVectors.xmssListDigest
 #guard claimListDigest Sphincs.PublicKey.toBytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
@@ -177,7 +177,7 @@ def vectorStatement : NodeStatement :=
 /-! ## The DA claim -/
 
 /-- A root. -/
-def root : Digest := keccak256 []
+def root : Digest256 := keccak256 []
 
 #guard LeanVM.Da.membershipChallengeOf root != 0
 

@@ -377,7 +377,7 @@ noncomputable def hKeccak (col : ℕ → K) (inst output : List E) :
   hOpen (Fo (P + 4) col inst segment lanesPt) >>= fun x ↦
   Script.sendE (Qo (P + 4) col inst x.1) >>= fun _ ↦
   Script.ret () >>= fun _ ↦
-  hInput P col claim [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, Qo (P + 4) col inst x.1⟩ :
+  hInput P col claim [(⟨qkeccak, inst ++ x.1, Qo (P + 4) col inst x.1⟩ :
     ColumnClaim)]
 
 /-- **Completeness of the Keccak reduction.** For a column whose output-lane claims hold
@@ -417,14 +417,14 @@ theorem follows_keccak (col : ℕ → K) {inst output : List E} (hi : inst.lengt
   subst h₇
   rw [ha]
   refine Follows.mono (fun cs' u res hres ↦ ?_) _ _ _ (follows_input P col claim hshape htrue
-    [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, Qo (P + 4) col inst x.1⟩ : ColumnClaim)] cs₇)
+    [(⟨qkeccak, inst ++ x.1, Qo (P + 4) col inst x.1⟩ : ColumnClaim)] cs₇)
   obtain ⟨hcs, hu, hres1, hsl⟩ := hres
   refine ⟨hcs, hu, fun c hc ↦ ?_, hsl, by rw [hres1]; rfl⟩
   rw [hres1, List.mem_singleton] at hc
   subst hc
   refine ⟨rfl, by simp [hi, hx6], ?_⟩
   show Qo (P + 4) col inst x.1 = _
-  rw [List.take_append_drop, ← hx6, col_split hi, Qo, hx6]
+  rw [← hx6, col_split hi, Qo, hx6]
   rfl
 
 end

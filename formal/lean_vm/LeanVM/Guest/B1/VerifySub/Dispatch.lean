@@ -34,7 +34,7 @@ returns are `OpenOutW` at the witness of the frame map `V`. -/
 theorem vs_dispatch (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW) {κ : ℕ}
     (hκ : κ ≤ 32) (hκw : winTabBits ≤ κ) (L : MemoryImage κ) {V : FrameMap}
     (hU : UnfoldsV L.read C V) (hC : CallRel.Le C (coreProgram.Rel L.read)) {m lir : ℕ}
-    (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4) {root : Digest}
+    (hm20 : Whir.minOpenLog ≤ m) (hm30 : m ≤ 30) (hl1 : 1 ≤ lir) (hl4 : lir ≤ 4) {root : Digest256}
     (h66 : σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel lir)
     (hroot : (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))) = digestHalves root) (hwin : WinTabs L.read (σ (.n (val% «verify_sub» "sumcheck_target~4"))))
     (hc : C (Whir.openName m) (vsOsArgs σ) (vsOsRets σ)) :

@@ -294,13 +294,16 @@ lean_vm() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three (`LeanVM.lean`).
+  # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems
+  # (`LeanVM.lean`'s `#guard_msgs`).
   if once "build:lean_vm"; then
     step "lean_vm: build, its modules admitted by memory"
     python3 -I lake-build.py lean_vm LeanVM LeanVMTests
   fi
-  axioms lean_vm LeanVM LeanVM.theorems_hold LeanVM.corollaries_hold \
-    LeanVM.Wire.roundTrip LeanVM.Wire.oneEncoding LeanVM.Wire.proveWithHash_wireDecodable
+  # The end theorems, and every lean_vm theorem `statement.tex` cites (`lean_vm/axiom-pins.txt`).
+  local pins
+  pins=$(python3 -I tools/cited-pins.py)
+  axioms lean_vm LeanVM $pins
   executables
   # `CHECK_ALL_BUILT`: a file touched once lean_vm's build is complete, for CI's cache, which keeps it whatever the
   # checks after it say (`lean.yml`)

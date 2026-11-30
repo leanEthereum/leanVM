@@ -6,11 +6,10 @@ public import Statement.Prover.Columns
 /-!
 # The bus phase, executable
 
-The prover of `verifyBusBalance` (`crates/verifier/src/bus.rs`; the Rust's
-`prove_balance`, `crates/lean_vm_core/src/leaf.rs`) from the instance's columns `cols` (by global
-column number): the grind and the fingerprint, sixteen slot weights and `β`; the three sides'
-leaves filled straight into arrays, each side's blocks end to end in `stack_offsets`' order
-(`stackA`) and padded with ones; the batched GKR over the three trees (`gkrA`); the framework
+The prover of `verifyBusBalance` from the instance's columns `cols` (by global column number):
+the grind and the fingerprint, sixteen slot weights and `β`; the three sides' leaves filled
+straight into arrays, each side's blocks end to end in `stackOffsets`' order (`stackA`) and padded
+with ones; the batched GKR over the three trees (`gkrA`); the framework
 columns' extensions at the point (`mleK`); the bytecode's share and its sumcheck
 (`bytecodeShareA`).
 -/
@@ -23,13 +22,12 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 /-! ## Stacking -/
 
-/-- `stack_offsets`' order of blocks of the given log-sizes
-(`crates/verifier/src/multilinear.rs`): the stable sort of the indices by size, larger
-first. -/
+/-- `stackOffsets`' order of blocks of the given log-sizes: the stable sort of the indices by
+size, larger first. -/
 def blockOrder (sizes : List ℕ) : List ℕ :=
   (List.range sizes.length).mergeSort fun i j ↦ decide (sizes.getD j 0 ≤ sizes.getD i 0)
 
-/-- A side's leaves: the blocks' tables `tab b` in `stack_offsets`' order, padded with ones to
+/-- A side's leaves: the blocks' tables `tab b` in `stackOffsets`' order, padded with ones to
 `2^D` entries. -/
 def stackA (sizes : List ℕ) (tab : ℕ → Array E) (D : ℕ) : Array E :=
   let body := (blockOrder sizes).foldl (fun acc b ↦ acc ++ tab b) #[]
@@ -61,11 +59,11 @@ def tableTabA (cols : Array (Array K)) (β : E) (w : List E) (b : BusBlock) : Ar
       β + (coords.map fun aw ↦ aw.1 * aw.2.evaluate (busRowOf cols base width x.1)).sum
     else 1
 
-/-- The state block's one leaf: `β` plus the fingerprint of `(SEP_STATE, pc, g⁰)`. -/
+/-- The state block's one leaf: `β` plus the fingerprint of `(sepState, pc, g⁰)`. -/
 def stateTabA (β : E) (w : List E) (pc : E) : Array E :=
   #[β + dot (w.take 3) [sepState, pc, Protocol.Verifier.gpow 0]]
 
-/-- The memory block's leaves: `β` plus the fingerprint of `(SEP_MEM, gʸ, count_y, m_y)`, the
+/-- The memory block's leaves: `β` plus the fingerprint of `(sepMem, gʸ, count_y, m_y)`, the
 word `m_y` its two limbs, the powers of `g` read off `pows`. -/
 def memTabA (cols : Array (Array K)) (logMem : ℕ) (pows : Array E) (β : E) (w : List E)
     (cnt : ℕ → E) : Array E :=
@@ -75,7 +73,7 @@ def memTabA (cols : Array (Array K)) (logMem : ℕ) (pows : Array E) (β : E) (w
   Array.ofFn (n := 2 ^ logMem) fun y ↦
     β + dot w5 ([sepMem, pows.getD y.1 0, cnt y.1] ++ [ofK (m0.getD y.1 0), ofK (m1.getD y.1 0)])
 
-/-- The bytecode block's leaves: `β` plus the fingerprint of `(SEP_BYTECODE, gʸ, count_y)` and of
+/-- The bytecode block's leaves: `β` plus the fingerprint of `(sepBytecode, gʸ, count_y)` and of
 the instruction's sixteen slots. -/
 def bcTabA (bc : Array K) (logBc : ℕ) (pows : Array E) (β : E) (w : List E) (cnt : ℕ → E) :
     Array E :=
@@ -110,9 +108,8 @@ def countTabA (cols : Array (Array K)) (layout : Layout) (b : ℕ) : Array E :=
 
 /-! ## The bytecode's share -/
 
-/-- The stacked bytecode's slots at `low`: slot `x`'s `2^logBc` words' extension at `low`, `P(low, x)`
-(`public_eval` of the bytecode block's public coordinates, `crates/lean_vm_core/src/leaf.rs`; the
-three slots before them hold zeros). -/
+/-- The stacked bytecode's slots at `low`: slot `x`'s `2^logBc` words' extension at `low`,
+`P(low, x)` (the first three slots hold zeros). -/
 def bytecodeSlotsA (bc : Array K) (logBc : ℕ) (low : List E) : Array E :=
   Array.ofFn (n := 2 ^ busBits) fun x ↦
     mleK (bc.extract (x.1 * 2 ^ logBc) ((x.1 + 1) * 2 ^ logBc)) low
@@ -130,8 +127,8 @@ def shareRound (st : Array E × Array E) : List E :=
 def shareFold (st : Array E × Array E) (r : E) : Array E × Array E :=
   (foldPairsA r st.1, foldPairsA r st.2)
 
-/-- **The bytecode's share** (`prove_bytecode_share`, `crates/lean_vm_core/src/leaf.rs`): the share
-`Σ_x w_x·P(low, x)`, the sumcheck over the slot `x`, then `P(low, r⃗)` at its challenges. -/
+/-- **The bytecode's share**: the share `Σ_x w_x·P(low, x)`, the sumcheck over the slot `x`, then
+`P(low, r⃗)` at its challenges. -/
 def bytecodeShareA (w : List E) (slots : Array E) : Script Unit :=
   (Script.sendE (dot w slots.toList)).bind fun _ ↦
   (sumcheckBy shareRound shareFold (List.replicate busBits none) (w.toArray, slots)).bind fun r ↦

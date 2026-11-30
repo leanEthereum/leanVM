@@ -36,7 +36,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 /-! ## The goals, bounded -/
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness) (SB SK : FnId → ℕ)
 
 def MainGoalL1B : Prop :=
@@ -74,7 +74,7 @@ def MainGoalStB : Prop :=
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
+      (hm fs fp seed s w).a417] (Returns (digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
     (SB fn_idx% «statement_digest»)
 
 variable {fs cert fp seed s w SB SK} {bytecode : List K}
@@ -105,7 +105,7 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode seed s w)
   have hlen : s.deferredClaim.cells.length = 24 := by
     have h1 : s.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := hR.hasBytecodeShape
     rw [hbl, Nat.log2_two_pow] at h1
-    simp [DeferredBytecodeClaim.cells, h1, bytecodeVars]
+    simp [BytecodeClaim.cells, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
   have h9 := mf_reads fs fp seed s w h (i := 9) (by omega)
   exact ⟨s.deferredClaim.cells, hlen, h9, congrArg digestCells (statementDigest_of_parts

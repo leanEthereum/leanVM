@@ -109,7 +109,7 @@ theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
 the atom writes is the seed state's. -/
 theorem vs_seed (hk : vsSeedAtom.Holds rd σ) (h10 : σ (.n (val% «verify_sub» "s3#0[1]")) = 0) (h11 : σ (.n (val% «verify_sub» "s3#0[2]")) = 0)
     (h12 : σ (.n (val% «verify_sub» "s3#0[3]")) = 0) (h13 : σ (.n (val% «verify_sub» "s3#0[4]")) = 0) :
-    ∃ seed pi : Digest, (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed ∧
+    ∃ seed pi : Digest256, (σ (.n (val% «verify_sub» "seed_0")), σ (.n (val% «verify_sub» "seed_1"))) = digestHalves seed ∧
       (σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1"))) = digestHalves pi ∧
       [σ (.n (val% «verify_sub» "sp[8]")), σ (.n (val% «verify_sub» "sp[9]")), σ (.n (val% «verify_sub» "sp[10]")), σ (.n (val% «verify_sub» "sp[11]")), σ (.n (val% «verify_sub» "sp[12]"))] =
         capOf (keccakF1600 (seedInput seed pi)) := by

@@ -135,7 +135,7 @@ theorem out_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : V
     rw [h9, h6]
     rw [op_eq] at mop
     have := (readsAt_append.1 mop).2
-    rwa [List.take_append_drop, inst_length h] at this
+    rwa [inst_length h] at this
   have hr0 : LoadHolds rd (σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g"))) 0 (D.seg.getD 0 0) := by
     rw [h58, h17, loadHolds_mul_gen_pow, add_zero, ← c0_point_seg h]
     exact ClaimLay.getD_load m58 (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)

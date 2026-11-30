@@ -9,6 +9,7 @@
 module
 
 public import Statement.LeanIsa
+public import LeanVM.Guest.Offset
 
 namespace LeanVM.Guest
 

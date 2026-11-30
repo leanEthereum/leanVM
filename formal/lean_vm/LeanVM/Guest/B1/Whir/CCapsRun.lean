@@ -72,7 +72,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
 /-- The deployed grind's steps from a carried sponge. -/
 theorem qs_grind_carried (bits : ℕ) (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     Guest.Limits.queryStepsOf (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
         Guest.Limits.queryStepsOf k
@@ -416,7 +416,7 @@ theorem rq_sampleChallengesG {f : List E → VerifierProgram α} (m : ℕ) {st :
 
 /-- **At each level of the honest run, the openings agree** at the level's positions, at its
 root's height. -/
-def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest × ℕ × ℕ) →
+def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) →
     List LvD → Prop
   | index, [level], s, cap, R, [LvD.fin rw W] =>
     ∀ root height width, R[index]? = some (root, height, width) →
@@ -436,7 +436,7 @@ def LvsAgree (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E →
 
 /-- The fold rounds of a level of the honest run, carried. -/
 theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
     (hc : ∃ sp, (⟨cap, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n cap rw)
     (h : runT (foldRounds n s) ⟨⟨cap, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
     p = roundsSpec n s cap rw ∧ st1 = ⟨⟨roundsCap n cap rw, []⟩, none, rest, os, R⟩ := by
@@ -447,7 +447,7 @@ theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List
 /-- **The honest run's levels, their openings agreeing**, from a run whose steps all agree. -/
 theorem lvsAgree_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
       (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
       runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →
@@ -574,8 +574,8 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
 
 /-- **`CapsAgree` at the honest run**: every level's openings agree wherever they meet. -/
 theorem whirOpen_agree {μ r : ℕ} {target : E} {S : KeccakState} {xs : List E}
-    {os : List (List Opening)} {root : Digest} {w w' : WhirEnd} {s' : Fs}
-    {roots' : List (Digest × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
+    {os : List (List Opening)} {root : Digest256} {w w' : WhirEnd} {s' : Fs}
+    {roots' : List (Digest256 × ℕ × ℕ)} {cfg : List Whir.Level} {ds : List LvD} (hlad : LadderOk μ r)
     (hcfg : Whir.ladder μ r = some cfg)
     (hD : LvsRunD μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
       [(root, stackShape μ r)] xs os w ds)

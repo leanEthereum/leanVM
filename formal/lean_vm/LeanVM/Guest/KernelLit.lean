@@ -90,14 +90,16 @@ partial def nf (e : Expr) : StateT NfState MetaM Expr := do
   return r
 
 /-- `kernel_lit x : T := e` adds `def x : T := v`, `v` the kernel's normal form of `e` (constructors
-and literals), and `theorem x_eq : e = x`, by `rfl`; the kernel checks both. -/
-syntax (name := kernelLit) (docComment)? "kernel_lit " ident " : " term " := " term : command
+and literals), and `theorem x_eq : e = x`, by `rfl`; the kernel checks both. `kernel_lit compiled x`
+also compiles `x`, for compiled code that reads it. -/
+syntax (name := kernelLit) (docComment)? "kernel_lit " (&"compiled ")? ident " : " term " := " term :
+  command
 
 @[command_elab kernelLit] def elabKernelLit : CommandElab := fun stx => do
-  let name := (← getCurrNamespace) ++ stx[2].getId
+  let name := (← getCurrNamespace) ++ stx[3].getId
   let (ty, e, u, v) ← liftTermElabM do
-    let ty ← Term.elabType stx[4]
-    let e ← Term.elabTermEnsuringType stx[6] ty
+    let ty ← Term.elabType stx[5]
+    let e ← Term.elabTermEnsuringType stx[7] ty
     Term.synthesizeSyntheticMVarsNoPostponing
     let ty ← instantiateMVars ty
     let e ← instantiateMVars e
@@ -108,6 +110,7 @@ syntax (name := kernelLit) (docComment)? "kernel_lit " ident " : " term " := " t
   -- the value is exported: checks in other modules read it
   liftCoreM <| addDecl (forceExpose := true)
     (.defnDecl (mkDefinitionValEx name [] ty v .abbrev .safe []))
+  if !stx[2].isNone then liftCoreM <| compileDecls #[name]
   if let some doc := stx[0].getOptional? then
     liftTermElabM <| addDocString name (mkNullNode #[]) ⟨doc⟩
   let c := mkConst name

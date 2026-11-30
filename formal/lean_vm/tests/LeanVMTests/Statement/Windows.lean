@@ -1,12 +1,13 @@
 import Statement.Corollaries
 import LeanVM.Protocol.LeanVMRpmAS
+import LeanVM.Ram.Side
 
 /-!
 # The end statements against their capped forms
 
-* **Query counts.** `KnowledgeSoundness` and `AggregateSound` hold for every `Q`; each is
-  equivalent to its form capped at `2^128` queries, past which its bound exceeds `1`
-  (`one_le_knowledgeSoundnessBound`).
+* **Query counts.** `AggregateSound` holds for every `Q`; it is equivalent to its form capped at
+  `2^128` queries, past which its bound exceeds `1` (`one_le_knowledgeSoundnessBound`), as
+  `KnowledgeSoundness` is (`LeanVM.Ram.knowledgeSoundness_iff_capped`).
 -/
 
 open scoped ENNReal
@@ -19,43 +20,27 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.B
 
 /-! ## Query counts -/
 
-/-- `KnowledgeSoundness` capped at `Q ≤ 2^128`. -/
-def KnowledgeSoundnessCapped (extractor : StraightLineExtractor) : Prop :=
-  ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
-    Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
-    Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
-        BreaksKnowledgeSoundness extractor outcome] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
-
-theorem knowledgeSoundness_iff_capped (extractor : StraightLineExtractor) :
-    KnowledgeSoundnessCapped extractor ↔ KnowledgeSoundness extractor :=
-  ⟨fun h A Q hA ↦ (le_or_gt Q (2 ^ 128)).elim (h A Q hA) fun hQ ↦
-      (prEvent_le_one _).trans (one_le_knowledgeSoundnessBound hQ),
-    fun h A Q hA _ ↦ h A Q hA⟩
-
 /-- `AggregateSound` capped at `Q ≤ 2^128`. -/
-def AggregateSoundCapped (guest : LeanIsaProgram) (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
+def AggregateSoundCapped (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q → Q ≤ 2 ^ 128 →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
-      outcome.accepted ∧ outcome.program = guest ∧
-      publicInputDigest outcome.input = statementDigest (deployedSeed guest) statement ∧
-      statement.deferredClaim.HoldsWithShape (bytecodeWords guest) ∧
-      ¬ ∃ execution, ∃ decoding : SeedStatementAndWitness,
+      outcome.accepted ∧ outcome.program = LeanVM.Guest.guestProgram ∧
+      publicInputDigest outcome.input = statementDigest (deployedSeed LeanVM.Guest.guestProgram) statement ∧
+      statement.deferredClaim.HoldsWithShape (bytecodeWords LeanVM.Guest.guestProgram) ∧
+      ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-        Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
-            some (Cost.encodeValue decoding) ∧
-        ExplainsStatement guest statement decoding] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+            some (CostMachine.encode decoding) ∧
+        ExplainsStatement statement decoding] ≤
+      knowledgeSoundnessBound Q
 
-theorem aggregateSound_iff_capped (guest : LeanIsaProgram) (decoder : LeanVM.Cost.MachineProgram)
+theorem aggregateSound_iff_capped (decoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) :
-    AggregateSoundCapped guest decoder extractor ↔ AggregateSound guest decoder extractor :=
+    AggregateSoundCapped decoder extractor ↔ AggregateSound decoder extractor :=
   ⟨fun h A Q hA ↦ (le_or_gt Q (2 ^ 128)).elim (h A Q hA) fun hQ ↦
       (prEvent_le_one _).trans (one_le_knowledgeSoundnessBound hQ),
     fun h A Q hA _ ↦ h A Q hA⟩

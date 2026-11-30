@@ -180,7 +180,7 @@ def l5PopsH (px ps pv : ℕ → List Pop) (s : NodeStatement) (w : NodeWitness) 
   (List.range' 0 w.children.length).flatMap fun c =>
     l5Seg (hEx w c) (hEs w c) (px c) (ps c) (hKid s w c).defer (hKid s w c).da (pv c)
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainSegs.kids`**, `q` popping `l5PopsH` at the child's slots' pushes and its hints. -/

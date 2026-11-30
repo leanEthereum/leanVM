@@ -331,7 +331,7 @@ theorem absorbWith_eq_blocks (F : KeccakState → Option KeccakState) :
 /-- **Where the transcript's evaluations answer a message, Keccak-256 over its first forward
 answers gives the same digest.** -/
 theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState × KeccakState)}
-    {m : Bytes} {dg : Digest} (h : lookupEvaluation (keccakEvaluationsOfTranscript T) m = some dg) :
+    {m : Bytes} {dg : Digest256} (h : lookupEvaluation (keccakEvaluationsOfTranscript T) m = some dg) :
     KeccakHash.keccak256With (Rpm.firstForward T) m = some dg := by
   unfold lookupEvaluation at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -390,7 +390,7 @@ attribute [local instance] lexOrd
 variable {D : NearDecoder} (W : ValsDecoder D)
 
 /-- The extractor's finish with the committed words given by `word root height width`. -/
-def finishW (prog : LeanIsaProgram) (input : PublicInput) (word : Digest → ℕ → ℕ → ℕ → List K)
+def finishW (prog : LeanIsaProgram) (input : PublicInput) (word : Digest256 → ℕ → ℕ → ℕ → List K)
     (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
     Option (Execution prog) :=
   if hμ : laneBits ≤ r.1.2.1.1.stackLog then
@@ -404,7 +404,7 @@ def finishW (prog : LeanIsaProgram) (input : PublicInput) (word : Digest → ℕ
     else none
   else none
 
-theorem finishAS_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest)
+theorem finishAS_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest256)
     (keys : List Bytes) (r : (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) × VerifierProgramState) :
     finishAS W prog input H keys r =
       finishW W prog input (fun root h w ↦ Extraction.committedWordC H keys root h w) r :=
@@ -412,7 +412,7 @@ theorem finishAS_eq (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes →
 
 /-- **The committed leaves through the preimage index** are the statement's. -/
 theorem leavesOf_eq (qs : List (PermutationQuery KeccakState × KeccakState)) (w h : ℕ)
-    (root : Digest) :
+    (root : Digest256) :
     Fast.leavesOf qs w h root =
       let P := keccakEvaluationsOfTranscript qs
       committedLeaves (lookupEvaluation P) (P.map (·.1)) root h w := by
@@ -432,7 +432,7 @@ theorem leavesOf_eq (qs : List (PermutationQuery KeccakState × KeccakState)) (w
   exact subtreeLeavesWith_congr (fun d ↦ key d 64 (by simp)) (fun d ↦ key d (8 * w) (by simp)) h root
 
 /-- The committed word of a root, through the preimage index. -/
-def wordM (qs : List (PermutationQuery KeccakState × KeccakState)) (root : Digest) (h w : ℕ) :
+def wordM (qs : List (PermutationQuery KeccakState × KeccakState)) (root : Digest256) (h w : ℕ) :
     ℕ → List K :=
   leafAt (Fast.leavesOf qs w h root) h w
 
@@ -501,7 +501,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- Every root's word, column by column: its leaves inverted once. -/
 def wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
     let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
     Array.ofFn fun v : Fin (codesOf μ R i).n ↦ (lanesOf i (leafAt lv x.2.1 x.2.2 v)).toArray
@@ -524,7 +524,7 @@ theorem lanesOf_nil (i : ℕ) : lanesOf i [] = [] := by
   unfold lanesOf; split <;> rfl
 
 theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
+    (roots : List (Digest256 × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
     laneO i (roots.map fun x ↦ (x.2.1, x.2.2, wordM qs x.1 x.2.1 x.2.2)) (codesOf μ R i).n j v =
       (((wordsA μ R qs roots).getD i #[]).getD v #[]).getD j 0 := by
   unfold laneO wordOf wordsA
@@ -616,14 +616,14 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- Every root's word, column by column, the levels' shapes as numbers. -/
 def wordsC (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest × ℕ × ℕ)) : List AV :=
+    (roots : List (Digest256 × ℕ × ℕ)) : List AV :=
   roots.mapIdx fun i x ↦
     let lv := Fast.leavesOf qs x.2.2 x.2.1 x.1
     Array.ofFn fun v : Fin (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) ↦
       (lanesOf i (leafAt lv x.2.1 x.2.2 v)).toArray
 
 theorem wordsC_eq (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
-    (roots : List (Digest × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
+    (roots : List (Digest256 × ℕ × ℕ)) : wordsC μ R qs roots = wordsA μ R qs roots := by
   unfold wordsC wordsA
   refine List.mapIdx_eq_mapIdx_iff.mpr fun i _ ↦ ?_
   rw [lvC_eq]

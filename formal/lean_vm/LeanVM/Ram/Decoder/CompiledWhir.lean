@@ -1,0 +1,30 @@
+module
+
+public import LeanVM.Ram.Decoder.CompiledRead
+
+/-!
+# The fast decoder compiled: a child's proof
+
+`Guest/DecodeR/Whir.lean`: the queries' openings (`openingsR`), a loop's iterations (`oqItersR`),
+a level's openings (`levelR`, `levelsR`), the proof `verify_sub` checks, off its frame (`vsPiR`).
+-/
+
+namespace LeanVM.Ram.Decoder
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+
+@[expose] public section
+
+ram_compile openingsRC := @openingsR
+
+ram_compile oqItersRC := @oqItersR
+
+ram_compile levelRC := @levelR
+
+ram_compile levelsRC := @levelsR
+
+ram_compile vsPiRC := @vsPiR
+
+end
+
+end LeanVM.Ram.Decoder

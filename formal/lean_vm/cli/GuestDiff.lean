@@ -48,11 +48,11 @@ def bytecode : List K := List.replicate (2 ^ (Data.logSize + busBits)) 0
 the crate does (`lean_da`'s `LeanDa.commitCodewords`, on codewords of `2^14` symbols the statement's
 `commitCells` of the matrix they form: `LeanDa.commitCodewords_eq_commitCells`), the dual codeword
 of `z` as `dualAt` (`LeanDa.dualCodewordAt`: `Guest.B1.Da.dualAt_eq`). -/
-def daOpens (root : Digest) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
+def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
   let dual := (List.range (2 ^ LeanDa.logM)).map (LeanVM.Guest.B1.Da.dualAt z)
   1 ≤ w.rows.length && w.rows.length ≤ LeanDa.maxRows &&
     w.rows.all (·.length == 2 ^ LeanDa.logM) &&
-    (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest.toBytes root).toList &&
+    (LeanDa.commitCodewords keccakF1600 w.rows).toList == (LeanVM.Protocol.Digest256.toBytes root).toList &&
     w.rows.all fun row => (dual.zip row).foldl (fun acc (v, x) => acc + v * x) 0 == 0
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
@@ -65,13 +65,13 @@ def held {α W : Type} [BEq α] (children : List Child) (kind : String) (claims 
       claims.count claim ≤ (raws.map (·.1)).count claim +
         (children.map fun ch => (listOf ch).count claim).sum)
 
-def digestEq (a b : Digest) : Bool := a.toList == b.toList
+def digestEq (a b : Digest256) : Bool := a.toList == b.toList
 
 /-- `NodeRelation`'s computable parts, each by name. -/
 def nodeRel (c : Case) : List (String × Bool) :=
   let s := c.statement
   let w := c.witness
-  let shaped := fun (d : DeferredBytecodeClaim) => d.bytecodePoint.length == Nat.log2 bytecode.length
+  let shaped := fun (d : BytecodeClaim) => d.bytecodePoint.length == Nat.log2 bytecode.length
   [("the statement's deferred claim is shaped", shaped s.deferredClaim)] ++
   w.children.zipIdx.flatMap (fun (ch, i) =>
     [(s!"child {i}'s deferred claim is shaped", shaped ch.statement.deferredClaim),
@@ -95,7 +95,7 @@ def nodeRel (c : Case) : List (String × Bool) :=
       ("the leaf defers the bytecode at zero", s.deferredClaim.bytecodePoint.all (· == 0))
     else ("the batching defers the statement's claim",
       (Batch.batch (Nat.log2 bytecode.length) (w.childClaims c.seed) w.batchingHints).map
-        DeferredBytecodeClaim.cells == some s.deferredClaim.cells)]
+        BytecodeClaim.cells == some s.deferredClaim.cells)]
 
 /-- `Limits`' parts, each by name. -/
 def limits (c : Case) : List (String × Bool) :=

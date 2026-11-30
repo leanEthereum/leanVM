@@ -32,21 +32,21 @@ open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **The leanXMSS list's digest**, within `clB` of its declared length. -/
 def MainGoalClXTB (SB SK : FnId → ℕ) : Prop :=
   CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) (clHonest (hm fs fp seed s w).nlx)
+    (Returns (digestCells (hm fs fp seed s w).xd)) (clHonest (hm fs fp seed s w).nlx)
     (clB fs SB SK (hm fs fp seed s w).nlx)
 
 /-- **The leanSPHINCS list's digest**, within `clB` of its declared length. -/
 def MainGoalClSTB (SB SK : FnId → ℕ) : Prop :=
   CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) (clHonest (hm fs fp seed s w).nls)
+    (Returns (digestCells (hm fs fp seed s w).sd)) (clHonest (hm fs fp seed s w).nls)
     (clB fs SB SK (hm fs fp seed s w).nls)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims, by a tree of honest shape, within
@@ -80,7 +80,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp seed s w).a77 = gen ^ mfB fs fp seed s w 0 := rfl
   have hn' : (hm fs fp seed s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp seed s w).xd = claimListDigest xmssPublicKeyBytes s.claims.xmss := rfl
+  have hd : (hm fs fp seed s w).xd = claimListDigest HashSig.PublicKey.toBytes s.claims.xmss := rfl
   unfold MainGoalClXTB clHonest
   rw [ha, hn', hd, mf_xmss_digest]
   exact key.lowMono (by norm_num)

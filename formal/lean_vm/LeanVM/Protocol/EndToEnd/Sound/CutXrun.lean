@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 @[expose] public section
 
 /-- `veBodyG` cut at the final polynomial. -/
-def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest)
+def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram WhirTrace := do
   commitStack layout.stackLog ρ
   let ood ← readOod layout.stackLog
@@ -39,12 +39,12 @@ def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInp
 
 /-- `verifyExecutionClaimsG` cut at the final polynomial. -/
 def verifyExecutionClaimsCut (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
-    (pd : Digest) : VerifierProgram ((Verifier.Layout × ℕ) × WhirTrace) :=
+    (pd : Digest256) : VerifierProgram ((Verifier.Layout × ℕ) × WhirTrace) :=
   (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyCut ev pd a.1 a.2).bind fun tr ↦
     VerifierProgram.ret (a, tr)
 
 /-- **The leanVM verifier cut at the final polynomial**, returning the verdict and the data. -/
-def leanVmProgramCut (bytecode : List K) (pd : Digest) :
+def leanVmProgramCut (bytecode : List K) (pd : Digest256) :
     VerifierProgram (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) :=
   (verifyExecutionClaimsCut computedBytecodeValue bytecode pd).bind fun d ↦
     VerifierProgram.ret (true, d)
@@ -80,7 +80,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 @[expose] public section
 
-variable (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
 /-! ## Programs without commitments -/
 
@@ -487,7 +487,7 @@ theorem xcut_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List St
   rw [whirLevelsG_eq]
   exact (xcut_whirLevelsGF _ _ _ _ _ _).mono fun _ st hst ↦ ⟨config, returns_liftOption hc, hst⟩
 
-theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest)
+theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
     XCut H F (fun _ st ↦ FinalShapeOK F layout.stackLog ρ st) (veBodyG ev publicInput layout ρ)
       (veBodyCut ev publicInput layout ρ) := by
@@ -507,7 +507,7 @@ def CutEnd (F : KeccakState → Option KeccakState) (r : Bool × ((Verifier.Layo
 
 /-- **The cut verifier's run** returns where the ghost verifier's does, the final query's proof
 of work hitting after it. -/
-theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest) :
+theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
     XCut H F (CutEnd F) (leanVmProgramG bytecode pd) (leanVmProgramCut bytecode pd) :=
   (XCut.bind _ fun (a : Verifier.Layout × ℕ) _ ↦ (xcut_veBodyG _ pd a.1 a.2).mapRet
     (fun tr ↦ (a, tr)) (Q' := fun r st ↦ FinalShapeOK F r.1.1.stackLog r.1.2 st)
@@ -516,7 +516,7 @@ theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest) :
 /-! ## The replay of the cut -/
 
 /-- An accepting extracted run of the verifier is one of the ghost verifier, with its data. -/
-theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest} {s : VerifierProgramState}
+theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierProgramState}
     {h : List Ev} {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmVerifierProgram bytecode pd) s h = some (true, s', hist)) :
     ∃ d, xrun H F (leanVmProgramG bytecode pd) s h = some ((true, d), s', hist) := by
@@ -530,7 +530,7 @@ theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest} {s : VerifierProgr
 extracted run returns, the cut's returns the same value, and so does the replay of the cut on
 permutation answers agreeing with `F` on its inputs, at the cut run's state; that state's roots
 hold the commitments of the ghost's whole history. -/
-theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest}
+theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest256}
     {s : VerifierProgramState} {h : List Ev} {a : Bool × ((Verifier.Layout × ℕ) × WhirTrace)}
     {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmProgramG bytecode pd) s h = some (a, s', hist))

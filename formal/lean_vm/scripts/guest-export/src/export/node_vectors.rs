@@ -150,21 +150,21 @@ pub fn file() -> File {
          def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)\n\n"
     );
     let list = |items: Vec<String>| format!("[{}]", items.join(",\n  "));
-    writeln!(out, "/-- The deployed seed (`fs_seed`). -/\ndef seed : Digest := {}\n", cells_digest(&seed)).unwrap();
+    writeln!(out, "/-- The deployed seed (`fs_seed`). -/\ndef seed : Digest256 := {}\n", cells_digest(&seed)).unwrap();
     writeln!(
         out,
         "/-- leanXMSS claims. -/\ndef xmss : List LeanXmssClaim :=\n  {}\n",
         list(xmss.iter().map(|(pk, m)| claim(pk, m)).collect())
     )
     .unwrap();
-    writeln!(out, "def xmssListDigest : Digest := {}\n", cells_digest(&xmss_digest)).unwrap();
+    writeln!(out, "def xmssListDigest : Digest256 := {}\n", cells_digest(&xmss_digest)).unwrap();
     writeln!(
         out,
         "/-- leanSPHINCS claims. -/\ndef sphincs : List LeanSphincsClaim :=\n  {}\n",
         list(sphincs.iter().map(|(pk, m)| claim(pk, m)).collect())
     )
     .unwrap();
-    writeln!(out, "def sphincsListDigest : Digest := {}\n", cells_digest(&sphincs_digest)).unwrap();
+    writeln!(out, "def sphincsListDigest : Digest256 := {}\n", cells_digest(&sphincs_digest)).unwrap();
     writeln!(
         out,
         "/-- A DA claim: a root with the membership challenge the Rust derives from it. -/\ndef daClaim : DaClaim := ⟨{}, {}⟩\n",
@@ -172,18 +172,18 @@ pub fn file() -> File {
         e(challenge)
     )
     .unwrap();
-    writeln!(out, "/-- The statement's DA field for it (`verifier::da::digest`). -/\ndef daDigest : Digest := {}\n", digest(&da)).unwrap();
-    writeln!(out, "/-- The statement's DA field without a root. -/\ndef daNone : Digest := {}\n", digest(&verifier::da::digest(None))).unwrap();
+    writeln!(out, "/-- The statement's DA field for it (`verifier::da::digest`). -/\ndef daDigest : Digest256 := {}\n", digest(&da)).unwrap();
+    writeln!(out, "/-- The statement's DA field without a root. -/\ndef daNone : Digest256 := {}\n", digest(&verifier::da::digest(None))).unwrap();
     writeln!(
         out,
-        "/-- A deferred claim of the guest's shape. -/\ndef defer : DeferredBytecodeClaim :=\n  ⟨{},\n   {}⟩\n",
+        "/-- A deferred claim of the guest's shape. -/\ndef defer : BytecodeClaim :=\n  ⟨{},\n   {}⟩\n",
         es(&defer.bytecode_point),
         e(defer.bytecode_value)
     )
     .unwrap();
     writeln!(
         out,
-        "/-- `statement_digest` of the claims and `defer` under `seed`. -/\ndef statementDigest : Digest := {}\n",
+        "/-- `statement_digest` of the claims and `defer` under `seed`. -/\ndef statementDigest : Digest256 := {}\n",
         cells_digest(&statement)
     )
     .unwrap();
@@ -218,7 +218,7 @@ pub fn file() -> File {
     .unwrap();
     writeln!(
         out,
-        "/-- The claim the batching defers. -/\ndef batched : DeferredBytecodeClaim :=\n  ⟨{},\n   {}⟩\n",
+        "/-- The claim the batching defers. -/\ndef batched : BytecodeClaim :=\n  ⟨{},\n   {}⟩\n",
         es(&batched.bytecode_point),
         e(batched.bytecode_value)
     )

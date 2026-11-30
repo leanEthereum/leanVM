@@ -66,7 +66,7 @@ theorem tables_widths : tables.map (·.width) = Tables.vtW6 := by decide
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **`verify_tables`' honest data is accepted**: `S.H` is `Ok`, the tables' words are its words,
 and the segment ends with nothing waiting. -/

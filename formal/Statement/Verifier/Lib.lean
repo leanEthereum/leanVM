@@ -6,19 +6,11 @@ public import Statement.Verifier.Keccak
 public import Statement.Verifier.RingSwitch
 
 /-!
-# The leanVM verifier (`lib.rs`; `layout.rs`; `transcript.rs`)
+# The leanVM verifier
 
-`leanVmVerifierProgram bytecode publicInput` is `verify_execution` in the verifier language, one
-`VerifierProgram` function per numbered step of the Rust's `walk` (the steps of `verifyExecution`).
-The program returns `true` where the Rust returns `Ok`; `Transcript::finish`, the check that the
-proof is consumed, is `runProof`'s.
-
-**The seed.** The sponge starts at Keccak-f of `IV ‖ public_input ‖ 0^17`, `IV` the Keccak-256 hash
-of `TAG ‖ bytecode`, the tag `"leanvm-v1"` naming the proof system's version and the bytecode as its
-little-endian words. The seed's input has the capacity lanes zero, Keccak-256's initial state, and
-nothing separates its domain from a Keccak-256 block: in the random-permutation model the
-transcript's duplex calls and Keccak-256's sponge calls query the one permutation from states of the
-same kind. This is harmless for the end statements, which are proved for exactly this experiment.
+`leanVmVerifierProgram` is the verifier in the verifier language, one `VerifierProgram` function per
+numbered step of `verifyExecution`. The seed and the check that the proof is consumed are the
+compiled verifier's (`verifyWith`, `runProof`).
 -/
 
 @[expose] public section
@@ -30,8 +22,8 @@ open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 open LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
-/-- The announced sizes, read and checked, and the layout they give
-(`lib.rs`): the layout and the WHIR rate exponent. -/
+/-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
+exponent. -/
 def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × ℕ) := do
   let announced ← VerifierProgram.readScalars (2 + tables.length)
   VerifierProgram.require (announced.all fun value ↦ value.limb 1 = 0)
@@ -43,9 +35,8 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × ℕ) := 
   VerifierProgram.require (Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack)
   return (layout, logInverseRate)
 
-/-- Step 4, the table sumcheck at the bus point (`lib.rs`): a grind for the batch's degree
-in `xi`, its `n_constraints + N_TREES` powers less one, then `xi`; each table's point and
-evaluations. -/
+/-- Step 4, the table sumcheck at the bus point: a grind for the batch's degree in `xi`, its
+`nConstraints + nTrees` powers less one, then `xi`; each table's point and evaluations. -/
 def tablePhase (layout : Layout) (bus : BusResult) : VerifierProgram (List (List E × List E)) := do
   let nConstraints := (tables.map Table.nConstraints).sum
   let nPowers := nConstraints + nTrees
@@ -57,17 +48,17 @@ def tablePhase (layout : Layout) (bus : BusResult) : VerifierProgram (List (List
   let target := dot formPowers bus.totals
   tableSumcheck layout.tableLogHeights bus.forms constraintPowers formPowers bus.point target
 
-/-- The tables' column claims (`lib.rs`): each table's evaluations at its point,
-on the table's global columns. -/
+/-- The tables' column claims: each table's evaluations at its point, on the table's global
+columns. -/
 def tableColumnClaims (evaluations : List (List E × List E)) : List ColumnClaim :=
   (globalColumnBases.zip evaluations).flatMap fun (base, point, values) ↦
     values.zipIdx.map fun (value, column) ↦ ⟨base + column, point, value⟩
 
-/-- Step 5, binding the public input (`lib.rs`): a challenge, with no grind (a line has
-error `1/|E|`), and claims on the two memory columns at `(challenge, 0, …, 0)`, each limb's claim
-the line through that limb of the public input's two halves, evaluated at the challenge by the
-verifier itself. The prover sends nothing. -/
-def publicInputPhase (layout : Layout) (publicInput : Digest) : VerifierProgram
+/-- Step 5, binding the public input: a challenge, with no grind (a line has error `1/|E|`), and
+claims on the two memory columns at `(challenge, 0, …, 0)`, each limb's claim the line through that
+limb of the public input's two halves, evaluated at the challenge by the verifier itself. The
+prover sends nothing. -/
+def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgram
     (List ColumnClaim) := do
   let publicChallenge ← VerifierProgram.sampleChallenge
   let halves := digestHalves publicInput
@@ -78,10 +69,10 @@ def publicInputPhase (layout : Layout) (publicInput : Digest) : VerifierProgram
   return List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩)
     [memory0, memory1] publicLimbs
 
-/-- Step 6, `KECCAK`'s validity (`lib.rs`): the `KECCAK` table's point and its
-output lanes' evaluations, `values[KECCAK_OUT..KECCAK_OUT + STATE_LANES]`, are the Keccak
-reduction's claim on the permutation's output. The reduction's column claims, and the point and
-slices of `q_keccak` it leaves for ring switching. -/
+/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's point and its output lanes' evaluations,
+`values[keccakOut..keccakOut + 25]`, are the Keccak reduction's claim on the permutation's output.
+The reduction's column claims, and the point and slices of `q_keccak` it leaves for ring
+switching. -/
 def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) : VerifierProgram
     (List ColumnClaim × List E × List E) :=
   let (point, values) := evaluations.getD opKeccak ([], [])
@@ -89,17 +80,17 @@ def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) : Veri
     ((List.range 25).map fun lane ↦ values.getD (keccakOut + lane) 0)
 
 /-- Step 7's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
-carries the placement's selector (`lib.rs`). -/
+carries the placement's selector. -/
 def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : StackClaim :=
   let qkeccakPlacement := layout.placement qkeccak
   (fun x ↦ qkeccakPlacement.eqAbove x * weight (x.take qkeccakPlacement.variableCount), target)
 
-/-- `verify_execution(bytecode, public_input, proof)` without its `finish` (`walk`,
-`lib.rs`), the fixed polynomial's claimed value checked by `bytecodeValue`. The stacked
-opening's claims are the ring-switched one, every column claim with a placement, then the stack
-commitment's out-of-domain claim. -/
+/-- The verifier's steps, without the check that the proof is consumed (`runProof`), the fixed
+polynomial's claimed value checked by `bytecodeValue`. The stacked opening's claims are the
+ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
+claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
-    (bytecode : List K) (publicInput : Digest) : VerifierProgram Unit := do
+    (bytecode : List K) (publicInput : Digest256) : VerifierProgram Unit := do
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   -- 2] the stack's commitment, and its out-of-domain sample
@@ -123,14 +114,13 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
 
 /-! ### The fixed polynomial's value -/
 
-/-- The deployed verifier evaluates the fixed polynomial at the point and checks the claimed value
-(`BytecodeValue`, `bus.rs`; `Bytecode::evaluate`, `crates/verifier/src/bytecode.rs`,
-the same value by a sparse sum). -/
+/-- The deployed verifier's check of the fixed polynomial: its value at the point is the claimed
+value. -/
 def computedBytecodeValue (words : List K) (point : List E) (value : E) : VerifierProgram Unit :=
   VerifierProgram.require (multilinearEval (words.map ofK) point = value)
 
 /-- What a proof claims of the fixed polynomial, for a verifier that does not evaluate it: the
-bytecode's value at its point, the walk's `bytecode_point` (`Summary`, `lib.rs`). -/
+bytecode's value at the point its bytecode sumcheck leaves. -/
 structure BytecodeClaim where
   /-- The point the proof's bytecode sumcheck leaves. -/
   bytecodePoint : List E
@@ -144,30 +134,23 @@ def claimedBytecodeValue (claim : BytecodeClaim) (_ : List K) (point : List E) (
     VerifierProgram Unit :=
   VerifierProgram.require (point = claim.bytecodePoint ∧ value = claim.bytecodeValue)
 
-/-- The claim's value is the bytecode's multilinear extension at its point (the value only;
-`DeferredBytecodeClaim.HoldsWithShape`, `LeanVmGuest.lean`, adds the shape and the
-power-of-two length). -/
-def BytecodeClaim.Holds (bytecode : List K) (claim : BytecodeClaim) : Prop :=
-  multilinearEval (bytecode.map ofK) claim.bytecodePoint = claim.bytecodeValue
-
 /-! ### The programs -/
 
-/-- **The leanVM verifier program**: `verify_execution` in the verifier language, accepting
-where the Rust returns `Ok`. -/
-def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest) : VerifierProgram Bool := do
+/-- **The leanVM verifier program**: `verifyExecution` with the fixed polynomial evaluated,
+accepting when every step passes. -/
+def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
   verifyExecution computedBytecodeValue bytecode publicInput
   return true
 
 /-- The verifier program with the fixed polynomial's claimed point and value held to `claim`. -/
-def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest) :
+def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
     VerifierProgram Bool := do
   verifyExecution (claimedBytecodeValue claim) bytecode publicInput
   return true
 
 /-! ### The seed and the compiled verifier -/
 
-/-- `TAG`, the proof system's version (`layout.rs`), as
-bytes. -/
+/-- The proof system's version tag, as bytes. -/
 def versionTag : Bytes := "leanvm-v1".toUTF8.toList
 
 section Hash
@@ -175,25 +158,28 @@ section Hash
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- The IV over the permutation `π`: Keccak-256 over `π` of the tag, then the bytecode as its
-little-endian words (`Bytecode::new`, `bytecode.rs`). -/
-def fiatShamirIvWith (bytecode : List K) : m Digest :=
+little-endian words. -/
+def fiatShamirIvWith (bytecode : List K) : m Digest256 :=
   keccak256With π (versionTag ++ bytecode.flatMap K.toBytes)
 
-/-- The sponge's initial state over the permutation `π`: `π` of the IV's and the public input's
-words, the other lanes zero (`Sponge::new`, `transcript.rs`). -/
-def spongeSeedWith (bytecode : List K) (publicInput : Digest) : m KeccakState := do
+/-- The sponge's initial state over the permutation `π`: `π` of `seedInput` on the IV hashed from
+the bytecode and the public input. As in Keccak-256's initial state, its input's capacity lanes
+are zero, and nothing separates its domain from a Keccak-256 block: in the random-permutation model
+the duplex and Keccak-256 query the one permutation from states of the same kind. This is harmless
+for the end statements, which are proved for exactly this experiment. -/
+def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState := do
   let fiatShamirIv ← fiatShamirIvWith π bytecode
   π (seedInput fiatShamirIv publicInput)
 
 /-- The compiled verifier over the permutation `π`: the program run on the proof from the seed. -/
-def verifyWith (bytecode : List K) (publicInput : Digest) (proof : Proof) : m Bool := do
+def verifyWith (bytecode : List K) (publicInput : Digest256) (proof : Proof) : m Bool := do
   let seed ← spongeSeedWith π bytecode publicInput
   runProof π (leanVmVerifierProgram bytecode publicInput) seed proof
 
 /-- **The deferring verifier** over the permutation `π`, as an aggregate runs it on a child's proof
 (`verify_sub`): the IV is given rather than hashed from the bytecode, and the fixed polynomial's
 point and value are held to `claim` instead of evaluated. Only the bytecode's length is read. -/
-def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest) (claim : BytecodeClaim)
+def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : m Bool := do
   let seed ← π (seedInput iv publicInput)
   runProof π (deferringVerifierProgram claim bytecode publicInput) seed proof
@@ -201,11 +187,11 @@ def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest) (claim : By
 end Hash
 
 /-- The deployed IV, over Keccak-f[1600]. -/
-def fiatShamirIv (bytecode : List K) : Digest :=
+def fiatShamirIv (bytecode : List K) : Digest256 :=
   Id.run (fiatShamirIvWith (m := Id) keccakF1600 bytecode)
 
 /-- The deployed deferring verifier, over Keccak-f[1600]. -/
-def verifyDeferred (bytecode : List K) (iv publicInput : Digest) (claim : BytecodeClaim)
+def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : Bool :=
   Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
 
@@ -235,7 +221,7 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
 /-- The announced layout and rate exponent of a stream, read by the program's own
-`readAnnouncedSizes` (reads only absorb: no hash or permutation is consulted for a value). -/
+`readAnnouncedSizes` (`runPure`). -/
 def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
 

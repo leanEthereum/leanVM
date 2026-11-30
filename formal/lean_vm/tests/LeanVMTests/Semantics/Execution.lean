@@ -469,10 +469,10 @@ theorem keccak_reads (out0 : E) :
       (do guard (KeccakCellsRelation kIn false (Function.update kOut 0 out0) true
             KeccakOutputCells.all);
           pure ⟨g, 1⟩) := by
-  have hin : readCells (keccakImage out0).read 1 (keccakInputCellOffset ![addressOfIndex 2,
+  have hin : readFirstCells (keccakImage out0).read 1 (keccakInputCellOffset ![addressOfIndex 2,
       addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) = some kIn := by
-    refine (readCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
+      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) 13 = some kIn := by
+    refine (readAllCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
     rw [keccakInOffset_eq c]
     fin_cases c <;> exact (read_lit (keccakImage out0) _ (by decide) (by decide)).trans rfl
   have hout : readFirstCells (keccakImage out0).read 1 (fun c ↦ g ^ c.val * addressOfIndex 13) 13 =
@@ -530,10 +530,10 @@ theorem keccak_reads_one (out0 w : E) :
       (do guard (KeccakCellsRelation kIn false (fun c ↦ if c.val < 1 then out0 else 0) true
             KeccakOutputCells.one);
           pure ⟨g, 1⟩) := by
-  have hin : readCells (keccakImage1 out0 w).read 1 (keccakInputCellOffset ![addressOfIndex 2,
+  have hin : readFirstCells (keccakImage1 out0 w).read 1 (keccakInputCellOffset ![addressOfIndex 2,
       addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) = some kIn := by
-    refine (readCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
+      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)) 13 = some kIn := by
+    refine (readAllCells_eq_some_iff _ _ _ _).mpr fun c ↦ ?_
     rw [keccakInOffset_eq c]
     fin_cases c <;> exact (read_lit (keccakImage1 out0 w) _ (by decide) (by decide)).trans rfl
   have hout : readFirstCells (keccakImage1 out0 w).read 1 (fun c ↦ g ^ c.val * addressOfIndex 13)

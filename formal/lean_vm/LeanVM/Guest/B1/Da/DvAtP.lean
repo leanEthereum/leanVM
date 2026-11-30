@@ -25,6 +25,7 @@ namespace LeanVM.Guest.B1.Da
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash (digestCells)
 open LeanVM.Guest.B1 (CompleteAtDTB Returns)
 
 @[expose] public section
@@ -38,7 +39,7 @@ variable {fs SB SK : FnId → ℕ} (cert : FnId → V → ℕ)
 /-- **`da_verify` is complete, placed, on a witness opening `(root, z)`, by a tree of its honest shape whose valid
 instances pop its hints**, within `dvB`. -/
 theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.MatrixWitness}
-    {root : LeanVM.Protocol.Digest} {z : E} (hw : w.Opens root z) (hS : DvStaticB fs SB SK)
+    {root : LeanVM.Protocol.Digest256} {z : E} (hw : w.Opens root z) (hS : DvStaticB fs SB SK)
     {Lin : B1.Main.Layout} {tb : ℕ} (hbt : ∀ rd, B1.Main.MemL rd Lin → CountWords rd (gen ^ tb))
     (hbr : ∀ v ≤ LeanDa.maxRows, B1.Main.RegionL Lin (tb + v)) :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify» Lin [gen ^ tb]

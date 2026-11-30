@@ -8,47 +8,21 @@ public import Statement.Data.AdviceHints
 /-!
 # The guest's prover, from a node's statement and witness
 
-`guestProve π guest s w ρ fuel` proves the guest program's run on the statement `s` from the
-witness `w`: it makes the run's advice (`guestAdvice`), runs the guest on it with the executor
-(`guestExecution`, `Prover/Execute.lean`), then proves the execution with the honest prover
-(`LeanVM.Prover.prove`). `guest` is the guest program, `guestProgram`; it is an argument so that a
-run may pass an equal program whose instructions read faster.
+`guestProve` proves the guest program's run on a node from its statement `s` and witness `w`: the
+witness streams (`guestStreams`), the executor's advice (`guestAdvice`), the executor's run on it
+(`guestExecution`), then the honest prover (`LeanVM.Prover.prove`). Nothing about the advice is
+trusted (`Prover/Execute.lean`).
 
-It is the Rust's `aggregate` (`crates/aggregation/src/node.rs`) on its normal form, not all of it.
-What `aggregate` computes from its inputs is given here: the statement `s` (the claims it publishes
-and its deferred claim), the children's fresh claims (`c.freshClaim`, which `aggregate` reads off
-its replay of the child's proof, `verifier::replay_unchecked`, and which this checks in its own
-replay, `childQueries`: a child whose fresh claim or proof the deferring verifier rejects gets no
-query hints), each child's carried claim (`child_defer`: `c.statement.deferredClaim`, which
-`aggregate` rebuilds from the child proof's `bytecode_point` and its `bytecode_sums`), the
-batching's hints (`w.batchingHints`, `aggregate_deferred_claims`), a leaf's deferred value
-(`DeferredBytecodeClaim::leaf`), a blob matrix's membership challenge (`da_challenge`: the
-`DaClaim`'s `membershipChallenge`, which `aggregate` computes from the matrix's commitment) and the
-slot of the DA digest the node publishes (`da_pick`: `daPick`, from the statement's DA digest, which
-`aggregate` derives from the requested `OutputClaims`, its blobs and its children's claims). The raw
-signatures are taken in the witness's order, repeats included, where `aggregate` sorts them on their
-claims and keeps the first of each (`sorted_claims`). On the statement and witness an `aggregate`
-run builds, its raw signatures so sorted and deduplicated, and of children whose proofs the
-deferring verifier accepts (the Rust's replay checks nothing), the streams are the Rust's, entry for
-entry (`guest-diff` checks it on real aggregations).
-
-The advice is `main`'s frame size and the compiler's hints by `pc`, generated data
-(`Statement/Data/AdviceHints*.lean`, the compiler's `CompiledProgram::export_hints`,
-`crates/isa/src/export_hints.rs`), and the witness streams (`guestStreams`): what the guest pops
-with `hint_witness`, each stream's entries in the order it pops them. They are the pushes of
-`aggregate` (`crates/aggregation/src/`: `node.rs`, `hints.rs`, `child.rs`, `deferred.rs`), grouped
-by stream as `Hints::push` does (`honestPushes`, in the order the Rust makes them). Where the Rust
-replays a child's proof (`verifier::replay_unchecked`), this runs the deferring verifier
-(`deferringVerifierProgram`) and records its queries. A signature's hints are its scheme's own
-definitions over Keccak-f[1600].
-
-Nothing about the advice is trusted: an execution the executor returns is valid whatever the
-advice. Choices the witness does not fix are made as the Rust makes them:
-
-* **Coverage slots** (`coverage.rs`, `take_slot`): each claim a node makes, its raw signatures'
-  first, in the witness's order, then every child's, child by child, takes its declared slot if
-  it is still free, else the next duplicate slot.
-* **A leaf's deferred value** (`leaf_defer`) is the statement's, which the guest does not check.
+The streams are the pushes of an honest aggregation on its normal form (statement.tex, "The
+prover from the witness"), read off `s` and `w`: the children's fresh claims (`c.freshClaim`;
+`childQueries` replays each child's proof with the deferring verifier), each child's carried
+claim (`c.statement.deferredClaim`), the batching's hints (`w.batchingHints`), a leaf's deferred value
+(`s.deferredClaim`, which the guest does not check), a blob matrix's membership challenge
+(`DaClaim.membershipChallenge`) and the DA digest's slot (`daPick`). The raw signatures are taken
+in the witness's order, repeats included, where the deployed prover sorts and deduplicates them.
+On normal-form inputs the streams are the deployed prover's, entry for entry (`guest-diff` checks
+it on real aggregations). A signature's hints are its scheme's own definitions over
+Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -66,40 +40,40 @@ abbrev Entry : Type := List E
 /-- Streams by name, each its entries in the order the guest pops them. -/
 abbrev Streams : Type := List (String × List Entry)
 
-/-- The pushes grouped by stream, the streams in the order of their first push (`Hints::push`). -/
+/-- The pushes grouped by stream, the streams in the order of their first push. -/
 def group (pushes : List (String × Entry)) : Streams :=
   let names := pushes.foldl (fun ns p ↦ if ns.contains p.1 then ns else ns ++ [p.1]) []
   names.map fun n ↦ (n, (pushes.filter (·.1 == n)).map (·.2))
 
 /-! ## The guest's constants -/
 
-/-- `CLAIM_GROUP` (`statement.rs`): the claims a claim list's digest absorbs per group. -/
+/-- The guest's `CLAIM_GROUP`: the claims a claim list's digest absorbs per group. -/
 def claimGroup : ℕ := 17
 
-/-- `CLAIM_BIG` (`statement.rs`): the claims the main list loop absorbs per frame, `8` groups. -/
+/-- The guest's `CLAIM_BIG`: the claims the main list loop absorbs per frame, `8` groups. -/
 def claimBig : ℕ := claimGroup * 8
 
-/-- `DIGIT_GROUP` (`hints.rs`): the leanSPHINCS codeword digits the guest dispatches on at a time. -/
+/-- The guest's `DIGIT_GROUP`: the leanSPHINCS codeword digits it dispatches on at a time. -/
 def digitGroup : ℕ := 3
 
-/-- `LX_DIGIT_GROUP` (`hints.rs`): the leanXMSS codeword digits the guest dispatches on at a time. -/
+/-- The guest's `LX_DIGIT_GROUP`: the leanXMSS codeword digits it dispatches on at a time. -/
 def lxDigitGroup : ℕ := 4
 
-/-- `LX_WINDOW` (`hints.rs`): the leaf index bits a leanXMSS path dispatch covers. -/
+/-- The guest's `LX_WINDOW`: the leaf index bits a leanXMSS path dispatch covers. -/
 def lxWindow : ℕ := 8
 
-/-- `STREAM_CAP` (`child.rs`): a child's proof stream is zero-padded to it. -/
+/-- The guest's `STREAM_CAP`: a child's proof stream is zero-padded to it. -/
 def streamCap : ℕ := 8192
 
-/-- `QUERY_WINDOW_BITS` (`child.rs`): the bits of a query position the guest reads per window. -/
+/-- The bits of a query position the guest reads per window. -/
 def queryWindowBits : ℕ := 6
 
-/-! ## Encodings (`cells.rs`, `statement.rs`) -/
+/-! ## Encodings -/
 
 /-- `count(n)`: `g^n`. -/
 def count (n : ℕ) : E := gpow n
 
-/-- 16 bytes as a cell, limb `0` the first 8 (`pack_16_bytes`). -/
+/-- 16 bytes as a cell, limb `0` the first 8. -/
 def cellOfBytes (b : List UInt8) : E :=
   E.ofLimbs (K.ofLane (littleEndianLane b 0)) (K.ofLane (littleEndianLane b 1))
 
@@ -110,10 +84,7 @@ def cellsOfBytes (b : List UInt8) : List E :=
 /-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- A digest's two cells (`hash_to_scalars`). -/
-def digestCells (d : Digest) : Entry := [(digestHalves d).1, (digestHalves d).2]
-
-/-- Bytes, each in the exponent (`exponent_bytes`). -/
+/-- Bytes, each in the exponent. -/
 def exponentBytes (bytes : List UInt8) : Entry :=
   bytes.map fun b ↦ count b.toNat
 
@@ -128,7 +99,7 @@ def listPushes (item : String) (entries : List Entry) : List (String × Entry) :
     entries.map (item, ·)
 
 /-- A codeword's digits as the guest dispatches on them: `size` at a time, then the rest, each
-group's index little endian in base 4, in the exponent (`digit_hints`). -/
+group's index little endian in base 4, in the exponent. -/
 def digitHints (size : ℕ) (digits : List ℕ) : List Entry :=
   (List.range ((digits.length + size - 1) / size)).map fun i ↦
     [count (((digits.drop (size * i)).take size).foldr (· + 4 * ·) 0)]
@@ -141,10 +112,10 @@ def digitGroups (digits : List ℕ) : List (String × Entry) :=
 def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
   if right then [cell128 sibling, cell128 node] else [cell128 node, cell128 sibling]
 
-/-! ## Coverage (`coverage.rs`) -/
+/-! ## Coverage -/
 
-/-- A claim takes its declared slot if it is free, else the next duplicate slot (`take_slot`).
-The state is which declared slots are taken, and the duplicates so far. -/
+/-- A claim takes its declared slot if it is free, else the next duplicate slot. The state is
+which declared slots are taken, and the duplicates so far. -/
 def takeSlot {α : Type} [BEq α] (declared : List α) (slotState : List Bool × List α) (claim : α) :
     ℕ × (List Bool × List α) :=
   match (List.range declared.length).find? fun j ↦
@@ -179,15 +150,15 @@ structure CoverageRegion (α : Type) where
   /-- The slots of each child's claims. -/
   childSlots : List (List ℕ)
 
-/-- The region of the declared claims `declared` (`Region::plan`): the raw signatures' claims take
-their slots, then the children's. -/
+/-- The region of the declared claims `declared`: the raw signatures' claims take their slots, then
+the children's. -/
 def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List (List α)) :
     CoverageRegion α :=
   let (raw, slotState) := takeSlots declared (declared.map fun _ ↦ false, []) raw
   let (children, slotState) := takeSlotsAll declared slotState children
   ⟨slotState.2, raw, children⟩
 
-/-! ## A leanXMSS signature (`lean_xmss_hints`, `hints.rs`) -/
+/-! ## A leanXMSS signature -/
 
 /-- One layer's hints: the sibling of every node on the path (`lx_path`), the randomizer, the
 codeword's digits (`lx_digits`, `lxDigitGroup` at a time, one push) and the chain values
@@ -228,7 +199,7 @@ def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXms
   ("lx_index", shifts.map fun x ↦ E.ofLimbs (K.ofBits x) (K.ofBits 0)) ::
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: bottom ++ top
 
-/-! ## A leanSPHINCS signature (`lean_sphincs_hints`, `hints.rs`) -/
+/-! ## A leanSPHINCS signature -/
 
 /-- The bytes of `H_msg`'s two calls past its `34` (the second call's bytes `2` to `7`), each in the
 exponent, one entry (`sp_unused`). -/
@@ -302,7 +273,7 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
   [("sp_rand", [cell128 σ.randomizer]), ("sp_unused", sphincsUnusedEntry outputs)] ++ secrets ++
     climbs ++ bottom ++ middle ++ top
 
-/-! ## LeanDA (`node.rs`) -/
+/-! ## LeanDA -/
 
 /-- A blob matrix's hints: the claim's membership challenge (`da_challenge`), the blob count
 (`da_n_blobs`), and every blob's cells, blob by blob (`da_symbols`). -/
@@ -312,7 +283,7 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
       (List.range LeanDa.cellsPerRow).map fun j ↦
         ("da_symbols", (row.drop (j * LeanDa.cellSymbols)).take LeanDa.cellSymbols)
 
-/-! ## A child (`gen_verify`, `child.rs`) -/
+/-! ## A child -/
 
 /-- The program returning, beside its value, every query it makes: the commitment opened and the
 positions, in order. -/
@@ -327,8 +298,9 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
       (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
 
 /-- The queries the deferring verifier makes on a child's proof (`verifyDeferred` over the bytecode
-`bytecode` and the seed `seed`), each with the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × List ℕ) :=
+`bytecode` and the seed `seed`), each with the height of the commitment it opens; none if it
+rejects the proof or its fresh claim. -/
+def childQueries (bytecode : List K) (seed : Digest256) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
       (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed
           c.statement)))
@@ -339,7 +311,7 @@ def childQueries (bytecode : List K) (seed : Digest) (c : Child) : List (ℕ × 
 
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
-def climbSteps : ℕ → Digest → List Digest → List (ℕ × Digest × Digest) × Digest
+def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
   | _, node, [] => ([], node)
   | index, node, s :: ss =>
     let parent := if index % 2 = 0 then keccak256 (digestBytes node ++ digestBytes s)
@@ -348,7 +320,7 @@ def climbSteps : ℕ → Digest → List Digest → List (ℕ × Digest × Diges
     ((index, node, s) :: steps, root)
 
 /-- The sibling of a step's node. -/
-def stepSibling (step : ℕ × Digest × Digest) : Entry := digestCells step.2.2
+def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's words as the guest's cells: level `0`'s a `K` word each, a deeper level's an `E` word
 of two `K` words each. -/
@@ -357,7 +329,7 @@ def leafCells (first : Bool) (leaf : List K) : Entry :=
   else (List.range (leaf.length / 2)).map fun i ↦
     E.ofLimbs (leaf.getD (2 * i) 0) (leaf.getD (2 * i + 1) 0)
 
-/-- A level's cap depth (`merkle_cap_depth`): whole windows below the root, the last ending from
+/-- A level's cap depth: whole windows below the root, the last ending from
 `log2 count - 5` to five levels below that, and at least two levels deep. -/
 def capDepthOf (count depth : ℕ) : ℕ :=
   let near := min (max (log2Ceil count - (queryWindowBits - 1)) 2) depth
@@ -376,10 +348,10 @@ def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List 
     [("merkle_leaf_rows", leafCells first o.leaf),
       ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
   let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
-  let nodes := capSteps.foldl (fun (a : Array Digest) step ↦
+  let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
     (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest) (_, _, root) ↦ a.set! 1 root) nodes
+  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
   let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
     (Array.replicate (2 ^ capDepth) 0)
   pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
@@ -401,16 +373,15 @@ def runHeads : List ℕ → List ℕ
   | a :: b :: l => if a = b then runHeads (b :: l) else a :: runHeads (b :: l)
   | l => l
 
-/-- The group of each key of a run, numbered from `next`: a group is a maximal run of one key
-(`block_groups`, `col_groups`). -/
+/-- The group of each key of a run, numbered from `next`: a group is a maximal run of one key. -/
 def runGroups : ℕ → Option ℕ → List ℕ → List ℕ
   | _, _, [] => []
   | next, prev, k :: ks =>
       if prev = some k then (next - 1) :: runGroups next prev ks
       else next :: runGroups (next + 1) (some k) ks
 
-/-- A bus block's kappa source, as a key (`block_kappa_sources`, `layout.rs`): the framework's
-three blocks `0` to `2`, a table's block its table. -/
+/-- A bus block's kappa source, as a key: the framework's three blocks `0` to `2`, a table's block
+its table. -/
 def blockKey (b : BusBlock) : ℕ := 3 + b.owner
 
 /-- Every side's block groups in layout order, each as `g` to its index over the three sides,
@@ -432,8 +403,8 @@ def committedColumns (layout : Layout) : List ℕ :=
   (List.range layout.placements.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
 
-/-- A global column's kappa source, as a key (`col_kappa_sources`, `layout.rs`): the memory's two
-columns and `MFCNT` `0`, `BFCNT` `1`, `QKECCAK` `2`, a table's columns their table. -/
+/-- A global column's kappa source, as a key: the memory's two limbs and its final counts `0`, the
+bytecode's final counts `1`, `q_keccak` `2`, a table's columns their table. -/
 def colKey (c : ℕ) : ℕ :=
   if c < 3 then 0 else if c < 5 then c - 2 else 3 + (globalColumnBases.filter (· ≤ c)).length
 
@@ -447,10 +418,10 @@ def colGroupOrder (layout : Layout) : Entry :=
   (runHeads (((List.range columns.length).mergeSort fun i j ↦ offset i ≤ offset j).map
     (groups.getD · 0))).map count
 
-/-- A child's hints (`gen_verify`): its proof stream zero-padded to `streamCap` (`stream`); the
+/-- A child's hints: its proof stream zero-padded to `streamCap` (`stream`); the
 tables' rounds (`zc_tau_max`) and log heights (`table_logs`); the two layout orders; and every
 query's leaf and path. Nothing for a proof whose sizes do not read. -/
-def childHints (bytecode : List K) (seed : Digest) (c : Child) : List (String × Entry) :=
+def childHints (bytecode : List K) (seed : Digest256) (c : Child) : List (String × Entry) :=
   match announcedLayoutAndRate bytecode c.proof.stream with
   | none => []
   | some (layout, _) =>
@@ -462,9 +433,9 @@ def childHints (bytecode : List K) (seed : Digest) (c : Child) : List (String ×
       ("col_group_order", colGroupOrder layout), ("block_group_order", blockGroupOrder layout)] ++
       queries
 
-/-! ## The node (`aggregate`, `node.rs`) -/
+/-! ## The node -/
 
-/-- Whether a list is strictly increasing (`is_sorted_by(a < b)`). -/
+/-- Whether a list is strictly increasing. -/
 def increasing : List ℕ → Bool
   | a :: b :: l => a < b && increasing (b :: l)
   | _ => true
@@ -498,20 +469,20 @@ def daPick (s : NodeStatement) (w : NodeWitness) : ℕ :=
   if w.daMatrix.isSome || s.claims.daDigest == zeroDigest then w.children.length
   else (w.children.findIdx? fun c ↦ c.statement.claims.daDigest == s.claims.daDigest).getD w.children.length
 
-/-- **Every push of an honest run**, in the order `aggregate` makes them: the node's
+/-- **Every push of an honest run**, in the order an honest aggregation makes them: the node's
 sizes (`meta`) and seed (`fs_seed`), the claim lists (`claims`) and the
 duplicates (`dup_claims`), each raw signature's slot (`raw_index`, `sp_raw_index`) and hints, each
 child's sizes (`child_meta`), slots, carried claim (`child_defer`), DA digest (`child_da`) and
 hints, the batching's hints or a leaf's deferred value (`leaf_defer`), the blob matrix's hints and
 the DA digest's pick. -/
-def honestPushes (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+def honestPushes (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes xmssPublicKeyBytes c)
+  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes HashSig.PublicKey.toBytes c)
   let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.toBytes c)
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
@@ -541,13 +512,13 @@ open LeanVM.Node LeanVM.Prover
 
 /-- **The witness streams** on the statement `s`, from the witness `w`, under the seed `seed`: the
 honest pushes, by stream. Of the bytecode `bytecode`, the deferring verifier reads only the length. -/
-def guestStreams (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+def guestStreams (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.Streams :=
   Prover.group (Prover.honestPushes bytecode seed s w)
 
-/-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints, generated
-(`Statement/Data/AdviceHints*.lean`), and the witness streams. -/
-def guestAdvice (bytecode : List K) (seed : Digest) (s : NodeStatement) (w : NodeWitness) :
+/-- **The guest's advice** on a node: `main`'s frame size and the compiler's hints by `pc`,
+generated (`Statement/Data/AdviceHints*.lean`), and the witness streams. -/
+def guestAdvice (bytecode : List K) (seed : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Exec.Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, guestStreams bytecode seed s w⟩
 

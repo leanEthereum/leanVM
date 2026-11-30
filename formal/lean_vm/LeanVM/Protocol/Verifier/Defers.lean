@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.DeferredShape
+public import LeanVM.Protocol.Verifier.ClaimHolds
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
 
@@ -100,7 +101,7 @@ def busOf (y : Pre) : BusResult :=
   ⟨claims, y.bytecodePoint, y.point, forms3, [total0, total1, total2]⟩
 
 /-- The verifier after its evaluation of the bytecode. -/
-def suffixProg (publicInput : Digest) (y : Pre) : VerifierProgram Unit := do
+def suffixProg (publicInput : Digest256) (y : Pre) : VerifierProgram Unit := do
   let layout := y.layout
   let bus := busOf y
   let evaluations ← tablePhase layout bus
@@ -115,7 +116,7 @@ def suffixProg (publicInput : Digest) (y : Pre) : VerifierProgram Unit := do
 
 /-- **The verifier, split at its evaluation of the bytecode.** -/
 theorem execSplit (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
-    (publicInput : Digest) :
+    (publicInput : Digest256) :
     verifyExecution ev bytecode publicInput = (prefixProg bytecode).bind fun y ↦
       (ev y.layout.bytecode y.bytecodePoint y.value).bind fun _ ↦ suffixProg publicInput y := by
   simp only [verifyExecution, prefixProg, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
@@ -149,8 +150,8 @@ theorem prefix_bytecode {bytecode : List K} {y : Pre}
 
 section Run
 
-variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) (bytecode : List K)
-  (publicInput : Digest)
+variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) (bytecode : List K)
+  (publicInput : Digest256)
 
 /-- **A run with the computed value that returns is the run with a true claim**: the claim of the
 value at the point the run evaluates. -/
@@ -254,11 +255,11 @@ open LeanVM.Protocol.KeccakHash Defers
 
 section Hash
 
-variable (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
+variable (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState)
 
 /-- **The deferring verifier accepts a proof with at most one claim**, at any hash and
 permutation, IV and public input. -/
-theorem claim_unique {bytecode : List K} {iv publicInput : Digest} {c c' : BytecodeClaim}
+theorem claim_unique {bytecode : List K} {iv publicInput : Digest256} {c c' : BytecodeClaim}
     {π : Proof}
     (h : Id.run (verifyDeferredWithHash H F bytecode iv publicInput c π) = true)
     (h' : Id.run (verifyDeferredWithHash H F bytecode iv publicInput c' π) = true) : c = c' := by
@@ -275,7 +276,7 @@ theorem claim_unique {bytecode : List K} {iv publicInput : Digest} {c c' : Bytec
 
 /-- **A proof the verifier accepts, the deferring verifier accepts under the verifier's IV with
 exactly one claim, and that claim is true**, at any hash and permutation. -/
-theorem verifyDeferredWithHash_of_verifyWithHash {bytecode : List K} {publicInput : Digest}
+theorem verifyDeferredWithHash_of_verifyWithHash {bytecode : List K} {publicInput : Digest256}
     {π : Proof} (h : Id.run (verifyWithHash H F bytecode publicInput π) = true) :
     ∃ c : BytecodeClaim, c.Holds bytecode ∧
       Id.run (verifyDeferredWithHash H F bytecode (Id.run (fiatShamirIvWithHash H bytecode))

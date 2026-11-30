@@ -40,7 +40,7 @@ def childMid (stream : List E) (layout : Layout) : List (String × Hints.Entry) 
     ("table_logs", layout.tableLogHeights.map Hints.count), ("col_group_order", Hints.colGroupOrder layout),
     ("block_group_order", Hints.blockGroupOrder layout)]
 
-theorem childHints_some {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem childHints_some {bytecode : List K} {seed : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) :
     Hints.childHints bytecode seed c = childMid c.proof.stream layout ++
       Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings := by
@@ -48,7 +48,7 @@ theorem childHints_some {bytecode : List K} {seed : Digest} {c : Child} {layout 
 
 /-- **A child's pops are its hints**, stream by stream: the stream and the heights, the column group
 order, the block group order and the round count, then `open_stacked`'s, given those are the Merkle entries. -/
-theorem childPops_sameStreams {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem childPops_sameStreams {bytecode : List K} {seed : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {os : List Pop}
     (hos : SameStreams os (Hints.merkleHints true (Hints.childQueries bytecode seed c) c.proof.openings)) :
     SameStreams ([("stream", vsStreamW c.proof.stream), ("table_logs", layout.tableLogHeights.map Hints.count)] ++
@@ -103,7 +103,7 @@ theorem cpPop_honest {b : ℕ} {ws : List E} (h : σ (.n (val% «certify_placeme
 /-- **A valid `verify_sub` node on the honest stream and `dims_g` pops `childHints` past its sizes**, stream by
 stream, given its `certify_placement` callee pops the column group order, its `verify_tables` callee the block group
 order and the round count, and its `open_stacked` callee the Merkle entries. -/
-theorem vs_child_pops {bytecode : List K} {seed : Digest} {c : Child} {layout : Layout} {r : ℕ}
+theorem vs_child_pops {bytecode : List K} {seed : Digest256} {c : Child} {layout : Layout} {r : ℕ}
     (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {bufs : List ℕ} {kids : List Memory.Tree}
     {args rets : List E} (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Valid coreProgram rd args rets)
     {b1 b3 lm : ℕ} (h1 : σ (.n (val% «verify_sub» "stream")) = ofK (addressOfIndex b1)) (h3 : σ (.n (val% «verify_sub» "dims_g")) = ofK (addressOfIndex b3))

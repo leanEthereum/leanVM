@@ -31,7 +31,7 @@ open LeanVM.Guest.B1 (LowDef DisjL Within)
 
 @[expose] public section
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 theorem log2_of_length (hbl : bytecode.length = 2 ^ 23) : Nat.log2 bytecode.length = 23 := by
@@ -43,7 +43,7 @@ theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytec
 
 /-- **Each child's `verify_sub` on the honest run**, at the words `main`'s children's loop passes
 it (B1-d's `verify_sub` completeness, per honest child). -/
-def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest)
+def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256)
     (s : NodeStatement) (w : NodeWitness) : Prop :=
   ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp seed s w)
     [(digestHalves (statementDigest seed w.children[c].statement)).1,

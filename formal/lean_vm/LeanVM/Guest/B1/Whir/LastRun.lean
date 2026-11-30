@@ -28,7 +28,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 theorem runsWith_require {c : Prop} [Decidable c] (hc : c) (s : Fs)
-    (roots : List (Digest × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ)) :
     RunsWith (VerifierProgram.require c) s [] [] roots () s roots := by
   have h := runsWith_ret () s roots
   simpa [VerifierProgram.require, hc, VerifierProgram.pure_eq] using h
@@ -44,7 +44,7 @@ theorem squeezeN_mk (cap : List E) (n : ℕ) :
 
 /-- **The final level after its folds runs** (`levelLast`). -/
 theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) (F : Fs) (R : List (Digest × ℕ × ℕ)) {root : Digest}
+    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ)) {root : Digest256}
     {height width : ℕ} (hi : R[index]? = some (root, height, width))
     (fold : List E) (hfl : fold.length = 2 ^ (logN - s.alphas.length) + level.fold) (nn : E)
     (hb1 : Whir.queryGrindingBits ≠ 0)

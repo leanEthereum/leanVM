@@ -100,7 +100,7 @@ end VerifierProgram
 /-- Digests are finite: the uniform distribution of the random oracle ranges over them. A proof
 object only: its element list has `2^256` entries, and compiled code would build it when the
 program starts (a closed constant is evaluated at initialization), so it is `noncomputable`. -/
-noncomputable instance instFintypeDigest : Fintype Digest :=
+noncomputable instance instFintypeDigest : Fintype Digest256 :=
   Fintype.ofEquiv (Fin 4 → UInt64)
     { toFun := Vector.ofFn, invFun := fun v i ↦ v[i]
       left_inv := fun _ ↦ funext fun _ ↦ Vector.getElem_ofFn _

@@ -173,7 +173,7 @@ theorem map_soundnessExperiment (A : RandomPermutationAdversary) :
 
 theorem verifierCompletenessExperiment_eq_withHash (prog : LeanIsaProgram) (input : PublicInput)
     (t : Execution prog) (ρ fuel : ℕ) :
-    completenessExperiment prog input t ρ fuel =
+    completenessExperiment prog input (Prover.prove queryPermutation prog input t ρ fuel) =
       verifierCompletenessExperimentWithHash proverWithHash prog input t ρ fuel := by
   simp only [completenessExperiment, verifierCompletenessExperimentWithHash,
     runWithRandomPermutation, prover_queryPermutation, verifier_queryPermutation]

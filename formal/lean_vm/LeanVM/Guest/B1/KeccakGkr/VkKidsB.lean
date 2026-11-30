@@ -215,7 +215,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (by omega) hord (db := zvE) (dj := 4) (sb := B) (sj := 0)
       (by simp) (by simp) (by rw [op_length h]; omega) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)
       (fun j hj ↦ ?_) rfl (by simp)).toFB
-    rw [zero_add, c0_point_getD h hj, op_eq, List.take_append_drop,
+    rw [zero_add, c0_point_getD h hj, op_eq,
       List.getD_append _ _ _ _ (by rw [inst_length h]; omega), inst_getD h (by omega)]
   · -- the inputs' rounds
     obtain ⟨a, b, c, d, e, hc⟩ := five_of_length (O_ok h).2

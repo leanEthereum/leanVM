@@ -69,9 +69,8 @@ theorem retOK_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : �
       (keccakOpen logSteps claim first count value) :=
   (retOK_sumcheck 3 _ value).bind fun r hr ↦ RetOK.ret (by simpa using hr)
 
-/-- **The Keccak reduction's column claims are on `QKECCAK`**, at `|inst| + 6` coordinates when
-`inst` has at least four. -/
-theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : 4 ≤ inst.length) :
+/-- **The Keccak reduction's column claims are on `QKECCAK`**, at `|inst| + 6` coordinates. -/
+theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
       ∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6)
       (verifyKeccak logSteps inst output) := by
@@ -88,10 +87,9 @@ theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : 4 ≤ i
     simp only [List.mem_singleton] at hc
     subst hc
     refine ⟨rfl, ?_⟩
-    simp only [List.length_append, List.length_take, List.length_drop]
+    simp only [List.length_append]
     rw [show (slot, weights, value).1 = slot from rfl] at hr
     rw [hr, show qkeccakSlotBits = 6 by decide]
-    omega
   · refine RetOK.bind_true fun r ↦ ?_
     obtain ⟨low, v⟩ := r
     refine RetOK.bind_true fun r ↦ ?_
@@ -629,7 +627,7 @@ noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, 
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)
         (fun r ↦ (∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6) ∧
           r.2.1.length = inst.length + 6 ∧ r.2.2.length = 64)
-        (fun l r hl ↦ ⟨retOK_verifyKeccak _ _ _ (by omega) l r hl,
+        (fun l r hl ↦ ⟨retOK_verifyKeccak _ _ _ l r hl,
           retOK_verifyKeccak_point _ _ _ (by omega) hi l r hl⟩)).bind' fun r ↦
         (Spec.ret (Post := KeccakOut prog s C) (claims' ++ r.1, r.2.1, r.2.2)).mono
           (fun h ⟨hpost, hshape, hpl, hsl⟩ ↦ by

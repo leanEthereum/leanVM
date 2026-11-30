@@ -181,7 +181,7 @@ inductive Cons where
 
 /-- Consume waiting scalars from a history and position, the commitments holding the words
 `W r ht w` for their roots: each scalar after the openings before it. -/
-def consume (W : Digest → ℕ → ℕ → Word) : List Ev → Pos → List (E × ℕ) → Cons
+def consume (W : Digest256 → ℕ → ℕ → Word) : List Ev → Pos → List (E × ℕ) → Cons
   | h, pos, [] => .done h pos
   | h, .node p, (x, tag) :: rest => match settle h p with
     | some (h1, .read k) =>
@@ -323,7 +323,7 @@ theorem decode_append (ℓ : Log) (e : Entry) :
   rw [decode, decodeAux_append, decodeAux_fst]
   rfl
 
-theorem decode_append_inl (ℓ : Log) (p : Bytes × Digest) :
+theorem decode_append_inl (ℓ : Log) (p : Bytes × Digest256) :
     decode σ P (ℓ ++ [.inl p]) = decode σ P ℓ := by
   rw [decode_append]; rfl
 
@@ -393,7 +393,7 @@ theorem after_query_step {h : List Ev} {i : ℕ} {ps : List ℕ} {k : List (List
   rw [VerifierProgram.after_append_single _ ha]; simp [VerifierProgram.after]
 
 /-- **Consumption keeps the invariants**, for well-shaped words. -/
-theorem consume_ok {W : Digest → ℕ → ℕ → Word} (hW : ∀ r ht w, WellShaped w (W r ht w)) :
+theorem consume_ok {W : Digest256 → ℕ → ℕ → Word} (hW : ∀ r ht w, WellShaped w (W r ht w)) :
     ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos), InfoOk P (h, pos) →
       ConsOk P ps (consume W h pos ps)
   | [], h, pos, hi => ⟨hi, fun hne ↦ absurd rfl hne⟩
@@ -622,7 +622,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## Freshness -/
@@ -643,7 +643,7 @@ theorem lookF_sqIn_of_fresh {ℓ : Log} {u : KeccakState} (hu : Fresh ℓ u) : l
 theorem fIns_append_inr (ℓ : Log) (s u : KeccakState) : fIns (ℓ ++ [.inr (s, u)]) = fIns ℓ ++ [s] := by
   simp [fIns]
 
-theorem fIns_append_inl (ℓ : Log) (p : Bytes × Digest) : fIns (ℓ ++ [.inl p]) = fIns ℓ := by
+theorem fIns_append_inl (ℓ : Log) (p : Bytes × Digest256) : fIns (ℓ ++ [.inl p]) = fIns ℓ := by
   simp [fIns]
 
 theorem fresh_of_not_badF {ℓ : Log} {s u : KeccakState} (h : ¬ BadF ℓ s u) :
@@ -738,7 +738,7 @@ theorem gv_fresh {ℓ : Log} {d : KeccakState} (hd : Fresh ℓ d) :
   | _, .commit _ _ _ => rfl
 
 /-- A hash entry leaves group values unchanged. -/
-theorem gv_append_inl (ℓ : Log) (e : Bytes × Digest) :
+theorem gv_append_inl (ℓ : Log) (e : Bytes × Digest256) :
     ∀ (d : KeccakState) (h : List Ev) (p : VerifierProgram Bool), gv D (ℓ ++ [.inl e]) d h p = gv D
         ℓ d h p
   | d, h, .sample k => by
@@ -817,7 +817,7 @@ noncomputable def gv1 (ℓ : Log) (u : KeccakState) : List Ev → VerifierProgra
   | h, .grind b k => esc D h (.grind b k)
   | h, .commit ht w k => esc D h (.commit ht w k)
 
-theorem gv1_append_inl (ℓ : Log) (e : Bytes × Digest) (u : KeccakState) :
+theorem gv1_append_inl (ℓ : Log) (e : Bytes × Digest256) (u : KeccakState) :
     ∀ (h : List Ev) (p : VerifierProgram Bool), gv1 D (ℓ ++ [.inl e]) u h p = gv1 D ℓ u h p
   | h, .sample k => gv_append_inl D ℓ e _ _ _
   | h, .query i ps k => by
@@ -967,7 +967,7 @@ noncomputable def term (ℓ : Log) : Shape × KeccakState → ℝ≥0∞
   | (.st h p pw, u) => ind (D h) * (powF pw u * stGv D ℓ pw u h p)
   | (.sq h p, u) => ind (D h) * gv1 D ℓ u h p
 
-theorem term_append_inl (ℓ : Log) (e : Bytes × Digest) (κ : Shape × KeccakState) :
+theorem term_append_inl (ℓ : Log) (e : Bytes × Digest256) (κ : Shape × KeccakState) :
     term D (ℓ ++ [.inl e]) κ = term D ℓ κ := by
   obtain ⟨s, u⟩ := κ
   cases s with
@@ -994,7 +994,7 @@ theorem pot_le_one (ℓ : Log) : pot D σ P ℓ ≤ 1 := by
   · exact le_rfl
   · exact min_le_left _ _
 
-theorem termSum_append_inl (ℓ : Log) (e : Bytes × Digest) :
+theorem termSum_append_inl (ℓ : Log) (e : Bytes × Digest256) :
     termSum D σ P (ℓ ++ [.inl e]) = termSum D σ P ℓ := by
   simp only [termSum, decode_append_inl]
   congr 1

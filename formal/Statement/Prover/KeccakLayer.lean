@@ -5,11 +5,10 @@ public import Statement.Prover.KeccakTables
 /-!
 # The Keccak prover: a layer
 
-One layer of the Keccak GKR (`verifyKeccakLayer`; `verify_layer`,
-`crates/verifier/src/keccak.rs`): the bits entering χ, the sixteen instances of a pack as a
-mask per position (`layerMasks`); `G`'s coefficients, χ's product of the embedded masks as a
-carry-less product (`gCoeffs`); the pack rounds and the position rounds on tables folded in place;
-the next claim through `keccakLinearTranspose`.
+One layer of the Keccak GKR (`verifyKeccakLayer`): the bits entering χ, the sixteen instances of
+a pack as a mask per position (`layerMasks`); `G`'s coefficients, χ's product of the embedded masks
+as a carry-less product (`gCoeffs`); the pack rounds and the position rounds on tables folded in
+place; the next claim through `keccakLinearTranspose`.
 -/
 
 @[expose] public section
@@ -197,16 +196,15 @@ def posFold (st : PosState) (c : E) : PosState :=
 
 /-! ## A layer -/
 
-/-- The verifier's batched weights (`keccak.rs`) from an equality table. -/
+/-- The verifier's batched weights from an equality table. -/
 def batchWeights (p : List E) (beta : E) : List E :=
   let e := eqTable p
   (List.range keccakBits).map fun j ↦
     e.getD j 0 + beta * (e.getD (keccakAlong j 4) 0 + beta * e.getD (keccakAlong j 3) 0)
 
 /-- **The honest prover of layer `d`** on the column `col` (the states `11 - d` rounds into each
-segment), from `claim`: `G`'s coefficients, a grind and `s` outside `K` (`grind_sample`, the
-prover's power basis needing it), the pack rounds, the position rounds, `t`, a grind and `β`, and
-the next claim. -/
+segment), from `claim`: `G`'s coefficients, a grind and `s` outside `K` (the prover's power basis
+needing it), the pack rounds, the position rounds, `t`, a grind and `β`, and the next claim. -/
 def layerProve (col : ℕ → K) (P d : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
   let masks := layerMasks col P (11 - d)
   (Script.sendList (gCoeffs P masks claim.point claim.weights)).bind fun _ ↦

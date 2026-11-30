@@ -27,29 +27,15 @@ theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
     (Tables.tableHeightsOf rowsN).length = 6 := by
   simp [Tables.tableHeightsOf, h, tableLogFloors]
 
-theorem colKappa_list : (List.range Tables.nCommittedCols).map
-    (fun c ↦ (Tables.colKappaSrc c, Tables.colKappaAdj c)) =
-    List.replicate 3 (1, 0) ++ [(0, 19), (7, 6)] ++ List.replicate 13 (2, 0) ++
-      List.replicate 13 (3, 0) ++ List.replicate 7 (4, 0) ++ List.replicate 14 (5, 0) ++
-      List.replicate 14 (6, 0) ++ List.replicate 28 (7, 0) := by decide
-
 /-- **The stack's total**, column by column. -/
 theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
       3 * 2 ^ lm + 2 ^ 19 + 64 * 2 ^ h5 + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
         14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5 := by
-  unfold Tables.stackTotal
-  rw [Tables.committedKappas_columnKappas lm _ rfl]
-  have e : (List.range Tables.nCommittedCols).map (fun c ↦
-      ([0, lm, h0, h1, h2, h3, h4, h5].getD (Tables.colKappaSrc c) 0 + Tables.colKappaAdj c)) =
-      ((List.range Tables.nCommittedCols).map
-        (fun c ↦ (Tables.colKappaSrc c, Tables.colKappaAdj c))).map
-        (fun p ↦ [0, lm, h0, h1, h2, h3, h4, h5].getD p.1 0 + p.2) := by
-    rw [List.map_map]; rfl
-  rw [e, colKappa_list]
-  simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-    List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, List.getD_cons_succ,
-    List.getD_cons_zero, smul_eq_mul, Nat.add_zero, pow_add]
+  unfold Tables.stackTotal Tables.committedKappas
+  rw [Tables.columnKappas_length]
+  unfold Tables.committedCols
+  rw [stackSum_columnKappas, pow_add]
   ring
 
 /-- The push side's total over its log-sizes, the `19` of the bytecode's block a variable `t`: the

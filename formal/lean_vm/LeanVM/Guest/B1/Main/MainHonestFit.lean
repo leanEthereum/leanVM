@@ -48,7 +48,7 @@ theorem forall₂_of_map_length : ∀ (l : List (List E)) (ss : List ℕ), l.map
     exact .cons h.1.le (forall₂_of_map_length l ss h.2)
 
 theorem length_daCells (c : DaClaim) : (daCells c).length = 3 := by
-  simp [daCells, B1.Digest.digestCells]
+  simp [daCells, digestCells]
 
 theorem length_claimCells (r p : BitVec 128) (m : BitVec 256) : (claimCells r p m).length = 4 := by
   simp [claimCells, cellsOfBytes, claimBytesOf, HashSig.littleEndianBytes]
@@ -62,7 +62,7 @@ theorem length_flatMap_const {α : Type} (l : List α) (f : α → List E) (k : 
       ih fun b hb => h b (List.mem_cons_of_mem _ hb), List.length_cons]
     ring
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 theorem length_hCover : (hCover s w).length = (hData seed s w).T := by
   simp only [hCover, hData, MainData.T, MainData.X, MainData.Y, List.length_append,
@@ -83,17 +83,17 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
     simp [hData, MainData.Y]
   · exact length_hCover
   · simp
-  · rw [length_flatMap_const _ _ 2 fun c _ => by simp [B1.Digest.digestCells]]
+  · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
-  · rw [length_flatMap_const _ _ 2 fun c _ => by simp [B1.Digest.digestCells]]
+  · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp [hData]
-  · rw [length_flatMap_const _ _ 24 fun c hc => by simp [DeferredBytecodeClaim.cells, hf c hc]]
+  · rw [length_flatMap_const _ _ 24 fun c hc => by simp [BytecodeClaim.cells, hf c hc]]
     simp [hData]
   · rw [length_flatMap_const _ _ 24 fun c hc => by
-      simp [DeferredBytecodeClaim.cells, Eq.trans (hsh c hc).2 hlog]]
+      simp [BytecodeClaim.cells, Eq.trans (hsh c hc).2 hlog]]
     simp [hData]
   · simp [hData]
-  · simp [DeferredBytecodeClaim.cells, Eq.trans hsd hlog]
+  · simp [BytecodeClaim.cells, Eq.trans hsd hlog]
 
 theorem hOwn_fit (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytecode seed s w)
     (hf : FreshShaped w) :
@@ -136,8 +136,8 @@ theorem raw_le_table {α W : Type} [BEq α] [LawfulBEq α] (D : List α) (R : Li
 
 /-! ## The published DA digest -/
 
-theorem digestCells_zero : B1.Digest.digestCells zeroDigest = [0, 0] := by
-  simp [B1.Digest.digestCells, digestHalves, zeroDigest]
+theorem digestCells_zero : digestCells zeroDigest = [0, 0] := by
+  simp [digestCells, digestHalves, zeroDigest]
   exact zero_eq_ofLimbs.symm
 
 theorem daPick_le : daPick s w ≤ w.children.length := by
@@ -191,19 +191,19 @@ theorem daCells_bytes (c : DaClaim) :
       List.replicate 16 0 := by
   have e0 : Keccak.cellBytes (0 : E) = List.replicate 16 0 := by decide +kernel
   rw [digestBytes_eq_cells]
-  simp only [daCells, B1.Digest.digestCells, cellsBytes, List.cons_append, List.nil_append,
+  simp only [daCells, digestCells, cellsBytes, List.cons_append, List.nil_append,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, e0, List.append_assoc]
   rfl
 
 /-- A run of digests' cells: digest `k`'s at `2k`. -/
-theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest}
-    (h : ReadsAt rd p (L.flatMap B1.Digest.digestCells)) {k : ℕ} (hk : k < L.length) :
-    ReadsAt rd (p * gen ^ (2 * k)) (B1.Digest.digestCells (L.getD k 0)) := by
+theorem readsAt_digests {rd : Reader} {p : E} {L : List Digest256}
+    (h : ReadsAt rd p (L.flatMap digestCells)) {k : ℕ} (hk : k < L.length) :
+    ReadsAt rd (p * gen ^ (2 * k)) (digestCells (L.getD k 0)) := by
   have hL : L = L.take k ++ L[k] :: L.drop (k + 1) := by simp
   rw [hL, List.flatMap_append, List.flatMap_cons, B1.Digest.readsAt_append,
     B1.Digest.readsAt_append] at h
-  have hlen : ((L.take k).flatMap B1.Digest.digestCells).length = 2 * k := by
-    rw [length_flatMap_const _ _ 2 fun c _ => by simp [B1.Digest.digestCells]]
+  have hlen : ((L.take k).flatMap digestCells).length = 2 * k := by
+    rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
     simp; omega
   rw [List.getD_eq_getElem _ _ hk, ← hlen]
   exact h.2.1
@@ -267,7 +267,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
       ((hOwn seed s w).getD i []) := fun i hi =>
     by rw [gen_pow_eq_ofK]; exact hM _ (mem_bufL_getD hlen (by simp [mSizes]; omega))
   have hD : ReadsAt rd (gen ^ ((mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD 4 0))
-      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells) :=
+      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) :=
     hR 4 (by omega)
   have hdig := daPick_digest hr
   obtain ⟨-, hda, -, hz⟩ := hr
@@ -294,7 +294,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     | some p =>
       have e1 : hOwnDa w = daClaimDigest p.1 := by simp [hOwnDa, hw]
       have e2 : MainIn.ownDa ((hData seed s w).toIn fs fp) =
-          B1.Digest.digestCells (keccak256 (cellsBytes (daCells p.1 ++ [0]))) := by
+          digestCells (keccak256 (cellsBytes (daCells p.1 ++ [0]))) := by
         simp [MainIn.ownDa, hData, MainData.toIn, hw]
       rw [e1, daClaimDigest, ← daCells_bytes] at this
       rw [e2]; exact this
@@ -313,7 +313,7 @@ theorem hMainMem (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation bytec
     have hz' : s.deferredClaim.bytecodePoint = List.replicate (Nat.log2 bytecode.length) 0 := hz
     rw [hlog] at hz'
     have := hR 9 (by omega)
-    simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, DeferredBytecodeClaim.cells, hz'] at this
+    simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero, BytecodeClaim.cells, hz'] at this
     exact this
 end
 end LeanVM.Guest.B1.Main

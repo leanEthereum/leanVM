@@ -9,6 +9,7 @@ import LeanVM.Guest.Data.Names
 import LeanVM.Guest.Mode.JumpTables
 import LeanVM.Guest.EndFinal
 import LeanVM.Guest.EndRpm
+import LeanVM.Facts.BytecodeShape
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Check
 import LeanVM.Guest.Hints
@@ -283,7 +284,7 @@ end LeanVMTests.Guest.Bytecode
 
 end
 
--- tests/LeanVMTests/Guest/DecodeNoChoice.lean
+-- The decoder chooses nothing
 section
 
 /-!
@@ -434,9 +435,9 @@ open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 
 /-! ## The statements, as the specification states them -/
 
-example : MemoryGuestKnowledge guestProgram decode := guest_knowledge
+example : MemoryGuestKnowledge decode := guest_knowledge
 
-example : MemoryAggregateSound guestProgram decode transcriptExtractor := aggregate_sound_outer
+example : MemoryAggregateSound decode transcriptExtractor := aggregate_sound_outer
 
 /-- The decoder reads the seed and the statement off `main`'s frame, through the index of the
 memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
@@ -597,7 +598,7 @@ def signature : LeanXmss.Signature :=
   ⟨⟨0x10002, by decide⟩, fun l ↦ ⟨BitVec.ofNat 128 (l.val + 7), fun i ↦ BitVec.ofNat 128 i.val,
     fun i ↦ BitVec.ofNat 128 (100 + i.val)⟩⟩
 
-def seed : Digest := keccak256 [1, 2, 3]
+def seed : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
@@ -678,6 +679,7 @@ section
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
+open LeanVM.Protocol.Verifier
 
 /-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -749,14 +751,14 @@ def emptyStatement (v : E) : NodeStatement :=
 
 /-- A witness holds the empty statement, whatever the seed and the deferred value: its digest
 ranges over a seed and a field element, so almost every public input is one's. -/
-example (seed : Digest) (v : E) (hints : BatchingHints) :
+example (seed : Digest256) (v : E) (hints : BatchingHints) :
     ∃ w, NodeRelation bytecode seed (emptyStatement v) w := by
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
   refine ⟨⟨by simp, by simp, by simp [emptyStatement], by simp [emptyStatement]⟩,
     by simp [emptyStatement], by simp, ?_⟩
-  simp [emptyStatement, DeferredBytecodeClaim.HasZeroPoint, hlog]
+  simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
 end
 

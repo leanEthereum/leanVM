@@ -1,0 +1,79 @@
+import LeanVM.Ram.Compile
+
+/-!
+# Tests: the statement's cost machine
+
+The machine is trusted (`Statement/CostMachine.lean`), so its prices are pinned on sample values:
+
+* each operation's result and price, in 64-bit limbs;
+* programs: the input preceded by its length, `load`/`store` priced by the address, a loop,
+  a run that never stops, a jump past the end stopping it, and `outputWithin` at its size and
+  budget and one below each;
+* a compiled program (`Ram.compile`) run end to end.
+-/
+
+namespace LeanVMTests.Statement.Machine
+
+open LeanVM.CostMachine
+
+/-! ## Limbs and operations -/
+
+#guard limbs 0 == 1
+#guard limbs (2 ^ 64 - 1) == 1
+#guard limbs (2 ^ 64) == 2
+#guard limbs (2 ^ 128) == 3
+
+#guard (Op.add.eval (2 ^ 64 - 1) 1, Op.add.price (2 ^ 64 - 1) 1) == (2 ^ 64, 2)
+#guard (Op.sub.eval 3 5, Op.sub.price 3 5) == (0, 1)
+#guard (Op.mul.eval (2 ^ 64) (2 ^ 128), Op.mul.price (2 ^ 64) (2 ^ 128)) == (2 ^ 192, 6)
+#guard (Op.div.eval 17 5, Op.div.price 17 5) == (3, 1)
+#guard Op.div.eval 5 0 == 0
+#guard (Op.and.eval 12 10, Op.xor.eval 12 10) == (8, 6)
+#guard (Op.shiftLeft.eval 1 128, Op.shiftLeft.price 1 128) == (2 ^ 128, 3)
+#guard (Op.shiftRight.eval (2 ^ 128) 127, Op.shiftRight.price (2 ^ 128) 127) == (2, 3)
+-- The carry-less product: `(x + 1)·(x + 1) = x^2 + 1`.
+#guard (Op.carrylessMultiply.eval 3 3, Op.carrylessMultiply.price 3 3) == (5, 1)
+#guard Op.carrylessMultiply.price (2 ^ 63) 2 == 2
+-- A comparison pays its shorter operand's limbs.
+#guard (Op.lessThan.eval 9 8, Op.lessThan.price (2 ^ 128) 1) == (0, 1)
+
+/-! ## Programs -/
+
+-- Size `3`, price `2`.
+#guard outputWithin [.const 5 7, .output 5] 3 2 [] == some [7]
+#guard outputWithin [.const 5 7, .output 5] 2 2 [] == none
+#guard outputWithin [.const 5 7, .output 5] 3 1 [] == none
+
+-- The input's length first, then `0` once it is exhausted.
+#guard outputWithin [.input 1, .input 2, .input 3, .output 1, .output 2, .output 3] 100 100 [9] ==
+  some [1, 9, 0]
+
+-- At address `2^64`, a `store` and a `load` cost `2` each: price `7`, size `10`.
+def memory : Program := [.const 0 (2 ^ 64), .const 1 5, .store 0 1, .load 2 0, .output 2]
+#guard outputWithin memory 10 7 [] == some [5]
+#guard outputWithin memory 10 6 [] == none
+#guard outputWithin memory 9 7 [] == none
+
+-- `m[0]` counts down from `3`, jumping back to `pc = m[2] = 3`: price `10`, size `12`.
+def countdown : Program :=
+  [.const 0 3, .const 1 1, .const 2 3, .op .sub 0 0 1, .jumpIf 0 2, .output 0]
+#guard outputWithin countdown 12 10 [] == some [0]
+#guard outputWithin countdown 12 9 [] == none
+
+-- A jump back to `pc = m[1] = 0` forever outputs nothing.
+#guard outputWithin [.const 0 1, .jumpIf 0 1] 100 1000 [] == none
+
+-- A jump past the last instruction stops the run.
+#guard outputWithin [.const 0 1, .const 1 100, .jumpIf 0 1, .output 0] 100 3 [] == some []
+
+/-! ## A compiled program -/
+
+open LeanVM.Ram LeanVM.Ram.Lang in
+/-- Function `0` returns the list `[7, 8]`: size `137`, price `88` on a two-number input. -/
+def compiled : Program := compile (MachineProgram.ofList [(0, .literal (encodeValue [7, 8]))])
+
+#guard outputWithin compiled 137 88 [4, 5] == some [7, 8]
+#guard outputWithin compiled 136 88 [4, 5] == none
+#guard outputWithin compiled 137 87 [4, 5] == none
+
+end LeanVMTests.Statement.Machine

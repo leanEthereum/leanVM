@@ -14,6 +14,7 @@ import LeanDa.Commitment
 public import Common.WithHash
 public import LeanVM.Guest.AcceptableChild
 public import LeanDa.WithHash
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # The guest's deployed definitions are the forms with a hash
@@ -87,7 +88,7 @@ theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof)
   simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
     keccak256With_keccakF1600]
 
-theorem Limits.climbTo_eq_withHash (node : Digest) (q : ℕ) (path : List Digest) :
+theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
     Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by
   rw [Limits.climbTo, climb_eq_withHash, keccak256With_keccakF1600]
 

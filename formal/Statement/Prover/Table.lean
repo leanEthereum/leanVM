@@ -66,7 +66,7 @@ def Cubic.add (a b : Cubic) : Cubic :=
 /-! ## A table's polynomial -/
 
 /-- `JUMP`'s constraints batched by `cp`, as monomials: `cp₀·(b + cond·w) + cp₁·cond·(b + 1)`
-(`jump_constraints`, `crates/verifier/src/layout.rs`; `jumpConstraints`). -/
+(`jumpConstraints`). -/
 def jumpTerms (cp : List E) : List (List ℕ × E) :=
   let c := columnIndexByName jumpColumns
   [([c "b"], cp.getD 0 0), ([c "v_cond", c "w"], cp.getD 0 0),
@@ -161,12 +161,10 @@ def finalEvals (F : Array (Array E)) : List E :=
 def tableEvals (st : TableState) : List E :=
   (List.range 6).flatMap fun t ↦ finalEvals (st.cols.getD t #[])
 
-/-- The number of powers of `ξ`: the constraints' and one per side (`n_xi_powers`,
-`crates/lean_vm_core/src/cpu/mod.rs`; `crates/verifier/src/lib.rs`). -/
+/-- The number of powers of `ξ`: the constraints' and one per side. -/
 def xiCount : ℕ := (tables.map Table.nConstraints).sum + nTrees
 
-/-- The constraint powers of `ξ` and its form powers, one per side
-(`crates/verifier/src/lib.rs`). -/
+/-- The constraint powers of `ξ` and its form powers, one per side. -/
 def xiPowers (xi : E) : List E × List E :=
   let nc := (tables.map Table.nConstraints).sum
   ((powers xi xiCount).take nc, (powers xi xiCount).drop nc)

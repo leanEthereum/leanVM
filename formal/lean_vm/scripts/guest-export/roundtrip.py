@@ -1,7 +1,7 @@
 """Check the exported Lean bytecode against leanVM's own disassembly of the deployed guest.
 
 Usage: python3 -I roundtrip.py <lean_vm dir> <disasm.txt>, the dump from
-`DBG_DISASM=<disasm.txt> guest-export <lean_vm dir> --check`.
+`DBG_DISASM=<disasm.txt> guest-export <lean_vm dir> --check`; `regen-guest.sh`'s export step runs it.
 
 Parses `Statement/Data/Bytecode*.lean` (every block, and the statement's `blocks`) and
 `LeanVM/Guest/Data/Functions.lean` (the function table over them), checks that the statement's blocks are
@@ -15,23 +15,30 @@ import sys
 from pathlib import Path
 
 data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
+
+
+def offset_form(line):
+    """The statement's `.xor (a i) (a j) (a l)`, `.setConstant (a o) (k k0 k1)`, ... in offset syntax:
+    `.xor i j l`, `.set o k0 k1`, ..."""
+    line = re.sub(r"!\[a (\d+), a (\d+), a (\d+), a (\d+)\]", r"\1 \2 \3 \4", line)
+    line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
+    return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
+
+
 bc = data / "../Statement/Data"
 
 chunks = {}
 fns = []
 for path in sorted(bc.glob("Bytecode*.lean")):
     text = path.read_text()
-    for m in re.finditer(r"def (f\d+c\d+) : List OffsetInstruction := \[\n(.*?)\]\n", text, re.S):
-        chunks[m.group(1)] = [l.strip().rstrip(",") for l in m.group(2).splitlines() if l.strip()]
-    for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', text):
-        fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
-                    [c.strip() for c in m.group(5).split(",") if c.strip()]))
+    for m in re.finditer(r"def (f\d+c\d+) : List LeanIsaInstruction := \[\n(.*?)\]\n", text, re.S):
+        chunks[m.group(1)] = [offset_form(l.strip().rstrip(",")) for l in m.group(2).splitlines() if l.strip()]
 ftext = (data / "LeanVM/Guest/Data/Functions.lean").read_text()
 for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  ⟨"([A-Za-z0-9_]+)", (\d+), (\d+), \[([^\]]*)\]⟩', ftext):
     fns.append((int(m.group(1)), m.group(2), int(m.group(3)), int(m.group(4)),
-                [c.strip() for c in m.group(5).split(",") if c.strip()]))
+                [c.strip().removeprefix("Offsets.") for c in m.group(5).split(",") if c.strip()]))
 table = ftext
-blocks = re.findall(r"f\d+c\d+", re.search(r"def blocks : List \(List OffsetInstruction\) := \[(.*?)\]",
+blocks = re.findall(r"f\d+c\d+", re.search(r"def blocks : List \(List LeanIsaInstruction\) := \[(.*?)\]",
                     (bc / "Bytecode.lean").read_text(), re.S).group(1))
 log_size = int(re.search(r"def logSize : ℕ := (\d+)", table).group(1))
 code_len = int(re.search(r"def codeLen : ℕ := (\d+)", table).group(1))

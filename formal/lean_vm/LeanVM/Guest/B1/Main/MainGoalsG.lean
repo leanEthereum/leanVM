@@ -38,7 +38,7 @@ open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
-variable {bytecode : List K} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {bytecode : List K} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-! ## Bounds -/
 

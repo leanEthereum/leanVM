@@ -45,7 +45,7 @@ theorem vs_hon_ptrs {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E
 /-- **The honest valuation pops the child's stream and heights**, then its callees' entries: on a memory holding
 the own buffers, a valid `verify_sub` node of `vsσ` pops `childHints`, stream by stream, given its
 `certify_placement`, `verify_tables` and `open_stacked` callees pop theirs. -/
-theorem vs_hon_child_pops {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+theorem vs_hon_child_pops {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
     {rd : Reader} {args : List E} (hl : args.length = 6) (b : ℕ) (outs : List (List E × Main.Layout))
     (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
     {bufs : List ℕ} {kids : List Memory.Tree} {args' rets : List E}

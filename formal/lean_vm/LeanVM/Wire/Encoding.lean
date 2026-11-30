@@ -110,13 +110,13 @@ def readWords (count : ℕ) (input : Bytes) : Option (List K × Bytes) :=
     ((List.range count).map fun i ↦ K.ofLane (KeccakHash.littleEndianLane head i), rest)
 
 /-- `Reader::hash`: a digest, its 32 bytes. -/
-def readDigest (input : Bytes) : Option (Digest × Bytes) :=
+def readDigest (input : Bytes) : Option (Digest256 × Bytes) :=
   (readBytes 32 input).map fun (head, rest) ↦
     (#v[KeccakHash.littleEndianLane head 0, KeccakHash.littleEndianLane head 1,
       KeccakHash.littleEndianLane head 2, KeccakHash.littleEndianLane head 3], rest)
 
 /-- `count` digests, in order. -/
-def readDigests : (count : ℕ) → Bytes → Option (List Digest × Bytes)
+def readDigests : (count : ℕ) → Bytes → Option (List Digest256 × Bytes)
   | 0, input => some ([], input)
   | count + 1, input => do
     let (digest, input) ← readDigest input
@@ -134,7 +134,7 @@ def readRows (rowWords : ℕ) : (count : ℕ) → Bytes → Option (List (List K
 /-- The siblings a phase carries, from level `level` up for `remaining` levels: at each level, the
 sibling of each node of `carriedSiblings` in order, keyed by its node (`wire.rs`). -/
 def readCarriedSiblings (positions : List ℕ) :
-    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest)) × Bytes)
+    (level remaining : ℕ) → Bytes → Option (List (List (ℕ × Digest256)) × Bytes)
   | _, 0, input => some ([], input)
   | level, remaining + 1, input => do
     let carried := carriedSiblings (levelNodes positions level)
@@ -157,7 +157,7 @@ structure PrunedPhase where
   /-- The leaf at each distinct position, whole. -/
   leaves : List (List K)
   /-- Level by level from the leaves, the siblings the phase carries, keyed by their node. -/
-  carried : List (List (ℕ × Digest))
+  carried : List (List (ℕ × Digest256))
 
 /-- `read_phase` up to the hashing (`wire.rs`): the queries' count, at most
 `wireMaxQueries`, and positions; the height, the leaf width and the row width; refused unless the
@@ -211,9 +211,9 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 digests and the siblings the phase carries at the level: each node's sibling, the level's node at
 `node ^^^ 1` if there is one, else the carried one; and the parents ascending, each hashed once, at
 its first child, the left child's digest first (`hash_pair`). -/
-def climbLevel (nodes carried : List (ℕ × Digest)) :
-    m (List (ℕ × Digest) × List (ℕ × Digest)) := do
-  let siblingOf (node : ℕ) : Digest :=
+def climbLevel (nodes carried : List (ℕ × Digest256)) :
+    m (List (ℕ × Digest256) × List (ℕ × Digest256)) := do
+  let siblingOf (node : ℕ) : Digest256 :=
     ((nodes.lookup (node ^^^ 1)).orElse fun _ ↦ carried.lookup node).getD default
   let firstChildren := nodes.filter fun (node, _) ↦ node % 2 = 0 ∨ (node ^^^ 1) ∉ nodes.map (·.1)
   let parents ← firstChildren.mapM fun (node, digest) ↦ do
@@ -225,7 +225,7 @@ def climbLevel (nodes carried : List (ℕ × Digest)) :
 
 /-- Climb the levels from the nodes of the lowest, the carried siblings level by level: each
 level's siblings keyed by their node. -/
-def climbLevels : List (List (ℕ × Digest)) → List (ℕ × Digest) → m (List (List (ℕ × Digest)))
+def climbLevels : List (List (ℕ × Digest256)) → List (ℕ × Digest256) → m (List (List (ℕ × Digest256)))
   | [], _ => pure []
   | carried :: above, nodes => do
     let (siblings, parents) ← climbLevel π nodes carried

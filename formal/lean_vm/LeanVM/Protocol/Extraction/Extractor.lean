@@ -14,7 +14,7 @@ public import Statement.Prover.Witness
 # The knowledge extractor's pieces
 
 The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AS/Lite.lean`,
-`LeanVM.transcriptExtractor`, `Cost/AS/End.lean`) is built from and proved against. They read
+`LeanVM.transcriptExtractor`, `Ram/End/Extractor.lean`) is built from and proved against. They read
 the statement (the program, its bytecode and the public input), the proof and the Keccak-256
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.
@@ -87,35 +87,36 @@ def bytesLanes : ℕ → Bytes → List UInt64
   | L + 1, b => bytesWord b :: bytesLanes L (b.drop 8)
 
 /-- The digest of the first 32 bytes (the inverse of `digestBytes`). -/
-def bytesDigest (b : Bytes) : Digest := Vector.ofFn fun i : Fin 4 ↦ (bytesLanes 4 b).getD i.val 0
+def bytesDigest (b : Bytes) : Digest256 := Vector.ofFn fun i : Fin 4 ↦ (bytesLanes 4 b).getD i.val 0
 
 /-- The `w` words of `K` of the first `8w` bytes (the inverse of `flatMap kBytes`). -/
 def bytesWords (w : ℕ) (b : Bytes) : List K := (bytesLanes w b).map K.ofLane
 
 /-- The two children of a node, from the 64 bytes it hashes. -/
-def splitNode (b : Bytes) : Digest × Digest := (bytesDigest b, bytesDigest (b.drop 32))
+def splitNode (b : Bytes) : Digest256 × Digest256 := (bytesDigest b, bytesDigest (b.drop 32))
 
 /-- The answered pairs `(x, answers x)` of the keys, one call of `answers` per key. -/
-def answerPairs (answers : Bytes → Option Digest) (keys : List Bytes) : List (Bytes × Digest) :=
+def answerPairs (answers : Bytes → Option Digest256) (keys : List Bytes) :
+    List (Bytes × Digest256) :=
   keys.filterMap fun x ↦ (answers x).map (x, ·)
 
 /-- The byte string of length `len` answered by `d`, if exactly one is; `none` otherwise. -/
-def preimage (pairs : List (Bytes × Digest)) (d : Digest) (len : ℕ) : Option Bytes :=
-  let hit : Bytes × Digest → Bool := fun p ↦
+def preimage (pairs : List (Bytes × Digest256)) (d : Digest256) (len : ℕ) : Option Bytes :=
+  let hit : Bytes × Digest256 → Bool := fun p ↦
     decide (p.2.toList = d.toList) && decide (p.1.length = len)
   match pairs.find? hit with
   | none => none
   | some p => if pairs.all (fun p' ↦ !hit p' || decide (p'.1 = p.1)) then some p.1 else none
 
 /-- The leaf under a digest: the `w` words of its preimage of `8w` bytes, zeros if there is none. -/
-def leafOf (pairs : List (Bytes × Digest)) (w : ℕ) (d : Digest) : List K :=
+def leafOf (pairs : List (Bytes × Digest256)) (w : ℕ) (d : Digest256) : List K :=
   match preimage pairs d (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
 /-- The `2^h` leaves under the digest `d` at height `h`, left to right: a node's children are the
 halves of its 64-byte preimage; zero leaves under a node without one. -/
-def subtreeLeaves (pairs : List (Bytes × Digest)) (w : ℕ) : ℕ → Digest → Array (List K)
+def subtreeLeaves (pairs : List (Bytes × Digest256)) (w : ℕ) : ℕ → Digest256 → Array (List K)
   | 0, d => #[leafOf pairs w d]
   | h + 1, d =>
     match preimage pairs d 64 with
@@ -124,7 +125,7 @@ def subtreeLeaves (pairs : List (Bytes × Digest)) (w : ℕ) : ℕ → Digest �
 
 /-- **The committed leaves**: the `2^height` leaves of `width` words under `root`, read off the
 answers to the keys. -/
-def committedLeaves (answers : Bytes → Option Digest) (keys : List Bytes) (root : Digest)
+def committedLeaves (answers : Bytes → Option Digest256) (keys : List Bytes) (root : Digest256)
     (height width : ℕ) : Array (List K) :=
   subtreeLeaves (answerPairs answers keys) width height root
 
@@ -285,12 +286,12 @@ query absorbing the next block into the answer of the one before and each the qu
 fixed its edge (an edge first fixed by an inverse query extends no path), with the first four lanes
 of the path's last answer. -/
 def keccakEvaluationsOfTranscript (T : List (PermutationQuery KeccakState × KeccakState)) :
-    List (Bytes × Digest) :=
+    List (Bytes × Digest256) :=
   (T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩).spongePaths.filterMap fun p ↦
     (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]])
 
 /-- The Keccak-256 evaluation of `x` among the paths `P`, if `P` holds one. -/
-def lookupEvaluation (P : List (Bytes × Digest)) (x : Bytes) : Option Digest :=
+def lookupEvaluation (P : List (Bytes × Digest256)) (x : Bytes) : Option Digest256 :=
   (P.find? (·.1 = x)).map (·.2)
 
 end LeanVM

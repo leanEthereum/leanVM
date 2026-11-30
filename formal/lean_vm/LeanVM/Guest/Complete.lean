@@ -68,7 +68,7 @@ open scoped ENNReal
 @[expose] public section
 
 /-- `main`'s header: the public input's two words. -/
-abbrev hdrOf (d : Digest) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
+abbrev hdrOf (d : Digest256) : E × E := ((publicInputOf d).word0, (publicInputOf d).word1)
 
 /-! ## The budget -/
 

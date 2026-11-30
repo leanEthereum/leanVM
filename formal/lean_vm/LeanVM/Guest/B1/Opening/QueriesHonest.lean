@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # One query's honest values
@@ -101,9 +102,9 @@ pointer, the cap's and the flags' pointers (offset by the caller to the cap's le
 structure WD where
   s : Oq
   cd : ℕ
-  leaf : Digest
+  leaf : Digest256
   q : ℕ
-  sibs : List Digest
+  sibs : List Digest256
   bpv : E
   capv : E
   flagsv : E
@@ -127,7 +128,7 @@ abbrev pd : ℕ := w.s.pd
 def pc (k : ℕ) : E := pathCell w.sibs k
 
 /-- The node after `l` levels. -/
-def node (l : ℕ) : Digest := climbNode w.leaf w.q w.sibs l
+def node (l : ℕ) : Digest256 := climbNode w.leaf w.q w.sibs l
 
 /-- The cells level `l`'s permutation reads: the node and the sibling on the sides the position's
 bit names, the padding. -/
@@ -206,7 +207,7 @@ structure QD where
   pr : ℕ
   row : List K
   q : ℕ
-  sibs : List Digest
+  sibs : List Digest256
   bpv : E
   capv : E
   flagsv : E
@@ -293,7 +294,7 @@ def leafV (i : ℕ) : E :=
 def leafVals : List E := (List.range d.s.chainLen).map d.leafV
 
 /-- The leaf's digest. -/
-def leaf : Digest := merkleLeafDigest d.row
+def leaf : Digest256 := merkleLeafDigest d.row
 
 /-- **The query's honest walk.** -/
 def wd : WD := ⟨d.s, d.cd, d.leaf, d.q, d.sibs, d.bpv, d.capv, d.flagsv⟩

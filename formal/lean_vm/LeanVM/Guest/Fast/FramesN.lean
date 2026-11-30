@@ -12,8 +12,8 @@ callee's index and reads the frame through that function's certificate.
 * `frameVFastN pre states rd j`: the same lookup at `canonIndex j`; `frameVFastN_eq`: it is
   `frameVFast` at `canonIndex j`, for every `j`.
 
-Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the compiled chain
-(`Cost/Decoder/`) imports no soundness proof.
+Apart from `Fast/Decode.lean` (the deployed decoder through it), so that the compiled decoder
+(`Ram/Decoder/`) imports no soundness proof.
 -/
 
 namespace LeanVM.Guest.Fast

@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.Child.Queries
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Facts.MerkleLeaf
 
 /-!
 # Honest openings agree
@@ -90,7 +91,7 @@ theorem climb_pathOfLevel_take :
 end Generic
 
 /-- The node at level `l` and position `j` of the tree of `word` (leaves at level `0`). -/
-def nodeAt (word : Word) : ℕ → ℕ → Digest
+def nodeAt (word : Word) : ℕ → ℕ → Digest256
   | 0, j => leafHash keccak256 (word j)
   | l + 1, j => nodeHash keccak256 (nodeAt word l (2 * j)) (nodeAt word l (2 * j + 1))
 
@@ -142,7 +143,7 @@ theorem heap_inj {a b j j' : ℕ} (hj : j < 2 ^ a) (hj' : j' < 2 ^ b)
   exact ⟨rfl, by omega⟩
 
 /-- **Every node an honest opening gives a digest** is the tree's node at its heap index. -/
-theorem nodeIs_honest {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {v : ℕ} {d : Digest}
+theorem nodeIs_honest {ht : ℕ} {word : Word} {q : ℕ} (hq : q < 2 ^ ht) {v : ℕ} {d : Digest256}
     (h : Limits.OpeningGivesNode ht (q, openingAt keccak256 ht word q) v d) :
     ∃ l ≤ ht, ∃ j < 2 ^ (ht - l), v = 2 ^ (ht - l) + j ∧ d = nodeAt word l j := by
   rcases h with ⟨l, hl, rfl, rfl⟩ | ⟨l, hl, rfl, rfl⟩

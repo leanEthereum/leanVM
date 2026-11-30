@@ -21,7 +21,7 @@ namespace Statement
 /-- **The end theorems**, for the extractor program and the guest decoder program, two cost-machine
 programs (`CostMachine.lean`) of the same type, so every use names them. -/
 structure Theorems
-    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.Cost.MachineProgram) : Prop where
+    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
   /-- leanVM is knowledge sound for the extractor the program computes (`LeanVm.lean`). -/
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)

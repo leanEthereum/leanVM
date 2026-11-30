@@ -154,7 +154,7 @@ def tracedKeccak (total logSteps : ℕ) (inst output : List E) :
 /-- `verifyExecution computedBytecodeValue`'s sequencing, each phase marked where the fuzz cuts the
 stream (the table sumcheck's end is the public input's start; the stack root and its
 out-of-domain sample are the fuzz's own phase, from the root's offset). -/
-def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Digest) : Traced Unit := do
+def tracedExecution (total : ℕ) (bytecode : List K) (publicInput : Digest256) : Traced Unit := do
   mark total "sizes"
   let (layout, logInverseRate) ← exec total (readAnnouncedSizes bytecode)
   exec total (commitStack layout.stackLog logInverseRate)

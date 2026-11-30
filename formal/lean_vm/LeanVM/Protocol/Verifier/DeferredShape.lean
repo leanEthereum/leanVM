@@ -41,7 +41,7 @@ namespace VerifierProgram
 variable {α : Type}
 
 /-- A program's successful run returns what the program may return. -/
-theorem returns_of_run (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) {p :
+theorem returns_of_run (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {p :
     VerifierProgram α} :
     ∀ {s : VerifierProgramState} {a : α} {s' : VerifierProgramState}, runWithHash H F p s = some (a, s') → Returns p a := by
   induction p with
@@ -89,7 +89,7 @@ theorem returns_of_run (H : Bytes → Id Digest) (F : KeccakState → Id KeccakS
     exact .query i ps rows (ih rows hk)
 
 /-- An accepted proof's program may return `true`. -/
-theorem returns_of_runProof (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
+theorem returns_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
     {seed : KeccakState} {π : Proof} (h : runProofWithHash H F P seed π = true) : Returns P true := by
   unfold runProofWithHash at h
   revert h
@@ -253,7 +253,7 @@ theorem readSizes_logBytecode {bytecode : List K} {x : Layout × ℕ}
   rw [readAnnouncedSizes_eq] at h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   have ho := (sizesOf_spec (returns_liftOption h)).layout
-  unfold buildLayout at ho
+  unfold buildLayout minLogMem maxLogMem at ho
   split at ho
   · simp at ho
   · next logLength hlog =>
@@ -290,7 +290,7 @@ theorem verifyBusBalance_bytecodePoint {c : BytecodeClaim} {layout : Layout} {b 
 
 /-- **The verifier's claims, of the verifier's shapes**: a run of the verifier on the claimed
 evaluator that may return makes claims of the lengths the program fixes. -/
-theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput : Digest}
+theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput : Digest256}
     {u : Unit} (h : VerifierProgram.Returns (verifyExecutionClaims (claimedBytecodeValue c) bytecode
         publicInput) u) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
@@ -304,7 +304,7 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
 
 /-- **An accepted proof's claims are of the verifier's shapes**: a proof the deferring verifier
 accepts claims the bytecode at a point of the bytecode's log-length. -/
-theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Digest} {c : BytecodeClaim}
+theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Digest256} {c : BytecodeClaim}
     {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
   rw [verifyDeferred_eq_withHash] at h

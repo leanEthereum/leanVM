@@ -94,7 +94,7 @@ namespace LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
 /-- `verify`, restated to compile with the copies. -/
-def verify.fast (bytecode : List K) (publicInput : Digest) (π : Proof) : Bool :=
+def verify.fast (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
   Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
       publicInput)
     (seed bytecode publicInput) π)

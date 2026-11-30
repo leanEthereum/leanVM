@@ -18,7 +18,7 @@ LeanDA (Benedikt Wagner's framework, ported and instantiated in `lean_da`) roots
 leaves `f 0 … f (2^d - 1)` as `merkleRoot H d f`, its nodes `H (pairBytes l r)`; the guest keeps
 a node as the two cells of its digest (`nodeCells`, `cellRoot`). With `H = Da.keccak256Bytes`:
 
-* `mRoot d g`: the tree of `Digest`s over the leaves `g i`; `toBytes_mRoot`: as LeanDA's bytes it
+* `mRoot d g`: the tree of `Digest256`s over the leaves `g i`; `toBytes_mRoot`: as LeanDA's bytes it
   is `merkleRoot keccak d (toBytes ∘ g)`; `cellRoot_mRoot`: as cells it is the guest's `cellRoot`;
 * `toList_toBytes`: LeanDA's digest bytes are this project's;
 * `treeRoot_range`: a tree built level by level (`LeanDa.treeRootWithHash`) has the root
@@ -36,33 +36,33 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
 
 /-! ## Bytes -/
 
-theorem toList_toBytes (d : Digest) : (LeanVM.Protocol.Digest.toBytes d).toList = digestBytes d := by
-  simp [LeanVM.Protocol.Digest.toBytes, Vector.toList]
+theorem toList_toBytes (d : Digest256) : (LeanVM.Protocol.Digest256.toBytes d).toList = digestBytes d := by
+  simp [LeanVM.Protocol.Digest256.toBytes, Vector.toList]
 
 /-! ## Trees of digests -/
 
 /-- One level up a tree of digests. -/
-def upD (g : ℕ → Digest) (i : ℕ) : Digest := keccak256 (digestBytes (g (2 * i)) ++ digestBytes (g (2 * i + 1)))
+def upD (g : ℕ → Digest256) (i : ℕ) : Digest256 := keccak256 (digestBytes (g (2 * i)) ++ digestBytes (g (2 * i + 1)))
 
 /-- The root of the tree of digests over the leaves `g 0 … g (2^d - 1)`. -/
-def mRoot : ℕ → (ℕ → Digest) → Digest
+def mRoot : ℕ → (ℕ → Digest256) → Digest256
   | 0, g => g 0
   | d + 1, g => mRoot d (upD g)
 
-theorem toBytes_mRoot : ∀ (d : ℕ) (g : ℕ → Digest),
-    LeanVM.Protocol.Digest.toBytes (mRoot d g) = LeanDa.merkleRootWithHash LeanVM.Da.keccak256Bytes d (LeanVM.Protocol.Digest.toBytes ∘ g)
+theorem toBytes_mRoot : ∀ (d : ℕ) (g : ℕ → Digest256),
+    LeanVM.Protocol.Digest256.toBytes (mRoot d g) = LeanDa.merkleRootWithHash LeanVM.Da.keccak256Bytes d (LeanVM.Protocol.Digest256.toBytes ∘ g)
   | 0, _ => rfl
   | d + 1, g => by
     rw [mRoot, toBytes_mRoot d, LeanDa.merkleRootWithHash]
     congr 1
 
-theorem nodeCells_scalars (a b : Digest) :
+theorem nodeCells_scalars (a b : Digest256) :
     nodeCells (digestHalves a) (digestHalves b) =
       digestHalves (keccak256 (digestBytes a ++ digestBytes b)) := by
   rw [nodeCells, digestBytes_eq_cells, digestBytes_eq_cells]
   simp [cellsBytes]
 
-theorem cellLevel_scalars (d : ℕ) (g : ℕ → Digest) :
+theorem cellLevel_scalars (d : ℕ) (g : ℕ → Digest256) :
     cellLevel ((List.range (2 ^ (d + 1))).map fun i => digestHalves (g i)) =
       (List.range (2 ^ d)).map fun i => digestHalves (upD g i) := by
   have hlen : 2 ^ (d + 1) / 2 = 2 ^ d := by rw [pow_succ, Nat.mul_div_cancel _ (by norm_num)]
@@ -75,7 +75,7 @@ theorem cellLevel_scalars (d : ℕ) (g : ℕ → Digest) :
     List.getElem?_range h2, Option.map_some, Option.getD_some, upD, nodeCells_scalars]
 
 /-- **The guest's root of cell pairs is the root of the digests.** -/
-theorem cellRoot_mRoot : ∀ (d : ℕ) (g : ℕ → Digest),
+theorem cellRoot_mRoot : ∀ (d : ℕ) (g : ℕ → Digest256),
     cellRoot d ((List.range (2 ^ d)).map fun i => digestHalves (g i)) = digestHalves (mRoot d g)
   | 0, _ => rfl
   | d + 1, g => by

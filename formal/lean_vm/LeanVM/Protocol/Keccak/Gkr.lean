@@ -862,7 +862,7 @@ def gkrProg (h : ℕ) (inst output : List E) : VerifierProgram (List ColumnClaim
     committed >>= fun x ↦
   VerifierProgram.readScalar >>= fun word ↦
   VerifierProgram.require (x.2.1.headD 0 * word = x.2.2) >>= fun _ ↦
-  inputTail h claim [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ : ColumnClaim)]
+  inputTail h claim [(⟨qkeccak, inst ++ x.1, word⟩ : ColumnClaim)]
 
 /-- The grind before the segment and lane challenges, for six coordinates, is of zero bits:
 `verify_keccak` is `gkrProg`. -/
@@ -879,7 +879,7 @@ claim. -/
 theorem final_out (P : ℕ) (col : ℕ → K) {inst segment lanesPt output : List E}
     (hi : inst.length = P + 4) (committed : E) {slot : List E} (hslot : slot.length = 6)
     (word value : E)
-    (htrue : colTrue (P + 4) col ⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ slot, word⟩)
+    (htrue : colTrue (P + 4) col ⟨qkeccak, inst ++ slot, word⟩)
     (hc : ((foldAll slot (keccakSlotWeights (P + 4)
       (firstClaim inst segment lanesPt output committed) 1 1)).headD []).headD 0 * word = value) :
     value = Fo (P + 4) col inst segment lanesPt slot := by
@@ -887,7 +887,7 @@ theorem final_out (P : ℕ) (col : ℕ → K) {inst segment lanesPt output : Lis
   refine congrArg (HMul.hMul _) ?_
   obtain ⟨-, -, hv⟩ := htrue
   change word = _ at hv
-  rw [hv, List.take_append_drop, ← hslot, col_split hi, Qo, hslot]
+  rw [hv, ← hslot, col_split hi, Qo, hslot]
   rfl
 
 /-! ## The specification -/
@@ -920,7 +920,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
         committed >>= fun x ↦
       VerifierProgram.readScalar >>= fun word ↦
       VerifierProgram.require (x.2.1.headD 0 * word = x.2.2) >>= fun _ ↦
-      inputTail (P + 4) claim [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ : ColumnClaim)])
+      inputTail (P + 4) claim [(⟨qkeccak, inst ++ x.1, word⟩ : ColumnClaim)])
       (Doomed C (AliveC qk R P inst segment lanesPt output committed))
       (KeccakPost qk R P C) εmax 0 T :=
   have h0 : (0 : ℝ≥0∞) ≤ εmax := zero_le
@@ -959,7 +959,7 @@ noncomputable def midSpec (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
         (Pre := Doomed C (fun q ↦ x.2.2 = Fo (P + 4) (qk q) inst segment lanesPt x.1 ∧
             (ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q)))
         (Post := fun _ h ↦ Doomed C (fun q ↦ ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧
-          ((∀ c ∈ [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ : ColumnClaim)],
+          ((∀ c ∈ [(⟨qkeccak, inst ++ x.1, word⟩ : ColumnClaim)],
             colTrue (P + 4) (qk q) c) ∧ R q)) h)
         fun _ hd hcheck ↦ Doomed.mono hd fun q ⟨hct, hcol, hR⟩ ↦ ⟨by
           rw [hx.2] at hcheck

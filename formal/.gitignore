@@ -21,9 +21,9 @@ __pycache__/
 
 # What `lean_vm/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /Statement/Data/
-/lean_vm/LeanVM/Cost/DecoderTablesFirewall.lean
-/lean_vm/LeanVM/Cost/Decoder/GuestTables.lean
-/lean_vm/LeanVM/Cost/DecoderSize/Locs.lean
+/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean
+/lean_vm/LeanVM/Guest/DecoderTables/GuestTables.lean
+/lean_vm/LeanVM/Guest/DecoderTables/Locs.lean
 /lean_vm/LeanVM/Guest/Data/
 /lean_vm/LeanVM/Guest/Pack/
 /lean_vm/LeanVM/Guest/Checked/
@@ -107,7 +107,8 @@ __pycache__/
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/FDataD.lean
-/lean_vm/LeanVM/Cost/Decoder/GuestLanes.lean
+/lean_vm/LeanVM/Guest/DecoderTables/GuestLanes.lean
+/lean_vm/LeanVM/Guest/Sites/Cells.lean
 /lean_vm/LeanVM/Guest/Bridge/Align/
 /lean_vm/LeanVM/Guest/Bridge/AlignCtx/
 /lean_vm/LeanVM/Guest/Bridge/AllocChk/
