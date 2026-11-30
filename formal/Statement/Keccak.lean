@@ -80,7 +80,7 @@ def keccakRC : List UInt64 := RC.toList
 def keccakRho : List ℕ := RHO.toList.map UInt64.toNat
 
 /-- Where π moves lane `i < 25`: π, EthLib's `pi`, applied to the state whose lane `j` holds `j`,
-holds `i` at this index. -/
+holds `i` at this index. Its value at `i ≥ 25` is never read. -/
 def keccakPi (i : ℕ) : ℕ :=
   (stateOfEthLib (pi (stateToEthLib (Vector.ofFn fun j : Fin 25 ↦ j.val.toUInt64)))).toList.idxOf
     i.toUInt64
