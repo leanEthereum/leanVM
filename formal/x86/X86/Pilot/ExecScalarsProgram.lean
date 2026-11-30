@@ -11,6 +11,10 @@ public import X86.Pilot.ExecScalarsBackOk
 public import X86.Pilot.ExecScalarsJumpOk
 public import X86.Pilot.ExecScalarsDerefPost
 public import X86.Pilot.ExecScalarsDerefStep1
+public import X86.Pilot.ExecScalarsDerefAOk
+public import X86.Pilot.ExecScalarsDerefMOk
+public import X86.Pilot.ExecScalarsDerefC3
+public import X86.Code.F.Field_g_pow
 public import X86.Code.F.Cell
 public import X86.Code.F.Inv_2
 public import X86.Code.F.Field_mul
@@ -24,7 +28,8 @@ public import X86.Code.Placed
 The steps whose callees' contracts are proved, with them discharged: `SET`'s arm (`Mem::put` by `putSpec`,
 `bump_access_counts`), `XOR`'s (also `Mem::read` by `readSpec`), `MUL`'s (also `field::mul` by `fieldMul`, and the
 back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken), `JUMP`'s
-(`GPow::log_below` in the model's terms taken), `DEREF`'s after its two middle steps, and the row (`grow_amortized`,
+(`GPow::log_below` in the model's terms taken), `DEREF`'s but the `Cell` mode's link (`field::g_pow` by `fieldGPow`,
+`Mem::cell` by `memCell`; `note` and the `GPow`'s representation laws taken), and the row (`grow_amortized`,
 `memcpy`), libc's allocator succeeding.
 -/
 
@@ -76,13 +81,24 @@ theorem jumpOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc :
   ExecScalarsJumpOk.jumpOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc)
     (bumpAccessCounts h hlibc) hlog hlaw
 
-/-- **`DEREF`'s arm** in the program, given its two middle steps (`derefAddr`'s calls; the mode's write). -/
+/-- **`DEREF`'s arm** in the program, given `GPow::log_below`'s and `GPow::note`'s contracts in the model's terms,
+the model's laws (a log below its bound, `g_pow`, `K`'s product), the `GPow` representation's laws (`NoteLaw`,
+`PowLaw`) and the inlined `Mem::link` of the `Cell` mode. -/
 theorem derefOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hadd : ExecScalarsDerefStep1.DerefAddrOk GR X86.Code.F.Execute_execute_scalars.offset)
-    (hmode : ExecScalarsDerefDefs.DerefModeOk GR X86.Code.F.Execute_execute_scalars.offset) :
+    (hlog : ExecScalarsJumpDefs.LogSpec GR) (hlaw : ExecScalarsJumpDefs.LogLaw S)
+    (hgl : ExecScalarsDerefA.GPowLaw S) (hml : ExecScalarsDerefA.MulKLaw S) (hnote : ExecScalarsDerefM.NoteSpec GR)
+    (hnl : ExecScalarsDerefM.NoteLaw GR) (hpl : ExecScalarsDerefM.PowLaw GR)
+    (hlink : ExecScalarsDerefM.DerefLinkOk GR X86.Code.F.Execute_execute_scalars.offset) :
     DerefOk GR X86.Code.F.Execute_execute_scalars.offset :=
-  ExecScalarsDerefPost.derefOk GR (X86.Code.F.Execute_execute_scalars.placed h) (bumpAccessCounts h hlibc)
-    (ExecScalarsDerefStep1.derefPre GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc) hadd) hmode
+  have hp := X86.Code.F.Execute_execute_scalars.placed h
+  ExecScalarsDerefPost.derefOk GR hp (bumpAccessCounts h hlibc)
+    (ExecScalarsDerefStep1.derefPre GR hp (readSpec h hlibc)
+      (ExecScalarsDerefA.derefAddrOk GR hp hlog
+        (Spec.at_entry (X86.Code.F.Field_g_pow.placed h) X86.Code.F.Field_g_pow.entry_at (fieldGPow h)) hlaw hgl
+        hml))
+    (ExecScalarsDerefM.derefModeOk GR hp (putSpec h hlibc) hnote hnl hpl
+      (ExecScalarsDerefM.derefCellOk GR hp (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at
+        (memCell h)) (putSpec h hlibc) hlink))
 
 end
 

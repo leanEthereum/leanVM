@@ -123,6 +123,8 @@ structure DM (k : Nat) (m : MachineData) (s : StW S.G) (a1 a2 o3 md : Nat) (m1 :
   w416 : word st.data.dmem (at' (Fr m) 416) = BitVec.ofNat 64 a1
   w8 : word st.data.dmem (at' (Fr m) 8) = BitVec.ofNat 64 o3
   w16 : word st.data.dmem (at' (Fr m) 16) = BitVec.ofNat 64 md
+  jt : JtOk m
+  lt : s.pc < (ctx m).nops
 
 /-- **After the mode's write** (851): the `Mem` at `mq`, the `GPow` at `gq`; `a1` at frame word 416, `a2` in R12,
 `a3` at frame word 8, the `Mem`'s address in RBP, the cells' slots in R15. -/

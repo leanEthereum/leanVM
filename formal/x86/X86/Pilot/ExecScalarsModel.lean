@@ -295,18 +295,19 @@ def derefAddr (g : S.G) (pa : BitVec 64) (o2 : Nat) (p : W2) : Except FaultW (Na
   | (some b, g) => if b + o2 < maxCells then .ok (b + o2, g) else derefSlow S g pa o2 p
   | (none, g) => derefSlow S g pa o2 p
 
-/-- A `DEREF`'s write by its mode (`Cell` 0, `Pc` 1, `Fp` 2). -/
+/-- A `DEREF`'s write by its mode (`Cell` 0, `Pc` 1, `Fp` 2), dispatched as the binary does (a byte past the enum's
+reads as `Cell`). -/
 def derefMode (pc fp a2 a3 mode : Nat) (m : MemW) (g : S.G) : Except FaultW (MemW × S.G) :=
-  if mode = 0 then
-    if m.written a2 then (·, g) <$> m.putS a3 (m.get a2)
-    else if m.written a3 then (·, g) <$> m.putS a2 (m.get a3)
-    else .ok (m.link a2 a3, g)
+  if mode = 2 then
+    let g := S.note g fp
+    (·, g) <$> m.putS a2 (wOfK (S.pow g fp))
   else if mode = 1 then
     let g := S.note g (pc + 2)
     (·, g) <$> m.putS a2 (wOfK (S.pow g (pc + 2)))
   else
-    let g := S.note g fp
-    (·, g) <$> m.putS a2 (wOfK (S.pow g fp))
+    if m.written a2 then (·, g) <$> m.putS a3 (m.get a2)
+    else if m.written a3 then (·, g) <$> m.putS a2 (m.get a3)
+    else .ok (m.link a2 a3, g)
 
 /-- The result of an opcode's arm: its table, its row's access counts, the memory and `GPow` after, the next
 `(pc, fp)`. -/

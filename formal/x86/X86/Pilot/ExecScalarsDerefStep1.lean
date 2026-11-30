@@ -54,6 +54,8 @@ structure DA (k : Nat) (m : MachineData) (s : StW S.G) (a1 o3 md : Nat) (m1 : Me
   md8 : md < 256
   w8 : word st.data.dmem (at' (Fr m) 8) = BitVec.ofNat 64 o3
   w16 : word st.data.dmem (at' (Fr m) 16) = BitVec.ofNat 64 md
+  jt : JtOk m
+  lt : s.pc < (ctx m).nops
 
 /-- **From the pointer's read to the mode's dispatch**: `derefAddr`'s `log_below`, maybe `g_pow` and a second
 `log_below`. -/
@@ -141,7 +143,8 @@ theorem d1 {S : Sem} (GR : GRep S) {k : Nat} (hp : Placed code k) (hrd : ReadSpe
   have hp60 : s.pc + 1 < 2 ^ 32 := by
     rw [← hA.w60]
     exact wordN4_lt ((fr_map hs).1.of_kept bd.cf.kept |>.shift (o := 60) (n' := 4) (by decide))
-  refine ⟨hpc2, b2, d2, ?_, ?_, ?_, ⟨?_, ?_⟩, hA.ok, hp60, hrax2, hrdx2, ?_, ?_, ?_, ?_, ha, ?_, hmd, ?_, ?_⟩
+  refine ⟨hpc2, b2, d2, ?_, ?_, ?_, ⟨?_, ?_⟩, hA.ok, hp60, hrax2, hrdx2, ?_, ?_, ?_, ?_, ha, ?_, hmd, ?_, ?_, hA.jt,
+    hA.lt⟩
   · rw [reg, hcs .r14 rfl, hkp .r14 (by simp)]
     exact hA.r14
   · rw [cw 48 (by decide), ← f8_at hs 48, Match.word hm1 hwf (r := 0) (sz := 1752) (by rw [g2]; rfl) rfl (by decide),

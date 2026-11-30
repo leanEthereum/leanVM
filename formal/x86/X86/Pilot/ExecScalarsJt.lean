@@ -9,7 +9,7 @@ public import X86.Pilot.ExecScalarsCuts
 `.LJTI171_0`'s six words are the arms' labels and its 48 bytes data memory, from `ImageLoaded` (`jt_words`,
 `jt_map`); `field::mul`'s table is `G_SPILL` (`ImageFacts.fieldMul_table`). `jtOk_of` gives `JtOk` with the facts the
 image does not fix (the tables not wrapping, apart from the stack window, the registry and the program's bytes, the
-alignment) taken from the caller.
+alignment) taken from the caller; `g_pow`'s tables from `ImageFacts.gPow_tables`.
 -/
 
 namespace X86.Pilot.ExecScalarsJt
@@ -59,10 +59,14 @@ theorem jtOk_of (h : ImageLoaded m) (nw : NoWrap jtT 48) (w : Apart jtT 48 (Wn m
     (l32 : MemCell.lab.toNat + 24 ≤ 2 ^ 32) (lw : Apart MemCell.lab 24 (Wn m) nWn) (lg : Apart MemCell.lab 24 base size)
     (gnw : NoWrap F128Inv.G 16) (gal : F128Inv.G.toNat % 16 = 0) (gw : Apart F128Inv.G 16 (Wn m) nWn)
     (gg : Apart F128Inv.G 16 base size) (tnw : NoWrap F64Inv.T 128) (tw : Apart F64Inv.T 128 (Wn m) nWn)
-    (tg : Apart F64Inv.T 128 base size) : JtOk m :=
+    (tg : Apart F64Inv.T 128 base size) (lnw : NoWrap GPow.loT 524288) (hnw : NoWrap GPow.hiT 524288)
+    (pmnw : NoWrap GPow.mT 8) (lW : Apart GPow.loT 524288 (Wn m) nWn) (hW : Apart GPow.hiT 524288 (Wn m) nWn)
+    (pmW : Apart GPow.mT 8 (Wn m) nWn) (lG : Apart GPow.loT 524288 base size) (hG : Apart GPow.hiT 524288 base size)
+    (pmG : Apart GPow.mT 8 base size) (lh : Apart GPow.loT 524288 GPow.hiT 524288) : JtOk m :=
   ⟨jt_words h, jt_map h, nw, w, g, hdr, recs, (fieldMul_table h).1, mnw, mal, mw, mg, (fieldMul_table h).2,
     Loaded.bytesAt h (by decide +kernel), l32, lw, lg, Loaded.bytesAt h (by decide +kernel), gnw, gal, gw, gg,
-    Loaded.bytesAt h (by decide +kernel), tnw, tw, tg⟩
+    Loaded.bytesAt h (by decide +kernel), tnw, tw, tg, (gPow_tables h).1, (gPow_tables h).2,
+    Loaded.bytesAt h (by decide +kernel), lnw, hnw, pmnw, lW, hW, pmW, lG, hG, pmG, lh⟩
 
 end
 
