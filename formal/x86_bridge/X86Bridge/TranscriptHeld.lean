@@ -14,9 +14,8 @@ Two of the transcript's carried facts (bridge-post-requirements, item 13):
   (`prel_of_ground`), and `grind`'s contract leaves `PRelAt` of `grind`'s state (`grind_post_relAt`).
 * **A round's grind.** `add_round_poly`'s contract grinds zero bits (`RoundPoly.Post`); `formal/`'s round grinds
   `roundGrind mode coeffs`, zero for at most eight coefficients (`roundGrind_zero`), so `Script.grindBits` of it is
-  nothing (`grindBits_round`). Every sumcheck of `formal/`'s honest prover sends at most five coefficients a round
-  (the tables' four, the GKR's `2 ^ h + 1` with `h ≤ 2`, the bus', packing's and the openings' three, the positions'
-  four, WHIR's three).
+  nothing (`grindBits_round`), for any round of at most eight coefficients; that every sumcheck of `formal/`'s honest
+  prover sends at most eight a round is not proved here.
 -/
 
 @[expose] public section

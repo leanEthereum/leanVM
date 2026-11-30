@@ -2,6 +2,7 @@ module
 
 public import X86Bridge.EndModel
 public import X86Bridge.EndGate
+public import X86Bridge.WitDa
 public import X86.Pilot.SweepFVProgram
 public import X86.Pilot.EndAssume
 public import X86.Pilot.EndGateMem
@@ -16,8 +17,8 @@ guest's bytes, and `fvEndStatement` into `FvEndStatement`:
 
 * the precondition (`fvPre_of`): `End.Pre` and the assumptions give `FvPDefs.Pre` at the frame
   `kEnd = stackBytes - allocStackBytes` (the stack window above address 16 and the registry off address 8 from the
-  null page, `EndAssume.wLo_of_args`, `EndAssume.e8_of`), but for what `End.Args` does not state (`PreGap`: the
-  image apart from the writable ranges together), the node's stack `Kn`
+  null page, `EndAssume.wLo_of_args`, `EndAssume.e8_of`), the image apart from the writable ranges (`imgSep_of`, from
+  the closed fact `ImageEnds`), the node's stack `Kn`
   within the frame, the model's `count` the image's `g_pow` (`CountOk`), and the model's answer not `Error::Prove`
   (from `End.Pre` by `EndModel.fvModel_ne_prove`);
 * the postcondition (`endPost_of`): the model's answer is `fvProve`'s (`EndModel.fvModel_eq`), its codes kept
@@ -35,6 +36,7 @@ open X86 X86.Alloc X86.AllocModel X86.End X86.Pilot X86.Pilot.FvPModel
 open LeanVM LeanVM.Parameters LeanVM.Guest LeanVM.Prover.Exec
 open X86Bridge.EndOut (errOf code_errOf)
 open X86Bridge.EndModel (NodeRel DecodeOk fvModel_eq fvModel_ne_prove)
+open X86Bridge.Digest (DaPin)
 
 /-- The frame `leanvm_fv_prove`'s contract is taken at: the entry's stack but an allocator call's. -/
 def kEnd : Nat := stackBytes - allocStackBytes
@@ -61,12 +63,46 @@ section
 
 variable {hX : XHost} {hAl : AllocModel}
 
-/-- **What `FvPDefs.Pre` asks that `End.Pre` does not state.** -/
-structure PreGap {hX : XHost} {hAl : AllocModel} (K : Nat) (m : MachineData) : Prop where
-  imgSep : ADCallees.ImgApart (FvPDefs.wrL K m)
+/-- **Every image item ends below `2 ^ 64`**: a closed fact about the ingested image. -/
+def ImageEnds : Prop := X86.Code.image.All fun _ ds a => a + usizes ds < 2 ^ 64
+
+theorem apart_contra {a b q : BitVec 64} {n k : Nat} (ha : a.toNat + n ≤ 2 ^ 64) (hb : b.toNat + k ≤ 2 ^ 64)
+    (hap : Apart a n b k) (h1 : InRange a n q) (h2 : InRange b k q) : False := by
+  unfold InRange Apart at *
+  bv_omega
+
+/-- **The image is apart from the writable ranges** (`FvPDefs.Pre.imgSep`), from `End.Args`, `End.Assumptions` and
+`ImageEnds`. -/
+theorem imgSep_of {T : Target} {S K : Nat} {m : MachineData} (ha : Assumptions) (h : Args T S m)
+    (hT : T.image = X86.Code.image) (hK : K + allocStackBytes ≤ S) (hsmall : ImageEnds) :
+    ADCallees.ImgApart (FvPDefs.wrL K m) := by
+  rintro q ⟨l, ds, a, hf, hin⟩ ⟨r, hr, hrin⟩
+  have hb := h.atBinary
+  rw [hT] at hb
+  have hlab := DataTree.All.find hb hf
+  have hs := DataTree.All.find hsmall hf
+  have hlnat : (Labels.label l).toBitVec.toNat = a := by
+    rw [hlab, Int64.toBitVec_ofNat', BitVec.toNat_ofNat]; omega
+  have hnw : (Labels.label l).toBitVec.toNat + usizes ds ≤ 2 ^ 64 := by omega
+  have hst := h.stack
+  have hal := ha.allocStack
+  simp only [FvPDefs.wrL, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl | rfl
+  · have hap := DataTree.All.find (hT ▸ h.outImage) hf
+    exact apart_contra hnw h.outNw hap hin hrin
+  · have hap := DataTree.All.find (EndAssume.imgW_of_args ha h hT hK) hf
+    have hw : (MallocKit.W K m).toNat + (stack + K + 8) ≤ 2 ^ 64 := by
+      unfold MallocKit.W
+      rw [toNat_below (by have := hst.1; omega)]
+      have := hst.2.1
+      have := hst.1
+      omega
+    exact apart_contra hnw hw hap hin (by unfold InRange at hrin ⊢; simp only at hrin; omega)
+  · have hap := DataTree.All.find (hT ▸ h.gImage) hf
+    exact apart_contra hnw AllocModel.base_nw hap hin hrin
 
 /-- **The x86 side's open parts** at a host: the node's unproved callees (`NodeHyps`) and steps (`NodeSteps`),
-`leanvm_fv_prove`'s unproved steps (`FvLeft`), their stack sizes, and `PreGap` at every entry. -/
+`leanvm_fv_prove`'s unproved steps (`FvLeft`), their stack sizes. -/
 structure X86Open {hX : XHost} {hAl : AllocModel} (M : Ms) (K Kn Kc D : Nat) : Prop where
   node : NodeHyps M.F Kc
   kc : 328 ≤ Kc
@@ -74,7 +110,6 @@ structure X86Open {hX : XHost} {hAl : AllocModel} (M : Ms) (K Kn Kc D : Nat) : P
   kn : 1424 + Kc ≤ Kn
   left : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc
   d : poolStackBytes ≤ D
-  gap : ∀ m, End.Pre (fvTarget Decode.guestBytes) stackBytes m → @PreGap hX hAl K m
 
 theorem fnsOk_of {F : NodeAggModel.Fns} {m : MachineData} (hC : CountOk F) (hi : X86.Code.ImageLoaded m) :
     NodeAggDefs.FnsOk m F where
@@ -89,7 +124,7 @@ theorem fnsOk_of {F : NodeAggModel.Fns} {m : MachineData} (hC : CountOk F) (hi :
 /-- **`FvPDefs.Pre` from `End.Pre`** at the frame `kEnd`. -/
 theorem fvPre_of {M : Ms} {Kn : Nat} {m : MachineData} (ha : Assumptions)
     (hp : End.Pre (fvTarget Decode.guestBytes) stackBytes m) (hKn : 1800 ≤ Kn)
-    (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd) (hg : @PreGap hX hAl kEnd m) (hC : CountOk M.F)
+    (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd) (hI : ImageEnds) (hC : CountOk M.F)
     (hok : FvPDefs.ans M m ≠ .error .prove) : FvPDefs.Pre kEnd Kn M m := by
   have hA := hp.1
   have hal := alloc_le
@@ -141,7 +176,7 @@ theorem fvPre_of {M : Ms} {Kn : Nat} {m : MachineData} (ha : Assumptions)
     imgW := EndAssume.imgW_of_args ha hA rfl hK
     imgR := hA.gImage
     imgO := hA.outImage
-    imgSep := hg.imgSep
+    imgSep := imgSep_of ha hA rfl hK hI
     fok := fnsOk_of hC hA.image
     ok := hok
     wLo := EndAssume.wLo_of_args ha hA hK
@@ -182,9 +217,10 @@ theorem endPost_of {M : Ms} {m m' : MachineData} (hp : End.Pre (fvTarget Decode.
 
 /-- **The end statement** at a host of the program, given the x86 side's open parts and the bridge's obligations: the
 guest's decoding (`hG`), the node (`NodeRel`), `formal/`'s decoder the binary's (`DecodeOk`), `count` the image's
-`g_pow`, the node's stack within the frame. -/
+`g_pow`, `da::digest` `formal/`'s (`DaPin`, for the node's callee contracts), the node's stack within the frame. -/
 theorem fvEnd (h : Host.prog = X86.Code.prog) {M : Ms} {c : CompiledV} {Kn Kc D : Nat} (hKn : 1800 ≤ Kn)
     (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd) (hx : Assumptions → @X86Open hX hAl M kEnd Kn Kc D) (hC : CountOk M.F)
+    (hI : ImageEnds) (_hDa : DaPin M.F)
     (hG : compiledOf Decode.guestBytes = some c) (hN : NodeRel M.F c) (hD : ∀ input, DecodeOk input) :
     EndStatement (fvTarget Decode.guestBytes) (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) := fun ha => by
   have ho := hx ha
@@ -208,7 +244,7 @@ theorem fvEnd (h : Host.prog = X86.Code.prog) {M : Ms} {c : CompiledV} {Kn Kc D 
     rw [← hans m hp, hpr]
     rfl
   have h1 : Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (End.Pre (fvTarget Decode.guestBytes) stackBytes)
-      (FvPDefs.Post kEnd M) := hF.pre fun m hp => fvPre_of ha hp hKn hKf (ho.gap m hp) hC (hok m hp)
+      (FvPDefs.Post kEnd M) := hF.pre fun m hp => fvPre_of ha hp hKn hKf hI hC (hok m hp)
   exact h1.post fun m m' hp hq => endPost_of hp hq ha.allocStack (hans m hp)
 
 end
@@ -219,11 +255,11 @@ theorem fvEndStatement {M : Ms} {c : CompiledV} {Kn Kc D : Nat} (hKn : 1800 ≤ 
     (hKf : FvPDefs.frame + 8 + Kn ≤ kEnd)
     (hx : ∀ (hX : XHost) (hAl : AllocModel), Host.prog = X86.Code.prog → Assumptions →
       @X86Open hX hAl M kEnd Kn Kc D)
-    (hC : CountOk M.F) (hG : compiledOf Decode.guestBytes = some c) (hN : NodeRel M.F c)
-    (hD : ∀ input, DecodeOk input) : FvEndStatement Decode.guestBytes :=
+    (hI : ImageEnds) (hC : CountOk M.F) (hDa : DaPin M.F) (hG : compiledOf Decode.guestBytes = some c)
+    (hN : NodeRel M.F c) (hD : ∀ input, DecodeOk input) : FvEndStatement Decode.guestBytes :=
   by
     intro hX hAl h
-    exact fvEnd h hKn hKf (hx hX hAl h) hC hG hN hD
+    exact fvEnd h hKn hKf (hx hX hAl h) hC hI hDa hG hN hD
 
 end X86Bridge.EndSpec
 

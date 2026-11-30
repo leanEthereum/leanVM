@@ -13,8 +13,8 @@ public import LeanVM.FvEntry.Prove
 `LeanVM.FvEntry.fvProve`, its errors `FvError` and their codes, `Error::Prove` the excluded error. The entry is
 `leanvm_fv_prove`'s in the program `lake exe ingest` writes (`X86.Code.prog`).
 
-The canonical guest's bytes (`Program::to_bytes` of `aggregation::unified_guest`) are a parameter: nothing in
-`formal/` writes them yet.
+The canonical guest's bytes (`Program::to_bytes` of `aggregation::unified_guest`) are a parameter; the end theorem
+takes them to be `Decode.guestBytes` (`DecodeGuest`), which no vector yet checks against the Rust's.
 -/
 
 @[expose] public section

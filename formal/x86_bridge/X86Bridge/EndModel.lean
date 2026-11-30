@@ -70,10 +70,12 @@ theorem fvProve_eq (input : List UInt8) (cap : Nat) :
 
 /-! ## The obligations -/
 
-/-- **The node's obligation**: on every decoded input, `__aggregate_with`'s model on the guest `c` fails exactly where
-`formal/` does (`Error::Prove`), and otherwise holds `formal/`'s claims and proof. -/
+/-- **The node's obligation**: on every input some bytes decode to, `__aggregate_with`'s model on the guest `c` fails
+exactly where `formal/` does (`Error::Prove`), and otherwise holds `formal/`'s claims and proof. Only decoded inputs:
+the x86 model sees a signer's key and message as their concatenated bytes, `formal/` splits the key at 16 bytes, so
+over every `InputW` (one re-splitting a signer's bytes) no `F` would meet it. -/
 def NodeRel (F : Fns) (c : CompiledV) : Prop :=
-  ∀ i : InputW,
+  ∀ (input : List UInt8) (i : InputW), decodeW input = some i →
     match run F (guestOfC c) (nodeIn (progOf c) i), formalOut (inputOf i).toInput with
     | none, none => True
     | some o, some cp => OutRel o cp.1 cp.2
@@ -103,10 +105,10 @@ theorem fvModel_eq {M : Ms} {c : CompiledV} (hG : compiledOf Decode.guestBytes =
   unfold fvModel
   rw [hG]
   dsimp only
-  cases decodeW input with
+  cases hdi : decodeW input with
   | none => rfl
   | some i =>
-    have h := hN i
+    have h := hN input i hdi
     revert h
     dsimp only [Option.map_some]
     cases run M.F (guestOfC c) (nodeIn (progOf c) i) <;> cases formalOut (inputOf i).toInput <;> intro h

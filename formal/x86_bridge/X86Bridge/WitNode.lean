@@ -7,10 +7,11 @@ public import X86Bridge.WitGroup
 
 `NodeAggModel.headHints` (`meta`, `fs_seed`, the claim lists, the duplicates, each raw signature's slot and streams) and
 `childHints` (per child: `child_meta`, its slots in each region, `child_defer`, `child_da`, its verification's
-streams) read as `E` (`strmE`) are pushes made in order (`pushFrom`): `headPs` and `childrenPs`, the same pushes as
-`formal/`'s `honestPushes` in the same order, the signers' and children's streams entering as the pushes they are the
-streams of (`strmE_hExt_pushStrm`). So `nodeHints_eq`: the hints before the batching are `pushStrm` of one push list,
-which `pushStrm_group` turns into `group`'s streams.
+streams) read as `E` (`strmE`) are pushes made in order (`pushFrom`): the bridge's push lists `headPs` and
+`childrenPs`, the signers' and children's streams entering as the pushes they are the streams of
+(`strmE_hExt_pushStrm`), given as hypotheses (`hsig`, `hv`). So `nodeHints_eq`: the hints before the batching are
+`pushStrm` of one push list, which `pushStrm_group` turns into `group`'s streams. That this list is `honestPushes`'
+is `WitHonestAll.pushes_eq`, under `WitHonest.Match`.
 
 The pieces in `formal/`'s terms, given `count`'s model is `count` (`hc`): a region's claim pushes are `listPushes`
 (`regionPs_eq`), a child's slot pushes `childSlotPushes` (`slotPs_eq`).
