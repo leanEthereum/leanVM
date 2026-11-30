@@ -153,6 +153,11 @@ root = "CheckSphincsBytesKat"
 srcDir = "cli"
 
 [[lean_exe]]
+name = "check-xmss-bytes-kat"
+root = "CheckXmssBytesKat"
+srcDir = "cli"
+
+[[lean_exe]]
 name = "run-elf-x64"
 root = "RunElfX64"
 srcDir = "cli"
