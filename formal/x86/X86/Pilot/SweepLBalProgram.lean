@@ -24,6 +24,7 @@ public import X86.Pilot.LeafBalanceRootPop2
 public import X86.Pilot.LeafBalanceRootProd
 public import X86.Pilot.LeafBalanceTail2
 public import X86.Pilot.LeafBalanceR872
+public import X86.Pilot.LeafBalanceSpLoop
 public import X86.Code.Placed
 
 /-!
@@ -141,8 +142,9 @@ theorem leafProveBalanceR [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (
     (LeafBalanceRoot.rootOk (LeafBalanceRoot.stepPop (by omega)) (LeafBalanceRoot.stepProd (by omega))
       (LeafBalanceRoot.stepPush (by omega)) (LeafBalanceTail.stepStore (by omega))) hrd hbd
 
-/-- `leaf::prove_balance` with a round's `SplitEq::new` proved (`LeafBalanceRound.r872`, for `D + 640 ≤ K`): as
-`leafProveBalanceR`, `RoundOk` from the rest of a round (`LeafBalanceRound.RRest`). -/
+/-- `leaf::prove_balance` with a round's `SplitEq::new` and its spare buffers' loop proved (`LeafBalanceRound.r872`,
+`LeafBalanceRound.spareLoop`, for `D + 640 ≤ K`): as `leafProveBalanceR`, `RoundOk` from the rest of a round after
+the loop (`LeafBalanceRound.R952`). -/
 theorem leafProveBalanceRd [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     {C : LeafBalanceModel.Callees} {I : LeafBalanceModel.In} {K Kc Kg D : Nat} (hK : 656 ≤ K) (hKe : D + 640 ≤ K)
     (hd : DispatchKit.DispatchSpec D)
@@ -152,11 +154,11 @@ theorem leafProveBalanceRd [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) 
     (hen : LeafBalanceCuts.EntryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
     (htr : LeafBalanceCuts.TreeOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
     (hlv : LeafBalanceCuts.LevelOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
-    (hrr : LeafBalanceRound.RRest C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
+    (hr952 : LeafBalanceRound.R952 C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D)
     (hbd : LeafBalanceCuts.BoundaryOk C I X86.Code.F.Leaf_prove_balance.offset K Kc Kg D) :
     Spec (Host.addrOf X86.Code.F.Leaf_prove_balance.offset) (LeafBalanceDefs.Pre C I K) (LeafBalanceDefs.Post C I K) :=
   leafProveBalanceR h hlibc hK hd hz hKg hes hen htr hlv
-    (LeafBalanceRound.roundOk (LeafBalanceRound.r872 hKe) hrr) hbd
+    (LeafBalanceRound.roundOk (LeafBalanceRound.r872 hKe) (LeafBalanceRound.rrest hKe hr952)) hbd
 
 end
 

@@ -65,24 +65,23 @@ theorem vec16_keep {d d' : DataMem} {v : BitVec 64} (h : VecAt d v 16) (hh : Ag 
     (fun h0 => (h.own h0).2.2.2.2.2), vecE_move h w8 w16 (ag_comm hb), ?_, hc⟩
   simp only [blkR, blkAt_eq, w8, hc]
 
-/-- **`RC` through writes** to the stack, the prover state, the registry and fresh bytes, missing the frame's words
-`RC` reads; the registry's live entries and data memory kept, the transcript's state kept. -/
-theorem RC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m)
+omit [XHost] in
+/-- **`RC` through writes** that keep its blocks and miss the frame's words `RC` reads, the transcript's state
+kept. -/
+theorem RC.keepAg {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData}
     {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
     {L : LSt} {chi : List V} {st st' : MachineState} (h : RC C I K m al be point ls lam j r L chi st)
-    (hb : Body K m st') {Z : List (BitVec 64 × Nat)} (hown : Own K m st.data.dmem (rcBlks st.data.dmem m ++ Z))
+    (hb : Body K m st') {Z : List (BitVec 64 × Nat)}
+    (hag : ∀ r ∈ rcBlks st.data.dmem m ++ Z, Ag st.data.dmem st'.data.dmem r.1 r.2)
+    (hlB : ∀ r ∈ rcBlks st.data.dmem m ++ Z, r.2 ≠ 0 → live st'.data.dmem r.1 = live st.data.dmem r.1)
     {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
-    (hX : ∀ q, X q → InRange (Stack K m).1 (Stack K m).2 q ∨ InRange (psR m) 280 q ∨ InRange base size q ∨
-      st.data.dmem.get? q = none)
     (hF : ∀ q, X q → ¬InRange (fa m 8) 8 q ∧ ¬InRange (fa m 24) 16 q ∧ ¬InRange (fa m 64) 8 q ∧
       ¬InRange (fa m 80) 40 q ∧ ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 376) 168 q ∧ ¬InRange (fa m 1728) 72 q ∧
       ¬InRange (fa m 2080) 264 q)
-    (hl : LiveK st.data.dmem st'.data.dmem) (hps : psOf st'.data.dmem (psR m) = psOf st.data.dmem (psR m)) :
+    (hps : psOf st'.data.dmem (psR m) = psOf st.data.dmem (psR m)) :
     RC C I K m al be point ls lam j r L chi st' ∧ rcBlks st'.data.dmem m = rcBlks st.data.dmem m ∧
       ∀ r ∈ rcBlks st.data.dmem m ++ Z, Ag st.data.dmem st'.data.dmem r.1 r.2 ∧
         (r.2 ≠ 0 → live st'.data.dmem r.1 = live st.data.dmem r.1) := by
-  have hag := Own.ag hown hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
-  have hlB := liveB hl hown hag
   have hR : ∀ {o n : Nat}, (∀ q, X q → ¬InRange (fa m o) n q) → Ag st.data.dmem st'.data.dmem (fa m o) n :=
     fun hn => Ag.of_same hf fun q hq hx => hn q hx hq
   have a8 := hR fun q hx => (hF q hx).1
@@ -147,6 +146,25 @@ theorem RC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
     unfold CT0 at hn ⊢
     rw [hps]
     exact hn
+
+/-- **`RC` through writes** to the stack, the prover state, the registry and fresh bytes, missing the frame's words
+`RC` reads; the registry's live entries and data memory kept, the transcript's state kept. -/
+theorem RC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineData} (hpre : Pre C I K m)
+    {al : List V} {be : V} {point : List V} {ls : List (List (List V × Ones))} {lam : V} {j : Nat} {r : Option V}
+    {L : LSt} {chi : List V} {st st' : MachineState} (h : RC C I K m al be point ls lam j r L chi st)
+    (hb : Body K m st') {Z : List (BitVec 64 × Nat)} (hown : Own K m st.data.dmem (rcBlks st.data.dmem m ++ Z))
+    {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st'.data.dmem X)
+    (hX : ∀ q, X q → InRange (Stack K m).1 (Stack K m).2 q ∨ InRange (psR m) 280 q ∨ InRange base size q ∨
+      st.data.dmem.get? q = none)
+    (hF : ∀ q, X q → ¬InRange (fa m 8) 8 q ∧ ¬InRange (fa m 24) 16 q ∧ ¬InRange (fa m 64) 8 q ∧
+      ¬InRange (fa m 80) 40 q ∧ ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 376) 168 q ∧ ¬InRange (fa m 1728) 72 q ∧
+      ¬InRange (fa m 2080) 264 q)
+    (hl : LiveK st.data.dmem st'.data.dmem) (hps : psOf st'.data.dmem (psR m) = psOf st.data.dmem (psR m)) :
+    RC C I K m al be point ls lam j r L chi st' ∧ rcBlks st'.data.dmem m = rcBlks st.data.dmem m ∧
+      ∀ r ∈ rcBlks st.data.dmem m ++ Z, Ag st.data.dmem st'.data.dmem r.1 r.2 ∧
+        (r.2 ≠ 0 → live st'.data.dmem r.1 = live st.data.dmem r.1) := by
+  have hag := Own.ag hown hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
+  exact RC.keepAg h hb hag (liveB hl hown hag) hf hF hps
 
 /-- The offsets (from `b0`) a round's walk must not write: what `RC` reads. -/
 def avoidR : List (Nat × Nat) :=
