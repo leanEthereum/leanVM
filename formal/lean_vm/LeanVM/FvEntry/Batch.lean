@@ -85,11 +85,11 @@ def sample (sponge : Sponge) : E × Sponge := Id.run (squeeze (m := Id) keccakF1
 
 /-- `grind(bits)`: nothing at `0` bits; otherwise the smallest passing `u64` nonce, absorbed with the
 tag `DS_POW_NONCE` and permuted, its challenge kept for the next `sample` (`findNonceM` and
-`absorbNonce`, as the honest prover's run grinds). `none` if no `u64` nonce passes, where the Rust
-panics (`expect("a nonce exists")`). -/
+`absorbNonce`, as the honest prover's run grinds). `none` if no nonce below `2^64 - 1` passes:
+`grind_from` never tries `u64::MAX` (its last batch ends there, exclusive). -/
 def grind (bits : ℕ) (sponge : Sponge) : Option (Option E × Sponge) :=
   if bits = 0 then some (none, sponge) else
-  match Id.run (LeanVM.Prover.findNonceM (m := Id) keccakF1600 bits false sponge (2 ^ 64)) with
+  match Id.run (LeanVM.Prover.findNonceM (m := Id) keccakF1600 bits false sponge (2 ^ 64 - 1)) with
   | none => none
   | some nonce => some (some nonce, (Id.run (absorbNonce (m := Id) keccakF1600 sponge nonce)).2)
 

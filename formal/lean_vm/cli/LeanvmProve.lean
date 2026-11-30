@@ -40,7 +40,7 @@ namespace LeanvmProve
 def main (args : List String) : IO UInt32 := do
   match args with
   | dir :: rest =>
-    let fuel := (rest.head?.bind String.toNat?).getD (2 ^ 64)
+    let fuel := (rest.head?.bind String.toNat?).getD (2 ^ 64 - 1)
     let read := fun (p : String) => do return (← IO.FS.readBinFile (dir ++ "/" ++ p)).toList
     let some words := decodeWords (← read "bytecode.bin") | do IO.eprintln "bad bytecode"; return 2
     let some digest := decodeDigest (← read "public_input.bin") | do

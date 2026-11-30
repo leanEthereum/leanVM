@@ -16,10 +16,10 @@ public import LeanVM.Wire.Encoding
 `fvProve input outCap` is what `leanvm_fv_prove(guest, input, out, out_cap)` writes
 (`crates/fv_entry/src/lib.rs`, `prove`): the input decoded (`decodeInput`), the node `aggregate`
 builds (`LeanVM.FvEntry.aggregate`), the guest's proof of it (`guestProve` over Keccak-f[1600], with
-`2^64` nonces per proof of work, as `guest-run` runs it), and the output: the claims' length (a
-little-endian `u32`), the claims (`AggregateClaims::to_bytes`), then the proof
-(`AggregateProof::to_bytes`: the deferred point, then the wire encoding `Proof.toBytes`). An error is
-the binary's code (`FvError.code`).
+the nonces below `2^64 - 1` per proof of work, those `grind_from` tries: its last batch ends at
+`u64::MAX`, exclusive), and the output: the claims' length (a little-endian `u32`), the claims
+(`AggregateClaims::to_bytes`), then the proof (`AggregateProof::to_bytes`: the deferred point, then
+the wire encoding `Proof.toBytes`). An error is the binary's code (`FvError.code`).
 
 **The guest.** The binary takes the guest as an input of its own (`Program::from_bytes` of the guest's
 bytes, `Error::Guest` where they are no program's encoding); here it is the deployed guest,
@@ -101,7 +101,7 @@ def fvProveWith (guest : LeanIsaProgram) (input : List UInt8) (outCap : ℕ) :
   let some decoded := decodeInput (Nat.log2 table.size) input | throw .decode
   let .ok node := aggregate bytecode table (deployedSeed guest) decoded | throw .prove
   let some proof := guestProve (m := Id) keccakF1600 guest node.statement node.witness
-      decoded.logInvRate (2 ^ 64) | throw .prove
+      decoded.logInvRate (2 ^ 64 - 1) | throw .prove
   encodeOutput node.claims ⟨node.statement.deferredClaim.bytecodePoint, proof⟩ outCap
 
 /-- **`leanvm_fv_prove`, specified**: the bytes the binary writes for `input` into a buffer of

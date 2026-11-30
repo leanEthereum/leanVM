@@ -358,30 +358,34 @@ theorem grind_rel {t : T} {ys : List (List (BitVec 64))} {σ : PState} (h : PRel
     rfl
 
 /-- **`grind_sample`'s loop is the search with `outsideK`**: `grind_from` from zero, then from the nonce after each
-passing nonce whose challenge is not usable, finds `findNonceM`'s nonce over `2 ^ 64` nonces. -/
+passing nonce whose challenge is not usable, each search over the nonces below `B`, finds `findNonceM`'s nonce over `B`
+nonces (`grind_from` tries the nonces below `2 ^ 64 - 1`: its last batch ends at `u64::MAX`, exclusive). -/
 theorem grindSample_nonce {t : T} {sp : LeanVM.Protocol.Compile.Sponge} (h : FsRel (fsOfT t none) sp)
-    (hl : sp.pending.length ≤ 4) (hn : t.n ≤ 4) (bits : Nat) {fuel : Nat} (hfuel : 2 ^ 64 ≤ fuel) :
-    (sampleLoop (passesB t bits) (fun j => nonceUsable true (challengeOf (X86.Pilot.GrindN.permN t j))) (2 ^ 64)
-      fuel 0).map nonceOf = Id.run (findNonceM kf bits true sp (2 ^ 64)) := by
+    (hl : sp.pending.length ≤ 4) (hn : t.n ≤ 4) (bits : Nat) {B fuel : Nat} (hfuel : B ≤ fuel) :
+    (sampleLoop (passesB t bits) (fun j => nonceUsable true (challengeOf (X86.Pilot.GrindN.permN t j))) B
+      fuel 0).map nonceOf = Id.run (findNonceM kf bits true sp B) := by
   rw [sampleLoop_eq _ _ _ fuel 0 (by omega), findNonce_eq h hl hn]
 
 section Contracts
 
 variable {hA : X86.AllocModel} {hHost : X86.XHost}
 
-/-- **`grind`'s contract is `grind`**: from a state holding `σ` with no challenge held, the contract's nonce is
-`grind`'s, and the state at `self` after (lanes, count, the held challenge `Ground` writes) and the stream hold the
+/-- **`grind`'s contract is `grind`**: from a state holding `σ` with no challenge held, some nonce below `fuel`
+passing, the contract's nonce is `grind`'s, and the state at `self` after (lanes, count, the held challenge `Ground` writes) and the stream hold the
 state `grind` leaves. -/
 theorem grind_post_rel {K : Nat} {m m' : MachineData} (hq : X86.Pilot.GrindN.Post K m m') {σ : PState}
     (h : PRel (fsOfT (X86.Pilot.GrindN.tIn m) none) (streamOf m.dmem (X86.Pilot.AddScalar.selfOf m)) σ)
-    (hn : (X86.Pilot.GrindN.tIn m).n ≤ 4) {fuel : Nat} (hf : 2 ^ 64 ≤ fuel) :
+    (hn : (X86.Pilot.GrindN.tIn m).n ≤ 4) {fuel : Nat}
+    (hf : ∃ j, j < fuel ∧ X86.Pilot.GrindN.passes (X86.Pilot.GrindN.tIn m) (X86.Pilot.GrindN.bitsOf m) j) :
     ∃ n, Id.run (grind kf (X86.Pilot.GrindN.bitsOf m) false fuel σ) = some (nonceOf n, grindState σ n) ∧
       PRel (fsOfT (tOf m'.dmem (X86.Pilot.AddScalar.selfOf m))
         (some (X86.word m'.dmem (X86.Pilot.AddScalar.selfOf m + BitVec.ofNat 64 8),
           X86.word m'.dmem (X86.Pilot.AddScalar.selfOf m + BitVec.ofNat 64 16))))
         (streamOf m'.dmem (X86.Pilot.AddScalar.selfOf m)) (grindState σ n) := by
   obtain ⟨n, hN, hG, -, he, -⟩ := hq
-  have hlt : n < fuel := Nat.lt_of_lt_of_le hN.2.1 hf
+  have hlt : n < fuel := by
+    obtain ⟨j, hj, hp⟩ := hf
+    exact Nat.lt_of_not_le fun hle => absurd hp (hN.2.2.2 j (Nat.zero_le j) (by omega))
   obtain ⟨h1, h2⟩ := grind_rel h hn hN hlt
   refine ⟨n, h1, ?_⟩
   obtain ⟨ht, -, h8, h16⟩ := hG

@@ -91,7 +91,7 @@ def main (args : List String) : IO UInt32 := do
             pure (some (← IO.FS.readBinFile rustPath).toList) else pure none
         let rate := match rust with | some (r :: _) => r.toNat | _ => 2
         let (π, time) ← timed fun _ =>
-          LeanVM.Guest.guestProve (m := Id) keccakF1600 guestArray c.statement c.witness rate (2 ^ 64)
+          LeanVM.Guest.guestProve (m := Id) keccakF1600 guestArray c.statement c.witness rate (2 ^ 64 - 1)
         match π with
         | none => IO.println s!"  proved: FAIL, no proof ({time} s)"; ok := false
         | some π =>
