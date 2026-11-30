@@ -6,6 +6,7 @@ public import X86.Pilot.NodeAggStepDa4
 public import X86.Pilot.NodeAggStepLists9
 public import X86.Pilot.NodeAggSortEnd5
 public import X86.Pilot.NodeAggRawS4
+public import X86.Pilot.NodeAggPlan4
 public import X86.Pilot.SweepST2Program
 public import X86.Code.Placed
 
@@ -20,9 +21,10 @@ contracts `NodeAggCallees` states over the models `F` (`Region::plan`, `bytecode
 `prove`; `cells` and `da::digest` are proved, their models still to be equated with `F`'s), each model a function of
 everything its callee reads and `none` where the callee does not return normally, so that `NodeHyps` holds for the
 models of the binary's callees (with `Kc` at least each callee's stack), and the function's steps
-left (`NodeSteps`: eight of the interface's nineteen; the entry, the points' lengths, the root's search, the claim
-lists, the sort check and both raw claims' vectors are proved, `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`,
-`sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`, `rawSOk`).
+left (`NodeSteps`: the plans past the first (`Plan2Ok`) and seven of the interface's nineteen; the entry, the
+points' lengths, the root's search, the claim lists, the sort check, both raw claims' vectors and the first plan are
+proved, `entryOk`, `lenOk`, `daOk`, `listsOk`, `sortOk`, `sortEndOk`, `resXOk`, `rawXOk`, `xDoneOk`, `resSOk`,
+`rawSOk`, `plan1Ok`).
 -/
 
 namespace X86.Pilot
@@ -104,7 +106,7 @@ theorem nodeCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : 
 
 /-- The interface's steps not yet proved. -/
 structure NodeSteps [XHost] [AllocModel] (F : Fns) (k K Kc D : Nat) : Prop where
-  plan : NodeAggCuts.PlanOk F k K Kc D
+  plan2 : NodeAggCuts.Plan2Ok F k K Kc D
   child : NodeAggCuts.ChildOk F k K Kc D
   scan : NodeAggCuts.ScanOk F k K Kc D
   reg : NodeAggCuts.RegOk F k K Kc D
@@ -117,7 +119,8 @@ theorem NodeSteps.steps [XHost] [AllocModel] {F : Fns} {k K Kc D : Nat} (h : Nod
     NodeAggCuts.Steps F k K Kc D :=
   ⟨NodeAggStepEntry.entryOk, NodeAggStepLen.lenOk, NodeAggStepDa.daOk, NodeAggStepLists.listsOk, NodeAggSort.sortOk,
     NodeAggSortEnd.sortEndOk, NodeAggRaw.resXOk, NodeAggRaw.rawXOk,
-    NodeAggRaw.xDoneOk, NodeAggRaw.resSOk, NodeAggRaw.rawSOk, h.plan, h.child, h.scan, h.reg, h.dup, h.raw,
+    NodeAggRaw.xDoneOk, NodeAggRaw.resSOk, NodeAggRaw.rawSOk, NodeAggCuts.planOk_of NodeAggPlan.plan1Ok h.plan2,
+    h.child, h.scan, h.reg, h.dup, h.raw,
     h.wit, h.exit⟩
 
 /-- `aggregation::node::__aggregate_with::<StableProver>`: its contract at its address in the program, its proved

@@ -16,7 +16,7 @@ task's has one shape: from an entry with `K` bytes of stack, DF clear, the loade
 stack and the registry, every label below `2 ^ 32`, whose arguments decode with the model a value (`A`), the ranges
 it reads and writes data memory, the written ones apart from each other, the registry and the stack (`CPre`), it
 returns with its result as the model's value (`R`), every byte outside its writes, the registry, its stack and bytes
-not data memory as it was, data memory outside the blocks it frees kept (`CPost`).
+not data memory as it was, data memory outside the blocks it frees kept with its registry entries (`CPost`).
 
 - `PlanH`: `Region::plan(scheme, raw, children, None)` (`Plan`): RDI the result (96 bytes, four vectors), RSI the
   scheme, RDX:RCX the raw claims, R8:R9 the children's claim lists (48-byte `[Vec<Claim>; 2]`).
@@ -177,10 +177,11 @@ structure CPre (K : Nat) (A : MachineData → Prop) (rd wr : MachineData → Lis
   sep : Sep (wr m ++ [(W K m, stack + K + 8), (base, size)])
 
 /-- **A callee's postcondition**: its result `R`, every byte outside its frame as it was, data memory outside the
-blocks `fr` it frees kept, the callee-saved registers kept. -/
+blocks `fr` it frees kept with its registry entries, the callee-saved registers kept. -/
 def CPost (K : Nat) (wr fr : MachineData → List (BitVec 64 × Nat)) (R : MachineData → MachineData → Prop)
     (m m' : MachineData) : Prop :=
-  R m m' ∧ SameOutside m.dmem m'.dmem (Frame K m (wr m)) ∧ SavedOut m m' (InAny (fr m))
+  R m m' ∧ SameOutside m.dmem m'.dmem (Frame K m (wr m)) ∧ SavedOut m m' (InAny (fr m)) ∧
+    ∀ q, (m.dmem.get? q).isSome → ¬InAny (fr m) q → live m'.dmem q = live m.dmem q
 
 /-- A fresh vector at `o` in `m'`: a vector whose block was not data memory in `m`. -/
 def FreshVec (m m' : MachineData) (o : BitVec 64) (e : Nat) : Prop :=
