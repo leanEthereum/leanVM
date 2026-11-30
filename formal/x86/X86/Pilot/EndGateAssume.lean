@@ -6,12 +6,12 @@ public import X86.Pilot.EndGate
 # The end statement's assumptions hold in the gate's host
 
 `NonVacuity`'s host (`codeXHost`: libc's contracts at the allocator's traps, `dispatchC` at `dispatch`'s) with its
-allocator (`pool`) satisfies every field of `X86.End.Assumptions` (`assumptions_hold`): libc's allocator
-(`codeLibc`), the allocator's stack (none) within `allocStackBytes`, its one live block below `2^47`, its registry
-nonempty and above the null page (`base_lo`), and the pool's contract `PoolContractK` (`codePoolK`). `dispatch` returns
-there with no task (`dispatch_returns`) and aborts with some: its contract runs no task, so with a task it has no
-return, which `PoolContractK` permits (Abort satisfies every goal). A `dispatch` that returns after running the task
-would call back into the program, which one external step cannot.
+allocator (`pool`) satisfies every field of `X86.End.Assumptions` (`assumptions_hold`): libc's allocator (`codeLibc`),
+the allocator's stack (none) within `allocStackBytes`, its one live block below `2^47` and above the null page
+(`pool_hi`), its registry nonempty and above the null page (`base_lo`), and the pool's contract `PoolContractK`
+(`codePoolK`). `dispatch` returns there with no task (`dispatch_returns`) and aborts with some: its contract runs no
+task, so with a task it has no return, which `PoolContractK` permits (Abort satisfies every goal). A `dispatch` that
+returns after running the task would call back into the program, which one external step cannot.
 
 With `EndGate.args_gate`, the end statement's assumptions and its precondition hold together in one host
 (`assumptions_args`, `assumptions_pre`).
@@ -81,6 +81,17 @@ theorem pool_low : letI := pool; ∀ d p n, AllocModel.live d p = some n → p.t
   · rw [ite_eq_right hc] at h
     exact nomatch h
 
+/-- The pool's live block starts above the null page. -/
+theorem pool_hi : letI := pool; ∀ d p n, AllocModel.live d p = some n → 4096 ≤ p.toNat := by
+  letI := pool
+  intro d p n hl
+  have h : (if d.get? regB = some 1 ∧ p = blkP then some 16 else none) = some n := hl
+  by_cases hc : d.get? regB = some 1 ∧ p = blkP
+  · rw [hc.2]
+    decide
+  · rw [ite_eq_right hc] at h
+    exact nomatch h
+
 /-- The registry's byte is above the null page. -/
 theorem base_lo : letI := pool; 4096 ≤ AllocModel.base.toNat := by
   letI := pool
@@ -91,7 +102,7 @@ theorem base_lo : letI := pool; 4096 ≤ AllocModel.base.toNat := by
 theorem assumptions_hold : letI := codeXHost; letI := pool; Assumptions := by
   letI := codeXHost
   letI := pool
-  exact ⟨codeLibc, Nat.zero_le _, pool_low, Nat.one_pos, base_lo, codePoolK⟩
+  exact ⟨codeLibc, Nat.zero_le _, pool_low, pool_hi, Nat.one_pos, base_lo, codePoolK⟩
 
 /-- **The assumptions and `Args` together**: for any target whose image is the program's, guest and input of at most
 `2^32` bytes and capacity up to `2^32`. -/

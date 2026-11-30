@@ -87,6 +87,7 @@ structure AssumptionsMT : Prop where
   libc : Alloc.Libc
   allocStack : AllocModel.stack ≤ X86.End.allocStackBytes
   liveLow : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47
+  liveHi : ∀ d p n, AllocModel.live d p = some n → 4096 ≤ p.toNat
   regSize : 0 < AllocModel.size
   baseLo : 4096 ≤ AllocModel.base.toNat
   pool : PoolContractMT X86.End.poolStackBytes

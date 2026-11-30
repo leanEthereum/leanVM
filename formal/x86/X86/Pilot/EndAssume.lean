@@ -20,7 +20,8 @@ registry's `Reg0` at the entry (`reg0_of_args`: no entry at a byte that is not d
 From the null page (`Args.stackLo`, `Args.nullPage`, `Assumptions.baseLo`): a range `(p, k)` within the first 4096
 addresses, such as an empty vector's dangling pointer (its alignment, `1` to `4095`), is apart from the registry
 (`null_apart_reg`), the entry's stack window and every frame in it (`null_apart_stack`, `null_apart_win`), and
-every range of data memory at the entry (`null_apart_mapped`, `null_apart_mapped0` for `k = 0`); hence
+every range of data memory at the entry (`null_apart_mapped`, `null_apart_mapped0` for `k = 0`), and every block
+live at any point (`null_apart_live`, `null_apart_owned`); hence
 `FvPDefs.Pre.wLo` (`wLo_of_args`) and the contracts' `e8` (`e8_of`).
 -/
 
@@ -145,6 +146,21 @@ theorem null_apart_mapped {T : Target} {S : Nat} {m : MachineData} (h : Args T S
   have h0 := hm 0 hn
   rw [BitVec.add_zero] at h0
   exact .inl (by have := data_ge h h0; omega)
+
+/-- **A live block starts above the null page**, in any memory. -/
+theorem live_ge (ha : Assumptions) {d : DataMem} {q : BitVec 64} {n : Nat} (hl : live d q = some n) :
+    4096 ≤ q.toNat :=
+  ha.liveHi d q n hl
+
+/-- **A block live at any point is apart from the null page.** -/
+theorem null_apart_live (ha : Assumptions) {d : DataMem} {p q : BitVec 64} {k n : Nat} (hp : p.toNat + k ≤ 4096)
+    (hl : live d q = some n) : Apart p k q n :=
+  .inl (by have := live_ge ha hl; omega)
+
+/-- **A block a call owns is apart from the null page** (`Alloc.Owned`, a live block's bytes data memory). -/
+theorem null_apart_owned (ha : Assumptions) {m : MachineData} {p q : BitVec 64} {k n : Nat} (hp : p.toNat + k ≤ 4096)
+    (ho : Owned m q n) : Apart p k q n :=
+  null_apart_live ha hp ho.1
 
 /-- **An empty range in the null page is apart from every range of data memory at the entry.** -/
 theorem null_apart_mapped0 {T : Target} {S : Nat} {m : MachineData} (h : Args T S m) {p x : BitVec 64} {n : Nat}

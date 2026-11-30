@@ -45,7 +45,7 @@ theorem codePoolMT : letI := codeXHost; letI := pool; PoolContractMT X86.End.poo
 theorem assumptionsMT_hold : letI := codeXHost; letI := pool; AssumptionsMT := by
   letI := codeXHost
   letI := pool
-  exact ⟨codeLibc, Nat.zero_le _, pool_low, Nat.one_pos, base_lo, codePoolMT⟩
+  exact ⟨codeLibc, Nat.zero_le _, pool_low, pool_hi, Nat.one_pos, base_lo, codePoolMT⟩
 
 /-- **The assumptions and the precondition together**, on every input of at most `2^32` bytes, capacity up to
 `2^32`, where the specification does not answer `Error::Prove`. -/

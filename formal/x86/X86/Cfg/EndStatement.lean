@@ -37,8 +37,8 @@ binary:
 
 * the host's external functions are libc's allocator (`Alloc.Libc`: an allocation returns on success or aborts);
 * the allocator model: its calls use at most `allocStackBytes` of stack (part of the entry's `stackBytes`), every
-  live block ends below `2^47` (user-space addresses, so no block ends at the top of the address space), its ghost
-  registry is not empty (`0 < size`) and lies above the null page (`4096 ≤ base`);
+  live block ends below `2^47` (user-space addresses, so no block ends at the top of the address space) and starts
+  above the null page, its ghost registry is not empty (`0 < size`) and lies above the null page (`4096 ≤ base`);
 * `stable_parallel::dispatch`, which `reach.py` and `ingest` leave out, meets `PoolContractK` with `poolStackBytes`
   of stack. It is a `Spec` hypothesis at a label the host gives an external contract or none; `dispatch` reads the
   thread count (`NUM_THREADS`) and the pool (`POOL`) itself: no function of the program reads them, and they are
@@ -59,9 +59,9 @@ from `dispatch` with no task and aborts with some.
 (`Alloc.RegInv`), which libc's allocator keeps.
 
 **The null page** (addresses below 4096) holds no stack (`Args.stackLo`), no data memory at the entry
-(`Args.nullPage`) and not the allocator's registry (`Assumptions.baseLo`), as on Linux, which maps nothing there
-(`vm.mmap_min_addr`). An empty Rust vector's dangling pointer (its alignment, at most 4095) is then apart from all
-three.
+(`Args.nullPage`), no live block at any point (`Assumptions.liveHi`) and not the allocator's registry
+(`Assumptions.baseLo`), as on Linux, which maps nothing there (`vm.mmap_min_addr`). An empty Rust vector's dangling
+pointer (its alignment, at most 4095) is then apart from all four.
 
 **Sizes.** The stack sizes are constants, not existentials (a size of `2^64` would make `Pre` empty and the statement
 vacuous). The gate `X86.Pilot.EndGate.args_satisfiable` builds a state of `Args` with the image loaded, for any guest,
@@ -247,12 +247,13 @@ def PoolContractK (D : Nat) : Prop :=
     Spec (Labels.label dispatchLabel) P (fun m m' ↦ PoolPost D TQ m m' ∧ WinKept D m m')
 
 /-- **Everything the end statement assumes**: libc's allocator; the allocator model's stack within
-`allocStackBytes`, its live blocks below `2^47`, its registry nonempty and above the null page; the pool with
-`poolStackBytes` of stack, single-threaded (`PoolContractK`). -/
+`allocStackBytes`, its live blocks below `2^47` and above the null page, its registry nonempty and above the null
+page; the pool with `poolStackBytes` of stack, single-threaded (`PoolContractK`). -/
 structure Assumptions : Prop where
   libc : Alloc.Libc
   allocStack : AllocModel.stack ≤ allocStackBytes
   liveLow : ∀ d p n, AllocModel.live d p = some n → p.toNat + n < 2 ^ 47
+  liveHi : ∀ d p n, AllocModel.live d p = some n → 4096 ≤ p.toNat
   regSize : 0 < AllocModel.size
   baseLo : 4096 ≤ AllocModel.base.toNat
   pool : PoolContractK poolStackBytes
