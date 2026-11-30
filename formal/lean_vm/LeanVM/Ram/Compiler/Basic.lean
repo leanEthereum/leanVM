@@ -66,10 +66,10 @@ def rules : List (Name × Name) := [
   (``BitVec.toFin, ``Rule.bvToFin), (``BitVec.ofNat, ``Rule.bvOfNat),
   (`LeanVM.Ram.Lang.depFin3, ``Rule.depFin3),
   -- the guest decoder's tables (`Guest/DecoderTables/GuestTables.lean`), as literals
-  (`LeanVM.Ram.Lang.Decoder.guestEntries, ``Rule.literalNats),
-  (`LeanVM.Ram.Lang.Decoder.guestArgCounts, ``Rule.literalNats),
-  (`LeanVM.Ram.Lang.Decoder.guestRetCounts, ``Rule.literalNats),
-  (`LeanVM.Ram.Lang.Decoder.guestLocsLit, ``Rule.literalNatArrays)
+  (`LeanVM.Guest.DecoderTables.guestEntries, ``Rule.literalNats),
+  (`LeanVM.Guest.DecoderTables.guestArgCounts, ``Rule.literalNats),
+  (`LeanVM.Guest.DecoderTables.guestRetCounts, ``Rule.literalNats),
+  (`LeanVM.Guest.DecoderTables.guestLocsLit, ``Rule.literalNatArrays)
 ]
 
 /-- The rules that thread the dictionary (`RunsS`), by head constant: its reads and writes, and

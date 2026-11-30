@@ -246,7 +246,8 @@ theorem prodRange_le (a : K) : ∀ n, n < 2 ^ 63 →
     LeanVM.Ram.Lang.Rewrite.prodRange.c0.price (fun v ↦ a + K.ofBits v)
       (fun v ↦ LeanVM.Extraction.subspacePoly.c0.lam0.price a v + capture 1) n ≤ prodRangeM n
   | 0, _ => by
-    rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_zero, prodRangeM]; bound_ops; link_norm; link_omega
+    rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_zero, prodRangeM]
+    bound_ops; link_norm; link_omega
   | n + 1, hn => by
     have := prodRange_le a n (by link_omega)
     rw [LeanVM.Ram.Lang.Rewrite.prodRange.c0.price_succ, prodRangeM,

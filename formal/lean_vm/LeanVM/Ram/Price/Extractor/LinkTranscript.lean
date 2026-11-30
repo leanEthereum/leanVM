@@ -125,7 +125,8 @@ theorem capKey_price_le (s : KeccakState) : capKey.c0.price s ≤ 7256 := by
   rw [capKey.c0.price_eq]
   kit_omega [tr_atoms]
 
-theorem digestKey_lt (dg : Digest256) (len : ℕ) : digestKey dg len < 2 ^ (64 * (limbs len + 4)) := by
+theorem digestKey_lt (dg : Digest256) (len : ℕ) :
+    digestKey dg len < 2 ^ (64 * (limbs len + 4)) := by
   have h := packLanes_lt dg.toList
   rw [Vector.length_toList] at h
   exact Nat.or_lt_two_pow (shl_lt (lt_limbs len) (by omega)) (lt_pow h (by omega))

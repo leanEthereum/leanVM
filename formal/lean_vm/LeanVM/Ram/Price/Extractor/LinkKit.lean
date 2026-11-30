@@ -35,9 +35,6 @@ open LeanVM.Machine (Op limbs)
 
 /-! ## Numbers by their limbs -/
 
-theorem limbs_le {x k : ℕ} (hk : 1 ≤ k) (h : x < 2 ^ (64 * k)) : limbs x ≤ k :=
-  (LeanVM.Ram.Lang.limbs_le_iff hk).2 h
-
 theorem one_le_limbs (x : ℕ) : 1 ≤ limbs x := Nat.le_add_left _ _
 
 theorem lt_limbs (x : ℕ) : x < 2 ^ (64 * limbs x) :=
@@ -213,8 +210,6 @@ theorem kit_atoms : apply 1 = 63 ∧ apply 2 = 75 ∧ call 1 = 33 ∧ call 2 = 4
 theorem loop_succ (n c : ℕ) : loop (n + 1) c = loop n c + (c + step) := by
   unfold loop; rw [Nat.succ_mul]; omega
 
-theorem stop_le_loop (n c : ℕ) : stop ≤ loop n c := Nat.le_add_left _ _
-
 end
 
 end LeanVM.Ram.Price.Ext
@@ -384,6 +379,78 @@ open LeanVM.Machine (Op limbs)
 
 @[expose] public section
 
+/-! ## Lists in closed form
+
+The library's list walks, each within its exact or closed bound; the sharp and the loop forms below
+follow. -/
+
+namespace Closed
+
+/-- `l[i]?`: `208` an index passed. -/
+theorem getInternal_le {α : Type} : ∀ (l : List α) (i : ℕ), i < 2 ^ 64 →
+    List.get?Internal.c0.price l i ≤ 208 * i + 154
+  | [], i, _ => by rw [List.get?Internal.c0.price_eq]; link_norm; omega
+  | a :: l, 0, _ => by
+    rw [List.get?Internal.c0.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | a :: l, i + 1, hi => by
+    have ih := getInternal_le l i (by omega)
+    rw [List.get?Internal.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+
+/-- `l.getD i x`: `l[i]?`, the default. -/
+theorem getD_le {α : Type} (l : List α) {i : ℕ} (hi : i < 2 ^ 64) (x : α) :
+    List.getD.c0.price l i x ≤ 208 * i + 265 := by
+  have := getInternal_le l i hi
+  rw [List.getD.c0.price_eq]
+  cases l[i]? <;> (dsimp only; link_norm; omega)
+
+/-- `xs ++ ys`: `160` a cell of `xs`. -/
+theorem append_eq {α : Type} (ys : List α) : ∀ xs : List α,
+    List.append.c0.price xs ys = 160 * xs.length + 54
+  | [] => by rw [List.append.c0.price_eq]; simp only [List.length_nil]; link_norm
+  | x :: xs => by
+    have := append_eq ys xs
+    rw [List.append.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    link_norm
+    omega
+
+theorem append_le {α : Type} (xs ys : List α) :
+    List.append.c0.price xs ys ≤ 160 * xs.length + 54 :=
+  (append_eq ys xs).le
+
+/-- `l.take n`: `245` a cell taken. -/
+theorem take_le {α : Type} : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
+    List.take.c0.price n l ≤ 245 * n + 139
+  | 0, l, _ => by
+    rw [List.take.c0.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | n + 1, [], _ => by
+    rw [List.take.c0.price_eq]
+    dsimp only
+    bound_ops
+    link_norm
+    omega
+  | n + 1, x :: l, hn => by
+    have ih := take_le n l (by omega)
+    rw [List.take.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    bound_ops
+    link_norm
+    omega
+
+end Closed
+
 /-! ## Sharp loops
 
 An element within `c + room` (its closure, a cell's fields, two arguments), the loop's end `last`
@@ -485,30 +552,14 @@ theorem rangeLoop_le {n : ℕ} (hn : n < 2 ^ 64) (acc : List ℕ) :
     omega
 
 /-- `List.get?Internal l i`: a walk of at most `i + 1` cells. -/
-theorem getInternal_le {α : Type} : ∀ (l : List α) (i : ℕ), i < 2 ^ 64 →
-    List.get?Internal.c0.price l i ≤ 300 * i + 300
-  | [], _, _ => by rw [List.get?Internal.c0.price_nil]; link_norm; link_omega
-  | _ :: _, 0, _ => by
-    rw [List.get?Internal.c0.price_cons]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    link_omega
-  | _ :: l, i + 1, hi => by
-    have := getInternal_le l i (by omega)
-    rw [List.get?Internal.c0.price_cons]
-    simp only []
-    bound_ops
-    link_norm
-    link_omega
+theorem getInternal_le {α : Type} (l : List α) (i : ℕ) (hi : i < 2 ^ 64) :
+    List.get?Internal.c0.price l i ≤ 300 * i + 300 :=
+  (Closed.getInternal_le l i hi).trans (by omega)
 
 /-- `l.getD i d`: a walk of at most `i + 1` cells. -/
 theorem getD_le {α : Type} (l : List α) {i : ℕ} (hi : i < 2 ^ 64) (d : α) :
-    List.getD.c0.price l i d ≤ 300 * i + 420 := by
-  have := getInternal_le l i hi
-  rw [List.getD.c0.price_eq]
-  generalize (l[i]? : Option α) = o
-  cases o <;> (dsimp only; link_norm; link_omega)
+    List.getD.c0.price l i d ≤ 300 * i + 420 :=
+  (Closed.getD_le l hi d).trans (by omega)
 
 end Sharp
 
@@ -560,7 +611,8 @@ theorem finRangeFrom_le {n : ℕ} (hn : n < 2 ^ 64) :
     ∀ k i, n - i = k → LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price n i ≤ loop k 0
   | 0, i, hk => by
     have := op_lt_le_word (a := i) hn
-    rw [LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq, dite_eq_right_of_eq_false (by simp; omega)]
+    rw [LeanVM.Ram.Lang.Rewrite.finRangeFrom.c0.price_eq,
+      dite_eq_right_of_eq_false (by simp; omega)]
     simp only [loop]
     kit_omega
   | k + 1, i, hk => by
@@ -607,23 +659,9 @@ theorem length_le {α : Type} : ∀ l : List α, l.length < 2 ^ 64 →
     kit_omega
 
 /-- `l.take n`. -/
-theorem take_le {α : Type} : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-    List.take.c0.price n l ≤ loop n 0
-  | 0, l, _ => by
-    rw [List.take.c0.price_eq]
-    have := op_eq0_le_word (a := 0) (by decide)
-    simp only [Nat.rec_zero, loop]
-    kit_omega
-  | n + 1, l, hn => by
-    have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    rw [List.take.c0.price_eq]
-    cases l with
-    | nil => simp only [loop_succ]; kit_omega
-    | cons x l =>
-      have ih := take_le n l (by omega)
-      simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
-      kit_omega
+theorem take_le {α : Type} (n : ℕ) (l : List α) (hn : n < 2 ^ 64) :
+    List.take.c0.price n l ≤ loop n 0 :=
+  (Closed.take_le n l hn).trans (by rw [loop_eq]; omega)
 
 /-- `l.drop n`. -/
 theorem drop_le {α : Type} : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
@@ -645,14 +683,9 @@ theorem drop_le {α : Type} : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
       kit_omega
 
 /-- `xs ++ ys`. -/
-theorem append_le {α : Type} (ys : List α) : ∀ xs : List α,
-    List.append.c0.price xs ys ≤ loop xs.length 0
-  | [] => by rw [List.append.c0.price_eq]; simp only [loop]; kit_omega
-  | x :: xs => by
-    have ih := append_le ys xs
-    rw [List.append.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
-    kit_omega
+theorem append_le {α : Type} (ys : List α) (xs : List α) :
+    List.append.c0.price xs ys ≤ loop xs.length 0 :=
+  (Closed.append_le xs ys).trans (by rw [loop_eq]; omega)
 
 /-- `l.reverseAux acc`. -/
 theorem reverseAux_le {α : Type} : ∀ (l acc : List α),
@@ -678,28 +711,14 @@ theorem flatten_le {α : Type} : ∀ l : List (List α),
     kit_omega
 
 /-- `List.get?Internal l i`: a walk of at most `i + 1` cells. -/
-theorem getInternal_le {α : Type} : ∀ (l : List α) (i : ℕ), i < 2 ^ 64 →
-    List.get?Internal.c0.price l i ≤ loop i 0 + 2 * word
-  | [], i, _ => by rw [List.get?Internal.c0.price_eq]; simp only [loop]; kit_omega
-  | x :: l, 0, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    rw [List.get?Internal.c0.price_eq]
-    simp only [Nat.rec_zero, loop]
-    kit_omega
-  | x :: l, i + 1, hi => by
-    have ih := getInternal_le l i (by omega)
-    have := op_eq0_le_word hi
-    have := op_le_word (o := .truncatedSubtract) hi (b := 1) (by decide)
-    rw [List.get?Internal.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ]
-    kit_omega
+theorem getInternal_le {α : Type} (l : List α) (i : ℕ) (hi : i < 2 ^ 64) :
+    List.get?Internal.c0.price l i ≤ loop i 0 + 2 * word :=
+  (Closed.getInternal_le l i hi).trans (by rw [loop_eq, show word = 22 from rfl]; omega)
 
 /-- `l.getD i x`: a walk of at most `i + 1` cells (`nth`). -/
 theorem getD_le {α : Type} (l : List α) {i : ℕ} (hi : i < 2 ^ 64) (x : α) :
-    List.getD.c0.price l i x ≤ nth i := by
-  have := getInternal_le l i hi
-  rw [List.getD.c0.price_eq, nth, loop_succ]
-  cases l[i]? <;> simp only [] <;> kit_omega
+    List.getD.c0.price l i x ≤ nth i :=
+  (Closed.getD_le l hi x).trans (by rw [nth, loop_eq]; omega)
 
 /-- `Option.map f a`. -/
 theorem optionMap_le {α β : Type} (f : α → β) (pf : α → ℕ) {c : ℕ} (a : Option α)

@@ -55,8 +55,8 @@ theorem xmssAtR_le (x : K) : Auto.LeanVM.Guest.DecodeR.xmssAtR.c0.price d L x â‰
   have c1 := cellNat_le ((wordsFromR d L x 4).getD 1 0)
   have c2 := cellNat_le ((wordsFromR d L x 4).getD 2 0)
   have c3 := cellNat_le ((wordsFromR d L x 4).getD 3 0)
-  have hp := pack128_le (cellNat_lt ((wordsFromR d L x 4).getD 2 0))
-    (cellNat_lt ((wordsFromR d L x 4).getD 3 0))
+  have hp := pack128_le (Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD 2 0))
+    (Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD 3 0))
   rw [Auto.LeanVM.Guest.DecodeR.xmssAtR.c0.price_eq]
   simp only [nth] at g0 g1 g2 g3
   link_norm
@@ -74,8 +74,8 @@ theorem sphincsAtR_le (x : K) :
   have c1 := cellNat_le ((wordsFromR d L x 4).getD 1 0)
   have c2 := cellNat_le ((wordsFromR d L x 4).getD 2 0)
   have c3 := cellNat_le ((wordsFromR d L x 4).getD 3 0)
-  have hp := pack128_le (cellNat_lt ((wordsFromR d L x 4).getD 2 0))
-    (cellNat_lt ((wordsFromR d L x 4).getD 3 0))
+  have hp := pack128_le (Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD 2 0))
+    (Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD 3 0))
   rw [Auto.LeanVM.Guest.DecodeR.sphincsAtR.c0.price_eq]
   simp only [nth] at g0 g1 g2 g3
   link_norm

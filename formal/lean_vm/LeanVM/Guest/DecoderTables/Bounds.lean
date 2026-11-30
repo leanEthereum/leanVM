@@ -10,13 +10,13 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 The largest entry pc (below `2^19`), argument count (`56`, `main_loop2`'s) and return count (`10`)
 of the guest's tables (`GuestTables.lean`, literals of the decoder program), and how often an entry
 pc repeats (never: they increase, a linear check); the frame cells' bound is
-`Decoder.guestLocsList_lt` (`Locs.lean`). From them, read at any index: `entry_lt`, `argCount_le`,
+`guestLocsList_lt` (`Locs.lean`). From them, read at any index: `entry_lt`, `argCount_le`,
 `retCount_le`. And the pc table's functions at a pc code (`pcFold_getD`, `pcCode`).
 -/
 
-namespace LeanVM.Ram.Lang.Bounds
+namespace LeanVM.Guest.DecoderTables
 
-open LeanVM.Ram.Lang.Decoder LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
+open LeanVM.Guest LeanVM.Guest.Located LeanVM.Extraction.Fast
 open LeanVM.Parameters
 
 public section
@@ -32,17 +32,6 @@ theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 10) = true := by 
 
 /-- The entry pcs increase, a linear check (the quadratic count of each peaked over `12 GB`). -/
 theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by decide +kernel
-
-/-- An entry pc is the entry of at most two functions (of one: they increase). -/
-theorem guestEntriesList_count : guestEntriesList.all (fun e ↦ guestEntriesList.count e ≤ 2) =
-    true := by
-  have hp : guestEntriesList.Pairwise (· < ·) :=
-    List.isChain_iff_pairwise.mp guestEntriesList_chain
-  have hn : guestEntriesList.Nodup := hp.imp Nat.ne_of_lt
-  rw [List.all_eq_true]
-  intro e _
-  have := List.nodup_iff_count_le_one.mp hn e
-  exact decide_eq_true (by omega)
 
 /-! ## At any index -/
 
@@ -117,4 +106,4 @@ open LeanVM.Guest.Exec LeanVM.Guest.Fast in
 
 end
 
-end LeanVM.Ram.Lang.Bounds
+end LeanVM.Guest.DecoderTables

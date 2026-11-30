@@ -28,41 +28,43 @@ open LeanVM.Machine (Op limbs)
 set_option maxRecDepth 100000 in
 /-- The guest's entry pcs are distinct: one function at most at a pc's code. -/
 theorem countP_pcCode_le_one (k : ℕ) :
-    (List.range nFns).countP (fun j ↦ decide (Ram.Lang.Bounds.pcCode j = k)) ≤ 1 := by
-  have hlen : Ram.Lang.Decoder.guestEntriesList.length = nFns := rfl
-  have hn : Ram.Lang.Decoder.guestEntriesList.Nodup :=
-    (List.isChain_iff_pairwise.mp Ram.Lang.Bounds.guestEntriesList_chain).imp Nat.ne_of_lt
-  by_cases h0 : ∃ j0 ∈ List.range nFns, Ram.Lang.Bounds.pcCode j0 = k
+    (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.pcCode j = k)) ≤ 1 := by
+  have hlen : Guest.DecoderTables.guestEntriesList.length = nFns := rfl
+  have hn : Guest.DecoderTables.guestEntriesList.Nodup :=
+    (List.isChain_iff_pairwise.mp Guest.DecoderTables.guestEntriesList_chain).imp Nat.ne_of_lt
+  by_cases h0 : ∃ j0 ∈ List.range nFns, Guest.DecoderTables.pcCode j0 = k
   · obtain ⟨j0, hj0, hk⟩ := h0
-    have hmono : (List.range nFns).countP (fun j ↦ decide (Ram.Lang.Bounds.pcCode j = k)) ≤
-        (List.range nFns).countP (fun j ↦ decide (Ram.Lang.Decoder.guestEntriesList.getD j 0 =
-          Ram.Lang.Decoder.guestEntriesList.getD j0 0)) := by
+    have hmono : (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.pcCode j = k)) ≤
+        (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.guestEntriesList.getD j 0 =
+          Guest.DecoderTables.guestEntriesList.getD j0 0)) := by
       refine List.countP_mono_left fun j _ hj ↦ ?_
       rw [decide_eq_true_iff] at hj ⊢
-      have hc : Ram.Lang.Bounds.pcCode j = Ram.Lang.Bounds.pcCode j0 := hj.trans hk.symm
-      unfold Ram.Lang.Bounds.pcCode at hc
-      have := gpow_injOn (show Ram.Lang.Decoder.guestEntries.getD j 0 ∈ Set.Iio (2 ^ 64 - 1) by
-          have := Ram.Lang.Bounds.entry_lt j; simp only [Set.mem_Iio]; omega)
-        (show Ram.Lang.Decoder.guestEntries.getD j0 0 ∈ Set.Iio (2 ^ 64 - 1) by
-          have := Ram.Lang.Bounds.entry_lt j0; simp only [Set.mem_Iio]; omega)
+      have hc : Guest.DecoderTables.pcCode j = Guest.DecoderTables.pcCode j0 := hj.trans hk.symm
+      unfold Guest.DecoderTables.pcCode at hc
+      have := gpow_injOn (show Guest.DecoderTables.guestEntries.getD j 0 ∈ Set.Iio (2 ^ 64 - 1) by
+          have := Guest.DecoderTables.entry_lt j; simp only [Set.mem_Iio]; omega)
+        (show Guest.DecoderTables.guestEntries.getD j0 0 ∈ Set.Iio (2 ^ 64 - 1) by
+          have := Guest.DecoderTables.entry_lt j0; simp only [Set.mem_Iio]; omega)
         (laneCode_injective hc)
-      rwa [Ram.Lang.Bounds.guestEntries_getD, Ram.Lang.Bounds.guestEntries_getD] at this
-    have hcnt : (List.range nFns).countP (fun j ↦ decide (Ram.Lang.Decoder.guestEntriesList.getD j 0 =
-        Ram.Lang.Decoder.guestEntriesList.getD j0 0)) =
-        Ram.Lang.Decoder.guestEntriesList.count (Ram.Lang.Decoder.guestEntriesList.getD j0 0) := by
-      rw [← hlen]; exact Ram.Lang.Bounds.range_countP_getD _ _
-    have := List.nodup_iff_count_le_one.mp hn (Ram.Lang.Decoder.guestEntriesList.getD j0 0)
+      rwa [Guest.DecoderTables.guestEntries_getD, Guest.DecoderTables.guestEntries_getD] at this
+    have hcnt : (List.range nFns).countP (fun j ↦
+        decide (Guest.DecoderTables.guestEntriesList.getD j 0 =
+          Guest.DecoderTables.guestEntriesList.getD j0 0)) =
+        Guest.DecoderTables.guestEntriesList.count
+          (Guest.DecoderTables.guestEntriesList.getD j0 0) := by
+      rw [← hlen]; exact Guest.DecoderTables.range_countP_getD _ _
+    have := List.nodup_iff_count_le_one.mp hn (Guest.DecoderTables.guestEntriesList.getD j0 0)
     omega
   · simp only [not_exists, not_and] at h0
-    have : (List.range nFns).countP (fun j ↦ decide (Ram.Lang.Bounds.pcCode j = k)) = 0 :=
+    have : (List.range nFns).countP (fun j ↦ decide (Guest.DecoderTables.pcCode j = k)) = 0 :=
       List.countP_eq_zero.2 fun j hj ↦ by simpa using h0 j hj
     omega
 
 /-- **The functions filed so far at a pc's code**: at most one, each below `j`. -/
 theorem pcFold_getD_le {j : ℕ} (hj : j ≤ nFns) (k : ℕ) :
-    (((List.range j).foldl Ram.Lang.Decoder.addEntry .empty).getD k []).length ≤ 1 ∧
-      ∀ i ∈ ((List.range j).foldl Ram.Lang.Decoder.addEntry .empty).getD k [], i < j := by
-  rw [Ram.Lang.Bounds.pcFold_getD, SortedMap.getD_empty, List.append_nil]
+    (((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD k []).length ≤ 1 ∧
+      ∀ i ∈ ((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD k [], i < j := by
+  rw [Guest.DecoderTables.pcFold_getD, SortedMap.getD_empty, List.append_nil]
   refine ⟨?_, fun i hi ↦ ?_⟩
   · rw [List.length_reverse, ← List.countP_eq_length_filter]
     exact (List.range_sublist.2 hj).countP_le.trans (countP_pcCode_le_one k)
@@ -71,7 +73,7 @@ theorem pcFold_getD_le {j : ℕ} (hj : j ≤ nFns) (k : ℕ) :
 
 /-- **At most one function at a pc.** -/
 theorem pcTable_getD_length_le_one (k : ℕ) : (pcTable.getD k []).length ≤ 1 := by
-  rw [← Ram.Lang.Decoder.pcTableT_eq]
+  rw [← Guest.DecoderTables.pcTableT_eq]
   exact (pcFold_getD_le le_rfl k).1
 
 /-- A word unpacking to at most one function below `N` is at most `N`. -/
@@ -92,12 +94,12 @@ theorem le_of_unpackFns {v N : ℕ} (h1 : (unpackFns v).length ≤ 1)
 /-- The entry map's key of function `j < nFns`, plus one: at most `139` limbs (`135` digits). -/
 theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ}
     (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 139 := by
-  have ha := Ram.Lang.Bounds.argCount_le j
-  have hr := Ram.Lang.Bounds.retCount_le j
+  have ha := Guest.DecoderTables.argCount_le j
+  have hr := Guest.DecoderTables.retCount_le j
   have hj' := nFns_lt
   unfold entryAddrR
-  generalize Ram.Lang.Decoder.guestArgCounts.getD j 0 = na at *
-  generalize Ram.Lang.Decoder.guestRetCounts.getD j 0 = nr at *
+  generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *
+  generalize Guest.DecoderTables.guestRetCounts.getD j 0 = nr at *
   have h0 : keyBase + j < keyBase ^ 2 := by
     have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
     rw [pow_two]; unfold keyBase at this ⊢; omega
@@ -110,7 +112,7 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
     (by omega)
   have hP := keyBase_pow_le (show 2 + 2 * na + 1 + 2 * nr ≤ 192 by omega)
   have := mul256_lt (Nat.lt_of_lt_of_le hv2 hP)
-  refine (Glue.limbs_le (m := 2 + 2 * na + 1 + 2 * nr + 3 + 1) (by omega) ?_).trans (by omega)
+  refine (Price.limbs_le (m := 2 + 2 * na + 1 + 2 * nr + 3 + 1) (by omega) ?_).trans (by omega)
   dsimp only
   rw [tagKey_eq (by decide)]
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) this

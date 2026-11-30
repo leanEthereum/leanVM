@@ -7,8 +7,8 @@ public import LeanVM.Ram.Price.Decoder.LinkSigsDa
 /-!
 # Compiled prices: `main`'s witness
 
-The witness (`decWitR`, `Guest/DecodeR/Decode2.lean`): the children (`kids_le`), the raw leanXMSS
-and leanSPHINCS signatures, each a claim and a signature off its frame (`rawXmss_le`,
+The witness (`decWitR`, `Guest/DecodeR/DecodeSites.lean`): the children (`kids_le`), the raw
+leanXMSS and leanSPHINCS signatures, each a claim and a signature off its frame (`rawXmss_le`,
 `rawSphincs_le`), the direct DA check (`daOpt_le`), the batching's hints (`aggHints_le`):
 **`decWit_le`**.
 -/
@@ -212,7 +212,7 @@ theorem l2Args_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have := mwList_le (h L) hT.main ([2, 22, 59, 47] ++ (List.range 51).map fun j ↦ 318 + j)
     fun k hk ↦ by simp at hk; omega
   rw [l2ArgsR.c0.price_eq]
-  bound_by [hm, Sharp.rangeLoop_le, append_le]
+  bound_by [hm, Sharp.rangeLoop_le, Closed.append_le]
   simp only [List.length_append, List.length_map, List.length_range, List.length_cons,
     List.length_nil] at *
   link_norm

@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanVm
+import LeanVM.Semantics.Lemmas
 import Common.Linear
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 
@@ -32,21 +33,6 @@ section Run
 
 variable {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImage κ)
 
-/-- Runs compose. -/
-theorem run_add (a b : ℕ) (r : Registers K) :
-    run program memory (a + b) r = run program memory a r >>= run program memory b := by
-  induction a generalizing r with
-  | zero => simp [run]
-  | succ a ih =>
-    rw [Nat.add_right_comm, run, run]
-    split
-    · rfl
-    · simp only [ih, Option.bind_eq_bind, Option.bind_assoc]
-
-/-- No step leaves the final state. -/
-theorem run_final_succ (m : ℕ) : run program memory (m + 1) (Registers.final program) = none := by
-  simp [run]
-
 variable {program memory}
 
 /-- A state that returns to itself never reaches the final state. -/
@@ -57,12 +43,12 @@ theorem run_ne_final_of_cycle {x : Registers K} {p : ℕ} (hp : 0 < p)
   | _ d ih =>
     intro hd
     rcases lt_or_ge d p with h | h
-    · have hrun := run_add program memory d (p - d) x
+    · have hrun := run_add (prog := program) (L := memory) d (p - d) x
       obtain ⟨m, hm⟩ : ∃ m, p - d = m + 1 := ⟨p - d - 1, by omega⟩
       rw [Nat.add_sub_cancel' h.le, hx, hd, hm, Option.bind_eq_bind, Option.bind_some,
-        run_final_succ] at hrun
+        run_succ_of_eq rfl] at hrun
       exact Option.some_ne_none _ hrun
-    · have hrun := run_add program memory p (d - p) x
+    · have hrun := run_add (prog := program) (L := memory) p (d - p) x
       rw [Nat.add_sub_cancel' h, hx, Option.bind_eq_bind, Option.bind_some] at hrun
       exact ih (d - p) (by omega) (hrun ▸ hd)
 

@@ -8,12 +8,12 @@ public import LeanVM.Guest.DecoderTables.Locs
 
 `locAt j i` (`Lanes.lean`) is function `j`'s frame cell `i` of the table `guestLocsList`, for every
 function `j`: the slots name each function's group and lane (`guestSlots_ok`, by the kernel's
-evaluation of the slots and groups, numbers only, one walk of the slots), and every cell is below `2^16`
-(`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). Every
+evaluation of the slots and groups, numbers only, one walk of the slots), and every cell is below
+`2^16` (`guestLocsList_lt`), so the lane of a packed number is the cell (`packLanes_cell`). Every
 packed number is one limb (`guestLanes_lt`: at most four functions a group, `guestLaneGroups_le`).
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 @[expose] public section
 
@@ -31,7 +31,8 @@ theorem guestLaneGroups_le : guestLaneGroups.all (·.length ≤ 4) = true := by 
 /-- Every slot is one limb. -/
 theorem guestSlotsList_lt : guestSlotsList.all (· < 2 ^ 64) = true := by decide +kernel
 
-theorem toArray_getD' {α : Type} (l : List α) (j : ℕ) (d : α) : l.toArray.getD j d = l.getD j d := by
+theorem toArray_getD' {α : Type} (l : List α) (j : ℕ) (d : α) :
+    l.toArray.getD j d = l.getD j d := by
   simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 /-- A row of the packed table, as arrays, is its list's. -/
@@ -41,7 +42,8 @@ theorem guestLanes_getD (r : ℕ) : guestLanes.getD r #[] = (guestLanesList.getD
   cases guestLanesList[r]? <;> rfl
 
 /-- An entry of the packed table is its list's. -/
-theorem guestLanes_entry (r i : ℕ) : (guestLanes.getD r #[]).getD i 0 = (guestLanesList.getD r []).getD i 0 := by
+theorem guestLanes_entry (r i : ℕ) :
+    (guestLanes.getD r #[]).getD i 0 = (guestLanesList.getD r []).getD i 0 := by
   rw [guestLanes_getD]; exact toArray_getD' _ _ _
 
 /-- Group `g`'s row of the packed table. -/
@@ -101,7 +103,8 @@ theorem locAt_eq {j : ℕ} (hj : j < guestLocsList.length) (i : ℕ) :
   unfold locAt
   simp only
   rw [guestLanes_entry 0 j, show guestLanesList.getD 0 [] = guestSlotsList from rfl,
-    List.getD_eq_getElem?_getD (l := guestSlotsList), List.getElem?_eq_getElem hj', Option.getD_some]
+    List.getD_eq_getElem?_getD (l := guestSlotsList), List.getElem?_eq_getElem hj',
+    Option.getD_some]
   generalize guestSlotsList[j] = s at h1 h2
   obtain ⟨g, hg⟩ : ∃ g, s / 4 = g + 1 := ⟨s / 4 - 1, by omega⟩
   rw [hg] at h2 ⊢
@@ -112,4 +115,4 @@ theorem locAt_eq {j : ℕ} (hj : j < guestLocsList.length) (i : ℕ) :
 
 end
 
-end LeanVM.Ram.Lang.Decoder
+end LeanVM.Guest.DecoderTables

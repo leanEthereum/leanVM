@@ -457,7 +457,8 @@ def primBodyI (L : Layout) (o : PrimitiveOperation) (p : ℕ) (dest : Dest) : Li
     [.op .add rP rHP rZero, .op .add rHP rHP (L.poolBase + 3), .op .lessThan rC rB rS] ++
     jnzI rC (p + 6) ++ putI L dest rP
   | .dictGet =>
-    [.op .add rT rA rOne, .const rC (64 * A), .op .shiftLeft rT rT rC, .load rV rT] ++ putI L dest rV
+    [.op .add rT rA rOne, .const rC (64 * A), .op .shiftLeft rT rT rC, .load rV rT] ++
+      putI L dest rV
   | .dictSet =>
     [.op .add rT rA rOne, .const rC (64 * A), .op .shiftLeft rT rT rC, .store rT rB] ++
       putI L dest rZero
@@ -896,11 +897,6 @@ theorem compileAlts_snd (L : Layout) : ∀ (ops : List Operand) (next pc endPc :
       compileTerm_snd]
     omega
 end
-
-theorem compileTerm_length_pc (L : Layout) (ops : List Operand) (next pc pc' : ℕ) (dest : Dest)
-    (t : Term) :
-    (compileTerm L ops next pc dest t).1.length = (compileTerm L ops next pc' dest t).1.length := by
-  rw [length_compileTerm, length_compileTerm]
 
 theorem compileTerm_next_le (L : Layout) (ops : List Operand) (next pc : ℕ) (dest : Dest)
     (t : Term) : next ≤ (compileTerm L ops next pc dest t).2 := by
@@ -1442,11 +1438,6 @@ theorem subTerm_of_not_leaf {t : Term} (ht : isLeaf t = false) :
       (compileTerm L ops (next + 1) pc (.slot next) t).2) := by
   simp [subTerm, operand?_of_not_leaf ht, subOf]
 
-theorem codeAt_leaf {t : Term} (ht : isLeaf t = true)
-    (h : CodeAt Q pc (compileTerm L ops next pc dest t).1) :
-    CodeAt Q pc (leafI L (leafOp L ops t) dest) := by
-  rwa [compileTerm_leaf ht] at h
-
 theorem codeAt_args_cons {t : Term} {ts : List Term}
     (h : CodeAt Q pc (compileArgs L ops next pc (t :: ts)).1) :
     let r := subTerm L ops next pc t
@@ -1484,28 +1475,11 @@ theorem codeAt_letIn {t b : Term}
       CodeAt Q (pc + r.1.length) (compileTerm L (r.2.1 :: ops) r.2.2 (pc + r.1.length) dest b).1 :=
   codeAt_append.1 h
 
-theorem codeAt_call {f : ℕ} {ts : List Term}
-    (h : CodeAt Q pc (compileTerm L ops next pc dest (.call f ts)).1) :
-    let r := compileArgs L ops next pc ts
-    CodeAt Q pc r.1 ∧ CodeAt Q (pc + r.1.length) (callI L f r.2.1 (pc + r.1.length) dest) :=
-  codeAt_append.1 h
-
 theorem codeAt_closure {f : ℕ} {ts : List Term}
     (h : CodeAt Q pc (compileTerm L ops next pc dest (.closure f ts)).1) :
     let r := compileArgs L ops next pc ts
     CodeAt Q pc r.1 ∧ CodeAt Q (pc + r.1.length) (closureI L f r.2.1 dest) :=
   codeAt_append.1 h
-
-theorem codeAt_applyClosure {t : Term} {ts : List Term}
-    (h : CodeAt Q pc (compileTerm L ops next pc dest (.applyClosure t ts)).1) :
-    let r := subTerm L ops next pc t
-    let s := compileArgs L ops r.2.2 (pc + r.1.length) ts
-    CodeAt Q pc r.1 ∧ CodeAt Q (pc + r.1.length) s.1 ∧
-      CodeAt Q (pc + r.1.length + s.1.length) (applyI L r.2.1 s.2.1 (pc + r.1.length + s.1.length)
-        dest) := by
-  obtain ⟨h₁, h₂⟩ := codeAt_append.1 h
-  obtain ⟨h₁, h₃⟩ := codeAt_append.1 h₁
-  exact ⟨h₁, h₃, by simpa [List.length_append, Nat.add_assoc] using h₂⟩
 
 /-- A `case`: the scrutinee's code, `fetch rP; load rG rP`, the dispatch at `pcD`, the
 alternatives from `pcA`, whose code ends at the node's end. -/
@@ -1555,8 +1529,6 @@ theorem compileTerm_case_snd {t : Term} {alts : List Term} {ars : List ℕ} :
   rw [compileTerm_snd, slotsTerm, subTerm, subOf_snd (compileTerm_snd L ops (next + 1) pc _ t)]
   omega
 
-theorem dispatchI_nil (p : ℕ) : dispatchI p [] = [] := rfl
-theorem dispatchI_single (p l : ℕ) : dispatchI p [l] = [] := rfl
 theorem dispatchI_pair (p l₀ l₁ : ℕ) : dispatchI p [l₀, l₁] = jnzI rG l₁ := rfl
 
 theorem codeAt_flatMap_jmpI {p k ℓ : ℕ} {ls : List ℕ} (h : CodeAt Q p (ls.flatMap jmpI))
@@ -1651,31 +1623,6 @@ theorem slotsAlts_take_le {ars : List ℕ} {alts : List Term} {k : ℕ} {b : Ter
       have := ih (ars := ars.tail) (by simpa using hb)
       simp only [List.take_succ_cons, slotsAlts, getD_succ_tail]
       omega
-
-/-- Field `j < n` of a `case` alternative: `addr rP (1 + j); load rV rT; put (slot (s + j)) rV`. -/
-theorem codeAt_fieldsI {s n j p : ℕ} (h : CodeAt Q p (fieldsI L s n)) (hj : j < n) :
-    CodeAt Q (p + 4 * j) (addrI L rP (1 + j) ++ [.load rV rT] ++ putI L (.slot (s + j)) rV) := by
-  induction n with
-  | zero => cases hj
-  | succ n ih =>
-    obtain ⟨h₁, h₂⟩ := codeAt_append.1 h
-    rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
-    · exact ih h₁ hj
-    · simpa [fieldsI_length] using h₂
-
-/-- A body: its prologue at `pc`, its term's code into `rRes` at `pc + 1`, its return after. -/
-theorem codeAt_body {f : ℕ} {b : Term} (h : CodeAt Q pc (compileBody L f pc b)) :
-    CodeAt Q pc (prologueI L f) ∧
-      CodeAt Q (pc + 1) (compileTerm L (argOps L) (2 + L.argCap) (pc + 1) .res b).1 ∧
-      CodeAt Q (pc + 1 + lenTerm (List.replicate L.argCap true) b) (returnI L) := by
-  obtain ⟨h₁, h₃⟩ := codeAt_append.1 h
-  obtain ⟨h₁, h₂⟩ := codeAt_append.1 h₁
-  refine ⟨h₁, h₂, ?_⟩
-  have e :
-      pc + (prologueI L f ++ (compileTerm L (argOps L) (2 + L.argCap) (pc + 1) .res b).1).length =
-      pc + 1 + lenTerm (List.replicate L.argCap true) b := by
-    simp [prologueI, length_compileTerm, argOps_isSlot]; omega
-  rwa [e] at h₃
 
 end Decompose
 

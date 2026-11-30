@@ -26,7 +26,7 @@ the lines `rows: …`, `sites: …` and `splits: …` that
 elides a long list, and `lake env` does not rebuild a stale `GuestTables`). Every
 packed number is below `2^64` (one limb), so a group's size is its longest row's length and one.
 Run after `scripts/decoder-tables`, from any directory (the paths are lean_vm's);
-`--check` fails when a file differs, is missing, or is one the tables no longer have
+`--check` fails when a file differs or is missing
 (`check-all.sh` and the CI run it).
 """
 import argparse, json, os, re, sys, textwrap
@@ -34,7 +34,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import genfiles  # noqa: E402
 
-SIZE_DIR = Path("LeanVM/Cost/DecoderSize")  # an earlier version's chunks
 LOCS = Path("LeanVM/Guest/DecoderTables/Locs.lean")
 LANES = Path("LeanVM/Guest/DecoderTables/GuestLanes.lean")
 FIREWALL = Path("LeanVM/Guest/DecoderTables/Firewall.lean")
@@ -85,12 +84,12 @@ def lanes_file(groups, slots):
             + wrap("The guest's frame cells' lanes (`Guest/DecoderTables/Lanes.lean`): the functions by "
                    "decreasing number of frame cells, four to a group, each function's cells a lane "
                    "of `16` bits of its group's numbers.")
-            + "\n\nnamespace LeanVM.Ram.Lang.Decoder\n\n@[expose] public section\n\n"
+            + "\n\nnamespace LeanVM.Guest.DecoderTables\n\n@[expose] public section\n\n"
             + list_def("guestSlotsList", "List Nat", "Each function's slot, `4·(g + 1) + k`: lane `k` of group `g`.",
                        lines, 16, 512)
             + list_def("guestLaneGroups", "List (List Nat)", "The groups' functions, lane by lane.",
                        ["[" + ", ".join(map(str, g)) + "]" for g in groups], 1, 256)
-            + "end\n\nend LeanVM.Ram.Lang.Decoder\n")
+            + "end\n\nend LeanVM.Guest.DecoderTables\n")
 
 
 def locs_file(rows):
@@ -102,7 +101,7 @@ def locs_file(rows):
     return (f"/-\n  {HEADER}\n-/\n\nmodule\n\npublic import LeanVM.Guest.DecoderTables.Rows\n\n"
             + wrap("The guest's frame cells, read once by the kernel (`rowsChk`): each below `2^16`, each "
                    "function's number its lane of `guestRowLens`.")
-            + "\n\nnamespace LeanVM.Ram.Lang.Decoder\n\n@[expose] public section\n\n"
+            + "\n\nnamespace LeanVM.Guest.DecoderTables\n\n@[expose] public section\n\n"
             f"/-- Each function's number of frame cells, function `j`'s lane `j` (`lenAt`). -/\n"
             f"def guestRowLens : ℕ :=\n    {lit}\n\n"
             "set_option maxRecDepth 100000 in\n"
@@ -115,7 +114,7 @@ def locs_file(rows):
             "/-- Every frame cell is below `2^16`. -/\n"
             "theorem guestLocsList_lt : guestLocsList.all (fun l ↦ l.all (· < 2 ^ 16)) = true :=\n"
             "  (rowsChk_spec _ _ guestLocsWins_chk).2\n\n"
-            "end\n\nend LeanVM.Ram.Lang.Decoder\n")
+            "end\n\nend LeanVM.Guest.DecoderTables\n")
 
 
 FIREWALL_BODY = '''
@@ -260,23 +259,13 @@ def main():
              {LANES: lanes_file(groups, slots), LOCS: locs_file(rows), FIREWALL: firewall(),
               CELLS: cells_file(cells, splits)}.items()}
     stale = [str(p) for p, t in files.items() if not p.exists() or p.read_text() != t]
-    # what an earlier version wrote: the chunks of the sizes and of the cells' bound, and the
-    # equality's former chunks
-    bound = Path("LeanVM/Cost/Bounds/Decoder")
-    extra = sorted(p for d, pat in ((Path("LeanVM/Cost/Decoder/GuestTablesCheck"), "C*.lean"),
-                                    (SIZE_DIR, "Rows[0-9]*.lean"), (SIZE_DIR, "Names[0-9]*.lean"),
-                                    (bound / "GuestLocs", "Chunk[0-9]*.lean"),
-                                    (bound, "GuestLocs.lean"), (bound, "GuestTablesFirewall.lean"))
-                   for p in d.glob(pat))
     if a.check:
-        if stale or extra:
-            sys.exit(f"stale: {stale}, extra: {[str(p) for p in extra]}: run scripts/decoder-table-chunks")
+        if stale:
+            sys.exit(f"stale: {stale}: run scripts/decoder-table-chunks")
         return
     for p, t in files.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(t)
-    for p in extra:
-        p.unlink()
 
 
 main()

@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.Fast.Decode
 public import LeanVM.Guest.Fast.Main
 public import LeanVM.Guest.DecodeR.CoverFacts
+public import LeanVM.Guest.DecodeR.Counts
 public import LeanVM.Guest.Child.Reads
 public import LeanVM.Ram.Lang.Flat.Encode
 public import LeanVM.Ram.InputBound
@@ -312,15 +313,6 @@ structure ValidCounts (σ : Val) (M : ℕ) : Prop where
   slots : lxSlots σ + lsSlots σ ≤ M
 
 open LeanVM.Guest.Value in
-/-- A word read at offset `0` through a pointer of a memory of `2^κ` words is `g^e`, `e < 2^κ`. -/
-theorem load_gpow_lt {κ : ℕ} (hκ : κ ≤ 30) (L : MemoryImage κ) {x w : E}
-    (h : LoadHolds L.read x 0 w) : ∃ e < 2 ^ κ, x = gen ^ e := by
-  obtain ⟨hx, hr⟩ := h
-  rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
-  obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
-  exact ⟨i, i.2, by rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]⟩
-
-open LeanVM.Guest.Value in
 /-- The counts of `main`'s facts on a memory of `2^κ` words: each below `2^κ`. -/
 theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ} {σ : Val}
     (MF : MainFacts C L.read σ) : ValidCounts σ (2 ^ κ) := by
@@ -328,7 +320,7 @@ theorem validCounts_of {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryIma
   have hlt : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∀ e, e < 2 ^ 32 → σ (.n v) = gen ^ e → e < 2 ^ κ := by
     intro v hv e he hve
     obtain ⟨w, hw⟩ := MF.addr v hv
-    obtain ⟨e', he', h'⟩ := load_gpow_lt hκ L hw
+    obtain ⟨e', he', h'⟩ := DecodeR.load_gpow_lt hκ L hw
     have := gen_pow_inj (a := e) (b := e') (by omega) (by omega) (hve.symm.trans h')
     omega
   have hc : ∀ v ∈ [0, 1, 2, 3, 4, 5], gLog (σ (.n v)) ≤ 2 ^ κ := fun v hv ↦ by

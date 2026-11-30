@@ -83,13 +83,6 @@ theorem logBytecode_lt_stackLog {L : LayoutLite}
     L.logBytecode < L.stackLog :=
   (Nat.pow_lt_pow_iff_right (by norm_num)).1 (pow_lt_stack h).2
 
-/-- `stepCapLite_le_stack` on the verifier's layout. -/
-theorem stepCap_le_stack {layout : Layout}
-    (h : buildLayout bytecode logMemory tableRows = some layout) :
-    stepCap layout ≤ 2 ^ layout.stackLog := by
-  rw [← stepCapLite_layoutLite]
-  exact stepCapLite_le_stack (L := layoutLite layout) (by rw [buildLayoutLite_eq, h]; rfl)
-
 /-! ## The layout's fields
 
 What the run's price assumes of a layout, proved for every layout `buildLayoutLite` returns
@@ -258,10 +251,6 @@ structure LayoutFacts (L : LayoutLite) : Prop where
   heights_length : L.tableLogHeights.length ≤ 6
   heights_le : ∀ h ∈ L.tableLogHeights, h ≤ 30
   index_lt : ∀ c, (L.placement c).index < 2 ^ 48
-
-theorem LayoutFacts.index_lt_word {L : LayoutLite} (h : LayoutFacts L) (c : ℕ) :
-    (L.placement c).index < 2 ^ 63 :=
-  lt_trans (h.index_lt c) (by norm_num)
 
 /-- **`buildLayoutLite`'s layouts** meet `LayoutFacts`, and the bytecode has `2^(ℓ + 4)` words. -/
 theorem buildLayoutLite_facts {L : LayoutLite}

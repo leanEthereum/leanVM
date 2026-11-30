@@ -72,22 +72,6 @@ theorem outputWithin_of_runsBody {P : MachineProgram} {l out : List ℕ} {d : Di
     run_of_steps hs hend (by simp only [initState]; omega)
   rw [outputWithin_eq hS, hr, Option.bind_some, ite_eq_left (by omega), hout]
 
-/-- Any output it gives is `out`. -/
-theorem outputWithin_of_runsBody_eq {P : MachineProgram} {l out w : List ℕ} {d : Dict}
-    {c S B : ℕ} (hP : RamSupported P = true)
-    (h : RunsBodyS P 0 Dict.empty [encodeValue l.toArray] (encodeValue out) d c)
-    (hH : heapBound P l.length c ≤ heapCap)
-    (hw : Machine.outputWithin (compile P) S B l = some w) : w = out := by
-  obtain ⟨s', hs, hend, hout, -⟩ := runs_of_body hP h hH
-  by_cases hS : (compile P).size ≤ S
-  · rw [outputWithin_eq hS] at hw
-    obtain ⟨s'', hr, hw⟩ := Option.bind_eq_some_iff.1 hw
-    rw [run_eq_of_steps hs hend hr] at hw
-    split_ifs at hw
-    cases hw
-    exact hout
-  · simp [Machine.outputWithin, hS] at hw
-
 end
 
 end LeanVM.Ram

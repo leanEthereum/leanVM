@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLists
+public import LeanVM.Ram.Price.Decoder.LinkRead
 
 /-!
 # Compiled prices: the direct DA check's matrix
@@ -85,7 +85,7 @@ theorem dvRowR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   | x, n + 1, hn => by
     have ih := dvRowR_le h hT L hsc hl a3 b1 (x * gen) n (by omega)
     have := dvCellSyms_le h hT L hsc hl a3 b1 x
-    have := append_le (dvCellSymsR T d L sc a3 b1 x) (dvRowR T d L sc a3 b1 (x * gen) n)
+    have := Closed.append_le (dvCellSymsR T d L sc a3 b1 x) (dvRowR T d L sc a3 b1 (x * gen) n)
     rw [dvRowR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, length_dvCellSymsR, hl] at *
     bound_ops

@@ -1,13 +1,13 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.Kit
+public import LeanVM.Ram.Price.Kit
 public import LeanVM.Protocol.Whir.Fast.Derivative
 public import LeanVM.Protocol.Whir.Fast.Locator
 
 /-!
 # Price models: the transforms
 
-The models (`Price/Extractor/Kit.lean`) of the novel-basis transforms the erasure decoder runs
+The models (`Price/Kit.lean`) of the novel-basis transforms the erasure decoder runs
 (`Protocol/Whir/Fast/{NovelPoly,Derivative,Locator}.lean`), the tables `ht = hatTable` and
 `dc = derivConsts` arguments built once by the caller:
 
@@ -26,10 +26,7 @@ The bounds, `N = m + R`:
 * `novelDerivM_eq`: `novelDeriv m = (1434·m + 962)·2^m + 365`;
 * `locatorM_le`: `locator` on `s` points with `L` levels at most `locatorB L s`, a sum over the
   levels: level `t` multiplies only the pairs whose right node holds a point, at most
-  `s / 2^(t+1) + 1` products on `U_{t+2}`, so `O(L²·s + L·2^L)` in all (it was `O(L²·2^L)`).
-
-Before the tables were hoisted, `hatAt` rebuilt `hatTable` for every twiddle (`hatAtM_eq`,
-`2^27` a twiddle) and `novelDeriv` rebuilt `derivConsts` on every call.
+  `s / 2^(t+1) + 1` products on `U_{t+2}`, so `O(L²·s + L·2^L)` in all.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -59,10 +56,6 @@ def hatRowM (c : ℕ) : ℕ := call 1 + vanRowM c + 2 * letIn + arrGet + kInv + 
 
 /-- `hatTable`: the `64` rows. -/
 def hatTableM : ℕ := ofFnF 64 (fun c ↦ call 1 + hatRowM c) + body
-
-/-- `hatAt c n`, which rebuilds the table: no longer called by the extractor. -/
-def hatAtM : ℕ :=
-  call 0 + hatTableM + arrGet + letIn + range 64 + loop 64 (testBit + case + word + arrGet) + body
 
 /-- `vanRoots`: `W_l(e_l)`, row `l` rebuilt for each `l < 64`. -/
 def vanRootsM : ℕ := ofFnF 64 (fun l ↦ call 1 + vanRowM l + arrGet) + body
@@ -192,9 +185,6 @@ def locatorM (L s : ℕ) : ℕ := call 4 + locTreeM L s L + arrOfList 0 + arrGet
 theorem hatTableM_eq : hatTableM = 131188084 := by decide
 
 theorem derivConstsM_eq : derivConstsM = 129137545 := by decide
-
-/-- `hatAt`'s price, the table rebuilt: about `2^27` a call. -/
-theorem hatAtM_eq : hatAtM = 131259465 := by decide
 
 /-! ## The forward transform -/
 

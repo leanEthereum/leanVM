@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLists
+public import LeanVM.Ram.Price.Decoder.LinkRead
 
 /-!
 # Compiled prices: leanXMSS's signature off its frame
@@ -89,10 +89,10 @@ theorem lxLeafOf_le {kw : List ℕ} (hkw : ∀ x ∈ kw, x < 256) :
   have g1 := getD_lt (by omega) hkw 1
   have g2 := getD_lt (by omega) hkw 2
   have g3 := getD_lt (by omega) hkw 3
-  have := getD_le kw (i := 0) (by omega) 0
-  have := getD_le kw (i := 1) (by omega) 0
-  have := getD_le kw (i := 2) (by omega) 0
-  have := getD_le kw (i := 3) (by omega) 0
+  have := Closed.getD_le kw (i := 0) (by omega) 0
+  have := Closed.getD_le kw (i := 1) (by omega) 0
+  have := Closed.getD_le kw (i := 2) (by omega) 0
+  have := Closed.getD_le kw (i := 3) (by omega) 0
   rw [LeanVM.Ram.Auto.LeanVM.Guest.Fast.lxLeafOf.c0.price_eq]
   bound_ops
   link_norm
@@ -106,7 +106,7 @@ theorem startCell_le {T : CellTabs} (hT : TabsSmall T) {ks : List ℕ} (hks : �
   have hi : LeanVM.Guest.Sites.lxTabIdx (q % 58 / 4) < 3 := by
     unfold LeanVM.Guest.Sites.lxTabIdx
     cases (q % 58 / 4).beq 0 <;> cases (q % 58 / 4).blt 14 <;> decide
-  have := getD_le ks (i := q / 58 * 15 + q % 58 / 4) (by omega) 0
+  have := Closed.getD_le ks (i := q / 58 * 15 + q % 58 / 4) (by omega) 0
   have hk := getD_lt (by omega) hks (q / 58 * 15 + q % 58 / 4)
   have := siteAt_le hT.xmssStartsIds (k := 256 * (4 * LeanVM.Guest.Sites.lxTabIdx (q % 58 / 4) +
     q % 58 % 4) + ks.getD (q / 58 * 15 + q % 58 / 4) 0) (by omega)

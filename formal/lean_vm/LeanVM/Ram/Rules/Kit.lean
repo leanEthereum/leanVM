@@ -29,7 +29,7 @@ theorem limbs_heapTop : limbs (heapCap - 1) ≤ A :=
   (LeanVM.Ram.Lang.limbs_le_iff (by decide)).2 heapTop_lt
 
 /-- Below `heapCap`, an address has at most `A` limbs. -/
-theorem limbs_le_A {x : ℕ} (hx : x < heapCap) : limbs x ≤ A := limbs_le limbs_heapTop (by omega)
+theorem limbs_le_A {x : ℕ} (hx : x < heapCap) : limbs x ≤ A := limbs_le_of limbs_heapTop (by omega)
 
 theorem regEnd_lt_heapCap : regEnd < heapCap := by decide
 

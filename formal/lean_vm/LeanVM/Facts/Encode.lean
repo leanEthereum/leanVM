@@ -66,25 +66,9 @@ theorem encode_vector {n : ℕ} (v : Vector α n) : encode v = v.toList.flatMap 
 
 /-! ## The ISA -/
 
-@[simp] theorem encode_forward {S : Type} [Encode S] (x : S) :
-    encode (PermutationQuery.forward x) = 0 :: encode x := rfl
-
-@[simp] theorem encode_inverse {S : Type} [Encode S] (y : S) :
-    encode (PermutationQuery.inverse y) = 1 :: encode y := rfl
-
-@[simp] theorem encode_publicInput (p : PublicInput) : encode p = encode p.lanes := rfl
-
 theorem encode_derefMode (m : DerefMode) : encode m = [m.ctorIdx] := rfl
 
 theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx] := rfl
-
-@[simp] theorem encode_derefMode_cell : encode DerefMode.cell = [0] := rfl
-@[simp] theorem encode_derefMode_pc : encode DerefMode.pc = [1] := rfl
-@[simp] theorem encode_derefMode_fp : encode DerefMode.fp = [2] := rfl
-
-@[simp] theorem encode_keccakOutputCells_one : encode KeccakOutputCells.one = [0] := rfl
-@[simp] theorem encode_keccakOutputCells_two : encode KeccakOutputCells.two = [1] := rfl
-@[simp] theorem encode_keccakOutputCells_all : encode KeccakOutputCells.all = [2] := rfl
 
 /-! The instructions: the tag, then the tuple of the operands. -/
 
@@ -107,43 +91,18 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
     encode (LeanIsaInstruction.keccak om t b c o i j n) = 5 :: encode (om, t, b, c, o, i, j, n) :=
   rfl
 
-theorem encode_program (p : LeanIsaProgram) :
-    encode p = encode p.logSize ++ encode p.instructions := rfl
+/-! ## The proof -/
 
 theorem encode_opening (o : Opening) :
     encode o = encode o.leafIndex ++ (encode o.leaf ++ encode o.path) := rfl
 
-theorem encode_proof (π : Proof) : encode π = encode π.stream ++ encode π.openings := rfl
-
-theorem encode_execution {program : LeanIsaProgram} (t : Execution program) :
-    encode t = encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount := rfl
-
 /-! ## A decoding's types -/
-
-theorem encode_xmssPublicKey (k : HashSig.PublicKey) :
-    encode k = encode k.root ++ encode k.parameter := rfl
-
-theorem encode_sphincsPublicKey (k : Sphincs.PublicKey) :
-    encode k = encode k.publicSeed ++ encode k.root := rfl
 
 theorem encode_xmssLayerSignature (σ : LeanXmss.LayerSignature) :
     encode σ = encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
 
-theorem encode_xmssSignature (σ : LeanXmss.Signature) :
-    encode σ = encode σ.leafIndex ++ encode σ.layers := rfl
-
-theorem encode_forsTreeOpening (o : Sphincs.ForsTreeOpening) :
-    encode o = encode o.secret ++ encode o.path := rfl
-
 theorem encode_sphincsLayerSignature {layer : Sphincs.Layer} (σ : Sphincs.LayerSignature layer) :
     encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
-
-theorem encode_sphincsSignature (σ : Sphincs.Signature) :
-    encode σ = encode σ.randomizer ++ encode σ.forsOpening ++
-      (List.ofFn fun l ↦ encode (σ.layers l)).flatten := rfl
-
-theorem encode_bytecodeClaim (c : BytecodeClaim) :
-    encode c = encode c.bytecodePoint ++ encode c.bytecodeValue := rfl
 
 theorem encode_daClaim (c : DaClaim) :
     encode c = encode c.daRoot ++ encode c.membershipChallenge := rfl

@@ -60,11 +60,6 @@ theorem op_or_le_num {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
   simp only [op, opBody, Op.price, Op.eval, num]
   omega
 
-/-- `2^κ` below `2^64`. -/
-theorem op_twoPow_le_word {κ : ℕ} (h : κ < 64) : op .shiftLeft 1 κ ≤ word :=
-  op_shiftLeft_le_word (by rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) h)
-    (by omega)
-
 /-- `x ↦ x &&& (2^64 - 1)` on `2`, the constant `g`'s lane. -/
 theorem op_g_le : op .bitwiseAnd 2 18446744073709551615 ≤ word :=
   op_le_word (by decide) (by decide)
@@ -132,7 +127,7 @@ theorem gLogD_price_le {d : Dict} {t κ B : ℕ} (ht : t < 256) (hB : B < 2 ^ 64
     (by omega)
   have := op_le_word (o := .truncatedSubtract) (a := d.get (tagKey t a.lane.toNat)) (b := 1)
     (by omega) (by omega)
-  have := op_twoPow_le_word hκ
+  have := op_shl_one_le_word hκ
   have := op_le_word (o := .lessThan) (a := d.get (tagKey t a.lane.toNat) - 1) (b := 2 ^ κ)
     (by omega) (Nat.pow_lt_pow_right (by omega) hκ)
   rw [gLogD.c0.price_eq]
@@ -142,7 +137,7 @@ theorem gLogD_price_le {d : Dict} {t κ B : ℕ} (ht : t < 256) (hB : B < 2 ^ 64
 theorem readD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (a : K) : readD.c0.price d κ mem a ≤ 756 := by
   have := gLogD_price_le (by decide) hB hd hκ a
-  have := op_twoPow_le_word hκ
+  have := op_shl_one_le_word hκ
   rw [readD.c0.price_eq]
   cases gLogD d tagMem κ a with
   | none => simp only []; kit_omega [run_atoms]
@@ -542,7 +537,7 @@ theorem memoryVec_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
   have := hs.index LeanVM.Protocol.Verifier.memory1
   have h0 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory0) (by decide) none
   have h1 := getD_le lay.placements (i := LeanVM.Protocol.Verifier.memory1) (by decide) none
-  have := op_twoPow_le_word (κ := lay.logMemory) (by omega)
+  have := op_shl_one_le_word (k := lay.logMemory) (by omega)
   rw [memoryVec.c0.price_eq, length_ofFnFrom]
   grw [ofFnFrom_zero_le (c := 188) _ _ (by omega) fun i ↦ add_capture_le (by
     have := i.isLt
@@ -615,7 +610,7 @@ theorem stepCap_price_le {lay : LayoutLite} (hs : RunShape lay) :
     lay.tableLogHeights fun x hx ↦ add_capture_le (by
       have := hs.heights x hx
       rw [stepCapLite.c0.lam0.price_eq]
-      have := op_twoPow_le_word (κ := x) (by omega)
+      have := op_shl_one_le_word (k := x) (by omega)
       kit_omega [run_atoms])
   have hl' := loop_mono (c := 47) (c' := 47) ht le_rfl
   rw [stepCapLite.c0.price_eq]
@@ -656,8 +651,8 @@ theorem candidateD_price_le {lay : LayoutLite} (hs : RunShape lay) {d : Dict}
   have := pcFinal_price_le prog
   have := stepCap_price_le hs
   have := boundary_price_le hs input q
-  have := op_twoPow_le_word (κ := lay.logMemory) (by omega)
-  have := op_twoPow_le_word (κ := prog.logSize) (by omega)
+  have := op_shl_one_le_word (k := lay.logMemory) (by omega)
+  have := op_shl_one_le_word (k := prog.logSize) (by omega)
   have := op_lt_le_word (a := lay.logMemory) (b := 64) (by decide)
   rw [candidateDC.price_eq, e₁, e₂, e₃, e₄]
   simp only [tableEntryC, loopRoundC] at *

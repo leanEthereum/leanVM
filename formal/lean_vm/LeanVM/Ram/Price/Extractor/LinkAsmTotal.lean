@@ -215,10 +215,10 @@ theorem finishF_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack
   have o1 := op_lt_le_word (a := lay.stackLog) (b := EndToEnd.laneBits) (by omega)
   have o2 := op_le_word (o := .truncatedSubtract) (a := lay.stackLog) (b := EndToEnd.laneBits)
     (by omega) (by omega)
-  have o3 := op_one_shl_le_word (n := lay.stackLog - EndToEnd.laneBits) (by omega)
+  have o3 := op_shl_one_le_word (k := lay.stackLog - EndToEnd.laneBits) (by omega)
   have o4 := op_le_word (o := .add) (a := (Whir.Sound.lvC lay.stackLog ρ 0).1)
     (b := (Whir.Sound.lvC lay.stackLog ρ 0).2.1) (by omega) (by omega)
-  have o5 := op_one_shl_le_word hl64
+  have o5 := op_shl_one_le_word hl64
   have o6 := op_lt_le_word (a := 2 ^ s) hpm
   have hD := P.desc lay.stackLog ρ
     (wordsGoD (transcriptIndexD qs (capOf roots) (fwdIndexD qs Ram.Dict.empty)) lay.stackLog ρ 0

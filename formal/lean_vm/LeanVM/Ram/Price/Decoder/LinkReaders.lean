@@ -201,9 +201,9 @@ theorem stream_le_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ
     (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
       (frR (replayDict t) 19 (subArgsR cellTabs (replayDict t) t.memory c) [])).stream.length ≤
         8192 := by
-  have hD : decodeR2 Dict.empty dlFallback guestProgram t.memory t.stepCount =
+  have hD : decodeSites Dict.empty dlFallback guestProgram t.memory t.stepCount =
       End.decode t.memory :=
-    decodeR2_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
+    decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
       Fast.discreteLog_discreteLogSpec hv
   have hk : Node.ChildrenProven (bytecodeWords guestProgram) (End.decode t.memory).seed
       (End.decode t.memory).witness := (End.guest_knowledge input t hv).2.2.2.1
@@ -211,7 +211,7 @@ theorem stream_le_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ
   have hmem : decKidR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
       (regionsR cellTabs (replayDict t) t.memory dlFallback).1
       (regionsR cellTabs (replayDict t) t.memory dlFallback).2 c ∈
-        (decodeR2 Dict.empty dlFallback guestProgram t.memory t.stepCount).witness.children :=
+        (decodeSites Dict.empty dlFallback guestProgram t.memory t.stepCount).witness.children :=
     mem_kidsR _ _ _ _ _ _ _ _ 0 c (by omega) (by unfold replayDict at hc; omega)
   exact Child.stream_le_of_verifyDeferred (hk _ hmem)
 

@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkSigsSearch
-public import LeanVM.Ram.Price.Decoder.LinkLists
 
 /-!
 # Compiled prices: a child's statement and claims
@@ -55,14 +54,14 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 theorem xmssAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (x : K) :
     xmssAtR.c0.price d L x ≤ 10500 := by
   have := wordsFromR_le (h L) 4 x (by omega)
-  have hc := fun i ↦ cellNat_lt ((wordsFromR d L x 4).getD i 0)
+  have hc := fun i ↦ Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD i 0)
   have := op_mul_cell_le (hc 3)
   have := op_add_cell_le (hc 2)
     (b := 2 ^ 128 * LeanVM.Guest.B1.Sig.cellNat ((wordsFromR d L x 4).getD 3 0))
     (by have := hc 3; omega)
   have := op_shl_128_le
   rw [xmssAtR.c0.price_eq]
-  bound_by [getD_le, cellNat_le]
+  bound_by [Closed.getD_le, cellNat_le]
   link_norm
   omega
 
@@ -70,14 +69,14 @@ theorem xmssAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (x : K) 
 theorem sphincsAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (x : K) :
     sphincsAtR.c0.price d L x ≤ 10500 := by
   have := wordsFromR_le (h L) 4 x (by omega)
-  have hc := fun i ↦ cellNat_lt ((wordsFromR d L x 4).getD i 0)
+  have hc := fun i ↦ Guest.B1.Sig.cellNat_lt ((wordsFromR d L x 4).getD i 0)
   have := op_mul_cell_le (hc 3)
   have := op_add_cell_le (hc 2)
     (b := 2 ^ 128 * LeanVM.Guest.B1.Sig.cellNat ((wordsFromR d L x 4).getD 3 0))
     (by have := hc 3; omega)
   have := op_shl_128_le
   rw [sphincsAtR.c0.price_eq]
-  bound_by [getD_le, cellNat_le]
+  bound_by [Closed.getD_le, cellNat_le]
   link_norm
   omega
 
@@ -144,8 +143,8 @@ theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 theorem fixedOfCells_le (cs : List E) :
     LeanVM.Ram.Auto.LeanVM.Guest.B1.Main.fixedOfCells.c0.price cs ≤ 11024 := by
   have e23 : LeanVM.Guest.B1.Main.bytecodeVars = 23 := rfl
-  have := take_le LeanVM.Guest.B1.Main.bytecodeVars cs (by omega)
-  have := getD_le cs (i := LeanVM.Guest.B1.Main.bytecodeVars) (by omega) 0
+  have := Closed.take_le LeanVM.Guest.B1.Main.bytecodeVars cs (by omega)
+  have := Closed.getD_le cs (i := LeanVM.Guest.B1.Main.bytecodeVars) (by omega) 0
   rw [LeanVM.Ram.Auto.LeanVM.Guest.B1.Main.fixedOfCells.c0.price_eq]
   rw [e23] at *
   link_norm

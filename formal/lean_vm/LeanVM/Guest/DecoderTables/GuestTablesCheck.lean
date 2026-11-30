@@ -18,7 +18,7 @@ cells by unfolding alone (`kernel_rfl`), the table's rows being the certificates
 so that no list of cells is evaluated.
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 open LeanVM.Guest
 
@@ -26,7 +26,8 @@ open Lean Elab Tactic Meta in
 /-- Closes `a = b` by `Eq.refl a`, the definitional unfolding left to the kernel: the elaborator's
 `rfl` recurses once per entry of a list. -/
 local elab "kernel_rfl" : tactic => liftMetaFinishingTactic fun g ↦ do
-  let some (_, a, _) := (← instantiateMVars (← g.getType)).eq? | throwError "kernel_rfl: not an equality"
+  let some (_, a, _) := (← instantiateMVars (← g.getType)).eq?
+    | throwError "kernel_rfl: not an equality"
   g.assign (← mkEqRefl a)
 
 @[expose] public section
@@ -90,4 +91,4 @@ theorem guestLocsList_length : guestLocsList.length = nFns := by decide +kernel
 
 end
 
-end LeanVM.Ram.Lang.Decoder
+end LeanVM.Guest.DecoderTables

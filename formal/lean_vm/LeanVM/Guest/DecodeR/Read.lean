@@ -7,7 +7,7 @@ import LeanVM.ToMathlib.List
 /-!
 # The readers' reads, the dictionary an argument
 
-The readers of `decodeR2` (`DecodeR/Decode2.lean`) take the dictionary `d` as an argument and
+The readers of `decodeSites` (`DecodeR/DecodeSites.lean`) take the dictionary `d` as an argument and
 never capture it in a closure (the RAM's compiler forbids it): every read through `d` is one of
 these, applied in full, a list of them by recursion.
 
@@ -79,10 +79,6 @@ theorem fwList_map (d : Dict) (L : MemoryImage κ) (fo : Option K) {α : Type} (
 theorem getD_toArray_map_range {α : Type} (f : ℕ → α) (x : α) {n i : ℕ} (hi : i < n) :
     ((List.range n).map f).toArray.getD i x = f i := by
   rw [List.getD_toArray]
-  simp [List.getD_eq_getElem?_getD, hi]
-
-theorem getD_map_range {α : Type} (f : ℕ → α) (x : α) {n i : ℕ} (hi : i < n) :
-    ((List.range n).map f).getD i x = f i := by
   simp [List.getD_eq_getElem?_getD, hi]
 
 /-! ## Logarithms -/
@@ -168,10 +164,6 @@ def logGTList (d : Dict) (b : ℕ) : List E → List ℕ
 theorem logGTList_eq (d : Dict) (b : ℕ) : ∀ l, logGTList d b l = l.map (logGTR d · b)
   | [] => rfl
   | _ :: l => congrArg (_ :: ·) (logGTList_eq d b l)
-
-@[simp] theorem length_logGTList (d : Dict) (b : ℕ) (l : List E) :
-    (logGTList d b l).length = l.length := by
-  rw [logGTList_eq, List.length_map]
 
 /-- **The lane table holds the first `256` powers** (or more): every bound of the readers'
 `logGTR`. -/

@@ -1,16 +1,18 @@
 module
 
 public import LeanVM.Ram.End.ExtractorProgram
+public import LeanVM.Ram.SizeEval
 
 /-!
 # The one-machine extractor's program, evaluated
 
 A firewall (`AGENTS.md`): one kernel evaluation over the program's bodies (`extractorBodies`,
-`Ram/End/ExtractorProgram.lean`), in a module of its own that imports only the program's
-definition. Its indices increase from `0` (`extractorBodies_incr`), so its bodies in order are
-`densify 0 extractorBodies`; the evaluation gives the size of its compilation, its length, the
-support of its literals (it holds none) and its heap's base and largest frame
-(`extractorProgram_supported`, `extractorProgram_size`, `extractorProgram_layout`).
+`Ram/End/ExtractorProgram.lean`), by `Eval.evalK` (`Ram/SizeEval.lean`), in a module of its own
+that imports only the program's definition and `evalK`. Its indices increase from `0`
+(`extractorBodies_incr`), so its bodies in order are `densify 0 extractorBodies`; the evaluation
+gives the size of its compilation, its length, the support of its literals (it holds none) and
+its heap's base and largest frame (`extractorProgram_supported`, `extractorProgram_size`,
+`extractorProgram_layout`).
 -/
 
 namespace LeanVM.Ram.End
@@ -24,7 +26,11 @@ theorem extractorProgram_eval :
       termsMax badLiteral (densify 0 extractorBodies) = 0 ∧
       (layoutOf ⟨densify 0 extractorBodies⟩).heapBase +
         (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 718 := by
-  decide +kernel
+  have h : Eval.evalK (densify 0 extractorBodies) =
+      (285480, 118890, 0, 718) := by
+    decide +kernel
+  rw [Eval.evalK_eq] at h
+  simpa only [Prod.mk.injEq] using h
 
 theorem extractorProgram_supported_size :
     RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 285480 :=

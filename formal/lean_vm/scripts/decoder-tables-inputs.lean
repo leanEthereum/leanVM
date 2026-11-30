@@ -11,7 +11,7 @@ import LeanVM.Guest.DecoderTables.GuestTables
 import LeanVM.Guest.Glob
 import LeanVM.Guest.Sites.Inventory
 
-open LeanVM.Guest LeanVM.Ram.Lang.Decoder LeanVM.Guest.Sites
+open LeanVM.Guest LeanVM.Guest.DecoderTables LeanVM.Guest.Sites
 
 #eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
 #eval IO.println s!"rows: {guestLocsList.map List.length}"

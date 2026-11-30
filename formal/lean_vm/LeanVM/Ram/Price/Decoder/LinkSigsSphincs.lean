@@ -89,7 +89,7 @@ theorem spLayerR_le (ws ps cs : Array E) {l : ℕ} (hl : l < 3) (layer : Sphincs
     rw [LeanVM.Ram.Auto.Sphincs.layerHeight.c0.price_eq]
     link_norm
     split <;> omega
-  have hc := cellNat_lt (ws.getD (2 + 5 * l) 0)
+  have hc := Guest.B1.Sig.cellNat_lt (ws.getD (2 + 5 * l) 0)
   have := cellNat_le (ws.getD (2 + 5 * l) 0)
   have := beWordAt_le hc
   have hb : LeanVM.Guest.B1.Sig.beWordAt 0 (LeanVM.Guest.B1.Sig.cellNat (ws.getD (2 + 5 * l) 0)) <

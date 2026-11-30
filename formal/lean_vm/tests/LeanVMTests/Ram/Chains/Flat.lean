@@ -39,7 +39,7 @@ ram_compile flatSphincsSignatureC := flatSphincsSignature
 ram_given memoryVectorC := LeanVM.Ram.memoryVector_ramRuns
 
 /-- A function of the memory vector: `memoryVectorC` called on the memory, held as data. -/
-def memSize (p : ℕ × MemoryImage 2) : ℕ := (LeanVM.Ram.Lang.Decoder.memoryVector p.2).toArray.size
+def memSize (p : ℕ × MemoryImage 2) : ℕ := (LeanVM.Ram.Lang.Flat.memoryVector p.2).toArray.size
 ram_compile memSizeC := memSize
 
 /--
@@ -104,7 +104,7 @@ info: memoryVectorC.costSpec : ∀ (P : MachineProgram),
   Includes P memoryVectorC.costDeps →
     ∀ {κ : ℕ} (L : MemoryImage κ),
       LeanVM.Ram.RunsBody P memoryVectorC.costIdx [encodeValue κ, encodeValue L] (encodeValue
-        (Decoder.memoryVector L))
+        (memoryVector L))
         (memoryVectorC.price L)
 -/
 #guard_msgs (whitespace := lax) in

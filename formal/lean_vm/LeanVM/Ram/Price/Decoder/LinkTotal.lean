@@ -56,10 +56,10 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
     t.stepCount Registers.initial hS (replayOK_tablesR hm)
   have c6 := cellTabs_c0_le
   have c7 := readers_le hv _ pdl_le
-  have hD : (decodeR2D Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory
+  have hD : (decodeSitesD Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory
       t.stepCount).2 = End.decode t.memory := by
-    rw [decodeR2D_snd]
-    exact decodeR2_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
+    rw [decodeSitesD_snd]
+    exact decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
       Fast.discreteLog_discreteLogSpec hv
   have ho := LeanVM.Guest.End.encode_decode_length_le hv
   have c10 := flatDecodingC_le (End.decode t.memory) (by
@@ -72,10 +72,11 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
   have hdl : dlB = 1402481 := rfl
   have hnF : LeanVM.Guest.nFns = 984 := by decide
   unfold replayDict dlFallback at c7
-  rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq, LeanVM.Ram.Lang.Flat.readDecoderInput_encode]
+  rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq,
+    LeanVM.Ram.Lang.Flat.readDecoderInput_encode]
   simp only []
-  rw [decodeR2DC.price_eq, hosW, hosC]
-  rcases hr : decodeR2D Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory
+  rw [decodeSitesDC.price_eq, hosW, hosC]
+  rcases hr : decodeSitesD Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory
     t.stepCount with ⟨d', D⟩
   rw [hr] at hD
   simp only [] at hD ⊢

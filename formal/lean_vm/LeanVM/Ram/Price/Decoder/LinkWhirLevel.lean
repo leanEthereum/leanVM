@@ -188,8 +188,7 @@ theorem levelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   have hdep := hc.depth
   rw [levelRC.price_eq]
   gen_apps LeanVM.Guest.DecodeR.frR
-  unfold levelM
-  simp only [Guest.Sites.oqRowMax, Guest.Sites.oqSibMax] at *
+  unfold levelM Guest.Sites.oqRowMax Guest.Sites.oqSibMax
   with_reducible generalize Guest.B1.Whir.oqShapeAt c.sh = S at *
   with_reducible generalize S.oq = s at *
   simp only [List.size_toArray, length_fwList, length_siteRun]
@@ -205,8 +204,6 @@ theorem levelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   by_cases ho : c.odd = 1 <;> simp only [ho, ↓reduceIte] at * <;> link_norm <;> link_omega
 
 /-! ## The levels -/
-
-theorem osMaxCalls_eq : Guest.Sites.osMaxCalls = 6 := by decide +kernel
 
 /-- **The levels' bound**: each dispatch's. -/
 def levelsM (cW : ℕ) (cs : List Guest.Fast.OsCall) : ℕ :=
@@ -229,7 +226,7 @@ theorem levelsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
     have e1 := levelR_le h hT fr (q := j * 6 + ci) (by simp at hj; omega)
       (hc c List.mem_cons_self)
     rw [Auto.LeanVM.Guest.DecodeR.levelsR.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, osMaxCalls_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Ram.Decoder.osMaxCalls_eq]
     simp only [List.length_cons] at hj
     bound_ops
     simp only [levelsM, List.map_cons, List.sum_cons] at ih ⊢

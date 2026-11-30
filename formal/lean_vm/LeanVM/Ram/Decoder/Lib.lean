@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledEntry
-public import LeanVM.Guest.DecodeR.Decode2
+public import LeanVM.Guest.DecodeR.DecodeSites
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Ram.Rules.Flat
@@ -83,9 +83,10 @@ theorem addressOfIndex_eq_cellPow (c : ℕ) : addressOfIndex c = cellPow c := by
   unfold cellPow
   split_ifs with hc
   · have hlo : gLoTab.getD (c % 256) 0 = (gpowK (c % 256)).lane.toNat := by
-      rw [gLoTab, List.getD_toArray, Fast.gLanes_eq, getD_map_range _ _ (Nat.mod_lt _ (by omega))]
+      rw [gLoTab, List.getD_toArray, Fast.gLanes_eq,
+        List.getD_map_range _ (Nat.mod_lt _ (by omega))]
     have hhi : gHiTab.getD (c / 256) 0 = (gpowK (256 * (c / 256))).lane.toNat := by
-      rw [gHiTab, List.getD_toArray, Fast.gHiLanes_eq, getD_map_range _ _ (by omega)]
+      rw [gHiTab, List.getD_toArray, Fast.gHiLanes_eq, List.getD_map_range _ (by omega)]
     rw [hlo, hhi, UInt64.ofNat_toNat, UInt64.ofNat_toNat, K.ofLane_lane, K.ofLane_lane,
       gpowK_eq (by unfold u128Bound; omega), gpowK_eq (by unfold u128Bound; omega), addressOfIndex,
       addressOfIndex, addressOfIndex, ← pow_add, Nat.mod_add_div]
@@ -159,20 +160,18 @@ ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
 
 /-! ## A cell's bits, as their number -/
 
-theorem cellNat_lt (c : E) : B1.Sig.cellNat c < 2 ^ 128 := by
-  rw [← B1.Sig.toNat_cellVal]; exact BitVec.isLt _
-
 /-- A cell's `128` bits, as their number. -/
-theorem cellVal_eq (c : E) : B1.Sig.cellVal c = BitVec.ofFin ⟨B1.Sig.cellNat c, cellNat_lt c⟩ :=
+theorem cellVal_eq (c : E) :
+    B1.Sig.cellVal c = BitVec.ofFin ⟨B1.Sig.cellNat c, B1.Sig.cellNat_lt c⟩ :=
   BitVec.eq_of_toNat_eq (by rw [B1.Sig.toNat_cellVal]; rfl)
 
 /-- Two cells' `256` bits, as their number. -/
 theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
     BitVec.ofFin ⟨B1.Sig.cellNat lo + 2 ^ 128 * B1.Sig.cellNat hi, by
-      have := cellNat_lt lo; have := cellNat_lt hi; omega⟩ := by
+      have := B1.Sig.cellNat_lt lo; have := B1.Sig.cellNat_lt hi; omega⟩ := by
   apply BitVec.eq_of_toNat_eq
   rw [B1.Sig.cellPairVal, BitVec.toNat_append, B1.Sig.toNat_cellVal, B1.Sig.toNat_cellVal,
-    Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (cellNat_lt lo)]
+    Nat.shiftLeft_eq, mul_comm, Value.two_pow_mul_or (B1.Sig.cellNat_lt lo)]
   simp only [BitVec.toNat_ofFin]; omega
 
 ram_rewrite cellVal_eq

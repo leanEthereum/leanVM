@@ -161,13 +161,6 @@ theorem callOk {c : OsCall} (hc : c ∈ osCallsTab.flatten) : CallOk c := by
 
 /-! ## A query -/
 
-theorem map_range_getD {α : Type} (l : List ℕ) (g : ℕ → α) :
-    (List.range l.length).map (fun t ↦ g (l.getD t 0)) = l.map g := by
-  refine List.ext_getElem (by simp) fun t h1 h2 ↦ ?_
-  simp only [List.getElem_map, List.getElem_range, List.getD_eq_getElem?_getD]
-  rw [List.getElem?_eq_getElem (by simpa using h1)]
-  rfl
-
 theorem siteRun_map {a : Array ℕ} {k n : ℕ} {f : ℕ → ℕ} (h : ∀ j < n, siteAt a (k + j) = f j) :
     siteRun a k n = (List.range n).map f :=
   List.map_congr_left fun j hj ↦ h j (List.mem_range.1 hj)
@@ -317,7 +310,8 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
         fun t ↦ cellOf (openStackedIdx (j % ligNSizes)) ((osCallAt j ci).args.getD t 0) :=
       siteRun_map fun t ht ↦ by
         rw [osCallWords_at hj hM (by omega), osWord, ite_eq_left ht, getN_eq]
-    rw [hrun, fwList_map, ← map_range_getD (osCallAt j ci).args (fun k ↦ frV (.n k)), hc.args]
+    rw [hrun, fwList_map, ← List.map_range_getD (osCallAt j ci).args 0 (fun k ↦ frV (.n k)),
+      hc.args]
     exact List.map_congr_left fun t _ ↦ (hfr _).symm
   have hrets : fwList d L fr (siteRun cellTabs.osCallWords ((j * osMaxCalls + ci) * 10 + 6) 4) =
       (osCallAt j ci).rets.map fun k ↦ frV (.n k) := by
@@ -327,7 +321,8 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
         rw [show (j * osMaxCalls + ci) * 10 + 6 + t = (j * osMaxCalls + ci) * 10 + (6 + t) by omega,
           osCallWords_at hj hM (by omega), osWord, ite_eq_right (by omega),
           show 6 + t - 6 = t by omega, getN_eq]
-    rw [hrun, fwList_map, ← map_range_getD (osCallAt j ci).rets (fun k ↦ frV (.n k)), hc.rets]
+    rw [hrun, fwList_map, ← List.map_range_getD (osCallAt j ci).rets 0 (fun k ↦ frV (.n k)),
+      hc.rets]
     exact List.map_congr_left fun t _ ↦ (hfr _).symm
   generalize hVq' : framesR d L (osCallAt j ci).lq ((osCallAt j ci).args.map fun k ↦ frV (.n k))
     ((osCallAt j ci).rets.map fun k ↦ frV (.n k)) = Vq

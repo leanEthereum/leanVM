@@ -31,7 +31,8 @@ the degree (`getD_eq_zero_of_degree_lt`).
 The forward transform's twiddles come from the table `ht` of `Ŵ_c(e_m)`, an argument built once
 by the caller (in the RAM cost model, `Prover.hatAt` rebuilds `hatTable` on every call): `Ŵ_c`
 is additive and `x_p = Σ_{b ∈ bits p} e_b`, so its values come from its row by doubling, one
-addition a point (`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems are stated at `ht = hatTable`.
+addition a point (`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems are stated at
+`ht = hatTable`.
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -270,10 +271,6 @@ theorem nttTwiddlesF_eq {N κ : ℕ} (hN : N ≤ 64) (hκ : κ ≤ N) :
 twiddles from the table `ht`. -/
 def evalOn (ht : Array (Array K)) (m R : ℕ) (c : Array K) : Array K :=
   ntt (nttTwiddlesF ht (m + R) m) m R c
-
-theorem size_evalOn (ht : Array (Array K)) (m R : ℕ) (c : Array K) :
-    (evalOn ht m R c).size = 2 ^ (m + R) :=
-  Enc.size_ntt_go _ _ _ _ _ Array.size_ofFn
 
 /-- **The forward transform evaluates**: entry `p` of `evalOn m R c` is `P_c(x_p)`. -/
 theorem evalOn_getD {m R : ℕ} (hm : m + R ≤ 64) {c : Array K} (hc : c.size ≤ 2 ^ m) {p : ℕ}

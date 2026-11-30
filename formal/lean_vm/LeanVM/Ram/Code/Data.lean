@@ -96,9 +96,6 @@ theorem Inv.lt_hp (h : Inv L D s Hmax) {x : ℕ} (hx : D x) : x < s.m rHP :=
 theorem Inv.le_max (h : Inv L D s Hmax) {x : ℕ} (hx : D x) : x ≤ Hmax :=
   Nat.le_of_lt (Nat.lt_of_lt_of_le (h.lt_hp hx) h.hp.2)
 
-theorem limbs_le (ha : limbs Hmax ≤ a) {x : ℕ} (hx : x ≤ Hmax) : limbs x ≤ a :=
-  Nat.le_trans (limbs_mono hx) ha
-
 theorem one_le_of_limbs (ha : limbs Hmax ≤ a) : 1 ≤ a := Nat.le_trans (one_le_limbs _) ha
 
 end Facts
@@ -189,7 +186,7 @@ theorem fetch_op {R : ℕ} {o : Operand} {v : MachineValue}
       have := hI.noReg _ (hok.1 off ho)
       rw [hfp]; intro h; rw [h] at this; exact absurd this (by decide))
     (one_le_of_limbs ha) (fun off ho ↦ hI.pool (hpool off ho))
-    (fun off ho ↦ limbs_le ha (by rw [hfp]; exact hI.le_max (hok.1 off ho)))
+    (fun off ho ↦ limbs_le_of ha (by rw [hfp]; exact hI.le_max (hok.1 off ho)))
   rw [hfp] at hRv
   have hk : Keeps D s.m s'.m := fun y hy ↦ hx y
     (by
@@ -224,7 +221,7 @@ theorem put_word {R : ℕ} {dest : Dest} (hc : CodeAt (compile P) pc (putI (layo
     have hreg : regEnd ≤ fp + off := by have := hF.inHeap.1; omega
     obtain ⟨s', hs, hpc', hm⟩ := putI_slot_spec (a := a) hc hpc hR
       (hI.pool (Nat.lt_trans hoff (frameSize_lt_poolSize f)))
-      (limbs_le ha (by rw [hfp]; have := hI.hp.2; omega))
+      (limbs_le_of ha (by rw [hfp]; have := hI.hp.2; omega))
     rw [hfp] at hm
     have hT : fp + off ≠ rT := fun h ↦ by rw [h] at hreg; exact absurd hreg (by decide)
     refine ⟨s', hs.mono (Nat.le_refl _), hpc', ?_, ?_, fun y h₁ h₂ ↦ ?_⟩
@@ -297,7 +294,7 @@ theorem fwdArgs_spec_inv {P : MachineProgram} {a Hmax : ℕ} {D : ℕ → Prop} 
     have hh₁ : s₁.m rHP = s.m rHP := hk₁.hp
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := fwdI_spec (a := a) hc₂ hpc₁ (by decide)
       (by rw [(hI.keeps hk₁).pool (by omega)])
-      (limbs_le ha (by rw [hh₁]; omega))
+      (limbs_le_of ha (by rw [hh₁]; omega))
     rw [hh₁] at hm₂
     have hreg : regEnd ≤ s.m rHP + j := by have := hI.hp.1; omega
     have hk₂ : Keeps D s₁.m s₂.m := by
@@ -399,8 +396,8 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
   simp only [Op.eval] at hm₃
   have hcost₃ : Op.price .add (s.m rHP) (os.length + j₀) ≤ a := by
     simp only [Op.price, Op.eval]
-    exact Nat.max_le.2 ⟨limbs_le ha (by omega), Nat.max_le.2 ⟨limbs_le ha (by omega),
-      limbs_le ha (by omega)⟩⟩
+    exact Nat.max_le.2 ⟨limbs_le_of ha (by omega), Nat.max_le.2 ⟨limbs_le_of ha (by omega),
+      limbs_le_of ha (by omega)⟩⟩
   -- the record's cells, then the destination's
   let D₁ : ℕ → Prop := fun y ↦ D y ∨ (s.m rHP ≤ y ∧ y < s.m rHP + j₀ + os.length)
   have hI₃ : Inv (layoutOf P) D s₃ Hmax :=
@@ -550,7 +547,7 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
     obtain ⟨hpn, hvn⟩ := (hfs.mono hE₁).get hv
     rw [← hp₁] at hpn hvn
     obtain ⟨s₂, h₂, hpc₂, hm₂⟩ := addrI_spec (a := a) hca hpc₁ (hI₁.pool (by omega))
-      (limbs_le ha (by have := hI₁.le_max hpn; omega))
+      (limbs_le_of ha (by have := hI₁.le_max hpn; omega))
     have hT : s₁.m rP + (1 + n) ≠ rT := fun h ↦ by
       have := hI₁.noReg _ hpn; rw [show s₁.m rP + 1 + n = s₁.m rP + (1 + n) by omega, h] at this
       exact absurd this (by decide)
@@ -564,7 +561,7 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
       rw [hm₃, Function.update_self, hm₂, Function.update_self, Function.update_of_ne hT,
         Nat.add_assoc]
     have hlim : limbs (s₂.m rT) ≤ a := by
-      rw [hm₂, Function.update_self]; exact limbs_le ha (by have := hI₁.le_max hpn; omega)
+      rw [hm₂, Function.update_self]; exact limbs_le_of ha (by have := hI₁.le_max hpn; omega)
     have hF₁' := (hF₁.keeps hk).mono_next (Nat.le_succ (sl + n))
     have hdf : DestFree D₁ fp (sl + n + 1) (.slot (sl + n)) :=
       ⟨Nat.lt_succ_self _, hF₁.unwritten _ (Nat.le_refl _) (by omega)⟩

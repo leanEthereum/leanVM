@@ -70,27 +70,14 @@ theorem sponge_tagKey_price_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * 25
   have := limbs_le (by decide) h2
   have := limbs_le (by decide) h3
   have := limbs_le (by decide) (xor_lt_pow h2 h3)
-  have := limbs_le (k := 26) (by decide) (lt_pow hk (by norm_num))
-  have := limbs_le (k := 1) (by decide) (lt_pow (show t < 2 ^ 8 by omega)
+  have := limbs_le (m := 26) (by decide) (lt_pow hk (by norm_num))
+  have := limbs_le (m := 1) (by decide) (lt_pow (show t < 2 ^ 8 by omega)
     (by norm_num))
   have : limbs 8 = 1 := limbs_eq_one (by decide)
   rw [Auto.LeanVM.Ram.tagKey.c0.price_eq]
   simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, body, leaf, A,
     gTagKey]
   omega
-
-/-- A primitive priced by its operands' and result's limbs (`+`, `-`, `&&&`, `^^^`, the
-shifts), all at most `k`. -/
-theorem op_basic_le {o : PrimitiveOperation} {a b k : ℕ}
-    (ho : o = .add ∨ o = .truncatedSubtract ∨ o = .bitwiseAnd ∨ o = .bitwiseXor ∨
-      o = .shiftLeft ∨ o = .shiftRight)
-    (ha : limbs a ≤ k) (hb : limbs b ≤ k)
-    (hr : ∀ p : LeanVM.Machine.Op, limbs (p.eval a b) ≤ k) :
-    op o a b ≤ 18 + k := by
-  have h1 := hr .add; have h2 := hr .sub; have h3 := hr .and; have h4 := hr .xor
-  have h5 := hr .shiftLeft; have h6 := hr .shiftRight
-  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp only [op, opBody, LeanVM.Machine.Op.price, fetch, put, A] <;> omega
 
 /-- `unpackState n`, `n` a packed state. -/
 theorem unpackState_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
@@ -100,8 +87,8 @@ theorem unpackState_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
     have := limbs_le (by omega) h1
     have := limbs_le (by omega)
       (lt_of_le_of_lt (Nat.and_le_left (m := 18446744073709551615)) h1)
-    have := limbs_le (k := 25) (by omega) hn
-    have := limbs_le (k := 1) (by omega) (show 64 * (i : ℕ) < 2 ^ 64 by omega)
+    have := limbs_le (m := 25) (by omega) hn
+    have := limbs_le (m := 1) (by omega) (show 64 * (i : ℕ) < 2 ^ 64 by omega)
     have : limbs 18446744073709551615 = 1 := limbs_eq_one (by decide)
     have := op_le_word (o := .multiply) (a := 64) (b := i) (by omega) (by omega)
     have e1 : op .shiftRight n (64 * (i : ℕ)) ≤ 43 := by
@@ -157,7 +144,7 @@ theorem fwdD_price_le {d : Dict} (hd : FwdOK d) (x : KeccakState) :
     lt_pow_of_le (hd (packState x)) (by norm_num)
   have l1 := limbs_le (by omega) hv
   have l2 := limbs_le (by omega) (lt_of_le_of_lt (Nat.sub_le _ 1) hv)
-  have l3 := limbs_le (k := 26) (by omega)
+  have l3 := limbs_le (m := 26) (by omega)
     (show d.get (tagKey tagFwd (packState x)) ^^^ 0 < _ by rw [Nat.xor_zero]; exact hv)
   have : limbs 0 = 1 := limbs_eq_one (by decide)
   have : limbs 1 = 1 := limbs_eq_one (by decide)
@@ -829,7 +816,10 @@ theorem flatMap_toBytes_length : ∀ l : List K, (l.flatMap K.toBytes).length = 
 
 theorem bytecodeWordsF_length (prog : LeanIsaProgram) :
     (bytecodeWordsF prog).length = 16 * 2 ^ prog.logSize := by
-  simp [bytecodeWordsF, List.length_flatMap]
+  simp only [bytecodeWordsF, Array.getD_eq_getD_getElem?, Array.size_ofFn, Fin.is_lt,
+    getElem?_pos, Array.getElem_ofFn, Fin.eta, Option.getD_some, Fin.getElem_fin,
+    List.length_flatMap, List.length_map, List.length_finRange, List.map_const',
+    List.reduceReplicate, List.sum_cons, List.sum_nil, add_zero]
   omega
 
 /-- The seed's bytes' loops within the model's: a word's bytes and the flattening of its eight. -/

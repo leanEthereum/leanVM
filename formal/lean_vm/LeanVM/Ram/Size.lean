@@ -488,12 +488,6 @@ theorem le_foldr_max {x : ℕ} : ∀ {ars : List ℕ}, x ∈ ars → x ≤ ars.f
     · exact le_max_left _ _
     · exact le_trans (le_foldr_max h) (le_max_right _ _)
 
-theorem headD_le_foldr_max (ars : List ℕ) : ars.headD 0 ≤ ars.foldr max 0 := by
-  cases ars <;> simp
-
-theorem foldr_max_tail_le (ars : List ℕ) : ars.tail.foldr max 0 ≤ ars.foldr max 0 := by
-  cases ars <;> simp
-
 /-- The alternatives start within their code. -/
 theorem compileAlts_starts_le (ops : List Operand) (endPc : ℕ) (dest : Dest) :
     ∀ (ars : List ℕ) (alts : List Term) (next pc : ℕ),
@@ -1181,164 +1175,10 @@ theorem ramSupported_iff (P : MachineProgram) :
     RamSupported P = true ↔ termsMax badLiteral P.toList = 0 ∧ ramLength P < 2 ^ 64 := by
   simp [RamSupported, ramLength_eq]
 
-/-! ## The static data per body
-
-For an evaluation that must not walk a large literal: the static data's length and limbs, and the
-support of literals, are sums (a maximum) over the bodies, which a filter on the index splits. -/
-
-theorem termsLits_append (a b : List Term) : termsLits (a ++ b) = termsLits a ++ termsLits b := by
-  induction a with
-  | nil => rfl
-  | cons t a ih => simp [termsLits, ih]
-
-theorem termsLits_densify : ∀ (k : ℕ) (l : List (ℕ × Term)),
-    termsLits (densify k l) = (l.map fun p ↦ termLits p.2).flatten
-  | _, [] => rfl
-  | k, (i, b) :: l => by
-    have h : termsLits (List.replicate (i - k) fillerBody) = [] := by
-      induction i - k with
-      | zero => rfl
-      | succ n ih => simp [List.replicate_succ, termsLits, termLits, isDataLit, ih]
-    simp [densify, termsLits_append, h, termsLits, termsLits_densify (i + 1) l]
-
-/-- The static data's length, per body. -/
-theorem jtSizeOf_densify (k : ℕ) (l : List (ℕ × Term)) :
-    jtSizeOf (densify k l) = (l.map fun p ↦ ((termLits p.2).map litCells).sum).sum := by
-  rw [jtSizeOf, termsLits_densify]
-  induction l with
-  | nil => rfl
-  | cons p l ih => simp [List.map_flatten, List.sum_flatten] at ih ⊢; exact ih
-
-/-- The static data's limbs, per body. -/
-theorem dataSizeOf_densify (k : ℕ) (l : List (ℕ × Term)) :
-    dataSizeOf (densify k l) = (l.map fun p ↦ ((termLits p.2).map litLimbs).sum).sum := by
-  rw [dataSizeOf, termsLits_densify]
-  induction l with
-  | nil => rfl
-  | cons p l ih => simp [List.map_flatten, List.sum_flatten] at ih ⊢; exact ih
-
-/-- A sum over a list: over the entries `p` keeps and over the others. -/
-theorem sum_map_split {α : Type} (f : α → ℕ) (p : α → Bool) (l : List α) :
-    (l.map f).sum = ((l.filter p).map f).sum + ((l.filter fun x ↦ !p x).map f).sum := by
-  induction l with
-  | nil => rfl
-  | cons x l ih => cases h : p x <;> simp [h, ih] <;> omega
-
-/-- The static data's length: the bodies at index `i` and the others. -/
-theorem jtSizeOf_densify_split (k : ℕ) (l : List (ℕ × Term)) (i : ℕ) :
-    jtSizeOf (densify k l) =
-      ((l.filter fun p ↦ p.1 == i).map fun p ↦ ((termLits p.2).map litCells).sum).sum +
-        ((l.filter fun p ↦ !(p.1 == i)).map fun p ↦ ((termLits p.2).map litCells).sum).sum := by
-  rw [jtSizeOf_densify]; exact sum_map_split _ _ _
-
-/-- The static data's limbs: the bodies at index `i` and the others. -/
-theorem dataSizeOf_densify_split (k : ℕ) (l : List (ℕ × Term)) (i : ℕ) :
-    dataSizeOf (densify k l) =
-      ((l.filter fun p ↦ p.1 == i).map fun p ↦ ((termLits p.2).map litLimbs).sum).sum +
-        ((l.filter fun p ↦ !(p.1 == i)).map fun p ↦ ((termLits p.2).map litLimbs).sum).sum := by
-  rw [dataSizeOf_densify]; exact sum_map_split _ _ _
-
-theorem termsMax_append (g : Term → ℕ) (a b : List Term) :
-    termsMax g (a ++ b) = max (termsMax g a) (termsMax g b) := by
-  induction a with
-  | nil => simp [termsMax]
-  | cons t a ih => simp [termsMax, ih, Nat.max_assoc]
-
-/-- No literal of the bodies holds a closure, per body. -/
-theorem badLiteral_densify : ∀ (k : ℕ) (l : List (ℕ × Term)),
-    termsMax badLiteral (densify k l) = 0 ↔ ∀ p ∈ l, termMax badLiteral p.2 = 0
-  | _, [] => by simp [densify, termsMax]
-  | k, (i, b) :: l => by
-    have h : termsMax badLiteral (List.replicate (i - k) fillerBody) = 0 := by
-      induction i - k with
-      | zero => rfl
-      | succ n ih => simp [List.replicate_succ, termsMax, termMax, badLiteral, closureFree, ih]
-    simp [densify, termsMax_append, h, termsMax, badLiteral_densify (i + 1) l]
-
-/-! ## A table of numbers as a literal -/
-
-/-- An array of arrays of numbers, as a value. -/
-def natTable (rows : List (List ℕ)) : MachineValue :=
-  .array (rows.map fun r ↦ MachineValue.array (r.map MachineValue.nat).toArray).toArray
-
-theorem litCellsList_nats (r : List ℕ) : litCellsList (r.map MachineValue.nat) = 0 := by
-  induction r with
-  | nil => rfl
-  | cons x r ih => simp [litCellsList, litCells, ih]
-
-theorem litLimbsList_nats (r : List ℕ) :
-    litLimbsList (r.map MachineValue.nat) = (r.map limbs).sum := by
-  induction r with
-  | nil => rfl
-  | cons x r ih => simp [litLimbsList, litLimbs, wordLimbs, ih]
-
-theorem closureFreeList_nats (r : List ℕ) : closureFreeList (r.map MachineValue.nat) = true := by
-  induction r with
-  | nil => rfl
-  | cons x r ih => simp [closureFreeList, closureFree, ih]
-
-/-- A table's cells: its header and row addresses, each row's header and entries. -/
-theorem litCells_natTable (rows : List (List ℕ)) :
-    litCells (natTable rows) = 1 + rows.length + (rows.map fun r ↦ r.length + 1).sum := by
-  have h : ∀ rows : List (List ℕ), litCellsList (rows.map fun r ↦
-      MachineValue.array (r.map MachineValue.nat).toArray) =
-        (rows.map fun r ↦ r.length + 1).sum := by
-    intro rows
-    induction rows with
-    | nil => rfl
-    | cons r rows ih =>
-      simp only [List.map_cons, litCellsList, ih, List.sum_cons, litCells, List.length_map,
-        litCellsList_nats]
-      omega
-  simp [natTable, litCells, h]
-
-/-- A table's limbs: one per cell when its numbers and lengths are below `2^64`. -/
-theorem litLimbs_natTable (rows : List (List ℕ)) (hx : ∀ r ∈ rows, ∀ x ∈ r, x < 2 ^ 64)
-    (hr : ∀ r ∈ rows, r.length < 2 ^ 64) (hn : rows.length < 2 ^ 64) :
-    litLimbs (natTable rows) = litCells (natTable rows) := by
-  have h : ∀ rows : List (List ℕ), (∀ r ∈ rows, ∀ x ∈ r, x < 2 ^ 64) →
-      (∀ r ∈ rows, r.length < 2 ^ 64) → litLimbsList (rows.map fun r ↦
-        MachineValue.array (r.map MachineValue.nat).toArray) =
-        rows.length + (rows.map fun r ↦ r.length + 1).sum := by
-    intro rows hx hr
-    induction rows with
-    | nil => rfl
-    | cons r rows ih =>
-      have hs : (r.map limbs).sum = r.length := by
-        have : ∀ x ∈ r, limbs x = 1 := fun x h ↦ limbs_eq_one (hx r (by simp) x h)
-        rw [List.map_congr_left this]; simp
-      simp only [List.map_cons, litLimbsList, wordLimbs, litLimbs, List.length_map,
-        litLimbsList_nats, hs, limbs_eq_one (hr r (by simp)), List.sum_cons, List.length_cons,
-        ih (fun r' h ↦ hx r' (by simp [h])) (fun r' h ↦ hr r' (by simp [h]))]
-      omega
-  rw [litCells_natTable]
-  simp only [natTable, litLimbs, List.length_map, limbs_eq_one hn]
-  rw [h rows hx hr]
-  omega
-
-theorem termLits_natTable (rows : List (List ℕ)) :
-    termLits (.literal (natTable rows)) = [natTable rows] := by
-  simp only [termLits, show isDataLit (natTable rows) = true from rfl, ↓reduceIte]
-
-theorem closureFree_natTable (rows : List (List ℕ)) : closureFree (natTable rows) = true := by
-  have h : ∀ rows : List (List ℕ), closureFreeList (rows.map fun r ↦
-      MachineValue.array (r.map MachineValue.nat).toArray) = true := by
-    intro rows
-    induction rows with
-    | nil => rfl
-    | cons r rows ih => simp [closureFreeList, closureFree, closureFreeList_nats, ih]
-  simp [natTable, closureFree, h]
-
 /-! ## Evaluating a program built by `ofList`
 
 Each lemma takes the evaluated numbers as hypotheses, so that an evaluation module states one
 `decide +kernel` over the bodies and cites it. -/
-
-/-- The heap's base: the registers, the pool, the tag records, the static data. -/
-theorem heapBase_mk (bs : List Term) : (layoutOf ⟨bs⟩).heapBase =
-    16 + (layoutOf ⟨bs⟩).poolSize + (layoutOf ⟨bs⟩).tagCount + jtSizeOf bs := by
-  rw [layoutOf_heapBase, layoutOf_jtBase, layoutOf_tagBase, layoutOf_jtSize]
-  rfl
 
 /-- A program of bodies `l`, evaluated: supported, its compilation's size. -/
 theorem eval_ofList {l : List (ℕ × Term)} (hl : incrFromB 0 l = true) (hne : l ≠ [])
@@ -1353,48 +1193,6 @@ theorem eval_ofList {l : List (ℕ × Term)} (hl : incrFromB 0 l = true) (hne : 
       by rw [ramLength_ofList hi hne, hN]; exact h64⟩
   exact ⟨hs, by rw [compile_size hs (by rw [ramLength_ofList hi hne, hN]; exact h64),
     ramSize_ofList hi hne, hS]⟩
-
-/-- A program of bodies `l`, one of them, at index `i`, a table of numbers below `2^64`, the
-others evaluated without it: supported, its compilation's size, its static data's length. -/
-theorem eval_ofList_table {l : List (ℕ × Term)} (hl : incrFromB 0 l = true) (hne : l ≠ [])
-    {i : ℕ} {rows : List (List ℕ)}
-    (hf : l.filter (fun p ↦ p.1 == i) = [(i, .literal (natTable rows))])
-    (hx : ∀ r ∈ rows, ∀ x ∈ r, x < 2 ^ 64) (hr : ∀ r ∈ rows, r.length < 2 ^ 64)
-    (hn : rows.length < 2 ^ 64) {A B J D : ℕ}
-    (hA : sizeCore (densify 0 l) = A) (hB : lengthCore (densify 0 l) = B)
-    (hJ : ((l.filter fun p ↦ !(p.1 == i)).map
-      fun p ↦ ((termLits p.2).map litCells).sum).sum = J)
-    (hD : ((l.filter fun p ↦ !(p.1 == i)).map
-      fun p ↦ ((termLits p.2).map litLimbs).sum).sum = D)
-    (hbad : (l.filter fun p ↦ !(p.1 == i)).all (fun p ↦ termMax badLiteral p.2 == 0) = true)
-    (h64 : B + J + litCells (natTable rows) < 2 ^ 64) :
-    RamSupported (MachineProgram.ofList l) = true ∧
-      (compile (MachineProgram.ofList l)).size = A + J + D + 2 * litCells (natTable rows) ∧
-      jtSizeOf (densify 0 l) = J + litCells (natTable rows) := by
-  have hj : jtSizeOf (densify 0 l) = J + litCells (natTable rows) := by
-    rw [jtSizeOf_densify_split 0 l i, hf, hJ]
-    simp [termLits_natTable]
-    omega
-  have hd : dataSizeOf (densify 0 l) = D + litCells (natTable rows) := by
-    rw [dataSizeOf_densify_split 0 l i, hf, hD]
-    simp [termLits_natTable, litLimbs_natTable rows hx hr hn]
-    omega
-  have hb : termsMax badLiteral (densify 0 l) = 0 := by
-    rw [badLiteral_densify]
-    intro p hp
-    by_cases h : (p.1 == i) = true
-    · have hm : p ∈ l.filter (fun p ↦ p.1 == i) := List.mem_filter.2 ⟨hp, h⟩
-      rw [hf, List.mem_singleton] at hm
-      subst hm
-      rw [termMax, badLiteral, closureFree_natTable]
-      rfl
-    · have hm : p ∈ l.filter (fun p ↦ !(p.1 == i)) :=
-        List.mem_filter.2 ⟨hp, by simpa using h⟩
-      exact beq_iff_eq.1 (List.all_eq_true.1 hbad p hm)
-  have e := eval_ofList hl hne (S := A + J + D + 2 * litCells (natTable rows))
-    (N := B + J + litCells (natTable rows))
-    (by rw [ramSizeOf, hA, hj, hd]; omega) (by rw [ramLengthOf, hB, hj]; omega) h64 hb
-  exact ⟨e.1, e.2, hj⟩
 
 end
 

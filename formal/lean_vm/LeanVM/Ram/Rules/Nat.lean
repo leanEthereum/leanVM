@@ -7,9 +7,8 @@ public import LeanVM.Ram.Rules.CoreScalar
 # Rules: natural numbers
 
 The compiler's rules on `ℕ` (`natAdd` to `natShiftLeft`, `caseNat`): a primitive of two numbers
-costs `Price.op o a b`, the operation's `Machine.Op.price` with both fetches and the put.
-`Price.op`'s value on one-limb operands is a lemma per operation (`Price.op_add_lt`, …), for the
-bounds.
+costs `Price.op o a b`, the operation's `Machine.Op.price` with both fetches and the put;
+`Price.op_add_lt` gives an addition's on one-limb operands.
 -/
 
 namespace LeanVM.Ram
@@ -181,65 +180,6 @@ theorem op_add_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hab : a + b < 2 ^ 64) :
     op .add a b = 2 * fetch + 1 + put := by
   simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hab,
     Nat.max_self]
-
-theorem op_sub_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .truncatedSubtract a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.lt_of_le_of_lt (Nat.sub_le a b) ha), Nat.max_self]
-
-theorem op_mul_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hab : a * b < 2 ^ 64) :
-    op .multiply a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hab,
-    Nat.mul_one, Nat.max_self]
-
-theorem op_div_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .divide a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha), Nat.mul_one, Nat.max_self]
-
-theorem op_mod_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .modulo a b = 2 * fetch + 3 + put := by
-  have hq : a / b < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha
-  have hm : b * (a / b) < 2 ^ 64 := Nat.lt_of_le_of_lt (Nat.mul_div_le a b) ha
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hq,
-    limbs_eq_one hm, limbs_eq_one (Nat.lt_of_le_of_lt (Nat.sub_le a _) ha), Nat.mul_one,
-    Nat.max_self]
-
-theorem op_and_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .bitwiseAnd a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.lt_of_le_of_lt Nat.and_le_left ha), Nat.max_self]
-
-theorem op_xor_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .bitwiseXor a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.xor_lt_two_pow ha hb), Nat.max_self]
-
-theorem op_or_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .bitwiseOr a b = 2 * fetch + 3 + put := by
-  have hx : a ^^^ b < 2 ^ 64 := Nat.xor_lt_two_pow ha hb
-  have hn : a &&& b < 2 ^ 64 := Nat.lt_of_le_of_lt Nat.and_le_left ha
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hx,
-    limbs_eq_one hn, limbs_eq_one (Nat.xor_lt_two_pow hx hn), Nat.max_self]
-
-theorem op_shiftRight_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .shiftRight a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.lt_of_le_of_lt (Nat.shiftRight_le a b) ha), Nat.max_self]
-
-theorem op_shiftLeft_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hab : a <<< b < 2 ^ 64) :
-    op .shiftLeft a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hab,
-    Nat.max_self]
-
-theorem op_equal_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .equal a b = 2 * fetch + 4 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb,
-    limbs_eq_one (Nat.xor_lt_two_pow ha hb), Nat.max_self]
-
-theorem op_lessThan_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
-    op .lessThan a b = 2 * fetch + 3 + put := by
-  simp only [op, opBody, Op.price, limbs_eq_one ha, limbs_eq_one hb, Nat.min_self]
 
 end Price
 

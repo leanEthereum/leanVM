@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.Kit
+public import LeanVM.Ram.Price.Kit
 
 /-!
 # Price models of the extractor's assembly: the kit
@@ -13,8 +13,8 @@ and the seed, the paths, the words, the run, the top level) add to `Kit.lean`:
 * a primitive on numbers below `2^128` (`num`: counts, indices, lengths, at most `6` limb
   operations), `2^k` as a shift (`pow2`);
 * `K`'s power by a counter (`kpow`), a list's entry by a walk (`nth`), a match (`opt`);
-* the prices taken from elsewhere (`g*`: the transcript's keys, the statement's decoders, the
-  tables): each a cap, constant over every argument `extractF` passes, that the assembly proves
+* the prices taken from elsewhere (`g*`: the transcript's keys, the layout, the levels): each a
+  cap, constant over every argument `extractF` passes, that the assembly proves
   of the real price.
 -/
 
@@ -98,24 +98,12 @@ def gInstr : ℕ := 2 ^ 8
 def gSlots : ℕ := 2 ^ 13
 /-- `versionTag`. -/
 def gVersion : ℕ := 2 ^ 15
-/-- `decSizesL`, on the sizes' history, but its `439` per bytecode word (`decSizesL_price_le`). -/
-def gDecSizes : ℕ := 2 ^ 29
-/-- `decBodyL`, on the body's history (`decBodyL_price_le`). -/
-def gDecBody : ℕ := 2 ^ 29
-/-- `skSizes` and `skBodyL lay ρ` built (`skBodyL_price_le`). -/
-def gSkel : ℕ := 2 ^ 29
 /-- `lvC μ R i`, the fold table's literal rebuilt (`lvC_price_le`). -/
 def gLvC : ℕ := 2 ^ 19
 /-- `layout.placement c`. -/
 def gPlacement : ℕ := 2 ^ 17
 /-- `boundaryOfStack`. -/
 def gBoundary : ℕ := 2 ^ 18
-/-- `hatTable`, `derivConsts` and `KConsts.std`, built once. -/
-def gTables : ℕ := 2 ^ 28
-
-/-- The kit at `A = 3`. -/
-theorem asmKit_eq : dget = 103 ∧ dset = 109 ∧ num = 24 ∧ opt = 53 ∧ kpow 1 = 479 := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 end
 

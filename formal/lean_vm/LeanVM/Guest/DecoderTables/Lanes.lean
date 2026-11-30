@@ -18,7 +18,7 @@ function's row instead would divide `i`, whose limbs a reader does not bound.
 `LanesCheck.lean` proves `locAt j i` the cell of `guestLocs`, function by function.
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 @[expose] public section
 
@@ -57,8 +57,6 @@ def locAt (j i : ℕ) : ℕ :=
   let t := guestLanes
   let s := (t.getD 0 #[]).getD j 0
   ((t.getD (s / 4) #[]).getD i 0 >>> (16 * (s % 4))) % 65536
-
-theorem locAt_lt (j i : ℕ) : locAt j i < 2 ^ 16 := Nat.mod_lt _ (by norm_num)
 
 /-! ## The lanes -/
 
@@ -122,7 +120,8 @@ theorem length_le_maxLength {rows : List (List ℕ)} {r : List ℕ} (h : r ∈ r
     · exact Nat.le_max_left _ _
     · exact (ih h).trans (Nat.le_max_right _ _)
 
-theorem getD_mem_or_nil (rows : List (List ℕ)) (k : ℕ) : rows.getD k [] ∈ rows ∨ rows.getD k [] = [] := by
+theorem getD_mem_or_nil (rows : List (List ℕ)) (k : ℕ) :
+    rows.getD k [] ∈ rows ∨ rows.getD k [] = [] := by
   rw [List.getD_eq_getElem?_getD]
   cases h : rows[k]? with
   | none => exact Or.inr rfl
@@ -167,9 +166,6 @@ theorem packLanes_lt (rows : List (List ℕ)) (h : ∀ r ∈ rows, ∀ x ∈ r, 
     omega
   · norm_num
 
-theorem packLanes_length (rows : List (List ℕ)) : (packLanes rows).length = maxLength rows :=
-  packLanesN_length _ _
-
 end
 
-end LeanVM.Ram.Lang.Decoder
+end LeanVM.Guest.DecoderTables

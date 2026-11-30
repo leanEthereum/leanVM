@@ -8,7 +8,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 /-!
 # The fast decoder, its readers off the sites
 
-`decodeR2` is `decodeR` (`DecodeR/Decode.lean`) with `End.decode`'s readers replaced by readers
+`decodeSites` is `decodeR` (`DecodeR/Decode.lean`) with `End.decode`'s readers replaced by readers
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
 cells: the seed and the statement (`decSeedR`, `decStmtR`), the witness (`decWitR`: the
@@ -17,8 +17,8 @@ direct DA check, the batching's hints).
 
 * `decWitR_eq`: off a dictionary whose logarithm is a logarithm, `decWitR` is `decWitN` at the
   frame map `framesR` (what `decodeR` reads);
-* `decodeR2_eq_decodeR`: on a lane table of `2^8` to `2^63` powers, `decodeR2 = decodeR`;
-* **`decodeR2_eq`**: on a valid execution of the guest, `decodeR2` is `End.decode`.
+* `decodeSites_eq_decodeR`: on a lane table of `2^8` to `2^63` powers, `decodeSites = decodeR`;
+* **`decodeSites_eq`**: on a valid execution of the guest, `decodeSites` is `End.decode`.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -155,37 +155,37 @@ end Witness
 
 /-- **The fast decoder, its readers off the sites** (`decodeR`): the tables, the replay filing
 the entries, then the readers, the dictionary an argument of each. -/
-noncomputable def decodeR2 (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
+noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   ⟨decSeedR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
 
-/-- **On a lane table of `2^8` to `2^63` powers, `decodeR2` is `decodeR`.** -/
-theorem decodeR2_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
+/-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/
+theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (prog : LeanIsaProgram) (L : MemoryImage κ)
     (S : ℕ) (hm : max κ prog.logSize < 64) (h8 : 8 ≤ prog.logSize) :
-    decodeR2 d dl₀ prog L S = decodeR d dl₀ prog L S := by
+    decodeSites d dl₀ prog L S = decodeR d dl₀ prog L S := by
   have hN : 2 ^ max κ prog.logSize ≤ 2 ^ 64 - 1 := by
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
     omega
   obtain ⟨h0, hc0, -⟩ := tablesR_ok hl he hN
   have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
-  unfold decodeR2 decodeR
+  unfold decodeSites decodeR
   dsimp only
   have h256 : 256 ≤ 2 ^ max κ prog.logSize :=
     Nat.pow_le_pow_right (show 0 < 2 by omega) (show 8 ≤ max κ prog.logSize by omega)
   rw [decSeedR_eq, decStmtR_eq (dlR_spec hd hN hdl),
     decWitR_eq (dlR_spec hd hN hdl) ⟨_, hd, hN, h256⟩]
 
-/-- **On a valid execution of the guest, `decodeR2` is `End.decode`**, for any fallback logarithm
+/-- **On a valid execution of the guest, `decodeSites` is `End.decode`**, for any fallback logarithm
 and any dictionary whose two tables are empty. -/
-theorem decodeR2_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
+theorem decodeSites_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    decodeR2 d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
+    decodeSites d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
-  rw [decodeR2_eq_decodeR hl he hdl _ _ _ (by omega) (by omega), decodeR_eq hl he hdl hv]
+  rw [decodeSites_eq_decodeR hl he hdl _ _ _ (by omega) (by omega), decodeR_eq hl he hdl hv]
 
 end
 

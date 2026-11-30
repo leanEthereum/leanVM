@@ -30,7 +30,7 @@ theorem pow_max_le (a b : ℕ) : 2 ^ max a b ≤ 2 ^ a + 2 ^ b := by
 /-- **The pc table filled with the functions below `j`.** -/
 def PcsUpTo (j : ℕ) (d : Dict) : Prop :=
   ∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) =
-    ((List.range j).foldl Ram.Lang.Decoder.addEntry .empty).getD l []
+    ((List.range j).foldl Guest.DecoderTables.addEntry .empty).getD l []
 
 /-- A function more filed. -/
 theorem PcsUpTo.succ {j : ℕ} {d : Dict} (h : PcsUpTo j d) (hj : j < LeanVM.Guest.nFns) :
@@ -62,22 +62,22 @@ theorem fillPcs_c0_le : ∀ (n j : ℕ) (d : Dict), j + n ≤ LeanVM.Guest.nFns 
     dl_ops; dl_omega
   | n + 1, j, d, hn, h => by
     have hn' : LeanVM.Guest.nFns < 2 ^ 12 := by decide
-    have he := Ram.Lang.Bounds.entry_lt j
-    have hk := laneCode_lt64 (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))
+    have he := Guest.DecoderTables.entry_lt j
+    have hk := laneCode_lt64 (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))
     have hv := h.get_le (by omega) hk
     have ih := fillPcs_c0_le n (j + 1) (fillPcs d j 1) (by omega) (h.succ (by omega))
-    have h1 := cellPow_le (c := Ram.Lang.Decoder.guestEntries.getD j 0) (k := 19) he (by omega)
+    have h1 := cellPow_le (c := Guest.DecoderTables.guestEntries.getD j 0) (k := 19) he (by omega)
     have h2 := tagKey_c0_le (t := tagEntries) (by decide)
-      (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))
+      (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))
     have h3 := dict_lane_le (t := tagEntries) (by decide) hk
     rw [LeanVM.Guest.DecodeR.fillPcs.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
-    rw [show d.set (pcKey (laneCode (addressOfIndex (Ram.Lang.Decoder.guestEntries.getD j 0))))
+    rw [show d.set (pcKey (laneCode (addressOfIndex (Guest.DecoderTables.guestEntries.getD j 0))))
         (j + 1 + 2 ^ 64 * d.get (pcKey (laneCode (addressOfIndex
-          (Ram.Lang.Decoder.guestEntries.getD j 0))))) = fillPcs d j 1 from rfl]
+          (Guest.DecoderTables.guestEntries.getD j 0))))) = fillPcs d j 1 from rfl]
     unfold pcKey at *
     generalize d.get (tagKey tagEntries (laneCode (addressOfIndex
-      (Ram.Lang.Decoder.guestEntries.getD j 0)))) = v at *
+      (Guest.DecoderTables.guestEntries.getD j 0)))) = v at *
     have h4 := op_mul_pow64_le (v := v) (by omega)
     have h5 := Glue.op_le_wide (o := .add) (a := j + 1) (b := 2 ^ 64 * v) (by omega) (by omega)
       (by decide) (by decide) (by decide)

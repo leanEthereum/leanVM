@@ -44,8 +44,6 @@ def DecSpec (dec : Decoder) : Prop :=
   ∀ κ R d m (QA : AV) (cols : List (Fin (2 ^ (κ + R)))), κ + R < 64 → QA.size = 2 ^ (κ + R) →
     cols.Pairwise (· < ·) → dec (2 ^ (κ + R)) d m QA cols = newtonDecC (2 ^ (κ + R)) d m QA cols
 
-theorem decSpec_newtonDecC : DecSpec newtonDecC := fun _ _ _ _ _ _ _ _ _ ↦ rfl
-
 /-! ## Within a level -/
 
 /-- One fold of every column. -/

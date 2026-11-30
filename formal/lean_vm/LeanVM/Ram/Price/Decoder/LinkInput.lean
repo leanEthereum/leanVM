@@ -42,7 +42,8 @@ theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (
 /-- **An execution read**: `913` a number. -/
 theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : ℕ}
     (h : At A i (Machine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
-    LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤ 913 * (Machine.encode t).length + 1000 := by
+    LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤
+      913 * (Machine.encode t).length + 1000 := by
   obtain ⟨κ, m, st⟩ := t
   have hs := at_le_size h
   change At A i ((κ :: Machine.encode m) ++ [st]) at h

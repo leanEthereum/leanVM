@@ -224,9 +224,6 @@ def CodeAt (Q : Program) (pc : ℕ) (code : List Instruction) : Prop :=
 /-- The reserve a node's code leaves for its consumer: one `fetch` and one `fwd`. -/
 def reserve (a : ℕ) : ℕ := 4 * a
 
-/-- The price of a body's prologue and epilogue, which its caller pays. -/
-def bodyOverhead (a : ℕ) : ℕ := 4 * a + 1
-
 /-- The machine's initial state on the input `l` (`Machine.outputWithin`'s). -/
 def initState (l : List ℕ) : State := ⟨0, fun _ ↦ 0, l.length :: l, [], 0⟩
 

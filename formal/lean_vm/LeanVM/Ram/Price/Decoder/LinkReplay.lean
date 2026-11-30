@@ -65,15 +65,15 @@ theorem packWordsR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ
 /-- **An entry's key, function `j < nFns`**: `155529`. -/
 theorem entryAddrRC_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (fp : K) {j : ℕ}
     (hj : j < LeanVM.Guest.nFns) : entryAddrRC.price d L fp j ≤ 155529 := by
-  have ha := Ram.Lang.Bounds.argCount_le j
-  have hr := Ram.Lang.Bounds.retCount_le j
+  have ha := Guest.DecoderTables.argCount_le j
+  have hr := Guest.DecoderTables.retCount_le j
   have hj' := nFns_lt
   have hkb : keyBase = 2 ^ 64 + 1 := rfl
   have hw := Glue.op_le_wide (o := .add) (a := keyBase) (b := j) (by omega) (by omega)
     (by decide) (by decide) (by decide)
   rw [entryAddrRC.price_eq, tagKey_c0_eq]
-  generalize Ram.Lang.Decoder.guestArgCounts.getD j 0 = na at *
-  generalize Ram.Lang.Decoder.guestRetCounts.getD j 0 = nr at *
+  generalize Guest.DecoderTables.guestArgCounts.getD j 0 = na at *
+  generalize Guest.DecoderTables.guestRetCounts.getD j 0 = nr at *
   have h0 : keyBase + j < keyBase ^ 2 := by
     have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
     rw [pow_two]; omega

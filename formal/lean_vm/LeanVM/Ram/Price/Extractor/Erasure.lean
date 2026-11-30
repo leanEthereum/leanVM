@@ -18,8 +18,7 @@ that count (`limbInterp_eq`'s `L` vanishes exactly there).
 
 * `limbInterpM_le`: a limb, `(5189·N + 4178)·2^N + 47312·z + N·(559·N + 51548) + 2953`;
 * `locValsM_le`: the locator's values, `locatorB L z` (`O(L²·z + L·2^L)`, `Transforms.lean`) and
-  two evaluations on `U_N` of `2^L` coefficients, `O(L·2^N)` (it was `O(N²·2^N)`, a tree on all
-  `2^N` points);
+  two evaluations on `U_N` of `2^L` coefficients, `O(L·2^N)`;
 * **`erasureDecWithM_le`**: at most `erasureDecB N L m (d + 1) s (numSubsets s d)` with
   `L = bitLen (d + 1) (d + 1)` (`bitLen_eq`), i.e.
   `r·(2^(m+1)·(10378·N + 13051)·2^N + locValsB N L (d + 1) + …)` for `r` subsets

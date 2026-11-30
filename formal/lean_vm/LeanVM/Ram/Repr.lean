@@ -18,7 +18,8 @@ composes (`Footprint.trans`, `Footprint.mono`). Freezing `x` is `fun y ↦ D y �
 
 namespace LeanVM.Ram
 
-open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding encodeValue)
+open LeanVM.Ram.Lang
+  (MachineValue MachineProgram Term PrimitiveOperation MachineEncoding encodeValue)
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -127,22 +128,6 @@ theorem FieldsRep.get {L : Layout} {D : ℕ → Prop} {m : ℕ → ℕ} {q i : �
     {v : MachineValue} (h : FieldsRep L D m q vs) (hv : vs[i]? = some v) :
     D (q + i) ∧ ValRep L D m (m (q + i)) v :=
   fieldsRep_iff.1 h i v hv
-
-theorem fieldsRep_append {L : Layout} {D : ℕ → Prop} {m : ℕ → ℕ} {q : ℕ}
-    {xs ys : List MachineValue} :
-    FieldsRep L D m q (xs ++ ys) ↔ FieldsRep L D m q xs ∧ FieldsRep L D m (q + xs.length) ys := by
-  induction xs generalizing q with
-  | nil => exact ⟨fun h ↦ ⟨.nil q, h⟩, fun h ↦ h.2⟩
-  | cons x xs ih =>
-    have e : q + (x :: xs).length = q + 1 + xs.length := by simp only [List.length_cons]; omega
-    rw [List.cons_append, e]
-    constructor
-    · intro h
-      obtain ⟨hq, hv, hf⟩ := h.cons_inv
-      exact ⟨.cons hq hv (ih.1 hf).1, (ih.1 hf).2⟩
-    · rintro ⟨h, h'⟩
-      obtain ⟨hq, hv, hf⟩ := h.cons_inv
-      exact .cons hq hv (ih.2 ⟨hf, h'⟩)
 
 theorem OpOK.mono {L : Layout} {D D' : ℕ → Prop} {m m' : ℕ → ℕ} {fp : ℕ} {o : Operand}
     {v : MachineValue} (h : OpOK L D m fp o v) (he : Extends D D' m m') : OpOK L D' m' fp o v := by
@@ -329,32 +314,6 @@ theorem FrameInv.extend {L : Layout} {D D' : ℕ → Prop} {s : State} {f fp nex
     · exact h.unwritten j hj hj' hD
     · omega
     · omega⟩
-
-/-- Freezing slot `j`, from `next` on: the slots from `j + 1` on stay unwritten. -/
-theorem FrameInv.freeze_slot {L : Layout} {D : ℕ → Prop} {s : State} {f fp next j : ℕ}
-    (h : FrameInv L D s f fp next) (hj : next ≤ j) :
-    FrameInv L (fun y ↦ D y ∨ y = fp + j) s f fp (j + 1) :=
-  ⟨h.fpReg, h.inHeap, fun k hk hk' hD ↦ hD.elim (h.unwritten k (by omega) hk') (by omega)⟩
-
-/-- Freezing a slot below `next` (a destination). -/
-theorem FrameInv.freeze_below {L : Layout} {D : ℕ → Prop} {s : State} {f fp next off : ℕ}
-    (h : FrameInv L D s f fp next) (ho : off < next) :
-    FrameInv L (fun y ↦ D y ∨ y = fp + off) s f fp next :=
-  h.extend fun _ hx ↦ hx.imp_right fun e ↦ .inl (by omega)
-
-/-- Freezing a cell at or above the heap pointer's. -/
-theorem FrameInv.freeze_heap {L : Layout} {D : ℕ → Prop} {s : State} {f fp next x : ℕ}
-    (h : FrameInv L D s f fp next) (hx : s.m rHP ≤ x) :
-    FrameInv L (fun y ↦ D y ∨ y = x) s f fp next :=
-  h.extend fun _ hy ↦ hy.imp_right fun e ↦ .inr (by have := h.inHeap.2; omega)
-
-/-- A write to slot `j` (from `next` on, in the frame) that freezes it. -/
-theorem Inv.write_slot {L : Layout} {D : ℕ → Prop} {s s' : State} {Hmax f fp next j w : ℕ}
-    (h : Inv L D s Hmax) (hf : FrameInv L D s f fp next) (hL : regEnd ≤ L.heapBase)
-    (hj : next ≤ j) (hj' : j < L.frameSize f) (hm : s'.m = Function.update s.m (fp + j) w) :
-    Inv L (fun y ↦ D y ∨ y = fp + j) s' Hmax :=
-  h.write_freeze hm (by have := hf.inHeap.1; omega) (hf.unwritten j hj hj')
-    (by have := hf.inHeap.2; omega)
 
 /-! ## Footprints -/
 

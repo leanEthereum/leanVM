@@ -14,7 +14,7 @@ public import Statement.Prover.Witness
 # The knowledge extractor's pieces
 
 The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AS/Lite.lean`,
-`LeanVM.transcriptExtractor`, `Cost/AS/End.lean`) is built from and proved against. They read
+`LeanVM.transcriptExtractor`, `Ram/End/Extractor.lean`) is built from and proved against. They read
 the statement (the program, its bytecode and the public input), the proof and the Keccak-256
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.
@@ -96,7 +96,8 @@ def bytesWords (w : ℕ) (b : Bytes) : List K := (bytesLanes w b).map K.ofLane
 def splitNode (b : Bytes) : Digest256 × Digest256 := (bytesDigest b, bytesDigest (b.drop 32))
 
 /-- The answered pairs `(x, answers x)` of the keys, one call of `answers` per key. -/
-def answerPairs (answers : Bytes → Option Digest256) (keys : List Bytes) : List (Bytes × Digest256) :=
+def answerPairs (answers : Bytes → Option Digest256) (keys : List Bytes) :
+    List (Bytes × Digest256) :=
   keys.filterMap fun x ↦ (answers x).map (x, ·)
 
 /-- The byte string of length `len` answered by `d`, if exactly one is; `none` otherwise. -/

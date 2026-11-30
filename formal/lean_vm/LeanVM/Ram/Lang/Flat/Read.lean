@@ -4,17 +4,13 @@ public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
 
 /-!
-# The parsers, for the compiler
+# The input readers, for the compiler
 
-The parsers of `Ram/Lang/Flat/Parse.lean` written for `cost_compile`: one function per type (no type
-class), each a `match` on the reads it makes (no closure, so a proof field such as a program's
-`logSize_le` is never captured), `n` values in a row by recursion on `n`, a vector's size checked on
-its array (`Array.size`, one step).
-
-* each reads back an encoding in place (`readProgram_at`, …): **`readExtractorInput_encode`**,
-  **`readDecoderInput_encode`**;
-* each is the readable parser on every array (`readProgram_eq`, …): **`parseExtractorInput_eq`**,
-  **`parseDecoderInput_eq`**.
+The readers of the extractor's and the decoder's inputs, written for `ram_compile`: one function
+per type (no type class), each a `match` on the reads it makes (no closure, so a proof field such as
+a program's `logSize_le` is never captured), `n` values in a row by recursion on `n`, a vector's
+size checked on its array (`Array.size`, one step). Each reads back an encoding in place
+(`readProgram_at`, …): **`readExtractorInput_encode`**, **`readDecoderInput_encode`**.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
@@ -757,167 +753,6 @@ theorem readDecoderInput_encode (prog : LeanIsaProgram) (t : Execution prog) :
   change At _ 0 (Machine.encode prog ++ Machine.encode t) at h
   rw [At.append, Nat.zero_add] at h
   simp only [readDecoderInput, readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
-
-/-! ## The readers are the parsers -/
-
-/-- `match_eq`: two parsers' reads, case by case. -/
-macro "match_eq" : tactic => `(tactic| repeat' (split <;> try simp_all))
-
-theorem bindP_assoc {α β γ : Type} (r : Option (α × ℕ)) (k₁ : α → ℕ → Option (β × ℕ))
-    (k₂ : β → ℕ → Option (γ × ℕ)) :
-    bindP (bindP r k₁) k₂ = bindP r fun x j ↦ bindP (k₁ x j) k₂ := by
-  cases r <;> rfl
-
-theorem readU64_eq (a : Array ℕ) (i : ℕ) : readU64 a i = Parse.parse a i := by
-  simp only [readU64, Parse.parse, parseUInt64, Parse.nat]
-  cases a[i]? <;> rfl
-
-theorem readK_eq (a : Array ℕ) (i : ℕ) : readK a i = Parse.parse a i := by
-  simp only [readK, Parse.parse, parseK, Parse.nat]
-  cases a[i]? <;> rfl
-
-theorem readBool_eq (a : Array ℕ) (i : ℕ) : readBool a i = Parse.parse a i := by
-  simp only [readBool, Parse.parse, parseBool, Parse.nat]
-  cases a[i]? <;> rfl
-
-theorem readE_eq (a : Array ℕ) (i : ℕ) : readE a i = Parse.parse a i := by
-  simp only [readE, Parse.parse, parseE, via, map, parsePair, readK_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-/-- A loop of reads is `Parse.many`. -/
-theorem many_eq {α : Type} [Machine.Encode α] [Parse α] (a : Array ℕ) (r : ℕ → Option (α × ℕ))
-    (R : ℕ → ℕ → Option (List α × ℕ)) (h0 : ∀ i, R 0 i = some ([], i))
-    (h1 : ∀ n i, R (n + 1) i = bindP (r i) fun x j ↦ bindP (R n j) fun xs k ↦ some (x :: xs, k))
-    (hr : ∀ i, r i = Parse.parse a i) : ∀ n i, R n i = Parse.many a n i
-  | 0, i => h0 i
-  | n + 1, i => by
-    have ih := many_eq a r R h0 h1 hr n
-    rw [h1, hr]
-    simp only [ih]
-    rfl
-
-theorem readKs_eq (a : Array ℕ) : ∀ n i, readKs a n i = Parse.many (α := K) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readKs]; simp only [bindP]; match_eq) (readK_eq a)
-
-theorem readU64s_eq (a : Array ℕ) : ∀ n i, readU64s a n i = Parse.many (α := UInt64) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readU64s]; simp only [bindP]; match_eq) (readU64_eq a)
-
-theorem readEs_eq (a : Array ℕ) : ∀ n i, readEs a n i = Parse.many (α := E) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readEs]; simp only [bindP]; match_eq) (readE_eq a)
-
-theorem readK4_eq (a : Array ℕ) (i : ℕ) : readK4 a i = Parse.parse (α := Fin 4 → K) a i := by
-  simp only [readK4, Parse.parse, parseFn, map, parseVector, readKs_eq, bindP]
-  match_eq
-
-theorem readState_eq (a : Array ℕ) (i : ℕ) :
-    readState a i = Parse.parse (α := KeccakState) a i := by
-  simp only [readState, Parse.parse, parseVector, readU64s_eq, bindP]
-  match_eq
-
-theorem readDigest_eq (a : Array ℕ) (i : ℕ) : readDigest a i = Parse.parse (α := Digest256) a i := by
-  simp only [readDigest, Parse.parse, parseVector, readU64s_eq, bindP]
-  match_eq
-
-theorem readDigests_eq (a : Array ℕ) : ∀ n i, readDigests a n i = Parse.many (α := Digest256) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readDigests]; simp only [bindP]; match_eq) (readDigest_eq a)
-
-theorem readMemory_eq (κ : ℕ) (a : Array ℕ) (i : ℕ) :
-    readMemory κ a i = Parse.parse (α := MemoryImage κ) a i := by
-  simp only [readMemory, Parse.parse, parseFn, map, parseVector, readEs_eq, bindP]
-  match_eq
-
-theorem readK3_eq (a : Array ℕ) (i : ℕ) : readK3 a i = Parse.parse (α := (K × K) × K) a i := by
-  simp only [readK3, Parse.parse, parsePair, readK_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-theorem readDeref_eq (a : Array ℕ) (i : ℕ) : readDeref a i = Parse.parse a i := by
-  simp only [readDeref, Parse.parse, parseDerefMode, Parse.nat, bindP]
-  match_eq
-
-theorem readKOut_eq (a : Array ℕ) (i : ℕ) : readKOut a i = Parse.parse a i := by
-  simp only [readKOut, Parse.parse, parseKeccakOutputCells, Parse.nat, bindP]
-  match_eq
-
-theorem readInstr_eq (a : Array ℕ) (i : ℕ) : readInstr a i = Parse.parse a i := by
-  simp only [readInstr, readKeccak, Parse.parse, parseInstruction, Parse.nat, map, parsePair,
-    readK_eq, readK3_eq, readE_eq, readK4_eq, readBool_eq, readDeref_eq, readKOut_eq, bindP_assoc,
-    bindP_some]
-  simp only [bindP]
-  match_eq
-
-theorem readInstrs_eq (a : Array ℕ) :
-    ∀ n i, readInstrs a n i = Parse.many (α := LeanIsaInstruction) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readInstrs]; simp only [bindP]; match_eq) (readInstr_eq a)
-
-theorem readProgram_eq (a : Array ℕ) (i : ℕ) : readProgram a i = Parse.parse a i := by
-  simp only [readProgram, Parse.parse, parseProgram, Parse.nat, map, parseFn, parseVector,
-    readInstrs_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-theorem readQuery_eq (a : Array ℕ) (i : ℕ) :
-    readQuery a i = Parse.parse (α := PermutationQuery KeccakState × KeccakState) a i := by
-  simp only [readQuery, Parse.parse, parsePair, parsePermutationQuery, Parse.nat, map,
-    readState_eq, bindP_assoc]
-  simp only [bindP]
-  match_eq
-
-theorem readQueries_eq (a : Array ℕ) :
-    ∀ n i, readQueries a n i =
-      Parse.many (α := PermutationQuery KeccakState × KeccakState) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readQueries]; simp only [bindP]; match_eq) (readQuery_eq a)
-
-theorem readOpening_eq (a : Array ℕ) (i : ℕ) : readOpening a i = Parse.parse a i := by
-  simp only [readOpening, Parse.parse, parseOpening, via, map, parsePair, parseList, Parse.nat,
-    readKs_eq, readDigests_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-theorem readOpenings_eq (a : Array ℕ) :
-    ∀ n i, readOpenings a n i = Parse.many (α := Opening) a n i :=
-  many_eq a _ _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readOpenings]; simp only [bindP]; match_eq) (readOpening_eq a)
-
-theorem readPhases_eq (a : Array ℕ) :
-    ∀ n i, readPhases a n i = Parse.many (α := List Opening) a n i :=
-  many_eq a (readOpeningList a) _ (fun _ ↦ rfl) (fun n i ↦ by
-    rw [readPhases]; simp only [bindP, readOpeningList]; match_eq) (fun i ↦ by
-      simp only [readOpeningList, Parse.parse, parseList, Parse.nat, readOpenings_eq, bindP]
-      match_eq)
-
-theorem readProof_eq (a : Array ℕ) (i : ℕ) : readProof a i = Parse.parse a i := by
-  simp only [readProof, Parse.parse, parseProof, via, map, parsePair, parseList, Parse.nat,
-    readEs_eq, readPhases_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-/-- **The extractor's reader is its parser.** -/
-theorem parseExtractorInput_eq (a : Array ℕ) : parseExtractorInput a = readExtractorInput a := by
-  simp only [readExtractorInput, parseExtractorInput, value, Parse.parse, map, parsePair,
-    parsePublicInput, via, parseList, Parse.nat, readProgram_eq, readK4_eq, readQueries_eq,
-    readProof_eq, bindP_assoc, bindP_some]
-  simp only [bindP]
-  match_eq
-
-theorem readExecution_eq (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ) :
-    readExecution prog a i = Parse.parse (α := Execution prog) a i := by
-  simp only [readExecution, Parse.parse, parseExecution, Parse.nat, readMemory_eq]
-  simp only [bindP]
-  match_eq
-
-/-- **The decoder's reader is its parser.** -/
-theorem parseDecoderInput_eq (a : Array ℕ) : parseDecoderInput a = readDecoderInput a := by
-  simp only [readDecoderInput, parseDecoderInput, value, map, readProgram_eq, readExecution_eq]
-  simp only [bindP]
-  match_eq
 
 end
 

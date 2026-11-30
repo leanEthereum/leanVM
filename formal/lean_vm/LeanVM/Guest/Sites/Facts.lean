@@ -18,7 +18,7 @@ facts in their readers' terms.
 
 namespace LeanVM.Guest.Sites
 
-open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Ram.Lang.Decoder
+open LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 

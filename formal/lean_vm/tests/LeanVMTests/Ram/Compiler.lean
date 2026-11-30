@@ -83,7 +83,7 @@ ram_compile Pt.swap := Pt.swap
 def sizes (a : Array ℕ) (l : List ℕ) : ℕ := a.size + LeanVMTests.Ram.len l
 ram_compile sizes := sizes
 
--- Library functions with a function argument (`Cost/Library.lean`'s).
+-- Library functions with a function argument (`Ram/Library.lean`'s).
 ram_compile listFoldl measure fun _ _ l ↦ l.length := @List.foldl ℕ ℕ
 ram_compile listZipWith measure fun _ as _ ↦ as.length := @List.zipWith ℕ ℕ ℕ
 

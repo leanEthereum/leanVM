@@ -58,7 +58,7 @@ theorem gpowAt_c0_le (Pw : Array E) {o : ℕ} (ho : o < 128) :
   bound_ops; dl_omega
 
 /-- **A known word's value**: `556`. -/
-theorem symValAt_c0_le (Pw : Array E) (fp : K) {v : Sym} (hv : Ram.Lang.Bounds.symExp v < 128) :
+theorem symValAt_c0_le (Pw : Array E) (fp : K) {v : Sym} (hv : Guest.DecoderTables.symExp v < 128) :
     LeanVM.Guest.Fast.symValAt.c0.price Pw fp v ≤ 556 := by
   rw [LeanVM.Guest.Fast.symValAt.c0.price_eq]
   cases v with
@@ -91,7 +91,7 @@ theorem isPowBelowR_c0_le (hd : LanesSmall d) (dl₀ : K → Option ℕ) {pdl₀
 
 /-- **The entry checks**: `2553` each. -/
 theorem envR_c0_le (hd : LanesSmall d) (hκ : κ < 64) (L : MemoryImage κ) (Pw : Array E) (fp : K) :
-    ∀ l : List (ℕ × Sym), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ Ram.Lang.Bounds.symExp p.2 < 2 ^ 7) →
+    ∀ l : List (ℕ × Sym), (∀ p ∈ l, p.1 < 2 ^ 7 ∧ Guest.DecoderTables.symExp p.2 < 2 ^ 7) →
       LeanVM.Guest.DecodeR.envR.c0.price d L Pw fp l ≤ 2553 * l.length + 54
   | [], _ => by rw [LeanVM.Guest.DecodeR.envR.c0.price_eq]; dl_omega
   | p :: l, h => by

@@ -13,7 +13,7 @@ definitions, and what a passing check gives: every function's number of cells is
 (`rowsChk_length`), every cell is below `2^16` (`rowsChk_lt`).
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 
 @[expose] public section
@@ -104,4 +104,4 @@ theorem rowsChk_spec (rows : List (List (List ℕ))) (P : ℕ) (h : rowsChk rows
 
 end
 
-end LeanVM.Ram.Lang.Decoder
+end LeanVM.Guest.DecoderTables

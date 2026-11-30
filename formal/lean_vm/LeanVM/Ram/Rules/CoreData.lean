@@ -163,7 +163,7 @@ theorem RunsS.ctor {d d' : Dict} {k : ℕ} {ts : List Term} {vs : List MachineVa
       (by simp only [hpc₃, List.length_cons, List.length_nil]) (hI₁'.keeps hk₁₃)
       (hF₁.keeps hk₁₃) (hEnv₁.mono hk₁₃.ext) hlen₁ hsl₁ hdf₁ hle (by omega) (by rw [hh₃]; omega)
   rw [hh₃] at hhp₄ hD₄ hhead₄ hfs₄ hdest₄
-  have hlim : limbs (s₁.m rHP) ≤ A := limbs_le limbs_heapTop hI₁'.hp.2
+  have hlim : limbs (s₁.m rHP) ≤ A := limbs_le_of limbs_heapTop hI₁'.hp.2
   refine ⟨s₄, D', h₁.trans ⟨(h₂.trans (h₃.trans h₄)).mono (by simp only [reserve, hlen, A]; omega),
     hI₄.cap, hk₁₃.ext.trans hE₄, by omega, by omega, h₁.dict.frame fun x hx ↦ ?_⟩, ?_, hF₄,
     hfp₁.of_res.trans (hfp₄ next r.2.2 (s.m rHP) (by rw [hh₃]; exact h₁.hp_le)),
@@ -338,7 +338,7 @@ theorem RunsS.closure {d d' : Dict} {f : ℕ} {ts : List Term} {vs : List Machin
       (hI₁'.keeps hk₁₅) (hF₁.keeps hk₁₅) (hEnv₁.mono hk₁₅.ext) hlen₁ hsl₁ hdf₁ hle (by omega)
       (by rw [hh₅]; omega)
   rw [hh₅] at hhp₆ hD₆ hhead₆ hfs₆ hdest₆
-  have hlim : limbs (s₁.m rHP) ≤ A := limbs_le limbs_heapTop hI₁'.hp.2
+  have hlim : limbs (s₁.m rHP) ≤ A := limbs_le_of limbs_heapTop hI₁'.hp.2
   have := hI₁'.hp.2
   refine ⟨s₆, D', h₁.trans ⟨(h₂.trans (h₃.trans (h₄.trans (h₅.trans h₆)))).mono
       (by simp only [reserve, hlen, A]; omega), hI₆.cap, hk₁₅.ext.trans hE₆, by omega, by omega,
@@ -537,7 +537,7 @@ theorem RunsS.case {d₀ d₁ d₂ : Dict} {t b : Term} {alts : List Term} {ars 
   obtain ⟨s₇, h₇, hpc₇, hm₇⟩ := jmpI_spec hcJ hpc₆ h₆.inv.one
   have hk₇ : Keeps D₆ s₆.m s₇.m := by
     rw [hm₇]; exact Keeps.update_reg h₆.inv.noReg (by decide) (by decide)
-  have hlim : limbs (s₂.m rP) ≤ A := limbs_le limbs_heapTop ((hI₁'.keeps hk₂).le_max hp)
+  have hlim : limbs (s₂.m rP) ≤ A := limbs_le_of limbs_heapTop ((hI₁'.keeps hk₂).le_max hp)
   have hown : RunPost P s₁ s₅ D₁ D₅ d₁ _ :=
     .keep (((h₂.trans (h₃.trans h₄)).trans h₅)) hI₅.cap hE₄₅ hh₅ hd₅
   have hjmp : RunPost P s₆ s₇ D₆ D₆ d₂ 2 :=

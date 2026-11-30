@@ -459,16 +459,6 @@ theorem readInstrs_price (hA : A.size < 2 ^ 190) :
       ops3
       kit_omega [read_atoms]
 
-/-- `1 <<< n` below `2^64`: a word. -/
-theorem op_one_shl_le_word {n : ℕ} (hn : n < 64) : op .shiftLeft 1 n ≤ word := by
-  have h1 : 1 <<< n < 2 ^ 64 := by
-    rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) hn
-  have := limbs_eq_one h1
-  have := limbs_eq_one (show 1 < 2 ^ 64 by omega)
-  have := limbs_eq_one (show n < 2 ^ 64 by omega)
-  simp only [op, opBody, Op.price, Op.eval, word]
-  omega
-
 theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (Machine.encode p))
     (hA : A.size < 2 ^ 190) :
     readProgram.c0.price A i ≤ 1100 * (Machine.encode p).length + 600 := by
@@ -485,7 +475,7 @@ theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (Machine.en
   rw [List.length_ofFn] at hr hc hl
   have hm : maxLogBytecode < 64 := by decide
   have hp : 2 ^ n < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) (by omega)
-  have := op_one_shl_le_word (n := n) (by omega)
+  have := op_shl_one_le_word (k := n) (by omega)
   rw [readProgram.c0.price_eq, h.1]
   simp only [List.length_cons] at hs ⊢
   simp only [show i < A.size by omega, ↓reduceIte, hn, ↓reduceDIte, hr, List.size_toArray,

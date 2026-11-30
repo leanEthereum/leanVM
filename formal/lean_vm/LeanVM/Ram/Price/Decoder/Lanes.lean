@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.Basic
+public import LeanVM.Ram.Price.Kit
 public import LeanVM.Guest.DecodeR.Tables
 
 /-!
@@ -41,9 +41,9 @@ theorem tagKey.priceModel_le {t k m : ℕ} (ht : t < 256) (hm : 1 ≤ m)
   have hs : k <<< 8 = k * 256 := Nat.shiftLeft_eq k 8
   have h1 : 256 ≤ 2 ^ (64 * m) :=
     le_trans (by norm_num) (Nat.pow_le_pow_right (show 0 < 2 by omega) (show 8 ≤ 64 * m by omega))
-  have l1 := Glue.limbs_le hm (show k <<< 8 < 2 ^ (64 * m) by omega)
-  have l2 := Glue.limbs_le hm (show k < 2 ^ (64 * m) by omega)
-  have l3 := Glue.limbs_le hm (show (8 : ℕ) < 2 ^ (64 * m) by omega)
+  have l1 := Price.limbs_le hm (show k <<< 8 < 2 ^ (64 * m) by omega)
+  have l2 := Price.limbs_le hm (show k < 2 ^ (64 * m) by omega)
+  have l3 := Price.limbs_le hm (show (8 : ℕ) < 2 ^ (64 * m) by omega)
   have h2 := Glue.op_le_limbs (o := .bitwiseOr) hm (show k <<< 8 < 2 ^ (64 * m) by omega)
     (show t < 2 ^ (64 * m) by omega) (by simp) (by simp)
   simp only [tagKey.priceModel, Price.op, Price.opBody, Op.price, Op.eval] at h2 ⊢

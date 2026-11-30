@@ -46,7 +46,7 @@ theorem flatExecution_price_le {prog : LeanIsaProgram} (t : Execution prog)
   have hl := flatMemoryFrom_le t.memory (fun a ↦ flatExecutionC.lam0.price t a + capture 2)
     (c := 0) [t.stepCount] hp (fun j ↦ by
       rw [flatExecutionC.lam0.price_eq]; price_omega) _ 0 rfl
-  have := op_one_shl_le_word hκ
+  have := op_shl_one_le_word hκ
   rw [flatExecutionC.price_eq]
   rw [Nat.sub_zero] at hl
   price_omega

@@ -10,13 +10,11 @@ import LeanVM.Facts.Encode
 
 `Parse α` reads an `α` from an array of numbers at a cursor and gives back the cursor after it;
 `parse_encode`: it reads back what `Machine.encode` wrote, whatever surrounds it. Instances for
-every type the extractor's and the decoder's inputs and the decoding encode;
-`parseExtractorInput`, `parseDecoderInput` read whole inputs, and
-`Machine.encode_decoding_injective` follows from the decoding's round trip.
+every type the decoding encodes; `Machine.encode_decoding_injective` follows from its round trip.
 
-The parsers are recursion on a count (`Parse.many`) and `match`es on numbers, options and pairs,
-for `cost_compile`. They check only what a value's type needs (a `Fin n`'s bound, a program's
-`logSize_le`); a tag past the last constructor's reads as the last's. A structure is read as the
+The parsers are recursion on a count (`Parse.many`) and `match`es on numbers, options and pairs.
+They check only what a value's type needs (a `Fin n`'s bound); a tag past the last constructor's
+reads as the last's. A structure is read as the
 left-nested tuple of its fields (`Parse.via`), whose encoding is the structure's.
 
 The proofs read an encoding in place (`Parse.At A i l`: `l` sits in `A` at `i`), split along `++`
@@ -45,12 +43,6 @@ namespace Parse
 def bindP {α β : Type} (r : Option (α × ℕ)) (k : α → ℕ → Option (β × ℕ)) : Option (β × ℕ) :=
   match r with
   | some (x, j) => k x j
-  | none => none
-
-/-- A parse's value. -/
-def value {α : Type} (r : Option (α × ℕ)) : Option α :=
-  match r with
-  | some (x, _) => some x
   | none => none
 
 /-- The number at `i`. -/
@@ -336,7 +328,7 @@ instance {n : ℕ} : Parse (Fin n → α) where
 
 end
 
-/-! ## `E`, the queries, the ISA, the proof -/
+/-! ## `E` and the proof -/
 
 @[expose] public section
 
@@ -362,116 +354,6 @@ instance : Parse E where
   parse := parseE
   parse_encode := parseE_encode
 
-
-/-- A permutation query: `0` forward, anything else inverse, then the state. -/
-def parsePermutationQuery {S : Type} [Machine.Encode S] [Parse S] (a : Array ℕ) (i : ℕ) :
-    Option (PermutationQuery S × ℕ) :=
-  bindP (nat a i) fun t j ↦ match t with
-    | 0 => map .forward a j
-    | _ + 1 => map .inverse a j
-
-instance {S : Type} [Machine.Encode S] [Parse S] : Parse (PermutationQuery S) where
-  parse := parsePermutationQuery
-  parse_encode := ofAt fun q A i h ↦ by
-    cases q with
-    | forward x =>
-      simp only [parsePermutationQuery, tag_nat (t := 0) rfl h, bindP_some]
-      exact tag_map _ x rfl rfl h
-    | inverse x =>
-      simp only [parsePermutationQuery, tag_nat (t := 1) rfl h, bindP_some]
-      exact tag_map _ x rfl rfl h
-
-/-- The public input: its lanes. -/
-def parsePublicInput : Array ℕ → ℕ → Option (PublicInput × ℕ) :=
-  via PublicInput.lanes PublicInput.mk
-
-instance : Parse PublicInput where
-  parse := parsePublicInput
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
-
-/-- A `DEREF`'s mode: `0`, `1`, anything else. -/
-def parseDerefMode (a : Array ℕ) (i : ℕ) : Option (DerefMode × ℕ) :=
-  bindP (nat a i) fun t j ↦ match t with
-    | 0 => some (.cell, j)
-    | 1 => some (.pc, j)
-    | _ + 2 => some (.fp, j)
-
-instance : Parse DerefMode where
-  parse := parseDerefMode
-  parse_encode := ofAt fun m A i h ↦ by
-    cases m
-    · simp [parseDerefMode, nat_at (n := 0) h, Machine.encode]
-    · simp [parseDerefMode, nat_at (n := 1) h, Machine.encode]
-    · simp [parseDerefMode, nat_at (n := 2) h, Machine.encode]
-
-/-- A `KECCAK`'s output cells: `0`, `1`, anything else. -/
-def parseKeccakOutputCells (a : Array ℕ) (i : ℕ) : Option (KeccakOutputCells × ℕ) :=
-  bindP (nat a i) fun t j ↦ match t with
-    | 0 => some (.one, j)
-    | 1 => some (.two, j)
-    | _ + 2 => some (.all, j)
-
-instance : Parse KeccakOutputCells where
-  parse := parseKeccakOutputCells
-  parse_encode := ofAt fun m A i h ↦ by
-    cases m
-    · simp [parseKeccakOutputCells, nat_at (n := 0) h, Machine.encode]
-    · simp [parseKeccakOutputCells, nat_at (n := 1) h, Machine.encode]
-    · simp [parseKeccakOutputCells, nat_at (n := 2) h, Machine.encode]
-
-/-- An instruction: its tag (`0` to `4`, anything else `KECCAK`), then its operands. -/
-def parseInstruction (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
-  bindP (nat a i) fun t j ↦ match t with
-    | 0 => map (τ := (K × K) × K) (fun y ↦ .xor y.1.1 y.1.2 y.2) a j
-    | 1 => map (τ := (K × K) × K) (fun y ↦ .mulNative y.1.1 y.1.2 y.2) a j
-    | 2 => map (τ := K × E) (fun y ↦ .setConstant y.1 y.2) a j
-    | 3 => map (τ := ((K × K) × K) × DerefMode) (fun y ↦ .deref y.1.1.1 y.1.1.2 y.1.2 y.2) a j
-    | 4 => map (τ := (K × K) × K) (fun y ↦ .jump y.1.1 y.1.2 y.2) a j
-    | _ + 5 => map (τ := (((((((Fin 4 → K) × K) × K) × K) × K) × Bool) × Bool) ×
-        KeccakOutputCells) (fun y ↦ .keccak y.1.1.1.1.1.1.1 y.1.1.1.1.1.1.2 y.1.1.1.1.1.2
-          y.1.1.1.1.2 y.1.1.1.2 y.1.1.2 y.1.2 y.2) a j
-
-instance : Parse LeanIsaInstruction where
-  parse := parseInstruction
-  parse_encode := ofAt fun ins A i h ↦ by
-    cases ins with
-    | xor x y z =>
-      simp only [parseInstruction, tag_nat (t := 0) rfl h, bindP_some]
-      exact tag_map (t := 0) _ ((x, y), z)
-        (by simp only [Machine.encode_xor, Machine.encode_prod, List.append_assoc]) rfl h
-    | mulNative x y z =>
-      simp only [parseInstruction, tag_nat (t := 1) rfl h, bindP_some]
-      exact tag_map (t := 1) _ ((x, y), z)
-        (by simp only [Machine.encode_mulNative, Machine.encode_prod, List.append_assoc]) rfl h
-    | setConstant o c =>
-      simp only [parseInstruction, tag_nat (t := 2) rfl h, bindP_some]
-      exact tag_map _ (o, c) rfl rfl h
-    | deref x y z m =>
-      simp only [parseInstruction, tag_nat (t := 3) rfl h, bindP_some]
-      exact tag_map (t := 3) _ (((x, y), z), m)
-        (by simp only [Machine.encode_deref, Machine.encode_prod, List.append_assoc]) rfl h
-    | jump x y z =>
-      simp only [parseInstruction, tag_nat (t := 4) rfl h, bindP_some]
-      exact tag_map (t := 4) _ ((x, y), z)
-        (by simp only [Machine.encode_jump, Machine.encode_prod, List.append_assoc]) rfl h
-    | keccak om t b c o ii jj n =>
-      simp only [parseInstruction, tag_nat (t := 5) rfl h, bindP_some]
-      exact tag_map (t := 5) _ (((((((om, t), b), c), o), ii), jj), n)
-        (by simp only [Machine.encode_keccak, Machine.encode_prod, List.append_assoc]) rfl h
-
-/-- A program: its log-size, at most `maxLogBytecode` (otherwise `none`), then its
-`2^logSize` instructions. -/
-def parseProgram (a : Array ℕ) (i : ℕ) : Option (LeanIsaProgram × ℕ) :=
-  bindP (nat a i) fun n j ↦
-    if h : n ≤ maxLogBytecode then map (τ := Fin (2 ^ n) → LeanIsaInstruction) (⟨n, h, ·⟩) a j
-    else none
-
-instance : Parse LeanIsaProgram where
-  parse := parseProgram
-  parse_encode := ofAt fun ⟨n, hn, f⟩ A i h ↦ by
-    simp only [parseProgram, tag_nat (t := n) rfl h, bindP_some, hn, dite_true]
-    exact tag_map _ f rfl rfl h
-
 /-- A Merkle opening: the leaf's index, the leaf, the path. -/
 def parseOpening : Array ℕ → ℕ → Option (Opening × ℕ) :=
   via (fun o : Opening ↦ ((o.leafIndex, o.leaf), o.path)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
@@ -488,24 +370,6 @@ def parseProof : Array ℕ → ℕ → Option (Proof × ℕ) :=
 instance : Parse Proof where
   parse := parseProof
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
-
-/-- An execution: the memory's log-size `κ`, its `2^κ` words, the steps. -/
-def parseExecution (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ) :
-    Option (Execution prog × ℕ) :=
-  bindP (nat a i) fun κ j ↦ bindP (parse (α := MemoryImage κ) a j) fun m k ↦
-    bindP (nat a k) fun s l ↦ some (⟨κ, m, s⟩, l)
-
-instance {prog : LeanIsaProgram} : Parse (Execution prog) where
-  parse := parseExecution prog
-  parse_encode := ofAt fun ⟨κ, m, s⟩ A i h ↦ by
-    change At A i (κ :: (Machine.encode m ++ [s])) at h
-    change _ = some (_, i + (κ :: (Machine.encode m ++ [s])).length)
-    rw [At.cons, At.append] at h
-    obtain ⟨h0, h1, h2⟩ := h
-    simp only [parseExecution, nat_of h0, bindP_some, parse_at h1, nat_at h2, List.length_cons,
-      List.length_append, List.length_nil]
-    congr 2
-    omega
 
 end
 
@@ -669,46 +533,6 @@ instance : Parse Decoding where
   parse := parseDecoding
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
     simp only [Machine.encode_decoding, Machine.encode_prod, List.append_assoc]
-
-end
-
-/-! ## The inputs -/
-
-@[expose] public section
-
-/-- **The extractor's input** (`Machine.encodeLeanVmKnowledgeExtractorInput`): the program, the
-public input, the permutation queries, the proof. -/
-def parseExtractorInput (a : Array ℕ) :
-    Option (LeanIsaProgram × PublicInput × List (PermutationQuery KeccakState × KeccakState) ×
-      Proof) :=
-  value (map (τ := ((LeanIsaProgram × PublicInput) ×
-      List (PermutationQuery KeccakState × KeccakState)) × Proof)
-    (fun y ↦ (y.1.1.1, y.1.1.2, y.1.2, y.2)) a 0)
-
-/-- **The decoder's input** (`Machine.encodeGuestWitnessDecoderInput`): the program, its
-execution. -/
-def parseDecoderInput (a : Array ℕ) : Option ((prog : LeanIsaProgram) × Execution prog) :=
-  value (bindP (parse (α := LeanIsaProgram) a 0) fun prog j ↦
-    map (τ := Execution prog) (⟨prog, ·⟩) a j)
-
-theorem parseExtractorInput_encode (prog : LeanIsaProgram) (input : PublicInput)
-    (T : OracleQueryLog) (π : Proof) :
-    parseExtractorInput (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray =
-      some (prog, input, permutationQueries T, π) := by
-  have e : Machine.encodeLeanVmKnowledgeExtractorInput prog input T π =
-      Machine.encode (((prog, input), permutationQueries T), π) := rfl
-  rw [e, parseExtractorInput, map_at _ (at_whole _)]
-  rfl
-
-theorem parseDecoderInput_encode (prog : LeanIsaProgram) (t : Execution prog) :
-    parseDecoderInput (Machine.encodeGuestWitnessDecoderInput prog t).toArray =
-      some ⟨prog, t⟩ := by
-  have h : At (Machine.encode prog ++ Machine.encode t).toArray 0
-      (Machine.encode prog ++ Machine.encode t) := at_whole _
-  rw [At.append, Nat.zero_add] at h
-  simp only [parseDecoderInput, Machine.encodeGuestWitnessDecoderInput, parse_at h.1, bindP_some,
-    Nat.zero_add, map_at _ h.2]
-  rfl
 
 end
 

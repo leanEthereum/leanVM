@@ -180,7 +180,8 @@ theorem crtCombine_c0_le {r3 r5 r17 r257 r641 r65537 r6700417 : ℕ} (h3 : r3 < 
   have := m 10691053700478254925 r6700417 (by norm_num) h6700417
   rw [crtCombine.c0.price_eq]
   bound_by [Glue.op_mul_le_wide, op_mod_le]
-  have a (o : LeanVM.Ram.Lang.PrimitiveOperation) (ho : o = .add) {x y : ℕ} (hxy : x + y < 2 ^ 192) :
+  have a (o : LeanVM.Ram.Lang.PrimitiveOperation) (ho : o = .add) {x y : ℕ}
+      (hxy : x + y < 2 ^ 192) :
       op o x y ≤ num := op_le_three hxy (by simp [ho])
   bound_by [a .add rfl]
   simp only [num, Glue.wide] at *

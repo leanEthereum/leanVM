@@ -7,10 +7,8 @@ public import LeanVM.Ram.Price.Extractor.AsmKit
 
 The models (`AsmKit.lean`) of Keccak-f as the run computes it (`AS/Fast/Keccak.lean`): a lane
 (`Keccak.lane`, an array's entry), a rotation (`rot`), θ, ρπ, χι, a round, the `24` rounds.
-Every function here runs on a fixed shape, so each model is a constant: `keccakFM`, about
-`2^21.2`. ρπ reads each lane's source and rotation from two arrays (`piTable`, `rhoTable`), two
-entries a lane; read from the list `keccakRho` (a walk of up to `25` cells a lane, after `piInv`'s
-arithmetic) Keccak-f was about `2^23.1`.
+Every function here runs on a fixed shape, so each model is a constant (`keccak_eq`). ρπ reads
+each lane's source and rotation from two arrays (`piTable`, `rhoTable`), two entries a lane.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -50,11 +48,7 @@ def keccakFDM : ℕ → ℕ
 /-- Keccak-f: the `24` rounds. -/
 def keccakFM : ℕ := keccakFDM 24
 
-theorem keccakFDM_eq (n : ℕ) : keccakFDM n = n * (opt + call 4 + roundM + call 4 + body) +
-    (opt + body) :=
-  rec_eq (fun _ ↦ rfl) _
-
-/-- The models at `A = 3`: Keccak-f about `2^21.1`. -/
+/-- The models at `A = 3`. -/
 theorem keccak_eq : laneM = 133 ∧ rotM = 319 ∧ roundM = 93475 ∧ keccakFM = 2248662 := by
   refine ⟨rfl, rfl, rfl, rfl⟩
 

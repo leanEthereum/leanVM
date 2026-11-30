@@ -16,7 +16,7 @@ public import LeanVM.Ram.Rules.CoreData
   `layers_eq_layerAt` sends `σ.layers i` there.
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Ram.Lang.Flat
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -35,14 +35,6 @@ theorem encodeValue_memoryVector {κ : ℕ} (L : MemoryImage κ) :
   apply Array.ext
   · simp
   · intro i h1 h2; simp
-
-end
-
-end LeanVM.Ram.Lang.Decoder
-
-namespace LeanVM.Ram.Lang.Flat
-
-@[expose] public section
 
 /-- `memoryVector`'s code: its argument, the memory's array. -/
 def memoryVectorBody : Term := .position 1
@@ -64,7 +56,7 @@ end LeanVM.Ram.Lang.Flat
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineProgram Includes encodeValue)
-open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Decoder LeanVM.Semantics
+open LeanVM.Ram.Lang.Flat LeanVM.Semantics
 
 public section
 

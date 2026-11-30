@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Guest.DecodeR.Cells
+import LeanVM.ToMathlib.List
 
 /-!
 # leanXMSS's signature, off the sites
@@ -75,17 +76,17 @@ theorem xmssSigR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : Li
     rw [hks, xmssStartCells, fwList_map, getD_toArray_map_range _ _ (by omega),
       show (58 * lay.val + i.val) / 58 * 15 + (58 * lay.val + i.val) % 58 / 4 =
         lay.val * 15 + i.val / 4 by omega,
-      getD_map_range _ _ (by omega), show (lay.val * 15 + i.val / 4) / 15 = lay.val by omega,
+      List.getD_map_range _ (by omega), show (lay.val * 15 + i.val / 4) / 15 = lay.val by omega,
       show (lay.val * 15 + i.val / 4) % 15 = i.val / 4 by omega,
       xmssStarts_at (by omega) (hk256 _), show (58 * lay.val + i.val) / 58 = lay.val by omega,
       show (58 * lay.val + i.val) % 58 = i.val by omega]
     unfold lxChainCell lxArmsTaken
-    rw [lxGroupTab_eq, offAtA_tabA, getD_map_range _ _ (by omega)]
+    rw [lxGroupTab_eq, offAtA_tabA, List.getD_map_range _ (by omega)]
     simp only [xmssTabs, hσ]
   · have hl16 : l.val < 16 := l.isLt
     have hw : 2 * lay.val + l.val / 8 < 4 := by omega
     rw [xmssSibs_list (hk256 (σ (.n (71 + (2 * lay.val + l.val / 8))))), fwList_map,
-      getD_toArray_map_range _ _ (by omega), getD_map_range _ _ hw,
+      getD_toArray_map_range _ _ (by omega), List.getD_map_range _ hw,
       show (16 * lay.val + l.val) / 8 = 2 * lay.val + l.val / 8 by omega,
       show (16 * lay.val + l.val) % 8 = l.val % 8 by omega]
     simp only [xmssTabs, hσ]

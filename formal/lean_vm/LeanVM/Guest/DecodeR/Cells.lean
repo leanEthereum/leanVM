@@ -10,7 +10,7 @@ import LeanVM.Guest.Data.ValNames.«aggregate_claims»
 /-!
 # The sites' cells, as the readers read them
 
-The readers of `decodeR2` read a frame's words at the cells of the decoder's frame reads
+The readers of `decodeSites` read a frame's words at the cells of the decoder's frame reads
 (`Guest/Sites/Inventory.lean`), never through a table of every function's cells: `cellTabs`, each
 site's packed cells (`Sites/Cells.lean`, four 16-bit cells a number) as an array, built once.
 They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
@@ -147,19 +147,19 @@ theorem row_val (j b : ℕ) (os : List ℕ) (k : ℕ) : (Row.mk j b os).val k = 
 
 /-- Past `main`'s cells, its packed cells are `0`. -/
 theorem main_pad :
-    ((List.range' (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length
+    ((List.range' (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length
       (4 * mainRowCells.length)).all fun v ↦ cell mainRowCells v == 0) = true := by
   decide +kernel
 
 theorem main_at (k : ℕ) : siteAt cellTabs.main k = cellOf (fn_idx% «main») k := by
   rw [show cellTabs.main = mainRowCells.toArray from rfl, siteAt_toArray]
   have hL : (certOf (fn_idx% «main»)).locs.length =
-      (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length := by
-    rw [LeanVM.Ram.Lang.Decoder.guestLocsList_eq _ (by decide)]
+      (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length := by
+    rw [LeanVM.Guest.DecoderTables.guestLocsList_eq _ (by decide)]
   by_cases hk : k < (certOf (fn_idx% «main»)).locs.length
   · exact ((mainRow_ok conts).whole hk).symm
   · rw [cellOf, List.getD_eq_default _ _ (by omega)]
-    by_cases h4 : k < (LeanVM.Ram.Lang.Decoder.guestLocsList.getD (fn_idx% «main») []).length +
+    by_cases h4 : k < (LeanVM.Guest.DecoderTables.guestLocsList.getD (fn_idx% «main») []).length +
         4 * mainRowCells.length
     · have := List.all_eq_true.mp main_pad k (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
       simpa using this

@@ -237,7 +237,7 @@ theorem limbs_callAddr_le {k : CallKey} (hk : KeyOk k) (hw : k.2.1.length + k.2.
     limbs (callAddr k + 1) ≤ 2 * (k.2.1.length + k.2.2.length) + 7 := by
   have hl := callAddr_lt hk hw
   generalize k.2.1.length + k.2.2.length = w at *
-  apply Glue.limbs_le (m := 2 * w + 6 + 1) (by omega)
+  apply Price.limbs_le (m := 2 * w + 6 + 1) (by omega)
   rw [callAddr, tagKey_eq (by decide)]
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) (mul256_lt hl)
 

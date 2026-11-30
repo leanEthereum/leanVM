@@ -23,8 +23,7 @@ levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^13·μ²·2
 `≤ 2^17·μ²·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
 (`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
 of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them: the
-locator's values (`locValsM`, per subset and round) are a tree on the subset's `d + 1` points
-(it was one on all `2^N`, then more than the lanes, the levels `2^56` to `2^50`).
+locator's values (`locValsM`, per subset and round) are a tree on the subset's `d + 1` points.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -231,11 +230,6 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
     rw [foldsRevM, foldStepM_eq, e]
     price_norm
     nlinarith
-
-theorem agreeFM_eq (n m : ℕ) : agreeFM n m = n * (1151 * 2 ^ m + 1740) + 681 := by
-  unfold agreeFM
-  price_norm
-  ring
 
 /-- `descRevF`'s bound over `k` rounds from `m` lanes. -/
 def descRevB (pd : ℕ → ℕ) (n k m : ℕ) : ℕ :=

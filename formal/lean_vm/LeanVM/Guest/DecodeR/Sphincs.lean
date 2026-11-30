@@ -172,7 +172,7 @@ theorem wotsChainsR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args r
     ← List.range_eq_range', getD_toArray_map_range _ _ hi, List.getD_toArray, wotsSels_list,
     fwList_map,
     wotsLogs_getD _ _ _ _ (by simp only [List.length_map, List.length_range]; omega), Nat.zero_add,
-    getD_map_range _ _ (by omega), hg,
+    List.getD_map_range _ (by omega), hg,
     wotsStarts_at hi ((logGTWith_lt _ _ (by split <;> omega)).trans_le hb), hw, hw]
   rfl
 

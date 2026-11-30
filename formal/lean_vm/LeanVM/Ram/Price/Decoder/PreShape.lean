@@ -14,7 +14,7 @@ and exponents below `2^7`, its logarithms' bounds at most `34`.
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Guest.Fast LeanVM.Ram.Lang.Bounds
+open LeanVM.Guest.Fast LeanVM.Guest.DecoderTables
 
 @[expose] public section
 

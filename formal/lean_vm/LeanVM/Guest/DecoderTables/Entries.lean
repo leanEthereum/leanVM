@@ -18,7 +18,7 @@ At the guest's tables (`GuestTablesCheck.lean`) they are the deployed ones (`pcT
 `entryKeyT_eq`).
 -/
 
-namespace LeanVM.Ram.Lang.Decoder
+namespace LeanVM.Guest.DecoderTables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Located
 open LeanVM.Extraction.Fast
@@ -51,4 +51,4 @@ theorem entryKeyT_eq (rd : Reader) (r : Registers K) {j : ℕ} (hj : j < nFns) :
 
 end
 
-end LeanVM.Ram.Lang.Decoder
+end LeanVM.Guest.DecoderTables

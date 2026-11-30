@@ -302,10 +302,5 @@ def descendTraceE (μ R : ℕ) (OAs : List AV) (tr : WhirTrace) (i : ℕ) : Opti
   let dc := derivConsts
   descTraceF (erasureDecWith ht dc) ht μ R OAs tr i
 
-/-- **The descent with erasure decoding is the compiled one** at an admissible shape. -/
-theorem descendTraceE_eq {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) (OAs : List AV)
-    (tr : WhirTrace) (i : ℕ) : descendTraceE μ R OAs tr i = descendTraceC μ R OAs tr i :=
-  descTraceF_eq (decSpec_erasureDecWith rfl rfl) (Params.lvC_lt64 h) OAs tr i
-
 end
 end LeanVM.Protocol.Whir.Fast
