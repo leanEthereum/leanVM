@@ -75,7 +75,7 @@ theorem bk_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d d
 theorem bk_eqd {m : MachineData} {b : Nat} {p : BitVec 64} {d d' : MachineData} (h1 : sOf m ≤ b) (h2 : b < eOf m)
     (hB : Bs m b d) (ha : Acc m b p d.dmem) (h64 : word d.dmem (G m + BitVec.ofNat 64 64) = BitVec.ofNat 64 b)
     (hcf : CallFrame m (G m) (ws m) d') (hd : d'.dmem = d.dmem) (hrg : Rg m d') : Bk m b p d' :=
-  ⟨h1, h2, ⟨hcf, hd ▸ hB.done, hd ▸ hB.frame⟩, hrg, hd ▸ ha, hd ▸ h64⟩
+  ⟨h1, h2, ⟨hcf, hd ▸ hB.done, hd ▸ hB.frame, hd ▸ hB.lv⟩, hrg, hd ▸ ha, hd ▸ h64⟩
 
 variable [XHost]
 

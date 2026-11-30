@@ -34,7 +34,8 @@ theorem rw_eqd [AllocModel] {m : MachineData} {b : Nat} {p : BitVec 64} {d d' : 
     (hd : d'.dmem = d.dmem) (hdf : d'.df = d.df) (hrg : Rg m d') (hsi : d'.regs.get64 .rsi = d.regs.get64 .rsi)
     (hdi : d'.regs.get64 .rdi = d.regs.get64 .rdi) : Rw m b p d' :=
   ⟨⟨h.bk.ge, h.bk.lt, ⟨⟨fun q hq => by rw [hd]; exact h.bk.bs.cf.words q hq, hdf.trans h.bk.bs.cf.df,
-    hd ▸ h.bk.bs.cf.kept⟩, hd ▸ h.bk.bs.done, hd ▸ h.bk.bs.frame⟩, hrg, hd ▸ h.bk.acc, hd ▸ h.bk.w64⟩,
+    hd ▸ h.bk.bs.cf.kept⟩, hd ▸ h.bk.bs.done, hd ▸ h.bk.bs.frame, hd ▸ h.bk.bs.lv⟩, hrg, hd ▸ h.bk.acc,
+    hd ▸ h.bk.w64⟩,
     h.lohi, hd ▸ h.w72, hd ▸ h.w80, hsi.trans h.rsi, hdi.trans h.rdi⟩
 
 theorem shl4 (x : BitVec 64) : BinOp.apply .shl .W64 x (BitVec.ofNat 64 4) = BitVec.ofNat 64 (16 * x.toNat) := by

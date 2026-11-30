@@ -121,7 +121,7 @@ theorem ostep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {b
     rw [he] at hBs
     refine ⟨exit_ret (r := 0) rfl hmG (o := 232) (by decide)
       (hB.cf.word_at (o := 232) (v := word m.dmem (rspOf m)) (by simp [ws])) hpc1,
-      exit_rsp hm1 rfl hsp1 (k := 240) (by rw [← g_add m, BitVec.add_assoc]; rfl), hBs.done, hBs.frame,
+      exit_rsp hm1 rfl hsp1 (k := 240) (by rw [← g_add m, BitVec.add_assoc]; rfl), hBs.done, hBs.frame, hBs.lv,
       exit_saved hm1 rfl hmG hpop (fun q hq => ?_) (fun q hq hn => ?_), hBs.cf.kept, hBs.cf.df⟩
     · simp only [pushL, List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl | rfl | rfl | rfl

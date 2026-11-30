@@ -63,7 +63,7 @@ theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       omega)).mono fun q hq => frL_T hpre (by decide) hq
     refine ⟨exit_ret (r := 0) rfl hmG (o := 232) (by decide) (by rw [g_add]) hpc',
       exit_rsp hm' rfl hsp0 (k := 240) ?_, done_le hes, hf.mono fun q hq => .inr (.inr (.inl hq)),
-      fun r hr => (hm'.calleeSaved hcs0 r hr), hm'.kept hwf, hm'.df⟩
+      fun q _ => live_T hpre hf (fun _ h => h) q, fun r hr => (hm'.calleeSaved hcs0 r hr), hm'.kept hwf, hm'.df⟩
     rw [← g_add m, BitVec.add_assoc]
     rfl
   · ok_split w0_1 with hrg1 hpt1 hmi1 hpu1 hww1 hrr1
@@ -101,7 +101,8 @@ theorem entryW {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
         rw [← g_add m]
         exact word_keepL g4 hf (by decide) (by decide)
     refine ⟨hpc', Nat.le_refl _, hlt, ⟨hcf, done_le (Nat.le_refl _),
-      hf.mono fun q hq => .inr (.inr (.inl (frL_T hpre (by decide) hq)))⟩, rg_of hm' rfl hpt1, ?_⟩
+      hf.mono fun q hq => .inr (.inr (.inl (frL_T hpre (by decide) hq))),
+      fun q _ => live_T hpre hf (fun _ h => frL_T hpre (by decide) h) q⟩, rg_of hm' rfl hpt1, ?_⟩
     rw [hm'.regs .rbx _ (regs_of hrg1 (s := .reg .rsi) (by simp))]
     exact toN _
 
@@ -239,7 +240,7 @@ theorem hstepW {k : Nat} (hp : Placed code k) (hfe : SpecWX Alloc.Reg (Labels.la
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
-  refine ⟨word st2.data.dmem (G m + BitVec.ofNat 64 96), hpc2, hH.ge, hH.lt, ⟨hcf2, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨word st2.data.dmem (G m + BitVec.ofNat 64 96), hpc2, hH.ge, hH.lt, ⟨hcf2, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · refine done_keep hpre hH.ge hH.lt hkm1 hB1.done hfX hWX hk2 fun b' h1 h2 hw => ?_
     obtain ⟨hp0, -, hF, -, hadd⟩ := hnz hw
     refine hadd.2 _ fun he => ?_
@@ -252,6 +253,7 @@ theorem hstepW {k : Nat} (hp : Placed code k) (hfe : SpecWX Alloc.Reg (Labels.la
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
+  · exact fun q hq => (live_fe hkm1 hz hnz q hq).trans (hB1.lv q hq)
   · exact ⟨rsp_back hsp1 hsp2, (hcs2 .r13 rfl).trans h13, (hcs2 .r14 rfl).trans h14, (hcs2 .r15 rfl).trans h15⟩
   · exact (hcs2 .rbx rfl).trans hbx1
   · refine ⟨hcap, rfl, hlen, fun h => (hz h).1, fun hw => ?_,

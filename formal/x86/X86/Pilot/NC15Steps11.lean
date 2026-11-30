@@ -82,7 +82,7 @@ theorem bs_store {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d d
     · rw [inRange_iff (by omega), hO] at hx
       exact blk_notM hB (some_of_mapped hpre.oMap hpre.oNw (by omega) (by omega)) hin
   refine ⟨hBk.bs.cf.keep hf (fun q hq j hj hx => ?_) hdf hk, ⟨fun b' h1 h2 => ?_, fun b1 b2 h1 h2 h3 hw => ?_⟩,
-    (hBk.bs.frame.trans hf).mono fun q hq => ?_⟩
+    (hBk.bs.frame.trans hf).mono (fun q hq => ?_), fun q hq => (hlv q).trans (hBk.bs.lv q hq)⟩
   · have hq8 := ws_le q hq
     have hqo : q.1 ∈ wsO := by rw [← ws_fst]; exact List.mem_map.mpr ⟨q, hq, rfl⟩
     have hav' : avoidL [q.1] [(128, 152)] = true := by

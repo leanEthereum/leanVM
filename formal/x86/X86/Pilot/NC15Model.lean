@@ -170,21 +170,25 @@ structure Done (m : MachineData) (d : DataMem) (b : Nat) : Prop where
   ap : ∀ b1 b2, sOf m ≤ b1 → b1 < b2 → b2 < b → wA m ≠ 0 →
     Apart (slotP m d b1) (32 * wA m) (slotP m d b2) (32 * wA m)
 
-/-- The postcondition: every output slot of the range done; every byte outside `XT` as it was; the callee-saved
-registers kept. -/
+/-- The registry's entries at the entry's data memory as at the entry. -/
+def RK (m : MachineData) (d : DataMem) : Prop := ∀ q, (m.dmem.get? q).isSome → live d q = live m.dmem q
+
+/-- The postcondition: every output slot of the range done; every byte outside `XT` as it was; the registry's entries
+at the entry's data memory kept; the callee-saved registers kept. -/
 def Post (m m' : MachineData) : Prop :=
-  Done m m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (XT m (eOf m)) ∧ Saved m m'
+  Done m m'.dmem (eOf m) ∧ SameOutside m.dmem m'.dmem (XT m (eOf m)) ∧ RK m m'.dmem ∧ Saved m m'
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 /-! ## The invariants -/
 
-/-- What every point keeps, block `b` running or next. -/
+/-- What every point keeps, block `b` running or next; the registry at the entry's data memory as at the entry. -/
 structure Bs (m : MachineData) (b : Nat) (d : MachineData) : Prop where
   cf : CallFrame m (G m) (ws m) d
   done : Done m d.dmem b
   frame : SameOutside m.dmem d.dmem (XT m b)
+  lv : RK m d.dmem
 
 /-- The registers every point past the entry keeps: RSP, the frame's pointers. -/
 structure Rg (m : MachineData) (d : MachineData) : Prop where

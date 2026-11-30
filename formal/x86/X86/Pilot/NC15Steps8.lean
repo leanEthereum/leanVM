@@ -149,8 +149,9 @@ theorem rw_keepS {m : MachineData} (hpre : Pre m) {b : Nat} {p : BitVec 64} {d d
   have hP : ∀ b', sOf m ≤ b' → b' < b → slotP m d'.dmem b' = slotP m d.dmem b' := fun b' h1 h2 =>
     out_keep hpre hkm h1 h2 hb hf hX (o := 8) (by decide)
   refine ⟨⟨hs, hb, ⟨hcf, done_keep hpre hs hb hkm hBk.bs.done hf hX hk (fun b' _ _ _ => hlv _),
-    xt_keep hkm hBk.bs.frame hf fun q hq => ?_⟩, hrg, ⟨?_, ?_, ?_, hBk.acc.z, fun _ => Blk.keep hB hk (hlv p),
-    fun b' h1 h2 hw' => ?_⟩, ?_⟩, h.lohi, ?_, ?_, hsi.trans h.rsi, hdi.trans h.rdi⟩
+    xt_keep hkm hBk.bs.frame hf (fun q hq => ?_), fun q hq => (hlv q).trans (hBk.bs.lv q hq)⟩, hrg,
+    ⟨?_, ?_, ?_, hBk.acc.z, fun _ => Blk.keep hB hk (hlv p), fun b' h1 h2 hw' => ?_⟩, ?_⟩, h.lohi, ?_, ?_,
+    hsi.trans h.rsi, hdi.trans h.rdi⟩
   · exact hq.elim (fun h => .inl (frL_T hpre hin h))
       fun h => .inr (.inr (.inr ⟨p, hw, slot_in hB.nw ht h, hB, fun b' h1 h2 => hBk.acc.ap b' h1 h2 hw⟩))
   · exact (hWk 88 (by simp)).trans hBk.acc.cap

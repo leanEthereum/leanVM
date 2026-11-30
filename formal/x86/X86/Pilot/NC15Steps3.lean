@@ -56,14 +56,10 @@ theorem ws_le {m : MachineData} : ∀ p ∈ ws m, p.1 + 8 ≤ 240 := by
 omit [AllocModel] in
 theorem ws_fst {m : MachineData} : (ws m).map Prod.fst = wsO := rfl
 
-/-- **What every point keeps, through frame writes** that miss the frame's words. -/
-theorem bs_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData} (h : Bs m b d)
-    {lim : List (Nat × Nat)} (hf : SameOutside d.dmem d'.dmem (FrL m lim)) (hin : inFr lim = true)
-    (hav : avoidL wsO lim = true) (hs : sOf m ≤ b) (hb : b < eOf m) (hdf : d'.df = d.df)
-    (hk : Kept d.dmem d'.dmem) : Bs m b d' := by
-  obtain ⟨_, _, _, hg⟩ := gp hpre
-  have hX : ∀ q, FrL m lim q → InRange (T m) (stack + 304) q := fun q hq => frL_T hpre hin hq
-  have hlv : ∀ q, live d'.dmem q = live d.dmem q := MallocKit.live_eq hf fun i hi hq => by
+/-- The registry through writes in the stack. -/
+theorem live_T {m : MachineData} (hpre : Pre m) {d d' : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+    (hX : ∀ q, X q → InRange (T m) (stack + 304) q) : ∀ q, live d' q = live d q :=
+  MallocKit.live_eq hf fun i hi hq => by
     have h1 := hX _ hq
     have k0 := hpre.kG
     have k1 := hpre.kNw
@@ -74,9 +70,19 @@ theorem bs_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData}
     rw [inRange_iff (show (T m).toNat + (stack + 304) ≤ 2 ^ 64 by rw [← Nat.add_assoc]; omega),
       toNat_add_ofNat _ _ (by omega)] at h1
     omega
+
+/-- **What every point keeps, through frame writes** that miss the frame's words. -/
+theorem bs_keepF {m : MachineData} (hpre : Pre m) {b : Nat} {d d' : MachineData} (h : Bs m b d)
+    {lim : List (Nat × Nat)} (hf : SameOutside d.dmem d'.dmem (FrL m lim)) (hin : inFr lim = true)
+    (hav : avoidL wsO lim = true) (hs : sOf m ≤ b) (hb : b < eOf m) (hdf : d'.df = d.df)
+    (hk : Kept d.dmem d'.dmem) : Bs m b d' := by
+  obtain ⟨_, _, _, hg⟩ := gp hpre
+  have hX : ∀ q, FrL m lim q → InRange (T m) (stack + 304) q := fun q hq => frL_T hpre hin hq
+  have hlv : ∀ q, live d'.dmem q = live d.dmem q := live_T hpre hf hX
   refine ⟨⟨words_keepL hg h.cf.words hf (by rw [ws_fst]; exact hav) (by rw [ws_fst]; decide), hdf.trans h.cf.df,
     h.cf.kept.trans hk⟩, done_keep hpre hs hb h.cf.kept h.done hf (fun q hq => .inl (hX q hq)) hk
-    (fun b' _ _ _ => hlv _), xt_keep h.cf.kept h.frame hf (fun q hq => .inl (hX q hq))⟩
+    (fun b' _ _ _ => hlv _), xt_keep h.cf.kept h.frame hf (fun q hq => .inl (hX q hq)),
+    fun q hq => (hlv q).trans (h.lv q hq)⟩
 
 variable [XHost]
 
@@ -122,7 +128,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
       omega)).mono fun q hq => frL_T hpre (by decide) hq
     refine ⟨exit_ret (r := 0) rfl hmG (o := 232) (by decide) (by rw [g_add]) hpc',
       exit_rsp hm' rfl hsp0 (k := 240) ?_, done_le hes, hf.mono fun q hq => .inr (.inr (.inl hq)),
-      fun r hr => (hm'.calleeSaved hcs0 r hr), hm'.kept hwf, hm'.df⟩
+      fun q _ => live_T hpre hf (fun _ h => h) q, fun r hr => (hm'.calleeSaved hcs0 r hr), hm'.kept hwf, hm'.df⟩
     rw [← g_add m, BitVec.add_assoc]
     rfl
   · ok_split w0_1 with hrg1 hpt1 hmi1 hpu1 hww1 hrr1
@@ -160,7 +166,8 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
         rw [← g_add m]
         exact word_keepL g4 hf (by decide) (by decide)
     refine ⟨hpc', Nat.le_refl _, hlt, ⟨hcf, done_le (Nat.le_refl _),
-      hf.mono fun q hq => .inr (.inr (.inl (frL_T hpre (by decide) hq)))⟩, rg_of hm' rfl hpt1, ?_⟩
+      hf.mono fun q hq => .inr (.inr (.inl (frL_T hpre (by decide) hq))),
+      fun q _ => live_T hpre hf (fun _ h => frL_T hpre (by decide) h) q⟩, rg_of hm' rfl hpt1, ?_⟩
     rw [hm'.regs .rbx _ (regs_of hrg1 (s := .reg .rsi) (by simp))]
     exact toN _
 

@@ -18,8 +18,7 @@ read coordinate `i`), the zero point's branch (`Z154`), the nonzero point's (`N2
 the scan's two walks, each branch to the return; `spec_of_steps` composes them.
 
 `dispatch` runs the task `New_call_15` (`NC15Model`), which allocates its accumulators, so the contract is
-`DispatchAlloc.ADispatchSpec`, whose tasks must keep the registry's entries (`RegKept`): `Calls.task` asks
-`New_call_15`'s contract with `RegKept`, which its proof keeps at every step but its stated `Post` does not export.
+`DispatchAlloc.ADispatchSpec`, whose tasks must keep the registry's entries (`RegKept`, `NC15Model.Post`'s `RK`).
 -/
 
 namespace X86.Pilot.BS

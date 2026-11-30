@@ -93,6 +93,21 @@ theorem ws_notXF {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dme
   · rw [inRange_iff (show (T m).toNat + (stack + 80) ≤ 2 ^ 64 by rw [← Nat.add_assoc]; omega), hq] at h
     omega
 
+/-- The registry at the entry's data memory, through `from_elem`: its block was not data memory. -/
+theorem live_fe {m : MachineData} {d d' : DataMem} (hk : Kept m.dmem d) {p : BitVec 64} {n : Nat} {A B C D : Prop}
+    (hz : n = 0 → A ∧ Same d d') (hnz : n ≠ 0 → B ∧ C ∧ Fresh d d' p (32 * n) ∧ D ∧ Adds d d' p (32 * n)) :
+    ∀ q, (m.dmem.get? q).isSome → live d' q = live d q := fun q hq => by
+  rcases Nat.eq_zero_or_pos n with h0 | h0
+  · exact (hz h0).2 q
+  · obtain ⟨-, -, hF, -, hadd⟩ := hnz (by omega)
+    refine hadd.2 _ fun he => ?_
+    subst he
+    have h1 := hk _ hq
+    have h2 := hF.2.1 0 (by omega)
+    rw [BitVec.add_zero] at h2
+    rw [h2] at h1
+    exact absurd h1 (by decide)
+
 variable [XHost]
 
 /-- **A block's head**: `from_elem(width)`, the vector at 88 a fresh block of zeroed slots. -/
@@ -213,7 +228,7 @@ theorem hstep {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) From
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
-  refine ⟨word st2.data.dmem (G m + BitVec.ofNat 64 96), hpc2, hH.ge, hH.lt, ⟨hcf2, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
+  refine ⟨word st2.data.dmem (G m + BitVec.ofNat 64 96), hpc2, hH.ge, hH.lt, ⟨hcf2, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · refine done_keep hpre hH.ge hH.lt hkm1 hB1.done hfX hWX hk2 fun b' h1 h2 hw => ?_
     obtain ⟨hp0, -, hF, -, hadd⟩ := hnz hw
     refine hadd.2 _ fun he => ?_
@@ -226,6 +241,7 @@ theorem hstep {k : Nat} (hp : Placed code k) (hfe : Spec (Labels.label feL) From
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
+  · exact fun q hq => (live_fe hkm1 hz hnz q hq).trans (hB1.lv q hq)
   · exact ⟨rsp_back hsp1 hsp2, (hcs2 .r13 rfl).trans h13, (hcs2 .r14 rfl).trans h14, (hcs2 .r15 rfl).trans h15⟩
   · exact (hcs2 .rbx rfl).trans hbx1
   · refine ⟨hcap, rfl, hlen, fun h => (hz h).1, fun hw => ?_,
