@@ -126,7 +126,7 @@ structure Pre (D : Nat) (F : Family) (m : MachineData) : Prop where
   df : m.df = false
   apart : ∀ p, InRange (stackWin (D + F.S) m) (D + F.S + 8) p → ¬ (F.ro m p ∨ F.out m 0 (nOf m) p)
   sub : ∀ s e p, s < e → e ≤ nOf m → F.out m s e p → F.out m 0 (nOf m) p ∧ ¬ F.ro m p
-  disj : ∀ s1 e1 s2 e2 p, e1 ≤ s2 → F.out m s1 e1 p → ¬ F.out m s2 e2 p
+  disj : ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ nOf m → F.out m s1 e1 p → ¬ F.out m s2 e2 p
   tasks : Tasks F m
 
 /-- **`dispatch`'s contract**, for every task family. -/
@@ -220,7 +220,8 @@ theorem tasks_view {F : Family} {m : MachineData} (h : Tasks F m) {s e : Nat} (h
 theorem tileDisjoint_of_pre {D : Nat} {F : Family} {m : MachineData} (h : Pre D F m) :
     X86.Conc.TileDisjoint (toConc F m) := by
   rintro m0 rfl
-  exact ⟨fun s e p hs he ho ↦ h.sub s e p hs he ho, fun s1 e1 s2 e2 p hle h1 ↦ h.disj s1 e1 s2 e2 p hle h1⟩
+  exact ⟨fun s e p hs he ho ↦ h.sub s e p hs he ho, fun s1 e1 s2 e2 p h1 hle h2 he ho ↦
+    h.disj s1 e1 s2 e2 p h1 hle h2 he ho⟩
 
 omit [XHost] in
 /-- **The concurrency layer's join is this one.** -/

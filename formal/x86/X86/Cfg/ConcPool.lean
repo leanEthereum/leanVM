@@ -202,11 +202,11 @@ def TaskSpecs (O1 : Oracle1) (F : TaskFamily) : Prop :=
       (F.post s e)
 
 /-- **The ranges do not interfere** (obligation (c)): outputs lie in the whole range's, apart from the inputs, and two
-disjoint ranges' outputs are apart. -/
+disjoint ranges within `0..n` have outputs apart (past `n` a range of offsets from a base wraps). -/
 def TileDisjoint (F : TaskFamily) : Prop :=
   ∀ m0, F.dpre m0 →
     (∀ s e p, s < e → e ≤ F.n → F.out s e m0 p → F.out 0 F.n m0 p ∧ ¬ F.ro m0 p) ∧
-    ∀ s1 e1 s2 e2 p, e1 ≤ s2 → F.out s1 e1 m0 p → ¬ F.out s2 e2 m0 p
+    ∀ s1 e1 s2 e2 p, s1 < e1 → e1 ≤ s2 → s2 < e2 → e2 ≤ F.n → F.out s1 e1 m0 p → ¬ F.out s2 e2 m0 p
 
 /-- **The allocator on a view** (obligation (d), an assumption on the oracles): a call by thread `i` of an external
 function `isAlloc` holds (the allocator's) does to the shared memory what the view's oracle `O1` does to any view of
