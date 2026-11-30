@@ -21,11 +21,11 @@ variable [XHost] [AllocModel] {K Kc D : Nat} {m : MachineData}
 /-- The weights' loop's frame words (`C5.ws`). -/
 def ws5 (m : MachineData) (d : DataMem) : List (Nat × BitVec 64) :=
   (0, ptrAt d (fa m 80)) :: (8, BitVec.ofNat 64 (lenAt d (fa m 80))) :: (16, ptrAt d (fa m 104)) ::
-    (24, BitVec.ofNat 64 (lenAt d (fa m 128))) :: (32, ptrAt d (fa m 208)) :: (160, BitVec.ofNat 64 (vars m)) :: wsT m
+    (24, BitVec.ofNat 64 (lenAt d (fa m 128))) :: (32, ptrAt d (fa m 208)) :: (160, BitVec.ofNat 64 (vars m)) :: wsU m
 
 omit [XHost] [AllocModel] in
 theorem ws5_le {d : DataMem} {p : Nat × BitVec 64} (hp : p ∈ ws5 m d) : p.1 ≤ 168 ∧ (p.1 + 8 ≤ 256) := by
-  simp only [ws5, wsT, List.mem_cons, List.not_mem_nil, or_false] at hp
+  simp only [ws5, wsU, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- The low weights left by the low rounds: one per claim. -/

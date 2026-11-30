@@ -121,7 +121,7 @@ theorem step497 {k : Nat} (hp : Placed code k) (hpre : Pre K Kc m) {n i : Nat} {
       rcases hp with rfl | rfl | rfl
       · exact hA.ws _ (by simp [ws5])
       · exact hA.ws _ (by simp [ws5])
-      · exact hA.ws _ (by simp [ws5, wsT])
+      · exact hA.ws _ (by simp [ws5, wsU])
     · rw [(rhi0' gS (inOf m) n).1]; exact hA.fs
     · exact hA.hp
     · rw [hA.ms, (rhi0 gS (inOf m) n).1, List.append_nil]

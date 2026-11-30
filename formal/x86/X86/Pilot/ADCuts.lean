@@ -200,6 +200,9 @@ def FsAt (m : MachineData) (d : DataMem) (f : Fs) : Prop := fsOf d (fa m 488) = 
 /-- The words every cut after the transcript keeps: the table's length, the claims, the slot, the table. -/
 def wsT (m : MachineData) : List (Nat × BitVec 64) := [(32, reg m .rdx), (40, clP m), (152, outOf m), (168, tbP m)]
 
+/-- `wsT` without the table's length (its slot holds the low `eq` table's pointer after the rows). -/
+def wsU (m : MachineData) : List (Nat × BitVec 64) := [(40, clP m), (152, outOf m), (168, tbP m)]
+
 /-! ## The cuts -/
 
 /-- **The transcript loop** (77) at child `i`. -/
@@ -292,7 +295,7 @@ structure C5 (k K : Nat) (m : MachineData) (n i : Nat) (st : MachineState) : Pro
   ws : WordsAt st.data.dmem (G m) ((0, ptrAt st.data.dmem (fa m 80)) ::
     (8, BitVec.ofNat 64 (lenAt st.data.dmem (fa m 80))) :: (16, ptrAt st.data.dmem (fa m 104)) ::
     (24, BitVec.ofNat 64 (lenAt st.data.dmem (fa m 128))) :: (32, ptrAt st.data.dmem (fa m 208)) ::
-    (160, BitVec.ofNat 64 (vars m)) :: wsT m)
+    (160, BitVec.ofNat 64 (vars m)) :: wsU m)
   fs : FsAt m st.data.dmem (rlo gS (inOf m) n 10).2.2.1
   hp : Heap K m st.data.dmem (hs5 m) []
   ms : vecV st.data.dmem (fa m 232) = ofW (BitVec.ofNat 64 n) :: (rlo gS (inOf m) n 10).1

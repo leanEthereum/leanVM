@@ -83,7 +83,7 @@ theorem step472 {k : Nat} (hp : Placed code k) (hc : Calls Kc D) (hpre : Pre K K
   have hrsp : rspOf st.data = R0 m + BitVec.ofNat 64 8 := hA.bd.rsp.trans (r0_8 m).symm
   have hl48 : E.load 0 48 8 = clP m := by
     rw [load_eq (r := 0) rfl hR.1 (by decide), r0_fa m (o := 40) rfl]
-    exact hA.ws (40, clP m) (by simp [wsT])
+    exact hA.ws (40, clP m) (by simp [wsU])
   have hal1 : (Sym.bin .add .W64 (.load 0 48 8) (.reg .rbp)).eval E = E.base 1 + BitVec.ofInt 64 0 := by
     refine Eq.trans ?_ (ptr0 (env := E) (r := 1) rfl).symm
     show BinOp.apply .add .W64 (E.load 0 48 8) (st.data.regs.get64 .rbp) = _
