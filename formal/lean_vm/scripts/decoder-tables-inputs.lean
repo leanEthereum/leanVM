@@ -1,7 +1,9 @@
 /-
   The inputs of `scripts/decoder-tables` and `scripts/decoder-table-chunks`, from the built modules:
-  one line each, `entries: …` (`--entries`), `rows: …` (`--row-lengths`) and `sites: …`
-  (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells).
+  one line each, `entries: …` (`--entries`), `rows: …` (`--row-lengths`), `sites: …`
+  (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells)
+  and `splits: …` (`--site-splits`, each split site's index, width, reads' groups and members, and
+  members' tables and offsets).
   Run from lean_vm after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
@@ -14,16 +16,27 @@ open LeanVM.Guest LeanVM.Cost.Decoder LeanVM.Guest.Sites
 #eval IO.println s!"entries: {(List.range nFns).map fun j ↦ (fnOf j).entryPc}"
 #eval IO.println s!"rows: {guestLocsList.map List.length}"
 
-/-- Site `i`'s cells, every arm of a key at one cell. -/
+/-- Function `j`'s cell of value `v`. -/
+def cellAt (j v : Nat) : Nat := (guestLocs.getD j #[]).getD v 0
+
+/-- Site `i`'s cells, in order: each row's reads', or each row's, all its reads at one cell. -/
 def siteCells (i : Nat) : Site → Except String (List Nat)
-  | .line n j f => pure ((List.range n).map fun d ↦ (guestLocs.getD j #[]).getD (f d) 0)
-  | .grid n arms f => (List.range n).mapM fun d ↦ do
-      let cs := (List.range arms).map fun k ↦ let p := f d k; (guestLocs.getD p.1 #[]).getD p.2 0
-      unless cs.all (· == cs.headD 0) do throw s!"site {i}, key {d}: its arms' cells differ"
+  | .rows n K r => pure ((List.range n).flatMap fun q ↦
+      (List.range K).map fun k ↦ cellAt (r q).fn ((r q).val k))
+  | .arms n K r => (List.range n).mapM fun q ↦ do
+      let cs := (List.range K).map fun k ↦ cellAt (r q).fn ((r q).val k)
+      unless cs.all (· == cs.headD 0) do throw s!"site {i}, row {q}: its arms' cells differ"
       pure (cs.headD 0)
-  | .row j => pure (guestLocs.getD j #[]).toList
+  | .whole j => pure (guestLocs.getD j #[]).toList
 
 #eval do
   match all.zipIdx.mapM fun (s, i) ↦ siteCells i s with
   | .ok cs => IO.println s!"sites: {cs}"
   | .error e => throw (IO.userError e)
+
+-- each split site's reads' groups and members, `(grp q, K · mem q + k)` for read `k` of row `q`,
+-- and its members' tables and offsets
+#eval IO.println s!"splits: {splits.map fun (i, s) ↦ (i, s.width,
+  (List.range s.rows).flatMap (fun q ↦ (List.range s.K).map fun k ↦ (s.grp q, s.K * s.mem q + k)),
+  (List.range s.members).map fun m ↦
+    (s.mtab m, (List.range s.K).map fun k ↦ (s.moffs m).getD k 0))}"

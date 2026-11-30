@@ -1,14 +1,15 @@
 module
 
-public import LeanVM.Ram.Dict
-public import Statement.LeanVm
+public import LeanVM.Ram.Tables.Keys
+public import Statement.Keccak
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # The transcript's dictionary: tables and keys
 
-The extractor's transcript tables share one dictionary (`Ram.Dict`): the key of `k` in table
-`t < 256` is `k <<< 8 ||| t` (`tagKey`, injective: `tagKey_inj`). A table read only through its
-tag starts `Fresh` and is left alone by a function that `Keeps` it. The keys are numbers:
+The extractor's tables, `tagFwd` to `tagCode`, share one dictionary (`Ram/Tables/Keys.lean`). A
+table starts `Fresh` and is left alone by a function that `Keeps` it. The keys are numbers:
 
 * a state, its `25` lanes packed little-endian (`packState`, read back by `unpackState`:
   `unpackState_packState`);
@@ -24,9 +25,6 @@ open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram
 
 /-! ## Tables -/
 
-/-- The key of `k` in table `t < 256`. -/
-def tagKey (t k : ℕ) : ℕ := k <<< 8 ||| t
-
 /-- The first forward answers (`Forward.lean`). -/
 abbrev tagFwd : ℕ := 0
 /-- The replay's edge inputs (`Replay.lean`). -/
@@ -37,28 +35,18 @@ abbrev tagOut : ℕ := 2
 abbrev tagCap : ℕ := 3
 /-- The preimage index (`Preimage.lean`). -/
 abbrev tagPre : ℕ := 4
-
-theorem tagKey_eq {t : ℕ} (ht : t < 256) (k : ℕ) : tagKey t k = k * 256 + t := by
-  rw [tagKey, ← Nat.shiftLeft_add_eq_or_of_lt (by simpa using ht), Nat.shiftLeft_eq]
-
-theorem tagKey_inj {t t' k k' : ℕ} (ht : t < 256) (ht' : t' < 256) :
-    tagKey t k = tagKey t' k' ↔ t = t' ∧ k = k' := by
-  rw [tagKey_eq ht, tagKey_eq ht']
-  omega
+/-- The replay's paths. -/
+abbrev tagNode : ℕ := 5
+/-- The memory's address table (`Runner.lean`). -/
+abbrev tagMem : ℕ := 6
+/-- The bytecode's address table. -/
+abbrev tagCode : ℕ := 7
 
 theorem get_set_tagKey (d : Dict) {t t' : ℕ} (ht : t < 256) (ht' : t' < 256) (k k' v : ℕ) :
     (d.set (tagKey t k) v).get (tagKey t' k') =
       if t' = t ∧ k' = k then v else d.get (tagKey t' k') := by
   rw [Dict.get_set]
   exact if_congr (tagKey_inj ht' ht) rfl rfl
-
-theorem get_set_ne_tag (d : Dict) {t t' : ℕ} (ht : t < 256) (ht' : t' < 256) (h : t' ≠ t)
-    (k k' v : ℕ) : (d.set (tagKey t k) v).get (tagKey t' k') = d.get (tagKey t' k') := by
-  rw [get_set_tagKey d ht ht']
-  exact ite_eq_right_iff.2 fun h' ↦ absurd h'.1 h
-
-/-- Table `t` of `d` is empty. -/
-def Fresh (d : Dict) (t : ℕ) : Prop := ∀ k, d.get (tagKey t k) = 0
 
 /-- `d'` holds what `d` holds in every table but those of `ts`. -/
 def Keeps (ts : List ℕ) (d d' : Dict) : Prop :=

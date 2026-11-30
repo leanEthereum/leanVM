@@ -1,19 +1,19 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Nodes
+public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 public import LeanVM.Protocol.Extraction.AS.Lite
 
 /-!
 # The committed words, on the dictionary
 
-`wordsGo` (`AS/Lite.lean`) with its preimages read from the dictionary's index (`preimageInN`,
-`Nodes.lean`), the dictionary an argument, never captured:
+`wordsGo` (`AS/Lite.lean`) with its preimages read from the dictionary's index (`preimageInD`,
+`Preimage.lean`), the dictionary an argument, never captured:
 
 * `leavesGo`: a root's leaves, left to right, onto an accumulator (no array is appended), equal
-  to `subtreeLeavesWith` at `preimageInN d` (`leavesGo_eq`);
+  to `subtreeLeavesWith` at `preimageInD d` (`leavesGo_eq`);
 * `wordsGoD`: every root's word;
-* **`wordsGoD_transcriptIndexN`**: on the index `transcriptIndexN` builds at the roots' longest
-  lookup (`capOf`), from a dictionary whose tables `tagIn` to `tagNode` are empty, the words are
+* **`wordsGoD_transcriptIndexD`**: on the index `transcriptIndexD` builds at the roots' longest
+  lookup (`capOf`), from a dictionary whose tables `indexTags` are empty, the words are
   `wordsGo`'s on `transcriptIndex`.
 -/
 
@@ -26,9 +26,9 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Ram Co
 
 attribute [local instance] lexOrd
 
-/-- `leafOfWith` at `preimageInN d`. -/
+/-- `leafOfWith` at `preimageInD d`. -/
 def leafOfD (d : Dict) (w : ℕ) (dg : Digest256) : List K :=
-  match preimageInN d dg (8 * w) with
+  match preimageInD d dg (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
@@ -37,7 +37,7 @@ def leavesGo (d : Dict) (w : ℕ) :
     ℕ → Digest256 → List (List K) → List (List K)
   | 0, dg, acc => leafOfD d w dg :: acc
   | h + 1, dg, acc =>
-    match preimageInN d dg 64 with
+    match preimageInD d dg 64 with
     | some x =>
       match splitNode x with
       | (l, r) => leavesGo d w h l (leavesGo d w h r acc)
@@ -45,13 +45,13 @@ def leavesGo (d : Dict) (w : ℕ) :
 
 theorem leavesGo_eq (d : Dict) (w : ℕ) : ∀ (h : ℕ) (dg : Digest256)
     (acc : List (List K)),
-    leavesGo d w h dg acc = (subtreeLeavesWith (preimageInN d) w h dg).toList ++ acc
+    leavesGo d w h dg acc = (subtreeLeavesWith (preimageInD d) w h dg).toList ++ acc
   | 0, dg, acc => by
     simp only [leavesGo, subtreeLeavesWith, leafOfD, leafOfWith, List.singleton_append]
     rfl
   | h + 1, dg, acc => by
     simp only [leavesGo, subtreeLeavesWith]
-    cases preimageInN d dg 64 with
+    cases preimageInD d dg 64 with
     | none => simp
     | some x => simp only [leavesGo_eq d w h, Array.toList_append, List.append_assoc]
 
@@ -60,7 +60,7 @@ def leavesD (d : Dict) (x : Digest256 × ℕ × ℕ) : Array (List K) :=
   (leavesGo d x.2.2 x.2.1 x.1 []).toArray
 
 theorem leavesD_eq (d : Dict) (x : Digest256 × ℕ × ℕ) :
-    leavesD d x = subtreeLeavesWith (preimageInN d) x.2.2 x.2.1 x.1 := by
+    leavesD d x = subtreeLeavesWith (preimageInD d) x.2.2 x.2.1 x.1 := by
   rw [leavesD, leavesGo_eq, List.append_nil, Array.toArray_toList]
 
 /-- Root `i`'s word, column by column (`wordArrOf`). -/
@@ -80,15 +80,14 @@ theorem wordsGoD_eq {d : Dict} {I : SortedMap (List UInt64 × ℕ) Hits}
     rw [wordsGoD, wordsGo, wordsGoD_eq hI μ R (i + 1) xs, wordArrD, wordArrOf, hI]
 
 /-- **The words on the dictionary's index are `wordsGo`'s on `transcriptIndex`.** -/
-theorem wordsGoD_transcriptIndexN (qs : List (PermutationQuery KeccakState × KeccakState))
-    {d : Dict} (hi : Fresh d tagIn) (ho : Fresh d tagOut) (hc : Fresh d tagCap)
-    (hp : Fresh d tagPre) (hn : Fresh d tagNode) (μ R : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
-    wordsGoD (transcriptIndexN qs (capOf roots) d) μ R 0 roots =
+theorem wordsGoD_transcriptIndexD (qs : List (PermutationQuery KeccakState × KeccakState))
+    {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (μ R : ℕ) (roots : List (Digest256 × ℕ × ℕ)) :
+    wordsGoD (transcriptIndexD qs (capOf roots) d) μ R 0 roots =
       wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots :=
   wordsGoD_eq (fun x ↦ by
     rw [leavesD_eq, leavesAt, leavesIn]
-    exact subtreeLeavesWith_congr (fun _ ↦ preimageInN_transcriptIndexN qs _ hi ho hc hp hn _ _)
-      (fun _ ↦ preimageInN_transcriptIndexN qs _ hi ho hc hp hn _ _) _ _) μ R 0 roots
+    exact subtreeLeavesWith_congr (fun _ ↦ preimageInD_transcriptIndexD qs _ hf _ _)
+      (fun _ ↦ preimageInD_transcriptIndexD qs _ hf _ _) _ _) μ R 0 roots
 
 end
 

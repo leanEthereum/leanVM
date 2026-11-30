@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.Keys
+public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 
@@ -25,17 +26,7 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
 
 @[expose] public section
 
-/-- The memory's address table. -/
-abbrev tagMem : ℕ := 6
-/-- The bytecode's address table. -/
-abbrev tagCode : ℕ := 7
-
 /-! ## Address tables -/
-
-/-- Table `t` maps the lane of `x·g^j` to `i + j + 1`, for `j < n`. -/
-def powTableD (t : ℕ) : Dict → ℕ → ℕ → K → Dict
-  | d, 0, _, _ => d
-  | d, n + 1, i, x => powTableD t (d.set (tagKey t x.lane.toNat) (i + 1)) n (i + 1) (x * g)
 
 /-- `addressIndex?` from table `t`. -/
 def gLogD (d : Dict) (t κ : ℕ) (a : K) : Option (Fin (2 ^ κ)) :=
@@ -103,18 +94,20 @@ theorem gLogD_powTableD {t : ℕ} (ht : t < 256) {κ : ℕ} (hκ : κ < 64) {d :
 
 /-! ## The step -/
 
-/-- The step's constant tables, built once: Keccak-f's round constants and rotations, the
-cells. -/
+/-- The step's constant tables, built once: Keccak-f's round constants, ρπ's sources and
+rotations, the cells. -/
 structure KConsts where
   /-- The round constants (`keccakRC`). -/
   rc : List UInt64
-  /-- The rotations (`keccakRho`). -/
-  rho : List ℕ
+  /-- Each lane's source under π (`piTable`). -/
+  pi : Array ℕ
+  /-- Each lane's rotation (`rhoTable`). -/
+  rho : Array ℕ
   /-- The thirteen cells (`List.finRange 13`). -/
   cells : List (Fin 13)
 
 /-- The tables. -/
-def KConsts.std : KConsts := ⟨keccakRC, keccakRho, List.finRange 13⟩
+def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 13⟩
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -164,7 +157,7 @@ def cellsAgree (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count 
 /-- `KeccakCellsRelation`, Keccak-f computed once. -/
 def keccakCellsOK (kc : KConsts) (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
     (outOdd : Bool) (outCells : KeccakOutputCells) : Bool :=
-  let s := keccakFD kc.rho kc.rc (stateOfCellsD input inOdd)
+  let s := keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)
   cellsAgree s outOdd output outCells.cellCount kc.cells
 
 theorem cellsAgree_iff (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
@@ -179,9 +172,10 @@ theorem keccakCellsOK_iff (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13
     (outOdd : Bool) (outCells : KeccakOutputCells) :
     keccakCellsOK KConsts.std input inOdd output outOdd outCells = true ↔
       KeccakCellsRelation input inOdd output outOdd outCells := by
-  rw [keccakCellsOK, show KConsts.std.rho = keccakRho from rfl,
-    show KConsts.std.rc = keccakRC from rfl, show KConsts.std.cells = List.finRange 13 from rfl,
-    keccakFD_eq, stateOfCellsD_eq, cellsAgree_iff, KeccakCellsRelation]
+  rw [keccakCellsOK, show KConsts.std.pi = piTable from rfl,
+    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = keccakRC from rfl,
+    show KConsts.std.cells = List.finRange 13 from rfl, keccakFD_eq, stateOfCellsD_eq,
+    cellsAgree_iff, KeccakCellsRelation]
   simp
 
 /-- The address a `DEREF` reads through the pointer `p`. -/
@@ -228,7 +222,7 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
       if keccakCellsOK kc input inOdd output outOdd outCells then some r.next else none
     | _, _ => none
 
-theorem guard_bind {p : Prop} [Decidable p] {α : Type} (a : α) :
+private theorem guard_bind {p : Prop} [Decidable p] {α : Type} (a : α) :
     ((guard p : Option Unit).bind fun _ ↦ some a) = if p then some a else none := by
   by_cases h : p <;> simp [h]
 
@@ -247,18 +241,15 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * o) <;> simp [guard_bind]
   | deref o1 o2 o3 mode =>
-    simp only [execD, executeWith]
+    simp only [execD, executeWith, derefAddr]
     cases readD d κ mem (r.fp * o1) with
     | none => rfl
     | some p =>
       by_cases hp : IsInK p
-      · show _ = Option.bind (guard (IsInK p)) fun _ ↦ Option.bind (readD d κ mem (r.fp * o3))
-          fun v3 ↦ Option.bind (readD d κ mem (derefAddr p o2)) fun v2 ↦
-            Option.bind (guard (v2 = derefSource mode r v3)) fun _ ↦ some r.next
-        cases readD d κ mem (r.fp * o3) with
+      · cases readD d κ mem (r.fp * o3) with
         | none => simp [hp]
         | some v3 =>
-          rcases h : readD d κ mem (derefAddr p o2) with _ | v2 <;> simp [h, hp, guard_bind]
+          rcases h : readD d κ mem (p.limb 0 * o2) with _ | v2 <;> simp [h, hp, guard_bind]
       · simp [hp]
   | jump oc od of =>
     simp only [execD, executeWith]

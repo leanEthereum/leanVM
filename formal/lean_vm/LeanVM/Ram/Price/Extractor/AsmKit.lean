@@ -92,22 +92,20 @@ def gCapKey : ℕ := 2 ^ 14
 def gTagKey : ℕ := 2 ^ 8
 /-- `digestKey` (T5). -/
 def gDigestKey : ℕ := 2 ^ 12
-/-- `keccakUnpaddedFast` on one block's `136` bytes: about fifteen walks of the block. -/
-def gUnpad : ℕ := 2 ^ 20
 /-- `prog.instructions i`. -/
 def gInstr : ℕ := 2 ^ 8
 /-- `instructionSlots`. -/
 def gSlots : ℕ := 2 ^ 13
 /-- `versionTag`. -/
 def gVersion : ℕ := 2 ^ 15
-/-- `decSizesL`, on the sizes' history. -/
-def gDecSizes : ℕ := 2 ^ 20
-/-- `decBodyL`, on the body's history. -/
-def gDecBody : ℕ := 2 ^ 27
-/-- `skSizes` and `skBodyL lay ρ` built. -/
-def gSkel : ℕ := 2 ^ 27
-/-- `lvC μ R i`. -/
-def gLvC : ℕ := 2 ^ 16
+/-- `decSizesL`, on the sizes' history, but its `439` per bytecode word (`decSizesL_price_le`). -/
+def gDecSizes : ℕ := 2 ^ 29
+/-- `decBodyL`, on the body's history (`decBodyL_price_le`). -/
+def gDecBody : ℕ := 2 ^ 29
+/-- `skSizes` and `skBodyL lay ρ` built (`skBodyL_price_le`). -/
+def gSkel : ℕ := 2 ^ 29
+/-- `lvC μ R i`, the fold table's literal rebuilt (`lvC_price_le`). -/
+def gLvC : ℕ := 2 ^ 19
 /-- `layout.placement c`. -/
 def gPlacement : ℕ := 2 ^ 17
 /-- `boundaryOfStack`. -/

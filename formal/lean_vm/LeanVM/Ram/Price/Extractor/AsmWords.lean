@@ -11,8 +11,8 @@ The models (`AsmKit.lean`) of `AS/Fast/Words.lean` and the byte decoders it call
 
 * **`leavesGoM_le`**: a root's leaves cost at most `2^h·leafUnitM w`, a unit per leaf: its
   lookup and decoding, and its share of the internal nodes' (`nodeM`);
-* **`leafUnitM_le`**: `2^21.6` per leaf and `2^15.75` per word: the lookup walks its path's
-  ancestors, each read five times (`pathBytesM`);
+* **`leafUnitM_le`**: `2^20.9` per leaf and `2^15.1` per word: the lookup walks its path's
+  ancestors, each read once, its block's bytes off the packed states (`pathBytesM`);
 * **`wordsM_le`**: linear in the roots' leaves, leaf words, columns and column words
   (`leafCount`, `leafWords`, `colCount`, `colWords`).
 -/
@@ -124,13 +124,13 @@ def wordsM : List (ℕ × ℕ × ℕ) → ℕ
 theorem words_atoms : natCase = 85 ∧ call 1 = 33 ∧ call 2 = 45 ∧ call 3 = 57 ∧
     call 4 = 69 ∧ call 5 = 81 ∧ num = 24 ∧ opt = 53 ∧ ctor 2 = 37 ∧ ctor 1 = 25 ∧ body = 25 ∧
     step = 439 ∧ stop = 249 ∧ word = 22 ∧ gDigestKey = 4096 ∧ gTagKey = 256 ∧ dget = 103 ∧
-    letIn = 12 ∧ case = 29 ∧ splitNodeM = 455531 ∧ pow2 = 22 ∧ nodeDM = 67575 ∧
-    blockBytesM = 235610 ∧ bytesWordM = 8569 ∧ get = 63 ∧ A = 3 := by
+    letIn = 12 ∧ case = 29 ∧ splitNodeM = 455531 ∧ pow2 = 22 ∧ entryM = 477 ∧
+    blockBytesPM = 239595 ∧ bytesWordM = 8569 ∧ get = 63 ∧ A = 3 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **A leaf of `w` words**: about `2^15.75` a word, `2^21.6` a leaf (`2^22.55` at `w = 64`). -/
-theorem leafUnitM_le (w : ℕ) : leafUnitM w ≤ w * 55143 + 3093810 := by
+/-- **A leaf of `w` words**: about `2^15.1` a word, `2^20.9` a leaf (`2^22` at `w = 64`). -/
+theorem leafUnitM_le (w : ℕ) : leafUnitM w ≤ w * 35587 + 1895211 := by
   obtain ⟨h1, h2, h3, h4, -, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18,
     h19, h20, h21, h22, h23, -, -⟩ := words_atoms
   simp only [leafUnitM, leavesGoM, nodeM, leafOfM, preimageInM, pathBytesM_eq, bytesWordsM,
@@ -174,7 +174,7 @@ def rootM : ℕ :=
 
 theorem wordArrM_le (n w h : ℕ) :
     opt + wordArrM n w h + num + call 5 + ctor 2 + body ≤
-      2 ^ h * (w * 55143 + 3093835) + n * (w * 1518 + 1803) + rootM := by
+      2 ^ h * (w * 35587 + 1895236) + n * (w * 1518 + 1803) + rootM := by
   have hl := (leavesGoM_le w h).trans' (Nat.le_add_right _ (nodeM w))
   have hu := Nat.mul_le_mul_left (2 ^ h) (leafUnitM_le w)
   have hc := Nat.mul_le_mul_left n (colM_le w)
@@ -186,10 +186,10 @@ theorem wordArrM_le (n w h : ℕ) :
   ring_nf at hl hu hc ⊢
   omega
 
-/-- **The words**: per leaf `2^21.6` and `2^15.75` a word, per column `2^10.8` and `2^10.6` a
+/-- **The words**: per leaf `2^20.9` and `2^15.1` a word, per column `2^10.8` and `2^10.6` a
 word, per root `rootM`. -/
 theorem wordsM_le : ∀ rs : List (ℕ × ℕ × ℕ),
-    wordsM rs ≤ 55143 * leafWords rs + 3093835 * leafCount rs + 1518 * colWords rs +
+    wordsM rs ≤ 35587 * leafWords rs + 1895236 * leafCount rs + 1518 * colWords rs +
       1803 * colCount rs + rs.length * rootM + (opt + body)
   | [] => le_rfl
   | x :: xs => by

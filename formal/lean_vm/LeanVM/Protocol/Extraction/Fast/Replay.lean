@@ -151,7 +151,7 @@ theorem cut_append_bind (B : ℕ) (bs blk : Bytes) :
   · simp only [h, ↓reduceIte, Option.bind_none]
     rw [ite_eq_right_iff.2 fun h' ↦ absurd (by simp at h'; omega) h]
 
-private theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : KeccakState) :
+theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : KeccakState) :
     (s.insert a.toList ()).contains b.toList = (decide (a = b) || s.contains b.toList) := by
   rw [SortedMap.contains_insert]
   congr 1

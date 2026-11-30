@@ -10,6 +10,7 @@ module
 public import LeanVM.Protocol.Whir.Fast.NovelPoly
 import LeanVM.Protocol.Extraction.Novel
 import LeanVM.ToMathlib.Array
+import LeanVM.ToMathlib.Nat
 
 /-!
 # The derivative in the novel basis
@@ -28,45 +29,6 @@ namespace LeanVM.Protocol.Whir.Fast
 open LeanVM.Parameters Polynomial Finset
 
 @[expose] public section
-
-/-! ## Bits -/
-
-/-- Adding `2^b` to a number with bit `b` clear sets bit `b` and keeps the others. -/
-theorem testBit_add_two_pow {k b : ℕ} (h : k.testBit b = false) (a : ℕ) :
-    (k + 2 ^ b).testBit a = (k.testBit a || decide (a = b)) := by
-  have hr : k % 2 ^ (b + 1) < 2 ^ b := by
-    have := LeanVM.Extraction.NovelProofs.testBit_eq_not_lt k b
-    rw [h] at this
-    simpa using this
-  have hk : k = 2 ^ (b + 1) * (k / 2 ^ (b + 1)) + k % 2 ^ (b + 1) := (Nat.div_add_mod _ _).symm
-  have hk2 : k + 2 ^ b = 2 ^ (b + 1) * (k / 2 ^ (b + 1)) + (2 ^ b + k % 2 ^ (b + 1)) := by
-    nth_rw 1 [hk]
-    ring
-  have hlt : 2 ^ b + k % 2 ^ (b + 1) < 2 ^ (b + 1) := by
-    have : 2 ^ (b + 1) = 2 * 2 ^ b := by ring
-    omega
-  rw [hk2, Nat.testBit_two_pow_mul_add _ hlt]
-  conv_rhs => rw [hk, Nat.testBit_two_pow_mul_add _ (Nat.mod_lt _ (Nat.two_pow_pos _))]
-  rcases lt_trichotomy a b with hab | rfl | hab
-  · simp [Nat.lt_succ_of_lt hab, Nat.testBit_two_pow_add_gt hab, hab.ne]
-  · have hb : (k % 2 ^ (a + 1)).testBit a = false := by rw [Nat.testBit_mod_two_pow]; simpa
-    simp [Nat.testBit_two_pow_add_eq, hb]
-  · simp [show ¬a < b + 1 by omega, hab.ne']
-
-/-- Clearing a set bit `b`: `j − 2^b` has bit `b` clear and the other bits of `j`. -/
-theorem testBit_sub_two_pow {j b : ℕ} (h : j.testBit b = true) (a : ℕ) :
-    (j - 2 ^ b).testBit a = (j.testBit a && decide (a ≠ b)) := by
-  have hj : 2 ^ b ≤ j := Nat.ge_two_pow_of_testBit h
-  have hb : (j - 2 ^ b).testBit b = false := by
-    have := Nat.testBit_two_pow_add_eq (j - 2 ^ b) b
-    rw [Nat.add_sub_cancel' hj, h] at this
-    simpa using this.symm
-  have := testBit_add_two_pow hb a
-  rw [Nat.sub_add_cancel hj] at this
-  rw [this]
-  by_cases hab : a = b
-  · subst hab; simp [hb]
-  · simp [hab]
 
 /-! ## The derivatives of the subspace polynomials -/
 
@@ -128,11 +90,11 @@ theorem derivative_novel (j : ℕ) :
   split_ifs with hbit
   · have hnov : novel (j - 2 ^ b) =
         ∏ a ∈ (range 64).erase b, if j.testBit a then normVanishing a else 1 := by
-      rw [novel, ← mul_prod_erase _ _ hb, testBit_sub_two_pow hbit b]
+      rw [novel, ← mul_prod_erase _ _ hb, Nat.testBit_sub_two_pow hbit b]
       simp only [ne_eq, not_true_eq_false, decide_false, Bool.and_false, Bool.false_eq_true,
         ↓reduceIte, one_mul]
       refine prod_congr rfl fun a ha ↦ ?_
-      rw [testBit_sub_two_pow hbit, decide_eq_true (ne_of_mem_erase ha), Bool.and_true]
+      rw [Nat.testBit_sub_two_pow hbit, decide_eq_true (ne_of_mem_erase ha), Bool.and_true]
     rw [derivative_normVanishing (mem_range.mp hb), hnov]
     exact mul_comm _ _
   · rw [derivative_one, mul_zero]
@@ -164,13 +126,13 @@ theorem sum_bit_clear_eq {M : Type*} [AddCommMonoid M] {m b : ℕ} (hb : b < m) 
   refine sum_nbij' (· + 2 ^ b) (· - 2 ^ b) (fun k hk ↦ ?_) (fun j hj ↦ ?_) (fun k _ ↦ ?_)
     (fun j hj ↦ ?_) (fun _ _ ↦ rfl)
   · simp only [mem_filter, mem_range] at hk ⊢
-    refine ⟨Nat.lt_pow_two_of_testBit _ fun i hi ↦ ?_, by simp [testBit_add_two_pow hk.2]⟩
-    rw [testBit_add_two_pow hk.2, Nat.testBit_lt_two_pow (hk.1.trans_le
+    refine ⟨Nat.lt_pow_two_of_testBit _ fun i hi ↦ ?_, by simp [Nat.testBit_add_two_pow hk.2]⟩
+    rw [Nat.testBit_add_two_pow hk.2, Nat.testBit_lt_two_pow (hk.1.trans_le
       (Nat.pow_le_pow_right (by norm_num) hi))]
     simp
     omega
   · simp only [mem_filter, mem_range] at hj ⊢
-    exact ⟨(Nat.sub_le _ _).trans_lt hj.1, by simp [testBit_sub_two_pow hj.2]⟩
+    exact ⟨(Nat.sub_le _ _).trans_lt hj.1, by simp [Nat.testBit_sub_two_pow hj.2]⟩
   · simp
   · simp only [mem_filter, mem_range] at hj
     exact Nat.sub_add_cancel (Nat.ge_two_pow_of_testBit hj.2)

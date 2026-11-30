@@ -114,10 +114,9 @@ theorem firstNear_some : ∀ {i r : ℕ} {V : AV}, firstNear interp m QA cols c 
   | _, 0, _, h => by simp [firstNear] at h
   | i, r + 1, V, h => by
     unfold firstNear at h
-    split at h
-    · rename_i W hW
-      exact ⟨i, hW.trans h⟩
-    · exact firstNear_some h
+    cases hc : checkStage m QA cols (interp (subsetAt cols c i)) with
+    | some W => exact ⟨i, by simpa [hc] using h⟩
+    | none => exact firstNear_some (by simpa [hc] using h)
 
 theorem firstNear_isSome : ∀ {i r j : ℕ}, i ≤ j → j < i + r →
     (checkStage m QA cols (interp (subsetAt cols c j))).isSome →
@@ -125,13 +124,13 @@ theorem firstNear_isSome : ∀ {i r j : ℕ}, i ≤ j → j < i + r →
   | _, 0, _, h1, h2, _ => by omega
   | i, r + 1, j, h1, h2, h => by
     unfold firstNear
-    split
-    · rfl
-    · rename_i hn
+    cases hc : checkStage m QA cols (interp (subsetAt cols c i)) with
+    | some W => rfl
+    | none =>
       rcases Nat.lt_or_ge i j with hij | hij
       · exact firstNear_isSome (by omega) (by omega) h
       · obtain rfl : i = j := by omega
-        rw [hn] at h
+        rw [hc] at h
         exact absurd h (by simp)
 
 end

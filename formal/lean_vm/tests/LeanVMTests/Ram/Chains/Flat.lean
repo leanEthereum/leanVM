@@ -50,7 +50,7 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array FnId) (i 
             LeanVM.Ram.Price.case +
           Option.casesOn a[i]? 0 fun val ↦
             (LeanVM.Ram.Price.op PrimitiveOperation.add i 1 +
-                      LeanVM.Ram.Auto.LeanVM.Cost.Flat.readMemory.c20.price val a (i + 1) +
+                      LeanVM.Ram.Auto.LeanVM.Cost.Flat.readMemory.c0.price val a (i + 1) +
                     LeanVM.Ram.Price.call 3 +
                   Option.casesOn (readMemory val a (i + 1)) 0 fun val_1 ↦
                     (Prod.casesOn val_1 fun fst snd ↦

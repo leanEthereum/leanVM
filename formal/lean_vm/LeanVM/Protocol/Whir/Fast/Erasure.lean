@@ -16,9 +16,10 @@ import LeanVM.ToMathlib.Array
 # Erasure decoding
 
 On `U_N` (`x_p = K.ofBits p`, `N < 64`), the polynomial `f` of degree below `|T|` through values
-`w` on the columns `T` comes from transforms only. Let `L = ∏_{t ∈ T} (X − x_t)` (the product tree,
-`locator`), `π = ∏_{e ∉ T} (X − x_e)` the erasures' locator and `Z = π·L = ∏_p (X − x_p)` the
-subspace polynomial `W_N`, whose derivative is a constant `z` (`W_N` is additive). Then
+`w` on the columns `T` comes from transforms only. Let `L = ∏_{t ∈ T} (X − x_t)` (the product tree
+on the `|T|` points, its `2^ℓ > |T|` coefficients evaluated on `U_N`: `locator`, `locVals`),
+`π = ∏_{e ∉ T} (X − x_e)` the erasures' locator and `Z = π·L = ∏_p (X − x_p)` the subspace
+polynomial `W_N`, whose derivative is a constant `z` (`W_N` is additive). Then
 `G = f·π/z` has degree below `2^N`, the value `w/L'` on `T` (where `z = π·L'`) and `0` off `T`,
 so it is the inverse transform of those values (`scaledVals`); at an erasure `e`,
 `G'(e) = f(e)·π'(e)/z` and `z = π'(e)·L(e)`, so `f(e) = G'(e)·L(e)` (`limbInterp_eq`). The test
@@ -39,11 +40,14 @@ open LeanVM.Prover (hatTable)
 
 /-! ## One limb -/
 
-/-- The values on `U_N` of `L = ∏_{t ∈ T} (X − x_t)` and of `L'`. -/
+/-- The values on `U_N` of `L = ∏_{t ∈ T} (X − x_t)` and of `L'`: the product tree on the `|T|`
+points, `ℓ = ⌊log₂|T|⌋ + 1` levels, its `2^ℓ` coefficients evaluated on `U_N` (`N ≥ ℓ`; the first
+`2^N` values otherwise). -/
 def locVals (ht : Array (Array K)) (dc : Array K) (N : ℕ) (T : List ℕ) : Array K × Array K :=
-  let loc := locator ht N (T.map K.ofBits).toArray
-  let c := Array.ofFn (n := 2 ^ N) fun j ↦ loc.getD j 0
-  (evalOn ht N 0 c, evalOn ht N 0 (novelDeriv dc N c))
+  let ℓ := T.length.log2 + 1
+  let loc := locator ht ℓ (T.map K.ofBits).toArray
+  let c := Array.ofFn (n := 2 ^ ℓ) fun j ↦ loc.getD j 0
+  (evalOn ht ℓ (N - ℓ) c, evalOn ht ℓ (N - ℓ) (novelDeriv dc ℓ c))
 
 /-- The values on `U_N` of `G`: `w/L'` on the zeros of `L`, `0` off them. -/
 def scaledVals (N : ℕ) (Lv dLv w : Array K) : Array K :=
@@ -73,7 +77,7 @@ section
 
 variable {N : ℕ}
 
-/-- The locator's polynomial is `L`. -/
+/-- The locator's polynomial is `L`, on `2^N > |T|` coefficients. -/
 theorem novelPoly_locVals {T : List ℕ} (hT : T.Nodup) (hN : N < 64) (hlen : T.length < 2 ^ N) :
     novelPoly (Array.ofFn (n := 2 ^ N) fun j ↦
       (locator hatTable N (T.map K.ofBits).toArray).getD j 0) =
@@ -104,6 +108,16 @@ theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t �
         (locVals hatTable derivConsts N T).2 w).getD p 0 = f.eval (K.ofBits p) := by
   classical
   have hN' : N ≤ 64 := hN.le
+  set ℓ := T.length.log2 + 1 with hℓ
+  have hℓT : T.length < 2 ^ ℓ := Nat.lt_log2_self
+  have hℓ64 : ℓ < 64 := by
+    rcases Nat.eq_zero_or_pos T.length with h0 | h0
+    · simp [hℓ, h0]
+    · have := (Nat.log2_lt h0.ne').mpr hlen
+      omega
+  have hℓN : ℓ + (N - ℓ) ≤ 64 := by omega
+  have hpN : ∀ p < 2 ^ N, p < 2 ^ (ℓ + (N - ℓ)) := fun p hp ↦
+    hp.trans_le (Nat.pow_le_pow_right two_pos (by omega))
   have h64 : ∀ p < 2 ^ N, p < 2 ^ 64 := fun p hp ↦
     hp.trans_le (Nat.pow_le_pow_right (by norm_num) hN')
   set s := T.toFinset with hs
@@ -117,14 +131,16 @@ theorem limbInterp_eq (hN : N < 64) {T : List ℕ} (hT : T.Nodup) (hTN : ∀ t �
   set Lp := Lagrange.nodal s K.ofBits
   set πp := Lagrange.nodal (D \ s) K.ofBits
   -- the locator's values
-  have hc := novelPoly_locVals hT hN hlen
+  have hc := novelPoly_locVals hT hℓ64 hℓT
   have hLv : ∀ p < 2 ^ N, (locVals hatTable derivConsts N T).1.getD p 0 =
       Lp.eval (K.ofBits p) := fun p hp ↦ by
-    rw [locVals, evalOn_getD hN' (by simp) hp, hc]
+    simp only [locVals]
+    rw [← hℓ, evalOn_getD hℓN (by simp) (hpN p hp), hc]
   have hdLv : ∀ p < 2 ^ N, (locVals hatTable derivConsts N T).2.getD p 0 =
       (derivative Lp).eval (K.ofBits p) := fun p hp ↦ by
-    rw [locVals, evalOn_getD hN' (by rw [size_novelDeriv]) hp,
-      novelPoly_novelDeriv hN' (by simp), hc]
+    simp only [locVals]
+    rw [← hℓ, evalOn_getD hℓN (by rw [size_novelDeriv]) (hpN p hp),
+      novelPoly_novelDeriv hℓ64.le (by simp), hc]
   -- `Z = π·L = W_N` has a constant derivative
   obtain ⟨z, hz⟩ : ∃ z, derivative (πp * Lp) = C z := by
     have hW : πp * Lp = vanishing N := by

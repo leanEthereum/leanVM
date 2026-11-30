@@ -619,7 +619,7 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
       (∀ x, s.m rHP ≤ x → x < s.m rHP + j₀ → s'.m x = s.m x) ∧
       FieldsRep (layoutOf P) D' s'.m (s.m rHP + j₀) vs ∧
       (∀ w, ValRep (layoutOf P) D' s'.m (s.m rHP) w →
-        DestHolds (layoutOf P) D' s'.m fp dest w) := by
+        DestHolds (layoutOf P) D' s'.m fp dest w) ∧ ∀ x, Hmax < x → s'.m x = s.m x := by
   have hL := regEnd_le_heapBase (P := P)
   have hT : rT < regEnd := by decide
   have hV : rV < regEnd := by decide
@@ -674,7 +674,7 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
       simp only [reserve]; omega), by simp only [hpc₃, putI_length], hI', hF', hext,
     fun lo hi h₀ hh₀ x hx hx' ↦ ?_, hhp₃, fun x h₁ h₂ ↦ .inl (.inr ⟨h₁, h₂⟩),
     fun x h₁ h₂ ↦ by rw [hmem x h₁ (by omega), hx₁ x (by omega) (by omega) (.inl h₂)],
-    fieldsRep_iff.2 fun i w hw ↦ ?_, fun w hw ↦ destHolds_of ?_ hd'⟩
+    fieldsRep_iff.2 fun i w hw ↦ ?_, fun w hw ↦ destHolds_of ?_ hd', fun x hx ↦ ?_⟩
   · rcases hx with (hx | ⟨hx₁, -⟩) | hx
     · exact absurd hx hx'
     · exact .inr (.inr (by omega))
@@ -687,6 +687,8 @@ theorem alloc_tail {P : MachineProgram} {a Hmax : ℕ} {s : State} {D : ℕ → 
   · have e : s₃.m (destCell fp dest) = s.m rHP := by
       rw [hm₃, Function.update_of_ne hdh, hw₂, hk₁.hp]
     rw [e]; exact hw
+  · have := hI.hp.2
+    rw [hmem x (by omega) (by omega), hx₁ x (by omega) (by omega) (.inr (by omega))]
 
 /-! ## Constructors, closures -/
 
@@ -748,7 +750,7 @@ theorem sim_constructor {P : MachineProgram} {a Hmax : ℕ} {env : List MachineV
   have hh₃ : s₃.m rHP = s₁.m rHP := hk₁₃.hp
   have hn : r.2.1.length = (t :: ts).length := by rw [hlen₁, hlen]
   simp only [List.length_cons] at hn hrw
-  obtain ⟨s₄, D', h₄, hpc₄, hI₄, hF₄, hE₄, hfp₄, hhp₄, hD₄, hhead₄, hfs₄, hdest₄⟩ :=
+  obtain ⟨s₄, D', h₄, hpc₄, hI₄, hF₄, hE₄, hfp₄, hhp₄, hD₄, hhead₄, hfs₄, hdest₄, -⟩ :=
     alloc_tail (j₀ := 1) ha hcB (by simp only [hpc₃, List.length_cons, List.length_nil])
       (hI₁.keeps hk₁₃) (hF₁.keeps hk₁₃) (hEnv₁.mono hk₁₃.ext) hlen₁ hsl₁ hdf₁ hle (by omega)
       (by rw [hh₃]; have := hI₁.hp.2; omega)
@@ -846,7 +848,7 @@ theorem sim_closure {P : MachineProgram} {a Hmax : ℕ} {env : List MachineValue
       omega), hm₃, Function.update_self]
   have hm₅₁ : s₅.m (s₁.m rHP + 1) = r.2.1.length := by
     rw [hm₅, Function.update_self, hm₄, Function.update_self]
-  obtain ⟨s₆, D', h₆, hpc₆, hI₆, hF₆, hE₆, hfp₆, hhp₆, hD₆, hhead₆, hfs₆, hdest₆⟩ :=
+  obtain ⟨s₆, D', h₆, hpc₆, hI₆, hF₆, hE₆, hfp₆, hhp₆, hD₆, hhead₆, hfs₆, hdest₆, -⟩ :=
     alloc_tail (j₀ := 2) ha hcB (by simp only [hpc₅, fwdI_length])
       (hI₁.keeps hk₁₅) (hF₁.keeps hk₁₅) (hEnv₁.mono hk₁₅.ext) hlen₁ hsl₁ hdf₁ hle (by omega)
       (by rw [hh₅]; have := hI₁.hp.2; omega)
@@ -958,13 +960,15 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
         Extends D D' s.m s'.m ∧ s'.m rP = p ∧ s'.m rHP = s.m rHP ∧
         (∀ x, D' x → ¬ D x → fp + sl ≤ x ∧ x < fp + sl + n) ∧
         (∀ (j : ℕ) v, j < n → fs[j]? = some v →
-          D' (fp + (sl + j)) ∧ ValRep (layoutOf P) D' s'.m (s'.m (fp + (sl + j))) v)
+          D' (fp + (sl + j)) ∧ ValRep (layoutOf P) D' s'.m (s'.m (fp + (sl + j))) v) ∧
+        ∀ x, Hmax < x → s'.m x = s.m x
   | 0, pc, s, D, _, hpc, hI, hF, hp, _, _, _, _ =>
     ⟨s, D, (StepsWithin.refl _ _).mono (Nat.zero_le _), by rw [hpc]; rfl, hI, hF,
-      Extends.refl _ _, hp, rfl, fun _ h h' ↦ absurd h h', fun _ _ h ↦ absurd h (Nat.not_lt_zero _)⟩
+      Extends.refl _ _, hp, rfl, fun _ h h' ↦ absurd h h', fun _ _ h ↦ absurd h (Nat.not_lt_zero _),
+      fun _ _ ↦ rfl⟩
   | n + 1, pc, s, D, hc, hpc, hI, hF, hp, hfs, hn, hsl, hpool => by
     obtain ⟨hc₁, hc₂⟩ := codeAt_append.1 hc
-    obtain ⟨s₁, D₁, h₁, hpc₁, hI₁, hF₁, hE₁, hp₁, hhp₁, hnew₁, hv₁⟩ :=
+    obtain ⟨s₁, D₁, h₁, hpc₁, hI₁, hF₁, hE₁, hp₁, hhp₁, hnew₁, hv₁, hhi₁⟩ :=
       fields_spec ha n pc s D hc₁ hpc hI hF hp hfs (by omega) (by omega) (by omega)
     rw [fieldsI_length] at hc₂
     obtain ⟨hc₃, hcp⟩ := codeAt_append.1 hc₂
@@ -1009,7 +1013,7 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
     have e : Extends D₁ (freezeDest D₁ fp (.slot (sl + n))) s₁.m s₄.m := hk'.ext.trans hE'
     refine ⟨s₄, freezeDest D₁ fp (.slot (sl + n)), (h₁.trans (h₂.trans (h₃.trans h₄))).mono ?_,
       ?_, hI', by rw [← Nat.add_assoc]; exact hF', hE₁.trans e, hrP,
-      by rw [hk'.hp, hhp₁], fun x hx hx' ↦ ?_, fun j w hj hw ↦ ?_⟩
+      by rw [hk'.hp, hhp₁], fun x hx hx' ↦ ?_, fun j w hj hw ↦ ?_, fun x hx ↦ ?_⟩
     · simp only [reserve] at *; rw [Nat.mul_succ]; omega
     · rw [hpc₄]; simp only [List.length_append, addrI_length, List.length_singleton]; omega
     · rcases hx with hx | ⟨o, ho, rfl⟩
@@ -1022,6 +1026,11 @@ theorem fields_spec {P : MachineProgram} {a Hmax : ℕ} {f fp sl p : ℕ} {fs : 
         refine ⟨hd' _ rfl, ?_⟩
         have hw₄' : s₄.m (fp + (sl + j)) = s₃.m rV := hw₄
         rw [hw₄', hv₃]; exact hvn.mono e
+    · have := hI₁.hp; have := hF₁.inHeap.2
+      have : rT < regEnd := by decide
+      have : rV < regEnd := by decide
+      rw [hx₄ x (by omega) (by simp only [destCell]; omega), hm₃, Function.update_of_ne (by omega),
+        hm₂, Function.update_of_ne (by omega), hhi₁ x hx]
 
 theorem sim_case {P : MachineProgram} {a Hmax : ℕ} {env : List MachineValue} {t : Term}
     {alts : List Term} {ars : List ℕ} {k : ℕ} {fs : List MachineValue} {b : Term}
@@ -1121,7 +1130,7 @@ theorem sim_case {P : MachineProgram} {a Hmax : ℕ} {env : List MachineValue} {
   have hk₁₄ := hk₁₃.trans hk₄
   have hP₄ : s₄.m rP = s₂.m rP := by rw [hx₄ _ (by decide), hP₃]
   -- its fields
-  obtain ⟨s₅, D₅, h₅, hpc₅, hI₅, hF₅, hE₅, -, hhp₅, hnew₅, hv₅⟩ :=
+  obtain ⟨s₅, D₅, h₅, hpc₅, hI₅, hF₅, hE₅, -, hhp₅, hnew₅, hv₅, -⟩ :=
     fields_spec (P := P) (f := f) (fp := fp) (sl := sl) (p := s₂.m rP) (fs := fs) ha fs.length _
       s₄ D₁ hcF hpc₄ (hI₁.keeps hk₁₄) ((hF₁.keeps hk₁₄).mono_next (by omega)) hP₄
       (hfs.mono (hk₃.trans hk₄).ext) (Nat.le_refl _) (by omega) (by omega)

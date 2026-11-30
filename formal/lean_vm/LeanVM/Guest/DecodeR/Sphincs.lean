@@ -37,7 +37,7 @@ def wotsCells (T : CellTabs) (lanes : List ℕ) (sels : Array E) : List ℕ :=
 /-- **`sp_wots`' chain starts, off its frame `w`**. -/
 def wotsChainsR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (w : Option K) :
     Array E :=
-  (fwList d L w (wotsCells T lanes (fwList d L w (siteList T.wotsSels)).toArray)).toArray
+  (fwList d L w (wotsCells T lanes (fwList d L w (siteList T.wotsSels 22)).toArray)).toArray
 
 /-- FORS tree `c`'s opening: its secret (`sec`), its path off the bits' and pairs' words. -/
 def forsR (sec fb fk fk1 : Array E) (c : ℕ) : Sphincs.ForsTreeOpening :=
@@ -59,14 +59,14 @@ def wotsRetsR (ws : Array E) (l : ℕ) : List E := [ws.getD (6 + 5 * l) 0]
 /-- **leanSPHINCS's signature, off `verify_sig_lean_sphincs`' frame `fo`** (`sphincsSigOfN`). -/
 def sphincsSigR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     Sphincs.Signature :=
-  let ws := (fwList d L fo (siteList T.sphincsWords)).toArray
-  let sec := (fwList d L fo (siteList T.forsSecrets)).toArray
-  let fb := (fwList d L fo (siteList T.forsBits)).toArray
-  let fk := (fwList d L fo (siteList T.forsKids)).toArray
-  let fk1 := (fwList d L fo (siteList T.forsKids1)).toArray
-  let pb := (fwList d L fo (siteList T.pathBits)).toArray
-  let pk := (fwList d L fo (siteList T.pathKids)).toArray
-  let pk1 := (fwList d L fo (siteList T.pathKids1)).toArray
+  let ws := (fwList d L fo (siteList T.sphincsWords 17)).toArray
+  let sec := (fwList d L fo (siteList T.forsSecrets 24)).toArray
+  let fb := (fwList d L fo (siteList T.forsBits 240)).toArray
+  let fk := (fwList d L fo (siteList T.forsKids 240)).toArray
+  let fk1 := (fwList d L fo (siteList T.forsKids1 240)).toArray
+  let pb := (fwList d L fo (siteList T.pathBits 30)).toArray
+  let pk := (fwList d L fo (siteList T.pathKids 30)).toArray
+  let pk1 := (fwList d L fo (siteList T.pathKids1 30)).toArray
   let c0 := wotsChainsR T lanes d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 0) (wotsRetsR ws 0))
   let c1 := wotsChainsR T lanes d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 1) (wotsRetsR ws 1))
   let c2 := wotsChainsR T lanes d L (frR d (fn_idx% sp_wots) (wotsArgsR ws 2) (wotsRetsR ws 2))
@@ -110,7 +110,7 @@ theorem sphincsSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
   generalize hfo : frR d (fn_idx% verify_sig_lean_sphincs) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% verify_sig_lean_sphincs) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_verify_sig_lean_sphincs]
-  have hws : ∀ k < 17, ((fwList d L fo (siteList cellTabs.sphincsWords)).toArray).getD k 0 =
+  have hws : ∀ k < 17, ((fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray).getD k 0 =
       σ (.n (spWords.getD k 0)) := fun k hk ↦ by
     rw [sphincsWords_list, fwList_map, getD_toArray_map_range _ _ hk, hσ]
   have hsib : ∀ (bits kids kids1 : Array E) (tb tk : List (List ℕ)) (n c z : ℕ),
@@ -127,8 +127,8 @@ theorem sphincsSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
       ((fwList d L fo ((List.range n).map fun k ↦
         cellOf (fn_idx% verify_sig_lean_sphincs) (f k))).toArray).getD k 0 = σ (.n (f k)) :=
     fun f n k hk ↦ by rw [fwList_map, getD_toArray_map_range _ _ hk, hσ]
-  have hargs : ∀ l < 3, wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords)).toArray l =
-      spWotsArgs σ l ∧ wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords)).toArray l =
+  have hargs : ∀ l < 3, wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l =
+      spWotsArgs σ l ∧ wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l =
       spWotsRets σ l := fun l hl ↦ by
     obtain ⟨-, h3, h4, h5, h6⟩ := spWords_layer hl
     simp only [wotsArgsR, wotsRetsR, spWotsArgs, spWotsRets, hws _ (show 1 < 17 by omega),
@@ -137,13 +137,13 @@ theorem sphincsSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
       h3, h4, h5, h6]
     exact ⟨trivial, trivial⟩
   have hlayer : ∀ (l : Sphincs.Layer),
-      spLayerR (fwList d L fo (siteList cellTabs.sphincsWords)).toArray
-        (fwList d L fo (siteList cellTabs.pathBits)).toArray
-        (fwList d L fo (siteList cellTabs.pathKids)).toArray
-        (fwList d L fo (siteList cellTabs.pathKids1)).toArray
+      spLayerR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray
+        (fwList d L fo (siteList cellTabs.pathBits 30)).toArray
+        (fwList d L fo (siteList cellTabs.pathKids 30)).toArray
+        (fwList d L fo (siteList cellTabs.pathKids1 30)).toArray
         (wotsChainsR cellTabs gLanes d L (frR d (fn_idx% sp_wots)
-          (wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords)).toArray l.val)
-          (wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords)).toArray l.val))) l.val l =
+          (wotsArgsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l.val)
+          (wotsRetsR (fwList d L fo (siteList cellTabs.sphincsWords 17)).toArray l.val))) l.val l =
         layerA spTabs σ (framesR d L (fn_idx% sp_wots) (spWotsArgs σ l.val) (spWotsRets σ l.val))
           l.val l := by
     intro l

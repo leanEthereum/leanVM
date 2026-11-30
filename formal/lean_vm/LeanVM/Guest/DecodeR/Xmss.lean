@@ -24,16 +24,18 @@ variable {κ : ℕ}
 /-- Chain `q % 58`'s start in layer `q / 58`, at the arm its group's digit takes (`ks`: the
 digits' exponents, `15` a layer). -/
 def xmssStartCells (T : CellTabs) (ks : List ℕ) : List ℕ :=
-  (List.range 116).map fun q ↦ siteAt T.xmssStarts (q * 256 + ks.getD (q / 58 * 15 + q % 58 / 4) 0)
+  (List.range 116).map fun q ↦ siteAt T.xmssStartsCls (8 * (15 * (q / 58) + q % 58 / 4) +
+    siteAt T.xmssStartsIds (256 * (4 * lxTabIdx (q % 58 / 4) + q % 58 % 4) +
+      ks.getD (q / 58 * 15 + q % 58 / 4) 0))
 
 /-- **leanXMSS's signature, off `main_loop2`'s frame `fo`** (`xmssSigOfN`). -/
 def xmssSigR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     LeanXmss.Signature :=
-  let kw := (fwList d L fo (siteList T.xmssWins)).map (logGTWith lanes · 256)
-  let rhos := (fwList d L fo (siteList T.xmssRhos)).toArray
-  let ks := (fwList d L fo (siteList T.xmssDigits)).map (logGTWith lanes · 256)
+  let kw := (fwList d L fo (siteList T.xmssWins 4)).map (logGTWith lanes · 256)
+  let rhos := (fwList d L fo (siteList T.xmssRhos 2)).toArray
+  let ks := (fwList d L fo (siteList T.xmssDigits 30)).map (logGTWith lanes · 256)
   let starts := (fwList d L fo (xmssStartCells T ks)).toArray
-  let sibs := (fwList d L fo (siteList T.xmssSibs)).toArray
+  let sibs := (fwList d L fo (siteList T.xmssSibs 32)).toArray
   ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, fun lay ↦ ⟨xv (rhos.getD lay.val 0),
     fun i ↦ xv (starts.getD (58 * lay.val + i.val) 0),
     fun l ↦ xv (sibs.getD (16 * lay.val + l.val) 0)⟩⟩
@@ -48,10 +50,10 @@ theorem xmssSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
   generalize hfo : frR d (fn_idx% main_loop2) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop2) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_xmss]
-  have hkw : (fwList d L fo (siteList cellTabs.xmssWins)).map (logGTWith gLanes · 256) =
+  have hkw : (fwList d L fo (siteList cellTabs.xmssWins 4)).map (logGTWith gLanes · 256) =
       (List.range 4).map fun w ↦ logGTWith gLanes (σ (.n (71 + w))) 256 := by
     simp only [xmssWins_list, fwList_map, List.map_map, Function.comp_def, hσ]
-  have hks : (fwList d L fo (siteList cellTabs.xmssDigits)).map (logGTWith gLanes · 256) =
+  have hks : (fwList d L fo (siteList cellTabs.xmssDigits 30)).map (logGTWith gLanes · 256) =
       (List.range 30).map fun k ↦
         logGTWith gLanes (σ (.n (lxDigitBase (k / 15) + k % 15))) 256 := by
     simp only [xmssDigits_list, fwList_map, List.map_map, Function.comp_def, hσ]
@@ -71,8 +73,8 @@ theorem xmssSigR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
         lay.val * 15 + i.val / 4 by omega,
       getD_map_range _ _ (by omega), show (lay.val * 15 + i.val / 4) / 15 = lay.val by omega,
       show (lay.val * 15 + i.val / 4) % 15 = i.val / 4 by omega,
-      show 58 * lay.val + i.val = lay.val * 58 + i.val by omega,
-      xmssStarts_at hl hi (hk256 _)]
+      xmssStarts_at (by omega) (hk256 _), show (58 * lay.val + i.val) / 58 = lay.val by omega,
+      show (58 * lay.val + i.val) % 58 = i.val by omega]
     unfold lxChainCell lxArmsTaken
     rw [lxGroupTab_eq, offAtA_tabA, getD_map_range _ _ (by omega)]
     simp only [xmssTabs, hσ]

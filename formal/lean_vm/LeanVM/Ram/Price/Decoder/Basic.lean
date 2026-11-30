@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Dict
-public import LeanVM.Guest.DecodeR.Tables
 
 /-!
 # The fast decoder's prices: the shared pieces
@@ -13,15 +12,14 @@ recursion, each construct at its constant of `Ram/Price.lean`, each callee at it
 later link is `f.price ≤ f.priceModel`. A model over-approximates where the compiled shape is not
 known: a call where the compiler may inline, both arms of a short-circuit or of a `Nat.casesOn`.
 
-**Words.** The decoder's dictionary holds words plus one (the lane table's indices, the entry
-map's lanes), and every key but the entry map's is a lane key (below `2^67`). So an operation on a
-dictionary's value, a lane, an index, a count or an offset is priced `Glue.wide`, an operation on
-numbers below `2^127` (`Glue.op_le_wide`), and a read or a write at a lane key is priced at the
-largest one. The link holds on such a dictionary.
+**Words.** The decoder's dictionary holds words plus one (the lane table's indices, the pc
+table's functions, the entry map's lanes), and its lane keys are below `2^72`. So an operation on
+a lane, an index, a count or an offset is priced `Glue.wide`, an operation on numbers below
+`2^127` (`Glue.op_le_wide`). The entry map's keys are large: an operation on numbers below
+`2^(64m)` costs at most `m` limbs a pass (`Glue.op_le_limbs`).
 
-Here: the RAM's dictionary as the decoder's (`DictLike Dict`), the glue's prices (`Glue`, their
-values `Glue.values`), the list walks (`listP`, `rangeP`), and `a^n` by squaring
-(`Cost.powSq.priceModel`, a round per bit of `n`).
+Here: the glue's prices (`Glue`, their values `Glue.values`), the list walks (`listP`), and `a^n`
+by squaring (`Cost.powSq.priceModel`, a round per bit of `n`).
 -/
 
 namespace LeanVM.Ram
@@ -30,11 +28,6 @@ open LeanVM.Cost (PrimitiveOperation)
 open LeanVM.Machine (Op limbs)
 
 @[expose] public section
-
-/-- **The RAM's dictionary is a decoder's dictionary.** -/
-instance : Guest.DecodeR.DictLike Dict :=
-  ⟨.empty, Dict.get, Dict.set, Dict.get_empty, fun d k v k' ↦
-    (d.get_set k v k').trans (if_congr eq_comm rfl rfl)⟩
 
 namespace Glue
 
@@ -58,25 +51,9 @@ def isInK : ℕ := Price.field + Price.word
 predecessor. -/
 def caseNat (c₀ c₁ : ℕ) : ℕ := 2 * wide + Price.case + Price.letIn + c₀ + c₁
 
-/-- `compare a b` on numbers below `2^127` (`compareOfLessAndEq`): two comparisons, two
-`case`s. -/
-def cmp : ℕ := Price.call 2 + 2 * wide + 2 * Price.case + Price.body
-
-/-- A field of an entry of one of the guest's tables (`glob.sig j`, `preTable`): a call, the
-array's entry, the field. -/
-def tab : ℕ := Price.call 2 + Price.arrGet + Price.field + Price.body
-
-/-- One element of `List.map`: the closure applied, the cons, the recursive call, the `case`. -/
-def mapS : ℕ :=
-  Price.apply 1 + Price.ctor 2 + Price.call 2 + Price.case + Price.fields 2 + Price.body
-
-/-- One element of `List.all` (and of `List.findSome?`): the closure applied, the `&&`, the
-recursive call, the `case`. -/
-def allS : ℕ :=
-  Price.apply 1 + Price.case + Price.call 2 + Price.case + Price.fields 2 + Price.body
-
-/-- One element of `List.foldl`: the closure applied, the recursive call, the `case`. -/
-def foldS : ℕ := Price.apply 2 + Price.call 3 + Price.case + Price.fields 2 + Price.body
+/-- A list walk's step: the `case` on the list, its two fields, the `&&` or the result's
+record, the recursive call of `n` arguments, the body. -/
+def walk (n : ℕ) : ℕ := 2 * Price.case + Price.fields 2 + Price.call n + Price.body
 
 /-- A list walk's end: the `case`, the body. -/
 def listE : ℕ := Price.case + Price.body
@@ -86,16 +63,17 @@ theorem values :
     Price.fetch = 6 ∧ Price.put = 6 ∧ Price.leaf = 12 ∧ Price.field = 18 ∧ Price.letIn = 12 ∧
       Price.case = 29 ∧ Price.body = 25 ∧ Price.arrSize = 15 ∧ Price.arrGet = 41 ∧
       Price.word = 22 ∧ Price.kMul = 144 ∧ wide = 30 ∧ kMul = 214 ∧ optGetD = 148 ∧
-      eEq = 237 ∧ isInK = 40 ∧ cmp = 188 ∧ tab = 129 ∧ mapS = 223 ∧ allS = 215 ∧
-      foldS = 210 ∧ listE = 54 ∧ (∀ c₀ c₁, caseNat c₀ c₁ = 101 + c₀ + c₁) ∧
+      eEq = 237 ∧ isInK = 40 ∧ listE = 54 ∧ (∀ c₀ c₁, caseNat c₀ c₁ = 101 + c₀ + c₁) ∧
+      (∀ n, walk n = 12 * n + 128) ∧
       (∀ n, Price.ctor n = 12 * n + 13) ∧ (∀ n, Price.closure n = 12 * n + 20) ∧
       (∀ n, Price.fields n = 12 * n) ∧ (∀ n, Price.call n = 12 * n + 21) ∧
       (∀ m, Price.capture m = 17 * m) ∧ (∀ n, Price.apply n = 12 * n + 51) := by
   and_intros <;> intros <;>
     simp only [Price.fetch, Price.put, Price.leaf, Price.field, Price.letIn, Price.case,
       Price.body, Price.arrSize, Price.arrGet, Price.word, Price.kMul, wide, kMul, optGetD, eEq,
-      isInK, cmp, tab, mapS, allS, foldS, listE, caseNat, Price.ctor, Price.closure,
-      Price.fields, Price.call, Price.capture, Price.apply, A]
+      isInK, listE, caseNat, walk, Price.ctor, Price.closure, Price.fields, Price.call,
+      Price.capture, Price.apply, A]
+  omega
 
 /-- A primitive's own operations on two numbers below `2^127`, but the product's and the left
 shift's: at most twelve limb operations. -/
@@ -155,10 +133,51 @@ theorem op_mul_le_wide {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
   simp only [Price.op, Price.opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, wide]
   omega
 
+/-- A number below `2^(64m)` has at most `m` limbs. -/
+theorem limbs_le {x m : ℕ} (hm : 1 ≤ m) (h : x < 2 ^ (64 * m)) : limbs x ≤ m :=
+  (LeanVM.Cost.limbs_le_iff hm).2 h
+
+/-- **A sum or a bitwise operation on numbers below `2^(64m)`**, its result too: at most `3m`
+limb operations. -/
+theorem op_le_limbs {o : PrimitiveOperation} {a b m : ℕ} (hm : 1 ≤ m) (ha : a < 2 ^ (64 * m))
+    (hb : b < 2 ^ (64 * m)) (ho : o = .add ∨ o = .bitwiseOr ∨ o = .bitwiseXor)
+    (hr : o = .add → a + b < 2 ^ (64 * m)) :
+    Price.op o a b ≤ 2 * Price.fetch + 3 * m + Price.put := by
+  have la := limbs_le hm ha
+  have lb := limbs_le hm hb
+  have hx : a ^^^ b < 2 ^ (64 * m) := Nat.xor_lt_two_pow ha hb
+  have lx := limbs_le hm hx
+  have ln := limbs_le hm (Nat.lt_of_le_of_lt (Nat.and_le_left (m := b)) ha)
+  rcases ho with rfl | rfl | rfl
+  · have := limbs_le hm (hr rfl)
+    simp only [Price.op, Price.opBody, Op.price, Op.eval]; omega
+  · have := limbs_le hm
+      (Nat.xor_lt_two_pow hx (Nat.lt_of_le_of_lt (Nat.and_le_left (m := b)) ha))
+    simp only [Price.op, Price.opBody, Op.price, Op.eval]; omega
+  · simp only [Price.op, Price.opBody, Op.price, Op.eval]; omega
+
+/-- **A sum of numbers below `2^(64m)`**, its result too: at most `m` limb operations. -/
+theorem op_add_le_limbs {a b m : ℕ} (hm : 1 ≤ m) (ha : a < 2 ^ (64 * m)) (hb : b < 2 ^ (64 * m))
+    (hr : a + b < 2 ^ (64 * m)) : Price.op .add a b ≤ 2 * Price.fetch + m + Price.put := by
+  have la := limbs_le hm ha
+  have lb := limbs_le hm hb
+  have lr := limbs_le hm hr
+  simp only [Price.op, Price.opBody, Op.price, Op.eval]; omega
+
+/-- **A product of a number below `2^(64m)` by one of two limbs**, its result below `2^(64m)`:
+at most `2m` limb operations. -/
+theorem op_mul_le_limbs {a b m : ℕ} (hm : 1 ≤ m) (ha : a < 2 ^ (64 * m)) (hb : b < 2 ^ 128)
+    (hr : a * b < 2 ^ (64 * m)) : Price.op .multiply a b ≤ 2 * Price.fetch + 2 * m + Price.put := by
+  have la := limbs_le hm ha
+  have lb := Price.limbs_le_two hb
+  have lr := limbs_le hm hr
+  have := Nat.mul_le_mul la lb
+  simp only [Price.op, Price.opBody, Op.price, Op.eval]; omega
+
 end Glue
 
 /-- **A list walked by a recursive function**: `pf x` for each element `x` above the walk's own
-`s`, `e` at its end (`List.map`: `Glue.mapS`, `List.all`: `Glue.allS`). -/
+`s`, `e` at its end. -/
 def listP {α : Type} (s e : ℕ) (pf : α → ℕ) : List α → ℕ
   | [] => e
   | x :: xs => pf x + s + listP s e pf xs
@@ -170,19 +189,6 @@ theorem listP_le {α : Type} {s e c : ℕ} {pf : α → ℕ} :
     have h1 := h x List.mem_cons_self
     have h2 := listP_le (s := s) (e := e) (l := xs) fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
     rw [listP, List.length_cons, Nat.mul_succ]
-    omega
-
-/-- **`List.range n`** (`List.range.loop`): per number the test, the predecessor, the cons, the
-recursive call. -/
-def rangeP : ℕ → ℕ
-  | 0 => Price.call 2 + Glue.caseNat 0 0 + 2 * Price.body
-  | n + 1 => rangeP n + Glue.caseNat 0 (Price.ctor 2 + Price.call 2) + Price.body
-
-theorem rangeP_eq : ∀ n, rangeP n = 208 * n + 196
-  | 0 => by simp only [rangeP, Glue.values]
-  | n + 1 => by
-    rw [rangeP, rangeP_eq n]
-    simp only [Glue.values]
     omega
 
 /-- One round of `powSq a n` (`Cost/Rules.lean`, `a ^ n` by squaring): `n`'s test, its half, its
@@ -224,12 +230,6 @@ theorem powSq.priceModel_le :
     · rw [Nat.succ_mul]; omega
     · have := powSq.priceModel_le W (n / 2) (by rw [Nat.pow_succ] at h; omega)
       rw [Nat.succ_mul]; omega
-
-/-- **An offset below `2^7`**: at most `4900`. -/
-theorem powSq.priceModel_le_seven {n : ℕ} (h : n < 2 ^ 7) : powSq.priceModel n ≤ 4900 := by
-  have := powSq.priceModel_le 7 n h
-  rw [powSq_values.1, powSq_values.2] at this
-  omega
 
 end
 

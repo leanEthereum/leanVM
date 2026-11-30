@@ -19,11 +19,12 @@ whatever the agreement set the descent passes (at least the round's threshold):
 `numSubsets_le_four` at every admissible shape).
 
 **`descendTraceEM_le`**: at every admissible shape (`μ ≤ 30`, `R ≤ 4`), on a trace of the shape's
-levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^15·μ²·2^(μ+R)` and
-`≤ 2^18·μ²·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
-(`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^56` to `2^50`,
-of which the decoder's rounds (`descRevB`) nearly all, the locator's values (`locValsM`, per
-subset and round) somewhat more than the lanes' interpolations.
+levels (`Shaped`) and words of rows `2^ℓ_i`, `descendTraceEM ≤ 2^13·μ²·2^(μ+R)` and
+`≤ 2^17·μ²·2^μ`, by a check of the levels' closed-form bounds (`levelB`) over the deployed table
+(`descentPriceOK_all`). Level `0` dominates: at `μ = 30, R = 4` the levels cost `2^55` to `2^51`,
+of which the decoder's rounds (`descRevB`) nearly all, the lanes' interpolations most of them: the
+locator's values (`locValsM`, per subset and round) are a tree on the subset's `d + 1` points
+(it was one on all `2^N`, then more than the lanes, the levels `2^56` to `2^50`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -36,23 +37,26 @@ open LeanVM.Protocol.Whir.Params (levelsOf)
 
 /-! ## `Ŵ` on the domain -/
 
-/-- `hatDom ht N c`: row `c`'s span. -/
-def hatDomM (N : ℕ) : ℕ := arrGet + call 3 + spanArrM N + body
+/-- `hatDom ht N c`: row `c` (`#[]` the default), its span. -/
+def hatDomM (N : ℕ) : ℕ := arrOfList 0 + arrGet + call 3 + spanArrM N + body
 
 /-- `novelDom ht N t`: level `t + 1` copies `2^t` arrays and builds `2^t` products. -/
 def novelDomM (N : ℕ) : ℕ → ℕ
   | 0 => arrReplicate (2 ^ N) + 2 * word + ctor 2 + arrOfList 1 + natCase + body
-  | t + 1 => novelDomM N t + call 3 + hatDomM N + 2 * letIn + ofFn (2 ^ (t + 1)) (2 * word + case +
-      arrGet) + 2 ^ t * (3 * word + arrGet + letIn + ofFn (2 ^ N) (2 * arrGet + kmul)) + word +
-      natCase + body
+  | t + 1 => novelDomM N t + 2 * call 3 + hatDomM N + 2 * letIn +
+      ofFn (2 ^ (t + 1)) (2 * word + case + arrGet) +
+      2 ^ t * (3 * word + arrGet + letIn + ofFn (2 ^ N) (2 * arrGet + kmul)) + 2 * word + natCase +
+      body
 
-/-- A point of `polyDom`: `L` coefficients, each read off the list, times the basis' value. -/
+/-- A point of `polyDom`: the length, `L` coefficients, each read off the list, times the basis'
+value. -/
 def polyE (L : ℕ) : ℕ :=
-  range L + loop L (loop L 0 + 2 * word + 2 * arrGet + ctor 2 + eMul + 2 * letIn) + loop L eAdd
+  loop L 0 + range L + loop L (loop L 0 + 2 * word + 2 * arrGet + ctor 2 + eMul + 2 * letIn) +
+    loop L eAdd
 
 /-- `polyDom ht N cs` with `L` coefficients. -/
 def polyDomM (N L : ℕ) : ℕ :=
-  word + loop 64 word + 2 * word + 2 * letIn + call 3 + novelDomM N (polyBits L) +
+  loop L 0 + word + loop 64 word + 2 * word + 2 * letIn + call 3 + novelDomM N (polyBits L) +
     ofFn (2 ^ N) (polyE L) + body
 
 /-! ## Folds and agreement -/
@@ -69,21 +73,22 @@ def foldStepM (n h : ℕ) : ℕ := ofFn n (arrGet + call 3 + word + ctor 2 + fol
 `(w / 2^j + 2) / 2` outputs. -/
 def foldsRevM (n w : ℕ) : ℕ → ℕ
   | 0 => ofFn n arrGet + 2 * ctor 2 + case + body
-  | k + 1 => foldsRevM n w k + 2 * case + fields 2 + call 3 + 2 * letIn + call 3 +
+  | k + 1 => foldsRevM n w k + 2 * case + fields 2 + call 3 + arrOfList 0 + 2 * letIn + call 3 +
       foldStepM n ((w / 2 ^ k + 2) / 2) + ctor 2 + body
 
 /-- `agreeF n m VA P`: every column's `2^m` lanes compared. -/
 def agreeFM (n m : ℕ) : ℕ :=
-  loop n 0 + loop n (2 * arrGet + 2 * letIn + loop (2 ^ m) 0 +
-    loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) + body
+  closure 4 + loop n 0 + loop n (2 * arrOfList 0 + 2 * arrGet + 2 * letIn + 2 * word +
+    2 * call 2 + closure 3 + loop (2 ^ m) 0 + loop (2 ^ m) (2 * arrGet + eEq + 2 * letIn)) +
+    2 * call 2 + body
 
 /-- `descRevF dec n d A ℓ Ps m VA` with `k + 1` folds in `Ps`: per round the agreement set, the
 list's length, the threshold, the decoder (`pd m`, applied as a closure), the bind. -/
 def descRevFM (pd : ℕ → ℕ) (n : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 2 * case + 2 * fields 2 + ctor 2 + ctor 1 + body
-  | k + 1, m => descRevFM pd n k (m + 1) + 2 * case + 2 * fields 2 + call 3 + agreeFM n m + letIn +
-      loop (k + 1) 0 + 4 * word + case + apply 5 + capture cap + pd m + 2 * case + closure cap +
-      lam + call 7 + body
+  | k + 1, m => descRevFM pd n k (m + 1) + 4 * case + 2 * fields 2 + call 4 + agreeFM n m + letIn +
+      loop (k + 1) 0 + loop n 0 + 2 * call 1 + 5 * word + apply 5 + pd m + ctor 2 + call 8 +
+      fields 1 + case + body
 
 /-! ## The step up -/
 
@@ -97,8 +102,9 @@ def msgAM (κ κ' m : ℕ) : ℕ :=
   ofFn (2 ^ m) (call 2 + ofFn (2 ^ κ') (2 * arrGet + word) + call 2 + novelInvEM κ') + letIn +
     ofFn (2 ^ κ) (4 * word + 2 * arrGet) + body
 
-/-- A point of `upAtF`: the low part's limbs, `Ŵ_κ` times the high part, the sum. -/
-def upE : ℕ := 4 * arrGet + 3 * ctor 2 + eMul + eAdd + arrOfList 1 + 2 * letIn
+/-- A point of `upAtF`: the low part's limbs paired, `Ŵ_κ` (into `E`) times the high part, the
+sum. -/
+def upE : ℕ := 6 * arrGet + 6 * ctor 2 + word + eMul + eAdd + arrOfList 1 + 6 * letIn
 
 /-- `upAtF ht κ κ' m R VA' high` with `L` high coefficients. -/
 def upAtFM (κ κ' m R L : ℕ) : ℕ :=
@@ -122,19 +128,24 @@ abbrev dOf (μ R i : ℕ) : ℕ := 2 ^ κOf μ R i - 1 + ℓOf μ R i
 /-- `descTraceF dec ht μ R OAs tr i`, the decoder's model `pd`, level `i`'s rows `wd i` wide. -/
 def descTraceFM (pd : ℕ → ℕ → ℕ → ℕ) (μ R : ℕ) (wd : ℕ → ℕ) : WhirTrace → ℕ → ℕ
   | .final rounds folded, i =>
-    lvCM + 4 * letIn + 3 * word + call 3 + polyDomM (NOf μ R i) folded.length +
-      loop rounds.length 0 + loop i 0 + call 3 + foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
+    lvCM + 4 * letIn + 6 * word + 12 * field + arrOfList 0 + 2 * call 3 + call 2 +
+      polyDomM (NOf μ R i) folded.length + loop rounds.length 0 + loop (i + 1) 0 + call 3 +
+      foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
       ofFn (2 ^ NOf μ R i) (arrGet + 2 * ctor 2 + arrOfList 1) + 6 * word + call 8 +
       descRevFM (pd (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) rounds.length 0 + body
   | .mid rounds high rest, i =>
-    descTraceFM pd μ R wd rest (i + 1) + call 6 + 2 * lvCM + 4 * letIn + 7 * word + 3 * case +
+    descTraceFM pd μ R wd rest (i + 1) + call 6 + 2 * lvCM + 4 * letIn + 13 * word + 3 * case +
+      14 * field + arrOfList 0 + call 2 + call 3 + call 7 +
       call 6 + upAtFM (κOf μ R i) (κOf μ R (i + 1)) (ℓOf μ R (i + 1)) (ROf μ R i) high.length +
-      loop rounds.length 0 + loop i 0 + call 3 + foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
+      loop rounds.length 0 + loop (i + 1) 0 + call 3 +
+      foldsRevM (2 ^ NOf μ R i) (wd i) rounds.length +
       6 * word + call 8 + descRevFM (pd (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) rounds.length 0 +
       closure cap + lam + body
 
-/-- The erasure decoder's model on `2^N` columns: four subsets on at most `2^N` columns. -/
-def pdE (N d m : ℕ) : ℕ := erasureDecB N m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
+/-- The erasure decoder's model on `2^N` columns: four subsets on at most `2^N` columns, the
+locator's tree of `bitLen (d + 1) (d + 1)` levels. -/
+def pdE (N d m : ℕ) : ℕ :=
+  erasureDecB N (bitLen (d + 1) (d + 1)) m (d + 1) (2 ^ N) 4 + apply 5 + capture cap
 
 /-- `descendTraceE μ R OAs tr 0`: both tables once, the descent with `erasureDecWith ht dc`. -/
 def descendTraceEM (μ R : ℕ) (wd : ℕ → ℕ) (tr : WhirTrace) : ℕ :=
@@ -151,14 +162,14 @@ theorem erasureDecWithM_le_pdE {N d m s : ℕ} (hr : numSubsets s d ≤ 4) (hs :
 
 /-! ## Closed forms -/
 
-theorem hatDomM_le (N : ℕ) : hatDomM N ≤ 1288 * 2 ^ N + 559 * N + 366 := by
+theorem hatDomM_le (N : ℕ) : hatDomM N ≤ 1288 * 2 ^ N + 559 * N + 400 := by
   have := spanArrM_le N
   unfold hatDomM
   price_norm
   omega
 
 theorem novelDomM_le (N : ℕ) : ∀ t,
-    novelDomM N t ≤ 2 ^ N * (1288 * t + 760 * 2 ^ t + 11) + 1558 * 2 ^ t + t * (559 * N + 862) + 287
+    novelDomM N t ≤ 2 ^ N * (1288 * t + 760 * 2 ^ t + 11) + 1558 * 2 ^ t + t * (559 * N + 975) + 287
   | 0 => by simp only [novelDomM]; price_norm; omega
   | t + 1 => by
     have := novelDomM_le N t
@@ -169,8 +180,8 @@ theorem novelDomM_le (N : ℕ) : ∀ t,
 
 /-- `polyDom`'s bound at `t = polyBits L`. -/
 def polyDomB (N L t : ℕ) : ℕ :=
-  2 ^ N * (1288 * t + 760 * 2 ^ t + L * (439 * L + 3211) + 1222) + 1558 * 2 ^ t +
-    t * (559 * N + 862) + 31903
+  2 ^ N * (1288 * t + 760 * 2 ^ t + L * (439 * L + 3650) + 1471) + 1558 * 2 ^ t +
+    t * (559 * N + 975) + 439 * L + 32152
 
 theorem polyDomM_le (N L : ℕ) : polyDomM N L ≤ polyDomB N L (polyBits L) := by
   have := novelDomM_le N (polyBits L)
@@ -205,7 +216,7 @@ theorem sum_halves (w : ℕ) : ∀ K, sumTo (fun k ↦ w / 2 ^ (k + 1)) K + w / 
     omega
 
 theorem foldsRevM_le (n w : ℕ) : ∀ K,
-    foldsRevM n w K + n * 2106 * (w / 2 ^ K) ≤ n * (2106 * w + 4612 * K + 505) + 590 * K + 411
+    foldsRevM n w K + n * 2106 * (w / 2 ^ K) ≤ n * (2106 * w + 4612 * K + 505) + 624 * K + 411
   | 0 => by
     simp only [foldsRevM, pow_zero, Nat.div_one]
     price_norm
@@ -221,14 +232,14 @@ theorem foldsRevM_le (n w : ℕ) : ∀ K,
     price_norm
     nlinarith
 
-theorem agreeFM_eq (n m : ℕ) : agreeFM n m = n * (1151 * 2 ^ m + 1482) + 523 := by
+theorem agreeFM_eq (n m : ℕ) : agreeFM n m = n * (1151 * 2 ^ m + 1740) + 681 := by
   unfold agreeFM
   price_norm
   ring
 
 /-- `descRevF`'s bound over `k` rounds from `m` lanes. -/
 def descRevB (pd : ℕ → ℕ) (n k m : ℕ) : ℕ :=
-  sumTo (fun j ↦ agreeFM n (m + j) + pd (m + j)) k + k * (439 * k + 1918) + 193
+  sumTo (fun j ↦ agreeFM n (m + j) + pd (m + j)) k + k * (439 * n + 439 * k + 1700) + 193
 
 theorem descRevFM_le (pd : ℕ → ℕ) (n : ℕ) : ∀ k m, descRevFM pd n k m ≤ descRevB pd n k m
   | 0, m => by simp only [descRevFM, descRevB, sumTo]; price_norm; omega
@@ -247,7 +258,7 @@ theorem descRevFM_le (pd : ℕ → ℕ) (n : ℕ) : ∀ k m, descRevFM pd n k m 
     nlinarith
 
 theorem novelInvEM_le (κ : ℕ) :
-    novelInvEM κ ≤ 1611 * 2 ^ κ + κ * (4792 * 2 ^ κ + 98218) + 2320 := by
+    novelInvEM κ ≤ 1611 * 2 ^ κ + κ * (4792 * 2 ^ κ + 98372) + 2320 := by
   have := novelInvM_le κ
   unfold novelInvEM
   price_norm
@@ -255,7 +266,7 @@ theorem novelInvEM_le (κ : ℕ) :
 
 /-- `msgA`'s bound. -/
 def msgAB (κ κ' m : ℕ) : ℕ :=
-  2 ^ m * (2179 * 2 ^ κ' + κ' * (4792 * 2 ^ κ' + 98218) + 3157) + 634 * 2 ^ κ + 603
+  2 ^ m * (2179 * 2 ^ κ' + κ' * (4792 * 2 ^ κ' + 98372) + 3157) + 634 * 2 ^ κ + 603
 
 theorem msgAM_le (κ κ' m : ℕ) : msgAM κ κ' m ≤ msgAB κ κ' m := by
   have := Nat.mul_le_mul_left (2 ^ m) (novelInvEM_le κ')
@@ -265,8 +276,8 @@ theorem msgAM_le (κ κ' m : ℕ) : msgAM κ κ' m ≤ msgAB κ κ' m := by
 
 /-- `upAtF`'s bound, `t ≥ polyBits L`. -/
 def upAtFB (κ κ' m R L t : ℕ) : ℕ :=
-  msgAB κ κ' m + polyDomB (κ + R) L t + 5954 * 2 ^ (κ + R) + 1028 * 2 ^ κ +
-    κ * (2718 * 2 ^ (κ + R) + 559 * (κ + R) + 4007) + 559 * (κ + R) + 3312
+  msgAB κ κ' m + polyDomB (κ + R) L t + 6217 * 2 ^ (κ + R) + 1028 * 2 ^ κ +
+    κ * (2718 * 2 ^ (κ + R) + 559 * (κ + R) + 4119) + 559 * (κ + R) + 3346
 
 theorem upAtFM_le (κ κ' m R L : ℕ) : upAtFM κ κ' m R L ≤ upAtFB κ κ' m R L (polyBits L) := by
   have h1 := msgAM_le κ κ' m
@@ -279,7 +290,7 @@ theorem upAtFM_le (κ κ' m R L : ℕ) : upAtFM κ κ' m R L ≤ upAtFB κ κ' m
   nlinarith
 
 /-- `foldsRev`'s bound. -/
-def foldsRevB (n w K : ℕ) : ℕ := n * (2106 * w + 4612 * K + 505) + 590 * K + 411
+def foldsRevB (n w K : ℕ) : ℕ := n * (2106 * w + 4612 * K + 505) + 624 * K + 411
 
 theorem foldsRevB_mono {n w w' K K' : ℕ} (hw : w ≤ w') (hK : K ≤ K') :
     foldsRevB n w K ≤ foldsRevB n w' K' := by
@@ -310,9 +321,9 @@ def Shaped (μ R : ℕ) (wd : ℕ → ℕ) : WhirTrace → ℕ → Prop
 /-- **Level `i`'s bound**: the step up, the final polynomial, the folds, the rounds. -/
 def levelB (μ R i : ℕ) : ℕ :=
   2 * lvCM + upAtFB (κOf μ R i) (κOf μ R (i + 1)) (ℓOf μ R (i + 1)) (ROf μ R i) 64 7 +
-    polyDomB (NOf μ R i) 64 7 + loop (ℓOf μ R i) 0 + loop i 0 +
+    polyDomB (NOf μ R i) 64 7 + loop (ℓOf μ R i) 0 + loop (i + 1) 0 +
     foldsRevB (2 ^ NOf μ R i) (2 ^ ℓOf μ R i) (ℓOf μ R i) + 638 * 2 ^ NOf μ R i +
-    descRevB (pdE (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) (ℓOf μ R i) 0 + 2000
+    descRevB (pdE (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) (ℓOf μ R i) 0 + 2700
 
 theorem descTraceFM_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i : ℕ), Shaped μ R wd tr i →
     descTraceFM pdE μ R wd tr i + sumTo (levelB μ R) i ≤
@@ -360,10 +371,10 @@ theorem descTraceFM_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i
 /-! ## Over the deployed table -/
 
 /-- **The descent's check at a shape**: the tables and the levels' bounds within
-`2^15·μ²·2^(μ+R)` and `2^18·μ²·2^μ`. -/
+`2^13·μ²·2^(μ+R)` and `2^17·μ²·2^μ`. -/
 def descentPriceOK (μ R : ℕ) : Bool :=
   let t := 131188084 + 129137545 + 2000 + sumTo (levelB μ R) (levelsOf μ R).length
-  decide (t ≤ 2 ^ 15 * μ ^ 2 * 2 ^ (μ + R)) && decide (t ≤ 2 ^ 18 * μ ^ 2 * 2 ^ μ)
+  decide (t ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R)) && decide (t ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ)
 
 /-- **Every admissible shape passes.** -/
 theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5,
@@ -374,8 +385,8 @@ theorem descentPriceOK_all : ∀ μ < Parameters.Whir.maxLogStack + 1, ∀ R < 5
 words of rows `2^ℓ_i`: `O(μ²·2^(μ+R))`. -/
 theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd : ℕ → ℕ}
     {tr : WhirTrace} (hs : Shaped μ R wd tr 0) :
-    descendTraceEM μ R wd tr ≤ 2 ^ 15 * μ ^ 2 * 2 ^ (μ + R) ∧
-      descendTraceEM μ R wd tr ≤ 2 ^ 18 * μ ^ 2 * 2 ^ μ := by
+    descendTraceEM μ R wd tr ≤ 2 ^ 13 * μ ^ 2 * 2 ^ (μ + R) ∧
+      descendTraceEM μ R wd tr ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ := by
   have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
   simp only [descentPriceOK, Bool.and_eq_true, decide_eq_true_eq] at hok
   have := descTraceFM_le tr 0 hs
@@ -384,6 +395,29 @@ theorem descendTraceEM_le {μ R : ℕ} (h : Parameters.Whir.Admissible μ R) {wd
   rw [hatTableM_eq, derivConstsM_eq]
   price_norm
   omega
+
+/-! ## The stack -/
+
+/-- A lane of `stackA` on `2^k` rows: the lane's column, its first limb, the inverse transform. -/
+def stackLaneM (k : ℕ) : ℕ :=
+  2 * closure cap + word + ofFn (2 ^ k) (arrOfList 0 + 2 * arrGet + ctor 2) + mapArr (2 ^ k) field +
+    2 * call 2 + novelInvM k + call 3 + body
+
+/-- `stackA μ VA`: the `2^6` lanes' inverse transforms, the stack's `2^μ` entries. -/
+def stackAM' (μ : ℕ) : ℕ :=
+  3 * word + ofFn (2 ^ 6) (stackLaneM (μ - 6)) +
+    ofFn (2 ^ μ) (4 * word + arrOfList 0 + 2 * arrGet) + 2 * letIn + body
+
+/-- **The stack's price**: `O(μ·2^μ)`. -/
+theorem stackAM_le' {μ : ℕ} (h : 16 ≤ μ) : stackAM' μ ≤ 2500 * μ * 2 ^ μ := by
+  obtain ⟨k, rfl⟩ : ∃ k, μ = k + 6 := ⟨μ - 6, by omega⟩
+  have hk : 2 ^ 10 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
+  have := novelInvM_le k
+  have e : 2 ^ (k + 6) = 64 * 2 ^ k := by rw [Nat.pow_add]; ring
+  unfold stackAM' stackLaneM
+  rw [e, Nat.add_sub_cancel]
+  price_norm
+  nlinarith
 
 /-! ## The models under the functions' names, for the link `f.price ≤ f.priceModel` -/
 

@@ -266,6 +266,16 @@ def nextIndex (reserved : Array Nat := #[]) : MetaM Nat := do
   let n := m.foldl (fun acc _ fs ↦ fs.foldl (fun acc f ↦ max acc (f.index + 1)) acc) 1
   return reserved.foldl (fun acc r ↦ max acc (r + 1)) n
 
+/-- The name of `f`'s next compiled chain: `LeanVM.Ram.Auto ++ f` and `c0`, `c1`, …, the first not
+yet taken. It depends only on the chains of `f` compiled before, so adding or reordering other
+functions keeps it. -/
+def chainName (f : Name) : CoreM Name := do
+  let base := `LeanVM.Ram.Auto ++ f
+  let env ← getEnv
+  let mut k := 0
+  while env.contains ((base.str s!"c{k}").str "costIdx") do k := k + 1
+  return base.str s!"c{k}"
+
 /-- An entry of the environment: the encoding of a Lean expression, or a closure `v` computing
 the Lean function `f` at the price `pf` (`hf : ∀ a…, RunsApp P v [encodeValue a…]
 (encodeValue (f a…)) (pf a…)`). -/
@@ -1425,7 +1435,7 @@ partial def compileOnDemand (ctx : Ctx) (f : Name) (e : Expr) : MetaM (Option Co
         mkLambdaFVars xs (← Core.betaReduce (mkAppN mReg (static ++ xs)))
       pure (#[m] ++ measures)
     | none => pure measures
-  let name := (`LeanVM.Ram.Auto ++ f).str s!"c{← nextIndex ctx.reserved}"
+  let name ← chainName f
   unless recursive do
     let idx ← nextIndex ctx.reserved
     return some (← withLCtx {} {} (compileFn name term idx none ctx.reserved))

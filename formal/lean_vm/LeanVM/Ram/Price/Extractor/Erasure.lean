@@ -9,16 +9,20 @@ public import LeanVM.Protocol.Whir.Fast.Erasure
 The models of `erasureDecWith ht dc` (`Protocol/Whir/Fast/{Erasure,Subsets}.lean`) on a word of
 `2^(m+1)` lanes over `2^N` columns, decoded at degree `d` on an agreement set of `s` columns:
 `numSubsets s d` subsets tried (`firstNear`), each cut out of the columns (`subsetAt`), its
-`z = d + 1` columns interpolated (`erasureInterp`: the locator's values once, `locVals`, then
-two limbs a lane, `laneLimb`, `limbInterp`), the candidate checked (`badCols`, `checkStage`).
+`z = d + 1` columns interpolated (`erasureInterp`: the locator's values once, `locVals`, its
+product tree on the `z` points with `L = ⌊log₂ z⌋ + 1` levels, then two limbs a lane, `laneLimb`,
+`limbInterp`), the candidate checked (`badCols`, `checkStage`).
 
 `scaledVals` inverts `L'` only at the zeros of `L`, the subset's `z` columns: its model takes
 that count (`limbInterp_eq`'s `L` vanishes exactly there).
 
 * `limbInterpM_le`: a limb, `(5189·N + 4178)·2^N + 47312·z + N·(559·N + 51548) + 2953`;
-* `locValsM_le`: the locator's values, `(10787·N² + 77814·N + 5855)·2^N + O(N² + z)`;
-* **`erasureDecWithM_le`**: at most `erasureDecB N m (d + 1) s (numSubsets s d)`, i.e.
-  `r·(2^(m+1)·(10378·N + 13051)·2^N + (10787·N² + 77814·N)·2^N + …)` for `r` subsets
+* `locValsM_le`: the locator's values, `locatorB L z` (`O(L²·z + L·2^L)`, `Transforms.lean`) and
+  two evaluations on `U_N` of `2^L` coefficients, `O(L·2^N)` (it was `O(N²·2^N)`, a tree on all
+  `2^N` points);
+* **`erasureDecWithM_le`**: at most `erasureDecB N L m (d + 1) s (numSubsets s d)` with
+  `L = bitLen (d + 1) (d + 1)` (`bitLen_eq`), i.e.
+  `r·(2^(m+1)·(10378·N + 13051)·2^N + locValsB N L (d + 1) + …)` for `r` subsets
   (`erasureDecB_mono`: at most `4` at the descent's thresholds, `numSubsets_le_four`).
 -/
 
@@ -45,20 +49,22 @@ def limbInterpM (N z : ℕ) : ℕ :=
 the list of the two). -/
 def laneLimbM (N : ℕ) : ℕ := ofFn (2 ^ N) (2 * arrGet + 2 * field + 2 * ctor 2 + loop 2 0) + body
 
-/-- `locVals ht dc N T` on `z` columns: the locator, its values and its derivative's. -/
-def locValsM (N z : ℕ) : ℕ :=
-  loop z word + arrOfList z + call 3 + locatorM N + ofFn (2 ^ N) arrGet +
-    2 * (call 4 + evalOnM N 0) + call 3 + novelDerivM N + ctor 2 + 3 * letIn + body
+/-- `locVals ht dc N T` on `z` columns, `L = ⌊log₂ z⌋ + 1`: the levels, the locator on the `z`
+points, its `2^L` coefficients, their values and their derivative's on `U_N`. -/
+def locValsM (N L z : ℕ) : ℕ :=
+  loop z 0 + loop 64 word + word + letIn + loop z word + arrOfList z + call 3 + locatorM L z +
+    word + ofFn (2 ^ L) arrGet + 2 * (call 4 + word + evalOnM L (N - L)) + call 3 +
+    novelDerivM L + ctor 2 + 3 * letIn + body
 
 /-- A lane of `erasureInterp`: its two limbs interpolated, the values paired. -/
-def laneM (N z : ℕ) : ℕ :=
+def interpLaneM (N z : ℕ) : ℕ :=
   2 * (call 4 + laneLimbM N + call 6 + limbInterpM N z) + 2 * letIn +
     ofFn (2 ^ N) (2 * arrGet + ctor 2)
 
-/-- `erasureInterp ht dc n N m QA T` on `z` columns: the locator's values once, the `2^(m+1)`
-lanes, the word transposed. -/
-def erasureInterpM (N m z : ℕ) : ℕ :=
-  loop z 0 + call 5 + locValsM N z + 2 * letIn + ofFn (2 ^ (m + 1)) (laneM N z) +
+/-- `erasureInterp ht dc n N m QA T` on `z` columns, `L = ⌊log₂ z⌋ + 1`: the locator's values
+once, the `2^(m+1)` lanes, the word transposed. -/
+def erasureInterpM (N L m z : ℕ) : ℕ :=
+  loop z 0 + call 5 + locValsM N L z + 2 * letIn + ofFn (2 ^ (m + 1)) (interpLaneM N z) +
     ofFn (2 ^ N) (ofFn (2 ^ (m + 1)) (2 * arrGet)) + body
 
 /-- `subsetAt cols c i` on `s` columns: `take`, `drop`, `++`, the length. -/
@@ -73,23 +79,37 @@ def badColsM (m s : ℕ) : ℕ :=
 def checkStageM (m s : ℕ) : ℕ := call 4 + badColsM m s + loop s 0 + word + case + ctor 1 + body
 
 /-- A round of `firstNear`: the subset, its interpolation, the check. -/
-def nearE (N m s z : ℕ) : ℕ :=
-  natCase + call 3 + subsetAtM s + lam + erasureInterpM N m z + call 4 + checkStageM m s + case +
+def nearE (N L m s z : ℕ) : ℕ :=
+  natCase + call 3 + subsetAtM s + lam + erasureInterpM N L m z + call 4 + checkStageM m s + case +
     word + call 7 + body
 
 /-- `firstNear` over `r` subsets of `z` columns. -/
-def firstNearM (N m s z : ℕ) : ℕ → ℕ
+def firstNearM (N L m s z : ℕ) : ℕ → ℕ
   | 0 => natCase + body
-  | r + 1 => firstNearM N m s z r + nearE N m s z
+  | r + 1 => firstNearM N L m s z r + nearE N L m s z
 
 /-- `subsetDec`: the length, the count of subsets, `firstNear`. -/
-def subsetDecM (N d m s : ℕ) : ℕ :=
-  loop s 0 + 6 * word + case + call 7 + firstNearM N m s (d + 1) (numSubsets s d) + body
+def subsetDecM (N L d m s : ℕ) : ℕ :=
+  loop s 0 + 6 * word + case + call 7 + firstNearM N L m s (d + 1) (numSubsets s d) + body
 
 /-- `erasureDecWith ht dc` on `2^N` columns: `n.log2`, the interpolator's closure,
-`subsetDec`. -/
+`subsetDec`, its subsets of `d + 1` columns with `⌊log₂ (d + 1)⌋ + 1` levels. -/
 def erasureDecWithM (N d m s : ℕ) : ℕ :=
-  loop 64 word + closure cap + call 5 + subsetDecM N d m s + body
+  loop 64 word + closure cap + call 5 + subsetDecM N ((d + 1).log2 + 1) d m s + body
+
+/-- `n.log2 + 1` for `0 < n < 2^f`, by recursion on `f` (as the kernel evaluates it). -/
+def bitLen : ℕ → ℕ → ℕ
+  | 0, _ => 0
+  | f + 1, n => if n = 0 then 0 else bitLen f (n / 2) + 1
+
+theorem bitLen_eq : ∀ {f n : ℕ}, 0 < n → n < 2 ^ f → bitLen f n = n.log2 + 1
+  | 0, n, h0, h => by simp at h; omega
+  | f + 1, n, h0, h => by
+    rw [bitLen, ite_eq_right (by omega), Nat.log2_def n]
+    rcases Nat.lt_or_ge n 2 with h2 | h2
+    · obtain rfl : n = 1 := by omega
+      cases f <;> rfl
+    · rw [ite_eq_left h2, bitLen_eq (by omega) (by rw [Nat.pow_succ] at h; omega)]
 
 /-! ## Bounds -/
 
@@ -115,68 +135,81 @@ theorem laneLimbM_eq (N : ℕ) : laneLimbM N = 1783 * 2 ^ N + 308 := by
   price_norm
   ring
 
-/-- **The locator's values** on `2^N` points, of `z` points. -/
-theorem locValsM_le (N z : ℕ) : locValsM N z ≤
-    (10787 * N * N + 77814 * N + 5855) * 2 ^ N + N * (1118 * N + 5402) + 486 * z + 4017 := by
-  have h1 := locatorM_le N
-  have h2 := novelDerivM_eq N
-  have h3 := evalOnM_le N 0
-  simp only [Nat.add_zero] at h3
-  unfold locValsM
-  price_norm
-  nlinarith
+/-- `evalOn`'s bound. -/
+def evalOnB (m R : ℕ) : ℕ :=
+  1837 * 2 ^ (m + R) + m * (1359 * 2 ^ (m + R) + 559 * (m + R) + 2439) + 1058
 
-theorem laneM_le (N z : ℕ) : laneM N z ≤
+/-- The locator's values' bound: the tree, two evaluations, the derivative. -/
+def locValsB (N L z : ℕ) : ℕ :=
+  locatorB L z + 2 * evalOnB L (N - L) + (1434 * L + 962) * 2 ^ L + 505 * 2 ^ L + 925 * z +
+    31383
+
+/-- **The locator's values** on `2^N` points, of `z` points, `L` levels. -/
+theorem locValsM_le (N L z : ℕ) : locValsM N L z ≤ locValsB N L z := by
+  have h1 := locatorM_le L z
+  have h2 := novelDerivM_eq L
+  have h3 : evalOnM L (N - L) ≤ evalOnB L (N - L) := evalOnM_le L (N - L)
+  unfold locValsM locValsB
+  rw [h2]
+  price_norm
+  omega
+
+theorem interpLaneM_le (N z : ℕ) : interpLaneM N z ≤
     (10378 * N + 12505) * 2 ^ N + 94624 * z + N * (1118 * N + 103096) + 7153 := by
   have := limbInterpM_le N z
-  unfold laneM
+  unfold interpLaneM
   rw [laneLimbM_eq]
   price_norm
   nlinarith
 
 /-- `erasureInterp`'s bound. -/
-def erasureInterpB (N m z : ℕ) : ℕ :=
+def erasureInterpB (N L m z : ℕ) : ℕ :=
   2 ^ (m + 1) * ((10378 * N + 13051) * 2 ^ N + 94624 * z + N * (1118 * N + 103096) + 7617) +
-    (10787 * N * N + 77814 * N + 6602) * 2 ^ N + N * (1118 * N + 5402) + 925 * z + 4962
+    locValsB N L z + 747 * 2 ^ N + 439 * z + 945
 
 /-- **Erasure interpolation** of `2^(m+1)` lanes on `2^N` points through `z` of them. -/
-theorem erasureInterpM_le (N m z : ℕ) : erasureInterpM N m z ≤ erasureInterpB N m z := by
-  have h1 := locValsM_le N z
-  have h2 := Nat.mul_le_mul_left (2 ^ (m + 1)) (Nat.add_le_add_right (laneM_le N z) 464)
+theorem erasureInterpM_le (N L m z : ℕ) : erasureInterpM N L m z ≤ erasureInterpB N L m z := by
+  have h1 := locValsM_le N L z
+  have h2 := Nat.mul_le_mul_left (2 ^ (m + 1)) (Nat.add_le_add_right (interpLaneM_le N z) 464)
   unfold erasureInterpM erasureInterpB
   price_norm
   nlinarith
 
 /-- A round of `firstNear`'s bound, on `s` columns. -/
-def nearB (N m s z : ℕ) : ℕ := erasureInterpB N m z + s * (3261 + 1185 * 2 ^ (m + 1)) + 2485
+def nearB (N L m s z : ℕ) : ℕ :=
+  erasureInterpB N L m z + s * (3261 + 1185 * 2 ^ (m + 1)) + 2485
 
-theorem nearE_le (N m s z : ℕ) : nearE N m s z ≤ nearB N m s z := by
-  have := erasureInterpM_le N m z
+theorem nearE_le (N L m s z : ℕ) : nearE N L m s z ≤ nearB N L m s z := by
+  have := erasureInterpM_le N L m z
   unfold nearE nearB checkStageM badColsM subsetAtM
   price_norm
   nlinarith
 
-theorem firstNearM_le (N m s z : ℕ) : ∀ r, firstNearM N m s z r ≤ r * nearB N m s z + 110
+theorem firstNearM_le (N L m s z : ℕ) :
+    ∀ r, firstNearM N L m s z r ≤ r * nearB N L m s z + 110
   | 0 => by simp only [firstNearM]; price_norm; omega
   | r + 1 => by
-    have := firstNearM_le N m s z r
-    have := nearE_le N m s z
+    have := firstNearM_le N L m s z r
+    have := nearE_le N L m s z
     rw [firstNearM, Nat.succ_mul]
     omega
 
-/-- The erasure decoder's bound: `r` subsets on `s` columns, `z = d + 1` interpolated. -/
-def erasureDecB (N m z s r : ℕ) : ℕ := r * nearB N m s z + 439 * s + 32033
+/-- The erasure decoder's bound: `r` subsets on `s` columns, `z = d + 1` interpolated, `L`
+levels. -/
+def erasureDecB (N L m z s r : ℕ) : ℕ := r * nearB N L m s z + 439 * s + 32033
 
 /-- **The erasure decoder** on `2^N` columns, at degree `d`, on `s` columns. -/
 theorem erasureDecWithM_le (N d m s : ℕ) :
-    erasureDecWithM N d m s ≤ erasureDecB N m (d + 1) s (numSubsets s d) := by
-  have := firstNearM_le N m s (d + 1) (numSubsets s d)
+    erasureDecWithM N d m s ≤
+      erasureDecB N (bitLen (d + 1) (d + 1)) m (d + 1) s (numSubsets s d) := by
+  have := firstNearM_le N ((d + 1).log2 + 1) m s (d + 1) (numSubsets s d)
+  rw [bitLen_eq (by omega) (Nat.lt_two_pow_self)]
   unfold erasureDecWithM subsetDecM erasureDecB
   price_norm
   omega
 
-theorem erasureDecB_mono {N m z s s' r r' : ℕ} (hs : s ≤ s') (hr : r ≤ r') :
-    erasureDecB N m z s r ≤ erasureDecB N m z s' r' := by
+theorem erasureDecB_mono {N L m z s s' r r' : ℕ} (hs : s ≤ s') (hr : r ≤ r') :
+    erasureDecB N L m z s r ≤ erasureDecB N L m z s' r' := by
   unfold erasureDecB nearB
   gcongr
 

@@ -10,14 +10,15 @@ The models (`AsmKit.lean`) of `AS/Fast/Sponge.lean` and of the statement's helpe
 `seedInput`). A model reads shapes only, so an absorption pays a duplex whether its pending list
 is full or not, and a match its dearer branch.
 
-* `duplexM`, about `2^19`: `duplexInput` recomputes `pendingLanes` for each rate lane
-  (`duplexInput.fast` would not);
-* `absorbBlockM`, about `2^22.1`: `littleEndianLane` walks the block's list to each of its
-  bytes, `Σ_{i<17} 8·(8i + 8)` cells;
-* **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^22.2` per instruction
-  (about a block of `136` bytes) and `2^22.3`;
+* `duplexM`, about `2^16`: `duplexInputD` builds the waiting scalars' lanes once, as an array
+  (`duplexInput` rebuilt them for each rate lane, `2^19`);
+* `absorbBlockM`, about `2^17.5`: the block's lanes in one walk (`blockLanes`), as an array
+  (`littleEndianLane` walked the block's list to each of its bytes, `Σ_{i<17} 8·(8i + 8)` cells,
+  `2^22.1`); a whole block is read off the data, not cut off it (`absorbWithD`);
+* **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^19` per instruction
+  (about a block of `136` bytes) and `2^19.4`;
 * **`bytecodeWordsM_le`**: `2^14.6` per instruction and `2^14.9`;
-* **`skelReplayM_le`**: `2^20` per operation, at most `64` roots (`sponge_eq`).
+* **`skelReplayM_le`**: `2^17.4` per operation, at most `64` roots (`sponge_eq`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -29,12 +30,14 @@ open LeanVM.Ram.Price
 /-! ## The duplex -/
 
 /-- `pendingLanes`: at most `rateScalars = 4` scalars, four lanes each, the lists appended. -/
-def pendingLanesM : ℕ := call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + body
+def pendingLanesM : ℕ :=
+  call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
-/-- `duplexInput sp`: per lane, the test, then `pendingLanes` recomputed and walked, or the
-state's lane. -/
+/-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
+entry or the state's lane. -/
 def duplexInputM : ℕ :=
-  call 1 + 2 * field + ofFn 25 (word + case + call 1 + pendingLanesM + nth 16 + laneM) + body
+  call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
+    ofFn 25 (word + case + get + laneM) + body
 
 /-- `challengeOf`: two lanes, two conversions, the pair. -/
 def challengeOfM : ℕ := call 1 + 2 * laneM + 2 * word + ctor 2 + body
@@ -62,13 +65,24 @@ def absorbNonceM : ℕ :=
 /-- `wordBytes w`: eight shifts, products and conversions. -/
 def wordBytesM : ℕ := call 1 + range 8 + loop 8 (5 * word) + body
 
-/-- `littleEndianLane bytes i`: per byte, the walk to it, a conversion, a shift, an `or`. -/
-def leLaneM (i : ℕ) : ℕ := call 2 + range 8 + loop 8 (nth (8 * i + 7) + 8 * word) + body
+/-- `leWordGo n bs k acc`, `n` rounds: the byte matched, a conversion, its shift by `8k`, the
+`or`, the next position. -/
+def leWordGoM : ℕ → ℕ
+  | 0 => natCase + body
+  | n + 1 => leWordGoM n + (natCase + case + fields 2 + 5 * word + call 4 + body)
 
-/-- `absorbBlockD d state block`: per lane, a lane, and below `17` a word of the block, then the
-lookup. -/
+/-- `blockLanes n bs`: per lane a word of eight bytes, eight bytes dropped. -/
+def blockLanesM : ℕ → ℕ
+  | 0 => natCase + body
+  | n + 1 => blockLanesM n + (natCase + call 4 + leWordGoM 8 + nth 8 + ctor 2 + call 2 + body)
+
+/-- `blockInput state lane`: per lane the test, the state's lane, below `17` the block's (its
+closure applied, an entry) and the `xor`. -/
+def blockInputM : ℕ := call 2 + ofFn 25 (word + case + laneM + lam + get + body + word) + body
+
+/-- `absorbBlockD d state block`: the block's lanes once, as an array, the input, the lookup. -/
 def absorbBlockM : ℕ :=
-  call 3 + ofFnF 25 (fun i ↦ 2 * word + case + laneM + if i < 17 then leLaneM i else 0) +
+  call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + closure 1 + call 2 + blockInputM +
     call 2 + gFwd + body
 
 /-- `padBlock rem`, at most `135` bytes: its length, the zeros, the append, two `modify`s. -/
@@ -77,8 +91,7 @@ def padBlockM : ℕ := call 1 + 6 * loop 136 word + 4 * word + body
 /-- `absorbWithD d n state data`. -/
 def absorbWithM : ℕ → ℕ
   | 0 => natCase + call 1 + padBlockM + call 3 + absorbBlockM + body
-  | n + 1 => absorbWithM n +
-      (natCase + nth 136 + call 3 + absorbBlockM + opt + nth 136 + call 4 + body)
+  | n + 1 => absorbWithM n + (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body)
 
 /-- `keccak256D d data` on `D` bytes. -/
 def keccak256M (D : ℕ) : ℕ :=
@@ -140,14 +153,14 @@ theorem skelReplayM_eq (n r : ℕ) : skelReplayM n r = n * skelOpM r +
   rec_eq (f := (skelReplayM · r)) (fun _ ↦ rfl) _
 
 theorem absorbWithM_eq (n : ℕ) : absorbWithM n =
-    n * (natCase + nth 136 + call 3 + absorbBlockM + opt + nth 136 + call 4 + body) +
+    n * (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body) +
       (natCase + call 1 + padBlockM + call 3 + absorbBlockM + body) :=
   rec_eq (fun _ ↦ rfl) _
 
 /-! ### The seed -/
 
 /-- A block of the seed's absorption. -/
-def seedBlockM : ℕ := natCase + nth 136 + call 3 + absorbBlockM + opt + nth 136 + call 4 + body
+def seedBlockM : ℕ := natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body
 
 /-- The seed's price per instruction: its `16` words' bytes, `128` of the message, a block. -/
 def seedPerM : ℕ := seedBlockM + 16 * (toBytesM + nth 8 + step) + 128 * step
@@ -205,10 +218,10 @@ theorem skelReplayM_le (n r : ℕ) (hr : r ≤ 64) :
   have := Nat.mul_le_mul_left n (skelOpM_mono hr)
   omega
 
-/-- The models at `A = 3`: a duplex about `2^19`, a block `2^22.1`, the seed `2^22.2` per
-instruction, a replay operation `2^20`. -/
-theorem sponge_eq : duplexM = 520287 ∧ absorbBlockM = 4535480 ∧ seedPerM = 4923609 ∧
-    seedBaseM = 5017588 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM 64 = 1081198 := by
+/-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
+instruction, a replay operation `2^17.4`. -/
+theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 182695 ∧ seedPerM = 510432 ∧
+    seedBaseM = 664803 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM 64 = 170082 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end

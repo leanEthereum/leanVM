@@ -49,7 +49,7 @@ info: xmssRunC.price_succ : ∀ (rd : Reader) (prd : K → FnId) (step x : K) (k
   xmssRunC.price rd prd step x (k + 1) =
     LeanVM.Ram.Price.op PrimitiveOperation.equal (k + 1) 0 +
                         LeanVM.Ram.Price.op PrimitiveOperation.truncatedSubtract (k + 1) 1 +
-                        LeanVM.Ram.Auto.LeanVM.Cost.Decoder.xmssAtK.c24.price rd prd x +
+                        LeanVM.Ram.Auto.LeanVM.Cost.Decoder.xmssAtK.c0.price rd prd x +
                         LeanVM.Ram.Price.call 2 +
                       LeanVM.Ram.Price.kMul +
                     LeanVM.Ram.Price.body +
@@ -78,11 +78,11 @@ info: decStmtC.costSpec : ∀ (P : MachineProgram),
 #check @decStmtC.costSpec
 /--
 info: whirTabsC.price_eq : whirTabsC.price =
-  LeanVM.Ram.Auto.LeanVM.Guest.Fast.gLanes.c37.price + LeanVM.Ram.Price.call 0 +
-                  LeanVM.Ram.Auto.LeanVM.Guest.Fast.osWordsTab.c38.price +
+  LeanVM.Ram.Auto.LeanVM.Guest.Fast.gLanes.c0.price + LeanVM.Ram.Price.call 0 +
+                  LeanVM.Ram.Auto.LeanVM.Guest.Fast.osWordsTab.c0.price +
                 LeanVM.Ram.Price.call 0 +
               LeanVM.Ram.Price.arrOfList osWordsTab.length +
-            LeanVM.Ram.Auto.LeanVM.Guest.Fast.osCallsTab.c39.price +
+            LeanVM.Ram.Auto.LeanVM.Guest.Fast.osCallsTab.c0.price +
           LeanVM.Ram.Price.call 0 +
         LeanVM.Ram.Price.arrOfList osCallsTab.length +
       LeanVM.Ram.Price.ctor 3 +

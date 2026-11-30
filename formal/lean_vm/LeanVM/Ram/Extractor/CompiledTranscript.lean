@@ -5,8 +5,8 @@ public import LeanVM.Ram.Extractor.CompiledDecode
 /-!
 # The fast extractor compiled: the transcript's index
 
-`AS/Fast/Nodes.lean`: the replay of the transcript with its paths in the dictionary, then the
-index of their evaluations (`transcriptIndexN`), and the preimage lookup (`preimageInN`).
+`AS/Fast/{Replay,Preimage}.lean`: the replay of the transcript with its paths in the dictionary,
+then the index of their evaluations (`transcriptIndexD`), and the preimage lookup (`preimageInD`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -18,9 +18,9 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 @[expose] public section
 
-ram_compile transcriptIndexNC := transcriptIndexN
+ram_compile transcriptIndexDC := transcriptIndexD
 
-ram_compile preimageInNC := preimageInN
+ram_compile preimageInDC := preimageInD
 
 end
 

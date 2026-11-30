@@ -29,9 +29,9 @@ the degree (`getD_eq_zero_of_degree_lt`).
   product's degree is below `2^k`.
 
 The forward transform's twiddles come from the table `ht` of `Ŵ_c(e_m)`, an argument built once
-by the caller (`Prover.hatAt` rebuilds `hatTable` on every compiled call): `Ŵ_c` is additive and
-`x_p = Σ_{b ∈ bits p} e_b`, so its values come from its row by doubling, one addition a point
-(`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems are stated at `ht = hatTable`.
+by the caller (in the RAM cost model, `Prover.hatAt` rebuilds `hatTable` on every call): `Ŵ_c`
+is additive and `x_p = Σ_{b ∈ bits p} e_b`, so its values come from its row by doubling, one
+addition a point (`spanArr`, `nttTwiddlesF`, `nttTwiddlesF_eq`). The theorems are stated at `ht = hatTable`.
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -274,12 +274,6 @@ def evalOn (ht : Array (Array K)) (m R : ℕ) (c : Array K) : Array K :=
 theorem size_evalOn (ht : Array (Array K)) (m R : ℕ) (c : Array K) :
     (evalOn ht m R c).size = 2 ^ (m + R) :=
   Enc.size_ntt_go _ _ _ _ _ Array.size_ofFn
-
-/-- A sum over the cube is the sum over the integers below `2^κ`. -/
-theorem sum_cube_eq_range {κ : ℕ} (f : ℕ → K) :
-    ∑ u : Fin κ → Bool, f (bitsToNat u) = ∑ j ∈ range (2 ^ κ), f j := by
-  rw [← Fin.sum_univ_eq_sum_range]
-  exact Fintype.sum_equiv (bitsEquiv κ) _ _ fun u ↦ by rw [bitsEquiv_val]
 
 /-- **The forward transform evaluates**: entry `p` of `evalOn m R c` is `P_c(x_p)`. -/
 theorem evalOn_getD {m R : ℕ} (hm : m + R ≤ 64) {c : Array K} (hc : c.size ≤ 2 ^ m) {p : ℕ}

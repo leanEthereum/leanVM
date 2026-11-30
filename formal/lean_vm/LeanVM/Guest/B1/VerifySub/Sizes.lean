@@ -9,13 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.B1.Common.Run
-import LeanVM.ToMathlib.List
+import LeanVM.Facts.Layout
 
 /-!
 # The sizes and the layout's logarithms
 
-* `stackOffsets_snd`: `stack_offsets`' log-size is `log2Ceil` of the blocks' total, whatever their
-  order (the merge sort permutes the blocks).
 * `stackLog_eq`, `logBytecode_eq`: the layout's stack log-size and bytecode log-size, for the
   guest's bytecode of `2^23` words.
 * `pushDepth_eq`: the push side's bus cube is `log2Ceil` of the sum of `2^κ` over the guest's
@@ -30,25 +28,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
-
-/-! ## `stack_offsets` -/
-
-theorem placed_snd (sz : ℕ → ℕ) : ∀ (l : List ℕ) (acc : List ℕ × ℕ),
-    (l.foldl (fun (acc : List ℕ × ℕ) i ↦ (acc.1.set i acc.2, acc.2 + 2 ^ sz i)) acc).2 =
-      acc.2 + (l.map fun i ↦ 2 ^ sz i).sum
-  | [], acc => by simp
-  | i :: l, acc => by
-    rw [List.foldl_cons, placed_snd sz l, List.map_cons, List.sum_cons]
-    simp only
-    omega
-
-/-- **`stack_offsets`' log-size** is `log2Ceil` of the blocks' total. -/
-theorem stackOffsets_snd (sizes : List ℕ) :
-    (stackOffsets sizes).2 = log2Ceil ((sizes.map (2 ^ ·)).sum) := by
-  unfold stackOffsets
-  simp only
-  rw [placed_snd, zero_add, ((List.mergeSort_perm _ _).map _).sum_eq,
-    List.map_range_getD sizes 0 (2 ^ ·)]
 
 /-! ## The layout's logarithms -/
 

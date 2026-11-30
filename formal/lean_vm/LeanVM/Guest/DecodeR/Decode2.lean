@@ -150,12 +150,11 @@ end Witness
 
 /-! ## The decoder -/
 
-/-- **The fast decoder, its readers off the sites** (`decodeR`): the lane table, the replay
-filing the entries, then the readers, the dictionary an argument of each. -/
+/-- **The fast decoder, its readers off the sites** (`decodeR`): the tables, the replay filing
+the entries, then the readers, the dictionary an argument of each. -/
 noncomputable def decodeR2 (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
-  let d := powTableD tagLanes d (2 ^ max κ prog.logSize) 0 1
-  let d := replayR dl₀ prog L S d Registers.initial
+  let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
   ⟨decSeedR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
 
 /-- **On a lane table of at most `2^63` powers, `decodeR2` is `decodeR`.** -/
@@ -166,7 +165,8 @@ theorem decodeR2_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tag
   have hN : 2 ^ max κ prog.logSize ≤ 2 ^ 64 - 1 := by
     have := Nat.pow_le_pow_right (show 0 < 2 by omega) (show max κ prog.logSize ≤ 63 by omega)
     omega
-  have hd := powsOK_replayR dl₀ prog L S Registers.initial (powTable_ok hl he hN).1
+  obtain ⟨h0, hc0, -⟩ := tablesR_ok hl he hN
+  have hd := (tables_replayR dl₀ prog L genPows S Registers.initial h0 hc0).1
   unfold decodeR2 decodeR
   dsimp only
   rw [decSeedR_eq, decStmtR_eq (dlR_spec hd hN hdl), decWitR_eq (dlR_spec hd hN hdl)]

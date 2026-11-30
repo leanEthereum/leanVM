@@ -24,7 +24,9 @@ The bounds, `N = m + R`:
 * `interpM_le`: `interp m ≤ m·(2396·2^m + 49109) + 662`;
 * `mulOnM_le`: `mulOn k ≤ 3146·2^k + k·(5114·2^k + 559·k + 53116) + 2742`;
 * `novelDerivM_eq`: `novelDeriv m = (1434·m + 962)·2^m + 365`;
-* `locatorM_le`: `locator L ≤ L·(2^L·(73662 + 10787·L) + 524) + 714·2^L + 620`.
+* `locatorM_le`: `locator` on `s` points with `L` levels at most `locatorB L s`, a sum over the
+  levels: level `t` multiplies only the pairs whose right node holds a point, at most
+  `s / 2^(t+1) + 1` products on `U_{t+2}`, so `O(L²·s + L·2^L)` in all (it was `O(L²·2^L)`).
 
 Before the tables were hoisted, `hatAt` rebuilt `hatTable` for every twiddle (`hatAtM_eq`,
 `2^27` a twiddle) and `novelDeriv` rebuilt `derivConsts` on every call.
@@ -164,17 +166,19 @@ def leafE : ℕ := word + case + arrGet + 2 * ctor 2 + arrOfList 2
 /-- `locLeaves L pts`: `2^L` leaves. -/
 def locLeavesM (L : ℕ) : ℕ := word + ofFn (2 ^ L) leafE + body
 
-/-- `locLevel ht t ps` on `p` nodes: `p / 2` products on `U_{t+2}`. -/
-def locLevelM (t p : ℕ) : ℕ :=
-  arrSize + word + ofFn (p / 2) (5 * word + 2 * arrGet + call 4 + mulOnM (t + 2)) + body
+/-- `locLevel ht s t ps` on `p` nodes of a tree on `s` points: per pair its left node and the
+test, and where the right node holds a point, its product on `U_{t+2}`. -/
+def locLevelM (s t p : ℕ) : ℕ :=
+  arrSize + word + ofFnF (p / 2) (fun i ↦ 6 * word + arrGet + letIn + case +
+    if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0) + body
 
-/-- `locTree ht L pts t`: level `t` has `2^(L-t)` nodes (`LevelInv`). -/
-def locTreeM (L : ℕ) : ℕ → ℕ
+/-- `locTree ht L pts t` on `s` points: level `t` has `2^(L-t)` nodes (`LevelInv`). -/
+def locTreeM (L s : ℕ) : ℕ → ℕ
   | 0 => call 2 + locLeavesM L + natCase + body
-  | t + 1 => locTreeM L t + call 4 + locLevelM t (2 ^ (L - t)) + natCase + body
+  | t + 1 => locTreeM L s t + call 4 + arrSize + locLevelM s t (2 ^ (L - t)) + natCase + body
 
-/-- `locator ht L pts`: the tree's root. -/
-def locatorM (L : ℕ) : ℕ := call 4 + locTreeM L L + arrGet + body
+/-- `locator ht L pts` on `s` points: the tree's root. -/
+def locatorM (L s : ℕ) : ℕ := call 4 + locTreeM L s L + arrGet + body
 
 /-! ## The tables' prices -/
 
@@ -318,50 +322,79 @@ theorem novelDerivM_eq (m : ℕ) : novelDerivM m = (1434 * m + 962) * 2 ^ m + 36
   price_norm
   ring
 
-theorem locTreeM_zero (L : ℕ) : locTreeM L 0 = 714 * 2 ^ L + 485 := by
+theorem locTreeM_zero (L s : ℕ) : locTreeM L s 0 = 714 * 2 ^ L + 485 := by
   simp only [locTreeM, locLeavesM, leafE]
   price_norm
   ring
 
-/-- A level of the product tree. -/
-theorem locLevel_le {L t : ℕ} (ht : t < L) : 179 + locLevelM t (2 ^ (L - t)) ≤
-    2 ^ L * (73662 + 10787 * L) + 524 := by
-  set y := 2 ^ (L - (t + 1))
-  have hp : 2 ^ (L - t) / 2 = y := by
-    rw [show L - t = L - (t + 1) + 1 by omega, Nat.pow_succ, Nat.mul_div_cancel _ two_pos]
-  have hy4 : y * 2 ^ (t + 2) = 2 * 2 ^ L := by
-    rw [← Nat.pow_add, ← Nat.pow_succ']; congr 1; omega
-  have ht2 : t + 2 ≤ 2 ^ (t + 1) := by
-    have := Nat.lt_two_pow_self (n := t + 1); omega
-  have hty : (t + 2) * y ≤ 2 ^ L := by
-    calc (t + 2) * y ≤ 2 ^ (t + 1) * y := Nat.mul_le_mul_right _ ht2
-      _ = 2 ^ L := by rw [← Nat.pow_add]; congr 1; omega
-  have hy : y ≤ 2 ^ L := Nat.pow_le_pow_right two_pos (by omega)
-  have hM := Nat.mul_le_mul_left y (mulOnM_le (t + 2))
-  have hL : (t + 2) * (y * 2 ^ (t + 2)) ≤ (L + 1) * (2 * 2 ^ L) := by
-    rw [hy4]; exact Nat.mul_le_mul_right _ (by omega)
-  have hL2 : (t + 2) * ((t + 2) * y) ≤ (L + 1) * 2 ^ L :=
-    Nat.mul_le_mul (by omega) hty
-  unfold locLevelM
-  rw [hp]
+/-- `mulOn`'s bound. -/
+def mulOnB (k : ℕ) : ℕ := 3146 * 2 ^ k + k * (5114 * 2 ^ k + 559 * k + 53116) + 2742
+
+/-- The pairs `i < n` whose right node holds a point: at most `s / 2^(t+1) + 1`. -/
+theorem sumTo_ite_le (s t M : ℕ) : ∀ n,
+    sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then M else 0) n ≤ min n (s / 2 ^ (t + 1) + 1) * M
+  | 0 => by simp [sumTo]
+  | n + 1 => by
+    have ih := sumTo_ite_le s t M n
+    simp only [sumTo]
+    split_ifs with h
+    · have h2 : n * 2 ^ (t + 1) < s :=
+        calc n * 2 ^ (t + 1) = 2 * n * 2 ^ t := by ring
+          _ ≤ (2 * n + 1) * 2 ^ t := Nat.mul_le_mul_right _ (by omega)
+          _ < s := h
+      have : n < s / 2 ^ (t + 1) + 1 := by
+        have := (Nat.le_div_iff_mul_le (Nat.two_pow_pos (t + 1))).mpr h2.le
+        omega
+      rw [Nat.min_eq_left (by omega : n ≤ _)] at ih
+      rw [Nat.min_eq_left (by omega : n + 1 ≤ _), Nat.succ_mul]
+      omega
+    · have := Nat.mul_le_mul_right M
+        (min_le_min_right (s / 2 ^ (t + 1) + 1) (Nat.le_add_right n 1))
+      omega
+
+/-- Level `t`'s bound, `p` nodes, `s` points. -/
+def locLevelB (s t p : ℕ) : ℕ :=
+  p / 2 * 678 + (s / 2 ^ (t + 1) + 1) * (arrGet + call 4 + mulOnB (t + 2)) + 345
+
+theorem locLevelM_le (s t p : ℕ) : locLevelM s t p ≤ locLevelB s t p := by
+  have hs := sumTo_ite_le s t (arrGet + call 4 + mulOnM (t + 2)) (p / 2)
+  have hm : mulOnM (t + 2) ≤ mulOnB (t + 2) := mulOnM_le (t + 2)
+  have hsum : sumTo (fun i ↦ 6 * word + arrGet + letIn + case +
+      (if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0) + step) (p / 2) =
+      p / 2 * (6 * word + arrGet + letIn + case + step) +
+        sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0)
+          (p / 2) := by
+    rw [← sumTo_const (6 * word + arrGet + letIn + case + step) (p / 2), ← sumTo_add]
+    exact congrArg (sumTo · _) (funext fun i ↦ by omega)
+  have hmin := Nat.mul_le_mul_right (arrGet + call 4 + mulOnM (t + 2))
+    (Nat.min_le_right (p / 2) (s / 2 ^ (t + 1) + 1))
+  have hM := Nat.mul_le_mul_left (s / 2 ^ (t + 1) + 1) (Nat.add_le_add_left hm (arrGet + call 4))
+  unfold locLevelM locLevelB ofFnF loopF
+  rw [hsum]
   price_norm
-  nlinarith
+  omega
 
-theorem locTreeM_le {L : ℕ} : ∀ t ≤ L, locTreeM L t ≤
-    t * (2 ^ L * (73662 + 10787 * L) + 524) + 714 * 2 ^ L + 485
-  | 0, _ => by rw [locTreeM_zero]; omega
-  | t + 1, h => by
-    have := locTreeM_le (L := L) t (by omega)
-    have := locLevel_le (L := L) (t := t) (by omega)
-    rw [locTreeM]
+/-- The tree's bound to level `t`. -/
+def locTreeB (L s : ℕ) : ℕ → ℕ
+  | 0 => 714 * 2 ^ L + 485
+  | t + 1 => locTreeB L s t + locLevelB s t (2 ^ (L - t)) + 194
+
+theorem locTreeM_le (L s : ℕ) : ∀ t, locTreeM L s t ≤ locTreeB L s t
+  | 0 => (locTreeM_zero L s).le
+  | t + 1 => by
+    have := locTreeM_le L s t
+    have := locLevelM_le s t (2 ^ (L - t))
+    simp only [locTreeM, locTreeB]
     price_norm
-    nlinarith
+    omega
 
-/-- **The locator** of at most `2^L` points by the product tree: `O(L²·2^L)`. -/
-theorem locatorM_le (L : ℕ) :
-    locatorM L ≤ L * (2 ^ L * (73662 + 10787 * L) + 524) + 714 * 2 ^ L + 620 := by
-  have := locTreeM_le L le_rfl
-  unfold locatorM
+/-- The locator's bound: `L` levels on `s` points. -/
+def locatorB (L s : ℕ) : ℕ := locTreeB L s L + 135
+
+/-- **The locator** of `s` points by the product tree of `L` levels. -/
+theorem locatorM_le (L s : ℕ) : locatorM L s ≤ locatorB L s := by
+  have := locTreeM_le L s L
+  unfold locatorM locatorB
   price_norm
   omega
 

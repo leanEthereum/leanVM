@@ -14,14 +14,15 @@ prices are the other agent's, parameters here with their bounds: the forward ind
 transform `inv` `stackA` runs `64` times (`novelInv (μ - 6)`, `interp_le`'s bound).
 
 **`extractM_le`**: on a shape the verifier admits (`Shape.Admitted`),
-`extractM ≤ 2^38 + C₀ + (C + 2^17)·μ²·2^μ + (C₁ + 2^21)·N`. Per part (`A = 3`):
+`extractM ≤ 2^35 + C₀ + (C + 2^15)·μ²·2^μ + (C₁ + 2^17)·N`. Per part (`A = 3`):
 
-* the run `2^23.2` per step, at most `2^μ` steps;
-* the seed `2^22.2` per instruction, the bytecode's words `2^14.6`, at most `2^(μ-1)`;
-* the words `2^21.6` per leaf and `2^15.75` per leaf word, at most `2^μ` and `2^(μ+5)`;
+* the run `2^21.3` per step, at most `2^μ` steps;
+* the seed `2^19` per instruction, the bytecode's words `2^14.6`, at most `2^(μ-1)`;
+* the words `2^20.9` per leaf and `2^15.1` per leaf word, at most `2^μ` and `2^(μ+5)`;
 * `stackA` `64·inv` and `2^10.8` per stack word;
-* the transcript's index `2^20.6` per query;
-* the skeleton's replay `2^20` per operation, at most `2^17`: `2^37`, most of the constant.
+* the transcript's index `2^16.6` per query;
+* the skeleton's replay `2^17.4` per operation, at most `2^17`: `2^34.4`, most of the
+  constant.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -89,8 +90,8 @@ seed, both replays, both decoders, the finish. -/
 def extractM (s : Shape) (fwd desc inv : ℕ) : ℕ :=
   gTables + 3 * letIn + call 2 + fwd + letIn + call 1 + bytecodeWordsM s.ℓ + letIn + pubDigestM +
     call 3 + seedM s.ℓ + opt + startStateM + call 3 + gSkel + skelReplayM s.sizesOps s.roots +
-    opt + gDecSizes + opt + call 3 + skelReplayM s.bodyOps s.roots + opt + gDecBody + opt +
-    call 12 + finishM s desc inv + field + body
+    opt + (gDecSizes + 439 * (16 * 2 ^ s.ℓ)) + opt + call 3 + skelReplayM s.bodyOps s.roots +
+    opt + gDecBody + opt + call 12 + finishM s desc inv + field + body
 
 /-- The shapes the verifier admits, as the models need them: the stack holds the memory, the
 bytecode and the step cap (`logMemory_lt_stackLog`, `logBytecode_lt_stackLog`,
@@ -139,9 +140,9 @@ theorem stackAM_le {μ : ℕ} (hμ : 6 ≤ μ) (inv : ℕ) :
 /-- The constants the total reads. -/
 theorem extract_atoms : call 1 = 33 ∧ call 2 = 45 ∧ call 3 = 57 ∧ call 6 = 93 ∧ call 12 = 165 ∧
     letIn = 12 ∧ opt = 53 ∧ field = 18 ∧ num = 24 ∧ pow2 = 22 ∧ case = 29 ∧ ctor 1 = 25 ∧
-    ctor 2 = 37 ∧ body = 25 ∧ gLvC = 2 ^ 16 ∧ gTables = 2 ^ 28 ∧ gSkel = 2 ^ 27 ∧
-    gDecSizes = 2 ^ 20 ∧ gDecBody = 2 ^ 27 ∧ pubDigestM = 1172 ∧ startStateM = 216 ∧
-    capRootM = 207 ∧ rootM = 132108 ∧ stackPerM = 1808 ∧ stackBaseM = 75628 := by
+    ctor 2 = 37 ∧ body = 25 ∧ gLvC = 2 ^ 19 ∧ gTables = 2 ^ 28 ∧ gSkel = 2 ^ 29 ∧
+    gDecSizes = 2 ^ 29 ∧ gDecBody = 2 ^ 29 ∧ pubDigestM = 1172 ∧ startStateM = 216 ∧
+    capRootM = 207 ∧ rootM = 1049612 ∧ stackPerM = 1808 ∧ stackBaseM = 75628 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
     rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
@@ -151,7 +152,7 @@ theorem extractM_le {s : Shape} (hs : s.Admitted) {fwd desc inv C C₁ C₀ : �
     (hfwd : fwd ≤ C₁ * s.queries + C₀) (hdesc : desc ≤ C * s.μ ^ 2 * 2 ^ s.μ)
     (hinv : inv ≤ (2059 + 1209 * (s.μ - 6)) * 2 ^ (s.μ - 6) + 49530 * (s.μ - 6) + 1081) :
     extractM s fwd desc inv ≤
-      2 ^ 38 + C₀ + (C + 2 ^ 17) * s.μ ^ 2 * 2 ^ s.μ + (C₁ + 2 ^ 21) * s.queries := by
+      2 ^ 35 + C₀ + (C + 2 ^ 15) * s.μ ^ 2 * 2 ^ s.μ + (C₁ + 2 ^ 17) * s.queries := by
   obtain ⟨μ, κ, ℓ, S, N, P, r, n₁, n₂, rs⟩ := s
   obtain ⟨hμ, hκ, hℓ, hS, hP, hr, hn, hrs, hlc, hlw, hcc, hcw⟩ := hs
   dsimp only at *
@@ -185,6 +186,7 @@ theorem extractM_le {s : Shape} (hs : s.Admitted) {fwd desc inv C C₁ C₀ : �
   generalize 2 ^ ℓ = a at *
   generalize 2 ^ κ = b at *
   have h₁ : 10 * y ≤ m * y := Nat.mul_le_mul_right y (by omega)
+  have h₂ : 10 * (m * y) ≤ m * (m * y) := Nat.mul_le_mul_right _ (by omega)
   ring_nf at *
   omega
 end

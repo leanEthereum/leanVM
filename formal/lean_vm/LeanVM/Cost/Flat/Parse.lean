@@ -3,6 +3,7 @@ module
 public import Statement.LeanVmGuest
 public import LeanVM.Cost.Rules
 import LeanVM.Parameters.Field
+import LeanVM.Facts.Encode
 
 /-!
 # Parsers of the statement's flat encodings
@@ -300,8 +301,8 @@ instance : Parse (Option α) where
     cases o with
     | none => simp [parseOption, nat_at (n := 0) h, Machine.encode]
     | some x =>
-      simp only [parseOption, tag_nat (t := 1) rfl h, bindP_some]
-      exact tag_map _ x rfl rfl h
+      simp only [parseOption, tag_nat (Machine.encode_some x) h, bindP_some]
+      exact tag_map _ x (Machine.encode_some x) rfl h
 
 /-- A vector of `n` values. -/
 def parseVector (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Vector α n × ℕ) :=
@@ -311,8 +312,7 @@ def parseVector (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Vector α n × ℕ
 instance {n : ℕ} : Parse (Vector α n) where
   parse := parseVector n
   parse_encode := ofAt fun v A i h ↦ by
-    change At A i (v.toList.flatMap Machine.encode) at h
-    change _ = some (v, i + (v.toList.flatMap Machine.encode).length)
+    rw [Machine.encode_vector] at h ⊢
     have hm := many_at h
     rw [Vector.length_toList] at hm
     simp only [parseVector, hm, bindP_some, Vector.length_toList, dite_true]
@@ -326,8 +326,7 @@ instance {n : ℕ} : Parse (Fin n → α) where
   parse := parseFn n
   parse_encode := ofAt fun f A i h ↦ by
     have e : Machine.encode f = Machine.encode (Vector.ofFn f) := by
-      change (List.ofFn f).flatMap Machine.encode = (Vector.ofFn f).toList.flatMap Machine.encode
-      rw [Vector.toList_ofFn]
+      rw [Machine.encode_fun, Machine.encode_vector, Vector.toList_ofFn]
     rw [e] at h ⊢
     simp only [parseFn, map_at _ h]
     congr 2
@@ -438,22 +437,27 @@ instance : Parse LeanIsaInstruction where
     cases ins with
     | xor x y z =>
       simp only [parseInstruction, tag_nat (t := 0) rfl h, bindP_some]
-      exact tag_map _ ((x, y), z) rfl rfl h
+      exact tag_map (t := 0) _ ((x, y), z)
+        (by simp only [Machine.encode_xor, Machine.encode_prod, List.append_assoc]) rfl h
     | mulNative x y z =>
       simp only [parseInstruction, tag_nat (t := 1) rfl h, bindP_some]
-      exact tag_map _ ((x, y), z) rfl rfl h
+      exact tag_map (t := 1) _ ((x, y), z)
+        (by simp only [Machine.encode_mulNative, Machine.encode_prod, List.append_assoc]) rfl h
     | setConstant o c =>
       simp only [parseInstruction, tag_nat (t := 2) rfl h, bindP_some]
       exact tag_map _ (o, c) rfl rfl h
     | deref x y z m =>
       simp only [parseInstruction, tag_nat (t := 3) rfl h, bindP_some]
-      exact tag_map _ (((x, y), z), m) rfl rfl h
+      exact tag_map (t := 3) _ (((x, y), z), m)
+        (by simp only [Machine.encode_deref, Machine.encode_prod, List.append_assoc]) rfl h
     | jump x y z =>
       simp only [parseInstruction, tag_nat (t := 4) rfl h, bindP_some]
-      exact tag_map _ ((x, y), z) rfl rfl h
+      exact tag_map (t := 4) _ ((x, y), z)
+        (by simp only [Machine.encode_jump, Machine.encode_prod, List.append_assoc]) rfl h
     | keccak om t b c o ii jj n =>
       simp only [parseInstruction, tag_nat (t := 5) rfl h, bindP_some]
-      exact tag_map _ (((((((om, t), b), c), o), ii), jj), n) rfl rfl h
+      exact tag_map (t := 5) _ (((((((om, t), b), c), o), ii), jj), n)
+        (by simp only [Machine.encode_keccak, Machine.encode_prod, List.append_assoc]) rfl h
 
 /-- A program: its log-size, at most `maxLogBytecode` (otherwise `none`), then its
 `2^logSize` instructions. -/
@@ -474,7 +478,8 @@ def parseOpening : Array ℕ → ℕ → Option (Opening × ℕ) :=
 
 instance : Parse Opening where
   parse := parseOpening
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_opening, Machine.encode_prod, List.append_assoc]
 
 /-- A proof: the stream, the openings. -/
 def parseProof : Array ℕ → ℕ → Option (Proof × ℕ) :=
@@ -531,7 +536,8 @@ def parseXmssLayerSignature : Array ℕ → ℕ → Option (LeanXmss.LayerSignat
 
 instance : Parse LeanXmss.LayerSignature where
   parse := parseXmssLayerSignature
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_xmssLayerSignature, Machine.encode_prod, List.append_assoc]
 
 /-- A leanXMSS signature: the leaf's index, the layers. -/
 def parseXmssSignature : Array ℕ → ℕ → Option (LeanXmss.Signature × ℕ) :=
@@ -557,7 +563,8 @@ def parseSphincsLayerSignature (layer : Sphincs.Layer) :
 
 instance (layer : Sphincs.Layer) : Parse (Sphincs.LayerSignature layer) where
   parse := parseSphincsLayerSignature layer
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_sphincsLayerSignature, Machine.encode_prod, List.append_assoc]
 
 /-- A leanSPHINCS signature: the randomizer, the FORS openings, the three layers bottom first. -/
 def parseSphincsSignature : Array ℕ → ℕ → Option (Sphincs.Signature × ℕ) :=
@@ -614,7 +621,8 @@ def parseNodeClaims : Array ℕ → ℕ → Option (NodeClaims × ℕ) :=
 
 instance : Parse NodeClaims where
   parse := parseNodeClaims
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_nodeClaims, Machine.encode_prod, List.append_assoc]
 
 /-- A node statement: the claims, the deferred claim. -/
 def parseNodeStatement : Array ℕ → ℕ → Option (NodeStatement × ℕ) :=
@@ -630,7 +638,8 @@ def parseChild : Array ℕ → ℕ → Option (Child × ℕ) :=
 
 instance : Parse Child where
   parse := parseChild
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_child, Machine.encode_prod, List.append_assoc]
 
 /-- A batching's hints: the nonce, the messages, the final value. -/
 def parseBatchingHints : Array ℕ → ℕ → Option (BatchingHints × ℕ) :=
@@ -639,7 +648,8 @@ def parseBatchingHints : Array ℕ → ℕ → Option (BatchingHints × ℕ) :=
 
 instance : Parse BatchingHints where
   parse := parseBatchingHints
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_batchingHints, Machine.encode_prod, List.append_assoc]
 
 /-- A node's witness: the children, the signatures, the DA matrix, the batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
@@ -648,7 +658,8 @@ def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
 
 instance : Parse NodeWitness where
   parse := parseNodeWitness
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_nodeWitness, Machine.encode_prod, List.append_assoc]
 
 /-- A decoding: the seed, the statement, the witness. -/
 def parseDecoding : Array ℕ → ℕ → Option (Decoding × ℕ) :=
@@ -656,7 +667,8 @@ def parseDecoding : Array ℕ → ℕ → Option (Decoding × ℕ) :=
 
 instance : Parse Decoding where
   parse := parseDecoding
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [Machine.encode_decoding, Machine.encode_prod, List.append_assoc]
 
 end
 

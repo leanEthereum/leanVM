@@ -18,7 +18,7 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 @[expose] public section
 
-ram_compile keccakFDC measure fun _ rcs _ ↦ rcs.length := keccakFD
+ram_compile keccakFDC measure fun _ _ rcs _ ↦ rcs.length := keccakFD
 
 end
 

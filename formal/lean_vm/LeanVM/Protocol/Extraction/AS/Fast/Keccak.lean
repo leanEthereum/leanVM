@@ -1,25 +1,29 @@
 module
 
 public import Statement.LeanIsa
+public import LeanVM.Protocol.Keccak.Bits
+public import LeanVM.Guest.Value.KeccakLayout
+import Common.Lanes
+import LeanVM.ToMathlib.Array
 
 /-!
 # Keccak-f and the `KECCAK` cells, without array updates
 
 The statement writes ρπ, ι and the cells' state (`stateOfCells`) as updates of a vector. Here each
-is one `Vector.ofFn`: ρπ reads lane `π⁻¹ j` (`keccakPiInv`), ι is folded into χ, a cell state's
-lane `l` reads the limb that holds it (`cellOfLane`). `keccakFD = keccakF1600`
-(`keccakFD_eq`, the constant tables passed in, built once by the caller),
-`stateOfCellsD = stateOfCells`.
+is one `Vector.ofFn`: ρπ reads lane `j`'s source and rotation from two arrays (`piTable`,
+`rhoTable`), ι is folded into χ, a cell state's lane `l` reads limb `laneLimb odd l` of cell
+`laneCell odd l`. `keccakFD piTable rhoTable keccakRC = keccakF1600` (`keccakFD_eq`; the constant
+tables are arguments, built once by the caller), and `stateOfCellsD = stateOfCells`
+(`stateOfCellsD_eq`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Semantics.Keccak
+open LeanVM.Guest.Value.Keccak (laneCell laneLimb lane_stateOfCells)
+open LeanVM.Protocol.KeccakGkr (piInv)
 
 @[expose] public section
-
-/-- The lane that ρπ moves to lane `j`: `keccakPi (keccakPiInv j) = j`. -/
-def keccakPiInv (j : ℕ) : ℕ := (j % 5 + 3 * (j / 5)) % 5 + 5 * (j % 5)
 
 /-- θ. -/
 def thetaD (a : KeccakState) : KeccakState :=
@@ -28,11 +32,15 @@ def thetaD (a : KeccakState) : KeccakState :=
   Vector.ofFn fun i ↦
     lane a i ^^^ c.toArray.getD ((i.val + 4) % 5) 0 ^^^ rot (c.toArray.getD ((i.val + 1) % 5) 0) 1
 
-/-- ρ and π: lane `j` is lane `π⁻¹ j` rotated, by `rho` (`keccakRho`). -/
-def rhoPiD (rho : List ℕ) (t : KeccakState) : KeccakState :=
-  Vector.ofFn fun j ↦
-    let i := keccakPiInv j
-    rot (lane t i) (rho.getD i 0)
+/-- Lane `j`'s source under π, `piInv j`. -/
+def piTable : Array ℕ := Array.ofFn (n := 25) fun j ↦ piInv j
+
+/-- Lane `j`'s rotation, its source's (`keccakRho`). -/
+def rhoTable : Array ℕ := Array.ofFn (n := 25) fun j ↦ keccakRho.getD (piInv j) 0
+
+/-- ρ and π: lane `j` is lane `pi[j]` rotated by `rho[j]` (`piTable`, `rhoTable`). -/
+def rhoPiD (pi rho : Array ℕ) (t : KeccakState) : KeccakState :=
+  Vector.ofFn fun j ↦ rot (lane t (pi.getD j 0)) (rho.getD j 0)
 
 /-- χ, then ι on lane `0`. -/
 def chiIotaD (b : KeccakState) (rc : UInt64) : KeccakState :=
@@ -41,15 +49,16 @@ def chiIotaD (b : KeccakState) (rc : UInt64) : KeccakState :=
       lane b (i.val - i.val % 5 + (i.val + 2) % 5)) ^^^ (if i.val = 0 then rc else 0)
 
 /-- `Keccak.round`, each step one `Vector.ofFn`. -/
-def keccakRoundD (rho : List ℕ) (a : KeccakState) (rc : UInt64) : KeccakState :=
-  chiIotaD (rhoPiD rho (thetaD a)) rc
+def keccakRoundD (pi rho : Array ℕ) (a : KeccakState) (rc : UInt64) : KeccakState :=
+  chiIotaD (rhoPiD pi rho (thetaD a)) rc
 
 /-- Keccak-f[1600] by `keccakRoundD`, the round constants `rcs` (`keccakRC`) given. -/
-def keccakFD (rho : List ℕ) : List UInt64 → KeccakState → KeccakState
+def keccakFD (pi rho : Array ℕ) : List UInt64 → KeccakState → KeccakState
   | [], a => a
-  | rc :: rcs, a => keccakFD rho rcs (keccakRoundD rho a rc)
+  | rc :: rcs, a => keccakFD pi rho rcs (keccakRoundD pi rho a rc)
 
-theorem getElem_foldl_set {n : ℕ} (σ : ℕ → ℕ) (f : ℕ → UInt64) : ∀ (l : List ℕ)
+/-- Entry `j` after writes `f i` at `σ i`, for `i` of `l` in turn: the last write there. -/
+private theorem getElem_foldl_set {n : ℕ} (σ : ℕ → ℕ) (f : ℕ → UInt64) : ∀ (l : List ℕ)
     (b : Vector UInt64 n) (j : ℕ) (hj : j < n),
     (l.foldl (fun b i ↦ b.setIfInBounds (σ i) (f i)) b)[j] =
       ((l.reverse.find? fun i ↦ σ i = j).map f).getD b[j]
@@ -61,19 +70,17 @@ theorem getElem_foldl_set {n : ℕ} (σ : ℕ → ℕ) (f : ℕ → UInt64) : �
     | some _ => rfl
     | none => by_cases h : σ i = j <;> simp [h]
 
-theorem find_keccakPiInv : ∀ j < 25,
-    ((List.range 25).reverse.find? fun i ↦ keccakPi i = j) = some (keccakPiInv j) := by
+private theorem find_keccakPi : ∀ j < 25,
+    ((List.range 25).reverse.find? fun i ↦ keccakPi i = j) = some (piInv j) := by
   decide
 
-theorem lane_eq_getElem' (a : KeccakState) {i : ℕ} (hi : i < 25) : lane a i = a[i] := by
-  simp [lane, Array.getD_eq_getD_getElem?, hi]
-
-theorem rhoPiD_eq (t : KeccakState) : rhoPiD keccakRho t =
+theorem rhoPiD_eq (t : KeccakState) : rhoPiD piTable rhoTable t =
     (List.range 25).foldl (fun b i ↦ b.setIfInBounds (keccakPi i)
       (rot (lane t i) (keccakRho.getD i 0))) (Vector.replicate 25 0) := by
   ext j hj
   rw [getElem_foldl_set (fun i ↦ keccakPi i) (fun i ↦ rot (lane t i) (keccakRho.getD i 0)) _ _ j hj,
-    find_keccakPiInv j hj, rhoPiD, Vector.getElem_ofFn]
+    find_keccakPi j hj, rhoPiD, Vector.getElem_ofFn, piTable, rhoTable, Array.getD_ofFn _ hj,
+    Array.getD_ofFn _ hj]
   rfl
 
 theorem chiIotaD_eq (b : KeccakState) (rc : UInt64) : chiIotaD b rc =
@@ -85,45 +92,33 @@ theorem chiIotaD_eq (b : KeccakState) (rc : UInt64) : chiIotaD b rc =
   rw [chiIotaD, Vector.getElem_ofFn, Vector.getElem_setIfInBounds]
   by_cases h : i = 0
   · subst h
-    simp [lane_eq_getElem' _ (by decide : 0 < 25)]
+    simp [Rpm.lane_eq_getElem _ 0 (by decide)]
   · simp [h, Ne.symm h]
 
 theorem keccakRoundD_eq (a : KeccakState) (rc : UInt64) :
-    keccakRoundD keccakRho a rc = Keccak.round a rc := by
+    keccakRoundD piTable rhoTable a rc = Keccak.round a rc := by
   rw [keccakRoundD, chiIotaD_eq, rhoPiD_eq]
   rfl
 
 theorem keccakFD_foldl : ∀ (rcs : List UInt64) (a : KeccakState),
-    keccakFD keccakRho rcs a = rcs.foldl Keccak.round a
+    keccakFD piTable rhoTable rcs a = rcs.foldl Keccak.round a
   | [], a => by rw [keccakFD, List.foldl_nil]
   | rc :: rcs, a => by rw [keccakFD, List.foldl_cons, keccakRoundD_eq, keccakFD_foldl]
 
-theorem keccakFD_eq (a : KeccakState) : keccakFD keccakRho keccakRC a = keccakF1600 a := by
+theorem keccakFD_eq (a : KeccakState) : keccakFD piTable rhoTable keccakRC a = keccakF1600 a := by
   rw [keccakFD_foldl, keccakF1600]
 
 /-! ## The cells' state -/
 
-/-- The cell and limb holding lane `l` in the layout `odd` (`cellLanes`'s inverse). -/
-def cellOfLane (odd : Bool) (l : ℕ) : ℕ × ℕ :=
-  if odd then (if l = 0 then (0, 1) else ((l + 1) / 2, if l % 2 = 1 then 0 else 1))
-  else if l < 16 then (l / 2, l % 2)
-  else if l = 16 then (8, 0)
-  else ((l + 1) / 2, if l % 2 = 1 then 0 else 1)
-
-/-- `stateOfCells`, each lane read from its cell. -/
+/-- `stateOfCells`, lane `l` read from limb `laneLimb odd l` of cell `laneCell odd l`. -/
 def stateOfCellsD (cells : Fin 13 → E) (odd : Bool) : KeccakState :=
-  Vector.ofFn fun l ↦
-    let p := cellOfLane odd l
-    let c := cells ⟨p.1 % 13, Nat.mod_lt _ (by decide)⟩
-    (if p.2 = 0 then c.limb 0 else c.limb 1).lane
+  Vector.ofFn fun l ↦ ((cells (laneCell odd l)).limb (laneLimb odd l)).lane
 
 theorem stateOfCellsD_eq (cells : Fin 13 → E) (odd : Bool) :
     stateOfCellsD cells odd = stateOfCells cells odd := by
   ext l hl
-  unfold stateOfCellsD stateOfCells
-  rw [Vector.getElem_ofFn]
-  interval_cases l <;> cases odd <;>
-    simp [List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, cellLanes, cellOfLane]
+  rw [stateOfCellsD, Vector.getElem_ofFn, ← Rpm.lane_eq_getElem _ _ hl,
+    lane_stateOfCells cells odd ⟨l, hl⟩]
 
 end
 

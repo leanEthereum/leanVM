@@ -1,6 +1,7 @@
 module
 
 public import Statement.LeanVmGuest
+import LeanVM.Facts.Encode
 
 /-!
 # The flat encoders of an execution and of a decoding
@@ -218,8 +219,7 @@ theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
     flatStatement s tail = encode s ++ tail := by
   rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatSphincsClaims_eq,
     flatXmssClaims_eq]
-  show _ = ((encode s.claims.xmss ++ encode s.claims.sphincs ++ encode s.claims.daDigest) ++
-    encode s.deferredClaim) ++ tail
+  rw [encode_nodeStatement, encode_nodeClaims]
   simp only [List.append_assoc]
 
 /-! ## Proofs -/
@@ -268,7 +268,7 @@ def flatChild (c : Child) (tail : List ℕ) : List ℕ :=
 
 theorem flatChild_eq (c : Child) (tail : List ℕ) : flatChild c tail = encode c ++ tail := by
   rw [flatChild, flatProof_eq, flatBytecodeClaim_eq, flatStatement_eq]
-  show _ = (encode c.statement ++ encode c.freshClaim ++ encode c.proof) ++ tail
+  rw [encode_child c]
   simp only [List.append_assoc]
 
 /-- Children, then `tail`. -/
@@ -403,7 +403,7 @@ theorem flatDaMatrix_eq (o : Option (DaClaim × Da.MatrixWitness)) (tail : List 
   | none => rfl
   | some (c, m) =>
     rw [flatDaMatrix, flatRows_eq, flatE_eq, flatDigest_eq]
-    show _ = (1 :: ((encode c.daRoot ++ encode c.membershipChallenge) ++ encode m.rows)) ++ tail
+    rw [encode_some, encode_prod, encode_daClaim, encode_matrixWitness]
     simp only [List.append_assoc, List.cons_append]
 
 /-- The batching's hints: the nonce, the rounds' messages, the final value. -/
@@ -429,8 +429,7 @@ theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
   rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq, flatXmssRaws_eq,
     flatChildren_eq]
-  show _ = (encode w.children ++ encode w.xmssSignatures ++ encode w.sphincsSignatures ++
-    encode w.daMatrix ++ encode w.batchingHints) ++ tail
+  rw [encode_nodeWitness w]
   simp only [List.append_assoc]
 
 /-- **A decoding, flat**: its seed, its statement, its witness. -/

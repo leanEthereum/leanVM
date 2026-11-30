@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Cost.Flat.ParsePrice
 public import LeanVM.Cost.Bounds.ListLib
+import LeanVM.Facts.Encode
 
 /-!
 # The flat encoders' prices
@@ -146,9 +147,7 @@ theorem len_pair (p : E × E) : (Machine.encode p).length = 4 := rfl
 theorem len_statement (s : NodeStatement) : (Machine.encode s).length =
     9 + 3 * s.claims.xmss.length + 3 * s.claims.sphincs.length +
       2 * s.deferredClaim.bytecodePoint.length := by
-  change ((Machine.encode s.claims.xmss ++ Machine.encode s.claims.sphincs ++
-    Machine.encode s.claims.daDigest) ++ (Machine.encode s.deferredClaim.bytecodePoint ++
-    Machine.encode s.deferredClaim.bytecodeValue)).length = _
+  rw [Machine.encode_nodeStatement, Machine.encode_nodeClaims, Machine.encode_bytecodeClaim]
   simp only [List.length_append, len_list, length_flatMap_const len_xclaim,
     length_flatMap_const len_sclaim, length_flatMap_const len_e, len_digest, len_e]
   ring
@@ -161,8 +160,7 @@ theorem len_proof (π : Proof) : (Machine.encode π).length =
 
 theorem len_child (c : Child) : (Machine.encode c).length = (Machine.encode c.statement).length +
     3 + 2 * c.freshClaim.bytecodePoint.length + (Machine.encode c.proof).length := by
-  change (Machine.encode c.statement ++ (Machine.encode c.freshClaim.bytecodePoint ++
-    Machine.encode c.freshClaim.bytecodeValue) ++ Machine.encode c.proof).length = _
+  rw [Machine.encode_child, Machine.encode_bytecodeClaim]
   simp only [List.length_append, len_list, length_flatMap_const len_e, len_e]
   ring
 
@@ -551,8 +549,8 @@ theorem flatDaMatrix_price (hP : Includes P flatDaMatrixC.costDeps)
   | some (c, m) =>
     have hl : (Machine.encode (some (c, m))).length =
         8 + (m.rows.flatMap Machine.encode).length := by
-      change (1 :: ((Machine.encode c.daRoot ++ Machine.encode c.membershipChallenge) ++
-        Machine.encode m.rows)).length = _
+      rw [Machine.encode_some, Machine.encode_prod, Machine.encode_daClaim,
+        Machine.encode_matrixWitness]
       simp only [List.length_cons, List.length_append, len_digest, len_e, len_list]
       omega
     rw [hl] at ho ⊢
@@ -582,9 +580,7 @@ theorem len_witness (w : NodeWitness) : (Machine.encode w).length =
     (w.children.flatMap Machine.encode).length + (w.xmssSignatures.flatMap Machine.encode).length +
       (w.sphincsSignatures.flatMap Machine.encode).length + (Machine.encode w.daMatrix).length +
       (Machine.encode w.batchingHints).length + 3 := by
-  change (Machine.encode w.children ++ Machine.encode w.xmssSignatures ++
-    Machine.encode w.sphincsSignatures ++ Machine.encode w.daMatrix ++
-    Machine.encode w.batchingHints).length = _
+  rw [Machine.encode_nodeWitness]
   simp only [List.length_append, len_list]
   omega
 

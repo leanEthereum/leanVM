@@ -12,7 +12,9 @@ permutation argument, written first-order with the dictionary `d` read and never
 
 * the bytecode's words, each instruction's slots computed once (`bytecodeWordsF`);
 * the duplex (`duplexD`, `absorbD`, `squeezeD`, `absorbNonceD`), Keccak-256 (`keccak256D`) and
-  the seed (`seedD`), each the generic one at `fwdD d` (`absorbD_eq`, …, `seedD_eq`);
+  the seed (`seedD`), each the generic one at `fwdD d` (`absorbD_eq`, …, `seedD_eq`); a duplex
+  builds the waiting scalars' lanes once (`duplexInputD`), a block its lanes in one walk
+  (`blockLanes`), read from the data itself, not its first block cut off;
 * **`skelReplayD`**: `skelReplayP (fwdD d)` (`skelReplayD_eq`).
 -/
 
@@ -25,14 +27,23 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEn
 
 /-! ## The duplex -/
 
+/-- `duplexInput`, the waiting scalars' lanes built once. -/
+def duplexInputD (sp : Sponge) : KeccakState :=
+  let lanes := (pendingLanes sp.pending).toArray
+  Vector.ofFn fun i ↦ if i.val < 16 then lanes.getD i 0 else Keccak.lane sp.state i
+
+theorem duplexInputD_eq (sp : Sponge) : duplexInputD sp = duplexInput sp := by
+  simp [duplexInputD, duplexInput, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+
 /-- `duplex` at `fwdD d`. -/
 def duplexD (d : Dict) (sp : Sponge) : Option Sponge :=
-  match fwdD d (duplexInput sp) with
+  match fwdD d (duplexInputD sp) with
   | some s => some ⟨s, [], sp.ground⟩
   | none => none
 
 theorem duplexD_eq (d : Dict) (sp : Sponge) : duplexD d sp = duplex (m := Option) (fwdD d) sp := by
   unfold duplexD duplex
+  rw [duplexInputD_eq]
   cases fwdD d (duplexInput sp) <;> rfl
 
 /-- `absorb` at `fwdD d`. -/
@@ -86,16 +97,17 @@ theorem absorbNonceD_eq (d : Dict) (sp : Sponge) (nonce : E) :
   cases absorb (m := Option) (fwdD d) sp nonce dsPowNonce with
   | none => rfl
   | some sp =>
-    show _ = Option.bind (duplex (m := Option) (fwdD d) sp) _
-    simp only [duplexD_eq]
+    simp only [duplexD_eq, Option.bind_eq_bind, Option.bind_some]
     cases duplex (m := Option) (fwdD d) sp <;> rfl
 
 /-! ## Keccak-256 and the seed -/
 
-/-- `bytecodeWords`, each instruction's slots computed once. -/
+/-- `bytecodeWords`, each instruction's slots computed once (as `Cli/FastBytecode`'s
+`bytecodeWordsFast`, which compiles it natively and no proof imports), read by `getD`. -/
 def bytecodeWordsF (prog : LeanIsaProgram) : List K :=
   let sl : Array (Vector K 16) :=
-    Array.ofFn fun i : Fin (2 ^ prog.logSize) ↦ Arithmetization.instructionSlots (prog.instructions i)
+    Array.ofFn fun i : Fin (2 ^ prog.logSize) ↦
+      Arithmetization.instructionSlots (prog.instructions i)
   let idx := List.finRange (2 ^ prog.logSize)
   (List.finRange 16).flatMap fun s ↦ idx.map fun i ↦ (sl.getD i.val 0)[s]
 
@@ -105,27 +117,103 @@ theorem bytecodeWordsF_eq (prog : LeanIsaProgram) : bytecodeWordsF prog = byteco
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
   simp
 
-/-- `absorbBlockWith` at `fwdD d`. -/
-def absorbBlockD (d : Dict) (state : KeccakState) (block : List UInt8) : Option KeccakState :=
-  fwdD d (Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ littleEndianLane block i else Keccak.lane state i)
+/-- The next `n` bytes' little-endian word, byte `j` shifted by `8·(k + j)`, or'ed into
+`acc`: one walk. -/
+def leWordGo : ℕ → List UInt8 → ℕ → UInt64 → UInt64
+  | 0, _, _, acc => acc
+  | _ + 1, [], _, acc => acc
+  | n + 1, b :: bs, k, acc => leWordGo n bs (k + 1) (acc ||| b.toUInt64 <<< (8 * k).toUInt64)
 
-/-- `absorbWith` at `fwdD d`. -/
+/-- The first `n` little-endian lanes of a byte string (`littleEndianLane`), in one pass. -/
+def blockLanes : ℕ → List UInt8 → List UInt64
+  | 0, _ => []
+  | n + 1, bs => leWordGo 8 bs 0 0 :: blockLanes n (bs.drop 8)
+
+theorem leWordGo_eq : ∀ (n : ℕ) (bs : List UInt8) (k : ℕ) (acc : UInt64),
+    leWordGo n bs k acc = (List.range n).foldl
+      (fun acc j ↦ acc ||| (bs.getD j 0).toUInt64 <<< (8 * (k + j)).toUInt64) acc
+  | 0, _, _, acc => rfl
+  | n + 1, [], k, acc => by
+    simp [leWordGo]
+  | n + 1, b :: bs, k, acc => by
+    rw [leWordGo, leWordGo_eq n bs (k + 1), List.range_succ_eq_map, List.foldl_cons,
+      List.foldl_map]
+    simp only [List.getD_cons_zero, List.getD_cons_succ, Nat.add_zero]
+    congr 1
+    funext acc j
+    rw [show k + (j + 1) = k + 1 + j by omega]
+
+theorem littleEndianLane_drop (bs : List UInt8) (i : ℕ) :
+    littleEndianLane (bs.drop 8) i = littleEndianLane bs (i + 1) := by
+  unfold littleEndianLane
+  congr 1
+  funext acc k
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_drop,
+    show 8 + (8 * i + k) = 8 * (i + 1) + k by omega]
+
+theorem getD_blockLanes : ∀ (n : ℕ) (bs : List UInt8) (i : ℕ), i < n →
+    (blockLanes n bs).getD i 0 = littleEndianLane bs i
+  | n + 1, bs, 0, _ => by
+    rw [blockLanes, List.getD_cons_zero, leWordGo_eq, littleEndianLane]
+    simp only [Nat.mul_zero, Nat.zero_add]
+  | n + 1, bs, i + 1, h => by
+    rw [blockLanes, List.getD_cons_succ, getD_blockLanes n _ i (by omega), littleEndianLane_drop]
+
+/-- A block's lanes below the rate read its first `rate` bytes only. -/
+theorem littleEndianLane_take (bs : List UInt8) {i : ℕ} (hi : i < 17) :
+    littleEndianLane (bs.take rate) i = littleEndianLane bs i := by
+  unfold littleEndianLane
+  refine List.foldl_ext _ _ _ fun acc k hk ↦ ?_
+  rw [List.mem_range] at hk
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
+    ite_eq_left_of_eq_true _ _ (eq_true (by simp only [rate]; omega))]
+
+/-- The permutation's input when absorbing a block whose lanes are `lane`. -/
+def blockInput (state : KeccakState) (lane : ℕ → UInt64) : KeccakState :=
+  Vector.ofFn fun i ↦ if i.val < 17 then Keccak.lane state i ^^^ lane i else Keccak.lane state i
+
+theorem blockInput_congr (state : KeccakState) {f g : ℕ → UInt64} (h : ∀ i < 17, f i = g i) :
+    blockInput state f = blockInput state g := by
+  ext i hi
+  simp only [blockInput, Vector.getElem_ofFn]
+  split_ifs with h'
+  · rw [h i h']
+  · rfl
+
+/-- `absorbBlockWith` at `fwdD d`, the block's lanes read in one pass. -/
+def absorbBlockD (d : Dict) (state : KeccakState) (block : List UInt8) : Option KeccakState :=
+  let lanes := (blockLanes 17 block).toArray
+  fwdD d (blockInput state fun i ↦ lanes.getD i 0)
+
+theorem absorbBlockD_eq (d : Dict) (state : KeccakState) (block : List UInt8) :
+    absorbBlockD d state block = absorbBlockWith (m := Option) (fwdD d) state block := by
+  have h := blockInput_congr state (f := fun i ↦ (blockLanes 17 block).toArray.getD i 0)
+    (g := littleEndianLane block) fun i hi ↦ by
+      rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, ← List.getD_eq_getElem?_getD,
+        getD_blockLanes 17 block i hi]
+  rw [absorbBlockD]
+  exact congrArg (fwdD d) h
+
+/-- `absorbWith` at `fwdD d`: a whole block read off the data, not cut off it. -/
 def absorbWithD (d : Dict) : ℕ → KeccakState → List UInt8 → Option KeccakState
   | 0, state, data => absorbBlockD d state (padBlock data)
   | n + 1, state, data =>
-    match absorbBlockD d state (data.take rate) with
+    match absorbBlockD d state data with
     | some state => absorbWithD d n state (data.drop rate)
     | none => none
+
+theorem absorbBlockWith_take (d : Dict) (state : KeccakState) (data : List UInt8) :
+    absorbBlockWith (m := Option) (fwdD d) state (data.take rate) =
+      absorbBlockWith (m := Option) (fwdD d) state data :=
+  congrArg (fwdD d) (blockInput_congr state fun _ hi ↦ littleEndianLane_take data hi)
 
 theorem absorbWithD_eq (d : Dict) :
     ∀ (n : ℕ) (state : KeccakState) (data : List UInt8),
       absorbWithD d n state data = absorbWith (m := Option) (fwdD d) n state data
-  | 0, _, _ => rfl
+  | 0, _, _ => absorbBlockD_eq _ _ _
   | n + 1, state, data => by
-    rw [absorbWithD, absorbWith]
-    change _ = Option.bind (absorbBlockD d state (data.take rate)) _
-    cases absorbBlockD d state (data.take rate) with
+    rw [absorbWithD, absorbWith, absorbBlockD_eq, absorbBlockWith_take]
+    cases absorbBlockWith (m := Option) (fwdD d) state data with
     | none => rfl
     | some s => exact absorbWithD_eq d n s _
 

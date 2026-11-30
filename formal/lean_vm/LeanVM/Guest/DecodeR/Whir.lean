@@ -109,7 +109,7 @@ def levelsR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ) (f
 /-- **The child proof `verify_sub` checks, off its frame `fo`** (`vsPiOfA`). -/
 def vsPiR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (fo : Option K) : Proof :=
-  let vw := (fwList d L fo (siteList T.verifySubWords)).toArray
+  let vw := (fwList d L fo (siteList T.verifySubWords 20)).toArray
   let m := logGTWith W.lanes (vw.getD 0 0) 11
   let j := logGTWith W.lanes (vw.getD 1 0) 4 * 11 + m
   let fr := frR d (openStackedIdx m) ((List.range 11).map fun t ↦ vw.getD (4 + t) 0)
@@ -249,7 +249,7 @@ theorem osCallAt_mem {j ci : ℕ} (h : ci < (osCallsTab.getD j []).length) :
     by_contra hj
     rw [List.getD_eq_default _ _ (by omega)] at h
     exact absurd h (by simp)
-  rw [osCallAt, getR_eq, getR_eq, List.getD_eq_getElem _ _ h]
+  rw [osCallAt, getN_eq, getN_eq, List.getD_eq_getElem _ _ h]
   refine List.mem_flatten.mpr ⟨_, ?_, List.getElem_mem h⟩
   rw [List.getD_eq_getElem _ _ hj]
   exact List.getElem_mem hj
@@ -311,7 +311,7 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
     have hrun : siteRun cellTabs.osCallWords ((j * osMaxCalls + ci) * 10) 6 = (List.range 6).map
         fun t ↦ cellOf (openStackedIdx (j % ligNSizes)) ((osCallAt j ci).args.getD t 0) :=
       siteRun_map fun t ht ↦ by
-        rw [osCallWords_at hj hM (by omega), osWord, ite_eq_left ht, getR_eq]
+        rw [osCallWords_at hj hM (by omega), osWord, ite_eq_left ht, getN_eq]
     rw [hrun, fwList_map, ← map_range_getD (osCallAt j ci).args (fun k ↦ frV (.n k)), hc.args]
     exact List.map_congr_left fun t _ ↦ (hfr _).symm
   have hrets : fwList d L fr (siteRun cellTabs.osCallWords ((j * osMaxCalls + ci) * 10 + 6) 4) =
@@ -321,7 +321,7 @@ theorem levelR_eq (hci : ci < (osCallsTab.getD j []).length)
       siteRun_map fun t ht ↦ by
         rw [show (j * osMaxCalls + ci) * 10 + 6 + t = (j * osMaxCalls + ci) * 10 + (6 + t) by omega,
           osCallWords_at hj hM (by omega), osWord, ite_eq_right (by omega),
-          show 6 + t - 6 = t by omega, getR_eq]
+          show 6 + t - 6 = t by omega, getN_eq]
     rw [hrun, fwList_map, ← map_range_getD (osCallAt j ci).rets (fun k ↦ frV (.n k)), hc.rets]
     exact List.map_congr_left fun t _ ↦ (hfr _).symm
   generalize hVq' : framesR d L (osCallAt j ci).lq ((osCallAt j ci).args.map fun k ↦ frV (.n k))
@@ -359,7 +359,7 @@ theorem levelsR_eq (d : Dict) (L : MemoryImage κ) {j : ℕ} {fr : Option K} {fr
     rw [List.drop_eq_getElem_cons hlt] at h
     obtain ⟨rfl, hcs⟩ := List.cons.inj h
     have hc : osCallAt j ci = (osCallsTab.getD j [])[ci] := by
-      rw [osCallAt, getR_eq, getR_eq, List.getD_eq_getElem]
+      rw [osCallAt, getN_eq, getN_eq, List.getD_eq_getElem]
     rw [levelsR, List.map_cons, ← hc, levelR_eq d L hlt hfr, levelsR_eq d L hfr (ci + 1) cs hcs]
 
 /-! ## The child proof -/
@@ -380,16 +380,16 @@ theorem vsPiR_eq (d : Dict) (dl₀ : K → Option ℕ) (L : MemoryImage κ) (arg
   generalize hfo : frR d (fn_idx% verify_sub) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% verify_sub) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_verify_sub]
-  have hvw : ∀ k < 20, ((fwList d L fo (siteList cellTabs.verifySubWords)).toArray).getD k 0 =
+  have hvw : ∀ k < 20, ((fwList d L fo (siteList cellTabs.verifySubWords 20)).toArray).getD k 0 =
       σ (.n (vsWords.getD k 0)) := fun k hk ↦ by
     rw [verifySubWords_list, fwList_map, getD_toArray_map_range _ _ hk, hσ]
   have hargs : ((List.range 11).map fun t ↦
-      ((fwList d L fo (siteList cellTabs.verifySubWords)).toArray).getD (4 + t) 0) =
+      ((fwList d L fo (siteList cellTabs.verifySubWords 20)).toArray).getD (4 + t) 0) =
         vsOsArgs σ := by
     rw [List.map_congr_left fun t ht ↦ hvw (4 + t) (by have := List.mem_range.1 ht; omega)]
     rfl
   have hrets : ((List.range 5).map fun t ↦
-      ((fwList d L fo (siteList cellTabs.verifySubWords)).toArray).getD (15 + t) 0) =
+      ((fwList d L fo (siteList cellTabs.verifySubWords 20)).toArray).getD (15 + t) 0) =
         vsOsRets σ := by
     rw [List.map_congr_left fun t ht ↦ hvw (15 + t) (by have := List.mem_range.1 ht; omega)]
     rfl

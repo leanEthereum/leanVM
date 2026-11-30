@@ -11,8 +11,8 @@ The readers of `decodeR2` (`DecodeR/Decode2.lean`) take the dictionary `d` as an
 never capture it in a closure (the RAM's compiler forbids it): every read through `d` is one of
 these, applied in full, a list of them by recursion.
 
-* `wordR d L a`: the memory's word at `a` (`rdR`), `0` where none; `wordsFromR d L a n`: the `n`
-  words from `a` on, each address the last's times `g` (`wordsFrom`);
+* `wordsFromR d L a n`: the `n` words from `a` on (`wordR`, `DecodeR/Tables.lean`), each address
+  the last's times `g` (`wordsFrom`);
 * `frR d j args rets`: the frame the entry map holds for function `j`'s call (`framesR`'s
   lookup); `fwR d L fo c`: the word in cell `c` of the frame `fo`, `0` with none; `fwList`, a list
   of cells' words. **`framesR_n`**: `framesR`'s value `v` is the word at the function's cell of
@@ -31,9 +31,6 @@ open LeanVM.Ram
 variable {κ : ℕ}
 
 /-! ## The memory -/
-
-/-- The memory's word at `a`, `0` where none. -/
-def wordR (d : Dict) (L : MemoryImage κ) (a : K) : E := (rdR d L a).getD 0
 
 /-- The `n` words from `a` on, each address the last's times `g` (`wordsFrom`). -/
 def wordsFromR (d : Dict) (L : MemoryImage κ) : K → ℕ → List E

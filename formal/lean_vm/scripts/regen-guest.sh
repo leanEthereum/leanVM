@@ -312,8 +312,9 @@ part_decoder() {
   leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
+  sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
   python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
-    ${check[@]+"${check[@]}"}
+    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
 selected=() started=

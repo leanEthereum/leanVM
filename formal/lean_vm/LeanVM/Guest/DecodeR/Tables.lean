@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Ram.Tables.Pow
+public import LeanVM.Cost.Decoder.EntryTableEq
 
 /-!
 # The fast decoder's tables, in the dictionary
@@ -15,14 +16,17 @@ each under a tag (`Ram.tagKey`):
   logarithm `dlR` (the table's index, else a fallback) is a `DiscreteLogSpec` (`dlR_spec`);
 * **the entry map** (`tagEntries`): from a call's key (`CallKey`) to a frame, written by `emSet`,
   read by `emGet`, the key packed into one number (`callAddr`: its lanes as digits in base
-  `2^64 + 1`, `2^64` separating arguments from returns; injective on `KeyOk` keys).
-  `emGet_fileIf`: filed into only where it holds nothing, it is a map inserted into if absent.
-  Its writes keep the lane table (`powsOK_emSet`).
+  `keyBase = 2^64 + 1`, most significant first (`packF`), `2^64` separating arguments from
+  returns; injective on `KeyOk` keys). `emGet_fileIf`: filed into only where it holds nothing, it
+  is a map inserted into if absent. Its writes keep the lane table (`powsOK_emSet`);
+* **the pc table**, in the entry map's table below every call's key (`pcKey`): at a pc's code the
+  functions entered there (`pcTable`), packed in base `2^64` (`unpackFns`, `PcsOK`), filed once
+  (`fillPcs`, `pcsOK_fillPcs`).
 -/
 
 namespace LeanVM.Guest.DecodeR
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Ram
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Ram LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -104,6 +108,9 @@ theorem dlR_spec (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {dl₀ : K �
       exact ⟨rfl, by omega⟩
     · rw [gpow_injOn (show c < 2 ^ 64 - 1 by omega) hn h.symm]
 
+/-- The memory's word at `a`, `0` where none. -/
+def wordR (d : Dict) {κ : ℕ} (L : MemoryImage κ) (a : K) : E := (rdR d L a).getD 0
+
 end Index
 
 /-! ## The entry map -/
@@ -124,8 +131,40 @@ def packDigits (B : ℕ) : List ℕ → ℕ
   | [] => 1
   | x :: xs => x + B * packDigits B xs
 
-/-- The entry map's key of a call: its digits packed in base `2^64 + 1`. -/
-def callAddr (k : CallKey) : ℕ := tagKey tagEntries (packDigits (2 ^ 64 + 1) (keyDigits k))
+/-- Digits pushed onto `acc` in base `B`, the most significant first (Horner). -/
+def packF (B : ℕ) : ℕ → List ℕ → ℕ
+  | acc, [] => acc
+  | acc, x :: xs => packF B (acc * B + x) xs
+
+theorem packF_append (B : ℕ) : ∀ (acc : ℕ) (xs ys : List ℕ),
+    packF B acc (xs ++ ys) = packF B (packF B acc xs) ys
+  | _, [], _ => rfl
+  | acc, x :: xs, ys => packF_append B (acc * B + x) xs ys
+
+/-- Pushed onto a packing, the digits come first, reversed. -/
+theorem packF_packDigits (B : ℕ) : ∀ (xs ys : List ℕ),
+    packF B (packDigits B ys) xs = packDigits B (xs.reverse ++ ys)
+  | [], _ => rfl
+  | x :: xs, ys => by
+    rw [packF, show packDigits B ys * B + x = packDigits B (x :: ys) by
+      rw [packDigits, Nat.mul_comm]; omega, packF_packDigits B xs (x :: ys)]
+    simp
+
+/-- Pushed onto `1`, the digits packed, reversed. -/
+theorem packF_one (B : ℕ) (xs : List ℕ) : packF B 1 xs = packDigits B xs.reverse := by
+  rw [← List.append_nil xs.reverse, ← packF_packDigits]
+  rfl
+
+theorem le_packF {B : ℕ} (hB : 1 ≤ B) : ∀ (acc : ℕ) (xs : List ℕ), acc ≤ packF B acc xs
+  | _, [] => le_rfl
+  | acc, x :: xs => (show acc ≤ acc * B + x from (Nat.le_mul_of_pos_right acc hB).trans
+      (Nat.le_add_right _ _)).trans (le_packF hB _ xs)
+
+/-- The base of the entry map's keys: above every lane and the separator. -/
+def keyBase : ℕ := 2 ^ 64 + 1
+
+/-- The entry map's key of a call: its digits packed in base `keyBase`. -/
+def callAddr (k : CallKey) : ℕ := tagKey tagEntries (packF keyBase 1 (keyDigits k))
 
 /-- A key the entry map tells apart from the others: its callee's index and codes below `2^64`. -/
 def KeyOk (k : CallKey) : Prop := k.1 < 2 ^ 64 ∧ ∀ p ∈ k.2.1 ++ k.2.2, p.1 < 2 ^ 64 ∧ p.2 < 2 ^ 64
@@ -195,13 +234,14 @@ theorem append_sep_inj {s : ℕ} : ∀ {xs xs' ys ys' : List ℕ}, s ∉ xs → 
 theorem callAddr_inj {k k' : CallKey} (hk : KeyOk k) (hk' : KeyOk k') :
     callAddr k = callAddr k' ↔ k = k' := by
   refine ⟨fun h ↦ ?_, fun h ↦ h ▸ rfl⟩
-  have hdig : ∀ {k : CallKey}, KeyOk k → ∀ x ∈ keyDigits k, x < 2 ^ 64 + 1 := by
+  have hdig : ∀ {k : CallKey}, KeyOk k → ∀ x ∈ keyDigits k, x < keyBase := by
     intro k hk x hx
     rw [keyDigits, List.mem_cons, List.mem_append, List.mem_cons] at hx
     have hl := lt_of_mem_codeDigits (M := 2 ^ 64) (ps := k.2.1)
       fun p hp ↦ hk.2 p (List.mem_append_left _ hp)
     have hr := lt_of_mem_codeDigits (M := 2 ^ 64) (ps := k.2.2)
       fun p hp ↦ hk.2 p (List.mem_append_right _ hp)
+    unfold keyBase
     rcases hx with rfl | hx | rfl | hx
     · exact hk.1.trans (by omega)
     · exact (hl x hx).trans (by omega)
@@ -213,7 +253,10 @@ theorem callAddr_inj {k k' : CallKey} (hk : KeyOk k) (hk' : KeyOk k') :
     rw [keySep] at this
     omega
   rw [callAddr, callAddr, tagKey_inj (by decide) (by decide)] at h
-  have h := packDigits_inj (by omega) (hdig hk) (hdig hk') h.2
+  rw [packF_one, packF_one] at h
+  have h := List.reverse_inj.mp (packDigits_inj (by unfold keyBase; omega)
+    (fun x hx ↦ hdig hk x (List.mem_reverse.mp hx))
+    (fun x hx ↦ hdig hk' x (List.mem_reverse.mp hx)) h.2)
   rw [keyDigits, keyDigits, List.cons.injEq] at h
   obtain ⟨h1, h⟩ := h
   obtain ⟨h2, h3⟩ := append_sep_inj (hsep fun p hp ↦ hk.2 p (List.mem_append_left _ hp))
@@ -290,6 +333,86 @@ theorem keyOk_callKey {j : ℕ} (hj : j < 2 ^ 64) (args rets : List E) :
   simp only [callKey, List.mem_append, List.mem_map] at hp
   obtain ⟨w, -, rfl⟩ | ⟨w, -, rfl⟩ := hp <;>
     exact ⟨UInt64.toNat_lt_size _, UInt64.toNat_lt_size _⟩
+
+/-! ## The pc table -/
+
+theorem nFns_lt : nFns < 2 ^ 64 := by
+  unfold nFns
+  omega
+
+/-- The pc table's key of a pc's code `l`: the entry map's table, below every call's key
+(`pcKey_ne_callAddr`). -/
+def pcKey (l : ℕ) : ℕ := tagKey tagEntries l
+
+theorem pcKey_ne_callAddr {l : ℕ} (hl : l < 2 ^ 64) (k : CallKey) : pcKey l ≠ callAddr k := by
+  intro h
+  rw [pcKey, callAddr, tagKey_inj (by decide) (by decide), keyDigits, packF] at h
+  have := le_packF (B := keyBase) (by unfold keyBase; omega) (1 * keyBase + k.1)
+    (codeDigits k.2.1 ++ keySep :: codeDigits k.2.2)
+  unfold keyBase at this h
+  omega
+
+/-- The functions packed in `v`: digits `j + 1` in base `2^64`, the lowest first. -/
+def unpackFns (v : ℕ) : List ℕ :=
+  if v = 0 then [] else (v % 2 ^ 64 - 1) :: unpackFns (v / 2 ^ 64)
+termination_by v
+decreasing_by exact Nat.div_lt_self (by omega) (by norm_num)
+
+theorem unpackFns_zero : unpackFns 0 = [] := by
+  rw [unpackFns, ite_eq_left rfl]
+
+theorem unpackFns_push {j : ℕ} (hj : j + 1 < 2 ^ 64) (v : ℕ) :
+    unpackFns (j + 1 + 2 ^ 64 * v) = j :: unpackFns v := by
+  rw [unpackFns, ite_eq_right (by omega), Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hj,
+    Nat.add_mul_div_left _ _ (by norm_num), Nat.div_eq_of_lt hj, Nat.zero_add, Nat.add_sub_cancel]
+
+/-- **The pc table**: at each pc's code, the functions entered there (`pcTable`). -/
+def PcsOK (d : Dict) : Prop := ∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) = pcTable.getD l []
+
+/-- The pc table with functions `j, …, j + n − 1` filed, each at its entry's code
+(`Cost.Decoder.addEntry`). -/
+def fillPcs : Dict → ℕ → ℕ → Dict
+  | d, _, 0 => d
+  | d, j, n + 1 =>
+    let k := pcKey (laneCode (addressOfIndex (Cost.Decoder.guestEntries.getD j 0)))
+    fillPcs (d.set k (j + 1 + 2 ^ 64 * d.get k)) (j + 1) n
+
+/-- The fill leaves every key but the pc table's. -/
+theorem get_fillPcs {x : ℕ} (hx : ∀ l < 2 ^ 64, x ≠ pcKey l) :
+    ∀ (n j : ℕ) (d : Dict), (fillPcs d j n).get x = d.get x
+  | 0, _, _ => rfl
+  | n + 1, j, d => by
+    rw [fillPcs, get_fillPcs hx n,
+      Dict.get_set_of_ne _ _ (hx (laneCode _) (UInt64.toNat_lt_size _))]
+
+theorem fillPcs_spec : ∀ (n j : ℕ) (d : Dict) (m : SortedMap ℕ (List ℕ)), j + n ≤ nFns →
+    (∀ l < 2 ^ 64, unpackFns (d.get (pcKey l)) = m.getD l []) →
+    ∀ l < 2 ^ 64, unpackFns ((fillPcs d j n).get (pcKey l)) =
+      ((List.range' j n).foldl Cost.Decoder.addEntry m).getD l []
+  | 0, _, _, _, _, hd => hd
+  | n + 1, j, d, m, hn, hd => by
+    rw [fillPcs, List.range'_succ, List.foldl_cons]
+    refine fillPcs_spec n (j + 1) _ _ (by omega) fun l hl ↦ ?_
+    rw [Cost.Decoder.addEntry, addAt, SortedMap.getD_insert, Dict.get_set]
+    have hlt := nFns_lt
+    by_cases he : laneCode (addressOfIndex (Cost.Decoder.guestEntries.getD j 0)) = l
+    · rw [ite_eq_left (by rw [he]), ite_eq_left he, he, unpackFns_push (by omega), hd l hl]
+    · rw [ite_eq_right fun h : pcKey l = pcKey _ ↦
+        he ((tagKey_inj (by decide) (by decide)).mp h).2.symm, ite_eq_right he,
+        hd l hl]
+
+/-- **The fill files the guest's functions**, from a fresh entry map. -/
+theorem pcsOK_fillPcs {d : Dict} (hd : Fresh d tagEntries) : PcsOK (fillPcs d 0 nFns) := by
+  intro l hl
+  have h := fillPcs_spec nFns 0 d .empty (by omega)
+    (fun l _ ↦ by rw [pcKey, hd, unpackFns_zero, SortedMap.getD_empty]) l hl
+  have hT := Cost.Decoder.pcTableT_eq
+  unfold Cost.Decoder.pcTableT at hT
+  rwa [← List.range_eq_range', hT] at h
+
+/-- A write at a call's key keeps the pc table. -/
+theorem PcsOK.set {d : Dict} (hd : PcsOK d) (k : CallKey) (v : ℕ) : PcsOK (d.set (callAddr k) v) :=
+  fun l hl ↦ by rw [Dict.get_set_of_ne _ _ (pcKey_ne_callAddr hl k), hd l hl]
 
 end
 

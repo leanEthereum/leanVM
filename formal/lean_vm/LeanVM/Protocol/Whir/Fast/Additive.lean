@@ -15,8 +15,8 @@ import LeanVM.ToMathlib.Array
 
 `Ŵ_c` is additive and `x_p = Σ_{b ∈ bits p} e_b`, so its values on the `2^N` points `x_p` come
 from its row `Ŵ_c(e_b)` of `hatTable` by doubling, one addition a point (`spanArr`), where
-`hatAt` reads `64` entries of a table it rebuilds on every compiled call. The table is an
-argument `ht`, built once by the caller. From it, besides the transform's twiddles
+`hatAt` reads `64` entries of `hatTable`, which the RAM cost model rebuilds on every call. The
+table is an argument `ht`, built once by the caller. From it, besides the transform's twiddles
 (`nttTwiddlesF`, `Fast.NovelPoly`): `Ŵ_c` on the domain (`hatDom`), the novel basis there
 (`novelDom`), a polynomial of novel coefficients there (`polyDom`) and the step up a level
 (`upAtF`), each what `hatAt` gives (`hatDom_getD`, `polyDom_getD`, `upAtF_eq`).
