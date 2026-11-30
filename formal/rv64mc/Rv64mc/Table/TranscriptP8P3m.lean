@@ -8,14 +8,21 @@
   tables (`HashT.KeccakTables`), the carry-less multiplication table (`FieldT.ClmulTable`), the allocator's two
   facts, environment facts.
 
+  `ring_switch` (function 61) likewise: its functional total contract (`RingSwitchW.FnT`, over
+  `RingSwitch.SwitchPreR`) and its windowed partial contract, from `grind_check`'s and `samples`' total and partial
+  `Table` theorems combined and `ring_coefficients`' and `ring_target`'s functional total contracts
+  (`WhirP8P3h`).
+
   ## Main results
 
-  * `sumcheckF`, `sumcheckW`
+  * `sumcheckF`, `sumcheckW`, `ringSwitchF`, `ringSwitchW`
 -/
 
 import Rv64mc.Table.TranscriptP8P3l
 import Rv64mc.Table.TranscriptP8P2b
+import Rv64mc.Table.WhirP8P3h
 import Rv64mc.Proof.Transcript.SumcheckW
+import Rv64mc.Proof.Whir.RingSwitchW
 
 namespace Rv64mc.Table.TranscriptP8P3m
 
@@ -40,6 +47,23 @@ theorem sumcheckW :
     SumcheckW.specW env (liftProg fns) Idx.Verifier.Transcript.Sumcheck Needs.Verifier.Transcript.Sumcheck :=
   SumcheckW.ofT (sumcheckF env hd hc hnext hend)
 
+/-- **`ring_switch` at the image** (function 61): the mirror's ring switch. -/
+theorem ringSwitchF :
+    Whir.RingSwitchW.FnT env (liftProg fns) Idx.Verifier.RingSwitch.RingSwitch Needs.Verifier.RingSwitch.RingSwitch :=
+  Whir.RingSwitchW.total env _ _ _ Verifier.RingSwitch.RingSwitch.tmpl_eq Verifier.RingSwitch.RingSwitch.wf
+    (needG := Needs.Verifier.Transcript.Transcript.GrindCheck) (needS := Needs.Verifier.Transcript.Transcript.Samples)
+    (needC := Needs.Verifier.RingSwitch.RingCoefficients) (needT := Needs.Verifier.RingSwitch.RingTarget)
+    (by decide) (by decide) (by decide) (by decide)
+    (SumcheckRoundPolyW.gcF_of (TranscriptT3.grindCheck env hd) (TranscriptP8P2b.grindCheck env hd))
+    (Whir.RingSwitchW.ssF_of (TranscriptT3.samples env hd hnext hend) (TranscriptP8P2b.samples env hd hnext hend))
+    (WhirP8P3h.ringCoefficientsF env hc hnext hend) (WhirP8P3h.ringTargetF env hc hnext hend)
+
+/-- `ring_switch`'s windowed partial contract at the image. -/
+theorem ringSwitchW :
+    Whir.RingSwitchW.specW env (liftProg fns) Idx.Verifier.RingSwitch.RingSwitch
+      Needs.Verifier.RingSwitch.RingSwitch :=
+  Whir.RingSwitchW.ofT (ringSwitchF env hd hc hnext hend)
+
 end Rv64mc.Table.TranscriptP8P3m
 
 /-- info: 'Rv64mc.Table.TranscriptP8P3m.sumcheckF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -49,3 +73,11 @@ end Rv64mc.Table.TranscriptP8P3m
 /-- info: 'Rv64mc.Table.TranscriptP8P3m.sumcheckW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.TranscriptP8P3m.sumcheckW
+
+/-- info: 'Rv64mc.Table.TranscriptP8P3m.ringSwitchF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptP8P3m.ringSwitchF
+
+/-- info: 'Rv64mc.Table.TranscriptP8P3m.ringSwitchW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.TranscriptP8P3m.ringSwitchW
