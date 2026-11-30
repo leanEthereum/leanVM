@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.FvPRet
 public import X86.Pilot.FvPOut
-public import X86.Pilot.FvPG0
+public import X86.Pilot.FvPGH0
 public import X86.Pilot.FvPXAt
 public import X86.Pilot.FvPNodeOk
 public import X86.Pilot.SweepFTProgram
@@ -15,9 +15,9 @@ theorems, libc's allocator succeeding; `__aggregate_with` by `SweepNodeProgram.n
 hypotheses: `dispatch`'s contract, the node's unproved callees, its steps); `Program::from` by `isaFrom` and both
 `to_bytes` by `toBytes2Lv` and `toBytesLv` (no live block ending at the top of the address space, `Sd.TopOk`); left
 as hypotheses: the function's steps (`FvLeft`: the interface's steps but `NodeOk`, `OutOk`, `RetOk` and `ErrOk`,
-which `FvPNodeOk`, `FvPOut` and `FvPRet` prove, and the guest's at 0 and 512, `FvPG.g0Ok` and `FvPHd.ghdOk`; the
-decoded data at the node's call, `FvPNode.NodeX`, by `FvPX.nodeX`) and the node's stack covering its callees'
-(`1424 + Kc ≤ Kn`).
+which `FvPNodeOk`, `FvPOut` and `FvPRet` prove, and the guest's at 0, 157 and 512, `FvPG.g0Ok`, `FvPG.gh0Ok` and
+`FvPHd.ghdOk`; the decoded data at the node's call, `FvPNode.NodeX`, by `FvPX.nodeX`) and the node's stack covering
+its callees' (`1424 + Kc ≤ Kn`).
 -/
 
 namespace X86.Pilot
@@ -76,7 +76,7 @@ theorem fvCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Al
 /-- The interface's steps not yet proved (`FvPCuts.Steps` but the node's, the output's and the exit's two, the guest's
 at 0 and 512). -/
 structure FvLeft [XHost] [AllocModel] (M : Ms) (k K Kn Kc : Nat) : Prop where
-  guest : FvPG.GLeft M k K Kn Kc
+  guest : FvPG.GLeft2 M k K Kn Kc
   dec : FvPCuts.DecOk M k K Kn Kc
   child : FvPCuts.ChildOk M k K Kn Kc
   x : FvPCuts.XOk M k K Kn Kc
@@ -93,7 +93,7 @@ theorem leanvmFvProveOfParts [XHost] [AllocModel] (h : Host.prog = X86.Code.prog
     (hKc : 1424 + Kc ≤ Kn) (hs : FvLeft M X86.Code.F.Leanvm_fv_prove.offset K Kn Kc) :
     Spec (Host.addrOf X86.Code.F.Leanvm_fv_prove.offset) (FvPDefs.Pre K Kn M) (FvPDefs.Post K M) :=
   FvPCuts.spec (X86.Code.F.Leanvm_fv_prove.placed h) (fvCalls h hlibc htop hd hy hsz hK hns)
-    ⟨FvPCuts.guestOk (FvPHd.gSteps (FvPG.gLeft hs.guest)), hs.dec, hs.child, hs.x, hs.s0, hs.sp,
+    ⟨FvPCuts.guestOk (FvPHd.gSteps (FvPG.gLeft (FvPG.gLeft2 hs.guest))), hs.dec, hs.child, hs.x, hs.s0, hs.sp,
       FvPNode.nodeOk hKc FvPX.nodeX, hs.tb, FvPOut.outOk, FvPRet.errOk, FvPRet.retOk⟩
 
 end

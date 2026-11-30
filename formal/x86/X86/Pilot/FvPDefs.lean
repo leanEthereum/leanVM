@@ -93,6 +93,8 @@ structure Pre (K Kn : Nat) (M : Ms) (m : MachineData) : Prop where
   ok : ans M m ≠ .error .prove
   /-- The stack window above the first 16 addresses (a vector's dangling pointer, 8, is outside it). -/
   wLo : 16 ≤ (W K m).toNat
+  /-- The registry off address 8 (an empty vector's dangling pointer, as `Drop4.Pre` asks). -/
+  e8 : Apart 8#64 0 base size
 
 /-- **The result**: RAX the answer's word; on success the output buffer starts with the bytes. -/
 def Result (M : Ms) (m m' : MachineData) : Prop :=
