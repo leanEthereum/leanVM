@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.SimPrim.Basic
+public import LeanVM.Ram.Code.Basic
 
 /-!
 # A primitive's own code: numbers, comparisons, an array's size and entry
@@ -13,6 +14,7 @@ then the tag record's address for `=` and `<`; `arraySize` reads the record's fi
 namespace LeanVM.Ram
 
 open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
@@ -26,22 +28,6 @@ theorem limbs_xor_le (x y : ℕ) : limbs (x ^^^ y) ≤ max (limbs x) (limbs y) :
       (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
   · exact Nat.lt_of_lt_of_le (LeanVM.Cost.lt_two_pow_limbs y)
       (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem xor_eq_zero_iff {x y : ℕ} : x ^^^ y = 0 ↔ x = y := by
-  refine ⟨fun h ↦ Nat.eq_of_testBit_eq fun i ↦ ?_, fun h ↦ h ▸ Nat.xor_self x⟩
-  have := congrArg (Nat.testBit · i) h
-  simp only [Nat.testBit_xor, Nat.zero_testBit] at this
-  revert this; cases x.testBit i <;> cases y.testBit i <;> simp
-
-theorem or_eq_xor_xor_and (x y : ℕ) : x ||| y = (x ^^^ y) ^^^ (x &&& y) :=
-  Nat.eq_of_testBit_eq fun i ↦ by
-    simp only [Nat.testBit_or, Nat.testBit_xor, Nat.testBit_and]
-    cases x.testBit i <;> cases y.testBit i <;> rfl
-
-/-- The record of a constructor without fields. -/
-theorem valRep_tag {L : Layout} {D : ℕ → Prop} {m : ℕ → ℕ} {k w : ℕ} (hs : StaticOK L D m)
-    (hk : k < L.tagCount) (hw : w = L.tagBase + k) : ValRep L D m w (.constructor k []) := by
-  subst hw; exact .ctor (hs.2.1 k hk).1 (hs.2.1 k hk).2 (.nil _)
 
 section Scalar
 

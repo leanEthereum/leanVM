@@ -1,7 +1,7 @@
 module
 
 public import Statement.LeanVmGuest
-public import LeanVM.Cost.Rules
+public import LeanVM.Cost.Rewrite
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Encode
 

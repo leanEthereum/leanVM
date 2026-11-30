@@ -18,12 +18,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-/-- `omega` with every named price unfolded at `A = 3`. -/
-macro "price_omega" : tactic => `(tactic| (simp only [Price.call, Price.field, Price.ctor,
-  Price.closure, Price.case, Price.body, Price.letIn, Price.leaf, Price.fetch, Price.put,
-  Price.fields, Price.capture, Price.apply, Price.arrGet, Price.arrSize, Price.arrOfList,
-  Price.word, num, step, stop, lam, cap, LeanVM.Ram.A] at *; omega))
-
 /-! ## The execution flattened -/
 
 /-- `flatMemoryFrom`'s loop from `i`, each word within `c` and a closure. -/

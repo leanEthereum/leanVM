@@ -1,0 +1,28 @@
+module
+
+public import LeanVM.Ram.Decoder.CompiledTables
+
+/-!
+# The fast decoder compiled: the replay
+
+The replay filing the entries (`Guest/DecodeR/Decode.lean`): a call's key (`entryAddrR`), the
+precondition off its table (`preR`), a state filed (`fileR`), the replay (`replayR`).
+-/
+
+namespace LeanVM.Ram.Decoder
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+
+@[expose] public section
+
+ram_compile entryAddrRC := @entryAddrR
+
+ram_compile preRC := @preR
+
+ram_compile fileRC := @fileR
+
+ram_compile replayRC := @replayR
+
+end
+
+end LeanVM.Ram.Decoder

@@ -120,7 +120,7 @@ theorem rawSphincsR_eq : ∀ n j,
   | n + 1, j => by
     rw [rawSphincsR, rawSphincsR_eq n (j + 1), List.range'_succ, List.map_cons]
     rw [regionsR_eq hdl L, slotIn_regionR (regionsR_snd hdl L), mw_eq, mw_eq,
-      ← sphincsAt_eq, sphincsSigR_eq, gLogR_eq hdl, mw_eq]
+      ← sphincsAt_eq, ← Value.gen_pow_eq_ofK, sphincsSigR_eq, gLogR_eq hdl, mw_eq]
     rfl
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/

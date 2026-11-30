@@ -20,9 +20,9 @@ The models (`Price/Extractor/Kit.lean`) of the novel-basis transforms the erasur
 
 The bounds, `N = m + R`:
 
-* `evalOnM_le`: `evalOn m R ≤ 1837·2^N + m·(1359·2^N + 559·N + 2439) + 1058`;
-* `interpM_le`: `interp m ≤ m·(2396·2^m + 49109) + 662`;
-* `mulOnM_le`: `mulOn k ≤ 3146·2^k + k·(5114·2^k + 559·k + 53116) + 2742`;
+* `evalOnM_le`: `evalOn m R ≤ 1837·2^N + m·(1359·2^N + 559·N + 2495) + 1058`;
+* `interpM_le`: `interp m ≤ m·(2396·2^m + 49186) + 662`;
+* `mulOnM_le`: `mulOn k ≤ 3146·2^k + k·(5114·2^k + 559·k + 53305) + 2742`;
 * `novelDerivM_eq`: `novelDeriv m = (1434·m + 962)·2^m + 365`;
 * `locatorM_le`: `locator` on `s` points with `L` levels at most `locatorB L s`, a sum over the
   levels: level `t` multiplies only the pairs whose right node holds a point, at most
@@ -103,10 +103,12 @@ def mainE : ℕ := 11 * word + 5 * letIn + 3 * arrGet + case
 def nttStageM (N : ℕ) : ℕ :=
   call 4 + 3 * word + 4 * word + ofFn (2 ^ (N - 1)) halfE + ofFn (2 ^ N) mainE + letIn + body
 
-/-- `ntt.go`: the stages `i - 1, …, 0` on `2^N` positions. -/
+/-- `ntt.go`: the stages `i - 1, …, 0` on `2^N` positions, each reading its twiddles (`#[]` the
+default) at `κ + R`. -/
 def nttGoM (N : ℕ) : ℕ → ℕ
   | 0 => natCase + body
-  | i + 1 => nttGoM N i + call 5 + arrGet + call 4 + nttStageM N + natCase + body
+  | i + 1 => nttGoM N i + call 5 + word + arrOfList 0 + arrGet + call 4 + nttStageM N + natCase +
+      body
 
 /-- `ntt tws κ R`: the message repeated, then the stages. -/
 def nttM (κ R : ℕ) : ℕ :=
@@ -129,9 +131,11 @@ def subspacePolyM (i : ℕ) : ℕ := call 2 + 2 * word + closure cap + prodRange
 /-- A twiddle of `novelTwiddles`: its point, `W_i` there, the normalization. -/
 def twE (i : ℕ) : ℕ := call 2 + subspacePolyM i + 5 * word + kmul
 
-/-- `novelTwiddles m i`: the normalization, `2^(m-i-1)` values of `W_i`. -/
+/-- `novelTwiddles m i`: the normalization (`W_i(2^i)` and its inverse), `2^(m-i-1)` values of
+`W_i`. -/
 def novelTwiddlesM (m i : ℕ) : ℕ :=
-  call 2 + subspacePolyM i + kInv + letIn + 3 * word + ofFn (2 ^ (m - (i + 1))) (twE i) + body
+  call 2 + subspacePolyM i + call 1 + kInv + letIn + 5 * word + ofFn (2 ^ (m - (i + 1))) (twE i) +
+    body
 
 /-- An entry of `novelInvStage`: its twiddle, its bit, the dearer branch. -/
 def invE : ℕ := 7 * word + 4 * arrGet + letIn + testBit + case + kmul
@@ -166,19 +170,22 @@ def leafE : ℕ := word + case + arrGet + 2 * ctor 2 + arrOfList 2
 /-- `locLeaves L pts`: `2^L` leaves. -/
 def locLeavesM (L : ℕ) : ℕ := word + ofFn (2 ^ L) leafE + body
 
+/-- A pair's product on `U_{t+2}`: its indices, the right node (`#[]` the default), `mulOn`. -/
+def pairE (t : ℕ) : ℕ := 3 * word + arrOfList 0 + arrGet + call 4 + mulOnM (t + 2)
+
 /-- `locLevel ht s t ps` on `p` nodes of a tree on `s` points: per pair its left node and the
 test, and where the right node holds a point, its product on `U_{t+2}`. -/
 def locLevelM (s t p : ℕ) : ℕ :=
-  arrSize + word + ofFnF (p / 2) (fun i ↦ 6 * word + arrGet + letIn + case +
-    if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0) + body
+  arrSize + word + ofFnF (p / 2) (fun i ↦ 6 * word + arrOfList 0 + arrGet + letIn + case +
+    if (2 * i + 1) * 2 ^ t < s then pairE t else 0) + body
 
 /-- `locTree ht L pts t` on `s` points: level `t` has `2^(L-t)` nodes (`LevelInv`). -/
 def locTreeM (L s : ℕ) : ℕ → ℕ
   | 0 => call 2 + locLeavesM L + natCase + body
-  | t + 1 => locTreeM L s t + call 4 + arrSize + locLevelM s t (2 ^ (L - t)) + natCase + body
+  | t + 1 => locTreeM L s t + 2 * call 4 + arrSize + locLevelM s t (2 ^ (L - t)) + natCase + body
 
 /-- `locator ht L pts` on `s` points: the tree's root. -/
-def locatorM (L s : ℕ) : ℕ := call 4 + locTreeM L s L + arrGet + body
+def locatorM (L s : ℕ) : ℕ := call 4 + locTreeM L s L + arrOfList 0 + arrGet + body
 
 /-! ## The tables' prices -/
 
@@ -229,7 +236,7 @@ theorem nttStageM_le (N : ℕ) : nttStageM N ≤ 1359 * 2 ^ N + 1267 := by
   price_norm
   omega
 
-theorem nttGoM_eq (N : ℕ) : ∀ κ, nttGoM N κ = κ * (nttStageM N + 301) + 110
+theorem nttGoM_eq (N : ℕ) : ∀ κ, nttGoM N κ = κ * (nttStageM N + 357) + 110
   | 0 => by simp only [nttGoM]; price_norm; omega
   | κ + 1 => by
     rw [nttGoM, nttGoM_eq N κ]
@@ -237,8 +244,8 @@ theorem nttGoM_eq (N : ℕ) : ∀ κ, nttGoM N κ = κ * (nttStageM N + 301) + 1
     ring
 
 theorem nttM_le (κ R : ℕ) :
-    nttM κ R ≤ 549 * 2 ^ (κ + R) + 565 + κ * (1359 * 2 ^ (κ + R) + 1568) := by
-  have h := Nat.mul_le_mul_left κ (Nat.add_le_add_right (nttStageM_le (κ + R)) 301)
+    nttM κ R ≤ 549 * 2 ^ (κ + R) + 565 + κ * (1359 * 2 ^ (κ + R) + 1624) := by
+  have h := Nat.mul_le_mul_left κ (Nat.add_le_add_right (nttStageM_le (κ + R)) 357)
   unfold nttM
   rw [nttGoM_eq]
   price_norm
@@ -246,7 +253,7 @@ theorem nttM_le (κ R : ℕ) :
 
 /-- **The forward transform** of `2^m` coefficients on `2^N` points, `N = m + R`. -/
 theorem evalOnM_le (m R : ℕ) : evalOnM m R ≤
-    1837 * 2 ^ (m + R) + m * (1359 * 2 ^ (m + R) + 559 * (m + R) + 2439) + 1058 := by
+    1837 * 2 ^ (m + R) + m * (1359 * 2 ^ (m + R) + 559 * (m + R) + 2495) + 1058 := by
   have h1 := nttTwiddlesFM_le (N := m + R) (κ := m) (by omega)
   have h2 := nttM_le m R
   unfold evalOnM
@@ -269,7 +276,7 @@ theorem subspacePolyM_eq (i : ℕ) : subspacePolyM i = 636 * 2 ^ i + 340 := by
   price_norm
   ring
 
-theorem novelTwiddlesM_le {m i : ℕ} (hi : i < m) : novelTwiddlesM m i ≤ 1223 * 2 ^ m + 47787 := by
+theorem novelTwiddlesM_le {m i : ℕ} (hi : i < m) : novelTwiddlesM m i ≤ 1223 * 2 ^ m + 47864 := by
   have hm : 2 ^ m = 2 * 2 ^ (m - 1) := by rw [← Nat.pow_succ']; congr 1; omega
   have hyz : 2 ^ (m - (i + 1)) * 2 ^ i = 2 ^ (m - 1) := by rw [← Nat.pow_add]; congr 1; omega
   have hz : 2 ^ i ≤ 2 ^ (m - 1) := Nat.pow_le_pow_right two_pos (by omega)
@@ -280,15 +287,15 @@ theorem novelTwiddlesM_le {m i : ℕ} (hi : i < m) : novelTwiddlesM m i ≤ 1223
   nlinarith
 
 theorem novelInvStageM_le {m i : ℕ} (hi : i < m) :
-    novelInvStageM m i ≤ 2396 * 2 ^ m + 48174 := by
+    novelInvStageM m i ≤ 2396 * 2 ^ m + 48251 := by
   have := novelTwiddlesM_le hi
   unfold novelInvStageM invE
   price_norm
   omega
 
-theorem novelInvM_le (κ : ℕ) : novelInvM κ ≤ κ * (2396 * 2 ^ κ + 49109) + 592 := by
+theorem novelInvM_le (κ : ℕ) : novelInvM κ ≤ κ * (2396 * 2 ^ κ + 49186) + 592 := by
   have h := loopF_le (n := κ) (f := fun i ↦ call 3 + novelInvStageM κ i)
-    (c := 2396 * 2 ^ κ + 48174 + 57) fun i hi ↦ by
+    (c := 2396 * 2 ^ κ + 48251 + 57) fun i hi ↦ by
       have := novelInvStageM_le hi
       price_norm
       omega
@@ -297,7 +304,7 @@ theorem novelInvM_le (κ : ℕ) : novelInvM κ ≤ κ * (2396 * 2 ^ κ + 49109) 
   nlinarith
 
 /-- **The inverse transform** on `2^m` points, its twiddles' subspace polynomials included. -/
-theorem interpM_le (m : ℕ) : interpM m ≤ m * (2396 * 2 ^ m + 49109) + 662 := by
+theorem interpM_le (m : ℕ) : interpM m ≤ m * (2396 * 2 ^ m + 49186) + 662 := by
   have := novelInvM_le m
   unfold interpM
   price_norm
@@ -305,14 +312,17 @@ theorem interpM_le (m : ℕ) : interpM m ≤ m * (2396 * 2 ^ m + 49109) + 662 :=
 
 /-! ## Products, the derivative, the product tree -/
 
+/-- `mulOn`'s bound. -/
+def mulOnB (k : ℕ) : ℕ := 3146 * 2 ^ k + k * (5114 * 2 ^ k + 559 * k + 53305) + 2742
+
 /-- **A product through the transform** on `2^k` points. -/
 theorem mulOnM_le (k : ℕ) :
-    mulOnM k ≤ 3146 * 2 ^ k + k * (5114 * 2 ^ k + 559 * k + 53116) + 2742 := by
+    mulOnM k ≤ mulOnB k := by
   have h1 := nttTwiddlesFM_le (N := k) (κ := k) le_rfl
   have h2 := nttM_le k 0
   have h3 := interpM_le k
   simp only [Nat.add_zero] at h2
-  unfold mulOnM
+  unfold mulOnM mulOnB
   price_norm
   nlinarith
 
@@ -326,9 +336,6 @@ theorem locTreeM_zero (L s : ℕ) : locTreeM L s 0 = 714 * 2 ^ L + 485 := by
   simp only [locTreeM, locLeavesM, leafE]
   price_norm
   ring
-
-/-- `mulOn`'s bound. -/
-def mulOnB (k : ℕ) : ℕ := 3146 * 2 ^ k + k * (5114 * 2 ^ k + 559 * k + 53116) + 2742
 
 /-- The pairs `i < n` whose right node holds a point: at most `s / 2^(t+1) + 1`. -/
 theorem sumTo_ite_le (s t M : ℕ) : ∀ n,
@@ -354,22 +361,23 @@ theorem sumTo_ite_le (s t M : ℕ) : ∀ n,
 
 /-- Level `t`'s bound, `p` nodes, `s` points. -/
 def locLevelB (s t p : ℕ) : ℕ :=
-  p / 2 * 678 + (s / 2 ^ (t + 1) + 1) * (arrGet + call 4 + mulOnB (t + 2)) + 345
+  p / 2 * 712 +
+    (s / 2 ^ (t + 1) + 1) * (3 * word + arrOfList 0 + arrGet + call 4 + mulOnB (t + 2)) + 345
 
 theorem locLevelM_le (s t p : ℕ) : locLevelM s t p ≤ locLevelB s t p := by
-  have hs := sumTo_ite_le s t (arrGet + call 4 + mulOnM (t + 2)) (p / 2)
+  have hs := sumTo_ite_le s t (pairE t) (p / 2)
   have hm : mulOnM (t + 2) ≤ mulOnB (t + 2) := mulOnM_le (t + 2)
-  have hsum : sumTo (fun i ↦ 6 * word + arrGet + letIn + case +
-      (if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0) + step) (p / 2) =
-      p / 2 * (6 * word + arrGet + letIn + case + step) +
-        sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then arrGet + call 4 + mulOnM (t + 2) else 0)
-          (p / 2) := by
-    rw [← sumTo_const (6 * word + arrGet + letIn + case + step) (p / 2), ← sumTo_add]
+  have hsum : sumTo (fun i ↦ 6 * word + arrOfList 0 + arrGet + letIn + case +
+      (if (2 * i + 1) * 2 ^ t < s then pairE t else 0) + step) (p / 2) =
+      p / 2 * (6 * word + arrOfList 0 + arrGet + letIn + case + step) +
+        sumTo (fun i ↦ if (2 * i + 1) * 2 ^ t < s then pairE t else 0) (p / 2) := by
+    rw [← sumTo_const (6 * word + arrOfList 0 + arrGet + letIn + case + step) (p / 2),
+      ← sumTo_add]
     exact congrArg (sumTo · _) (funext fun i ↦ by omega)
-  have hmin := Nat.mul_le_mul_right (arrGet + call 4 + mulOnM (t + 2))
-    (Nat.min_le_right (p / 2) (s / 2 ^ (t + 1) + 1))
-  have hM := Nat.mul_le_mul_left (s / 2 ^ (t + 1) + 1) (Nat.add_le_add_left hm (arrGet + call 4))
-  unfold locLevelM locLevelB ofFnF loopF
+  have hmin := Nat.mul_le_mul_right (pairE t) (Nat.min_le_right (p / 2) (s / 2 ^ (t + 1) + 1))
+  have hM := Nat.mul_le_mul_left (s / 2 ^ (t + 1) + 1)
+    (Nat.add_le_add_left hm (3 * word + arrOfList 0 + arrGet + call 4))
+  unfold locLevelM locLevelB ofFnF loopF pairE at *
   rw [hsum]
   price_norm
   omega
@@ -377,7 +385,7 @@ theorem locLevelM_le (s t p : ℕ) : locLevelM s t p ≤ locLevelB s t p := by
 /-- The tree's bound to level `t`. -/
 def locTreeB (L s : ℕ) : ℕ → ℕ
   | 0 => 714 * 2 ^ L + 485
-  | t + 1 => locTreeB L s t + locLevelB s t (2 ^ (L - t)) + 194
+  | t + 1 => locTreeB L s t + locLevelB s t (2 ^ (L - t)) + 263
 
 theorem locTreeM_le (L s : ℕ) : ∀ t, locTreeM L s t ≤ locTreeB L s t
   | 0 => (locTreeM_zero L s).le
@@ -389,7 +397,7 @@ theorem locTreeM_le (L s : ℕ) : ∀ t, locTreeM L s t ≤ locTreeB L s t
     omega
 
 /-- The locator's bound: `L` levels on `s` points. -/
-def locatorB (L s : ℕ) : ℕ := locTreeB L s L + 135
+def locatorB (L s : ℕ) : ℕ := locTreeB L s L + 169
 
 /-- **The locator** of `s` points by the product tree of `L` levels. -/
 theorem locatorM_le (L s : ℕ) : locatorM L s ≤ locatorB L s := by

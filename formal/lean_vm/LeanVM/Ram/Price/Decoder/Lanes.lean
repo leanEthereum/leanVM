@@ -4,14 +4,11 @@ public import LeanVM.Ram.Price.Decoder.Basic
 public import LeanVM.Guest.DecodeR.Tables
 
 /-!
-# The fast decoder's prices: the lane table and its reads
+# The fast decoder's prices: the dictionary's keys
 
-The models of the dictionary's keys (`tagKey`: `85` at a lane, `4m + 61` below `2^(64m)`) and of
-`Guest/DecodeR/Tables.lean`'s lane table: its fill (`powTableD`, `700` a power), a read of it
-(`indexR`, `465`), the memory's read (`rdR`, `666`, and `wordR`, `896`), the fetch (`fetchR`,
-`702`), the logarithm (`dlR`, `439` and the fallback's price `Dl`). A lane key is below
-`laneKeyMax` (`tagKey_lane_lt`), so the dictionary is read and written at its price
-(`dict_laneKeyMax`).
+A table's key (`tagKey t k = k <<< 8 ||| t`): `4m + 61` below `2^(64m)`, `85` at a lane
+(`tagKey_lane_le`); a lane key's read and write `25` and `31` (`dict_lane_le`). The compiled reads
+of the lane table are bounded in `LinkLanes.lean`.
 -/
 
 namespace LeanVM.Guest.Located
@@ -76,86 +73,6 @@ theorem dict_lane_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ 64) :
     Price.dictGet (tagKey t k) ≤ 25 ∧ Price.dictSet (tagKey t k) ≤ 31 :=
   dict_le ((tagKey_lane_lt ht hk).trans (by unfold laneKeyMax; omega))
 
-theorem limbs_laneKeyMax : limbs (laneKeyMax + 1) = 2 := by
-  have h2 := Price.limbs_le_two (x := laneKeyMax + 1) (by unfold laneKeyMax; omega)
-  have h1 : ¬ limbs (laneKeyMax + 1) ≤ 1 := fun h ↦ by
-    have := (LeanVM.Cost.limbs_le_iff (le_refl 1)).1 h
-    unfold laneKeyMax at this; omega
-  omega
-
-theorem dict_laneKeyMax : Price.dictGet laneKeyMax = 25 ∧ Price.dictSet laneKeyMax = 31 := by
-  simp only [Price.dictGet, Price.dictSet, Price.dictCell, limbs_laneKeyMax, Glue.values, A]
-  decide
-
-/-- At a lane key, the read and the write cost at most at `laneKeyMax`. -/
-theorem dict_lane_le_max {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ 64) :
-    Price.dictGet (tagKey t k) ≤ Price.dictGet laneKeyMax ∧
-      Price.dictSet (tagKey t k) ≤ Price.dictSet laneKeyMax := by
-  have := dict_lane_le ht hk
-  rw [dict_laneKeyMax.1, dict_laneKeyMax.2]
-  exact this
-
-/-- A key of table `t`, at a lane: the lane (a call of `laneCode`, or as is), `tagKey`. -/
-def laneKeyP : ℕ := Price.call 1 + laneCode.priceModel + Price.call 2 + 2 * Glue.wide + Price.body
-
-/-- **`powTableD t d n i x`**: per power the test of `n` and its predecessor, the key of `x`'s
-lane, the write, `i + 1` twice, `x · g`, the recursive call. -/
-def powTableD.priceModel : ℕ → ℕ
-  | 0 => Glue.caseNat 0 0 + Price.body
-  | n + 1 => powTableD.priceModel n + Glue.caseNat 0 (laneKeyP + Price.dictSet laneKeyMax +
-      2 * Glue.wide + Glue.kMul + Price.call 5) + Price.body
-
-/-- **The fill: `700` a power.** -/
-theorem powTableD.priceModel_eq : ∀ n, powTableD.priceModel n = 700 * n + 126
-  | 0 => by simp only [powTableD.priceModel, Glue.values]
-  | n + 1 => by
-    rw [powTableD.priceModel, powTableD.priceModel_eq n]
-    simp only [laneKeyP, laneCode.priceModel, dict_laneKeyMax, Glue.values]
-    omega
-
 end
 
 end LeanVM.Ram
-
-namespace LeanVM.Guest.DecodeR
-
-open LeanVM.Ram LeanVM.Parameters LeanVM.Guest.Located
-
-@[expose] public section
-
-/-- **`indexR d n a`**: the lane key, the read, then on `c + 1` the bound `2^n` (`1 <<< n`,
-`n < 64`), the comparison, `some`. -/
-def indexR.priceModel : ℕ :=
-  laneKeyP + Price.dictGet laneKeyMax + Price.letIn +
-    Glue.caseNat 0 (2 * Glue.wide + Price.case + Price.ctor 1) + Price.body
-
-/-- **`rdR d L a`**: `indexR`, then on `some i` the memory's word (`L` an array,
-`Rule.finFunApp`), `some`. -/
-def rdR.priceModel : ℕ :=
-  Price.call 3 + indexR.priceModel + Price.letIn + Price.case + Price.fields 1 + Price.arrGet +
-    Price.ctor 1 + Price.body
-
-/-- **`wordR d L a`**: `rdR`, the default. -/
-def wordR.priceModel : ℕ := Price.call 3 + rdR.priceModel + Glue.optGetD + Price.body
-
-/-- **`fetchR d prog pc`**: `rdR`'s, the program's size and instructions two fields. -/
-def fetchR.priceModel : ℕ := rdR.priceModel + 2 * Price.field
-
-/-- **`dlR d dl₀ x`**: the lane key, the read, on `0` the fallback `dl₀ x` applied (its price
-`Dl`), on `c + 1` `some c`. -/
-def dlR.priceModel (Dl : ℕ) : ℕ :=
-  laneKeyP + Price.dictGet laneKeyMax + Price.letIn +
-    Glue.caseNat (Price.apply 1 + Dl) (Price.ctor 1) + Price.body
-
-/-- **The lane table's prices.** -/
-theorem lanes_values :
-    laneKeyP = 188 ∧ indexR.priceModel = 465 ∧ rdR.priceModel = 666 ∧ wordR.priceModel = 896 ∧
-      fetchR.priceModel = 702 ∧ ∀ Dl, dlR.priceModel Dl = 439 + Dl := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, fun Dl ↦ ?_⟩ <;>
-    simp only [laneKeyP, indexR.priceModel, rdR.priceModel, wordR.priceModel, fetchR.priceModel,
-      dlR.priceModel, laneCode.priceModel, dict_laneKeyMax, Glue.values]
-  omega
-
-end
-
-end LeanVM.Guest.DecodeR

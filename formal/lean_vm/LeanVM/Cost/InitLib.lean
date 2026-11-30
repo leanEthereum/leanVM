@@ -1,6 +1,5 @@
 module
 
-public import LeanVM.Cost.Library
 import all Init.Data.List.Sort.Basic
 
 /-!
@@ -8,9 +7,8 @@ import all Init.Data.List.Sort.Basic
 
 In a `module` file, the bodies of some of Init's definitions are not exposed (well-founded
 recursions among them), so the compiler finds no equation to compile them by. Each is copied here
-with the same algorithm, so the same cost, exposed, proved equal to Init's on every input, and
-registered as a rewrite (`cost_rewrite`): a compiled module that meets Init's definition compiles
-the copy.
+with the same algorithm, so the same cost, exposed and proved equal to Init's on every input, for the compiler to register as a
+rewrite: a compiled module that meets Init's definition compiles the copy.
 
 * `List.merge` (`mergeList`, `merge_eq_mergeList`): the merge of two lists, one comparison per
   element written;
@@ -23,8 +21,6 @@ Credits: the definitions restate Init's (`Init/Data/List/Sort/Basic.lean`, Lean 
 -/
 
 namespace LeanVM.Cost.InitLib
-
-open LeanVM.Cost
 
 @[expose] public section
 
@@ -74,13 +70,5 @@ theorem mergeSort_eq_mergeSortList {α : Type} (l : List α) (le : α → α →
     rw [merge_eq_mergeList, ih1, ih2]
 
 end
-
-cost_rewrite merge_eq_mergeList
-
-cost_rewrite mergeSort_eq_mergeSortList
-
-cost_measure mergeList := fun _ xs ys _ ↦ xs.length + ys.length
-
-cost_measure mergeSortList := fun _ xs _ ↦ xs.length
 
 end LeanVM.Cost.InitLib

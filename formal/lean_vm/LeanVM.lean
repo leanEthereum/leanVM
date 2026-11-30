@@ -23,7 +23,7 @@ public import Statement.Corollaries
 public import LeanVM.Corollaries
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
-public import LeanVM.Cost.KnowledgeExtractor
+public import LeanVM.Ram.End.ExtractorFacts
 public import LeanVM.Cost.Flat.Parse
 public import LeanVM.Guest.DecoderProgram
 public import LeanVM.Cost.DecoderSpec
@@ -44,16 +44,14 @@ build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-al
 every `lean_vm` theorem `statement.tex` cites. -/
 
 /-- **Every end theorem**, `Statement/Theorems.lean`: the extractor
-`LeanVM.Machine.knowledgeExtractorProgram` (`Cost/KnowledgeExtractor.lean`), and the decoder
+`LeanVM.Machine.knowledgeExtractorProgram` (`Ram/End/ExtractorFacts.lean`), and the decoder
 `LeanVM.Machine.guestWitnessDecoderProgram`, which computes `LeanVM.Guest.End.decode` within its size
 bound and budget (`Cost/DecoderSpec.lean`): the compiled programs, compiled to the statement's
 machine (`Ram.compile`, `Ram.simulate_all`). -/
 theorem LeanVM.theorems_hold :
     Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) where
-  leanVmKnowledgeSoundness :=
-    LeanVM.Ram.knowledgeSoundness_of_agree (fun _ _ _ _ hN hacc ↦
-      LeanVM.Machine.extractorComputedBy_eq hN hacc) LeanVM.knowledgeSoundness_holds
+  leanVmKnowledgeSoundness := LeanVM.Machine.knowledgeExtractorProgram_sound
   leanVmCompleteness := LeanVM.completeness_holds
   guestKnowledgeSoundness := LeanVM.Guest.End.guestKnowledge_of_decode
     LeanVM.Cost.flatDecoderProgram_spec LeanVM.Machine.flatDecoder_supported

@@ -11,7 +11,7 @@ already.
 
 namespace LeanVMTests.Ram.Chains
 
-open LeanVM.Cost.FastLib LeanVM.Cost.CompPolyLib LeanVM.Extraction.Fast
+open LeanVM.Ram.Extractor LeanVM.Cost.FastLib LeanVM.Cost.CompPolyLib LeanVM.Extraction.Fast
 
 ram_rewrite decideEqRegisters
 ram_rewrite decideIsInK

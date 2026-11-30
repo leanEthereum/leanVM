@@ -65,11 +65,11 @@ def absorbNonceM : ℕ :=
 /-- `wordBytes w`: eight shifts, products and conversions. -/
 def wordBytesM : ℕ := call 1 + range 8 + loop 8 (5 * word) + body
 
-/-- `leWordGo n bs k acc`, `n` rounds: the byte matched, a conversion, its shift by `8k`, the
-`or`, the next position. -/
+/-- `leWordGo n bs k acc`, `n` rounds: the byte matched, the next position, `8k` and its
+conversion, the byte converted and shifted, the `or`. -/
 def leWordGoM : ℕ → ℕ
   | 0 => natCase + body
-  | n + 1 => leWordGoM n + (natCase + case + fields 2 + 5 * word + call 4 + body)
+  | n + 1 => leWordGoM n + (natCase + case + fields 2 + 7 * word + call 4 + body)
 
 /-- `blockLanes n bs`: per lane a word of eight bytes, eight bytes dropped. -/
 def blockLanesM : ℕ → ℕ
@@ -220,8 +220,8 @@ theorem skelReplayM_le (n r : ℕ) (hr : r ≤ 64) :
 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.4`. -/
-theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 182695 ∧ seedPerM = 510432 ∧
-    seedBaseM = 664803 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM 64 = 170082 := by
+theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
+    seedBaseM = 670787 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM 64 = 170082 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end

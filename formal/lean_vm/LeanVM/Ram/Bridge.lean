@@ -1,21 +1,18 @@
 module
 
-public import LeanVM.Ram.Simulate
+public import LeanVM.Ram.Code.Basic
+public import LeanVM.Ram.Code.Arrays
+public import LeanVM.Ram.Code.Data
+public import LeanVM.Ram.Code.Call
 
 /-!
-# The bridge: the compiled program's output
+# The prelude and the epilogue
 
-The prelude reads the input into an array and calls function `0` on it (`prelude_spec`), the
-simulation runs the call (`simulate_all`), the epilogue writes the output list out
-(`epilogue_spec`): `compile_runs`. So where function `0` maps the input array to the list `out` at
-price `c` on the compiler's machine, and `heapBound P n c` has at most `a` limbs:
-
-* **`outputWithin_compile`**: the compiled program outputs `out` within any size bound above its
-  size and any budget above
-  `ramPrice P a n o c = (20a + 16)(c + 1) + (3a + 5)n + (5a + 5)o + preludePrice`,
-  `n` the input's length and `o` the output's (`3a + 5` per number read, `5a + 5` per number
-  written, `preludePrice` the static cells, `heapBase + 16a` in all, `preludePrice_layoutOf`);
-* `outputWithin_compile_eq`: any output it gives within any bounds is `out`.
+The prelude reads the input into an array and calls function `0` on it (`prelude_spec`); the
+epilogue writes the output list out (`epilogue_spec`). Between them a run of function `0`'s body
+(`Ram/Output.lean`): `ramPrice P a n o c = (20a + 16)(c + 1) + (3a + 5)n + (5a + 5)o +
+preludePrice`, `n` the input's length and `o` the output's (`3a + 5` per number read, `5a + 5` per
+number written, `preludePrice` the static cells, `heapBase + 16a` in all, `preludePrice_layoutOf`).
 
 The prelude's memory is followed through `Agrees img m b`: `m` holds `img`'s values at `rZero`,
 `rOne` and the cells from `regEnd` below `b`, which grows as the prelude writes the static cells
@@ -691,60 +688,6 @@ theorem epilogue_spec {P : MachineProgram} {a Hmax : ℕ} {out : List ℕ} {s : 
   refine ⟨s', w₁.steps.trans st', pc', by rw [out', w₁.output_eq], ?_⟩
   have := w₁.cost_le
   omega
-
-/-! ## The bridge -/
-
-theorem compile_runs {P : MachineProgram} (hP : RamSupported P = true) {l out : List ℕ} {c a : ℕ}
-    (h : Cost.RunsBody P 0 [encodeValue l.toArray] (encodeValue out) c)
-    (ha : limbs (heapBound P l.length c) ≤ a) :
-    ∃ s', Steps (compile P) (initState l) s' ∧ (compile P)[s'.pc]? = none ∧ s'.output = out ∧
-      s'.cost ≤ ramPrice P a l.length out.length c := by
-  have hW : 2 * 1 ≤ ((layoutOf P).maxFrame + 2) * (c + 1) :=
-    Nat.mul_le_mul (Nat.le_add_left 2 _) (Nat.le_add_left 1 c)
-  obtain ⟨s₁, w₁, pc₁, hHP₁, h₁, hf₁, -⟩ := prelude_spec (P := P) (l := l)
-    (Hmax := heapBound P l.length c) (by simp only [heapBound]; omega) ha
-  obtain ⟨s₂, D₂, st₂, pc₂, -, h₂, -, -, hv₂, -, -, cost₂, -, out₂⟩ :=
-    (simulate_all hP ha).2.2 0 _ _ c h pc₁ h₁ hf₁
-      (by rw [hHP₁]; simp only [heapBound]; omega)
-  obtain ⟨s₃, st₃, pc₃, out₃, cost₃⟩ := epilogue_spec ha pc₂ h₂ hv₂
-  refine ⟨s₃, w₁.steps.trans (st₂.trans st₃), ?_, ?_, ?_⟩
-  · rw [pc₃, ← compile_length]; exact List.getElem?_eq_none (Nat.le_refl _)
-  · rw [out₃, out₂, w₁.output_eq]; rfl
-  · have := w₁.cost_le
-    simp only [ramPrice, preludePrice, priceFactor, reserve, bodyOverhead, initState,
-      Nat.mul_succ] at cost₂ this ⊢
-    omega
-
-/-- **The bridge**: the compiled program outputs what function `0` returns, within `ramPrice`. -/
-theorem outputWithin_compile {P : MachineProgram} (hP : RamSupported P = true) {l out : List ℕ}
-    {c a S B : ℕ} (h : Cost.RunsBody P 0 [encodeValue l.toArray] (encodeValue out) c)
-    (hS : (compile P).size ≤ S) (ha : limbs (heapBound P l.length c) ≤ a)
-    (hB : ramPrice P a l.length out.length c ≤ B) :
-    Machine.outputWithin (compile P) S B l = some out := by
-  obtain ⟨s', hs, hend, hout, hcost⟩ := compile_runs hP h ha
-  have hr : Machine.run (compile P) (B + 1) (initState l) = some s' :=
-    run_of_steps hs hend (by simp only [initState]; omega)
-  unfold Machine.outputWithin
-  rw [ite_eq_left hS]
-  change (Machine.run (compile P) (B + 1) (initState l)).bind _ = _
-  rw [hr]
-  simp only [Option.bind_some]
-  rw [ite_eq_left (by omega), hout]
-
-/-- Any output is the run's. -/
-theorem outputWithin_compile_eq {P : MachineProgram} (hP : RamSupported P = true)
-    {l out : List ℕ} {c S B : ℕ} {w : List ℕ}
-    (h : Cost.RunsBody P 0 [encodeValue l.toArray] (encodeValue out) c)
-    (hw : Machine.outputWithin (compile P) S B l = some w) : w = out := by
-  obtain ⟨s', hs, hend, hout, -⟩ := compile_runs hP h (Nat.le_refl _)
-  unfold Machine.outputWithin at hw
-  split_ifs at hw
-  change (Machine.run (compile P) (B + 1) (initState l)).bind _ = _ at hw
-  obtain ⟨s'', hr, hw⟩ := Option.bind_eq_some_iff.1 hw
-  rw [run_eq_of_steps hs hend hr] at hw
-  split_ifs at hw
-  cases hw
-  exact hout
 
 end
 

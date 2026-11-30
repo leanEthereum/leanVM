@@ -3,7 +3,7 @@ module
 public import LeanVM.Ram.Rules.CoreScalar
 public import LeanVM.Ram.Rules.CoreCall
 public import LeanVM.Ram.Rules.CoreData
-import LeanVM.Cost.Rules
+import LeanVM.Cost.Rewrite
 
 /-!
 # Rules: words, `K`, bytes, `decide`

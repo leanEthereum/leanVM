@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Cost.Spec
+public import LeanVM.Cost.Machine
 public import LeanVM.Cost.Encoding
 
 /-!

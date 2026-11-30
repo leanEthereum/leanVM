@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Sim
 public import LeanVM.Ram.Steps
 public import LeanVM.Ram.Repr
+public import LeanVM.Ram.Code.Basic
 
 /-!
 # Lemmas the simulations share
@@ -14,27 +15,10 @@ operand, or its code into a fresh slot.
 namespace LeanVM.Ram
 
 open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation)
+
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section
-
-/-- The destination's cell: its slot, or `rRes`. -/
-def destCell (fp : ℕ) : Dest → ℕ
-  | .slot o => fp + o
-  | .res => rRes
-
-/-- A leaf's slot operand is one of the environment's. -/
-theorem leafOp_mem {L : Layout} {ops : List Operand} {t : Term} {off : ℕ}
-    (h : leafOp L ops t = .slot off) : Operand.slot off ∈ ops := by
-  cases t with
-  | position i =>
-    simp only [leafOp, List.getD_eq_getElem?_getD] at h
-    cases hi : ops[i]? with
-    | none => rw [hi] at h; cases h
-    | some o => rw [hi] at h; cases h; exact List.mem_of_getElem? hi
-  | literal v => cases v <;> simp_all [leafOp]
-  | constructor k ts => cases ts <;> simp_all [leafOp]
-  | _ => simp [leafOp] at h
 
 theorem reserve_le_priceFactor (a : ℕ) : reserve a ≤ priceFactor a := by
   simp only [reserve, priceFactor]; omega

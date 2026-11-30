@@ -1,13 +1,13 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkAsmWordsCheck
+public import LeanVM.Ram.Price.Extractor.LinkAsmWords
 
 /-!
 # The descent's shapes from the extractor's
 
 What the descent's bound (`LinkParts.desc`) reads of its arguments, from the extractor's own
-decoders, on a shape condition each (`rowsOK`, `ladderOK`) that `LinkAsmShapesCheck.lean` checks
+decoders, on a shape condition each (`rowsOK`, `ladderOK`) that `LinkAsmCertificates.lean` checks
 over the deployed shapes:
 
 * the words' rows (`WordsShaped`): word `i`'s rows are its root's leaves' lanes, `w` words at

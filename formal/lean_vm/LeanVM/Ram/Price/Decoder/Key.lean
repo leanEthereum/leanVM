@@ -12,10 +12,9 @@ A key's digits are packed in base `keyBase = 2^64 + 1`, the most significant fir
 multiplies it by the base, a price linear in its limbs, so a key's packing is quadratic in its
 words.
 
-* **The replay's key** (`entryAddrR`, `Guest/DecodeR/Decode.lean`): the frame's words read and
-  packed as read (`packWordsR`), `1695 + 6s` a word onto `s` digits, the read `896` of it
-  (`packWordsR.priceModel_le`); function `j`'s at most `56` arguments and `10` returns:
-  **`141029`** (`entryAddrR.priceModel_le`).
+* **The replay's key** (`entryAddrR`, `Guest/DecodeR/Decode.lean`): a word pushed `276 + 6s`
+  onto `s` digits (`pushWord.priceModel_le`), the packing below `keyBase^(s + 2n)`
+  (`packWordsR_lt`); the compiled key is bounded in `LinkReplay.lean`.
 * **The readers' key** (`callAddr`, a call's key as a list): its digits (`keyDigits`, `541` a
   word), packed (`packF`, `183 + 3s` a digit); the entry map's read (`emGet`), the readers'
   frame lookup (`frR`): at most `8w² + 1380w + 2057` for a key of `w ≤ 94` words
@@ -104,81 +103,15 @@ theorem pushWord.priceModel_le {acc s : ℕ} (w : E) (hacc : acc < keyBase ^ s)
   simp only [laneCode.priceModel, Glue.values] at p1 p2 ⊢
   omega
 
-/-- **`packWordsR d L a n acc`**: per word the test of `n` and its predecessor, `a · g`, the
-word read, pushed, the recursive call; at the end the pair. -/
-def packWordsR.priceModel (d : Dict) {κ : ℕ} (L : MemoryImage κ) : K → ℕ → ℕ → ℕ
-  | _, 0, _ => Glue.caseNat (Price.ctor 2) 0 + Price.body
-  | a, n + 1, acc => Glue.caseNat 0 (Glue.kMul + Price.call 3 + wordR.priceModel + Price.call 2 +
-      pushWord.priceModel acc (wordR d L a) + Price.call 5 +
-      packWordsR.priceModel d L (a * Parameters.g) n (pushWord acc (wordR d L a))) + Price.body
-
-/-- **`n` words packed onto `s` digits: `1695 + 6s` a word, `6` a word squared**, the packing
-then `s + 2n` digits. -/
-theorem packWordsR.priceModel_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) :
+/-- **`n` words packed onto `s` digits: `s + 2n` digits.** -/
+theorem packWordsR_lt (d : Dict) {κ : ℕ} (L : MemoryImage κ) :
     ∀ (n : ℕ) (a : K) (acc s : ℕ), acc < keyBase ^ s → s + 2 * n ≤ 192 →
-      packWordsR.priceModel d L a n acc ≤ (1695 + 6 * s) * n + 6 * (n * n) + 163 ∧
-        (packWordsR d L a n acc).1 < keyBase ^ (s + 2 * n)
-  | 0, a, acc, s, h, _ => by
-    refine ⟨?_, by simpa [packWordsR] using h⟩
-    simp only [packWordsR.priceModel, Glue.values]; omega
+      (packWordsR d L a n acc).1 < keyBase ^ (s + 2 * n)
+  | 0, a, acc, s, h, _ => by simpa [packWordsR] using h
   | n + 1, a, acc, s, h, hs => by
-    obtain ⟨hw, hv⟩ := pushWord.priceModel_le (wordR d L a) h (by omega)
-    obtain ⟨ih, ihv⟩ := packWordsR.priceModel_le d L n (a * Parameters.g)
-      (pushWord acc (wordR d L a)) (s + 2) hv (by omega)
-    refine ⟨?_, by rw [packWordsR]; rwa [show s + 2 * (n + 1) = s + 2 + 2 * n by omega]⟩
-    have e1 : (1695 + 6 * (s + 2)) * n = 1707 * n + 6 * (s * n) := by ring
-    have e2 : (1695 + 6 * s) * (n + 1) = 1695 * n + 1695 + 6 * (s * n) + 6 * s := by ring
-    have e3 : (n + 1) * (n + 1) = n * n + 2 * n + 1 := by ring
-    rw [packWordsR.priceModel]
-    simp only [lanes_values, Glue.values] at ih ⊢
-    omega
-
-/-- **`entryAddrR d L fp j`**: `fp · g · g`, the counts, the arguments' words packed onto `j`, the
-separator pushed, the returns' words packed, `tagKey`. -/
-def entryAddrR.priceModel (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) (j : ℕ) : ℕ :=
-  let p := packWordsR d L (fp * Parameters.g * Parameters.g)
-    (Cost.Decoder.guestArgCounts.getD j 0) (keyBase + j)
-  let q := packWordsR d L p.2 (Cost.Decoder.guestRetCounts.getD j 0) (p.1 * keyBase + keySep)
-  2 * Glue.kMul + Price.arrGet + Glue.wide + Price.call 5 +
-    packWordsR.priceModel d L (fp * Parameters.g * Parameters.g)
-      (Cost.Decoder.guestArgCounts.getD j 0) (keyBase + j) + Price.letIn + 2 * Price.field +
-    Price.op .multiply p.1 keyBase + Price.op .add (p.1 * keyBase) keySep + Price.arrGet +
-    Price.call 5 + packWordsR.priceModel d L p.2 (Cost.Decoder.guestRetCounts.getD j 0)
-      (p.1 * keyBase + keySep) + Price.field + Price.call 2 + tagKey.priceModel tagEntries q.1 +
-    Price.body
-
-/-- **An entry's key, function `j < nFns`: at most `141029`.** -/
-theorem entryAddrR.priceModel_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ}
-    (hj : j < nFns) : entryAddrR.priceModel d L fp j ≤ 141029 := by
-  have ha := Cost.Bounds.argCount_le j
-  have hr := Cost.Bounds.retCount_le j
-  have hj' := nFns_lt
-  simp only [entryAddrR.priceModel]
-  generalize Cost.Decoder.guestArgCounts.getD j 0 = na at *
-  generalize Cost.Decoder.guestRetCounts.getD j 0 = nr at *
-  have h0 : keyBase + j < keyBase ^ 2 := by
-    have : keyBase * 2 ≤ keyBase * keyBase := Nat.mul_le_mul_left _ keyBase_pos
-    rw [pow_two]; unfold keyBase at this ⊢; omega
-  obtain ⟨h1, hv1⟩ := packWordsR.priceModel_le d L na (fp * Parameters.g * Parameters.g)
-    (keyBase + j) 2 h0 (by omega)
-  generalize packWordsR d L (fp * Parameters.g * Parameters.g) na (keyBase + j) = p at *
-  have hsep : p.1 * keyBase + keySep < keyBase ^ (2 + 2 * na + 1) :=
-    push_lt (by unfold keySep keyBase; omega) hv1
-  have hd := pushDigit_le (x := keySep) (by unfold keySep keyBase; omega) hv1 (by omega)
-  obtain ⟨h2, hv2⟩ := packWordsR.priceModel_le d L nr p.2 (p.1 * keyBase + keySep)
-    (2 + 2 * na + 1) hsep (by omega)
-  have hP := keyBase_pow_le (show 2 + 2 * na + 1 + 2 * nr ≤ 192 by omega)
-  have hk := tagKey.priceModel_le (t := tagEntries) (m := 2 + 2 * na + 1 + 2 * nr + 3 + 1)
-    (k := (packWordsR d L p.2 nr (p.1 * keyBase + keySep)).1) (by decide) (by omega)
-    (Nat.lt_of_le_of_lt (Nat.le_add_right _ _) (mul256_lt (Nat.lt_of_lt_of_le hv2 hP)))
-  clear hv1 hv2 hsep hP h0
-  have m1 : na * na ≤ 56 * 56 := Nat.mul_le_mul ha ha
-  have m2 : nr * nr ≤ 10 * 10 := Nat.mul_le_mul hr hr
-  have m3 : (1695 + 6 * 2) * na ≤ (1695 + 6 * 2) * 56 := Nat.mul_le_mul_left _ ha
-  have m4 : (1695 + 6 * (2 + 2 * na + 1)) * nr ≤ (1695 + 6 * (2 + 2 * 56 + 1)) * 10 :=
-    Nat.mul_le_mul (by omega) hr
-  simp only [Glue.values] at *
-  omega
+    have hv := (pushWord.priceModel_le (wordR d L a) h (by omega)).2
+    rw [packWordsR, show s + 2 * (n + 1) = s + 2 + 2 * n by omega]
+    exact packWordsR_lt d L n _ _ (s + 2) hv (by omega)
 
 /-! ## The readers' key -/
 

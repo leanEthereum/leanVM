@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Rules.Kit
-import LeanVM.Ram.SimCall
+import LeanVM.Ram.Code.Call
 
 /-!
 # Core rules: calls, closures applied, bodies

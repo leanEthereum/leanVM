@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Ram.Rules.Kit
-public import LeanVM.Ram.SimPrim
+public import LeanVM.Ram.Code.Basic
+public import LeanVM.Ram.Code.Arrays
 
 /-!
 # A primitive's code at an additive price

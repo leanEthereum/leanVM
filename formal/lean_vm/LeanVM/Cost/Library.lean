@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Cost.Compiler
+public import LeanVM.Cost.InitLib
 
 /-!
 # The compiler's library
@@ -29,5 +30,13 @@ cost_measure List.merge := fun _ xs ys _ ↦ xs.length + ys.length
 cost_measure List.mergeSort := fun _ xs _ ↦ xs.length
 
 cost_compile listFoldl measure fun _ _ _ _ l ↦ l.length := @List.foldl.{0, 0}
+
+cost_rewrite InitLib.merge_eq_mergeList
+
+cost_rewrite InitLib.mergeSort_eq_mergeSortList
+
+cost_measure InitLib.mergeList := fun _ xs ys _ ↦ xs.length + ys.length
+
+cost_measure InitLib.mergeSortList := fun _ xs _ ↦ xs.length
 
 end LeanVM.Cost.Library

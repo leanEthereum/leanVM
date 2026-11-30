@@ -3,7 +3,6 @@ module
 public import LeanVM.Ram.End.Budget
 public import LeanVM.Protocol.KnowledgeSoundness
 public import LeanVM.Ram.Side
-public import LeanVM.Ram.InputBound
 import LeanVM.Facts.Encode
 
 /-!
@@ -16,9 +15,9 @@ program `P` with the facts its compilation must provide (`ExtractorFacts`) and t
 (`StackFacts`, from the layout).
 
 Its function `0` runs from the input array to `extractorOutput (transcriptExtractor …)` (the
-execution's encoding, nothing where the extraction fails) at a price within the components'
-bounds, so within the draft budget (`extractor_total_le`), itself within the statement's
-(`extractorBudget_le_statement`); the output decodes to the extraction (`decodeExecution_encode`).
+execution's encoding, nothing where the extraction fails) within `extractorPriceBound`, so within
+the statement's budget (`extractor_total_le`);
+the output decodes to the extraction (`decodeExecution_encode`).
 -/
 
 namespace LeanVM.Ram.End
@@ -30,10 +29,6 @@ open Common OracleComp
 @[expose] public section
 
 /-! ## The extractor's input and output -/
-
-/-- The verifier can accept `π` (`true` is a possible verdict, over some answers). -/
-abbrev Accepts (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) : Prop :=
-  true ∈ support (leanVmVerifier queryPermutation prog input π)
 
 /-- **The extractor's output**: the execution's encoding, nothing where the extraction fails. -/
 def extractorOutput {prog : LeanIsaProgram} : Option (Execution prog) → List ℕ
@@ -98,43 +93,6 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
   | none => rfl
   | some t => exact decodeExecution_encode prog t
 
-/-- The input's program: its log-size and `12` numbers an instruction at most. -/
-theorem length_encode_program_le (p : LeanIsaProgram) :
-    (Machine.encode p).length ≤ 1 + 12 * 2 ^ p.logSize := by
-  change ([p.logSize] ++ (List.ofFn p.instructions).flatMap Machine.encode).length ≤ _
-  rw [List.length_append, List.length_flatMap]
-  have := List.sum_le_length_nsmul
-    ((List.ofFn p.instructions).map fun x ↦ (Machine.encode x).length) 12 (by
-      simp only [List.mem_map, List.mem_ofFn]
-      rintro _ ⟨x, _, rfl⟩
-      cases x <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
-        Machine.encode_keccakOutputCells])
-  simp only [List.length_map, List.length_ofFn, smul_eq_mul] at this
-  simp only [List.length_singleton]
-  omega
-
-/-- **The extractor's input at the program's size**: at most `inputBoundAt ℓ N` numbers where
-the verifier accepts, `ℓ` the program's log-size. -/
-theorem extractorInput_length_le {prog : LeanIsaProgram} {input : PublicInput} {π : Proof}
-    (T : OracleQueryLog) (h : Accepts prog input π) :
-    (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length ≤
-      inputBoundAt prog.logSize (permutationQueries T).length := by
-  have hp := length_encode_program_le prog
-  have hi : (Machine.encode input).length = 4 := by simp [Machine.encode]
-  have hq : (Machine.encode (permutationQueries T)).length ≤
-      1 + (permutationQueries T).length * 51 := by
-    rw [Machine.encode_list, List.length_cons, List.length_flatMap]
-    have := List.sum_le_length_nsmul
-      ((permutationQueries T).map fun q ↦ (Machine.encode q).length) 51 (by
-        simp only [List.mem_map]
-        rintro _ ⟨⟨q | q, y⟩, _, rfl⟩ <;> simp [Machine.encode])
-    simp only [List.length_map, smul_eq_mul] at this
-    omega
-  have hπ := Ram.encode_proof_length_le queryPermutation h
-  unfold Machine.encodeLeanVmKnowledgeExtractorInput inputBoundAt
-  simp only [List.length_append]
-  omega
-
 /-! ## The facts -/
 
 /-- **The stack's facts** (the layout: the program, the memory and the stack's columns): where
@@ -151,8 +109,7 @@ structure StackFacts : Prop where
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
 the bound, its static cells and frames below `2^24`; its function `0` runs from the input array to
 `extractorOutput (transcriptExtractor …)` at `price`, which, where the verifier accepts with at
-most `2^128` queries, is within the parse's (`Ext.parse` a number), the core's (`Ext.core`) and
-the flattening's (`Ext.flat` a number). -/
+most `2^128` queries, is within `extractorPriceBound`. -/
 structure ExtractorFacts (P : MachineProgram) where
   supported : RamSupported P = true
   size_le : (compile P).size ≤ leanVmKnowledgeExtractorSizeBound
@@ -164,21 +121,20 @@ structure ExtractorFacts (P : MachineProgram) where
     (price prog input T π)
   price_le : ∀ prog input T π, Accepts prog input π → (permutationQueries T).length ≤ 2 ^ 128 →
     price prog input T π ≤
-      Ext.parse * (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length +
-        Ext.core (Machine.announcedStackLog prog π) (permutationQueries T).length +
-        Ext.flat * (extractorOutput (transcriptExtractor prog input T π)).length
+      extractorPriceBound (Machine.announcedStackLog prog π) (permutationQueries T).length
 
 /-! ## The end theorems -/
 
 variable {P : MachineProgram}
 
-/-- **The compiled extractor's output**, within any budget above the draft's: the extraction's
+/-- **The compiled extractor's output** within the statement's budget: the extraction's
 encoding. -/
 theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
-    (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) {B : ℕ}
-    (hB : extractorBudget (Machine.announcedStackLog prog π) (permutationQueries T).length ≤ B) :
-    Machine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound B
+    (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
+    Machine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
+        (Machine.leanVmKnowledgeExtractorBudget (Machine.announcedStackLog prog π)
+          (permutationQueries T).length)
         (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
       some (extractorOutput (transcriptExtractor prog input T π)) := by
   obtain ⟨d, hrun⟩ := F.spec prog input T π
@@ -186,7 +142,7 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
   have hM := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (hS.logSize_le prog input π hacc)
   have hn : (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length ≤
       inputBoundAt (Machine.announcedStackLog prog π) (permutationQueries T).length := by
-    have := extractorInput_length_le T hacc
+    have := extractorInput_length_le_at queryPermutation T hacc
     unfold inputBoundAt at *
     omega
   have ho : (extractorOutput (transcriptExtractor prog input T π)).length ≤
@@ -199,9 +155,9 @@ theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : 
       rw [extractorOutput, length_encode_execution]
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)
-    (F.price_le prog input T π hacc hN) le_rfl le_rfl le_rfl hn ho
+    (F.price_le prog input T π hacc hN) hn ho
   exact outputWithin_of_runsBody F.supported hrun F.size_le
-    (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) (hc.trans hB)
+    (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) hc
 
 /-- **The extractor the compiled program computes is `transcriptExtractor`** on inputs of at
 most `2^128` permutation queries whose proof the verifier can accept. -/
@@ -210,8 +166,7 @@ theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : 
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
     extractorComputedBy (compile P) prog input T π = transcriptExtractor prog input T π := by
   change (Machine.outputWithin (compile P) _ _ _).bind (Machine.decodeExecution prog) = _
-  rw [outputWithin_extractor F hS hN hacc
-    (extractorBudget_le_statement (hS.stackLog_le prog input π hacc))]
+  rw [outputWithin_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
 
 /-- **Knowledge soundness of the compiled extractor**: it agrees with `transcriptExtractor`

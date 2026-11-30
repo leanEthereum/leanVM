@@ -17,7 +17,7 @@ callees' models. The later link is `f.price ≤ f.priceModel`, so a model may ov
   `getD`, `length`): the dispatch, the element's closure applied (at most `cap` captured values,
   three arguments), a cell, the recursive call, two index operations;
 * `K`'s product is a call of the compiled product (`kmul`, `Rule.kMulCall`), `E`'s through its
-  limbs (`Rewrite.eMul`), the inverse in `K` Itoh–Tsujii's `72` rounds (`kInv`).
+  limbs (`Rewrite.eMul`), the inverse in `K` Itoh-Tsujii's `72` rounds (`kInv`).
 
 Every constant below is a sum of `Price`'s; `kit_eq` gives their values at `A = 3`.
 -/
@@ -56,7 +56,7 @@ def eMul : ℕ := 4 * field + 5 * kmul + 3 * word + 5 * letIn + ctor 2
 /-- `E`'s equality: the limbs compared, the conjunction. -/
 def eEq : ℕ := 4 * field + 3 * word + case
 
-/-- The inverse in `K` (Itoh–Tsujii): at most `72` rounds of a product and a loop's round. -/
+/-- The inverse in `K` (Itoh-Tsujii): at most `72` rounds of a product and a loop's round. -/
 def kInv : ℕ := 72 * (kmul + step)
 
 /-- `Nat.testBit`: a call, a shift, an `and`, a comparison. -/

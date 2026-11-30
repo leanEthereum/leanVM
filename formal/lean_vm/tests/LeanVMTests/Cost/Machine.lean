@@ -1,4 +1,5 @@
 import LeanVM.Cost.Encoding
+import LeanVM.Cost.Spec
 
 /-!
 # Tests: the cost machine

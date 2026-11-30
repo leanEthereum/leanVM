@@ -2,17 +2,20 @@ module
 
 public import LeanVM.Ram.End.Extractor
 public import LeanVM.Ram.End.ExtractorSize
+import LeanVM.Ram.Price.Extractor.LinkAsmTotal
+import LeanVM.Ram.Price.Extractor.LinkPartsInst
 import LeanVM.Facts.LayoutBound
-import LeanVM.Cost.AS.Glue
+import LeanVM.Protocol.Extraction.AS.Announced
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 
 /-!
 # The one-machine extractor's facts
 
-`extractorFacts`: `ExtractorFacts extractorProgram` from its price bound (`price_le`, the one field
-left to the price proofs): the compilation covers it, its size and layout
+`extractorFacts : ExtractorFacts extractorProgram`: the compilation covers it, its size and layout
 (`Ram/End/ExtractorSize.lean`), its function `0` runs from the input array to the extraction's
-encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPrice`.
+encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPrice`, within
+`extractorPriceBound` (**`extractor_price_le`**, from the compiled prices' bound
+`extractorFlatD_price_le` at `linkParts`).
 
 `stackFacts : StackFacts`, from the verifier and the layout (`Facts/LayoutBound.lean`):
 
@@ -21,9 +24,8 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 * where the verifier accepts, it read the announced sizes off the stream's head, so the proof
   announces a layout `buildLayout` gives (`built_of_accepts`), whose bytecode, of `2^logSize` rows,
   is below the stack (`logBytecode_lt_stackLog`);
-* where the extraction succeeds, its execution has the memory of the layout the replay decoded,
-  the announced one (`Cost.AS.announced_of_decSizesL`), below the stack
-  (`logMemory_lt_stackLog`).
+* where the extraction succeeds, its execution's memory is below the announced stack
+  (`extractFD_logMemory_lt`, through `extractF_eq`).
 -/
 
 namespace LeanVM.Ram.End
@@ -62,7 +64,7 @@ theorem announced_eq {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ
     (hx : sizesOf bc (stream.take (2 + tables.length)) = some x) :
     announcedLayoutAndRate bc stream = some x := by
   obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1
-    (Cost.AS.readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, stream, [], []⟩ rfl hn)
+    (Extraction.AS.readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, stream, [], []⟩ rfl hn)
   unfold announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
@@ -154,51 +156,13 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
   cases h
   exact Nat.add_sub_cancel _ _
 
-/-- The lite layout the sizes decode to is one `buildLayoutLite` gives. -/
-theorem built_of_decSizesL {bc : List K} {h : List EvP} {L : LayoutLite} {ρ : ℕ}
-    (hd : decSizesL bc h = some (L, ρ)) : ∃ lm rows, buildLayoutLite bc lm rows = some L := by
-  unfold decSizesL at hd
-  obtain ⟨ann, -, hd⟩ := Option.bind_eq_some_iff.1 hd
-  unfold sizesOfL at hd
-  dsimp only at hd
-  split_ifs at hd
-  obtain ⟨L', hL, hd⟩ := Option.bind_eq_some_iff.1 hd
-  split_ifs at hd
-  cases hd
-  exact ⟨_, _, hL⟩
-
-/-- An execution `finishL` returns has the memory of the layout it runs on. -/
-theorem finishL_logMemorySize {prog : LeanIsaProgram} {input : PublicInput}
-    {qs : List (PermutationQuery KeccakState × KeccakState)}
-    {r : (Bool × ((LayoutLite × ℕ) × WhirTrace)) × VerifierProgramState}
-    {t : Execution prog} (h : finishL prog input qs r = some t) :
-    t.logMemorySize = r.1.2.1.1.logMemory := by
-  unfold finishL at h
-  split_ifs at h
-  obtain ⟨T, -, h⟩ := Option.bind_eq_some_iff.1 h
-  split_ifs at h
-  unfold candidateRunner at h
-  split_ifs at h
-  unfold candidateExecutionVec at h
-  dsimp only at h
-  split_ifs at h
-  obtain ⟨n, -, rfl⟩ := Option.map_eq_some_iff.1 h
-  rfl
-
 /-- An extracted execution's memory is below the announced stack. -/
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
     t.logMemorySize < Machine.announcedStackLog prog π := by
-  unfold transcriptExtractor transcriptExtractorL extractL at ht
-  dsimp only at ht
-  obtain ⟨seed, -, ht⟩ := Option.bind_eq_some_iff.1 ht
-  obtain ⟨r₁, h₁, ht⟩ := Option.bind_eq_some_iff.1 ht
-  obtain ⟨⟨L, ρ⟩, ha, ht⟩ := Option.bind_eq_some_iff.1 ht
-  obtain ⟨_, -, ht⟩ := Option.bind_eq_some_iff.1 ht
-  obtain ⟨_, -, ht⟩ := Option.bind_eq_some_iff.1 ht
-  obtain ⟨_, _, hb⟩ := built_of_decSizesL ha
-  rw [finishL_logMemorySize ht, Cost.AS.announced_of_decSizesL _ prog π seed h₁ ha]
-  exact logMemory_lt_stackLog hb
+  change extractL prog input (permutationQueries T) π = some t at ht
+  rw [← Direct.extractF_eq] at ht
+  exact (Ram.Price.Ext.extractFD_logMemory_lt ht).1
 
 /-- **The stack's facts.** -/
 public theorem stackFacts : StackFacts where
@@ -230,14 +194,24 @@ theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T :
   rw [← e]
   exact extractorProgram_runs _
 
-/-- **The extractor's facts**, from its price bound. -/
-noncomputable def extractorFacts
-    (price_le : ∀ prog input T π, Accepts prog input π → (permutationQueries T).length ≤ 2 ^ 128 →
-      extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-        Ext.parse * (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length +
-          Ext.core (Machine.announcedStackLog prog π) (permutationQueries T).length +
-          Ext.flat * (extractorOutput (transcriptExtractor prog input T π)).length) :
-    ExtractorFacts extractorProgram where
+/-- **The compiled extractor's price**, where the verifier accepts with at most `2^128`
+queries: within `extractorPriceBound`, the parts' bounds (`linkParts`) assembled. -/
+theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
+    (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128) :
+    extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
+      extractorPriceBound (Machine.announcedStackLog prog π) (permutationQueries T).length := by
+  have h := Ram.Price.Ext.extractorFlatD_price_le Ram.Price.Ext.linkParts prog input T π hacc hN
+    (stackFacts.logSize_le prog input π hacc)
+  have hm : mainPrice ≤ 2 ^ 12 := by decide
+  unfold extractorPrice extractorPriceBound
+  generalize Machine.announcedStackLog prog π = μ at *
+  generalize (permutationQueries T).length = n at *
+  have : (2 ^ 17 + 2500) * μ ^ 2 * 2 ^ μ ≤ 135168 * (μ ^ 2 * 2 ^ μ) := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by norm_num)
+  omega
+
+/-- **The extractor's facts.** -/
+noncomputable def extractorFacts : ExtractorFacts extractorProgram where
   supported := extractorProgram_supported
   size_le := by
     rw [extractorProgram_size]
@@ -248,8 +222,21 @@ noncomputable def extractorFacts
   price prog input T π :=
     extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
   spec prog input T π := ⟨_, extractorProgram_spec prog input T π⟩
-  price_le := price_le
+  price_le := extractor_price_le
 
 end
 
 end LeanVM.Ram.End
+
+namespace LeanVM.Machine
+
+/-- **The extractor's program**: the compiled extractor (`Ram.End.extractorProgram`), on the
+statement's machine. -/
+@[expose] public def knowledgeExtractorProgram : Program := Ram.compile Ram.End.extractorProgram
+
+/-- **Knowledge soundness of the extractor's program.** -/
+public theorem knowledgeExtractorProgram_sound :
+    KnowledgeSoundness (extractorComputedBy knowledgeExtractorProgram) :=
+  Ram.End.knowledgeSoundness_of_facts Ram.End.extractorFacts Ram.End.stackFacts
+
+end LeanVM.Machine

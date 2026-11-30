@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Ram.Rules.CoreArrays
 public import LeanVM.Ram.Rules.Words
-public import LeanVM.Cost.Rules
+public import LeanVM.Cost.Rewrite
 
 /-!
 # Rules: arrays, vectors, `Fin`, `E`, bit vectors

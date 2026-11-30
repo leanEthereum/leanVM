@@ -404,17 +404,17 @@ def stackLaneM (k : ℕ) : ℕ :=
     2 * call 2 + novelInvM k + call 3 + body
 
 /-- `stackA μ VA`: the `2^6` lanes' inverse transforms, the stack's `2^μ` entries. -/
-def stackAM' (μ : ℕ) : ℕ :=
+def stackLanesM (μ : ℕ) : ℕ :=
   3 * word + ofFn (2 ^ 6) (stackLaneM (μ - 6)) +
     ofFn (2 ^ μ) (4 * word + arrOfList 0 + 2 * arrGet) + 2 * letIn + body
 
 /-- **The stack's price**: `O(μ·2^μ)`. -/
-theorem stackAM_le' {μ : ℕ} (h : 16 ≤ μ) : stackAM' μ ≤ 2500 * μ * 2 ^ μ := by
+theorem stackLanesM_le {μ : ℕ} (h : 16 ≤ μ) : stackLanesM μ ≤ 2500 * μ * 2 ^ μ := by
   obtain ⟨k, rfl⟩ : ∃ k, μ = k + 6 := ⟨μ - 6, by omega⟩
   have hk : 2 ^ 10 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) (by omega)
   have := novelInvM_le k
   have e : 2 ^ (k + 6) = 64 * 2 ^ k := by rw [Nat.pow_add]; ring
-  unfold stackAM' stackLaneM
+  unfold stackLanesM stackLaneM
   rw [e, Nat.add_sub_cancel]
   price_norm
   nlinarith

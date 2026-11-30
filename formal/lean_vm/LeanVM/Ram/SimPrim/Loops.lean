@@ -12,6 +12,7 @@ destination: by induction on the entries left (`copyLoop_runsTo`), at `5a + 2` p
 namespace LeanVM.Ram
 
 open LeanVM.Cost (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
+
 open LeanVM.Machine (Instruction Program State Op limbs)
 
 @[expose] public section

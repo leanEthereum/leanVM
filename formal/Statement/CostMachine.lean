@@ -205,14 +205,11 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 
 /-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
 (`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price,
-`2^65 + 2^(2μ + 16) + (N + 2^30)·L²·(2^22 + 256L)`, `L = log₂(N + 2) + 3`. `lean_vm` proves the
-compiled extractor's price within it at every shape the replay admits (stack log-size `16` to `30`,
-rate exponent `1` to `4`, memory and program log-sizes at most `30`), on a transcript of at most
-`2^128` permutation queries and a proof the verifier can accept. -/
+extractor's run may cost, in the machine's price, `2^35 + μ²·2^(μ + 18) + 2^18·N`. `lean_vm`
+proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
+queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
-  let L := Nat.log2 (permutationQueryCount + 2) + 3
-  2 ^ 65 + 2 ^ (2 * stackLog + 16) + (permutationQueryCount + 2 ^ 30) * L ^ 2 * (2 ^ 22 + 256 * L)
+  2 ^ 35 + stackLog ^ 2 * 2 ^ (stackLog + 18) + 2 ^ 18 * permutationQueryCount
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
@@ -233,9 +230,8 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`Machine.Program.size`): the compiled
-extractor's size on this machine and a slack of `120` (`statement.tex`, *The zkVM*, says why). -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 299277
+/-- **The bound on the extractor program's size** (`Machine.Program.size`). -/
+def leanVmKnowledgeExtractorSizeBound : ℕ := 2 ^ 19
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof

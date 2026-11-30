@@ -1,6 +1,7 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmKit
+public import LeanVM.Ram.Price.Extractor.LinkKit
+public import LeanVM.Ram.Extractor.CompiledEntry
 public meta import Lean.Elab.Tactic
 import LeanVM.Facts.Encode
 
@@ -86,13 +87,10 @@ end Meta
 
 /-! ## Helpers -/
 
-/-- The constants the readers read. -/
+/-- The constants the readers read, beyond `kit_atoms`. -/
 theorem read_atoms : arrSize = 15 ∧ arrGet = 41 ∧ num = 24 ∧ ctor 3 = 49 ∧ ctor 4 = 61 ∧
-    ctor 8 = 109 ∧ letIn = 12 ∧ arrOfList 4 = 134 ∧ arrOfList 25 = 659 ∧ call 0 = 21 := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- `omega` with the kit's and the readers' constants. -/
-macro "read_omega" : tactic => `(tactic| (have := kit_atoms; have := read_atoms; omega))
+    ctor 8 = 109 ∧ arrOfList 4 = 134 ∧ arrOfList 25 = 659 ∧ call 0 = 21 := by
+  and_intros <;> rfl
 
 /-- An encoding in place ends within the array. -/
 theorem at_le_size {A : Array ℕ} {i : ℕ} {l : List ℕ} (h : At A i l) : i + l.length ≤ A.size := by
@@ -131,7 +129,7 @@ theorem readU64_price {i : ℕ} {x : UInt64} (h : At A i (Machine.encode x))
   rw [readU64.c0.price_eq, get_at h]
   simp only [show i < A.size by omega, ↓reduceIte]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readK_price {i : ℕ} {x : K} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readK.c0.price A i ≤ 320 := by
@@ -142,7 +140,7 @@ theorem readK_price {i : ℕ} {x : K} (h : At A i (Machine.encode x))
   rw [readK.c0.price_eq, get_at h]
   simp only [show i < A.size by omega, ↓reduceIte]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readBool_price {i : ℕ} {x : Bool} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readBool.c0.price A i ≤ 340 := by
@@ -155,12 +153,12 @@ theorem readBool_price {i : ℕ} {x : Bool} (h : At A i (Machine.encode x))
     rw [get_at h]
     dsimp only
     ops3
-    read_omega
+    kit_omega [read_atoms]
   · change At A i [1] at h
     rw [get_at h]
     dsimp only
     ops3
-    read_omega
+    kit_omega [read_atoms]
 
 theorem readE_price {i : ℕ} {x : E} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readE.c0.price A i ≤ 1100 := by
@@ -172,7 +170,7 @@ theorem readE_price {i : ℕ} {x : E} (h : At A i (Machine.encode x))
   dsimp only
   have h1 := readK_price h.1 hA
   have h2 := readK_price h.2 hA
-  read_omega
+  kit_omega [read_atoms]
 
 /-! ## Values in a row -/
 
@@ -206,7 +204,7 @@ theorem loop_price {α : Type} [Machine.Encode α] (M : ℕ → ℕ → ℕ) (c 
     omega
 
 /-- A loop's last round: its count `0`. -/
-macro "loop_zero" : tactic => `(tactic| (simp only [Nat.rec_zero]; ops3; read_omega))
+macro "loop_zero" : tactic => `(tactic| (simp only [Nat.rec_zero]; ops3; kit_omega [read_atoms]))
 
 theorem readKs_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List K) i, At A i (l.flatMap Machine.encode) →
@@ -221,7 +219,7 @@ theorem readKs_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readK_at h.1, len_k, readKs_at h.2]
       have := readK_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 theorem readU64s_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List UInt64) i, At A i (l.flatMap Machine.encode) →
@@ -236,7 +234,7 @@ theorem readU64s_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readU64_at h.1, len_u64, readU64s_at h.2]
       have := readU64_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 theorem readEs_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List E) i, At A i (l.flatMap Machine.encode) →
@@ -251,7 +249,7 @@ theorem readEs_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readE_at h.1, len_e, readEs_at h.2]
       have := readE_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 /-! ## Vectors -/
 
@@ -266,7 +264,7 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (Machine.encode f))
   rw [readK4.c0.price_eq, hr]
   simp only [List.size_toArray, List.length_ofFn, ↓reduceDIte]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readState.c0.price A i ≤ 23800 := by
@@ -280,7 +278,7 @@ theorem readState_price {i : ℕ} {x : KeccakState} (h : At A i (Machine.encode 
   rw [readState.c0.price_eq, hr]
   simp only [List.size_toArray, Vector.length_toList, ↓reduceDIte]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readDigest.c0.price A i ≤ 4300 := by
@@ -294,7 +292,7 @@ theorem readDigest_price {i : ℕ} {x : Digest256} (h : At A i (Machine.encode x
   rw [readDigest.c0.price_eq, hr]
   simp only [List.size_toArray, Vector.length_toList, ↓reduceDIte]
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readDigests_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List Digest256) i, At A i (l.flatMap Machine.encode) →
@@ -309,7 +307,7 @@ theorem readDigests_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readDigest_at h.1, len_digest, readDigests_at h.2]
       have := readDigest_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 /-! ## Instructions -/
 
@@ -321,11 +319,11 @@ theorem readDeref_price {i : ℕ} {x : DerefMode} (h : At A i (Machine.encode x)
   simp only [show i < A.size by omega, ↓reduceIte]
   cases x
   · change At A i [0] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
   · change At A i [1] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
   · change At A i [2] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
 
 theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readKOut.c0.price A i ≤ 600 := by
@@ -335,11 +333,11 @@ theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (Machine.en
   simp only [show i < A.size by omega, ↓reduceIte]
   cases x
   · change At A i [0] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
   · change At A i [1] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
   · change At A i [2] at h
-    rw [get_at h]; dsimp only; tags; ops3; read_omega
+    rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
 
 theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (Machine.encode x))
     (hA : A.size < 2 ^ 190) : readK3.c0.price A i ≤ 1600 := by
@@ -352,7 +350,7 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (Machine.encode x
   have := readK_price h3 hA
   rw [readK3.c0.price_eq]
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Bool}
     {n : KeccakOutputCells}
@@ -375,7 +373,7 @@ theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Boo
   rw [readKeccak.c0.price_eq]
   simp only [readK4_at h1, readK3_at h234, readK_at h5, readBool_at h6, readBool_at h7,
     readKOut_at h8, len_k4, len_k3, len_k, len_bool, Nat.add_assoc, Nat.reduceAdd]
-  read_omega
+  kit_omega [read_atoms]
 
 theorem len_instr_ge (x : LeanIsaInstruction) : 4 ≤ (Machine.encode x).length := by
   cases x <;> simp [Machine.encode]
@@ -394,7 +392,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1, readK3_at h.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | mulNative x y z =>
     change At A i (1 :: Machine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
@@ -402,7 +400,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1, readK3_at h.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | setConstant o c =>
     change At A i (2 :: (Machine.encode o ++ Machine.encode c)) at h
     rw [At.cons, At.append, len_k] at h
@@ -411,7 +409,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1, readK_at h.2.1, len_k, readE_at h.2.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | deref x y z m =>
     change At A i (3 :: (Machine.encode (((x, y), z) : (K × K) × K) ++ Machine.encode m)) at h
     rw [At.cons, At.append, len_k3] at h
@@ -422,7 +420,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1, readK3_at h.2.1, len_k3, readDeref_at h.2.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | jump x y z =>
     change At A i (4 :: Machine.encode (((x, y), z) : (K × K) × K)) at h
     rw [At.cons] at h
@@ -430,7 +428,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1, readK3_at h.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | keccak om t b c o ii jj n =>
     change At A i (5 :: (Machine.encode om ++ Machine.encode t ++ Machine.encode b ++
       Machine.encode c ++ Machine.encode o ++ Machine.encode ii ++ Machine.encode jj ++
@@ -442,7 +440,7 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (Machine.
     simp only [h.1]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
 
 theorem readInstrs_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List LeanIsaInstruction) i, At A i (l.flatMap Machine.encode) →
@@ -459,7 +457,7 @@ theorem readInstrs_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readInstr_at h.1, readInstrs_at h.2]
       have := readInstr_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 /-- `1 <<< n` below `2^64`: a word. -/
 theorem op_one_shl_le_word {n : ℕ} (hn : n < 64) : op .shiftLeft 1 n ≤ word := by
@@ -496,7 +494,7 @@ theorem readProgram_price {i : ℕ} {p : LeanIsaProgram} (h : At A i (Machine.en
   have := op_le_word (o := .equal) hp hp
   have := op_lt_le_word (a := maxLogBytecode) (b := n) (by omega)
   have : arrOfList (2 ^ n) = 25 * 2 ^ n + 34 := by simp only [arrOfList, LeanVM.Ram.A]
-  read_omega
+  kit_omega [read_atoms]
 
 /-! ## The extractor's input -/
 
@@ -523,7 +521,7 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
       readState_at h.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
   | inverse x =>
     change At A i ((1 :: Machine.encode x) ++ Machine.encode y) at h
     simp only [At.append, At.cons, List.length_cons, len_state, Nat.reduceAdd] at h
@@ -533,7 +531,7 @@ theorem readQuery_price {i : ℕ} {q : PermutationQuery KeccakState × KeccakSta
       readState_at h.2]
     tags
     ops3
-    read_omega
+    kit_omega [read_atoms]
 
 theorem readQueries_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List (PermutationQuery KeccakState × KeccakState)) i, At A i (l.flatMap Machine.encode) →
@@ -549,7 +547,7 @@ theorem readQueries_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readQuery_at h.1, len_query, readQueries_at h.2]
       have := readQuery_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 /-! ## Openings and proofs -/
 
@@ -591,7 +589,7 @@ theorem readOpening_price {i : ℕ} {o : Opening} (h : At A i (Machine.encode o)
     show i + 2 + (leaf.flatMap Machine.encode).length < A.size by omega, ↓reduceIte, h0, h1,
     readKs_at h2', h3', readDigests_at h4']
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 theorem readOpenings_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List Opening) i, At A i (l.flatMap Machine.encode) →
@@ -607,7 +605,7 @@ theorem readOpenings_price (hA : A.size < 2 ^ 190) :
       simp only [Nat.lt_add_one, ↓reduceIte, readOpening_at h.1, readOpenings_at h.2]
       have := readOpening_price h.1 hA
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 theorem readPhases_price (hA : A.size < 2 ^ 190) :
     ∀ (l : List (List Opening)) i, At A i (l.flatMap Machine.encode) →
@@ -635,7 +633,7 @@ theorem readPhases_price (hA : A.size < 2 ^ 190) :
         i + ((x.flatMap Machine.encode).length + 1) by omega, readPhases_at hxs]
       dsimp only
       ops3
-      read_omega
+      kit_omega [read_atoms]
 
 theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (Machine.encode π))
     (hA : A.size < 2 ^ 190) : readProof.c0.price A i ≤ 1800 * (Machine.encode π).length := by
@@ -669,7 +667,7 @@ theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (Machine.encode π))
   simp only [show i < A.size by omega, show i + 1 + (st.flatMap Machine.encode).length < A.size
     by omega, ↓reduceIte, h0, readEs_at h1, h2', readPhases_at h3']
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 /-- **Reading the extractor's input**: at most `1100` per number of the program, `1000` of the
 queries, `1800` of the proof. -/
@@ -708,7 +706,7 @@ theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput
   simp only [readProgram_at h0, Nat.zero_add, readK4_at h1, len_k4, hlt, ↓reduceIte, h2,
     readQueries_at h3, readProof_at h4']
   ops3
-  read_omega
+  kit_omega [read_atoms]
 
 end
 

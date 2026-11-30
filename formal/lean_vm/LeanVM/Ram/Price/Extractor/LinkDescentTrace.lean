@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkDescent
+public import LeanVM.Ram.Price.Extractor.LinkLevels
 public import LeanVM.Ram.Extractor.CompiledEntry
 
 /-!
@@ -10,9 +11,9 @@ public import LeanVM.Ram.Extractor.CompiledEntry
   round's threshold (`numSubsets_le_four`);
 * `descTraceF_le`: `descTraceFC.price … tr i ≤ descTraceFM pdE μ R wd tr i` on a trace of the
   shape's levels (`Shaped`) and words of rows at most `wd i`;
-* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 2^18·μ²·2^μ` at every
+* **`descTraceF_total`**: with rows of at most `2^ℓ_i` entries, `≤ 2^17·μ²·2^μ` at every
   admissible shape (`descTraceFM_le`, `descentPriceOK_all`);
-* **`stackA_le`**: `stackAC.price μ v ≤ stackAM' μ ≤ 2500·μ·2^μ`;
+* **`stackA_le`**: `stackAC.price μ v ≤ stackLanesM μ ≤ 2500·μ·2^μ`;
 * **`tables_le`**: `hatTableC.price + derivConstsC.price ≤ 260325629`.
 -/
 
@@ -21,6 +22,7 @@ namespace LeanVM.Ram.Price.Ext
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Protocol.Whir.Fast LeanVM.Parameters
 open LeanVM.Protocol.Whir.Sound (AV WhirTrace lvC)
 open LeanVM.Protocol.Whir.Params (levelsOf codesOf)
+open LeanVM.Prover (hatTable)
 
 public section
 
@@ -39,11 +41,11 @@ theorem lvC_bounds {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
   · decide
 
 /-- **The decoder at level `i`'s rounds**: within `pdE` wherever the descent calls it. -/
-theorem pdecE_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array K)) (dc : Array K)
-    (i : ℕ) {m : ℕ} (hm : m < 61) (QA : AV) (cols : List (Fin (2 ^ NOf μ R i)))
+theorem pdecE_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : ℕ) {m : ℕ} (hm : m < 61)
+    (QA : AV) (cols : List (Fin (2 ^ NOf μ R i)))
     (h1 : 1 ≤ ℓOf μ R i) (hthr : (lvC μ R i).2.2.2 - (ℓOf μ R i - 1) ≤ cols.length)
     (hlen : cols.length ≤ 2 ^ NOf μ R i) :
-    pdecE ht dc (2 ^ NOf μ R i) (dOf μ R i) m QA cols ≤ pdE (NOf μ R i) (dOf μ R i) m := by
+    pdecE hatTable dc (2 ^ NOf μ R i) (dOf μ R i) m QA cols ≤ pdE (NOf μ R i) (dOf μ R i) m := by
   obtain ⟨hN, hℓ, hA⟩ := lvC_bounds h i
   simp only [NOf, κOf, ROf, ℓOf, dOf] at *
   have h2N : 2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1) ≤ 2 ^ 40 :=
@@ -56,7 +58,7 @@ theorem pdecE_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array K)) 
     rw [eκ, eℓ]
     exact LeanVM.Protocol.Whir.Params.numSubsets_le_four h i 1 le_rfl (by omega)
       (s := cols.length) (by simp only [LeanVM.Protocol.Whir.Sound.LevelCode.thr]; omega)
-  have := erasureDecWith_le ht dc (N := (lvC μ R i).1 + (lvC μ R i).2.1)
+  have := erasureDecWith_le dc (N := (lvC μ R i).1 + (lvC μ R i).2.1)
     (d := 2 ^ (lvC μ R i).1 - 1 + (lvC μ R i).2.2.1) (m := m) (by omega) hm QA cols (by omega)
     (by omega) hr
   have := (erasureDecWithM_le ((lvC μ R i).1 + (lvC μ R i).2.1)
@@ -118,24 +120,24 @@ theorem descTraceF_fst {μ R : ℕ} (h : Whir.Admissible μ R) (dec : Decoder)
     · simp at hT
 
 /-- A level's rounds with the erasure decoder, as `descTraceF` runs them. -/
-theorem descRevE_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array K)) (dc : Array K)
-    (i : ℕ) (Ps : List AV) {k : ℕ} (hk : k ≤ ℓOf μ R i) (hl : Ps.length = k + 1) (VA : AV) :
-    descRevF.c0.price (erasureDecWith ht dc) (pdecE ht dc) (2 ^ NOf μ R i) (dOf μ R i)
+theorem descRevE_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : ℕ) (Ps : List AV)
+    {k : ℕ} (hk : k ≤ ℓOf μ R i) (hl : Ps.length = k + 1) (VA : AV) :
+    descRevF.c0.price (erasureDecWith hatTable dc) (pdecE hatTable dc) (2 ^ NOf μ R i) (dOf μ R i)
       (lvC μ R i).2.2.2 (ℓOf μ R i) Ps 0 VA ≤
       descRevFM (pdE (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) k 0 := by
   obtain ⟨hN, hℓ, hA⟩ := lvC_bounds h i
   have h2N : 2 ^ NOf μ R i ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) hN
   exact descRevF_le _ _ _ (by omega) (by omega) (by simp only [ℓOf]; omega)
-    (fun j QA cols hj h1 hthr hlen ↦ pdecE_le h ht dc i hj QA cols h1 hthr hlen) k Ps 0 VA hl hk
+    (fun j QA cols hj h1 hthr hlen ↦ pdecE_le h dc i hj QA cols h1 hthr hlen) k Ps 0 VA hl hk
     (by simp only [ℓOf] at hk; omega)
 
 /-- **The descent across levels**, at an admissible shape, on a trace of the shape's levels and
 words of rows at most `wd i`. -/
-theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array K)) (dc : Array K)
-    (OAs : List AV) (wd : ℕ → ℕ) (hw : ∀ i x, ((OAs.getD i #[]).getD x #[]).size ≤ wd i) :
+theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (OAs : List AV)
+    (wd : ℕ → ℕ) (hw : ∀ i x, ((OAs.getD i #[]).getD x #[]).size ≤ wd i) :
     ∀ (tr : WhirTrace) (i : ℕ), Shaped μ R wd tr i →
-      LeanVM.Ram.Extractor.descTraceFC.price (erasureDecWith ht dc) (pdecE ht dc) ht μ R OAs tr
-        i ≤ descTraceFM pdE μ R wd tr i
+      LeanVM.Ram.Extractor.descTraceFC.price (erasureDecWith hatTable dc) (pdecE hatTable dc)
+        hatTable μ R OAs tr i ≤ descTraceFM pdE μ R wd tr i
   | .final rounds folded, i, ⟨hi, hk, hL, hwd⟩ => by
     obtain ⟨hN, hℓ, hA⟩ := lvC_bounds h i
     have hN' : NOf μ R i ≤ 40 := hN
@@ -147,24 +149,24 @@ theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array
     have h2κ : 2 ^ κOf μ R i ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) (by omega)
     have : 2 ^ (lvC μ R i).1 ≤ 2 ^ 40 := h2κ
     have : 2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1) ≤ 2 ^ 40 := h2N
-    rw [LeanVM.Ram.Extractor.descTraceFC.price_final, descTraceFM, length_ofFnFrom']
-    grw [lvC_price_le' h (i := i) (by omega),
-      polyDom_le ht (N := NOf μ R i) (by omega) folded hL,
+    rw [LeanVM.Ram.Extractor.descTraceFC.price_final, descTraceFM, length_ofFnFrom, lvCM_eq]
+    grw [lvC_price_le (i := i) ⟨h.1, h.2.1⟩ ⟨h.2.2.1, h.2.2.2⟩ (by omega),
+      polyDom_le hatTable (N := NOf μ R i) (by omega) folded hL,
       foldsRev_le (n := 2 ^ NOf μ R i) (w := wd i) (by omega) _ (hw i) (by omega),
-      descRevE_le h ht dc i _ (k := rounds.length) hk
+      descRevE_le h dc i _ (k := rounds.length) hk
         (by rw [length_foldsRev, List.length_reverse]),
-      ofFnFrom_le_const (n := 2 ^ NOf μ R i) (c := arrGet + 2 * ctor 2 + arrOfList 1) (by omega)
-        _ _ (fun x ↦ by
+      Sharp.ofFnFrom_le_const (n := 2 ^ NOf μ R i) (c := arrGet + 2 * ctor 2 + arrOfList 1)
+        (by omega) _ _ (fun x ↦ by
           rw [LeanVM.Ram.Extractor.descTraceFC.lam0.price_eq]; link_norm; link_omega)]
-    have := getD_le' OAs (i := i) (by omega) #[]
-    have := reverseAux_le' rounds []
+    have := Sharp.getD_le OAs (i := i) (by omega) #[]
+    have := reverseAux_le rounds []
     rw [List.length_reverse]
     bound_ops
     simp only [NOf, κOf, ROf, ℓOf, dOf] at *
     link_norm
     link_omega
   | .mid rounds high rest, i, ⟨hi, hk, hL, hwd, hr⟩ => by
-    have ih := descTraceF_le h ht dc OAs wd hw rest (i + 1) hr
+    have ih := descTraceF_le h dc OAs wd hw rest (i + 1) hr
     have hi1 : i + 1 < (levelsOf μ R).length := by cases rest <;> exact hr.1
     obtain ⟨hN, hℓ, hA⟩ := lvC_bounds h i
     obtain ⟨hN1, hℓ1, hA1⟩ := lvC_bounds h (i + 1)
@@ -177,10 +179,10 @@ theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array
     have h2ℓ : 2 ^ ℓOf μ R i ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) hℓ
     have : 2 ^ (lvC μ R i).1 ≤ 2 ^ 40 := h2κ
     have : 2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1) ≤ 2 ^ 40 := h2N
-    have hfst := descTraceF_fst h (erasureDecWith ht dc) ht OAs wd rest (i + 1)
-    rw [LeanVM.Ram.Extractor.descTraceFC.price_mid, descTraceFM,
+    have hfst := descTraceF_fst h (erasureDecWith hatTable dc) hatTable OAs wd rest (i + 1)
+    rw [LeanVM.Ram.Extractor.descTraceFC.price_mid, descTraceFM, lvCM_eq,
       LeanVM.Ram.Auto.Option.bind.c0.price_eq]
-    generalize descTraceF (erasureDecWith ht dc) ht μ R OAs rest (i + 1) = o at *
+    generalize descTraceF (erasureDecWith hatTable dc) hatTable μ R OAs rest (i + 1) = o at *
     cases o with
     | none =>
       dsimp only
@@ -191,17 +193,18 @@ theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array
       have hT := hfst T hr rfl
       dsimp only
       rw [LeanVM.Ram.Extractor.descTraceFC.lam1.price_eq]
-      grw [lvC_price_le' h (i := i) (by omega), lvC_price_le' h (i := i + 1) (by omega)]
-      have := getD_le' OAs (i := i) (by omega) #[]
-      have := reverseAux_le' rounds []
+      grw [lvC_price_le (i := i) ⟨h.1, h.2.1⟩ ⟨h.2.2.1, h.2.2.2⟩ (by omega),
+        lvC_price_le (i := i + 1) ⟨h.1, h.2.1⟩ ⟨h.2.2.1, h.2.2.2⟩ (by omega)]
+      have := Sharp.getD_le OAs (i := i) (by omega) #[]
+      have := reverseAux_le rounds []
       have := foldsRev_le (n := 2 ^ NOf μ R i) (w := wd i) (by omega) _ (hw i) (by omega)
         rounds.reverse
-      have := descRevE_le h ht dc i
+      have := descRevE_le h dc i
         (foldsRev (2 ^ NOf μ R i) (OAs.getD i #[]) rounds.reverse) (k := rounds.length) hk
         (by rw [length_foldsRev, List.length_reverse])
-        (upAtF ht (lvC μ R i).1 (lvC μ R (i + 1)).1 (lvC μ R (i + 1)).2.2.1 (lvC μ R i).2.1 T.2
-          high)
-      have := upAtF_le ht (κ := κOf μ R i) (κ' := κOf μ R (i + 1)) (m := ℓOf μ R (i + 1))
+        (upAtF hatTable (lvC μ R i).1 (lvC μ R (i + 1)).1 (lvC μ R (i + 1)).2.2.1 (lvC μ R i).2.1
+          T.2 high)
+      have := upAtF_le hatTable (κ := κOf μ R i) (κ' := κOf μ R (i + 1)) (m := ℓOf μ R (i + 1))
         (R := ROf μ R i) (by unfold κOf ROf; omega) (by unfold κOf; omega) (by unfold ℓOf; omega)
         T.2 high hL
       rw [List.length_reverse] at *
@@ -213,19 +216,20 @@ theorem descTraceF_le {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array
 
 /-- **The stack's lanes**, on `2^μ` rows, `16 ≤ μ ≤ 40`. -/
 theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
-    LeanVM.Ram.Extractor.stackAC.price μ VA ≤ stackAM' μ := by
+    LeanVM.Ram.Extractor.stackAC.price μ VA ≤ stackLanesM μ := by
   obtain ⟨k, rfl⟩ : ∃ k, μ = k + 6 := ⟨μ - 6, by omega⟩
   have hk : 2 ^ k ≤ 2 ^ 40 := Nat.pow_le_pow_right (by omega) (by omega)
   have e : 2 ^ (k + 6) = 64 * 2 ^ k := by rw [Nat.pow_add]; ring
-  rw [LeanVM.Ram.Extractor.stackAC.price_eq, stackAM', length_ofFnFrom', length_ofFnFrom']
+  rw [LeanVM.Ram.Extractor.stackAC.price_eq, stackLanesM, length_ofFnFrom, length_ofFnFrom]
   simp only [LeanVM.Protocol.EndToEnd.laneBits, Nat.add_sub_cancel]
-  grw [ofFnFrom_le_const (n := 2 ^ 6) (c := stackLaneM k) (by omega) _ _ (fun u ↦ by
-      rw [LeanVM.Ram.Extractor.stackAC.lam0.price_eq, length_ofFnFrom']
+  grw [Sharp.ofFnFrom_le_const (n := 2 ^ 6) (c := stackLaneM k) (by omega) _ _ (fun u ↦ by
+      rw [LeanVM.Ram.Extractor.stackAC.lam0.price_eq, length_ofFnFrom]
       simp only [List.length_map, Array.length_toList, Array.size_ofFn]
-      grw [ofFnFrom_le_const (n := 2 ^ k) (c := arrOfList 0 + 2 * arrGet + ctor 2) (by omega) _ _
+      grw [Sharp.ofFnFrom_le_const (n := 2 ^ k) (c := arrOfList 0 + 2 * arrGet + ctor 2)
+          (by omega) _ _
           (fun v ↦ by
             rw [LeanVM.Ram.Extractor.stackAC.lam0.lam1.price_eq]; link_norm; link_omega),
-        map_le' (c := field) _ _ (fun x ↦ by
+        Sharp.map_le (c := field) _ _ _ (fun x _ ↦ by
           rw [LeanVM.Ram.Extractor.stackAC.lam0.lam0.price_eq]; link_norm; link_omega)]
       have := invStages_le (m := k) (by omega) (LeanVM.Protocol.Whir.Sound.limbArr 0
         (Array.ofFn fun v : Fin (2 ^ k) ↦ (VA.getD v #[]).getD u 0))
@@ -234,7 +238,8 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
       unfold stackLaneM novelInvM loopF mapArr
       link_norm
       link_omega),
-    ofFnFrom_le_const (n := 2 ^ (k + 6)) (c := 4 * word + arrOfList 0 + 2 * arrGet) (by omega) _ _
+    Sharp.ofFnFrom_le_const (n := 2 ^ (k + 6)) (c := 4 * word + arrOfList 0 + 2 * arrGet)
+        (by omega) _ _
       (fun i ↦ by
         have := i.isLt
         have := Nat.div_le_self (i : ℕ) (2 ^ k)
@@ -250,14 +255,14 @@ theorem stackA_le {μ : ℕ} (h1 : 16 ≤ μ) (h2 : μ ≤ 40) (VA : AV) :
 /-! ## Totals -/
 
 /-- **The descent's price** at an admissible shape, on a trace of the shape's levels and words
-whose level-`i` rows have at most `2^ℓ_i` entries: at most `2^18·μ²·2^μ`. -/
-theorem descTraceF_total {μ R : ℕ} (h : Whir.Admissible μ R) (ht : Array (Array K))
-    (dc : Array K) (OAs : List AV) (tr : WhirTrace)
+whose level-`i` rows have at most `2^ℓ_i` entries: at most `2^17·μ²·2^μ`. -/
+theorem descTraceF_total {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (OAs : List AV)
+    (tr : WhirTrace)
     (hs : Shaped μ R (fun i ↦ 2 ^ ℓOf μ R i) tr 0)
     (hw : ∀ i x, ((OAs.getD i #[]).getD x #[]).size ≤ 2 ^ ℓOf μ R i) :
-    LeanVM.Ram.Extractor.descTraceFC.price (erasureDecWith ht dc) (pdecE ht dc) ht μ R OAs tr 0 ≤
-      2 ^ 18 * μ ^ 2 * 2 ^ μ := by
-  have h1 := descTraceF_le h ht dc OAs _ hw tr 0 hs
+    LeanVM.Ram.Extractor.descTraceFC.price (erasureDecWith hatTable dc) (pdecE hatTable dc)
+      hatTable μ R OAs tr 0 ≤ 2 ^ 17 * μ ^ 2 * 2 ^ μ := by
+  have h1 := descTraceF_le h dc OAs _ hw tr 0 hs
   have h2 := descTraceFM_le tr 0 hs
   have hok := descentPriceOK_all μ (Nat.lt_succ_of_le h.2.1) R (Nat.lt_succ_of_le h.2.2.2) h
   simp only [descentPriceOK, Bool.and_eq_true, decide_eq_true_eq] at hok

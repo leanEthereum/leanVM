@@ -2,14 +2,13 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkAsmEntry
 public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkAsmShapesCheck
+public import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
 public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 public import LeanVM.Ram.Price.Extractor.LinkAsmSponge
 public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 public import LeanVM.Facts.LayoutBound
-public import LeanVM.Cost.AS.Glue
+public import LeanVM.Protocol.Extraction.AS.Announced
 public import LeanVM.Ram.InputBound
-public import LeanVM.Ram.Price.Extractor.LinkAsmLadderCheck
 import LeanVM.Facts.Encode
 
 /-!
@@ -19,13 +18,14 @@ import LeanVM.Facts.Encode
 `N ≤ 2^128` queries and a program within the announced stack `μ`
 (**`extractorFlatD_price_le`**):
 
-  `2^36 + C₀ + (cDesc + cStack + 2^25)·μ²·2^μ + (cFwd + cIdx + 51000)·N`,
+  `2^33 + C₀ + (cDesc + cStack)·μ²·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
 parts' links (`LinkAsm*.lean`): the input read (`1100`, `1000`, `1800` per number of the program,
-the queries, the proof), the bytecode's words and the seed (`2^22.3` per instruction), both
-replays (`1125000` per operation, at most `8` and `2^15`), the decoders (`2^28.3` to `2^28.7`),
-the words (`2^22·2^μ`), two `lvC`s, the run (`2^23.2·2^μ`), the execution flattened. The finish
+the queries, the proof), the bytecode's words and the seed (`2^19` per instruction), both
+replays (`skelOpM 64`, about `2^17.4`, per operation, at most `8` and `2^15`), the decoders
+(`2^28.3` to `2^28.7`), the words (`2^21·2^μ`), two `lvC`s, the run (`2^21.3·2^μ`), the
+execution flattened. The finish
 runs only after the sizes' check, so on an admissible shape whose stack is the announced one
 (`announced_of_decSizesL`), its trace and words of the descent's shape (`TraceShaped`,
 `WordsShaped`).
@@ -40,22 +40,6 @@ open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct Common
 @[expose] public section
 
 /-! ## The shapes the sizes' check admits -/
-
-/-- The sizes' check builds its layout and admits its shape. -/
-theorem decSizesL_build {bc : List K} {h : List EvP} {lay : LayoutLite} {ρ : ℕ}
-    (hd : decSizesL bc h = some (lay, ρ)) :
-    (∃ lm rows, buildLayoutLite bc lm rows = some lay) ∧ LeanVM.Parameters.Whir.Admissible
-      lay.stackLog ρ := by
-  refine ⟨?_, admissible_of_decSizesL hd⟩
-  unfold decSizesL at hd
-  obtain ⟨ann, -, hd⟩ := Option.bind_eq_some_iff.mp hd
-  unfold sizesOfL at hd
-  dsimp only at hd
-  split_ifs at hd
-  obtain ⟨lay', hb, hd⟩ := Option.bind_eq_some_iff.mp hd
-  split_ifs at hd
-  cases hd
-  exact ⟨_, _, hb⟩
 
 /-- **The extracted execution's memory is below the stack** the proof announces. -/
 theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : PublicInput}
@@ -77,8 +61,8 @@ theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : P
   · simp at ht
   split at ht
   · simp at ht
-  obtain ⟨⟨lm, rows, hb⟩, -, h30, -⟩ := decSizesL_build (lay := a.1) (ρ := a.2) ha
-  have hμ := LeanVM.Cost.AS.announced_of_decSizesL (fwdD (fwdIndexD qs d)) prog π seed
+  obtain ⟨lm, rows, hb, -, h30⟩ := built_of_decSizesL (lay := a.1) (ρ := a.2) ha
+  have hμ := LeanVM.Extraction.AS.announced_of_decSizesL (fwdD (fwdIndexD qs d)) prog π seed
     (by rw [← skelReplayD_eq]; exact hr₁) (by rw [← bytecodeWordsF_eq]; exact ha)
   rw [hμ]
   have hκ := logMemory_lt_stackLog hb
@@ -98,21 +82,6 @@ theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : P
   exact ⟨hκ, h30⟩
 
 /-! ## The input's parts -/
-
-/-- The input's program: its log-size and `12` numbers an instruction at most. -/
-theorem length_encode_program_le (p : LeanIsaProgram) :
-    (Machine.encode p).length ≤ 1 + 12 * 2 ^ p.logSize := by
-  change ([p.logSize] ++ (List.ofFn p.instructions).flatMap Machine.encode).length ≤ _
-  rw [List.length_append, List.length_flatMap]
-  have := List.sum_le_length_nsmul
-    ((List.ofFn p.instructions).map fun x ↦ (Machine.encode x).length) 12 (by
-      simp only [List.mem_map, List.mem_ofFn]
-      rintro _ ⟨x, _, rfl⟩
-      cases x <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
-        Machine.encode_keccakOutputCells])
-  simp only [List.length_map, List.length_ofFn, smul_eq_mul] at this
-  simp only [List.length_singleton]
-  omega
 
 /-- `N` queries: `51` numbers each. -/
 theorem length_flatMap_queries (qs : List (PermutationQuery KeccakState × KeccakState)) :
@@ -301,7 +270,7 @@ theorem finishF_price_le_path {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack c
         (fwdIndexD qs Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤
       cIdx * qs.length + cIdx₀ + cDesc * a.1.stackLog ^ 2 * 2 ^ a.1.stackLog + cDesc₀ +
         cStack * a.1.stackLog * 2 ^ a.1.stackLog + cStack₀ +
-        2 ^ a.1.stackLog * 13554510 + 1468241 := by
+        2 ^ a.1.stackLog * 4652428 + 1468241 := by
   have hd : decSizesL (bytecodeWordsF prog) r₁.1 = some (a.1, a.2) := ha
   have hadm := admissible_of_decSizesL hd
   obtain ⟨h16, h30, hr1, hr4⟩ := hadm
@@ -311,10 +280,10 @@ theorem finishF_price_le_path {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack c
     rfl
   have hL := capOf_body_le hd hroots
   have hfr := fresh_fwdIndexD qs
-  have hk := keeps_transcriptIndexN qs (capOf r₂.2.roots) (hfr 5 (by decide) (by decide))
+  have hk := keeps_transcriptIndexD qs (capOf r₂.2.roots) (fwdIndexD qs Ram.Dict.empty)
   have hW := wordsGoD_total_le (fun dg len ↦ P.preimage qs _ dg len hN hL) hd hroots
-  have h := finishF_price_le P (cLv := 455177) (cCap := 20534) (cW := 2 ^ 22) (cW₀ := 0)
-    (cRun := 9360206) (cRun₀ := 535353) prog input qs hN a.1 a.2 tr r₂.2.roots
+  have h := finishF_price_le P (cLv := 455177) (cCap := 20534) (cW := 2 ^ 21) (cW₀ := 0)
+    (cRun := 2555276) (cRun₀ := 535353) prog input qs hN a.1 a.2 tr r₂.2.roots
     ⟨h16, h30, hr1, hr4⟩ (decBodyL_topRounds ⟨h16, h30, hr1, hr4⟩ ht) (decBodyL_shaped hd ht)
     (wordsGoD_shaped hd hroots _) (lvC_price_le ⟨h16, h30⟩ ⟨hr1, hr4⟩ (by omega))
     (capOf_total_le hd hroots) hL (by rw [Nat.mul_comm]; simpa using hW)
@@ -360,25 +329,17 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
       finishFC.price prog input qs Prover.hatTable Whir.Fast.derivConsts KConsts.std
         (fwdIndexD qs Ram.Dict.empty) a.1 a.2 tr r₂.2.roots ≤ cFin) :
     extractFDC.price Ram.Dict.empty prog input qs π ≤
-      cTab + cFwd + cBc + cSeed + cRep₁ + cDs + cSk + cRep₂ + cDb + cFin + 50000 := by
+      cTab + cFwd + cBc + cSeed + cRep₁ + cDs + cSk + cRep₂ + cDb + cFin + 400000 := by
   have hRC : LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price ≤ 1000 := by
     rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; decide
-  have hRho : LeanVM.Ram.Auto.LeanVM.Parameters.keccakRho.c0.price ≤ 1000 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRho.c0.price_eq]; decide
+  have := piTable_price_le
+  have := rhoTable_price_le
   have hFR := finRangeFrom_le (n := 13) (by decide) 13 0 rfl
   have hTl : LeanVM.Protocol.Verifier.tables.length < 64 := by decide
   have hRep := replicate_le Op.read (2 + LeanVM.Protocol.Verifier.tables.length) (by omega)
   have hAdd := op_le_word (o := .add) (a := 2) (b := LeanVM.Protocol.Verifier.tables.length)
     (by omega) (by omega)
-  have hPub : LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price
-      input ≤ 2000 := by
-    rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]
-    simp only [LeanVM.Ram.Auto.Fin.ofNat.c0.price_eq]
-    have := op_le_word (o := .modulo) (a := 0) (b := 4) (by omega) (by omega)
-    have := op_le_word (o := .modulo) (a := 1) (b := 4) (by omega) (by omega)
-    have := op_le_word (o := .modulo) (a := 2) (b := 4) (by omega) (by omega)
-    have := op_le_word (o := .modulo) (a := 3) (b := 4) (by omega) (by omega)
-    price_omega
+  have hPub := publicInputDigest_price_le input
   rw [extractFDC.price_eq]
   rcases hs : seedD (fwdIndexD qs Ram.Dict.empty) (bytecodeWordsF prog)
     (EndToEnd.Complete.publicInputDigest input) with _ | seed
@@ -386,8 +347,7 @@ theorem extractFD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
     simp only [loop] at hFR
     price_omega
   dsimp only
-  have hSt : LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price π seed ≤ 200 := by
-    rw [LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price_eq]; price_omega
+  have hSt := startState_price_le π seed
   have h1 := hRep₁ seed
   rcases hr₁ : skelReplayD (fwdIndexD qs Ram.Dict.empty) skSizes (startState π seed) with _ | r₁
   · simp only []
@@ -428,27 +388,27 @@ theorem pow_le_sq_mul (μ : ℕ) : 2 ^ μ ≤ μ ^ 2 * 2 ^ μ + 1 ∧ μ * 2 ^ �
 
 /-- **The compiled extractor's price**: from the empty dictionary, on the input of an accepted
 proof (`Accepts`) and a transcript of `N ≤ 2^128` permutation queries, at most
-`2^36 + C₀ + (cDesc + cStack + 2^25)·μ²·2^μ + (cFwd + cIdx + 51000)·N`, `μ` the announced stack,
+`2^33 + C₀ + (cDesc + cStack)·μ²·2^μ + 5242880·2^μ + (cFwd + cIdx + 51000)·N`, `μ` the announced
+stack,
 `C₀` the transcript's and the descent's constants (`LinkParts`), for a program within the
 stack. -/
 theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables : ℕ}
     (P : LinkParts cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables)
     (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog) (π : Proof)
-    (hacc : true ∈ support (leanVmVerifier queryPermutation prog input π))
-    (hN : (permutationQueries T).length ≤ 2 ^ 128)
+    (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128)
     (hℓ : prog.logSize ≤ Machine.announcedStackLog prog π) :
     extractorFlatDC.price Ram.Dict.empty
         (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      2 ^ 36 + (cFwd₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
-        (cDesc + cStack + 2 ^ 25) * Machine.announcedStackLog prog π ^ 2 *
-          2 ^ Machine.announcedStackLog prog π +
+      2 ^ 33 + (cFwd₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
+        (cDesc + cStack) * Machine.announcedStackLog prog π ^ 2 *
+          2 ^ Machine.announcedStackLog prog π + 5242880 * 2 ^ Machine.announcedStackLog prog π +
         (cFwd + cIdx + 51000) * (permutationQueries T).length := by
   set μ := Machine.announcedStackLog prog π with hμdef
   have hlen := LeanVM.Ram.extractorInput_length_le_of_accepts T hacc
   have hA : (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190 := by
     unfold LeanVM.Ram.inputBound at hlen
     omega
-  have hprog := length_encode_program_le prog
+  have hprog := LeanVM.Ram.encode_program_length_le prog
   have hproof := LeanVM.Ram.encode_proof_length_le queryPermutation hacc
   have hq := length_flatMap_queries (permutationQueries T)
   have hpℓ := Nat.pow_le_pow_right (show 0 < 2 by omega) hℓ
@@ -463,12 +423,12 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
   have hX := extractFD_price_le_of prog input (permutationQueries T) π (cTab := cTables)
     (cFwd := cFwd * (permutationQueries T).length + cFwd₀)
     (cBc := 2 ^ prog.logSize * bcPerM + bcBaseM)
-    (cSeed := 2 ^ prog.logSize * seedPerM + seedBaseM) (cRep₁ := 8 * skelOpC + 116)
+    (cSeed := 2 ^ prog.logSize * seedPerM + seedBaseM) (cRep₁ := 8 * skelOpM 64 + 116)
     (cDs := 439 * (16 * 2 ^ prog.logSize) + 342000000) (cSk := 320000000)
-    (cRep₂ := 2 ^ 15 * skelOpC + 116) (cDb := 420000000)
+    (cRep₂ := 2 ^ 15 * skelOpM 64 + 116) (cDb := 420000000)
     (cFin := cIdx * (permutationQueries T).length + cIdx₀ + cDesc * μ ^ 2 * 2 ^ μ + cDesc₀ +
       cStack * μ * 2 ^ μ + cStack₀ +
-      2 ^ μ * 13554510 + 1468241)
+      2 ^ μ * 4652428 + 1468241)
     P.tables (P.fwd (permutationQueries T) hN) (bytecodeWordsF_price_le prog)
     (seedD_price_le hfwd prog _)
     (fun seed ↦ by
@@ -483,11 +443,11 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
       have := skelReplayD_body_price_le hfwd hr₁ _ (commitShapes_skBodyL_le_of
         (lay := a.1) (ρ := a.2) ha)
       have hl := skBodyL_length_le_of (lay := a.1) (ρ := a.2) ha
-      have := Nat.mul_le_mul_right skelOpC hl
+      have := Nat.mul_le_mul_right (skelOpM 64) hl
       omega)
     (fun r₁ r₂ a ha _ ↦ decBodyL_price_le_of (lay := a.1) (ρ := a.2) ha _)
     (fun seed r₁ r₂ a tr hr₁ ha hr₂ ht ↦ by
-      have hμ : μ = a.1.stackLog := LeanVM.Cost.AS.announced_of_decSizesL
+      have hμ : μ = a.1.stackLog := LeanVM.Extraction.AS.announced_of_decSizesL
         (fwdD (fwdIndexD (permutationQueries T) Ram.Dict.empty)) prog π seed
         (by rw [← skelReplayD_eq]; exact hr₁)
         (by rw [← bytecodeWordsF_eq]; exact ha)
@@ -498,18 +458,18 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     have := extractFD_logMemory_lt ht
     omega)
   obtain ⟨p1, p2⟩ := pow_le_sq_mul μ
-  have e1 : bcPerM = 25485 ∧ seedPerM = 4923609 ∧ bcBaseM = 30152 ∧ seedBaseM = 5017588 ∧
-      skelOpC = 1125000 := ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have e1 : bcPerM = 25485 ∧ seedPerM = 516416 ∧ bcBaseM = 30152 ∧ seedBaseM = 670787 ∧
+      skelOpM 64 = 170082 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have hx1 : cDesc * μ ^ 2 * 2 ^ μ = cDesc * (μ ^ 2 * 2 ^ μ) := by ring
   have hx2 : cStack * μ * 2 ^ μ = cStack * (μ * 2 ^ μ) := by ring
-  have hgoal : (cDesc + cStack + 2 ^ 25) * μ ^ 2 * 2 ^ μ +
-      (cFwd + cIdx + 51000) * (permutationQueries T).length =
-      cDesc * (μ ^ 2 * 2 ^ μ) + cStack * (μ ^ 2 * 2 ^ μ) + 2 ^ 25 * (μ ^ 2 * 2 ^ μ) +
+  have hgoal : (cDesc + cStack) * μ ^ 2 * 2 ^ μ + (5242880 * 2 ^ μ +
+      (cFwd + cIdx + 51000) * (permutationQueries T).length) =
+      cDesc * (μ ^ 2 * 2 ^ μ) + cStack * (μ ^ 2 * 2 ^ μ) + 5242880 * 2 ^ μ +
         cFwd * (permutationQueries T).length + cIdx * (permutationQueries T).length +
         51000 * (permutationQueries T).length := by ring
   have m2 := Nat.mul_le_mul_left cStack p2
   rw [hx1, hx2] at hE
-  rw [Nat.add_assoc _ _ ((cFwd + cIdx + 51000) * _), hgoal]
+  rw [Nat.add_assoc _ _ ((cFwd + cIdx + 51000) * _), Nat.add_assoc _ (_ * _ * _), hgoal]
   clear hX hlen hA hacc hN hbc64 hℓ30 hfwd hbcl hgoal hx1 hx2 hℓ
   obtain ⟨e1, e2, e3, e4, e5⟩ := e1
   rw [e1, e2, e3, e4, e5] at hE

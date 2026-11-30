@@ -2,7 +2,6 @@ module
 
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Size
-import LeanVM.Cost.ExtractorProgram
 
 /-!
 # The one-machine extractor's program

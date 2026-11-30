@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Library
-public import LeanVM.Cost.FastLib
+public import LeanVM.Ram.Extractor.Rewrites
 public import LeanVM.Protocol.Extraction.AS.Fast.Extract
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
@@ -9,9 +9,8 @@ import all Statement.LeanVmVerifier
 /-!
 # The fast extractor's library, for `ram_compile`
 
-The encodings of the fast extractor's types, and the rewrites of the old route
-(`Cost/FastLib.lean`, `Cost/Extractor/Runner.lean`, `Cost/AS/Replay.lean`) registered for
-`ram_compile`, over the compiler's library (`Ram/Library.lean`).
+The encodings of the fast extractor's types and its rewrites (`Ram/Extractor/Rewrites.lean`),
+registered for `ram_compile` over the compiler's library (`Ram/Library.lean`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -21,6 +20,15 @@ open LeanVM.Extraction.Fast LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
+ram_enc LeanVM.Protocol.Compile.Sponge
+ram_enc LeanVM.Protocol.Compile.VerifierProgramState
+ram_enc LeanVM.Protocol.Verifier.Placement
+ram_enc LeanVM.Protocol.Verifier.Form
+ram_enc LeanVM.Protocol.Verifier.BusBlock
+ram_enc LeanVM.Protocol.Verifier.Layout
+ram_enc LeanVM.Parameters.Whir.Level
+ram_enc LeanVM.Semantics.Registers
+ram_enc LeanVM.Parameters.Opcode
 ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite
 ram_enc LeanVM.Protocol.Verifier.FoldRound
@@ -34,18 +42,18 @@ def encTrace : WhirTrace → MachineValue
 
 @[instance_reducible] instance : MachineEncoding WhirTrace := ⟨encTrace⟩
 
-ram_rewrite LeanVM.Cost.FastLib.decideEqRegisters
-ram_rewrite LeanVM.Cost.FastLib.decideIsInK
-ram_rewrite LeanVM.Cost.FastLib.decideKeccakCells
-ram_rewrite LeanVM.Cost.FastLib.keccakOutputFlagsCases
-ram_rewrite LeanVM.Cost.FastLib.kToNatLane
-ram_rewrite LeanVM.Cost.FastLib.tablesLength
-ram_rewrite LeanVM.Cost.FastLib.tableWidthsLit
-ram_rewrite LeanVM.Cost.FastLib.globalColumnBasesLit
-ram_rewrite LeanVM.Cost.FastLib.keccakOutputColumnsLit
-ram_rewrite LeanVM.Cost.FastLib.columnKappasLit
-ram_rewrite LeanVM.Cost.FastLib.keccakSlotOfLit
-ram_rewrite LeanVM.Cost.FastLib.opcodeCodeLit
+ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
+ram_rewrite LeanVM.Ram.Extractor.decideIsInK
+ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
+ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
+ram_rewrite LeanVM.Ram.Extractor.kToNatLane
+ram_rewrite LeanVM.Ram.Extractor.tablesLength
+ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
+ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
+ram_rewrite LeanVM.Ram.Extractor.keccakOutputColumnsLit
+ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
+ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
+ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
 
 /-- A column's stack index, the default placement's `0` where none is placed. -/
 def placementIndexLite (layout : LayoutLite) (column : ℕ) : ℕ :=

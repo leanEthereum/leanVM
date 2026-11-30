@@ -43,9 +43,15 @@ section Pre
 
 variable (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (fp : K)
 
-/-- `w` is `g^e` for some `e < n`, by the table's logarithm (`isPowBelow`). -/
+/-- `w` is `g^e` for some `e < n` (`isPowBelow`): for `n ≤ scanBound`, every bound of the
+preconditions' table, off the lane table alone, which holds the first `scanBound` powers
+(`isPowBelowR_eq`); else by the table's logarithm. -/
 def isPowBelowR (w : E) (n : ℕ) : Bool :=
-  decide (IsInK w) && match dlR d dl₀ (w.limb 0) with
+  decide (IsInK w) && if n ≤ scanBound then
+    match d.get (tagKey tagLanes (laneCode (w.limb 0))) with
+    | 0 => false
+    | c + 1 => decide (c < n)
+  else match dlR d dl₀ (w.limb 0) with
     | some m => decide (m < n)
     | none => false
 
@@ -164,22 +170,50 @@ noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaP
 
 section PreEq
 
+/-- **Off a lane table of the first `N ≥ scanBound` powers, the bound test is `isPowBelow`** by
+the table's logarithm: a power `g^m`, `m < n ≤ scanBound`, is in the table. -/
+theorem isPowBelowR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
+    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) (w : E) (n : ℕ) :
+    isPowBelowR d dl₀ w n = isPowBelow (dlR d dl₀) w n := by
+  unfold isPowBelowR isPowBelow dlR
+  split_ifs with hn
+  · congr 1
+    rcases hg : d.get (tagKey tagLanes (laneCode (w.limb 0))) with _ | c
+    · rcases hm : dl₀ (w.limb 0) with _ | m
+      · rfl
+      · refine (decide_eq_false fun hmn ↦ ?_).symm
+        have := (hd _ m).mpr ⟨by omega, ((hdl _ _).mp hm).1⟩
+        rw [laneCode] at hg
+        omega
+    · rfl
+  · rfl
+
 theorem envR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (fp : K) :
     ∀ l, envR d L Pw fp l = l.all (envOne Pw (rdR d L) fp)
   | [] => rfl
   | p :: ps => by rw [envR, envR_eq d L Pw fp ps]; rfl
 
-theorem bndR_eq (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
+theorem bndR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
+    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
     ∀ l, bndR d dl₀ L genPows fp l = bndTestWith (dlR d dl₀) (rdR d L) fp l
   | [] => rfl
-  | p :: ps => by rw [bndR, bndR_eq d dl₀ L fp ps, gpowAt_genPows]; rfl
+  | p :: ps => by
+    rw [bndR, bndR_eq hd h34 hdl L fp ps, gpowAt_genPows]
+    simp only [isPowBelowR_eq hd h34 hdl]
+    rfl
 
-theorem memR_eq (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
+theorem memR_eq {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
+    (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K) :
     ∀ l, memR d dl₀ L genPows fp l = memTestWith (dlR d dl₀) (rdR d L) fp l
   | [] => rfl
-  | m :: ms => by rw [memR, memR_eq d dl₀ L fp ms, gpowAt_genPows, gpowAt_genPows]; rfl
+  | m :: ms => by
+    rw [memR, memR_eq hd h34 hdl L fp ms, gpowAt_genPows, gpowAt_genPows]
+    simp only [isPowBelowR_eq hd h34 hdl]
+    rfl
 
-variable (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : K)
+variable {d : Dict} {dl₀ : K → Option ℕ} {N : ℕ} (hd : PowsOK d tagLanes N)
+  (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀) {κ : ℕ} (L : MemoryImage κ) (fp : K)
+include hd h34 hdl
 
 /-- **The precondition off the table is `preTestWith`** at the table's read and logarithm. -/
 theorem preR_eq (j : ℕ) :
@@ -190,7 +224,7 @@ theorem preR_eq (j : ℕ) :
     exact Bool.eq_iff_iff.mpr (by simp [Nat.ble_eq, Nat.blt_eq])
   rw [hg]
   by_cases hj : 2 ≤ j ∧ j < nFns
-  · rw [preTable_getD hj.2, envTest_eq, ← envR_eq, ← bndR_eq, ← memR_eq]
+  · rw [preTable_getD hj.2, envTest_eq, ← envR_eq, ← bndR_eq hd h34 hdl, ← memR_eq hd h34 hdl]
     simp only [hj.1, hj.2, decide_true, Bool.true_and, Bool.and_assoc]
     unfold fnPreOf
     cases h : (envChecks (glob.sig j).env).isEmpty && (glob.sig j).pre.isEmpty &&
@@ -370,7 +404,8 @@ theorem stepR_eq (hN : N ≤ 2 ^ 64 - 1) {d : Dict} (hd : PowsOK d tagLanes N) (
   cases ins <;> exact hn.symm
 
 /-- **Filing a state is `fileState`**: the entry map gains what the state files (`stateHit`). -/
-theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) {d : Dict}
+theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀)
+    {d : Dict}
     (hd : PowsOK d tagLanes N) (hc : PcsOK d) (hκ : 2 ^ κ ≤ N) (r : Registers K) {k : CallKey}
     (hk : KeyOk k) :
     emGet (fileR d dl₀ L genPows r) k = (emGet d k).or (stateHit (preTest L.read) L.read r k) := by
@@ -383,7 +418,7 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) {d : D
   | cons j js ih =>
     have hj := hjs j List.mem_cons_self
     have hpre : preR d dl₀ L genPows r.fp j = preTest L.read j r.fp := by
-      rw [preR_eq, rdR_eq hd hN hκ, preTestWith_eq (dlR_spec hd hN hdl)]
+      rw [preR_eq hd h34 hdl, rdR_eq hd hN hκ, preTestWith_eq (dlR_spec hd hN hdl)]
     have hkey : Cost.Decoder.entryKeyT (rdR d L) r j = entryKey L.read r j := by
       rw [Cost.Decoder.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
     have hd' := powsOK_fileIf hd (entryKey L.read r j) (preTest L.read j r.fp) r.fp
@@ -400,7 +435,8 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) {d : D
 
 /-- **The replay files the run's states**: from a state the run takes `S` steps to halt from, the
 entry map gains what each state of the checked replay (`statesIn`) files, in order. -/
-theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) (hκ : 2 ^ κ ≤ N)
+theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (h34 : scanBound ≤ N) (hdl : DiscreteLogSpec dl₀)
+    (hκ : 2 ^ κ ≤ N)
     (hp : 2 ^ prog.logSize ≤ N) {k : CallKey} (hk : KeyOk k) :
     ∀ (S : ℕ) {d : Dict} {r : Registers K} {fuel : ℕ}, PowsOK d tagLanes N → PcsOK d →
       run prog L S r = some (Registers.final prog) → S ≤ fuel →
@@ -412,7 +448,7 @@ theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) (hκ
     have hs : statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel (Registers.final prog) =
         [Registers.final prog] := by
       cases fuel <;> simp [statesIn]
-    rw [hs, replayR, emGet_fileR hN hdl hd hc hκ _ hk, findSome?_cons_or, List.findSome?_nil,
+    rw [hs, replayR, emGet_fileR hN h34 hdl hd hc hκ _ hk, findSome?_cons_or, List.findSome?_nil,
       Option.or_none]
   | S + 1, d, r, fuel, hd, hc, hrun, hS => by
     obtain ⟨fuel, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
@@ -422,8 +458,8 @@ theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (hdl : DiscreteLogSpec dl₀) (hκ
     have hd' := powsOK_fileR dl₀ L genPows r hd
     have hc' := pcsOK_fileR dl₀ L genPows r hc
     rw [replayR, stepR_eq hN hd' hκ hp hr',
-      emGet_replayR hN hdl hκ hp hk S (fuel := fuel) hd' hc' hrun' (by omega),
-      emGet_fileR hN hdl hd hc hκ _ hk, statesIn, ite_eq_right hne,
+      emGet_replayR hN h34 hdl hκ hp hk S (fuel := fuel) hd' hc' hrun' (by omega),
+      emGet_fileR hN h34 hdl hd hc hκ _ hk, statesIn, ite_eq_right hne,
       Protocol.Halting.stepIn_powIndex (lt_64_of_pow_le hκ hN), hr', findSome?_cons_or,
       Option.or_assoc]
 
@@ -446,6 +482,8 @@ theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     Nat.pow_le_pow_right (by omega) (le_max_left _ _)
   have hpN : 2 ^ guestProgram.logSize ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
     Nat.pow_le_pow_right (by omega) (le_max_right _ _)
+  have h34 : scanBound ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
+    le_trans (by rw [hℓ]; decide) hpN
   obtain ⟨h0, hc0, he0⟩ := tablesR_ok hl he hN
   generalize hd : replayR dl₀ guestProgram t.memory genPows t.stepCount
     (tablesR d t.logMemorySize guestProgram) Registers.initial = d'
@@ -459,7 +497,7 @@ theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
         (readTable (powTable t.logMemorySize) t.memory) := by
     funext j args rets
     have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
-    have hre := emGet_replayR hN hdl hκN hpN hk t.stepCount h0 hc0 hv.2
+    have hre := emGet_replayR hN h34 hdl hκN hpN hk t.stepCount h0 hc0 hv.2
       (steps_lt_replayFuel hv.2).le
     rw [hd, he0, Option.none_or] at hre
     rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =

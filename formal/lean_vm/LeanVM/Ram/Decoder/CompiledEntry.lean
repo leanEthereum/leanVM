@@ -1,0 +1,76 @@
+module
+
+public import LeanVM.Ram.Decoder.CompiledSigs
+
+/-!
+# The fast decoder compiled: the witness, the decoder, the entry
+
+The witness (`decWitR`: the children, the raw signatures, the direct DA check), the decoder from
+a dictionary leaving it (`decodeR2D`: `decodeR2` with the replay's dictionary returned,
+`decodeR2D_snd`), and the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the
+decoder run from the dictionary it is given with the fallback logarithm in its tables built once
+(`discreteLogWith discreteLogTables`, which is `discreteLog`), its decoding flattened
+(`flatDecoding`). The program's function `0` calls the entry with the empty dictionary's token;
+from the empty dictionary, on the input of a valid execution of the guest, the entry's output is
+the decoding's encoding (**`decoderFlatD_encode`**).
+-/
+
+namespace LeanVM.Ram.Decoder
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Extraction.Fast LeanVM.Cost.Flat
+
+@[expose] public section
+
+ram_compile decKidRC := @decKidR
+
+ram_compile kidsRC := @kidsR
+
+ram_compile rawXmssRC := @rawXmssR
+
+ram_compile rawSphincsRC := @rawSphincsR
+
+ram_compile daOptRC := @daOptR
+
+ram_compile decWitRC := @decWitR
+
+/-- **The fast decoder from the dictionary `d`** (`decodeR2`), the dictionary it leaves; the sites'
+cells built once. -/
+noncomputable def decodeR2D (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
+    (L : MemoryImage κ) (S : ℕ) : Dict × Node.Decoding :=
+  let d := replayR dl₀ prog L Fast.genPows S (tablesR d κ prog) Registers.initial
+  let T := cellTabs
+  (d, ⟨decSeedR T d L, decStmtR T d L dl₀, decWitR T Fast.whirTabs d L dl₀⟩)
+
+theorem decodeR2D_snd (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
+    (L : MemoryImage κ) (S : ℕ) : (decodeR2D d dl₀ prog L S).2 = decodeR2 d dl₀ prog L S := rfl
+
+ram_compile decodeR2DC := @decodeR2D
+
+/-- **The flat decoder from the dictionary `d`**: the input read, the decoder run from `d`, its
+decoding flattened, or nothing; the dictionary it leaves. -/
+noncomputable def decoderFlatD (d : Dict) (a : Array ℕ) : Dict × List ℕ :=
+  match readDecoderInput a with
+  | some ⟨prog, t⟩ =>
+    match decodeR2D d (discreteLogWith discreteLogTables) prog t.memory t.stepCount with
+    | (d, D) => (d, flatDecoding D)
+  | none => (d, [])
+
+ram_compile decoderFlatDC := decoderFlatD
+
+/-- **The entry's output from the empty dictionary on a valid execution's input**: the
+decoding's encoding. -/
+theorem decoderFlatD_encode {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) :
+    (decoderFlatD Dict.empty (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray).2 =
+      Machine.encode (End.decode t.memory) := by
+  have h := decodeR2_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
+    Fast.discreteLog_discreteLogSpec hv
+  rw [decoderFlatD, readDecoderInput_encode]
+  dsimp only
+  rw [← flatDecoding_eq, ← h, ← decodeR2D_snd]
+  rfl
+
+end
+
+end LeanVM.Ram.Decoder

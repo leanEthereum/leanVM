@@ -4,22 +4,13 @@ public import LeanVM.Ram.Rules.Words
 public import LeanVM.Ram.Dict
 
 /-!
-# The fast decoder's prices: the shared pieces
-
-The fast decoder (`Guest/DecodeR/*.lean`) on the RAM, priced before the compiler (`ram_compile`)
-emits each function's `f.price`: here by hand, `f.priceModel`, mirroring `f`'s code (the same
-recursion, each construct at its constant of `Ram/Price.lean`, each callee at its model); the
-later link is `f.price ≤ f.priceModel`. A model over-approximates where the compiled shape is not
-known: a call where the compiler may inline, both arms of a short-circuit or of a `Nat.casesOn`.
+# The fast decoder's prices: the glue
 
 **Words.** The decoder's dictionary holds words plus one (the lane table's indices, the pc
 table's functions, the entry map's lanes), and its lane keys are below `2^72`. So an operation on
-a lane, an index, a count or an offset is priced `Glue.wide`, an operation on numbers below
+a lane, an index, a count or an offset costs at most `Glue.wide`, an operation on numbers below
 `2^127` (`Glue.op_le_wide`). The entry map's keys are large: an operation on numbers below
 `2^(64m)` costs at most `m` limbs a pass (`Glue.op_le_limbs`).
-
-Here: the glue's prices (`Glue`, their values `Glue.values`), the list walks (`listP`), and `a^n`
-by squaring (`Cost.powSq.priceModel`, a round per bit of `n`).
 -/
 
 namespace LeanVM.Ram
@@ -176,61 +167,6 @@ theorem op_mul_le_limbs {a b m : ℕ} (hm : 1 ≤ m) (ha : a < 2 ^ (64 * m)) (hb
 
 end Glue
 
-/-- **A list walked by a recursive function**: `pf x` for each element `x` above the walk's own
-`s`, `e` at its end. -/
-def listP {α : Type} (s e : ℕ) (pf : α → ℕ) : List α → ℕ
-  | [] => e
-  | x :: xs => pf x + s + listP s e pf xs
-
-theorem listP_le {α : Type} {s e c : ℕ} {pf : α → ℕ} :
-    ∀ {l : List α}, (∀ x ∈ l, pf x ≤ c) → listP s e pf l ≤ (c + s) * l.length + e
-  | [], _ => by simp [listP]
-  | x :: xs, h => by
-    have h1 := h x List.mem_cons_self
-    have h2 := listP_le (s := s) (e := e) (l := xs) fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
-    rw [listP, List.length_cons, Nat.mul_succ]
-    omega
-
-/-- One round of `powSq a n` (`Cost/Rules.lean`, `a ^ n` by squaring): `n`'s test, its half, its
-parity and its test, both products, the recursive call, the `let`, two `if`s. -/
-def powSqStep : ℕ :=
-  4 * Glue.wide + 2 * Glue.kMul + Price.call 2 + Price.letIn + 2 * Price.case + Price.body
-
-/-- `powSq a 0`: the test, the `if`, the body. -/
-def powSqEnd : ℕ := Glue.wide + Price.case + Price.body
-
-theorem powSq_values : powSqStep = 688 ∧ powSqEnd = 84 := by
-  refine ⟨?_, ?_⟩ <;> simp only [powSqStep, powSqEnd, Glue.values]
-
 end
 
 end LeanVM.Ram
-
-namespace LeanVM.Cost
-
-open LeanVM.Ram
-
-@[expose] public section
-
-/-- **`powSq a n`**, by its recursion on `n / 2`: a round per bit of `n`. -/
-def powSq.priceModel (n : ℕ) : ℕ :=
-  if n = 0 then powSqEnd else powSq.priceModel (n / 2) + powSqStep
-termination_by n
-decreasing_by omega
-
-/-- **Below `2^W`, at most `W` rounds.** -/
-theorem powSq.priceModel_le :
-    ∀ (W n : ℕ), n < 2 ^ W → powSq.priceModel n ≤ W * powSqStep + powSqEnd
-  | 0, n, h => by
-    rw [powSq.priceModel]
-    split_ifs <;> omega
-  | W + 1, n, h => by
-    rw [powSq.priceModel]
-    split_ifs with hn
-    · rw [Nat.succ_mul]; omega
-    · have := powSq.priceModel_le W (n / 2) (by rw [Nat.pow_succ] at h; omega)
-      rw [Nat.succ_mul]; omega
-
-end
-
-end LeanVM.Cost

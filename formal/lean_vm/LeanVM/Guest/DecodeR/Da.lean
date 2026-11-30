@@ -11,8 +11,9 @@ import LeanVM.Guest.Data.Consts
 `dvWitR T d L dl₀ fo` reads the DA matrix `da_verify` checks off its frame `fo`, the dictionary `d`
 an argument: its words (`n_blob_g`, `weights`, `roots`, the word `8`), the row count (`gLogR`),
 then each blob's frames (the blob loop's iteration, the blob, each cell loop's iteration, the cell
-check) by their calls' words, each cell's `128` symbols, at the sites' cells (`daWords`), the
-powers `g^i`, `g^h` stepped. **`dvWitR_eq`**: it is `Fast.dvWitN` of the frame map's frame.
+check) by their calls' words, each cell's `128` symbols, at the sites' cells (`daWords`; the
+symbols' cells `dvSymCells` built once), the powers `g^i`, `g^h` stepped. **`dvWitR_eq`**: it is
+`Fast.dvWitN` of the frame map's frame.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -27,56 +28,60 @@ variable {κ : ℕ}
 /-- The cell check's symbols' cells. -/
 def dvSymCells (T : CellTabs) : List ℕ := (List.range 128).map fun j ↦ siteAt T.daWords (11 + j)
 
-/-- The symbols of the cell whose cell-loop iteration is called on `x = g^h`, the blob's word `8`
-being `a3` and its base `b1`. -/
-def dvCellSymsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a3 b1 x : E) : List E :=
+/-- The symbols of the cell whose cell-loop iteration is called on `x = g^h`, at the cells `sc`
+(`dvSymCells`), the blob's word `8` being `a3` and its base `b1`. -/
+def dvCellSymsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a3 b1 x : E) :
+    List E :=
   let c := frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []
   let cc := frR d (fn_idx% da_verify_cell) [fwR d L c (siteAt T.daWords 7)]
     [fwR d L c (siteAt T.daWords 8), fwR d L c (siteAt T.daWords 9),
       fwR d L c (siteAt T.daWords 10)]
-  fwList d L cc (dvSymCells T)
+  fwList d L cc sc
 
 /-- `n` cells' symbols, from the cell of `x = g^h` on. -/
-def dvRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a3 b1 : E) : E → ℕ → List E
+def dvRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a3 b1 : E) :
+    E → ℕ → List E
   | _, 0 => []
-  | x, n + 1 => dvCellSymsR T d L a3 b1 x ++ dvRowR T d L a3 b1 (x * gen) n
+  | x, n + 1 => dvCellSymsR T d L sc a3 b1 x ++ dvRowR T d L sc a3 b1 (x * gen) n
 
 /-- Blob `i`'s row, `x = g^i`, `da_verify`'s words `a`. -/
-def dvBlobRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a : Array E) (x : E) : List E :=
+def dvBlobRowR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : Array E) (x : E) :
+    List E :=
   let lb := frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []
   let b := frR d (fn_idx% da_verify_blob) [a.getD 3 0]
     [fwR d L lb (siteAt T.daWords 4), fwR d L lb (siteAt T.daWords 5)]
-  dvRowR T d L (a.getD 3 0) (fwR d L b (siteAt T.daWords 6)) 1 128
+  dvRowR T d L sc (a.getD 3 0) (fwR d L b (siteAt T.daWords 6)) 1 128
 
 /-- `n` blobs' rows, from blob `i` on, `x = g^i`. -/
-def dvRowsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a : Array E) : E → ℕ → List (List E)
+def dvRowsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : Array E) :
+    E → ℕ → List (List E)
   | _, 0 => []
-  | x, n + 1 => dvBlobRowR T d L a x :: dvRowsR T d L a (x * gen) n
+  | x, n + 1 => dvBlobRowR T d L sc a x :: dvRowsR T d L sc a (x * gen) n
 
 /-- **`da_verify`'s matrix, off its frame `fo`** (`dvWitN`). -/
 def dvWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) (fo : Option K) :
     LeanVM.Da.MatrixWitness :=
   let a := (fwList d L fo ((List.range 4).map (siteAt T.daWords))).toArray
-  ⟨dvRowsR T d L a 1 (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))⟩
+  ⟨dvRowsR T d L (dvSymCells T) a 1 (min (gLogR d dl₀ (a.getD 0 0)) (guest_const% DA_MAX_ROWS))⟩
 
 /-! ## The reader is `dvWitN` -/
 
 theorem gen_pow_succ (k : ℕ) : gen ^ k * gen = gen ^ (k + 1) := (pow_succ gen k).symm
 
-theorem dvRowR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a3 b1 : E) (m : ℕ)
-    (f : ℕ → List E) (hf : ∀ h < m, dvCellSymsR T d L a3 b1 (gen ^ h) = f h) :
-    ∀ n k, k + n ≤ m → dvRowR T d L a3 b1 (gen ^ k) n = (List.range' k n).flatMap f
+theorem dvRowR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a3 b1 : E)
+    (m : ℕ) (f : ℕ → List E) (hf : ∀ h < m, dvCellSymsR T d L sc a3 b1 (gen ^ h) = f h) :
+    ∀ n k, k + n ≤ m → dvRowR T d L sc a3 b1 (gen ^ k) n = (List.range' k n).flatMap f
   | 0, _, _ => rfl
   | n + 1, k, hk => by
-    rw [dvRowR, gen_pow_succ, dvRowR_eq T d L a3 b1 m f hf n (k + 1) (by omega),
+    rw [dvRowR, gen_pow_succ, dvRowR_eq T d L sc a3 b1 m f hf n (k + 1) (by omega),
       List.range'_succ, List.flatMap_cons, hf k (by omega)]
 
-theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (a : Array E) (r : ℕ)
-    (f : ℕ → List E) (hf : ∀ i < r, dvBlobRowR T d L a (gen ^ i) = f i) :
-    ∀ n k, k + n ≤ r → dvRowsR T d L a (gen ^ k) n = (List.range' k n).map f
+theorem dvRowsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (sc : List ℕ) (a : Array E)
+    (r : ℕ) (f : ℕ → List E) (hf : ∀ i < r, dvBlobRowR T d L sc a (gen ^ i) = f i) :
+    ∀ n k, k + n ≤ r → dvRowsR T d L sc a (gen ^ k) n = (List.range' k n).map f
   | 0, _, _ => rfl
   | n + 1, k, h => by
-    rw [dvRowsR, gen_pow_succ, dvRowsR_eq T d L a r f hf n (k + 1) (by omega), List.range'_succ,
+    rw [dvRowsR, gen_pow_succ, dvRowsR_eq T d L sc a r f hf n (k + 1) (by omega), List.range'_succ,
       List.map_cons, hf k (by omega)]
 
 /-- The frame map's value `v` of function `j`'s call, `j` its own index. -/
@@ -106,14 +111,14 @@ theorem dvWitR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (
   dsimp only
   rw [hrows, LeanVM.Da.MatrixWitness.mk.injEq]
   unfold daRows
-  have hr := dvRowsR_eq cellTabs d L a (dvRows σ)
+  have hr := dvRowsR_eq cellTabs d L (dvSymCells cellTabs) a (dvRows σ)
     (fun i ↦ (List.range 128).flatMap (dvSymsPN σ (framesR d L) i)) (fun i hi ↦ ?_) (dvRows σ) 0
     (by omega)
   · rw [pow_zero] at hr
     rw [hr, ← List.range_eq_range']
   unfold dvBlobRowR
   dsimp only
-  have hrow := dvRowR_eq cellTabs d L (a.getD 3 0)
+  have hrow := dvRowR_eq cellTabs d L (dvSymCells cellTabs) (a.getD 3 0)
     (fwR d L (frR d (fn_idx% da_verify_blob) [a.getD 3 0]
       [fwR d L (frR d (fn_idx% da_verify_loop0) [gen ^ i, a.getD 0 0, a.getD 1 0, a.getD 2 0] [])
         (siteAt cellTabs.daWords 4),

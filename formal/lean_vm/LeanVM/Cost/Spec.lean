@@ -3,75 +3,154 @@ module
 public import LeanVM.Cost.Machine
 
 /-!
-# Runs of the cost machine
+# The evaluator and its runs
 
-`Runs P env t v c`: the term `t` evaluates in `env` to `v` at price `c`, for some fuel. More fuel
-never changes a run that succeeds (`eval_mono`), so runs compose: one rule per construct
-(`Runs.var`, `Runs.op`, `Runs.call`, …), the steps the compiler's proofs chain.
+`evaluateTerm`: a term's value and price. `Runs P env t v c`: the term `t` evaluates in `env` to `v`
+at price `c`, for some fuel. More fuel never changes a run that succeeds (`eval_mono`), so runs
+compose: one rule per construct (`Runs.var`, `Runs.op`, `Runs.call`, …).
 -/
 
 namespace LeanVM.Cost
 
 @[expose] public section
 
-/-! ## Limbs -/
+/-! ## The evaluator -/
 
-/-- A word-sized number is one limb. -/
-theorem limbs_of_lt {n : ℕ} (h : n < 2 ^ 64) : limbCount n = 1 := by
-  unfold limbCount Machine.limbs
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · rfl
-  · have := (Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)).2 h
-    omega
+/-- The result `r` of an operation reading `a` and `b` once: the limbs it reads or writes, the
+larger count. -/
+def linearlyPricedResult (r a b : ℕ) : Option (MachineValue × ℕ) :=
+  some (.nat r, max (limbCount r) (max (limbCount a) (limbCount b)))
 
-theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount Machine.limbs; omega
+/-- The result `r` of an operation pairing each limb of `a` with each limb of `b`: the product of
+their counts, at least the limbs it writes. -/
+def quadraticallyPricedResult (r a b : ℕ) : Option (MachineValue × ℕ) :=
+  some (.nat r, max (limbCount r) (limbCount a * limbCount b))
 
-/-- At most `L` limbs: below `2^(64 L)`. -/
-theorem limbs_le_iff {n L : ℕ} (hL : 1 ≤ L) : limbCount n ≤ L ↔ n < 2 ^ (64 * L) := by
-  unfold limbCount Machine.limbs
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp only [Nat.log2_zero, Nat.zero_div, Nat.zero_add, hL, Nat.two_pow_pos]
-  · rw [← Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)]; omega
+/-- A primitive's value and price on its arguments, or `none` on a misuse. -/
+def PrimitiveOperation.apply : PrimitiveOperation → List MachineValue → Option (MachineValue × ℕ)
+  | .bitwiseAnd, [.nat a, .nat b] => linearlyPricedResult (a &&& b) a b
+  | .bitwiseOr, [.nat a, .nat b] => linearlyPricedResult (a ||| b) a b
+  | .bitwiseXor, [.nat a, .nat b] => linearlyPricedResult (a ^^^ b) a b
+  | .shiftLeft, [.nat a, .nat k] => linearlyPricedResult (a <<< k) a k
+  | .shiftRight, [.nat a, .nat k] => linearlyPricedResult (a >>> k) a k
+  | .add, [.nat a, .nat b] => linearlyPricedResult (a + b) a b
+  | .truncatedSubtract, [.nat a, .nat b] => linearlyPricedResult (a - b) a b
+  | .equal, [.nat a, .nat b] => some (.ofBool (decide (a = b)), max (limbCount a) (limbCount b))
+  | .lessThan, [.nat a, .nat b] => some (.ofBool (decide (a < b)), max (limbCount a) (limbCount b))
+  | .multiply, [.nat a, .nat b] => quadraticallyPricedResult (a * b) a b
+  | .divide, [.nat a, .nat b] => quadraticallyPricedResult (a / b) a b
+  | .modulo, [.nat a, .nat b] => quadraticallyPricedResult (a % b) a b
+  | .carrylessMultiply, [.nat a, .nat b] =>
+    quadraticallyPricedResult (Protocol.Verifier.carryless a b) a b
+  | .arraySize, [.array xs] => some (.nat xs.size, 1)
+  | .arrayGet, [.array xs, .nat i, d] => some (xs.getD i d, 1)
+  | .arraySet, [.array xs, .nat i, v] => some (.array (xs.setIfInBounds i v), xs.size + 1)
+  | .arrayPush, [.array xs, v] => some (.array (xs.push v), xs.size + 2)
+  | .arrayOfList, [l] => (MachineValue.toList? l).map fun xs ↦ (.array xs.toArray, xs.length + 1)
+  | .arrayToList, [.array xs] => some (.ofList xs.toList, 3 * xs.size + 1)
+  | .arrayAppend, [.array xs, .array ys] => some (.array (xs ++ ys), xs.size + ys.size + 1)
+  | .arrayExtract, [.array xs, .nat i, .nat j] =>
+    some (.array (xs.extract i j), (xs.extract i j).size + 1)
+  | .arrayReplicate, [.nat n, v] => some (.array (Array.replicate n v), n + 1)
+  | _, _ => none
 
-theorem lt_two_pow_limbs (n : ℕ) : n < 2 ^ (64 * limbCount n) :=
-  (limbs_le_iff (one_le_limbs n)).1 le_rfl
+mutual
 
-theorem limbs_mono {a b : ℕ} (h : a ≤ b) : limbCount a ≤ limbCount b :=
-  (limbs_le_iff (one_le_limbs b)).2 (Nat.lt_of_le_of_lt h (lt_two_pow_limbs b))
+/-- A term's value and price in an environment, with `fuel` nested calls at most. -/
+def evaluateTerm (program : MachineProgram) :
+    ℕ → List MachineValue → Term → Option (MachineValue × ℕ)
+  | _, env, .position i => env[i]?.map (·, 1)
+  | _, _, .literal v => some (v, 1)
+  | n, env, .primitive o ts => do
+    let (vs, c) ← evaluateTerms program n env ts
+    let (v, d) ← o.apply vs
+    pure (v, c + d)
+  | n, env, .constructor k ts => do
+    let (vs, c) ← evaluateTerms program n env ts
+    pure (.constructor k vs, c + vs.length + 1)
+  | n, env, .field i t => do
+    let (v, c) ← evaluateTerm program n env t
+    match v with
+    | .constructor _ fs => fs[i]?.map (·, c + 1)
+    | _ => none
+  | n, env, .case t alts ars => do
+    let (v, c) ← evaluateTerm program n env t
+    match v with
+    | .constructor k fs =>
+      match _h : alts[k]? with
+      | some a =>
+        if ars[k]? = some fs.length then do
+          let (w, d) ← evaluateTerm program n (fs ++ env) a
+          pure (w, c + d + fs.length + 1)
+        else none
+      | none => none
+    | _ => none
+  | n, env, .letIn t b => do
+    let (v, c) ← evaluateTerm program n env t
+    let (w, d) ← evaluateTerm program n (v :: env) b
+    pure (w, c + d + 1)
+  | n, env, .call f ts => do
+    let (vs, c) ← evaluateTerms program n env ts
+    let (w, d) ← evaluateFunctionBody program n f vs
+    pure (w, c + d + 1)
+  | n, env, .closure f ts => do
+    let (vs, c) ← evaluateTerms program n env ts
+    pure (.closure f vs, c + vs.length + 1)
+  | n, env, .applyClosure t ts => do
+    let (g, c) ← evaluateTerm program n env t
+    let (vs, d) ← evaluateTerms program n env ts
+    match g with
+    | .closure f us => do
+      let (w, e) ← evaluateFunctionBody program n f (us ++ vs)
+      pure (w, c + d + e + us.length + 1)
+    | _ => none
+termination_by n _ t => (n, sizeOf t)
+decreasing_by
+  all_goals
+    (try have := List.sizeOf_lt_of_mem (List.mem_of_getElem? ‹(_ : List Term)[_]? = some _›))
+    decreasing_tactic
 
-/-- Two limbs: from `2^64` to below `2^128`. -/
-theorem limbs_two {n : ℕ} (h : 2 ^ 64 ≤ n) (h' : n < 2 ^ 128) : limbCount n = 2 := by
-  have h2 := (limbs_le_iff (n := n) (L := 2) (by omega)).2 h'
-  have h1 : ¬ limbCount n ≤ 1 := fun e ↦ absurd ((limbs_le_iff (L := 1) le_rfl).1 e) (by omega)
-  omega
+/-- The terms' values, in order, and their total price. -/
+def evaluateTerms (program : MachineProgram) :
+    ℕ → List MachineValue → List Term → Option (List MachineValue × ℕ)
+  | _, _, [] => some ([], 0)
+  | n, env, t :: ts => do
+    let (v, c) ← evaluateTerm program n env t
+    let (vs, d) ← evaluateTerms program n env ts
+    pure (v :: vs, c + d)
+termination_by n _ ts => (n, sizeOf ts)
 
-theorem limbs_le_max_left {r a : ℕ} {b : ℕ} (h : r ≤ a) :
-    limbCount r ≤ max (limbCount a) (limbCount b) :=
-  Nat.le_trans (limbs_mono h) (Nat.le_max_left _ _)
+/-- Function `f`'s body on the arguments `vs`, one call deeper. -/
+def evaluateFunctionBody (program : MachineProgram) :
+    ℕ → ℕ → List MachineValue → Option (MachineValue × ℕ)
+  | 0, _, _ => none
+  | n + 1, f, vs => match program[f]? with
+    | some b => evaluateTerm program n vs b
+    | none => none
+termination_by n _ _ => (n, 0)
 
-theorem limbs_le_mul_left {r a : ℕ} {b : ℕ} (h : r ≤ a) : limbCount r ≤ limbCount a * limbCount b :=
-  Nat.le_trans (limbs_mono h) (Nat.le_mul_of_pos_right _ (one_le_limbs b))
+end
 
-theorem limbs_or_le (a b : ℕ) : limbCount (a ||| b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.or_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
+/-- **A run**: function `0` on the input `input`, with `fuel` nested calls at most below it: its
+value and price, the sum of its steps' prices, or `none` when the run misuses a value (a primitive
+on the wrong kind of value, a missing variable, field, alternative or function, a `case` on a
+constructor of another arity) or nests deeper. A
+misuse is a failure, never undefined behavior. -/
+def runMachineProgram (program : MachineProgram) (fuel : ℕ) (input : MachineValue) : Option
+    (MachineValue × ℕ) :=
+  evaluateFunctionBody program (fuel + 1) 0 [input]
 
-theorem limbs_xor_le (a b : ℕ) : limbCount (a ^^^ b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.xor_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem max_limbs_one (n : ℕ) : max (limbCount n) 1 = limbCount n := Nat.max_eq_left (one_le_limbs n)
-
-theorem max_one_limbs (n : ℕ) : max 1 (limbCount n) = limbCount n := Nat.max_eq_right (one_le_limbs n)
-
+/-- **The output within a size bound and a budget**: `program`'s value on `input` if `program`'s
+size is at most `sizeBound` (`MachineProgram.size`) and its run costs at most `budget`; `none`
+otherwise. Each call costs at least `1`, so the fuel `budget` never fails a run of price at most
+`budget`. -/
+def outputWithin (program : MachineProgram) (sizeBound budget : ℕ) (input : MachineValue) :
+    Option MachineValue :=
+  if MachineProgram.size program ≤ sizeBound then
+    match runMachineProgram program budget input with
+    | some (v, c) => if c ≤ budget then some v else none
+    | none => none
+  else none
 
 /-- `t` evaluates in `env` to `v` at price `c`. -/
 def Runs (P : MachineProgram) (env : List MachineValue) (t : Term) (v : MachineValue) (c : ℕ) : Prop :=
@@ -338,31 +417,6 @@ theorem RunsBody.intro {P : MachineProgram} {f : ℕ} {b : Term} {vs : List Mach
     (hf : P[f]? = some b) (h : Runs P vs b v c) : RunsBody P f vs v c := by
   obtain ⟨n, h⟩ := h
   exact ⟨n + 1, by simp [evaluateFunctionBody, hf, h]⟩
-
-/-- The program holds the bodies `l` at their indices. -/
-def Includes (P : MachineProgram) (l : List (ℕ × Term)) : Prop := ∀ p ∈ l, P[p.1]? = some p.2
-
-theorem Includes.get {P : MachineProgram} {l : List (ℕ × Term)} (h : Includes P l) {i : ℕ} {b : Term}
-    (hm : (i, b) ∈ l) : P[i]? = some b := h _ hm
-
-theorem Includes.mono {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
-    (hl : ∀ p ∈ l', p ∈ l) : Includes P l' := fun p hp ↦ h p (hl p hp)
-
-theorem Includes.ofForall {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
-    (hl : List.Forall (· ∈ l) l') : Includes P l' :=
-  h.mono fun _ hp ↦ List.forall_iff_forall_mem.1 hl _ hp
-
-/-- `Includes` of a sublist (the dependency lists are sorted by index: a callee's is a sublist of
-its caller's, proved by constructors alone). -/
-theorem Includes.ofSublist {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
-    (hs : List.Sublist l' l) : Includes P l' :=
-  h.mono fun _ hp ↦ hs.subset hp
-
-/-- The program holding the bodies `l` at their indices (the last body given an index wins), the
-other entries a literal `0`. -/
-def MachineProgram.ofList (l : List (ℕ × Term)) : MachineProgram :=
-  let n := (l.map (·.1)).foldr max 0 + 1
-  l.foldl (fun P p ↦ P.setIfInBounds p.1 p.2) (Array.replicate n (.literal (.nat 0)))
 
 /-! ## The price bounds the fuel -/
 

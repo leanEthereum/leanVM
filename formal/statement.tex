@@ -135,23 +135,21 @@ costs are included in the bounds below.
 
 \paragraph{The extractor.} Knowledge soundness is stated for the extractor a program of a cost
 machine computes (\lean{LeanVM.extractorComputedBy}~$P$, \lean{Statement/CostMachine.lean}): the
-program $P$, of size at most $299277$ (\lean{leanVmKnowledgeExtractorSizeBound}: the compiled
-extractor's size on this machine, $299157$, and a slack of $120$, less than one leanXMSS signature: its $2404$ bytes and its claim are about $310$ limbs, even packed into one number), run on the encoded
+program $P$, of size at most $2^{19}$ (\lean{leanVmKnowledgeExtractorSizeBound}; the compiled
+extractor's size on this machine is $285480$), run on the encoded
 statement, transcript and proof within a budget (\lean{leanVmKnowledgeExtractorBudget}: the most its
 run may cost in the machine's price, so also the most steps it may execute,
-$2^{65} + 2^{2\mu + 16} + (N + 2^{30})L^2(2^{22} + 256L)$ for a proof announcing a stack of $2^\mu$
-elements (\lean{announcedStackLog}) and $N$ permutation queries, $L = \log_2(N + 2) + 3$, above the
-price \lean{lean_vm} proves of the compiled extractor wherever it extracts from a proof the verifier can accept with at most $2^{128}$ permutation queries (the capped form, which knowledge soundness reduces to, below), at every shape of that size; polylogarithmic
-per query: $2^{76}$ at $\mu = 30$ up to $N = 2^{38}$, the descent at level 0 dominating, $2^{83.5}$ at $N = 2^{50}$
-and $2^{164.1}$ at $N = 2^{128}$, the transcript's index dominating), its output
+$2^{35} + \mu^2 2^{\mu + 18} + 2^{18} N$ for a proof announcing a stack of $2^\mu$
+elements (\lean{announcedStackLog}) and $N$ permutation queries, above the
+price \lean{lean_vm} proves of the compiled extractor wherever it extracts from a proof the verifier can accept with at most $2^{128}$ permutation queries (the capped form, which knowledge soundness reduces to, below); quasi-linear in the stack, the descent at level 0 dominating, and linear in the queries: about $2^{57.8}$ at $\mu = 30$, plus $2^{18}$ per query), its output
 parsed as an execution (\lean{decodeExecution}: $\kappa$, the memory's $2 \cdot 2^\kappa$ limbs, the steps); a run out of budget outputs nothing, which counts as a break. The budget
-passes $2^{128}$ at about $N = 2^{92.9}$, where the soundness bound is still about $2^{-32}$, and its first
-two terms, at most $2^{76}$, would pay for a search of about $2^{65}$ Keccak-f[1600] evaluations: knowledge
+passes $2^{128}$ at about $N = 2^{110}$, where the soundness bound is about $2^{-15}$, and its first
+two terms, at most $2^{58}$, would pay for a search of fewer than $2^{46}$ Keccak-f[1600] evaluations (each thousands of steps): knowledge
 of a witness such a search finds
 (of low entropy) is not what the statement certifies. The
 statement takes $P$ as a parameter (\texttt{leanVmKnowledgeExtractor := P}) and constrains it only
 by its size and budget: $P$ is a program (no classical choice), the size bound leaves the compiled
-extractor no room for a useful table of witnesses, the budget is the one above, and the machine's
+extractor room for about $239000$ limbs of data, about $1.9$~MB (Section~\ref{sec:notproved}), the budget is the one above, and the machine's
 only runtime data is its input.
 
 The machine is a random-access machine (RAM): cells $m[0], m[1], \dots$ hold natural numbers, initially
@@ -177,20 +175,24 @@ program's size is the limbs of every number its instructions are written with
 
 \texttt{lean\_vm} proves it for \lean{LeanVM.Machine.knowledgeExtractorProgram}, the compiled form of
 \lean{transcriptExtractor} (\lean{lean_vm/LeanVM/Protocol/Extraction/AS/Lite.lean}), and proves
-that the program computes it within the budget. The compiler targets a machine with constructors,
-arrays and closures (\lean{lean_vm/LeanVM/Cost/Machine.lean}), priced as this one; its programs are
-compiled to the RAM (\lean{LeanVM.Ram.compile}: a frame per call and a record per constructor,
-array or closure on a heap, every cell but sixteen registers written once), and a run of price $c$
-there costs at most $(20a + 16)(c + 1)$ on the RAM, $a$ the limbs of its largest address, plus
-$3a + 5$ per input number, $5a + 5$ per output number and the static cells
-(\lean{LeanVM.Ram.simulate_all}, \lean{LeanVM.Ram.outputWithin_compile}). The compiled program
-parses its input (at most $212$ per number), runs \lean{transcriptExtractor} and writes the
-execution's encoding ($17$ per number). On a proof the verifier can accept, the input has at most
+that the program computes it within the budget (\lean{LeanVM.Machine.knowledgeExtractorProgram_sound}). A compiler from Lean
+definitions to this machine (\texttt{ram\_compile}, \lean{lean_vm/LeanVM/Ram/Compiler.lean}) emits each function's code, its price as a
+function of its arguments, and a kernel-checked proof that the code computes the function within that
+price (\lean{lean_vm/LeanVM/Ram/Runs.lean}: a frame per call and a record per constructor, array or
+closure on a write-once heap below $2^{192}$, a dictionary above it); the program reads its input,
+runs its function $0$ on it and writes the result (\lean{LeanVM.Ram.outputWithin_of_runsBody}). It
+compiles faster algorithms than \lean{transcriptExtractor}'s definition, proved to compute the same
+function (\lean{LeanVM.Extraction.AS.Direct.extractF_eq}): the transcript's indexes as a dictionary in
+the machine's memory, a constant number of accesses per lookup; each fold round's decoding with
+erasures off the agreement set by additive FFTs over $\mathbb{F}_{2^{64}}$; Keccak-f[1600] with
+tables. On a proof the verifier can accept, the input has at most
 $51N + 12 \cdot 2^{30} + 509026$ numbers (\lean{extractorInput_length_le_of_accepts}: the verifier
 accepts only with the proof's stream and openings consumed, at most $54825$ scalars and $8$ phases
 of at most $256$ openings of a bounded shape), so the budget, which does not grow with the input,
-pays for reading it; with at most $2^{128}$ permutation queries too, the addresses stay below
-$2^{192}$ (\lean{flatExtractor_limbs_le}), so $a = 3$ and the factor is $76 \le 2^7$. There the
+pays for reading it. With at most $2^{128}$ permutation queries too, function $0$ costs at most
+$2^{34} + 135168\,\mu^2 2^\mu + 5242880 \cdot 2^\mu + 147456\,N$ (\lean{LeanVM.Ram.End.extractor_price_le}), with the input's reading
+and the output's writing within the budget (\lean{LeanVM.Ram.End.extractor_total_le}), and the heap stays below
+$2^{192}$ (\lean{LeanVM.Ram.End.extractor_heap_le}). There the
 extractor $P$ computes is \lean{transcriptExtractor} (\lean{extractorComputedBy_eq}); elsewhere they
 may differ, which knowledge soundness does not see: it counts only accepted proofs, and its bound
 exceeds $1$ past $2^{128}$ queries (\lean{knowledgeSoundness_of_agree}).
@@ -214,10 +216,7 @@ decoder it decodes uniquely, on agreement sets the transcript pins down, and the
 an accepted proof, outside the soundness events, the stack it finds is the one the commitment's
 out-of-domain answer leaves, with the same per-message errors. It runs the candidate for at most as
 many steps as the announced tables have rows (\lean{stepCapLite}), which a valid execution never
-exceeds (proved). Its price, as the compiled program on the compiler's machine, is proved within $2^{-7}$ of the budget above, room for the RAM's factor $76$, the parse and the flattening
-(\lean{LeanVM.Cost.Bounds.AS.extractL_cost}, \lean{LeanVM.Cost.Bounds.AS.asPrice_le}, \lean{LeanVM.Cost.Bounds.AS.asBudget_le_statement}, \lean{LeanVM.Machine.ramBudget_le_statement}, \lean{lean_vm}):
-the descent at level 0 dominates, about $2^{2\mu + 7}$ at the worst rate, with $O(\log^2 N)$
-comparisons per lookup in the transcript's indexes (sorted maps). It gives straight-line knowledge
+exceeds (proved). Its price is the descent's at level 0, $O(\mu^2 2^\mu)$, and a constant per permutation query. It gives straight-line knowledge
 with a concrete reduction cost for the collision clauses below.
 
 \paragraph{The proof.} A proof (\lean{Proof}, \lean{Statement/Verifier/Transcript.lean}) is the Rust
@@ -661,7 +660,7 @@ What the guest program checks of a child is in \lean{lean_vm} (\lean{AcceptableC
 
 \paragraph{Honest children} (a \lean{lean_vm} remark, not an end statement). For a child carrying the honest prover's proof, \lean{GuestExecutionComplete} too allows the alternative \lean{OpeningsCollide}, which only Keccak-256's collision resistance would exclude. \lean{lean_vm} proves the form without it (\lean{LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children}, through \lean{guest_child_complete}): under \lean{DeployedLimits}, every child's fresh claim true and its proof the named prover's (\lean{LeanVM.Prover.prove}) at the deployed Keccak, of an execution of $G$ on its statement's digest, \lean{guestExecution} returns a valid execution of $G$ within $2^{30}$. $\mathrm{NodeRel}$ already has the deferring verifier accept each child's proof with its fresh claim; that the verifier rejects the named prover's proof, or that it makes none, has probability at most $2^{-256}$ in the RPM (\lean{Completeness}). A proof the deployed verifier (\lean{leanVmVerifier} over Keccak-f[1600]) accepts on $G$ and public input $\mathrm{dig}_{iv_G}(s)$, the deferring verifier accepts under $iv_G$ (the IV the verifier hashes from $G$) on $\mathrm{dig}_{iv_G}(s)$ with exactly one claim on $G$'s bytecode, and that claim is true (\lean{LeanVM.verifyDeferred_of_leanVmVerifier}, \lean{lean_vm}; \lean{LeanVM.verifyDeferredWith_of_leanVmVerifier} states it over any permutation function in \lean{Id}, a fixed function, not the RPM's oracle). So on every node $\mathrm{NodeRel}$ admits under the deployed seed $iv_G$, a child carrying such a proof has $\mathrm{NodeRel}$'s deferring-verifier condition hold with that claim as its fresh claim and with no other, and its fresh claim is then true, as the theorem above asks (\lean{LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier}); \lean{LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children} is the theorem above with the deployed verifier's acceptance of each child's honest proof in place of its fresh claim's truth. The guest program checks a child with the deployed Keccak, so completeness holds level after level as far as the deployed Keccak behaves like $\pi$ for the honest prover's bad events, so that the deployed verifier accepts the honest proof, which is the model's assumption, not a theorem; from that acceptance on, \lean{freshClaim_holds_of_leanVmVerifier} gives the next level's child its true fresh claim. Not stated either: that honest batching hints exist, that batching true claims gives a deferred claim that holds, and that the outer verifier accepts an honest root (see the last section).
 
-\section{What is not proved}
+\section{What is not proved}\label{sec:notproved}
 
 \begin{itemize}
 \item The \texttt{KECCAK} instruction a program executes computes the real Keccak-f[1600], not
@@ -691,10 +690,10 @@ asks only for some valid execution of $\mathit{prog}$ on $x$, and \lean{Aggregat
 decoder's budget has no cap on the steps, and it prices the witness at the bounds a valid
 execution's asserts and its children's accepted proofs give ($16$ children, claims of each scheme
 below the memory's size, a cursor of $8192$ words each), not at the run's.
-\item That the size bounds exclude a table of witnesses for every program (Section~\ref{sec:guest}): a decoder computing the guest's frame-cell table from its input would free its $379812$ limbs, room for about $1250$ hard-coded leanXMSS signatures; and the extractor's bound, $299277$ limbs, leaves an extractor written by hand for the RAM room for about $2$~MB of data.
+\item That the size bounds exclude a table of witnesses for every program (Section~\ref{sec:guest}): a decoder computing the guest's frame-cell table from its input would free its $379812$ limbs, room for about $1250$ hard-coded leanXMSS signatures; and the extractor's bound, $2^{19}$ limbs, leaves the compiled extractor room for about $1.9$~MB of data, and one written by hand for the RAM room for about $4$~MB.
 \item How $D$ computes the witness: the statement accepts any program that computes it from the
 execution within its budget, not only one that reads it off the memory.
-\item A tight extractor budget: it is $2^{65} + 2^{2\mu + 16} + O(N\log^3 N)$, priced at the worst shape of each stack size, $2^7$ times the compiled program's on the compiler's machine, room for the RAM's factor $76$.
+\item A tight extractor budget: it is $2^{35} + \mu^2 2^{\mu + 18} + 2^{18} N$, within a factor $2$ of the compiled program's proved price; a tighter descent, or a tighter extractor, would lower it.
 \item Knowledge soundness for a bytecode table that encodes no program (Section~\ref{sec:zkvm}): the Rust verifier rejects one (\texttt{Bytecode::new}), the statement assumes none.
 \item The Rust verifier, prover and guests. They are tested against the Lean specification: the
 verifier differential fuzz; the wire differential (the Lean decoding against the Rust

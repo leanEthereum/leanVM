@@ -4,7 +4,7 @@ import LeanVM.Ram.Rules.Nat
 /-!
 # Tests: what the compiler emits on the RAM
 
-By hand, the declarations `cost_compile` is to emit per function (T5a), on three small
+By hand, the declarations `cost_compile` is to emit per function, on three small
 functions: `f.costBody`, `f.costIdx`, `f.costDeps` as today; the price `f.price`, a Lean function
 of the arguments (a function argument `g` brings its price `pg`); `f.price_eq`, its recurrence;
 the branch equations; `f.costSpec`, the run at `f.price` from the rules.

@@ -5,7 +5,7 @@ public import Statement.Theorems
 public import LeanVM.Cost.Spec
 public import LeanVM.Cost.Flat.DecodeLength
 public import LeanVM.Cost.Flat.Entry
-public import LeanVM.Ram.Bridge
+public import LeanVM.Ram.Simulate
 public import LeanVM.Ram.Side
 import LeanVM.Facts.Encode
 

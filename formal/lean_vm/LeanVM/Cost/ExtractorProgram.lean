@@ -32,46 +32,6 @@ unwrapped. -/
 
 /-! ## Programs from lists of bodies -/
 
-theorem getElem?_foldl_set_of_not_mem (l : List (ℕ × Term)) (A : MachineProgram) {i : ℕ}
-    (hi : i ∉ l.map (·.1)) :
-    (l.foldl (fun P p ↦ P.setIfInBounds p.1 p.2) A)[i]? = A[i]? := by
-  induction l generalizing A with
-  | nil => rfl
-  | cons q l ih =>
-    simp only [List.map_cons, List.mem_cons, not_or] at hi
-    rw [List.foldl_cons, ih _ hi.2, Array.getElem?_setIfInBounds_ne (Ne.symm hi.1)]
-
-theorem getElem?_foldl_set (l : List (ℕ × Term)) (hl : (l.map (·.1)).Nodup) :
-    ∀ (A : MachineProgram), (∀ p ∈ l, p.1 < Array.size A) → ∀ p ∈ l,
-      (l.foldl (fun P p ↦ P.setIfInBounds p.1 p.2) A)[p.1]? = some p.2 := by
-  induction l with
-  | nil => intro A _ p hp; simp at hp
-  | cons q l ih =>
-    intro A hA p hp
-    simp only [List.map_cons, List.nodup_cons] at hl
-    rw [List.foldl_cons]
-    rcases List.mem_cons.1 hp with rfl | hp
-    · rw [getElem?_foldl_set_of_not_mem l _ hl.1,
-        Array.getElem?_setIfInBounds_self_of_lt (hA _ List.mem_cons_self)]
-    · exact ih hl.2 _ (fun r hr ↦ by
-        rw [Array.size_setIfInBounds]; exact hA r (List.mem_cons_of_mem _ hr)) p hp
-
-theorem lt_foldr_max_succ {l : List ℕ} {i : ℕ} (h : i ∈ l) : i < l.foldr max 0 + 1 := by
-  induction l with
-  | nil => simp at h
-  | cons a l ih =>
-    rcases List.mem_cons.1 h with rfl | h
-    · simp only [List.foldr_cons]; omega
-    · have := ih h; simp only [List.foldr_cons]; omega
-
-/-- **A program built from distinct indices holds its bodies.** -/
-theorem includes_ofList (l : List (ℕ × Term)) (hl : (l.map (·.1)).Nodup) :
-    Includes (MachineProgram.ofList l) l := by
-  intro p hp
-  refine getElem?_foldl_set l hl _ (fun r hr ↦ ?_) p hp
-  rw [Array.size_replicate]
-  exact lt_foldr_max_succ (List.mem_map_of_mem hr)
-
 theorem sum_map_set_le (f : Term → ℕ) :
     ∀ (l : List Term) (i : ℕ) (t : Term), ((l.set i t).map f).sum ≤ (l.map f).sum + f t
   | [], _, _ => by simp

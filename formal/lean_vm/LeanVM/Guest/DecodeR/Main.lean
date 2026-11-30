@@ -315,16 +315,16 @@ def rawXmssR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ)
 
 /-- The raw leanSPHINCS signatures of the marks `m + j, …`, `n` of them: each the claim of the
 slot holding its mark (`ts`), with the signature `verify_sig_lean_sphincs` checks at the slot's
-address. -/
+address (`g^(4s)` computed once). -/
 def rawSphincsR (T : CellTabs) (lanes : List ℕ) (d : Dict) (L : MemoryImage κ)
     (ts : Array ℕ × Array ℕ) (ls bb : E) (m : ℕ) :
     ℕ → ℕ → List (LeanSphincsClaim × Sphincs.Signature)
   | 0, _ => []
   | n + 1, j =>
     let s := slotIn ts.1 ts.2 (m + j)
-    (sphincsAtR d L (ls.limb 0 * addressOfIndex (4 * s)),
-      sphincsSigR T lanes d L
-        (frR d (fn_idx% verify_sig_lean_sphincs) [ls * gen ^ (4 * s), bb] [])) ::
+    let p := addressOfIndex (4 * s)
+    (sphincsAtR d L (ls.limb 0 * p),
+      sphincsSigR T lanes d L (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK p, bb] [])) ::
       rawSphincsR T lanes d L ts ls bb m n (j + 1)
 
 /-- The direct DA check's claim and matrix, if `n_direct_da = g` (`decWit`'s). -/

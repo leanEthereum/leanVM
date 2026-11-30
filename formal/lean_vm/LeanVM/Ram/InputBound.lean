@@ -218,6 +218,18 @@ end Run
 `(1 + 2 · 54825) + (1 + 8 · (1 + 256 · 195)) = 509020`. -/
 def inputBound (N : ℕ) : ℕ := 51 * N + 12 * 2 ^ 30 + 509026
 
+/-- The extractor input's length bound at a program of at most `2^ℓ` instructions. -/
+def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 12 * 2 ^ ℓ + 509026
+
+theorem inputBoundAt_le {ℓ N : ℕ} (h : ℓ ≤ 30) : inputBoundAt ℓ N ≤ inputBound N := by
+  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h
+  unfold inputBoundAt inputBound
+  omega
+
+/-- The verifier can accept `π` (`true` is a possible verdict, over some answers). -/
+abbrev Accepts (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) : Prop :=
+  true ∈ support (leanVmVerifier Common.queryPermutation prog input π)
+
 section Accepts
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
@@ -272,17 +284,15 @@ theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).lengt
   cases i <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
     Machine.encode_keccakOutputCells]
 
-theorem encode_program_length_le (program : LeanIsaProgram) :
-    (encode program).length ≤ 1 + 12 * 2 ^ 30 := by
+/-- The input's program: its log-size and `12` numbers an instruction at most. -/
+public theorem encode_program_length_le (program : LeanIsaProgram) :
+    (encode program).length ≤ 1 + 12 * 2 ^ program.logSize := by
   show (encode program.logSize ++ (List.ofFn program.instructions).flatMap encode).length ≤ _
   have h := flatMap_length_le encode 12 (List.ofFn program.instructions) fun i _ ↦
     encode_instruction_length_le i
   rw [List.length_ofFn] at h
-  have hp : 2 ^ program.logSize ≤ 2 ^ 30 :=
-    Nat.pow_le_pow_right (by norm_num) program.logSize_le
   rw [List.length_append]
   have : (encode program.logSize).length = 1 := rfl
-  have := Nat.mul_le_mul_right 12 hp
   omega
 
 theorem encode_input_length (input : PublicInput) : (encode input).length = 4 := by
@@ -327,15 +337,14 @@ theorem encode_proof_length_le {program : LeanIsaProgram} {input : PublicInput} 
   have := Nat.mul_le_mul_right 2 hs
   omega
 
-/-- **Where the verifier accepts, the extractor's input is short**: at most `inputBound N`
-numbers, `N` the transcript's permutation queries, for the verifier over any permutation in any
-monad whose support is exact. -/
-theorem extractorInput_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
-    (transcript : Common.OracleQueryLog)
+/-- Where the verifier accepts, the extractor's input is at most `inputBoundAt ℓ N` numbers, `ℓ`
+the program's log-size. -/
+theorem extractorInput_length_le_at {program : LeanIsaProgram} {input : PublicInput}
+    {proof : Proof} (transcript : Common.OracleQueryLog)
     (h : true ∈ support (leanVmVerifier π program input proof)) :
     (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
-      inputBound (permutationQueries transcript).length := by
-  unfold Machine.encodeLeanVmKnowledgeExtractorInput inputBound
+      inputBoundAt program.logSize (permutationQueries transcript).length := by
+  unfold Machine.encodeLeanVmKnowledgeExtractorInput inputBoundAt
   have h1 := encode_program_length_le program
   have h2 := encode_input_length input
   have h3 := encode_queries_length (permutationQueries transcript)
@@ -343,13 +352,23 @@ theorem extractorInput_length_le {program : LeanIsaProgram} {input : PublicInput
   simp only [List.length_append]
   omega
 
+/-- **Where the verifier accepts, the extractor's input is short**: at most `inputBound N`
+numbers, `N` the transcript's permutation queries, for the verifier over any permutation in any
+monad whose support is exact. -/
+theorem extractorInput_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
+    (transcript : Common.OracleQueryLog)
+    (h : true ∈ support (leanVmVerifier π program input proof)) :
+    (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
+      inputBound (permutationQueries transcript).length :=
+  (extractorInput_length_le_at π transcript h).trans (inputBoundAt_le program.logSize_le)
+
 end Accepts
 
 /-- **The extractor's input is short where the experiment's verifier accepts**
 (`extractorInput_length_le` over `Common.queryPermutation`), for every transcript. -/
 theorem extractorInput_length_le_of_accepts {program : LeanIsaProgram} {input : PublicInput}
     {proof : Proof} (transcript : Common.OracleQueryLog)
-    (h : true ∈ support (leanVmVerifier Common.queryPermutation program input proof)) :
+    (h : Accepts program input proof) :
     (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
       inputBound (permutationQueries transcript).length :=
   extractorInput_length_le Common.queryPermutation transcript h

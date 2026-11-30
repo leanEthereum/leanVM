@@ -13,7 +13,7 @@ and the seed, the paths, the words, the run, the top level) add to `Kit.lean`:
 * a primitive on numbers below `2^128` (`num`: counts, indices, lengths, at most `6` limb
   operations), `2^k` as a shift (`pow2`);
 * `K`'s power by a counter (`kpow`), a list's entry by a walk (`nth`), a match (`opt`);
-* the prices taken from elsewhere (`g*`: T5's keys, the statement's decoders, the other agent's
+* the prices taken from elsewhere (`g*`: the transcript's keys, the statement's decoders, the
   tables): each a cap, constant over every argument `extractF` passes, that the assembly proves
   of the real price.
 -/
@@ -77,20 +77,20 @@ theorem nth_eq (i : ℕ) : nth i = (i + 1) * step + stop := by
 
 /-! ## Prices taken as caps
 
-Each is the price of a function `extractF` calls on a fixed shape, which another task prices:
+Each is the price of a function `extractF` calls on a fixed shape, which its own link prices:
 the assembly proves the function's price below the cap. -/
 
-/-- `fwdD d x` (T5): a packed key, a read, an unpacked state. -/
+/-- `fwdD d x`: a packed key, a read, an unpacked state. -/
 def gFwd : ℕ := 2 ^ 15
-/-- `packState` (T5). -/
+/-- `packState`. -/
 def gPack : ℕ := 2 ^ 13
-/-- `unpackState` (T5). -/
+/-- `unpackState`. -/
 def gUnpack : ℕ := 2 ^ 15
-/-- `capKey` (T5). -/
+/-- `capKey`. -/
 def gCapKey : ℕ := 2 ^ 14
-/-- `tagKey t k`, on every key `extractF` builds (T5). -/
+/-- `tagKey t k`, on every key `extractF` builds. -/
 def gTagKey : ℕ := 2 ^ 8
-/-- `digestKey` (T5). -/
+/-- `digestKey`. -/
 def gDigestKey : ℕ := 2 ^ 12
 /-- `prog.instructions i`. -/
 def gInstr : ℕ := 2 ^ 8
@@ -110,7 +110,7 @@ def gLvC : ℕ := 2 ^ 19
 def gPlacement : ℕ := 2 ^ 17
 /-- `boundaryOfStack`. -/
 def gBoundary : ℕ := 2 ^ 18
-/-- `hatTable`, `derivConsts` and `KConsts.std`, built once (the other agent's tables). -/
+/-- `hatTable`, `derivConsts` and `KConsts.std`, built once. -/
 def gTables : ℕ := 2 ^ 28
 
 /-- The kit at `A = 3`. -/
