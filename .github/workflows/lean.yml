@@ -359,7 +359,9 @@ jobs:
   lean-vm-formalization:
     needs: lean-vm-changes
     if: needs.lean-vm-changes.outputs.changed == 'true'
-    runs-on: ubuntu-latest
+    # On the self-hosted runner `h1` (a VM per job, one job at a time), except a pull request from a fork, which
+    # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
