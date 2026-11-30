@@ -9,12 +9,13 @@ public meta import X86.Sym
 /-!
 # Walks of `aggregation::hints::Hints::extend`
 
-From `scripts/walkgen.py Extend`. Walk `wI` starts at directive `I`; the loop head is directive 15. Region 0 is the
-stack: 72 bytes up to the return address's end (the call slot, `self` at 8, the pushes). `w0`: the entry (no streams:
-the return, else the loop head); `w15`: other's entry `t` (region 1, its name's words) to `Hints::stream`; `w20`: back
-from it (region 1 other's entry, region 2 the stream's header): to `grow_amortized`, to `memcpy`, or the empty append
-and the next turn or the return; `w38`: back from `memcpy`, the length stored; `w53`: back from `grow_amortized`
-(`ud2` unless it succeeded) to `memcpy`.
+From `scripts/walkgen.py Extend`, cut also at the copy's setup (directive 30), so a walk reaches at most one call.
+Walk `wI` starts at directive `I`; the loop head is directive 15. Region 0 is the stack: 72 bytes up to the return
+address's end (the call slot, `self` at 8, the pushes). `w0`: the entry (no streams: the return, else the loop head);
+`w15`: other's entry `t` (region 1, its name's words) to `Hints::stream`; `w20`: back from it (region 1 other's entry,
+region 2 the stream's header): to `grow_amortized`, the empty append and the next turn or the return, or the copy's
+setup; `w53`: back from `grow_amortized` (`ud2` unless it succeeded) to the copy's setup; `w30`: to `memcpy`; `w38`:
+back from `memcpy`, the lengths stored.
 -/
 
 namespace X86.Pilot.STE
@@ -40,12 +41,15 @@ def S38 : SState := ((init [72, 24, 48] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15
     .rbx) (.reg .r14)) 2 0
 /-- Walk `w53` from directive 53, `cmpq $-1, %rax`; regions 1 at `.reg .r15`. -/
 def S53 : SState := (init [72, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0
+/-- Walk `w30` from directive 30, `.LExtend_7:` (the copy); regions 1 at `.reg .r15`. -/
+def S30 : SState := (init [72, 24] [(.rsp, .ptr 0 8)]).withAlias (.reg .r15) 1 0
 
 sym_walk w0 := run code jumps [15] 0 S0
 sym_walk w15 := run code jumps [15] 15 S15
-sym_walk w20 := run code jumps [15] 20 S20
+sym_walk w20 := run code jumps [15, 30] 20 S20
 sym_walk w38 := run code jumps [15] 38 S38
-sym_walk w53 := run code jumps [15] 53 S53
+sym_walk w53 := run code jumps [15, 30] 53 S53
+sym_walk w30 := run code jumps [15, 30] 30 S30
 
 theorem w0_ok : (csOk w0.S0 && keeps w0.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
     w0.S0.reg .rsp == some (.ptr 0 72) && loadSym w0.S0.mem 0 8 8 == .reg .rdi &&
@@ -94,15 +98,10 @@ theorem w20_ok : (keeps w20.S0 [.rbx, .rbp, .r9, .r10, .r11, .r14] &&
     loadSym w20.S2.mem 1 40 8 == .lit 0 &&
     loadSym w20.S2.mem 2 16 8 == .bin .add .W64 (.load 1 40 8) (.load 2 16 8) &&
     writesWithin w20.S2 [(1, 40, 48), (2, 16, 24)] && w20.S2.regions == [72, 48, 24] &&
-    keeps w20.S3 [.rbx, .rcx, .rbp, .r8, .r9, .r10, .r11, .r14] &&
-    w20.S3.reg .rax == some (.bin .mul .W64 (.load 1 40 8) (.lit 8)) &&
-w20.S3.reg .rdx == some (.bin .add .W64 (.bin .mul .W64 (.load 1 40 8) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64
-      (.load 1 40 8) (.lit 8)) (.lit 2))) && w20.S3.reg .rsi == some (.load 1 32 8) &&
-w20.S3.reg .rdi == some (.bin .add .W64 (.load 2 8 8) (.bin .shl .W64 (.bin .add .W64 (.load 2 16 8) (.bin .mul .W64
-      (.load 2 16 8) (.lit 2))) (.lit 3))) && w20.S3.reg .rsp == some (.ptr 0 0) &&
+    keeps w20.S3 [.rbx, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r14] &&
+    w20.S3.reg .rsi == some (.load 2 16 8) && w20.S3.reg .rsp == some (.ptr 0 8) &&
     w20.S3.reg .r12 == some (.load 1 40 8) && w20.S3.reg .r13 == some (.load 1 32 8) &&
-    w20.S3.reg .r15 == some (.reg .rax) && loadSym w20.S3.mem 0 0 8 == .retAddr && writesWithin w20.S3 [(0, 0, 8)] &&
-    w20.S3.regions == [72, 48, 24]) = true := by
+    w20.S3.reg .r15 == some (.reg .rax) && w20.S3.mem == [] && w20.S3.regions == [72, 48, 24]) = true := by
   decide +kernel
 
 theorem w38_ok : (keeps w38.S0 [.rax, .rbx, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r15] &&
@@ -120,14 +119,44 @@ theorem w38_ok : (keeps w38.S0 [.rax, .rbx, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r
   decide +kernel
 
 theorem w53_ok : (csOk w53.S0 && keeps w53.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11] &&
-    w53.S0.reg .rsp == some (.ptr 0 8) && w53.S0.mem == [] && w53.S0.regions == [72, 24] && csOk w53.S1 &&
-    keeps w53.S1 [.rcx, .r8, .r9, .r10, .r11] && w53.S1.reg .rax == some (.bin .mul .W64 (.reg .r12) (.lit 8)) &&
-w53.S1.reg .rdx == some (.bin .add .W64 (.bin .mul .W64 (.reg .r12) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 (.reg
-      .r12) (.lit 8)) (.lit 2))) && w53.S1.reg .rsi == some (.reg .r13) &&
-w53.S1.reg .rdi == some (.bin .add .W64 (.load 1 8 8) (.bin .shl .W64 (.bin .add .W64 (.load 1 16 8) (.bin .mul .W64
-      (.load 1 16 8) (.lit 2))) (.lit 3))) && w53.S1.reg .rsp == some (.ptr 0 0) &&
-    loadSym w53.S1.mem 0 0 8 == .retAddr && writesWithin w53.S1 [(0, 0, 8)] &&
+    w53.S0.reg .rsp == some (.ptr 0 8) && w53.S0.mem == [] && w53.S0.regions == [72, 24] &&
+    keeps w53.S1 [.rax, .rbx, .rcx, .rdx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w53.S1.reg .rsi == some (.load 1 16 8) && w53.S1.reg .rsp == some (.ptr 0 8) && w53.S1.mem == [] &&
     w53.S1.regions == [72, 24]) = true := by
+  decide +kernel
+
+theorem w30_ok : (csOk w30.S0 && keeps w30.S0 [.rbx, .rcx, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
+    w30.S0.reg .rax == some (.bin .mul .W64 (.reg .r12) (.lit 8)) &&
+    w30.S0.reg .rdx == some (.bin .add .W64 (.bin .mul .W64 (.reg .r12) (.lit 8)) (.bin .mul .W64 (.bin .mul .W64
+      (.reg .r12) (.lit 8)) (.lit 2))) && w30.S0.reg .rsi == some (.reg .r13) &&
+    w30.S0.reg .rdi == some (.bin .add .W64 (.load 1 8 8) (.bin .shl .W64 (.bin .add .W64 (.reg .rsi) (.bin .mul .W64
+      (.reg .rsi) (.lit 2))) (.lit 3))) && w30.S0.reg .rsp == some (.ptr 0 0) &&
+    loadSym w30.S0.mem 0 0 8 == .retAddr && writesWithin w30.S0 [(0, 0, 8)] &&
+    w30.S0.regions == [72, 24]) = true := by
+  decide +kernel
+
+/-- The pops at the returns. -/
+def pops : List (Reg64 × Nat) := [(.rbx, 16), (.r12, 24), (.r13, 32), (.r14, 40), (.r15, 48), (.rbp, 56)]
+
+theorem w0_ks : keeps w0.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  decide +kernel
+
+theorem w20_pop : popsOk w20.S2 0 pops = true := by
+  decide +kernel
+
+theorem w38_pop : popsOk w38.S1 0 pops = true := by
+  decide +kernel
+
+theorem w15_ks : keeps w15.S0 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  decide +kernel
+
+theorem w53_ks : keeps w53.S1 [.rbx, .rbp, .r12, .r13, .r14, .r15] = true := by
+  decide +kernel
+
+theorem w20_w3 : writesWithin w20.S3 [] = true := by
+  decide +kernel
+
+theorem w53_w1 : writesWithin w53.S1 [] = true := by
   decide +kernel
 
 end
