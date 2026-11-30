@@ -75,6 +75,10 @@ def HAt (d0 d : DataMem) (v : BitVec 64) (hs : List Strm) : Prop :=
 def VAt (d0 d : DataMem) (v : BitVec 64) (es : List V) : Prop :=
   VecAt d v 16 ∧ vecV d v = es ∧ (capAt d v ≠ 0 → FB d0 d (ptrAt d v) (capAt d v * 16))
 
+/-- The vector at `e`'s block apart from the hints' blocks at `v`. -/
+def DSep (d : DataMem) (v e : BitVec 64) (hs : List Strm) : Prop :=
+  ∀ x ∈ hBlksOf d v hs, x.2 ≠ 0 → capAt d e ≠ 0 → Apart (ptrAt d e) (capAt d e * 16) x.1 x.2
+
 variable [XHost]
 
 /-- **What every cut keeps**. -/
@@ -411,13 +415,15 @@ structure X1511 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (l : Nat) 
   r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
   rbp : st.data.regs.get64 .rbp = 1
 
-/-- **Back from `digit_hints`** (1517): its vector at 576. -/
+/-- **Back from `digit_hints`** (1517): its vector at 576, its block apart from the hints'. -/
 structure X1517 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (l : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1517)
   xh : XH m i d0' (hPush (pathP m.dmem (xT m i) l (hsL m.dmem (xT m i) l) 16) (nm "randomizer")
     [word128 m.dmem (rdA (xT m i) l)]) st
   xl : XL m i st.data.dmem l
   dv : VAt d0' st.data.dmem (SP m + BitVec.ofNat 64 576) (digHs m.dmem (xL m.dmem (xT m i) l))
+  dsep : DSep st.data.dmem (SP m + BitVec.ofNat 64 176) (SP m + BitVec.ofNat 64 576)
+    (hPush (pathP m.dmem (xT m i) l (hsL m.dmem (xT m i) l) 16) (nm "randomizer") [word128 m.dmem (rdA (xT m i) l)])
   r14 : st.data.regs.get64 .r14 = sibA (xT m i) l 0
   r15 : st.data.regs.get64 .r15 = SP m + BitVec.ofNat 64 576
   rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
