@@ -15,7 +15,7 @@ links them, a later write to either reaching both. The hints a `pc` carries (`RH
 of `main`'s frame), pop witness streams, and compute advice the instructions go on to check.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
-program, its hints and its streams (`lean_vm`, `Isa/Execute/Sound.lean`). For completeness
+program, its hints and its streams (`Isa/Execute/Sound.lean`). For completeness
 it is: `GuestExecutionComplete` says this executor runs the guest to completion, which is about the
 Rust only as far as this executor is read as a faithful copy of the Rust's. Every cell a hint reads
 or writes is checked below `maxCells` (`cellAt`, `runAt`, a run's last cell too), as an

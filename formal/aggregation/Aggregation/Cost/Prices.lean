@@ -5,7 +5,7 @@ public import Snark.Cost.Prices
 /-!
 # The guest decoder's price
 
-The closed-form price `lean_vm` proves of the compiled guest decoder (`Cost/Bounds/Guest/`), a
+The closed-form price `aggregation` proves of the compiled guest decoder (`Cost/Bounds/Guest/`), a
 natural-number formula only. The statement's budget `guestWitnessDecoderBudget`
 (`Aggregation/Statement/LeanVmGuest.lean`) is a short upper bound on it, above
 `guestDecoderPriceAt` on every valid execution (`decoderPriceWithinBudget`,
@@ -18,7 +18,7 @@ namespace LeanVM.Node
 
 /-! ### The guest decoder's price
 
-A closed-form upper bound that `lean_vm` proves on the compiled decoder's price on every valid
+A closed-form upper bound that `aggregation` proves on the compiled decoder's price on every valid
 execution (`decoderPrice_le_exact`, `Cost/Bounds/Guest/Budget.lean`):
 `guestDecoderPriceAt (2^κ) κ ℓ steps`, a price per step of the run, the address tables at the
 run's `κ` and `ℓ`, and the witness read at counts at most the memory's size `2^κ`.
@@ -55,9 +55,9 @@ through the positions' limbs), plus `O(2^κ·(κ + log steps) + ℓ·2^ℓ)`. At
 `2^(κ + 2)` steps, the per-step price beyond. A valid execution of the guest program has at most
 `2^ℓ·2^κ ≤ 2^49` steps: the memory is fixed and every instruction reads a cell at `fp·o` for an offset `o` fixed by `pc`,
 so at each `pc` at most `2^κ` values of `fp` let a step succeed; the run is determined by
-`(pc, fp)`, and a repeated state would loop without halting (argued, not a Lean theorem; `lean_vm`
+`(pc, fp)`, and a repeated state would loop without halting (argued, not a Lean theorem; `aggregation`
 proves fewer than `2^128`, `steps_lt_replayFuel`). The per-step price and the frame lookup's are
-`lean_vm`'s bounds on the compiled decoder's own work, stated exactly (`entryArrayStatePrice_eq`;
+`aggregation`'s bounds on the compiled decoder's own work, stated exactly (`entryArrayStatePrice_eq`;
 `frameAtAPrice_le`, equal at `16` words), at small maxima only (a memory read at `1271`, its price
 at `κ = 32`, above the deployed `κ ≤ 30`; two functions entered at a pc; `16` words a frame). The
 witness is priced at the bounds above, not at the run's counts, so on an execution with few
@@ -66,7 +66,7 @@ children and claims the budget is several times what the compiled decoder spends
 `20 ≤ κ ≤ 30`); that looseness is an accepted trade-off.
 
 The literals (`8313`, `41252`, `17940`, `23146593`, `4343`, `4373`, `1584`, the `+ 39`, `+ 36`,
-and the other constants below) are `lean_vm`'s bounds on the compiled decoder's parts
+and the other constants below) are `aggregation`'s bounds on the compiled decoder's parts
 (`topConst_eq_at`, `addressTablesPrice_eq`, `entryArrayStatePrice_eq`, `frameAtAPrice_le`,
 `Cost/Bounds/`); a reviewer checks only their size. They are the deployed guest program's (its
 tables of preconditions and entries, its frames), not those of any program of `2^ℓ` instructions:

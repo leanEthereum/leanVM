@@ -6,7 +6,7 @@ public import LeanDa.ReedSolomon
 # The normalized subspace polynomials
 
 The facts about `Ŵ_j`, the normalized subspace polynomial of the span of `e_0 … e_(j-1)`
-(`normalizedSubspacePolynomial`, CompPoly's `normalizedW`), that `lean_vm`'s proof of the guest
+(`normalizedSubspacePolynomial`, CompPoly's `normalizedW`), that `aggregation`'s proof of the guest
 program's dual codeword rests on (`vhat` in `aggregation`'s `placeholders.rs`):
 
 * **`Ŵ_j` at the basis.** `Ŵ_j(e_c) = 0` for `c < j` (`wHat_two_pow_of_lt`), and at a point `Ŵ_j`

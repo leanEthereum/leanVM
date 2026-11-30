@@ -82,7 +82,7 @@ specified in `doc/leanvm/body/10-ethereum.tex`
   security game models it as one random oracle on the root.
 * **The deployed algorithms** (`commit.rs`, `vhat` in `aggregation`'s `placeholders.rs`,
   `verifier/src/da.rs`, `verifier/src/transcript.rs`). The crate's computations,
-  transcribed computably on lists, for `lean_vm` to state the aggregation node's DA claim with:
+  transcribed computably on lists, for `aggregation` to state the aggregation node's DA claim with:
   `commitCodewords`, the tree of blob trees level by level, which is `commitCells` of the matrix
   (`commitCodewords_eq_commitCells`, `LeanDa.Commitment`); the challenge's sponge (`Sponge`,
   `LeanDa.WithHash`); the table of the subspace polynomials at the basis (`subspaceRow`, the
@@ -92,7 +92,7 @@ The row count `r` is a parameter. The crate takes `1 ≤ r ≤ maxRows` (`BlobMa
 count with a `BlobCountError`, `commit.rs`, `lib.rs`);
 the statements hold for `r ≤ maxRows`. So are the hash `H` and the sponge's permutation `P`: the
 crate's are Keccak-256 (Ethereum's: rate `136` bytes, padding `0x01 ‖ 0^* ‖ 0x80`,
-`verifier/src/hash.rs`) and the Keccak-f[1600] it is built on, which `lean_vm` supplies,
+`verifier/src/hash.rs`) and the Keccak-f[1600] it is built on, which `common` supplies,
 and the statements hold for every `H` and `P`.
 
 Part of `lean_da`, which instantiates Benedikt Wagner's framework for erasure code commitments

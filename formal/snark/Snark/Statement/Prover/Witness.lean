@@ -11,8 +11,8 @@ The run of a trace through the address indices (`powIndex`, `gLogIn`: a word's i
 hash map), recording each state stepped from, its bytecode slot and the instruction fetched there
 (`runSteps`); then the six opcode tables' rows in one pass over the steps, each read carrying its
 cell's count so far, the counters stepping by `g` in place (`rowsOf`). The address indices and the
-public boundary are the knowledge extractor's too (`lean_vm`,
-`Snark/Extraction/Fast/Address.lean`, `candidateExecutionTable_eq`).
+public boundary are the knowledge extractor's too (`Snark/Extraction/Fast/Address.lean`,
+`candidateExecutionTable_eq`).
 -/
 
 @[expose] public section

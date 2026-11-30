@@ -1,9 +1,9 @@
 import Isa.Parameters.PohligHellman
 
 /-! **The kernel-checked Pohlig–Hellman constants read the field alone.** `PohligHellman` checks
-nine exponentiations in the kernel; it imports `Common.Statement.Field` and nothing of `lean_vm`, so
+nine exponentiations in the kernel; it imports `Common.Statement.Field` and nothing of `isa`, so
 an edit of the discrete logarithm or its proofs (`Fast/DiscreteLog.lean`) rebuilds no check. This
-module fails to build if its imports reach any other module of `lean_vm`. -/
+module fails to build if its imports reach any other module of `isa`, `snark` or `aggregation`. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do

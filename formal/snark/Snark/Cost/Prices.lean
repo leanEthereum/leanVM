@@ -5,7 +5,7 @@ public import Cost.Rules
 /-!
 # The extractor's exact prices
 
-The closed-form prices `lean_vm` proves of the compiled extractor's parts (`Cost/Bounds/`,
+The closed-form prices `snark` proves of the compiled extractor's parts (`Cost/Bounds/`,
 `Cost/AS/Bounds/`), natural-number formulas only. The statement's budget
 `leanVmKnowledgeExtractorBudget` (`Snark/Statement/CostMachine.lean`) is a short upper bound on
 them, above the agreement-set extractor's price wherever it extracts, at the stack size the proof

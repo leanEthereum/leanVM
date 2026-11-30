@@ -23,7 +23,7 @@ position's bit at the level choosing the side.
 The proof is the Rust verifier's `Proof` (`transcript.rs`): the scalar stream, and the Merkle
 openings grouped in phases, one phase per opened commitment, each query's opening (`MerklePath`,
 `crates/verifier/src/merkle.rs`: position, leaf, siblings) in the order the verifier samples
-the queries; the proof's wire encoding (`wire.rs`, a compression layer formalized in `lean_vm`)
+the queries; the proof's wire encoding (`wire.rs`, a compression layer formalized in `snark`)
 needs the phases. A phase is checked as `Transcript::merkle` checks it (`transcript.rs`):
 its shape, then its positions, then its roots.
 -/

@@ -89,7 +89,7 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : MachineValue → Opti
 /-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
 (`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
 extractor's run may cost, in the machine's price,
-`2^max(58, 2μ + 9) + (N + 2^30)·(D + 2)²·(2^15 + 2D)`, `D = log₂(N + 2) + 1`. `lean_vm` proves the
+`2^max(58, 2μ + 9) + (N + 2^30)·(D + 2)²·(2^15 + 2D)`, `D = log₂(N + 2) + 1`. `snark` proves the
 compiled extractor's price within it at every shape the replay admits (stack log-size `16` to `30`,
 rate exponent `1` to `4`, memory and program log-sizes at most `30`). A proof announcing no layout
 is given the budget of `μ = 0`. -/

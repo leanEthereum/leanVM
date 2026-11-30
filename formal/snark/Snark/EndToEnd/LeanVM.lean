@@ -21,9 +21,9 @@ public import Mathlib.Tactic
 /-!
 # leanVM, end to end
 
-The statements are in `LeanVM/Spec/` (the ISA, the verifier, the extractor, `Statement.lean` and
-`Rpm.lean`), which imports nothing else from the repository; their proofs
-(`Snark/EndToEnd/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
+The statements are in `snark/Snark/Statement/` (the verifier, the extractor, `LeanVm.lean`), on the
+ISA's (`isa/Isa/Statement/`) and the commitment scheme's (`pcs/Pcs/Statement/`), and import no proof;
+their proofs (`Snark/EndToEnd/LeanVMRpm.lean`) go through the two-oracle random-oracle model of
 `Snark/FiatShamir/Rom/Statement.lean`. There, knowledge soundness, `knowledgeSoundnessRomAS`,
 is proved in `Snark.EndToEnd.LeanVMSoundAS`, and its numbers in `Snark.EndToEnd.ErrorBounds`;
 this page proves completeness, `completenessRom_holds`, with an explicit honest prover.

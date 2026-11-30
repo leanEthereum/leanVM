@@ -34,7 +34,7 @@ when the interactive run of the verifier program against it accepts for every ch
 transcript, the Merkle commitments and the nonce search. The executable prover
 `LeanVM.Prover.prove` (`Snark/Statement/Prover/Prove.lean`) is such a compiled script
 (`ProveRunsExecutableScript`), and `Snark.Statement.Theorems` states its script honest. A proof is
-the Rust verifier's `Proof`; its wire encoding is a compression layer, formalized in `lean_vm`
+the Rust verifier's `Proof`; its wire encoding is a compression layer, formalized in `snark`
 (`statement.tex`).
 -/
 
