@@ -6,7 +6,8 @@ public import X86.Pilot.Store
 # `Mem::store`: the contract with the cell's count kept
 
 `Store.Post`'s `Okd` frames the cell's 21 bytes whole; the walk writes only its word (16 bytes) and its state byte, so
-the access count (`u32` at 16) is kept. `PostX` adds it (`OkdX`); `specX` is `spec`'s proof with that fact.
+the access count (`u32` at 16) is kept. `PostX` adds it and that data memory is kept (`OkdX`); `specX` is `spec`'s
+proof with those facts.
 -/
 
 namespace X86.Pilot.Store
@@ -19,9 +20,10 @@ open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.
 section
 variable [AllocModel]
 
-/-- `Okd`, and the cell's access count kept. -/
+/-- `Okd`, the cell's access count kept, data memory kept. -/
 def OkdX (m : MachineData) (d : DataMem) (m' : MachineData) : Prop :=
-  Okd m d m' ∧ wordN m'.dmem (cA m d + BitVec.ofNat 64 16) 4 = wordN d (cA m d + BitVec.ofNat 64 16) 4
+  Okd m d m' ∧ wordN m'.dmem (cA m d + BitVec.ofNat 64 16) 4 = wordN d (cA m d + BitVec.ofNat 64 16) 4 ∧
+    Kept d m'.dmem
 
 /-- `Post` with `OkdX`. -/
 def PostX (m m' : MachineData) : Prop :=
@@ -58,7 +60,7 @@ theorem okLeafX {k : Nat} {m : MachineData} (hpre : Pre m) {st : MachineState} (
   refine ⟨exit_ret (r := 0) rfl hFd (by decide) (hw 96 (by decide) _ (by simp [ws])) hpc',
     exit_rsp hm' (r := 0) rfl hsp (by rw [show BitVec.ofNat 64 104 = BitVec.ofNat 64 96 + 8#64 from rfl,
       ← BitVec.add_assoc, f96]), st.data.dmem, hA.gr, hA.used, hA.uok, hA.lt, hA.ext, fun h => absurd h hnc,
-    fun _ => ⟨?_, ?_⟩, ⟨exit_saved hm' (r := 0) rfl hFd hpop (fun p hp => ?_) (fun q hq hn => ?_),
+    fun _ => ⟨?_, ?_, hm'.kept hwf⟩, ⟨exit_saved hm' (r := 0) rfl hFd hpop (fun p hp => ?_) (fun q hq hn => ?_),
       fun q hq hs => hm'.kept hwf q (hA.cf.kept q hq hs), hm'.df.trans hA.cf.df⟩⟩
   rotate_left 2
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp

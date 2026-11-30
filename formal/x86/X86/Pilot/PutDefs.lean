@@ -1,8 +1,8 @@
 module
 
 public import X86.Pilot.PutModel
-public import X86.Pilot.ExecScalarsDec
-public import X86.Pilot.StoreDefs
+public import X86.Pilot.ExecScalarsMemSpec
+public import X86.Pilot.LogBelowEntry
 
 /-!
 # `cpu::execute::Mem::put`: the contract
@@ -12,15 +12,17 @@ the cell; if it was linked, a work list (`todo: Vec<u32>`, `malloc(4)`, `grow_on
 its chain (`WordMap::get` on `links`), empties it (`(NO_EDGE, NO_EDGE)`) and `store`s every edge's cell, pushing the
 linked ones. `self` in RDI, the cell in ESI, `v` in RDX and RCX; the result in RAX, `0` for `Ok(())`, else the box.
 
-The contract is stated on the decoded memory (`ExecScalarsDec.memOf`): where `putE` gives a result (the
-precondition `fit`: every chain and edge index in range, the propagation within its fuel), the binary's is
-`MemW.put`'s. `Ok` leaves the decoded memory `MemW.put` gives; `Err` a fresh box holding the conflict.
+The precondition is `Mem::put`'s at a call from `execute_scalars` (`ExecScalarsMemSpec.MemCallAt`), the stack aligned,
+the `Mem`'s blocks apart from its header, and the propagation as the binary runs it defined (`fit`: every chain and
+edge index in range, within the model's fuel). The postcondition is `ExecScalarsMemSpec.PutPost`. Also here: the
+model's count of linked cells (`lc`), which bounds the work list, and the work list as the model's (`todoL`).
 -/
 
 namespace X86.Pilot.Put
 
 open X86 X86.Sym X86.Cfg X86.Alloc X86.AllocModel X86.Pilot.MallocKit X86.Pilot.PushKit X86.Pilot.ExecPages
-  X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.PutModel
+  X86.Pilot.ExecScalarsModel X86.Pilot.ExecScalarsDec X86.Pilot.PutModel X86.Pilot.ExecScalarsMemCall
+  X86.Pilot.ExecScalarsMemSpec
 
 @[expose] public section
 
@@ -29,98 +31,125 @@ def getL : Label := "_RNvMNtNtCsadhuIQTyA0g_19stable_lean_vm_core3cpu5hintsNtB2_
 def goL : Label := "_RNvMs7_NtCsaWpKMZoDXGk_5alloc7raw_vecINtB5_6RawVecmE8grow_oneCsaLbVFTWdKgj_3isa"
 
 def MOf (m : MachineData) : BitVec 64 := reg m .rdi
-def cOf (m : MachineData) : Nat := (reg m .rsi).toNat % 2 ^ 32
+def cOf (m : MachineData) : Nat := (reg m .rsi).toNat
 def vOf (m : MachineData) : W2 := (reg m .rdx, reg m .rcx)
 
-/-- The frame (the walks' region 0): a callee's return address, the locals, the pushes, then the return address. -/
+/-- The frame (the walks' region 0, 120 bytes): a callee's return address, the locals, the pushes, then the return
+address. -/
 def F (m : MachineData) : BitVec 64 := R 112 m
 /-- The pushes and the return address. -/
 def ws (m : MachineData) : List (Nat × BitVec 64) :=
   [(64, reg m .rbx), (72, reg m .r12), (80, reg m .r13), (88, reg m .r14), (96, reg m .r15), (104, reg m .rbp),
     (112, word m.dmem (rspOf m))]
 
-/-- The stack below the entry RSP the function and its callees use. -/
-def nS : Nat := 536
+/-- What `put` computes, as the binary runs it. -/
+def R0 (m : MachineData) : Option (Except FaultW MemW) := putE (memOf m.dmem (MOf m)) (cOf m) (vOf m)
 
 section
 variable [AllocModel]
 
-/-- The blocks the memory owns: its header, the pages' array, the links' table, `chains`, `edges`,
-`unwritten_reads`, the pages. -/
-def blks (d : DataMem) (M : BitVec 64) : List (BitVec 64 × Nat) :=
-  [(M, 144), vblk d M 24, (GPowX.mP d (at' M 24), 24 * GPowX.mN d (at' M 24)), vblk d (at' M 56) 8,
-    vblk d (at' M 80) 8, vblk d (at' M 104) 4] ++ (List.range (lenAt d M)).map fun j => (pptr d M j, 1572864)
-
-/-- The precondition: the stack (`Stk 536`, aligned as at a call); the memory's structures, their blocks apart from
-each other and from the stack; the propagation in range and within its fuel (`fit`). -/
+/-- The precondition: see the module doc. -/
 structure Pre (m : MachineData) : Prop where
-  stk : Stk nS m
+  call : MemCallAt m (MOf m)
   al : (rspOf m).toNat % 16 = 8
-  mM : Mapped m.dmem (MOf m) 144
-  mN : NoWrap (MOf m) 144
-  mG : Apart (MOf m) 144 base size
-  pg : PagesAt m.dmem (MOf m)
-  used : UsedOk m.dmem (MOf m)
-  links : GPowX.MapOk m.dmem (at' (MOf m) 24)
-  chains : VecAt m.dmem (at' (MOf m) 56) 8
-  edges : VecAt m.dmem (at' (MOf m) 80) 8
-  unread : VecAt m.dmem (at' (MOf m) 104) 4
-  apart : apartL (blks m.dmem (MOf m))
-  win : ∀ b ∈ blks m.dmem (MOf m), b.2 ≠ 0 → Apart b.1 b.2 (W nS m) (stack + nS + 8)
-  fit : putE (memOf m.dmem (MOf m)) (cOf m) (vOf m) ≠ none
+  c32 : cOf m < 2 ^ 32
+  hdr : ∀ b ∈ memBlocks m.dmem (MOf m), b.2 ≠ 0 → Apart b.1 b.2 (MOf m) 144
+  fit : R0 m ≠ none
 
-/-- The fault box `b` after the run: 56 fresh bytes (or the old pages' array's), live, `Fault::Conflict { cell, had,
-new, hint: None }`. -/
-def BoxIs (m m' : MachineData) (b : BitVec 64) : FaultW → Prop
-  | .conflict c had new =>
-    b ≠ 0 ∧ b.toNat % 16 = 0 ∧ NoWrap b 56 ∧ Mapped m'.dmem b 56 ∧ Apart b 56 base size ∧
-      live m'.dmem b = some 56 ∧
-      (∀ i < 56, ¬InArr m.dmem (MOf m) (b + BitVec.ofNat 64 i) → m.dmem.get? (b + BitVec.ofNat 64 i) = none) ∧
-      wordN m'.dmem b 4 = 0 ∧ wordN m'.dmem (b + BitVec.ofNat 64 4) 4 = BitVec.ofNat 64 c ∧
-      word m'.dmem (b + BitVec.ofNat 64 8) = had.1 ∧ word m'.dmem (b + BitVec.ofNat 64 16) = had.2 ∧
-      word m'.dmem (b + BitVec.ofNat 64 24) = new.1 ∧ word m'.dmem (b + BitVec.ofNat 64 32) = new.2 ∧
-      word m'.dmem (b + BitVec.ofNat 64 40) = 0
-  | _ => False
-
-/-- The memory's structures after the run: the pages grown (old pages where they were, new pages and a moved array
-fresh or in the old array), the links, `chains`, `edges` and `unwritten_reads` headers, the links' table and the
-`counts` word kept. -/
-structure Keep (m m' : MachineData) : Prop where
-  pg : PagesAt m'.dmem (MOf m)
-  used : UsedOk m'.dmem (MOf m)
-  le : lenAt m.dmem (MOf m) ≤ lenAt m'.dmem (MOf m)
-  ptr : ∀ j < lenAt m.dmem (MOf m), pptr m'.dmem (MOf m) j = pptr m.dmem (MOf m) j
-  newp : ∀ j, lenAt m.dmem (MOf m) ≤ j → j < lenAt m'.dmem (MOf m) → ∀ i < 1572864,
-    ¬InArr m.dmem (MOf m) (pptr m'.dmem (MOf m) j + BitVec.ofNat 64 i) →
-      m.dmem.get? (pptr m'.dmem (MOf m) j + BitVec.ofNat 64 i) = none
-  arr : ∀ i < blkAt m'.dmem (MOf m) 24, ¬InArr m.dmem (MOf m) (ptrAt m'.dmem (MOf m) + BitVec.ofNat 64 i) →
-    m.dmem.get? (ptrAt m'.dmem (MOf m) + BitVec.ofNat 64 i) = none
-  hdr : ∀ i < 104, m'.dmem.get? (MOf m + BitVec.ofNat 64 (24 + i)) = m.dmem.get? (MOf m + BitVec.ofNat 64 (24 + i))
-  cnt : ∀ i < 8, m'.dmem.get? (MOf m + BitVec.ofNat 64 (136 + i)) = m.dmem.get? (MOf m + BitVec.ofNat 64 (136 + i))
-  links : GPowX.MapOk m'.dmem (at' (MOf m) 24)
-  chains : VecAt m'.dmem (at' (MOf m) 56) 8
-  edges : VecAt m'.dmem (at' (MOf m) 80) 8
-  unread : VecAt m'.dmem (at' (MOf m) 104) 4
-
-/-- The bytes the run may change: the pages' header and `used`, the old array and pages, the chains' block, bytes
-not data memory at the entry, the registry, the stack below the return address. -/
-def Fr (m : MachineData) (q : BitVec 64) : Prop :=
-  InRange (MOf m) 24 q ∨ InRange (MOf m + BitVec.ofNat 64 128) 8 q ∨ InArr m.dmem (MOf m) q ∨
-    (∃ j < lenAt m.dmem (MOf m), InRange (pptr m.dmem (MOf m) j) 1572864 q) ∨
-    InRange (ptrAt m.dmem (at' (MOf m) 56)) (blkAt m.dmem (at' (MOf m) 56) 8) q ∨ m.dmem.get? q = none ∨
-    InRange base size q ∨ InRange (W nS m) (stack + nS) q
-
-/-- The postcondition: `MemW.put` on the decoded memory; `Ok` (RAX 0) with the decoded memory after it, or `Err`
-(RAX the box) with its fault; the structures kept, the frame, `SavedOut` outside the old array. -/
-def Post (m m' : MachineData) : Prop :=
-  (∀ mw, (memOf m.dmem (MOf m)).put (cOf m) (vOf m) = .ok mw → reg m' .rax = 0 ∧ memOf m'.dmem (MOf m) = mw) ∧
-    (∀ f, (memOf m.dmem (MOf m)).put (cOf m) (vOf m) = .error f → BoxIs m m' (reg m' .rax) f) ∧
-    Keep m m' ∧ SameOutside m.dmem m'.dmem (Fr m) ∧ SavedOut m m' (InArr m.dmem (MOf m))
+/-- The postcondition: `ExecScalarsMemSpec.PutPost`. -/
+abbrev Post (m m' : MachineData) : Prop := PutPost m m'
 
 def Ret (m : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Post m st.data
 
 end
+
+/-! ## The model's linked cells and work list -/
+
+/-- The linked cells among the `u32`s. -/
+def lc (mw : MemW) : Nat := (List.range (2 ^ 32)).countP fun c => decide ((mw.cell c).st = 1)
+
+theorem countP_upd {f g : Nat → Bool} {p : Nat} (hfg : ∀ x, x ≠ p → f x = g x) (hg : g p = false) :
+    ∀ B, (List.range B).countP g + (if p < B ∧ f p = true then 1 else 0) = (List.range B).countP f := by
+  intro B
+  induction B with
+  | zero => simp
+  | succ B ih =>
+    rw [List.range_succ, List.countP_append, List.countP_append, List.countP_cons, List.countP_cons,
+      List.countP_nil, List.countP_nil, ← ih]
+    by_cases hB : B = p
+    · subst hB
+      have h1 : ¬B < B := Nat.lt_irrefl B
+      have h2 : B < B + 1 := Nat.lt_succ_self B
+      simp only [hg, h1, h2, false_and, true_and, ↓reduceIte, Bool.false_eq_true]
+      cases f B <;> simp
+    · rw [hfg B hB]
+      by_cases h1 : p < B
+      · have h2 : p < B + 1 := by omega
+        by_cases hf : f p = true <;> simp [h1, h2, hf] <;> omega
+      · have h2 : ¬p < B + 1 := by omega
+        simp [h1, h2]
+
+/-- **A `store` lowers the linked count by one exactly when the cell was linked.** -/
+theorem lc_store {m m' : MemW} {p : Nat} {v : W2} {lk : Bool} (h : m.store p v = .ok (lk, m')) (hp : p < 2 ^ 32) :
+    lc m' + (if lk then 1 else 0) = lc m := by
+  unfold MemW.store at h
+  simp only at h
+  split at h
+  · cases h
+  · simp only [Except.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    have e := countP_upd (f := fun c => decide ((m.cell c).st = 1))
+      (g := fun c => decide ((((m.ensure p).setCell p { (m.ensure p).cell p with w := v, st := 2 }).cell c).st = 1))
+      (p := p) (fun x hx => by simp [MemW.setCell, MemW.ensure, upd, hx]) (by simp [MemW.setCell, upd])
+      (2 ^ 32)
+    unfold lc
+    rw [← e]
+    congr 1
+    by_cases hc : (m.cell p).st = 1 <;> simp [MemW.ensure, hc, hp]
+
+theorem lc_le (mw : MemW) : lc mw ≤ 2 ^ 32 := by
+  unfold lc
+  exact Nat.le_trans List.countP_le_length (by simp)
+
+/-- The work list: element `i` of the `u32`s at `P` is the model's `n - 1 - i`th, the last pushed first. -/
+def todoL (d : DataMem) (P : BitVec 64) (n : Nat) : List Nat :=
+  (List.range n).reverse.map fun i => u32 d (at' P (4 * i))
+
+theorem todoL_succ (d : DataMem) (P : BitVec 64) (n : Nat) :
+    todoL d P (n + 1) = u32 d (at' P (4 * n)) :: todoL d P n := by
+  unfold todoL
+  rw [List.range_succ, List.reverse_append]
+  rfl
+
+/-- The work list through a change keeping its first `n` elements. -/
+theorem todoL_congr {d d' : DataMem} {P P' : BitVec 64} {n : Nat}
+    (h : ∀ i < n, u32 d' (at' P' (4 * i)) = u32 d (at' P (4 * i))) : todoL d' P' n = todoL d P n := by
+  unfold todoL
+  exact List.map_congr_left fun i hi => h i (by simpa using hi)
+
+/-- The rest of the propagation after a chain's walk. -/
+def contW (v : W2) (f : Nat) : Option (Except FaultW (List Nat × MemW)) → Option (Except FaultW MemW)
+  | none => none
+  | some (.error x) => some (.error x)
+  | some (.ok (t, m)) => spreadE v f t m
+
+/-- `mget` on the decoded links: `WordMap::get`'s state. -/
+theorem mget_links [AllocModel] {d : DataMem} {h : BitVec 64} (hk : GPowX.MapOk d h) (key : BitVec 64) :
+    mget (mapOf d h) key = (LogBelow.getS (GPowX.stOf d h) key).map BitVec.toNat := by
+  unfold mget mapOf LogBelow.getS Dlog.getM GPowX.stOf
+  dsimp only
+  by_cases hn : GPowX.mN d h = 0
+  · simp only [hn, ↓reduceIte, Option.map_none]
+  · simp only [hn, ↓reduceIte]
+    have hp := hk.pow hn
+    have hl : GPowX.mN d h < 2 ^ 64 := Nat.lt_of_le_of_lt hk.big (by decide)
+    rw [GetOrInsert.slotT_congr (u := fun j => if j < GPowX.mN d h then GetOrInsert.view d (GPowX.mP d h) j else none)
+      (t := GetOrInsert.view d (GPowX.mP d h)) hp (by omega) hl fun i hi => by simp only [hi, ↓reduceIte]]
+    have hlt := GetOrInsert.slotT_lt (t := GetOrInsert.view d (GPowX.mP d h)) (key := key) hp (by omega) hl
+    simp only [hlt, ↓reduceIte]
+    rcases GetOrInsert.view d (GPowX.mP d h) (GetOrInsert.slotT (GetOrInsert.view d (GPowX.mP d h)) (GPowX.mN d h) key)
+      with _ | ⟨k, v⟩ <;> rfl
 
 end
 
