@@ -14,6 +14,11 @@ public import X86.Pilot.LayoutBuildKiStep
 public import X86.Pilot.LayoutBuildTailCtx
 public import X86.Pilot.LayoutBuildKoStep
 public import X86.Pilot.LayoutBuildPadRet
+public import X86.Pilot.RegVPad
+public import X86.Pilot.LayoutBuildVecTail
+public import X86.Pilot.LayoutBuildColTask
+public import X86.Code.F.Padding
+public import X86.Code.F.Keccak256_keccak_f
 
 /-!
 # Sweep LBuild in the program
@@ -187,6 +192,72 @@ theorem layoutBuildOfParts8 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
     Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
   layoutBuildOfParts7 h hlibc hd htp hlab hki hko
     (LayoutBuild.turnOk_of (LayoutBuild.padOk (X86.Code.F.Layout_build.placed h) hpad htt) hc hv hcol hf hfr) h7 h8
+
+
+/-- `Table::padding` at its label, every registry entry at a data byte kept but its buffer's (`Padding.specV` over
+`from_elem`'s `PostLv`), libc's allocator succeeding. -/
+theorem lbPadding [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Labels.label X86.Code.F.Padding.sym) Padding.Pre LayoutBuild.PadPost :=
+  Spec.at_entry (X86.Code.F.Padding.placed h) X86.Code.F.Padding.entry_at
+    (Padding.specV (X86.Code.F.Padding.placed h)
+      (Spec.at_entry (X86.Code.F.From_elem_3.placed h) X86.Code.F.From_elem_3.entry_at (fromElemF64Lv h hlibc))
+      (Spec.at_entry (X86.Code.F.Keccak256_keccak_f.placed h) X86.Code.F.Keccak256_keccak_f.entry_at
+        (keccak256KeccakF h))
+      (memcpy h))
+
+/-- **`cpu::layout::build`, the padding's contract discharged**: `layoutBuildOfParts8` with `lbPadding`. -/
+theorem layoutBuildOfParts9 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m)
+    (hc : LayoutBuild.CountOk D TP V X86.Code.F.Layout_build.offset)
+    (hv : LayoutBuild.VecOk D TP V X86.Code.F.Layout_build.offset)
+    (hcol : LayoutBuild.ColOk D TP V X86.Code.F.Layout_build.offset)
+    (hf : LayoutBuild.FillOk D TP V X86.Code.F.Layout_build.offset)
+    (hfr : LayoutBuild.FreeOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts8 h hlibc hd htp hlab hki hko htt (lbPadding h hlibc) hc hv hcol hf hfr h7 h8
+
+
+/-- **`cpu::layout::build`, a turn's counts and tasks' vectors discharged**: `layoutBuildOfParts9` with
+`LayoutBuild.countOk` (the row counts' `DIV`s, `__rust_alloc` of the tasks' vector) and `LayoutBuild.vecOk` (each
+task's `Vec::with_capacity(width)`). -/
+theorem layoutBuildOfParts10 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m)
+    (hcol : LayoutBuild.ColOk D TP V X86.Code.F.Layout_build.offset)
+    (hf : LayoutBuild.FillOk D TP V X86.Code.F.Layout_build.offset)
+    (hfr : LayoutBuild.FreeOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  have hp := X86.Code.F.Layout_build.placed h
+  layoutBuildOfParts9 h hlibc hd htp hlab hki hko htt (LayoutBuild.countOk hp (lbRustAlloc h hlibc) htt)
+    (LayoutBuild.vecOk hp (lbRustAlloc h hlibc)) hcol hf hfr h7 h8
+
+
+/-- **`cpu::layout::build`, a turn's column loop discharged**: `layoutBuildOfParts10` with `LayoutBuild.colOk` (each
+filled column's window checked to be the height, its chunks pushed to the tasks). -/
+theorem layoutBuildOfParts11 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (htt : ∀ m, TP m → LayoutBuild.TT D m)
+    (hf : LayoutBuild.FillOk D TP V X86.Code.F.Layout_build.offset)
+    (hfr : LayoutBuild.FreeOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts10 h hlibc hd htp hlab hki hko htt (LayoutBuild.colOk (X86.Code.F.Layout_build.placed h)) hf hfr
+    h7 h8
 
 end
 

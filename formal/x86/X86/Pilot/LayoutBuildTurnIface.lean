@@ -106,7 +106,7 @@ def LCt (m : MachineData) (B : Bufs) (t : Nat) (T : BitVec 64) : List (Nat × Bi
     (224, B.Wp + BitVec.ofNat 64 (16 * (tbase t + skipS t))), (216, T)]
 
 /-- **Task `j`'s vector next** (directive 402): RAX `j + 1`, R15 `j`, R12 its slot's length, RBX `nT`, R14 `skip`'s
-length; the tasks before `j` `(tw, vp i, 0)`. -/
+length, R13 the layout; the tasks before `j` `(tw, vp i, 0)`. -/
 structure AtT (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : Nat) (Pd : BitVec 64) (pcap : Nat)
     (T : BitVec 64) (vp : Nat → BitVec 64) (j : Nat) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 402)
@@ -117,6 +117,7 @@ structure AtT (D : Nat) (V : Vals) (k : Nat) (m : MachineData) (B : Bufs) (t : N
   r12 : reg st.data .r12 = T + BitVec.ofNat 64 (24 * j + 16)
   rbx : reg st.data .rbx = BitVec.ofNat 64 (nT m t)
   r14 : reg st.data .r14 = BitVec.ofNat 64 (skl t)
+  r13 : reg st.data .r13 = layP m
   ts : TS D V m B t Pd pcap ((T, 24 * nT m t) :: vecs vp j (tw t))
     (LCt m B t T ++ [(48, B.Wp + BitVec.ofNat 64 (16 * tbase t)), (72, BitVec.ofNat 64 (twid t)),
       (80, BitVec.ofNat 64 (twid t - skipS t))]) (DoneB t) st.data
