@@ -3,6 +3,7 @@ module
 public import X86.Pilot.ADCallees
 public import X86.Pilot.GPow
 public import X86.Pilot.HashFromState
+public import X86.Code.F.New_call_20
 
 /-!
 # `aggregate_deferred_claims`: the contract
@@ -18,7 +19,9 @@ Vec<Vec<E>>)>`) at 0, the reduced claim's point at 24, its value at 48.
 passing batching nonce: `hints` are the two pushes (`bc_sumcheck_msgs` with the messages, `bc_star_hint` with the
 value), the point the challenges. `sums`' block is the function's: it is freed (`SavedOut`).
 
-The precondition fixes the shapes the caller (`Node::aggregate_with`) passes and excludes every `ud2`: two claims per
+The loaded image is in the precondition (`ImageLoaded`, apart from every byte the function writes), so the products
+are by `G_SPILL` (`gS`) and the transcript is the model's Keccak. The precondition fixes the shapes the caller
+(`Node::aggregate_with`) passes and excludes every `ud2`: two claims per
 public input, `1024` sums per claim, a table of `2^vars` words with `17 ≤ vars ≤ 40`, every point of `vars`
 coordinates, and a passing batching nonce. `K` is the stack below the return address, `Kc` the unproved callees'.
 -/
@@ -113,6 +116,10 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   kLo : 1000 + Kc + 4096 ≤ K
   aMap : Mapped m.dmem (rspOf m + 8#64) 16
   aNw : NoWrap (rspOf m + 8#64) 16
+  /-- The stack arguments' end is an address. -/
+  aLt : (rspOf m).toNat + 24 ≤ 2 ^ 64
+  /-- The labels the code loads by `movl` lie below `2^32`. -/
+  lab32 : ∀ a ∈ [labA, ivA, nmA, nsA, (Labels.label X86.Code.F.New_call_20.sym).toBitVec], a.toNat < 2 ^ 32
   oMap : Mapped m.dmem (outOf m) 64
   oNw : NoWrap (outOf m) 64
   sMap : Mapped m.dmem (sv m) 24
@@ -125,6 +132,13 @@ structure Pre (K Kc : Nat) (m : MachineData) : Prop where
   ptSep : ∀ i < nc m, ∀ w ∈ wrL K m, w.2 ≠ 0 → Apart (ptP m i) (16 * ptN m i) w.1 w.2
   rcAt : BytesAt m.dmem (KeccakF.tbl KeccakF.rcL) KeccakF.rcBytes
   mAt : BytesAt m.dmem GPow.mT GPow.mBytes
+  glh : Apart GPow.loT 524288 GPow.hiT 524288
+  /-- The loaded image (Keccak's tables, `G_SPILL`'s copies, `g_pow`'s tables), apart from what the function writes. -/
+  img : X86.Code.ImageLoaded m
+  imgSep : ImgApart (wrL K m)
+  /-- The reduction tables of `eq_table_serial`, `round` and `fold`: aligned, not wrapping, apart from the registry. -/
+  tbls : ∀ l ∈ [".LCPI289_0", ".LCPI26_0", ".LCPI298_0"], NoWrap (Labels.label l).toBitVec 16 ∧
+    (Labels.label l).toBitVec.toNat % 16 = 0 ∧ Apart (Labels.label l).toBitVec 16 base size
   tAl : FieldMul.tableAddr.toNat % 16 = 0
   df : m.df = false
   /-- Two claims per public input, `1024` sums per claim. -/
@@ -148,7 +162,7 @@ def OutAt (d : DataMem) (o : BitVec 64) (nm ns : List UInt8) (r : Out) : Prop :=
 stack, the stack arguments, `sums`' header and block, the registry and bytes not data memory as it was; data memory
 outside `sums`' block kept, the callee-saved registers kept. -/
 def Post (K : Nat) (m m' : MachineData) : Prop :=
-  (∃ n, IsNonce (f1 (inOf m)) lamBits n ∧ OutAt m'.dmem (outOf m) (nmB m) (nsB m) (run (gOf m.dmem) (inOf m) n)) ∧
+  (∃ n, IsNonce (f1 (inOf m)) lamBits n ∧ OutAt m'.dmem (outOf m) (nmB m) (nsB m) (run gS (inOf m) n)) ∧
     SameOutside m.dmem m'.dmem (fun q => InAny (wrL K m) q ∨ m.dmem.get? q = none) ∧
     SavedOut m m' (InRange (sBlk m).1 (sBlk m).2)
 

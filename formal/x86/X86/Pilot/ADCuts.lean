@@ -122,7 +122,8 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), the dot product's task, the three of `ADCallees` (`Kc` bytes of stack each). -/
+family (`D` its frames' stack), the dot product's task, `ADCallees`' `EqT` (48 bytes of stack), `RoundAD` and `HPush`
+(`Kc` bytes each). -/
 structure Calls (Kc D : Nat) : Prop where
   hfs : Spec (Labels.label hfsL) HashFromState.Pre HashFromState.Post
   kf : Spec (Labels.label kfL) Permute.Pre Permute.Post
@@ -133,7 +134,7 @@ structure Calls (Kc D : Nat) : Prop where
   rs : Spec (Labels.label rsL) (Reserve.PreNN 8 16) (Reserve.Post 8 16)
   fe : Spec (Labels.label feL) FromElemF128.Pre FromElemF128.Post
   pw : Spec (Labels.label pwL) FieldPowers.Pre FieldPowers.Post
-  eq : Spec (Labels.label eqL) (EqTS.Pre Kc) (EqTS.Post Kc)
+  eq : Spec (Labels.label eqL) (EqT.Pre 48) (EqT.Post 48)
   ax : Spec (Labels.label axL) FieldAxpy.Pre FieldAxpy.Post
   rd : Spec (Labels.label rdL) (RoundAD.Pre Kc) (RoundAD.Post Kc)
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
@@ -176,12 +177,12 @@ structure Heap (K : Nat) (m : MachineData) (d : DataMem) (hs : List (BitVec 64))
     Prop where
   vec : ∀ v ∈ hs, VecAt d v 16
   sep : Sep (hs.map (blkR d · 16) ++ ex ++
-    [(W K m, stack + K + 8), (base, size), (outOf m, 64), (sv m, 24), (rspOf m + 8#64, 16)])
+    [(outOf m, 64), (W K m, stack + K + 8), (rspOf m + 8#64, 16), (sv m, 24), (base, size)])
   new : ∀ r ∈ hs.map (blkR d · 16) ++ ex, NewBlk m.dmem (sBlk m).1 (sBlk m).2 r
   exLive : ∀ r ∈ ex, r.2 ≠ 0 → live d r.1 = some r.2
 
-/-- The transcript's state in the frame. -/
-def FsAt (m : MachineData) (d : DataMem) (f : Fs) : Prop := fsOf d (fa m 488) = f
+/-- The transcript's state in the frame, its held challenge's word zero. -/
+def FsAt (m : MachineData) (d : DataMem) (f : Fs) : Prop := fsOf d (fa m 488) = f ∧ word d (fa m 488) = 0
 
 /-- The words every cut after the transcript keeps: the table's length, the claims, the slot, the table. -/
 def wsT (m : MachineData) : List (Nat × BitVec 64) := [(32, reg m .rdx), (40, clP m), (152, outOf m), (168, tbP m)]
@@ -226,11 +227,11 @@ structure C3 (k K : Nat) (m : MachineData) (n i : Nat) (P : BitVec 64 × Nat) (s
     (176, BitVec.ofNat 64 P.2) :: wsT m)
   fs : FsAt m st.data.dmem (gl (inOf m) n).1
   pw : nc m ≤ P.2 ∧ ∀ t < nc m,
-    word128 st.data.dmem (P.1 + BitVec.ofNat 64 (16 * t)) = FieldPowers.powF (gOf m.dmem) (gl (inOf m) n).2 t
+    word128 st.data.dmem (P.1 + BitVec.ofNat 64 (16 * t)) = FieldPowers.powF gS (gl (inOf m) n).2 t
   hp : Heap K m st.data.dmem (hs3 m) [(P.1, 16 * P.2)]
   ms : vecV st.data.dmem (fa m 232) = [ofW (BitVec.ofNat 64 n)]
   cs : vecV st.data.dmem (fa m 56) = []
-  lw : vecV st.data.dmem (fa m 104) = lowWTo (gOf m.dmem) (inOf m) (gl (inOf m) n).2 i
+  lw : vecV st.data.dmem (fa m 104) = lowWTo gS (inOf m) (gl (inOf m) n).2 i
 
 /-- **The low rounds' loop** (326) at round `j`. -/
 structure C4 (k K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Prop where
@@ -245,21 +246,21 @@ structure C4 (k K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Pro
   r13 : st.data.regs.get64 .r13 = fa m 104
   rbp : st.data.regs.get64 .rbp = sv m
   ws : WordsAt st.data.dmem (G m) ((160, BitVec.ofNat 64 (vars m)) :: wsT m)
-  fs : FsAt m st.data.dmem (rlo (gOf m.dmem) (inOf m) n j).2.2.1
+  fs : FsAt m st.data.dmem (rlo gS (inOf m) n j).2.2.1
   hp : Heap K m st.data.dmem (hs3 m) []
-  ms : vecV st.data.dmem (fa m 232) = ofW (BitVec.ofNat 64 n) :: (rlo (gOf m.dmem) (inOf m) n j).1
-  cs : vecV st.data.dmem (fa m 56) = (rlo (gOf m.dmem) (inOf m) n j).2.1
-  us : vecV st.data.dmem (sv m) = (rlo (gOf m.dmem) (inOf m) n j).2.2.2.1
-  lw : vecV st.data.dmem (fa m 104) = (rlo (gOf m.dmem) (inOf m) n j).2.2.2.2
+  ms : vecV st.data.dmem (fa m 232) = ofW (BitVec.ofNat 64 n) :: (rlo gS (inOf m) n j).1
+  cs : vecV st.data.dmem (fa m 56) = (rlo gS (inOf m) n j).2.1
+  us : vecV st.data.dmem (sv m) = (rlo gS (inOf m) n j).2.2.2.1
+  lw : vecV st.data.dmem (fa m 104) = (rlo gS (inOf m) n j).2.2.2.2
 
 /-- The vectors after the rows: also the rows (128), the low challenges' `eq` table (208), the weights (80). -/
 def hs5 (m : MachineData) : List (BitVec 64) := hs3 m ++ [fa m 128, fa m 208, fa m 80]
 
 /-- What the cuts after the low rounds keep of them and the rows. -/
 structure Lo (m : MachineData) (n : Nat) (d : DataMem) : Prop where
-  us : vecV d (sv m) = (rlo (gOf m.dmem) (inOf m) n 10).2.2.2.1
-  lw : vecV d (fa m 104) = (rlo (gOf m.dmem) (inOf m) n 10).2.2.2.2
-  le : vecV d (fa m 208) = eqT (gOf m.dmem) (rlo (gOf m.dmem) (inOf m) n 10).2.1
+  us : vecV d (sv m) = (rlo gS (inOf m) n 10).2.2.2.1
+  lw : vecV d (fa m 104) = (rlo gS (inOf m) n 10).2.2.2.2
+  le : vecV d (fa m 208) = eqT gS (rlo gS (inOf m) n 10).2.1
 
 /-- **The weights' loop** (472) at claim `i`. -/
 structure C5 (k K : Nat) (m : MachineData) (n i : Nat) (st : MachineState) : Prop where
@@ -274,13 +275,13 @@ structure C5 (k K : Nat) (m : MachineData) (n i : Nat) (st : MachineState) : Pro
     (8, BitVec.ofNat 64 (lenAt st.data.dmem (fa m 80))) :: (16, ptrAt st.data.dmem (fa m 104)) ::
     (24, BitVec.ofNat 64 (lenAt st.data.dmem (fa m 128))) :: (32, ptrAt st.data.dmem (fa m 208)) ::
     (160, BitVec.ofNat 64 (vars m)) :: wsT m)
-  fs : FsAt m st.data.dmem (rlo (gOf m.dmem) (inOf m) n 10).2.2.1
+  fs : FsAt m st.data.dmem (rlo gS (inOf m) n 10).2.2.1
   hp : Heap K m st.data.dmem (hs5 m) []
-  ms : vecV st.data.dmem (fa m 232) = ofW (BitVec.ofNat 64 n) :: (rlo (gOf m.dmem) (inOf m) n 10).1
-  cs : vecV st.data.dmem (fa m 56) = (rlo (gOf m.dmem) (inOf m) n 10).2.1
+  ms : vecV st.data.dmem (fa m 232) = ofW (BitVec.ofNat 64 n) :: (rlo gS (inOf m) n 10).1
+  cs : vecV st.data.dmem (fa m 56) = (rlo gS (inOf m) n 10).2.1
   lo : Lo m n st.data.dmem
-  rw : vecV st.data.dmem (fa m 128) = rows0 (gOf m.dmem) (inOf m) n
-  wt : vecV st.data.dmem (fa m 80) = wtsTo (gOf m.dmem) (inOf m) (rlo (gOf m.dmem) (inOf m) n 10).2.2.2.2 i
+  rw : vecV st.data.dmem (fa m 128) = rows0 gS (inOf m) n
+  wt : vecV st.data.dmem (fa m 80) = wtsTo gS (inOf m) (rlo gS (inOf m) n 10).2.2.2.2 i
 
 /-- The words the cuts after the weights keep: the low weights' and the `eq` table's pointers, the slot. -/
 def ws6 (m : MachineData) (d : DataMem) : List (Nat × BitVec 64) :=
@@ -299,14 +300,14 @@ structure C6 (k K : Nat) (m : MachineData) (n j : Nat) (st : MachineState) : Pro
   r12 : st.data.regs.get64 .r12 = fa m 128
   r13 : st.data.regs.get64 .r13 = fa m 80
   ws : WordsAt st.data.dmem (G m) (ws6 m st.data.dmem)
-  fs : FsAt m st.data.dmem (rhi (gOf m.dmem) (inOf m) n j).2.2.1
+  fs : FsAt m st.data.dmem (rhi gS (inOf m) n j).2.2.1
   hp : Heap K m st.data.dmem (hs5 m) []
   ms : vecV st.data.dmem (fa m 232) =
-    ofW (BitVec.ofNat 64 n) :: (rlo (gOf m.dmem) (inOf m) n 10).1 ++ (rhi (gOf m.dmem) (inOf m) n j).1
-  cs : vecV st.data.dmem (fa m 56) = (rlo (gOf m.dmem) (inOf m) n 10).2.1 ++ (rhi (gOf m.dmem) (inOf m) n j).2.1
+    ofW (BitVec.ofNat 64 n) :: (rlo gS (inOf m) n 10).1 ++ (rhi gS (inOf m) n j).1
+  cs : vecV st.data.dmem (fa m 56) = (rlo gS (inOf m) n 10).2.1 ++ (rhi gS (inOf m) n j).2.1
   lo : Lo m n st.data.dmem
-  rw : vecV st.data.dmem (fa m 128) = (rhi (gOf m.dmem) (inOf m) n j).2.2.2.1
-  wt : vecV st.data.dmem (fa m 80) = (rhi (gOf m.dmem) (inOf m) n j).2.2.2.2
+  rw : vecV st.data.dmem (fa m 128) = (rhi gS (inOf m) n j).2.2.2.1
+  wt : vecV st.data.dmem (fa m 80) = (rhi gS (inOf m) n j).2.2.2.2
 
 /-- **The rounds done** (527): RCX the rows' length, RBP `sums`' header. -/
 structure C7 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop where
@@ -317,11 +318,11 @@ structure C7 (k K : Nat) (m : MachineData) (n : Nat) (st : MachineState) : Prop 
   rbp : st.data.regs.get64 .rbp = sv m
   ws : WordsAt st.data.dmem (G m) (ws6 m st.data.dmem)
   hp : Heap K m st.data.dmem (hs5 m) []
-  ms : vecV st.data.dmem (fa m 232) = (run (gOf m.dmem) (inOf m) n).msgs
-  cs : vecV st.data.dmem (fa m 56) = (run (gOf m.dmem) (inOf m) n).chs
+  ms : vecV st.data.dmem (fa m 232) = (run gS (inOf m) n).msgs
+  cs : vecV st.data.dmem (fa m 56) = (run gS (inOf m) n).chs
   lo : Lo m n st.data.dmem
-  rw : vecV st.data.dmem (fa m 128) = (rhi (gOf m.dmem) (inOf m) n (vars m - 10)).2.2.2.1
-  wt : vecV st.data.dmem (fa m 80) = (rhi (gOf m.dmem) (inOf m) n (vars m - 10)).2.2.2.2
+  rw : vecV st.data.dmem (fa m 128) = (rhi gS (inOf m) n (vars m - 10)).2.2.2.1
+  wt : vecV st.data.dmem (fa m 80) = (rhi gS (inOf m) n (vars m - 10)).2.2.2.2
 
 /-- The contract's goal. -/
 def Done (K : Nat) (m : MachineData) (st : MachineState) : Prop :=

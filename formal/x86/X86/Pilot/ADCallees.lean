@@ -4,6 +4,8 @@ public import X86.Pilot.ADModel
 public import X86.Pilot.PushKit
 public import X86.Pilot.MallocKit
 public import X86.Pilot.FieldMul
+public import X86.Pilot.VecLanes
+public import X86.Code.Image
 
 /-!
 # `aggregate_deferred_claims`' unproved callees: their contracts
@@ -12,7 +14,8 @@ public import X86.Pilot.FieldMul
 its proof, stated here over `ADModel`:
 
 - `EqTS`: `primitives::multilinear::eq_table_serial(r)` (`Multilinear_eq_table_serial`): a fresh vector of `2^k`
-  elements, `ADModel.eqT r`.
+  elements, `ADModel.eqT r`; `EqT` the form `aggregate_deferred_claims` uses: the loaded image in the precondition, the
+  products by `G_SPILL` (`gS`), proved in the program (`ADEqT.eqT48`).
 - `RoundAD`: `aggregation::deferred::round` (`Deferred_round`): the transcript (`SampleVecModel.fsOf`) after observing
   the message and sampling, the message's two words and the challenge pushed, both tables folded into fresh blocks,
   the old ones freed.
@@ -49,8 +52,19 @@ def Sep (l : List (BitVec 64 × Nat)) : Prop := l.Pairwise fun a b => a.2 ≠ 0 
 section
 variable [XHost] [AllocModel]
 
-/-- The `G_SPILL` table. -/
+/-- The `G_SPILL` table at `FieldMul.tableAddr`. -/
 def gOf (d : DataMem) : V := word128 d FieldMul.tableAddr
+
+/-- **`G_SPILL`**, the reduction constant every product of the binary reads (its `.LCPI` copies and `field::mul`'s
+table hold its bytes in the loaded image). -/
+def gS : V := BitVec.ofNat 64 VecLanes.G1 ++ BitVec.ofNat 64 VecLanes.G0
+
+/-- A byte of an item of the loaded image. -/
+def ImgByte (q : BitVec 64) : Prop :=
+  ∃ l ds a, X86.Code.image.find l = some (ds, a) ∧ InRange (Labels.label l).toBitVec (usizes ds) q
+
+/-- The loaded image apart from the ranges: none of its bytes in one. -/
+def ImgApart (R : List (BitVec 64 × Nat)) : Prop := ∀ q, ImgByte q → ¬InAny R q
 
 
 /-- A block that may replace `(p0, n0)` across a call from `m`: each byte the old block's or not data memory. -/
@@ -98,6 +112,39 @@ def Post (m m' : MachineData) : Prop :=
 
 end EqTS
 
+/-! ## `eq_table_serial`, as the binary runs it -/
+
+namespace EqT
+
+open EqTS (outOf rOf kOf)
+
+/-- `eq_table_serial`'s reduction table (`G_SPILL`, 16 bytes). -/
+def tA : BitVec 64 := (Labels.label ".LCPI289_0").toBitVec
+
+variable (K : Nat)
+
+/-- **`eq_table_serial(r)`'s precondition**: `EqTS.Pre`, the loaded image (its reduction table `G_SPILL`), apart from
+the stack, the registry and the output header; the table aligned, not wrapping; `r` apart from the registry. -/
+structure Pre (m : MachineData) : Prop where
+  ts : EqTS.Pre K m
+  img : X86.Code.ImageLoaded m
+  imgSep : ImgApart [(W K m, stack + K + 8), (base, size), (outOf m, 24)]
+  tNw : NoWrap tA 16
+  tAl : tA.toNat % 16 = 0
+  tG : Apart tA 16 base size
+  rG : Apart (rOf m) (16 * kOf m) base size
+
+/-- **`eq_table_serial(r)`'s postcondition**: `EqTS.Post` with the products by `G_SPILL`. -/
+def Post (m m' : MachineData) : Prop :=
+  VecAt m'.dmem (outOf m) 16 ∧ lenAt m'.dmem (outOf m) = 2 ^ kOf m ∧
+    vecV m'.dmem (outOf m) = eqT gS (elV m.dmem (rOf m) (kOf m)) ∧
+    Fresh m.dmem m'.dmem (ptrAt m'.dmem (outOf m)) (blkAt m'.dmem (outOf m) 16) ∧
+    Adds m.dmem m'.dmem (ptrAt m'.dmem (outOf m)) (blkAt m'.dmem (outOf m) 16) ∧
+    SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 24 q ∨ InRange (ptrAt m'.dmem (outOf m))
+      (blkAt m'.dmem (outOf m) 16) q ∨ InRange base size q ∨ InRange (W K m) (stack + K) q) ∧ Saved m m'
+
+end EqT
+
 /-! ## `round` -/
 
 namespace RoundAD
@@ -115,7 +162,7 @@ def hdrs (m : MachineData) : List (BitVec 64) := [msOf m, csOf m, uOf m, mOf m]
 def blks (m : MachineData) : List (BitVec 64 × Nat) := (hdrs m).map fun v => blkR m.dmem v 16
 
 /-- The message and the challenge. -/
-def msg (m : MachineData) : V × V := roundMsg (gOf m.dmem) (vecV m.dmem (uOf m)) (vecV m.dmem (mOf m))
+def msg (m : MachineData) : V × V := roundMsg gS (vecV m.dmem (uOf m)) (vecV m.dmem (mOf m))
 def smp (m : MachineData) : Fs × V := sampleV (obs (obs (fsOf m.dmem (selfOf m)) (msg m).1) (msg m).2)
 
 variable (K : Nat)
@@ -138,6 +185,12 @@ structure Pre (m : MachineData) : Prop where
   rcAt : BytesAt m.dmem (KeccakF.tbl KeccakF.rcL) KeccakF.rcBytes
   tMap : Mapped m.dmem FieldMul.tableAddr 16
   tAl : FieldMul.tableAddr.toNat % 16 = 0
+  /-- The loaded image (Keccak's tables, `G_SPILL`'s copies), apart from what `round` writes, its tables aligned. -/
+  img : X86.Code.ImageLoaded m
+  imgSep : ImgApart ((selfOf m, 232) :: (hdrs m).map (fun v => (v, 24)) ++ blks m ++
+    [(W K m, stack + K + 8), (base, size)])
+  tbl : ∀ l ∈ [".LCPI26_0", ".LCPI298_0"], NoWrap (Labels.label l).toBitVec 16 ∧
+    (Labels.label l).toBitVec.toNat % 16 = 0
 
 /-- **`round`'s postcondition**: the state after observing `(g1, g_inf)` and sampling `c`; `[g1, g_inf]` appended to
 the messages, `c` to the challenges, `u` and `m` each `foldT` at `c`, all four still vectors whose blocks are their old
@@ -148,8 +201,8 @@ def Post (m m' : MachineData) : Prop :=
     (∀ v ∈ hdrs m, VecAt m'.dmem v 16 ∧ NewBlk m.dmem (ptrAt m.dmem v) (blkAt m.dmem v 16) (blkR m'.dmem v 16)) ∧
     vecV m'.dmem (msOf m) = vecV m.dmem (msOf m) ++ [(msg m).1, (msg m).2] ∧
     vecV m'.dmem (csOf m) = vecV m.dmem (csOf m) ++ [(smp m).2] ∧
-    vecV m'.dmem (uOf m) = foldT (gOf m.dmem) (vecV m.dmem (uOf m)) (smp m).2 ∧
-    vecV m'.dmem (mOf m) = foldT (gOf m.dmem) (vecV m.dmem (mOf m)) (smp m).2 ∧
+    vecV m'.dmem (uOf m) = foldT gS (vecV m.dmem (uOf m)) (smp m).2 ∧
+    vecV m'.dmem (mOf m) = foldT gS (vecV m.dmem (mOf m)) (smp m).2 ∧
     SameOutside m.dmem m'.dmem (fun q => InRange (selfOf m) 232 q ∨ InAny ((hdrs m).map fun v => (v, 24)) q ∨
       InAny (blks m) q ∨ InRange base size q ∨ InRange (W K m) (stack + K) q ∨ m.dmem.get? q = none) ∧
     SavedOut m m' (InAny (blks m))
