@@ -167,7 +167,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : B
       (hm'.regs .rsp _ hsp0).trans (eval_ptr rfl 16),
       hH.cf.walk hm' hwf hww0 (r := 0) (sz := 144) rfl rfl fun q hq hne b sz' hb => ?_, ?_, ?_, hH.p0,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩,
+      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩,
       after _ st' _ hm' hmv0 hr0 hf (fun t ht j hj hx => ?_),
       (hH.frame.trans hf).mono fun q h => ?_⟩
     · rw [show reg st'.data .rcx = _ from hm'.regs .rcx _ hcx0]
@@ -252,7 +252,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : B
     rw [hb8]
     refine ⟨?_, ?_, fun h' => absurd h' (by omega),
       fun _ => ⟨hH.p0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-        ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩,
+        ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩,
         fun t ht => after _ st' _ hm' hmv1 hr1 hf (fun t' ht' j hj hx => ?_) t (by omega)⟩,
       (hH.frame.trans hf).mono fun q hq => ?_,
       exit_saved hm' rfl fM1 hpop1 (fun pr hpr => ?_) (fun q hq hq' => ?_), hk.trans hk', hm'.df.trans hH.cf.df⟩

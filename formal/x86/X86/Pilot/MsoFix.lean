@@ -47,7 +47,7 @@ theorem Fix.mem {m : MachineData} (h : Pre m) {q : BitVec 64} {d d' : MachineDat
     ⟨hx.blk.1, fun h0 => ?_⟩, (hx.frame.trans hf).mono fun a ha => ha.elim id .inl⟩
   · obtain ⟨q0, qa, hF, hadd⟩ := hx.blk.2 h0
     exact ⟨q0, qa, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
-      ⟨(hl q).trans hadd.1, fun a ha => (hl a).trans (hadd.2 a ha)⟩⟩
+      ⟨(hl q).trans hadd.1, fun a ha => (hl a).trans (hadd.2 a ha), hadd.3⟩⟩
 
 /-- **The sizes** as at the entry. -/
 theorem szKept {m : MachineData} (h : Pre m) {q : BitVec 64} {d : MachineData} (hx : Fix m q d) {t : Nat}

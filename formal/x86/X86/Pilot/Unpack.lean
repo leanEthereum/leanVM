@@ -414,7 +414,8 @@ theorem fromB {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p
       (hW 40 (by decide)).trans (by rw [hw40]; exact hB.r13),
       (hW 48 (by decide)).trans (by rw [hw48]; exact (load_eq rfl hLm (by decide)).trans hB.l64), hB.p0, hB.al,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk4, hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hB.adds.1, fun q hq => (hlv q).trans (hB.adds.2 q hq)⟩, fun u hu => absurd hu (by omega),
+      ⟨by rw [hlv]; exact hB.adds.1, fun q hq => (hlv q).trans (hB.adds.2 q hq),
+          hB.adds.3⟩, fun u hu => absurd hu (by omega),
       (hB.frame.trans hf).mono fun q h => ?_⟩
     · refine (hm4.regs .rax _ hax).trans ?_
       show BinOp.apply .udiv .W64 (BitVec.ofNat 64 0) (reg st.data .r14) = _
@@ -591,7 +592,8 @@ theorem pmCall {k : Nat} (hp : Placed code k)
     (hsv.1 .r14 rfl).trans ((hm1.regs .r14 _ h142).trans h10.rdx), h32, hn,
     cf1.call hsv hfr (pm_avoid hpre hk01 hrsp1 hF), rfl, hp0, hal (by decide) (by decide),
     ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩,
-    ⟨hadd.1, fun q hq => (hadd.2 q hq).trans ((liveTO hpre hf1 q).trans (liveT hpre h10.frame q))⟩,
+    ⟨hadd.1, fun q hq => (hadd.2 q hq).trans ((liveTO hpre hf1 q).trans (liveT hpre h10.frame q)),
+      ((liveTO hpre hf1 _).trans (liveT hpre h10.frame _)).symm.trans hadd.3⟩,
     ((h10.frame.trans hf1).trans hfr).mono fun q h => ?_⟩
   · rw [hsp2, hrsp1, BitVec.add_assoc]
     rfl

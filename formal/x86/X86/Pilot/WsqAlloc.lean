@@ -190,7 +190,7 @@ theorem stepC {k : Nat} (hp : Placed code k)
         · exact absurd h (Nat.not_lt_zero _)
       have hl1 : ∀ q, live st.data.dmem q = live m.dmem q := live_eq hA.frame fun i hi =>
         (b_base hpre).notIn0 (by unfold NoWrap; omega) base_nw (by decide) hi
-      exact ⟨by rw [hl3]; exact hadd.1, fun q hq => by rw [hl3, hadd.2 q hq, hl1]⟩
+      exact ⟨by rw [hl3]; exact hadd.1, fun q hq => by rw [hl3, hadd.2 q hq, hl1], by rw [← hl1]; exact hadd.3⟩
     have g9 : (word st'.data.dmem (selfOf m + BitVec.ofNat 64 320)).toNat ≤ 4 := by
       rw [word_congr (d := m.dmem) (d' := st'.data.dmem) (a := selfOf m + BitVec.ofNat 64 320)
         fun i hi => by

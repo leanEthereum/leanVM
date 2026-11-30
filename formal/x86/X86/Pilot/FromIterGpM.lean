@@ -133,7 +133,7 @@ theorem turnM {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : 
         ((congrArg (word st'.data.dmem) (hsl m 8)).symm.trans (hfr 16 (by decide))).trans
           ((congrArg (word st.data.dmem) (hsl m 8)).trans hM.ptr), hM.p0,
         ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-        ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq)⟩,
+        ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq), hM.adds.3⟩,
         after _ st' _ hm' hz0 hz8 hr0 hf (fun _ _ _ _ hx => hx), (hM.f.trans hf).mono fun q hq => ?_,
         hM.cf.walk hm' hwf hww0 (r := 0) (sz := 88) rfl rfl fun q hq hne b sz' hb => ?_⟩⟩
     · rw [hreg _ _ hbp0]
@@ -194,7 +194,7 @@ theorem turnM {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : 
     rw [hb8]
     refine ⟨?_, ?_, fun h' => absurd h' (by omega),
       fun _ => ⟨hM.p0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-        ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq)⟩,
+        ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq), hM.adds.3⟩,
         fun t ht => after _ st' _ hm' hw0 hw8 hr1 hf (fun t' ht' j hj hx => ?_) t (by omega)⟩,
       frameOut h hM.f hf fun q hq => ?_,
       exit_saved hm' rfl fM1 hpop1 (pops hM.cf) keepNone, hk.trans hk', hm'.df.trans hM.cf.df⟩

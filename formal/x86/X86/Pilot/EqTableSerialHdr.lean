@@ -104,7 +104,7 @@ theorem afterB {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {st : 
       · rw [inRange_iff (hF.1.mono (by omega)), toNat_add_ofNat _ _ (by omega)] at h
         omega
   refine ⟨⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hA.adds.1, fun a ha => (hlv a).trans (hA.adds.2 a ha)⟩, ?_, ?_, ?_,
+    ⟨by rw [hlv]; exact hA.adds.1, fun a ha => (hlv a).trans (hA.adds.2 a ha), hA.adds.3⟩, ?_, ?_, ?_,
     (hA.frame.trans hf).mono fun a ha => ?_, fun j hj => ?_,
     hA.cf.walk hm' hwf sww (r := 0) (sz := 56) rfl rfl fun qq hq hne b sz' hbq => ?_⟩
   · have h := hW1 0 (by decide)

@@ -142,7 +142,8 @@ theorem errCall {k : Nat} {m : MachineData} (hfault : Spec (Labels.label faultL)
     fun o ho => match_wordN hm2 hwf (r := 0) (sz := 104) (by rw [hrg]; rfl) rfl ho (by decide)
   have hc32 : cOf m < 2 ^ 32 := Nat.mod_lt _ (by decide)
   refine ⟨hpc3, by rw [hsp3, hsp2], fun r hr => (hcs3 r hr).trans (hcs2 r hr), hcf3, hnz, hal,
-    ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, ⟨by rw [hadd.1], fun q hq => (hadd.2 q hq).trans (hl2 q)⟩,
+    ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, ⟨by rw [hadd.1], fun q hq => (hadd.2 q hq).trans (hl2 q),
+        (hl2 _).symm.trans hadd.3⟩,
     ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, (hf2.trans hfr).mono fun q hq => ?_⟩
   · by_cases hin : InRange (F m) 56 (reg st3.data .rax + BitVec.ofNat 64 i)
     · exfalso

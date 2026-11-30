@@ -292,7 +292,7 @@ theorem turn_div {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     (hm2.regs .rsp _ hsp).trans (eval_ptr rfl 32), (hm2.vregs .mm0 _ hmm).trans (zeroV_eval _ _),
     hH.cf.walk hm2 hwf hww (r := 1) (sz := 56) rfl rfl ?_, ?_, ?_, hH.p0, hH.al,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩, hdone, hfr⟩
+    ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩, hdone, hfr⟩
   · refine (hm2.regs .rax _ hax).trans ?_
     show BinOp.apply .udiv .W64 (BinOp.apply .add .W64 (reg st.data .rcx) (BitVec.ofNat 64 1)) (reg st.data .r14) = _
     rw [hH.rcx, hH.r14]
@@ -392,7 +392,7 @@ theorem turn_ret {k : Nat} {m : MachineData} (hpre : Pre m) {p : BitVec 64} {v :
   rw [hb]
   refine ⟨?_, ?_, fun h => absurd h (by omega), fun _ => ⟨hH.p0, hH.al,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩,
+      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩,
       fun u hu h hh => hdone u (by omega) h hh⟩, hfr,
     exit_saved hm' (r := 1) rfl hPm hpop (fun p hp => ?_) (fun q hq hn => ?_), hH.cf.kept.trans hk',
     hm'.df.trans hH.cf.df⟩

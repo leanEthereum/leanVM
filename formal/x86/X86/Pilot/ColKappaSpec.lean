@@ -186,7 +186,7 @@ theorem toC {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc") 
         ((hsv.1 r (kept4_cs r hr)).trans (hm1.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk0 r hr)))),
       hcf2.walk hm3 hwfB hwwB (r := 0) (sz := 40) rfl rfl fun a ha hne b sz' hb => ?_, hp0, h16,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm3.kept hwfB), hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha)⟩,
+      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha), hadd.3⟩,
       (hfr.trans hfB).mono fun a h => h.elim id .inl⟩
     simp only [List.mem_singleton] at ha
     subst ha
@@ -254,7 +254,7 @@ theorem toD {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q :
     fun r hr => (hm3.regs r _ (beq_iff_eq.mp (List.all_eq_true.mp hk4C r hr))).trans (hP.cs r hr),
     hP.cf.walk hm3 hwfC hwwC (r := 0) (sz := 40) rfl rfl fun a ha hne b sz' hb => ?_, hP.q0, hP.al,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm3.kept hwfC), hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hP.adds.1, fun a ha => (hlv a).trans (hP.adds.2 a ha)⟩,
+    ⟨by rw [hlv]; exact hP.adds.1, fun a ha => (hlv a).trans (hP.adds.2 a ha), hP.adds.3⟩,
     (hP.frame.trans hfC).mono fun a h => h.elim id .inl⟩, hm3.regs .rdx _ hrdxC, fun w hw => ?_⟩
   · simp only [List.mem_singleton] at ha
     subst ha
@@ -333,7 +333,7 @@ theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {q
   unfold Post
   rw [hb8]
   refine ⟨?_, by rw [hWo 16 (by decide), hl16]; rfl, hP.q0, hP.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hP.adds.1, fun a ha => (hlv a).trans (hP.adds.2 a ha)⟩, fun j hj => ?_,
+    ⟨by rw [hlv]; exact hP.adds.1, fun a ha => (hlv a).trans (hP.adds.2 a ha), hP.adds.3⟩, fun j hj => ?_,
     (hP.frame.trans hfD).mono fun a ha => ?_,
     exit_saved hm3 rfl hRm1 hpopD (fun p hp => ?_) (fun r hr hr' => ?_), hk.trans hk3, hm3.df.trans hP.cf.df⟩
   · have h := hWo 0 (by decide)

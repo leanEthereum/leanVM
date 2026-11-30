@@ -216,7 +216,8 @@ theorem allocStep {k : Nat} (hp : Placed code k)
       rw [show B m + BitVec.ofNat 64 72 = B m + BitVec.ofNat 64 56 + BitVec.ofNat 64 16 by rw [← add_ofNat_add], hlen,
         hrsi]
   · obtain ⟨h1, hF, -, hadd⟩ := hnz h0
-    refine ⟨h1, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, by rw [hadd.1], fun q hq => (hadd.2 q hq).trans (hli q)⟩
+    refine ⟨h1, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, by rw [hadd.1],
+      fun q hq => (hadd.2 q hq).trans (hli q), (hli _).symm.trans hadd.3⟩
     rcases h : m.dmem.get? (p + BitVec.ofNat 64 i) with _ | x
     · rfl
     · have := hk1 _ (by rw [h]; rfl)

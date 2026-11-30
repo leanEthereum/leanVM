@@ -243,7 +243,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
   have hpm3 : Mapped st3.data.dmem (reg st2.data .rax) 16 := hF.2.2.1.of_kept (hm3.kept hwfB)
   have hKP : KP m st3.data (reg st2.data .rax) := by
     refine ⟨hsp3, hcx3, hdi3, hsi3, hdx3, hm3.df.trans (hcf2.df.trans hs.df), hent, hp0, h16,
-      ⟨hF.1, hF.2.1, hpm3, hF.2.2.2⟩, ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩,
+      ⟨hF.1, hF.2.1, hpm3, hF.2.2.2⟩, ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩,
       ?_, ?_,
       (hfr.trans hfB).mono fun q hq => ?_, hk3⟩
     · have := bytes_word hbytes hpre.sM hpm3 (o := 0) (by decide)

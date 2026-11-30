@@ -82,7 +82,7 @@ theorem BoxW.keep {m d d' : MachineData} {b : BitVec 64} {t : Nat} (h : BoxW m d
   obtain ⟨h0, h16, hF, hA, h4, hfr⟩ := h
   have hl : ∀ q, live d'.dmem q = live d.dmem q := live_eq hf fun _ _ h => h
   refine ⟨h0, h16, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
-    ⟨by rw [hl]; exact hA.1, fun q hq => (hl q).trans (hA.2 q hq)⟩, by rw [hf.wordN fun _ _ h => h]; exact h4,
+    ⟨by rw [hl]; exact hA.1, fun q hq => (hl q).trans (hA.2 q hq), hA.3⟩, by rw [hf.wordN fun _ _ h => h]; exact h4,
     (hfr.trans hf).mono fun q h => h.elim id False.elim⟩
 
 /-- The registry misses the arm's window. -/
@@ -97,7 +97,7 @@ theorem oomW {m d d' : MachineData} (hb : MemAt (cStk - 8) m (MOf m)) (hk : Kept
     (hf : SameOutside m.dmem d.dmem (Win m)) (h : Oom m d d') : BoxW m d' (reg d' .rax) 6 := by
   obtain ⟨h0, h16, hF, hA, h6, hfr, -⟩ := h
   have hl : ∀ q, live d.dmem q = live m.dmem q := live_eq hf (base_notWin hb)
-  exact ⟨h0, h16, KWordAt.fresh_of hk hF, ⟨hA.1, fun q hq => (hA.2 q hq).trans (hl q)⟩, h6,
+  exact ⟨h0, h16, KWordAt.fresh_of hk hF, ⟨hA.1, fun q hq => (hA.2 q hq).trans (hl q), (hl _).symm.trans hA.3⟩, h6,
     (hf.trans hfr).mono fun q h => by
       rcases h with h | h | h | h
       · exact .inr (.inr h)

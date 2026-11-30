@@ -544,7 +544,7 @@ theorem reallocStep {e al : Nat} (hal : 16 % al = 0) {m d1 d2 : MachineData} (hp
   · rw [hdi]; exact hnw
   · rw [hdi]; exact hg
   · rw [hdi, hw]; exact hwa.mono (Nat.le_refl _) (by omega)
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12⟩ := hok h0
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, -⟩ := hok h0
   unfold AFrame at n11
   rw [hsi] at n1 n2 n3 n5 n6 n7 n8 n11
   rw [hold] at n5 n6 n7 n11 n12

@@ -20,7 +20,8 @@ public import X86.Code.Placed
 of the inlined phases' meanings and objects (`WitPModel.Callees`, `WitPDefs.Rep`). Each step is to be proved for
 the instantiation its callees' contracts fix, with their program theorems: `grind` (`ProverState::grind`),
 `sample_vec` (`sampleVec`), `eq_table` (`eqTableSerial`), `concat`, `field::mul` (`fieldMul`), `slot_weights`,
-`eq_sums`, `dot`, `add_scalar` (`proverAddScalar`), the pool's `dispatch` (under `EndStatement.PoolContract`), the
+`eq_sums`, `dot`, `add_scalar` (`proverAddScalar`), the pool's `dispatch` (under `DispatchKit.DispatchSpec`, from
+`End.PoolContractK`), the
 layer's callees (`Sumcheck::round`, `kernels::along`, `field_map`, `map_sums`, `Layer::state`, `Summand::pair`,
 `write_pairs`, `mul_add`, `Acc8::reduce`, `transpose_bytes`, `powers`, `poly_eval`, `keccak_f`, `BitFold::new`,
 `fold`), `product_sumcheck`, `memcpy`, `memset`, `__rust_alloc`, `__rust_alloc_zeroed`, libc's `malloc`, `calloc` and

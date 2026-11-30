@@ -178,7 +178,7 @@ theorem Inv.keep {m : MachineData} {q : BitVec 64} {i : Nat} {d d' : MachineData
     hI.cf.keep hf (fun p hp j hj => ?_) hdf hk, (hRw 16 (by decide) (by decide)).trans hI.l16,
     (hRw 24 (by decide) (by decide)).trans hI.l24, (hRw 32 (by decide) (by decide)).trans hI.l32, hI.q0, hI.al,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha)⟩, fun t ht => ?_, ?_⟩
+    ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha), hI.adds.3⟩, fun t ht => ?_, ?_⟩
   · have ho : 40 ≤ p.1 ∧ p.1 ≤ 80 := by
       simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp

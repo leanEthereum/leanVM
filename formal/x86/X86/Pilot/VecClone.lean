@@ -350,7 +350,7 @@ theorem fromB {k : Nat} (hp : Placed code k) (hmc : Spec (Labels.label "memcpy")
   have hk5 : Kept st.data.dmem st5.data.dmem := ((hm3.kept hwfB).trans hsv4.2.1).trans (hm5.kept hwfC)
   refine ⟨?_, by rw [hW5 16 (by decide), hl16]; exact hbx4, fun h => absurd h hB.n0,
     fun _ => ⟨hB.p0, hB.al8, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk5, hF.2.2.2⟩, ?_,
-      ⟨by rw [hl]; exact hB.adds.1, fun q hq => (hl q).trans (hB.adds.2 q hq)⟩⟩,
+      ⟨by rw [hl]; exact hB.adds.1, fun q hq => (hl q).trans (hB.adds.2 q hq), hB.adds.3⟩⟩,
     (((hB.frame.trans hfB).trans hf4).trans hfC).mono fun q hq => ?_,
     exit_saved hm5 rfl hRm4 hpop5 (fun p hp => ?_) (fun q hq hn => ?_), hk4.trans (hm5.kept hwfC),
     hm5.df.trans hcf4.df⟩

@@ -500,7 +500,8 @@ theorem errPath {k : Nat} (hp : Placed code k)
   rw [hbox]
   refine ⟨fun h => absurd h (by omega), fun _ => ⟨?_, hp0, h16,
     ⟨hF.1, fun i hi => ?_, hF.2.2.1.of_kept (hm3.kept hwfB), hF.2.2.2⟩,
-    ⟨by rw [hlv3]; exact hadd.1, fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q))⟩, ?_, ?_⟩,
+    ⟨by rw [hlv3]; exact hadd.1, fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q)),
+      (hlv1 _).symm.trans hadd.3⟩, ?_, ?_⟩,
     exit_saved hm3 rfl hBm2 hpopB hpops hkeep, hcf2.kept.trans (hm3.kept hwfB), hm3.df.trans hcf2.df⟩
   · have h := hWB 0 (by decide)
     rw [BitVec.add_zero, hw0] at h

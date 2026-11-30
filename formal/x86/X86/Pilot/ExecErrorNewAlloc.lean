@@ -171,7 +171,7 @@ theorem allocPath {k : Nat} (hp : Placed code k)
     (hr .r15 (by simp)).trans hA.r15, (hr .rbp (by simp)).trans hA.rbp, (hr .r12 (by simp)).trans hA.r12,
     (hr .r14 (by simp)).trans hA.r14, hcf4, hA.name, fun h => absurd h hA.l0,
     fun _ => ⟨⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk4, hF.2.2.2⟩, ?_,
-      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha)⟩⟩,
+      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha), hadd.3⟩⟩,
     ((hfr.trans hf3).trans hf4).mono fun a ha => ?_⟩
   · rw [hby]
     unfold X86.bytesOf

@@ -87,7 +87,7 @@ theorem errExit {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) 
   have hl4 : ∀ q, live st4.data.dmem q = live st3.data.dmem q := MallocKit.live_eq hf4 fun i hi =>
     not_inRange_of_apart oG.symm b0 hpre.oN hi
   refine ⟨?_, hC.nz, hC.al, ⟨hC.fr.1, hC.fr.2.1, hC.fr.2.2.1.of_kept (hm4.kept hwf3), hC.fr.2.2.2⟩,
-    ⟨by rw [hl4]; exact hC.adds.1, fun q hq => (hl4 q).trans (hC.adds.2 q hq)⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+    ⟨by rw [hl4]; exact hC.adds.1, fun q hq => (hl4 q).trans (hC.adds.2 q hq), hC.adds.3⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
     (hC.frame.trans hf4).mono fun q hq => ?_⟩
   · have h := match_wordN hm4 hwf3 (r := 1) (o := 0) (w := 1) (sz := 16) (by rw [hrg]; rfl) rfl (by decide)
       (by decide)

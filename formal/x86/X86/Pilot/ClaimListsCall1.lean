@@ -110,7 +110,7 @@ theorem rCall1 {k : Nat} (hp : Placed code k)
       X86.Cfg.CallFrame.walk1 (st := st') (r := 0) (sz := 192) hcf2 hm' hwfB hww rfl rfl rfl,
       by rw [hW 24 (by decide), h24]; exact h152,
       by rw [hW 32 (by decide), h32]; rfl, hp0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩, fun t ht => absurd ht (by omega),
+      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩, fun t ht => absurd ht (by omega),
       (hfr.trans hfB).mono fun q hq => ?_⟩
     · show st'.data.regs.get64 .r8 = _
       rw [reg_of hm' h8]

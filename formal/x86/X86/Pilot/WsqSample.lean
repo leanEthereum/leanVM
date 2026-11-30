@@ -265,7 +265,7 @@ theorem stepD {k : Nat} (hp : Placed code k) (hsm : Spec (Labels.label smpL) Spo
   have hfix : Fix m d q acc st3 := by
     refine ⟨?_, ?_, ?_, hcf3, ?_, ?_, hlt, hfx.q0, hfx.al, ⟨hfx.fresh.1, hfx.fresh.2.1,
       hfx.fresh.2.2.1.of_kept hk3, hfx.fresh.2.2.2⟩, ⟨by rw [hlv]; exact hfx.adds.1,
-      fun a ha => by rw [hlv]; exact hfx.adds.2 a ha⟩,
+      fun a ha => by rw [hlv]; exact hfx.adds.2 a ha, hfx.adds.3⟩,
       done_keep hfx.fresh hall hX (by have := hlt; unfold cntOf at this ⊢; omega) hfx.done, ?_, ?_⟩
     · show st3.data.regs.get64 .rdi = q
       rw [reg_of hm3 b4]

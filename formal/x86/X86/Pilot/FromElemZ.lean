@@ -239,7 +239,7 @@ theorem rCall {k : Nat} (hp : Placed code k)
       exact absurd rfl hne,
     by rw [hW3 8 (by decide), hw8]; exact h142, by rw [hW3 16 (by decide), hw16]; rfl, hp0, hal,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩, fun t ht => absurd ht (by omega),
+    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩, fun t ht => absurd ht (by omega),
     (hfr.trans hfB).mono fun q hq => ?_⟩
   rcases hq with (hq | hq | hq) | hq
   · exact .inl hq
@@ -351,7 +351,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p 
       hH.cf.walk hm' hwf hww0 (r := 0) (sz := 56) rfl rfl fun q hq hne b sz' hb => ?_,
       (hRw 8 (by decide)).trans hH.l8, (hRw 16 (by decide)).trans hH.l16, hH.p0, hH.al,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩,
+      ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩,
       after _ st' (fun _ => False) hm' hc0w hr0 (hf.mono fun q h => .inr h) (fun _ _ _ _ h => h),
       (hH.frame.trans hf).mono fun q h => h.elim id fun h => .inl (h.widen (by omega) hF.1 (by decide))⟩
     · rw [show reg st'.data .rax = _ from hm'.regs .rax _ hax0]
@@ -414,7 +414,7 @@ theorem turn {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {p 
     refine ⟨?_, by rw [hWo 16 (by decide), hl16]; exact hH.r14, fun h => absurd h (by omega),
       fun _ => ⟨hH.p0, hH.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
         fun t ht => after _ st' _ hm' hc1w hr1 hf (fun t' ht' j hj hx => ?_) t (by omega),
-        ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩⟩,
+        ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩⟩,
       (hH.frame.trans hf).mono fun q hq => ?_,
       exit_saved hm' rfl hRm1 hpop1 (fun p hp => ?_) (fun q hq hq' => ?_), hk.trans hk', hm'.df.trans hH.cf.df⟩
     · have h := hWo 0 (by decide)

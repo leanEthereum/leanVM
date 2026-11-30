@@ -173,7 +173,7 @@ theorem fixNext {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} (hd1 : 1 �
     unfold Apart at bB
     have hl : ∀ a, live st'.data.dmem a = live st.data.dmem a := live_eq hf fun i hi h => by
       rcases h with h | h <;> revert h <;> range_omega
-    exact ⟨by rw [hl]; exact hfx.adds.1, fun a ha => by rw [hl]; exact hfx.adds.2 a ha⟩
+    exact ⟨by rw [hl]; exact hfx.adds.1, fun a ha => by rw [hl]; exact hfx.adds.2 a ha, hfx.adds.3⟩
   · simp only [List.length_append, List.length_singleton] at ht
     rcases Nat.lt_succ_iff_lt_or_eq.mp ht with ht | ht
     · rw [List.getD_eq_getElem?_getD, List.getElem?_append_left ht, ← List.getD_eq_getElem?_getD,

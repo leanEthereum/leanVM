@@ -86,7 +86,7 @@ theorem Own.walk {m : MachineData} (h : Pre m) {p : BitVec 64} {d d' : MachineDa
     hdf hk⟩
   · obtain ⟨a, hF, hA⟩ := ho.own hn
     exact ⟨a, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩, by rw [hlv]; exact hA.1,
-      fun q hq => (hlv q).trans (hA.2 q hq)⟩
+      fun q hq => (hlv q).trans (hA.2 q hq), hA.3⟩
   · obtain ⟨a, hS⟩ := ho.z hn
     exact ⟨a, fun q => (hlv q).trans (hS q)⟩
   · rcases hq with hq | hq
@@ -236,7 +236,7 @@ theorem afterR {k : Nat} {m : MachineData} (h : Pre m) {p : BitVec 64} {st : Mac
     exact hA.len
   · obtain ⟨a, hF, hA'⟩ := hA.o.own hn
     exact ⟨a, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk2, hF.2.2.2⟩, by rw [hlv]; exact hA'.1,
-      fun q hq => (hlv q).trans (hA'.2 q hq)⟩
+      fun q hq => (hlv q).trans (hA'.2 q hq), hA'.3⟩
   · obtain ⟨a, hS'⟩ := hA.o.z hn
     exact ⟨a, fun q => (hlv q).trans (hS' q)⟩
   · rcases hq with hq | hq

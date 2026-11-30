@@ -219,7 +219,8 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
   unfold Post
   rw [hb8]
   refine ⟨hb0, hb16, hp0, h16, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm3.kept hwfB), hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩, hcp, (hfr.trans hfB).mono fun q hq => ?_,
+    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq),
+        hadd.3⟩, hcp, (hfr.trans hfB).mono fun q hq => ?_,
     exit_saved hm3 rfl hRm2 hpopB (fun p hp => ?_) (fun q hq hn => ?_), hk2.trans (hm3.kept hwfB),
     hm3.df.trans hcf2.df⟩
   · rcases hq with (hq | hq | hq) | (hq | hq)

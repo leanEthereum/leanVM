@@ -94,7 +94,7 @@ theorem Oom.box {m d d' : MachineData} (hs : Stk 224 m) (hk : Kept m.dmem d.dmem
     BoxAt m d' (reg d' .rax) 6 := by
   obtain ⟨h0, h16, hF, hA, h6, hfr, -⟩ := h
   have hl : ∀ q, live d.dmem q = live m.dmem q := live_eq hf (base_out hs)
-  exact ⟨h0, h16, KWordAt.fresh_of hk hF, ⟨hA.1, fun q hq => (hA.2 q hq).trans (hl q)⟩, h6,
+  exact ⟨h0, h16, KWordAt.fresh_of hk hF, ⟨hA.1, fun q hq => (hA.2 q hq).trans (hl q), (hl _).symm.trans hA.3⟩, h6,
     (hf.trans hfr).mono fun q h => h.elim (fun h => .inr (.inr h)) id⟩
 
 variable [XHost]
@@ -192,7 +192,8 @@ theorem oom {k : Nat} (hp : Placed code k)
   unfold Oom
   rw [hax3]
   refine ⟨hp0, h16, KWordAt.fresh_of hk1 ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm3.kept hwfC), hF.2.2.2⟩,
-    ⟨by rw [hlv3]; exact hadd.1, fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q))⟩, ?_, ?_,
+    ⟨by rw [hlv3]; exact hadd.1, fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q)),
+      (hlv1 _).symm.trans hadd.3⟩, ?_, ?_,
     exit_saved hm3 rfl hBm2 hpopC hpops hkeep2, hcf2.kept.trans (hm3.kept hwfC), hm3.df.trans hcf2.df⟩
   · rw [KWordAt.wordN_copy (frame_part hBm1 hBn (Kept.refl _) (o := 72) (n := 4) (by decide) (by decide)).1 hc3]
     unfold wordN

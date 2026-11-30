@@ -199,7 +199,8 @@ theorem calloc_path {k : Nat} (hmc : Spec (Labels.label "calloc") CallocPre Call
     obtain ⟨_, hF, hz, h16, hadd, hfr2⟩ := hok2 h0
     rw [hsz] at hF hz hadd hfr2
     refine ⟨⟨hF.1, fun i hi => none_of hp hfW hk1 (hF.2.1 i hi), hF.2.2⟩, ?_, hz,
-      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩, (hf1.trans hfr2).mono fun q h => ?_⟩
+      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q),
+          (hlive1 _).symm.trans hadd.3⟩, (hf1.trans hfr2).mono fun q h => ?_⟩
     · exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans (pow2_dvd (j := 4) hp.al2 (by omega))
         (Nat.dvd_of_mod_eq_zero h16))
     · rcases h with h | h | h | h
@@ -360,7 +361,8 @@ theorem toB {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignP
     rw [hdx1'] at hF hadd hfr
     obtain ⟨hpw, h8, hdv⟩ := al8 hp.al2
     refine ⟨hp0, ⟨hF.1, fun i hi => none_of hp hfW hk1 (hF.2.1 i hi), hF.2.2.1, hF.2.2.2⟩, ?_,
-      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩, (hf1.trans hfr).mono fun q h => ?_⟩
+      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q),
+          (hlive1 _).symm.trans hadd.3⟩, (hf1.trans hfr).mono fun q h => ?_⟩
     · have := hal (hsi1' ▸ hpw) (hsi1' ▸ h8)
       rw [hsi1'] at this
       exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero this))
@@ -535,7 +537,7 @@ theorem fromB {k : Nat} (hp : Placed code k) (hms : Spec (Labels.label "memset")
     · rw [hax, hd5]; exact ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hkA, hF.2.2.2⟩
     · rw [hax]; exact hal2
     · rw [hax, hd5]; exact zero_of_bytesOf hbytes (hF.2.2.1.of_kept hkA)
-    · rw [hax]; exact ⟨(hlive _).trans hadd.1, fun q hq => (hlive q).trans (hadd.2 q hq)⟩
+    · rw [hax]; exact ⟨(hlive _).trans hadd.1, fun q hq => (hlive q).trans (hadd.2 q hq), hadd.3⟩
     · rw [hax, hd5]
       refine ((hfr.trans hf3).trans hfr4).mono fun q h => ?_
       rcases h with ((h | h | h) | h) | (h | h)

@@ -4,20 +4,17 @@ public import X86.Cfg.EndStatement
 public import X86.Pilot.DispatchAlloc
 
 /-!
-# From the end statement's pool contract to `DispatchSpec`: the contract with the two missing facts, and the geometry
+# From the end statement's pool contract to `DispatchSpec`: the geometry
 
-`End.PoolContract Dp` runs the task once, `call(data, 0, n_tasks)`, entered at most `Dp` bytes below `dispatch`'s RSP
-(`TaskEntry`), and keeps memory outside the `Dp`-byte window as the task left it. Instantiated with `P := Pre D F` and
+`End.PoolContractK Dp` runs the task once, `call(data, 0, n_tasks)`, entered at most `Dp` bytes below `dispatch`'s
+RSP with the dispatch entry's data memory kept (`TaskEntryK`), and keeps memory outside the `Dp`-byte window as the
+task left it and the window's data memory (`WinKept`). Instantiated with `P := Pre D F` and
 `TQ m m2 := ∃ m1, TaskEntry Dp m m1 ∧ TaskOut F m 0 n m1 m2`, it gives `DispatchKit.Post` when `Dp ≤ D` (the task's
-stack then lies in `Pre`'s `D + S` bytes), except for two facts it does not state:
+stack then lies in `Pre`'s `D + S` bytes). `WinKept` gives `Saved`'s `Kept` on the window; `TaskEntryK.kept` keeps
+an allocating family's task (`ADispatchSpec`) from allocating in the dispatcher's frame above its return address,
+which would break `RegKept` and `TileRun.fresh`.
 
-* `Saved`'s `Kept` on the window: `PoolContract` says nothing of the window's bytes at the return, so they may stop
-  being data memory. The fix is `WinKept` in the conclusion.
-* For allocating families (`ADispatchSpec`), the dispatcher's frame bytes above the task's return address
-  (`[rsp m1 + 8, rsp m)`) data memory at the task's entry: else the task may allocate there, breaking `RegKept` and
-  `TileRun.fresh`. The fix is `Kept m.dmem m1.dmem` in the task's entry (`TaskEntryK`).
-
-`PoolContractK` is `PoolContract` with both. This module holds it and the arithmetic: the task's entry is a
+This module re-exports the contract and holds the arithmetic: the task's entry is a
 `TaskIn` (`taskIn_of_entry`), its writes and the dispatcher's lie in `Win` (`frame_of_run`), and data memory is kept
 (`kept_of_run`).
 -/
@@ -29,34 +26,9 @@ open X86.End (dispatchLabel stackWin TaskEntry)
 
 @[expose] public section
 
-/-! ## The contract with the missing facts -/
+/-! ## The contract (`X86.End.PoolContractK`, in the end statement's assumptions) -/
 
-/-- `TaskEntry`, the dispatch entry's data memory still data memory at the task's entry. -/
-structure TaskEntryK (D : Nat) (m m1 : MachineData) : Prop where
-  toEntry : TaskEntry D m m1
-  kept : Kept m.dmem m1.dmem
-
-/-- `PoolContract`'s conclusion at `dispatch`'s return, verbatim. -/
-def PoolPost (D : Nat) (TQ : MachineData → MachineData → Prop) (m m' : MachineData) : Prop :=
-  (reg m .rdi = 0 → SameOutside m.dmem m'.dmem (InRange (stackWin D m) D)) ∧
-  (reg m .rdi ≠ 0 → ∃ m2, TQ m m2 ∧ ∀ p, ¬ InRange (stackWin D m) D p → m'.dmem.get? p = m2.dmem.get? p) ∧
-  (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df
-
-/-- The window's data memory is still data memory at the return. -/
-def WinKept (D : Nat) (m m' : MachineData) : Prop :=
-  ∀ p, InRange (stackWin D m) D p → (m.dmem.get? p).isSome → (m'.dmem.get? p).isSome
-
-variable [XHost]
-
-/-- **`PoolContract` with the two missing facts**: the task entered with the dispatch entry's data memory kept
-(`TaskEntryK`), the window's data memory kept at the return (`WinKept`). -/
-def PoolContractK (D : Nat) : Prop :=
-  ∀ (P : MachineData → Prop) (TQ : MachineData → MachineData → Prop),
-    (∀ m, P m → StackOk m D ∧ m.df = false) →
-    (∀ m, P m → reg m .rdi ≠ 0 → Spec (Int64.ofBitVec (reg m .rsi)) (TaskEntryK D m) (fun _ m2 ↦ TQ m m2)) →
-    Spec (Labels.label dispatchLabel) P (fun m m' ↦ PoolPost D TQ m m' ∧ WinKept D m m')
-
-omit [XHost]
+export X86.End (TaskEntryK PoolPost WinKept PoolContractK)
 
 /-! ## Geometry -/
 

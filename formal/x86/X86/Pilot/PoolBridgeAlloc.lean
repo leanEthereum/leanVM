@@ -21,7 +21,7 @@ open X86.End (dispatchLabel stackWin TaskEntry)
 
 variable [XHost] [AllocModel] {Dp D : Nat}
 
-/-- The allocating task's run over `0..n` from the dispatch entry `m`, as `PoolContract`'s `TQ`. -/
+/-- The allocating task's run over `0..n` from the dispatch entry `m`, as `PoolContractK`'s `TQ`. -/
 def RunQA (F : Family) (m m2 : MachineData) : Prop :=
   ∃ m1, TaskEntryK Dp m m1 ∧ TaskOutA F m 0 (nOf m) m1 m2
 
@@ -63,7 +63,7 @@ theorem taskA_of_pre (hD : Dp ≤ D) {F : Family} {m : MachineData} (hm : APre D
   exact Eventually.mono (hm.tasks 0 (nOf m) (nOf_pos hn) (Nat.le_refl _) m1 ⟨hin, hra, fun q _ ↦ congrFun hl q⟩)
     fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, m1, he, h3⟩
 
-/-- **`ADispatchSpec` from the pool's contract with the missing facts**, for any `D` at least the pool's stack. -/
+/-- **`ADispatchSpec` from the end statement's pool contract**, for any `D` at least the pool's stack. -/
 theorem adispatchSpec_of_poolK (hpool : PoolContractK Dp) (hD : Dp ≤ D) : ADispatchSpec D := fun F ↦
   Spec.post (hpool (APre D F) (RunQA (Dp := Dp) F) (fun _ hm ↦ ⟨StackOk.le hm.stack (by omega), hm.df⟩)
     fun _ hm hn ↦ taskA_of_pre hD hm hn) fun m m' hm ⟨hq, hwk⟩ ↦ by
@@ -123,7 +123,7 @@ theorem adispatchSpec_of_poolK (hpool : PoolContractK Dp) (hD : Dp ≤ D) : ADis
       · rw [hl', hrk q (he.kept q hq'), hl1]
       · exact kept_of_run hD hst he.toEntry hsv.2.1 hag hwk
 
-/-- **The allocating variant at the end statement's pool stack**, from the contract with the missing facts. -/
+/-- **The allocating variant at the end statement's pool stack**, from its pool contract. -/
 theorem adispatchSpec_poolStackBytes (hpool : PoolContractK X86.End.poolStackBytes) :
     ADispatchSpec X86.End.poolStackBytes :=
   adispatchSpec_of_poolK hpool (Nat.le_refl _)

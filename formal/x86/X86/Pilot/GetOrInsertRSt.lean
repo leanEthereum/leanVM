@@ -69,7 +69,8 @@ theorem rStore {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Nat} {d0 d3
     by have e := hHw 0 (by decide); rw [add_ofNat_zero] at e; exact e.trans hR.h0,
     (hHw 8 (by decide)).trans hR.h8, (hHw 16 (by decide)).trans hR.h16, (hHw 24 (by decide)).trans hR.h24, hR.p0,
     ⟨hR.fresh.1, hR.fresh.2.1, hR.fresh.2.2.1.of_kept hk', hR.fresh.2.2.2⟩,
-    ⟨by rw [hlv]; exact hR.adds.1, fun q hq => (hlv q).trans (hR.adds.2 q hq)⟩, fun j hj' => ?_, fun j hj' => ?_,
+    ⟨by rw [hlv]; exact hR.adds.1, fun q hq => (hlv q).trans (hR.adds.2 q hq),
+        hR.adds.3⟩, fun j hj' => ?_, fun j hj' => ?_,
     (hR.frame.trans hf).mono fun q hq => ?_⟩
   · rw [show reg st'.data .r14 = _ from reg_of hm' a5]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 24) (reg d3 .r14) = _

@@ -315,7 +315,7 @@ theorem realloc_path {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre R
     · exact .inl h
     · exact .inr (hfr q h)
   · intro h0
-    obtain ⟨hnw, hmp, hap, h16, hcp, hpast, hgone, hlv, hlvp, hlvq, hfr2, hsv2⟩ := hok2 h0
+    obtain ⟨hnw, hmp, hap, h16, hcp, hpast, hgone, hlv, hlvp, hlvq, hfr2, hsv2, -⟩ := hok2 h0
     rw [hnew] at hnw hmp hap hcp hpast hgone hlv hfr2
     rw [hold] at hcp hpast hgone hfr2 hsv2
     rw [hdi1'] at hcp hpast hgone hlvp hlvq hfr2 hsv2
@@ -474,7 +474,8 @@ theorem toB {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalignP
     have hWm : ∀ q, InRange (W m) (stack + 48) q → (m.dmem.get? q).isSome := fun q h =>
       w_mapped hpre q (h.mono (by omega))
     refine ⟨hp0, ⟨hF.1, fun i hi => none_back hWm hfW hk1 (hF.2.1 i hi), hF.2.2.1, hF.2.2.2⟩, ?_,
-      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩, (hfW.trans hfr).mono fun q h => ?_⟩
+      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q),
+          (hlive1 _).symm.trans hadd.3⟩, (hfW.trans hfr).mono fun q h => ?_⟩
     · have := hal (hsi1' ▸ hpw) (hsi1' ▸ h8)
       rw [hsi1'] at this
       exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero this))
@@ -521,7 +522,8 @@ abbrev EB (k : Nat) (m d : MachineData) : Env :=
 
 /-- **On success, `memcpy`.** -/
 theorem cStep {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post) {m : MachineData}
-    (hpre : Pre m) (st2 : MachineState) (hB : AtB k m st2) (st3 : MachineState) (hm3 : Match (EB k m st2.data) wB.S0 st3.data)
+    (hpre : Pre m) (st2 : MachineState) (hB : AtB k m st2) (st3 : MachineState)
+    (hm3 : Match (EB k m st2.data) wB.S0 st3.data)
     (hok : okC.eval (EB k m st2.data) = true) (hpc3 : Stop.Ok (EB k m st2.data) k st3 (.call "memcpy" 48)) :
     Eventually (stepX) (AtC k m (word st2.data.dmem (R m + BitVec.ofNat 64 8))) st3 := by
   obtain ⟨hW, hR, hZ⟩ := nat_W hpre
@@ -649,8 +651,9 @@ theorem cStep {k : Nat} (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Po
     by rw [surv 32 (by decide) (by decide)]; exact hB.w32, by rw [surv 40 (by decide) (by decide)]; exact hB.w40,
     by rw [surv 48 (by decide) (by decide)]; exact hB.w48, hp0,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hk3.trans hsv4.2.1), hF.2.2.2⟩, hal2,
-    ⟨(hlA _).trans hadd.1, fun q hq => (hlA q).trans (hadd.2 q hq)⟩, fun i hi => ?_, ?_⟩
-  · rw [get_of_bytesOf hbytes ((hpre.pMap.of_kept hkm3).mono hmin2) ((hF.2.2.1.of_kept (hk3.trans hsv4.2.1)).mono hmin1) i hi,
+    ⟨(hlA _).trans hadd.1, fun q hq => (hlA q).trans (hadd.2 q hq), hadd.3⟩, fun i hi => ?_, ?_⟩
+  · rw [get_of_bytesOf hbytes ((hpre.pMap.of_kept hkm3).mono hmin2)
+      ((hF.2.2.1.of_kept (hk3.trans hsv4.2.1)).mono hmin1) i hi,
       pk3 i (by omega)]
   · refine ((hfr.trans hf3).trans hfr4).mono fun q h => ?_
     rcases h with ((h | h | h) | h) | (h | h)
@@ -769,7 +772,8 @@ theorem fromC {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
     exact (hsv6.1 .r12 rfl).trans ((hm5.regs .r12 _ h125).trans hC.r12)
   have hlive6 : ∀ q, q ≠ ptrOf m → live st6.data.dmem q = live st4.data.dmem q := fun q hq =>
     (hlkeep q hq).trans (hlive5 q)
-  have hfa : ∀ i < newOf m, st6.data.dmem.get? (a + BitVec.ofNat 64 i) = st4.data.dmem.get? (a + BitVec.ofNat 64 i) := by
+  have hfa : ∀ i < newOf m,
+      st6.data.dmem.get? (a + BitVec.ofNat 64 i) = st4.data.dmem.get? (a + BitVec.ofNat 64 i) := by
     intro i hi
     have hWm : ∀ j < stack + 56, (m.dmem.get? (W m + BitVec.ofNat 64 j)).isSome := hpre.wMap
     rw [hfr6 _ fun h => ?_, hf5 _ fun h => ?_]

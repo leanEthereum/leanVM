@@ -115,7 +115,7 @@ theorem fromAlloc {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m
     refine .done _ ⟨hpc', hA.gr, by have := N.sz16; omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       X86.Cfg.CallFrame.walk1 (st := st') (r := 0) (sz := 176) hA.cf hm' hwf e10 rfl rfl rfl, ?_, ?_, ?_, ?_, ?_,
       hp0, ⟨hA.fresh.1, hA.fresh.2.1, hA.fresh.2.2.1.of_kept hk', hA.fresh.2.2.2⟩,
-      ⟨by rw [hlv]; exact hA.adds.1, fun q hq => (hlv q).trans (hA.adds.2 q hq)⟩,
+      ⟨by rw [hlv]; exact hA.adds.1, fun q hq => (hlv q).trans (hA.adds.2 q hq), hA.adds.3⟩,
       fun j hj => absurd hj (Nat.not_lt_zero _), (hA.frame.trans hf).mono fun q hq => ?_⟩
     · rw [Nat.mul_zero, add_ofNat_zero]
       exact (reg_all hm' e4 (by simp)).trans hA.rax

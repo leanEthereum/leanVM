@@ -295,7 +295,8 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
           toNat_add_ofNat (W m + BitVec.ofNat 64 (stack + o)) i (by rw [toNat_add_ofNat _ _ (by omega)]; omega),
           toNat_add_ofNat (W m) (stack + o) (by omega)] at h
         omega
-    have hw1 : ∀ o, o + 8 ≤ 40 → word st1.data.dmem (R m + BitVec.ofNat 64 o) = (loadSym wA.S0.mem 0 o 8).eval (EA k m) :=
+    have hw1 : ∀ o, o + 8 ≤ 40 →
+        word st1.data.dmem (R m + BitVec.ofNat 64 o) = (loadSym wA.S0.mem 0 o 8).eval (EA k m) :=
       fun o ho => hm1'.word hwf (r := 0) (sz := 40) (by rw [hr0]; rfl) rfl ho
     have hlK : ∀ o, o + 8 ≤ 40 → (Sym.load 0 o 8).eval EB = word st2.data.dmem (R m + BitVec.ofNat 64 o) :=
       fun o ho => load_eq (r := 0) rfl hRm2 ho
@@ -318,7 +319,8 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
         S.reg .rbx = some (.load 0 24 8) → kept5.all (fun q => S.reg q == some (.reg q)) = true → S.mem = [] →
         st3.pc = Int64.ofBitVec ((Sym.load 0 32 8).eval EB) →
         (∀ r : BitVec 64 → Prop,
-          SameOutside st1.data.dmem st2.data.dmem (fun q => r q ∨ InRange base size q ∨ InRange (win st1.data) stack q) →
+          SameOutside st1.data.dmem st2.data.dmem
+            (fun q => r q ∨ InRange base size q ∨ InRange (win st1.data) stack q) →
           (∀ i < 8, ¬r (R m + BitVec.ofNat 64 24 + BitVec.ofNat 64 i)) →
           (∀ i < 8, ¬r (R m + BitVec.ofNat 64 32 + BitVec.ofNat 64 i)) →
           st3.pc = retOf m ∧ rspOf st3.data = rspOf m + 8#64 ∧ st3.data.dmem = st2.data.dmem ∧ Saved m st3.data) := by
@@ -334,8 +336,9 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
             hw24]
           rfl
         · exact (hm3.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp hk3 q hmem))).trans (hcs q hmem)
-    have hcond : ∀ b : Bool, (SBool.not (SBool.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval EB =
-        b → (b = true ↔ (reg st2.data .rax).toNat % 2 ^ 32 ≠ 0) := by
+    have hcond : ∀ b : Bool,
+        (SBool.not (SBool.cmp .eq .W32 (.bin .and .W32 (.reg .rax) (.reg .rax)) (.lit 0))).eval EB = b →
+        (b = true ↔ (reg st2.data .rax).toNat % 2 ^ 32 ≠ 0) := by
       intro b hb
       rw [← hb]
       show (!(CmpOp.apply .eq .W32 (BinOp.apply .and .W32 (reg st2.data .rax) (reg st2.data .rax))
@@ -399,7 +402,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
         rw [hsi1'] at this
         exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero this))
       · rw [hax, hd3]
-        exact ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩
+        exact ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q), (hlive1 _).symm.trans hadd.3⟩
       · rw [hax, hd3]
         refine (hf1.trans hfr).mono fun q h => ?_
         rcases h with h | ((h | h) | h | h)

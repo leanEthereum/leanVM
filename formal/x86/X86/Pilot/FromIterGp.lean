@@ -129,7 +129,7 @@ theorem aCall {k : Nat} (hp : Placed code k)
     (hcs3 .r12 rfl).trans ((hreg2 .r12 rfl).trans (hreg1 _ _ h121)),
     (hcs3 .rbp rfl).trans ((hreg2 .rbp rfl).trans (hreg1 _ _ hbp1)),
     ⟨fun _ => ⟨hp0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩⟩, fun h' => absurd h' hn,
+      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩⟩, fun h' => absurd h' hn,
       (hfr.trans hf3).mono fun q hq => ?_, hcf2.keep hf3 (fun _ _ _ _ hx => hx) hm3.df hk3⟩⟩
   rcases hq with (hq | hq | hq) | hq
   · exact .inl hq

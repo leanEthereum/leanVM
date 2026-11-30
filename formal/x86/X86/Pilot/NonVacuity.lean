@@ -3,6 +3,7 @@ module
 public import X86.Pilot.Program
 public import X86.Cfg.ConcVacuity
 public import X86.Code.HostExists
+public import X86.Cfg.EndStatement
 
 /-!
 # The assumptions are satisfiable
@@ -10,8 +11,9 @@ public import X86.Code.HostExists
 A host of the program (`codeHost`: `X86.Code.host0`, every instruction one byte and every data item at its address in
 the binary), a toy allocator (`pool`: one block of
 16 bytes at `0x10000`, live when the registry's one byte, at `0x20000`, is 1), and the traps given libc's contracts
-(`codeXHost`). Its `free` returns (`pool_freeOk`), `malloc(16)` can succeed (`pool_malloc_succeeds`), and any
-allocation may abort (an allocation request failed), so `Alloc.Libc` holds (`codeLibc`). A state satisfies
+(`codeXHost`), and `dispatch` a contract that returns with no task and aborts with some (`dispatchC`). Its `free`
+returns (`pool_freeOk`), `malloc(16)` can succeed (`pool_malloc_succeeds`), and any allocation may abort (an
+allocation request failed), so `Alloc.Libc` holds (`codeLibc`). A state satisfies
 `ToVec.Pre` (`toVecPre`): `toVec`'s assumptions are jointly satisfiable (`nonvacuous`), and from that state every run
 returns with `ToVec.Post` or aborts (`toVec_runs`).
 -/
@@ -48,6 +50,9 @@ abbrev regB : BitVec 64 := 0x20000#64
     funext p
     simp only [h0]
   stack := 0
+  live_null _ := by
+    show (if _ then _ else _) = _
+    exact ite_eq_right fun h => absurd h.2 (by decide)
 
 /-- A return that changes nothing but RAX and RSP, 8 above. -/
 def ret (m : MachineData) (v : BitVec 64) (d : DataMem) : MachineData :=
@@ -236,7 +241,7 @@ theorem pool_malloc_succeeds : letI := pool;
     rfl
   · rw [hrax, hrdi]
     refine ⟨⟨by unfold NoWrap; decide, fun i hi => ?_, fun i hi => ?_, by unfold Apart; decide +kernel⟩,
-      by decide, ⟨?_, fun q hq => ?_⟩, fun q hq => ?_⟩
+      by decide, ⟨?_, fun q hq => ?_, hlive _⟩, fun q hq => ?_⟩
     · rw [mState_get, ite_eq_right (by unfold InRange; bv_omega)]
     · rw [mOut_get, ite_eq_right (hnreg i hi), ite_eq_left (hblk i hi)]
       rfl
@@ -257,7 +262,13 @@ theorem pool_malloc_succeeds : letI := pool;
 
 /-! ## The traps given libc's contracts -/
 
-/-- libc's contracts at their traps. -/
+/-- `dispatch`'s contract in this host: with no task (RDI zero) it returns, memory, the callee-saved registers and DF
+unchanged; with a task it aborts (no return). -/
+def dispatchC : Contract :=
+  ⟨fun _ => True, fun m m' => reg m .rdi = 0 ∧ m'.dmem = m.dmem ∧
+    (∀ r, calleeSaved r = true → m'.regs.get64 r = m.regs.get64 r) ∧ m'.df = m.df, true⟩
+
+/-- libc's contracts at their traps, and `dispatch`'s (`dispatchC`). -/
 noncomputable def codeExt : Int64 → Option Contract :=
   letI := codeHost
   letI := pool
@@ -267,6 +278,7 @@ noncomputable def codeExt : Int64 → Option Contract :=
     else if a = Labels.label "posix_memalign" then some ⟨PosixMemalignPre, PmSuccess, true⟩
     else if a = Labels.label "realloc" then some ⟨ReallocPre, Success ReallocPost, true⟩
     else if a = Labels.label "free" then some ⟨FreePre, FreePost, false⟩
+    else if a = Labels.label X86.End.dispatchLabel then some dispatchC
     else none
 
 section
@@ -318,7 +330,7 @@ theorem labels :
 
 end
 
-/-- **The host with libc's contracts at the traps.** -/
+/-- **The host with libc's contracts at the traps**, and `dispatch`'s (`dispatchC`). -/
 @[instance_reducible] noncomputable def codeXHost : XHost where
   toHost := codeHost
   ext := codeExt
@@ -340,6 +352,9 @@ end
     by_cases h5 : a = Labels.label "free"
     · subst h5; exact trap_none rfl X86.Code.p308_in m post
     rw [ite_eq_right h5] at hc
+    by_cases h6 : a = Labels.label X86.End.dispatchLabel
+    · subst h6; exact trap_none rfl X86.Code.p312_in m post
+    rw [ite_eq_right h6] at hc
     cases hc
 
 /-- **libc's allocator** in the host, with the pool. -/

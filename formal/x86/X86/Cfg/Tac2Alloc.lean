@@ -49,7 +49,8 @@ theorem afterCalloc {fr : Nat} {m d d' : MachineData} (h : Stk fr m) (hsp : rspO
     have := h.sp
     omega
   refine ⟨h0, hlt, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, hz, h16,
-    ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hl q)⟩, (hf.trans hfr).mono fun q hq => ?_, by rw [← hwin]; exact hfr,
+    ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hl q),
+        (hl _).symm.trans hadd.3⟩, (hf.trans hfr).mono fun q hq => ?_, by rw [← hwin]; exact hfr,
     hsv⟩
   · rcases hm : m.dmem.get? (reg d' .rax + BitVec.ofNat 64 i) with _ | x
     · rfl

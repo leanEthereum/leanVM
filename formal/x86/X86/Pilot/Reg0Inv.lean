@@ -5,8 +5,9 @@ public import X86.Pilot.Reg0Alloc
 /-!
 # `RegInv` through the allocator's contracts
 
-`RegInv` (every live block's first byte and its bytes data memory, no other entry inside it) is kept by `malloc`,
-`calloc` and `posix_memalign` at a nonzero size, by `free`, and by `realloc` of a nonnull block. It implies `R0`
+`Alloc.RegInv` (every live block's first byte and its bytes data memory, no other entry inside it) is kept by
+`malloc`, `calloc` and `posix_memalign` at a nonzero size, by `free`, and by `realloc` (`regInv_realloc'`: of a
+nonnull block, `regInv_realloc`, or of null, `regInv_reallocNull`, which is `malloc`). It implies `R0`
 (`RegInv.r0`).
 -/
 
@@ -116,7 +117,7 @@ theorem regInv_realloc {m m' : MachineData} (h : RegInv m.dmem) (hpre : ReallocP
     exact regInv_same h hs (kept_of_false hso.2.1)
   obtain ⟨O, hl, -⟩ := ho.resolve_left hnz
   have hO : oldOf m = O := by unfold oldOf; rw [hl]; rfl
-  obtain ⟨-, hM, -, -, -, hnew, -, hla, hgone, hkp, -, hso⟩ := hp.2 hr
+  obtain ⟨-, hM, -, -, -, hnew, -, hla, hgone, hkp, -, hso, -⟩ := hp.2 hr
   rw [hO] at hnew hso
   have kpt : ∀ q, ¬InRange (reg m .rdi) O q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome := hso.2.1
   have hS : (reg m .rsi).toNat ≠ 0 := fun h0 => hsz (BitVec.eq_of_toNat_eq (by rw [h0]; rfl))
@@ -155,6 +156,32 @@ theorem regInv_realloc {m m' : MachineData} (h : RegInv m.dmem) (hpre : ReallocP
   by_cases eqd : q = reg m .rdi
   · rw [eqd]; exact hgone hnz (fun e => eqa (eqd.trans e))
   · rw [hkp q eqd eqa]; exact c q hq hr
+
+/-- `realloc` of null: a fresh block registered, the null address never live. -/
+theorem regInv_reallocNull {m m' : MachineData} (h : RegInv m.dmem) (hpre : ReallocPre m) (hp : ReallocPost m m')
+    (hz : reg m .rdi = 0) : RegInv m'.dmem := by
+  obtain ⟨-, hsz, -⟩ := hpre
+  by_cases hr : reg m' .rax = 0
+  · obtain ⟨hs, -, hso⟩ := hp.1 hr
+    exact regInv_same h hs (kept_of_false hso.2.1)
+  have hO : oldOf m = 0 := by unfold oldOf; rw [hz, live_null]; rfl
+  obtain ⟨hnw, hM, hap, -, -, hnew, -, hla, -, hkp, -, hso, hwas⟩ := hp.2 hr
+  rw [hO] at hnew hso
+  have nr : ∀ q, ¬InRange (reg m .rdi) 0 q := fun q h => Nat.not_lt_zero _ h
+  have hS : (reg m .rsi).toNat ≠ 0 := fun h0 => hsz (BitVec.eq_of_toNat_eq (by rw [h0]; rfl))
+  have hne : reg m' .rax ≠ reg m .rdi := by rw [hz]; exact hr
+  refine regInv_adds h (fun q hq => hso.2.1 q (nr q) hq) hS ⟨hnw, fun i hi => hnew i hi (nr _), hM, hap⟩
+    ⟨hla, fun q hq => ?_, hwas hne⟩
+  by_cases e : q = reg m .rdi
+  · rw [e, hz, live_null, live_null]
+  · exact hkp q e hq
+
+/-- **`realloc`**, of null or of a live block. -/
+theorem regInv_realloc' {m m' : MachineData} (h : RegInv m.dmem) (hpre : ReallocPre m) (hp : ReallocPost m m') :
+    RegInv m'.dmem := by
+  by_cases hz : reg m .rdi = 0
+  · exact regInv_reallocNull h hpre hp hz
+  · exact regInv_realloc h hpre hp hz
 
 end
 

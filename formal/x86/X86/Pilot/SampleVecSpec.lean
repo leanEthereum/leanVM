@@ -149,7 +149,7 @@ theorem allocStep {k : Nat} (hp : Placed code k)
     by rw [hW3 16 (by decide), hw16]; exact h142, by rw [hW3 24 (by decide), hw24]; rfl,
     by rw [hW3 32 (by decide), hw32]; rfl, hp0, hal,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha)⟩, fun t ht => absurd ht (by omega),
+    ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha), hadd.3⟩, fun t ht => absurd ht (by omega),
     hfm.mono fun a ha => ?_⟩, hpc3, ?_⟩
   · rw [show reg st3.data .r12 = _ from hm3.regs .r12 _ h12B]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (reg st2.data .rax) = _

@@ -62,8 +62,8 @@ theorem Blk.keep {m : MachineData} {p : BitVec 64} {d d' : DataMem} (h : Blk m p
     (hf : SameOutside d d' X) (hX : ∀ i < size, ¬X (base + BitVec.ofNat 64 i)) (hk : Kept d d') : Blk m p d' := by
   have hl : ∀ q, live d' q = live d q := live_eq hf hX
   refine ⟨fun h0 => ⟨(h.z h0).1, fun q => (hl q).trans ((h.z h0).2 q)⟩, fun h0 => ?_⟩
-  obtain ⟨h1, ⟨f1, f2, f3, f4⟩, a1, a2⟩ := h.nz h0
-  exact ⟨h1, ⟨f1, f2, f3.of_kept hk, f4⟩, by rw [hl]; exact a1, fun q hq => (hl q).trans (a2 q hq)⟩
+  obtain ⟨h1, ⟨f1, f2, f3, f4⟩, a1, a2, a3⟩ := h.nz h0
+  exact ⟨h1, ⟨f1, f2, f3.of_kept hk, f4⟩, by rw [hl]; exact a1, fun q hq => (hl q).trans (a2 q hq), a3⟩
 
 /-- The frame: mapped in any memory keeping the entry's, not wrapping. -/
 theorem frame_ok {m : MachineData} (hpre : Pre m) {d : DataMem} (hk : Kept m.dmem d) :

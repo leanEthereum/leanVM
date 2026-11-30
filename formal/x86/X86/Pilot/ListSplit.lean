@@ -235,7 +235,7 @@ theorem G.step {m d d' : MachineData} {p : BitVec 64} (hG : G m p d) {X : BitVec
   have hl := live_eq hf hXg
   exact ⟨hG.cf.keep hf hXw hdf hk, (hG.fr.trans hf).mono fun q h => h.elim id (hX q),
     ⟨hG.fresh.1, hG.fresh.2.1, hG.fresh.2.2.1.of_kept hk, hG.fresh.2.2.2⟩,
-    ⟨by rw [hl]; exact hG.adds.1, fun q hq => (hl q).trans (hG.adds.2 q hq)⟩⟩
+    ⟨by rw [hl]; exact hG.adds.1, fun q hq => (hl q).trans (hG.adds.2 q hq), hG.adds.3⟩⟩
 
 /-- A walk's writes in the call's slot. -/
 theorem G.slot {m d d' : MachineData} {p : BitVec 64} (hpre : Pre m) (hG : G m p d)
@@ -521,7 +521,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
   rw [hblk]
   refine ⟨?_, by rw [hWo 16 (by decide), ho16]; rfl, hp0, h16,
     ⟨hF8.1, hF8.2.1, hF8.2.2.1.of_kept (hm9.kept hwfE), hF8.2.2.2⟩,
-    ⟨by rw [hlv]; exact hG8.adds.1, fun q hq => (hlv q).trans (hG8.adds.2 q hq)⟩, ?_,
+    ⟨by rw [hlv]; exact hG8.adds.1, fun q hq => (hlv q).trans (hG8.adds.2 q hq), hG8.adds.3⟩, ?_,
     by rw [hWp 8 (by decide), hb8]; rfl, by rw [hWp 16 (by decide), hb16]; exact hrbp,
     by rw [hWp 24 (by decide), hb24]; rfl, by rw [hWp 32 (by decide), hb32]; exact hax8,
     by rw [hWp 40 (by decide), hb40]; rfl, (hG8.fr.trans hfE).mono fun q h => ?_,

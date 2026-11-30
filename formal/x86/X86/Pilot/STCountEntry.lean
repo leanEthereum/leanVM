@@ -194,7 +194,7 @@ theorem spec {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc")
       rcases hq with rfl | rfl | rfl | rfl | rfl <;> rfl)).trans (hkB' q hq)
   exact mid hp hpu hpre hp0 h16 hpc3 (hsp3.trans (by rw [hspG])) ⟨hF.1, hF.2.1, hF.2.2.1.of_kept
       ((hmG.kept hwfB).trans hsvg.2.1), hF.2.2.2⟩
-    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩
+    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩
     ((hfrG.trans hfg).mono fun q hq => by
       rcases hq with h | h
       · exact h

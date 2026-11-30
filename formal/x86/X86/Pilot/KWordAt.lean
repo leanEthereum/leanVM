@@ -174,7 +174,7 @@ theorem BoxAt.keep {m d d' : MachineData} {b : BitVec 64} {t : Nat} (h : BoxAt m
   obtain ⟨h0, h16, hF, hA, h4, hfr⟩ := h
   have hl : ∀ q, live d'.dmem q = live d.dmem q := live_eq hf fun _ _ h => h
   refine ⟨h0, h16, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
-    ⟨by rw [hl]; exact hA.1, fun q hq => (hl q).trans (hA.2 q hq)⟩, ?_, (hfr.trans hf).mono fun q h => ?_⟩
+    ⟨by rw [hl]; exact hA.1, fun q hq => (hl q).trans (hA.2 q hq), hA.3⟩, ?_, (hfr.trans hf).mono fun q h => ?_⟩
   · rw [hf.wordN fun _ _ h => h]
     exact h4
   · rcases h with h | h
@@ -378,7 +378,7 @@ theorem afterWordAt {m d d' : MachineData} (hpre : Pre m) (hsp : rspOf d = R 96 
     rw [a24] at b0' b16 bF bA b4 bfr
     have hl : ∀ q, live d.dmem q = live m.dmem q := live_eq hfW (base_out hs)
     refine ⟨⟨fun h => absurd h hlt, fun _ => ⟨?_, b0', b16, fresh_of hk bF,
-      ⟨bA.1, fun q hq => (bA.2 q hq).trans (hl q)⟩, b4, (hfW.trans bfr).mono fun q h => ?_⟩⟩,
+      ⟨bA.1, fun q hq => (bA.2 q hq).trans (hl q), (hl _).symm.trans bA.3⟩, b4, (hfW.trans bfr).mono fun q h => ?_⟩⟩,
       hcf.call hsv bfr fun p hp j hj hx => ?_⟩
     · exact e0
     · rcases h with h | h | h | h | h
@@ -500,7 +500,7 @@ theorem faultPath {k : Nat} (hp : Placed code k)
   rw [hdx3, hax3]
   refine ⟨fun _ h => absurd h hhi, fun _ _ => ⟨rfl, ⟨hp0, h16, fresh_of hk1 ⟨hF.1, hF.2.1,
     hF.2.2.1.of_kept (hm3.kept hwfC), hF.2.2.2⟩, ⟨by rw [hlv3]; exact hadd.1,
-      fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q))⟩, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩,
+      fun q hq => (hlv3 q).trans ((hadd.2 q hq).trans (hlv1 q)), (hlv1 _).symm.trans hadd.3⟩, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩,
     fun h => absurd hlt (by omega), exit_saved hm3 rfl hBm2 hpopC hpops hkeep2, hcf2.kept.trans (hm3.kept hwfC),
     hm3.df.trans hcf2.df⟩
   · rw [wordN_copy (frame_part hBm1 hBn (Kept.refl _) (o := 16) (n := 4) (by decide) (by decide)).1 hc3]

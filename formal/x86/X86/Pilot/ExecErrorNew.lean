@@ -132,7 +132,7 @@ theorem fin {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {src
     obtain ⟨hF, hby, hadd⟩ := h.e1 hL
     rw [hb8]
     refine ⟨⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩, ?_,
-      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha)⟩⟩
+      ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha), hadd.3⟩⟩
     rw [SameOutside.bytesOf hf fun i hi => not_inRange_of_apart
       (AllocZeroed.fresh_apart hF (by
         rcases Nat.eq_zero_or_pos L.toNat with h0 | h0

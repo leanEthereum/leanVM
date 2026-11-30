@@ -17,8 +17,10 @@ The model: `DataMem` is the program's view of memory, as for CompCert's external
 (chunk headers, arenas, free lists) is not in it. An allocation makes bytes data memory that were not; `free` makes a
 live block's bytes not data memory again, so a later allocation may reuse them. Which blocks are live, and their sizes,
 is ghost state: `AllocModel.live`, read from a ghost region (`AllocModel.base`, `size`) where no program data lives, so
-a program write elsewhere keeps it (`live_congr`). Each call may also write `AllocModel.stack` bytes below its entry
-RSP.
+a program write elsewhere keeps it (`live_congr`); the null address is never live (`live_null`). Each call may also
+write `AllocModel.stack` bytes below its entry RSP. An allocation returns a block with no entry before (`Adds.was`,
+`ReallocPost`'s last clause). `RegInv`, the registry's invariant, is what the end statement assumes of the registry at
+its entry.
 -/
 
 namespace X86
@@ -33,10 +35,12 @@ class AllocModel where
   base_nw : NoWrap base size
   /-- The live block at an address, its requested size. -/
   live : DataMem → BitVec 64 → Option Nat
-  live_congr : ∀ {d d' : DataMem}, (∀ i < size, d'.get? (base + BitVec.ofNat 64 i) = d.get? (base + BitVec.ofNat 64 i)) →
-    live d' = live d
+  live_congr : ∀ {d d' : DataMem},
+    (∀ i < size, d'.get? (base + BitVec.ofNat 64 i) = d.get? (base + BitVec.ofNat 64 i)) → live d' = live d
   /-- The bytes of stack below its entry RSP an allocator call may write. -/
   stack : Nat
+  /-- The null address is no block (an allocation's success is nonnull). -/
+  live_null : ∀ d, live d 0 = none
 
 namespace Alloc
 
@@ -68,8 +72,18 @@ def Fresh (d d' : DataMem) (p : BitVec 64) (n : Nat) : Prop :=
 /-- The registry the same. -/
 def Same (d d' : DataMem) : Prop := ∀ q, live d' q = live d q
 
-/-- The registry gains `p ↦ n`, every other entry kept. -/
-def Adds (d d' : DataMem) (p : BitVec 64) (n : Nat) : Prop := live d' p = some n ∧ ∀ q, q ≠ p → live d' q = live d q
+/-- The registry gains `p ↦ n`, every other entry kept; `p` had no entry (an allocator never returns a live block).
+`.1` and `.2` are the first two fields, as when this was a conjunction. -/
+structure Adds (d d' : DataMem) (p : BitVec 64) (n : Nat) : Prop where
+  new : live d' p = some n
+  keep : ∀ q, q ≠ p → live d' q = live d q
+  was : live d p = none
+
+/-- **The registry's invariant**: every live block's first byte and its bytes data memory, and no other entry inside
+it. Libc's allocator keeps it (allocations of nonzero size, `free`, `realloc`). -/
+def RegInv (d : DataMem) : Prop :=
+  ∀ p n, live d p = some n →
+    (d.get? p).isSome ∧ Mapped d p n ∧ ∀ q, q ≠ p → InRange p n q → live d q = none
 
 /-- A call's frame: every byte outside `R`, the registry and the call's stack as it was. -/
 def AFrame (m m' : MachineData) (R : BitVec 64 → Prop) : Prop :=
@@ -145,7 +159,8 @@ def oldOf (m : MachineData) : Nat := ((live m.dmem (reg m .rdi)).getD 0)
 
 /-- Null: the old block kept, nothing else. Else a 16-byte aligned block of `n` bytes at RAX holding the old block's
 first `min old n` bytes; its bytes past the old block were not data memory; the old block's bytes past it no longer
-are; the registry moves the entry. -/
+are; the registry moves the entry, and a moved block's address had no entry (an allocator never returns a live
+block). -/
 def ReallocPost (m m' : MachineData) : Prop :=
   (reg m' .rax = 0 → Same m.dmem m'.dmem ∧ AFrame m m' (fun _ => False) ∧ SavedOut m m' fun _ => False) ∧
   (reg m' .rax ≠ 0 →
@@ -161,7 +176,8 @@ def ReallocPost (m m' : MachineData) : Prop :=
     (reg m .rdi ≠ 0 → reg m .rdi ≠ reg m' .rax → live m'.dmem (reg m .rdi) = none) ∧
     (∀ q, q ≠ reg m .rdi → q ≠ reg m' .rax → live m'.dmem q = live m.dmem q) ∧
     AFrame m m' (fun q => InRange (reg m .rdi) (oldOf m) q ∨ InRange (reg m' .rax) (reg m .rsi).toNat q) ∧
-    SavedOut m m' (InRange (reg m .rdi) (oldOf m)))
+    SavedOut m m' (InRange (reg m .rdi) (oldOf m)) ∧
+    (reg m' .rax ≠ reg m .rdi → live m.dmem (reg m' .rax) = none))
 
 /-! ## libc's allocator as the host's external functions -/
 

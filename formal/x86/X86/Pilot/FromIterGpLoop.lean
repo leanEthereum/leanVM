@@ -93,7 +93,7 @@ theorem Mem.keepW {m : MachineData} (h : Pre m) {p : BitVec 64} {i : Nat} {d d' 
     rw [hW] at a
     omega
   refine ⟨hn, hM.le, ?_, ?_, hM.p0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq)⟩, fun t ht => ?_,
+    ⟨by rw [hlv]; exact hM.adds.1, fun q hq => (hlv q).trans (hM.adds.2 q hq), hM.adds.3⟩, fun t ht => ?_,
     (hM.f.trans hf).mono fun q hq => ?_, hM.cf.keep hf (fun pr hpr j hj hx => ?_) hdf hk⟩
   · rw [show slot m = R 80 m + BitVec.ofNat 64 8 from rfl, kw 8 (by omega) (by omega)]; exact hM.cap
   · rw [← hsl m 8, kw 16 (by omega) (by omega)]; exact (congrArg _ (hsl m 8)).trans hM.ptr
@@ -257,7 +257,8 @@ theorem fromD {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : 
       (hreg _ _ h141).trans hD.r14, (hreg _ _ h151).trans hD.r15, (hreg _ _ hsp1).trans (eval_ptr rfl 8),
       ⟨hn, Nat.zero_le _, (hf.word fun _ _ h => h).trans hD.cap, (hf.word fun _ _ h => h).trans hD.ptr, hp0,
         ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-        ⟨by rw [hlv]; exact hA.1, fun q hq => (hlv q).trans (hA.2 q hq)⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
+        ⟨by rw [hlv]; exact hA.1, fun q hq => (hlv q).trans (hA.2 q hq),
+            hA.3⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
         (hD.o.f.trans hf).mono fun q hq => hq.elim id False.elim, hD.o.cf.keep hf (fun _ _ _ _ h => h) hm'.df hk'⟩⟩
     rw [hreg _ _ hbp1]
     show BinOp.apply .add .W64 (BitVec.ofNat 64 8) (BinOp.apply .add .W64

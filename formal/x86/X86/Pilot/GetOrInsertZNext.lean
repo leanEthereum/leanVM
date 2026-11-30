@@ -61,7 +61,7 @@ theorem zNext {k : Nat} {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Na
     (hf.word fun j hj => hGk 72 8 (by decide) j hj).trans hZ.w72,
     (hf.word fun j hj => hGk 80 8 (by decide) j hj).trans hZ.w80, hZ.p0,
     ⟨hZ.fresh.1, hZ.fresh.2.1, hZ.fresh.2.2.1.of_kept hk', hZ.fresh.2.2.2⟩,
-    ⟨by rw [hlv]; exact hZ.adds.1, fun q hq => (hlv q).trans (hZ.adds.2 q hq)⟩, fun j hj => ?_,
+    ⟨by rw [hlv]; exact hZ.adds.1, fun q hq => (hlv q).trans (hZ.adds.2 q hq), hZ.adds.3⟩, fun j hj => ?_,
     (hZ.frame.trans hf).mono fun q hq => ?_⟩
   · rw [show reg st'.data .rax = _ from reg_of hm' z1]
     refine (eval_ptr (r := 2) rfl 24).trans ?_

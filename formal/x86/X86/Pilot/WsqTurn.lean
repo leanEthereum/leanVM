@@ -121,7 +121,7 @@ theorem retLeaf {k : Nat} {m : MachineData} (hpre : Pre m) {d : Nat} (hd : blOf 
   · obtain rfl : d' = d := by rw [← Nat.log2_two_pow (n := d'), ← hd', hd, Nat.log2_two_pow]
     refine ⟨?_, ?_, by rw [hres]; exact hlen, fun h => absurd h (by omega), fun _ => ⟨by rw [hblk]; exact hfx.q0,
       by rw [hblk]; exact hfx.al, by rw [hblk]; exact ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm'.kept hwf), hF.2.2.2⟩,
-      by rw [hblk]; exact ⟨by rw [hlv]; exact hfx.adds.1, fun a ha => by rw [hlv]; exact hfx.adds.2 a ha⟩,
+      by rw [hblk]; exact ⟨by rw [hlv]; exact hfx.adds.1, fun a ha => by rw [hlv]; exact hfx.adds.2 a ha, hfx.adds.3⟩,
       fun t ht => by rw [hblk, hdone t ht, hres]⟩, by rw [hres, spongeOf_congr hfx.n4 hself]⟩
     · rw [← add_ofNat_zero (outOf m), hwo 0 (by decide), a12, hld 16 (by decide)]
       exact hfx.cf.word_at (by simp [ws])

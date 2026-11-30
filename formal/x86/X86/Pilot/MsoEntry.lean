@@ -177,7 +177,7 @@ theorem afterFE {m d d' : MachineData} (h : Pre m) (ha : AtCall m d) (hsp : rspO
     · revert hx; range_omega
   · obtain ⟨q0, qa, hF, -, hadd⟩ := hqn h0
     refine ⟨q0, qa, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩,
-      ⟨hadd.1, fun a ha' => (hadd.2 a ha').trans (hl a)⟩⟩
+      ⟨hadd.1, fun a ha' => (hadd.2 a ha').trans (hl a), (hl _).symm.trans hadd.3⟩⟩
     rcases hm : m.dmem.get? (q + BitVec.ofNat 64 i) with _ | x
     · rfl
     · have := hk _ (by rw [hm]; rfl)

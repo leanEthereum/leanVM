@@ -206,7 +206,7 @@ theorem fromD {k : Nat} (hp : Placed code k) {m : MachineData} (h : Pre m) {p : 
       (hreg _ _ h131).trans (eval_ptr rfl 16), (hreg _ _ h141).trans hD.r14, ?_, (hreg _ _ hbp1).trans hD.rbp,
       (hreg _ _ hsp1).trans (eval_ptr rfl 8), (hf.word fun _ _ h => h).trans hD.cap,
       (hf.word fun _ _ h => h).trans hD.ptr, hp0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hA.1, fun q hq => (hlv q).trans (hA.2 q hq)⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
+      ⟨by rw [hlv]; exact hA.1, fun q hq => (hlv q).trans (hA.2 q hq), hA.3⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
       (hD.o.f.trans hf).mono fun q hq => hq.elim id False.elim, hD.o.cf.keep hf (fun _ _ _ _ h => h) hm'.df hk'⟩
     · rw [hreg _ _ hcx1]
       show BinOp.apply .add .W64 ((Sym.load 0 24 8).eval ED)

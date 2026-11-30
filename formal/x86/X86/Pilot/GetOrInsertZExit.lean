@@ -178,7 +178,7 @@ theorem zExit {k : Nat} {m : MachineData} (hpre : Pre m) {Q : BitVec 64} {i : Na
     by rw [hWH 16 (by decide), y12]; exact hZ.r12,
     (hf.word fun j hj => XZ_H N hi hj).trans (hdr_FZ hpre N hZ.frame (by decide)), hZ.p0,
     ⟨hZ.fresh.1, hZ.fresh.2.1, hZ.fresh.2.2.1.of_kept hk', hZ.fresh.2.2.2⟩,
-    ⟨by rw [hlv]; exact hZ.adds.1, fun q hq => (hlv q).trans (hZ.adds.2 q hq)⟩,
+    ⟨by rw [hlv]; exact hZ.adds.1, fun q hq => (hlv q).trans (hZ.adds.2 q hq), hZ.adds.3⟩,
     fun j hj => .inl (htag j hj), fun j hj => ?_, (hZ.frame.trans hf).mono fun q hq => ?_⟩
   · refine hZ.cf.walk hm' hwf y15 (r := 0) (sz := 176) rfl rfl fun q hq hne b sz' hb => ?_
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq

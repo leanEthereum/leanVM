@@ -269,7 +269,8 @@ theorem stepW {k : Nat} (hp : Placed code k) (hwa : Spec (Labels.label KWordAt.w
       rw [hdi1] at e0
       rw [hdi1, a80] at b0' b16 bF bA b4 bfr
       have hl : ∀ q, live st1.data.dmem q = live m.dmem q := live_eq hfm1 (base_out hs)
-      refine ⟨e0, b0', b16, KWordAt.fresh_of hk1 bF, ⟨bA.1, fun q hq => (bA.2 q hq).trans (hl q)⟩, b4,
+      refine ⟨e0, b0', b16, KWordAt.fresh_of hk1 bF, ⟨bA.1, fun q hq => (bA.2 q hq).trans (hl q),
+          (hl _).symm.trans bA.3⟩, b4,
         (hfw1.trans (bfr.mono fun q h => ?_)).mono fun q h => h.elim (fun h => .inr (.inr h)) id⟩
       rcases h with h | h | h | h
       · exact .inr (.inr (hOW q h))

@@ -155,7 +155,7 @@ theorem after1 {k : Nat} {m : MachineData} (hpre : Pre m) {p : BitVec 64} {i : N
   · have hlv : ∀ q, live d.dmem q = live st.data.dmem q := live_eq hf fun j hj hx => by
       rw [toNat_add_ofNat _ _ (by omega)] at hx
       omega
-    exact ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq)⟩
+    exact ⟨by rw [hlv]; exact hH.adds.1, fun q hq => (hlv q).trans (hH.adds.2 q hq), hH.adds.3⟩
   · intro q h1 h2 hx
     omega
   · intro j hj

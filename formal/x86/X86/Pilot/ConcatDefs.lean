@@ -114,8 +114,8 @@ theorem Blk.keep {m : MachineData} {b : BitVec 64} {d d' : DataMem} (h : Blk m b
   refine ⟨fun h0 => ?_, fun h0 => ?_⟩
   · obtain ⟨h1, h2⟩ := h.z h0
     exact ⟨h1, fun q => (hl q).trans (h2 q)⟩
-  · obtain ⟨h1, h2, ⟨f1, f2, f3, f4⟩, a1, a2⟩ := h.nz h0
-    exact ⟨h1, h2, ⟨f1, f2, f3.of_kept hk, f4⟩, by rw [hl]; exact a1, fun q hq => (hl q).trans (a2 q hq)⟩
+  · obtain ⟨h1, h2, ⟨f1, f2, f3, f4⟩, a1, a2, a3⟩ := h.nz h0
+    exact ⟨h1, h2, ⟨f1, f2, f3.of_kept hk, f4⟩, by rw [hl]; exact a1, fun q hq => (hl q).trans (a2 q hq), a3⟩
 
 end
 

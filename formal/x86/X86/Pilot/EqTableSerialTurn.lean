@@ -178,7 +178,7 @@ theorem afterI {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i t :
   rw [s18] at w18
   rw [s28] at w28
   refine ⟨⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hc.adds.1, fun a ha => (hlv a).trans (hc.adds.2 a ha)⟩, ?_, ?_, ?_,
+    ⟨by rw [hlv]; exact hc.adds.1, fun a ha => (hlv a).trans (hc.adds.2 a ha), hc.adds.3⟩, ?_, ?_, ?_,
     (hc.frame.trans hf).mono fun a ha => ?_, fun j hj => ?_,
     hc.cf.walk hm' hwf sww (r := 0) (sz := 56) rfl rfl fun qq hq hne b sz' hbq => ?_⟩
   · have h := hout 0 (by decide)

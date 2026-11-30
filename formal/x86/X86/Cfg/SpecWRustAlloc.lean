@@ -219,7 +219,7 @@ theorem specWX {k : Nat} (hp : Placed code k)
         rw [hsi1'] at this
         exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero this))
       · rw [hax, hd3]
-        exact ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩
+        exact ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q), (hlive1 _).symm.trans hadd.3⟩
       · rw [hax, hd3]
         refine (hf1.trans hfr).mono fun q h => ?_
         rcases h with h | ((h | h) | h | h)

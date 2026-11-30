@@ -161,7 +161,7 @@ theorem back {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat
     hI.cf.walk hm' hwf hww0 (r := 0) (sz := 88) rfl rfl fun a ha hne b sz' hb => ?_,
     (hRw 16 (by decide)).trans hI.l16, (hRw 24 (by decide)).trans hI.l24, (hRw 32 (by decide)).trans hI.l32,
     hI.q0, hI.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha)⟩,
+    ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha), hI.adds.3⟩,
     slots hpre hA hwf hm' hw0 hw8 hr0 (hf.mono fun a h => .inr (.inl h)),
     (hI.frame.trans hf).mono fun a h => h.elim id fun h => .inl (h.widen (by omega) hF.1 (by decide))⟩,
     hpc', ?_⟩
@@ -277,7 +277,7 @@ theorem exit {k : Nat} {m : MachineData} (hpre : Pre m) {q : BitVec 64} {i : Nat
   refine ⟨?_, by rw [hWo 16 (by decide), hl16]; exact hI.r14, ?_, fun h => absurd h (by omega),
     fun _ => ⟨hI.q0, hI.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
       fun t ht => slots hpre hA hwf hm' hs0 hs8 hr1 hf t (by omega),
-      ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha)⟩⟩,
+      ⟨by rw [hlv]; exact hI.adds.1, fun a ha => (hlv a).trans (hI.adds.2 a ha), hI.adds.3⟩⟩,
     (hI.frame.trans hf).mono fun a ha => ?_,
     exit_saved hm' rfl hRm1 hpop1 (fun p hp => ?_) (fun r hr hr' => ?_), hk.trans hk', hm'.df.trans hI.cf.df⟩
   · have h := hWo 0 (by decide)

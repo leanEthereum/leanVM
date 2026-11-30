@@ -133,7 +133,8 @@ theorem rCall {k : Nat} (hp : Placed code k)
     hcf2.walk hm3 hwfB hwwB (r := 0) (sz := 144) rfl rfl fun q hq hne => ?_,
     by rw [hW3 24 (by decide), hl24]; exact hcnt, by rw [hW3 32 (by decide), hl32]; rfl, hp0,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
+    ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq),
+        hadd.3⟩, fun t ht => absurd ht (Nat.not_lt_zero _),
     (hfr.trans hfB).mono fun q hq => ?_⟩
   · show BinOp.apply .add .W64 (BitVec.ofNat 64 32) (reg st2.data .r15) = _
     simp only [BinOp.apply, low_W64, ext_W64]

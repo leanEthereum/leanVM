@@ -105,7 +105,8 @@ theorem afterRustAlloc {fr : Nat} {m d d' : MachineData} (h : RStk fr m) (hsp : 
     revert hr
     range_omega
   rw [eW] at hfr
-  refine ⟨h0, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, hal, ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hl q)⟩,
+  refine ⟨h0, ⟨hF.1, fun i hi => ?_, hF.2.2.1, hF.2.2.2⟩, hal, ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hl q),
+      (hl _).symm.trans hadd.3⟩,
     (hf.trans hfr).mono fun q hq => ?_, hfr, hsv⟩
   · rcases hm : m.dmem.get? (reg d' .rax + BitVec.ofNat 64 i) with _ | x
     · rfl

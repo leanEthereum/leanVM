@@ -13,12 +13,12 @@ What the contracts give:
   of no bytes.
 - `free` of null keeps it (`r0_freeNull`); `free` of a live block keeps it only if no other entry lies inside the
   block (`r0_free`, hypothesis `hin`): the contract unmaps the block's bytes and keeps every other entry.
-- `realloc` with a nonnull old block keeps it under the same hypothesis on the old block (`r0_realloc`). With a null
-  old block the contract leaves the entry at address 0 unconstrained.
+- `realloc` with a nonnull old block keeps it under the same hypothesis on the old block (`r0_realloc`); with a null
+  old block it is `malloc` (`r0_reallocNull`: the null address is never live, `AllocModel.live_null`).
 
-`RegInv` (every live block's first byte and its bytes data memory, no other entry inside it) implies `R0` and holds
-the missing fact; it is kept by the three allocations at nonzero size, by `free`, and by `realloc` of a nonnull block
-(`regInv_malloc`, ..., `regInv_realloc`).
+`Alloc.RegInv` (every live block's first byte and its bytes data memory, no other entry inside it; the end statement
+assumes it at its entry) implies `R0` and holds the missing fact; it is kept by the three allocations at nonzero size,
+by `free`, and by `realloc` (`regInv_malloc`, ..., `regInv_realloc'`).
 -/
 
 namespace X86.Pilot.Reg0Alloc
@@ -88,15 +88,10 @@ variable [AllocModel]
 /-- No registry entry at a byte that is not data memory. -/
 def R0 (d : DataMem) : Prop := ∀ q, d.get? q = none → live d q = none
 
-/-- Every live block's first byte and bytes data memory, and no other entry inside it. -/
-def RegInv (d : DataMem) : Prop :=
-  ∀ p n, live d p = some n →
-    (d.get? p).isSome ∧ Mapped d p n ∧ ∀ q, q ≠ p → InRange p n q → live d q = none
-
-/-- Under `RegInv`, two distinct live blocks share no byte. -/
-theorem RegInv.apart {d : DataMem} (h : RegInv d) {p p' : BitVec 64} {n n' : Nat} (hp : live d p = some n)
-    (hp' : live d p' = some n') (hne : p ≠ p') {x : BitVec 64} (hx : InRange p n x) (hx' : InRange p' n' x) :
-    False := by
+/-- Under `RegInv` (`Alloc.RegInv`), two distinct live blocks share no byte. -/
+theorem _root_.X86.Alloc.RegInv.apart {d : DataMem} (h : RegInv d) {p p' : BitVec 64} {n n' : Nat}
+    (hp : live d p = some n) (hp' : live d p' = some n') (hne : p ≠ p') {x : BitVec 64} (hx : InRange p n x)
+    (hx' : InRange p' n' x) : False := by
   rcases inter hx hx' with h1 | h1
   · have := (h p n hp).2.2 p' (Ne.symm hne) h1
     rw [hp'] at this
@@ -105,7 +100,7 @@ theorem RegInv.apart {d : DataMem} (h : RegInv d) {p p' : BitVec 64} {n n' : Nat
     rw [hp] at this
     exact Option.some_ne_none _ this
 
-theorem RegInv.r0 {d : DataMem} (h : RegInv d) : R0 d := by
+theorem _root_.X86.Alloc.RegInv.r0 {d : DataMem} (h : RegInv d) : R0 d := by
   intro q hq
   cases e : live d q with
   | none => rfl
@@ -182,7 +177,7 @@ theorem r0_realloc {m m' : MachineData} (h : R0 m.dmem) (hpre : ReallocPre m) (h
   by_cases hr : reg m' .rax = 0
   · obtain ⟨hs, -, hso⟩ := hp.1 hr
     exact r0_same h hs (kept_of_false hso.2.1)
-  obtain ⟨-, hM, -, -, -, -, -, hla, hgone, hkp, -, hso⟩ := hp.2 hr
+  obtain ⟨-, hM, -, -, -, -, -, hla, hgone, hkp, -, hso, -⟩ := hp.2 hr
   intro q hq
   by_cases ea : q = reg m' .rax
   · subst ea
@@ -197,6 +192,28 @@ theorem r0_realloc {m m' : MachineData} (h : R0 m.dmem) (hpre : ReallocPre m) (h
   by_cases hrq : InRange (reg m .rdi) (oldOf m) q
   · exact hin q ed hrq
   · exact h q (kept_of_out hso.2.1 hrq hq)
+
+/-- `realloc` of null keeps `R0`: it is `malloc` of a nonzero size, the null address never live. -/
+theorem r0_reallocNull {m m' : MachineData} (h : R0 m.dmem) (hpre : ReallocPre m) (hp : ReallocPost m m')
+    (hz : reg m .rdi = 0) : R0 m'.dmem := by
+  obtain ⟨-, hsz, -⟩ := hpre
+  by_cases hr : reg m' .rax = 0
+  · obtain ⟨hs, -, hso⟩ := hp.1 hr
+    exact r0_same h hs (kept_of_false hso.2.1)
+  have hO : oldOf m = 0 := by unfold oldOf; rw [hz, live_null]; rfl
+  obtain ⟨-, hM, -, -, -, -, -, -, -, hkp, -, hso, -⟩ := hp.2 hr
+  rw [hO] at hso
+  have hS : (reg m .rsi).toNat ≠ 0 := fun h0 => hsz (BitVec.eq_of_toNat_eq (by rw [h0]; rfl))
+  intro q hq
+  by_cases ea : q = reg m' .rax
+  · subst ea
+    have := start_of_mapped hM hS
+    rw [hq] at this
+    exact absurd this (by decide)
+  by_cases ed : q = reg m .rdi
+  · rw [ed, hz]; exact live_null _
+  rw [hkp q ed ea]
+  exact h q (kept_of_out hso.2.1 (fun h => Nat.not_lt_zero _ h) hq)
 
 end
 

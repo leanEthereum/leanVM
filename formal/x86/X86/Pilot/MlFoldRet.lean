@@ -27,7 +27,7 @@ theorem Heap.step {m d d' : MachineData} {blk : BitVec 64} (h : Heap m blk d) {X
     exact ⟨h8, fun q => (hl q).trans (hS q)⟩
   · obtain ⟨h0, h16, hF, hA⟩ := h.h1 hc
     exact ⟨h0, h16, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk, hF.2.2.2⟩, ⟨by rw [hl]; exact hA.1,
-      fun q hq => (hl q).trans (hA.2 q hq)⟩⟩
+      fun q hq => (hl q).trans (hA.2 q hq), hA.3⟩⟩
 
 omit [AllocModel] in
 theorem len_le_cap (m : MachineData) : lenOf m ≤ capOf m := by

@@ -28,7 +28,7 @@ contracts fix, with their program theorems: `execute_scalars` (in progress, `Exe
 (`fieldMul`), `add_term` (`constraintsAddTerm`), `add_product` (`formAddProduct`), `grow_amortized` (`Grow_amortized_2`,
 `GrowNNProgram`), `grow_one` (`growOne_12`), `__rust_alloc` (`rustAlloc`), `memcpy` (`memcpy`), the drop glue of
 `Trace` (`dropFields_12`) and of `Layout` (`dropCall_layout`), libc's `malloc` and `free`, and the pool's `dispatch`
-of `run_blocks` (`New_call_7`, under `EndStatement.PoolContract`; no task contract yet).
+of `run_blocks` (`New_call_7`, under `DispatchKit.DispatchSpec`, from `End.PoolContractK`; no task contract yet).
 
 `prove2Calls` discharges `Prove2Calls.Calls` (the proved callees) by their program theorems; `prove2OfStepsC` is the
 contract from the steps left (`Prove2StepsC.StepsC`: `execute_scalars`' call step, `ExecOk`'s walk being

@@ -150,7 +150,7 @@ theorem mid {k : Nat} (hp : Placed code k) (hpu : Spec (Labels.label pushL) STPu
     refine ⟨hsp4, hcx4, (hm4.regs .rdi _ hdiC).trans h15, (hm4.regs .rsi _ hsiC).trans h14,
       (hm4.regs .rdx _ hdxC).trans hbx, hm4.df.trans (hcf3.df.trans hs.df), hent, hp0, h16,
       ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm4.kept hwfC), hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩, ?_, ?_,
+      ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩, ?_, ?_,
       (hfr.trans hfC).mono fun q hq => ?_, hk4⟩
     · have h := hpC 0 (by decide)
       rw [BitVec.add_zero] at h

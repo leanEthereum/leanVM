@@ -247,7 +247,7 @@ theorem callStep {k : Nat} (hp : Placed code k) (hmul : Spec (Labels.label mulL)
       rw [hd2]
       exact live_eq hf1 (fun j hj hx => not_inRange_of_apart (hRG.mono (by omega) (Nat.le_refl _)).symm base_nw
         (hRn.mono (by omega)) hj hx) a
-    exact ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha)⟩
+    exact ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha), hH.adds.3⟩
   · have hF := hH.fresh
     have hFn := hF.1
     have aqR : Apart q (16 * nOf m) (R 96 m) 104 :=
@@ -398,7 +398,7 @@ theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
       hcf.walk hm' hwf hww0 (r := 0) (sz := 104) rfl rfl fun a ha hne b sz' hb => ?_,
       (hRw 16 (by decide)).trans hH.l16, (hRw 24 (by decide)).trans hH.l24, (hRw 32 (by decide)).trans hH.l32,
       hH.q0, hH.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
-      ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha)⟩,
+      ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha), hH.adds.3⟩,
       slots _ st' (fun _ => False) hm' hw0 hw8 hr0 (hf.mono fun a h => .inr h) (fun _ _ _ _ h => h),
       (hH.frame.trans hf).mono fun a h => h.elim id fun h => .inl (h.widen (by omega) hF.1 (by decide))⟩
     · rw [show reg st'.data .r14 = _ from hm'.regs .r14 _ h140]
@@ -454,7 +454,7 @@ theorem slotStep {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m)
     refine ⟨?_, by rw [hWo 16 (by decide), hl16, hL 32 (by decide)]; exact hH.l32, fun h => absurd h (by omega),
       fun _ => ⟨hH.q0, hH.al, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk', hF.2.2.2⟩,
         fun t ht => slots _ st' _ hm' hw10 hw18 hr1 hf (fun t' ht' j hj hx => ?_) t (by omega),
-        ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha)⟩⟩,
+        ⟨by rw [hlv]; exact hH.adds.1, fun a ha => (hlv a).trans (hH.adds.2 a ha), hH.adds.3⟩⟩,
       (hH.frame.trans hf).mono fun a ha => ?_,
       exit_saved hm' rfl hRm1 hpop1 (fun p hp => ?_) (fun r hr hr' => ?_), hk.trans hk', hm'.df.trans hcf.df⟩
     · have h := hWo 0 (by decide)
@@ -591,7 +591,7 @@ theorem mallocStep {k : Nat} (hp : Placed code k)
     by rw [hW3 16 (by decide), hw16]; rfl, by rw [hW3 24 (by decide), hw24]; exact hbx2,
     by rw [hW3 32 (by decide), hw32]; exact hbx2, hp0, h16,
     ⟨hF.1, hF.2.1, hF.2.2.1.of_kept hk3, hF.2.2.2⟩,
-    ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha)⟩, fun t ht => absurd ht (by omega),
+    ⟨by rw [hlv]; exact hadd.1, fun a ha => (hlv a).trans (hadd.2 a ha), hadd.3⟩, fun t ht => absurd ht (by omega),
     (hfr.trans hfB).mono fun a ha => ?_⟩
   · unfold nOf
     rw [Nat.sub_zero, BitVec.ofNat_toNat, BitVec.setWidth_eq]

@@ -286,7 +286,7 @@ theorem allocStep {k : Nat} (hp : Placed code k)
     (k4 .rbp (by simp)).trans ((kR .rbp rfl (by simp)).trans hc.rbp), by rw [hd4]; exact cf3.words,
     hm4.df.trans cf3.df, by rw [hd4]; exact cf3.kept, fun h => absurd h hn, fun _ => ⟨⟨hF.1, hF.2.1,
       by rw [hd4]; exact hF.2.2.1.of_kept (hk2.trans hsv3.2.1), hF.2.2.2⟩, ?_, ⟨by rw [hl]; exact hadd.1,
-      fun a ha => (hl a).trans (hadd.2 a ha)⟩, by rw [hd4, hby, hpt2]⟩, ?_⟩
+      fun a ha => (hl a).trans (hadd.2 a ha), hadd.3⟩, by rw [hd4, hby, hpt2]⟩, ?_⟩
   · refine (reg_of hm4 m15).trans ?_
     show reg st3.data .rbx = capW m
     rw [kR .rbx rfl (by simp), hc.rbx]

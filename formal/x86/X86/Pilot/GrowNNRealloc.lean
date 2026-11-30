@@ -112,7 +112,7 @@ theorem realloc_pathNN {k : Nat} (hrl : Spec (Labels.label "realloc") ReallocPre
     · exact .inl h
     · exact .inr (hfr q h)
   · intro h0
-    obtain ⟨hnw, hmp, hap, h16, hcp, hpast, hgone, hlv, hlvp, hlvq, hfr2, hsv2⟩ := hok2 h0
+    obtain ⟨hnw, hmp, hap, h16, hcp, hpast, hgone, hlv, hlvp, hlvq, hfr2, hsv2, -⟩ := hok2 h0
     rw [hnew] at hnw hmp hap hcp hpast hgone hlv hfr2
     rw [hold] at hcp hpast hgone hfr2 hsv2
     rw [hdi1'] at hcp hpast hgone hlvp hlvq hfr2 hsv2
@@ -248,7 +248,8 @@ theorem toBNN {k : Nat} (hpm : Spec (Labels.label "posix_memalign") PosixMemalig
     have hWm : ∀ q, InRange (W m) (stack + 48) q → (m.dmem.get? q).isSome := fun q h =>
       w_mapped hpre q (h.mono (by omega))
     refine ⟨hp0, ⟨hF.1, fun i hi => none_back hWm hfW hk1 (hF.2.1 i hi), hF.2.2.1, hF.2.2.2⟩, ?_,
-      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q)⟩, (hfW.trans hfr).mono fun q h => ?_⟩
+      ⟨hadd.1, fun q hq => (hadd.2 q hq).trans (hlive1 q),
+          (hlive1 _).symm.trans hadd.3⟩, (hfW.trans hfr).mono fun q h => ?_⟩
     · have := hal (hsi1' ▸ hpw) (hsi1' ▸ h8)
       rw [hsi1'] at this
       exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans hdv (Nat.dvd_of_mod_eq_zero this))

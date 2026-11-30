@@ -225,7 +225,7 @@ theorem spec {k : Nat} (hp : Placed code k)
     rw [hb8]
     refine ⟨?_, by rw [hWB 16 (by decide), hwo16]; exact hbx2, fun h => absurd h hn,
       fun _ => ⟨hp0, ⟨hF.1, hF.2.1, hF.2.2.1.of_kept (hm3.kept hwfB), hF.2.2.2⟩, fun i hi => ?_,
-        ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq)⟩⟩,
+        ⟨by rw [hlv]; exact hadd.1, fun q hq => (hlv q).trans (hadd.2 q hq), hadd.3⟩⟩,
       (hfr.trans hfB).mono fun q hq => ?_,
       exit_saved hm3 rfl hRm2 hpopB (fun p hp => ?_) (fun q hq hn => ?_), hk2.trans (hm3.kept hwfB),
       hm3.df.trans hcf2.df⟩

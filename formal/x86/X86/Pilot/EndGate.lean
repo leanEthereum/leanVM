@@ -158,6 +158,33 @@ noncomputable def gateState (gb input : List UInt8) (cap : Nat) : MachineData wh
 theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = n := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]
 
+/-- The registry's byte is not data memory in the gate's state: no block is live. -/
+theorem gate_live (gb input : List UInt8) (cap : Nat) (hg : gb.length ≤ 4294967296) (hi : input.length ≤ 4294967296)
+    (hc : cap ≤ 4294967296) (p : BitVec 64) : AllocModel.live (gateState gb input cap).dmem p = none := by
+  have hl := imgW_len
+  have hb := base_toNat
+  have e1 : (imgW (mem0 gb input cap)).get? 0x20000#64 = (mem0 gb input cap).get? 0x20000#64 := by
+    unfold imgW
+    refine writeBytes_out _ _ _ _ (by omega) ?_
+    unfold InRange
+    bv_omega
+  have e2 : (mem0 gb input cap).get? 0x20000#64 = (memB gb cap).get? 0x20000#64 :=
+    writeBytes_out input _ _ _ (by omega) (by unfold InRange; bv_omega)
+  have e3 : (memB gb cap).get? 0x20000#64 = (memA cap).get? 0x20000#64 :=
+    writeBytes_out gb _ _ _ (by omega) (by unfold InRange; bv_omega)
+  have n1 : ¬ InRange (BitVec.ofNat 64 8796093022208) cap 0x20000#64 := by unfold InRange; bv_omega
+  have n2 : ¬ InRange (BitVec.ofNat 64 stkA) 4194312 0x20000#64 := by
+    show ¬ InRange (BitVec.ofNat 64 1099507433480) 4194312 0x20000#64
+    unfold InRange
+    bv_omega
+  have e4 : (memA cap).get? 0x20000#64 = none := by
+    unfold memA
+    rw [fill_get _ _ _ cap (by omega), ite_eq_right n1, fill_get _ _ _ 4194312 (by omega), ite_eq_right n2]
+    simp
+  have hr : (gateState gb input cap).dmem.get? regB = none := e1.trans (e2.trans (e3.trans e4))
+  show (if _ then _ else _) = _
+  exact ite_eq_right fun h => by rw [hr] at h; exact nomatch h.1
+
 theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length ≤ 2 ^ 32) (input : List UInt8)
     (hi : input.length ≤ 2 ^ 32) (cap : Nat) (hc : cap ≤ 2 ^ 32) :
     Args T stackBytes (gateState T.guestBytes input cap) ∧ inputOf (gateState T.guestBytes input cap) = input ∧
@@ -208,7 +235,7 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
     fun h => h
   refine ⟨⟨?_, hrsi, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_,
     labels_low, by simp only [Nat.reducePow]; omega, by rw [hrcx]; simp only [Nat.reducePow]; omega,
-    by rw [hr9]; simp only [Nat.reducePow]; omega⟩, ?_, hr9⟩
+    by rw [hr9]; simp only [Nat.reducePow]; omega, ?_⟩, ?_, hr9⟩
   · rw [hrdi]; exact hgu
   · rw [hrdx, hrcx]; exact Mapped.of_bytesAt hin
   · rw [hr8, hr9]; exact hout
@@ -235,6 +262,9 @@ theorem args_gate (T : Target) (hT : T.image = image) (hg : T.guestBytes.length 
   · rw [hT, hwin, hS]; exact image_apart _ _ (.inl (by rw [tS]; omega))
   · rw [hT, hbase, hsize]; exact image_apart _ _ (.inr (by rw [tB]; omega))
   · rw [hT, hr8, hr9]; exact image_apart _ _ (.inl (by rw [tO]; omega))
+  · intro p n hp
+    rw [gate_live T.guestBytes input cap hg hi hc] at hp
+    exact nomatch hp
   · show bytesOf _ (reg _ .rdx) (reg _ .rcx).toNat = input
     rw [hrdx, hrcx]
     exact bytesOf_of_bytesAt hin
