@@ -10,11 +10,12 @@
     At a memory holding the Model's `Form`s the budget is their `vfCost` (`CloneFormsBudB.budget_eq`), below `2 ^ 30`
     for every vector `build_layout` clones (`BoolB1eFits.cloneFormsFits`, `cloneColFits`).
   * `extendTrustedB`, `extendTrustedW`: `Vec<BusBlock>::extend_trusted` (176) with no abort,
-    `ExtendTrustedKeepT.PostKT` (the old `BusBlock`s' coordinates kept) under `Fits` of
+    `ExtendTrustedBParts.PostKB` (the old `BusBlock`s' coordinates kept, `reserve`'s capacity step) under `Fits` of
     `ExtendTrustedBParts.etBudget` (read at entry: `reserve`'s `reserveBudget 48` and each source's clone) and the
     closure's captures `Placed`, and its heap use that budget; over `cloneFormsW` and `BoolB1a.reserveBusBlockW`. At
-    `build_layout`'s calls, with its capacity bound (`BuildLayoutBudB.capB`), the budget is at most `rsvK k` and the
-    table's `pushC` or `pullC` (`CloneFormsBudB.srcB_eq`), below `2 ^ 30` (`BoolB1eFits.extendTrustedFits`).
+    `build_layout`'s calls the budget is below `2 ^ 30` (`BoolB1eFits.etBudget_lt`): the capacity at most `capB k`,
+    kept table by table by the post's step (`CloneFormsBudB.capStep_capB`), and the sources' clones the table's
+    `pushC` or `pullC` (`CloneFormsBudB.srcsB_eq`).
   * `tablesBF`: `tables` (175) with no abort and the Model's values, at every heap end `e₀.lowerHeap h` below an `e₀`
     whose heap ends at `HEAP_END` (`hend`, which the functional proof needs): `BoolB1e16.tablesW` (`TablesBaseT.PostT`
     and its heap use, at the lower end) with `LayoutP8P5m.tablesF`'s `TablesT.PostF` (each `Table` the
@@ -74,7 +75,7 @@ theorem extendTrustedB :
 theorem extendTrustedW :
     HoldsT env (liftProg fns) Idx.Alloc.Vec.VecBusBlock.ExtendTrustedMapIterVecFH61757d77
       Needs.Alloc.Vec.VecBusBlock.ExtendTrustedMapIterVecFH61757d77 (ExtendTrustedB.PreB env)
-      (fun regs m r' m' => ExtendTrustedKeepT.PostKT env regs m r' m' ∧
+      (fun regs m r' m' => ExtendTrustedBParts.PostKB env regs m r' m' ∧
         (env.next m').toNat ≤ (env.next m).toNat + ExtendTrustedBParts.etBudget regs m)
       ExtendTrustedT.OutT :=
   ExtendTrustedB.within (extendTrustedB env hnext hdc) fun hE => extendTrustedB (env.lowerHeap hE) hnext hdc

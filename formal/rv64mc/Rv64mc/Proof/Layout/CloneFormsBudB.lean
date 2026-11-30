@@ -5,11 +5,12 @@
   Model's `Form`s is `BuildLayoutBudB.vfCost` of them: per `Form` its terms' block `40 len + 7` and per term its
   monomial's `8 len + 7`, and the result's block `24 n + 7`. So a caller that knows which `Form`s it clones (as
   `build_layout` does, from `Model.tablesRust`) bounds the budget by the Model's numbers (`BoolB1eFits`); so does
-  `extend_trusted`'s per-source charge (`srcB_eq`).
+  `extend_trusted`'s per-source charge (`srcB_eq`) and their sum (`srcsB_eq`). `capStep_capB` is `capB_step` at
+  `extend_trusted`'s post.
 
   ## Main results
 
-  * `termsBudget_eq`, `formBudget_eq`, `formsBudget_eq`, `budget_eq`, `srcB_eq`
+  * `termsBudget_eq`, `formBudget_eq`, `formsBudget_eq`, `budget_eq`, `srcB_eq`, `srcsB_eq`, `capStep_capB`
 -/
 
 import Rv64mc.Proof.Layout.FormSizeB
@@ -71,6 +72,23 @@ theorem srcB_eq {lo hi s : Word} {m : MachineState} {fs : List Form}
     ExtendTrustedBParts.srcB m s = vfCost fs := by
   unfold ExtendTrustedBParts.srcB vfCost
   rw [hn, formsBudget_eq h]
+
+/-- **`extend_trusted`'s clones of all its sources** (`ExtendTrustedBParts.srcsB`), each source `i` a `Vec<Form>`
+    holding `vs[i]`, are `Σ vfCost` of them. -/
+theorem srcsB_eq {lo hi b : Word} {m : MachineState} {vs : List (List Form)}
+    (h : ∀ i (hv : i < vs.length), ElemsAt 24 (FormIn lo hi) m (vecPtr m (b + BitVec.ofNat 64 (24 * i))) vs[i] ∧
+      (vecLen m (b + BitVec.ofNat 64 (24 * i))).toNat = vs[i].length) :
+    ExtendTrustedBParts.srcsB m b vs.length = (vs.map vfCost).sum :=
+  sum_range_eq rfl fun s hs => srcB_eq (h s hs).1 (h s hs).2
+
+/-- **`reserve`'s capacity step in `extend_trusted`'s post keeps `capB`** (`BuildLayoutBudB.capB_step`): from a
+    capacity at most `capB k`, with the length and the count at most `56`, the capacity at return is at most
+    `capB (k + 1)`. -/
+theorem capStep_capB {regs : Reg → Word} {m : MachineState} {c : Word} {k : Nat}
+    (hs : ExtendTrustedBParts.CapStep regs m c) (hc : (vecCap m (regs .x10)).toNat ≤ BuildLayoutBudB.capB k)
+    (hl : (vecLen m (regs .x10)).toNat + ExtendTrustedT.cnt regs m ≤ 56) : c.toNat ≤ BuildLayoutBudB.capB (k + 1) := by
+  unfold ExtendTrustedBParts.CapStep at hs
+  exact BuildLayoutBudB.capB_step hs hc hl
 
 end Rv64mc.Proof.Layout.CloneFormsBudB
 

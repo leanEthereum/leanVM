@@ -6,16 +6,17 @@
   of the header and the count) and each source `Vec<Form>`'s clone (`srcB`, `FormSizeB.cloneFormsBudget` of its
   buffer and length). The clone reads its source after `reserve` and the earlier clones and stores; the frame keeps
   the source's header and footprint (`src_keep`), and the budget reads only there (`formsBudget_congr`), so each
-  clone's charge is the entry's `srcB` (`clone_budget`). `bodyB` is `ExtendTrustedKeepT.body` with a bound
-  `NEXT ≤ N` at its entry passed on to the loop's head.
+  clone's charge is the entry's `srcB` (`clone_budget`). `PostKB` adds `reserve`'s capacity step to
+  `ExtendTrustedKeepT.PostKT` (`exitB`, `ExtendTrustedKeepT.exit` with it). `bodyB` is `ExtendTrustedKeepT.body`
+  with a bound `NEXT ≤ N` at its entry passed on to the loop's head.
 
   ## Main definitions
 
-  * `srcB`, `srcsB`, `rsvE`, `etBudget`
+  * `srcB`, `srcsB`, `rsvE`, `etBudget`, `CapStep`, `PostKB`
 
   ## Main results
 
-  * `srcsB_succ`, `srcsB_mono`, `formsBudget_congr`, `src_keep`, `clone_budget`, `bodyB`
+  * `srcsB_succ`, `srcsB_mono`, `formsBudget_congr`, `src_keep`, `clone_budget`, `exitB`, `bodyB`
 -/
 
 import Rv64mc.Proof.Layout.ExtendTrustedKeepT
@@ -36,8 +37,8 @@ open Rv64mc.Proof.Layout.CloneFormsT (es)
 open Rv64mc.Proof.Layout.SpecExtendFormT (keepF)
 open Rv64mc.Proof.Layout.PairT (Apart)
 open Rv64mc.Proof.Layout.ExtendTrustedT (cnt InFoot Args Buf MInv LRegs LInv XRegs OutT bufHi blk_mem
-  VecFormT.foot_lt)
-open Rv64mc.Proof.Layout.ExtendTrustedKeepT (KW LInvK PostKT exit)
+  VecFormT.foot_lt exit_post)
+open Rv64mc.Proof.Layout.ExtendTrustedKeepT (KW Kept LInvK PostKT kept_exit)
 open Rv64mc.Gen.Alloc.Vec.VecBusBlock.ExtendTrustedMapIterVecFH61757d77 (Link tmpl)
 
 /-! ## The budget -/
@@ -56,6 +57,16 @@ def rsvE (regs : Reg → Word) (m : MachineState) : Nat :=
 
 /-- **`extend_trusted`'s budget**: `reserve`'s charge and the sources' clones, read at entry. -/
 def etBudget (regs : Reg → Word) (m : MachineState) : Nat := rsvE regs m + srcsB m (m.getMem (regs .x11)) (cnt regs m)
+
+/-- **`reserve`'s capacity step** (`ReserveB.ReservePostB`'s bound) at the header `a0`: the capacity `c` after the
+    call at most twice the entry's, the entry's length and the count, or `8`. -/
+def CapStep (regs : Reg → Word) (m : MachineState) (c : Word) : Prop :=
+  c.toNat ≤ 2 * (vecCap m (regs .x10)).toNat ∨ c.toNat ≤ (vecLen m (regs .x10)).toNat + cnt regs m ∨ c.toNat ≤ 8
+
+/-- **The postcondition with no abort**: `ExtendTrustedKeepT.PostKT` and the capacity at return `reserve`'s step of
+    the entry's (the loop writes in place: the buffer `reserve` left is the final one). -/
+def PostKB (env : Env) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word) (m' : MachineState) : Prop :=
+  PostKT env regs m r' m' ∧ CapStep regs m (vecCap m' (regs .x10))
 
 theorem srcsB_zero (m : MachineState) (b : Word) : srcsB m b 0 = 0 := by simp [srcsB]
 
@@ -173,13 +184,54 @@ theorem clone_budget {m M : MachineState} {top : Word} {regs : Reg → Word} (hA
 /-! ## The part that keeps `NEXT` -/
 
 set_option rv_sym.heap true in
+/-- **The return** (`ExtendTrustedKeepT.exit`) with the capacity step: the header's capacity word is `C1`, the
+    buffer `reserve` left. -/
+theorem exitB {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (_hL : L.WF p) {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
+    {m : MachineState}
+    (hk : ∀ r' m', HoldsT.post env (PostKB env) OutT ret top regs m r' m' →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩) (hA : Args env m top regs) {P1 C1 : Word} {N1 : Nat}
+    (hB : Buf env m regs P1 C1 N1) (hcs : CapStep regs m C1) :
+    ∀ R M, XRegs top regs R → (R .x19).toNat = (vecLen m (regs .x10)).toNat + cnt regs m →
+      MInv env m top ret regs P1 C1 N1 (cnt regs m) M → KW m (regs .x10) P1 M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 118, ret, top⟩ :: rest, R, M⟩ := by
+  intro R M hR h19 hM hK
+  have hlay := env.layout
+  obtain ⟨hPost, hF', hS', hBlk, hHi, hFr⟩ := exit_post (r := fun _ => 0#64) hA hB h19 hM
+  have hKp : ∀ v, Kept m (M.setMem (regs .x10 + 16#64) v) (regs .x10) := fun v => kept_exit hA hB hM hK
+  obtain ⟨-, hroom, -, -, hkf⟩ := id hB
+  obtain ⟨hstk, hW, h16, -⟩ := id hA
+  obtain ⟨hhd1, hhd2⟩ := hA.hdr
+  obtain ⟨⟨hsl, -, -, hc0⟩, c0, c8, -⟩ := hM
+  have hCap : True → (M.getMem (regs .x10)).toNat ≤ 2 * (m.getMem (regs .x10)).toNat ∨
+      (M.getMem (regs .x10)).toNat ≤ (m.getMem (regs .x10 + 16#64)).toNat + cnt regs m ∨
+      (M.getMem (regs .x10)).toNat ≤ 8 := fun _ => by
+    have h := hcs
+    unfold CapStep at h
+    rw [vecCap_eq, vecLen_eq] at h
+    rw [c0]; exact h
+  obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11⟩ := hsl
+  have := hW.nextAddr_ge
+  have w16 : inWindow (regs .x10 + 16#64) 8 = true := by
+    rw [inWindow_iff, toNat_add_ofNat (by omega)]; omega
+  clear hK
+  rv_introT hR
+  rv_symT hp with [_hL]
+  all_goals first
+    | (rw [c8, c0]; rw [vecCap_eq] at hkf; exact hkf)
+    | (rw [c8, hHi, h19]; exact hBlk)
+    | (rw [c8]; exact hFr)
+    | exact hKp _
+    | exact hCap trivial
+
+set_option rv_sym.heap true in
 /-- **After the clone** (`ExtendTrustedKeepT.body`), its continuation at the loop's head given `NEXT ≤ N`. -/
 theorem bodyB {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word}
     {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (PostKT env) OutT ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostKB env) OutT ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩) (hA : Args env m top regs) {P1 C1 : Word}
-    {N1 j k N : Nat} (hB : Buf env m regs P1 C1 N1)
+    {N1 j k N : Nat} (hB : Buf env m regs P1 C1 N1) (hcs : CapStep regs m C1)
     (h78 : 0 < k → ∀ R M, LInvK env m top ret regs P1 C1 N1 (k - 1) R M → (env.next M).toNat ≤ N →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 78, ret, top⟩ :: rest, R, M⟩) :
     ∀ R M, LRegs top regs m R → j + k + 1 = cnt regs m →
@@ -191,7 +243,8 @@ theorem bodyB {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 92, ret, top⟩ :: rest, R, M⟩ := by
   intro R M hR hjk h22 h23 hM hK hS hSf hN
   have hlay := env.layout
-  have hex := exit hp hL hk hA hB
+  have hex := exitB hp hL hk hA hB hcs
+  clear hcs hk
   obtain ⟨hstk, hW, h16, -⟩ := id hA
   have := hW.nextAddr_ge
   have h144 : 144 ≤ top.toNat := by omega

@@ -23,8 +23,11 @@
   The clone constants are the Model's tables' (`Model.tablesRust`), each `Vec<Form>`'s clone charged as
   `FormSizeB.cloneFormsBudget` charges it (`vfCost`): `pushC_eq`, `pullC_eq`, `countN_eq` by kernel evaluation.
   `rsvK k` bounds a `BusBlock` vector's `reserve` at table `k`: its capacity there at most `capB k = 64 * 2 ^ k`
-  (empty at the loop's entry, `reserve`'s `CapBound` at most `max(2 cap, len + additional, 8)`, `len + additional`
-  at most `56` for each of the three), its length and `additional` at most `56`.
+  (empty at the loop's entry; each table's call moves it at most to `max(2 cap, len + additional, 8)`, with
+  `len + additional` at most `56` for each of the three, so `capB_step` keeps the bound table by table), its length
+  and `additional` at most `56`. For `count` the step is `reserve`'s `ReservePostB` at `build_layout`'s own call;
+  for `push` and `pull` the `reserve` is inside `extend_trusted`, whose no-abort post gives the same step
+  (`ExtendTrustedBParts.PostKB`'s `CapStep`).
 
   The caller's bound (`RowsB`): at least six rows, as `walk` passes `N_TABLES = 6` (`announced[1..1 + N_TABLES]`);
   `keccak_shape` reads the sixth height, so with fewer `build_layout` aborts. Under it `c = 6`.
@@ -36,7 +39,7 @@
 
   ## Main results
 
-  * `pushC_eq`, `pullC_eq`, `countN_eq`, `nK_eq`, `blBudget_of_rows`, `blFits`
+  * `capB_step`, `pushC_eq`, `pullC_eq`, `countN_eq`, `nK_eq`, `blBudget_of_rows`, `blFits`
 -/
 
 import Rv64mc.Proof.Layout.TablesBudB
@@ -78,6 +81,17 @@ def capB (k : Nat) : Nat := 64 * 2 ^ k
 
 /-- A `Vec<BusBlock>::reserve` at table `k`: `reserveBudget 48` at capacity `capB k`, length and `additional` `56`. -/
 def rsvK (k : Nat) : Nat := (2 * capB k + 56 + 56 + 8) * 48 + 7
+
+/-- **The capacity bound kept across a table**: a capacity step (at most twice the capacity, the length and
+    `additional`, or `8`) from a capacity at most `capB k`, with the length and `additional` at most `56`, ends at
+    most `capB (k + 1)`. -/
+theorem capB_step {c c' l k : Nat} (hs : c' ≤ 2 * c ∨ c' ≤ l ∨ c' ≤ 8) (hc : c ≤ capB k) (hl : l ≤ 56) :
+    c' ≤ capB (k + 1) := by
+  unfold capB at *
+  rw [Nat.pow_succ]
+  have : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+  generalize 2 ^ k = P at *
+  omega
 
 /-- Table `k`'s pass of the outer loop. -/
 def tabK (k : Nat) : Nat := 3 * rsvK k + pushC.getD k 0 + pullC.getD k 0 + countN.getD k 0 * cntCol

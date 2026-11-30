@@ -3,8 +3,10 @@
 
   `Vec<BusBlock>::extend_trusted` over `build_layout`'s closure (176) never aborts where the heap at entry holds
   `ExtendTrustedBParts.etBudget`: its total contract with the old `BusBlock`s' coordinates kept
-  (`ExtendTrustedKeepT.PostKT`) with no stopping set, under `Fits` and the closure's three captures' words `Placed`
-  (below `NEXT` or on the stack, which `within` needs to lower their windows). The budget is read at entry:
+  (`ExtendTrustedKeepT.PostKT`) and `reserve`'s capacity step (`ExtendTrustedBParts.PostKB`) with no stopping set,
+  under `Fits` and the closure's three captures' words `Placed` (below `NEXT` or on the stack, which `within` needs to
+  lower their windows). The capacity step is `ReserveB.ReservePostB`'s at the call: the loop writes in place, so the
+  buffer `reserve` leaves is the one returned. The budget is read at entry:
   `reserve`'s charge at its call (`reserveBudget 48` of the header and the count) and each source `Vec<Form>`'s clone
   (`cloneFormsBudget` of its buffer and length).
 
@@ -41,7 +43,7 @@ open Rv64mc.Proof.Layout.FromElemVecFormT (VecFormT)
 open Rv64mc.Proof.Layout.CloneFormsT (es)
 open Rv64mc.Proof.Layout.ExtendTrustedT (cnt InFoot Args Buf MInv LRegs LInv XRegs OutT PreT bufHi saved saved_get
   call_mem cnt_toNat after_reserve)
-open Rv64mc.Proof.Layout.ExtendTrustedKeepT (KW LInvK PostKT exit after_reserve_kw)
+open Rv64mc.Proof.Layout.ExtendTrustedKeepT (KW LInvK PostKT after_reserve_kw)
 open Rv64mc.Proof.Layout.ExtendTrustedBParts
 open Rv64mc.Gen.Alloc.Vec.VecBusBlock.ExtendTrustedMapIterVecFH61757d77 (Link tmpl)
 
@@ -57,7 +59,7 @@ def PreB (env : Env) (regs : Reg → Word) (m : MachineState) : Prop :=
 
 /-- **`Vec<BusBlock>::extend_trusted` with no abort**, the old `BusBlock`s' coordinates kept. -/
 def SpecB (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (PreB env) (PostKT env) OutT
+  HoldsT env p i need (PreB env) (PostKB env) OutT
 
 /-- `<Vec<Form> as Clone>::clone` with no abort and its heap use (`CloneFormsB.within`). -/
 def CloneFormsW (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -99,10 +101,10 @@ set_option rv_sym.heap true in
 theorem loopB {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) {need needC : Nat} (hnC : 144 + needC ≤ need) (hcl : CloneFormsW env p L.clone.idx needC)
     {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    (hk : ∀ r' m', HoldsT.post env (PostKT env) OutT ret top regs m r' m' →
+    (hk : ∀ r' m', HoldsT.post env (PostKB env) OutT ret top regs m r' m' →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hneed : env.stackLimit.toNat + need ≤ top.toNat) (hA : Args env m top regs) {P1 C1 : Word} {N1 : Nat}
-    (hB : Buf env m regs P1 C1 N1) :
+    (hB : Buf env m regs P1 C1 N1) (hcs : CapStep regs m C1) :
     ∀ k R M, LInvB env m top ret regs P1 C1 N1 k R M →
       rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 78, ret, top⟩ :: rest, R, M⟩ := by
   refine Total.loop (I := rvIsa) (LInvB env m top ret regs P1 C1 N1) fun k R M hI ih => ?_
@@ -123,7 +125,7 @@ theorem loopB {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (
   have h144 : 144 ≤ top.toNat := by omega
   have hsl := hA.src_lt (by omega)
   have hbd := fun (N : Nat) (hNb : N + rS ≤ env.heapEnd.toNat) =>
-    bodyB hp hL hk hA hB (j := j) (N := N) fun hk0 R' M' h hN => h78 hk0 R' M' h (by omega)
+    bodyB hp hL hk hA hB hcs (j := j) (N := N) fun hk0 R' M' h hN => h78 hk0 R' M' h (by omega)
   have hcb := clone_budget hA (j := j) (by omega) hM.1.2.1
   obtain ⟨hs, es'⟩ := hA.srcM (j := j) (by omega) hM.1.2.1
   have e16 : R .x22 = m.getMem (regs .x11) + BitVec.ofNat 64 (24 * j) + 16#64 :=
@@ -207,7 +209,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     {need needR needC : Nat} (hnR : 144 + needR ≤ need) (hnC : 144 + needC ≤ need)
     (hres : ReserveSpecBW env 8 48 p L.reserve.idx needR) (hcl : CloneFormsW env p L.clone.idx needC) :
     SpecB env p i need := by
-  suffices h : HoldsT env p i need (PreBS env) (PostKT env) OutT by rwa [preBS_eq] at h
+  suffices h : HoldsT env p i need (PreBS env) (PostKB env) OutT by rwa [preBS_eq] at h
   rv_autoT hp stop [78, 118] with [hL] using [hres]
   all_goals
     have hlay := env.layout
@@ -263,6 +265,13 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     unfold reserveBudget at hb1
     simp only [Tactic.rf, Lprog.updReg_apply, reduceCtorEq, ↓reduceIte] at hb1
     rw [vecCap_eq, vecLen_eq, hcap0, hlen0, hn] at hb1
+    have hcs : CapStep regs m (m1.getMem (regs .x10)) := by
+      have h := hret1_25
+      simp only [vecCap_eq, vecLen_eq] at h
+      rw [hcap0, hlen0, hn] at h
+      unfold CapStep
+      rw [vecCap_eq, vecLen_eq]
+      exact h
     clear hret1_25 hret1_26
     have hKW := after_reserve_kw hA h144 hret1_14 (fun b hb => hb)
       ⟨hret1_19, ⟨hret1_20, hret1_21, hret1_22, hret1_23⟩, hret1_24⟩ hret1_17 hret1_18
@@ -276,7 +285,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
         unfold InRange at h; rcases hpre_18 with h' | h' <;> omega
   · -- `begin = end`: no `BusBlock`s
     have hn0 : cnt regs m = 0 := by unfold cnt; rw [hc]; simp
-    exact exit hp hL hk hA hBuf _ _ ⟨rfl, rfl, rfl, rfl⟩ (by simp only [Tactic.rf]; rw [l1, hn0, Nat.add_zero])
+    exact exitB hp hL hk hA hBuf hcs _ _ ⟨rfl, rfl, rfl, rfl⟩ (by simp only [Tactic.rf]; rw [l1, hn0, Nat.add_zero])
       (hn0 ▸ hMI) hKW
   · -- into the loop
     have hn0 : 0 < cnt regs m := by
@@ -290,7 +299,7 @@ theorem total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
     have hnM := hMI.1.2.1.2.1
     have hdiv : (m.getMem (regs .x11 + 8#64)).toNat - (m.getMem (regs .x11)).toNat = 24 * cnt regs m := by
       unfold cnt; omega
-    exact loopB hp hL hnC hcl hk hpre_3 hA hBuf (cnt regs m - 1) _ _
+    exact loopB hp hL hnC hcl hk hpre_3 hA hBuf hcs (cnt regs m - 1) _ _
       ⟨⟨⟨⟨rfl, rfl, kI 32 (by omega) _ ha32, kI 16 (by omega) _ ha16, kI 24 (by omega) _ ha24, by
         simp only [Tactic.rf]
         rw [BitVec.toNat_add, BitVec.toNat_sub_of_le (BitVec.le_def.2 hpre_19), toNat_add_ofNat (by omega), hdiv]
@@ -363,7 +372,7 @@ theorem preB_lower {need : Nat} {ret top : Word} {regs : Reg → Word} {m : Mach
 theorem within {p : Lprog (Op Reg) Reg} {i need : Nat} (h : SpecB env p i need)
     (hl : ∀ hE, SpecB (env.lowerHeap hE) p i need) :
     HoldsT env p i need (PreB env)
-      (fun regs m r' m' => PostKT env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + etBudget regs m)
+      (fun regs m r' m' => PostKB env regs m r' m' ∧ (env.next m').toNat ≤ (env.next m).toNat + etBudget regs m)
       OutT :=
   HoldsT.within (Pre := PreB) h hl fun _ _ _ _ _ h hE => preB_lower h hE
 
