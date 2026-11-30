@@ -17,4 +17,6 @@
 
 * `build_layout` (45), `Walk` 79: `BoolB1e19.buildLayoutW` (no abort) owes `RowsB` (`x14 = 6`), `ArgsPlaced` (the bytecode is `main`'s stack local, `guest/src/main.rs:128`; the rows are `&table_rows`, a heap `Vec`, `lib.rs:290`; needed only for `within`'s lowering) and `Fits blBudget` (`blBud 6 < 2^30`).
 
+* `Input::digest` (5), `Main` 50 and 222 (owed by `main`): use `BoolB3a.inputDigestBS` (`InputDigestB.shortStop`), whose precondition is `InputDigestBSpecT`'s (discharged by `MainT.s28`, `MainT.sSb`) and whose stop `DigestStop` (fewer than four words left) `main` maps to `MainStopB` by its decoder invariant; its post `PostW` gives `ReaderB`, `InputDigestPostS` and `NEXT` kept.
+
 See also the notes after the no-abort table in `notes/total-status.md`: `verify_stacked_opening` (66), `table_sumcheck` (54), `build_layout`'s `RowsB` and `Fits blBudget`, `verify_keccak`'s `log_steps` bound.
