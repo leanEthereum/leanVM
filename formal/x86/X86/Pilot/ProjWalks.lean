@@ -1,6 +1,7 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Cfg.Tac2Kit
 public import X86.Code.F.Project
 public import X86.Code.F.New_call_35
 public meta import X86.Code.F.Project
@@ -19,7 +20,7 @@ the closure and then the rows' `Vec` at 56, the pushes from 112, the return addr
 
 namespace X86.Pilot.ProjWalks
 
-open X86.Sym X86.Code.F.Project
+open X86.Sym X86.Cfg X86.Code.F.Project
 
 @[expose] public section
 
@@ -276,6 +277,65 @@ theorem w165_ok : (keeps w165.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, 
     w165.S0.reg .rsp == some (.ptr 0 168) && w165.S0.reg .r12 == some (.load 0 120 8) &&
     w165.S0.reg .r13 == some (.load 0 128 8) && w165.S0.reg .r14 == some (.load 0 136 8) &&
     w165.S0.reg .r15 == some (.load 0 144 8) && w165.S0.mem == [] && w165.S0.regions == [168]) = true := by
+  decide +kernel
+
+/-! ## The entry's values -/
+
+/-- `lane_vars`' byte. -/
+def bS : Sym := .un .trunc .W8 (.load 1 72 1)
+/-- `n_blocks`: `1 << (lane_vars + 58)` (`SHLX`). -/
+def nBS : Sym := .bin .shl .W64 (.lit 1) (.bin .merge .W8 (.bin .merge .W8 (.reg .rax) bS)
+  (.bin .add .W8 (.lit 58) (.bin .merge .W8 (.reg .rax) bS)))
+/-- `n s`. -/
+def nsS : Sym := .bin .mul .W64 (.reg .rdx) (.reg .rcx)
+/-- `max(n s, 1)` (`CMP`, `ADC`). -/
+def mxS : Sym := .bin .add .W64 nsS (.ite (.cmp .ult .W64 nsS (.lit 1)) (.lit 1) (.lit 0))
+/-- `row`. -/
+def rowS : Sym := .bin .add .W64 (.load 1 16 8) (.bin .shl .W64 (.load 1 64 8) (.lit 7))
+/-- The entry's stores. -/
+def wsE0 : List (Nat × Sym) := [(32, .reg .rcx), (40, nBS), (112, .reg .rbx), (120, .reg .r12), (128, .reg .r13),
+  (136, .reg .r14), (144, .reg .r15), (152, .reg .rbp)]
+
+theorem e0_ok : (keeps w0.S0 [.rdi, .r8] && w0.S0.reg .rax == some (.lit 128) &&
+    w0.S0.reg .rbx == some (.reg .rsi) && w0.S0.reg .rcx == some mxS && w0.S0.reg .rdx == some (.lit 0) &&
+    w0.S0.reg .rbp == some rowS && w0.S0.reg .rsp == some (.ptr 0 8) && w0.S0.reg .r13 == some nsS &&
+    w0.S0.reg .rsi == some nBS && symsAt w0.S0 0 168 wsE0 && writesWithin w0.S0 [(0, 32, 48), (0, 112, 160)] &&
+    w0.S0.regions == [168, 73]) = true := by
+  decide +kernel
+
+/-! ## After the divisions -/
+
+/-- `q + (r != 0)`, the quotient RAX and remainder RDX of a division (`div_ceil`). -/
+def cdS : Sym := .bin .add .W64 (.reg .rax) (.bin .merge .W8 (.lit 0) (.ite (.not (.cmp .eq .W64 (.bin .and .W64
+  (.reg .rdx) (.reg .rdx)) (.lit 0))) (.lit 1) (.lit 0)))
+
+theorem s26_ok : (csOk w26.S1 && keeps w26.S1 [.rsi, .rdi, .r8] && w26.S1.reg .rax == some (.reg .rsi) &&
+    w26.S1.reg .rcx == some cdS && w26.S1.reg .rdx == some (.lit 0) && w26.S1.reg .rsp == some (.ptr 0 8) &&
+    symsAt w26.S1 0 168 [(16, .reg .rdi)] && writesWithin w26.S1 [(0, 16, 24)] && w26.S1.regions == [168]) = true := by
+  decide +kernel
+
+theorem s35_ok : (csOk w35.S1 && keeps w35.S1 [.rsi, .rdi, .r8] && w35.S1.reg .rax == some (.reg .rsi) &&
+    w35.S1.reg .rcx == some cdS && w35.S1.reg .rdx == some (.lit 0) && w35.S1.reg .rsp == some (.ptr 0 8) &&
+    symsAt w35.S1 0 168 [(48, cdS)] && writesWithin w35.S1 [(0, 48, 56)] && w35.S1.regions == [168]) = true := by
+  decide +kernel
+
+/-! ## `n_ranges`, the tasks, the parts' bytes -/
+
+/-- `n_ranges`: the quotient plus one, less one for a zero remainder (`CMP`, `SBB`). -/
+def nRS : Sym := .bin .sub .W64 (.bin .sub .W64 (.reg .rax) (.lit 18446744073709551615))
+  (.ite (.cmp .ult .W64 (.reg .rdx) (.lit 1)) (.lit 1) (.lit 0))
+/-- The tasks, `n_ranges n_sequences`. -/
+def totS : Sym := .bin .mul .W64 nRS (.reg .r13)
+/-- The parts' bytes, `24 tasks`. -/
+def szS : Sym := .bin .add .W64 (.bin .mul .W64 totS (.lit 8)) (.bin .mul .W64 (.bin .mul .W64 totS (.lit 8)) (.lit 2))
+
+theorem s44_ok : (keeps w44.S0 [.rbx, .rbp, .r8, .r13] && w44.S0.reg .r14 == some totS &&
+    w44.S0.reg .r15 == some (.lit 8) && w44.S0.reg .r12 == some szS && w44.S0.reg .rsp == some (.ptr 0 8) &&
+    symsAt w44.S0 0 168 [(8, .lit 0), (24, nRS)] && writesWithin w44.S0 [(0, 8, 16), (0, 24, 32)] &&
+    w44.S0.regions == [168] && keeps w44.S1 [.rbx, .rbp, .r8, .r13] && w44.S1.reg .r12 == some szS &&
+    w44.S1.reg .rdi == some szS && w44.S1.reg .rsi == some (.lit 8) && w44.S1.reg .rsp == some (.ptr 0 0) &&
+    w44.S1.reg .r14 == some totS && w44.S1.reg .r15 == some (.reg .r8) && symsAt w44.S1 0 168 [(24, nRS)] &&
+    writesWithin w44.S1 [(0, 0, 8), (0, 24, 32)] && w44.S1.regions == [168]) = true := by
   decide +kernel
 
 end
