@@ -109,15 +109,15 @@ def sigs():
             if m:
                 f = _fields(m.group(1))
                 nm = BD.fn_name(int(f[0]))
-                out[nm] = dict(name=nm, ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], mem=f[7], sem=f[8])
+                out[nm] = dict(name=nm, ns=ns, nargs=int(f[2]), env=f[4], pre=f[5], post=f[6], mem=f[7], sem=f[8])
     return out
 
 
 def callee_ok(s, loops):
-    """`Emit.calleeOk`: no bounds or memory, no entry environment but a loop callee's own pointer at `2 + n`, the
-    callee among `loops` (its tagged tuples are the context's, `semOf`, which the calls test)."""
-    return (s['pre'] == s['mem'] == '[]' and
-            (s['env'] == '[]' or (s['env'] == '[(%d, (.fpg 0))]' % (2 + s['nargs']) and s['name'] in loops)))
+    """`Emit.calleeOk`: no entry environment but a loop callee's own pointer at `2 + n`, the callee among `loops` (its
+    bounds, bounds on memory and tagged tuples are the context's, `preOf`, `postOf`, `memOf`, `semOf`, which the calls
+    test and file)."""
+    return s['env'] == '[]' or (s['env'] == '[(%d, (.fpg 0))]' % (2 + s['nargs']) and s['name'] in loops)
 
 
 def callees(body, out=None):
@@ -170,9 +170,17 @@ class Prog:
         # the callees' tagged tuples, by the names the calls use
         csem = {f: [(x[0], list(x[1])) for x in nlit(self.D['sig'][f]['sem'])]
                 for f in callees(self.D['core'][k][1]) if f in self.D['sig']}
+        # the callees' bounds before and after and on memory, by the names the calls use (`preOf`, `postOf`, `memOf`)
+        cpre, cpost, cmem = {}, {}, {}
+        for f in callees(self.D['core'][k][1]):
+            if f in self.D['sig']:
+                for d, fld in ((cpre, 'pre'), (cpost, 'post'), (cmem, 'mem')):
+                    b = [tuple(x) for x in nlit(self.D['sig'][f][fld])]
+                    if b:
+                        d[f] = b
         return E.Ctx(c['entry'], k == 'main', self.pows, self.entries, self.halt, self.tbl_base,
                      self.D['pre'].get(k, []), loops, cx['sem'], cx['mem'], cx['cuts'], csem,
-                     self.D['post'].get(k, []))
+                     self.D['post'].get(k, []), cpre, cpost, cmem)
 
 
 def k_exp(X, k0, k1):

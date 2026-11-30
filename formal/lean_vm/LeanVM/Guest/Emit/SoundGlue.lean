@@ -13,8 +13,9 @@ public import LeanVM.Guest.Emit.Spec
 # `RunSound` from the emitter's checks
 
 `emit_sound`: function `j`'s emitter checks (`EmitAt`) give `RunSound j`; its callees are
-functions the program checks, with no bounds or memory, tagged tuples its calls test, and no self
-frame pointer cell but a loop callee's, which its calls store (`calleesOk`). The walk's environment
+functions the program checks, with bounds, bounds on memory and tagged tuples its calls test, bounds
+after its calls file, and no self frame pointer cell but a loop callee's, which its calls store
+(`calleesOk`). The walk's environment
 is the function's (`walkEnv`, its `kret` the return words `Local.RetW`, `Q := True`);
 `blockSim_body` gives the body's claim from the run at its entry (`sim_init`) and the code agreeing
 (`agrees_run`), under `BodyHyps` (`bodyHyps_of`):
@@ -23,8 +24,9 @@ is the function's (`walkEnv`, its `kret` the return words `Local.RetW`, `Q := Tr
   the code's end, which the selector tests (`memsAt`) and the calls' tests (`semsAt`) read;
 * the callees' contracts (`calleeOk_of`): the callee a call names with its arity (`arityOk`) is
   the one its entry is (its index), its contract `RunSound`'s premise, its precondition its
-  tagged tuples (`semCallOk_sound`) and a loop callee's own pointer, which the call's frame holds
-  (`CallFrame`);
+  bounds (`preCallOk_sound`), bounds on memory (`memCallOk_sound`), tagged tuples (`semCallOk_sound`)
+  and a loop callee's own pointer, which the call's frame holds (`CallFrame`), its postcondition its
+  bounds after;
 * the return's continuation (`RetFacts` to `RetW`, `retOk`: the arity, none in `main`, no bounds
   after), a tail call's `kret []`;
 * the cells' bound (`entryOk`).
@@ -133,6 +135,109 @@ theorem ScopeHolds.imm {E : Env} {sc : Scope} (h : ScopeHolds E sc) {c k0 : ℕ}
     exact hw
   · rw [wd_one (h.one hc), EmitFacts.imm_one]
 
+/-- A call's test of its callee's precondition tests its bounds. -/
+theorem preCallOk_of {X : Ctx} {sc : Scope} {pc : ℕ} {oc : Option ℕ} {sel : Option (ℕ × ℕ)} {f : FnId}
+    {args : List ℕ} (h : semCallOk X sc pc oc sel f args = true) : preCallOk X sc f args = true := by
+  unfold semCallOk at h
+  exact ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp h).1).1
+
+/-- A call's test of its callee's precondition tests its bounds on memory. -/
+theorem memCallOk_of {X : Ctx} {sc : Scope} {pc : ℕ} {oc : Option ℕ} {sel : Option (ℕ × ℕ)} {f : FnId}
+    {args : List ℕ} (h : semCallOk X sc pc oc sel f args = true) : memCallOk X sc pc f args = true := by
+  unfold semCallOk at h
+  exact ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp h).1).2
+
+/-- **A call's test of its callee's bounds is sound** (`preCallOk`): the function's precondition
+holding, each callee bound is on an argument cell bounded in the scope or by the precondition, whose
+word the frame the call set up holds. -/
+theorem preCallOk_sound {E : Env} (hpw : E.X.pows.Ok) {sc : Scope} (hS : ScopeHolds E sc)
+    (hpre : BndHolds E.L E.fp E.X.pre) {f : FnId} {args : List ℕ} {nfp : ℕ} {loop : Bool} {pv : K}
+    (h : preCallOk E.X sc f args = true) (hf : CallFrame E nfp args loop pv) : BndHolds E.L pv (preOf E.X f) := by
+  intro p hp
+  have h1 := List.all_eq_true.mp h p hp
+  simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h1
+  obtain ⟨⟨h2, hl⟩, hb⟩ := h1
+  -- the argument cell's bound: filed, the precondition's, or a table's
+  obtain ⟨e, he, hc⟩ : ∃ e < p.2, CellIs E.L E.fp (frameCell args p.1) (.gp e) := by
+    unfold bndKn at hb
+    rcases Bool.or_eq_true_iff.mp hb with hb | hb
+    swap
+    · unfold boundLe at hb
+      split at hb
+      · rename_i m hm
+        obtain ⟨e, he, hw⟩ := hS.tabOf hpw hm
+        exact ⟨e, by have := Nat.ble_eq.mp hb; omega, cellIs_of_wd hw⟩
+      · cases hb
+    rcases (Bool.or_eq_true _ _).mp hb with hb | hb
+    · unfold bndOk at hb
+      split at hb
+      · rename_i m hm
+        obtain ⟨e, he, hc⟩ := hS.bnd _ m hm
+        exact ⟨e, by have := Nat.ble_eq.mp hb; omega, hc⟩
+      · cases hb
+    · obtain ⟨q, hq, hq'⟩ := List.any_eq_true.mp hb
+      simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hq'
+      obtain ⟨e, he, hr⟩ := hpre q hq
+      refine ⟨e, by omega, ?_⟩
+      rw [← hq'.1]
+      exact hr
+  have e2 := hf.stored _ hl
+  rw [show 2 + (p.1 - 2) = p.1 by omega] at e2
+  refine ⟨e, he, ?_⟩
+  rw [← e2]
+  simp only [frameCell, nth_eq hl] at hc
+  exact hc
+
+theorem loadsAny_sound {p : ℕ × ℕ → Bool} :
+    ∀ {t : Trie (List (ℕ × ℕ))}, loadsAny p t = true → ∃ d l, getF t d = some l ∧ ∃ q ∈ l, p q = true
+  | .nil, h => absurd h Bool.false_ne_true
+  | .node v l r, h => by
+    have h' : (∃ l0, v = some l0 ∧ l0.any p = true) ∨ loadsAny p l = true ∨ loadsAny p r = true := by
+      cases v with
+      | none =>
+        have h'' : (false || loadsAny p l || loadsAny p r) = true := h
+        simp only [Bool.or_eq_true, Bool.false_eq_true, false_or] at h''
+        exact Or.inr h''
+      | some l0 =>
+        have h'' : (l0.any p || loadsAny p l || loadsAny p r) = true := h
+        simp only [Bool.or_eq_true] at h''
+        rcases h'' with (h'' | h'') | h''
+        exacts [Or.inl ⟨l0, rfl, h''⟩, Or.inr (Or.inl h''), Or.inr (Or.inr h'')]
+    rcases h' with ⟨l0, rfl, hv⟩ | hl | hr
+    · obtain ⟨q, hq, hp⟩ := List.any_eq_true.mp hv
+      exact ⟨0, l0, rfl, q, hq, hp⟩
+    · obtain ⟨d, l', hd, hq⟩ := loadsAny_sound hl
+      exact ⟨2 * d + 1, l', by rw [getF_node_left]; exact hd, hq⟩
+    · obtain ⟨d, l', hd, hq⟩ := loadsAny_sound hr
+      exact ⟨2 * d + 2, l', by rw [getF_node_right]; exact hd, hq⟩
+
+/-- **A call's test of its callee's bounds on memory is sound** (`memCallOk`): the bounds on memory
+known at its offset holding, the word each callee bound names was read by a dominating load through
+the argument cell, whose word the frame the call set up holds, and is bounded. -/
+theorem memCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
+    (hmem : MemIf E.L E.fp (memsAt E.X pc)) {f : FnId} {args : List ℕ} {nfp : ℕ} {loop : Bool} {pv : K}
+    (h : memCallOk E.X sc pc f args = true) (hf : CallFrame E nfp args loop pv) : MemPre E.L pv (memOf E.X f) := by
+  intro m hm
+  have h1 := List.all_eq_true.mp h m hm
+  simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h1
+  obtain ⟨⟨⟨⟨h2, hl⟩, h32⟩, hld⟩, hk⟩ := h1
+  -- a dominating load reads the word through the argument cell
+  obtain ⟨d, l, hd, q, hq, hqe⟩ := loadsAny_sound hld
+  simp only [Bool.and_eq_true, Nat.beq_eq] at hqe
+  obtain ⟨pc', hh⟩ := hS.loads d l hd q hq
+  rw [hqe.1, hqe.2] at hh
+  obtain ⟨w, v, hw, hwK, -, hr⟩ := hh
+  -- a bound known at `pc` bounds it
+  obtain ⟨k, hk', hke⟩ := List.any_eq_true.mp hk
+  simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hke
+  obtain ⟨⟨hk1, hk2⟩, hk3⟩ := hke
+  obtain ⟨e, he, rfl⟩ := hmem.once hk' (by rw [hk2]; exact h32)
+    (show Core.LoadHolds E.L.read (wd E.L E.fp k.1) k.2.1 v by rw [hk1, hk2, wd_of hw]; exact ⟨hwK, hr⟩)
+  have e2 := hf.stored _ hl
+  rw [show 2 + (m.1 - 2) = m.1 by omega] at e2
+  simp only [frameCell, nth_eq hl] at hw
+  exact ⟨w, by rw [← e2]; exact hw, hwK, e, by omega, hr⟩
+
 /-- **A call's test of its callee's tagged tuples is sound** (`semCallOk`): the tuples known at its
 offset holding, its condition not zero and a dispatch's selector at its arm, the callee's tuples
 hold of the frame the call set up. -/
@@ -142,6 +247,8 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
     (h : semCallOk E.X sc pc oc sel f args = true) (hoc : ∀ c ∈ oc, wd E.L E.fp c ≠ 0)
     (hsel : ∀ p ∈ sel, CellIs E.L E.fp p.1 (.gp p.2)) (hf : CallFrame E nfp args loop pv) :
     SemHolds glob E.L pv (semOf E.X f) := by
+  unfold semCallOk at h
+  replace h := ((Bool.and_eq_true _ _).mp h).2
   intro s hs'
   have h1 := List.all_eq_true.mp h s hs'
   simp only [Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true, Nat.ble_eq, Nat.blt_eq] at h1
@@ -228,16 +335,20 @@ theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImag
     (hX : CtxOf j X) (hs : calleesOk X ((certOf j).callees.map glob.sig) = true)
     (hg : (certOf j).callees.all good = true)
     (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
-    (hjt : JTHolds glob L) (hsem : SemHolds glob L fp (certOf j).sem) {f : FnId} {na nr : ℕ}
-    (hsig : sigIs ((certOf j).callees.map glob.sig) f na nr = true) :
+    (hjt : JTHolds glob L) (hsem : SemHolds glob L fp (certOf j).sem) (hpreJ : BndHolds L fp (certOf j).pre)
+    (hmemJ : MemPre L fp (certOf j).mem)
+    {f : FnId} {na nr : ℕ} (hsig : sigIs ((certOf j).callees.map glob.sig) f na nr = true) :
     CalleeOk (walkEnvC j X A L fp k Prog cert A' code kret) (CutsBelow X L fp code.length) f na nr := by
   obtain ⟨s, hsm, hname, hna, hnr⟩ := sigIs_spec hsig
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hsm
   have hgood := List.all_eq_true.mp hg i hi
   have hok := List.all_eq_true.mp hs _ (List.mem_map_of_mem hi)
   simp only [calleeOk, Bool.and_eq_true, Bool.or_eq_true] at hok
-  obtain ⟨⟨⟨hpre, hmem⟩, hsemf⟩, henv⟩ := hok
+  obtain ⟨⟨⟨⟨hpe, hpo⟩, hmem⟩, hsemf⟩, henv⟩ := hok
   have hsemf := beq_iff_eq.mp hsemf
+  have hpe := beq_iff_eq.mp hpe
+  have hpo := beq_iff_eq.mp hpo
+  have hmem := beq_iff_eq.mp hmem
   unfold CalleeOk
   refine ⟨Pre glob L i, Post Prog glob L cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_,
     fun sc pc oc sel _ args loop pv hK hsc hpc hck hoc hsl hlen hloop hf ↦ ⟨hgood, hjt, ?_, ?_, ?_, ?_⟩⟩
@@ -251,7 +362,10 @@ theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImag
     exact hC i
   · have := hQ.rl
     rw [hname, hna, hnr] at this
-    exact this
+    refine ⟨this, ?_⟩
+    show BndHolds L pv (postOf X f)
+    rw [← hname, hpo]
+    exact hQ.bnd
   · rcases henv with h | ⟨h, hl⟩
     · rw [List.isEmpty_iff.mp h]; exact EnvHolds.nil
     · rw [beq_iff_eq.mp h]
@@ -260,8 +374,10 @@ theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImag
       have h2 : L.read (pv * addressOfIndex (2 + args.length)) = some w := hself (hloop (hname ▸ hl))
       rw [hna, ← hlen, h2, Core.eq_ofK_limb hwK, hwl]
       simp [Sym.val, addressOfIndex]
-  · rw [List.isEmpty_iff.mp hpre]; intro p hp; simp at hp
-  · rw [List.isEmpty_iff.mp hmem]; intro p hp; simp at hp
+  · rw [← hpe, hname]
+    exact preCallOk_sound hX.2.2.1 hsc (by show BndHolds L fp X.pre; rw [hX.pre]; exact hpreJ) (preCallOk_of hck) hf
+  · rw [← hmem, hname]
+    exact memCallOk_sound hsc (memsAt_holds hX hmemJ hK hpc) (memCallOk_of hck) hf
   · rw [← hsemf, hname]
     exact semCallOk_sound hsc (semsAt_holds hX hsem hK hpc) hck hoc hsl hf
 
@@ -329,7 +445,8 @@ theorem bodyHyps_of (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf j
     BodyHyps (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take n) kret)
       (CutsBelow X L fp ((fnOf j).code.take n).length) ((certOf j).callees.map glob.sig) (certOf j).nret := by
   refine ⟨⟨hX.2.2.1, hfp, ?_, hκ⟩, fun _ ↦ by show BndHolds L fp X.pre; rw [hX.pre]; exact hpre,
-    fun hK _ hpc ↦ memsAt_holds hX hmem hK hpc, fun f na nr h ↦ calleeOk_of hX hs hg hC hjt hsem h, hret, htail,
+    fun hK _ hpc ↦ memsAt_holds hX hmem hK hpc, fun f na nr h ↦ calleeOk_of hX hs hg hC hjt hsem hpre hmem h,
+    hret, htail,
     fun p ↦ ?_⟩
   · show Fetches guestProgram X.entry ((fnOf j).code.take n)
     rw [hX.1]

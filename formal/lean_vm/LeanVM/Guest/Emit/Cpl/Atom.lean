@@ -63,7 +63,7 @@ theorem seg_putArith (hc : CodeOk X E code) {d : ℕ} {i : EInstr} {st : St} (hs
     (hj : ∀ a b c, i ≠ .jump a b c) (hi : ∀ o k, i ≠ .set o k)
     (he : ScOk X L fp st.sc → EHolds X L st.pc (addressOfIndex fp) i) : Seg X L fp st (putArith d i st) 0 := by
   unfold putArith at hs ⊢
-  cases hb : bit st.must d <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
+  cases hb : (bit st.must d && !idemNew st.sc d i) <;> simp only [hb, Bool.cond_true, Bool.cond_false] at hs ⊢
   · exact seg_setAvail (seg_put hc (Sfx.of_grows (keeps_setAvail _ _ _).grows hs) hj he)
       fun _ o k h ↦ absurd h (hi o k)
   · exact seg_put hc hs hj he

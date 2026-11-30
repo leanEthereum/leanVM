@@ -284,7 +284,7 @@ noncomputable def hooks : Hooks CS where
     match (pop st).1 with
     | s =>
       match stmtStep X cl np q s c.nm st' t with
-      | (ok, nm) => ⟨c.cnt, c.base, nm, c.ok && plumbsOk X q s.pre && ok⟩
+      | (ok, nm) => ⟨spanAdd c.base st' c.cnt, st', nm, c.ok && plumbsOk X q s.pre && ok⟩
   iteIn cv st st2 c := ⟨spanAdd c.base st2 c.cnt, st2, addN q c.nm [cv], c.ok && iteOk X cl q (pop st).1 cv⟩
   iteElse _ sA' c2 cA := ⟨c2.cnt, sA', c2.nm, cA.ok⟩
   iteEnd1 _ c2 cA := ⟨cA.cnt, cA.base, c2.nm, cA.ok⟩

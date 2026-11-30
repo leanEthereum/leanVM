@@ -342,7 +342,7 @@ theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds
   · exact absurd hc Bool.false_ne_true
 
 /-- **A cell the scope knows a `SET` of `g^e` in** (`gpOf`). -/
-theorem ScopeHolds.gpOf {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) {c e : ℕ}
+theorem ScopeHolds.gpOf {E : Env} (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHolds E sc) {c e : ℕ}
     (hc : gpOf E.X sc c = some e) : CellIs E.L E.fp c (.gp e) := by
   unfold Emit.gpOf at hc
   split at hc
@@ -364,7 +364,7 @@ theorem ScopeHolds.gpOf {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E 
       · subst hc; rfl
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
-    rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
+    rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hp hg)]
   · cases hc
 
 /-- Filing a bound that holds keeps the scope holding. -/
@@ -869,7 +869,9 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
     · unfold putArith at hg ⊢
-      cases hm : bit st.must (cellOf E.loc d) <;> simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
+      cases hm : (bit st.must (cellOf E.loc d) &&
+          !idemNew st.sc (cellOf E.loc d) (.xor (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
+        simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
       · have hg' := (keeps_setAvail _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
         exact ⟨holds_add (perm3_refl _ _ _) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
@@ -889,7 +891,9 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
     · unfold putArith at hg ⊢
-      cases hm : bit st.must (cellOf E.loc d) <;> simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
+      cases hm : (bit st.must (cellOf E.loc d) &&
+          !idemNew st.sc (cellOf E.loc d) (.mul (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
+        simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
       · have hg' := (keeps_setAvail _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
         exact ⟨holds_mul (Or.inl ⟨rfl, rfl⟩) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
@@ -992,7 +996,8 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
     obtain ⟨k3, rfl, h2, hs3⟩ := sim_put hE rfl hag hg3 hs2 hc2
     refine AtomStep.fileRange ⟨atomQ_of_holds (holds_rangeCheck (Or.inr ⟨rfl, rfl⟩) h1 hm h2), k3, by omega,
       hs3.withSc (hs3.scope.file (c := cellOf E.loc t2) ⟨_, hm⟩), (put_chain _ _).trans hc2⟩ fun K hK hK32 ↦ ?_
-    have hkc : wd E.L E.fp (cellOf E.loc kk) = ofK (addressOfIndex K) := wd_cellIs ((hs3.scope.file ⟨_, hm⟩).gpOf hE hK)
+    have hkc : wd E.L E.fp (cellOf E.loc kk) = ofK (addressOfIndex K) :=
+      wd_cellIs ((hs3.scope.file ⟨_, hm⟩).gpOf hE.pows hK)
     obtain ⟨e, he, hx⟩ := range_bound hE.le hK32 (load_deref h1)
       (by rw [← hkc, wd_mul (pc := E.X.entry + (put (.deref (cellOf E.loc x) 0 (cellOf E.loc t1) .cell) st).pc) hm,
         mul_comm]) (load_deref h2)

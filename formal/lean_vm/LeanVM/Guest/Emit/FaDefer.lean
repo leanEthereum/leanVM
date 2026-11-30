@@ -437,7 +437,9 @@ theorem grows_preS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       | cons en cs' =>
         cases cs' with
         | nil => dsimp only; exact h1.push _
-        | cons one cs'' => dsimp only; exact (h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)
+        | cons one cs'' =>
+          dsimp only
+          exact ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)).trans (keeps_filePost _ _ _ _).grows
   | .callIf c f args, _, st => by
     simp only [emitS]
     generalize hp : pop st = p

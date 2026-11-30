@@ -54,16 +54,6 @@ theorem pre_of_checks {G : Glob} {F : Exec.Facts} (hF : F.pows.Ok) {B : Book} (h
       obtain rfl := Option.some.inj (hq'.symm.trans hq)
       rw [wd_of h1, wd_of h2]⟩
 
-/-- Cells whose words are those at `o, o + 1, …` of the frame `fp'`. -/
-theorem words_eq {cs : List ℕ} {fp' : K} {o : ℕ}
-    (h : ∀ i (hi : i < cs.length), ∃ v, L.read (fp * addressOfIndex cs[i]) = some v ∧
-      L.read (fp' * addressOfIndex (o + i)) = some v) : cs.map (wd L fp) = frameWords L fp' o cs.length := by
-  apply List.ext_getElem (by simp [frameWords])
-  intro i h1 h2
-  simp only [List.getElem_map, frameWords, List.getElem_range]
-  obtain ⟨v, h3, h4⟩ := h i (by simpa using h1)
-  rw [wd_of h3, wd_of h4]
-
 variable {D : LCert} {code : List OffsetInstruction} {entry Kb : ℕ} {F : Exec.Facts}
 
 /-- **A call's jump into a callee with a contract**: taken to the callee's entry in the frame

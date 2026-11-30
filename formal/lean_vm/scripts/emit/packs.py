@@ -9,7 +9,8 @@
 
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
 is at most `MAX_FN` instructions (the larger ones stay on the local pass) and its callees' contracts are ones its calls
-establish (`Emit.calleesOk`: no bounds or memory, tagged tuples its calls test, a loop callee's own pointer); `main`'s
+establish (`Emit.calleesOk`: no memory, bounds and tagged tuples its calls test, bounds after its calls file, a loop
+callee's own pointer); `main`'s
 context names the halting pc (`final_halt`). Nothing here is trusted: a wrong choice fails the kernel's check. Callees are written by their
 index (`Core.FnId`, `data.fn_id` of the compiler's name).
 
@@ -133,8 +134,7 @@ class Packs:
         """Function `k` passes completeness's checks (`Emit.emitOkK2C`): its `emit_cpl` decides them with the
         emitter's."""
         if k not in self.kcs:
-            # a function checked by windows keeps its completeness certificate
-            self.kcs[k] = not self.windowed(k) and K.kc_ok(self.prog, k, self.j[k] in self.arms)
+            self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
         return self.kcs[k]
 
     def selfs_of(self, k):
@@ -185,7 +185,7 @@ class Packs:
 
     def callees_ok(self, k):
         """`Emit.calleesOk` of function `k`'s certificate's callees: their contracts ones the emitter's calls establish
-        (a callee with bounds, memory or tagged tuples keeps the caller on the local pass)."""
+        (a callee with memory keeps the caller on the local pass)."""
         D = self.prog.D
         byns = {s['ns']: s for s in D['sig'].values()}
         loops = self.prog.ctx(k).loops
@@ -210,6 +210,10 @@ class Packs:
         ents = lst('(%d, %d)' % (G.BD.fn_id(f), X.entries[f]) for f in self.callees(k))
         csem = lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %s)' % (t, lst(str(o) for o in os_)) for t, os_ in X.csem[f]))
                    for f in self.callees(k) if X.csem.get(f))
+        cbnd = lambda d: lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %d)' % b for b in d[f]))
+                             for f in self.callees(k) if d.get(f))
+        cmem = lst('(%d, %s)' % (G.BD.fn_id(f), lst('(%d, %d, %d)' % b for b in X.cmem[f])) for f in self.callees(k)
+                   if X.cmem.get(f))
         return ('/-- `%s`: the emitter\'s choices at its statements, in pre-order. -/\n' % k +
                 'noncomputable def emitSites : List Emit.Site := data% [\n  ' +
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
@@ -219,9 +223,9 @@ class Packs:
                 'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n' % trie(dict(enumerate(D['comp'][k]['locs']))) +
                 '/-- `%s`: its context. -/\n' % k +
                 'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, cert.sem, cert.mem,\n'
-                '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post⟩\n\n' % (
+                '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post, data%% %s, data%% %s, data%% %s⟩\n\n' % (
                     X.entry, 'true' if X.main else 'false', ents, X.halt, X.tbl_base, lst(str(G.BD.fn_id(f)) for f in X.loops),
-                    csem))
+                    csem, cbnd(X.cpre), cbnd(X.cpost), cmem))
 
     def sigs(self, k):
         """Function `k`'s certificate's callees' signatures, as the packs name them."""
@@ -404,8 +408,11 @@ class Packs:
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
         return (header('LeanVM.Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
                        'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
-                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n'
-                'import LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\nimport LeanVM.Guest.B2C.CplcFn\n' +
+                'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
+                # the local checks' modules, for the functions the emitter does not cover (none once it covers all)
+                ('import LeanVM.Guest.Emit.LocalPass\nimport LeanVM.Guest.Checked.LocalPass\nimport LeanVM.Guest.Checked.Static\n'
+                 if len(on) < n else '') +
+                ('import LeanVM.Guest.B2C.CplcFn\n' if len(cpl) < n else '') +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
                 '@[expose] public section\n\n'

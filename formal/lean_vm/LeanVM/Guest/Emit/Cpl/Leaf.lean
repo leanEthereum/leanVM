@@ -36,7 +36,7 @@ theorem eff_stmt (t : Core.Stmt) {st st' : St} {c : CplK.CS} (hb : Grows c.base 
   rw [hooks_stmt]
   unfold Eff
   dsimp only
-  rw [spanC_trans hb h]
+  rw [spanAdd_f, spanC_refl, spanC_trans hb h]
   omega
 
 /-- **A statement the walk lifts gives `Concl`** from its names, its sites and its run. -/
@@ -275,11 +275,14 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
       unfold sCall; rw [hp]; dsimp only; rw [hcs]
     rw [hres] at hW
     exact (push_fail_false hW.gr S.nofail).elim
-  have hres : sCall X cl q.fs (coreOf j).params.length f args rets st = emitCall (Nat.land s.form 1) f nfp en one
+  have hres : sCall X cl q.fs (coreOf j).params.length f args rets st = filePost (Nat.add 2 args.length) (cellsOfK cl rets)
+      (postOf X f) (emitCall (Nat.land s.form 1) f nfp en one
       (cellsOfK cl args) (cellsOfK cl rets) (need (holds (plumbsS X s.pre st0).sc one 1 && loopOk X f s.form &&
-        semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0)) := by
+        semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0))) := by
     unfold sCall; rw [hp]; dsimp only; rw [hcs]
   rw [hres] at hco hW
+  rw [filePost_pc] at hco
+  have hW0 := (adv_filePost _ _ _ _).weak.trans hW
   simp only [Bool.and_eq_true] at hco
   obtain ⟨⟨⟨⟨⟨⟨hen, hnfp⟩, hA⟩, hR⟩, hnl⟩, hself⟩, hsite⟩ := hco
   obtain ⟨s', hs', hq, ht, -⟩ := siteOk_spec hsite
@@ -296,7 +299,8 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
     obtain ⟨Y, hY1, hY2⟩ := emitCall_fresh (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
       (need (holds (plumbsS X s.pre st0).sc one 1 && loopOk X f s.form &&
         semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0))
-    exact good_fresh1 hsc1 (has_of_inF hnfp) (a0.trans hY1) hY2 (by have := hW.bad; rw [S.bad] at this; omega)
+    exact good_fresh1 hsc1 (has_of_inF hnfp) (a0.trans hY1) (hY2.trans (adv_filePost _ _ _ _))
+      (by have := hW.bad; rw [S.bad] at this; omega)
   · intro κ L fp kfps hdr ck M hsc
     rw [hres]
     have hS := statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
@@ -304,7 +308,7 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
     have hp' := pop_snd hp
     have gN : Grows (need (holds (plumbsS X s.pre st0).sc one 1 && loopOk X f s.form &&
         semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0)) fin :=
-      (adv_emitCall _ _ _ _ _ _ _ _).gr.trans hW.gr
+      (adv_emitCall _ _ _ _ _ _ _ _).gr.trans hW0.gr
     have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
     have s2 : Seg X L fp st0 (plumbsS X s.pre st0) 0 :=
       seg_plumbsS S.code S.sfx S.nofail hS hhd hpre ((adv_need _ _ _).gr.trans gN)
@@ -314,12 +318,13 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
     have hone := holds_sound (s12 hsc).2 ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp (need_true gN S.nofail)).1).1
     rw [imm_one, ← rd_add'] at hone
     have sb := seg_callSite (cc := ⟨f, args, rets, true⟩) S M hci
-      (fun v hv ↦ namedOf_mem hev (by simpa [Ev.uses] using hv)) hW.gr (land_land2 _) hen hnfp hA hR
+      (fun v hv ↦ namedOf_mem hev (by simpa [Ev.uses] using hv)) hW0.gr (land_land2 _) hen hnfp hA hR
       (notLast_of S hci hnl) (fun h1 ↦ by
         rw [land_land1] at h1; rw [h1] at hself; exact hself) hsite hone (by rw [← ofK_one]; exact inK_ofK 1)
       (fun _ ↦ rfl) (fun h0 ↦ absurd h0 one_ne_zero)
     simp only [one_ne_zero, ↓reduceIte] at sb
-    obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr (adv_emitCall _ _ _ _ _ _ _ _).gr sa sb) hsc
+    obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr
+      ((adv_emitCall _ _ _ _ _ _ _ _).trans (adv_filePost _ _ _ _)).gr sa (seg_filePost _ _ _ sb)) hsc
     refine ⟨r, c', h1, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
     rw [h2, show (Out.fall [Ev.call f args rets]).evs = [Ev.call f args rets] from rfl, calls_append, calls_one rfl,
       List.length_append, List.length_singleton, kS_succ]

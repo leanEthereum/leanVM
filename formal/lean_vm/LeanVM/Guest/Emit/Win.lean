@@ -180,7 +180,8 @@ theorem hintW_app (o : List EInstr) (t : List (ℕ × Imm)) (loc : Trie ℕ) (h 
 
 theorem putArith_app (o : List EInstr) (t : List (ℕ × Imm)) (d : ℕ) (i : EInstr) (st : St) :
     putArith d i (st.app o t) = (putArith d i st).app o t := by
-  unfold putArith; simp only [St.app_must]; cases bit st.must d <;> simp only [put_app, setAvail_app, Bool.cond_true, Bool.cond_false]
+  unfold putArith; simp only [St.app_must, St.app_sc]
+  cases bit st.must d && !idemNew st.sc d i <;> simp only [put_app, setAvail_app, Bool.cond_true, Bool.cond_false]
 
 theorem fileFa_app (o : List EInstr) (t : List (ℕ × Imm)) (p fpc r0 : ℕ) (st : St) :
     fileFa p fpc r0 (st.app o t) = (fileFa p fpc r0 st).app o t := by
@@ -196,6 +197,12 @@ theorem fileBnd_app (o : List EInstr) (t : List (ℕ × Imm)) (c n : ℕ) (st : 
 theorem copyBnd_app (o : List EInstr) (t : List (ℕ × Imm)) (d s : ℕ) (st : St) :
     copyBnd d s (st.app o t) = (copyBnd d s st).app o t := by
   unfold copyBnd; simp only [St.app_sc]; split <;> rfl
+
+theorem filePost_app (o : List EInstr) (t : List (ℕ × Imm)) (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) (st : St),
+    filePost r cs ps (st.app o t) = (filePost r cs ps st).app o t
+  | [], _ => rfl
+  | p :: ps, st => by
+    rw [filePost_cons, filePost_cons, fileBnd_app, cond_app, filePost_app o t r cs ps]
 
 theorem fileRange_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (x k : ℕ) (st : St) :
     fileRange X x k (st.app o t) = (fileRange X x k st).app o t := by
@@ -377,7 +384,7 @@ theorem sCall_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (cl : Core
   rw [plumbsS_app]
   generalize plumbsS X s.pre st0 = st1
   rcases s.cells with _ | ⟨nfp, _ | ⟨en, _ | ⟨one, cs⟩⟩⟩ <;> try rfl
-  simp only [St.app_sc, St.app_pc, need_app, emitCall_app]
+  simp only [St.app_sc, St.app_pc, need_app, emitCall_app, filePost_app]
 
 /-- A conditional call or a loop's tail call. -/
 theorem sCallIf_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (c : Core.V) (f : FnId)
@@ -566,6 +573,7 @@ def St.setSites (S : List Site) (st : St) : St := { st with sites := S }
 
 @[simp] theorem St.setSites_out (S : List Site) (st : St) : (st.setSites S).out = st.out := rfl
 @[simp] theorem St.setSites_tbl (S : List Site) (st : St) : (st.setSites S).tbl = st.tbl := rfl
+@[simp] theorem St.setSites_bad (S : List Site) (st : St) : (st.setSites S).bad = st.bad := rfl
 
 /-- A block's end reads no site. -/
 theorem lNil_setSites (S : List Site) (st : St) : lNil (st.setSites S) = (lNil st).setSites S := by
@@ -659,10 +667,38 @@ theorem walkCuts_noCuts (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
     rw [walkCuts_noCuts X cl fs np ss]
     rfl
 
+/-- **The body's walk by windows** ends in a state the pack's final check (`finalOk`) passes: the code the chunks `C`,
+the choices' sites the windows' in order, the windows from the entry's state and the start of the code to the end of
+the body and of the chunks, the block's end, which emits nothing and files no obligation, and with freshness no
+violation. -/
+theorem finalOk_of_winsR {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction} {fresh : Bool}
+    {C : List (List OffsetInstruction)} {T : Trie ℕ} {ch0 : List Site}
+    {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinE} {aE : ℕ} {LE : St} {chE : List Site}
+    {WE : List EInstr} {TE : List (ℕ × Imm)}
+    (hcode : code = C.flatten)
+    (hs : A.sites = sitesOf ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws))
+    (hw : WinsR X jt (cellOf T) A.fs cf.params.length cf.body C
+      ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws))
+    (hl : ((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0) :: ws).getLast? =
+      some (aE, (C.length, 0), LE, chE, WE, TE))
+    (ha : aE = cf.body.length)
+    (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true) (hB : (!fresh || Nat.beq (lNil LE).bad 0) = true) :
+    finalOk X jt code fresh (walkL X (cellOf T) A.fs cf.params.length cf.body
+      (init cf.params.length X.main A.fp0 A.sites)) = true := by
+  subst ha hcode
+  obtain ⟨W, T', h1, h2, h3, -⟩ := winsR_spec X jt T A.fs cf.params.length cf.body C ws
+    0 (0, 0) _ ch0 W0 T0 _ _ LE chE WE TE hw hl [] []
+  have hb : seg cf.body 0 cf.body.length = cf.body := by simp [seg]
+  rw [hb, St.app_nil, List.append_nil, List.append_nil, ← hs, ← init_setSites] at h1
+  have h2' := h2 [] (by rw [Bridge.restL_end]; rfl)
+  simp only [Bridge.restL, List.drop_zero, List.append_nil] at h2'
+  simp only [Bool.and_eq_true, List.isEmpty_iff] at hE
+  rw [walkL_walkP, h1, lNil_app, lNil_setSites]
+  simp only [finalOk, St.app_out, St.app_tbl, St.app_bad, St.setSites_out, St.setSites_tbl, St.setSites_bad, hE.1, hE.2,
+    List.nil_append, lockstepK_eq, revK_eq, List.append_nil, h2', h3, hB, Bool.and_self]
+
 /-- **A pack's emitter check by windows** (`emitOkK2L` without freshness, a function without cuts): the
-code the chunks `C`, the generator's cell trie `T`, the choices' sites the windows' in order, the windows
-from the entry's state and the start of the code to the end of the body and of the chunks, the block's
-end, which emits nothing and files no obligation, and the returns', arities' and entry's checks. -/
+windows as in `finalOk_of_winsR`, the generator's cell trie `T`, and the returns', arities' and entry's checks. -/
 theorem emitOkK2_of_winsR {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinE} {aE : ℕ} {LE : St} {chE : List Site}
@@ -677,19 +713,7 @@ theorem emitOkK2_of_winsR {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices}
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
     (hr : (retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T)) = true) :
     emitOkK2L X jt cf A code false Cs ss T = true := by
-  have hfin : finalOk X jt code false (walkL X (cellOf T) A.fs cf.params.length cf.body
-      (init cf.params.length X.main A.fp0 A.sites)) = true := by
-    subst ha hcode
-    obtain ⟨W, T', h1, h2, h3, -⟩ := winsR_spec X jt T A.fs cf.params.length cf.body C ws
-      0 (0, 0) _ ch0 W0 T0 _ _ LE chE WE TE hw hl [] []
-    have hb : seg cf.body 0 cf.body.length = cf.body := by simp [seg]
-    rw [hb, St.app_nil, List.append_nil, List.append_nil, ← hs, ← init_setSites] at h1
-    have h2' := h2 [] (by rw [Bridge.restL_end]; rfl)
-    simp only [Bridge.restL, List.drop_zero, List.append_nil] at h2'
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at hE
-    rw [walkL_walkP, h1, lNil_app, lNil_setSites]
-    simp only [finalOk, St.app_out, St.app_tbl, St.setSites_out, St.setSites_tbl, hE.1, hE.2, List.nil_append,
-      lockstepK_eq, revK_eq, List.append_nil, h2', h3, Bool.not_false, Bool.true_or, Bool.and_self]
+  have hfin := finalOk_of_winsR (fresh := false) hcode hs hw hl ha hE rfl
   show (locOk T A.locs && ((fun q : St × Bool ↦ finalOk X jt code false q.1 && q.2)
     (walkCuts X (cellOf T) A.fs cf.params.length cf.body 0 X.cuts true (init cf.params.length X.main A.fp0 A.sites)) &&
     retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T))) = true

@@ -123,8 +123,8 @@ tables' base, the function's precondition bounds, which the selector-bound test 
 (`selOk`), and its loop callees, whose calls store their own pointer (`loopOk`); the certificate's
 tagged tuples, memory bounds and cuts, which the selector and call tests read past each cut's offset
 (`memsAt`, `semsAt`), its callees' tagged tuples by index (`semOf`), and its bounds after, on its
-return cells (`postOk`). The glue checks it against
-the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
+return cells (`postOk`), and its callees' bounds before and after and on memory before (`preOf`, `postOf`,
+`memOf`). The glue checks it against the program (`Emit/Spec.lean`, `CtxOf`, `calleesOk`). -/
 structure Ctx where
   entry : ℕ
   main : Bool
@@ -141,6 +141,15 @@ structure Ctx where
   /-- The function's bounds after (`Cert.post`), on its return cells, which each `ret` tests
   (`postOk`). -/
   post : List (ℕ × ℕ) := []
+  /-- Its callees' bounds before (`Sig.pre`) by index, which each call tests on its arguments
+  (`preCallOk`). -/
+  cpre : List (FnId × List (ℕ × ℕ)) := []
+  /-- Its callees' bounds after (`Sig.post`) by index, which each call files on its returned cells
+  (`filePost`). -/
+  cpost : List (FnId × List (ℕ × ℕ)) := []
+  /-- Its callees' bounds on memory before (`Sig.mem`) by index, which each call tests against the
+  bounds on memory known (`memCallOk`). -/
+  cmem : List (FnId × List (ℕ × ℕ × ℕ)) := []
 
 /-- What dominates the current position: the self frame pointer cell (`0` if none: cell `0` is
 the return pc, never plumbing); the instructions every path here ran, by the cell they wrote

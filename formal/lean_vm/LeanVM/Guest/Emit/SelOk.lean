@@ -30,7 +30,9 @@ anchor. The emitter tests the three kinds most of the guest's selectors take (`s
   itself loaded, where a bound the certificate or a passed cut knows holds (`memsAt`, `MemIf`).
 
 `selOk_sound`: the test passing, the precondition's bounds, the bounds on memory known at its offset
-and the scope's filed instructions holding, the selector is `g^e`, `e < n`.
+and the scope's filed instructions holding, the selector is `g^e`, `e < n`. The fourth kind, a bound
+the scope gives (`bndOf`: a selector bounded by booleanity, products of such), is proved on the
+scope (`ScopeHolds.sel`).
 -/
 
 namespace LeanVM.Guest.Emit
@@ -152,6 +154,27 @@ theorem selMem_sound {X : Ctx} {sc : Scope} {pc xc n : ℕ} (hmem : MemIf L fp (
       · cases hqe
   · cases h
 
+/-- **A bound from memory on a loaded word** (`memBndOf`): the bounds on memory known at `pc`
+holding, and the scope's loads. -/
+theorem memBndOf_sound {X : Ctx} {sc : Scope} {pc c m : ℕ} (hmem : MemIf L fp (memsAt X pc))
+    (hld : ∀ d p off, availLoad sc d p off = true → Core.LoadHolds L.read (wd L fp p) off (wd L fp d))
+    (h : memBndOf X sc pc c = some m) : ∃ e < m, wd L fp c = ofK (addressOfIndex e) := by
+  unfold memBndOf at h
+  split at h
+  · rename_i l hl
+    obtain ⟨q, hq, hqe⟩ := List.exists_of_findSome?_eq_some h
+    simp only [Bool.cond_eq_ite, Nat.blt_eq] at hqe
+    split_ifs at hqe with hq32
+    obtain ⟨m', hm, hme⟩ := List.exists_of_findSome?_eq_some hqe
+    simp only [Bool.and_eq_true, Nat.beq_eq] at hme
+    split_ifs at hme with h12
+    obtain rfl := Option.some.inj hme
+    obtain ⟨h1, h2⟩ := h12
+    have hv := hld _ _ _ (availLoad_of_mem hl hq)
+    rw [← h1, ← h2] at hv
+    exact hmem.once hm (h2 ▸ hq32) hv
+  · cases h
+
 /-- **The base selector-bound test is sound**: the function's bounds holding, and the scope's
 loads, products and `SET`s, the selector is `g^e`, `e < n`. -/
 theorem selBase_sound (hκ : κ ≤ 32) {X : Ctx} (hp : X.pows.Ok) {sc : Scope}
@@ -190,13 +213,14 @@ theorem selBase_sound (hκ : κ ≤ 32) {X : Ctx} (hp : X.pows.Ok) {sc : Scope}
       exact ⟨e, by omega, cellIs_of_wd hx⟩
     · cases hm
 
-/-- **The selector-bound test is sound**: the function's bounds and the bounds on memory known at
-`pc` holding, and the scope's loads, products and `SET`s, the selector is `g^e`, `e < n`. -/
+/-- **The selector-bound test's first kinds are sound** (`selBase`, `selMem`): the function's bounds
+and the bounds on memory known at `pc` holding, and the scope's loads, products and `SET`s, the
+selector is `g^e`, `e < n`. -/
 theorem selOk_sound (hκ : κ ≤ 32) {X : Ctx} (hp : X.pows.Ok) {sc : Scope}
     {pc xc n : ℕ} {w : List ℕ} (hpre : BndHolds L fp X.pre) (hmem : MemIf L fp (memsAt X pc))
     (hld : ∀ d p off, availLoad sc d p off = true → Core.LoadHolds L.read (wd L fp p) off (wd L fp d))
     (hmul : ∀ c a b d, getF sc.avail c = some (.mul a b d) → wd L fp d = wd L fp a * wd L fp b)
-    (hset : SetsHold L fp sc) (h : selOk X sc pc xc n w = true) :
+    (hset : SetsHold L fp sc) (h : (selBase X sc xc n w || selMem X sc pc xc n) = true) :
     ∃ e < n, Local.CellIs L fp xc (.gp e) := by
   rcases Bool.or_eq_true_iff.mp h with h | h
   · exact selBase_sound hκ hp hpre hld hmul hset h

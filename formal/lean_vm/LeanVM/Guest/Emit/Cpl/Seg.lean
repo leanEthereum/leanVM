@@ -473,6 +473,16 @@ theorem seg_fileRange {a b : St} {k : Opcode → ℕ} {x c : ℕ} (h : Seg X L f
     · exact seg_fileBnd h
   · exact h
 
+theorem seg_filePost {a : St} {k : Opcode → ℕ} (r : ℕ) (cs : List ℕ) :
+    ∀ (ps : List (ℕ × ℕ)) {b : St}, Seg X L fp a b k → Seg X L fp a (filePost r cs ps b) k
+  | [], _, h => h
+  | p :: ps, b, h => by
+    rw [filePost_cons]
+    refine seg_filePost r cs ps ?_
+    cases Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length
+    · exact h
+    · exact seg_fileBnd h
+
 theorem seg_copyBnd {a b : St} {k : Opcode → ℕ} {d s : ℕ} (h : Seg X L fp a b k) : Seg X L fp a (copyBnd d s b) k := by
   unfold copyBnd
   split

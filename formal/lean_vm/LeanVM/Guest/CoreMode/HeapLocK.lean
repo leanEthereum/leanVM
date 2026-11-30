@@ -673,6 +673,38 @@ theorem walkOk_of_K {g : G} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List
     (h : walkOkK g ss exit p st es = true) : walkOk g ss exit p st es = true := by
   rwa [walkOkK_eq] at h
 
+/-! ## The certificate's tries as literals
+
+A check of a function with several pieces reads its residuals and frame run cells from literals of their tries stated
+once (`gOfL`), not from tries each piece's check would build again. -/
+
+section
+variable {T : Tabs} {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {RT : Exec.Trie CRes}
+  {FT : Exec.Trie (ℕ × ℕ)} (hR : trieFrom H.res 0 .nil = RT) (hF : trieFrom H.fas 0 .nil = FT)
+include hR hF
+
+theorem pieceOk_of_L {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {es : List ℕ} {p' : ℕ} {st' : WS}
+    (h : pieceOkK (gOfL T pows sigOf f H hR hF) exit ss p st es p' st' = true) :
+    pieceOk (gOf T pows sigOf f H) exit ss p st es p' st' = true := by
+  rw [← gOfL_eq hR hF]; exact pieceOk_of_K h
+
+theorem walkOk_of_L {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOkK (gOfL T pows sigOf f H hR hF) ss exit p st es = true) :
+    walkOk (gOf T pows sigOf f H) ss exit p st es = true := by
+  rw [← gOfL_eq hR hF]; exact walkOk_of_K h
+
+theorem pieceOk_of_LA {x r exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {es : List ℕ} {p' : ℕ} {st' : WS}
+    (h : pieceOkK (gArmL T pows sigOf f H x r hR hF) exit ss p st es p' st' = true) :
+    pieceOk (gArm T pows sigOf f H x r) exit ss p st es p' st' = true := by
+  rw [← gArmL_eq hR hF]; exact pieceOk_of_K h
+
+theorem walkOk_of_LA {x r : ℕ} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOkK (gArmL T pows sigOf f H x r hR hF) ss exit p st es = true) :
+    walkOk (gArm T pows sigOf f H x r) ss exit p st es = true := by
+  rw [← gArmL_eq hR hF]; exact walkOk_of_K h
+
+end
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc

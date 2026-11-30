@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Local.Walk
+public import LeanVM.Guest.Local.Base
 public import LeanVM.Guest.CheckSound
 
 /-!
@@ -129,50 +130,6 @@ section Fn
 
 variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Fn} {C : Cert}
   {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {Prog : Program}
-
-/-- The words a function returns and what its return does: the frame's return words, back to the
-caller with fewer than `k` steps left (but `main`), its post bounds after (`Check.RetWords`). -/
-@[expose] def RetW (L : MemoryImage κ) (fp : K) (C : Cert) (nargs : ℕ) (main : Bool) (k : ℕ) (rs : List E) : Prop :=
-  rs = frameWords L fp (2 + nargs) C.nret ∧
-    (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
-    BndHolds L fp C.post
-
-/-- **A function's run, from its body's semantics with the return words `RetW`**:
-`Check.checkWins_run`'s conclusion, given the parameters' cells and whether the frame is `main`'s. -/
-theorem run_of_body {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ ≤ 32) {fp : K}
-    (hfp : C.facts.fpOne = true → fp = 1) {k : ℕ} (hcert : cert cf.id = C)
-    (hmain : main = C.facts.fpOne)
-    (hparams : ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m)
-    (hall : Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-      (RetW L fp C cf.params.length main k)) :
-    BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
-        (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
-      (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
-      InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
-      Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-        (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) := by
-  obtain ⟨rs, hw, hback, hpost⟩ := (holdsList_reach cf.body hall).resolve_left id
-  have hpar : cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length := by
-    apply List.ext_getElem (by simp [frameWords])
-    intro m h1 h2
-    simp only [List.getElem_map, frameWords, List.getElem_range, valG]
-    rw [hparams m (by simpa using h1)]
-  have hbody : Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-      (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) :=
-    holdsList_mono (fun _ _ _ h ↦ h) cf.body id (fun rs h ↦ h.1) hall
-  have hA : InMem κ fp := by
-    cases main with
-    | true =>
-      have h1 : fp = 1 := hfp hmain.symm
-      exact ⟨0, Nat.two_pow_pos _, by rw [h1]; simp [addressOfIndex]⟩
-    | false =>
-      obtain ⟨-, -, r, hr, -⟩ := hback rfl
-      unfold retRegs at hr
-      obtain ⟨d, hd, -⟩ := Option.bind_eq_some_iff.mp hr
-      obtain ⟨i, hi, -⟩ := (Core.read_some_iff (by omega) L _ d).mp hd
-      exact ⟨i, i.isLt, by simpa [addressOfIndex] using hi⟩
-  have hval : frameVal L cert cf.id fp = valG L fp C := by rw [frameVal, hcert]
-  exact ⟨⟨cf, hfind, hval ▸ hpar, hval ▸ hbody⟩, hpost, fun hm ↦ hback hm, hA, hpar, hbody⟩
 
 /-- **A function's run from the local walk of its segments**: `Check.checkWins_run`'s conclusion,
 the segments' run predicates `R i` given, their statements' transfers holding once their cut's

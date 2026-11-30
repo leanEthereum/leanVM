@@ -172,9 +172,10 @@ noncomputable def sCall (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (f : FnId)
       | (s, st0) =>
         match s.cells, plumbsS X s.pre st0 with
         | nfp :: en :: one :: _, st1 =>
-            emitCall (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
-              (need (holds st1.sc one 1 && loopOk X f s.form &&
-                semCallOk X st1.sc st1.pc (some one) none f (cellsOfK cl args)) 52 st1)
+            filePost (Nat.add 2 args.length) (cellsOfK cl rets) (postOf X f)
+              (emitCall (Nat.land s.form 1) f nfp en one (cellsOfK cl args) (cellsOfK cl rets)
+                (need (holds st1.sc one 1 && loopOk X f s.form &&
+                  semCallOk X st1.sc st1.pc (some one) none f (cellsOfK cl args)) 52 st1))
         | _, st1 => push (.fail 50) st1
 
 /-- `emitS` at `.callIf`. -/

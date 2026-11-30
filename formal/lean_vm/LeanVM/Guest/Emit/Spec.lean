@@ -11,7 +11,7 @@ module
 public import LeanVM.Guest.Emit.Check
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Local.FnSound
+public import LeanVM.Guest.Local.Base
 public import LeanVM.Guest.B2C.CplOk
 public import LeanVM.Guest.B2C.ShareOk
 public import LeanVM.Guest.CheckStatic
@@ -37,8 +37,8 @@ each cut's statements before it end at most at its offset (`cutsOk`).
 
 * `EmitSound`: `EmitAt j X A → RunSound j`. `RunSound j` is `Local.localOk_run`'s conclusion
   under its hypotheses, at function `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly
-  that, today from `Checked.localOk_of`); `runSound_of_localPass` derives it from today's local
-  check, so the glue can take either per function.
+  that); `Emit/LocalPass.lean`'s `runSound_of_localPass` derives it from the local check, for the functions
+  the emitter does not cover.
 * `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`B2C/CplAll.lean`'s `cplOk_all`).
 * `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`B2C/KFacts.lean`'s `shareOk_of`).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
@@ -108,16 +108,6 @@ def RunSound (j : ℕ) : Prop :=
       InMem κ fp ∧ (coreOf j).params.map (valG L fp (certOf j)) = frameWords L fp 2 (coreOf j).params.length ∧
       Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp (certOf j)) (coreOf j).body False
         (fun rs ↦ rs = frameWords L fp (2 + (coreOf j).params.length) (certOf j).nret)
-
-/-- `RunSound` from today's local check (`Checked.LocalPassAt j`): the glue may take either per
-function, and `Sound.lean` reads `RunSound` alone. -/
-theorem runSound_of_localPass {j : ℕ} (hj : j < nFns)
-    (h : (∃ D, Local.LocalPass D glob (fnOf j) (coreOf j) (certOf j)) ∧ (certOf j).facts.fpOne = (j == 1)) :
-    RunSound j := by
-  refine ⟨h.2, fun L fp k Prog cert A hfind hpows hκ hfp hcert hC hjt henv hpre hmem hsem hknown hsafe ↦ ?_⟩
-  obtain ⟨⟨D, hpass⟩, hfp1⟩ := h
-  exact Local.localOk_run (main := (j == 1)) hpass (End.fnOf_mem hj) hfind hpows hκ hfp hcert hC hjt henv
-    hpre hmem hsem hknown hfp1.symm hsafe
 
 /-- **Target (tracks B1 to B3)**: the emitter's checks give B2's soundness interface. -/
 def EmitSound : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → RunSound j

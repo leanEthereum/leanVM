@@ -172,21 +172,6 @@ theorem Base.straight (B : Base D code L fp entry F) {b o z k : ℕ} (hz : o ≤
       SafeReached guestProgram L k' ⟨addressOfIndex (entry + z), fp⟩ :=
   seen_straight B.lay B.lanes B.pows B.env B.fpOne B.nodes B.fetch hz hs hS hk
 
-theorem gp_ne_zero (e : ℕ) (fp : K) : (Sym.gp e).val fp ≠ 0 := fun h ↦
-  gpow_ne_zero e (ofK_injective (h.trans ofK_zero.symm))
-
-/-- **A taken jump to an offset of the function**: its condition a power of `g`, its target
-`g^(entry + t)` in the frame. -/
-theorem jump_next (hf : Fetches guestProgram entry code) {w k oc od of t e0 : ℕ}
-    (hw : code[w]? = some (.jump oc od of)) (hc : CellIs L fp oc (.gp e0)) (hd : CellIs L fp od (.gp (entry + t)))
-    (hfo : CellIs L fp of (.fpg 0)) (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L fp entry code w ∧
-      SafeReached guestProgram L k' ⟨addressOfIndex (entry + t), fp⟩ := by
-  obtain ⟨k', d, f, rfl, hh, hd', hf', -, -, hs⟩ := step_taken hf hw hc (gp_ne_zero e0 fp) hk
-  have hr := regs_next hd hfo hd' hf'
-  simp only [Exec.Kind.Regs] at hr
-  exact ⟨k', rfl, hh, hr ▸ hs⟩
-
 theorem goesN_spec {w b t n0 n1 n2 : ℕ} (h : D.goesN w b t n0 n1 n2 = true) :
     ∃ oc od of, D.anchorJump w b = some (oc, od, of) ∧ D.nonzeroBy n0 w oc = true ∧
       D.nodeIs n1 w od 1 (D.entry + t) = true ∧ D.nodeIs n2 w of 2 0 = true := by
@@ -384,10 +369,6 @@ theorem blk_eq (hinj : CtxInj D) {st : LCert.St} (hg : D.Good st) {q : ℕ} {s :
   omega
 
 variable {G : Glob} {C : Cert} {CR : CallRel} {kret : List E → Prop}
-
-/-- The cut facts of cut `i` (`Check.checkWins_run`'s `hknown`). -/
-@[expose] def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
-  MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 
 /-- **What the transfers of segment `i` read of the function**: the callees' contracts, the jump
 table, the function's precondition's bounds and memory, and cut `i`'s facts. -/

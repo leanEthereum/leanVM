@@ -205,6 +205,15 @@ theorem adv_copyBnd (d s : ℕ) (st : St) : Adv st (copyBnd d s st) := by
   · exact adv_fileBnd _ _ _
   · exact Adv.refl _
 
+theorem adv_filePost (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) (st : St), Adv st (filePost r cs ps st)
+  | [], st => Adv.refl st
+  | p :: ps, st => by
+    rw [filePost_cons]
+    refine Adv.trans ?_ (adv_filePost r cs ps _)
+    cases Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length
+    · exact Adv.refl _
+    · exact adv_fileBnd _ _ _
+
 theorem grows_put (i : EInstr) (st : St) : Grows st (put i st) := (adv_put i st).gr
 theorem grows_push (i : EInstr) (st : St) : Grows st (push i st) := (adv_push i st).gr
 theorem grows_need (b : Bool) (why : ℕ) (st : St) : Grows st (need b why st) := (adv_need b why st).gr
@@ -471,7 +480,7 @@ theorem adv_sCall (f : FnId) (args rets : List Core.V) (st : St) : Adv st (sCall
   have h1 : Adv st (plumbsS X s.pre st0) := h0.trans (adv_plumbsS _ _ _)
   generalize plumbsS X s.pre st0 = st1 at h1 ⊢
   split
-  · exact h1.trans ((adv_need _ _ _).trans (adv_emitCall _ _ _ _ _ _ _ _))
+  · exact h1.trans (((adv_need _ _ _).trans (adv_emitCall _ _ _ _ _ _ _ _)).trans (adv_filePost _ _ _ _))
   · exact h1.trans (adv_push _ _)
 
 theorem adv_sCallIf (c : Core.V) (f : FnId) (args : List Core.V) (st : St) :

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Local.CallSound
+public import LeanVM.Guest.Local.Base
 public import LeanVM.Guest.Emit.SelOk
 
 /-!
@@ -292,13 +292,14 @@ theorem push_fail_absurd {st : Emit.St} {w : ℕ} (hA : Agrees E (push (.fail w)
 
 /-- **What a call of `f` with `na` arguments and `nr` returns may assume of its callee**: a
 contract from `P` to `Q` at `f`'s entry, `Q` at a frame giving the call relation on the frame's
-words, and `P` at any frame a call sets up (`CallFrame`), the facts `Kn` known, the call's scope
+words and the callee's bounds after (`postOf`), and `P` at any frame a call sets up (`CallFrame`), the facts
+`Kn` known, the call's scope
 holding, the call emitted before the code's end, its test of the callee's tagged tuples passing
 (`semCallOk` at its offset `pc`, its condition `oc` not zero, a dispatch's selector at its arm),
 the frame holding its own pointer if `f` is a loop callee (`loopOk`, `noLoops`). -/
 @[expose] def CalleeOk (E : Env) (Kn : Prop) (f : FnId) (na nr : ℕ) : Prop :=
   ∃ P Q : K → Prop, (∀ e, entryOf E.X f = some e → FunSpecLtReached guestProgram E.L E.Kb e P Q) ∧
-    (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr)) ∧
+    (∀ pv, Q pv → E.CR f (frameWords E.L pv 2 na) (frameWords E.L pv (2 + na) nr) ∧ BndHolds E.L pv (postOf E.X f)) ∧
     ∀ (sc : Scope) (pc : ℕ) (oc : Option ℕ) (sel : Option (ℕ × ℕ)) (nfp : ℕ) (args : List ℕ) (loop : Bool)
       (pv : K), Kn → ScopeHolds E sc → pc < E.code.length → semCallOk E.X sc pc oc sel f args = true →
       (∀ c ∈ oc, wd E.L E.fp c ≠ 0) → (∀ p ∈ sel, CellIs E.L E.fp p.1 (.gp p.2)) →
@@ -394,6 +395,26 @@ theorem map_σ (vs : List Core.V) : vs.map E.σ = (cellsOf E.loc vs).map (wd E.L
   simp only [cellsOf, List.map_map]
   rfl
 
+/-- **A callee's bounds after, filed** (`filePost`): the returned cells `cs` hold the words of the
+callee's frame `pv` from `r`, where its bounds `ps` hold. -/
+theorem sim_filePost {pv : K} {r : ℕ} {cs : List ℕ}
+    (hw : cs.map (wd E.L E.fp) = frameWords E.L pv r cs.length) :
+    ∀ (ps : List (ℕ × ℕ)), BndHolds E.L pv ps → ∀ {st : Emit.St} {k : ℕ}, Sim E st k → Sim E (filePost r cs ps st) k
+  | [], _, _, _, h => h
+  | p :: ps, hb, st, k, h => by
+    rw [filePost_cons]
+    refine sim_filePost hw ps (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) ?_
+    cases hc : Nat.ble r p.1 && Nat.blt (p.1 - r) cs.length
+    · exact h
+    · simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hc
+      obtain ⟨e, he, hrd⟩ := hb p List.mem_cons_self
+      show Sim E (Emit.fileBnd _ _ st) k
+      refine h.withSc (h.scope.fileBnd ⟨e, he, cellIs_of_wd ?_⟩)
+      have hi : (cs.map (wd E.L E.fp))[p.1 - r]? = (frameWords E.L pv r cs.length)[p.1 - r]? := by rw [hw]
+      rw [List.getElem?_map, List.getElem?_eq_getElem hc.2, Option.map_some] at hi
+      simp only [frameWords, List.getElem?_map, List.getElem?_range hc.2, Option.map_some, Option.some.injEq] at hi
+      rw [nth_eq hc.2, hi, show r + (p.1 - r) = p.1 by omega, wd_of hrd]
+
 /-- **A call's claim**: its callee's contract given (`CalleeOk`), the plumbing's run. -/
 theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : FnId} {args rets : List Core.V}
     (hcal : CalleeOk E Kn f args.length rets.length) : StmtSim E Kn (.call f args rets) := by
@@ -424,12 +445,14 @@ theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : FnId} {args rets : List Cor
     | cons one cs'' =>
       dsimp only
       intro hA hN
-      obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ k hS0 hc0 hA ((grows_need _ 52 st1).trans (grows_emitCall _ _ _ _ _ _ _ _))
-      have hone := need_true hA (grows_emitCall _ _ _ _ _ _ _ _)
+      have gP := keeps_filePost (Nat.add 2 args.length) (cellsOf E.loc rets) (postOf E.X f)
+      obtain ⟨k1, -, hS1, hc1⟩ := hpl0 _ k hS0 hc0 hA
+        (((grows_need _ 52 st1).trans (grows_emitCall _ _ _ _ _ _ _ _)).trans (gP _).grows)
+      have hone := need_true hA ((grows_emitCall _ _ _ _ _ _ _ _).trans (gP _).grows)
       rw [need_eq hone] at hA hN
-      have hpc := pc_lt_emitCall hA (Grows.refl _) hS1.pc
+      have hpc := pc_lt_emitCall hA (gP _).grows hS1.pc
       simp only [Bool.and_eq_true] at hone
-      obtain ⟨c, k', hc, -, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (Grows.refl _) (land_one_two s.form) hspec
+      obtain ⟨c, k', hc, -, hcall, hSf, -⟩ := emitCall_sim hE hS1 hc1 hA (gP _).grows (land_one_two s.form) hspec
         fun pv hf _ ↦ hpre st1.sc st1.pc (some one) none nfp _ _ pv hKn hS1.scope hpc hone.2
           (fun c hc ↦ by
             simp only [Option.mem_def, Option.some.injEq] at hc
@@ -444,9 +467,12 @@ theorem stmtSim_call (hE : EnvOk E) {Kn : Prop} {f : FnId} {args rets : List Cor
         rw [Option.some.inj (hc.symm.trans h1)]
         exact gp_ne_zero 0 E.fp
       obtain ⟨pv, hQ, ha, hr⟩ := hcall hc0
-      refine ⟨?_, hN k' hSf⟩
+      have hr' : (cellsOf E.loc rets).map (wd E.L E.fp) =
+          frameWords E.L pv (Nat.add 2 args.length) (cellsOf E.loc rets).length := by
+        rw [hr, cellsOf_length E.loc args]; rfl
+      refine ⟨?_, hN k' (sim_filePost hr' _ (hrel pv hQ).2 hSf)⟩
       rw [map_σ, map_σ, ha, hr, cellsOf_length, cellsOf_length]
-      exact hrel pv hQ
+      exact (hrel pv hQ).1
 
 /-! ## A return -/
 
@@ -883,7 +909,7 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
   have hσ : ∀ {x}, E.L.read (E.fp * addressOfIndex (cellOf E.loc c)) = some x → E.σ c = x := fun h ↦ wd_of h
   have hcr : ∀ pv, Q pv → (cellsOf E.loc args).map (wd E.L E.fp) = frameWords E.L pv 2 (cellsOf E.loc args).length →
       E.CR f (args.map E.σ) [] := fun pv hQ ha ↦ by
-    have := hrel pv hQ
+    have := (hrel pv hQ).1
     rw [frameWords_zero] at this
     rw [map_σ, ha, cellsOf_length]
     exact this
@@ -968,11 +994,241 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
 
 /-! ## A dispatch -/
 
-/-- **The selector-bound test** at the scope (`selOk_sound`): the function's bounds holding, the
-selector is `g^e` below the arms' number. -/
+/-! ## Bounds the scope gives -/
+
+/-- The loads the scope files held. -/
+theorem ScopeHolds.loadsHold {sc : Scope} (h : ScopeHolds E sc) :
+    ∀ d p off, availLoad sc d p off = true → Core.LoadHolds E.L.read (wd E.L E.fp p) off (wd E.L E.fp d) := by
+  intro d p off hl
+  unfold availLoad at hl
+  split at hl
+  · rename_i l hl'
+    obtain ⟨q, hq, hqe⟩ := List.any_eq_true.mp hl
+    simp only [Bool.and_eq_true, Nat.beq_eq] at hqe
+    obtain ⟨pc, hh⟩ := h.loads d l hl' q hq
+    rw [hqe.1, hqe.2] at hh
+    exact load_deref hh
+  · cases hl
+
+/-- **A cell the scope knows a `SET` of `1 + g^k` in** (`onePowOf`). -/
+theorem ScopeHolds.onePowOf {sc : Scope} (h : ScopeHolds E sc) {q k : ℕ} (hq : Emit.onePowOf sc q = some k) :
+    wd E.L E.fp q = ofK (1 + addressOfIndex k) := by
+  unfold Emit.onePowOf at hq
+  split at hq
+  · rename_i o k0 k1 ho
+    simp only [Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq] at hq
+    split_ifs at hq with hb
+    obtain ⟨rfl, rfl⟩ := hb
+    obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ ho
+    rw [wd_of hr, show w = _ from hw, imm_of_ofBits (onePlusPow_spec hq)]
+  · cases hq
+
+/-- **A cell the scope knows a `MUL c c c` of** holds `0` or `1`. -/
+theorem ScopeHolds.idem {sc : Scope} (h : ScopeHolds E sc) {c : ℕ} (hc : availMul sc c c c = true) :
+    wd E.L E.fp c = 0 ∨ wd E.L E.fp c = 1 := by
+  unfold availMul at hc
+  split at hc
+  · rename_i x y z hx
+    simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.beq_eq] at hc
+    obtain ⟨rfl, hxy⟩ := hc
+    obtain ⟨pc, hh⟩ := h.avail _ _ hx
+    rcases hxy with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      exact IsIdempotentElem.iff_eq_zero_or_one.mp (wd_mul (pc := pc) hh).symm
+  · cases hc
+
+/-- **A cell the scope knows to be `b·(1 + g^k)`, `b` boolean** (`boolPowOf`): `0` or `1 + g^k`. -/
+theorem ScopeHolds.boolPowOf {sc : Scope} (h : ScopeHolds E sc) {u k : ℕ} (hu : Emit.boolPowOf sc u = some k) :
+    wd E.L E.fp u = 0 ∨ wd E.L E.fp u = ofK (1 + addressOfIndex k) := by
+  unfold Emit.boolPowOf at hu
+  split at hu
+  · rename_i x y z hm
+    simp only [Bool.cond_eq_ite, Nat.beq_eq] at hu
+    split_ifs at hu with hz
+    subst hz
+    obtain ⟨pc, hh⟩ := h.avail _ _ hm
+    rw [wd_mul (pc := pc) hh]
+    have key : ∀ {p q : ℕ}, availMul sc p p p = true → Emit.onePowOf sc q = some k →
+        wd E.L E.fp p * wd E.L E.fp q = 0 ∨ wd E.L E.fp p * wd E.L E.fp q = ofK (1 + addressOfIndex k) := by
+      intro p q hb hc
+      rw [h.onePowOf hc]
+      rcases h.idem hb with h0 | h1
+      · exact .inl (by rw [h0, zero_mul])
+      · exact .inr (by rw [h1, one_mul])
+    rcases orOpt_eq_some hu with hq | hq
+    · obtain ⟨hb, hc⟩ := optIf_eq_some hq
+      exact key hb hc
+    · obtain ⟨hb, hc⟩ := optIf_eq_some hq
+      rw [mul_comm]
+      exact key hb hc
+  · cases hu
+
+/-- A slot `slotAt` finds is listed. -/
+theorem slotAt_mem {S : List (ℕ × ℕ)} {i e : ℕ} (h : slotAt S i = some e) : (i, e) ∈ S := by
+  unfold slotAt at h
+  obtain ⟨⟨a, b⟩, hs, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hi := List.find?_some hs
+  obtain rfl := Nat.eq_of_beq_eq_true hi
+  exact List.mem_of_find?_eq_some hs
+
+/-- `slotsBnd`'s bound is above each of its slots' exponents. -/
+theorem slotsBnd_spec {S : List (ℕ × ℕ)} {o : ℕ} :
+    ∀ {k m : ℕ}, slotsBnd S o k = some m → ∀ d < k, ∃ e < m, (o + d, e) ∈ S
+  | 0, _, _, d, hd => absurd hd (Nat.not_lt_zero d)
+  | k + 1, m, h, d, hd => by
+    unfold slotsBnd at h
+    split at h
+    · rename_i m' e h1 h2
+      obtain rfl := Option.some.inj h
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hd with hd | rfl
+      · obtain ⟨e', he', hm⟩ := slotsBnd_spec h1 d hd
+        exact ⟨e', lt_of_lt_of_le he' (Nat.le_max_left _ _), hm⟩
+      · exact ⟨e, lt_of_lt_of_le (Nat.lt_succ_self e) (Nat.le_max_right _ _), slotAt_mem h2⟩
+    · cases h
+
+/-- **A slot the scope knows** (`tabSlots`): the table's word there is its power of `g`. -/
+theorem ScopeHolds.tabSlots (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHolds E sc) {w i e : ℕ}
+    (hs : (i, e) ∈ Emit.tabSlots E.X sc w) :
+    Core.LoadHolds E.L.read (wd E.L E.fp w) i (ofK (addressOfIndex e)) := by
+  obtain ⟨o, -, ho⟩ := List.mem_flatMap.mp hs
+  split at ho
+  · rename_i e' l hg hl
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp ho
+    obtain ⟨hq, hw⟩ := List.mem_filter.mp hq
+    obtain ⟨pc, hh⟩ := h.loads o l hl q hq
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hqe
+    have hv := load_deref hh
+    rw [Nat.eq_of_beq_eq_true hw, wd_cellIs (h.gpOf hp hg)] at hv
+    exact hv
+  · cases ho
+
+/-- **A word read from a table of constants** (`tabAt`) at `fp[w]·fp[x]·g^o` is one of them. -/
+theorem ScopeHolds.tabAt (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHolds E sc) {w x o n : ℕ} {v}
+    (ht : Emit.tabAt E.X sc w x o = some n)
+    (hv : Core.LoadHolds E.L.read (wd E.L E.fp w * wd E.L E.fp x) o v) : ∃ e < n, v = ofK (addressOfIndex e) := by
+  unfold Emit.tabAt at ht
+  split at ht
+  · rename_i k hk
+    obtain ⟨d, hd, hx⟩ := h.bnd x k hk
+    obtain ⟨e, he, hs⟩ := slotsBnd_spec ht d hd
+    obtain ⟨hwK, hr⟩ := h.tabSlots hp hs
+    obtain ⟨a, ha⟩ := (isInK_iff _).mp hwK
+    refine ⟨e, he, Option.some.inj (hv.2.symm.trans ?_)⟩
+    rw [ha, limb_ofK0] at hr
+    have hx' : wd E.L E.fp x = ofK (addressOfIndex d) := wd_cellIs hx
+    rw [← hr, hx', ha, ← ofK_mul, limb_ofK0, mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex,
+      ← pow_add, Nat.add_comm d o]
+  · cases ht
+
+/-- **A bound from a table of constants holds** (`tabOf`). -/
+theorem ScopeHolds.tabOf (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHolds E sc) {c n : ℕ}
+    (ht : Emit.tabOf E.X sc c = some n) : ∃ e < n, wd E.L E.fp c = ofK (addressOfIndex e) := by
+  unfold Emit.tabOf at ht
+  split at ht
+  · rename_i l hl
+    obtain ⟨q, hq, hqe⟩ := List.exists_of_findSome?_eq_some ht
+    split at hqe
+    · rename_i a b p hav
+      simp only [Bool.cond_eq_ite, Nat.beq_eq] at hqe
+      split_ifs at hqe with hpq
+      obtain ⟨pc, hh⟩ := h.loads c l hl q hq
+      obtain ⟨pc', hm⟩ := h.avail _ _ hav
+      have hv := load_deref hh
+      rw [← hpq, wd_mul (pc := pc') hm] at hv
+      rcases orOpt_eq_some hqe with ht | ht
+      · exact h.tabAt hp ht hv
+      · exact h.tabAt hp ht (by rwa [mul_comm] at hv)
+    · cases hqe
+  · cases ht
+
+/-- `bndOf` one step: its bound holds, given its products' factors' bounds one level down. -/
+theorem ScopeHolds.bndOf_step (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) {pc : ℕ}
+    (hmem : MemIf E.L E.fp (memsAt E.X pc)) {fuel : ℕ}
+    (ih : ∀ f, fuel = f + 1 → ∀ {c n : ℕ}, Emit.bndOf E.X sc pc f c = some n →
+      ∃ e < n, wd E.L E.fp c = ofK (addressOfIndex e))
+    {c n : ℕ} (hb0 : Emit.bndOf E.X sc pc fuel c = some n) : ∃ e < n, wd E.L E.fp c = ofK (addressOfIndex e) := by
+  unfold Emit.bndOf at hb0
+  rcases orOpt_eq_some hb0 with hb1 | hb1
+  · obtain ⟨e, he, hc⟩ := h.bnd c n hb1
+    exact ⟨e, he, wd_cellIs hc⟩
+  rcases orOpt_eq_some hb1 with hb2 | hb2
+  · obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hb2
+    exact ⟨e, Nat.lt_succ_self e, wd_cellIs (h.gpOf hE.pows he)⟩
+  rcases orOpt_eq_some hb2 with hb3 | hb3
+  · exact memBndOf_sound hmem h.loadsHold hb3
+  rcases orOpt_eq_some hb3 with hb4 | hb
+  · exact h.tabOf hE.pows hb4
+  clear hb0 hb1 hb2 hb3
+  cases hav : getF sc.avail c with
+  | none => simp [hav] at hb
+  | some i =>
+    cases i with
+    | xor x y z =>
+      -- `1 + b·(1 + g^k)`, `b` boolean: `g^0` or `g^k`
+      cases hz : Nat.beq z c
+      · simp [hav, hz] at hb
+      simp only [hav, hz, Bool.cond_true] at hb
+      obtain rfl := Nat.eq_of_beq_eq_true hz
+      obtain ⟨k, hk, rfl⟩ := Option.map_eq_some_iff.mp hb
+      obtain ⟨pc, hh⟩ := h.avail _ _ hav
+      rw [wd_xor (pc := pc) hh]
+      have key : ∀ {p q : ℕ}, holds sc p 1 = true → Emit.boolPowOf sc q = some k →
+          ∃ e < Nat.succ k, wd E.L E.fp p + wd E.L E.fp q = ofK (addressOfIndex e) := by
+        intro p q h1 hq
+        rw [wd_one (h.one h1)]
+        rcases h.boolPowOf hq with h0 | h0
+        · exact ⟨0, by omega, by rw [h0, add_zero, gpow_zero', ofK_one]⟩
+        · exact ⟨k, by omega, by rw [h0, ofK_add, ofK_one, ← add_assoc, CharTwo.add_self_eq_zero, zero_add]⟩
+      rcases orOpt_eq_some hk with hq | hq
+      · obtain ⟨h1, hq⟩ := optIf_eq_some hq
+        exact key h1 hq
+      · obtain ⟨h1, hq⟩ := optIf_eq_some hq
+        rw [add_comm]
+        exact key h1 hq
+    | mul x y z =>
+      -- a product of two bounded cells
+      cases fuel with
+      | zero => simp [hav] at hb
+      | succ f =>
+        cases hz : Nat.beq z c
+        · simp [hav, hz] at hb
+        cases h₁ : Emit.bndOf E.X sc pc f x with
+        | none => simp [hav, hz, h₁] at hb
+        | some n₁ =>
+          cases h₂ : Emit.bndOf E.X sc pc f y with
+          | none => simp [hav, hz, h₁, h₂] at hb
+          | some n₂ =>
+            simp only [hav, hz, h₁, h₂, Bool.cond_true, Option.some.injEq] at hb
+            subst hb
+            obtain rfl := Nat.eq_of_beq_eq_true hz
+            obtain ⟨e₁, he₁, hx'⟩ := ih f rfl h₁
+            obtain ⟨e₂, he₂, hy'⟩ := ih f rfl h₂
+            obtain ⟨pc, hh⟩ := h.avail _ _ hav
+            refine ⟨e₁ + e₂, show e₁ + e₂ < n₁ + n₂ - 1 by omega, ?_⟩
+            rw [wd_mul (pc := pc) hh, hx', hy', ofK_gpow_mul]
+    | _ => simp [hav] at hb
+
+/-- **A bound the scope gives holds** (`bndOf`). -/
+theorem ScopeHolds.bndOf (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) {pc : ℕ}
+    (hmem : MemIf E.L E.fp (memsAt E.X pc)) :
+    ∀ (fuel : ℕ) {c n : ℕ}, Emit.bndOf E.X sc pc fuel c = some n → ∃ e < n, wd E.L E.fp c = ofK (addressOfIndex e)
+  | 0, _, _, hb => h.bndOf_step hE hmem (fun _ h0 ↦ absurd h0 (Nat.succ_ne_zero _).symm) hb
+  | f + 1, _, _, hb => h.bndOf_step hE hmem (fun f' hf ↦ by
+      obtain rfl : f = f' := Nat.succ.inj hf
+      exact h.bndOf hE hmem f) hb
+
+/-- **The selector-bound test** at the scope (`selOk_sound`, `bndOf`): the function's bounds holding,
+the selector is `g^e` below the arms' number. -/
 theorem ScopeHolds.sel (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) (hpre : BndHolds E.L E.fp E.X.pre)
     {pc : ℕ} (hmem : MemIf E.L E.fp (memsAt E.X pc)) {xc n : ℕ} {w : List ℕ} (hs : selOk E.X sc pc xc n w = true) :
     ∃ e < n, CellIs E.L E.fp xc (.gp e) := by
+  rcases Bool.or_eq_true_iff.mp hs with hs | hs
+  swap
+  · cases hb : Emit.bndOf E.X sc pc bndFuel xc with
+    | none => simp [boundLe, hb] at hs
+    | some m =>
+      simp only [boundLe, hb, Nat.ble_eq] at hs
+      obtain ⟨e, he, hw⟩ := h.bndOf hE hmem _ hb
+      exact ⟨e, by omega, cellIs_of_wd hw⟩
   refine selOk_sound hE.le hE.pows hpre hmem (fun d p off hl ↦ ?_) (fun c a b d hc ↦ ?_) (fun c o k hc ↦ ?_) hs
   · unfold availLoad at hl
     split at hl
@@ -1176,7 +1432,7 @@ theorem stmtSim_dispatch (hE : EnvOk E) {Kn : Prop} (hpre : Kn → BndHolds E.L 
             (cellsOf_length _ _) (fun hl ↦ by
             have := List.all_eq_true.mp hs.1.2 _ (List.getElem_mem hj)
             simp only [hl, Bool.not_true, Bool.false_eq_true] at this) hf) hs1
-        exact ⟨k2, hk2, r, hr, fun _ ↦ hrel pv hQ, hs2⟩
+        exact ⟨k2, hk2, r, hr, fun _ ↦ (hrel pv hQ).1, hs2⟩
     refine ⟨⟨j, hj, hxj, ?_⟩, hN k' hSf⟩
     rw [map_σ, map_σ, ha, hr, cellsOf_length, cellsOf_length]
     exact hR hj

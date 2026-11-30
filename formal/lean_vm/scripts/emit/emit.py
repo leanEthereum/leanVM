@@ -23,7 +23,7 @@ class Ctx:
     halting pc, the jump tables' base, the precondition's bounds `(cell, n)` and the loop callees' names."""
 
     def __init__(self, entry, main, pows, entries, halt, tbl_base, pre=(), loops=(), sem=(), mem=(), cuts=(),
-                 csem=None, post=()):
+                 csem=None, post=(), cpre=None, cpost=None, cmem=None):
         self.entry, self.main, self.pows, self.entries = entry, main, pows, entries
         self.halt, self.tbl_base, self.pre, self.loops = halt, tbl_base, list(pre), list(loops)
         # the certificate's tuples, memory bounds and cuts (`J`, `known`, `knownIf`, `sems`), and the callees' tuples
@@ -31,6 +31,10 @@ class Ctx:
         self.csem = dict(csem or {})
         # the function's bounds after, `(return cell, n)`, which each `ret` tests (`postOk`)
         self.post = list(post)
+        # the callees' bounds before and after, by name (`preOf`, `postOf`)
+        self.cpre, self.cpost = dict(cpre or {}), dict(cpost or {})
+        # the callees' bounds on memory before, by name (`memOf`)
+        self.cmem = dict(cmem or {})
 
     def cuts_at(self, pc):
         """`Emit.cutsAt`: the cuts a statement at offset `pc` is past."""
@@ -91,6 +95,18 @@ class St:
         # the enclosing blocks' pending frame addresses, which a `ret` also needs written (`St.fasOut`)
         self.fas_out = []
         self.may, self.must, self.bad = w, w, 0
+
+
+# `Emit.bndFuel`
+BND_FUEL = 3
+
+
+def one_plus_pow(k0):
+    """`Check.onePlusPow`: `k` with `k0 = 2^k + 1`, `1 <= k <= 63`."""
+    for i in range(63):
+        if 2 ** (i + 1) + 1 == k0:
+            return i + 1
+    return None
 
 
 def bit(w, c):
@@ -280,11 +296,111 @@ class Emitter:
                     return True
         return False
 
+    def one_pow_of(self, sc, q):
+        """`onePowOf`: `k` of a dominating `SET` of `1 + g^k` in cell `q`."""
+        i = sc.avail.get(q)
+        if i and i[0] == 'set' and i[1] == q and i[2][0] == 'lit' and i[2][2] == 0:
+            return one_plus_pow(i[2][1])
+        return None
+
+    def bool_pow_of(self, sc, u):
+        """`boolPowOf`: `k` of a dominating `MUL` of a boolean cell by one holding `1 + g^k`, into `u`."""
+        i = sc.avail.get(u)
+        if i and i[0] == 'mul' and i[3] == u:
+            x, y = i[1], i[2]
+            if self.avail_mul(sc, x, x, x) and self.one_pow_of(sc, y) is not None:
+                return self.one_pow_of(sc, y)
+            if self.avail_mul(sc, y, y, y):
+                return self.one_pow_of(sc, x)
+        return None
+
+    def mem_bnd_of(self, sc, pc, c):
+        """`memBndOf`: a known bound on the memory cell `c` was loaded from, at offset `pc`."""
+        ms = self.X.mems_at(pc)
+        # the latest load first, as `Scope.loads` files them
+        for p, o in reversed(sc.loads.get(c, ())):
+            if o < 2 ** 32:
+                for m in ms:
+                    if m[0] == p and m[1] == o:
+                        return m[2]
+        return None
+
+    def tab_slots(self, sc, w):
+        """`tabSlots`: the slots `(i, e)` of the table at `fp[w]` a cell holding `g^e` was stored at."""
+        out = []
+        for i in self.set_cells(sc):
+            e = self.gp_of(sc, i)
+            if e is not None and i in sc.loads:
+                out += [(q[1], e) for q in reversed(sc.loads[i]) if q[0] == w]
+        return out
+
+    def set_cells(self, sc):
+        return [c for c, i in sc.avail.items() if i[0] == 'set']
+
+    def tab_at(self, sc, w, x, o):
+        """`tabAt`: slots `o .. o + k - 1` of the table at `fp[w]` known, `k` filed on `x`: the bound above them."""
+        k = sc.bnd.get(x)
+        if k is None:
+            return None
+        S = self.tab_slots(sc, w)
+        m = 0
+        for d in range(k):
+            e = next((s[1] for s in S if s[0] == o + d), None)
+            if e is None:
+                return None
+            m = max(m, e + 1)
+        return m
+
+    def tab_of(self, sc, c):
+        """`tabOf`: `c` read from a table of constants at a bounded power."""
+        for p, o in reversed(sc.loads.get(c, ())):
+            i = sc.avail.get(p)
+            if i and i[0] == 'mul':
+                if i[3] != p:
+                    continue
+                r = self.tab_at(sc, i[1], i[2], o)
+                if r is None:
+                    r = self.tab_at(sc, i[2], i[1], o)
+                if r is not None:
+                    return r
+        return None
+
+    def bnd_of(self, sc, pc, fuel, c):
+        """`bndOf`: a bound the scope gives on cell `c` at offset `pc`, `fuel` products deep."""
+        if c in sc.bnd:
+            return sc.bnd[c]
+        e = self.gp_of(sc, c)
+        if e is not None:
+            return e + 1
+        m = self.mem_bnd_of(sc, pc, c)
+        if m is not None:
+            return m
+        m = self.tab_of(sc, c)
+        if m is not None:
+            return m
+        i = sc.avail.get(c)
+        if i and i[0] == 'xor':
+            if i[3] != c:
+                return None
+            x, y = i[1], i[2]
+            if self.holds(sc, x, 1) and self.bool_pow_of(sc, y) is not None:
+                return self.bool_pow_of(sc, y) + 1
+            if self.holds(sc, y, 1) and self.bool_pow_of(sc, x) is not None:
+                return self.bool_pow_of(sc, x) + 1
+            return None
+        if i and i[0] == 'mul' and fuel > 0 and i[3] == c:
+            a, b = self.bnd_of(sc, pc, fuel - 1, i[1]), self.bnd_of(sc, pc, fuel - 1, i[2])
+            if a is not None and b is not None:
+                return max(a + b - 1, 0)
+        return None
+
     def sel_ok(self, sc, xc, n, w, st, mem=True):
-        """`selOk`: a precondition bound `(xc, m)`, `m <= n`, a dominating range check, or a known memory bound. Under
-        `soft` (`conform.py`) a selector the test does not cover is recorded as on the local pass instead of failing."""
+        """`selOk`: a precondition bound `(xc, m)`, `m <= n`, a dominating range check, a known memory bound, or a
+        bound the scope gives (`bndOf`). Under `soft` (`conform.py`) a selector the test does not cover is recorded as
+        on the local pass instead of failing."""
+        b = self.bnd_of(sc, st.pc, BND_FUEL, xc) if mem else None
         ok = (any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w) or
-              (mem and self.sel_mem(sc, st.pc, xc, n)))
+              (mem and self.sel_mem(sc, st.pc, xc, n)) or (b is not None and b <= n))
         if not ok and self.soft:
             st.local += 1
             return True
@@ -386,11 +502,12 @@ class Emitter:
                 ok = self.avail_xor(sc, d, x, y) if k == 'add' else self.avail_mul(sc, d, x, y)
                 self.need(ok, 11 if k == 'add' else 12, st)
             else:
-                # filed only where it writes `d`: a division back-solves an operand (`LOp::Solve`), never interned
-                fresh = not bit(st.must, d)
+                # filed only where it writes `d` (a division back-solves an operand, `LOp::Solve`, never interned),
+                # or checks `d`'s booleanity (`idemNew`)
                 i = (op, x, y, d)
+                filed = not bit(st.must, d) or (op == 'mul' and x == y == d and d not in st.sc.avail)
                 self.put(i, st)
-                if fresh:
+                if filed:
                     self.set_avail(d, i, st)
         elif k == 'copy':
             d, s_ = c(a[1]), c(a[2])
@@ -470,8 +587,50 @@ class Emitter:
         for j, x in enumerate(cells):
             self.put(('deref', nfp, o + j, x, 'cell'), st)
 
+    def bnd_kn(self, sc, c, n):
+        """`bndKn`: a bound below `n` on cell `c`, filed, the precondition's or a table's (`tabOf`)."""
+        if sc.bnd.get(c, n + 1) <= n or any(p == c and m <= n for p, m in self.X.pre):
+            return True
+        t = self.tab_of(sc, c)
+        return t is not None and t <= n
+
+    def pre_call_ok(self, sc, f, args):
+        """`preCallOk`: each bound the callee `f` assumes on an argument cell, bounded."""
+        return all(2 <= o < 2 + len(args) and self.bnd_kn(sc, args[o - 2], n) for o, n in self.X.cpre.get(f, []))
+
+    def file_post(self, r, cells, f, st):
+        """`filePost`: the callee `f`'s bounds after, filed on the cells its returns were loaded into from `r`."""
+        for o, n in self.X.cpost.get(f, []):
+            if r <= o < r + len(cells):
+                st.sc.bnd[cells[o - r]] = n
+
+    def mem_call_ok(self, sc, pc, f, args):
+        """`memCallOk`: each bound on memory `(o, c, n)` the callee `f` assumes, read through an argument cell by a
+        dominating load, and bounded by a bound on memory known at `pc`."""
+        ms = self.X.mems_at(pc)
+        for o, c, n in self.X.cmem.get(f, []):
+            if not (2 <= o < 2 + len(args) and c < 2 ** 32):
+                return False
+            a = args[o - 2]
+            if not any((a, c) in l for l in sc.loads.values()):
+                return False
+            if not any(m[0] == a and m[1] == c and m[2] <= n for m in ms):
+                return False
+        return True
+
     def sem_call_ok(self, sc, pc, oc, sel, f, args):
-        """`Emit.semCallOk`: each tagged tuple the callee `f` assumes, on the argument cells, is known at `pc` (with its
+        """`Emit.semCallOk`: the callee's bounds (`preCallOk`) and tuples. Under `soft` a callee bound the test does
+        not cover is counted (`pre_soft`, the function stays on the local pass) instead of failing."""
+        if not self.pre_call_ok(sc, f, args):
+            if not self.soft:
+                return False
+            self.pre_soft += 1
+        return self.mem_call_ok(sc, pc, f, args) and self.sem_tup_ok(sc, pc, oc, sel, f, args)
+
+    pre_soft = 0
+
+    def sem_tup_ok(self, sc, pc, oc, sel, f, args):
+        """`Emit.semCallOk`'s tuples: each tagged tuple the callee `f` assumes, on the argument cells, is known at `pc` (with its
         tag, or conditional on a cell a dominating `SET` holds the immediate of), or a pair the condition `oc`'s `XOR`
         makes differ, or at a dispatch's arm `(xc, e)` known with the selector appended."""
         known = self.X.sems_at(pc)
@@ -681,6 +840,7 @@ class Emitter:
                       self.sem_call_ok(st.sc, st.pc, one, None, f, self.cs(args)), 52, st)
             # only a `callIf` may be a tail call (bit `2`)
             self.emit_call(s['form'] & 1, f, nfp, en, one, self.cs(args), self.cs(rets), st)
+            self.file_post(2 + len(args), self.cs(rets), f, st)
         elif k == 'callIf':
             _, cv, f, args = stmt
             # a tail call (bit `2`, or the loop tail) is outside `main` and followed by `ret []`
@@ -750,6 +910,7 @@ def run(X, params, body, locs, sites, fs, fp0, soft=False):
     em.soft = soft
     st = em.init(sites, fp0)
     em.emit_l(body, st)
+    st.local += em.pre_soft
     return st
 
 

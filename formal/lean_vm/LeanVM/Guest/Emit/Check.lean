@@ -184,12 +184,13 @@ end
 as the statement, which the emitter does not test and the callee's contract reads. -/
 def arityOk (cf : Core.Fn) (ss : List Sig) : Bool := aritiesL ss cf.body
 
-/-- A callee's contract that the emitter's calls establish: no bounds or memory, its tagged tuples
-the context's (`semOf`, which every call tests, `semCallOk`), and no entry environment but a loop
+/-- A callee's contract that the emitter's calls establish: its bounds, bounds on memory and tagged
+tuples the context's (`preOf`, `memOf`, `semOf`, which every call tests, `semCallOk`), its bounds after the
+context's (`postOf`, which every call files, `filePost`), and no entry environment but a loop
 callee's own pointer at `2 + n`, the callee among the loop callees (whose calls store it,
 `loopOk`). -/
 def calleeOk (X : Ctx) (s : Sig) : Bool :=
-  s.pre.isEmpty && s.mem.isEmpty && semOf X s.id == s.sem &&
+  preOf X s.id == s.pre && postOf X s.id == s.post && memOf X s.id == s.mem && semOf X s.id == s.sem &&
     (s.env.isEmpty || (s.env == [(2 + s.nargs, .fpg 0)] && X.loops.contains s.id))
 
 /-- **The callees' contracts**: each of the signatures `ss` one the emitter's calls establish. -/

@@ -47,7 +47,7 @@ section
 variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
 
 theorem hooks_stmt (t : Core.Stmt) (st st' : St) (c : CS) : (hooks X cl np q).stmt t st st' c =
-    ⟨c.cnt, c.base, (stmtStep X cl np q (pop st).1 c.nm st' t).2,
+    ⟨spanAdd c.base st' c.cnt, st', (stmtStep X cl np q (pop st).1 c.nm st' t).2,
       c.ok && plumbsOk X q (pop st).1.pre && (stmtStep X cl np q (pop st).1 c.nm st' t).1⟩ := rfl
 
 /-- The companion's verdict falls and its count grows from `c` at `st` to `c'` at `st'`, `c'`'s base
@@ -69,13 +69,6 @@ theorem Mono.grow' {c c' : CS} {st st' : St} (hb : Grows c.base st) (h : Grows s
     (hb' : c'.base = c.base) (ho : c'.ok = c.ok) : Mono c st c' st' :=
   ⟨fun h ↦ ho ▸ h, fun op ↦ by unfold Eff; rw [hc, hb']; exact eff_le hb h op, hb' ▸ hb.trans h⟩
 
-theorem mono_stmt (t : Core.Stmt) {st st' : St} (c : CS) (hb : Grows c.base st) (h : Grows st st') :
-    Mono c st ((hooks X cl np q).stmt t st st' c) st' := by
-  rw [hooks_stmt]
-  refine ⟨fun h ↦ ?_, eff_le hb h, hb.trans h⟩
-  simp only [Bool.and_eq_true] at h
-  exact h.1.1
-
 theorem eff_base {c : CS} {st : St} (h : st.pc ≤ c.base.pc) (op : Opcode) : Eff c st op = c.cnt.f op := by
   unfold Eff; rw [spanC_pc h, Nat.add_zero]
 
@@ -90,6 +83,11 @@ theorem mono_rebase {c : CS} {st s s' : St} (hb : Grows c.base st) (h : Grows st
   unfold Eff at this ⊢
   rw [spanAdd_f]
   omega
+
+theorem mono_stmt (t : Core.Stmt) {st st' : St} (c : CS) (hb : Grows c.base st) (h : Grows st st') :
+    Mono c st ((hooks X cl np q).stmt t st st' c) st' := by
+  rw [hooks_stmt]
+  exact mono_rebase hb h (Grows.refl st') _ _ fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1.1
 
 theorem mono_nil (c : CS) {st : St} (hb : Grows c.base st) : Mono c st ((hooks X cl np q).nil st c) (lNil st) :=
   mono_rebase hb (Grows.refl st) (adv_lNil st).gr c.nm c.ok id

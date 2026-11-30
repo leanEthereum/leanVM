@@ -2095,6 +2095,8 @@ class Cert:
                 nxt = pc.items[0]
         self.last = max([j for j, pc in enumerate(self.ps) if pc.items] or [0])
         self.units = g.n + sum(len(pc.items) for pc in self.ps)
+        # several pieces read the residuals and frame run cells from their tries stated once (`HLoc.gOfL`)
+        self.lit = len(self.ps) >= LIT_PIECES and len(g.H.res) + len(g.H.fas) >= LIT_ENTRIES
 
     def cut(self, I, cnt, frames):
         fs = ','.join('\n    ' + f.lean() for f in frames)
@@ -2111,6 +2113,16 @@ class Cert:
                 its = pc.items + ([pc.next] if j < self.last else [])
                 out.append(f'noncomputable def items{j} : List ℕ := data% {hexes(its)}')
             out.append(f'noncomputable def ends{j} : List ℕ := data% {nats(self.g.ends[pc.e0:pc.e1])}')
+        if self.lit:
+            import emitc as E
+            defs = []
+            rt = ltrie('resT_', {i: f'(some ({E.lres(r)}))' for i, r in enumerate(self.g.H.res)}, 'CRes', defs)
+            ft = ltrie('fasT_', {i: f'(some ({a}, {b}))' for i, (a, b) in enumerate(self.g.H.fas)}, '(ℕ × ℕ)', defs)
+            out += [d.rstrip('\n') for d in defs]
+            out.append(f'/-- The residuals\' trie. -/\n{ldef("resT", "Exec.Trie CRes", rt).rstrip()}')
+            out.append(f'/-- The frame run cells\' trie. -/\n{ldef("fasT", "Exec.Trie (ℕ × ℕ)", ft).rstrip()}')
+            out.append(f'theorem resT_eq : trieFrom ({self.cert}).res 0 .nil = resT := by kernel_rfl')
+            out.append(f'theorem fasT_eq : trieFrom ({self.cert}).fas 0 .nil = fasT := by kernel_rfl')
         n = len(self.ps)
         out.append('/-- The arms\' ends. -/\nnoncomputable def ends : List ℕ := ' +
                    ' ++ ('.join(f'ends{j}' for j in range(n)) + ')' * (n - 1))
@@ -2141,6 +2153,9 @@ class Cert:
             x, r = self.sel[1], self.sel[2]
             wk = f'(HLoc.gArm tabs pows {self.sig} (selF {x} {r} {self.fn}) {self.cert} {x} {r})'
         out = []
+        lp, lw = ('HLoc.pieceOk_of_K', 'HLoc.walkOk_of_K') if not self.lit else (
+            ('HLoc.pieceOk_of_LA resT_eq fasT_eq', 'HLoc.walkOk_of_LA resT_eq fasT_eq') if self.arm else
+            ('HLoc.pieceOk_of_L resT_eq fasT_eq', 'HLoc.walkOk_of_L resT_eq fasT_eq'))
         for j, pc in enumerate(self.ps):
             ds = []
             if j <= self.last:
@@ -2151,14 +2166,14 @@ class Cert:
                 c1 = self.ps[j + 1]
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
-                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  HLoc.pieceOk_of_K (by decide +kernel)')
+                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  {lp} (by decide +kernel)')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
-                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  HLoc.walkOk_of_K (by decide +kernel)')
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  {lw} (by decide +kernel)')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
@@ -2346,7 +2361,8 @@ def module(mod, what, imports, parts):
     """A module of `parts`, elaborated one declaration after another (`Elab.async` off): as parallel tasks they contend
     for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
-            'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n\n'
+            'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n'
+            'meta import LeanVM.Guest.KernelRfl\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 
@@ -2504,6 +2520,38 @@ def functions(only=None):
                         yield k, r, A, sigOf, I.CORE[k][0], I.arm_body(k), loop, sel
             else:
                 yield k, None, H, sigOf, I.CORE[k][0], I.CORE[k][1], loop, None
+
+
+# a certificate's tries are literals (`Cert.lit`) from this many pieces and entries
+LIT_PIECES, LIT_ENTRIES = 3, 16
+
+
+def ltrie(prefix, d, typ, defs):
+    """The trie `trieFrom` builds of the entries `d` (key to the text of an `Option typ`), as `.node`s, a subtree
+    longer than `heapwin.CXSHARE` a `def` (into `defs`), named from `prefix`."""
+    import heapwin as W
+    t = None
+    for k in sorted(d):
+        if k < W.KEYMAX:
+            t = W.tset(t, d[k], W.DEPTH, k)
+    cnt = [0]
+
+    def go(t):
+        if t is None:
+            return '.nil'
+        out = f'(.node {"none" if t[0] is None else t[0]} {go(t[1])} {go(t[2])})'
+        if len(out) > W.CXSHARE:
+            name = f'{prefix}{cnt[0]}'
+            cnt[0] += 1
+            defs.append(ldef(name, f'Exec.Trie {typ}', out))
+            return name
+        return out
+    return go(t)
+
+
+def ldef(name, typ, text):
+    import heapwin as W
+    return W.ldef(name, typ, text)
 
 
 def walk(H, sigOf, params, body):

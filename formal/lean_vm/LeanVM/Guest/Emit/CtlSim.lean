@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Emit.AtomSim
 public import LeanVM.Guest.Emit.CallSim
 public import LeanVM.Guest.Emit.SelOk
-public import LeanVM.Guest.Local.MatchSound
+public import LeanVM.Guest.Local.Base
 
 /-!
 # Branches

@@ -406,6 +406,15 @@ theorem keeps_copyBnd (d s : ℕ) (st : Emit.St) : Keeps st (copyBnd d s st) := 
   · exact keeps_fileBnd _ _ _
   · exact ⟨rfl, rfl, rfl, rfl⟩
 
+theorem keeps_filePost (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) (st : Emit.St), Keeps st (filePost r cs ps st)
+  | [], _ => ⟨rfl, rfl, rfl, rfl⟩
+  | _ :: ps, st => by
+    rw [filePost_cons]
+    refine Keeps.trans ?_ (keeps_filePost r cs ps _)
+    cases Nat.ble _ _ && Nat.blt _ _
+    · exact ⟨rfl, rfl, rfl, rfl⟩
+    · exact keeps_fileBnd _ _ st
+
 theorem grows_push (i : EInstr) (st : Emit.St) : Grows st (push i st) := ⟨[i], rfl, by simp [push], [], rfl⟩
 
 theorem keeps_fileLoad (i : EInstr) (st : Emit.St) : Keeps st (fileLoad i st) := by
@@ -775,7 +784,9 @@ theorem grows_emitS (X : Emit.Ctx) (loc : Trie ℕ) (fs np : ℕ) :
       | cons en cs' =>
         cases cs' with
         | nil => dsimp only; exact h1.push _
-        | cons one cs'' => dsimp only; exact (h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)
+        | cons one cs'' =>
+          dsimp only
+          exact ((h1.need _ _).trans (grows_emitCall _ _ _ _ _ _ _ _)).trans (keeps_filePost _ _ _ _).grows
   | .callIf c f args, st => by
     simp only [emitS]
     generalize hp : pop st = p
