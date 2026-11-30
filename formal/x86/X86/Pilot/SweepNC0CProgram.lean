@@ -18,6 +18,7 @@ public import X86.Pilot.NewCall0CSteps35
 public import X86.Pilot.NewCall0CSteps36
 public import X86.Pilot.NewCall0CSteps37
 public import X86.Pilot.NewCall0CSteps38
+public import X86.Pilot.NewCall0CSteps42
 public import X86.Pilot.NewCall0XProgram19
 public import X86.Pilot.SweepRScLvProgram
 public import X86.Pilot.ToBytesInsert
@@ -71,11 +72,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved**. -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1869 : NewCall0CComp.S1869 k
-  s1897 : NewCall0CComp.S1897 k
-  s1901 : NewCall0CComp.S1901 k
-  s1911 : NewCall0CComp.S1911 k
-  s1923 : NewCall0CComp.S1923 k
   s1932 : NewCall0CComp.S1932 k
   s1946 : NewCall0CComp.S1946 k
   s1957 : NewCall0CComp.S1957 k
@@ -169,6 +165,7 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
   have hmv := Spec.at_entry (X86.Code.F.Memmove.placed h) X86.Code.F.Memmove.entry_at (memmove h)
   have hgo := Spec.at_entry (X86.Code.F.Grow_one_12.placed h) X86.Code.F.Grow_one_12.entry_at
     (GrowNN.growOne_12 h hlibc)
+  have hrv := Spec.at_entry (X86.Code.F.Reserve_2.placed h) X86.Code.F.Reserve_2.entry_at (GrowNN.reserve_2 h hlibc)
   exact {
     s42 := hr.s42, s87 := NewCall0CSteps1.s87 hp, s97 := NewCall0CSteps2.s97 hp hns,
     s102 := NewCall0CSteps4.s102 hp hlibc.mallocOk, s1193 := NewCall0CSteps6.s1193 hp hlibc.free,
@@ -189,8 +186,9 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s1833 := NewCall0CSteps37.s1833 hp hrk, s1840 := NewCall0CSteps35.s1840 hp hgr,
     s1846 := NewCall0CSteps35.s1846 hp hss, s1852 := NewCall0CSteps35.s1852 hp hsm,
     s1854 := NewCall0CSteps36.s1854 hp hrw,
-    s1858 := NewCall0CSteps38.s1858 hp hlibc.free, s1869 := hr.s1869, s1897 := hr.s1897, s1901 := hr.s1901,
-    s1911 := hr.s1911, s1923 := hr.s1923, s1932 := hr.s1932, s1946 := hr.s1946,
+    s1858 := NewCall0CSteps38.s1858 hp hlibc.free, s1869 := NewCall0CSteps39.s1869 hp hra,
+    s1897 := NewCall0CSteps40.s1897 hp hrv, s1901 := NewCall0CSteps40.s1901 hp hrv,
+    s1911 := NewCall0CSteps41.s1911 hp, s1923 := NewCall0CSteps42.s1923 hp, s1932 := hr.s1932, s1946 := hr.s1946,
     s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
     s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106,
     s2114 := NewCall0CSteps1.s2114 hp, s2122 := hr.s2122, s2125 := hr.s2125, s2138 := hr.s2138, s2148 := hr.s2148,

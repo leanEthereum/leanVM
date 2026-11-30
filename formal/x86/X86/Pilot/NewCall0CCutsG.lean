@@ -1,7 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0CCutsR
-public import X86.Pilot.NewCall0CTf
+public import X86.Pilot.NewCall0CSw
 
 /-!
 # `New_call`: a child slot's cuts, `gen_verify`'s
@@ -13,7 +13,7 @@ the drops (the sides' offsets 2714, the layout's blocks 1969 to 2011, the summar
 
 namespace X86.Pilot.NewCall0CCuts
 
-open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewCall0CModel
+open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewCall0CModel X86.Pilot.PushKit
 
 @[expose] public section
 
@@ -31,18 +31,25 @@ structure X1897 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   pc : st.pc = Host.addrOf (k + 1897)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
+  gs : ∃ pt, GS m i d0 pt st ∧ st.data.regs.get64 .rbp = BitVec.ofNat 64 pt.length ∧ 0 < pt.length ∧ FB d0
+    st.data.dmem (st.data.regs.get64 .rax) (pt.length * 16) ∧ st.data.regs.get64 .rax ≠ 0 ∧ (capAt st.data.dmem (vA m
+    360) ≠ 0 → Apart (st.data.regs.get64 .rax) (pt.length * 16) (ptrAt st.data.dmem (vA m 360)) (capAt st.data.dmem
+    (vA m 360) * 16)) ∧ Apart (st.data.regs.get64 .rax) (pt.length * 16) (word st.data.dmem (vA m 344)) 48
 
 /-- An empty point's vector (1901). -/
 structure X1901 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1901)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
+  gs : ∃ pt, GS m i d0 pt st ∧ st.data.regs.get64 .rbp = BitVec.ofNat 64 pt.length ∧ pt.length = 0
 
 /-- Back from `reserve` (1911). -/
 structure X1911 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1911)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
+  gs : ∃ pt, GS m i d0 pt st ∧ st.data.regs.get64 .rbp = BitVec.ofNat 64 pt.length ∧ NV m d0 pt 0 st.data.dmem ∧ lenAt
+    st.data.dmem (vA m 1232) = 0
 
 /-- A loop's head, at `j` (1923). -/
 structure X1923 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st : MachineState) : Prop where
@@ -50,18 +57,23 @@ structure X1923 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (
   cb : CB m i d0 st
   lt : j < 18446744073709551616
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
+  gs : ∃ pt, GS m i d0 pt st ∧ NV m d0 pt j st.data.dmem ∧ j < pt.length ∧ word st.data.dmem (vA m 88) = BitVec.ofNat
+    64 0 ∧ word st.data.dmem (vA m 96) = ptrAt st.data.dmem (vA m 1232) ∧ st.data.regs.get64 .rax = ptrAt st.data.dmem
+    (vA m 1232) ∧ st.data.regs.get64 .rcx = BitVec.ofNat 64 (8 + 16 * j) ∧ st.data.regs.get64 .rdx = -BitVec.ofNat 64
+    j ∧ st.data.regs.get64 .rbp = -BitVec.ofNat 64 pt.length
 
 /-- The fresh vector filled (1932). -/
 structure X1932 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1932)
   cb : CB m i d0 st
   r13 : st.data.regs.get64 .r13 = R m + BitVec.ofNat 64 1232
+  gs : ∃ pt, GS m i d0 pt st ∧ NV m d0 pt pt.length st.data.dmem ∧ word st.data.dmem (vA m 88) = BitVec.ofNat 64
+    pt.length ∧ word st.data.dmem (vA m 96) = ptrAt st.data.dmem (vA m 1232)
 
 /-- Back from `layout_of` (1946). -/
 structure X1946 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1946)
   cb : CB m i d0 st
-  rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1
 
 /-- Back from `try_map(layout)` (1957). -/
 structure X1957 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

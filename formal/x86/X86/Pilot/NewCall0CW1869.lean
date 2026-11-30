@@ -108,7 +108,7 @@ theorem w1911c_ok : (keeps w1911c.S0 [.rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .
 
 /-- From 1923: one element copied (the point's at frame 56 plus RCX - 8, region 1 from 8 below, to RAX plus RCX - 8,
 region 2); back, or the length fixed at frame 88 and 1932. -/
-def S1923c : SState := (((init [3392, 24, 24] [(.r13, .ptr 0 1232), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias
+def S1923c : SState := (((init [3392, 16, 16] [(.r13, .ptr 0 1232), (.rsp, .ptr 0 16)]).withAlign 0 4).withAlias
     (.bin .add .W64 (.load 0 56 8) (.reg .rcx)) 1 8).withAlias (.bin .add .W64 (.reg .rax) (.reg .rcx)) 2 8
 
 sym_walk w1923c := run code jumps [42, 97, 153, 242, 264, 268, 334, 374, 425, 478, 549, 635, 654, 682, 782, 790, 895,
@@ -120,13 +120,13 @@ theorem w1923c_ok : (keeps w1923c.S0 [.rax, .rbx, .rdi, .rbp, .r8, .r9, .r10, .r
     w1923c.S0.reg .rcx == some (.bin .add .W64 (.lit 16) (.reg .rcx)) && w1923c.S0.reg .rdx == some (.bin .sub .W64
     (.reg .rdx) (.lit 1)) && w1923c.S0.reg .rsi == some (.load 0 56 8) && w1923c.S0.reg .r13 == some (.ptr 0 1232)
     && w1923c.S0.reg .rsp == some (.ptr 0 16) && loadSym w1923c.S0.mem 2 8 8 == .load 1 8 8 && loadSym w1923c.S0.mem
-    2 0 8 == .load 1 0 8 && w1923c.S0.regions == [3392, 24, 24] && writesWithin w1923c.S0 [(2, 0, 16)] && keeps
+    2 0 8 == .load 1 0 8 && w1923c.S0.regions == [3392, 16, 16] && writesWithin w1923c.S0 [(2, 0, 16)] && keeps
     w1923c.S1 [.rax, .rbx, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r14, .r15] && w1923c.S1.reg .rcx == some (.bin
     .add .W64 (.lit 16) (.reg .rcx)) && w1923c.S1.reg .rdx == some (.bin .sub .W64 (.reg .rdx) (.lit 1)) &&
     w1923c.S1.reg .rsi == some (.load 0 56 8) && w1923c.S1.reg .r13 == some (.ptr 0 1232) && w1923c.S1.reg .rsp ==
     some (.ptr 0 16) && loadSym w1923c.S1.mem 0 88 8 == .bin .sub .W64 (.load 0 88 8) (.bin .sub .W64 (.reg .rdx)
     (.lit 1)) && loadSym w1923c.S1.mem 2 8 8 == .load 1 8 8 && loadSym w1923c.S1.mem 2 0 8 == .load 1 0 8 &&
-    w1923c.S1.regions == [3392, 24, 24] && writesWithin w1923c.S1 [(0, 88, 96), (2, 0, 16)]) = true := by
+    w1923c.S1.regions == [3392, 16, 16] && writesWithin w1923c.S1 [(0, 88, 96), (2, 0, 16)]) = true := by
   decide +kernel
 
 end
