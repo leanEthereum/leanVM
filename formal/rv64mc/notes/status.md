@@ -77,7 +77,7 @@ Family totals are `class count/instructions`.
 | 142 | `core::array::try_from_fn::<core::ops::try_trait::NeverShortCircuit<...` | 110 | A | Table/KeccakP8P2j `laneWeightsW` (windowed, `LaneWeights.Pre` with `TryFromFnT.PreT`, from the functional total `laneWeightsF`, `Proof/Keccak/TryFromFnW`, post `LaneWeights.Post`); the first `LaneWeights.spec` stays unproved | env; clmul table; data: `try_from_fn`'s `mulhu` word `d_c8_e5d50e4a` |
 | 143 | `<alloc::vec::Vec<verifier::field::E> as alloc::vec::spec_from_iter_...` | 106 | A | Table/KeccakP8P2j `nextWeightsW` (windowed, `NextWeights.Pre` with `FromIterET.PreT`, from the functional total `nextWeightsF`, `Proof/Runtime/FromIterEW`, post `FromIterET.PostT` and `NextWeights.Post`; at the image's range `products_eq` gives `Model.nextWeightsRust`); the first `NextWeights.spec` stays unproved | env; clmul table |
 | 147 | `<alloc::raw_vec::RawVec<(alloc::vec::Vec<verifier::field::E>, alloc...` | 15 | A | Table/Runtime `growOne_vecEVecE`; with memcpy: Table/RuntimeP8P1 `growOne_vecEVecE` | env |
-| 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | D | - | - |
+| 153 | `<[usize; 2]>::try_map::<core::ops::try_trait::NeverShortCircuit<ver...` | 114 | A | Table/BusP8P6b `tryMapW` (windowed; `ArrayAt ColumnClaimAt` of `[⟨0, pt, vs.getD 0 0⟩, ⟨1, pt, vs.getD 1 0⟩]`, what `ClaimsFromW.PreF` asks) | env |
 | 154 | `<alloc::vec::Vec<verifier::bus::ColumnClaim> as core::convert::From...` | 28 | A | Table/BusP8P6 `claimsFromW` (windowed; a live `Vec` of the two claims) | env |
 | 159 | `<verifier::layout::Form as alloc::vec::spec_from_elem::SpecFromElem...` | 188 | D | - | - |
 | 160 | `<alloc::vec::Vec<verifier::layout::Form> as alloc::vec::spec_from_e...` | 75 | D | - | - |
