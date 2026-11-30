@@ -88,6 +88,7 @@ structure XB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
     (fun q => InRange (Z m) (stack + KS + 8) q ∨ InRange base size q ∨ d0.get? q = none)
   kp : Kept d0 st.data.dmem
   lv : ∀ q, (d0.get? q).isSome → live st.data.dmem q = live d0 q
+  k0 : Kept m.dmem d0
 
 /-- The tuple and the leaf index at frame 16 and 24, from the index loop on. -/
 def tbT (m : MachineData) (i : Nat) : List (Nat × BitVec 64) :=
@@ -195,6 +196,7 @@ structure X204 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machin
   r14 : st.data.regs.get64 .r14 = xT m i
   r15 : st.data.regs.get64 .r15 = xT m i + BitVec.ofNat 64 16
   rbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 (idxN m.dmem (xT m i))
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
 
 /-- **Back from the bottom digest** (212): the digest at 2240. -/
 structure X212 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : MachineState) : Prop where
@@ -205,6 +207,7 @@ structure X212 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = xT m i + BitVec.ofNat 64 32
   r14 : st.data.regs.get64 .r14 = xT m i
   r15 : st.data.regs.get64 .r15 = xT m i + BitVec.ofNat 64 16
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
 
 /-- **Back from the bottom codeword** (217): the tag at 1216, the digits after it when a codeword; R12 its address. -/
 structure X217 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : MachineState) : Prop where
@@ -219,6 +222,7 @@ structure X217 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : Machi
   r13 : st.data.regs.get64 .r13 = xT m i + BitVec.ofNat 64 32
   r14 : st.data.regs.get64 .r14 = xT m i
   r15 : st.data.regs.get64 .r15 = xT m i + BitVec.ofNat 64 16
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
 
 /-- **Back from the chain values' copy** (241): the bottom digest a codeword (its tag at 80), its digits at 256 and
 896, the chain values at 1216, the tuple's fields in the frame. -/
@@ -232,6 +236,7 @@ structure X241 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : Machi
   cw2 : CwAt st.data.dmem (SP m + BitVec.ofNat 64 896) (dgB m.dmem (xT m i))
   cv : DsAt st.data.dmem (SP m + BitVec.ofNat 64 1216) 58 fun c => bytesOf m.dmem (cvA (xT m i) 0 c) 16
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 176
 
 /-- **Back from the ends' copy** (1334): the chain ends at 2240 (`chain_ends`), the digits at 256, R12 1216. -/
 structure X1334 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : MachineState) : Prop where
@@ -244,8 +249,10 @@ structure X1334 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : Mach
   ends : DsAt st.data.dmem (SP m + BitVec.ofNat 64 2240) 58 fun c =>
     chEnd m.dmem (xT m i) 0 (idxN m.dmem (xT m i)) c (WotsCodeword.digit (dgB m.dmem (xT m i)) c)
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
+  r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
 
-/-- **Back from the leaf** (1344): the leaf at 634, the digits at 256. -/
+/-- **Back from the leaf** (1344): the leaf at 634, the digits at 256, RBX 2240, R13 1231. -/
 structure X1344 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 1344)
   xh : XH m i d0' (hs0 m.dmem (xT m i)) st
@@ -256,6 +263,8 @@ structure X1344 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (st : Mach
   leaf : bytesOf st.data.dmem (SP m + BitVec.ofNat 64 634) 16 =
     leafB m.dmem (xT m i) 0 (idxN m.dmem (xT m i)) (dgB m.dmem (xT m i))
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+  rbx : st.data.regs.get64 .rbx = SP m + BitVec.ofNat 64 2240
+  r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
 
 /-- The bottom tree's node after `n` levels. -/
 def curB (m : MachineData) (i n : Nat) : List UInt8 :=
@@ -279,6 +288,7 @@ structure X1367 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (lv : Nat)
   r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (idxN m.dmem (xT m i))
   rbp : st.data.regs.get64 .rbp = xT m i + BitVec.ofNat 64 16
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+  r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
 
 /-- **Back from level `lv`'s node** (1393): the node at 378. -/
 structure X1393 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (lv : Nat) (st : MachineState) : Prop where
@@ -295,6 +305,7 @@ structure X1393 (k : Nat) (m : MachineData) (i : Nat) (d0' : DataMem) (lv : Nat)
   r15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (idxN m.dmem (xT m i))
   rbp : st.data.regs.get64 .rbp = xT m i + BitVec.ofNat 64 16
   r12 : st.data.regs.get64 .r12 = SP m + BitVec.ofNat 64 1216
+  r13 : st.data.regs.get64 .r13 = SP m + BitVec.ofNat 64 1231
 
 /-- The layers' array at 1232 (72 bytes each: the layer signature's address, its codeword's digits at 8), R13 1231. -/
 structure Lays (m : MachineData) (i : Nat) (d : DataMem) : Prop where
