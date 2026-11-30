@@ -1,6 +1,8 @@
 module
 
 public import X86.Spec.Kit
+public import X86.Cfg.Tac2Kit
+public import X86.Sym.Div
 public import X86.Code.F.Multilinear_eq_sums
 public import X86.Code.F.New_call_39
 public meta import X86.Code.F.Multilinear_eq_sums
@@ -387,6 +389,57 @@ theorem w226_ok : (
     keeps w226.S0 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14, .r15] &&
     w226.S0.reg .rbx == some (.bin .add .W64 (.lit 24) (.reg .rbx)) && w226.S0.reg .rsp == some (.ptr 0 16) &&
     w226.S0.mem == [] && w226.S0.regions == [336]) = true := by
+  decide +kernel
+
+/-- `w0`'s frame words: the pushes, the return address, the output, the columns' slice. -/
+theorem w0_sy : X86.Cfg.symsAt w0.S0 0 336 [(280, .reg .rbx), (288, .reg .r12), (296, .reg .r13), (304, .reg .r14),
+    (312, .reg .r15), (320, .reg .rbp), (328, .load 0 328 8), (48, .reg .rdi), (224, .reg .rcx), (232, .reg .r8)] =
+    true := by
+  decide +kernel
+
+/-! ## Past the `DIV`s -/
+
+/-- `rows`: `hi.len()` below 8192 points, else 1. -/
+def rowsS : Sym :=
+  .ite (.cmp .ult .W64 (.bin .mul .W64 (.load 0 120 8) (.load 0 144 8)) (.lit 8192)) (.load 0 144 8) (.lit 1)
+
+/-- The frame words `w28` writes. -/
+def t28 : List (Nat × Sym) :=
+  [(56, .reg .r13), (64, rowsS), (160, .load 0 104 8), (168, .load 0 112 8), (176, .load 0 120 8),
+    (192, .load 0 128 8), (200, .load 0 136 8), (208, .load 0 144 8), (240, .ptr 0 64), (248, .ptr 0 192),
+    (256, .ptr 0 56), (264, .ptr 0 224), (272, .ptr 0 160)]
+
+/-- A state past a `DIV`: the quotient, `rows`, `hi.len()`, the frame words. -/
+def dOk (D : SState) (raxS : Sym) : Bool :=
+  keeps D [.rcx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r13, .r14, .r15] && D.reg .rax == some raxS &&
+    D.reg .rbx == some rowsS && D.reg .rsp == some (.ptr 0 16) && D.reg .r12 == some (.load 0 144 8) &&
+    X86.Cfg.symsAt D 0 336 t28 && writesWithin D [(0, 56, 72), (0, 160, 184), (0, 192, 216), (0, 240, 280)] &&
+    D.regions == [336]
+
+noncomputable def D60 : SState := (divState .W64 .rbx w28.S2).getD S28
+noncomputable def D65 : SState := (divState .W32 .rbx w28.S1).getD S28
+
+theorem w28_div : (w28.S2.getR (.low .rdx .W64) == some (.lit 0) && w28.S1.getR (.low .rdx .W32) == some (.lit 0) &&
+    w28.S2.reg .rbx == some rowsS && w28.S1.reg .rbx == some rowsS &&
+    (divState .W64 .rbx w28.S2).isSome && (divState .W32 .rbx w28.S1).isSome &&
+    dOk D60 (.bin .udiv .W64 (.load 0 144 8) rowsS) &&
+    dOk D65 (.bin .udiv .W32 (.un .trunc .W32 (.load 0 144 8)) rowsS)) = true := by
+  decide +kernel
+
+/-- From 61 (`jmp`) to 66. -/
+def S61b : SState := (init [336] [(.rsp, .ptr 0 16)]).withAlign 0 4
+sym_walk w61b := run code jumps [66] 61 S61b
+
+theorem w61b_ok : (keeps w61b.S0 [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14,
+    .r15] && w61b.S0.reg .rsp == some (.ptr 0 16) && w61b.S0.mem == [] && w61b.S0.regions == [336]) = true := by
+  decide +kernel
+
+/-- `blocks`, `8 blocks` at 32 bits, `24 blocks`. -/
+def bkS : Sym := .ite (.cmp .ult .W64 (.reg .rax) (.lit 128)) (.reg .rax) (.lit 128)
+def b8S : Sym := .un .trunc .W32 (.bin .mul .W64 bkS (.lit 8))
+
+theorem w66_r14 : (w66.S0.reg .r14 == some (.bin .add .W64 b8S (.bin .mul .W64 b8S (.lit 2))) &&
+    X86.Cfg.symsAt w66.S0 0 336 [(72, .reg .rax), (80, .reg .r15), (88, .reg .r14), (96, bkS)]) = true := by
   decide +kernel
 
 end
