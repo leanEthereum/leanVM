@@ -20,6 +20,7 @@ public import X86.Pilot.NewCall0CSteps37
 public import X86.Pilot.NewCall0CSteps38
 public import X86.Pilot.NewCall0CSteps42
 public import X86.Pilot.NewCall0CSteps44
+public import X86.Pilot.NewCall0CSteps45
 public import X86.Pilot.SweepLO6Program
 public import X86.Pilot.NewCall0XProgram19
 public import X86.Pilot.SweepRScLvProgram
@@ -75,7 +76,6 @@ variable [XHost] [AllocModel]
 /-- **The child steps not yet proved.** -/
 structure Rest (k : Nat) : Prop where
   s42 : NewCall0CComp.S42 k
-  s1957 : NewCall0CComp.S1957 k
   s2044 : NewCall0CComp.S2044 k
   s2058 : NewCall0CComp.S2058 k
   s2089 : NewCall0CComp.S2089 k
@@ -194,7 +194,7 @@ theorem steps_of (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (htop : To
     s1897 := NewCall0CSteps40.s1897 hp hrv, s1901 := NewCall0CSteps40.s1901 hp hrv,
     s1911 := NewCall0CSteps41.s1911 hp, s1923 := NewCall0CSteps42.s1923 hp,
     s1932 := NewCall0CSteps43.s1932 hp hlo, s1946 := NewCall0CSteps44.s1946 hp htm,
-    s1957 := hr.s1957, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
+    s1957 := NewCall0CSteps45.s1957 hp hra, s2044 := hr.s2044, s2052 := NewCall0CSteps1.s2052 hp, s2058 := hr.s2058,
     s2086 := NewCall0CSteps1.s2086 hp, s2089 := hr.s2089, s2104 := hr.s2104, s2106 := hr.s2106,
     s2114 := NewCall0CSteps1.s2114 hp, s2122 := hr.s2122, s2125 := hr.s2125, s2138 := hr.s2138, s2148 := hr.s2148,
     s2166 := hr.s2166, s2192 := hr.s2192, s2218 := hr.s2218, s2224 := hr.s2224, s2228 := hr.s2228,

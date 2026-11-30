@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.NewCall0CKit
 public import X86.Pilot.NewCall0CSteps
+public import X86.Pilot.NewCall0CW40
 import all X86.Pilot.NewCall0W0
 import all X86.Pilot.NewCall0W9
 public meta import X86.Code.F.New_call
@@ -82,7 +83,7 @@ theorem s87 {k : Nat} (hp : Placed code k) : S87 k := by
     (reg_of hm1 r12).trans (eval_ptr rfl 1232), (reg_of hm1 r13).trans (eval_ptr rfl 1247),
     (reg_of hm1 r15).trans (eval_ptr rfl 592), (reg_all hm1 kp (q := .rbp) (by simp)).trans hX.rbp, by decide,
     (reg_of hm1 bx).trans rfl, (reg_all hm1 kp (q := .r14) (by simp)).trans hX.r14, Nat.zero_le _, hT,
-    fun _ h => absurd h (Nat.not_lt_zero _)⟩
+    fun _ h => absurd h (Nat.not_lt_zero _), (w40_walk hpre hm1 hwf ww rfl (by decide)).trans hX.w40⟩
 
 /-- **To the stream's copy** (2052 to 2058). -/
 theorem s2052 {k : Nat} (hp : Placed code k) : S2052 k := by
@@ -97,8 +98,7 @@ theorem s2052 {k : Nat} (hp : Placed code k) : S2052 k := by
   ok_split w2052_ok with cs kp ax cx dx si sp mem rg
   walk_open hp w2052 hwf hX.pc hm [] [] as st1 hm1 hc1 hpc1
   have hsp : rspOf st1.data = SP m := (reg_of hm1 sp).trans (eval_ptr rfl 16)
-  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide,
-    (reg_cs hm1 cs (q := .rbp) rfl).trans hX.rbp⟩
+  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide⟩
 
 /-- **To the taus' maximum** (2086 to 2089). -/
 theorem s2086 {k : Nat} (hp : Placed code k) : S2086 k := by
@@ -113,8 +113,7 @@ theorem s2086 {k : Nat} (hp : Placed code k) : S2086 k := by
   ok_split w2086_ok with cs kp ax cx dx sp mem rg
   walk_open hp w2086 hwf hX.pc hm [] [] as st1 hm1 hc1 hpc1
   have hsp : rspOf st1.data = SP m := (reg_of hm1 sp).trans (eval_ptr rfl 16)
-  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide,
-    (reg_cs hm1 cs (q := .rbp) rfl).trans hX.rbp⟩
+  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide⟩
 
 /-- **To the table logs' loop** (2114 to 2122). -/
 theorem s2114 {k : Nat} (hp : Placed code k) : S2114 k := by
@@ -129,8 +128,7 @@ theorem s2114 {k : Nat} (hp : Placed code k) : S2114 k := by
   ok_split w2114_ok with kp ax bx cx sp r12 r14 mem rg
   walk_open hp w2114 hwf hX.pc hm [] [] as st1 hm1 hc1 hpc1
   have hsp : rspOf st1.data = SP m := (reg_of hm1 sp).trans (eval_ptr rfl 16)
-  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide,
-    (reg_all hm1 kp (q := .rbp) (by simp)).trans hX.rbp⟩
+  exact .done _ ⟨hpc1, cb_dmem hX.cb (hm1.dmem_eq hwf mem) hm1.df hsp, by decide⟩
 
 /-- **To the block members' loop** (2234 to 2241). -/
 theorem s2234 {k : Nat} (hp : Placed code k) : S2234 k := by
@@ -145,8 +143,7 @@ theorem s2234 {k : Nat} (hp : Placed code k) : S2234 k := by
   ok_split w2234_ok with kp ax bx sp l1 l2 l3 l4 ww rg
   walk_open hp w2234 hwf hX.pc hm [] [] as st1 hm1 hc1 hpc1
   have hsp : rspOf st1.data = SP m := (reg_of hm1 sp).trans (eval_ptr rfl 16)
-  exact .done _ ⟨hpc1, cb_walk hpre hX.cb hm1 hwf ww rfl (by decide) hsp, by decide,
-    (reg_all hm1 kp (q := .rbp) (by simp)).trans hX.rbp⟩
+  exact .done _ ⟨hpc1, cb_walk hpre hX.cb hm1 hwf ww rfl (by decide) hsp, by decide⟩
 
 end
 

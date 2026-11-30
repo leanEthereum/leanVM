@@ -31,6 +31,7 @@ structure X87 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machine
   r14 : st.data.regs.get64 .r14 = word m.dmem (gA m + BitVec.ofNat 64 120)
   sp : SpongeModel.spongeOf st.data.dmem (T m) = s0 m i
   gnd : word st.data.dmem (T m) = 0
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- A loop's head, at `j` (97). -/
 structure X97 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st : MachineState) : Prop where
@@ -47,6 +48,7 @@ structure X97 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st
   jl : j ≤ (cIn m i).z.L
   tm : TM m i (annS m i j, j, 0) st.data.dmem
   an : Ann m i j st.data.dmem
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- Back from `next_scalar`, at `j` (102). -/
 structure X102 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (st : MachineState) : Prop where
@@ -66,6 +68,7 @@ structure X102 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (j : Nat) (s
     64 600) = RVKc.c0 (cIn m i).z j ∧ word st.data.dmem (R m + BitVec.ofNat 64 608) = RVKc.c1 (cIn m i).z j ∧ TM m i
     (annS m i (j + 1), j + 1, 0) st.data.dmem
   er : (cIn m i).z.L ≤ j → word st.data.dmem (R m + BitVec.ofNat 64 592) = 1
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- Back from `malloc` (1193). -/
 structure X1193 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -82,6 +85,7 @@ structure X1193 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   r15 : st.data.regs.get64 .r15 = RVKc.c0 (cIn m i).z 0
   blk : FB d0 st.data.dmem (st.data.regs.get64 .rax) 48
   nz : st.data.regs.get64 .rax ≠ 0
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- A loop's head, at `c` (1218). -/
 structure X1218 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (st : MachineState) : Prop where
@@ -107,6 +111,7 @@ structure X1218 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (
   rw : ∀ k < 6, word st.data.dmem (st.data.regs.get64 .rbx + BitVec.ofNat 64 (8 * k)) = RVKc.c0 (cIn m i).z (k + 1)
   ck : ∀ k < c, annLo (cIn m i).z (k + 1) ≤ 2 ^ 30
   blk : FB d0 st.data.dmem (st.data.regs.get64 .rbx) 48
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- Back from `__rust_alloc` (1267). -/
 structure X1267 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where
@@ -140,6 +145,7 @@ structure X1267 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : Machi
   fl : ∀ k < 6, word st.data.dmem (R m + BitVec.ofNat 64 (624 + 8 * k)) = word m.dmem (KeccakF.tbl fL + BitVec.ofNat
     64 (8 * k))
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- A loop's head, at `c` (1296). -/
 structure X1296 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (st : MachineState) : Prop where
@@ -171,6 +177,7 @@ structure X1296 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (c : Nat) (
   w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
   r12 : st.data.regs.get64 .r12 = BitVec.ofNat 64 (Nat.log2 (cIn m i).bl - 4)
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- Back from `skip_scalars` (1323). -/
 structure X1323 (k : Nat) (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Prop where

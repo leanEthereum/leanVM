@@ -67,12 +67,13 @@ theorem lsym [Labels] {S : SState} {E : Env} {o : Nat} {v : Sym} (h : loadSym S.
     (loadSym S.mem 0 o 8).eval E = v.eval E := by
   rw [h]
 
-/-- **The summary stored**: `TF` to `GS` through frame writes from 8 on missing 56..72, the summary's words written
-as the binary stores them. -/
+/-- **The summary stored**: `TF` to `GS` through frame writes from 8 on missing 40..48 and 56..72, the summary's words
+written as the binary stores them. -/
 theorem gs_mk (hpre : Pre m) {pt : List E} {st st1 : MachineState} (hB : CB m i d0 st) (h : TF m i d0 pt st)
     {Y : BitVec 64 → Prop} (hf : SameOutside st.data.dmem st1.data.dmem Y)
     (hY : ∀ q, Y q → (R m).toNat + 8 ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 ∧
-      ¬((R m).toNat + 56 ≤ q.toNat ∧ q.toNat < (R m).toNat + 72))
+      ¬((R m).toNat + 40 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 56 ≤ q.toNat ∧
+        q.toNat < (R m).toNat + 72))
     (hk : Kept st.data.dmem st1.data.dmem) (hlv : live st1.data.dmem = live st.data.dmem)
     (hbx : st1.data.regs.get64 .rbx = st.data.regs.get64 .rbx)
     (w336 : word st1.data.dmem (vA m 336) = BitVec.ofNat 64 6)
@@ -83,7 +84,8 @@ theorem gs_mk (hpre : Pre m) {pt : List E} {st st1 : MachineState} (hB : CB m i 
     (w376 : word st1.data.dmem (vA m 376) = st.data.regs.get64 .rbp)
     (w384 : word st1.data.dmem (vA m 384) = word st.data.dmem (vA m 64))
     (w392 : word st1.data.dmem (vA m 392) = word st.data.dmem (vA m 72)) : GS m i d0 pt st1 := by
-  have kf : ∀ o, (56 ≤ o ∧ o + 8 ≤ 72) → word st1.data.dmem (vA m o) = word st.data.dmem (vA m o) := fun o ho =>
+  have kf : ∀ o, (40 ≤ o ∧ o + 8 ≤ 48 ∨ 56 ≤ o ∧ o + 8 ≤ 72) →
+      word st1.data.dmem (vA m o) = word st.data.dmem (vA m o) := fun o ho =>
     fw_keep hpre hf (by omega) fun q hq => by have := (hY q hq).2.2; omega
   have kb : ∀ {p : BitVec 64} {N : Nat}, FB d0 st.data.dmem p N → ∀ q, InRange p N q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun hF q hq => hf q fun hy => by
@@ -108,7 +110,8 @@ theorem gs_mk (hpre : Pre m) {pt : List E} {st st1 : MachineState} (hB : CB m i 
     rw [w376, h.rbp, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlen]
   refine ⟨h.rp, (h.vf.toVH.toG).copy hc hp hl hk fun _ => congrFun hlv _, ?_, fun h0 => ?_, w336, w352,
     fun k hk => ?_, by rw [w344]; exact h.blk.keep hk (congrFun hlv _), w384.trans h.w64, w392.trans h.w72,
-    (kf 56 (by decide)).trans w368.symm, (kf 64 (by decide)).trans h.w64, hbx.trans w344.symm⟩
+    (kf 56 (by decide)).trans w368.symm, (kf 64 (by decide)).trans h.w64, hbx.trans w344.symm,
+    (kf 40 (by decide)).trans h.w40⟩
   · rw [hp, elems_keep hf fun j hj hq => ?_]
     · exact h.vf.el
     · have hle := h.vf.le
@@ -140,7 +143,8 @@ theorem gsok_of (hpre : Pre m) (hk0 : Kept m.dmem d0) {pt : List E} {st : Machin
     (hkm : Kept m.dmem st.data.dmem) (h : GS m i d0 pt st) {q : BitVec 64}
     (hq : st.data.dmem.get? q = none ∨ InRange base size q ∨
       ((Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 ∧
-        ¬((R m).toNat + 56 ≤ q.toNat ∧ q.toNat < (R m).toNat + 72) ∧
+        ¬((R m).toNat + 40 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 56 ≤ q.toNat ∧
+    q.toNat < (R m).toNat + 72) ∧
         ¬((R m).toNat + 336 ≤ q.toNat ∧ q.toNat < (R m).toNat + 400))) : GSok m st.data.dmem q := by
   obtain ⟨g0, -, g2, g3, g4, -, -⟩ := geo hpre
   have hK : KS = 65536 := rfl

@@ -19,12 +19,12 @@ open X86 X86.Sym X86.Alloc X86.AllocModel X86.Pilot.NewCall0Model X86.Pilot.NewC
 
 /-- Frame writes below 832 missing `HL`'s words (32, 48, 64, 72, 96). -/
 def LimL (lim : List (Nat × Nat × Nat)) : Bool :=
-  lim.all fun q => decide (q.2.2 ≤ 832) && decide (q.2.2 ≤ 32 ∨ 40 ≤ q.2.1) && decide (q.2.2 ≤ 48 ∨ 56 ≤ q.2.1) &&
+  lim.all fun q => decide (q.2.2 ≤ 832) && decide (q.2.2 ≤ 32 ∨ 48 ≤ q.2.1) && decide (q.2.2 ≤ 48 ∨ 56 ≤ q.2.1) &&
     decide (q.2.2 ≤ 64 ∨ 80 ≤ q.2.1) && decide (q.2.2 ≤ 96 ∨ 104 ≤ q.2.1)
 
 theorem limL_in {m : MachineData} {lim : List (Nat × Nat × Nat)} (hl : LimL lim = true) {q : BitVec 64}
     (h : InLim m lim q) : (R m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 832 ∧
-      ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 40 ∨ (R m).toNat + 48 ≤ q.toNat ∧
+      ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 48 ≤ q.toNat ∧
         q.toNat < (R m).toNat + 56 ∨ (R m).toNat + 64 ≤ q.toNat ∧ q.toNat < (R m).toNat + 80 ∨
         (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104) := by
   obtain ⟨p, hp, h1, h2⟩ := h
@@ -39,7 +39,7 @@ def LimK (lim : List (Nat × Nat × Nat)) : Bool :=
 /-- A write in the stack window missing `HL`'s words and the two vectors' headers. -/
 def StkOk [AllocModel] (m : MachineData) (q : BitVec 64) : Prop :=
   (Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 ∧
-    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 40 ∨ (R m).toNat + 48 ≤ q.toNat ∧
+    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 48 ≤ q.toNat ∧
       q.toNat < (R m).toNat + 56 ∨ (R m).toNat + 64 ≤ q.toNat ∧ q.toNat < (R m).toNat + 80 ∨
       (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104) ∧
     ¬((R m).toNat + 480 ≤ q.toNat ∧ q.toNat < (R m).toNat + 504) ∧

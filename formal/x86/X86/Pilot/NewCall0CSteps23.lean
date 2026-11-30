@@ -97,7 +97,7 @@ theorem _root_.X86.Pilot.NewCall0CCuts.HL.free (hpre : Pre m) {st st' : MachineS
     by rw [hbx]; exact fb_free h.blk hp hapR.symm hs hlv, by rw [h32]; exact fb_free h.hb hp hapH.symm hs hlv,
     by rw [hbx, h32]; exact h.ap, fun k hk => ?_, (kw 48 (by decide) (by decide)).trans h.w48,
     (kw 96 (by decide) (by decide)).trans h.w96, (kw 64 (by decide) (by decide)).trans h.w64,
-    (kw 72 (by decide) (by decide)).trans h.w72⟩
+    (kw 72 (by decide) (by decide)).trans h.w72, (kw 40 (by decide) (by decide)).trans h.w40⟩
   · rw [hbx, kf h.blk hapR (8 * k) (by omega)]
     exact h.rw k hk
   · rw [h32, kf h.hb hapH (8 * k) (by omega)]

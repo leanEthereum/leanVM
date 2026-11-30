@@ -62,7 +62,8 @@ theorem HB.keep8 (hpre : Pre m) {st st' : MachineState} (h : HB m i d0 st) (hB :
   refine ⟨hbp.trans h.rbp, h12.trans h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, fun k hk => ?_,
     by rw [hbx]; exact h.blk.keep hk (congrFun hlv _), by rw [h32]; exact h.hb.keep hk (congrFun hlv _),
     by rw [hbx, h32]; exact h.ap, fun k hk => ?_, (kw 48 (by decide)).trans h.w48,
-    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72⟩
+    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72,
+    (kw 40 (by decide)).trans h.w40⟩
   · rw [hbx, kf h.blk (8 * k) (by omega)]
     exact h.rw k hk
   · rw [h32, kf h.hb (8 * k) (by omega)]

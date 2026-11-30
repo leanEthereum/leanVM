@@ -135,17 +135,19 @@ structure GM (m : MachineData) (i : Nat) (d0 : DataMem) (pt : List E) (d : DataM
   w392 : word d (vA m 392) = RVKc.c0 (cIn m i).z 7
   w56 : word d (vA m 56) = word d (vA m 368)
   w64 : word d (vA m 64) = RVKc.c0 (cIn m i).z 0
+  w40 : word d (vA m 40) = chA m i
 
 variable {i : Nat}
 
 theorem GS.toM {pt : List E} {st : MachineState} (h : GS m i d0 pt st) : GM m i d0 pt st.data.dmem :=
-  ⟨h.rp, h.vg, h.el, h.apR, h.w336, h.w352, h.rw, h.blk, h.w384, h.w392, h.w56, h.w64⟩
+  ⟨h.rp, h.vg, h.el, h.apR, h.w336, h.w352, h.rw, h.blk, h.w384, h.w392, h.w56, h.w64, h.w40⟩
 
 /-- **`GM` through writes missing it**. -/
 theorem GM.keep (hpre : Pre m) {pt : List E} {d d' : DataMem} (h : GM m i d0 pt d) {Y : BitVec 64 → Prop}
     (hf : SameOutside d d' Y) (hY : ∀ q, Y q → GSok m d q) (hk : Kept d d')
     (hlv : ∀ q, (d.get? q).isSome → live d' q = live d q) : GM m i d0 pt d' := by
-  have kw : ∀ o, (56 ≤ o ∧ o + 8 ≤ 72 ∨ 336 ≤ o ∧ o + 8 ≤ 400) → word d' (vA m o) = word d (vA m o) := fun o ho =>
+  have kw : ∀ o, (40 ≤ o ∧ o + 8 ≤ 48 ∨ 56 ≤ o ∧ o + 8 ≤ 72 ∨ 336 ≤ o ∧ o + 8 ≤ 400) →
+      word d' (vA m o) = word d (vA m o) := fun o ho =>
     fw_keep hpre hf (by omega) fun q hq => by
       have h1 := (hY q hq).1
       have h2 := (hY q hq).2.1
@@ -168,7 +170,7 @@ theorem GM.keep (hpre : Pre m) {pt : List E} {d d' : DataMem} (h : GM m i d0 pt 
     (kw 336 (by decide)).trans h.w336, (kw 352 (by decide)).trans h.w352, fun k hk => ?_,
     by rw [h344]; exact h.blk.keep hk (hlv _ (fb_base h.blk)), (kw 384 (by decide)).trans h.w384,
     (kw 392 (by decide)).trans h.w392, (kw 56 (by decide)).trans (h.w56.trans (kw 368 (by decide)).symm),
-    (kw 64 (by decide)).trans h.w64⟩
+    (kw 64 (by decide)).trans h.w64, (kw 40 (by decide)).trans h.w40⟩
   · rw [hp, elems_keep hf fun j hj hq => ?_]
     · exact h.el
     · have hle := h.vg.le

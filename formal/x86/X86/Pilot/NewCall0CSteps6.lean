@@ -1,5 +1,6 @@
 module
 
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CFc
 public import X86.Pilot.NewCall0CRpl
 public import X86.Pilot.NewCall0CSteps
@@ -203,7 +204,8 @@ theorem s1193 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
       (reg_all hm1 kp4 (q := .r15) (by simp)).trans hX.r15, hX.l8,
       hX.tm.keep hpre hf4 (fun q hq => by have := hY q hq; omega),
       hX.an.keep hpre (by decide) hf4 (fun q hq => by have := hY q hq; omega), hX.hi0, hr, hpw, hl, fun c hc => ?_,
-      fun c hc => absurd hc (Nat.not_lt_zero _), by rw [hbx]; exact hFB1⟩)
+      fun c hc => absurd hc (Nat.not_lt_zero _), by rw [hbx]; exact hFB1,
+      (w40_keep hpre hf4 fun q hq => by have := hY q hq; omega).trans hX.w40⟩)
     · show UnOp.apply .tzcnt .W64 (st.data.regs.get64 .r14) = _
       rw [hX.r14, toN (word m.dmem (gA m + BitVec.ofNat 64 120)), hbl, tz2 j hj]
       show _ = BitVec.ofNat 64 (Nat.log2 (word m.dmem (gA m + BitVec.ofNat 64 120)).toNat)

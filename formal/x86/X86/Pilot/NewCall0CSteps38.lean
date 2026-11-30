@@ -86,7 +86,7 @@ theorem tf_free (hpre : Pre m) {st st' : MachineState} (hB : CB m i d0 st) {r : 
     h14.trans (h.r14.trans (kw 480 (by decide) (by decide)).symm), hbp.trans h.rbp,
     (kw 56 (by decide) (by decide)).trans (h.w56.trans (kw 488 (by decide) (by decide)).symm), fun k hk => ?_,
     by rw [hbx]; exact fb_free h.hs.blk hp h.hs.ap hs hlv, (kw 64 (by decide) (by decide)).trans h.hs.w64,
-    (kw 72 (by decide) (by decide)).trans h.hs.w72⟩
+    (kw 72 (by decide) (by decide)).trans h.hs.w72, (kw 40 (by decide) (by decide)).trans h.hs.w40⟩
   rw [hbx, kf h.hs.blk h.hs.ap.symm (8 * k) (by omega)]
   exact h.hs.rw k hk
 

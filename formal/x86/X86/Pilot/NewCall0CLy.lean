@@ -182,18 +182,20 @@ structure HL (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
   w96 : word st.data.dmem (R m + BitVec.ofNat 64 96) = BitVec.ofNat 64 (hsM (cIn m i).z 5)
   w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 variable {m : MachineData} {i : Nat} {d0 : DataMem}
 
 omit [XHost] in
 theorem HB.toL {st : MachineState} (h : HB m i d0 st) : HL m i d0 st :=
-  ⟨h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72⟩
+  ⟨h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72,
+    h.w40⟩
 
 omit [XHost] in
 theorem HL.toB {st : MachineState} (h : HL m i d0 st) (hbp : st.data.regs.get64 .rbp = BitVec.ofNat 64 1) :
     HB m i d0 st :=
   ⟨hbp, h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64,
-    h.w72⟩
+    h.w72, h.w40⟩
 
 theorem HL.rplBus {st : MachineState} (hs : HL m i d0 st) {y : WS} (h : rp4 m i = some y) :
     rpl (cIn m i) (s0 m i) = (bus (cIn m i).z (szOf m i) y).bind (rpT m i) :=
@@ -220,7 +222,7 @@ theorem HL.nr {st : MachineState} (hs : HL m i d0 st) (h4 : ∃ y, rp4 m i = som
 /-- What a write must miss to keep `HL`: the rows' and the heights' blocks, the frame's words 32, 48, 64, 72, 96. -/
 def HLok (m : MachineData) (st : MachineState) (q : BitVec 64) : Prop :=
   ¬InRange (st.data.regs.get64 .rbx) 48 q ∧ ¬InRange (word st.data.dmem (R m + BitVec.ofNat 64 32)) 48 q ∧
-    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 40 ∨ (R m).toNat + 48 ≤ q.toNat ∧
+    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 48 ≤ q.toNat ∧
       q.toNat < (R m).toNat + 56 ∨ (R m).toNat + 64 ≤ q.toNat ∧ q.toNat < (R m).toNat + 80 ∨
       (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104)
 
@@ -244,7 +246,7 @@ theorem HL.keep (hpre : Pre m) {st st' : MachineState} (h : HL m i d0 st) {Y : B
     refine Classical.byContradiction fun hc => hn ?_
     rw [inRange_iff hnw]
     omega
-  have kw : ∀ o, (32 ≤ o ∧ o + 8 ≤ 40 ∨ 48 ≤ o ∧ o + 8 ≤ 56 ∨ 64 ≤ o ∧ o + 8 ≤ 80 ∨ 96 ≤ o ∧ o + 8 ≤ 104) →
+  have kw : ∀ o, (32 ≤ o ∧ o + 8 ≤ 48 ∨ 48 ≤ o ∧ o + 8 ≤ 56 ∨ 64 ≤ o ∧ o + 8 ≤ 80 ∨ 96 ≤ o ∧ o + 8 ≤ 104) →
       word st'.data.dmem (R m + BitVec.ofNat 64 o) = word st.data.dmem (R m + BitVec.ofNat 64 o) :=
     fun o ho => Cfg.keepW hf (by rw [r_off hpre (by omega)]; omega) fun q hq => by
       have := (hY q hq).2.2
@@ -254,7 +256,8 @@ theorem HL.keep (hpre : Pre m) {st st' : MachineState} (h : HL m i d0 st) {Y : B
   refine ⟨h12.trans h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, fun k hk => ?_,
     by rw [hbx]; exact h.blk.keep hk (hlv _ (fb_base h.blk)), by rw [h32]; exact h.hb.keep hk (hlv _ (fb_base h.hb)),
     by rw [hbx, h32]; exact h.ap, fun k hk => ?_, (kw 48 (by decide)).trans h.w48,
-    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72⟩
+    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72,
+    (kw 40 (by decide)).trans h.w40⟩
   · rw [hbx, kf h.blk (fun q hq => (hY q hq).1) (8 * k) (by omega)]
     exact h.rw k hk
   · rw [h32, kf h.hb (fun q hq => (hY q hq).2.1) (8 * k) (by omega)]
@@ -264,7 +267,7 @@ omit [XHost] in
 /-- **A stack write** off the frame's words keeps `HL`'s blocks. -/
 theorem hlok_stk (hpre : Pre m) {st : MachineState} (hB : CB m i d0 st) (h : HL m i d0 st) {q : BitVec 64}
     (hq : (R m).toNat ≤ q.toNat + 60000 ∧ q.toNat < (R m).toNat + 3392)
-    (hw : ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 40 ∨ (R m).toNat + 48 ≤ q.toNat ∧
+    (hw : ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 48 ≤ q.toNat ∧
       q.toNat < (R m).toNat + 56 ∨ (R m).toNat + 64 ≤ q.toNat ∧ q.toNat < (R m).toNat + 80 ∨
       (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104)) : HLok m st q :=
   ⟨fun hi => by have := fresh_win hpre hB h.blk.fresh hi; omega,

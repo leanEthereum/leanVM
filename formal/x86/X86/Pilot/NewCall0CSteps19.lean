@@ -56,7 +56,8 @@ theorem _root_.X86.Pilot.NewCall0CCuts.HL.same
     (h12 : st'.data.regs.get64 .r12 = st.data.regs.get64 .r12) : HL m i d0 st' :=
   ⟨h12.trans h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, by rw [he, hbx]; exact h.rw,
     by rw [he, hbx]; exact h.blk, by rw [he]; exact h.hb, by rw [he, hbx]; exact h.ap, by rw [he]; exact h.hw,
-    by rw [he]; exact h.w48, by rw [he]; exact h.w96, by rw [he]; exact h.w64, by rw [he]; exact h.w72⟩
+    by rw [he]; exact h.w48, by rw [he]; exact h.w96, by rw [he]; exact h.w64, by rw [he]; exact h.w72,
+    by rw [he]; exact h.w40⟩
 
 omit [XHost] in
 theorem _root_.X86.Pilot.NewCall0CCuts.VF.same {o : Nat} {xs : List E} {st st' : MachineState} (h : VF m d0 o xs st)

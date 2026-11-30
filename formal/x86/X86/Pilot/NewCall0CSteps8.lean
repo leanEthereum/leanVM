@@ -1,5 +1,6 @@
 module
 
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CSteps7
 import all X86.Pilot.NewCall0CW1218
 public meta import X86.Code.F.New_call
@@ -151,7 +152,10 @@ theorem s1218_6 {k : Nat} (hp : Placed code k)
       (hX.an.keep hpre (by decide) hf1 fun q hq => by have := hlim q hq; omega).keep hpre (by decide) hco
         fun q hq => by omega,
       hX.hi0, hX.rt, hX.pw, hX.lm, hlb, fun j hj => ?_, hX.ck, by rw [hbx2]; exact hFBr, hFB2, hnz,
-      by rw [hbx2]; exact hap, ?_, ?_, ?_, ?_, ?_, ?_, fun j hj => ?_, ?_⟩
+      by rw [hbx2]; exact hap, ?_, ?_, ?_, ?_, ?_, ?_, fun j hj => ?_, ?_,
+      (hw2 40 (by decide) (by decide)).trans ((w40_keep hpre hf1 fun q ⟨p, hp, h1, h2⟩ => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl | rfl <;> dsimp only at h1 h2 <;> omega).trans hX.w40)⟩
     · show BinOp.apply .add .W64 (BitVec.ofNat 64 18446744073709551612) (st.data.regs.get64 .r12) = _
       rw [hr12, sub4 hlb.1 (by omega)]
     · rw [hbx2, ← hX.rw j hj]

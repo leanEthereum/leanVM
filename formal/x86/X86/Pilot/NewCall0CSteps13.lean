@@ -32,7 +32,8 @@ theorem _root_.X86.Pilot.NewCall0CCuts.HB.same {m : MachineData} {i : Nat} {d0 :
     (h12 : st'.data.regs.get64 .r12 = st.data.regs.get64 .r12) : HB m i d0 st' :=
   ⟨hbp.trans h.rbp, h12.trans h.r12, h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, by rw [he, hbx]; exact h.rw,
     by rw [he, hbx]; exact h.blk, by rw [he]; exact h.hb, by rw [he, hbx]; exact h.ap, by rw [he]; exact h.hw,
-    by rw [he]; exact h.w48, by rw [he]; exact h.w96, by rw [he]; exact h.w64, by rw [he]; exact h.w72⟩
+    by rw [he]; exact h.w48, by rw [he]; exact h.w96, by rw [he]; exact h.w64, by rw [he]; exact h.w72,
+    by rw [he]; exact h.w40⟩
 
 variable [XHost]
 

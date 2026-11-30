@@ -1,5 +1,6 @@
 module
 
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CKit2
 public import X86.Pilot.NewCall0CHsE
 public import X86.Pilot.NewCall0CSteps6
@@ -130,7 +131,8 @@ theorem s1267 {k : Nat} (hp : Placed code k) : S1267 k := by
     hX.an.keep hpre (by decide) hf1 (fun q hq => by rcases hY q hq with h | ⟨h, -⟩ <;> omega), hX.hi0, hX.rt,
     hX.pw, hX.lm, hX.lb, fun j hj => ?_, hX.ck, by rw [hbx]; exact hFB.keep (hm1.kept hwf) (congrFun hlv1 _),
     by rw [hdi]; exact hHB1, by rw [hbx, hdi]; exact hX.ap, fun j hj => ?_, ?_, ?_,
-    (reg_all hm1 kp1 (q := .r12) (by simp)).trans hX.r12⟩
+    (reg_all hm1 kp1 (q := .r12) (by simp)).trans hX.r12,
+    (w40_keep hpre hf1 fun q hq => by rcases hY q hq with h | ⟨h, -⟩ <;> omega).trans hX.w40⟩
   · have hmx : max (lc (E.load 1 40 8).toNat) (E.load 0 664 8).toNat ≤ 40 := by
       rw [l5, f5, ofNat_lt (by decide)]
       show max (lc (annLo (cIn m i).z 6)) 9 ≤ 40

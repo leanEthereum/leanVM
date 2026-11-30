@@ -92,7 +92,7 @@ theorem x1296_next {k c : Nat} {m : MachineData} {i : Nat} {d0 : DataMem} {st st
     by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm, hX.lb,
     by rw [he, hbx]; exact hX.rw, hX.ck, by rw [he, hbx]; exact hX.blk, by rw [he, hdi]; exact hX.hb,
     by rw [hbx, hdi]; exact hX.ap, by rw [he, hdi]; exact hX.hw, by rw [he]; exact hX.w64, by rw [he]; exact hX.w72,
-    h12.trans hX.r12⟩
+    h12.trans hX.r12, by rw [he]; exact hX.w40⟩
 
 /-- **Iteration 0** of the stack words' loop. -/
 theorem s1296_0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (hc : PC m) {i : Nat}

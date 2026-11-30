@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.NewCall0CNs
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CSteps
 import all X86.Pilot.NewCall0CW102
 public meta import X86.Code.F.New_call
@@ -86,7 +87,8 @@ theorem s102_0 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2256) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -157,7 +159,8 @@ theorem s102_1 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2272) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -228,7 +231,8 @@ theorem s102_2 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2288) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -299,7 +303,8 @@ theorem s102_3 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2304) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -370,7 +375,8 @@ theorem s102_4 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2320) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -441,7 +447,8 @@ theorem s102_5 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2336) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _
@@ -512,7 +519,8 @@ theorem s102_6 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {
       (reg_of hm1 r151).trans (eval_ptr rfl 592), (reg_all hm1 kp1 (q := .rbp) (by simp)).trans hX.rbp, by decide,
       (reg_of hm1 bx1).trans (by rfl), (reg_all hm1 kp1 (q := .r14) (by simp)).trans hX.r14, by omega,
       tT.keep hpre hf1 (fun q hq => .inr (by have := hfr q hq; omega)),
-      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_⟩))
+      hX.an.snoc hpre (by decide) hf1 (fun q hq => .inr (by have := hfr q hq; omega)) ?_ ?_,
+      (w40_walk hpre hm1 hwf ww1 rfl (by decide)).trans hX.w40⟩))
     · show word st1.data.dmem (R m + BitVec.ofNat 64 2352) = _
       rw [Sym.Match.word hm1 hwf hr rfl (by decide), l1a]
       show E.load 0 600 8 = _

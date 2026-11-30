@@ -383,7 +383,7 @@ theorem rs_call2 {k ret c n : Nat} {env : Env}
   have hbx2 : st2.data.regs.get64 .rbx = st1.data.regs.get64 .rbx := hsv.1 .rbx rfl
   have h32 := hw 32 (by decide) (by decide) (by decide)
   have hHL : HL m i d0 st2 := hs1.blocks hpre hfr (fun q hq => by
-      have := nh q hq 32 40 (by decide) (by decide) (by decide)
+      have := nh q hq 32 48 (by decide) (by decide) (by decide)
       have := nh q hq 48 56 (by decide) (by decide) (by decide)
       have := nh q hq 64 80 (by decide) (by decide) (by decide)
       have := nh q hq 96 104 (by decide) (by decide) (by decide)

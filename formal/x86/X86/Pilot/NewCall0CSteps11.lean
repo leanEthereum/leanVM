@@ -130,7 +130,8 @@ theorem s1296_5 {k : Nat} (hp : Placed code k)
         hX.lm, hX.lb, hX.ck, hsl, fun k hk => ?_, by rw [hbx2]; exact hX.blk.keep hk2 (congrFun hlv2 _),
         by rw [h32]; exact hX.hb.keep hk2 (congrFun hlv2 _), by rw [hbx2, h32]; exact hX.ap, by rw [h32]; exact hhw,
         ?_, ?_, by rw [k02 64 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hX.w64,
-        by rw [k02 72 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hX.w72⟩⟩
+        by rw [k02 72 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hX.w72,
+        by rw [k02 40 (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hX.w40⟩⟩
     · rw [hbx2, kf hX.blk (8 * k) (by omega)]
       exact hX.rw k hk
     · rw [k12 48 (by decide) (by decide), ww 48 (by decide), w48, slS_eval, ha, ofNat_lt hW]

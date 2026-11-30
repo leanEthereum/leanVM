@@ -133,11 +133,12 @@ structure HQ (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
   w96 : word st.data.dmem (R m + BitVec.ofNat 64 96) = BitVec.ofNat 64 (hsM (cIn m i).z 5)
   w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 variable {m : MachineData} {i : Nat} {d0 : DataMem}
 
 theorem HL.toQ {st : MachineState} (h : HL m i d0 st) : HQ m i d0 st :=
-  ⟨h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72⟩
+  ⟨h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, h.rw, h.blk, h.hb, h.ap, h.hw, h.w48, h.w96, h.w64, h.w72, h.w40⟩
 
 variable [XHost]
 

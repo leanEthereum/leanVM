@@ -88,7 +88,8 @@ theorem s1218_0 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 0 ∨ j = 0 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 1).toNat ≤ 2 ^ 30
@@ -142,7 +143,8 @@ theorem s1218_1 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 1 ∨ j = 1 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 2).toNat ≤ 2 ^ 30
@@ -196,7 +198,8 @@ theorem s1218_2 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 2 ∨ j = 2 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 3).toNat ≤ 2 ^ 30
@@ -250,7 +253,8 @@ theorem s1218_3 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 3 ∨ j = 3 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 4).toNat ≤ 2 ^ 30
@@ -304,7 +308,8 @@ theorem s1218_4 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 4 ∨ j = 4 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 5).toNat ≤ 2 ^ 30
@@ -358,7 +363,8 @@ theorem s1218_5 {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       (reg_all hm1 kp0 (q := .rdx) (by simp)).trans hX.rdx, (reg_all hm1 kp0 (q := .r12) (by simp)).trans hX.r12,
       (reg_all hm1 kp0 (q := .r14) (by simp)).trans hX.r14, (reg_all hm1 kp0 (q := .r15) (by simp)).trans hX.r15,
       hX.l8, by rw [he]; exact hX.tm, by rw [he]; exact hX.an, hX.hi0, hX.rt, hX.pw, hX.lm,
-      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB⟩)))
+      by rw [he, hbx]; exact hX.rw, fun j hj => ?_, by rw [he, hbx]; exact hFB,
+      by rw [he]; exact hX.w40⟩)))
     rcases (show j < 5 ∨ j = 5 by omega) with hj | rfl
     · exact hX.ck j hj
     · show (RVKc.c0 (cIn m i).z 6).toNat ≤ 2 ^ 30

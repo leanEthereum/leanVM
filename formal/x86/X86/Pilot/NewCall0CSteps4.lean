@@ -1,5 +1,6 @@
 module
 
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CSteps3
 public import X86.Pilot.NewCall0CMc
 import all X86.Pilot.NewCall0CW102
@@ -151,7 +152,8 @@ theorem s102_7 {k : Nat} (hp : Placed code k) (hmal : Spec (Labels.label "malloc
             show _ = 0
             rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 by omega) with
               rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption),
-          (hcs .r15 rfl).trans hr15, hFB, hnz⟩))
+          (hcs .r15 rfl).trans hr15, hFB, hnz, (w40_keep hpre hf2 fun q hq => by omega).trans
+            ((w40_keep hpre hf1 fun q hq => by have := hY1 q hq; omega).trans hX.w40)⟩))
     · -- the high limb 7 nonzero
       have hne : (RVKc.c1 (cIn m i).z 7).toNat ≠ 0 := by leaf_only hc1 [hbE, tag0, hl0, hl1, hl2, hl3, hl4, hl5,
           hl6, hl7] [b0, b1, b2, b3, b4, b5, b6, b7]

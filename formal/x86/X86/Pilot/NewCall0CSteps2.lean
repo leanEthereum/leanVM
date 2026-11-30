@@ -1,5 +1,6 @@
 module
 
+public import X86.Pilot.NewCall0CW40
 public import X86.Pilot.NewCall0CNs
 public import X86.Pilot.NewCall0CSteps
 import all X86.Pilot.NewCall0W0
@@ -49,7 +50,7 @@ theorem s97 {k : Nat} (hp : Placed code k)
       (hcs .rbx rfl).trans ((reg_all hm1 kp (q := .rbx) (by simp)).trans hX.rbx),
       (hcs .r14 rfl).trans ((reg_all hm1 kp (q := .r14) (by simp)).trans hX.r14), hX.jl,
       hX.an.keep hpre (by have := hX.j8; omega) hf2 (fun q hq => by unfold NsW at hq; omega),
-      fun hlt => ?_, her⟩
+      fun hlt => ?_, her, (w40_keep hpre hf2 fun q hq => by unfold NsW at hq; omega).trans hX.w40⟩
   obtain ⟨h0w, hw0, hw1, hT⟩ := hok hlt
   refine ⟨h0w, hw0, hw1, ?_⟩
   rw [annS_succ]

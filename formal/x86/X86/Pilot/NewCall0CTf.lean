@@ -34,6 +34,7 @@ structure TF (m : MachineData) (i : Nat) (d0 : DataMem) (pt : List E) (st : Mach
   blk : FB d0 st.data.dmem (st.data.regs.get64 .rbx) 48
   w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 /-- **A finished tail is the replay's summary**. -/
 theorem rpl_tf {m : MachineData} {i : Nat} {d0 : DataMem} {st : MachineState} {r : List E × WS} {v z : WS}

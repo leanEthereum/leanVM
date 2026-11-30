@@ -108,6 +108,7 @@ structure HB (m : MachineData) (i : Nat) (d0 : DataMem) (st : MachineState) : Pr
   w96 : word st.data.dmem (R m + BitVec.ofNat 64 96) = BitVec.ofNat 64 (hsM (cIn m i).z 5)
   w64 : word st.data.dmem (R m + BitVec.ofNat 64 64) = RVKc.c0 (cIn m i).z 0
   w72 : word st.data.dmem (R m + BitVec.ofNat 64 72) = RVKc.c0 (cIn m i).z 7
+  w40 : word st.data.dmem (R m + BitVec.ofNat 64 40) = chA m i
 
 end
 
@@ -162,7 +163,7 @@ theorem HB.keep (hpre : Pre m) {st st' : MachineState} (h : HB m i d0 st) (hB : 
     by rw [hbx]; exact h.blk.keep hk (congrFun hlv _), by rw [h32]; exact h.hb.keep hk (congrFun hlv _),
     by rw [hbx, h32]; exact h.ap, fun k hk => ?_, (kw 48 (by decide) (by decide)).trans h.w48,
     (kw 96 (by decide) (by decide)).trans h.w96, (kw 64 (by decide) (by decide)).trans h.w64,
-    (kw 72 (by decide) (by decide)).trans h.w72⟩
+    (kw 72 (by decide) (by decide)).trans h.w72, (kw 40 (by decide) (by decide)).trans h.w40⟩
   · rw [hbx, kf h.blk (8 * k) (by omega)]
     exact h.rw k hk
   · rw [h32, kf h.hb (8 * k) (by omega)]

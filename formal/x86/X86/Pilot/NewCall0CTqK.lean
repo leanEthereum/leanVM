@@ -38,7 +38,7 @@ def LimQ (lim : List (Nat × Nat × Nat)) : Bool :=
 header. -/
 def TqOk [AllocModel] (m : MachineData) (q : BitVec 64) : Prop :=
   (Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 ∧
-    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 40 ∨ (R m).toNat + 48 ≤ q.toNat ∧
+    ¬((R m).toNat + 32 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 48 ≤ q.toNat ∧
       q.toNat < (R m).toNat + 80 ∨ (R m).toNat + 96 ≤ q.toNat ∧ q.toNat < (R m).toNat + 104) ∧
     ¬((R m).toNat + 480 ≤ q.toNat ∧ q.toNat < (R m).toNat + 504)
 
@@ -81,7 +81,7 @@ theorem HQ.keep (hpre : Pre m) {st st' : MachineState} (h : HQ m i d0 st) {Y : B
     refine Classical.byContradiction fun hc => hn ?_
     rw [inRange_iff hnw]
     omega
-  have kw : ∀ o, (32 ≤ o ∧ o + 8 ≤ 40 ∨ 48 ≤ o ∧ o + 8 ≤ 56 ∨ 64 ≤ o ∧ o + 8 ≤ 80 ∨ 96 ≤ o ∧ o + 8 ≤ 104) →
+  have kw : ∀ o, (32 ≤ o ∧ o + 8 ≤ 48 ∨ 48 ≤ o ∧ o + 8 ≤ 56 ∨ 64 ≤ o ∧ o + 8 ≤ 80 ∨ 96 ≤ o ∧ o + 8 ≤ 104) →
       word st'.data.dmem (R m + BitVec.ofNat 64 o) = word st.data.dmem (R m + BitVec.ofNat 64 o) :=
     fun o ho => Cfg.keepW hf (by rw [r_off hpre (by omega)]; omega) fun q hq => by
       have := (hY q hq).2.2
@@ -91,7 +91,8 @@ theorem HQ.keep (hpre : Pre m) {st st' : MachineState} (h : HQ m i d0 st) {Y : B
   refine ⟨h.l8, h.hi0, h.rt, h.pw, h.lm, h.lb, h.ck, h.sl, fun k hk => ?_,
     by rw [hbx]; exact h.blk.keep hk (hlv _ (fb_base h.blk)), by rw [h32]; exact h.hb.keep hk (hlv _ (fb_base h.hb)),
     by rw [hbx, h32]; exact h.ap, fun k hk => ?_, (kw 48 (by decide)).trans h.w48,
-    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72⟩
+    (kw 96 (by decide)).trans h.w96, (kw 64 (by decide)).trans h.w64, (kw 72 (by decide)).trans h.w72,
+    (kw 40 (by decide)).trans h.w40⟩
   · rw [hbx, kf h.blk (fun q hq => (hY q hq).1) (8 * k) (by omega)]
     exact h.rw k hk
   · rw [h32, kf h.hb (fun q hq => (hY q hq).2.1) (8 * k) (by omega)]

@@ -44,7 +44,8 @@ structure NV (m : MachineData) (d0 : DataMem) (pt : List E) (j : Nat) (d : DataM
 
 /-- What a write must miss to keep `GS`: frame 56..72 and 336..400, the point's and the rows' blocks. -/
 def GSok (m : MachineData) (d : DataMem) (q : BitVec 64) : Prop :=
-  ¬((R m).toNat + 56 ≤ q.toNat ∧ q.toNat < (R m).toNat + 72) ∧
+  ¬((R m).toNat + 40 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 56 ≤ q.toNat ∧
+    q.toNat < (R m).toNat + 72) ∧
     ¬((R m).toNat + 336 ≤ q.toNat ∧ q.toNat < (R m).toNat + 400) ∧
     (capAt d (vA m 360) ≠ 0 → ¬InRange (ptrAt d (vA m 360)) (capAt d (vA m 360) * 16) q) ∧
     ¬InRange (word d (vA m 344)) 48 q
@@ -176,6 +177,7 @@ structure GS (m : MachineData) (i : Nat) (d0 : DataMem) (pt : List E) (st : Mach
   w56 : word st.data.dmem (vA m 56) = word st.data.dmem (vA m 368)
   w64 : word st.data.dmem (vA m 64) = RVKc.c0 (cIn m i).z 0
   rbx : st.data.regs.get64 .rbx = word st.data.dmem (vA m 344)
+  w40 : word st.data.dmem (vA m 40) = chA m i
 
 /-- **`GS` through writes missing it**, the same RBX. -/
 theorem GS.keep (hpre : Pre m) {pt : List E} {st st' : MachineState} (h : GS m i d0 pt st) {Y : BitVec 64 → Prop}
@@ -183,7 +185,7 @@ theorem GS.keep (hpre : Pre m) {pt : List E} {st st' : MachineState} (h : GS m i
     (hk : Kept st.data.dmem st'.data.dmem)
     (hlv : ∀ q, (st.data.dmem.get? q).isSome → live st'.data.dmem q = live st.data.dmem q)
     (hbx : st'.data.regs.get64 .rbx = st.data.regs.get64 .rbx) : GS m i d0 pt st' := by
-  have kw : ∀ o, (56 ≤ o ∧ o + 8 ≤ 72 ∨ 336 ≤ o ∧ o + 8 ≤ 400) →
+  have kw : ∀ o, (40 ≤ o ∧ o + 8 ≤ 48 ∨ 56 ≤ o ∧ o + 8 ≤ 72 ∨ 336 ≤ o ∧ o + 8 ≤ 400) →
       word st'.data.dmem (vA m o) = word st.data.dmem (vA m o) := fun o ho =>
     fw_keep hpre hf (by omega) fun q hq => by
       have h1 := (hY q hq).1
@@ -207,7 +209,7 @@ theorem GS.keep (hpre : Pre m) {pt : List E} {st st' : MachineState} (h : GS m i
     (kw 336 (by decide)).trans h.w336, (kw 352 (by decide)).trans h.w352, fun k hk => ?_,
     by rw [h344]; exact h.blk.keep hk (hlv _ (fb_base h.blk)), (kw 384 (by decide)).trans h.w384,
     (kw 392 (by decide)).trans h.w392, (kw 56 (by decide)).trans (h.w56.trans (kw 368 (by decide)).symm),
-    (kw 64 (by decide)).trans h.w64, hbx.trans (h.rbx.trans h344.symm)⟩
+    (kw 64 (by decide)).trans h.w64, hbx.trans (h.rbx.trans h344.symm), (kw 40 (by decide)).trans h.w40⟩
   · rw [hp, elems_keep hf fun j hj hq => ?_]
     · exact h.el
     · have hle := h.vg.le

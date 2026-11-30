@@ -79,7 +79,8 @@ theorem gmok_of (hpre : Pre m) (hk0 : Kept m.dmem d0) {pt : List E} {d : DataMem
     (hkm : Kept m.dmem d) (h : GM m i d0 pt d) {q : BitVec 64}
     (hq : d.get? q = none ∨ InRange base size q ∨
       ((Z m).toNat ≤ q.toNat ∧ q.toNat < (R m).toNat + 3392 ∧
-        ¬((R m).toNat + 56 ≤ q.toNat ∧ q.toNat < (R m).toNat + 72) ∧
+        ¬((R m).toNat + 40 ≤ q.toNat ∧ q.toNat < (R m).toNat + 48 ∨ (R m).toNat + 56 ≤ q.toNat ∧
+    q.toNat < (R m).toNat + 72) ∧
         ¬((R m).toNat + 336 ≤ q.toNat ∧ q.toNat < (R m).toNat + 400))) : GSok m d q := by
   obtain ⟨g0, -, g2, g3, g4, -, -⟩ := geo hpre
   have hK : KS = 65536 := rfl
@@ -268,7 +269,12 @@ theorem s1946 {k : Nat} (hp : Placed code k)
             · rw [hLK1 q hx] at h
               exact hx (.inr (.inr (.inr h))),
       ⟨(reg_of hm1 di0).trans (eval_ptr rfl 2256), ha, fun t ht => (hbp t ht).1, fun t ht => (hbp t ht).2, hLK1⟩,
-      hlay, hlo⟩
+      hX.cb.kp.trans hk1,
+      (hcs .rbx rfl).trans ((reg_of hm1 bx0).trans ((load_eq (r := 0) rfl hmR (by decide)).trans
+        ((kw 1240 (by decide) (by decide)).trans (by unfold PushKit.ptrAt; rw [vA_add])))),
+      (hcs .r12 rfl).trans ((reg_of hm1 r120).trans ((load_eq (r := 0) rfl hmR (by decide)).trans
+        (kw 1248 (by decide) (by decide)))),
+      fun t ht => ⟨hlay t ht, hlo t ht⟩⟩
 
 end
 
