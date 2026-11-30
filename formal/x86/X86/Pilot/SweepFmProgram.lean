@@ -3,6 +3,9 @@ module
 public import X86.Pilot.Program
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.FmAddTermOk
+public import X86.Pilot.FmAddTurn2
+public import X86.Pilot.FmNewExit
+public import X86.Code.F.New
 public import X86.Code.F.Add
 public import X86.Code.F.Field_g_pow
 public import X86.Code.Placed
@@ -11,9 +14,12 @@ public import X86.Code.Placed
 # Sweep Fm in the program
 
 `leaf::Formula::add` (`Add`, recursive) by `FmAdd.spec`: its callees `g_pow` (`fieldGPow`), `try_map` (`reduceMap`)
-and `RawVec::grow_one` (`GrowNN.growOne_11`) discharged, libc's allocator succeeding; `Const`'s run (`FmAdd.constOk`)
-and the term arms (`FmAdd.termOk`) proved; the push, `Sum`'s entry and its turn (`FmAdd.PushOk`, `SumOk`, `TurnOk`,
-the interface's remaining steps) hypotheses.
+and `RawVec::grow_one` (`GrowNN.growOne_11`) discharged, libc's allocator succeeding. `formulaAdd` takes the push,
+`Sum`'s entry and its turn as hypotheses; `formulaAdd'` discharges them (`FmAdd.pushStep`, `sumStep`, `turnStep`).
+
+`leaf::Formula::new` (`New`) by `FmNew.spec`: its callees `__rust_alloc` (`GrowNN.rustAlloc`) and `Formula::add`
+(`formulaAdd'`) discharged, the exit (`FmNew.exitStep`) proved; the entry and the loop's turn (`FmNew.EntryOk`,
+`TurnN`) hypotheses.
 -/
 
 namespace X86.Pilot
@@ -33,6 +39,26 @@ theorem formulaAdd [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc :
     (htu : FmAdd.TurnOk X86.Code.F.Add.offset) :
     Spec (Host.addrOf X86.Code.F.Add.offset) FmAdd.Pre FmAdd.Post :=
   FmAdd.spec (X86.Code.F.Add.placed h) (formulaAddCalls h hlibc) ⟨FmAdd.constOk, FmAdd.termOk, hpu, hsu, htu⟩
+
+/-- **`stable_lean_vm_core::leaf::Formula::add`**, recursive: its contract at its address in the program, from libc's
+allocator succeeding alone. -/
+theorem formulaAdd' [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) :
+    Spec (Host.addrOf X86.Code.F.Add.offset) FmAdd.Pre FmAdd.Post :=
+  formulaAdd h hlibc FmAdd.pushStep FmAdd.sumStep FmAdd.turnStep
+
+/-- `Formula::new`'s callees' contracts in the program. -/
+theorem formulaNewCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) : FmNew.Calls where
+  alloc := Spec.at_entry (X86.Code.F.Rustc_rust_alloc.placed h) X86.Code.F.Rustc_rust_alloc.entry_at
+    (GrowNN.rustAlloc h hlibc)
+  add := Spec.at_entry (X86.Code.F.Add.placed h) X86.Code.F.Add.entry_at (formulaAdd' h hlibc)
+
+/-- `stable_lean_vm_core::leaf::Formula::new`, for the block `b` and `K` bytes of stack: its contract at its address in
+the program, its callees' contracts discharged, libc's allocator succeeding; given the entry and the loop's turn. -/
+theorem formulaNew [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) (K : Nat)
+    (b : LeafBalanceModel.Blk) (he : FmNew.EntryOk K b X86.Code.F.New.offset)
+    (ht : FmNew.TurnN K b X86.Code.F.New.offset) :
+    Spec (Host.addrOf X86.Code.F.New.offset) (FmNew.Pre K b) (FmNew.Post K b) :=
+  FmNew.spec K b (X86.Code.F.New.placed h) (formulaNewCalls h hlibc) ⟨he, ht, FmNew.exitStep⟩
 
 end
 
