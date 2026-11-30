@@ -68,6 +68,7 @@ structure ArmAt (k t : Nat) (m : MachineData) (st : MachineState) : Prop where
   kept : ∀ q ∈ keptE, reg st.data q = reg m q
   cf : CallFrame m (R 208 m) (ws m) st.data
   frame : SameOutside m.dmem st.data.dmem (InRange (R 208 m + BitVec.ofNat 64 160) 48)
+  tag : tagOf m = t
 
 /-- **Arm `t`'s body**: from `ArmAt`, under the dispatch's precondition and the arm's own `BP`, the machine returns
 with `Q`. -/
@@ -145,7 +146,7 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     (hm'.regs .rdi _ hdi).trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)),
     fun q hq => (hm'.regs q _ (beq_iff_eq.mp (List.all_eq_true.mp hkp q hq))).trans rfl,
     ⟨fun p hp => ?_, hm'.df, hm'.kept hwf⟩,
-    hm'.sameOutside_range hwf hww (r := 0) (sz := 216) (lo := 160) (hi := 208) rfl (hF.2.mono (by omega)) rfl⟩
+    hm'.sameOutside_range hwf hww (r := 0) (sz := 216) (lo := 160) (hi := 208) rfl (hF.2.mono (by omega)) rfl, rfl⟩
   simp only [ws, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · rw [hW' 160 (by decide), p160]; rfl
@@ -159,10 +160,10 @@ theorem entry {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) :
     rw [load_eq (r := 0) rfl hF.1 (by decide), r_add]
 
 /-- **The dispatch**: placed anywhere, `apply_hint` returns with arm `t`'s postcondition `Q t` at the hint's tag `t`,
-given every arm's body (`BodyOk`). -/
-theorem dispatch {k : Nat} (hp : Placed code k) {BP : MachineData → Prop} {Q : Nat → MachineData → MachineData → Prop}
-    (hb : ∀ t < 16, BodyOk k t BP (Q t)) :
-    Spec (Host.addrOf k) (fun m => Pre m ∧ BP m) (fun m m' => Q (tagOf m) m m') := fun m ⟨hpre, hbp⟩ =>
+given every arm's body (`BodyOk`) under its own precondition `BP t`, required only at the hint's tag. -/
+theorem dispatch {k : Nat} (hp : Placed code k) {BP : Nat → MachineData → Prop}
+    {Q : Nat → MachineData → MachineData → Prop} (hb : ∀ t < 16, BodyOk k t (BP t) (Q t)) :
+    Spec (Host.addrOf k) (fun m => Pre m ∧ BP (tagOf m) m) (fun m m' => Q (tagOf m) m m') := fun m ⟨hpre, hbp⟩ =>
   Eventually.bind (entry hp hpre) fun st h => hb _ hpre.tlt m hpre hbp st h
 
 end

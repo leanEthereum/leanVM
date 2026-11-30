@@ -43,7 +43,7 @@ def BitsT (m : MachineData) (j : Nat) (d : DataMem) (bp : BitVec 64) (t q : Nat)
 def ExtD (m : MachineData) (j r z : Nat) (d : DataMem) (c : Nat) : Prop :=
   ∀ c' < c, ∀ n < 32, ∀ l < 8, fw m d (736 + 2048 * c' + 64 * n + 8 * l) = embL m j (jsN r z c') n l
 
-/-- The positions of row `(r, z)` at frame words 256 and 320. -/
+/-- The positions of row `(r, z)` at frame words 256 (the copy at 320 is overwritten by the pack turn). -/
 def PosD (m : MachineData) (d : DataMem) (r z : Nat) : Prop :=
   ∀ c < 5, fw m d (256 + 8 * c) = BitVec.ofNat 64 (jsN r z c)
 

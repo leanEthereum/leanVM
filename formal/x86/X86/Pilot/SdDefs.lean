@@ -7,6 +7,7 @@ public import X86.Pilot.DaDigest
 public import X86.Pilot.CellsDefs
 public import X86.Pilot.SpecExtendLv
 public import X86.Pilot.ImageFacts
+public import X86.Pilot.SdImage
 public import X86.Cfg.Tac2
 
 /-!
@@ -113,7 +114,6 @@ structure Pre (m : MachineData) : Prop where
   cMap : ∀ i < 2, Mapped m.dmem (lp m.dmem (lsOf m) i) (64 * ln m.dmem (lsOf m) i)
   cLt : ∀ i < 2, (lp m.dmem (lsOf m) i).toNat + 64 * ln m.dmem (lsOf m) i < 2 ^ 64
   cK : ∀ i < 2, Apart (lp m.dmem (lsOf m) i) (64 * ln m.dmem (lsOf m) i) (K m) (stack + 2432)
-  zAt : BytesAt m.dmem (tbl zL) (List.replicate 200 0)
   zNw : NoWrap (tbl zL) 200
   zLo : (tbl zL).toNat < 2 ^ 32
   zK : Apart (tbl zL) 200 (K m) (stack + 2432)
@@ -127,7 +127,6 @@ structure Pre (m : MachineData) : Prop where
   piNw : NoWrap (tbl piL) 200
   piK : Apart (tbl piL) 200 (K m) (stack + 2432)
   rhoPi : Apart (tbl rhoL) 100 (tbl piL) 200
-  lAt : BytesAt m.dmem DaDigest.labT DaDigestModel.label
   lbNw : NoWrap DaDigest.labT 23
   lbLo : DaDigest.labT.toNat < 2 ^ 32
   lbK : Apart DaDigest.labT 23 (K m) (stack + 2432)
@@ -147,6 +146,14 @@ structure Pre (m : MachineData) : Prop where
   eK : Apart (cP m) (16 * nC m) (K m) (stack + 2432)
   fit : ncap 16 (nC m) * 16 ≤ 2 ^ 63 - 8
   vfit : 32 * (nC m + 9) < 2 ^ 63
+
+/-- The zero state, from the image. -/
+theorem Pre.zAt {m : MachineData} (h : Pre m) : BytesAt m.dmem (tbl zL) (List.replicate 200 0) :=
+  X86.Loaded.bytesAt h.img SdImage.zb
+
+/-- `da::digest`'s label, from the image. -/
+theorem Pre.lAt {m : MachineData} (h : Pre m) : BytesAt m.dmem DaDigest.labT DaDigestModel.label :=
+  X86.Loaded.bytesAt h.img SdImage.lb
 
 /-- The postcondition: `out` the digest of the header's and the cells' bytes, the commitment's digest as
 `da::digest` gives it; every entry of the registry kept or gone; every data byte outside `out`, the stack and the
