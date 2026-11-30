@@ -152,7 +152,10 @@ structure Coupled2 (O : Oracle) (τ : TState) (x : CState × Ghost) (l : List (N
 def TsoGoal2 (O : Oracle) (Q : CState → Prop) (τ : TState) : Prop :=
   ∃ x l y, Coupled2 O τ x l y ∧ ∃ l1 l2 z, l = l1 ++ l2 ∧ Replay O x l1 z ∧ Replay O z l2 y ∧ Q z.1
 
-/-- **The reduction theorem, corrected** (to prove): what the disciplined SC machine with local external calls
+/-- SUPERSEDED, false: `Coupled2.threads` compares Kraken's per-thread memory snapshot exactly (counterexample in
+`TsoRed3`); `TsoReduction3` replaces it.
+
+**The reduction theorem, corrected**: what the disciplined SC machine with local external calls
 inevitably reaches, the x86-TSO machine inevitably reaches on the replay of a coupled state. Its hypotheses are
 theorems about Kraken's definitions to prove. -/
 def TsoReduction2 (O : Oracle) : Prop :=
