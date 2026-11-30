@@ -146,19 +146,29 @@ theorem l850 (hK : 656 ≤ K) : L850 C I k K Kc Kg D := by
       rw [X86.Sym.inRange_iff (by omega)] at h232
       rw [inRange_add_iff (by omega)] at hq
       omega
+  have hps1 : psOf st1.data.dmem (psR m) = psOf st.data.dmem (psR m) :=
+    StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => (hbd.psS q hq).2.1 (fw_stack hpre (by omega) hlim hx)
+  have hm8 : Mapped st1.data.dmem (psR m) 8 := by have := hP.sMap; rw [hself] at this; exact this.mono (by decide)
+  have hrun := StackOpenHead.sample_runs2 hself hm8 (hpre.psN.mono (by decide)) hq
+    (hS.trans (congrArg PS.stream hps1).symm) (hM.trans (congrArg PS.merkle hps1).symm)
+  have hpcE := LeafBalanceStepKit.psCap_congr h48
   have hb2 : Body K m st2 := by
-    refine LeafBalanceStepKit.Body.keep hbd (X := Y) (fun q hq => ?_) hf (fun q _ hs => hk q hs) hsvY hwsY
+    refine LeafBalanceStepKit.Body.keep hbd (X := Y) (fun q hq => ?_) hf (fun q _ _ hs => hk q hs) hsvY hwsY
       (StackOpenHead.psOk_keep2 hbd.psOk h48 hk fun q _ => hl q) (by rw [← hself]; exact hq.1) hrsp2
       (hrbp.trans hbd.rbp) (hdf.trans hbd.df) (fun q hq => ?_) (fun q hq => ?_)
+      (fun q hq => hbd.pc q ((hpcE q).mp hq)) ?_
     · rcases hYS q hq with h | h
       · exact .inr (.inl h)
       · exact .inr (.inr (.inr (.inr (.inl (in232 h)))))
     · obtain ⟨h1, h2, h3⟩ := hbd.psS q ((hps q).mp hq)
       exact ⟨hk q h1, h2, h3⟩
     · exact hbd.psV q (hq.elim (fun h => .inl ((hmk q).mp h)) fun h => .inr ((hst q).mp h))
+    · rcases LeafBalanceKit.sample_n hrun with h | h
+      · rw [h, hps1]; exact hbd.n4
+      · rw [h]; decide
   have hlc : LC I K m al be point ls st2 := by
-    refine (LC.keep hpre a.lc hb2 hf (fun q hq => ?_) (fun q hq => ?_) (LiveK.of_eq hl) hk (fun q h => (hps q).mp h)
-      hr12).1
+    refine (LC.keep hpre a.lc hb2 hf (fun q hq => ?_) (fun q hq => ?_) (LiveK.of_eq hl) (fun q h => (hps q).mp h)
+      (fun q h => (hpcE q).mp h) hr12).1
     · rcases hYS q hq with h | h
       · exact .inl h
       · exact .inr (.inl (in232 h))
@@ -180,11 +190,6 @@ theorem l850 (hK : 656 ≤ K) : L850 C I k K Kc Kg D := by
       · exact ps_notStack hpre (in232 h) hS
       · have := (hFb _ h).2
         omega
-  have hps1 : psOf st1.data.dmem (psR m) = psOf st.data.dmem (psR m) :=
-    StackOpenPs.psOf_congr fun q hq => hf1 q fun hx => (hbd.psS q hq).2.1 (fw_stack hpre (by omega) hlim hx)
-  have hm8 : Mapped st1.data.dmem (psR m) 8 := by have := hP.sMap; rw [hself] at this; exact this.mono (by decide)
-  have hrun := StackOpenHead.sample_runs2 hself hm8 (hpre.psN.mono (by decide)) hq
-    (hS.trans (congrArg PS.stream hps1).symm) (hM.trans (congrArg PS.merkle hps1).symm)
   refine .done _ ⟨pair (reg st2.data .rdx) (reg st2.data .rax), hpc2, hlc, (lo_pair _ _).symm, (hi_pair _ _).symm,
     fun t ht => ?_, ?_⟩
   · obtain ⟨s0, s8, s16⟩ := a.sp t ht

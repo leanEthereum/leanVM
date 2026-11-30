@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.LeafBalanceDefs
 public import X86.Pilot.LeafBalanceEqTab
+public import X86.Pilot.FmNewDefs
 public import X86.Pilot.TmDefs
 public import X86.Pilot.GrindZero
 public import X86.Pilot.GrindNDefs
@@ -73,8 +74,8 @@ run ends one of the whole program's runs.
 
 The steps (`EntryOk` to `BoundaryOk`) each run from one cut to the next ones; `spec_of_steps` composes them, by
 `Sym.loop` over each loop's remaining count, into the contract. The callees' contracts are `Calls`: the proved ones as
-their program theorems state them, `eq_table`'s as `EqTab` states it, the three of `LeafBalanceCallees`,
-`dispatch`'s.
+their program theorems state them, `eq_table`'s as `EqTab` states it, `Formula::new`'s as `FmNew` states it, the two of
+`LeafBalanceCallees`, `dispatch`'s.
 -/
 
 namespace X86.Pilot.LeafBalanceCuts
@@ -101,8 +102,9 @@ section
 variable [XHost] [AllocModel]
 
 /-- **The callees' contracts**: the proved ones as their program theorems state them, `dispatch`'s for every task
-family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), the three of
-`LeafBalanceCallees` (`Kc` bytes of stack each) and the grind with a nonzero count (`GrindN`, `Kg`). -/
+family (`D` its frames' stack), `eq_table`'s as `EqTab` states it (`LeafBalanceEqTab`), `Formula::new`'s as `FmNew`
+states it, the two of `LeafBalanceCallees` (`Kc` bytes of stack each) and the grind with a nonzero count (`GrindN`,
+`Kg`). -/
 structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   tm : Spec (Labels.label X86.Code.F.Try_map.sym) TryMap.Pre TryMap.Post
   g0 : Spec (Labels.label X86.Code.F.Grind.sym) GrindZero.Pre GrindZero.Post
@@ -115,7 +117,7 @@ structure Calls (C : LeafBalanceModel.Callees) (Kc Kg D : Nat) : Prop where
   g12 : Spec (Labels.label X86.Code.F.Grow_one_12.sym) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)
   g13 : Spec (Labels.label X86.Code.F.Grow_one_13.sym) (GrowOne.PreNN 8 64) (GrowOne.Post 8 64)
   g14 : Spec (Labels.label X86.Code.F.Grow_one_14.sym) (GrowOne.PreNN 8 48) (GrowOne.Post 8 48)
-  fn : ∀ b, Spec (Labels.label X86.Code.F.New.sym) (FormulaNew.Pre Kc b) (FormulaNew.Post Kc b)
+  fn : ∀ b, Spec (Labels.label X86.Code.F.New.sym) (FmNew.Pre Kc b) (FmNew.Post Kc b)
   dsp : DispatchKit.DispatchSpec D
   tLeaves : Spec (Labels.label X86.Code.F.New_call_18.sym) NC18Model.Pre NC18Model.Post
   tProducts : Spec (Labels.label X86.Code.F.New_call_17.sym) ProductsTask.Pre ProductsTask.Post
@@ -161,8 +163,9 @@ def fixW (m : MachineData) : List (Nat × BitVec 64) :=
 
 /-- **What every cut keeps**: RSP and RBP, the caller's words, the frame's fixed words, DF; every byte outside the
 writable ranges and bytes not data memory as at the entry; data memory outside the prover state's old blocks kept;
-the prover state's vectors well formed, nothing held; the bytes `psOf` reads data memory, outside the stack and the
-registry, the stream's and the hints' outside the state's first 232. -/
+the prover state's vectors well formed, nothing held, at most four scalars pending; the bytes `psOf` reads data
+memory, outside the stack and the registry, the stream's and the hints' outside the state's first 232; the vectors'
+blocks outside the stack, the state and the slot. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
   rbp : reg st.data .rbp = rspOf m - 8#64
@@ -177,16 +180,20 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
     ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q
   psV : ∀ q, (StackOpenHead.MkBytes st.data.dmem (psR m) q ∨ StackOpenHead.StBytes st.data.dmem (psR m) q) →
     ¬InRange (psR m) 232 q
+  pc : ∀ q, PsCap st.data.dmem (psR m) q → ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange (psR m) 280 q ∧
+    ¬InRange (outOf m) 312 q
+  n4 : (psOf st.data.dmem (psR m)).t.n ≤ 4
 
 /-- The vectors' blocks a cut owns: live, data memory, new since the entry (or in the prover state's old blocks, which
-an allocation may reuse once freed), pairwise apart and apart from the slot, the stack, the registry, the prover state
-and the bytes `psOf` reads. -/
+an allocation may reuse once freed), pairwise apart and apart from the slot, the stack, the registry, the prover state,
+the bytes `psOf` reads and the prover state's vectors' blocks. -/
 structure Own (K : Nat) (m : MachineData) (d : DataMem) (rs : List (BitVec 64 × Nat)) : Prop where
   live : ∀ r ∈ rs, r.2 ≠ 0 → live d r.1 = some r.2 ∧ Mapped d r.1 r.2 ∧ NoWrap r.1 r.2
   new : ∀ r ∈ rs, ∀ i < r.2, m.dmem.get? (at' r.1 i) = none ∨ PsBlk m (at' r.1 i)
   sep : (rs ++ [(outOf m, 312), Stack K m, (base, size), (psR m, 280)]).Pairwise fun a b =>
     a.2 ≠ 0 → b.2 ≠ 0 → Apart a.1 a.2 b.1 b.2
   ps : ∀ r ∈ rs, ∀ i < r.2, ¬PsBytes d (psR m) (at' r.1 i)
+  pc : ∀ r ∈ rs, ∀ i < r.2, ¬PsCap d (psR m) (at' r.1 i)
 
 /-- A vector of runs (`Range<usize>`, 16 bytes) at `v`. -/
 def OnesAt (d : DataMem) (v : BitVec 64) (ones : Ones) : Prop :=

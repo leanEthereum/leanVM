@@ -98,7 +98,8 @@ theorem inF_iff {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
 omit [XHost] in
 /-- A levels vector's own block and its elements' blocks agree, its header too: kept whole. -/
 theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × Ones)} (h : LevelsAt d v ls)
-    (hh : Ag d d' v 24) (hb : ∀ r ∈ levBlks d v, Ag d d' r.1 r.2) (hl : LiveK d d') (hk : Kept d d') :
+    (hh : Ag d d' v 24) (hb : ∀ r ∈ levBlks d v, Ag d d' r.1 r.2)
+    (hl : ∀ r ∈ levBlks d v, r.2 ≠ 0 → live d' r.1 = live d r.1) :
     LevelsAt d' v ls ∧ levBlks d' v = levBlks d v := by
   have w0 : word d' v = word d v := by have := hh.word (o := 0) (by decide); rwa [at_zero] at this
   have w8 : ptrAt d' v = ptrAt d v := hh.word (o := 8) (by decide)
@@ -107,7 +108,8 @@ theorem LevelsAt.keep {d d' : DataMem} {v : BitVec 64} {ls : List (List V × One
   have hb1 := hb _ (mem_lev_blk d v)
   simp only [blkR, blkAt_eq] at hb1
   have h' := LevelsAt.take h (n := ls.length) (Nat.le_refl _) w0 w8 (by rw [w16, hlen]) (by rwa [Nat.mul_comm])
-    (fun i hi r hr => hb r (mem_lev_el (by omega) hr)) hl hk
+    (fun i hi r hr => hb r (mem_lev_el (by omega) hr)) (liveV hl (mem_lev_blk d v) (by decide))
+    (fun i hi r hr => hl r (mem_lev_el (by omega) hr))
   rw [List.take_length] at h'
   refine ⟨h'.1, ?_⟩
   rw [h'.2, ← hlen]
@@ -123,11 +125,13 @@ theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
       st.data.dmem.get? q = none)
     (hF : ∀ q, X q → ¬InRange (fa m 80) 24 q ∧ ¬InRange (fa m 128) 16 q ∧ ¬InRange (fa m 400) 144 q ∧
       ¬InRange (fa m 1728) 72 q ∧ ¬InRange (fa m 2080) 264 q)
-    (hl : LiveK st.data.dmem st'.data.dmem) (hk : Kept st.data.dmem st'.data.dmem)
+    (hl : LiveK st.data.dmem st'.data.dmem)
     (hps : ∀ q, PsBytes st'.data.dmem (psR m) q → PsBytes st.data.dmem (psR m) q)
+    (hpc : ∀ q, PsCap st'.data.dmem (psR m) q → PsCap st.data.dmem (psR m) q)
     (hr12 : reg st'.data .r12 = reg st.data .r12) :
     LC I K m al be point ls st' ∧ lcBlks st'.data.dmem m = lcBlks st.data.dmem m := by
   have hag := Own.ag h.own hf hX (LeafBalanceStepKit.stack_ok hpre).1 hpre.psN
+  have hlB := liveB hl h.own hag
   have a80 : Ag st.data.dmem st'.data.dmem (fa m 80) 24 := Ag.of_same hf fun q hq hx => (hF q hx).1 hq
   have a128 : Ag st.data.dmem st'.data.dmem (fa m 128) 16 := Ag.of_same hf fun q hq hx => (hF q hx).2.1 hq
   have a400 : Ag st.data.dmem st'.data.dmem (fa m 400) 144 := Ag.of_same hf fun q hq hx => (hF q hx).2.2.1 hq
@@ -139,15 +143,16 @@ theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
     have := a128.word (o := 0) (by decide); rwa [at_fa] at this
   have hR : ∀ t < 3, LvAt st'.data.dmem (fa m (400 + 48 * t)) ((popL ls).rows.getD t [], (popL ls).ones.getD t []) ∧
       lvBlks st'.data.dmem (fa m (400 + 48 * t)) = lvBlks st.data.dmem (fa m (400 + 48 * t)) := fun t ht => by
-    refine LvAt.congr (h.rows t ht) ?_ (fun r hr => hag r (mem_lc_lv ht hr)) hl hk
+    refine LvAt.congr (h.rows t ht) ?_ (fun r hr => hag r (mem_lc_lv ht hr)) (fun r hr => hlB r (mem_lc_lv ht hr))
     have := a400.sub (o := 48 * t) (w := 48) (by omega)
     rwa [at_fa] at this
   have hL : ∀ t < 3, LevelsAt st'.data.dmem (fa m (1728 + 24 * t)) ((ls.getD t []).dropLast) ∧
       levBlks st'.data.dmem (fa m (1728 + 24 * t)) = levBlks st.data.dmem (fa m (1728 + 24 * t)) := fun t ht => by
-    refine LevelsAt.keep (h.lvs t ht) ?_ (fun r hr => hag r (mem_lc_lev ht hr)) hl hk
+    refine LevelsAt.keep (h.lvs t ht) ?_ (fun r hr => hag r (mem_lc_lev ht hr))
+      (fun r hr => hlB r (mem_lc_lev ht hr))
     have := a1728.sub (o := 24 * t) (w := 24) (by omega)
     rwa [at_fa] at this
-  have hT := TreesAt.congr h.tr a2080 (fun r hr => hag r (mem_lc_tree hr)) hl hk
+  have hT := TreesAt.congr h.tr a2080 (fun r hr => hag r (mem_lc_tree hr)) (fun r hr => hlB r (mem_lc_tree hr))
   have hlc : lcBlks st'.data.dmem m = lcBlks st.data.dmem m := by
     unfold lcBlks
     rw [hT.2, w88, w128]
@@ -156,7 +161,7 @@ theorem LC.keep {C : LeafBalanceModel.Callees} {I : In} {K : Nat} {m : MachineDa
       have ht := List.mem_range.mp ht
       rw [(hR t ht).2, (hL t ht).2]
   refine ⟨⟨hb, h.ne, h.n3, h.eqn, hr12.trans h.r12, h.ws.keep hf fun p hp i hi hx => ?_, ?_,
-    fun t ht => (hR t ht).1, hT.1, fun t ht => (hL t ht).1, by rw [hlc]; exact Own.keep h.own hl hk hps⟩, hlc⟩
+    fun t ht => (hR t ht).1, hT.1, fun t ht => (hL t ht).1, by rw [hlc]; exact Own.keep h.own hlB hag hps hpc⟩, hlc⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
     rw [b_add] at hx
     rcases hp with rfl | rfl | rfl

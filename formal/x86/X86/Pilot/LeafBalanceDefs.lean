@@ -2,6 +2,7 @@ module
 
 public import X86.Pilot.LeafBalanceCallees
 public import X86.Pilot.KeccakF
+public import X86.Pilot.FieldMul
 public import X86.Pilot.StackOpenCuts
 public import X86.Spec.CallFrame
 public import X86.Code.Image
@@ -84,6 +85,11 @@ def PsBlk (m : MachineData) (q : BitVec 64) : Prop :=
   InRange (ptrAt m.dmem (at' (psR m) 232)) (16 * capAt m.dmem (at' (psR m) 232)) q ∨
     InRange (ptrAt m.dmem (at' (psR m) 256)) (24 * capAt m.dmem (at' (psR m) 256)) q
 
+/-- The bytes of the prover state's vectors' blocks in `d` (their capacities): `PsBlk` at the entry. -/
+def PsCap (d : DataMem) (p q : BitVec 64) : Prop :=
+  InRange (ptrAt d (at' p 232)) (16 * capAt d (at' p 232)) q ∨
+    InRange (ptrAt d (at' p 256)) (24 * capAt d (at' p 256)) q
+
 /-- A byte the call only reads: data memory, outside the stack, the registry, the result's slot, the prover state's
 280 bytes, the bytes `psOf` reads and the prover state's blocks. -/
 def Rd (K : Nat) (m : MachineData) (q : BitVec 64) : Prop :=
@@ -108,8 +114,8 @@ structure InAt (K : Nat) (m : MachineData) (I : In) : Prop where
 /-- **The precondition**, for `K` bytes of stack below the frame for the callees: the stack, aligned as at a call;
 the image loaded (the tables); the result's slot; the prover state as `stack_open::open` asks for it (nothing held,
 at most four scalars pending, its bytes and its vectors' blocks apart from the rest, its vectors well formed); the
-input; the shapes; the model has a run (every assertion holds, every grind finds its nonce); the pool tasks' labels
-below `2^32`; the tables the callees read, read only. -/
+input; the shapes; the model has a run (every assertion holds, every grind finds its nonce), the stream below `2^58`
+elements in each; the pool tasks' labels below `2^32`; the tables the callees read, read only. -/
 structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData) : Prop where
   stk : Stk (FR + K) m
   al : (rspOf m).toNat % 16 = 8
@@ -140,8 +146,13 @@ structure Pre (C : LeafBalanceModel.Callees) (I : In) (K : Nat) (m : MachineData
   inp : InAt K m I
   /-- Keccak's round constants (`sample`'s), read only. -/
   rc : RdR K m (KeccakF.tbl KeccakF.rcL) 192
+  /-- `field::mul`'s table (`G_SPILL`), read only, 16-byte aligned. -/
+  gs : RdR K m FieldMul.tableAddr 16
+  gsA : FieldMul.tableAddr.toNat % 2 ^ 4 = 0
   sh : Shape I
   run : ∃ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s'
+  /-- The stream stays below `2^58` elements in every run (its pushes' capacities fit). -/
+  fit : ∀ r s', Runs (proveBalance C I) (psOf m.dmem (psR m)) r s' → s'.stream.length < 2 ^ 58
 
 /-! ## The result -/
 

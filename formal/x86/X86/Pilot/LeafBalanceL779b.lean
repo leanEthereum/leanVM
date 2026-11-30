@@ -44,7 +44,7 @@ theorem popTree {m : MachineData} (hpre : Pre C I K m) {ls : List (List (List V 
     {t : Nat} (ht : t < 3) {n : Nat} (hn : (ls.getD t []).length = n + 1)
     (hL : LevelsAt d (fa m (1728 + 24 * t)) (ls.getD t [])) {c : BitVec 64}
     (hown : Own K m d (cgBlks d m c)) (hag : ∀ r ∈ cgBlks d m c, Ag d d' r.1 r.2) (hlk : LiveK d d')
-    (hk : Kept d d') (aH : Ag d d' (fa m (1728 + 24 * t)) 16)
+    (aH : Ag d d' (fa m (1728 + 24 * t)) 16)
     (wlen : word d' (fa m (1744 + 24 * t)) = word d (fa m (1744 + 24 * t)) - 1#64)
     (wrow : ∀ o < 6, word d' (fa m (400 + 48 * t + 8 * o)) = word d (at' (topA d m t) (8 * o))) :
     LvAt d' (fa m (400 + 48 * t)) ((popL ls).rows.getD t [], (popL ls).ones.getD t []) ∧
@@ -78,7 +78,9 @@ theorem popTree {m : MachineData} (hpre : Pre C I K m) {ls : List (List (List V 
     exact this
   have hE : ∀ i < n, ∀ r ∈ lvBlks d (at' (ptrAt d (fa m (1728 + 24 * t))) (48 * i)), Ag d d' r.1 r.2 :=
     fun i hi r hr => hag r (mL r (mem_lev_el (by omega) hr))
-  have hTk := LevelsAt.take hL (n := n) (by omega) h0 h8 h16 hbB hE hlk hk
+  have hlB := liveB hlk hown hag
+  have hTk := LevelsAt.take hL (n := n) (by omega) h0 h8 h16 hbB hE (liveV hlB (mL _ (mem_lev_blk _ _)) (by decide))
+    (fun i hi r hr => hlB r (mL r (mem_lev_el (by omega) hr)))
   have ed : (ls.getD t []).take n = (ls.getD t []).dropLast := by
     rw [List.dropLast_eq_take, hn, Nat.add_sub_cancel]
   rw [ed] at hTk
@@ -93,7 +95,8 @@ theorem popTree {m : MachineData} (hpre : Pre C I K m) {ls : List (List (List V 
     have hA := Own.apart hown (mL r (hin r hr)) h0' (b := Stack K m) (by simp) (by simp only [Stack]; omega)
     exact apart_in hA (by rw [fa_toNat hpre (by omega), g4]; omega)
       (by rw [fa_toNat hpre (by omega), g4, g5]; omega)
-  have hmove := LvAt.move hel hmv hnw (fun r hr => hag r (mL r (hin r hr))) hlk hk hS400
+  have hmove := LvAt.move hel hmv hnw (fun r hr => hag r (mL r (hin r hr))) (fun r hr => hlB r (mL r (hin r hr)))
+    hS400
   refine ⟨?_, hmove.2, hTk.1, ?_⟩
   · rw [popL_getD, getLast_pair hn]
     exact hmove.1
@@ -128,6 +131,8 @@ theorem popped {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {po
   have hlk : LiveK st.data.dmem st2.data.dmem := LiveK.of_eq hl
   have hpsA : ∀ q, PsBytes st.data.dmem (psR m) q → st2.data.dmem.get? q = st.data.dmem.get? q :=
     fun q hq => hf q fun hx => (hbd.psS q hq).2.1 (hXS q hx)
+  have hh : ∀ q, InRange (at' (psR m) 232) 48 q → st2.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
+    hf q fun hx => LeafBalanceStepKit.stack_notPs hpre (hXS q hx) (StackOpenPs.inR_shift hq (by decide))
   have hT : ∀ t < 3,
       LvAt st2.data.dmem (fa m (400 + 48 * t)) ((popL ls).rows.getD t [], (popL ls).ones.getD t []) ∧
       lvBlks st2.data.dmem (fa m (400 + 48 * t)) = lvBlks st.data.dmem (topA st.data.dmem m t) ∧
@@ -136,12 +141,14 @@ theorem popped {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {po
         lvBlks st.data.dmem (topA st.data.dmem m t) := fun t ht => by
     have h1 := a.eqn t ht
     have h2 : (ls.getD 0 []).length ≠ 0 := fun h0 => a.ne (List.eq_nil_of_length_eq_zero h0)
-    exact popTree hpre ht (n := (ls.getD t []).length - 1) (by omega) (a.lvs t ht) hown hag hlk hk
+    exact popTree hpre ht (n := (ls.getD t []).length - 1) (by omega) (a.lvs t ht) hown hag hlk
       (Ag.of_same hf fun q hq hx => (hXP q hx).2.2 t ht hq) (wlen t ht) (wrow t ht)
   have a80 : Ag st.data.dmem st2.data.dmem (fa m 80) 8 := Ag.of_same hf fun q hq hx => (hXP q hx).2.1.1 hq
   have a96 : Ag st.data.dmem st2.data.dmem (fa m 96) 8 := Ag.of_same hf fun q hq hx => (hXP q hx).2.1.2 hq
   have a2080 : Ag st.data.dmem st2.data.dmem (fa m 2080) 264 := Ag.of_same hf fun q hq hx => (hXP q hx).1 hq
-  have hTr := TreesAt.congr a.tr a2080 (fun r hr => hag r (List.mem_append_left _ hr)) hlk hk
+  have hlB := liveB hlk hown hag
+  have hTr := TreesAt.congr a.tr a2080 (fun r hr => hag r (List.mem_append_left _ hr))
+    (fun r hr => hlB r (List.mem_append_left _ hr))
   obtain ⟨p1, p2, p3, p4⟩ := a.pt
   have hr12' : reg st2.data .r12 = BitVec.ofNat 64 point.length := by
     rw [hr12]
@@ -171,8 +178,8 @@ theorem popped {m : MachineData} (hpre : Pre C I K m) {al : List V} {be : V} {po
       ⟨by rw [w88, esAt_ag (c := (reg st.data .r13).toNat) (by omega) (hag _ (List.mem_append_right _
         (List.mem_cons_self ..)))]; rw [← p1]; exact p2, by rw [w128]; omega, by rw [w128]; exact p4⟩,
       fun t ht => (hT t ht).1, hTr.1, fun t ht => (hT t ht).2.2.1,
-      Own.perm (Own.keep hown hlk hk fun q h => (ConstraintsProvePs.psBytes_congr hpsA q).mp h)
-        (List.Perm.filter _ hperm)⟩
+      Own.perm (Own.keep hown hlB hag (fun q h => (ConstraintsProvePs.psBytes_congr hpsA q).mp h)
+        fun q h => (LeafBalanceStepKit.psCap_congr hh q).mp h) (List.Perm.filter _ hperm)⟩
   refine ⟨hpc, hlc, ?_⟩
   obtain ⟨n, hn⟩ := a.cont
   refine ⟨n, ?_⟩

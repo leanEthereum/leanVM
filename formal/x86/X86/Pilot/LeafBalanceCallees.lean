@@ -6,12 +6,9 @@ public import X86.Pilot.StackOpenDefs
 /-!
 # `prove_balance`'s unproved callees: their contracts
 
-`prove_balance` calls three functions no proof covers yet; their contracts are hypotheses of its proof, stated here
-over `LeafBalanceModel` (`eq_table`'s is `EqTab`'s, `LeafBalanceEqTab`):
+`prove_balance` calls two functions no proof covers yet; their contracts are hypotheses of its proof, stated here
+over `LeafBalanceModel` (`eq_table`'s is `EqTab`'s, `LeafBalanceEqTab`; `Formula::new`'s is `FmNew`'s):
 
-- `FormulaNew`: `leaf::Formula::new(block, offset, alpha, beta, public)` (`New`), into a 64-byte `Formula` (`terms` at
-  0, `offset` at 24, `size` at 32, `rows` at 40, `constant` at 48); a term is 40 bytes (kind at 0: 0 `Col`, 1 `Prod`,
-  2 `Index`; `i` at 8, `j` at 16, the weight at 24 and 32), as `Formula::leaves`' contract reads it.
 - `EqSums`: `primitives::multilinear::eq_sums(point, columns)` (`Multilinear_eq_sums`): a fresh vector, `eqSumsV`.
 - `ProductSumcheck`: `pcs::sumcheck::product_sumcheck(ps, p, w, 1, ONE)` (`Sumcheck_product_sumcheck`): the
   transcript moves `Callees.productSumcheck` gives, its three result vectors (the folded `w` second), `p` and `w`
@@ -50,24 +47,6 @@ structure BlkAt (d : DataMem) (Y : BitVec 64 → Prop) (a : BitVec 64) (b : Blk)
   kappa : (word d (at' a 64)).toNat = b.kappa
   rows : (word d (at' a 72)).toNat = b.rows
 
-/-- A term's kind, `i`, `j`. -/
-def tmWords : Tm → Nat × Nat × Nat
-  | .col i => (0, i, 0)
-  | .prod i j => (1, i, j)
-  | .index => (2, 0, 0)
-
-/-- **A `Formula` at `a`** with the terms vector well formed. -/
-structure FmAt (d : DataMem) (a : BitVec 64) (f : Fm) : Prop where
-  vec : VecAt d a 40
-  nt : lenAt d a = f.terms.length
-  terms : ∀ i (h : i < f.terms.length), let e := at' (ptrAt d a) (40 * i)
-    ((word d e).toNat, (word d (at' e 8)).toNat, (word d (at' e 16)).toNat) = tmWords f.terms[i].1 ∧
-      pair (word d (at' e 32)) (word d (at' e 24)) = f.terms[i].2
-  offset : (word d (at' a 24)).toNat = f.offset
-  size : (word d (at' a 32)).toNat = f.size
-  rows : (word d (at' a 40)).toNat = f.rows
-  constant : pair (word d (at' a 56)) (word d (at' a 48)) = f.constant
-
 /-- The bytes a callee only reads: data memory, not wrapping, apart from its stack, the registry and `n` bytes at
 `o` (its output). -/
 def RdC (K : Nat) (m : MachineData) (o : BitVec 64) (n : Nat) (a : BitVec 64) (k : Nat) : Prop :=
@@ -82,45 +61,6 @@ def FreshV (d d' : DataMem) (v : BitVec 64) (e : Nat) : Prop :=
   Fresh d d' (ptrAt d' v) (blkAt d' v e) ∧ (blkAt d' v e ≠ 0 → Adds d d' (ptrAt d' v) (blkAt d' v e))
 
 end
-
-/-! ## `Formula::new` -/
-
-namespace FormulaNew
-
-def outOf (m : MachineData) : BitVec 64 := reg m .rdi
-def blkP (m : MachineData) : BitVec 64 := reg m .rsi
-def offOf (m : MachineData) : Nat := (reg m .rdx).toNat
-def alP (m : MachineData) : BitVec 64 := reg m .rcx
-def alN (m : MachineData) : Nat := (reg m .r8).toNat
-/-- `beta`: its low limb in R9, its high limb and `public` the stack arguments. -/
-def betaOf (m : MachineData) : V := pair (word m.dmem (rspOf m + 8#64)) (reg m .r9)
-def pubOf (m : MachineData) : Nat := (word m.dmem (rspOf m + 16#64)).toNat
-
-section
-variable [XHost] [AllocModel] (K : Nat) (b : Blk)
-
-/-- **`Formula::new`'s precondition**, for the block `b`: the output's 64 bytes; the stack arguments; the block (its
-coordinates' bytes read only) and `alpha` read only. -/
-structure Pre (m : MachineData) : Prop where
-  stk : Stk K m
-  al : (rspOf m).toNat % 16 = 8
-  args : Mapped m.dmem (rspOf m + 8#64) 16 ∧ NoWrap (rspOf m + 8#64) 16
-  out : OutC K m (outOf m) 64
-  blk : RdC K m (outOf m) 64 (blkP m) 80 ∧ BlkAt m.dmem (fun q => (m.dmem.get? q).isSome ∧
-    ¬InRange (W K m) (stack + K + 8) q ∧ ¬InRange base size q ∧ ¬InRange (outOf m) 64 q) (blkP m) b
-  alpha : RdC K m (outOf m) 64 (alP m) (16 * alN m)
-
-/-- **`Formula::new`'s postcondition**: the formula `formulaNew`, its terms in a fresh block; every other byte outside
-the output, the registry and the stack as it was. -/
-def Post (m m' : MachineData) : Prop :=
-  FmAt m'.dmem (outOf m) (formulaNew b (offOf m) (esAt m.dmem (alP m) (alN m)) (betaOf m) (pubOf m)) ∧
-    FreshV m.dmem m'.dmem (outOf m) 40 ∧
-    SameOutside m.dmem m'.dmem (fun q => InRange (outOf m) 64 q ∨ InRange (ptrAt m'.dmem (outOf m))
-      (blkAt m'.dmem (outOf m) 40) q ∨ InRange base size q ∨ InRange (W K m) (stack + K) q) ∧ Saved m m'
-
-end
-
-end FormulaNew
 
 /-! ## `eq_sums` -/
 

@@ -60,6 +60,12 @@ theorem assertM_true {b : Bool} {σ σ' : PS} {u : Unit} (h : Runs (assertM b) �
 /-- A true assertion runs, changing nothing. -/
 theorem assertM_run {σ : PS} : Runs (assertM true) σ () σ := .ret
 
+/-- A sample leaves the pending count, or empties it. -/
+theorem sample_n {s s' : PS} {c : V} (h : Runs Mv.sampleE s c s') : s'.t.n = s.t.n ∨ s'.t.n = 0 := by
+  cases h with
+  | sampleHeld hg h => cases h; exact .inl rfl
+  | sampleNew hg h => cases h; exact .inr rfl
+
 /-! ## The model's unfoldings -/
 
 /-- `bind` is associative. -/

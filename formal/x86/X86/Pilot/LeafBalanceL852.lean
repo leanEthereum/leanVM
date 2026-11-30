@@ -166,7 +166,7 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
     have h1 := hk1 q hs
     rw [he, hnone1 _ hin0] at h1
     exact absurd h1 (by decide)
-  have hl : LiveK st.data.dmem st3.data.dmem := fun q hs _ => hl' q hs
+  have hl : LiveK st.data.dmem st3.data.dmem := fun q hs _ _ => hl' q hs
   -- the transcript's bytes
   have hpsA : ∀ q, PsBytes st.data.dmem (psR m) q → st3.data.dmem.get? q = st.data.dmem.get? q :=
     fun q hq => hf q fun hy => by
@@ -228,11 +228,15 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
           have := hbd.ko q hb (by rw [hm0]; rfl)
           rw [h] at this
           exact absurd this (by decide)
+  have h280 : ∀ q, InRange (psR m) 280 q → st3.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
+    hpsA q ((LeafBalancePsKit.psBytes_split _ _ _).mpr (.inl hq))
+  have hpcE := LeafBalanceStepKit.psCap_congr (LeafBalanceStepKit.hdr_of_280 h280)
   have hb3 : Body K m st3 := by
-    refine LeafBalanceStepKit.Body.keep hbd (X := Y) hWr hf (fun q _ hs => hk q hs) hsvY hwsY
+    refine LeafBalanceStepKit.Body.keep hbd (X := Y) hWr hf (fun q _ _ hs => hk q hs) hsvY hwsY
       (StackOpenHead.psOk_keep2 hbd.psOk (fun q hq => hpsA q ((LeafBalancePsKit.psBytes_split _ _ _).mpr
         (.inl (StackOpenPs.inR_shift hq (by decide))))) hk hl') ?_ hrsp3 (hrbp3.trans hbd.rbp)
-      (hdf3.trans hbd.df) (fun q hq => ?_) (fun q hq => ?_)
+      (hdf3.trans hbd.df) (fun q hq => ?_) (fun q hq => ?_) (LeafBalanceStepKit.Body.pc_n4 hbd h280).1
+      (LeafBalanceStepKit.Body.pc_n4 hbd h280).2
     · rw [← hbd.ground]
       exact word_congr fun i hi => hpsA _ ((LeafBalancePsKit.psBytes_split _ _ _).mpr
         (.inl (inRange_add hpre.psN (by omega))))
@@ -259,7 +263,7 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
       · exact out_lc hpre (by omega) fun hs => LeafBalanceStepKit.stack_notBase hpre hs h
       · exact bw_lc hpre (hWb q h).2
       · exact fw_lc hpre (by omega) hlimB h)
-    hl hk (fun q h => (hpsI q).mp h) hr123
+    hl (fun q h => (hpsI q).mp h) (fun q h => (hpcE q).mp h) hr123
   -- the round's cut
   have hw3 := wordsCS (m := m) (lam := lam) (len := point.length) (v := reg st3.data .r15) hm3 hwf
     (by rw [rg1]; rfl) rfl (by rw [m40]; rfl) (by rw [m56]; exact (hcs2 .rbx rfl).trans hrbx1)
@@ -296,7 +300,7 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
   have hown : Own K m st3.data.dmem (blkR st3.data.dmem (fa m 376) 16 :: lcBlks st3.data.dmem m) := by
     rw [hblk]
     refine Own.cons hlc3.own (fun _ => ⟨by rw [hl3]; exact hadd.1, hfr.2.2.1.of_kept hk3, hfr.1⟩)
-      (fun i hi => ?_) (fun r hr _ h0 => ?_) (fun i hi hp => ?_)
+      (fun i hi => ?_) (fun r hr _ h0 => ?_) (fun i hi hp => ?_) (fun i hi hp => ?_)
     · by_cases hb : PsBlk m (at' (reg st2.data .rax) i)
       · exact .inr hb
       · refine .inl ?_
@@ -319,6 +323,10 @@ theorem afterAlloc {m : MachineData} (hpre : Pre C I K m) (hK : 656 ≤ K) (hp :
         · exact hmapS (fun i hi => (hbd.psS _ ((LeafBalancePsKit.psBytes_split _ _ _).mpr
             (.inl (inRange_add hpre.psN hi)))).1) (by simp) hpre.psN
     · have h1 := (hbd.psS _ ((hpsI _).mp hp)).1
+      have := hk1 _ h1
+      rw [hfr.2.1 i hi] at this
+      exact absurd this (by decide)
+    · have h1 := LeafBalanceStepKit.psCap_mapped hbd.psOk ((hpcE _).mp hp)
       have := hk1 _ h1
       rw [hfr.2.1 i hi] at this
       exact absurd this (by decide)

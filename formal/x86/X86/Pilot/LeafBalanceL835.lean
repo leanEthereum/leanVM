@@ -50,8 +50,11 @@ theorem stackStep {m : MachineData} (hpre : Pre C I K m) (hK : 32 ≤ K) {al : L
     fun q hq => hf q fun hx => (hbd.psS q hq).2.1 (hX q hx)
   have hl : ∀ q, live st'.data.dmem q = live st.data.dmem q :=
     live_eq hf fun i hi hx => LeafBalanceStepKit.stack_notBase hpre (hX _ hx) (inRange_add base_nw hi)
-  refine ⟨(LC.keep hpre h hb' hf (fun q hq => .inl (hX q hq)) (fun q hq => ?_) (LiveK.of_eq hl) hk
-    (fun q hq => ((ConstraintsProvePs.psBytes_congr hpsA q).mp hq)) hr12).1, StackOpenPs.psOf_congr hpsA⟩
+  have hh : ∀ q, InRange (at' (psR m) 232) 48 q → st'.data.dmem.get? q = st.data.dmem.get? q := fun q hq =>
+    hf q fun hx => LeafBalanceStepKit.stack_notPs hpre (hX q hx) (StackOpenPs.inR_shift hq (by decide))
+  refine ⟨(LC.keep hpre h hb' hf (fun q hq => .inl (hX q hq)) (fun q hq => ?_) (LiveK.of_eq hl)
+    (fun q hq => ((ConstraintsProvePs.psBytes_congr hpsA q).mp hq))
+    (fun q hq => (LeafBalanceStepKit.psCap_congr hh q).mp hq) hr12).1, StackOpenPs.psOf_congr hpsA⟩
   rcases hq with hq | hq
   · exact fw_lc hpre hK hlim hq
   · exact bw_lc hpre (hY q hq).2
