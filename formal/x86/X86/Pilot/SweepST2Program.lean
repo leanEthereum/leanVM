@@ -8,6 +8,7 @@ public import X86.Pilot.STCountEntry
 public import X86.Code.F.Push_count
 public import X86.Code.F.Field_g_pow
 public import X86.Pilot.STHPre3
+public import X86.Pilot.STHPost5
 public import X86.Cfg.Rec
 
 /-!
@@ -15,7 +16,8 @@ public import X86.Cfg.Rec
 
 `Hints::push_packed` (`Push_packed`) by `STPacked.spec`, `malloc`'s and `Hints::push`'s contracts discharged;
 `Hints::push_count` (`Push_count`) by `STCount.spec`, with `g_pow`'s (`fieldGPow`) too; `Hints::push` from
-`ADCallees.HPush.Pre` (`STHPush.pre_of`), its register-level postcondition.
+`ADCallees.HPush.Pre` (`STHPush.pre_of`), its register-level postcondition; `Hints::push`'s contract in
+`ADCallees.HPush`'s terms (`STHPush.post_of`).
 -/
 
 namespace X86.Pilot
@@ -41,6 +43,13 @@ theorem hintsPushHPre [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     (hsz : 0 < AllocModel.size) {K : Nat} (hK : 328 ≤ K) (hs : List ADCallees.Strm) :
     Spec (Host.addrOf X86.Code.F.Push.offset) (ADCallees.HPush.Pre K hs) STPush.PostF :=
   (hintsPush h hlibc).pre fun _ hm => STHPush.pre_of hsz hK hm
+
+/-- **`Hints::push`**: `ADCallees.HPush`'s contract (a window of at least 328 bytes, a nonempty registry) at its address
+in the program, libc's allocator succeeding. -/
+theorem hintsPushH [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
+    (hsz : 0 < AllocModel.size) {K : Nat} (hK : 328 ≤ K) (hs : List ADCallees.Strm) :
+    Spec (Host.addrOf X86.Code.F.Push.offset) (ADCallees.HPush.Pre K hs) (ADCallees.HPush.Post K hs) :=
+  (hintsPushHPre h hlibc hsz hK hs).post fun _ _ hm hp => STHPush.post_of hsz hK hm hp
 
 end
 

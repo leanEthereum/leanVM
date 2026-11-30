@@ -73,7 +73,7 @@ theorem toZ {k : Nat} (hp : Placed code k)
       (hk .rbp (by simp [pk])).trans hA.rbp, (hk .r12 (by simp [pk])).trans hA.r12,
       (hm'.word hwf (r := 0) (sz := 72) (by rw [zrg]; rfl) rfl (by decide)).trans (by rw [z8]; rfl), cf.words, cf.df,
       cf.kept, fun _ => ⟨rfl, MallocKit.live_eq hf fun t ht h => ?_⟩, fun h => absurd e0 h,
-      hf.mono fun q h => .inr (.inr (B_in hpre h)), hN.none⟩
+      hf.mono fun q h => .inr (.inr (B_in hpre h)), hN.none, fun h => absurd e0 h⟩
     · show BitVec.ofNat 64 0 = capW m
       simp only [capW, e0, ↓reduceIte]
       rfl

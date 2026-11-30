@@ -48,6 +48,7 @@ structure St0 (m : MachineData) (q : BitVec 64) (d : MachineData) : Prop where
   ko : KeptOut m.dmem d.dmem (InRange (ptrM m) (blkM m))
   fr : SameOutside m.dmem d.dmem (Fr m d.dmem q)
   none : idxOf m = none
+  qnz : nOf m ≠ 0 → q ≠ 0
 
 /-- At the store: `St0`, the block's pointer in R13. -/
 structure St (m : MachineData) (q : BitVec 64) (d : MachineData) : Prop extends St0 m q d where
@@ -140,7 +141,8 @@ theorem noGrow {m d d' : MachineData} (hpre : Pre m) {q : BitVec 64} (hZ : Z m q
   refine ⟨⟨hbx, h15, h14, hbp, h12, hsp, by rw [hd]; exact hZ.slot, ⟨by rw [hlen, hcap]; exact hle,
     by rw [hcap]; exact hpre.vec.capOk, fun _ => ?_⟩, hlen, by rw [hcap]; unfold lenM at *; omega, ?_, ?_,
     fun _ h => absurd hptr.symm h, fun a _ _ ha => by rw [hd]; exact live_Z hZ ha, (hZ.z0 · |>.1), fun hn => ?_, ?_,
-    fun hn => ?_, by rw [hd]; exact hZ.words, hdf.trans hZ.df, KeptOut.of_kept hk _, ?_, hZ.none⟩, h13.trans hptr.symm⟩
+    fun hn => ?_, by rw [hd]; exact hZ.words, hdf.trans hZ.df, KeptOut.of_kept hk _, ?_, hZ.none,
+    hZ.qnz⟩, h13.trans hptr.symm⟩
   · rw [hcap, hptr]
     exact ⟨o1, by rw [hd, live_Z hZ hpq]; exact o2, o3.of_kept hk, o4, o5, o6⟩
   · rw [hptr, elems_moved fun i hi => ?_]

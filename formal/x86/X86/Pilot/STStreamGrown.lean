@@ -182,7 +182,7 @@ theorem afterGrow {m d d1 d2 : MachineData} (hpre : Pre m) {q : BitVec 64} (hZ :
     fun i hi h => nk _ (hM.2.2.2.2.2.2.1 i (by rw [hcap2] at hi; exact hi) h), hM.2.2.2.2.2.2.2.2.2.1,
     fun a h1 h2 h3 => (hM.2.2.2.2.2.2.2.2.2.2 a h1 h2).trans ((hl1 a).trans (live_Z hZ h3)),
     (hZ.z0 · |>.1), fun hn => ?_, ?_, fun hn => ?_, (hZ.words.keep hf1 fun p hp i hi => ?_).keep hF hws,
-    hS.2.2.trans (hdf1.trans hZ.df), KeptOut.trans' hk hS.2.1, ?_, hZ.none⟩
+    hS.2.2.trans (hdf1.trans hZ.df), KeptOut.trans' hk hS.2.1, ?_, hZ.none, hZ.qnz⟩
   · rw [hel2]
     exact elems_moved fun i hi => hb1 i (by unfold lenM capM at *; omega)
   · obtain ⟨hF0, f3, f4⟩ := hZ.q1 hn

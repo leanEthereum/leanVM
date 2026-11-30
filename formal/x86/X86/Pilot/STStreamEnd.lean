@@ -143,10 +143,12 @@ theorem storeRet {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineDa
   · obtain ⟨f1, f3, f4⟩ := hS.q1 hn
     have qv := fresh_apart f1 (by omega_only [hn]) hpre.vM (by decide)
     have qb := hS.bq hn
+    have qb' := qb
     have qN := f1.1
     unfold Apart at qv qb
     unfold NoWrap at qN
-    refine ⟨⟨f1.1, f1.2.1, f1.2.2.1.of_kept hk', f1.2.2.2⟩, by rw [hl']; exact f3, ?_⟩
+    refine ⟨⟨f1.1, f1.2.1, f1.2.2.1.of_kept hk', f1.2.2.2⟩, by rw [hl']; exact f3, ?_,
+      by rw [hcap', hptr']; exact qb', hS.qnz hn⟩
     rw [hf.bytesOf fun i hi => ?_, f4]
     rw [toNat_add_ofNat _ _ (by omega_only [qN, hi])]
     omega_only [qv, qb, n3, n2, hi]

@@ -32,7 +32,7 @@ theorem St0.same {m d d' : MachineData} {q : BitVec 64} (h : St0 m q d) (hd : d'
   subst hd
   exact ⟨(hk _ (by simp)).trans h.rbx, (hk _ (by simp)).trans h.r15, (hk _ (by simp)).trans h.r14,
     (hk _ (by simp)).trans h.rbp, (hk _ (by simp)).trans h.r12, hsp.trans h.rsp, h.slot, h.vec, h.len, h.lt, h.xs,
-    h.nb, h.ol, h.lv, h.qq, h.q1, h.bW, h.bq, h.words, hdf.trans h.df, h.ko, h.fr, h.none⟩
+    h.nb, h.ol, h.lv, h.qq, h.q1, h.bW, h.bq, h.words, hdf.trans h.df, h.ko, h.fr, h.none, h.qnz⟩
 
 /-- The frame is data memory after the capacity test. -/
 theorem frame_m {m : MachineData} (hpre : Pre m) {q : BitVec 64} {d : MachineData} (hS : St0 m q d) :

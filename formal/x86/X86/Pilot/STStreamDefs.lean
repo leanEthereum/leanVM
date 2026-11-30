@@ -119,13 +119,14 @@ def Fr (m : MachineData) (d : DataMem) (q : BitVec 64) (a : BitVec 64) : Prop :=
   InRange (vOf m) 24 a ∨ InRange (ptrM m) (blkM m) a ∨ InRange (ptrAt d (vOf m)) (capAt d (vOf m) * 48) a ∨
     InRange q (nOf m) a ∨ InRange base size a ∨ InRange (W m) (stack + 280) a
 
-/-- A push: the name's copy `q`, the dangling 1 for an empty name, else a fresh live block holding the name's bytes;
-the elements still a vector, the entry's with `[capW, q, n, 0, 8, 0]` pushed, its block reallocated, the registry
-otherwise kept; every byte outside `Fr` as it was; RAX the new element's entries. -/
+/-- A push: the name's copy `q`, the dangling 1 for an empty name, else a fresh live nonnull block holding the name's
+bytes, apart from the new block; the elements still a vector, the entry's with `[capW, q, n, 0, 8, 0]` pushed, its
+block reallocated, the registry otherwise kept; every byte outside `Fr` as it was; RAX the new element's entries. -/
 def PushPost (m m' : MachineData) : Prop :=
   ∃ q : BitVec 64, (nOf m = 0 → q = 1) ∧
     (nOf m ≠ 0 → Fresh m.dmem m'.dmem q (nOf m) ∧ live m'.dmem q = some (nOf m) ∧
-      bytesOf m'.dmem q (nOf m) = bytesOf m.dmem (nmOf m) (nOf m)) ∧
+      bytesOf m'.dmem q (nOf m) = bytesOf m.dmem (nmOf m) (nOf m) ∧
+      Apart (ptrAt m'.dmem (vOf m)) (capAt m'.dmem (vOf m) * 48) q (nOf m) ∧ q ≠ 0) ∧
     VecAt m'.dmem (vOf m) 48 ∧
     elems m'.dmem (ptrAt m'.dmem (vOf m)) 6 (lenAt m'.dmem (vOf m)) =
       xsOf m ++ [[capW m, q, reg m .rdx, 0, 8, 0]] ∧

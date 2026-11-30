@@ -59,6 +59,7 @@ structure Z (m : MachineData) (q : BitVec 64) (d : MachineData) : Prop where
   fr : SameOutside m.dmem d.dmem
     (fun a => InRange q (nOf m) a ∨ InRange base size a ∨ InRange (W m) (stack + 280) a)
   none : idxOf m = none
+  qnz : nOf m ≠ 0 → q ≠ 0
 
 /-- At the call of `__rust_alloc(n, 1)`. -/
 structure C (m d : MachineData) : Prop where
@@ -266,7 +267,8 @@ theorem copyStep {k : Nat} (hp : Placed code k)
     (k4 .r12 (by simp [pk])).trans ((kR .r12 rfl (by simp [pk])).trans hc.r12), by rw [hd4]; exact hslot3,
     by rw [hd4]; exact cf3.words, hm4.df.trans cf3.df, by rw [hd4]; exact cf3.kept, fun h => absurd h hn,
     fun _ => ⟨⟨hF.1, hF.2.1, by rw [hd4]; exact hF.2.2.1.of_kept (hk2.trans hsv3.2.1), hF.2.2.2⟩,
-      ⟨by rw [hl]; exact hadd.1, fun a ha => (hl a).trans (hadd.2 a ha)⟩, by rw [hd4, hby, hnm2]⟩, ?_, hc.none⟩
+      ⟨by rw [hl]; exact hadd.1, fun a ha => (hl a).trans (hadd.2 a ha)⟩, by rw [hd4, hby, hnm2]⟩, ?_, hc.none,
+    fun _ => hq0⟩
   · refine (reg_of hm4 m15).trans ?_
     show reg st3.data .r14 = capW m
     rw [kR .r14 rfl (by simp [pk]), hc.r14]
