@@ -40,7 +40,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## A uniform answer rarely hits -/
@@ -216,7 +216,7 @@ theorem prEvent_logged2_hit_le (B : OracleComp KeccakCalls (X × Proof))
 /-! ## The roots -/
 
 /-- **The roots the cut's replay reads** on the log `ℓ₀`'s answers, at most `cap`. -/
-def replayRoots (cap : ℕ) (x : X) (π : Proof) (ℓ₀ : Log) : List Digest :=
+def replayRoots (cap : ℕ) (x : X) (π : Proof) (ℓ₀ : Log) : List Digest256 :=
   (((σ.toSeed x).run (lookH ℓ₀) (lookF ℓ₀)).bind fun seed ↦
     (replayU (lookF ℓ₀) (cut x) (startState π seed)).map fun r ↦
       (r.2.roots.map (·.1)).take cap).getD []
@@ -254,11 +254,11 @@ theorem prEvent_logged2_roots_le (cap : ℕ) (B : OracleComp KeccakCalls (X × P
     rcases List.mem_append.mp hy with hy | hy
     · exact List.mem_append_left _ hy
     · exact List.mem_append_right _ (List.mem_of_mem_drop hy)
-  have hsum : ∑ u : Digest, ind (u ∈ R) ≤ cap := by
-    calc ∑ u : Digest, ind (u ∈ R) ≤ ∑ u : Digest, (R.map fun r ↦ ind (u = r)).sum := by
+  have hsum : ∑ u : Digest256, ind (u ∈ R) ≤ cap := by
+    calc ∑ u : Digest256, ind (u ∈ R) ≤ ∑ u : Digest256, (R.map fun r ↦ ind (u = r)).sum := by
           gcongr with u
           exact (ind_mono fun h ↦ ⟨u, h, rfl⟩).trans (ind_exists_le R fun r ↦ u = r)
-      _ = (R.map fun r ↦ ∑ u : Digest, ind (u = r)).sum :=
+      _ = (R.map fun r ↦ ∑ u : Digest256, ind (u = r)).sum :=
           sum_list_sum_comm R fun r u ↦ ind (u = r)
       _ ≤ R.length * 1 := list_sum_le _ _ _ fun r _ ↦
           sum_ind_le_one fun a b ha hb ↦ ha.trans hb.symm
@@ -274,11 +274,11 @@ theorem prEvent_logged2_roots_le (cap : ℕ) (B : OracleComp KeccakCalls (X × P
         · rw [List.mem_singleton] at hy
           cases hy
           exact Or.inr hr
-      calc (∑ u, Φ (ℓ ++ [.inl (t, u)])) / Fintype.card Digest
-          ≤ (∑ u, (ind (u ∈ R) + Φ ℓ)) / Fintype.card Digest := by
+      calc (∑ u, Φ (ℓ ++ [.inl (t, u)])) / Fintype.card Digest256
+          ≤ (∑ u, (ind (u ∈ R) + Φ ℓ)) / Fintype.card Digest256 := by
             gcongr with u
             exact hstep u
-        _ = (∑ u, ind (u ∈ R)) / Fintype.card Digest + Φ ℓ := Compile.Rom.avg_add_const _ _
+        _ = (∑ u, ind (u ∈ R)) / Fintype.card Digest256 + Φ ℓ := Compile.Rom.avg_add_const _ _
         _ ≤ cap * (2 ^ 256 : ℝ≥0∞)⁻¹ + Φ ℓ := by
             gcongr
             rw [card_digest, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv]

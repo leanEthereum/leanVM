@@ -30,22 +30,22 @@ open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.MerkleProofs
 @[expose] public section
 
 /-- **The computed leaves do not depend on the covering keys.** -/
-theorem committedLeaves_keys_congr {answers : Bytes → Option Digest} {keys keys' : List Bytes}
-    (hc : KeysCover answers keys) (hc' : KeysCover answers keys') (root : Digest)
+theorem committedLeaves_keys_congr {answers : Bytes → Option Digest256} {keys keys' : List Bytes}
+    (hc : KeysCover answers keys) (hc' : KeysCover answers keys') (root : Digest256)
     (height width : ℕ) :
     committedLeaves answers keys root height width =
       committedLeaves answers keys' root height width := by
   simp only [committedLeaves, subtreeLeaves_congr (preimage_keys_congr hc hc')]
 
 /-- A covering key list makes the answers' support finite. -/
-theorem finite_of_keysCover {answers : Bytes → Option Digest} {keys : List Bytes}
+theorem finite_of_keysCover {answers : Bytes → Option Digest256} {keys : List Bytes}
     (hc : KeysCover answers keys) : {x | answers x ≠ none}.Finite := by
   refine (List.finite_toSet keys).subset fun x hx ↦ ?_
   obtain ⟨d, hd⟩ := Option.ne_none_iff_exists'.mp hx
   exact hc x d hd
 
 /-- **The keys of a finite support cover it.** -/
-theorem keysCover_supportKeys {answers : Bytes → Option Digest}
+theorem keysCover_supportKeys {answers : Bytes → Option Digest256}
     (h : {x | answers x ≠ none}.Finite) : KeysCover answers (supportKeys answers) := by
   intro x d hx
   simp only [supportKeys, h, ↓reduceDIte, Finset.mem_toList, Set.Finite.mem_toFinset,
@@ -53,7 +53,7 @@ theorem keysCover_supportKeys {answers : Bytes → Option Digest}
   exact Option.some_ne_none d
 
 /-- The paths' byte strings cover their evaluations. -/
-theorem keysCover_hashesOf (P : List (Bytes × Digest)) :
+theorem keysCover_hashesOf (P : List (Bytes × Digest256)) :
     KeysCover (LeanVM.lookupEvaluation P) (P.map (·.1)) := by
   intro x d h
   simp only [LeanVM.lookupEvaluation, Option.map_eq_some_iff] at h

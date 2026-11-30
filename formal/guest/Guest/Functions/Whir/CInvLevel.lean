@@ -52,7 +52,7 @@ theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierPr
 /-- **A forward run from a grind's ground challenge is the carried run** on any rest. -/
 theorem runT_of_runsFromG {p : VerifierProgram α} {cap : List E} {c : E} {F' : Fs} {xs : List E}
     {a : α} (h : RunsFromG p cap c xs a F') (hc : ∃ sp, Fs.CarriesGround cap c sp)
-    (rest : List E) (os : List (List Opening)) (R : List (Digest × ℕ × ℕ)) :
+    (rest : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ)) :
     runT p ⟨⟨cap, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', e⟩ := h sp hsp rest os R
@@ -62,7 +62,7 @@ theorem runT_of_runsFromG {p : VerifierProgram α} {cap : List E} {c : E} {F' : 
 
 /-- An accepted phase: one opening per position, each accepted at its position, at the positions,
 its leaves the rows. -/
-theorem phase_of_some {root : Digest} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem phase_of_some {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
     (h : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows) :
     phase.length = ps.length ∧
@@ -134,7 +134,7 @@ end NextW
 
 /-- **`levelNext_run`'s hypotheses at what a non-final level read.** -/
 structure NextOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (F : Fs)
-    (R : List (Digest × ℕ × ℕ)) (W : NextW) : Prop where
+    (R : List (Digest256 × ℕ × ℕ)) (W : NextW) : Prop where
   root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
         level.queries).length) (ho : k < W.phase.length),
@@ -162,14 +162,14 @@ def NextW.glued (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirSta
 
 
 /-- The roots after a non-final level. -/
-def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest × ℕ × ℕ)) :
-    List (Digest × ℕ × ℕ) :=
+def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 × ℕ × ℕ)) :
+    List (Digest256 × ℕ × ℕ) :=
   R ++ [(digestFromHalves (W.x0, W.x1), levelShape mu next (2 * 2 ^ next.fold))]
 
 /-- **A non-final level after its folds, backwards.** -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
     {rounds : List FoldRound} {F : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
     (hc : ∃ sp, F.Carries sp) (hR : index < R.length) (hmu : 1 ≤ logN - s.alphas.length)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelNext logN index level next s rounds) ⟨F, none, xs, os, R⟩ = some (a, st1)) :

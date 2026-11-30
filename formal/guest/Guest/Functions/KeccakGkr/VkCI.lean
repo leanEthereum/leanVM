@@ -138,10 +138,10 @@ theorem S1_length (h : D.Ok) : D.S.1.length = 6 := by
 theorem L_point (h : D.Ok) : D.L.1.point.length = D.τ - 3 := by
   rw [L_eq h]; exact D.chain_point h le_rfl
 
-theorem op_eq : D.op = (D.inst.take 4 ++ D.inst.drop 4) ++ D.O.1 := rfl
+theorem op_eq : D.op = D.inst ++ D.O.1 := rfl
 
 theorem op_length (h : D.Ok) : D.op.length = D.τ + 6 := by
-  rw [op_eq, List.take_append_drop, List.length_append, inst_length h, O1_length h]
+  rw [op_eq, List.length_append, inst_length h, O1_length h]
 
 theorem point_length (h : D.Ok) : D.point.length = D.τ + 6 := by
   have := h.1
@@ -214,7 +214,7 @@ theorem oMeaning (h : D.Ok) {rd : Reader} {curE chiE olE zvE slE tbE : ℕ}
   refine ⟨?_, by simp [oRets, plainCount]⟩
   rw [op_eq] at hop
   have := (readsAt_append.1 hop).2
-  rwa [List.take_append_drop, inst_length h] at this
+  rwa [inst_length h] at this
 
 /-- The inputs' rounds, honestly. -/
 theorem iMeaning (h : D.Ok) {rd : Reader} {curE chiE olE zvE slE tbE : ℕ}

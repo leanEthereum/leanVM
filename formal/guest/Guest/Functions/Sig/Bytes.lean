@@ -204,7 +204,7 @@ theorem leNat_leBytes (n k : Nat) : leNat (leBytes n k) = n % 256 ^ k := by
       rw [ih, toNat_uint8_ofNat, pow_succ', Nat.mod_mul]
 
 /-- A digest's bytes are its two cells'. -/
-theorem digestBytes_eq (d : Digest) :
+theorem digestBytes_eq (d : Digest256) :
     digestBytes d = cellBytes (digestHalves d).1 ++ cellBytes (digestHalves d).2 := by
   rw [digestBytes, digestHalves]
   simp only [cellBytes, K.toBytes, ofLimbs_limb0, ofLimbs_limb1, lane_ofLane]
@@ -214,7 +214,7 @@ theorem digestBytes_eq (d : Digest) :
   | [a, b, c, e], _ => rfl
 
 /-- The number of a digest's 32 bytes: its two cells'. -/
-theorem leNat_digestBytes (d : Digest) :
+theorem leNat_digestBytes (d : Digest256) :
     leNat (digestBytes d) = cellNat (digestHalves d).1 + 2 ^ 128 * cellNat (digestHalves d).2 := by
   rw [digestBytes_eq, leNat_append, cellBytes_eq_leBytes, cellBytes_eq_leBytes, leNat_leBytes,
     leNat_leBytes, length_leBytes,

@@ -75,7 +75,7 @@ theorem committed_lt31 {kappas : List ℕ} (h : Tables.stackTotal kappas ≤ 2 ^
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The WHIR terminal equation**, on the honest child. -/
 theorem fin (hbl : bytecode.length = 2 ^ 23) :

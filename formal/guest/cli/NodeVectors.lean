@@ -24,12 +24,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest
 
 /-- The guest's seed, evaluated once: `deployedSeed guestArray` unfolded, so that its bytecode words
 compile as `Snark.Cli.FastBytecode` restates them. -/
-def guestSeed : Digest := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
+def guestSeed : Digest256 := LeanVM.Protocol.Verifier.fiatShamirIv (LeanVM.bytecodeWords guestArray)
 
 example : guestSeed = deployedSeed guestProgram := by rw [guestSeed, guestArray_eq]
 
 /-- `Manifest.fsSeed`, two cells, as a digest. -/
-def manifestSeed : Option Digest :=
+def manifestSeed : Option Digest256 :=
   match Guest.Manifest.fsSeed with
   | [(a0, a1), (b0, b1)] =>
       some #v[UInt64.ofNat a0, UInt64.ofNat a1, UInt64.ofNat b0, UInt64.ofNat b1]

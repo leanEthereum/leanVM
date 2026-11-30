@@ -60,7 +60,7 @@ def readMany {α : Type} (size : ℕ) (decode : Bytes → α) : ℕ → Bytes �
 def kOfBytes (b : Bytes) : K := K.ofLane (laneOfBytes b)
 
 /-- The digest of 32 bytes, its four words little-endian. -/
-def digestOfBytes (b : Bytes) : Digest :=
+def digestOfBytes (b : Bytes) : Digest256 :=
   Vector.ofFn fun j : Fin 4 ↦ laneOfBytes (b.drop (8 * j))
 
 /-- The scalar of 16 bytes, two little-endian limbs. -/
@@ -78,7 +78,7 @@ def decodeAll {α : Type} (size : ℕ) (decode : Bytes → α) (b : Bytes) : Opt
 def decodeWords (b : Bytes) : Option (List K) := decodeAll 8 kOfBytes b
 
 /-- `public_input.bin`: the 32-byte public input. -/
-def decodeDigest (b : Bytes) : Option Digest :=
+def decodeDigest (b : Bytes) : Option Digest256 :=
   if b.length = 32 then some (digestOfBytes b) else none
 
 /-- `stream.bin`: the scalars. -/

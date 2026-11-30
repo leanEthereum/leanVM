@@ -217,7 +217,7 @@ theorem transcriptHashes_eq_of_mem_support {α : Type}
       (Common.hfSpec Bytes Common.DigestBytes Common.KState).QueryCache}
     (hz : z ∈ support ((simulateQ (Common.hfSpec Bytes Common.DigestBytes Common.KState).romImpl
       (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))).run ∅)) :
-    lookupEvaluation (keccakEvaluationsOfTranscript z.1.2) = fun m ↦ (z.2 (.inl m)).map Digest.ofRpm := by
+    lookupEvaluation (keccakEvaluationsOfTranscript z.1.2) = fun m ↦ (z.2 (.inl m)).map Digest256.ofRpm := by
   rw [advS2_advR, simulateQ_map, StateT.run_map, Common.run_simulateQ_foldRO, Functor.map_map,
     support_map] at hz
   obtain ⟨w, hw, rfl⟩ := hz

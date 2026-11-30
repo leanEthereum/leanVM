@@ -170,7 +170,7 @@ def fail_if_stale(stale, check, root=None, limit=None):
 def unmarked(root='.'):
     """The generated Lean modules under `root` (guest: `Guest/`, `tests/`; those git ignores) that are not marked
     (`mark`), but the export's, which `guest-export` writes; a file outside the module system (no `module` line, as
-    `Cost/DecoderTablesFirewall.lean`) cannot be."""
+    `Guest/DecoderTables/Firewall.lean`) cannot be."""
     import subprocess
     out = subprocess.run(['git', 'ls-files', '-z', '-o', '-i', '--exclude-standard', '--', 'Guest', 'tests'],
                          cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')

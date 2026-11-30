@@ -118,7 +118,7 @@ theorem NoCommitA.runT_any {α : Type} (p : VerifierProgram α) : NoCommitA p �
 the carried state of the sponge it starts from to the carried state of the one it ends with. -/
 theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s : Fs}
     {g : Option E} {sp : Sponge} (hs : Tables.TCar s g sp) {T : List E}
-    {O : List (List Opening)} {R : List (Digest × ℕ × ℕ)} {a : α} {t : VerifierProgramState}
+    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : α} {t : VerifierProgramState}
     (h : runId p ⟨sp, T, O, R⟩ = some (a, t)) :
     ∃ xs, T = xs ++ t.stream ∧ t.openings = O ∧ t.roots = R ∧
       Tables.RunsG p s g xs a (Tables.fsOfT t.sponge) t.sponge.ground := by
@@ -298,12 +298,12 @@ theorem noCommit_busRest (c : BytecodeClaim) (L : Layout) (weights : List E) (be
   refine NoCommit.bind (noCommit_bytecodeShare _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest) :
+theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest256) :
     NoCommit (publicInputPhase layout pi) := by
   unfold publicInputPhase
   nc
 
-theorem noCommit_tablesSeg (c : BytecodeClaim) (L : Layout) (pi : Digest) (weights : List E)
+theorem noCommit_tablesSeg (c : BytecodeClaim) (L : Layout) (pi : Digest256) (weights : List E)
     (beta : E) (point tv : List E) :
     NoCommit (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) := by
   unfold Tables.tablesSeg

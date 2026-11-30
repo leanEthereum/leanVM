@@ -17,7 +17,7 @@ public import VCVio.EvalDist.ProbabilityNotation
 # The scheme's knowledge-soundness game
 
 The statements of the specification are in the random-permutation model, and no `Statement/`
-module holds a random oracle (`statement.tex`, *The setting*). This module states the stacked
+module holds a random oracle (`LIMITATIONS.md`). This module states the stacked
 commitment scheme's knowledge soundness on its own, in the model the end-to-end proof passes
 through (`Snark/FiatShamir/Rom/Statement.lean`): Keccak-256 and Keccak-f[1600] are independent
 lazily sampled random functions (`KeccakCalls`, answered by `KeccakCalls.randomOracle`). No

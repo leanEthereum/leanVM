@@ -41,7 +41,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest` must never be unfolded by unification. -/
+/- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 /-! ## Natural numbers as scalars -/
@@ -75,14 +75,14 @@ theorem after_readEs (k : List E → VerifierProgram Bool) :
 def bytesOfScalars (es : List E) : Bytes := es.map fun e ↦ UInt8.ofNat (eNat e)
 
 /-- The digest of the first four scalars, one lane per scalar. -/
-def digestOfScalars (es : List E) : Digest :=
+def digestOfScalars (es : List E) : Digest256 :=
   Vector.ofFn fun i : Fin 4 ↦ UInt64.ofNat (eNat (es.getD i 0))
 
 /-- The scalars of bytes, one per byte. -/
 def bytesScalars (b : Bytes) : List E := b.map fun x ↦ natE x.toNat
 
 /-- The scalars of a digest, one per lane. -/
-def digestScalars (d : Digest) : List E := d.toList.map fun u ↦ natE u.toNat
+def digestScalars (d : Digest256) : List E := d.toList.map fun u ↦ natE u.toNat
 
 theorem bytesOfScalars_bytesScalars (b : Bytes) : bytesOfScalars (bytesScalars b) = b := by
   simp only [bytesOfScalars, bytesScalars, List.map_map]
@@ -91,10 +91,10 @@ theorem bytesOfScalars_bytesScalars (b : Bytes) : bytesOfScalars (bytesScalars b
   simp only [Function.comp_apply, id_eq]
   rw [eNat_natE (lt_trans x.toNat_lt (by norm_num)), UInt8.ofNat_toNat]
 
-theorem length_digestScalars (d : Digest) : (digestScalars d).length = 4 := by
+theorem length_digestScalars (d : Digest256) : (digestScalars d).length = 4 := by
   simp [digestScalars]
 
-theorem digestOfScalars_digestScalars (d : Digest) : digestOfScalars (digestScalars d) = d := by
+theorem digestOfScalars_digestScalars (d : Digest256) : digestOfScalars (digestScalars d) = d := by
   ext i hi
   have hl : i < d.toList.length := by simpa using hi
   have hget : (digestScalars d).getD i 0 = natE d[i].toNat := by
@@ -122,7 +122,7 @@ def Seeding.stmtHistory (x : X) : List Ev := (σ.stmtScalars x).map Ev.read
 open Classical in
 /-- The program of the statement of IV preimage `b` and public digest `d`; `fail` if none. -/
 noncomputable def Seeding.programOf (program : X → VerifierProgram Bool) (b : Bytes)
-    (d : Digest) : VerifierProgram Bool :=
+    (d : Digest256) : VerifierProgram Bool :=
   if h : ∃ x, σ.ivPreimage x = b ∧ σ.publicDigest x = d then program h.choose else .fail
 
 /-- **The verifier program of every statement**: the length of the IV's preimage, its bytes and
@@ -206,10 +206,10 @@ theorem Seeding.eq_of_prefix {x x' : X} {h : List Ev} (hx : σ.stmtHistory x <+:
 /-! ## The seedings -/
 
 /-- The public digest of a seeding's permutation input: its lanes `4 … 7`. -/
-def seedDigest (t : KeccakState) : Digest :=
+def seedDigest (t : KeccakState) : Digest256 :=
   #v[Keccak.lane t 4, Keccak.lane t 5, Keccak.lane t 6, Keccak.lane t 7]
 
-theorem seedDigest_seedInput (iv pd : Digest) : seedDigest (seedInput iv pd) = pd := by
+theorem seedDigest_seedInput (iv pd : Digest256) : seedDigest (seedInput iv pd) = pd := by
   ext i hi
   simp only [seedDigest]
   interval_cases i <;> simp [seedInput, lane_ofFn]

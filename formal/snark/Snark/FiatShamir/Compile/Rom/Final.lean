@@ -122,7 +122,7 @@ theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending
 
 /-- A consumption that ends in the middle of a commitment ended with the root's first half, of
 tag `1`, unless nothing was consumed. -/
-theorem consume_done_half {W : Digest → ℕ → ℕ → Word} :
+theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
     ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {ht w : ℕ} {k :
         VerifierProgram Bool}
       {x₀ : E}, consume W h pos ps = .done h' (.half ht w k x₀) →
@@ -218,7 +218,7 @@ def prePos : Pos → List (E × ℕ)
   | .half _ _ _ x₀ => [(x₀, 1)]
 
 /-- The roots adjacent scalars of tag `1` encode. -/
-def rootsList (l : List (E × ℕ)) : List Digest :=
+def rootsList (l : List (E × ℕ)) : List Digest256 :=
   (l.zip l.tail).filterMap fun ab ↦
     if ab.1.2 = 1 ∧ ab.2.2 = 1 then some (digestFromHalves (ab.1.1, ab.2.1)) else none
 
@@ -238,7 +238,7 @@ theorem rootsList_subset_cons (a : E × ℕ) (l : List (E × ℕ)) :
     exact List.mem_append_right _ hr
 
 /-- **Consumption reads only the words of the roots it completes.** -/
-theorem consume_congr {W W' : Digest → ℕ → ℕ → Word} :
+theorem consume_congr {W W' : Digest256 → ℕ → ℕ → Word} :
     ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos),
       (∀ r ∈ rootsList (prePos pos ++ ps), ∀ ht w, W r ht w = W' r ht w) →
         consume W h pos ps = consume W' h pos ps
@@ -274,7 +274,7 @@ theorem consume_congr {W W' : Digest → ℕ → ℕ → Word} :
       exact rootsList_subset_cons _ _ r' (rootsList_subset_cons _ _ r' hr')
     · rfl
 
-theorem mem_rootsList {l : List (E × ℕ)} {r : Digest} (hr : r ∈ rootsList l) :
+theorem mem_rootsList {l : List (E × ℕ)} {r : Digest256} (hr : r ∈ rootsList l) :
     ∃ (i : ℕ) (hi : i + 1 < l.length), l[i].2 = 1 ∧ l[i + 1].2 = 1 ∧
       digestFromHalves (l[i].1, l[i + 1].1) = r := by
   induction l with
@@ -299,7 +299,7 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (
     (hv : ValidPending ps) {pos : Pos}
     (hpre : ∀ ht w k x₀, pos = .half ht w k x₀ → ∃ s', predIn ℓ' (duplexOf c ps) = some s' ∧
       slotE s' 3 = x₀ ∧ slotTag s' 3 = 1)
-    {r : Digest} (hr : r ∈ rootsList (prePos pos ++ ps)) : RootOf ℓ' (duplexOf c ps) r := by
+    {r : Digest256} (hr : r ∈ rootsList (prePos pos ++ ps)) : RootOf ℓ' (duplexOf c ps) r := by
   have htag : ∀ i (hi : i < ps.length), ps[i].2 = 1 → slotTag (duplexOf c ps) i = 1 := by
     intro i hi h1
     rw [slotTag_duplexOf c ps (by have := hv.1; omega)]
@@ -419,7 +419,7 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
 
 /-- **The seeding's hash entries come before its permutation entry.** Every hash answer of the
 seeding is answered by an entry before the `j`-th, the permutation entry of its input. -/
-theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest}
+theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest256}
     (hans : Answered (lookH ℓ) (σ.seed x) ds) {j : ℕ} (hj : j < ℓ.length) {v : KeccakState}
     (hej : ℓ[j] = .inr ((σ.seed x).fin ds, v)) :
     Answered (lookH (ℓ.take j)) (σ.seed x) ds := by
@@ -451,7 +451,7 @@ theorem seed_order {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {ds : List Digest}
   exact lookH_take_of_first hk hek hn (key ds.length i hi (by omega) f hf' k hk hek)
 
 /-- The seed of a statement, computed through answers in `Option`. -/
-theorem seedRun_option {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState} {σ₀ : Seed}
+theorem seedRun_option {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {σ₀ : Seed}
     {s₀ : KeccakState} (h : σ₀.run H F = some s₀) :
     ∃ ds, Answered H σ₀ ds ∧ F (σ₀.fin ds) = some s₀ := by
   simp only [Seed.run, bind, Option.bind_eq_some_iff] at h
@@ -550,7 +550,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
@@ -710,7 +710,7 @@ theorem gv1_eq_of_qsteps' (D : List Ev → Prop) (ℓ : Log) (u : KeccakState) {
 /-! ## Consumption, continued -/
 
 /-- Consuming more scalars continues from where the first ones left. -/
-theorem consume_append_done {W : Digest → ℕ → ℕ → Word} :
+theorem consume_append_done {W : Digest256 → ℕ → ℕ → Word} :
     ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {pos' : Pos}
       (qs : List (E × ℕ)), consume W h pos ps = .done h' pos' →
         consume W h pos (ps ++ qs) = consume W h' pos' qs

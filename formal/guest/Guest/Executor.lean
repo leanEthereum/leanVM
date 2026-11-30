@@ -34,7 +34,7 @@ open LeanVM.Prover LeanVM.Prover.Exec
 def bytecodeShape : List K := List.replicate (2 ^ 23) 0
 
 /-- The guest's advice on a node. -/
-def honestAdvice (seed : Digest) (s : NodeStatement) (w : NodeWitness) : Advice :=
+def honestAdvice (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : Advice :=
   ⟨Data.adviceMainFrame, Data.adviceHints, Hints.honestStreams bytecodeShape seed s w⟩
 
 end LeanVM.Guest

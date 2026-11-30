@@ -41,7 +41,7 @@ def LqAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnI
     (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd mu nhs hbits fin
   ∀ (Lin : Layout) (lam lamInv : E) (ecoefs ehs epos eqp : ℕ) (rounds : List FoldRound)
-    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest)
+    (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K) (sibs : ℕ → List Digest256)
     (capW flW : List E) (r0 r1 : E),
     rounds.length = s.folds → (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs q →
@@ -194,7 +194,7 @@ theorem lq_bound {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {nam
     (hE : LqAtE fs cert κ name q base folds leaf d cd mu nhs hbits fin)
     (hfs : ∀ f, fs f < 2 ^ 32) (hS : LqSmall q base folds leaf d cd mu nhs hbits fin)
     {rounds : List FoldRound} {hsv : List E} {qs : ℕ → ℕ} {rows : ℕ → List K}
-    {sibs : ℕ → List Digest} {capW flW : List E} {r0 r1 : E}
+    {sibs : ℕ → List Digest256} {capW flW : List E} {r0 r1 : E}
     (hrl : rounds.length = (lqOqS base folds leaf d cd mu nhs hbits fin).folds)
     (hhs : (lqOqS base folds leaf d cd mu nhs hbits fin).final = 1 →
       hsv.length = (lqOqS base folds leaf d cd mu nhs hbits fin).nHs)

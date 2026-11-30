@@ -38,7 +38,7 @@ def permCallsH : KSpecH.Domain → ℕ
 the lazily sampled permutation. -/
 noncomputable def kImplH : QueryImpl KSpecH (StateT (PermutationEdges KeccakState) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
-  | .inr (.inl m) => Digest.toBytes <$> keccak256With (fun x ↦ lazyRandomPermutation (.forward x)) m
+  | .inr (.inl m) => Digest256.toBytes <$> keccak256With (fun x ↦ lazyRandomPermutation (.forward x)) m
   | .inr (.inr q) => lazyRandomPermutation q
 
 /-- A game with the hash oracle, run against the lazily sampled random permutation from no

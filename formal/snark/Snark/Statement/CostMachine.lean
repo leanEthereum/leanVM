@@ -14,89 +14,65 @@ input and the decoding of its output, its budget and its size bound.
 **The extractor a program computes** (`LeanVM.extractorComputedBy P`, at the end): `P` run on the
 encoded statement, transcript and proof within its size bound and budget, its output parsed as an
 execution (`decodeExecution`). The guest decoder is a program of the same machine
-(`LeanVmGuest.lean`). `statement.tex` says what the size bounds and budgets exclude.
+(`Guest/Statement/LeanVmGuest.lean`).
 -/
 
-namespace LeanVM.Cost
+namespace LeanVM.CostMachine
 
 @[expose] public section
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
-instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
-  encodeValue
-    | .forward x => .constructor 0 [encodeValue x]
-    | .inverse y => .constructor 1 [encodeValue y]
+variable {α : Type} [Encode α]
 
-instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
+instance : Encode DerefMode := .via (·.ctorIdx)
+instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
+  .via fun | .forward x => (0, x) | .inverse y => (1, y)
 
-instance : MachineEncoding DerefMode where
-  encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
+instance : Encode LeanIsaInstruction where
+  encode
+    | .xor a b c => 0 :: encode (a, b, c)
+    | .mulNative a b c => 1 :: encode (a, b, c)
+    | .setConstant o k => 2 :: encode (o, k)
+    | .deref a b c m => 3 :: encode (a, b, c, m)
+    | .jump c d f => 4 :: encode (c, d, f)
+    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
 
-instance : MachineEncoding KeccakOutputCells where
-  encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
-
-instance : MachineEncoding LeanIsaInstruction where
-  encodeValue
-    | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
-    | .mulNative a b c => .constructor 1 [encodeValue a, encodeValue b, encodeValue c]
-    | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
-    | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
-    | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o i j n =>
-      .constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
-        encodeValue o, encodeValue i, encodeValue j, encodeValue n]
-
-instance : MachineEncoding Semantics.LeanIsaProgram :=
-  ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩
-
-instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o.leafIndex,
-    encodeValue o.leaf, encodeValue o.path]⟩
-
-instance : MachineEncoding Proof :=
-  ⟨fun π ↦ .constructor 0 [encodeValue π.stream, encodeValue π.openings]⟩
-
-instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
-  ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
-    encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
+instance : Encode PublicInput := .via (·.lanes)
+/-- A program: its log-size, then its instructions (their number depends on the log-size). -/
+instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
+instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
+instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
+/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
+instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
+  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
 /-- **The extractor's input**: the program, the public input, the transcript's permutation
 queries, the proof. -/
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
-    (transcript : OracleQueryLog) (proof : Proof) : MachineValue :=
-  .constructor 0 [encodeValue program, encodeValue input,
-    encodeValue (permutationQueries transcript), encodeValue proof]
+    (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
+  encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
-/-- A word of `E` from its encoding (each limb modulo `2^64`). -/
-def decodeExtensionElement : MachineValue → Option E
-  | .constructor 0 [.nat a, .nat b] => some (E.ofLimbs (K.ofLane a.toUInt64) (K.ofLane b.toUInt64))
-  | _ => none
-
-/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words, the steps;
-`none` on anything else. -/
-def decodeExecution (program : Semantics.LeanIsaProgram) : MachineValue → Option (Execution program)
-  | .constructor 0 [.nat κ, .array mem, .nat steps] =>
-    match (mem.toList.mapM decodeExtensionElement) with
-    | some words =>
-      if h : words.length = 2 ^ κ then
-        some ⟨κ, fun i ↦ words[i.val]'(by rw [h]; exact i.isLt), steps⟩
-      else none
-    | none => none
-  | _ => none
+/-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
+modulo `2^64`), the steps; `none` on any other length. -/
+def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (Execution program)
+  | κ :: rest =>
+    if h : rest.length = 2 * 2 ^ κ + 1 then
+      some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
+        (K.ofLane (rest[2 * i.val + 1]'(by omega)).toUInt64), rest[2 * 2 ^ κ]'(by omega)⟩
+    else none
+  | [] => none
 
 /-! ## The extractor's budget -/
 
 /-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
 (`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price,
-`2^max(58, 2μ + 9) + (N + 2^30)·(D + 2)²·(2^15 + 2D)`, `D = log₂(N + 2) + 1`. `snark` proves the
-compiled extractor's price within it at every shape the replay admits (stack log-size `16` to `30`,
-rate exponent `1` to `4`, memory and program log-sizes at most `30`). A proof announcing no layout
-is given the budget of `μ = 0`. -/
+extractor's run may cost, in the machine's price, `2^35 + μ²·2^(μ + 18) + 2^18·N`. `snark`
+proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
+queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
-  2 ^ max 58 (2 * stackLog + 9) +
-    (permutationQueryCount + 2 ^ 30) * (Nat.log2 (permutationQueryCount + 2) + 3) ^ 2 *
-      (2 ^ 15 + 2 * (Nat.log2 (permutationQueryCount + 2) + 1))
+  2 ^ 35 + stackLog ^ 2 * 2 ^ (stackLog + 18) + 2 ^ 18 * permutationQueryCount
 
 /-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
 it announces none. -/
@@ -106,7 +82,7 @@ def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Com
 
 end
 
-end LeanVM.Cost
+end LeanVM.CostMachine
 
 /-! ## The extractor a program computes -/
 
@@ -117,24 +93,24 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`MachineProgram.size`): the compiled extractor's
-size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 25380
+/-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
+extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
+def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
 
 /-- **The extractor a program computes**: the program, of size at most
 `leanVmKnowledgeExtractorSizeBound`, run on the encoded statement, transcript and proof
 (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the transcript's number of permutation
 queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`,
 `announcedStackLog`), its output parsed as an execution (`decodeExecution`);
-`none` if the program is larger, or the run fails, exceeds its budget, or outputs no execution's
-encoding, which an accepted proof makes a break of `KnowledgeSoundness`. -/
-def extractorComputedBy (knowledgeExtractorProgram : Cost.MachineProgram) : StraightLineExtractor :=
+`none` if the program is larger, or the run fails, exceeds its budget, or outputs a list
+`decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
+def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
   fun program input transcript proof ↦
-    (Cost.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
-        (Cost.leanVmKnowledgeExtractorBudget (Cost.announcedStackLog program proof)
+    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
           (permutationQueries transcript).length)
-        (Cost.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
-          (Cost.decodeExecution program)
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
+          (CostMachine.decodeExecution program)
 
 end
 

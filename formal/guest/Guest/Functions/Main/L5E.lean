@@ -81,7 +81,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`MainGoalsRR.l5`, every node exact**, `q` popping `l5PopsH`: each child's `verify_sub` call by a tree also exact

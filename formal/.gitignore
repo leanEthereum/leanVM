@@ -8,9 +8,6 @@
 /guest/scripts/target/
 /guest/target/
 
-# LaTeX builds of statement.tex (the editor's output directory)
-/.build/
-
 # Python and editors
 __pycache__/
 .vscode/
@@ -21,9 +18,9 @@ __pycache__/
 
 # What `guest/scripts/regen-guest.sh` writes from the guest: never committed, regenerated before a build
 /guest/Guest/Statement/Data/
-/guest/Guest/Cost/DecoderTablesFirewall.lean
-/guest/Guest/Cost/Decoder/GuestTables.lean
-/guest/Guest/Cost/DecoderSize/Locs.lean
+/guest/Guest/DecoderTables/Firewall.lean
+/guest/Guest/DecoderTables/GuestTables.lean
+/guest/Guest/DecoderTables/Locs.lean
 /guest/Guest/Data/
 /guest/Guest/Pack/
 /guest/Guest/Checked/
@@ -107,7 +104,8 @@ __pycache__/
 # `bridge`, `core-mode`, `decoder` steps): never committed either. Not the core route's contracts
 # (`CoreMode/Sig/`, which `sigc.py` keeps as written): they are its input.
 /guest/Guest/Functions/Tables/VerifyTablesComplete/FDataD.lean
-/guest/Guest/Cost/Decoder/GuestLanes.lean
+/guest/Guest/DecoderTables/GuestLanes.lean
+/guest/Guest/Sites/Cells.lean
 /guest/Guest/Bridge/Align/
 /guest/Guest/Bridge/AlignCtx/
 /guest/Guest/Bridge/AllocChk/

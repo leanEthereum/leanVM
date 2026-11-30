@@ -59,11 +59,6 @@ theorem eval_msgPoly (κ : ℕ) (g : (Fin κ → Bool) → E) (x : K) :
 def coeffOf {κ : ℕ} (g : (Fin κ → Bool) → E) (j : ℕ) : E :=
   if h : j < 2 ^ κ then g ((bitsEquiv κ).symm ⟨j, h⟩) else 0
 
-theorem sum_cube_eq_range {κ : ℕ} (f : ℕ → E) :
-    ∑ u : Fin κ → Bool, f (bitsToNat u) = ∑ j ∈ Finset.range (2 ^ κ), f j := by
-  rw [← Fin.sum_univ_eq_sum_range]
-  exact Fintype.sum_equiv (bitsEquiv κ) _ _ fun u ↦ by rw [bitsEquiv_val]
-
 theorem coeffOf_bitsToNat {κ : ℕ} (g : (Fin κ → Bool) → E) (u : Fin κ → Bool) :
     coeffOf g (bitsToNat u) = g u := by
   have hu := bitsToNat_lt u

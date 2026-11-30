@@ -28,7 +28,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 @[expose] public section
 
 /-- `veBodyG` cut at the final polynomial. -/
-def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest)
+def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram WhirTrace := do
   commitStack layout.stackLog ρ
   let ood ← readOod layout.stackLog
@@ -39,12 +39,12 @@ def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInp
 
 /-- `verifyExecutionClaimsG` cut at the final polynomial. -/
 def verifyExecutionClaimsCut (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
-    (pd : Digest) : VerifierProgram ((Verifier.Layout × ℕ) × WhirTrace) :=
+    (pd : Digest256) : VerifierProgram ((Verifier.Layout × ℕ) × WhirTrace) :=
   (readAnnouncedSizes bytecode).bind fun a ↦ (veBodyCut ev pd a.1 a.2).bind fun tr ↦
     VerifierProgram.ret (a, tr)
 
 /-- **The leanVM verifier cut at the final polynomial**, returning the verdict and the data. -/
-def leanVmProgramCut (bytecode : List K) (pd : Digest) :
+def leanVmProgramCut (bytecode : List K) (pd : Digest256) :
     VerifierProgram (Bool × ((Verifier.Layout × ℕ) × WhirTrace)) :=
   (verifyExecutionClaimsCut computedBytecodeValue bytecode pd).bind fun d ↦
     VerifierProgram.ret (true, d)

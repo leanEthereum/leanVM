@@ -4555,7 +4555,7 @@ section
 @[expose] public section
 
 /-! **The configuration's size and verification cost.** Height 26, three layers of 10 + 8 + 8, FORS
-of 24 trees of height 10, Keccak-256 (`Layout.signature_size`, `Cost.verification_compressions`): the
+of 24 trees of height 10, Keccak-256 (`Layout.signature_size`, `Ram.Lang.verification_compressions`): the
 theorems below hold for every `Params` of the configuration, whatever its signature limit. -/
 
 open OracleComp

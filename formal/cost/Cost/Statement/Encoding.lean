@@ -4,57 +4,49 @@ public import Cost.Statement.Machine
 public import Common.Statement.Field
 
 /-!
-# Machine encodings
+# The encoding: a value as a list of numbers
 
-`MachineEncoding α` encodes an `α` as a value of the cost machine (`Cost/Statement/Machine.lean`):
-numbers, bit vectors and field words as natural numbers (a word of `E` as its two limbs), lists,
-pairs and options as constructors, vectors and functions of a finite domain as arrays.
+The cost machine (`Cost/Statement/Machine.lean`) reads and writes lists of numbers. Four primitive
+encodings: a number is itself; a pair, its two parts in order; a list, its length then its
+elements; a function on `Fin n`, its values in order (its length is in its type). Every other type
+is encoded as one of these (`Encode.via`): a structure as the tuple of its fields, a choice among
+constructors as the constructor's index and its fields. Here the generic instances and the field
+words; the proof system's types are `Snark/Statement/CostMachine.lean`'s, the guest's
+`Guest/Statement/LeanVmGuest.lean`'s.
 -/
 
-namespace LeanVM.Cost
+namespace LeanVM.CostMachine
 
 @[expose] public section
 
 /-- A machine encoding of `α`. -/
-class MachineEncoding (α : Type) where
-  /-- The value of `a`. -/
-  encodeValue : α → MachineValue
+class Encode (α : Type) where
+  /-- The numbers of `a`. -/
+  encode : α → List ℕ
 
-export MachineEncoding (encodeValue)
+export Encode (encode)
+
+/-- The encoding of `α` as that of `f a`. -/
+abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
 
 open LeanVM.Parameters
 
-instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
-instance : MachineEncoding ℕ := ⟨.nat⟩
-instance {n : ℕ} : MachineEncoding (Fin n) := ⟨fun i ↦ .nat i.val⟩
-instance : MachineEncoding Bool := ⟨MachineValue.ofBool⟩
-/-- A bit vector: its number. -/
-instance {w : ℕ} : MachineEncoding (BitVec w) := ⟨fun v ↦ .nat v.toNat⟩
-instance : MachineEncoding K := ⟨fun a ↦ .nat a.lane.toNat⟩
-instance : MachineEncoding E :=
-  ⟨fun x ↦ .constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1)]⟩
+variable {α β : Type} [Encode α] [Encode β]
 
-instance {α : Type} [MachineEncoding α] : MachineEncoding (List α) :=
-  ⟨fun l ↦ .ofList (l.map encodeValue)⟩
+instance : Encode ℕ := ⟨fun n ↦ [n]⟩
+instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
+instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
+instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
-instance {α β : Type} [MachineEncoding α] [MachineEncoding β] : MachineEncoding (α × β) :=
-  ⟨fun p ↦ .constructor 0 [encodeValue p.1, encodeValue p.2]⟩
-
-/-- An option: `none` the constructor of tag `0`, `some a` of tag `1`. -/
-instance {α : Type} [MachineEncoding α] : MachineEncoding (Option α) where
-  encodeValue | none => .constructor 0 [] | some a => .constructor 1 [encodeValue a]
-
-instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Vector α n) :=
-  ⟨fun v ↦ .array (v.toArray.map encodeValue)⟩
-
-/-- A function of a finite domain, as the array of its values. -/
-def encodeFiniteFunction {α : Type} [MachineEncoding α] {n : ℕ} (f : Fin n → α) : MachineValue :=
-  .array (Array.ofFn fun i ↦ encodeValue (f i))
-
-/-- A function of a finite domain: the array of its values. -/
-instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n → α) :=
-  ⟨encodeFiniteFunction⟩
+instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt64 := .via (·.toNat)
+instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance : Encode Bool := .via (·.toNat)
+instance : Encode K := .via (·.lane)
+instance : Encode E := .via (·.limb)
+instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance : Encode (Option α) := .via (·.toList)
 
 end
 
-end LeanVM.Cost
+end LeanVM.CostMachine

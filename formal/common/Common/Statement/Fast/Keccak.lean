@@ -321,7 +321,7 @@ def absorbBlocks : (blocks : ℕ) → KeccakState → List UInt8 → KeccakState
     absorbBlocks blocks (absorbBlockArray state (data.take rate)) (data.drop rate)
 
 /-- `keccak256`, without the monad. -/
-def keccak256Blocks (data : List UInt8) : Digest :=
+def keccak256Blocks (data : List UInt8) : Digest256 :=
   let state := absorbBlocks (data.length / rate) (Vector.replicate 25 0) data
   #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
@@ -373,7 +373,7 @@ def absorbWithArray : (blocks : ℕ) → KeccakState → List UInt8 → m Keccak
     absorbWithArray blocks state (data.drop rate)
 
 /-- `keccak256With`, with `absorbWithArray`. -/
-def keccak256WithArray (data : List UInt8) : m Digest := do
+def keccak256WithArray (data : List UInt8) : m Digest256 := do
   let state ← absorbWithArray π (data.length / rate) (Vector.replicate 25 0) data
   pure #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 

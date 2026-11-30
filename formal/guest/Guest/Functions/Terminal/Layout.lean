@@ -141,8 +141,6 @@ theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length
 
 /-! ## Offsets and sizes -/
 
-theorem le_two_pow_log2Ceil (N : ℕ) : N ≤ 2 ^ log2Ceil N := log2Ceil_le_iff.mp le_rfl
-
 /-- The fold of `stackOffsets` keeps every entry `0` or below the running total. -/
 theorem stackOffsets_fold (size : ℕ → ℕ) : ∀ (order : List ℕ) (acc : List ℕ × ℕ),
     (∀ i, acc.1.getD i 0 = 0 ∨ acc.1.getD i 0 < acc.2) →

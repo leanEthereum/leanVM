@@ -139,7 +139,7 @@ theorem mf_claimCells_bytes (r p : BitVec 128) (m : BitVec 256) :
 
 /-- **The leanXMSS list's digest is its cells'.** -/
 theorem mf_xmss_digest (l : List LeanXmssClaim) :
-    claimListDigest xmssPublicKeyBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.root c.1.parameter c.2)) := by
+    claimListDigest HashSig.PublicKey.toBytes l = keccak256 (cellsBytes (l.flatMap fun c => claimCells c.1.root c.1.parameter c.2)) := by
   rw [claimListDigest, claimListPreimage, mf_cellsBytes_flatMap]
   congr 2
   funext c
@@ -167,7 +167,7 @@ theorem mf_mem_bufL : ∀ (b : ℕ) (sizes : List ℕ) (cs : List (List E)) (i :
     simp only [bufL, Memory.bases, List.zip_cons_cons, List.getD_cons_succ, List.mem_cons] at this ⊢
     exact Or.inr this
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s buffer `i`'s first word. -/

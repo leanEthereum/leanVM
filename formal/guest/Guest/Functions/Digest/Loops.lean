@@ -13,11 +13,11 @@ public import Guest.Functions.Digest.LoopsDefs
 # Loops with calls; range checks by evaluation
 
 * `splitLoopF`, `loopShapeF`, `loop_stepF`: a `mul_range` helper whose body is a flat block
-  (atoms and calls) before the conditional call (`Digest/Steps`' `loop_step` for blocks of atoms);
+  (atoms and calls) before the conditional call (`Digest256/Steps`' `loop_step` for blocks of atoms);
 * `rcBoundOk`, `rcBound_sound`: `x` range-checked against a runtime bound `b · g⁻¹`;
   `rcConstOk`, `rcConst_sound`: against a compile-time `g^c`.
 
-The checks are defined in `Digest/LoopsDefs.lean`.
+The checks are defined in `Digest256/LoopsDefs.lean`.
 -/
 
 namespace LeanVM.Guest.Functions.Digest

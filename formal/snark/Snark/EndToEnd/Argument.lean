@@ -76,7 +76,7 @@ theorem leanVmSeeding_toSeed (prog : LeanIsaProgram) (input : PublicInput) :
 theorem leanVmArgument_completenessExperiment (P : ProverScript) (prog : LeanIsaProgram)
     (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) :
     leanVmArgument.completenessExperiment (P prog input t ρ) (prog, input) fuel =
-      completenessExperiment P prog input t ρ fuel :=
+      completenessExperiment prog input (runProver P Common.queryPermutation prog input t ρ fuel) :=
   rfl
 
 end LeanVM

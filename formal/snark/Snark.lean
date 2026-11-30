@@ -7,10 +7,7 @@ public import Snark.EndToEnd.LeanVMRpm
 public import Snark.EndToEnd.LeanVMSoundAS
 public import Snark.Prover.Complete
 public import Snark.Prover.ExecuteCompleteX
-public import Snark.Cost.AgreementSet.Bounds.Top
-public import Snark.Cost.AgreementSet.Within
-public import Snark.Cost.AgreementSet.End
-public import Snark.Cost.KnowledgeExtractor
+public import Snark.Cost.End.ExtractorFacts
 public import Snark.Verifier.Defers
 public import Snark.Wire.OneEncoding
 public import Snark.Wire.Honest
@@ -24,7 +21,7 @@ public section
 /-! # The end theorems of leanVM
 
 `Snark.theorems_hold` (at the end) proves `Snark.Statement.Theorems` (`Snark/Statement/Theorems.lean`)
-for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hypothesis (the
+for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with no hypothesis (the
 `example` after it pins the statement):
 
 * `LeanVM.knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor`
@@ -50,19 +47,22 @@ for the compiled extractor `LeanVM.Cost.compiledKnowledgeExtractor`, with no hyp
   knowledge soundness and completeness are their instances (`Snark/EndToEnd/Instance.lean`,
   `Snark/Prover/Complete.lean`).
 
-**The extractor.** `Snark.Statement.Theorems` takes the extractor as a cost-machine program
-(`Snark/Statement/CostMachine.lean`): `compiledKnowledgeExtractor` (`Cost/KnowledgeExtractor.lean`), the
-knowledge extractor `transcriptExtractor` (the agreement-set extractor of
-`Snark/Extraction/AgreementSet/Lite.lean`) compiled (`Cost/AgreementSet/Top.lean`) behind an entry
-(`Cost/AgreementSet/Program.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
-(`Cost/AgreementSet/ProgramSize.lean`), and the extractor it computes within its budget is
-`transcriptExtractor` (`LeanVM.Cost.extractorOf_extractorProgram`); its price is within
-`leanVmKnowledgeExtractorBudget` wherever it extracts (`LeanVM.Cost.AgreementSet.asPrice_within`,
-`Cost/AgreementSet/End.lean`).
+**The extractor.** `Snark.Statement.Theorems` takes the extractor as a program of the cost machine
+(`Snark/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
+agreement-set extractor written for the compiler (`Snark/Cost/Extractor/`, over the linear-time
+replay of `Snark/Extraction/AgreementSet/Fast/`, equal to `transcriptExtractor`) compiled to the
+machine (`Ram.compile`, `Cost/Compile.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
+(`Snark/Cost/End/ExtractorSize.lean`), its price within `leanVmKnowledgeExtractorBudget` on every
+accepted proof of at most `2^128` permutation queries (`Snark/Cost/Price/Extractor/`), and the
+extractor it computes there is `transcriptExtractor` (`LeanVM.Ram.End.extractorComputedBy_eq`,
+`Snark/Cost/End/Extractor.lean`), which agrees with it on accepted proofs, so it inherits
+`knowledgeSoundness_holds` (`LeanVM.Ram.knowledgeSoundness_of_agree`,
+`LeanVM.CostMachine.knowledgeExtractorProgram_sound`): generic Fiat-Shamir theorem, then leanVM's
+instance, then the compiled program.
 
 The other theorems pinned below are steps: the bounds' numbers (the soundness and completeness
-errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AgreementSet.extractL_cost`,
-`LeanVM.Cost.Bounds.AgreementSet.asPrice_le`, `LeanVM.Cost.AgreementSet.asPrice_within`), and the deferring verifier: a
+errors, and the compiled extractor's price and output, `LeanVM.Ram.End.extractor_total_le`,
+`LeanVM.Ram.End.extractorComputedBy_eq`), and the deferring verifier: a
 proof the verifier accepts, the deferring verifier accepts with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), which the guest's completeness uses. The two-oracle
 random-oracle model the proofs pass through (`Snark/Compiler/FiatShamir/Rom/Sound.lean`:
@@ -80,17 +80,21 @@ example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableS
 #guard_msgs in
 #print axioms LeanVM.knowledgeSoundness_holds
 
-/-- info: 'LeanVM.Cost.Bounds.AgreementSet.extractL_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.CostMachine.knowledgeExtractorProgram_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.Bounds.AgreementSet.extractL_cost
+#print axioms LeanVM.CostMachine.knowledgeExtractorProgram_sound
 
-/-- info: 'LeanVM.Cost.Bounds.AgreementSet.asPrice_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Ram.End.extractorComputedBy_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.Bounds.AgreementSet.asPrice_le
+#print axioms LeanVM.Ram.End.extractorComputedBy_eq
 
-/-- info: 'LeanVM.Cost.AgreementSet.asPrice_within' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Ram.End.extractor_total_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.AgreementSet.asPrice_within
+#print axioms LeanVM.Ram.End.extractor_total_le
+
+/-- info: 'LeanVM.Ram.knowledgeSoundness_of_agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Ram.knowledgeSoundness_of_agree
 
 /-- info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -169,12 +173,11 @@ the reference's instructions, and commits no more cells than the reference
 #print axioms LeanVM.Prover.Exec.execute_completeX
 
 /-- **The end theorems of leanVM**, `Snark/Statement/Theorems.lean`, for the compiled extractor
-`LeanVM.Cost.compiledKnowledgeExtractor`. -/
+`LeanVM.CostMachine.knowledgeExtractorProgram`. -/
 theorem Snark.theorems_hold :
-    Snark.Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Cost.compiledKnowledgeExtractor) where
-  leanVmKnowledgeSoundness := by
-    rw [LeanVM.Cost.extractorOf_extractorProgram]
-    exact LeanVM.knowledgeSoundness_holds
+    Snark.Statement.Theorems
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) where
+  leanVmKnowledgeSoundness := LeanVM.CostMachine.knowledgeExtractorProgram_sound
   leanVmCompleteness := LeanVM.completeness_holds
   executableProverHonest := LeanVM.Prover.executableScript_isHonest
   proveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableScript_holds
@@ -188,7 +191,9 @@ theorem Snark.theorems_hold :
 #print axioms Snark.theorems_hold
 
 /-- The end theorems' statement, pinned: the extractor program named, no hypothesis. -/
-example : Snark.Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Cost.compiledKnowledgeExtractor) :=
+example :
+    Snark.Statement.Theorems
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) :=
   Snark.theorems_hold
 
 end

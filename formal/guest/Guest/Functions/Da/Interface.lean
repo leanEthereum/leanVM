@@ -70,7 +70,7 @@ def CountWords (rd : Reader) (bb : E) : Prop := ∀ v ≤ LeanDa.maxRows, LoadHo
 /-- **`da_verify(byte_bits)`**: on the count table, a witness opens the claim of the returned root
 and challenge `z` (`Da.MatrixWitness.Opens`), the three returned words the root's cells and `z`. -/
 def MeaningDaVerify (rd : Reader) : List E → List E → Prop
-  | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest) (z : E),
+  | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest256) (z : E),
       w.Opens root z ∧ rets = digestCells root ++ [z]
   | _, _ => False
 

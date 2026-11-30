@@ -138,7 +138,7 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest × ℕ × ℕ)} {a : α} {P : α → Prop}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {a : α} {P : α → Prop}
     (h : Functions.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
@@ -146,7 +146,7 @@ theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : L
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-- **The honest opening's terminal point has the stack's log of coordinates.** -/
 theorem w_point_length : S.w.point.length = S.μs :=

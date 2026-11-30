@@ -32,7 +32,6 @@ Guest.CoreMode.Gen.Down3	30.0	30.0	5800	4300
 Guest.CoreMode.Gen.Down9	40.0	40.0	4600	3100
 Guest.CoreMode.Gen.P17.Core	80.0	70.0	3500	1800
 Guest.CoreMode.Gen.P24.CoreW0	50.0	50.0	5400	3800
-Guest.CoreMode.Gen.P24.CoreW6	60.0	50.0	5600	4000
 Guest.CoreMode.Gen.P43.Core	70.0	70.0	3800	2100
 Guest.CoreMode.Gen.main_loop2.CW0	10.0	10.0	4800	3000
 Guest.CoreMode.Gen.main_loop2.CW10	20.0	20.0	6100	4300
@@ -100,21 +99,7 @@ Guest.CoreMode.Pack.P43.FrameD0W0	20.0	20.0	5100	3600
 Guest.CoreMode.Pack.P43.FrameD0W1	20.0	20.0	5200	3700
 Guest.CoreMode.Pack.P43.FrameD0W10	20.0	20.0	5100	3600
 Guest.CoreMode.Pack.P43.FrameD0W12	20.0	20.0	5100	3600
-Guest.CoreMode.Pack.P43.FrameD0W14	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W15	20.0	20.0	5600	4100
-Guest.CoreMode.Pack.P43.FrameD0W16	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W17	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W18	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W19	20.0	20.0	5700	4200
 Guest.CoreMode.Pack.P43.FrameD0W2	20.0	20.0	5300	3800
-Guest.CoreMode.Pack.P43.FrameD0W20	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W21	20.0	20.0	5800	4300
-Guest.CoreMode.Pack.P43.FrameD0W22	20.0	20.0	5800	4300
-Guest.CoreMode.Pack.P43.FrameD0W23	20.0	20.0	5900	4400
-Guest.CoreMode.Pack.P43.FrameD0W24	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W25	20.0	20.0	5500	4000
-Guest.CoreMode.Pack.P43.FrameD0W27	20.0	20.0	5700	4200
-Guest.CoreMode.Pack.P43.FrameD0W28	10.0	10.0	4700	3200
 Guest.CoreMode.Pack.P43.FrameD0W3	20.0	20.0	5300	3800
 Guest.CoreMode.Pack.P43.FrameD0W4	20.0	20.0	5300	3900
 Guest.CoreMode.Pack.P43.FrameD0W5	20.0	20.0	5300	3800
@@ -124,7 +109,6 @@ Guest.CoreMode.Pack.P43.FrameD0W8	20.0	20.0	5400	3900
 Guest.CoreMode.Pack.P43.FrameD0W9	20.0	20.0	5300	3900
 Guest.CoreMode.Pack.sp_wots.FrameD0W0	20.0	20.0	4600	3200
 Guest.CoreMode.Pack.sp_wots.FrameD0W1	20.0	20.0	4800	3400
-Guest.CoreMode.Pack.sp_wots.FrameD0W2	20.0	20.0	4900	3400
 Guest.Count.VsBound	20.0	20.0	5100	3600
 Guest.ExecDecodable	20.0	20.0	4500	3100
 Guest.Executor	20.0	20.0	4800	3600

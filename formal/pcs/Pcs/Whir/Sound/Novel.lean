@@ -9,6 +9,7 @@ import Pcs.Bridges.ToCompPoly.Multilinear
 public import Pcs.Whir.SubspaceAt
 import Common.FieldBits
 import Pcs.ToMathlib.List
+import Pcs.ToMathlib.Nat
 
 -- LeanVM/Protocol/Whir/Sound/Escape.lean
 section
@@ -372,38 +373,29 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Finset Poly
 
 /-! ## Doubling the basis -/
 
-theorem testBit_add_two_pow {c k i : ℕ} (hc : c < 2 ^ k) :
-    (c + 2 ^ k).testBit i = (c.testBit i || i = k) := by
-  rw [Nat.add_comm, two_pow_add_eq_xor hc, Nat.testBit_xor, Nat.testBit_two_pow]
-  by_cases hi : i = k
-  · subst hi
-    rw [Nat.testBit_lt_two_pow hc]
-    simp
-  · simp [hi, Ne.symm hi]
-
 /-- `X_(c + 2^k) = X_c Ŵ_k` for `c < 2^k`, `k < 64`. -/
 theorem novelAt_add_two_pow {c k : ℕ} (hc : c < 2 ^ k) (hk : k < 64) (a : K) :
     novelAt (c + 2 ^ k) a = novelAt c a * normVanishingAt k a := by
   have hmem : k ∈ Finset.range 64 := Finset.mem_range.mpr hk
   rw [novelAt, novelAt, ← Finset.mul_prod_erase _ _ hmem, ← Finset.mul_prod_erase _ _ hmem,
-    testBit_add_two_pow hc, Nat.testBit_lt_two_pow hc]
+    Nat.testBit_add_two_pow (Nat.testBit_lt_two_pow hc), Nat.testBit_lt_two_pow hc]
   simp only [Bool.false_or, decide_true, ite_true, Bool.false_eq_true, ite_false, one_mul]
   rw [mul_comm]
   congr 1
   refine Finset.prod_congr rfl fun i hi ↦ ?_
-  rw [testBit_add_two_pow hc]
+  rw [Nat.testBit_add_two_pow (Nat.testBit_lt_two_pow hc)]
   simp [Finset.ne_of_mem_erase hi]
 
 theorem novel_add_two_pow {c k : ℕ} (hc : c < 2 ^ k) (hk : k < 64) :
     novel (c + 2 ^ k) = novel c * normVanishing k := by
   have hmem : k ∈ Finset.range 64 := Finset.mem_range.mpr hk
   rw [novel, novel, ← Finset.mul_prod_erase _ _ hmem, ← Finset.mul_prod_erase _ _ hmem,
-    testBit_add_two_pow hc, Nat.testBit_lt_two_pow hc]
+    Nat.testBit_add_two_pow (Nat.testBit_lt_two_pow hc), Nat.testBit_lt_two_pow hc]
   simp only [Bool.false_or, decide_true, ite_true, Bool.false_eq_true, ite_false, one_mul]
   rw [mul_comm]
   congr 1
   refine Finset.prod_congr rfl fun i hi ↦ ?_
-  rw [testBit_add_two_pow hc]
+  rw [Nat.testBit_add_two_pow (Nat.testBit_lt_two_pow hc)]
   simp [Finset.ne_of_mem_erase hi]
 
 /-- The invariant of `novel_basis`'s loop after `k` values. -/

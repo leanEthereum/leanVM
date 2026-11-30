@@ -8,7 +8,7 @@
 module
 
 public import Isa.Semantics.Lemmas
-public import Guest.Statement.OffsetInstruction
+public import Guest.Offset
 public import Guest.Compiled
 
 /-!

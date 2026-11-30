@@ -43,8 +43,8 @@ open LeanVM.Protocol.KeccakHash
 
 /-- The seed of `spongeSeedWith` with answers in `Option`: the bytecode's hash, then the
 permutation of the initial state. -/
-theorem leanVmSeed_run_option (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
-    (bc : List K) (pd : Digest) :
+theorem leanVmSeed_run_option (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
+    (bc : List K) (pd : Digest256) :
     (leanVmSeed bc pd).run H F =
       (H (versionTag ++ bc.flatMap K.toBytes)).bind fun d ↦ F (seedInput d pd) := by
   rcases hH : H (versionTag ++ bc.flatMap K.toBytes) with _ | d <;>
@@ -64,7 +64,7 @@ Keccak-256 and Keccak-f answers `H`, `F` and the proof `π`, the seed and the cu
 on them, the roots' words through `H`, the descent of the replay's trace, and the run of level 0's
 stack. -/
 noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    (H : Bytes → Option Digest) (keys : List Bytes) (F : KeccakState → Option KeccakState)
+    (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (π : Proof) : Option (Execution prog) :=
   ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run H F).bind fun seed ↦
   (replayU F (leanVmProgramCut (bytecodeWords prog) (publicInputDigest input))

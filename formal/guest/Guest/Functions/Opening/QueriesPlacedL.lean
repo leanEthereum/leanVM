@@ -10,6 +10,7 @@ module
 public import Guest.Functions.Opening.QueriesPlaced10
 public import Guest.Memory.Uniform
 public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # The function's own words, as layouts

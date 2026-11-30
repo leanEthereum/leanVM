@@ -29,7 +29,7 @@ of exactly `oqBound` words, popping its queries' rows and siblings in order. -/
 def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (s : Oq) : Prop :=
   ∀ (κ : ℕ) (Lin : Main.Layout) (N cd odd : ℕ) (ecap eflags ecoefs ehs epos eqp : ℕ) (lamInv : E)
     (rounds : List FoldRound) (hsv : List E) (eb qs : ℕ → ℕ) (rows : ℕ → List K)
-    (sibs : ℕ → List Digest), 1 ≤ cd → odd ≤ s.base → N + 1 < ordG → rounds.length = s.folds →
+    (sibs : ℕ → List Digest256), 1 ≤ cd → odd ≤ s.base → N + 1 < ordG → rounds.length = s.folds →
     (s.final = 1 → hsv.length = s.nHs) →
     OqStatic s cd rounds hsv qs rows sibs (oqCount odd s.base N) →
     OqLinReg (RegionL Lin) s cd ecap eflags ecoefs ehs epos eqp eb qs (oqCount odd s.base N) →

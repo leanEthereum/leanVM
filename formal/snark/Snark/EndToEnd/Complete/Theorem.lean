@@ -208,7 +208,7 @@ constraint system at admissible sizes and a valid rate give, for every hash func
 permutation `F`, a strategy whose compiled proof the compiled verifier accepts, from the seed of
 the bytecode and the public digest, as soon as every proof-of-work search finds its nonce below
 `fuel`. -/
-theorem exists_prove_verifyWith (H : Bytes → Digest)
+theorem exists_prove_verifyWith (H : Bytes → Digest256)
     (F : KeccakState → KeccakState) {prog : LeanIsaProgram}
     {input : PublicInput} {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ}
     (h : SatisfiedBy prog input w) (hsz : Sizes.ofWitness w = some s) (hs : s.Admissible prog)

@@ -267,7 +267,7 @@ example (b : ℕ) :
       2⁻¹ ^ min b 64 :=
   sum_powOk_div_le b
 
-example : Fintype.card Digest = 2 ^ 256 := card_digest
+example : Fintype.card Digest256 = 2 ^ 256 := card_digest
 
 example : Fintype.card KeccakState = 2 ^ 1600 := card_kstate
 
@@ -282,7 +282,7 @@ example (ℓ : Log) (s : KeccakState) :
 
 example {X : Type} {P : VerifierProgram Bool} (D : List Ev → Prop) (σ : Seeds X) (ℓ : Log) (x :
     Bytes) :
-    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest ≤
+    (∑ u, pot D σ P (ℓ ++ [.inl (x, u)])) / Fintype.card Digest256 ≤
       pot D σ P ℓ + ((5 + σ.offs.length) * (ℓ.length + 1) : ℕ) / 2 ^ 256 :=
   step_ineqH D ℓ x
 
@@ -465,7 +465,7 @@ example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.
 example : powOk 70 0 = true := by decide
 
 /-- Extraction from no answers gives the zero row of the width. -/
-example (r : Digest) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
+example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.replicate w 0 := by
   have : ¬ ∃ o : Opening, openOneWithHash (m := Option) (lookH []) r ht w p o = some true := by
     rintro ⟨o, ho⟩
     obtain ⟨-, -, ld, hld, -⟩ := (openOne_eq_some_true_iff _ _ _ _ _ _).mp ho

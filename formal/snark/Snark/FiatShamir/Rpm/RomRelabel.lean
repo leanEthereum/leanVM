@@ -42,13 +42,13 @@ theorem cmap_empty : cmap ∅ = ∅ := by
   rcases t with m | s <;> rfl
 
 @[simp] theorem cmap_inl (c : HFS.QueryCache) (m : Bytes) :
-    cmap c (.inl m) = (c (.inl m)).map Digest.ofRpm := rfl
+    cmap c (.inl m) = (c (.inl m)).map Digest256.ofRpm := rfl
 
 @[simp] theorem cmap_inr (c : HFS.QueryCache) (s : KeccakState) :
     cmap c (.inr s) = (c (.inr (KState.toRpm s))).map KState.ofRpm := rfl
 
 theorem cmap_cacheQuery_inl (c : HFS.QueryCache) (m : Bytes) (u : Common.DigestBytes) :
-    cmap (c.cacheQuery (.inl m) u) = (cmap c).cacheQuery (.inl m) (Digest.ofRpm u) := by
+    cmap (c.cacheQuery (.inl m) u) = (cmap c).cacheQuery (.inl m) (Digest256.ofRpm u) := by
   refine QueryCache.ext fun t ↦ ?_
   rcases t with m' | s
   · by_cases h : m' = m
@@ -142,7 +142,7 @@ theorem step_ofRHF (t : HFSpec.Domain) (c : HFS.QueryCache) :
     · simp only [Option.map_none, map_bind, map_pure, Prod.map, id, cmap_cacheQuery_inl]
       refine EvalDistEq.symm (EvalDistEq.trans (EvalDistEq.bind_left
         (SampleableType.map_uniformSample_evalDistEq_of_bijective digestEquiv.symm.bijective).symm
-        (fun d ↦ (pure (Digest.toRpm d, (cmap c).cacheQuery (.inl m) d) : ProbComp _))) ?_)
+        (fun d ↦ (pure (Digest256.toRpm d, (cmap c).cacheQuery (.inl m) d) : ProbComp _))) ?_)
       rw [bind_map_left]
       simp only [digestEquiv_symm_apply, digestToRpm_ofRpm]
       exact EvalDistEq.rfl

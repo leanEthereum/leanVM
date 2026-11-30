@@ -12,7 +12,8 @@ Fails, listing each hit as `file:line: text`, on any of these outside comments:
 * the ways to skip the kernel that `#print axioms` cannot see: `skipKernelTC`, `addDeclCore`,
   `addDeclWithoutChecking`, `doCheck`, `ofReduceBool`, `trustCompiler`, and adding to the environment
   past `addDecl`: `addConstAsync`, `commitConst`, `Kernel.Environment.add`, `setEnv` (`ALLOWED` lists
-  the benign uses).
+  the benign uses), an axiom added by a metaprogram (`axiomDecl`), and `open private`, which reaches
+  private definitions such as the kernel's environment's own.
 
 Comments (`--` to the end of the line, `/- ... -/` nested, docstrings included) are blanked
 before the search, keeping the lines, so a forbidden word in a comment passes and one in code
@@ -32,17 +33,18 @@ import sys
 
 WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|setEnv")
+         "Environment\\.add|setEnv|axiomDecl")
 PATTERN = re.compile(
     r"\b(?:" + WORDS + r")\b"
     r"|#exit\b"
+    r"|\bopen\s+private\b"
     r"|\+native\b"
     r"|(?:@|\battribute\s*)\[[^\]]*\bextern\b"
     r"|(?<![.«`'])\baxiom\b(?!['?!])")
 
 # Every hit contains one of these words, and blanking comments only removes text: a file without
 # any of them needs no scan.
-QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom)")
+QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom|private)")
 
 # The benign uses, by file (its path's end) and word: `copyDecl` sets compiler attributes on a
 # declaration `addDecl` added.

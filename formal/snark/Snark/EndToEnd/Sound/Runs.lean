@@ -35,7 +35,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest` must never be unfolded by unification. -/
+/- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 /-! ## The first phases' runs -/

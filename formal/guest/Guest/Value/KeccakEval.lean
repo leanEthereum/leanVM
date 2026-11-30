@@ -261,7 +261,7 @@ theorem keccak256N_eq (data : List UInt8) :
 
 /-- **A digest's value, by evaluation**: `keccak256 data = d` is the equation of the natural
 numbers, which `decide +kernel` checks. -/
-theorem keccak256_eq_iff (data : List UInt8) (d : Digest) :
+theorem keccak256_eq_iff (data : List UInt8) (d : Digest256) :
     keccak256 data = d ↔ keccak256N (data.map UInt8.toNat) = d.toList.map UInt64.toNat := by
   rw [← keccak256N_eq]
   refine ⟨fun h ↦ h ▸ rfl, fun h ↦ ?_⟩

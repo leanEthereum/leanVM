@@ -39,7 +39,7 @@ theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (cap : List E) (claim : 
 
 /-- **`n` plain closing rounds, backwards.** -/
 theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {cap xs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
+    {R : List (Digest256 × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
     (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
     runTc (sumcheck claim 3 (List.replicate n none)) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some (a, st1) →
     ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
@@ -129,7 +129,7 @@ def FinW.wend (W : FinW) (logN laneFolds : ℕ) (level : Whir.Level) (s : WhirSt
 
 /-- **`levelLast_run`'s hypotheses at what the final level read.** -/
 structure FinOk (logN index : ℕ) (level : Whir.Level) (s : WhirState) (rounds : List FoldRound)
-    (F : Fs) (R : List (Digest × ℕ × ℕ)) (W : FinW) : Prop where
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ)) (W : FinW) : Prop where
   root : ∃ root height width, R[index]? = some (root, height, width) ∧
     (∀ k (hk : k < (W.qs F (logN - s.alphas.length + level.logInvRate) level.queries).length)
         (ho : k < W.phase.length),
@@ -160,7 +160,7 @@ theorem zip_all_get {qs : List ℕ} {rows : List (List K)} {P : ℕ × List K �
 /-- **The final level after its folds, backwards.** -/
 theorem levelLast_inv {logN laneFolds index : ℕ} {level : Whir.Level} {s : WhirState}
     {rounds : List FoldRound} {F : Fs} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {a : WhirEnd} {st1 : TSt}
     (hc : ∃ sp, F.Carries sp)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelLast logN laneFolds index level s rounds) ⟨F, none, xs, os, R⟩ = some (a, st1)) :

@@ -25,7 +25,7 @@ open LeanVM.Prover.Exec (Advice)
 valid; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
 steps. -/
 structure Ref where
-  seed : Digest
+  seed : Digest256
   s : NodeStatement
   w : NodeWitness
   rd0 : Reader

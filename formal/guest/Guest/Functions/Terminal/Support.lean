@@ -103,7 +103,7 @@ theorem kappas_getD_eq {lm lb h0 h1 h2 h3 h4 h5 : ℕ} {g : ℕ} :
       ([lm, lm, lm, lb, h5 + 6] ++ List.replicate 13 h0 ++ List.replicate 13 h1 ++
         List.replicate 7 h2 ++ List.replicate 14 h3 ++ List.replicate 14 h4 ++
         List.replicate 92 h5).getD g 0 := by
-  rw [Tables.columnKappas_eq]
+  rw [columnKappas_eq]
 
 theorem six_of_length {hs : List ℕ} (hl : hs.length = 6) :
     ∃ h0 h1 h2 h3 h4 h5, hs = [h0, h1, h2, h3, h4, h5] := by
@@ -125,7 +125,7 @@ theorem kappas_keccak {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) {g : �
 theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = 6) :
     (columnKappas lm lb hs).take 5 = [lm, lm, lm, lb, hs.getD 5 0 + 6] := by
   obtain ⟨a0, a1, a2, a3, a4, a5, rfl⟩ := six_of_length hl
-  rw [Tables.columnKappas_eq]
+  rw [columnKappas_eq]
   rfl
 
 theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = 158) {c : ℕ} (hc : c < 66) :

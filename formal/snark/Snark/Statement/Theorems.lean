@@ -12,8 +12,7 @@ a cost-machine program computes (`CostMachine.lean`); the polynomial IOP compile
 the polynomial commitment scheme (`Compiler/Iop.lean`, `Compiler/PolyCommitment.lean`); and the
 Fiat-Shamir SNARK's, generic over the polynomial IOP and the scheme (`Compiler/Snark.lean`), of
 which leanVM's are an instance. `snark/Snark.lean` proves `Theorems` for the compiled extractor
-(`Snark.theorems_hold`) with Lean's three axioms. `statement.tex` states each in mathematics, with
-what it does not give.
+(`Snark.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
@@ -23,7 +22,7 @@ namespace Snark.Statement
 /-- **The end theorems of leanVM**, for the extractor program, a cost-machine program
 (`CostMachine.lean`), named at every use, and of the polynomial IOP compiler and the Fiat-Shamir
 SNARK leanVM is an instance of. -/
-structure Theorems (leanVmKnowledgeExtractor : LeanVM.Cost.MachineProgram) : Prop where
+structure Theorems (leanVmKnowledgeExtractor : LeanVM.CostMachine.Program) : Prop where
   /-- leanVM is knowledge sound for the extractor the program computes (`LeanVm.lean`). -/
   leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
       (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)

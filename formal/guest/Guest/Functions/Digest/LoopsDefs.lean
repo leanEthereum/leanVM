@@ -14,8 +14,8 @@ public import Guest.Functions.Digest.Chain
 /-!
 # Loops with calls; range checks by evaluation: the checks
 
-The definitions of `Digest/Loops.lean` (`rcBoundOk`, `rcConstOk`, `splitLoopF`, `loopShapeF`,
-`loopPre`), apart from their proofs, which read the child claim lists' (`Digest/ChildList`): `main`'s
+The definitions of `Digest256/Loops.lean` (`rcBoundOk`, `rcConstOk`, `splitLoopF`, `loopShapeF`,
+`loopPre`), apart from their proofs, which read the child claim lists' (`Digest256/ChildList`): `main`'s
 proofs evaluate these checks, so they build beside the claim lists'.
 -/
 

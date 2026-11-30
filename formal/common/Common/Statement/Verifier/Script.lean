@@ -18,7 +18,7 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
-`2^height` positions (`Transcript::merkle`, `crates/verifier/src/transcript.rs`). -/
+`2^height` positions. -/
 abbrev Word : Type := ℕ → List K
 
 end LeanVM.Protocol.Compile
@@ -83,13 +83,12 @@ def sampleN : ℕ → Script (List E)
 def grindS : Script Unit := grind false (ret ())
 
 /-- Pass a proof of work of `bits` bits: nothing at `0` bits, as the verifier's
-`grindProofOfWork` and the Rust's `grind` (`crates/fiat_shamir_prover/src/lib.rs`). -/
+`grindProofOfWork`. -/
 def grindBits (bits : ℕ) : Script Unit := if bits = 0 then ret () else grindS
 
 /-- Pass a proof of work of `bits > 0` bits, then receive its challenge, which lies outside `K`
-(`grind_sample`, `crates/fiat_shamir_prover/src/transcript.rs`, with `usable` the challenge's
-second limb nonzero, as the Keccak GKR's `s` asks, `prove_layer` in `crates/keccak_gkr`); at
-`0` bits, which the Rust refuses, only the challenge. -/
+(`nonceUsable`: its second limb nonzero, as the Keccak GKR's `s` asks); at `0` bits, only the
+challenge. -/
 def grindSample (bits : ℕ) : Script E := if bits = 0 then sampleE else grind true sampleE
 
 /-- Commit a matrix. -/

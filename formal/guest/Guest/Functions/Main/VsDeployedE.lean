@@ -35,9 +35,9 @@ open LeanVM.Guest.Budget (deployedVsT)
 popping the child's hints, stream by stream, every node exact, given `VsKidsExact`. -/
 theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : FnId → ℕ} {cert : FnId → V → ℕ}
     (hrf : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (W : VsWordsOs fs)
-    {Bvk κ : ℕ} (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) (seed : Digest) (c : Child)
+    {Bvk κ : ℕ} (hκ : 16 ≤ κ) (hK : VsKidsExact fs cert κ W Bvk) (seed : Digest256) (c : Child)
     (sqE outE : ℕ) (Lin : Layout) (hok : VsChildOk bc seed c) (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
-    (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin) :
+    (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin (vsArgs seed c sqE outE) (Returns [])
       (fun rd t ↦ ((20 ≤ (childShape bc c).1 ∧ (childShape bc c).1 ≤ 30 ∧
         vsTsAny fs W Bvk (childShape bc c).1 (childShape bc c).2 t) ∧
@@ -52,7 +52,7 @@ theorem vs_completeRE {bc : List K} (hbl : bc.length = 2 ^ 23) {fs : FnId → �
 /-- **Each child's `verify_sub` call at the deployed instance, exact at every node**, within
 `vsBoundAt Count.vsWordsOs vkBound` at its announced stack log and rate, by a tree of `deployedVsT` popping its hints,
 given `VsKidsExact` at `BytecodeLevel.fs`. -/
-theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+theorem verifySubGoalsTBR_deployedE {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
     (hK : VsKidsExact LeanVM.Guest.BytecodeLevel.fs LeanVM.Guest.BytecodeLevel.cert 16 LeanVM.Guest.Count.vsWordsOs vkBound)
     (hr : NodeRelation bytecode seed s w) (hok : ChildrenOk bytecode seed w) :
     VerifySubGoalsTBR LeanVM.Guest.BytecodeLevel.fs LeanVM.Guest.BytecodeLevel.cert 0 seed s w
@@ -65,7 +65,7 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
   set outE := hP LeanVM.Guest.BytecodeLevel.fs 0 seed s w 6 + 24 * c with hout
   have h := vs_completeRE bytecode_length LeanVM.Guest.BytecodeLevel.runsFit LeanVM.Guest.BytecodeLevel.runsConsec
     LeanVM.Guest.Count.vsWordsOs le_rfl hK seed w.children[c] e outE
-    (vsExpLin e ++ [(outE, DeferredBytecodeClaim.cells w.children[c].freshClaim)])
+    (vsExpLin e ++ [(outE, BytecodeClaim.cells w.children[c].freshClaim)])
     ⟨(hok _ hmem).stackLogAtLeastMinimum, (hok _ hmem).streamWithinCap,
       (hok _ hmem).verifies, (hok _ hmem).capsAgree⟩
     (fun q hq => List.mem_append_left _ hq) (List.mem_append_right _ (List.mem_singleton_self _))
@@ -79,8 +79,8 @@ theorem verifySubGoalsTBR_deployedE {seed : Digest} {s : NodeStatement} {w : Nod
         have := ht.1.1.1; have := ht.1.1.2.1; unfold Functions.Whir.minOpenLog Functions.Whir.openArms; omega, ht.1.1⟩, by
       rw [pvH, List.getElem?_eq_getElem hc, Option.map_some, Option.getD_some]; exact ht.1.2⟩, ht.2⟩
   have hbc := bytecode_length
-  have hlen : ∀ a ∈ w.children, (DeferredBytecodeClaim.cells a.freshClaim).length = 24 := fun a ha => by
-    simp [DeferredBytecodeClaim.cells, (kid_shapes hbc hr a ha).1, bytecodeVars]
+  have hlen : ∀ a ∈ w.children, (BytecodeClaim.cells a.freshClaim).length = 24 := fun a ha => by
+    simp [BytecodeClaim.cells, (kid_shapes hbc hr a ha).1, bytecodeVars]
   have e1 : (hm LeanVM.Guest.BytecodeLevel.fs 0 seed s w).et = ofK (addressOfIndex e) := gen_pow_eq_ofK _
   have e3 : (hm LeanVM.Guest.BytecodeLevel.fs 0 seed s w).a400 * gen ^ (24 * c) = ofK (addressOfIndex outE) := by
     rw [hout, ← gen_pow_eq_ofK, pow_add]; rfl

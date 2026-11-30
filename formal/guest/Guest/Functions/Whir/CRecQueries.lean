@@ -33,7 +33,7 @@ variable {α : Type}
 def stepQ (s : ℕ × List (ℕ × Opening)) : ℕ × List ℕ := (s.1, s.2.map Prod.fst)
 
 /-- Recorded queries with their commitments' heights at the roots `R`. -/
-def heightsAt (R : List (Digest × ℕ × ℕ)) (Q : List (ℕ × List ℕ)) : List (ℕ × List ℕ) :=
+def heightsAt (R : List (Digest256 × ℕ × ℕ)) (Q : List (ℕ × List ℕ)) : List (ℕ × List ℕ) :=
   Q.map fun q => ((R[q.1]?.map (·.2.1)).getD 0, q.2)
 
 /-- **What `recordQueries` records on a run of `p` from `st` to `(a, st')`.** -/
@@ -123,7 +123,7 @@ theorem runId_recordQueries : ∀ (p : VerifierProgram α) (st : VerifierProgram
         · exact absurd h (by rintro ⟨⟩)
 
 /-- **A child's queries are its deferring verifier's query steps**, on an accepting run. -/
-theorem childQueries_eq {bytecode : List K} {seed : Digest} {c : Child} {a : Bool}
+theorem childQueries_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
     (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
       (Coverage.childVerifierStart seed c) = some (a, st')) :
@@ -154,7 +154,7 @@ theorem merkleHints_steps : ∀ (first : Bool) (steps : List (ℕ × List (ℕ �
 
 
 /-- **A child's Merkle hints are its query steps' levels**, on an accepting run. -/
-theorem childMerkleHints_eq {bytecode : List K} {seed : Digest} {c : Child} {a : Bool}
+theorem childMerkleHints_eq {bytecode : List K} {seed : Digest256} {c : Child} {a : Bool}
     {st' : VerifierProgramState}
     (h : runId (deferringVerifierProgram c.freshClaim bytecode (statementDigest seed c.statement))
       (Coverage.childVerifierStart seed c) = some (a, st')) :

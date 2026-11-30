@@ -29,7 +29,7 @@ structure LvAt where
   level : Whir.Level
   s : WhirState
   cap : List E
-  R : List (Digest × ℕ × ℕ)
+  R : List (Digest256 × ℕ × ℕ)
   xs : List E
   os : List (List Opening)
   d : LvD
@@ -68,7 +68,7 @@ def qs : List ℕ := match L.d with
 end LvAt
 
 /-- **The levels of a run, in order.** -/
-def lvsAt (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest × ℕ × ℕ) → List E →
+def lvsAt (logN : ℕ) : ℕ → List Whir.Level → WhirState → List E → List (Digest256 × ℕ × ℕ) → List E →
     List (List Opening) → List LvD → List LvAt
   | _, [level], s, cap, R, xs, os, [LvD.fin rw W] => [⟨level, s, cap, R, xs, os, .fin rw W⟩]
   | index, level :: next :: rest, s, cap, R, xs, os, LvD.next rw W :: ds =>
@@ -103,7 +103,7 @@ def LvAt.FinStep (logN lane index : ℕ) (L : LvAt) (w : WhirEnd) : Prop :=
 
 /-- What `lvsAt_run` gives. -/
 structure LvsAtRun (logN lane index : ℕ) (levels : List Whir.Level) (s : WhirState) (cap : List E)
-    (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+    (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
     (L : List LvAt) : Prop where
   len : L.length = levels.length
   level : ∀ i < L.length, levels[i]? = some (L.getD i default).level
@@ -118,7 +118,7 @@ theorem drop_words {rw ws xs' : List E} : (rw ++ ws ++ xs').drop (rw.length + ws
 /-- **The levels of a run, indexed.** -/
 theorem lvsAt_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD), LvsRunD logN lane index levels s cap R xs os w ds →
       LvsAtRun logN lane index levels s cap R xs os w (lvsAt logN index levels s cap R xs os ds)
   | [level], index, s, cap, R, xs, os, w, [LvD.fin rw W], hD => by

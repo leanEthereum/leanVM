@@ -91,7 +91,7 @@ theorem main_every {m : MainIn} {p : MainPredsR} {rd : Reader} {σ : Val} {bufs 
 
 /-! ## The callees with computed hints -/
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`MainGoalsRR`'s fields still given in E form**: `main_loop2` (free, its whole-body check too heavy),

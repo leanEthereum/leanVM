@@ -13,7 +13,7 @@ sizes (memory `2^16`, the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two
 
 * The seed and the sponge: the first two steps of the program (`readAnnouncedSizes`, `commitStack`)
   and five challenges, in the compiled reading, give the challenges and the sponge state the
-  verifier's `Transcript` gives on the same stream after `next_scalars(8)`, `Digest::from_halves`
+  verifier's `Transcript` gives on the same stream after `next_scalars(8)`, `Digest256::from_halves`
   of `next_scalars(2)` and `samples(5)` (the verifier; a
   driver of the port's scratch ran it at `afe891a73`, and nothing these steps read changed since). This binds the IV's preimage (the version tag, then the
   bytecode), the seed permutation of the IV and the public input, the duplex absorbs with their
@@ -43,7 +43,7 @@ def fe (i : ℕ) : E := e (fw i 0) (fw i 1)
 def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
 
 /-- The public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest :=
+def samplePublicInput : Digest256 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
 /-- The sample row counts: `xor, mul, set, deref, jump, keccak`. -/

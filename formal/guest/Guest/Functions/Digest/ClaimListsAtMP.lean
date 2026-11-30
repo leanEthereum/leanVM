@@ -69,7 +69,7 @@ def ccTsP (mono : Bool) (n : ℕ) (rd : Reader) (ls wp : List Pop) : List (Tree 
 /-- **The nonempty list placed on either arm, with its pops**: its callees' trees popping `ls`, `wp` on each
 memory, its tree pops `ls`, the hint, `wp`. -/
 theorem cc_nonemptyMP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lin : Main.Layout}
-    {eP rg L n : ℕ} {base : E} {D : Digest} (hn0 : n ≠ 0) (hn : n < claimBig * bigFramesCap)
+    {eP rg L n : ℕ} {base : E} {D : Digest256} (hn0 : n ≠ 0) (hn : n < claimBig * bigFramesCap)
     {mono : Bool} {h : E} (hm : mono = true → h = gen)
     (ha : mono = false → h + word 2 0 ≠ 0 ∧ IsInK (h + word 2 0))
     {P : ℕ → Prop} (fp : ℕ) {ls wp : List Pop}

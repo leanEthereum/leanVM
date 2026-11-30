@@ -109,7 +109,7 @@ theorem vs_rets {rd : Reader} {args : List E} (hl : args.length = 6) (gw : E × 
 /-! ## The honest valuation's values -/
 
 /-- **What the honest valuation gives the frames' arguments** on an honest child. -/
-structure VsHonVals {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+structure VsHonVals {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
     (bs : List ℕ) (sqE outE : ℕ) (outs : List (List E × Main.Layout)) (σ : Val) : Prop where
   e61 : σ (.n (val% «verify_sub» "x@8")) = eOfNat S.rate
   e27 : σ (.n (val% «verify_sub» "x@1")) = eOfNat S.logMem
@@ -195,7 +195,7 @@ end
 /-! ## The honest valuation's values on an honest child -/
 
 /-- **The honest valuation's values.** -/
-theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
@@ -398,7 +398,7 @@ theorem vs_squeezeN_capLen : ∀ (n : ℕ) (s : Fs), s.cap.length = 5 → (s.squ
   | n + 1, s, _ => vs_squeezeN_capLen n s.squeeze.2 (by simp [Fs.squeeze, capOf])
 
 /-- **The frames match the callees** on an honest child. -/
-theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) {sqE outE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) : VsCallsMatch S sqE outE Lin := by
   intro b outs O rd hB hL

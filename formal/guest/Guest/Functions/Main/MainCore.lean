@@ -48,7 +48,7 @@ structure MainIn where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest
+  seed : Digest256
   et : E
   a77 : E
   a80 : E
@@ -60,11 +60,11 @@ structure MainIn where
   a406 : E
   a409 : E
   a417 : E
-  xd : Digest
-  sd : Digest
-  sdg : Digest
+  xd : Digest256
+  sd : Digest256
+  sdg : Digest256
   daR : List E
-  dap : Digest
+  dap : Digest256
   leaf : E
 
 /-- The counts of `meta`. -/

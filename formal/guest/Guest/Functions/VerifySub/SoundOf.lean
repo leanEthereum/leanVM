@@ -60,7 +60,7 @@ theorem runsTo_require_true {c : Prop} [Decidable c] (h : c) (s : Fs) :
 `whirOpen` on the batched target and the terminal's check. -/
 theorem runsWith_stacked {m lir : ℕ} {claims : List StackClaim} (hlen : claims.length ≤ 512)
     {s s1 s2 : Fs} {lam : E} (hs : s.squeeze = (lam, s1)) {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest × ℕ × ℕ)} {w : Whir.WhirEnd}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {w : Whir.WhirEnd}
     (hW : Whir.RunsWith (Whir.whirOpen m lir (dot (powers lam claims.length) (claims.map (·.2))))
       s1 xs os roots w s2 roots')
     (hacc : w.Accepts fun x ↦ dot (powers lam claims.length) (claims.map fun c ↦ c.1 x)) :
@@ -352,7 +352,7 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
   have hrL := F.hrL
   have htake : (F.r.2.1.take 19).length = 19 := by rw [List.length_take]; omega
   have hcells : ReadsAt L.read (σ (.n (val% «verify_sub» "defer_out")))
-      (Node.DeferredBytecodeClaim.cells (⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩ : BytecodeClaim)) := by
+      (Protocol.Verifier.BytecodeClaim.cells (⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩ : BytecodeClaim)) := by
     show ReadsAt L.read (σ (.n (val% «verify_sub» "defer_out"))) (F.bus.bytecodePoint ++ [σ (.n (val% «verify_sub» "bc_value"))])
     rw [F.hbp]
     refine readsAt_append.2 ⟨readsAt_append.2 ⟨fun k hk ↦ ?_, fun k hk ↦ ?_⟩, fun k hk ↦ ?_⟩

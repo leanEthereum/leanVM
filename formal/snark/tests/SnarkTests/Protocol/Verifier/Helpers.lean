@@ -84,7 +84,7 @@ example : stackHeightLE (costHeight - 1) 30 ((Whir.ladder 30 4).getD []) = false
 example : gkrCost 36 0 = gkrBound := by decide
 
 /-- The seed has `1` hash, the IV's. -/
-example (bytecode : List K) (publicInput : Digest) :
+example (bytecode : List K) (publicInput : Digest256) :
     (leanVmSeed bytecode publicInput).hs.length = 1 := rfl
 
 /-! ## An executed run -/
@@ -100,7 +100,7 @@ def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
 def sampleBytecode : List K := (List.range 32).map fun i ↦ K.ofBits (fw i 9)
 
 /-- The public input. -/
-def samplePublicInput : Digest := Vector.ofFn fun j : Fin 4 ↦ (fw j 10).toUInt64
+def samplePublicInput : Digest256 := Vector.ofFn fun j : Fin 4 ↦ (fw j 10).toUInt64
 
 /-- The sizes (memory `2^16`, small tables, rate `4`), two root halves, then `n` scalars. -/
 def stream (n : ℕ) : List E :=
@@ -109,7 +109,7 @@ def stream (n : ℕ) : List E :=
     (List.range n).map fun k ↦ e (fw (10 + k) 0) (fw (10 + k) 1)
 
 /-- Keccak-256, counting its calls. -/
-def countingHash (x : Bytes) : StateM ℕ Digest := do
+def countingHash (x : Bytes) : StateM ℕ Digest256 := do
   modify (· + 1)
   return keccak256 x
 
@@ -275,7 +275,7 @@ def busProbe (frameworkLogRows : List ℕ) (blocks : List BusBlock) : ℕ × Lis
   (bl.depth, (bl.framework ++ bl.tables).map fun q ↦ (q.variableCount, q.index))
 
 /-- The sample public input: the 32 bytes `fw(i, 10) mod 256`. -/
-def samplePublicInput : Digest :=
+def samplePublicInput : Digest256 :=
   digestOfBytes ((List.range 32).map fun i ↦ (fw i 10 % 256).toUInt8)
 
 /-- The `n` bytes `fw(i, 15) mod 256`, hashed across Keccak-256's block boundary. -/
@@ -953,7 +953,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
      0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f, 0x1ba84b3e3750,
      0xad0c9f715a1, 0x64fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
 
-#guard (carrylessInputs.map fun (a, b) ↦ LeanVM.Cost.carryless a b) =
+#guard (carrylessInputs.map fun (a, b) ↦ LeanVM.CostMachine.carryless a b) =
     [0xbee80b8, 0x5d073452, 0x436b037e, 0x18ea27ac]
 
 #guard (keccakConstants) =

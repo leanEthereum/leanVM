@@ -25,7 +25,7 @@ open LeanVM.Guest.Functions (CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_o
 
 @[expose] public section
 
-variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement}
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement}
   {w : NodeWitness} {bytecode : List K}
 
 /-- **`main_loop2` on an honest run, by trees popping its iterations' entries.** -/

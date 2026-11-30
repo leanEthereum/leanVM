@@ -50,7 +50,7 @@ open LeanVM.Node
 /-- **A grind of `bits ≠ 0`, read back**: the nonce, its proof of work, and the challenge it
 grounds. -/
 theorem vi_grind {bits : ℕ} (hb : bits ≠ 0) {s : Fs} {zs : List E} {os : List (List Opening)}
-    {R : List (Digest × ℕ × ℕ)} {u : Unit} {st' : Tables.TSt}
+    {R : List (Digest256 × ℕ × ℕ)} {u : Unit} {st' : Tables.TSt}
     (h : Tables.runT (VerifierProgram.grindProofOfWork bits) ⟨s, none, zs, os, R⟩ =
       some (u, st')) :
     ∃ n zs', zs = n :: zs' ∧ s.GrindOk bits n ∧
@@ -69,7 +69,7 @@ theorem vi_grind {bits : ℕ} (hb : bits ≠ 0) {s : Fs} {zs : List E} {os : Lis
 
 /-- **`m + 1` samples after a grind**: the grounded challenge, then `m` squeezes. -/
 theorem vi_sampleNG (m : ℕ) (s : Fs) (c : E) (zs : List E) (os : List (List Opening))
-    (R : List (Digest × ℕ × ℕ)) :
+    (R : List (Digest256 × ℕ × ℕ)) :
     Tables.runT (VerifierProgram.sampleChallenges (m + 1)) ⟨s, some c, zs, os, R⟩ =
       some (c :: (s.squeezeN m).1, ⟨(s.squeezeN m).2, none, zs, os, R⟩) := by
   simp only [VerifierProgram.sampleChallenges, prog_bind_eq, Tables.runT_bind]
@@ -90,12 +90,12 @@ theorem fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.cap, []⟩ := by
   cases s; simp only at h; simp [h]
 
 /-- The seed's sponge is carried. -/
-theorem seedFs_carries (seed pi : Digest) : ∃ sp, (seedFs seed pi).Carries sp :=
+theorem seedFs_carries (seed pi : Digest256) : ∃ sp, (seedFs seed pi).Carries sp :=
   ⟨⟨keccakF1600 (seedInput seed pi), [], none⟩, rfl, rfl, rfl⟩
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-! ## The carried sponges -/
 

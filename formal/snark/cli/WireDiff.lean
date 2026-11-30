@@ -94,8 +94,8 @@ def vectorProof : Proof :=
   let rows : List (List K) :=
     [[0, 0, 1], [0, 2, 3], [0, 0, 4], [0, 5, 0]].map (·.map fun w ↦ K.ofLane (UInt64.ofNat w))
   let row (q : ℕ) : List K := rows.getD q []
-  let leaf (q : ℕ) : Digest := keccak256 ((row q).flatMap K.toBytes)
-  let node : ℕ → ℕ → Digest
+  let leaf (q : ℕ) : Digest256 := keccak256 ((row q).flatMap K.toBytes)
+  let node : ℕ → ℕ → Digest256
     | 0, i => leaf i
     | _, i => keccak256 (digestBytes (leaf (2 * i)) ++ digestBytes (leaf (2 * i + 1)))
   let path (q : ℕ) : Opening :=

@@ -66,7 +66,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumeration of `Digest` must never be unfolded by unification. -/
+/- The enumeration of `Digest256` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
 /-! ## Good statements -/
@@ -577,7 +577,7 @@ theorem anyCert_bound (hS : StackedOpeningSoundWith thr listMax ext) (h : List E
 /-! ## Accepted runs -/
 
 /-- The seeded verifier of a program that fails never accepts. -/
-theorem not_verify_fail {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState}
+theorem not_verify_fail {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState}
     {σ : Seed} {π : Proof} : Rom.verify H F σ VerifierProgram.fail π ≠ some true := by
   intro hv
   obtain ⟨_, _, _, hx⟩ := xrun_of_verify hv
@@ -585,7 +585,7 @@ theorem not_verify_fail {H : Bytes → Option Digest} {F : KeccakState → Optio
 
 /-- **An accepted proof is doomed right after the stack's root.** -/
 theorem doomedRun (hS : StackedOpeningSoundWith thr listMax ext) {x : Statement} (hx : Good x)
-    {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState} {π : Proof}
+    {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {π : Proof}
     (hv : Rom.verify H F (seed x) (program x) π = some true) :
     ∃ h₀, h₀ <+: extractedHistory H F (seed x) (program x) π ∧ Boundary h₀ ∧
       (stmtCert hS x).D h₀ := by

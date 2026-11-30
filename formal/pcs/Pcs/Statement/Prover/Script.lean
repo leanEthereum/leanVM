@@ -23,7 +23,7 @@ def wire : Option E → List E → List E
   | some _, c => c.drop 1
 
 /-- The grind after a round polynomial of these coefficients in the round's mode, for its degree,
-the equality factor included (`add_round_poly`, `crates/fiat_shamir_prover/src/transcript.rs`). -/
+the equality factor included. -/
 def roundGrind (mode : Option E) (c : List E) : ℕ :=
   grindingBits (c.length - 1 + if mode.isSome then 1 else 0)
 

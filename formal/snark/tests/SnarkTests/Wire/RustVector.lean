@@ -30,13 +30,13 @@ open LeanVM.Protocol.Compile
 def rows : List (List K) := [[0, 0, 1], [0, 2, 3], [0, 0, 4], [0, 5, 0]].map (·.map K.ofBits)
 
 /-- `hash_leaf` (`crates/verifier/src/merkle.rs`): Keccak-256 of the words' bytes. -/
-def hashWords (words : List K) : Digest := keccak256 (words.flatMap K.toBytes)
+def hashWords (words : List K) : Digest256 := keccak256 (words.flatMap K.toBytes)
 
 /-- `hash_pair`: Keccak-256 of the two digests' bytes. -/
-def hashPair (left right : Digest) : Digest := keccak256 (digestBytes left ++ digestBytes right)
+def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
 
 /-- The test's `node level i`: the leaf's digest at level `0`, the parent of two leaves above. -/
-def node : ℕ → ℕ → Digest
+def node : ℕ → ℕ → Digest256
   | 0, i => hashWords (rows.getD i [])
   | _, i => hashPair (hashWords (rows.getD (2 * i) [])) (hashWords (rows.getD (2 * i + 1) []))
 
@@ -49,7 +49,7 @@ def proof : Proof :=
   ⟨[E.ofLimbs (K.ofBits 1) (K.ofBits 2)], [[3, 1, 3].map opening]⟩
 
 /-- A proof's fields, comparable. -/
-def fields (p : Proof) : List (List UInt8) × List (List (ℕ × List K × List Digest)) :=
+def fields (p : Proof) : List (List UInt8) × List (List (ℕ × List K × List Digest256)) :=
   (p.stream.map E.toBytes, p.openings.map (·.map fun o ↦ (o.leafIndex, o.leaf, o.path)))
 
 /-- Decoding with Keccak-256 over Keccak-f[1600], as the deployed verifier does. -/

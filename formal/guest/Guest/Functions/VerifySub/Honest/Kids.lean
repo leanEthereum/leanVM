@@ -70,7 +70,7 @@ def vsChunks : List ℕ → List E → List (List E)
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 /-! ## The honest values -/
 

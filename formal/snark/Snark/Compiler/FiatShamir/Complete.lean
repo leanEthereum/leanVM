@@ -95,7 +95,7 @@ end Argument
 
 section Empty
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest)
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
   (F : KeccakState → m KeccakState)
 
 /-- **No program reading first accepts the empty proof**: it rejects, with no call. -/

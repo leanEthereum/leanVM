@@ -31,10 +31,10 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 
 @[expose] public section
 
-variable (H : Bytes → Id Digest)
+variable (H : Bytes → Id Digest256)
 
 /-- **An opening `openOne` accepts has the commitment's shape.** -/
-theorem openOne_shape {root : Digest} {height width q : ℕ} {o : Opening}
+theorem openOne_shape {root : Digest256} {height width q : ℕ} {o : Opening}
     (h : Id.run (openOneWithHash (m := Id) H root height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height := by
   by_contra hs
@@ -42,7 +42,7 @@ theorem openOne_shape {root : Digest} {height width q : ℕ} {o : Opening}
   exact Bool.false_ne_true h
 
 /-- `openAll` consumes one opening per position. -/
-theorem openAll_length {root : Digest} {height width : ℕ} :
+theorem openAll_length {root : Digest256} {height width : ℕ} :
     ∀ (ps : List ℕ) (os : List Opening) (rows : List (List K)) (rest : List Opening),
       Id.run (openAllWithHash (m := Id) H root height width ps os) = some (rows, rest) →
         os.length = ps.length + rest.length ∧ rows = (os.take ps.length).map (·.leaf)
@@ -66,7 +66,7 @@ theorem openAll_length {root : Digest} {height width : ℕ} :
     · simp [pure] at h
 
 /-- `openAll` accepts at each position the opening at the same index. -/
-theorem openAll_openOne {root : Digest} {height width : ℕ} :
+theorem openAll_openOne {root : Digest256} {height width : ℕ} :
     ∀ (ps : List ℕ) (os : List Opening) (rows : List (List K)) (rest : List Opening),
       Id.run (openAllWithHash (m := Id) H root height width ps os) = some (rows, rest) →
         ∀ k (hk : k < ps.length) (ho : k < os.length),
@@ -88,7 +88,7 @@ theorem openAll_openOne {root : Digest} {height width : ℕ} :
 
 /-- **A phase `openAll` opens entirely, of the shape and at the queries' positions, is opened by
 `openPhase`**, with the same leaves. -/
-theorem openPhase_of_openAll {root : Digest} {height width : ℕ} {ps : List ℕ}
+theorem openPhase_of_openAll {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)} {rest : List Opening}
     (hshape : ∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height)
     (hidx : phase.map Opening.leafIndex = ps)
@@ -103,7 +103,7 @@ theorem openPhase_of_openAll {root : Digest} {height width : ℕ} {ps : List ℕ
 
 /-- **A phase at the queries' positions whose every opening `openOne` accepts at its query** gives
 its leaves. -/
-theorem openPhase_eq_leaves {root : Digest} {height width : ℕ} {ps : List ℕ}
+theorem openPhase_eq_leaves {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} (hl : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
       Id.run (openOneWithHash (m := Id) H root height width ps[k] phase[k]) = true)
@@ -133,7 +133,7 @@ theorem openPhase_eq_leaves {root : Digest} {height width : ℕ} {ps : List ℕ}
 
 /-- **What an accepted phase is**: of the shape, at the queries' positions, opened by `openAll`
 with nothing left. -/
-theorem openPhase_some {root : Digest} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
+theorem openPhase_some {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
     (h : Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows) :
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧

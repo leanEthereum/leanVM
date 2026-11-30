@@ -99,7 +99,7 @@ theorem reads_tablePhase' (layout : Layout) (hh : ∀ h ∈ layout.tableLogHeigh
 binding. -/
 theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Child.Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
-    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest) (weights : List E) (beta : E)
+    (hh : ∀ h ∈ layout.tableLogHeights, h ≤ 30) (publicInput : Digest256) (weights : List E) (beta : E)
     (point treeValues : List E) :
     Child.Reads (Tables.tablesSeg ev layout publicInput weights beta point treeValues)
       (busRestReads + Child.tableReads) fun _ ↦ True := by

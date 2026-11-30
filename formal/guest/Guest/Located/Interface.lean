@@ -66,7 +66,7 @@ def MainSoundV (bytecode : List K) (W : Val → Reader → FrameMap → NodeWitn
   bytecode.length = 2 ^ bytecodeVars →
   ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
     CallRel.Le C (coreProgram.Rel rd) →
-  ∀ (D : Digest) (σ : Val), LoadHolds rd 1 0 (digestHalves D).1 →
+  ∀ (D : Digest256) (σ : Val), LoadHolds rd 1 0 (digestHalves D).1 →
     LoadHolds rd 1 1 (digestHalves D).2 →
     Stmt.HoldsList C rd σ Data.core0.body False (fun rs => rs = []) →
       statementDigest (decSeed σ) (decStmt σ rd) = D ∧

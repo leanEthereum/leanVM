@@ -31,7 +31,7 @@ open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash LeanVM.Protoco
 open scoped ENNReal
 
 /-- The verifier's program reads first. -/
-theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest) :
+theorem leanVmProgram_read (bytecode : List K) (publicInput : Digest256) :
     ∃ k, leanVmVerifierProgram bytecode publicInput = VerifierProgram.read k :=
   ⟨_, rfl⟩
 
@@ -81,7 +81,7 @@ theorem widths_of_widthsLE {W : ℕ} {α : Type} {p : VerifierProgram α} (hp : 
 height `costHeight` (`costLE_leanVmProgram`), widths at most `128` (`widthsLE_leanVmProgram`), a
 challenge after every proof of work (`grindThenSample_leanVmProgram`), and proofs of work of at
 most `27` bits (`moves_leanVm_twentySeven`). -/
-theorem resources_leanVmProgram (prog : LeanIsaProgram) (publicInput : Digest) :
+theorem resources_leanVmProgram (prog : LeanIsaProgram) (publicInput : Digest256) :
     Resources (leanVmVerifierProgram (bytecodeWords prog) publicInput) costHeight leanVmCost 27 where
   cost := costLE_leanVmProgram _ _
   widths := widths_of_widthsLE (Rpm.widthsLE_leanVmProgram _ _)

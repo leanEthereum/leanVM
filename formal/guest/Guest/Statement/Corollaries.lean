@@ -29,44 +29,43 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 /-- **The decoding `decoding` explains the statement `statement`**: it is the deployed seed,
 `statement` and a witness holding `statement`; or the decoded seed and statement, with the deployed
 seed and `statement`, give a Keccak-256 collision among the candidates. -/
-def ExplainsStatement (guest : LeanIsaProgram) (statement : NodeStatement)
-    (decoding : SeedStatementAndWitness) : Prop :=
-  (decoding.seed = deployedSeed guest ∧ decoding.statement = statement ∧
-      NodeRelation (bytecodeWords guest) (deployedSeed guest) statement decoding.witness) ∨
-    HasCollision
-      (collisionCandidates decoding.seed decoding.statement (deployedSeed guest) statement)
+def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :=
+  (decoding.seed = deployedSeed Guest.guestProgram ∧ decoding.statement = statement ∧
+      NodeRelation (bytecodeWords Guest.guestProgram) (deployedSeed Guest.guestProgram) statement
+        decoding.witness) ∨
+    ∃ p ∈ collisionCandidates decoding.seed decoding.statement (deployedSeed Guest.guestProgram)
+      statement, Collides p.1 p.2
 
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
 `LeanVm.lean`, the adversary, querying `π` and `π⁻¹`, outputs a proof. The event: the verifier
-accepts it as a proof of `guest` on the digest, under the deployed seed, of a statement `statement`
-whose deferred claim holds of the guest program's bytecode (`DeferredBytecodeClaim.HoldsWithShape`, as the
-deployed outer verifier checks by recomputing it), and yet the execution the knowledge extractor
-`extractor` reads off the adversary's transcript and the proof does not explain `statement`: no
-execution is extracted, or the decoder program `guestWitnessDecoder`, run on it within its budget
-(`LeanVmGuest.lean`), outputs the encoding of no decoding that explains `statement`
-(`ExplainsStatement`). It composes `KnowledgeSoundness`, `GuestKnowledgeSoundness` and
-`StatementDigestBinds`; its probability is at most the bound of `KnowledgeSoundness`,
-`(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, for `Q` queries to `π`, `π⁻¹`. The
-digest, the seed and the collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks
-meet here). -/
-def AggregateSound (guest : LeanIsaProgram) (guestWitnessDecoder : LeanVM.Cost.MachineProgram)
+accepts it as a proof of the guest program on the digest, under the deployed seed, of a statement
+`statement` whose deferred claim holds of the guest program's bytecode
+(`BytecodeClaim.HoldsWithShape`, as the deployed outer verifier checks by recomputing it), and yet
+the execution the knowledge extractor `extractor` reads off the adversary's transcript and the
+proof does not explain `statement`: no execution is extracted, or the decoder program
+`guestWitnessDecoder`, run on it within its budget (`LeanVmGuest.lean`), outputs the encoding of no
+decoding that explains `statement` (`ExplainsStatement`). It composes `KnowledgeSoundness`,
+`GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
+`knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the seed and the
+collisions are of the deployed Keccak-256. -/
+def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[∃ statement : NodeStatement,
-      outcome.accepted ∧ outcome.program = guest ∧
-      publicInputDigest outcome.input = statementDigest (deployedSeed guest) statement ∧
-      statement.deferredClaim.HoldsWithShape (bytecodeWords guest) ∧
-      ¬ ∃ execution, ∃ decoding : SeedStatementAndWitness,
+      outcome.accepted ∧ outcome.program = Guest.guestProgram ∧
+      publicInputDigest outcome.input =
+        statementDigest (deployedSeed Guest.guestProgram) statement ∧
+      statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
+      ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-        Cost.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Cost.encodeGuestWitnessDecoderInput outcome.program execution) =
-            some (Cost.encodeValue decoding) ∧
-        ExplainsStatement guest statement decoding] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+            some (CostMachine.encode decoding) ∧
+        ExplainsStatement statement decoding] ≤
+      knowledgeSoundnessBound Q
 
 end LeanVM.Node
 
@@ -90,11 +89,8 @@ def GuestProverComplete : Prop :=
     DeployedLimits statement witness →
     (∀ ρ : ℕ, 1 ≤ ρ ∧ ρ ≤ 4 →
       let input := PublicInput.ofDigest (statementDigest (deployedSeed guestProgram) statement)
-      Pr{let accepted ← Common.runWithRandomPermutation (do
-          match ← guestProve Common.queryPermutation guestProgram statement witness ρ
-              (2 ^ 35) with
-          | none => pure false
-          | some proof => leanVmVerifier Common.queryPermutation guestProgram input proof)}[
+      Pr{let accepted ← completenessExperiment guestProgram input
+          (guestProve Common.queryPermutation guestProgram statement witness ρ (2 ^ 35))}[
           accepted = false] ≤ (2 : ℝ≥0∞)⁻¹ ^ 256) ∨
     ∃ child ∈ witness.children, OpeningsCollide child.proof
 
@@ -105,14 +101,14 @@ namespace Guest.Statement
 /-- **The corollaries**, each following from `Snark.Statement.Theorems` and `Theorems`, for the
 same extractor and decoder programs (two parameters of the same type: every use names them). -/
 structure Corollaries
-    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.Cost.MachineProgram) : Prop where
+    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
   /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed seed,
   `s`'s deferred claim holding, is explained by the execution the extractor program extracts (the
   decoder program outputs, on it, the encoding of that seed, `s` and a witness holding `s`) or by a
   Keccak-256 collision, except with the bound of `leanVmKnowledgeSoundness`: from
   `leanVmKnowledgeSoundness`, `guestKnowledgeSoundness` and `statementDigestBinds`. Claims held
   through children carry no knowledge of their own (`AggregateSound`). -/
-  aggregateSound : LeanVM.Node.AggregateSound LeanVM.Guest.guestProgram guestWitnessDecoder
+  aggregateSound : LeanVM.Node.AggregateSound guestWitnessDecoder
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
   /-- The guest's prover (`LeanVM.Guest.guestProve`), run on the statement and the witness of a
   node `guestExecutionComplete` covers, unless a child's proof exhibits a Keccak-256 collision,

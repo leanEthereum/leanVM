@@ -83,7 +83,8 @@ parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest
 parts_count=(count_gen count_vsos count_loops) targets_count=()
 parts_tables=(tables) targets_tables=(Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesT
   Guest.Memory.GuestCallees Isa.Generated)
-parts_decoder=(decoder) targets_decoder=(Guest.Glob Guest.Cost.Decoder.GuestTables)
+parts_decoder=(decoder) targets_decoder=(Guest.Glob Guest.DecoderTables.GuestTables
+  Guest.Sites.Inventory)
 
 part_export() {
   step "export: bytecode, source, programs (guest-export, from leanVM's sources)"
@@ -98,7 +99,9 @@ part_export() {
     fi
   fi
   cargo build --release --manifest-path scripts/guest-export/Cargo.toml
-  capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
+  DBG_DISASM="$tmp/disasm.txt" capped scripts/target/release/guest-export . ${check[@]+"${check[@]}"}
+  # The statement's code against the Rust compiler's own disassembly, independently of the exporter.
+  python3 -I scripts/guest-export/roundtrip.py . "$tmp/disasm.txt"
 }
 
 part_core_ir() {
@@ -307,10 +310,13 @@ part_decoder() {
   lakebuild Guest.Glob
   leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
   python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
-  lakebuild Guest.Cost.Decoder.GuestTables
+  lakebuild Guest.DecoderTables.GuestTables Guest.Sites.Inventory
   leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
-  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" ${check[@]+"${check[@]}"}
+  sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
+  sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
+  python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
+    --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
 selected=() started=

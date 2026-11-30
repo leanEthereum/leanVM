@@ -30,7 +30,7 @@ def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (P
     (w : NodeWitness) (q : MainPops) : MainPredsR :=
   ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **A tree predicate whose valid trees of `f` pop `ps rd`** on the memories the callee serves, the pops added to it. -/
@@ -61,10 +61,10 @@ structure MainPopsS (q : MainPops) : Prop where
 structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l3 : (hm fs fp seed s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp seed s w)
       ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),

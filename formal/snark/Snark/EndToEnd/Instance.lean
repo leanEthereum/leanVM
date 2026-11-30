@@ -178,7 +178,7 @@ theorem replayU_bind_ret (F : KeccakState → Option KeccakState) {α β : Type}
 
 /-- `verify_execution`'s body cut at the final polynomial is the compiled run up to the opening,
 then the cut opening. -/
-theorem veBodyCut_eq (D : NearDecoder) (pd : Digest) (layout : Verifier.Layout) (ρ : ℕ) :
+theorem veBodyCut_eq (D : NearDecoder) (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     EndToEnd.Sound.veBodyCut computedBytecodeValue pd layout ρ =
       (Compiler.openingClaims (leanVmPcs D)
         (EndToEnd.Sound.leanVmReduction EndToEnd.Sound.moves_computedBytecodeValue layout pd)
@@ -221,7 +221,7 @@ theorem leanVmCut_extract_bind (D : NearDecoder) (x : ProgramAndInput)
 
 /-- **The SNARK's extractor on answers is the agreement-set extractor.** -/
 theorem cutExtractOn_eq_extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : PublicInput)
-    (H : Bytes → Option Digest) (keys : List Bytes) (F : KeccakState → Option KeccakState)
+    (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (proof : Proof) :
     Compiler.cutExtractOn leanVmSeeding (leanVmPiop.cut (leanVmCut D))
         (fun x d words ↦ ((leanVmCut D).extract (leanVmPiop.stackLog x d.1) (leanVmPiop.rate x d.1)

@@ -73,7 +73,7 @@ theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} 
 
 /-- **`main`'s `da_verify`'s instructions** on its honest tree at the checked blob matrix: `dvA`,
 `dvR` per row and `dvP` per padded row. -/
-theorem dvNH_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+theorem dvNH_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
     (hr : NodeRelation bytecode seed s w) (hnd : (hm fs 0 seed s w).nd = 1) (rd : Reader) (t : Tree)
     (args rets : List E) (hnm : t.name = fn_idx% «da_verify») (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : hDvNH w t) :

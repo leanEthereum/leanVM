@@ -99,7 +99,7 @@ theorem guardK_soundC {C : CallRel} {σ : Val} {P : List Stmt} {gc : V} {f : FnI
   · exact absurd ha (by simp)
 
 /-- Trees agreeing on their `2^d` leaves have one root. -/
-theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest}, (∀ i < 2 ^ d, g i = g' i) → mRoot d g = mRoot d g'
+theorem mRoot_congr : ∀ (d : ℕ) {g g' : ℕ → Digest256}, (∀ i < 2 ^ d, g i = g' i) → mRoot d g = mRoot d g'
   | 0, g, g', h => by simp only [mRoot]; exact h 0 (by norm_num)
   | d + 1, g, g', h => by
     simp only [mRoot]
@@ -140,7 +140,7 @@ returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` op
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
-    ∃ (root : Digest) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
+    ∃ (root : Digest256) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
   have hok := dv_ok
   unfold dvOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hok

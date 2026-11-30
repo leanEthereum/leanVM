@@ -50,7 +50,7 @@ theorem subOf_sub {L : Main.Layout} {b : ℕ} {xs : List E} (h : SubOf L (b, xs)
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 theorem ctab_length : S.ctab.length = 64 := by
   rw [ChildSegs.ctab, ringCoefficients_length (by simp [S.rchs_length, ringMapWidth])
@@ -100,7 +100,7 @@ end ChildSegs
 
 /-- **`verify_tables` reads the caller's words, the own buffers and the GKR leaves**
 `verify_bus_gkr` returned. -/
-theorem kid9_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem kid9_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout))
     (h9 : Tables.VbgOut S.s4.cap (ptr (ChildSegs.cG (bases b (vsSizes))) * gen ^ S.xsG.length)
@@ -140,7 +140,7 @@ theorem kid9_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed 
   · exact Or.inr (Or.inl (own 10 (by norm_num)))
 
 /-- **`verify_keccak` reads the caller's words and the own buffers.** -/
-theorem kid10_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem kid10_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout)) :
     ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD 10 noKid pv).Lin,
@@ -189,7 +189,7 @@ theorem kid10_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed
 
 /-- **The terminal, entered, reads the caller's words, the own buffers and the buffers
 `certify_placement` and `open_stacked` returned.** -/
-theorem kid13_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem kid13_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b : ℕ) {sqE : ℕ} {Lin : Main.Layout}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (pv : List (List E × Main.Layout)) :
     ∀ q ∈ ((S.kids (bases b (vsSizes)) sqE).getD 13 noKid pv).Lin,

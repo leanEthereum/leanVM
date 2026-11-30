@@ -32,7 +32,7 @@ namespace KeccakHash
 
 /-- The digest of a Merkle node (`hash_pair`, `crates/verifier/src/merkle.rs`): Keccak-256 of
 the 64 bytes of its two children, left first. -/
-def hashPair (left right : Digest) : Digest := keccak256 (digestBytes left ++ digestBytes right)
+def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
 
 /-! ## Bytes -/
 
@@ -60,7 +60,7 @@ theorem wordBytes_injective : Function.Injective wordBytes := by
   norm_num at h0 h1 h2 h3 h4 h5 h6 h7 ha hb
   omega
 
-theorem digestBytes_length (d : Digest) : (digestBytes d).length = 32 := by
+theorem digestBytes_length (d : Digest256) : (digestBytes d).length = 32 := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => rfl
@@ -83,7 +83,7 @@ theorem digestBytes_injective : Function.Injective digestBytes := by
 /-! ## The digest encoding -/
 
 /-- Decoding the encoding of a digest gives the digest back. -/
-theorem digestOfScalars_digestScalars (d : Digest) : digestFromHalves (digestHalves d) = d := by
+theorem digestOfScalars_digestScalars (d : Digest256) : digestFromHalves (digestHalves d) = d := by
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => simp [digestFromHalves, digestHalves, limb_ofLimbs]

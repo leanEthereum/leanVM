@@ -130,12 +130,12 @@ its hinted cells from `ch` hold siblings, and the cap leaf and the flag are writ
 theorem oqWalk_sound {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd) {bp cap flags : V} {pr kN ch : ℕ}
     (hA : BlockOk rd σ (oqWalkT s bp cap flags pr kN ch))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
-    {leaf : Digest} {q : ℕ} (hleaf : (σ (.n kN), σ (.n (kN + 1))) = digestHalves leaf)
+    {leaf : Digest256} {q : ℕ} (hleaf : (σ (.n kN), σ (.n (kN + 1))) = digestHalves leaf)
     (hq : q < 2 ^ (s.pd + cd))
     (hwin : ∀ i v, LoadHolds rd (σ bp) i v → i < qwN (s.pd + cd) cd →
       v = gen ^ qwVal (s.pd + cd) cd q i) :
     (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (σ bp) i (gen ^ qwVal (s.pd + cd) cd q i)) ∧
-      ∃ sibs : List Digest, sibs.length = s.pd ∧ (∀ l < s.pd, SibAt σ ch l (sibs.getD l default)) ∧
+      ∃ sibs : List Digest256, sibs.length = s.pd ∧ (∀ l < s.pd, SibAt σ ch l (sibs.getD l default)) ∧
         LoadHolds rd (σ flags) (q / 2 ^ (s.pd + 1)) 1 ∧
         LoadHolds rd (σ cap) (2 * (q / 2 ^ s.pd)) (digestHalves (climbD leaf q sibs)).1 ∧
         LoadHolds rd (σ cap) (2 * (q / 2 ^ s.pd) + 1) (digestHalves (climbD leaf q sibs)).2 := by

@@ -11,6 +11,7 @@ public import Guest.Functions.Opening.WalkPath
 public import Guest.Functions.Opening.QueriesLeaf
 public import Guest.Functions.Opening.QueriesFlatC
 public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # One query, assembled (`opening_query`)

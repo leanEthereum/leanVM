@@ -247,7 +247,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 
 /-- **A level's start**: the guest's state against the Spec's. -/
 structure LvIn (rd : Reader) (σ : Val) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
-    (recs : List OsRec) (R : List (Digest × ℕ × ℕ)) (root : Digest) : Prop where
+    (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ)) (root : Digest256) : Prop where
   fs : st.fs.length = 5
   co : st.co ≤ 2
   pad : PadOk σ st.pad

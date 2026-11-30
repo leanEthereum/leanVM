@@ -130,7 +130,7 @@ theorem retOK_busColumns (layout : Verifier.Layout) :
 
 open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The public-input phase claims the memory columns only. -/
-theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest) :
+theorem retOK_publicColumns (layout : Verifier.Layout) (publicInput : Digest256) :
     RetOK (fun claims : List Verifier.ColumnClaim ↦ ∀ c ∈ claims, c.column < 6)
       (publicInputPhase layout publicInput) := by
   unfold publicInputPhase

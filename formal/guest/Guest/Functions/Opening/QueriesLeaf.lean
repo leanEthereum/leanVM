@@ -8,6 +8,7 @@ module
 
 public import Guest.Functions.Opening.QueriesRow
 public import Guest.AcceptableChild
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A query's leaf hash (`opening_query`)

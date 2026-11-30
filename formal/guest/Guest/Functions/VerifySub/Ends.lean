@@ -244,7 +244,7 @@ theorem endsClear_gkrPhase (depth : ℕ) : EndsClear (Tables.gkrPhase depth) := 
   ends
 
 theorem endsAny_tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (L : Layout)
-    (pi : Digest) (weights : List E) (beta : E) (point tv : List E) :
+    (pi : Digest256) (weights : List E) (beta : E) (point tv : List E) :
     EndsAny (Tables.tablesSeg ev L pi weights beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]

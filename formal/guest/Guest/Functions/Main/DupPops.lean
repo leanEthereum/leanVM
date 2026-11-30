@@ -176,7 +176,7 @@ theorem mfPops_table {α : Type} {cells : α → List E} (hc : ∀ x, (cells x).
   rw [List.getElem_append_right (by omega)]
   simp only [Nat.add_sub_cancel_left]
 
-variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness}
+variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest256} {s : NodeStatement} {w : NodeWitness}
 
 /-- **`main_loop0` pops the duplicate leanXMSS claims' cells** on a memory holding `main`'s words. -/
 theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nxd ≠ 0) {rd : Reader}

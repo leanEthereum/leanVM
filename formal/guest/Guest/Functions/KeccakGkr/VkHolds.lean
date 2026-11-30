@@ -155,7 +155,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
         ← h4115]
       exact hslR
   · -- the committed outputs' point at `z_vals`
-    rw [List.take_append_drop, readsAt_append, List.length_take, Nat.min_eq_left hchiL]
+    rw [readsAt_append, List.length_take, Nat.min_eq_left hchiL]
     refine ⟨fun k hk ↦ ?_, hslotO⟩
     simp only [List.length_take] at hk
     rw [List.getElem_take]
@@ -189,7 +189,7 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     rw [List.getElem_map, List.getElem_range]
     exact hslL z hz
   · -- the lengths
-    simp only [List.length_append, List.length_take, List.length_drop, hslotOL, qkeccakSlotBits_eq']
+    simp only [List.length_append, List.length_take, hslotOL, qkeccakSlotBits_eq']
     omega
   · simp only [List.length_append, List.length_take, hlowL, hptL, hslotIL, qkeccakSlotBits_eq']
     omega

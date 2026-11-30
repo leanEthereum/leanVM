@@ -106,7 +106,7 @@ variable {X : Type} {W : X → Type} {D : Type} {σ : Seeding X}
 
 /-- **The extractor is monotone in its permutation answers**: answers that extend the ones it
 returned a witness on give the same witness. -/
-theorem cutExtractOn_mono {x : X} {H : Bytes → Option Digest} {keys : List Bytes}
+theorem cutExtractOn_mono {x : X} {H : Bytes → Option Digest256} {keys : List Bytes}
     {F F' : KeccakState → Option KeccakState} {proof : Proof} {w : W x}
     (h : cutExtractOn σ cut extract x H keys F proof = some w)
     (hF : ∀ s y, F s = some y → F' s = some y) :
@@ -123,7 +123,7 @@ theorem cutExtractOn_mono {x : X} {H : Bytes → Option Digest} {keys : List Byt
   exact h
 
 /-- **The extractor does not depend on which covering keys it reads.** -/
-theorem cutExtractOn_keys_congr (x : X) {H : Bytes → Option Digest} {keys keys' : List Bytes}
+theorem cutExtractOn_keys_congr (x : X) {H : Bytes → Option Digest256} {keys keys' : List Bytes}
     (hc : Extraction.MerkleProofs.KeysCover H keys)
     (hc' : Extraction.MerkleProofs.KeysCover H keys') (F : KeccakState → Option KeccakState)
     (proof : Proof) :

@@ -40,10 +40,10 @@ attribute [local instance] lexOrd
   if m.contains k then m else m.insert k v
 
 /-- The first answer of each key among the pairs `P`. -/
-@[expose] def firstAnswers (P : List (Bytes × Digest)) : SortedMap Bytes Digest :=
+@[expose] def firstAnswers (P : List (Bytes × Digest256)) : SortedMap Bytes Digest256 :=
   P.foldl (fun m p ↦ insertIfNew m p.1 p.2) .empty
 
-private theorem foldl_insertIfNew (P : List (Bytes × Digest)) (m : SortedMap Bytes Digest)
+private theorem foldl_insertIfNew (P : List (Bytes × Digest256)) (m : SortedMap Bytes Digest256)
     (x : Bytes) :
     (P.foldl (fun m p ↦ insertIfNew m p.1 p.2) m).get? x = (m.get? x).or (lookupEvaluation P x) := by
   induction P generalizing m with
@@ -64,11 +64,11 @@ private theorem foldl_insertIfNew (P : List (Bytes × Digest)) (m : SortedMap By
         simp [hn, lookupEvaluation]
       · simp [hx, lookupEvaluation]
 
-theorem firstAnswers_get? (P : List (Bytes × Digest)) (x : Bytes) :
+theorem firstAnswers_get? (P : List (Bytes × Digest256)) (x : Bytes) :
     (firstAnswers P).get? x = lookupEvaluation P x := by
   rw [firstAnswers, foldl_insertIfNew, SortedMap.get?_empty, Option.none_or]
 
-theorem answerPairs_firstAnswers (P : List (Bytes × Digest)) (keys : List Bytes) :
+theorem answerPairs_firstAnswers (P : List (Bytes × Digest256)) (keys : List Bytes) :
     answerPairs (firstAnswers P).get? keys = answerPairs (lookupEvaluation P) keys := by
   rw [funext (firstAnswers_get? P)]
 
@@ -106,24 +106,24 @@ theorem Hits.merge_assoc (a b c : Hits) : (a.merge b).merge c = a.merge (b.merge
     (Hits.one x).merge (.one y) = if x = y then .one x else .many := rfl
 
 /-- A pair's index key: its digest's words and its byte string's length. -/
-@[expose] def hitKey (p : Bytes × Digest) : List UInt64 × ℕ := (p.2.toList, p.1.length)
+@[expose] def hitKey (p : Bytes × Digest256) : List UInt64 × ℕ := (p.2.toList, p.1.length)
 
 /-- What the pairs answer at key `k`. -/
-@[expose] def hitsOf : List (Bytes × Digest) → List UInt64 × ℕ → Hits
+@[expose] def hitsOf : List (Bytes × Digest256) → List UInt64 × ℕ → Hits
   | [], _ => .none
   | p :: l, k => (if hitKey p = k then Hits.one p.1 else Hits.none).merge (hitsOf l k)
 
 /-- **The preimage index** of the pairs: at each key, what the pairs with that key answer. -/
-@[expose] def preimageIndex (pairs : List (Bytes × Digest)) :
+@[expose] def preimageIndex (pairs : List (Bytes × Digest256)) :
     SortedMap (List UInt64 × ℕ) Hits :=
   pairs.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) .empty
 
 /-- `preimage`, read off an index. -/
-@[expose] def preimageIn (idx : SortedMap (List UInt64 × ℕ) Hits) (d : Digest) (len : ℕ) :
+@[expose] def preimageIn (idx : SortedMap (List UInt64 × ℕ) Hits) (d : Digest256) (len : ℕ) :
     Option Bytes :=
   (idx.getD (d.toList, len) .none).toOption
 
-private theorem getD_foldl (l : List (Bytes × Digest)) (m : SortedMap (List UInt64 × ℕ) Hits)
+private theorem getD_foldl (l : List (Bytes × Digest256)) (m : SortedMap (List UInt64 × ℕ) Hits)
     (k : List UInt64 × ℕ) :
     (l.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m).getD
       k .none = (m.getD k .none).merge (hitsOf l k) := by
@@ -137,7 +137,7 @@ private theorem getD_foldl (l : List (Bytes × Digest)) (m : SortedMap (List UIn
     · simp only [hk, ↓reduceIte]
       rfl
 
-private theorem one_merge_hitsOf (l : List (Bytes × Digest)) (d : Digest) (len : ℕ) (x : Bytes) :
+private theorem one_merge_hitsOf (l : List (Bytes × Digest256)) (d : Digest256) (len : ℕ) (x : Bytes) :
     (Hits.one x).merge (hitsOf l (d.toList, len)) =
       if l.all (fun p' ↦ !(decide (p'.2.toList = d.toList) && decide (p'.1.length = len)) ||
           decide (p'.1 = x)) then .one x else .many := by
@@ -159,7 +159,7 @@ private theorem one_merge_hitsOf (l : List (Bytes × Digest)) (d : Digest) (len 
         by_cases h1 : q.2.toList = d.toList <;> simp_all
       simp only [hk, ↓reduceIte, Hits.merge_none, ih, hb, Bool.true_and]
 
-theorem preimage_eq_hitsOf (pairs : List (Bytes × Digest)) (d : Digest) (len : ℕ) :
+theorem preimage_eq_hitsOf (pairs : List (Bytes × Digest256)) (d : Digest256) (len : ℕ) :
     preimage pairs d len = (hitsOf pairs (d.toList, len)).toOption := by
   induction pairs with
   | nil => rfl
@@ -178,7 +178,7 @@ theorem preimage_eq_hitsOf (pairs : List (Bytes × Digest)) (d : Digest) (len : 
         Bool.true_and]
 
 /-- **The index answers as `preimage` does.** -/
-theorem preimageIn_preimageIndex (pairs : List (Bytes × Digest)) :
+theorem preimageIn_preimageIndex (pairs : List (Bytes × Digest256)) :
     preimageIn (preimageIndex pairs) = preimage pairs := by
   funext d len
   rw [preimageIn, preimageIndex, getD_foldl, SortedMap.getD_empty, preimage_eq_hitsOf]
@@ -187,14 +187,14 @@ theorem preimageIn_preimageIndex (pairs : List (Bytes × Digest)) :
 /-! ## The extractor with a preimage lookup -/
 
 /-- `leafOf`, with the preimages from `pre`. -/
-@[expose] def leafOfWith (pre : Digest → ℕ → Option Bytes) (w : ℕ) (d : Digest) : List K :=
+@[expose] def leafOfWith (pre : Digest256 → ℕ → Option Bytes) (w : ℕ) (d : Digest256) : List K :=
   match pre d (8 * w) with
   | some x => bytesWords w x
   | none => List.replicate w 0
 
 /-- `subtreeLeaves`, with the preimages from `pre`. -/
-@[expose] def subtreeLeavesWith (pre : Digest → ℕ → Option Bytes) (w : ℕ) :
-    ℕ → Digest → Array (List K)
+@[expose] def subtreeLeavesWith (pre : Digest256 → ℕ → Option Bytes) (w : ℕ) :
+    ℕ → Digest256 → Array (List K)
   | 0, d => #[leafOfWith pre w d]
   | h + 1, d =>
     match pre d 64 with
@@ -202,7 +202,7 @@ theorem preimageIn_preimageIndex (pairs : List (Bytes × Digest)) :
       subtreeLeavesWith pre w h (splitNode x).1 ++ subtreeLeavesWith pre w h (splitNode x).2
     | none => Array.replicate (2 ^ (h + 1)) (List.replicate w 0)
 
-theorem subtreeLeavesWith_preimage (pairs : List (Bytes × Digest)) (w h : ℕ) (d : Digest) :
+theorem subtreeLeavesWith_preimage (pairs : List (Bytes × Digest256)) (w h : ℕ) (d : Digest256) :
     subtreeLeavesWith (preimage pairs) w h d = subtreeLeaves pairs w h d := by
   induction h generalizing d with
   | zero => rfl
@@ -210,9 +210,9 @@ theorem subtreeLeavesWith_preimage (pairs : List (Bytes × Digest)) (w h : ℕ) 
     simp only [subtreeLeavesWith, subtreeLeaves, ih]
     cases preimage pairs d 64 <;> rfl
 
-theorem subtreeLeavesWith_congr {pre pre' : Digest → ℕ → Option Bytes} {w : ℕ}
+theorem subtreeLeavesWith_congr {pre pre' : Digest256 → ℕ → Option Bytes} {w : ℕ}
     (h64 : ∀ d, pre d 64 = pre' d 64) (hw : ∀ d, pre d (8 * w) = pre' d (8 * w)) (h : ℕ)
-    (d : Digest) : subtreeLeavesWith pre w h d = subtreeLeavesWith pre' w h d := by
+    (d : Digest256) : subtreeLeavesWith pre w h d = subtreeLeavesWith pre' w h d := by
   induction h generalizing d with
   | zero => simp only [subtreeLeavesWith, leafOfWith, hw]
   | succ h ih => simp only [subtreeLeavesWith, h64, ih]

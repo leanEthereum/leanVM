@@ -64,17 +64,17 @@ def MainPreds.withPops (p : MainPreds) (q : MainPops) : MainPredsR :=
     fun rd t => p.Pd t ∧ t.pops coreProgram rd = q.pd rd, fun rd t => p.T5 t ∧ SameStreams (t.pops coreProgram rd) (q.p5 rd),
     fun rd t => p.Pa t ∧ t.pops coreProgram rd = q.pa rd, fun _ _ => True⟩
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- **`main`'s callees within their bounds `b`, by trees of `p`'s predicates of the memory.** -/
 structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l1 : (hm fs fp seed s w).nxd ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «main_loop0» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns []) p.P0
@@ -117,7 +117,7 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sdg)) p.Pst
+      (hm fs fp seed s w).a417] (Returns (digestCells (hm fs fp seed s w).sdg)) p.Pst
     (SB fn_idx% «statement_digest»)
 
 variable {fs cert fp seed s w}

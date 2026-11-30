@@ -128,16 +128,16 @@ theorem any_atoms : ∀ a ∈ [Atom.const (.n (val% «child_claim_list_any» "la
   decide +kernel
 
 /-- The oracle of `child_claim_list_any`'s valuation: the chain buffer, the digest. -/
-noncomputable def anyw (chain : E) (D : Digest) (i : ℕ) : E :=
+noncomputable def anyw (chain : E) (D : Digest256) (i : ℕ) : E :=
   if i = 17 then chain else if i = 64 then (digestHalves D).1 else if i = 65 then (digestHalves D).2
   else 0
 
 /-- `child_claim_list_any`'s valuation. -/
-noncomputable def anyσ (rd : Reader) (args : List E) (chain : E) (D : Digest) : Val :=
+noncomputable def anyσ (rd : Reader) (args : List E) (chain : E) (D : Digest256) : Val :=
   Functions.Val.ofArgs (ev rd (anyw chain D) args anyFlat)
 
 /-- **What `child_claim_list_any`'s valuation is** (`n = 136a + 17b + c`). -/
-structure AnyVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest) :
+structure AnyVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest256) :
     Prop where
   atoms : ∀ x ∈ atomsIn anyFlat, x.Holds rd σ
   par : [σ (.n (val% «child_claim_list_any» "entries_ptr")), σ (.n (val% «child_claim_list_any» "region")), σ (.n (val% «child_claim_list_any» "base")), σ (.n (val% «child_claim_list_any» "limit_g")), σ (.n (val% «child_claim_list_any» "bigs")), σ (.n (val% «child_claim_list_any» "groups")), σ (.n (val% «child_claim_list_any» "rest"))] = args
@@ -161,7 +161,7 @@ variable {rd : Reader}
 
 /-- **`child_claim_list_any`'s valuation**: on a memory holding the zero state at the chain
 buffer and defined below `2^20`, where its checks of `g^a` and `g^b` read. -/
-theorem anyBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest)
+theorem anyBody_core {entries region base limit chain : E} {a b c : ℕ} (D : Digest256)
     (hz0 : StateAt rd chain 0 zeroState) (hlow : LowDef 20 rd) (ha : a < 2 ^ 20)
     (hb20 : b < 2 ^ 20) :
     AnyVals rd (anyσ rd [entries, region, base, limit, gen ^ a, gen ^ b, gen ^ c] chain D)

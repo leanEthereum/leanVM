@@ -51,7 +51,7 @@ noncomputable def decWitV (σ : Val) (rd : Reader) (V : FrameMap)
 /-- **`main`, soundly, its witness decoded from the frame map** (G6's `MainSoundV`). -/
 def main_sound_V (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap),
-    UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest) (σ : Val),
+    UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),
       LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
       Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
         statementDigest (decSeed σ) (decStmt σ rd) = D ∧

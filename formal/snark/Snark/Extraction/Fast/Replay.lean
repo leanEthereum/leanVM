@@ -128,7 +128,7 @@ structure ReplayFast where
 
 /-- **The Keccak-256 evaluations of at most `L` bytes a transcript holds**, indexed. -/
 @[expose] def keccakEvaluationsFast (T : List (PermutationQuery KeccakState × KeccakState))
-    (L : ℕ) : List (Bytes × Digest) :=
+    (L : ℕ) : List (Bytes × Digest256) :=
   (T.foldl (ReplayFast.step (L + rate)) ReplayFast.init).paths.filterMap fun p ↦
     p.2.bind fun bs ↦ (keccakUnpaddedFast bs).bind fun m ↦
       if m.length ≤ L then some (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]]) else none
@@ -151,7 +151,7 @@ theorem cut_append_bind (B : ℕ) (bs blk : Bytes) :
   · simp only [h, ↓reduceIte, Option.bind_none]
     rw [ite_eq_right_iff.2 fun h' ↦ absurd (by simp at h'; omega) h]
 
-private theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : KeccakState) :
+theorem contains_insert_toList (s : SortedMap (List UInt64) Unit) (a b : KeccakState) :
     (s.insert a.toList ()).contains b.toList = (decide (a = b) || s.contains b.toList) := by
   rw [SortedMap.contains_insert]
   congr 1

@@ -155,7 +155,7 @@ end Reads
 /-! ## A run reads at most its reads -/
 
 /-- **A run of a program of `n` reads consumes at most `n` scalars of the stream.** -/
-theorem run_reads (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) :
+theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) :
     ∀ {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}, Reads p n Q → ∀ {s : VerifierProgramState} {r
         : α × VerifierProgramState},
       Compile.runWithHash H F p s = some r → ∃ xs, s.stream = xs ++ r.2.stream ∧ xs.length ≤ n := by
@@ -214,7 +214,7 @@ theorem run_reads (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
     exact ⟨ys, hys, hl⟩
 
 /-- **An accepted proof's stream has at most the program's reads.** -/
-theorem stream_le_of_runProof (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
+theorem stream_le_of_runProof (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakState) {P : VerifierProgram Bool}
     {n : ℕ} {Q : Bool → Prop} (hP : Reads P n Q) {seed : KeccakState} {π : Proof}
     (h : runProofWithHash H F P seed π = true) : π.stream.length ≤ n := by
   unfold runProofWithHash at h
@@ -509,7 +509,7 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (by unfold tableReads; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
-theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest) :
+theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Reads (publicInputPhase layout publicInput) 0 fun cl ↦ ClaimsShort
         cl := by
   rw [publicInputPhase_eq]
@@ -799,7 +799,7 @@ theorem ladder_reads (μ logInvRate : ℕ) (levels : List Whir.Level)
 nothing. -/
 theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, Reads (ev w p v) 0 fun _ ↦ True)
-    (bytecode : List K) (publicInput : Digest) :
+    (bytecode : List K) (publicInput : Digest256) :
     Reads (verifyExecutionClaims ev bytecode publicInput) childReads
       fun _ ↦ True := by
   unfold childReads
@@ -836,7 +836,7 @@ end Phases
 theorem childReads_le : childReads ≤ LeanVM.Guest.Coverage.childStreamCap := by decide
 
 /-- **A proof the deferring verifier accepts has a stream of at most `8192` scalars.** -/
-theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest}
+theorem stream_le_of_verifyDeferred {bytecode : List K} {iv publicInput : Digest256}
     {c : BytecodeClaim} {π : Proof} (h : verifyDeferred bytecode iv publicInput c π = true) :
     π.stream.length ≤ LeanVM.Guest.Coverage.childStreamCap := by
   have hP : Reads (deferringVerifierProgram c bytecode publicInput) childReads fun _ ↦ True := by

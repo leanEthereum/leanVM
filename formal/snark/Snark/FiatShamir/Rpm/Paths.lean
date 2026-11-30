@@ -41,8 +41,8 @@ def transcriptPathsB (T : PermutationTranscript) : List (Bytes × Common.DigestB
     (T.map fun e ↦ (permQueryToRpm e.1, KState.toRpm e.2))
 
 /-- The evaluation of `x` among byte paths, its digest read on lanes. -/
-def hashesOfB (P : List (Bytes × Common.DigestBytes)) (x : Bytes) : Option Digest :=
-  (P.find? (·.1 = x)).map fun p ↦ Digest.ofRpm p.2
+def hashesOfB (P : List (Bytes × Common.DigestBytes)) (x : Bytes) : Option Digest256 :=
+  (P.find? (·.1 = x)).map fun p ↦ Digest256.ofRpm p.2
 
 /-! ## Bytes and lanes of a state -/
 
@@ -128,7 +128,7 @@ theorem toBytes_blockTo (s x : KeccakState) :
 /-- The digest of a path's last state: its first four lanes are the digest bytes read on lanes. -/
 theorem digest_ofRpm (s : Common.KState) :
     (#v[(KState.ofRpm s)[0], (KState.ofRpm s)[1], (KState.ofRpm s)[2], (KState.ofRpm s)[3]] :
-      Digest) = Digest.ofRpm s.1.1 := by
+      Digest256) = Digest256.ofRpm s.1.1 := by
   have e : ∀ i (hi : i < 4), (KState.ofRpm s)[i] = littleEndianLane s.1.1.toList i := by
     intro i hi
     rw [KState.ofRpm, Vector.getElem_ofFn]
@@ -315,7 +315,7 @@ theorem chains_paths (σ : KSimB) :
     (replayOf σ).spongePaths.filterMap
         (fun p ↦ (keccakUnpadded p.2).map fun m ↦ (m, #v[p.1[0], p.1[1], p.1[2], p.1[3]])) =
       (σ.chains.filterMap fun p ↦ (Common.keccakUnpad p.2).map fun m ↦ (m, p.1.1.1)).map
-        fun p ↦ (p.1, Digest.ofRpm p.2) := by
+        fun p ↦ (p.1, Digest256.ofRpm p.2) := by
   simp only [replayOf, List.filterMap_map, List.map_filterMap]
   refine List.filterMap_congr fun p _ ↦ ?_
   simp only [Function.comp_apply, unpad_blocksToBytes]
@@ -326,7 +326,7 @@ theorem chains_paths (σ : KSimB) :
 
 /-- **The transcript's paths on lanes are its paths on bytes**, their digests read on lanes. -/
 theorem transcriptPaths_eq (T : PermutationTranscript) :
-    keccakEvaluationsOfTranscript T = (transcriptPathsB T).map fun p ↦ (p.1, Digest.ofRpm p.2) := by
+    keccakEvaluationsOfTranscript T = (transcriptPathsB T).map fun p ↦ (p.1, Digest256.ofRpm p.2) := by
   rw [transcriptPaths_def, transcriptPathsB_def, foldl_replay, chains_paths]
 
 /-- The evaluations of the lane paths are those of the byte paths. -/

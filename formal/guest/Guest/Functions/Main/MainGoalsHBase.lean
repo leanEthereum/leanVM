@@ -38,7 +38,7 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
   rw [List.getD_eq_getElem _ _ h1', List.getD_eq_getElem _ _ h2, ← he]
   exact List.getElem_mem hl
 
-variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
+variable (fs : FnId → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
 theorem mem_hLmain {i : ℕ} (hi : i < 10) :

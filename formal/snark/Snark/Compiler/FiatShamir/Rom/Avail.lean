@@ -40,14 +40,14 @@ open scoped ENNReal
 
 variable {X : Type} (σ : Seeding X)
 
-theorem Seeding.toSeed_run_option (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+theorem Seeding.toSeed_run_option (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
     (x : X) :
     (σ.toSeed x).run H F =
       (H (σ.ivPreimage x)).bind fun d ↦ F (seedInput d (σ.publicDigest x)) := by
   rcases hH : H (σ.ivPreimage x) with _ | d <;>
     simp [Seed.run, Seed.hsRun, Seeding.toSeed, hH, bind, pure]
 
-theorem Seeding.seedOn_eq (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+theorem Seeding.seedOn_eq (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
     (x : X) : σ.seedOn H F x = (σ.toSeed x).run H F := by
   rw [σ.toSeed_run_option]
   rfl
@@ -86,7 +86,7 @@ abbrev startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
 /-- **The first opening is the next phase's**: where the run of a program opening first at
 positions beginning with `T`, followed by anything, returns, the next phase of openings has leaf
 indices beginning with `T`. -/
-theorem OpensFirstAt.xrun_openings {T : List ℕ} {α β : Type} {H : Bytes → Option Digest}
+theorem OpensFirstAt.xrun_openings {T : List ℕ} {α β : Type} {H : Bytes → Option Digest256}
     {F : KeccakState → Option KeccakState} {p : VerifierProgram α} (hT : OpensFirstAt T p)
     (f : α → VerifierProgram β) {s : VerifierProgramState} {h : List Ev}
     {r : β × VerifierProgramState × List Ev} (hx : xrun H F (p.bind f) s h = some r) :
@@ -132,7 +132,7 @@ theorem OpensFirstAt.xrun_openings {T : List ℕ} {α β : Type} {H : Bytes → 
 `c` and a program opening first at `pos c`, returns, the nonce's permutation answers a state `u`
 whose lane `2` passes the proof of work and whose challenge's `pos` begins the leaf indices of
 the next phase of openings. -/
-theorem xrun_finalQuery {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState}
+theorem xrun_finalQuery {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState}
     {bits : ℕ} {pos : E → List ℕ} {k : E → VerifierProgram Unit}
     (hpos : ∀ c, OpensFirstAt (pos c) (k c)) {g : Unit → VerifierProgram Bool}
     {s : VerifierProgramState} {h : List Ev} {r : Bool × VerifierProgramState × List Ev}

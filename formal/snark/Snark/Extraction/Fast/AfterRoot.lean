@@ -230,7 +230,7 @@ theorem afterRootDirect_eq (bytecode : List K) (π : Proof) :
 
 /-- `readPure` reads only the sponge and the stream: the openings and the roots are carried. -/
 theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : List (List Opening))
-    (rs rs' : List (Digest × ℕ × ℕ)) :
+    (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readPure n ⟨sp, st, os', rs'⟩ =
       (readPure n ⟨sp, st, os, rs⟩).map fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
   induction n generalizing sp st with
@@ -250,7 +250,7 @@ theorem readPure_carry (n : ℕ) (sp : Compile.Sponge) (st : List E) (os os' : L
 
 /-- `readSizesPure` reads only the sponge and the stream. -/
 theorem readSizesPure_carry (bytecode : List K) (sp : Compile.Sponge) (st : List E)
-    (os os' : List (List Opening)) (rs rs' : List (Digest × ℕ × ℕ)) :
+    (os os' : List (List Opening)) (rs rs' : List (Digest256 × ℕ × ℕ)) :
     readSizesPure bytecode ⟨sp, st, os', rs'⟩ =
       (readSizesPure bytecode ⟨sp, st, os, rs⟩).map
         fun r ↦ (r.1, ⟨r.2.sponge, r.2.stream, os', rs'⟩) := by
@@ -314,7 +314,7 @@ structure LayoutLite where
 theorem buildLayoutLite_eq (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) :
     buildLayoutLite bytecode logMemory tableRows =
       (buildLayout bytecode logMemory tableRows).map layoutLite := by
-  unfold buildLayoutLite buildLayout
+  unfold buildLayoutLite buildLayout minLogMem maxLogMem
   cases log2Strict bytecode.length with
   | none => rfl
   | some logLength =>

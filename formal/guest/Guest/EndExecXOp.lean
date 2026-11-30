@@ -329,7 +329,7 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
       simp only [pure_ok] at hm; subst hm
       have hc := exMapM_ok _ _ _ hcells
       have ho := exMapM_ok _ _ _ houts
-      have hrin := (readCells_eq_some_iff _ _ _ _).mp hin
+      have hrin := (readAllCells_eq_some_iff _ _ _ _).mp hin
       have hrout := (readFirstCells_eq_some_iff _ _ _ _ _).mp hout'
       have hlL : L.length = 13 := by rw [← hL.length_eq, List.length_finRange]
       have hcl : ∀ x ∈ cells, x < 2 ^ κ := fun x hx ↦ by

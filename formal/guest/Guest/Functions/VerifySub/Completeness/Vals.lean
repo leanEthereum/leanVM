@@ -182,7 +182,7 @@ theorem vs_zero (hl : args.length = 6) :
   exact ⟨e 8 (by simp), e 9 (by simp), e 10 (by simp), e 11 (by simp)⟩
 
 /-- **The seed's capacity**, on the arguments' digests. -/
-theorem vs_seedCap (hl : args.length = 6) {seed pi : Digest}
+theorem vs_seedCap (hl : args.length = 6) {seed pi : Digest256}
     (h0 : args.getD 0 0 = (digestHalves pi).1) (h1 : args.getD 1 0 = (digestHalves pi).2)
     (h2 : args.getD 2 0 = (digestHalves seed).1) (h3 : args.getD 3 0 = (digestHalves seed).2) :
     [ς (.n (val% «verify_sub» "sp[8]")), ς (.n (val% «verify_sub» "sp[9]")), ς (.n (val% «verify_sub» "sp[10]")), ς (.n (val% «verify_sub» "sp[11]")), ς (.n (val% «verify_sub» "sp[12]"))] =

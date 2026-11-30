@@ -111,7 +111,7 @@ def trivialArgument (r : ℕ) : ArgumentRpmH r Unit Unit where
 
 /-- A position-binding adversary's output with its digests as bytes, the commitment's proof empty. -/
 def positionBindingOutBytes {r : ℕ}
-    (out : LeanVM.Protocol.Digest × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
+    (out : LeanVM.Protocol.Digest256 × Fin (r * 128) × Cell × CellOpening × Cell × CellOpening) :
     (Common.DigestBytes × Unit) × Fin (r * 128) × Cell × ByteOpening × Cell × ByteOpening :=
   ((out.1.toBytes, ()), out.2.1, out.2.2.1, out.2.2.2.1.toBytes, out.2.2.2.2.1,
     out.2.2.2.2.2.toBytes)

@@ -63,7 +63,7 @@ def bytesR : R (List UInt8) := do
     let some lo := hexDigit? cs[2 * i + 1]! | throw s!"`{t}` is not bytes"
     return (16 * hi + lo).toUInt8
 
-def digestR : R Digest := do return digestOfBytes (← bytesR)
+def digestR : R Digest256 := do return digestOfBytes (← bytesR)
 
 def d128 : R (BitVec 128) := do return bitsLE 128 ((← bytesR).map (·.toNat))
 
@@ -74,7 +74,7 @@ def claimR : R ((BitVec 128 × BitVec 128) × BitVec 256) := do
   let m := (← bytesR).map (·.toNat)
   return ((bitsLE 128 (pk.take 16), bitsLE 128 (pk.drop 16)), bitsLE 256 m)
 
-def deferR : R DeferredBytecodeClaim := do
+def deferR : R BytecodeClaim := do
   expect "defer"
   return ⟨← many eR, ← eR⟩
 
@@ -143,7 +143,7 @@ def daR : R (Option (DaClaim × LeanVM.Da.MatrixWitness)) := do
 /-- A case. -/
 structure Case where
   name : String
-  seed : Digest
+  seed : Digest256
   logMemory : Nat
   publicInput : List E
   statement : NodeStatement

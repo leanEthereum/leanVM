@@ -42,7 +42,7 @@ open Common (queryPermutation)
 /-- The seed of the random-oracle theorem's seeding of `x`: the IV's hash, then the permutation of
 the IV and the public digest. -/
 theorem Seeding.toSeed_run {X : Type} (σ : Seeding X) (x : X) {m : Type → Type} [Monad m]
-    [LawfulMonad m] (H : Bytes → m Digest) (F : KeccakState → m KeccakState) :
+    [LawfulMonad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState) :
     (σ.toSeed x).run H F = (do
       let iv ← H (σ.ivPreimage x)
       F (seedInput iv (σ.publicDigest x))) := by

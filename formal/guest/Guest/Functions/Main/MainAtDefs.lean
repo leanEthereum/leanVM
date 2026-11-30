@@ -43,12 +43,12 @@ structure MainData where
   nc : ℕ
   nd : ℕ
   pick : ℕ
-  seed : Digest
-  xd : Digest
-  sd : Digest
-  sdg : Digest
+  seed : Digest256
+  xd : Digest256
+  sd : Digest256
+  sdg : Digest256
   daR : List E
-  dap : Digest
+  dap : Digest256
   leaf : E
 
 variable (d : MainData)

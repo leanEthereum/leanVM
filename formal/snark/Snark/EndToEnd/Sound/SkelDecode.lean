@@ -719,7 +719,7 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
 
 /-! ## The public input -/
 
-theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest) :
+theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest256) :
     SkelP (publicInputPhase layout publicInput) [.sample] OffKeccak := by
   rw [publicInputPhase_eq]
   refine (skel_sampleChallenge.bind fun c _ ↦ (skel_liftOption _).mono rfl fun cl hcl ↦ ?_).mono
@@ -852,7 +852,7 @@ def skFront (layout : Verifier.Layout) : List Op :=
     skTablePhase layout.tableLogHeights ++ [.sample] ++ skKeccak (kLen layout.tableLogHeights)
 
 /-- **The front phases' skeleton**, fixed by the layout. -/
-theorem skel_frontProg (layout : Verifier.Layout) (pd : Digest) :
+theorem skel_frontProg (layout : Verifier.Layout) (pd : Digest256) :
     SkelP (frontProg computedBytecodeValue layout pd) (skFront layout) fun _ ↦ True := by
   unfold frontProg
   simp only [VerifierProgram.bind_eq]
@@ -1023,7 +1023,7 @@ def skBody (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
     ([.sample] ++ skWhir layout.stackLog ρ)
 
 /-- **The cut verifier's body's skeleton**, fixed by the layout and the rate. -/
-theorem skel_veBodyCut (pd : Digest) (layout : Verifier.Layout) (ρ : ℕ) :
+theorem skel_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     SkelP (veBodyCut computedBytecodeValue pd layout ρ) (skBody layout ρ) fun _ ↦ True := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
@@ -1339,7 +1339,7 @@ def skBodyHead (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
 def decBody (layout : Verifier.Layout) (ρ : ℕ) (h : List Ev) : Option WhirTrace :=
   decWhirCut layout.stackLog ρ (h.drop (skBodyHead layout ρ).length)
 
-theorem dec_veBodyCut (pd : Digest) (layout : Verifier.Layout) (ρ : ℕ) :
+theorem dec_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     DecP (veBodyCut computedBytecodeValue pd layout ρ) id (decBody layout ρ) := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
@@ -1367,7 +1367,7 @@ def decProgram (bytecode : List K) (h : List Ev) :
     (decBody a.1 a.2 ((h.drop skSizes.length).take (skBody a.1 a.2).length)).map fun tr ↦
       (true, (a, tr))
 
-theorem dec_leanVmProgramCut (bytecode : List K) (pd : Digest) :
+theorem dec_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
     DecP (leanVmProgramCut bytecode pd) id (decProgram bytecode) := by
   unfold leanVmProgramCut verifyExecutionClaimsCut
   rw [VerifierProgram.bind_assoc]

@@ -347,9 +347,9 @@ guest() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  # Fails on any warning and on an axiom footprint beyond Lean's three (`Guest.lean`, `Snark.lean`,
-  # `Pcs.lean`, `Isa.lean`). The projects it builds are not built again, and their axioms are asked in its
-  # workspace (`leanvm_built`).
+  # Fails on any warning and on an axiom footprint beyond Lean's three for the end theorems (the top files'
+  # `#guard_msgs`: `Guest.lean`, `Snark.lean`, `Pcs.lean`, `Isa.lean`). The projects it builds are not built
+  # again, and their axioms are asked in its workspace (`leanvm_built`).
   if once "build:guest"; then
     step "guest: build leanVM's libraries, their modules admitted by memory"
     python3 -I lake-build.py guest "${LEANVM[@]}"
@@ -359,7 +359,11 @@ guest() {
       leanvm_built+="$p "
     done
   fi
-  axioms guest Guest Guest.theorems_hold Guest.corollaries_hold
+  # The end theorems, and the theorems `guest/axiom-pins.txt` lists (the guest's, and the proof system's,
+  # the machine's and the cost machine's that `Guest` imports).
+  local pins
+  pins=$(grep -v '^#' guest/axiom-pins.txt)
+  axioms guest Guest $pins
   executables
   # `CHECK_ALL_BUILT`: a file touched once guest's build is complete, for CI's cache, which keeps it whatever
   # the checks after it say (`lean.yml`)

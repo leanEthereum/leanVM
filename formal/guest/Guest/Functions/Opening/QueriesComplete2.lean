@@ -8,6 +8,7 @@
 module
 
 public import Guest.Functions.Opening.QueriesHonest
+public import Guest.Facts.MerkleLeaf
 
 /-!
 # A query's leaf hash, completeness

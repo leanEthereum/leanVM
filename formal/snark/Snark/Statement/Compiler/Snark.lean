@@ -103,7 +103,7 @@ structure Seeding (X : Type) where
   /-- The bytes hashed to the IV. -/
   ivPreimage : X → Bytes
   /-- The digest absorbed beside the IV. -/
-  publicDigest : X → Digest
+  publicDigest : X → Digest256
   /-- The preimage and the digest name the statement. -/
   injective : ∀ x x', ivPreimage x = ivPreimage x' → publicDigest x = publicDigest x' → x = x'
   /-- The preimage has at most `2^37 + 9` bytes. -/
@@ -116,7 +116,7 @@ def Seeding.seedWith {X : Type} (σ : Seeding X) {m : Type → Type} [Monad m]
   π (seedInput iv (σ.publicDigest x))
 
 /-- The seed of `x` on partial answers: `H` the hash's, `F` the permutation's. -/
-def Seeding.seedOn {X : Type} (σ : Seeding X) (H : Bytes → Option Digest)
+def Seeding.seedOn {X : Type} (σ : Seeding X) (H : Bytes → Option Digest256)
     (F : KeccakState → Option KeccakState) (x : X) : Option KeccakState :=
   (H (σ.ivPreimage x)).bind fun iv ↦ F (seedInput iv (σ.publicDigest x))
 
@@ -256,7 +256,7 @@ words. -/
 def cutExtractOn {X : Type} {W : X → Type} {D : Type} (σ : Seeding X)
     (cut : X → VerifierProgram (D × VerifierProgram Unit))
     (extract : (x : X) → D → List (ℕ × ℕ × Word) → Option (W x)) (x : X)
-    (H : Bytes → Option Digest) (keys : List Bytes) (F : KeccakState → Option KeccakState)
+    (H : Bytes → Option Digest256) (keys : List Bytes) (F : KeccakState → Option KeccakState)
     (proof : Proof) : Option (W x) :=
   (σ.seedOn H F x).bind fun seed ↦
     (replayU F (cut x) ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩).bind fun r ↦

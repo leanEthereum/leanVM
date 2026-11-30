@@ -65,15 +65,15 @@ def digestState (d : DigestBytes) : LState := Vector.ofFn fun i ↦ KeccakHash.l
 
 /-- The digest of a final state: the bytes of its first four lanes (`keccak256With`). -/
 def digestOf (s : LState) : DigestBytes :=
-  Digest.toBytes #v[LeanVM.Semantics.Keccak.lane s 0, LeanVM.Semantics.Keccak.lane s 1,
+  Digest256.toBytes #v[LeanVM.Semantics.Keccak.lane s 0, LeanVM.Semantics.Keccak.lane s 1,
     LeanVM.Semantics.Keccak.lane s 2, LeanVM.Semantics.Keccak.lane s 3]
 
 theorem digestOf_digestState (d : DigestBytes) : digestOf (digestState d) = d := by
   have h : (#v[LeanVM.Semantics.Keccak.lane (digestState d) 0,
       LeanVM.Semantics.Keccak.lane (digestState d) 1,
       LeanVM.Semantics.Keccak.lane (digestState d) 2,
-      LeanVM.Semantics.Keccak.lane (digestState d) 3] : Digest) = LeanVM.Digest.ofRpm d := by
-    simp [LeanVM.Semantics.Keccak.lane, digestState, LeanVM.Digest.ofRpm]
+      LeanVM.Semantics.Keccak.lane (digestState d) 3] : Digest256) = LeanVM.Digest256.ofRpm d := by
+    simp [LeanVM.Semantics.Keccak.lane, digestState, LeanVM.Digest256.ofRpm]
   rw [digestOf, h, LeanVM.Rpm.toBytes_ofRpm]
 
 /-- The cost of Keccak-256 over `π` on `m`: one call per block of the padded message. -/

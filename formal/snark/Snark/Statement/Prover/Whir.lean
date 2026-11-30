@@ -6,9 +6,8 @@ public import Snark.Statement.Verifier.Lib
 /-!
 # The stacked opening of leanVM's claims
 
-The honest prover of the stacked opening on leanVM's claims (`verifyStackedOpening`:
-`verify_stacked_opening`, `crates/verifier/src/lib.rs`), its WHIR levels and ring switching being
-`Pcs/Statement/Prover/Whir.lean`'s. The claims are descriptions (`ClaimDesc`) whose denotations
+The honest prover of the stacked opening on leanVM's claims (`verifyStackedOpening`), its WHIR
+levels and ring switching being `Pcs/Statement/Prover/Whir.lean`'s. The claims are descriptions (`ClaimDesc`) whose denotations
 are the verifier's stack claims; their weights are closures the prover does not evaluate on the
 cube: the starting weight table is built by scatter, a column claim's equality kernel on its block
 of the stack and the ring claim's `Φ` of the equality kernel on `q_keccak`'s block

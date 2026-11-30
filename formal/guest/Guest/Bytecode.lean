@@ -22,9 +22,10 @@ public import Guest.Statement.LeanVmGuest
 `guestProgram` is `aggregation::unified_guest()`'s bytecode: the statement reads it as one list
 of instructions (`Statement.Data.blocks`), and the proofs as the compiled functions of
 `LeanVM.Guest.Data.functions` laid out from pc `0` and padded with `SET fp[0] = 0` to `2^19`
-instructions (`guestProgram_eq`); `scripts/guest-export` writes both from leanVM's sources, the
-blocks being the functions' chunks in layout order (`blocks_eq`), and its `--check` fails when
-they are stale. A run starts at `(g^0, 1)` in `__jump_tables`, the
+instructions (`guestProgram_eq`). `scripts/guest-export` writes the statement's blocks from
+leanVM's sources and the function table over their offset forms (`offset_blocks`); the blocks are
+the functions' chunks in layout order, mapped by `toLeanIsaInstruction` (`blocks_eq`), and its
+`--check` fails when they are stale. A run starts at `(g^0, 1)` in `__jump_tables`, the
 function at pc `0`, which falls through into `main`.
 
 The layout and the chunking are decided once here, over the function table only (`consecutive`,
@@ -47,20 +48,27 @@ def guestArray : LeanIsaProgram := assembleArray Data.functions 19 (by decide)
 theorem functions_consecutive : consecutive 0 Data.functions Data.codeLen = true := by
   decide +kernel
 
-/-- The statement's blocks are the function table's chunks, in layout order (by the kernel alone: the
-elaborator's unifier recurses once per block). -/
-kernel_rfl blocks_eq : Data.blocks = Data.functions.flatMap (·.chunks)
+/-- The statement's blocks are the function table's chunks in layout order, in ISA form (by the
+kernel alone: the elaborator's unifier recurses once per block; the kernel only unfolds the
+statement's instructions, never a power of `g`). -/
+kernel_rfl blocks_eq : Data.blocks =
+    (Data.functions.flatMap (·.chunks)).map (·.map OffsetInstruction.toLeanIsaInstruction)
 
 private theorem toArray_getD {α : Type} (l : List α) (n : ℕ) (d : α) : l.toArray.getD n d = l.getD n d := by
   simp [Array.getD, List.getD_eq_getElem?_getD]
   split <;> simp_all
+
+private theorem getD_map {α β : Type} (f : α → β) (l : List α) (n : ℕ) (d : α) :
+    (l.map f).getD n (f d) = f (l.getD n d) := by
+  simp [List.getD_eq_getElem?_getD]
 
 /-- **The statement's guest is the function table's assembly**: the statement's instruction at
 slot `i`, entry `i` of the blocks joined, is the functions' (`getD_flatten_chunks`). -/
 theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) := by
   simp only [guestProgram, assemble, LeanIsaProgram.mk.injEq, heq_eq_eq, true_and]
   funext i
-  rw [guestCode, toArray_getD, blocks_eq,
+  rw [guestCode, toArray_getD, blocks_eq, ← List.map_flatten,
+    ← OffsetInstruction.padding_toLeanIsaInstruction, getD_map,
     getD_flatten_chunks functions_consecutive functions_wellChunked]
 
 theorem guestArray_eq : guestArray = guestProgram :=

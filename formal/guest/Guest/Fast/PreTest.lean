@@ -15,8 +15,7 @@ preconditions (`FnPre`, `Fast/PreSig.lean`), the logarithm's baby-step tables `D
 `genPows`, `34` squarings), all built once by the caller: one entry by its own function
 (`fnPreTest`), each list of checks through a function of one check (`envOne`, `bndOne`, `memOne`)
 by partial application, the logarithm passed as a value to `powBelowAt`, so that it
-compiles to the cost machine (`Cost/Decoder/PreTest.lean`). (`discreteLog x` builds its tables at
-every call, `7.8·10^7` on the cost machine.)
+compiles to the cost machine. (`discreteLog x` builds its tables at every call.)
 
 **`preTestWith_eq_preTable`**: `preTestWith discreteLog = preTestAt discreteLogTables preTable
 genPows`, the table the kernel wrote out (`Fast/PreTable.lean`); with `preTest_eq_discreteLog`,

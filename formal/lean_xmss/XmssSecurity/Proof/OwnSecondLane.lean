@@ -386,7 +386,7 @@ theorem validDigests_card_eq :
 theorem card_valid_eq_codeCount :
     (Finset.univ.filter Valid : Finset Encoding).card =
       LeanXmss.Codeword.codeCount LeanXmss.targetSum := by
-  have hv : ∀ x : Encoding, Valid x ↔ LeanXmss.Codeword.sum x = LeanXmss.targetSum := fun _ => Iff.rfl
+  have hv : ∀ x : Encoding, Valid x ↔ HashSig.digitSum x = LeanXmss.targetSum := fun _ => Iff.rfl
   unfold LeanXmss.Codeword.codeCount
   exact Finset.card_bij (fun x _ => x)
     (fun x hx => Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hv x).mp (Finset.mem_filter.mp hx).2⟩)

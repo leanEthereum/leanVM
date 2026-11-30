@@ -35,7 +35,7 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 /-- `verify_sub`'s arguments: the statement's and the seed's digests, the exponent tables'
 pointer, the deferred claim's. -/
-noncomputable def vsArgs (seed : Digest) (c : Child) (sqE outE : ℕ) : List E :=
+noncomputable def vsArgs (seed : Digest256) (c : Child) (sqE outE : ℕ) : List E :=
   [(digestHalves (statementDigest seed c.statement)).1,
     (digestHalves (statementDigest seed c.statement)).2, (digestHalves seed).1,
     (digestHalves seed).2, ptr sqE, ptr outE]
@@ -62,7 +62,7 @@ theorem vs_rdgL {rd : Reader} {p : E} {xs : List E} {k : ℕ} (h : ReadsAt rd p 
 
 namespace ChildSegs
 
-variable {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode seed c)
+variable {bytecode : List K} {seed : Digest256} {c : Child} (S : ChildSegs bytecode seed c)
 
 theorem hs_length : S.hs.length = 6 := heights_length6 S.rowsN S.hrowsL
 
@@ -110,9 +110,9 @@ theorem kb_pow (hbl : bytecode.length = 2 ^ 23) {s : ℕ} (hs : s < 8) :
 end ChildSegs
 
 /-- **The honest valuation's data on an honest child.** -/
-theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest}
+theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed : Digest256}
     {c : Child} (S : ChildSegs bytecode seed c) (b sqE outE : ℕ) {Lin : Main.Layout}
-    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, DeferredBytecodeClaim.cells c.freshClaim) ∈ Lin)
+    (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (hout : (outE, BytecodeClaim.cells c.freshClaim) ∈ Lin)
     {outs : List (List E × Main.Layout)} (O : VsOuts S (bases b (vsSizes)) sqE outs)
     {rd : Reader} {κ : ℕ} (hκ : 14 ≤ κ) (hlow : LowDef κ rd)
     (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hL : Main.MemL rd Lin) :

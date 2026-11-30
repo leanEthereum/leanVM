@@ -16,7 +16,7 @@ public import Snark.Statement.Compiler.Transcript
 # The knowledge extractor's pieces
 
 The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AgreementSet/Lite.lean`,
-`LeanVM.transcriptExtractor`, `Cost/AgreementSet/End.lean`) is built from and proved against. They read
+`LeanVM.transcriptExtractor`, `Snark/Cost/End/Extractor.lean`) is built from and proved against. They read
 the statement (the program, its bytecode and the public input), the proof and the Keccak-256
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.

@@ -48,7 +48,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 @[expose] public section
 
 /-- `verify_sub`'s honest entries for child `c`: its hints. -/
-def pvH (bc : List K) (seed : Digest) (w : NodeWitness) (c : ℕ) : List Pop :=
+def pvH (bc : List K) (seed : Digest256) (w : NodeWitness) (c : ℕ) : List Pop :=
   (w.children[c]?.map fun ch => Hints.childHints bc seed ch).getD []
 
 end
@@ -66,7 +66,7 @@ open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 
 /-- **`main`'s callees' honest entries**: the claim lists', the duplicates', the raw signatures', the DA check's,
 the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
-noncomputable def mainPopsD (seed : Digest) (s : NodeStatement) (w : NodeWitness) : MainPops :=
+noncomputable def mainPopsD (seed : Digest256) (s : NodeStatement) (w : NodeWitness) : MainPops :=
   Functions.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
     (fun _ => Hints.listPushes "claims"

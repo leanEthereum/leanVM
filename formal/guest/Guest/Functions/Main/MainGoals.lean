@@ -25,7 +25,7 @@ open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 
 @[expose] public section
 
-variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement)
+variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest256) (s : NodeStatement)
   (w : NodeWitness)
 
 /-- `main`'s honest oracle at `fp`. -/

@@ -11,19 +11,13 @@ public import VCVio.EvalDist.ProbabilityNotation
 # leanVM: knowledge soundness and completeness
 
 A statement (a program and a public input), the verifier on it, and the end statements in the
-random-permutation model (`RandomPermutation.lean`; `statement.tex`, *The setting*),
+random-permutation model (`RandomPermutation.lean`),
 `LeanVM.KnowledgeSoundness` and `LeanVM.Completeness`, proved by `LeanVM.knowledgeSoundness_holds`
-and `completeness_holds` (`statement.tex` says how they reach this model).
+and `completeness_holds`.
 
 The verifier (`leanVmVerifier π`) and the honest prover are written over a permutation `π` in any
-monad, Keccak-256 the sponge over `π` (`keccak256With π`); in the model `π` is
-`Common.queryPermutation`, and with Keccak-f[1600] in `Id` they are the deployed ones. The
-adversary (`RandomPermutationAdversary`) flips private coins and queries `π` and `π⁻¹`, every query
-and its answer recorded in order (`Common.loggedOracles`, `Common.OracleQueryLog`), its coins not
-counted (`Common.permutationCallCost`); a Keccak-256 evaluation is a sequence of forward queries,
-which it makes itself. The experiment (`knowledgeSoundnessExperiment`) is one game: the adversary,
-then the verifier on its statement and proof, run against the lazily sampled permutation from no
-edge (`Common.runWithRandomPermutation`).
+monad: in the model `π` is `Common.queryPermutation`, and with Keccak-f[1600] in `Id` they are the
+deployed ones.
 
 **Knowledge soundness** is stated for a straight-line extractor (`StraightLineExtractor`), which
 reads the statement, the proof and the adversary's transcript, and nothing else;
@@ -34,9 +28,7 @@ when the interactive run of the verifier program against it accepts for every ch
 (`IsHonest`), and compiled by the standard Fiat-Shamir runner (`runProver`), which owns the
 transcript, the Merkle commitments and the nonce search. The executable prover
 `LeanVM.Prover.prove` (`Snark/Statement/Prover/Prove.lean`) is such a compiled script
-(`ProveRunsExecutableScript`), and `Snark.Statement.Theorems` states its script honest. A proof is
-the Rust verifier's `Proof`; its wire encoding is a compression layer, formalized in `snark`
-(`statement.tex`).
+(`ProveRunsExecutableScript`), and `Snark.Statement.Theorems` states its script honest.
 -/
 
 @[expose] public section
@@ -53,7 +45,7 @@ open scoped ENNReal
 /-! ### The verifier on a statement -/
 
 -- The bytecode the verifier reads (`bytecodeWords`) and the public input as it reads it
--- (`publicInputDigest`) are `LeanIsa.lean`'s, where the encoding is.
+-- (`publicInputDigest`) are `Encoding.lean`'s.
 
 /-- **The leanVM verifier** over a permutation `π` in any monad `m`, Keccak-256 the sponge over
 `π`: does `proof` show that `program` runs on `input`? -/
@@ -116,19 +108,22 @@ def BreaksKnowledgeSoundness (extractor : StraightLineExtractor) (outcome : Expe
     extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
       ValidExecution outcome.program outcome.input execution ∧ WithinLimits execution
 
+/-- **The knowledge-soundness bound** for `Q` queries to `π` and `π⁻¹`: `2^-125`, the round-by-round
+error of every verifier message after its proof of work, for each query and each of the verifier's
+own calls, and a quadratic term. -/
+noncomputable def knowledgeSoundnessBound (Q : ℕ) : ℝ≥0∞ :=
+  (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 + 5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+
 /-- **Knowledge soundness in the random-permutation model**, for the extractor `extractor`: an
 adversary of at most `Q` queries to `π` and `π⁻¹` (its coins free) breaks soundness with
-probability at most `(Q + 2^14) · 2^-125 + 5 (Q + 2^14)² · 2^-256`, `2^-125` the round-by-round
-error of every verifier message after its proof of work; `statement.tex` accounts for `2^14`. The
-extractor must output some valid execution of the program on the input, not necessarily the one
-the proof commits to. -/
+probability at most `knowledgeSoundnessBound Q`. The extractor must output some valid execution
+of the program on the input, not necessarily the one the proof commits to. -/
 def KnowledgeSoundness (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
     Pr{let outcome ← knowledgeSoundnessExperiment adversary}[
         BreaksKnowledgeSoundness extractor outcome] ≤
-      (Q + 2 ^ 14 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-        5 * (Q + 2 ^ 14 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
+      knowledgeSoundnessBound Q
 
 /-! ### Completeness -/
 
@@ -162,16 +157,13 @@ def runProver {m : Type → Type} [Monad m] (P : ProverScript) (π : KeccakState
   Prover.runScript π (leanVmVerifierProgram (bytecodeWords program) (publicInputDigest input))
     (P program input execution ρ) seed fuel
 
-/-- **The completeness experiment in the random-permutation model**, for the prover `P`: its proof
-(`runProver`, at the rate exponent `ρ`, trying `nonceAttemptsPerProofOfWork` nonces per proof of
-work), then the verifier's verdict on it, both over `π`, run against the lazily sampled
-permutation; no proof is a failure. -/
-noncomputable def completenessExperiment (P : ProverScript) (program : LeanIsaProgram)
-    (input : PublicInput) (execution : Execution program) (ρ nonceAttemptsPerProofOfWork : ℕ) :
-    ProbComp Bool :=
+/-- **The completeness experiment in the random-permutation model**: the prover `prover`, then the
+verifier's verdict on its proof of `program` on `input`, both over `π`, run against the lazily
+sampled permutation; no proof is a failure. -/
+noncomputable def completenessExperiment (program : LeanIsaProgram) (input : PublicInput)
+    (prover : OracleComp RandomPermutationOracles (Option Proof)) : ProbComp Bool :=
   Common.runWithRandomPermutation do
-    match ← runProver P queryPermutation program input execution ρ
-        nonceAttemptsPerProofOfWork with
+    match ← prover with
     | none => pure false
     | some proof => leanVmVerifier queryPermutation program input proof
 
@@ -184,8 +176,8 @@ def CompletenessFor (P : ProverScript) : Prop :=
   ∀ (program : LeanIsaProgram) (input : PublicInput) (execution : Execution program) (ρ : ℕ),
     ValidExecution program input execution → WithinLimits execution →
     execution.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 →
-    Pr{let v ← completenessExperiment P program input execution ρ (2 ^ 35)}[
-        v = false] ≤
+    Pr{let v ← completenessExperiment program input
+        (runProver P queryPermutation program input execution ρ (2 ^ 35))}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256
 
 /-- **Completeness in the random-permutation model**: Fiat-Shamir compilation keeps perfect

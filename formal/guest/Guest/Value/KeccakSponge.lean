@@ -54,7 +54,7 @@ def absorbChunks : ℕ → KeccakState → List UInt8 → KeccakState
 abbrev zeroState : KeccakState := Vector.replicate 25 0
 
 /-- A state's digest: its first four lanes. -/
-def digestOf (S : KeccakState) : Digest :=
+def digestOf (S : KeccakState) : Digest256 :=
   #v[Keccak.lane S 0, Keccak.lane S 1, Keccak.lane S 2, Keccak.lane S 3]
 
 /-- The padded message Keccak-256 absorbs: its whole blocks, then the padded last block. -/
@@ -585,7 +585,7 @@ theorem keccak_whole {cells : List E} {pre : List UInt8} {n B : ℕ} {I O : ℕ 
 /-- **The Fiat-Shamir seed** (`keccak_cells([seed_0, seed_1, pi_0, pi_1], sp, final=0)` in
 `verify_sub`): one block of the digests' cells, zero-extended, is
 `keccakF (Compile.seedInput iv pi)`. -/
-theorem absorbChunks_seed (iv pi : Digest) :
+theorem absorbChunks_seed (iv pi : Digest256) :
     absorbChunks 1 zeroState (cellsBytes [(digestHalves iv).1, (digestHalves iv).2,
       (digestHalves pi).1, (digestHalves pi).2]) = keccakF1600 (Compile.seedInput iv pi) := by
   rw [absorbChunks, absorbChunks, absorbBlock_take, absorbBlock_eq]
