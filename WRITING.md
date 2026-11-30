@@ -47,7 +47,7 @@ A code span, a formula, a quotation and a parenthesis each count as one word. A 
 
 - **S1.** Review a sentence that is longer than its text type suggests. Split it if two sentences are easier to read.
 - **S2.** Give a sentence one topic.
-- **S3.** Put a condition before the instruction that depends on it: "If the guest changes, bump `PROTOCOL_VERSION`."
+- **S3.** Put a condition before the instruction that depends on it: "If the guest's compiled bytecode changes, bump `PROTOCOL_VERSION`."
 - **S4.** Give each pronoun one possible antecedent. If two nouns could be meant, repeat the noun.
 - **S5.** Keep the words that a sentence needs: articles, subjects and verbs. Write full forms, not contractions ("does not", not "doesn't").
 
@@ -176,4 +176,4 @@ A claim that loses its strength (`C2`):
 
 > Before: "The aggregation is proven secure in Lean."
 >
-> After: "`formal/Statement/Theorems.lean` states knowledge soundness of leanVM in the random-permutation model."
+> After: "For one aggregation step, `formal/Statement/Theorems.lean` states that every valid execution of the guest decodes to a statement whose digest is the public input, and a witness that holds it (`guestKnowledgeSoundness`). Like every end statement there, it is proved in the random-permutation model."

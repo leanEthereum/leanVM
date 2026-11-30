@@ -5,8 +5,8 @@
 
 It plants one case for each suggestion the checker makes (`W1`, `W6`, `W7`, `S1`, `S5`, `C3`), in Markdown, in a Lean
 comment and in a pull request description, and fails unless each is reported. It also checks that clear text gets no
-suggestion, that `formal/notes/` gets no history suggestion, that the excluded and non-prose paths are skipped, and that
-`WRITING.md`'s vocabulary is read. It fetches the checker as `scripts/check-writing.py` does.
+suggestion, that `formal/notes/` gets no history suggestion, that the excluded and non-prose paths are skipped, that
+`WRITING.md`'s vocabulary is read, and that the wrapper refuses a checker whose files differ from the pin. It fetches the checker as `scripts/check-writing.py` does.
 """
 import importlib.util
 from pathlib import Path
@@ -82,10 +82,22 @@ def main():
         if path in ("clean.md", "formal/notes/plan.md"):
             failures.append(f"{path}: unexpected {rule} suggestion")
 
+    # A checker edited in place, at the pinned revision, is refused: the wrapper runs the files, not the commit.
+    planted = wrapper.CHECKOUT / "scripts" / "check-writing.py"
+    original = planted.read_bytes()
+    try:
+        planted.write_bytes(original + b"\n# planted\n")
+        edited = subprocess.run([sys.executable, "-I", str(WRAPPER), "--fetch"], capture_output=True, text=True)
+    finally:
+        planted.write_bytes(original)
+    if edited.returncode != 2 or "differs from the revision" not in edited.stderr:
+        failures.append(f"an edited checker gives exit {edited.returncode}: {edited.stderr.strip()!r}")
+
     if failures:
         print(out, file=sys.stderr)
         sys.exit("test-check-writing: " + "; ".join(failures))
-    print(f"test-check-writing: {len(EXPECTED)} planted suggestions found, clear text and skipped paths quiet")
+    print(f"test-check-writing: {len(EXPECTED)} planted suggestions found, clear text and skipped paths quiet, "
+          "an edited checker refused")
 
 
 if __name__ == "__main__":

@@ -56,6 +56,12 @@ def fetch(rev):
     git("checkout", "-q", "--detach", "FETCH_HEAD")
 
 
+def changed():
+    """The files under `target/polyfun/scripts/` that differ from its checked-out revision, untracked ones included."""
+    return git("status", "--porcelain", "--untracked-files=all", "--", "scripts",
+               ":(exclude,glob)**/__pycache__/**").strip()
+
+
 def load():
     """PolyFun's checker at the pinned revision, configured for this repository."""
     rev = pinned()
@@ -63,7 +69,11 @@ def load():
         fetch(rev)
     if head() != rev:
         raise ValueError(f"target/polyfun is at {head()}, not at {rev}, which scripts/polyfun-rev pins")
+    if changed():
+        raise ValueError("target/polyfun/scripts differs from the revision that scripts/polyfun-rev pins. "
+                         "Delete target/polyfun to fetch it again.")
     scripts = CHECKOUT / "scripts"
+    sys.dont_write_bytecode = True
     sys.path.insert(0, str(scripts))
     spec = importlib.util.spec_from_file_location("check_writing", scripts / "check-writing.py")
     checker = importlib.util.module_from_spec(spec)

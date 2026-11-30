@@ -12,15 +12,18 @@ A green CI run does not find a missing companion change, a stale reference or a 
 - every file in the diff belongs to the change, and no scratch file is in the branch
 - every companion change that `AGENTS.md` lists for the diff is in the branch
 - the gates for what changed pass, and the description quotes their commands and results
-- `PROTOCOL_VERSION` and the `!` marker say what the change breaks
+- `PROTOCOL_VERSION` and the title follow `AGENTS.md`, "Versions"
 - the title is a conventional commit, and the description gives what `CONTRIBUTING.md` asks for and claims only what a check shows
 - `review-pr` on the diff leaves no important finding, or the description says why one stands
 - nothing was pushed, opened or posted without the person's go-ahead
 
 ## 1. Scope
 
+Compare with the branch that the pull request targets. That is `origin/main` for an ordinary branch. For a stacked branch, it is the parent branch, which `gh pr view --json baseRefName` names once the pull request is open. Comparing a stacked branch with `origin/main` counts the parent's changes as this branch's.
+
 ```sh
-base=$(git merge-base origin/main HEAD)
+target=${TARGET:-origin/main}
+base=$(git merge-base "$target" HEAD)
 git diff --stat "$base"
 git status --short
 ```
@@ -33,7 +36,7 @@ Read `AGENTS.md`, "What must change together", then match the diff against it. E
 
 | The diff touches | Read in `AGENTS.md` |
 | --- | --- |
-| anything that changes proof bytes, signatures, keys or the guest's bytecode | "Anything that breaks old proofs or signatures", and use `protocol-change` |
+| anything that changes proof bytes, signatures, keys or the guest's bytecode | "Anything that breaks old proofs or signatures", and "A protocol change" if the protocol itself changes |
 | `crates/verifier`, the guest, the hash inputs of `lean_xmss` or `lean_sphincs`, either tree's `cpu/execute.rs`, `isa::export_hints`, `aggregation`'s `node.rs`, `hints.rs`, `child.rs` or `deferred.rs`, the wire encoding | "Rust that `formal/` transcribes" |
 | `crates/zkdsl_compiler`'s accepted language or output | "The zkDSL compiler's accepted language or output" |
 | a new file in `crates/zkdsl_compiler/tests/programs/` | "A new program in `crates/zkdsl_compiler/tests/programs/`" |
@@ -78,9 +81,10 @@ Record each command, its exit status and the commit it ran on. A gate you did no
 
 ## 4. Versions
 
-- If proofs or signatures made before the change stop verifying or aggregating, the change is a protocol change: use `protocol-change`.
-- If the change breaks a public API or a stored format (keys), the title takes `!`. Do not edit the bindings' version: release-please sets it from the titles (`AGENTS.md`, "Versions").
-- If `protocol_version_pins_the_guest` fails, the guest moved: that is a protocol change.
+- Take the version bump and the title from `AGENTS.md`: "Versions", and the title rule in "Building and testing". Do not decide them here.
+- `protocol_version_pins_the_guest` fails when the guest's compiled bytecode changed. The `known_answer` tests of `lean_xmss` and `lean_sphincs` fail when a scheme's signatures changed. Either is a break of old proofs or signatures.
+- If the protocol itself changes (the proof system, the transcript, the layout, a check of the verifier), follow `protocol-change`.
+- Do not edit the bindings' version. release-please sets it from the titles.
 
 ## 5. Stale references
 
@@ -97,7 +101,7 @@ Update `AGENTS.md`, the READMEs, the skills, the specification and `formal/` whe
 Apply [`WRITING.md`](../../../WRITING.md) to every comment, doc comment and document that the diff adds, with the `write-technical-prose` skill. Then run the checker on the branch:
 
 ```sh
-python3 -I scripts/check-writing.py --base origin/main
+python3 -I scripts/check-writing.py --base "$target"
 ```
 
 Read each suggestion in context and leave clear, correct text as it is. Check by hand what the checker does not cover: Rust comments, LaTeX, measurements in code (C6) and history in reference text (C3).

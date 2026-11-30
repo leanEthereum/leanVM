@@ -13,13 +13,13 @@ A change that breaks old proofs or signatures lands in one pull request, in ever
 - for any other break, every place that `AGENTS.md` lists for it changed with it
 - `PROTOCOL_VERSION` is bumped and `protocol_version_pins_the_guest` pins the new guest
 - the gates below pass, and the description quotes them
-- the title is `feat(protocol):`, and the description says which old proofs or signatures stop verifying
+- the title follows `AGENTS.md`, "Versions", and the description says which old proofs or signatures stop verifying
 
 ## 1. Decide whether it is one
 
 `AGENTS.md` keeps two rules apart:
 
-- **A break**: proofs or signatures made before the change stop verifying or aggregating. That covers the protocol, the proof's bytes, the layout, a scheme's signatures or keys, and the guest's bytecode. Every break bumps `PROTOCOL_VERSION` and takes `feat(protocol):` (steps 7 and 9).
+- **A break**: proofs or signatures made before the change stop verifying or aggregating. That covers the protocol, the proof's bytes, the layout, a scheme's signatures or keys, and the guest's bytecode. Every break bumps `PROTOCOL_VERSION` (step 7), and `AGENTS.md` gives its title (step 9).
 - **A protocol change**: a change to the protocol itself (the proof system, the transcript, the layout, a check of the verifier). It also changes both prover trees, the three verifiers and `formal/` (steps 2 to 6).
 
 A change to the guest's bytecode alone, or to a scheme's signatures or keys, is a break that touches neither prover tree. Follow step 5 and step 7 for it. An optimization that keeps the proof bytes is neither, and it lands in the experimental tree alone.
@@ -60,7 +60,7 @@ Check each item of `AGENTS.md`, "What must change together", against the diff. F
 
 - the Rust that `formal/` transcribes (the verifier, the guest, the schemes' hash inputs, the executor, the hint format, `aggregation`'s witness streams, the wire encoding), with its Lean in the same pull request
 - the zkDSL compiler's Lean front end, if the compiler's output changes
-- `bindings/`, if the public API or a stored format changes, with `!` in the title (release-please sets the bindings' version from it)
+- `bindings/`, if the public API or a stored format changes. Do not edit the bindings' version: release-please sets it from the title.
 
 ## 6. Security and Fiat-Shamir
 
@@ -98,7 +98,7 @@ The last two apply when `formal/` or the transcribed Rust, and the specification
 
 ## 9. The pull request
 
-- The title is `feat(protocol): ...` (`feat(protocol)!:` from 1.0).
+- The title follows `AGENTS.md`: "Versions", and the title rule in "Building and testing".
 - The description says which proofs or signatures made before the change stop verifying, and why the change is worth that.
 - It gives the old and the new `PROTOCOL_VERSION` and each gate with its result.
 - Then use `make-pr-ready`.

@@ -66,7 +66,7 @@ A change that makes old proofs or signatures stop verifying or aggregating bumps
 
 ## Writing
 
-Prose follows [`WRITING.md`](WRITING.md). `.github/workflows/writing.yml` runs `scripts/check-writing.py` on the Markdown and the Lean comments that a pull request changes, and on its description. The check reports suggestions and never fails on one. To run it before you push:
+Prose follows [`WRITING.md`](WRITING.md). `.github/workflows/writing.yml` runs `scripts/check-writing.py` on the Markdown and the Lean comments that a pull request changes, and on its description. The check reports suggestions and never fails on one. To run it before you push (for a stacked branch, replace `origin/main` with the branch that the pull request targets):
 
 ```sh
 python3 -I scripts/check-writing.py --base origin/main

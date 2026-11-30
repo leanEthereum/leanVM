@@ -43,10 +43,10 @@ Read the passage once for each group, in this order, because a later group depen
 
 ## 5. Run the checker
 
-For files on a branch, or a draft description:
+Run it on the files of a branch, or on a draft description. `--base` takes the branch that the pull request targets: `origin/main`, or the parent branch of a stacked branch.
 
 ```sh
-python3 -I scripts/check-writing.py --base origin/main
+python3 -I scripts/check-writing.py --base "${TARGET:-origin/main}"
 python3 -I scripts/check-writing.py path/to/file.md
 python3 -I scripts/check-writing.py --stdin description < "${TMPDIR:-/tmp}/description.md"
 ```

@@ -18,10 +18,11 @@ Review the diff, not the repository. Look elsewhere only to check a specific cla
 
 ## Get the diff
 
-Locally:
+Locally, against the branch that the pull request targets (`origin/main`, or the parent branch of a stacked branch):
 
 ```sh
-base=$(git merge-base origin/main HEAD)
+target=${TARGET:-origin/main}
+base=$(git merge-base "$target" HEAD)
 git diff --stat "$base" && git diff "$base"
 ```
 
