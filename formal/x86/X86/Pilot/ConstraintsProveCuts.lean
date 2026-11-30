@@ -227,7 +227,7 @@ def StateAt (d : DataMem) (p : BitVec 64) (len w rows : Nat) (st : State) : Prop
 
 /-- **Table `t` at `p`** (72 bytes), its air at `a` (read on the entry's memory `d0`): the state's `Vec` at 0 (`-1` at
 0 when there is none), the air's address at 24, its columns' slice at 32 and 40, `tau` at 48, the weight at 56; a
-state of `rows` rows, its length within its capacity. -/
+state of `rows` rows, its length within its capacity, its block 32-byte aligned (`F128x8`'s). -/
 structure TabAt (d0 d : DataMem) (p a : BitVec 64) (t : Tab) (rows : Nat) : Prop where
   air : t.air = airAt d0 a
   form : word d (at' p 24) = a
@@ -236,7 +236,7 @@ structure TabAt (d0 d : DataMem) (p a : BitVec 64) (t : Tab) (rows : Nat) : Prop
   weight : word128 d (at' p 56) = t.weight
   state : match t.state with
     | none => word d p = BitVec.allOnes 64
-    | some st => word d p ≠ BitVec.allOnes 64 ∧ lenAt d p ≤ capAt d p ∧
+    | some st => word d p ≠ BitVec.allOnes 64 ∧ lenAt d p ≤ capAt d p ∧ (ptrAt d p).toNat % 32 = 0 ∧
       StateAt d (ptrAt d p) (lenAt d p) t.air.form.width rows st
 
 /-- The blocks of the joined states among tables `lo ≤ i < hi`. -/

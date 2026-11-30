@@ -37,8 +37,8 @@ theorem TabAt.wt {d0 d d' : DataMem} {p a : BitVec 64} {t : Tab} {rows : Nat} {w
   revert hst
   rcases t.state with _ | st <;> intro hst
   · exact w0.trans hst
-  · obtain ⟨n1, n2, n3⟩ := hst
-    refine ⟨by rw [w0]; exact n1, by rw [hl, hc]; exact n2, ?_⟩
+  · obtain ⟨n1, n2, na, n3⟩ := hst
+    refine ⟨by rw [w0]; exact n1, by rw [hl, hc]; exact n2, by rw [hp]; exact na, ?_⟩
     rw [hp, hl]
     exact StateAt.keep n3 h8 (hs n1 n2)
 
