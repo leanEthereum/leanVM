@@ -191,7 +191,7 @@ theorem toEnd {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free")
 
 /-- **The contract**: placed anywhere, `eq_part(point, offset, bits)` returns `eq_table_serial` of the point's
 coordinates `start..mid` placed at `at << (mid - start)` in a zeroed vector of length `2^(end - start)`. -/
-theorem spec {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post)
+theorem spec {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post)
     (hfe : Spec (Labels.label feL) FromElemF128.Pre NC35Body.FeLv)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) : Spec (Host.addrOf k) Pre Post := by

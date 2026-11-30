@@ -68,9 +68,9 @@ structure DotOk (m md : MachineData) : Prop where
 variable [AllocModel]
 
 /-- The precondition: the stack below the return address for every callee (`Stk 1024`); the point's `Vec`, its
-first ten coordinates (`point.len() ≥ 10`), the output, `sums` (1024 elements), `eq_table_serial`'s reduction table
-(`G_SPILL`, 16-byte aligned) and `field::mul`'s `G_SPILL` table, data memory, not wrapping, apart from the stack and
-the registry; the output apart from the point's `Vec`. -/
+first ten coordinates (`point.len() ≥ 10`), the output, `sums` (1024 elements) and `lanes::x86::mul`'s table
+(`G_SPILL`, 16-byte aligned: `eq_table_serial` and `field::dot` multiply by it), data memory, not wrapping, apart from
+the stack and the registry; the output apart from the point's `Vec`. -/
 structure Pre (m : MachineData) : Prop where
   stk : Stk 1024 m
   pvMap : Mapped m.dmem (pvOf m) 24
@@ -92,18 +92,13 @@ structure Pre (m : MachineData) : Prop where
   sNw : NoWrap (sP m) 16384
   sW : Apart (sP m) 16384 (W 1024 m) (stack + 1032)
   sG : Apart (sP m) 16384 base size
-  tMap : Mapped m.dmem EqTableSerial.T 16
-  tNw : NoWrap EqTableSerial.T 16
-  tAl : EqTableSerial.T.toNat % 16 = 0
-  t0 : word m.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  t1 : word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
-  tW : Apart EqTableSerial.T 16 (W 1024 m) (stack + 1032)
-  tG : Apart EqTableSerial.T 16 base size
   fMap : Mapped m.dmem FieldMul.tableAddr 16
   fNw : NoWrap FieldMul.tableAddr 16
   fAl : FieldMul.tableAddr.toNat % 2 ^ 4 = 0
   fW : Apart FieldMul.tableAddr 16 (W 1024 m) (stack + 1032)
   fG : Apart FieldMul.tableAddr 16 base size
+  f0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  f1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
 
 /-- The postcondition: the output holds the point's `Vec` and `dot(eq_table_serial(point[..10]), sums)` (`DotOk`);
 every byte outside the output, the registry and the stack below the return address as it was; the registry's

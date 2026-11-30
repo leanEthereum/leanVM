@@ -2,7 +2,7 @@ module
 
 public import X86.Pilot.PolyEval
 public import X86.Pilot.FieldMul
-public import X86.Cfg.Sim2Heap
+public import X86.Cfg.TacKit
 
 /-!
 # `multilinear::poly_eval`'s contract for the verification-stabilized binary

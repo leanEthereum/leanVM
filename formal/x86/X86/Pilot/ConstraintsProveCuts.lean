@@ -4,6 +4,8 @@ public import X86.Pilot.ConstraintsProveDefs
 public import X86.Pilot.FieldMul
 public import X86.Pilot.F128Inv
 public import X86.Pilot.PolyEvalFrame
+public import X86.Auto.PEDefs
+public import X86.Auto.FInvDefs
 public import X86.Pilot.Sample
 public import X86.Pilot.RoundPolyDefs
 public import X86.Pilot.AddScalarsDefs
@@ -105,10 +107,10 @@ structure Calls (Kc D : Nat) : Prop where
   fr : Spec (Labels.label "free") FreePre FreePost
   msg : Spec (Labels.label X86.Code.F.New_call_9c1f59df.sym) MessageModel.Pre MessageModel.Post
   mul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post
-  inv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post
+  inv : Spec (Labels.label invL) X86.Auto.FInv.Pre F128Inv.Post
   arp : Spec (Labels.label arpL) RoundPoly.Pre RoundPoly.Post
   smp : Spec (Labels.label smpL) Sample.Pre Sample.Post
-  pe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS
+  pe : Spec (Labels.label peL) X86.Auto.PE.Pre X86.Auto.PE.Post
   fs : Spec (Labels.label X86.Code.F.New_call_f5c4ae36.sym) FoldStateTask.PreR FoldStateTask.PostR
   eqs : Spec (Labels.label eqsL) (fun m => ConstraintsProveCallees.EqSums.Pre Kc m ∧ Amb (AllocModel.stack + Kc) m)
     (ConstraintsProveCallees.EqSums.Post Kc)

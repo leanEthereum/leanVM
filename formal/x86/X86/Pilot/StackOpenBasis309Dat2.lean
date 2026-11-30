@@ -129,7 +129,7 @@ theorem dat309 (hpre : Pre C K m) (a : At309 C K k m phi lam st) (pv : Prev309 K
   have hclR : RO K m (clP m) (32 * clN m) := hpre.ro .claims trivial
   have clK : ∀ st', Body K m st' → ∀ q, InRange (clP m) (32 * clN m) q → st'.data.dmem.get? q = m.dmem.get? q :=
     fun st' bd q hq => roK_get hpre bd hclR (fun q hq => hpre.roX .claims trivial trivial q hq) hq
-  have eTx : ∀ q, InRange EqTableSerial.T 16 q → ¬Freed m q ∧ ¬PsBlocks m q :=
+  have eTx : ∀ q, InRange FieldMul.tableAddr 16 q → ¬Freed m q ∧ ¬PsBlocks m q :=
     fun q hq => ⟨(hpre.eTB q hq).2, (hpre.eTB q hq).1⟩
   refine ⟨?_, c.rdx, c.c8, c.c16, c.c24, c.c32, fun i hi => el309 hpre a c hi,
     (c.kw 624 (by decide) (by decide)).trans a.lm.w624, ⟨hsh.2.2.1, hsh.2.2.2⟩, by omega,

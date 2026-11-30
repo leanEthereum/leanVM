@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.BSModel
+public import X86.Auto.ETSDefs
 public import X86.Pilot.BSWalks
 public import X86.Pilot.FromIter4Defs
 public import X86.Pilot.RustAlloc
@@ -47,7 +48,7 @@ def TaskPost (m m' : MachineData) : Prop := NC15Model.Post m m' ∧ DispatchAllo
 /-- **The callees' contracts**: `dispatch`'s for allocating families (`D` its frames' stack), the task's with the
 registry's effect, the proved ones as their program theorems state them, libc's allocator succeeding. -/
 structure Calls (D : Nat) : Prop where
-  eq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post
+  eq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post
   fi : Spec (Labels.label fiL) FromIter4.Pre FromIter4.Post
   ra : Spec (Labels.label raL) RustAlloc.Pre (NonNull RustAlloc.Post)
   dsp : DispatchAlloc.ADispatchSpecI D

@@ -34,7 +34,7 @@ theorem retRg {m : MachineData} {st : MachineState} (h : Ret m st) (hr : RegInv 
   ⟨h.1, h.2.1, h.2.2, hr⟩
 
 /-- **The entry**: through `eq_table_serial`. -/
-theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post)
+theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post)
     {m : MachineData} (hpre : Pre m) :
     Eventually (stepX) (fun st => ∃ q, A35 k m q st ∧ (RegInv m.dmem → RegInv st.data.dmem))
       ⟨m, Host.addrOf k⟩ := by
@@ -106,7 +106,7 @@ theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqT
   have hn1 : EqTableSerial.nOf st1.data = kOf m := by
     unfold EqTableSerial.nOf
     rw [hdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-  obtain ⟨hstk, eW48⟩ := stk48 hpre hsp1 hk1 hm1.df
+  obtain ⟨hstk, eW96⟩ := stk96 hpre hsp1 hk1 hm1.df
   have eR16 : (R 112 m + BitVec.ofNat 64 16).toNat = (rspOf m).toNat - 96 := by
     rw [toNat_add_ofNat _ _ (by omega_only [g0, g2, g3]), g2]
     omega_only [g0]
@@ -122,20 +122,20 @@ theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqT
   have notF : ∀ {a : BitVec 64} {n : Nat}, NoWrap a n → Apart a n (W 408 m) (stack + 416) → ∀ i < n,
       ¬InRange (R 112 m) 112 (a + BitVec.ofNat 64 i) := fun hn ha i hi =>
     not_inRange_of_apart ((apartR hpre ha).mono (Nat.le_refl _) (by decide)) hn (hFn.mono (by decide)) hi
-  have hT : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (EqTableSerial.T + BitVec.ofNat 64 o) =
-      word m.dmem (EqTableSerial.T + BitVec.ofNat 64 o) := fun o ho => hf1.word fun j hj h => by
+  have hT : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
+      word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho => hf1.word fun j hj h => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
     exact notF hpre.tNw hpre.tW _ (by omega) h
   have eo : EqTableSerial.outOf st1.data = R 112 m + BitVec.ofNat 64 16 := hdi
   have er : EqTableSerial.rP st1.data = rB m := hsi
-  have hP : EqTableSerial.Pre st1.data := by
+  have hP : X86.Auto.ETS.Pre st1.data := by
     refine ⟨hstk, by rw [hn1]; exact hk58, by rw [eo]; exact oM, by rw [eo]; exact oN,
-      by rw [eo]; unfold Apart; rw [eR16, eW48]; omega_only [g0],
+      by rw [eo]; unfold Apart; rw [eR16, eW96]; omega_only [g0],
       by rw [eo]; unfold Apart; rw [eR16]; omega_only [wG, g0, b0],
       by rw [er, hn1]; exact rM.of_kept hk1, by rw [er, hn1]; exact rN,
-      by rw [er, hn1]; unfold Apart; rw [eW48]; omega_only [rD, g0], by rw [er, hn1]; exact rG,
+      by rw [er, hn1]; unfold Apart; rw [eW96]; omega_only [rD, g0], by rw [er, hn1]; exact rG,
       by rw [er, hn1, eo]; unfold Apart; rw [eR16]; omega_only [rD, g0], hpre.tMap.of_kept hk1, hpre.tNw, hpre.tAl,
-      ?_, (hT 8 (by decide)).trans hpre.t1, by unfold Apart; rw [eW48]; omega_only [tW, g0], hpre.tG,
+      ?_, (hT 8 (by decide)).trans hpre.t1, by unfold Apart; rw [eW96]; omega_only [tW, g0], hpre.tG,
       by rw [eo]; unfold Apart; rw [eR16]; omega_only [tW, g0]⟩
     have h := hT 0 (by decide)
     rw [BitVec.add_zero] at h
@@ -146,7 +146,7 @@ theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqT
     fun h1 h2 h => inW_sub hpre (by omega_only []) h1 (by omega_only [h2, g0]) h
   let X : BitVec 64 → Prop := fun a => st1.data.dmem.get? a = none ∨ InRange base size a ∨
     InRange (W 408 m) (stack + 360) a
-  have hQX : ∀ d', EqTableSerial.Post st1.data d' → SameOutside st1.data.dmem d'.dmem X ∧ Saved st1.data d' := by
+  have hQX : ∀ d', X86.Auto.ETS.Post st1.data d' → SameOutside st1.data.dmem d'.dmem X ∧ Saved st1.data d' := by
     intro d' hq
     obtain ⟨-, -, -, -, hF, -, -, hfr, hsv⟩ := hq
     refine ⟨hfr.mono fun a h => ?_, hsv⟩
@@ -156,7 +156,7 @@ theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqT
     · obtain ⟨u, hu, rfl⟩ := inR_ex h
       exact .inl (hF.2.1 u hu)
     · exact .inr (.inl h)
-    · exact .inr (.inr (inC (by omega_only [eW48, g0]) (by omega_only [eW48, g0]) h))
+    · exact .inr (.inr (inC (by omega_only [eW96, g0]) (by omega_only [eW96, g0]) h))
   have hX : ∀ p ∈ ws m, ∀ j < 8, ¬X (R 112 m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j) := by
     intro p hp j hj hx
     have ho : 64 ≤ p.1 ∧ p.1 ≤ 112 := by
@@ -222,7 +222,7 @@ theorem toEqRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqT
       exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eR16, g0]) (by omega_only [eR16, g0]) h))
     · exact .inl h
     · exact .inr (.inl h)
-    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW48, g0]) (by omega_only [eW48, g0]) h))
+    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW96, g0]) (by omega_only [eW96, g0]) h))
   · have hne : a ≠ EqTableSerial.blk st1.data st2.data := fun he => by
       have h1 := hF.2.1 0 (by have := Nat.one_le_two_pow (n := kOf m); omega)
       rw [BitVec.add_zero, ← he] at h1

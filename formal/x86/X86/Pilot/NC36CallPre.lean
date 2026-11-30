@@ -72,8 +72,8 @@ theorem preCall {m : MachineData} (hpre : Pre m) {i : Nat} (h1 : sOf m ≤ i) (h
   have tw := hpre.t.w
   unfold Apart at tw
   rw [g1] at tw
-  have hT : ∀ o, o + 8 ≤ 16 → word d1.dmem (EqTableSerial.T + BitVec.ofNat 64 o) =
-      word m.dmem (EqTableSerial.T + BitVec.ofNat 64 o) := fun o ho =>
+  have hT : ∀ o, o + 8 ≤ 16 → word d1.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
+      word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho =>
     ro_word hpre (Nat.le_of_lt h2) hfr hpre.t ho
   obtain ⟨wM, wN⟩ := win_part hpre hkm (b := W 408 d1) (n := stack + 408 + 8) (by omega_only [eW, g0])
     (by omega_only [eW, g0])

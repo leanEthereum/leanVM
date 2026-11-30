@@ -225,7 +225,7 @@ section
 variable [XHost]
 variable [AllocModel]
 
-/-- `Pre` with no table: `tAl`, `t0`, `t1`, `fAl` from the loaded image, alignments from `Aligned`. -/
+/-- `Pre` with no table: `fAl`, `f0`, `f1` from the loaded image, alignments from `Aligned`. -/
 structure PreImg (m : MachineData) : Prop where
   stk : Stk 1024 m
   pvMap : Mapped m.dmem (pvOf m) 24
@@ -247,10 +247,6 @@ structure PreImg (m : MachineData) : Prop where
   sNw : NoWrap (sP m) 16384
   sW : Apart (sP m) 16384 (W 1024 m) (stack + 1032)
   sG : Apart (sP m) 16384 base size
-  tMap : Mapped m.dmem EqTableSerial.T 16
-  tNw : NoWrap EqTableSerial.T 16
-  tW : Apart EqTableSerial.T 16 (W 1024 m) (stack + 1032)
-  tG : Apart EqTableSerial.T 16 base size
   fMap : Mapped m.dmem FieldMul.tableAddr 16
   fNw : NoWrap FieldMul.tableAddr 16
   fW : Apart FieldMul.tableAddr 16 (W 1024 m) (stack + 1032)
@@ -278,27 +274,22 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   sNw := h.sNw
   sW := h.sW
   sG := h.sG
-  tMap := h.tMap
-  tNw := h.tNw
-  tAl := by aligned_from hal
-  t0 := ImageFacts2.wordI0 h.img (by decide +kernel) (by decide +kernel)
-  t1 := ImageFacts2.wordI h.img (by decide +kernel) (by decide +kernel)
-  tW := h.tW
-  tG := h.tG
   fMap := h.fMap
   fNw := h.fNw
   fAl := by aligned_from hal
   fW := h.fW
   fG := h.fG
+  f0 := ImageFacts2.wordI0 h.img (by decide +kernel) (by decide +kernel)
+  f1 := ImageFacts2.wordI h.img (by decide +kernel) (by decide +kernel)
 
 end
 
 /-- **`fromSums`, its tables from the image**: under `PreImg`. -/
 theorem fromSumsImg [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
     (hal : ImageFacts2.Aligned)
-    (hEqTableSerial : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.offset) EqTableSerial.Pre EqTableSerial.Post) :
+ :
     Spec (Host.addrOf X86.Code.F.From_sums_9778c5b9.offset) FromSums.PreImg FromSums.Post :=
-  (_root_.X86.Pilot.fromSums (hEqTableSerial := hEqTableSerial) h hlibc).pre fun _ hm => hm.toOld hal
+  (_root_.X86.Pilot.fromSums h hlibc).pre fun _ hm => hm.toOld hal
 
 end
 

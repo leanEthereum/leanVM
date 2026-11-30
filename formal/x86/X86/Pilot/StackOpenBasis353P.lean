@@ -109,10 +109,10 @@ theorem post353 {C : Callees} {K k : Nat} (hK : 368 ≤ K)
     · rw [eR, ek]; unfold Apart; rw [hW]; omega
     · rw [eR, ek]; exact hro.2.2.2.1
     · rw [eO]; unfold Apart; rw [hO, hW]; omega
-    · exact (show word st1.data.dmem EqTableSerial.T = word m.dmem EqTableSerial.T from
+    · exact (show word st1.data.dmem FieldMul.tableAddr = word m.dmem FieldMul.tableAddr from
         word_congr fun j hj => tG _ (inRange_add tN (by omega))).trans hpre.eT0
-    · refine (show word st1.data.dmem (EqTableSerial.T + BitVec.ofNat 64 8) =
-        word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) from word_congr fun j hj => by
+    · refine (show word st1.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) =
+        word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) from word_congr fun j hj => by
           rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact tG _ (inRange_add tN (by omega))).trans hpre.eT1
     · unfold Apart; rw [hW]; omega
   -- `eq_part`'s writes

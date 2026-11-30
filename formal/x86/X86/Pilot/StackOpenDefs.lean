@@ -363,13 +363,13 @@ structure Pre (C : Callees) (K : Nat) (m : MachineData) : Prop where
   oodX : ∀ q, InRange (oAt m .oodPt).1 (oAt m .oodPt).2 q → ¬PsBlocks m q
   /-- `eq_part`'s empty slice's address apart from the registry. -/
   e8 : Apart 8#64 0 base size
-  /-- `eq_table_serial`'s reduction table (image data): read-only, aligned, its two words, in no freed or reallocated
-  block. -/
-  eT : RO K m EqTableSerial.T 16
-  eTa : EqTableSerial.T.toNat % 16 = 0
-  eT0 : word m.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  eT1 : word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
-  eTB : ∀ q, InRange EqTableSerial.T 16 q → ¬PsBlocks m q ∧ ¬Freed m q
+  /-- `lanes::x86::mul`'s table, which `eq_table_serial` reads (image data): read-only, aligned, its two words, in no
+  freed or reallocated block. -/
+  eT : RO K m FieldMul.tableAddr 16
+  eTa : FieldMul.tableAddr.toNat % 16 = 0
+  eT0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  eT1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  eTB : ∀ q, InRange FieldMul.tableAddr 16 q → ¬PsBlocks m q ∧ ¬Freed m q
 
 /-- What the call may write: the prover state, the stack, the registry, bytes not data memory at the entry, the freed
 blocks and the prover state's old blocks. -/

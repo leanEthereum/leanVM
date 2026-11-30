@@ -3,7 +3,6 @@ module
 public import X86.Pilot.F128Inv
 public import X86.Pilot.FieldMul
 public import X86.Pilot.EqTableSerialLanes
-public import X86.Cfg.Sim2Heap
 
 /-!
 # `gf2_64x2::F128::inv`'s contract for the verification-stabilized binary

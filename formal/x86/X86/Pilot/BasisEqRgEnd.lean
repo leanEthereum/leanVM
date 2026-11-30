@@ -191,7 +191,7 @@ theorem toEndRg {k : Nat} (hp : Placed code k) (hfree : Spec (Labels.label "free
       hso.2.2.trans (hm1.df.trans hA.cf.df)⟩
 
 /-- **The contract with the registry's invariant**: `spec`, `RegInv` kept. -/
-theorem specRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post)
+theorem specRg {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post)
     (hfe : Spec (Labels.label feL) FromElemF128.Pre FeRg)
     (hmc : Spec (Labels.label "memcpy") Memcpy.Pre Memcpy.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) : Spec (Host.addrOf k) Pre PostRg := by

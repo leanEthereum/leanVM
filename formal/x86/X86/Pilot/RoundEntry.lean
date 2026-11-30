@@ -169,7 +169,7 @@ theorem out_W {m : MachineData} {a : BitVec 64} {n : Nat} (h : Apart a n (W 760 
   not_inRange_of_apart (h.mono (Nat.le_refl _) (by omega_only [])) hn (hw.mono (by omega_only [])) hi hin
 
 /-- **`None`**: `r.inv()`, back with `Hi`. -/
-theorem noneInv {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post)
+theorem noneInv {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) X86.Auto.FInv.Pre F128Inv.Post)
     {m : MachineData} (hpre : Pre m) (hn : someOf m = false) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 21))
     (hP : Pr m st) : Eventually (stepX) (fun st' => st'.pc = Host.addrOf (k + 30) ∧ Hi m st') st := by
   have hwf := en_wf (k := k) hpre hP
@@ -202,7 +202,14 @@ theorem noneInv {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) 
   obtain ⟨e1, e0, e2, e3⟩ := inv_w hpre hsp2
   have hwN := hpre.fN
   unfold NoWrap at hwN
-  have hpre2 : F128Inv.Pre st2.data := by
+  have hfm : word128 st2.data.dmem FieldMul.tableAddr = word128 m.dmem FieldMul.tableAddr := by
+    have h : ∀ o, o + 8 ≤ 16 → word st2.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
+        word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho =>
+      hfr2.word fun i hi h => out_W hpre.fmW hpre.fmN hpre.fN (o + i) (by omega_only [ho, hi])
+        (by rw [BitVec.ofNat_add, ← BitVec.add_assoc]; exact h)
+    unfold word128
+    rw [h 8 (by decide), ← BitVec.add_zero FieldMul.tableAddr, h 0 (by decide)]
+  have hpre1 : F128Inv.Pre st2.data := by
     refine ⟨by rw [hsp2]; omega_only [e0], by rw [hsp2]; have := hpre.al; omega_only [hB, h0, this], ?_, ?_,
       ?_, hpre.ivGN, hpre.ivGA, inv_apart hpre hsp2 hpre.ivGW, ?_, hpre.ivTN, inv_apart hpre hsp2 hpre.ivTW⟩
     · exact (part_ok hpre.fM hpre.fN hk2 e2 e3).1
@@ -211,6 +218,8 @@ theorem noneInv {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) 
         (by rw [F128Inv.gBytes_length] at hi; exact hi)
     · exact hpre.ivT.of_sameOutside hfr2 fun i hi => out_W hpre.ivTW hpre.ivTN hpre.fN i
         (by rw [F64Inv.stepBytes_length] at hi; exact hi)
+  have hpre2 : X86.Auto.FInv.Pre st2.data :=
+    ⟨hpre1, hpre.fmM.of_kept hk2, hfm.trans hpre.fmV, hpre.fmN, hpre.fmA, inv_apart hpre hsp2 hpre.fmW⟩
   have hWd : F128Inv.W st2.data = B m - BitVec.ofNat 64 184 := by unfold F128Inv.W; rw [hsp2]
   refine CallFrame.step hcf2 hpc2 hinv hpre2 (X := InRange (F128Inv.W st2.data) 184)
     (fun d' hq => ⟨hq.2.2.1, hq.2.2.2⟩) (by rw [hWd]; exact words_below hpre (by rw [wsI_fst]; decide) e0)

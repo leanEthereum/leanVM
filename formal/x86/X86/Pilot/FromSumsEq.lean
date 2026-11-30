@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.FromSumsDefs
+public import X86.Auto.ETSDefs
 
 /-!
 # `from_sums`: the entry through `eq_table_serial(point[..10])`
@@ -53,11 +54,11 @@ structure A19 (k : Nat) (m : MachineData) (q : BitVec 64) (st : MachineState) : 
   lv : ∀ a, (m.dmem.get? a).isSome → live st.data.dmem a = live m.dmem a
 
 /-- `eq_table_serial`'s stack at its entry, RSP at the frame's base. -/
-theorem stk48 {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = R 80 m) (hk : Kept m.dmem d.dmem)
-    (hdf : d.df = m.df) : Stk 48 d ∧ (W 48 d).toNat = (rspOf m).toNat - (stack + 128) := by
+theorem stk96 {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d = R 80 m) (hk : Kept m.dmem d.dmem)
+    (hdf : d.df = m.df) : Stk 96 d ∧ (W 96 d).toNat = (rspOf m).toNat - (stack + 176) := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
   have hR : (rspOf d).toNat = (rspOf m).toNat - 80 := by rw [hsp, g2]
-  have e : (W 48 d).toNat = (rspOf m).toNat - (stack + 128) := by
+  have e : (W 96 d).toNat = (rspOf m).toNat - (stack + 176) := by
     unfold W
     rw [toNat_below (by omega), hR]
     omega
@@ -65,11 +66,11 @@ theorem stk48 {m : MachineData} (hpre : Pre m) {d : MachineData} (hsp : rspOf d 
   unfold Apart at wG
   have b0 := base_nw (self := ‹AllocModel›)
   unfold NoWrap at b0
-  obtain ⟨wm, wn⟩ := win_part hpre hk (b := W 48 d) (n := stack + 48 + 8) (by omega) (by omega)
+  obtain ⟨wm, wn⟩ := win_part hpre hk (b := W 96 d) (n := stack + 96 + 8) (by omega) (by omega)
   exact ⟨⟨by omega, wm, wn, by unfold Apart; rw [e]; omega, hdf.trans hpre.stk.df⟩, e⟩
 
 /-- **The entry**: through `eq_table_serial(point[..10])`. -/
-theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post)
+theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post)
     {m : MachineData} (hpre : Pre m) :
     Eventually (stepX) (fun st => ∃ q, A19 k m q st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨g0, g1, g2, g3⟩ := geo hpre
@@ -120,7 +121,7 @@ theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTab
   have hsi : reg st1.data .rsi = ptP m := (hm1.regs .rsi _ o4).trans hl8
   have hdx : reg st1.data .rdx = BitVec.ofNat 64 10 := hm1.regs .rdx _ o3
   have hn1 : EqTableSerial.nOf st1.data = 10 := by unfold EqTableSerial.nOf; rw [hdx]; rfl
-  obtain ⟨hstk, eW48⟩ := stk48 hpre hsp1 hk1 hm1.df
+  obtain ⟨hstk, eW96⟩ := stk96 hpre hsp1 hk1 hm1.df
   have eR8 : (R 80 m + BitVec.ofNat 64 8).toNat = (rspOf m).toNat - 72 := by
     rw [toNat_add_ofNat _ _ (by omega_only [g0, g2, g3]), g2]
     omega_only [g0]
@@ -129,33 +130,33 @@ theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTab
   have wG := hpre.stk.wG
   have rW := hpre.rW
   have rN := hpre.rNw
-  have tW := hpre.tW
-  have tN := hpre.tNw
+  have tW := hpre.fW
+  have tN := hpre.fNw
   unfold Apart at wG rW tW
   unfold NoWrap at rN tN
   have b0 := base_nw (self := ‹AllocModel›)
   unfold NoWrap at b0
-  have hT : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (EqTableSerial.T + BitVec.ofNat 64 o) =
-      word m.dmem (EqTableSerial.T + BitVec.ofNat 64 o) := fun o ho => hf1.word fun j hj h => by
+  have hT : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
+      word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho => hf1.word fun j hj h => by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at h
-    exact notR hpre hpre.tNw hpre.tW (by omega) (by decide) h
+    exact notR hpre hpre.fNw hpre.fW (by omega) (by decide) h
   have eo : EqTableSerial.outOf st1.data = R 80 m + BitVec.ofNat 64 8 := hdi
   have er : EqTableSerial.rP st1.data = ptP m := hsi
-  have hP : EqTableSerial.Pre st1.data := by
+  have hP : X86.Auto.ETS.Pre st1.data := by
     refine ⟨hstk, by rw [hn1]; decide, by rw [eo]; exact oM, by rw [eo]; exact oN,
-      by rw [eo]; unfold Apart; rw [eR8, eW48]; omega_only [g0],
+      by rw [eo]; unfold Apart; rw [eR8, eW96]; omega_only [g0],
       by rw [eo]; unfold Apart; rw [eR8]; omega_only [wG, g1, g0, b0],
       by rw [er, hn1]; exact hpre.rMap.of_kept hk1, by rw [er, hn1]; exact hpre.rNw,
-      by rw [er, hn1]; unfold Apart; rw [eW48]; omega_only [rW, g1, g0], by rw [er, hn1]; exact hpre.rG,
-      by rw [er, hn1, eo]; unfold Apart; rw [eR8]; omega_only [rW, g1, g0], hpre.tMap.of_kept hk1, hpre.tNw, hpre.tAl,
-      ?_, (hT 8 (by decide)).trans hpre.t1, by unfold Apart; rw [eW48]; omega_only [tW, g1, g0], hpre.tG,
+      by rw [er, hn1]; unfold Apart; rw [eW96]; omega_only [rW, g1, g0], by rw [er, hn1]; exact hpre.rG,
+      by rw [er, hn1, eo]; unfold Apart; rw [eR8]; omega_only [rW, g1, g0], hpre.fMap.of_kept hk1, hpre.fNw, hpre.fAl,
+      ?_, (hT 8 (by decide)).trans hpre.f1, by unfold Apart; rw [eW96]; omega_only [tW, g1, g0], hpre.fG,
       by rw [eo]; unfold Apart; rw [eR8]; omega_only [tW, g1, g0]⟩
     have h := hT 0 (by decide)
     rw [BitVec.add_zero] at h
-    exact h.trans hpre.t0
+    exact h.trans hpre.f0
   have aRG := apartRG hpre
   let X : BitVec 64 → Prop := fun a => st1.data.dmem.get? a = none ∨ InRange base size a ∨ Cs m a
-  have hQX : ∀ d', EqTableSerial.Post st1.data d' → SameOutside st1.data.dmem d'.dmem X ∧ Saved st1.data d' := by
+  have hQX : ∀ d', X86.Auto.ETS.Post st1.data d' → SameOutside st1.data.dmem d'.dmem X ∧ Saved st1.data d' := by
     intro d' hq
     obtain ⟨-, -, -, -, hF, -, -, hfr, hsv⟩ := hq
     refine ⟨hfr.mono fun a h => ?_, hsv⟩
@@ -165,7 +166,7 @@ theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTab
     · obtain ⟨u, hu, rfl⟩ := inR_ex h
       exact .inl (hF.2.1 u hu)
     · exact .inr (.inl h)
-    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW48, g0]) (by omega_only [eW48, g0]) h))
+    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW96, g0]) (by omega_only [eW96, g0]) h))
   have hX : ∀ p ∈ ws m, ∀ j < 8, ¬X (R 80 m + BitVec.ofNat 64 p.1 + BitVec.ofNat 64 j) := by
     intro p hp j hj hx
     have ho : 32 ≤ p.1 ∧ p.1 ≤ 80 := by
@@ -219,7 +220,7 @@ theorem toEq {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTab
       exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eR8, g0]) (by omega_only [eR8, g0]) h))
     · exact .inl h
     · exact .inr (.inl h)
-    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW48, g0]) (by omega_only [eW48, g0]) h))
+    · exact .inr (.inr (inW_sub hpre (by omega_only []) (by omega_only [eW96, g0]) (by omega_only [eW96, g0]) h))
   · have hne : a ≠ EqTableSerial.blk st1.data st2.data := fun he => by
       have h1 := hF.2.1 0 (by decide)
       rw [BitVec.add_zero, ← he] at h1

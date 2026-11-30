@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.EqTableSerialModel
+public import X86.Pilot.FieldMul
 public import X86.Pilot.ReduceMap
 public import X86.Pilot.NC15Model
 
@@ -117,9 +118,9 @@ variable [XHost]
 
 /-- The precondition: the stack (`Kw D` bytes of callees' window, the frame, the return address) data memory, not
 wrapping, apart from the registry, aligned as at a call, DF clear; `out`'s 24 bytes, `table`'s `8 len` (a Rust slice,
-`len < 2^60`), `point`'s `16 len` and the reduction table `eq_table_serial` reads (`G_SPILL`) data memory, not
-wrapping, apart from the stack, the registry and `out`; at least one row of 1024 words; `NZ` for a nonzero point;
-`combine_rows`' task below `2^32` (`dispatch` takes it as a 32-bit immediate). -/
+`len < 2^60`), `point`'s `16 len` and `lanes::x86::mul`'s table, which `eq_table_serial` reads (`G_SPILL`), data
+memory, not wrapping, apart from the stack, the registry and `out`; at least one row of 1024 words; `NZ` for a nonzero
+point; `combine_rows`' task below `2^32` (`dispatch` takes it as a 32-bit immediate). -/
 structure Pre (D : Nat) (m : MachineData) : Prop where
   sp : Kw D + 224 ≤ (rspOf m).toNat
   al : (rspOf m).toNat % 16 = 8
@@ -142,14 +143,14 @@ structure Pre (D : Nat) (m : MachineData) : Prop where
   pW : Apart (pP m) (16 * pN m) (W D m) (Kw D + 232)
   pG : Apart (pP m) (16 * pN m) base size
   pO : Apart (pP m) (16 * pN m) (outOf m) 24
-  gMap : Mapped m.dmem EqTableSerial.T 16
-  gNw : NoWrap EqTableSerial.T 16
-  gAl : EqTableSerial.T.toNat % 16 = 0
-  g0 : word m.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  g1 : word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
-  gW : Apart EqTableSerial.T 16 (W D m) (Kw D + 232)
-  gG : Apart EqTableSerial.T 16 base size
-  gO : Apart EqTableSerial.T 16 (outOf m) 24
+  gMap : Mapped m.dmem FieldMul.tableAddr 16
+  gNw : NoWrap FieldMul.tableAddr 16
+  gAl : FieldMul.tableAddr.toNat % 16 = 0
+  g0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  g1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  gW : Apart FieldMul.tableAddr 16 (W D m) (Kw D + 232)
+  gG : Apart FieldMul.tableAddr 16 base size
+  gO : Apart FieldMul.tableAddr 16 (outOf m) 24
   big : 1024 ≤ tN m
   nz : ¬AllZero m → NZ m
   z15 : (Labels.label X86.Code.F.New_call_28e09140.sym).toBitVec.toNat < 2 ^ 32

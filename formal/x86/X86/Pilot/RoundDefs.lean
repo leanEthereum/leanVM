@@ -3,6 +3,9 @@ module
 public import X86.Pilot.RoundPolyDefs
 public import X86.Pilot.F128Inv
 public import X86.Pilot.FieldMul
+public import X86.Pilot.EqTableSerialLanes
+public import X86.Auto.PEDefs
+public import X86.Auto.FInvDefs
 public import X86.Pilot.PolyEvalFrame
 public import X86.Pilot.Sample
 public import X86.Code.F.Round_2cec2052
@@ -46,9 +49,8 @@ def v1 (m : MachineData) : BitVec 64 := word m.dmem (selfOf m + BitVec.ofNat 64 
 section
 variable [XHost]
 
-/-- `field::mul`'s and `poly_eval`'s tables (both `G_SPILL` in the image). -/
+/-- `lanes::x86::mul`'s table, which `field::mul`, `F128::inv` and `poly_eval` read (`G_SPILL`). -/
 def gF (m : MachineData) : V := word128 m.dmem FieldMul.tableAddr
-def gP (m : MachineData) : V := word128 m.dmem PolyEval.tableAddr
 
 /-- `r.inv()`. -/
 def invR (m : MachineData) : BitVec 64 × BitVec 64 := F128Inv.invF128 (r0 m) (r1 m)
@@ -73,7 +75,7 @@ def ch0 (m : MachineData) : BitVec 64 := (lane (L1 m) 0).toBitVec
 def ch1 (m : MachineData) : BitVec 64 := (lane (L1 m) 1).toBitVec
 /-- The new `value`: the round's polynomial at the challenge. -/
 def nv (m : MachineData) : V :=
-  PolyEval.polyEval (gP m) [pair (z1 m) (z0 m), pair (c1hi m) (c1lo m), pair (i1 m) (i0 m)] (pair (ch1 m) (ch0 m))
+  PolyEval.polyEval (gF m) [pair (z1 m) (z0 m), pair (c1hi m) (c1lo m), pair (i1 m) (i0 m)] (pair (ch1 m) (ch0 m))
 
 end
 
@@ -123,8 +125,9 @@ variable [XHost]
 aligned as at a call; no challenge held and at most four scalars pending; the prover state's 256 bytes, the
 `Sumcheck`'s 40 and `one`'s 24 data memory, not wrapping, apart from each other, the registry and the stack; the
 stream and `point` vectors of 16-byte elements whose blocks are apart from those and from each other; the round
-constants, `field::mul`'s and `poly_eval`'s tables, `F128::inv`'s tables, apart from what is written before they are
-read; the stream's length below `2 ^ 58` after the push; a full `point`'s new capacity valid. -/
+constants, `lanes::x86::mul`'s table (`G_SPILL`, read by `field::mul`, `F128::inv` and `poly_eval`), `F128::inv`'s
+tables, apart from what is written before they are read; the stream's length below `2 ^ 58` after the push; a full
+`point`'s new capacity valid. -/
 structure Pre (m : MachineData) : Prop where
   sp : stack + 760 ≤ (rspOf m).toNat
   fM : Mapped m.dmem (W 760 m) (stack + 792)
@@ -168,13 +171,10 @@ structure Pre (m : MachineData) : Prop where
   fmN : NoWrap FieldMul.tableAddr 16
   fmA : FieldMul.tableAddr.toNat % 2 ^ 4 = 0
   fmW : Apart FieldMul.tableAddr 16 (W 760 m) (stack + 792)
-  peM : Mapped m.dmem PolyEval.tableAddr 16
-  peN : NoWrap PolyEval.tableAddr 16
-  peA : PolyEval.tableAddr.toNat % 2 ^ 4 = 0
-  peW : Apart PolyEval.tableAddr 16 (W 760 m) (stack + 792)
-  peP : Apart PolyEval.tableAddr 16 (psOf m) 256
-  peG : Apart PolyEval.tableAddr 16 base size
-  peS : capS m ≠ 0 → Apart PolyEval.tableAddr 16 (ptrS m) (capS m * 16)
+  fmV : gF m = EqTableSerial.gSpill
+  fmP : Apart FieldMul.tableAddr 16 (psOf m) 256
+  fmG : Apart FieldMul.tableAddr 16 base size
+  fmS : capS m ≠ 0 → Apart FieldMul.tableAddr 16 (ptrS m) (capS m * 16)
   ivG : BytesAt m.dmem F128Inv.G F128Inv.gBytes
   ivGN : NoWrap F128Inv.G 16
   ivGA : F128Inv.G.toNat % 16 = 0

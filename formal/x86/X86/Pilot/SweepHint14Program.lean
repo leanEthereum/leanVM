@@ -72,7 +72,6 @@ namespace X86.Pilot
 /-- **`cpu::execute::apply_hint`** at its address in the program: arm `t`'s postcondition at the hint's tag `t` under
 the dispatch's and the arm's preconditions. -/
 theorem applyHintArms [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hF128Inv : Spec (Host.addrOf X86.Code.F.Inv_26c87f07.offset) F128Inv.Pre F128Inv.Post)
     (hExecPutWitness : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Execute_put_witness_80a08d3f.offset) PWit.Pre PWit.Post) :
     Spec (Host.addrOf X86.Code.F.Execute_apply_hint_73260f48.offset)
       (fun m => ApplyHint.Pre m ∧ AHxAr.hintBP (ApplyHint.tagOf m) m)
@@ -92,7 +91,7 @@ theorem applyHintArms [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlib
     | 11, _ => applyHintDigits h hlibc
     | 12, _ => applyHintWindows h hlibc
     | 13, _ => applyHintLimbs h hlibc
-    | 14, _ => applyHintInv (hF128Inv := hF128Inv) h hlibc
+    | 14, _ => applyHintInv h hlibc
     | 15, _ => applyHintPrint h hlibc
     | _ + 16, ht => absurd ht (by omega)
 

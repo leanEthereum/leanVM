@@ -40,7 +40,7 @@ def plD (m md : MachineData) (i : Nat) : Nat := (word md.dmem (clA m i + BitVec.
 def roB (m : MachineData) (cv : BitVec 64) (md : MachineData) (p : BitVec 64) : Prop :=
   InRange (at' (B m) 1264) 40 p ∨ InRange cv (8 * (clN m + 1)) p ∨ InRange (at' (B m) 624) 8 p ∨
     (∃ i < clN m + 1, InRange (clA m i) 32 p) ∨ (∃ i < clN m + 1, InRange (ptD m md i) (16 * plD m md i) p) ∨
-    InRange EqTableSerial.T 16 p
+    InRange FieldMul.tableAddr 16 p
 
 /-- **The task family.** -/
 def fam (m : MachineData) (cv blk : BitVec 64) : Family where
@@ -79,10 +79,10 @@ structure DAt (m : MachineData) (cv blk : BitVec 64) (md : MachineData) : Prop w
   cl_lv : Apart cv (8 * (clN m + 1)) (at' (B m) 624) 8
   cs_c : ∀ i < clN m + 1, Apart (clA m i) 32 cv (8 * (clN m + 1))
   cs_lv : ∀ i < clN m + 1, Apart (clA m i) 32 (at' (B m) 624) 8
-  t : RoP m cv blk md EqTableSerial.T 16
-  tAl : EqTableSerial.T.toNat % 16 = 0
-  t0 : word md.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  t1 : word md.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  t : RoP m cv blk md FieldMul.tableAddr 16
+  tAl : FieldMul.tableAddr.toNat % 16 = 0
+  t0 : word md.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  t1 : word md.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
   e8 : Apart 8#64 0 base size
   oMap : Mapped md.dmem blk (40 * (clN m + 1))
   oNw : NoWrap blk (40 * (clN m + 1))
@@ -290,8 +290,8 @@ theorem pre_of (hD : DAt m cv blk md) (hi : TaskInA (fam m cv blk) md s e m1) (h
         · simp only [h1, h2, ite_true, ite_false]; omega
         · simp only [h1, h2, ite_false]; omega
     exact ro_sub hR (by omega)
-  · rw [show EqTableSerial.T = EqTableSerial.T + BitVec.ofNat 64 0 by simp, wq hi hD.t (by decide),
-      show EqTableSerial.T + BitVec.ofNat 64 0 = EqTableSerial.T by simp]
+  · rw [show FieldMul.tableAddr = FieldMul.tableAddr + BitVec.ofNat 64 0 by simp, wq hi hD.t (by decide),
+      show FieldMul.tableAddr + BitVec.ofNat 64 0 = FieldMul.tableAddr by simp]
     exact hD.t0
   · rw [wq hi hD.t (by decide)]; exact hD.t1
 

@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.BasisEqKit
+public import X86.Pilot.FieldMul
 public import X86.Pilot.MallocKit
 public import X86.Cfg.Tac2
 public import X86.Cfg.Tac2Kit
@@ -55,8 +56,8 @@ variable [XHost] [AllocModel]
 
 /-- The precondition: the stack below the return address for every callee (`Stk 408`), aligned as at a call;
 `start ≤ end < 64`, `end - start ≤ 58`; the table's slice (for `start ≤ len`), the output's 24 bytes and
-`eq_table_serial`'s reduction table data memory, not wrapping, apart from the stack and the registry; for
-`len < start`, the empty slice at 8 apart from the registry. -/
+`lanes::x86::mul`'s table (`eq_table_serial` reads it) data memory, not wrapping, apart from the stack and the
+registry; for `len < start`, the empty slice at 8 apart from the registry. -/
 structure Pre (m : MachineData) : Prop where
   stk : Stk 408 m
   al : (rspOf m).toNat % 16 = 8
@@ -72,13 +73,13 @@ structure Pre (m : MachineData) : Prop where
   oNw : NoWrap (outOf m) 24
   oW : Apart (outOf m) 24 (W 408 m) (stack + 416)
   oG : Apart (outOf m) 24 base size
-  tMap : Mapped m.dmem EqTableSerial.T 16
-  tNw : NoWrap EqTableSerial.T 16
-  tAl : EqTableSerial.T.toNat % 16 = 0
-  t0 : word m.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  t1 : word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
-  tW : Apart EqTableSerial.T 16 (W 408 m) (stack + 416)
-  tG : Apart EqTableSerial.T 16 base size
+  tMap : Mapped m.dmem FieldMul.tableAddr 16
+  tNw : NoWrap FieldMul.tableAddr 16
+  tAl : FieldMul.tableAddr.toNat % 16 = 0
+  t0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  t1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  tW : Apart FieldMul.tableAddr 16 (W 408 m) (stack + 416)
+  tG : Apart FieldMul.tableAddr 16 base size
 
 /-- The result's capacity and pointer. -/
 def capO (m m' : MachineData) : Nat := (word m'.dmem (outOf m)).toNat

@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.AHxInvInv
+public import X86.Auto.FInvDefs
 
 /-!
 # `cpu::execute::apply_hint`, arm 14 (`Inverse`)
@@ -53,7 +54,7 @@ theorem invWin {m : MachineData} (hb : BP m) {a q : BitVec 64} (ha : a.toNat = (
 
 theorem stepE {k : Nat} (hp : Placed code k)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post)
-    (hinv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post) (hput : PutSpec) {m : MachineData}
+    (hinv : Spec (Labels.label invL) X86.Auto.FInv.Pre F128Inv.Post) (hput : PutSpec) {m : MachineData}
     (hpre : ApplyHint.Pre m) (hb : BP m) {st : MachineState} (hA : A33 k m st) :
     Eventually (stepX) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ Q m s.data) st := by
   have hs := hpre.stk
@@ -191,7 +192,16 @@ theorem stepE {k : Nat} (hp : Placed code k)
     hby hb.tAt hb.tNw hb.tW, hb.tNw, aiW hb.tW⟩
   have hc0 : F128Inv.c0Of st1.data = (vE m).1 := (hm1.regs .rdi _ di3).trans (hl80.trans h80)
   have hc1' : F128Inv.c1Of st1.data = (vE m).2 := (hm1.regs .rsi _ si3).trans (hl88.trans h88)
-  refine CallFrame.step hcf1 hpc1 hinv hP (X := InRange (F128Inv.W st1.data) 184)
+  have hfm : word128 st1.data.dmem FieldMul.tableAddr = word128 m.dmem FieldMul.tableAddr := by
+    have k : ∀ o, o + 8 ≤ 16 → word st1.data.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) =
+        word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 o) := fun o ho =>
+      hf1.word fun i hi h => not_inRange_of_apart hb.fmW hb.fmN wn (i := o + i) (by omega_only [ho, hi])
+        (by rw [BitVec.ofNat_add, ← BitVec.add_assoc]; exact h)
+    unfold word128
+    rw [k 8 (by decide), ← BitVec.add_zero FieldMul.tableAddr, k 0 (by decide)]
+  have hP2 : X86.Auto.FInv.Pre st1.data :=
+    ⟨hP, hb.fmM.of_kept hk1, hfm.trans hb.fmV, hb.fmN, hb.fmA, aiW hb.fmW⟩
+  refine CallFrame.step hcf1 hpc1 hinv hP2 (X := InRange (F128Inv.W st1.data) 184)
     (fun d' hq => ⟨hq.2.2.1, hq.2.2.2⟩) (fun p hp j hj hx => ?_) fun st2 hpc2 hsp2 hq hcf2 hcs2 => ?_
   · obtain ⟨e, h1, h2⟩ := wnat hs hp hj
     rw [BitVec.add_assoc, ← BitVec.ofNat_add] at hx
@@ -207,7 +217,7 @@ theorem stepE {k : Nat} (hp : Placed code k)
 /-- **Arm 14**: `Inverse` puts its cell's inverse (zero for zero). -/
 theorem body {k : Nat} (hp : Placed code k) (hwa : Spec (Labels.label KWordAt.waL) WordAt.Pre WordAt.Post)
     (hfault : Spec (Labels.label WordAt.faultL) ExecFault.Pre ExecFault.Post)
-    (hinv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post) (hput : PutSpec) : BodyOk k 14 BP Q :=
+    (hinv : Spec (Labels.label invL) X86.Auto.FInv.Pre F128Inv.Post) (hput : PutSpec) : BodyOk k 14 BP Q :=
   fun _ hpre hb _ ha => (stepW hp hwa hpre hb ha).bind fun _ hA => stepE hp hfault hinv hput hpre hb hA
 
 end

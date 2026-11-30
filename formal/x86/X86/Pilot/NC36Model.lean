@@ -150,7 +150,8 @@ structure Ro (m : MachineData) (a : BitVec 64) (n : Nat) : Prop where
 
 /-- The precondition: the stack (`eq_part`'s window up to the return address), aligned as at a call; the range inside
 `claims` (the bounds check's trap excluded); `6 ≤ lane_vars < 64`; the outputs, the closure, the claims (apart from
-each other), the slices `eq_part` reads and `eq_table_serial`'s reduction table as `eq_part` needs them. -/
+each other), the slices `eq_part` reads and `lanes::x86::mul`'s table (`eq_table_serial` reads it) as `eq_part`
+needs them. -/
 structure Pre (m : MachineData) : Prop where
   stk : Stk 488 m
   al : (rspOf m).toNat % 16 = 8
@@ -171,10 +172,10 @@ structure Pre (m : MachineData) : Prop where
   cs_lv : ∀ i, sOf m ≤ i → i < eOf m → Apart (clm m i) 32 (lvP m) 8
   pt : ∀ i, sOf m ≤ i → i < eOf m → 6 ≤ plen m i → Ro m (ptP m i + BitVec.ofNat 64 96) (16 * kq m i)
   e8 : Apart 8#64 0 base size
-  t : Ro m EqTableSerial.T 16
-  tAl : EqTableSerial.T.toNat % 16 = 0
-  t0 : word m.dmem EqTableSerial.T = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
-  t1 : word m.dmem (EqTableSerial.T + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
+  t : Ro m FieldMul.tableAddr 16
+  tAl : FieldMul.tableAddr.toNat % 16 = 0
+  t0 : word m.dmem FieldMul.tableAddr = BitVec.ofNat 64 X86.Pilot.VecLanes.G0
+  t1 : word m.dmem (FieldMul.tableAddr + BitVec.ofNat 64 8) = BitVec.ofNat 64 X86.Pilot.VecLanes.G1
 
 /-- A block of `n` bytes allocated since the entry, live. -/
 structure Blk (m : MachineData) (d : DataMem) (p : BitVec 64) (n : Nat) : Prop where

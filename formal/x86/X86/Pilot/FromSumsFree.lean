@@ -220,7 +220,7 @@ theorem toRet {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (s
 
 /-- **The contract**: placed anywhere, `from_sums(point, sums)` stores the point's `Vec` and
 `dot(eq_table_serial(point[..10]), sums)`. -/
-theorem spec {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) EqTableSerial.Pre EqTableSerial.Post)
+theorem spec {k : Nat} (hp : Placed code k) (heq : Spec (Labels.label eqL) X86.Auto.ETS.Pre X86.Auto.ETS.Post)
     (hdot : Spec (Labels.label dotL) FieldDot.Pre FieldDot.Post)
     (hfree : Spec (Labels.label "free") FreePre FreePost) : Spec (Host.addrOf k) Pre Post := by
   intro m hpre

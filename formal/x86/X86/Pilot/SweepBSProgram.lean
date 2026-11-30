@@ -1,6 +1,7 @@
 module
 
 public import X86.Pilot.Program
+public import X86.Pilot.AutoEqTableSerialProgram
 public import X86.Pilot.GrowNNProgram
 public import X86.Pilot.SweepKProgram
 public import X86.Pilot.SweepHPProgram
@@ -35,7 +36,7 @@ was retired with the switch to the verification-stabilized binary (it now calls 
 `dispatch`), so nothing consumes `Calls` yet. Proved: `from_iter`, `__rust_alloc`, `from_elem`, both `reserve`s,
 `try_map`, by their program theorems, the pool task `New_call_15` by `combineRowsTask` (its `Post` keeps the
 registry's entries), libc's allocator succeeding, and `dispatch`'s single-thread contract for allocating families
-(`ADispatchSpecI`, for `144 ≤ D`). Hypothesis: `eq_table_serial`'s contract (`hEqTableSerial`).
+(`ADispatchSpecI`, for `144 ≤ D`), and `eq_table_serial` by `eqTableSerialAuto`.
 -/
 
 namespace X86.Pilot
@@ -53,9 +54,9 @@ theorem bsTask [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : All
 discharged. -/
 theorem bsCalls [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
     (hD : 144 ≤ D)
-    (hEqTableSerial : ∀ (_ : Alloc.Libc), Spec (Host.addrOf X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.offset) EqTableSerial.Pre EqTableSerial.Post) : BS.Calls D where
+    : BS.Calls D where
   eq := Spec.at_entry (X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.placed h)
-    X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.entry_at (hEqTableSerial hlibc)
+    X86.Code.F.Multilinear_eq_table_serial_5b3c2f89.entry_at (eqTableSerialAuto h hlibc)
   fi := Spec.at_entry (X86.Code.F.From_iter_d085f9ef.placed h) X86.Code.F.From_iter_d085f9ef.entry_at (fromIter4 h hlibc)
   ra := Spec.at_entry (X86.Code.F.Rustc_rust_alloc_f38707ec.placed h) X86.Code.F.Rustc_rust_alloc_f38707ec.entry_at
     (rustAllocNN h hlibc)

@@ -103,11 +103,11 @@ theorem store {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) {s
 /-- **The contract**: placed anywhere, with `F128::inv`'s, `field::mul`'s, `add_round_poly`'s, `sample`'s,
 `poly_eval`'s and `grow_one`'s contracts at their labels, `round` sends the round's polynomial, samples the challenge,
 sets `value` to the polynomial at it and pushes it on `point`. -/
-theorem spec {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) F128Inv.Pre F128Inv.Post)
+theorem spec {k : Nat} (hp : Placed code k) (hinv : Spec (Labels.label invL) X86.Auto.FInv.Pre F128Inv.Post)
     (hmul : Spec (Labels.label mulL) FieldMul.Pre FieldMul.Post)
     (harp : Spec (Labels.label arpL) RoundPoly.Pre RoundPoly.Post)
     (hsmp : Spec (Labels.label smpL) Sample.Pre Sample.Post)
-    (hpe : Spec (Labels.label peL) PolyEval.Pre PolyEvalFrame.PostS)
+    (hpe : Spec (Labels.label peL) X86.Auto.PE.Pre X86.Auto.PE.Post)
     (hg : Spec (Labels.label AddScalar.growL) (GrowOne.PreNN 8 16) (GrowOne.Post 8 16)) :
     Spec (Host.addrOf k) Pre Post := by
   intro m hpre
