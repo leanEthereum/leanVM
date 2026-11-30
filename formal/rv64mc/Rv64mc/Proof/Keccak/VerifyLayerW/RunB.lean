@@ -4,8 +4,9 @@
   `afterCheck` (`VerifyLayerW/Model`) cut where `verify_layer`'s functional proof cuts it from the first grind on:
   the sample (`afterGrind`), then `afterSample` (the weights `mu`, `kappa`, the product's value and the first
   `sumcheck`), then `afterSc1` (from the second `sumcheck` to the end). Each piece is the model's own text
-  (`afterCheck_eq`, `afterSample_eq`, by `rfl`); the run lemmas step the run past one call. `MuW`: a vector of `E`s
-  at a frame word, allocated, and its keep lemma `muW_keep`.
+  (`afterCheck_eq`, `afterSample_eq`, by `rfl`); the run lemmas step the run past one call; `sumcheck`'s point has
+  one coordinate per equality (`sumcheck_length`). `MuW`: a vector of `E`s at a frame word, allocated, and its keep
+  lemma `muW_keep`.
 
   ## Main definitions
 
@@ -13,7 +14,8 @@
 
   ## Main results
 
-  * `afterCheck_eq`, `afterSample_eq`, `run_gc_none`, `run_gc_some`, `run_sample`, `run_sc1_none`, `run_sc1_some`
+  * `afterCheck_eq`, `afterSample_eq`, `run_gc_none`, `run_gc_some`, `run_sample`, `run_sc1_none`, `run_sc1_some`,
+    `sumcheck_length`
   * `muW_keep`
 -/
 
@@ -80,6 +82,26 @@ theorem run_sc1_some {claim : KeccakClaim} {product : List E} {s : E} {t t' : TS
     (afterSample claim product s).run t =
       (afterSc1 claim (instanceWeightsRust s) (sumRust (instanceWeightsRust s)) point value).run t' := by
   rw [afterSample_eq, StateT.run_bind, h]; rfl
+
+/-- **`sumcheck`'s point has one coordinate per equality.** -/
+theorem sumcheck_length (claim : E) (count : ℕ) (eqs : List (Option E)) :
+    Returns (TM.sumcheck claim count eqs) fun r ↦ r.1.length = eqs.length := by
+  suffices h : ∀ (eqs : List (Option E)) (acc : List E × E),
+      Returns (eqs.foldlM (TM.sumcheckRound count) acc) fun r ↦ r.1.length = acc.1.length + eqs.length by
+    simpa [TM.sumcheck] using h eqs ([], claim)
+  intro eqs
+  induction eqs with
+  | nil => intro acc; exact Returns.pure (by simp)
+  | cons e es ih =>
+    intro acc
+    rw [List.foldlM_cons]
+    refine Returns.bind (R := fun b ↦ b.1.length = acc.1.length + 1) ?_ fun b hb ↦ ?_
+    · unfold TM.sumcheckRound
+      exact Returns.bindAll fun _ ↦ Returns.bindAll fun _ ↦ Returns.pure (by simp)
+    · refine fun t a t' h ↦ ?_
+      have := ih b t a t' h
+      simp only [List.length_cons] at this ⊢
+      omega
 
 /-- A vector of `E`s holding `xs` at `a`, its buffer allocated. -/
 abbrev MuW (env : Env) (M : MachineState) (a : Word) (xs : List E) : Prop :=

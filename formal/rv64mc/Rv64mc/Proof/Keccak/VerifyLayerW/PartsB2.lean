@@ -103,7 +103,8 @@ def PtW (env : Env) (M : MachineState) (cap ptr len : Word) (point : List E) : P
     EListAt M ptr (point.map Model.limbs) ∧ (n = 0 ∨ env.Live M ptr (16 * n))
 
 /-- The values at the second `sumcheck` (instruction 215): the rest `afterSc1` from `t4`, `mu`, `kappa` in `s3`,
-    `s4`, the first `sumcheck`'s point in `s10`, `s2`, `s1` and its value at `sp + 0xb8`, `sp + 0xc0`. -/
+    `s4`, the first `sumcheck`'s point in `s10`, `s2`, `s1` (one coordinate per coordinate of the claim's) and its
+    value at `sp + 0xb8`, `sp + 0xc0`. -/
 def V430 (env : Env) (top : Word) (regs : Reg → Word) (M : MachineState) (t : Model.TState) (c : KeccakClaim)
     (R : Reg → Word) : Prop :=
   ∃ s point value t4, Rest env M (regs .x11) t (shOf regs) (regs .x14).toNat c
@@ -111,7 +112,7 @@ def V430 (env : Env) (top : Word) (regs : Reg → Word) (M : MachineState) (t : 
     MuW env M (top + 18446744073709550960#64) (Model.instanceWeightsRust s) ∧
     R .x19 = (Model.limbs (Model.sumRust (Model.instanceWeightsRust s))).1 ∧
     R .x20 = (Model.limbs (Model.sumRust (Model.instanceWeightsRust s))).2 ∧
-    PtW env M (R .x26) (R .x18) (R .x9) point ∧
+    PtW env M (R .x26) (R .x18) (R .x9) point ∧ point.length = c.point.length ∧
     M.getMem (top + 18446744073709551080#64) = (Model.limbs value).1 ∧
     M.getMem (top + 18446744073709551088#64) = (Model.limbs value).2
 
@@ -548,7 +549,7 @@ theorem p404W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
   · exact absurd (by simpa only [BitVec.add_zero] using hq) hc
   · obtain ⟨⟨ptr, cap, hv, hfr⟩, hval, hT4⟩ := hq
     refine hok _ _ ⟨⟨rfl, rfl, rfl, rfl, ?_, hB1, hmu1⟩, s, pt, v, t4,
-      ⟨hrest.1.trans (run_sc1_some hr), hT4⟩, hMu1, h19, h20, ?_, ?_, ?_⟩
+      ⟨hrest.1.trans (run_sc1_some hr), hT4⟩, hMu1, h19, h20, ?_, ?_, ?_, ?_⟩
     · have hv' := Transcript.SumcheckT.hdrV_at 18446744073709551056#64 (hret1_30 hc).1
       simp only [BitVec.reduceAdd] at hv'
       simpa only [Tactic.rf] using hv'
@@ -567,6 +568,7 @@ theorem p404W (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[
       · exact .inl h0
       · rw [e2]; unfold Env.Fresh at hf; unfold Env.Live; simp only [Layouts.E.byteSize] at hf
         exact .inr (by omega)
+    · simpa only [List.length_map] using sumcheck_length _ _ _ _ _ _ hr
     · unfold EAt at hval
       simp only [Layouts.E.c0, Layouts.E.c1, BitVec.add_assoc, BitVec.reduceAdd, BitVec.add_zero] at hval
       exact hval.1
