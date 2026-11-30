@@ -259,22 +259,25 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
     (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
     (hpm : SpecW (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Wt PermuteAvx2.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s i : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hlen : len < 2 ^ 56)
-    (he : (e - 1) * w < len) (hM : MemC F base len m.dmem) (st : MachineState)
+    (he : (e - 1) * w < len) (hM : MemC F base len (s * w) (min (e * w) len) m.dmem)
+    (st : MachineState)
     (hH : CHead k m F base w len e s i st) {W : BitVec 64 → Prop}
-    (hW : ∀ p, InRange base (200 * len) p ∨ InRange F 2080 p → W p) : Eventually (wstep (W)) (C114 k m F base w len e s
-        i) st := by
+    (hW : ∀ p, Rg base (s * w) (min (e * w) len) p ∨ InRange F 2080 p → W p) :
+    Eventually (wstep (W)) (C114 k m F base w len e s i) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
   have hsw : s * w ≤ i * w := Nat.mul_le_mul_right w hH.ge
+  have hiw1 : i * w + w ≤ e * w := by
+    have := Nat.mul_le_mul_right w (show i + 1 ≤ e by omega)
+    rwa [Nat.add_mul, Nat.one_mul] at this
   obtain ⟨cl, hcl⟩ : ∃ c, c = min w (len - i * w) := ⟨_, rfl⟩
   have hcl1 : cl ≤ len - i * w := hcl ▸ Nat.min_le_right _ _
   have hfx := hH.fix
-  have hMs : MemC F base len st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
+  have hMs : MemC F base len (s * w) (min (e * w) len) st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
   have f0 := hM.fNw
   have s0 := hM.sNw
-  have aSF := hM.sF
+  have aSF := hM.sFn
   unfold NoWrap at f0 s0
-  unfold Apart at aSF
   have hwf : (EC F st.data).WF := Env.wf_of ⟨⟨hMs.fMap, hMs.fNw⟩, trivial⟩ (by simp)
   have hm : Match (EC F st.data) SC st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hfx.rsp.trans (eval_ptr rfl 1024).symm, trivial⟩ trivial trivial trivial
@@ -295,8 +298,8 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
   -- What the chunk's step keeps, after the walk.
   have hkeep : ∀ d : MachineData, CAPost F base w len i cl st.data d → rspOf d = F + BitVec.ofNat 64 1024 →
       d.regs.get64 .rbx = st.data.regs.get64 .rbx → d.regs.get64 .r13 = st.data.regs.get64 .r13 →
-      d.regs.get64 .rbp = st.data.regs.get64 .rbp → d.df = st.data.df → CFix m F base w len e i d ∧
-      CDone m base len (s * w) (i * w) d := by
+      d.regs.get64 .rbp = st.data.regs.get64 .rbp → d.df = st.data.df → CFix m F base w len e s i d ∧
+      CDone m base (min (e * w) len) (s * w) (i * w) d := by
     intro d hP hsp hbx h13 hbp hdf
     have hw' := fun o (ho : o + 8 ≤ 2080 ∧ (o + 8 ≤ 1032 ∨ (1048 ≤ o ∧ o + 8 ≤ 1088) ∨ 1120 ≤ o)) =>
       hP.frame.word (a := F + BitVec.ofNat 64 o)
@@ -344,10 +347,10 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
     have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1024 := (hm1.regs .rsp _ hRsp1).trans (eval_ptr rfl 1024)
     obtain ⟨hfix, hcd⟩ := hkeep st1.data hP hsp1 hbx1 h131 hbp1 hm1.df
     obtain ⟨n, hn⟩ : ∃ n, n = cl / 4 := ⟨_, rfl⟩
-    have hn4 : i * w + 4 * n ≤ len := by omega
+    have hn4 : i * w + 4 * n ≤ min (e * w) len := by omega
     have hnp : 0 < n := by omega
     have hMN : MemN F (base + BitVec.ofNat 64 (200 * (i * w))) n st1.data.dmem :=
-      (hM.of_sameOutside hfix.frame hfix.kept).memN hn4 hnp
+      (hM.of_sameOutside hfix.frame hfix.kept).memN hsw hn4 hnp
     have hG0 : GHead k st1.data F (base + BitVec.ofNat 64 (200 * (i * w))) n 0 st1 := by
       refine ⟨hpc1, hnp, ⟨hsp1, ?_, ?_, hbx1.trans hfx.rbx, h131.trans hfx.r13, hm1.df.trans hfx.df⟩, ?_, rfl,
         fun t ht => absurd ht (Nat.not_lt_zero t), fun _ _ _ _ _ => rfl, fun _ _ => rfl, fun _ h => h⟩
@@ -358,7 +361,7 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
         omega
       · rw [hm1.regs .r15 _ hR15, hgs, hn, Nat.sub_zero]
     refine Eventually.monoW (groupsW hp hms hpm (by omega) hMN st1 hG0
-      fun p h => hW p (h.elim (fun h => .inl (h.widen (by omega) hM.sNw (by omega))) .inr)) fun st2 hD => ?_
+      fun p h => hW p (h.elim (fun h => .inl (rg_of hM.sNw hM.hiLe (by omega) (by omega) h)) .inr)) fun st2 hD => ?_
     have hfr2 := hD.frame
     have hnot : ∀ o, o + 8 ≤ 2080 → 1024 ≤ o → o + 8 ≤ 1120 → word st2.data.dmem (F + BitVec.ofNat 64 o) =
         word st1.data.dmem (F + BitVec.ofNat 64 o) := fun o h1 h2 h3 =>
@@ -369,7 +372,7 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
       hfix.s24, (hnot 1056 (by omega) (by omega) (by omega)).trans hfix.s32,
       (hnot 1064 (by omega) (by omega) (by omega)).trans hfix.s40, (hnot 1072 (by omega) (by omega) (by omega)).trans
       hfix.s48, (hnot 1080 (by omega) (by omega) (by omega)).trans hfix.s56, fun q hq => (hfr2 q fun h => hq (h.elim
-        (fun h => .inl (h.widen (by omega) hM.sNw (by omega)))
+        (fun h => .inl (rg_of hM.sNw hM.hiLe hsw (by omega) h))
         (fun h => .inr (frame_of_lo hM.fNw h)))).trans (hfix.frame q hq), hfix.kept.trans hD.kept⟩,
       ⟨fun t hlo ht j hj => ?_, fun t ht1 ht2 j hj => ?_⟩, (hnot 1032 (by omega) (by omega) (by omega)).trans
       (hn ▸ hP.s8), (hnot 1040 (by omega) (by omega) (by omega)).trans hP.s16,
@@ -389,10 +392,10 @@ theorem chunk_aW {k : Nat} (hp : Placed code k)
           congr 1
           rw [add_ofNat, add_ofNat, add_ofNat,
             show 200 * (i * w) + (200 * (t - i * w) + 8 * j'.val) = 200 * t + 8 * j'.val by omega]
-          exact hcd.rest t (.inr (by omega)) (by omega) j'.val j'.isLt
+          exact hcd.rest t (by omega) (by omega) j'.val j'.isLt
         rw [hd, hl]
     · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
-      exact hcd.rest t (ht1.imp id fun h => by omega) ht2 j hj
+      exact hcd.rest t (by omega) ht2 j hj
 
 end
 

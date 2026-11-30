@@ -130,13 +130,13 @@ theorem PreImg.toOld {m : MachineData} (h : PreImg m) (hal : ImageFacts2.Aligned
   w0 := h.w0
   lenLt := h.lenLt
   eLt := h.eLt
-  sMap := h.sMap
+  sMap := fun hlt => mapped_rg h.sMap (Nat.le_of_lt (rg_lt h.w0 (h.eLt hlt) hlt)) (Nat.min_le_right _ _)
   sNw := h.sNw
   sp := h.sp
   tMap := h.tMap
   tNw := h.tNw
   df := h.df
-  sT := h.sT
+  sT := fun hlt => apart_rg h.sT h.sNw (rg_lt h.w0 (h.eLt hlt) hlt) (Nat.min_le_right _ _)
   cT := h.cT
   rcAt := Loaded.bytesAt h.img (by decide +kernel)
   rcNw := h.rcNw

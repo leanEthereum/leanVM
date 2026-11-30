@@ -101,25 +101,24 @@ theorem spec_tailW {k : Nat} (hp : Placed code k)
     Eventually (wstep (Wt m))
       (fun st' => st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ Post m st'.data) st2 := by
   obtain ⟨hT, hS, hTF, hFS, -, -, -⟩ := hpre.addr
-  have hfr2 : SameOutside m.dmem st2.data.dmem fun p => InRange (baseOf m) (200 * lenOf m) p ∨ InRange (TOf m) 2160 p :=
+  have hfr2 : SameOutside m.dmem st2.data.dmem fun p => OutR m p ∨ InRange (TOf m) 2160 p :=
     frame_tail hpre hf1 hf2 fun _ _ => rfl
-  have hMC := memC_tail hpre hk1 hk2 hfr2
+  have hMC := memC_tail hpre hlt hk1 hk2 hfr2
   refine Eventually.bindW (chunksW hp hms hpm hkf hpre.w0 (word m.dmem (clo m + BitVec.ofNat 64 8)).isLt hpre.lenLt
     (hpre.eLt hlt) (m.regs.get64 .rdx).isLt hMC st2 hC (fWin hpre)) fun st3 hE => ?_
   have hfx3 := hE.fix
   have hFnw : NoWrap (FOf m) 2080 := by have := hpre.tNw; unfold NoWrap at *; omega
-  have hf13 : SameOutside st1.data.dmem st3.data.dmem (fun p => InRange (baseOf m) (200 * lenOf m) p ∨
-      InRange (FOf m) 2080 p) := (hf2.trans hfx3.frame).mono fun q h => h.elim
-    (fun h => .inr (h.widen (by omega) hFnw (by omega))) id
-  have hE3 := atEnd_tail hpre hf1 hk1 hsv1 hf13 (hk2.trans hfx3.kept) hE.pc (hfx3.rbp.trans hbp2)
+  have hf13 : SameOutside st1.data.dmem st3.data.dmem (fun p => OutR m p ∨ InRange (FOf m) 2080 p) :=
+    (hf2.trans hfx3.frame).mono fun q h => h.elim (fun h => .inr (h.widen (by omega) hFnw (by omega))) id
+  have hE3 := atEnd_tail hpre hlt hf1 hk1 hsv1 hf13 (hk2.trans hfx3.kept) hE.pc (hfx3.rbp.trans hbp2)
   refine Eventually.monoW (epilogueW hp st3 hE3)
     fun st4 ⟨hpc4, hsp4, hd4, hcs4, hdf4⟩ => ⟨hpc4, hsp4, fun t ht1 ht2 j hj => ?_,
       hd4 ▸ frame_tail hpre hf1 hf2 hfx3.frame, hcs4, hd4 ▸ (hk1.trans hk2).trans hfx3.kept,
       hdf4.trans (hfx3.df.trans hpre.df.symm)⟩
-  rw [hd4, hE.cdone.done t ht1 ht2 j hj, lanes_tail hpre hf1 hf2 (by omega)]
+  rw [hd4, hE.cdone.done t ht1 ht2 j hj, lanes_tail hpre hlt hf1 hf2 ht1 ht2]
 
 /-- **The contract**: placed anywhere, with its callees' contracts, `keccak_outputs`'s pool task returns with every
-state of its chunks Keccak-f[1600] of itself, as `formal/` defines it, every other byte as it was but the states
+state of its chunks Keccak-f[1600] of itself, as `formal/` defines it, every other byte as it was but those states
 and its stack, the callee-saved registers kept. -/
 theorem specW {k : Nat} (hp : Placed code k)
     (hms : SpecW (Labels.label "memset") Memset.Pre Memset.Wt Memset.Post)
@@ -130,10 +129,9 @@ theorem specW {k : Nat} (hp : Placed code k)
   have t0 := hpre.tNw
   have s0 := hpre.sNw
   have c0 := hpre.cNw
-  have aST := hpre.sT
   have aCT := hpre.cT
   unfold NoWrap at t0 s0 c0
-  unfold Apart at aST aCT
+  unfold Apart at aCT
   have hT : (TOf m).toNat = (rspOf m).toNat - 2160 := by
     unfold TOf
     rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]
@@ -227,8 +225,7 @@ theorem specW {k : Nat} (hp : Placed code k)
   -- At the exit: the saves and the return address where the pushes left them.
   have hend : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 140) →
       st'.data.regs.get64 .rbp = SA m + BitVec.ofNat 64 40 →
-      SameOutside st1.data.dmem st'.data.dmem (fun p => InRange (baseOf m) (200 * lenOf m) p ∨
-        InRange (FOf m) 2080 p) → Kept st1.data.dmem st'.data.dmem →
+      SameOutside st1.data.dmem st'.data.dmem (InRange (FOf m) 2080) → Kept st1.data.dmem st'.data.dmem →
       Eventually (wstep (Wt m)) (fun st'' => st''.pc = retOf m ∧ rspOf st''.data = rspOf m + 8#64 ∧
         st''.data.dmem = st'.data.dmem ∧ (∀ r, calleeSaved r = true → st''.data.regs.get64 r = m.regs.get64 r) ∧
         st''.data.df = st'.data.df) st' := by
@@ -237,23 +234,23 @@ theorem specW {k : Nat} (hp : Placed code k)
     · have h8 : p.2 + 8 ≤ 48 := by
         simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hp'
         rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
-      rw [hfr'.word fun t ht h => by rcases h with h | h <;> revert h <;> range_omega]
+      rw [hfr'.word fun t ht h => by revert h; range_omega]
       exact hsv1 p hp'
-    · rw [hfr'.word fun t ht h => by rcases h with h | h <;> revert h <;> range_omega,
+    · rw [hfr'.word fun t ht h => by revert h; range_omega,
         hf1.word fun t ht h => by revert h; range_omega]
       unfold SA
       rw [BitVec.sub_add_cancel]
   have hrsi1 : st1.data.regs.get64 .rsi = m.regs.get64 .rsi := hm1'.regs .rsi _ hA4
   have hrdx1 : st1.data.regs.get64 .rdx = m.regs.get64 .rdx := hm1'.regs .rdx _ hA5
   have hpost : ∀ st' : MachineState, SameOutside m.dmem st'.data.dmem
-      (fun p => InRange (baseOf m) (200 * lenOf m) p ∨ InRange (TOf m) 2160 p) → Kept m.dmem st'.data.dmem →
+      (fun p => OutR m p ∨ InRange (TOf m) 2160 p) → Kept m.dmem st'.data.dmem →
       st'.data.df = m.df → (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) →
       (∀ t, sOf m * wOf m ≤ t → t < min (eOf m * wOf m) (lenOf m) → ∀ j < 25,
         word st'.data.dmem (baseOf m + BitVec.ofNat 64 (200 * t + 8 * j)) =
           (lane (keccakF1600 (lanesAt m.dmem (baseOf m + BitVec.ofNat 64 (200 * t)))) j).toBitVec) →
       Post m st'.data := fun st' hfr hk hdf hcs hw => ⟨hw, hfr, hcs, hk, hdf⟩
   have hfr12 : ∀ d : MachineData, SameOutside st1.data.dmem d.dmem (InRange (FOf m + BitVec.ofNat 64 1024) 1056) →
-      SameOutside m.dmem d.dmem (fun p => InRange (baseOf m) (200 * lenOf m) p ∨ InRange (TOf m) 2160 p) :=
+      SameOutside m.dmem d.dmem (fun p => OutR m p ∨ InRange (TOf m) 2160 p) :=
     fun d hf q hq => (hf q fun h => hq (.inr (by revert h; range_omega))).trans
       (hf1 q fun h => hq (.inr (by revert h; range_omega)))
   refine walk_thenW hp pBL hwf2 (by walk_ret) (allWithin_box pBL pB_w (r := 0) (lo := 0) (hi := 2080) rfl (by decide)
@@ -270,7 +267,7 @@ theorem specW {k : Nat} (hp : Placed code k)
     have hf2 := hframe2 pBL.S0 st2.data hm2' hww.1
     have hk2 : Kept st1.data.dmem st2.data.dmem := hm2'.kept hwf2
     have hbp2 : st2.data.regs.get64 .rbp = SA m + BitVec.ofNat 64 40 := (hm2'.regs .rbp _ hBp0).trans hrbp1
-    refine Eventually.monoW (hend st2 hpc2 hbp2 (hf2.mono fun q h => .inr (h.widen (by omega) hFnw (by omega))) hk2)
+    refine Eventually.monoW (hend st2 hpc2 hbp2 (hf2.mono fun q h => h.widen (by omega) hFnw (by omega)) hk2)
       fun st3 ⟨hpc3, hsp3, hd3, hcs3, hdf3⟩ => ⟨hpc3, hsp3, hpost st3 (hd3 ▸ hfr12 st2.data hf2)
         (hd3 ▸ hk1.trans hk2) (hdf3.trans (hm2'.df.trans hm1'.df)) hcs3 fun t ht1 ht2 => ?_⟩
     have hle : eOf m * wOf m ≤ sOf m * wOf m := Nat.mul_le_mul_right _ hes

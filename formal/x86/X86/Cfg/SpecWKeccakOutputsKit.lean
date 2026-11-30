@@ -8,10 +8,10 @@ public import X86.Cfg.SpecWPermute
 /-!
 # `keccak_outputs`' pool task, every step's writes confined: the window and the covers
 
-`Wt m`, what `Post` frames: the states and the stack below the return address. The loops' steps are stated over a
-window `W` holding the bytes they may write (the groups or the states, and the frame `F`): each walk's writes by a
-fresh decision (`*_w`), read back by `covPair` (the group or state, the frame) or `covFr` (the frame). The task's
-`W` is `Wt m` (`fWin`).
+`Wt m`, what `Post` frames: the range's states and the stack below the return address. The loops' steps are stated over
+a window `W` holding the bytes they may write (the groups or the states, and the frame `F`): each walk's writes by a
+fresh decision (`*_w`), read back by `covPair` (the group or state, the frame) or `covFr` (the frame). The task's `W` is
+`Wt m` (`fWin`).
 -/
 
 namespace X86.Pilot.KeccakOutputs
@@ -32,9 +32,9 @@ theorem pA_w : allWithin (run code jumps [10] 0 SP1) [(0, 0, 48)] = true := by d
 theorem pB_w : allWithin (run code jumps [30, 140] 10 SP2) [(0, 0, 2080)] = true := by decide +kernel
 theorem pC_w : allWithin (run code jumps [] 140 SP3) [] = true := by decide +kernel
 
-/-- What every step may write: the states, the stack below the return address. -/
+/-- What every step may write: the range's states, the stack below the return address. -/
 abbrev Wt (m : MachineData) : BitVec 64 → Prop :=
-  fun p => InRange (baseOf m) (200 * lenOf m) p ∨ InRange (TOf m) 2160 p
+  fun p => OutR m p ∨ InRange (TOf m) 2160 p
 
 /-- A walk's writes in regions 0 and 1, `n0` and `n1` bytes from their bases, in `W`. -/
 theorem covPair {W : BitVec 64 → Prop} {b0 b1 : BitVec 64} {n0 n1 : Nat} (h0 : NoWrap b0 n0) (h1 : NoWrap b1 n1)
@@ -60,9 +60,9 @@ theorem covFr {W : BitVec 64 → Prop} {F : BitVec 64} (hF : NoWrap F 2080) (hW 
 section
 variable [XHost]
 
-/-- The states and the task's frame, in the window. -/
+/-- The range's states and the task's frame, in the window. -/
 theorem fWin {m : MachineData} (hpre : Pre m) :
-    ∀ p, InRange (baseOf m) (200 * lenOf m) p ∨ InRange (FOf m) 2080 p → Wt m p := by
+    ∀ p, OutR m p ∨ InRange (FOf m) 2080 p → Wt m p := by
   obtain ⟨hT, hS, hTF, hFS, -, -, -⟩ := hpre.addr
   have t0 := hpre.tNw
   unfold NoWrap at t0

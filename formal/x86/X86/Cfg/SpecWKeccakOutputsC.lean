@@ -33,22 +33,25 @@ variable [XHost]
 /-- **A chunk's remainder**: from the remainder's test past the remainder, the chunk done. -/
 theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) Permute.Pre Permute.Wt Permute.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s i : Nat} (hlen : len < 2 ^ 56)
-    (he : (e - 1) * w < len) (hM : MemC F base len m.dmem) (st : MachineState)
+    (he : (e - 1) * w < len) (hM : MemC F base len (s * w) (min (e * w) len) m.dmem)
+    (st : MachineState)
     (hH : C114 k m F base w len e s i st) {W : BitVec 64 → Prop}
-    (hW : ∀ p, InRange base (200 * len) p ∨ InRange F 2080 p → W p) : Eventually (wstep (W)) (C130 k m F base w len e s
-        i) st := by
+    (hW : ∀ p, Rg base (s * w) (min (e * w) len) p ∨ InRange F 2080 p → W p) :
+    Eventually (wstep (W)) (C130 k m F base w len e s i) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
   have hsw : s * w ≤ i * w := Nat.mul_le_mul_right w hH.ge
+  have hiw1 : i * w + w ≤ e * w := by
+    have := Nat.mul_le_mul_right w (show i + 1 ≤ e by omega)
+    rwa [Nat.add_mul, Nat.one_mul] at this
   obtain ⟨cl, hcl⟩ : ∃ c, c = min w (len - i * w) := ⟨_, rfl⟩
   have hcl1 : cl ≤ len - i * w := hcl ▸ Nat.min_le_right _ _
   have hfx := hH.fix
-  have hMs : MemC F base len st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
+  have hMs : MemC F base len (s * w) (min (e * w) len) st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
   have f0 := hM.fNw
   have s0 := hM.sNw
-  have aSF := hM.sF
+  have aSF := hM.sFn
   unfold NoWrap at f0 s0
-  unfold Apart at aSF
   have hwf : (EC F st.data).WF := Env.wf_of ⟨⟨hMs.fMap, hMs.fNw⟩, trivial⟩ (by simp)
   have hm : Match (EC F st.data) SC st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hfx.rsp.trans (eval_ptr rfl 1024).symm, trivial⟩ trivial trivial trivial
@@ -82,12 +85,12 @@ theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) 
     have hc' : cl % 4 ≠ 0 := fun h => hc ((and3_ofNat8 cl).mpr h)
     have hd : st1.data.dmem = st.data.dmem := Match.dmem_eq hm1 hwf hm1'
     have hsp1 : rspOf st1.data = F + BitVec.ofNat 64 1024 := (hm1.regs .rsp _ hsp1).trans (eval_ptr rfl 1024)
-    have hfix1 : CFix m F base w len e i st1.data := hfx.of_dmem hd (hsp1.trans hfx.rsp.symm)
+    have hfix1 : CFix m F base w len e s i st1.data := hfx.of_dmem hd (hsp1.trans hfx.rsp.symm)
       (hm1.regs .rbx _ hbx1) (hm1.regs .r13 _ h131) (hm1.regs .rbp _ hbp1) hm1.df
     obtain ⟨q, hq⟩ : ∃ q, q = cl / 4 := ⟨_, rfl⟩
     have hr0 : 0 < cl % 4 := Nat.pos_of_ne_zero hc'
     have hMR : MemR F (base + BitVec.ofNat 64 (200 * (i * w + 4 * q))) (cl % 4) st1.data.dmem :=
-      (hM.of_sameOutside hfix1.frame hfix1.kept).memR (by omega) hr0
+      (hM.of_sameOutside hfix1.frame hfix1.kept).memR (by omega) (by omega) hr0
     have hR0 : RHead k st1.data F (base + BitVec.ofNat 64 (200 * (i * w + 4 * q))) (cl % 4) 0 st1 := by
       refine ⟨hpc1, hr0, ?_, ?_, hsp1, rfl, rfl, rfl, rfl, fun t ht => absurd ht (Nat.not_lt_zero t),
         fun _ _ _ _ _ => rfl, fun _ _ => rfl, fun _ h => h⟩
@@ -103,9 +106,8 @@ theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) 
         rw [show (EC F st.data).load 0 1088 8 = _ from (hld 1088 (by decide)).trans hH.s64, ← hcl, and3_ofNat32,
           ofNat_mul_ofNat (by omega) (by decide), Nat.sub_zero, Nat.mul_comm]
     refine Eventually.monoW (remsW hp hkf hMR st1 hR0
-      fun p h => hW p (h.elim (fun h => .inl (h.widen (by omega) hM.sNw (by omega))) .inr)) fun st2 hD => ?_
+      fun p h => hW p (h.elim (fun h => .inl (rg_of hM.sNw hM.hiLe (by omega) (by omega) h)) .inr)) fun st2 hD => ?_
     have hfr2 := hD.frame
-    have hrb : 200 * (i * w + 4 * q) + 200 * (cl % 4) ≤ 200 * len := by omega
     have hnot : ∀ o, o + 8 ≤ 2080 → 1024 ≤ o → o + 8 ≤ 1120 → word st2.data.dmem (F + BitVec.ofNat 64 o) =
         word st1.data.dmem (F + BitVec.ofNat 64 o) := fun o h1 h2 h3 =>
       hfr2.word fun t ht h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega
@@ -117,7 +119,7 @@ theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) 
       (hnot 1064 (by omega) (by omega) (by omega)).trans hfix1.s40,
       (hnot 1072 (by omega) (by omega) (by omega)).trans hfix1.s48,
       (hnot 1080 (by omega) (by omega) (by omega)).trans hfix1.s56, fun p hp' => (hfr2 p fun h => hp' (h.elim
-        (fun h => .inl (h.widen hrb hM.sNw (by omega))) (fun h => .inr (frame_of_lo hM.fNw h)))).trans
+        (fun h => .inl (rg_of hM.sNw hM.hiLe (by omega) (by omega) h)) (fun h => .inr (frame_of_lo hM.fNw h)))).trans
         (hfix1.frame p hp'), hfix1.kept.trans hD.kept⟩, ⟨fun t hlo ht j hj => ?_, fun t ht1 ht2 j hj => ?_⟩,
       (hnot 1104 (by omega) (by omega) (by omega)).trans (hd ▸ hH.s80),
       (hnot 1112 (by omega) (by omega) (by omega)).trans (hd ▸ hH.s88)⟩
@@ -135,28 +137,32 @@ theorem chunk_bW {k : Nat} (hp : Placed code k) (hkf : SpecW (Labels.label kfL) 
           congr 1
           rw [add_ofNat, add_ofNat, add_ofNat,
             show 200 * (i * w + 4 * q) + (200 * (t - (i * w + 4 * q)) + 8 * j'.val) = 200 * t + 8 * j'.val by omega]
-          exact (hcd.of_dmem hd).rest t (.inr (by omega)) (by omega) j'.val j'.isLt
+          exact (hcd.of_dmem hd).rest t (by omega) (by omega) j'.val j'.isLt
         rw [hdn, hl]
     · rw [hfr2.word fun i' hi' h => by unfold Lo at h; rcases h with h | h | h <;> revert h <;> range_omega]
-      exact (hcd.of_dmem hd).rest t (ht1.imp id fun h => by omega) ht2 j hj
+      exact (hcd.of_dmem hd).rest t (by omega) ht2 j hj
 
 /-- **To the next chunk**: from past chunk `i`'s remainder to the chunk loop's head, chunk `i + 1` next, or past the
 loop. -/
 theorem chunk_cW {k : Nat} (hp : Placed code k) {m : MachineData} {F base : BitVec 64} {w len e s i : Nat}
-    (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hlen : len < 2 ^ 56) (hM : MemC F base len m.dmem)
+    (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hlen : len < 2 ^ 56)
+    (hM : MemC F base len (s * w) (min (e * w) len) m.dmem)
     (st : MachineState) (hH : C130 k m F base w len e s i st) {W : BitVec 64 → Prop}
-    (hW : ∀ p, InRange base (200 * len) p ∨ InRange F 2080 p → W p) :
+    (hW : ∀ p, Rg base (s * w) (min (e * w) len) p ∨ InRange F 2080 p → W p) :
     Eventually (wstep (W)) (fun st' => (i + 1 < e ∧ CHead k m F base w len e s (i + 1) st') ∨
       (i + 1 = e ∧ CEnd k m F base w len e s st')) st := by
   have hlt := hH.lt
   have hiw : i * w < len := Nat.lt_of_le_of_lt (Nat.mul_le_mul_right w (by omega : i ≤ e - 1)) he
+  have hiw1 : i * w + w ≤ e * w := by
+    have := Nat.mul_le_mul_right w (show i + 1 ≤ e by omega)
+    rwa [Nat.add_mul, Nat.one_mul] at this
+  have hsw : s * w ≤ i * w := Nat.mul_le_mul_right w hH.ge
   have hfx := hH.fix
-  have hMs : MemC F base len st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
+  have hMs : MemC F base len (s * w) (min (e * w) len) st.data.dmem := hM.of_sameOutside hfx.frame hfx.kept
   have f0 := hM.fNw
   have s0 := hM.sNw
-  have aSF := hM.sF
+  have aSF := hM.sFn
   unfold NoWrap at f0 s0
-  unfold Apart at aSF
   have hwf : (EC F st.data).WF := Env.wf_of ⟨⟨hMs.fMap, hMs.fNw⟩, trivial⟩ (by simp)
   have hm : Match (EC F st.data) SC st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hfx.rsp.trans (eval_ptr rfl 1024).symm, trivial⟩ trivial trivial trivial
@@ -170,7 +176,7 @@ theorem chunk_cW {k : Nat} (hp : Placed code k) {m : MachineData} {F base : BitV
     rw [hld 1112 (by decide), hH.s88, BitVec.ofNat_add]
   -- What both leaves keep.
   have post : ∀ d : MachineData, Match (EC F st.data) cZL.S0 d →
-      CFix m F base w len e (i + 1) d ∧ CDone m base len (s * w) (i * w + min w (len - i * w)) d ∧
+      CFix m F base w len e s (i + 1) d ∧ CDone m base (min (e * w) len) (s * w) (i * w + min w (len - i * w)) d ∧
       d.regs.get64 .rsi = BitVec.ofNat 64 (i + 1) ∧ d.regs.get64 .r8 = BitVec.ofNat 64 w ∧
       (i + 1 < e → d.regs.get64 .rdi = BitVec.ofNat 64 (len - (i + 1) * w)) := by
     intro d hm1
@@ -250,10 +256,11 @@ theorem chunksW {k : Nat} (hp : Placed code k)
     (hpm : SpecW (Labels.label permL) PermuteAvx2.Pre PermuteAvx2.Wt PermuteAvx2.Post)
     (hkf : SpecW (Labels.label kfL) Permute.Pre Permute.Wt Permute.Post)
     {m : MachineData} {F base : BitVec 64} {w len e s : Nat} (hw : 0 < w) (hw64 : w < 2 ^ 64) (hlen : len < 2 ^ 56)
-    (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hM : MemC F base len m.dmem) (st : MachineState)
+    (he : (e - 1) * w < len) (he64 : e < 2 ^ 64) (hM : MemC F base len (s * w) (min (e * w) len) m.dmem)
+    (st : MachineState)
     (h0 : CHead k m F base w len e s s st) {W : BitVec 64 → Prop}
-    (hW : ∀ p, InRange base (200 * len) p ∨ InRange F 2080 p → W p) : Eventually (wstep (W)) (CEnd k m F base w len e
-        s) st :=
+    (hW : ∀ p, Rg base (s * w) (min (e * w) len) p ∨ InRange F 2080 p → W p) :
+    Eventually (wstep (W)) (CEnd k m F base w len e s) st :=
   Sym.loop (tr := wstep (W)) (Q := CEnd k m F base w len e s) (fun j st => ∃ i, j = e - i ∧ CHead k m F base w len e s
       i st)
     (fun _ st ⟨i, hj, hH⟩ => Eventually.bindW (chunk_aW hp hms hpm hw hw64 hlen he hM st hH hW) fun st1 h1 =>

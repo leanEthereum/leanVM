@@ -12,6 +12,7 @@ public import X86.Pilot.LayoutBuildLanesSpare
 public import X86.Pilot.FromElemF64LvProgram
 public import X86.Pilot.LayoutBuildKiStep
 public import X86.Pilot.LayoutBuildTailCtx
+public import X86.Pilot.LayoutBuildKoStep
 
 /-!
 # Sweep LBuild in the program
@@ -145,6 +146,24 @@ theorem layoutBuildOfParts6 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog)
         (keccakInputsTask h)) hki)
       (LayoutBuild.outAllocOk hp (lbRustAlloc h hlibc)) (LayoutBuild.copyOk hp (memcpy h)) h5c
       (LayoutBuild.ctxOk hp))
+    h6 h7 h8
+
+/-- `cpu::layout::build` at its address in the program, as `layoutBuildOfParts6` with the outputs' dispatch discharged
+(`LayoutBuild.permOk`: `dispatch`'s contract over `New_call_9`'s tasks, `keccakOutputsTask`, `LayoutBuild.KOut` from
+`TP`): given `dispatch`'s contract, the tasks' facts from `TP`, `filled`'s task label below `2^32`, and the three
+other parts there, libc's allocator succeeding. -/
+theorem layoutBuildOfParts7 [XHost] [AllocModel] (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc) {D : Nat}
+    {TP : MachineData → Prop} {V : LayoutBuild.Vals} (hd : DispatchKit.DispatchSpec D)
+    (htp : ∀ m, TP m → LayoutBuild.GpTab D m)
+    (hlab : (Labels.label X86.Code.F.New_call_21.sym).toBitVec.toNat < 2 ^ 32)
+    (hki : ∀ m, TP m → LayoutBuild.KIn D V m) (hko : ∀ m, TP m → LayoutBuild.KOut D m)
+    (h6 : LayoutBuild.TurnOk D TP V X86.Code.F.Layout_build.offset)
+    (h7 : LayoutBuild.SharedOk D TP V X86.Code.F.Layout_build.offset)
+    (h8 : LayoutBuild.FinOk D TP V X86.Code.F.Layout_build.offset) :
+    Spec (Host.addrOf X86.Code.F.Layout_build.offset) (LayoutBuild.Pre D TP) (LayoutBuild.Post D V) :=
+  layoutBuildOfParts6 h hlibc hd htp hlab hki
+    (LayoutBuild.permOk (X86.Code.F.Layout_build.placed h) hd
+      (Spec.at_entry (X86.Code.F.New_call_9.placed h) X86.Code.F.New_call_9.entry_at (keccakOutputsTask h)) hko)
     h6 h7 h8
 
 end
