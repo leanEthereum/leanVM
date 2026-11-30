@@ -26,6 +26,7 @@ import conform as C  # noqa: E402
 import cplk as K  # noqa: E402
 import emit as E  # noqa: E402
 import gen as G  # noqa: E402
+import win as W  # noqa: E402
 
 sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
@@ -56,6 +57,32 @@ def site(s):
         lst(plumb(p) for p in s['pre']), lst(plumb(p) for p in s['mid']), lst(str(x) for x in s.get('cells', [])),
         lst(str(x) for x in s.get('tgts', [])), s.get('form', 0), s.get('tbl', 0),
         lst(str(x) for x in s.get('chain', [])), lst(str(x) for x in s.get('sel', [])))
+
+
+def trie(d):
+    """`d` (key to number) as an `Exec.Trie` literal: key `0` at the root, `m + 1` at key `m / 2` of the left child for
+    `m` even, of the right one otherwise (`Trie.get`'s keys); a node a line, written without recursion (the tries are
+    deep)."""
+    root = [None, None, None]
+    for key in sorted(d):
+        node, n = root, key
+        while n:
+            m = n - 1
+            j = 1 if m % 2 == 0 else 2
+            node[j] = node[j] or [None, None, None]
+            node, n = node[j], m // 2
+        node[0] = d[key]
+    out, todo = [], [root if d else None]
+    while todo:
+        x = todo.pop()
+        if isinstance(x, str):
+            out.append(x)
+        elif x is None:
+            out.append('.nil')
+        else:
+            out.append('\n  (.node %s ' % ('.none' if x[0] is None else '(.some %d)' % x[0]))
+            todo += [')', x[2], ' ', x[1]]
+    return ''.join(out).lstrip()
 
 
 def header(mod, what):
@@ -106,7 +133,8 @@ class Packs:
         """Function `k` passes completeness's checks (`Emit.emitOkK2C`): its `emit_cpl` decides them with the
         emitter's."""
         if k not in self.kcs:
-            self.kcs[k] = K.kc_ok(self.prog, k, self.j[k] in self.arms)
+            # a function checked by windows keeps its completeness certificate
+            self.kcs[k] = not self.windowed(k) and K.kc_ok(self.prog, k, self.j[k] in self.arms)
         return self.kcs[k]
 
     def selfs_of(self, k):
@@ -142,7 +170,7 @@ class Packs:
         return sorted(G.callees(self.prog.D['core'][k][1]))
 
     def on(self, k):
-        if self.prog.D['comp'][k]['count'] > MAX_FN:
+        if self.prog.D['comp'][k]['count'] > MAX_FN and not self.windowed(k):
             return False
         ok, _, det = C.check(self.prog, k)
         # a selector `selOk` does not bound: the local pass
@@ -150,6 +178,10 @@ class Packs:
         if on != self.strict(k):
             raise SystemExit('packs.py: %s: conform.py and the strict emitter disagree' % k)
         return on and self.callees_ok(k)
+
+    def windowed(self, k):
+        """Function `k` is checked by windows (`win.py`)."""
+        return W.windowed(self.prog, k, MAX_FN)
 
     def callees_ok(self, k):
         """`Emit.calleesOk` of function `k`'s certificate's callees: their contracts ones the emitter's calls establish
@@ -183,6 +215,8 @@ class Packs:
                 ',\n  '.join(site(s) for s in sites) + ']\n\n' +
                 '/-- `%s`: the emitter\'s choices. -/\n' % k +
                 'noncomputable def emitChoices : Emit.Choices := ⟨cert.locs, emitSites, fs, %d⟩\n\n' % fp0 +
+                '/-- `%s`: its values\' cells as a trie (`Emit.locOk`). -/\n' % k +
+                'noncomputable def emitLocT : Exec.Trie ℕ := data%% %s\n\n' % trie(dict(enumerate(D['comp'][k]['locs']))) +
                 '/-- `%s`: its context. -/\n' % k +
                 'noncomputable def emitCtx : Emit.Ctx :=\n  ⟨%d, %s, Data.powTree, data%% %s, %d, %d, cert.pre, %s, cert.sem, cert.mem,\n'
                 '    cert.cuts.filter Emit.cutKnows, data%% %s, cert.post⟩\n\n' % (
@@ -203,9 +237,13 @@ class Packs:
                 'def emitSelfs : List (FnId × List ℕ) := %s\n\n' % self.selfs(k) +
                 ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and completeness\'s checks of its choices pass. -/\n' % k +
+                'theorem emit_cplL : Emit.emitOkK2CL emitCtx Data.jtTrie core emitChoices code.code true\n'
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT = true := by\n'
+                '  decide +kernel\n\n' % (self.sigs(k), self.j[k]) +
+                '/-- `%s`: `emit_cplL` on the cells\' trie `mkT` builds. -/\n' % k +
                 'theorem emit_cpl : Emit.emitOkK2C emitCtx Data.jtTrie core emitChoices code.code true\n'
-                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true := by\n'
-                '  decide +kernel\n\n' % (self.sigs(k), self.j[k]))
+                '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs = true :=\n'
+                '  Emit.emitOkK2C_of_L rfl emit_cplL\n\n' % (self.sigs(k), self.j[k]))
 
     def fn_text(self, k):
         kc = self.kc(k)
@@ -217,9 +255,16 @@ class Packs:
                  if kc else
                  ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                  '/-- `%s`: the pack\'s check, in one run of the walk. -/\n' % k +
+                 'theorem emit_k2L : Emit.emitOkK2L emitCtx Data.jtTrie core emitChoices code.code false\n'
+                 '    (cert.withPows Data.powTree) %s emitLocT = true := by\n  decide +kernel\n\n' % self.sigs(k) +
+                 '/-- `%s`: `emit_k2L` on the cells\' trie `mkT` builds. -/\n' % k +
                  'theorem emit_k2 : Emit.emitOkK2 emitCtx Data.jtTrie core emitChoices code.code false\n'
-                 '    (cert.withPows Data.powTree) %s = true := by\n  decide +kernel\n\n' % self.sigs(k)) +
-                ('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
+                 '    (cert.withPows Data.powTree) %s = true := Emit.emitOkK2_of_L rfl emit_k2L\n\n' % self.sigs(k)) +
+                self.ok_text(k) + 'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
+
+    def ok_text(self, k):
+        """Function `k`'s `emit_ok` and `emit_cuts`, from its `emit_k2`."""
+        return (('set_option maxHeartbeats 0 in\n' if self.prog.D['comp'][k]['count'] >= BIG_FN else '') +
                 '/-- `%s`: its code is the emitted code, and the jump-table slots it reads hold what it assumes. -/\n' % k +
                 'theorem emit_ok :\n    (Emit.emitOk emitCtx core emitChoices code.code &&\n'
                 '      Emit.tablesOk emitCtx Data.jtTrie core emitChoices &&\n'
@@ -230,8 +275,7 @@ class Packs:
                 '  exact Emit.emitOk_and_of h.1\n'
                 '    (by simp only [h.2.1, h.2.2.1, h.2.2.2, Bool.and_true]; decide +kernel)\n\n' +
                 '/-- `%s`: each cut\'s statements before it end at most at its offset. -/\n' % k +
-                'theorem emit_cuts : Emit.cutsOk emitCtx core emitChoices = true := Emit.emitOkK2_cuts emit_k2\n\n' +
-                'end\nend LeanVM.Guest.Fn.«%s»\n\n' % k)
+                'theorem emit_cuts : Emit.cutsOk emitCtx core emitChoices = true := Emit.emitOkK2_cuts emit_k2\n\n')
 
     def files(self):
         D = self.prog.D
@@ -241,7 +285,11 @@ class Packs:
         mod_of = {}
         bypack = {}
         for k in on:
-            bypack.setdefault(self.pack[k], []).append(k)
+            if self.windowed(k):
+                ts, mod_of[k] = W.texts(self, k, header, GUEST, self.sig_imports, site)
+                out.update(ts)
+            else:
+                bypack.setdefault(self.pack[k], []).append(k)
         for pack in sorted(bypack):
             groups, cur, size = [], [], 0
             for k in bypack[pack]:

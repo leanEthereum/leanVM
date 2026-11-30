@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitK
+public import LeanVM.Guest.Emit.LocT
 
 /-!
 # The pack's check, for the kernel
@@ -19,6 +19,10 @@ arities' checks walk the body on `Core.Stmt.rec` (`retsK`, `aritiesK`) rather th
 recursions' `brecOn`. Each part is proved equal to its check, or to give it (`retOkK_eq`,
 `arityOkK_eq`, `entryOkT_eq`, `walkCuts_cutsOk`); `emitOkK2_spec` gives the first four, `emitOkK2_cuts`
 the cuts'.
+
+The packs decide `emitOkK2L`, which reads the cells through the trie the generator writes, checked
+once against the choices' cells (`locOk`, `Emit/LocT.lean`), and gives `emitOkK2` (`emitOkK2_of_L`):
+the trie is not built in the check, and the list's length and bounds are not read again.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -221,6 +225,23 @@ noncomputable def entryOkT (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V 
       | some (.fpg 0) => true
       | _ => false))
 
+/-- `entryOkT` but the cells' bounds, which `locOk` gives. -/
+noncomputable def entryOkR (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V → ℕ) : Bool :=
+  runAtK cl 2 cf.params &&
+    (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with
+      | some (.fpg 0) => true
+      | _ => false))
+
+theorem entryOkT_of_R {cf : Core.Fn} {C : Cert} {A : Choices} {cl : Core.V → ℕ}
+    (hn : C.locs.length < 2 ^ indexDepth) (hc : ∀ c ∈ C.locs, c + 1 < 2 ^ indexDepth)
+    (h : entryOkR cf C A cl = true) : entryOkT cf C A cl = true := by
+  have h1 : Nat.blt C.locs.length 1048576 = true := Nat.blt_eq.mpr (lt_of_lt_of_eq hn rfl)
+  have h2 : cellsBelowK C.locs = true := by
+    rw [cellsBelowK_eq, List.all_eq_true]
+    exact fun c hm ↦ Nat.blt_eq.mpr (hc c hm)
+  simp only [entryOkR, Bool.and_eq_true] at h
+  simp only [entryOkT, h1, h2, h.1, h.2, Bool.and_self]
+
 theorem entryOkT_eq (cf : Core.Fn) (C : Cert) (A : Choices) (h : C.locs.length < 2 ^ indexDepth) :
     entryOkT cf C A (cellOf (mkT indexDepth C.locs)) = entryOk cf C A := by
   simp only [entryOkT, entryOk, cellsBelowK_eq, cellOf_mkT h, runAtK_eq]
@@ -340,6 +361,27 @@ noncomputable def emitOkK2 (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices
       (fun q : St × Bool ↦ finalOk X jt code fresh q.1 && q.2)
           (walkCuts X cl A.fs cf.params.length cf.body 0 X.cuts true (init cf.params.length X.main A.fp0 A.sites)) &&
         retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
+
+/-- **A pack's check on the generator's cell trie `T`**: `T` holds the choices' cells (`locOk`), and
+`emitOkK2`'s checks read the cells through it, the entry's but the bounds `locOk` gives. -/
+noncomputable def emitOkK2L (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
+    (fresh : Bool) (C : Cert) (ss : List Sig) (T : Trie ℕ) : Bool :=
+  locOk T A.locs &&
+    (fun cl : Core.V → ℕ ↦
+      (fun q : St × Bool ↦ finalOk X jt code fresh q.1 && q.2)
+          (walkCuts X cl A.fs cf.params.length cf.body 0 X.cuts true (init cf.params.length X.main A.fp0 A.sites)) &&
+        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl) (cellOf T)
+
+theorem emitOkK2_of_L {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {C : Cert} {ss : List Sig} {T : Trie ℕ} (hl : A.locs = C.locs)
+    (h : emitOkK2L X jt cf A code fresh C ss T = true) : emitOkK2 X jt cf A code fresh C ss = true := by
+  simp only [emitOkK2L, Bool.and_eq_true] at h
+  obtain ⟨hT, ⟨⟨hw, h2⟩, h3⟩, h4⟩ := h
+  obtain ⟨hn, hc, hcl⟩ := locOk_spec hT
+  rw [hcl] at hw h4
+  have hb : Nat.blt A.locs.length 1048576 = true := Nat.blt_eq.mpr (lt_of_lt_of_eq hn rfl)
+  rw [hl] at hn hc
+  simp only [emitOkK2, hb, hw, h2, h3, entryOkT_of_R hn hc h4, Bool.and_self]
 
 /-- The walk's part of a pack's check: the cells' bound and `finalOk` of the body's walk. -/
 theorem emitOkK2_final {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}

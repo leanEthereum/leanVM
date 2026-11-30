@@ -403,6 +403,34 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
         retOkK cf C && arityOkK cf ss && entryOkT cf C A cl) (cellOf (mkT indexDepth A.locs))
 
 open CplK in
+/-- `emitOkK2C` on the generator's cell trie `T`, as `emitOkK2L`. -/
+noncomputable def emitOkK2CL (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
+    (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
+    (selfs : List (FnId × List ℕ)) (T : Trie ℕ) : Bool :=
+  acs.isEmpty && B2C.lastOkC cf.body &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
+    locOk T A.locs &&
+    (fun cl : Core.V → ℕ ↦
+      (fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code fresh q.1.1 && finalC P q.1.2 && q.2)
+          (walkCutsH (hooks X cl cf.params.length (qOf cf A P selfs)) X cl A.fs cf.params.length cf.body 0 X.cuts
+            true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs))) &&
+        retOkK cf C && arityOkK cf ss && entryOkR cf C A cl) (cellOf T)
+
+open CplK in
+theorem emitOkK2C_of_L {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
+    {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
+    {selfs : List (FnId × List ℕ)} {T : Trie ℕ} (hl : A.locs = C.locs)
+    (h : emitOkK2CL X jt cf A code fresh C ss P acs selfs T = true) :
+    emitOkK2C X jt cf A code fresh C ss P acs selfs = true := by
+  simp only [emitOkK2CL, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨ha, hl0⟩, hf⟩, hT⟩, ⟨⟨hw, h3⟩, h4⟩, h5⟩ := h
+  obtain ⟨hn, hc, hcl⟩ := locOk_spec hT
+  rw [hcl] at hw h5
+  have hb : Nat.blt A.locs.length 1048576 = true := Nat.blt_eq.mpr (lt_of_lt_of_eq hn rfl)
+  rw [hl] at hn hc
+  simp only [emitOkK2C, ha, hl0, hf, hb, hw, h3, h4, entryOkT_of_R hn hc h5, Bool.and_self]
+
+open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
     {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
     {selfs : List (FnId × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
