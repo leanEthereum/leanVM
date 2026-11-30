@@ -193,10 +193,18 @@ omit [XHost] [AllocModel] in
 theorem mE_out {m : MachineData} {a : BitVec 64} (h : ¬OutX m a) : (mE m).dmem.get? a = m.dmem.get? a := by
   rw [mE_get, ite_eq_right_of_eq_false _ _ (eq_false h)]
 
+/-- The OOD point's bytes (`oAt m .oodPt`). -/
+def oodB (m : MachineData) : BitVec 64 × Nat :=
+  (ptrAt m.dmem (at' (comP m) 64), 16 * lenAt m.dmem (at' (comP m) 64))
+
+/-- The OOD point's bytes as at the entry: `open` frees it only after the levels. -/
+def OodK (m : MachineData) (d : DataMem) : Prop :=
+  ∀ q, InRange (oodB m).1 (oodB m).2 q → d.get? q = m.dmem.get? q
+
 /-- **What every cut keeps** (relative to the entry `m`, `K` bytes of the callees' stack): RSP at `B m`; the caller's
 words and DF, every entry's data byte outside the freed and reallocated blocks still data memory (`CallFrame` over
 `mE m`); only `Wr` written; the live blocks there kept; the prover state's vectors well formed; nothing held at a
-cut; the registry's invariant. -/
+cut; the registry's invariant; the OOD point. -/
 structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   rsp : rspOf st.data = B m
   cf : CallFrame (mE m) (B m) (svWs m) st.data
@@ -204,9 +212,53 @@ structure Body (K : Nat) (m : MachineData) (st : MachineState) : Prop where
   lv : ∀ q, (m.dmem.get? q).isSome → ¬Freed m q → ¬PsBlocks m q → live st.data.dmem q = live m.dmem q
   psOk : PSOk st.data.dmem (psP m)
   ri : Alloc.RegInv st.data.dmem
+  ood : OodK m st.data.dmem
 
 omit [XHost] [AllocModel] in
 theorem mE_df (m : MachineData) : (mE m).df = m.df := rfl
+
+omit [XHost] [AllocModel] in
+/-- **The OOD point through a step** whose writes miss it. -/
+theorem OodK.step {m : MachineData} {d d' : DataMem} (h : OodK m d) {X : BitVec 64 → Prop}
+    (hf : SameOutside d d' X) (hX : ∀ q, InRange (oodB m).1 (oodB m).2 q → ¬X q) : OodK m d' :=
+  fun q hq => (hf q (hX q hq)).trans (h q hq)
+
+/-- **What the OOD point's bytes are not**: the stack, the registry, bytes not data memory, the prover state, the
+prover state's blocks. -/
+theorem ood_not {C : Callees} {K : Nat} {m : MachineData} {d : DataMem} (hpre : Pre C K m) (h : OodK m d)
+    {q : BitVec 64} (hq : InRange (oodB m).1 (oodB m).2 q) :
+    ¬InRange (Stack K m).1 (Stack K m).2 q ∧ ¬InRange base size q ∧ (d.get? q).isSome ∧
+      ¬InRange (psP m) 280 q ∧ ¬PsBlocks m q := by
+  obtain ⟨rM, rN, rS, rG, rP⟩ : RO K m (oodB m).1 (oodB m).2 := hpre.ro .oodPt trivial
+  have sN : NoWrap (Stack K m).1 (Stack K m).2 := by
+    have := hpre.stk.wNw
+    unfold Stack
+    rwa [show stack + (FR + 48 + K) + 8 = stack + FR + 48 + K + 8 by omega] at this
+  have bN : NoWrap base size := base_nw
+  have pN := hpre.psN
+  have hq' := (Sym.inRange_iff rN).mp hq
+  refine ⟨fun h1 => ?_, fun h1 => ?_, ?_, fun h1 => ?_, hpre.oodX q hq⟩
+  · have := (Sym.inRange_iff sN).mp h1; unfold Apart at rS; unfold NoWrap at sN rN; omega
+  · have := (Sym.inRange_iff bN).mp h1; unfold Apart at rG; unfold NoWrap at bN rN; omega
+  · rw [h q hq]
+    have := rM _ hq
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+  · have := (Sym.inRange_iff pN).mp h1; unfold Apart at rP; unfold NoWrap at pN rN; omega
+
+/-- **The OOD point through a step** writing the stack, the registry, bytes not data memory, the prover state and its
+blocks. -/
+theorem OodK.stepW {C : Callees} {K : Nat} {m : MachineData} {d d' : DataMem} (hpre : Pre C K m) (h : OodK m d)
+    {X : BitVec 64 → Prop} (hf : SameOutside d d' X)
+    (hX : ∀ q, X q → InRange (Stack K m).1 (Stack K m).2 q ∨ InRange base size q ∨ d.get? q = none ∨
+      InRange (psP m) 280 q ∨ PsBlocks m q) : OodK m d' :=
+  h.step hf fun q hq hx => by
+    obtain ⟨n1, n2, n3, n4, n5⟩ := ood_not hpre h hq
+    rcases hX q hx with h1 | h1 | h1 | h1 | h1
+    · exact n1 h1
+    · exact n2 h1
+    · rw [h1] at n3; exact absurd n3 (by decide)
+    · exact n4 h1
+    · exact n5 h1
 
 omit [XHost] in
 /-- Every entry's data byte outside the freed and reallocated blocks is still data memory. -/

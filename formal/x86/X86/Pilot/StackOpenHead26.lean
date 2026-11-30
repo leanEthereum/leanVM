@@ -211,7 +211,12 @@ theorem h26 {C : Callees} {K k : Nat} (hp : Placed code k)
     psOk_keep (m := { m with dmem := st.data.dmem }) a.bd.psOk
       (fun q hq => hf12 q (ps_cls hpre a.psb (.inl hq))) hk12 hl2,
     Reg0Alloc.regInv_adds (Reg0Alloc.regInv_same a.bd.ri (live_eq hf1 fun i hi h =>
-      not_inRange_of_apart g24A.symm base_nw g24N hi h) hk1) hk2 (by omega) hF hadd⟩, hcfg,
+      not_inRange_of_apart g24A.symm base_nw g24N hi h) hk1) hk2 (by omega) hF hadd,
+    OodK.stepW hpre a.bd.ood hf12 fun q h => by
+      rcases h with h | h | h
+      · exact .inl h
+      · exact .inr (.inl h)
+      · exact .inr (.inr (.inl h))⟩, hcfg,
     ⟨hnz, hadd.1, hF.2.2.1, hF.1, hF.2.2.2, fun i hi => WdcKit.none_of_kept hkm1 (hF.2.1 i hi)⟩,
     hcm,
     (hcs2 _ rfl).trans ((reg_of hm1 r121).trans ((eval_ptr rfl 1296).trans (aG hpre 1264).symm)),

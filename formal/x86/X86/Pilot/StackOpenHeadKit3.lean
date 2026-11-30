@@ -157,7 +157,7 @@ theorem body_stk {C : Callees} {K : Nat} {m : MachineData} (hpre : Pre C K m) {s
     (hsp : rspOf st'.data = B m) (hcf : CallFrame (mE m) (B m) (svWs m) st'.data) : Body K m st' :=
   ⟨hsp, hcf, (h.fr.trans hf).mono fun _ h' => h'.elim id (inStk_wr hpre),
     fun q hq h1 h2 => (live_stk hpre hf q).trans (h.lv q hq h1 h2), psOk_stk hpre hf hk h.psOk,
-    Reg0Alloc.regInv_same h.ri (live_stk hpre hf) hk⟩
+    Reg0Alloc.regInv_same h.ri (live_stk hpre hf) hk, OodK.stepW hpre h.ood hf fun _ h' => .inl (inStk_stack hpre h')⟩
 
 end
 

@@ -79,6 +79,23 @@ structure Lam309 (m : MachineData) (lam : V) (st : MachineState) : Prop where
   w136 : word st.data.dmem (at' (B m) 136) = ptrAt st.data.dmem (at' (B m) 1128)
   r14 : reg st.data .r14 = 8
 
+/-- What cut 309 keeps of cut 288's state `s0` (before the allocation): `Fix281` and the powers there; the step's
+writes (the stack, the registry, bytes not data memory at `s0`); data memory and the registry at `s0`'s data kept; the
+frame's words but 136 and 624, the powers' header and the transcript kept; the block not data memory at `s0`. -/
+structure Prev309 (K : Nat) (m : MachineData) (phi : List V) (lam : V) (st s0 : MachineState) : Prop where
+  fx : Fix281 K m phi s0
+  lams : vecE s0.data.dmem (at' (B m) 1128) = lamsOf m lam
+  lamO : OwnV m s0.data.dmem (at' (B m) 1128) 16
+  fr : SameOutside s0.data.dmem st.data.dmem
+    (fun q => InRange (Stack K m).1 (Stack K m).2 q ∨ InRange base size q ∨ s0.data.dmem.get? q = none)
+  kp : Kept s0.data.dmem st.data.dmem
+  lv : ∀ q, (s0.data.dmem.get? q).isSome → live st.data.dmem q = live s0.data.dmem q
+  kw : ∀ o, o + 8 ≤ 5424 → (o + 8 ≤ 136 ∨ 144 ≤ o) → (o + 8 ≤ 624 ∨ 632 ≤ o) →
+    word st.data.dmem (at' (B m) o) = word s0.data.dmem (at' (B m) o)
+  h24 : ∀ q, InRange (at' (B m) 1128) 24 q → st.data.dmem.get? q = s0.data.dmem.get? q
+  ps : psOf st.data.dmem (psP m) = psOf s0.data.dmem (psP m)
+  bn : ∀ q, InRange (reg st.data .rax) (40 * (clN m + 1)) q → s0.data.dmem.get? q = none
+
 /-- **Cut 309**, back from `__rust_alloc(40 (n + 1), 8)`: the block at RAX (owned, live, mapped), R12 `n + 1`. -/
 structure At309 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (lam : V) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 309)
@@ -91,6 +108,7 @@ structure At309 (C : Callees) (K k : Nat) (m : MachineData) (phi : List V) (lam 
   mp : Mapped st.data.dmem (reg st.data .rax) (40 * (clN m + 1))
   nw : NoWrap (reg st.data .rax) (40 * (clN m + 1))
   ag : Apart (reg st.data .rax) (40 * (clN m + 1)) base size
+  prev : ∃ s0, Prev309 K m phi lam st s0
   cont : Cont (whole C m) (psOf m.dmem (psP m)) (afterLam C m phi lam) (psOf st.data.dmem (psP m))
 
 /-- **Cut 331**, back from `dispatch`: the claims' blocks at RBX (`n + 1` of them, `claimBlocks`, each `gamma` owned),

@@ -145,12 +145,21 @@ theorem post118 {C : Callees} {K k KG : Nat} {m : MachineData} (hpre : Pre C K m
         simp only [AddScalar.blkM, blkAt, hc, ite_false]
       rw [e]
       exact (hs1.own hc).2.1
+  have hood : OodK m st2.data.dmem := by
+    have o1 : OodK m st1.data.dmem := OodK.stepW hpre a.fx.bd.ood c.fr fun _ h => .inl (inStk_stack hpre h)
+    refine OodK.stepW hpre o1 hf2 fun q h => ?_
+    rcases h with h | h | h | h | h
+    · rw [hsel] at h; exact .inr (.inr (.inr (.inl (Nat.lt_of_lt_of_le h (by decide)))))
+    · exact .inr (.inr (.inr (.inr (hold q h).1)))
+    · exact .inr (.inl h)
+    · exact .inl (inStk_stack hpre (inStk_of hpre (w118 hpre hK c h)))
+    · exact .inr (.inr (.inl h))
   have hbd : Body K m st2 := ⟨hsp, hcf, (a.fx.bd.fr.trans (c.fr.trans hf2)).mono fun q h => by
       rcases h with h | h | h
       · exact h
       · exact inStk_wr hpre h
       · exact x118_wr hpre hK a c h,
-    hlv, ⟨hv ▸ hvec, hvH⟩, hri⟩
+    hlv, ⟨hv ▸ hvec, hvH⟩, hri, hood⟩
   have hcfg : CfgF m st2.data.dmem :=
     CfgAt.moveF c.cfg hfWb hkF hlF (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide))
       (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide)) (kw2 _ (by decide))

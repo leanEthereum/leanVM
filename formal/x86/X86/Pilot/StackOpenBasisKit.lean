@@ -90,7 +90,12 @@ theorem Fix281.moveC {C : Callees} {K : Nat} {m : MachineData} {phi : List V} {s
   have hdg' := PsSep.keepC hdg hf hX
   refine ⟨⟨⟨hsp, hcf, (h.bd.fr.trans hf).mono fun q hq => ?_,
     fun q hq h1 h2 => (hl q (h.bd.ko q (fun h => h.elim h1 h2) hq)).trans (h.bd.lv q hq h1 h2),
-    psOk_keep2 h.bd.psOk (fun q hq => hps q (inR_shift (o := 232) hq (by decide))) hk hl, hri⟩, ?_, ?_,
+    psOk_keep2 h.bd.psOk (fun q hq => hps q (inR_shift (o := 232) hq (by decide))) hk hl, hri,
+    OodK.stepW hpre h.bd.ood hf fun q hx => by
+      rcases hx with hx | hx | hx
+      · exact .inl (inStk_stack hpre hx)
+      · exact .inr (.inl hx)
+      · exact .inr (.inr (.inl hx))⟩, ?_, ?_,
     ⟨dg, hdg'⟩, fw_keep h.fw fun o ho => kw o (.inl ?_), ?_⟩, ?_⟩
   · rcases hq with hq | hq
     · exact hq

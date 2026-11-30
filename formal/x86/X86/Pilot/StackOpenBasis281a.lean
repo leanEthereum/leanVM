@@ -183,7 +183,11 @@ theorem b281a {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
       (a.bd.fr.trans hf12).mono fun q h => ?_,
       fun q hq h1 h2 => (hl2 q (a.bd.ko q (fun h => h.elim h1 h2) hq)).trans (a.bd.lv q hq h1 h2),
       psOk_keep2 a.bd.psOk (fun q hq => hf12 q fun h => ?_) hk12 hl2,
-      Reg0Alloc.regInv_same a.bd.ri (live_eq hf12 fun i hi h => hnG _ h (inRange_add base_nw hi)) hk12⟩, hcfg, hclv,
+      Reg0Alloc.regInv_same a.bd.ri (live_eq hf12 fun i hi h => hnG _ h (inRange_add base_nw hi)) hk12,
+      OodK.stepW hpre a.bd.ood hf12 fun q h => by
+        rcases hWS q h with h' | h'
+        · exact .inl h'
+        · exact .inr (.inr (.inr (.inl (Nat.lt_of_lt_of_le h' (by decide)))))⟩, hcfg, hclv,
       ⟨dg, hsep2⟩, fw_keep a.fw fun o ho => by have := fwO_le o ho; rw [aG hpre]; exact kw _ (by omega) (by omega),
       hphi⟩, rfl, hc2⟩
     · rcases h with h | h

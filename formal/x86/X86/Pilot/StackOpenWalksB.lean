@@ -9,7 +9,8 @@ public meta import X86.Sym
 # `stack_open::open`: the basis' walks (281 to 798)
 
 `w281b`, `w283b`, `w288b`: the generated `w281`, `w283`, `w288` from states that assume nothing of RBX and R14 (the
-cuts do not hold them), RBX frame 1128 from 288; `w331b` cut at `.LStack_open_open_58` (449).
+cuts do not hold them), RBX frame 1128 from 288; `w331b` cut at `.LStack_open_open_58` (449); `w309b` from a state
+assuming nothing of RBX.
 -/
 
 namespace X86.Pilot.StackOpenWalksB
@@ -82,6 +83,32 @@ theorem w331b_ok : (keeps w331b.S1 [.r13, .r14, .r15] &&
     loadSym w331b.S1.mem 0 352 8 == .bin .add .W64 (.reg .r13) (.lit 1) && loadSym w331b.S1.mem 0 344 8 == .reg .rbx &&
     loadSym w331b.S1.mem 0 336 8 == .reg .r15 && loadSym w331b.S1.mem 0 408 8 == .load 0 656 8 &&
     writesWithin w331b.S1 [(0, 40, 48), (0, 336, 416)] && w331b.S1.regions == [5456]) = true := by
+  decide +kernel
+
+
+def S309b : SState := (init [5456] [(.rsp, .ptr 0 32)]).withAlign 0 4
+
+sym_walk w309b := run code jumps [56, 95, 118, 143, 159, 179, 195, 209, 283, 288, 309, 331, 353, 380, 385, 479, 508,
+    547, 582, 601, 621, 733, 798, 851, 855, 871, 972, 1151, 1171, 1292, 1425, 1455, 1475, 1495, 1554, 1587, 1658, 1807,
+    1962, 1973, 1984, 2086, 2120, 2145, 2171, 2353] 309 S309b
+
+theorem w309b_ok : (keeps w309b.S0 [.rcx, .rbp, .r8, .r9, .r10, .r11, .r14] &&
+    w309b.S0.reg .rax == some (.load 0 328 8) && w309b.S0.reg .rbx == some (.reg .rax) &&
+    w309b.S0.reg .rdx == some (.ptr 0 1296) &&
+    w309b.S0.reg .rsi == some (.un .trunc .W32 (.label
+      "_RINvNvMCs48I2BCgYXOC_15stable_parallelNtB5_4Task3new4callNCINvB5_8for_eachNCINvB5_11map_c\
+        ollectNtNtNtCs0YqWd25m9hN_10stable_pcs10stack_open5basis11ClaimBlocksNCNvB1x_13initial_bas\
+        iss_0E0E0EB1B_"
+      )) && w309b.S0.reg .rdi == some (.bin .add .W64 (.load 0 128 8) (.lit 1)) &&
+    w309b.S0.reg .rsp == some (.ptr 0 24) && w309b.S0.reg .r12 == some (.ptr 0 656) &&
+    w309b.S0.reg .r13 == some (.load 0 128 8) && w309b.S0.reg .r15 == some (.reg .r12) &&
+    loadSym w309b.S0.mem 0 24 8 == .retAddr && loadSym w309b.S0.mem 0 1328 8 == .reg .rax &&
+    loadSym w309b.S0.mem 0 1320 8 == .ptr 0 656 && loadSym w309b.S0.mem 0 1312 8 == .reg .r12 &&
+    loadSym w309b.S0.mem 0 1304 8 == .load 0 328 8 && loadSym w309b.S0.mem 0 1296 8 == .ptr 0 71 &&
+    writesWithin w309b.S0 [(0, 24, 32), (0, 1296, 1336)] && w309b.S0.regions == [5456] &&
+    keeps w309b.S1 [.rax, .rcx, .rdx, .rsi, .rdi, .rbp, .r8, .r9, .r10, .r11, .r12, .r13, .r14] &&
+    w309b.S1.reg .rbx == some (.reg .rax) && w309b.S1.reg .rsp == some (.ptr 0 32) &&
+    w309b.S1.reg .r15 == some (.reg .r12) && w309b.S1.mem == [] && w309b.S1.regions == [5456]) = true := by
   decide +kernel
 
 end

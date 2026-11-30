@@ -231,6 +231,13 @@ theorem b288 {C : Callees} {K k : Nat} (hp : Placed code k) (hK : 368 ≤ K)
       (by show word _ (at' (B m) 1128 + BitVec.ofNat 64 8) = _; rw [atAdd, aG hpre])
   refine ⟨hpc2, fx2, ⟨(vecE_keep a.lamO.vec h24 hel).trans a.lams, own2, ?_, ?_, ?_⟩, ?_, hadd.new,
     fun q hq => WdcKit.none_of_kept hk01 (fresh_none hF hq), hnz, hF.2.2.1, hF.1, hF.2.2.2,
+    ⟨st, fx, a.lams, a.lamO, hf12.mono fun q h => by
+      rcases h with h | h | h
+      · exact .inl (inStk_stack hpre h)
+      · exact .inr (.inl h)
+      · exact .inr (.inr h), hk12, hl, fun o h1 h2 h3 => by
+        rw [aG hpre]; exact kG _ (by omega) (by omega) (by omega) (by omega), h24, hps,
+      fun q hq => WdcKit.none_of_kept hk1 (fresh_none hF hq)⟩,
     by rw [hps]; exact a.cont⟩
   · rw [a624, k2 _ (by decide) (by decide), hw1 _ (by decide), m656]
     simp only [Sym.eval]
