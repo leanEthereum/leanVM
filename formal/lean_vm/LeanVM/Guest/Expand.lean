@@ -1025,6 +1025,7 @@ def expr : Nat → Expr → M V
     | .call "hint_log2_ceil" args => do
         let [a0, a1, a2] := args | fail "hint_log2_ceil takes three arguments"
         let nbits ← constIndex a1
+        if 128 < nbits then fail s!"hint_log2_ceil reads at most 128 bits, got {nbits}"
         let floor ← constIndex a2
         let bits ← bitsDest n a0 nbits
         let dst ← fresh
@@ -1591,6 +1592,11 @@ def lowerFor : Nat → Nat → String → Nat → ForBound → List Source.Stmt 
     | .runtime _ =>
         stmtKind n line (.callIfNe (.gpow lo) entryBound loopName (capArgs (.gpow lo) entryBound))
 
+/-- The most bits an exponent hint (`hint_decompose_bits_exponent`,
+`hint_decompose_digits_exponent`) takes, which bounds the prover's search (`MAX_EXPONENT_BITS`,
+`lower/builtins.rs`). -/
+def maxExponentBits : Nat := 40
+
 /-- The Keccak builtins, `assert_in_k` and the hints (`lower_builtin`); `false` for another
 callee. -/
 def lowerBuiltin : Nat → String → List Expr → M Bool
@@ -1599,17 +1605,16 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
     match f with
     | "hint_decompose_bits" | "hint_decompose_bits_exponent" => do
         let plain := f == "hint_decompose_bits"
-        if !(args.length == 3 || (plain && args.length == 4)) then
-          fail s!"{f} takes (bits, value, nbits[, start])"
+        if args.length != 3 then
+          fail s!"{f} takes `(bits, value, nbits)`, got {args.length} arguments"
         let nbits ← constIndex args[2]!
+        if !plain && maxExponentBits < nbits then
+          fail s!"{f} writes at most {maxExponentBits} bits, got {nbits}"
         let bits ← bitsDest n args[0]! nbits
         let value ← expr n args[1]!
         if plain then
-          let start ← match args[3]? with
-            | some s => constIndex s
-            | none => pure 0
-          if 128 < start + nbits then fail s!"{f} reads bits {start}..{start + nbits} of a 128-bit word"
-          emitHint (.bits value start nbits bits)
+          if 128 < nbits then fail s!"{f} reads {nbits} bits of a 128-bit word"
+          emitHint (.bits value 0 nbits bits)
         else
           emitHint (.bitsExp value nbits bits)
         return true
@@ -1637,8 +1642,8 @@ def lowerBuiltin : Nat → String → List Expr → M Bool
         let nbits ← constIndex a2
         let ndigits ← constIndex a3
         let digitBits ← constIndex a4
-        if 64 < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
-          fail s!"{f}: nbits <= 64 and 1 <= digit_bits <= 16"
+        if maxExponentBits < nbits || !(1 ≤ digitBits && digitBits ≤ 16) then
+          fail s!"{f}: nbits <= {maxExponentBits} and 1 <= digit_bits <= 16"
         let dst ← bitsDest n a0 ndigits
         let value ← expr n a1
         -- An integer start is a bit offset, refused past `u32` (`constIndex`); only a start with no
