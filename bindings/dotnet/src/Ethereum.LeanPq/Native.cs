@@ -137,8 +137,11 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_aggregate_destroy")]
     internal static partial void AggregateDestroy(nint aggregate);
 
-    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_new")]
-    internal static partial int VrfKeyNew(byte* seed, nuint seedLength, uint start, uint end, out VrfKeyHandle output);
+    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed")]
+    internal static partial int VrfKeyFromSeed(byte* seed, nuint seedLength, out VrfKeyHandle output);
+
+    [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_seed_pruned")]
+    internal static partial int VrfKeyFromSeedPruned(byte* seed, nuint seedLength, uint start, uint end, out VrfKeyHandle output);
 
     [LibraryImport(Library, EntryPoint = "lpq_vrf_key_from_cache_bytes")]
     internal static partial int VrfKeyFromCacheBytes(

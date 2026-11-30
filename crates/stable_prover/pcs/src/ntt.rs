@@ -139,7 +139,8 @@ impl AdditiveNttF64 {
         done: impl Fn(&[F64], &mut [O]) + Sync,
     ) {
         let log_d = log2_strict_usize(data.len() / num_ntts);
-        assert!(log_d <= self.dim && start <= log_d);
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert!(log_d == self.dim && start <= log_d);
         assert_eq!(data.len(), out.len() * num_ntts, "one output per row");
         // The first layer with as many blocks as the pool has tasks, `start` for a buffer too small to share out.
         let tasks = 4 * parallel::num_threads();
@@ -251,7 +252,8 @@ impl AdditiveNttF64 {
     pub fn encode_interleaved_in_place(&self, data: &mut [F64], num_ntts: usize, log_inv_rate: usize) {
         assert_eq!(data.len() % num_ntts, 0, "whole rows");
         let log_d = log2_strict_usize(data.len() / num_ntts);
-        assert!(log_d <= self.dim && log_inv_rate <= log_d);
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert!(log_d == self.dim && log_inv_rate <= log_d);
         let (msg, rest) = data.split_at_mut(data.len() >> log_inv_rate);
         copy_cyclic(msg, 0, rest);
         let (coset, rows) = (msg.len(), msg.len() / num_ntts);
@@ -308,7 +310,8 @@ impl AdditiveNttF64 {
     /// Recover novel-basis coefficients from evaluations, `num_ntts` lanes a row, on one thread.
     pub fn inverse_transform(&self, data: &mut [F64], num_ntts: usize) {
         let log_d = log2_strict_usize(data.len() / num_ntts);
-        assert!(log_d <= self.dim);
+        // A table transforms exactly its own domain: a smaller one has other twiddles.
+        assert_eq!(log_d, self.dim);
         for layer in (0..log_d).rev() {
             let half = num_ntts << (log_d - layer - 1);
             for (b, block) in data.chunks_exact_mut(2 * half).enumerate() {
@@ -387,7 +390,6 @@ mod tests {
     /// The transform and the encodes equal the scalar reference on replicated messages, and the inverse undoes it.
     #[test]
     fn encodes_match_the_scalar_transform() {
-        let ntt = AdditiveNttF64::standard(18);
         let mut rng = Rng::new(0xC0FFEE);
         for (log_d, lanes, rate) in [
             (1usize, 1usize, 0usize),
@@ -403,6 +405,7 @@ mod tests {
             (13, 40, 4),
             (18, 24, 1),
         ] {
+            let ntt = AdditiveNttF64::standard(log_d);
             let context = format!("log_d={log_d}, lanes={lanes}, rate={rate}");
             let msg = random(&mut rng, (lanes << log_d) >> rate);
             let mut want: Vec<F64> = msg.iter().copied().cycle().take(msg.len() << rate).collect();

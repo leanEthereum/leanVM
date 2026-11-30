@@ -189,6 +189,9 @@ fn merkle_hints(queries: &[usize], depth: &[usize], proof: &verifier::Proof) -> 
                 if height < path_depth {
                     path_siblings.extend(hash_to_scalars::<F128>(sibling));
                 } else {
+                    // Several paths write the same cap node, and the last write wins. Nothing is lost: the paths
+                    // hold identical copies, as the wire format stores each shared node once and decoding gives
+                    // every path that one value (`verifier::wire`).
                     nodes[index] = node;
                     nodes[index ^ 1] = *sibling;
                     active[index >> 1] = F128::ONE;

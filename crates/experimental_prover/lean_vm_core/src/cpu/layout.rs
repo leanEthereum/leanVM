@@ -446,7 +446,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_block
             }
         } else {
             parallel::for_each_chunk(cells / BLOCK, |first, end| {
-                let stream = primitives::stream::Stream::new();
+                // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
+                let stream = unsafe { primitives::stream::Stream::new() };
                 for b in first..end {
                     let at = b * BLOCK;
                     let page = exec.mem.page(at >> page_log);

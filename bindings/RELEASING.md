@@ -13,6 +13,8 @@
 
 `py-lean-pq`, by trusted publishing (`publish` job). One-time: on pypi.org, give the project a trusted publisher with repository `leanEthereum/leanVM`, workflow `bindings-release.yml`, environment `pypi`.
 
+For locally distributed wheels and sdists, copy `LICENSE-APACHE` and `LICENSE-MIT` from the repository root to `bindings/python/` before running maturin, as the release workflow does.
+
 ## npm
 
 `@kevaundray/lean-pq` and one package per platform, by trusted publishing with provenance (`node-publish` job: platform packages first, then the root).
@@ -24,6 +26,7 @@ To check the packaging locally after `npm run build` in `bindings/node` (CI does
 ```sh
 pack=$(mktemp -d)
 cp lean_pq_node.linux-x64-gnu.node npm/linux-x64-gnu/
+for dir in . npm/linux-x64-gnu; do cat ../../LICENSE-MIT ../../LICENSE-APACHE > "$dir/LICENSE"; done
 npm pack --ignore-scripts --pack-destination "$pack"
 npm pack --ignore-scripts --pack-destination "$pack" ./npm/linux-x64-gnu
 sh scripts/install-check.sh "$pack/kevaundray-lean-pq-0.0.0-dev.tgz" "$pack/kevaundray-lean-pq-linux-x64-gnu-0.0.0-dev.tgz"

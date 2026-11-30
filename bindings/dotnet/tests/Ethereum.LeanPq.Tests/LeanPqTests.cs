@@ -78,7 +78,7 @@ public class LeanPqTests
     [Test]
     public void VrfMatchesThePinnedVector()
     {
-        using VrfKey key = VrfKey.FromSeed(Bytes(9), 100, 200);
+        using VrfKey key = VrfKey.FromSeedPruned(Bytes(9), 100, 200);
         Assert.That(key.GetRoot(), Is.EqualTo(VrfRoot));
         byte[] proof = key.GetProof(150);
         Assert.That(proof, Has.Length.EqualTo(LeanPq.VrfProofLength));
@@ -94,7 +94,7 @@ public class LeanPqTests
     [Test]
     public void VrfKeyLoadsFromItsCache()
     {
-        using VrfKey key = VrfKey.FromSeed(Bytes(9), 100, 200);
+        using VrfKey key = VrfKey.FromSeedPruned(Bytes(9), 100, 200);
         byte[] cache = key.CacheToBytes();
         using (VrfKey loaded = VrfKey.FromCacheBytes(Bytes(9), VrfRoot, cache))
         {
@@ -109,14 +109,14 @@ public class LeanPqTests
     [Test]
     public void VrfRejectsBadInput()
     {
-        using (VrfKey key = VrfKey.FromSeed(Bytes(9), 100, 200))
+        using (VrfKey key = VrfKey.FromSeedPruned(Bytes(9), 100, 200))
         {
             Assert.Throws<LeanPqException>(() => key.GetProof(99));
             Assert.Throws<LeanPqException>(() => key.GetProof(200));
         }
-        Assert.Throws<LeanPqException>(() => VrfKey.FromSeed(Bytes(9), 100, 100));
-        Assert.Throws<LeanPqException>(() => VrfKey.FromSeed(Bytes(9), 0, (1u << 31) + 1));
-        Assert.Throws<ArgumentException>(() => VrfKey.FromSeed(new byte[31], 100, 200));
+        Assert.Throws<LeanPqException>(() => VrfKey.FromSeedPruned(Bytes(9), 100, 100));
+        Assert.Throws<LeanPqException>(() => VrfKey.FromSeedPruned(Bytes(9), 0, (1u << 31) + 1));
+        Assert.Throws<ArgumentException>(() => VrfKey.FromSeedPruned(new byte[31], 100, 200));
     }
 
     [Test]
@@ -132,7 +132,7 @@ public class LeanPqTests
     [Test]
     public void NativeErrorsStayOnTheirThread()
     {
-        string rangeError = Assert.Throws<LeanPqException>(() => VrfKey.FromSeed(Bytes(9), 100, 100).Dispose())!.Message;
+        string rangeError = Assert.Throws<LeanPqException>(() => VrfKey.FromSeedPruned(Bytes(9), 100, 100).Dispose())!.Message;
         int workers = 4 * Environment.ProcessorCount;
         string?[] failures = new string?[workers];
 
@@ -142,7 +142,7 @@ public class LeanPqTests
             {
                 failures[worker] = ErrorMessage(() => XmssSecretKey.FromBytes([1]).Dispose()) switch
                 {
-                    "leanXMSS secret key must be 32 bytes, got 1" => ErrorMessage(() => VrfKey.FromSeed(Bytes(9), 100, 100).Dispose()) == rangeError ? null : "range",
+                    "leanXMSS secret key must be 32 bytes, got 1" => ErrorMessage(() => VrfKey.FromSeedPruned(Bytes(9), 100, 100).Dispose()) == rangeError ? null : "range",
                     string other => other,
                     null => "no error",
                 };
@@ -200,6 +200,17 @@ public class LeanPqTests
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(tampered, xmssClaims, sphincsClaims));
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes(proof.AsSpan(..^1), xmssClaims, sphincsClaims));
         Assert.Throws<LeanPqException>(() => Aggregate.FromBytes([], xmssClaims, sphincsClaims));
+    }
+
+    [Test]
+    public void ShortSignatureFailsVerificationButIsAnArgumentErrorInAggregation()
+    {
+        byte[] key = new byte[LeanPq.PublicKeyLength];
+        byte[] message = new byte[LeanPq.MessageLength];
+        SignedMessage input = new(key, message, []);
+        Assert.That(LeanPq.XmssVerify(key, message, []), Is.False);
+        Assert.Throws<ArgumentException>(() => LeanPq.Aggregate([], [input], []));
+        Assert.Throws<ArgumentException>(() => LeanPq.AggregateOnly([], [], [input], [], []));
     }
 
     [Test]

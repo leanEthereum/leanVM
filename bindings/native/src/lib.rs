@@ -633,7 +633,19 @@ pub unsafe extern "C" fn lpq_aggregate_destroy(aggregate: *mut AggregateHandle) 
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn lpq_vrf_key_new(
+pub unsafe extern "C" fn lpq_vrf_key_from_seed(
+    seed: *const u8,
+    seed_len: usize,
+    out: *mut *mut VrfKeyHandle,
+) -> c_int {
+    ffi(|| {
+        let seed = bytes32(seed, seed_len, "seed")?;
+        put_handle(out, VrfKeyHandle(vrf::Key::new(seed)), "VRF key")
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn lpq_vrf_key_from_seed_pruned(
     seed: *const u8,
     seed_len: usize,
     start: u32,
@@ -642,7 +654,7 @@ pub unsafe extern "C" fn lpq_vrf_key_new(
 ) -> c_int {
     ffi(|| {
         let seed = bytes32(seed, seed_len, "seed")?;
-        let key = vrf::Key::new(seed, start..end).map_err(|e| e.to_string())?;
+        let key = vrf::Key::pruned(seed, start..end).map_err(|e| e.to_string())?;
         put_handle(out, VrfKeyHandle(key), "VRF key")
     })
 }

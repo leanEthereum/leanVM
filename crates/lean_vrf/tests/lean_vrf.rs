@@ -40,7 +40,7 @@ const ROOTS: [&str; 8] = [
 #[test]
 fn vrf_many_cached_nodes() {
     let slots = 12_345..162_345;
-    let key = VrfKey::new(seed(), slots.clone()).unwrap();
+    let key = VrfKey::pruned(seed(), slots.clone()).unwrap();
     let root = key.root();
     assert_eq!(
         hex(&root),
@@ -58,7 +58,7 @@ fn vrf_many_cached_nodes() {
 #[test]
 fn vrf_ranges() {
     for (slots, expected) in RANGES.into_iter().zip(ROOTS) {
-        let key = VrfKey::new(seed(), slots.clone()).unwrap();
+        let key = VrfKey::pruned(seed(), slots.clone()).unwrap();
         let root = key.root();
         assert_eq!(hex(&root), expected, "{slots:?}");
         for slot in slots.clone() {
@@ -73,9 +73,9 @@ fn vrf_ranges() {
 
 #[test]
 fn vrf_bounds() {
-    assert!(VrfKey::new(seed(), 0..(1 << 31) + 1).is_none());
-    assert!(VrfKey::new(seed(), 5..5).is_none());
-    let key = VrfKey::new(seed(), 0..16).unwrap();
+    assert!(VrfKey::pruned(seed(), 0..(1 << 31) + 1).is_none());
+    assert!(VrfKey::pruned(seed(), 5..5).is_none());
+    let key = VrfKey::pruned(seed(), 0..16).unwrap();
     let proof = key.proof(9).unwrap();
     assert!(verify_vrf_proof(&key.root(), 9, &proof));
     assert!(!verify_vrf_proof(&key.root(), 10, &proof));
@@ -88,7 +88,7 @@ fn vrf_bounds() {
 #[test]
 fn vrf_cache_bytes() {
     for (slots, expected) in RANGES.into_iter().zip(ROOTS) {
-        let built = VrfKey::new(seed(), slots.clone()).unwrap();
+        let built = VrfKey::pruned(seed(), slots.clone()).unwrap();
         let (cache, root) = (built.cache_to_bytes(), built.root());
         let secret = built.proof(slots.start).unwrap()[0];
         assert!(
@@ -119,4 +119,22 @@ fn vrf_cache_bytes() {
             );
         }
     }
+}
+
+/// `VrfKey::new`'s root is the specification's `compute_vrf_root(seed)`, written here as it defines it. Slow: it
+/// hashes every slot of the tree, twice.
+#[test]
+#[ignore]
+fn vrf_new_is_compute_vrf_root() {
+    fn node(seed: &[u8; 32], height: usize, index: u64) -> keccak256::Hash {
+        if height == 0 {
+            let secret = keccak256::hash(&[&b"VRF_SECRET"[..], seed, &index.to_le_bytes()].concat());
+            return keccak256::hash(&[&b"VRF_LEAF"[..], &secret, &index.to_le_bytes()].concat());
+        }
+        keccak256::hash_pair(
+            &node(seed, height - 1, 2 * index),
+            &node(seed, height - 1, 2 * index + 1),
+        )
+    }
+    assert_eq!(VrfKey::new(seed()).root(), node(&seed(), VRF_TREE_DEPTH, 0));
 }

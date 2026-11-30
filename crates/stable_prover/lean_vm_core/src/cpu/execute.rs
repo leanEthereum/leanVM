@@ -817,7 +817,9 @@ fn apply_hint<'a>(h: &'a RHint, fp: u32, m: &mut Mem, g: &mut GPow, advice: &mut
             width,
             count,
         } => {
-            assert!(start + width * count <= 128, "a machine word has 128 bits");
+            // In `u64`, where the sum cannot wrap back below the word's bits.
+            let end = u64::from(start) + u64::from(width) * u64::from(count);
+            assert!(end <= 128, "a machine word has 128 bits");
             let v = u128::from(m.get(cell_at(fp, value)?));
             let base = bits_base(m, g, fp, dest, at.saturating_add(count), "windows pointer")?;
             for i in 0..count {
@@ -849,7 +851,7 @@ fn apply_hint<'a>(h: &'a RHint, fp: u32, m: &mut Mem, g: &mut GPow, advice: &mut
             let base = bits_base(m, g, fp, dst, ndigits, "hint_decompose_digits_exponent pointer")?;
             let mask = (1u128 << digit_bits) - 1;
             for j in 0..ndigits {
-                let at = start + digit_bits * j;
+                let at = u64::from(start) + u64::from(digit_bits) * u64::from(j);
                 let digit = if at >= 128 { 0 } else { (n >> at) & mask };
                 m.put(base + j, F128::from(primitives::field::g_pow(digit as usize)))?;
             }

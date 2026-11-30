@@ -81,7 +81,8 @@ final class Native {
     private static final MethodHandle AGGREGATE_SPHINCS_CLAIMS = downcall("lpq_aggregate_sphincs_claims", HANDLE_TO_BUFFER);
     private static final MethodHandle AGGREGATE_DESTROY = downcall("lpq_aggregate_destroy", DESTROY);
 
-    private static final MethodHandle VRF_KEY_NEW = downcall("lpq_vrf_key_new", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
+    private static final MethodHandle VRF_KEY_FROM_SEED = downcall("lpq_vrf_key_from_seed", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
+    private static final MethodHandle VRF_KEY_FROM_SEED_PRUNED = downcall("lpq_vrf_key_from_seed_pruned", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle VRF_KEY_FROM_CACHE_BYTES = downcall("lpq_vrf_key_from_cache_bytes", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS, SIZE, ValueLayout.ADDRESS));
     private static final MethodHandle VRF_KEY_CACHE_TO_BYTES = downcall("lpq_vrf_key_cache_to_bytes", HANDLE_TO_BUFFER);
     private static final MethodHandle VRF_KEY_ROOT = downcall("lpq_vrf_key_root", HANDLE_TO_BUFFER);
@@ -252,11 +253,17 @@ final class Native {
         invoke(AGGREGATE_DESTROY, pointer);
     }
 
-    static MemorySegment vrfKeyNew(byte[] seed, long start, long end) {
+    static MemorySegment vrfKeyFromSeed(byte[] seed) {
+        try (Arena arena = Arena.ofConfined()) {
+            return handle(VRF_KEY_FROM_SEED, copy(arena, seed), (long) seed.length);
+        }
+    }
+
+    static MemorySegment vrfKeyFromSeedPruned(byte[] seed, long start, long end) {
         int first = u32(start, "start");
         int last = u32(end, "end");
         try (Arena arena = Arena.ofConfined()) {
-            return handle(VRF_KEY_NEW, copy(arena, seed), (long) seed.length, first, last);
+            return handle(VRF_KEY_FROM_SEED_PRUNED, copy(arena, seed), (long) seed.length, first, last);
         }
     }
 

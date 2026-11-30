@@ -1849,6 +1849,14 @@ pub(crate) fn lower_func(
                     "line {}: `return` in `main` is allowed only as its last statement",
                     s.line
                 );
+                // `main` has no caller, so its `return` evaluates nothing (`lower_return`): `return check(x)` dropped
+                // the call, and the assertions in it, where Python makes it.
+                assert!(
+                    !matches!(&s.kind, StmtKind::Return(es) if !es.is_empty()),
+                    "line {}: `return` in `main` takes no value: `main` has no caller, so the value would never \
+                     be computed. Bind it first, or call it as a statement",
+                    s.line
+                );
             }
         }
         for (i, s) in f.body.iter().enumerate() {

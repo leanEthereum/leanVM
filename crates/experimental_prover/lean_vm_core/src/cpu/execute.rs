@@ -1165,7 +1165,9 @@ pub(super) fn walk<M: Machine>(
                         width,
                         count,
                     } => {
-                        assert!(start + width * count <= 128, "a machine word has 128 bits");
+                        // In `u64`, where the sum cannot wrap back below the word's bits.
+                        let end = u64::from(*start) + u64::from(*width) * u64::from(*count);
+                        assert!(end <= 128, "a machine word has 128 bits");
                         let v = u128::from(m.get(at(fp, *value)?));
                         let bb =
                             bits_base(m, fp, *dest, offset.saturating_add(*count), "windows pointer").map_err(fail)?;
@@ -1203,7 +1205,7 @@ pub(super) fn walk<M: Machine>(
                             bits_base(m, fp, *dst, *ndigits, "hint_decompose_digits_exponent pointer").map_err(fail)?;
                         let mask = (1u128 << digit_bits) - 1;
                         for j in 0..*ndigits {
-                            let from = s + digit_bits * j;
+                            let from = u64::from(s) + u64::from(*digit_bits) * u64::from(j);
                             let d = if from >= 128 { 0 } else { (n >> from) & mask };
                             m.put(bb + j, F128::from(primitives::field::g_pow(d as usize)))?;
                         }

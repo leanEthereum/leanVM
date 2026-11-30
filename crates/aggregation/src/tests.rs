@@ -715,6 +715,29 @@ fn raw_signatures_may_go_undeclared() {
     assert_eq!(node.0.lean_xmss, claim_b);
 }
 
+/// An `Only` request is the claims to publish as given: lists that are not strictly
+/// sorted are refused, rather than published sorted and deduplicated, which the
+/// request would then fail to verify.
+#[test]
+fn an_unsorted_request_is_refused() {
+    let signers = get_signers::<StableProver>(2);
+    let mut claims: Vec<LeanXmssClaim> = signers.iter().map(|(pk, message, _)| (*pk, *message)).collect();
+    claims.sort();
+    let (low, high) = (claims[0], claims[1]);
+    for lean_xmss in [vec![high, low], vec![low, low, high]] {
+        let declare = AggregateClaims {
+            lean_xmss,
+            ..AggregateClaims::default()
+        };
+        assert_eq!(
+            aggregate(&[], signers.clone(), vec![], None, OutputClaims::Only(&declare)).err(),
+            Some(AggregateError::InvalidInput(
+                "the requested claim lists are not strictly sorted"
+            ))
+        );
+    }
+}
+
 /// Two messages in one tree. Signer `i` holds the same pubkey under both, at
 /// different leaf indices, so its claims on B are distinct from those on A; the
 /// left leaf holds one message, the right both, and the node needs a duplicate
