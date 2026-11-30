@@ -74,6 +74,7 @@ theorem sumArr3 (hd : FieldT.ClmulTable env) :
 
 - **Closed `Nat` sums of budget constants make the kernel or `omega` hit maximum recursion depth** (track B1e): `rw` with a closed `def`'s equation, or `omega` with closed budget atoms such as `ccBudget` or `asBudget` of concrete `Form`s, unfolds them fully. The declaration then fails to elaborate (a build failure, never a proof), and the executor's own `omega` fails silently and leaves its routine goals open. Write budgets as functions of their atoms, close each arithmetic step with a lemma over variables (`generalize` before `omega`), and keep closed-atom facts as `True → …` during executor runs.
 - **`omega` can hit maximum recursion depth on trivial goals** (track P5, `flushes_keccak`), such as `top - 1248 ≤ x` from `top - 1152 ≤ x`; close them with a small lemma or `Nat.sub_le_sub_left`. The error escapes `first | …`, so a closer that tries several alternatives uses `rw`, not `exact`, on goals that might not match.
+- **The kernel can recurse too deeply on a term built by rewriting a large sealed hypothesis in place** (track P3, `SumcheckRoundPolyW/ArmB.b_nsW`): it compiles, then the kernel fails deterministically with "deep recursion", and raising `maxRecDepth` does not help; the same shape elsewhere may pass. Read the sealed predicate through small lemmas (`nsQ_none`/`nsQ_some`) and apply run lemmas through them, never `rw … at` the large hypothesis. A build failure only, never a soundness issue.
 
 ## Iterating
 
