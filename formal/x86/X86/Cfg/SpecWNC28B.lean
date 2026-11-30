@@ -385,7 +385,7 @@ theorem xcallW {k : Nat} (hxat : SpecW (Labels.label xatL) XmulXAtF128.Pre XmulX
     unfold XmulXAtF128.B; rw [hsp]; exact BitVec.add_sub_cancel _ _
   have hsl1 : XmulXAtF128.slOf st1.data = lfA m t := hdi
   have hP : XmulXAtF128.Pre st1.data := by
-    refine ⟨?_, ?_, hpre.tMap.of_kept hk, hpre.tNw, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, hpre.tMap.of_kept hk, hpre.tNw, ?_, ?_, ?_, ?_, fun _ => ?_, fun _ => ?_, ?_⟩
     · rw [hsl1, hlen]; exact (part_ok hpre.fcMap hpre.fcNw hk (by omega) (by omega)).1
     · rw [hsl1, hlen]; unfold NoWrap; omega
     · rw [hsp, g_add hpre (by decide)]; omega

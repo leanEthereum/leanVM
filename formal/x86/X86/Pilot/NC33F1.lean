@@ -136,7 +136,7 @@ theorem xcall {k : Nat} (hxat : Spec (Labels.label xatL) XmulXAtF128.Pre XmulXAt
   have hsl : XmulXAtF128.slOf st1.data = (fl m i).1 := hdi
   have hln : XmulXAtF128.lenOf st1.data = (fl m i).2.toNat := by unfold XmulXAtF128.lenOf; rw [hsi]
   have hP : XmulXAtF128.Pre st1.data := by
-    refine ⟨?_, ?_, hpre.xMap.of_kept hk, hpre.xNw, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, hpre.xMap.of_kept hk, hpre.xNw, ?_, ?_, ?_, ?_, fun _ => ?_, fun _ => ?_, ?_⟩
     · rw [hsl, hln]
       rcases hsub with ⟨-, h2⟩ | ⟨h1, h2⟩
       · rw [h2]

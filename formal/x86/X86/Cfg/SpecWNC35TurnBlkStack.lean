@@ -57,7 +57,7 @@ theorem turn165W {k : Nat} (hp : Placed code k) (hxa : SpecWX Alloc.Reg (Labels.
   have ld : ∀ o, o + 8 ≤ 5888 → E.load 0 (o + 32) 8 = fwd m st.data.dmem o := fun o ho => by
     unfold fwd; rw [load_eq (r := 0) rfl hmF (by omega_only [ho]), f_g]
   have hsd : Ob.ok m .sdat := by show sqT m ≠ 2; rw [hC.tag]; decide
-  have hrw := sl_s (t := t) (hP.xr.1 hC.tag)
+  have hrw := sl_s (m := m) (t := t)
   ok_split w165_ok with abx a14 adx adi asi asp akp aww arg
   walk_openWX hp w165 hwf (allWithin_box w165 w165_w (r := 0) (lo := 0) (hi := 5920) rfl (by decide) (covF hpre)) hC.pc
       hm [] [] as st1 hm1 hc1 hpc1

@@ -6,7 +6,7 @@ public import X86.Pilot.XmulXAtF128
 /-!
 # `Terms::project`'s pool task (`New_call_35`): `sequences.block`'s kit for `x_at`
 
-A row `whir_lanes::row` returns is the empty slice at 8 or a part of a read-only object (`Sl`): `StackXf`'s row of
+A row `whir_lanes::row` returns is empty or a part of a nonempty read-only object (`Sl`): `StackXf`'s row of
 `words` (`sl_s`), `FoldedXf`'s lane of `coefs` (`sl_f`). From it `x_at`'s preconditions at a call at RSP `G - 8`
 (`xa_pre`, `xa2_pre`) and its value over the call's memory as over the entry's (`xa_val`, `xa2_val`).
 -/
@@ -58,49 +58,30 @@ theorem xAt2_congr {d d' : DataMem} {P T : BitVec 64} {len : Nat} (hh : ∀ k, h
 section
 variable [XHost]
 
-/-- A row: the empty slice at 8, or `len` elements of `w` bytes at element `a` of the nonempty object `o`. -/
+/-- A row: empty, or `len` elements of `w` bytes at element `a` of the nonempty object `o`. -/
 def Sl (m : MachineData) (o : Ob) (w : Nat) (P : BitVec 64) (len : Nat) : Prop :=
-  (P = 8 ∧ len = 0) ∨ ∃ a, P = (oAt m o).1 + BitVec.ofNat 64 (w * a) ∧ w * (a + len) ≤ (oAt m o).2 ∧
+  len = 0 ∨ ∃ a, P = (oAt m o).1 + BitVec.ofNat 64 (w * a) ∧ w * (a + len) ≤ (oAt m o).2 ∧
     0 < (oAt m o).2
 
-omit [XHost] in
-/-- A good row of an empty vector has length zero. -/
-theorem row_ne {l n vl : BitVec 64} (hn : rowBad l n vl = false) (hx : vl = 0 → n ≠ 0) : 0 < vl.toNat := by
-  have := row_in hn
-  rcases Nat.eq_zero_or_pos vl.toNat with h0 | h0
-  · have h1 : n.toNat ≠ 0 := fun e => hx (BitVec.eq_of_toNat_eq (by simp [h0])) (BitVec.eq_of_toNat_eq (by simp [e]))
-    omega
-  · exact h0
-
-theorem sl_s {m : MachineData} {t : Nat} (hx : sqA m 24 = 0 → sqA m 8 ≠ 0) :
-    Sl m .sdat 8 (sP m t) (sN m t).toNat := by
+theorem sl_s {m : MachineData} {t : Nat} : Sl m .sdat 8 (sP m t) (sN m t).toNat := by
   unfold Sl sP sN
   cases hb : rowBad (sl m t) (sqA m 8) (sqA m 24)
-  · refine .inr ⟨(sl m t * sqA m 8).toNat, ?_, ?_, ?_⟩
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      exact row_base8
-    · have := row_in hb
-      simp only [Bool.false_eq_true, ↓reduceIte, oAt]
-      omega
-    · have := row_ne hb hx
-      simp only [oAt]
-      omega
-  · exact .inl ⟨rfl, rfl⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    have := row_in hb
+    rcases Nat.eq_zero_or_pos (sqA m 8).toNat with h0 | h0
+    · exact .inl h0
+    · refine .inr ⟨(sl m t * sqA m 8).toNat, row_base8, ?_, ?_⟩ <;> simp only [oAt] <;> omega
+  · exact .inl rfl
 
-theorem sl_f {m : MachineData} {t : Nat} (hx : ew m (fdP m) 16 = 0 → ew m (fdP m) 32 ≠ 0) :
-    Sl m .coefs 16 (fP m t) (fN m t).toNat := by
+theorem sl_f {m : MachineData} {t : Nat} : Sl m .coefs 16 (fP m t) (fN m t).toNat := by
   unfold Sl fP fN
   cases hb : rowBad (sl m t) (ew m (fdP m) 32) (ew m (fdP m) 16)
-  · refine .inr ⟨(sl m t * ew m (fdP m) 32).toNat, ?_, ?_, ?_⟩
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      exact row_base16
-    · have := row_in hb
-      simp only [Bool.false_eq_true, ↓reduceIte, oAt]
-      omega
-    · have := row_ne hb hx
-      simp only [oAt]
-      omega
-  · exact .inl ⟨rfl, rfl⟩
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    have := row_in hb
+    rcases Nat.eq_zero_or_pos (ew m (fdP m) 32).toNat with h0 | h0
+    · exact .inl h0
+    · refine .inr ⟨(sl m t * ew m (fdP m) 32).toNat, row_base16, ?_, ?_⟩ <;> simp only [oAt] <;> omega
+  · exact .inl rfl
 
 variable [AllocModel]
 
@@ -112,7 +93,7 @@ theorem sl_map {m : MachineData} (hP : BP m) {o : Ob} (ho : o.ok m) {w : Nat} {P
   by_cases h0 : w * len = 0
   · rw [h0]
     exact ⟨fun i hi => absurd hi (Nat.not_lt_zero _), by unfold NoWrap; have := P.isLt; omega_only [this]⟩
-  rcases h with ⟨rfl, rfl⟩ | ⟨a, rfl, ha, -⟩
+  rcases h with rfl | ⟨a, rfl, ha, -⟩
   · exact absurd (Nat.mul_zero w) h0
   · rw [Nat.mul_add] at ha
     have e : ((oAt m o).1 + BitVec.ofNat 64 (w * a)).toNat = (oAt m o).1.toNat + w * a :=
@@ -121,11 +102,11 @@ theorem sl_map {m : MachineData} (hP : BP m) {o : Ob} (ho : o.ok m) {w : Nat} {P
       by unfold NoWrap; rw [e]; omega_only [hn', ha]⟩
 
 theorem sl_apart {m : MachineData} (hP : BP m) {o : Ob} (ho : o.ok m) {w : Nat} {P : BitVec 64} {len : Nat}
-    (h : Sl m o w P len) {b : BitVec 64} {n : Nat} (hap : 0 < (oAt m o).2 → Apart (oAt m o).1 (oAt m o).2 b n)
-    (h8 : 8 ≤ b.toNat) : Apart P (w * len) b n := by
+    (h : Sl m o w P len) (hl : 0 < len) {b : BitVec 64} {n : Nat}
+    (hap : 0 < (oAt m o).2 → Apart (oAt m o).1 (oAt m o).2 b n) : Apart P (w * len) b n := by
   unfold Apart
-  rcases h with ⟨rfl, rfl⟩ | ⟨a, rfl, ha, hp⟩
-  · exact .inl (by show 8 + w * 0 ≤ _; omega_only [h8])
+  rcases h with rfl | ⟨a, rfl, ha, hp⟩
+  · exact absurd hl (Nat.lt_irrefl 0)
   · have hn := (hP.ro o ho hp).2.1
     have hap := hap hp
     unfold NoWrap at hn
@@ -141,7 +122,7 @@ theorem sl_word {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok
     (hB : Body m t d0 A st) {d : DataMem} {X : BitVec 64 → Prop} (hf : SameOutside st.data.dmem d X)
     {lim : List (Nat × Nat)} (hX : SX m lim X) {i c : Nat} (hi : i < len) (hc : c + 8 ≤ w) :
     word d (P + BitVec.ofNat 64 (w * i + c)) = word m.dmem (P + BitVec.ofNat 64 (w * i + c)) := by
-  rcases h with ⟨rfl, rfl⟩ | ⟨a, rfl, ha, hp⟩
+  rcases h with rfl | ⟨a, rfl, ha, hp⟩
   · exact absurd hi (Nat.not_lt_zero _)
   · have hn := (hP.ro o ho hp).2.1
     unfold NoWrap at hn
@@ -187,8 +168,6 @@ theorem xa_pre {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok 
   have hln : XmulXAt.lenOf d = len := hsi
   obtain ⟨hsm, hsn⟩ := sl_map hP ho hS hk
   obtain ⟨htm, htn⟩ := ro_map hP (o := .xc) trivial hk
-  have hxc := hP.xcLo
-  have hR : 8 ≤ (rspOf d).toNat := by rw [hsp, hF24]; omega_only [f1]
   have aK := stk_apart hpre hP (o := .xc) trivial (lo := (F m).toNat + 24) (n := 8) (by omega_only [f1])
     (by omega_only [f2]) (hsp ▸ hF24)
   refine ⟨?_, ?_, htm, htn, ?_, ?_, ?_, ?_, aK⟩
@@ -196,11 +175,10 @@ theorem xa_pre {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok 
   · rw [hsl, hln]; exact hsn
   · rw [hsp]; exact mapped_sub hmF hnF (by rw [hF24]; omega_only []) (by rw [hF24]; omega_only [])
   · unfold NoWrap; rw [hsp, hF24]; omega_only [f2, (SA m).isLt]
-  · rw [hsl, hln]; exact sl_apart hP ho hS (fun hp => hP.ap o .xc ho trivial hox hp)
-      (by show 8 ≤ XmulXAt.T.toNat; omega_only [hxc])
-  · rw [hsl, hln]
-    exact sl_apart hP ho hS (fun hp => stk_apart hpre hP ho (lo := (F m).toNat + 24) (n := 8) (by omega_only [f1])
-      (by omega_only [f2]) (hsp ▸ hF24) hp) hR
+  · intro hl; rw [hsl, hln]; exact sl_apart hP ho hS (hln ▸ hl) (fun hp => hP.ap o .xc ho trivial hox hp)
+  · intro hl; rw [hsl, hln]
+    exact sl_apart hP ho hS (hln ▸ hl) (fun hp => stk_apart hpre hP ho (lo := (F m).toNat + 24) (n := 8)
+      (by omega_only [f1]) (by omega_only [f2]) (hsp ▸ hF24) hp)
 
 /-- **`x_at::<F64>`'s value** at a row, over the call's memory as over the entry's. -/
 theorem xa_val {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok m) {P : BitVec 64} {len : Nat}
@@ -241,7 +219,6 @@ theorem xa2_pre {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok
   have hln : XmulXAtF128.lenOf d = len := hsi
   obtain ⟨hsm, hsn⟩ := sl_map hP ho hS hk
   obtain ⟨htm, htn⟩ := ro_map hP (o := .xc) trivial hk
-  have hxc := hP.xcLo
   have hSl := (SA m).isLt
   have hBt : (XmulXAtF128.B d).toNat = (F m).toNat - 96 := by
     unfold XmulXAtF128.B
@@ -255,11 +232,10 @@ theorem xa2_pre {m : MachineData} (hpre : Pre m) (hP : BP m) {o : Ob} (ho : o.ok
   · exact (mapped_sub hpre.kMap hpre.kNw (by rw [hBt]; omega_only [f1]) (by rw [hBt]; omega_only [f1, f2, g0, g1]))
       |>.of_kept hk
   · unfold NoWrap; rw [hBt]; omega_only [f1, f2, hSl]
-  · rw [hsl, hln]; exact sl_apart hP ho hS (fun hp => hP.ap o .xc ho trivial hox hp)
-      (by show 8 ≤ XmulXAt.T.toNat; omega_only [hxc])
-  · rw [hsl, hln]
-    exact sl_apart hP ho hS (fun hp => stk_apart hpre hP ho (lo := (F m).toNat - 96) (n := 128) (by omega_only [f1])
-      (by omega_only [f1, f2]) hBt hp) (by rw [hBt]; omega_only [f1])
+  · intro hl; rw [hsl, hln]; exact sl_apart hP ho hS (hln ▸ hl) (fun hp => hP.ap o .xc ho trivial hox hp)
+  · intro hl; rw [hsl, hln]
+    exact sl_apart hP ho hS (hln ▸ hl) (fun hp => stk_apart hpre hP ho (lo := (F m).toNat - 96) (n := 128)
+      (by omega_only [f1]) (by omega_only [f1, f2]) hBt hp)
   · exact stk_apart hpre hP (o := .xc) trivial (lo := (F m).toNat - 96) (n := 128) (by omega_only [f1])
       (by omega_only [f1, f2]) hBt
 

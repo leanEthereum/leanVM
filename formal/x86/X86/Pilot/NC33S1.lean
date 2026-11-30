@@ -95,7 +95,7 @@ theorem x8call {k : Nat} (hxat : Spec (Labels.label xat8L) XmulXAt.Pre XmulXAt.P
   have hln : XmulXAt.lenOf st1.data = (fl8 m i).2.toNat := by unfold XmulXAt.lenOf; rw [hsi]
   have fk := frame_part hmF hnF (Kept.refl _) (o := 120) (n := 8) (by decide) (by decide)
   have hP : XmulXAt.Pre st1.data := by
-    refine ⟨?_, ?_, hpre.xMap.of_kept hk, hpre.xNw, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, hpre.xMap.of_kept hk, hpre.xNw, ?_, ?_, fun _ => ?_, fun _ => ?_, ?_⟩
     · rw [hsl, hln]
       rcases hsub with ⟨-, h2⟩ | ⟨h1, h2⟩
       · rw [h2]

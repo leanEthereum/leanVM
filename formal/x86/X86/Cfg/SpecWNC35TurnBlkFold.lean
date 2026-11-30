@@ -58,7 +58,7 @@ theorem turn212aW {k : Nat} (hp : Placed code k) (hxa : SpecWX Alloc.Reg (Labels
   have ld : ∀ o, o + 8 ≤ 5888 → E.load 0 (o + 32) 8 = fwd m st.data.dmem o := fun o ho => by
     unfold fwd; rw [load_eq (r := 0) rfl hmF (by omega_only [ho]), f_g]
   have hco : Ob.ok m .coefs := hC.tag
-  have hrw := sl_f (t := t) (hP.xr.2 hC.tag)
+  have hrw := sl_f (m := m) (t := t)
   ok_split w212_ok with adx adi asi asp acs aww arg
   walk_openWX hp w212 hwf (allWithin_box w212 w212_w (r := 0) (lo := 0) (hi := 5920) rfl (by decide) (covF hpre)) hC.pc
       hm [] [] as st1 hm1 hc1 hpc1

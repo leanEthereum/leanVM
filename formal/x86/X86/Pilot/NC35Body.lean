@@ -175,9 +175,7 @@ def RO (m : MachineData) (a : BitVec 64) (n : Nat) : Prop :=
 pointer may dangle, is never read); the bounds that keep the binary off its `ud2`s (`n_ranges` and `s` nonzero, the
 rings' count at 63-65, `from_elem`'s at 60 and 611, a task's range nonempty at 131 and 614, a claim index inside the
 claims at 302, 320, 651, a claim's range inside its `gamma` at 670, `e_hi` covering the blocks at 473, eight fold tables
-at 537, a ring's terms starting inside the row at 764, the `FoldedXf` limb at 219); `x_at`'s rows (`StackXf`'s words,
-`FoldedXf`'s coefficients) of nonzero length when the object is empty, so an empty one's rows are the empty slice at 8
-(`x_at`'s contract wants a row apart from its table and its return address even when empty); the constants' bytes
+at 537, a ring's terms starting inside the row at 764, the `FoldedXf` limb at 219); the constants' bytes
 (`G_SPILL` for `Acc8::reduce`, `transpose_bits`' four); `s` is 1 or 2 and the indices below `2 ^ 62` (`2 m + j` at 157
 and 183, `64 h` at 144 without wrapping). -/
 structure BP (m : MachineData) : Prop where
@@ -199,7 +197,6 @@ structure BP (m : MachineData) : Prop where
   eh : ∀ b < rgN m, (nbW m).toNat ≤ ehN m b
   fst : ∀ b < rgN m, fst m b ≤ clN m + 128 * rgN m
   tag : sqT m = 0 ∨ sqT m = 1 ∨ sqT m = 2
-  xr : (sqT m = 1 → sqA m 24 = 0 → sqA m 8 ≠ 0) ∧ (sqT m = 2 → ew m (fdP m) 16 = 0 → ew m (fdP m) 32 ≠ 0)
   xcLo : 16 ≤ XmulXAt.T.toNat
   ftAl : FieldMul.tableAddr.toNat % 16 = 0
   gs0 : word m.dmem AccReduce.T = BitVec.ofNat 64 VecLanes.G0

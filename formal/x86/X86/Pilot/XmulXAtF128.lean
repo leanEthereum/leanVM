@@ -10,9 +10,9 @@ public meta import X86.Sym
 
 `x_at(h, c)` (`crates/stable_prover/pcs/src/xmul.rs`) over `F128`: `0` at `c = 0`, `h[c - 1] + h[c]` at an odd `c`,
 and `(h[c - 1] + h[c + 2^t - 1]).scale(A_t)` at an even one, `scale` the product by a base-field scalar limb by limb
-(`F128::mul_base`); a read past the slice is zero. LTO passes the slice in RDI (16 bytes per element), its length in RSI,
-`c` in RDX, and returns the two limbs in RAX:RDX. Walks stop at each element read (its region by alias) and at the even
-path's tail (37): two products of the limbs by `A_t` staged in a 16-byte aligned frame, then `[u128; 2]::try_map`
+(`F128::mul_base`); a read past the slice is zero. LTO passes the slice in RDI (16 bytes per element), its length in
+RSI, `c` in RDX, and returns the two limbs in RAX:RDX. Walks stop at each element read (its region by alias) and at the
+even path's tail (37): two products of the limbs by `A_t` staged in a 16-byte aligned frame, then `[u128; 2]::try_map`
 (`ReduceMap`) reduces them. The tail's loop flag is a byte register; its spurious exit is refuted from the flag's bit.
 -/
 
@@ -25,7 +25,8 @@ open X86.Pilot.XmulXAt (cL tzS tabS pS mulF64 tz ctz_lt tz_eval idx_eq m1_eq m1_
 @[expose] public section
 
 def tmL : Label :=
-  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_10wrap_mut_1oNvNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_646reduceE0ECs0YqWd25m9hN_10stable_pcs"
+  "_RINvMsm_NtCseszRub6T7n2_4core5arrayAoj2_7try_mapINtNtNtB8_3ops9try_trait17NeverShortCircuityENCINvMBN_BK_\
+  10wrap_mut_1oNvNtNtCskB3gjX9qNab_17stable_primitives5field6gf2_646reduceE0ECs0YqWd25m9hN_10stable_pcs"
 
 /-- `RDI + 16 r`: an element's address. -/
 def aR (r : Reg64) : Sym := .bin .add .W64 (.reg .rdi) (.bin .shl .W64 (.reg r) (.lit 4))
@@ -80,7 +81,8 @@ theorem w8_ok : (keeps w8.S0 && w8.S0.reg .rsp == some (.ptr 1 0) && w8.S0.reg .
 
 theorem w34_ok : (keeps w34.S0 && w34.S0.reg .rsp == some (.ptr 1 0) &&
     w34.S0.reg .rax == some (.bin .xor .W64 (.reg .rax) (.load 0 0 8)) &&
-    w34.S0.reg .r8 == some (.bin .xor .W64 (.reg .r8) (.load 0 8 8)) && w34.S0.reg .rdx == some (.reg .rdx)) = true := by
+    w34.S0.reg .r8 == some (.bin .xor .W64 (.reg .r8) (.load 0 8 8)) &&
+    w34.S0.reg .rdx == some (.reg .rdx)) = true := by
   decide +kernel
 
 theorem w20_ok : (w20.S0.reg .rax == some (.load 0 0 8) && w20.S0.reg .rdx == some (.load 0 8 8) &&
@@ -126,14 +128,16 @@ def xAt2 (d : DataMem) (P : BitVec 64) (len : Nat) (T c : BitVec 64) : BitVec 64
 
 theorem pL_lane0 [Labels] (E : Env) (a b : Sym) :
     (Sym.vlane (pL a b) 0).eval E = (BitVec.clmul (a.eval E) (b.eval E)).extractLsb' 0 64 := by
-  simp (disch := decide) only [pL, pS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, vlow_vext, lane_vext, BitVec.extractLsb'_clmulLanes_at,
+  simp (disch := decide) only [pL, pS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, vlow_vext, lane_vext,
+    BitVec.extractLsb'_clmulLanes_at,
     BitVec.lane_eq_extractLsb', lane_vlow, BitVec.getLsbD_ofNat8_toNat, Nat.reduceMul, Nat.reduceDiv, Nat.reduceMod,
     Nat.reduceAdd]
   repeat (first | rw [BitVec.extractLsb'_lanes4_0] | rw [BitVec.extractLsb'_lanes4_64])
 
 theorem pL_lane1 [Labels] (E : Env) (a b : Sym) :
     (Sym.vlane (pL a b) 1).eval E = (BitVec.clmul (a.eval E) (b.eval E)).extractLsb' 64 64 := by
-  simp (disch := decide) only [pL, pS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, vlow_vext, lane_vext, BitVec.extractLsb'_clmulLanes_at,
+  simp (disch := decide) only [pL, pS, Sym.eval, VSym.eval, VBin.apply, VUn.apply, vlow_vext, lane_vext,
+    BitVec.extractLsb'_clmulLanes_at,
     BitVec.lane_eq_extractLsb', lane_vlow, BitVec.getLsbD_ofNat8_toNat, Nat.reduceMul, Nat.reduceDiv, Nat.reduceMod,
     Nat.reduceAdd]
   repeat (first | rw [BitVec.extractLsb'_lanes4_0] | rw [BitVec.extractLsb'_lanes4_64])
@@ -189,8 +193,8 @@ def B (m : MachineData) : BitVec 64 := rspOf m - BitVec.ofNat 64 120
 /-- `A_t`. -/
 def K (m : MachineData) (t : Nat) : BitVec 64 := word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t))
 
-/-- The precondition: the slice, `CONSTANTS` and the frame data memory, apart, not wrapping; RSP 8 modulo 16, as at a
-call, which aligns the frame's staging slots. -/
+/-- The precondition: the slice, `CONSTANTS` and the frame data memory, not wrapping; apart, the slice only when
+nonempty (an empty one is never read); RSP 8 modulo 16, as at a call, which aligns the frame's staging slots. -/
 structure Pre (m : MachineData) : Prop where
   sMap : Mapped m.dmem (slOf m) (16 * lenOf m)
   sNw : NoWrap (slOf m) (16 * lenOf m)
@@ -200,8 +204,8 @@ structure Pre (m : MachineData) : Prop where
   al : (rspOf m).toNat % 16 = 8
   fMap : Mapped m.dmem (B m) 128
   fNw : NoWrap (B m) 128
-  sT : Apart (slOf m) (16 * lenOf m) T 1536
-  sF : Apart (slOf m) (16 * lenOf m) (B m) 128
+  sT : 0 < lenOf m → Apart (slOf m) (16 * lenOf m) T 1536
+  sF : 0 < lenOf m → Apart (slOf m) (16 * lenOf m) (B m) 128
   tF : Apart T 1536 (B m) 128
 
 /-- The postcondition: `x_at(h, c)` in RAX:RDX; every byte but the frame's as it was; the callee-saved registers
@@ -236,7 +240,7 @@ abbrev E2 (m d : MachineData) (i : Nat) : Env :=
 theorem wf2 {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (E2 m d i).WF := by
   have hap : Apart (slOf m + BitVec.ofNat 64 (16 * i)) 16 (rspOf m) 8 := by
-    rw [← b120]; exact hpre.sF.shift hpre.sNw hpre.fNw (by omega) (by decide) (by decide) (by decide)
+    rw [← b120]; exact (hpre.sF (by omega)).shift hpre.sNw hpre.fNw (by omega) (by decide) (by decide) (by decide)
   exact Env.wf_of ⟨⟨mapped_env hd (hpre.sMap.shift (by omega)), hpre.sNw.shift (by omega) (by omega)⟩,
     ⟨mapped_env hd (kMap hpre), kNw hpre⟩, trivial⟩ (by simp [hap])
 
@@ -282,7 +286,8 @@ theorem retE {m d : MachineData} (hpre : Pre m) {R : List (BitVec 64 × Nat)} {S
   have hd : st.data.dmem = m.dmem := (Match.dmem_eq hm hwf hmem).trans hF.dmem
   refine ⟨?_, ?_, hax, hdx, fun p _ => by rw [hd], fun q hq => (hm.calleeSaved hcs q hq).trans (hF.cs q hq),
     hd ▸ Kept.refl _, hm.df.trans hF.df⟩
-  · rw [hpc, show (Sym.load r 0 8).eval (Env.ofMachine d R (fun _ => 0) 0) = (Env.ofMachine d R (fun _ => 0) 0).load r 0 8
+  · rw [hpc, show (Sym.load r 0 8).eval (Env.ofMachine d R (fun _ => 0) 0) =
+        (Env.ofMachine d R (fun _ => 0) 0).load r 0 8
       from rfl, load_eq hr (hF.dmem ▸ kMap hpre) (by decide), BitVec.add_zero, hF.dmem]
     rfl
   · exact (hm.regs .rsp _ hsp).trans (eval_ptr (env := Env.ofMachine d R (fun _ => 0) 0) hr 8)
@@ -485,9 +490,12 @@ theorem tail37 {k : Nat} (hp : Placed code k) (htm : Spec (Labels.label tmL) Red
       · rw [hsp1, toNat_add_ofNat _ _ (by omega)]; omega
       · rw [hz]; exact (hfr 8 24 (by decide) (by decide)).1
       · rw [hz]; exact (hfr 8 24 (by decide) (by decide)).2
-      · unfold ReduceMap.outOf ReduceMap.inOf; rw [hdi1, hsi1]; exact ap 48 16 80 32 (by decide) (by decide) (by decide) (by decide) (by decide)
-      · unfold ReduceMap.outOf; rw [hdi1, hz]; exact ap 48 16 8 24 (by decide) (by decide) (by decide) (by decide) (by decide)
-      · unfold ReduceMap.inOf; rw [hsi1, hz]; exact ap 80 32 8 24 (by decide) (by decide) (by decide) (by decide) (by decide)
+      · unfold ReduceMap.outOf ReduceMap.inOf; rw [hdi1, hsi1]
+        exact ap 48 16 80 32 (by decide) (by decide) (by decide) (by decide) (by decide)
+      · unfold ReduceMap.outOf; rw [hdi1, hz]
+        exact ap 48 16 8 24 (by decide) (by decide) (by decide) (by decide) (by decide)
+      · unfold ReduceMap.inOf; rw [hsi1, hz]
+        exact ap 80 32 8 24 (by decide) (by decide) (by decide) (by decide) (by decide)
     refine call_leaf hpc1 htm hpreR fun st2 hpc2 hsp2 hQ => ?_
     obtain ⟨hout, hf2, hsv2⟩ := hQ
     unfold ReduceMap.outOf ReduceMap.inOf at hout

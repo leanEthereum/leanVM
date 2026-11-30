@@ -234,7 +234,8 @@ def slOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdi
 def lenOf (m : MachineData) : Nat := (m.regs.get64 .rsi).toNat
 def cOf (m : MachineData) : BitVec 64 := m.regs.get64 .rdx
 
-/-- The precondition: the slice, `CONSTANTS` and the return address data memory, apart, not wrapping. -/
+/-- The precondition: the slice, `CONSTANTS` and the return address data memory, not wrapping; apart, the slice only
+when nonempty (an empty one is never read). -/
 structure Pre (m : MachineData) : Prop where
   sMap : Mapped m.dmem (slOf m) (8 * lenOf m)
   sNw : NoWrap (slOf m) (8 * lenOf m)
@@ -242,8 +243,8 @@ structure Pre (m : MachineData) : Prop where
   tNw : NoWrap T 1536
   kMap : Mapped m.dmem (rspOf m) 8
   kNw : NoWrap (rspOf m) 8
-  sT : Apart (slOf m) (8 * lenOf m) T 1536
-  sK : Apart (slOf m) (8 * lenOf m) (rspOf m) 8
+  sT : 0 < lenOf m → Apart (slOf m) (8 * lenOf m) T 1536
+  sK : 0 < lenOf m → Apart (slOf m) (8 * lenOf m) (rspOf m) 8
   tK : Apart T 1536 (rspOf m) 8
 
 /-- The postcondition: `x_at(h, c)`; memory and the callee-saved registers kept. -/
@@ -290,14 +291,16 @@ theorem ret_of {m d : MachineData} (hpre : Pre m) {R : List (BitVec 64 × Nat)} 
   have hd : st.data.dmem = m.dmem := (Match.dmem_eq hm hwf hmem).trans hF.dmem
   refine ⟨?_, ?_, hax, hd, fun q hq => (hm.calleeSaved hcs q hq).trans (hF.cs q hq), hd ▸ Kept.refl _,
     hm.df.trans hF.df⟩
-  · rw [hpc, show (Sym.load r 0 8).eval (Env.ofMachine d R (fun _ => 0) 0) = (Env.ofMachine d R (fun _ => 0) 0).load r 0 8
+  · rw [hpc, show (Sym.load r 0 8).eval (Env.ofMachine d R (fun _ => 0) 0) =
+        (Env.ofMachine d R (fun _ => 0) 0).load r 0 8
       from rfl, load_eq hr (hF.dmem ▸ hpre.kMap) (by decide), BitVec.add_zero, hF.dmem]
     rfl
   · exact (hm.regs .rsp _ hsp).trans (eval_ptr (env := Env.ofMachine d R (fun _ => 0) 0) hr 8)
 
-theorem nat_of {m : MachineData} (hpre : Pre m) : (slOf m).toNat + 8 * lenOf m ≤ 2 ^ 64 ∧ T.toNat + 1536 ≤ 2 ^ 64 ∧
-    (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧ Apart (slOf m) (8 * lenOf m) T 1536 ∧ Apart (slOf m) (8 * lenOf m) (rspOf m) 8 ∧
-    Apart T 1536 (rspOf m) 8 := ⟨hpre.sNw, hpre.tNw, hpre.kNw, hpre.sT, hpre.sK, hpre.tK⟩
+theorem nat_of {m : MachineData} (hpre : Pre m) (hl : 0 < lenOf m) :
+    (slOf m).toNat + 8 * lenOf m ≤ 2 ^ 64 ∧ T.toNat + 1536 ≤ 2 ^ 64 ∧ (rspOf m).toNat + 8 ≤ 2 ^ 64 ∧
+    Apart (slOf m) (8 * lenOf m) T 1536 ∧ Apart (slOf m) (8 * lenOf m) (rspOf m) 8 ∧ Apart T 1536 (rspOf m) 8 :=
+  ⟨hpre.sNw, hpre.tNw, hpre.kNw, hpre.sT hl, hpre.sK hl, hpre.tK⟩
 
 omit [XHost] in
 theorem mapped_env {m d : MachineData} (hd : d.dmem = m.dmem) {R : List (BitVec 64 × Nat)} {a : BitVec 64} {n : Nat}
@@ -307,7 +310,7 @@ theorem mapped_env {m d : MachineData} (hd : d.dmem = m.dmem) {R : List (BitVec 
 
 theorem wf3 {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (E3 m d i).WF := by
-  obtain ⟨a0, t0, k0, sT, sK, tK⟩ := nat_of hpre
+  obtain ⟨a0, t0, k0, sT, sK, tK⟩ := nat_of hpre (by omega)
   unfold Apart at sT sK tK
   have h1 : Apart (slOf m + BitVec.ofNat 64 (8 * i)) 8 T 1536 := by range_omega
   have h2 : Apart (slOf m + BitVec.ofNat 64 (8 * i)) 8 (rspOf m) 8 := by range_omega
@@ -316,7 +319,7 @@ theorem wf3 {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} 
 
 theorem wf2 {m d : MachineData} (hpre : Pre m) (hd : d.dmem = m.dmem) {i : Nat} (hi : i < lenOf m) :
     (E2 m d i).WF := by
-  obtain ⟨a0, -, k0, -, sK, -⟩ := nat_of hpre
+  obtain ⟨a0, -, k0, -, sK, -⟩ := nat_of hpre (by omega)
   unfold Apart at sK
   have h2 : Apart (slOf m + BitVec.ofNat 64 (8 * i)) 8 (rspOf m) 8 := by range_omega
   exact Env.wf_of ⟨⟨mapped_env hd (hpre.sMap.shift (by omega)), hpre.sNw.shift (by omega) (by omega)⟩,
@@ -451,7 +454,8 @@ theorem at28 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
     (hpc : st.pc = Host.addrOf (k + 28)) (hF : Fix m st.data) {t : Nat} (ht : t < 64)
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 t) (hlt : (st.data.regs.get64 .rax).toNat < lenOf m)
     (hv : xAt m.dmem (slOf m) (lenOf m) T (cOf m) = mulF64 (st.data.regs.get64 .rcx ^^^
-      hAt m.dmem (slOf m) (lenOf m) (st.data.regs.get64 .rax).toNat) (word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t)))) :
+      hAt m.dmem (slOf m) (lenOf m) (st.data.regs.get64 .rax).toNat)
+      (word m.dmem (T + BitVec.ofNat 64 (1024 + 8 * t)))) :
     Eventually (stepX) (Ret m) st := by
   have a0 := hpre.sNw
   unfold NoWrap at a0
@@ -459,7 +463,8 @@ theorem at28 {k : Nat} (hp : Placed code k) {m : MachineData} (hpre : Pre m) (st
   have hi0 : Match (E3 m st.data (st.data.regs.get64 .rax).toNat)
       (init [8, 1536, 8] [(.rsp, .ptr 2 0)] [(cL, 1)] [(.reg .rdx, 64)]) st.data :=
     match_ofMachine ⟨rfl, rfl, rfl, trivial⟩ ⟨hF.rsp.trans ((eval_ptr rfl 0).trans (BitVec.add_zero _)).symm, trivial⟩
-      ⟨rfl, trivial⟩ ⟨show (st.data.regs.get64 .rdx).toNat < 64 by rw [hdx, BitVec.toNat_ofNat]; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) ht,
+      ⟨rfl, trivial⟩ ⟨show (st.data.regs.get64 .rdx).toNat < 64 by
+          rw [hdx, BitVec.toNat_ofNat]; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) ht,
         trivial⟩ trivial
   have hm : Match (E3 m st.data (st.data.regs.get64 .rax).toNat) S28 st.data := by
     refine hi0.withAlias ?_
@@ -596,7 +601,8 @@ theorem spec {k : Nat} (hp : Placed code k) : Spec (Host.addrOf k) Pre Post := b
       (Env.ofMachine m [(rspOf m, 8)] (fun _ => 0) 0) = b → decide ((cOf m).toNat % 2 = 1) = b :=
     fun b hb => (odd_test (cOf m)).symm.trans hb
   have hmo : ∀ b : Bool, (SBool.not (SBool.cmp .ult .W64 m1S (.reg .rsi))).eval
-      (Env.ofMachine m [(rspOf m, 8)] (fun _ => 0) 0) = b → (cOf m ≠ 0 → (!decide ((cOf m).toNat - 1 < lenOf m)) = b) := by
+      (Env.ofMachine m [(rspOf m, 8)] (fun _ => 0) 0) = b →
+      (cOf m ≠ 0 → (!decide ((cOf m).toNat - 1 < lenOf m)) = b) := by
     intro b hb hc
     have h : (!(CmpOp.apply .ult .W64 (BinOp.apply .add .W64 (cOf m) (BitVec.ofNat 64 18446744073709551615))
       (m.regs.get64 .rsi))) = b := hb

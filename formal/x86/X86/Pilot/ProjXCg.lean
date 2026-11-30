@@ -90,7 +90,6 @@ structure Cg (c c0 : MachineData) : Prop where
   hp : ∀ p < paN c0, ∀ i < pcN c0 p, pcl c0 p i < clN c0
   hg : ∀ cl < clN c0, cE c0 cl ≤ gamN c0 cl
   he : ∀ b < rgN c0, (nbW c0).toNat ≤ ehN c0 b
-  xr : (sqT c0 = 1 → sqA c0 24 = 0 → sqA c0 8 ≠ 0) ∧ (sqT c0 = 2 → ew c0 (fdP c0) 16 = 0 → ew c0 (fdP c0) 32 ≠ 0)
 
 variable {c c0 : MachineData} (h : Cg c c0)
 include h

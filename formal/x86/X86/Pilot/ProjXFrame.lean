@@ -191,7 +191,7 @@ theorem ro_of (hs : s < e) (he : e ≤ nOf md) {a : BitVec 64} {n : Nat} (hn : 0
 theorem cg (hR : BR (mC m)) : Cg m1 (mC m) := by
   obtain ⟨hcw, hcell⟩ := cg_cw (m1_rdi hD hi) (mC_rdi m) (m1_cw h hD hi) (mC_cw m)
   refine ⟨(m1_rdi hD hi).trans (mC_rdi m).symm, hcw, hcell, fun o ho hf k hk => ?_, hR.tag, hR.pcl, hR.gam,
-    hR.eh, hR.xr⟩
+    hR.eh⟩
   have hq : X.ro m ((NC35Body.oAt (mC m) o).1 + BitVec.ofNat 64 k) := ⟨o, ho, hf, inRk hk⟩
   obtain ⟨r1, r2, -, r4⟩ := h.ro _ hq
   rw [(ro_m1 h hD hi (Or.inr hq)).1, hD.same _ fun hx => by

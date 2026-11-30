@@ -27,7 +27,6 @@ structure BR (c : MachineData) : Prop where
   ap : ∀ o o', Ob.ok c o → Ob.ok c o' → far o = true → far o' = true → 0 < (oAt c o).2 → 0 < (oAt c o').2 →
     o ≠ o' → Apart (oAt c o).1 (oAt c o).2 (oAt c o').1 (oAt c o').2
   tag : sqT c = 0 ∨ sqT c = 1 ∨ sqT c = 2
-  xr : (sqT c = 1 → sqA c 24 = 0 → sqA c 8 ≠ 0) ∧ (sqT c = 2 → ew c (fdP c) 16 = 0 → ew c (fdP c) 32 ≠ 0)
   nt16 : 16 * (clN c + 128 * rgN c) ≤ 9223372036854775800
   rg63 : rgN c ≤ 2941126287262364
   pcl : ∀ p < paN c, ∀ i < pcN c p, pcl c p i < clN c
