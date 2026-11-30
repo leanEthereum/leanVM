@@ -16,7 +16,7 @@ namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction LeanVM.Extraction.AS.Direct
 
 @[expose] public section

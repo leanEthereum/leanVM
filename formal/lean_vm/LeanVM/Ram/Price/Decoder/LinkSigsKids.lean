@@ -29,21 +29,21 @@ theorem op_mul_cell_le {b : ℕ} (hb : b < 2 ^ 128) : op .multiply (2 ^ 128) b �
     have : 2 ^ 128 * b < 2 ^ 128 * 2 ^ 128 := Nat.mul_lt_mul_of_pos_left hb (by positivity)
     omega)
   have := Nat.mul_le_mul h1 h2
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
   omega
 
 theorem op_add_cell_le {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 256) : op .add a b ≤ 23 := by
   have h1 := limbs_le (x := a) (m := 5) (by omega) (by omega)
   have h2 := limbs_le (x := b) (m := 5) (by omega) (by omega)
   have h3 := limbs_le (x := a + b) (m := 5) (by omega) (by omega)
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
   omega
 
 theorem op_shl_128_le : op .shiftLeft 1 128 ≤ 21 := by
   have h1 := limbs_le (x := 1 <<< 128) (m := 3) (by omega) (by norm_num)
   have h2 := LeanVM.Ram.limbs_eq_one (n := 1) (by norm_num)
   have h3 := LeanVM.Ram.limbs_eq_one (n := 128) (by norm_num)
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
   omega
 
 variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {Dl : ℕ}

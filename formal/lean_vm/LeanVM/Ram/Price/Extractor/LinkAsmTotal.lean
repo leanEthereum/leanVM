@@ -45,7 +45,7 @@ open LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct Common
 theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : PublicInput}
     {qs : List (PermutationQuery KeccakState × KeccakState)} {π : Proof} {t : Execution prog}
     (ht : (extractFD d prog input qs π).2 = some t) :
-    t.logMemorySize < Machine.announcedStackLog prog π ∧ Machine.announcedStackLog prog π ≤ 30 := by
+    t.logMemorySize < CostMachine.announcedStackLog prog π ∧ CostMachine.announcedStackLog prog π ≤ 30 := by
   unfold extractFD at ht
   dsimp only at ht
   split at ht
@@ -85,7 +85,7 @@ theorem extractFD_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : P
 
 /-- `N` queries: `51` numbers each. -/
 theorem length_flatMap_queries (qs : List (PermutationQuery KeccakState × KeccakState)) :
-    (qs.flatMap Machine.encode).length = 51 * qs.length := by
+    (qs.flatMap CostMachine.encode).length = 51 * qs.length := by
   induction qs with
   | nil => rfl
   | cons q qs ih =>
@@ -396,16 +396,16 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
     (P : LinkParts cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack cStack₀ cTables)
     (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog) (π : Proof)
     (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128)
-    (hℓ : prog.logSize ≤ Machine.announcedStackLog prog π) :
+    (hℓ : prog.logSize ≤ CostMachine.announcedStackLog prog π) :
     extractorFlatDC.price Ram.Dict.empty
-        (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
       2 ^ 33 + (cFwd₀ + cIdx₀ + cDesc₀ + cStack₀ + cTables) +
-        (cDesc + cStack) * Machine.announcedStackLog prog π ^ 2 *
-          2 ^ Machine.announcedStackLog prog π + 5242880 * 2 ^ Machine.announcedStackLog prog π +
+        (cDesc + cStack) * CostMachine.announcedStackLog prog π ^ 2 *
+          2 ^ CostMachine.announcedStackLog prog π + 5242880 * 2 ^ CostMachine.announcedStackLog prog π +
         (cFwd + cIdx + 51000) * (permutationQueries T).length := by
-  set μ := Machine.announcedStackLog prog π with hμdef
+  set μ := CostMachine.announcedStackLog prog π with hμdef
   have hlen := LeanVM.Ram.extractorInput_length_le_of_accepts T hacc
-  have hA : (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190 := by
+  have hA : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190 := by
     unfold LeanVM.Ram.inputBound at hlen
     omega
   have hprog := LeanVM.Ram.encode_program_length_le prog
@@ -477,9 +477,9 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cIdx cIdx₀ cDesc cDesc₀ cStack
   generalize 2 ^ prog.logSize = L at *
   generalize μ ^ 2 * B = Q at *
   generalize extractorFlatDC.price _ _ = Z at *
-  generalize (Machine.encode prog).length = lp at *
-  generalize (Machine.encode π).length = lπ at *
-  generalize (List.flatMap Machine.encode (permutationQueries T)).length = lq at *
+  generalize (CostMachine.encode prog).length = lp at *
+  generalize (CostMachine.encode π).length = lπ at *
+  generalize (List.flatMap CostMachine.encode (permutationQueries T)).length = lq at *
   generalize (permutationQueries T).length = n at *
   clear e1 e2 e3 e4 e5 hμdef
   clear_value μ

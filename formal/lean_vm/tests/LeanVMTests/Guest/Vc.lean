@@ -284,7 +284,7 @@ end LeanVMTests.Guest.Bytecode
 
 end
 
--- tests/LeanVMTests/Guest/DecodeNoChoice.lean
+-- The decoder chooses nothing
 section
 
 /-!

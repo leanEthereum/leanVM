@@ -13,7 +13,7 @@ leaves `150` an element, for its length's walk in its caller (`133` an element, 
 leaves `200` a value: `price + 200·(n − i) + 600·|tail| ≤ 600·|out| + 76`. Every output below
 `2^64` numbers (its lists' lengths words).
 
-**`flatDecoding_c0_le`**: the decoding flattened, `600` a number.
+**`flatDecodingC_le`**: the decoding flattened, `600` a number.
 -/
 
 namespace LeanVM.Ram.Price.Dec

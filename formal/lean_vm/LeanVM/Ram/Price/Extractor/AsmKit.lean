@@ -21,7 +21,7 @@ and the seed, the paths, the words, the run, the top level) add to `Kit.lean`:
 namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price
-open LeanVM.Machine (limbs)
+open LeanVM.CostMachine (limbs)
 
 @[expose] public section
 

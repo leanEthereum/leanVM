@@ -43,7 +43,7 @@ witness `decWitN`, so its length is a sum of:
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Machine
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
 open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
@@ -542,7 +542,7 @@ public theorem decoderExplains_decode : DecoderExplains fun t ↦ decode t.memor
 definition of its own, so that the kernel matches `DecodingShort t ((fun t ↦ …) t)` with
 `DecodingShort t (decode t.memory)` by reducing the redex (it would unfold the encoding first). -/
 @[expose] public def DecodingShort (t : Execution guestProgram) (decoding : Decoding) : Prop :=
-  (Machine.encode decoding).length ≤ outBound t.logMemorySize
+  (CostMachine.encode decoding).length ≤ outBound t.logMemorySize
 
 /-- `decode`'s decodings are short (`encode_decode_length_le`). -/
 public theorem decode_short : ∀ input (t : Execution guestProgram),
@@ -552,15 +552,15 @@ public theorem decode_short : ∀ input (t : Execution guestProgram),
 /-- The guest's flat input: its program (`2^19` instructions) and the execution's `2 · 2^κ + 2`
 numbers. -/
 public theorem decoderInput_length_le (t : Execution guestProgram) :
-    (Machine.encodeGuestWitnessDecoderInput guestProgram t).length ≤
+    (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length ≤
       6291459 + 2 * 2 ^ t.logMemorySize := by
   have hp := Ram.encode_program_length_le guestProgram
   rw [guest_logSize] at hp
-  have ht : (Machine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
-    change ((t.logMemorySize :: (List.ofFn t.memory).flatMap Machine.encode) ++
+  have ht : (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
+    change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
       [t.stepCount]).length = _
-    simp [List.length_flatMap, Machine.encode, Function.comp_def, List.ofFn_const, Nat.mul_comm]
-  change (Machine.encode guestProgram ++ Machine.encode t).length ≤ _
+    simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const, Nat.mul_comm]
+  change (CostMachine.encode guestProgram ++ CostMachine.encode t).length ≤ _
   rw [List.length_append, ht]
   omega
 

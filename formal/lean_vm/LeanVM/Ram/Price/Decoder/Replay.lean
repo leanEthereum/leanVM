@@ -19,7 +19,7 @@ The compiled replay is bounded in `LinkReplay.lean`.
 namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Ram LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Located LeanVM.Extraction.Fast
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 

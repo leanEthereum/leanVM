@@ -46,7 +46,7 @@ decoding that explains `statement` (`ExplainsStatement`). It composes `Knowledge
 `GuestKnowledgeSoundness` and `StatementDigestBinds`; its probability is at most
 `knowledgeSoundnessBound Q`, for `Q` queries to `π`, `π⁻¹`. The digest, the seed and the
 collisions are of the deployed Keccak-256 (`statement.tex`: two Keccaks meet here). -/
-def AggregateSound (guestWitnessDecoder : LeanVM.Machine.Program)
+def AggregateSound (guestWitnessDecoder : LeanVM.CostMachine.Program)
     (extractor : StraightLineExtractor) : Prop :=
   ∀ (adversary : RandomPermutationAdversary) (Q : ℕ),
     Common.QueryCostAtMost adversary Common.permutationCallCost Q →
@@ -57,10 +57,10 @@ def AggregateSound (guestWitnessDecoder : LeanVM.Machine.Program)
       statement.deferredClaim.HoldsWithShape (bytecodeWords Guest.guestProgram) ∧
       ¬ ∃ execution, ∃ decoding : Decoding,
         extractor outcome.program outcome.input outcome.transcript outcome.proof = some execution ∧
-        Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+        CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Machine.encodeGuestWitnessDecoderInput outcome.program execution) =
-            some (Machine.encode decoding) ∧
+          (CostMachine.encodeGuestWitnessDecoderInput outcome.program execution) =
+            some (CostMachine.encode decoding) ∧
         ExplainsStatement statement decoding] ≤
       knowledgeSoundnessBound Q
 
@@ -97,7 +97,7 @@ namespace Statement
 /-- **The corollaries**, each following from `Theorems`, for the same extractor and decoder
 programs (two parameters of the same type: every use names them). -/
 structure Corollaries
-    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.Machine.Program) : Prop where
+    (leanVmKnowledgeExtractor guestWitnessDecoder : LeanVM.CostMachine.Program) : Prop where
   /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed seed,
   `s`'s deferred claim holding, is explained by the execution the extractor program extracts (the
   decoder program outputs, on it, the encoding of that seed, `s` and a witness holding `s`) or by a

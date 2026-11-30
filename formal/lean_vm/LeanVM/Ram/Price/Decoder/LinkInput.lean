@@ -22,17 +22,17 @@ open LeanVM.Ram.Lang.Flat LeanVM.Ram.Lang.Parse LeanVM.Parameters LeanVM.Semanti
 variable {A : Array ℕ}
 
 /-- **A memory image read**: `913` a number. -/
-theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (Machine.encode f))
+theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (CostMachine.encode f))
     (hA : A.size < 2 ^ 190) (hκ : κ < 64) :
-    LeanVM.Ram.Lang.Flat.readMemory.c0.price κ A i ≤ 913 * (Machine.encode f).length + 700 := by
-  have h' : At A i ((List.ofFn f).flatMap Machine.encode) := h
+    LeanVM.Ram.Lang.Flat.readMemory.c0.price κ A i ≤ 913 * (CostMachine.encode f).length + 700 := by
+  have h' : At A i ((List.ofFn f).flatMap CostMachine.encode) := h
   have hc := readEs_price hA (List.ofFn f) i h'
   have hr := readEs_at h'
-  have hl : (Machine.encode f).length = 2 * 2 ^ κ := by
-    change ((List.ofFn f).flatMap Machine.encode).length = _
+  have hl : (CostMachine.encode f).length = 2 * 2 ^ κ := by
+    change ((List.ofFn f).flatMap CostMachine.encode).length = _
     simp [List.length_flatMap, Function.comp_def, Nat.mul_comm]
   rw [List.length_ofFn] at hc hr
-  change readEs.c0.price A (2 ^ κ) i ≤ 900 * (Machine.encode f).length + 200 at hc
+  change readEs.c0.price A (2 ^ κ) i ≤ 900 * (CostMachine.encode f).length + 200 at hc
   have hp : 2 ^ κ < 2 ^ 64 := Nat.pow_lt_pow_right (by omega) hκ
   rw [readMemory.c0.price_eq, hr]
   simp only [List.size_toArray, List.length_ofFn, ↓reduceDIte]
@@ -41,22 +41,22 @@ theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (
 
 /-- **An execution read**: `913` a number. -/
 theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : ℕ}
-    (h : At A i (Machine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
+    (h : At A i (CostMachine.encode t)) (hA : A.size < 2 ^ 190) (hκ : t.logMemorySize < 64) :
     LeanVM.Ram.Lang.Flat.readExecution.c0.price prog A i ≤
-      913 * (Machine.encode t).length + 1000 := by
+      913 * (CostMachine.encode t).length + 1000 := by
   obtain ⟨κ, m, st⟩ := t
   have hs := at_le_size h
-  change At A i ((κ :: Machine.encode m) ++ [st]) at h
-  change i + ((κ :: Machine.encode m) ++ [st]).length ≤ A.size at hs
-  change _ ≤ 913 * ((κ :: Machine.encode m) ++ [st]).length + 1000
+  change At A i ((κ :: CostMachine.encode m) ++ [st]) at h
+  change i + ((κ :: CostMachine.encode m) ++ [st]).length ≤ A.size at hs
+  change _ ≤ 913 * ((κ :: CostMachine.encode m) ++ [st]).length + 1000
   rw [At.append, At.cons] at h
   obtain ⟨⟨h0, h1⟩, h2⟩ := h
   have hm := readMemory_c0_le h1 hA hκ
   simp only [List.length_cons, List.length_append, List.length_nil] at h2 hs ⊢
   have hlt : i < A.size := by omega
-  have hlt2 : i + 1 + (Machine.encode m).length < A.size := by omega
-  have hg := get_at (l := []) (show At A (i + 1 + (Machine.encode m).length) [st] by
-    rw [show i + 1 + (Machine.encode m).length = i + ((Machine.encode m).length + 1) by omega]
+  have hlt2 : i + 1 + (CostMachine.encode m).length < A.size := by omega
+  have hg := get_at (l := []) (show At A (i + 1 + (CostMachine.encode m).length) [st] by
+    rw [show i + 1 + (CostMachine.encode m).length = i + ((CostMachine.encode m).length + 1) by omega]
     exact h2)
   rw [readExecution.c0.price_eq]
   simp only [hlt, ↓reduceIte, h0, readMemory_at h1, hlt2, hg]
@@ -65,20 +65,20 @@ theorem readExecution_c0_le {prog : LeanIsaProgram} {t : Execution prog} {i : �
 
 /-- **The decoder's input read**: `1100` a number. -/
 theorem readDecoderInputC_le (prog : LeanIsaProgram) (t : Execution prog)
-    (hA : (Machine.encodeGuestWitnessDecoderInput prog t).length < 2 ^ 190)
+    (hA : (CostMachine.encodeGuestWitnessDecoderInput prog t).length < 2 ^ 190)
     (hκ : t.logMemorySize < 64) :
-    readDecoderInputC.price (Machine.encodeGuestWitnessDecoderInput prog t).toArray ≤
-      1100 * (Machine.encodeGuestWitnessDecoderInput prog t).length + 2000 := by
-  have h := at_whole (Machine.encodeGuestWitnessDecoderInput prog t)
-  have hA' : (Machine.encodeGuestWitnessDecoderInput prog t).toArray.size < 2 ^ 190 := by
+    readDecoderInputC.price (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray ≤
+      1100 * (CostMachine.encodeGuestWitnessDecoderInput prog t).length + 2000 := by
+  have h := at_whole (CostMachine.encodeGuestWitnessDecoderInput prog t)
+  have hA' : (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray.size < 2 ^ 190 := by
     simpa using hA
-  change At _ 0 (Machine.encode prog ++ Machine.encode t) at h
+  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode t) at h
   rw [At.append, Nat.zero_add] at h
   have c1 := readProgram_price h.1 hA'
   have c2 := readExecution_c0_le h.2 hA' hκ
-  have hl : (Machine.encodeGuestWitnessDecoderInput prog t).length =
-      (Machine.encode prog).length + (Machine.encode t).length := by
-    simp [Machine.encodeGuestWitnessDecoderInput]
+  have hl : (CostMachine.encodeGuestWitnessDecoderInput prog t).length =
+      (CostMachine.encode prog).length + (CostMachine.encode t).length := by
+    simp [CostMachine.encodeGuestWitnessDecoderInput]
   rw [readDecoderInputC.price_eq]
   simp only [readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
   rw [hl]

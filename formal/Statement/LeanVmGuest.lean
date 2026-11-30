@@ -356,7 +356,7 @@ end LeanVM.Guest.Batch
 The decoder that names the witness is a program of the cost machine (`CostMachine.lean`), as the
 extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must output. -/
 
-namespace LeanVM.Machine
+namespace LeanVM.CostMachine
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
@@ -392,7 +392,7 @@ def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)
     (execution : Execution program) : List ℕ :=
   encode program ++ encode execution
 
-end LeanVM.Machine
+end LeanVM.CostMachine
 
 namespace LeanVM.Node
 
@@ -400,7 +400,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ### The guest decoder's size bound and budget (`statement.tex` derives both) -/
 
-/-- **The bound on the guest decoder program's size** (`Machine.Program.size`): the compiled
+/-- **The bound on the guest decoder program's size** (`CostMachine.Program.size`): the compiled
 decoder's size and a slack of `134`, less than one leanXMSS signature's encoding. -/
 def guestWitnessDecoderSizeBound : ℕ := 166700
 
@@ -425,14 +425,14 @@ execution of `LeanVM.Guest.guestProgram` on a public input, the decoder program
 and execution within its budget, outputs the encoding of a decoding that explains the input
 (`ExplainsPublicInput`: a seed, the node statement the input commits to under it, and a witness
 holding it). -/
-def GuestKnowledgeSoundness (guestWitnessDecoder : Machine.Program) : Prop :=
+def GuestKnowledgeSoundness (guestWitnessDecoder : CostMachine.Program) : Prop :=
   ∀ input (execution : Execution Guest.guestProgram),
     ValidExecution Guest.guestProgram input execution →
     ∃ decoding : Decoding,
-      Machine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
+      CostMachine.outputWithin guestWitnessDecoder guestWitnessDecoderSizeBound
           (guestWitnessDecoderBudget execution)
-          (Machine.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
-        some (Machine.encode decoding) ∧
+          (CostMachine.encodeGuestWitnessDecoderInput Guest.guestProgram execution) =
+        some (CostMachine.encode decoding) ∧
       ExplainsPublicInput input decoding
 
 end LeanVM.Node

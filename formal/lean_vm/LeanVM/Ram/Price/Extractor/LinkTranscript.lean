@@ -35,7 +35,7 @@ set_option exponentiation.threshold 2048
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Auto LeanVM.Ram.Auto.LeanVM.Ram
 open LeanVM.Ram.Auto.LeanVM.Extraction.AS.Direct LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 open LeanVM.Semantics LeanVM.Protocol LeanVM.Extraction.AS.Direct Common
 open LeanVM.Protocol.KeccakHash (rate)
 open LeanVM.Protocol.Compile (Bytes)

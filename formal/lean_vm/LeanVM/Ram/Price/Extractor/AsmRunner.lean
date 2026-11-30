@@ -6,7 +6,7 @@ public import LeanVM.Ram.Price.Extractor.AsmKeccak
 # Price models: the candidate run
 
 The models (`AsmKit.lean`) of `AS/Fast/Runner.lean` and of what a step calls (the cells' closures,
-`cellOfLane`, `stateOfCellsD`, `cellLanes`, `cellsOfState`, `keccakInputCellOffset`,
+`cellOfLaneM`, `stateOfCellsD`, `cellLanes`, `cellsOfState`, `keccakInputCellOffset`,
 `Registers.next`, `derefSource`, `memoryVec`, `stepCapLite`, the final registers).
 
 A cell list `readCellsD` returns is a chain of up to `13` closures, so reading a cell walks it

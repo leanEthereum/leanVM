@@ -79,13 +79,13 @@ theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : 
     (π : Proof) (seed : KeccakState) {r₁ : List EvP × VerifierProgramState} {lay : LayoutLite} {ρ : ℕ}
     (hr : skelReplayP F skSizes (startState π seed) = some r₁)
     (hd : decSizesL (bytecodeWords prog) r₁.1 = some (lay, ρ)) :
-    Machine.announcedStackLog prog π = lay.stackLog := by
+    CostMachine.announcedStackLog prog π = lay.stackLog := by
   obtain ⟨hn, hm⟩ := replay_reads F _ _ r₁ hr
   unfold decSizesL at hd
   rw [hm, Option.bind_some, sizesOfL_eq] at hd
   obtain ⟨a, ha, he⟩ := Option.map_eq_some_iff.mp hd
   have hl : (layoutLite a.1).stackLog = lay.stackLog := congrArg (fun x ↦ x.1.stackLog) he
-  unfold Machine.announcedStackLog announcedLayoutAndRate
+  unfold CostMachine.announcedStackLog announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
   have hrp := readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, π.stream, [], []⟩ rfl hn

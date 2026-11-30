@@ -18,7 +18,7 @@ namespace LeanVM.Ram.Eval
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_le_iff
   lt_two_pow_limbs one_le_limbs)
-open LeanVM.Machine (limbs)
+open LeanVM.CostMachine (limbs)
 
 @[expose] public section
 

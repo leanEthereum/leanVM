@@ -22,7 +22,7 @@ namespace LeanVM.Ram.Price.Dec
 
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
 open LeanVM.Parameters LeanVM.Extraction.Fast
-open LeanVM.Machine (limbs)
+open LeanVM.CostMachine (limbs)
 
 @[expose] public section
 
@@ -133,7 +133,7 @@ theorem op_mod_le {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 64) : op .modulo 
   have h5 := limbs_le_three (show a - b * (a / b) < 2 ^ 192 by omega)
   have h6 : limbs b * limbs (a / b) ≤ 3 := by rw [h2]; omega
   have h7 : limbs a * limbs b ≤ 3 := by rw [h2]; omega
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]
   omega
 
 /-- **A residue**, `q` and `p` words, at most `t` giant steps: `42421` and `8431` a step. -/

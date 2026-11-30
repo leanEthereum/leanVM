@@ -42,12 +42,12 @@ build pins their axioms; CI's axiom check (`tools/axiom-footprint.sh`, `check-al
 every `lean_vm` theorem `statement.tex` cites. -/
 
 /-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
-`LeanVM.Machine.knowledgeExtractorProgram` and decoder `LeanVM.Machine.guestWitnessDecoderProgram`,
+`LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
 programs of the statement's machine (`Ram.compile`): from their facts
 (`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`) by `Ram.End.theorems_hold_of`. -/
 theorem LeanVM.theorems_hold :
-    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
-      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) :=
+    Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+      (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
     LeanVM.Ram.End.decoderFacts
 
@@ -58,8 +58,8 @@ theorem LeanVM.theorems_hold :
 /-- **Every corollary**, `Statement/Corollaries.lean`, for the compiled extractor and decoder
 programs. -/
 theorem LeanVM.corollaries_hold :
-    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.Machine.knowledgeExtractorProgram)
-      (guestWitnessDecoder := LeanVM.Machine.guestWitnessDecoderProgram) :=
+    Statement.Corollaries (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
+      (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.corollaries_of_theorems LeanVM.theorems_hold
 
 /-- info: 'LeanVM.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/

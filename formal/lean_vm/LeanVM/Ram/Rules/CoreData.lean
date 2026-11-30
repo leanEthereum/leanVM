@@ -17,7 +17,7 @@ include. The construct's own code runs the snippets of `Ram/Code/Data.lean` at `
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
-open LeanVM.Machine (State limbs)
+open LeanVM.CostMachine (State limbs)
 
 @[expose] public section
 

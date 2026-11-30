@@ -8,7 +8,7 @@ import LeanVM.Wire.Honest
 /-!
 # An accepted proof's extractor input is short
 
-The extractor program reads its whole input, `Machine.encodeLeanVmKnowledgeExtractorInput`, while
+The extractor program reads its whole input, `CostMachine.encodeLeanVmKnowledgeExtractorInput`, while
 its budget depends only on the announced stack size and the number of permutation queries. Where
 the verifier accepts, the input is at most `inputBound N` numbers, `N` the permutation queries:
 
@@ -30,7 +30,7 @@ namespace LeanVM.Ram
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
-open LeanVM.Machine (Encode encode)
+open LeanVM.CostMachine (Encode encode)
 
 /-! ## The run consumes a bounded proof -/
 
@@ -281,8 +281,8 @@ theorem encode_list_length_le {α : Type} [Encode α] (l : List α) (c : ℕ)
   omega
 
 theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 12 := by
-  cases i <;> simp [Machine.encode_E, Machine.encode_fun, Machine.encode_derefMode,
-    Machine.encode_keccakOutputCells]
+  cases i <;> simp [CostMachine.encode_E, CostMachine.encode_fun, CostMachine.encode_derefMode,
+    CostMachine.encode_keccakOutputCells]
 
 /-- The input's program: its log-size and `12` numbers an instruction at most. -/
 public theorem encode_program_length_le (program : LeanIsaProgram) :
@@ -342,9 +342,9 @@ the program's log-size. -/
 theorem extractorInput_length_le_at {program : LeanIsaProgram} {input : PublicInput}
     {proof : Proof} (transcript : Common.OracleQueryLog)
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
+    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
       inputBoundAt program.logSize (permutationQueries transcript).length := by
-  unfold Machine.encodeLeanVmKnowledgeExtractorInput inputBoundAt
+  unfold CostMachine.encodeLeanVmKnowledgeExtractorInput inputBoundAt
   have h1 := encode_program_length_le program
   have h2 := encode_input_length input
   have h3 := encode_queries_length (permutationQueries transcript)
@@ -358,7 +358,7 @@ monad whose support is exact. -/
 theorem extractorInput_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (transcript : Common.OracleQueryLog)
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
+    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
       inputBound (permutationQueries transcript).length :=
   (extractorInput_length_le_at π transcript h).trans (inputBoundAt_le program.logSize_le)
 
@@ -369,7 +369,7 @@ end Accepts
 theorem extractorInput_length_le_of_accepts {program : LeanIsaProgram} {input : PublicInput}
     {proof : Proof} (transcript : Common.OracleQueryLog)
     (h : Accepts program input proof) :
-    (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
+    (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof).length ≤
       inputBound (permutationQueries transcript).length :=
   extractorInput_length_le Common.queryPermutation transcript h
 
@@ -379,7 +379,7 @@ theorem extractorInput_length_le_of_mem_support {adversary : RandomPermutationAd
     {outcome : ExperimentOutcome}
     (ho : outcome ∈ support (knowledgeSoundnessExperiment adversary))
     (hacc : outcome.accepted = true) :
-    (Machine.encodeLeanVmKnowledgeExtractorInput outcome.program outcome.input outcome.transcript
+    (CostMachine.encodeLeanVmKnowledgeExtractorInput outcome.program outcome.input outcome.transcript
         outcome.proof).length ≤ inputBound (permutationQueries outcome.transcript).length := by
   refine extractorInput_length_le Common.queryPermutation _ ?_
   unfold knowledgeSoundnessExperiment Common.runWithRandomPermutation at ho

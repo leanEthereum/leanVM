@@ -17,7 +17,7 @@ numbers of any size costs `Price.op o a b` (`nat₂`).
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation Includes encodeValue)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 open LeanVM.Parameters (K)
 open LeanVM.Protocol.Verifier (carryless)
 

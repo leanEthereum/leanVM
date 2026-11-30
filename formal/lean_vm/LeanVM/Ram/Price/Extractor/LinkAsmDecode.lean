@@ -17,7 +17,7 @@ namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 

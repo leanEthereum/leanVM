@@ -52,8 +52,8 @@ theorem stackLog_le_of_announced {bc : List K} {stream : List E} {x : Verifier.L
 
 /-- **The announced stack is at most `2^30`**, on any proof. -/
 public theorem announcedStackLog_le (prog : LeanIsaProgram) (π : Proof) :
-    Machine.announcedStackLog prog π ≤ 30 := by
-  unfold Machine.announcedStackLog
+    CostMachine.announcedStackLog prog π ≤ 30 := by
+  unfold CostMachine.announcedStackLog
   cases h : announcedLayoutAndRate (bytecodeWords prog) π.stream with
   | none => exact Nat.zero_le _
   | some x => exact stackLog_le_of_announced h
@@ -128,7 +128,7 @@ theorem lite_of_built {bc : List K} {lm : ℕ} {rows : List ℕ} {L : Verifier.L
 theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Proof}
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
-      Machine.announcedStackLog prog π = L.stackLog := by
+      CostMachine.announcedStackLog prog π = L.stackLog := by
   unfold Accepts leanVmVerifier verifyWith runProof at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
@@ -139,7 +139,7 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hr
     obtain ⟨hn, x, hx⟩ := sizes_of_run queryPermutation hr
     refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_⟩
-    unfold Machine.announcedStackLog
+    unfold CostMachine.announcedStackLog
     rw [announced_eq hn hx]
     rfl
   · rw [mem_support_pure_iff] at h
@@ -159,7 +159,7 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 /-- An extracted execution's memory is below the announced stack. -/
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
-    t.logMemorySize < Machine.announcedStackLog prog π := by
+    t.logMemorySize < CostMachine.announcedStackLog prog π := by
   change extractL prog input (permutationQueries T) π = some t at ht
   rw [← Direct.extractF_eq] at ht
   exact (Ram.Price.Ext.extractFD_logMemory_lt ht).1
@@ -181,13 +181,13 @@ public theorem stackFacts : StackFacts where
 theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     RunsBodyS extractorProgram 0 Dict.empty
-      [encodeValue (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
+      [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
       (encodeValue (extractorOutput (transcriptExtractor prog input T π)))
       (extractorFlatD Dict.empty
-        (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).1
-      (extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray) := by
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).1
+      (extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray) := by
   have e : (extractorFlatD Dict.empty
-      (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
+      (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
         extractorOutput (transcriptExtractor prog input T π) := by
     rw [extractorFlatD_encode]
     cases transcriptExtractor prog input T π <;> rfl
@@ -198,13 +198,13 @@ theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T :
 queries: within `extractorPriceBound`, the parts' bounds (`linkParts`) assembled. -/
 theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128) :
-    extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      extractorPriceBound (Machine.announcedStackLog prog π) (permutationQueries T).length := by
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
+      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueries T).length := by
   have h := Ram.Price.Ext.extractorFlatD_price_le Ram.Price.Ext.linkParts prog input T π hacc hN
     (stackFacts.logSize_le prog input π hacc)
   have hm : mainPrice ≤ 2 ^ 12 := by decide
   unfold extractorPrice extractorPriceBound
-  generalize Machine.announcedStackLog prog π = μ at *
+  generalize CostMachine.announcedStackLog prog π = μ at *
   generalize (permutationQueries T).length = n at *
   have : (2 ^ 17 + 2500) * μ ^ 2 * 2 ^ μ ≤ 135168 * (μ ^ 2 * 2 ^ μ) := by
     rw [Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by norm_num)
@@ -220,7 +220,7 @@ noncomputable def extractorFacts : ExtractorFacts extractorProgram where
     rw [extractorProgram_layout]
     decide
   price prog input T π :=
-    extractorPrice (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
   spec prog input T π := ⟨_, extractorProgram_spec prog input T π⟩
   price_le := extractor_price_le
 
@@ -228,7 +228,7 @@ end
 
 end LeanVM.Ram.End
 
-namespace LeanVM.Machine
+namespace LeanVM.CostMachine
 
 /-- **The extractor's program**: the compiled extractor (`Ram.End.extractorProgram`), on the
 statement's machine. -/
@@ -239,4 +239,4 @@ public theorem knowledgeExtractorProgram_sound :
     KnowledgeSoundness (extractorComputedBy knowledgeExtractorProgram) :=
   Ram.End.knowledgeSoundness_of_facts Ram.End.extractorFacts Ram.End.stackFacts
 
-end LeanVM.Machine
+end LeanVM.CostMachine

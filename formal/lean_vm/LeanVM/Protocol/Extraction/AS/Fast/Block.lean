@@ -15,7 +15,7 @@ numbers, no state unpacked:
 
 * `blockBytesP s x`: its `136` bytes (`blockBytesP_eq`);
 * `unpadLenP s x`: the length of the message it ends as a padded last block, on the number of its
-  bytes `B = (s ^^^ x) % 2^1088` (`bytesNum_blockBytes`). A message `m` of `r < 136` bytes pads to
+  bytes `B = (s ^^^ x) % 2^1088` (`bytesNum_blockBytesP`). A message `m` of `r < 136` bytes pads to
   `B = m + 2^(8r) + 2^1087` (`bytesNum_padded`): the padding's last bit, then its first byte `1`
   above the message. So the block is padded iff bit `1087` is set and `V = B % 2^1087` has
   `V >>> 8r = 1` for some `r`, found by a scan of the lanes from the top, then of the top lane's

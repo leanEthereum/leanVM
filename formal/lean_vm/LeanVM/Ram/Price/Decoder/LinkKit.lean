@@ -24,7 +24,7 @@ namespace LeanVM.Ram.Price.Dec
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Price.Ext LeanVM.Ram.Decoder LeanVM.Ram.Auto
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ theorem op_shl_one_le_wide {k : ℕ} (hk : k < 127) :
   have := limbs_le_two (show 1 <<< k < 2 ^ 128 by omega)
   have := limbs_eq_one (show 1 < 2 ^ 64 by omega)
   have := limbs_le_two (show k < 2 ^ 128 by omega)
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, Glue.wide, fetch, put,
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, Glue.wide, fetch, put,
     A] at *
   omega
 
@@ -49,7 +49,7 @@ theorem op_eqsub_le_wide {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 128)
   have := limbs_le_two (Nat.xor_lt_two_pow (n := 128) ha hb)
   have := limbs_le_two (show a - b < 2 ^ 128 by omega)
   rcases ho with rfl | rfl <;>
-    simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, Glue.wide, fetch,
+    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, Glue.wide, fetch,
       put, A] <;> omega
 
 end

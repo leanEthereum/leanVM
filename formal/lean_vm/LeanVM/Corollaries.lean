@@ -14,7 +14,7 @@ whose extracted execution decodes, by `guestKnowledgeSoundness`, to a statement 
 digest, which `statementDigestBinds` identifies with the accepted statement or turns into a
 collision); `guestProverComplete` from `guestExecutionComplete` and `leanVmCompleteness` (the
 guest's prover proves the execution the executor returns with the honest prover). -/
-theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM.Machine.Program}
+theorem LeanVM.corollaries_of_theorems {extractorProgram decoderProgram : LeanVM.CostMachine.Program}
     (h : Statement.Theorems (leanVmKnowledgeExtractor := extractorProgram)
       (guestWitnessDecoder := decoderProgram)) :
     Statement.Corollaries (leanVmKnowledgeExtractor := extractorProgram)

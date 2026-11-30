@@ -26,20 +26,20 @@ open LeanVM.Ram.Lang (encodeValue)
 theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
     RunsBodyS decoderProgram 0 Dict.empty
-      [encodeValue (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
-      (encodeValue (Machine.encode (decode t.memory)))
-      (decoderFlatD Dict.empty (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray).1
-      (decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray) := by
+      [encodeValue (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
+      (encodeValue (CostMachine.encode (decode t.memory)))
+      (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).1
+      (decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray) := by
   rw [← decoderFlatD_encode hv]
   exact decoderProgram_runs _
 
 /-- **The decoder's price within the components'**: the input's, the core's, the output's. -/
 theorem decoder_price_le (input : PublicInput) (t : Execution guestProgram)
     (hv : ValidExecution guestProgram input t) :
-    decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
-      Dec.parse * (Machine.encodeGuestWitnessDecoderInput guestProgram t).length +
+    decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
+      Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
         Dec.core t.stepCount t.logMemorySize +
-        Dec.flat * (Machine.encode (decode t.memory)).length := by
+        Dec.flat * (CostMachine.encode (decode t.memory)).length := by
   have h := Price.Dec.decoderPrice_le hv
   unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB at h
   unfold Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord Dec.coreConst
@@ -55,7 +55,7 @@ noncomputable def decoderFacts : DecoderFacts decoderProgram fun t ↦ decode t.
   layout := by
     rw [decoderProgram_layout]
     decide
-  price t := decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray
+  price t := decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray
   spec _ _ hv := ⟨_, decoderProgram_spec hv⟩
   price_le := decoder_price_le
 
@@ -63,7 +63,7 @@ end
 
 end LeanVM.Ram.End
 
-namespace LeanVM.Machine
+namespace LeanVM.CostMachine
 
 /-- **The guest decoder's program**: the compiled decoder (`Ram.End.decoderProgram`), on the
 statement's machine. -/
@@ -75,4 +75,4 @@ public theorem guestWitnessDecoderProgram_sound :
     Node.GuestKnowledgeSoundness guestWitnessDecoderProgram :=
   Ram.End.guestKnowledge_of_decode Ram.End.decoderFacts
 
-end LeanVM.Machine
+end LeanVM.CostMachine

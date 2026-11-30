@@ -34,11 +34,11 @@ structure DecoderFacts (P : MachineProgram) (decoder : Execution guestProgram �
   layout : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24
   price : Execution guestProgram → ℕ
   spec : ∀ input t, ValidExecution guestProgram input t → ∃ d, RunsBodyS P 0 Dict.empty
-    [encodeValue (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
-    (encodeValue (Machine.encode (decoder t))) d (price t)
+    [encodeValue (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray]
+    (encodeValue (CostMachine.encode (decoder t))) d (price t)
   price_le : ∀ input t, ValidExecution guestProgram input t →
-    price t ≤ Dec.parse * (Machine.encodeGuestWitnessDecoderInput guestProgram t).length +
-      Dec.core t.stepCount t.logMemorySize + Dec.flat * (Machine.encode (decoder t)).length
+    price t ≤ Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
+      Dec.core t.stepCount t.logMemorySize + Dec.flat * (CostMachine.encode (decoder t)).length
 
 /-- **`GuestKnowledgeSoundness` of the compiled decoder**, from its facts, its decodings
 explaining the input and short (`DecodingShort`). -/

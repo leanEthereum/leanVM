@@ -1,7 +1,7 @@
 /-
   LeanVM.Facts.Encode
 
-  The statement's encodings (`Machine.Encode`), each type's stated directly.
+  The statement's encodings (`CostMachine.Encode`), each type's stated directly.
 -/
 
 module
@@ -17,7 +17,7 @@ as its fields' encodings appended (right-nested, as the tuples are), so proofs r
 rather than unfold the instances.
 -/
 
-namespace LeanVM.Machine
+namespace LeanVM.CostMachine
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
@@ -131,4 +131,4 @@ theorem encode_decoding (d : Decoding) :
 
 end
 
-end LeanVM.Machine
+end LeanVM.CostMachine

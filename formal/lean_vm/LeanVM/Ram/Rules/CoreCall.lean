@@ -22,7 +22,7 @@ cells from `heapCap` on, the dictionary's, are never written here: each step kee
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term limbs_mono)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -49,7 +49,7 @@ private theorem ne_scratch {x r : ℕ} (hx : x < rT ∨ regEnd ≤ x) (hr : rT �
     (hr' : r < regEnd := by decide) : x ≠ r := by
   rcases hx with h | h <;> omega
 
-/-- `putRes_spec`, with the cells it keeps: those past the registers from the heap pointer on. -/
+/-- `putRes`'s run, with the cells it keeps: those past the registers from the heap pointer on. -/
 private theorem putRes_spec_keep {Q : Program} {L : Layout} {D : ℕ → Prop} {s : State}
     {Hmax a pc fp : ℕ} {dest : Dest} {w : MachineValue} (hc : CodeAt Q pc (putI L dest rRes))
     (hpc : s.pc = pc) (hInv : Inv L D s Hmax) (hfp : s.m rFP = fp) (ha1 : 1 ≤ a)

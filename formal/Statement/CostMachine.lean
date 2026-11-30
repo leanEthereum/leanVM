@@ -23,7 +23,7 @@ numbers it is written with. `statement.tex` (*The zkVM*) says what the size boun
 exclude.
 -/
 
-namespace LeanVM.Machine
+namespace LeanVM.CostMachine
 
 @[expose] public section
 
@@ -219,7 +219,7 @@ def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Com
 
 end
 
-end LeanVM.Machine
+end LeanVM.CostMachine
 
 /-! ## The extractor a program computes -/
 
@@ -230,7 +230,7 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`Machine.Program.size`): the compiled
+/-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
 extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
 def leanVmKnowledgeExtractorSizeBound : ℕ := 285600
 
@@ -241,13 +241,13 @@ queries and the stack size the proof announces (`leanVmKnowledgeExtractorBudget`
 `announcedStackLog`), its output parsed as an execution (`decodeExecution`);
 `none` if the program is larger, or the run fails, exceeds its budget, or outputs a list
 `decodeExecution` rejects, which an accepted proof makes a break of `KnowledgeSoundness`. -/
-def extractorComputedBy (knowledgeExtractorProgram : Machine.Program) : StraightLineExtractor :=
+def extractorComputedBy (knowledgeExtractorProgram : CostMachine.Program) : StraightLineExtractor :=
   fun program input transcript proof ↦
-    (Machine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
-        (Machine.leanVmKnowledgeExtractorBudget (Machine.announcedStackLog program proof)
+    (CostMachine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog program proof)
           (permutationQueries transcript).length)
-        (Machine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
-          (Machine.decodeExecution program)
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput program input transcript proof)).bind
+          (CostMachine.decodeExecution program)
 
 end
 

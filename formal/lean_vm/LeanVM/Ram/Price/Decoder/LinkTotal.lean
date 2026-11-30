@@ -36,9 +36,9 @@ def decConst : ℕ := 2 ^ 33 + readersConst + 58 * dlB + 381500000
 /-- **The decoder's price** on a valid execution of the guest. -/
 theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
-    LeanVM.Ram.End.decoderPrice (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
-      1100 * (Machine.encodeGuestWitnessDecoderInput guestProgram t).length +
-        600 * (Machine.encode (End.decode t.memory)).length +
+    LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
+      1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
+        600 * (CostMachine.encode (End.decode t.memory)).length +
         201000 * t.stepCount + (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hS := hv.stepCount_lt

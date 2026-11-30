@@ -27,7 +27,7 @@ end LeanVM.Guest.Located
 namespace LeanVM.Ram
 
 open LeanVM.Parameters LeanVM.Guest.Located
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 

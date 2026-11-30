@@ -6,7 +6,7 @@ public import LeanVM.Ram.Defs
 # Runs of the RAM inside a program
 
 `Steps` composes (`Steps.trans`), never lowers the price (`Steps.cost_mono`), and a run that ends
-outside the program is `Machine.run`'s (`run_of_steps`, `run_eq_of_steps`).
+outside the program is `CostMachine.run`'s (`run_of_steps`, `run_eq_of_steps`).
 
 The simulation chains code pieces through `StepsWithin Q s s' c`: steps from `s` to `s'` at price
 at most `c`, input and output unchanged, composed by `StepsWithin.trans` (prices add). Every
@@ -25,7 +25,7 @@ lemmas state `Steps` and the price exactly instead.
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation limbs_mono one_le_limbs)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -67,29 +67,29 @@ theorem Steps.cost_mono {Q : Program} {s s' : State} (h : Steps Q s s') : s.cost
 
 theorem run_of_steps {Q : Program} {s s' : State} {fuel : ℕ} (h : Steps Q s s')
     (hend : Q[s'.pc]? = none) (hf : s'.cost - s.cost < fuel) :
-    Machine.run Q fuel s = some s' := by
+    CostMachine.run Q fuel s = some s' := by
   induction h generalizing fuel with
   | refl s =>
     obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
-    simp only [Machine.run, hend]
+    simp only [CostMachine.run, hend]
   | @step s₀ s₁ i hi hs ih =>
     obtain ⟨n, rfl⟩ : ∃ n, fuel = n + 1 := ⟨fuel - 1, by omega⟩
     have h₁ := step_cost s₀ i
     have h₂ := hs.cost_mono
-    simp only [Machine.run, hi]
+    simp only [CostMachine.run, hi]
     exact ih hend (by omega)
 
 theorem run_eq_of_steps {Q : Program} {s s' s'' : State} {fuel : ℕ} (h : Steps Q s s')
-    (hend : Q[s'.pc]? = none) (hr : Machine.run Q fuel s = some s'') : s'' = s' := by
+    (hend : Q[s'.pc]? = none) (hr : CostMachine.run Q fuel s = some s'') : s'' = s' := by
   induction h generalizing fuel with
   | refl s =>
     cases fuel with
-    | zero => simp only [Machine.run, reduceCtorEq] at hr
-    | succ n => simp only [Machine.run, hend, Option.some.injEq] at hr; exact hr.symm
+    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
+    | succ n => simp only [CostMachine.run, hend, Option.some.injEq] at hr; exact hr.symm
   | step hi _ ih =>
     cases fuel with
-    | zero => simp only [Machine.run, reduceCtorEq] at hr
-    | succ n => simp only [Machine.run, hi] at hr; exact ih hend hr
+    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
+    | succ n => simp only [CostMachine.run, hi] at hr; exact ih hend hr
 
 /-! ## Runs at a price -/
 

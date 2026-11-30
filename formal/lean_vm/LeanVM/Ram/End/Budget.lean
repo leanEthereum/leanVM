@@ -92,10 +92,10 @@ output of at most `2·2^μ + 2`. -/
 theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ extractorPriceBound μ N)
     (hn : n ≤ inputBoundAt μ N) (ho : o ≤ 2 * 2 ^ μ + 2) :
-    c + Price.io P n o ≤ Machine.leanVmKnowledgeExtractorBudget μ N := by
+    c + Price.io P n o ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N := by
   have hM := two_pow_le_sq_mul μ
   have hq : μ ^ 2 * 2 ^ (μ + 18) = μ ^ 2 * 2 ^ μ * 262144 := by rw [pow_add]; ring
-  unfold Machine.leanVmKnowledgeExtractorBudget extractorPriceBound Price.io inputBoundAt at *
+  unfold CostMachine.leanVmKnowledgeExtractorBudget extractorPriceBound Price.io inputBoundAt at *
   rw [hq, preludePrice_eq, A]
   generalize μ ^ 2 * 2 ^ μ = Q at *
   generalize 2 ^ μ = M at *
@@ -103,10 +103,10 @@ theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
 
 /-- The budget is below `2^160` at a stack of at most `2^30` and at most `2^128` queries. -/
 theorem extractorBudget_lt {μ N : ℕ} (hμ : μ ≤ 30) (hN : N ≤ 2 ^ 128) :
-    Machine.leanVmKnowledgeExtractorBudget μ N ≤ 2 ^ 160 := by
+    CostMachine.leanVmKnowledgeExtractorBudget μ N ≤ 2 ^ 160 := by
   have h := Nat.mul_le_mul (Nat.pow_le_pow_left hμ 2)
     (Nat.pow_le_pow_right (show 0 < 2 by norm_num) (show μ + 18 ≤ 48 by omega))
-  unfold Machine.leanVmKnowledgeExtractorBudget
+  unfold CostMachine.leanVmKnowledgeExtractorBudget
   omega
 
 /-- **The extractor's heap stays below `heapCap`**: an input of at most `inputBoundAt μ N`
@@ -114,7 +114,7 @@ numbers, a price within the budget, `μ ≤ 30`, at most `2^128` queries. -/
 theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
     (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hμ : μ ≤ 30)
     (hN : N ≤ 2 ^ 128) (hn : n ≤ inputBoundAt μ N)
-    (hc : c ≤ Machine.leanVmKnowledgeExtractorBudget μ N) :
+    (hc : c ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N) :
     heapBound P n c ≤ heapCap := by
   have hM : 2 ^ μ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hμ
   unfold inputBoundAt at hn

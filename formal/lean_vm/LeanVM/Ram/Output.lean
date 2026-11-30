@@ -16,7 +16,7 @@ and the output's (`Price.io`).
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram encodeValue)
-open LeanVM.Machine (Program State)
+open LeanVM.CostMachine (Program State)
 
 @[expose] public section
 
@@ -54,9 +54,9 @@ private theorem runs_of_body {P : MachineProgram} {l out : List ℕ} {d : Dict} 
 
 /-- `outputWithin` within its size bound: the run's output, if within the budget. -/
 private theorem outputWithin_eq {Q : Program} {S B : ℕ} {l : List ℕ} (h : Q.size ≤ S) :
-    Machine.outputWithin Q S B l = (Machine.run Q (B + 1) (initState l)).bind fun s ↦
+    CostMachine.outputWithin Q S B l = (CostMachine.run Q (B + 1) (initState l)).bind fun s ↦
       if s.cost ≤ B then some s.output else none := by
-  unfold Machine.outputWithin; rw [ite_eq_left h]; rfl
+  unfold CostMachine.outputWithin; rw [ite_eq_left h]; rfl
 
 /-- **The output**: where function `0` maps the input array to the list `out` at price `c` from
 the empty dictionary, and the heap stays below `heapCap` (`heapBound`), the compiled program
@@ -66,9 +66,9 @@ theorem outputWithin_of_runsBody {P : MachineProgram} {l out : List ℕ} {d : Di
     (h : RunsBodyS P 0 Dict.empty [encodeValue l.toArray] (encodeValue out) d c)
     (hS : (compile P).size ≤ S) (hH : heapBound P l.length c ≤ heapCap)
     (hB : c + Price.io P l.length out.length ≤ B) :
-    Machine.outputWithin (compile P) S B l = some out := by
+    CostMachine.outputWithin (compile P) S B l = some out := by
   obtain ⟨s', hs, hend, hout, hcost⟩ := runs_of_body hP h hH
-  have hr : Machine.run (compile P) (B + 1) (initState l) = some s' :=
+  have hr : CostMachine.run (compile P) (B + 1) (initState l) = some s' :=
     run_of_steps hs hend (by simp only [initState]; omega)
   rw [outputWithin_eq hS, hr, Option.bind_some, ite_eq_left (by omega), hout]
 

@@ -16,7 +16,7 @@ dictionary's token (`rZero`). The only constructs that change the dictionary.
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term encodeValue limbs_mono)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 

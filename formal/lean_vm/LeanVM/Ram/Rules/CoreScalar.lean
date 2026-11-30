@@ -14,7 +14,7 @@ and `<`, at one limb each since the tag records are below `2^64` (`tagBase_lt`).
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 

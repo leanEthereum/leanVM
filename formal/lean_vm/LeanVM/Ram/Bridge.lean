@@ -22,7 +22,7 @@ and the input (`preImg`), and `0` from `b + 3` on, so the prelude leaves the dic
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation encodeValue limbs_mono)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 

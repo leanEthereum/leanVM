@@ -25,7 +25,7 @@ namespace LeanVM.Ram.Price.Dec
 open LeanVM.Ram LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Decoder LeanVM.Ram.Price.Ext
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 

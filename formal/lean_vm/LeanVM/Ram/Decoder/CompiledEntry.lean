@@ -63,8 +63,8 @@ ram_compile decoderFlatDC := decoderFlatD
 decoding's encoding. -/
 theorem decoderFlatD_encode {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
-    (decoderFlatD Dict.empty (Machine.encodeGuestWitnessDecoderInput guestProgram t).toArray).2 =
-      Machine.encode (End.decode t.memory) := by
+    (decoderFlatD Dict.empty (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray).2 =
+      CostMachine.encode (End.decode t.memory) := by
   have h := decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
     Fast.discreteLog_discreteLogSpec hv
   rw [decoderFlatD, readDecoderInput_encode]

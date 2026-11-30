@@ -32,12 +32,12 @@ open Common OracleComp
 
 /-- **The extractor's output**: the execution's encoding, nothing where the extraction fails. -/
 def extractorOutput {prog : LeanIsaProgram} : Option (Execution prog) → List ℕ
-  | some t => Machine.encode t
+  | some t => CostMachine.encode t
   | none => []
 
 theorem getElem_flatMap_encode_two (l : List E) (i : ℕ) (hi : i < l.length) :
-    (l.flatMap Machine.encode)[2 * i]? = some (l[i].limb 0).lane.toNat ∧
-      (l.flatMap Machine.encode)[2 * i + 1]? = some (l[i].limb 1).lane.toNat := by
+    (l.flatMap CostMachine.encode)[2 * i]? = some (l[i].limb 0).lane.toNat ∧
+      (l.flatMap CostMachine.encode)[2 * i + 1]? = some (l[i].limb 1).lane.toNat := by
   induction l generalizing i with
   | nil => simp at hi
   | cons x l ih =>
@@ -45,33 +45,33 @@ theorem getElem_flatMap_encode_two (l : List E) (i : ℕ) (hi : i < l.length) :
     | zero => exact ⟨rfl, rfl⟩
     | succ i =>
       have := ih i (by simpa using hi)
-      have h2 : (Machine.encode x).length = 2 := rfl
+      have h2 : (CostMachine.encode x).length = 2 := rfl
       simp only [List.flatMap_cons, List.getElem_cons_succ]
       rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), h2,
         show 2 * (i + 1) - 2 = 2 * i by omega, show 2 * (i + 1) + 1 - 2 = 2 * i + 1 by omega]
       exact this
 
 theorem length_flatMap_encode {n : ℕ} (mem : Fin n → E) :
-    ((List.ofFn mem).flatMap Machine.encode).length = 2 * n := by
-  simp [List.length_flatMap, Machine.encode, Function.comp_def, List.ofFn_const,
+    ((List.ofFn mem).flatMap CostMachine.encode).length = 2 * n := by
+  simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const,
     List.sum_replicate, Nat.mul_comm]
 
 /-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps. -/
 theorem length_encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    (Machine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
-  change ((t.logMemorySize :: (List.ofFn t.memory).flatMap Machine.encode) ++
+    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
+  change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
     [t.stepCount]).length = _
   simp only [List.length_append, List.length_cons, List.length_nil,
     length_flatMap_encode]
 
 /-- **The statement's decoding inverts the encoding.** -/
 theorem decodeExecution_encode (prog : LeanIsaProgram) (t : Execution prog) :
-    Machine.decodeExecution prog (Machine.encode t) = some t := by
+    CostMachine.decodeExecution prog (CostMachine.encode t) = some t := by
   obtain ⟨κ, mem, steps⟩ := t
   have hl := length_flatMap_encode mem
-  change Machine.decodeExecution prog (κ :: ((List.ofFn mem).flatMap Machine.encode ++ [steps])) =
+  change CostMachine.decodeExecution prog (κ :: ((List.ofFn mem).flatMap CostMachine.encode ++ [steps])) =
     _
-  unfold Machine.decodeExecution
+  unfold CostMachine.decodeExecution
   dsimp only
   split
   swap
@@ -88,7 +88,7 @@ theorem decodeExecution_encode (prog : LeanIsaProgram) (t : Execution prog) :
     simp [hl]
 
 theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Execution prog)) :
-    Machine.decodeExecution prog (extractorOutput x) = x := by
+    CostMachine.decodeExecution prog (extractorOutput x) = x := by
   cases x with
   | none => rfl
   | some t => exact decodeExecution_encode prog t
@@ -99,12 +99,12 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 the verifier accepts, the announced stack is at most `2^30`, the program and an extracted
 execution's memory fit in it. -/
 structure StackFacts : Prop where
-  stackLog_le : ∀ prog input π, Accepts prog input π → Machine.announcedStackLog prog π ≤ 30
+  stackLog_le : ∀ prog input π, Accepts prog input π → CostMachine.announcedStackLog prog π ≤ 30
   logSize_le : ∀ prog input π, Accepts prog input π →
-    prog.logSize ≤ Machine.announcedStackLog prog π
+    prog.logSize ≤ CostMachine.announcedStackLog prog π
   logMemory_le : ∀ prog input T π t, Accepts prog input π →
     transcriptExtractor prog input T π = some t →
-    t.logMemorySize ≤ Machine.announcedStackLog prog π
+    t.logMemorySize ≤ CostMachine.announcedStackLog prog π
 
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
 the bound, its static cells and frames below `2^24`; its function `0` runs from the input array to
@@ -116,12 +116,12 @@ structure ExtractorFacts (P : MachineProgram) where
   layout : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24
   price : (prog : LeanIsaProgram) → PublicInput → OracleQueryLog → Proof → ℕ
   spec : ∀ prog input T π, ∃ d, RunsBodyS P 0 Dict.empty
-    [encodeValue (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
+    [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
     (encodeValue (extractorOutput (transcriptExtractor prog input T π))) d
     (price prog input T π)
   price_le : ∀ prog input T π, Accepts prog input π → (permutationQueries T).length ≤ 2 ^ 128 →
     price prog input T π ≤
-      extractorPriceBound (Machine.announcedStackLog prog π) (permutationQueries T).length
+      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueries T).length
 
 /-! ## The end theorems -/
 
@@ -132,21 +132,21 @@ encoding. -/
 theorem outputWithin_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
-    Machine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
-        (Machine.leanVmKnowledgeExtractorBudget (Machine.announcedStackLog prog π)
+    CostMachine.outputWithin (compile P) leanVmKnowledgeExtractorSizeBound
+        (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog prog π)
           (permutationQueries T).length)
-        (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
+        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
       some (extractorOutput (transcriptExtractor prog input T π)) := by
   obtain ⟨d, hrun⟩ := F.spec prog input T π
   have hμ := hS.stackLog_le prog input π hacc
   have hM := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (hS.logSize_le prog input π hacc)
-  have hn : (Machine.encodeLeanVmKnowledgeExtractorInput prog input T π).length ≤
-      inputBoundAt (Machine.announcedStackLog prog π) (permutationQueries T).length := by
+  have hn : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length ≤
+      inputBoundAt (CostMachine.announcedStackLog prog π) (permutationQueries T).length := by
     have := extractorInput_length_le_at queryPermutation T hacc
     unfold inputBoundAt at *
     omega
   have ho : (extractorOutput (transcriptExtractor prog input T π)).length ≤
-      2 * 2 ^ Machine.announcedStackLog prog π + 2 := by
+      2 * 2 ^ CostMachine.announcedStackLog prog π + 2 := by
     cases ht : transcriptExtractor prog input T π with
     | none => simp [extractorOutput]
     | some t =>
@@ -165,7 +165,7 @@ theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : 
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
     (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
     extractorComputedBy (compile P) prog input T π = transcriptExtractor prog input T π := by
-  change (Machine.outputWithin (compile P) _ _ _).bind (Machine.decodeExecution prog) = _
+  change (CostMachine.outputWithin (compile P) _ _ _).bind (CostMachine.decodeExecution prog) = _
   rw [outputWithin_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
 

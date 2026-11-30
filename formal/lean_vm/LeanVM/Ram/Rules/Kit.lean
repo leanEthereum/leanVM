@@ -18,7 +18,7 @@ a destination by `RunsS.code`.
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term)
-open LeanVM.Machine (Instruction State limbs)
+open LeanVM.CostMachine (Instruction State limbs)
 
 @[expose] public section
 

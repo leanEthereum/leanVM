@@ -24,7 +24,7 @@ namespace LeanVM.Ram.Price.Ext
 
 open LeanVM.Ram.Price LeanVM.Ram.Auto LeanVM.Ram.Extractor
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (limbs)
+open LeanVM.CostMachine (limbs)
 open LeanVM.Extraction.AS.Direct LeanVM.Semantics LeanVM.Parameters LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound
 
@@ -75,7 +75,7 @@ theorem sponge_tagKey_price_le {t k : ℕ} (ht : t < 256) (hk : k < 2 ^ (64 * 25
     (by norm_num))
   have : limbs 8 = 1 := limbs_eq_one (by decide)
   rw [Auto.LeanVM.Ram.tagKey.c0.price_eq]
-  simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, body, leaf, A,
+  simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, body, leaf, A,
     gTagKey]
   omega
 
@@ -92,9 +92,9 @@ theorem unpackState_price_le {n : ℕ} (hn : n < 2 ^ (64 * 25)) :
     have : limbs 18446744073709551615 = 1 := limbs_eq_one (by decide)
     have := op_le_word (o := .multiply) (a := 64) (b := i) (by omega) (by omega)
     have e1 : op .shiftRight n (64 * (i : ℕ)) ≤ 43 := by
-      simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]; omega
+      simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
     have e2 : op .bitwiseAnd (n >>> (64 * (i : ℕ))) 18446744073709551615 ≤ 43 := by
-      simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]; omega
+      simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
     rw [laneOf.c0.price_eq]
     kit_omega [sponge_atoms]
   have := ofFnFrom_zero_le (fun i : Fin 25 ↦ laneOf n i)
@@ -149,9 +149,9 @@ theorem fwdD_price_le {d : Dict} (hd : FwdOK d) (x : KeccakState) :
   have : limbs 0 = 1 := limbs_eq_one (by decide)
   have : limbs 1 = 1 := limbs_eq_one (by decide)
   have e1 : op .equal (d.get (tagKey tagFwd (packState x))) 0 ≤ 47 := by
-    simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]; omega
+    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
   have e2 : op .truncatedSubtract (d.get (tagKey tagFwd (packState x))) 1 ≤ 44 := by
-    simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval, fetch, put, A]; omega
+    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval, fetch, put, A]; omega
   rw [fwdD.c0.price_eq]
   simp only [Vector.length_toList] at hp
   split_ifs with h0
@@ -596,7 +596,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     have : limbs (1 <<< prog.logSize) = 1 := limbs_eq_one (by rw [Nat.one_shiftLeft]; exact hN)
     have : limbs 1 = 1 := limbs_eq_one (by decide)
     have : limbs prog.logSize = 1 := limbs_eq_one (by unfold maxLogBytecode at hℓ; omega)
-    simp only [op, opBody, LeanVM.Machine.Op.price, LeanVM.Machine.Op.eval]
+    simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval]
     price_omega
   rw [bytecodeWordsFC.price_eq, length_ofFnFrom]
   refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 3902 + call 3 +

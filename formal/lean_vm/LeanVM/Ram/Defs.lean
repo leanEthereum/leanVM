@@ -7,7 +7,7 @@ public import LeanVM.Ram.Lang.Encoding
 # The RAM simulation's interface
 
 The compiler's machine `LeanVM.Ram.Lang` compiles to the statement's machine, a RAM
-(`Statement/CostMachine.lean`, `LeanVM.Machine`): `Ram.compile` (`Ram/Compile.lean`). This module
+(`Statement/CostMachine.lean`, `LeanVM.CostMachine`): `Ram.compile` (`Ram/Compile.lean`). This module
 holds what the compilation and its simulation proof share.
 
 **Memory map** (`Layout`, `layoutOf`). Cells `0` to `15` are registers: `rZero` (never written,
@@ -46,7 +46,7 @@ address, the snippets the compiler is written with
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
-open LeanVM.Machine (Instruction Program State Op limbs)
+open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
 
@@ -224,7 +224,7 @@ def CodeAt (Q : Program) (pc : ℕ) (code : List Instruction) : Prop :=
 /-- The reserve a node's code leaves for its consumer: one `fetch` and one `fwd`. -/
 def reserve (a : ℕ) : ℕ := 4 * a
 
-/-- The machine's initial state on the input `l` (`Machine.outputWithin`'s). -/
+/-- The machine's initial state on the input `l` (`CostMachine.outputWithin`'s). -/
 def initState (l : List ℕ) : State := ⟨0, fun _ ↦ 0, l.length :: l, [], 0⟩
 
 /-! ## Snippets -/

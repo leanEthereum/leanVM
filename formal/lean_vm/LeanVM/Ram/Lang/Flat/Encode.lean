@@ -6,21 +6,21 @@ import LeanVM.Facts.Encode
 /-!
 # The flat encoders of an execution and of a decoding
 
-The statement's encodings (`Machine.Encode`, `Statement/CostMachine.lean` and the end of
+The statement's encodings (`CostMachine.Encode`, `Statement/CostMachine.lean` and the end of
 `Statement/LeanVmGuest.lean`) written as plain loops for `ram_compile`: each type's encoder takes
 the list that follows its numbers (`tail`) and conses onto it, so every number is consed once; a
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
 from index `i` on, by recursion on `n - i`; no type class.
 
-* `flatExecution t = Machine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
+* `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
   limbs, the steps;
-* `flatDecoding d = Machine.encode d` (`flatDecoding_eq`): the seed, the statement, the witness.
+* `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the seed, the statement, the witness.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Machine
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
 
 @[expose] public section
 

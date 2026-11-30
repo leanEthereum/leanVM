@@ -8,7 +8,7 @@ public import LeanVM.Guest.Fast.PreTable
 
 A module of its own, importing the table (`Guest.Fast.preTable`) and the shape alone:
 **`preTable_shape8`**, every entry has at most one
-entry check and at most `8` bounds and memory cells (`preTable_shape` proves `99`), its offsets
+entry check and at most `8` bounds and memory cells, its offsets
 and exponents below `2^7`, its logarithms' bounds at most `34`.
 -/
 

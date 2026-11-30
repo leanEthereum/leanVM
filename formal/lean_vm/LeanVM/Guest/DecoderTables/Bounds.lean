@@ -30,7 +30,7 @@ theorem guestArgCountsList_le : guestArgCountsList.all (· ≤ 56) = true := by 
 /-- Every return count is at most `10`. -/
 theorem guestRetCountsList_le : guestRetCountsList.all (· ≤ 10) = true := by decide +kernel
 
-/-- The entry pcs increase, a linear check (the quadratic count of each peaked over `12 GB`). -/
+/-- The entry pcs increase, a linear check. -/
 theorem guestEntriesList_chain : guestEntriesList.IsChain (· < ·) := by decide +kernel
 
 /-! ## At any index -/

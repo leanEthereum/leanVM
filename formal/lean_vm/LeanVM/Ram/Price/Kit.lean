@@ -36,7 +36,7 @@ constructs' prices at `A = 3`.
 namespace LeanVM.Ram
 
 open LeanVM.Ram.Lang (PrimitiveOperation)
-open LeanVM.Machine (Op limbs)
+open LeanVM.CostMachine (Op limbs)
 
 @[expose] public section
 

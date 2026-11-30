@@ -40,22 +40,22 @@ def MachineValue.toList? : MachineValue → Option (List MachineValue)
   | .constructor 1 [x, xs] => (MachineValue.toList? xs).map (x :: ·)
   | _ => none
 
-/-- A number's 64-bit limbs, the statement's `Machine.limbs`, under the name the cost proofs use. -/
-abbrev limbCount (n : ℕ) : ℕ := Machine.limbs n
+/-- A number's 64-bit limbs, the statement's `CostMachine.limbs`, under the name the cost proofs use. -/
+abbrev limbCount (n : ℕ) : ℕ := CostMachine.limbs n
 
 /-- A word-sized number is one limb. -/
 theorem limbs_of_lt {n : ℕ} (h : n < 2 ^ 64) : limbCount n = 1 := by
-  unfold limbCount Machine.limbs
+  unfold limbCount CostMachine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · rfl
   · have := (Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)).2 h
     omega
 
-theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount Machine.limbs; omega
+theorem one_le_limbs (n : ℕ) : 1 ≤ limbCount n := by unfold limbCount CostMachine.limbs; omega
 
 /-- At most `L` limbs: below `2^(64 L)`. -/
 theorem limbs_le_iff {n L : ℕ} (hL : 1 ≤ L) : limbCount n ≤ L ↔ n < 2 ^ (64 * L) := by
-  unfold limbCount Machine.limbs
+  unfold limbCount CostMachine.limbs
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · simp only [Nat.log2_zero, Nat.zero_div, Nat.zero_add, hL, Nat.two_pow_pos]
   · rw [← Nat.log2_lt (Nat.pos_iff_ne_zero.1 hn)]; omega

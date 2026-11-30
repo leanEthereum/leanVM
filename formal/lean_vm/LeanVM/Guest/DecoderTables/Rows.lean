@@ -10,7 +10,7 @@ The kernel reads every frame cell once (`rowsChk`, `Guest/DecoderTables/Locs.lea
 `scripts/decoder-table-chunks`): each function's certificate's cells' lists walked by the recursor,
 each cell below `2^16` and their count the function's lane of a packed number (`lenAt`). Here the
 definitions, and what a passing check gives: every function's number of cells is its lane
-(`rowsChk_length`), every cell is below `2^16` (`rowsChk_lt`).
+and every cell is below `2^16` (`rowsChk_spec`).
 -/
 
 namespace LeanVM.Guest.DecoderTables

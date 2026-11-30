@@ -22,7 +22,7 @@ with `T = x^4 + x^3 + x + 1`): with `p = a·b`, `q = ⌊⌊p / x^64⌋·P / x^64
 and `p + q·P` the remainder, below `x^64` without a mask (`mulKNat_eq_folds`: it equals the two
 folds of `BF64.reduce`).
 
-**The price**, as `evaluateTerm` charges: six primitives at `2` each (three carry-less products,
+**The price**: six primitives at `2` each (three carry-less products,
 each with a factor or a result of two limbs; two shifts right and one `xor` reading the two-limb
 product), eight reads at `1` (`a`, `b`, `p` twice, the literals `64` and `P` twice each) and one
 `let` at `1`: `12 + 8 + 1 = 21`, exactly `21` when `a·b` has degree at least `64`, at least `17`
