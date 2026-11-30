@@ -74,7 +74,7 @@ The direction that matters is whether a post **cases on the Model and concludes 
 - `Samples.Post` (`Spec/Transcript/Samples.lean:22`, a mirror that never fails, `sample_succeeds`, `Model/Transcript.lean:1311`)
 - `ESumLaneW` (`Proof/Field/ESumLaneW.lean:64`)
 
-None needs a second contract, provided no Model caller uses `getD` on these helpers (Section 7, risk 4).
+None needs a second contract, provided no Model caller uses `getD` on these helpers (Section 7, risk 4). **Correction (finding D1, wave 8 track P7):** a Model-guarded callee is sufficient only where its caller proves the mirror answers from its own invariants. `verify_whir` (74) cannot for the closure `evaluate_basis` (88, `StackedOpening.lean:70`): its claims and scales are opaque there, so a closure returning where `basisRust` fails would let 74 return `Ok` where `verifyWhirRust` is `none`. Track P3q: `Proof/Whir/EvaluateBasisC` (`FnC`, `Table/WhirP8P3q3`) is two-sided where every claim's weight fits the point (`StackClaimsOk`, already in `EvaluateBasisB.PreB`), and `basisOk_of` discharges 74's `BasisOk` at 66 from the claims and scales in memory.
 
 **Exact, with `Err` pinned on the Model's `none`:**
 
