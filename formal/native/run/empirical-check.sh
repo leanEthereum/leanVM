@@ -205,11 +205,11 @@ echo "=== 7. Hardened check-linked-elf.py (unstripped + stripped, x86-64 + AArch
 native_so=$bindings/target/release/liblean_pq_native.so
 python3 "$here/check-linked-elf.py" --arch x86_64 "$native_so"
 cp "$native_so" "$tmp/native_stripped.so"
-llvm-strip "$tmp/native_stripped.so"
+"$llvm_strip" "$tmp/native_stripped.so"
 python3 "$here/check-linked-elf.py" --arch x86_64 --allow-stripped "$tmp/native_stripped.so"
 python3 "$here/check-linked-elf.py" --arch aarch64 "$tmp/arm_test"
 cp "$tmp/arm_test" "$tmp/arm_stripped"
-llvm-strip "$tmp/arm_stripped"
+"$llvm_strip" "$tmp/arm_stripped"
 python3 "$here/check-linked-elf.py" --arch aarch64 --allow-stripped "$tmp/arm_stripped"
 
 echo "=== 8. Concrete AArch64 Kraken elfStep1 across all 23 KAT vectors ==="
