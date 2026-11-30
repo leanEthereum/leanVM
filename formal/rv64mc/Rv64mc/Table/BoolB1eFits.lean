@@ -5,15 +5,17 @@
   heap from where `NEXT` starts (`HEAP_END - heapStart`, `heap_room`), so their `Fits` preconditions are
   satisfiable and the contracts are not vacuous: `flushes_set` (189, `setB bcR mcR`), `flushes_jump` (191,
   `JT (jJ …)`), `flushes_deref` (190, `DT (dJ cD sD)`), `flushes_arith` (188, `arT (bcA 0)` and `arT (bcA 1)`, its
-  two call sites' opcodes). Each budget is closed, so the kernel evaluates it (`decide +kernel`); no tactic unfolds
-  the sum. `flushes_keccak` (187) is not here: its budget exceeds `2 ^ 64` (`FlushesKeccakB.preB_false`).
+  two call sites' opcodes), and `flushes_keccak` (187, `kTC bcK`, its additive budget for `FlushesKeccakC.SpecC`;
+  its first budget `kT bcK` exceeds `2 ^ 64`, `FlushesKeccakB.preB_false`). Each budget is closed, so the kernel
+  evaluates it (`decide +kernel`); no tactic unfolds the sum.
 
   ## Main results
 
-  * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`
+  * `heap_room`, `setFits`, `jumpFits`, `derefFits`, `arith0Fits`, `arith1Fits`, `keccakFits`
 -/
 
 import Rv64mc.Table.BoolB1e12
+import Rv64mc.Proof.Layout.FlushesKeccakBudC
 import Rv64mc.Final.MainSpec
 
 namespace Rv64mc.Table.BoolB1eFits
@@ -36,6 +38,8 @@ theorem derefFits : FlushesDerefTailB.DT (FlushesDerefB.dJ FlushesDerefB.cD Flus
 theorem arith0Fits : FlushesArithB.arT (FlushesArithB.bcA 0#64) < 2 ^ 30 := by decide +kernel
 
 theorem arith1Fits : FlushesArithB.arT (FlushesArithB.bcA 1#64) < 2 ^ 30 := by decide +kernel
+
+theorem keccakFits : FlushesKeccakBudC.kTC FlushesKeccakBudB.bcK < 2 ^ 30 := by decide +kernel
 
 end Rv64mc.Table.BoolB1eFits
 
@@ -62,3 +66,7 @@ end Rv64mc.Table.BoolB1eFits
 /-- info: 'Rv64mc.Table.BoolB1eFits.arith1Fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Rv64mc.Table.BoolB1eFits.arith1Fits
+
+/-- info: 'Rv64mc.Table.BoolB1eFits.keccakFits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Table.BoolB1eFits.keccakFits
