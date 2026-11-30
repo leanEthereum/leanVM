@@ -36,6 +36,17 @@ def Lin.atom (a : Sym) : Lin := ⟨0, [(a, 1)]⟩
 def Lin.add (x y : Lin) : Lin := ⟨(x.c + y.c) % M, y.ts.foldl (fun acc p => addT p.1 p.2 acc) x.ts⟩
 def Lin.scale (k : Nat) (x : Lin) : Lin := ⟨(k * x.c) % M, x.ts.map fun p => (p.1, (k * p.2) % M)⟩
 
+/-- Magic-number divisions as compilers emit them: `(mulhi M x) >> s` is `x / d` for `(M, s, d)`. -/
+def magic : List (Nat × Nat × Nat) := [(12297829382473034411, 4, 24)]
+
+/-- The divisor of `(mulhi M x) >> s`, if it is a magic-number division. -/
+def magicD (M s : Nat) : Option Nat := (magic.find? fun e => e.1 == M && e.2.1 == s % 64).map (·.2.2)
+
+/-- `(mulhi M x) >> s` as the division `x / d` it computes. -/
+def divOf (a b : Sym) : Option Sym := match a, b with
+  | .bin .mulhi .W64 (.lit M) x, .lit s => (magicD M s).map fun d => .bin .udiv .W64 x (.lit d)
+  | _, _ => none
+
 /-- A binary operation's form, from its operands'. -/
 def linBin (op : BinOp) (w : Width) (a b : Sym) (la lb : Lin) : Lin :=
   match op, w with
@@ -43,6 +54,7 @@ def linBin (op : BinOp) (w : Width) (a b : Sym) (la lb : Lin) : Lin :=
   | .sub, .W64 => la.add (lb.scale (M - 1))
   | .mul, .W64 => if lb.ts = [] then la.scale lb.c else if la.ts = [] then lb.scale la.c else .atom (.bin op w a b)
   | .shl, .W64 => if lb.ts = [] then la.scale (2 ^ (lb.c % 64)) else .atom (.bin op w a b)
+  | .shr, .W64 => .atom ((divOf a b).getD (.bin op w a b))
   | _, _ => .atom (.bin op w a b)
 
 /-- A unary operation's form, from its operand's. -/
@@ -175,6 +187,81 @@ theorem eval_nil {x : Lin} (h : x.ts = []) : x.eval env = BitVec.ofNat 64 x.c :=
   rw [h]
   rfl
 
+omit [Labels] in
+theorem mulhi_nat (x y : BitVec 64) : (BinOp.apply .mulhi .W64 x y).toNat = x.toNat * y.toNat / 2 ^ 64 := by
+  simp only [BinOp.apply, low_W64, ext_W64, Width.bits, BitVec.unsigned]
+  rw [BitVec.toNat_ofInt]
+  have hx := x.isLt
+  have hy := y.isLt
+  have h1 : x.toNat * y.toNat < 2 ^ 64 * 2 ^ 64 := Nat.mul_lt_mul_of_lt_of_lt hx hy
+  rw [Int.shiftRight_eq_div_pow]
+  have h2 : x.toNat * y.toNat / 2 ^ 64 < 2 ^ 64 := Nat.div_lt_of_lt_mul h1
+  omega
+
+omit [Labels] in
+theorem magicD_ok {M s d : Nat} (h : magicD M s = some d) :
+    M < 2 ^ 64 ∧ d < 2 ^ 64 ∧ ∀ y, y < 2 ^ 64 → M * y / 2 ^ 64 / 2 ^ (s % 64) = y / d := by
+  unfold magicD at h
+  cases hf : magic.find? (fun e => e.1 == M && e.2.1 == s % 64) with
+  | none => rw [hf] at h; cases h
+  | some e =>
+    rw [hf] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    subst h
+    have hm := List.mem_singleton.mp (List.mem_of_find?_eq_some hf)
+    have hp := List.find?_some hf
+    subst hm
+    simp only [Bool.and_eq_true, beq_iff_eq] at hp
+    obtain ⟨rfl, hs⟩ := hp
+    rw [← hs]
+    exact ⟨by decide, by decide, fun y hy => by dsimp only; omega⟩
+
+omit [Labels] in
+theorem shr_mulhi {x : BitVec 64} {M s d : Nat} (hM : M < 2 ^ 64) (hd : d < 2 ^ 64)
+    (h : ∀ y, y < 2 ^ 64 → M * y / 2 ^ 64 / 2 ^ (s % 64) = y / d) :
+    BinOp.apply .shr .W64 (BinOp.apply .mulhi .W64 (BitVec.ofNat 64 M) x) (BitVec.ofNat 64 s) =
+      BinOp.apply .udiv .W64 x (BitVec.ofNat 64 d) := by
+  have h1 := mulhi_nat (BitVec.ofNat 64 M) x
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hM] at h1
+  generalize BinOp.apply .mulhi .W64 (BitVec.ofNat 64 M) x = y at h1
+  apply BitVec.eq_of_toNat_eq
+  simp only [BinOp.apply, low_W64, ext_W64, shiftCount_lit]
+  rw [show y.ushiftRight (s % 64) = y >>> (s % 64) from rfl, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
+    h1, BitVec.toNat_udiv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hd, h _ x.isLt]
+
+omit [Labels] in
+/-- A shift by a constant, a product. -/
+theorem ap_shl (x : BitVec 64) (c : Nat) :
+    BinOp.apply .shl .W64 x (BitVec.ofNat 64 c) = x * BitVec.ofNat 64 (2 ^ (c % 64)) := by
+  simp only [BinOp.apply, low_W64, ext_W64]
+  rw [shiftCount_lit, BitVec.shiftLeft_eq_mul_twoPow]
+  congr 1
+  apply BitVec.eq_of_toNat_eq
+  simp
+
+omit [Labels] in
+/-- The table's division by 24, as `auto_ev` evaluates it. -/
+theorem ap_magic24 (x : BitVec 64) : BinOp.apply .shr .W64 (BinOp.apply .mulhi .W64
+    (BitVec.ofNat 64 12297829382473034411) x) (BitVec.ofNat 64 4) = x / BitVec.ofNat 64 24 := by
+  obtain ⟨hM, hd, hy⟩ := magicD_ok (M := 12297829382473034411) (s := 4) rfl
+  rw [shr_mulhi hM hd hy]
+  simp only [BinOp.apply, low_W64, ext_W64]
+
+/-- **A magic-number division** is the division. -/
+theorem divOf_eval {a b q : Sym} (h : divOf a b = some q) : q.eval env = (Sym.bin .shr .W64 a b).eval env := by
+  unfold divOf at h
+  split at h
+  · rename_i M x s
+    cases hd : magicD M s with
+    | none => rw [hd] at h; cases h
+    | some d =>
+      rw [hd] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      subst h
+      obtain ⟨hM, hdl, hy⟩ := magicD_ok hd
+      exact (shr_mulhi hM hdl hy).symm
+  · cases h
+
 theorem eval_linBin (op : BinOp) (w : Width) (a b : Sym) (la lb : Lin) (ha : la.eval env = a.eval env)
     (hb : lb.eval env = b.eval env) : (linBin op w a b la lb).eval env = (Sym.bin op w a b).eval env := by
   unfold linBin
@@ -206,6 +293,10 @@ theorem eval_linBin (op : BinOp) (w : Width) (a b : Sym) (la lb : Lin) (ha : la.
       apply BitVec.eq_of_toNat_eq
       simp
     · exact eval_atom env _
+  · rw [eval_atom]
+    cases h : divOf a b with
+    | none => rfl
+    | some q => exact divOf_eval env h
   · exact eval_atom env _
 
 theorem eval_linUn (op : UnOp) (w : Width) (a : Sym) (la : Lin) (ha : la.eval env = a.eval env) :

@@ -80,18 +80,24 @@ macro_rules
   | `(auto_cut $n := $t) =>
     `(#eval show Lean.Elab.Command.CommandElabM Unit from X86.Auto.addCut $(quote n.getId) ($t))
 
-/-- `by_stop (t₁) (t₂) (t₃)`: on a goal of a walk's leaf (`walk_then`'s, `∀ st', lf.Holds env k st' → ...`), `t₁`
-for a `ret` leaf, `t₂` for a leaf at a cut, `t₃` for a call; so a step's leaves are taken by their kind, whatever
-their order or number, and a failure is the chosen tactic's own. -/
-syntax (name := byStop) "by_stop " "(" tacticSeq ")" " (" tacticSeq ")" " (" tacticSeq ")" : tactic
+/-- `by_stop (t₁) (t₂) (t₃) (t₄)?`: on a goal of a walk's leaf (`walk_then`'s, `∀ st', lf.Holds env k st' → ...`),
+`t₁` for a `ret` leaf, `t₂` for a leaf at a cut, `t₃` for a call, `t₄` for a leaf the executor cannot run (a trap,
+refuted from its conditions by `leafNo`); so a step's leaves are taken by their kind, whatever their order or
+number, and a failure is the chosen tactic's own. -/
+syntax (name := byStop) "by_stop " "(" tacticSeq ")" " (" tacticSeq ")" " (" tacticSeq ")" (" (" tacticSeq ")")? :
+  tactic
 
 open Lean.Elab.Tactic in
 elab_rules : tactic
-  | `(tactic| by_stop ($r) ($a) ($c)) => do
+  | `(tactic| by_stop ($r) ($a) ($c) $[($s)]?) => do
     let tgt := (← instantiateMVars (← getMainTarget)).headBeta
     let has (n : Name) : Bool := (tgt.find? (·.isAppOf n)).isSome
     if has ``Stop.ret then evalTactic r
     else if has ``Stop.at then evalTactic a
+    else if has ``Stop.stuck then
+      match s with
+      | some s => evalTactic s
+      | none => throwError "by_stop: a stuck leaf and no tactic for it"
     else evalTactic c
 
 end X86.Auto

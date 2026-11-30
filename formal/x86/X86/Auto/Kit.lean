@@ -45,6 +45,8 @@ end
 theorem ap_add (x y : BitVec 64) : BinOp.apply .add .W64 x y = x + y := by simp only [BinOp.apply, low_W64, ext_W64]
 theorem ap_sub (x y : BitVec 64) : BinOp.apply .sub .W64 x y = x - y := by simp only [BinOp.apply, low_W64, ext_W64]
 theorem ap_mul (x y : BitVec 64) : BinOp.apply .mul .W64 x y = x * y := by simp only [BinOp.apply, low_W64, ext_W64]
+theorem ap_udiv (x y : BitVec 64) : BinOp.apply .udiv .W64 x y = x / y := by
+  simp only [BinOp.apply, low_W64, ext_W64]
 theorem cmp_eq (x y : BitVec 64) : CmpOp.apply .eq .W64 x y = (x == y) := by simp only [CmpOp.apply, low_W64]
 theorem cmp_ult (x y : BitVec 64) : CmpOp.apply .ult .W64 x y = decide (x.toNat < y.toNat) := by
   simp only [CmpOp.apply, low_W64, BitVec.ult]
@@ -102,9 +104,9 @@ theorem toNat_lt (x : BitVec 64) : x.toNat < 2 ^ 64 := x.isLt
 
 /-- The VC simp set: templates and conditions over the ghosts, 64-bit operations as `BitVec` arithmetic. -/
 macro "auto_ev" : tactic =>
-  `(tactic| simp only [ev_var, ev_lit, ev_bin, ev_un, sev_not, sev_cmp, vars_envAt, ap_add, ap_sub, ap_mul, cmp_eq,
-    cmp_ult, BitVec.zero_add, BitVec.add_zero, BitVec.mul_zero, Bool.not_eq_true', Bool.not_eq_false', beq_iff_eq,
-    beq_eq_false_iff_ne, decide_eq_true_eq, decide_eq_false_iff_not] at *)
+  `(tactic| simp only [ev_var, ev_lit, ev_bin, ev_un, sev_not, sev_cmp, vars_envAt, ap_add, ap_sub, ap_mul, ap_udiv,
+    ap_magic24, ap_shl, cmp_eq, cmp_ult, BitVec.zero_add, BitVec.add_zero, BitVec.mul_zero, Bool.not_eq_true',
+    Bool.not_eq_false', beq_iff_eq, beq_eq_false_iff_ne, decide_eq_true_eq, decide_eq_false_iff_not] at *)
 
 section
 variable [XHost] {k : Nat} {m0 : MachineData} {fsz : Nat} {O : List (BitVec 64 × Nat)} {A B : Cut2H}

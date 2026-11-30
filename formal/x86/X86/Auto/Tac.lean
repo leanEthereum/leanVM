@@ -133,8 +133,13 @@ elab_rules : tactic
       unless ← autoGhosts do return
     evalTactic (← `(tactic| try auto_ev))
 
-/-- `auto_leaves (t₁) (t₂) (t₃)`: a walk's leaf goals, each by `by_stop (t₁) (t₂) (t₃)`. -/
-macro "auto_leaves " "(" r:tacticSeq ")" " (" a:tacticSeq ")" " (" c:tacticSeq ")" : tactic =>
-  `(tactic| (repeat' apply And.intro) <;> first | trivial | by_stop ($r) ($a) ($c))
+/-- `auto_leaves (t₁) (t₂) (t₃) (t₄)?`: a walk's leaf goals, each by `by_stop (t₁) (t₂) (t₃) (t₄)?`. -/
+syntax "auto_leaves " "(" tacticSeq ")" " (" tacticSeq ")" " (" tacticSeq ")" (" (" tacticSeq ")")? : tactic
+
+macro_rules
+  | `(tactic| auto_leaves ($r) ($a) ($c)) =>
+    `(tactic| (repeat' apply And.intro) <;> first | trivial | by_stop ($r) ($a) ($c))
+  | `(tactic| auto_leaves ($r) ($a) ($c) ($s)) =>
+    `(tactic| (repeat' apply And.intro) <;> first | trivial | by_stop ($r) ($a) ($c) ($s))
 
 end X86.Auto

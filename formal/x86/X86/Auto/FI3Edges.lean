@@ -25,7 +25,9 @@ sym_walk wA := run code jumps (heads code jumps) cA.i cA.toCut2.S
 sym_walk wH := run code jumps (heads code jumps) cH.i cH.toCut2.S
 sym_walk wS := run code jumps (heads code jumps) cS.i cS.toCut2.S
 
-theorem allocOk : callOk2H named [(.rax, 22)] [] cE cA wE.S2 (limOf wE.S2) [] = true := by decide +kernel
+theorem allocOk :
+    callOk2H named [(.rax, 22)] [] cE cA (relinE named cE.toCut cA.toCut wE.S2) (limOf wE.S2) [] = true := by
+  decide +kernel
 theorem loopOk : nextOkH [(18, .lit 0), (21, .load 1 16 8)] cA { cH with heap := cA.heap } wA.S2 = true := by
   decide +kernel
 theorem coordOk : callOk2H [] [] [] cH cC (relinE [] cH.toCut cC.toCut wH.S0) (limOf wH.S0) [(0, 48, 80)] = true := by
