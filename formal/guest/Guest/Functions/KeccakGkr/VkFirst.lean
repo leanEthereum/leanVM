@@ -11,9 +11,9 @@ public import Guest.Functions.KeccakGkr.VkSpec
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_keccak»
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -178,4 +178,4 @@ theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis outs rl : List E} {r0 
     simp [List.getD_eq_getElem?_getD, h1600 j hj]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

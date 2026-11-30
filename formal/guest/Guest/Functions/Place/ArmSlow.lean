@@ -18,9 +18,9 @@ challenges within `fold_challenges` and its `level_residual_slow` neither `armEx
 `lqTable`. `armSlow_ok`: every arm at every rate, from `slowNumB` by kernel evaluation.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ theorem armSlow_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) : SlowFacts (osCfgR
   exact ⟨h.1, fun l hl ↦ ⟨(h.2 l hl).1.1, (h.2 l hl).1.2, (h.2 l hl).2⟩⟩
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

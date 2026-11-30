@@ -11,9 +11,9 @@ module
 public import Guest.Functions.Digest.ChildListCChk
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ theorem any136c_edge : anycEdge (coreProgram.getD idx% «child_claim_list_any_lo
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

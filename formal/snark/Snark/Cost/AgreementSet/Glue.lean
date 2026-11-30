@@ -28,10 +28,10 @@ import all Snark.Statement.CostMachine
   `B` wherever the extraction succeeds, the decoded output within `B` is `transcriptExtractorL`'s.
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
+open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet
 open LeanVM.Protocol.EndToEnd.Sound Common
 
 public section
@@ -141,4 +141,4 @@ theorem asOutput (P : MachineProgram) (S : â„•) (hsize : MachineProgram.size P â
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

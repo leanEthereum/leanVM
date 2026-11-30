@@ -106,7 +106,7 @@ The push side's ranks sit at statement `110` (values from `112`), the count side
 `409`); rank `r ≥ 1` is `13 + 18 (r - 1)` statements on and its values `13 + 20 (r - 1)` on.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -240,7 +240,7 @@ def main():
                '    VtGrpFacts rd σ (vtGi k) (σ (.n (vtKv k)) * gen ^ vtAdj k) (vtB0 k) (vtLen k) := by\n'
                '  intro k hk\n  interval_cases k\n' +
                '\n'.join(f'  · exact vt_grp{gi} h' for gi in gis))
-    out.append('end\nend LeanVM.Guest.B1.Tables\n')
+    out.append('end\nend LeanVM.Guest.Functions.Tables\n')
     open(os.path.join(VT_LEAN, 'SortT.lean'), 'w').write('\n\n'.join(out))
     print('groups', len(gs) // 2, 'block segs', [(b[1], b[4]) for b in bs])
 

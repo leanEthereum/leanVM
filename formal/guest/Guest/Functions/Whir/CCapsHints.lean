@@ -20,9 +20,9 @@ import Pcs.ToMathlib.List
 * `levelCapPushes_eq`: the generator's cap and flags are `capCell` and `capFl`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -265,4 +265,4 @@ theorem levelCapPushes_eq {count : ℕ}
         exact hn ⟨_, hmemB o ho, l + 1, by omega, by omega, (heapNode_parent hl).symm⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

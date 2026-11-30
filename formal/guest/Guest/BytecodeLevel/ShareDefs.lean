@@ -23,7 +23,7 @@ value per cell; `listed`, `listedT`); the cells kept apart (`apart`, `bitsNodup`
 Their facts are in `ShareFacts`, so that an edit of a proof rebuilds none of the kernel's checks.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
 open LeanVM.Guest.Check
@@ -115,4 +115,4 @@ def bitsNodup : List ℕ → ℕ → Bool
 def siteCells (P : Plumb) : List ℕ := P.sites.flatMap fun s ↦ s.q :: (bif Nat.beq s.tgt 0 then [] else [s.tgt])
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

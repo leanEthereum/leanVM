@@ -16,7 +16,7 @@ import Guest.Data.ValNames.«aggregate_claims_loop2»
 # A child's record and weight, completely
 
 `l26_block`: `aggregate_claims_loop1`'s block at the child `x` holds on the evaluated valuation
-(`Fwd.ev`) when its record (`chain·x^2`) holds a power of `λ` and a running claim, the next record
+(`ForwardEval.ev`) when its record (`chain·x^2`) holds a power of `λ` and a running claim, the next record
 the power times `λ²` and the claim on, and the pointer tables the child's claims' values. Its atoms
 but its stores hold (their side conditions its loads), which its stores find.
 
@@ -25,11 +25,11 @@ claims' points, `pt1` holds `bc_point1` (`r1`, the point `1 + r1`), the record t
 the weights' table at `x` the weight and the weight on.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
@@ -53,7 +53,7 @@ theorem l26_block {x N chainT lfT lcT lamSq lam pf pc fv cv pw acc : E}
   set fn := coreProgram.getD idx% «aggregate_claims_loop1» default
   set A := atomsIn (loopPre fn)
   let args : List E := [x, N, chainT, lfT, lcT, lamSq, lam]
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
   rw [show args.length = 7 from rfl, ← hσ, l26_stores] at hgs
   have hg : ∀ a ∈ A, Good rd l26Stores (fun _ => 0) σ a := fun a ha =>
@@ -148,7 +148,7 @@ theorem l27_block {x N lfT lcT pt1 chainT wT lam pf pc pw wc : E} {pp pq r1 : Li
   set fn := coreProgram.getD idx% «aggregate_claims_loop2» default
   set A := atomsIn (loopPre fn)
   let args : List E := [x, N, lfT, lcT, pt1, chainT, wT, lam]
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
   rw [show args.length = 8 from rfl, ← hσ, l27_stores] at hgs
   have hg : ∀ a ∈ A, Good rd l27Stores (fun _ => 0) σ a := fun a ha =>
@@ -222,4 +222,4 @@ theorem l27_block {x N lfT lcT pt1 chainT wT lam pf pc pw wc : E} {pp pq r1 : Li
     exact ⟨hat a (mem_atomsIn hs), trivial⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

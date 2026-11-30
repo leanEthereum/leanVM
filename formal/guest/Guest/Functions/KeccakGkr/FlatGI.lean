@@ -16,10 +16,10 @@ the callees return (`OutsOk`, `takenOuts`), the frames matching them (`CallsMatc
 they read (`RegionsOk`, `Kid.lins`, `outRegion`), callee by callee.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -125,4 +125,4 @@ theorem outRegion_ofI {x : ℕ} : ∀ {ks : List Kid} {outs : List (List E × La
   | _ :: _, [], _, _, h', _, _ => absurd h' (by simp)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

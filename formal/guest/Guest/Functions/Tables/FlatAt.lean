@@ -23,10 +23,10 @@ every placed completeness of a flat function proves its run (`completeAt_flatDTB
 the variants for other forms of callees elsewhere).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -322,4 +322,4 @@ theorem relAtIn_flat {rd : Reader} {R D Dk : ℕ → Prop} {fp N : ℕ} {f : FnI
     exact (hD i hi).imp_left (hown' i)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

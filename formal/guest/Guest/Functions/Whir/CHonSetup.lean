@@ -22,9 +22,9 @@ honest data of an accepting run (`whirOpen_honest`, `LvsRun.data`, `lvsAt_run`),
 openings agreeing, the configuration's checked facts (`CandOk`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -52,4 +52,4 @@ structure HonRun (μ r : ℕ) (target : E) (S : KeccakState) (root : Digest) (xs
     Guest.Limits.OpeningsAgree height (((Ls.getD i default).qs μ).zip (Ls.getD i default).phase)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

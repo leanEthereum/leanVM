@@ -12,7 +12,7 @@ public import Guest.Functions.Da.ExpandChk
 public import Guest.Functions.Da.OffsetsChk
 public import Guest.Functions.Da.VecFnChk
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Guest.Core
 
@@ -44,4 +44,4 @@ theorem da_vector_holds : da_vector_sound_Spec :=
   da_vector_val vec_ok da_factors_holds da_expand_holds da_column_offsets_holds
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

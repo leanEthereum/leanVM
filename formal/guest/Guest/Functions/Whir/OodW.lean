@@ -17,9 +17,9 @@ coordinates `p` from the level's folds on (`osOodWeight_val`); the weights summe
 levels (`osOodWeights_val`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -133,4 +133,4 @@ theorem osOodWeights_val {c : OsCfg} {tch : ℕ} :
     ring
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

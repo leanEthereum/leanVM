@@ -24,7 +24,7 @@ frame pointer cell, call site or table target being a value's cell (`valOk`, `ap
 honest memory, and any memory covering its writes (`Covers`), reads each named value at its cell (`read_valL`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -932,4 +932,4 @@ theorem kid_inst {hdr : E × E} {T : Tree} {I : Inst} (hI : I ∈ honestInsts co
 end Kids
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

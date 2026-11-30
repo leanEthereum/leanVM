@@ -13,9 +13,9 @@ public import Guest.Functions.KeccakGkr.LayerBody265
 public import Guest.Functions.Bits.Meaning
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -41,4 +41,4 @@ theorem keccak_layer_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ �
   keccak_layer_holds_of L.read (gcSoundOn_image hκ (le_trans (by decide) hκ') L (by decide))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -21,7 +21,7 @@ public import Guest.Functions.Sig.XmssCore
   digest, the chains' starts loaded), the leaf's address and its `KECCAK` complete.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -196,4 +196,4 @@ theorem sLeaf_complete {layer b : Nat} (hA : 103 ≤ sA layer b) (hm : MemOK rd 
     exact hq4.2 i hi
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

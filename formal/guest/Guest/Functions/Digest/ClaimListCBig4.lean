@@ -9,9 +9,9 @@ module
 
 public import Guest.Functions.Digest.ClaimListCBigDefs
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -21,4 +21,4 @@ theorem big_c4 : (loopAtoms bigFn).all (fun a => !needsSide a || decide (a ∈ b
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

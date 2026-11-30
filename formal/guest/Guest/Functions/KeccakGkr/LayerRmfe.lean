@@ -24,9 +24,9 @@ kernel evaluation (`rmfeCheck`) the sixteen stored at `out[6 + i]` are the embed
 `keccakInstanceWeights s` and its sum.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -239,4 +239,4 @@ theorem rmfeBlock_holds {o : ℕ} (ho : LayOff o) {next : Prop} {kret : List E �
   · cases hc
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

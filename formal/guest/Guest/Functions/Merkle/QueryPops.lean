@@ -17,7 +17,7 @@ public import Guest.Functions.Merkle.HintPath
 * `levelHints_eq`, `level_sameStreams`: a level's entries, the cap's and the flags' first (as `level_queries` pops them), are `Hints.levelHints`', stream by stream.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -82,4 +82,4 @@ theorem level_sameStreams (first : Bool) (depth count : ℕ) (phase : List Openi
   rcases hp with rfl | rfl <;> rcases hr with rfl | rfl <;> (dsimp only; decide)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

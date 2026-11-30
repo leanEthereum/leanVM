@@ -22,7 +22,7 @@ the numbers back from an index the table holds, and `find_name_key` turns a look
 a lookup by numbers.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -312,4 +312,4 @@ def oqName (base folds leaf pd mu nhs hbits fin : ℕ) : FnId :=
 end
 end Whir
 
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

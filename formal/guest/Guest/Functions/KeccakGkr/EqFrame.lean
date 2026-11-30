@@ -23,9 +23,9 @@ level `t ≥ 1` from its base `B` is `r_t`, `1`, `1 + r_t`, then per parent `i` 
 (`eqfLevelT`). Entry `j` of level `t` is `eqAt (r₀ .. r_t) j` (`eqfLevelT_holds`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 
@@ -173,5 +173,5 @@ theorem eqfT_holds {pt : V} {off n count b : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 30
   rw [show n - 1 + 1 = n by omega]; omega
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub
 

@@ -31,10 +31,10 @@ statement (`Stmt.calleesS`), within the statements' `osCallB`; `osKids_names`, `
 the body.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -497,75 +497,75 @@ theorem dispatch_name_mem {σ : Val} {x : V} {fs : List FnId} {a r : List V}
 /-- **A frame of a flat block names a callee of its call statements.** -/
 theorem kid_mem_callees {σ : Val} : ∀ {pre : List Stmt}, (∀ s ∈ pre, DispOk σ s) →
     ∀ c ∈ (pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ),
-      c.f ∈ (pre.filterMap B1.Stmt.calleesS).flatten
+      c.f ∈ (pre.filterMap Functions.Stmt.calleesS).flatten
   | [], _, c, hc => by simp at hc
   | s :: pre, hdo, c, hc => by
     have ih := kid_mem_callees (pre := pre) (fun s' hs' ↦ hdo s' (List.mem_cons_of_mem _ hs')) c
     match s with
     | .atom _ =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      simpa [B1.Stmt.calleesS] using ih hc
+      simpa [Functions.Stmt.calleesS] using ih hc
     | .ret _ =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      simpa [B1.Stmt.calleesS] using ih hc
+      simpa [Functions.Stmt.calleesS] using ih hc
     | .ite .. =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      simpa [B1.Stmt.calleesS] using ih hc
+      simpa [Functions.Stmt.calleesS] using ih hc
     | .match_ .. =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS] at hc
-      simpa [B1.Stmt.calleesS] using ih hc
+      simpa [Functions.Stmt.calleesS] using ih hc
     | .call f a r =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, List.map_cons,
         List.mem_cons] at hc
       rcases hc with rfl | hc
-      · simp [B1.Stmt.calleesS, Main.mkCall]
-      · simpa [B1.Stmt.calleesS] using Or.inr (ih hc)
+      · simp [Functions.Stmt.calleesS, Main.mkCall]
+      · simpa [Functions.Stmt.calleesS] using Or.inr (ih hc)
     | .callIf cv f a =>
       simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, List.map_cons,
         List.mem_cons] at hc
       rcases hc with rfl | hc
-      · simp [B1.Stmt.calleesS, Main.mkCall]
-      · simpa [B1.Stmt.calleesS] using Or.inr (ih hc)
+      · simp [Functions.Stmt.calleesS, Main.mkCall]
+      · simpa [Functions.Stmt.calleesS] using Or.inr (ih hc)
     | .dispatch x fs a r =>
       simp only [List.filterMap_cons, Stmt.callSF, List.map_cons, List.mem_cons] at hc
       rcases hc with rfl | hc
-      · simp only [B1.Stmt.calleesS, List.filterMap_cons, List.flatten_cons, List.mem_append]
+      · simp only [Functions.Stmt.calleesS, List.filterMap_cons, List.flatten_cons, List.mem_append]
         exact Or.inl (dispatch_name_mem (hdo _ (List.mem_cons_self ..)))
-      · simpa [B1.Stmt.calleesS] using Or.inr (ih hc)
+      · simpa [Functions.Stmt.calleesS] using Or.inr (ih hc)
 
 /-- **A flat block's frames' bound** is at most its call statements' costliest callees'. -/
 theorem kids_bound_le {σ : Val} (fs Bk : FnId → ℕ) : ∀ {pre : List Stmt}, (∀ s ∈ pre, DispOk σ s) →
     (((pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)).map fun c ↦ max (fs c.f) (Bk c.f)).sum ≤
-      ((pre.filterMap B1.Stmt.calleesS).map (osCallB fs Bk)).sum
+      ((pre.filterMap Functions.Stmt.calleesS).map (osCallB fs Bk)).sum
   | [], _ => by simp
   | s :: pre, hdo => by
     have ih := kids_bound_le fs Bk (pre := pre) fun s' hs' ↦ hdo s' (List.mem_cons_of_mem _ hs')
     match s with
     | .atom _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS]; exact ih
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS]; exact ih
     | .ret _ =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS]; exact ih
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS]; exact ih
     | .ite .. =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS]; exact ih
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS]; exact ih
     | .match_ .. =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS]; exact ih
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS]; exact ih
     | .call f a r =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS, List.map_cons,
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS, List.map_cons,
         List.sum_cons, Main.mkCall]
       exact Nat.add_le_add (le_osCallB (List.mem_singleton_self f)) ih
     | .callIf cv f a =>
-      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, B1.Stmt.calleesS, List.map_cons,
+      simp only [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, Functions.Stmt.calleesS, List.map_cons,
         List.sum_cons, Main.mkCall]
       exact Nat.add_le_add (le_osCallB (List.mem_singleton_self f)) ih
     | .dispatch x fs' a r =>
-      simp only [List.filterMap_cons, Stmt.callSF, B1.Stmt.calleesS, List.map_cons, List.sum_cons,
+      simp only [List.filterMap_cons, Stmt.callSF, Functions.Stmt.calleesS, List.map_cons, List.sum_cons,
         Main.mkCall]
       exact Nat.add_le_add (le_osCallB (dispatch_name_mem (hdo _ (List.mem_cons_self ..)))) ih
 
 theorem osBody_calleesS (c : OsCfg) :
-    (osBody c).filterMap B1.Stmt.calleesS = (osBodyA c).filterMap B1.Stmt.calleesS := by
+    (osBody c).filterMap Functions.Stmt.calleesS = (osBodyA c).filterMap Functions.Stmt.calleesS := by
   rw [osBody_eq, List.filterMap_append]
-  simp [B1.Stmt.calleesS]
+  simp [Functions.Stmt.calleesS]
 
 /-- **`open_stacked`'s frames name its callees.** -/
 theorem osKids_names {σ : Val} {c : OsCfg} (hdo : ∀ s ∈ osBodyA c, DispOk σ s) :
@@ -584,4 +584,4 @@ theorem osKids_bound {σ : Val} {c : OsCfg} (fs Bk : FnId → ℕ) (hdo : ∀ s 
   exact kids_bound_le fs Bk hdo
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

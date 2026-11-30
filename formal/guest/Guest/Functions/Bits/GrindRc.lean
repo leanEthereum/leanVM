@@ -11,7 +11,7 @@ module
 public import Guest.Functions.Bits.Grind
 public import Guest.Memory.LowDef
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
@@ -29,4 +29,4 @@ theorem gcRc_of_lowDef {κ : ℕ} (hκ : 11 ≤ κ) {rd : Reader} (hlow : LowDef
   exact b
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

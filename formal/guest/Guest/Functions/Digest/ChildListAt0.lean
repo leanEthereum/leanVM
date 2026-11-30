@@ -24,7 +24,7 @@ import Guest.StmtsAppend
   buffer's `HeapBuf`, the zero state, `child_claim_list_any_loop0` over the big frames,
   `child_claim_list_any_loop1` over the groups), the dispatch on the rest, two copies, the `ret`
   (`anyFlat_split`).
-* `anyCOk`: the body evaluated in order (`Fwd.ev`), its stores the zero state's thirteen words,
+* `anyCOk`: the body evaluated in order (`ForwardEval.ev`), its stores the zero state's thirteen words,
   its only side condition beyond them the division `last = limit / g`.
 * `anyBody_core`: on a memory holding the zero state at the chain buffer, the evaluated valuation
   holds every atom (`AnyVals`: the words that size the buffer, end the loops and place the
@@ -32,14 +32,14 @@ import Guest.StmtsAppend
 * `recMem_drop`: the records after the first `s`, the marks `base · g^s`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (relAtIn_atoms)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (relAtIn_atoms)
 
 @[expose] public section
 
@@ -85,7 +85,7 @@ theorem anyP1_calls : anyP1.filterMap Main.Stmt.callS =
           .n (val% «child_claim_list_any» "last_g")], [])] := by
   decide +kernel
 
-theorem anyP1_loads : anyP1.filterMap B1.Stmt.loadS = (List.range 13).map fun c => (.n (val% «child_claim_list_any» "chain"), c) := by
+theorem anyP1_loads : anyP1.filterMap Functions.Stmt.loadS = (List.range 13).map fun c => (.n (val% «child_claim_list_any» "chain"), c) := by
   decide +kernel
 
 theorem anyP1_kinds : anyP1.all (fun s => isAtomS s || stmtEqb s any17S || stmtEqb s any18S) =
@@ -134,7 +134,7 @@ noncomputable def anyw (chain : E) (D : Digest) (i : ℕ) : E :=
 
 /-- `child_claim_list_any`'s valuation. -/
 noncomputable def anyσ (rd : Reader) (args : List E) (chain : E) (D : Digest) : Val :=
-  B1.Val.ofArgs (ev rd (anyw chain D) args anyFlat)
+  Functions.Val.ofArgs (ev rd (anyw chain D) args anyFlat)
 
 /-- **What `child_claim_list_any`'s valuation is** (`n = 136a + 17b + c`). -/
 structure AnyVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest) :
@@ -295,4 +295,4 @@ theorem clU_grp (a q : ℕ) : clU a (a + q) = 8 * a + q := by
   unfold clU; rw [Nat.min_eq_right (by omega)]; omega
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

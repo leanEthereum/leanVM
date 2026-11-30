@@ -24,7 +24,7 @@ so the statement runs and its call is one of the path's, never a loop's last (it
 function), so `FrameHolds` gives its callee frame and `KidsRun` its returns.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
   LeanVM.Guest.Local
@@ -226,12 +226,12 @@ theorem pick_some {x : V} {args rets : List V} : ∀ (fs : List FnId) (j : ℕ),
 
 end Ok
 
-theorem lastOkC_of : ∀ {ss : List Stmt}, lastOkS ss = true → B2C.lastOkC ss = true
+theorem lastOkC_of : ∀ {ss : List Stmt}, lastOkS ss = true → BytecodeLevel.lastOkC ss = true
   | [], h => h
   | [s], h => by cases s <;> exact h
   | s :: t :: ts, h => by
       have h1 : lastOkS (s :: t :: ts) = (Stmt.noRet s && lastOkS (t :: ts)) := by cases s <;> rfl
-      have h2 : B2C.lastOkC (s :: t :: ts) = (Stmt.noRet s && B2C.lastOkC (t :: ts)) := by cases s <;> rfl
+      have h2 : BytecodeLevel.lastOkC (s :: t :: ts) = (Stmt.noRet s && BytecodeLevel.lastOkC (t :: ts)) := by cases s <;> rfl
       rw [h1, Bool.and_eq_true] at h
       rw [h2, Bool.and_eq_true]
       exact ⟨h.1, lastOkC_of h.2⟩
@@ -286,7 +286,7 @@ theorem callHolds_of (hF : FrameHolds L j fp σ es vs kfps hdr) (hK : KidsRun L 
     have hcell : (cellsV X (c.args ++ c.rets)).getD k 0 = vcell X (c.args ++ c.rets)[k] := by
       rw [cellsV_eq, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hlen]; rfl
     have hmem : (c.args ++ c.rets)[k] ∈ c.args ++ c.rets := List.getElem_mem _
-    have hj : vcell X (c.args ++ c.rets)[k] = B2C.cellJ j (c.args ++ c.rets)[k] := by
+    have hj : vcell X (c.args ++ c.rets)[k] = BytecodeLevel.cellJ j (c.args ++ c.rets)[k] := by
       rw [vcell, vcOk_sound hv]; rfl
     have hfr2 := hfr' (vcell X (c.args ++ c.rets)[k])
       (List.mem_cons_of_mem _ (by rw [cellsV_eq]; exact List.mem_map_of_mem hmem))
@@ -396,4 +396,4 @@ end Call
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

@@ -25,7 +25,7 @@ import Guest.StmtsAppend
 to the next record; its challenge `r_j` is stored at `rk[x]`, and `cprod[x·g] = cprod[x]·r_j`. `l10_step`: an iteration's facts (`L10B`) and the next iteration's call.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -105,8 +105,8 @@ theorem l10_step {rd : Reader} {N rounds tabs rkb cprod : E} (d : ℕ) (x : E)
         coreProgram.relN rd d fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb,
             cprod]) []) := by
   revert h
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]
-  vc [B1.word_gen, keccakF_cells, word_zero, word_one, word_eight]
+  rw [Functions.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]
+  vc [Functions.word_gen, keccakF_cells, word_zero, word_one, word_eight]
   simp only [show x * x * x * (x * x * x) * x = x ^ 7 by ring]
   rintro ⟨x11, l11, x12, l12, x13, l13, x14, l14, x15, l15, x16, l16, x17, l17, x18, l18, x21, l21,
     x24, l24, n7, n8, n9, n10, n11, lrk, lnc, lncl, x54, lcp, lcp1, -, hn, -⟩
@@ -123,4 +123,4 @@ theorem l10_step {rd : Reader} {N rounds tabs rkb cprod : E} (d : ℕ) (x : E)
     n10, n11, rfl⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

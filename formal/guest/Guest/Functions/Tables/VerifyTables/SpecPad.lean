@@ -19,7 +19,7 @@ there is `β + Σ_slot w_slot·pad_slot`, the baked padding values; split by tab
 guest's `vtPadSum` (`vt_padSum_push`, `vt_padSum_pull`, `vt_padSum_count`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -275,4 +275,4 @@ theorem vt_padSum_count (rows : List ℕ) (p : List E) (S pw W : ℕ → E)
     rw [← hc, hpw t ht6, vt_padding]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

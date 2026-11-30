@@ -10,7 +10,7 @@ module
 
 public import Guest.Functions.Tables.VerifyTables.Forms
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (Terms)
@@ -222,4 +222,4 @@ def vtBTerms25 : List (List (List (List ℕ × ℕ))) :=
     [[([91], 1)]]]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

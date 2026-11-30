@@ -17,7 +17,7 @@ The template `gcPre b` and its inlining `gcInlineT` are in `GrindT`, which reads
 template module can state an inlined grind without importing the guest's bodies.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -37,4 +37,4 @@ theorem gcPre_vals : ∀ b ∈ grindBitsDeployed,
   decide
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

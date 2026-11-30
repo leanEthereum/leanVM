@@ -19,7 +19,7 @@ public import Guest.GuestConst
 import Guest.Data.Consts
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Guest.Memory
 
@@ -79,7 +79,7 @@ def ccC : ℕ :=
     max (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono») +
     2 * max (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0») +
     2 * max (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1») +
-    max (nameSum (fun g => fs g) B1.Digest.cclNames 17) (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+    max (nameSum (fun g => fs g) Functions.Digest.cclNames 17) (nameSum (fun g => fs g) Functions.Digest.mlNames 17)
 
 /-- A child's claim list's digest's words per claim, on either walk: a record (at most `15` words)
 and a big loop's frame per `136` claims, a record and a group loop's frame per `17` claims. -/
@@ -112,4 +112,4 @@ def agA1 : ℕ := 18 + (iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
   (iterK fs SK fn_idx% «aggregate_claims_loop2» + fs fn_idx% «aggregate_claims_loop2»)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

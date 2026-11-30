@@ -39,7 +39,7 @@ the parameter `n0`, `byte_bits` `n1`; `PK.seed` is `n2` (`sPP`, `signer[1]`, off
   (`sp_unused`) and its high lane checked into `K`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -288,4 +288,4 @@ def sDigestBlock : List Stmt :=
   sMsg ⧺ sDigests ⧺ sBitsHint ⧺ sBooleans ⧺ sForsFields ⧺ sLeafShifts ⧺ sMdBytes ⧺ sCheck
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

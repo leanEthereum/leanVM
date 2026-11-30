@@ -27,11 +27,11 @@ the honest values around the rounds loop's call (`vt_loopVals`); `AWeight` prove
 `fs fn_idx% «verify_tables» + Σ sizes + Σ vtBs + ifFrames`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -93,4 +93,4 @@ theorem vt_loopVals (H : VtHonest) (B B' : VtBases) (rd : Reader) :
   exact ⟨w, by rw [a0, c0, w, word_one], by rw [c1, word_one]⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

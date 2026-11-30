@@ -23,9 +23,9 @@ sponge the layer starts from. The readers (`headT`, a straight line of sums over
 instance weights) are, by kernel evaluation of their masks, the projection's (`reader_proj`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -307,4 +307,4 @@ theorem layerA_holds {first : ℕ} (hf : first < 2) {y : ℕ} {c : KeccakClaim} 
   exact eq_of_add_eq_zero' heq
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

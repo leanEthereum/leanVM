@@ -19,10 +19,10 @@ public import Guest.Functions.Tables.FlatAtT
 `kidsAt_length`: the callees on the results have one entry per callee.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -36,4 +36,4 @@ theorem kidsAt_length : ∀ (ks : List KidD) (prev outs : List (List E × Layout
     simp only [kidsAt, List.length_cons, kidsAt_length ks _ outs (by simpa using h)]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

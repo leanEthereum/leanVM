@@ -29,7 +29,7 @@ import Guest.StmtsAppend
   by `gl_curs`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -376,4 +376,4 @@ theorem gl_relIn {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hj : 4 * m + p < 2 ^ 3
         exact ptrIn_pow hRC (by omega)) d 0 hm0 hd
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

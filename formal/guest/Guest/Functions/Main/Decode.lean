@@ -20,11 +20,11 @@ a list's slots in a region (`kidSlots_eq`: its count, and by slot or by mark its
 child's statement is its records' (`kidStmt_eq`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -252,4 +252,4 @@ theorem kidStmt_eq (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
 end Kid
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

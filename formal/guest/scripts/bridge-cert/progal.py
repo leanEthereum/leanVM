@@ -175,7 +175,7 @@ noncomputable def idxFns : Trie CompiledFunction :=
   ''' + trie({j: f'Data.f{j}' for j in range(n)}) + '''
 
 /-- The plumbing of the functions `Data.plumbs` lists, by index: `Bridge.idxPlumbs_eq`. -/
-noncomputable def idxPlumbs : Trie B2C.Plumb :=
+noncomputable def idxPlumbs : Trie BytecodeLevel.Plumb :=
   ''' + trie(plumbs()) + '''
 
 end
@@ -197,7 +197,7 @@ end LeanVM.Guest.Bridge
             cells, ents, _ = ctxs[k]
             pe = f'Checked.plumbEq{j}'
             if not hp:
-                tbody.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
+                tbody.append(f'kernel_rfl plumbEq{j} : BytecodeLevel.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
             # the callees' names and entries by their link modules' equations, not walking the program to each; a callee
             # and an entry a line, as `trie` writes a node

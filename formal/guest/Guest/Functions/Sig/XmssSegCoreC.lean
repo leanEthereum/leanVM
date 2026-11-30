@@ -21,7 +21,7 @@ public import Guest.Functions.Sig.XmssSegWinSpec
 * `digest_digits`, `layerRoot_decode`, `cellPairVal_cellOf128`: the scheme's side.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -209,4 +209,4 @@ theorem sCore_complete_digits (hW : LxWindowsC) {layer b : Nat} (hl : layer < 2)
     rwa [show 8 + (l - 8) = l by omega] at this
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

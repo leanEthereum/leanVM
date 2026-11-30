@@ -25,7 +25,7 @@ sites, and its callees' frames their headers, arguments and frame pointers (`Fra
 given that the completeness check keeps a path's call sites apart (`SitesApart`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -203,7 +203,7 @@ theorem tailArgs_last {fn : Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : wa
     · have hm : v ∈ args := List.mem_of_getElem? hk
       refine List.mem_flatMap.mpr ⟨if σ cc = 0 then .skip g args else .call g args [], by simp, ?_⟩
       split_ifs <;> simp [Ev.uses, hm]
-  | ret es1 vs1 => exact absurd h1 (B2C.walk_noRet _ hb.2 es1 vs1)
+  | ret es1 vs1 => exact absurd h1 (BytecodeLevel.walk_noRet _ hb.2 es1 vs1)
   | stuck => rw [h1] at hw; simp [Out.seq] at hw
 
 /-- **Every node instance's frame holds what the completeness check reads**, on any memory
@@ -292,4 +292,4 @@ theorem frameHolds_cover (hsa : ∀ j σ es vs, 1 ≤ j → j < nFns → walk σ
     exact (hkid i c kfp hc hkfp).2.2.1 k hk2
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

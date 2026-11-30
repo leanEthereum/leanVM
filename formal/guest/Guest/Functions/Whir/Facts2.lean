@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Whir.Facts
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -25,4 +25,4 @@ set_option maxRecDepth 100000 in
 theorem candB_2_3 : candB 2 3 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

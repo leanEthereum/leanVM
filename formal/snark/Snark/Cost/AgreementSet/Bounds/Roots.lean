@@ -24,10 +24,10 @@ first (`commitsOf_skBodyL`), so at every admissible stack size and rate there ar
 roots, each of height at most the stack tree's and width `32` to `64` (`ladderRootsOk`).
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Verifier
-open LeanVM.Extraction.AS LeanVM.Extraction.Fast LeanVM.Protocol.Compile
+open LeanVM.Extraction.AgreementSet LeanVM.Extraction.Fast LeanVM.Protocol.Compile
 
 public section
 
@@ -238,4 +238,4 @@ theorem rootsOk_bodyCommits {logN ρ : ℕ} (h1 : Whir.minLogStack ≤ logN) (h2
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

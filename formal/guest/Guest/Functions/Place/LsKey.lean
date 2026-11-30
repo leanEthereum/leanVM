@@ -21,11 +21,11 @@ states `(acc, pw)` from `(0, λ²)` (`resW`), its loops placed after it (`lrsLoo
   trees, on every memory holding the buffer and the caller's words.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -162,7 +162,7 @@ theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (h
   have hrqF : FnIs rq (osParams 3) (rqsBody pre yr vo) := ⟨fr, hfr, hpr, hbr⟩
   have hrq : ∀ rd, (∀ t < pre, LoadHolds rd F t (cs t)) → (∀ j < yr, LoadHolds rd T j (cs (pre + j))) →
       ∀ x, coreProgram.Rel rd rq [x, F, T] [rqsW (pre + yr) vo cs x] := fun rd hf hy x ↦
-    ⟨1, (B1.relN_succ_iff_fnSem hfr 0 _ _).mpr (rqs_complete hpre hinv (hpr.trans osParams_three) hbr hf hy)⟩
+    ⟨1, (Functions.relN_succ_iff_fnSem hfr 0 _ _).mpr (rqs_complete hpre hinv (hpr.trans osParams_three) hbr hf hy)⟩
   obtain ⟨m, hm⟩ := res_key (sm := true) (lsumBody_res loop1 loop2 ▸ hsum)
     (ls_pureIn hl1 (lrsLoop1_pure rq loop1) hrqF) List.mem_cons_self
     (ls_pureIn hl2 (lrsLoop2_pure rq loop2) hrqF) List.mem_cons_self
@@ -190,4 +190,4 @@ theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (h
   exact h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

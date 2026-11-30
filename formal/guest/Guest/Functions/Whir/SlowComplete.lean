@@ -17,9 +17,9 @@ factors, on the valuation `rqsSig` (the head's values, then eleven a coordinate,
 its loops and `level_residual_slow` are placed in `Place/LsKey.lean`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -175,4 +175,4 @@ theorem rqs_complete {pre yr vo : ℕ} {f : Fn} (hpre : 1 ≤ pre) (hinv : vanis
   · simp only [List.map_cons, List.map_nil, rqsV, V.n, rqsSig, ↓reduceIte, rqsPr]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

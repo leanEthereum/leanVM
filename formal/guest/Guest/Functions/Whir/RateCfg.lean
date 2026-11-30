@@ -23,9 +23,9 @@ that configuration.
   is `lv`; `dispatch_rate`: a dispatch on it over `(c.lvAt lvl).map f` calls `f lv`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value
 
 @[expose] public section
@@ -130,4 +130,4 @@ theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : 
   · simp only; rw [m1, h0]; rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

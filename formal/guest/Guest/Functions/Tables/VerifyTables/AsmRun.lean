@@ -18,9 +18,9 @@ public import Guest.Functions.Tables.VerifyTables.SpecLayout
 * `vt_tableHeights_eq`: the heights of six row counts are `vtTauList (vtHt rows)`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -65,4 +65,4 @@ theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 2 := by
   rw [LeanVM.Protocol.EndToEnd.Complete.refNConstraints]; rfl
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

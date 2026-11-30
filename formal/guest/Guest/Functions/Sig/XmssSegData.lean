@@ -11,7 +11,7 @@ public import Guest.Pack.main_loop2.Core
 public import Guest.Functions.Sig.XmssSegT
 import Guest.KernelLit
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core
 
@@ -21,4 +21,4 @@ open LeanVM.Guest LeanVM.Guest.Core
 kernel_rfl loop2_split : (Fn.«main_loop2».core).body = l2Pre ++ (xSeg ++ l2Post)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

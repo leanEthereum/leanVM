@@ -18,11 +18,11 @@ import Guest.Data.ValNames.«verify_keccak»
 claim's and the core holds.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.ForwardEval Finset
 
 @[expose] public section
 
@@ -211,4 +211,4 @@ theorem tailL_complete {s T : ℕ} (hs1 : 1 ≤ s) (hT : 19 ≤ T) {cap : List �
   exact ⟨c0, c1, c2, m3, c4, m5, c6, m7, trivial, hn⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

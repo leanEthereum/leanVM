@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.Basic
 
-  The proof machinery of the B1 lemmas of the bus, the tables, the selectors and the placement:
+  The proof machinery of the function-level lemmas of the bus, the tables, the selectors and the placement:
   a function's relation unfolded to its body, bodies read by position, memory runs, and
   `mul_range` loops.
 -/
@@ -13,7 +13,7 @@ public import Guest.BytecodeLevel.KernelList
 import Guest.StmtsAppend
 
 /-!
-# B1 of the bus and the tables: machinery
+# The function level of the bus and the tables: machinery
 
 Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`), beside
 `Functions/Common/Basic` (words, loads, `stmtsEqb`, `setv`):
@@ -25,7 +25,7 @@ Ported from the BLAKE2s-era `B1/Basic` and `B1/Tables/GkrBase` (branch `mumbai`)
 * `tb_loop_sound`: `mul_range` loops.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -95,14 +95,14 @@ list by comparing `n` with its length, a number, instead of dropping its element
 drops within a list by the recursor (`dropR`). -/
 noncomputable def dropFlatL {α : Type} : List ℕ → List (List α) → ℕ → List α
   | len :: lens, l :: ls, n =>
-    bif Nat.blt n len then B2C.dropR l n ++ ls.flatten else dropFlatL lens ls (n - len)
+    bif Nat.blt n len then BytecodeLevel.dropR l n ++ ls.flatten else dropFlatL lens ls (n - len)
   | _, _, _ => []
 
 theorem dropFlatL_eq {α : Type} :
     ∀ (ls : List (List α)) (n : ℕ), dropFlatL (ls.map List.length) ls n = ls.flatten.drop n
   | [], _ => by simp [dropFlatL]
   | l :: ls, n => by
-    simp only [List.map_cons, dropFlatL, B2C.dropR_eq, List.flatten_cons, List.drop_append]
+    simp only [List.map_cons, dropFlatL, BytecodeLevel.dropR_eq, List.flatten_cons, List.drop_append]
     by_cases h : n < l.length
     · simp [Nat.blt_eq.mpr h, Nat.sub_eq_zero_of_le h.le]
     · rw [Nat.not_lt] at h
@@ -295,4 +295,4 @@ theorem tbReadsAt_unique {rd : Reader} {p : E} {l1 l2 : List E} (h1 : ReadsAt rd
   List.ext_getElem hl fun k hk1 hk2 => loadHolds_unique (h1 k hk1) (h2 k hk2)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

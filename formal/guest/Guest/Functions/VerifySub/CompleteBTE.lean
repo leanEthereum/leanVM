@@ -32,9 +32,9 @@ its two inlined grinds' windows, exact on the honest valuation by `gcInlineO_exa
 its buffers `vsSizes` of its bus depth (`vs_allocs_events`, its validity's buffers by `CompleteAtDTBR.monoVB`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -79,7 +79,7 @@ theorem squeeze_exactFree : ∀ n ∈ squeezeNames, ExactFreeG n := by
 `gcInlineO_vals_of_good`), every atom of the expansion is exact, its two hints the word's windows. -/
 theorem gcInlineO_exact_of_good {rd : Reader} {S : List Atom} {wo : ℕ → E} {σ : Val} {b o off : ℕ}
     (hb : b ∈ grindBitsDeployed) {w tabs : V} (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineOT b o off w tabs, Fwd.GoodS rd S wo σ s)
+    (hg : ∀ s ∈ gcInlineOT b o off w tabs, ForwardEval.GoodS rd S wo σ s)
     (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
@@ -335,7 +335,7 @@ theorem namedP_every {Q : Tree → Prop} : ∀ (ns : List FnId) (Bs : List ℕ) 
   | _ :: _, _ :: _, [], _, _, hT, _, _ => by simp [namedP] at hT
 
 /-- **A node's valid trees satisfy the predicate**, from their validity and buffers. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoVB {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}
+theorem _root_.LeanVM.Guest.Functions.CompleteAtDTBR.monoVB {k : ℕ} {f : FnId} {Lin : Main.Layout} {args : List E}
     {Out : List E → Main.Layout → Prop} {T T' : Reader → Tree → Prop} {B B' : ℕ}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd t rets, t.Valid coreProgram rd args rets → t.BufsOk coreProgram → T rd t → T' rd t) :
@@ -420,4 +420,4 @@ theorem verify_sub_completeBTGE {bytecode : List K} (hbl : bytecode.length = 2 ^
   exact vsNames_kidQ W Bvk S.μs S.rate (S.d - 20) _ _ _ rd T hT k hTt
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

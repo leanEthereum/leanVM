@@ -20,9 +20,9 @@ shapes meet `rqs_sound`'s and `lrs_sound`'s conditions (`lrsTable_shapes`, `rqsT
 the kernel).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -47,7 +47,7 @@ theorem rqsTable_sound {rd : Reader} {e : FnId × ℕ × ℕ × ℕ} (he : e ∈
   cases d with
   | zero => exact h.elim
   | succ d =>
-    rw [B1.relN_succ_iff_fnSem hfn] at h
+    rw [Functions.relN_succ_iff_fnSem hfn] at h
     have := rqs_sound hpre hinv (hp.trans osParams_three) hb h hf hy
     simpa using this
 
@@ -64,7 +64,7 @@ theorem lrsTable_sound (rd : Reader) {e : FnId × ℕ × ℕ × ℕ × FnId × F
   cases d with
   | zero => exact hd.elim
   | succ d =>
-    rw [B1.relN_succ_iff_fnSem hfo] at hd
+    rw [Functions.relN_succ_iff_fnSem hfo] at hd
     refine lrs_sound hpo hbo hd fun r hs ↦ ?_
     have hR : RqOk (coreProgram.Rel rd) e.2.2.2.2.2.2.2 (e.2.1 + e.2.2.1) e.2.2.2.1 (a.getD 1 0) (a.getD 2 0) cs :=
       fun x w ⟨d', hw⟩ ↦ rqsTable_sound hrq hf hy d' x w hw
@@ -74,4 +74,4 @@ theorem lrsTable_sound (rd : Reader) {e : FnId × ℕ × ℕ × ℕ × FnId × F
     simpa using this
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

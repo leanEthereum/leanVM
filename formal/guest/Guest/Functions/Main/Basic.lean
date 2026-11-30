@@ -21,11 +21,11 @@ public import Guest.Functions.Digest.Steps
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -176,4 +176,4 @@ theorem flatMap_slots {α : Type} (f : E → E → E → E → α) (bytes : α �
     congr 1
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

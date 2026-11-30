@@ -30,8 +30,8 @@ import Guest.Data.ValNames.«da_verify»
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.Core LeanVM.Guest.B1
-open LeanVM.Guest.B1.Da LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Fast LeanVM.Guest.Core LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.Da LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -117,7 +117,7 @@ theorem dvWitND_tables : dvWitND discreteLogTables = dvWitN := by
   unfold dvWitN dvSymsPNAt dvSymsPN dvRows
   rw [gLogD_tables, daRowCount_eq]
 
-cost_compile cellSymsOfC := LeanVM.Guest.B1.Da.cellSymsOf
+cost_compile cellSymsOfC := LeanVM.Guest.Functions.Da.cellSymsOf
 cost_compile dvBlobLWC := dvBlobLW
 cost_compile dvBlobBaseC := dvBlobBase
 cost_compile dvCellVWC := dvCellVW

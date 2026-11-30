@@ -20,10 +20,10 @@ public import Guest.Budget.BoundedR
   trees of `TA rd`, its positions' by one of `TS rd`, its calls after them by trees of `TB l rd`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -227,4 +227,4 @@ theorem os_levels_kidsBT (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ 
         exact this) hR (fun l h1 h2 => hRW l (by omega) (by simp; omega))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Terminal.InterfaceP
 
-  B1 of `check_opening_terminal`: the stacked opening's transparent weight, what `verify_sub`
+  The function level of `check_opening_terminal`: the stacked opening's transparent weight, what `verify_sub`
   hands the terminal, and the statement of its soundness.
 -/
 
@@ -46,9 +46,9 @@ point's length at `CLAIM_KAPPA_SRC`, `CLAIM_KAPPA_ADJ` (`Tables.claimKappaSrc`,
 * `check_opening_terminal_Spec`: under `TermPre`, the relation gives the terminal check.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -110,7 +110,7 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
       bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = 6 ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧
       glm = gen ^ layout.logMemory ∧ gtau = gen ^ τ ∧
-      LeanVM.Guest.B1.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
+      LeanVM.Guest.Functions.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
       Tables.GTabsAt rd (gsq * gen ^ 34) ∧ lamCl = lam ∧
       out.column = qkeccak ∧ out.point.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv out.point ∧
       ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd (zv * gen ^ qkeccakVarsCap) ringPoint ∧
@@ -136,4 +136,4 @@ def check_opening_terminal_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ args rets, P.Rel rd fn_idx% «check_opening_terminal» args rets → MeaningTerminal rd args rets
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

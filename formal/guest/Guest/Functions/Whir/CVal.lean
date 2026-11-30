@@ -18,9 +18,9 @@ values `f` on `[k, k')` make every valuation agreeing with `σ` below `k` and wi
 valuation the first leaves (`fill`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -102,4 +102,4 @@ theorem BlkF.congr {σ : Val} {k k' : ℕ} {f g : ℕ → E} {ss : List Stmt} {O
 def Stable (k' : ℕ) (Out : Val → Prop) : Prop := ∀ σ σ', Out σ → AgreeBelow k' σ σ' → Out σ'
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -18,9 +18,9 @@ in order. `*_calls`: the blocks without calls (atoms, `level_rate`'s `match`es) 
 statements of the others.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -152,4 +152,4 @@ theorem osRun_vals {σ : Val} {r n : ℕ} {rets : List E} (hl : rets.length = n)
   rw [h j h1, List.getD_eq_getElem _ _ h2]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

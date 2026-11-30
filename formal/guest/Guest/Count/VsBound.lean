@@ -17,7 +17,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -36,33 +36,33 @@ kernel_lit fsRst : ℕ := fsFast fn_idx% «ring_switch_target»
 kernel_lit fsCp : ℕ := fsFast fn_idx% «certify_placement»
 kernel_lit fsL16 : ℕ := fsFast fn_idx% «log2_ceil_in_the_exponent__L16_L34»
 
-theorem vs_frames : B2C.fs fn_idx% «verify_sub» = fsVs ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
-    B2C.fs fn_idx% «assert_small_g_power» = fsAsg ∧ B2C.fs fn_idx% «ring_switch_target» = fsRst ∧
-    B2C.fs fn_idx% «certify_placement» = fsCp ∧ B2C.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
+theorem vs_frames : BytecodeLevel.fs fn_idx% «verify_sub» = fsVs ∧ BytecodeLevel.fs fn_idx% «log2_ceil_in_the_exponent__L0_L34» = fsL0 ∧
+    BytecodeLevel.fs fn_idx% «assert_small_g_power» = fsAsg ∧ BytecodeLevel.fs fn_idx% «ring_switch_target» = fsRst ∧
+    BytecodeLevel.fs fn_idx% «certify_placement» = fsCp ∧ BytecodeLevel.fs fn_idx% «log2_ceil_in_the_exponent__L16_L34» = fsL16 := by
   rw [← fsVs_eq, ← fsL0_eq, ← fsAsg_eq, ← fsRst_eq, ← fsCp_eq, ← fsL16_eq, fsFast_eq]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- The statically bounded callees' words: the opening message, the squeeze dispatch's largest
 arm. -/
 kernel_lit wOm : ℕ := wSBFast fn_idx% «opening_message__L1_L1»
-kernel_lit wSq : ℕ := B1.VerifySub.armMax wSBFast B1.VerifySub.squeezeNames
+kernel_lit wSq : ℕ := Functions.VerifySub.armMax wSBFast Functions.VerifySub.squeezeNames
 
 theorem vs_static : wSB fn_idx% «opening_message__L1_L1» = wOm ∧
-    B1.VerifySub.armMax wSB B1.VerifySub.squeezeNames = wSq := by
+    Functions.VerifySub.armMax wSB Functions.VerifySub.squeezeNames = wSq := by
   rw [← wOm_eq, ← wSq_eq, wSBFast_eq]
   exact ⟨rfl, rfl⟩
 
 /-- The bus grind dispatch's largest arm. -/
-kernel_lit busGrindMaxV : ℕ := B1.VerifySub.busGrindMax fsFast
+kernel_lit busGrindMaxV : ℕ := Functions.VerifySub.busGrindMax fsFast
 
-theorem busGrindMax_eq : B1.VerifySub.busGrindMax B2C.fs = busGrindMaxV := by
+theorem busGrindMax_eq : Functions.VerifySub.busGrindMax BytecodeLevel.fs = busGrindMaxV := by
   rw [← busGrindMaxV_eq, fsFast_eq]
 
 /-- **`verify_sub`'s words per child but `open_stacked`'s**: its frame and buffers, and its
-callees' bounds in call order (`B1.VerifySub.vsBsWith`). -/
+callees' bounds in call order (`Functions.VerifySub.vsBsWith`). -/
 kernel_lit vsFixed : ℕ :=
-  fsVs + B1.VerifySub.vsOwnBufs + (vsBg + vsBg + (fsL0 + 2 * fsAsg) + (fsCp + B1.Tables.cpSizes.sum) + (fsL16 + 2 * fsAsg) +
-    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vkBoundV + (fsRst + B1.VerifySub.rstBufs + vsWords.B14) +
+  fsVs + Functions.VerifySub.vsOwnBufs + (vsBg + vsBg + (fsL0 + 2 * fsAsg) + (fsCp + Functions.Tables.cpSizes.sum) + (fsL16 + 2 * fsAsg) +
+    wSq + wOm + busGrindMaxV + vbgMaxV + vtMaxV + vkBoundV + (fsRst + Functions.VerifySub.rstBufs + vsWords.B14) +
     termBoundV)
 
 /-- The bound's sum regrouped, over variables: regrouped at the callees' literal bounds, the kernel
@@ -78,8 +78,8 @@ private theorem vsSum_eq (s0 s1 bg l0 asg cp c l16 sq om bus vbg vt vk rst rb b1
 /-- **`verify_sub`'s words for a child of stack log `μ`** at the deployed instance: `vsFixed` and
 `open_stacked` at the arm (`osC`), whatever the rate. -/
 theorem vsBoundAt_eq (μ r : ℕ) :
-    B1.VerifySub.vsBoundAt vsWordsOs B1.VerifySub.vkBound μ r = vsFixed + osC (μ - 20) := by
-  rewrite [B1.VerifySub.vsBoundAt.eq_1, B1.VerifySub.vsBsAt.eq_1, B1.VerifySub.vsBsWith.eq_1,
+    Functions.VerifySub.vsBoundAt vsWordsOs Functions.VerifySub.vkBound μ r = vsFixed + osC (μ - 20) := by
+  rewrite [Functions.VerifySub.vsBoundAt.eq_1, Functions.VerifySub.vsBsAt.eq_1, Functions.VerifySub.vsBsWith.eq_1,
     show vsWordsOs.Bnd = wSBos from rfl, osBosAt_eq,
     show vsWordsOs.toVsWords = vsWords from rfl, vbgMax_eq, vtMax_eq, bg_eq,
     vkBound_eq, termBound_eq, show vsWords.Kst = wSB from rfl, ← vsFixed_eq]

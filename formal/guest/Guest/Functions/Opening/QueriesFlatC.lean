@@ -20,7 +20,7 @@ a call. `holdsList_flatC`: such a block holds exactly when every statement does 
 holds in the call relation `C`), then `next`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -128,4 +128,4 @@ theorem FlatBodyC.monoC {C C' : CallRel} (hC : CallRel.Le C C') {params : List V
   let ⟨σ, hp, hA⟩ := h; ⟨σ, hp, hA.monoC hC⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

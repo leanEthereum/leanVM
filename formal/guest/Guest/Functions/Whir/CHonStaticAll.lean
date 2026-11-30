@@ -11,7 +11,7 @@ public import Guest.Functions.Whir.CHonStatic1
 public import Guest.Functions.Whir.CHonStatic2
 public import Guest.Functions.Whir.CHonStatic3
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -64,4 +64,4 @@ theorem honStatic_all (m ri : ℕ) (hm : m < 11) (hr : ri < 4) : HonStatic (osCf
   · exact honStatic_10_3
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

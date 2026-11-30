@@ -19,7 +19,7 @@ The definitions of `Digest/Loops.lean` (`rcBoundOk`, `rcConstOk`, `splitLoopF`, 
 proofs evaluate these checks, so they build beside the claim lists'.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -68,4 +68,4 @@ def loopPre (fn : Fn) : List Stmt := ((splitLoopF fn.body).map (·.1)).getD []
 theorem word_g1 : word 2 0 = gen ^ 1 := by rw [word_gen, pow_one]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

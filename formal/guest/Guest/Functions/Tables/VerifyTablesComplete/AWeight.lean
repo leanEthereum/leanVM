@@ -29,11 +29,11 @@ are `vtKidW`, the shared tables' within `Wss` on every run length `g^n`, `n < 64
 `Kw i`. `verify_tables_completeAtTBWR`, `verify_tables_completeAtTBWR'`: by a tree within those weights, by a node whose valuation is the honest one at its own buffers, which the memory holds (`vtQn`: the group order's pointer, the round count), for what it pops.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -468,4 +468,4 @@ theorem verify_tables_completeAtTBWR' {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest
       let ⟨σ, ks, e, hq, _⟩ := ht; ⟨σ, ks, e, hq.2⟩⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

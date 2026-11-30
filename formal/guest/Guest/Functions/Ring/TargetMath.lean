@@ -21,7 +21,7 @@ so the result is `Σ_i x^i Φ(s_i)`, the statement's `ringTarget` (`Ring.ringTar
 `guest_target_eq`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Ring Finset
 
@@ -106,4 +106,4 @@ theorem guest_target_eq (s : Fin 64 → E) (f g' : Fin 8 → E) :
   linear_combination (f p * frobPsi g' (s i) ^ N * genE ^ (i : ℕ)) * hp
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

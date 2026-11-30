@@ -29,7 +29,7 @@ leaves the challenge ground (`RunsToG`), which the next sample returns (`runsFro
 caller checks the proof of work (`grind_check` on cell `1`, `grindOk_iff`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -90,4 +90,4 @@ def squeeze_point_from_SpecP (P : Program) : Prop :=
     P.Rel rd (spfName n) args rets ↔ MeaningSqueezePointFrom n rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

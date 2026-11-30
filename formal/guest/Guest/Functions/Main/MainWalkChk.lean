@@ -19,9 +19,9 @@ Every block of `main`'s body is straight (atoms, calls, conditional calls); the 
 are the guarded loops; the blocks' `HeapBuf` hints, frames and loads are the listed ones.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -99,13 +99,13 @@ theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
   decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = (List.range 256).map (fun v => (.n (val% «main» "byte_bits"), v)) ∧
-    mDa.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
-    mDaZ.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
-    mMid.filterMap B1.Stmt.loadS = [(.n (val% «main» "written"), 0), (.n (val% «main» "s57#0"), 0)] ∧
-    mLeaf.filterMap B1.Stmt.loadS = (List.range 24).map (fun k => (.n (val% «main» "defer_stmt"), k)) ∧
-    mAgg.filterMap B1.Stmt.loadS = [] ∧
-    mPost.filterMap B1.Stmt.loadS = [(.n (val% «main» "da"), 0), (.n (val% «main» "da"), 1), (.n (val% «main» "s66#0"), 0), (.n (val% «main» "s67#0"), 0)] := by
+theorem mBlocks_loads : mPre.filterMap Functions.Stmt.loadS = (List.range 256).map (fun v => (.n (val% «main» "byte_bits"), v)) ∧
+    mDa.filterMap Functions.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
+    mDaZ.filterMap Functions.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
+    mMid.filterMap Functions.Stmt.loadS = [(.n (val% «main» "written"), 0), (.n (val% «main» "s57#0"), 0)] ∧
+    mLeaf.filterMap Functions.Stmt.loadS = (List.range 24).map (fun k => (.n (val% «main» "defer_stmt"), k)) ∧
+    mAgg.filterMap Functions.Stmt.loadS = [] ∧
+    mPost.filterMap Functions.Stmt.loadS = [(.n (val% «main» "da"), 0), (.n (val% «main» "da"), 1), (.n (val% «main» "s66#0"), 0), (.n (val% «main» "s67#0"), 0)] := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -113,4 +113,4 @@ theorem main_loop : coreProgram.loop fn_idx% «main» = false := by
   rw [Program.loop_of_find? find_main]; decide +kernel
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Common.Basic
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -20,4 +20,4 @@ def MeaningIsZero : List E → List E → Prop
   | _, _ => False
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

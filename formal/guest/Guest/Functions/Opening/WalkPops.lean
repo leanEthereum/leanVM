@@ -20,7 +20,7 @@ import Guest.StmtsAppend
 * `WD.wpPops w`: the sibling cells `w.pc` of an honest walk, one `merkle_children` entry.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -146,4 +146,4 @@ variable {w} {ch kN pr : ℕ} {bp cap flags : V}
 end WD
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

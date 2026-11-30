@@ -22,28 +22,28 @@ namespace LeanVM.Guest.Count
 
 @[expose] public section
 
-theorem vbgWordsMax_eq : B1.Tables.vbgMax B2C.fs vbgWords = vbgMaxV := by
-  unfold B1.Tables.vbgMax
+theorem vbgWordsMax_eq : Functions.Tables.vbgMax BytecodeLevel.fs vbgWords = vbgMaxV := by
+  unfold Functions.Tables.vbgMax
   rw [← vbgMaxV_eq, fsFast_eq, wSKFast_eq]; rfl
 
-theorem vbgMax_eq : B1.Tables.vbgMax B2C.fs vsWords.vbg = vbgMaxV := vbgWordsMax_eq
+theorem vbgMax_eq : Functions.Tables.vbgMax BytecodeLevel.fs vsWords.vbg = vbgMaxV := vbgWordsMax_eq
 
-theorem vtWordsMax_eq : B1.Tables.vtMax B2C.fs vtWords = vtMaxV := by
-  unfold B1.Tables.vtMax
+theorem vtWordsMax_eq : Functions.Tables.vtMax BytecodeLevel.fs vtWords = vtMaxV := by
+  unfold Functions.Tables.vtMax
   rw [← vtMaxV_eq, fsFast_eq, wSBFast_eq, wSKFast_eq]; dsimp only [vtWords, kSp]
 
-theorem vtMax_eq : B1.Tables.vtMax B2C.fs vsWords.vt = vtMaxV := vtWordsMax_eq
+theorem vtMax_eq : Functions.Tables.vtMax BytecodeLevel.fs vsWords.vt = vtMaxV := vtWordsMax_eq
 
 /-- `verify_keccak`'s bound. -/
-kernel_lit vkBoundV : ℕ := B1.VerifySub.vkBound
+kernel_lit vkBoundV : ℕ := Functions.VerifySub.vkBound
 
-theorem vkBound_eq : B1.VerifySub.vkBound = vkBoundV := vkBoundV_eq
+theorem vkBound_eq : Functions.VerifySub.vkBound = vkBoundV := vkBoundV_eq
 
 /-- The terminal's bound, at the lookups by index. -/
 kernel_lit termBoundV : ℕ :=
-  B1.VerifySub.termBound fsFast vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs
+  Functions.VerifySub.termBound fsFast vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs
 
-theorem termBound_eq : B1.VerifySub.termBound B2C.fs vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs =
+theorem termBound_eq : Functions.VerifySub.termBound BytecodeLevel.fs vsWords.Beqc vsWords.K15 vsWords.Bcs vsWords.Brs =
     termBoundV := by
   rw [← termBoundV_eq, fsFast_eq]
 

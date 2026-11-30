@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.InterfaceP
 
-  B1 of `verify_tables` and `padding_weight`: the specification's programs `verify_tables` runs
+  The function level of `verify_tables` and `padding_weight`: the specification's programs `verify_tables` runs
   (`busRest`, `tablesSeg`), the layout of the announced sizes (`layoutOf`), what it hands
   `check_opening_terminal` (`TCtx`), and the statements of their relations.
 -/
@@ -46,7 +46,7 @@ returned, the point left at `bc_point`: the deferred claim `verify_sub` exports.
   relation gives `TablesOut`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -283,4 +283,4 @@ def verify_tables_SpecP (P : Program) (bytecode : List K) (rd : Reader) : Prop :
       TablesOut bytecode pi logMem weights point values rd args rets
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -19,14 +19,14 @@ public import Guest.Data.NameStrings
 
 `krIn J` is the set of the core functions of indices `J`. `krClosedAt J C i` checks that the calls
 of function `i` are the functions of indices `C i`, all in `J`; `krRatioAt A i` that function `i`
-has at most `A op / 1000` of `op`'s instructions (`B2C.pathMax`) per frame word (`B2C.fs`), read
+has at most `A op / 1000` of `op`'s instructions (`BytecodeLevel.pathMax`) per frame word (`BytecodeLevel.fs`), read
 from the compiled data by index. Both are decided over `J`, by index. `kr_weight`: then every valid tree of a function of `J` counts at most `A op / 1000` of
 `op`'s instructions per word it allocates.
 -/
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

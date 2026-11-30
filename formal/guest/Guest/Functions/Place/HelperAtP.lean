@@ -18,10 +18,10 @@ public import Guest.Functions.Main.CompleteP
 * `kidsFromInP_of_kidsEP`: callees each `CompleteAtEP` at `ns k` words, placed in sequence (`KidsFromInP`), their total `kidsN`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -157,4 +157,4 @@ theorem kidsFromInP_of_kidsEP (κ : ℕ) (ns : Kid → ℕ) : ∀ (ks : List Kid
   | [], _ :: _, h, _ | _ :: _, [], h, _ => h.elim
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -30,14 +30,14 @@ buffer read off the first callee's result, `outB`), the column offsets on `zs`
 within `vecB fs SK`, returning `vecOut z`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepOut flatCalls)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
@@ -208,7 +208,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}
     have haq : (bz + 14, aboveCells) ∈ bufL bz [14, 14] [zsCells z, aboveCells] :=
       List.mem_cons_of_mem _ List.mem_cons_self
     match outs, ho with
-    | [], _ => simp [kidsAt, B1.Kid.lins] at hq
+    | [], _ => simp [kidsAt, Functions.Kid.lins] at hq
     | o1 :: os, ho =>
       have hf := outB_spec (P := fun b rets Lo => rets = [gen ^ b] ∧ (b, facCells (zsVal z) 13 7) ∈ Lo)
         (o := o1) (ho.1 rfl)
@@ -219,7 +219,7 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}
       have hq' : q = (bz, zsCells z) ∨ q = (bz + 14, aboveCells) ∨
           q = (vecBf z [o1], facCells (zsVal z) 13 7) := by
         rcases os with _ | ⟨o2, _ | ⟨o3, _ | ⟨o4, os⟩⟩⟩ <;>
-          simp [kidsAt, B1.Kid.lins, vecKids] at hq <;> tauto
+          simp [kidsAt, Functions.Kid.lins, vecKids] at hq <;> tauto
       rcases hq' with rfl | rfl | rfl
       · exact hB _ hzq
       · exact hB _ haq
@@ -288,4 +288,4 @@ theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}
           rw [s16]; exact limb0_gen_pow_mul _ _
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

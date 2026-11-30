@@ -31,7 +31,7 @@ before; `out` the last output run if it exists already, else it is fresh after t
 inputs.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -227,4 +227,4 @@ theorem k64_eq (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) :
   rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

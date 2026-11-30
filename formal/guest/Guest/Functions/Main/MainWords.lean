@@ -27,11 +27,11 @@ children's loop, linear in the children and their claims). `mainWords`: the budg
 `Bmain_le`: `Bmain` at `0` within it. The constants are `WordsDefs.lean`'s.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (Kid kidsBoundL)
+open LeanVM.Guest.Functions (Kid kidsBoundL)
 
 @[expose] public section
 
@@ -96,10 +96,10 @@ theorem div136_mul_le (n K : ℕ) : n / 136 * K ≤ n * ((K + 135) / 136) := by
     _ = n / 136 * 136 * ((K + 135) / 136) := by ring
     _ ≤ n * ((K + 135) / 136) := Nat.mul_le_mul_right _ h2
 
-theorem clB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (n : ℕ) : B1.Digest.clB fs SB SK n ≤ clC fs SB + n * clS fs SK := by
+theorem clB_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (n : ℕ) : Functions.Digest.clB fs SB SK n ≤ clC fs SB + n * clS fs SK := by
   have t0 := htk fn_idx% «claim_list_chain_loop0»
   have t1 := htk fn_idx% «claim_list_chain_loop1»
-  unfold B1.Digest.clB B1.Digest.chB clC clS
+  unfold Functions.Digest.clB Functions.Digest.chB clC clS
   generalize iterK fs SK fn_idx% «claim_list_chain_loop0» = k15
   generalize iterK fs SK fn_idx% «claim_list_chain_loop1» = k16
   split
@@ -158,44 +158,44 @@ theorem nameSum_getD {names : List FnId} {k : ℕ} (hk : k < 17) (hl : k < names
   rw [hg]
   exact h1
 
-theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) : B1.Digest.ccBM fs SB mono n ≤ ccC fs SB + n * ccS fs := by
-  unfold B1.Digest.ccBM ccC ccS
+theorem ccBM_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (mono : Bool) (n : ℕ) : Functions.Digest.ccBM fs SB mono n ≤ ccC fs SB + n * ccS fs := by
+  unfold Functions.Digest.ccBM ccC ccS
   split
   · omega
   · cases mono
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      unfold B1.Digest.anyB
+      unfold Functions.Digest.anyB
       have hw := walkB_le n (fs fn_idx% «child_claim_list_any») 13 (fs fn_idx% «child_claim_list_any_loop0»)
         (fs fn_idx% «child_claim_list_any_loop1») (fs (tailKey fn_idx% «child_claim_list_any_loop0»))
-        (fs (tailKey fn_idx% «child_claim_list_any_loop1»)) (fs (B1.Digest.cclNames.getD (n % 17) 0)) (by omega)
+        (fs (tailKey fn_idx% «child_claim_list_any_loop1»)) (fs (Functions.Digest.cclNames.getD (n % 17) 0)) (by omega)
         (htk _) (htk _)
-      have hS := nameSum_getD fs (names := B1.Digest.cclNames) (k := n % 17) (Nat.mod_lt _ (by omega))
-        (by simp [B1.Digest.cclNames]; omega)
+      have hS := nameSum_getD fs (names := Functions.Digest.cclNames) (k := n % 17) (Nat.mod_lt _ (by omega))
+        (by simp [Functions.Digest.cclNames]; omega)
       have hm := walkS_mono (n := n) (le_max_left (fs fn_idx% «child_claim_list_any_loop0»)
         (fs fn_idx% «child_claim_list_mono_loop0»)) (le_max_left (fs fn_idx% «child_claim_list_any_loop1»)
         (fs fn_idx% «child_claim_list_mono_loop1»))
       have := le_max_left (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
       have := le_max_left (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0»)
       have := le_max_left (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1»)
-      have := le_max_left (nameSum (fun g => fs g) B1.Digest.cclNames 17)
-        (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+      have := le_max_left (nameSum (fun g => fs g) Functions.Digest.cclNames 17)
+        (nameSum (fun g => fs g) Functions.Digest.mlNames 17)
       omega
     · simp only [↓reduceIte]
-      unfold B1.Digest.monoB
+      unfold Functions.Digest.monoB
       have hw := walkB_le n (fs fn_idx% «child_claim_list_mono») 15 (fs fn_idx% «child_claim_list_mono_loop0»)
         (fs fn_idx% «child_claim_list_mono_loop1») (fs (tailKey fn_idx% «child_claim_list_mono_loop0»))
-        (fs (tailKey fn_idx% «child_claim_list_mono_loop1»)) (fs (B1.Digest.mlNames.getD (n % 17) 0)) le_rfl
+        (fs (tailKey fn_idx% «child_claim_list_mono_loop1»)) (fs (Functions.Digest.mlNames.getD (n % 17) 0)) le_rfl
         (htk _) (htk _)
-      have hS := nameSum_getD fs (names := B1.Digest.mlNames) (k := n % 17) (Nat.mod_lt _ (by omega))
-        (by simp [B1.Digest.mlNames]; omega)
+      have hS := nameSum_getD fs (names := Functions.Digest.mlNames) (k := n % 17) (Nat.mod_lt _ (by omega))
+        (by simp [Functions.Digest.mlNames]; omega)
       have hm := walkS_mono (n := n) (le_max_right (fs fn_idx% «child_claim_list_any_loop0»)
         (fs fn_idx% «child_claim_list_mono_loop0»)) (le_max_right (fs fn_idx% «child_claim_list_any_loop1»)
         (fs fn_idx% «child_claim_list_mono_loop1»))
       have := le_max_right (fs fn_idx% «child_claim_list_any») (fs fn_idx% «child_claim_list_mono»)
       have := le_max_right (fs fn_idx% «child_claim_list_any_loop0») (fs fn_idx% «child_claim_list_mono_loop0»)
       have := le_max_right (fs fn_idx% «child_claim_list_any_loop1») (fs fn_idx% «child_claim_list_mono_loop1»)
-      have := le_max_right (nameSum (fun g => fs g) B1.Digest.cclNames 17)
-        (nameSum (fun g => fs g) B1.Digest.mlNames 17)
+      have := le_max_right (nameSum (fun g => fs g) Functions.Digest.cclNames 17)
+        (nameSum (fun g => fs g) Functions.Digest.mlNames 17)
       omega
 
 /-! ## The children's loop -/
@@ -231,16 +231,16 @@ theorem kid_counts (w : NodeWitness) (c : ℕ) : hEx w c + hEs w c =
 `Bv c`, and a slope per child's claim. -/
 theorem l5B_le (htk : ∀ f, fs (tailKey f) ≤ fs f) (Bv : ℕ → ℕ) {s : NodeStatement} {w : NodeWitness}
     (hnc : w.children.length ≠ 0) :
-    l5B fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
+    l5B fs SB (fun c => Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es)
       Bv w ≤ l5A0 fs + w.children.length * l5A1 fs SB +
         ∑ c ∈ Finset.range w.children.length, Bv c + l5A2 fs * (End.work s w).childClaims := by
   unfold l5B
-  have h := l5Chain_le fs (fun c => l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-    (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c)) (w.children.length - 1) 0
+  have h := l5Chain_le fs (fun c => l5K SB (Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+    (Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c)) (w.children.length - 1) 0
   rw [show w.children.length - 1 + 1 = w.children.length by omega] at h
-  have hK : ∀ c, l5K SB (B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c) ≤ ((l5A1 fs SB - fs fn_idx% «main_loop4» + Bv c) + l5A2 fs * (hEx w c + hEs w c)) := by
+  have hK : ∀ c, l5K SB (Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (Bv c) ≤ ((l5A1 fs SB - fs fn_idx% «main_loop4» + Bv c) + l5A2 fs * (hEx w c + hEs w c)) := by
     intro c
     have h1 := ccBM_le fs SB htk (hMonoX s w c) (hKid s w c).ex
     have h2 := ccBM_le fs SB htk (hMonoS s w c) (hKid s w c).es
@@ -324,7 +324,7 @@ theorem sum_childBv (Bvf : ℕ → ℕ → ℕ) (s : NodeStatement) (w : NodeWit
 and each callee's frame and bound, child `c`'s `verify_sub` within `Bvf` at its announced stack log
 and rate. -/
 def mainWords (Bvf : ℕ → ℕ → ℕ) : End.Linear where
-  base := fs fn_idx% «main» + 283 + fs fn_idx% «exponent_tables» + lit% B1.expTabN + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
+  base := fs fn_idx% «main» + 283 + fs fn_idx% «exponent_tables» + lit% Functions.expTabN + 2 * (clC fs SB + fs fn_idx% «claim_list_digest») +
     fs fn_idx% «main_loop0» + fs fn_idx% «main_loop1» +
     fs fn_idx% «main_loop2» + fs fn_idx% «main_loop3» + (l5A0 fs + fs fn_idx% «main_loop4») + (agA0 fs SB + fs
         fn_idx% «aggregate_claims») + SB fn_idx% «statement_digest» +
@@ -392,7 +392,7 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have hK := kidsBoundL_mKids fs SB SK htk (hm fs 0 seed s w) (hLmain fs 0 seed s w)
     (mainBsH fs SB SK (childBv Bvf w) s w)
   have hB : Bmain fs SB SK (childBv Bvf w) 0 seed s w = fs fn_idx% «main» + (mSizes (hData seed s w)).sum +
-      (fs fn_idx% «exponent_tables» + lit% B1.expTabN + kidsBoundL fs (mKids (hm fs 0 seed s w) (hLmain fs 0 seed s w))
+      (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + kidsBoundL fs (mKids (hm fs 0 seed s w) (hLmain fs 0 seed s w))
         (mBs fs SB SK (hm fs 0 seed s w) (mainBsH fs SB SK (childBv Bvf w) s w))) := rfl
   generalize kidsBoundL fs (mKids (hm fs 0 seed s w) (hLmain fs 0 seed s w))
     (mBs fs SB SK (hm fs 0 seed s w) (mainBsH fs SB SK (childBv Bvf w) s w)) = KB at hK hB
@@ -407,14 +407,14 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
   have e3 : (hm fs 0 seed s w).nrx = (End.work s w).rawXmss := rfl
   have e4 : (hm fs 0 seed s w).nrs = (End.work s w).rawSphincs := rfl
   have e6 : w.children.length = (End.work s w).children := rfl
-  have e7 : (mainBsH fs SB SK (childBv Bvf w) s w).Bx = B1.Digest.clB fs SB SK s.claims.xmss.length := rfl
-  have e8 : (mainBsH fs SB SK (childBv Bvf w) s w).Bs = B1.Digest.clB fs SB SK s.claims.sphincs.length :=
+  have e7 : (mainBsH fs SB SK (childBv Bvf w) s w).Bx = Functions.Digest.clB fs SB SK s.claims.xmss.length := rfl
+  have e8 : (mainBsH fs SB SK (childBv Bvf w) s w).Bs = Functions.Digest.clB fs SB SK s.claims.sphincs.length :=
     rfl
   have e9 : (mainBsH fs SB SK (childBv Bvf w) s w).Bd = hDvB fs SB SK w := rfl
   have e10 : (mainBsH fs SB SK (childBv Bvf w) s w).Ba = aggB fs SB SK w.children.length := rfl
   have e11 : (mainBsH fs SB SK (childBv Bvf w) s w).B5 = l5B fs SB
-      (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (childBv Bvf w) w := rfl
+      (fun c => Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) (childBv Bvf w) w := rfl
   rw [e1, e2, e3, e4, e7, e8, e9, e10, e11] at hK
   rw [hcov'] at c1 c2 ⊢
   rw [e6]
@@ -466,4 +466,4 @@ theorem Bmain_le (Bvf : ℕ → ℕ → ℕ) (htk : ∀ f, fs (tailKey f) ≤ fs
       omega
     · omega
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

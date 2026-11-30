@@ -19,7 +19,7 @@ public import Guest.Functions.Sig.WotsGroup
 * `sLoad`, `gLoadD`: a group's digits and starts loaded.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -247,4 +247,4 @@ theorem gLoadD_spec (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V)
     exact sLoad_at _ vals σ n (fun a c h1 h2 => grpPos_ne hk h1 h2) t ht
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

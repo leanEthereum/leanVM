@@ -16,7 +16,7 @@ public import Guest.BytecodeLevel.KFacts
 # The guest's hint-only cells
 
 `refExtra f` is function `f`'s hint-only cells, its alignment's (`Bridge.extraOf`). An instance's
-frame cells (`B2C.C`) are its temporaries' and named values' certificate cells, its frame runs'
+frame cells (`BytecodeLevel.C`) are its temporaries' and named values' certificate cells, its frame runs'
 cells, its fixed cells, call sites' and table jumps' cells (`Bridge.plumbCells`), its chained
 `match`es' targets and, in `main`, the jump table (`cells_static`). `extraOk j`, checked by the
 kernel for every function (`extraOk_all`): a function with hint-only cells is not `main`, has no
@@ -27,7 +27,7 @@ are fresh (`extraFresh_guest`) and name one value (`extraUses_guest`).
 
 namespace LeanVM.Guest.Memory
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

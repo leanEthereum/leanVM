@@ -31,8 +31,8 @@ three words on (`l10_next`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.BytecodeLevel (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -94,10 +94,10 @@ theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
     simp only [Atom.Holds] at m6 m7 m8 m9 m10 l11 c51 m52 l13
     have e10 : σ (.n 10) = σ (.n 2) * σ (.n 0) ^ 7 := by rw [m10, m9, m8, m7, m6]; ring
     rw [e10] at l11 l13
-    obtain rfl := LeanVM.Guest.B1.loadHolds_unique l11 h0
+    obtain rfl := LeanVM.Guest.Functions.loadHolds_unique l11 h0
     rw [m52, c51, word_eight] at l13
     rw [show (gen ^ (j + 1)) ^ 7 = (gen ^ j) ^ 7 * gen ^ 7 by ring, ← mul_assoc,
-      LeanVM.Guest.B1.loadHolds_mul_gen_pow, ← hx]
+      LeanVM.Guest.Functions.loadHolds_mul_gen_pow, ← hx]
     exact l13
 
 /-! ## `verify_tables`' calls -/
@@ -126,7 +126,7 @@ variable {r : Ref}
 
 /-- **The rounds loop's cursor passes down from `verify_tables`, and from one round to the next.** -/
 theorem vtLQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VtLQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (VtLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -172,7 +172,7 @@ theorem vtLQ_step (hr : r.Ok) :
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
     obtain ⟨s, hsite⟩ := vt_l10_site hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt vt_idx hw' i
+    have hH := BytecodeLevel.H_eq_kidHdr hIt vt_idx hw' i
     unfold kidHdr at hH
     rw [hci] at hH
     dsimp only at hH
@@ -230,7 +230,7 @@ theorem vtLQ_step (hr : r.Ok) :
       omega
 
 /-- **The rounds loop's cursor at every honest instance.** -/
-theorem vtLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtLQ r J := by
+theorem vtLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, VtLQ r J := by
   refine insts_all hr (vtLQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

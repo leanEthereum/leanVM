@@ -30,7 +30,7 @@ public import Guest.Data.NameStrings
 * `cl_valid_pops`: a valid tree of `claim_list_digest` on `n` claims of honest shape pops the split, then the `n` claims.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -373,4 +373,4 @@ theorem cl_valid_pops {n eP : ℕ} (hn : n < claimBig * bigFramesCap) {t : Tree}
     simp only [List.flatten_cons, List.flatten_nil, List.append_nil]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

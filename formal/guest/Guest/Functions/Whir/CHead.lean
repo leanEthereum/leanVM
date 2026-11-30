@@ -20,9 +20,9 @@ rate's total `pt`, the positions' and window pointers' buffers `P 10`, `P 11`, t
 `8`) stored at `level_roots`, the totals at `pos_totals`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -121,4 +121,4 @@ theorem headVals_at {c : OsCfg} {P : ℕ → E} {sel pt : E} {σ' : Val} {qt : �
   interval_cases i <;> simp [headVals, headSizes]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

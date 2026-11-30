@@ -24,11 +24,11 @@ import Guest.Data.ValNames.«verify_tables»
 tables' sizes and pointers are the honest ones.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open Finset (range)
 
 @[expose] public section
@@ -173,4 +173,4 @@ theorem vtS_p2 (hl : args.length = 21) (hlow : LowDefB 14 rd) (point : List E)
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

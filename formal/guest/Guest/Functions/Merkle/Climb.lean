@@ -21,7 +21,7 @@ public import Snark.FiatShamir.WithHash
 * `capAnc D p j`: the ancestor `j` levels above the cap's leaf `p`, its node index in the cap.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -115,4 +115,4 @@ theorem capAnc_last {D p : ℕ} (hp : p < 2 ^ D) : capAnc D p D = 1 := by
   unfold capAnc; rw [Nat.sub_self, pow_zero, Nat.div_eq_of_lt hp]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

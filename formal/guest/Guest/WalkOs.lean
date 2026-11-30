@@ -28,7 +28,7 @@ from that check (`lp_walk`). The instances are `WalkOs0.lean` to `WalkOs3.lean`,
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir LeanVM.Guest.Value
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir LeanVM.Guest.Value
 
 @[expose] public section
 
@@ -64,7 +64,7 @@ theorem sqArm_val {rd : Reader} {σ : Val} {arm : List Stmt} {sv : V} {S : ℕ} 
       have e1 := hall _ hs1
       have e2 := hall _ hs2
       simp only [Atom.Holds] at e1 e2
-      rw [e1, e2, eEqb_sound hx, B1.Whir.gw_eq (lt_trans hS (by unfold u128Bound ordG; norm_num))]
+      rw [e1, e2, eEqb_sound hx, Functions.Whir.gw_eq (lt_trans hS (by unfold u128Bound ordG; norm_num))]
 
 /-- **A tuple `osTupOk` accepts holds**: at arm `r`, the windows `level_positions`' arm `r`
 decodes on the dispatch's window pointers, in the tuple's cell, in the squeezes the level's match

@@ -10,9 +10,9 @@ public import Guest.Hints
 public import Guest.Functions.Placement.Certify
 public import Guest.Functions.Tables.InterfaceP
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -71,4 +71,4 @@ theorem srcC_eq : ∀ j < 6, ∀ x < 45, bgsC j ≤ x → x < bgsC (j + 1) →
   decide +kernel
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

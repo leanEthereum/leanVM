@@ -28,11 +28,11 @@ holds on its honest valuation (`rs_honest`). `rs_completeAtB`: within `Brs` word
 callees' words are within the bounds `RsBound` names (on at most `34` coordinates).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -285,4 +285,4 @@ theorem rs_completeAtB (κ : ℕ) {bz bp count : ℕ} {zs ps : List E} (hc34 : c
     omega
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -22,9 +22,9 @@ its capacity cells `cap` holding `fs`, the zero run's cells past its first zero,
 round_coefs·g^(2i)]` and the capacity after `β`, the cursor five words on and the folded claim.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -195,4 +195,4 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
       simp only [roundClaim]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

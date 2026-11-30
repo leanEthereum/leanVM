@@ -16,7 +16,7 @@ import Guest.StmtsAppend
 `osFinish_eq`: `osFinish` is them, then the return.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Protocol
 
@@ -66,4 +66,4 @@ theorem osBody_eq (c : OsCfg) : osBody c = osBodyA c ⧺ [.ret (osBodyRet c)] :=
   simp only [osBody, osBodyA, osBodyRet, osFinish_eq, List.append_assoc]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

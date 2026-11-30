@@ -29,7 +29,7 @@ is one (`seg_put`), a passed test is none (`seg_need`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

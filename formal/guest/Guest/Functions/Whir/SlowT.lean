@@ -23,7 +23,7 @@ by `residual_query_slow`. `scripts/whir-data` checks every specialization agains
 (`Whir/HelperAll.lean`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
@@ -100,4 +100,4 @@ def lrsBody (sum : FnId) : List Stmt :=
     .atom (.copy (.n 8) (.n 7)), .ret [.n 8]]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

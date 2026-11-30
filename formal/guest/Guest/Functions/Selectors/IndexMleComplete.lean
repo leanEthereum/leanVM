@@ -18,7 +18,7 @@ what the body computes: block `t`'s one, word, factor, product, sum and running 
 returned word is `indexMle zs` (`index_mle_complete_holds`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -140,4 +140,4 @@ theorem index_mle_complete_holds : index_mle_complete_Spec := by
   | [_], _ :: _ :: _, h => simp [IndexMleOut] at h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

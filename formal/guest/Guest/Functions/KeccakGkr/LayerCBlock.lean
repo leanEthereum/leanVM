@@ -13,7 +13,7 @@ public import Guest.Functions.ForwardEval.Canon
 /-!
 # Blocks, completely
 
-On a valuation satisfying every atom's equations (`Fwd.Good`), an atom holds by them alone unless
+On a valuation satisfying every atom's equations (`ForwardEval.Good`), an atom holds by them alone unless
 it needs a side condition (`needsSide`): a load, an assertion, a quotient. Of those, an
 `assertInK` of two values known in `K` (`inKVals`: a hinted limb, a constant without `y` limbs)
 holds by the equations too. `resid as`: the atoms left, which `block_holds` takes as given.
@@ -22,10 +22,10 @@ holds by the equations too. `resid as`: the atoms left, which `block_holds` take
 its side condition.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -163,4 +163,4 @@ theorem holds_read {d p : V} {off : ℕ} (hS : Atom.load d p off ∉ S)
 theorem idx_lt {a b : ℕ} (h : a < b) : (V.n a).idx < (V.n b).idx := h
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

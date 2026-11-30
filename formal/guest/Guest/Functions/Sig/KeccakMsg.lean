@@ -24,7 +24,7 @@ them (`kXor_sound`, `kTailXor_sound`), the padding bytes XORed in first (`kXorBy
 applies `keccak_final_digest`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest LeanVM.Guest.Core
 open LeanVM.Guest.Value.Keccak
@@ -715,4 +715,4 @@ theorem kMsg_atoms (pad : Nat) (cells : List KC) (len : Nat) (tailRun : Bool) (o
   simp only [kMsg, atomsOnly_append, kXorByte_atoms, kBlocks_atoms, Bool.and_self]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

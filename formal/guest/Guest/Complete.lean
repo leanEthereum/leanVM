@@ -45,10 +45,10 @@ placed at the certificates' cells `cert` (`Memory.HonestAt`):
 
 * `honest`: under the hypotheses, a tree of `main`, valid on some memory, satisfying
   `Memory.HonestAt` with the statement's digest as `main`'s header, of cost within the budget
-  (B1's completeness of `main` and its callees, at the bump allocator's `HeapBuf` pointers, and
+  (the function level's completeness of `main` and its callees, at the bump allocator's `HeapBuf` pointers, and
   the discharge of `Honest`);
 * `table`: `main`'s cells hold its jump table (`Memory.tableCells`);
-* `b2`: on the honest memory, `main` runs from its entry at `fp = 1` to the halting registers
+* `bytecodeLevel`: on the honest memory, `main` runs from its entry at `fp = 1` to the halting registers
   (the checker's completeness, `Exec.exec_good` and the certificates);
 * `size`: that run's committed size is at most the tree's cost.
 
@@ -166,7 +166,7 @@ and value cells `cert`, a cost of a call tree and a budget of a node. -/
 structure CompletePieces (fs : FnId → ℕ) (H : Memory.Inst → ℕ → E × E)
     (C : Memory.Inst → List (ℕ × E)) (cert : FnId → V → ℕ) (cost : Memory.Tree → ℕ)
     (budget : NodeStatement → NodeWitness → ℕ) : Prop where
-  /-- B1 (`main`'s completeness at the bump allocator's `HeapBuf` pointers), `Program.Rel.tree`
+  /-- The function level (`main`'s completeness at the bump allocator's `HeapBuf` pointers), `Program.Rel.tree`
   and the discharge of `Honest`: under the hypotheses, a call tree of `main`, honest with the
   statement's digest as `main`'s header, of cost within the node's budget. -/
   honest : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w → budget s w ≤ 2 ^ 30 →
@@ -175,12 +175,12 @@ structure CompletePieces (fs : FnId → ℕ) (H : Memory.Inst → ℕ → E × E
       cost T ≤ budget s w
   /-- `main`'s cells hold its jump table. -/
   table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → Memory.tableCells ⊆ C I
-  /-- B2 (the checker's completeness, the certificates): on the honest memory, `main` runs from
+  /-- The bytecode level (the checker's completeness, the certificates): on the honest memory, `main` runs from
   its entry at `fp = 1` to the halting registers. -/
-  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+  bytecodeLevel : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
-  /-- B2 (counting): a halting run on the honest memory commits at most the tree's cost. -/
+  /-- The bytecode level (counting): a halting run on the honest memory commits at most the tree's cost. -/
   size : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (Memory.honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
@@ -200,11 +200,11 @@ structure CompletePiecesWithin (fs : FnId → ℕ) (H : Memory.Inst → ℕ → 
       T.total fs ≤ b.words.eval (work s w) ∧ ∀ op, cnt T op ≤ (b.instrs op).eval (work s w)
   /-- `main`'s cells hold its jump table. -/
   table : ∀ (I : Memory.Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → Memory.tableCells ⊆ C I
-  /-- As `CompletePieces.b2`. -/
-  b2 : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+  /-- As `CompletePieces.bytecodeLevel`. -/
+  bytecodeLevel : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (Memory.honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
-  /-- B2 (counting): a halting run on the honest memory executes at most the tree's
+  /-- The bytecode level (counting): a halting run on the honest memory executes at most the tree's
   instructions of each opcode. -/
   count : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     Memory.HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
@@ -219,7 +219,7 @@ theorem CompletePiecesWithin.pieces {fs : FnId → ℕ} {H : Memory.Inst → ℕ
     obtain ⟨rd, T, hname, hH, hw, hc⟩ := h.honest seed s w hrel hlim hok hb
     exact ⟨rd, T, hname, hH, sizeOf_mono hw hc⟩
   table := h.table
-  b2 := h.b2
+  bytecodeLevel := h.bytecodeLevel
   size hdr rd T hname hH n hrun := by
     rw [committedSize_eq_sizeOf]
     exact sizeOf_mono le_rfl (h.count hdr rd T hname hH n hrun)
@@ -251,7 +251,7 @@ theorem guest_complete_of {fs : FnId → ℕ} {H : Memory.Inst → ℕ → E × 
   obtain ⟨rd, T, hname, hH, hcost⟩ := h.honest seed s w hrel hlim hok hbudget
   have hb := hH.toHonest.publicBoundary (prog := guestProgram)
   have hreach := (reach_jumpTables (jumpTables_honest hH.toHonest hname h.table)).trans
-    (h.b2 _ rd T hname hH)
+    (h.bytecodeLevel _ rd T hname hH)
   obtain ⟨n, hv⟩ := validExecution_of_reach hb hreach
   exact ⟨_, hv, (h.size _ rd T hname hH n hv.2).trans (hcost.trans hbudget)⟩
 

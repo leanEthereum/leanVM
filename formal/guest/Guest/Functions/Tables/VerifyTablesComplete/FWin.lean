@@ -22,11 +22,11 @@ table's weight block (`vtF_air`: `g^n = g^(n-τ)·g^τ` with `g^τ` the `kappa_b
 `σ (27 + t)`, `cprod[n-τ]`, `peq[τ]`). `vtF_window`: all of them.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -217,4 +217,4 @@ theorem vtF_window (hl : args.length = 21) {evs : List E} (hevl : 153 ≤ evs.le
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

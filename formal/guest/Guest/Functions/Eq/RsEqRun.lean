@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.RsEqRun
 
-  B1 for `rs_eq_run`: the telescoped ring-switch rows, eight coordinates a row.
+  The function level for `rs_eq_run`: the telescoped ring-switch rows, eight coordinates a row.
 -/
 
 module
@@ -30,7 +30,7 @@ The rows from the chunks and back: `rows_of_chunks`, `chunks_of_rows` (chunk `t`
 `8t ..` and row `t`, `ChunkOk`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -618,4 +618,4 @@ theorem rs_honest {rd : Reader} {z p chain : E} {count : ℕ} {zs ps : List E} (
     exact hdisp
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

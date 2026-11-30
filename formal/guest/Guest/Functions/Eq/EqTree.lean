@@ -26,7 +26,7 @@ public import Pcs.Verifier.EqKernel
   `eqKernel (rs.take t)` at `out[2^t - 2 ..]` (`eqKernel`), in particular the last level.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -262,4 +262,4 @@ theorem eqtreeT_complete {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (
         exact hout (t + 1) (by omega) (by omega) (2 ^ t + i) (by omega)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

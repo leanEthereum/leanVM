@@ -24,9 +24,9 @@ public import Guest.Functions.Place.OsMean
 * `lqNameB_of_kind`, `lqNameB_of_lp`, `lqNameB_of_lr`: a named callee's, a `level_positions`' and a `level_residual`'s ids are not `level_queries`' (`notLq_tables`, by the kernel).
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -68,4 +68,4 @@ theorem lqNameB_of_lr {g : FnId} {x : ℕ × ℕ × ℕ × FnId × FnId} (he : (
   notLq_tables.2.2 (g, x) he
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

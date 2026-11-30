@@ -23,9 +23,9 @@ import Guest.Data.ValNames.«check_opening_terminal_loop0»
 `(rm + point1[0])·Π_{0 < i < k} point1[i]`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -114,4 +114,4 @@ theorem piChain_value {chain p1 rm : E} {ps : List E} (hps : ReadsAt rd p1 ps) {
       exact lab
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

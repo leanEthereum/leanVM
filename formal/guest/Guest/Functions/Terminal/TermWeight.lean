@@ -24,12 +24,12 @@ sizes `D.KC`). `termWs`: their weight bounds. `term_weight_le`: a node of `Budge
 tree within those weights.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -111,4 +111,4 @@ theorem term_weight_le {ι : Type} (ω : ι → FnId → ℕ) (Weqc W15 Wst Wcs 
     · exact hEqcW i rd' t' args' rets' hn hv' hb'
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

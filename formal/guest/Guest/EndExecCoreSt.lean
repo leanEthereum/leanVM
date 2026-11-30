@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B1 (loadHolds_unique)
+open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec

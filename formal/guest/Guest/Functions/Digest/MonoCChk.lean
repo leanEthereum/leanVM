@@ -28,9 +28,9 @@ table pointer. Stores go through a coverage pointer or the record pointer from o
 the claims reading the record, dividing out the region and range-checking the walk's end.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -155,4 +155,4 @@ theorem mc136_edge : mcEdge (coreProgram.getD idx% «child_claim_list_mono_loop0
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

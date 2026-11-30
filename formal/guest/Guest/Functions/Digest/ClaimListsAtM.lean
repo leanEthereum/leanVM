@@ -25,15 +25,15 @@ then `child_claim_list_mono` (by `monoHonest n`) or `child_claim_list_any` (by `
 either walk is `ClaimListsAtMP.lean`'s.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB
   kidsBoundL Returns Kid DisjL Within regionsOk_of LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (exists_of_length_succ)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (exists_of_length_succ)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -82,7 +82,7 @@ theorem nodeHonest_cc_eq (n : ℕ) :
 
 /-- The nonempty list's valuation at the hint `h`. -/
 noncomputable def ccEσH (eP rg L n : ℕ) (base : E) (D : Digest) (h : E) : Val :=
-  B1.Val.ofArgs [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n, word 1 0, gen ^ n + word 1 0,
+  Functions.Val.ofArgs [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ n, word 1 0, gen ^ n + word 1 0,
     0, 0, 0, 0, 0, 0, (digestHalves D).1, (digestHalves D).2,
     gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17), h, word 2 0, h + word 2 0,
     (digestHalves D).1, (digestHalves D).2,
@@ -129,4 +129,4 @@ theorem ccHonestH_zero {mono : Bool} {h : E} {t : Tree} (ht : ccHonestH 0 false 
   · rw [e]; trivial
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

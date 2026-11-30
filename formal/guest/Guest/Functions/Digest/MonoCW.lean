@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Digest.MonoCChk
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ theorem mcWin_14 : mcWin 14 = true := by decide +kernel
 theorem mcWin_15 : mcWin 15 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

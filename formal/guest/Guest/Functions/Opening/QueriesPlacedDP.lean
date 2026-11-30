@@ -23,11 +23,11 @@ From `oqMain1_placedP`, `oqMain0_placedP`, the call's honest data in the caller'
   tree of exactly `fs name + (N + 1) + (N·fs loop + fs (tailKey loop))` words (`CompleteAtEP`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -218,4 +218,4 @@ theorem oqMain0_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ
     rw [addr_gpow, Nat.add_assoc]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

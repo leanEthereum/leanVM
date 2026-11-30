@@ -23,11 +23,11 @@ its nonce, its messages, `t`, its two checks, the claim it returns (`layerClaim`
 after it; and `verifyKeccak` (`vi_vk`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Tables
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -439,4 +439,4 @@ theorem vi_vk {τ : ℕ} {inst outs : List E} {f xs op point slices : List E} {w
   simp
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

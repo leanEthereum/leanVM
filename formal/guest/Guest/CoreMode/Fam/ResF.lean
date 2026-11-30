@@ -22,13 +22,13 @@ public import Guest.Functions.Tables.Basic
 return is on every returning path. `powOf_sound`:
 `powOf w = some e` makes `w = g^e` (`Data.powTree`, checked once). `rcBound_sound`: on a memory of at
 most `2^32` words, a range check against `g^(N - 1)` makes its value `g^e`, `e < N`
-(`B1.Tables.tb_rc_sound'`).
+(`Functions.Tables.tb_rc_sound'`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (Wit topAtoms topSels selOf powOf constOf rcBound)
 open LeanVM.Protocol.Verifier (gen)
@@ -120,7 +120,7 @@ theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : C
       obtain ⟨w, hw, hpw⟩ := Option.bind_eq_some_iff.mp hc
       have hk : σ k = w := hh _ (constOf_sound hw)
       obtain ⟨h1, h2, h3⟩ := hh _ ha
-      exact B1.Tables.tb_rc_sound' hμ Lm (by omega) he
+      exact Functions.Tables.tb_rc_sound' hμ Lm (by omega) he
         (by rw [hk, powOf_sound hpw, Nat.add_sub_cancel]) h1 h2 h3
   | _ => simp at hf
 

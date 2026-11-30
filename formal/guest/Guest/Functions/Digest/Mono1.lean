@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Digest.MonoDefs
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -26,4 +26,4 @@ set_option maxRecDepth 100000 in
 theorem monoWin_7 : monoWinOk 7 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

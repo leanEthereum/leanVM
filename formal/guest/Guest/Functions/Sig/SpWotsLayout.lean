@@ -35,7 +35,7 @@ nothing is trusted of the tables, which are checked.
   the guest's numbering: the template's with those removed.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -95,4 +95,4 @@ def spR (i : Nat) : Nat := i - 2 * spZero.countP (· < i)
 def spRen (v : V) : V := ⟨v.path, v.tag, spR v.idx⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

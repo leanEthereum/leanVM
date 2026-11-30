@@ -24,9 +24,9 @@ child's DA digest's two hinted cells, a store, or a load through one of the chil
 (`assert_gpow`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -115,4 +115,4 @@ set_option maxRecDepth 100000 in
 theorem l5c_ok : l5COk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

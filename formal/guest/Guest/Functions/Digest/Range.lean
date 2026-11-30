@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.Range
 
-  Range checks on a memory image, the compile-time powers of `g` the guest bounds them by, and B1
+  Range checks on a memory image, the compile-time powers of `g` the guest bounds them by, and the function level
   for `list_split` (TRIAGE #87).
 -/
 
@@ -21,7 +21,7 @@ offset `0` is a power of `g` below `2^32` (`load_gpow`), so a range check
 (`rc_below`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -104,4 +104,4 @@ theorem list_split_sound : list_split_sound_Spec := by
   ring
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

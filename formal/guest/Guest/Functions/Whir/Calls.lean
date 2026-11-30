@@ -10,9 +10,9 @@ module
 public import Guest.Functions.Whir.HelperT
 public import Guest.Functions.Opening.QueriesLoops
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -81,4 +81,4 @@ def oqShapeOf (name : FnId) : OqShape := ((oqEntry name).map (·.2.2)).getD oqSh
 def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2)).getD oqShapeZero
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

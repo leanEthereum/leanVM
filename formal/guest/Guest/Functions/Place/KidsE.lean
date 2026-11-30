@@ -15,10 +15,10 @@ public import Guest.Functions.Place.HelperAt
 tail frame, `fs (tailKey f)`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -27,4 +27,4 @@ def kidsN (fs : FnId → ℕ) (ns : Kid → ℕ) (ks : List Kid) : ℕ :=
   (ks.map fun k ↦ if k.taken then ns k else fs (tailKey k.f)).sum
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

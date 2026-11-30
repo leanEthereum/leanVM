@@ -19,9 +19,9 @@ public import Guest.Functions.Eq.RsEqRun
 `column_selector_Spec` and `selector_tables_Spec` are hypotheses.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -34,4 +34,4 @@ theorem check_opening_terminal_holds (hcs : Tables.column_selector_Spec)
     hcs hst hμ Lm
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

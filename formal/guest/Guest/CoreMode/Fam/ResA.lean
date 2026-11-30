@@ -28,7 +28,7 @@ the counter (`loop_path`).
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
+open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf kidHdr siteOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -63,7 +63,7 @@ section
 variable {r : Ref}
 
 /-- An honest node's frame within `2^28` words. -/
-theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId}
+theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) {f : FnId}
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} {j : ℕ} (ht : I.t = .node f σ bufs kids) (hj : idxOf f = some j) :
     I.fp + fsN j ≤ 2 ^ 28 := by
   obtain ⟨rd, hH, -⟩ := hr.honest
@@ -71,8 +71,8 @@ theorem inst_fb (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.f
   have h2 := hH.cells.two_le I hI
   have hwi := honest_within_node hI ht (by omega)
   have hn : I.t.name = f := by rw [ht]; rfl
-  have hle := le_two_pow_logMem (r.T.total B2C.fs)
-  have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
+  have hle := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
+  have h28 : 2 ^ logMem (r.T.total BytecodeLevel.fs) ≤ 2 ^ 28 :=
     Nat.pow_le_pow_right (by norm_num) (logMemorySize_le_28 (e := r.exec) hr.size)
   rw [hn, hfs] at hwi
   omega
@@ -83,16 +83,16 @@ theorem ref_read (hr : r.Ok) {c : ℕ} {v : E} (hc : c < 2 ^ 62) (h : r.img.read
   (refRd_img (logMemorySize_le_28 (e := r.exec) hr.size) r.img) c v hc h
 
 /-- An honest node's frame holds what the completeness check reads. -/
-theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_frame (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {j : ℕ}
     (hj : idxOf f = some j) {es : List Ev} {vs : List V} (hw : walk σ (coreOf j).body = .ret es vs) :
     FrameHolds r.img j I.fp σ es vs I.kidFps I.hdr := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  exact B2C.b2Hyps.frame r.hdr rd r.T hr.name hH r.img hXh.covers I hI f σ bufs kids ht j hj es vs hw
+  exact BytecodeLevel.bytecodeHyps.frame r.hdr rd r.T hr.name hH r.img hXh.covers I hI f σ bufs kids ht j hj es vs hw
 
 /-- The reference memory is a memory image of at most `2^32` words. -/
-theorem ref_memOk (hr : r.Ok) : B1.Digest.MemOk r.img.read :=
-  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total B2C.fs)),
+theorem ref_memOk (hr : r.Ok) : Functions.Digest.MemOk r.img.read :=
+  ⟨r.κ, le_trans (by decide) (twentyThree_le_logMem (r.T.total BytecodeLevel.fs)),
     le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by decide), r.img, rfl⟩
 
 theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {a : α} (h : l[k]? = some a) :
@@ -100,7 +100,7 @@ theorem getElem?_map_eq {α β : Type} {f : α → β} {l : List α} {k : ℕ} {
 
 /-- **The link passes down a call.** -/
 theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
       (LinkQ (refMem r.img) L) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci _ _ _ hhdr hname hval hph hQI
     f σ bufs kids hJt F hF hFf fn hfn pE pL hpE hpL
@@ -139,7 +139,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
       not_true_eq_false, false_or] at hs'
     obtain ⟨⟨hE, hW⟩, hsite⟩ := hs'
     obtain ⟨s, hs⟩ : ∃ s, siteOf L.o c = some s := Option.isSome_iff_exists.mp hsite
-    have hH := B2C.H_eq_kidHdr hIt hj hw i
+    have hH := BytecodeLevel.H_eq_kidHdr hIt hj hw i
     unfold kidHdr at hH
     rw [hci] at hH
     dsimp only at hH
@@ -160,7 +160,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
       cases a1 <;> simp only [Res.isMulAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at ha1
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ha1
       exact this
-    have hcv : σI L.c = word 2 0 := B1.Digest.const_sound (atoms := [a2]) (by simpa using ha2)
+    have hcv : σI L.c = word 2 0 := Functions.Digest.const_sound (atoms := [a2]) (by simpa using ha2)
       (fun a ha ↦ by rw [List.mem_singleton] at ha; subst ha; exact hh _ he2)
     have hE' := hpk _ _ hpE
     have hL' := hpk _ _ hpL
@@ -198,10 +198,10 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
     rw [List.getElem?_append_right le_rfl, Nat.sub_self] at hci
     simp only [List.getElem?_singleton, ↓reduceIte, Option.some.injEq] at hci
     subst hci
-    obtain ⟨j, hj⟩ := B2C.idxOf_of_find hfn
+    obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hfn
     obtain ⟨i2, hji2, hi2, -, hf', hc', -⟩ := fn_of_idx hj
     have hcj : coreOf j = fn := by rw [hc']; exact Option.some.inj (hf'.symm.trans hfn)
-    have hH := B2C.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) (calls es1).length
+    have hH := BytecodeLevel.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) (calls es1).length
     unfold kidHdr at hH
     rw [Res.loop_calls, hnm, List.getElem?_append_right le_rfl, Nat.sub_self] at hH
     simp only [List.getElem?_singleton, ↓reduceIte] at hH
@@ -219,7 +219,7 @@ theorem linkQ_step {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
 
 /-- **The link at every honest instance.** -/
 theorem linkQ_all {L : Res.Link} (hL : LinkOk L) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LinkQ (refMem r.img) L J := by
+    ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, LinkQ (refMem r.img) L J := by
   refine insts_all hr (linkQ_step hL hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt F hF hFf
   exact absurd (hFf.trans (hm _ _ _ _ hJt)) (hL.main F hF)

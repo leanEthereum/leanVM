@@ -17,7 +17,7 @@ Then the walks of both are the same (`walkT_weq`, `walksT_weq`), and so are thei
 encodings and arm starts (`slotsT_weq`, `prodT_weq`, `encT_weq`, `armStart_weq`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -66,4 +66,4 @@ theorem armStart_weq (h : WEq W W' I) : armStart W = armStart W' := by
   simp only [armStart, h.size]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -10,7 +10,7 @@ public import Guest.Pack.verify_sig_lean_sphincs.Core
 public import Guest.Functions.Sig.SphincsT
 import Guest.KernelLit
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core
 
@@ -20,4 +20,4 @@ open LeanVM.Guest LeanVM.Guest.Core
 kernel_rfl sBody_eq : (Fn.«verify_sig_lean_sphincs».core).body = sBody
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

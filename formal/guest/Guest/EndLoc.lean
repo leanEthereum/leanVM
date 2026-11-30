@@ -1,7 +1,7 @@
 /-
   Guest.EndLoc
 
-  B2, located: a valid execution's memory holds `main`'s body at its frame, its calls located.
+  The bytecode level, located: a valid execution's memory holds `main`'s body at its frame, its calls located.
 -/
 
 module
@@ -15,16 +15,16 @@ public import Guest.Located.Basic
 # `main` at its frame
 
 A run of `guest` starts in `__jump_tables`, which writes the jump table into `main`'s frame and
-falls through into `main` at `fp = 1` (`safe_jumpTables`). B2 (`b2_step`, `b2_mainL`, checker K's
+falls through into `main` at `fp = 1` (`safe_jumpTables`). The bytecode level (`bytecode_step`, `bytecode_mainL`, checker K's
 contracts over `glob`, proved from the kernel-checked certificates) then gives `main`'s body
 under the valuation of its certificate's cells at `fp = 1` (`Check.valG L 1 (certOf 1)`), each
 call located at a frame the run from `(g^0, 1)` entered the callee at, its precondition holding
 there and its argument and return cells holding the call's words (`Located.RLg`,
 `Check.EnteredAt`; `reach_jumpTables` reaches `main`'s entry), the contracts of every function, on
-that run, holding for runs of any length (`globSpec`: `funSpecReached_induction` over `b2_step`).
+that run, holding for runs of any length (`globSpec`: `funSpecReached_induction` over `bytecode_step`).
 
-`B2SoundL` states B2 as `Sound.lean` proves it (`b2_step`, `b2_mainL`), so that this module and
-the assembly above it do not import the certificates; `EndSound.lean` proves it, from B1's
+`BytecodeSoundL` states the bytecode level as `Sound.lean` proves it (`bytecode_step`, `bytecode_mainL`), so that this module and
+the assembly above it do not import the certificates; `EndSound.lean` proves it, from the function level's
 statements about the core IR there (`VsDimsKnown`, `VsKnown`, `ExpTablesSound`, `WalkKnown`).
 -/
 
@@ -40,8 +40,8 @@ abbrev GlobLt {κ : ℕ} (L : MemoryImage κ) (n : ℕ) : Prop :=
   ∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
     (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j)
 
-/-- **B2, as checker K states it** (`b2_step`, `b2_mainL` of `Sound.lean`). -/
-structure B2SoundL : Prop where
+/-- **The bytecode level, as checker K states it** (`bytecode_step`, `bytecode_mainL` of `Sound.lean`). -/
+structure BytecodeSoundL : Prop where
   /-- Every function's contract for runs shorter than `n + 1`, given all of them for runs shorter
   than `n`. -/
   step : ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n, GlobLt L n →
@@ -55,8 +55,8 @@ structure B2SoundL : Prop where
         False (fun rs ↦ rs = [])
 
 /-- **Every contract of `glob`**, on the run from `(g^0, 1)`, for runs of any length
-(`funSpecReached_induction` over B2's step). -/
-theorem globSpec (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ κ)
+(`funSpecReached_induction` over the bytecode level's step). -/
+theorem globSpec (hb2 : BytecodeSoundL) {κ : ℕ} {L : MemoryImage κ} (h16 : minLogMem ≤ κ)
     (h32 : κ ≤ maxLogMem) (j : ℕ) :
     FunSpecReached guestProgram L (glob.sig j).entry (Check.Pre glob L j)
       (Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j) :=
@@ -64,8 +64,8 @@ theorem globSpec (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ} (h16 : minLogM
     (Q := fun j ↦ Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j)
     (hb2.step L h16 h32) j
 
-/-- **B2 at `main`, located, for a halting run from `(g^0, 1)`**. -/
-theorem mainBodyL_of_safe (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ}
+/-- **The bytecode level at `main`, located, for a halting run from `(g^0, 1)`**. -/
+theorem mainBodyL_of_safe (hb2 : BytecodeSoundL) {κ : ℕ} {L : MemoryImage κ}
     (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) {k : ℕ} (hs : Safe guestProgram L k ⟨addressOfIndex
         0, 1⟩) :
     Stmt.HoldsList (Located.RLg L) L.read (valG L 1 (certOf 1)) Data.core0.body False
@@ -74,9 +74,9 @@ theorem mainBodyL_of_safe (hb2 : B2SoundL) {κ : ℕ} {L : MemoryImage κ}
   exact hb2.mainL L h16 h32 hjt k' (fun j ↦ (globSpec hb2 h16 h32 j).lt k')
     ⟨hk', reach_jumpTables hjt⟩
 
-/-- **B2 at `main`, located, for a valid execution within the limits**: `main`'s body under its
+/-- **The bytecode level at `main`, located, for a valid execution within the limits**: `main`'s body under its
 frame's valuation, its calls located, and the public input's cells at `g^0`, `g^1`. -/
-theorem mainBodyL_of (hb2 : B2SoundL) {input : PublicInput}
+theorem mainBodyL_of (hb2 : BytecodeSoundL) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     Stmt.HoldsList (Located.RLg t.memory) t.memory.read (valG t.memory 1 (certOf 1)) Data.core0.body
       False (fun rs ↦ rs = []) ∧

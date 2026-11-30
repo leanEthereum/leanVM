@@ -18,7 +18,7 @@ public import Guest.Functions.Sig.PopsKit
 * `sForsLevels_pops`, `sForsTree_pops`, `sPath_pops`: from any valuation where their atoms hold, the climbs pop `climbPops` of the nodes `soundness` computes and the hinted siblings.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory
@@ -261,4 +261,4 @@ theorem sPath_pops {pad : Nat} (hp : PadOK σ pad) {pp a0 : V} {ac : Option E} {
         · simp only [sPathSib, show j ≠ z by omega, ite_false]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

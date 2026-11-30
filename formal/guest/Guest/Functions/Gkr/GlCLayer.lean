@@ -30,11 +30,11 @@ tail, renamed by `glRho p o`, holds at `σ ∘ glRho p o` in the canonical numbe
 (`glct_kids`, `glct_check`, `glct_y`, `glct_next`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -162,7 +162,7 @@ theorem glc_layer {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 2 ^ 26)
   obtain ⟨hchk, -⟩ := glc_layer_check p hp o ho
   obtain ⟨c', hc'⟩ := Option.isSome_iff_exists.mp hchk
   have hc9 : chk args.length (glcL p o) = some c' := hc'
-  set σ : Val := B1.Val.ofArgs (ev rd (fun _ => 0) args (glcL p o)) with hσ
+  set σ : Val := Functions.Val.ofArgs (ev rd (fun _ => 0) args (glcL p o)) with hσ
   set S := storesOf 9 (glcL p o) with hSd
   have hG : ∀ s ∈ glcL p o, GoodS rd S (fun _ => 0) σ s := (ev_spec rd _ (glcL p o) args hc9).2.2
   have par : ∀ i < (valf% «gkr_layer» "x_layer~0"), σ (.n i) = args.getD i 0 := fun i hi =>
@@ -513,4 +513,4 @@ theorem glc_layer {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 2 ^ 26)
 end Layer
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -14,9 +14,9 @@ import all Pcs.Whir.Sound.DescentT
   `decStage_cost`, **`newtonDecC_cost`**: one-error decoding of `2^(m+1)` lanes on `n` columns.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir.Sound.Newton LeanVM.Protocol.Verifier
 
 public section
@@ -470,4 +470,4 @@ theorem descRevGo_cost (hP : Includes P Auto.LeanVM.Protocol.Whir.Sound.descRevC
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

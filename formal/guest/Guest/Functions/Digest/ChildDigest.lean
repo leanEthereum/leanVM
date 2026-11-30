@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.ChildDigest
 
-  B1 for `child_claim_list_digest` (TRIAGE #89): the digest of a child's claim list,
+  The function level for `child_claim_list_digest` (TRIAGE #89): the digest of a child's claim list,
   rebuilt by either walk, the prover's hint `child_mono` choosing.
 -/
 
@@ -25,7 +25,7 @@ slots strictly increasing), anything else the walk by hinted indices
 (`child_claim_list_any_sound`: claim `j` marked `base · g^j`). Either gives `ChildListOut`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -155,4 +155,4 @@ theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
       rw [← hr, c36, c37, c13, c14, hd]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

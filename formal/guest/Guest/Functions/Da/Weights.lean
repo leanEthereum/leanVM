@@ -22,11 +22,11 @@ pointer moves by `g^7` from column to column). `weightsAt_of`: with `da_vector`'
 weights are the dual codeword of `z` (`WeightsAt`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -103,4 +103,4 @@ theorem weightsAt_of {z zs tl cf off wt : E} (hvec : MeaningDaVector rd [z] [zs,
       rw [show hc * 7 + (6 - d) = 7 * hc + (6 - d) by ring]; exact hoff hc hh (6 - d) (by omega))
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

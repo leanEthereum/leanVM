@@ -41,7 +41,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 open LeanVM.Guest.Count
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Main (ccHonest L5From l5CallList l5Ts l5Ts4 l5Evs l5Pre l5Tail l5Body
+open LeanVM.Guest.Functions.Main (ccHonest L5From l5CallList l5Ts l5Ts4 l5Evs l5Pre l5Tail l5Body
   l5Body_split l5Pre_straight l5_body find_l5)
 
 @[expose] public section
@@ -63,25 +63,25 @@ def ccW (op : Opcode) (n : ℕ) (mono : Bool) : ℕ :=
   (omT op).getD 1 0 + (if n = 0 then 0 else kcLs op + if mono then monoW op n else anyW op n)
 
 theorem cclNames_eq {k : ℕ} (hk : k < 17) :
-    B1.Digest.cclNames[k]! = B1.Digest.cclNames.getD k 0 := by
+    Functions.Digest.cclNames[k]! = Functions.Digest.cclNames.getD k 0 := by
   interval_cases k <;> rfl
 
 theorem ccl_ne {k : ℕ} (hk : k < 17) :
-    B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop0) ∧ B1.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop1) := by
+    Functions.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop0) ∧ Functions.Digest.cclNames[k]! ≠ (fn_idx% child_claim_list_any_loop1) := by
   interval_cases k <;> decide
 
 /-- **`child_claim_list_any`'s instructions** on a tree of honest shape (`anyHonest n`). -/
 theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
-    {args rets : List E} (h : B1.Digest.anyHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ anyW op n := by
+    {args rets : List E} (h : Functions.Digest.anyHonest n t) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) : t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ anyW op n := by
   let W : Call → ℕ := fun c =>
     if c.f = (fn_idx% child_claim_list_any_loop0) then n / 136 * kcL17 op
     else if c.f = (fn_idx% child_claim_list_any_loop1) then n % 136 / 17 * kcL18 op else (kcCclT op).getD (n % 17) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨h4, h5, -, -, h33, h51⟩ := hQ
-      simp only [B1.Digest.anyCalls, B1.Digest.anyTs, List.zip_cons_cons,
+      simp only [Functions.Digest.anyCalls, Functions.Digest.anyTs, List.zip_cons_cons,
         List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · simp only [W, ↓reduceIte]
@@ -106,10 +106,10 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
   have hom := om_eq op (i := 3) (by norm_num)
   simp only [omNames, List.getD_cons_succ, List.getD_cons_zero] at hom
   rw [hom] at hle
-  have hc : callsW W (B1.Digest.anyCalls n σ) ≤
+  have hc : callsW W (Functions.Digest.anyCalls n σ) ≤
       n / 136 * kcL17 op + n % 136 / 17 * kcL18 op + (kcCclT op).getD (n % 17) 0 := by
     obtain ⟨e1, e2⟩ := ccl_ne (Nat.mod_lt n (show 0 < 17 by norm_num))
-    simp only [callsW, B1.Digest.anyCalls, List.map_cons, List.map_nil, List.sum_cons,
+    simp only [callsW, Functions.Digest.anyCalls, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, W, Nat.reduceEqDiff, e1, e2, ↓reduceIte]
     clear hle
     generalize n / 136 * kcL17 op = P
@@ -119,26 +119,26 @@ theorem any_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : 
   omega
 
 theorem mlNames_eq {k : ℕ} (hk : k < 17) :
-    B1.Digest.mlNames[k]! = B1.Digest.mlNames.getD k 0 := by
+    Functions.Digest.mlNames[k]! = Functions.Digest.mlNames.getD k 0 := by
   interval_cases k <;> rfl
 
 theorem ml_ne {k : ℕ} (hk : k < 17) :
-    B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop0) ∧ B1.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop1) := by
+    Functions.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop0) ∧ Functions.Digest.mlNames[k]! ≠ (fn_idx% child_claim_list_mono_loop1) := by
   interval_cases k <;> decide
 
 /-- **`child_claim_list_mono`'s instructions** on a tree of honest shape (`monoHonest n`). -/
 theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
-    {args rets : List E} (h : B1.Digest.monoHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ monoW op n := by
+    {args rets : List E} (h : Functions.Digest.monoHonest n t) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) : t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ monoW op n := by
   let W : Call → ℕ := fun c =>
     if c.f = (fn_idx% child_claim_list_mono_loop0) then n / 136 * kcL19 op
     else if c.f = (fn_idx% child_claim_list_mono_loop1) then n % 136 / 17 * kcL20 op
     else (kcCcmT op).getD (n % 17) 0
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨h4, h5, -, -, h32, h42⟩ := hQ
-      simp only [B1.Digest.monoCalls, B1.Digest.monoTs, List.zip_cons_cons,
+      simp only [Functions.Digest.monoCalls, Functions.Digest.monoTs, List.zip_cons_cons,
         List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · simp only [W, ↓reduceIte]
@@ -163,10 +163,10 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
   have hom := om_eq op (i := 4) (by norm_num)
   simp only [omNames, List.getD_cons_succ, List.getD_cons_zero] at hom
   rw [hom] at hle
-  have hc : callsW W (B1.Digest.monoCalls n σ) ≤
+  have hc : callsW W (Functions.Digest.monoCalls n σ) ≤
       n / 136 * kcL19 op + n % 136 / 17 * kcL20 op + (kcCcmT op).getD (n % 17) 0 := by
     obtain ⟨e1, e2⟩ := ml_ne (Nat.mod_lt n (show 0 < 17 by norm_num))
-    simp only [callsW, B1.Digest.monoCalls, List.map_cons, List.map_nil, List.sum_cons,
+    simp only [callsW, Functions.Digest.monoCalls, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, W, Nat.reduceEqDiff, e1, e2, ↓reduceIte]
     clear hle
     generalize n / 136 * kcL19 op = P
@@ -179,36 +179,36 @@ theorem mono_weight_le (op : Opcode) {n : ℕ} (hn : n / 136 < 2 ^ 64 - 1) {rd :
 walk `mono`). -/
 theorem ccl_weight_le (op : Opcode) {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {mono : Bool} {rd : Reader}
     {t : Tree} {args rets : List E} (h : ccHonest n mono t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ ccW op n mono := by
+    (hb : t.BufsOk coreProgram) : t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ ccW op n mono := by
   let W : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else
     if mono then monoW op n else anyW op n
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ _ c T hmem _ t' rets' hn' hv' hb' hT'
       by_cases h0 : n = 0
-      · simp [B1.Digest.ccCallsM, h0] at hmem
-      simp only [B1.Digest.ccCallsM, h0, ↓reduceIte, B1.Digest.ccTsM, List.zip_cons_cons,
+      · simp [Functions.Digest.ccCallsM, h0] at hmem
+      simp only [Functions.Digest.ccCallsM, h0, ↓reduceIte, Functions.Digest.ccTsM, List.zip_cons_cons,
         List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · simp only [W, ↓reduceIte]
         exact ls_weightLe op rd t' _ rets' hn' hv' hb'
       · cases mono
-        · simp only [W, B1.Digest.ccWalkCall, Bool.false_eq_true, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
+        · simp only [W, Functions.Digest.ccWalkCall, Bool.false_eq_true, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
           exact any_weight_le op (by omega) hT' hv' hb'
-        · simp only [W, B1.Digest.ccWalkCall, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
+        · simp only [W, Functions.Digest.ccWalkCall, Nat.reduceEqDiff, ↓reduceIte] at hT' ⊢
           exact mono_weight_le op (by omega) hT' hv' hb')
   have hom := om_eq op (i := 1) (by norm_num)
   simp only [omNames, List.getD_cons_succ, List.getD_cons_zero] at hom
   rw [hom] at hle
   unfold ccW
   by_cases h0 : n = 0
-  · have hc : callsW W (B1.Digest.ccCallsM mono n σ) = 0 := by simp [callsW, B1.Digest.ccCallsM, h0]
+  · have hc : callsW W (Functions.Digest.ccCallsM mono n σ) = 0 := by simp [callsW, Functions.Digest.ccCallsM, h0]
     simp only [h0, ↓reduceIte]
     omega
-  · have hc : callsW W (B1.Digest.ccCallsM mono n σ) = kcLs op +
+  · have hc : callsW W (Functions.Digest.ccCallsM mono n σ) = kcLs op +
         if mono then monoW op n else anyW op n := by
       cases mono <;>
-      simp only [callsW, B1.Digest.ccCallsM, B1.Digest.ccWalkCall, h0, ↓reduceIte, List.map_cons,
+      simp only [callsW, Functions.Digest.ccCallsM, Functions.Digest.ccWalkCall, h0, ↓reduceIte, List.map_cons,
         List.map_nil, List.sum_cons, List.sum_nil, W, Nat.reduceEqDiff, Bool.false_eq_true] <;>
       omega
     simp only [h0, ↓reduceIte]
@@ -238,11 +238,11 @@ theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bo
     (N : ℕ) (hX : ∀ c, X c / 17 < 2 ^ 64 - 1) (hS : ∀ c, S c / 17 < 2 ^ 64 - 1)
     (hV : ∀ c, c < N → ∀ (rd : Reader) (t : Tree) (args rets : List E), Pvs c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ V c) :
+        t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ V c) :
     ∀ m c (rd : Reader) (t : Tree) (args rets : List E), c + m ≤ N →
       L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) Pvs m c t →
       t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ iterSum (l5B op X S MX MS V) c m
+        t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ iterSum (l5B op X S MX MS V) c m
   | 0, _, _, _, _, _, _, h, _, _ => h.elim
   | m + 1, c, rd, t, args, rets, hN, h, hv, hb => by
     obtain ⟨σ, bufs, ks, rfl, -, -, hcalls, hKT⟩ := h
@@ -251,7 +251,7 @@ theorem l5_weight_le (op : Opcode) {ex es X S : ℕ → ℕ} {MX MS : ℕ → Bo
     have he := l5_walk hf hw
     subst he
     rw [hcalls] at hk
-    have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) (l5CallList σ)
+    have hk' := kids_weight_leL (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (l5CallList σ)
       (l5Ts (ccHonest (X c) (MX c)) (ccHonest (S c) (MS c)) (Pvs c)
         (L5From ex es (fun c => ccHonest (X c) (MX c)) (fun c => ccHonest (S c) (MS c)) Pvs m
           (c + 1)))
@@ -354,14 +354,14 @@ theorem iterSum_l5B_le (op : Opcode) (X S : ℕ → ℕ) (MX MS : ℕ → Bool) 
 `vsCountT op` at its arm `μ - 20`, whatever the rate. -/
 def vsCnt (op : Opcode) (μ _r : ℕ) : ℕ := (vsCountT op).getD (μ - 20) 0
 
-/-- **`verify_sub`'s instructions of `op` on B1-d's tree at the deployed bounds** (`vsTs` at
+/-- **`verify_sub`'s instructions of `op` on the function level's tree at the deployed bounds** (`vsTs` at
 `Count.vsWordsOs` and `vkBound`, the bus grind's arm at `d`): at most `vsCnt op μ r`. -/
 theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14) {rd : Reader} {t : Tree} {args rets : List E}
     (h : FlatShape coreProgram fn_idx% «verify_sub»
-      (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
+      (Functions.VerifySub.vsTs BytecodeLevel.fs Count.vsWordsOs Functions.VerifySub.vkBound μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ vsCnt op μ r :=
   vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide)) (vkBound_eq.trans_le (by decide))
     h hv hb
 
@@ -386,19 +386,19 @@ theorem iterSum_getD : ∀ (l : List ℕ) (c : ℕ) (f : ℕ → ℕ),
       simpa using this]
 
 theorem hEx_lt {s : NodeStatement} {w : NodeWitness}
-    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEx w c < 2 ^ 23 := by
-  unfold B1.Main.hEx
+    (hl : GuestLimits s w) (c : ℕ) : Functions.Main.hEx w c < 2 ^ 23 := by
+  unfold Functions.Main.hEx
   by_cases hc : c < w.children.length
-  · rw [B1.Main.getD_map_lt _ _ _ hc]
+  · rw [Functions.Main.getD_map_lt _ _ _ hc]
     exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).1
   · rw [List.getD_eq_default _ _ (by simpa using hc)]
     norm_num
 
 theorem hEs_lt {s : NodeStatement} {w : NodeWitness}
-    (hl : GuestLimits s w) (c : ℕ) : B1.Main.hEs w c < 2 ^ 23 := by
-  unfold B1.Main.hEs
+    (hl : GuestLimits s w) (c : ℕ) : Functions.Main.hEs w c < 2 ^ 23 := by
+  unfold Functions.Main.hEs
   by_cases hc : c < w.children.length
-  · rw [B1.Main.getD_map_lt _ _ _ hc]
+  · rw [Functions.Main.getD_map_lt _ _ _ hc]
     exact (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2
   · rw [List.getD_eq_default _ _ (by simpa using hc)]
     norm_num
@@ -411,30 +411,30 @@ theorem l5_honest_weight_le (op : Opcode) {s : NodeStatement} {w : NodeWitness}
     {Pd : Tree → Prop} {Pvs : ℕ → Tree → Prop} (hl : GuestLimits s w)
     (hPv : ∀ c (hc : c < w.children.length) (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤
+        t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤
           vsCnt op (childShape End.bytecode w.children[c]).1 (childShape End.bytecode w.children[c]).2)
     {rd : Reader} {t : Tree} {args rets : List E} (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : (B1.Main.mainPredsH s w Pd Pvs).T5 t) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (vsCnt op) (End.work s w) := by
+    (hb : t.BufsOk coreProgram) (hT : (Functions.Main.mainPredsH s w Pd Pvs).T5 t) :
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ l5Lin (l5C op) (ccS op) (vsCnt op) (End.work s w) := by
   let L : List ℕ := w.children.map fun ch =>
     vsCnt op (childShape End.bytecode ch).1 (childShape End.bytecode ch).2
   let V : ℕ → ℕ := fun c => L.getD c 0
   have hV : ∀ c, c < w.children.length → ∀ (rd : Reader) (t : Tree) (args rets : List E),
       Pvs c t → t.Valid coreProgram rd args rets → t.BufsOk coreProgram →
-        t.weight (B2C.ωArm B2C.xmssArmC op) ≤ V c := by
+        t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ V c := by
     intro c hc rd t args rets hP hv hb
     have := hPv c hc rd t args rets hP hv hb
     simp only [V, L]
-    rw [B1.Main.getD_map_lt _ _ _ hc]
+    rw [Functions.Main.getD_map_lt _ _ _ hc]
     exact this
-  have h1 := l5_weight_le op (X := fun c => (B1.Main.hKid s w c).ex)
-    (S := fun c => (B1.Main.hKid s w c).es) (MX := B1.Main.hMonoX s w) (MS := B1.Main.hMonoS s w) V
+  have h1 := l5_weight_le op (X := fun c => (Functions.Main.hKid s w c).ex)
+    (S := fun c => (Functions.Main.hKid s w c).es) (MX := Functions.Main.hMonoX s w) (MS := Functions.Main.hMonoS s w) V
     w.children.length
-    (fun c => by have := hEx_lt hl c; show B1.Main.hEx w c / 17 < _; omega)
-    (fun c => by have := hEs_lt hl c; show B1.Main.hEs w c / 17 < _; omega)
+    (fun c => by have := hEx_lt hl c; show Functions.Main.hEx w c / 17 < _; omega)
+    (fun c => by have := hEs_lt hl c; show Functions.Main.hEs w c / 17 < _; omega)
     hV w.children.length 0 rd t args rets (by omega) hT hv hb
-  have h2 := iterSum_l5B_le op (fun c => (B1.Main.hKid s w c).ex) (fun c => (B1.Main.hKid s w c).es)
-    (B1.Main.hMonoX s w) (B1.Main.hMonoS s w) V 0 w.children.length
+  have h2 := iterSum_l5B_le op (fun c => (Functions.Main.hKid s w c).ex) (fun c => (Functions.Main.hKid s w c).es)
+    (Functions.Main.hMonoX s w) (Functions.Main.hMonoS s w) V 0 w.children.length
   have hVs : iterSum V 0 w.children.length = ((End.work s w).childShapes.map fun p =>
       vsCnt op p.1 p.2).sum := by
     have := iterSum_getD L 0 V (fun i _ => by simp only [V, Nat.zero_add]; rw [List.getD_eq_getElem])
@@ -444,12 +444,12 @@ theorem l5_honest_weight_le (op : Opcode) {s : NodeStatement} {w : NodeWitness}
     rfl
   let C : List ℕ := w.children.map fun ch => ch.statement.claims.xmss.length +
     ch.statement.claims.sphincs.length
-  have hXS : iterSum (fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es) 0
+  have hXS : iterSum (fun i => (Functions.Main.hKid s w i).ex + (Functions.Main.hKid s w i).es) 0
       w.children.length ≤ (End.work s w).childClaims := by
-    have hle := iterSum_le (A := fun i => (B1.Main.hKid s w i).ex + (B1.Main.hKid s w i).es)
+    have hle := iterSum_le (A := fun i => (Functions.Main.hKid s w i).ex + (Functions.Main.hKid s w i).es)
       (B := fun i => C.getD i 0) (fun i => by
-        have := B1.Main.kid_counts w i
-        show B1.Main.hEx w i + B1.Main.hEs w i ≤ _
+        have := Functions.Main.kid_counts w i
+        show Functions.Main.hEx w i + Functions.Main.hEs w i ≤ _
         simp only [C]
         omega) 0 w.children.length
     have := iterSum_getD C 0 (fun i => C.getD i 0) (fun i _ => by

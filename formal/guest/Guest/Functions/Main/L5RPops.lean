@@ -26,13 +26,13 @@ import Guest.Data.ValNames.«main_loop4»
   `verify_sub` its hints.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
-open LeanVM.Guest.B1.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
+open LeanVM.Guest.Functions (LowDef CompleteAtDTB CompleteAtDTBR Returns)
+open LeanVM.Guest.Functions.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
   atomsIn atoms_of_flat holdsList_flat)
 
 @[expose] public section
@@ -164,7 +164,7 @@ theorem L5From.mono {ex es : ℕ → ℕ} {Pxs Pss Pvs Qxs Qss Qvs : ℕ → Tre
 end
 
 /-- **A tree predicate implied on the memories the callee serves**, from validity. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoM {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
+theorem _root_.LeanVM.Guest.Functions.CompleteAtDTBR.monoM {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B B' : ℕ} {T T' : Reader → Tree → Prop}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hB : B ≤ B')
     (hT : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.Valid coreProgram rd args rets → T rd t → T' rd t) :
@@ -213,4 +213,4 @@ theorem mainSegs_kids (hl : GuestLimits s w) {q : MainPops}
     exact h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

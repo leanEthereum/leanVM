@@ -25,7 +25,7 @@ at the bump allocator's positions. `VtWOk`: what the oracle answers (the allocat
 the witnesses, the callees' returns).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -56,12 +56,12 @@ theorem vt_expTablesAt {rd : Reader} {sq : E} (h : ReadsAt rd sq expTableWordsW)
   · simp only [sideTabList, List.length_map, List.length_range] at hgi
     rw [loadHolds_mul_gen_pow]
     simp only [sideTabList, List.getElem_map, List.getElem_range]
-    have h0 := fun gi (h1 : gi < 9) ↦ hE.2.2.2 0 (by decide) gi (by simp [B1.sideGroupStart]) (by
-      simpa [B1.sideGroupStart] using h1)
+    have h0 := fun gi (h1 : gi < 9) ↦ hE.2.2.2 0 (by decide) gi (by simp [Functions.sideGroupStart]) (by
+      simpa [Functions.sideGroupStart] using h1)
     have h1 := fun gi (h1 : 9 ≤ gi) (h2 : gi < 18) ↦ hE.2.2.2 1 (by decide) gi (by
-      simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
+      simpa [Functions.sideGroupStart] using h1) (by simpa [Functions.sideGroupStart] using h2)
     have h2 := fun gi (h1 : 18 ≤ gi) (h2 : gi < 24) ↦ hE.2.2.2 2 (by decide) gi (by
-      simpa [B1.sideGroupStart] using h1) (by simpa [B1.sideGroupStart] using h2)
+      simpa [Functions.sideGroupStart] using h1) (by simpa [Functions.sideGroupStart] using h2)
     interval_cases gi
     all_goals first
       | exact h0 _ (by decide)
@@ -218,4 +218,4 @@ structure VtWOk (H : VtHonest) (B : VtBases) (w : ℕ → E) : Prop where
       gen ^ H.offC.getD i 0
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

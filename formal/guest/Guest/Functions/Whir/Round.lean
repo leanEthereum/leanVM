@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.Round
 
-  B1 for `opening_round`: one fold round of the stacked WHIR opening.
+  The function level for `opening_round`: one fold round of the stacked WHIR opening.
 -/
 
 module
@@ -25,9 +25,9 @@ four scalars `u0, w, c0, c1`, a grind and `α`, then `β`; `α` stored for the p
 * `opening_round_run`: the meaning runs `foldRound st` for every `st` with that claim.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -116,4 +116,4 @@ theorem opening_round_run (st : WhirState) (fs : List E) (u0 w c0 c1 n2 : E)
   ring
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

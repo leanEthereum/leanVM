@@ -13,9 +13,9 @@ public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«aggregate_claims»
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -108,4 +108,4 @@ theorem agg_stores_grind : ∀ a ∈ aggStores, loadInto aggGo (aggGo + (gcLen 2
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

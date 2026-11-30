@@ -31,11 +31,11 @@ import Pcs.ToMathlib.List
   permutes, absorbing the words leaves the last block's capacity and the last four words waiting.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -436,4 +436,4 @@ theorem chain (h : s.check atoms = true) (hat : ∀ a ∈ atoms, a.Holds rd σ) 
 end DupSpec
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

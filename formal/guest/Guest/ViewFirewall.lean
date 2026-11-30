@@ -7,7 +7,7 @@ import Guest.BytecodeLevel.ChainCheck
 /-! **A function's checks over its view import no other function's data.** The checks of a
 function's windows (`Pack/*/Checked*`, `Pack/*/Cplc*`) import its own code, core IR and
 certificate, its callees' signatures, the jump table and the powers of `g` (`Data.Pows`), and the
-checks' definitions (`CheckView`, `B2C.Cplc.Check`, `B2C.Cplc.Skel`, `ShareL`, `ChainCheck`), so that an edit of another function rebuilds none
+checks' definitions (`CheckView`, `BytecodeLevel.CompletenessCerts.Check`, `BytecodeLevel.CompletenessCerts.Skel`, `ShareL`, `ChainCheck`), so that an edit of another function rebuilds none
 of them. This module fails to build if what an importer of those definitions sees (by Lake's rule:
 the module and its public imports, transitively) reaches the guest's data. -/
 

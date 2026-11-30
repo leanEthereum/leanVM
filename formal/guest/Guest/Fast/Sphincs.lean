@@ -32,7 +32,7 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
   `Fin 3`); `spWotsArgs σ l`, `spWotsRets σ l`: the words of layer `l`'s call of `sp_wots`
   (`PK.seed`, the key's two address cells, the encoding's first cell; the leaf), by which the
   frame map finds its frame;
-* **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is B1's witness
+* **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is the function level's witness
   `sphincsSigOf` (`Functions/Sig/SphincsSig.lean`): the template's positions checked by the kernel
   (`sForsPositions`, `sPathPositions`, `sLayerPositions`), the chain starts by
   `spStartAt_eq_cwCell`.
@@ -42,7 +42,7 @@ layer, whose frame holds the layer's chain starts at cells its digit words selec
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Sig
 
 @[expose] public section
 

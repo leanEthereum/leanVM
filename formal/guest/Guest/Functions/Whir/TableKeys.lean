@@ -19,7 +19,7 @@ the specialization a level calls (`osPositionsName_eq`, ...). So an entry of a l
 table exactly when its numbers are (`mem_name_key`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -82,4 +82,4 @@ theorem lrLoopsOf_eq (lv : OsLv) : lrLoopsOf (osResidualName lv) = lrLoopsK lv :
   rw [osResidualName_eq, find_name_key_dec levelResidualS_ok lrTable lrKey lr_names]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

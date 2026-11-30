@@ -9,9 +9,9 @@ module
 public import Guest.Functions.KeccakGkr.VkT
 import Guest.KernelLit
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -19,4 +19,4 @@ open LeanVM.Guest.KernelLit in
 kernel_rfl vk_body : (fn% «verify_keccak»).body = vkT
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

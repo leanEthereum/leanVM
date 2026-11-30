@@ -21,11 +21,11 @@ any other the relation is vacuous and the words are the frames and the buffer, a
 the flag `1` (`ls_size_le`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -147,4 +147,4 @@ theorem level_residual_slow_completeAt : level_residual_slow_completeAt_Spec :=
   fun fs cert κ _ _ _ _ he _ hQ8 hQ20 Bd hBd ↦ lsAtO_of he fs cert κ hQ8 hQ20 Bd hBd
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

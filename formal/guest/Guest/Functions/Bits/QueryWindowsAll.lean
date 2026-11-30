@@ -17,7 +17,7 @@ public import Guest.Functions.Bits.QueryWindowsData
 `qw_sound` applies.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ theorem decode_query_windows_all_holds : decode_query_windows_all_Spec :=
   fun p hp ↦ qw_sound (qwShape_all p hp) (queryWindows_data p hp)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

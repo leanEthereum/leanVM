@@ -24,7 +24,7 @@ import Guest.Data.ValNames.«main_loop2»
 * `kecS_complete_at`: a `KECCAK` writing a run its inputs avoid.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -144,4 +144,4 @@ theorem kecS_complete_at (σ : Val) {ins : List V} (o : Nat) {n : Nat} (hn : n =
   simp [c.isLt]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

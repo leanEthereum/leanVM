@@ -1,8 +1,8 @@
 /-
   Guest.ExpTables
 
-  The exponent table `exponent_tables` fills (`B1.ExpTables`), for the guest's shared check
-  context (`Glob`) and B1's meaning of `exponent_tables` (`Functions/Bits/Meaning.lean`).
+  The exponent table `exponent_tables` fills (`Functions.ExpTables`), for the guest's shared check
+  context (`Glob`) and the function level's meaning of `exponent_tables` (`Functions/Bits/Meaning.lean`).
 -/
 
 module
@@ -16,8 +16,8 @@ import Guest.Data.Consts
 /-!
 # The exponent table
 
-Defined here, apart from B1's proofs, so that the check context, and with it the kernel-checked
-certificates of the compiled functions (`B2C`), do not import them.
+Defined here, apart from the function level's proofs, so that the check context, and with it the kernel-checked
+certificates of the compiled functions (the bytecode level), do not import them.
 
 `exponent_tables()` (`lean_ethereum.py`) fills one read-only `HeapBuf(WIN_TAB_AT + WIN_TAB_LEN)`,
 `236 + 2048` words, indexed by g-powers, in five sections:
@@ -31,7 +31,7 @@ certificates of the compiled functions (`B2C`), do not import them.
 | `236 + n`, `n < 2^11` | `E(n)`, a bit window's pattern | `grind_check`, `query_window` (`WinTabs`, at `q·g^236`) |
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -89,4 +89,4 @@ def ExpWinTab (rd : Reader) (q : E) : Prop :=
   ∀ n < 2 ^ winTabBits, LoadHolds rd q (winTabAt + n) (eOfNat n)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

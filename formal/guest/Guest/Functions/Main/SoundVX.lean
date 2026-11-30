@@ -28,11 +28,11 @@ run of `main`'s body gives the statement of the public input's digest, held by `
 V piOf`. `SoundV` instantiates it with the xmss family's reader and proof.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -104,4 +104,4 @@ theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap �
     exact (aggregate_claims_val hm hle hp hba hw m hm1 hm16 hN).2
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -15,9 +15,9 @@ Entry `i` of `point` is the challenge `osPtSrc` names (or `0` past the point), e
 `point1` one plus it (`osPtBlks_sound`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -63,4 +63,4 @@ theorem osPtBlks_sound {c : OsCfg} {pt pt1 tch : ℕ} (V : ℕ → E)
       rwa [show i + 1 + j = i + (j + 1) by ring] at this
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

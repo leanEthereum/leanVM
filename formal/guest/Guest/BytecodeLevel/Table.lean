@@ -21,7 +21,7 @@ its fixed cells, call sites and table jumps (`mainSmall`, by the kernel), and no
 block's). So each slot is the first candidate at its cell (`tableC_node`). A phantom of `main` does not have it; none is honest.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Check (JTHolds)
@@ -246,7 +246,7 @@ theorem tableC_node {I : Inst} {σ : Val} {bufs : List ℕ} {kids : List Memory.
       omega
     · exact Prod.ext he (tableCells_agree hx hq he)
 
-/-- **A memory covering the honest writes holds the jump table**, at `B2C.C`. -/
+/-- **A memory covering the honest writes holds the jump table**, at `BytecodeLevel.C`. -/
 theorem jumpTables_cover {hdr : E × E} {T : Memory.Tree} {rd : Reader}
     (hH : Honest coreProgram fs H C hdr T rd [] []) {κ : ℕ} {L : MemoryImage κ}
     (hL : Covers coreProgram fs H C hdr T L) (hname : T.name = fn_idx% «main») : End.JumpTables L := by
@@ -316,4 +316,4 @@ theorem tbl_armWord {σ : Val} {x base k e : ℕ} (hk : σ (V.n x) = ofK (addres
   rfl
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

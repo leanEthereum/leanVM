@@ -15,7 +15,7 @@ public import Guest.Functions.Gkr.Fs
 /-!
 # Evaluated statements
 
-On a valuation satisfying `Fwd.Good` for every statement of a body's evaluation list:
+On a valuation satisfying `ForwardEval.Good` for every statement of a body's evaluation list:
 
 * `good_read`: a load that is not one of the body's stores (`loadKey`, checked by kernel
   evaluation) reads the memory's word;
@@ -25,11 +25,11 @@ On a valuation satisfying `Fwd.Good` for every statement of a body's evaluation 
 * `good_slice`, `good_ite`: a slice of a body, or an `ite`'s branches, are in its evaluation list.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -137,4 +137,4 @@ theorem fsNextT_good {C : CallRel} {kret : List E → Prop} {cur off b : ℕ}
   exact fsPackT_cells hok
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

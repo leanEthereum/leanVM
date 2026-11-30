@@ -13,17 +13,17 @@ public import Guest.Functions.KeccakGkr.LayerCBlock
 /-!
 # The honest valuation of `verify_keccak`
 
-The checker (`Fwd.chk`) accepts `vkT` but for the five checks `b·b = b` pinning the bits of `y`
+The checker (`ForwardEval.chk`) accepts `vkT` but for the five checks `b·b = b` pinning the bits of `y`
 (`pinB`), which define nothing. `vkEvL`: the body without them; `vkσ rd w args`: it evaluated
-(`Fwd.ev`) from the arguments, the oracle `w` giving the bits, the buffers' bases and the callees'
+(`ForwardEval.ev`) from the arguments, the oracle `w` giving the bits, the buffers' bases and the callees'
 returns. Every statement of the body but the pins satisfies its equations with the stores `vkSt`
 (`vk_good`), and the parameters are the arguments (`vk_param`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -35,14 +35,14 @@ def pinB : Stmt → Bool
 /-- The body but its pinned bits. -/
 def vkEvL : List Stmt := vkT.filter fun s ↦ !pinB s
 
-theorem vk_chk : Fwd.chk 13 vkEvL = some 3368 := by decide +kernel
+theorem vk_chk : ForwardEval.chk 13 vkEvL = some 3368 := by decide +kernel
 
 /-- The stores of the body. -/
 def vkSt : List Atom := storesOf 13 vkEvL
 
 /-- **The honest valuation of `verify_keccak`.** -/
 noncomputable def vkσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
-  B1.Val.ofArgs (ev rd w args vkEvL)
+  Functions.Val.ofArgs (ev rd w args vkEvL)
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -66,4 +66,4 @@ theorem vkσ_idx (v : V) : vkσ rd w args v = vkσ rd w args (.n v.idx) := rfl
 end
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

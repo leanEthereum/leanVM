@@ -28,7 +28,7 @@ assembly's `ForsBlockCompletes` (`forsBlockCompletes`); the encoding's cell two 
 (`htLayerCompletes`); `sphincsBlocksComplete`: both.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -143,4 +143,4 @@ theorem htLayerCompletes : HtLayerCompletes := by
 theorem sphincsBlocksComplete : SphincsBlocksComplete := ⟨forsBlockCompletes, htLayerCompletes⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -18,14 +18,14 @@ public import Guest.Functions.Place.OsSpec
 `wSBos f`: `wSB f`, but for the callees whose words certificates read their arguments' exponents
 (`level_positions`, `level_residual`), `osRtTab`'s entry of `f`'s core index (`Count/VsOsTab.lean`,
 generated). `osAsgs m f`: the exponents arm `m` passes `f` at the arguments its certificate reads,
-one assignment per rate and level whose row names `f` (`B1.osArgsOk`). `statAtB pre b asg B`: a
+one assignment per rate and level whose row names `f` (`Functions.osArgsOk`). `statAtB pre b asg B`: a
 certificate's preconditions hold and its bound is at most `B` at the assignment `asg`. `leafOkB m f`:
 `f`'s certificate within `wSBos f` at every assignment, which `Count/VsOsLeaf.lean` proves sound.
 -/
 
 namespace LeanVM.Guest.Count
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest LeanVM.Guest.Data LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -53,18 +53,18 @@ def statAtB (pre : List (ℕ × ℕ)) (b : Aff) (asg : List (ℕ × ℕ)) (B : �
       | none => false) &&
     b.cs.all (fun q => (alook q.1 asg).isSome) && decide (affAt asg b ≤ B)
 
-/-- The exponents arm `m` can pass its callee `f` at the arguments `B1.osArgsOk` constrains, one assignment per
+/-- The exponents arm `m` can pass its callee `f` at the arguments `Functions.osArgsOk` constrains, one assignment per
 rate and level whose row names `f`; any other callee, none. -/
 def osAsgs (m : ℕ) (f : FnId) : List (List (ℕ × ℕ)) :=
-  if f ∈ B1.osPosNames m then
+  if f ∈ Functions.osPosNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osNLevels m)).filterMap fun l ↦
       if f = osPositionsName (osLvR m r l) then some [(9, (osLvR m r l).squeezes)] else none
-  else if f ∈ B1.osResNames m then
+  else if f ∈ Functions.osResNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
       if f = osResidualName (osLvR m 0 l) then
         some [(4, (osLvR m r l).queries / resBatch), (5, (osLvR m r l).queries % resBatch)]
       else none
-  else if f ∈ B1.osSlowNames m then
+  else if f ∈ Functions.osSlowNames m then
     (List.range ligNRates).flatMap fun r ↦ (List.range (osCfg m).yrLevel).filterMap fun l ↦
       if f = osSlowName (osCfg m) (osLvR m 0 l) then
         some [(5, (osLvR m r l).queries / resBatch), (6, (osLvR m r l).queries % resBatch)]
@@ -81,9 +81,9 @@ noncomputable def leafOkB (m : ℕ) (f : FnId) : Bool :=
 largest buffers over the rates, and its calls, which are the same at every rate (`Whir.osBody_rate`), so that the
 kernel walks the body once. -/
 noncomputable def osCF (m : ℕ) : ℕ :=
-  fsFast (B1.openStackedName m) +
-    ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 +
-    B1.osKidsB fsFast wSBos (osCfg m)
+  fsFast (Functions.openStackedName m) +
+    ((List.range ligNRates).map fun ri ↦ (Functions.osSizesL (osCfgR m ri)).sum).foldl max 0 +
+    Functions.osKidsB fsFast wSBos (osCfg m)
 
 end
 end LeanVM.Guest.Count

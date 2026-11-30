@@ -35,7 +35,7 @@ copied out, and the cursor stepped by `g^(n + nonce)`.
 group's permutation (`stCap`) and the words after it waiting.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -179,4 +179,4 @@ theorem om_found_36_1 : coreProgram.find? (omName (36, 1)) = some fn% «opening_
     (by kernel_rfl)⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

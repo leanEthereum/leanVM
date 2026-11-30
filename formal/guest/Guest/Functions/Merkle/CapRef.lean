@@ -21,7 +21,7 @@ constrains nothing.
 ties the deployed specializations to it.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -153,4 +153,4 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
 def capVerified : Verified ℕ CapName := ⟨capRef, MeaningVerifyMerkleCap, capRef_sem⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

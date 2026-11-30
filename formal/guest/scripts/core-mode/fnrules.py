@@ -45,7 +45,7 @@ Count hooks (`scripts/count`; a function's may name its callees, as its counts a
   count_walk(C, k, n): its instructions at opcode index `k` by its tree's shape, from its family's counts `C`
   count_words_by_name(g): text appended to `Count/Words.lean`'s tables
   count_parts(g, OPS): its parts of the count modules (`vscount.write`)
-  deployed_value(W, name), deployed_parts(W): its values of `B1.Main.mainWords` and its parts of the
+  deployed_value(W, name), deployed_parts(W): its values of `Functions.Main.mainWords` and its parts of the
                    `Count/Deployed*` modules (`deployed.py`)
 """
 import copy, os, re, sys, glob, importlib.util

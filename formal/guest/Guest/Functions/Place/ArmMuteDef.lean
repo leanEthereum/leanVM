@@ -22,9 +22,9 @@ public import Guest.Functions.Place.ArmRoots
 * `armMute_find`: so an arm's body is mute in `armS`.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -113,4 +113,4 @@ theorem armMute_find (hR : NwRootsOk) {name : FnId} {j : ℕ} (h : armMuteOk nam
   · exact absurd h Bool.false_ne_true
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

@@ -25,11 +25,11 @@ calls `glcChain`):
 * `gls_lyB`: so every layer `j < 4n + r` is a step of two levels (`LyB`, `gl_layer`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -217,4 +217,4 @@ theorem gls_lyB {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hn : 4 * n + r < 2 ^ 30
 end Calls
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

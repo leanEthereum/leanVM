@@ -37,7 +37,7 @@ turns a nonce's permutation and a passing `grind_check` into `Fs.grindSqueeze`. 
 functions are the honest values of each template.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -221,4 +221,4 @@ theorem grindOk_iff {s : Fs} {bits : ℕ} (hb : bits ≠ 0) (n : E) :
   exact ⟨fun h => h.resolve_left hb, Or.inr⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

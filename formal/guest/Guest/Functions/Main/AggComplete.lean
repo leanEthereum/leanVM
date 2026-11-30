@@ -21,7 +21,7 @@ import Guest.Data.ValNames.«aggregate_claims»
 /-!
 # `aggregate_claims`, completely
 
-The honest valuation is the body evaluated (`Fwd.ev`) on the arguments, the hints and the
+The honest valuation is the body evaluated (`ForwardEval.ev`) on the arguments, the hints and the
 sumcheck's returns its honest ones (`aggOrc`: the buffers `P`, `bc_star_hint`, the sumcheck's
 final capacity and claim). Its atoms hold (their side conditions its loads and the final check,
 which `batch cs h = some out` is), its stores find the first record, weight and the claim; its
@@ -35,11 +35,11 @@ do (`aggA0`).
 `agg_core` is pointer-parametric (any `AggPtrs` holding `AggMem`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
 
 @[expose] public section
 
@@ -250,7 +250,7 @@ end Kids
 sumcheck's returns `aggOrc`'s. -/
 noncomputable def aggσ (rd : Reader) (m : ℕ) (cpi cfresh ccarried dst tabs : E) (P : AggPtrs)
     (cs : List ChildClaims) (h : BatchingHints) : Val :=
-  B1.Val.ofArgs (ev rd (aggOrc P h (aggRun cs h) (cellsOfState (aggN cs h.lambdaGrindNonce) false 1))
+  Functions.Val.ofArgs (ev rd (aggOrc P h (aggRun cs h) (cellsOfState (aggN cs h.lambdaGrindNonce) false 1))
     [gen ^ m, cpi, cfresh, ccarried, dst, tabs]
     (Fn.body fn% «aggregate_claims»))
 
@@ -336,7 +336,7 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
   let args : List E := [gen ^ cs.length, cpi, cfresh, ccarried, dst, tabs]
   obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = aggσ rd cs.length cpi cfresh ccarried dst tabs P cs h := ⟨_, rfl⟩
   rw [← hσ]
-  have hσ' : σ = B1.Val.ofArgs (ev rd w args (Fn.body fn% «aggregate_claims»)) := hσ
+  have hσ' : σ = Functions.Val.ofArgs (ev rd w args (Fn.body fn% «aggregate_claims»)) := hσ
   obtain ⟨-, -, hgs⟩ := ev_spec rd w (Fn.body fn% «aggregate_claims») args hchk
   rw [show args.length = 6 from rfl, ← hσ', hS] at hgs
   have hmemP : ∀ s ∈ aggP, s ∈ Fn.body fn% «aggregate_claims» := fun s hs => by
@@ -621,4 +621,4 @@ theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}
     rfl
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

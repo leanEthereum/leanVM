@@ -22,11 +22,11 @@ static ones' (`SB`, the loops' counts times `SK`), then `MainBs`'.
 `MainPreds.withTotal`: each non-static callee's predicate with its tree's words within its bound.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB Returns
+open LeanVM.Guest.Functions (LowDef DisjL Within Kid CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB Returns
   kidsBoundL)
 
 @[expose] public section
@@ -95,4 +95,4 @@ theorem mainStaticGoalsB_of {SB SK : FnId → ℕ} (hbl : bytecode.length = 2 ^ 
     mainGoalL3B hr hl hxc hS.l3, mainGoalL4B hr hl hsc hS.l4, mainGoalStB hr hbl hS.st⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -18,7 +18,7 @@ public import Guest.Functions.Sig.XmssPathPops
 * `verify_lean_xmss_complete_pops`: `verify_lean_xmss` completes popping, on every valuation agreeing below its end, entries that are `xmssHints pk m sig`, stream by stream.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
@@ -184,4 +184,4 @@ theorem verify_lean_xmss_complete_pops (C : CallRel) (rd : Reader) (σ : Val) (p
     fun _ h σ'' hag => ⟨h σ'' hag, xSegPops_sameStreams pk m sig⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

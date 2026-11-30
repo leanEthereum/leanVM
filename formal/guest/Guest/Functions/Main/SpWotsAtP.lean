@@ -17,7 +17,7 @@ public import Guest.Data.NameStrings
 `sp_wots_complete_pops`' valuation under the trivial call relation, placed by `relAtInP_of_walk`: it calls nothing, places nothing (`raw4_pure`) and loads nothing (`Lift.spWots_leafOk`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -68,4 +68,4 @@ theorem spWots_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Re
     | _ => simp [Ev.loadAddr?] at hea
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

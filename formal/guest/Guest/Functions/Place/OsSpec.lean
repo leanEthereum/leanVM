@@ -23,13 +23,13 @@ its trees within `Bnd` of its name on the arguments the arm passes it (`osArgsOk
 `scripts/count/vsos.py` mirrors it.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL)
+open LeanVM.Guest.Functions.Main (Layout MemL)
 
 @[expose] public section
 
@@ -65,4 +65,4 @@ theorem osBos_le_osBosAt (fs Bnd : FnId → ℕ) (μ : ℕ) {ri : ℕ} (hri : ri
 /-! ## The statements -/
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

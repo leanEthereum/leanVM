@@ -25,10 +25,10 @@ oracle holding the honest bits, digits and returns, every selector's statements 
 selectors are `blockSel` (the soundness's `vt_sels`, from the honest valuation).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 open Finset (range)
 
@@ -241,4 +241,4 @@ theorem vtc_sels (hl : args.length = 21) (hlow : LowDefB 14 rd) {point : List E}
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

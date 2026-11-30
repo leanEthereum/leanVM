@@ -24,11 +24,11 @@ The primitives read backwards (`runTc_read`, `runTc_sample_none`, `runTc_sample_
 the carried run on any rest, so a forward lemma fixes what an accepting run returns.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
+open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
 
@@ -400,4 +400,4 @@ theorem runTc_carries {p : VerifierProgram α} {st st' : TSt} {a : α}
   exact ⟨sp', hc'⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

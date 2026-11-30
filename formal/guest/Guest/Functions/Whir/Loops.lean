@@ -26,9 +26,9 @@ it ran exactly `n` iterations.
 square-and-multiply steps compute `x^e`, `e` the digits' value.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -199,4 +199,4 @@ theorem osPowSteps_val {C : CallRel} {σ : Val} (x : ℕ) :
       rw [h0, ha]; ring
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

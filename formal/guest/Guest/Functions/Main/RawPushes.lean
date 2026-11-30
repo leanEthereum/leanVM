@@ -20,7 +20,7 @@ public import Guest.Functions.Main.RawAtSP
 * `rawS_pops_sameStreams`: `main_loop3`'s (`rawS_loopP`) are `(rawS.zip sr.directSlots).flatMap …`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -106,4 +106,4 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
     (Sig.spSegPops_sameStreams _ _ _ (ss_verify hn d0 hi))
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

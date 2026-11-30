@@ -20,7 +20,7 @@ public import Guest.Functions.Sig.MerkleComplete
   block's end.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -192,4 +192,4 @@ theorem kMsg_numBelow {pad : Nat} {cells : List KC} {len : Nat} {tailRun : Bool}
   exact (hs.numBelow.mono n2).append n1
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

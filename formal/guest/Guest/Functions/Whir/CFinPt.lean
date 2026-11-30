@@ -17,9 +17,9 @@ public import Guest.Functions.Whir.Point
 `point` and, plus one, in `point1`, on memory holding the honest words there.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -113,4 +113,4 @@ theorem osPtBlks_complete {c : OsCfg} {pt pt1 tch : ℕ} (V : ℕ → E) :
     exact ptMem_agree hpt hpt1 hsrc' ha1 this
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

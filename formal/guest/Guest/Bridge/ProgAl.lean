@@ -35,7 +35,7 @@ public section
 
 /-- **A callee a check names by entry is entered there.** -/
 theorem alignA_ent {f g : FnId} {t : ℕ} (h : (alignA f).X.entOk t g = true) : (alignA g).X.entry = t := by
-  generalize hj : (B2C.idxOf f).getD 0 = j at h
+  generalize hj : (BytecodeLevel.idxOf f).getD 0 = j at h
   simp only [alignA, hj, fnAl, ctxOf, AlignCtx.ofData, AlignCtx.entOk] at h
   have hb : ∀ p ∈ (entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
     intro p hp
@@ -50,7 +50,7 @@ theorem alignA_ent {f g : FnId} {t : ℕ} (h : (alignA f).X.entOk t g = true) : 
     simp only [entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
     obtain ⟨c, hc, rfl, rfl⟩ := hm
     obtain ⟨h1, h2⟩ := calleesOf_mem hc
-    rw [alignA_of (B2C.idxOf_coreOf h1 h2)]
+    rw [alignA_of (BytecodeLevel.idxOf_coreOf h1 h2)]
     rfl
   · cases h
 
@@ -58,7 +58,7 @@ theorem alignA_halt : regs alignHalt 0 = Registers.final guestProgram := by
   simp only [regs, Registers.final, LeanIsaProgram.pcFinal, guest_logSize, Exec.gpow_zero', alignHalt, CoreMode.haltPc]
   rfl
 
-private theorem idxOf_main : B2C.idxOf fn_idx% «main» = some 1 := by decide +kernel
+private theorem idxOf_main : BytecodeLevel.idxOf fn_idx% «main» = some 1 := by decide +kernel
 
 /-- **`main` is entered at `mainEntry`.** -/
 theorem alignA_main : entOf alignA fn_idx% «main» = mainEntry := by
@@ -68,19 +68,19 @@ theorem alignA_main : entOf alignA fn_idx% «main» = mainEntry := by
 /-- **The deployed guest's functions align.** -/
 theorem progAl : ProgAl guestProgram coreProgram alignA where
   ok f fn hf := by
-    obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-    obtain ⟨-, -, -, -, -, -, -, -, h1, h2⟩ := B2C.fn_of_idx hj
+    obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+    obtain ⟨-, -, -, -, -, -, -, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
     rw [alignA_of hj]
     exact ProgAl.fnAlOk_all j h1 (by have : nFns = fn_count% := rfl; omega)
   body f fn hf := by
-    obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-    obtain ⟨i, -, hi, -, hfi, hc, -⟩ := B2C.fn_of_idx hj
+    obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+    obtain ⟨i, -, hi, -, hfi, hc, -⟩ := BytecodeLevel.fn_of_idx hj
     rw [alignA_of hj, fnAl, hc, ← Option.some.inj (hfi.symm.trans hf)]
   fetch f fn hf off ins h := by
-    obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-    obtain ⟨-, -, -, -, -, -, -, -, -, h2⟩ := B2C.fn_of_idx hj
+    obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+    obtain ⟨-, -, -, -, -, -, -, -, -, h2⟩ := BytecodeLevel.fn_of_idx hj
     rw [alignA_of hj] at h ⊢
-    exact (Exec.guest_fetches (B2C.fnOf_memC h2) off ins h).1
+    exact (Exec.guest_fetches (BytecodeLevel.fnOf_memC h2) off ins h).1
   ent f fn t g _ h := alignA_ent h
   halt f fn _ _ := alignA_halt
 

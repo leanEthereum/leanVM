@@ -21,7 +21,7 @@ import Guest.Data.ValNames.«verify_merkle_cap__L»
 import Guest.KernelLit
 import Guest.StmtsAppend
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -97,4 +97,4 @@ open LeanVM.Guest.KernelLit in
 kernel_rfl verify_merkle_cap_L8_body : (Fn.«verify_merkle_cap__L8».core).body = mcBody (2 ^ 8)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

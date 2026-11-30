@@ -14,9 +14,9 @@ public import Guest.Functions.Tables.FlatAt
 import Guest.ValRef
 import Guest.Data.ValNames.«da_column_offsets»
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -64,10 +64,10 @@ def offCOk : Bool :=
   offAtoms.all (fun a => match a with | .load d p off => isOffLoad d p off | _ => true) &&
   offP.all isOffStmt && offP.all Core.Stmt.flat && decide (offP.filterMap Stmt.addrS = []) &&
   decide (offP.filterMap Stmt.allocSz = offAllocs) && decide (offP.filterMap Main.Stmt.callS = offCalls) &&
-  offP.all B1.noLoadIte
+  offP.all Functions.noLoadIte
 
 set_option maxRecDepth 100000 in
 theorem off_cok : offCOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

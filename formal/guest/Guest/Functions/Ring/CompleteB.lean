@@ -25,12 +25,12 @@ fs-generic; `completeAt_flatDTB`, forgetting the tree's shape); `ring_switch_wei
 `rs_eq_run` on `count ≤ 34` coordinates, within `Brs` (`rs_completeAtB`, `completeAt_flatGB`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ theorem rst_completeAtB (κ : ℕ) {bs bm : ℕ} {s chs : List E} (hs : s.length
       (fs fn_idx% «ring_switch_target» + 72 + B14) := by
   have e : fs fn_idx% «ring_switch_target» + 72 + B14 = fs fn_idx% «ring_switch_target» + [72].sum + B14 := by simp
   rw [e]
-  refine B1.CompleteAtDTB.toCompleteAtB (completeAt_flatDTB (fs := fs) (cert := cert) find_rst
+  refine Functions.CompleteAtDTB.toCompleteAtB (completeAt_flatDTB (fs := fs) (cert := cert) find_rst
     rst_not_loop κ _ _ _ rst_body' rst_flat rst_addrs [72] (fun _ ↦ [chainWords s (chs.drop 8)])
     (fun _ ↦ by simp [chainWords_length])
     (fun fp ↦ [⟨fn_idx% «ring_switch_target_loop0», true, [1, ofK (Parameters.addressOfIndex bm),
@@ -119,4 +119,4 @@ theorem rsw_completeAtB (κ : ℕ) {bz bp bc count : ℕ} {zs ps cs : List E} (h
   · exact ⟨i, hi, Or.inr (Or.inr h)⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

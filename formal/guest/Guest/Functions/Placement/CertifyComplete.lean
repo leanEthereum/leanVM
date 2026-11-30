@@ -45,7 +45,7 @@ buffer satisfies `PCtx`. Hypotheses beyond the precondition of `certify_placemen
 the guest range-checks; the deployed limits give `τ_5 ≤ 22`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -900,4 +900,4 @@ theorem cp_ctx {lm : ℕ} {hs : List ℕ} {e10 e11 e136 e137 e293 : ℕ} {rd : R
     (by simp [cpOwn])⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

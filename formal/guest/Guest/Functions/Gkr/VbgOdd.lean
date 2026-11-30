@@ -35,11 +35,11 @@ Both start from the body's combiner `σ 59`, the claim `σ 63`, the capacity aft
 `σ 54 .. σ 58` and the zeros `σ 42 .. σ 45`, the children past the roots at `σ 5·g^2`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -657,4 +657,4 @@ theorem rtc_four {S : List Atom} (hA : ∀ t ∈ rtFour ++ rtTwo, GoodS rd S w �
 end Arms
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

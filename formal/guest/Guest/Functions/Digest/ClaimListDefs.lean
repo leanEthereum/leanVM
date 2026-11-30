@@ -25,7 +25,7 @@ What the kernel evaluates for `claim_list_digest` (`ClaimList`): `clOk` (`claim_
 kernel checks sit in their own modules.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -133,4 +133,4 @@ noncomputable def bigWin (i : ℕ) : Bool :=
   bigSpec.blocksFrom bigAtoms (710 + 40 * i) (4 * i) 4 && loadsFrom bigAtoms (V.n (val% «claim_list_chain_loop0» "blk")) bigSpec.msg (34 * i) 34
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

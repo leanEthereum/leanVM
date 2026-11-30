@@ -29,12 +29,12 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 `ring_switch_target_holds` (`rst_sigma`), the relation it gives read on the honest words.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -168,7 +168,7 @@ theorem l13_relIn_lin {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.le
 
 /-- The evaluated valuation of `ring_switch_target`'s body, its chain at `g^b`. -/
 noncomputable def rstσ (rd : Reader) (sl mc : E) (b : ℕ) : Val :=
-  B1.Val.ofArgs (ev rd (fun _ => ofK (Parameters.addressOfIndex b)) [sl, mc] rstT)
+  Functions.Val.ofArgs (ev rd (fun _ => ofK (Parameters.addressOfIndex b)) [sl, mc] rstT)
 
 theorem rt_mem_rstT {s : Stmt} (h : s ∈ rstPre) : s ∈ rstT := by
   rw [rstT_split]; exact List.mem_append_left _ h
@@ -369,4 +369,4 @@ theorem rst_hσ {bs bm : ℕ} {s chs : List E} (hs : s.length = 64) (hc : chs.le
     | _ => simp [Stmt.loadS] at hsq
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

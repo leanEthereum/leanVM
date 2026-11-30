@@ -18,13 +18,13 @@ public import Guest.Functions.KeccakGkr.VkCWE
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
+open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
 /-- **The children's loop, every node exact.** -/
 theorem mainExactHypL5 : MainExactHypL5 :=
-  mainExactHypL5_of_vk (B1.VerifySub.verify_keccak_completeAtBE_fs (by norm_num))
+  mainExactHypL5_of_vk (Functions.VerifySub.verify_keccak_completeAtBE_fs (by norm_num))
 
 /-- **`main`'s families still open, every node exact**: `MainExactHyp`, with no hypothesis. -/
 theorem mainExactHyp : MainExactHyp := mainExactHyp_of_l5 mainExactHypL5

@@ -12,7 +12,7 @@ nonzero.
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Functions LeanVM.Guest.Core
 open LeanVM.Prover.Exec
 
 @[expose] public section

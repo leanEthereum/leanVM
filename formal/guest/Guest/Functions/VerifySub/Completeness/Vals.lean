@@ -36,10 +36,10 @@ arguments and the words read. In the carried sponge's terms (`Fs`):
 * `vs_calls`: the three calls' extra arguments.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -445,4 +445,4 @@ theorem vs_callsV (hl : args.length = 6) :
   rw [h587, h586, word_g101, vs_w hl (by decide)]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

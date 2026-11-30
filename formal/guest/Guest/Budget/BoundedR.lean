@@ -17,10 +17,10 @@ public import Guest.Functions.Main.CompleteP
 * `completeAtDTBR_of_relAtInP`: a callee placed at every frame pointer in a size fixed before the memory, popping `ps rd`, its valid trees within `B` words (`TotalLe`, `TotalLeOn`), is complete within `B` by trees popping `ps rd`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -158,4 +158,4 @@ theorem completeAtDTBR_of_relAtInP_on {rets : List E} {Pre : List E → Prop} {B
   completeAtDTBR_of_relAtInP h fun rd t rets' hn hv hb => (hT rd t args rets' hn hpre hv hb).trans hB
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

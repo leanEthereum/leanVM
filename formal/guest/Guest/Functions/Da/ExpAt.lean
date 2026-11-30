@@ -23,7 +23,7 @@ public import Guest.Data.NameStrings
 /-!
 # `da_expand`, placed
 
-The computing atoms are evaluated (`Fwd.ev`) from the four arguments; the run's pointer is the run
+The computing atoms are evaluated (`ForwardEval.ev`) from the four arguments; the run's pointer is the run
 at `rb = fp + cert f (.n (expB D + 1))`, its fresh words zero, then the leaves' pointer
 `g^(rb + 2^D)`. Node `2^d + y` is `expandLeaf … d y` (`exp_node`), which the run's words hold
 (`expRunVals`, `expRun_get`), so the `frameAddr` holds. `exp_completeAtFB`: complete, placed, within
@@ -31,13 +31,13 @@ its frame, returning the run at its leaves, at `rb` (`expOutAt`); `exp_completeA
 (`expOut`); `expTop_completeAtB`: the top specialization.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtFB DisjL Within)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB CompleteAtFB DisjL Within)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -179,8 +179,8 @@ theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some f
     set rbE : E := ofK (addressOfIndex rb) with hrbE
     set tl : List E := rbE :: (List.replicate (expC D - expB D - 1) 0 ++
       [word W 0, rbE * word W 0]) with htl
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (evl ++ tl) := ⟨_, rfl⟩
-    have hag : ∀ v : V, v.idx < expB D → B1.Val.ofArgs evl v = σ v := fun v hv => by
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (evl ++ tl) := ⟨_, rfl⟩
+    have hag : ∀ v : V, v.idx < expB D → Functions.Val.ofArgs evl v = σ v := fun v hv => by
       rw [hσ]; exact (ofArgs_old (by rw [hlen]; exact hv)).symm
     have hg : ∀ a ∈ expBodyA top D, Good rd [] w σ a := fun a ha =>
       good_congr (fun v hv => hag v (by
@@ -418,4 +418,4 @@ theorem expCell_completeAtFB (hrf : Lift.RunsFit fs cert) {Lin : Layout} {root :
     hF hZ hS hFr hZr hSr
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

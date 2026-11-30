@@ -19,9 +19,9 @@ high bits. `shiftsT_holds`: from the two points' first six coordinates, read at 
 shift `r`'s value is `Σ_z eq(a, (z + r) mod 64)·eq(b, z)`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -302,4 +302,4 @@ theorem shiftsT_holds {aP bP : V} {B0 : ℕ} {next : Prop} {kret : List E → Pr
     rw [l1 (r % 8) (by omega) (by norm_num; omega)]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

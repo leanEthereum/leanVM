@@ -22,9 +22,9 @@ public import Guest.Functions.Opening.Interface
   `λ^Q`, `λ·μ = 1`, is `Σ_k λ^k d_k`, the Spec's batch with the weights `powers λ Q`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -136,4 +136,4 @@ theorem oqChain_mul_pow {lam mu : E} (hlm : lam * mu = 1) {odd base : ℕ} (hodd
       linear_combination (lam ^ N * (oqChain odd base mu ds N + ds N)) * hlm
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

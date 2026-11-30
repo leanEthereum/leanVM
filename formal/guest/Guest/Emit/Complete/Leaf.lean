@@ -20,7 +20,7 @@ companion: `concl_leaf` turns its run, its names and its sites into `Concl`. `le
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 
@@ -663,7 +663,7 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     have hsi := M.frame.site _ _ _ s' hci hk hs''
     have hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfps[(calls pre).length])) := by
       rw [rd_add', ← hq]; exact hsi.1 (hq ▸ n2) (by rw [hq, ← S.fs]; exact nf)
-    have hen' : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex (B2C.entryOf fk))) := by
+    have hen' : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex (BytecodeLevel.entryOf fk))) := by
       rw [rd_add', ← ht]; exact hsi.2 (ht ▸ hen0) (ht ▸ e2) (by rw [ht, ← S.fs]; exact ef)
     obtain ⟨hxv, hxm⟩ := selN_mem hnm hsel
     have hxn : x ∈ namedOf (coreOf j).params es vs := by
@@ -674,9 +674,9 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     have hx := vread S M hxn hxok
     rw [hxk] at hx
     obtain ⟨pc, hpc1, hpc2⟩ := S.tbl _ (hW.tbl.mem (tbl_dispatch (first := s.tbl) hfk))
-    have hpc3 : B2C.entryOf fk = pc := S.entry (show entryOf X fk = some pc from hpc1)
+    have hpc3 : BytecodeLevel.entryOf fk = pc := S.entry (show entryOf X fk = some pc from hpc1)
     have hslot : L.read (addressOfIndex k * addressOfIndex (X.tblBase + s.tbl)) =
-        some (ofK (addressOfIndex (B2C.entryOf fk))) := by
+        some (ofK (addressOfIndex (BytecodeLevel.entryOf fk))) := by
       rw [gmul, show k + (X.tblBase + s.tbl) = X.tblBase + (s.tbl + k) by omega, hpc3]
       exact M.jt _ _ hpc2
     obtain ⟨⟨r, hrr, hrun⟩, hrets⟩ := M.kids.2 _ _ _ hci hk rfl

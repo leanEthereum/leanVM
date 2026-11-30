@@ -22,7 +22,7 @@ public import Guest.Data.NameStrings
 * `sLayerEnc_sound`: the encoding digest, the counter a word `N < 2^32` (its four low bytes).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -117,4 +117,4 @@ theorem sLayerEnc_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 : V} {ac : Option
   rw [cellBytes_eOfNat (by omega), ← leBytes_append N 4 12, List.take_left' (by simp)]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

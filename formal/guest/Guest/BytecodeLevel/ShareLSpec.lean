@@ -20,7 +20,7 @@ of a statement (`Opd`) passes `occOk` with some next number (`opd_occ`), so its 
 checked at its position (`anchor_exists`); every position lists its temporaries and runs.
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local LeanVM.Guest.Check LeanVM.Guest.Exec
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -361,4 +361,4 @@ theorem anchor_exists (H : CheckL cf C P fs main mc T) {m : ℕ} (hm : m < T.nat
 end Check
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

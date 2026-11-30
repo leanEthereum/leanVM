@@ -22,7 +22,7 @@ tree, `da_expand` from the top leaf `h` with the cell factors and the column's s
 (`topLeaf_eq`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Guest.Value
 
@@ -219,4 +219,4 @@ theorem topLeaf_eq (z : E) {h : ℕ} (hh : h < 128) :
   exact congrArg _ (List.map_congr_left fun i hi ↦ (hwk i (List.mem_range.mp hi)).symm)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

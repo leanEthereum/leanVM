@@ -16,11 +16,11 @@ public import Guest.Functions.Tables.VerifyTablesComplete.Lift
 fit buffers of their lengths.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -33,4 +33,4 @@ theorem forall₂_length_le : ∀ l : List (List E),
   | _ :: l => .cons le_rfl (forall₂_length_le l)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

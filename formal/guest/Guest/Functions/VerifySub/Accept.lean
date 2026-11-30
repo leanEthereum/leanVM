@@ -22,11 +22,11 @@ committed being `digestFromHalves (x₀, x₁)`, then `verifyDeferred` accepts t
 and openings.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -97,4 +97,4 @@ theorem deferred_accepts {bytecode : List K} {seed pi : Digest} {c : BytecodeCla
     | _ => false) hsp
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

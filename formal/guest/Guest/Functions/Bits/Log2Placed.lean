@@ -39,11 +39,11 @@ public import Guest.Data.NameStrings
   either body is pinned locally (none is: `asg_sites`, `lc_sites`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -571,4 +571,4 @@ theorem lce_completeAtBE (fl : ℕ) (hfl : fl < 34) {name : FnId} {fn : Fn}
   exact ⟨t, by simpa using ht, hE⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

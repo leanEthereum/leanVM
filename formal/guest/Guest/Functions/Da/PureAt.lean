@@ -21,7 +21,7 @@ doubling loops, the trees' `da_levels` and their level loops. `daPure`: it place
 nothing and calls only its own members (kernel evaluation).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -53,4 +53,4 @@ theorem daPure : coreProgram.PureIn daPureSet := by
   exact h
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

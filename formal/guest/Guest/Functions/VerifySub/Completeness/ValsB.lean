@@ -24,10 +24,10 @@ import Guest.Data.ValNames.«verify_sub»
 * `vs_tailV`: the stream's next pointer and `tabs`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -402,4 +402,4 @@ theorem vs_lam (hl : args.length = 6) {claims : List ColumnClaim} (hcl : claims.
   rw [ht, vs_w (rd := rd) (w := w) hl (a := 1432) (by decide), vs_w (rd := rd) (w := w) hl (a := 631) (by decide)]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -15,7 +15,7 @@ public import Guest.CoreMode.Fam.LoopIdx
 # The listed callees' rows
 
 `frChk` reads, of each listed callee `c`, `calRow c`: its index, frame size, loop flag, loop end and
-tail. Read by index (`coreOf c`, `B2C.fsN c`, `B2C.tailN c`), each walks a list of the program's
+tail. Read by index (`coreOf c`, `BytecodeLevel.fsN c`, `BytecodeLevel.tailN c`), each walks a list of the program's
 functions from its start, at every call edge of every function. `calRowAt c` reads the same from
 tries by index (`Bridge/Idx.lean`): the core IR and certificates from `idxCores` and `idxCerts`, the loop flags and
 ends from `Data.loopsJ` (checked once, `loopsJ_idx`), and the

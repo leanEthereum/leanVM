@@ -20,7 +20,7 @@ atoms hold), then `next`. `match_arm_of_gen_pow`: on `x = g^v`, `v` below the ar
 picked is `v`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -103,4 +103,4 @@ theorem flat_map_flatten {α : Type} {xs : List α} {f : α → List Stmt} (h : 
   flat_flatten fun b hb ↦ by obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hb; exact h x hx
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

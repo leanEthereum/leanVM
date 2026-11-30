@@ -29,7 +29,7 @@ nibbles and its partial nibble `sel_partial_nibble__L{r}` at `q`; the runs `eqt`
 `gt` (`16⌈n/4⌉`), `z`, `z1`, `gsq` (`n`) in `R`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -142,4 +142,4 @@ theorem loop9_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ} {eqt z z1 gt gsq 
       exact ih (k + 1) hk1 hrel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

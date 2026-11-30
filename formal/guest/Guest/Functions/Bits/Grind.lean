@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.Grind
 
-  B1 for `grind_check`: the low bits of the permutation's proof-of-work lane are zero.
+  The function level for `grind_check`: the low bits of the permutation's proof-of-work lane are zero.
 -/
 
 module
@@ -25,7 +25,7 @@ work; `gcInline_complete_of`, the expansion holds on every valuation that is the
 (`gcVals`) on its own values `o ..< o + gcLen b - 2`, wherever the windows' range checks pass.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -488,4 +488,4 @@ theorem gcInline_complete_of {C : CallRel} {rd : Reader}
 
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

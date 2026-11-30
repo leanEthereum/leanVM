@@ -31,17 +31,17 @@ buffer). `chainCells`: the buffer's honest words, the state after each frame
 (`claimChainMem_of_reads`). `ClaimListAtTB.lean` places them within their bounds.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT KidsDT Returns Kid DisjL Within
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT KidsDT Returns Kid DisjL Within
   disj_append completeAt_of_rel_pureD regionsOk_of within_append bufL bufL_within bufL_disj
   bufL_region LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
   regionL_of_mem)
 
 @[expose] public section
@@ -64,7 +64,7 @@ theorem clTail_straight : clTail.all Main.Stmt.straight = true := rfl
 set_option maxRecDepth 100000 in
 theorem cl23Zero_parts : cl23Zero.filterMap Main.Stmt.allocSz = [] ∧
     cl23Zero.filterMap Main.Stmt.addrS = [] ∧ cl23Zero.filterMap Main.Stmt.callS = [] ∧
-    cl23Zero.filterMap B1.Stmt.loadS = [] := by decide +kernel
+    cl23Zero.filterMap Functions.Stmt.loadS = [] := by decide +kernel
 
 theorem cl_loop : coreProgram.loop fn_idx% «claim_list_digest» = false := by
   rw [Program.loop_of_find? find_claim_list_digest]; decide +kernel
@@ -97,7 +97,7 @@ theorem chPost_straight : chPost.all Main.Stmt.straight = true := by decide +ker
 
 set_option maxRecDepth 100000 in
 theorem chPost_parts : chPost.filterMap Main.Stmt.allocSz = [] ∧ chPost.filterMap Main.Stmt.addrS = [] ∧
-    chPost.filterMap Main.Stmt.callS = [] ∧ chPost.filterMap B1.Stmt.loadS = [] := by
+    chPost.filterMap Main.Stmt.callS = [] ∧ chPost.filterMap Functions.Stmt.loadS = [] := by
   decide +kernel
 
 theorem chain_body : Fn.body fn% «claim_list_chain» =
@@ -120,7 +120,7 @@ theorem chP1_calls : chP1.filterMap Main.Stmt.callS =
           [])] := by decide +kernel
 
 set_option maxRecDepth 100000 in
-theorem chP1_loads : chP1.filterMap B1.Stmt.loadS = (List.range 13).map fun c => (.n (val% «claim_list_chain» "chain"), c) := by
+theorem chP1_loads : chP1.filterMap Functions.Stmt.loadS = (List.range 13).map fun c => (.n (val% «claim_list_chain» "chain"), c) := by
   decide +kernel
 
 set_option maxRecDepth 100000 in
@@ -137,7 +137,7 @@ theorem ch_param (σ : Val) : (Fn.params fn% «claim_list_chain»).map σ =
 
 /-- The empty list's valuation. -/
 noncomputable def clzσ (rd : Reader) (entries : E) : Val :=
-  B1.Val.ofArgs (ev rd (fun _ => 0) [entries, gen ^ 0] clZEval)
+  Functions.Val.ofArgs (ev rd (fun _ => 0) [entries, gen ^ 0] clZEval)
 
 variable {rd : Reader}
 
@@ -209,7 +209,7 @@ noncomputable def chw (chain : E) (D : Digest) (i : ℕ) : E :=
 
 /-- `claim_list_chain`'s valuation on `n = 136a + 17b + c` claims at `entries`. -/
 noncomputable def chσ (rd : Reader) (entries : E) (n : ℕ) (chain : E) (D : Digest) : Val :=
-  B1.Val.ofArgs (ev rd (chw chain D) [entries, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)] chainFlat)
+  Functions.Val.ofArgs (ev rd (chw chain D) [entries, gen ^ n, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17)] chainFlat)
 
 /-- **What `claim_list_chain`'s valuation is** (`a = n / 136`, `b = n % 136 / 17`, `c = n % 17`). -/
 structure ChVals (rd : Reader) (σ : Val) (entries : E) (n : ℕ) (chain : E) (D : Digest) : Prop where
@@ -491,7 +491,7 @@ def clTs (n : ℕ) : List (Tree → Prop) := [fun _ => True, chHonest n]
 
 /-- The nonempty list's valuation, written out (`n = 136a + 17b + c`, the digest `D`, the touch of `g^n`). -/
 noncomputable def clEσ (rd : Reader) (eP n : ℕ) (D : Digest) : Val :=
-  B1.Val.ofArgs [gen ^ eP, gen ^ n, word 1 0, gen ^ n + word 1 0, 0, 0, 0, 0, 0, 0,
+  Functions.Val.ofArgs [gen ^ eP, gen ^ n, word 1 0, gen ^ n + word 1 0, 0, 0, 0, 0, 0, 0,
     (digestHalves D).1, (digestHalves D).2, gen ^ (n / 136), gen ^ (n % 136 / 17), gen ^ (n % 17),
     (digestHalves D).1, (digestHalves D).2, rdAt rd (gen ^ n) 0, (digestHalves D).1, (digestHalves D).2]
 
@@ -502,4 +502,4 @@ theorem cl23Else_eq : cl23Else = [clSplitS, clChainS, .atom (.copy (.n (val% «c
   exact stmtsEqb_sound hb1.1.1.1.1
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

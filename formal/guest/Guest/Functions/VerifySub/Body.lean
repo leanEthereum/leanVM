@@ -13,9 +13,9 @@ import Guest.Data.ValNames.«verify_sub»
 import Guest.KernelLit
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ theorem find_vs : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify_s
   coreProgram_find?_at (j := idx% «verify_sub») rfl
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

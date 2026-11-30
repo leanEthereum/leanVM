@@ -19,7 +19,7 @@ equations.
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Guest LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

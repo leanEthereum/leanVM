@@ -20,7 +20,7 @@ walk gives `BOk`, every `match`'s arms `AOk`.
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

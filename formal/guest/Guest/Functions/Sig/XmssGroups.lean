@@ -26,7 +26,7 @@ product, in the exponent, and `(k % 4^n) · 4^(4p)` into the encoding.
   digits' base-4 number, a `lit` of each running sum.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Value
 
@@ -180,4 +180,4 @@ theorem lx_enc_step (K : Nat → Nat) {p : Nat} (hp : p < 15) :
     eOfNat128_add_shift hs]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

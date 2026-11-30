@@ -18,7 +18,7 @@ meaning itself (`MeaningSqueezePointFrom n`): `squeeze_point_from_completeB_of`,
 of its trees.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -68,4 +68,4 @@ theorem squeeze_point_from_completeB_of {n : ℕ} (hn : n ∈ spfDeployed) (κ :
     (spf_pin n) κ hT
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

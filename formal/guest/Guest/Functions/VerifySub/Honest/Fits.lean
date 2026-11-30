@@ -24,9 +24,9 @@ in the stream). `kid13_lin_sub`: the terminal, entered, reads them and `certify_
 `open_stacked`'s returned buffers.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -228,4 +228,4 @@ theorem kid13_lin_sub {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {seed
     simp at hq
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

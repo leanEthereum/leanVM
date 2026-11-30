@@ -20,7 +20,7 @@ from its body for the others (`armTemps`). So `ArmsFresh` holds (`armsFresh`), a
 (`kfacts_keep_all`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -136,4 +136,4 @@ theorem kfacts_keep_all (hdr : E × E) (T : Tree) :
   kfacts_keep coreProgram_fresh armsFresh hdr T
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

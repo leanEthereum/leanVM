@@ -26,7 +26,7 @@ blocks with the guest's selectors, the blocks of table `t` sum to `vtSideVal` of
 terms, by the kernel-checked tie of the flushes and the baked terms (`vtTie0t`, `vtTie1t`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -174,4 +174,4 @@ theorem vt_count_filter (rows : List ℕ) (t : Fin 6) :
     simp [vtCountBlocks, List.ofFn_succ, List.filter_append, List.filter_map, Function.comp_def]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

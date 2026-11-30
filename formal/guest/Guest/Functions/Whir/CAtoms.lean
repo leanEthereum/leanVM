@@ -21,9 +21,9 @@ public import Guest.Functions.FiatShamir.Templates
 * `stores_blk`: loads of values already fixed (stores into memory), holding where memory does.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -93,4 +93,4 @@ theorem stores_blk {σ : Val} {k : ℕ} {ss : List Stmt}
   BlkA.ofHM (fun _ ↦ 0) (fun C rd hH σ' ha _ ↦ ⟨h C rd hH σ' ha, trivial⟩) hw
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -20,7 +20,7 @@ public import Guest.Data.NameStrings
 /-!
 # `child_claim_list_mono` at its own valuation
 
-B1's `child_claim_list_mono_sound` goes through a fresh valuation, and so says nothing of the
+The function level's `child_claim_list_mono_sound` goes through a fresh valuation, and so says nothing of the
 node's chain pointer (an `allocDyn`). `mono_replay` walks the body at the node's own valuation:
 the frame loops' counts `a`, `b` from their trees (`loopCount`: `a` frames within the node's
 words, so `136 a + 17 b + c` stays below `2^28` and the walk's end `O ≤ (136 a + 17 b + c)·2^32`
@@ -33,7 +33,7 @@ end (`monoFramesU`, `monoFrames_sound` keeping every record), and the end equal 
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Guest.Functions LeanVM.Guest.Functions.Digest
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -114,8 +114,8 @@ tree within `T` words, `N = g^a` with `a` frames of `f` within `T`. -/
 theorem loopCount {rd : Reader} {T : ℕ} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f = some (coreProgram.getD j default))
     (hl : (coreProgram.getD j default).loop = true) (hend : endOfFn (coreProgram.getD j default) = some none)
     (hpar : (coreProgram.getD j default).params = [.n 0, .n 1, .n 2, .n 3]) {N chain mark : E}
-    (hcall : 1 + N ≠ 0 → KidRel coreProgram rd B2C.fs T f [1, N, chain, mark] []) :
-    ∃ a, N = gen ^ a ∧ a * B2C.fs f ≤ T := by
+    (hcall : 1 + N ≠ 0 → KidRel coreProgram rd BytecodeLevel.fs T f [1, N, chain, mark] []) :
+    ∃ a, N = gen ^ a ∧ a * BytecodeLevel.fs f ≤ T := by
   by_cases h0 : 1 + N = 0
   · exact ⟨0, by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h0).symm, by simp⟩
   obtain ⟨t, hv, hn, htot⟩ := hcall h0
@@ -143,7 +143,7 @@ theorem loop_pos {rd : Reader} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f 
     (hl : (coreProgram.getD j default).loop = true) (hend : endOfFn (coreProgram.getD j default) = some none)
     (hpar : (coreProgram.getD j default).params = [.n 0, .n 1, .n 2, .n 3]) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {args rets : List E} (hv : (Memory.Tree.node f σ bufs kids).Valid coreProgram rd args rets)
-    (htot : (Memory.Tree.node f σ bufs kids).total B2C.fs ≤ 2 ^ 28) (h0 : σ (.n 0) = 1) {a : ℕ}
+    (htot : (Memory.Tree.node f σ bufs kids).total BytecodeLevel.fs ≤ 2 ^ 28) (h0 : σ (.n 0) = 1) {a : ℕ}
     (ha : a < 2 ^ 32) (h1 : σ (.n 1) = gen ^ a) : 1 ≤ a := by
   have hf := hidx
   obtain ⟨-, e, he, hs, -⟩ := EndExec.progOk_guest.loop f _ hf hl
@@ -158,15 +158,15 @@ theorem loop_pos {rd : Reader} {f : FnId} {j : ℕ} (hidx : coreProgram.find? f 
 theorem loop0_facts : (coreProgram.getD idx% «child_claim_list_mono_loop0» default).loop = true ∧
     endOfFn (coreProgram.getD idx% «child_claim_list_mono_loop0» default) = some none ∧
     (coreProgram.getD idx% «child_claim_list_mono_loop0» default).params = [.n (val% «child_claim_list_mono_loop0» "xq"), .n (val% «child_claim_list_mono_loop0» "bound"), .n (val% «child_claim_list_mono_loop0» "chain"), .n (val% «child_claim_list_mono_loop0» "base")] ∧
-    512 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop0» := by
-  rw [B2C.fs]
+    512 ≤ BytecodeLevel.fs fn_idx% «child_claim_list_mono_loop0» := by
+  rw [BytecodeLevel.fs]
   decide +kernel
 
 theorem loop1_facts : (coreProgram.getD idx% «child_claim_list_mono_loop1» default).loop = true ∧
     endOfFn (coreProgram.getD idx% «child_claim_list_mono_loop1» default) = some none ∧
     (coreProgram.getD idx% «child_claim_list_mono_loop1» default).params = [.n (val% «child_claim_list_mono_loop1» "xq"), .n (val% «child_claim_list_mono_loop1» "bound"), .n (val% «child_claim_list_mono_loop1» "mid"), .n (val% «child_claim_list_mono_loop1» "base")] ∧
-    64 ≤ B2C.fs fn_idx% «child_claim_list_mono_loop1» := by
-  rw [B2C.fs]
+    64 ≤ BytecodeLevel.fs fn_idx% «child_claim_list_mono_loop1» := by
+  rw [BytecodeLevel.fs]
   decide +kernel
 
 /-- **`child_claim_list_mono` at its own valuation** `σ`, its calls as trees within `T ≤ 2^28`
@@ -174,7 +174,7 @@ words: the frame loops' counts `a`, `b`; the bound `limit = g^L`; the records of
 from `chain = .n 16` and of the groups from `.n 39` (the last record `.n 49`) at offsets at most
 `L`. -/
 theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T ≤ 2 ^ 28) {rets : List E}
-    (hb : Stmt.HoldsList (KidRel coreProgram rd B2C.fs T) rd σ (Fn.body fn% «child_claim_list_mono»)
+    (hb : Stmt.HoldsList (KidRel coreProgram rd BytecodeLevel.fs T) rd σ (Fn.body fn% «child_claim_list_mono»)
       False (· = rets)) :
     ∃ a b L, σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧ σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ b ∧ a < 2 ^ 32 ∧ b < 2 ^ 32 ∧ L < 2 ^ 33 ∧
       σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧ σ (.n (val% «child_claim_list_mono» "s4#2")) = 1 ∧ σ (.n (val% «child_claim_list_mono» "s6#2")) = 1 ∧ σ (.n (val% «child_claim_list_mono» "last")) = σ (.n (val% «child_claim_list_mono» "mid")) * gen ^ (15 * b) ∧
@@ -202,7 +202,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   have he0 : LoadHolds rd (σ (.n (val% «child_claim_list_mono» "chain"))) 14 (σ (.n (val% «child_claim_list_mono» "entries_ptr")) * gen ^ (4 * 0)) := by
     rw [mul_zero, pow_zero, mul_one]; exact load_sound hl0 hat
   -- the big frames
-  have hcall19 : 1 + σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 0 → KidRel coreProgram rd B2C.fs T fn_idx% «child_claim_list_mono_loop0»
+  have hcall19 : 1 + σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 0 → KidRel coreProgram rd BytecodeLevel.fs T fn_idx% «child_claim_list_mono_loop0»
       [1, σ (.n (val% «child_claim_list_mono» "bigs")), σ (.n (val% «child_claim_list_mono» "chain")), σ (.n (val% «child_claim_list_mono» "base"))] [] := fun hne ↦ by
     have := (callIf_of_flat hall hl19).2
       (by rw [add_sound h31 hat, const_sound h30 hat, word_one]; exact hne)
@@ -219,7 +219,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {T : ℕ} (hT : T �
   -- the groups
   have h39 : σ (.n (val% «child_claim_list_mono» "mid")) = σ (.n (val% «child_claim_list_mono» "chain")) * gen ^ (15 * a) := by
     rw [monoIs_sound hm39 hat, h4, gen_pow_pow]
-  have hcall20 : 1 + σ (.n (val% «child_claim_list_mono» "groups")) ≠ 0 → KidRel coreProgram rd B2C.fs T fn_idx% «child_claim_list_mono_loop1»
+  have hcall20 : 1 + σ (.n (val% «child_claim_list_mono» "groups")) ≠ 0 → KidRel coreProgram rd BytecodeLevel.fs T fn_idx% «child_claim_list_mono_loop1»
       [1, σ (.n (val% «child_claim_list_mono» "groups")), σ (.n (val% «child_claim_list_mono» "mid")), σ (.n (val% «child_claim_list_mono» "base"))] [] := fun hne ↦ by
     have := (callIf_of_flat hall hl20).2
       (by rw [add_sound h41 hat, const_sound h40 hat, word_one]; exact hne)

@@ -33,12 +33,12 @@ and `g^(32 - depth)` (the range check) and holding `vbgLay` give the relation, r
 values' buffer.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -276,12 +276,12 @@ theorem verify_bus_gkr_body {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth) (hd 
     (hrc : (rd (addressOfIndex depth)).isSome = true ∧ (rd (addressOfIndex (32 - depth))).isSome =
         true) :
     Stmt.HoldsList (coreProgram.Rel rd) rd
-        (B1.Val.ofArgs (ev rd (vbgW (ofK (addressOfIndex eL)) (ofK (addressOfIndex eS)) (ofK (addressOfIndex eR))
+        (Functions.Val.ofArgs (ev rd (vbgW (ofK (addressOfIndex eL)) (ofK (addressOfIndex eS)) (ofK (addressOfIndex eR))
           (ofK (addressOfIndex eP)) (ofK (addressOfIndex eO))
           (ofK (addressOfIndex eB)) (ofK (addressOfIndex eM)) (ofK (addressOfIndex eV)))
           (cap0 ++ [cur, gen ^ depth, zeta, tabs, stream]) vbgEvL)) vbgPre True
         (fun rs => rs = cap' ++ [cur * gen ^ xs.length, ofK (addressOfIndex eV)]) ∧
-      vbgRets.map (B1.Val.ofArgs (ev rd (vbgW (ofK (addressOfIndex eL)) (ofK (addressOfIndex eS)) (ofK (addressOfIndex eR))
+      vbgRets.map (Functions.Val.ofArgs (ev rd (vbgW (ofK (addressOfIndex eL)) (ofK (addressOfIndex eS)) (ofK (addressOfIndex eR))
         (ofK (addressOfIndex eP)) (ofK (addressOfIndex eO))
         (ofK (addressOfIndex eB)) (ofK (addressOfIndex eM)) (ofK (addressOfIndex eV)))
         (cap0 ++ [cur, gen ^ depth, zeta, tabs, stream]) vbgEvL)) =
@@ -460,4 +460,4 @@ theorem verify_bus_gkr_body {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth) (hd 
         | (rw [← pow_add]; congr 1; simp only [gkPos]; ring_nf; omega)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

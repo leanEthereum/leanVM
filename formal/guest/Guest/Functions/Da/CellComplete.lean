@@ -20,10 +20,10 @@ through the link (`cell_linked`, `cell_owners`), returns `cellRets` with the hin
 the symbols (`da_verify_cell_complete_vals`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -66,4 +66,4 @@ theorem da_verify_cell_params : (fn% «da_verify_cell»).params = [.n (val% «da
   rfl
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

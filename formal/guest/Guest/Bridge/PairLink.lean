@@ -28,7 +28,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- **Compiled function `j`'s computed hints pass the data check, its advice the advice's.** -/
 def PairJ (j : ℕ) : Prop :=
-  pairChk (extraOf j) (certOf j).locs (B2C.fsN j) (coreOf j).body = true ∧
+  pairChk (extraOf j) (certOf j).locs (BytecodeLevel.fsN j) (coreOf j).body = true ∧
     Data.adviceFns[j]? = some (adviceOf j) ∧ (adviceOf j).2.1 = (fnOf j).instructionCount
 
 end
@@ -51,7 +51,7 @@ size. -/
 theorem pairJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert}
     {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
     {n : ℕ} (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree)
-    (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hn : B2C.fsN j = n)
+    (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hn : BytecodeLevel.fsN j = n)
     (h : pairChk ex C.locs n cf.body = true)
     (hj : j < nFns) (hl : d.2.1 = f.instructionCount) : PairJ j := by
   simp only [Prod.mk.injEq] at ht

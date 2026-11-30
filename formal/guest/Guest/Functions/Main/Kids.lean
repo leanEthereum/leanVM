@@ -24,11 +24,11 @@ lists' digests, its DA digest's cells at `da_digests · g^(2c)`, its statement's
 `child_pi`, its proof's check, and the running counts.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -123,4 +123,4 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd) {σ : Val} (MF : MainFacts C rd σ
   · rwa [gen_pow_pow] at hsub
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

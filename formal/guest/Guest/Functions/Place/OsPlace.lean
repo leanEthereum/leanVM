@@ -21,10 +21,10 @@ placed form at an optional words bound, by a tree of a predicate; `FlatNodeT`: a
 trees satisfying their predicates (`OsPlaceR.lean` proves it).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -131,4 +131,4 @@ theorem os_kidsFromInT_rmono {rd : Reader} {σ : Val} {R R' : ℕ → Prop} (hR 
     ⟨m, n', Rk, Dk, hn, fun i hi => (hRk i hi).imp_left (hR i), hc, os_kidsFromInT_rmono hR cs Ts.tail _ _ _ _ hk⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

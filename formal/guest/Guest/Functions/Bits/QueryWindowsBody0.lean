@@ -22,7 +22,7 @@ meta import Isa.Generated
 
 generated_module
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
@@ -45,4 +45,4 @@ kernel_rfl qwBody_L18_L6 : (Fn.«decode_query_windows__L18_L6».core).body = qwB
 kernel_rfl qwBody_L19_L7 : (Fn.«decode_query_windows__L19_L7».core).body = qwBody 19 7
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

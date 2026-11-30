@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.InterfaceP
 
-  B1 of the selector gadgets: the index MLE, the eq and g-power nibble tables, the bus blocks'
+  The function level of the selector gadgets: the index MLE, the eq and g-power nibble tables, the bus blocks'
   selectors and the committed columns' selectors. Their mirrors and the statements of their
   relations.
 -/
@@ -55,7 +55,7 @@ Statements (`…_Spec`, proved as `…_holds`):
   the eq weight of `o`'s bits above `κ` against the point's coordinates there.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -295,4 +295,4 @@ def column_selector_SpecP (P : Program) : Prop :=
     P.Rel Lm.read (lName columnSelectorS κ) args rets → ColSelOut κ Lm.read args rets
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

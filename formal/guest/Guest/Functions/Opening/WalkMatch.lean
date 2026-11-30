@@ -25,7 +25,7 @@ keccaks, constants and copies (`walk_window`): no load, no `HeapBuf`, no `frameA
 * `armEvs_holds`, `fmEvs_match`: a `match`'s events hold when its taken arm's atoms do.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -252,4 +252,4 @@ theorem fmEvs_match {rd : Reader} {σ : Val} {x : V} {arms : List (List Stmt)} {
   exact armEvs_holds h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

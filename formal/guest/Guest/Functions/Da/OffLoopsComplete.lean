@@ -19,11 +19,11 @@ evaluation). `off_block`: its block at the counter `x` holds when, for each `j <
 `7·2^b + j`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -87,4 +87,4 @@ theorem off_block {b : ℕ} (hb : b < 7) {x N off st : E} (sv tv : ℕ → E)
     rw [e3]; exact h3 j hj
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

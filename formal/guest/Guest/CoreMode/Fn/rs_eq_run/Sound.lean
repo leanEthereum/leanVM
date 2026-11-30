@@ -27,11 +27,11 @@ theorem splitW_rs : SplitW (fn% «rs_eq_run»)
     ⟨[(val% «rs_eq_run» "q_g@1", 1), (val% «rs_eq_run» "q_g@2~3", 1), (val% «rs_eq_run» "q_g@3~3", 1)],
     [(val% «rs_eq_run» "r_g@1", 1), (val% «rs_eq_run» "r_g@2~3", 1), (val% «rs_eq_run» "r_g@3~3", 1)], val% «rs_eq_run» "r_g@3", val% «rs_eq_run» "count_g", 8, 8⟩ := by
   intro rd σ es vs hw hev
-  obtain ⟨w3, w5, w17⟩ := B1.rs_consts
+  obtain ⟨w3, w5, w17⟩ := Functions.rs_consts
   have h : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «rs_eq_run»).body False (fun _ => True) :=
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he => ⟨hev e he, fun _ _ _ _ => trivial⟩, trivial⟩)
-  rw [B1.rs_eq_run_body, B1.rsBody] at h
-  simp only [B1.rsA, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and] at h
+  rw [Functions.rs_eq_run_body, Functions.rsBody] at h
+  simp only [Functions.rsA, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and] at h
   obtain ⟨b0, h10, h11, h12, h13, b1, h14, h15, h16, h17, h18, b2, h19, h20, h21, h22, h23,
     b3, h24, h25, h26, h27, b4, h28, h29, h30, h31, h32, b5, h33, h34, h35, h36, h37, h38, h39,
     h40, h41, ha, -⟩ := h
@@ -43,10 +43,10 @@ theorem splitW_rs : SplitW (fn% «rs_eq_run»)
     exacts [b3.symm, b4.symm, b5.symm]
   have rg : σ (.n (val% «rs_eq_run» "r_g@3")) = ∏ j ∈ Finset.range 3, (1 + σ (.n (val% «rs_eq_run» "bits[0]" + j)) * (gen ^ 2 ^ j + 1)) := by
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-    rw [h23, h18, h13, h17, h22, h12, h16, h21, h10, h14, h19, h11, h15, h20, w3, w5, w17, B1.word_one]
+    rw [h23, h18, h13, h17, h22, h12, h16, h21, h10, h14, h19, h11, h15, h20, w3, w5, w17, Functions.word_one]
   have qg : σ (.n (val% «rs_eq_run» "q_g@3")) = ∏ j ∈ Finset.range 3, (1 + σ (.n (val% «rs_eq_run» "bits[3]" + j)) * (gen ^ 2 ^ j + 1)) := by
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-    rw [h37, h32, h27, h31, h36, h26, h30, h35, h24, h28, h33, h25, h29, h34, w3, w5, w17, B1.word_one]
+    rw [h37, h32, h27, h31, h36, h26, h30, h35, h24, h28, h33, h25, h29, h34, w3, w5, w17, Functions.word_one]
   obtain ⟨bb, hbb, hb⟩ := split_bits_gpow (b := fun j ↦ σ (.n (val% «rs_eq_run» "bits[0]" + j))) hlo
   obtain ⟨aa, haa, hab⟩ := split_bits_gpow (b := fun j ↦ σ (.n (val% «rs_eq_run» "bits[3]" + j))) hhi
   replace rg := rg.trans hb
@@ -78,7 +78,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids ht fn hf x h
   have hw : SplitW fn CoreMode.spRs := by
-    rw [B1.find_rs_eq_run] at hf
+    rw [Functions.find_rs_eq_run] at hf
     obtain rfl := Option.some.inj hf
     exact splitW_rs
   exact splitRes_inst hr hI ht hf hw h

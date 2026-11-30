@@ -23,7 +23,7 @@ nor a `HeapBuf`. `AtomsOk`: every statement is such an atom, a `match` of quiet 
 (`walk_window`: keccaks, constants, copies) or a call. `oqQuery_atoms_ok`: every statement of a
 query is (its walk inline).
 -/
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -250,4 +250,4 @@ theorem oqQuery_atoms_ok {s : Oq} (x bp cap flags coefs hs : V) (b : ℕ) (emit 
     · exact atomsOk_nil
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

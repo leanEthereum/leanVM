@@ -16,9 +16,9 @@ public import Guest.Functions.Merkle.LevelPopsP
 `HonRun.sameStreams`: `lq_sameStreams` at the honest witness (`capW`, `flW`, the positions, rows and siblings of `osHonest`): level `l`'s entries are `Hints.levelHints (l = 0)` of its depth, its query count and its phase.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -71,4 +71,4 @@ theorem sameStreams {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).level
 end HonRun
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

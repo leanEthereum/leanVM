@@ -25,11 +25,11 @@ top coordinate (`lflipT_holds`), and are the next claim's weights at the positio
 (`laterWeights_flip`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -375,4 +375,4 @@ theorem layer_tail_complete {first : ℕ} (hf : first < 2)
         Nat.add_assoc, Nat.reduceAdd, h0, h1, h2, h3, h4, c12', c11'', c10', word_2p36]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

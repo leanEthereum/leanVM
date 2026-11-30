@@ -10,7 +10,7 @@ public import Guest.Functions.Opening.QueriesT
 public import Guest.Data.NameStrings
 import Guest.CoreRef
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -73,4 +73,4 @@ def openingQueriesLoops : List (FnId × FnId × OqShape) :=
       ⟨0, 4, 16, 18, 3, 6, 12, 4, 1, [1, 6, 360]⟩)]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -9,9 +9,9 @@ written under `Guest/`. `CMD` is one of
 * `callees`: `Memory/GuestCallees.lean` and `Memory/GuestCalleesOk.lean`, every function's callees'
   indices, which the families' checks read their call sites' frame weights by (`Memory/Family`);
 * `words`: `Memory/GuestWords/` and `Memory/GuestWords.lean`, the certificates counting words at
-  the deployed frame sizes `B2C.fs`, over every function;
+  the deployed frame sizes `BytecodeLevel.fs`, over every function;
 * `cnt`: `Memory/GuestCnt/` and `Memory/GuestCnt.lean`, the certificates counting each opcode's
-  instructions at `B2C.ωArm B2C.xmssArmC op` (`pathMax`, and the separately counted arms of the one
+  instructions at `BytecodeLevel.ωArm BytecodeLevel.xmssArmC op` (`pathMax`, and the separately counted arms of the one
   function `Data/CplArms.lean` gives arms), one vector certificate per function (`Memory/StaticVec`),
   over the closure of the static roots and the families' roots (`vscount.roots`);
 * `ratiov`: `Count/RatioVData.lean`, `Count/RatioVChk*.lean`, `Count/RatioV.lean`, the counts of
@@ -89,7 +89,7 @@ class G:
         lean = open(os.path.join(self.D, 'CplArms.lean'), encoding='utf-8').read()
         m = re.search(r'def armMax : List ℕ := \[([\d, ]*)\]', lean)
         assert m and [int(x) for x in m.group(1).split(',')] == self.C, \
-            'Data.armMax (B2C.xmssArmC) is not %s: rerun guest-cert' % self.C
+            'Data.armMax (BytecodeLevel.xmssArmC) is not %s: rerun guest-cert' % self.C
         # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
         bc = open(os.path.join(lv, 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
         self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
@@ -102,7 +102,7 @@ class G:
         frames = open(os.path.join(self.D, 'FrameSizes.lean'), encoding='utf-8').read()
         assert 'abbrev mainCells : ℕ := %d\n' % self.jt_base in frames and \
             'abbrev jtSlots : ℕ := %d\n' % self.jt_sets in frames, \
-            'Data.mainCells, Data.jtSlots (B2C.mainFrame, B2C.jtSets) are not %d, %d: rerun guest-cert' % (
+            'Data.mainCells, Data.jtSlots (BytecodeLevel.mainFrame, BytecodeLevel.jtSets) are not %d, %d: rerun guest-cert' % (
                 self.jt_base, self.jt_sets)
 
     def fid(self, n):
@@ -114,7 +114,7 @@ class G:
         return sorted(n for n in self.by if n.startswith(prefix))
 
     def min_open_log(self):
-        """The smallest stack log the guest opens, `B1.Whir.minOpenLog` (Whir/Split.lean)."""
+        """The smallest stack log the guest opens, `Functions.Whir.minOpenLog` (Whir/Split.lean)."""
         m = re.search(r"^abbrev minOpenLog : ℕ := (\d+)$", open(os.path.join(self.lv, "Guest", "Functions", "Whir", "Split.lean"),
                       encoding="utf-8").read(), re.M)
         assert m, "no minOpenLog in Whir/Split.lean"
@@ -125,7 +125,7 @@ class G:
         return vscount.fnrules.first('count_arms', self)
 
     def arm_max(self, k):
-        """`B2C.costMaxW` of the separately counted function's body at opcode `k`."""
+        """`BytecodeLevel.costMaxW` of the separately counted function's body at opcode `k`."""
         acs = self.arms[self.xj + 1] if self.xj + 1 < len(self.arms) else []
         def key(x):
             for p in acs:
@@ -139,12 +139,12 @@ class G:
         return mw(self.fns[self.xj]['body'])
 
     def omega_cnt(self, k):
-        """`B2C.ωArm B2C.xmssArmC op` by name, `op` the `k`-th opcode."""
+        """`BytecodeLevel.ωArm BytecodeLevel.xmssArmC op` by name, `op` the `k`-th opcode."""
         return {f['name']: self.pm[i + 1][k] + (self.C[k] if i == self.xj else 0)
                 for i, f in self.fns.items()}
 
     def fs_words(self):
-        """`B2C.fs` by name."""
+        """`BytecodeLevel.fs` by name."""
         return {f['name']: (self.main_frame if i == 0 else max(2, self.fsz[i + 1]))
                 for i, f in self.fns.items()}
 
@@ -367,7 +367,7 @@ def cmd_static(g, wcert=None, fams=None):
             c = certs[P][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); vals[k] = c[2][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_weightLe (op : Opcode) :\n'
-             '    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
+             '    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) %d fun _ => kc%s op := by\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += '  · exact cnt_weightLe %s\n' % hcf(P, n, certs[P][n])
         o.append(s)
@@ -379,7 +379,7 @@ def cmd_static(g, wcert=None, fams=None):
             assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c); vals[k] = c[3][0]
         o.append(opdef('kc' + N, '`%s`\'s instructions per iteration.' % n, vals))
         s = ('/-- **`%s`\'s instructions.** -/\ntheorem kc%s_loop (op : Opcode) :\n'
-             '    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) %d (kc%s op) := by\n'
+             '    LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) %d (kc%s op) := by\n'
              '  intro rd t args rets a e hn hv hb ha he hae heo\n  cases op\n' % (n, N, g.fid(n), N))
         for lop, P, k in OPS:
             s += ('  · exact cnt_weight_le_of_loop %s hn hv hb ha he hae heo\n'
@@ -388,13 +388,13 @@ def cmd_static(g, wcert=None, fams=None):
     for n, kind, N in roots:
         if kind not in ('const', 'loop'):
             o += vscount.fnrules.first('count_static', n, kind, N, certs, OPS, opdef, hcf)
-    o.append('/-! ## Words at the frame sizes `B2C.fs` -/\n')
+    o.append('/-! ## Words at the frame sizes `BytecodeLevel.fs` -/\n')
     for n, kind, N in roots:
         if kind != 'const': continue
         c = wcert.get(n)
         if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
             o.append('-- `%s`: no constant words certificate.\n' % n); continue
-        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram B2C.fs %d fun _ => %d :=\n'
+        o.append('/-- **`%s`**: at most %d words. -/\ntheorem kw%s_totalLe : TotalLe coreProgram BytecodeLevel.fs %d fun _ => %d :=\n'
                  '  fs_totalLe %s\n' % (n, c[2][0], N, g.fid(n), c[2][0], hcf(None, n, c, 'w')))
     for n, kind, N in roots:
         if kind != 'loop': continue
@@ -402,7 +402,7 @@ def cmd_static(g, wcert=None, fams=None):
         if c is None or not (c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == []):
             o.append('-- `%s`: no words certificate per iteration.\n' % n); continue
         o.append('/-- **`%s`**: at most %d words per iteration and its run\'s phantom frame. -/\n'
-                 'theorem kw%s_loopRunLe : LoopRunLe B2C.fs %d %d :=\n'
+                 'theorem kw%s_loopRunLe : LoopRunLe BytecodeLevel.fs %d %d :=\n'
                  '  kw_loopRunLe_of %s\n' % (n, c[3][0], N, g.fid(n), c[3][0], hcf(None, n, c, 'w')))
     o.append('end\nend LeanVM.Guest.Count\n')
     path = os.path.join(g.lv, 'Guest', 'Count', 'Static.lean')
@@ -447,7 +447,7 @@ def calls(ss):
 
 def cmd_report(g):
     wcert = g.words_certs()
-    print('functions', g.N, '; %s arms (B2C.xmssArmC):' % g.xn, g.C)
+    print('functions', g.N, '; %s arms (BytecodeLevel.xmssArmC):' % g.xn, g.C)
     print('words: certified %d of %d; not: %s' % (len(wcert), g.N,
           [f['name'] for i, f in sorted(g.fns.items()) if f['name'] not in wcert]))
     allc = []

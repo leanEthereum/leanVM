@@ -23,7 +23,7 @@ the cell `cellOf128 v`, and a cell `x` reads back as `cellVal x`, whose bytes ar
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
@@ -307,4 +307,4 @@ theorem fieldBytes_tweakFields (tag step hi lo : Nat) :
   rw [addressBytes_eq, tweakNat_tweakFields, cellBytes_eOfNat (addrNat_lt _ _ _ _)]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -16,7 +16,7 @@ public import Guest.Functions.Sig.XmssSegWinSpec
 * `lxWindows_pops`: a layer's two windows pop `lxPathPops sibs` when their siblings are `sibs`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory
@@ -113,4 +113,4 @@ theorem lxWindows_pops {σ : Val} {L layer : Nat} (hlay : layer < 2) (cur : V) (
   exact p0.append p1
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

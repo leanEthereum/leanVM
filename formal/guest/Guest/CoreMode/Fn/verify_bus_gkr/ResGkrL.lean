@@ -20,17 +20,17 @@ the cursor `st·g^q` with room for its `32 (m - k)` words.
 
 `glLQ_all`: the loop's callers are its layer and its own tail (`Res.glCallers_all`). The layer calls it
 only at its site (`gl_loop_sites`), never last on its path (it is no loop), so the header names the
-layer's frame; its head record holds the slot's cursor `8p` words on (`B1.Tables.gl_curs`), which `GlQ`
+layer's frame; its head record holds the slot's cursor `8p` words on (`Functions.Tables.gl_curs`), which `GlQ`
 puts `q` words into the stream with room for the layer's `4L + 12`. An iteration's record holds the
 next one's cursor `32` words on (`gll_next`, from its atoms).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.Tables
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B2C (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Guest.BytecodeLevel (idxOf fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Prover.Exec
@@ -62,13 +62,13 @@ theorem gll_next {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader} {σ : Core.
   simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hA
   obtain ⟨m6, m7, m8, m9, m10, l17, c339, m340, l340⟩ := hA
   simp only [Atom.Holds] at m6 m7 m8 m9 m10 l17 c339 m340 l340
-  rw [LeanVM.Guest.B1.word_two_pow (by norm_num)] at c339
+  rw [LeanVM.Guest.Functions.word_two_pow (by norm_num)] at c339
   have hrd : σ (.n (valf% «gkr_layer» «_loop0» "rd")) = σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 7 := by
     rw [m10, m9, m8, m7, m6]; ring
   rw [hrd] at l17 l340
-  obtain rfl : σ (.n (valf% «gkr_layer» «_loop0» "cur")) = cur := LeanVM.Guest.B1.loadHolds_unique l17 h0
+  obtain rfl : σ (.n (valf% «gkr_layer» «_loop0» "cur")) = cur := LeanVM.Guest.Functions.loadHolds_unique l17 h0
   refine ⟨rfl, ?_⟩
-  have h := (LeanVM.Guest.B1.loadHolds_mul_gen_pow rd (σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 7) 7 5 (σ (.n (valf% «gkr_layer» «_loop0» "cur")) * gen ^ 32)).mpr
+  have h := (LeanVM.Guest.Functions.loadHolds_mul_gen_pow rd (σ (.n (valf% «gkr_layer» «_loop0» "head")) * σ (.n (valf% «gkr_layer» «_loop0» "y")) ^ 7) 7 5 (σ (.n (valf% «gkr_layer» «_loop0» "cur")) * gen ^ 32)).mpr
     (by rw [← c339, ← m340]; exact l340)
   rwa [mul_assoc, ← mul_pow] at h
 
@@ -76,7 +76,7 @@ variable {r : Ref}
 
 /-- **A layer's loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem glLQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (GlLQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (GlLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     p hp o ho σ bufs kids hJt
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
@@ -122,7 +122,7 @@ theorem glLQ_step (hr : r.Ok) :
       rintro ⟨hl', -⟩
       rw [hcj, not_loop_of (gl_loopsB.2 p hp o ho).1 hfI] at hl'
       cases hl'
-    have hH := B2C.H_eq_kidHdr hIt hidx hw' i
+    have hH := BytecodeLevel.H_eq_kidHdr hIt hidx hw' i
     unfold kidHdr at hH
     rw [hci] at hH
     dsimp only at hH
@@ -145,7 +145,7 @@ theorem glLQ_step (hr : r.Ok) :
       have hw2 := hw
       rw [hbL] at hw2
       have := hh _ (topAtoms_on_path hw2 (List.contains_iff_mem.mp hat))
-      simpa [Ev.Holds, Atom.Holds, LeanVM.Guest.B1.word_one] using this
+      simpa [Ev.Holds, Atom.Holds, LeanVM.Guest.Functions.word_one] using this
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     obtain ⟨rest, hrest⟩ := glLoopArgs_eq p
     rw [hargs, hrest] at hpar
@@ -176,7 +176,7 @@ theorem glLQ_step (hr : r.Ok) :
       exact hnext
 
 /-- **A layer's loop's cursor at every honest instance.** -/
-theorem glLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, GlLQ r J := by
+theorem glLQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, GlLQ r J := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
   have hv := Covers.valid hH.toHonest hXh.covers
   refine Res.insts_down (glLQ_step hr) r.T _ r.hdr hv (fun J h ↦ h) (fun J rest he ↦ ?_)

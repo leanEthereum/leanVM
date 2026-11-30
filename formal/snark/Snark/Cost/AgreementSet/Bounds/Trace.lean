@@ -16,9 +16,9 @@ level (`descPrice`, from `descRevGo_cost`). **`descendTraceGo_cost`**: the compi
 worker is within it.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Verifier
 
 public section
@@ -211,4 +211,4 @@ theorem descendTraceGo_cost
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

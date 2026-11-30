@@ -24,7 +24,7 @@ the position's, give the cap leaf's cells the node its hinted siblings climb to 
 `oqCap_sound`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -160,4 +160,4 @@ theorem oqWalk_sound {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd) {bp cap flags : V} {pr
   exact hv
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

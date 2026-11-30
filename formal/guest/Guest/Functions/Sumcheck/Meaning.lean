@@ -10,7 +10,7 @@ module
 public import Guest.CoreData
 public import Guest.Functions.Sumcheck.MeaningP
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -20,4 +20,4 @@ open LeanVM.Guest.Core
 abbrev batch_sumcheck_Spec : Prop := batch_sumcheck_SpecP coreProgram
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

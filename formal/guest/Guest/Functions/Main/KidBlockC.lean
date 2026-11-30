@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.KidBlockC
 
-  `main_loop4`'s block (a child) on its honest valuation: the block evaluated (`Fwd.ev`) on the
+  `main_loop4`'s block (a child) on its honest valuation: the block evaluated (`ForwardEval.ev`) on the
   loop's words, the hints and the calls' returns the honest ones; its atoms hold and its words.
 -/
 
@@ -31,14 +31,14 @@ atom of the block holds on `l5σ`, with
 its words (`L5Vals`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (good_mul good_load)
-open LeanVM.Guest.B1 (LowDef)
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Da (good_mul good_load)
+open LeanVM.Guest.Functions (LowDef)
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ def l5Body : List Stmt := l5Pre ⧺ [l5Tail, .ret []]
 
 /-- `main_loop4`'s honest valuation. -/
 noncomputable def l5σ (rd : Reader) (args : List E) (w : ℕ → E) : Val :=
-  B1.Val.ofArgs (ev rd w args l5Body)
+  Functions.Val.ofArgs (ev rd w args l5Body)
 
 /-- **The words of a child's block.** -/
 structure L5Vals (rd : Reader) (σ : Val) (args : List E) (c ex es : ℕ)
@@ -86,7 +86,7 @@ structure L5Vals (rd : Reader) (σ : Val) (args : List E) (c ex es : ℕ)
 
 theorem low_load {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {e : ℕ} (he : e < 2 ^ κ) :
     LoadHolds rd (gen ^ e) 0 (rdAt rd (gen ^ e) 0) := by
-  have := B1.loadHolds_low hlow he
+  have := Functions.loadHolds_low hlow he
   rw [← gen_pow_eq_ofK] at this
   rw [rdAt, show (gen ^ e).limb 0 * addressOfIndex 0 = addressOfIndex e by
     rw [Da.limb0_gen_pow_mul, Nat.add_zero]]
@@ -230,4 +230,4 @@ theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
   · rw [v61', v60, e0, word_gen, gen_pow_mul_gen]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

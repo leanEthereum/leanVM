@@ -19,8 +19,8 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf fsN cellJ)
+open LeanVM.Guest.Functions
+open LeanVM.Guest.BytecodeLevel (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)

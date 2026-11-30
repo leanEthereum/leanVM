@@ -27,11 +27,11 @@ hash's pack.
 names; the completeness data (`Data/Plumb`, `CplArms`), lists of references to the packs' (each
 function's `plumb`, `fs` in its `Bundle.lean`), the frame sizes; each function's sharing certificate
 (`ShareX`, in its pack's `Shared*`); and the modules the kernel decides the checks in (the packs'
-`Shared*` over each function's data (`B2CPack`), and `Checked/`, `BytecodeLevel/Shared/`, which link them or
+`Shared*` over each function's data (`SharePack`), and `Checked/`, `BytecodeLevel/Shared/`, which link them or
 check what is not in the packs); each function's layout along its core blocks (`Local.Layout`)
 and the kernel's check of it in its hash pack's `Layout.lean`; its completeness
-certificate (`B2C.Cplc.CD`: its shared tables
-`Local.Tables`, each offset's justification by a static fact of its block's scope, `CplcGen`) in
+certificate (`BytecodeLevel.CompletenessCerts.CD`: its shared tables
+`Local.Tables`, each offset's justification by a static fact of its block's scope, `CompletenessCertsGen`) in
 `Cplc.lean`, and the kernel's check of it in `CplcOk.lean`; its local soundness certificate
 (`Local.LCert`) in `Local.lean`, the kernel's checks of it by columns in `Pack/Cols/`, and what they
 give in `Checked/LocalPass*`, for the functions the verified emitter does not cover: a second set
@@ -845,7 +845,7 @@ structure Blk where
   hi : ℕ := 0
   deriving Inhabited
 
-/-- A control statement (`Local.CtlRec`): its position, block, kind (`Cplc.ctlIte`, …), the offset
+/-- A control statement (`Local.CtlRec`): its position, block, kind (`CompletenessCerts.ctlIte`, …), the offset
 of the jump implementing it, and what its exit says. -/
 structure CtlG where
   pos : ℕ
@@ -3654,7 +3654,7 @@ def certOf (coarse : Bool) (T : Tables) (fns : Array CompiledFunction)
     his := his.push hi
     let homeOf (v : ℕ) : ℕ := ((List.range w).reverse.find? fun u => los[u]! ≤ v).getD 0
     -- a window ending in a `match` before another names the next one's selector: a chained
-    -- `match`'s arms read the next table through it (`B2C.armTg`, `B2C.chainPre`)
+    -- `match`'s arms read the next table through it (`BytecodeLevel.armTg`, `BytecodeLevel.chainPre`)
     let nextSel : List ℕ := match ws.getLast?, cf.body[b]? with
       | some (.match_ _ _), some (.match_ y _) => [y.idx]
       | _, _ => []
@@ -3785,13 +3785,13 @@ end GuestCert
 
 /-! ## Completeness certificates
 
-The completeness walk (`Cpl.block`): the core function walked along the executor's segments as
+The completeness walk (`CompletenessWalk.block`): the core function walked along the executor's segments as
 the checker does, every instruction passed justified by what holds on the honest memory of a run
 on the path (a core atom on the path, a fixed cell, a callee frame), and the sharing of cells
 by values checked. It finds the call sites and table jumps the completeness data (`plumb`) lists. -/
 
 namespace GuestCert
-namespace Cpl
+namespace CompletenessWalk
 
 /-- Static plumbing content of a non-value cell. -/
 inductive PC where
@@ -3824,10 +3824,10 @@ structure Ctx where
   bitsOf : ℕ → ℕ
   /-- The selectors of the `match`es whose arms are counted separately. -/
   keyed : Std.HashSet ℕ := {}
-  /-- A loop helper's tail call's arguments, by value (`B2C.tailArgs`). -/
+  /-- A loop helper's tail call's arguments, by value (`BytecodeLevel.tailArgs`). -/
   ta : List ℕ := []
 
-/-- A loop helper's tail call's arguments (`B2C.tailArgs`): the `callIf` to itself before the closing
+/-- A loop helper's tail call's arguments (`BytecodeLevel.tailArgs`): the `callIf` to itself before the closing
 `ret []`, no `ret` before it. -/
 def tailArgsOf (cf : Core.Fn) : List ℕ :=
   match cf.body.reverse with
@@ -3836,12 +3836,12 @@ def tailArgsOf (cf : Core.Fn) : List ℕ :=
   | _ => []
 
 /-- A value's cell in the frame, or the next frame's cell of the tail call's `k`-th argument
-(`B2C.cellOkC`). -/
+(`BytecodeLevel.cellOkC`). -/
 def cellOk (c : Ctx) (v : ℕ) : Bool :=
   (2 ≤ c.cell v && c.cell v < c.fsz) || c.ta.zipIdx.any fun (w, k) =>
     c.cell v == c.fsz + 2 + k && c.cell w == c.fsz + 2 + k
 
-/-- An atom the walk files (`B2C.fileB`): its cells in the frame, or a constant, sum, product, copy or
+/-- An atom the walk files (`BytecodeLevel.fileB`): its cells in the frame, or a constant, sum, product, copy or
 `assert ==` of `cellOk` values. -/
 def filed (c : Ctx) (a : Core.Atom) : Bool :=
   (Core.Atom.vals a).all (fun v => 2 ≤ c.cell v.idx && c.cell v.idx < c.fsz) || (match a with
@@ -3882,7 +3882,7 @@ structure Out where
   best : List ℕ := [0, 0, 0, 0, 0, 0]
   /-- Each separately counted `match`: its selector and each arm's counts to the join. -/
   armCosts : Array (ℕ × List (List ℕ)) := #[]
-  /-- The chained top-level `match`es `(p, x, ts, y, b)` (`B2C.Plumb.chains`). -/
+  /-- The chained top-level `match`es `(p, x, ts, y, b)` (`BytecodeLevel.Plumb.chains`). -/
   chains : Array (ℕ × ℕ × List ℕ × ℕ × ℕ) := #[]
   /-- The top-level `match`es entered from the arms of the one before: statement ↦ the selector
   cell and the arms' code offsets. -/
@@ -4062,7 +4062,7 @@ def justify (c : Ctx) (st : St) (pc : ℕ) (ins : OffsetInstruction) : Bool :=
       | .rangeCheck x y _ _ k => cell k.idx == d && ((cell x.idx == a && cell y.idx == b) || (cell x.idx == b && cell y.idx == a))
       | .assertNe x i p => cell p.idx == d && ((cell x.idx == a && cell i.idx == b) || (cell x.idx == b && cell i.idx == a))
       | .frameAddr p run => cell p.idx == d &&
-          (let fa : Option Cpl.PC := match c.plumb.get? a with
+          (let fa : Option CompletenessWalk.PC := match c.plumb.get? a with
             | some (.fpg e) => some (.fpg e)
             | _ => (bookAt st a).findSome? fun y => match y with
               | .frameAddr p0 (r :: _) => if cell p0.idx == a then some (.fpg (cell r.idx)) else none
@@ -4426,16 +4426,16 @@ partial def toEndPeek (p : Pos) (st : St) (xv : Core.V) : M (Pos × St × Option
   toEnd p st
 end
 
-end Cpl
+end CompletenessWalk
 
 /-- Static plumbing of a function: its non-value cells' contents. -/
 def plumbOf (f : CompiledFunction) (F : GFacts) (vcells : Std.HashSet ℕ) (pows : Std.HashMap ℕ ℕ)
     (constCell : ℕ → (ℕ × ℕ) → Bool) :
-    Std.HashMap ℕ Cpl.PC × List String := Id.run do
+    Std.HashMap ℕ CompletenessWalk.PC × List String := Id.run do
   let code := f.code.toArray
-  let mut m : Std.HashMap ℕ Cpl.PC := {}
+  let mut m : Std.HashMap ℕ CompletenessWalk.PC := {}
   let mut errs : List String := []
-  let put (m : Std.HashMap ℕ Cpl.PC) (o : ℕ) (v : Cpl.PC) : Std.HashMap ℕ Cpl.PC × Option String :=
+  let put (m : Std.HashMap ℕ CompletenessWalk.PC) (o : ℕ) (v : CompletenessWalk.PC) : Std.HashMap ℕ CompletenessWalk.PC × Option String :=
     match m.get? o with
     | some v' => if v' == v then (m, none) else (m, some s!"{f.name}: plumbing conflict at {o}")
     | none => (m.insert o v, none)
@@ -4474,17 +4474,17 @@ end GuestCert
 
 /-! ## The sharing check's certificate
 
-`ShareX.tabs` computes a function's local sharing certificate (`B2C.ShareL.Tabs`): each value's
+`ShareX.tabs` computes a function's local sharing certificate (`BytecodeLevel.ShareL.Tabs`): each value's
 home (its first occurrence, the values being numbered in that order), each shared value's
 justification at its home (a root, an `eq`, a fixed constant, an anchored constant, a key), its
 neighbours at its cell in home order, each cell's owner, the anchors the justifications cite, the
 arms' ends; and the pieces a large function's walk is checked in. The kernel's check
-(`B2C.ShareL.shareCheckL`) rechecks all of it, so nothing here is trusted. -/
+(`BytecodeLevel.ShareL.shareCheckL`) rechecks all of it, so nothing here is trusted. -/
 
 namespace GuestCert
 namespace ShareX
 
-/-- A statement's own values, in numbering order (`B2C.ShareL.ownVals`). -/
+/-- A statement's own values, in numbering order (`BytecodeLevel.ShareL.ownVals`). -/
 def ownVals : Core.Stmt → List Core.V
   | .atom a => a.vals
   | .ite c _ _ => [c]
@@ -4563,21 +4563,21 @@ def kConstK : ℕ := 2
 def kConstA : ℕ := 3
 def kKey : ℕ := 4
 
-/-- The constant operand `i` of an atom is given (`B2C.ShareL.constAt`). -/
+/-- The constant operand `i` of an atom is given (`BytecodeLevel.ShareL.constAt`). -/
 def constAt (a : Core.Atom) (i : ℕ) : Option (ℕ × ℕ) :=
   match a with
   | .const _ x => if i == 0 then some (limbNat x 0, limbNat x 1) else none
   | .assertNe _ _ _ => if i == 2 then some (1, 0) else none
   | _ => none
 
-/-- The value operand `i` of a `copy` or `assert ==` equals (`B2C.ShareL.eqAt`). -/
+/-- The value operand `i` of a `copy` or `assert ==` equals (`BytecodeLevel.ShareL.eqAt`). -/
 def eqAt (a : Core.Atom) (i : ℕ) : Option Core.V :=
   match a with
   | .copy d s => if i == 0 then some s else if i == 1 then some d else none
   | .assertEq x y => if i == 0 then some y else if i == 1 then some x else none
   | _ => none
 
-/-- The key operand `i` of an atom is the output of (`B2C.ShareL.keyAt`). -/
+/-- The key operand `i` of an atom is the output of (`BytecodeLevel.ShareL.keyAt`). -/
 def keyAt (a : Core.Atom) (i : ℕ) : Option (ℕ × List Core.V) :=
   match a with
   | .add d x y => if i == 0 then some (0, [x, y]) else if i == 1 then some (0, [d, y])
@@ -4586,10 +4586,10 @@ def keyAt (a : Core.Atom) (i : ℕ) : Option (ℕ × List Core.V) :=
   | .load _ p off => if i == 0 then some (off + 56, [p]) else none
   | .keccak ins outs inOdd outOdd =>
       if ins.length ≤ i && i - ins.length < outs.length then
-        some (B2C.keccakOp (i - ins.length) inOdd outOdd, ins) else none
+        some (BytecodeLevel.keccakOp (i - ins.length) inOdd outOdd, ins) else none
   | _ => none
 
-/-- A table of `w`-bit lanes in blocks of `2^b`, groups of `2^c` blocks (`B2C.ShareL.tget`). -/
+/-- A table of `w`-bit lanes in blocks of `2^b`, groups of `2^c` blocks (`BytecodeLevel.ShareL.tget`). -/
 def tableText (vals : Array ℕ) (w b c : ℕ) : String := Id.run do
   let B := 1 <<< b
   let mut blocks : Array String := #[]
@@ -4626,7 +4626,7 @@ structure Anchor where
   k : ℕ × ℕ
   deriving Inhabited
 
-/-- A piece of a large function's walk (`B2C.ShareL.segL`, `segHead`, `segArms`): statements
+/-- A piece of a large function's walk (`BytecodeLevel.ShareL.segL`, `segHead`, `segArms`): statements
 `[a, b)` of the body (`kind = 0`), the own step of `match` `m` of the body at position `t` (`1`),
 its arms `[a, b)` (`2`); from position, value, anchor and arm end `s0` to `s1`. -/
 structure Piece where
@@ -4660,7 +4660,7 @@ def staticBase : ℕ := 50
 
 /-- **A function's sharing certificate**: core IR `cf`, its values' cells `locs`, its fixed cells
 `stat`. -/
-def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × Cpl.PC)) : Except String Out := do
+def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × CompletenessWalk.PC)) : Except String Out := do
   let cell (v : ℕ) : ℕ := locs.getD v 0
   let mut cnt : Std.HashMap ℕ ℕ := {}
   for c in locs do
@@ -4754,7 +4754,7 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
                     done := true
           if let some (op, ins) := keyAt a i then
             if !done && ins.all fun w => 2 ≤ cell w.idx && known kind w.idx then
-              let kc := B2C.keyCells op (ins.map fun w => cell w.idx)
+              let kc := BytecodeLevel.keyCells op (ins.map fun w => cell w.idx)
               for fr in scope do
                 for k in fr do
                   let A := anchors[k]!
@@ -4773,7 +4773,7 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
             scope := scope.modify (scope.size - 1) (·.push (anchors.size - 1))
           if let some (op, ins) := keyAt a j then
             if ins.all fun x => 2 ≤ cell x.idx then
-              anchors := anchors.push ⟨q, e, c, j, op, false, B2C.keyCells op (ins.map fun x => cell x.idx), (0, 0)⟩
+              anchors := anchors.push ⟨q, e, c, j, op, false, BytecodeLevel.keyCells op (ins.map fun x => cell x.idx), (0, 0)⟩
               scope := scope.modify (scope.size - 1) (·.push (anchors.size - 1))
   -- the anchors cited, renumbered in order
   let cites (v : ℕ) : Bool := kind.get? v == some kConstA || kind.get? v == some kKey
@@ -4790,12 +4790,12 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
   over "operand" (homes.foldl (fun m h => max m h.i) 0) 8
   over "aux" (max statList.length usedA.size) 20
   for A in usedA do
-    unless (usedA.filter (·.p == A.p)).size ≤ B2C.ShareL.anchorFuel do
-      throw s!"{name}: more than {B2C.ShareL.anchorFuel} anchors at position {A.p}"
+    unless (usedA.filter (·.p == A.p)).size ≤ BytecodeLevel.ShareL.anchorFuel do
+      throw s!"{name}: more than {BytecodeLevel.ShareL.anchorFuel} anchors at position {A.p}"
     over "anchor operand" A.j 8
     over "anchor operation" A.op 16
-    over "anchor inputs" (B2C.packCells A.ins) 224
-  -- the tables, each lane's fields at the bits `B2C.ShareL.Tabs` documents and its accessors read
+    over "anchor inputs" (BytecodeLevel.packCells A.ins) 224
+  -- the tables, each lane's fields at the bits `BytecodeLevel.ShareL.Tabs` documents and its accessors read
   -- (`vCell`, `vSh`, `vHp`, `vHj`, `vSe`; `sCell` … `sAux`; `aP` … `aK1`; `tO`, `tK0`, `tK1`)
   let vl := (Array.range locs.size).map fun v => match sidx.get? v with
     | none => cell v
@@ -4820,9 +4820,9 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
   let st := statList.toArray.map fun (o, (k0, k1)) => o ||| (k0 <<< 16) ||| (k1 <<< 80)
   let an := usedA.map fun A =>
     A.p ||| (A.e <<< 18) ||| (A.cell <<< 36) ||| (A.j <<< 52) ||| (A.op <<< 60) ||| (A.isConst.toNat <<< 76) |||
-      (if A.isConst then (A.k.1 <<< 304) ||| (A.k.2 <<< 368) else B2C.packCells A.ins <<< 80)
+      (if A.isConst then (A.k.1 <<< 304) ||| (A.k.2 <<< 368) else BytecodeLevel.packCells A.ins <<< 80)
   let text :=
-    s!"/-- `{name}`'s sharing certificate: by value (`B2C.ShareL.Tabs`). -/\n" ++
+    s!"/-- `{name}`'s sharing certificate: by value (`BytecodeLevel.ShareL.Tabs`). -/\n" ++
     s!"noncomputable def shareVl : List (List ℕ) := {tableText vl 80 8 5}\n\n" ++
     s!"/-- `{name}`'s sharing certificate: by shared value. -/\n" ++
     s!"noncomputable def shareSl : List (List ℕ) := {tableText sl 144 6 5}\n\n" ++
@@ -4835,7 +4835,7 @@ def tabs (name : String) (cf : Core.Fn) (locs : Array ℕ) (stat : List (ℕ × 
     s!"/-- `{name}`'s sharing certificate: the arms' ends. -/\n" ++
     s!"noncomputable def shareEnds : List ℕ := data% {listText (ends.toList.map toString)}\n\n" ++
     s!"/-- `{name}`'s sharing certificate. -/\n" ++
-    s!"noncomputable def shareTabs : B2C.ShareL.Tabs :=\n  ⟨shareVl, shareSl, shareOt, shareSt, shareAn, {st.size}, {an.size}, {locs.size}, {E}, shareEnds⟩\n\n"
+    s!"noncomputable def shareTabs : BytecodeLevel.ShareL.Tabs :=\n  ⟨shareVl, shareSl, shareOt, shareSt, shareAn, {st.size}, {an.size}, {locs.size}, {E}, shareEnds⟩\n\n"
   -- the walk's state before position `p` with arm end `x`: the values and anchors homed before
   let homeQ := homes.map (·.q)
   let stAt (p x : ℕ) : ℕ × ℕ × ℕ × ℕ :=
@@ -4894,12 +4894,12 @@ def pieceText (fname core : String) (k : ℕ) (pc : Piece) : String :=
   let (p', n', a', e') := pc.s1
   let cx := "⟨shareK.T.e, 0, 0⟩"
   s!"/-- `{fname}`'s sharing walk, piece {k}. -/\ntheorem shareS{k} : " ++ (match pc.kind with
-    | 0 => s!"B2C.ShareL.segL shareK {core}.body {cx} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}"
-    | 1 => s!"B2C.ShareL.segHead shareK {core}.body {cx} {pc.m} {p} ({n}, {a}) ({n'}, {a'})"
-    | _ => s!"B2C.ShareL.segArms shareK {core}.body {pc.m} {pc.t} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}") ++
+    | 0 => s!"BytecodeLevel.ShareL.segL shareK {core}.body {cx} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}"
+    | 1 => s!"BytecodeLevel.ShareL.segHead shareK {core}.body {cx} {pc.m} {p} ({n}, {a}) ({n'}, {a'})"
+    | _ => s!"BytecodeLevel.ShareL.segArms shareK {core}.body {pc.m} {pc.t} {pc.a} {pc.b} {p} ({n}, {a}) {e} {p'} ({n'}, {a'}) {e'}") ++
     " = true := by\n  decide +kernel\n\n"
 
-/-- The proof of the body's walk from its pieces' theorems (`B2C.ShareL.segL_join`,
+/-- The proof of the body's walk from its pieces' theorems (`BytecodeLevel.ShareL.segL_join`,
 `segArms_join`, `seg_match`). -/
 def joinText (pieces : List Piece) : String := Id.run do
   let le := "(by decide)"
@@ -4912,14 +4912,14 @@ def joinText (pieces : List Piece) : String := Id.run do
       let mut arms := ""
       let mut l := k + 1
       while l < ps.size && ps[l]!.kind == 2 && ps[l]!.m == pc.m do
-        arms := if arms.isEmpty then s!"shareS{l}" else s!"(B2C.ShareL.segArms_join {arms} shareS{l} {le} {le})"
+        arms := if arms.isEmpty then s!"shareS{l}" else s!"(BytecodeLevel.ShareL.segArms_join {arms} shareS{l} {le} {le})"
         l := l + 1
-      top := top.push s!"(B2C.ShareL.seg_match shareS{k} {arms} (by decide +kernel))"
+      top := top.push s!"(BytecodeLevel.ShareL.seg_match shareS{k} {arms} (by decide +kernel))"
       k := l
     else
       top := top.push s!"shareS{k}"
       k := k + 1
-  return top.toList.tail.foldl (fun acc t => s!"(B2C.ShareL.segL_join {acc} {t} {le} {le})") (top[0]?.getD "")
+  return top.toList.tail.foldl (fun acc t => s!"(BytecodeLevel.ShareL.segL_join {acc} {t} {le} {le})") (top[0]?.getD "")
 
 end ShareX
 end GuestCert
@@ -4930,7 +4930,7 @@ namespace GuestCert
 def armedKeys : List String := ["main_loop2"]
 
 /-- A function's call sites `(args, rets, q, r, target)`, table jumps and chained `match`es, as its
-`B2C.Plumb` lists them. -/
+`BytecodeLevel.Plumb` lists them. -/
 structure PlumbD where
   sites : List (List ℕ × List ℕ × ℕ × ℕ × ℕ) := []
   arms : List (ℕ × ℕ × ℕ) := []
@@ -4938,10 +4938,10 @@ structure PlumbD where
   deriving Inhabited
 
 /-- The completeness data of function `j`: the fixed cells, call sites, table jumps, temporaries
-and runs, as a `B2C.Plumb` literal; fails if the completeness walk does. -/
+and runs, as a `BytecodeLevel.Plumb` literal; fails if the completeness walk does. -/
 def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ))
     (expTable : Std.HashMap ℕ ℕ) (armedFns : List String) (j : ℕ) (cf : Core.Fn) (locs : List ℕ) (segs : Array GSeg)
-    (fsz : ℕ) : Except String (String × List (ℕ × Cpl.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
+    (fsz : ℕ) : Except String (String × List (ℕ × CompletenessWalk.PC) × List (ℕ × ℕ) × List (ℕ × ℕ) ×
       Array (ℕ × List (List ℕ)) × Std.HashMap ℕ (ℕ × List ℕ) × PlumbD) := do
   let f := fns[j]!
   let F := factsOf T f (j == 1)
@@ -4966,16 +4966,16 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
   let plumb := plumb.filter fun o _ => o < fsz
   let segMap := segs.foldl (fun m s => m.insert s.start s) ({} : Std.HashMap ℕ GSeg)
   let cell (v : ℕ) : ℕ := locA.getD v 0
-  let ctx : Cpl.Ctx := ⟨f.name, cell, vcells, plumb, T.pows, segMap, f.entryPc, cf.params.length,
+  let ctx : CompletenessWalk.Ctx := ⟨f.name, cell, vcells, plumb, T.pows, segMap, f.entryPc, cf.params.length,
     j == 1, fun e => selfByEntry.getD e [], fsz, fun r => expTable.getD r 0,
     if armedFns.contains f.name then (cf.body.filterMap fun
       | .match_ v _ => some v.idx
-      | _ => none).foldl (·.insert ·) {} else {}, Cpl.tailArgsOf cf⟩
-  let st00 : Cpl.St := plumb.fold (fun st o pc => match pc with
+      | _ => none).foldl (·.insert ·) {} else {}, CompletenessWalk.tailArgsOf cf⟩
+  let st00 : CompletenessWalk.St := plumb.fold (fun st o pc => match pc with
     | .k l => if vcells.contains o then { st with know := st.know.insert o l, occ := st.occ.insert o } else st
     | _ => st) {}
-  let st0 : Cpl.St := cf.params.foldl (fun st v => Cpl.nameV cell st v.idx) st00
-  let (_, out) ← ((Cpl.block cf.body (0, 0) st0 (top := true)).run ctx).run {}
+  let st0 : CompletenessWalk.St := cf.params.foldl (fun st v => CompletenessWalk.nameV cell st v.idx) st00
+  let (_, out) ← ((CompletenessWalk.block cf.body (0, 0) st0 (top := true)).run ctx).run {}
   unless out.fails.isEmpty do throw s!"completeness ({out.fails.size} fails): {out.fails.toList.take 12}"
   -- one site per key, its cells apart from the values and the fixed cells, and from each other
   let mut byKey : Std.HashMap (List ℕ × List ℕ) (ℕ × ℕ × Option ℕ) := {}
@@ -4995,11 +4995,11 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
       throw s!"{f.name}: table cell {t} not apart"
     used := used.insert t
   -- a chained `match`'s targets: apart from the fixed cells, call sites and `match` targets
-  -- (`B2C.ChainApart`; they may be other arms' value cells)
+  -- (`BytecodeLevel.ChainApart`; they may be other arms' value cells)
   let chains := out.chains.toList
   let chainText (ch : ℕ × ℕ × List ℕ × ℕ × ℕ) : String :=
     s!"({ch.1}, {ch.2.1}, {listText (ch.2.2.1.map toString)}, {ch.2.2.2.1}, {ch.2.2.2.2})"
-  let pcText : Cpl.PC → String
+  let pcText : CompletenessWalk.PC → String
     | .k (k0, k1) => s!"(.k {k0} {k1})"
     | .fpg e => s!"(.fpg {e})"
   let stat := (plumb.toList.mergeSort (·.1 ≤ ·.1)).map fun (o, pc) => s!"({o}, {pcText pc})"
@@ -5019,7 +5019,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
     for t in ts do
       if plumb.contains t || used.contains t || tcells.contains t || t < 2 || fsz ≤ t then
         throw s!"{f.name}: chain target cell {t} not apart"
-  -- no value a path through a chained `match`'s arm uses at that arm's target (`B2C.chainWin`),
+  -- no value a path through a chained `match`'s arm uses at that arm's target (`BytecodeLevel.chainWin`),
   -- by the values' cells here; the kernel's check reads them from each window's cells
   unless chains.isEmpty do
     let FA : Std.HashSet ℕ := chains.foldl (fun h ch => ch.2.2.1.foldl (·.insert ·) h) {}
@@ -5049,7 +5049,7 @@ def plumbOfFn (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.Has
   return (·, statL, tmps.map (fun v => (v.idx, cell v.idx)), runs.map (fun v => (v.idx, cell v.idx)),
     out.armCosts, out.entered, pd) <|
     s!"/-- `{f.name}`. -/
-noncomputable def plumb{j} : B2C.Plumb where
+noncomputable def plumb{j} : BytecodeLevel.Plumb where
   stat := {listLines "    " stat}
   sites := {listText sites}
   arms := {listText (arms.map tripText)}
@@ -5156,9 +5156,9 @@ def framesFile (fsz : List ℕ) (jtSlots : ℕ) : String :=
   "helper's is where its tail call puts the next frame, any other's past every frame cell its\n" ++
   "code and certificate name. -/\n" ++
   s!"def frameSizes : List ℕ := {listText (fsz.map toString)}\n\n" ++
-  "/-- `main`'s cells, below the jump table's slots (`B2C.mainFrame`). -/\n" ++
+  "/-- `main`'s cells, below the jump table's slots (`BytecodeLevel.mainFrame`). -/\n" ++
   s!"abbrev mainCells : ℕ := {fsz.getD 1 0}\n\n" ++
-  "/-- The jump table's slots, one `SET` of `__jump_tables` each (`B2C.jtSets`). -/\n" ++
+  "/-- The jump table's slots, one `SET` of `__jump_tables` each (`BytecodeLevel.jtSets`). -/\n" ++
   s!"abbrev jtSlots : ℕ := {jtSlots}\n" ++ tail
 
 /-- The digit tables of powers of `g`, the same for every program: `Pow.lean` imports them without the
@@ -5206,7 +5206,7 @@ structure FnInfo where
   cellMods : List String
   sig : String
   /-- Its completeness and sharing data (`plumb`, `fs`). -/
-  b2c : String
+  bytecodeData : String
   deriving Inhabited
 
 def fnRoot : System.FilePath := "Guest/Fn"
@@ -5378,7 +5378,7 @@ def packPerFile : ℕ := 24
 def powsPerFile : ℕ := 16
 
 /-- Set at the top of a module of several kernel checks: elaborated asynchronously, a module of
-several checks of the `B2C` walks keeps the memory of each until the module ends. -/
+several checks of the bytecode level's walks keeps the memory of each until the module ends. -/
 def asyncOff : String := "set_option Elab.async false\n\n"
 
 /-- `l` in consecutive chunks of at most `n`, each with the index of its first element. -/
@@ -5493,10 +5493,10 @@ of its own pack (`Pack/<name>/Checked{w}`, named after their first window), a wi
 split by arms in modules of `Checked/`; the packs' data and signatures; each function as its pack
 has it (`Checked/Link*`); the links of the windows over views to `WinOk` and each function's
 `CheckOk` (`Checked/Fn*`), and each subtree of the power tree's checks; with the sharing data
-(`b2c`), each function's data as `B2C` has it (`Checked/Link*`). -/
+(`bytecodeData`), each function's data as the bytecode level has it (`Checked/Link*`). -/
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
-    (b2c : Bool) (static : Option (ℕ → Bool) := none) : List (System.FilePath × String) := Id.run do
+    (withBytecodeData : Bool) (static : Option (ℕ → Bool) := none) : List (System.FilePath × String) := Id.run do
   let fns := Data.functions.toArray
   -- a function cut in windows has its `CheckOk` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
@@ -5517,7 +5517,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
       String.join (js.map fun j =>
         let k := I[j]!.key
         s!"namespace {fnNs k}\n\nopen LeanVM.Guest LeanVM.Guest.Exec\n\n" ++ dataOptions ++
-          "@[expose] public section\n\n" ++ natLits (I[j]!.code ++ I[j]!.cert ++ I[j]!.b2c) ++ s!"\nend\nend {fnNs k}\n\n")
+          "@[expose] public section\n\n" ++ natLits (I[j]!.code ++ I[j]!.cert ++ I[j]!.bytecodeData) ++ s!"\nend\nend {fnNs k}\n\n")
     [(packPath dir "Bundle", bundle)]
   -- the signatures, by hash
   let sigPacks := (List.range packCount).filterMap fun k =>
@@ -5569,9 +5569,9 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
           s!"kernel_rfl sigBody{j} : sigFrom Fn.«{k}».code {coreRef k} {C} = Fn.«{k}».sig\n\n" ++
           s!"theorem sig{j} : glob.sig {j} = Fn.«{k}».sig := sig_of_link code{j} core{j} cert{j} sigBody{j}\n\n"
         else "") ++
-        (if b2c then
-          s!"kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n\n" ++
-          s!"kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n\n"
+        (if withBytecodeData then
+          s!"kernel_rfl plumbEq{j} : BytecodeLevel.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n\n" ++
+          s!"kernel_rfl fsEq{j} : BytecodeLevel.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n\n"
         else "")) ++
       "end\nend LeanVM.Guest.Checked\n")
   let blocks := ((List.range ((fns.size - 1 + fnBlock - 1) / fnBlock)).map fun b =>
@@ -5637,13 +5637,13 @@ def sharedDir : System.FilePath := "Guest/BytecodeLevel/Shared"
 def cplcFnDir : System.FilePath := "Guest/BytecodeLevel/CplcFn"
 
 /-- The index of the sharing checks, `BytecodeLevel/Shared.lean`: every function's `ShareChecked` from the glue
-modules `glue` (`BytecodeLevel/Shared/Fn*`, `B2CPack`). -/
+modules `glue` (`BytecodeLevel/Shared/Fn*`, `SharePack`). -/
 def sharedIndex (n : ℕ) (glue : List String) : System.FilePath × String :=
   (("Guest/BytecodeLevel" : System.FilePath) / "Shared.lean", checkedHeader "BytecodeLevel.Shared" "Every compiled function's sharing check." "Guest" ++
     "public import Mathlib.Tactic.IntervalCases\n" ++ String.join (glue.map fun m => s!"public import {m}\n") ++
-    "\nnamespace LeanVM.Guest.B2C.Shared\n\n@[expose] public section\n\n" ++
+    "\nnamespace LeanVM.Guest.BytecodeLevel.Shared\n\n@[expose] public section\n\n" ++
     okSplit "Every function but `__jump_tables` passes the sharing check." "all" "" "ShareChecked" "" ""
-      (fun k => s!"ok{k}") n ++ "\n\nend\nend LeanVM.Guest.B2C.Shared\n")
+      (fun k => s!"ok{k}") n ++ "\n\nend\nend LeanVM.Guest.BytecodeLevel.Shared\n")
 
 namespace CplK
 
@@ -5664,7 +5664,7 @@ module
 def partText (p : List ℕ) : String := listText (p.map toString)
 
 /-- The most a path through `ss` passes of the separately counted arms `acs`, at opcode `k`
-(`B2C.costMaxW`). -/
+(`BytecodeLevel.costMaxW`). -/
 partial def armMaxW (acs : Array (ℕ × List (List ℕ))) (k : ℕ) : List Core.Stmt → ℕ
   | [] => 0
   | .ite _ z n :: ss => max (armMaxW acs k z) (armMaxW acs k n) + armMaxW acs k ss
@@ -5690,7 +5690,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
     "public import Guest.Code\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
     "arms counted separately, arm `k` at most `costs[k]` instructions of each opcode (in `Opcode`'s\n" ++
     "order) from its segment to the join, the callees' apart. Every other `match` counts its arms by\n" ++
-    "their maximum. Read by the local completeness checks (`B2C.Cplc`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
+    "their maximum. Read by the local completeness checks (`BytecodeLevel.CompletenessCerts`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
     defs ++
     "/-- The function whose `match`es count their arms separately (`0`: none). -/\n" ++
     s!"def armFn : ℕ := {armFn}\n\n" ++
@@ -5702,7 +5702,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
 
 /-- `Data/CplArms.lean`: by compiled function, its separately counted `match`es, the counts of
 each arm; the one function with such `match`es (`armFn`, `0` if none) and the most a path through
-its body passes of their arms, per opcode (`armMax`, `B2C.costMaxCW_arm`). -/
+its body passes of their arms, per opcode (`armMax`, `BytecodeLevel.costMaxCW_arm`). -/
 def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) : Except String String := do
   let armed := (rows.zipIdx.filter (!·.1.isEmpty)).map (·.2)
   if armed.length > 1 then throw s!"more than one function counts arms separately: {armed}"
@@ -5714,10 +5714,10 @@ def armsFile (P : List Core.Fn) (rows : List (Array (ℕ × List (List ℕ)))) :
 
 /-! ## The chained `match`es' checks
 
-`B2C.chainFn j` and `B2C.chainWin j i` (`BytecodeLevel/Chain.lean`) of each function with chains, by the
+`BytecodeLevel.chainFn j` and `BytecodeLevel.chainWin j i` (`BytecodeLevel/Chain.lean`) of each function with chains, by the
 kernel, `chainedPer` windows a module (`BytecodeLevel/Chained/K_<key>_{n}`, by the function's stable name), each
 window at the chains' targets `chainF{j}`, which the first module computes once (`kernel_lit`,
-`B2C.chainWin_of`); `BytecodeLevel/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
+`BytecodeLevel.chainWin_of`); `BytecodeLevel/Chained.lean` gives `ChainOk j` of every function, the others having no chains. -/
 
 def chainedDir : System.FilePath := "Guest/BytecodeLevel/Chained"
 
@@ -5738,12 +5738,12 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
         "public import Guest.BytecodeLevel.ChainDefs\n" ++
         (if g == 0 then "public import Guest.KernelLit\n\n" else s!"public import Guest.BytecodeLevel.Chained.K_{key j}_0\n\n") ++
         asyncOff ++
-        "namespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++
+        "namespace LeanVM.Guest.BytecodeLevel.Chained\n\n@[expose] public section\n\n" ++
         (if g == 0 then s!"/-- `{name}`: its chains. -/\ntheorem fn{j} : chainFn {j} = true := by decide +kernel\n\n" ++
           s!"/-- `{name}`: its chains' targets. -/\nkernel_lit chainF{j} : ℕ := chainF {j}\n\n" else "") ++
         String.join (ws.map fun w =>
           s!"/-- `{name}`, window {w}. -/\ntheorem cw{j}_{w} : chainWin {j} {w} = true :=\n  chainWin_of chainF{j}_eq (by decide +kernel)\n\n") ++
-        "end\nend LeanVM.Guest.B2C.Chained\n")
+        "end\nend LeanVM.Guest.BytecodeLevel.Chained\n")
     oks := oks ++ s!"theorem ok{j} : ChainOk {j} := by
   refine ⟨fn{j}, fun i hi ↦ ?_⟩
   have hc : (certOf {j}).cuts.length = {nw - 1} := by decide +kernel
@@ -5755,7 +5755,7 @@ def chainedFiles (fns : List (ℕ × String × ℕ)) (key : ℕ → String) : Li
   let index := header "BytecodeLevel.Chained" "Every compiled function passes the chained `match`es' check." ++
     "public import Guest.BytecodeLevel.ChainDefs\npublic import Mathlib.Tactic.IntervalCases\n" ++
     String.join (files.toList.map fun (p, _) => s!"public import Guest.BytecodeLevel.Chained.{(p.fileStem.getD "")}\n") ++
-    "\nnamespace LeanVM.Guest.B2C.Chained\n\n@[expose] public section\n\n" ++ oks ++
+    "\nnamespace LeanVM.Guest.BytecodeLevel.Chained\n\n@[expose] public section\n\n" ++ oks ++
     s!"/-- The functions with chains are `{jsText}`, read off `Data.plumbs` in one pass (indexing it by `plumbOf`
 for each function is quadratic in the kernel). -/
 theorem chained_plumbs : Data.plumbs.zipIdx.all (fun p ↦ p.1.chains.isEmpty || {jsText}.contains p.2) = true := by
@@ -5779,19 +5779,19 @@ theorem chainOk_all : ∀ j, 1 ≤ j → j < nFns → ChainOk j := fun j _ hj �
     "  · simp only [List.mem_cons, List.not_mem_nil, or_false] at h\n" ++
     s!"    rcases h with {" | ".intercalate (js.map fun _ => "rfl")}\n" ++
     String.join (js.map fun j => s!"    · exact ok{j}\n")) ++
-    "\nend\nend LeanVM.Guest.B2C.Chained\n"
+    "\nend\nend LeanVM.Guest.BytecodeLevel.Chained\n"
   return files.toList ++ [(("Guest/BytecodeLevel" : System.FilePath) / "Chained.lean", index)]
 
 end CplK
 
 /-! ## The sharing checks in the packs
 
-Every function has its sharing certificate and check (`B2C.ShareL.shareCheckL`) in its pack
+Every function has its sharing certificate and check (`BytecodeLevel.ShareL.shareCheckL`) in its pack
 (`Pack/<dir>/Shared{g}`), a large one's walk in pieces (`ShareX.Piece`), with `shareL` in its last
 module. The glue (`BytecodeLevel/Shared/Fn{b}`) gives `ShareChecked j` from them by the links of
 `Checked/Fn{b}` and `Checked/Link{b}`. -/
 
-namespace B2CPack
+namespace SharePack
 
 /-- The most cost (`ShareX.Out.cost`, `statCost`, `Piece.cost`) of the sharing checks one module
 decides. -/
@@ -5803,9 +5803,9 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
   let fns := Data.functions.toArray
   let mut out : Array (System.FilePath × String) := #[]
   let ns (j : ℕ) (body : String) : String :=
-    s!"namespace {fnNs I[j]!.key}\n\nopen LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.B2C\n\n" ++
+    s!"namespace {fnNs I[j]!.key}\n\nopen LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.BytecodeLevel\n\n" ++
       s!"@[expose] public section\n\n{body}end\nend {fnNs I[j]!.key}\n\n"
-  -- sharing: every function's certificate and check (`B2C.ShareL.shareCheckL`), in modules of at
+  -- sharing: every function's certificate and check (`BytecodeLevel.ShareL.shareCheckL`), in modules of at
   -- most `maxShareL` cost; a large function's walk in pieces (`ShareX.Piece`), its certificate in
   -- its first module, its check from the pieces' in its last
   let shareOf : Std.HashMap ℕ ShareX.Out := shares.foldl (fun m (j, o) => m.insert j o) {}
@@ -5842,24 +5842,24 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
           t := t ++ o.text
           if o.pieces.isEmpty then
             t := t ++ s!"set_option maxHeartbeats 0 in\n/-- `{fname}` passes the sharing check. -/\n" ++
-              s!"theorem shareL : B2C.ShareL.shareCheckL {args} shareTabs = true := by\n  decide +kernel\n\n"
+              s!"theorem shareL : BytecodeLevel.ShareL.shareCheckL {args} shareTabs = true := by\n  decide +kernel\n\n"
           else
             let (b, e, n, a, ea) := o.fin
             t := t ++ s!"/-- `{fname}`'s constants for the sharing walk. -/\n" ++
-              s!"noncomputable def shareK : B2C.ShareL.FnK := B2C.ShareL.fnK {args} shareTabs\n\n" ++
+              s!"noncomputable def shareK : BytecodeLevel.ShareL.FnK := BytecodeLevel.ShareL.fnK {args} shareTabs\n\n" ++
               s!"set_option maxHeartbeats 0 in\n/-- `{fname}`: the sharing check's once-per-function part. -/\n" ++
-              s!"theorem shareOnce : B2C.ShareL.staticL {args} shareTabs = true := by\n  decide +kernel\n\n" ++
+              s!"theorem shareOnce : BytecodeLevel.ShareL.staticL {args} shareTabs = true := by\n  decide +kernel\n\n" ++
               s!"/-- `{fname}`'s parameters. -/\n" ++
-              s!"theorem shareP : B2C.ShareL.paramsOk shareK {core}.params = some {o.n0} := by\n  decide +kernel\n\n" ++
+              s!"theorem shareP : BytecodeLevel.ShareL.paramsOk shareK {core}.params = some {o.n0} := by\n  decide +kernel\n\n" ++
               s!"/-- `{fname}`'s sharing walk's end. -/\n" ++
-              s!"theorem shareE : B2C.ShareL.endOk shareK {core} {b} {e} {n} {a} {ea} = true := by\n  decide +kernel\n\n"
+              s!"theorem shareE : BytecodeLevel.ShareL.endOk shareK {core} {b} {e} {n} {a} {ea} = true := by\n  decide +kernel\n\n"
         for (pc, k) in o.pieces.zipIdx do
           if g.contains (j, k + 1) then
             t := t ++ "set_option maxHeartbeats 0 in\n" ++ ShareX.pieceText fname core k pc
         if last && !o.pieces.isEmpty then
           t := t ++ s!"/-- `{fname}` passes the sharing check, from its pieces. -/\n" ++
-            s!"theorem shareL : B2C.ShareL.shareCheckL {args} shareTabs = true :=\n" ++
-            s!"  B2C.ShareL.shareCheckL_of shareOnce (B2C.ShareL.walkL_of' shareP\n    {ShareX.joinText o.pieces}\n    shareE)\n\n"
+            s!"theorem shareL : BytecodeLevel.ShareL.shareCheckL {args} shareTabs = true :=\n" ++
+            s!"  BytecodeLevel.ShareL.shareCheckL_of shareOnce (BytecodeLevel.ShareL.walkL_of' shareP\n    {ShareX.joinText o.pieces}\n    shareE)\n\n"
         return t
       out := out.push (packPath dir m, packHeader dir m
           "The sharing certificates and the kernel's sharing checks of compiled functions, over their data." ++
@@ -5882,16 +5882,16 @@ def files (I : Array FnInfo) (packs : List (String × List ℕ)) (shares : Array
         s!"  {what}\n-/\n\nmodule\n\npublic import Guest.BytecodeLevel.{fam}\n" ++
         s!"import Guest.Checked.Fn{b}\nimport Guest.Checked.Link{b / (linkBlock / fnBlock)}\n" ++
         String.join ((js.filterMap home.get?).eraseDups.map fun m => s!"import {m}\n") ++
-        s!"\nnamespace LeanVM.Guest.B2C.{dir}\n\nopen LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
+        s!"\nnamespace LeanVM.Guest.BytecodeLevel.{dir}\n\nopen LeanVM.Guest.Checked\n\n@[expose] public section\n\n" ++
         String.join (js.map fun j => s!"theorem ok{j} : {P} {j} :=\n  {proof j}\n\n") ++
-        s!"end\nend LeanVM.Guest.B2C.{dir}\n")
+        s!"end\nend LeanVM.Guest.BytecodeLevel.{dir}\n")
     (fs, fs.map fun (p, _) => s!"Guest.BytecodeLevel.{dir}.{p.fileStem.getD ""}")
   let (sg, smods) := glue "Shared" "ShareChecked" "ShareChecked" "Compiled functions pass the sharing check, from their packs' checks."
     shareHome fun j => s!"shareChecked_of_link link{j} plumbEq{j} fsEq{j} rfl " ++
       (if j == 1 then "(fun _ ↦ rfl)" else "(fun h ↦ nomatch h)") ++ s!" Fn.«{I[j]!.key}».shareL"
   return (out.toList ++ sg, smods)
 
-end B2CPack
+end SharePack
 
 
 /-! ## The completeness walk's local certificates (`BytecodeLevel/CompletenessCerts/Check.lean`)
@@ -5900,7 +5900,7 @@ Each instruction a path runs is justified by one static fact of the statements o
 its ancestors (the layout's walk records them in pre-order), named in its lane: a rule tag and two
 references (an atom by position, a control statement by index, an arm block). -/
 
-namespace CplcGen
+namespace CompletenessCertsGen
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec
 
@@ -5968,7 +5968,7 @@ and by index; `calls` and `tabs` list the indices of the calls and of the table 
 structure JC where
   fs : ℕ
   main : Bool
-  stat : Std.HashMap ℕ Cpl.PC
+  stat : Std.HashMap ℕ CompletenessWalk.PC
   pows : Std.HashMap ℕ ℕ
   anc : ℕ → ℕ → Bool
   /-- By position: block, atom. -/
@@ -5981,7 +5981,7 @@ structure JC where
   cell : Core.V → ℕ
   tabs : Array ℕ
   chainArm : Std.HashSet ℕ
-  nx : List (ℕ × Cpl.FC)
+  nx : List (ℕ × CompletenessWalk.FC)
 
 def JC.atomsAt (c : JC) (b o : ℕ) : List (ℕ × LA) :=
   ((c.byKey.getD o #[]).toList.filterMap fun a =>
@@ -6138,7 +6138,7 @@ def skelMax : ℕ := 40000
 def skelPiece : ℕ := 30000
 
 /-- A large body's atom rows are checked by runs of top-level statements of about this many positions
-(`Cplc.rowsTo`). -/
+(`CompletenessCerts.rowsTo`). -/
 def rowsPiece : ℕ := 6000
 
 /-- The `PTree` of a map, leaves of about `per` slots, as a term of the definitions `name_k` it
@@ -6492,7 +6492,7 @@ def run (X : Ctx) (body : List Core.Stmt) (ends : List ℕ) (nseg : ℕ) : M (Ar
 
 end Sim
 
-/-- The segments against the code (`Cplc.segOk`), compiled: the state `(si, acc, ci, lb, ev)` before
+/-- The segments against the code (`CompletenessCerts.segOk`), compiled: the state `(si, acc, ci, lb, ev)` before
 each offset of `at`, or where it fails. -/
 def segSim (code : Array OffsetInstruction) (lanes : Array ℕ) (seg : ℕ → ℕ) (nseg : ℕ) (ctl : ℕ → ℕ)
     (stat chain nx : ℕ → ℕ) (pows : ℕ → Option ℕ) (entry fs : ℕ) (main : Bool) (at_ : List ℕ) :
@@ -6573,7 +6573,7 @@ def segSim (code : Array OffsetInstruction) (lanes : Array ℕ) (seg : ℕ → �
   return out
 
 /-- What function `j`'s certificate says: its lanes (a rule per offset), its failures, and the
-text of its tables and certificate (`Local.Tables`, `Cplc.CD`, the layout named `layout`). -/
+text of its tables and certificate (`Local.Tables`, `CompletenessCerts.CD`, the layout named `layout`). -/
 structure Out where
   lanes : Array ℕ
   fails : Array String
@@ -6584,13 +6584,13 @@ structure Out where
   /-- A large body's skeleton in pieces: `skelPart`'s arguments after the context, and the
   `rowsOk` arguments after the context of the piece's rows by ranges. -/
   skParts : List (String × List String)
-  /-- Its next frame's cells (`B2C.nextCells`). -/
+  /-- Its next frame's cells (`BytecodeLevel.nextCells`). -/
   nx : List ℕ
-  /-- A large function's ranges `(a, n, jn, rn, e, B)` (`Cplc.pcRange`), else none. -/
+  /-- A large function's ranges `(a, n, jn, rn, e, B)` (`CompletenessCerts.pcRange`), else none. -/
   cuts : List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)
   tables : String
   cd : String
-  /-- Its value table (`Cplc.vlane`), as definitions and `cplcVc`. -/
+  /-- Its value table (`CompletenessCerts.vlane`), as definitions and `cplcVc`. -/
   vc : String
   /-- A large function's segment check by ranges: `segRange`'s arguments after the function. -/
   segCuts : List String
@@ -6601,7 +6601,7 @@ structure Out where
 /-- Function `j`'s certificate, from its frame size `fsz`, its values' cells `locs`, its fixed
 cells `statL`, its segments and its layout's walk `ws`. -/
 def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap ℕ (List ℕ)) (j : ℕ) (cf : Core.Fn)
-    (fsz : ℕ) (locs : List ℕ) (statL : List (ℕ × Cpl.PC)) (segs : Array GSeg) (lay : LayoutGen.Lay) (ws : LayoutGen.WS)
+    (fsz : ℕ) (locs : List ℕ) (statL : List (ℕ × CompletenessWalk.PC)) (segs : Array GSeg) (lay : LayoutGen.Lay) (ws : LayoutGen.WS)
     (acs : List (ℕ × List (List ℕ))) (pd : PlumbD) (jt : Std.HashMap ℕ ℕ) (calleeOf : Std.HashMap ℕ (FnId × ℕ)) :
     Except String Out := do
   let f := fns[j]!
@@ -6611,7 +6611,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let blocks := ws.blocks
   let anc (a b : ℕ) : Bool := a ≤ b && b < (blocks[a]!).hi
   -- the atoms the walk files: on cells in the frame (the next frame's for a loop helper's tail call)
-  let ta := Cpl.tailArgsOf cf
+  let ta := CompletenessWalk.tailArgsOf cf
   let cellOk (v : ℕ) : Bool := (2 ≤ cell (Core.V.n v) && cell (Core.V.n v) < fsz) || ta.zipIdx.any fun (w, k) =>
     cell (Core.V.n v) == fsz + 2 + k && cell (Core.V.n w) == fsz + 2 + k
   let atoms : Std.HashMap ℕ (ℕ × LA) := ws.atoms.foldl (fun m (q, b, a) =>
@@ -6627,10 +6627,10 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let calls := (List.range ctls.size).filter (fun i => [3, 4, 5].contains ctls[i]!.kind) |>.toArray
   let callByQ := calls.foldl (fun m i => m.insert ctls[i]!.q ((m.getD ctls[i]!.q #[]).push i)) ({} : Std.HashMap ℕ (Array ℕ))
   let tabs := (List.range ctls.size).filter (fun i => [2, 4].contains ctls[i]!.kind) |>.toArray
-  let nx : List (ℕ × Cpl.FC) := if ta.isEmpty then [] else
-    (ta.zipIdx.map fun (a, k) => (2 + k, Cpl.FC.val (cell (Core.V.n a)))) ++ [(0, .hdr 0), (1, .hdr 1)] ++
-      (selfByEntry.getD f.entryPc []).map (·, Cpl.FC.fpg fsz)
-  let stat : Std.HashMap ℕ Cpl.PC := statL.foldl (fun m (o, p) => m.insert o p) {}
+  let nx : List (ℕ × CompletenessWalk.FC) := if ta.isEmpty then [] else
+    (ta.zipIdx.map fun (a, k) => (2 + k, CompletenessWalk.FC.val (cell (Core.V.n a)))) ++ [(0, .hdr 0), (1, .hdr 1)] ++
+      (selfByEntry.getD f.entryPc []).map (·, CompletenessWalk.FC.fpg fsz)
+  let stat : Std.HashMap ℕ CompletenessWalk.PC := statL.foldl (fun m (o, p) => m.insert o p) {}
   let c : JC := ⟨fsz, main, stat, T.pows, anc, atoms, byKey, ctls, calls, callByQ, fun e => selfByEntry.getD e [],
     cell, tabs, ws.chainArms, nx⟩
   let mut lanes : Array ℕ := Array.replicate f.instructionCount 0
@@ -6684,7 +6684,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
           let row := t ||| (cell (Core.V.n y) <<< 16) ||| (b <<< 32)
           if (chainRow.get? bk).any (· != row) then throw s!"{f.name}: chain arm {bk} reads two ways"
           chainRow := chainRow.insert bk row
-  -- the selectors, numbered in order (`Cplc.vlane`), and the atoms using one (the row's hint)
+  -- the selectors, numbered in order (`CompletenessCerts.vlane`), and the atoms using one (the row's hint)
   let sels : List ℕ := ((ctls.toList.filterMap fun g => if [2, 4, 7].contains g.kind then g.sel.map (·.idx) else none) ++
     pd.chains.map (·.2.2.2.1)).eraseDups.mergeSort
   let sidOf : Std.HashMap ℕ ℕ := sels.zipIdx.foldl (fun m (v, k) => m.insert v (k + 1)) {}
@@ -6842,12 +6842,12 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
     let (si, acc, ci, lb, ev) := segSt.getD a (0, 0, 0, 0, [])
     let outT := match cuts[k + 1]? with
       | some (b, _) => let (si', acc', ci', lb', ev') := segSt.getD b (0, 0, 0, 0, [])
-        s!"(B2C.Cplc.segAt {si'} {acc'} {ci'} {lb'} {evText ev'})"
-      | none => "(B2C.Cplc.segEnd cplc)"
+        s!"(BytecodeLevel.CompletenessCerts.segAt {si'} {acc'} {ci'} {lb'} {evText ev'})"
+      | none => "(BytecodeLevel.CompletenessCerts.segEnd cplc)"
     s!"{a} {m} {si} {acc} {ci} {lb} {evText ev} {outT}"
   let ends := armEndsL 0 cf.body #[]
   -- the skeleton's walk, compiled: it fails here first; its states cut a large body
-  -- the value table: each value's cell and selector index `+ 1` (`Cplc.vlane`), the selectors numbered in order
+  -- the value table: each value's cell and selector index `+ 1` (`CompletenessCerts.vlane`), the selectors numbered in order
   let vlanes := (List.range locA.size).map fun u => (locA[u]! &&& 65535) ||| (sidOf.getD u 0 <<< 16)
   if locA.any (· ≥ 65536) then throw s!"{f.name}: a cell past 2^16"
   let nBlk := (vlanes.length + 127) / 128
@@ -6857,7 +6857,7 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
   let vcDefs := String.join ((List.range nGrp).map fun g =>
     s!"/-- `{f.name}`: its value table's group {g}. -/\nnoncomputable def cplcVc_{g} : List ℕ :=\n  data% [" ++
       ", ".intercalate (((List.range nBlk).drop (32 * g)).take 32 |>.map blkT) ++ "]\n\n")
-  let vcT := vcDefs ++ s!"/-- `{f.name}`: its value table (`B2C.Cplc.vlane`). -/\nnoncomputable def cplcVc : List (List ℕ) :=\n  " ++
+  let vcT := vcDefs ++ s!"/-- `{f.name}`: its value table (`BytecodeLevel.CompletenessCerts.vlane`). -/\nnoncomputable def cplcVc : List (List ℕ) :=\n  " ++
     s!"[{", ".intercalate ((List.range nGrp).map fun g => s!"cplcVc_{g}")}]\n\n"
   let X : Sim.Ctx := ⟨fun i => segRows.getD i 0, fun i => ctlRow.getD i 0, fun b => (ws.blocks[b]?.map (·.hi)).getD 0,
     Sim.cOf (List.replicate 6 (2 ^ 23)), acs, main, (locA.getD · 0), (sidOf.getD · 0), cf.id, cf.params.length, fsz,
@@ -6882,8 +6882,8 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
       let b := if k + 1 < starts.size then starts[k + 1]! else cf.body.length
       let outT := if k + 1 < starts.size then
           let (_, _, s1) := bounds[b]!
-          s!"(B2C.Cplc.partEnd {(bounds[b]!).2.1} {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
-        else s!"(B2C.Cplc.lastEnd cplc {npos})"
+          s!"(BytecodeLevel.CompletenessCerts.partEnd {(bounds[b]!).2.1} {s1.si} {s1.c} {s1.ci} {s1.ch} {s1.nb} {s1.es.length} {s1.uq} {s1.nm} {s1.cn})"
+        else s!"(BytecodeLevel.CompletenessCerts.lastEnd cplc {npos})"
       let pEnd := if k + 1 < starts.size then (bounds[b]!).2.1 else npos
       let ss := if k + 1 < starts.size then s!"((core.body.drop {a}).take {b - a})" else s!"(core.body.drop {a})"
       let es := s!"(cplcEnds.drop {nE - s0.es.length})"
@@ -6899,15 +6899,15 @@ def gen (T : Tables) (fns : Array CompiledFunction) (selfByEntry : Std.HashMap �
         c := d
       skParts := skParts ++ [(s!"{npos} {ss} {p} {s0.si} {s0.c} {s0.ci} {s0.ch} {s0.nb} " ++
         s!"{es} {s0.uq} {s0.nm} {s0.cn} {outT}", rows)]
-  let nx := (Cpl.tailArgsOf cf).zipIdx.filterMap fun (u, k) =>
+  let nx := (CompletenessWalk.tailArgsOf cf).zipIdx.filterMap fun (u, k) =>
     if locA.getD u 0 == fsz + 2 + k then some (fsz + 2 + k) else none
   return ⟨lanes, fails, String.join defs.toList, s!"[{", ".intercalate (ends.toList.map toString)}]", skParts, nx, cuts, tablesT, cdT, vcT, segCuts, ends.size⟩
 
-end CplcGen
+end CompletenessCertsGen
 
 /-- A function's certificate and what the files read of its data (`files`' `attempt`), computed once for both sets. -/
 abbrev FnCert := String × List ℕ × ℕ × List ℕ × Array GSeg × Array ℕ × String × Array (ℕ × List (List ℕ)) ×
-  Option ShareX.Out × List (ℕ × List (ℕ × ℕ × List (ℕ × ℕ))) × Std.HashMap ℕ (ℕ × List ℕ) × List (ℕ × Cpl.PC) ×
+  Option ShareX.Out × List (ℕ × List (ℕ × ℕ × List (ℕ × ℕ))) × Std.HashMap ℕ (ℕ × List ℕ) × List (ℕ × CompletenessWalk.PC) ×
   PlumbD × Array (List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ))
 
 set_option maxHeartbeats 400000 in
@@ -6942,7 +6942,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   let mut splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))) := {}
   let mut chainedFns : Array (ℕ × String × ℕ) := #[]
   let mut layouts : Array String := #[]
-  -- each function's completeness certificate: its tables and `Cplc.CD`
+  -- each function's completeness certificate: its tables and `CompletenessCerts.CD`
   let mut cplcs : Array (String × String × String) := #[]
   let mut cplcCuts : Array (List (ℕ × ℕ × ℕ × ℕ × ℕ × ℕ)) := #[]
   let mut segCutsOf : Array (List String) := #[]
@@ -6986,7 +6986,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     if kOnly || !(keep j || keepC j) then return (r, "", none, none)
     let (lay, ws) ← LayoutGen.layoutWith fns[j]! cf segs
     let o ← if !keepC j then pure none else do
-      let o ← CplcGen.gen T fns selfByEntry j cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
+      let o ← CompletenessCertsGen.gen T fns selfByEntry j cf fsz locs statL segs lay ws acs.toList pd jtab calleeOf
       unless o.fails.isEmpty do throw s!"{fnName cf.id}: {o.fails.size} offsets unjustified: {o.fails.toList.take 4}"
       pure (some o)
     let loc ← if !keep j then pure none else do
@@ -7041,10 +7041,10 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
   -- (`Fn/<name>/Cells{k}`), by windows
   let mut fnFiles : Array (System.FilePath × String) := #[]
   let mut infos : Array FnInfo := #[default]
-  let b2cText (j : ℕ) : String :=
+  let bytecodeDataText (j : ℕ) : String :=
     let pt := (plumbs.getD (j - 1) "").replace s!"noncomputable def plumb{j} :" "noncomputable def plumb :"
     let fsz := if j == 1 then frames[1]! + fns[0]!.instructionCount else max 2 frames[j]!
-    pt ++ s!"\n/-- `{fns[j]!.name}`: its frame size (`B2C.fsN`). -/\ndef fs : ℕ := {fsz}\n"
+    pt ++ s!"\n/-- `{fns[j]!.name}`: its frame size (`BytecodeLevel.fsN`). -/\ndef fs : ℕ := {fsz}\n"
   for (c, i) in certs.zipIdx do
     let j := i + 1
     let key := keys.getD j ""
@@ -7072,7 +7072,7 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
       cellMods := (List.range groups.size).map fun k => packMod key s!"Cells{k}"
       own := ""
     infos := infos.push ⟨key, coreAt key, callees, codeText fns[j]!, ren own ++ ren defn, cellMods,
-      (rest.getD 1 "").trimAsciiEnd.toString, if kOnly then "" else b2cText j⟩
+      (rest.getD 1 "").trimAsciiEnd.toString, if kOnly then "" else bytecodeDataText j⟩
   let packs := packsOf infos wins splits
   let n := P.length
   let bundles := String.join (packs.map fun (dir, _) => s!"public import {packMod dir "Bundle"}\n")
@@ -7080,8 +7080,8 @@ def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt
     "\n".intercalate ((List.range ((names.length + per - 1) / per)).map fun r =>
       "  " ++ " ".intercalate (((names.drop (per * r)).take per).map (· ++ " ::")))
   let plumbIndex := header "Plumb" "The completeness data of the guest's compiled functions, by index." ++
-    bundles ++ preamble ++ "/-- `__jump_tables`: nothing. -/\ndef plumb0 : B2C.Plumb := {}\n\n" ++
-    "/-- The completeness data, by compiled function index (`Fn.«name».plumb`). -/\nnoncomputable def plumbs : List B2C.Plumb :=\n" ++
+    bundles ++ preamble ++ "/-- `__jump_tables`: nothing. -/\ndef plumb0 : BytecodeLevel.Plumb := {}\n\n" ++
+    "/-- The completeness data, by compiled function index (`Fn.«name».plumb`). -/\nnoncomputable def plumbs : List BytecodeLevel.Plumb :=\n" ++
     refRows ("plumb0" :: (List.range n).map fun i => s!"Fn.«{infos[i + 1]!.key}».plumb") 4 ++ " []\n" ++ tail
   let names := "cert0" :: (List.range n).map fun i => s!"Fn.«{infos[i + 1]!.key}».cert"
   let rows := (List.range ((names.length + 3) / 4)).map fun r =>
@@ -7126,7 +7126,7 @@ noncomputable def certs : List Check.Cert :=
   let skSmall (j : ℕ) : Bool := (cplcSkParts.getD (j - 1) []).isEmpty
   let nxOf (j : ℕ) : String := s!"{cplcNx.getD (j - 1) []}"
   let sxOf (j : ℕ) : String :=
-    s!"(B2C.Cplc.sxOf cplc (listElementOrDefault Data.cplArms {j} []) {j == 1}\n      " ++
+    s!"(BytecodeLevel.CompletenessCerts.sxOf cplc (listElementOrDefault Data.cplArms {j} []) {j == 1}\n      " ++
     s!"(Check.Glob.ofSigs {viewList infos j} Data.jtTrie globSem) code {coreRef (keys.getD j "")} cert fs plumb cplcVc\n      " ++
     s!"{nxOf j} {fns[j]!.instructionCount} {cplcNp.getD (j - 1) 0})"
   let okNs (j : ℕ) (body : String) : String :=
@@ -7146,46 +7146,46 @@ noncomputable def certs : List Check.Cert :=
       String.join ((js'.flatMap fun j => infos[j]!.callees.map fun c => packMod (hashDir infos[c]!.key) "Sig").eraseDups.map
         fun m => s!"public import {m}\n") ++
       String.join ((js'.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff
-    some <| [(packPath dir "Cplc", packHeader dir "Cplc" s!"The completeness certificates of compiled functions {lnames js} (`B2C.Cplc.CD`)." ++
+    some <| [(packPath dir "Cplc", packHeader dir "Cplc" s!"The completeness certificates of compiled functions {lnames js} (`BytecodeLevel.CompletenessCerts.CD`)." ++
         s!"public import {packMod dir "Layout"}\npublic import Guest.BytecodeLevel.CompletenessCerts.Check\nmeta import Guest.Packed.NatLit\nmeta import Guest.DataLit\n\n" ++
         dataOptions ++
         String.join (js.map fun j =>
           let (ds, tt, ct) := cplcs[j - 1]!
           s!"namespace {fnNs (keys.getD j "")}\n\n@[expose] public section\n\n" ++ ds ++
           s!"/-- `{fns[j]!.name}`: its tables. -/\nnoncomputable def tables : Local.Tables :=\n  data% {tt}\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its completeness certificate. -/\nnoncomputable def cplc : B2C.Cplc.CD :=\n  data% {ct}\n\n" ++
+          s!"/-- `{fns[j]!.name}`: its completeness certificate. -/\nnoncomputable def cplc : BytecodeLevel.CompletenessCerts.CD :=\n  data% {ct}\n\n" ++
           s!"/-- `{fns[j]!.name}`: its arms' ends in pre-order. -/\nnoncomputable def cplcEnds : List ℕ :=\n  data% {(cplcEndsOf.getD (j - 1) "[]")}\n\n" ++
           s!"end\nend {fnNs (keys.getD j "")}\n\n")),
       (packPath dir "CplcOk", okHeader "CplcOk" s!"The kernel's completeness checks of compiled functions {lnames js}." (js.filter small) ++
         String.join ((js.filter small).map fun j => okNs j
-          (s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : B2C.Cplc.pcOk cplc Data.powTree code = true := by decide +kernel\n\n" ++
-          s!"/-- `{fns[j]!.name}`: its segments are its code's. -/\ntheorem seg_ok : B2C.Cplc.segOk cplc Data.powTree fs code = true := by decide +kernel\n\n")) ++
+          (s!"/-- `{fns[j]!.name}`: its offsets pass. -/\ntheorem cplc_ok : BytecodeLevel.CompletenessCerts.pcOk cplc Data.powTree code = true := by decide +kernel\n\n" ++
+          s!"/-- `{fns[j]!.name}`: its segments are its code's. -/\ntheorem seg_ok : BytecodeLevel.CompletenessCerts.segOk cplc Data.powTree fs code = true := by decide +kernel\n\n")) ++
         String.join ((js.filter (!small ·)).map fun j => okNs j
-          (s!"/-- `{fns[j]!.name}`: its offsets' ranges cover its code. -/\ntheorem cuts_ok :\n    B2C.Cplc.cutsCover cplc.L 0 " ++
+          (s!"/-- `{fns[j]!.name}`: its offsets' ranges cover its code. -/\ntheorem cuts_ok :\n    BytecodeLevel.CompletenessCerts.cutsCover cplc.L 0 " ++
           listText ((cplcCuts[j - 1]!).map fun (a, m, jn, rn, e, B) => s!"({a}, {m}, {jn}, {rn}, {e}, {B})") ++
           " = true := by decide +kernel\n\n")))] ++
       -- the skeletons, a large body's in pieces, a module each
       [(packPath dir "CplcSk", skHeader "CplcSk" s!"The kernel's completeness skeletons of compiled functions {lnames js}." js ++
         String.join (js.map fun j => okNs j
-          ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    B2C.Cplc.skelOk {sxOf j} core.body cplcEnds = true := " ++
+          ((if skSmall j then s!"/-- `{fns[j]!.name}`: its skeleton passes. -/\ntheorem skel_ok :\n    BytecodeLevel.CompletenessCerts.skelOk {sxOf j} core.body cplcEnds = true := " ++
             "by decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its atom rows pass. -/\ntheorem rows_ok :\n    B2C.Cplc.rowsOk {sxOf j} " ++
+            s!"/-- `{fns[j]!.name}`: its atom rows pass. -/\ntheorem rows_ok :\n    BytecodeLevel.CompletenessCerts.rowsOk {sxOf j} " ++
             "(Local.sizeLR core.body) core.body 0 cplcEnds 0 (Local.sizeLR core.body) = true := by decide +kernel\n\n" else "") ++
             s!"/-- `{fns[j]!.name}`: its instruction count. -/\ntheorem ni_ok : code.chunks.flatten.length = {fns[j]!.instructionCount} := " ++
-            "by rw [← B2C.Cplc.lenFlat_eq]; decide +kernel\n\n" ++
+            "by rw [← BytecodeLevel.CompletenessCerts.lenFlat_eq]; decide +kernel\n\n" ++
             s!"/-- `{fns[j]!.name}`: its parameters are its first values. -/\ntheorem params_ok :\n    (core.params == (List.range core.params.length).map Core.V.n) = true := by decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : B2C.Cplc.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
+            s!"/-- `{fns[j]!.name}`: its fixed cells', next frame's and callees' tables. -/\ntheorem tabs_ok : BytecodeLevel.CompletenessCerts.tabsOk {sxOf j} = true := by decide +kernel\n\n")))] ++
       -- the function-wide checks that read no table but the value table, apart from the skeletons'
       [(packPath dir "CplcSkFn", packHeader dir "CplcSkFn" s!"The kernel's checks of the bodies, value tables and next frames of compiled functions {lnames js}." ++
         s!"public import {packMod dir "Cplc"}\npublic import Guest.BytecodeLevel.CompletenessCerts.Skel\n" ++
         String.join ((js.map fun j => bundleOf.getD j dir).eraseDups.map fun d => s!"public import {packMod d "Bundle"}\n") ++
         String.join ((js.map fun j => coreAt (keys.getD j "")).eraseDups.map fun m => s!"public import {m}\n") ++ "\n" ++ asyncOff ++
         String.join (js.map fun j => okNs j (
-            s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    B2C.nextCells cert.locs fs (B2C.tailArgsL core) = {nxOf j} := " ++
+            s!"/-- `{fns[j]!.name}`: its next frame's cells. -/\ntheorem nx_ok :\n    BytecodeLevel.nextCells cert.locs fs (BytecodeLevel.tailArgsL core) = {nxOf j} := " ++
             "by decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : B2C.Cplc.lastOkS core.body = true := " ++
-            "by rw [← B2C.Cplc.lastOkR_eq]; decide +kernel\n\n" ++
-            s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : B2C.Cplc.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its body returns only at its end. -/\ntheorem last_ok : BytecodeLevel.CompletenessCerts.lastOkS core.body = true := " ++
+            "by rw [← BytecodeLevel.CompletenessCerts.lastOkR_eq]; decide +kernel\n\n" ++
+            s!"/-- `{fns[j]!.name}`: its value table holds its cells. -/\ntheorem vc_ok : BytecodeLevel.CompletenessCerts.vcOk cplcVc cert.locs = true := by decide +kernel\n\n" ++
             (if skSmall j then "" else
               s!"/-- `{fns[j]!.name}`: its body's positions. -/\ntheorem size_ok : Local.sizeL core.body = {cplcNp.getD (j - 1) 0} := " ++
               "by rw [← Local.sizeLR_eq]; decide +kernel\n\n" ++
@@ -7194,19 +7194,19 @@ noncomputable def certs : List Check.Cert :=
         fun ((j, k, t, rs), i) =>
           (packPath dir s!"CplcSk{i + 1}", skHeader s!"CplcSk{i + 1}" s!"The kernel's completeness skeleton of `{fns[j]!.name}`, piece {k}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its skeleton's piece {k} passes. -/\ntheorem skel_ok_{k} :\n    " ++
-              s!"B2C.Cplc.skelPart {sxOf j} {t} = true := by decide +kernel\n\n" ++
+              s!"BytecodeLevel.CompletenessCerts.skelPart {sxOf j} {t} = true := by decide +kernel\n\n" ++
               String.join (rs.zipIdx.map fun (r, m) =>
                 s!"/-- `{fns[j]!.name}`: its piece {k}'s atom rows, run {m}. -/\ntheorem rows_ok_{k}_{m} :\n    " ++
-                s!"B2C.Cplc.rowsTo {sxOf j} {r} = true := by decide +kernel\n\n")))) ++
+                s!"BytecodeLevel.CompletenessCerts.rowsTo {sxOf j} {r} = true := by decide +kernel\n\n")))) ++
       -- a large function's offsets by ranges, a module each
       ((js.filter (!small ·)).flatMap fun j => (cplcCuts[j - 1]!).zipIdx.map fun (c, k) => (j, k, c)).zipIdx.map
         fun ((j, k, (a, m, jn, rn, e, B)), i) =>
           (packPath dir s!"CplcOk{i + 1}", okHeader s!"CplcOk{i + 1}" s!"The kernel's completeness check of `{fns[j]!.name}`'s offsets from {a}." [j] ++
             okNs j (s!"/-- `{fns[j]!.name}`: its offsets from {a} pass. -/\ntheorem cplc_ok_{k} :\n    " ++
-              s!"B2C.Cplc.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n" ++
+              s!"BytecodeLevel.CompletenessCerts.pcRange cplc Data.powTree code {a} {m} {jn} {rn} {e} {B} = true := by decide +kernel\n\n" ++
               s!"/-- `{fns[j]!.name}`: its segments against its offsets from {a}. -/\ntheorem seg_ok_{k} :\n    " ++
-              s!"B2C.Cplc.segRange cplc Data.powTree fs code {(segCutsOf.getD (j - 1) []).getD k ""} = true := by decide +kernel\n\n"))).flatten
-  -- each function's completeness from its pack's checks and the links (`Cplc.cplcOk_mk`), in blocks of
+              s!"BytecodeLevel.CompletenessCerts.segRange cplc Data.powTree fs code {(segCutsOf.getD (j - 1) []).getD k ""} = true := by decide +kernel\n\n"))).flatten
+  -- each function's completeness from its pack's checks and the links (`CompletenessCerts.cplcOk_mk`), in blocks of
   -- `fnBlock` functions as `Checked/Fn{b}` (`BytecodeLevel/CplcFn/Fn{b}`), and their index (`BytecodeLevel/CplcFn`)
   let piecesOf (j : ℕ) (k : String) (count : ℕ → ℕ) : List String :=
     let js := ((List.range (n + 1)).drop 1).filter fun j' =>
@@ -7254,8 +7254,8 @@ noncomputable def certs : List Check.Cert :=
       "public import Guest.BytecodeLevel.CplOk\nimport Guest.BytecodeLevel.CompletenessCerts.Ok\n" ++
       s!"import Guest.Checked.Fn{b}\nimport Guest.Checked.Link{b / (linkBlock / fnBlock)}\n" ++
       String.join (mods.eraseDups.map fun m => s!"import {m}\n") ++
-      "\nnamespace LeanVM.Guest.B2C.CplcFn\n\nopen LeanVM.Guest.Checked LeanVM.Guest.B2C.Cplc\n\n@[expose] public section\n\n" ++
-      String.join (js.map cplcGlue) ++ "end\nend LeanVM.Guest.B2C.CplcFn\n")
+      "\nnamespace LeanVM.Guest.BytecodeLevel.CplcFn\n\nopen LeanVM.Guest.Checked LeanVM.Guest.BytecodeLevel.CompletenessCerts\n\n@[expose] public section\n\n" ++
+      String.join (js.map cplcGlue) ++ "end\nend LeanVM.Guest.BytecodeLevel.CplcFn\n")
   let glueIndex := if kOnly then [] else [(("Guest/BytecodeLevel" : System.FilePath) / "CplcFn.lean",
     "/-\n  Guest.BytecodeLevel.CplcFn\n\n  Generated by `lake exe guest-cert` (guest/cli/GuestCert.lean); do not edit.\n" ++
       "  The compiled functions whose completeness is not the verified emitter's (`Emit/All.lean`'s `onCpl`) are\n" ++
@@ -7510,7 +7510,7 @@ noncomputable def certs : List Check.Cert :=
     return (localFiles ++ colFiles ++ lpFiles ++ lpIndex ++ layFiles ++ cplcFiles ++ glueFiles ++ glueIndex ++
       checkedFiles infos packs (oblFnsOf semMap P) wins (T.pows.toArray.qsort (·.1 < ·.1)) nPow splits true keep, cache)
   let armsText ← CplK.armsFile P armRows.toList
-  let (packed, shareGlue) := B2CPack.files infos packs shares frames[1]!
+  let (packed, shareGlue) := SharePack.files infos packs shares frames[1]!
   return ((([("Pows", powsFile T), ("GTab", gtabFile),
       ("FrameSizes", framesFile frames.toList fns[0]!.instructionCount)] ++
       [("Cert", index), ("Plumb", plumbIndex)]).map fun (n, t) =>

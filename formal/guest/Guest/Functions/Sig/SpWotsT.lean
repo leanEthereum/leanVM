@@ -44,7 +44,7 @@ out from `n21` (`spL`), five above its digit word; every chain step and the leaf
 * `spTarget`, `spPkC`: `g^128` (`SP_TARGET_SUM`) and `SP_WOTS_PK`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -126,4 +126,4 @@ def spTarget : E := word 325 0
 def spPkC : E := word (2 ^ 24) 0
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -16,9 +16,9 @@ public import Guest.Functions.Whir.LastRun
 `LvAt.qs_getD_eq`: a level's positions, one by one.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -49,4 +49,4 @@ theorem LvAt.osRec_qs (L : LvAt) (logN : ℕ) {rw : List E} {W : NextW} (hd : L.
   rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

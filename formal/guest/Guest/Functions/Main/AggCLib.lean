@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.AggCLib
 
-  What an evaluated valuation (`Fwd.ev`) gives of `fs_pack`s and loads, for the
+  What an evaluated valuation (`ForwardEval.ev`) gives of `fs_pack`s and loads, for the
   completeness of `aggregate_claims` and its loops.
 -/
 
@@ -21,15 +21,15 @@ load (not a store) reading a word in memory has its side condition; `good_load_v
 the memory's.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
--- `Fwd`'s `Side`/`Good` decide membership with the core `DecidableEq Atom`; `Sig.Decide`'s (reaching
+-- `ForwardEval`'s `Side`/`Good` decide membership with the core `DecidableEq Atom`; `Sig.Decide`'s (reaching
 -- here through `Sig.Interface`) would elaborate the `if`s below differently
 attribute [local instance high] LeanVM.Guest.Core.instDecidableEqAtom
 
@@ -104,4 +104,4 @@ theorem load_any_val {atoms : List Atom} {x p : V} {o : ℕ} (hnS : ∀ a ∈ at
   exact ⟨good_load_val (hnS _ ha) (hg _ ha), ha⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

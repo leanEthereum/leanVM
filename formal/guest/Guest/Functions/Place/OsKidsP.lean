@@ -16,10 +16,10 @@ public import Guest.Functions.Place.OsKidsB
 `OsLvKP`: a level's frames, the calls before the group, the group, the calls after it.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -35,4 +35,4 @@ structure OsLvKP where
 def OsLvKP.calls (k : OsLvKP) : List Call := k.A ++ (k.P ++ k.B)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

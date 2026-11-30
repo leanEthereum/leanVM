@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.SelectorTables
 
-  B1 for `selector_tables`: it writes the opening point's strided eq tables over each nibble's
+  The function level for `selector_tables`: it writes the opening point's strided eq tables over each nibble's
   top coordinates.
 -/
 
@@ -27,7 +27,7 @@ The body is `stPre ++ [ret]` (`stFound`, by kernel evaluation): nibble `j`'s val
 `3 + 36j` (`stNib`), level `w`'s entry `i` at value `stV j w i`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -250,4 +250,4 @@ theorem selector_tables_sound {rd : Reader} {args rets : List E}
 theorem selector_tables_holds : selector_tables_Spec := fun _ _ _ h => selector_tables_sound h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

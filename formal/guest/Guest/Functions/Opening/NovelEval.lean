@@ -31,7 +31,7 @@ normalized `Ŵ_i(x) = W_i(x)/W_i(β_i)`. The guest folds them over the unnormali
   `novelEval cs (subspaceAt μ x) · Ŵ_μ(x)` (`LevelFacts`' high term).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
 
@@ -144,4 +144,4 @@ theorem residual_high_eq {mu bits : ℕ} (hmu : mu < 64) (hb : bits ≤ mu + 1) 
   ring
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

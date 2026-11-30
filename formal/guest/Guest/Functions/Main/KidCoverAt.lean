@@ -18,11 +18,11 @@ public import Guest.Data.NameStrings
 * `statementDigest_of_parts`: a statement's digest from its header cells and deferred cells.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtD Returns completeAt_of_rel_pureD)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtD Returns completeAt_of_rel_pureD)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
 open LeanVM.Guest.Value.Keccak (cellsBytes)
 
@@ -55,4 +55,4 @@ theorem statementDigest_of_parts {seed : Digest} {s : NodeStatement}
       cellsBytes [y0, y1] ++ cellsBytes [d0, d1] by simp [cellsBytes]]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -21,7 +21,7 @@ statement of the path (`oqPath_complete`: each window's match takes arm `v`, the
 and every atom of the cap leaf (`oqCap_complete`) holds: `walk_block`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -437,4 +437,4 @@ theorem At.walk_block (hcd : 1 ≤ w.cd) (hsl : w.sibs.length = w.s.pd) (hq : w.
 end WD
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

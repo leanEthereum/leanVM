@@ -26,13 +26,13 @@ public section
 
 /-- **`column_selector`'s lowest digit at an honest instance** (`cs`): the read lies in its strided
 table. -/
-theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
-    (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = B1.Tables.lName B1.columnSelectorS κ) :
+    (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = Functions.Tables.lName Functions.columnSelectorS κ) :
     (csSub κ).Holds σ := by
   have hκ28 : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hfn : f = B1.Tables.lName B1.columnSelectorS κ := by rw [← find_name' hf, hname]
-  obtain ⟨fn', hfc, hps, hbody⟩ := B1.Tables.csFound hκ
+  have hfn : f = Functions.Tables.lName Functions.columnSelectorS κ := by rw [← find_name' hf, hname]
+  obtain ⟨fn', hfc, hps, hbody⟩ := Functions.Tables.csFound hκ
   rw [← hfn] at hfc
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfc)
   -- the caller's facts
@@ -41,14 +41,14 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   obtain ⟨o, ho, hal, h0, hG⟩ := hH
   -- the body at the instance's valuation
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
-  rw [hbody, holdsList_append, holdsList_noRet _ (B1.Tables.csPre_noRet κ)] at hb
+  rw [hbody, holdsList_append, holdsList_noRet _ (Functions.Tables.csPre_noRet κ)] at hb
   obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img hb.1 hG ho hal h0
   rw [csW_sub] at hdv
   -- the run
-  set w := B1.Tables.csW κ 0 with hw'
-  have hw4 := B1.Tables.csW_bounds κ 0
+  set w := Functions.Tables.csW κ 0 with hw'
+  have hw4 := Functions.Tables.csW_bounds κ 0
   obtain ⟨q, rfl⟩ := hdv
   have hq : q < 2 ^ w := by
     have h16 : 2 ^ (4 - w) * 2 ^ w = 16 := by rw [← pow_add, show 4 - w + w = 4 by omega]; rfl

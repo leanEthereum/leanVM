@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Common.Vc
 
-  What B1's proofs by `vc` share: a found function's relation as its core function's, and the
+  What the function level's proofs by `vc` share: a found function's relation as its core function's, and the
   rules naming the sponge's cells.
 -/
 
@@ -20,7 +20,7 @@ on the arguments the meaning matches on, `vc [rules]`, and rewriting the meaning
 `word_dsObserve` write a waiting scalar's cells as the guest's constants.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -47,4 +47,4 @@ theorem scalarCells_eq (x : E) (t : ℕ) : Value.Keccak.scalarCells x t = (x, wo
 theorem word_dsObserve : word 0 Protocol.Compile.dsObserve = word 0 1 := rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

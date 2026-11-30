@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.FlatLift
 
-  A flat function evaluated forward (`Fwd.ev`), placed: from its honest valuation on every memory
+  A flat function evaluated forward (`ForwardEval.ev`), placed: from its honest valuation on every memory
   holding its layout, the uniform placed form (`CompleteAtD`).
 -/
 
@@ -22,7 +22,7 @@ body `pre ++ [ret rets]` of flat statements (`Stmt.flat`) with no `frameAddr`, i
 straight branches without loads, its evaluation list `evL = (flatIte pre).map fixNe` accepted by
 the checker, its range checks' reads (`aux`) used by nothing else (`deadS`), its callees in a set
 `kids` placing nothing (`Program.PureIn`) with short dispatch lists. `F.σ rd w args`: the honest
-valuation, `Fwd.ev` on the memory `rd` and the oracle `w` from `args`.
+valuation, `ForwardEval.ev` on the memory `rd` and the oracle `w` from `args`.
 
 `F` is complete on the caller's words `Lin` (`flat_completeAtTBR`, `FlatLiftT`) when, at every frame pointer,
 its own buffers' words `own fp` (the allocator's sizes `sizes` from `fp + fs F.name`) and an oracle
@@ -35,11 +35,11 @@ checks' reads (`FlatFn.agree`, `ev_agree`), so they are fixed from one such memo
 (`FlatFn.fixCalls`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -76,7 +76,7 @@ structure FlatFn where
 
 /-- **The honest valuation** of a flat function. -/
 noncomputable def FlatFn.σ (F : FlatFn) (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
-  B1.Val.ofArgs (ev rd w args F.evL)
+  Functions.Val.ofArgs (ev rd w args F.evL)
 
 /-- The layout of the caller's words and the buffers at `fp`. -/
 def flatL (f : FnId) (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E))
@@ -202,18 +202,18 @@ theorem FlatFn.agree (F : FlatFn) {rd1 rd2 : Reader} {w : ℕ → E} {args : Lis
     (hld : LoadsInBuf (F.σ rd1 w args) bufs F.evL) {v : V} (hv : F.aux v.idx = false) :
     F.σ rd1 w args v = F.σ rd2 w args v := by
   have hrd : ∀ d p off, Stmt.atom (.load d p off) ∈ F.evL →
-      rd1 ((B1.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off) =
-        rd2 ((B1.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off) := by
+      rd1 ((Functions.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off) =
+        rd2 ((Functions.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off) := by
     intro d p off hm
     obtain ⟨i, hi, hr⟩ := inBuf_region hbufs (hld d p off hm)
-    have hi' : (B1.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off = addressOfIndex
+    have hi' : (Functions.Val.ofArgs (ev rd1 w args F.evL) p).limb 0 * addressOfIndex off = addressOfIndex
         i := hi
     rw [hi']
     exact Main.memL_agree h1 h2 i hr
   obtain ⟨c, hc⟩ := F.hchk
   have hag := ev_agree rd1 rd2 w F.aux F.evL args args (by rw [hl]; exact hc) rfl
     (fun _ _ ↦ rfl) F.hdead F.haux hrd
-  unfold FlatFn.σ B1.Val.ofArgs
+  unfold FlatFn.σ Functions.Val.ofArgs
   exact hag _ hv
 
 /-- **A call statement's values are not range-check reads.** -/
@@ -476,4 +476,4 @@ theorem FlatFn.fixCalls (F : FlatFn) {κ : ℕ} {args : List E} (hl : args.lengt
   | _ => simp [Stmt.callSF, Main.Stmt.callS] at hst
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

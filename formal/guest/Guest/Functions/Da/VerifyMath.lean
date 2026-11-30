@@ -28,11 +28,11 @@ the crate) is computed level by level (`treeRoot_range`), and `dualAt` is LeanDA
 (`dualAt_eq`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -125,7 +125,7 @@ hashes last. -/
 theorem daRoot_cells {r L : ℕ} {syms : ℕ → ℕ → List E} (hr : r ≤ LeanDa.maxRows) :
     keccak256 (cellsBytes [(digestHalves (daTree r L syms)).1, (digestHalves (daTree r L syms)).2,
       word r 0, 0]) = daRoot r L syms := by
-  rw [daRoot, ← countCells_bytes hr, LeanVM.Guest.B1.Main.digestBytes_eq_cells]
+  rw [daRoot, ← countCells_bytes hr, LeanVM.Guest.Functions.Main.digestBytes_eq_cells]
   simp [cellsBytes]
 
 /-- **The witness opens the claim.** -/
@@ -190,4 +190,4 @@ theorem opens_of {r L : ℕ} {syms : ℕ → ℕ → List E} {z : E} (hr1 : 1 �
     rw [flatMap_getD (syms i) 128 (hsyms i) 0 128 h e hh' he']
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

@@ -19,7 +19,7 @@ same chained table, and the counts after the arms are at least the taken one's (
 those at the jump if the arms are counted apart. The block count only grows (`nbS`, `nbL`, `nbA`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -168,4 +168,4 @@ theorem closePicked {Z N st' : SkSt} {P : Pend} {ps : List Pend} {t a : ℕ} {bs
     exact (cnt_le_cMax_r _ _ _).trans this
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

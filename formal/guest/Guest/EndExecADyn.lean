@@ -92,10 +92,10 @@ theorem NZ.pow {x : E} (h : NZ x) : ∃ n, x = ofK (addressOfIndex n) := by
   exact ⟨n, by rw [Core.eq_ofK_limb h.1, hn]⟩
 
 theorem nz_gpow (n : ℕ) : NZ (ofK (addressOfIndex n)) :=
-  ⟨B2C.isInK_ofK _, LeanVM.Guest.B1.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
+  ⟨BytecodeLevel.isInK_ofK _, LeanVM.Guest.Functions.Whir.ofK_ne_zero (gpow_ne_zero n)⟩
 
 theorem NZ.mul {a b : E} (ha : NZ a) (hb : NZ b) : NZ (a * b) :=
-  ⟨LeanVM.Guest.B1.isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
+  ⟨LeanVM.Guest.Functions.isInK_mul ha.1 hb.1, mul_ne_zero ha.2 hb.2⟩
 
 /-- A factor of an `NZ` product by a nonzero value of `K` is `NZ`. -/
 theorem NZ.of_mul {a b : E} (hd : NZ (a * b)) (ha : IsInK a) : NZ b := by
@@ -108,7 +108,7 @@ theorem NZ.of_mul {a b : E} (hd : NZ (a * b)) (ha : IsInK a) : NZ b := by
   have : b = ofK (x⁻¹ * y) := by
     rw [ofK_mul, ← hy, show ofK x⁻¹ = (ofK x)⁻¹ from map_inv₀ (algebraMap K E) x, inv_mul_cancel_left₀ ha0]
   rw [this]
-  exact B2C.isInK_ofK _
+  exact BytecodeLevel.isInK_ofK _
 
 /-! ## The checks' soundness -/
 
@@ -130,8 +130,8 @@ variable {rd : Reader} {σ : Val}
 theorem isInK_of_sq {x : E} (h : x = x * x) : IsInK x := by
   have h' : x * (x - 1) = 0 := by rw [mul_sub, mul_one, ← h, sub_self]
   rcases mul_eq_zero.mp h' with h0 | h1
-  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact B2C.isInK_ofK _
-  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact B2C.isInK_ofK _
+  · rw [h0, show (0 : E) = ofK 0 from (map_zero (algebraMap K E)).symm]; exact BytecodeLevel.isInK_ofK _
+  · rw [sub_eq_zero.mp h1, show (1 : E) = ofK 1 from (map_one (algebraMap K E)).symm]; exact BytecodeLevel.isInK_ofK _
 
 theorem pinIn_sound {v : V} {e : Ev} (hh : e.Holds rd σ) (hp : pinIn v e = true) : IsInK (σ v) := by
   rcases e with a | _ | _ | _
@@ -179,11 +179,11 @@ theorem kIn1_sound {kv : List V} {sp : List Ev} (hkv : ∀ u ∈ kv, IsInK (σ u
       · rename_i d x y
         obtain ⟨⟨hd, hx⟩, hy⟩ := hm
         rw [← veq_eq hd, this]
-        exact B1.isInK_add (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
+        exact Functions.isInK_add (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
       · rename_i d x y
         obtain ⟨⟨hd, hx⟩, hy⟩ := hm
         rw [← veq_eq hd, this]
-        exact LeanVM.Guest.B1.isInK_mul (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
+        exact LeanVM.Guest.Functions.isInK_mul (kIn0_sound hkv hh hx) (kIn0_sound hkv hh hy)
     | _ => simp at hm
 
 /-- **`kIn` puts its value in `K`.** -/
@@ -203,11 +203,11 @@ theorem kIn_sound {kv : List V} {sp : List Ev} (hkv : ∀ u ∈ kv, IsInK (σ u)
         · rename_i d x y
           obtain ⟨⟨hd, hx⟩, hy⟩ := hm
           rw [← veq_eq hd, this]
-          exact B1.isInK_add (kIn1_sound hkv hh hx) (kIn1_sound hkv hh hy)
+          exact Functions.isInK_add (kIn1_sound hkv hh hx) (kIn1_sound hkv hh hy)
         · rename_i d x y
           obtain ⟨⟨hd, hx⟩, hy⟩ := hm
           rw [← veq_eq hd, this]
-          exact LeanVM.Guest.B1.isInK_mul (kIn_sound hkv hh n x hx) (kIn_sound hkv hh n y hy)
+          exact LeanVM.Guest.Functions.isInK_mul (kIn_sound hkv hh n x hx) (kIn_sound hkv hh n y hy)
       | _ => simp at hm
 
 /-- The listed words of a context's calls are `NZ`. -/
@@ -294,8 +294,8 @@ theorem tabAt_sound (hm : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Holds r
           have hst := hh _ he3
           simp only [Ev.Holds, Atom.Holds] at hst
           rw [veq_eq hT, ho] at hst
-          rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hld
-          rw [LeanVM.Guest.B1.loadHolds_unique hld hst]
+          rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.Functions.loadHolds_mul_gen_pow] at hld
+          rw [LeanVM.Guest.Functions.loadHolds_unique hld hst]
           exact hnz w hw
         | _ => simp at h3
       · simp at h2
@@ -479,8 +479,8 @@ theorem selTabAt_sound (hM : MemNz rd) {sp : List Ev} (hh : ∀ e ∈ sp, e.Hold
     have hst := hh _ he3
     simp only [Ev.Holds, Atom.Holds] at hst
     rw [veq_eq hT, ho] at hst
-    rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hld
-    rw [LeanVM.Guest.B1.loadHolds_unique hld hst]
+    rw [hJe, ← Value.gen_pow_eq_ofK, LeanVM.Guest.Functions.loadHolds_mul_gen_pow] at hld
+    rw [LeanVM.Guest.Functions.loadHolds_unique hld hst]
     exact nzOf_sound hM (by simp) hh hup _ _ hw
   | _ => simp at h3
 
@@ -603,16 +603,16 @@ theorem ref_rd (hr : r.Ok) : ∀ a w, r.img.read a = some w → a ≠ 0 := fun a
   exact gpow_ne_zero i
 
 /-- **The reference memory is as the nonzero facts' check asks**: of at most `2^28` words, so a range
-check bounds an exponent (`B1.Tables.tb_rc_sound'`). -/
+check bounds an exponent (`Functions.Tables.tb_rc_sound'`). -/
 theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
   refine ⟨ref_rd hr, fun {x y t1 t2 m} hm h1 h2 h3 ↦ ?_⟩
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨e, he, hx⟩ := B1.Tables.tb_rc_sound' (by omega) r.img (K := m + 1) (k := ofK (addressOfIndex m))
+  obtain ⟨e, he, hx⟩ := Functions.Tables.tb_rc_sound' (by omega) r.img (K := m + 1) (k := ofK (addressOfIndex m))
     (by omega) (by omega) (by rw [Nat.add_sub_cancel]) h1 h2 h3
   exact ⟨e, by omega, by rw [hx, Value.gen_pow_eq_ofK]⟩
 
 /-- The values `kvNz` lists of an honest instance are `NZ`, given its carried parameters. -/
-theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
   have hname : fn.id = f := fn_name_of_find hf
@@ -650,7 +650,7 @@ theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 
 /-- **The carried parameters pass down a call.** -/
 theorem carryNzQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) CarryNzQ := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) CarryNzQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by
@@ -706,7 +706,7 @@ theorem carryNzQ_step (hr : r.Ok) :
 
 set_option maxRecDepth 4000 in
 /-- **The carried parameters at every honest instance.** -/
-theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryNzQ J := by
+theorem carryNzQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, CarryNzQ J := by
   refine insts_all hr (carryNzQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt

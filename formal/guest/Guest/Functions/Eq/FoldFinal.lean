@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.FoldFinal
 
-  B1 for `fold_final_msg`: the multilinear evaluation of the final message, at each of its
+  The function level for `fold_final_msg`: the multilinear evaluation of the final message, at each of its
   specializations, one generic argument over the message log.
 -/
 
@@ -26,7 +26,7 @@ per weight, `ff0` per pair of the first level (with its loads), `ffPairs` per la
 evaluation.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -488,4 +488,4 @@ theorem fold_final_msg_holds : fold_final_msg_Spec := by
   exact fold_final_msg_iff (i + 1) (ffFin i) hf hpar hb hfin hend rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

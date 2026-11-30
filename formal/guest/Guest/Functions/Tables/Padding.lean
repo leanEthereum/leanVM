@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.Padding
 
-  B1 for `padding_weight`: a table's padding weight at the bus point, and the certificate that
+  The function level for `padding_weight`: a table's padding weight at the bus point, and the certificate that
   its hinted log height is the least holding its rows, at each of its 31 specializations.
 -/
 
@@ -32,7 +32,7 @@ steps, the top bit's booleanity, `τ - 2` Horner steps of the low bits and the t
 `__L1` are their own (`pwFound`, by kernel evaluation). Ported from the BLAKE2s-era proof.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -933,4 +933,4 @@ theorem padding_weight_complete_holds : padding_weight_complete_Spec := by
       ((pw_meaning_iff rd rows zeta rets).mpr h)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

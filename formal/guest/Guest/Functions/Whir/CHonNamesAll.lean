@@ -11,7 +11,7 @@ public import Guest.Functions.Whir.CHonNames1
 public import Guest.Functions.Whir.CHonNames2
 public import Guest.Functions.Whir.CHonNames3
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -64,4 +64,4 @@ theorem honNames_all (m ri : ℕ) (hm : m < 11) (hr : ri < 4) : HonNames (osCfgR
   · exact honNames_10_3
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

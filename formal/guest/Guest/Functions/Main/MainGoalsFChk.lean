@@ -20,9 +20,9 @@ import Guest.Functions.Digest.Lists
 atoms and one heap hint, no load. `mfLoop_pure`: the two place nothing and call only each other.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -61,4 +61,4 @@ theorem mfLoop_pure : coreProgram.PureIn mfLoopSet := by
   exact h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

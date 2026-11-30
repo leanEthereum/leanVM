@@ -8,7 +8,7 @@ public import Guest.Check
 `Located.preTest rd j fp` (`Located/Replay.lean`) decides function `j`'s precondition at the frame
 `fp` from what a caller knows of `j` (`glob.sig j`): its entry environment (`env`, through the trie
 `envOf env`), its bounds on frame cells (`pre`) and on memory (`mem`); its semantic tuples it does
-not test (they carry over from the frame B2 locates, `Located.semHolds_of_args`). `FnPre` holds the
+not test (they carry over from the frame the bytecode level locates, `Located.semHolds_of_args`). `FnPre` holds the
 three, the environment as the pairs the trie keeps (`envChecks`: each key of `env` with the value
 `envOf env` gives it, the keys it drops left out); `fnPreOf s` is `none` when all three are empty
 (the test holds), else `some` of them. The decoder's precondition test

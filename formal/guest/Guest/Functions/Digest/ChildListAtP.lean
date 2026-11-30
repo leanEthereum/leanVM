@@ -21,14 +21,14 @@ public import Guest.Functions.Digest.MonoAtNP
   `slotW`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Memory (atomUnplaced)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB CompleteAtDTBR Returns LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB CompleteAtDTBR Returns LowDef)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
 
 @[expose] public section
 
@@ -192,7 +192,7 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
       (fun rd t => t.pops coreProgram rd = idxPops os 0 k) (fs (cclNames.getD k 0)) := by
   intro fp
   refine ⟨fs (cclNames.getD k 0), [], _, [], le_rfl, ⟨rfl, rfl⟩, fun q hq => by simp at hq,
-    B1.disj_nil, fun rd hlow hm => ?_⟩
+    Functions.disj_nil, fun rd hlow hm => ?_⟩
   simp only [List.append_nil, List.nil_append] at hm
   obtain ⟨hS, hrec⟩ := hmem rd hm
   obtain ⟨vs, σ, hb, hp, hat, hr, hload, hg⟩ := ccl_core hk hsp hen hrg hpre hS hl hrec hlast hL33
@@ -210,4 +210,4 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : �
 
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

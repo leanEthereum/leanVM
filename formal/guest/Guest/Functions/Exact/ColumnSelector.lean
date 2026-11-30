@@ -21,9 +21,9 @@ the digits of its offset's exponent, is exact there (`csHint_exact`: `cskVal`'s 
 other is pinned by the next atom (none is: `cs_sites`), so `cs_completeAtDTBRE`: by a tree exact on the memory.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol.Verifier hiding gpow
 open LeanVM.Guest.Memory
 
@@ -171,4 +171,4 @@ theorem cs_completeAtDTBRE (k : ℕ) (hk : 4 ≤ k) {κ : ℕ} (hκ : κ < 31) {
   exact csHint_exact hκ ho
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

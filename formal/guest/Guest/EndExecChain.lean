@@ -21,13 +21,13 @@ import Guest.StmtsAppend
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Bridge
-open LeanVM.Guest.B2C
+open LeanVM.Guest.BytecodeLevel
 
 public section
 
 /-- **The chained `match`es' arms on every node's reference run.** -/
 @[expose] def ChainArmAt : Prop :=
-  ∀ r : Ref, r.Ok → ChainArm r.rd0 (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) r.T (memOf r.img) alignA
+  ∀ r : Ref, r.Ok → ChainArm r.rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) r.T (memOf r.img) alignA
 
 /-- **Each chain's arms jump through one target cell.** -/
 @[expose] noncomputable def chainOneB : Bool :=

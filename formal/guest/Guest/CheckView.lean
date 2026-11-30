@@ -21,7 +21,7 @@ context (`Check.Link`, in `CheckWinC.lean`). `checkWinCF` is `checkWin` with the
 read past whole chunks first (`execWinCS`), as the kernel decides it.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.Exec
 
@@ -64,7 +64,7 @@ theorem execWinCS_eq_of {f : CompiledFunction} (hf : chunked chunkSize f.chunks 
   rw [← drop_flatten_chunked (by decide) hf]
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel
 
 namespace LeanVM.Guest
 
@@ -73,14 +73,14 @@ open LeanVM.Guest.Check
 @[expose] public section
 
 /-- The semantic relations by tag (`WalkTags.lean`): `0` the exponent table with its window
-section (`B1.ExpTables`, `B1.ExpWinTab`), which `verify_sub` and `main_loop4` assume of an argument;
-`1` the checker's own (`Check.tagNe`, here unused); `tagTabs` `open_stacked`'s window table (`B1.WinTabs`); from `2^21` `level_queries`'
+section (`Functions.ExpTables`, `Functions.ExpWinTab`), which `verify_sub` and `main_loop4` assume of an argument;
+`1` the checker's own (`Check.tagNe`, here unused); `tagTabs` `open_stacked`'s window table (`Functions.WinTabs`); from `2^21` `level_queries`'
 windows (`lqSem`); the others the windowed Merkle walk's (`walkSem`). -/
 def globSem (t : ℕ) (rd : Core.Reader) (ws : List LeanVM.Parameters.E) : Prop :=
   match t with
-  | 0 => B1.ExpTables rd (ws.getD 0 0) ∧ B1.ExpWinTab rd (ws.getD 0 0)
+  | 0 => Functions.ExpTables rd (ws.getD 0 0) ∧ Functions.ExpWinTab rd (ws.getD 0 0)
   | 1 => True
-  | t => if t = tagTabs then B1.WinTabs rd (ws.getD 0 0)
+  | t => if t = tagTabs then Functions.WinTabs rd (ws.getD 0 0)
     else if 2 ^ 21 ≤ t then lqSem t rd ws else walkSem t rd ws
 
 end
@@ -88,7 +88,7 @@ end LeanVM.Guest
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

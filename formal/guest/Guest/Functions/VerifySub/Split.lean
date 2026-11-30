@@ -27,9 +27,9 @@ and its sixteen challenges), and the stacked opening (the batching challenge, `w
 `open_stacked`, and the terminal's check, `check_opening_terminal`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -89,4 +89,4 @@ theorem deferred_eq (c : BytecodeClaim) (bytecode : List K) (pi : Digest) :
     VerifierProgram.ret_bind]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

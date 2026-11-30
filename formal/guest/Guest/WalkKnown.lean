@@ -2,7 +2,7 @@
   Guest.WalkKnown
 
   The windowed Merkle walk's cut obligations (`CutsKnown`) of `opening_queries`' specializations
-  and their loops, from B1's facts on the templates (whir's `QueriesWalk`), read through the
+  and their loops, from the function level's facts on the templates (whir's `QueriesWalk`), read through the
   certificates' cells.
 -/
 
@@ -19,7 +19,7 @@ Checker K hands on, at the cuts of `opening_queries__*` and its loops, the windo
 reads (`knownIf`: the word at `fp[o]·g^i`, if read, is `g^e`, `e < n`, or read twice through
 `fp[o]`, `memTwice`) and the walk's tuples (`sems`). The certificates' generator writes them on
 fixed cells; here a decided check per function (`loopOk`, `mainOk`) says each is one of the forms
-B1 proves on the template (`B1.Opening.QueriesWalk`). The tags are keyed by the path depth `pd`
+the function level proves on the template (`Functions.Opening.QueriesWalk`). The tags are keyed by the path depth `pd`
 (`oqTag`), on which alone the windows a query dispatches on depend (`walk_path` is inline):
 
 * a loop's precondition is the walk (`WinWalkP` or `WinWalk2P`) on its values `[qptrs, x, N]`
@@ -42,7 +42,7 @@ the decided check. The instances are `WalkOq*.lean`.
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -64,7 +64,7 @@ theorem semRel0_walk {t : ℕ} (ht : 2 ≤ t) (hl : t < 2 ^ 21)
   unfold SemRel0
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by unfold tagNe; omega))]
   obtain ⟨n, rfl⟩ : ∃ n, t = n + 2 := ⟨t - 2, by omega⟩
-  change (if n + 2 = tagTabs then B1.WinTabs rd (ws.getD 0 0)
+  change (if n + 2 = tagTabs then Functions.WinTabs rd (ws.getD 0 0)
     else if 2 ^ 21 ≤ n + 2 then lqSem (n + 2) rd ws else walkSem (n + 2) rd ws) ↔ _
   rw [ite_eq_right_of_eq_false _ _ (eq_false hT),
     ite_eq_right_of_eq_false _ _ (eq_false (by omega))]
@@ -141,7 +141,7 @@ theorem semRel_lq {n odd base d cd : ℕ} (ho : odd < 2) (hb : base < 2) (hc : c
   obtain ⟨m, hm⟩ : ∃ m, lqTag n odd base d cd = m + 2 := ⟨lqTag n odd base d cd - 2, by omega⟩
   change globSem (lqTag n odd base d cd) rd ws ↔ _
   rw [hm]
-  change (if m + 2 = tagTabs then B1.WinTabs rd (ws.getD 0 0)
+  change (if m + 2 = tagTabs then Functions.WinTabs rd (ws.getD 0 0)
     else if 2 ^ 21 ≤ m + 2 then lqSem (m + 2) rd ws else walkSem (m + 2) rd ws) ↔ _
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by unfold tagTabs; omega)),
     ite_eq_left_of_eq_true _ _ (eq_true (by omega)), ← hm]

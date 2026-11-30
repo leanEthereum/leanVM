@@ -25,7 +25,7 @@ challenge at `rk·g^k` and the running product at `cprod·g^k` (offsets `0`, `1`
 word points at `3` words in `R`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -122,4 +122,4 @@ theorem loop10_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ}
         exact ih (k + 1) hk1 hrel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

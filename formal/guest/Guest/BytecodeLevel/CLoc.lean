@@ -17,7 +17,7 @@ atom on them is a `Check.LAtom` (`locC`).
 This module imports none of the guest's data (`ViewFirewall.lean`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check
 
@@ -113,4 +113,4 @@ def locC (L : CLoc) : Core.Atom → LAtom
   | .touch t p => .load (L.cell t) (L.cell p) 0
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

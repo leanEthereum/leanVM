@@ -22,9 +22,9 @@ of two masked values, copies and loads (stores, skipped), keeping each value's m
 holds, every value the pass records is `pe` of its mask at `σ sv`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open Finset
 
@@ -262,4 +262,4 @@ theorem maskRun_sound {sv : V} : ∀ {st st' : List (V × ℕ)} {ss : List Stmt}
     · cases hr
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

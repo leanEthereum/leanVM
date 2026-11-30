@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Sig.InterfaceP
 
-  The interface of B1's signature verifiers for any program: what a call establishes for a
+  The interface of the function level's signature verifiers for any program: what a call establishes for a
   signature, and the soundness and completeness statements. No guest data but
   `verify_sig_lean_sphincs`'s core module.
 -/
@@ -69,7 +69,7 @@ words at `p` are a claim that `sig` verifies under Keccak-256 (`LeanXmss.verifyW
 This module holds no guest data but `verify_sig_lean_sphincs`'s core module.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
@@ -160,4 +160,4 @@ def verify_lean_xmss_complete_Spec : Prop :=
       Completes C rd 66 (xEnd + 1) xSeg σ (fun _ => True)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

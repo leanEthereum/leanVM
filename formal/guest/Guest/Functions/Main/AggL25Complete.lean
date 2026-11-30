@@ -15,18 +15,18 @@ import Pcs.ToMathlib.List
 # A child's absorption, completely
 
 `l25_block`: `aggregate_claims_loop0`'s block at the child `x` holds on the evaluated valuation
-(`Fwd.ev`) when its row (`absorb·x^13`) holds the honest words of a sponge with four waiting
+(`ForwardEval.ev`) when its row (`absorb·x^13`) holds the honest words of a sponge with four waiting
 scalars, the next row the honest words of the sponge after the child's `52` words, the pointer
 tables the child's claims, and the child's words are in memory. Its atoms but its stores hold (their
 side conditions its loads), so its chain is the absorption (`DupSpec.chain`, as in `l25_step`),
 which its stores find.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
@@ -63,7 +63,7 @@ theorem l25_block {x N absorb cfresh lfT ccarried lcT cpi : E} {st : Fs} (hst : 
   set fn := coreProgram.getD idx% «aggregate_claims_loop0» default
   set A := atomsIn (loopPre fn)
   let args : List E := [x, N, absorb, cfresh, lfT, ccarried, lcT, cpi]
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
   rw [show args.length = 8 from rfl, ← hσ, hS] at hgs
   have hg : ∀ a ∈ A, Good rd l25Stores (fun _ => 0) σ a := fun a ha =>
@@ -210,4 +210,4 @@ theorem l25_block {x N absorb cfresh lfT ccarried lcT cpi : E} {st : Fs} (hst : 
     exact ⟨hat a (mem_atomsIn hs), trivial⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

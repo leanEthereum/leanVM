@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Sumcheck.Batch
 
-  B1 for `batch_sumcheck`: the claim-batching sumcheck, its rounds by induction.
+  The function level for `batch_sumcheck`: the claim-batching sumcheck, its rounds by induction.
 -/
 
 module
@@ -26,7 +26,7 @@ round `k`, which the kernel compares with the computed one (`kernel_rfl`), and `
 meaning (`bsRun`), by induction on `n`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -110,4 +110,4 @@ theorem batch_sumcheck_holds : batch_sumcheck_Spec := by
     | [_, _, _, _, _, _, _, _, _], _ => exact ⟨_, _, _, _, _, _, _, _, _, rfl⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

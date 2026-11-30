@@ -18,7 +18,7 @@ public import Guest.Functions.Common.Run
 * `sumcheck_round4_run`: `MeaningSumcheckRound4`'s values are `sumcheck claim 4 [none]`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -86,4 +86,4 @@ theorem sumcheck_round4_run (cap : List E) (c0 c2 c3 claim : E) :
   exact h.of_eq rfl rfl rfl rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

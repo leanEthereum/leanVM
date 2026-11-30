@@ -18,22 +18,22 @@ public import Guest.Data.NameStrings
 /-!
 # `column_selector`'s arguments
 
-`walk_flat_disp`: a flat body whose walk returns passes each of its dispatches (`B1.DispOk`), so its
-events are its statements' (`B1.walk_flat`) and its calls the dispatched ones (`B1.flat_parts`).
+`walk_flat_disp`: a flat body whose walk returns passes each of its dispatches (`Functions.DispOk`), so its
+events are its statements' (`Functions.walk_flat`) and its calls the dispatched ones (`Functions.flat_parts`).
 
 `sel_args`: committed column `c`'s selector block holding, its dispatch's argument words are the
 offset read from `col_offsets` at `c`, and `g_squares·g^34`; its selector is `kb[src]·g^adj`, a
 power of `g` naming an arm. `csQ_all`: at every honest instance of `column_selector__L{κ}`, its
 only caller is `check_opening_terminal` (`Res.termCallers_all`), whose calls are its selector blocks'
-dispatches (`B1.VerifySub.term_callSF`); with `TermFront` there (`termQ_all`), the block's `g^κ` is
+dispatches (`Functions.VerifySub.term_callSF`); with `TermFront` there (`termQ_all`), the block's `g^κ` is
 `g` to its column's `κ` (`committedKappas_columnKappas`), the dispatch picks that `κ`, and the offset
 is the column's `stackOffsets` entry (`PCtx`), below `2^30` and a multiple of `2^κ`.
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.VerifySub (termPre termFound selStart selKap selBlockT selCall kbV colSelNames)
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen columnKappas stackOffsets)
 
@@ -88,18 +88,18 @@ theorem term_other_names : ([(none, fn_idx% «eq_prefix_chain», [.n (val% «che
       (none, fn_idx% «ring_switch_weight», [.n (val% «check_opening_terminal» "rs_weight~2"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (val% «check_opening_terminal» "rs_weight~4")], [.n (val% «check_opening_terminal» "rs_weight")]),
       (none, fn_idx% «eq_prefix_chain», [.n (val% «check_opening_terminal» "ood_chain"), .n (val% «check_opening_terminal» "s28#0"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")], [])] :
         List (Option V × FnId × List V × List V)).all
-      (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName B1.columnSelectorS κ) = true := by
+      (fun t ↦ (List.range 31).all fun κ ↦ t.2.1 != Tables.lName Functions.columnSelectorS κ) = true := by
   decide +kernel
 
-theorem main_not_cs : (List.range 31).all (fun κ ↦ fn_idx% «main» != Tables.lName B1.columnSelectorS κ) = true := by
+theorem main_not_cs : (List.range 31).all (fun κ ↦ fn_idx% «main» != Tables.lName Functions.columnSelectorS κ) = true := by
   decide +kernel
 
 theorem lName_cs_inj : (List.range 31).all (fun a ↦ (List.range 31).all fun b ↦
-    Tables.lName B1.columnSelectorS a != Tables.lName B1.columnSelectorS b || a == b) = true := by
+    Tables.lName Functions.columnSelectorS a != Tables.lName Functions.columnSelectorS b || a == b) = true := by
   decide +kernel
 
 theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
-    (hf : coreProgram.find? (Tables.lName B1.columnSelectorS κ) = some fn) : fn.loop = false := by
+    (hf : coreProgram.find? (Tables.lName Functions.columnSelectorS κ) = some fn) : fn.loop = false := by
   obtain ⟨fn', hf', -, hb⟩ := Tables.csFound hκ
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   simp [Core.Fn.loop, hb, List.reverse_append]
@@ -126,14 +126,14 @@ variable {r : Ref}
 
 /-- **`column_selector`'s arguments pass down the terminal's dispatch.** -/
 theorem csQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CsQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (CsQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt κ hκ hf fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   -- the caller is the terminal
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
-    (Tables.lName B1.columnSelectorS κ, fn_idx% «check_opening_terminal»)
+    (Tables.lName Functions.columnSelectorS κ, fn_idx% «check_opening_terminal»)
     (CoreMode.FnReg.stCallers_of_column_selector _ (List.mem_map.mpr ⟨κ, List.mem_range.mpr hκ, rfl⟩))
   have hnI := Da.fn_name_of_find hfI
   rw [hcf, hf] at hcal
@@ -155,7 +155,7 @@ theorem csQ_step (hr : r.Ok) :
   obtain ⟨rfl, -⟩ := Out.ret.inj hw
   rw [(flat_parts σI termPre VerifySub.term_flat).2.2.2.1, VerifySub.term_callSF] at hc
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
-  have htf : t.2.1 = Tables.lName B1.columnSelectorS κ := by
+  have htf : t.2.1 = Tables.lName Functions.columnSelectorS κ := by
     have : (Memory.mkCall σI t).f = t.2.1 := by rcases t with ⟨_ | _, _, _, _⟩ <;> rfl
     rw [← this, hcf, hf]
   rcases List.mem_append.mp ht with ht | ht
@@ -167,7 +167,7 @@ theorem csQ_step (hr : r.Ok) :
       have hc'n := List.mem_range.mp hc'
       -- the body at its own valuation
       obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-      have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+      have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
       obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
       obtain ⟨fn0, hf0, -, hbody0⟩ := termFound
       obtain rfl : fn0 = fn% «check_opening_terminal» := Option.some.inj (hf0.symm.trans VerifySub.find_term)
@@ -242,12 +242,12 @@ theorem csQ_step (hr : r.Ok) :
     rw [htf] at this; simp at this
 
 /-- **`column_selector`'s arguments at every honest instance.** -/
-theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CsQ r J := by
+theorem csQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, CsQ r J := by
   refine insts_all hr (csQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt κ hκ hf
   have hn := hm _ _ _ _ hJt
   subst hn
-  have hmain : fn_idx% «main» ≠ Tables.lName B1.columnSelectorS κ := by
+  have hmain : fn_idx% «main» ≠ Tables.lName Functions.columnSelectorS κ := by
     have := List.all_eq_true.mp main_not_cs κ (List.mem_range.mpr hκ)
     simpa using this
   exact absurd hf hmain

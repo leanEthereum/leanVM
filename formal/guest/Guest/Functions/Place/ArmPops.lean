@@ -18,13 +18,13 @@ public import Guest.Functions.Place.ArmMuteAll
 * `arm_pops`: the arm's node (`FlatNodeT`, its callees' trees of `armTs`), its body mute but for its calls (`splice_mute`), pops its levels' `osLvPops` in order.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -281,4 +281,4 @@ theorem arm_pops {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {f : FnId} {fn : Fn}
     armPss_flatten hm hri hR]
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

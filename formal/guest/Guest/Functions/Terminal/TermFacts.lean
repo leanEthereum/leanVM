@@ -26,10 +26,10 @@ prefix chains at `zeta` and `chi`, the public input's chain, the outputs' chain,
 claim's chain) and makes its 101 calls in order (`term_callSF`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -151,4 +151,4 @@ theorem term_callSF (σ : Val) : termPre.filterMap (Stmt.callSF σ) =
     claims_callS, callSF_of_noDisp σ tail_noDisp, tail_callS, List.append_nil]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

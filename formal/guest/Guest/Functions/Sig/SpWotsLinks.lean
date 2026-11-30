@@ -36,7 +36,7 @@ function's hints there. `SpWotsLinks0` to `SpWotsLinks2` check the pieces, one d
 and the owners; `SpWotsLinksAll` assembles them.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Guest.Fast
@@ -121,4 +121,4 @@ def spPositions : List (ℕ × SpName) :=
       (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

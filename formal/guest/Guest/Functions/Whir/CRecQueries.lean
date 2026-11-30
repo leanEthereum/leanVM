@@ -18,11 +18,11 @@ public import Guest.Hints
 * `childMerkleHints_eq`: a child's Merkle hints are `stepsHints true` of its query steps; `levelHints_zip`: a step's level is its phase's.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.VerifySub (runId_query runId_query_none queryStepsOf_query)
+open LeanVM.Guest.Functions.VerifySub (runId_query runId_query_none queryStepsOf_query)
 open LeanVM.Node
 
 @[expose] public section
@@ -172,4 +172,4 @@ theorem levelHints_zip (first : Bool) (depth : ℕ) {ps : List ℕ} {phase : Lis
       Hints.levelHints first depth ps.length phase := by
   rw [List.length_zip, List.map_snd_zip (by omega), hlen, Nat.min_self]
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -22,9 +22,9 @@ two chains `h ← (h + P(p))·μ`, `hh ← (hh + H(p))·μ` over the `q` positio
 templates, at `g^(q / resBatch)`, `g^(q % resBatch)` its last arguments, establishes it.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -496,4 +496,4 @@ theorem lr_sound {name l1 l2 : FnId} {q cols nhs hbits : ℕ}
   rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

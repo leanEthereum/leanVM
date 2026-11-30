@@ -18,10 +18,10 @@ public import Guest.Functions.Terminal.KidsDep
 flat function with them at most `fs f + sizes.sum + Bs.sum`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -61,4 +61,4 @@ theorem KidsDepB.length {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ}, KidsD
   | _ :: _, [], h => by simp [KidsDepB] at h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

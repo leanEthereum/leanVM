@@ -18,11 +18,11 @@ import Guest.Data.ValNames.«verify_bus_gkr»
 import Guest.KernelLit
 import Guest.StmtsAppend
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -238,4 +238,4 @@ theorem good_sh {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {a : At
   | _ => simp [armOkA] at hok
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

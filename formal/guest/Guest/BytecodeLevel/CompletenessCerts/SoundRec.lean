@@ -24,7 +24,7 @@ thirteen inputs, a frame address's first cell. Then a fact that holds gives its 
 the check of the atom rows against the core IR.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Packed
 
@@ -166,4 +166,4 @@ theorem hdr_of_frame {j : ℕ} {σ : Core.Val} {es : List Memory.Ev} {vs : List 
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

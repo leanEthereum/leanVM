@@ -23,7 +23,7 @@ entry of `bs`, and its body is a leaf (`Lift.Stmt.leafOkList`) of such atoms; th
 loading from `R` only. `ptrIn_ofK`: a run from `g^b` lies in `R` when `b ..< b + B` does.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Lift
@@ -104,4 +104,4 @@ theorem relIn_of_dload {g : FnId} {bs : List ℕ} (hck : dloadCheck g bs = true)
   · exact absurd hck (by simp)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

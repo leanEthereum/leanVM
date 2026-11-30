@@ -23,7 +23,7 @@ public import Guest.Functions.Sig.Merkle
   `spDigitPos i` is digit `i` (`spX_digit`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -254,4 +254,4 @@ theorem spX_congr {d d' : Nat → Nat} (hd : ∀ i < 64, d i = d' i) : spX d 64 
     unfold spField; rw [hd i (List.mem_range.mp hi)]]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

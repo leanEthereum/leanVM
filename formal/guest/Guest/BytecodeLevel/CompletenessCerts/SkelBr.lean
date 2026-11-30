@@ -20,7 +20,7 @@ picks; `chain_run`: after a chained `match`, the last arms' table jump went ther
 an arm's current segment leaves to the join, or the run is at it already.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 open LeanVM.Guest.Check
@@ -302,4 +302,4 @@ theorem arm_chain_run (H : RunH L X f j fp σ es vs kfps hdr ck) {Z st' : SkSt} 
 end Br
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

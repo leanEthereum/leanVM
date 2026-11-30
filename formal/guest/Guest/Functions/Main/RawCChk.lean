@@ -24,10 +24,10 @@ import Guest.StmtsAppend
 calls, places nothing (kernel evaluation). `pureOk`, `pureIn_of_ok`: a pure set by evaluation.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -74,4 +74,4 @@ theorem raw4_pure : coreProgram.PureIn [fn_idx% «main_loop3», fn_idx% «verify
   pureIn_of_ok (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

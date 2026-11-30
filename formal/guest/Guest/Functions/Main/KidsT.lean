@@ -349,10 +349,10 @@ theorem relAtInWT_of_walk_loop (hP : P.Wf) {R D Dk Rt Dt : ℕ → Prop} {fp c B
 end
 end LeanVM.Guest.Memory
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -430,4 +430,4 @@ theorem kidsFromInT_dend {rd : Reader} {σ : Val} {R : ℕ → Prop} :
       ⟨m, n', Rk, Dk, hn, hR, hc, kidsFromInT_dend cs _ _ _ _ hD hk⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

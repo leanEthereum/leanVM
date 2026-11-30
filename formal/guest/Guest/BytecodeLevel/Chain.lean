@@ -34,7 +34,7 @@ A path through statement `p` that takes arm `k` names the values the other state
 use (`named_chain`), so none is at `ts[k]` (`chainApart_of`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Check LeanVM.Guest.Exec
@@ -473,4 +473,4 @@ theorem chainApart_of {j : ℕ} (hlast : lastOkC (coreOf j).body = true)
     exact this.2
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

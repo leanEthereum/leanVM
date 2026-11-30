@@ -27,11 +27,11 @@ slices). From them, on `verifyKeccak`'s run:
 `verifyKeccak` from a carried capacity is a `VkData`'s.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Tables
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -142,4 +142,4 @@ theorem vkData_of_run {τ : ℕ} {f chis outs xs op point slices : List E} {word
     hpt.symm, hfin.symm⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

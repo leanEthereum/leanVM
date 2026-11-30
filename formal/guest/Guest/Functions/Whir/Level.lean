@@ -31,9 +31,9 @@ the level's `level_queries` call, `osQCallOf`), and leaves the next level's `LvI
 level's record appended, whose values the finish rereads (`RecStored`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
@@ -348,4 +348,4 @@ theorem oqEntry_shape {name loop : FnId} {sh : OqShape}
   simp [oqShapeOf, oqLoopOf, h]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

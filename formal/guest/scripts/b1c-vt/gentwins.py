@@ -54,7 +54,7 @@ for a, b in files:
 module
 
 ''' + ''.join(f'public import {i}\n' for i in imps) + '''
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier

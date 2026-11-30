@@ -30,7 +30,7 @@ next record's capacity, cursor and claim stored. The window table and the stream
 (`Functions/Gkr/GlCLoop.lean` renames it into the loop's iteration).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -594,4 +594,4 @@ theorem gk_pre_holds (lc : Bool) (n : ℕ) (hn : 1 ≤ n) (hn2 : n < 16) (C : Ca
     exact hres4
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

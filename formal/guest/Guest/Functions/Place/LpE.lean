@@ -18,11 +18,11 @@ public import Guest.Functions.Place.LpAtE
 `LpAtOE`, by `lp_placedE`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -60,4 +60,4 @@ theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → 
   exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B' hB' ↦ by cases hB'; exact hb, hR⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -22,7 +22,7 @@ DA digests lie in `da_digests` before the own one (`reads_buf`).
 `verify_sub` call complete by hypothesis (the lists: `MainGoalsHClT`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak
@@ -31,7 +31,7 @@ open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
 open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 
 @[expose] public section
 
@@ -128,16 +128,16 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w 
 
 /-- **`main`'s honest buffers**, as the children loop reads them. -/
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
-    {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) :
+    {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp seed s w)) :
     ReadsAt rd (gen ^ hP fs fp seed s w 0)
       ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap fun c => claimCells c.1.root c.1.parameter c.2) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 1)
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap fun c => claimCells c.1.publicSeed c.1.root c.2) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 4)
-      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap B1.Digest.digestCells) ∧
+      ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap Functions.Digest.digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 5)
-      (w.children.flatMap fun c => B1.Digest.digestCells (statementDigest seed c.statement)) ∧
+      (w.children.flatMap fun c => Functions.Digest.digestCells (statementDigest seed c.statement)) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
     ReadsAt rd (gen ^ hP fs fp seed s w 8)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
@@ -153,14 +153,14 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatem
 
 theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (seed : Digest) (s : NodeStatement) (w : NodeWitness)
     {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn seed s w).getD i []).length) :
-    B1.Main.RegionL (hLmain fs fp seed s w) (hP fs fp seed s w i + k) :=
-  B1.Da.regionL_of_mem (mem_hLmain fs fp seed s w hi) hk
+    Functions.Main.RegionL (hLmain fs fp seed s w) (hP fs fp seed s w i + k) :=
+  Functions.Da.regionL_of_mem (mem_hLmain fs fp seed s w hi) hk
 
 variable {fs : FnId → ℕ} {fp : ℕ} {seed : Digest}
 
 /-! ## Child `c` -/
 
-theorem belowLog_of {o L : ℕ} (h : o < L) (hL : L < 2 ^ 32) : B1.Digest.BelowLog (gen ^ L) o :=
+theorem belowLog_of {o L : ℕ} (h : o < L) (hL : L < 2 ^ 32) : Functions.Digest.BelowLog (gen ^ L) o :=
   ⟨by omega, L - o - 1, by omega, by congr 1; omega⟩
 
 theorem cover_bound (hl : GuestLimits s w) :
@@ -173,13 +173,13 @@ theorem cover_bound (hl : GuestLimits s w) :
 
 /-- The children's statement digests' cells, two a child. -/
 theorem length_piCells : (w.children.flatMap fun c =>
-    B1.Digest.digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
+    Functions.Digest.digestCells (statementDigest seed c.statement)).length = 2 * w.children.length :=
   kid_length_flatMap_const _ fun _ _ => rfl
 
 /-- The DA digests' cells, two a slot. -/
 theorem length_daDigests : ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap
-    B1.Digest.digestCells).length = 2 * (w.children.length + 1) := by
-  rw [kid_length_flatMap_const (f := B1.Digest.digestCells) (k := 2) _ fun _ _ => rfl]
+    Functions.Digest.digestCells).length = 2 * (w.children.length + 1) := by
+  rw [kid_length_flatMap_const (f := Functions.Digest.digestCells) (k := 2) _ fun _ _ => rfl]
   simp
 
 /-- **Child `c` is as `main_loop4` needs it**, at `main`'s honest words. -/
@@ -239,16 +239,16 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
     · have := loadHolds_getD r8 (k := c + 1) (by simp; omega)
       rw [List.getD_map_range _ (by omega), hW1, pow_add, pow_add] at this
       exact this
-    · have := p4 0 (by simp [B1.Digest.digestCells])
+    · have := p4 0 (by simp [Functions.Digest.digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hKid_da hc]; exact this
-    · have := p4 1 (by simp [B1.Digest.digestCells])
+    · have := p4 1 (by simp [Functions.Digest.digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hKid_da hc]; exact this
-    · have := p5 0 (by simp [B1.Digest.digestCells])
+    · have := p5 0 (by simp [Functions.Digest.digestCells])
       rw [loadHolds_mul_gen_pow, Nat.add_zero] at this
       rw [hpi]; exact this
-    · have := p5 1 (by simp [B1.Digest.digestCells])
+    · have := p5 1 (by simp [Functions.Digest.digestCells])
       rw [loadHolds_mul_gen_pow] at this
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7
@@ -266,4 +266,4 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
     · rw [Nat.add_assoc]; exact region_buf fs fp seed s w (by omega) (by rw [hlenPi]; omega)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

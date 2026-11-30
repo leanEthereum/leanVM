@@ -16,12 +16,12 @@ public import Guest.Functions.VerifySub.Honest.WhirLen
 `OsPopsT`: an `open_stacked` tree pops, stream by stream, its levels' `level_queries` entries (`lvPops`) for levels `Ls` of an honest run (`HonRun`) whose query steps are theirs (`lvSteps`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (MemL)
+open LeanVM.Guest.Functions.Main (MemL)
 
 @[expose] public section
 
@@ -36,4 +36,4 @@ def OsPopsT (μ r : ℕ) (target : E) (S : KeccakState) (root : Digest) (xs : Li
       ((List.range (Whir.osCfgR (μ - Whir.minOpenLog) (r - 1)).levels.length).flatMap (Whir.lvPops Ls μ r))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

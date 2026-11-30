@@ -21,7 +21,7 @@ public import Guest.Functions.Common.Atoms
   `novelSum` of them over `wsChain` at the point.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -398,4 +398,4 @@ theorem oqFin_sound {s : Oq} {x hs : V} {v : ℕ} (hn : s.nHs % 2 = 0) (hn2 : 2 
     | cons o _ => rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

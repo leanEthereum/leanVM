@@ -30,11 +30,11 @@ frame `fs g` once (`TotalLeOn … LoopPre`).
 (`clB`, `hDvB`, `aggB`, `l5B` with `ccBM`), `Bmain`: `main`'s, `mainBH` at those.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB Returns)
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB Returns)
 
 @[expose] public section
 
@@ -70,10 +70,10 @@ def hDvB (fs : FnId → ℕ) (SB SK : FnId → ℕ) (w : NodeWitness) : ℕ :=
 child's claim lists' digests within `ccBM`, child `c`'s `verify_sub` within `Bv c`). -/
 def mainBsH (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (s : NodeStatement) (w : NodeWitness) :
     MainBs :=
-  ⟨B1.Digest.clB fs SB SK s.claims.xmss.length, B1.Digest.clB fs SB SK s.claims.sphincs.length,
+  ⟨Functions.Digest.clB fs SB SK s.claims.xmss.length, Functions.Digest.clB fs SB SK s.claims.sphincs.length,
     hDvB fs SB SK w, aggB fs SB SK w.children.length,
-    l5B fs SB (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) Bv w⟩
+    l5B fs SB (fun c => Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es) Bv w⟩
 
 /-- **`main`'s words on the honest run** at `fp`: its frame and buffers, `exponent_tables`', every
 other callee's bound (`mBs`, `kidsBoundL` over `mKids`). -/
@@ -82,4 +82,4 @@ def Bmain (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (fp : �
   mainBH fs SB SK (hData seed s w) (hm fs fp seed s w) (hLmain fs fp seed s w) (mainBsH fs SB SK Bv s w)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

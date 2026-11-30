@@ -17,9 +17,9 @@ public import Guest.Functions.KeccakGkr.LocalRounds
 `o + 809`, the value `o + 808` and the capacity `o + 802 ..`, `o` the specialization's offset).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -53,4 +53,4 @@ theorem not_mem_of_noneIn {as S : List Atom} (h : noneIn as S = true) : âˆ€ a âˆ
   exact absurd h' (by decide)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

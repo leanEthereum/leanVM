@@ -61,10 +61,10 @@ def count_parts(g, OPS):
                      opdef(OPS, 'kcClS', '`claim_list_digest`\'s instructions: per claim.', lambda k: cl_aff(C, k)[1])])]
 
 
-# ---- its deployed words (`scripts/count/deployed.py`, `B1.Main.mainWords`)
+# ---- its deployed words (`scripts/count/deployed.py`, `Functions.Main.mainWords`)
 
 def deployed_value(W, name):
-    """A list of `n = 136·bigs + 17·groups + rest` claims (`groups < 8`), as `B1.Main.clC`/`clS`: `clC`, `claim_list_chain`'s
+    """A list of `n = 136·bigs + 17·groups + rest` claims (`groups < 8`), as `Functions.Main.clC`/`clS`: `clC`, `claim_list_chain`'s
     frame, the loops' frames (a run's phantom or an untaken call's) and the last digest in the constant; `clS`, per claim a chain record
     (`KECCAK_STATE` words) and a loop iteration per `136` claims, another per `17`."""
     import fnrules
@@ -83,9 +83,9 @@ def deployed_value(W, name):
 
 def deployed_parts(W):
     """`DeployedC`'s `clC_eq` and `clS_eq`."""
-    return [dict(mod='DeployedC', key=0, items=[W.thm('clC_eq', 'clC B2C.fs wSB', W.v('clC'))]),
-            dict(mod='DeployedC', key=3, items=[W.thm('clS_eq', 'clS B2C.fs wSK', W.v('clS'))])]
+    return [dict(mod='DeployedC', key=0, items=[W.thm('clC_eq', 'clC BytecodeLevel.fs wSB', W.v('clC'))]),
+            dict(mod='DeployedC', key=3, items=[W.thm('clS_eq', 'clS BytecodeLevel.fs wSK', W.v('clS'))])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

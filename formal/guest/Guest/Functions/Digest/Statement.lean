@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.Statement
 
-  B1 for `statement_digest`: the statement's digest, byte for byte.
+  The function level for `statement_digest`: the statement's digest, byte for byte.
 -/
 
 module
@@ -19,7 +19,7 @@ the digest. Its core function is its reference function (`sd_linked`), whose mea
 statement's (`sdRef_sem`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -40,4 +40,4 @@ theorem statement_digest_complete : statement_digest_complete_Spec :=
   fun rd args rets => (statement_digest_iff rd args rets).mpr
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

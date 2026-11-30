@@ -22,9 +22,9 @@ offset a multiple of its block's `2^κ` (`stackOffsets_dvd`: the blocks lie larg
 order `mergeSort` sorts, `List.pairwise_mergeSort`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -262,4 +262,4 @@ theorem stackOffsets_dvd (sizes : List ℕ) (i : ℕ) :
     (fun _ _ ↦ dvd_zero _) i
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

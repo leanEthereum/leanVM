@@ -18,10 +18,10 @@ import all Snark.EndToEnd.Sound.AgreementExtractor
   `traceDepth`).
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Verifier LeanVM.Extraction.AS LeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Verifier LeanVM.Extraction.AgreementSet LeanVM.Extraction.Fast
 open LeanVM.Protocol.Compile LeanVM.Semantics LeanVM.Protocol.EndToEnd.Sound
 
 public section
@@ -292,4 +292,4 @@ theorem extractL_cost (P : MachineProgram) (hP : Includes P extractLC.costDeps) 
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

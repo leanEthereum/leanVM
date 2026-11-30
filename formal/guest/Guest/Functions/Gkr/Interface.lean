@@ -9,7 +9,7 @@ module
 public import Guest.CoreData
 public import Guest.Functions.Gkr.InterfaceP
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -20,4 +20,4 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 abbrev verify_bus_gkr_Spec (rd : Reader) : Prop := verify_bus_gkr_SpecP coreProgram rd
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

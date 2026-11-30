@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Da.VecFn
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
@@ -16,4 +16,4 @@ set_option maxRecDepth 100000 in
 theorem vec_ok : vecOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

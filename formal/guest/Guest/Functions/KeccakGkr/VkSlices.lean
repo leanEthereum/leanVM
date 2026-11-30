@@ -12,9 +12,9 @@ import Guest.ValRef
 import Guest.Data.ValNames.«verify_keccak»
 import Guest.StmtsAppend
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -143,4 +143,4 @@ theorem slicesT_holds {cur : V} {capb b : ℕ} {next : Prop} {kret : List E → 
     simp [capOuts, cap5, List.range_succ, Nat.add_assoc]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

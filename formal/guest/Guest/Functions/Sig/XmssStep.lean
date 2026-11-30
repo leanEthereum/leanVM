@@ -18,7 +18,7 @@ public import Guest.Functions.Sig.XmssLayer
 * `k64_ssa`: it is in single-assignment form.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -99,4 +99,4 @@ theorem k64_vals (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) {x : V}
   · exact Or.inr (Or.inr (Or.inr (mem_runV.mp hx)))
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

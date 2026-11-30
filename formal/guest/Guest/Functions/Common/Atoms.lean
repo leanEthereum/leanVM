@@ -17,7 +17,7 @@ A template with no control flow (`AllAtoms`) holds exactly when every atom in it
 atom by atom.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -68,4 +68,4 @@ theorem holdsList_atoms : ∀ {ss : List Stmt}, AllAtoms ss → ∀ (next : Prop
       exact ⟨hall a (Or.inl rfl), fun b hb => hall b (Or.inr hb), hn⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

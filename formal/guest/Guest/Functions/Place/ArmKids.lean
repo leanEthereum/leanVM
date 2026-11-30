@@ -39,13 +39,13 @@ public import Guest.Data.NameStrings
   residuals' by `LrAtO` on `Lk`; `arm_rest_okT`: within a bound by trees satisfying `armXT`.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -775,4 +775,4 @@ theorem arm_rest_okT {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {c
     exact (hsf.2 j hjy).2.1
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

@@ -22,9 +22,9 @@ On a memory holding the honest buffers at `b`:
 * `qMem_at`: OsHonest's `qMem` at level `l`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -171,4 +171,4 @@ theorem qMem_at (hS : HonStatic h.c) (hm : OsMemA rd h.c b h.own) (hL : h.Ls.len
 end OsHD
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

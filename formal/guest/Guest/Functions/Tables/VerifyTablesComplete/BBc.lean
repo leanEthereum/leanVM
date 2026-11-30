@@ -29,10 +29,10 @@ valuation reads them, and its first challenge and the capacity after it are `F0`
 last claim accepted, the share's stores, calls, value read and closing check hold.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (multilinearEval_eq_dot)
 
@@ -480,4 +480,4 @@ theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length 
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

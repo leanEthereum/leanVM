@@ -44,12 +44,12 @@ waiting scalars:
   rest of the stream, openings and roots; `RunsToG` ends, and `RunsFromG` starts, at a ground
   challenge.
 
-A B1 meaning states what a function computes on the carried cells with these operations; the
+A function-level meaning states what a function computes on the carried cells with these operations; the
 `…_run` theorems of each family turn it into a `RunsTo` of the Spec program the function
 mirrors.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -164,4 +164,4 @@ def RunsFromG {α : Type} (p : VerifierProgram α) (cap : List E) (c : E) (xs : 
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

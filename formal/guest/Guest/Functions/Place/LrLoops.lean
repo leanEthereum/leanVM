@@ -28,9 +28,9 @@ the rest's (`resAt`, `ResPair`).
   evaluated in order.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -506,4 +506,4 @@ theorem lrLoop2_complete {name : FnId} {q cols nhs hbits : ℕ}
     fun j _ ↦ lr2Blk_ok hst _ _ rfl rfl rfl hD hhs
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

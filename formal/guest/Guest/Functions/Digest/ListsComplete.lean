@@ -16,11 +16,11 @@ public import Guest.Functions.Digest.Steps
 * `good_load_of_any`: a load among an evaluated block's atoms holds where the block's checks do.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -38,4 +38,4 @@ theorem good_load_of_any {S : List Atom} {w : ℕ → E} {σ : Val} {atoms : Lis
   · exact h
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

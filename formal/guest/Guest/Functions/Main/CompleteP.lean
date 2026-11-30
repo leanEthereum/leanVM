@@ -18,10 +18,10 @@ public import Guest.Memory.NoWitness
 * `relAtInP_of_node`: a function every call instance of which pops `ps`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -67,4 +67,4 @@ theorem relAtInP_of_node {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {rets :
   | phantom => exact hv.elim
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

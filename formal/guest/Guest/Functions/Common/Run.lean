@@ -27,7 +27,7 @@ import Snark.FiatShamir.WithHash
   challenge (`fs_grind_squeeze`) is `Fs.grindSqueeze`, reading the nonce unless `bits = 0`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -305,4 +305,4 @@ theorem outs_eq {σ : Val} {outs : List V} {f : Fin 13 → E}
   simp [cells13, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

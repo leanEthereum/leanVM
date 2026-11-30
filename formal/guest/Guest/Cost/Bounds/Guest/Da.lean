@@ -31,7 +31,7 @@ an application of the frame map `Vn` (a frame's valuation at a variable), the bl
 namespace LeanVM.Cost.Bounds.Guest
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast
+open LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Guest.Fast
 
 public section
 

@@ -17,7 +17,7 @@ public import Guest.Functions.Sig.XmssStep
 * `xStepAddrs_seq`: the step addresses are a sequential block (`SeqOK`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -37,4 +37,4 @@ attribute [local irreducible] kMsg
 variable {C : CallRel} {rd : Reader}
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -28,10 +28,10 @@ dispatch's arm, so a static bound of the body covers every rate.
   buffers, the calls.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -137,4 +137,4 @@ theorem le_osCallB {fs Bk : FnId → ℕ} {names : List FnId} {f : FnId} (h : f 
     (List.mem_map.mpr ⟨f, h, rfl⟩ : max (fs f) (Bk f) ∈ names.map fun f ↦ max (fs f) (Bk f))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

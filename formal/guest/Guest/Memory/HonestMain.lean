@@ -27,7 +27,7 @@ With them `End.honest_of_main` (`EndComplete.lean`): if `main` holds by a tree p
 honest tree of `N` words exists.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -99,13 +99,13 @@ theorem memL_imageOf {κ : ℕ} (hκ : κ < 64) {L : Layout} (hc : LConsistent L
     List.getD_eq_getElem _ _ hk]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 (LowDef)
+open LeanVM.Guest.Functions (LowDef)
 
 @[expose] public section
 
@@ -184,4 +184,4 @@ theorem dischargeAddr {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ} {T : Tree}
   | _ => simp [atomEqns] at hqa
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

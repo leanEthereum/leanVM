@@ -18,9 +18,9 @@ public import Guest.Functions.VerifySub.Segments
 * `child_merkle_sameStreams`: on an honest run of the segments' opening whose steps are its levels', the child's Merkle hints are, stream by stream, its levels' `level_queries` entries (`lvPops`), level 0 first.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory
 
@@ -303,4 +303,4 @@ theorem child_merkle_sameStreams {bytecode : List K} {seed : Digest} {c : Node.C
   exact hR.steps_sameStreams
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

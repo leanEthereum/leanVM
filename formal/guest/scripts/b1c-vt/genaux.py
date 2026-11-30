@@ -21,7 +21,7 @@ module
 public import Guest.Functions.Tables.VerifyTablesComplete.Agree
 public import Guest.Functions.Tables.VerifyTablesComplete.Flat
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Guest.Core
 
@@ -39,4 +39,4 @@ theorem vt_aux : ∀ i ∈ auxIdx vtEvL, vtAux i = true :=
 theorem vt_dead : vtEvL.all (deadS vtAux) = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables''')
+end LeanVM.Guest.Functions.Tables''')

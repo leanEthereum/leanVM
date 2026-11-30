@@ -20,7 +20,7 @@ frame; temporaries and frame runs are listed with their cells; no value is in a 
 table target's cell; in `main` every value's cell is below the jump table.
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -274,4 +274,4 @@ theorem staticD_of_check (H : CheckL cf C P fs main mc T) (ht : tailArgs cf = ta
 end Static
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

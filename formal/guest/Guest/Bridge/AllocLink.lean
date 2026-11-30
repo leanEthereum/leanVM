@@ -28,15 +28,15 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- **Compiled function `j` passes the allocation hints' check.** -/
 def AllocJ (j : ℕ) : Prop :=
-  allocChk (ctxOf j) (B2C.fsN j) (coreOf j).loop (B2C.plumbOf j) (coreOf j).body (fnOf j).code (adviceOf j) = true
+  allocChk (ctxOf j) (BytecodeLevel.fsN j) (coreOf j).loop (BytecodeLevel.plumbOf j) (coreOf j).body (fnOf j).code (adviceOf j) = true
 
 /-- **Compiled function `j` passes the frame hints' sizes check**, on some list of callees. -/
 def FrJ (j : ℕ) : Prop :=
-  ∃ cs, frChk (ctxOf j) (B2C.fsN j) cs (coreOf j).params (coreOf j).body (adviceOf j) = true
+  ∃ cs, frChk (ctxOf j) (BytecodeLevel.fsN j) cs (coreOf j).params (coreOf j).body (adviceOf j) = true
 
 /-- **Compiled function `j` passes the bump pointer's check** (`curChk`). -/
 def CurJ (j : ℕ) : Prop :=
-  curChk (ctxOf j) (B2C.fsN j) (coreOf j).loop (B2C.plumbOf j) (coreOf j).body (fnOf j).code (adviceOf j) = true
+  curChk (ctxOf j) (BytecodeLevel.fsN j) (coreOf j).loop (BytecodeLevel.plumbOf j) (coreOf j).body (fnOf j).code (adviceOf j) = true
 
 end
 
@@ -44,11 +44,11 @@ public section
 
 /-- **A function's allocation check from its pack's**, by its code, core IR, certificate, plumbing
 and tables. -/
-theorem allocJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : B2C.Plumb}
+theorem allocJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb}
     {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {main : Bool}
-    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
+    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
     (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main) {n : ℕ}
-    (hn : B2C.fsN j = n)
+    (hn : BytecodeLevel.fsN j = n)
     (hs : allocShape cf.body = true)
     (hb : curBody (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
       P cf.body f.code d = true)
@@ -67,11 +67,11 @@ theorem curJ_of_allocJ {j : ℕ} (h : AllocJ j) : CurJ j := by
   exact ⟨h.2.2, h.1.2⟩
 
 /-- **A function's frame sizes check from its pack's**, as `allocJ_of`. -/
-theorem frJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : B2C.Plumb}
+theorem frJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb}
     {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {main : Bool}
-    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
+    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
     (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main) {n : ℕ}
-    (hn : B2C.fsN j = n) {cs : List ℕ}
+    (hn : BytecodeLevel.fsN j = n) {cs : List ℕ}
     (h : frChk (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
       n cs cf.params cf.body d = true) : FrJ j := by
   simp only [Prod.mk.injEq] at ht

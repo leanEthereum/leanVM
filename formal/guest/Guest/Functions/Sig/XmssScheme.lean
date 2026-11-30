@@ -31,7 +31,7 @@ of their `hcell`, the digest's two cells (`tweakableHash_cells`).
 * `decode_lit`, `decode_some`: a codeword is the literal of its base-4 digits, summing to `106`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
@@ -438,4 +438,4 @@ theorem decode_some {d : HashSig.Digest} {enc : Encoding} (h : Codeword.decode d
   next => cases h
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

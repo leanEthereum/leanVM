@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Whir.CHonAlloc
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -16,4 +16,4 @@ set_option maxRecDepth 100000 in
 theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

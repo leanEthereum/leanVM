@@ -24,11 +24,11 @@ public import Guest.Data.NameStrings
 (`main_loop0`, `main_loop1`, `statement_digest` for free).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns everyAll_exact)
 
 @[expose] public section
 
@@ -168,10 +168,10 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
     (hS : MainStatics fs SB SK) (hPS : MainPopsS fs fp seed s w q)
     (hR : MainGoalsRR fs cert fp seed s w SK (mainPredsHP fs SB SK Bv Pvs s w q).withExact
       (mainBsH fs SB SK Bv s w)) :
-    ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bmain fs SB SK Bv fp seed s w ∧
+    ∃ (n : ℕ) (L : Functions.Main.Layout), n ≤ Bmain fs SB SK Bv fp seed s w ∧
       Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
       (∀ q ∈ hLmain fs fp seed s w, q ∈ L) ∧
-      ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
+      ∀ rd, LowDef 23 rd → Functions.Main.MemL rd L →
         LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1 →
         LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2 →
         RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
@@ -182,4 +182,4 @@ theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Pro
   main_honest_relAtInTBR hbl hr hl (mainGoalsTBR_honestE hbl hr hl hxc hsc hS hPS hR)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -1,15 +1,15 @@
 """`Count/VsOs*.lean`: `open_stacked`'s words at each of its arms (`Count.osC m`, the arm of
-stack log `B1.Whir.minOpenLog + m`), by the kernel, one module per arm, and `Count/VsOsAll.lean` putting them
+stack log `Functions.Whir.minOpenLog + m`), by the kernel, one module per arm, and `Count/VsOsAll.lean` putting them
 together with the arms' callees' words bounds (`Count.osLeafBounds`).
 
     python3 -I scripts/count/vsos.py LEAN_VM
 
-The numbers come from a mirror of `B1.osBos` at `B2C.fs` and `wSBos` (`B1.osSizesL`, and for each call
+The numbers come from a mirror of `Functions.osBos` at `BytecodeLevel.fs` and `wSBos` (`Functions.osSizesL`, and for each call
 statement of the arm's core IR, which `Whir/Data*.lean` check equal to `osBody (osCfg m)`, the
 largest of its callees' frames and words bounds); a mirror the Lean definitions disagree with fails
 the module's `decide +kernel`. A callee whose words certificate reads its arguments' exponents
 (`level_positions`, `level_residual`, `level_residual_slow`) is bounded by `Count/VsOsTab.lean`'s `osRtTab`: the largest of its
-certificate's bound over the exponents the arms pass it (`Count.osAsgs`, mirroring `B1.osArgsOk`)."""
+certificate's bound over the exponents the arms pass it (`Count.osAsgs`, mirroring `Functions.osArgsOk`)."""
 import sys, os, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
@@ -32,7 +32,7 @@ A = {k: arr(k) for k in ['LIG_N_LEVELS', 'LIG_YR_LEN', 'LIG_TOTAL_FOLDS', 'LIG_Y
                          'LIG_TREE_DEPTH', 'LIG_CAP_DEPTH', 'LIG_QUERIES', 'LIG_LOG_MSG_COLS', 'LIG_HIGH_BITS',
                          'LIG_RESIDUAL_PREFIX_LEN', 'LIG_YR_LOG_LEN']}
 lig = lambda a, i: A[a][i] if i < len(A[a]) else 0
-# `B1.Whir`'s buffer caps, read off its sources so a change there reaches the mirror.
+# `Functions.Whir`'s buffer caps, read off its sources so a change there reaches the mirror.
 def _whir(f):
     return open(os.path.join(LV, 'Guest', 'Functions', 'Whir', f), encoding='utf-8').read()
 def _abbrev(src, name):
@@ -49,13 +49,13 @@ POINT_CAP = _abbrev(_whir('Split.lean'), 'pointCap')
 
 
 def sizes(m, ri):
-    """`B1.osSizesL (osCfgR m ri)`."""
+    """`Functions.osSizesL (osCfgR m ri)`."""
     n = lig('LIG_N_LEVELS', m)
     yr = lig('LIG_YR_LEVEL', m)
     folds = lambda l: lig('LIG_FOLDS', m * MAX_LEVELS + l)
     lane = lig('LIG_YR_LEN', m) + folds(yr)
     nf = lig('LIG_TOTAL_FOLDS', m)
-    # `B1.osPosTotal`: the levels' squeezes times their words' positions, at the rate
+    # `Functions.osPosTotal`: the levels' squeezes times their words' positions, at the rate
     row = lambda l: (ri * N_SIZES + m) * MAX_LEVELS + l
     pt = sum(lig('LIG_SQUEEZES', row(l)) * (128 // lig('LIG_TREE_DEPTH', row(l))) for l in range(n))
     return ([lane, 2 * n, nf, 2 * nf, n, n, n * HS_STRIDE, n * COLS_CAP, n, N_RATES, pt, pt]
@@ -64,7 +64,7 @@ def sizes(m, ri):
 
 
 def callees(name):
-    """`B1.osCallees`: each call statement's callees, in order."""
+    """`Functions.osCallees`: each call statement's callees, in order."""
     out = []
     for s in g.fns[g.by[name]]['body']:
         if s[0] == 'call': out.append([s[1]])
@@ -76,7 +76,7 @@ def callees(name):
 
 def asgs(m, f):
     """`Count.osAsgs m f`: the exponents arm `m` can pass callee `f` at the arguments its certificate reads, one
-    assignment per rate and level whose row names `f` (`B1.osArgsOk`)."""
+    assignment per rate and level whose row names `f` (`Functions.osArgsOk`)."""
     row = lambda r, l: (r * N_SIZES + m) * MAX_LEVELS + l
     i = lambda l: m * MAX_LEVELS + l
     pos = lambda r, l: 'level_positions__L%d_L%d' % (lig('LIG_TREE_DEPTH', row(r, l)), lig('LIG_CAP_DEPTH', row(r, l)))
@@ -129,7 +129,7 @@ def osBos(m):
     nh = sum(1 for s in hs if s[0] == "atom" and s[1] in ("alloc", "allocDyn"))
     assert nh == len(sizes(m, 0)), (m, nh, len(sizes(m, 0)))
     kids = sum(max(max(fs(f), Bnd(f)) for f in fl) for fl in callees(name))
-    # `B1.osBosAt`: the largest over the rates
+    # `Functions.osBosAt`: the largest over the rates
     return max(fs(name) + sum(sizes(m, ri)) + kids for ri in range(N_RATES))
 
 
@@ -167,7 +167,7 @@ for m in range(ARMS):
     total.append(t)
     mod('VsOs%02d' % m, '`open_stacked`\'s words at the arm %d (`osCF`) and its callees\' words certificates, by '
         'one kernel evaluation, which walks the arm\'s body once for both.' % m, imp,
-        '\n' + th % ('osArm_ok_%d' % m, 'osCF %d = %d ∧ (B1.osCalleeNames (B1.Whir.osCfg %d)).all (leafOkB %d) = true'
+        '\n' + th % ('osArm_ok_%d' % m, 'osCF %d = %d ∧ (Functions.osCalleeNames (Functions.Whir.osCfg %d)).all (leafOkB %d) = true'
                       % (m, t, m, m)))
     comb.append('/-- `open_stacked`\'s words at the arm %d. -/\ntheorem osC_%d : osC %d = %d := by\n'
                 '  rw [osC_eq_fast, osArm_ok_%d.1]\n' % (m, m, m, t, m))
@@ -181,13 +181,13 @@ imports = 'public import Guest.Count.VsBoundBase\npublic import Guest.Count.VsOs
     'public import Guest.Count.VsOs%02d\n' % m for m in range(ARMS))
 body = '\n' + '\n'.join(comb) + '''
 /-- Every arm's callees' certificates check within `wSBos`. -/
-theorem osNames_ok {m : ℕ} (hm : m < B1.osArms) :
-    (B1.osCalleeNames (B1.Whir.osCfg m)).all (leafOkB m) = true := by
+theorem osNames_ok {m : ℕ} (hm : m < Functions.osArms) :
+    (Functions.osCalleeNames (Functions.Whir.osCfg m)).all (leafOkB m) = true := by
   interval_cases m
   exacts [%s]
 
 /-- **Every arm's callees within `wSBos`** on the arguments the arm passes them. -/
-theorem osLeafBounds : B1.OsLeafBounds B2C.fs wSBos := fun _ hm f hf =>
+theorem osLeafBounds : Functions.OsLeafBounds BytecodeLevel.fs wSBos := fun _ hm f hf =>
   leafOkB_sound (List.all_eq_true.mp (osNames_ok hm) f hf)
 ''' % ', '.join(names)
 mod('VsOsAll', '`open_stacked`\'s words at each arm (`osC m`), and its callees\' words bounds.', imports, body)

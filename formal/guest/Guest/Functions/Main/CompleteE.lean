@@ -18,10 +18,10 @@ the caller's words. `Q` is a predicate of the memory, as exactness is (a heap de
 `everyOn_exact`: a function passing `exactFree` is exact on every memory.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -38,4 +38,4 @@ theorem everyOn_exact (hg : ExactFreeG f) : EveryOn k f Lin args fun rd => Exact
   fun rd _ _ _ _ hn hv => every_exact_of_free hg hv hn rd
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

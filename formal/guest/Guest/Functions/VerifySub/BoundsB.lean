@@ -35,9 +35,9 @@ callees' ids (the squeeze's arm at the stack log `μ`, the bus grind's at the de
 within their weights (`vsPs`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -91,7 +91,7 @@ def vsNames (μ _r d : ℕ) : List FnId :=
   [fn_idx% «g_power_of_word», fn_idx% «g_power_of_word», fn_idx% «log2_ceil_in_the_exponent__L0_L34», fn_idx% «certify_placement»,
     fn_idx% «log2_ceil_in_the_exponent__L16_L34», squeezeNames.getD (μ - 20) 0,
     fn_idx% «opening_message__L1_L1», busGrindNames.getD d 0, fn_idx% «verify_bus_gkr», fn_idx% «verify_tables»,
-    fn_idx% «verify_keccak», fn_idx% «ring_switch_target», B1.Whir.openName μ,
+    fn_idx% «verify_keccak», fn_idx% «ring_switch_target», Functions.Whir.openName μ,
     fn_idx% «check_opening_terminal»]
 
 /-- **`verify_sub`'s callees' predicates**: `verify_tables`' tree within `vtWB`, the terminal's
@@ -113,4 +113,4 @@ noncomputable def vsTsAny (fs : FnId → ℕ) (W : VsWordsOs fs) (Bvk μ r : ℕ
   ∃ d < 14, Budget.FlatShape coreProgram fn_idx% «verify_sub» (vsTs fs W Bvk μ r d) t
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

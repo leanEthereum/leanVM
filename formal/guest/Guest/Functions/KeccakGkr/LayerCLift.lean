@@ -25,12 +25,12 @@ public import Guest.Functions.Bits.GrindPlaced
   loading from them.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -224,4 +224,4 @@ theorem layer_kids {first : ℕ} (hf : first < 2) (D : LayerData) (CL : ClaimLay
       omega
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

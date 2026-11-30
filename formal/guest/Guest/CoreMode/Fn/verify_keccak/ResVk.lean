@@ -23,9 +23,9 @@ import Guest.Data.ValNames.«verify_keccak»
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub
-open LeanVM.Guest.B2C (cellJ fsN idxOf)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.VerifySub
+open LeanVM.Guest.BytecodeLevel (cellJ fsN idxOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)

@@ -21,7 +21,7 @@ run from the initial to the final registers counts the trace that halts there
 (`itemOps`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Exec
 
@@ -166,4 +166,4 @@ def ReachC {κ : ℕ} (L : MemoryImage κ) (prog : LeanIsaProgram) (s t : Regist
   ∃ c, RunC prog L s t c ∧ ∀ op, c op ≤ itemOps its op
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

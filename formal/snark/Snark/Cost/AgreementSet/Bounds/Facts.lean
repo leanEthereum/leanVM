@@ -11,10 +11,10 @@ import all Snark.Extraction.AgreementSet.Lite
 (`LayoutFacts`), its rate is `1` to `4` and its stack log-size within the verifier's range.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast
-open LeanVM.Extraction.AS LeanVM.Protocol.EndToEnd.Sound
+open LeanVM.Extraction.AgreementSet LeanVM.Protocol.EndToEnd.Sound
 
 public section
 
@@ -35,4 +35,4 @@ theorem decSizesL_facts {bytecode : List K} {h : List EvP} {lay : LayoutLite} {Ï
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

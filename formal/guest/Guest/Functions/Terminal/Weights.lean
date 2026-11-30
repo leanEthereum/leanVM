@@ -25,9 +25,9 @@ On a stack of `L` coordinates at `x`:
   `x`'s first `κ` coordinates.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -76,4 +76,4 @@ theorem ringClaim_eq {layout : Layout} {x : List E} {κ o : ℕ} {ringPoint coef
   rw [hx, h, selProd_shift]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

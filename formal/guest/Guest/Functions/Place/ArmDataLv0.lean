@@ -8,10 +8,10 @@ module
 
 public import Guest.Functions.Place.ArmDataDefs
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -48,4 +48,4 @@ theorem armLv_7 : ∀ ri < 4, ∀ l < (osCfgR 7 ri).levels.length, LvFacts (osCf
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

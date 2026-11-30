@@ -33,9 +33,9 @@ expansion numbers it (`lean_ethereum.py`):
 `Whir/HelperData*.lean` check every specialization's body equal to these by kernel evaluation.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -146,4 +146,4 @@ def lrLoop2Body (cols nhs hbits : ℕ) (name : FnId) : List Stmt :=
       osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) q.2.2.1, osMul (e + 5) (e + 4) 6, osLd (e + 5) 8 3]) (e + 6) name
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

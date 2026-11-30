@@ -21,7 +21,7 @@ every `P` that finds them (`Finds`); `Whir/DataSpec.lean` states them for the gu
 `scripts/whir-data` writes the data.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest
 
@@ -45,4 +45,4 @@ theorem fnIsP_of (P : Program) (name : FnId) (fn : Fn) [Finds P name fn] {n : Fn
   hn ▸ ⟨fn, Finds.find, hp, hb⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

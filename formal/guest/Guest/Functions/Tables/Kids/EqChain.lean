@@ -22,7 +22,7 @@ which loads from `R` when the chain's `n + 1` words and `a`'s and `b1`'s `n` lie
 (`eq_prefix_run_relIn`); it loads nothing itself.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -36,7 +36,7 @@ def epcPre : List Stmt :=
     .dispatch (.n (val% «eq_prefix_chain» "count_g")) eqPrefixRunNames [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1")] [.n (val% «eq_prefix_chain» "done")]]
 
 theorem epc_body : Fn.body fn% «eq_prefix_chain» = epcPre ⧺ [.ret []] := by
-  rw [B1.eq_prefix_chain_body]; rfl
+  rw [Functions.eq_prefix_chain_body]; rfl
 
 theorem epc_flat : epcPre.all Stmt.flat = true := by decide +kernel
 
@@ -46,7 +46,7 @@ theorem eq_prefix_chain_relIn {rd : Reader} {R : ℕ → Prop} {chain seed a b1 
     (hb : PtrIn R b1 n)
     (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets) :
     coreProgram.RelIn rd R fn_idx% «eq_prefix_chain» [chain, seed, a, b1, gen ^ n] rets := by
-  refine relIn_of_flatRel B1.find_eq_prefix_chain epc_body epc_flat h fun σ hpar hh ↦ ?_
+  refine relIn_of_flatRel Functions.find_eq_prefix_chain epc_body epc_flat h fun σ hpar hh ↦ ?_
   rw [show Fn.params fn% «eq_prefix_chain» = [.n (val% «eq_prefix_chain» "chain"), .n (val% «eq_prefix_chain» "seed"), .n (val% «eq_prefix_chain» "a"), .n (val% «eq_prefix_chain» "b1"), .n (val% «eq_prefix_chain» "count_g")] from rfl] at hpar
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
   obtain ⟨p0, p1, p2, p3, p4⟩ := hpar
@@ -78,4 +78,4 @@ theorem eq_prefix_chain_relIn {rd : Reader} {R : ℕ → Prop} {chain seed a b1 
     exact eq_prefix_run_relIn (by omega) hc ha hb hcall
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

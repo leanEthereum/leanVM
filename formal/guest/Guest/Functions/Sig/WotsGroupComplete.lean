@@ -15,7 +15,7 @@ public import Guest.Functions.Sig.WotsGroup
 its valuation the arm evaluated; the arm is in single-assignment form.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -190,4 +190,4 @@ theorem groupD_numBelow {W : WotsT} {B : Nat} (hW : StepShape W B) {first n : Na
   exact harm k hk
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

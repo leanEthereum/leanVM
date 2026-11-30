@@ -12,9 +12,9 @@ public import Guest.Functions.Terminal.InterfaceP
 public import Guest.Functions.Bits.Tables
 public import Guest.Functions.VerifySub.Sizes
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -50,4 +50,4 @@ theorem layoutOf_stackLog {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (
   rw [log2_bytecode hbl]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

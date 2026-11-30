@@ -23,7 +23,7 @@ leaf, message and node address cells' bytes are leanXMSS's addresses'. `bytesLE_
 message's bytes are its two cells'. `chainT_eq_xChain'`: a chain is leanXMSS's chain.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -200,4 +200,4 @@ theorem xNodeAdr_bytes {L layer l : Nat} (hL : L < 2 ^ 32) (hl : layer < 2) (hl1
     interval_cases layer <;> omega
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

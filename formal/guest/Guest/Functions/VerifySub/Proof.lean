@@ -25,9 +25,9 @@ rate off its selector `σ 66`).
 `wordsAt_eq`, `cursorLen_eq`, `gIdx_eq`: the decoding gives what a run read.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -67,7 +67,7 @@ def piOfW (osW : ℕ → ℕ → List E → List E → List E × List (List Open
 
 /-- `open_stacked`'s witness function at the frame map `V`. -/
 def vsOsW (rd : Reader) (V : FrameMap) : ℕ → ℕ → List E → List E → List E × List (List Opening) :=
-  fun m r args rets ↦ B1.Whir.open_stacked_osW rd m r (V (B1.Whir.openNames.getD m 0) args rets) V
+  fun m r args rets ↦ Functions.Whir.open_stacked_osW rd m r (V (Functions.Whir.openNames.getD m 0) args rets) V
 
 /-- **The child proof `verify_sub` checks**, read off its valuation, the memory and the frame
 map. -/
@@ -121,10 +121,10 @@ theorem gIdx_eq {N : ℕ} (hN : N ≤ 2 ^ 32) {x : E} {j : ℕ} (hj : j < N)
 theorem dispatchIdx_eq {x : E} {j : ℕ} (hj : j < 11) (hx : x = ofK (Parameters.addressOfIndex j)) :
     dispatchIdx x = j := gIdx_eq (by norm_num) hj hx
 
-theorem rateOf_eq {r : ℕ} (h1 : 1 ≤ r) (h4 : r ≤ 4) : rateOf (B1.Whir.rateSel r) = r := by
+theorem rateOf_eq {r : ℕ} (h1 : 1 ≤ r) (h4 : r ≤ 4) : rateOf (Functions.Whir.rateSel r) = r := by
   unfold rateOf
-  rw [gIdx_eq (x := B1.Whir.rateSel r) (j := r - 1) (by norm_num) (by omega) rfl]
+  rw [gIdx_eq (x := Functions.Whir.rateSel r) (j := r - 1) (by norm_num) (by omega) rfl]
   omega
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

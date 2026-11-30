@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.MeaningP
 
-  The interface of B1's multilinear primitives: what each computes, and the statement that its
+  The interface of the function level's multilinear primitives: what each computes, and the statement that its
   core IR computes it.
 -/
 
@@ -31,7 +31,7 @@ meaning (proved as `…_holds`). The inline helpers `eqtree`, `eqtree_frame`
 With `b1_k = 1 + b_k`, `a_k + b1_k` is the factor `1 + a_k + b_k` of `eqEval`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -179,4 +179,4 @@ def fold_final_msg_SpecP (P : Program) : Prop :=
     P.Rel rd p.1 args rets ↔ MeaningFoldFinalMsg p.2 rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

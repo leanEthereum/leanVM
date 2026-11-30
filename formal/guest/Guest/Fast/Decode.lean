@@ -22,7 +22,7 @@ reads the frame through that function's certificate.
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Node
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Node
 open LeanVM.Guest.Located LeanVM.Extraction.Fast
 
 attribute [local instance] lexOrd
@@ -47,7 +47,7 @@ theorem decode_eq_numbered {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) {�
       let states := statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
         replayFuel ⟨addressOfIndex 0, 1⟩
       let σ := End.mainValWith rd
-      ⟨B1.Main.decSeed σ, B1.Main.decStmt σ rd,
+      ⟨Functions.Main.decSeed σ, Functions.Main.decStmt σ rd,
         decWitN σ rd (frameVFastN (preTest rd) states rd) (cursorLenWith dl)⟩ := by
   have hV (pre : ℕ → K → Bool) (states : List (Registers K)) (rd : Reader) :
       frameVFastN pre states rd = fun j ↦ frameVFast pre states rd (canonIndex j) :=

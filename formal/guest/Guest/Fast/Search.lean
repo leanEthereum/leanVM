@@ -11,7 +11,7 @@ import all Snark.Extraction.Fast.SortedMap
 # The decoder's count-driven searches, by sorting and binary search
 
 The guest decoder reads a child's claims and the raw signatures off the coverage table by scans
-(`B1.Main.slotOf`, `segCount`): a `find?` or a `filter` over a whole region per query, quadratic in
+(`Functions.Main.slotOf`, `segCount`): a `find?` or a `filter` over a whole region per query, quadratic in
 the counts. Here the same answers, on every input (no monotonicity of the memory assumed), from tables
 built once:
 
@@ -327,7 +327,7 @@ binary search and a run of the slots. -/
 def slotsIn (tm ts : Array ℕ) (a b : ℕ) : List ℕ :=
   (List.range (countIn tm a b)).map fun i ↦ ts.getD (lowerBound tm a 0 tm.size + i) 0
 
-/-- **A child's list's slots by the table** (`B1.Main.kidSlots`): when as many slots hold the mark
+/-- **A child's list's slots by the table** (`Functions.Main.kidSlots`): when as many slots hold the mark
 `a` as hold a mark of `[a, b)`, the slots of mark `a` (in slot order, the table's ties); else the
 slot of each mark `a + j` in turn. -/
 def kidSlotsIn (tm ts : Array ℕ) (a b : ℕ) : List ℕ :=

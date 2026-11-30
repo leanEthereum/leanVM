@@ -41,7 +41,7 @@ A call's callee frame pointer cell (and a dispatch's target cell) is one no call
 before (`uq`, joined at joins), so the frames in flight are apart (`SitesApart`); `lastOkS` is
 `lastOkC`.
 
-The control statements are checked as the old walk (`B2C.cw`) checks them: a call's callee by
+The control statements are checked as the old walk (`BytecodeLevel.cw`) checks them: a call's callee by
 its entry, its arity and returns, its site (`siteOf`) and its frame row; a `dispatch`'s jump
 table slots (`tcOk`); a `match`'s table read against `Plumb.arms` and each arm's slot as it opens
 (`armsOk`), a chained one's targets and next selector against `Plumb.chains` and each arm's chained
@@ -55,7 +55,7 @@ its top-level statements, each statement walked once (`rowsTo`), on the value ta
 skeleton names selectors for.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Packed LeanVM.Guest.Memory
 
@@ -241,7 +241,7 @@ structure SX where
   nret : ℕ
   fs : ℕ
   entry : ℕ
-  P : B2C.Plumb
+  P : BytecodeLevel.Plumb
   vc : List (List ℕ)
   nx : List ℕ
   /-- Its self frame pointer cells (`selfCells`), and its number of instructions. -/
@@ -287,12 +287,12 @@ certificate `D`, the arms it counts apart `acs`, whether it is `main`, its view 
 its frame size `fs`, completeness data `P`, value table `vc`, next frame's cells `nx`, and its
 numbers of instructions `ni` and of body positions `np`. -/
 noncomputable def sxOf (D : CD) (acs : List (ℕ × List (List ℕ))) (main : Bool) (V : Check.Glob)
-    (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : B2C.Plumb) (vc : List (List ℕ))
+    (f : CompiledFunction) (cf : Core.Fn) (C : Check.Cert) (fs : ℕ) (P : BytecodeLevel.Plumb) (vc : List (List ℕ))
     (nx : List ℕ) (ni np : ℕ) : SX :=
   ⟨D, cOfL P.pmax, acs, main, V.restrict C.callees, C.callees, cf.id, cf.params.length, C.nret, fs, f.entryPc,
-    P, vc, nx, C.facts.env.map (·.1), ni, B2C.tailArgsL cf, np, loopS cf⟩
+    P, vc, nx, C.facts.env.map (·.1), ni, BytecodeLevel.tailArgsL cf, np, loopS cf⟩
 
-/-- A body returns only at its end (`B2C.lastOkC`). -/
+/-- A body returns only at its end (`BytecodeLevel.lastOkC`). -/
 def lastOkS : List Stmt → Bool
   | [] => false
   | [.ret _] => true
@@ -403,7 +403,7 @@ noncomputable def selOkS (nm : ℕ) (v : V) : Bool :=
   v.path.isEmpty && Nat.beq v.tag 0 &&
   (Nat.blt v.idx X.nargs || natSeq (bits (vlane X.vc v.idx) 16 16) fun s ↦ !Nat.beq s 0 && bitK nm s)
 
-/-- Cells in the frame past the header (`B2C.inFrame`). -/
+/-- Cells in the frame past the header (`BytecodeLevel.inFrame`). -/
 noncomputable def inFr (cs : List ℕ) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun c _ r ↦ Nat.ble 2 c && Nat.blt c X.fs && r) cs
 
@@ -425,7 +425,7 @@ noncomputable def calleeOk (f : FnId) (na nr e : ℕ) : Bool :=
     (calleeSig X e)
 
 /-- The call site of a call with these argument and return values (`siteOf`). -/
-def siteS (args rets : List V) : Option B2C.Site :=
+def siteS (args rets : List V) : Option BytecodeLevel.Site :=
   X.P.sites.find? fun s ↦ s.args == args.map (·.idx) && s.rets == rets.map (·.idx)
 
 /-- The call site is the code's: callee frame pointer cell `q`, return pc `r`, dispatch target
@@ -592,15 +592,15 @@ noncomputable def blkOk (b par sa se br kd arm : ℕ) : Bool :=
 
 /-- The fixed cells' table is `Plumb.stat` (sorted by cell), each constant's low limb below `2^64`: from cell
 `o`, `k` cells left. -/
-noncomputable def statRun (k : ℕ) : ℕ → List (ℕ × B2C.PC) → Bool :=
-  Nat.rec (motive := fun _ ↦ ℕ → List (ℕ × B2C.PC) → Bool) (fun _ _ ↦ true)
+noncomputable def statRun (k : ℕ) : ℕ → List (ℕ × BytecodeLevel.PC) → Bool :=
+  Nat.rec (motive := fun _ ↦ ℕ → List (ℕ × BytecodeLevel.PC) → Bool) (fun _ _ ↦ true)
     (fun _ r o ps ↦ natSeq (statC X.D o) fun s ↦
       List.rec (motive := fun _ ↦ Bool) (Nat.beq s 0 && r (Nat.add o 1) [])
         (fun p ps' _ ↦ bif Nat.beq p.1 o then
             Nat.beq s (bif Nat.ble 2 o then
-              B2C.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
+              BytecodeLevel.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
                 (fun e ↦ Nat.add (Nat.mul 4 e) 1) p.2 else 0) &&
-              B2C.PC.rec (motive := fun _ ↦ Bool) (fun k0 _ ↦ Nat.blt k0 18446744073709551616) (fun _ ↦ true) p.2 &&
+              BytecodeLevel.PC.rec (motive := fun _ ↦ Bool) (fun k0 _ ↦ Nat.blt k0 18446744073709551616) (fun _ ↦ true) p.2 &&
               r (Nat.add o 1) ps'
           else Nat.beq s 0 && r (Nat.add o 1) (p :: ps')) ps) k
 
@@ -904,4 +904,4 @@ noncomputable def lastEnd (D : CD) (n : ℕ) (_ : ℕ) (st : SkSt) (rest : List 
     extentOk D n st.ci st.nb
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

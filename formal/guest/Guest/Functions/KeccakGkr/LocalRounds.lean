@@ -21,9 +21,9 @@ challenge, its output `a + 11`, stored at `local[i]`, and the claim
 in characteristic two (`localRoundT`, `localRoundsT`: round `i` at `a₀ + 32i`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -233,4 +233,4 @@ theorem localRounds_run {cur loc vIn : V} {capV : List V} {a0 : ℕ} {cap : List
       exact ⟨step msgs _ _ hl hr hs hv hcs ok, hnext⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

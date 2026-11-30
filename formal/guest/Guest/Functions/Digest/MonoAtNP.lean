@@ -27,15 +27,15 @@ public import Guest.Data.NameStrings
   of honest shape `monoHonest n`, within `monoB fs n` words, popping its claims' gaps (`monoPss`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDTB KidsDTBR kidsFromInT_of_kidsDTB
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDTB KidsDTBR kidsFromInT_of_kidsDTB
   kidsFromInT_of_kidsDTBR kidsBoundL Returns Kid DisjL Within disj_append regionsOk_of within_append LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
   regionL_of_mem)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -268,7 +268,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
   obtain ⟨hqd, hqa, hqad, hqc⟩ := Main.straight_parts σ _ monoPost_straight
   have hpostA : monoPost.filterMap Main.Stmt.allocSz = [] ∧
       monoPost.filterMap Main.Stmt.addrS = [] ∧
-      monoPost.filterMap Main.Stmt.callS = [] ∧ monoPost.filterMap B1.Stmt.loadS = [] := by
+      monoPost.filterMap Main.Stmt.callS = [] ∧ monoPost.filterMap Functions.Stmt.loadS = [] := by
     rw [monoPost_eq]; exact ⟨rfl, rfl, rfl, rfl⟩
   have hal : allocs σ es = [15 * (a + b + 1)] := by
     rw [hes, es3_allocs, hpa, hqa, monoP1_allocs, hpostA.1]
@@ -339,7 +339,7 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
         rw [hV.v49, e1, e2, e3]
       · rw [(h3 rfl).1]; show [σ (.n (val% «child_claim_list_mono» "d0")), σ (.n (val% «child_claim_list_mono» "d1"))] = _; rw [hV.v50, hV.v51]; rfl
     · intro q hq
-      simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      simp only [Functions.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
         List.mem_append, or_assoc] at hq
       rcases hq with hq | hq | hq | hq | hq | hq <;> first | exact hLin' q hq | exact hmO q hq
     · simp only [ks, List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -353,8 +353,8 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
           simp only [length_monoCells] at h2'
           exact Or.inl (Or.inr (hown i h1' h2'))
   · intro A hA
-    rw [hes, es3_loads, B1.loadAddrs_straight σ _ monoP1_straight,
-      B1.loadAddrs_straight σ _ monoPost_straight, monoP1_loads, hpostA.2.2.2] at hA
+    rw [hes, es3_loads, Functions.loadAddrs_straight σ _ monoP1_straight,
+      Functions.loadAddrs_straight σ _ monoPost_straight, monoP1_loads, hpostA.2.2.2] at hA
     simp only [List.map_nil, List.append_nil, List.map_map, List.mem_map, List.mem_range,
       Function.comp] at hA
     obtain ⟨c, hc15, rfl⟩ := hA
@@ -363,4 +363,4 @@ theorem child_claim_list_mono_completeAtTBP (fs : FnId → ℕ) (cert : FnId →
     exact hown _ (by omega) (by omega)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

@@ -23,7 +23,7 @@ level 0 on the positions and windows moved past the odd query. The
 queries read the same rounds (`roundsAt_unique`) and final coefficients (`wordsAt_unique`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -515,4 +515,4 @@ theorem oqMain1_sound_w {sh : OqShape} (hs : sh.oq.RowShape) (hfin : sh.oq.FinOk
     exact ⟨σ (.n 11), hchain, by rw [hret, loadHolds_unique hv (hchain N le_rfl)]⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

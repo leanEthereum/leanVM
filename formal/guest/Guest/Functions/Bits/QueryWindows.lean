@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.QueryWindows
 
-  B1 for `decode_query_windows`: a squeezed word's bits as query positions and their windows.
+  The function level for `decode_query_windows`: a squeezed word's bits as query positions and their windows.
 -/
 
 module
@@ -31,7 +31,7 @@ reconstruction term the sum and its shift (`qwPr_sound`); the reconstruction is 
 the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -723,4 +723,4 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

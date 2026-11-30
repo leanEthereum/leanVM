@@ -531,7 +531,7 @@ def _bundle(item):
         locs += as_list(w, env)
     fe = re.search(r'^  facts := \{ env := \[([^\]]*)\]', cert, re.M)
     selfs = [int(x) for x in re.findall(r'\((\d+), \(', fe.group(1))] if fe else []
-    pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+    pl = re.search(r'noncomputable def plumb : BytecodeLevel\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
     plumb = set()
     if pl:
         pt = pl.group(1)

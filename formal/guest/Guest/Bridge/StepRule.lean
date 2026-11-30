@@ -70,7 +70,7 @@ structure JumpCells {κ : ℕ} (img : MemoryImage κ) (A : FnId → FnAl) (e : E
     HeadIn (A e.I.t.name).body (.match_ x arms) ps → ∀ a,
     getF (A e.I.t.name).X.arms od = some a → a.1 = x.idx → ∀ k t, e.σ x = ofK (addressOfIndex k) →
       getF (A e.I.t.name).X.jt (a.2 + k) = some t → cellAt img e.I.fp od = some (ofK (addressOfIndex t))
-  site : ∀ es vs, walk e.σ e.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : B2C.Site), (calls es)[i]? = some c →
+  site : ∀ es vs, walk e.σ e.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : BytecodeLevel.Site), (calls es)[i]? = some c →
     c.taken = true →
     (A e.I.t.name).X.siteAt q c.args c.rets = some s → ∃ kfp, e.I.kidFps[i]? = some kfp ∧
       cellAt img e.I.fp q = some (ofK (addressOfIndex kfp)) ∧

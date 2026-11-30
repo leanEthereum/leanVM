@@ -25,9 +25,9 @@ With those words in a region `R` at every counter, each loop's relation loads fr
 `loop6_relIn_step`), its only callee the next iteration.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -212,4 +212,4 @@ theorem packRemLoop_relIn {first : ℕ} (hfirst : first < 2) {rd : Reader} {R : 
   · rw [h1, v59, h2]; exact r59
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

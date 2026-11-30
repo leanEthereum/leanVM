@@ -19,7 +19,7 @@ public import Guest.Functions.Common.Find
 found by its position (`coreProgram_find?_at`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest
 
@@ -33,4 +33,4 @@ def OsData (m : Nat) : Prop :=
   FnIs (openStackedName m) (osParams 11) (osBody (osCfg m))
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

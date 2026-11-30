@@ -2,7 +2,7 @@
   Guest.Located.ReplayFast
 
   The replayed frame map, indexed: the run's entries in a sorted table built once, and the
-  precondition's and B1's exponents by a discrete logarithm, each proved equal to the definition
+  precondition's and the function level's exponents by a discrete logarithm, each proved equal to the definition
   it replaces.
 -/
 
@@ -18,7 +18,7 @@ public import Snark.Extraction.Fast.Address
 
 `frameVWith states rd` finds a call's frame by scanning the replayed states, each against every
 function (`firstEntered`); `preTest` decides a bound `∃ e < n, w = g^e` by trying every `e`, and
-B1's `gLog` searches the `2^34` powers. Here:
+the function level's `gLog` searches the `2^34` powers. Here:
 
 * **The address tables.** `readTable`, `statesTable`: the memory read and the run stepped
   through the extractor's sorted address tables (`Extraction.Fast.powTable`, binary search,
@@ -35,14 +35,14 @@ B1's `gLog` searches the `2^34` powers. Here:
 * **A discrete logarithm.** `DiscreteLogSpec dl`: `dl x = some n` exactly when `x = g^n`,
   `n < 2^64 − 1` (the order of `g`). Given one, `∃ e < n, g^e = x` is `dl x < n`
   (`exists_lt_gpow_iff`), so `preTestWith dl` (`preTestWith_eq`) and `gLogWith dl`
-  (`gLogWith_eq`) are `preTest` and `B1.Main.gLog`. The proved `discreteLog` plugs in by these
+  (`gLogWith_eq`) are `preTest` and `Functions.Main.gLog`. The proved `discreteLog` plugs in by these
   equations (`Guest/Fast/DiscreteLog.lean`).
 -/
 
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Extraction.Fast
+open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Extraction.Fast
 
 @[expose] public section
 
@@ -191,17 +191,17 @@ theorem preTestWith_eq (hdl : DiscreteLogSpec dl) : preTestWith dl = preTest := 
   funext rd j fp
   rw [preTestWith, preTest, bndTestWith_eq hdl, memTestWith_eq hdl]
 
-/-- B1's exponent of a power of `g` below `2^34` (`B1.Main.gLog`), by the logarithm. -/
+/-- The function level's exponent of a power of `g` below `2^34` (`Functions.Main.gLog`), by the logarithm. -/
 def gLogWith (dl : K → Option ℕ) (x : E) : ℕ :=
   match dl (x.limb 0) with
   | some n => if n < 2 ^ 34 then n else 0
   | none => 0
 
-/-- **By the logarithm, the exponent is `B1.Main.gLog`.** -/
-theorem gLogWith_eq (hdl : DiscreteLogSpec dl) : gLogWith dl = B1.Main.gLog := by
+/-- **By the logarithm, the exponent is `Functions.Main.gLog`.** -/
+theorem gLogWith_eq (hdl : DiscreteLogSpec dl) : gLogWith dl = Functions.Main.gLog := by
   funext x
-  unfold B1.Main.gLog gLogWith
-  rw [B1.Main.indexSearch_eq (by norm_num)]
+  unfold Functions.Main.gLog gLogWith
+  rw [Functions.Main.indexSearch_eq (by norm_num)]
   rcases hm : dl (x.limb 0) with _ | n
   · have : addressIndex? 34 (x.limb 0) = none := by
       refine gLog?_eq_none_iff.mpr fun i hi ↦ ?_

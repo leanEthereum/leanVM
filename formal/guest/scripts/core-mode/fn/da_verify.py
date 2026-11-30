@@ -90,7 +90,7 @@ def count_parts(g, OPS):
                     '/-- Their core indices. -/\ndef dvStJ : List ℕ := %s\n' % lst(g.by[n] for n in _ST),
                     '/-- `da_verify`\'s blob loop and the padding loop. -/\ndef dvLpNames : List FnId := %s\n' % fnrules.fn_ids(LP),
                     '/-- Their core indices. -/\ndef dvLpJ : List ℕ := %s\n' % lst(g.by[n] for n in LP),
-                    '/-- The core index of the tree over the blob roots, `B1.Da.dlTop`. -/\ndef dlJ : ℕ := %d\n' % g.by[DL]],
+                    '/-- The core index of the tree over the blob roots, `Functions.Da.dlTop`. -/\ndef dlJ : ℕ := %d\n' % g.by[DL]],
              tables=[opdefl(OPS, 'kcDvStT', 'The instructions of `dvStNames`.', lambda k: [C.stat(k, n) for n in _ST]),
                      opdefl(OPS, 'kcDvLpT', 'The instructions of `dvLpNames` per iteration.',
                             lambda k: [C.loop(k, n) for n in LP]),
@@ -99,7 +99,7 @@ def count_parts(g, OPS):
                     '    kvSBJ op (dvStJ.getD i 0) == (kcDvStT op).getD i 0)' % len(_ST),
                     '  (List.range %d).all (fun i => kvOkK op (dvLpJ.getD i 0) (dvLpNames.getD i 0) &&\n'
                     '    kvSKJ op (dvLpJ.getD i 0) == (kcDvLpT op).getD i 0)' % len(LP),
-                    '  (kvOkB op dlJ B1.Da.dlTop && kvSBJ op dlJ == kcDl op)']),
+                    '  (kvOkB op dlJ Functions.Da.dlTop && kvSBJ op dlJ == kcDl op)']),
         dict(mod='MvCountData', key=3,
              tables=[opdef(OPS, 'kcDvA', '`da_verify`\'s instructions on `r` rows padded to `DA_MAX_ROWS` within '
                            '`kcDvA + kcDvR · r + kcDvP · DA_MAX_ROWS`: the constant.', lambda k: dv_aff(C, k)[0]),
@@ -107,7 +107,7 @@ def count_parts(g, OPS):
                      opdef(OPS, 'kcDvP', '`da_verify`\'s instructions: per padded row.', lambda k: dv_aff(C, k)[2])])]
 
 
-# ---- its deployed words (`scripts/count/deployed.py`, `B1.Main.mainWords`)
+# ---- its deployed words (`scripts/count/deployed.py`, `Functions.Main.mainWords`)
 
 def deployed_value(W, name):
     """`dlK`: the tree over the blob roots' words per row of the padded matrix; `dvC`: its frame, `da_padding`'s,
@@ -135,11 +135,11 @@ def deployed_parts(W):
     return [dict(mod='DeployedB', key=0, head=(2, '`da_verify`\'s words: its constant, per row and per padded row.',
                                                'public import Guest.Count.Fast\n'
                                                'public import Guest.Functions.Main.WordsDefs\n'),
-                 items=['/-- **`da_verify`\'s constant words.** -/\n' + W.thm('dvC_eq', 'dvC B2C.fs wSB', W.v('dvC')),
-                        '/-- **`da_verify`\'s words per row.** -/\n' + W.thm('dvS_eq', 'dvS B2C.fs wSK', W.v('dvS')),
+                 items=['/-- **`da_verify`\'s constant words.** -/\n' + W.thm('dvC_eq', 'dvC BytecodeLevel.fs wSB', W.v('dvC')),
+                        '/-- **`da_verify`\'s words per row.** -/\n' + W.thm('dvS_eq', 'dvS BytecodeLevel.fs wSK', W.v('dvS')),
                         '/-- **`da_verify`\'s words per padded row.** -/\n'
-                        + W.thm('dvP_eq', 'dvP B2C.fs wSB wSK', W.v('dvP'))])]
+                        + W.thm('dvP_eq', 'dvP BytecodeLevel.fs wSB wSK', W.v('dvP'))])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

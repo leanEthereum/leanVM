@@ -27,7 +27,7 @@ section
 query at it, so `fwdF (fwdIndex qs) = Rpm.firstForward qs` (`fwdF_fwdIndex`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Extraction.Fast Common
@@ -87,7 +87,7 @@ theorem fwdF_fwdIndex (qs : List (PermutationQuery KeccakState × KeccakState)) 
   rw [fwdF, fwdIndex, foldl_fwdStep, SortedMap.get?_empty, Option.none_or]
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet
 
 end
 
@@ -104,7 +104,7 @@ the transcript's first forward answers absorbs the path's bytes to the path's st
 first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash Common
@@ -358,7 +358,7 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   interval_cases i <;> simp
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet
 
 end
 
@@ -375,7 +375,7 @@ through the transcript's preimage index (`leavesOf`, `leavesOf_eq`).
 Wherever the skeleton's extractor returns an execution, it returns it (`extractM_of_ASF`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
@@ -473,7 +473,7 @@ theorem extractM_of_ASF {prog : LeanIsaProgram} {input : PublicInput} {T : Oracl
   simp only [hfin] at h
   exact h
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet
 
 end
 
@@ -489,7 +489,7 @@ section
 It is `extractM newtonValsDecoder` (`extractA_eq`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
@@ -590,7 +590,7 @@ theorem extractA_eq (prog : LeanIsaProgram) (input : PublicInput)
   simp only [finishA_eq]
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet
 
 end
 
@@ -604,7 +604,7 @@ section
 shapes as numbers (`lvC`). It is `extractA` (`extractC_eq`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
@@ -689,6 +689,6 @@ theorem extractP_eq (prog : LeanIsaProgram) (input : PublicInput)
   simp only [skelReplayP_eq, Option.bind_map, Function.comp_def, ← decSizes_eq, ← decBody_eq]
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet
 
 end

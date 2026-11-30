@@ -21,7 +21,7 @@ bound, by its kind (`vtCallBnd`), what `vtWB` sums. Kept apart from the complete
 that the budget reads them alone.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -68,4 +68,4 @@ theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
 theorem vt_ncalls : (vtPre.filter callB).length = 119 := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

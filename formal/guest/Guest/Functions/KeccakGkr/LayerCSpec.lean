@@ -16,17 +16,17 @@ import Guest.Data.ValNames.«keccak_layer__L»
 /-!
 # The honest valuation of a layer
 
-`layerσ rd w args first`: `layerT first` evaluated (`Fwd.ev`) on the memory `rd` and the oracle
+`layerσ rd w args first`: `layerT first` evaluated (`ForwardEval.ev`) on the memory `rd` and the oracle
 `w` from the arguments. The checker accepts the two specializations (`layer_chk`), whose stores
 are `layerSt` (`layer_stores`): the next claim's record at `out`, the pack rounds' first record,
 the local point, the next claim's lanes and flips. Every statement satisfies its
 equations (`layer_good`), and the parameters are the arguments (`layer_param`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -65,7 +65,7 @@ theorem layerSt_noGrind {first : ℕ} (hf : first < 2) :
 def layerN (first : ℕ) : ℕ := if first = 1 then 1887 else 2216
 
 theorem layer_chk {first : ℕ} (hf : first < 2) :
-    Fwd.chk 16 (layerT first) = some (layerN first) := by
+    ForwardEval.chk 16 (layerT first) = some (layerN first) := by
   interval_cases first <;> decide +kernel
 
 theorem layer_stores {first : ℕ} (hf : first < 2) :
@@ -74,7 +74,7 @@ theorem layer_stores {first : ℕ} (hf : first < 2) :
 
 /-- **The honest valuation of a layer.** -/
 noncomputable def layerσ (rd : Reader) (w : ℕ → E) (args : List E) (first : ℕ) : Val :=
-  B1.Val.ofArgs (ev rd w args (layerT first))
+  Functions.Val.ofArgs (ev rd w args (layerT first))
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E} {first : ℕ}
@@ -95,4 +95,4 @@ theorem layerσ_idx (v : V) : layerσ rd w args first v = layerσ rd w args firs
 end
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

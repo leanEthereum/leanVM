@@ -21,9 +21,9 @@ from the run (`Whir/CHonBodyRun0`, `CHonFinRun`, `CHonRes`). `HonRun.body_run`: 
 run (`body_gen`), its calls' values fixed before the memory (`Stmt.callVarsS` is `callVs`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
@@ -41,7 +41,7 @@ theorem osLoadsIn_of {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} 
   obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hq
   match s, he with
   | .atom (.load d p off), he =>
-    simp only [B1.Stmt.loadS, Option.some.injEq] at he
+    simp only [Functions.Stmt.loadS, Option.some.injEq] at he
     subst he
     exact ⟨σ d, fun rd' h1 h2 h3 ↦ h rd' ⟨h1, h2, h3, fun _ _ _ _ _ _ _ ↦ trivial, fun _ _ _ _ ↦ trivial⟩
       (d, p, off) (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)⟩
@@ -116,4 +116,4 @@ theorem body_run {cur tabs : E} (b : ℕ) : ∃ CV : List (List E), ∀ (rd0 : R
 end HonRun
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

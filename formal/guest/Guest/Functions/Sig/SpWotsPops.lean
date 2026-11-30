@@ -22,7 +22,7 @@ import Guest.StmtsAppend
 * `sp_wots_complete_cells_pops`, `sp_wots_complete_pops`: `sp_wots` completes on a valuation whose path pops `spWotsPops digest values`: the honest valuation of its reference function (`spWotsRef_honest`) carried to the body (`sp_wots_bwd`) holds each group's word and its arm's starts where those pieces hint them.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory LeanVM.Guest.Ref LeanVM.Guest.Fast
@@ -215,4 +215,4 @@ theorem sp_wots_complete_pops (C : CallRel) (rd : Reader) (publicSeed : HashSig.
     by rw [← spLeafCell_digest]; exact hh, hp⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Common.Basic
 
-  The shared vocabulary of the B1 lemmas: a function's relation unfolded to its body, the
+  The shared vocabulary of the function-level lemmas: a function's relation unfolded to its body, the
   compile-time words of the guest's data, memory runs, valuations built block by block,
   `mul_range` loops, and comparing statement lists by kernel evaluation.
 -/
@@ -18,7 +18,7 @@ public import Guest.ExpTables
 public import Mathlib.Data.List.GetD
 
 /-!
-# B1: shared vocabulary
+# The function level: shared vocabulary
 
 Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the duplex sponge is
 `Functions/Common/Sponge.lean`).
@@ -43,7 +43,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
   `winTabs_of_expWinTab` reads it through `tabs = q·g^236`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -427,5 +427,5 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
   rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions
 

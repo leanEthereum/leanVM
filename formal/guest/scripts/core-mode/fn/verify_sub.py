@@ -125,7 +125,7 @@ def count_parts(g, OPS):
                     '/-- Their core indices. -/\ndef vsStJ : List ℕ := %s\n' % lst(g.by[n] for n in VS_ST)],
              tables=[opdefl(OPS, 'kcOsT', '`open_stacked__L{c}`\'s instructions, by `c`.', lambda k: [C.stat(k, n) for n in osN]),
                      opdefl(OPS, 'kcVsStT', 'The instructions of `vsStNames`.', lambda k: [C.stat(k, n) for n in VS_ST])],
-             check=['  (List.range %d).all (fun c => kvOkB op (osJ.getD c 0) (B1.openStackedName c) &&\n'
+             check=['  (List.range %d).all (fun c => kvOkB op (osJ.getD c 0) (Functions.openStackedName c) &&\n'
                     '    kvSBJ op (osJ.getD c 0) == (kcOsT op).getD c 0)' % A,
                     '  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&\n'
                     '    kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0)' % len(VS_ST)]),
@@ -133,7 +133,7 @@ def count_parts(g, OPS):
              tables=[opdefl(OPS, 'vsCountT', '`verify_sub`\'s instructions at the arm `c`, its two ratio-bounded callees '
                             'within `%d`, `%d` words.' % tuple(rb), lambda k: T[k])])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/Budget/VsCount.lean',

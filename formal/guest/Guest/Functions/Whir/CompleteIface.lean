@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.CompleteIface
 
-  The completeness interface of `open_stacked` (B1-b): the run it completes on, the hypothesis on
+  The completeness interface of `open_stacked`: the run it completes on, the hypothesis on
   that run (openings that agree in the caps).
 -/
 
@@ -27,9 +27,9 @@ openings meeting in the cap must agree there; the Spec checks each opening alone
 root.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -47,4 +47,4 @@ def CapsAgree (μ r : ℕ) (target : E) (S : KeccakState) (xs : List E)
 /-! ## Memory layouts -/
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

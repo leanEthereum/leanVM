@@ -26,11 +26,11 @@ holding statements say of the variables: `PF.pw e` (`σ v = g^a`, `a ≤ e`: a c
 `32`) and the group order's (`g^` at most `23`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -329,4 +329,4 @@ theorem vtS_loads {bufs : List (E × ℕ)}
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

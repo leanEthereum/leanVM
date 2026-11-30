@@ -83,10 +83,10 @@ public import Guest.Data.NameStrings
 public import Guest.Functions.Tables.VerifyTablesComplete.BGlue
 public import Guest.Functions.Tables.VerifyTables.SelFw
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -97,4 +97,4 @@ print('\n'.join(out))
 print('''end
 
 end
-end LeanVM.Guest.B1.Tables''')
+end LeanVM.Guest.Functions.Tables''')

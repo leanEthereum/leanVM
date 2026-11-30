@@ -12,7 +12,7 @@ public import Guest.Pack.verify_sig_lean_sphincs.Core
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sig_lean_sphincs»
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -31,4 +31,4 @@ theorem sPinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ sBit
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

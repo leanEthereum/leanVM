@@ -32,11 +32,11 @@ the helper relates `w0 :: cap ++ [positions, win_ptrs, tabs]` to the last capaci
 the decoders' runs.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -73,4 +73,4 @@ def LpMem (cert : FnId → V → ℕ) (S d cd : ℕ) (dfp : ℕ → ℕ) (w0 : E
     LoadHolds rd wp (j * (128 / d) + i) (qwPtrAt cert (dqwName d cd) (dfp j) d cd i)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -23,11 +23,11 @@ on the honest valuation `stVal` (`st_sholds`), every load in the point's runs or
 `selector_tables_completeAtB` the same within its frame and buffer (`CompleteAtDTB`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -114,4 +114,4 @@ theorem selector_tables_completeAtB (fs : FnId → ℕ) (cert : FnId → V → �
     · cases a <;> simp [Stmt.loadS, pureB] at hq ha
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

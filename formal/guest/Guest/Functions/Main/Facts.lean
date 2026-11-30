@@ -29,11 +29,11 @@ statement's digest in the public input cells. The signature checks, the DA check
 proofs' checks and the batching stay calls of `C`; the other calls are `coreProgram.Rel`'s.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -113,13 +113,13 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   pub : LoadHolds rd 1 0 (σ (.n (val% «main» "own_0"))) ∧ LoadHolds rd 1 1 (σ (.n (val% «main» "own_1")))
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -142,7 +142,7 @@ theorem gen_add_one_ne : gen + (1 : E) ≠ 0 := by
 
 set_option maxRecDepth 100000 in
 /-- **The facts of a run of `main`'s body**, on a memory image, given `exponent_tables`' statement
-(B1-a). -/
+(`Functions/Bits/`). -/
 theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (hm : MemOk rd) (hexp : exponent_tables_Spec)
     (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ sig, Loop2Out C rd args sig)
@@ -246,8 +246,8 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [this]
   · intro v hv
     obtain ⟨hcv, hlv⟩ := pbytes v hv
-    have := load_sound hlv fun a ha => atP a (B2C.mem_of_mem_dropR ha)
-    rwa [const_sound hcv fun a ha => atP a (B2C.mem_of_mem_dropR ha)] at this
+    have := load_sound hlv fun a ha => atP a (BytecodeLevel.mem_of_mem_dropR ha)
+    rwa [const_sound hcv fun a ha => atP a (BytecodeLevel.mem_of_mem_dropR ha)] at this
   · -- raw leanXMSS
     refine loop_soundC (f := fn_idx% «main_loop2») (ps := l2Args σ)
       (N := σ (.n (val% «main» "meta[2]"))) (B := fun x => C fn_idx% «main_loop2» (x :: l2Args σ) [] ∧
@@ -263,7 +263,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     obtain ⟨h1, h2⟩ := Sig.lxTagSlot_spec i hi hc
     have pt := ptags i hi
     simp only [hc, Bool.not_true, Bool.false_or] at pt
-    have e := const_sound pt fun a ha => atP a (B2C.mem_of_mem_dropR ha)
+    have e := const_sound pt fun a ha => atP a (BytecodeLevel.mem_of_mem_dropR ha)
     rw [word_eOfNat] at e
     show (l2Args σ).getD (4 + (Sig.lxTagSlot i - 1)) 0 = _
     rw [← e, l2Args, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp)]
@@ -359,4 +359,4 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     simpa using this
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

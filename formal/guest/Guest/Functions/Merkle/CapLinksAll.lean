@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Merkle.CapLinks
 public import Guest.Functions.Common.Family
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -32,4 +32,4 @@ theorem verify_merkle_cap_holds : verify_merkle_cap_Spec :=
       find_verify_merkle_cap_L8]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

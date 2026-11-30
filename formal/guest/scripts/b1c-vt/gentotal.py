@@ -128,7 +128,7 @@ public import %(imp)s
 %(body_doc)s
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -138,7 +138,7 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 '''
 FTR = '''
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables
 '''
 
 def write(mod, doc, imp, body_doc, body):

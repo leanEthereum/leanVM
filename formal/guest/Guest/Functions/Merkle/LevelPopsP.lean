@@ -18,7 +18,7 @@ public import Guest.Functions.Place.LqProofP
 * `lq_sameStreams`: `level_queries`' entries, the cap and flags the generator's, are `Hints.levelHints`', stream by stream.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -85,4 +85,4 @@ theorem lq_sameStreams (s : Oq) {first : Bool} (hfirst : s.base = 1 ↔ first = 
   exact level_sameStreams first depth count phase
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

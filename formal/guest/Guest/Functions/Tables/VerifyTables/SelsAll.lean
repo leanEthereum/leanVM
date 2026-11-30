@@ -24,7 +24,7 @@ heights `g^τ`, the point fits the memory and bytecode blocks, the push side's t
 `blockSel (vtSizesC τ)`, and `selector_sum` is each side's sum.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -267,4 +267,4 @@ theorem vt_sels {σ : Val} (h : VtH Lm.read σ) {point : List E}
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -8,7 +8,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # Bounds on the guest decoder's prices: the cell readers, the seed and the statement
 
-The readers of `B1.Main` (`Cost/Decoder/Readers.lean`, `Hints.lean`), each bounded in the price `R`
+The readers of `Functions.Main` (`Cost/Decoder/Readers.lean`, `Hints.lean`), each bounded in the price `R`
 of an application of the memory's reader `rd` and the price `S` of an application of the
 valuation `σ`, at positions below `2^40` (the decoder's counts are below `2^34`):
 
@@ -22,7 +22,7 @@ valuation `σ`, at positions below `2^40` (the decoder's counts are below `2^34`
 namespace LeanVM.Cost.Bounds.Guest
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main
 
 public section
 

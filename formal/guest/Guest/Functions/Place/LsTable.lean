@@ -18,7 +18,7 @@ public import Guest.Functions.Common.Spec
 `lrs_names`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -52,4 +52,4 @@ theorem lsIn_of {c : OsCfg} (h : lsInB c = true) {l : ℕ} (hl : l < c.yrLevel) 
   rw [lrs_names e he, osSlowName_eq, lrsKey, h1, h2, h3]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

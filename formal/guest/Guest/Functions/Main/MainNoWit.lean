@@ -16,7 +16,7 @@ public import Guest.Data.NameStrings
 `exponent_tables_noWit`, `statement_digest_noWit`: `NoWitG` of each, so each valid tree of them pops `[]`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Guest.Memory
 
@@ -29,4 +29,4 @@ theorem statement_digest_noWit : NoWitG fn_idx% «statement_digest» :=
   noWitG_of_callee (j := idx% «main») (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

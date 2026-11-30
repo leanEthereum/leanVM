@@ -25,11 +25,11 @@ total and the offsets' pointer, and its returned layout is `cpOwn` there (`cpOut
 (`cp_loads_ok`), within its frame and buffers, by its honest node, its valuation the honest one at its buffers, which the memory holds (`cpQn`). `cp_out_ctx`: the returned offsets satisfy `PCtx`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout gpow
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -285,4 +285,4 @@ theorem cp_out_ctx {lm : ℕ} {hs : List ℕ} {rets : List E} {L : Layout} (h : 
   exact cp_ctx hm
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

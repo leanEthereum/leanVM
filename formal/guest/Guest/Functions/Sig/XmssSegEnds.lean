@@ -19,7 +19,7 @@ layer at `xEnd` with its root at `xRoot1` (by kernel evaluation). The four are n
 cites them.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core
 
@@ -44,4 +44,4 @@ theorem sWin1_1 : (sWin1 1 xTop).2 = (xEnd, xRoot1) := by
   exact Prod.ext h.1 h.2
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

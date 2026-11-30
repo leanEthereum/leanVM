@@ -26,12 +26,12 @@ its one callee, `rs_eq_run`, is complete, placed, its chain returned (`RsOut`), 
 `ringWeight zs (ps.map (1 + ·)) cs` (`ringWeight_eq`, `rwProd_eq_ringRow`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -114,7 +114,7 @@ noncomputable def rswW (b H : ℕ) : ℕ → E := fun i =>
 
 /-- The evaluated valuation of `ring_switch_weight`'s body. -/
 noncomputable def rswσ (rd : Reader) (args : List E) (b H : ℕ) : Val :=
-  B1.Val.ofArgs (ev rd (rswW b H) args rswT)
+  Functions.Val.ofArgs (ev rd (rswW b H) args rswT)
 
 /-- The atoms of `ring_switch_weight`'s statements. -/
 def rswA : List Atom := rswPre.filterMap fun s => match s with | .atom a => some a | _ => none
@@ -316,7 +316,7 @@ theorem rsw_hσ {bz bp bc count : ℕ} {zs ps cs : List E} (hz : zs.length = cou
     have := List.all_eq_true.mp rsw_noDisp s hs
     cases s <;> simp_all [DispOk]
   · rw [rsw_body']
-    refine Fwd.holdsList_straight _ _ _ _ (fun s hs ↦ ?_) (by simp [e3])
+    refine ForwardEval.holdsList_straight _ _ _ _ (fun s hs ↦ ?_) (by simp [e3])
     have hnd := List.all_eq_true.mp rsw_kinds s hs
     cases s with
     | atom a => exact hat a (rsw_atom_mem hs)
@@ -342,4 +342,4 @@ theorem rsw_hσ {bz bp bc count : ℕ} {zs ps cs : List E} (hz : zs.length = cou
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

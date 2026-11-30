@@ -24,9 +24,9 @@ import Guest.Data.ValNames.«verify_sub»
   `g_squares[kb[src]·g^adj]` is `g^Σ 2^κ_b`, and the bus depth is `g^(log2Ceil Σ)`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -165,14 +165,14 @@ theorem pushKappa_lt {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) 
 
 /-- One push block: `g_squares[kb[src]·g^adj] = g^(2^(κ + adj))` read at `g_squares·kb[src]`,
 offset `adj`. -/
-theorem push_read {κ : ℕ} {L : MemoryImage κ} (hexp : B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+theorem push_read {κ : ℕ} {L : MemoryImage κ} (hexp : Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
     {kb q a : V} {k adj : ℕ} (hk : k + adj < 34) (hkb : σ kb = gen ^ k)
     (ha : σ a = σ (.n (val% «verify_sub» "g_squares")) * σ kb) (hq : LoadHolds L.read (σ a) adj (σ q)) :
     σ q = gen ^ 2 ^ (k + adj) := by
   rw [ha, hkb, loadHolds_mul_gen_pow] at hq
   exact loadHolds_unique hq (hexp.1 _ hk)
 
-theorem push_block {κ : ℕ} {L : MemoryImage κ} (hexp : B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+theorem push_block {κ : ℕ} {L : MemoryImage κ} (hexp : Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     {b : ℕ} (hb : b < 54) {q a : V}
@@ -181,7 +181,7 @@ theorem push_block {κ : ℕ} {L : MemoryImage κ} (hexp : B1.ExpTables L.read (
     σ q = gen ^ 2 ^ pushKappa logMem hs b :=
   push_read hexp (pushKappa_lt hh hm hb) (hkbv _ (blockKappaSrc_lt b (by show b < 153; omega))) ha hq
 
-theorem push_loop {κ : ℕ} {L : MemoryImage κ} (hexp : B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+theorem push_loop {κ : ℕ} {L : MemoryImage κ} (hexp : Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0)) :
     ∀ n < 54, ∀ {nx : Prop},
@@ -226,7 +226,7 @@ theorem vsPushStep_noRet : Stmt.noRetList ((List.range 54).flatMap vsPushStep) =
 
 /-- **The bus depth**: `g^L`, `L < 34`, whatever the push blocks' product. -/
 theorem vsPushT_depth {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ)
-    (hC : CallRel.Le C (coreProgram.Rel L.read)) (hexp : B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+    (hC : CallRel.Le C (coreProgram.Rel L.read)) (hexp : Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
     (h : Stmt.HoldsList C L.read σ vsPushT next kret) :
     ∃ μ < 34, σ (.n (val% «verify_sub» "g_bus_mu")) = gen ^ μ ∧ next := by
   unfold vsPushT at h
@@ -243,7 +243,7 @@ theorem vsPushT_depth {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memory
 /-- **The push total**: the bus depth `g^(log2Ceil Σ)` over the push blocks'
 `Σ 2^κ_b`. -/
 theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : MemoryImage κ)
-    (hC : CallRel.Le C (coreProgram.Rel L.read)) (hexp : B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
+    (hC : CallRel.Le C (coreProgram.Rel L.read)) (hexp : Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))))
     {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x < 33) (hm : logMem ≤ 32)
     (hkbv : ∀ s < 8, σ (.n ((val% «verify_sub» "kb[0]") + s)) = gen ^ (([0, logMem] ++ hs).getD s 0))
     (h : Stmt.HoldsList C L.read σ vsPushT next kret) :
@@ -263,4 +263,4 @@ theorem vsPushT_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memory
   exact ⟨hr.2, hr.1, hn⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

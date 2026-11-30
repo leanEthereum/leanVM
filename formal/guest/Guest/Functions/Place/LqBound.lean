@@ -19,11 +19,11 @@ positions, the window pointers and the windows), `level_queries` holds on a fres
 words bound of its trees is at least `lqN`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -212,4 +212,4 @@ theorem lq_bound {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {nam
   exact relAtIn_le (hR rd hlow hmm) hT
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -28,7 +28,7 @@ public import Guest.Data.NameStrings
 `VtQ J`: at an instance of `verify_tables`, its cursor is `stream·g^p` with room for `1009` words
 past it, and its table sumcheck runs `n < 34` rounds (`g_zc_n = g^n`).
 
-`vt_holds`: a node's body gives `B1.Tables.VtH` and its returns. `vt_zc_front`: the rounds loop's counter
+`vt_holds`: a node's body gives `Functions.Tables.VtH` and its returns. `vt_zc_front`: the rounds loop's counter
 starts at `1` and the first round record's cursor is `14` words past the cursor (`vt_cur13`, the
 bytecode share's three tail rounds). `vtQ_all`: at every honest instance, by `Res.insts_down`: its
 only caller is `verify_sub` (`Res.termCallers_all`), at `vtArgsV` (`vs_vt_sites`), whose front puts
@@ -38,7 +38,7 @@ returned, is `g^|chis|`, `|chis|` at most the bus point's length (`TCtx`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -94,7 +94,7 @@ theorem vt_cur13 {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) : σ (.n (val% 
   obtain ⟨-, u2, -, -⟩ := Tables.vt_split8 (by rfl) e2
   obtain ⟨-, u3, -, -⟩ := Tables.vt_split8 (by rfl) e3
   have hw128 : σ (.n (val% «verify_tables» "bfs0@1~8")) = gen ^ 7 := by
-    rw [a1938, show (128 : ℕ) = 2 ^ 7 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)]
+    rw [a1938, show (128 : ℕ) = 2 ^ 7 by norm_num, LeanVM.Guest.Functions.word_two_pow (by norm_num)]
   rw [u3, u2, u1, a1939, hw128]
   ring
 
@@ -107,8 +107,8 @@ theorem vt_zc_front {rd : Reader} {σ : Val} (h : Tables.VtH rd σ) :
   have m2633 := h.atomAt (pos% «verify_tables» "s69#1") (.mul (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s69#0"))) (by decide +kernel)
   have l2633 := h.atomAt (pos% «verify_tables» "s69#1" + 1) (.load (.n (val% «verify_tables» "s69#1")) (.n (val% «verify_tables» "zc_rounds")) 5) (by decide +kernel)
   simp only [Atom.Holds] at c2638 c2632 m2633 l2633
-  refine ⟨by rw [c2638, LeanVM.Guest.B1.word_one], ?_⟩
-  rw [m2633, c2632, LeanVM.Guest.B1.word_gen, vt_cur13 h] at l2633
+  refine ⟨by rw [c2638, LeanVM.Guest.Functions.word_one], ?_⟩
+  rw [m2633, c2632, LeanVM.Guest.Functions.word_gen, vt_cur13 h] at l2633
   rw [show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14 = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 * gen by ring]
   exact l2633
 
@@ -128,7 +128,7 @@ variable {r : Ref}
 
 /-- **`verify_tables`' cursor passes down from `verify_sub`.** -/
 theorem vtQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VtQ := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) VtQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -140,7 +140,7 @@ theorem vtQ_step (hr : r.Ok) :
   rw [hJt] at hJv
   have hcf : c.f = fn_idx% «verify_tables» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   -- the callee's body
   obtain ⟨hpar, hbJ⟩ := Res.holds_of_valid hfs hJv VerifySub.find_vt
   obtain ⟨hJ, hrJ⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hbJ
@@ -211,7 +211,7 @@ theorem vtQ_step (hr : r.Ok) :
     omega
 
 /-- **`verify_tables`' cursor at every honest instance.** -/
-theorem vtQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtQ J := by
+theorem vtQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, VtQ J := by
   refine insts_all hr (vtQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

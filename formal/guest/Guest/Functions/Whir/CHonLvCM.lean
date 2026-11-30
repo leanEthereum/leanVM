@@ -22,9 +22,9 @@ points' lengths. The dispatches into `level_positions` and `level_queries` hold 
 any returns.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -241,4 +241,4 @@ theorem midC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {l : ℕ}
     rw [p10, p6, p7, hE.lam]
     exact h.mid_glue hS hm hl
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

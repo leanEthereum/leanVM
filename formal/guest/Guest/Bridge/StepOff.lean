@@ -58,7 +58,7 @@ inductive StepOff (P : Core.Program) (Is : List Inst) {κ : ℕ} (img : MemoryIm
       ((A e.I.t.name).X.nextAt of = true ∧ (calls (e.pre ++ e.es)).length = e.nc + 1 ∨
         ∃ s, (A e.I.t.name).X.siteAt of c.args c.rets = some s) →
       StepOff P Is img A e off st (entOf A e.I.t.name + off + 1) e.I.fp (e' :: st)
-  | push {e' : Ent} {J : Inst} {fn : Fn} {oc od of : ℕ} {c : Call} {s : B2C.Site} : e'.I = e.I → e'.nc = e.nc + 1 →
+  | push {e' : Ent} {J : Inst} {fn : Fn} {oc od of : ℕ} {c : Call} {s : BytecodeLevel.Site} : e'.I = e.I → e'.nc = e.nc + 1 →
       (A e.I.t.name).code[off]? = some (.jump oc od of) → (calls (e.pre ++ e.es))[e.nc]? = some c →
       (A e.I.t.name).X.siteAt of c.args c.rets = some s → entOf A e.I.t.name + off < s.r →
       AtPc (entOf A) (alOf A) e' s.r → J ∈ Is →

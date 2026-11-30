@@ -30,9 +30,9 @@ statements of `osFinishA` hold at values fixed before the memory and the callees
 exactly those buffers in order (`AllocsAt`). What they return is `osFinish_sound`'s.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -286,4 +286,4 @@ theorem finIchC_get {c : OsCfg} {G T : List E} {recs : List OsRec} {li : ℕ →
     simp [finIchC, show (2 * j + 1) / 2 = j by omega, show (2 * j + 1) % 2 = 1 by omega]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

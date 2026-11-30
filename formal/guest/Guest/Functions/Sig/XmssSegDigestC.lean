@@ -23,7 +23,7 @@ import Guest.Data.ValNames.«main_loop2»
 * `sDigest0_nb`, `sDigest1_nb`, `sPrologue_nb`: their values below their ends.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -211,4 +211,4 @@ theorem sDigest1_nb {b : Nat} {root : V} (hb : 103 ≤ b) (hroot : NBv b root) :
   · exact ⟨b + 5 + 1 + k, by omega, rfl⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

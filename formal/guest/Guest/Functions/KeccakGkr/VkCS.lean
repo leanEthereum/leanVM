@@ -16,13 +16,13 @@ pointers so far); `kids_lin_region`: they lie in the caller's words, the buffers
 layers' buffers.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -271,4 +271,4 @@ theorem kids_lin_region (h : D.Ok) (hfl : fps.length = 18) {T : ℕ → ℕ → 
 end VkData
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -20,7 +20,7 @@ body at rate `ri`'s levels is its body at the first rate's (`osBody_rate`), for 
 with no evaluation.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest
 
@@ -157,4 +157,4 @@ theorem osBody_rate (m ri : ℕ) : osBody (osCfg m) = osBody (osCfgR m ri) :=
   osBody_rf (osCfg m) (osLevelsR m 0) (osLevelsR m ri) (by simp only [osLevelsR, List.map_map]; rfl)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

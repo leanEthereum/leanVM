@@ -25,13 +25,13 @@ public import Guest.Data.NameStrings
 * `mfL1_pops`, `mfL2_pops`: on a memory holding `main`'s words, every valid tree of `main_loop0` (`main_loop1`) at `main`'s arguments pops the duplicate leanXMSS (leanSPHINCS) claims' cells.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Hints (claimCells)
-open LeanVM.Guest.B1 (LowDef)
-open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
+open LeanVM.Guest.Functions (LowDef)
+open LeanVM.Guest.Functions.Da (limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -225,4 +225,4 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp seed s w).nsd ≠ 0) {r
   exact mfPops_table hc hR
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

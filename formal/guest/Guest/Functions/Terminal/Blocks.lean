@@ -22,9 +22,9 @@ word is it, `valOf_eq`). Over the exponents `e` of `kappa_base` (`σ (35 + i) = 
 power.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -199,4 +199,4 @@ theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^
     simp only [show ∀ i, s + 1 + i = s + (i + 1) from fun i ↦ by omega]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

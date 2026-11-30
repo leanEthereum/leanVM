@@ -29,8 +29,8 @@ g^τ_t` (`τ_t < 31`), `g_zc_n = g^n` (`τ_t ≤ n ≤ μ`): `TablesPre` (`vt_in
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1 hiding lmax
-open LeanVM.Guest.B1.Tables
+open LeanVM.Guest.Functions hiding lmax
+open LeanVM.Guest.Functions.Tables
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 public section
@@ -51,7 +51,7 @@ structure VtExps (σ : Core.Val) (μ lm n : ℕ) (τ : ℕ → ℕ) : Prop where
 variable {r : Ref}
 
 /-- **`verify_tables`' exponents at an honest instance.** -/
-theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
     ∃ μ lm n τ, VtExps σ μ lm n τ := by
   obtain ⟨h, pi, lm, w, pt, vals, hP⟩ := vt_inst hr hJ hJt
@@ -69,9 +69,9 @@ theorem vt_exps (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.f
       refine ⟨τ, h1, ?_⟩
       have := kl (t + 1) (by omega)
       rw [show (val% «verify_tables» "kb[1]") + 1 + t = (val% «verify_tables» "kb[1]") + (t + 1) by omega]
-      exact LeanVM.Guest.B1.loadHolds_unique this h2)
+      exact LeanVM.Guest.Functions.loadHolds_unique this h2)
   have k1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ lm := by
-    have := LeanVM.Guest.B1.loadHolds_unique (kl 0 (by omega)) (hds 0 (by simp))
+    have := LeanVM.Guest.Functions.loadHolds_unique (kl 0 (by omega)) (hds 0 (by simp))
     simpa using this
   have hkb : ∀ i < 8, σ (.n (val% «verify_tables» "kb[0]" + i)) = gen ^ ([0, lm] ++ vtTauList τ).getD i 0 := by
     intro i hi
@@ -103,7 +103,7 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
   ring_nf
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance: `vt_groups_at`. -/
-theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CoreMode.CRes} (h : CoreMode.vtPerm fn x = true) : x.Holds σ := by
   match x, h with
@@ -624,7 +624,7 @@ theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «veri
 
 /-- **`verify_tables`' exponent family at an honest instance**, at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/
-theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {σ' : Core.Val} (hag : ∀ v : V, v.idx < CoreMode.GB → σ' v = σ v)
     (hng : CoreMode.ngB fn = true) {G : CoreMode.HSig} (hgw : CoreMode.GwR r.img G σ') {x : CoreMode.CRes}
@@ -636,7 +636,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps hr hI ht
   obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf'')
-  obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
+  obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans Functions.VerifySub.find_vt)
   have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.img.read σ :=
     fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   -- the family's atoms hold at `σ'`: they name no ghost

@@ -1,7 +1,7 @@
 /-
   Guest.Bridge.RetempPops
 
-  Re-choosing a tree's temporaries keeps its pops, so the honest memory's tree pops what the tree B1's completeness builds pops.
+  Re-choosing a tree's temporaries keeps its pops, so the honest memory's tree pops what the function level's completeness builds as a tree pops.
 -/
 
 module
@@ -12,7 +12,7 @@ public import Guest.Memory.Retemp
 /-!
 # The pops of a re-chosen tree
 
-`Memory.Tree.retemp` re-chooses each instance's temporaries (`Memory/Retemp.lean`); no hint names a temporary (a temporary is a range check's or a touch's own), so a path's entries are the same under either valuation (`splice_congr`), and the re-chosen tree pops what the tree pops (`pops_retemp`): `SameStreams` of the tree B1's completeness gives (`MainCompleteP`) holds of the honest memory's tree, on the same reader.
+`Memory.Tree.retemp` re-chooses each instance's temporaries (`Memory/Retemp.lean`); no hint names a temporary (a temporary is a range check's or a touch's own), so a path's entries are the same under either valuation (`splice_congr`), and the re-chosen tree pops what the tree pops (`pops_retemp`): `SameStreams` of the tree that the function level's completeness gives (`MainCompleteP`) holds of the honest memory's tree, on the same reader.
 -/
 
 namespace LeanVM.Guest.Bridge

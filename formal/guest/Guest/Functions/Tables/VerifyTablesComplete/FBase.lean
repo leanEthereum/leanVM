@@ -20,7 +20,7 @@ arguments, the window's bounds checked by `decide`), so their twins (`VerifyTabl
 in particular of the honest one (`vtF_of_vsh`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -91,4 +91,4 @@ theorem vtF_of_vsh
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

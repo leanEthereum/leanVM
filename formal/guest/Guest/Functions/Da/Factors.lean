@@ -22,11 +22,11 @@ y]` (`facNodeA`). The body is the template `facT top D` (`facOk`, checked by ker
 `FactorsChk`), which gives the meaning (`da_factors_val`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -139,4 +139,4 @@ theorem da_factors_val {fn : Fn} {top D : ℕ} (hok : facOk fn top D = true) (hD
   · exact absurd hok (by simp)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

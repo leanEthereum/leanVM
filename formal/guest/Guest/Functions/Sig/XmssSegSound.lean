@@ -29,7 +29,7 @@ windows' index (`lx_his`); then each layer's root is `layerRoot` of its part, th
 message, the top over the bottom root, asserted to be the claim's first cell.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -482,4 +482,4 @@ theorem verify_lean_xmss_sound_holds : verify_lean_xmss_sound_Spec xmssSigOf := 
     exact r1
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

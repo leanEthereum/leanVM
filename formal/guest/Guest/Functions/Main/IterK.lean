@@ -8,7 +8,7 @@ module
 
 public import Guest.Core
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -18,4 +18,4 @@ call); a call site charges `iterK fs SK g` per iteration and `fs g` once for the
 def iterK (fs SK : FnId → Nat) (g : FnId) : Nat := SK g - fs g
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

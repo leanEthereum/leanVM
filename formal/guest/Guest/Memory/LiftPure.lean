@@ -30,8 +30,8 @@ loads from `R` when the walks' loads do (`relIn_of_leaf`, on the walks that hold
 namespace LeanVM.Guest.Lift
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1 (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions (LowDef Within CompleteAtD Returns disj_nil relAtIn_dmono)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -41,16 +41,16 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The memory `rd1` kept on the caller's words and below `2^κ`. -/
 noncomputable def lowLin (rd1 : Reader) (κ : ℕ) (Lin : Layout) : Reader :=
-  B1.Main.restrict rd1 fun i => RegionL Lin i ∨ i < 2 ^ κ
+  Functions.Main.restrict rd1 fun i => RegionL Lin i ∨ i < 2 ^ κ
 
 theorem lowLin_low {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hl : LowDef κ rd1) :
     LowDef κ (lowLin rd1 κ Lin) := fun i hi => by
-  rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inr hi⟩]
+  rw [lowLin, Functions.Main.restrict_of ⟨i, rfl, Or.inr hi⟩]
   exact hl i hi
 
 theorem lowLin_memL {rd1 : Reader} {κ : ℕ} {Lin : Layout} (hL : MemL rd1 Lin) :
     MemL (lowLin rd1 κ Lin) Lin :=
-  B1.Main.memL_restrict hL fun _ hi => Or.inl hi
+  Functions.Main.memL_restrict hL fun _ hi => Or.inl hi
 
 /-- **A pure function loading the caller's words, placed**: its relation on every memory defined
 below `2^κ` and holding `Lin`, by trees loading from `Lin`, gives it at every frame pointer by one
@@ -72,10 +72,10 @@ theorem completeAtD_of_relIn {S : List FnId} (hS : coreProgram.PureIn S) {g : Fn
   refine ⟨n, [], rets, [], ⟨rfl, rfl⟩, by simp [Within], disj_nil, fun rd hl hL => ?_⟩
   have hL' : MemL rd Lin := by simpa using hL
   refine relAtIn_dmono (hn fp rd (fun i hi => ?_) (fun A hA => ?_)) (fun i hi => ?_)
-  · rw [lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, B1.Main.memL_agree hL' hL1 i hi]
+  · rw [lowLin, Functions.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, Functions.Main.memL_agree hL' hL1 i hi]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
-    obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv
-    · rw [B1.Main.memL_agree hL' hL1 i hi, ← B1.Main.restrict_of (rd := rd1)
+    obtain ⟨i, rfl, hi | hi⟩ := Functions.Main.restrict_supp' rd1 _ _ _ hv
+    · rw [Functions.Main.memL_agree hL' hL1 i hi, ← Functions.Main.restrict_of (rd := rd1)
         (S := fun i => RegionL Lin i ∨ i < 2 ^ κ) ⟨i, rfl, Or.inl hi⟩]
       exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
     · exact hl i hi
@@ -285,7 +285,7 @@ end
 
 /-- **Every frame run fits its frame**: a `frameAddr` run of a function's body has its cells, from
 the certificate's cell of its first value on, within the function's frame. The certificates'
-fact, discharged for the deployed instance from the checker's (`B2C.FnStatic`). -/
+fact, discharged for the deployed instance from the checker's (`BytecodeLevel.FnStatic`). -/
 def RunsFit (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs, Atom.frameAddr p (r :: rs) ∈ blockAtoms fn.body →
     cert f r + (rs.length + 1) ≤ fs f

@@ -10,7 +10,7 @@ public import Guest.Functions.Common.Spec
 public import Guest.Functions.Whir.HelperTables
 public import Guest.Functions.Whir.HelperT
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -23,4 +23,4 @@ theorem lr_names : ∀ e ∈ lrTable, lrKey e.2 ∈ levelResidualS.map (·.1) �
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

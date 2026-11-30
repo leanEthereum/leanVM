@@ -19,7 +19,7 @@ import Guest.Value.FieldBits
 `callIf (1 + N) f [1, N, …]`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -126,4 +126,4 @@ theorem guard_complete {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     rwa [pow_zero] at this
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

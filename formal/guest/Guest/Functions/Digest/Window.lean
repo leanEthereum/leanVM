@@ -25,7 +25,7 @@ position at or before its first block's atoms (`dropR`), `loadsFrom` from its fi
 its cost does not grow with its place in the body (`blocksOk_of_from`, `loadsWin_of_from`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -63,11 +63,11 @@ theorem blocksOk_sub {s : ChainSpec} {l l' : List Atom} (hs : ∀ a ∈ l, a ∈
 /-- Blocks `lo ≤ k < lo + n`, their atoms searched from position `start` on, which a window sets
 at its first block's atoms: its searches start at the window. -/
 noncomputable def blocksFrom (s : ChainSpec) (atoms : List Atom) (start lo n : ℕ) : Bool :=
-  s.blocksOk (B2C.dropR atoms start) lo n
+  s.blocksOk (BytecodeLevel.dropR atoms start) lo n
 
 theorem blocksOk_of_from {s : ChainSpec} {atoms : List Atom} {start lo n : ℕ}
     (h : s.blocksFrom atoms start lo n = true) : s.blocksOk atoms lo n = true :=
-  blocksOk_sub (fun _ ha => List.mem_of_mem_drop (B2C.dropR_eq atoms start ▸ ha)) h
+  blocksOk_sub (fun _ ha => List.mem_of_mem_drop (BytecodeLevel.dropR_eq atoms start ▸ ha)) h
 
 end ChainSpec
 
@@ -106,11 +106,11 @@ def loadOffIs (o : ℕ) : Atom → Bool
 
 /-- Cells `lo ≤ i < lo + n`, their loads searched from the first load at offset `lo` on. -/
 noncomputable def loadsFrom (atoms : List Atom) (p : V) (msg : List (Option V)) (lo n : ℕ) : Bool :=
-  loadsWin (B2C.dropWhileR (fun a => !loadOffIs lo a) atoms) p msg lo n
+  loadsWin (BytecodeLevel.dropWhileR (fun a => !loadOffIs lo a) atoms) p msg lo n
 
 theorem loadsWin_of_from {atoms : List Atom} {p : V} {msg : List (Option V)} {lo n : ℕ}
     (h : loadsFrom atoms p msg lo n = true) : loadsWin atoms p msg lo n = true :=
-  loadsWin_sub (fun _ ha => (List.dropWhile_suffix _).subset (B2C.dropWhileR_eq _ atoms ▸ ha)) h
+  loadsWin_sub (fun _ ha => (List.dropWhile_suffix _).subset (BytecodeLevel.dropWhileR_eq _ atoms ▸ ha)) h
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

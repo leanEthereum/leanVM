@@ -42,7 +42,7 @@ module
 public import Guest.Functions.Tables.VerifyTablesComplete.BBase
 public import Guest.Functions.Tables.VerifyTables.AsmTotals
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -52,4 +52,4 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 print('\n\n'.join(out))
 print('''
 end
-end LeanVM.Guest.B1.Tables''')
+end LeanVM.Guest.Functions.Tables''')

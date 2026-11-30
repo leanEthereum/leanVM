@@ -21,7 +21,7 @@ import Guest.StmtsAppend
 before, in and after the branch taken (the condition's event has none).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -101,4 +101,4 @@ theorem ite_parts (σ : Val) (c : V) (pre br post : List Stmt) :
   trivial
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

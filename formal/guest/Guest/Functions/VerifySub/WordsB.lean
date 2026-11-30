@@ -29,9 +29,9 @@ the opening message and the arms of the `squeeze_point_from` and `bus_grind_chec
 and the bounds over the sixteen callees.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -118,4 +118,4 @@ noncomputable def termWB {fs : FnId → ℕ} (W : VsWords fs) (op : Opcode) : �
   W.ωv op fn_idx% «check_opening_terminal» + (termWs W.Weqc W.W15 W.Wst W.Wcs W.Wrsw op).sum
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

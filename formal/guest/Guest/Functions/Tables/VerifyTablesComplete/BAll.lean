@@ -28,10 +28,10 @@ words, the share's words and the three bus totals are the honest ones (`vtAcc0/1
 `vt_asm_totals`); every load reads inside the buffers `vtBufsB`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 
 @[expose] public section
@@ -181,4 +181,4 @@ theorem vtB_loadsInBuf (σ : Val) (h1897 : σ (.n (val% «verify_tables» "curso
   · exact vt_inBuf_direct (List.mem_map.mpr ⟨q, hq, rfl⟩) hoff
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

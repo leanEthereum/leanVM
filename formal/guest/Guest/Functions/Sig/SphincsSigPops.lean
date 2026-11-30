@@ -25,7 +25,7 @@ import Guest.StmtsAppend
 * `verify_sig_lean_sphincs_complete_vals`: the body completes, its walk loading the claim and the byte table and popping `spSegPops` with `spKids` spliced in, its calls of `sp_wots` the honest ones (`SpCallsAt`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -600,4 +600,4 @@ theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb 
     exact List.append_nil _
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

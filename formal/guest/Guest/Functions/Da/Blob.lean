@@ -29,11 +29,11 @@ codeword of `z` (`WeightsAt`), the symbols those of the cell checks' frames (`bl
 orthogonal to the dual codeword, and the returned cells are the root of their digests' tree.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -211,4 +211,4 @@ theorem blob_stepW (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel
       (Or.inr rfl) (by norm_num) hk7 hl7 hf
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

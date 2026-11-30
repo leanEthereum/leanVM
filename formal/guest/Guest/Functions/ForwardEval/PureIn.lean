@@ -9,7 +9,7 @@ module
 public import Guest.Memory.Uniform
 public import Guest.Functions.Common.Find
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -33,4 +33,4 @@ theorem pureIn_of_pureInB {S : List FnId} (h : pureInB S = true) : coreProgram.P
   · cases this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -18,7 +18,7 @@ public import Guest.Pops
 * `walkT_pops`, `walksT_pops`, `armT_pops`: a codeword arm pops its chains' starts, in chain order.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -206,4 +206,4 @@ theorem armT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → Nat
     refine hw.append (fallPops_quiet σ ?_) <;> rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

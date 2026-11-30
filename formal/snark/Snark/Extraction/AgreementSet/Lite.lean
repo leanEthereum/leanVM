@@ -21,7 +21,7 @@ counts as constants (`tableWidthsL`, `pushCountsL`). `extractL` is `extractP` on
 `extractP` (`extractL_eq`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
@@ -305,4 +305,4 @@ def transcriptExtractorL : StraightLineExtractor :=
   fun prog input T π ↦ extractL prog input (permutationQueries T) π
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet

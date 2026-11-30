@@ -26,7 +26,7 @@ record `s` records on, at `rec·g^(7s)`, carries the sponge, the cursor and the 
 * `gkrRoundsOut_append`: two runs of rounds, the second from the first's last record, are one.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -150,4 +150,4 @@ theorem gkrRoundsOut_zero {rd : Reader} {rec pt : E} {cap : List E} {cur claim :
     by simpa using hcur, by simpa [gkrRun] using hcl⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

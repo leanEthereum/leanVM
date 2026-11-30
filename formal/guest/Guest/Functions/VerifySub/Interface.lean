@@ -1,7 +1,7 @@
 /-
   Guest.Functions.VerifySub.Interface
 
-  B1 of `verify_sub`, the child verifier: what it runs, and what its callers establish.
+  The function level of `verify_sub`, the child verifier: what it runs, and what its callers establish.
 -/
 
 module
@@ -43,9 +43,9 @@ the value).
   `ExpWinTab`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -54,10 +54,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 abbrev bytecodeVars : ℕ := 23
 
 /-- What `verify_sub`'s callers establish: the exponent table at `g_squares` with its window
-section (`exponent_tables`, B1-a's `ExpTables` and `ExpWinTab`). -/
+section (`exponent_tables`, the function level's `ExpTables` and `ExpWinTab`). -/
 def VerifySubPre (rd : Reader) : List E → Prop
   | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq
   | _ => False
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

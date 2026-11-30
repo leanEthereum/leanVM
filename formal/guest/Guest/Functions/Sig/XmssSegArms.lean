@@ -25,7 +25,7 @@ import Guest.Data.ValNames.«main_loop2»
   digest's first cell is their base-4 number.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -319,4 +319,4 @@ theorem sCodewordT_sound {W : WotsT} (hW : StepAtoms W) {f : Nat → Nat → E �
     rw [e1, hen 14 (by omega), lx_enc_total]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

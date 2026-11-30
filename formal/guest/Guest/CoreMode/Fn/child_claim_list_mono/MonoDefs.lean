@@ -29,8 +29,8 @@ at `.n (g0 + 10 i)`, `ent` the walk's table pointer: the frame loops' `.n 12` (`
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (cellJ fsN)
-open LeanVM.Guest.B1.Digest (mlNames)
+open LeanVM.Guest.BytecodeLevel (cellJ fsN)
+open LeanVM.Guest.Functions.Digest (mlNames)
 
 @[expose] public section
 

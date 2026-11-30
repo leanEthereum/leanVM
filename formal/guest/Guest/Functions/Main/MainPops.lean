@@ -20,7 +20,7 @@ import Guest.StmtsAppend
 * `mainOwnPops m pe px ps p0 p1 p2 p3 pd p5 pa pst`: `main`'s entries, its callees' given; `mPath_popS`: the skeleton of `main`'s path at a valuation with its honest values.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -182,4 +182,4 @@ theorem main_spliceS {m : MainIn} (hnd : m.nd ≤ 1) (hnc : m.nc ≤ 16) (hv : M
       spliceS, List.headD_cons, List.tail_cons, w1, w2, w3, w4]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

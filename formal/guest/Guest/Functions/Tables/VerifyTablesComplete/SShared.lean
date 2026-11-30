@@ -23,11 +23,11 @@ its tables' sizes `g^(8(μ - τ + 1))`, `g^(4(μ - τ + 1))` and pointers the or
 products and call (`vtShCT`) hold with its tables in place.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -211,4 +211,4 @@ theorem vtc_shC (hl : args.length = 21) {t μ τ : ℕ} (ht : t < 6) {point : Li
     (tbReadsAt_take (tbReadsAt_drop hsq τ) _) hrun hpad
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

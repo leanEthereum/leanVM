@@ -26,7 +26,7 @@ callees' (`kS`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 
@@ -62,7 +62,7 @@ theorem SEnv.loop_vs (S : SEnv j X cl q fin σ es vs) (hl : (coreOf j).loop = tr
     simp [Out.seq, Out.pre] at hw
   exact hw.2
 
-theorem kidHdr_site {fp : ℕ} {hdr : Parameters.E × Parameters.E} {i : ℕ} {c : Call} {s : B2C.Site} (hc : (calls es)[i]? = some c)
+theorem kidHdr_site {fp : ℕ} {hdr : Parameters.E × Parameters.E} {i : ℕ} {c : Call} {s : BytecodeLevel.Site} (hc : (calls es)[i]? = some c)
     (hs : siteOf j c = some s) (hn : ¬((coreOf j).loop = true ∧ i + 1 = (calls es).length)) :
     kidHdr j fp hdr es i = (ofK (addressOfIndex s.r), ofK (addressOfIndex fp)) := by
   simp [kidHdr, hc, hs, hn]
@@ -81,10 +81,10 @@ theorem SEnv.notLast (S : SEnv j X cl q fin σ es vs) {i : ℕ} {c : Call} (hc :
 
 /-- `entryOf` of the context is the program's. -/
 theorem SEnv.entry (S : SEnv j X cl q fin σ es vs) {f : FnId} {e : ℕ} (h : entryOf X f = some e) :
-    B2C.entryOf f = e := by
+    BytecodeLevel.entryOf f = e := by
   obtain ⟨i, h1, h2, hn, he⟩ := S.ctx.2.2.2.1 f e h
   rw [← hn, ← he]
-  unfold B2C.entryOf
+  unfold BytecodeLevel.entryOf
   rw [idxOf_coreOf h1 h2]
 
 end

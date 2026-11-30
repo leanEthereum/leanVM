@@ -20,9 +20,9 @@ import Guest.Data.ValNames.«verify_sub»
 * `cfg_cons`: every admissible stack log and rate has a WHIR ladder of at least one level.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -60,7 +60,7 @@ theorem ladder_cons_all : ∀ μ < 31, ∀ r < 5, 20 ≤ μ → 1 ≤ r →
     ((Whir.ladder μ r).map List.isEmpty) = some false := by
   decide +kernel
 
-theorem cfg_cons {μ r : ℕ} (h1 : B1.Whir.minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
+theorem cfg_cons {μ r : ℕ} (h1 : Functions.Whir.minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4) :
     ∃ level rest, Whir.ladder μ r = some (level :: rest) := by
   have h := ladder_cons_all μ (by omega) r (by omega) h1 h3
   rcases e : Whir.ladder μ r with _ | _ | ⟨level, rest⟩
@@ -69,4 +69,4 @@ theorem cfg_cons {μ r : ℕ} (h1 : B1.Whir.minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   · exact ⟨level, rest, rfl⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

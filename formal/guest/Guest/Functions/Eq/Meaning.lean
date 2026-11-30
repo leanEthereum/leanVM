@@ -9,7 +9,7 @@ module
 public import Guest.CoreData
 public import Guest.Functions.Eq.MeaningP
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -32,4 +32,4 @@ abbrev rs_eq_rows_Spec : Prop := rs_eq_rows_SpecP coreProgram
 abbrev fold_final_msg_Spec : Prop := fold_final_msg_SpecP coreProgram
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

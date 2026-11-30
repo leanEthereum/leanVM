@@ -21,7 +21,7 @@ public import Guest.Data.NameStrings
 # `main`'s instruction counts
 
 `MainCounts ω fs`: per callee of `main`, a bound on every valid tree's weight at `ω` (an opcode's
-instructions per frame, `B2C.ωArm`):
+instructions per frame, `BytecodeLevel.ωArm`):
 * `exponent_tables`, `statement_digest`: constants (`WeightLe`);
 * the loops `main_loop0` .. `main_loop3`: per iteration (`LoopW`), run from `1` to `g^n` at `main`'s
   counts;
@@ -40,7 +40,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Main (MainIn MVals MainBounds mCalls mTs mEvs MainPreds MainBs mOrc)
+open LeanVM.Guest.Functions.Main (MainIn MVals MainBounds mCalls mTs mEvs MainPreds MainBs mOrc)
 
 @[expose] public section
 
@@ -67,13 +67,13 @@ structure MainCounts (ω fs : FnId → ℕ) : Type where
   clA : ℕ
   clS : ℕ
   cl : ∀ (rd : Reader) (t : Tree) (args rets : List E) (n : ℕ), t.name = fn_idx% «claim_list_digest» →
-    t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Main.clHonest n t →
+    t.Valid coreProgram rd args rets → t.BufsOk coreProgram → Functions.Main.clHonest n t →
     n / 17 < 2 ^ 64 - 1 → t.weight ω ≤ clA + clS * n
   dvA : ℕ
   dvR : ℕ
   dvP : ℕ
   dv : ∀ (rd : Reader) (t : Tree) (args rets : List E) (r L : ℕ), t.name = fn_idx% «da_verify» →
-    t.Valid coreProgram rd args rets → t.BufsOk coreProgram → B1.Da.dvNH r L t → 1 ≤ r →
+    t.Valid coreProgram rd args rets → t.BufsOk coreProgram → Functions.Da.dvNH r L t → 1 ≤ r →
     r ≤ LeanDa.maxRows → 2 ^ L = LeanDa.maxRows → t.weight ω ≤ dvA + dvR * r + dvP * 2 ^ L
 
 variable {ω fs : FnId → ℕ}

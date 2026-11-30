@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.RsRows
 
-  B1 for `rs_eq_rows__L{n}`, `n ≤ 8`: one row of the telescoped ring-switch product.
+  The function level for `rs_eq_rows__L{n}`, `n ≤ 8`: one row of the telescoped ring-switch product.
 -/
 
 module
@@ -30,7 +30,7 @@ squares nothing). `rrBody n` is equal to each specialization by kernel evaluatio
 list of honest values `rrVals`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -474,4 +474,4 @@ theorem rs_eq_rows_holds : rs_eq_rows_Spec := by
     exact rr_iff (n + 1) n.succ_pos hf hp hb rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

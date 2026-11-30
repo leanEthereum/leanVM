@@ -32,13 +32,13 @@ memory holding `Lin`, as do the facts about them the callees' completeness and t
 honest buffers (`termOwn`) need (`TermFacts`); without such a memory the statement is empty.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding gpow
 open LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -80,4 +80,4 @@ structure TermFacts (κ : ℕ) (Lin : Main.Layout) (D : TermData) : Prop where
     MemL rd (Kid.lins (kidsAt (termKids Lin D b0) [] outs))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

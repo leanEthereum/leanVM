@@ -29,10 +29,10 @@ theorem jumpCells_at : ∀ r : Ref, r.Ok → ∀ pc fp done e st,
 /-- **The deployed alignment's layout**: each function's entry its compiled function's, its code
 theirs. -/
 theorem alLayout_alignA : AlLayout alignA := fun f _ hf ↦ by
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-  obtain ⟨i, rfl, -, -, -, -, -, -, -, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+  obtain ⟨i, rfl, -, -, -, -, -, -, -, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hm := End.fnOf_mem h2
-  refine ⟨fnOf (i + 1), hm, ?_, B2C.entryOf_of hj, ?_⟩
+  refine ⟨fnOf (i + 1), hm, ?_, BytecodeLevel.entryOf_of hj, ?_⟩
   · rw [entOf, alignA_of hj]; rfl
   · rw [alignA_of hj]
     exact (CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem hm)).le

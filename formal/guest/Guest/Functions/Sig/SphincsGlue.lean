@@ -31,7 +31,7 @@ Field addition is XOR, so a sum of words of disjoint bits is the word of their s
 (`eOfNat128_shift_add`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -197,4 +197,4 @@ theorem sTopAddrs_vals {T : Nat} (hl : LValsAt σ T) (hm : σ sTreeMid = eOfNat 
       eOfNat128_shift_add (k := 8) (by omega), adrsCell1_key_eq192 (by omega)]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

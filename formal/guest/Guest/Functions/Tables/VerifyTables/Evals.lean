@@ -21,7 +21,7 @@ capacity permutation `j` reads; `vt_pi` (`VerifyTables/Pi.lean`): the public inp
 them, the returned capacity the sponge after it.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -114,4 +114,4 @@ theorem vt_evals_fs {rd : Reader} {σ : Val} (h : VtH rd σ) :
         (by simp [vtEvs]; omega) (by simp), ← hperm j (by omega)]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -19,7 +19,7 @@ public import Guest.Value.KeccakSponge
 * `VDec.vDecEq` (scoped): equality of values by their indices first, for the checkers.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -66,4 +66,4 @@ theorem padCells_getD_lt (cells : List E) (len : ℕ) {i : ℕ} (hi : i < cells.
   simp [Ne.symm h1, Ne.symm h2, List.getD_eq_getElem?_getD]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

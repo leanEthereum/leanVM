@@ -33,7 +33,7 @@ last `require`, the terminal's check, which `check_opening_terminal` makes.
 Only the Statement and the specializations' indices (`Common/Spec.lean`) are imported, so the split builds apart from the guest's proofs.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -183,4 +183,4 @@ def rateSel (r : ℕ) : E := ofK (addressOfIndex (r - 1))
 abbrev pointCap : ℕ := 40
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

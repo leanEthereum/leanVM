@@ -27,14 +27,14 @@ public import Guest.Data.NameStrings
 /-!
 # `verify_sub`'s instructions per opening arm
 
-`B1.VerifySub.vsNames μ r d`: `verify_sub`'s fourteen callees in call order, the squeeze's arm at the
+`Functions.VerifySub.vsNames μ r d`: `verify_sub`'s fourteen callees in call order, the squeeze's arm at the
 stack log `μ` sixth, the bus grind's at the depth `d` eighth, its opening arm `openName μ`
 thirteenth. `vsWs op c Bs`: a bound on each callee's instructions of `op`, the static ones' and the
 arm's (arm `c`, stack log `20 + c`) from the `V` certificates, the two dispatches' the largest of their arms'
 (`vsSqMax`, `vsBgMax`), `verify_tables`' and the terminal's from the `W` certificates (`kcVtW`,
-`kcTermW`: their trees within B1's `vtWB`, `termWB`), `verify_bus_gkr`'s and `verify_keccak`'s
+`kcTermW`: their trees within the function level's `vtWB`, `termWB`), `verify_bus_gkr`'s and `verify_keccak`'s
 within their ratios of their words `Bs[8]`, `Bs[10]`. `vs_weight_le`: a `verify_sub` node of
-B1-d's shape (`vsTs` at `Count.vsWordsOs`) weighs at most its frame's weight and `vsWs`.
+the function level's shape (`vsTs` at `Count.vsWordsOs`) weighs at most its frame's weight and `vsWs`.
 `vs_weight_le_vsTs`: with `verify_bus_gkr` and `verify_keccak` within `39767` and `56404` words,
 at most `vsCountT op c`.
 -/
@@ -48,11 +48,11 @@ open LeanVM.Guest.Count
 
 /-- `squeeze_point_from`'s arms' instructions of `op`, the largest (`vsStNames` `6 .. 16`). -/
 def vsSqMax (op : Opcode) : ℕ :=
-  B1.lmax ((List.range 11).map fun j ↦ (kcVsStT op).getD (6 + j) 0)
+  Functions.lmax ((List.range 11).map fun j ↦ (kcVsStT op).getD (6 + j) 0)
 
 /-- `bus_grind_check`'s arms' instructions of `op`, the largest (`vsStNames` `17 .. 30`). -/
 def vsBgMax (op : Opcode) : ℕ :=
-  B1.lmax ((List.range 14).map fun j ↦ (kcVsStT op).getD (17 + j) 0)
+  Functions.lmax ((List.range 14).map fun j ↦ (kcVsStT op).getD (17 + j) 0)
 
 /-- **The callees' instructions of `op`** at the arm `c`, the two ratio-bounded ones within
 the words `Bs`. -/
@@ -74,7 +74,7 @@ theorem vsTab_ok (op : Opcode) : vsTabOk op = true := by
 /-- A table's entry is a `WeightLe` bound. -/
 theorem weightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
     (h : (kvOkB op j f && kvSBJ op j == n) = true) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => n := by
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) f fun _ => n := by
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨hok, hv⟩ := h
   have hw := kvSB_weightLe hok
@@ -86,7 +86,7 @@ theorem weightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
 /-- A table's entry is a `LoopWeightLe` bound. -/
 theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
     (h : (kvOkK op j f && kvSKJ op j == n) = true) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f n := by
+    LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) f n := by
   simp only [Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨hok, hv⟩ := h
   have hw := kvSK_loop hok
@@ -96,17 +96,17 @@ theorem loopWeightLe_tab {op : Opcode} {j n : ℕ} {f : FnId}
   exact hw
 
 theorem vsTab_parts (op : Opcode) :
-    (∀ c < 11, (kvOkB op (osJ.getD c 0) (B1.openStackedName c) &&
+    (∀ c < 11, (kvOkB op (osJ.getD c 0) (Functions.openStackedName c) &&
       kvSBJ op (osJ.getD c 0) == (kcOsT op).getD c 0) = true) ∧
     (∀ i < 31, (kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&
       kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0) = true) ∧
-    (∀ k < 17, (kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&
+    (∀ k < 17, (kvOkB op (cclJ.getD k 0) (Functions.Digest.cclNames.getD k 0) &&
       kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0) = true) ∧
     (kvOkB op lsJ fn_idx% «list_split» && kvSBJ op lsJ == kcLs op) = true ∧
     (∀ i < 4, (kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&
       kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0) = true) ∧
     (∀ i < 5, decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) = true ∧
-      (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (omT op).getD i 0) := by
+      (BytecodeLevel.plumbOf (omJ.getD i 0 + 1)).pmax.getD (BytecodeLevel.opIdx op) 0 = (omT op).getD i 0) := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, -⟩, h4a⟩, h4b⟩, h5⟩, h6⟩ := h
@@ -119,25 +119,25 @@ theorem vsTab_parts (op : Opcode) :
 
 /-- **The opening arm `c`.** -/
 theorem kcOs_weightLe (op : Opcode) {c : ℕ} (hc : c < 11) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.openStackedName c)
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (Functions.openStackedName c)
       fun _ => (kcOsT op).getD c 0 :=
   weightLe_tab ((vsTab_parts op).1 c hc)
 
 /-- **`verify_sub`'s static callees.** -/
 theorem vsSt_weightLe (op : Opcode) {i : ℕ} (hi : i < 31) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (vsStNames.getD i 0)
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (vsStNames.getD i 0)
       fun _ => (kcVsStT op).getD i 0 :=
   weightLe_tab ((vsTab_parts op).2.1 i hi)
 
 /-- **`child_claim_list_last__L{k}`.** -/
 theorem ccl_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.cclNames.getD k 0)
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (Functions.Digest.cclNames.getD k 0)
       fun _ => (kcCclT op).getD k 0 :=
   weightLe_tab ((vsTab_parts op).2.2.1 k hk)
 
 /-- **`list_split`.** -/
 theorem ls_weightLe (op : Opcode) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) fn_idx% «list_split» fun _ => kcLs op :=
   weightLe_tab (vsTab_parts op).2.2.2.1
 
 /-- `child_claim_list_any`'s loops' instructions per iteration: `child_claim_list_any_loop0` per `136` claims,
@@ -148,11 +148,11 @@ def kcL17 (op : Opcode) : ℕ := (kcCcLpT op).getD 0 0
 def kcL18 (op : Opcode) : ℕ := (kcCcLpT op).getD 1 0
 
 /-- **`child_claim_list_any_loop0`, per iteration.** -/
-theorem l17_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_any_loop0) (kcL17 op) :=
+theorem l17_loop (op : Opcode) : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% child_claim_list_any_loop0) (kcL17 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL17] using (vsTab_parts op).2.2.2.2.1 0 (by norm_num))
 
 /-- **`child_claim_list_any_loop1`, per iteration.** -/
-theorem l18_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_any_loop1) (kcL18 op) :=
+theorem l18_loop (op : Opcode) : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% child_claim_list_any_loop1) (kcL18 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL18] using (vsTab_parts op).2.2.2.2.1 1 (by norm_num))
 
 /-- `child_claim_list_mono`'s loops' instructions per iteration: `child_claim_list_mono_loop0`
@@ -163,16 +163,16 @@ def kcL19 (op : Opcode) : ℕ := (kcCcLpT op).getD 2 0
 def kcL20 (op : Opcode) : ℕ := (kcCcLpT op).getD 3 0
 
 /-- **`child_claim_list_mono_loop0`, per iteration.** -/
-theorem l19_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_mono_loop0) (kcL19 op) :=
+theorem l19_loop (op : Opcode) : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% child_claim_list_mono_loop0) (kcL19 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL19] using (vsTab_parts op).2.2.2.2.1 2 (by norm_num))
 
 /-- **`child_claim_list_mono_loop1`, per iteration.** -/
-theorem l20_loop (op : Opcode) : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% child_claim_list_mono_loop1) (kcL20 op) :=
+theorem l20_loop (op : Opcode) : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% child_claim_list_mono_loop1) (kcL20 op) :=
   loopWeightLe_tab (by simpa [ccLpNames, kcL20] using (vsTab_parts op).2.2.2.2.1 3 (by norm_num))
 
 /-- **`child_claim_list_mono_last__L{k}`.** -/
 theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (B1.Digest.mlNames.getD k 0)
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (Functions.Digest.mlNames.getD k 0)
       fun _ => (kcCcmT op).getD k 0 := by
   have h := vsTab_ok op
   simp only [vsTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
@@ -182,48 +182,48 @@ theorem ccm_weightLe (op : Opcode) {k : ℕ} (hk : k < 17) :
 /-- **The frame weights** of `verify_sub`, `child_claim_list_digest`, `main_loop4`,
 `child_claim_list_any`, `child_claim_list_mono`. -/
 theorem om_eq (op : Opcode) {i : ℕ} (hi : i < 5) :
-    B2C.ωArm B2C.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
+    BytecodeLevel.ωArm BytecodeLevel.xmssArmC op (omNames.getD i 0) = (omT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (vsTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
 
-theorem openName_eq (μ : ℕ) : B1.Whir.openName μ = B1.openStackedName (μ - 20) := rfl
+theorem openName_eq (μ : ℕ) : Functions.Whir.openName μ = Functions.openStackedName (μ - 20) := rfl
 
 theorem div_of_ratio {w A t B : ℕ} (h : 1000 * w ≤ A * t) (ht : t ≤ B) : w ≤ A * B / 1000 :=
   (Nat.le_div_iff_mul_le (by norm_num)).mpr (by
     have := Nat.mul_le_mul_left A ht; rw [Nat.mul_comm w]; omega)
 
 theorem squeezeName_eq {j : ℕ} (hj : j < 11) :
-    B1.VerifySub.squeezeNames.getD j 0 = vsStNames.getD (6 + j) 0 := by
+    Functions.VerifySub.squeezeNames.getD j 0 = vsStNames.getD (6 + j) 0 := by
   interval_cases j <;> rfl
 
 theorem busGrindName_eq {j : ℕ} (hj : j < 14) :
-    B1.VerifySub.busGrindNames.getD j 0 = vsStNames.getD (17 + j) 0 := by
+    Functions.VerifySub.busGrindNames.getD j 0 = vsStNames.getD (17 + j) 0 := by
   interval_cases j <;> rfl
 
 theorem le_vsSqMax (op : Opcode) {j : ℕ} (hj : j < 11) : (kcVsStT op).getD (6 + j) 0 ≤ vsSqMax op :=
-  B1.le_lmax (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
+  Functions.le_lmax (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
 
 theorem le_vsBgMax (op : Opcode) {j : ℕ} (hj : j < 14) :
     (kcVsStT op).getD (17 + j) 0 ≤ vsBgMax op :=
-  B1.le_lmax (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
+  Functions.le_lmax (List.mem_map.2 ⟨j, List.mem_range.2 hj, rfl⟩)
 
-/-- **`verify_sub`'s instructions of `op`**: a node of B1-d's shape at `Count.vsWordsOs` (`vsTs`)
+/-- **`verify_sub`'s instructions of `op`**: a node of the function level's shape at `Count.vsWordsOs` (`vsTs`)
 weighs at most its frame's weight and `vsWs op (μ - 20) (vsBsAt vsWordsOs Bvk μ r)`. -/
 theorem vs_weight_le (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30) (hd : d < 14) {Bvk : ℕ} {rd : Reader} {t : Tree} {args rets : List E}
-    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs B2C.fs vsWordsOs Bvk μ r d) t)
+    (h : FlatShape coreProgram fn_idx% «verify_sub» (Functions.VerifySub.vsTs BytecodeLevel.fs vsWordsOs Bvk μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ B2C.ωArm B2C.xmssArmC op fn_idx% «verify_sub» +
-      (vsWs op (μ - 20) (B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)).sum := by
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ BytecodeLevel.ωArm BytecodeLevel.xmssArmC op fn_idx% «verify_sub» +
+      (vsWs op (μ - 20) (Functions.VerifySub.vsBsAt vsWordsOs Bvk μ r)).sum := by
   refine FlatShape.weight_le _ _ h hv hb
-    (by simp [B1.VerifySub.vsTs, B1.namedP, B1.VerifySub.vsNames, B1.VerifySub.vsBsAt,
-      B1.VerifySub.vsBsWith, B1.VerifySub.vsPs, vsWs]) ?_
+    (by simp [Functions.VerifySub.vsTs, Functions.namedP, Functions.VerifySub.vsNames, Functions.VerifySub.vsBsAt,
+      Functions.VerifySub.vsBsWith, Functions.VerifySub.vsPs, vsWs]) ?_
   intro i hT hW rd' t' args' rets' hv' hb' hTi
   have hi : i < 14 := by simpa [vsWs] using hW
   have st := fun (k : ℕ) (hk : k < 31) (hnk : t'.name = vsStNames.getD k 0) =>
     vsSt_weightLe op hk rd' t' args' rets' hnk hv' hb'
   interval_cases i <;>
-    simp only [B1.VerifySub.vsTs, B1.VerifySub.vsNames, B1.VerifySub.vsBsAt,
-      B1.VerifySub.vsBsWith, B1.VerifySub.vsPs, vsWs, List.getElem_cons_zero,
+    simp only [Functions.VerifySub.vsTs, Functions.VerifySub.vsNames, Functions.VerifySub.vsBsAt,
+      Functions.VerifySub.vsBsWith, Functions.VerifySub.vsPs, vsWs, List.getElem_cons_zero,
       List.getElem_cons_succ] at hTi ⊢
   · exact st 0 (by norm_num) hTi.1.1
   · exact st 0 (by norm_num) hTi.1.1
@@ -257,26 +257,26 @@ theorem vsWs_mono (op : Opcode) (c : ℕ) {Bs Bs' : List ℕ} (h8 : Bs.getD 8 0 
   simp only [vsWs, List.sum_cons, List.sum_nil]
   omega
 
-/-- `verify_bus_gkr`'s bound among `verify_sub`'s callees' (`B1.VerifySub.vsBsWith`), for any frame sizes. -/
-theorem vsBsAt_getD8 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
-    (B1.VerifySub.vsBsAt W Bvk μ r).getD 8 0 = B1.Tables.vbgMax fs W.vbg := rfl
+/-- `verify_bus_gkr`'s bound among `verify_sub`'s callees' (`Functions.VerifySub.vsBsWith`), for any frame sizes. -/
+theorem vsBsAt_getD8 {fs : FnId → ℕ} (W : Functions.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
+    (Functions.VerifySub.vsBsAt W Bvk μ r).getD 8 0 = Functions.Tables.vbgMax fs W.vbg := rfl
 
-/-- `verify_keccak`'s bound among `verify_sub`'s callees' (`B1.VerifySub.vsBsWith`). -/
-theorem vsBsAt_getD10 {fs : FnId → ℕ} (W : B1.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
-    (B1.VerifySub.vsBsAt W Bvk μ r).getD 10 0 = Bvk := rfl
+/-- `verify_keccak`'s bound among `verify_sub`'s callees' (`Functions.VerifySub.vsBsWith`). -/
+theorem vsBsAt_getD10 {fs : FnId → ℕ} (W : Functions.VerifySub.VsWordsOs fs) (Bvk μ r : ℕ) :
+    (Functions.VerifySub.vsBsAt W Bvk μ r).getD 10 0 = Bvk := rfl
 
-/-- **`verify_sub`'s instructions of `op` on a tree of B1-d's shape** (`vsTs` at
+/-- **`verify_sub`'s instructions of `op` on a tree of the function level's shape** (`vsTs` at
 `Count.vsWordsOs`), `verify_bus_gkr`'s and `verify_keccak`'s bounds within `39767` and `56404`
 words: at most `vsCountT op` at the arm `μ - 20`. -/
 theorem vs_weight_le_vsTs (op : Opcode) {Bvk μ r d : ℕ} (hμ1 : 20 ≤ μ) (hμ2 : μ ≤ 30)
     (hd : d < 14)
-    (h5 : B1.Tables.vbgMax B2C.fs vsWords.vbg ≤ 39767) (h7 : Bvk ≤ 56404)
+    (h5 : Functions.Tables.vbgMax BytecodeLevel.fs vsWords.vbg ≤ 39767) (h7 : Bvk ≤ 56404)
     {rd : Reader} {t : Tree} {args rets : List E}
-    (h : FlatShape coreProgram fn_idx% «verify_sub» (B1.VerifySub.vsTs B2C.fs vsWordsOs Bvk μ r d) t)
+    (h : FlatShape coreProgram fn_idx% «verify_sub» (Functions.VerifySub.vsTs BytecodeLevel.fs vsWordsOs Bvk μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ (vsCountT op).getD (μ - 20) 0 := by
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ (vsCountT op).getD (μ - 20) 0 := by
   have h1 := vs_weight_le op hμ1 hμ2 hd h hv hb
-  have h2 := vsWs_mono op (μ - 20) (Bs := B1.VerifySub.vsBsAt vsWordsOs Bvk μ r)
+  have h2 := vsWs_mono op (μ - 20) (Bs := Functions.VerifySub.vsBsAt vsWordsOs Bvk μ r)
     (Bs' := vsBs0) (by rw [vsBsAt_getD8]; exact h5) (by rw [vsBsAt_getD10]; exact h7)
   have h3 := vsCountT_eq op _ (by omega : μ - 20 < 11)
   have h4 := om_eq op (i := 0) (by norm_num)

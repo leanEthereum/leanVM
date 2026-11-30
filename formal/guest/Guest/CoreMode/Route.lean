@@ -37,12 +37,12 @@ structure FnV where
   ex : List (ℕ × ℕ)
   fs : ℕ
 
-/-- Compiled function `j`'s (`certOf`, `Bridge.extraOf`, `B2C.fsN`). -/
-noncomputable def FnV.of (j : ℕ) : FnV := ⟨(certOf j).locs, Bridge.extraOf j, B2C.fsN j⟩
+/-- Compiled function `j`'s (`certOf`, `Bridge.extraOf`, `BytecodeLevel.fsN`). -/
+noncomputable def FnV.of (j : ℕ) : FnV := ⟨(certOf j).locs, Bridge.extraOf j, BytecodeLevel.fsN j⟩
 
 theorem FnV.of_locs (j : ℕ) : (FnV.of j).locs = (certOf j).locs := rfl
 theorem FnV.of_ex (j : ℕ) : (FnV.of j).ex = Bridge.extraOf j := rfl
-theorem FnV.of_fs (j : ℕ) : (FnV.of j).fs = B2C.fsN j := rfl
+theorem FnV.of_fs (j : ℕ) : (FnV.of j).fs = BytecodeLevel.fsN j := rfl
 
 /-- A value at its cell `c v` within the frame of `D`, not a hint-only value. -/
 def valCell (c : V → ℕ) (D : FnV) (v : V) : Bool :=
@@ -61,13 +61,13 @@ def retCellAt (c : V → ℕ) (D : FnV) : Stmt → Bool
   | _ => true
 
 /-- A value at its certificate cell within the frame, not a hint-only value. -/
-noncomputable abbrev cellB (j : ℕ) : V → Bool := valCell (B2C.cellJ j) (FnV.of j)
+noncomputable abbrev cellB (j : ℕ) : V → Bool := valCell (BytecodeLevel.cellJ j) (FnV.of j)
 
 /-- A dereferenced pointer at its certificate cell. -/
-noncomputable abbrev ptrCellB (j : ℕ) : Stmt → Bool := ptrCellAt (B2C.cellJ j) (FnV.of j)
+noncomputable abbrev ptrCellB (j : ℕ) : Stmt → Bool := ptrCellAt (BytecodeLevel.cellJ j) (FnV.of j)
 
 /-- A `ret`'s values at their certificate cells. -/
-noncomputable abbrev retCellB (j : ℕ) : Stmt → Bool := retCellAt (B2C.cellJ j) (FnV.of j)
+noncomputable abbrev retCellB (j : ℕ) : Stmt → Bool := retCellAt (BytecodeLevel.cellJ j) (FnV.of j)
 
 /-- A frame run's first value at its certificate cell, not a hint-only value. -/
 noncomputable def faCellB (j : ℕ) : Stmt → Bool
@@ -205,7 +205,7 @@ noncomputable def honAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
     (selGoK (valCell c D) fn.params fn.body List.cons [] fn.body || loopBC fn)
 
 /-- `honAt` at the certificate's cells. -/
-noncomputable abbrev honB (j : ℕ) (fn : Fn) : Bool := honAt (B2C.cellJ j) (FnV.of j) j fn
+noncomputable abbrev honB (j : ℕ) (fn : Fn) : Bool := honAt (BytecodeLevel.cellJ j) (FnV.of j) j fn
 
 /-- `honAt` but for its passes over the body (`bodyCore`, `ptrCellAt`, `retCellAt`, the selectors), which a long body
 checks apart. -/
@@ -214,7 +214,7 @@ def honRestAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
     ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) && Nat.blt 0 j
 
 /-- `honRestAt` at the certificate's cells. -/
-noncomputable abbrev honRest (j : ℕ) (fn : Fn) : Bool := honRestAt (B2C.cellJ j) (FnV.of j) j fn
+noncomputable abbrev honRest (j : ℕ) (fn : Fn) : Bool := honRestAt (BytecodeLevel.cellJ j) (FnV.of j) j fn
 
 theorem honB_of {j : ℕ} {fn : Fn} (h1 : (bodyCore fn.body || loopBC fn) = true)
     (h2 : (Bridge.stmtsOf fn.body).all (ptrCellB j) = true) (h3 : (Bridge.stmtsOf fn.body).all (retCellB j) = true)
@@ -298,19 +298,19 @@ theorem valCell_congr {c c' : V → ℕ} {D : FnV}
 packed chunks' trie) where `valCell` reads them: a long body's windows read the cells there, not by a walk of the
 certificate's list. -/
 theorem valCell_cellJ {j : ℕ} {C : Check.Cert} {ex : List (ℕ × ℕ)} {fs entry halt len : ℕ} {main : Bool}
-    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {X : Bridge.AlignCtx}
-    (hC : certOf j = C.withPows Data.powTree) (hex : Bridge.extraOf j = ex) (hfs : B2C.fsN j = fs)
+    {p : BytecodeLevel.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {X : Bridge.AlignCtx}
+    (hC : certOf j = C.withPows Data.powTree) (hex : Bridge.extraOf j = ex) (hfs : BytecodeLevel.fsN j = fs)
     (hX : Bridge.AlignCtx.ofData C.locs ex entry main p pows jt ents halt len = X)
     (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true) :
-    valCell (B2C.cellJ j) (FnV.of j) = valCell (fun v ↦ X.locAt v.idx) ⟨C.locs, ex, fs⟩ := by
+    valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell (fun v ↦ X.locAt v.idx) ⟨C.locs, ex, fs⟩ := by
   have hl' : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
   rw [FnV.of, hl', hex, hfs]
   refine valCell_congr fun v hi hx ↦ ?_
-  rw [← hX, Bridge.locAt_ofData hl hx hi, B2C.cellJ, hl']
+  rw [← hX, Bridge.locAt_ofData hl hx hi, BytecodeLevel.cellJ, hl']
 
 /-- The cells fit, from a context with its cells packed (`AlignCtx.ofPacked`) that is equal to the one built from them. -/
 theorem locs_all_of_eq {locs : List ℕ} {ex : List (ℕ × ℕ)} {entry halt len : ℕ} {main : Bool}
-    {p : B2C.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {Y : Bridge.AlignCtx}
+    {p : BytecodeLevel.Plumb} {pows : Exec.PowTree} {jt : Exec.Trie ℕ} {ents : List (FnId × ℕ)} {Y : Bridge.AlignCtx}
     (h : Bridge.AlignCtx.ofData locs ex entry main p pows jt ents halt len = Y) (hY : Y.locOk = true) :
     locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
   rw [← hY, ← h, ← Bridge.locOkK_eq]; rfl
@@ -327,7 +327,7 @@ theorem retCellAt_congr {c c' : V → ℕ} {D D' : FnV} (h : valCell c D = valCe
   unfold retCellAt
   rw [h]
 
-theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell c D)
     (ps : List V) (B : List Stmt) : selGo j ps B = selGoK (valCell c D) ps B List.cons := by
   unfold selGo cellB
   rw [h]
@@ -339,9 +339,9 @@ def CfOk (Cf : CFun) : Prop :=
 
 
 /-- **Core data of the deployed guest**, from the tables' entries of function `j` and its checks. -/
-theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
+theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
     {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
-    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
+    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
     (ht : (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
@@ -354,10 +354,10 @@ theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P :
   rw [← hX, Bridge.ctxOf, hl, hex, hen, hf, hP]
 
 /-- **`FnV.of` from the tables at `j`** (the glue's `Fn.«k».tie`) and its frame size (`Checked.fsEq`). -/
-theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
+theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
     {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {fs : ℕ}
-    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ B2C.plumbOf j = P ∧
-      (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (hfs : B2C.fsN j = fs) :
+    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ BytecodeLevel.plumbOf j = P ∧
+      (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (hfs : BytecodeLevel.fsN j = fs) :
     FnV.of j = ⟨C.locs, ex, fs⟩ := by
   obtain ⟨-, -, hC, -, he⟩ := ht
   simp only [Prod.mk.injEq] at he
@@ -367,9 +367,9 @@ theorem FnV.of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {
 
 /-- `cfOk_of` from the tables at `j` as one fact (the glue's `Fn.«k».tie`, so the route names a function by its
 key, its index only in the glue). -/
-theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : B2C.Plumb} {ex : List (ℕ × ℕ)}
+theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb} {ex : List (ℕ × ℕ)}
     {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {Cf : CFun} (hj : j < nFns)
-    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ B2C.plumbOf j = P ∧
+    (ht : fnOf j = f ∧ coreOf j = cf ∧ certOf j = C.withPows Data.powTree ∧ BytecodeLevel.plumbOf j = P ∧
       (Bridge.extraOf j, Bridge.entsOf j, Bridge.adviceOf j) = (ex, en, d)) (he : f.entryPc = Cf.frame.entry)
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt

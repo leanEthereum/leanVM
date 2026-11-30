@@ -15,10 +15,10 @@ public import Guest.Budget.BoundedR
 entered fresh), `completeAtLR_tail` (the rest of a loop).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -75,4 +75,4 @@ theorem completeAtLR_tail {k : ℕ} {f g : FnId} {Lin : Layout} {args : List E} 
     exact hR rd hlw (by simpa using hm)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

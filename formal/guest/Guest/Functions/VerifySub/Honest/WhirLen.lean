@@ -20,9 +20,9 @@ fold round draws one `α` (`always_foldRounds`), the levels glue without drawing
 level a variable (`ladder_sum_lt`). `ChildSegs.w_point_length`: the honest opening's.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -92,10 +92,10 @@ theorem length_rot (l : List E) (k : ℕ) : (l.drop k ++ l.take k).length = l.le
 /-- **The levels' end has a point of `logN` coordinates**, when the folds leave a variable. -/
 theorem alwaysR_whirLevelsOpen (logN lf : ℕ) : ∀ (levels : List Whir.Level) (index : ℕ)
     (s : WhirState), s.alphas.length + (levels.map (·.fold)).sum ≤ logN →
-      AlwaysR (B1.Whir.whirLevelsOpen logN lf index levels s) fun w ↦ w.point.length = logN
+      AlwaysR (Functions.Whir.whirLevelsOpen logN lf index levels s) fun w ↦ w.point.length = logN
   | [], _, _, _ => alwaysR_fail
   | level :: rest, index, s, hle => by
-    unfold B1.Whir.whirLevelsOpen
+    unfold Functions.Whir.whirLevelsOpen
     simp only [VerifierProgram.bind_eq]
     refine AlwaysR.bind (fun r hr ↦ ?_) (always_foldRounds level.fold s)
     obtain ⟨s1, rounds⟩ := r
@@ -125,8 +125,8 @@ theorem alwaysR_whirLevelsOpen (logN lf : ℕ) : ∀ (levels : List Whir.Level) 
 
 /-- **Every end of `whirOpen μ r target` has a point of `μ` coordinates.** -/
 theorem always_whirOpen (μ r : ℕ) (target : E) :
-    AlwaysR (B1.Whir.whirOpen μ r target) fun w ↦ w.point.length = μ := by
-  unfold B1.Whir.whirOpen
+    AlwaysR (Functions.Whir.whirOpen μ r target) fun w ↦ w.point.length = μ := by
+  unfold Functions.Whir.whirOpen
   simp only [VerifierProgram.bind_eq]
   cases hl : Whir.ladder μ r with
   | none => exact alwaysR_fail
@@ -139,7 +139,7 @@ theorem always_whirOpen (μ r : ℕ) (target : E) :
 /-- **A run with openings returns one of the values.** -/
 theorem RunsWith.always {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
     {os : List (List Opening)} {roots roots' : List (Digest × ℕ × ℕ)} {a : α} {P : α → Prop}
-    (h : B1.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
+    (h : Functions.Whir.RunsWith p s xs os roots a s' roots') {sp : Sponge} (hs : s.Carries sp)
     (hp : AlwaysR p P) : P a := by
   obtain ⟨_, -, e⟩ := h sp hs [] []
   exact hp a (VerifierProgram.returns_of_run keccak256 keccakF1600 e)
@@ -158,4 +158,4 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 end ChildSegs
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

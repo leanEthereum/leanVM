@@ -35,7 +35,7 @@ A cell's word is known from a `SET` into it earlier in the segment (`ev`, the se
 each justified by its lane) or from a fixed constant cell (`stat`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -219,4 +219,4 @@ noncomputable def segRange (D : CD) (P : PowTree) (fs : ℕ) (f : CompiledFuncti
     ⟨si, segR D si, acc, ev, ci, lb⟩
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

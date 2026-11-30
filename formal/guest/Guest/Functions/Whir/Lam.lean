@@ -18,9 +18,9 @@ run's cells for the rate), `λ` its cell `0` and `μ` constrained by `(λ + is_z
 `osLam_sound`: that is `Fs.squeeze`, and `λ·μ = 1` where `λ ≠ 0`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -91,4 +91,4 @@ theorem osLam_sound {st : OsSt} (hfs : st.fs.length = 5)
     exact ⟨z1, z2, z3, z4⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

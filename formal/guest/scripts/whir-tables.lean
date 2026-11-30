@@ -12,7 +12,7 @@ import Guest.Fast.WhirTemplate
 import Guest.Functions.Opening.QueriesLoops
 import Isa.Generated
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
   LeanVM.Guest.Fast
 
 def out : System.FilePath := "Guest/Fast/WhirTables.lean"

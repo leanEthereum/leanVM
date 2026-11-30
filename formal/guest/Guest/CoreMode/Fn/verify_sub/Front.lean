@@ -18,7 +18,7 @@ import Guest.Data.ValNames.«verify_sub»
 # `verify_sub`'s front, read
 
 `runsTo_reads`: a run of a program of `n` reads (`Child.Reads`) from a carried sponge reads at most
-`n` words (`Child.run_reads`) and leaves a carried sponge. The front (`B1.VerifySub.vs_front`) runs
+`n` words (`Child.run_reads`) and leaves a carried sponge. The front (`Functions.VerifySub.vs_front`) runs
 the bus's GKR walk and the tables' segment from carried sponges (`front_carried`), so their words are
 at most their reads (`reads_gkrPhase`, `reads_tablesSeg`), and with `verify_keccak`'s (`vkNeed`) they
 fit the stream (`vk_room`).
@@ -26,7 +26,7 @@ fit the stream (`vk_room`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

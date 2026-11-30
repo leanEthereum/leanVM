@@ -18,9 +18,9 @@ buffers' sizes (`osSizesL`) at the indices the reads use, the positions' total t
 `chain_disj`: segments in order are disjoint.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -77,4 +77,4 @@ theorem chain_disj {n top : ℕ} {a w : ℕ → ℕ}
     omega
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

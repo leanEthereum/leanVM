@@ -173,7 +173,7 @@ theorem frame_next {r : Ref} {C : Ctx} {e : Ent} {s sx : St} {i : ℕ} {h : Hint
   have hfpe : e.I.fp = s.fp := htr.linked.top.1
   have hU := hintsUp_frame hE.find
   have hCF := curFacts_frame hj
-  obtain ⟨i0, rfl, -, -, hfind, hcore, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, -, -, hfind, hcore, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hA : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   set X := (alignA e.I.t.name).X
   set d := (alignA e.I.t.name).d
@@ -248,7 +248,7 @@ theorem framePtr_alignA : FramePtr alignA := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   obtain ⟨hI, j, bufs, kids, vs, hj, hIt, hfn, hw, hFH⟩ := (htr.frames hr.name hHon hHX.covers) e List.mem_cons_self
-  obtain ⟨i0, rfl, -, -, -, -, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, -, -, -, -, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hA : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   have hd := JumpCells.jcData_all _ h1 (by have : nFns = fn_count% := rfl; omega)
   unfold jcData jcDataD at hd
@@ -256,7 +256,7 @@ theorem framePtr_alignA : FramePtr alignA := by
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, hsites⟩, huniq⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hd
   rw [hA] at hsite
   obtain ⟨hsm, hsq, hsa, hsr⟩ := siteAt_ofData hsite
-  have hso : B2C.siteOf (i0 + 1) c = some s0 := siteOf_eq huniq hsm hsa hsr
+  have hso : BytecodeLevel.siteOf (i0 + 1) c = some s0 := siteOf_eq huniq hsm hsa hsr
   have hlt : e.nc < (calls (e.pre ++ e.es)).length := (List.getElem?_eq_some_iff.mp hc).1
   obtain ⟨kfp, hkfp⟩ : ∃ kfp, e.I.kidFps[e.nc]? = some kfp :=
     ⟨_, List.getElem?_eq_getElem (by rw [hFH.len]; exact hlt)⟩
@@ -264,12 +264,12 @@ theorem framePtr_alignA : FramePtr alignA := by
   simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, Bool.or_eq_true, beq_iff_eq] at hb
   have hread := (hFH.site e.nc c kfp s0 hc hkfp hso).1 hb.1.1 hb.1.2
   rw [hsq] at hread hb
-  have hIP := insts_placed r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega) e.I hI
+  have hIP := insts_placed r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega) e.I hI
   rw [hIP.1, List.getElem?_map, kid_pos hkC] at hkfp
   obtain rfl := (Option.some.inj hkfp).symm
-  have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+  have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
     honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-  have h28 : r.T.total B2C.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
+  have h28 : r.T.total BytecodeLevel.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
   have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
   rw [hfs] at hwithin
   have hlt' : e.I.fp + p < 2 ^ 28 := by unfold Ref.κ at h28 h2k; omega

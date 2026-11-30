@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.Interface
 
-  The interface of `open_stacked` (B1-b): the Spec's stacked WHIR opening split at the terminal
+  The interface of `open_stacked`: the Spec's stacked WHIR opening split at the terminal
   the guest checks elsewhere, what a call of each of the specializations establishes about it,
   and the statement that every specialization's core IR establishes it.
 -/
@@ -55,9 +55,9 @@ The guest's completeness statement (an honest run, on a memory holding the hinte
 soundness proof, its memory predicate named by the body's buffers.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -76,4 +76,4 @@ def RunsWith {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (os : L
 /-! ## What a call establishes -/
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

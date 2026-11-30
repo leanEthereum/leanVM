@@ -23,11 +23,11 @@ claims have `23` coordinates. `VerifySubGoals`: each child's `verify_sub` call c
 `main`'s children's loop passes it.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within)
+open LeanVM.Guest.Functions (LowDef DisjL Within)
 
 @[expose] public section
 
@@ -42,7 +42,7 @@ theorem freshShaped_of (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytec
     FreshShaped w := fun c hc => (kid_shapes hbl hr c hc).1
 
 /-- **Each child's `verify_sub` on the honest run**, at the words `main`'s children's loop passes
-it (B1-d's `verify_sub` completeness, per honest child). -/
+it (the function level's `verify_sub` completeness, per honest child). -/
 def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Digest)
     (s : NodeStatement) (w : NodeWitness) : Prop :=
   ∀ c (hc : c < w.children.length), CompleteAtD fs cert 20 fn_idx% «verify_sub» (hLmain fs fp seed s w)
@@ -52,4 +52,4 @@ def VerifySubGoals (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (s
       (hm fs fp seed s w).a400 * gen ^ (24 * c)] (Returns [])
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

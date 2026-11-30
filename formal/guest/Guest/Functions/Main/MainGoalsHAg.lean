@@ -20,12 +20,12 @@ public import Guest.AcceptableChild
 `hLmain_winTabs`: they hold the grind's window tables.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ abbrev hKids (seed : Digest) (w : NodeWitness) : List ChildClaims :=
 /-- **`main`'s words hold every child's words** where `aggregate_claims` reads them. -/
 theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars)
     (hrel : NodeRelation bytecode seed s w) {rd : Reader}
-    (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) :
+    (hM : Functions.Main.MemL rd (hLmain fs fp seed s w)) :
     ∀ c (hc : c < (hKids seed w).length), ChildWordsAt rd (hm fs fp seed s w).a394
       (hm fs fp seed s w).a400 (hm fs fp seed s w).a406 c (hKids seed w)[c] := by
   have hsh := kid_shapes hbl hrel
@@ -58,9 +58,9 @@ theorem hkids_words {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVar
     (fun a ha => by simp [DeferredBytecodeClaim.cells, (hsh a ha).2, hb]) r8 c hc
   simp only [hKids, List.getElem_map]
   refine ⟨hf, hd, ?_, ?_, p7, p8⟩
-  · have := p6 0 (by simp [B1.Digest.digestCells])
+  · have := p6 0 (by simp [Functions.Digest.digestCells])
     rwa [loadHolds_mul_gen_pow, Nat.add_zero] at this
-  · have := p6 1 (by simp [B1.Digest.digestCells])
+  · have := p6 1 (by simp [Functions.Digest.digestCells])
     rwa [loadHolds_mul_gen_pow] at this
 
 set_option maxRecDepth 100000 in
@@ -71,7 +71,7 @@ theorem word_winTab : word 133823759239872512 0 = gen ^ winTabAt := by
   congr 1
 
 /-- **`main`'s words hold the bit windows at `tabs`**, the exponent table's window section. -/
-theorem hLmain_winTabs {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) :
+theorem hLmain_winTabs {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp seed s w)) :
     WinTabs rd ((hm fs fp seed s w).et * word 133823759239872512 0) := by
   have hq : (etB fs (mK0 (hData seed s w) fs fp), expTabAllWords) ∈ hLmain fs fp seed s w :=
     List.mem_append_right _ (by simp [etL])
@@ -81,7 +81,7 @@ theorem hLmain_winTabs {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s 
 /-- **`main`'s words hold the bit windows' words at `tabs`**, in the exponent table's entry. -/
 theorem hLmain_tabsIn : ∀ e < 2 ^ 11, ∃ i,
     ((hm fs fp seed s w).et * word 133823759239872512 0 * gen ^ e).limb 0 * addressOfIndex 0 =
-      addressOfIndex i ∧ B1.Main.RegionL (hLmain fs fp seed s w) i := by
+      addressOfIndex i ∧ Functions.Main.RegionL (hLmain fs fp seed s w) i := by
   intro e he
   have hq : (etB fs (mK0 (hData seed s w) fs fp), expTabAllWords) ∈ hLmain fs fp seed s w :=
     List.mem_append_right _ (by simp [etL])

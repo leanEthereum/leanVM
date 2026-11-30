@@ -18,7 +18,7 @@ and `shareCheckL_of` the once-per-function parts, the parameters and the body's 
 check.
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local LeanVM.Guest.Check LeanVM.Guest.Exec
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -145,4 +145,4 @@ theorem shareCheckL_of {cf : Core.Fn} {C : Cert} {P : Plumb} {fs : ℕ} {main : 
   unfold shareCheckL; rw [hs, hw]; rfl
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

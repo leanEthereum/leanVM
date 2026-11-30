@@ -23,7 +23,7 @@ them in its hot steps, and an equation lemma states the step in the structural f
 read.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 
@@ -95,4 +95,4 @@ theorem dropWhileR_eq (p : α → Bool) : ∀ l : List α, dropWhileR p l = l.dr
     cases p a <;> rfl
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

@@ -18,10 +18,10 @@ inverted through the transcript's compiled index, `leavesOf`), the finish, and t
 functions it reuses.
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Extraction.AS LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Extraction.AgreementSet LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
 open Common LeanVM.Protocol.Whir.Sound
 
 public section
@@ -46,4 +46,4 @@ cost_compile extractLC := extractL
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

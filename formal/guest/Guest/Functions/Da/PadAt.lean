@@ -32,15 +32,15 @@ loop over the `2^L - r` padding blobs, `dl_rel` the levels, returning `daTree`'s
 `pad_completeAtB`: `da_pad` complete within `padB` by a tree of `padNH`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepRet flatCalls namedP)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -205,4 +205,4 @@ theorem pad_completeAtB {SK : FnId → ℕ}
     omega
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

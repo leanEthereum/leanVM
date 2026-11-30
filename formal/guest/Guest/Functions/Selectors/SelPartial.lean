@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.SelPartial
 
-  B1 for `sel_partial_nibble`: its four specializations write a nibble's eq levels and its
+  The function level for `sel_partial_nibble`: its four specializations write a nibble's eq levels and its
   `g`-power table.
 -/
 
@@ -25,7 +25,7 @@ levels from value `5`, level `t`'s entry `i` at `spLv t i` (the layout of `selec
 nibble), the `g` values from `spC w`, entry `u` at `spG w u`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -376,4 +376,4 @@ theorem sel_partial_nibble_holds : sel_partial_nibble_Spec := by
       exact hGs u hu
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

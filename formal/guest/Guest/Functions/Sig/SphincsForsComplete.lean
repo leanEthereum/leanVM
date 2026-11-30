@@ -20,7 +20,7 @@ public import Guest.Functions.Sig.SphincsSoundFors
 * `sForsTrees_complete`, `sForsBlock_complete`: the 24 trees, and the FORS key.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -680,4 +680,4 @@ theorem sForsBlock_complete {pad : Nat} {pp a0 key : V} {bit val : Nat → V} {b
     (fallPops_quiet σ' (kMsg_quiet _ _ _ _ _ _ _))) (sh _)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

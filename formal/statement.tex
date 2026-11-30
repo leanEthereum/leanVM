@@ -203,7 +203,7 @@ an accepted proof, outside the soundness events, the stack it finds is the one t
 out-of-domain answer leaves, with the same per-message errors. It runs the candidate for at most as
 many steps as the announced tables have rows (\lean{stepCapLite}), which a valid execution never
 exceeds (proved). Its running time, as the compiled program, is proved within the budget above
-(\lean{LeanVM.Cost.Bounds.AS.extractL_cost}, \lean{LeanVM.Cost.Bounds.AS.asPrice_le}, \lean{snark}):
+(\lean{LeanVM.Cost.Bounds.AgreementSet.extractL_cost}, \lean{LeanVM.Cost.Bounds.AgreementSet.asPrice_le}, \lean{snark}):
 the descent at level 0 dominates, about $2^{2\mu + 7}$ at the worst rate, with $O(\log^2 N)$
 comparisons per lookup in the transcript's indexes (sorted maps). It gives straight-line knowledge
 with a concrete reduction cost for the collision clauses below.

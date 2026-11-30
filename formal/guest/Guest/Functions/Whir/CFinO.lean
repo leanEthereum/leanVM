@@ -16,9 +16,9 @@ public import Guest.Functions.Whir.OodW
 `ood_scalars`, `ood_z` and the coordinates' sources (`fold_challenges`, `tail_challenges`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -117,4 +117,4 @@ theorem osOodWeights_ssa (c : OsCfg) (tch : ℕ) :
       · exact Or.inr (r3 p o hm)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -28,7 +28,7 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 `storesOf`; its `Side` is the load itself.
 -/
 
-namespace LeanVM.Guest.B1.Fwd
+namespace LeanVM.Guest.Functions.ForwardEval
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -136,7 +136,7 @@ def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c
 
 /-- The words an atom defines, after the words `l`. -/
 noncomputable def newA (rd : Reader) (w : Nat → E) (l : List E) (a : Atom) : List E :=
-  let σ := B1.Val.ofArgs l
+  let σ := Functions.Val.ofArgs l
   let c := l.length
   match a with
   | .const _ e => [e]
@@ -306,20 +306,20 @@ theorem runB_mem {c : Nat} {vs : List V} (h : runB c vs = true) {v : V} (hv : v 
   exact ⟨rfl, by simp, by simp; omega⟩
 
 theorem ofArgs_old {l m : List E} {v : V} (h : v.idx < l.length) :
-    B1.Val.ofArgs (l ++ m) v = B1.Val.ofArgs l v := by
-  simp only [B1.Val.ofArgs, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
+    Functions.Val.ofArgs (l ++ m) v = Functions.Val.ofArgs l v := by
+  simp only [Functions.Val.ofArgs, List.getD_eq_getElem?_getD, List.getElem?_append_left h]
 
 theorem ofArgs_new (l m : List E) (j : Nat) :
-    B1.Val.ofArgs (l ++ m) (.n (l.length + j)) = m.getD j 0 := by
-  simp only [B1.Val.ofArgs, List.getD_eq_getElem?_getD,
+    Functions.Val.ofArgs (l ++ m) (.n (l.length + j)) = m.getD j 0 := by
+  simp only [Functions.Val.ofArgs, List.getD_eq_getElem?_getD,
     List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
 
 theorem ofArgs_newV (l m : List E) {v : V} {j : Nat} (hv : v = .n (l.length + j)) :
-    B1.Val.ofArgs (l ++ m) v = m.getD j 0 := by
+    Functions.Val.ofArgs (l ++ m) v = m.getD j 0 := by
   rw [hv, ofArgs_new]
 
 theorem ofArgs_new0 (l m : List E) {v : V} (hv : v = .n l.length) :
-    B1.Val.ofArgs (l ++ m) v = m.getD 0 0 := by
+    Functions.Val.ofArgs (l ++ m) v = m.getD 0 0 := by
   rw [hv, ← ofArgs_new l m 0]; rfl
 
 
@@ -472,19 +472,19 @@ section step
 
 variable (rd : Reader) (w : Nat → E) (l : List E)
 
-local notation "σ₀" => B1.Val.ofArgs l
+local notation "σ₀" => Functions.Val.ofArgs l
 
 theorem idx_of_isN {c : Nat} {v : V} (h : isN c v = true) : v.idx = c := by
   rw [isN_spec h]
 
 theorem old_eq {m : List E} {v : V} (h : oldB l.length v = true) :
-    B1.Val.ofArgs (l ++ m) v = B1.Val.ofArgs l v := ofArgs_old (oldB_spec h).2
+    Functions.Val.ofArgs (l ++ m) v = Functions.Val.ofArgs l v := ofArgs_old (oldB_spec h).2
 
 theorem new_at {m : List E} {v : V} {j : Nat} (h : isN (l.length + j) v = true) :
-    B1.Val.ofArgs (l ++ m) v = m.getD j 0 := ofArgs_newV l m (isN_spec h)
+    Functions.Val.ofArgs (l ++ m) v = m.getD j 0 := ofArgs_newV l m (isN_spec h)
 
 theorem new_at0 {m : List E} {v : V} (h : isN l.length v = true) :
-    B1.Val.ofArgs (l ++ m) v = m.getD 0 0 := ofArgs_new0 l m (isN_spec h)
+    Functions.Val.ofArgs (l ++ m) v = m.getD 0 0 := ofArgs_new0 l m (isN_spec h)
 
 theorem not_isN_of_old {c : Nat} {v : V} (h : oldB c v = true) : isN c v = false := by
   have := (oldB_spec h).2
@@ -498,7 +498,7 @@ theorem all_old {c : Nat} {vs : List V} (h : vs.all (oldB c) = true) : ∀ v ∈
 /-- **One atom**: its words, the bound of its values, its equations. -/
 theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
     (l ++ newA rd w l a).length = c' ∧ (∀ v ∈ a.vals, v.idx < c') ∧
-      Good rd (storeHd l.length (.atom a)) w (B1.Val.ofArgs (l ++ newA rd w l a)) a := by
+      Good rd (storeHd l.length (.atom a)) w (Functions.Val.ofArgs (l ++ newA rd w l a)) a := by
   cases a with
   | const d e =>
     simp only [chkA] at h
@@ -507,7 +507,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
       cases h
       refine ⟨by simp [newA], fun v hv => ?_, ?_⟩
       · simp only [Atom.vals, List.mem_singleton] at hv; subst hv; rw [idx_of_isN hd]; omega
-      · show B1.Val.ofArgs _ d = e
+      · show Functions.Val.ofArgs _ d = e
         rw [new_at0 l hd]; rfl
     · exact absurd h (by simp)
   | add d x y =>
@@ -523,7 +523,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
         · rw [idx_of_isN hd]; omega
         · have := (oldB_spec hx).2; omega
         · have := (oldB_spec hy).2; omega
-      · show B1.Val.ofArgs _ d = B1.Val.ofArgs _ x + B1.Val.ofArgs _ y
+      · show Functions.Val.ofArgs _ d = Functions.Val.ofArgs _ x + Functions.Val.ofArgs _ y
         rw [new_at0 l hd, old_eq l hx, old_eq l hy]; rfl
     · exact absurd h (by simp)
   | mul d x y =>
@@ -570,7 +570,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
         rcases hv with rfl | rfl
         · rw [idx_of_isN hd]; omega
         · have := (oldB_spec hs).2; omega
-      · show B1.Val.ofArgs _ d = B1.Val.ofArgs _ s
+      · show Functions.Val.ofArgs _ d = Functions.Val.ofArgs _ s
         rw [new_at0 l hd, old_eq l hs]; rfl
     · exact absurd h (by simp)
   | load d p off =>
@@ -693,7 +693,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
       have hn : newA rd w l (.keccak ins outs i o) =
           (List.range outs.length).map (kecOut (ins.map σ₀) i o) := by
         simp [newA]
-      have hins : ins.map (B1.Val.ofArgs (l ++ newA rd w l (.keccak ins outs i o))) = ins.map σ₀ :=
+      have hins : ins.map (Functions.Val.ofArgs (l ++ newA rd w l (.keccak ins outs i o))) = ins.map σ₀ :=
         List.map_congr_left fun v hv => old_eq l (all_old hin v hv)
       refine ⟨by simp [hn], fun v hv => ?_, ?_⟩
       · simp only [Atom.vals, List.mem_append] at hv
@@ -717,7 +717,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
         rcases hv with rfl | hv
         · omega
         · exact (oldB_spec (all_old hr v hv)).2
-      · show B1.Val.ofArgs _ p = w p.idx
+      · show Functions.Val.ofArgs _ p = w p.idx
         rw [new_at0 l hp, ip]; rfl
     · exact absurd h (by simp)
   | touch t p =>
@@ -733,7 +733,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
       refine ⟨by simp [hn], fun v hv => ?_, ?_⟩
       · simp only [Atom.vals, List.mem_cons, List.not_mem_nil, or_false] at hv
         rcases hv with rfl | rfl <;> omega
-      · show B1.Val.ofArgs _ t = rdAt rd (B1.Val.ofArgs _ p) 0
+      · show Functions.Val.ofArgs _ t = rdAt rd (Functions.Val.ofArgs _ p) 0
         rw [hn, new_at0 l ht, old_eq l hp]; rfl
     · exact absurd h (by simp)
   | hint hh =>
@@ -768,7 +768,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
         refine ⟨by simp [newA], fun u hu => ?_, ?_⟩
         · simp only [Atom.vals, Hint.vals, List.mem_cons, List.not_mem_nil, or_false] at hu
           rcases hu with rfl | rfl <;> omega
-        · show B1.Val.ofArgs _ d = (B1.Val.ofArgs _ x)⁻¹
+        · show Functions.Val.ofArgs _ d = (Functions.Val.ofArgs _ x)⁻¹
           rw [new_at0 l hd, old_eq l hx]; rfl
       · exact absurd h (by simp)
     | witness s dd =>
@@ -940,7 +940,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
           rcases hu with hu | rfl
           · have := (oldB_spec (all_old hb u hu)).2; omega
           · omega
-        · show B1.Val.ofArgs _ d = w d.idx
+        · show Functions.Val.ofArgs _ d = w d.idx
           rw [new_at0 l hd, id]; rfl
       · exact absurd h (by simp)
     | alloc d n =>
@@ -952,7 +952,7 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
         refine ⟨by simp [newA], fun u hu => ?_, ?_⟩
         · simp only [Atom.vals, Hint.vals, List.mem_singleton] at hu
           subst hu; omega
-        · show B1.Val.ofArgs _ d = w d.idx
+        · show Functions.Val.ofArgs _ d = w d.idx
           rw [new_at0 l hd, id]; rfl
       · exact absurd h (by simp)
     | allocDyn d s =>
@@ -968,14 +968,14 @@ theorem stepA {a : Atom} {c' : Nat} (h : chkA l.length a = some c') :
           rcases hu with rfl | rfl
           · omega
           · have := (oldB_spec hs).2; omega
-        · show B1.Val.ofArgs _ d = w d.idx
+        · show Functions.Val.ofArgs _ d = w d.idx
           rw [new_at0 l hd, id]; rfl
       · exact absurd h (by simp)
 
 /-- **One statement.** -/
 theorem stepS {s : Stmt} {c' : Nat} (h : chkS l.length s = some c') :
     (l ++ newS rd w l s).length = c' ∧ (∀ v ∈ s.vals, v.idx < c') ∧
-      GoodS rd (storeHd l.length s) w (B1.Val.ofArgs (l ++ newS rd w l s)) s := by
+      GoodS rd (storeHd l.length s) w (Functions.Val.ofArgs (l ++ newS rd w l s)) s := by
   cases s with
   | atom a => exact stepA rd w l h
   | call f args rets =>
@@ -1042,7 +1042,7 @@ hold of the final valuation. -/
 theorem ev_spec (rd : Reader) (w : Nat → E) : ∀ (ss : List Stmt) (l : List E) {c' : Nat},
     chk l.length ss = some c' →
       (ev rd w l ss).length = c' ∧ (∃ m, ev rd w l ss = l ++ m) ∧
-        ∀ s ∈ ss, GoodS rd (storesOf l.length ss) w (B1.Val.ofArgs (ev rd w l ss)) s
+        ∀ s ∈ ss, GoodS rd (storesOf l.length ss) w (Functions.Val.ofArgs (ev rd w l ss)) s
   | [], l, c', h => by
     simp only [chk, Option.some.injEq] at h
     subst h
@@ -1071,10 +1071,10 @@ theorem ev_spec (rd : Reader) (w : Nat → E) : ∀ (ss : List Stmt) (l : List E
 /-- The parameters keep their words. -/
 theorem ev_params (rd : Reader) (w : Nat → E) {ss : List Stmt} {l : List E} {c' : Nat}
     (h : chk l.length ss = some c') {i : Nat} (hi : i < l.length) :
-    B1.Val.ofArgs (ev rd w l ss) (.n i) = l.getD i 0 := by
+    Functions.Val.ofArgs (ev rd w l ss) (.n i) = l.getD i 0 := by
   obtain ⟨-, ⟨m, hm⟩, -⟩ := ev_spec rd w ss l h
   rw [hm, ofArgs_old hi]
   rfl
 
 end
-end LeanVM.Guest.B1.Fwd
+end LeanVM.Guest.Functions.ForwardEval

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.PlusOne
 
-  B1 for `plus_one_run` (34 specializations).
+  The function level for `plus_one_run` (34 specializations).
 -/
 
 module
@@ -20,7 +20,7 @@ import Guest.StmtsAppend
 `plus_one_run__L{n}` writes `out[k] = 1 + src[k]`, `k < n` (`poBlk k`), and returns `0`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -124,4 +124,4 @@ theorem plus_one_run_holds : plus_one_run_Spec := fun n hn ↦
   po_iff n hf hp hb
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

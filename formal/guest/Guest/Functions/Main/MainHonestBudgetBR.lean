@@ -17,11 +17,11 @@ public import Guest.Data.NameStrings
 `MainPopsS q`: route S, each of `main_loop0`, `main_loop1` popping `q`'s entries on every valid tree of it. `MainGoalsRR q`: route R, the claim lists' digests, `main_loop2`, `main_loop3`, `da_verify`, the children's loop and `aggregate_claims` complete within their bounds by trees of `mainPredsHP` (`CompleteAtDTBR`). `main_honest_budgetBR`: `main_honest_budgetB`, the callees' trees satisfying `mainPredsHP` on each memory.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Dige
   (w : NodeWitness)
 
 /-- **A tree predicate whose valid trees of `f` pop `ps rd`** on the memories the callee serves, the pops added to it. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
+theorem _root_.LeanVM.Guest.Functions.CompleteAtDTBR.withPopsN {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId}
     {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {B : ℕ} {ps : Reader → List Pop}
     {T : Reader → Tree → Prop} (h : CompleteAtDTBR fs cert k f Lin args Out T B)
     (hp : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.name = f → t.Valid coreProgram rd args rets → T rd t →
@@ -47,11 +47,11 @@ theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.withPopsN {fs : FnId → ℕ} {cer
 
 /-- **Route S**: every valid tree of `main_loop0`, `main_loop1` at `main`'s arguments, on a memory holding `main`'s words, pops `q`'s entries. -/
 structure MainPopsS (q : MainPops) : Prop where
-  l1 : (hm fs fp seed s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp seed s w) →
+  l1 : (hm fs fp seed s w).nxd ≠ 0 → ∀ rd, LowDef 20 rd → Functions.Main.MemL rd (hLmain fs fp seed s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop0» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] rets →
       t.pops coreProgram rd = q.p0 rd
-  l2 : (hm fs fp seed s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → B1.Main.MemL rd (hLmain fs fp seed s w) →
+  l2 : (hm fs fp seed s w).nsd ≠ 0 → ∀ rd, LowDef 20 rd → Functions.Main.MemL rd (hLmain fs fp seed s w) →
     ∀ (t : Tree) rets, t.name = fn_idx% «main_loop1» → t.Valid coreProgram rd
       [1, gen ^ (hm fs fp seed s w).nsd, (hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls] rets →
       t.pops coreProgram rd = q.p1 rd
@@ -61,10 +61,10 @@ structure MainPopsS (q : MainPops) : Prop where
 structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l3 : (hm fs fp seed s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp seed s w)
       ([1, gen ^ (hm fs fp seed s w).nrx, gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd),
@@ -96,4 +96,4 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
           (hm fs fp seed s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

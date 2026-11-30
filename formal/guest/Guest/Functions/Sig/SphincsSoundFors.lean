@@ -26,7 +26,7 @@ Tree `c` (`c < 24`) at the leaf `s < 2^10`, `A1` the trees' address cell (`fors_
 * `sForsBlock_sound`: the FORS key, `T_k` of `P`, `A0`, `key + FORS_ROOTS` and the roots.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -495,4 +495,4 @@ theorem sForsBlock_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 key : V} {bit va
   rw [this, ha1, ha0]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

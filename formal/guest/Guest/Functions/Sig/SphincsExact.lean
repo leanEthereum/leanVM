@@ -19,7 +19,7 @@ executor's bits of its cell. `sNode_exact`: every event of a holding path of the
 hints being none (`sPinned`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -75,4 +75,4 @@ theorem sNode_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
   exact_of_sites sPinned hw hes fun a ha _ => h.exact rd a ha
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

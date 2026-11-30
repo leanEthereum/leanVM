@@ -33,7 +33,7 @@ open LeanVM.Prover.Exec
 /-- **The heap witness pointers the spine does not pin** are powers below `maxCells`, at each
 honest instance. -/
 def WitPtrRes : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
+  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
         Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
@@ -51,7 +51,7 @@ theorem read_pow {r : Ref} {a : K} {v : E} (h : r.img.read a = some v) (hκ : r.
 
 /-- **A pinned heap pointer is a power below `maxCells`**, at an honest instance of the reference's
 tree. -/
-theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
     (hin : p ∈ allocDsts (I.t.events coreProgram) ∨ ∃ d off, Ev.atom (.load d p off) ∈ I.t.events coreProgram)
     (hw : (∃ d, Ev.atom (.load d p 0) ∈ I.t.events coreProgram) ∨
@@ -73,16 +73,16 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hK : IsInK (σ p) := by
     rcases hin with hal | ⟨d, off, hl⟩
     · obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-      have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
+      have hTp : r.T.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, r.T.block BytecodeLevel.fs coreProgram.loop) := by
         rw [hTt, block_retemp]
         exact placed_retemp coreProgram_fresh t _ hv hpl
-      have hI' : I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+      have hI' : I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
       have h1 := (Inst.nodeAt (insts_placedAt r.T _ r.hdr hTp I hI') (insts_placed r.T _ r.hdr (by omega) I hI') hIt).1
       have h2 : σ p ∈ (allocDsts (I.t.events coreProgram)).map σ := List.mem_map.mpr ⟨p, hal, rfl⟩
       rw [h1] at h2
       obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
       rw [← hb]
-      exact B2C.isInK_ofK _
+      exact BytecodeLevel.isInK_ofK _
     · exact (hholds _ hl).1
   -- a word of the memory
   obtain ⟨v, hrd⟩ : ∃ v, r.img.read ((σ p).limb 0) = some v := by
@@ -90,7 +90,7 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     · have := (hholds _ hl).2
       rw [show addressOfIndex 0 = 1 by simp [addressOfIndex], mul_one] at this
       exact ⟨_, this⟩
-    · have hA : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T := by
+    · have hA : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
         refine List.mem_flatMap.mpr ⟨I, hI, ?_⟩
         simp only [Inst.hintAddrs, hIt]
         refine List.mem_flatMap.mpr ⟨.atom a, hIt ▸ ha, ?_⟩

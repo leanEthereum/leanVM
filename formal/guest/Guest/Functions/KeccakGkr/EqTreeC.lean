@@ -14,15 +14,15 @@ public import Guest.Functions.KeccakGkr.LayerCBlock
 # `eqtree`, completely
 
 `eqtreeReads`: the template's loads that are not stores (the point's coordinates, the earlier
-level's words). `eqtree_complete`: on a valuation satisfying the template's equations (`Fwd.Good`),
+level's words). `eqtree_complete`: on a valuation satisfying the template's equations (`ForwardEval.Good`),
 none of those loads a store, the point's words at `p` and every level's `eqKernel` entries at `o`
 in memory, the template holds (`eqtreeT_complete` on the values the equations give).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -127,4 +127,4 @@ theorem eqtree_complete {p o : V} {po b n : ℕ} (hn : 1 ≤ n)
   exact (holdsList_atoms (eqtreeT_atoms p o po b n) next kret).2 ⟨H, hn'⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

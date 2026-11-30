@@ -22,17 +22,17 @@ writes the table and its bit windows there (`expTabAllWords`). `et_at`: on a mem
 it holds at `fp` by its frame and its buffer, returning `g^b` and claiming the buffer.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 
 @[expose] public section
 
 /-- `exponent_tables`' atoms: the table's words, then the returned pointer. -/
 def etAs : List Atom :=
-  [.hint (.alloc (.n (val% «exponent_tables» "g_squares")) lit% B1.expTabN)] ++ (List.range lit% B1.expTabN).flatMap (fun t =>
+  [.hint (.alloc (.n (val% «exponent_tables» "g_squares")) lit% Functions.expTabN)] ++ (List.range lit% Functions.expTabN).flatMap (fun t =>
     [.const (.n (t + (val% «exponent_tables» "s2.u0.s0#0"))) (word (etWord t) 0), .load (.n (t + (val% «exponent_tables» "s2.u0.s0#0"))) (.n (val% «exponent_tables» "g_squares")) (etOff t)]) ++
   [.copy (.n (val% «exponent_tables» "s8#0")) (.n (val% «exponent_tables» "g_squares"))]
 
@@ -66,8 +66,8 @@ set_option maxRecDepth 20000 in
 /-- **`exponent_tables` at `fp`**, on a memory holding its table. -/
 theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp : ℕ} {R : ℕ → Prop}
     (hm : ExpTables rd (gen ^ etB fs fp) ∧ ExpWinTab rd (gen ^ etB fs fp)) :
-    RelAtIn coreProgram fs cert rd R (fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% B1.expTabN) fp
-      (fs fn_idx% «exponent_tables» + lit% B1.expTabN) fn_idx% «exponent_tables» [] [gen ^ etB fs fp] := by
+    RelAtIn coreProgram fs cert rd R (fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% Functions.expTabN) fp
+      (fs fn_idx% «exponent_tables» + lit% Functions.expTabN) fn_idx% «exponent_tables» [] [gen ^ etB fs fp] := by
   have hrel := (exponent_tables_holds rd [] [gen ^ etB fs fp]).mpr hm
   obtain ⟨σ, hp, hh⟩ := (rel_iff_sem find_exponent_tables _ _).mp hrel
   rw [et_split, Digest.holdsList_atoms_ret] at hh
@@ -78,16 +78,16 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
   have hw := Main.walk_straight σ [.n (val% «exponent_tables» "s8#0")] (etAs.map Stmt.atom) et_straight
   rw [← et_split] at hw
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ et_straight
-  have hsz : (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% B1.expTabN)] := by
+  have hsz : (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% Functions.expTabN)] := by
     decide +kernel
-  have hal : allocs σ ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) = [lit% B1.expTabN] := by
+  have hal : allocs σ ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) = [lit% Functions.expTabN] := by
     rw [hpa, hsz]; rfl
-  have hown : ∀ i, etB fs fp ≤ i → i < etB fs fp + lit% B1.expTabN →
-      ownData cert fp (fp + fs fn_idx% «exponent_tables») fn_idx% «exponent_tables» [lit% B1.expTabN]
+  have hown : ∀ i, etB fs fp ≤ i → i < etB fs fp + lit% Functions.expTabN →
+      ownData cert fp (fp + fs fn_idx% «exponent_tables») fn_idx% «exponent_tables» [lit% Functions.expTabN]
         ((etAs.map Stmt.atom).flatMap (Main.slEvs σ)) i :=
-    fun i h1 h2 => Or.inl ⟨(lit% B1.expTabN, etB fs fp), by simp [bases], h1, h2⟩
+    fun i h1 h2 => Or.inl ⟨(lit% Functions.expTabN, etB fs fp), by simp [bases], h1, h2⟩
   have h := relAtIn_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
-    (R := R) (D := fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% B1.expTabN) (Dk := fun _ => False) (N := 0)
+    (R := R) (D := fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% Functions.expTabN) (Dk := fun _ => False) (N := 0)
     (fp := fp) (args := []) (rets := [gen ^ etB fs fp])
     coreProgram_wf find_exponent_tables (Or.inl (by
       rw [Program.loop_of_find? find_exponent_tables]; decide +kernel)) hp hw hr
@@ -104,8 +104,8 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
       rw [hpc, show (etAs.map Stmt.atom).filterMap Main.Stmt.callS = [] by decide +kernel]
       exact ⟨rfl, fun _ h => h⟩)
     (fun A hA => by
-      rw [B1.loadAddrs_straight σ _ et_straight, show (etAs.map Stmt.atom).filterMap B1.Stmt.loadS =
-        (List.range lit% B1.expTabN).map (fun t => (V.n (val% «exponent_tables» "g_squares"), etOff t)) by decide +kernel] at hA
+      rw [Functions.loadAddrs_straight σ _ et_straight, show (etAs.map Stmt.atom).filterMap Functions.Stmt.loadS =
+        (List.range lit% Functions.expTabN).map (fun t => (V.n (val% «exponent_tables» "g_squares"), etOff t)) by decide +kernel] at hA
       simp only [List.map_map, List.mem_map, List.mem_range, Function.comp] at hA
       obtain ⟨t, ht, rfl⟩ := hA
       have := etOff_lt ht
@@ -116,4 +116,4 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
   simpa using h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

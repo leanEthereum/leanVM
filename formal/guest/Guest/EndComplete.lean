@@ -1,7 +1,7 @@
 /-
   Guest.EndComplete
 
-  The completeness end theorem's `honest` piece from its owners' forms: B1's uniform placed
+  The completeness end theorem's `honest` piece from its owners' forms: the function level's uniform placed
   relation of `main` on a layout within the budget, the checker's certificate facts, and the
   instruction counts' invariance under the re-choice of temporaries.
 -/
@@ -16,13 +16,13 @@ public import Guest.Data.NameStrings
 /-!
 # Completeness, the `honest` piece
 
-`MainComplete cert cnt b` is what the completeness of `main` (B1) gives for `NodeRelation` within the
+`MainComplete cert cnt b` is what the completeness of `main` (the function level) gives for `NodeRelation` within the
 limits and the caps agreeing: a consistent layout `L`
 in `[2, N)`, `N ≤ 2^30` words within the budget's words, on every memory holding which and the statement's digest at words `0`, `1` `main` holds by
 a tree placed at `0` (`RelAtIn`'s tree) within the budget's
 instruction counts. The counts are bounded on that tree, the one completeness builds, not on every
 valid tree: `main`'s and its children's counts are hints, which a valid tree pins only up to
-Keccak-256 collisions. `KFactsAll` is the checker's certificate facts for every tree of `main` (`B1.Main.KFacts`), and `CntRetemp cnt` that the counts do not
+Keccak-256 collisions. `KFactsAll` is the checker's certificate facts for every tree of `main` (`Functions.Main.KFacts`), and `CntRetemp cnt` that the counts do not
 see the temporaries' values (`Tree.retemp`). `honest_of_main` gives
 `CompletePiecesWithin.honest`, by `honestAt_retemp`, keeping the tree
 the counts are bounded on.
@@ -31,15 +31,15 @@ the counts are bounded on.
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
-open LeanVM.Guest.B1 (LowDef)
-open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
+open LeanVM.Guest.Functions (LowDef)
+open LeanVM.Guest.Functions.Main (KFacts imageOf LConsistent Layout MemL)
 
 @[expose] public section
 
 variable (fs : FnId → ℕ) (H : Inst → ℕ → E × E) (C : Inst → List (ℕ × E))
   (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ) (b : Budget)
 
-/-- **`main`'s completeness within the budget** (B1, `main` last): for `NodeRelation` within the
+/-- **`main`'s completeness within the budget** (the function level, `main` last): for `NodeRelation` within the
 limits, the caps agreeing, the budget's size within `2^30`, a consistent layout of
 `N` words, `N` within the budget, on every memory of `2^logMem N` words holding which with the
 statement's digest as its header `main` holds by a tree placed at `0`, of `N` words, loading from
@@ -65,7 +65,7 @@ def CntRetemp : Prop :=
 
 /-- **What completeness within the budget `b` rests on, in its owners' forms.** -/
 structure CompleteParts : Prop where
-  /-- B1: `main`'s completeness within the budget. -/
+  /-- The function level: `main`'s completeness within the budget. -/
   main : MainComplete fs cert cnt b
   /-- The checker: the certificate's facts. -/
   kfacts : KFactsAll fs H C cert
@@ -73,8 +73,8 @@ structure CompleteParts : Prop where
   cntRetemp : CntRetemp fs cnt
   /-- `main`'s cells hold its jump table. -/
   table : ∀ (I : Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → tableCells ⊆ C I
-  /-- The checker: `CompletePiecesWithin.b2`. -/
-  b2 : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
+  /-- The checker: `CompletePiecesWithin.bytecodeLevel`. -/
+  bytecodeLevel : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
   /-- The checker: `CompletePiecesWithin.count`. -/
@@ -101,9 +101,9 @@ theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C 
   set M := imageOf (logMem N) L hdr with hM
   have hlow : LowDef (logMem N) M.read := fun i hi => by
     rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
-  have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
+  have hL := Functions.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
-  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
+  obtain ⟨hh0, hh1⟩ := Functions.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
   obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
@@ -119,7 +119,7 @@ theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C 
       region := fun i hi => Or.inl hi
       hdr_read := ⟨hh0, hh1⟩
       size := hN
-      addr := B1.Main.dischargeAddr h64 hv hp fun I hI f σ bufs kids hIt p r rs ha k hk' => by
+      addr := Functions.Main.dischargeAddr h64 hv hp fun I hI f σ bufs kids hIt p r rs ha k hk' => by
         have hcl := (hkf.run I hI f σ bufs kids hIt p r rs ha k hk').1
         have hoff := (hkf.cells.off I hI _ hcl).2
         have hw := honest_within (P := coreProgram) hI (by have := hkf.cells.two_le I hI; omega)
@@ -142,7 +142,7 @@ theorem guest_complete_of_parts (h : CompleteParts fs H C cert cnt b) : GuestCom
   guest_complete_within
     { honest := honest_of_main h.main h.kfacts h.cntRetemp
       table := h.table
-      b2 := h.b2
+      bytecodeLevel := h.bytecodeLevel
       count := h.count }
 
 end

@@ -61,7 +61,7 @@ theorem cellsChk_2 : ∀ j < 1200, 800 ≤ j → cellsChk (fnAl j) (fsNAt j) = t
 
 theorem cellsChk_3 : ∀ j < nFns, 1200 ≤ j → cellsChk (fnAl j) (fsNAt j) = true := by decide +kernel
 
-theorem cellsChk_all (j : ℕ) (h : j < nFns) : cellsChk (fnAl j) (B2C.fsN j) = true := by
+theorem cellsChk_all (j : ℕ) (h : j < nFns) : cellsChk (fnAl j) (BytecodeLevel.fsN j) = true := by
   rw [← fsNAt_eq]
   have : nFns = fn_count% := rfl
   rcases Nat.lt_or_ge j 400 with h0 | h0

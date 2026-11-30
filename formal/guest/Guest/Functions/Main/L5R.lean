@@ -22,17 +22,17 @@ within `l5ChainB`, the callees `CompleteAtDTBR`. `VerifySubGoalsTBR`, `ChildList
 `mainGoalL5TB`: the same with predicates independent of the memory.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul exists_of_length_succ
   fn_name_of_find)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteAtL CompleteAtLR completeAtLR_tail KidsDTB KidsDTBR
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteAtL CompleteAtLR completeAtLR_tail KidsDTB KidsDTBR
   kidsBoundL Returns Kid OutsOk CallsMatch RegionsOk outRegion
   DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of within_append bufL bufL_within
   bufL_disj bufL_region LowDef)
@@ -87,7 +87,7 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
   have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts4 (Px rd) (Ps rd) (Pv rd)) [Bx, Bs, SB fn_idx% «statement_digest», Bv] :=
     ⟨fun _ => hXT, fun _ => hST, fun _ => ksd.toR, fun _ => hVT.lowMono (by norm_num), trivial⟩
   obtain ⟨Nk, Lk, outs, hNB, hoo, hW, hD, -, hKids⟩ :=
-    B1.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5Ts4 (Px rd) (Ps rd) (Pv rd))
+    Functions.kidsFromInT_of_kidsDTBR (fs := fs) (cert := cert) 23 ks (fun rd => l5Ts4 (Px rd) (Ps rd) (Pv rd))
       [Bx, Bs, SB fn_idx% «statement_digest», Bv] hokB cur
   have hNB' : Nk ≤ Bx + Bs + SB fn_idx% «statement_digest» + Bv := by
     refine hNB.trans ?_
@@ -242,7 +242,7 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
         rfl
       · rw [(h4 rfl).1]; rfl
     · intro q hq
-      simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      simp only [Functions.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
         List.mem_append] at hq
       rcases hq with hq | hq | hq | hq
       all_goals exact hLin q hq
@@ -250,8 +250,8 @@ theorem l5_stepAtTBR (SB : FnId → ℕ)
       rcases hkd with rfl | rfl | rfl | rfl
       all_goals exact Or.inl (Or.inl hi)
   · intro A hA
-    rw [B1.loadAddrs_straight σ _ l5Pre_straight,
-      show (l5Pre ++ [l5Tail]).filterMap B1.Stmt.loadS =
+    rw [Functions.loadAddrs_straight σ _ l5Pre_straight,
+      show (l5Pre ++ [l5Tail]).filterMap Functions.Stmt.loadS =
         [(.n (val% «main_loop4» "base~0"), 0), (.n (val% «main_loop4» "child_da"), 0), (.n (val% «main_loop4» "child_da"), 1), (.n (val% «main_loop4» "s16#0"), 0), (.n (val% «main_loop4» "s17#0"), 1), (.n (val% «main_loop4» "s19#1"), 1)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
     rw [hal]
@@ -390,4 +390,4 @@ theorem mainGoalL5TBR (SB : FnId → ℕ)
   exact h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

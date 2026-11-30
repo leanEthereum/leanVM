@@ -20,7 +20,7 @@ import Snark.Verifier.Load
 * `cell128_eq`: `Hints.cell128` is `cellOf128`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak
@@ -41,4 +41,4 @@ theorem cell128_eq (v : BitVec 128) : Hints.cell128 v = cellOf128 v := by
   rw [Hints.cell128, bytesLE_cellVal, cellOfBytes_cellBytes]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -20,17 +20,17 @@ computed hint (`main_loop3_pinned`), so each of its nodes is exact (`main_loop3_
 `mainGoalsRE_l4`: `MainGoalsRE.l4`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns disj_nil)
+open LeanVM.Guest.Functions (LowDef CompleteAtDTBR Returns disj_nil)
 
 @[expose] public section
 
 /-- **A callee placed by trees of `T rd` in a size fixed before the memory, its valid trees within `B`**, is complete
 within `B` by those trees. -/
-theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
+theorem _root_.LeanVM.Guest.Functions.completeAtDTBR_of_relAtInT {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
     {f : FnId} {Lin : Layout} {args rets : List E} {B : ℕ} {T : Reader → Tree → Prop}
     (h : ∀ fp, ∃ n, ∀ rd, LowDef k rd → MemL rd Lin →
       RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp n f args rets (T rd))
@@ -49,14 +49,14 @@ theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT {fs : FnId → ℕ} {c
       fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
 
 /-- `completeAtDTBR_of_relAtInT` on a precondition's bound (`TotalLeOn`). -/
-theorem _root_.LeanVM.Guest.B1.completeAtDTBR_of_relAtInT_on {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
+theorem _root_.LeanVM.Guest.Functions.completeAtDTBR_of_relAtInT_on {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
     {f : FnId} {Lin : Layout} {args rets : List E} {B : ℕ} {T : Reader → Tree → Prop} {Pre : List E → Prop}
     {Bf : List E → ℕ}
     (h : ∀ fp, ∃ n, ∀ rd, LowDef k rd → MemL rd Lin →
       RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp n f args rets (T rd))
     (hT : TotalLeOn coreProgram fs f Pre Bf) (hpre : Pre args) (hB : Bf args ≤ B) :
     CompleteAtDTBR fs cert k f Lin args (Returns rets) T B :=
-  B1.completeAtDTBR_of_relAtInT h fun rd t rets' hn hv hb => (hT rd t args rets' hn hpre hv hb).trans hB
+  Functions.completeAtDTBR_of_relAtInT h fun rd t rets' hn hv hb => (hT rd t args rets' hn hpre hv hb).trans hB
 
 /-- `main_loop3`'s body has no computed hint. -/
 theorem main_loop3_pinned :
@@ -97,7 +97,7 @@ theorem mainGoalL4RE (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s w
     rw [pow_zero, pow_add (a := gen) (hPos seed s w fs fp 2)]
     rfl
   rw [← e]
-  refine B1.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
+  refine Functions.completeAtDTBR_of_relAtInT_on (T := fun rd t => t.pops coreProgram rd =
       (List.range' 0 (hRawS s w).length).flatMap (l4Pops (rawSD fs fp hn (hRawS s w)[0])) ∧
         t.Every (ExactAt coreProgram rd)) (fun fp' => ⟨_, fun rd hlow hL =>
     (rawS_loopPQ fs cert (verifySigPE fs cert) (rawSD fs fp hn (hRawS s w)[0]) (by omega) hr hlow hL
@@ -122,4 +122,4 @@ theorem mainGoalsRE_l4 (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s
     rfl), h.2⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

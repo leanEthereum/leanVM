@@ -19,10 +19,10 @@ public import Guest.Functions.Place.OsKidsBT
 * `os_kids_blockOT`: `os_kids_blockO` by trees of `bdT Bd T`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -113,4 +113,4 @@ theorem os_kids_blockOT (Lk : Layout) (σ : Val) (cs : List Call) (Bd : Option (
     exact ⟨N, L, hW, hD, fun B h ↦ by simp only [Option.mem_def, Option.some.injEq] at h; subst h; exact hN, hK⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

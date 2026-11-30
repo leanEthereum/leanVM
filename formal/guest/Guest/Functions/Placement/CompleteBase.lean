@@ -16,7 +16,7 @@ public import Guest.Core
 `g^a`, or `0`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -35,4 +35,4 @@ theorem tb_ite_pos {c : Prop} [Decidable c] (h : c) {α : Type} {a b : α} :
     (if c then a else b) = a := by simp [h]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

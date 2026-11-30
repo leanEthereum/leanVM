@@ -26,10 +26,10 @@ kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate), in 
 own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmData`).
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -181,4 +181,4 @@ theorem bodyOk_rate (m ri : ℕ) : BodyOk (osCfgR m ri) ↔ BodyOk (osCfg m) := 
   exact Iff.rfl
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

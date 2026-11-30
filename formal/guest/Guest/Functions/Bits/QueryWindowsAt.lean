@@ -37,10 +37,10 @@ the run's address and its tails' (`run·g^(r - 5)`, the run's cells consecutive 
 the memory, its windows the executor's of the word (`QwEnv.Ok`'s hint case).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -78,7 +78,7 @@ def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, pos, ptrs, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
-body sits `k` cells past the run's first. The certificates' fact (`B2C.FnStatic.run`), as
+body sits `k` cells past the run's first. The certificates' fact (`BytecodeLevel.FnStatic.run`), as
 `Lift.RunsFit` is. -/
 def RunsConsec (cert : FnId → V → ℕ) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs,
@@ -281,4 +281,4 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
       by show i < fp + cert name (.n (valf% «decode_query_windows» "wins[0]")) + 36; omega⟩)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

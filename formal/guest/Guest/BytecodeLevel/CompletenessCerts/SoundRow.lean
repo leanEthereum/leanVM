@@ -30,7 +30,7 @@ from a list, `LocOk` for `(certOf j).locs`, `locAll_ok`), the rows are `locC` on
 (`atomRow_cells`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Packed LeanVM.Guest.Check
 
@@ -83,7 +83,7 @@ theorem cellsL_lanesV (X : SX) (vs : List V) : cellsL (lanesV X vs) = vs.map (vc
     show natSeq (bits (vlane X.vc v.idx) 0 16) (fun c ↦ c :: cellsL (lanesV X vs)) = _
     rw [natSeq_eq, ih]; rfl
 
-theorem inFr_eq (X : SX) (cs : List ℕ) : inFr X cs = B2C.inFrame X.fs cs := by
+theorem inFr_eq (X : SX) (cs : List ℕ) : inFr X cs = BytecodeLevel.inFrame X.fs cs := by
   induction cs with
   | nil => rfl
   | cons c cs ih => show (Nat.ble 2 c && Nat.blt c X.fs && inFr X cs) = _; rw [ih]; rfl
@@ -102,12 +102,12 @@ theorem cellsOkS_eq (X : SX) (cs : List ℕ) : cellsOkS X cs = cs.all (cellOkS X
 
 theorem consec_cons (c d : ℕ) (ds : List ℕ) : consec c (d :: ds) = (Nat.beq d c && consec (c + 1) ds) := rfl
 
-theorem inFrame_one {n c : ℕ} : B2C.inFrame n [c] = (Nat.ble 2 c && Nat.blt c n) := by
-  simp [B2C.inFrame]
+theorem inFrame_one {n c : ℕ} : BytecodeLevel.inFrame n [c] = (Nat.ble 2 c && Nat.blt c n) := by
+  simp [BytecodeLevel.inFrame]
 
 theorem cellOk_eq {X : SX} {loc : CLoc} (hl : ∀ v, loc.cell v = vcell X v) (v : V) :
-    B2C.cellOkC loc X.fs X.nx v = cellOkS X (vcell X v) := by
-  simp only [B2C.cellOkC, cellOkS_eq, hl, inFrame_one]
+    BytecodeLevel.cellOkC loc X.fs X.nx v = cellOkS X (vcell X v) := by
+  simp only [BytecodeLevel.cellOkC, cellOkS_eq, hl, inFrame_one]
 
 theorem consec_eq : ∀ {c : ℕ} {os : List ℕ}, consec c os = true → os = (List.range os.length).map (c + ·)
   | _, [], _ => rfl
@@ -134,9 +134,9 @@ theorem consec_len : ∀ {c : ℕ} {os : List ℕ}, consec c os = true → (∀ 
     simp only [List.length_cons] at this ⊢; omega
 
 theorem inFrame_append (n : ℕ) : ∀ (l m : List ℕ),
-    B2C.inFrame n (l ++ m) = (B2C.inFrame n l && B2C.inFrame n m)
-  | [], m => by simp [B2C.inFrame]
-  | c :: l, m => by simp only [List.cons_append, B2C.inFrame, inFrame_append n l m, Bool.and_assoc]
+    BytecodeLevel.inFrame n (l ++ m) = (BytecodeLevel.inFrame n l && BytecodeLevel.inFrame n m)
+  | [], m => by simp [BytecodeLevel.inFrame]
+  | c :: l, m => by simp only [List.cons_append, BytecodeLevel.inFrame, inFrame_append n l m, Bool.and_assoc]
 
 theorem packL_lt : ∀ {cs : List ℕ}, (∀ c ∈ cs, c < 65536) → packL cs < 2 ^ (16 * cs.length)
   | [], _ => by simp [packL]
@@ -191,7 +191,7 @@ variable {X : SX} {loc : CLoc}
 
 /-- A row of kind `k` on the cells of `vs`, `rowIs`. -/
 theorem rowIs_spec {row k : ℕ} {vs : List V} {fr : Bool} (h : rowIs X row k (vs.map (vcell X)) fr = true) :
-    (fr = true → B2C.inFrame X.fs (vs.map (vcell X)) = true) ∧ (fr = false → (vs.map (vcell X)).all (cellOkS X) = true) ∧
+    (fr = true → BytecodeLevel.inFrame X.fs (vs.map (vcell X)) = true) ∧ (fr = false → (vs.map (vcell X)).all (cellOkS X) = true) ∧
       bits row 0 104 = kc k (vs.map (vcell X)) := by
   unfold rowIs at h
   rw [Bool.and_eq_true] at h
@@ -217,8 +217,8 @@ theorem map_lt (vs : List V) : ∀ c ∈ vs.map (vcell X), c < 65536 := by
 cells, and is a fact `fileB` files. Its block is the skeleton's. -/
 theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.Atom}
     (h : atomRowOk X row a = true) (h0 : kind row ≠ 0) :
-    RecIs X.D row (B2C.locC loc a) ∧
-      (B2C.inFrame X.fs (B2C.cellsC (B2C.locC loc a)) = true ∨ B2C.nxtAtom loc X.fs X.nx a = true) := by
+    RecIs X.D row (BytecodeLevel.locC loc a) ∧
+      (BytecodeLevel.inFrame X.fs (BytecodeLevel.cellsC (BytecodeLevel.locC loc a)) = true ∨ BytecodeLevel.nxtAtom loc X.fs X.nx a = true) := by
   unfold atomRowOk at h
   rw [Bool.or_eq_true, cellsL_lanesV] at h
   rcases h with h | h
@@ -233,29 +233,29 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (k := 1) (W := 84) (by norm_num) (hcl [d]) (beq_t h2)
     rw [cellsOkS_eq] at h1
     simp only [List.map_cons, List.map_nil, List.all_cons, List.all_nil, Bool.and_true] at h1 hr
-    simp only [B2C.locC, RecIs, kind, c0, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, hl]
     refine ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), ?_⟩, .inr ?_⟩
     · rw [beq_t h3]; simp only [limbsOf, Nat.add_eq, Nat.mul_eq, Nat.pow_eq]
-    · simp only [B2C.nxtAtom, cellOk_eq hl, h1]
+    · simp only [BytecodeLevel.nxtAtom, cellOk_eq hl, h1]
   | add d a b | mul d a b =>
     simp only [kindRowOk, Memory.atomUses] at h
     obtain ⟨-, h1, hr⟩ := rowIs_spec h
     have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, c2, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, c2, hl]
     refine ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num),
       by simpa using hr.2 2 (by norm_num)⟩, .inr ?_⟩
-    simp only [B2C.nxtAtom, cellOk_eq hl, h1.1, h1.2.1, h1.2.2, Bool.and_self]
+    simp only [BytecodeLevel.nxtAtom, cellOk_eq hl, h1.1, h1.2.1, h1.2.2, Bool.and_self]
   | copy d a | assertEq d a =>
     simp only [kindRowOk, Memory.atomUses] at h
     obtain ⟨-, h1, hr⟩ := rowIs_spec h
     have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, hl]
     refine ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num)⟩, .inr ?_⟩
-    simp only [B2C.nxtAtom, cellOk_eq hl, h1.1, h1.2, Bool.and_self]
+    simp only [BytecodeLevel.nxtAtom, cellOk_eq hl, h1.1, h1.2, Bool.and_self]
   | load d p off =>
     simp only [kindRowOk, loadRowOk, Memory.atomUses, Bool.and_eq_true, Nat.pow_eq] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
@@ -263,7 +263,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 84) (by norm_num) (hcl _) h84
     rw [inFr_eq] at h1
     simp only [List.map_cons, List.map_nil] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, B2C.cellsC, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, BytecodeLevel.cellsC, hl]
     exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num), hax⟩,
       .inl h1⟩
   | touch d p =>
@@ -273,7 +273,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 84) (by norm_num) (hcl _) h84
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, B2C.cellsC, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, BytecodeLevel.cellsC, hl]
     exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num), hax⟩,
       .inl h1⟩
   | assertNe x i p =>
@@ -282,7 +282,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, c2, B2C.cellsC, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, c2, BytecodeLevel.cellsC, hl]
     exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num),
       by simpa using hr.2 2 (by norm_num)⟩, .inl h1⟩
   | rangeCheck x y t1 t2 k =>
@@ -292,7 +292,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, c2, c3, c4, B2C.cellsC, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, c2, c3, c4, BytecodeLevel.cellsC, hl]
     exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num),
       by simpa using hr.2 2 (by norm_num), by simpa using hr.2 3 (by norm_num), by simpa using hr.2 4 (by norm_num)⟩,
       .inl h1⟩
@@ -302,7 +302,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
     have h1 := h1 rfl
     simp only [List.map_cons, List.map_nil] at hr h1
-    simp only [B2C.locC, RecIs, kind, c0, c1, B2C.cellsC, hl]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, BytecodeLevel.cellsC, hl]
     exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using hr.2 1 (by norm_num)⟩, .inl h1⟩
   | keccak ins outs inOdd outOdd =>
     simp only [kindRowOk, keccakRowOk, Memory.atomUses, List.map_append, listSeq'_eq, natSeq_eq, Bool.and_eq_true,
@@ -318,7 +318,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
       simp only [List.map_nil, List.headD_nil, List.length_nil] at h4
       have hr := row_kc (W := 84) (by norm_num) (cs := [0, (bif inOdd then 1 else 0) + (bif outOdd then 2 else 0), 0])
         (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro c (rfl | rfl | rfl) <;> omega) (beq_t h4)
-      simp only [B2C.locC, RecIs, kind, c0, c1, c2, B2C.cellsC, List.map_nil, List.append_nil]
+      simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, c2, BytecodeLevel.cellsC, List.map_nil, List.append_nil]
       refine ⟨⟨hr.1 (by norm_num), by simpa using hr.2 2 (by norm_num), by simpa using hr.2 1 (by norm_num),
         fun k hk ↦ ?_⟩, .inl ?_⟩
       · rw [beq_t h5, packL_bits _ (hcl ins), hl']
@@ -328,7 +328,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
       cases outs with
       | nil => exact absurd rfl hne
       | cons o os =>
-        simp only [List.map_cons, B2C.inFrame, Bool.and_eq_true, Nat.ble_eq] at h2
+        simp only [List.map_cons, BytecodeLevel.inFrame, Bool.and_eq_true, Nat.ble_eq] at h2
         exact h2.1.1
     have hl1 : 1 ≤ (outs.map (vcell X)).length := by
       cases outs with
@@ -337,7 +337,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
     have hr := row_kc (W := 84) (by norm_num)
       (cs := [(outs.map (vcell X)).headD 0, (bif inOdd then 1 else 0) + (bif outOdd then 2 else 0), (outs.map (vcell X)).length])
       (by simp only [List.mem_cons, List.not_mem_nil, or_false]; rintro c (rfl | rfl | rfl) <;> omega) (beq_t h4)
-    simp only [B2C.locC, RecIs, kind, c0, c1, c2, B2C.cellsC]
+    simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, c2, BytecodeLevel.cellsC]
     rw [hl']
     refine ⟨⟨hr.1 (by norm_num), ?_, by simpa using hr.2 1 (by norm_num), fun k hk ↦ ?_⟩, .inl ?_⟩
     · have e0 := hr.2 0 (by norm_num)
@@ -358,7 +358,7 @@ theorem atomRow_rec (hl : ∀ v, loc.cell v = vcell X v) {row : ℕ} {a : Core.A
       have hr := row_kc (W := 104) (by norm_num) (hcl _) hr
       have h1 := h1 rfl
       simp only [List.map_cons, List.map_nil] at hr h1
-      simp only [B2C.locC, RecIs, kind, c0, c1, B2C.cellsC, hl, List.map_cons, List.head?_cons, List.take_succ_cons,
+      simp only [BytecodeLevel.locC, RecIs, kind, c0, c1, BytecodeLevel.cellsC, hl, List.map_cons, List.head?_cons, List.take_succ_cons,
         List.take_zero, Option.some.injEq]
       exact ⟨⟨hr.1 (by norm_num), by simpa using hr.2 0 (by norm_num), by simpa using (hr.2 1 (by norm_num)).symm⟩, .inl h1⟩
   | hint v => simp [kindRowOk] at h
@@ -685,10 +685,10 @@ theorem vcOk_sel_inj {vc : List (List ℕ)} {locs : List ℕ} (h : vcOk vc locs 
 /-! ## Every value's cell -/
 
 theorem insC_zipIdx (v : ℕ) : ∀ (l : List ℕ) (k : ℕ),
-    B2C.insC v ((l.zipIdx k).map fun p ↦ (p.2, p.1, 0)) = if k ≤ v then l[v - k]? else none
-  | [], k => by simp [B2C.insC]
+    BytecodeLevel.insC v ((l.zipIdx k).map fun p ↦ (p.2, p.1, 0)) = if k ≤ v then l[v - k]? else none
+  | [], k => by simp [BytecodeLevel.insC]
   | a :: l, k => by
-    show (bif Nat.beq k v then some a else B2C.insC v ((l.zipIdx (k + 1)).map fun p ↦ (p.2, p.1, 0))) = _
+    show (bif Nat.beq k v then some a else BytecodeLevel.insC v ((l.zipIdx (k + 1)).map fun p ↦ (p.2, p.1, 0))) = _
     rw [insC_zipIdx v l (k + 1)]
     cases hb : Nat.beq k v
     · have := beq_f hb
@@ -711,22 +711,22 @@ theorem locAll_cell (locs : List ℕ) (v : V) : (locAll locs).cell v = locs.getD
   simp only [Nat.zero_le, ↓reduceIte, Nat.sub_zero, List.getD_eq_getElem?_getD]
 
 /-- **Every value's cell from the certificate**: `LocOk`. -/
-theorem locAll_ok (j : ℕ) : B2C.LocOk j (locAll (certOf j).locs) := by
+theorem locAll_ok (j : ℕ) : BytecodeLevel.LocOk j (locAll (certOf j).locs) := by
   intro v c h
   have := locAll_cell (certOf j).locs v
   unfold CLoc.cell at this
   rw [h, Option.getD_some] at this
-  rw [B2C.cellJ, ← this]
+  rw [BytecodeLevel.cellJ, ← this]
 
 /-- **A row of a kind `rowsOk` accepts is the old filing's fact on the certificate's cells**:
 `locC` on every value's cell (`locAll`, `LocOk` by `locAll_ok`), when the value table holds them. -/
 theorem atomRow_cells {X : SX} {locs : List ℕ} (hv : vcOk X.vc locs = true) {row : ℕ} {a : Core.Atom}
     (h : atomRowOk X row a = true) (h0 : kind row ≠ 0) :
-    RecIs X.D row (B2C.locC (locAll locs) a) ∧
-      (B2C.inFrame X.fs (B2C.cellsC (B2C.locC (locAll locs) a)) = true ∨
-        B2C.nxtAtom (locAll locs) X.fs X.nx a = true) :=
+    RecIs X.D row (BytecodeLevel.locC (locAll locs) a) ∧
+      (BytecodeLevel.inFrame X.fs (BytecodeLevel.cellsC (BytecodeLevel.locC (locAll locs) a)) = true ∨
+        BytecodeLevel.nxtAtom (locAll locs) X.fs X.nx a = true) :=
   atomRow_rec (fun v ↦ by rw [locAll_cell, vcell, vcOk_sound hv]) h h0
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

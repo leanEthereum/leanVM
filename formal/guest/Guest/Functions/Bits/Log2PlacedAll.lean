@@ -19,7 +19,7 @@ For `6 ≤ κ`, `N < 2^34` and `L = max fl (log2Ceil N) < 34`: on `g^N` and the 
 (`log2_L0_completeAtBE`, `log2_L16_completeAtBE`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen log2Ceil)
@@ -55,4 +55,4 @@ theorem log2_L16_completeAtBE (κ : ℕ) (hκ6 : 6 ≤ κ) (N sqE : ℕ) (hN : N
       loop_lce_L16 κ hκ6 N sqE hN hL
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

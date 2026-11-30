@@ -16,7 +16,7 @@ import all Guest.Data.Functions
 /-!
 # The program's lists by index
 
-`fnOf j`, `coreOf j`, `certOf j`, `B2C.plumbOf j` and `B2C.fsN j` each read entry `j` of a
+`fnOf j`, `coreOf j`, `certOf j`, `BytecodeLevel.plumbOf j` and `BytecodeLevel.fsN j` each read entry `j` of a
 list of the program's functions, which the kernel walks from its start, about 30 µs a step. The generated tries
 of `IdxData` hold the same lists by index (`buildT`), which the kernel checks once (`idxFns_eq`, …), and
 `idxSizes` the frame sizes, so the kernel reads an entry in eleven steps. `fnOf_of_idx` and its siblings
@@ -42,8 +42,8 @@ kernel_rfl idxPlumbs_eq : buildT 11 Data.plumbs = idxPlumbs
 /-- The frame sizes as a trie by compiled index. -/
 kernel_lit idxSizes : Trie ℕ := buildT 11 Data.frameSizes
 
-/-- `B2C.fsN c`, read from `idxSizes`. -/
-noncomputable def fsNAt (c : ℕ) : ℕ := bif Nat.beq c 1 then B2C.mainFrame else max 2 ((getF idxSizes c).getD 0)
+/-- `BytecodeLevel.fsN c`, read from `idxSizes`. -/
+noncomputable def fsNAt (c : ℕ) : ℕ := bif Nat.beq c 1 then BytecodeLevel.mainFrame else max 2 ((getF idxSizes c).getD 0)
 
 end
 
@@ -60,10 +60,10 @@ theorem listElementOrDefault_of_trie {α : Type} {L : List α} {t : Trie α} (ht
     (hL : L.length < 2 ^ 11) (n : ℕ) (d : α) : listElementOrDefault L n d = (getF t n).getD d := by
   rw [listElementOrDefault_eq, ← ht, getF_buildT_of_length hL, List.getD_eq_getElem?_getD]
 
-/-- **`fsNAt` is `B2C.fsN`.** -/
-theorem fsNAt_eq (c : ℕ) : fsNAt c = B2C.fsN c := by
+/-- **`fsNAt` is `BytecodeLevel.fsN`.** -/
+theorem fsNAt_eq (c : ℕ) : fsNAt c = BytecodeLevel.fsN c := by
   have h := getF_buildT_of_length (d := 11) (L := Data.frameSizes) (by decide +kernel) c
-  rw [fsNAt, B2C.fsN, fsAt, ← idxSizes_eq, h, List.getD_eq_getElem?_getD]
+  rw [fsNAt, BytecodeLevel.fsN, fsAt, ← idxSizes_eq, h, List.getD_eq_getElem?_getD]
 
 /-- `fnOf j` from its entry in `idxFns`. -/
 theorem fnOf_of_idx {j : ℕ} {f : CompiledFunction} (h : (getF idxFns j).getD default = f) : fnOf j = f :=
@@ -81,12 +81,12 @@ theorem certOf_of_idx {j : ℕ} {C : Check.Cert} (h : (getF idxCerts j).getD def
   rw [← h, ← listElementOrDefault_of_trie idxCerts_eq (by decide +kernel)]
   rfl
 
-/-- `B2C.plumbOf j` from its entry in `idxPlumbs`. -/
-theorem plumbOf_of_idx {j : ℕ} {p : B2C.Plumb} (h : (getF idxPlumbs j).getD {} = p) : B2C.plumbOf j = p :=
+/-- `BytecodeLevel.plumbOf j` from its entry in `idxPlumbs`. -/
+theorem plumbOf_of_idx {j : ℕ} {p : BytecodeLevel.Plumb} (h : (getF idxPlumbs j).getD {} = p) : BytecodeLevel.plumbOf j = p :=
   (listElementOrDefault_of_trie idxPlumbs_eq (by decide +kernel) j {}).trans h
 
-/-- `B2C.fsN j` from `fsNAt j`. -/
-theorem fsN_of_idx {j n : ℕ} (h : fsNAt j = n) : B2C.fsN j = n :=
+/-- `BytecodeLevel.fsN j` from `fsNAt j`. -/
+theorem fsN_of_idx {j n : ℕ} (h : fsNAt j = n) : BytecodeLevel.fsN j = n :=
   (fsNAt_eq j).symm.trans h
 
 end

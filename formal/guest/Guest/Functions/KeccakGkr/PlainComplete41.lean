@@ -19,15 +19,15 @@ As `plain60_complete`, with one scalar `w` waiting, its rate cells the arguments
 (`PlainCellsOk`): the first round's `KECCAK` reads them (`plain_core_sq1`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
-theorem plain41_chk : Fwd.chk 11 (fn% «keccak_plain_rounds__L4_L1»).body = some 130 :=
+theorem plain41_chk : ForwardEval.chk 11 (fn% «keccak_plain_rounds__L4_L1»).body = some 130 :=
   by decide +kernel
 
 theorem plain41_stores : storesOf 11 (fn% «keccak_plain_rounds__L4_L1»).body =
@@ -206,4 +206,4 @@ theorem plain41_complete (rd : Reader) (args rets : List E) (hpc : PlainCellsOk 
     p7, word_256, List.cons_append, List.nil_append]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -27,7 +27,7 @@ reads the share against the verifier.
   (`basis_d`): `residual_prod`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -68,4 +68,4 @@ theorem residual_prod (vals : List E) (x : E) (c inv : ℕ → E) (n : ℕ)
     ring
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

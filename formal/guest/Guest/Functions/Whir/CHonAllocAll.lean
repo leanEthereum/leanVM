@@ -10,7 +10,7 @@ public import Guest.Functions.Whir.CHonAlloc0
 public import Guest.Functions.Whir.CHonAlloc1
 public import Guest.Functions.Whir.CHonAllocRate
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -32,4 +32,4 @@ theorem bodyStatic_all (m ri : ℕ) (hm : m < 11) (hr : ri < 4) : BodyStatic (os
   · exact bodyAllocs_10
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

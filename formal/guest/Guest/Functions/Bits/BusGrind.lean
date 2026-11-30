@@ -28,7 +28,7 @@ is `17 + d` (`busGrindBits_eq`), a deployed `grind_check` (`busGrindBits_mem`).
 `gc_sound` and `gcPre_complete_of`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -135,4 +135,4 @@ theorem bus_grind_check_holds : ∀ d ∈ busGrindDeployed, bus_grind_check_Spec
         rw [bgZero, gcVals_len]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

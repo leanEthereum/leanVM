@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Digest.ChildListDefs
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Guest.Core
 
@@ -20,4 +20,4 @@ theorem ccl_all : ∀ k < 17, cclOk k (coreProgram.getD (idx% «child_claim_list
   interval_cases k <;> decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

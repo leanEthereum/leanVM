@@ -23,10 +23,10 @@ import Guest.StmtsAppend
 valuation).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ theorem l8_complete {rd : Reader} {zeta row : E} {m : ℕ} (hm : 0 < m) (hmb : m
     fun j _ hj => ?_⟩
   -- the iteration at `g^j`
   have hjl : j < pt.length := by omega
-  refine ⟨B1.Val.ofArgs [gen ^ j, gen ^ m, zeta, row, row * gen ^ j, pt[j], zeta * gen ^ j,
+  refine ⟨Functions.Val.ofArgs [gen ^ j, gen ^ m, zeta, row, row * gen ^ j, pt[j], zeta * gen ^ j,
     gen, gen ^ j * gen, gen ^ j * gen + gen ^ m, gen, gen ^ j * gen], ?_, ?_⟩
   · rw [hp]; rfl
   · intro a ha
@@ -94,4 +94,4 @@ theorem l8_complete {rd : Reader} {zeta row : E} {m : ℕ} (hm : 0 < m) (hmb : m
     · rfl
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

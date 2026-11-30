@@ -24,7 +24,7 @@ public import Guest.Functions.Sig.SphincsClimbPops
 * `sPath_complete_pops`: the path pops its levels' children (`climbPops`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -451,4 +451,4 @@ theorem sPath_complete_pops {pad : Nat} {pp a0 : V} {ac : Option E} {bit val : N
     exact FallPops.congr_pops hP (climbPops_congr _ _ height 0 _ hn)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

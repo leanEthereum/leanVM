@@ -66,7 +66,7 @@ list where they agree), and the table's pull form as `push + Σ_b sel_b · Σ_i 
 by the difference (`D`); `vtSideVal_pull` is then the identity of the two sides' values.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon termsEval_append)
@@ -133,7 +133,7 @@ theorem vtSideVal_pull (β : E) (W ev : ℕ → E) :
 
 FTR = """
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables
 """
 
 if __name__ == '__main__':

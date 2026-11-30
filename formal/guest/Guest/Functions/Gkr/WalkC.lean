@@ -25,9 +25,9 @@ nonzero, takes the odd step at an odd depth, takes every step of two levels (`Gk
 reading its words where the last left off, and ends at the last slot, every word read.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -231,4 +231,4 @@ theorem gk_walk {depth : ℕ} {cap0 xs : List E} {r : E × List E × List E} {sF
       by rw [hpl]; omega⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

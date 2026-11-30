@@ -32,9 +32,9 @@ on an honest child by a node popping `childHints` and exact (`verify_sub_complet
 `verify_sub_completeBTSE`: with its `hos` discharged.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -104,8 +104,8 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {s
     CompleteAtDTBR fs cert κ (Whir.openName S.μs) ((S.kids bs sqE).getD 12 noKid pv).Lin
       ((S.kids bs sqE).getD 12 noKid pv).args ((S.kids bs sqE).getD 12 noKid pv).Out
       (fun rd t => vsPos bytecode seed c rd t ∧ t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs) := by
-  have h : CompleteAtDTBR fs cert κ (B1.Whir.openName S.μs) [(S.cW bs, S.xsW), (sqE, expTabAllWords)]
-      (B1.Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
+  have h : CompleteAtDTBR fs cert κ (Functions.Whir.openName S.μs) [(S.cW bs, S.xsW), (sqE, expTabAllWords)]
+      (Functions.Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
         (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt]) (vsOsOut S.μs S.w)
       (fun rd t => OsPopsT S.μs S.rate S.target S.s7.perm S.root S.xsW c.proof.openings S.w rd t ∧
         t.Every (ExactAt coreProgram rd)) (osBosAt fs W.Bnd S.μs) :=
@@ -191,4 +191,4 @@ theorem verify_sub_completeBTSE {bytecode : List K} (hbl : bytecode.length = 2 ^
     fun bs pv ↦ vs_hos_ofE hK.os S hS hvd (by omega) hrf hcons W bs sqE pv
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

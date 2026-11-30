@@ -16,7 +16,7 @@ import Guest.Value.FieldBits
 entered (`1 + g^N ≠ 0`) exactly when `N ≠ 0`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -37,4 +37,4 @@ theorem one_add_gen_pow {N : ℕ} (hN : N + 1 < ordG) : (1 + gen ^ N ≠ 0 ↔ N
     omega
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

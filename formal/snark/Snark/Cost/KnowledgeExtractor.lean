@@ -23,20 +23,20 @@ namespace LeanVM.Cost
 public section
 
 /-- **The extractor's program**: the compiled agreement-set extractor behind its entry. -/
-@[expose] def compiledKnowledgeExtractor : MachineProgram := AS.compiledASExtractor
+@[expose] def compiledKnowledgeExtractor : MachineProgram := AgreementSet.compiledASExtractor
 
 /-- **The program's size is within `leanVmKnowledgeExtractorSizeBound`.** -/
 theorem extractorProgram_size_le :
     compiledKnowledgeExtractor.size ≤ leanVmKnowledgeExtractorSizeBound :=
-  AS.asProgram_size_le.trans (by decide)
+  AgreementSet.asProgram_size_le.trans (by decide)
 
 /-- **The extractor `compiledKnowledgeExtractor` computes is `transcriptExtractor`**: its spec and
 its price within `asBudget`, within the statement's budget (`asBudget_le_statement`). -/
 theorem extractorOf_extractorProgram :
     LeanVM.extractorComputedBy compiledKnowledgeExtractor = transcriptExtractor := by
   funext prog input T proof
-  exact AS.asExtractor_output leanVmKnowledgeExtractorSizeBound extractorProgram_size_le
-    leanVmKnowledgeExtractorBudget Bounds.AS.asBudget_le_statement prog input T proof
+  exact AgreementSet.asExtractor_output leanVmKnowledgeExtractorSizeBound extractorProgram_size_le
+    leanVmKnowledgeExtractorBudget Bounds.AgreementSet.asBudget_le_statement prog input T proof
 end
 
 end LeanVM.Cost

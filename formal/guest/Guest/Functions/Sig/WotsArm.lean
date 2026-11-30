@@ -18,7 +18,7 @@ import Guest.StmtsAppend
 * `armBase_*`: the arms' bases.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -247,4 +247,4 @@ theorem armT_vals {W : WotsT} {B : Nat} (hW : StepShape W B) {slots : Nat → Na
       rcases h with rfl | rfl | rfl <;> assumption
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

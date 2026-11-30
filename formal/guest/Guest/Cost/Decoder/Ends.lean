@@ -33,7 +33,7 @@ decoder through these functions.
 namespace LeanVM.Cost.Decoder
 
 open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Guest.Located
-open LeanVM.Guest.B1 LeanVM.Node
+open LeanVM.Guest.Functions LeanVM.Node
 
 @[expose] public section
 

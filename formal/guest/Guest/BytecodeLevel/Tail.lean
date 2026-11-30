@@ -18,7 +18,7 @@ completeness, sharing and frame checks read them; this module imports none of th
 (`ViewFirewall.lean`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 
@@ -50,4 +50,4 @@ def nextCells (locs : List ℕ) (n : ℕ) (ta : List V) : List ℕ :=
   ta.zipIdx.filterMap fun p ↦ bif Nat.beq (locs.getD p.1.idx 0) (n + (2 + p.2)) then some (n + (2 + p.2)) else none
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

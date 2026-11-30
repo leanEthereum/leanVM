@@ -24,7 +24,7 @@ memory, the weights and shares by the tables in memory, the rest by its definiti
 products are the bits' eq weight and `g`-power product (`bt_reindex`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -357,4 +357,4 @@ theorem block_selector_tab_complete_holds : block_selector_tab_complete_Spec := 
       rw [v1, v2, h1, h2]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

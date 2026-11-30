@@ -35,9 +35,9 @@ out-of-domain claim's chain seeded with the next power.
 `termT` is the body (`termFound`, by kernel evaluation in `Terminal/Body`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -215,4 +215,4 @@ def termT : List Stmt :=
     termTailT termClaims.2.1 termClaims.2.2.1 termClaims.2.2.2
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

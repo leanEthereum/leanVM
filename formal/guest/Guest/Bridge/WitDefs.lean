@@ -74,7 +74,7 @@ noncomputable def witChk (X : AlignCtx) (n : ℕ) (body : List Stmt) : Bool :=
   X.seq fun X ↦ blockAll (witAtomOk X n) body
 
 /-- **Compiled function `j`'s witness hints pass the data check.** -/
-def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (B2C.fsN j) (coreOf j).body = true
+def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (BytecodeLevel.fsN j) (coreOf j).body = true
 
 end
 
@@ -82,10 +82,10 @@ public section
 
 /-- **A function's witness check from its pack's**, by its code, core IR, certificate, plumbing,
 tables and frame size. -/
-theorem witJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : B2C.Plumb}
+theorem witJ_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb}
     {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {main : Bool}
-    {n : ℕ} (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
-    (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main) (hn : B2C.fsN j = n)
+    {n : ℕ} (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
+    (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main) (hn : BytecodeLevel.fsN j = n)
     (h : witChk (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
       n cf.body = true) : WitJ j := by
   simp only [Prod.mk.injEq] at ht

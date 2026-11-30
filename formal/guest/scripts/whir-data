@@ -66,13 +66,13 @@ HDR = """/-
 module
 
 {imports}
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 """
-FTR = "\nend\nend LeanVM.Guest.B1.Whir\n"
+FTR = "\nend\nend LeanVM.Guest.Functions.Whir\n"
 
 
 def fn_import(key):

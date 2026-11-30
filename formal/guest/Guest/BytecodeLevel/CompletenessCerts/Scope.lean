@@ -23,7 +23,7 @@ statements runs. A running statement's own events (an atom's, a call's) are the 
 (`runs_ev`). `scope_body` and `scope_ev` state both for a function's body whose path returns.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Local
 
@@ -353,4 +353,4 @@ theorem scope_call {f : FnId} {args rets : List V} (hf : Fine body) (hw : walk Ï
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

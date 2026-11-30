@@ -22,9 +22,9 @@ before and after, the scale, `β` and the product of the coordinates, at the cal
 call's arguments and returns (`osResCallsL`) and the calls' values (`resCV`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -510,4 +510,4 @@ theorem osResiduals_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls 
     rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

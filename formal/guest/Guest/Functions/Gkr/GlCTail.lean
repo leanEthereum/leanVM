@@ -24,11 +24,11 @@ equations (`GoodS` with no stores; the stores' equations are not asked):
 * `glct_next`: the next slot stored.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -315,4 +315,4 @@ theorem glct_next {cw : ℕ} (hcw : cw < 64)
     exact s29
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

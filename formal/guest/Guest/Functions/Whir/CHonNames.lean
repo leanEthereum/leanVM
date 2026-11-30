@@ -19,9 +19,9 @@ the helpers it dispatches into (`level_positions`, `level_queries`, `level_resid
 `Whir/CHonNames{0..3}.lean` decide it for the 11 arms at each rate.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -43,4 +43,4 @@ instance (c : OsCfg) : Decidable (HonNames c) := by
   unfold HonNames; dsimp only; infer_instance
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

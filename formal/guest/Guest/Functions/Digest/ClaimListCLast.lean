@@ -19,17 +19,17 @@ public import Guest.Data.NameStrings
 
 `claimLast_complete`: from a state at `sp` after whole blocks `pre` and `4k` cells at
 `blk`, `claim_list_last__L{k}` returns the digest of `pre ++` the cells: its evaluated valuation
-(`Fwd.ev`) loads them, every atom holds (`Fwd.atoms_holds`), and soundness (`claimLast_sound`)
+(`ForwardEval.ev`) loads them, every atom holds (`ForwardEval.atoms_holds`), and soundness (`claimLast_sound`)
 names the returns. `grp_block`: a frame loop's block (`m` claims) at the counter `x` holds when
 the state after `pre` is at `chain · x^13`, the `4m` cells at `entries · x^(4m)`, and the state
 after them at offset `13` (its stores, `chain_whole` on the block without them, `check_filter`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -98,7 +98,7 @@ theorem claimLast_complete {k : ℕ} (hk : k < 17) {sp blk : E} {n : ℕ} {pre :
     obtain ⟨⟨⟨-, -⟩, hl1⟩, hst⟩ := hok
     have hneeds := hcok
     let args : List E := [sp, blk]
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
     obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
     rw [show args.length = 2 from rfl, hS0, ← hσ] at hgs
     have hbody := splitBody_eq hsb
@@ -197,7 +197,7 @@ theorem grp_block {j : ℕ} {f : FnId} {m c0 st0 ep nb : ℕ}
     hcok
   have heqA' := atomsEqbL_sound heqA
   let args : List E := [x, N, chain, entries]
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body) := ⟨_, rfl⟩
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
   rw [show args.length = 4 from rfl, ← hσ] at hgs
   have hg : ∀ a ∈ A, Good rd S (fun _ => 0) σ a := fun a ha =>
@@ -310,4 +310,4 @@ theorem tail_pure : coreProgram.PureIn (fn_idx% «claim_list_tail» :: clNames) 
   Tables.pureIn_of_pureInB (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

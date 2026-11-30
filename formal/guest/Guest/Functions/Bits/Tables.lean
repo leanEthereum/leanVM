@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.Tables
 
-  B1 for `exponent_tables`: the read-only exponent table.
+  The function level for `exponent_tables`: the read-only exponent table.
 -/
 
 module
@@ -33,7 +33,7 @@ decided by the kernel over `etListK`, which computes them as the source does, on
   `expTabAll_iff`: with `ExpWinTab`, the `expTabN` words `expTabAllWords`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -280,7 +280,7 @@ theorem expTables_iff_words (rd : Reader) (q : E) :
 def expTabWord (o : ℕ) : E := if o < 236 then expTableWords.getD o 0 else eOfNat (o - 236)
 
 /-- **The table's size**: its `236` words and the bit windows (`WIN_TAB_AT + WIN_TAB_LEN`), what `main`'s proofs
-restate as `lit% B1.expTabN`. -/
+restate as `lit% Functions.expTabN`. -/
 def expTabN : ℕ := guest_const% WIN_TAB_AT + guest_const% WIN_TAB_LEN
 
 /-- The whole table's `expTabN` honest words. -/
@@ -396,4 +396,4 @@ theorem exponent_tables_holds : exponent_tables_Spec := by
     · exact ⟨by rw [Nat.add_sub_cancel], hl t ht⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -10,7 +10,7 @@ public import Guest.Functions.Sig.SpWotsLinks
 -- Read by the pieces; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
 public import Guest.Pack.sp_wots.Core
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 public section
 
@@ -24,4 +24,4 @@ theorem sp_piece_3 : spPiece 3 = true :=
   spPiece_of (by kernel_rfl) (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

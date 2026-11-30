@@ -117,12 +117,12 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
   have hE := htr.track.ents e List.mem_cons_self
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   obtain ⟨hI, j, bufs, kids, vs, hj, hIt, -⟩ := (htr.frames hr.name hHon hHX.covers) e List.mem_cons_self
-  obtain ⟨i0, rfl, -, -, -, -, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, -, -, -, -, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hA2 : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   -- the frame within `2^κ`
-  have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+  have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
     honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-  have htot := le_two_pow_logMem (r.T.total B2C.fs)
+  have htot := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
   have hfpe : e.I.fp = s.fp := htr.linked.top.1
   -- the hints at the pc are the function's
   obtain ⟨-, hat⟩ := htr.linked.top
@@ -134,7 +134,7 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
     rw [hh, hintsAtOff, advAl_alignA _ _ hE.find off ins hins]
     rw [hpc]
     rfl
-  have hcells : ∀ h ∈ (C.hints[s.pc]?).getD [], hintCellsOk (B2C.fsN (i0 + 1)) h = true := by
+  have hcells : ∀ h ∈ (C.hints[s.pc]?).getD [], hintCellsOk (BytecodeLevel.fsN (i0 + 1)) h = true := by
     intro h hmem
     rw [hhs, hintsAtOff] at hmem
     cases hlk : (alignA e.I.t.name).d.2.2.lookup ((alignA e.I.t.name).X.entry + off) with
@@ -156,7 +156,7 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
       ((C.hints[s.pc]?).getD []).drop (i + 1) := by
     conv_lhs => rw [← List.take_append_drop i ((C.hints[s.pc]?).getD [])]
     rw [List.drop_eq_getElem_cons (List.getElem?_eq_some_iff.mp hi).1, (List.getElem?_eq_some_iff.mp hi).2]
-  refine usedOk_of (fs := B2C.fsN (i0 + 1)) (hcells h hmem) (by rw [hfx.fp, ← hfpe, ← hfs]; unfold Ref.κ; omega)
+  refine usedOk_of (fs := BytecodeLevel.fsN (i0 + 1)) (hcells h hmem) (by rw [hfx.fp, ← hfpe, ← hfs]; unfold Ref.κ; omega)
     ?_ ?_
   · cases ha : isAllocHint h
     · cases hw : isWitnessHint h

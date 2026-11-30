@@ -8,6 +8,6 @@ _WORDS = (lean_def_at('Functions/Terminal/TermCompleteB.lean', 'termRswChain')
 RATIO_WORDS = {'ring_switch_weight': lambda C, n: C.fs(n) + _WORDS}
 RATIOV = {'ring_switch_weight': (3, 'Vrsw')}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

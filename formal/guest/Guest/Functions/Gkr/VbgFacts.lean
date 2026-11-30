@@ -15,11 +15,11 @@ import Guest.ValRef
 import Guest.Data.ValNames.«verify_bus_gkr»
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -53,4 +53,4 @@ theorem vbg_iteOk : vbgPre.all iteOk = true := by decide +kernel
 theorem vbg_callOk : vbgPre.all (callOk vbgKidS) = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

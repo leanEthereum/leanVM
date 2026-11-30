@@ -22,7 +22,7 @@ public import Guest.Data.NameStrings
 
 At an honest frame (`TopAt`) the frame's function is `certify_placement`, an instance whose body
 holds at its valuation (`Res.holds_of_valid`) and whose `g_squares` is the exponent tables
-(`(certify_placement, 1, .tab)` in `Res.carried`, `carryQ_all`). B1's decomposition of the body
+(`(certify_placement, 1, .tab)` in `Res.carried`, `carryQ_all`). The function level's decomposition of the body
 (`holds_cpGroup`, `CpFacts`) then gives (`cp_keys`): each group's key word, `g^(κ·247)` over
 `INV_GEN^c₀`, nonzero, stored at `group_key[g^gi]`; each rank's group `g^(π r)`, `π r < 9`, read
 from `group_order[g^r]`, and its key the word at `group_key[g^(π r)]`, each key `g^(e+1)` times
@@ -36,9 +36,9 @@ nine groups, onto (`cp_onto`), which the core route's `cpPerm` family reads (`En
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (alignA)
-open LeanVM.Guest.B1.Tables
+open LeanVM.Guest.Functions.Tables
 open LeanVM.Guest.Value (gen_pow_ne_zero)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -51,7 +51,7 @@ public section
 exponent tables at `g_squares`: each group's key word nonzero at `group_key[g^gi]`, each rank's
 facts, and each rank's group read from `group_order[g^r]`. -/
 theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel} {σ : Core.Val} {kret : List E → Prop}
-    (hpre : Stmt.HoldsList C Lm.read σ cpPre True kret) (ht : B1.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
+    (hpre : Stmt.HoldsList C Lm.read σ cpPre True kret) (ht : Functions.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
     (∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K) ∧ (∀ r < 9, CpFacts Lm.read σ r) ∧
       ∀ r < 9, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n (cpRB r))) := by
   simp only [cpPre, holdsList_append,
@@ -63,12 +63,12 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel}
   obtain ⟨-, hgroups, l138, c139, rc138, m143, l144, c145, m146, l145, m147, l148, hranks, -⟩ := hpre
   have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 247)) := fun k hk ↦ by
     have := ht.2.2.1 k hk
-    simpa only [B1.rankKeysAt, B1.rankStride] using this
+    simpa only [Functions.rankKeysAt, Functions.rankStride] using this
   refine ⟨fun gi hgi ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
   · obtain ⟨-, hq, hrc, hload, hkey, hkeyL, -⟩ := holds_cpGroup hgi (hgroups gi hgi)
     obtain ⟨x, hx, ex⟩ := cp_rc34 hμ Lm hq hrc
-    rw [ex, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hload
-    have e5 := LeanVM.Guest.B1.loadHolds_unique hload (by rw [add_comm]; exact hrk x hx)
+    rw [ex, LeanVM.Guest.Functions.loadHolds_mul_gen_pow] at hload
+    have e5 := LeanVM.Guest.Functions.loadHolds_unique hload (by rw [add_comm]; exact hrk x hx)
     refine ⟨_, ?_, hkeyL⟩
     rw [hkey, e5]
     intro h0
@@ -80,8 +80,8 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {C : CallRel}
     · unfold CpFacts
       simp only [cpRB, cpRK, cpRP, cpRT, ↓reduceIte, Nat.mul_zero, Nat.add_zero]
       refine ⟨cp_rc9 hμ Lm c139 rc138, by rw [← m143]; exact l144, by rw [← m146]; exact l145,
-        ⟨_, by rw [← m147]; exact l148, by rw [c145, LeanVM.Guest.B1.word_one, one_mul]⟩,
-        fun _ ↦ by rw [c145, LeanVM.Guest.B1.word_one], fun h ↦ absurd h (by omega),
+        ⟨_, by rw [← m147]; exact l148, by rw [c145, LeanVM.Guest.Functions.word_one, one_mul]⟩,
+        fun _ ↦ by rw [c145, LeanVM.Guest.Functions.word_one], fun h ↦ absurd h (by omega),
         fun h ↦ absurd h (by omega)⟩
     · obtain ⟨r', rfl⟩ : ∃ r', r = r' + 1 := ⟨r - 1, by omega⟩
       exact cpFacts_succ hμ Lm (hranks r' (by omega))
@@ -136,8 +136,8 @@ theorem cp_onto {rd : Reader} {σ : Core.Val}
   obtain ⟨Kf, hKf⟩ := tb_exists_fun_of_forall (n := 9) hK
   have hkey : ∀ r < 9, σ (.n (cpRK r)) = Kf (π r) := fun r hr ↦ by
     have := (hf r hr).2.1
-    rw [(hπ r hr).2, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at this
-    exact LeanVM.Guest.B1.loadHolds_unique this (hKf _ (hπ r hr).1).2
+    rw [(hπ r hr).2, LeanVM.Guest.Functions.loadHolds_mul_gen_pow, Nat.add_zero] at this
+    exact LeanVM.Guest.Functions.loadHolds_unique this (hKf _ (hπ r hr).1).2
   have hdist := cp_distinct (k := fun r ↦ σ (.n (cpRK r)))
     (fun r hr ↦ by rw [hkey r hr]; exact (hKf _ (hπ r hr).1).1)
     (fun r hr ↦ by
@@ -159,15 +159,15 @@ theorem nzVal_cp155 : NzVal fn_idx% «certify_placement» (.n (val% «certify_pl
   obtain ⟨fn, hfn, hps, hbody⟩ := cpFound
   obtain ⟨-, hb⟩ := LeanVM.Guest.Res.holds_of_valid LeanVM.Guest.Res.fs_pos hv hfn
   rw [hbody, holdsList_append, holdsList_noRet _ cpPre_noRet] at hb
-  have htab : B1.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
+  have htab : Functions.ExpTables r.img.read (σ (.n (val% «certify_placement» "g_squares"))) :=
     (carryQ_all hr I hI _ σ bufs kids hIt fn hfn (fn_idx% «certify_placement», 1, .tab) (by decide) rfl (.n (val% «certify_placement» "g_squares"))
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
   have eK : cpRK 1 = 155 := rfl
-  rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
+  rw [eK, hg, LeanVM.Guest.Functions.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
-  rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]
+  rw [LeanVM.Guest.Functions.loadHolds_unique hld hKl]
   exact hK0
 
 end

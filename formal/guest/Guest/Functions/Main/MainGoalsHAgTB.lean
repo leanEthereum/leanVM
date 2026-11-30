@@ -14,12 +14,12 @@ public import Guest.Batch.Node
 public import Guest.AcceptableChild
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteAtD Returns bufL)
+open LeanVM.Guest.Functions (CompleteAtDT CompleteAtDTB CompleteAtDTBR CompleteAtD Returns bufL)
 
 @[expose] public section
 
@@ -67,4 +67,4 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
   exact this.lowMono (by norm_num)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

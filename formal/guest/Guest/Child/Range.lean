@@ -33,7 +33,7 @@ program it refines, so the deferring program's are among the verifier's.
 namespace LeanVM.Guest.Child
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.VerifySub
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.VerifySub
 
 @[expose] public section
 
@@ -316,8 +316,8 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
 /-! ## The verifier program -/
 
 theorem noCommit_busRest_computed (L : Layout) (weights : List E) (beta : E) (point tv : List E) :
-    NoCommit (LeanVM.Guest.B1.Tables.busRest computedBytecodeValue L weights beta point tv) := by
-  unfold LeanVM.Guest.B1.Tables.busRest
+    NoCommit (LeanVM.Guest.Functions.Tables.busRest computedBytecodeValue L weights beta point tv) := by
+  unfold LeanVM.Guest.Functions.Tables.busRest
   simp only [computedBytecodeValue, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_

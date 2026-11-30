@@ -21,7 +21,7 @@ public import Guest.Functions.Sig.SpWotsLinks5
 `SpWotsLinks5` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -67,4 +67,4 @@ theorem sp_wots_sem_iff {C : CallRel} {rd : Reader} (args rets : List E) :
     (flatten_cutAt _ _).symm sp_pieces args rets
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

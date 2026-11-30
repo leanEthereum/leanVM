@@ -18,7 +18,7 @@ slot the root-most layer writes, of `L = 2 - sh`, its point in row `1` at `pts`,
 `gkrPairs n` to the slot of `L = 2n + 2 - sh`, its point in row `n + 1`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -53,4 +53,4 @@ theorem ly_chain {rd : Reader} {layers pts : E} {sh m : ℕ} (hsh2 : sh < 2)
       exact hslot'
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

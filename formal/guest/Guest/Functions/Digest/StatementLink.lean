@@ -21,7 +21,7 @@ elaborated (`sd_map%`, the inference `infer`'s walk). Unverified: a wrong entry 
 check fail.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -49,4 +49,4 @@ noncomputable def sdMap : Map SdName := sd_map%
 theorem sd_linked : sdMap.check Fn.«statement_digest».core sdRef = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

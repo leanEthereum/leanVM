@@ -64,7 +64,7 @@ noncomputable def treeSizes (A : FnId → FnAl) (e : Ent) (off : ℕ) : List ℕ
     | some h =>
       if isBuf F.X h then e.I.t.bufs.getD (nbAt F.X F.d off + ((hs.take i).filter (isBuf F.X)).length) 0
       else if isFrame F.X h then
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0
       else 0
     | none => 0
 
@@ -107,7 +107,7 @@ def CurArith (A : FnId → FnAl) : Prop :=
         cursorAt A e (pc - entOf A e.I.t.name) + (treeSizes A e (pc - entOf A e.I.t.name)).sum ∧
       ChainA A (memOf r.img) (e' :: st') ∧ NcTop A e' (pc' - entOf A e'.I.t.name) ∧
       ∃ off, pc = entOf A e.I.t.name + off ∧
-        StepOff coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) r.img A e off st pc' fp' (e' :: st')
+        StepOff coreProgram (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) r.img A e off st pc' fp' (e' :: st')
 
 end
 
@@ -173,7 +173,7 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
 /-! ## `main`'s entry -/
 
 /-- **The root's block is `main`'s frame.** -/
-theorem block_main {r : Ref} (hr : r.Ok) : r.T.block B2C.fs coreProgram.loop = r.adv.mainFrame := by
+theorem block_main {r : Ref} (hr : r.Ok) : r.T.block BytecodeLevel.fs coreProgram.loop = r.adv.mainFrame := by
   obtain ⟨rd, hH, -⟩ := hr.honest
   have hv := hH.valid
   have hn := hr.name
@@ -181,8 +181,8 @@ theorem block_main {r : Ref} (hr : r.Ok) : r.T.block B2C.fs coreProgram.loop = r
   · rw [hT] at hn
     simp only [Tree.name] at hn
     subst hn
-    rw [Tree.block, ite_eq_right (by rw [B2C.main_not_loop]; decide), Nat.add_zero, B2C.fs_main]
-    show B2C.mainFrame = Data.adviceMainFrame
+    rw [Tree.block, ite_eq_right (by rw [BytecodeLevel.main_not_loop]; decide), Nat.add_zero, BytecodeLevel.fs_main]
+    show BytecodeLevel.mainFrame = Data.adviceMainFrame
     decide
   · rw [hT] at hv; exact hv.elim
 
@@ -194,9 +194,9 @@ theorem refTrack_mainA {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram
       ChainA A (memOf r.img) [e] ∧ NcTop A e (mainEntry - entOf A e.I.t.name) ∧ e.I.t = r.T ∧ e.nc = 0 ∧
       mainEntry - entOf A e.I.t.name = 0 := by
   obtain ⟨rd, hH, -⟩ := hr.honest
-  obtain ⟨I, rest, he, hIt, hfp, hcur, -⟩ := head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H)
-    r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr
-  have hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T := by
+  obtain ⟨I, rest, he, hIt, hfp, hcur, -⟩ := head_insts (fs := BytecodeLevel.fs) (lp := coreProgram.loop) (H := BytecodeLevel.H)
+    r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr
+  have hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
     rw [honestInsts, he]; exact List.mem_cons_self
   have hv := hH.valid
   rw [← hIt] at hv
@@ -226,7 +226,7 @@ theorem refTrack_mainA {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram
   have hpe : pendAt (A I.t.name).X (A I.t.name).code (A I.t.name).d 0 = false := by
     unfold pendAt pendIn
     simp
-  show I.curAt B2C.fs coreProgram.loop (nbAt (A I.t.name).X (A I.t.name).d 0) (calls ([] : List Ev)).length +
+  show I.curAt BytecodeLevel.fs coreProgram.loop (nbAt (A I.t.name).X (A I.t.name).d 0) (calls ([] : List Ev)).length +
     (bif pendAt (A I.t.name).X (A I.t.name).code (A I.t.name).d 0 then _ else 0) = _
   rw [hnb, hpe, Inst.curAt, hcur, ← block_main hr]
   simp [calls]

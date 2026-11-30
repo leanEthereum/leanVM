@@ -13,9 +13,9 @@ import Guest.ValRef
 import Guest.Data.ValNames.«da_vector»
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -36,7 +36,7 @@ def vecLoads : List (V × ℕ) :=
 
 /-- **`da_vector`'s block, its shape.** -/
 noncomputable def vecCOk : Bool :=
-  vecP.all Core.Stmt.flat && vecP.all noDispatch && vecP.all B1.notIteB &&
+  vecP.all Core.Stmt.flat && vecP.all noDispatch && vecP.all Functions.notIteB &&
   decide (vecP.filterMap Stmt.addrS = []) &&
   decide (vecP.filterMap Stmt.allocSz = [(.n (val% «da_vector» "zs"), .inl 14), (.n (val% «da_vector» "above_top"), .inl 14)]) &&
   decide (vecP.filterMap Main.Stmt.callS = vecCalls) && decide (vecP.filterMap Stmt.loadS = vecLoads)
@@ -45,4 +45,4 @@ set_option maxRecDepth 100000 in
 theorem vec_cok : vecCOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

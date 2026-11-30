@@ -13,7 +13,7 @@ public import Guest.Functions.KeccakGkr.FormT
 public import Pcs.Whir.Complete.Tables
 public import Snark.EndToEnd.Claims
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Whir.Complete Finset
@@ -84,4 +84,4 @@ theorem multilinearEval_eqAt (t p : List E) (ht : t.length = 16) (hp : p.length 
   ring
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

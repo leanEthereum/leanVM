@@ -1,7 +1,7 @@
 /-
   Guest.Functions.KeccakGkr.InterfaceP
 
-  B1 of the Keccak GKR reduction: the guest's records of a claim and of a round, the meanings of
+  The function level of the Keccak GKR reduction: the guest's records of a claim and of a round, the meanings of
   `keccak_plain_rounds`, `keccak_layer` and `verify_keccak`, and the statements that their core
   IR computes them.
 -/
@@ -61,9 +61,9 @@ is stated):
   the input opening's point at `z_vals·g^39` (`QKECCAK_VARS_CAP`), the slices at `slices`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -247,4 +247,4 @@ def verify_keccak_SpecP (P : Program) (rd : Reader) : Prop :=
     P.Rel rd fn_idx% «verify_keccak» args rets → MeaningVerifyKeccak rd args rets
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

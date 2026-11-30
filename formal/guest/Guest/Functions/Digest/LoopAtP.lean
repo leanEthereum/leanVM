@@ -20,7 +20,7 @@ public import Guest.Budget.BoundedL
 # Loops of atoms, placed with their pops
 
 * `blockPops rd σ ss`: a block of atoms' entries at `σ` (its skeleton spliced, `Main.spliceS`);
-* `blockPops_wit`: on a valuation evaluated by `Fwd`, a block whose witness hints are `L`'s stack hints pops their
+* `blockPops_wit`: on a valuation evaluated by `ForwardEval`, a block whose witness hints are `L`'s stack hints pops their
   oracle's words;
 * `LoopBlockInP … bp`: at the counter `g^k`, on every memory defined below `2^κ` holding the caller's words `Lin`,
   some valuation of the block holds, its loads read `Lin` (its range checks reading below `2^κ` are no loads) and
@@ -31,15 +31,15 @@ public import Guest.Budget.BoundedL
   within one frame per iteration and the tail of the call not entered at the end.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
+open LeanVM.Guest.Functions (LowDef CompleteAtD CompleteAtDTBR CompleteAtLR completeAtLR_tail Returns DisjL Within
   disj_append within_append)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append spliceS)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append spliceS)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds)
 
 @[expose] public section
 
@@ -94,7 +94,7 @@ theorem splice_atoms_call {rd : Reader} {σ : Val} {pre : List Stmt} (hA : pre.a
 /-- **The witness hints of an evaluated block**: on a valuation good for an oracle `w`, a block of atoms whose
 skeleton is `L`'s stack hints pops their oracle's words. -/
 theorem blockPops_wit {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre : List Stmt}
-    (hg : ∀ a ∈ atomsIn pre, Fwd.Good rd S w σ a) {L : List (String × List V)}
+    (hg : ∀ a ∈ atomsIn pre, ForwardEval.Good rd S w σ a) {L : List (String × List V)}
     (hL : pre.filterMap Main.Stmt.popS = L.map fun x => some (x.1, .stack x.2)) :
     blockPops rd σ pre = L.map fun x => (x.1, x.2.map fun v => w v.idx) := by
   have hm : ∀ x ∈ L, ∀ v ∈ x.2, σ v = w v.idx := by
@@ -130,7 +130,7 @@ the caller's words and it pops `bp`. -/
 def LoopBlockInP (κ : ℕ) (fn : Fn) (Lin : Layout) (k : ℕ) (N : E) (rest : List E) (bp : List Pop) : Prop :=
   ∀ rd, LowDef κ rd → MemL rd Lin → ∃ σ : Val, fn.params.map σ = gen ^ k :: N :: rest ∧
     (∀ a ∈ atomsIn (loopPre fn), a.Holds rd σ) ∧
-    (∀ q ∈ (loopPre fn).filterMap B1.Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
+    (∀ q ∈ (loopPre fn).filterMap Functions.Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
       RegionL Lin i) ∧
     blockPops rd σ (loopPre fn) = bp
 
@@ -282,8 +282,8 @@ theorem loopA_stepAtP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
         (by rw [hal]; exact ⟨rfl, fun _ h => h⟩)
         (fun i hi => Or.inl hi)
         (fun A hA' => by
-          rw [B1.loadAddrs_straight σ _ hstr, List.filterMap_append] at hA'
-          simp only [List.filterMap_cons, List.filterMap_nil, B1.Stmt.loadS, List.append_nil,
+          rw [Functions.loadAddrs_straight σ _ hstr, List.filterMap_append] at hA'
+          simp only [List.filterMap_cons, List.filterMap_nil, Functions.Stmt.loadS, List.append_nil,
             List.mem_map] at hA'
           obtain ⟨q, hq, rfl⟩ := hA'
           obtain ⟨i, hi, hr⟩ := hload q hq
@@ -332,4 +332,4 @@ theorem loopA_completeAtBP {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some
   exact (key t k rfl).toDTBR
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

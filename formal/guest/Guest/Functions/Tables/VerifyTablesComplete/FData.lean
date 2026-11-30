@@ -26,7 +26,7 @@ import Guest.Data.ValNames.«verify_tables»
 by `scripts/b1c-vt/genfdata.py`). `noStoreB p`: no store goes through the pointer `.n p`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -93,4 +93,4 @@ theorem vtF_noStore : noStoreB 13 = true ∧ noStoreB 2335 = true ∧
 theorem vtF_loadsBelow : loadsBelow [(13, 16), (2335, 153)] = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

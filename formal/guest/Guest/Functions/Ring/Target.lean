@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Ring.Target
 
-  B1 of `ring_switch_target`: its core IR computes the statement's `ringTarget`.
+  The function level of `ring_switch_target`: its core IR computes the statement's `ringTarget`.
 -/
 
 module
@@ -31,9 +31,9 @@ raises it to `2^(8p)` by `8p` squarings, scales it by `f_p = map_challenges[p]`,
 multiplies by `x^63`: `guest_target_eq`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -499,4 +499,4 @@ theorem ring_switch_target_holds : ring_switch_target_Spec := by
     rw [this, Finset.sum_range, ← Finset.sum_congr rfl fun p _ ↦ by rw [himg p]]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

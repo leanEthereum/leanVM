@@ -62,7 +62,7 @@ open(f, 'w').write(f"""/-
 
 module
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -76,5 +76,5 @@ def vtFTags : List (Nat × Nat) :=
 
 end
 
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables
 """)

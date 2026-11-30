@@ -25,7 +25,7 @@ import Guest.Data.ValNames.«verify_sig_lean_sphincs»
   end.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -251,4 +251,4 @@ theorem sFromBytes_complete (hm : MemOK rd 256) {bb : E} (hbb : ByteBits rd bb) 
     rwa [show b + 6 + 4 + 9 * k = fbPtr b (k + 1) by simp [fbPtr]; ring] at this
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

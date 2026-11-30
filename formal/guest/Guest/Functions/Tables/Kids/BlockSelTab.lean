@@ -21,7 +21,7 @@ then the eq weight at `eq_tab·g^u` (offset `32k + 2^w - 2`) and the share at `g
 lie in `R`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -124,4 +124,4 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
     cases s <;> simp_all [noCallSB, Stmt.callSF, Main.Stmt.callS]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

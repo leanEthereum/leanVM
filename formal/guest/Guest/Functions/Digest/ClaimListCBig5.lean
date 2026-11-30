@@ -11,9 +11,9 @@ public import Guest.Functions.Digest.ClaimListCBigDefs
 import Guest.ValRef
 import Guest.Data.ValNames.«claim_list_chain_loop0»
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -24,4 +24,4 @@ theorem big_c5 : (stLoadsOk bigF (.n (val% «claim_list_chain_loop0» "st")) (gr
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

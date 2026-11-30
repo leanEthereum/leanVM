@@ -18,7 +18,7 @@ The definitions of `vbgBound` (`VbgB`'s `verify_bus_gkr_completeAtTB` proves it)
 completeness chain so that the budget can cite them: `vbgSizes` (the buffers) and `vbgBound`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -37,4 +37,4 @@ noncomputable def vbgBound (fs : FnId → ℕ) (KL K8 depth : ℕ) : ℕ :=
     ([KL, depth * K8 + fs fn_idx% «verify_bus_gkr_loop0»].sum + ifFrames fs vbgPre)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

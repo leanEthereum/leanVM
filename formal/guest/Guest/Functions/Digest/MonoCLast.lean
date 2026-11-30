@@ -21,20 +21,20 @@ public import Guest.Data.NameStrings
 claims, or `child_claim_list_mono_loop1`, 17), from the record at `chain · x^15` (the state after
 whole blocks `pre`, the pointers at `mStart o s`), `m` honest claims (`MRec`, slots
 `o (s + j)` strictly increasing) and the next record at offset `15` (the state after their cells,
-the pointers at `mStart o (s + m)`): the body's evaluated valuation (`Fwd.ev`, the gaps
+the pointers at `mStart o (s + m)`): the body's evaluated valuation (`ForwardEval.ev`, the gaps
 `mGap o` hinted) holds its atoms, and every load reads the record's thirty words, a claim's
 coverage slot or a claim's cells. Soundness's `monoOk` gives the chain's check, `mcOk` the rest.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Memory (atomUnplaced)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Da (limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -101,7 +101,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     (h29 : LoadHolds rd (chain * x ^ 15) 29 (entries * gen ^ (4 * mStart o (s + m)))) :
     ∃ σ : Val, (coreProgram.getD j default).params.map σ = [x, N, chain, mark] ∧
       (∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)), a.Holds rd σ) ∧
-      (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap B1.Stmt.loadS,
+      (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap Functions.Stmt.loadS,
         (∃ c < 30, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (chP + 15 * xj + c)) ∨
         (∃ i < m, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + o (s + i))) ∨
         (∃ i < m, ∃ c < 4,
@@ -120,7 +120,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
   have heqA' := atomsEqbL_sound heqA
   let args : List E := [x, N, chain, mark]
   let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 13) / 10)
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
   have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
   obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
   rw [show args.length = 4 from rfl, ← hσ] at hgs
@@ -267,7 +267,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
     rename_i a
     cases a with
     | load d p off =>
-      simp only [B1.Stmt.loadS, Option.some.injEq] at hsq
+      simp only [Functions.Stmt.loadS, Option.some.injEq] at hsq
       subst hsq
       have ha : Atom.load d p off ∈ A := by have := cl_mem_atoms hs; rwa [heqA'] at this
       have hedgeA : mRecLd 10 (mOuts m st0 A) (14 + 10 * m) (16 + 10 * m) (.load d p off) = true →
@@ -295,7 +295,7 @@ theorem mono_core {j : ℕ} {f : FnId} {m p0 st0 cw ew nb : ℕ}
       · rcases htl _ h with h' | h'
         · exact absurd h' (by simp [needsSide])
         · exact Or.inl (hedgeA h')
-    | _ => simp [B1.Stmt.loadS] at hsq
+    | _ => simp [Functions.Stmt.loadS] at hsq
 
 /-! ## The two frame loops -/
 
@@ -354,4 +354,4 @@ theorem mc136_ok : mcOk (coreProgram.getD idx% «child_claim_list_mono_loop0» d
     rwa [mcWin, ← mono136Atoms_eq] at h
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

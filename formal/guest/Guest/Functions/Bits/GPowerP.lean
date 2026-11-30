@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.GPowerP
 
-  B1 for `g_power_of_word`, for any program that finds it: an integer word below `2^6` raised to
+  The function level for `g_power_of_word`, for any program that finds it: an integer word below `2^6` raised to
   its g-power. It reads `g_power_of_word`'s core module only.
 -/
 
@@ -24,7 +24,7 @@ condition `vc` computes). `g_power_of_word_holdsP` holds for any program that fi
 (`Finds`); `GPower.lean` instantiates it at `coreProgram`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -73,4 +73,4 @@ theorem g_power_of_word_holdsP (P : Program) [Finds P fn_idx% Â«g_power_of_wordÂ
       simp [Finset.prod_range_succ]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

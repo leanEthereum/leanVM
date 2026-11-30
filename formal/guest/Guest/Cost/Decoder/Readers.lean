@@ -11,7 +11,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # The guest decoder's compiled chain: the cell readers, the seed and the statement
 
-`B1.Main`'s readers of `main`'s frame and the memory, compiled bottom-up, each a function of its
+`Functions.Main`'s readers of `main`'s frame and the memory, compiled bottom-up, each a function of its
 own, under the statement's encodings of their values (`Guest/Statement/LeanVmGuest.lean`):
 
 * the cells' digests and claims: `digestOfCells`, `deferOfCells`, `fixedOfCells`, and a
@@ -28,7 +28,7 @@ the logarithm's tables `D` a value: the decoder's top level supplies them.
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Functions LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -90,7 +90,7 @@ three limbs (three exponentiations); here the power is taken once, in `K`:
   (one multiplication per slot; `xmssRun_eq`). -/
 
 open LeanVM.Guest.Core LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Digest LeanVM.Node
 
 /-- `p · x`, `x ∈ K`, limb by limb. -/
 def mulK (p : E) (x : K) : E := E.ofLimbs (p.limb 0 * x) (p.limb 1 * x)

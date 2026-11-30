@@ -13,9 +13,9 @@ public import Guest.Functions.Digest.ClaimListCBig4
 public import Guest.Functions.Digest.ClaimListCBig5
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -30,4 +30,4 @@ theorem grpc_big : grpcOk (coreProgram.getD idx% «claim_list_chain_loop0» defa
   exact ⟨⟨⟨⟨⟨⟨⟨⟨h1.1.1.1, h1.1.1.2⟩, h1.1.2⟩, h1.2⟩, h2⟩, h4⟩, h5.1.1⟩, h5.1.2⟩, h5.2⟩
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

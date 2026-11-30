@@ -19,13 +19,13 @@ the exponent, the buffers' bases, the segment and lane coordinates, the sponge b
 the committed word and its cells.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -117,7 +117,7 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ
   have e64' : σ (.n (val% «verify_keccak» "segment")) = ptr B * gen ^ (D.τ - 4) := by rw [e64, a58, h17]
   have l64 : LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) := by
     rw [e64', loadHolds_mul_gen_pow, add_zero, e89, ← c0_point_seg h]
-    exact ClaimLay.getD_load m58 (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)
+    exact ClaimLay.getD_load m58 (by rw [LeanVM.Guest.Functions.VerifySub.VkData.c0_point h]; omega)
   have l90 : ∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i))) := by
     intro i hi
     have := ClaimLay.getD_load m90 (k := i) (by rw [rl_length]; exact hi)
@@ -199,4 +199,4 @@ theorem head_first (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ
 end VkData
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

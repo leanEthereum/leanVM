@@ -19,7 +19,7 @@ blocks opened (`ArmOf`: an arm of a branch, its record the arm's context, kind a
 chained read the branch's), the control records passed (`WPost`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
 
@@ -701,4 +701,4 @@ termination_by structural bs => bs
 end
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

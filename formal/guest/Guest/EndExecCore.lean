@@ -218,7 +218,7 @@ end LeanVM.Guest.Bridge
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
 open LeanVM.Guest.Check (getF getF_eq)
 
 public section
@@ -389,7 +389,7 @@ end LeanVM.Guest.Bridge
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
@@ -413,7 +413,7 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
 
 /-- **A callee a context names by entry** is a compiled function entered there. -/
 theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
-    ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
+    ∃ c, BytecodeLevel.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
   have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
     intro p hp
@@ -428,14 +428,14 @@ theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true)
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
     obtain ⟨c, hc, rfl, rfl⟩ := hm
     obtain ⟨h1, h2⟩ := Bridge.calleesOf_mem hc
-    exact ⟨c, B2C.idxOf_coreOf h1 h2, rfl⟩
+    exact ⟨c, BytecodeLevel.idxOf_coreOf h1 h2, rfl⟩
   · cases h
 
 /-- **The core route's frames are honest**, on the tracks' invariant. -/
 theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : FnId → FnAl}
     {Y : Ref → St → Prop} (certs : ModeCerts Ks Km E0) (hKs : ∀ K ∈ Ks, K.F.entry ≠ 0)
     (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
-    (hL : AlLayout A) (hAX : ∀ f j, B2C.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
+    (hL : AlLayout A) (hAX : ∀ f j, BytecodeLevel.idxOf f = some j → (A f).X = Bridge.ctxOf j) (hLk : LinkOk Res.anyLink) :
     CoreHonAll Ks (XOf Y) := by
   intro r hr K hK Cf hCf hent s i hon' hi hpc
   obtain ⟨f, hf, hcode, hentry, -⟩ := certs.fn K hK
@@ -469,7 +469,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   -- it is `Cf`'s function
   obtain ⟨j0, hj0, he0, hc0, hx0, hb0⟩ := hCf
   obtain ⟨-, -, -, -, -, -, -, -, -, hjn⟩ := fn_of_idx hj
-  have hjj : j = j0 := fnOf_entry_inj hjn hj0 (by rw [← B2C.entryOf_of hj, hentK, ← hent, he0])
+  have hjj : j = j0 := fnOf_entry_inj hjn hj0 (by rw [← BytecodeLevel.entryOf_of hj, hentK, ← hent, he0])
   subst hjj
   rw [hc0] at hfn
   -- the honest valuation
@@ -483,7 +483,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [← hfpL]
     rcases Bridge.insts_main_or _ _ _ hH.valid e.I hI with ⟨h0, -⟩ | h0
     · exact h0
-    · exact absurd ((B2C.idx_one_iff hj).mp h1) h0
+    · exact absurd ((BytecodeLevel.idx_one_iff hj).mp h1) h0
   have hXA : (A e.I.t.name).X = Cf.X := by rw [hAX _ _ hj, hx0]
   have hJC : Bridge.JumpCells r.img A e s.pc := hJ r hr _ _ _ _ _ (by rw [← hst]; exact htr)
   have hparF : ∀ k < Cf.fn.params.length, CoreMode.Rd r.img s.fp (2 + k) = some (e.σ (V.n k)) := by
@@ -681,8 +681,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfe, hw, Memory.Out.ret.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'
     rw [hfe, ← hfn] at hargs
-    have hnm : e.I.t.name = fn_idx% «main» → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((B2C.idx_one_iff hj).mpr hm))
-    obtain ⟨-, -, -, -, -, hrr⟩ := B2C.inst_runs B2C.b2Hyps hr.name hH hXh.covers (e.I.t.total B2C.fs + 1) e.I hI
+    have hnm : e.I.t.name = fn_idx% «main» → e.I.fp = 0 := fun hm ↦ hfpL.trans (hroot ((BytecodeLevel.idx_one_iff hj).mpr hm))
+    obtain ⟨-, -, -, -, -, hrr⟩ := BytecodeLevel.inst_runs BytecodeLevel.bytecodeHyps hr.name hH hXh.covers (e.I.t.total BytecodeLevel.fs + 1) e.I hI
       (Nat.lt_succ_self _) hnm args rets (by rw [hIt]; exact hv)
     subst hargs hrets
     have := hrr k (by simpa using hk)
@@ -715,7 +715,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   · -- what its jumps read
     rw [← hx0, ← hc0]
     simp only [Nat.blt_eq] at hj1
-    have hJT := B2C.jumpTables_cover hH.toHonest hXh.covers hr.name
+    have hJT := BytecodeLevel.jumpTables_cover hH.toHonest hXh.covers hr.name
     rw [← hfpL]
     have hwb : walk e.σ (coreOf j).body = .ret (e.pre ++ e.es) vs := by rw [hc0, hfn]; exact hw
     -- a selector used by a top-level atom before it: at its cell
@@ -786,7 +786,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     have hcode := Bridge.jump_of_fetch hfm (by rw [hlenf]; exact hoff) hoc hod hq hfetch
     simp only [Nat.blt_eq] at hj1
     rw [← hfpL]
-    exact ⟨B2C.fsN j, by have := B2C.two_le_fsN j; omega, B2C.fsN_lt j,
+    exact ⟨BytecodeLevel.fsN j, by have := BytecodeLevel.two_le_fsN j; omega, BytecodeLevel.fsN_lt j,
       Bridge.tailF_of (by omega) hj0 hF (by rw [hc0, hfn]; exact hw) hc hi0 hcode hnx⟩
   · -- `main`'s frame
     rw [← hx0] at hmX

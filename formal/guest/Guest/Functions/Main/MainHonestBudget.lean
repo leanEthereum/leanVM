@@ -22,11 +22,11 @@ each child's and `aggregate_claims`; `Pd` on `da_verify`'s, `Pvs c` on child `c`
 `verify_sub`'s.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDT Returns)
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDT Returns)
 
 @[expose] public section
 
@@ -41,4 +41,4 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {fp : ℕ} {seed : Dige
   {w : NodeWitness} {bytecode : List K}
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

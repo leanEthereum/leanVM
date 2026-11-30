@@ -20,11 +20,11 @@ import Guest.Data.ValNames.«main_loop4»
 * `l5_popS`, `l5_chk`: `main_loop4`'s body's skeleton of entries and the products its proof reads, by the kernel.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
+open LeanVM.Guest.Functions.Digest (valid_holds words_heap monoIs monoIs_sound genMulOk genMul_sound isAddAt add_sound
   atomsIn atoms_of_flat holdsList_flat)
 
 @[expose] public section
@@ -60,4 +60,4 @@ theorem l5_tail_args (σ : Val) : ([V.n (val% «main_loop4» "s21#4"), .n (val% 
     .n (val% «main_loop4» "child_pi"), .n (val% «main_loop4» "g_squares"), .n (val% «main_loop4» "child_fresh")] : List V).map σ = σ (.n (val% «main_loop4» "s21#4")) :: ((List.range 16).map V.n).tail.map σ := rfl
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

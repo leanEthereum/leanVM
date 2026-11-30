@@ -25,7 +25,7 @@ valuation by soundness (`sLayerCore_sound`): the valuation holds the signature's
 (`sPart_eq`), so the roots are the scheme's, the top one the key's, and the final check holds.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -346,4 +346,4 @@ theorem verify_lean_xmss_complete_holds : verify_lean_xmss_complete_Spec :=
   verify_lean_xmss_complete_holds_of lxWindowsC
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

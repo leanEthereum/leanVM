@@ -27,9 +27,9 @@ and reads the record `rounds·g^⌊y/8⌋·g^(y % 8)`.
   cursor and the challenges stored at `point`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -262,4 +262,4 @@ theorem pack_chain {first : ℕ} (hfirst : first < 2)
   exact ⟨msgs, chs, hml, hrm, hrc, hcl, hcur, by rw [hrun], by rw [hrun]⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

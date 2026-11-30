@@ -22,7 +22,7 @@ public import Guest.Data.NameStrings
   `pFold (pNodeE …)` from `leaf`, with the call's encoding and leaf.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -171,4 +171,4 @@ theorem sHtLayer_complete_vals {pad : Nat} {pp a0 : V} {ac : Option E} {key sign
     simpa only [List.nil_append, List.append_nil] using h
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

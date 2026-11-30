@@ -24,9 +24,9 @@ checks, the loads through `main`'s buffers and the header, the touches through t
 (`mSideOk`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -135,4 +135,4 @@ def mDefAtoms : List Atom :=
   (List.range 51).map fun j => .const (.n ((val% «main» "lx_tags[0]") + j)) (word (lxTagVals.getD j 0) 0)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

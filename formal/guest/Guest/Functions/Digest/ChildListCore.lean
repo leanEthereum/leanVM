@@ -17,18 +17,18 @@ import Guest.StmtsAppend
 
 `cclAtoms k`: `child_claim_list_last__L{k}`'s atoms, its body those and a return,
 placing nothing and not a loop helper (`ccl_shape_all`). `ccl_core`: from the state after whole
-blocks `pre` at `sp = g^sP` and `k` honest records, the body's evaluated valuation (`Fwd.ev`, the
+blocks `pre` at `sp = g^sP` and `k` honest records, the body's evaluated valuation (`ForwardEval.ev`, the
 slots from `slotW`) holds its atoms and returns the digest, and every load reads the state's
 `13` words, a record's mark at `region · g^(os j)`, or a record's four cells at
 `entries · g^(4 os j)`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Da (limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -111,7 +111,7 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
     obtain ⟨hSt, hst0, -, htl⟩ := edge_parts hedge
     set S := storesOf 5 fn.body with hSdef
     let args : List E := [sp, entries, region, marks, last]
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (slotW 5 os) args fn.body) := ⟨_, rfl⟩
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (slotW 5 os) args fn.body) := ⟨_, rfl⟩
     have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
     obtain ⟨-, -, hgs⟩ := ev_spec rd (slotW 5 os) fn.body args hchk
     rw [show args.length = 5 from rfl, ← hσ] at hgs
@@ -187,4 +187,4 @@ theorem ccl_core {k : ℕ} (hk : k < 17) {sp entries region marks last : E} {sP 
   · exact absurd hok (by simp)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

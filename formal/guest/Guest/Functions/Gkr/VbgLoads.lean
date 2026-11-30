@@ -14,18 +14,18 @@ public import Guest.Functions.Gkr.VbgC
 /-!
 # Pointers and loads
 
-On the honest valuation (`Fwd.ev` of `vbgEvL` with the allocations answered by `vbgW`):
+On the honest valuation (`ForwardEval.ev` of `vbgEvL` with the allocations answered by `vbgW`):
 `vbg_ptrs` gives the allocations' pointers, `layers`' size `g^(10·(depth + 2))`, the three
 tables and `gkr_sizes` shifted by `depth`. `vbg_loadOk`: every load of `vbgEvL` (a kernel check lists them by
 pointer and offset) lands inside the cursor's words, the root-most slot, the point rows, a table,
 the last slot, the values' buffer or `gkr_sizes`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ section
 variable {rd : Reader} {W : ℕ → E} {args : List E} {σ : Val}
 
 /-- **The pointers** of the honest valuation. -/
-theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
+theorem vbg_ptrs (hσ : σ = Functions.Val.ofArgs (ev rd W args vbgEvL))
     (hG : ∀ s ∈ vbgEvL, GoodS rd vbgS W σ s) {depth : ℕ} {cap0 : List E} {cur zeta tabs stream : E}
     (hcl : cap0.length = 5) (hargs : args = cap0 ++ [cur, gen ^ depth, zeta, tabs, stream])
     {layers sizes rounds rows odd bnd rem vals : E}
@@ -115,4 +115,4 @@ theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

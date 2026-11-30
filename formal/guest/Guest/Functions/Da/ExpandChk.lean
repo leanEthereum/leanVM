@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Da.Expand
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
@@ -19,4 +19,4 @@ set_option maxRecDepth 100000 in
 theorem expTop_ok : expOk fn% «da_expand__L13_L7» 13 7 325 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

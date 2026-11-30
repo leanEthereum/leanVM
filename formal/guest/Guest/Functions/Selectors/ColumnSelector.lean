@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.ColumnSelector
 
-  B1 for `column_selector`: its 33 specializations rebuild a column's offset from hinted
+  The function level for `column_selector`: its 33 specializations rebuild a column's offset from hinted
   base-16 digits below `2^32` and return the eq weight of its bits above `κ`, a nibble at a time
   off the opening point's tables.
 -/
@@ -33,7 +33,7 @@ evaluation for all `κ < 31`): the hint, nibble `k` from value `csC κ k` (`csNi
 and the copy of the selector.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -475,4 +475,4 @@ theorem column_selector_holds : column_selector_Spec :=
   fun _ hκ _ hμ Lm _ _ h => column_selector_sound hκ hμ Lm h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

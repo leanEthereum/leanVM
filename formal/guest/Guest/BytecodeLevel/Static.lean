@@ -18,7 +18,7 @@ atom's values are its statement's (`uses_of_lAtoms`); a temporary of a function 
 body's (`temps_of`); a frame run's entries (`mem_runsE`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -144,4 +144,4 @@ theorem mem_runsE {f : FnId} {σ : Val} {es : List Ev} {x : ℕ × E} (h : x ∈
 end Static
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

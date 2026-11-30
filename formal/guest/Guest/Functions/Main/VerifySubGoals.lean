@@ -23,13 +23,13 @@ public import Guest.ChildShape
 announced stack log is in `[20, 30]` and its rate in `[1, 4]`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (DeployedLimits ChildrenOk)
-open LeanVM.Guest.B1 (CompleteAtDTB Returns)
-open LeanVM.Guest.B1.VerifySub (vsExpLin)
+open LeanVM.Guest.Functions (CompleteAtDTB Returns)
+open LeanVM.Guest.Functions.VerifySub (vsExpLin)
 
 @[expose] public section
 
@@ -63,4 +63,4 @@ theorem childShape_bounds (hbl : bytecode.length = 2 ^ 23) (hok : ChildrenOk byt
   exact ⟨S.hmu20, S.hmu30, S.hr1, S.hr4⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -24,7 +24,7 @@ its order bit names. `oqArm_sound`, `oqWin_sound`: window `i` dispatches on its 
 (`SibAt`) and the node reached is `climbD leaf q sibs` (`climb`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -266,4 +266,4 @@ theorem oqPath_sound {s : Oq} {bp : V} {pr kL ch q : ℕ} {leaf : Digest}
     · rw [oqNd_succ, oqNd_succ, Nat.add_zero]; exact hsn
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

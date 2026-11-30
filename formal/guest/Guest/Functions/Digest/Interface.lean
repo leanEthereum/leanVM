@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.Interface
 
-  The interface of B1's digest functions (the statement's digest, the claim lists' digests, the
+  The interface of the function level's digest functions (the statement's digest, the claim lists' digests, the
   DA root list's digest, a DA slot's coverage): what each computes, and the statements that its
   core IR computes it.
 -/
@@ -52,7 +52,7 @@ cell's `E.toBytes`). A digest's two cells are `digestHalves` (`digestCells`).
 execution's is), it says `x = g^e` with `e` below the bound's log (`BelowLog`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -208,4 +208,4 @@ theorem find_child_claim_list_digest :
   coreProgram_find?_at (j := idx% «child_claim_list_digest») rfl
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

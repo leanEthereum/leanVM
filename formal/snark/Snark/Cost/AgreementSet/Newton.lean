@@ -11,7 +11,7 @@ import all Pcs.Whir.Sound.Newton
 The agreement-set extractor's decoder (`Whir.Sound.Newton.decode1K`, nodes in `K`) and its parts.
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost LeanVM.Parameters LeanVM.Protocol.Whir.Sound.Newton
 
@@ -29,4 +29,4 @@ cost_compile decode1KC := decode1K
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

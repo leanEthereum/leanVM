@@ -26,13 +26,13 @@ public import Guest.Data.NameStrings
 * `rawS_stepPQ`, `rawS_loopPQ`: an iteration, the loop from `g^j`, popping iterations `j ..< nrs`' entries in order, every node satisfying `Q` (`main_loop3`'s own nodes by `hq`); `rawS_loopP` at `Q` trivial.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtDP Returns disj_nil)
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
+open LeanVM.Guest.Functions (LowDef CompleteAtDP Returns disj_nil)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -192,8 +192,8 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nV : ℕ} {
       simp only [hn, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact htail
   · intro A hA
-    rw [B1.loadAddrs_straight σ _ l4Pre_straight,
-      show l4Pre.filterMap B1.Stmt.loadS = [(.n (val% «main_loop3» "s2#1"), 0)] from rfl] at hA
+    rw [Functions.loadAddrs_straight σ _ l4Pre_straight,
+      show l4Pre.filterMap Functions.Stmt.loadS = [(.n (val% «main_loop3» "s2#1"), 0)] from rfl] at hA
     simp only [List.map_cons, List.map_nil, List.mem_singleton] at hA
     subst hA
     refine ⟨cv + (X + s), ?_, Or.inr (Or.inl (D.regCover j hj))⟩
@@ -249,4 +249,4 @@ theorem rawS_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nV : ℕ} (h
   (rawS_loopPQ fs cert hV.toPQ D hY hnrs hl hL (fun _ _ _ _ _ => trivial) j hj fp c).toP
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

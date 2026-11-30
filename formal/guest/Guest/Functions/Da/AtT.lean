@@ -18,12 +18,12 @@ public import Guest.Functions.Da.AtBase
 `relAtInT_dmono`: as `relAtIn_dmono`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1 (CompleteAtDT)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions (CompleteAtDT)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
 
 @[expose] public section
 
@@ -37,4 +37,4 @@ theorem relAtInT_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : F
   ⟨t, ⟨hn, hv, hb, hp, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

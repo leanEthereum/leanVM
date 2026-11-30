@@ -9,7 +9,7 @@ module
 public import Mathlib.Order.MinMax
 import Pcs.ToMathlib.List
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -23,4 +23,4 @@ theorem le_lmax2 (f : ℕ → ℕ → ℕ) {A B a b : ℕ} (ha : a < A) (hb : b 
   le_lmax (List.mem_flatMap.2 ⟨a, List.mem_range.2 ha, List.mem_map.2 ⟨b, List.mem_range.2 hb, rfl⟩⟩)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

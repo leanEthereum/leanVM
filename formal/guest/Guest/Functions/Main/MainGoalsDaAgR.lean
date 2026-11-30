@@ -29,18 +29,18 @@ public import Guest.Data.NameStrings
 * `mainGoalsRR_agE`: the same with every node exact (`mainGoalAgTBRE`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
-open LeanVM.Guest.B1.Da (reads_of_memL wLog)
+open LeanVM.Guest.Functions (LowDef CompleteAtDTB CompleteAtDTBR Returns)
+open LeanVM.Guest.Functions.Da (reads_of_memL wLog)
 
 @[expose] public section
 
 /-- **The tree within the bound**: a `CompleteAtDTBR` tree's words are its size, at most `B`. -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.with_total {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
+theorem _root_.LeanVM.Guest.Functions.CompleteAtDTBR.with_total {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
     {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
     (h : CompleteAtDTBR fs cert k f Lin args Out T B) :
     CompleteAtDTBR fs cert k f Lin args Out (fun rd t => T rd t ∧ t.total fs ≤ B) B := fun fp =>
@@ -127,4 +127,4 @@ theorem mainGoalsRR_agE (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     fun rd _ h => ⟨⟨⟨h.1.1.1, h.2⟩, h.1.1.2.trans (hq rd).symm⟩, h.1.2⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

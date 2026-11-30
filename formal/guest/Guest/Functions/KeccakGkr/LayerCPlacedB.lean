@@ -34,12 +34,12 @@ phantom frame (`TotalLeOn … LoopPre`, the form of `Count.wSKt_totalLeOn`). The
 `completeAtDTB_of_relIn`, the honest valuation `layer_obl`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 open LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
@@ -80,4 +80,4 @@ theorem lt_of_taken {m : ℕ} (h : decide (1 + gen ^ m ≠ 0) = true) : 0 < m :=
   · exact h0
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

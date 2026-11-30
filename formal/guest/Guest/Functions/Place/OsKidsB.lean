@@ -20,10 +20,10 @@ public import Guest.Functions.Place.OsKids
 * `os_levels_kidsB`: `os_levels_kids` within the levels' calls' `max (fs (tailKey c.f)) (Bk c.f)`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -173,4 +173,4 @@ theorem os_levels_kidsB (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ �
         exact this) hR (fun l h1 h2 => hRW l (by omega) (by simp; omega))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

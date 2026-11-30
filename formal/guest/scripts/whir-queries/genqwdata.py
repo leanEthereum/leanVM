@@ -24,7 +24,7 @@ module
 public import Guest.Functions.Bits.QueryWindowsT
 %smeta import Guest.KernelLit
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
     for (d, cd), n, i in part:
         out.append('''kernel_rfl qwBody_L%d_L%d : (Fn.«%s».core).body = qwBody %d %d
 ''' % (d, cd, gen.key_of(n), d, cd))
-    out.append('end\nend LeanVM.Guest.B1\n')
+    out.append('end\nend LeanVM.Guest.Functions\n')
     genfiles.write(B + 'QueryWindowsBody%d.lean' % k, gen.wrap('\n'.join(out)))
 out = ['''/-
   Guest.Functions.Bits.QueryWindowsData
@@ -55,7 +55,7 @@ in the core IR with the parameters `0 .. 3` and the body `qwBody d cd` (`QueryWi
 one kernel evaluation each).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
@@ -79,6 +79,6 @@ theorem queryWindows_data : ∀ p ∈ queryWindowsShapes, QwIs p.1 (qwBody p.2.1
   exacts [%s]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions
 ''' % (' | '.join(['rfl'] * N), ', '.join(names)))
 genfiles.write(B + 'QueryWindowsData.lean', gen.wrap('\n'.join(out)))

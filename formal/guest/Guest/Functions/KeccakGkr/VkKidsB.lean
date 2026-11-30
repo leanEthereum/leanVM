@@ -29,13 +29,13 @@ Every call is entered, so the callees' words (`kidsGBound`) are at most `(D.kids
 `Σ_{s < 12} layerWords …` (`kidsB_sum`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public noncomputable section
 
@@ -176,7 +176,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(chiE, D.chis), (B, D.c0.point)]) (dw := D.c0.point) (sw := D.chis)
       (m := D.τ - 4) (by omega) hord (db := B) (dj := 0) (sb := chiE) (sj := 4)
-      (by simp) (by simp) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega) (by omega)
+      (by simp) (by simp) (by rw [LeanVM.Guest.Functions.VerifySub.VkData.c0_point h]; omega) (by omega)
       (fun j hj ↦ by rw [zero_add, c0_point_getD h hj]) (by simp) rfl).toFB
   · -- the layers
     have hy := D.layer_y h (k := s) (by omega)
@@ -213,7 +213,7 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
       (hC _ (by simp)) κ
       (L := [(zvE, D.op), (B, D.c0.point)]) (dw := D.op) (sw := D.c0.point) (m := D.τ - 4)
       (by omega) hord (db := zvE) (dj := 4) (sb := B) (sj := 0)
-      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [LeanVM.Guest.B1.VerifySub.VkData.c0_point h]; omega)
+      (by simp) (by simp) (by rw [op_length h]; omega) (by rw [LeanVM.Guest.Functions.VerifySub.VkData.c0_point h]; omega)
       (fun j hj ↦ ?_) rfl (by simp)).toFB
     rw [zero_add, c0_point_getD h hj, op_eq, List.take_append_drop,
       List.getD_append _ _ _ _ (by rw [inst_length h]; omega), inst_getD h (by omega)]
@@ -282,4 +282,4 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
 end VkData
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

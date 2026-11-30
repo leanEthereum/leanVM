@@ -2,7 +2,7 @@
   Guest.Emit.Spec
 
   What the verified emitter's checks must give the guest's proofs: the target theorems, stated as
-  propositions over the existing interfaces their consumers read, so that `Sound`, `B2`, `B2Final`
+  propositions over the existing interfaces their consumers read, so that `Sound`, `Complete`, `CompleteDeployed`
   and `End` keep their statements.
 -/
 
@@ -35,11 +35,11 @@ functions the program checks, with contracts the emitter's calls establish (`cal
 **The targets**, each implying an interface a consumer reads today:
 
 * `EmitSound`: `EmitAt j X A → RunSound j`. `RunSound j` is `Local.localOk_run`'s conclusion
-  under its hypotheses, at function `j` (`Sound.lean`'s `b2_step` and `b2_mainL` read exactly
+  under its hypotheses, at function `j` (`Sound.lean`'s `bytecode_step` and `bytecode_mainL` read exactly
   that, today from `Checked.localOk_of`); `runSound_of_localPass` derives it from today's local
   check, so the glue can take either per function.
-* `EmitCpl`: `EmitAt j X A → FreshAt j X A → B2C.CplOk j` (`BytecodeLevel/CplAll.lean`'s `cplOk_all`).
-* `EmitShare`: `EmitAt j X A → FreshAt j X A → B2C.ShareOk j` (`BytecodeLevel/KFacts.lean`'s `shareOk_of`).
+* `EmitCpl`: `EmitAt j X A → FreshAt j X A → BytecodeLevel.CplOk j` (`BytecodeLevel/CplAll.lean`'s `cplOk_all`).
+* `EmitShare`: `EmitAt j X A → FreshAt j X A → BytecodeLevel.ShareOk j` (`BytecodeLevel/KFacts.lean`'s `shareOk_of`).
 * `EmitStatic`: `EmitAt j X A → StaticOk (coreOf j) (certOf j)` (`SoundFacts.staticOk_of`, read by
   `BytecodeLevel/Frame*`, `BytecodeLevel/Chain`), from `EmitAt`'s `staticFast` (`Emit/EmitStatic.lean`).
 
@@ -76,11 +76,11 @@ def EmitAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
 
 /-- **Function `j`'s freshness**, for completeness and sharing. -/
 def FreshAt (j : ℕ) (X : Ctx) (A : Choices) : Prop :=
-  freshOk X (coreOf j) A = true ∧ A.fs = B2C.fsN j
+  freshOk X (coreOf j) A = true ∧ A.fs = BytecodeLevel.fsN j
 
 /-! ## Soundness -/
 
-/-- **What B2's soundness reads of function `j`**: `Local.localOk_run`'s conclusion under its
+/-- **What the bytecode level's soundness reads of function `j`**: `Local.localOk_run`'s conclusion under its
 hypotheses, at `glob`, `fnOf j`, `coreOf j`, `certOf j`, `main = (j == 1)`; with whether its
 frame is `main`'s. -/
 def RunSound (j : ℕ) : Prop :=
@@ -115,7 +115,7 @@ theorem runSound_of_localPass {j : ℕ} (hj : j < nFns)
   exact Local.localOk_run (main := (j == 1)) hpass (End.fnOf_mem hj) hfind hpows hκ hfp hcert hC hjt henv
     hpre hmem hsem hknown hfp1.symm hsafe
 
-/-- **Target (tracks B1 to B3)**: the emitter's checks give B2's soundness interface. -/
+/-- **Target (tracks B1 to B3)**: the emitter's checks give the bytecode level's soundness interface. -/
 def EmitSound : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → RunSound j
 
 /-- **Target (track B, with the cuts kept)**: the emitter's checks give the windows' static
@@ -124,11 +124,11 @@ def EmitStatic : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A �
 
 /-! ## Completeness and sharing -/
 
-/-- **Target (track C)**: the emitter's checks and freshness give B2's completeness interface. -/
-def EmitCpl : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → B2C.CplOk j
+/-- **Target (track C)**: the emitter's checks and freshness give the bytecode level's completeness interface. -/
+def EmitCpl : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → BytecodeLevel.CplOk j
 
 /-- **Target (track D)**: the emitter's checks and freshness give the sharing interface. -/
-def EmitShare : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → B2C.ShareOk j
+def EmitShare : Prop := ∀ j, 1 ≤ j → j < nFns → ∀ X A, EmitAt j X A → FreshAt j X A → BytecodeLevel.ShareOk j
 
 end
 end LeanVM.Guest.Emit

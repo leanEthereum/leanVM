@@ -30,9 +30,9 @@ discharged in `Terminal/Holds`), as are the selectors (`column_selector_Spec`,
 `selector_tables_Spec`); `column_selector`'s holds on a memory image of at most `2^32` words.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -317,4 +317,4 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   ring
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

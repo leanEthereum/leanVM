@@ -30,11 +30,11 @@ relation loading from `R` (`hL`):
 * `gls_relIn`: `gkr_layers__L{o}` at `n_four = g^n`, `rem_g = g^r`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -326,4 +326,4 @@ theorem gls_relIn {o n r : ℕ} (ho : o < 2) (hr : r < 4) {rd : Reader} {R : ℕ
       exact glcLast_relIn ho hr (fun p hp ↦ hL _ (by omega)) hlast
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

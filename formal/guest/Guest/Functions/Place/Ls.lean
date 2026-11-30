@@ -27,11 +27,11 @@ at every query count `resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2
 its trees on the arguments of that count.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -63,4 +63,4 @@ def level_residual_slow_completeAt_Spec : Prop :=
       LsAtO fs cert κ e.1 Q e.2.1 e.2.2.1 e.2.2.2.1 Bd
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

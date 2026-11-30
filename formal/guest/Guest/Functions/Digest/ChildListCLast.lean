@@ -24,18 +24,18 @@ public import Guest.Data.NameStrings
 claims, or `child_claim_list_any_loop1`, 17), from the state after whole blocks `pre` at `chain ·
 x^13`, `m` honest records (`RecMem`: slots `os j` below the bound `g^L = last · g`, marks `base ·
 x^m · g^j` at `region · g^(os j)`, cells at `entries · g^(4 os j)`) and the state after their cells
-at `chain · x^13` from offset `13`: the body's evaluated valuation (`Fwd.ev`, the slots from
+at `chain · x^13` from offset `13`: the body's evaluated valuation (`ForwardEval.ev`, the slots from
 `slotW`) holds its atoms, and every load reads the state's or the next state's words, a record's
 mark or a record's cells. Soundness's `anyOk` gives the chain's check, completeness's `anycOk` parts
 the rest (`blockW_holds`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Da (limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -118,7 +118,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     ∃ σ : Val, (coreProgram.getD j default).params.map σ =
         [x, N, chain, entries, region, base, last] ∧
       (∀ a ∈ atomsIn (loopPre (coreProgram.getD j default)), a.Holds rd σ) ∧
-      (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap B1.Stmt.loadS,
+      (∀ q ∈ (loopPre (coreProgram.getD j default)).filterMap Functions.Stmt.loadS,
         (∃ o < 26, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (chP + 13 * xj + o)) ∨
         (∃ i < m, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex (rg + os i)) ∨
         (∃ i < m, ∃ c < 4,
@@ -137,7 +137,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
   obtain ⟨⟨⟨hedge, hst⟩, hm12⟩, hmk⟩ := hedge
   obtain ⟨hSt, hst12, hhd0, htl⟩ := edge_parts hedge
   let args : List E := [x, N, chain, entries, region, base, last]
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd (slotW o0 os) args fn.body) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd (slotW o0 os) args fn.body) := ⟨_, rfl⟩
   have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
   obtain ⟨-, -, hgs⟩ := ev_spec rd (slotW o0 os) fn.body args hchk
   rw [show args.length = 7 from rfl, ← hσ] at hgs
@@ -234,7 +234,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
     rename_i a
     cases a with
     | load d p off =>
-      simp only [B1.Stmt.loadS, Option.some.injEq] at hsq
+      simp only [Functions.Stmt.loadS, Option.some.injEq] at hsq
       subst hsq
       have ha : Atom.load d p off ∈ A := by have := cl_mem_atoms hs; rwa [heqA'] at this
       rcases mem_parts (p0 := p0) (K := m) ha with h | ⟨i, hi, h⟩ | h
@@ -257,7 +257,7 @@ theorem any_core {j : ℕ} {f : FnId} {m o0 p0 mk st0 nb : ℕ}
           refine Or.inl ⟨off, by omega, ?_⟩
           show (σ p).limb 0 * addressOfIndex off = _
           rw [hpv h'.1.1.1, h12g, limb0_gen_pow_mul]
-    | _ => simp [B1.Stmt.loadS] at hsq
+    | _ => simp [Functions.Stmt.loadS] at hsq
 
 /-! ## The two frame loops -/
 
@@ -285,4 +285,4 @@ theorem any17c_parts : anycHead (coreProgram.getD idx% «child_claim_list_any_lo
     rw [show i = 0 by omega]; exact h.2⟩
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

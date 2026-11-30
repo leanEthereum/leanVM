@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.IndexMle
 
-  B1 for `index_mle`: its 34 specializations compute `indexMle`.
+  The function level for `index_mle`: its 34 specializations compute `indexMle`.
 -/
 
 module
@@ -22,7 +22,7 @@ the last product (`imFound`, by kernel evaluation for all `n < 34`). The product
 `indexMle` of the loaded words (`indexMle_eq_prod`, `index_mle_holds`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -210,4 +210,4 @@ theorem index_mle_holdsP (P : Program) (hall : (List.range 34).all (imCheckP P) 
   fun _ hn _ _ _ h => index_mle_sound hall hn h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.EqPrefixRev
 
-  B1 for `eq_prefix_run_rev` (33 specializations) and `eq_prefix_chain_rev`, its dispatch.
+  The function level for `eq_prefix_run_rev` (33 specializations) and `eq_prefix_chain_rev`, its dispatch.
 -/
 
 module
@@ -28,7 +28,7 @@ reversed and `chain` is `eq_prefix_run`'s from `1` over `out` (`EqPrefixRev`).
 folds: its block has no product.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -318,4 +318,4 @@ theorem eq_prefix_chain_rev_holds : eq_prefix_chain_rev_Spec := by
     exact hc
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

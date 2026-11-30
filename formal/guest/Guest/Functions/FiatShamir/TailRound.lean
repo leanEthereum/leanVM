@@ -1,7 +1,7 @@
 /-
   Guest.Functions.FiatShamir.TailRound
 
-  B1 for `opening_tail_round` at the guest's `coreProgram`: `TailRoundP.lean` instantiated.
+  The function level for `opening_tail_round` at the guest's `coreProgram`: `TailRoundP.lean` instantiated.
 -/
 
 module
@@ -10,7 +10,7 @@ public import Guest.Functions.FiatShamir.TailRoundP
 public import Guest.Functions.Common.Find
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -30,4 +30,4 @@ instance finds_opening_tail_round : Finds coreProgram fn_idx% «opening_tail_rou
 theorem opening_tail_round_holds : opening_tail_round_Spec := opening_tail_round_holdsP coreProgram
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Whir.Config
 public import Guest.Hints
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ theorem capDepth_eq {m ri : ℕ} (hm : m < ligNSizes) (hr : ri < 4) {lv : OsLv} 
   exact h m hm ri hr lv hl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

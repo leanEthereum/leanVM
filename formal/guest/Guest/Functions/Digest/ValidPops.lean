@@ -21,7 +21,7 @@ import Guest.StmtsAppend
 * `splice_flatten`, `valid_pops_noWit`: a body with no witness hint pops its callees' entries in call order.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -266,4 +266,4 @@ theorem valid_pops_noWit {f : FnId} {fn : Fn} (hf : P.find? f = some fn) (hb : S
   rw [Tree.pops_node hf hw, splice_flatten es _ hnw (by rw [length_popsKids, kidsValid_len hk])]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

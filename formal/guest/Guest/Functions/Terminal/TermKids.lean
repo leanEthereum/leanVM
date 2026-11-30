@@ -32,12 +32,12 @@ tables' result (`selKid`); the last the out-of-domain claim's chain, seeded with
 placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol.Verifier hiding gpow
 open LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 open Finset
 
 @[expose] public section
@@ -424,4 +424,4 @@ theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
   · exact cons _ (by simp [termBufs])
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

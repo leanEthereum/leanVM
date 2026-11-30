@@ -19,7 +19,7 @@ checks), each deployed `(name, depth, cap depth)` is `QwDecodeAtDE`: its templat
 exact on the memory.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -32,4 +32,4 @@ theorem qwDecodeAtDE_holds {fs : FnId → ℕ} {cert : FnId → V → ℕ} (hfit
   fun p hp ↦ qwDecodeAtDE_of hfit hcons (qwShape_all p hp) (queryWindows_data p hp) hk
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -1,7 +1,7 @@
 /-
   Guest.Count.VsWB
 
-  `verify_tables`' and the terminal's weight bounds at the deployed instance (`B1.VerifySub.vtWB`,
+  `verify_tables`' and the terminal's weight bounds at the deployed instance (`Functions.VerifySub.vtWB`,
   `termWB` at `Count.vsWords`), by the kernel, through the lookups by index: `kcVtW`,
   `kcTermW` (`Count/VsCountData`).
 -/
@@ -50,11 +50,11 @@ theorem kuSKFast_eq : kuSKFast = kuSK := by
 /-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
 noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
   match wNameIdx f with
-  | some j => if f = fn_idx% main_loop2 then B2C.ωArm B2C.xmssArmC op f
-      else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
-  | none => B2C.ωArm B2C.xmssArmC op f
+  | some j => if f = fn_idx% main_loop2 then BytecodeLevel.ωArm BytecodeLevel.xmssArmC op f
+      else (BytecodeLevel.plumbOf (j + 1)).pmax.getD (BytecodeLevel.opIdx op) 0
+  | none => BytecodeLevel.ωArm BytecodeLevel.xmssArmC op f
 
-theorem ωArmFast_eq : ωArmFast = B2C.ωArm B2C.xmssArmC := by
+theorem ωArmFast_eq : ωArmFast = BytecodeLevel.ωArm BytecodeLevel.xmssArmC := by
   funext op f
   unfold ωArmFast
   rcases h : wNameIdx f with _ | j
@@ -68,7 +68,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 40000000 in
 /-- **`verify_tables`' weight bound at the deployed instance**: its closed form (`vtWeightB_form`) at the
 lookups by index. -/
-theorem vtWB_eq (op : Opcode) : B1.VerifySub.vtWB vsWords op = kcVtW op := by
+theorem vtWB_eq (op : Opcode) : Functions.VerifySub.vtWB vsWords op = kcVtW op := by
   refine (vtWeightB_form op).trans ?_
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← kuSKFast_eq]
   cases op <;> decide +kernel
@@ -77,7 +77,7 @@ set_option maxRecDepth 100000 in
 set_option maxHeartbeats 40000000 in
 /-- **The terminal's weight bound at the deployed instance**: its closed form (`termW_form`) at the search
 tree's lookups. -/
-theorem termWB_eq (op : Opcode) : B1.VerifySub.termWB vsWords op = kcTermW op := by
+theorem termWB_eq (op : Opcode) : Functions.VerifySub.termWB vsWords op = kcTermW op := by
   refine (termW_form op).trans ?_
   rw [← ωArmFast_eq, ← kuSBFast_eq, ← fsFast_eq]
   cases op <;> decide +kernel

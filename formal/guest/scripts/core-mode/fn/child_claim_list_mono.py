@@ -44,7 +44,7 @@ def gl(k, np):
 COUNT_SHAPE = {'child_claim_list_mono': 'V'}
 COUNT_OM = {'child_claim_list_mono': ('VsCountData', 4)}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/CoreMode/Fam/MonoChain.lean',

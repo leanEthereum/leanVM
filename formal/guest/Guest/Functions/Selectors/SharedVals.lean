@@ -22,7 +22,7 @@ the loop's condition is `1 + g^(n / 4)` and its start `1` (`ss_body_vals`). No l
 enters: the bits are pinned Boolean and their value by `q_g^4·r_g = len_g`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -182,4 +182,4 @@ theorem ss_body_vals {C : CallRel} {rd : Reader} {σ : Val} {next : Prop}
     by rw [c45, word_one]⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

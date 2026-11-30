@@ -29,15 +29,15 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (hdrOf bytecode work publicInputOf)
-open LeanVM.Guest.B1 (LowDef)
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
+open LeanVM.Guest.Functions (LowDef)
+open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 open LeanVM.Prover.Exec (Advice)
 
 @[expose] public section
 
 section
 
-open LeanVM.Guest.End LeanVM.Guest.B2C
+open LeanVM.Guest.End LeanVM.Guest.BytecodeLevel
 
 /-- **Every node within the budget has a reference run**, given the exactness still open
 (`Budget.MainExactHyp`). -/
@@ -49,20 +49,20 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   obtain ⟨N, L, hcons, hin, hN, hNb, hrelL⟩ := Budget.mainCompletePE_deployed hE seed s w hrel hlim hok hbs
   set hdr := hdrOf (statementDigest seed s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
-  set M := B1.Main.imageOf (logMem N) L hdr with hM
+  set M := Functions.Main.imageOf (logMem N) L hdr with hM
   have hlow : LowDef (logMem N) M.read := fun i hi => by
     rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
-  have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
+  have hL := Functions.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
-  obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
+  obtain ⟨hh0, hh1⟩ := Functions.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
   obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT, hss, hex⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
-  have hhint := B1.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl
+  have hhint := Functions.Main.main_hintsIn (logMem_le_maxLogMem hN) hn hv hb hp hl
   subst ht
   have hkf := kFactsAll hdr t hn
-  have hd : DischargeHyps coreProgram B2C.fs B2C.cert B2C.H B2C.C hdr t (fun i => i < 2) M [] [] :=
+  have hd : DischargeHyps coreProgram BytecodeLevel.fs BytecodeLevel.cert BytecodeLevel.H BytecodeLevel.C hdr t (fun i => i < 2) M [] [] :=
     { fresh := coreProgram_fresh
       valid := hv
       bufsOk := hb
@@ -71,11 +71,11 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
       region := fun i hi => Or.inl hi
       hdr_read := ⟨hh0, hh1⟩
       size := hN
-      addr := B1.Main.dischargeAddr h64 hv hp fun I hI f σ bufs kids hIt p r rs ha k hk' => by
+      addr := Functions.Main.dischargeAddr h64 hv hp fun I hI f σ bufs kids hIt p r rs ha k hk' => by
         have hcl := (hkf.run I hI f σ bufs kids hIt p r rs ha k hk').1
         have hoff := (hkf.cells.off I hI _ hcl).2
         have hw := honest_within (P := coreProgram) hI (by have := hkf.cells.two_le I hI; omega)
-        have := le_two_pow_logMem (t.total B2C.fs)
+        have := le_two_pow_logMem (t.total BytecodeLevel.fs)
         omega
       cells := hkf.cells
       cells' := hkf.cells'
@@ -85,20 +85,20 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
       tmp := hkf.tmp
       keep := hkf.keep }
   obtain ⟨ν, hν, hX, hsub, hrd⟩ := honestX_retempE hd (extraFresh_guest hdr t) hhint
-  have hname : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).name = fn_idx% «main» := by
+  have hname : (t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop)).name = fn_idx% «main» := by
     rw [name_retemp]; exact hn
-  have hw : (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)).total B2C.fs ≤
+  have hw : (t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop)).total BytecodeLevel.fs ≤
       (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).words.eval (work s w) := by
     rw [total_retemp]; exact hNb
-  have hc : ∀ op, cnt (t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)) op ≤
+  have hc : ∀ op, cnt (t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop)) op ≤
       ((Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).instrs op).eval (work s w) := fun op => by
     rw [cntRetemp coreProgram_fresh]; exact hcntT op
   have hb' := hX.publicBoundary (prog := guestProgram)
   have hreach := (reach_jumpTables (jumpTables_cover hν.toHonest hX.covers hname)).trans
-    (b2_completeL b2Hyps _ _ _ hname hν _ hX.covers)
+    (bytecode_completeL bytecodeHyps _ _ _ hname hν _ hX.covers)
   obtain ⟨n, hvx⟩ := validExecution_of_reach hb' hreach
-  refine ⟨⟨seed, s, w, M.read, t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop),
-    readerWrites M.read (hintWords coreProgram B2C.fs B2C.H hdr t) ++ extraWrites coreProgram B2C.fs B2C.H hdr t refExtra,
+  refine ⟨⟨seed, s, w, M.read, t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop),
+    readerWrites M.read (hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H hdr t) ++ extraWrites coreProgram BytecodeLevel.fs BytecodeLevel.H hdr t refExtra,
     n⟩, rfl, rfl, rfl,
     { rel := hrel
       lim := hlim
@@ -114,7 +114,7 @@ theorem ref_exists (hE : Budget.MainExactHyp) :
   · show Execution.committedSize ⟨_, _, n⟩ ≤ 2 ^ 30
     rw [committedSize_eq_sizeOf]
     exact (sizeOf_mono hw fun op =>
-      (b2_countL b2Hyps _ _ _ hname hν _ hX.covers n hvx.2 op).trans (hc op)).trans hbs
+      (bytecode_countL bytecodeHyps _ _ _ hname hν _ hX.covers n hvx.2 op).trans (hc op)).trans hbs
   · obtain ⟨v, hrv⟩ := hrd a (hsub ha)
     refine ⟨v, hrv, ?_⟩
     have := hX.read_X (List.mem_append_left _ (List.mem_map_of_mem (f := fun a => (a, (M.read a).getD 0)) (hsub ha)))

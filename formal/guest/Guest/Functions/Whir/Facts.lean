@@ -22,16 +22,16 @@ public import Guest.Functions.Whir.HelperAll
 
 `CandOk m ri μ r cfg`: the configuration `Whir.ladder μ r = cfg` against size `m`'s rows at rate
 `ri` (`osCfgR m ri`) level by level (`MidOk`, `FinOkF`: the arithmetic `MidFacts`, `FinFacts`,
-`LvFin` and the finish need, the names of the level's callees in B1-a's tables and the helpers'
+`LvFin` and the finish need, the names of the level's callees in the `Functions/Bits/` tables and the helpers'
 (`lpTable`, `lqTable`, `lrTable`), the `opening_queries` specialization's shape), decided by
 the entries' numbers (`Whir/TableKeys`, `Whir/OqKey`). `candB m ri`
 decides it at `μ = m + minOpenLog`, `r = ri + 1`; `Whir/Facts{m}.lean` decide it, one size a
 module.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -82,7 +82,7 @@ theorem qshOk_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {fin : ℕ} (h : QshOk c
 
 /-! ## A level's helpers -/
 
-/-- `level_positions`' specialization at the row, in `lpTable`, and its decoder in B1-a's. -/
+/-- `level_positions`' specialization at the row, in `lpTable`, and its decoder in the `Functions/Bits/` family's. -/
 def LpOk (lv : OsLv) : Prop :=
   (osPositionsName lv, lpLoopOf (osPositionsName lv), lv.depth, lv.capDepth) ∈ lpTable ∧
     (dqwName lv.depth lv.capDepth, lv.depth, lv.capDepth) ∈ queryWindowsShapes
@@ -228,4 +228,4 @@ theorem candB_sound {m ri : ℕ} (h : candB m ri = true) :
     exact ⟨cfg, hdc, of_decide_eq_true h⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

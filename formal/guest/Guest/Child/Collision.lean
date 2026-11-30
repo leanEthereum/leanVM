@@ -34,7 +34,7 @@ namespace LeanVM.Guest.Child
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Node
-open LeanVM.Guest.Completeness LeanVM.Guest.B1.VerifySub
+open LeanVM.Guest.Completeness LeanVM.Guest.Functions.VerifySub
 
 @[expose] public section
 

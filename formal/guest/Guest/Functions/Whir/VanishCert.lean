@@ -20,7 +20,7 @@ coordinates, so the layers are written out (`layersLit`, computed outside) and e
 on its own (`stepOk`, `step_all`): a step is `26 - k` multiplications. `Vanish.lean` assembles them.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -172,4 +172,4 @@ theorem step_all : ∀ k < 26, stepOk k = true := by
   interval_cases k <;> decide +kernel
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

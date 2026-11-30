@@ -3,7 +3,7 @@
 
   The instruction counts of `verify_sub`'s statically bounded callees and of
   `child_claim_list_digest`'s callees, by index, read off the `V` count certificates
-  (`Memory/GuestCnt`), per opcode at `B2C.ωArm B2C.xmssArmC op`.
+  (`Memory/GuestCnt`), per opcode at `BytecodeLevel.ωArm BytecodeLevel.xmssArmC op`.
 -/
 
 module
@@ -36,9 +36,9 @@ noncomputable def kvCert (op : Opcode) : FnId → Cert := cntCert op
 /-- The `V` certificates counting `op`'s instructions, by core index. -/
 noncomputable def kvCertJ (op : Opcode) : ℕ → Cert := cntCertJ op
 
-/-- **The `V` certificates counting `op`'s instructions check** at `B2C.ωArm B2C.xmssArmC op`. -/
+/-- **The `V` certificates counting `op`'s instructions check** at `BytecodeLevel.ωArm BytecodeLevel.xmssArmC op`. -/
 theorem kv_checked (op : Opcode) :
-    Checked coreProgram false (kvCert op) (B2C.ωArm B2C.xmssArmC op) :=
+    Checked coreProgram false (kvCert op) (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) :=
   cnt_checked op
 
 theorem kvCert_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map Fn.id = some f) :
@@ -88,7 +88,7 @@ noncomputable def kvOkK (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
 
 /-- **`f`'s instructions of `op` within `kvSB op f`.** -/
 theorem kvSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkB op j f = true) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) f fun _ => kvSB op f := by
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) f fun _ => kvSB op f := by
   simp only [kvOkB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kvCert_idx (op := op) hn
@@ -105,7 +105,7 @@ theorem kvSB_weightLe {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkB op j f = tru
 
 /-- **Loop helper `f`'s instructions of `op` within `kvSK op f` per iteration.** -/
 theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) f (kvSK op f) := by
+    LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) f (kvSK op f) := by
   simp only [kvOkK, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨hn, hk⟩ := h
   have hc := kvCert_idx (op := op) hn
@@ -123,10 +123,10 @@ theorem kvSK_loop {op : Opcode} {j : ℕ} {f : FnId} (h : kvOkK op j f = true) :
       (fun _ h => (List.not_mem_nil h).elim)
     simpa [Aff.eval] using this
 
-/-- **A frame's weight by its core index**: `B2C.pathMax`'s entry, but at `main_loop2`. -/
+/-- **A frame's weight by its core index**: `BytecodeLevel.pathMax`'s entry, but at `main_loop2`. -/
 theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     (h : (coreProgram[j]?).map Fn.id = some f) (hx : f ≠ (fn_idx% main_loop2)) :
-    B2C.ωArm C op f = (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0 := by
+    BytecodeLevel.ωArm C op f = (BytecodeLevel.plumbOf (j + 1)).pmax.getD (BytecodeLevel.opIdx op) 0 := by
   rcases hj : coreProgram[j]? with _ | fn
   · rw [hj] at h; cases h
   · rw [hj] at h
@@ -134,7 +134,7 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     simp only [Option.map_some, Option.some.injEq] at h
     have hi := cnt_idxOf hlt
     rw [hfn, h] at hi
-    unfold B2C.ωArm B2C.pathMax
+    unfold BytecodeLevel.ωArm BytecodeLevel.pathMax
     rw [hi]
     simp [hx]
 

@@ -21,9 +21,9 @@ outputs' claim and the out-of-domain claim is the ring claim's weight, plus
 `λ^(1 + poolRank 159)` times the outputs' claim's weight and `λ^(2 + poolRank 159)·eq(z, x)`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
@@ -166,4 +166,4 @@ theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim} (out : Colu
   rw [hsum]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

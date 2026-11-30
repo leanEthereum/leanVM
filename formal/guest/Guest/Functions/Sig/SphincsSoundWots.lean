@@ -33,7 +33,7 @@ the starts `spStartR σ`, the encoding digest the `XOR` of the digits' fields (`
   a frame map.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
@@ -191,4 +191,4 @@ theorem wots_call_sound {P : Program} [Finds P fn_idx% «sp_wots» Fn.«sp_wots�
   exact this
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -35,11 +35,11 @@ the blob roots and the padding blob roots (`pad_sound`, `levels_root_of`), its r
 count's word (`pairHashV_sound`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -244,4 +244,4 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   simp [digestCells, ← hroot.1, ← hroot.2, z]
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

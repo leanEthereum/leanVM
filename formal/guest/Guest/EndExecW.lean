@@ -45,7 +45,7 @@ open LeanVM.Protocol.Verifier (gen)
 /-- A carried fact of a value, on the reference memory. -/
 def KH (r : Ref) : Kd → E → Prop
   | .inK, x => IsInK x
-  | .tab, x => B1.ExpTables r.img.read x ∧ B1.ExpWinTab r.img.read x
+  | .tab, x => Functions.ExpTables r.img.read x ∧ Functions.ExpWinTab r.img.read x
 
 /-- **The carried facts at an instance.** -/
 def CarryQ (r : Ref) (J : Inst) : Prop :=
@@ -79,7 +79,7 @@ theorem kOf_sound {kv : List V} {sp : List Atom} {σ : Val} {rd : Reader}
         have := hh _ ha
         simp only [Atom.Holds] at this
         rw [this]
-        exact LeanVM.Guest.B1.isInK_mul (kOf_sound hkv hpin hh n x hx) (kOf_sound hkv hpin hh n y hy)
+        exact LeanVM.Guest.Functions.isInK_mul (kOf_sound hkv hpin hh n x hx) (kOf_sound hkv hpin hh n y hy)
       | _ => simp at hm
 
 /-- **A top-level call is on every returning path.** -/
@@ -126,7 +126,7 @@ section
 
 variable {r : Ref}
 
-theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
     ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
@@ -136,12 +136,12 @@ theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B
   · rw [ht] at hph; cases hph
 
 /-- A loop helper's counter at an honest instance is a power of `g`. -/
-theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hn : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) :
     ∃ p0 prest e', fn.params = p0 :: prest ∧ σ p0 = ofK (addressOfIndex e') := by
   obtain ⟨rd, hH, -⟩ := hr.honest
-  have hroot : Res.CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hroot : Res.CtrOk coreProgram BytecodeLevel.fs (r.T.total BytecodeLevel.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
     have hn' := hr.name
@@ -149,13 +149,13 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
     simp only [Tree.name] at hn'
     subst hn'
     exact absurd this (by decide)
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨p0, prest, e1, hps, hσ0, -⟩ := Res.insts_ctr hfs progOk_guest r.T _ r.hdr hH.valid le_rfl hroot I hI
     f σ bufs kids fn hn hf hl
   exact ⟨p0, prest, e1, hps, hσ0⟩
 
 /-- **An atom on an honest instance's path pins in `K`.** -/
-theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
     {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
     {a : Atom} (ha : Ev.atom a ∈ es) {v : V} (hp : pinK v a = true) : IsInK (σ v) := by
@@ -165,17 +165,17 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     have hal : Bridge.allocOf (.hint h) = some v := by
       cases h <;> simp_all [pinK, Bridge.allocOf]
     obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-    have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
+    have hTp : r.T.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, r.T.block BytecodeLevel.fs coreProgram.loop) := by
       rw [hTt, block_retemp]
       exact placed_retemp coreProgram_fresh t _ hv hpl
-    have hI' : I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+    have hI' : I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
     have h1 := (Inst.nodeAt (insts_placedAt r.T _ r.hdr hTp I hI') (insts_placed r.T _ r.hdr (by omega) I hI') hIt).1
     have h2 : σ v ∈ (allocDsts (I.t.events coreProgram)).map σ :=
       List.mem_map.mpr ⟨v, by rw [hev]; exact Bridge.allocDsts_of_mem ha hal, rfl⟩
     rw [h1] at h2
     obtain ⟨b, -, hb⟩ := List.mem_map.mp h2
     rw [← hb]
-    exact B2C.isInK_ofK _
+    exact BytecodeLevel.isInK_ofK _
   | load d p off =>
     simp only [pinK, decide_eq_true_eq] at hp
     subst hp
@@ -196,7 +196,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   | _ => simp [pinK] at hp
 
 /-- **A pinned value holds its fact** at an honest instance with its carried facts. -/
-theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
     (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
@@ -215,7 +215,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
         rw [hps] at hu'
         simp only [List.take_succ_cons, List.take_zero, List.mem_singleton] at hu'
         rw [hu', hσ]
-        exact B2C.isInK_ofK _
+        exact BytecodeLevel.isInK_ofK _
     · exact pinK_sound hr hI hIt hev hh (Bridge.spine_on_path _ hw b hb) hv
     · exact hh _ (Bridge.spine_on_path _ hw b hb)
   | tab =>
@@ -233,11 +233,11 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
       rw [hw] at hw'
       obtain ⟨rfl, -⟩ := Out.ret.inj hw'
       have hrel := Tree.KidsValid.rel σ kids (calls es) hk _ (mem_calls_of_call he) rfl
-      exact (B1.exponent_tables_holds _ _ _).mp hrel
+      exact (Functions.exponent_tables_holds _ _ _).mp hrel
 
 /-- **The carried facts pass down a call.** -/
 theorem carryQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CarryQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (CarryQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by
@@ -266,7 +266,7 @@ theorem carryQ_step (hr : r.Ok) :
   exact pin_sound hr hI hIt hfI hw hh hQI hs'
 
 /-- **The carried facts at every honest instance.** -/
-theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, CarryQ r J := by
+theorem carryQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, CarryQ r J := by
   refine insts_all hr (carryQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _ c hc hcf
   have hn := hm _ _ _ _ hJt
@@ -290,7 +290,7 @@ theorem witPtrRes_guest : WitPtrRes := by
   rw [hev] at hatom
   have hG := carry_all fn (List.mem_of_find?_eq_some hfn)
   simp only [carryG, Bool.and_eq_true] at hG
-  have hA := Bridge.blockAll_sound _ fn.body hG.2 _ (B2C.walk_atoms fn.body (by rw [hw]; exact hatom))
+  have hA := Bridge.blockAll_sound _ fn.body hG.2 _ (BytecodeLevel.walk_atoms fn.body (by rw [hw]; exact hatom))
   simp only [witAtomC, hpk, Bool.false_or, Bool.and_eq_true, beq_iff_eq, Nat.blt_eq] at hA
   obtain ⟨⟨hk, rfl⟩, hlen⟩ := hA
   -- in `K`, by the carried values
@@ -299,7 +299,7 @@ theorem witPtrRes_guest : WitPtrRes := by
     exact this
   -- a word of the memory, by the hint's first
   obtain ⟨len', rfl⟩ : ∃ len', len = len' + 1 := ⟨len - 1, by omega⟩
-  have hA' : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T := by
+  have hA' : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
     refine List.mem_flatMap.mpr ⟨I, hI, ?_⟩
     simp only [Inst.hintAddrs, hIt]
     refine List.mem_flatMap.mpr ⟨.atom (.hint (.witness S (.heap p 0 (len' + 1)))), by rw [← hIt, hev]; exact hatom, ?_⟩

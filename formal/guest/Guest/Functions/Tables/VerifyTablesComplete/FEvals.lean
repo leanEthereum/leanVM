@@ -12,7 +12,7 @@ public import Guest.Functions.Tables.VerifyTables.Evals
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -89,4 +89,4 @@ theorem vt_evals_fsF {rd : Reader} {σ : Val} (h : VtF rd σ) :
         (by simp [vtEvs]; omega) (by simp), ← hperm j (by omega)]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -22,7 +22,7 @@ RATIOV = {'check_opening_terminal_loop0': (2, 'Vl15')}
 
 
 def count_walk(C, k, n):
-    """Its instructions (`B1.VerifySub.termWB` at `Count.vsWords`): its body, its loop within its ratio of `32 · 38`
+    """Its instructions (`Functions.VerifySub.termWB` at `Count.vsWords`): its body, its loop within its ratio of `32 · 38`
     words or its frame."""
     import vscount
     if n != vscount.L('check_opening_terminal'):
@@ -40,10 +40,10 @@ def count_parts(g, OPS):
     import vscount
     C = vscount.cnt(g, 'V')
     return [dict(mod='VsCountData', key=4, tables=[vscount.opdef(
-        OPS, 'kcTermW', 'The terminal\'s instructions (`B1.VerifySub.termWB Count.vsWords`).',
+        OPS, 'kcTermW', 'The terminal\'s instructions (`Functions.VerifySub.termWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('check_opening_terminal')))])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/CoreMode/Fam/TermDefs.lean',

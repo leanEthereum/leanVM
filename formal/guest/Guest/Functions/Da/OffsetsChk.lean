@@ -9,9 +9,9 @@ module
 public import Guest.Functions.Da.Offsets
 import Guest.Functions.Digest.Lists
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ theorem offLoop_idx : ∀ b < 7, coreProgram.find? (offLoopName b) =
   find_run (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

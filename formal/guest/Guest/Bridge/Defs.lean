@@ -18,7 +18,7 @@ The executor runs the compiler's hints (`Prover.Exec.Hint`, by pc); the core IR 
 
 The cell map is the certificate's (`Cert.locs`) but for the values only hints touch, which the certificate places at cell `0` (`log2_ceil_in_the_exponent`'s bit buffer), read from `extra`, generated per function; `Memory/GuestExtra.lean` checks that each such cell is no certificate cell, no header cell and no plumbing cell (`plumbCells`), so the reference memory can hold the hint's word there.
 
-A **flow** hint is a witness or computed one (it pops or writes words the instructions read); allocations and plumbing (frame addresses, callee frames, dispatch frames, loop frames) are not, and are bridged apart (allocations by the bump pointer, plumbing by `B2C`'s fixed cells).
+A **flow** hint is a witness or computed one (it pops or writes words the instructions read); allocations and plumbing (frame addresses, callee frames, dispatch frames, loop frames) are not, and are bridged apart (allocations by the bump pointer, plumbing by the bytecode level's fixed cells).
 
 The **prefix class**: the body's flow hints are all among its leading atoms (`atomPrefix`), the rest of the body has no witness hint (`Stmt.noWitList`), and the function's ISA flow hints (from the advice by function: entry, length, hints by pc) sit at offsets up to its first jump and compile those leading flow hints one for one, in order (`pairsOk`). The frame's run passes those offsets in order before it can branch, call or return, so its flow hints run in body order.
 -/
@@ -74,7 +74,7 @@ def compiles (loc : ℕ → ℕ) : Core.Hint → Prover.Exec.Hint → Bool
 
 /-- The cells a function's frame holds beyond its core values: its fixed cells, its call sites'
 callee frames and dispatch targets, and its table jumps' targets. -/
-def plumbCells (p : B2C.Plumb) : List ℕ :=
+def plumbCells (p : BytecodeLevel.Plumb) : List ℕ :=
   p.stat.map (·.1) ++ p.sites.flatMap (fun s ↦ [s.q, s.tgt]) ++ p.arms.map (·.2.1)
 
 /-- A core hint the frame's flow carries: a witness or computed one. -/

@@ -18,10 +18,10 @@ public import Guest.Exact.Kids
 exact on the memory (`bus_grind_relAtInE`, a leaf: `grind_check` is inlined).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -37,4 +37,4 @@ theorem bus_grind_check_completeDTBR {d : ℕ} (hd : d ∈ busGrindDeployed) {κ
     fun _ hl hL => bus_grind_relAtInE hd hκ hpre fp hl (by simpa using hL)⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

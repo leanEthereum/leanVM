@@ -12,6 +12,6 @@ CONTRACTS = {k: sig(range(9), None, [9],
                     [run(cell(0, [(2, 1), (7, 8)]), num(0), ex(8), 1, 0)])
              for k, (p, y, _) in fnrules.shapes('level_residual_slow').items()}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -33,7 +33,7 @@ rebuilt from the positions and 7-bit windows of the bits above them (`qwRest`).
 specializations against it by kernel evaluation.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest
 
@@ -228,4 +228,4 @@ def queryWindowsShapes : List (FnId × ℕ × ℕ) :=
     (fn_idx% «decode_query_windows__L28_L4», 28, 4)]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

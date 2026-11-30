@@ -21,7 +21,7 @@ decision (`eOfNat_tbGSquaresBits`). Ported from the BLAKE2s-era `Value/Tables` (
 local until a shared module has it.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Guest.Value
 
@@ -88,4 +88,4 @@ theorem gen_pow_two_pow_eq {j : ℕ} (hj : j < 34) : gen ^ 2 ^ j = eOfNat (tbGSq
   (eOfNat_tbGSquaresBits j hj).symm
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

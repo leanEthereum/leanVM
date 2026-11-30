@@ -20,11 +20,11 @@ holding a query's windows, challenges, final coefficients, cap leaf and flag, wi
 static facts, gives the honest query `QD.Ok`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -52,4 +52,4 @@ theorem qdOk_of_mem {rd : Reader} {s : Oq} {cd b : ℕ} {emit : Bool} {pr : ℕ}
   ⟨hsl, hrow, ⟨hwin, hc0, hc1, hfl⟩, hcd, hq, hR, hrl, hfin⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

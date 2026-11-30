@@ -14,11 +14,11 @@ import Guest.ValRef
 import Guest.Data.ValNames.«da_verify_blob»
 import Guest.Data.ValNames.«da_verify_blob_loop0»
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -76,4 +76,4 @@ def WeightsAt (rd : Reader) (z w : E) : Prop :=
     ∀ e < 128, ∀ v, rd (lv.limb 0 * addressOfIndex e) = some v → v = dualAt z (128 * h + e)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

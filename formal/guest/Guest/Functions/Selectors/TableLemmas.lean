@@ -20,7 +20,7 @@ public import Guest.Functions.Selectors.BlockSelector
   `2^w - 2` on.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -211,4 +211,4 @@ theorem eqLevels_getD {zs zs1 : List E} (h : zs.length = zs1.length) {w u : ℕ}
   · exact eqTable_length (by simp [List.length_take]; omega) (by simp [List.length_take]; omega)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

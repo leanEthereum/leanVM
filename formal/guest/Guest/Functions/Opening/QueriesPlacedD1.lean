@@ -31,11 +31,11 @@ window pointers).
 of the queries' results is that of their folds.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -147,4 +147,4 @@ theorem oqRet_eq (s : Oq) (odd : ℕ) (lamInv : E) (rounds : List FoldRound) (qs
     exact oqResV_W hf k
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

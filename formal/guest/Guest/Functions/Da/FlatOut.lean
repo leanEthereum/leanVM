@@ -28,10 +28,10 @@ factors, the column offsets), which `da_verify`'s column loop reads.
 the same returning words only (`Returns R`), the buffers its own layout.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -289,4 +289,4 @@ theorem completeAt_flatDepRet {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
       namedP_length (hn fp).length_eq (hkc fp).length.1 (hkc fp).length.2], hkT⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

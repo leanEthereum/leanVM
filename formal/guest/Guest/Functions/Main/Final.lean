@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.Final
 
-  B1 for `main` (TRIAGE #96): `main_sound_C`, a run of `main` establishes `NodeRelation` of
+  The function level for `main` (TRIAGE #96): `main_sound_C`, a run of `main` establishes `NodeRelation` of
   what its decoders read.
 -/
 
@@ -24,15 +24,15 @@ the deferred claim's shape, every child's proof accepted by the deferring verifi
 decoded statement (`kid_sub`, `kid_digest`), every raw signature verifying and every declared
 signature claim held (`signatures_held`), the DA digest the direct DA check's, zeros or a child's (`da_rel`), and the
 deferred claim the leaf's zero point or the batching of the
-children's claims (`aggregate_claims`' contract). `exponent_tables` is B1-a's
+children's claims (`aggregate_claims`' contract). `exponent_tables` is the `Functions/Bits/` family's
 (`exponent_tables_holds`); every other deterministic callee is this family's.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -221,4 +221,4 @@ theorem main_sound_C {bytecode : List K}
         rw [deferOfCells_point (length_readCells _ _ _), hlog]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -26,11 +26,11 @@ the grind (`hgrind`), the inlined `grind_check`'s range checks passing (`hrc`), 
 and the oracle at its windows the honest ones (`hwin`), and the two pack loops' relations.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol.KeccakGkr
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.KeccakGkr
 
 @[expose] public section
 
@@ -392,4 +392,4 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
   · rw [ecapB, e745, LayerData.rets, mul_assoc, ← pow_add]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -18,7 +18,7 @@ nibble `j`'s eq levels (stride `32`) and `g`-power table (stride `16`) of the ru
 coordinates above `τ_t`. `vt_runTables`, `vt_runPads`: they give `RunTables`, `RunPads`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -126,4 +126,4 @@ theorem vt_runPads {rd : Reader} {pe pg : E} {point : List E} {τ : ℕ → ℕ}
       List.getD_eq_default _ _ (by rw [gTable_length rfl, hgw]; exact hu1)] at this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

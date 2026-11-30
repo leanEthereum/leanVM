@@ -18,7 +18,7 @@ import Pcs.ToMathlib.List
 * `pathCells_eq_steps`: the `2 pd` sibling cells `pathCell` of a path's first `pd` levels, from leaf `q` of a depth-`D` tree, are the first `pd` steps' siblings.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
@@ -67,4 +67,4 @@ theorem pathCells_eq_steps {D pd q : ℕ} (leaf : Digest) (path : List Digest) (
     show (2 * l + 1) / 2 = l by omega, show 2 * l % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

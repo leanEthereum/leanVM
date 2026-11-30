@@ -1,7 +1,7 @@
 /-
   Guest.BytecodeLevel.CplSpec
 
-  What B2's completeness check of one compiled function (`Cpl.lean`) reads of the memory and gives
+  What the bytecode level's completeness check of one compiled function (`Cpl.lean`) reads of the memory and gives
   of a run.
 -/
 
@@ -23,7 +23,7 @@ pointer and dispatch target, and each callee frame's header, arguments, returns 
 pointer cells. `KidsRun` is the callees' runs.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -131,4 +131,4 @@ def CplRun (j : ℕ) : Prop :=
         L.read (addressOfIndex (fp + (2 + (coreOf j).params.length + k))) = some (σ vs[k])
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

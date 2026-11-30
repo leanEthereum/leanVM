@@ -18,10 +18,10 @@ through `Map.pieces_fwd_at`), and on the names the commands give the weights rea
 words (`cellRef_sat`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions.Digest
 
 /-- A checked map's forward direction, as `Map.pieces_fwd_at` in one piece. -/
 private theorem check_fwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f : Fn}
@@ -67,4 +67,4 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : L
   exact hret.symm
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

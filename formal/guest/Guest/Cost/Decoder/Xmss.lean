@@ -15,7 +15,7 @@ of `g^k` (`logGTWith`), each read once, the chain starts off the tables `XmssTab
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Functions LeanVM.Guest.Fast
 
 @[expose] public section
 

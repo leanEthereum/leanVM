@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.GPower
 
-  B1 for `g_power_of_word` at the guest's `coreProgram`: `GPowerP.lean`'s proof, instantiated.
+  The function level for `g_power_of_word` at the guest's `coreProgram`: `GPowerP.lean`'s proof, instantiated.
 -/
 
 module
@@ -12,7 +12,7 @@ public import Guest.Functions.Bits.GPowerP
 public import Guest.Functions.Common.Find
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -27,4 +27,4 @@ instance finds_g_power_of_word : Finds coreProgram fn_idx% «g_power_of_word» F
 theorem g_power_of_word_holds : g_power_of_word_Spec := g_power_of_word_holdsP coreProgram
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

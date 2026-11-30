@@ -16,7 +16,7 @@ public import Guest.Functions.Main.MainPushes
 * `l5Segs_honest`: the children's `l5Seg`s, each child's counts, claim lists' entries, deferred claim, DA digest and `verify_sub`'s entries agreeing with its pushes, agree with `childSeg` stream by stream.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
@@ -80,4 +80,4 @@ theorem l5Segs_honest {bytecode : List K} {seed : Digest} {s : NodeStatement} {w
   exact SameStreams.cons _ (((h3.append h4).append (SameStreams.refl _)).append h7)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

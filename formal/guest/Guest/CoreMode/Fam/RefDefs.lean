@@ -21,8 +21,8 @@ open LeanVM.Prover.Exec (Advice)
 
 @[expose] public section
 
-/-- **A node and its reference run**: the seed, statement and witness; the memory `rd0` B1's tree is
-valid on; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
+/-- **A node and its reference run**: the seed, statement and witness; the memory `rd0` on which the function level's tree is
+valid; the honest tree `T`; the words `X` its hints write beyond its frames' cells; the run's
 steps. -/
 structure Ref where
   seed : Digest
@@ -37,11 +37,11 @@ structure Ref where
 abbrev Ref.hdr (r : Ref) : E × E := hdrOf (statementDigest r.seed r.s)
 
 /-- The reference memory's log-size. -/
-noncomputable abbrev Ref.κ (r : Ref) : ℕ := logMem (r.T.total B2C.fs)
+noncomputable abbrev Ref.κ (r : Ref) : ℕ := logMem (r.T.total BytecodeLevel.fs)
 
 /-- **The reference memory**: the honest memory of `T` extended by `X`. -/
 noncomputable abbrev Ref.img (r : Ref) : MemoryImage r.κ :=
-  honestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T r.X
+  honestX coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C r.hdr r.T r.X
 
 /-- The node's public input. -/
 abbrev Ref.input (r : Ref) : PublicInput := publicInputOf (statementDigest r.seed r.s)
@@ -60,21 +60,21 @@ structure Ref.Ok (r : Ref) : Prop where
   /-- `T` re-chooses the temporaries of a tree valid on `rd0`, placed, its loads and heap hints in
   its data, every node exact on `rd0`. -/
   tree : ∃ (t : Tree) (ν : ℕ → FnId → Val → V → E), t.Valid coreProgram r.rd0 [] [] ∧
-    t.BufsOk coreProgram ∧ t.Placed coreProgram B2C.fs B2C.cert (0, t.block B2C.fs coreProgram.loop) ∧
-    t.LoadsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
-    t.HintsIn coreProgram B2C.fs B2C.cert (fun i => i < 2) (0, t.block B2C.fs coreProgram.loop) ∧
+    t.BufsOk coreProgram ∧ t.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, t.block BytecodeLevel.fs coreProgram.loop) ∧
+    t.LoadsIn coreProgram BytecodeLevel.fs BytecodeLevel.cert (fun i => i < 2) (0, t.block BytecodeLevel.fs coreProgram.loop) ∧
+    t.HintsIn coreProgram BytecodeLevel.fs BytecodeLevel.cert (fun i => i < 2) (0, t.block BytecodeLevel.fs coreProgram.loop) ∧
     t.Every (ExactAt coreProgram r.rd0) ∧
-    r.T = t.retemp coreProgram B2C.fs ν (0, t.block B2C.fs coreProgram.loop)
+    r.T = t.retemp coreProgram BytecodeLevel.fs ν (0, t.block BytecodeLevel.fs coreProgram.loop)
   name : r.T.name = fn_idx% «main»
-  honest : ∃ rd, HonestAt coreProgram B2C.fs B2C.H B2C.C r.hdr r.T B2C.cert rd [] [] ∧
-    HonestX coreProgram B2C.fs B2C.H B2C.C r.hdr r.T rd [] [] r.X
+  honest : ∃ rd, HonestAt coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C r.hdr r.T BytecodeLevel.cert rd [] [] ∧
+    HonestX coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C r.hdr r.T rd [] [] r.X
   valid : ValidExecution guestProgram r.input r.exec
   size : r.exec.committedSize ≤ 2 ^ 30
   /-- The extension holds each heap word the tree's hints write, as `rd0` does. -/
-  hintWords : ∀ a ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T, ∃ v, r.rd0 a = some v ∧
+  hintWords : ∀ a ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∃ v, r.rd0 a = some v ∧
     r.img.read a = some v
   /-- The extension holds each value only hints read, at its hint-only cell. -/
-  extra : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
+  extra : ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids, I.t = .node f σ bufs kids →
     ∀ v ∈ (I.t.events coreProgram).flatMap Ev.uses, ∀ c, (refExtra f).lookup v.idx = some c →
       I.fp + c < 2 ^ 30 ∧ r.img.read (Parameters.addressOfIndex (I.fp + c)) = some (σ v)
   /-- The tree pops the honest pushes, stream by stream. -/

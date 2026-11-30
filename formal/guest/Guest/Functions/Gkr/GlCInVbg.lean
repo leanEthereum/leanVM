@@ -22,9 +22,9 @@ layer `j`'s slot and cursor (`GlIn`) are the honest slot's (layer index `j + 1 -
 inside the round records.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -113,4 +113,4 @@ theorem vbg_layers_relIn {depth : ℕ} (hd : depth ≤ 32) {cap0 xs : List E}
   exact gl_relIn hp hsh2 (by omega) (hit _ (by omega)) hgl
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

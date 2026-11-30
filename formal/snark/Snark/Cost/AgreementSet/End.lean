@@ -16,11 +16,11 @@ decoded, what `transcriptExtractorL` returns: where the extraction succeeds its 
 budget (`extractL_cost`, `asPrice_le`, `announced_of_decSizesL`).
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Cost.Bounds.AS Common
+open LeanVM.Protocol.Verifier LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Cost.Bounds.AgreementSet Common
 
 public section
 
@@ -69,4 +69,4 @@ theorem asExtractor_output (S : ℕ) (hS : compiledASExtractor.size ≤ S) (B : 
     prog input T proof _ fun t ht ↦ (asPrice_within prog input T proof t ht).trans (hB _ _)
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

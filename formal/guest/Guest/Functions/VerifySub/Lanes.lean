@@ -21,9 +21,9 @@ lanes, in lane order, and no other slot is one (`claimColumns_*`, by the kernel)
   point cut to the `KECCAK` table's height, their values at `col_eval_words·g^101`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -149,4 +149,4 @@ theorem lanes_facts {claims : List ColumnClaim} (hcl : claims.length = 159)
     simpa [show 4 + (101 + k) = 105 + k by omega] using this
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

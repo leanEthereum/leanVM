@@ -23,7 +23,7 @@ coordinates and complements each level loads; the `g` table's entries
 the tables in memory (`eqLevels_getD`, `gTable_getD`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -374,4 +374,4 @@ theorem sel_partial_nibble_complete_holds : sel_partial_nibble_complete_Spec := 
   | [_, _, _, _, _], _ :: _ :: _, h, _ => simp [SelPartialOut] at h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -35,15 +35,15 @@ public import Guest.Data.NameStrings
 /-!
 # `verify_sub`'s values
 
-`vs_valsI`: at an honest instance of `verify_sub`, its front (`B1.VerifySub.vs_front`) gives the
+`vs_valsI`: at an honest instance of `verify_sub`, its front (`Functions.VerifySub.vs_front`) gives the
 tables' log-heights, the stack's log, the bus depth and the cursors its reads take.
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1
-open LeanVM.Guest.B2C (idxOf fsN cellJ)
+open LeanVM.Guest.Functions
+open LeanVM.Guest.BytecodeLevel (idxOf fsN cellJ)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -60,7 +60,7 @@ variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent
 /-- **`verify_sub`'s values at an honest instance**: the tables' log-heights `hs` in `dims`, the stack's log `sl`, the
 bus depth `d`, the table sumcheck's depth `n`, the cursors past the bus's GKR walk, the tables' segment and
 `verify_keccak`, `gK + 207` words at most into the stream. -/
-theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Core.Val}
+theorem vs_valsI (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) {σ : Core.Val}
     {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node fn_idx% «verify_sub» σ bufs kids) :
     ∃ (hs : List ℕ) (lm sl d n gG gT gK : ℕ),
       hs.length = 6 ∧ (∀ h ∈ hs, h < 31) ∧ 9 ≤ hs.getD 5 0 ∧ hs.getD 5 0 ≤ 24 ∧

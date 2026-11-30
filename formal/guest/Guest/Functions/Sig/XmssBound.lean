@@ -15,7 +15,7 @@ public import Guest.Functions.Sig.XmssSegT
 against is `g^255`, so a range check against it has witnesses at `k` and `255 - k`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -26,4 +26,4 @@ theorem bound255_eq : bound255 = ofK (addressOfIndex 255) := by
   exact congrArg ofK (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -24,9 +24,9 @@ its GKR (`Tables.gkrPhase`), the bus's rest, the table sumcheck and the public i
 (`Tables.tablesSeg`), the Keccak reduction (`keccakPhaseClaims`) and the ring switch.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -404,4 +404,4 @@ theorem noCommit_ringSwitch (point s : List E) : NoCommit (ringSwitch point s) :
   exact noCommit_ret _
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

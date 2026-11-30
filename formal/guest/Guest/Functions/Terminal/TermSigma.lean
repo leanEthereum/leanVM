@@ -25,13 +25,13 @@ the opening's weight, as in the soundness proof (`claimsT_sound`, `claimTerm_eq`
 so the honest terminal equation passes it.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 open Finset
 
 @[expose] public section
@@ -277,7 +277,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [List.length_take, hlow j h2] at this
     omega
   -- the valuation
-  obtain ⟨σ, hσdef⟩ : ∃ σ, σ = B1.Val.ofArgs (ev rd (termW b0 outs) args termT) := ⟨_, rfl⟩
+  obtain ⟨σ, hσdef⟩ : ∃ σ, σ = Functions.Val.ofArgs (ev rd (termW b0 outs) args termT) := ⟨_, rfl⟩
   have hchk : chk args.length termT = some 1715 := term_chk
   have hgs : ∀ s ∈ termT, GoodS rd [.load (.n (val% «check_opening_terminal» "s7#0")) (.n (val% «check_opening_terminal» "pi_chain")) 0, .load (.n (val% «check_opening_terminal» "s8#1")) (.n (val% «check_opening_terminal» "pi_chain")) 1]
       (termW b0 outs) σ s := by
@@ -370,7 +370,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
   have hKC31 : ∀ c < Tables.nCommittedCols, KC.getD c 0 < 31 := fun c hc => by
     have := hK c hc; omega
   have hsl : ∀ c, c < Tables.nCommittedCols →
-      (∀ s ∈ selBlockT c, Fwd.SHolds TrivC rd σ s) ∧ (∀ s ∈ selBlockT c, DispOk σ s) ∧
+      (∀ s ∈ selBlockT c, ForwardEval.SHolds TrivC rd σ s) ∧ (∀ s ∈ selBlockT c, DispOk σ s) ∧
       (∀ q ∈ (selBlockT c).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (selStart c)) = gen ^ (stackOffsets KC).1.getD c 0 ∧
       σ (.n (selKap c).2.1) = gen ^ KC.getD c 0 ∧
@@ -547,7 +547,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       hselv 4 (by decide), hK4]
     ring
   -- the body
-  have hall : ∀ s ∈ termPre, Fwd.SHolds TrivC rd σ s := by
+  have hall : ∀ s ∈ termPre, ForwardEval.SHolds TrivC rd σ s := by
     intro s hs
     simp only [termPre, List.mem_append] at hs
     rcases hs with ((h | h) | h) | h
@@ -571,7 +571,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     · exact dispOk_of_noDisp (List.all_eq_true.mp claims_noDisp s h)
     · exact dispOk_of_noDisp (List.all_eq_true.mp tail_noDisp s h)
   · rw [term_body']
-    exact Fwd.holdsList_straight termPre [] False _ hall rfl
+    exact ForwardEval.holdsList_straight termPre [] False _ hall rfl
   · rw [term_allocs]; rfl
   · rw [term_allocs]
     simp [bases, e20, e22, e26, e1694, e1709, Nat.add_assoc]
@@ -661,4 +661,4 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     · exact hTl q h
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

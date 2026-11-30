@@ -14,7 +14,7 @@ public import Guest.Data.NameStrings
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
 open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 

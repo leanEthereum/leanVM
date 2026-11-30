@@ -23,7 +23,7 @@ Its body is flat (`rsBody = rsPre0 ++ rsD :: [copy, ret]`), so its walk's events
 the remainder's `rs_eq_rows__L{r}` (`rs_callSF`, `rsCalls`); its one `HeapBuf` is the chain (`rs_allocSz`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -89,4 +89,4 @@ theorem rsNames_getD (r : ℕ) (hr : r < 8) :
 variable {fs : FnId → ℕ}
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

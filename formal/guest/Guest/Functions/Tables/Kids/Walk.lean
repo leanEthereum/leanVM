@@ -22,7 +22,7 @@ dispatches, branches of plain atoms), its loads and calls read off its statement
 calling itself, `relIn_of_flat` at `C = relN rd n` gives the induction on the depth `n`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -141,4 +141,4 @@ theorem dispOk_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) : DispOk 
   | _ => trivial
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

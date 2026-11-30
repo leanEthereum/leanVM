@@ -232,10 +232,10 @@ theorem invProgram_size : (MachineProgram.ofList invProgramBodies).size ≤ 2 ^ 
 
 /-! ## The extractor's program -/
 
-#guard LeanVM.Cost.AS.asProgramBodies.length == 515
-#guard (LeanVM.Cost.AS.asProgramBodies.map (·.1)).foldr max 0 == 544
+#guard LeanVM.Cost.AgreementSet.asProgramBodies.length == 515
+#guard (LeanVM.Cost.AgreementSet.asProgramBodies.map (·.1)).foldr max 0 == 544
 #guard compiledKnowledgeExtractor.size == 25260
-#guard (LeanVM.Cost.AS.asProgramBodies.map fun p ↦ p.2.size).sum == 25200
+#guard (LeanVM.Cost.AgreementSet.asProgramBodies.map fun p ↦ p.2.size).sum == 25200
 
 /-- info: 'LeanVM.Cost.extractorOf_extractorProgram' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

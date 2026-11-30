@@ -18,11 +18,11 @@ and the children's loop's trees. `mTs m p`: those predicates aligned with `mKids
 others'.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Returns)
+open LeanVM.Guest.Functions (LowDef DisjL Within Kid CompleteAtD CompleteAtDT KidsDT Returns)
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ def mTs (m : MainIn) (p : MainPreds) : List (Tree → Prop) :=
 variable {fp : ℕ} {seed : Digest} {s : NodeStatement} {w : NodeWitness} {bytecode : List K}
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

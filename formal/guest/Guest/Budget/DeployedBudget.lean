@@ -4,7 +4,7 @@
   The deployed budget (`deployedBudget Bvf`): `mainBudget` at the deployed frame sizes, the static
   certificates' words (`Count.wSB`, `Count.wSK`) and counts (`Count.mainCounts`, `Budget/MvCount`), the children's
   loop's static counts (`l5C`, `ccS`, `vsCnt`, `Budget/L5Count`), the jump table's `SET`s and
-  `main_loop2`'s arms (`B2C.xmssArmC`).
+  `main_loop2`'s arms (`BytecodeLevel.xmssArmC`).
 -/
 
 module
@@ -35,8 +35,8 @@ open LeanVM.Guest.End (Budget)
 /-- **The deployed budget**, `verify_sub`'s words `Bvf μ r` and instructions `vsCnt op μ r` for a
 child of announced stack log `μ` and rate `r`. -/
 noncomputable def deployedBudget (Bvf : ℕ → ℕ → ℕ) : Budget :=
-  mainBudget B2C.fs Count.wSB Count.wSK Bvf (B2C.ωArm B2C.xmssArmC) Count.mainCounts l5C ccS vsCnt
-    B2C.jtSets
+  mainBudget BytecodeLevel.fs Count.wSB Count.wSK Bvf (BytecodeLevel.ωArm BytecodeLevel.xmssArmC) Count.mainCounts l5C ccS vsCnt
+    BytecodeLevel.jtSets
 
 end
 end LeanVM.Guest.Budget

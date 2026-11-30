@@ -28,8 +28,8 @@ open LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode bytecode_length words_le_of_size)
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR)
-open LeanVM.Guest.B1.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTBR)
+open LeanVM.Guest.Functions.Main (Bmain mainBsH hm hData mainPredsH hDvNH MainStatics hData_bounds childBv
   MainPops MainPopsS MainGoalsRR MainGoalsRE mainPredsHP main_honest_budgetBRE main_tree_popsR kidsT_imp mTsR_imp mTsR
   main_pops_honest childSeg daSeg LConsistent Layout MemL)
 open LeanVM.Protocol.Verifier (gen)
@@ -62,14 +62,14 @@ theorem MainCompletePE.toP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {cnt 
 theorem loadHolds_one {rd : Reader} {x : E} (h : rd 1 = some x) : LoadHolds rd 1 0 x := by
   rw [one_eq_ofK]
   refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
-  rw [B1.Main.addr_ofK]
+  rw [Functions.Main.addr_ofK]
   simpa [Parameters.addressOfIndex] using h
 
 theorem loadHolds_gen {rd : Reader} {x : E} (h : rd g = some x) : LoadHolds rd gen 0 x := by
   have e : gen = ofK (addressOfIndex 1) := by rw [← Value.gen_pow_eq_ofK, pow_one]
   rw [e]
   refine ⟨(isInK_iff _).mpr ⟨_, rfl⟩, ?_⟩
-  rw [B1.Main.addr_ofK]
+  rw [Functions.Main.addr_ofK]
   simpa [Parameters.addressOfIndex] using h
 
 /-- **`MainCompletePE` from `main`'s completeness within a words bound, its tree's counts, pops and exactness.** -/
@@ -78,8 +78,8 @@ theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (T : Digest → NodeStatement → NodeWitness → Reader → Tree → Prop) (Bm : Digest → NodeStatement → NodeWitness → ℕ)
     (hfs : 2 ≤ fs fn_idx% «main»)
     (hmain : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-      ∃ (n : ℕ) (L : B1.Main.Layout), n ≤ Bm seed s w ∧ Within L 0 n ∧ (∀ q ∈ L, fs fn_idx% «main» ≤ q.1) ∧
-        DisjL L ∧ ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
+      ∃ (n : ℕ) (L : Functions.Main.Layout), n ≤ Bm seed s w ∧ Within L 0 n ∧ (∀ q ∈ L, fs fn_idx% «main» ≤ q.1) ∧
+        DisjL L ∧ ∀ rd, LowDef 23 rd → Functions.Main.MemL rd L →
           LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1 →
           LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2 →
           RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) 0 n fn_idx% «main» [] []
@@ -99,7 +99,7 @@ theorem mainComplete_of_boundsPE (fs : FnId → ℕ) (cert : FnId → V → ℕ)
   obtain ⟨n, L, hnB, hW, hab, hD, hR⟩ := hmain seed s w hrel hlim hok
   have hw := hwords seed s w hrel hlim
   have h28 := words_le_of_size hbs
-  refine ⟨n, L, B1.Main.lConsistent_of_pairwise hD, fun q hq => ?_, by omega, by omega,
+  refine ⟨n, L, Functions.Main.lConsistent_of_pairwise hD, fun q hq => ?_, by omega, by omega,
     fun rd hl hL h0 h1 => ?_⟩
   · have := hW q hq
     have := hab q hq
@@ -116,8 +116,8 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     (b : Budget) {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
-    (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main») (hxc : Functions.Sig.verify_lean_xmss_complete_Spec)
+    (hsc : Functions.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
     (hPS : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
       MainPopsS fs 0 seed s w (Q seed s w))
     (hR : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
@@ -127,10 +127,10 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
       MainGoalsRE fs cert 0 seed s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w))
         (mainBsH fs SB SK (childBv Bvf w) s w))
     (hag : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → (hm fs 0 seed s w).nc ≠ 0 →
-      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 seed s w)
+      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (Functions.Main.hLmain fs 0 seed s w)
         [gen ^ (hm fs 0 seed s w).nc, (hm fs 0 seed s w).a394, (hm fs 0 seed s w).a400,
           (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Guest.word 133823759239872512 0]
-        (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
+        (Functions.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ∀ rd, MainSegs fs seed s w (Q seed s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
@@ -160,11 +160,11 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     MainCompletePE fs cert cnt b := by
   refine mainComplete_of_boundsPE fs cert cnt b
     (fun seed s w rd t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧
-      B1.Main.MVals rd σ (hm fs 0 seed s w) ∧
-      KidsT (B1.Main.mCalls σ (hm fs 0 seed s w))
+      Functions.Main.MVals rd σ (hm fs 0 seed s w) ∧
+      KidsT (Functions.Main.mCalls σ (hm fs 0 seed s w))
         ((fun _ => True) :: mTsR (hm fs 0 seed s w)
           (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact rd) ks ∧
-      calls (B1.Main.mEvs σ) = B1.Main.mCalls σ (hm fs 0 seed s w) ∧ bufs = B1.Main.mSizes (hData seed s w))
+      calls (Functions.Main.mEvs σ) = Functions.Main.mCalls σ (hm fs 0 seed s w) ∧ bufs = Functions.Main.mSizes (hData seed s w))
     (fun seed s w => Bmain fs SB SK (childBv Bvf w) 0 seed s w) hfs ?_ ?_ ?_ ?_ hwords
   · intro seed s w hrel hlim hok
     obtain ⟨n, L, hn, hW, hab, hD, -, hR⟩ := main_honest_budgetBRE bytecode_length hrel hlim hxc hsc
@@ -176,27 +176,27 @@ theorem mainComplete_of_mainPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (
     have hw := main_weight_count (H op) (Kx op s w) (Ks op s w) (Kd op s w) (K5 op s w)
       (hx seed s w hrel hlim op) (hs seed s w hrel hlim op)
       (fun h1 => hd seed s w hrel hlim h1 op) (h5 seed s w hrel hlim op) hv hb hc hMV
-      (hData_bounds hlim fs 0) (kidsT_imp (B1.Main.kidsT_dropExact hT) (mTsR_imp _ _ _ rd))
+      (hData_bounds hlim fs 0) (kidsT_imp (Functions.Main.kidsT_dropExact hT) (mTsR_imp _ _ _ rd))
     have := hcnt rd _ hv op
     have := hinstrs seed s w hrel hlim op
     omega
   · intro seed s w hrel hlim rd t hTt hv
     obtain ⟨σ, bufs, ks, rfl, hMV, hT, hc, -⟩ := hTt
-    have e := main_tree_popsR (hData_bounds hlim fs 0) hv hMV _ _ (B1.Main.kidsT_dropExact hT) hc
+    have e := main_tree_popsR (hData_bounds hlim fs 0) hv hMV _ _ (Functions.Main.kidsT_dropExact hT) hc
     have hg := hseg seed s w hrel hlim rd
     exact e.trans (main_pops_honest fs 0 hlim rfl rfl hg.cx hg.cs hg.d0 hg.d1 hg.r2
       hg.r3 hg.da hg.kids hg.agg)
   · intro seed s w hrel hlim rd t hTt hv
     obtain ⟨σ, bufs, ks, rfl, -, hT, hc, -⟩ := hTt
-    exact B1.Main.main_every hv hT hc
+    exact Functions.Main.main_every hv hT hc
 
 /-- **`main` is complete within `mainBudget`, with its pops, every node exact.** -/
 theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (cnt : Tree → Opcode → ℕ)
     {SB SK : FnId → ℕ} {Pvs : NodeWitness → ℕ → Tree → Prop} {Bvf : ℕ → ℕ → ℕ}
     {Q : Digest → NodeStatement → NodeWitness → MainPops}
     (ω : Opcode → FnId → ℕ) (jt : Opcode → ℕ) (H : ∀ op, MainCounts (ω op) fs)
-    (hfs : 2 ≤ fs fn_idx% «main») (hxc : B1.Sig.verify_lean_xmss_complete_Spec)
-    (hsc : B1.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
+    (hfs : 2 ≤ fs fn_idx% «main») (hxc : Functions.Sig.verify_lean_xmss_complete_Spec)
+    (hsc : Functions.Sig.SphincsCompleteSpecs) (hS : MainStatics fs SB SK)
     (hPS : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
       MainPopsS fs 0 seed s w (Q seed s w))
     (hR : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
@@ -206,10 +206,10 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
       MainGoalsRE fs cert 0 seed s w SK (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w))
         (mainBsH fs SB SK (childBv Bvf w) s w))
     (hag : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → (hm fs 0 seed s w).nc ≠ 0 →
-      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (B1.Main.hLmain fs 0 seed s w)
+      CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (Functions.Main.hLmain fs 0 seed s w)
         [gen ^ (hm fs 0 seed s w).nc, (hm fs 0 seed s w).a394, (hm fs 0 seed s w).a400,
           (hm fs 0 seed s w).a406, (hm fs 0 seed s w).a417, (hm fs 0 seed s w).et * LeanVM.Guest.word 133823759239872512 0]
-        (B1.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
+        (Functions.Returns []) (mainPredsHP fs SB SK (childBv Bvf w) (Pvs w) s w (Q seed s w)).withExact.Pa
         (mainBsH fs SB SK (childBv Bvf w) s w).Ba)
     (hseg : ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ∀ rd, MainSegs fs seed s w (Q seed s w) rd)
     (hcnt : ∀ (rd : Reader) (t : Tree), t.Valid coreProgram rd [] [] → ∀ op,
@@ -233,7 +233,7 @@ theorem mainComplete_budgetPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c
         rets hn hv hb hT)
     (fun _ _ _ hr _ hnd op rd t args rets hn hv hb hT =>
       dvNH_weight (H op) hr hnd rd t args rets hn hv hb hT) h5
-    (fun _ _ _ hr hl => B1.Main.Bmain_le fs SB SK Bvf hS.dv.tk hr hl)
+    (fun _ _ _ hr hl => Functions.Main.Bmain_le fs SB SK Bvf hS.dv.tk hr hl)
     (fun _ _ _ _ hl op => mainCount_le (H op) (c5 op) (s5 op) (v5 op) (jt op) hl)
 
 end

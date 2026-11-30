@@ -179,7 +179,7 @@ def load_pows(D):
 
 
 def load_pmax(D):
-    """Each compiled function's `pmax` (`B2C.plumbOf j`, its pack's `Fn.«name».plumb`), by compiled
+    """Each compiled function's `pmax` (`BytecodeLevel.plumbOf j`, its pack's `Fn.«name».plumb`), by compiled
     index; `[]` when absent."""
     names = open(os.path.join(D, 'NameStrings.lean'), encoding='utf-8').read()
     sec = names[names.index('\nnamespace I\n'):]
@@ -191,7 +191,7 @@ def load_pmax(D):
             line = re.sub(r'\(nat_lit (\w+)\)', r'\1', line)
             m = re.match(r'namespace LeanVM\.Guest\.Fn\.«([^»]*)»$', line)
             if m: cur = index[m.group(1)]; continue
-            if line.startswith('noncomputable def plumb : B2C.Plumb where'):
+            if line.startswith('noncomputable def plumb : BytecodeLevel.Plumb where'):
                 pm[cur] = []
                 continue
             m = re.match(r'\s+pmax := \[([\d, ]*)\]', line)

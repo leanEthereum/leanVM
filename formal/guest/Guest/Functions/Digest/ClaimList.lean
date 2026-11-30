@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.ClaimList
 
-  B1 for `claim_list_digest` and `claim_list_chain`: the digest of a declared claim
+  The function level for `claim_list_digest` and `claim_list_chain`: the digest of a declared claim
   list, hashed 136 claims a loop frame, then seventeen, through a heap chain of sponge states.
 -/
 
@@ -40,7 +40,7 @@ frames (`groups_sound`), the digest is Keccak-256 of the `4n` cells' bytes
 
 open scoped LeanVM.Guest.Core
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -269,9 +269,9 @@ theorem frames_of_loop {rd : Reader} {f : FnId} {j m c0 st0 ep nb : ℕ}
     hloop
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -483,4 +483,4 @@ theorem claim_list_digest_sound : claim_list_digest_sound_Spec := by
     simpa using hd
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

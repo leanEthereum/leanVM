@@ -32,7 +32,7 @@ for the child of bit one, `z_j` (`expandLeaf`). `da_column_offsets(zs)` writes
 basis elements `e_(7 + b)`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -122,4 +122,4 @@ def da_vector_sound_Spec : Prop :=
     coreProgram.Rel rd fn_idx% «da_vector» args rets → MeaningDaVector rd args rets
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

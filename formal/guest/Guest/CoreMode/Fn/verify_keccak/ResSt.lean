@@ -27,13 +27,13 @@ its twelve layers, each reading `84 + 2(τ - 3)` words, and the words after them
 
 `vkQ_all`: at every honest instance of `verify_keccak`, by `Res.insts_down`: its only caller is
 `verify_sub` (`Res.termCallers_all`), whose only call of it is at `vkArgsV` (`vs_vk_sites`), whose
-front (`B1.VerifySub.vs_front`) puts the cursor at `stream·g^(13 + |xsG| + |xsT|)`, within its room
+front (`Functions.VerifySub.vs_front`) puts the cursor at `stream·g^(13 + |xsG| + |xsT|)`, within its room
 (`verify_sub/Front.lean`: `front_carried`, `reads_gkrPhase`, `reads_tablesSeg`, `vk_room`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -64,7 +64,7 @@ variable {r : Ref}
 
 /-- **`verify_keccak`'s cursor passes down from `verify_sub`.** -/
 theorem vkQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) VkQ := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) VkQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -105,7 +105,7 @@ theorem vkQ_step (hr : r.Ok) :
   have e12 := params_get hpar (k := 12) (by decide) rfl
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -136,7 +136,7 @@ theorem vkQ_step (hr : r.Ok) :
     omega
 
 /-- **`verify_keccak`'s cursor at every honest instance.** -/
-theorem vkQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VkQ J := by
+theorem vkQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, VkQ J := by
   refine insts_all hr (vkQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

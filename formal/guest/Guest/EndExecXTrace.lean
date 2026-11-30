@@ -41,7 +41,7 @@ open LeanVM.Prover.Exec
 
 /-- **The tree track against `r`'s run**, at the entries and alignment `A` gives. -/
 abbrev RefTrack (A : FnId → FnAl) (r : Ref) : ℕ → ℕ → List Pop × List Ent → Prop :=
-  Bridge.RefOk coreProgram r.rd0 (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) r.T (memOf r.img) (entOf A)
+  Bridge.RefOk coreProgram r.rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) r.T (memOf r.img) (entOf A)
     (alOf A)
 
 /-- **The trace along a node's reference run**, from `main`'s entry: a track state at the run's
@@ -54,7 +54,7 @@ theorem traceRef {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
       run guestProgram r.img k (regs mainEntry 0) = some (regs (tr k).1 (tr k).2.1) ∧
         RefTrack A r (tr k).1 (tr k).2.1 (tr k).2.2 := by
   obtain ⟨rd, hH, -⟩ := hr.honest
-  obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := r.hdr)
+  obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := BytecodeLevel.fs) (H := BytecodeLevel.H) (hdr := r.hdr)
     (T := r.T)
   have hv := hH.valid
   rw [← hIt] at hv
@@ -76,13 +76,13 @@ theorem traceRef {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
   exact ⟨tr, htr'⟩
 
 /-- **An honest instance's frame is below `maxCells`.** -/
-theorem inst_fp_lt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) :
+theorem inst_fp_lt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) :
     I.fp < maxCells := by
   obtain ⟨rd, hH, -⟩ := hr.honest
   have h2 := hH.cells.two_le I hI
   have hw := honest_within hI (by omega)
-  have hle := le_two_pow_logMem (r.T.total B2C.fs)
-  have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
+  have hle := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
+  have h28 : 2 ^ logMem (r.T.total BytecodeLevel.fs) ≤ 2 ^ 28 :=
     Nat.pow_le_pow_right (by norm_num) (logMemorySize_le_28 (e := r.exec) hr.size)
   unfold maxCells
   omega
@@ -107,17 +107,17 @@ theorem consecutive_entry : ∀ {s e : ℕ} {fns : List CompiledFunction}, conse
     · exact consecutive_entry hgs f hfs f' hfs' h1 h2
 
 /-- **The alignments at the compiled functions**: each function's alignment is at its compiled
-function's entry, over at most its instructions, the entry `B2C.entryOf` names. -/
+function's entry, over at most its instructions, the entry `BytecodeLevel.entryOf` names. -/
 def AlLayout (A : FnId → FnAl) : Prop :=
   ∀ f fn, coreProgram.find? f = some fn → ∃ cf ∈ Data.functions, entOf A f = cf.entryPc ∧
-    B2C.entryOf f = cf.entryPc ∧ (A f).code.length ≤ cf.instructionCount
+    BytecodeLevel.entryOf f = cf.entryPc ∧ (A f).code.length ≤ cf.instructionCount
 
 /-- **A frame at a function's entry is an instance of that function**: a frame of the track at pc
 `pc`, where `pc` is a guest function's entry, is an instance of a function entered at `pc`. -/
 theorem entry_of_atPc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A) (hL : AlLayout A)
     {Is : List Inst} {e : Ent} (hE : EntOk coreProgram Is e) {pc : ℕ} (hat : AtPc (entOf A) (alOf A) e pc) :
     pc < 2 ^ guestProgram.logSize - 1 ∧
-      ∀ f' ∈ Data.functions, f'.entryPc = pc → B2C.entryOf e.I.t.name = pc := by
+      ∀ f' ∈ Data.functions, f'.entryPc = pc → BytecodeLevel.entryOf e.I.t.name = pc := by
   obtain ⟨off, rfl, p, hal, -⟩ := hat
   obtain ⟨cf, hcf, hent, hentry, hlen⟩ := hL _ _ hE.find
   obtain ⟨ins, hins⟩ := hP.code_at hE.find hal

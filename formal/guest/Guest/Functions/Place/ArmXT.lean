@@ -20,10 +20,10 @@ public import Guest.Budget.Bounded
 their trees satisfies `armXT`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout)
+open LeanVM.Guest.Functions.Main (Layout)
 
 @[expose] public section
 
@@ -41,7 +41,7 @@ end
 
 namespace Arm
 
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ def armXT (rd : Reader) (t : Tree) : Prop :=
   armExactS t.name = true → t.Every (ExactAt coreProgram rd)
 
 /-- The named kind whose callee is `armExactS`: `is_zero`. -/
-def _root_.LeanVM.Guest.B1.OsKind.exactS : OsKind → Bool
+def _root_.LeanVM.Guest.Functions.OsKind.exactS : OsKind → Bool
   | .iz => true
   | _ => false
 
@@ -78,4 +78,4 @@ theorem armXT_of_not {rd : Reader} {t : Tree} (h : armExactS t.name = false) : a
 
 end
 end Arm
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

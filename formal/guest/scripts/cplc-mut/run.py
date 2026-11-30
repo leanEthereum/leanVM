@@ -3,7 +3,7 @@
 certificate the checks accept is either declared soundness-neutral (`rule`, `TRIAGED`) or a gap in the checker.
 
 For each function, from its generated certificate (`Guest/Pack/*/Cplc.lean`, its layout, value table and arms' ends,
-and the skeleton's context in `CplcSk.lean`, `B2C.Cplc.sxOf`), a mutant changes one thing: a field of a record (an atom, a segment,
+and the skeleton's context in `CplcSk.lean`, `BytecodeLevel.CompletenessCerts.sxOf`), a mutant changes one thing: a field of a record (an atom, a segment,
 a control statement, a block, a run, an offset's lane, a value's lane, an entry of the certificate's own tables) to
 its value `± 1`, `0`, its width's most or a sentinel of its kind (the code's length, the body's positions, the
 blocks' number, the frame size, each `+ 1`); a record dropped, duplicated (shifting the rest, or over the next),
@@ -429,12 +429,12 @@ class Fn:
 
 THM = re.compile(r'theorem (\w+) :\s*((?:(?!:=).)*?) = true := by decide \+kernel', re.S)
 
-SX_HEAD = '(B2C.Cplc.sxOf '
+SX_HEAD = '(BytecodeLevel.CompletenessCerts.sxOf '
 SX_ARGS = ['D', 'acs', 'main', 'V', 'f', 'cf', 'C', 'fs', 'P', 'vc', 'nx', 'ni', 'np']
 
 
 def sx_texts(s):
-    """The skeleton's contexts `(B2C.Cplc.sxOf …)` in a statement."""
+    """The skeleton's contexts `(BytecodeLevel.CompletenessCerts.sxOf …)` in a statement."""
     out, i = [], s.find(SX_HEAD)
     while i >= 0:
         depth = 0
@@ -666,14 +666,14 @@ def check_defs(f):
     """The family's checks as functions of the certificate, value table, arms' ends, next frame's cells and
     instruction count; `k_pins` the theorems pinning the last two (`ni_ok`, `nx_ok`)."""
     sx = dict(f.sx, D='D', vc='V', nx='nx', ni='ni')
-    out = ['open LeanVM.Guest B2C.Cplc CplcMut', '',
+    out = ['open LeanVM.Guest BytecodeLevel.CompletenessCerts CplcMut', '',
            f'noncomputable def mSx {ARGS} : SX := {SX_HEAD}{" ".join(sx.values())})']
     for n, st in f.thms:
         st = re.sub(r'\bcplcEnds\b', 'E', re.sub(r'\bcplcVc\b', 'V', st.replace(f.sxText, '(mSx D V E nx ni)')))
         st = re.sub(r'\bcplc\b', 'D', re.sub(r'\blayout\b', 'D.L', st))
         out.append(f'noncomputable def k_{n} {ARGS} : Bool :=\n  {" ".join(st.split())}')
     out.append(f'noncomputable def k_pins {ARGS} : Bool :=\n  Nat.beq code.chunks.flatten.length ni && '
-               'B2C.nextCells cert.locs fs (B2C.tailArgsL core) == nx')
+               'BytecodeLevel.nextCells cert.locs fs (BytecodeLevel.tailArgsL core) == nx')
     return '\n'.join(out) + '\n'
 
 

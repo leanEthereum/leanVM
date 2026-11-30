@@ -1,7 +1,7 @@
 /-
   Guest.Functions.KeccakGkr.FsComplete
 
-  The sponge templates, completely: on an evaluated valuation (`Fwd.Good`), `fs_next`,
+  The sponge templates, completely: on an evaluated valuation (`ForwardEval.Good`), `fs_next`,
   `challenge_from_state` and a `KECCAK` atom hold once their words are in memory.
 -/
 
@@ -19,11 +19,11 @@ public import Guest.Functions.ForwardEval.Eval
 * `keccakA_complete`: a `KECCAK` atom holds.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -65,4 +65,4 @@ theorem keccakA_complete {ins outs : List V} (hg : Good rd S w σ (.keccak ins o
   holds_of_good hg trivial
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -18,7 +18,7 @@ public import Guest.Data.NameStrings
 `isZero_every_exact`: every valid tree of `is_zero` is exact at every node.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Lift (anyAtom walk_leafOk calls_nil_of_leafOk)
@@ -88,4 +88,4 @@ theorem isZero_every_exact {rd : Reader} {t : Tree} {args rets : List E} (hn : t
     | [], _ => trivial
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

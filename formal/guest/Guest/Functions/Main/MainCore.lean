@@ -20,18 +20,18 @@ import Guest.Data.ValNames.«main»
 
 `MainIn`: what `main`'s oracle supplies (the counts of `meta`, the seed, the exponent table's
 pointer, its `HeapBuf`s, the digests its callees return, the picked DA slot, the leaf's deferred
-value); `mσ rd m` is `mFlatE` evaluated on it (`Fwd.ev`). `main_core`: on a memory defined below
+value); `mσ rd m` is `mFlatE` evaluated on it (`ForwardEval.ev`). `main_core`: on a memory defined below
 `M` words (the range checks, `assert_gpow`) holding `main`'s stored and read words (`MainMem`: the byte table, the
 first and last running counts, the own and the published DA digests, the leaf's deferred claim,
 the header), for counts within their bounds (`MainBounds`), every atom of the executed blocks
 holds and the words `main` passes to its callees are the honest ones (`MVals`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -94,7 +94,7 @@ noncomputable def mOrc (m : MainIn) (j : ℕ) : E :=
   else 0
 
 /-- **`main`'s honest valuation.** -/
-noncomputable def mσ (rd : Reader) (m : MainIn) : Val := B1.Val.ofArgs (ev rd (mOrc m) [] mFlatE)
+noncomputable def mσ (rd : Reader) (m : MainIn) : Val := Functions.Val.ofArgs (ev rd (mOrc m) [] mFlatE)
 
 /-- The counts' bounds (`assert_gpow`'s, below the `M` words the memory defines, and the range
 checks'), the picked DA slot, the checked claim's cells. -/
@@ -244,4 +244,4 @@ set_option maxRecDepth 100000 in
 theorem mOrcIdx_defs : ∀ j ∈ mOrcIdx, ∃ s ∈ mOrcStmts, V.n j ∈ defsOf s := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.ChildMono
 
-  B1 for `child_claim_list_mono` (TRIAGE #89): a child's claim list walked through
+  The function level for `child_claim_list_mono` (TRIAGE #89): a child's claim list walked through
   this node's table by hinted gaps, every claim marked with the list's base, its slots strictly
   increasing, and its digest.
 -/
@@ -35,7 +35,7 @@ pointer `entries · g^(4P)`; claim `j` of a frame moves `P` on by its hinted gap
 range-checked against `limit = g^(e + e')`: every slot lies below `e`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -686,4 +686,4 @@ theorem monoSlots {rd : Reader} (hm : MemOk rd) {region entries mark limit : E} 
   exact ⟨e + e', by omega, hlim, by omega⟩
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

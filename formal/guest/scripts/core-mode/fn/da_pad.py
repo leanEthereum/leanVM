@@ -28,6 +28,6 @@ def fam(k, r):
 COUNT_SHAPE = {'da_pad': 'V'}
 COUNT_OM = {'da_pad': ('MvCountData', 1)}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

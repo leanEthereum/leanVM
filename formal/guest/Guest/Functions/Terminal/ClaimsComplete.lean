@@ -24,11 +24,11 @@ equations (`GoodS`, the evaluator's), whose stores are the public input's chain'
 of them.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -77,7 +77,7 @@ theorem n_ne_26 {k : ℕ} (h : k ≠ 26) : (Core.V.n k) ≠ .n (val% «check_ope
 /-- **A low length's `g`-power, completely**: `kb[src]·g^adj`, no load. -/
 theorem kapT_complete {src adj r : ℕ} (hsrc : src < 8) (hadj : adj < 64) (hr : 42 < r)
     (hg : ∀ s ∈ (kapT src adj r).1, GoodS rd S w σ s) :
-    (∀ s ∈ (kapT src adj r).1, Fwd.SHolds C rd σ s) ∧
+    (∀ s ∈ (kapT src adj r).1, ForwardEval.SHolds C rd σ s) ∧
       (kapT src adj r).1.filterMap Stmt.loadS = [] ∧
       σ (.n (kapT src adj r).2.1) = σ (.n (kbV src)) * gen ^ adj ∧
       (kapT src adj r).2.1 < (kapT src adj r).2.2 ∧ r ≤ (kapT src adj r).2.2 := by
@@ -99,7 +99,7 @@ theorem zrT_complete (hS : StoresAtPi S) {ch kr sel lr r acc n : ℕ} (hch' : ch
     (hsel : sel < r) (hlr : lr < r) (hr : 26 < r) (hg : ∀ s ∈ zrT ch kr sel lr r acc, GoodS rd S w σ s)
     (ekr : σ (.n kr) = gen ^ n)
     (hch : ∃ v, LoadHolds rd (σ (.n ch) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n ch) * gen ^ n) 0) :
-    (∀ s ∈ zrT ch kr sel lr r acc, Fwd.SHolds C rd σ s) ∧
+    (∀ s ∈ zrT ch kr sel lr r acc, ForwardEval.SHolds C rd σ s) ∧
       ∀ q ∈ (zrT ch kr sel lr r acc).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2 := by
   have m : ∀ s, s ∈ zrT ch kr sel lr r acc → GoodS rd S w σ s := hg
   simp only [zrT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
@@ -130,7 +130,7 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV 4 <
     (hslot : ∀ k < 6, ∀ t, (t = 24 ∨ t = 25) →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k)
     (hch : ∃ v, LoadHolds rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0 v) (ach : AddrIn R (σ (.n (val% «check_opening_terminal» "chi_eq_chain")) * gen ^ n) 0) :
-    (∀ t ∈ qT s kr lr r acc, Fwd.SHolds C rd σ t) ∧
+    (∀ t ∈ qT s kr lr r acc, ForwardEval.SHolds C rd σ t) ∧
       ∀ q ∈ (qT s kr lr r acc).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2 := by
   have m : ∀ t, t ∈ qT s kr lr r acc → GoodS rd S w σ t := hg
   simp only [qT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
@@ -182,7 +182,7 @@ theorem qT_complete (hS : StoresAtPi S) {s kr lr r acc n : ℕ} (hsel : selV 4 <
 /-- **A public input's claim, completely**: no load. -/
 theorem pT_complete {sel lr r acc : ℕ} (hsel : sel < r) (hlr : lr < r) (hr : 34 < r)
     (hg : ∀ t ∈ pT sel lr r acc, GoodS rd S w σ t) :
-    (∀ t ∈ pT sel lr r acc, Fwd.SHolds C rd σ t) ∧
+    (∀ t ∈ pT sel lr r acc, ForwardEval.SHolds C rd σ t) ∧
       ∀ q ∈ (pT sel lr r acc).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2 := by
   have m : ∀ t, t ∈ pT sel lr r acc → GoodS rd S w σ t := hg
   simp only [pT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at m
@@ -224,7 +224,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     ∀ (js : List ℕ) (r acc lr : ℕ), claimsStart ≤ r → acc < r → lr < r → (∀ j ∈ js, j < 159) →
       (∀ j ∈ js, ClaimIn rd σ R e j) →
       (∀ s ∈ (claimsT js r acc lr).1, GoodS rd S w σ s) →
-      (∀ s ∈ (claimsT js r acc lr).1, Fwd.SHolds C rd σ s) ∧
+      (∀ s ∈ (claimsT js r acc lr).1, ForwardEval.SHolds C rd σ s) ∧
         ∀ q ∈ (claimsT js r acc lr).1.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2
   | [], _, _, _, _, _, _, _, _, _ =>
     ⟨fun s hs => by simp [claimsT] at hs, fun q hq => by simp [claimsT] at hq⟩
@@ -315,4 +315,4 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
         fun q h => h.elim (fun h => by simp at h) (c2 q)⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

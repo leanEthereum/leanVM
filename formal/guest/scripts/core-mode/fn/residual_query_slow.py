@@ -8,6 +8,6 @@ CONTRACTS = {k: sig(range(5), None, [5],
                     pre=[cell(t, [(3, 1)]) for t in range(p)] + [cell(j, [(4, 1)]) for j in range(y)])
              for k, (p, y, _) in fnrules.shapes('residual_query_slow').items()}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -24,9 +24,9 @@ calls and memory (`MidC`, `FinC`) at the honest values and the honest data's equ
 level's calls' values (`cvMid`, `cvFin`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash
 
@@ -329,4 +329,4 @@ theorem lvFin_step {h : OsHD} {b : ℕ} {tabs cur : E} {xs : List E} (hS : BodyS
       show σ (.n osCoefs) = osPtrA c b 3 from hptr 3 (by norm_num), hq.qp, hq.qb, ht]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

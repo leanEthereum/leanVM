@@ -16,7 +16,7 @@ import Guest.Functions.Common.Basic
 `winTabBits_le_of_winTabs`: one holding the window tables has at least `2^winTabBits`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -59,4 +59,4 @@ theorem winTabBits_le_of_winTabs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage �
   exact (Nat.pow_le_pow_iff_right (by norm_num)).mp hn
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -20,7 +20,7 @@ skeleton is such a walk, from any state the fold's state closes to, its arms' en
 fold pops, to a state the fold's last state closes to.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
 
@@ -416,4 +416,4 @@ end
 end Norm
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

@@ -20,18 +20,18 @@ public import Guest.Data.NameStrings
   chain buffer's `HeapBuf`, the zero state, the region and the table at `chain · g^13`,
   `chain · g^14`, `child_claim_list_mono_loop0` over the big frames, `child_claim_list_mono_loop1`
   over the groups), the dispatch on the rest, two copies, the `ret` (`monoFlat_split`).
-* `monoCOk`: the body evaluated in order (`Fwd.ev`), its stores the first record's fifteen words,
+* `monoCOk`: the body evaluated in order (`ForwardEval.ev`), its stores the first record's fifteen words,
   no other side condition. `monoBody_core`: on a memory holding the first record at the chain
   buffer, the evaluated valuation holds every atom (`MonoVals`).
 * `monoCells`: the chain buffer's honest words, each record the state after its frames and the
   walk's pointers there; `monoRec_of_reads` reads a record back.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -73,7 +73,7 @@ theorem monoP1_calls : monoP1.filterMap Main.Stmt.callS =
       (some (.n (val% «child_claim_list_mono» "s6#1")), fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")], [])] := by
   decide +kernel
 
-theorem monoP1_loads : monoP1.filterMap B1.Stmt.loadS =
+theorem monoP1_loads : monoP1.filterMap Functions.Stmt.loadS =
     (List.range 15).map fun c => (.n (val% «child_claim_list_mono» "chain"), c) := by
   decide +kernel
 
@@ -120,7 +120,7 @@ noncomputable def monow (chain : E) (D : Digest) (i : ℕ) : E :=
 
 /-- `child_claim_list_mono`'s valuation. -/
 noncomputable def monoσ (rd : Reader) (args : List E) (chain : E) (D : Digest) : Val :=
-  B1.Val.ofArgs (ev rd (monow chain D) args monoFlat)
+  Functions.Val.ofArgs (ev rd (monow chain D) args monoFlat)
 
 /-- **What `child_claim_list_mono`'s valuation is** (`n = 136a + 17b + c`). -/
 structure MonoVals (rd : Reader) (σ : Val) (args : List E) (a b : ℕ) (chain : E) (D : Digest) :
@@ -311,4 +311,4 @@ theorem monoRec_of_reads {chain region entries : E} {o : ℕ → ℕ} {cells : L
     exact this
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

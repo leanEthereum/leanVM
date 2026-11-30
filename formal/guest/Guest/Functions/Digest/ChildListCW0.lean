@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Digest.ChildListCChk
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Guest.Core
 
@@ -28,4 +28,4 @@ set_option maxRecDepth 100000 in
 theorem anycWin_3 : anycWin 3 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

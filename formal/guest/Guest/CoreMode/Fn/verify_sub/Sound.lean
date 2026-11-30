@@ -30,7 +30,7 @@ def vsE (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
 
 /-- **`verify_sub`'s exponents** (`vsPows`, `vsLes`): each listed value `g^(E v)` within its bounds, the orders, the
 cursors. -/
-theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
     (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
     ∃ E : ℕ → ℕ, (∀ v lo hi, (v, lo, hi) ∈ CoreMode.vsPows → lo ≤ E v ∧ E v ≤ hi ∧
@@ -119,7 +119,7 @@ theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = �
     · cases h
 
 /-- **`verify_sub`'s exponent family holds** at an honest instance (`vsExp`). -/
-theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.vsExp fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ vsExp_inst hr hI ht hf r' h
@@ -128,9 +128,9 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain ⟨hn, h⟩ := h
     have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
     subst hf'
-    obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
+    obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans Functions.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-    obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (B1.VerifySub.find_vs.symm.trans hf'')
+    obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (Functions.VerifySub.find_vs.symm.trans hf'')
     have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, hP, hL, -⟩ := vs_exps hr hI ht hall
@@ -179,9 +179,9 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain ⟨⟨⟨hn, rfl⟩, hcx⟩, hco⟩ := h
     have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
     subst hf'
-    obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
+    obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans Functions.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-    obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (B1.VerifySub.find_vs.symm.trans hf'')
+    obtain rfl : fn% «verify_sub» = fn' := Option.some.inj (Functions.VerifySub.find_vs.symm.trans hf'')
     have hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ :=
       fun a ha ↦ hh _ (topAtoms_on_path hw ha)
     obtain ⟨E, -, -, gK, hC, hroom⟩ := vs_exps hr hI ht hall

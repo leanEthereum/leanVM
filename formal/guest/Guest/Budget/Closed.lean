@@ -15,7 +15,7 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Guest.Completeness
 open LeanVM.Node
 open LeanVM.Guest.End (GuestCompleteWithin bytecode)
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
+open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
@@ -28,7 +28,7 @@ at its announced stack log and rate, and `vsCnt op` instructions of each opcode 
 (`vs_weight_le_deployed`). -/
 theorem guest_complete :
     GuestCompleteWithin (deployedBudget (vsBoundAt Count.vsWordsOs vkBound)) :=
-  B2C.guest_complete_b2c (mainCompletePE_deployed mainExactHyp).toP.toMain
+  BytecodeLevel.guest_complete_bytecode (mainCompletePE_deployed mainExactHyp).toP.toMain
 
 /-- **The aggregation guest is complete within the deployed budget**, `verify_sub`'s words for a
 child of announced stack log `μ` and rate `r` `deployedBvAt μ r`: the budget's words
@@ -38,7 +38,7 @@ theorem guest_complete_numeric : GuestCompleteWithin (deployedBudget deployedBvA
     fun p hp => by
       obtain ⟨ch, hch, rfl⟩ :=
         List.mem_map.mp (show p ∈ w.children.map (childShape bytecode) from hp)
-      obtain ⟨h1, h2, h3, h4⟩ := B1.Main.childShape_bounds End.bytecode_length hok hch
+      obtain ⟨h1, h2, h3, h4⟩ := Functions.Main.childShape_bounds End.bytecode_length hok hch
       exact (vsBoundAt_eq_deployedBvAt h1 h2 h3 h4).le
 
 /-- **Every node within the deployed limits has a valid execution of the guest**

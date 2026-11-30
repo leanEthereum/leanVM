@@ -14,16 +14,16 @@ public import Guest.Functions.KeccakGkr.FsComplete
 /-!
 # A plain round, completely
 
-`plainRound_complete`: from the template's equations (`Fwd.GoodS`) and the words `c₀`, `c₂` at
+`plainRound_complete`: from the template's equations (`ForwardEval.GoodS`) and the words `c₀`, `c₂` at
 the cursor, the round's values are `c₀`, `c₂`, its sponge facts (`PlainCore`) hold, its claim is
 `c₀ + c·((v + c₂) + c·c₂)`, and its statements hold once the challenge's slot holds the challenge.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -95,4 +95,4 @@ theorem plainRound_complete {cur pt vIn : V} {ins : List V} {mid : List Stmt} {i
   exact ⟨g14, hst, e15, g16, e17, g18, hn⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

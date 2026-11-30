@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Placement.InterfaceP
 
-  B1 of `certify_placement`: the committed columns' log sizes, their order and offsets in the
+  The function level of `certify_placement`: the committed columns' log sizes, their order and offsets in the
   stack, as `check_opening_terminal` reads them (`PCtx`), and the statement of its soundness.
 -/
 
@@ -39,7 +39,7 @@ value lanes, `94` of the `158` (`committedCols`), in global order. `columnKappas
   range of `column_selector`'s 33 specializations, which `check_opening_terminal` dispatches on).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -108,4 +108,4 @@ def HypKappa : Prop :=
   ∀ kappas : List ℕ, kappas.length = 158 → log2Ceil (stackTotal kappas) ≤ 30 → KappasBelow kappas
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

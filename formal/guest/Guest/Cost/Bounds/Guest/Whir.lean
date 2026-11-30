@@ -34,7 +34,7 @@ cursor's length at most `L` and its price at most `C`:
 namespace LeanVM.Cost.Bounds.Guest
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Fast
 
 public section
 
@@ -108,7 +108,7 @@ theorem osCallShape_cost (hP : Includes P Decoder.OsCallShapeC.costDeps) (c : Os
     machineCost P Decoder.OsCallShapeC.costIdx [encodeValue c] ≤ shapePrice := by
   rw [Decoder.OsCallShapeC.costEq P hP, Decoder.oqShapeTabC.costEq P (by includes),
     Decoder.oqShapeZeroC.costEq P (by includes)]
-  have := getD_cost P (by includes) Decoder.oqShapeTab c.sh LeanVM.Guest.B1.Whir.oqShapeZero hc
+  have := getD_cost P (by includes) Decoder.oqShapeTab c.sh LeanVM.Guest.Functions.Whir.oqShapeZero hc
   rw [oqShapeTab_length] at this
   unfold shapePrice
   omega
@@ -267,7 +267,7 @@ theorem oqVal_cost (hP : Includes P Decoder.oqValC.costDeps) (F : ℕ) (hF : F <
   have := oqRK_cost P hs (by includes) F hF (s.folds - 1) (by have := hs.2.1; omega)
   have := oqRK_le hs F (s.folds - 1)
   have := hs.2.1
-  rw [Decoder.oqValC.costEq P hP, Auto.LeanVM.Guest.B1.oqAcc.c409.costEq P (by includes)]
+  rw [Decoder.oqValC.costEq P hP, Auto.LeanVM.Guest.Functions.oqAcc.c409.costEq P (by includes)]
   unfold oqRO
   limbs_one; omega
 

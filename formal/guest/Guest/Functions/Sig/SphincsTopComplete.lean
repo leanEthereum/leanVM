@@ -24,7 +24,7 @@ key's address cells and `S` where the layer reads them, the layer completes with
 return the honest call's (`LayerCallAt`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -138,4 +138,4 @@ theorem layer_stage_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm :
     rw [t sPP ⟨2, by have := Sh.digest; omega, rfl⟩, h8, t _ Sh.a1, h6, henc, hpp, ha0, ha1, et, el]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

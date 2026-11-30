@@ -261,7 +261,7 @@ def NodeRec.ofNat (x : ℕ) : NodeRec :=
     fld x 167 16, fld x 183 16⟩
 
 /-- A control statement's soundness record, in its slot of `LCert.stmtS` (`slotRec`): `kind` 4
-bits (`Cplc.ctlIte`, …), `blk` 16 and `anchor` 20 (where `CtlRec` has them), its first arm's block
+bits (`CompletenessCerts.ctlIte`, …), `blk` 16 and `anchor` 20 (where `CtlRec` has them), its first arm's block
 `arm0` 16, six node indices `node k` of 16 bits, and three numbers `a`, `b`, `c` of 20 bits and
 `d` of 16, by kind (`LCert.ctlOk`): a call's frame store `a`, callee entry `b`, side list `c`,
 callee `d`; a tail call's next frame `a`; a `match`'s join `b`. -/

@@ -23,7 +23,7 @@ is consistent, and agrees with the honest writes where they meet.
 `Covers L`: every honest write at a word of the memory reads back from `L`. Both `honest`
 (`Honest.covers`) and `honestX` (`HonestX.covers`) cover; on a covering memory every frame cell,
 header and certificate cell reads back (`Covers.read_cell`, `read_hdr`, `read_C`), and the
-evaluation is valid (`Covers.valid`), which are the only facts of the honest memory B2's
+evaluation is valid (`Covers.valid`), which are the only facts of the honest memory the bytecode level's
 completeness reads.
 -/
 

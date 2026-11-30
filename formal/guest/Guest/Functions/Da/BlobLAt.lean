@@ -28,16 +28,16 @@ tree at `g^bT` (`rootsCells r L syms`):
   frame, each blob within `Kb` words with the iteration's frame.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtL completeAtL_tail Returns DisjL Within disj_append
+open LeanVM.Guest.Functions (CompleteAtDTB CompleteAtL completeAtL_tail Returns DisjL Within disj_append
   within_append)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
 
 @[expose] public section
 
@@ -175,8 +175,8 @@ theorem blobL_stepAtTB {Bb Bt : ℕ} {Tb Tt : Tree → Prop} {r L i bw bT : ℕ}
       exact relAtInT_dmono hc fun _ h => h.elim)
     (fun j hj => Or.inl hj)
     (fun A hA => by
-      rw [B1.loadAddrs_straight σ _ blobLP_straight,
-        show blobLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_loop0» "slot"), 0), (.n (val% «da_verify_loop0» "slot"), 1)] from rfl] at hA
+      rw [Functions.loadAddrs_straight σ _ blobLP_straight,
+        show blobLP.filterMap Functions.Stmt.loadS = [(.n (val% «da_verify_loop0» "slot"), 0), (.n (val% «da_verify_loop0» "slot"), 1)] from rfl] at hA
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
       rcases hA with rfl | rfl
       · refine ⟨bT + 2 * i, ?_, Or.inr (Or.inl (hreg' (by omega)))⟩
@@ -223,4 +223,4 @@ theorem blobL_completeAtTB {Bb Kb : ℕ} {Tb : ℕ → Tree → Prop} {r L bw bT
   exact this.toDTB
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

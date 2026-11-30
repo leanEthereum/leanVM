@@ -22,7 +22,7 @@ side, a `match` its table's largest arm and its larger arm's own (`costMaxArms`)
 `C := xmssArmC`.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -236,4 +236,4 @@ theorem xmssArmC_spec : ∀ op σ bufs kids rd args rets,
   fun op σ _ _ _ _ _ _ => (costW_le_max _ σ op _).trans (costMaxW_xmss op).le
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

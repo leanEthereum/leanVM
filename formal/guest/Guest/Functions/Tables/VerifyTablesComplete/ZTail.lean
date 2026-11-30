@@ -20,11 +20,11 @@ statements hold; `rm` is `S2`'s squeeze and the function returns the sponge afte
 `153` words past the rounds', `g^n`, the bytecode value and `rm`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -136,4 +136,4 @@ theorem vtZt_complete {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.l
   · rw [g5549, g5548, g5547, vtW153]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

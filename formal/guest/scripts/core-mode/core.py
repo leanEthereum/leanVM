@@ -372,7 +372,7 @@ CELL_BITS = 20
 
 
 def cell_lanes(k):
-    """`k`'s values' cells (`B2C.cellJ`, its certificate's `locs`) as a lane vector literal, lanes of `Bridge.cellBits`."""
+    """`k`'s values' cells (`BytecodeLevel.cellJ`, its certificate's `locs`) as a lane vector literal, lanes of `Bridge.cellBits`."""
     import infer
     locs = infer.D['comp'][k]['locs']
     return packed.nat_hex(packed.pack(locs, CELL_BITS))

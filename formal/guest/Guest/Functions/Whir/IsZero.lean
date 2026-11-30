@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.IsZero
 
-  B1 for `is_zero`: `1` at a zero word, else `0`.
+  The function level for `is_zero`: `1` at a zero word, else `0`.
 -/
 
 module
@@ -22,7 +22,7 @@ field). `vc` computes its condition; the hint is forced, so the relation is its 
 `is_zero_iff`: both its soundness and its completeness.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
@@ -77,4 +77,4 @@ theorem is_zero_iff (rd : Reader) (args rets : List E) :
     · rw [h, ite_eq_right hz]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

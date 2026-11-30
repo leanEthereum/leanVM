@@ -30,7 +30,7 @@ duplicate slot. With `made := R ++ Cs.flatten` and `slots` the slots in taking o
   `sRaw_le`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Node LeanVM.Guest LeanVM.Guest.Hints LeanVM.Guest.Coverage LeanVM.Parameters
 
@@ -588,4 +588,4 @@ theorem sRaw_le (held : SignatureClaimsHeld s w) :
 end Node
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

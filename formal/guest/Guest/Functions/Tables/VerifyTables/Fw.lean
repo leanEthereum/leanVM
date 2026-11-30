@@ -22,7 +22,7 @@ count are `claim_pool[0 .. 3]`; the
 pull side reloads the index values and the memory values from where the push side left them.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -70,4 +70,4 @@ theorem vt_fw {rd : Reader} {σ : Val} (h : VtH rd σ) {point : List E}
     loadHolds_unique q0 p0, loadHolds_unique q1 p1, p0, p1, p2, p3⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

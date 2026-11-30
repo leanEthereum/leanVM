@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.MeaningP
 
-  The interface of B1's bit, log and exponent functions, stated for any program: what each
+  The interface of the function level's bit, log and exponent functions, stated for any program: what each
   computes, and that a program's relation at the function's name is it. No guest data.
 -/
 
@@ -33,7 +33,7 @@ are stated on a memory image of at most `2^32` words (`rangeCheck_iff`), the tab
 present (`ExpTables`, `WinTabs`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -111,4 +111,4 @@ def grindBitsDeployed : List ℕ :=
   [2, 3, 7, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -21,7 +21,7 @@ whatever the keys: a wrong key can only make the check fail.
 
 @[expose] public section
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 /-- A binary trie of values, branching on a key's bits from the low end. -/
 inductive KeyTrie (α : Type) where
@@ -94,4 +94,4 @@ def atomKey : Core.Atom → ℕ
   | .assertEq a _ | .assertNe a .. | .rangeCheck a .. | .assertInK a _ | .frameAddr a _ => a.idx
   | _ => 0
 
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -23,7 +23,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 /-- **Its exponent facts**: `g_bus_mu = g^|point|`, `|point| < 33`, `dims_g`'s first word `g^logMem`, `logMem ≤ 32`,
 which its precondition bounds (`EndExec.VtPQ`), and its other six, the tables' log-heights below `31`, which its body
-bounds (`B1.Tables.vt_pads`). -/
+bounds (`Functions.Tables.vt_pads`). -/
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «verify_tables», param% verify_tables "g_bus_mu", none, 33),
     (fn_idx% «verify_tables», param% verify_tables "dims_g", some 0, 33)] ++

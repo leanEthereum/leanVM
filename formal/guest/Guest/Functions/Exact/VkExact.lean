@@ -23,7 +23,7 @@ import Guest.Data.ValNames.«verify_keccak»
 so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by the next atom (`vk_pinned`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -93,4 +93,4 @@ theorem vk_pathExact : PathExactFn (fn% «verify_keccak») := by
     (by rw [m47, a46, m45, c44, c43, m42, a41, m40, c39, c38, a37, m36, c35, c34, word_one, word3, word5, word17])
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

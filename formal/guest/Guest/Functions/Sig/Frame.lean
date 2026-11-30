@@ -19,7 +19,7 @@ block of the guest names first form a range `lo ..< hi`, and every value it name
 `Ext`ends the previous one on its own range, and `holdsList_congr` keeps the earlier blocks true.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest.Core LeanVM.Parameters
 
@@ -251,4 +251,4 @@ theorem upds_ext {lo hi : Nat} (σ : Val) (l : List (Nat × E)) (h : ∀ p ∈ l
   exact upds_of_not_mem σ l fun p hp => hw p.1 (h p hp).1 (h p hp).2
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -20,7 +20,7 @@ import Guest.Data.ValNames.«main_loop2»
 * `xSeg_pops`, `verify_lean_xmss_complete_pops_of`: the check pops `xSegPops` on every valuation agreeing below its end with the completing one.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
@@ -196,4 +196,4 @@ theorem verify_lean_xmss_complete_pops_of (hW : LxWindowsC) (C : CallRel) (rd : 
     fun _ h σ'' hag => xSeg_pops (h σ'' hag)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -13,7 +13,7 @@ their own.
   `515` bodies, the entry's included, and `30` indices without a body, of size `2` each).
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost
 
@@ -36,4 +36,4 @@ theorem asProgram_size_le : compiledASExtractor.size ≤ 25260 := by
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

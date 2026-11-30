@@ -25,9 +25,9 @@ at `outE`) and the callees' results `outs` (`VsOuts`) in memory, the oracle `vsW
 buffers' honest words and the callees' powers of `g`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -347,4 +347,4 @@ theorem vs_alloc_bases {rd : Reader} {args : List E} (hl : args.length = 6) (gw 
     ← List.getD_eq_getElem _ 0, vsW_alloc gw bs outs hi, List.getD_eq_getElem _ _ (by omega)]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

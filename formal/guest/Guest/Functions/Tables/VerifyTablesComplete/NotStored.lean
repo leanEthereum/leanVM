@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.VerifyTablesComplete.NotStored
 
-  Whether a read is one of `verify_tables`' stores, decided fast: by its numbers (`Fwd.notStoredB`).
+  Whether a read is one of `verify_tables`' stores, decided fast: by its numbers (`ForwardEval.notStoredB`).
 -/
 
 module
@@ -12,13 +12,13 @@ public import Guest.Functions.ForwardEval.NotStored
 /-!
 # A read that is not a store
 
-`a ∉ vtSL` by the read's numbers, its pointer first (`Fwd.notStoredB`, `vtStorePtrs`): every
+`a ∉ vtSL` by the read's numbers, its pointer first (`ForwardEval.notStoredB`, `vtStorePtrs`): every
 `decide` of it uses `instDecidableNotMemVtSL`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -33,4 +33,4 @@ instance (priority := high) instDecidableNotMemVtSL (a : Atom) : Decidable (a �
   decidable_of_iff _ (notStoredB_iff vtSL_ptrs a)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -24,7 +24,7 @@ and its windows read the literal.
 
 public meta section
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open Lean Elab Term Meta LeanVM.Guest.Core
 
@@ -43,4 +43,4 @@ def loopAtomsE (s : Ident) : TermElabM Expr := do
 /-- `loop_atoms% s`: the atoms of the loop helper of stable name `s`, a list literal. -/
 elab:max "loop_atoms% " s:ident : term => loopAtomsE s
 
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

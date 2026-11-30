@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Merkle.Meaning
 
-  The interface of B1's Merkle functions: what `verify_merkle_cap` checks of the hinted cap, and
+  The interface of the function level's Merkle functions: what `verify_merkle_cap` checks of the hinted cap, and
   the statement that its core IR checks it.
 -/
 
@@ -29,7 +29,7 @@ root being what `openOne` compares (`Functions/Merkle/Climb.lean`).
 * `MeaningVerifyMerkleCap D`: what `verify_merkle_cap__L{D}` checks, `2 ≤ D ≤ 8`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -69,4 +69,4 @@ def verify_merkle_cap_SpecP (P : Program) : Prop :=
     P.Rel rd p.1 args rets ↔ MeaningVerifyMerkleCap p.2 rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

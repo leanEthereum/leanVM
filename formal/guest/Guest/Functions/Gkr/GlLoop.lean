@@ -22,7 +22,7 @@ the record at `head·y^7`, the rows `qrow·y^8` and `nqrow·y^8`, eight rounds, 
 from the first record.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -129,4 +129,4 @@ theorem gl_loop {p o : ℕ} (hp : p < 4) (ho : o < 2) {xm head qrow nqrow tabs :
 end Sem
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -25,7 +25,7 @@ its cell, the run's cells consecutive (`FnStatic.run`), every listed cell in the
 (`runsFit`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -85,4 +85,4 @@ theorem runsFit : Lift.RunsFit fs cert := by
   omega
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

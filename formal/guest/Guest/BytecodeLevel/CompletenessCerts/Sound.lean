@@ -29,7 +29,7 @@ packed list (`packL`): those need the instruction's `Canon` (a `SET`'s `k0 < 2^6
 inputs below `2^16`), which the rule checks too (`instrOk_canon`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -749,4 +749,4 @@ end Instr
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

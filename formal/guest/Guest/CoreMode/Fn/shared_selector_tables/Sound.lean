@@ -31,10 +31,10 @@ theorem splitW_sst : SplitW (fn% «shared_selector_tables»)
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he => ⟨hev e he, fun _ _ _ _ => trivial⟩, trivial⟩)
   have hbody : (fn% «shared_selector_tables»).body = Fn.«shared_selector_tables».core.body := rfl
   rw [hbody] at h
-  have w3 := B1.word_gpow_one 0 (by norm_num) 3 (by decide)
-  have w5 := B1.word_gpow_one 1 (by norm_num) 5 (by decide)
-  have w17 := B1.word_gpow_one 2 (by norm_num) 17 (by decide)
-  have w257 := B1.word_gpow_one 3 (by norm_num) 257 (by decide)
+  have w3 := Functions.word_gpow_one 0 (by norm_num) 3 (by decide)
+  have w5 := Functions.word_gpow_one 1 (by norm_num) 5 (by decide)
+  have w17 := Functions.word_gpow_one 2 (by norm_num) 17 (by decide)
+  have w257 := Functions.word_gpow_one 3 (by norm_num) 257 (by decide)
   simp only [Fn.«shared_selector_tables».core.body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and] at h
   obtain ⟨m6, m7, m8, m9, m10, m11, c12, c13, h14, h15, c16, c17, h18, h19, h20, c21, c22, h23, h24, c25, c26, h27,
     h28, h29, c30, c31, h32, h33, h34, c35, c36, h37, h38, h39, h40, h41, h42, ha, -⟩ := h
@@ -46,11 +46,11 @@ theorem splitW_sst : SplitW (fn% «shared_selector_tables»)
     exacts [m8.symm, m9.symm, m10.symm, m11.symm]
   have rg : σ (.n (val% «shared_selector_tables» "r_g")) = ∏ j ∈ Finset.range 2, (1 + σ (.n (val% «shared_selector_tables» "nb[0]" + j)) * (gen ^ 2 ^ j + 1)) := by
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-    rw [h20, h15, h19, c12, h14, c13, c16, h18, c17, w3, w5, B1.word_one]
+    rw [h20, h15, h19, c12, h14, c13, c16, h18, c17, w3, w5, Functions.word_one]
   have qg : σ (.n (val% «shared_selector_tables» "q_g@4")) = ∏ j ∈ Finset.range 4, (1 + σ (.n (val% «shared_selector_tables» "nb[2]" + j)) * (gen ^ 2 ^ j + 1)) := by
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
     rw [h39, h34, h29, h24, h28, h33, h38, c21, h23, c22, c25, h27, c26, c30, h32, c31, c35, h37, c36, w3, w5, w17,
-      w257, B1.word_one]
+      w257, Functions.word_one]
   obtain ⟨bb, hbb, hb⟩ := split_bits_gpow (b := fun j ↦ σ (.n (val% «shared_selector_tables» "nb[0]" + j))) hlo
   obtain ⟨aa, haa, hab⟩ := split_bits_gpow (b := fun j ↦ σ (.n (val% «shared_selector_tables» "nb[2]" + j))) hhi
   replace rg := rg.trans hb
@@ -82,7 +82,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
   intro r hr I hI σ bufs kids ht fn hf x h
   have hw : SplitW fn CoreMode.spSst := by
-    rw [B1.find_sst] at hf
+    rw [Functions.find_sst] at hf
     obtain rfl := Option.some.inj hf
     exact splitW_sst
   exact splitRes_inst hr hI ht hf hw h

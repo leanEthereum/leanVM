@@ -11,7 +11,7 @@ public import Guest.CoreData
 public import Guest.CoreIds
 import all Guest.Data.Functions
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 
@@ -31,4 +31,4 @@ theorem idxOf_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : idxOf (coreOf j)
   exact idxOf_of_lt h1 h2
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

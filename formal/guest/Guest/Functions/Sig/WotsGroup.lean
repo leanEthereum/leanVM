@@ -18,7 +18,7 @@ public import Guest.Functions.Sig.WotsArm
   arm.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -296,4 +296,4 @@ theorem armB_pos (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b
   exact armB_mono W first n fold prodIn encIn b (by omega)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -20,7 +20,7 @@ such a block and a `ret` (`lastOkC_split`). `lastCall_of`: on a path through a l
 last call is its closing one.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -208,4 +208,4 @@ theorem lastCall_of {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V}
     cases hw
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

@@ -29,11 +29,11 @@ Its body is checked by kernel evaluation (`l25Ok`): the `KECCAK` chain (`DupSpec
 row it reads and the row it writes, every word's source, and the pointers.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -298,4 +298,4 @@ theorem l25_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «aggrega
   exact packOf_of (hP (48 + j) (by rw [hwl, hnb]; omega))
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

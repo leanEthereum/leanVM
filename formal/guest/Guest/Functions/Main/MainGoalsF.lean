@@ -26,13 +26,13 @@ public import Guest.Data.NameStrings
 * `mf_reads`: buffer `i` of `hLmain` holds `hOwn`'s list `i`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL completeAt_of_rel_pureD)
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 
 @[expose] public section
 
@@ -42,7 +42,7 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 the
 declared count's `b`. -/
 def mfσ1 (x N a b : E) : Val :=
-  B1.Val.ofArgs [x, N, a, b, b * x, b * x * (b * x), b * x * (b * x) * (b * x * (b * x)),
+  Functions.Val.ofArgs [x, N, a, b, b * x, b * x * (b * x), b * x * (b * x) * (b * x * (b * x)),
     a * (b * x * (b * x) * (b * x * (b * x))), word 2 0, x * word 2 0, x * word 2 0 + N,
     word 2 0, x * word 2 0]
 
@@ -185,4 +185,4 @@ theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp seed s w)) {i : ℕ} (
   Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp seed s w hi)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

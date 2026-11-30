@@ -5,7 +5,7 @@ from sigseed import sig, cell, num, run
 
 # its parameter `sel_eq` and its lowest digit `digits[0]`
 SEL_EQ, DIGIT0 = valf('column_selector', 'sel_eq'), valf('column_selector', 'digits[0]')
-# a nibble's row of eq tables and where its level-`w` table starts in it (`B1.Tables.selEqOff`)
+# a nibble's row of eq tables and where its level-`w` table starts in it (`Functions.Tables.selEqOff`)
 SEL_EQ_STRIDE, SEL_NIBBLES = guest_const('SEL_EQ_STRIDE'), guest_const('SEL_NIBBLES')
 SEL_EQ_OFF = guest_arr('SEL_EQ_OFF')
 
@@ -32,7 +32,7 @@ CONTRACTS = {'column_selector__L%d' % kap: cs_contract(kap) for kap in range(31)
 
 
 def cs_kappa(k):
-    """`κ` for `column_selector__L{κ}`, `κ < 31` (`B1.Tables.lName`)."""
+    """`κ` for `column_selector__L{κ}`, `κ < 31` (`Functions.Tables.lName`)."""
     m = re.fullmatch(r'column_selector__L(\d+)', k)
     return int(m.group(1)) if m and int(m.group(1)) < 31 else None
 
@@ -52,6 +52,6 @@ def fam(k, r):
     kap = cs_kappa(k)
     return kap is not None and r == cs_sub(kap)
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

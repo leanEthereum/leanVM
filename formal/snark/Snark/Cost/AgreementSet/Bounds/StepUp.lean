@@ -39,9 +39,9 @@ import Snark.Extraction.Merkle
   **`wordArrOf_cost`** (`wordPrice`), **`wordsGoWorker_cost`** (`wordsPrice`).
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol.Whir.Sound LeanVM.Prover
 
 public section
@@ -861,7 +861,7 @@ theorem wordArrOf_cost (hP : Includes P wordArrOfC.costDeps) (μ R : ℕ)
   have h1 := lvC_cost P (by includes) μ R i hμ hR hi
   have h2 := leavesAt_cost P (by includes) qs L D Wl hL hW hN x hw
   have h3 := laneRows_cost P (by includes) (2 ^ ((lvC μ R i).1 + (lvC μ R i).2.1)) i
-    (LeanVM.Extraction.AS.leavesAt (Extraction.Fast.transcriptIndex qs L) x) x.2.1 x.2.2 x.2.2
+    (LeanVM.Extraction.AgreementSet.leavesAt (Extraction.Fast.transcriptIndex qs L) x) x.2.1 x.2.2 x.2.2
     (fun l hl ↦ (subtreeLeavesWith_mem_length _ _ _ _ l hl).le) le_rfl (by omega) hh (by omega) (by omega)
   unfold wordPrice
   simp only [max_self]
@@ -874,20 +874,20 @@ theorem wordArrOf_cost (hP : Includes P wordArrOfC.costDeps) (μ R : ℕ)
 
 /-- **Every root's word from root `a` on, the recursive worker** (`wordsGo.c506`), through the
 transcript's index at `L`. -/
-theorem wordsGoWorker_cost (hP : Includes P Auto.LeanVM.Extraction.AS.wordsGo.c506.costDeps) (μ R : ℕ)
+theorem wordsGoWorker_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.wordsGo.c506.costDeps) (μ R : ℕ)
     (qs : List (Common.PermutationQuery Semantics.KeccakState × Semantics.KeccakState)) (L D Wl : ℕ)
     (hL : L < 2 ^ 64) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ Wl) (hN : qs.length + 2 ≤ 2 ^ D)
     (hμ : μ < 2 ^ 60) (hR : R < 2 ^ 60) :
     ∀ (roots : List (LeanVM.Protocol.Digest × ℕ × ℕ)) (a : ℕ),
       (∀ x ∈ roots, x.2.2 < 2 ^ 57 ∧ x.2.1 < 64) → a + roots.length < 2 ^ 60 →
-      machineCost P Auto.LeanVM.Extraction.AS.wordsGo.c506.costIdx [encodeValue μ, encodeValue R,
+      machineCost P Auto.LeanVM.Extraction.AgreementSet.wordsGo.c506.costIdx [encodeValue μ, encodeValue R,
         encodeValue (Extraction.Fast.transcriptIndex qs L), encodeValue a, encodeValue roots] ≤
         wordsPrice D Wl μ R a roots
   | [], a, _, _ => by
-    rw [Auto.LeanVM.Extraction.AS.wordsGo.c506.costEq_nil P hP]
+    rw [Auto.LeanVM.Extraction.AgreementSet.wordsGo.c506.costEq_nil P hP]
     simp [wordsPrice]
   | x :: xs, a, hx, ha => by
-    rw [Auto.LeanVM.Extraction.AS.wordsGo.c506.costEq_cons P hP]
+    rw [Auto.LeanVM.Extraction.AgreementSet.wordsGo.c506.costEq_cons P hP]
     simp only [List.length_cons] at ha
     obtain ⟨h2, h3⟩ := hx x List.mem_cons_self
     have c1 := wordArrOf_cost P (by includes) μ R qs L a x D Wl hL hW hN h2 h3 hμ hR (by omega)
@@ -899,4 +899,4 @@ theorem wordsGoWorker_cost (hP : Includes P Auto.LeanVM.Extraction.AS.wordsGo.c5
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

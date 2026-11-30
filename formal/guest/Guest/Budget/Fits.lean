@@ -23,7 +23,7 @@ The deployed budget (`deployedBudget deployedBvAt`: `Count.deployedWords`, `Coun
 is linear in the counts of `work`, each child charged at most at the largest opening arm, `μ = 30`
 (`deployedBvAt_le`, `childShape_le_childMax`). `DeployedLimits` caps the children, their claims, the
 raw signatures and the blob matrix's rows; the coverage table is `coverageSlots`
-(`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the
+(`Functions.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the
 sub-multisets of `SignatureClaimsHeld`). At the caps, the words are at most `2^26` and each opcode's instructions at most
 `2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`) and the coverage
 table below `2^23` (`GuestLimits.of_limits`), what `guest_complete_on_acceptable_children` needs.
@@ -83,7 +83,7 @@ theorem work_fields (held : SignatureClaimsHeld s w) :
       (work s w).childClaims = (w.children.map fun child ↦
         child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ∧
       (work s w).childShapes.length = w.children.length :=
-  ⟨rfl, B1.Main.planSlots_eq held, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
+  ⟨rfl, Functions.Main.planSlots_eq held, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [work]⟩
 
 /-- The blob matrix checked directly: at most one, of at most `DA_MAX_ROWS` rows (`LeanDa.maxRows`),
 padded to `DA_MAX_ROWS`. -/

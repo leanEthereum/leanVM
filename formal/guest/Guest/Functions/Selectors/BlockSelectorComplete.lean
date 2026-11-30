@@ -19,7 +19,7 @@ the running eq product (`bsEqV`), the one, the weight, the product, the sum and 
 `g`-power product (`bsRbV`); the final copies are the last running products.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -202,4 +202,4 @@ theorem block_selector_complete_holds : block_selector_complete_Spec := by
   | [_, _, _], _ :: _ :: _ :: _, h => simp [BlockSelOut] at h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

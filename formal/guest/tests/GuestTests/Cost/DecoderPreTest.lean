@@ -19,8 +19,8 @@ runs, compiled (`lake exe test-runs`).
 
 namespace LeanVMTests.Cost.DecoderChain
 
-open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1
-open LeanVM.Guest.B1.Main LeanVM.Protocol.Verifier
+open LeanVM.Cost LeanVM.Cost.Decoder LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.Main LeanVM.Protocol.Verifier
 
 @[expose] public section
 

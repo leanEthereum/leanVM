@@ -18,9 +18,9 @@ bytecode's share and the slot sumcheck's point. `vt_busRest_run`: from any spong
 reads the four words and the bytecode share's, and returns `vtBus`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -103,4 +103,4 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
   exact h1.bind (h2.bind (h3.bind (hsh.bind (h5.bind h6))))
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

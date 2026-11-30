@@ -12,7 +12,7 @@ import all Guest.Functions.Main.Interface
 The staged forms the chain compiles are the deployed decoder's functions, proved apart from the
 compiled modules (their kernel checks stay small):
 
-* `decWitStaged_eq : decWitStaged discreteLogTables = B1.Main.decWit`;
+* `decWitStaged_eq : decWitStaged discreteLogTables = Functions.Main.decWit`;
 * `decWitNStaged_eq : decWitNStaged discreteLogTables readerTabs = Guest.Fast.decWitN`, the
   deployed decoder's witness at the frame map keyed by index (`Guest.Fast.decode_eq_numbered`);
 * `replayStatesOf_eq : replayStatesOf memT codeT prog mem = Located.statesTable memT codeT prog
@@ -30,7 +30,7 @@ The other restated functions' equations at the tables built (`…D_tables`,
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main
 open LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Extraction.Fast
 
 @[expose] public section

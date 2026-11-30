@@ -17,10 +17,10 @@ public import Guest.Functions.Place.IsZeroE
 others' for free (`armExactS_kind`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -55,4 +55,4 @@ theorem kindDBE {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B
     | _ => simp [OsKind.exactS] at hx
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

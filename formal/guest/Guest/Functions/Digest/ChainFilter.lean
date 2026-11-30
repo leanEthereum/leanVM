@@ -17,7 +17,7 @@ s.check atoms`. A completeness proof
 thus runs `chain_final` on a block without its stores, whose relations it knows first.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Guest.Core
 
@@ -65,4 +65,4 @@ theorem check_filter (hq : ∀ a, isLoadB a = false → q a = true) (s : ChainSp
     any_filter_of hq (keccak_notLoad _ _ _ _), addWith_filter hq]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

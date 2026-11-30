@@ -18,7 +18,7 @@ leaf `cap·q⁴·wb²`: the cells `2(pos / 2^pd)` and the next (`oqCap_sound`), 
 offset `cap` and `flags` past the levels above.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -102,4 +102,4 @@ theorem oqCap_sound {pd cd : ℕ} (hcd : 1 ≤ cd) {bp cap flags : V} {k n q : �
     exact c11
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

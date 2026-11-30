@@ -40,12 +40,12 @@ knowledge extractor `transcriptExtractor` (the agreement-set extractor of
 (`Cost/AgreementSet/Program.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
 (`Cost/AgreementSet/ProgramSize.lean`), and the extractor it computes within its budget is
 `transcriptExtractor` (`LeanVM.Cost.extractorOf_extractorProgram`); its price is within
-`leanVmKnowledgeExtractorBudget` wherever it extracts (`LeanVM.Cost.AS.asPrice_within`,
+`leanVmKnowledgeExtractorBudget` wherever it extracts (`LeanVM.Cost.AgreementSet.asPrice_within`,
 `Cost/AgreementSet/End.lean`).
 
 The other theorems pinned below are steps: the bounds' numbers (the soundness and completeness
-errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AS.extractL_cost`,
-`LeanVM.Cost.Bounds.AS.asPrice_le`, `LeanVM.Cost.AS.asPrice_within`), and the deferring verifier: a
+errors, and the compiled extractor's price, `LeanVM.Cost.Bounds.AgreementSet.extractL_cost`,
+`LeanVM.Cost.Bounds.AgreementSet.asPrice_le`, `LeanVM.Cost.AgreementSet.asPrice_within`), and the deferring verifier: a
 proof the verifier accepts, the deferring verifier accepts with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), which the guest's completeness uses. The two-oracle
 random-oracle model the proofs pass through (`Snark/FiatShamir/Rom/Statement.lean`:
@@ -63,17 +63,17 @@ example : LeanVM.ProveRunsExecutableScript := LeanVM.Prover.proveRunsExecutableS
 #guard_msgs in
 #print axioms LeanVM.knowledgeSoundness_holds
 
-/-- info: 'LeanVM.Cost.Bounds.AS.extractL_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Cost.Bounds.AgreementSet.extractL_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.Bounds.AS.extractL_cost
+#print axioms LeanVM.Cost.Bounds.AgreementSet.extractL_cost
 
-/-- info: 'LeanVM.Cost.Bounds.AS.asPrice_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Cost.Bounds.AgreementSet.asPrice_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.Bounds.AS.asPrice_le
+#print axioms LeanVM.Cost.Bounds.AgreementSet.asPrice_le
 
-/-- info: 'LeanVM.Cost.AS.asPrice_within' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Cost.AgreementSet.asPrice_within' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Cost.AS.asPrice_within
+#print axioms LeanVM.Cost.AgreementSet.asPrice_within
 
 /-- info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

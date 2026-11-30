@@ -11,7 +11,7 @@ module
 public import Guest.Core
 public import Guest.Value.Bits
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -22,9 +22,9 @@ theorem addr_ofK (b k : ℕ) : (ofK (addressOfIndex b)).limb 0 * addressOfIndex 
   rw [limb_ofK]; exact (pow_add _ _ _).symm
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -64,4 +64,4 @@ theorem rc_complete_low {k : ℕ} {rd : Reader} (hl : LowDef k rd) {K e : ℕ} (
   omega
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

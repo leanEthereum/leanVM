@@ -26,7 +26,7 @@ public import Guest.Data.NameStrings
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak
@@ -35,8 +35,8 @@ open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
 open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR Returns bufL)
-open LeanVM.Guest.B1.Digest (ccBM mStart mStart_succ MRec mGap gapPops idxPops ccPopsW)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR Returns bufL)
+open LeanVM.Guest.Functions.Digest (ccBM mStart mStart_succ MRec mGap gapPops idxPops ccPopsW)
 
 @[expose] public section
 
@@ -213,13 +213,13 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hcells : (w.children[c].statement.claims.xmss.flatMap
       fun c => claimCells c.1.root c.1.parameter c.2).length = 4 * (hKid s w c).ex := by
     rw [hKid_ex hc]; exact kid_length_flatMap_const _ fun a _ => kid_length_claimCells _ _ _
-  have hn : (hKid s w c).ex < B1.Digest.claimBig * B1.Digest.bigFramesCap := by
-    rw [hKid_ex hc]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap]; omega
+  have hn : (hKid s w c).ex < Functions.Digest.claimBig * Functions.Digest.bigFramesCap := by
+    rw [hKid_ex hc]; simp only [Functions.Digest.claimBig, Functions.Digest.bigFramesCap]; omega
   rw [hKid_cx hc, xmssList_cells]
   have hn63 : ((xPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
-    rw [hlenO]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap] at hn; omega
+    rw [hlenO]; simp only [Functions.Digest.claimBig, Functions.Digest.bigFramesCap] at hn; omega
   cases hmono : hMonoX s w c
-  · have := B1.Digest.child_claim_list_digest_completeAtTBP_any fs cert (κ := 23) (by norm_num)
+  · have := Functions.Digest.child_claim_list_digest_completeAtTBP_any fs cert (κ := 23) (by norm_num)
       (Lin := hLmain fs fp seed s w) (eP := hP fs fp seed s w 0) (rg := hP fs fp seed s w 2)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) ccHint_any hn hcells
       (by omega) (by omega)
@@ -239,7 +239,7 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       intro j hj
       rw [hKid_ex hc] at hj
       exact this j (by simpa using hj)
-    have := B1.Digest.child_claim_list_digest_completeAtTBP_mono fs cert (κ := 23) (by norm_num)
+    have := Functions.Digest.child_claim_list_digest_completeAtTBP_mono fs cert (κ := 23) (by norm_num)
       (Lin := hLmain fs fp seed s w) (eP := hP fs fp seed s w 0) (rg := hP fs fp seed s w 2)
       (L := L) (n := (hKid s w c).ex) (base := (hKid s w c).base) (o := o) hn hcells
       (by omega) hinc (mStart_le_of hlt)
@@ -347,15 +347,15 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hcells : (w.children[c].statement.claims.sphincs.flatMap
       fun c => claimCells c.1.publicSeed c.1.root c.2).length = 4 * (hKid s w c).es := by
     rw [hKid_es hc]; exact kid_length_flatMap_const _ fun a _ => kid_length_claimCells _ _ _
-  have hn : (hKid s w c).es < B1.Digest.claimBig * B1.Digest.bigFramesCap := by
-    rw [hKid_es hc]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap]; omega
+  have hn : (hKid s w c).es < Functions.Digest.claimBig * Functions.Digest.bigFramesCap := by
+    rw [hKid_es hc]; simp only [Functions.Digest.claimBig, Functions.Digest.bigFramesCap]; omega
   have ea : (hm fs fp seed s w).a117 * gen ^ ((hm fs fp seed s w).nlx + (hm fs fp seed s w).nxd) =
       gen ^ rg := by rw [hrg, pow_add (a := gen) (hP fs fp seed s w 2)]; rfl
   rw [hKid_cs hc, sphincsList_cells, ea]
   have hn63 : ((sPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
-    rw [hlenO]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap] at hn; omega
+    rw [hlenO]; simp only [Functions.Digest.claimBig, Functions.Digest.bigFramesCap] at hn; omega
   cases hmono : hMonoS s w c
-  · have := B1.Digest.child_claim_list_digest_completeAtTBP_any fs cert (κ := 23) (by norm_num)
+  · have := Functions.Digest.child_claim_list_digest_completeAtTBP_any fs cert (κ := 23) (by norm_num)
       (Lin := hLmain fs fp seed s w) (eP := hP fs fp seed s w 1) (rg := rg)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
       ccHint_any hn hcells (by omega) (by omega)
@@ -375,7 +375,7 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       intro j hj
       rw [hKid_es hc] at hj
       exact this j (by simpa using hj)
-    have := B1.Digest.child_claim_list_digest_completeAtTBP_mono fs cert (κ := 23) (by norm_num)
+    have := Functions.Digest.child_claim_list_digest_completeAtTBP_mono fs cert (κ := 23) (by norm_num)
       (Lin := hLmain fs fp seed s w) (eP := hP fs fp seed s w 1) (rg := rg)
       (L := L) (n := (hKid s w c).es) (base := (hKid s w c).base * gen ^ (hKid s w c).ex) (o := o)
       hn hcells (by omega) hinc (mStart_le_of hlt)
@@ -402,4 +402,4 @@ theorem childListGoalsTBR_honest (cert : FnId → V → ℕ)
   ⟨kidTB_hXP cert hl hc hLS, kidTB_hSP cert hl hc hLS⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

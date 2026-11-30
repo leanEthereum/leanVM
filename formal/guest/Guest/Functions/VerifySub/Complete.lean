@@ -25,9 +25,9 @@ allocations (`vs_alloc_sizes`, `vs_alloc_bases`), the frames (`hcm`, `VsCallsMat
 (`vs_loads`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -123,7 +123,7 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
     rcases hlin fp outs ho j hj16 hjo q hq with h | h | ⟨m, hm, hmt, hmq⟩
     · exact Or.inl (Or.inl (subOf_region h h1 h2))
     · exact Or.inl (Or.inr (subOf_region h h1 h2))
-    · exact Or.inr (Or.inr ⟨m, hm, hmt, LeanVM.Guest.B1.VerifySub.ChildSegs.regionL_of hmq h1 h2⟩)
+    · exact Or.inr (Or.inr ⟨m, hm, hmt, LeanVM.Guest.Functions.VerifySub.ChildSegs.regionL_of hmq h1 h2⟩)
   · -- the callees' words are in memory
     intro fp outs ho rd _ hB hL hLo
     refine memL_lins_kidsAt _ _ _ fun j hj hjo q hq ↦ ?_
@@ -156,4 +156,4 @@ theorem vs_obligations {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {see
       exact ⟨i, hi, h.imp_right Or.inl⟩
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

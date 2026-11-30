@@ -21,11 +21,11 @@ placed after a fresh window table, positions and window pointers holds on a fres
 (`fresh_exists`), so `lpN ≤ B`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -120,4 +120,4 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
   exact relAtIn_leOn (hR rd hlow hm) hT (by simp [cap, gen_pow_eq_ofK])
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -74,7 +74,7 @@ noncomputable def bufIdx (A : FnId → FnAl) (e : Ent) (off i : ℕ) : ℕ :=
 /-- **Every dynamic `HeapBuf`'s size is a power of `g`**, at each entered instance of every reference
 tree. -/
 def DynPow : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
+  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ d s,
     Ev.atom (.hint (.allocDyn d s)) ∈ I.t.events coreProgram → I.t.val s = ofK (addressOfIndex (logG (I.t.val s)))
 
@@ -83,7 +83,7 @@ puts the bump pointer, the cells it reads written. -/
 def FrameReady (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true →
     rsz (refMem r.img) sx h =
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 ∧
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0 ∧
       (Mode.HintIn sx h → sx.nextFree = cursorAt A e (s.pc - entOf A e.I.t.name) +
           ((treeSizes A e (s.pc - entOf A e.I.t.name)).take i).sum →
         HintOk C (refMem r.img) sx h ∧ AllocB (2 ^ r.κ) sx h)
@@ -100,14 +100,14 @@ def SizeOk (M : ℕ → E) (fp : ℕ) : Hint → ℕ → Prop
 /-- **A callee frame's hint reserves the next callee's block**, its sizes read off the reference. -/
 def FrameSize (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true →
-    SizeOk (refMem r.img) sx.fp h ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0)
+    SizeOk (refMem r.img) sx.fp h ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0)
 
 /-- **A callee frame's pointer cell holds the next callee's frame**: the instance's cursor past its
 buffers and its callees so far. -/
 def FramePtr (A : FnId → FnAl) : Prop :=
   ∀ r C e s sx i h p, HintAt A r C e s sx i h → isFrame (A e.I.t.name).X h = true → allocPtr h = some p →
     e.I.fp + p < maxCells ∧
-      refMem r.img (e.I.fp + p) = ofK (addressOfIndex (e.I.curAt B2C.fs coreProgram.loop e.I.t.bufs.length e.nc))
+      refMem r.img (e.I.fp + p) = ofK (addressOfIndex (e.I.curAt BytecodeLevel.fs coreProgram.loop e.I.t.bufs.length e.nc))
 
 end
 
@@ -147,7 +147,7 @@ end
 
 /-- **The cursor stays within the frame's subtree.** -/
 theorem cursorAt_le_endCur (A : FnId → FnAl) {e : Ent} (hn : ∃ f σ bufs kids, e.I.t = .node f σ bufs kids)
-    (off : ℕ) : cursorAt A e off ≤ e.I.endCur B2C.fs coreProgram.loop := by
+    (off : ℕ) : cursorAt A e off ≤ e.I.endCur BytecodeLevel.fs coreProgram.loop := by
   unfold cursorAt
   cases pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off
   · simp only [Bool.cond_false, Nat.add_zero]; exact curAt_le_endCur hn _ _
@@ -156,7 +156,7 @@ theorem cursorAt_le_endCur (A : FnId → FnAl) {e : Ent} (hn : ∃ f σ bufs kid
     · simp only [Option.map_none, Option.getD_none, Nat.add_zero]; exact curAt_le_endCur hn _ _
     · have hlt := (List.getElem?_eq_some_iff.mp hk).1
       have hk' : (e.I.t.kidsC coreProgram.loop)[e.nc] = k := (List.getElem?_eq_some_iff.mp hk).2
-      have := curAt_block_le (fs := B2C.fs) (nb := nbAt (A e.I.t.name).X (A e.I.t.name).d off) hn hlt
+      have := curAt_block_le (fs := BytecodeLevel.fs) (nb := nbAt (A e.I.t.name).X (A e.I.t.name).d off) hn hlt
       rw [hk'] at this
       simpa only [Option.map_some, Option.getD_some] using this
 
@@ -164,22 +164,22 @@ theorem cursorAt_le_endCur (A : FnId → FnAl) {e : Ent} (hn : ∃ f σ bufs kid
 subtree the tree; each frame above ends where the one below resumes. -/
 theorem endCur_chain {A : FnId → FnAl} {r : Ref} (hr : r.Ok) :
     ∀ (st : List Ent) (e : Ent) (pc fp : ℕ),
-      (∀ x ∈ e :: st, EntOk coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) x) →
+      (∀ x ∈ e :: st, EntOk coreProgram (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) x) →
       Linked (memOf r.img) (entOf A) (alOf A) pc fp (e :: st) → ChainA A (memOf r.img) (e :: st) →
-      e.I.endCur B2C.fs coreProgram.loop ≤ r.T.total B2C.fs
+      e.I.endCur BytecodeLevel.fs coreProgram.loop ≤ r.T.total BytecodeLevel.fs
   | [], e, pc, fp, hE, hL, _ => by
     obtain ⟨rd, hHon, -⟩ := hr.honest
     obtain ⟨hfp, h0, -⟩ := hL
-    obtain ⟨I, rest, he, hIt, hIfp, hcur, -⟩ := head_insts (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H)
-      r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr
-    have hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T := by rw [honestInsts, he]; exact List.mem_cons_self
+    obtain ⟨I, rest, he, hIt, hIfp, hcur, -⟩ := head_insts (fs := BytecodeLevel.fs) (lp := coreProgram.loop) (H := BytecodeLevel.H)
+      r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr
+    have hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by rw [honestInsts, he]; exact List.mem_cons_self
     have heI := (hE e List.mem_cons_self).mem
-    have hpw := insts_pairwise (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T
-      (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega)
+    have hpw := insts_pairwise (fs := BytecodeLevel.fs) (lp := coreProgram.loop) (H := BytecodeLevel.H) r.T
+      (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega)
     have hEq : e.I = I := inst_eq_of_fp hpw heI hI (by rw [hfp, h0, hIfp])
       (by have := hHon.cells.two_le e.I heI; omega) (by have := hHon.cells.two_le I hI; omega)
     rw [hEq, Inst.endCur, hIt, hcur]
-    have := block_le_total (fs := B2C.fs) (lp := coreProgram.loop) r.T
+    have := block_le_total (fs := BytecodeLevel.fs) (lp := coreProgram.loop) r.T
     omega
   | e' :: st, e, pc, fp, hE, hL, hC => by
     obtain ⟨-, -, r0, -, -, hL'⟩ := hL
@@ -201,7 +201,7 @@ theorem tsz_take {α : Type} (p q : α → Bool) (g : ℕ → ℕ) (B : ℕ) :
 
 theorem treeSizes_eq (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     treeSizes A e off = tsz (isBuf (A e.I.t.name).X) (isFrame (A e.I.t.name).X) (fun k ↦ e.I.t.bufs.getD k 0)
-      ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0)
+      ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0)
       (hintsAtOff (A e.I.t.name) off) (nbAt (A e.I.t.name).X (A e.I.t.name).d off) := by
   simp only [treeSizes, tsz]
   refine List.map_congr_left fun i _ ↦ ?_
@@ -267,9 +267,9 @@ theorem allocH_eq {ev : Ev} {a : Core.Hint} (h : Ev.allocH? ev = some a) : ev = 
 /-- **A buffer hint's atom**: the `k`-th buffer hint of a function the allocation check admits compiles
 an allocation atom of the frame's path, of the `k`-th buffer's size. -/
 theorem bufAtom {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : Ent} {st : List Ent}
-    (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : B2C.idxOf e.I.t.name = some j) (hA : AllocJ j)
+    (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : BytecodeLevel.idxOf e.I.t.name = some j) (hA : AllocJ j)
     {k : ℕ} {h : Hint} (hk : (((allocHints (adviceOf j)).filter fun q ↦ isBuf (ctxOf j) q.2).map (·.2))[k]? = some h) :
-    ∃ a, compilesA (ctxOf j) (B2C.fsN j) a h = true ∧ Ev.atom (.hint a) ∈ e.pre ++ e.es ∧
+    ∃ a, compilesA (ctxOf j) (BytecodeLevel.fsN j) a h = true ∧ Ev.atom (.hint a) ∈ e.pre ++ e.es ∧
       e.I.t.bufs[k]? = some (allocSizeOf e.σ a) := by
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   obtain ⟨hI, j', bufs, kids, vs, hj', hIt, hfn, hw, -⟩ := (hT.frames hr.name hHon hHX.covers) e List.mem_cons_self
@@ -309,7 +309,7 @@ theorem compilesA_cases {X : AlignCtx} {fs : ℕ} {a : Core.Hint} {h : Hint} (hc
     exact Or.inr (Or.inr ⟨_, _, rfl, rfl, hn⟩)
 
 /-- **A loop helper's path makes a call**, its last statements its conditional call and `ret []`. -/
-theorem loop_calls_ne {fn : Fn} {p : B2C.Plumb} (h : loopChk fn p = true) {σ : Val} {es : List Ev} {vs : List V}
+theorem loop_calls_ne {fn : Fn} {p : BytecodeLevel.Plumb} (h : loopChk fn p = true) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) : calls es ≠ [] := by
   unfold loopChk at h
   split at h
@@ -353,7 +353,7 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
   have hsxfp : sx.fp = e.I.fp := hm.1.trans hfpe.symm
   have hU := hintsUp_frame hE.find
   have hCF := curFacts_frame hj
-  obtain ⟨i0, rfl, hi0, -, hfind, hcore, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, hi0, -, hfind, hcore, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hA2 : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   by_cases hp : (allocPtr h).isSome = true
   · by_cases hfr : isFrame (alignA e.I.t.name).X h = true
@@ -386,15 +386,15 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
       set k := bufIdx alignA e off i with hkdef
       -- the buffer ends within the tree
       have hn : ∃ f σ bufs kids, e.I.t = .node f σ bufs kids := ⟨_, _, _, _, hIt⟩
-      have he1 := curAt_le_endCur (fs := B2C.fs) (lp := coreProgram.loop) hn e.I.t.bufs.length 0
+      have he1 := curAt_le_endCur (fs := BytecodeLevel.fs) (lp := coreProgram.loop) hn e.I.t.bufs.length 0
       simp only [Inst.curAt, List.take_length, List.take_zero, List.map_nil, List.sum_nil, Nat.add_zero] at he1
       have he2 := endCur_chain (A := alignA) hr st e s.pc s.fp htr.track.ents htr.linked hch
-      have he3 := le_two_pow_logMem (r.T.total B2C.fs)
+      have he3 := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
       have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
-      have hIP := insts_placed r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega) e.I hI
+      have hIP := insts_placed r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega) e.I hI
       have hcur2 : 2 ≤ e.I.cur := by
-        have h2 := B2C.two_le_fs e.I.t.name
-        have hb2 : B2C.fs e.I.t.name ≤ e.I.t.block B2C.fs coreProgram.loop := by
+        have h2 := BytecodeLevel.two_le_fs e.I.t.name
+        have hb2 : BytecodeLevel.fs e.I.t.name ≤ e.I.t.block BytecodeLevel.fs coreProgram.loop := by
           rw [hIt]; simp only [Tree.block, Tree.name]; omega
         have := hIP.2.2
         omega
@@ -456,16 +456,16 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
       unfold hintsAtD at hget''
       rw [hlk, Option.getD_some] at hget''
       have haddr := hCF.addr _ hmem _ (List.mem_of_getElem? hget'')
-      have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+      have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
         honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-      have h28 : r.T.total B2C.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
+      have h28 : r.T.total BytecodeLevel.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
       have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
       rw [hfs] at hwithin
     · -- a next frame's address: in a loop helper, its tail callee's frame right after its own
       rename_i o
       simp only [addrOk, Bool.and_eq_true, Nat.beq_eq] at haddr
       obtain ⟨rfl, hloop⟩ := haddr
-      show sx.fp + B2C.fsN (i0 + 1) < maxCells
+      show sx.fp + BytecodeLevel.fsN (i0 + 1) < maxCells
       have hd := JumpCells.jcData_all _ h1 (by have : nFns = fn_count% := rfl; omega)
       unfold jcData jcDataD at hd
       simp only [Bool.and_eq_true] at hd
@@ -478,14 +478,14 @@ theorem allocReady_alignA (hD : DynPow) (hF : FrameReady alignA) : AllocReady al
       have hk : e.I.t.kids ≠ [] := fun h0 ↦ hne (List.eq_nil_of_length_eq_zero (by rw [hkl, h0]; rfl))
       have hlp : coreProgram.loop e.I.t.name = true := by
         rw [Program.loop_of_find? hfind, ← hcore]; exact hloop
-      have hpos := tail_pos (fs := B2C.fs) hlp hk
+      have hpos := tail_pos (fs := BytecodeLevel.fs) hlp hk
       have hlast : e.I.t.kids[e.I.t.kids.length - 1]? = some (e.I.t.kids.getLast hk) := by
         rw [← List.getLast?_eq_getElem?, List.getLast?_eq_some_getLast hk]
       obtain ⟨J, hJ, hJt, hJfp⟩ := honest_closed e.I hI _ _ hlast
-      have hIP := insts_placed r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega) e.I hI
+      have hIP := insts_placed r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega) e.I hI
       rw [hIP.1, List.getElem?_map, hpos] at hJfp
-      have hJfp' : J.fp = e.I.fp + B2C.fs e.I.t.name := (Option.some.inj hJfp).symm
-      have hJw : J.fp + J.t.fsz B2C.fs ≤ r.T.total B2C.fs :=
+      have hJfp' : J.fp = e.I.fp + BytecodeLevel.fs e.I.t.name := (Option.some.inj hJfp).symm
+      have hJw : J.fp + J.t.fsz BytecodeLevel.fs ≤ r.T.total BytecodeLevel.fs :=
         honest_within hJ (by have := hHon.cells.two_le J hJ; omega)
       have := hHon.cells.two_le J hJ
       rw [hsxfp]; unfold maxCells; rw [hfs] at hJfp'; omega
@@ -518,7 +518,7 @@ theorem treeSizes_getD (A : FnId → FnAl) (e : Ent) {off i : ℕ} {h : Hint}
     (hi : (hintsAtOff (A e.I.t.name) off)[i]? = some h) :
     (treeSizes A e off).getD i 0 = if isBuf (A e.I.t.name).X h then e.I.t.bufs.getD (bufIdx A e off i) 0
       else if isFrame (A e.I.t.name).X h then
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0
       else 0 := by
   have hlt := (List.getElem?_eq_some_iff.mp hi).1
   rw [List.getD_eq_getElem?_getD, treeSizes, List.getElem?_map, List.getElem?_range hlt]
@@ -543,7 +543,7 @@ theorem sizesAt_alignA (hF : FrameReady alignA) : SizesAt alignA := by
   have hsxfp : sx.fp = e.I.fp := hfol.fp.trans hfpe.symm
   have hU := hintsUp_frame hE.find
   have hCF := curFacts_frame hj
-  obtain ⟨i0, rfl, hi0, -, hfind, hcore, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, hi0, -, hfind, hcore, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hA2 : alignA e.I.t.name = fnAl (i0 + 1) := alignA_of hj
   by_cases hfr : isFrame (alignA e.I.t.name).X h = true
   · simp only [isFrame_notBuf hfr, hfr, Bool.false_eq_true, ↓reduceIte]
@@ -680,27 +680,27 @@ theorem frameReady_of (hS : FrameSize alignA) (hP : FramePtr alignA) : FrameRead
   -- the bump pointer: past every buffer and the callees so far
   have hbl := bufs_le hr htr List.mem_cons_self
   have hall := frame_allBufs hU hCF.first hget' hfr
-  have hnfx : sx.nextFree = e.I.curAt B2C.fs coreProgram.loop e.I.t.bufs.length e.nc := by
+  have hnfx : sx.nextFree = e.I.curAt BytecodeLevel.fs coreProgram.loop e.I.t.bufs.length e.nc := by
     have h' := treeSizes_take_buf alignA e off i hcf
     have hk : bufIdx alignA e off i = (bufsOf X d).length := hall
     rw [hk, take_sum_le hbl] at h'
     rw [hnf, cursorAt_unfold, hpend]
     simp only [Inst.curAt, List.take_length, Bool.cond_false, Nat.zero_mul, Nat.add_zero]
     omega
-  set B := (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0
+  set B := (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0
   have hn : ∃ f σ bufs kids, e.I.t = .node f σ bufs kids := ⟨_, _, _, _, hIt⟩
-  have hend : e.I.curAt B2C.fs coreProgram.loop e.I.t.bufs.length e.nc + B ≤ e.I.endCur B2C.fs coreProgram.loop := by
+  have hend : e.I.curAt BytecodeLevel.fs coreProgram.loop e.I.t.bufs.length e.nc + B ≤ e.I.endCur BytecodeLevel.fs coreProgram.loop := by
     rcases hk : (e.I.t.kidsC coreProgram.loop)[e.nc]? with _ | k
     · simp only [B, hk, Option.map_none, Option.getD_none, Nat.add_zero]
       exact curAt_le_endCur hn _ _
     · have hlt := (List.getElem?_eq_some_iff.mp hk).1
       have hk' : (e.I.t.kidsC coreProgram.loop)[e.nc] = k := (List.getElem?_eq_some_iff.mp hk).2
-      have := curAt_block_le (fs := B2C.fs) (nb := e.I.t.bufs.length) hn hlt
+      have := curAt_block_le (fs := BytecodeLevel.fs) (nb := e.I.t.bufs.length) hn hlt
       simp only [B, hk, Option.map_some, Option.getD_some]
       rw [hk'] at this
       exact this
   have he2 := endCur_chain (A := alignA) hr st e s.pc s.fp htr.track.ents htr.linked hch
-  have he3 := le_two_pow_logMem (r.T.total B2C.fs)
+  have he3 := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
   have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
   have hboundK : sx.nextFree + B ≤ 2 ^ r.κ := by
     rw [hnfx]; unfold Ref.κ; omega

@@ -115,9 +115,9 @@ theorem treeSizes_sum (A : FnId → FnAl) (e : Ent) (off : ℕ) :
       (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off +
         (hintsAtOff (A e.I.t.name) off).countP (isBuf (A e.I.t.name).X))).sum +
       (hintsAtOff (A e.I.t.name) off).countP (isFrame (A e.I.t.name).X) *
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 := by
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0 := by
   have h1 : treeSizes A e off = tsz (isBuf (A e.I.t.name).X) (isFrame (A e.I.t.name).X) (fun k ↦ e.I.t.bufs.getD k 0)
-      ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0)
+      ((((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0)
       (hintsAtOff (A e.I.t.name) off) (nbAt (A e.I.t.name).X (A e.I.t.name).d off) := by
     simp only [treeSizes, tsz]
     refine List.map_congr_left fun i _ ↦ ?_
@@ -149,7 +149,7 @@ theorem frameOk_spec {X : AlignCtx} {code : List OffsetInstruction} {a : ℕ} {h
   · cases h2
 
 /-- **What the bump pointer check gives** of a function's code and body. -/
-structure CurFacts (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
+structure CurFacts (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Prop where
   addr : ∀ p ∈ d.2.2, ∀ h ∈ p.2, addrOk X fs loop h = true
   first : bufsFirst X false (allocHints d) = true
@@ -169,7 +169,7 @@ structure CurFacts (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body
   ret : ∀ s ∈ P.sites, pendIn code (frames X d) (s.r - X.entry) = false
   cnt : cntL body ≤ (bufsOf X d).length
 
-theorem curFacts_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body : List Stmt}
+theorem curFacts_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
     (h : curChk X fs loop P body code d = true) : CurFacts X fs loop P body code d := by
   simp only [curChk, curCode, curBody, Exec.listSeq_eq, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
@@ -207,7 +207,7 @@ theorem curFacts_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {bod
 
 /-- **A jump through the own frame, on a constant `0`, through a next frame or a return** is no frame
 hint's. -/
-theorem noFrame_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+theorem noFrame_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hF : CurFacts X fs loop P body code d) {off oc od of : ℕ}
     (hi : code[off]? = some (.jump oc od of))
     (hk : X.zeroAt oc = true ∨ X.selfAt of = true ∨ X.nextAt of = true ∨ (od = 0 ∧ of = 1)) :
@@ -221,7 +221,7 @@ theorem noFrame_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body
   · rw [h] at h3; cases h3
   · exact h4 h
 
-theorem frJump_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+theorem frJump_of {X : AlignCtx} {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hF : CurFacts X fs loop P body code d) : FrJump code (frames X d) :=
   fun q hq ↦ let ⟨_, _, _, hc, _⟩ := frameOk_spec (hF.frame q hq); ⟨_, hc⟩
 
@@ -269,10 +269,10 @@ theorem cursor_step (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     cursorAt A e off + (treeSizes A e off).sum =
       e.I.cur + (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off +
         (hintsAtOff (A e.I.t.name) off).countP (isBuf (A e.I.t.name).X))).sum +
-      (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total B2C.fs)).sum +
+      (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total BytecodeLevel.fs)).sum +
       ((bif pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off then 1 else 0) +
         (hintsAtOff (A e.I.t.name) off).countP (isFrame (A e.I.t.name).X)) *
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 := by
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0 := by
   have h := treeSizes_sum A e off
   unfold cursorAt Inst.curAt
   cases pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off <;> simp only [Bool.cond_true, Bool.cond_false] <;>
@@ -299,7 +299,7 @@ theorem nextAt_selfAt {X : AlignCtx} {o : ℕ} (h : X.nextAt o = true) : X.selfA
     rw [hn]
 
 theorem take_map_sum_le {l : List Tree} {n : ℕ} (h : l.length ≤ n) :
-    ((l.take n).map (Tree.total B2C.fs)).sum = (l.map (Tree.total B2C.fs)).sum := by
+    ((l.take n).map (Tree.total BytecodeLevel.fs)).sum = (l.map (Tree.total BytecodeLevel.fs)).sum := by
   rw [List.take_of_length_le h]
 
 /-! ## A frame of the deployed guest -/
@@ -309,9 +309,9 @@ section Frame
 variable {r : Ref}
 
 /-- What the bump pointer check gives of a frame's function. -/
-theorem curFacts_frame {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) :
-    CurFacts (alignA f).X (B2C.fsN j) (coreOf j).loop (B2C.plumbOf j) (alignA f).body (alignA f).code (alignA f).d := by
-  obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := B2C.fn_of_idx hj
+theorem curFacts_frame {f : FnId} {j : ℕ} (hj : BytecodeLevel.idxOf f = some j) :
+    CurFacts (alignA f).X (BytecodeLevel.fsN j) (coreOf j).loop (BytecodeLevel.plumbOf j) (alignA f).body (alignA f).code (alignA f).d := by
+  obtain ⟨i, rfl, -, -, -, -, -, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   rw [alignA_of hj]
   exact curFacts_of (AllocChk.curJ_all _ h1 (by have : nFns = fn_count% := rfl; omega))
 
@@ -323,21 +323,21 @@ theorem hintsUp_frame {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) 
   exact ⟨hok.1.1.2, hok.1.2, hok.2⟩
 
 /-- **A jump through a next frame is a loop helper's.** -/
-theorem loop_of_nextAt {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) {off oc od of : ℕ}
+theorem loop_of_nextAt {f : FnId} {j : ℕ} (hj : BytecodeLevel.idxOf f = some j) {off oc od of : ℕ}
     (hcode : (alignA f).code[off]? = some (.jump oc od of)) (hnx : (alignA f).X.nextAt of = true) :
     coreProgram.loop f = true := by
-  obtain ⟨i0, rfl, hi0, -, hfind, hcore, -, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, hi0, -, hfind, hcore, -, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   rw [Program.loop_of_find? hfind, ← hcore]
   have hd := JumpCells.jcData_all _ h1 (by have : nFns = fn_count% := rfl; omega)
   rw [alignA_of hj] at hcode hnx
   exact (nextAt_facts hd hcode hnx).1
 
 /-- **A loop helper's call through a call site is not its last.** -/
-theorem notLast_of_site {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) {σ : Val} {es : List Ev} {vs : List V}
+theorem notLast_of_site {f : FnId} {j : ℕ} (hj : BytecodeLevel.idxOf f = some j) {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (coreOf j).body = .ret es vs) (hl : coreProgram.loop f = true) {i : ℕ} {c : Call}
-    (hc : (calls es)[i]? = some c) {q : ℕ} {s : B2C.Site} (hs : (alignA f).X.siteAt q c.args c.rets = some s) :
+    (hc : (calls es)[i]? = some c) {q : ℕ} {s : BytecodeLevel.Site} (hs : (alignA f).X.siteAt q c.args c.rets = some s) :
     i + 1 < (calls es).length := by
-  obtain ⟨i0, rfl, hi0, -, hfind, hcore, -, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i0, rfl, hi0, -, hfind, hcore, -, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hd := JumpCells.jcData_all _ h1 (by have : nFns = fn_count% := rfl; omega)
   unfold jcData jcDataD at hd
   simp only [Bool.and_eq_true] at hd
@@ -351,20 +351,20 @@ theorem notLast_of_site {f : FnId} {j : ℕ} (hj : B2C.idxOf f = some j) {σ : V
   exact loop_last hloop.2 hw hc (by omega) s hsm ⟨hsa, hsr⟩
 
 /-- **A callee instance at its position** in the caller's `kidPos`. -/
-theorem kid_place (hr : r.Ok) {I J : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {i : ℕ} (hk : I.t.kids[i]? = some J.t)
+theorem kid_place (hr : r.Ok) {I J : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
+    (hJ : J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) {i : ℕ} (hk : I.t.kids[i]? = some J.t)
     (hkf : I.kidFps[i]? = some J.fp) :
-    (kidPos B2C.fs coreProgram.loop (I.fp, I.cur) I.t.name I.t.bufs
-      (I.t.kids.map (Tree.sz B2C.fs coreProgram.loop)))[i]? = some (J.fp, J.cur) := by
+    (kidPos BytecodeLevel.fs coreProgram.loop (I.fp, I.cur) I.t.name I.t.bufs
+      (I.t.kids.map (Tree.sz BytecodeLevel.fs coreProgram.loop)))[i]? = some (J.fp, J.cur) := by
   obtain ⟨rd, hHon, -⟩ := hr.honest
-  have hI' : I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
-  have hJ' : J ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hJ
+  have hI' : I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
+  have hJ' : J ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hJ
   obtain ⟨J', hJ'm, hJt, hpos⟩ := insts_kid_pos r.T _ r.hdr I hI' i J.t hk
-  have hIP := insts_placed r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega) I hI'
+  have hIP := insts_placed r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega) I hI'
   have hfp : J'.fp = J.fp := by
     rw [hIP.1, List.getElem?_map, hpos] at hkf
     exact Option.some.inj hkf
-  have hpw := insts_pairwise (fs := B2C.fs) (lp := coreProgram.loop) (H := B2C.H) r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega)
+  have hpw := insts_pairwise (fs := BytecodeLevel.fs) (lp := coreProgram.loop) (H := BytecodeLevel.H) r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega)
   have hJJ : J' = J := inst_eq_of_fp hpw hJ'm hJ' hfp (by have := hHon.cells.two_le J' hJ'm; omega)
     (by have := hHon.cells.two_le J hJ; omega)
   rw [hpos, hJJ]
@@ -376,12 +376,12 @@ theorem bufs_le (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {st : List Ent} (htr
   obtain ⟨hI, j, bufs, kids, vs, hj, hIt, hfn, hw, -⟩ := (htr.frames hr.name hHon hHX.covers) e he
   have hE := htr.track.ents e he
   obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-  have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
+  have hTp : r.T.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, r.T.block BytecodeLevel.fs coreProgram.loop) := by
     rw [hTt, block_retemp]
     exact placed_retemp coreProgram_fresh t _ hv hpl
-  have hI' : e.I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+  have hI' : e.I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
   have hIp := insts_placedAt r.T _ r.hdr hTp e.I hI'
-  have hIP := insts_placed r.T (0, r.T.block B2C.fs coreProgram.loop) r.hdr (by omega) e.I hI'
+  have hIP := insts_placed r.T (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr (by omega) e.I hI'
   have hn := (Inst.nodeAt hIp hIP hIt).1
   have hlen := congrArg List.length hn
   rw [List.length_map, List.length_map, hIP.2.1, length_bases] at hlen
@@ -396,7 +396,7 @@ theorem bufs_le (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {st : List Ent} (htr
 
 end Frame
 
-theorem siteAt_some {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site} (h : X.siteAt q args rets = some s) :
+theorem siteAt_some {X : AlignCtx} {q : ℕ} {args rets : List V} {s : BytecodeLevel.Site} (h : X.siteAt q args rets = some s) :
     (getF X.sites q).isSome = true := by
   unfold AlignCtx.siteAt at h
   split at h
@@ -417,9 +417,9 @@ theorem phantom_last {fs : FnId → ℕ} {lp : FnId → Bool} {kids : List Tree}
 
 theorem cursorAt_unfold (A : FnId → FnAl) (e : Ent) (off : ℕ) :
     cursorAt A e off = e.I.cur + (e.I.t.bufs.take (nbAt (A e.I.t.name).X (A e.I.t.name).d off)).sum +
-      (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total B2C.fs)).sum +
+      (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total BytecodeLevel.fs)).sum +
       (bif pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off then 1 else 0) *
-        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0 := by
+        (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0 := by
   unfold cursorAt Inst.curAt
   cases pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off <;> simp
 
@@ -548,7 +548,7 @@ theorem curArith_alignA : CurArith alignA := by
       rcases htgt with ht | ⟨x, arms, rest, a, k, hin, ha, hax, hk, hjt⟩
       · exact hF.tgt off oc od of hins pc' ht
       · have hmem : Stmt.match_ x arms ∈ stmtsOf (alignA e.I.t.name).body := hin.mem
-        have ha' : (od, a) ∈ armsOf (B2C.plumbOf j) := by
+        have ha' : (od, a) ∈ armsOf (BytecodeLevel.plumbOf j) := by
           rw [alignA_of hj] at ha; exact arms_ofData ha
         exact hF.arm _ hmem x arms rfl od a k pc' ha' hax hk hjt
     rw [hnb, hpd, hpd] at *
@@ -563,13 +563,13 @@ theorem curArith_alignA : CurArith alignA := by
         have hl := loop_of_nextAt hj hins hnx
         rw [hl] at hkC
         simp only [↓reduceIte] at hkC
-        have hK : (((e.I.t.kidsC coreProgram.loop).take (e.nc + 1)).map (Tree.total B2C.fs)).sum =
-            (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total B2C.fs)).sum := by
+        have hK : (((e.I.t.kidsC coreProgram.loop).take (e.nc + 1)).map (Tree.total BytecodeLevel.fs)).sum =
+            (((e.I.t.kidsC coreProgram.loop).take e.nc).map (Tree.total BytecodeLevel.fs)).sum := by
           rw [take_map_sum_le (by omega), take_map_sum_le (by omega)]
         rw [hpd, h3, hpd, h1, hfrAt, h2, hK]
         simp only [Bool.cond_false, Nat.zero_mul, Nat.add_zero]
         rfl
-      · have hPs : (B2C.plumbOf j).sites ≠ [] := by
+      · have hPs : (BytecodeLevel.plumbOf j).sites ≠ [] := by
           rw [alignA_of hj] at hs
           exact List.ne_nil_of_mem (siteAt_ofData hs).1
         obtain ⟨rr, hrr, -, hrj⟩ := hF.site hPs off oc od of hins (siteAt_some hs)
@@ -586,7 +586,7 @@ theorem curArith_alignA : CurArith alignA := by
           rw [List.getElem?_eq_some_iff] at hkc; exact hkc.2
         rw [hph']
         simp only [Bool.cond_false, Nat.zero_mul, Nat.add_zero, Option.map_some, Option.getD_some, Nat.one_mul]
-        have hpb : Tree.total B2C.fs (Tree.phantom f σ') = Tree.block B2C.fs coreProgram.loop (Tree.phantom f σ') := by
+        have hpb : Tree.total BytecodeLevel.fs (Tree.phantom f σ') = Tree.block BytecodeLevel.fs coreProgram.loop (Tree.phantom f σ') := by
           simp only [Tree.total, Tree.block]
         rw [hpb, ← Nat.add_assoc]
         rfl
@@ -609,7 +609,7 @@ theorem curArith_alignA : CurArith alignA := by
       have := hle q hq
       omega
   | @push e' J fn oc od of c s hI' hnc' hins hc hsite hsr hat hJ hk hkf hfind hhdr =>
-    have hPs : s ∈ (B2C.plumbOf j).sites := by
+    have hPs : s ∈ (BytecodeLevel.plumbOf j).sites := by
       rw [alignA_of hj] at hsite; exact (siteAt_ofData hsite).1
     obtain ⟨rr, hrr, -, hrj⟩ := hF.site (List.ne_nil_of_mem hPs) off oc od of hins (siteAt_some hsite)
     obtain ⟨hsum, -⟩ := pend_site hF.uniq hins rfl ⟨rr, hrr, hrj⟩
@@ -639,7 +639,7 @@ theorem curArith_alignA : CurArith alignA := by
     obtain ⟨hJfp, hJcur⟩ := Prod.mk.inj (Option.some.inj hpos)
     have htake : (e.I.t.bufs.take (bufsOf (alignA e.I.t.name).X (alignA e.I.t.name).d).length).sum = e.I.t.bufs.sum :=
       take_sum_le hbl
-    have hE' : EntOk coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) e' :=
+    have hE' : EntOk coreProgram (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) e' :=
       hts'.track.ents e' (List.mem_cons_of_mem _ List.mem_cons_self)
     have hsr63 : s.r < 2 ^ 63 := by
       have := (entry_of_atPc progAl alLayout_alignA hE' hat).1
@@ -652,11 +652,11 @@ theorem curArith_alignA : CurArith alignA := by
       rw [Nat.sub_self, cursorAt_enter, hstep', hnbo, hfrAt, hpd, hsum, htake, ← hJcur,
         List.getElem?_eq_getElem hnc, hkc]
       simp only [Option.map_some, Option.getD_some, Nat.one_mul, Inst.curAt, List.take_length]
-    · change J.endCur B2C.fs coreProgram.loop = cursorAt alignA e' (s.r - entOf alignA e'.I.t.name)
+    · change J.endCur BytecodeLevel.fs coreProgram.loop = cursorAt alignA e' (s.r - entOf alignA e'.I.t.name)
       have hret : pendIn (alignA e.I.t.name).code (frames (alignA e.I.t.name).X (alignA e.I.t.name).d)
           (s.r - entOf alignA e.I.t.name) = false := hF.ret s hPs
       rw [cursorAt_unfold alignA e', hI', hnc', hnbt _ (by omega), hpd, hret, htake,
-        endCur_kid (fs := B2C.fs) hnc hkc.symm hJfp.symm (by rw [← hJcur, ← hJfp, hkc])]
+        endCur_kid (fs := BytecodeLevel.fs) hnc hkc.symm hJfp.symm (by rw [← hJcur, ← hJfp, hkc])]
       simp only [Inst.curAt, List.take_length, Bool.cond_false, Nat.zero_mul, Nat.add_zero]
     · rw [hI'] at hq ⊢
       have := hle q hq
@@ -687,7 +687,7 @@ theorem curArith_alignA : CurArith alignA := by
       rw [cursorAt_enter, hstep', hnbo, hfrAt, h2, hpd, h1, htake, ← hJcur]
       simp only [Inst.curAt, List.take_length, Bool.cond_false, Nat.zero_mul, Nat.add_zero]
       rw [take_map_sum_le (by omega)]
-    have hend : J.endCur B2C.fs coreProgram.loop = e.I.endCur B2C.fs coreProgram.loop :=
+    have hend : J.endCur BytecodeLevel.fs coreProgram.loop = e.I.endCur BytecodeLevel.fs coreProgram.loop :=
       endCur_tail hl hne hJt hJcur.symm hnode
     refine ⟨_, _, done', _, st, hr', hts', ?_, ?_, ncTop_enter alignA J fn _, off, hpc, hk0⟩
     · change cursorAt alignA (Ent.enter coreProgram J fn) (entOf alignA J.t.name - entOf alignA J.t.name) = _
@@ -696,13 +696,13 @@ theorem curArith_alignA : CurArith alignA := by
       · exact tailA_enter J fn
       · obtain ⟨-, ⟨r0, hr0, hlt, he, hn2⟩, hrest⟩ := hch
         exact ⟨tailA_enter J fn, ⟨r0, by rw [← hr0]; exact hhdr, hlt, by
-          change J.endCur B2C.fs coreProgram.loop = _; rw [hend]; exact he, hn2⟩, hrest⟩
+          change J.endCur BytecodeLevel.fs coreProgram.loop = _; rw [hend]; exact he, hn2⟩, hrest⟩
   | @ret e2 st2 oc _ hins hz0 hmain hst hlen hhdr =>
     subst hst
     obtain ⟨h1, h2, -⟩ := pend_nf hins rfl (noFrame_of hF hins (Or.inr (Or.inr (Or.inr ⟨rfl, rfl⟩))))
     obtain ⟨hnbo, -⟩ := hnone oc 0 1 hins (by unfold bufJumpOk; simp [hz0])
     obtain ⟨htl, ⟨r1, hr1, hr1lt, hend, hn2⟩, hrest⟩ := hch
-    have hE2 : EntOk coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) e2 :=
+    have hE2 : EntOk coreProgram (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) e2 :=
       hts'.track.ents e2 List.mem_cons_self
     have hr0lt : pc' < 2 ^ 63 := by
       have := (entry_of_atPc progAl alLayout_alignA hE2 hts'.linked.top.2).1

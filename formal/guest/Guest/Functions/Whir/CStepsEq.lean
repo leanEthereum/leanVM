@@ -15,13 +15,13 @@ public import Guest.Child.Range
 `qstT_nil_of_nc`: a program with no commitment and no query has no step. The `rqe_*` lemmas read a run primitive by primitive, as `CCapsRun`'s `rq_*` do, tracking the steps as an equation. `lvSteps logN index Ls`: the steps of the levels `Ls`, level `index` first, each its root's height and its positions zipped with its phase. `lvSteps_of_run`: the equality version of `lvsAgree_of_run`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
+open LeanVM.Guest.Functions.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
   runT_bind)
-open LeanVM.Guest.B1.VerifySub (NoCommitA NoCommit noCommit_iff)
+open LeanVM.Guest.Functions.VerifySub (NoCommitA NoCommit noCommit_iff)
 
 @[expose] public section
 
@@ -397,4 +397,4 @@ theorem lvSteps_of_run (logN lane : ℕ) :
   | _ :: _ :: _, _, _, _, _, _, _, _, LvD.fin _ _ :: _, _, _, _, hD, _ => by simp [LvsRunD] at hD
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

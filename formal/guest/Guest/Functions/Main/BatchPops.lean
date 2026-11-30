@@ -24,7 +24,7 @@ public import Guest.Data.NameStrings
 * `aggregate_claims_complete_pops`: on its completing valuation (`agg_core`), every valid call instance pops exactly `batchPushes h`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Node
@@ -93,4 +93,4 @@ theorem aggregate_claims_complete_pops {rd : Reader} {m : ℕ} {cpi cfresh ccarr
     hV.v7, words_of_reads hmem.msgs (by rw [List.length_cons, length_msgs, hrl]), Hints.batchPushes]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

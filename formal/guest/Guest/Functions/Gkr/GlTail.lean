@@ -27,7 +27,7 @@ On the canonical numbering (`glTail`; `gkr_layer__L{p}_L{o}`'s is it renamed by 
   `43·(3·g)^7`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -203,4 +203,4 @@ theorem gl_tail {off : ℕ} (hoff : off ≤ 8)
 end Sem
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

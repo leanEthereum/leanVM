@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Placement.Certify
 
-  B1 for `certify_placement`: the committed columns' groups, their hinted order certified by
+  The function level for `certify_placement`: the committed columns' groups, their hinted order certified by
   strictly descending rank keys, and every column's offset laid out from its group's base, as
   `stackOffsets` lays them out.
 -/
@@ -38,7 +38,7 @@ ranks and a tie has `c₀` increase: `stackOffsets`'s order, group by group. `tb
 (`Placement/Common`) expands it to the columns.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -660,4 +660,4 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     exact hoffs c hc
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

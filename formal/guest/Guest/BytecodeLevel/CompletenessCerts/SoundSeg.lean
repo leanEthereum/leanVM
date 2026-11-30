@@ -26,7 +26,7 @@ every segment checked, and every control statement record that ends a segment (n
 `match`'s, nonzero) the exit of one segment, the segments' stops increasing (`stop_lt`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -774,4 +774,4 @@ end Order
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

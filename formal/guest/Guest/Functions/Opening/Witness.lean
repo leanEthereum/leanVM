@@ -38,7 +38,7 @@ window pointers naming positions (`QueryPosOk`), gives `MeaningOpeningQueriesW` 
 `oqsOf … σ V`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -119,4 +119,4 @@ def opening_queries_all_sound_w_SpecP (P : Program) : Prop :=
   ∀ p ∈ openingQueriesLoops, opening_queries_sound_w_SpecP P p.1 p.2.1 p.2.2
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

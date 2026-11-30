@@ -50,7 +50,7 @@ a state of two numbers: the next value number, the next anchor.
 * `ShareLink`: from both, `ShareOk`, the structure the proofs read (`ShareOk.lean`).
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local LeanVM.Guest.Check
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -902,4 +902,4 @@ noncomputable def shareCheckL (cf : Core.Fn) (C : Cert) (P : Plumb) (fs : ℕ) (
   staticL cf C P fs main mc T && walkL (fnK cf C P fs main mc T) cf
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

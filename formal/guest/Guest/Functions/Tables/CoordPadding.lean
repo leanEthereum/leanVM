@@ -18,7 +18,7 @@ state. `paddingRow` is the row with that value written out; `padding_eq` (`kecca
 baked `COORD_PADDING` is tied to it in `Vt.FormsPad`, and `Vt.SpecPad` uses it for the padding sums.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -37,4 +37,4 @@ theorem padding_eq (t : Table) : t.padding = paddingRow t := by
   rw [show (Vector.replicate 25 0 : KeccakState) = Keccak.zeroState from rfl, Keccak.keccakF_zero]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

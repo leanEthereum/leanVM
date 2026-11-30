@@ -1,7 +1,7 @@
 /-
   Guest.BytecodeLevel.Complete
 
-  B2's completeness: the compiled guest runs on the honest memory from `main`'s entry to the final
+  The bytecode level's completeness: the compiled guest runs on the honest memory from `main`'s entry to the final
   registers, and a halting run executes at most the tree's instructions of each opcode.
 -/
 
@@ -16,7 +16,7 @@ import all Guest.Data.Functions
 public import Guest.Data.NameStrings
 
 /-!
-# B2's completeness
+# The bytecode level's completeness
 
 From each function's completeness check (`CplRun`) and what the honest memory's frames hold
 (`FrameHolds`), by induction on the words a subtree allocates: every instance that runs
@@ -24,21 +24,21 @@ runs from its entry at its frame to its return registers (`main`: to the final r
 its subtree's weight at `pathMax · op`, leaving its returns after its arguments (`inst_runs`).
 The callees' runs (`KidsRun`) are the induction's, each callee an instance at its callee frame
 (`honest_kid`), never `main` (`calls_ne_main`). With the jump table's prologue
-(`runC_jumpTables`, `jtSets`'s `SET`s), `b2_complete` and `b2_count` are `End`'s `b2` and
-`count`. The memory is any that covers the honest writes (`Covers`: `b2_completeL`, `b2_countL`),
+(`runC_jumpTables`, `jtSets`'s `SET`s), `bytecode_complete` and `bytecode_count` are `End`'s `bytecodeLevel` and
+`count`. The memory is any that covers the honest writes (`Covers`: `bytecode_completeL`, `bytecode_countL`),
 the honest memory itself or its extension by the hints' heap words (`Memory.honestX`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.End (mainEntry JumpTables)
 
 @[expose] public section
 
-/-- **What B2's completeness rests on**: each function's completeness check (`cplRun_of_ok`) and
+/-- **What the bytecode level's completeness rests on**: each function's completeness check (`cplRun_of_ok`) and
 the frames of any memory covering the honest writes. -/
-structure B2Hyps : Prop where
+structure BytecodeHyps : Prop where
   run : ∀ j, 1 ≤ j → j < nFns → CplRun j
   frame : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ {κ : ℕ} (L : MemoryImage κ),
@@ -216,7 +216,7 @@ def InstRuns {κ : ℕ} (L : MemoryImage κ) (I : Inst) (args rets : List E) : P
 
 section Insts
 
-variable (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
+variable (h : BytecodeHyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
   (hH : HonestAt coreProgram fs H C hdr T cert rd [] []) {L : MemoryImage (logMem (T.total fs))}
   (hL : Covers coreProgram fs H C hdr T L)
 include h hname hH hL
@@ -319,10 +319,10 @@ theorem inst_runs : ∀ n, ∀ I ∈ honestInsts coreProgram fs H hdr T, I.t.tot
 
 end Insts
 
-/-! ## B2 -/
+/-! ## The bytecode level -/
 
 /-- `main` runs from its entry at frame `1` to the final registers, within the tree's weight. -/
-theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
+theorem main_runC (h : BytecodeHyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (hname : T.name = fn_idx% «main»)
     (hH : HonestAt coreProgram fs H C hdr T cert rd [] []) {L : MemoryImage (logMem (T.total fs))}
     (hL : Covers coreProgram fs H C hdr T L) :
     ∃ c : Opcode → ℕ, RunC guestProgram L ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) c ∧
@@ -338,9 +338,9 @@ theorem main_runC (h : B2Hyps) {hdr : E × E} {rd : Reader} {T : Memory.Tree} (h
   rw [entryOf_main, hfp, show (addressOfIndex 0 : K) = 1 by rw [addressOfIndex, pow_zero]] at hrun
   exact ⟨c, hrun, hle⟩
 
-/-- **B2 on a covering memory**: on any memory covering the honest writes, `main` runs from its
+/-- **The bytecode level on a covering memory**: on any memory covering the honest writes, `main` runs from its
 entry to the final registers. -/
-theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+theorem bytecode_completeL (h : BytecodeHyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ L : MemoryImage (logMem (T.total fs)),
       Covers coreProgram fs H C hdr T L →
         Reach guestProgram L ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) := by
@@ -348,9 +348,9 @@ theorem b2_completeL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.n
   obtain ⟨c, hc, -⟩ := main_runC h hname hH hL
   exact hc.reach
 
-/-- **B2 on a covering memory, counted**: a halting run executes at most `cnt T op` instructions
+/-- **The bytecode level on a covering memory, counted**: a halting run executes at most `cnt T op` instructions
 of each opcode. -/
-theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+theorem bytecode_countL (h : BytecodeHyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ L : MemoryImage (logMem (T.total fs)),
       Covers coreProgram fs H C hdr T L → ∀ n,
         run guestProgram L n Registers.initial = some (Registers.final guestProgram) →
@@ -365,20 +365,20 @@ theorem b2_countL (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name
   unfold cnt
   omega
 
-/-- **B2**: on the honest memory, `main` runs from its entry to the final registers (`End`'s
-`b2`). -/
-theorem b2_complete (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+/-- **The bytecode level**: on the honest memory, `main` runs from its entry to the final registers (`End`'s
+`bytecodeLevel`). -/
+theorem bytecode_complete (h : BytecodeHyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] →
       Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram) :=
-  fun hdr rd T hname hH => b2_completeL h hdr rd T hname hH _ hH.toHonest.covers
+  fun hdr rd T hname hH => bytecode_completeL h hdr rd T hname hH _ hH.toHonest.covers
 
-/-- **B2, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
+/-- **The bytecode level, counted**: a halting run on the honest memory executes at most `cnt T op` instructions
 of each opcode (`End`'s `count`). -/
-theorem b2_count (h : B2Hyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
+theorem bytecode_count (h : BytecodeHyps) : ∀ hdr (rd : Reader) (T : Memory.Tree), T.name = fn_idx% «main» →
     HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
-  fun hdr rd T hname hH => b2_countL h hdr rd T hname hH _ hH.toHonest.covers
+  fun hdr rd T hname hH => bytecode_countL h hdr rd T hname hH _ hH.toHonest.covers
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

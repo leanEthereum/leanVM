@@ -24,9 +24,9 @@ on a prefix of the words, to a sponge carried with a ground challenge `g` (`Runs
 `none`; `RunsTo.unbind_at` splits so where a run of `p` is known.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -692,4 +692,4 @@ theorem RunsTo.unbind_at {α β : Type} {p : VerifierProgram α} {f : α → Ver
   exact ⟨xs2, hr, k1⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

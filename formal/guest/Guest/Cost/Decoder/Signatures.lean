@@ -25,13 +25,13 @@ tables).
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Functions LeanVM.Guest.Fast
 
 @[expose] public section
 
-cost_enc LeanVM.Guest.B1.Oq
+cost_enc LeanVM.Guest.Functions.Oq
 cost_enc LeanVM.Guest.Fast.OsCall
-cost_enc LeanVM.Guest.B1.OqShape
+cost_enc LeanVM.Guest.Functions.OqShape
 cost_enc LeanVM.Guest.Fast.SpTabs
 cost_enc LeanVM.Guest.Fast.WhirTabs
 
@@ -73,7 +73,7 @@ cost_compile spEncC := spEnc
 cost_compile spLeafC := spLeaf
 cost_compile spA0C := spA0
 cost_compile spA1C := spA1
-cost_compile beWordAtC := LeanVM.Guest.B1.Sig.beWordAt
+cost_compile beWordAtC := LeanVM.Guest.Functions.Sig.beWordAt
 cost_compile layerAC := layerA
 cost_compile sphincsSigOfNC := sphincsSigOfA
 cost_compile spWotsArgsC := spWotsArgs
@@ -137,14 +137,14 @@ def oqShapeTab : List OqShape :=
 theorem oqShapeTab_eq : openingQueriesLoops.map (·.2.2) = oqShapeTab := rfl
 
 theorem oqShapeAt_eq_tab (i : ℕ) :
-    LeanVM.Guest.B1.Whir.oqShapeAt i = oqShapeTab.getD i LeanVM.Guest.B1.Whir.oqShapeZero := by
-  rw [LeanVM.Guest.B1.Whir.oqShapeAt, List.getD_eq_getElem?_getD, ← oqShapeTab_eq,
+    LeanVM.Guest.Functions.Whir.oqShapeAt i = oqShapeTab.getD i LeanVM.Guest.Functions.Whir.oqShapeZero := by
+  rw [LeanVM.Guest.Functions.Whir.oqShapeAt, List.getD_eq_getElem?_getD, ← oqShapeTab_eq,
     List.getElem?_map]
 
 cost_rewrite oqShapeAt_eq_tab
 
 cost_compile oqRowC := oqRow
-cost_compile digestOfCellsWC := LeanVM.Guest.B1.digestOfCells
+cost_compile digestOfCellsWC := LeanVM.Guest.Functions.digestOfCells
 cost_compile oqSibsOfC := oqSibsOf
 cost_compile OqIC := Oq.I
 cost_compile OqNcellsC := Oq.ncells
@@ -169,11 +169,11 @@ cost_compile oqOutC := oqOut
 cost_compile oqMKC := oqMK
 cost_compile oqLoopArgsC := oqLoopArgs
 cost_compile memReadC := memRead
-cost_compile capSibC := LeanVM.Guest.B1.Whir.capSib
-cost_compile capSibsOfC := LeanVM.Guest.B1.Whir.capSibsOf
-cost_compile toOpeningC := LeanVM.Guest.B1.Whir.toOpening
-cost_compile vsOsArgsC := LeanVM.Guest.B1.VerifySub.vsOsArgs
-cost_compile vsOsRetsC := LeanVM.Guest.B1.VerifySub.vsOsRets
+cost_compile capSibC := LeanVM.Guest.Functions.Whir.capSib
+cost_compile capSibsOfC := LeanVM.Guest.Functions.Whir.capSibsOf
+cost_compile toOpeningC := LeanVM.Guest.Functions.Whir.toOpening
+cost_compile vsOsArgsC := LeanVM.Guest.Functions.VerifySub.vsOsArgs
+cost_compile vsOsRetsC := LeanVM.Guest.Functions.VerifySub.vsOsRets
 cost_compile wordsFromC measure fun _ _ n ↦ n := wordsFrom
 cost_compile winLogsFromC measure fun _ _ _ n ↦ n := winLogsFrom
 cost_compile qwNpC := qwNp
@@ -190,7 +190,7 @@ cost_compile oqIterAC := oqIterA
 cost_compile oqItersFromC measure fun _ _ _ _ _ _ _ n _ ↦ n := oqItersFrom
 cost_compile oqsOfNC := oqsOfA
 cost_compile oqShapeTabC := oqShapeTab
-cost_compile oqShapeZeroC := LeanVM.Guest.B1.Whir.oqShapeZero
+cost_compile oqShapeZeroC := LeanVM.Guest.Functions.Whir.oqShapeZero
 cost_compile OqShapeOqC := OqShape.oq
 cost_compile OsCallShapeC := OsCall.shape
 cost_compile levelOsAtC := levelOsAt

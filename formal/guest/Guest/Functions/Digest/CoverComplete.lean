@@ -15,7 +15,7 @@ A slot `i` is range-checked against `g^n` by reads at `g^i` and `g^(n-1-i)`; `ge
 gives the second's exponent.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -27,4 +27,4 @@ theorem gen_pow_mul_ginv {n : ℕ} (hn : 1 ≤ n) : gen ^ n * ginvW = gen ^ (n -
     mul_one]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

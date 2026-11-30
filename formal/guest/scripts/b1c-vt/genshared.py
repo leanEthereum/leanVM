@@ -110,7 +110,7 @@ call comes later, at `vtShC t`, after the products of `zeta`, `zeta1` and `g_squ
 (`vtShCT t`). `vt_sh{t}` reads what soundness needs of them.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -174,4 +174,4 @@ def defs(T):
 if __name__ == '__main__':
     T = tables()
     body = HDR + '\n' + '\n\n'.join(defs(T)) + '\n\n' + '\n\n'.join(lemma(t, x) for t, x in enumerate(T))
-    open(os.path.join(VT_LEAN, 'SharedT.lean'), 'w').write(body + '\n\nend\nend LeanVM.Guest.B1.Tables\n')
+    open(os.path.join(VT_LEAN, 'SharedT.lean'), 'w').write(body + '\n\nend\nend LeanVM.Guest.Functions.Tables\n')

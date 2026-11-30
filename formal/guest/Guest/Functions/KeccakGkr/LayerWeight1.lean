@@ -17,9 +17,9 @@ from the lane weights `f` and the local point `l`; with `firstWeight_eq` (`Algeb
 claim's weights (`firstWeights`) against the equality weights of the local point.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -88,4 +88,4 @@ theorem lanesEqT_holds {lp loc : V} {f : ℕ → ℕ} {B : ℕ} {fl lanes locPt 
   rw [show B + 109 = B + 73 + 6 * 6 by omega, prod 6 le_rfl]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

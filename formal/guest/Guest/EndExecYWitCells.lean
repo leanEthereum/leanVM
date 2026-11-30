@@ -42,17 +42,17 @@ theorem witCells_alignA (hR : WitPtrRes) : WitCells alignA := by
   rw [hw] at hw'
   obtain ⟨rfl, rfl⟩ : es = e.pre ++ e.es ∧ vs = vs' := by cases hw'; exact ⟨rfl, rfl⟩
   have hevs : e.I.t.events coreProgram = e.pre ++ e.es := by rw [hIt]; exact events_node hE.find hw
-  obtain ⟨i, rfl, -, -, -, -, hfs, -, h1, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨i, rfl, -, -, -, -, hfs, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hW : Bridge.WitJ (i + 1) := Bridge.WitChk.witJ_all _ h1 h2
   rw [Bridge.WitJ, hfn] at hW
   have hcells := Bridge.witChk_sound hW hw ha
   have hlocAt := (pairOk_alignA e.I.t.name e.fn (i + 1) hE.find hj).2
   have hA : alignA e.I.t.name = Bridge.fnAl (i + 1) := alignA_of hj
-  have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+  have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
     honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-  have h28 : r.T.total B2C.fs ≤ 2 ^ 28 :=
+  have h28 : r.T.total BytecodeLevel.fs ≤ 2 ^ 28 :=
     le_trans (le_two_pow_logMem _) (Nat.pow_le_pow_right (by norm_num) hκ)
-  have hnamed : ∀ v ∈ destUses d, v ∈ B2C.namedOf (coreOf (i + 1)).params (e.pre ++ e.es) vs := fun v hv ↦
+  have hnamed : ∀ v ∈ destUses d, v ∈ BytecodeLevel.namedOf (coreOf (i + 1)).params (e.pre ++ e.es) vs := fun v hv ↦
     List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, ha, hv⟩))
   have hX : (alignA e.I.t.name).X = Bridge.ctxOf (i + 1) := by rw [hA]; rfl
   rw [← hX] at hcells

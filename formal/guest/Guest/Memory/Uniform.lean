@@ -23,7 +23,7 @@ public import Guest.Memory.LowDef
 
 **Layouts.** Buffers at given addresses (`Layout`), a memory holding them (`MemL`) and their
 addresses (`RegionL`); the restricted readers and the pure-function lemmas are
-`Memory/Restrict.lean`'s, exported into `LeanVM.Guest.B1.Main` under their names.
+`Memory/Restrict.lean`'s, exported into `LeanVM.Guest.Functions.Main` under their names.
 
 **Uniform placed completeness.** `CompleteAt fs cert f Lin args Out`: at every frame pointer `fp`,
 one size `n`, one layout `Lown` of `f`'s own words and one result (`rets` and the layout `Lout` of
@@ -45,7 +45,7 @@ This is the form in which the completeness of a function that allocates is consu
 allocator's.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -135,12 +135,12 @@ theorem readsAt_range_flatMap {rd : Reader} {p : E} {m w : ℕ} {f : ℕ → Lis
   exact this k (by rw [hw c hc]; exact hk)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -644,4 +644,4 @@ theorem completeAt_of_rel_pureB {S : List FnId} (hS : coreProgram.PureIn S) {g :
   completeAt_of_rel_pureBat hS hg h k fun rd t hn hv hb => hB rd t args rets hn hv hb
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

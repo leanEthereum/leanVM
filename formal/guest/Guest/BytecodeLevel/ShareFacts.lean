@@ -19,7 +19,7 @@ keys (`KeyHolds`: a sum, a product, a load, a `KECCAK` output cell, each a funct
 `walk_atoms`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
 open LeanVM.Guest.Check
@@ -383,4 +383,4 @@ theorem land_beq_iff (x y : ℕ) : Nat.beq (Nat.land x y) x = true ↔ ∀ i, x.
 end Bits
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

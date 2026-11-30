@@ -22,11 +22,11 @@ and `dims_g`'s, the group buffers the allocator's, and the blocks' offsets `g^st
 (`vt_side_offsets`: the soundness's side argument, from the ranks' facts).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open Finset (range)
 
 @[expose] public section
@@ -416,4 +416,4 @@ theorem vtS_sort (hl : args.length = 21) (hlow : LowDefB 14 rd) {lm : ℕ} {τ :
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

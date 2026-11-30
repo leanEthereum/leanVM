@@ -13,7 +13,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # `main`'s honest valuation holds
 
-The evaluated block's equations (`Fwd.ev_spec`) give the oracle's values and the products, sums
+The evaluated block's equations (`ForwardEval.ev_spec`) give the oracle's values and the products, sums
 and constants the proof reads; the atoms hold block by block (`atoms_holds_stores`): the range
 checks and the counts' `assert_gpow` on the memory defined below the counts (`rc_side`), the reads
 of the last running count, the
@@ -22,11 +22,11 @@ the byte table, the first running count, the own DA digest (the checked claim's,
 `chain_final`, or zeros) and the leaf's deferred claim.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -397,4 +397,4 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     v436, v448, v451, v465, r476, r477, v480, v484, htags⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -23,7 +23,7 @@ selector (`FrameHolds.chain`). A loop helper's next frame (`force_nx`) is its la
 call, whose header, arguments and self cells `FrameHolds.kid` gives.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 open LeanVM.Guest.Check
@@ -396,7 +396,7 @@ theorem nxHolds_zero {D : CD} {o : ℕ} : NxHolds L fp D o 0 :=
   ⟨fun h ↦ by rcases h with h | h <;> exact absurd h (by decide), fun h ↦ absurd h (by decide)⟩
 
 /-- A loop helper ends with its tail call, then `ret []`. -/
-theorem tail_split {fn : Core.Fn} (hl : fn.loop = true) (hok : B2C.lastOkC fn.body = true) :
+theorem tail_split {fn : Core.Fn} (hl : fn.loop = true) (hok : BytecodeLevel.lastOkC fn.body = true) :
     ∃ A cv, fn.body = A ++ [.callIf cv fn.id (tailArgs fn), .ret []] ∧ Stmt.noRetList A = true := by
   obtain ⟨A, c, args, hb⟩ := loop_split hl
   obtain ⟨A', vs', hb', hA'⟩ := lastOkC_split hok
@@ -409,7 +409,7 @@ theorem tail_split {fn : Core.Fn} (hl : fn.loop = true) (hok : B2C.lastOkC fn.bo
 
 /-- **A loop helper's last call is its tail call**, its arguments `tailArgs`. -/
 theorem lastCall_tail {fn : Core.Fn} {σ : Val} {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
-    (hl : fn.loop = true) (hok : B2C.lastOkC fn.body = true) :
+    (hl : fn.loop = true) (hok : BytecodeLevel.lastOkC fn.body = true) :
     ∃ c, (calls es).getLast? = some c ∧ c.f = fn.id ∧ c.args = tailArgs fn := by
   obtain ⟨A, cv, hb, hA⟩ := tail_split hl hok
   rw [hb, walk_appendC] at hw
@@ -559,4 +559,4 @@ theorem inForce (H : ForceH L X j fp σ es vs kfps hdr ck) {B : ℕ} (hB : Taken
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

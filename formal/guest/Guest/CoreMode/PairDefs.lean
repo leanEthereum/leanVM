@@ -203,12 +203,12 @@ noncomputable def cellsAt (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) 
   Nat.beq (X.locAt p.idx) o1 && Nat.beq off o2 && Nat.beq (X.locAt d.idx) o3
 
 /-- A site's target cell is `o`; `d` of no site. -/
-def siteTgt (d : Bool) (o : ℕ) : Option B2C.Site → Bool
+def siteTgt (d : Bool) (o : ℕ) : Option BytecodeLevel.Site → Bool
   | some s => Nat.beq s.tgt o
   | none => d
 
 /-- Some call site's dispatch target cell is `o3` (`Site.tgt`). -/
-noncomputable def tgtIn (o3 : ℕ) (t : Trie B2C.Site) : Bool :=
+noncomputable def tgtIn (o3 : ℕ) (t : Trie BytecodeLevel.Site) : Bool :=
   Trie.rec (motive := fun _ ↦ Bool) false (fun v _ _ al ar ↦ siteTgt false o3 v || al || ar) t
 
 /-- **A `DEREF o1 o2 o3` reading the jump table**: its word cell a table jump's target cell (`arms`), its

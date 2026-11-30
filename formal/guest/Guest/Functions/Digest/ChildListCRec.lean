@@ -13,7 +13,7 @@ public import Guest.Functions.Digest.ClaimListCLast
 /-!
 # A claim record, completely
 
-On a valuation evaluated (`Fwd.Good`), a record evaluated by `recW` on its own atoms holds once
+On a valuation evaluated (`ForwardEval.Good`), a record evaluated by `recW` on its own atoms holds once
 its slot is `g^e` (the oracle `slotW`), its mark, cells and the coverage region's slot are the
 honest ones (`RecMem`), and the words the range check reads are defined (`g^i`, `i` below the log
 `L` of the bound `last · g`): `wit_val`, `markC_val`, `cellLd_val` give the values,
@@ -23,11 +23,11 @@ after them (`mem_parts`), so all hold given the records' side atoms, the state's
 next state's stores.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -318,4 +318,4 @@ theorem blockW_holds {c : ℕ} {ss : List Stmt} {p0 stp : ℕ} {outs : List V}
       · exact hstS h1 _ ha h' haS
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

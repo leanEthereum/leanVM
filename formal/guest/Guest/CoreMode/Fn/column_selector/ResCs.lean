@@ -24,16 +24,16 @@ them.
 
 `cs_digit`: on such arguments, the digits' range checks and `rebuilt = offset` make the offset's
 exponent `16^(κ/4)` times the digits' number (`csDig`), so the lowest digit `g^u`, `u < 16`, is a
-multiple of `2^(4 - w)` (`B1.Tables.cs_dvd`), `w` its width (`csW_sub`).
+multiple of `2^(4 - w)` (`Functions.Tables.cs_dvd`), `w` its width (`csW_sub`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Guest.B1.Tables (csPre csNibT csN csW csC csRb csHint csDig holds_csNib cs_dvd csDig_lt
+open LeanVM.Guest.Functions.Tables (csPre csNibT csN csW csC csRb csHint csDig holds_csNib cs_dvd csDig_lt
   prod_gen_pow_csDig csNibT_noRet csPre_noRet csFound csRet csW_bounds GTabsAt lName)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -48,7 +48,7 @@ def CsH (rd : Reader) (κ : ℕ) : List E → Prop
 
 /-- **`column_selector`'s arguments at its instances.** -/
 def CsQ (r : Ref) (J : Inst) : Prop :=
-  ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ κ < 31, f = lName B1.columnSelectorS κ → ∀ fn,
+  ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ κ < 31, f = lName Functions.columnSelectorS κ → ∀ fn,
     coreProgram.find? f = some fn → CsH r.img.read κ (fn.params.map σ)
 
 end
@@ -92,7 +92,7 @@ theorem cs_digit {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : M
     have h2 := hxg k hk
     rw [show u k hk + 16 * (b + k) = 16 * (b + k) + u k hk by omega] at h2
     simp only [xg', u', hk, ↓reduceDIte]
-    exact LeanVM.Guest.B1.loadHolds_unique h2 h1
+    exact LeanVM.Guest.Functions.loadHolds_unique h2 h1
   have hreb : σ (.n (valf% «column_selector» "offset")) = gen ^ (16 ^ b * csDig u' N) := by
     have e0 := Value.e_add_eq_zero_iff.mp hassert
     rw [← e0, hR (N - 1) (by omega), show N - 1 + 1 = N by omega,

@@ -23,7 +23,7 @@ chain's `n + 1` words and `out`'s, `src`'s and `b1`'s `n` (`dloadCheck`, the ker
 `eq_prefix_chain_rev_relIn`: on `count_g = g^n` it dispatches to it and loads nothing itself.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -57,7 +57,7 @@ def epcrPre : List Stmt :=
     .dispatch (.n (val% «eq_prefix_chain_rev» "count_g")) eqPrefixRunRevNames [.n (val% «eq_prefix_chain_rev» "chain"), .n (val% «eq_prefix_chain_rev» "out"), .n (val% «eq_prefix_chain_rev» "src"), .n (val% «eq_prefix_chain_rev» "b1")] [.n (val% «eq_prefix_chain_rev» "done")]]
 
 theorem epcr_body : Fn.body fn% «eq_prefix_chain_rev» = epcrPre ⧺ [.ret []] := by
-  rw [B1.eq_prefix_chain_rev_body]; rfl
+  rw [Functions.eq_prefix_chain_rev_body]; rfl
 
 theorem epcr_flat : epcrPre.all Stmt.flat = true := by decide +kernel
 
@@ -67,7 +67,7 @@ theorem eq_prefix_chain_rev_relIn {rd : Reader} {R : ℕ → Prop} {chain out sr
     (hs : PtrIn R src n) (hb : PtrIn R b1 n)
     (h : coreProgram.Rel rd fn_idx% «eq_prefix_chain_rev» [chain, out, src, b1, gen ^ n] rets) :
     coreProgram.RelIn rd R fn_idx% «eq_prefix_chain_rev» [chain, out, src, b1, gen ^ n] rets := by
-  refine relIn_of_flatRel B1.find_eq_prefix_chain_rev epcr_body epcr_flat h fun σ hpar hh ↦ ?_
+  refine relIn_of_flatRel Functions.find_eq_prefix_chain_rev epcr_body epcr_flat h fun σ hpar hh ↦ ?_
   rw [show Fn.params fn% «eq_prefix_chain_rev» = [.n (val% «eq_prefix_chain_rev» "chain"), .n (val% «eq_prefix_chain_rev» "out"), .n (val% «eq_prefix_chain_rev» "src"), .n (val% «eq_prefix_chain_rev» "b1"), .n (val% «eq_prefix_chain_rev» "count_g")] from rfl] at hpar
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
   obtain ⟨p0, p1, p2, p3, p4⟩ := hpar
@@ -99,4 +99,4 @@ theorem eq_prefix_chain_rev_relIn {rd : Reader} {R : ℕ → Prop} {chain out sr
     exact eq_prefix_run_rev_relIn (by omega) hc ho hs hb hcall
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

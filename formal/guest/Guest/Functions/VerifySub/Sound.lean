@@ -22,9 +22,9 @@ child proof `vsPiOf L.read σ V` for the statement at its arguments: `Main.SubSo
 vsPiOf`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -35,4 +35,4 @@ theorem verify_sub_sound_w (bytecode : List K) : Main.SubSoundW bytecode vsPiOf 
     verify_sub_sound_of Whir.open_stacked_sound_w bytecode hbl L hκ C V hU hLe σ rets hb hpre
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -21,11 +21,11 @@ public import Guest.Functions.Gkr.GlCHead
   `σ ∘ glRho p o`, a read given it is not a store.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -128,4 +128,4 @@ theorem mem_renameList_of {r : V → V} : ∀ {ss : List Stmt} {s : Stmt}, s ∈
     · exact .inr (mem_renameList_of h)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

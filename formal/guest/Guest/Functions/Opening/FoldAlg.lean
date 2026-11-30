@@ -22,7 +22,7 @@ outputs are the Spec's lanes after `j + 1` rounds, and its last lane is the Spec
 unnormalized subspace chain is `wsChain`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -161,4 +161,4 @@ def wsChain (vs : List K) (x : E) : ℕ → E
   | i + 1 => wsChain vs x i * (wsChain vs x i + ofK (vs.getD i 0))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

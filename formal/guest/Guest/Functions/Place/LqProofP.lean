@@ -26,11 +26,11 @@ import Guest.StmtsAppend
 * `lq_placedEP`, `level_queries_completeAtEP`: every entry of `lqTable`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -451,4 +451,4 @@ theorem level_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → �
   exact lq_placedEP fs cert (lqTable_ok e he) (oq_mem_of_entry hoq) hQ hN hodd hcd1 hcd8 hK hpw
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -2,7 +2,7 @@
 checks, run on the Python emitter's states. `kc_ok(prog, k)` is true only when every check the kernel decides holds:
 no separately counted arms, the body returning only at its end (`lastOkC`), a loop helper's own frame pointer a
 fixed cell, and the companion's verdict (`finalC`): each statement's checks at its site and every path's counts
-within `pmax`. The plumbing data (`B2C.Plumb`) and the self cells are read off the packs' `Bundle.lean`.
+within `pmax`. The plumbing data (`BytecodeLevel.Plumb`) and the self cells are read off the packs' `Bundle.lean`.
 
 Usage: python3 -I scripts/emit/cplk.py [--only F ...]  (prints the functions that fail and why)"""
 import ast
@@ -42,14 +42,14 @@ def _fields(block):
 
 
 def plumbs():
-    """Each compiled function's `B2C.Plumb` (`stat`, `sites`, `arms`, `pmax`) and self cells, by its namespace."""
+    """Each compiled function's `BytecodeLevel.Plumb` (`stat`, `sites`, `arms`, `pmax`) and self cells, by its namespace."""
     res = {}
     for f in glob.glob(os.path.join(LEAN_VM, 'Guest/Pack/*/Bundle.lean')):
         t = open(f).read()
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]*)»\n', t, flags=re.M)
         for i in range(1, len(parts), 2):
             name, body = parts[i], parts[i + 1]
-            m = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n\n', body, re.S)
+            m = re.search(r'noncomputable def plumb : BytecodeLevel\.Plumb where\n(.*?)\n\n', body, re.S)
             if not m:
                 continue
             P = {k: _lit(v) for k, v in _fields(m.group(1)).items()}

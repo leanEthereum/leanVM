@@ -28,10 +28,10 @@ their range check, so `o < L`, the exponent of the caller's `limit` (`mlOk_parts
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
+open LeanVM.Guest.Functions.Digest
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 

@@ -22,7 +22,7 @@ public import Guest.Data.NameStrings
 `LayQ J`: at an instance of `keccak_layer__L{first}`, its cursor is `stream·g^p`, its pack rounds
 `y < 32` (`step_g = g^(y/8)`, `rem_g = g^(y % 8)`), and `p + 84 + 2y ≤ 8192`: room for its words.
 
-* `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
+* `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`Functions.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
 * `layer_cur`: on `y`'s facts alone, a layer's body puts its last record's cursor (value
   `layOff first + 807`) `48 + 2y` words past its cursor and returns the cursor `84 + 2y` words past it;
@@ -35,8 +35,8 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.VerifySub
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -385,7 +385,7 @@ variable {r : Ref}
 
 /-- **A layer's cursor passes down from `verify_keccak`.** -/
 theorem layQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) LayQ := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) LayQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt first hf hfL
   have hct : c.taken = true := by
@@ -440,7 +440,7 @@ theorem layQ_step (hr : r.Ok) :
   -- `verify_keccak`'s cursors
   obtain ⟨p, τ, e5, e6, hτ9, hτ28, hroom⟩ := vkQ_all hr I hI σI bufsI kidsI hIt
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   obtain ⟨h35, h49, hcur⟩ := vk_curs (fun _ _ _ h ↦ Res.KidRel.rel h) hτ9 hτ28 e6 vk_body hb
   have hL : (s + 1) * (84 + 2 * (τ - 3)) ≤ 12 * (84 + 2 * (τ - 3)) := Nat.mul_le_mul_right _ (by omega)
@@ -453,7 +453,7 @@ theorem layQ_step (hr : r.Ok) :
     omega
 
 /-- **A layer's cursor at every honest instance.** -/
-theorem layQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LayQ J := by
+theorem layQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, LayQ J := by
   refine insts_all hr (layQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt first hf hfL
   have hn := hm _ _ _ _ hJt

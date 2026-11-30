@@ -13,7 +13,7 @@ public import Guest.EndExecW
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf fn_of_idx kidHdr)
+open LeanVM.Guest.BytecodeLevel (idxOf fn_of_idx kidHdr)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -22,15 +22,15 @@ public section
 variable {r : Ref}
 
 /-- **A loop's counter lies below its bound** at an honest instance: `g^j`, `j < n`, the bound `g^n`. -/
-theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node f σ bufs kids)
     {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : fn.loop = true) (he : Res.endOfFn fn = some none)
     {rest : List V} (hps : fn.params = .n 0 :: .n 1 :: rest) {n : ℕ} (h1 : σ (.n 1) = gen ^ n) (hn : n < 34) :
     ∃ j < n, σ (.n 0) = gen ^ j := by
   obtain ⟨rd, hH, -⟩ := hr.honest
   have hκ := logMemorySize_le_28 (e := r.exec) hr.size
-  have hfs : ∀ g, 1 ≤ B2C.fs g := Res.fs_pos
-  have hroot : Res.CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hfs : ∀ g, 1 ≤ BytecodeLevel.fs g := Res.fs_pos
+  have hroot : Res.CtrOk coreProgram BytecodeLevel.fs (r.T.total BytecodeLevel.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
     have hn' := hr.name
@@ -49,7 +49,7 @@ theorem loop_ctr_lt (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B
   obtain ⟨rfl, rfl⟩ := List.cons.inj hps''
   simp only [Res.endVal, hps, h1] at hm
   rw [hσ0, Res.ofK_gpow_add, ← Value.gen_pow_eq_ofK] at hm
-  have hT : r.T.total B2C.fs ≤ 2 ^ 28 := (le_two_pow_logMem _).trans (Nat.pow_le_pow_right (by norm_num) hκ)
+  have hT : r.T.total BytecodeLevel.fs ≤ 2 ^ 28 := (le_two_pow_logMem _).trans (Nat.pow_le_pow_right (by norm_num) hκ)
   rw [hJt] at hb
   have := Value.gen_pow_inj (by omega) (by omega) hm
   exact ⟨e1, by omega, by rw [hσ0, Value.gen_pow_eq_ofK]⟩
@@ -82,19 +82,19 @@ theorem loop_tail {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? 
   subst hci
   exact ⟨p0, prest, i0, hps, rfl, hi0, by simp⟩
 
-/-- **A loop helper's tail call keeps its header** (`B2C.H`), as `loop_tail`. -/
+/-- **A loop helper's tail call keeps its header** (`BytecodeLevel.H`), as `loop_tail`. -/
 theorem loop_tail_hdr {rd : Reader} {fI : FnId} {fnI : Fn} (hfI : coreProgram.find? fI = some fnI)
     (hl : fnI.loop = true) (hnc : fI ∉ Stmt.blockCallees (loopBody fnI)) {I : Inst} {σI : Val} {bufsI : List ℕ}
     {kidsI : List Tree} (hIt : I.t = .node fI σI bufsI kidsI) {es : List Ev} {vs : List V}
     (hw : walk σI fnI.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σI) {i : ℕ} {c : Call}
     (hci : (calls es)[i]? = some c) (hcf : c.f = fI) :
     ∃ i0 p0 prest, fnI.params = p0 :: prest ∧ c.args = i0 :: prest ∧ σI i0 = σI p0 * ofK (addressOfIndex 1) ∧
-      B2C.H I i = I.hdr := by
+      BytecodeLevel.H I i = I.hdr := by
   obtain ⟨p0, prest, i0, hps, hargs, hi0, hlen⟩ := loop_tail hfI hl hnc hw hh hci hcf
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hfI
+  obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hfI
   obtain ⟨i2, hji2, hi2, -, hf2, hc2, -⟩ := fn_of_idx hj
   have hcj := hc2.trans (Option.some.inj (hf2.symm.trans hfI))
-  have hH := B2C.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) i
+  have hH := BytecodeLevel.H_eq_kidHdr hIt hj (by rw [hcj]; exact hw) i
   unfold kidHdr at hH
   rw [hci] at hH
   dsimp only at hH

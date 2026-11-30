@@ -20,11 +20,11 @@ the last one `7n` on) and the running products (of the `35` at `w 2317`).
 `vtZt_inBuf`: those of `nxt[0]@42 ..< ret` read `claim_pool` (`159` words).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -84,4 +84,4 @@ theorem vtZt_inBuf {rd : Reader} {w : ℕ → E} {args : List E} {bufs : List (E
     exact vt_inBuf_direct b15 (by norm_num)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

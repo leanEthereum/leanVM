@@ -23,7 +23,7 @@ import Guest.Value.FieldBits
   cells read from memory, to a state written to memory (`final=0`) or a digest.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -411,4 +411,4 @@ theorem chain_final_mem {rd : Reader} {σ : Val} {atoms : List Atom} {s : ChainS
   rw [copy_sound hr.1 hat, copy_sound hr.2 hat, digestCells, ← hd]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

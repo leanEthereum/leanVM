@@ -23,7 +23,7 @@ public import Guest.Functions.Opening.QueriesSound
   each branch's statements.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -287,4 +287,4 @@ theorem oqLoop0_hc {C : CallRel} {s : Oq} {fl : Fn} (hpl : fl.params = oqLoopPar
   oqGuard_hc hpl hp hA (fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

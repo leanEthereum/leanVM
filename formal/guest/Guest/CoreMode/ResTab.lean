@@ -3,7 +3,7 @@
 
   Tries the route's checks read instead of scanning lists, each built once per kernel evaluation: a body's range checks
   and constants by value number, so that a residual a range check bounds (`Res.rcBound`) is two lookups, not two scans
-  of the body; and a function's values' cells (`B2C.cellJ`), so that a pointer's cell is a lookup, not a walk of the
+  of the body; and a function's values' cells (`BytecodeLevel.cellJ`), so that a pointer's cell is a lookup, not a walk of the
   certificate's cells. A residual's hint names the family that holds (`resFamHint`), `resFam` over the atoms indexed
   by value (`ResIx.lean`).
 -/

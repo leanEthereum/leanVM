@@ -20,7 +20,7 @@ public import Guest.Functions.Digest.LoopsDefs
 The checks are defined in `Digest/LoopsDefs.lean`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -147,4 +147,4 @@ theorem loop_stepF {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f 
   · exact absurd hok (by simp)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

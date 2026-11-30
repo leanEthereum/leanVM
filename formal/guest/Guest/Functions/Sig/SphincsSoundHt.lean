@@ -40,7 +40,7 @@ The guest's side, layer `l` at `sLayerBase l`:
 * `layer_sound`: the layer reaches the statement's root, the signature `sphincsSigOf σ V`'s layer.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -319,4 +319,4 @@ theorem layer_sound {P : Program} [Finds P fn_idx% «sp_wots» Fn.«sp_wots».co
     rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

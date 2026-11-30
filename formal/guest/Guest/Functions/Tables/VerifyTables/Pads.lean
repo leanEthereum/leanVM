@@ -23,7 +23,7 @@ and `lead = 1 ∧ rest ≠ 0` (at the `KECCAK` table only when `τ ≠ 9`). `vt_
 at the first `τ` words at `zeta`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -192,4 +192,4 @@ theorem vt_pads (σ : Val) (h : VtH Lm.read σ) : ∀ t < 6, VtPadOk Lm.read σ 
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

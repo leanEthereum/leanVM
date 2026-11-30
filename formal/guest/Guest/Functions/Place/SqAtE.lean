@@ -22,12 +22,12 @@ decoders are exact by `QwDecodeAtDE`. `sqLoop_iterE`: one iteration from its dec
 its tail's placed relations; `sqLoop_relAtInE`: the loop, by such trees.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -366,4 +366,4 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   exact RelAtInCPE.relAtInPE h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

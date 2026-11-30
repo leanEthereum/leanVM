@@ -15,7 +15,7 @@ public import Snark.Extraction.Run
 /-!
 # The replayed frame map
 
-B2 locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the callee at,
+The bytecode level locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the callee at,
 its precondition holding there and its argument and return cells holding the call's words
 (`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
 steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and the bytecode through the
@@ -40,7 +40,7 @@ state's frame (`preTest`, decided) and whose frame's argument and return cells h
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
+open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section
 
@@ -208,7 +208,7 @@ def memTest (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
 
 /-- **Function `j`'s precondition at frame `fp`, decided**, but for the jump table, which the run
 writes first, and the semantic tuples (`Check.Pre`): those are on argument cells (`sigSem_args`),
-and the replay matches the call's argument words, so they carry over from the frame B2 locates
+and the replay matches the call's argument words, so they carry over from the frame the bytecode level locates
 (`semHolds_of_args`). -/
 noncomputable def preTest (rd : Reader) (j : ℕ) (fp : K) : Bool :=
   glob.good j && envTest rd fp (glob.sig j).env && bndTest rd fp (glob.sig j).pre &&

@@ -34,7 +34,7 @@ public section
 theorem refTrack_main {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     (hmain : entOf A fn_idx% «main» = mainEntry) {r : Ref} (hr : r.Ok) : ∃ st, RefTrack A r mainEntry 0 ([], st) := by
   obtain ⟨rd, hH, -⟩ := hr.honest
-  obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := r.hdr)
+  obtain ⟨I, hI, hIt, hfp, -⟩ := root_inst (P := coreProgram) (fs := BytecodeLevel.fs) (H := BytecodeLevel.H) (hdr := r.hdr)
     (T := r.T)
   have hv := hH.valid
   rw [← hIt] at hv

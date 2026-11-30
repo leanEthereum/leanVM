@@ -32,7 +32,7 @@ list `vals`, piece by piece as `oqQueryT` numbers them:
 `val i` is `vals`' entry `i - b`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -679,4 +679,4 @@ theorem e_eq (hf1 : 1 ≤ d.s.folds)
 end QD
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

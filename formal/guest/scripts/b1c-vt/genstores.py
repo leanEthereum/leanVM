@@ -21,10 +21,10 @@ module
 
 public import Guest.Functions.Tables.VerifyTablesComplete.Flat
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -38,4 +38,4 @@ recursion goes deep (as `CoreNames`' checks). -/
 theorem vt_stores : storesOf {nparams} vtEvL = vtSL := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables''')
+end LeanVM.Guest.Functions.Tables''')

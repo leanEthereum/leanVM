@@ -17,7 +17,7 @@ then the padding (`0x01` at byte 80, `0x80` at byte 135) and zero capacity cells
 half of `hcell [P, A, m0, m1, ρ]` into its one output cell.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -54,4 +54,4 @@ theorem kec80_sound {pp adr m0 m1 r t1 t2 t3 t4 z1 z2 z3 z4 : V} {o : Nat}
   simpa [runV] using hw 0 (by simp [runV])
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -19,15 +19,15 @@ public import Guest.Data.NameStrings
 `n` claims; `monoB fs n`: its words.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB
   kidsBoundL Returns Kid DisjL Within disj_append regionsOk_of within_append LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
   regionL_of_mem)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -79,4 +79,4 @@ theorem mono17_find : coreProgram.find? fn_idx% «child_claim_list_mono_loop1» 
     some (coreProgram.getD idx% «child_claim_list_mono_loop1» default) := mono17_idx
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

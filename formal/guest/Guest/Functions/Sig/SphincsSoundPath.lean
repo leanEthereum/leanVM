@@ -27,7 +27,7 @@ public import Guest.Functions.Sig.MerkleComplete
   `e < 2^height` and its shifts `e`'s, reaches `pFold` of `pNodeE`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -505,4 +505,4 @@ theorem sPath_sound {pad : Nat} (hp : PadOK σ pad) {pp a0 : V} {ac : Option E} 
       simp only [sPathSib, show j ≠ z by omega, ite_false]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -34,7 +34,7 @@ def mlShape : ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ) :=
 
 /-- **Its ghost family's specializations** (`CoreMode.mlK`): `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17`. -/
 def mlLoops : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) :=
-  (List.range 16).map fun j ↦ (B1.Digest.mlNames.getD (j + 1) 0, j + 1, mlShape)
+  (List.range 16).map fun j ↦ (Functions.Digest.mlNames.getD (j + 1) 0, j + 1, mlShape)
 
 end
 

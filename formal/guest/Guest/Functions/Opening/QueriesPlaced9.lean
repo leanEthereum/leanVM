@@ -17,7 +17,7 @@ import Guest.StmtsAppend
 `oqMainRest`: the end's honest values. `fn_loop_main`: the function is no loop.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -73,4 +73,4 @@ theorem oqMainEnd_addrS (s : Oq) (k : ℕ) : (oqMainEnd s k).filterMap Stmt.addr
   unfold oqMainEnd; split <;> rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

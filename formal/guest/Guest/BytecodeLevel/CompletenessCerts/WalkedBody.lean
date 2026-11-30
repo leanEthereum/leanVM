@@ -22,7 +22,7 @@ past its blocks no chained read (`extentOk`). `rowsOk` checks each atom's row (`
 `rowsTo` a large body's by runs of top-level statements (`rowsFrom_step`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -557,4 +557,4 @@ theorem walked_of {body : List Stmt} (hS : SkelWalk X body)
     | _ => simp [armsOf] at harm
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

@@ -27,6 +27,6 @@ def _last(r, o):
 
 CONTRACTS = {'gkr_last_layers__L%d_L%d' % (_p, _o): _last(_p, _o) for _o in range(2) for _p in range(4)}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -32,7 +32,7 @@ word there.
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 
@@ -212,7 +212,7 @@ theorem nodup_flatMap_apart {α β : Type} {f : α → List β} {l : List α} (h
 /-- Distinct site cells give apart sites. -/
 theorem sitesApart_of_nodup {es : List Ev} (h : (siteCells j (calls es)).Nodup) : SitesApart j es := by
   intro i i' c c' s s' hne hc hc' hs hs'
-  have mem : ∀ {d : Call} {t : B2C.Site}, siteOf j d = some t →
+  have mem : ∀ {d : Call} {t : BytecodeLevel.Site}, siteOf j d = some t →
       t.q ∈ (match siteOf j d with
         | some s => s.q :: (if s.tgt = 0 then [] else [s.tgt])
         | none => []) ∧

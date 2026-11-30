@@ -20,9 +20,9 @@ twelve, each non-final level's message (`12 + l`), the final lane (`12 + y`) and
 seven (`13 + y + k`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -142,4 +142,4 @@ theorem finLt {k : ℕ} (hk : k < 7) : 13 + c.yrLevel + k < (osSizesL c).length 
 end HonStatic
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

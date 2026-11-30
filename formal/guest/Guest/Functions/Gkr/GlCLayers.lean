@@ -31,11 +31,11 @@ one template (`glcChain`: `x_j` computed `g` times the previous one).
 * `gls_complete`: every layer `j < 4n + r` gives `gkr_layers__L{o}` at `g^n`, `g^r`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -351,4 +351,4 @@ theorem gls_complete {rd : Reader} {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hnb 
       interval_cases r <;> simpa [σ, hXd] using this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

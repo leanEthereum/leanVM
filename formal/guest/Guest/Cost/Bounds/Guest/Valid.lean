@@ -14,7 +14,7 @@ import Guest.Data.ValNames.«verify_sub»
 
 On a valid execution of the leanISA guest, the counts the compiled decoder reads off `main`'s
 valuation (`mainVal rd`, `rd` the reader of the memory vector through the table of its addresses,
-as the decoder's top `decTop` reads it) are the ones `main`'s checks bound (`B1.Main.main_facts`):
+as the decoder's top `decTop` reads it) are the ones `main`'s checks bound (`Functions.Main.main_facts`):
 at most `16` children (a range check), and the claims of each list, the raw signatures of each
 scheme and the slots of both regions together below the memory's size `2^κ` (`assert_gpow`: each
 is the exponent of an address of the memory).
@@ -33,7 +33,7 @@ is the exponent of an address of the memory).
 namespace LeanVM.Cost.Bounds.Guest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Extraction.Fast LeanVM.Cost.Decoder
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Main LeanVM.Extraction.Fast LeanVM.Cost.Decoder
 
 public section
 
@@ -73,9 +73,9 @@ theorem mainFacts_valid {input : PublicInput} {t : Execution guestProgram}
   rw [mainVal_valid hl]
   have hm : Digest.MemOk t.memory.read := ⟨t.logMemorySize, hl.1,
     (by have := hl.2; unfold maxLogMem at this; omega), t.memory, rfl⟩
-  have hU := unfolds_of_V (Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv hl)
+  have hU := unfolds_of_V (Located.unfoldsV_replay (End.bytecodeSoundL End.endPending_proved) hv hl)
   refine main_facts hU (Located.rlg_le_rel t.memory) hm exponent_tables_holds (fun args h ↦ ?_)
-    (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv hl).1
+    (End.mainBodyL_of (End.bytecodeSoundL End.endPending_proved) hv hl).1
   obtain ⟨fn, σ, hf, hp, hb⟩ := hU _ _ _ h
   rw [find_loop2] at hf
   cases hf

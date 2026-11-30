@@ -27,7 +27,7 @@ bits disjoint, so the cells are sums of their numbers):
 * `sTopAddrs_sound`: `a0_t = adrsCell0 2 0`, `key_t = adrsCell1 0 L2 0 0`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -221,4 +221,4 @@ theorem sTopAddrs_sound {T : Nat} (hD : DigestAt σ T) (h : AtomsHold rd σ sTop
   · rw [a4, p1, p3, e192_two (by omega), keyCell_eq hm (by omega), e2]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

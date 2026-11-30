@@ -25,12 +25,12 @@ import Guest.StmtsAppend
 * `reads_of_memL`, `regionL_of_mem`: a layout's entries.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -190,13 +190,13 @@ theorem fn_name_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn)
   simpa using this
 
 theorem good_mul {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d x y : ℕ} (hx : x < d)
-    (hy : y < d) (h : Fwd.Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
+    (hy : y < d) (h : ForwardEval.Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
     σ (.n d) = σ (.n x) * σ (.n y) := by
-  simp only [Fwd.Good] at h
+  simp only [ForwardEval.Good] at h
   rwa [ite_pos' ⟨hx, hy⟩] at h
 
 theorem good_load {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p : V} {o : ℕ}
-    (hS : Atom.load d p o ∉ S) (h : Fwd.Good rd S w σ (.load d p o)) : σ d = Fwd.rdAt rd (σ p) o := by
+    (hS : Atom.load d p o ∉ S) (h : ForwardEval.Good rd S w σ (.load d p o)) : σ d = ForwardEval.rdAt rd (σ p) o := by
   rcases h with h | h
   · exact absurd h hS
   · exact h
@@ -208,4 +208,4 @@ theorem params_of_shape {fn : Fn} {f : FnId} {n : ℕ} (hs : loopShapeF fn f = t
   rw [hs.1.2, hl]
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

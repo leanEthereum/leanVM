@@ -23,7 +23,7 @@ output's first cell `f i s` of its input value (the step of chain `i` leaving po
 * `groupD_sound`: a group's dispatch runs one arm `k < 4^n`, its selector `g^k`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
@@ -268,4 +268,4 @@ theorem groupD_sound {W : WotsT} (hW : StepAtoms W) {first n : Nat} {fold : Bool
     atomsHold_of_holdsList (armT_atoms hW _ _ _ _ _ _ _ _ _ _) ha'.1⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

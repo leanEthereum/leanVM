@@ -21,7 +21,7 @@ evaluations) and the challenges' products and equality prefix (`n + 1` each), ev
 statements lands in a buffer.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -63,7 +63,7 @@ theorem vtF_loadsInBuf (hl : args.length = 21) {bufs : List (E × ℕ)}
   cases hr : rdFpw (.atom (.load d p off))
   · have hf : Stmt.atom (.load d p off) ∈ vtFTags.flatMap vtFTagT := by
       rw [← stmtsEqb_sound vtF_cover]
-      exact List.mem_filter.mpr ⟨hs, by simp [hr, autoB, Fwd.pureB, hintB]⟩
+      exact List.mem_filter.mpr ⟨hs, by simp [hr, autoB, ForwardEval.pureB, hintB]⟩
     obtain ⟨q, hq, hsq⟩ := List.mem_flatMap.mp hf
     rcases vtFTags_spec q hq with ⟨h0, hk⟩ | ⟨h1, hj⟩ | ⟨h3, ht⟩
     · obtain ⟨a, k⟩ := q
@@ -101,4 +101,4 @@ theorem vtF_loadsInBuf (hl : args.length = 21) {bufs : List (E × ℕ)}
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

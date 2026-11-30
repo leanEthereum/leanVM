@@ -102,6 +102,6 @@ def arg_bound(k, x):
 RATIO_WORDS = {'verify_keccak': 56404}
 RATIOV = {'verify_keccak': (1, 'Vk')}
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

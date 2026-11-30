@@ -20,10 +20,10 @@ import Guest.StmtsAppend
 * `capPops`: the cap's `4·2^cd` cells and the flags' `2^cd`, read through their pointers.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -83,4 +83,4 @@ def capPops (rd : Reader) (σ : Val) (cd : ℕ) : List Pop :=
     ("merkle_cap_active", Dest.words rd σ (.heap (.n 9) 0 (2 ^ cd)))]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

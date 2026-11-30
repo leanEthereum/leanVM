@@ -20,7 +20,7 @@ public import Guest.Data.NameStrings
 /-!
 # `TermFront` at the terminal's instances
 
-`termFront_of_vs`: `verify_sub`'s front (`B1.VerifySub.vs_front`) gives `TermFront` of the
+`termFront_of_vs`: `verify_sub`'s front (`Functions.VerifySub.vs_front`) gives `TermFront` of the
 terminal's call arguments (`termArgsV`): the base `kappa_base` and its words, the placement, the
 nibble shares from the carried exponent tables, `verify_tables`' context, the bus point at most
 `40` long (its depth, `μ < 34`) and the stack at most `2^30`.
@@ -33,7 +33,7 @@ exponent tables (`carryQ_all`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 open LeanVM.Guest.Res (TermFront termCallers callersG)
 open LeanVM.Protocol.Verifier (gen)
 
@@ -75,7 +75,7 @@ variable {r : Ref}
 
 /-- **`TermFront` passes down a call.** -/
 theorem termQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (TermQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (TermQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt hf fn hfn
   have hct : c.taken = true := by
@@ -113,7 +113,7 @@ theorem termQ_step (hr : r.Ok) :
   simp only [bne_self_eq_false, Bool.false_or, beq_iff_eq] at hs
   -- its front
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -126,7 +126,7 @@ theorem termQ_step (hr : r.Ok) :
   exact termFront_of_vs (by omega) r.img List.length_replicate hexp F
 
 /-- **`TermFront` at every honest instance of the terminal.** -/
-theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, TermQ r J := by
+theorem termQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, TermQ r J := by
   refine insts_all hr (termQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt hf
   have hn := hm _ _ _ _ hJt

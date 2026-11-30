@@ -29,11 +29,11 @@ under the honest valuation (`gcVals`), its windows the executor's windows of the
 on these.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen kToNat)
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -134,7 +134,7 @@ theorem gcPre_atom {rd : Reader} {b : ℕ} {w tabs : E}
 `gcInline_vals_of_good`), every atom of the expansion is exact, its two hints the word's windows. -/
 theorem gcInline_exact_of_good {rd : Reader} {S : List Atom} {wo : ℕ → E} {σ : Val} {b o : ℕ}
     (hb : b ∈ grindBitsDeployed) {w tabs : V} (hwo : w.idx < o) (hto : tabs.idx < o)
-    (hg : ∀ s ∈ gcInlineT b o w tabs, Fwd.GoodS rd S wo σ s)
+    (hg : ∀ s ∈ gcInlineT b o w tabs, ForwardEval.GoodS rd S wo σ s)
     (hS : ∀ a ∈ S, loadInto o (o + (gcLen b - 2)) a = false)
     (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
       wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
@@ -146,4 +146,4 @@ theorem gcInline_exact_of_good {rd : Reader} {S : List Atom} {wo : ℕ → E} {�
   exact hex rd
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

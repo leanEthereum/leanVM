@@ -26,9 +26,9 @@ relation `C ≤ Rel` unfolding at `V`, a valuation `σ` holding the size's body 
 `OpenOutW` at `osW rd (μ - minOpenLog) r σ V`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -69,4 +69,4 @@ def open_stacked_sound_w_SpecP (P : Program)
           (osW L.read (μ - minOpenLog) r σ V).2
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

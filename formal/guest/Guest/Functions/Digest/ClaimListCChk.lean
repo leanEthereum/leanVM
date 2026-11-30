@@ -20,7 +20,7 @@ import Guest.StmtsAppend
 # `claim_list_digest`, evaluated
 
 `grpcOk`: a frame loop's block (`claim_list_chain_loop1` here, the big `claim_list_chain_loop0` in
-`ClaimListCBig`) evaluates in order (`Fwd.chk`), its atoms are `loopAtoms`, its stores write the
+`ClaimListCBig`) evaluates in order (`ForwardEval.chk`), its atoms are `loopAtoms`, its stores write the
 chain's last state at `.n 9` from offset `13`, its side conditions are its loads. `clBrOk`: each
 the empty branch of `claim_list_digest`, its values padded by hints up to the final check (`fillH`),
 evaluates in order, storing nothing, its atoms needing nothing but the check of `n_g`; the nonempty
@@ -29,9 +29,9 @@ one calls `list_split` and `claim_list_chain`. `chainOk`:
 but its checks of `bigs`, `groups`, `rest`, `n_g` (`DEREF`s) and of `list_split`'s identity.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -156,4 +156,4 @@ theorem clc_hi : ∀ k < 8, clcOk (9 + k) (coreProgram.getD (idx% «claim_list_l
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

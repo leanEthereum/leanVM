@@ -42,7 +42,7 @@ The templates mirror the compiler's expansion exactly; `Functions/Opening/Querie
 against the data by kernel evaluation.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -534,4 +534,4 @@ def OqShape.oq (sh : OqShape) : Oq :=
   ⟨sh.base, sh.folds, sh.pd, sh.final, sh.vs, sh.nHs, sh.hsBits⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

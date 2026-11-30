@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.Sound
 
-  B1 for `main` (TRIAGE #96): a run of `main`'s body establishes `NodeRelation` of the
+  The function level for `main` (TRIAGE #96): a run of `main`'s body establishes `NodeRelation` of the
   seed, the statement and the witness its decoders read.
 -/
 
@@ -14,7 +14,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # `main`, soundly, its witness decoded
 
-`Final.lean`'s `main_sound_C`, given `exponent_tables`' statement (B1-a), reads these. From a run of the body (`main_facts`), the children's records (`kid_rec`), the coverage
+`Final.lean`'s `main_sound_C`, given `exponent_tables`' statement (`Functions/Bits/`), reads these. From a run of the body (`main_facts`), the children's records (`kid_rec`), the coverage
 table's writers (`writers`), every slot its writer's (`Writers.onto`):
 
 * the statement's digest (`own_digest`): the bytes `statement_digest` hashes are the decoded
@@ -29,11 +29,11 @@ table's writers (`writers`), every slot its writer's (`Writers.onto`):
 * the deferred claim: the leaf's zero point, or the batching (`aggregate_claims`' contract).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -86,13 +86,13 @@ theorem own_digest (MF : MainFacts C rd σ) :
   rw [hrets, statementDigest_parts (digestBytes_decSeed σ) hxd hsd hda hdef]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -135,4 +135,4 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
   rw [k.pdig, hst]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

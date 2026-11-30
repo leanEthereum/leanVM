@@ -33,22 +33,22 @@ the count's word, read off the caller's table, and the tree's root hashed with i
 complete within `dvB`, returning the root's cells and the challenge.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepRet flatCalls namedP)
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
 /-- **`da_verify`'s block, its shape** (kernel evaluation). -/
 noncomputable def dvCOk : Bool :=
-  dvP.all Core.Stmt.flat && dvP.all B1.notIteB && decide (dvP.filterMap Stmt.addrS = []) &&
+  dvP.all Core.Stmt.flat && dvP.all Functions.notIteB && decide (dvP.filterMap Stmt.addrS = []) &&
   decide (dvP.filterMap Stmt.allocSz = [(.n (val% «da_verify» "roots"), .inr (.n (val% «da_verify» "roots~0")))]) && decide (dvP.filterMap Stmt.loadS = [(.n (val% «da_verify» "s10#0"), 0)])
 
 theorem dv_cok : dvCOk = true := by decide +kernel
@@ -179,7 +179,7 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
 set_option maxRecDepth 20000 in
 /-- `da_verify` dispatches nothing. -/
 theorem dv_dispOk (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) :
-    ∀ st ∈ dvP, B1.DispOk (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb)) st := by
+    ∀ st ∈ dvP, Functions.DispOk (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb)) st := by
   intro st hs
   simp only [dvP, core_eq% «da_verify», core_eq% «da_verify» body, List.dropLast_cons_cons,
       List.dropLast_singleton, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -188,16 +188,16 @@ theorem dv_dispOk (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : �
   all_goals exact True.intro
 
 theorem kidsAt_lins : ∀ (ks : List KidD) (prev outs : List (List E × Layout)) (q : ℕ × List E),
-    q ∈ B1.Kid.lins (kidsAt ks prev outs) →
+    q ∈ Functions.Kid.lins (kidsAt ks prev outs) →
       ∃ j, ∃ hj : j < ks.length, ∃ _ : j < outs.length, q ∈ (ks[j] (prev ++ outs.take j)).Lin
   | k :: ks, prev, o :: os, q, hq => by
-    simp only [kidsAt, B1.Kid.lins, List.flatMap_cons, List.mem_append] at hq
+    simp only [kidsAt, Functions.Kid.lins, List.flatMap_cons, List.mem_append] at hq
     rcases hq with hq | hq
     · exact ⟨0, by simp, by simp, by simpa using hq⟩
     · obtain ⟨j, hj, ho, hq⟩ := kidsAt_lins ks (prev ++ [o]) os q hq
       exact ⟨j + 1, by simpa using hj, by simpa using ho, by simpa [List.take_succ_cons] using hq⟩
-  | [], _, _, _, hq => by simp [kidsAt, B1.Kid.lins] at hq
-  | _ :: _, _, [], _, hq => by simp [kidsAt, B1.Kid.lins] at hq
+  | [], _, _, _, hq => by simp [kidsAt, Functions.Kid.lins] at hq
+  | _ :: _, _, [], _, hq => by simp [kidsAt, Functions.Kid.lins] at hq
 
 theorem kidsAt_outsOk : ∀ (ks : List KidD) (prev outs : List (List E × Layout)),
     OutsOk (kidsAt ks prev outs) outs → ∀ j (hj : j < ks.length) (ho : j < outs.length),
@@ -456,4 +456,4 @@ theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS
     omega
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

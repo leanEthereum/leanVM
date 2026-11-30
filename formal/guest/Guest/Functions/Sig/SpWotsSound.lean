@@ -28,7 +28,7 @@ is hinted into, read through the template's layout (`SpWotsLayout`), which the d
 too.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Ref LeanVM.Guest.Fast
@@ -93,4 +93,4 @@ theorem sp_wots_sound_cells {rets : List E}
     exact spLeafCell_congr (fun i hi => (hdig i hi).symm) fun i hi => (hst i hi).symm
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

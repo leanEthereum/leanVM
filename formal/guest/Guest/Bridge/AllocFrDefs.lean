@@ -23,7 +23,7 @@ facts from are those on every path through it: each enclosing block's spine (`sp
 (`spineNamed`).
 
 * `alloc _ n` at a `call f`: `f` no loop helper, of frame size `n`; or a loop helper from `g^e` (`e ≤ 1`) to a constant end
-  `g^K`, its `K - e` frames and the untaken call's tail (`B2C.tailN`);
+  `g^K`, its `K - e` frames and the untaken call's tail (`BytecodeLevel.tailN`);
 * `allocArm _ sel sizes` at a `dispatch x fs`: `sel` the cell of `x`, a parameter (`ps`) at a certificate cell, a value a
   spine atom names or a spine call returns, and arm `j`'s size `sizes[j]` the frame size of `fs[j]`, no loop helper;
 * `allocFrames _ size stop si tail` at a `callIf b f (a0 :: a1 :: _)`: `f` a loop helper ending at its
@@ -55,13 +55,13 @@ def stRets : Stmt → List V
   | _ => []
 
 /-- The listed callees' indices, frame sizes, loop flags, loop ends (`Res.endOfFn`) and tails
-(`B2C.tailN`). -/
+(`BytecodeLevel.tailN`). -/
 noncomputable def calTbl (cs : List ℕ) : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ) :=
-  cs.map fun c ↦ ((coreOf c).id, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
+  cs.map fun c ↦ ((coreOf c).id, BytecodeLevel.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), BytecodeLevel.tailN c)
 
 /-- Compiled function `c`'s facts as a listed callee: `calTbl`'s entry. -/
 noncomputable def calRow (c : ℕ) : FnId × ℕ × Bool × Option (Option ℕ) × ℕ :=
-  ((coreOf c).id, B2C.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), B2C.tailN c)
+  ((coreOf c).id, BytecodeLevel.fsN c, (coreOf c).loop, Res.endOfFn (coreOf c), BytecodeLevel.tailN c)
 
 /-- The facts of the callee `f`. -/
 def calFind (tbl : List (FnId × ℕ × Bool × Option (Option ℕ) × ℕ)) (f : FnId) :
@@ -206,7 +206,7 @@ noncomputable def frChk (X : AlignCtx) (n : ℕ) (cs : List ℕ) (ps : List V) (
 
 /-- The frame hints with their call sites. -/
 noncomputable def frSites (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) :
-    List (B2C.Site × Prover.Exec.Hint) :=
+    List (BytecodeLevel.Site × Prover.Exec.Hint) :=
   (frames X d).filterMap fun q ↦ (allocPtr q.2).bind fun p ↦ (getF X.sites p).map fun s ↦ (s, q.2)
 
 /-- `frChk` with the frame hints' call sites read once, over the callees' facts `tbl`. -/

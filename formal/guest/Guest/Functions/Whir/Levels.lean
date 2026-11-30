@@ -19,9 +19,9 @@ guest's tail claim plus the deficit of every level's record times the closing ch
 the records' values are in memory (`RecStored`) for the finish.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
@@ -151,4 +151,4 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   | _, _, _ :: _, [_], _, _, _, _, _, hok, _, _, _ => absurd hok (by simp [LevelsOk])
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

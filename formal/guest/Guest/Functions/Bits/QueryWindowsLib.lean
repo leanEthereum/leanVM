@@ -19,7 +19,7 @@ public import Guest.Functions.Common.Atoms
   (`qwBody_atoms`), so its relation is that (`holdsList_atoms`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -210,4 +210,4 @@ theorem qwSquares_val {rd : Reader} {σ : Val} : ∀ {x : V} {a k : ℕ},
     rw [qwSquares_val h.2, h.1, pow_succ, pow_mul, sq, mul_pow]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

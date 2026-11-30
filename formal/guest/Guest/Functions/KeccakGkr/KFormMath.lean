@@ -19,7 +19,7 @@ sums `S(r) = Σ_z eq(a₆, z + r)·eq(l₀..₅, z)`: `Σ_lane f·lane·S(ρ) + 
 col'(x - 1))`, `col` the column of `lane·S(ρ)` and `col'` of `lane·S(ρ + 1)`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
@@ -177,4 +177,4 @@ theorem later_dot_gen (a6 lanes : List E) (ha : a6.length = 6) (fL fZ : ℕ → 
     (sum25_mod fL (fun x ↦ colN L S ((x + 4) % 5))))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

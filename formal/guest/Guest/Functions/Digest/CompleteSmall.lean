@@ -15,12 +15,12 @@ public import Guest.Data.NameStrings
 /-!
 # Small functions, completely
 
-* `rc_holds'`: on a memory defined below `2^16` (B1-e's `MemOK`), a range check of `g^k` against
+* `rc_holds'`: on a memory defined below `2^16` (the signature verifiers' `MemOK`), a range check of `g^k` against
   `g^K`, `k ≤ K < 2^16`, holds;
 * `list_split_complete'`: `list_split` is complete on a memory defined below `2^20`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -57,4 +57,4 @@ theorem list_split_complete' (rd : Reader) (hm : Sig.MemOK rd (2 ^ 20)) (args re
   ring
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

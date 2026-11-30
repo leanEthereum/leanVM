@@ -25,12 +25,12 @@ formula of them (`digits_exact`, `bitsExp_exact`), and the evaluation writes the
 `vt_own_exact`: so every valid node of `verify_tables` at its honest valuation is exact.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Main (MemL)
+open LeanVM.Guest.Functions.Main (MemL)
 
 @[expose] public section
 
@@ -208,4 +208,4 @@ theorem vt_own_exact {H : VtHonest} (hs : VtShape H) (B : VtBases) {rd : Reader}
   exact exactAt_of_walk hf hw (exact_of_sites hpin hw hes fun a ha _ ↦ vt_sites_exact hs B hlow hlin hown a ha)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

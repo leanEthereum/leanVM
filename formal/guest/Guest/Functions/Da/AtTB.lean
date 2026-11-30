@@ -32,14 +32,14 @@ which a run charges once (`iterK fs SK g` per iteration and `fs g`). `padding_co
 `da_padding` complete within its frame.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (LowDef CompleteAtD CompleteAtDT CompleteAtDTB Returns disj_nil
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (LowDef CompleteAtD CompleteAtDT CompleteAtDTB Returns disj_nil
   completeAt_of_rel_pureBat)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
@@ -120,4 +120,4 @@ theorem padding_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {r :
   · obtain ⟨q, hq, -⟩ := hi; simp at hq
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

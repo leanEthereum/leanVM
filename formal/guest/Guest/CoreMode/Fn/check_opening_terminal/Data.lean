@@ -16,7 +16,7 @@ import Guest.Data.Source
 
 namespace LeanVM.Guest.Res
 
-open LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 

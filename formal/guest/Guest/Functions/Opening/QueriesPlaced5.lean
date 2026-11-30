@@ -16,7 +16,7 @@ pointer `qptrs[x]`), from its query and the chain's word. `oqIter0_at`: its body
 statement, its tail's guard and arguments, its loads' pointers.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -169,4 +169,4 @@ theorem oqIter0_at {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {cd j : ℕ}
 
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -31,9 +31,9 @@ call keeps the header and steps the counter (`Res.loop_path`); the iteration's s
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub
-open LeanVM.Guest.B2C (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.VerifySub
+open LeanVM.Guest.BytecodeLevel (idxOf FrameHolds fsN fn_of_idx cellJ kidHdr siteOf)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
 
@@ -185,7 +185,7 @@ theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kre
 
 /-- **A loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem loopQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (LoopQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt first hf rem hfL
   have hct : c.taken = true := by
@@ -202,7 +202,7 @@ theorem loopQ_step (hr : r.Ok) :
   rw [hfL] at hfn
   obtain rfl : fn = fl := Option.some.inj (hfn.symm.trans hfl)
   rw [hpl] at hpar
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   -- the counter below the bound, at the callee
   suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 17 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
@@ -235,7 +235,7 @@ theorem loopQ_step (hr : r.Ok) :
     simp only [bne_self_eq_false, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨hargs, hrets⟩ := hs
     obtain ⟨s, hsite⟩ := lay_site hf rem hargs hrets
-    have hH := B2C.H_eq_kidHdr hIt hjL hw i
+    have hH := BytecodeLevel.H_eq_kidHdr hIt hjL hw i
     unfold kidHdr at hH
     rw [hci] at hH
     dsimp only at hH
@@ -309,7 +309,7 @@ theorem loopQ_step (hr : r.Ok) :
       exact hnext
 
 /-- **A loop's cursor at every honest instance.** -/
-theorem loopQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, LoopQ r J := by
+theorem loopQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, LoopQ r J := by
   refine insts_all hr (loopQ_step hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt first hf rem hfL
   have hn := hm _ _ _ _ hJt

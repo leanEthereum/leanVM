@@ -19,11 +19,11 @@ callee at its honest arguments, on every memory defined below `2^κ` holding the
 (the callee's `Lift.completeAtD_of_relIn`). `flat_completeAtOutTB`: the function's buffers returned.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -129,10 +129,10 @@ theorem completeAtDTB_of_relIn_on {S : List FnId} (hS : coreProgram.PureIn S) {g
     (fun A hA => ?_)
   · refine (relAtIn_dmono hr fun i hi => ?_).relAtInT
     obtain ⟨q, hq, _⟩ := hi; simp at hq
-  · rw [Lift.lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, B1.Main.memL_agree hL' hL1 i hi]
+  · rw [Lift.lowLin, Functions.Main.restrict_of ⟨i, rfl, Or.inl hi⟩, Functions.Main.memL_agree hL' hL1 i hi]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
-    obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv
-    · rw [B1.Main.memL_agree hL' hL1 i hi, ← B1.Main.restrict_of (rd := rd1)
+    obtain ⟨i, rfl, hi | hi⟩ := Functions.Main.restrict_supp' rd1 _ _ _ hv
+    · rw [Functions.Main.memL_agree hL' hL1 i hi, ← Functions.Main.restrict_of (rd := rd1)
         (S := fun i => RegionL Lin i ∨ i < 2 ^ κ) ⟨i, rfl, Or.inl hi⟩]
       exact Option.isSome_iff_exists.mpr ⟨v, hv⟩
     · exact hl i hi
@@ -296,4 +296,4 @@ theorem flat_completeAtOutTB (F : FlatFn) {κ : ℕ} (Lin : Layout) (args : List
   exact callsMatch_kids _ outs hag ho
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -33,11 +33,11 @@ words), `steps[j] = zs[j] · Ŵ_j(e_(7 + b))` (`DA_VHAT_COLUMN[7b + j]`, here `o
 `h` gives `offsets[7h + j] = zs[j] · Ŵ_j(128 h)` (`da_column_offsets_val`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -303,4 +303,4 @@ theorem da_column_offsets_val {fn : Fn} (hok : offOk fn = true)
       exact l3
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

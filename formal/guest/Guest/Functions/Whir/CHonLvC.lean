@@ -22,9 +22,9 @@ The pieces: the cursor's words of the level (`segR`, `segF`), the buffers' fixed
 (`fixedAt_own`), the grinds' lanes (`grind_lane`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -131,4 +131,4 @@ def xsAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).xs else tailWor
 end OsHD
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

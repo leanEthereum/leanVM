@@ -54,7 +54,7 @@ def functions():
         chunks = data.chunks_of(blk)
         code = [i for ch in chunks for i in ch]
         stat, sites, arms, chains, nxt = {}, [], [], [], set()
-        pl = re.search(r'noncomputable def plumb : B2C\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
+        pl = re.search(r'noncomputable def plumb : BytecodeLevel\.Plumb where\n(.*?)\n(?:/--|\Z)', blk, re.S)
         if pl:
             pt = pl.group(1)
             st = re.search(r'^  stat := (.*(?:\n    .*)*)', pt, re.M)  # an entry a line (`GuestCert.listLines`)

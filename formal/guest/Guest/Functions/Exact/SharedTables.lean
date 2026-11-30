@@ -25,7 +25,7 @@ holds, the product of the six factors is the `g`-power (`bitFactor_pow4`): its o
 (`sst_pathExact`). Its callees have no computed hint, so it is in `ExactOk`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -90,4 +90,4 @@ theorem sst_exactOk : ExactOk fn_idx% «shared_selector_tables» :=
   .node find_sst sst_pathExact fun g hg _ => .free (sst_callees_free g hg)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -31,11 +31,11 @@ variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage
 
 /-- **The jump cells of the deployed guest**, the chained `match`es' arms given. -/
 theorem jumpCells_deployed (hT : T.name = fn_idx% «main»)
-    (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
-    (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L)
-    (hCh : ChainArm rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
+    (hH : HonestAt coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C hdr T BytecodeLevel.cert rd [] [])
+    (hL : Covers coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C hdr T L)
+    (hCh : ChainArm rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
     {e : Ent} {st : List Ent}
-    (h : RefOk coreProgram rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M (entOf alignA) (alOf alignA) pc fp
+    (h : RefOk coreProgram rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H hdr T) T M (entOf alignA) (alOf alignA) pc fp
       (done, e :: st)) : JumpCells L alignA e pc :=
   jumpCells_of hT hH hL (fun j h1 h2 ↦ JumpCells.jcData_all j h1 (by have : nFns = fn_count% := rfl; omega)) hCh h
 

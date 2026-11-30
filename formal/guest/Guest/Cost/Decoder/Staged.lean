@@ -8,7 +8,7 @@ import Guest.Data.ValNames.«main»
 /-!
 # The guest decoder's compiled chain: `decWit`, staged
 
-`decWitStaged`: `B1.Main.decWit`'s fields, each list through a function of one entry by partial
+`decWitStaged`: `Functions.Main.decWit`'s fields, each list through a function of one entry by partial
 application (`Raw.lean`, `Kids.lean`), the counts (logarithms) computed by the caller and passed to
 `decWitAt`, the witness built by `nodeWitnessOf` from values, so that no heavy call sits under a
 lambda or a `match` at the function's top level (the kernel does not check `decWit`'s spec compiled
@@ -25,7 +25,7 @@ here, by `decWitAt`, and passed to `decWitTab` as values, with `main`'s words th
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main
 open LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Extraction.Fast LeanVM.Guest.Fast
 
 @[expose] public section

@@ -23,7 +23,7 @@ public import Guest.WalkKnownDefs
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 ''' % (k, k)]
@@ -44,7 +44,7 @@ public import Guest.Functions.Opening.QueriesBody%d
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 ''' % (k, k, k, k, k, k)]

@@ -17,7 +17,7 @@ public import Guest.Functions.Bits.MeaningP
 `…_holds : …_Spec` of the family's modules.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -36,4 +36,4 @@ def assert_small_g_power_Spec : Prop := assert_small_g_power_SpecP coreProgram
 def log2_Spec : Prop := log2_SpecP coreProgram
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

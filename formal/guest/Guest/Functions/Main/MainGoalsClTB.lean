@@ -20,13 +20,13 @@ trees of shape `clHonest` (`CompleteAtDTB`), within `clB fs SB SK` of the declar
 `mainGoalClXTB`, `mainGoalClSTB`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDT CompleteAtDTB Returns)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDT CompleteAtDTB Returns)
 open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -39,14 +39,14 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Dige
 def MainGoalClXTB (SB SK : FnId → ℕ) : Prop :=
   CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) (clHonest (hm fs fp seed s w).nlx)
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) (clHonest (hm fs fp seed s w).nlx)
     (clB fs SB SK (hm fs fp seed s w).nlx)
 
 /-- **The leanSPHINCS list's digest**, within `clB` of its declared length. -/
 def MainGoalClSTB (SB SK : FnId → ℕ) : Prop :=
   CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) (clHonest (hm fs fp seed s w).nls)
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) (clHonest (hm fs fp seed s w).nls)
     (clB fs SB SK (hm fs fp seed s w).nls)
 
 /-- **`claim_list_digest` on the leanXMSS table's declared claims, by a tree of honest shape, within
@@ -122,4 +122,4 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
   exact key.lowMono (by norm_num)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

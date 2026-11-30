@@ -19,7 +19,7 @@ step of two levels, its words at the cursor, its round records `rounds·pos·g^(
 the slot of `L + 2` at the position `pos·g^(7(j/4 + 1))`. `glc_lay`: they give layer `j`'s relation.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -51,4 +51,4 @@ theorem glc_lay {rd : Reader} {o j : ℕ} (ho : o < 2) (hj : j < 2 ^ 28)
   rwa [hj4] at this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

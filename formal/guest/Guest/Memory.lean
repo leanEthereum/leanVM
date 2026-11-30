@@ -17,7 +17,7 @@ public import Guest.Code
 /-!
 # The honest memory
 
-B2's completeness direction runs the compiled guest on a memory built from an honest
+The bytecode level's completeness direction runs the compiled guest on a memory built from an honest
 evaluation of its core IR (`Tree.Valid`, `Memory/Eval.lean`): a call tree with one valuation per
 call instance, which a derivation of `Program.Rel` is for a well-formed program
 (`Program.Rel.tree`, `Memory/Tree.lean`). This file builds that memory and states what the

@@ -35,7 +35,7 @@ and their facts against the Spec are decided (`Whir/Facts.lean`).
   (the columns the body reads) and every rate's (the dispatches' arms, `OsCfg.lvAt`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -166,4 +166,4 @@ def vanishVal (i : Nat) : Nat := lig Data.arr_VANISH_BY_COLS i
 def vanishInv (i : Nat) : Nat := lig Data.arr_VANISH_INVS_BY_COLS i
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

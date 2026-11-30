@@ -19,7 +19,7 @@ placed lift needs it of every load (the loads read the caller's or the function'
 buffer's own pointer variable at an offset below its length.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -31,4 +31,4 @@ theorem vt_inBuf_direct {σ : Val} {bufs : List (E × ℕ)} {p : V} {off len : �
   ⟨_, hq, 0, by simp, by simpa using hoff⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

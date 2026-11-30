@@ -16,14 +16,14 @@ public import Guest.Functions.Tables.Basic
 A layout is a list of runs `(e, ws)`: word `j` of `ws` at the address `g^(e + j)`. `MemLay rd L`:
 the memory holds every run (`ReadsAt` at `ofK (g^e)`). `layRd L`: a reader answering every
 address of a run with one of its words (by choice); on a memory holding `L` it answers as the
-memory does (`layRd_agree`). An honest body is evaluated on `layRd` of its inputs (`Fwd.ev`), and
+memory does (`layRd_agree`). An honest body is evaluated on `layRd` of its inputs (`ForwardEval.ev`), and
 its loads of them hold on every memory holding them.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -118,4 +118,4 @@ theorem memLay_layRd {L : TLay} (hd : DisjLay L) (hl : LowLay L) : MemLay (layRd
   rw [lay_same hd hl hq hqL hj hj' he, List.getD_eq_getElem _ _ hj]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

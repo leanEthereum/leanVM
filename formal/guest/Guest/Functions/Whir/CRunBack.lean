@@ -16,11 +16,11 @@ public import Guest.Functions.Whir.CTrace
 * `foldRounds_run`: the fold rounds forward from `RoundsOk`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT runT_bind)
+open LeanVM.Guest.Functions.Tables (TSt runT runT_bind)
 
 @[expose] public section
 
@@ -78,4 +78,4 @@ theorem foldRounds_run : ∀ (n : ℕ) (s : WhirState) (fs ws : List E), ws.leng
     · simp only [roundsCap, he]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

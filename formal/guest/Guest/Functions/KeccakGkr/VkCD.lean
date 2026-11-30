@@ -22,11 +22,11 @@ memory, and the guest's check holding, the opening holds (its rounds' call and t
 with any relation); the slot's rounds return the oracle's words.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr LeanVM.Guest.B1.Fwd Finset
+open LeanVM.Protocol.KeccakGkr LeanVM.Guest.Functions.ForwardEval Finset
 
 @[expose] public section
 
@@ -133,4 +133,4 @@ theorem vkOut_complete (hσ : ∀ v, σ v = σ (.n v.idx)) (hg : ∀ st ∈ vkOu
   · rw [a3971, c3970, word_one, h17]; exact one_add_gen_pow_inK _
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

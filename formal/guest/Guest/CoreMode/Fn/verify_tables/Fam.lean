@@ -27,7 +27,7 @@ def vtStC (fn : Fn) : CRes → Bool
       decide (q = ⟨⟨[(val% «verify_tables» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩)
   | _ => false
 
-/-- `verify_tables`' rank `r`'s group value from the side's first `v0`, by its sort's template (`B1.Tables.vtRv`). -/
+/-- `verify_tables`' rank `r`'s group value from the side's first `v0`, by its sort's template (`Functions.Tables.vtRv`). -/
 def vtRvC (v0 r : ℕ) : ℕ := if r = 0 then v0 else v0 + 13 + 20 * (r - 1)
 
 /-- **`verify_tables`' sides**: each side's ranks' group values (from `gi@1`, `gi@10`) and the side's groups

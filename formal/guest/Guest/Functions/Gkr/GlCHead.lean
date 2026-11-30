@@ -24,11 +24,11 @@ point row `pts·g^(40(j + 1))` (`52`), the head record `rounds·pos` (`53`), the
 (`57`) and the zeros (`23 .. 26`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -150,4 +150,4 @@ theorem glc_pre (hG : ∀ s ∈ glPre, GoodS rd S w σ s)
     m52, m53, m54, m55, a56, m57, a58⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

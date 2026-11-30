@@ -23,11 +23,11 @@ load holds is the one `rdAt` reads. `rc_holds`: a range check of `g^a` against `
 on a memory defined below `2^κ`, `K < 2^κ`, holds from its equations, its `y` being `g^(K-a)`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -105,4 +105,4 @@ theorem vt_goodIte' {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.len
     exact ⟨h s List.mem_cons_self, ih fun t ht ↦ h t (List.mem_cons_of_mem _ ht)⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

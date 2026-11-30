@@ -16,7 +16,7 @@ public import Guest.BytecodeLevel.ShareLSpec
 a home and an anchor as propositions, for the soundness proof (`ShareLSound.lean`).
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local LeanVM.Guest.Check LeanVM.Guest.Exec
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -233,4 +233,4 @@ theorem anchorOk_spec {st : Stmt} {cx : Ctx} {an : ℕ} (h : anchorOk K st cx an
 end Home
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

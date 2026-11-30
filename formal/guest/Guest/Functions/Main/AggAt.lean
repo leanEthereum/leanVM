@@ -29,13 +29,13 @@ children's words, the window tables at `tabs` (the inlined `grind_check`'s reads
 and the batching's claim at `g^ds` among the caller's words `Lin`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
+open LeanVM.Guest.Functions (CompleteAtD Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within
   disj_append disj_nil kidsFromIn_of_kidsD completeAt_of_rel_pureD regionsOk_of within_append
   bufL bufL_within bufL_disj bufL_region)
 
@@ -225,7 +225,7 @@ def aggLoadSet : List (V × ℕ) :=
     (gcPtrs 2 aggGo).map fun p => (p, 0)
 
 set_option maxRecDepth 100000 in
-theorem aggP_loads : (aggP.filterMap B1.Stmt.loadS).all (fun q => decide (q ∈ aggLoadSet)) = true := by
+theorem aggP_loads : (aggP.filterMap Functions.Stmt.loadS).all (fun q => decide (q ∈ aggLoadSet)) = true := by
   decide +kernel
 
 /-- The buffers' sizes' words. -/
@@ -279,4 +279,4 @@ theorem agg_sizes {rd : Reader} {σ : Val} {m : ℕ} (hat : ∀ a ∈ atomsIn ag
 /-! ## `aggregate_claims` -/
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

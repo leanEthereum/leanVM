@@ -23,14 +23,14 @@ and rows by pieces (`walkFrom_piece`, `rowsOn_piece`), a large function's segmen
 ranges (`RangesOk.cons`, `offJust_of_cuts`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Check LeanVM.Guest.Memory
 
 @[expose] public section
 
 /-- **A function the local completeness checks accept is complete.** -/
-theorem cplOk_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f j) : B2C.CplOk j :=
+theorem cplOk_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f j) : BytecodeLevel.CplOk j :=
   ⟨cplRun_of h, lastOkC_of h.last, fun _ _ _ hw ↦ sitesApart_of h hw⟩
 
 /-! ## The pins -/
@@ -50,7 +50,7 @@ theorem loopS_eq (cf : Core.Fn) : loopS cf = cf.loop := rfl
 
 /-- **The pins of a pack's context**, from the links of its code, core IR and certificate to the
 program's (`Link`), its completeness data and frame size, and its next frame's cells. -/
-theorem pins_of {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : B2C.Plumb} {fs : ℕ}
+theorem pins_of {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : BytecodeLevel.Plumb} {fs : ℕ}
     {main : Bool} {nx : List ℕ} (D : CD) (vc : List (List ℕ)) (ni np : ℕ)
     (hl : Link j G f cf (C.withPows Data.powTree)) (hP : plumbOf j = P) (hfs : fsN j = fs) (hm : (j == 1) = main)
     (hlast : lastOkC cf.body = true) (hnx : nextCells C.locs fs (tailArgsL cf) = nx) :
@@ -100,7 +100,7 @@ theorem segFacts_of_rangesOk {D : CD} {P : PowTree} {fs : ℕ} {f : CompiledFunc
 
 /-- **A function's local checks**, in the context its pack checks it in (`sxOf`): the pins from
 the links (`pins_of`), the rest from the pack's theorems. -/
-theorem cplcOk_mk {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : B2C.Plumb} {fs : ℕ}
+theorem cplcOk_mk {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert} {P : BytecodeLevel.Plumb} {fs : ℕ}
     {main : Bool} {nx : List ℕ} {D : CD} {vc : List (List ℕ)} {ni np n : ℕ}
     (h1 : 1 ≤ j) (hj : j < nFns) (hl : Link j G f cf (C.withPows Data.powTree)) (hP : plumbOf j = P)
     (hfs : fsN j = fs) (hm : (j == 1) = main) (hnx : nextCells C.locs fs (tailArgsL cf) = nx)
@@ -137,4 +137,4 @@ theorem cplcOk_mk {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C 
     len := by omega }
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

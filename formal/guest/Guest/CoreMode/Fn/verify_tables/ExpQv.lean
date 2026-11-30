@@ -1,7 +1,7 @@
 /-
   Guest.CoreMode.Fn.verify_tables.ExpQv
 
-  `verify_tables`' precondition (`B1.Tables.TablesPre`) at its honest instances (`VtPQ`), carried down
+  `verify_tables`' precondition (`Functions.Tables.TablesPre`) at its honest instances (`VtPQ`), carried down
   from `verify_sub`'s front.
 -/
 
@@ -20,7 +20,7 @@ as `vtQ_all`.
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -38,7 +38,7 @@ public section
 variable {r : Ref}
 
 theorem vtPQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VtPQ r) := by
+    Res.KidStep coreProgram r.img.read BytecodeLevel.H (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (VtPQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     σ bufs kids hJt
   have hct : c.taken = true := by
@@ -50,7 +50,7 @@ theorem vtPQ_step (hr : r.Ok) :
   rw [hJt] at hJv
   have hcf : c.f = fn_idx% «verify_tables» := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   -- the callee's body
   obtain ⟨hpar, hbJ⟩ := Res.holds_of_valid hfs hJv VerifySub.find_vt
   obtain ⟨-, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) VerifySub.find_vt hbJ
@@ -96,7 +96,7 @@ theorem vtPQ_step (hr : r.Ok) :
   exact F.hTP
 
 /-- **`verify_tables`' precondition at every honest instance.** -/
-theorem vtPQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VtPQ r J := by
+theorem vtPQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, VtPQ r J := by
   refine insts_all hr (vtPQ_step hr) fun J hm ↦ ?_
   intro σ bufs kids hJt
   have hn := hm _ _ _ _ hJt

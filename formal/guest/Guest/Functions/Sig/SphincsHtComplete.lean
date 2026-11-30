@@ -22,7 +22,7 @@ counter's four marks hinted (`sp_counter`), read by `sp_from_bytes` (`sCtrBlock`
 layer reaches `pFold` of `pNodeE` from `lv`, and its bytes are read through the byte table.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -197,4 +197,4 @@ theorem sLayerBlk_complete_vals (hB : SphincsBlocksComplete) (hm : MemOK rd 256)
     exact h
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

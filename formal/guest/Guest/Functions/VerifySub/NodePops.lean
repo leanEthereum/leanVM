@@ -22,9 +22,9 @@ public import Guest.Data.NameStrings
 * `vs_pops`: `verify_sub` pops its stream's buffer (`stream`) and `dims_g`'s heights (`table_logs`), then its `certify_placement`'s, `verify_tables`' and `open_stacked`'s entries; every other callee pops nothing (`noWitS_mute`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -41,7 +41,7 @@ variable {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory.Tree} {a
 
 theorem segOk_parts {j : ℕ} {l : List Stmt} {a n : ℕ} (h : segOk j l a n = true) :
     (Stmt.noRetList ((l.drop a).take n) && Stmt.muteList noWitS ((l.drop a).take n)) = true := by
-  simp only [segOk, noRetLR_core, B2C.dropR_eq, Bool.and_eq_true] at h ⊢
+  simp only [segOk, noRetLR_core, BytecodeLevel.dropR_eq, Bool.and_eq_true] at h ⊢
   exact ⟨h.1, noWitBlock_mute h.2⟩
 
 /-- `certify_placement`'s entry: its group order's buffer. -/
@@ -120,4 +120,4 @@ theorem vs_pops (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Val
   simp [vsPops, vsStreamA, vsLogsA, Atom.pops, Hint.pops]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

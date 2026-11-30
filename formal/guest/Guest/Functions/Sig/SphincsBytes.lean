@@ -23,7 +23,7 @@ import Guest.Data.ValNames.«verify_sig_lean_sphincs»
   `256^bytes`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -143,4 +143,4 @@ theorem sFromMarks_sound {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ} (hbb 
   rwa [hl, show (256 : Nat) = 2 ^ 8 by norm_num, ← pow_mul] at h2
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

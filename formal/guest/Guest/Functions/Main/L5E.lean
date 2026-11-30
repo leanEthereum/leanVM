@@ -35,12 +35,12 @@ theorem child_claim_list_digest_exactFree : ExactFreeG fn_idx% «child_claim_lis
 end
 end LeanVM.Guest.Memory
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
-open LeanVM.Guest.B1 (LowDef CompleteAtDTB CompleteAtDTBR Returns)
+open LeanVM.Guest.Functions (LowDef CompleteAtDTB CompleteAtDTBR Returns)
 
 @[expose] public section
 
@@ -94,8 +94,8 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     (hX : ChildListGoalsTBR fs cert fp seed s w
       (fun rd c t => ccHonest (hKid s w c).ex (hMonoX s w c) t ∧ t.pops coreProgram rd = px c)
       (fun rd c t => ccHonest (hKid s w c).es (hMonoS s w c) t ∧ t.pops coreProgram rd = ps c)
-      (fun c => B1.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
-      (fun c => B1.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
+      (fun c => Functions.Digest.ccBM fs SB (hMonoX s w c) (hKid s w c).ex)
+      (fun c => Functions.Digest.ccBM fs SB (hMonoS s w c) (hKid s w c).es))
     (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp seed s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nc, (hm fs fp seed s w).a409, (hm fs fp seed s w).a77,
@@ -135,4 +135,4 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
       ((hk c hc).mem rd hM).2.2.2.1⟩) _ 0 t rets (by omega) hv' hT
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

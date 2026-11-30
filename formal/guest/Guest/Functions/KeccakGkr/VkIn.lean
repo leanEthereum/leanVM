@@ -12,9 +12,9 @@ public import Guest.Functions.KeccakGkr.VkOpenMath
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_keccak»
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr Finset
 
@@ -167,4 +167,4 @@ theorem vkInT_holds {τ : ℕ} (h6 : σ (.n (val% «verify_keccak» "tau_g")) = 
   · rw [e7, e6, e5, word_2p39, h6]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

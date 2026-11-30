@@ -18,18 +18,18 @@ import Guest.Data.ValNames.«da_levels__L»
 
 `treeLvl leaves l`: level `l` of the tree (`cellLevel` iterated). `TreeMem rd tree k leaves`: the
 memory an honest run of `da_levels(tree, 2^k, k)` reads and writes, every level's cells at its
-offset. `lvlCOk`: a level loop evaluates (`Fwd.chk`), its keccak inputs are its four loaded cells,
+offset. `lvlCOk`: a level loop evaluates (`ForwardEval.chk`), its keccak inputs are its four loaded cells,
 its only other side conditions those loads and its two stores of the pair's digest through the
 next level's pointer, and its pointers are products of pure atoms. `dlCEntryOk k`: the
 specialization evaluates, its side conditions its two loads of the root, its calls the guarded
 level loops, every loop checked.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -96,4 +96,4 @@ noncomputable def dlCEntryOk (k : ℕ) : Bool :=
     loopCOk (e.2.2.2.getD lvl 0) (dlLoopAt k lvl) (off k lvl) (off k (lvl + 1))
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

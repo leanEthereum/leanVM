@@ -2,7 +2,7 @@
   Guest.Fast.DiscreteLog
 
   The decoder's discrete-logarithm readers through the computable `discreteLog`: the
-  precondition test, B1's `gLog` and `verify_sub`'s `cursorLen`.
+  precondition test, the function level's `gLog` and `verify_sub`'s `cursorLen`.
 -/
 
 module
@@ -19,7 +19,7 @@ public import Guest.Functions.VerifySub.Proof
 Plugged into the readers written over a logarithm:
 
 * `preTest_eq_discreteLog`: `preTest = preTestWith discreteLog`;
-* `gLog_eq_discreteLog`: `B1.Main.gLog = gLogWith discreteLog`;
+* `gLog_eq_discreteLog`: `Functions.Main.gLog = gLogWith discreteLog`;
 * `cursorLen` scans `n ≤ 2^32` for `q = p · gen^n`; `cursorLenWith dl` divides `q` by `p` on `p`'s first
   nonzero limb (`limbQuot`), takes `dl` of the quotient and checks `n ≤ 2^32` and `q = p · g^n`
   limb by limb; `cursorLenWith_eq`: given any `DiscreteLogSpec dl`, it is `cursorLen`.
@@ -34,7 +34,7 @@ Plugged into the readers written over a logarithm:
 namespace LeanVM.Guest.Fast
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
-open LeanVM.Guest.Value LeanVM.Guest.B1 LeanVM.Guest.Located
+open LeanVM.Guest.Value LeanVM.Guest.Functions LeanVM.Guest.Located
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ theorem discreteLog_discreteLogSpec : DiscreteLogSpec discreteLog :=
 theorem preTest_eq_discreteLog : preTest = preTestWith discreteLog :=
   (preTestWith_eq discreteLog_discreteLogSpec).symm
 
-theorem gLog_eq_discreteLog : B1.Main.gLog = gLogWith discreteLog :=
+theorem gLog_eq_discreteLog : Functions.Main.gLog = gLogWith discreteLog :=
   (gLogWith_eq discreteLog_discreteLogSpec).symm
 
 /-! ## `cursorLen` -/

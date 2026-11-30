@@ -31,9 +31,9 @@ at `hp·g^(ho + ·)`):
 `NovelEval.residual_high_eq` and `residualChain_vanishing` read these against the verifier.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -311,4 +311,4 @@ theorem osResQuery_val {pos bd ro hp ho vo ncols nhs hbits k : ℕ} (hn : 1 ≤ 
   exact novelSum_congr _ _ _ fun j hj ↦ hws j (by rw [hwl]; omega)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

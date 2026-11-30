@@ -20,9 +20,9 @@ frame and its loop's (its frame alone when it does not run). `dvKBs`, `dvKB`: `d
 total. `dvB`: `da_verify`'s frame, its buffers and `dvKB`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.B1.Main (iterK)
+open LeanVM.Guest.Functions.Main (iterK)
 
 @[expose] public section
 
@@ -52,4 +52,4 @@ def dvB (fs SB SK : FnId → ℕ) (r L : ℕ) : ℕ :=
   fs fn_idx% «da_verify» + (dvSizes r L).sum + dvKB fs SB SK r L
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

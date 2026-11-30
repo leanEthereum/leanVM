@@ -32,11 +32,11 @@ the root-most layer (`rtc_two` at an odd depth, `rtc_four` at an even one, on th
 slot and row, the point's copy (`l8_complete`) and the values' buffer.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -101,10 +101,10 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
     (hlast : GkSlot rd layers depth sF curF stF (rows * gen ^ (40 * ((depth - 1) / 2 + 1))) posF)
     (hz : ReadsAt rd zeta stF.point) (hv : ReadsAt rd vals stF.values) :
     Stmt.HoldsList (coreProgram.Rel rd) rd
-        (B1.Val.ofArgs (ev rd (vbgW layers sizes rounds rows odd bnd rem vals)
+        (Functions.Val.ofArgs (ev rd (vbgW layers sizes rounds rows odd bnd rem vals)
           (cap0 ++ [cur, gen ^ depth, zeta, tabs, stream]) vbgEvL)) vbgPre True
         (fun rs => rs = sF.cap ++ [curF, vals]) ∧
-      vbgRets.map (B1.Val.ofArgs (ev rd (vbgW layers sizes rounds rows odd bnd rem vals)
+      vbgRets.map (Functions.Val.ofArgs (ev rd (vbgW layers sizes rounds rows odd bnd rem vals)
         (cap0 ++ [cur, gen ^ depth, zeta, tabs, stream]) vbgEvL)) = sF.cap ++ [curF, vals] := by
   obtain ⟨a0, a1, a2, a3, a4, rfl⟩ := tb_list5_eq hcl
   simp only [List.cons_append, List.nil_append]
@@ -112,7 +112,7 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   set args : List E := [a0, a1, a2, a3, a4, cur, gen ^ depth, zeta, tabs, stream] with hargs
   have hc9 : chk args.length vbgEvL = some c' := hc'
   set W : ℕ → E := vbgW layers sizes rounds rows odd bnd rem vals with hW
-  set σ : Val := B1.Val.ofArgs (ev rd W args vbgEvL) with hσ
+  set σ : Val := Functions.Val.ofArgs (ev rd W args vbgEvL) with hσ
   have hG : ∀ s ∈ vbgEvL, GoodS rd vbgS W σ s := (ev_spec rd W vbgEvL args hc9).2.2
   have par : ∀ i < (val% «verify_bus_gkr» "layers~0"), σ (.n i) = args.getD i 0 := fun i hi =>
     ev_params rd W hc9 (by simpa [hargs] using hi)
@@ -681,4 +681,4 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
 end Body
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

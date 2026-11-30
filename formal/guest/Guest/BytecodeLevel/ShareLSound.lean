@@ -24,7 +24,7 @@ key justification ties it to values justified before it, whose homes run as they
 (`Local.walk_names`), so holds its cell's word (`path_of_check`).
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -699,4 +699,4 @@ theorem path_of_check (H : CheckL cf C P fs main mc T) (hw : walk σ cf.body = .
 end Main
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

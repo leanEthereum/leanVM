@@ -41,8 +41,8 @@ theorem lookup_getD (x : ℕ) : ∀ l : List (ℕ × List Hint), (l.lookup x).ge
 /-- **The deployed alignment reads the executor's hints.** -/
 theorem advAl_alignA : AdvAl alignA := by
   intro f fn hf off ins hins
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-  obtain ⟨-, -, -, -, -, -, -, -, -, h2⟩ := B2C.fn_of_idx hj
+  obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+  obtain ⟨-, -, -, -, -, -, -, -, -, h2⟩ := BytecodeLevel.fn_of_idx hj
   have hok := (progAl.ok f fn hf).1
   rw [alignA_of hj] at hins hok ⊢
   simp only [alignPre, Bool.and_eq_true, Nat.beq_eq] at hok

@@ -25,7 +25,7 @@ inverse.
 * `vanish_all`: `vanishOk` at every level of every candidate, decided by the kernel.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
@@ -127,4 +127,4 @@ theorem vanish_allR {m ri l : ℕ} (hm : m < ligNSizes) (hl : l < osNLevels m) :
   vanish_all m hm l hl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

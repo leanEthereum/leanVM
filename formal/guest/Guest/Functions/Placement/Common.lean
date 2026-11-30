@@ -26,7 +26,7 @@ Ported from the BLAKE2s-era `Functions/Tables/Common` (branch `mumbai`), prefixe
   out as `stackOffsets` lays the columns out (`certify_placement`; `verify_tables`' bus blocks).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -361,4 +361,4 @@ theorem tb_group_stack_cert {rd : Reader} {off : E} {m : ℕ} (start κc π : �
     exact (hordperm.map _).sum_eq
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

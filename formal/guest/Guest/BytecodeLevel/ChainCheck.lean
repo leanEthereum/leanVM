@@ -14,7 +14,7 @@ public import Guest.BytecodeLevel.ShareDefs
 public import Guest.Memory.Fresh
 public import Guest.BytecodeLevel.KernelList
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Check LeanVM.Guest.Exec
@@ -140,4 +140,4 @@ noncomputable def chainStmts (chs : List Chain) (loc : CLoc) (F : ℕ) : ℕ →
   | s, st :: ss => chainStmt chs loc F s st && chainStmts chs loc F (s + 1) ss
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

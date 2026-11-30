@@ -32,18 +32,18 @@ open LeanVM.Guest.Completeness
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol
 open LeanVM.Guest.End (Budget work bytecode)
-open LeanVM.Guest.B1.Main (hm hDvNH)
+open LeanVM.Guest.Functions.Main (hm hDvNH)
 
 @[expose] public section
 
-/-- **The budget**: `main`'s words (B1-f's `mainWords`) at the static bounds `SB`, `SK` and
+/-- **The budget**: `main`'s words (`Functions.Main.mainWords`) at the static bounds `SB`, `SK` and
 `verify_sub`'s words `Bvf μ r` at a child's announced stack log `μ` and rate `r`, and its
 instructions (`mainInstrs`) at the callees' weights `H`, the children's loop's instructions
 `l5Lin (c5 op) (s5 op) (v5 op)` and the jump table's `jt`. -/
 def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ → ℕ) (ω : Opcode → FnId → ℕ)
     (H : ∀ op, MainCounts (ω op) fs) (c5 s5 : Opcode → ℕ) (v5 : Opcode → ℕ → ℕ → ℕ)
     (jt : Opcode → ℕ) : Budget :=
-  ⟨B1.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
+  ⟨Functions.Main.mainWords fs SB SK Bvf, fun op => mainInstrs (H op) (c5 op) (s5 op) (v5 op) (jt op)⟩
 
 /-- The declared claims of each scheme are a sub-multiset of the raw signatures' and the
 children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
@@ -68,7 +68,7 @@ theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
 /-- **`main`'s claim lists' instructions** on their honest trees: `clA + clS · n` on `n` claims. -/
 theorem clHonest_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {n : ℕ} (hn : n < 2 ^ 23) (rd : Reader) (t : Tree)
     (args rets : List E) (hnm : t.name = fn_idx% «claim_list_digest») (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (hT : B1.Main.clHonest n t) : t.weight ω ≤ H.clA + H.clS * n :=
+    (hb : t.BufsOk coreProgram) (hT : Functions.Main.clHonest n t) : t.weight ω ≤ H.clA + H.clS * n :=
   H.cl rd t args rets n hnm hv hb hT (by omega)
 
 /-- **`main`'s `da_verify`'s instructions** on its honest tree at the checked blob matrix: `dvA`,
@@ -78,11 +78,11 @@ theorem dvNH_weight {ω fs : FnId → ℕ} (H : MainCounts ω fs) {seed : Digest
     (args rets : List E) (hnm : t.name = fn_idx% «da_verify») (hv : t.Valid coreProgram rd args rets)
     (hb : t.BufsOk coreProgram) (hT : hDvNH w t) :
     t.weight ω ≤ H.dvA + H.dvR * (work s w).rawDaRows + H.dvP * (work s w).rawDaPad := by
-  obtain ⟨p, hp, -, hw⟩ := B1.Main.checked_da fs 0 hr hnd
+  obtain ⟨p, hp, -, hw⟩ := Functions.Main.checked_da fs 0 hr hnd
   have er : (work s w).rawDaRows = p.2.rows.length := by
     simp [work, hp]
-  have ep : (work s w).rawDaPad = 2 ^ B1.Da.wLog p.2 := by
-    simp [work, hp, LeanDa.maxRows, B1.Da.wLog]
+  have ep : (work s w).rawDaPad = 2 ^ Functions.Da.wLog p.2 := by
+    simp [work, hp, LeanDa.maxRows, Functions.Da.wLog]
   unfold hDvNH at hT
   rw [hp] at hT
   simp only [Option.map_some, Option.getD_some] at hT

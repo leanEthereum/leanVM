@@ -14,7 +14,7 @@ decoder's readers over it (`Guest/Fast/DiscreteLog.lean`), evaluated:
   baby-step strides, near the order), every nonzero word has one, and `0` has none;
 * `cursorLenWith discreteLog p (p · gen^n)` is `n` for `n ≤ 2^32` and `0` past it, as
   `VerifySub.cursorLen`'s scan gives (`cursorLenWith_eq`);
-* `gLogWith discreteLog`, B1's exponent of a power of `g` below `2^34` (`gLogWith_eq`).
+* `gLogWith discreteLog`, the function level's exponent of a power of `g` below `2^34` (`gLogWith_eq`).
 -/
 
 namespace LeanVMTests.Guest.DiscreteLog

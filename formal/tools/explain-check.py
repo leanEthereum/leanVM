@@ -174,7 +174,7 @@ FAMILIES = [
     # (name, regex on the statement, decoder)
     ('heap items', re.compile(r'HLoc\.items\b'), heap_items),
     ('heap walk', re.compile(r'HLoc\.(walkOk|okBody|okLoop|okArm|okSel|preBody|entryOk|tabsOk|prodsOk)\b'), heap_walk),
-    ('completeness', re.compile(r'B2C\.Cplc\.|Local\.Layout\.ok\b'), cplc),
+    ('completeness', re.compile(r'BytecodeLevel\.CompletenessCerts\.|Local\.Layout\.ok\b'), cplc),
 ]
 
 

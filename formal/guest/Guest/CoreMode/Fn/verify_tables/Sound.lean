@@ -29,7 +29,7 @@ public section
 /-- **`verify_tables`' reads past its table sumcheck** (`vtStC`) at an honest instance: the last record's cursor
 `σ cursor@5` is `14 + 3n` words past the frame's cursor (`Tables.vt_zc_run`, `vt_cur13`), which `VtQ` puts `p` words into
 the stream with room for `1009`. -/
-theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.vtStC fn x = true) : x.Holds σ := by
   match x, h with
@@ -38,13 +38,13 @@ theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
     obtain ⟨⟨⟨hn, hcb⟩, hco⟩, rfl⟩ := h
     have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
     subst hf'
-    obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
+    obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans Functions.VerifySub.find_vt)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := vtQ_all hr I hI σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-    have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+    have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
     obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
     obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) hf hb
-    obtain ⟨-, xs, pts, cl, -, -, -, -, e2647, -⟩ := B1.Tables.vt_zc_run hH hn34 hgn
+    obtain ⟨-, xs, pts, cl, -, -, -, -, e2647, -⟩ := Functions.Tables.vt_zc_run hH hn34 hgn
     have hcur : σ (.n (val% «verify_tables» "cursor@5")) = σ (.n (val% «verify_tables» "stream")) * Protocol.Verifier.gen ^ (p + 14 + 3 * n) := by
       rw [e2647, vt_cur13 hH, e5]; ring
     have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
@@ -69,7 +69,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B1 (loadHolds_unique)
+open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -85,7 +85,7 @@ theorem l10_atoms_fn :
   decide +kernel
 
 /-- **`verify_tables`' rounds loop's cursor** in the stream: `VtLQ` and the iteration's record and load. -/
-theorem st_vt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_vt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_tables_loop0» σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + val% «verify_tables» "stream") < maxCells ∧
       σ (.n (val% «verify_tables_loop0» "s1#0")) = refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q ∧ q + 3 ≤ 8192 := by
@@ -116,7 +116,7 @@ open LeanVM.Protocol.Verifier (gen)
 public section
 
 /-- **Its exponent facts** at its honest instances: `g_bus_mu` and `dims_g`'s first word by its precondition
-(`vtPQ_all`), the tables' log-heights by its body (`B1.Tables.vt_pads`). -/
+(`vtPQ_all`), the tables' log-heights by its body (`Functions.Tables.vt_pads`). -/
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   intro c hc r hr J hJ σ bufs kids hJt fn hf v hv
   simp only [expFacts, List.mem_append, List.mem_cons, List.mem_map, List.mem_range, List.not_mem_nil,
@@ -124,7 +124,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   rcases hc with (rfl | rfl) | ⟨k, hk, rfl⟩
   all_goals
     dsimp only at hJt hf hv ⊢
-    obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
+    obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans Functions.VerifySub.find_vt)
     rw [vt_params] at hv
     simp only [List.getElem?_map, List.getElem?_range (by decide : val% «verify_tables» "g_bus_mu" < 21),
       List.getElem?_range (by decide : val% «verify_tables» "dims_g" < 21), Option.map_some, Option.some.injEq] at hv
@@ -138,11 +138,11 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   · exact ⟨lm, show lm < 33 by omega, hds 0 (by simp)⟩
   · -- `dims_g`'s other words: the tables' log-heights, below `31`, by its body (`vt_pads`)
     obtain ⟨args, rets, hJv⟩ := inst_valid' hr hJ hJt
-    have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
-    obtain ⟨-, hbJ⟩ := Res.holds_of_valid hfs hJv B1.VerifySub.find_vt
-    obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) B1.VerifySub.find_vt hbJ
+    have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
+    obtain ⟨-, hbJ⟩ := Res.holds_of_valid hfs hJv Functions.VerifySub.find_vt
+    obtain ⟨hVt, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) Functions.VerifySub.find_vt hbJ
     have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-    obtain ⟨τ, -, -, h1, h2, -⟩ := B1.Tables.vt_pads (by omega) r.img σ hVt k hk
+    obtain ⟨τ, -, -, h1, h2, -⟩ := Functions.Tables.vt_pads (by omega) r.img σ hVt k hk
     exact ⟨τ, h1, h2⟩
 
 

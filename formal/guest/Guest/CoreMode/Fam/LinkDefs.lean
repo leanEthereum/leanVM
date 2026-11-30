@@ -32,7 +32,7 @@ is the caller, or the callee itself, a loop); `callersG`, `callersM` the same ag
 namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (cellJ fsN)
+open LeanVM.Guest.BytecodeLevel (cellJ fsN)
 
 @[expose] public section
 
@@ -50,7 +50,7 @@ structure Link where
 
 /-- The arguments and returns of a call site of compiled function `o`'s plumbing. -/
 noncomputable def siteB (o : ℕ) (args rets : List V) : Bool :=
-  ((B2C.plumbOf o).sites.find? fun s => s.args == args.map (·.idx) && s.rets == rets.map (·.idx)).isSome
+  ((BytecodeLevel.plumbOf o).sites.find? fun s => s.args == args.map (·.idx) && s.rets == rets.map (·.idx)).isSome
 
 /-- `d = a · b`. -/
 def isMulAt (d a b : V) : Atom → Bool
@@ -62,7 +62,7 @@ noncomputable def originB (L : Link) : Bool :=
   !(coreOf L.o).loop && decide (L.uE ∈ (coreOf L.o).params) &&
   decide (L.uL ∈ (coreOf L.o).params) && cellJ L.o L.uE == 2 && cellJ L.o L.uL == 5 &&
   Nat.blt 5 (fsN L.o) && scanAt (isMulAt L.uL L.w L.c) (coreOf L.o).body &&
-  scanAt (B1.Digest.isConstAt L.c 2 0) (coreOf L.o).body &&
+  scanAt (Functions.Digest.isConstAt L.c 2 0) (coreOf L.o).body &&
   sitesB (fun f args rets => L.fams.all fun F => F.1 != f ||
     (args[F.2.1]? == some L.uE && args[F.2.2]? == some L.w && siteB L.o args rets)) (coreOf L.o).body
 

@@ -26,10 +26,10 @@ weights at `fp_w`. The soundness's algebraic lemmas, stated on `VtH`, replay on 
 `vtB_blockA`: a block holds when its statements beyond evaluation do.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -129,4 +129,4 @@ theorem vtB_blockA (hl : args.length = 21) (n : ℕ) (blk : List Stmt)
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

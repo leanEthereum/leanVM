@@ -32,11 +32,11 @@ memory holding their words (`lr_relAtIn_pure_uniform`, `lr_guarded_uniform`).
   its sizes decided, `lrTable_sizes`; its loops pure at every row, `Place/LrPure`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -186,20 +186,20 @@ theorem resPre_calls (sm : Bool) (l1 l2 : FnId) :
     (simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append, fm_pow_nil Main.Stmt.callS (fun _ _ _ ↦ rfl)]
      rfl)
 
-theorem resPre_loads (sm : Bool) (l1 l2 : FnId) : ∀ x ∈ (resPre sm l1 l2).filterMap B1.Stmt.loadS,
+theorem resPre_loads (sm : Bool) (l1 l2 : FnId) : ∀ x ∈ (resPre sm l1 l2).filterMap Functions.Stmt.loadS,
     x = (.n 10, 0) ∨ x = (.n 10, 1) ∨ x = (.n (18 + osPowLen resBatch + 5), 0) ∨
       x = (.n (18 + osPowLen resBatch + 5), 1) := by
   cases sm
-  · rw [show (resPre false l1 l2).filterMap B1.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
+  · rw [show (resPre false l1 l2).filterMap Functions.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
         (.n (18 + osPowLen resBatch + 5), 0), (.n (18 + osPowLen resBatch + 5), 1)] by
       simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append,
-        fm_pow_nil B1.Stmt.loadS (fun _ _ _ ↦ rfl)]
+        fm_pow_nil Functions.Stmt.loadS (fun _ _ _ ↦ rfl)]
       rfl]
     simp
-  · rw [show (resPre true l1 l2).filterMap B1.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
+  · rw [show (resPre true l1 l2).filterMap Functions.Stmt.loadS = [(.n 10, 0), (.n 10, 1),
         (.n (18 + osPowLen resBatch + 5), 0)] by
       simp only [resPre, resZst, resTl, resBodyA, List.filterMap_append,
-        fm_pow_nil B1.Stmt.loadS (fun _ _ _ ↦ rfl)]
+        fm_pow_nil Functions.Stmt.loadS (fun _ _ _ ↦ rfl)]
       rfl]
     intro x hx
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -389,7 +389,7 @@ theorem res_relAtIn {name loop1 loop2 : FnId} {sm : Bool} {q : ℕ}
     refine kidsFromIn_loopCall (Rk := Rk1) (hreg Rk1 hRk1) (by rw [hargs1, a14, hg0]; exact hL1)
       fun _ ↦ kidsFromIn_loopCall (Rk := Rk2) (hreg Rk2 hRk2) (by rw [hargs2, t2, hg0]; exact hL2)
         fun _ ↦ lr_kidsFromIn_nil
-  · rw [B1.loadAddrs_straight σ _ hstr] at hA'
+  · rw [Functions.loadAddrs_straight σ _ hstr] at hA'
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hA'
     have hw1 : ∀ t < W.length, ∃ j, (ofK (addressOfIndex b) * gen ^ 0).limb 0 * addressOfIndex t =
         addressOfIndex j ∧ (ownData cert fp (fp + fs name) name (allocs σ es) es j ∨ R j ∨ False) :=
@@ -692,4 +692,4 @@ theorem level_residual_completeAt : level_residual_completeAt_Spec := by
   exact lrAtD_of hlr hl1 hl2 (lrTable_facts e he) fs cert κ
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

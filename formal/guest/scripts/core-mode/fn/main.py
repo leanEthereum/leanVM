@@ -51,7 +51,7 @@ def count_parts(g, OPS):
                     '/-- Their indices. -/\ndef omNames : List FnId := %s\n' % fnrules.fn_ids(vsJ)],
              tables=[vscount.opdefl(OPS, 'omT', 'The frame weights of `omNames`.', lambda k: [C.om[k][n] for n in vsJ])],
              check=['  (List.range %d).all (fun i => decide ((coreProgram[omJ.getD i 0]?).map Fn.id = some (omNames.getD i 0)) &&\n'
-                    '    (B2C.plumbOf (omJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
+                    '    (BytecodeLevel.plumbOf (omJ.getD i 0 + 1)).pmax.getD (BytecodeLevel.opIdx op) 0 == (omT op).getD i 0)' % len(vsJ)]),
         dict(mod='MvCountData', key=2, out=out,
              head=(1, 'The instruction counts of `main`\'s `da_verify`\'s and `claim_list_digest`\'s callees, per opcode.',
                    'public import Guest.Count.StaticV\npublic import Guest.Functions.Da.VerifyDefs\n'
@@ -61,13 +61,13 @@ def count_parts(g, OPS):
                     '/-- Their core indices. -/\ndef mvOmJ : List ℕ := %s\n' % lst(g.by[n] for n in mvJ)],
              tables=[vscount.opdefl(OPS, 'mvOmT', 'The frame weights of `mvOmNames`.', lambda k: [C.om[k][n] for n in mvJ])],
              check=['  (List.range %d).all (fun i => decide ((coreProgram[mvOmJ.getD i 0]?).map Fn.id = some (mvOmNames.getD i 0)) &&\n'
-                    '    (B2C.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 == (mvOmT op).getD i 0)' % len(mvJ)])]
+                    '    (BytecodeLevel.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (BytecodeLevel.opIdx op) 0 == (mvOmT op).getD i 0)' % len(mvJ)])]
 
 
-# ---- its deployed words and instructions (`scripts/count/deployed.py`, `B1.Main.mainWords`, `Budget.mainInstrs`)
+# ---- its deployed words and instructions (`scripts/count/deployed.py`, `Functions.Main.mainWords`, `Budget.mainInstrs`)
 
 def tail_words(W, stable):
-    """`B2C.tailN` of `stable`: its header, parameters and self cell and its self frame pointer cells (its bundle's
+    """`BytecodeLevel.tailN` of `stable`: its header, parameters and self cell and its self frame pointer cells (its bundle's
     `env`), within its frame."""
     import glob, os, re
     n = W.L(stable)
@@ -83,7 +83,7 @@ def tail_words(W, stable):
 
 
 def deployed_value(W, name):
-    """`main_loop4`'s parts (`B1.Main.l5A0`, `l5A1`, `l5A2`): its untaken tail's words, and per child its frame, two
+    """`main_loop4`'s parts (`Functions.Main.l5A0`, `l5A1`, `l5A2`): its untaken tail's words, and per child its frame, two
     claim lists' constants and the statement's digest, and two claim lists' slopes."""
     if name == 'l5A0':
         return tail_words(W, 'main_loop4')
@@ -99,13 +99,13 @@ def _deployed(W):
     import fnrules
     L, fs, SB, SKt, v = W.L, W.fs, W.SB, W.SKt, W.v
     lp = [L('main_loop%d' % i) for i in range(5)]
-    # `main`'s frame and buffers (`283` words), `exponent_tables`' (its table's size its own, `B1.expTabN`) and each
+    # `main`'s frame and buffers (`283` words), `exponent_tables`' (its table's size its own, `Functions.expTabN`) and each
     # callee's frame and bound
     base = (fs('main') + 283 + fs('exponent_tables') + fnrules.lean_def_at('Functions/Bits/Tables.lean', 'expTabN')
             + 2 * (v('clC') + fs('claim_list_digest')) + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3])
             + (v('l5A0') + fs(lp[4])) + (v('agA0') + fs('aggregate_claims'))
             + SB('statement_digest') + fs('statement_digest'))
-    # its own loops at `B1.Main.iterK`, their runs' phantoms in the base
+    # its own loops at `Functions.Main.iterK`, their runs' phantoms in the base
     words = [base, v('clS'), 5 + SKt(lp[0]) + SKt(lp[1]), SKt(lp[2]), SKt(lp[3]), v('dvC') + fs('da_verify'),
              v('dvS'), v('dvP'), 53 + v('l5A1') + v('agA1'), v('l5A2')]
     R = fnrules.MODS
@@ -150,7 +150,7 @@ set_option maxRecDepth 100000 in
 /-- **`deployedBudget`'s words.** -/
 theorem deployedBudget_words (Bvf : ℕ → ℕ → ℕ) :
     (Budget.deployedBudget Bvf).words = deployedWords Bvf := by
-  simp only [Budget.deployedBudget, Budget.mainBudget, B1.Main.mainWords, B1.Main.iterK, deployedWords]
+  simp only [Budget.deployedBudget, Budget.mainBudget, Functions.Main.mainWords, Functions.Main.iterK, deployedWords]
   rw [clC_eq, clS_eq, dvC_eq, dvS_eq, dvP_eq, l5A0_eq, l5A1_eq, l5A2_eq, agA0_eq, agA1_eq]
   congr 1
 
@@ -159,7 +159,7 @@ set_option maxRecDepth 100000 in
 theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
     (Budget.deployedBudget Bvf).instrs op = deployedInstrs op := by
   simp only [Budget.deployedBudget, Budget.mainBudget, Budget.mainInstrs]
-  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcL3, kcL4, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, B2C.jtSets] <;> congr 1
+  cases op <;> simp only [deployedInstrs, mainCounts, kcExp, kcSd, kcL1, kcL2, kcL3, kcL4, kcAggC, kcAggD, kcClA, kcClS, kcDvA, kcDvR, kcDvP, BytecodeLevel.jtSets] <;> congr 1
 '''
 
     def out():
@@ -170,18 +170,18 @@ theorem deployedBudget_instrs (Bvf : ℕ → ℕ → ℕ) (op : Opcode) :
         dict(mod='DeployedC', key=2,
              head=(3, 'The claim lists\', the children\'s loop\'s and `aggregate_claims`\' words.',
                    'public import Guest.Count.Fast\npublic import Guest.Functions.Main.WordsDefs\n'),
-             items=['theorem l5A0_eq : l5A0 B2C.fs = %d := by\n  unfold l5A0\n'
-                    '  rw [B2C.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
+             items=['theorem l5A0_eq : l5A0 BytecodeLevel.fs = %d := by\n  unfold l5A0\n'
+                    '  rw [BytecodeLevel.fs_tailKey (j := %d) (f := %s) (by decide +kernel)]\n  decide +kernel\n'
                     % (W.v('l5A0'), g.by[l4] + 1, fnrules.fn_ids([l4])[1:-1])]),
-        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 B2C.fs wSB', W.v('l5A1'))]),
-        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 B2C.fs', W.v('l5A2'))]),
+        dict(mod='DeployedC', key=4, items=[W.thm('l5A1_eq', 'l5A1 BytecodeLevel.fs wSB', W.v('l5A1'))]),
+        dict(mod='DeployedC', key=5, items=[W.thm('l5A2_eq', 'l5A2 BytecodeLevel.fs', W.v('l5A2'))]),
         dict(mod='Deployed', key=0, out=out,
              head=(4, 'The numbers of the deployed budget: `deployedBudget_words`, `deployedBudget_instrs`.',
                    'public import Guest.Budget.DeployedBudget\npublic import Guest.Count.DeployedB\n'
                    'public import Guest.Count.DeployedC\n'),
              items=[body])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/Functions/Main/**',

@@ -22,7 +22,7 @@ import Guest.Data.ValNames.«verify_bus_gkr_loop0»
 the bound: from `x = 1`, the point of `depth` coordinates at `row` is at `zeta` (`l8_loop`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -62,8 +62,8 @@ theorem l8_step {rd : Reader} {N zeta row : E} (d : ℕ) (x : E)
       (x * gen + N ≠ 0 → coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» (x * gen :: [N, zeta,
           row]) []) := by
   revert h
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_bus_gkr_loop0») rfl)]
-  vc [B1.word_gen]
+  rw [Functions.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_bus_gkr_loop0») rfl)]
+  vc [Functions.word_gen]
   rintro ⟨w, hr, hz, -, hc, -⟩
   exact ⟨fun w' hw => loadHolds_unique hr hw ▸ hz, hc⟩
 
@@ -85,4 +85,4 @@ theorem l8_loop {rd : Reader} {N zeta row : E} {m : ℕ} (hN : N = gen ^ m) (hm 
   exact this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -19,7 +19,7 @@ with the step up a level by the additive NTT, `upAtA`), and level 0's stack (`st
 encodings of a fold round and of a WHIR trace, constructor by constructor.
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost LeanVM.Parameters LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir.Sound.Newton
 
@@ -72,4 +72,4 @@ cost_compile stackAC := stackA
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

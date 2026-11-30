@@ -14,16 +14,16 @@ public import Guest.Data.NameStrings
 # `verify_keccak` within its words
 
 `VkCompleteAtBK fs cert κ Bvk`: `verify_keccak`'s completeness (`VkCV`) by trees of at most `Bvk` words.
-At the deployed frame sizes `B2C.fs` the bound is
-`vkBound = B2C.fs fn_idx% «verify_keccak» + 440 + 52659`: the frame, the seven buffers (`τ + 412`
+At the deployed frame sizes `BytecodeLevel.fs` the bound is
+`vkBound = BytecodeLevel.fs fn_idx% «verify_keccak» + 440 + 52659`: the frame, the seven buffers (`τ + 412`
 words, `τ ≤ 28`) and the callees (`kidsB_fs_le`), by `completeAt_flatGB` on the same
 obligations as the unbounded form (`vk_obl`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 
@@ -45,8 +45,8 @@ def VkCompleteAtBK (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ Bvk : ℕ
       (Returns (capOf s'.perm ++ [ofK (Parameters.addressOfIndex curE) * gen ^ xs.length, word]))
       Bvk
 
-/-- `verify_keccak`'s words at `B2C.fs`. -/
-noncomputable def vkBound : ℕ := LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + 440 + 52659
+/-- `verify_keccak`'s words at `BytecodeLevel.fs`. -/
+noncomputable def vkBound : ℕ := LeanVM.Guest.BytecodeLevel.fs fn_idx% «verify_keccak» + 440 + 52659
 
 theorem VkData.sizes_sum {D : VkData} (h : D.Ok) : D.sizes.sum = D.τ + 412 := by
   have := h.1
@@ -59,4 +59,4 @@ open VkData in
 set_option maxRecDepth 20000 in
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

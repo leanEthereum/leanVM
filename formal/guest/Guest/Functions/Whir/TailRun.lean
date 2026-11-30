@@ -20,9 +20,9 @@ over `n` plain rounds runs it. `tailRun_add`: the claim enters linearly, with th
 product of the challenges.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -76,4 +76,4 @@ theorem tailRun_add : ∀ (pairs : List (E × E)) (cap : List E) (claim D : E),
     refine ⟨by ring, rfl, rfl⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

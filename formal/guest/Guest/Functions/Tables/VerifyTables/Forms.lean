@@ -22,7 +22,7 @@ the specification's coordinate, evaluated at any assignment of the columns in `E
 the guest's terms.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -88,4 +88,4 @@ theorem toForm_evaluate (f : FormC) (r : ℕ → E) :
   rw [evaluate_eq_termsEval, ht]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

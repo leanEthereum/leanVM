@@ -25,14 +25,14 @@ public import Guest.Budget.Bounded
 their loop.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Memory (atomUnplaced)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ theorem recMem_group {region limit entries base : E} {n : ℕ} {o : ℕ → ℕ}
   exact h3 c hc
 
 theorem boundMem_of_low {κ : ℕ} (hl : LowDef κ rd) {L : ℕ} (hL : L ≤ 2 ^ κ) : BoundMem rd L :=
-  fun i hi => ⟨_, by rw [gen_pow_eq_ofK]; exact B1.loadHolds_low hl (by omega)⟩
+  fun i hi => ⟨_, by rw [gen_pow_eq_ofK]; exact Functions.loadHolds_low hl (by omega)⟩
 
 set_option maxRecDepth 100000 in
 theorem any136_unplaced :
@@ -67,4 +67,4 @@ theorem any17_unplaced :
         atomUnplaced = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

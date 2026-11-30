@@ -2,7 +2,7 @@
   Guest.WalkKnownDefs
 
   The decided checks of the walks' certificates (`loopOk`, `mainOk`, `lqOk`): the cut obligations
-  of `opening_queries`' specializations and loops and of `level_queries` are of the forms B1 proves
+  of `opening_queries`' specializations and loops and of `level_queries` are of the forms the function level proves
   on the templates.
 -/
 
@@ -22,7 +22,7 @@ certificates of the windows (`WalkKnown.lean` reads them).
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.Functions
 
 @[expose] public section
 

@@ -22,7 +22,7 @@ table order, each at its table's height and row count (`vt_layout_blocks`). The 
 the guest's `vtSizesP` (push and pull) and `vtSizesC` (count).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -111,4 +111,4 @@ theorem vt_sizes_count {rows : List ℕ} :
   rfl
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

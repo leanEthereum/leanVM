@@ -20,10 +20,10 @@ its trees: the fixed words lie in the caller's (`forced_load_region`), so the re
 (`completeRelRegDB_of_iff`) applies.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -52,4 +52,4 @@ theorem completeRelB_of_leaf {f : FnId} {spec : List (ℕ × ℕ)}
       fun rd hl hL => absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

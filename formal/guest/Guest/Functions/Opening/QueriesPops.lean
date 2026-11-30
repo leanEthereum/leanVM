@@ -19,7 +19,7 @@ one `merkle_leaf_rows` entry (`rowPop`), then its siblings' cells, one `merkle_c
 * `oqQuery_fallPops`: a query.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -171,4 +171,4 @@ theorem oqMainA_fallPops (s : Oq) (hodd : s.base = 1 → σ (.n 13) ≠ 0 → Wi
     simp [oqMainA, hb]; rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

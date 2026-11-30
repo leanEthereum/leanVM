@@ -10,7 +10,7 @@ public import Guest.Cost.Decoder.Readers
 /-!
 # Bounds on the guest decoder's prices: the exponent of a power of `g`
 
-The decoder reads counts and positions as exponents (`B1.Main.gLog`), compiled as `gLogD D`
+The decoder reads counts and positions as exponents (`Functions.Main.gLog`), compiled as `gLogD D`
 (`Cost/Decoder/Log.lean`): the discrete logarithm `discreteLogWith D` in baby-step tables `D` the
 decoder's top level builds once, then `gLogAt` (below `2^34`, else `0`):
 

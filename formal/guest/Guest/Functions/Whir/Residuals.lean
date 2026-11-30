@@ -24,9 +24,9 @@ flag is, else its unfactored sum (`osResidual_sound`). The level's sums go into 
 `ich[2l + 2] = ich[2l] + scale_l·h_l + slow_l` and `ich[2l + 3] = ich[2l + 1] + β_l·after_l·hh_l`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -195,4 +195,4 @@ theorem ich_chain {ich ls la : ℕ} {claim : E} (n : ℕ) (Hp Hh Sl : ℕ → E)
     · rw [show 2 * (j + 1) + 1 = 2 * j + 3 by ring, Finset.sum_range_succ, ← add_assoc]; exact l3
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

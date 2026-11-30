@@ -23,11 +23,11 @@ by kernel evaluation in `ExpandChk`). `exp_node`: node `2^d + y` is `expandLeaf 
 `da_expand_val`: the meaning.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -235,4 +235,4 @@ theorem da_expand_val {fn : Fn} {top D W : ℕ} (hok : expOk fn top D W = true) 
   · exact absurd hok (by simp)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

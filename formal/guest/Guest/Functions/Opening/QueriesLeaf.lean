@@ -19,7 +19,7 @@ cells from `17k / 2`, the padding `0x01` at cell `n` (the zero/padding run's fir
 (G3's `keccak_final_digest`, the packed cells' bytes being the row's words' bytes).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -324,4 +324,4 @@ theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {
   rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

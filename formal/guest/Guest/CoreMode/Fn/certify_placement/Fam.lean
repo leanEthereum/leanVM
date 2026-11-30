@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- `certify_placement`'s ranks' group values (`B1.Tables.cpRB`). -/
+/-- `certify_placement`'s ranks' group values (`Functions.Tables.cpRB`). -/
 def cpRanks : List ℕ :=
   [val% «certify_placement» "gi@1", val% «certify_placement» "gi@2", val% «certify_placement» "gi@3", val% «certify_placement» "gi@4",
     val% «certify_placement» "gi@5", val% «certify_placement» "gi@6", val% «certify_placement» "gi@7", val% «certify_placement» "gi@8", val% «certify_placement» "gi@9"]

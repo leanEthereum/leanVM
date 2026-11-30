@@ -12,7 +12,7 @@ demand by the finish), at the layout's sizes: at most
 1800`.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters LeanVM.Semantics
 open LeanVM.Extraction.Fast
@@ -56,4 +56,4 @@ theorem candidateRunner_cost
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

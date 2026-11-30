@@ -32,7 +32,7 @@ combiner `σ 54 .. σ 58` and the zeros `σ 42 .. σ 45`, the cursor past the ro
 point rows at `σ 22` and the slot at `σ 139`, in the arms' numbering.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -441,4 +441,4 @@ theorem rt_four (h : Stmt.HoldsList C rd σ rtFour True kret)
 end Sem
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

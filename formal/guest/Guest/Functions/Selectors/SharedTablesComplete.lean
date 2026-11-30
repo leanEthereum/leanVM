@@ -27,7 +27,7 @@ import Guest.Data.ValNames.«shared_selector_tables_loop0»
   and `sel_partial_nibble__L{r}` the partial one (`sel_partial_nibble_complete_holds`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -466,4 +466,4 @@ theorem shared_selector_tables_complete_holds : shared_selector_tables_complete_
       · exact hlen zs hzl ▸ hrp q (by omega)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

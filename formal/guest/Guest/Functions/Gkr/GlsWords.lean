@@ -37,7 +37,7 @@ frame, as `Count.wSKt_totalLeOn` gives them):
 * `gls_totalLeOn`: `gkr_layers__L{o}` at `g^n`, `g^r` (`n ≤ 3`, `r < 4`) within `glsKL`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -463,4 +463,4 @@ theorem gls_totalLeOn {Kg : ℕ → ℕ → ℕ}
     exact glLast_totalLeOn htk hK hr ho (by omega) rd t' _ rets' htn' (by simp [h3']) htv htb
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

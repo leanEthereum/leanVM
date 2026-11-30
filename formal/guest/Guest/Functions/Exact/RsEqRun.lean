@@ -24,7 +24,7 @@ holds, the product of the six factors is the `g`-power (`bitFactor_pow8`): its o
 `ring_switch_weight` are in `ExactOk`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
@@ -94,4 +94,4 @@ theorem rsw_exactOk : ExactOk fn_idx% «ring_switch_weight» := by
   rw [hg]; exact rs_exactOk
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

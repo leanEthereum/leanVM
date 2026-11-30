@@ -17,11 +17,11 @@ public import Guest.Data.NameStrings
 `exponent_tables`' table).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 
 @[expose] public section
 
@@ -32,8 +32,8 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Dige
 abbrev hm : MainIn := (hData seed s w).toIn fs fp
 
 /-- **`main`'s honest words at `fp`**: its buffers, then `exponent_tables`' table. -/
-abbrev hLmain : B1.Main.Layout :=
+abbrev hLmain : Functions.Main.Layout :=
   bufL (fp + fs fn_idx% «main») (mSizes (hData seed s w)) (hOwn seed s w) ++ etL (hData seed s w) fs fp
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

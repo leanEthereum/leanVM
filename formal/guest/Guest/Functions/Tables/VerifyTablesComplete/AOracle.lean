@@ -16,7 +16,7 @@ public import Guest.Functions.Tables.VerifyTablesComplete.ADefs
 oracle, the word of a value's position in the table. `vtW_ok`: it answers `VtWOk`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -291,4 +291,4 @@ theorem vtW_ok : VtWOk H B (vtW H B) where
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

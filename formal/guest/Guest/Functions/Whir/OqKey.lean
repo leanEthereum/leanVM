@@ -17,14 +17,14 @@ so is every entry's of `openingQueriesLoops` (`oq_names`, by the kernel, once). 
 an index (`oqEntry`) is the entry of its numbers (`oqEntry_oqName`, by `find_name_key`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
 /-- A shape's numbers, as its stable name writes them. -/
-def _root_.LeanVM.Guest.B1.OqShape.key (s : OqShape) : List ℕ :=
+def _root_.LeanVM.Guest.Functions.OqShape.key (s : OqShape) : List ℕ :=
   [s.base, s.folds, s.leafCells, s.pd, s.mu, s.vanish, s.nHs, s.hsBits, s.final]
 
 /-- The numbers `oqName` looks up. -/
@@ -102,4 +102,4 @@ theorem oqEntry_name_iff (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
   oqEntry_name_iff' ..
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

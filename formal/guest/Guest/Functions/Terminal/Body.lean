@@ -12,9 +12,9 @@ import Guest.ValRef
 import Guest.Data.ValNames.«check_opening_terminal»
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ theorem termClaims_end : termClaims.2 = (1694, 1692, 1693) := by
   decide +kernel
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

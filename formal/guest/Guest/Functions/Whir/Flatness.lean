@@ -19,9 +19,9 @@ calls, dispatches and `level_rate`'s `match`es of atoms, so the body holds of a 
 words are the returns (`Flat.holdsList_flat_ret`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -224,4 +224,4 @@ theorem osBodyA_flat (c : OsCfg) : (osBodyA c).all Stmt.flat = true :=
     (osFinishA_flat _ _ _)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

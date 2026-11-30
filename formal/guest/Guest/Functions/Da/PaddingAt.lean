@@ -24,13 +24,13 @@ public import Guest.Data.NameStrings
 (`LowDef 16`), which is no load.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (LowDef CompleteAtD Returns disj_nil)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (LowDef CompleteAtD Returns disj_nil)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -48,4 +48,4 @@ theorem pad_loop : coreProgram.loop fn_idx% «da_padding» = false := by
   rw [Program.loop_of_find? find_da_padding]; decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

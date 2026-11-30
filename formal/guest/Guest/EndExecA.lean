@@ -45,16 +45,16 @@ open LeanVM.Prover.Exec
 and its calls made, and the next callee's block while that callee's frame is reserved and not
 entered. -/
 noncomputable def cursorAt (A : FnId → FnAl) (e : Ent) (off : ℕ) : ℕ :=
-  e.I.curAt B2C.fs coreProgram.loop (nbAt (A e.I.t.name).X (A e.I.t.name).d off) e.nc +
+  e.I.curAt BytecodeLevel.fs coreProgram.loop (nbAt (A e.I.t.name).X (A e.I.t.name).d off) e.nc +
     bif pendAt (A e.I.t.name).X (A e.I.t.name).code (A e.I.t.name).d off then
-      (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block B2C.fs coreProgram.loop)).getD 0
+      (((e.I.t.kidsC coreProgram.loop)[e.nc]?).map (Tree.block BytecodeLevel.fs coreProgram.loop)).getD 0
     else 0
 
 /-- **A loop iteration past all its calls ended its loop**: its last callee, past which the frame's
 cursor would go, is a phantom (`total = block`). -/
 def TailA (e : Ent) : Prop :=
   coreProgram.loop e.I.t.name = true → e.I.t.kids.length ≤ e.nc → ∀ hk : e.I.t.kids ≠ [],
-    (e.I.t.kids.getLast hk).total B2C.fs = (e.I.t.kids.getLast hk).block B2C.fs coreProgram.loop
+    (e.I.t.kids.getLast hk).total BytecodeLevel.fs = (e.I.t.kids.getLast hk).block BytecodeLevel.fs coreProgram.loop
 
 /-- **No call before the buffers**: at an offset at or before a buffer hint of its function, the
 frame has made no call. -/
@@ -68,7 +68,7 @@ def ChainA (A : FnId → FnAl) (M : ℕ → E) : List Ent → Prop
   | [] => True
   | [e] => TailA e
   | e :: e' :: st => TailA e ∧ (∃ r, M (e.I.fp + 0) = ofK (addressOfIndex r) ∧ r < 2 ^ 63 ∧
-      e.I.endCur B2C.fs coreProgram.loop = cursorAt A e' (r - entOf A e'.I.t.name) ∧
+      e.I.endCur BytecodeLevel.fs coreProgram.loop = cursorAt A e' (r - entOf A e'.I.t.name) ∧
       NcTop A e' (r - entOf A e'.I.t.name)) ∧ ChainA A M (e' :: st)
 
 /-- **The bump pointer's track**: in the prologue the next free cell is past `main`'s frame; past
@@ -105,8 +105,8 @@ theorem allocDst_mem {es : List Ev} {d : V} (h : d ∈ allocDsts es) : ∃ a, Ev
 value an atom of its path uses, whose cell the allocation check admits (`allocCellOk`), is at that
 cell of the frame, below `maxCells`. -/
 theorem cellRef {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : Ent} {st : List Ent}
-    (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : B2C.idxOf e.I.t.name = some j) {v : V}
-    (hv : ∃ a, Ev.atom a ∈ e.pre ++ e.es ∧ v ∈ atomUses a) (hcell : allocCellOk (ctxOf j) (B2C.fsN j) v = true) :
+    (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : BytecodeLevel.idxOf e.I.t.name = some j) {v : V}
+    (hv : ∃ a, Ev.atom a ∈ e.pre ++ e.es ∧ v ∈ atomUses a) (hcell : allocCellOk (ctxOf j) (BytecodeLevel.fsN j) v = true) :
     e.I.fp + (ctxOf j).locAt v.idx < maxCells ∧ refMem r.img (e.I.fp + (ctxOf j).locAt v.idx) = e.σ v := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
@@ -124,14 +124,14 @@ theorem cellRef {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : Ent} 
     have hlc : (ctxOf j).locAt v.idx = (certOf j).locs.getD v.idx 0 := by
       have := hlocC v.idx hx' hcell.1.1
       rwa [hA2] at this
-    have hcj : B2C.cellJ j v = (ctxOf j).locAt v.idx := hlc.symm
+    have hcj : BytecodeLevel.cellJ j v = (ctxOf j).locAt v.idx := hlc.symm
     rw [← hcj] at hcell ⊢
     have hrd := hFH.val v (List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hat, hdu⟩)))
       hcell.1.2 hcell.2
-    obtain ⟨i, -, -, -, -, -, hfs, -⟩ := B2C.fn_of_idx hj
-    have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+    obtain ⟨i, -, -, -, -, -, hfs, -⟩ := BytecodeLevel.fn_of_idx hj
+    have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
       honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-    have h28 : r.T.total B2C.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
+    have h28 : r.T.total BytecodeLevel.fs ≤ 2 ^ r.κ := le_two_pow_logMem _
     have h2k : 2 ^ r.κ ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hκ
     exact refRd_img hκ r.img _ _ (by rw [hfs] at hwithin; omega) hrd
   · have hx' : (alignA e.I.t.name).X.extra.lookup v.idx = some c := by rw [hA2]; exact hx
@@ -146,7 +146,7 @@ theorem cellRef {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : Ent} 
 whose function passes the allocation check, the `k`-th buffer hint's pointer cell holds
 `g^(cur + bufs[0] + … + bufs[k-1])`, the instance's cursor past the buffers before it. -/
 theorem bufBase_ref {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : Ent}
-    {st : List Ent} (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : B2C.idxOf e.I.t.name = some j)
+    {st : List Ent} (hT : RefTrack alignA r pc fp (done, e :: st)) {j : ℕ} (hj : BytecodeLevel.idxOf e.I.t.name = some j)
     (hA : AllocJ j) {k : ℕ} {h : Prover.Exec.Hint}
     (hk : (((allocHints (adviceOf j)).filter fun q ↦ isBuf (ctxOf j) q.2).map (·.2))[k]? = some h)
     {p : ℕ} (hp : allocPtr h = some p) :
@@ -171,15 +171,15 @@ theorem bufBase_ref {r : Ref} (hr : r.Ok) {pc fp : ℕ} {done : List Pop} {e : E
     rw [hds, List.getElem?_map, ha]; rfl
   -- the placement
   obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-  have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
+  have hTp : r.T.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, r.T.block BytecodeLevel.fs coreProgram.loop) := by
     rw [hTt, block_retemp]
     exact placed_retemp coreProgram_fresh t _ hv hpl
-  have hI' : e.I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+  have hI' : e.I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
   have hIp := insts_placedAt r.T _ r.hdr hTp e.I hI'
   have hIP := insts_placed r.T _ r.hdr (by omega) e.I hI'
-  have hE' : EntOk coreProgram (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) { e with nb := k } :=
+  have hE' : EntOk coreProgram (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) { e with nb := k } :=
     ⟨hE.mem, hE.node, hE.find, hE.path, hE.kids⟩
-  obtain ⟨hσ, hlt⟩ := hE'.alloc_at (cert := B2C.cert) hIp hIP hdk
+  obtain ⟨hσ, hlt⟩ := hE'.alloc_at (cert := BytecodeLevel.cert) hIp hIP hdk
   refine ⟨hlt, ?_⟩
   -- the pointer's cell
   have hdmem : allocDstOf a ∈ allocDsts (e.pre ++ e.es) := List.mem_of_getElem? hdk

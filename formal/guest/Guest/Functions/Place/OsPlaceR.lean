@@ -29,10 +29,10 @@ selector at `g^r` satisfying the body, setting up the fixed frames `cs`, allocat
 its loads in the caller's words or the buffers, its callees `KidsFromInT`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -432,4 +432,4 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
     exact Or.inl (hown' i ⟨q, hqB, h1, h2⟩)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

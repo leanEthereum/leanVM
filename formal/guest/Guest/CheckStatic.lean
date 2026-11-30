@@ -74,20 +74,20 @@ noncomputable def insW (W : Trie (ℕ × List ℕ)) (n : ℕ) (p : ℕ × ℕ ×
 
 /-- Every window's insertions against its cells, when there are any. -/
 noncomputable def insAll (C : Cert) (n : ℕ) : Bool :=
-  bif B2C.allR (fun ps ↦ ps.isEmpty) C.ins then true
-  else (winT C.los C.cells 0 .nil).seq (fun W ↦ B2C.allR (fun ps ↦ B2C.allR (insW W n) ps) C.ins)
+  bif BytecodeLevel.allR (fun ps ↦ ps.isEmpty) C.ins then true
+  else (winT C.los C.cells 0 .nil).seq (fun W ↦ BytecodeLevel.allR (fun ps ↦ BytecodeLevel.allR (insW W n) ps) C.ins)
 
 /-- The values `vs` at cells `base, base + 1, …` in window `0`'s own cells `cs` from value `lo`, none
 of them among its insertions `ps` (`runAt` on `Cert.locAt 0`, without building its trie). -/
 noncomputable def parW (cs : List ℕ) (lo : ℕ) (ps : List (ℕ × ℕ × ℕ)) : List Core.V → ℕ → Bool :=
   List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun v _ r base ↦ B2C.allR (fun p ↦ !Nat.beq p.1 v.idx) ps && Nat.ble lo v.idx &&
+    (fun v _ r base ↦ BytecodeLevel.allR (fun p ↦ !Nat.beq p.1 v.idx) ps && Nat.ble lo v.idx &&
       cs[v.idx - lo]? == some base && r (Nat.succ base))
 
 /-- Window `0`'s cells and insertions fit the tries' keys, and the parameters are at cells `2, 3, …`. -/
 noncomputable def paramsFast (cf : Core.Fn) (C : Cert) : Bool :=
   Nat.blt (Nat.add (listElementOrDefault C.los 0 0) (lenS (listElementOrDefault C.cells 0 []))) (2 ^ indexDepth) &&
-    B2C.allR (fun p ↦ Nat.blt (Nat.succ p.1) (2 ^ indexDepth)) (listElementOrDefault C.ins 0 []) &&
+    BytecodeLevel.allR (fun p ↦ Nat.blt (Nat.succ p.1) (2 ^ indexDepth)) (listElementOrDefault C.ins 0 []) &&
     parW (listElementOrDefault C.cells 0 []) (listElementOrDefault C.los 0 0) (listElementOrDefault C.ins 0 []) cf.params 2
 
 /-- **Every window's static checks in one pass**: a start and cells for each window, the starts
@@ -188,9 +188,9 @@ theorem runAt_of_parW {cs : List ℕ} {lo : ℕ} {ps : List (ℕ × ℕ × ℕ)}
       runAt (insTrie ps (locTrieFrom cs lo .nil)) base vs = true
   | [], _, _ => rfl
   | v :: vs, base, h => by
-    replace h : (B2C.allR (fun p ↦ !Nat.beq p.1 v.idx) ps && Nat.ble lo v.idx && cs[v.idx - lo]? == some base &&
+    replace h : (BytecodeLevel.allR (fun p ↦ !Nat.beq p.1 v.idx) ps && Nat.ble lo v.idx && cs[v.idx - lo]? == some base &&
       parW cs lo ps vs (Nat.succ base)) = true := h
-    simp only [Bool.and_eq_true, B2C.allR_eq, List.all_eq_true, Bool.not_eq_true', Nat.ble_eq,
+    simp only [Bool.and_eq_true, BytecodeLevel.allR_eq, List.all_eq_true, Bool.not_eq_true', Nat.ble_eq,
       beq_iff_eq] at h
     obtain ⟨⟨⟨hn, hlo⟩, hc⟩, hr⟩ := h
     have hr' := runAt_of_parW hb hp vs (Nat.succ base) hr
@@ -236,9 +236,9 @@ theorem staticOk_of_fast {cf : Core.Fn} {C : Cert} (h : staticFast cf C = true) 
       · exact .inr (nth_of_le hl)
     rcases hmem with hm | hm
     · unfold insAll at hins
-      cases hE : B2C.allR (fun ps ↦ ps.isEmpty) C.ins
+      cases hE : BytecodeLevel.allR (fun ps ↦ ps.isEmpty) C.ins
       · rw [hE] at hins
-        simp only [Bool.cond_false, Trie.seq_eq, B2C.allR_eq, List.all_eq_true] at hins
+        simp only [Bool.cond_false, Trie.seq_eq, BytecodeLevel.allR_eq, List.all_eq_true] at hins
         have hw := hins _ hm p hp
         simp only [insW, Bool.and_eq_true, Nat.ble_eq] at hw
         obtain ⟨hn, hg⟩ := hw
@@ -260,13 +260,13 @@ theorem staticOk_of_fast {cf : Core.Fn} {C : Cert} (h : staticFast cf C = true) 
               rw [hc']; exact beq_self_eq_true _
           · simp [getF_eq] at hnil
       · have hE' := hE
-        simp only [B2C.allR_eq, List.all_eq_true, List.isEmpty_iff] at hE'
+        simp only [BytecodeLevel.allR_eq, List.all_eq_true, List.isEmpty_iff] at hE'
         rw [hE' _ hm] at hp; simp at hp
     · rw [hm] at hp; simp at hp
   · cases hi0 : (i == 0)
     · rfl
     · rw [beq_iff_eq] at hi0; subst hi0
-      simp only [paramsFast, Bool.and_eq_true, Nat.blt_eq, B2C.allR_eq, List.all_eq_true, lenS_eq] at hpar
+      simp only [paramsFast, Bool.and_eq_true, Nat.blt_eq, BytecodeLevel.allR_eq, List.all_eq_true, lenS_eq] at hpar
       obtain ⟨⟨hb, hp⟩, hw⟩ := hpar
       simp only [Bool.cond_true, Cert.locAt, Trie.seq_eq]
       exact runAt_of_parW hb (fun p hp' ↦ hp p hp') _ _ hw

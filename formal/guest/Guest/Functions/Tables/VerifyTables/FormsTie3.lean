@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Tables.VerifyTables.FormsTie0
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
@@ -21,4 +21,4 @@ theorem vtTie03 : vtTieCheck (refSideC 3 .push) vtBTerms03 = true := by decide +
 theorem vtTie13 : vtTieCheck (refSideC 3 .pull) vtBTerms13 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

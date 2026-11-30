@@ -22,13 +22,13 @@ import Guest.Data.ValNames.«aggregate_claims»
 its callees' trees.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT KidsDT Returns Kid OutsOk CallsMatch RegionsOk outRegion
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT KidsDT Returns Kid OutsOk CallsMatch RegionsOk outRegion
   DisjL Within disj_append disj_nil completeAt_of_rel_pureD regionsOk_of
   within_append bufL bufL_within bufL_disj bufL_region)
 open LeanVM.Guest.Budget (NodeHonest)
@@ -58,4 +58,4 @@ def aggHonest (m : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «aggregate_claims» (aggQ m) (fun _ => aggCallList) (fun _ => aggSizes m) aggTs
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

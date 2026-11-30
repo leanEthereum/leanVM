@@ -1,7 +1,7 @@
 /-
   Guest.Functions.KeccakGkr.Plain
 
-  B1 of `keccak_plain_rounds`: its two specializations compute plain sumcheck rounds of degree
+  The function level of `keccak_plain_rounds`: its two specializations compute plain sumcheck rounds of degree
   two on the carried sponge.
 -/
 
@@ -31,9 +31,9 @@ the cursor `·g^(2n)` and the claim. The bodies are the templates by kernel eval
 (`stmtsEqb_sound`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -432,4 +432,4 @@ theorem keccak_plain_rounds_holds : keccak_plain_rounds_Spec := by
   · exact plain41_sound rd args rets h
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

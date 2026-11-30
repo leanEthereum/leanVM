@@ -23,7 +23,7 @@ public import Guest.Functions.Sig.Merkle
 * `lxWindowT_sound`: the window's dispatch takes an arm `k < 256`: its pin (`LxPin`) and its fold.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -292,4 +292,4 @@ theorem lxWindowT_sound (hpad : PadOK σ sLxPad) {w : Nat} {cur : V} {b : Nat} {
   · simp [h0]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

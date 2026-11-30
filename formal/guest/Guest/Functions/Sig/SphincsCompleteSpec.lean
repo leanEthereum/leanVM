@@ -40,7 +40,7 @@ calls, and its completeness is stated under any call relation holding of every h
 * `SphincsCompleteSpecs`: both, as `main`'s completeness takes them.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open HashSig HashSig.OverPermutation
@@ -115,4 +115,4 @@ structure SphincsCompleteSpecs : Prop where
   verify : verify_sig_lean_sphincs_complete_loads_Spec
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

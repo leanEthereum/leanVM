@@ -21,7 +21,7 @@ run and `P` in place: the root is canonical and, on any valuation agreeing below
 siblings the arms of `L`'s windows hint are `sibs` (`lxSibOf`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -55,4 +55,4 @@ def LxWindowsC : Prop :=
             sibs (8 + r))
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

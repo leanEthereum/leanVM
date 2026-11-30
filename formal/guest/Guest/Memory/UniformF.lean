@@ -25,10 +25,10 @@ build its own words (the record) from them. A `KidF` is a callee read at its fra
 (`KidF.at`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -77,4 +77,4 @@ theorem CompleteAtB.toFB {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

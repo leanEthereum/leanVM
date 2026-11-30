@@ -33,7 +33,7 @@ namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Res (termChk endOfFn endOfFn_tail endOfFn_lt bodyOf entL ProgOk CtrOk endVal)
-open LeanVM.Guest.B2C (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf fn_of_idx idxOf_of_find shareOk_of chainApart_of read_argsL)
 open LeanVM.Prover.Exec
 
 @[expose] public section
@@ -116,10 +116,10 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   obtain ⟨-, e, he, hs, -⟩ := progOk_guest.loop f _ hf hjl
   rw [hc, he, Option.getD_some]
   -- the counter and the end
-  have hT : r.T.total B2C.fs ≤ 2 ^ 28 :=
+  have hT : r.T.total BytecodeLevel.fs ≤ 2 ^ 28 :=
     (le_two_pow_logMem _).trans (Nat.pow_le_pow_right (by norm_num) hκ)
-  have hfs : ∀ g, 1 ≤ B2C.fs g := Res.fs_pos
-  have hroot : CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hfs : ∀ g, 1 ≤ BytecodeLevel.fs g := Res.fs_pos
+  have hroot : CtrOk coreProgram BytecodeLevel.fs (r.T.total BytecodeLevel.fs + 1) r.T := by
     intro g σ' _ _ fn' hT' hg hl
     have := (progOk_guest.loop g fn' hg hl).1
     have hn := hr.name
@@ -136,7 +136,7 @@ theorem termNode_of {Ks : List Mode.Cert} (h : ∀ K ∈ Ks, TermOk K) : TermNod
   have hfp := inst_fp_lt hr hI
   -- the frame's arguments
   have hS := shareOk_of h1 h2
-  have hC := chainApart_of (B2C.cplOk_all _ h1 h2).last (End.staticOk_of h1 h2) (B2C.Chained.chainOk_all _ h1 h2)
+  have hC := chainApart_of (BytecodeLevel.cplOk_all _ h1 h2).last (End.staticOk_of h1 h2) (BytecodeLevel.Chained.chainOk_all _ h1 h2)
   have hchk := End.staticOk_of h1 h2
   have hgood : (∃ σJ bufs kids es vs, I.t = .node f σJ bufs kids ∧ walk σJ (coreOf (i + 1)).body = .ret es vs ∧
       ∀ e ∈ es, e.Holds rd σJ) ∨ ∃ σJ, I.t = .phantom f σJ := by

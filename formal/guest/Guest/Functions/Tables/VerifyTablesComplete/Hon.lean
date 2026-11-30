@@ -15,7 +15,7 @@ public import Guest.CoreData
 /-!
 # The honest valuation
 
-`vtσ rd w args`: `vtEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
+`vtσ rd w args`: `vtEvL` evaluated (`ForwardEval.ev`) on the memory `rd` and the oracle `w` from the
 arguments `args`. Each statement of the list satisfies its equations (`Good`, `GoodS`) with the
 stores `vtSL` (`vt_good`); the parameters are the arguments (`vt_param`).
 
@@ -29,17 +29,17 @@ kernel computes) do. `loadsBelow`/`vt_bufLoad`: every load through a pointer of 
 words the memory holds stays inside it (one kernel check), a read reads the buffer's word.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
 /-- **The honest valuation** of `verify_tables` on the memory `rd`, the oracle `w` and the
 arguments `args`. -/
 noncomputable def vtσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
-  B1.Val.ofArgs (ev rd w args vtEvL)
+  Functions.Val.ofArgs (ev rd w args vtEvL)
 
 /-- The equations of a block, as one conjunction. -/
 def GoodL (rd : Reader) (w : ℕ → E) (σ : Val) : List Stmt → Prop
@@ -261,4 +261,4 @@ theorem vt_bufLoad (hl : args.length = 21) {ps : List (ℕ × ℕ)} (hok : loads
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -18,7 +18,7 @@ statements, the closing rounds and `lvAllocsV` read only the levels' rate-free c
 `bodyAllocs_rate`, a size's allocations at rate `ri` are its allocations at the first rate.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest
 
@@ -80,4 +80,4 @@ theorem bodyAllocs_rate (m ri : ℕ) : BodyAllocs (osCfgR m ri) ↔ BodyAllocs (
   bodyAllocs_rf (osCfg m) (by simp only [osLevelsR, List.map_map]; rfl)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

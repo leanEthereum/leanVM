@@ -18,13 +18,13 @@ public import Guest.Data.NameStrings
 (`Digest/ClaimListAt.lean`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDT Returns)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDT Returns)
 open LeanVM.Guest.Hints (claimCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -35,4 +35,4 @@ def clHonest (n : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «claim_list_digest» (clQ n) (clCalls n) (clBufs n) (clTs n)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

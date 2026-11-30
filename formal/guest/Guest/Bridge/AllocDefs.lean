@@ -244,7 +244,7 @@ noncomputable def blockM (ok : V → ℕ → Bool) : List Stmt → Bool :=
 
 /-- No arm target of a `match` of selector `x` and `n` arms pending, the frame hints `fr`: through
 each table jump of the selector, each of its `n` slots. -/
-noncomputable def armTgtsOk (X : AlignCtx) (P : B2C.Plumb) (code : List OffsetInstruction)
+noncomputable def armTgtsOk (X : AlignCtx) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
     (fr : List (ℕ × Prover.Exec.Hint)) (x : V) (n : ℕ) : Bool :=
   (armsOf P).all fun a ↦ !(Nat.beq a.2.1 x.idx) || (List.range n).all fun k ↦ match getF X.jt (a.2.2 + k) with
     | some t => !pendIn code fr (t - X.entry)
@@ -263,7 +263,7 @@ noncomputable def addrOk (X : AlignCtx) (fs : ℕ) (loop : Bool) : Prover.Exec.H
 a buffer hint passing `bufJumpOk`, no buffer hint after a frame hint, each frame hint passing `frameOk`, every jump through a call site's frame cell one
 frame hint's, no constant jump target or call site's return pc pending, every address hint passing
 `addrOk`. -/
-noncomputable def curCode (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : List OffsetInstruction)
+noncomputable def curCode (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   d.2.2.all (fun p ↦ p.2.all (addrOk X fs loop)) &&
   Exec.listSeq (allocHints d) fun hs ↦
@@ -275,26 +275,26 @@ noncomputable def curCode (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb
 
 /-- **The allocation hints' check behind the bump pointer's moves, on the body**: at most as many
 buffer hints as the body has allocation atoms, no `match` arm target pending. -/
-noncomputable def curBody (X : AlignCtx) (P : B2C.Plumb) (body : List Stmt) (code : List OffsetInstruction)
+noncomputable def curBody (X : AlignCtx) (P : BytecodeLevel.Plumb) (body : List Stmt) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   Exec.listSeq (allocHints d) fun hs ↦
     Exec.listSeq (hs.filter fun q ↦ isFrame X q.2) fun fr ↦
   decide (cntL body ≤ (hs.filter fun q ↦ isBuf X q.2).length) && (fr.isEmpty || blockM (armTgtsOk X P code fr) body)
 
 /-- **The allocation hints' check behind the bump pointer's moves.** -/
-noncomputable def curChk (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
+noncomputable def curChk (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   curCode X fs loop P code d && curBody X P body code d
 
 /-- The allocation hints' check on the code: the buffer hints compile the body's top-level allocation
 atoms, and `curCode`. -/
-noncomputable def allocRest (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
+noncomputable def allocRest (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   pairsA X fs (topAllocs body) (((allocHints d).filter fun q ↦ isBuf X q.2).map (·.2)) && curCode X fs loop P code d
 
 /-- **The allocation hints' check** of a function: its context, frame size, plumbing, body, code and
 advice; the body's walks apart, so that a long function checks them in modules of their own. -/
-noncomputable def allocChk (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
+noncomputable def allocChk (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   allocShape body && curBody X P body code d && allocRest X fs loop P body code d
 

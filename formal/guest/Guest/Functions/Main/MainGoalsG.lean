@@ -28,13 +28,13 @@ honest words `hLmain`:
 * `checked_da`: the checked DA claim's witness opens it, `da_verify`'s returns its cells.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Coverage (coveragePlan)
-open LeanVM.Guest.B1 (CompleteAtD Returns)
-open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
+open LeanVM.Guest.Functions (CompleteAtD Returns)
+open LeanVM.Guest.Functions.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
@@ -214,4 +214,4 @@ theorem checked_da (hn : NodeRelation bytecode seed s w) (h1 : (hm fs fp seed s 
   exact ⟨p, hw, by simp [hm, hData, MainData.toIn, hw], hda.2⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -68,19 +68,19 @@ def DimQ (r : Ref) (J : Inst) : Prop :=
 
 /-- **An exponent fact holds** at every honest instance of its function. -/
 def ExpOk (c : FnId × ℕ × Option ℕ × ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ v, fn.params[c.2.1]? = some v →
       ExpH r.img.read c.2.2.1 c.2.2.2 (σ v)
 
 /-- **A dimension fact holds** at every honest instance of its function. -/
 def DimOk (c : FnId × ℕ × ℕ × List (ℕ × ℕ)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ vk vb, fn.params[c.2.1]? = some vk →
       fn.params[c.2.2.1]? = some vb → DimH r.img.read (σ vk) (σ vb) c.2.2.2
 
 /-- **A listed value is `g^e`, `e` below its bound**, at every honest instance of its function. -/
 def ExpValOk (c : FnId × ℕ × ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ J ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     J.t = .node c.1 σ bufs kids → ∃ e < c.2.2, σ (.n c.2.1) = gen ^ e
 
 /-- **The listed values' facts at an instance** (`CoreMode.expVal`). -/
@@ -91,7 +91,7 @@ def ExpVQ (J : Inst) : Prop :=
 cursor `v < GB` is the stream at the caller's cell `D` times `g^q`, room for `S` words past it. -/
 def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
   c.2.1 ≠ 0 ∧ c.2.2.1 < CoreMode.GB ∧
-    ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+    ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
       I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn →
         ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + c.2.1 < maxCells ∧
         σ (.n c.2.2.1) = refMem r.img (a + c.2.1) * gen ^ q ∧ q + c.2.2.2 ≤ 8192
@@ -100,7 +100,7 @@ def StLoopOk (c : FnId × ℕ × ℕ × ℕ) : Prop :=
 holds its caller's frame: ghost words at which its reads (`CoreMode.mlSub`) hold, and its caller's cells linked as its
 entry says (`CoreMode.mlGl`) holding there. -/
 def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ × ℕ)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.mlK fn = some c.2 →
       r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
         (∀ x, CoreMode.mlSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
@@ -112,7 +112,7 @@ def MlLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × List (ℕ × ℕ ×
 caller's frame: ghost words at which its reads (`CoreMode.cmSub`) hold, and its caller's cells linked as its entry
 says (`CoreMode.cmGl`) holding there. -/
 def CmLoopOk (c : FnId × ℕ × ℕ × ℕ × ℕ × List ℕ) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → CoreMode.cmK fn = some c.2 →
       r.img.read (addressOfIndex (I.fp + 1)) = some I.hdr.2 → ∃ gw : List E,
         (∀ x, CoreMode.cmSub fn x = true → x.Holds (CoreMode.setG σ gw)) ∧
@@ -125,13 +125,13 @@ def NzOk (c : FnId × V) : Prop := NzVal c.1 c.2
 
 /-- **A function's own family holds** at every honest instance of it. -/
 def OwnOk (c : FnId × (Fn → CoreMode.CRes → Bool)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ x, c.2 fn x = true → x.Holds σ
 
 /-- **A function's own family over its own parameter words as ghosts holds** at a valuation agreeing below `GB` with
 an honest instance's, its ghost slots those words (`GwR`). -/
 def GwFamOk (c : FnId × (Fn → List (CoreMode.CCell × ℕ) → CoreMode.CRes → Bool)) : Prop :=
-  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ {r : Ref}, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node c.1 σ bufs kids → ∀ fn, coreProgram.find? c.1 = some fn → ∀ σ' : Val,
       (∀ v : V, v.idx < CoreMode.GB → σ' v = σ v) → CoreMode.ngB fn = true → ∀ G : CoreMode.HSig,
         CoreMode.GwR r.img G σ' → ∀ x, c.2 fn G.gw x = true → x.Holds σ'

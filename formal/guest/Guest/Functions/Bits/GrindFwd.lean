@@ -13,7 +13,7 @@ import Guest.StmtsAppend
 /-!
 # `grind_check` inlined, evaluated
 
-A caller's completeness evaluates its body (`Fwd.ev`) from an oracle `wo` for the hints. On the
+A caller's completeness evaluates its body (`ForwardEval.ev`) from an oracle `wo` for the hints. On the
 statements of `gcInlineT b o w tabs`, the caller's word `w` and tables `tabs` older than the
 expansion (`w.idx < o`, `tabs.idx < o`), no store into its values (`loadInto`), the oracle at the
 windows the honest ones (`gcWin`), a memory where the windows' range checks pass (`hrc`) and the
@@ -26,11 +26,11 @@ the tables are a constant `tabs·g^off` folded into the reads (`gcInlineO_vals_o
 in `VerifySub/GrindOff`); `gcInlineT` is it at `off = 0`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -448,4 +448,4 @@ theorem gcInline_holds_of_good {C : CallRel} {b o : ℕ} (hb : b ∈ grindBitsDe
     (gcInline_vals_of_good hb hwo hto hg hS hrc ht hwin) hn
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

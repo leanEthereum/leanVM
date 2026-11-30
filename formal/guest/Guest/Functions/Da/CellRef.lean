@@ -22,10 +22,10 @@ two cells of `st` is `sponge`. `cellRef_sat` is what its commands give, `cellRef
 honest run; `CellLink.lean` ties the compiled function to it.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -137,4 +137,4 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
   · simp [cellRef, Tm.eval, eval_dotTm, cellVal, digestCells, LeanDa.cellSymbols]
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

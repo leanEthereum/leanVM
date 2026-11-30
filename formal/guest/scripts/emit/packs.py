@@ -136,7 +136,7 @@ class Packs:
             i = self.j[D['stable'].get(f, f)]
             chain = ('(SelfsOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [cert%d]; decide +kernel)\n'
                      '      %s)' % (i, i, i, chain))
-        return ('theorem cplOk%d : B2C.CplOk %d :=\n' % (j, j) +
+        return ('theorem cplOk%d : BytecodeLevel.CplOk %d :=\n' % (j, j) +
                 '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by decide) (by decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
                 % (k, j, j) +
                 '    (by rw [fsEq%d]; rfl) (selfs_of %s)\n' % (j, chain) +
@@ -338,10 +338,10 @@ class Packs:
         cpl = set(k for k in on if self.kc(k))
 
         def complete(j):
-            return 'Glue.cplOk%d' % j if self.order[j - 1] in cpl else 'B2C.CplcFn.ok%d' % j
+            return 'Glue.cplOk%d' % j if self.order[j - 1] in cpl else 'BytecodeLevel.CplcFn.ok%d' % j
 
         sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
-        cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
+        cb, ct = split('cplOf', 'BytecodeLevel.CplOk', complete, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
         return (header('Guest.Emit.All', '`RunSound`, the windows\' static checks and the completeness of every compiled function: '
                        'the verified emitter\'s where its checks pass, the local checks\' elsewhere.') +
@@ -366,7 +366,7 @@ class Packs:
                 tt + '\n\n' + cb +
                 '/-- **Every compiled function is complete**: by the emitter\'s check where it passes '
                 '(`cplOk_of_emitOkK2C`), by its completeness certificate elsewhere (`BytecodeLevel/CplcFn`). -/\n'
-                'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → B2C.CplOk j := fun j h1 h2 ↦\n' +
+                'theorem cplOk_all : ∀ j, 1 ≤ j → j < nFns → BytecodeLevel.CplOk j := fun j h1 h2 ↦\n' +
                 ct + '\n\nend\nend LeanVM.Guest.Emit\n')
 
 def existing():

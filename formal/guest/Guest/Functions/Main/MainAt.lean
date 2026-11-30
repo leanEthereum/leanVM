@@ -29,14 +29,14 @@ entered). The walk takes the direct DA check when `n_direct_da = 1` (else stores
 digest) and the batching when `n_children ≠ 0`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT KidsDT KidsDTB kidsFromInT_of_kidsDTB kidsBoundL Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within LowDef
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT KidsDT KidsDTB kidsFromInT_of_kidsDTB kidsBoundL Returns Kid OutsOk CallsMatch RegionsOk outRegion DisjL Within LowDef
   disj_append kidsFromIn_of_kidsD regionsOk_of within_append bufL bufL_within bufL_disj bufL_region)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
 
 @[expose] public section
 
@@ -62,14 +62,14 @@ theorem walk_main (σ : Val) : walk σ (Fn.body fn% «main») = .ret (mEvs σ) [
   rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s50#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s63#1")) mLeaf mAgg] ⧺
       mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s50#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s63#1")) mLeaf mAgg ::
         (mPost ⧺ [.ret []])))) by simp,
-    B1.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
-    B1.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
+    Functions.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
+    Functions.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
     Main.walk_straight σ [] mPost s6]
   simp only [Out.pre, mEvs, List.cons_append]
 
 /-! ## Kids' bookkeeping -/
 
-theorem outsOk_append : ∀ (k1 k2 : List Kid) (outs : List (List E × B1.Main.Layout)),
+theorem outsOk_append : ∀ (k1 k2 : List Kid) (outs : List (List E × Functions.Main.Layout)),
     OutsOk (k1 ++ k2) outs → ∃ o1 o2, outs = o1 ++ o2 ∧ OutsOk k1 o1 ∧ OutsOk k2 o2
   | [], _, outs, h => ⟨[], outs, rfl, trivial, h⟩
   | _ :: _, _, [], h => h.elim
@@ -77,8 +77,8 @@ theorem outsOk_append : ∀ (k1 k2 : List Kid) (outs : List (List E × B1.Main.L
     obtain ⟨o1, o2, rfl, h1, h2⟩ := outsOk_append k1 k2 outs hs
     exact ⟨o :: o1, o2, rfl, ⟨h, h1⟩, h2⟩
 
-theorem callsMatch_append {σ : Val} : ∀ (c1 : List Call) (k1 : List Kid) (o1 : List (List E × B1.Main.Layout))
-    (c2 : List Call) (k2 : List Kid) (o2 : List (List E × B1.Main.Layout)),
+theorem callsMatch_append {σ : Val} : ∀ (c1 : List Call) (k1 : List Kid) (o1 : List (List E × Functions.Main.Layout))
+    (c2 : List Call) (k2 : List Kid) (o2 : List (List E × Functions.Main.Layout)),
     CallsMatch σ c1 k1 o1 → CallsMatch σ c2 k2 o2 → CallsMatch σ (c1 ++ c2) (k1 ++ k2) (o1 ++ o2)
   | [], [], [], _, _, _, _, h => h
   | [], [], _ :: _, _, _, _, h, _ => h.elim
@@ -119,13 +119,13 @@ theorem loadAddrs_inK (σ : Val) (c : V) (xs : List Ev) : loadAddrs σ (.inK c :
 
 /-! ## `main` -/
 
-theorem mKids_lin (m : MainIn) (Lin : B1.Main.Layout) : ∀ k ∈ mKids m Lin, k.Lin = Lin := by
+theorem mKids_lin (m : MainIn) (Lin : Functions.Main.Layout) : ∀ k ∈ mKids m Lin, k.Lin = Lin := by
   intro k hk
   unfold mKids at hk
   split_ifs at hk <;> simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     List.append_nil] at hk <;> aesop
 
-theorem reads_of_memL' {rd : Reader} {L : B1.Main.Layout} (h : B1.Main.MemL rd L) {b : ℕ}
+theorem reads_of_memL' {rd : Reader} {L : Functions.Main.Layout} (h : Functions.Main.MemL rd L) {b : ℕ}
     {xs : List E} (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
   rw [gen_pow_eq_ofK]; exact h _ hq
 
@@ -164,26 +164,26 @@ valuation with `main`'s honest values (`MVals`). -/
 theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (d : MainData)
     (own : List (List E)) (hfit : List.Forall₂ (fun c s => c.length ≤ s) own (mSizes d))
     (hb : MainBounds (2 ^ 23) (d.toIn fs fp))
-    (Ts : Reader → List (Tree → Prop)) (Nk : ℕ) (Lk : B1.Main.Layout) (outs : List (List E × B1.Main.Layout))
+    (Ts : Reader → List (Tree → Prop)) (Nk : ℕ) (Lk : Functions.Main.Layout) (outs : List (List E × Functions.Main.Layout))
     (hoo : OutsOk (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs)
-    (hW : Within Lk (etB fs (mK0 d fs fp) + lit% B1.expTabN) Nk) (hD : DisjL Lk)
+    (hW : Within Lk (etB fs (mK0 d fs fp) + lit% Functions.expTabN) Nk) (hD : DisjL Lk)
     (hKids : ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop),
       CallsMatch σ cs (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs →
-      LowDef 23 rd → B1.Main.MemL rd Lk →
-      B1.Main.MemL rd (Kid.lins (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp))) →
+      LowDef 23 rd → Functions.Main.MemL rd Lk →
+      Functions.Main.MemL rd (Kid.lins (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp))) →
       RegionsOk R Dacc (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp)) outs →
-      KidsFromInT coreProgram fs cert rd σ R Dacc cs (Ts rd) (etB fs (mK0 d fs fp) + lit% B1.expTabN) Nk
+      KidsFromInT coreProgram fs cert rd σ R Dacc cs (Ts rd) (etB fs (mK0 d fs fp) + lit% Functions.expTabN) Nk
         (fun i => Dacc i ∨ outRegion (mKids (d.toIn fs fp) (bufL (fp + fs fn_idx% «main») (mSizes d) own ++
           etL d fs fp)) outs i))
-    (hmm : ∀ rd, B1.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes d) own) →
+    (hmm : ∀ rd, Functions.Main.MemL rd (bufL (fp + fs fn_idx% «main») (mSizes d) own) →
       LoadHolds rd 1 0 (digestHalves d.sdg).1 → LoadHolds rd gen 0 (digestHalves d.sdg).2 →
         MainMem rd (d.toIn fs fp)) :
-    ∃ (L : B1.Main.Layout),
-      Within L fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
+    ∃ (L : Functions.Main.Layout),
+      Within L fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + Nk)) ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
       (∀ q ∈ bufL (fp + fs fn_idx% «main») (mSizes d) own ++ etL d fs fp, q ∈ L) ∧
-      ∀ rd, LowDef 23 rd → B1.Main.MemL rd L → LoadHolds rd 1 0 (digestHalves d.sdg).1 →
+      ∀ rd, LowDef 23 rd → Functions.Main.MemL rd L → LoadHolds rd 1 0 (digestHalves d.sdg).1 →
         LoadHolds rd gen 0 (digestHalves d.sdg).2 →
-        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) fn_idx% «main»
+        RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp (fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + Nk)) fn_idx% «main»
           [] []
           (fun t => ∃ σ bufs ks, t = .node fn_idx% «main» σ bufs ks ∧ MVals rd σ (d.toIn fs fp) ∧
             KidsT (mCalls σ (d.toIn fs fp)) ((fun _ => True) :: Ts rd) ks ∧
@@ -194,25 +194,25 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   set Lmain := Lown ++ etL d fs fp with hLmain
   have he : etB fs (mK0 d fs fp) = b0 + (mSizes d).sum + fs fn_idx% «exponent_tables» := rfl
   have hWo : Within Lown b0 (mSizes d).sum := bufL_within _ _ _ hfit
-  have hWe : Within (etL d fs fp) (etB fs (mK0 d fs fp)) lit% B1.expTabN := by
+  have hWe : Within (etL d fs fp) (etB fs (mK0 d fs fp)) lit% Functions.expTabN := by
     intro q hq
     simp only [etL, List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq; simp [length_expTabAllWords]
   have hDe : DisjL (etL d fs fp) := List.pairwise_singleton _ _
-  have hWb : Within (Lmain ++ Lk) b0 ((mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)) := by
+  have hWb : Within (Lmain ++ Lk) b0 ((mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + Nk)) := by
     rw [within_append, within_append]
     exact ⟨⟨hWo.mono (by omega) (by omega), hWe.mono (by omega) (by omega)⟩,
       hW.mono (by omega) (by omega)⟩
   refine ⟨Lmain ++ Lk,
     hWb.mono (by omega) (by omega), fun q hq => (hWb q hq).1, ?_,
     fun q hq => List.mem_append_left _ hq, fun rd hlow hL h0 h1 => ?_⟩
-  · have hW1 : Within (Lown ++ etL d fs fp) b0 ((mSizes d).sum + fs fn_idx% «exponent_tables» + lit% B1.expTabN) :=
+  · have hW1 : Within (Lown ++ etL d fs fp) b0 ((mSizes d).sum + fs fn_idx% «exponent_tables» + lit% Functions.expTabN) :=
       within_append.mpr ⟨hWo.mono le_rfl (by omega), hWe.mono (by omega) (by omega)⟩
     exact disj_append (disj_append (bufL_disj _ _ _ hfit) hDe hWo hWe (by omega)) hD hW1 hW
       (by omega)
-  obtain ⟨⟨hLo, hLe⟩, hLk⟩ : (B1.Main.MemL rd Lown ∧ B1.Main.MemL rd (etL d fs fp)) ∧
-      B1.Main.MemL rd Lk := by
-    rw [B1.Main.memL_append, B1.Main.memL_append] at hL; exact hL
+  obtain ⟨⟨hLo, hLe⟩, hLk⟩ : (Functions.Main.MemL rd Lown ∧ Functions.Main.MemL rd (etL d fs fp)) ∧
+      Functions.Main.MemL rd Lk := by
+    rw [Functions.Main.memL_append, Functions.Main.memL_append] at hL; exact hL
   have hmem := hmm rd hLo h0 h1
   obtain ⟨σ, hσ⟩ : ∃ σ, σ = mσ rd m := ⟨_, rfl⟩
   have hv : MVals rd σ m := by rw [hσ]; exact main_core hlow (by norm_num) hb hmem
@@ -491,9 +491,9 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · rw [(r7 rfl).1]; show [σ (.n (val% «main» "own_0")), σ (.n (val% «main» "own_1"))] = _
         rw [hO (by decide), hO (by decide)]; rfl
   -- the placed relation
-  have hbase : fp + fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN) =
-      etB fs (mK0 d fs fp) + lit% B1.expTabN := by simp only [etB, mK0]; omega
-  have hlins : B1.Main.MemL rd (B1.Kid.lins (mKids m Lmain)) := by
+  have hbase : fp + fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% Functions.expTabN) =
+      etB fs (mK0 d fs fp) + lit% Functions.expTabN := by simp only [etB, mK0]; omega
+  have hlins : Functions.Main.MemL rd (Functions.Kid.lins (mKids m Lmain)) := by
     intro q hq
     obtain ⟨k, hk, hq⟩ := List.mem_flatMap.mp hq
     rw [mKids_lin m Lmain k hk] at hq
@@ -501,10 +501,10 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     · exact hLo q hq
     · exact hLe q hq
   have h := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd)
-    (R := fun i => i < 2) (D := fun _ => False) (fp := fp) (N := fs fn_idx% «exponent_tables» + lit% B1.expTabN + Nk)
+    (R := fun i => i < 2) (D := fun _ => False) (fp := fp) (N := fs fn_idx% «exponent_tables» + lit% Functions.expTabN + Nk)
     (args := []) (rets := [])
     (Dk := fun i => ((fun _ => False) i ∨ ((⟨fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")], true⟩ : Call).taken
-      = true ∧ (etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN))) ∨
+      = true ∧ (etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% Functions.expTabN))) ∨
       outRegion (mKids m Lmain) ([a1, a2, a3, a4, a5, a6] ++ oB ++ [c5] ++ oD ++ [e1]) i)
     coreProgram_wf find_main (Or.inl main_loop) rfl hw rfl hev (by rw [hal]; exact hbuf)
     (fun q hq => by
@@ -527,11 +527,11 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     rw [hcalls] at hkT
     exact ⟨_, ht, σ, _, ks, rfl, hv, hkT, hes ▸ hcalls, rfl⟩
   · rw [hcalls, hal]
-    refine ⟨fs fn_idx% «exponent_tables» + lit% B1.expTabN, Nk, fun _ => False,
-      fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN, rfl, fun i hi => hi.elim, ?_, ?_⟩
+    refine ⟨fs fn_idx% «exponent_tables» + lit% Functions.expTabN, Nk, fun _ => False,
+      fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% Functions.expTabN, rfl, fun i hi => hi.elim, ?_, ?_⟩
     · show RelAtInT coreProgram fs cert rd (fun _ => False)
-        (fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% B1.expTabN) (mK0 d fs fp)
-        (fs fn_idx% «exponent_tables» + lit% B1.expTabN) fn_idx% «exponent_tables» [] [σ (.n (val% «main» "g_squares"))] fun _ => True
+        (fun i => etB fs (mK0 d fs fp) ≤ i ∧ i < etB fs (mK0 d fs fp) + lit% Functions.expTabN) (mK0 d fs fp)
+        (fs fn_idx% «exponent_tables» + lit% Functions.expTabN) fn_idx% «exponent_tables» [] [σ (.n (val% «main» "g_squares"))] fun _ => True
       rw [o49]
       exact (et_at fs cert hExp).relAtInT
     · rw [hbase]
@@ -546,11 +546,11 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         subst hq; simp [length_expTabAllWords] at h1' h2' ⊢; omega
   · intro A hA
     rw [loadAddrs_append, loadAddrs_append, loadAddrs_inK, loadAddrs_append, loadAddrs_append,
-      loadAddrs_inK, B1.loadAddrs_straight σ _ s1, B1.loadAddrs_straight σ _ sDa,
-      B1.loadAddrs_straight σ _ s3, B1.loadAddrs_straight σ _ sBr, B1.loadAddrs_straight σ _ s6] at hA
+      loadAddrs_inK, Functions.loadAddrs_straight σ _ s1, Functions.loadAddrs_straight σ _ sDa,
+      Functions.loadAddrs_straight σ _ s3, Functions.loadAddrs_straight σ _ sBr, Functions.loadAddrs_straight σ _ s6] at hA
     rw [hal]
     obtain ⟨l1, l2, l2', l3, l4, l5, l6⟩ := mBlocks_loads
-    have lDa : (if m.nd = 1 then mDa else mDaZ).filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] := by
+    have lDa : (if m.nd = 1 then mDa else mDaZ).filterMap Functions.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] := by
       split
       · exact l2
       · exact l2'
@@ -603,7 +603,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
 /-- **`main`'s words**: its frame, its buffers, `exponent_tables`' frame and tables, its other
 callees' bounds (`kidsBoundL`). -/
 def mainB (fs : FnId → ℕ) (d : MainData) (ks : List Kid) (Bs : List ℕ) : ℕ :=
-  fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% B1.expTabN + kidsBoundL fs ks Bs)
+  fs fn_idx% «main» + (mSizes d).sum + (fs fn_idx% «exponent_tables» + lit% Functions.expTabN + kidsBoundL fs ks Bs)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

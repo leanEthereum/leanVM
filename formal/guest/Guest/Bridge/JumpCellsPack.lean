@@ -144,7 +144,7 @@ theorem locT_buildT {locs : List ℕ} (hlocs : locs.all (fun c ↦ Nat.blt c (2 
 
 /-- **The context's cell map is the certificate's**, at a value below `2^30` without a hint-only
 cell. -/
-theorem locAt_ofData {locs : List ℕ} {extra : List (ℕ × ℕ)} {entry : ℕ} {main : Bool} {p : B2C.Plumb}
+theorem locAt_ofData {locs : List ℕ} {extra : List (ℕ × ℕ)} {entry : ℕ} {main : Bool} {p : BytecodeLevel.Plumb}
     {pows : Exec.PowTree} {jt : Trie ℕ} {ents : List (FnId × ℕ)} {halt len : ℕ}
     (hlocs : locs.all (fun c ↦ Nat.blt c (2 ^ cellBits)) = true) {i : ℕ} (hx : extra.lookup i = none)
     (hi : i < 2 ^ 30) :

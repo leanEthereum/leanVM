@@ -22,9 +22,9 @@ factor `α`, `roundClaim_add`), reading the words at the cursor, `α` stored in 
 and `α, β` in `round_coefs`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -243,4 +243,4 @@ theorem osRounds_snd : ∀ (cp : Bool) (i n : ℕ) (st : OsSt), ∃ k fs co clai
     cases cp <;> cases b <;> rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

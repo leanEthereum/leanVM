@@ -21,9 +21,9 @@ folds, then the tail challenges, `X t`), the guest first takes the product of th
 `β`, by `X t·inv_t`; the scale goes to `level_scale`, `after` to `level_after` (`osBases_sound`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -266,4 +266,4 @@ theorem osBases_sound {c : OsCfg} {tch bd ls la : ℕ} (β : ℕ → E) (X : ℕ
       rwa [show lvl + 1 + i = lvl + (i + 1) by ring] at this
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -30,15 +30,15 @@ public import Guest.Data.NameStrings
   `tableX_claim`, `tableS_claim` (any slot), `bytes_hold`, and the words' regions.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.Value.Keccak (cellBytes cellsBytes)
-open LeanVM.Guest.B1 (bufL)
-open LeanVM.Guest.B1.Da (reads_of_memL regionL_of_mem)
+open LeanVM.Guest.Functions (bufL)
+open LeanVM.Guest.Functions.Da (reads_of_memL regionL_of_mem)
 
 @[expose] public section
 
@@ -213,7 +213,7 @@ theorem tableX_claim {rd : Reader} (h : MemL rd (hLmain fs fp seed s w)) {t : �
       (Sig.cellOf128 (c.2.extractLsb' 128 128)) := by
   have hc4 : claimCells c.1.root c.1.parameter c.2 = _ := claimCells_eq _ _ _
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  have hr := B1.Main.readsAt_flatMap_of (w := 4) _
+  have hr := Functions.Main.readsAt_flatMap_of (w := 4) _
     (fun (c : LeanXmssClaim) _ => claimCells_length c.1.root c.1.parameter c.2)
     (hOwn_reads h (i := 0) (by omega)) t htl
   rw [← pow_add, hc4] at hr
@@ -236,7 +236,7 @@ theorem tableS_claim {rd : Reader} (h : MemL rd (hLmain fs fp seed s w)) {t : �
       (Sig.cellOf128 (c.2.extractLsb' 128 128)) := by
   have hc4 : claimCells c.1.publicSeed c.1.root c.2 = _ := claimCells_eq _ _ _
   obtain ⟨htl, rfl⟩ := List.getElem?_eq_some_iff.mp ht
-  have hr := B1.Main.readsAt_flatMap_of (w := 4) _
+  have hr := Functions.Main.readsAt_flatMap_of (w := 4) _
     (fun (c : LeanSphincsClaim) _ => claimCells_length c.1.publicSeed c.1.root c.2)
     (hOwn_reads h (i := 1) (by omega)) t htl
   rw [← pow_add, hc4] at hr
@@ -262,4 +262,4 @@ theorem bytes_region {v : ℕ} (hv : v < 256) :
   hOwn_region (i := 3) (by omega) (by simpa [hOwn] using hv)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

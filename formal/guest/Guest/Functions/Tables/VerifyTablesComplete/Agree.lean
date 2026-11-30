@@ -13,17 +13,17 @@ public import Guest.Functions.ForwardEval.Canon
 # (List K → List E → Prog E) on two memories
 
 A range check `rangeCheck x y t1 t2 k` reads the memory at `x` and `y` into `t1`, `t2`
-(`auxIdx`); in the guest's bodies nothing else uses them (`deadS`). `ev_agree`: then `Fwd.ev` on
+(`auxIdx`); in the guest's bodies nothing else uses them (`deadS`). `ev_agree`: then `ForwardEval.ev` on
 two memories gives the same words at every other index, when every load reads, at its address
 under the first evaluation, the same word from both memories. So a function's honest valuation
 is the same, off those reads, on every memory holding its buffers, and its calls' arguments and
 returns with it.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ def deadS (A : ℕ → Bool) : Stmt → Bool
 def AgreeOff (A : ℕ → Bool) (l1 l2 : List E) : Prop := ∀ i, A i = false → l1.getD i 0 = l2.getD i 0
 
 theorem agreeOff_val {A : ℕ → Bool} {l1 l2 : List E} (h : AgreeOff A l1 l2) {v : V}
-    (hv : A v.idx = false) : B1.Val.ofArgs l1 v = B1.Val.ofArgs l2 v := h _ hv
+    (hv : A v.idx = false) : Functions.Val.ofArgs l1 v = Functions.Val.ofArgs l2 v := h _ hv
 
 theorem not_mem_of_contains {A : ℕ → Bool} {i : ℕ} (h : (!(A i)) = true) : A i = false := by
   simpa using h
@@ -71,11 +71,11 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
     (hc : chkA l1.length a = some c') (hd : deadS A (.atom a) = true)
     (haux : ∀ i ∈ auxS (.atom a), A i = true)
     (hrd : ∀ d p off, a = .load d p off →
-      rd1 ((B1.Val.ofArgs l1 p).limb 0 * addressOfIndex off) = rd2 ((B1.Val.ofArgs l1 p).limb 0 *
+      rd1 ((Functions.Val.ofArgs l1 p).limb 0 * addressOfIndex off) = rd2 ((Functions.Val.ofArgs l1 p).limb 0 *
           addressOfIndex off)) :
     ∀ j, A (l1.length + j) = false → (newA rd1 w l1 a).getD j 0 = (newA rd2 w l2 a).getD j 0 := by
   intro j hj
-  have hσ : ∀ v, A v.idx = false → B1.Val.ofArgs l1 v = B1.Val.ofArgs l2 v := fun v hv ↦
+  have hσ : ∀ v, A v.idx = false → Functions.Val.ofArgs l1 v = Functions.Val.ofArgs l2 v := fun v hv ↦
     agreeOff_val hl hv
   by_cases htc : ∃ t p, a = .touch t p
   · obtain ⟨t, p, rfl⟩ := htc
@@ -143,7 +143,7 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
       · exact absurd hc (by simp)
   · have hv := dead_vals hd (fun x y t1 t2 k h ↦ hrc ⟨x, y, t1, t2, k, by cases h; rfl⟩)
       (fun t p h ↦ htc ⟨t, p, by cases h; rfl⟩)
-    have hs : ∀ v ∈ a.vals, B1.Val.ofArgs l1 v = B1.Val.ofArgs l2 v := fun v hm ↦ hσ v (hv v hm)
+    have hs : ∀ v ∈ a.vals, Functions.Val.ofArgs l1 v = Functions.Val.ofArgs l2 v := fun v hm ↦ hσ v (hv v hm)
     congr 1
     cases a with
     | const d e => rfl
@@ -186,8 +186,8 @@ theorem ev_agree (rd1 rd2 : Reader) (w : ℕ → E) (A : ℕ → Bool) :
       l1.length = l2.length → AgreeOff A l1 l2 → ss.all (deadS A) = true →
       (∀ i ∈ auxIdx ss, A i = true) →
       (∀ d p off, Stmt.atom (.load d p off) ∈ ss →
-        rd1 ((B1.Val.ofArgs (ev rd1 w l1 ss) p).limb 0 * addressOfIndex off) =
-          rd2 ((B1.Val.ofArgs (ev rd1 w l1 ss) p).limb 0 * addressOfIndex off)) →
+        rd1 ((Functions.Val.ofArgs (ev rd1 w l1 ss) p).limb 0 * addressOfIndex off) =
+          rd2 ((Functions.Val.ofArgs (ev rd1 w l1 ss) p).limb 0 * addressOfIndex off)) →
       AgreeOff A (ev rd1 w l1 ss) (ev rd2 w l2 ss)
   | [], l1, l2, _, _, _, hl, _, _, _ => hl
   | s :: ss, l1, l2, c', h, hlen, hl, hd, haux, hrd => by
@@ -231,4 +231,4 @@ theorem ev_agree (rd1 rd2 : Reader) (w : ℕ → E) (A : ℕ → Bool) :
     · exact absurd h (by simp)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

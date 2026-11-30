@@ -36,7 +36,7 @@ after arm `0` (`lxArmB_zero`).
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions.Sig
 
 @[expose] public section
 

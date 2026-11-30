@@ -34,7 +34,7 @@ valuation takes the parameters to `[w, positions, win_ptrs, tabs]` and makes the
 returning `[]` (`decode_query_windows_complete_SpecP`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -936,4 +936,4 @@ theorem qw_complete {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   exact ⟨σ, by rw [hps]; exact hp, by rw [hbody]; exact hh _⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

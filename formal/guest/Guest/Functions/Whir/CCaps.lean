@@ -30,9 +30,9 @@ cells. `cap_writes`: every opening's cap leaf holds its climb's digest there, it
 At a phase accepted at the positions `ps`: `capCellH`, `capFlH`, `capH_meaning`, `capH_query`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Value.Keccak
 
@@ -364,4 +364,4 @@ theorem capH_query {root : Digest} {height width cd : ℕ} {ps : List ℕ} {phas
   exact ⟨e1, e2, e3, hlt, by rw [List.length_take, hpl]; omega, hw⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

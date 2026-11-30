@@ -14,14 +14,14 @@ public import Guest.BytecodeLevel.FnIdx
 # The callees' self cells
 
 A pack's `emitSelfs` names, for each loop callee, the cells its calls store its own pointer in;
-`cplOk_of_emitOkK2C` reads them inside the callee's certificate's self cells (`B2C.selfCells`).
+`cplOk_of_emitOkK2C` reads them inside the callee's certificate's self cells (`BytecodeLevel.selfCells`).
 `SelfsOk` is that, entry by entry, each callee by its index (`SelfsOk.cons`), and `selfs_of` gives
 the theorem's hypothesis.
 -/
 
 namespace LeanVM.Guest.Emit
 
-open LeanVM.Guest LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

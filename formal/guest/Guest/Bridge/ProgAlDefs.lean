@@ -40,7 +40,7 @@ noncomputable def entsOf (j : ℕ) : List (FnId × ℕ) :=
 
 /-- **The alignment check's context of compiled function `j`.** -/
 noncomputable def ctxOf (j : ℕ) : AlignCtx :=
-  AlignCtx.ofData (certOf j).locs (extraOf j) (fnOf j).entryPc (j == 1) (B2C.plumbOf j) Data.powTree Data.jtTrie
+  AlignCtx.ofData (certOf j).locs (extraOf j) (fnOf j).entryPc (j == 1) (BytecodeLevel.plumbOf j) Data.powTree Data.jtTrie
     (entsOf j) alignHalt (fnOf j).instructionCount
 
 /-- The advice of compiled function `j`. -/
@@ -51,7 +51,7 @@ noncomputable def adviceOf (j : ℕ) : ℕ × ℕ × List (ℕ × List Prover.Ex
 noncomputable def fnAl (j : ℕ) : FnAl := ⟨ctxOf j, (coreOf j).body, (fnOf j).code, adviceOf j⟩
 
 /-- **The deployed guest's alignment, by function.** -/
-noncomputable def alignA (f : FnId) : FnAl := fnAl ((B2C.idxOf f).getD 0)
+noncomputable def alignA (f : FnId) : FnAl := fnAl ((BytecodeLevel.idxOf f).getD 0)
 
 /-- Compiled function `j` aligns with its body. -/
 def FnAlOk (j : ℕ) : Prop := Aligned (ctxOf j) (coreOf j).body (fnOf j).code (adviceOf j)
@@ -60,7 +60,7 @@ end
 
 public section
 
-theorem alignA_of {f : FnId} {j : ℕ} (h : B2C.idxOf f = some j) : alignA f = fnAl j := by
+theorem alignA_of {f : FnId} {j : ℕ} (h : BytecodeLevel.idxOf f = some j) : alignA f = fnAl j := by
   simp [alignA, h]
 
 /-- A callee's entry of `entsOf`, by its core IR and code. -/
@@ -79,9 +79,9 @@ theorem tab_of {j : ℕ} {cs : List ℕ} {ex : List (ℕ × ℕ)} {en : List (Fn
   rw [entsOf, h.1, h.2.1, h.2.2, hen]
 
 /-- **A function's alignment from its pack's**, by its code, core IR, certificate, plumbing and tables. -/
-theorem fnAlOk_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : B2C.Plumb}
+theorem fnAlOk_of {j : ℕ} {f : CompiledFunction} {cf : Core.Fn} {C : Check.Cert} {P : BytecodeLevel.Plumb}
     {ex : List (ℕ × ℕ)} {en : List (FnId × ℕ)} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {main : Bool}
-    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : B2C.plumbOf j = P)
+    (hf : fnOf j = f) (hcf : coreOf j = cf) (hC : certOf j = C.withPows Data.powTree) (hP : BytecodeLevel.plumbOf j = P)
     (ht : (extraOf j, entsOf j, adviceOf j) = (ex, en, d)) (hm : (j == 1) = main)
     (h : Aligned (AlignCtx.ofData C.locs ex f.entryPc main P Data.powTree Data.jtTrie en alignHalt f.instructionCount)
       cf.body f.code d) : FnAlOk j := by

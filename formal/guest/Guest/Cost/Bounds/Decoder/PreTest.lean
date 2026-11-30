@@ -107,10 +107,10 @@ theorem gpowAt_cost (hP : Includes P gpowAtC.costDeps) (Pw : Array E) (o : ℕ)
     (ho : o < smallPowBound) :
     machineCost P gpowAtC.costIdx [encodeValue Pw, encodeValue o] ≤ 17 := by
   have h128 : smallPowBound < 2 ^ 64 := by unfold smallPowBound; norm_num
-  have h34 : LeanVM.Guest.B1.sizeBits = 34 := rfl
+  have h34 : LeanVM.Guest.Functions.sizeBits = 34 := rfl
   rw [gpowAtC.costEq P hP, limbs_of_lt (by omega : o < 2 ^ 64), limbs_of_lt h128,
-    limbs_of_lt (by norm_num [LeanVM.Guest.B1.sizeBits] : LeanVM.Guest.B1.sizeBits < 2 ^ 64),
-    limbs_of_lt (by unfold smallPowBound at h128 ho; omega : LeanVM.Guest.B1.sizeBits + o < 2 ^ 64)]
+    limbs_of_lt (by norm_num [LeanVM.Guest.Functions.sizeBits] : LeanVM.Guest.Functions.sizeBits < 2 ^ 64),
+    limbs_of_lt (by unfold smallPowBound at h128 ho; omega : LeanVM.Guest.Functions.sizeBits + o < 2 ^ 64)]
   simp only [ho, ↓reduceIte, max_self]
   omega
 
@@ -155,13 +155,13 @@ by products), built once: at most `17565`. -/
 theorem genPows_cost (hP : Includes P genPowsC.costDeps) :
     machineCost P genPowsC.costIdx [] ≤ 17565 := by
   rw [genPowsC.costEq P hP, List.length_append, length_squaresFrom]
-  have hs : LeanVM.Guest.B1.sizeBits = 34 := rfl
+  have hs : LeanVM.Guest.Functions.sizeBits = 34 := rfl
   have hp : smallPowBound = 128 := rfl
-  have h1 := squaresFrom_cost P (by includes) LeanVM.Guest.B1.sizeBits LeanVM.Protocol.Verifier.gen
+  have h1 := squaresFrom_cost P (by includes) LeanVM.Guest.Functions.sizeBits LeanVM.Protocol.Verifier.gen
     (by norm_num [hs])
   have h2 := powsFrom_cost P (by includes) smallPowBound 1 (by norm_num [hp])
   have h3 := append_cost P (by includes)
-    (squaresFrom LeanVM.Protocol.Verifier.gen LeanVM.Guest.B1.sizeBits) (powsFrom 1 smallPowBound)
+    (squaresFrom LeanVM.Protocol.Verifier.gen LeanVM.Guest.Functions.sizeBits) (powsFrom 1 smallPowBound)
   have h4 : (powsFrom 1 smallPowBound).length = 128 := by
     rw [hp]; exact length_powsFrom 128 1
   rw [length_squaresFrom] at h3

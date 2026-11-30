@@ -88,8 +88,8 @@ def spanAdd (st st' : St) (c : C6) : C6 := outCnt st'.out (Nat.sub st'.pc st.pc)
 reads `(selector, target cell, base)`, its callees' self cells, the next frame's cells of its tail
 arguments, its frame size and whether it is a loop helper. -/
 structure Q where
-  stat : Trie B2C.PC
-  sites : List B2C.Site
+  stat : Trie BytecodeLevel.PC
+  sites : List BytecodeLevel.Site
   arms : List (ℕ × ℕ × ℕ)
   selfs : List (FnId × List ℕ)
   nx : List ℕ
@@ -168,8 +168,8 @@ def addN (nm : ℕ) (vs : List Core.V) : ℕ :=
     List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm)
       (fun v _ r nm ↦ r (bif isN v && bit q.sels v.idx then setb nm v.idx else nm)) vs nm
 def selN (nm : ℕ) (x : Core.V) : Bool := isN x && bit nm x.idx
-/-- The first site with these arguments and returns (`B2C.siteOf`'s). -/
-def siteBy (args rets : List Core.V) : Option B2C.Site :=
+/-- The first site with these arguments and returns (`BytecodeLevel.siteOf`'s). -/
+def siteBy (args rets : List Core.V) : Option BytecodeLevel.Site :=
   q.sites.find? fun s ↦ beqL s.args (idxs args) && beqL s.rets (idxs rets)
 def siteOk (args rets : List Core.V) (nfp tgt r : ℕ) : Bool :=
   match siteBy q args rets with
@@ -317,16 +317,16 @@ end
 
 /-- The completeness data of function `cf` at choices `A`, from its plumbing data `P` and its
 callees' self cells `selfs`. -/
-noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : B2C.Plumb) (selfs : List (FnId × List ℕ)) : Q :=
+noncomputable def qOf (cf : Core.Fn) (A : Choices) (P : BytecodeLevel.Plumb) (selfs : List (FnId × List ℕ)) : Q :=
   ⟨P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil, P.sites, P.arms, selfs,
-    B2C.nextCells A.locs A.fs (B2C.tailArgsL cf), A.fs, cf.loop, cf.id, selsL cf.body 0⟩
+    BytecodeLevel.nextCells A.locs A.fs (BytecodeLevel.tailArgsL cf), A.fs, cf.loop, cf.id, selsL cf.body 0⟩
 
 /-- The companion at a function's entry: no counts, its parameters named. -/
 def c0Of (cf : Core.Fn) (A : Choices) (X : Ctx) (q : Q) : CS :=
   ⟨{}, init cf.params.length X.main A.fp0 A.sites, addN q 0 cf.params, true⟩
 
 /-- The companion's verdict. -/
-def finalC (P : B2C.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
+def finalC (P : BytecodeLevel.Plumb) (c : CS) : Bool := c.ok && C6.le c.cnt P.pmax
 
 end CplK
 
@@ -334,17 +334,17 @@ open CplK in
 /-- **The emitter's check and completeness's, for the kernel**: one run of the walk with the
 completeness hooks (`emitOkKH`), the function's static conditions. -/
 noncomputable def emitOkKC (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (FnId × List ℕ)) : Bool :=
-  acs.isEmpty && B2C.lastOkC cf.body &&
+    (fresh : Bool) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ))) (selfs : List (FnId × List ℕ)) : Bool :=
+  acs.isEmpty && BytecodeLevel.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     emitOkKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X jt cf A code fresh
       (c0Of cf A X (qOf cf A P selfs)) (fun _ c ↦ finalC P c)
 
 open CplK in
 theorem emitOkKC_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
+    {fresh : Bool} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)}
     (h : emitOkKC X jt cf A code fresh P acs selfs = true) :
-    emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
+    emitOkK X jt cf A code fresh = true ∧ acs = [] ∧ BytecodeLevel.lastOkC cf.body = true ∧
       (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
         (c0Of cf A X (qOf cf A P selfs))).2 = true := by
@@ -358,9 +358,9 @@ open CplK in
 /-- **A pack's emitter check and completeness's in one run**: `emitOkK2`'s (the emitter, returns,
 arities, entry) on the walk with the completeness hooks, and their verdict. -/
 noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choices) (code : List OffsetInstruction)
-    (fresh : Bool) (C : Cert) (ss : List Sig) (P : B2C.Plumb) (acs : List (ℕ × List (List ℕ)))
+    (fresh : Bool) (C : Cert) (ss : List Sig) (P : BytecodeLevel.Plumb) (acs : List (ℕ × List (List ℕ)))
     (selfs : List (FnId × List ℕ)) : Bool :=
-  acs.isEmpty && B2C.lastOkC cf.body &&
+  acs.isEmpty && BytecodeLevel.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs) A.fp0 0 else true) &&
     Nat.blt A.locs.length 1048576 &&
     (fun cl : Core.V → ℕ ↦
@@ -371,9 +371,9 @@ noncomputable def emitOkK2C (X : Ctx) (jt : Trie ℕ) (cf : Core.Fn) (A : Choice
 
 open CplK in
 theorem emitOkK2C_spec {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {fresh : Bool} {C : Cert} {ss : List Sig} {P : B2C.Plumb} {acs : List (ℕ × List (List ℕ))}
+    {fresh : Bool} {C : Cert} {ss : List Sig} {P : BytecodeLevel.Plumb} {acs : List (ℕ × List (List ℕ))}
     {selfs : List (FnId × List ℕ)} (h : emitOkK2C X jt cf A code fresh C ss P acs selfs = true) :
-    emitOkK2 X jt cf A code fresh C ss = true ∧ acs = [] ∧ B2C.lastOkC cf.body = true ∧
+    emitOkK2 X jt cf A code fresh C ss = true ∧ acs = [] ∧ BytecodeLevel.lastOkC cf.body = true ∧
       (has A.fp0 = true → statFpg (qOf cf A P selfs) A.fp0 0 = true) ∧
       finalC P (runKH (hooks X (cellOf (mkT indexDepth A.locs)) cf.params.length (qOf cf A P selfs)) X cf A
         (c0Of cf A X (qOf cf A P selfs))).2 = true := by

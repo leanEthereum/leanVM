@@ -17,17 +17,17 @@ public import Guest.Functions.Terminal.KidsDep
 /-!
 # The honest valuation
 
-`vsσ rd w args`: `vsEvL` evaluated (`Fwd.ev`) on the memory `rd` and the oracle `w` from the
+`vsσ rd w args`: `vsEvL` evaluated (`ForwardEval.ev`) on the memory `rd` and the oracle `w` from the
 arguments `args` (`vs_chk'`: `2020` values). `verify_sub` has no `ite` and no `assertNe`, so each
 statement of `vsCPre` satisfies its equations (`GoodS`) with the stores `vsSL` (`vs_goodS`); the
 parameters are the arguments (`vsC_param`), an allocation's or a callee's value is the oracle's
 (`vs_w`). `vs_goodL`: the equations of a slice, by its position.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -54,7 +54,7 @@ def vsStorePtrs : List ℕ := [26, 71, 83, 386, 918, 919, 5]
 
 theorem vsSL_ptrs : vsSL.all (ptrInB vsStorePtrs) = true := by decide +kernel
 
-/-- `a ∉ vsSL` by the read's numbers, its pointer first (`Fwd.notStoredB`). -/
+/-- `a ∉ vsSL` by the read's numbers, its pointer first (`ForwardEval.notStoredB`). -/
 instance (priority := high) instDecidableNotMemVsSL (a : Atom) : Decidable (a ∉ vsSL) :=
   decidable_of_iff _ (notStoredB_iff vsSL_ptrs a)
 
@@ -62,7 +62,7 @@ theorem vs_chk' : chk 6 vsEvL = some 2020 := by decide +kernel
 
 /-- **The honest valuation** of `verify_sub`. -/
 noncomputable def vsσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
-  B1.Val.ofArgs (ev rd w args vsEvL)
+  Functions.Val.ofArgs (ev rd w args vsEvL)
 
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
@@ -142,4 +142,4 @@ theorem vs_w (hl : args.length = 6) {a : ℕ} (ha : a ∈ vsWVars) : vsσ rd w a
 end
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

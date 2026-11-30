@@ -19,7 +19,7 @@ the `2^k` coefficients from `2^k·m` (`getD_nvTree`), one level folding the pair
 (`getD_nvPair`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters
 
@@ -83,4 +83,4 @@ theorem novelSum_eq (hs : List E) (ws : ℕ → E) (n nbits : ℕ) :
   simp only [Nat.mul_zero, Nat.zero_add]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

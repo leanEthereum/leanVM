@@ -33,11 +33,11 @@ call's argument.
 * `glc_complete`: eight rounds at every `y < m` give the loop from `1` below `g^m`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1
+open LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -306,4 +306,4 @@ theorem glc_complete {rd : Reader} {p o : ℕ} (hp : p < 4) (ho : o < 2) {head q
   rw [← pow_mul, ← pow_mul, mul_comm y 7, mul_comm y 8]; exact this
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

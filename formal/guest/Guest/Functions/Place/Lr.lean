@@ -28,11 +28,11 @@ coefficients at `hs`, all where `RegPtrs` says), the helper relates `[positions,
 to the chains' ends. `level_residual_completeAt_Spec`: every entry of `lrTable`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -66,14 +66,14 @@ def level_residual_completeAt_Spec : Prop :=
     11 ≤ κ → ∀ e ∈ lrTable, LrAtD fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -107,4 +107,4 @@ theorem LrAtO.q {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name
     LrAtOq fs cert κ name cols nhs hbits q Bd := h q h1 h2
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

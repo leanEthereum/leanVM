@@ -300,11 +300,11 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
   `Semantics.addressIndex?` (the address index by `Classical.choose`, the specification's), nor
   `MemoryImage.read` or `LeanIsaProgram.fetch`, which use it: the memory and the bytecode are read
   through the sorted tables of their addresses (`Located.readTable`, `Extraction.Fast.gLogTable`),
-  and B1's exponent of a power of `g` by a search (`B1.Main.indexSearch`).
+  and the function level's exponent of a power of `g` by a search (`Functions.Main.indexSearch`).
 * **Positive controls.** The traversal reaches the replay through the extractor's address tables
   (`Located.statesTable`, `Extraction.Fast.stepTable`, the machine's step `Semantics.executeWith`),
   the entries' table (`Located.entryTable`), the decided precondition `Located.preTest`, and
-  B1-d's child proof `VerifySub.piOfW`, not the replay through the hash-map index
+  the function level's child proof `VerifySub.piOfW`, not the replay through the hash-map index
   (`Located.statesIn`, `Extraction.powIndex`), which the proofs use; and it flags a definition that does choose (`Semantics.addressIndex?`, the
   address index by `Classical.choose`, which `decode` does not use).
 * **No verifier.** No definition `decode` unfolds to mentions a signature scheme's verifier, the
@@ -373,7 +373,7 @@ run_meta do
 #guard_msgs in
 run_meta do
   let (seen, _) ← traverse ``LeanVM.Guest.End.decode classical.contains
-  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.B1.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
+  logInfo s!"statesTable: {seen.contains ``LeanVM.Guest.Located.statesTable}, stepTable: {seen.contains ``LeanVM.Extraction.Fast.stepTable}, executeWith: {seen.contains ``LeanVM.Semantics.executeWith}, entryTable: {seen.contains ``LeanVM.Guest.Located.entryTable}, preTest: {seen.contains ``LeanVM.Guest.Located.preTest}, piOfW: {seen.contains ``LeanVM.Guest.Functions.VerifySub.piOfW}, powIndex: {seen.contains ``LeanVM.Extraction.powIndex}, statesIn: {seen.contains ``LeanVM.Guest.Located.statesIn}"
 
 /-- info: [LeanVM.Semantics.addressIndex? uses Classical.choose] -/
 #guard_msgs in
@@ -402,7 +402,7 @@ section
 
 The guest's soundness theorems for the deployed bytecode (`Guest.EndFinal`, and in the
 random-permutation model `Guest.EndRpm`) and the pieces
-they rest on, B2 from the kernel-checked certificates (`Guest.EndSound`) and B1's
+they rest on, the bytecode level from the kernel-checked certificates (`Guest.EndSound`) and the function level's
 statements, rest on Lean's three standard axioms only.
 -/
 
@@ -416,13 +416,13 @@ open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
 #guard_msgs in
 #print axioms LeanVM.Guest.End.vsKnown_proved
 
-/-- info: 'LeanVM.Guest.End.b2SoundL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.End.bytecodeSoundL' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.End.b2SoundL
+#print axioms LeanVM.Guest.End.bytecodeSoundL
 
-/-- info: 'LeanVM.Guest.B1.VerifySub.verify_sub_sound_w' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Functions.VerifySub.verify_sub_sound_w' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms LeanVM.Guest.B1.VerifySub.verify_sub_sound_w
+#print axioms LeanVM.Guest.Functions.VerifySub.verify_sub_sound_w
 
 /-- info: 'LeanVM.Guest.End.aggregate_knowledge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -441,17 +441,17 @@ example : MemoryAggregateSound guestProgram decode transcriptExtractor := aggreg
 /-- The decoder reads the seed and the statement off `main`'s frame, through the index of the
 memory's addresses (on fewer than `2^64` words, the memory's own reads). -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).seed = B1.Main.decSeed (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
+    (decode L).seed = Functions.Main.decSeed (Check.valG L 1 (certOf 1)) := by rw [decode_eq hκ]
 
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).statement = B1.Main.decStmt (Check.valG L 1 (certOf 1)) L.read := by
+    (decode L).statement = Functions.Main.decStmt (Check.valG L 1 (certOf 1)) L.read := by
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
 at, each child's proof by `VerifySub.vsPiOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    (decode L).witness = B1.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
-      B1.VerifySub.vsPiOf := by
+    (decode L).witness = Functions.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
+      Functions.VerifySub.vsPiOf := by
   rw [decode_eq hκ]
 
 end
@@ -677,7 +677,7 @@ section
 -/
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
+open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Functions
 
 /-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -718,10 +718,10 @@ open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash Lea
 /-! ## The decoder reads `main`'s frame -/
 
 example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).seed = B1.Main.decSeed (valG L 1 (certOf 1)) := rfl
+    (decodeWith W L).seed = Functions.Main.decSeed (valG L 1 (certOf 1)) := rfl
 
 example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
-    (decodeWith W L).statement = B1.Main.decStmt (valG L 1 (certOf 1)) L.read := rfl
+    (decodeWith W L).statement = Functions.Main.decStmt (valG L 1 (certOf 1)) L.read := rfl
 
 example (W : Val → Reader → FrameMap → NodeWitness) {κ : ℕ} (L : MemoryImage κ) :
     (decodeWith W L).witness = W (valG L 1 (certOf 1)) L.read (Located.frameV L) := rfl
@@ -1077,7 +1077,7 @@ digits do not sum to `128`, and its completeness contract's hypotheses are satis
 
 namespace LeanVMTests.Guest.RefLink
 
-open LeanVM.Guest LeanVM.Guest.B1 LeanVM.Guest.Ref
+open LeanVM.Guest LeanVM.Guest.Functions LeanVM.Guest.Ref
 
 /-- `verify_merkle_cap__L2`, the function the mutants are checked against. -/
 noncomputable abbrev f := Fn.«verify_merkle_cap__L2».core
@@ -1361,7 +1361,7 @@ end Sponge
 
 namespace SpWots
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions.Sig
 open LeanVM.Protocol.Verifier
 
 example (rd : Reader) : ¬ MeaningSpWots rd [] [] := by

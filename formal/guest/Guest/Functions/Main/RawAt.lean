@@ -43,13 +43,13 @@ cover word and the claim's four words (`l2_loads`, by `Lift.xSeg_leafOk` for the
 call the next iteration (`l2_relIn_of_body`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (LowDef CompleteAtD Returns)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (LowDef CompleteAtD Returns)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 
 @[expose] public section
 
@@ -99,7 +99,7 @@ theorem gen4 (s : ℕ) : gen ^ s * gen ^ s * (gen ^ s * gen ^ s) = gen ^ (4 * s)
 
 theorem low_read {rd : Reader} (hl : LowDef 23 rd) {e : ℕ} (he : e < 2 ^ 23) :
     LoadHolds rd (gen ^ e) 0 ((rd (addressOfIndex e)).getD 0) := by
-  rw [gen_pow_eq_ofK]; exact B1.loadHolds_low hl he
+  rw [gen_pow_eq_ofK]; exact Functions.loadHolds_low hl he
 
 theorem guard_taken {i n : ℕ} (hn : n < 2 ^ 34) (hi : i + 1 ≤ n) :
     decide (gen ^ i * word 2 0 + gen ^ n ≠ 0) = decide (i + 1 ≠ n) := by
@@ -423,8 +423,8 @@ theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
             Nat.add_zero]
           exact D.cover rd hl hL j (by omega)
         · rw [word_gen, gen_pow_mul_gen]; exact gen_pow_add_isInK _ _
-      · rw [B1.loadAddrs_straight σ _ l4Pre_straight,
-          show l4Pre.filterMap B1.Stmt.loadS = [(.n (val% «main_loop3» "s2#1"), 0)] from rfl] at hA
+      · rw [Functions.loadAddrs_straight σ _ l4Pre_straight,
+          show l4Pre.filterMap Functions.Stmt.loadS = [(.n (val% «main_loop3» "s2#1"), 0)] from rfl] at hA
         simp only [List.map_cons, List.map_nil, List.mem_singleton] at hA
         subst hA
         refine ⟨cv + (X + s), ?_, D.regCover j (by omega)⟩
@@ -459,4 +459,4 @@ theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
   exact key (nrs - j - 1) j (by omega)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

@@ -10,9 +10,9 @@ module
 public import Guest.Functions.Place.ArmExactDef
 public import Guest.Functions.Place.ArmMuteDef
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -47,4 +47,4 @@ theorem armOk10 :
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

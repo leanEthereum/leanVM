@@ -18,11 +18,11 @@ public import Guest.Data.NameStrings
 `MainPops`: the entries of the callees that pop any; `MainPreds.withPops p q`: `p`'s predicates (none on the static loops) with the trees popping `q`'s entries, the children's loop's stream by stream (`verify_sub`'s are known so).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTBR KidsDTBR Returns)
+open LeanVM.Guest.Functions (LowDef DisjL Within CompleteAtDTBR KidsDTBR Returns)
 
 @[expose] public section
 
@@ -71,10 +71,10 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (seed : Dige
 structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop where
   clx : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) p.Px b.Bx
   cls : CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
     [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-    (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
+    (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) p.Ps b.Bs
   l1 : (hm fs fp seed s w).nxd ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «main_loop0» (hLmain fs fp seed s w)
       [1, gen ^ (hm fs fp seed s w).nxd, (hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx] (Returns []) p.P0
@@ -117,7 +117,7 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) p.Pst
+      (hm fs fp seed s w).a417] (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sdg)) p.Pst
     (SB fn_idx% «statement_digest»)
 
 variable {fs cert fp seed s w}
@@ -160,11 +160,11 @@ memory. -/
 theorem main_honest_relAtInTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
     (hT : MainGoalsTBR fs cert fp seed s w SB SK p b) :
-    ∃ (n : ℕ) (L : B1.Main.Layout),
+    ∃ (n : ℕ) (L : Functions.Main.Layout),
       n ≤ mainBH fs SB SK (hData seed s w) (hm fs fp seed s w) (hLmain fs fp seed s w) b ∧
       Within L fp n ∧ (∀ q ∈ L, fp + fs fn_idx% «main» ≤ q.1) ∧ DisjL L ∧
       (∀ q ∈ hLmain fs fp seed s w, q ∈ L) ∧
-      ∀ rd, LowDef 23 rd → B1.Main.MemL rd L →
+      ∀ rd, LowDef 23 rd → Functions.Main.MemL rd L →
         LoadHolds rd 1 0 (digestHalves (statementDigest seed s)).1 →
         LoadHolds rd gen 0 (digestHalves (statementDigest seed s)).2 →
         RelAtInT coreProgram fs cert rd (fun i => i < 2) (fun _ => False) fp n fn_idx% «main» [] []
@@ -177,4 +177,4 @@ theorem main_honest_relAtInTBR {SB SK : FnId → ℕ} {p : MainPredsR} {b : Main
     (fun rd hM h0 h1 => hMainMem (log2_of_length hbl) hr (freshShaped_of hbl hr) hl fs fp rd hM h0 h1)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

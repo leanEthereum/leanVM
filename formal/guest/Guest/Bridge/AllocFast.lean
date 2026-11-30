@@ -77,7 +77,7 @@ noncomputable def bufJumpJ (X : AlignCtx) (bs : List (ℕ × Prover.Exec.Hint)) 
   !(bs.any fun q ↦ decide (i < q.1)) || bufJumpOk X bs i oc od of
 
 /-- **`curCode` over the code's jumps listed once**, each frame hint with its next jump. -/
-noncomputable def curCodeJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : List OffsetInstruction)
+noncomputable def curCodeJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   d.2.2.all (fun p ↦ p.2.all (addrOk X fs loop)) &&
   let js := jumpsFrom 0 code
@@ -91,14 +91,14 @@ noncomputable def curCodeJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plum
     P.sites.all (fun s ↦ !pendJ frJ (s.r - X.entry))
 
 /-- `armTgtsOk` over the frame hints with their next jumps. -/
-noncomputable def armTgtsJ (X : AlignCtx) (P : B2C.Plumb) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (x : V) (n : ℕ) :
+noncomputable def armTgtsJ (X : AlignCtx) (P : BytecodeLevel.Plumb) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (x : V) (n : ℕ) :
     Bool :=
   (armsOf P).all fun a ↦ !(Nat.beq a.2.1 x.idx) || (List.range n).all fun k ↦ match getF X.jt (a.2.2 + k) with
     | some t => !pendJ frJ (t - X.entry)
     | none => true
 
 /-- **`curBody` over the code's jumps listed once**, each frame hint with its next jump. -/
-noncomputable def curBodyJ (X : AlignCtx) (P : B2C.Plumb) (body : List Stmt) (code : List OffsetInstruction)
+noncomputable def curBodyJ (X : AlignCtx) (P : BytecodeLevel.Plumb) (body : List Stmt) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   let js := jumpsFrom 0 code
   Exec.listSeq (allocHints d) fun hs ↦
@@ -106,7 +106,7 @@ noncomputable def curBodyJ (X : AlignCtx) (P : B2C.Plumb) (body : List Stmt) (co
   decide (cntL body ≤ (hs.filter fun q ↦ isBuf X q.2).length) && (frJ.isEmpty || blockM (armTgtsJ X P frJ) body)
 
 /-- `allocRest` with `curCodeJ`. -/
-noncomputable def allocRestJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
+noncomputable def allocRestJ (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   pairsA X fs (topAllocs body) (((allocHints d).filter fun q ↦ isBuf X q.2).map (·.2)) && curCodeJ X fs loop P code d
 
@@ -198,7 +198,7 @@ private theorem frameOk_eq_frameOkJ (code : List OffsetInstruction) (a : ℕ) (h
   rcases jumpAt (jumpsFrom 0 code) a with _ | ⟨_, oc, od, q⟩ <;> cases allocPtr h <;> rfl
 
 /-- **`curCodeJ` is `curCode`.** -/
-theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : List OffsetInstruction)
+theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : BytecodeLevel.Plumb) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : curCode X fs loop P code d = curCodeJ X fs loop P code d := by
   simp only [curCode, curCodeJ, Exec.listSeq_eq, ← nextJump_eq_nextJ]
   have hpend : ∀ (fr : List (ℕ × Prover.Exec.Hint)) off,
@@ -224,7 +224,7 @@ theorem curCode_eq_curCodeJ (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (code : Lis
   simp [frameOk_eq_frameOkJ, hpend, List.all_map, Function.comp_def]
 
 /-- **`curBody` from the check over the code's jumps.** -/
-theorem curBody_of_fast {P : B2C.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+theorem curBody_of_fast {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : curBodyJ X P body code d = true) :
     curBody X P body code d = true := by
   rw [← h]
@@ -240,7 +240,7 @@ theorem curBody_of_fast {P : B2C.Plumb} {body : List Stmt} {code : List OffsetIn
   rw [this]
 
 /-- **`allocRest` from the check over the code's jumps.** -/
-theorem allocRest_of_fast {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body : List Stmt} {code : List OffsetInstruction}
+theorem allocRest_of_fast {fs : ℕ} {loop : Bool} {P : BytecodeLevel.Plumb} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : allocRestJ X fs loop P body code d = true) :
     allocRest X fs loop P body code d = true := by
   rwa [allocRest, curCode_eq_curCodeJ]

@@ -20,7 +20,7 @@ honest memory puts there (`FrameHolds`), each value the path names is at its cel
 the path holds on its cells.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec
 open LeanVM.Guest.Check LeanVM.Guest.Memory
@@ -327,4 +327,4 @@ theorem locC_holds (hF : FrameHolds L j fp σ es vs kfps hdr) (hl : LocOk j loc)
 end Frame
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

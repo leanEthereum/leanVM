@@ -16,7 +16,7 @@ record (`KR_CAP = 16` apart: the capacity, the cursor and the claim) at `x` and 
 which the pack rounds' loops read and write.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -30,4 +30,4 @@ def InR (R : ℕ → Prop) (p : E) (k : ℕ) : Prop :=
 def roundRecOffs : List ℕ := [0, 11, 22, 33, 44, 55, 66, 1, 12, 23, 34, 45, 56, 67]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

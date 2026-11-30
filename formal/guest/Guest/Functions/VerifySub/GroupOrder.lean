@@ -18,9 +18,9 @@ public import Guest.Functions.Tables.GroupCert
 * `runHeads_sortOff`: the run heads of the entries' groups, sorted by offset, are the groups' `stackOffsets` order.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -235,4 +235,4 @@ theorem runHeads_sortOff (c : ℕ) (grp f : ℕ → ℕ) (hst0 : st 0 = 0) (hstm
 end
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

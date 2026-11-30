@@ -21,10 +21,10 @@ for the others. `everyAll_exact`: a function passing `exactFree` is exact on eve
 with its pops and its valuation's `Q`, the form a leaf supplies exactness in.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -87,4 +87,4 @@ theorem completeAt_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : c
     · exact ⟨i, hi, Or.inr (Or.inl h)⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.FramesP
 
-  The witness convention of B1 (G6's decision, 2026-10-23) for any program: a call relation that
+  The witness convention of the function level (G6's decision, 2026-10-23) for any program: a call relation that
   unfolds at the valuations a frame map names. No guest data.
 -/
 
@@ -17,7 +17,7 @@ A **frame map** `V : FrameMap` names, for every call `f args rets`, a valuation 
 own calls in `C`. `Frames.lean` states them at `coreProgram`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -36,4 +36,4 @@ def UnfoldsVP (P : Program) (rd : Reader) (C : CallRel) (V : FrameMap) : Prop :=
 open Classical in
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

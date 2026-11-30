@@ -30,15 +30,15 @@ Blob `i`'s region at `g^bb` (`regionCells syms z i`); the weights at `g^bw` (`wt
 * `cellL_pops`: such a loop pops its cells' symbols in order.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1 (CompleteAtDTB Returns)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append iterK)
+open LeanVM.Guest.Functions (CompleteAtDTB Returns)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append iterK)
 
 @[expose] public section
 
@@ -184,8 +184,8 @@ theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ →
       exact relAtInT_dmono hc fun _ h => h.elim)
     (fun j hj => Or.inl hj)
     (fun A hA => by
-      rw [B1.loadAddrs_straight σ _ cellLP_straight,
-        show cellLP.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_blob_loop0» "d0~3"), 0), (.n (val% «da_verify_blob_loop0» "chain"), 512), (.n (val% «da_verify_blob_loop0» "chain"), 513), (.n (val% «da_verify_blob_loop0» "leaf"), 0), (.n (val% «da_verify_blob_loop0» "leaf"), 1)]
+      rw [Functions.loadAddrs_straight σ _ cellLP_straight,
+        show cellLP.filterMap Functions.Stmt.loadS = [(.n (val% «da_verify_blob_loop0» "d0~3"), 0), (.n (val% «da_verify_blob_loop0» "chain"), 512), (.n (val% «da_verify_blob_loop0» "chain"), 513), (.n (val% «da_verify_blob_loop0» "leaf"), 0), (.n (val% «da_verify_blob_loop0» "leaf"), 1)]
           from rfl] at hA
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hA
       rcases hA with rfl | rfl | rfl | rfl | rfl
@@ -276,4 +276,4 @@ theorem cellL_pops {rd : Reader} {i : ℕ} {syms : ℕ → ℕ → List E} (hsl 
         rw [cellL_pops hsl n (k + 1) kt _ _ (by omega) (tt (by simp [hlast])) vt]
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

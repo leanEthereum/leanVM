@@ -34,7 +34,7 @@ The reference function is not trusted: the link (`Functions/Sig/SpWotsLinks*.lea
 function to it, and `spWotsRef_sem` ties it to the meaning.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -378,4 +378,4 @@ def spWotsVerified : Verified Unit SpName :=
   ⟨fun _ ↦ spWotsRef, fun _ ↦ MeaningSpWots, fun _ rd ↦ spWotsRef_sem (rd := rd)⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.KeccakGkr.StepCores
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
 @[expose] public section
 
@@ -17,4 +17,4 @@ evaluation, which computes the body's stores once. -/
 theorem step_ker : ∀ s < 12, stepKer s (stepB s) := by decide +kernel
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

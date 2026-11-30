@@ -10,7 +10,7 @@ module
 
 public import Guest.Functions.Digest.ClaimListDefs
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -27,4 +27,4 @@ set_option maxRecDepth 100000 in
 theorem bigWin_7 : bigWin 7 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

@@ -20,7 +20,7 @@ start's `0`, the odd first query (its point, its window pointer, the query `D`, 
 (`OqStartOk`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -241,4 +241,4 @@ theorem oqMain_at {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {odd cd : ℕ} (ho
     · exact t2
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

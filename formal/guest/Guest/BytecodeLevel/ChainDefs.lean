@@ -13,7 +13,7 @@ public import Guest.BytecodeLevel.ShareDefs
 public import Guest.Memory.Fresh
 public import Guest.BytecodeLevel.ChainCheck
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Check LeanVM.Guest.Exec
@@ -65,4 +65,4 @@ theorem chainOk_of_nil {j : ℕ} (h : (plumbOf j).chains.isEmpty = true) : Chain
   · simp [chainWin, chainWinF, natSeq_eq, h']
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

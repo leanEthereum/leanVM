@@ -18,7 +18,7 @@ public import Guest.Functions.Whir.CHonest
 `helperBounds`: frames below `2^32`, the helpers within the words bounds of their trees (`Arm.HelperBounds`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -31,4 +31,4 @@ theorem helperBounds (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) 
     level_queries_completeAtBP fs cert κ hfs, level_residual_completeAtB fs cert κ hfs⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -26,10 +26,10 @@ public import Guest.Memory.Size
 * `CompleteAtE … n`: complete by a tree of exactly `n` words (`toB`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -90,4 +90,4 @@ theorem CompleteAtB.toO {Lin : Layout} {args : List E} {Out : List E → Layout 
     ⟨n, Lown, rets, Lout, ho, hw, hd, fun _ h ↦ by cases h; exact hn, hr⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -28,7 +28,7 @@ public import Snark.Piop.Field
   depth and one at an odd depth, then `gkrPairs`, steps of two levels appended one at a time.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -240,4 +240,4 @@ theorem gkrLayers_odd (k : ℕ) (s : GkrState) :
     rw [show 2 * k + 1 + 1 = 2 * (k + 1) by omega, gkrLayers_pairs]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

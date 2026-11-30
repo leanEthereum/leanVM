@@ -31,14 +31,14 @@ public import Guest.Data.NameStrings
 * `daPops_sameStreams`: those are `daHints`', stream by stream (blob by blob, `daSymPops`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Returns flatCalls)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Returns flatCalls)
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
@@ -183,4 +183,4 @@ theorem daPops_sameStreams (c : LeanVM.Node.DaClaim) (w : LeanVM.Da.MatrixWitnes
     (b := [("da_challenge", [c.membershipChallenge])]) (by simp)).append (SameStreams.refl _)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

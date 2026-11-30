@@ -21,10 +21,10 @@ before it; `kidsAt ks prev outs`: the callees on the results `outs`.
 buffers the earlier callees return (`RegionsOk`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -198,4 +198,4 @@ theorem callsMatch_kidsAt {σ : Val} : ∀ (cs : List Call) (ks : List KidD)
   | _ :: _, _ :: _, _, [], _, h2, _ => absurd h2 (by simp)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

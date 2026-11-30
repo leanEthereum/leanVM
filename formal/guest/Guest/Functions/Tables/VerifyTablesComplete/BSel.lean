@@ -32,10 +32,10 @@ the `digitsExp` hint writes them, whose first `⌈d/4⌉` are `nibDigits (selBit
 point, its copy is it, its running sum grows by it. `vtc_fwblock`: the same for a framework block.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -323,4 +323,4 @@ theorem vtc_fwblock (hl : args.length = 21) {w b kv pos : ℕ} {prev : Option �
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

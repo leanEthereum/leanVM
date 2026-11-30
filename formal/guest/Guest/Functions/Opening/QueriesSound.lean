@@ -23,7 +23,7 @@ whose combiners vanishes at `q`, and give the fold's value `foldRow (lanesOf bas
 at the final level it is `novelSum` of the coefficients read at `hs` over `wsChain` at `x`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -151,4 +151,4 @@ theorem oqQuery_sound {C : CallRel} {s : Oq} (hs : s.RowShape) {cd : ℕ} (hcd :
   rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

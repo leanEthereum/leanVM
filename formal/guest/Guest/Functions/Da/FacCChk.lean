@@ -13,9 +13,9 @@ public import Guest.Functions.Tables.FlatAt
 import Guest.ValRef
 import Guest.Data.ValNames.«da_factors__L»
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -38,4 +38,4 @@ set_option maxRecDepth 100000 in
 theorem facCell_cok : facCOk fn% «da_factors__L6_L7_L128» 6 7 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

@@ -23,19 +23,19 @@ public import Guest.Data.NameStrings
 
 The buffers at `b0 = fp + fs f`: the offsets (`offCells Z`, `896` words), then bit `b`'s steps
 (`stepCells Z b`) at `b0 + 896 + 7 b`. `offLoop_rel`: bit `b`'s loop runs to its end on them
-(`off_block`, `wK_two_pow_add`). The body is evaluated (`Fwd.ev`); its loads read `zs`, its stores
+(`off_block`, `wK_two_pow_add`). The body is evaluated (`ForwardEval.ev`); its loads read `zs`, its stores
 find the zeros and the steps. `off_completeAtB`: complete, placed, within its frame, its buffers
 and `offKB fs SK`, its loops' `2^b` iterations each and their runs' phantom frames, returning
 the offsets (`offOut`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv Kid Returns)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv Kid Returns)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
@@ -201,7 +201,7 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
   have hRs : ∀ b < 7, ReadsAt rd (gen ^ (b0 + 896 + 7 * b)) (stepCells Z b) := fun b hb' =>
     reads_of_memL hB (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨b, List.mem_range.mpr hb', rfl⟩))
   let w : ℕ → E := fun i => if i = 1 then gen ^ b0 else gen ^ (b0 + 896 + 7 * ((i - 9) / 27))
-  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w [gen ^ c] offP) := ⟨_, rfl⟩
+  obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd w [gen ^ c] offP) := ⟨_, rfl⟩
   obtain ⟨-, -, hgs⟩ := ev_spec rd w offP [gen ^ c] hchk
   rw [show [gen ^ c].length = 1 from rfl, hS, ← hσ] at hgs
   have hgA : ∀ a, Stmt.atom a ∈ offP → Good rd offStores w σ a := fun a h => hgs (.atom a) h
@@ -344,4 +344,4 @@ theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     · simp [offCallS, Stmt.loadS] at hq
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

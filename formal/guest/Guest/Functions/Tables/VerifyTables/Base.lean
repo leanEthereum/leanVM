@@ -23,7 +23,7 @@ needs off a chunk, by position (`VtH.atom`, `VtH.slice`, …), the kernel checki
 against the chunk: a valuation satisfying every chunk is what `vt_unfold` gives.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -196,4 +196,4 @@ theorem VtH.dispatchAt (h : VtH rd σ) (n : ℕ) (x : V) (fs : List FnId)
 end Read
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

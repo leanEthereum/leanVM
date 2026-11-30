@@ -18,7 +18,7 @@ public import Guest.Functions.Sig.SeqComplete
 * `kBlocks_complete`, `kMsg_complete`: the message completes.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -498,4 +498,4 @@ theorem kMsg_complete {pad : Nat} {cells : List KC} {len : Nat} {tailRun : Bool}
     b2 (fun s hs => by simp at hs) (fun _ h => htr h)).1
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

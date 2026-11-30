@@ -31,13 +31,13 @@ public import Guest.Functions.Eq.FoldFinal
 `whirOpen μ r target` (the stacked WHIR opening up to its terminal check, `verifyWhir_split`), and
 it returns the terminal's claim, point, glued weight and residual. From the size's core IR
 (`osData_all`), its body at the rate's levels (`osBody_rate`), its checked facts at the rate
-(`candB_all`), its semantic facts (`vanish_allR`, `hsScale_mid`, `hsScale_final`), B1-a's
+(`candB_all`), its semantic facts (`vanish_allR`, `hsScale_mid`, `hsScale_final`), the `Functions/Bits/` family's
 callees, the helpers' tables and `open_generic`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -120,4 +120,4 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
     hp hh
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

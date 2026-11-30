@@ -27,9 +27,9 @@ the heights below `31`; `vtWeightB ω Ww op`, its tree's weight bound. `VtWordsC
 them.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -85,4 +85,4 @@ noncomputable def vtWeightB {ω : Opcode → FnId → ℕ} (Ww : VtWeights ω) (
   ω op fn_idx% «verify_tables» + (vtBs (Ww.Kvw op) (Ww.Wss op) (32 * Ww.Kw10 op)).sum
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

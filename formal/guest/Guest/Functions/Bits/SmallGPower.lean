@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.SmallGPower
 
-  B1 for `assert_small_g_power`: a g-power with an exponent below `2^36`, by nine hinted nibbles.
+  The function level for `assert_small_g_power`: a g-power with an exponent below `2^36`, by nine hinted nibbles.
 -/
 
 module
@@ -32,7 +32,7 @@ the running product `asgAcc j`), the check, and its honest valuation (`asg_holds
 `Log2Placed`'s placed completeness walks.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -299,4 +299,4 @@ theorem assert_small_g_power_holds : assert_small_g_power_Spec := by
     simp only [mod_sixteen_succ, pow_zero, Nat.mod_one, zero_add]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

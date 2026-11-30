@@ -1,7 +1,7 @@
 /-
   Guest.Functions.FiatShamir.SqueezePoint
 
-  B1 for `squeeze_point_from`: a run of challenges after a given first, nothing waiting.
+  The function level for `squeeze_point_from`: a run of challenges after a given first, nothing waiting.
 -/
 
 module
@@ -26,7 +26,7 @@ the first), stored at `point[x + 1]`.
 `sq_sound`, `sq_complete`: the run is `Fs.squeezeN` (`sqSt`, the sponge after `x` squeezes).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -413,4 +413,4 @@ theorem squeeze_point_from_holds : squeeze_point_from_Spec := by
   exact ⟨spf_sound _ (by omega) hf hp hb rd args rets, spf_complete _ (by omega) hf hp hb rd args rets⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

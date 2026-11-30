@@ -21,11 +21,11 @@ buffers and caller's words some memory holds, the placed tree's words are at mos
 (`relAtIn_le`); on any other, its frame and buffers alone, the relation vacuous.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -155,4 +155,4 @@ theorem level_residual_completeAtB (fs : FnId → ℕ) (cert : FnId → V → �
       fun rd hl hL ↦ absurd ⟨rd, hl, by simpa using hL⟩ hex⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -26,11 +26,11 @@ group's block offsets. `vtS_sort`: statements `0 ..< s15.u0.s1#0` hold and every
 offset is its side's `stackOffsets` offset.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open Finset (range)
 
 @[expose] public section
@@ -387,4 +387,4 @@ theorem side_ok (hl : args.length = 21) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : â
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

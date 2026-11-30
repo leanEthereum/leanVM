@@ -20,7 +20,7 @@ in `cprod`), `verify_tables_loop0` holds from `1` below `g^n`. An iteration's bo
 inlined, holds at any depth reaching the next iteration (`l10_body`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -49,8 +49,8 @@ theorem l10_body {rd : Reader} {N rounds tabs rkb cprod x : E} (e : ℕ)
     List.cons.injEq] at hm
   obtain ⟨a0, m0, a1, m1, a2, m2, a3, m3, a4, m4, c0, r0, c2, r2, c3, r3, n7, n8, n9, n10, n11,
     rfl, rfl, rfl⟩ := hm
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]
-  vc [B1.word_gen, keccakF_cells, word_zero, word_one, word_eight]
+  rw [Functions.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]
+  vc [Functions.word_gen, keccakF_cells, word_zero, word_one, word_eight]
   simp only [show x * x * x * (x * x * x) * x = x ^ 7 by ring]
   exact ⟨cur, l5, claim, l6, a0, m0, a1, m1, a2, m2, a3, m3, a4, m4, c0, r0, c2, r2, c3, r3, n7, n8,
     n9, n10, n11, lrk, l12, l13, cp, lc0, lc1, hK, hnext, trivial⟩
@@ -82,4 +82,4 @@ theorem l10_complete {rd : Reader} {rounds tabs rkb cprod : E} {n : ℕ} (hn0 : 
   exact ⟨_, this⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

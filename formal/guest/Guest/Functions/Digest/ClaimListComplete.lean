@@ -22,11 +22,11 @@ the sponge state after each frame (`136` claims, then `17`) at `chain · g^(13t)
 `guard_complete` runs.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -138,4 +138,4 @@ theorem cl_grpBlocks {chain entries : E} {n : ℕ} {cells : List E} (hl : cells.
 theorem cl_param (σ : Val) : (Fn.params fn% «claim_list_digest»).map σ = [σ (.n (val% «claim_list_digest» "entries_ptr")), σ (.n (val% «claim_list_digest» "n_g"))] := rfl
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

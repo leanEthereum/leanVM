@@ -11,7 +11,7 @@ public import Snark.Cost.Efficient
 functions the bodies its spec needs (`extractLC.costDeps`).
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost
 
@@ -26,4 +26,4 @@ public section
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

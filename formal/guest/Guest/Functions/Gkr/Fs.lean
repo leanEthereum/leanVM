@@ -3,7 +3,7 @@
 
   The guest's Fiat-Shamir sponge as it carries it, the Spec's programs run on it, and the
   templates of the inline Fiat-Shamir helpers, for the bus and the tables: `Functions/Common`
-  and `Functions/FiatShamir/Templates`, with the local B1 machinery of these families.
+  and `Functions/FiatShamir/Templates`, with the local function-level machinery of these families.
 -/
 
 module

@@ -26,7 +26,7 @@ public import Guest.CoreIds
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 

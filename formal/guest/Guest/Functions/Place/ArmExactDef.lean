@@ -29,9 +29,9 @@ public import Guest.Data.NameStrings
   `Every` exact is exact at every node.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -213,4 +213,4 @@ theorem armExact_every (hR : ExRootsOk) {name : FnId} {j : ℕ} (h : armExactOk 
   · exact every_exact_of_free hfree htv hn rd
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

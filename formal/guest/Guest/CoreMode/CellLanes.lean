@@ -1,7 +1,7 @@
 /-
   Guest.CoreMode.CellLanes
 
-  A function's values' cells (`B2C.cellJ`) as a lane vector the generator writes, checked against the certificate's
+  A function's values' cells (`BytecodeLevel.cellJ`) as a lane vector the generator writes, checked against the certificate's
   cells in one streamed pass (`Packed.lanesEq`): a pointer's or a returned value's cell is then one shift of a literal.
 -/
 
@@ -13,7 +13,7 @@ public import Guest.Packed.Lanes
 /-!
 # The cells as lanes
 
-Where `L` holds the certificate's cells in lanes of `Bridge.cellBits` (`lanesEq`), `B2C.cellJ j` is `L`'s lane at the
+Where `L` holds the certificate's cells in lanes of `Bridge.cellBits` (`lanesEq`), `BytecodeLevel.cellJ j` is `L`'s lane at the
 value's number (`cellJ_of_lanes`), so the pointers' and returned values' checks with the cells read from `L`
 (`ptrCellAt`, `retCellAt` at `laneCell L`) are `ptrCellB j`, `retCellB j`, and `honL L D j` at its view `D = FnV.of j` gives
 `honB j` (`honB_of_honL`).
@@ -35,7 +35,7 @@ over the cells, then each cell one shift. -/
 public section
 
 theorem cellJ_of_lanes {j L : ℕ} (h : lanesEq Bridge.cellBits (certOf j).locs L = true) :
-    B2C.cellJ j = laneCell L :=
+    BytecodeLevel.cellJ j = laneCell L :=
   funext fun v ↦ lanesEq_getD h v.idx
 
 /-- **The pointers' cells, from the lanes** `L`, which hold them, at the function's view `D`. -/
@@ -59,7 +59,7 @@ theorem selGo_of_keepL {j L : ℕ} {D : FnV} {ps : List V} {B : List Stmt} (S : 
     (h : lanesEq Bridge.cellBits D.locs L = true)
     (hl : selGoK (valCell (laneCell L) D) ps B (keepIn S) [] B = true) : selGo j ps B [] B = true := by
   subst hD
-  show selGoK (valCell (B2C.cellJ j) (FnV.of j)) ps B List.cons [] B = true
+  show selGoK (valCell (BytecodeLevel.cellJ j) (FnV.of j)) ps B List.cons [] B = true
   rw [cellJ_of_lanes h]
   exact selGo_of_up (keepIn_sub S) B [] [] (fun _ h ↦ h) hl
 

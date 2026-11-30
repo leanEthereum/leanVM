@@ -26,22 +26,22 @@ public import Guest.Data.NameStrings
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `17`, `zc_tau_max`'s at `2286`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions
 
 @[expose] public section
 
 /-- The block of `n` statements from `a` of function `j`'s body `l` cannot return and has no witness hint in its subtree. -/
 noncomputable def segOk (j : ℕ) (l : List Stmt) (a n : ℕ) : Bool :=
-  noRetLR ((B2C.dropR l a).take n) && noWitBlock j ((B2C.dropR l a).take n)
+  noRetLR ((BytecodeLevel.dropR l a).take n) && noWitBlock j ((BytecodeLevel.dropR l a).take n)
 
 /-- Statement `a` of `l` is `s`. -/
-noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((B2C.dropR l a).take 1) [s]
+noncomputable def stmtAt (l : List Stmt) (a : ℕ) (s : Stmt) : Bool := stmtsEqb ((BytecodeLevel.dropR l a).take 1) [s]
 
 theorem stmtAt_sound {l : List Stmt} {a : ℕ} {s : Stmt} (h : stmtAt l a s = true) : l[a]? = some s := by
   have e := congrArg (·[0]?) (stmtsEqb_sound h)
-  simpa [B2C.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
+  simpa [BytecodeLevel.dropR_eq, List.getElem?_take, List.getElem?_drop] using e
 
 /-- The `open_stacked` arms. -/
 def vsOpen : List FnId :=
@@ -105,4 +105,4 @@ noncomputable def vtShapeOk : Bool :=
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Digest.MonoDefs
 import Guest.Functions.Common.Find
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Guest.Core
 
@@ -25,4 +25,4 @@ theorem ml_idx : ∀ k < 17, coreProgram.find? (mlNames.getD k 0) = some
   find_run (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

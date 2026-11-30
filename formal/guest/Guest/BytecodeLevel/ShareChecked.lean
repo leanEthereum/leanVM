@@ -16,11 +16,11 @@ public import Guest.CheckWinC
 `ShareChecked j`: function `j`'s core IR and certificate (a `Check.Link`), its completeness data
 and frame size pass `ShareL.shareCheckL` with some certificate of the check. The generated glue
 (`BytecodeLevel/Shared/Fn*`) proves it from the packs' kernel checks (`shareChecked_of_link`) and imports
-only the check's definitions, which `CertFirewall` guards; `B2C.ShareLink` turns it into what the
+only the check's definitions, which `CertFirewall` guards; `BytecodeLevel.ShareLink` turns it into what the
 proofs read, `ShareOk j`.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Check
 
@@ -40,4 +40,4 @@ theorem shareChecked_of_link {j : ℕ} {G : Glob} {f : CompiledFunction} {cf : C
   ⟨G, f, cf, C, main, mc, T, h, hm, hmc, hP ▸ hfs ▸ ok⟩
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

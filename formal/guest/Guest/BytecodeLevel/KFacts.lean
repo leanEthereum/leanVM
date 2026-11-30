@@ -29,7 +29,7 @@ its temporaries' and `dedupC` keeps the first at each cell, a temporary's cell h
 cell, no temporary's being there and the runs' candidates agreeing (`run_kfact`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -192,4 +192,4 @@ theorem kFactsAll : End.KFactsAll fs H C cert := fun hdr T _ ↦
     kfacts_keep_all hdr T⟩
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

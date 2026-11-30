@@ -19,11 +19,11 @@ public import Guest.Data.NameStrings
 `vtEvL`, its range checks' reads `vtAux`, its callees `vtKidS`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -102,4 +102,4 @@ abbrev vtL (Lin : Layout) (sizes : List ℕ) (own : ℕ → List (List E)) (fs :
   flatL fn_idx% «verify_tables» Lin sizes own fs fp
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

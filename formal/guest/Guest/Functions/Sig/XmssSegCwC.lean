@@ -24,7 +24,7 @@ import Guest.Data.ValNames.«main_loop2»
   (`good`) kept.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -232,4 +232,4 @@ theorem sGroupArms_getElem (W : WotsT) {p k : Nat} (hp : p ≤ 14) (hk : k < 4 ^
     rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

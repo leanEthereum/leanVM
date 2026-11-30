@@ -24,11 +24,11 @@ import Guest.Data.ValNames.«main»
   `24` cells.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -168,4 +168,4 @@ theorem fixedOfCells_cells {f : BytecodeClaim} (hl : f.bytecodePoint.length = by
   simp
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

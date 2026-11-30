@@ -25,7 +25,7 @@ the root (`openAllWithHash`).
   `openAll` with nothing left.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
@@ -155,4 +155,4 @@ theorem openPhase_some {root : Digest} {height width : ℕ} {ps : List ℕ} {pha
     · simp at h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -40,9 +40,9 @@ theorem hintsAt_eq_lookup (x : ℕ) : ∀ (l : List (ℕ × List Prover.Exec.Hin
       exact ih
 
 theorem pairJ_of_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
-    ∃ j, B2C.idxOf f = some j ∧ alignA f = fnAl j ∧ Bridge.PairJ j ∧ (coreOf j).body = fn.body ∧ j < nFns := by
-  obtain ⟨j, hj⟩ := B2C.idxOf_of_find hf
-  obtain ⟨i, -, hi, -, hfi, hc, -, -, h1, h2⟩ := B2C.fn_of_idx hj
+    ∃ j, BytecodeLevel.idxOf f = some j ∧ alignA f = fnAl j ∧ Bridge.PairJ j ∧ (coreOf j).body = fn.body ∧ j < nFns := by
+  obtain ⟨j, hj⟩ := BytecodeLevel.idxOf_of_find hf
+  obtain ⟨i, -, hi, -, hfi, hc, -, -, h1, h2⟩ := BytecodeLevel.fn_of_idx hj
   refine ⟨j, hj, alignA_of hj, Bridge.PairChk.pairJ_all j h1 (by have : nFns = fn_count% := rfl; omega), ?_, h2⟩
   rw [hc, ← Option.some.inj (hfi.symm.trans hf)]
 
@@ -64,7 +64,7 @@ theorem hintsAl_alignA : HintsAl alignA := fun f fn hf off hoff ↦ by
   simp only [Bridge.alignPre, Bool.and_eq_true, Nat.beq_eq] at hok
   have he : (adviceOf j).1 = (ctxOf j).entry := hok.1.1.2
   have hlen : (fnOf j).code.length = (fnOf j).instructionCount :=
-    CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (B2C.fnOf_memC hj))
+    CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (BytecodeLevel.fnOf_memC hj))
   change off < (fnOf j).code.length at hoff
   change Mode.hintsAt Data.adviceHints ((ctxOf j).entry + off) = (((adviceOf j).2.2.lookup ((ctxOf j).entry + off)).getD [])
   rw [Mode.adviceHints_eq, Mode.hintsAt_fns Mode.adviceFns_ok (List.mem_of_getElem? ha) (by omega) (by omega),

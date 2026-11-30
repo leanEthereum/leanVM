@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Da.Factors
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
@@ -19,4 +19,4 @@ set_option maxRecDepth 100000 in
 theorem facCell_ok : facOk fn% «da_factors__L6_L7_L128» 6 7 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

@@ -22,9 +22,9 @@ radix-four layers' trees, `KL`; its loop's per iteration, `K8`); `vbgMax fs W`, 
 `32`. `VbgWordsC` proves its completeness within it.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -54,4 +54,4 @@ theorem vbgBound_le_vbgMax {fs : FnId → ℕ} (W : VbgWords fs) {d : ℕ} (hd :
   exact le_lmax (List.mem_map.2 ⟨d, List.mem_range.2 hd, rfl⟩)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

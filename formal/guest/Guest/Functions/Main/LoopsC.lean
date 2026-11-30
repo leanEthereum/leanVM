@@ -30,11 +30,11 @@ statements then apply). `loop_stepC`, `loop_soundC`, `guard_soundC` are `loop_st
 checks and the child proof's check in `C`, the other calls in `coreProgram.Rel`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -408,4 +408,4 @@ theorem l5_stepC {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     rwa [isMul_sound hm56 hat, isMul_sound hm55 hat, h28, hwr, hx] at this
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

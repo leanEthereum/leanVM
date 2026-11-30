@@ -24,10 +24,10 @@ whose relation is its meaning `Pre`, is `CompleteRelRegD … Pre (RegPtrs spec)`
 the caller's words, so `Lift.completeAtD_of_relIn` places it.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Lift (anyAtom)
 
 @[expose] public section
@@ -121,4 +121,4 @@ theorem leafSpecOk_all {names : List (FnId × ℕ)} {spec : ℕ → List (ℕ ×
   leafSpecOk_of (List.all_eq_true.mp h p hp)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

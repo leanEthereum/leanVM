@@ -16,16 +16,16 @@ public import Guest.Functions.Digest.ChildListCRec
 The honest walk over slots `o` (strictly increasing) stands at `mStart o j` before claim `j` (`0`,
 then one past the previous slot) and hints the gap `mGap o j = o j - mStart o j`. `MRec`: claim
 `j < K` (of a frame from claim `s`, slots `o (s + j)`) below `L`, the mark at the region's slot,
-its cells at the table. `mRecs_core`: on a valuation evaluated (`Fwd.Good`) with the gaps hinted,
+its cells at the table. `mRecs_core`: on a valuation evaluated (`ForwardEval.Good`) with the gaps hinted,
 claims evaluated by `mRecW` have their coverage pointer `region · g^(o (s + j) - j)`, their table
 pointer `entries · g^(4 (o (s + j) - j))` and their cells, and their side atoms hold.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -228,4 +228,4 @@ theorem mRecs_core {p0 g0 cov0 ent0 stp K s L : ℕ} {markV : V} {o : ℕ → �
     | _ => simp [mSide] at hs
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

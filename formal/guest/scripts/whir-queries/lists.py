@@ -8,7 +8,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 
-B1 = os.path.join(sys.argv[1], 'Guest', 'Functions')
+FUNCTIONS = os.path.join(sys.argv[1], 'Guest', 'Functions')
 
 
 def replace_list(path, name, items):
@@ -22,11 +22,11 @@ def replace_list(path, name, items):
 
 
 specs = gen.oq_specs()
-replace_list(os.path.join(B1, 'Opening', 'QueriesLoops.lean'), 'openingQueriesLoops',
+replace_list(os.path.join(FUNCTIONS, 'Opening', 'QueriesLoops.lean'), 'openingQueriesLoops',
              ['(fn_idx%% «%s»,\n      fn_idx%% «%s»,\n      %s)' % (gen.stable[d['name']], gen.stable[d['loop']], gen.shape(d))
               for d in specs])
 qws = sorted((tuple(map(int, n[len('decode_query_windows__L'):].split('_L'))), n)
              for n, i in gen.fns.items() if n.startswith('decode_query_windows__L'))
-replace_list(os.path.join(B1, 'Bits', 'QueryWindowsT.lean'), 'queryWindowsShapes',  # sorted as genqwdata's
+replace_list(os.path.join(FUNCTIONS, 'Bits', 'QueryWindowsT.lean'), 'queryWindowsShapes',  # sorted as genqwdata's
              ['(fn_idx%% «%s», %s, %s)' % (gen.stable[n], *n[len('decode_query_windows__L'):].split('_L')) for _, n in qws])
 print(len(specs), len(qws))

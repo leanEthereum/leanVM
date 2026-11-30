@@ -18,7 +18,7 @@ cells fit and agree for any instances (`cellsOk_C`). `fn_of_idx`: a function's i
 core function, frame size and cells.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -308,4 +308,4 @@ theorem cellsOk_C (Is : List Inst) : CellsOk fs C Is where
 end Cells
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

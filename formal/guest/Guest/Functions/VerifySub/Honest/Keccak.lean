@@ -23,9 +23,9 @@ the lanes' complement and `S.kOut`. `ChildSegs.keccak_facts`: the bounds and len
 `verify_keccak`'s completeness (`VkCompleteAtBK`) and the terminal take.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
@@ -245,4 +245,4 @@ theorem keccak_facts (hbl : bytecode.length = 2 ^ 23) :
 end ChildSegs
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

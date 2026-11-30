@@ -24,10 +24,10 @@ admits, every level's rounds its folds, the final polynomial of `2^(μ − A) + 
 descent's worst price, level 0's stack and `2^55` are within `2^max(58, 2μ + 9)`.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Parameters
-open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AgreementSet
 
 public section
 
@@ -136,4 +136,4 @@ theorem transcriptIndexPrice_mono (D N W : ℕ) {L L' : ℕ} (h : L ≤ L') :
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

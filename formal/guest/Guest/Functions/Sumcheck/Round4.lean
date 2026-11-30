@@ -21,7 +21,7 @@ next record, the challenge (cell `0`) and the fold. Its block's condition (`vc`)
 (`round4_eval`). The window table is not read.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -60,4 +60,4 @@ theorem capAt5 {rd : Reader} {p a b c d e : E} {off s : ℕ} :
     true_and, Nat.reduceAdd]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

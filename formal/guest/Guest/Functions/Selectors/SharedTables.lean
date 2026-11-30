@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.SharedTables
 
-  B1 for `shared_selector_tables`: a selector run's nibble tables, the full nibbles by its loop
+  The function level for `shared_selector_tables`: a selector run's nibble tables, the full nibbles by its loop
   `shared_selector_tables_loop0` and the last partial one by `sel_partial_nibble`.
 -/
 
@@ -28,7 +28,7 @@ runs its loop over `x = g^j`, `j < q` (`shared_selector_tables_loop0`: nibble `j
 width `r` to `sel_partial_nibble__L{r}`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -317,4 +317,4 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
     exact ⟨reqs, rgs⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

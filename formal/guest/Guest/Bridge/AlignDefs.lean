@@ -142,8 +142,8 @@ structure AlignCtx where
   extra : List (ℕ × ℕ)
   entry : ℕ
   main : Bool
-  stat : Trie B2C.PC
-  sites : Trie B2C.Site
+  stat : Trie BytecodeLevel.PC
+  sites : Trie BytecodeLevel.Site
   arms : Trie (ℕ × ℕ)
   pows : PowTree
   jt : Trie ℕ
@@ -154,7 +154,7 @@ structure AlignCtx where
   nxt : List ℕ
 
 /-- The table jumps by target cell: a `match`'s, and the chained `match`es' arms' ends'. -/
-def armsOf (p : B2C.Plumb) : List (ℕ × ℕ × ℕ) :=
+def armsOf (p : BytecodeLevel.Plumb) : List (ℕ × ℕ × ℕ) :=
   p.arms.map (fun a ↦ (a.2.1, a.1, a.2.2)) ++
     p.chains.flatMap fun ch ↦ ch.2.2.1.map fun t ↦ (t, ch.2.2.2.1, ch.2.2.2.2)
 
@@ -162,7 +162,7 @@ def armsOf (p : B2C.Plumb) : List (ℕ × ℕ × ℕ) :=
 it is `main`, plumbing, callees with their entries and length, with the program's powers of `g` and
 jump table. -/
 noncomputable def AlignCtx.ofData (locs : List ℕ) (extra : List (ℕ × ℕ)) (entry : ℕ) (main : Bool)
-    (p : B2C.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
+    (p : BytecodeLevel.Plumb) (pows : PowTree) (jt : Trie ℕ) (ents : List (FnId × ℕ)) (halt len : ℕ) : AlignCtx :=
   ⟨buildT 32 (packGoK locs 0 0), locOkK locs, extra, entry, main, trieOf p.stat,
     trieOf (p.sites.map fun s ↦ (s.q, s)), trieOf (armsOf p), pows, jt, trieOf (ents.map fun e ↦ (e.2, e.1)),
     halt, len, 1048576, p.nxt⟩
@@ -185,7 +185,7 @@ noncomputable def locAt (i : ℕ) : ℕ :=
     | none => 0)
 
 /-- The fixed word of cell `o`. -/
-noncomputable def statOf (o : ℕ) : Option B2C.PC := getF X.stat o
+noncomputable def statOf (o : ℕ) : Option BytecodeLevel.PC := getF X.stat o
 
 /-- Cell `o` holds the constant `0`. -/
 noncomputable def zeroAt (o : ℕ) : Bool := match X.statOf o with
@@ -215,7 +215,7 @@ noncomputable def nextAt (o : ℕ) : Bool := match X.statOf o with
   | none => X.nxt.any (Nat.beq o)
 
 /-- The call site of callee frame cell `q`, by its values. -/
-noncomputable def siteAt (q : ℕ) (args rets : List V) : Option B2C.Site := match getF X.sites q with
+noncomputable def siteAt (q : ℕ) (args rets : List V) : Option BytecodeLevel.Site := match getF X.sites q with
   | some s => bif s.args == args.map (·.idx) && s.rets == rets.map (·.idx) then some s else none
   | none => none
 

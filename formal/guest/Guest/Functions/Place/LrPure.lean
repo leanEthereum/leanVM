@@ -17,7 +17,7 @@ are atoms that place nothing; a loop adds its tail, a conditional call of itself
 pure in themselves (`lrLoop1_pure`, `lrLoop2_pure`) at every row, by structure.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -95,4 +95,4 @@ theorem lrLoop2_pure (cols nhs hbits : ℕ) (name : FnId) :
   simp [lrLoop2Body, resLoop2Body, Stmt.pure, atomUnplaced, osResQuery_pure, osLoopTail_pure]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -24,9 +24,9 @@ and the count side's `S c`:
   `vtSideVal` of the table's selectors and baked terms.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (refSide refSide_eq refSideC sideSizes sideSels blockSel
   blockVal padSum accFold accFold_spec accumulateSide_fst accumulateSide_snd)
@@ -245,4 +245,4 @@ theorem vt_forms (hbc : bc.length = 2 ^ 23) (weights : List E) (β : E) (p memor
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

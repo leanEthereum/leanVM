@@ -18,7 +18,7 @@ values' definition); `oqLeaf_digest`: its digest cells are then `digestHalves (m
 row)` (`oqLeaf_sound`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -327,4 +327,4 @@ theorem oqLeaf_digest (hs : d.s.RowShape) (hrow : d.row.length = 2 * d.s.ncells)
 end QD
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

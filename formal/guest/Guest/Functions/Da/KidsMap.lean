@@ -17,11 +17,11 @@ public import Guest.Budget.Bounded
 arguments are theirs and whose results are none.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 (CompleteAtDTB KidsDTB kidsBoundL Kid CallsMatch OutsOk RegionsOk Returns)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions (CompleteAtDTB KidsDTB kidsBoundL Kid CallsMatch OutsOk RegionsOk Returns)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -68,4 +68,4 @@ theorem outsOk_length (kf : ι → Kid) : ∀ (l : List ι) (outs : List (List E
   | _ :: _, [], h => h.elim
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

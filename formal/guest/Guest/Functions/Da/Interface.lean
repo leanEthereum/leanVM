@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Da.Interface
 
-  The interface of B1's LeanDA functions: what `da_verify` and its helpers compute, and the
+  The interface of the function level's LeanDA functions: what `da_verify` and its helpers compute, and the
   statements that their core IR computes it.
 -/
 
@@ -36,11 +36,11 @@ The trees: a node is two cells; an internal node's cells are the digest of its c
 builds it (`LeanDa.treeLevelWithHash`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -161,4 +161,4 @@ theorem find_da_factors_L6_L7_L128 :
   coreProgram_find?_at (j := idx% «da_factors__L6_L7_L128») rfl
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

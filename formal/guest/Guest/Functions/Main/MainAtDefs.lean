@@ -23,12 +23,12 @@ after its frame. `MainData.toIn` is the oracle with those pointers. `mKids`: `ma
 in call order, each reading `main`'s words `Lin`, the conditional blocks' only when they run.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (Kid Returns bufL)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (Kid Returns bufL)
 
 @[expose] public section
 
@@ -81,10 +81,10 @@ def MainData.toIn (fs : FnId → ℕ) (fp : ℕ) : MainIn :=
     sdg := d.sdg, daR := d.daR, dap := d.dap, leaf := d.leaf }
 
 /-- `exponent_tables`' table, placed. -/
-def etL (fs : FnId → ℕ) (fp : ℕ) : B1.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
+def etL (fs : FnId → ℕ) (fp : ℕ) : Functions.Main.Layout := [(etB fs (mK0 d fs fp), expTabAllWords)]
 
 /-- **`main`'s callees after `exponent_tables`**, in call order, reading `Lin`. -/
-def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
+def mKids (m : MainIn) (Lin : Functions.Main.Layout) : List Kid :=
   let one : E := 1
   let X := m.nlx + m.nxd
   let Y := m.nls + m.nsd
@@ -112,4 +112,4 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
     (digestHalves m.dap).1, (digestHalves m.dap).2, m.a417], Lin, Returns (digestCells m.sdg)⟩]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

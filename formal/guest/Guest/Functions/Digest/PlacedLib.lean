@@ -22,12 +22,12 @@ public import Guest.Data.NameStrings
 * `list_split_leafOk`, `list_split_pure`: `list_split` is a leaf without loads, pure on its own.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtD Returns)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions (LowDef CompleteAtD Returns)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -103,4 +103,4 @@ theorem es3_calls : calls (B ++ .call g a r :: C) = calls B ++ ‚ü®g, a, r, true‚
 end Es3
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

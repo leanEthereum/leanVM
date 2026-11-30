@@ -22,7 +22,7 @@ hint is exact (`pw_pathExact`; the template's conditions `pw_holds_iff` at `τ �
 and `padding_weight__L{τ}`, calling nothing, is in `ExactOk` (`pw_exactOk`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -128,4 +128,4 @@ theorem pw_exactOk {τ : ℕ} (hτ : τ < 31) : ExactOk (lName paddingWeightS τ
   exact List.not_mem_nil
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

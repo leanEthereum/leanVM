@@ -20,7 +20,7 @@ public import Guest.Data.NameStrings
 * `mTsR_imp`, `kidsT_imp`: the predicates `p.withPops q` imply `p`'s.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -191,4 +191,4 @@ theorem mTsR_imp (m : MainIn) (p : MainPreds) (q : MainPops) (rd : Reader) :
   · exact .cons (fun _ _ => trivial) .nil
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

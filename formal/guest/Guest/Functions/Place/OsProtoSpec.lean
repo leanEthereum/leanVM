@@ -53,13 +53,13 @@ configuration `c`:
   helpers' dispatches at their honest values (`OsHelperVals`), the inline grinds' windows exact (`WinEx`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -339,4 +339,4 @@ structure OsHonestA (c : OsCfg) (args : List E) (cur tabs : E) (xs : List E) (tg
         WinEx (osBodyA c) σ')
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

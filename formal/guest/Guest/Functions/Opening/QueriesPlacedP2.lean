@@ -18,7 +18,7 @@ import Guest.StmtsAppend
 * `oqLoop0_relAtInP`: the deeper loop pops its iterations', in order.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -201,4 +201,4 @@ theorem oqLoop0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     exact this
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

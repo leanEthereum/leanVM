@@ -12,9 +12,9 @@ public import Guest.Functions.Tables.VerifyTables.Sels
 public import Guest.Functions.Tables.VerifyTablesComplete.SSort
 public import Guest.Functions.Tables.VerifyTables.SelsAll
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -152,4 +152,4 @@ theorem colGroupOrder_layoutOf {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : â„
   rfl
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

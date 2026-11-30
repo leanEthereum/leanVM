@@ -20,14 +20,14 @@ the checks.
 namespace LeanVM.Guest.Located
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
-open LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Extraction LeanVM.Protocol.Halting
+open LeanVM.Guest.Exec LeanVM.Guest.Functions LeanVM.Extraction LeanVM.Protocol.Halting
 
 @[expose] public section
 
 /-- **The located relation unfolds along the replayed frame map**, on a valid execution: the frame
 the replay finds for a call is one the run entered the callee at, its precondition holding and its
 cells holding the call's words, so the callee's contract gives its body there. -/
-theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
+theorem unfoldsV_replay (hb2 : End.BytecodeSoundL) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
   obtain ⟨κ, L, T⟩ := t

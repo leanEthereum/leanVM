@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.EqPrefix
 
-  B1 for `eq_prefix_run` (41 specializations) and `eq_prefix_chain`, its dispatch.
+  The function level for `eq_prefix_run` (41 specializations) and `eq_prefix_chain`, its dispatch.
 -/
 
 module
@@ -26,7 +26,7 @@ returns `0`. `eq_prefix_chain` range-checks `count_g = g^n` below `g^41` and dis
 `eq_prefix_run__L{n}`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -213,4 +213,4 @@ theorem eq_prefix_chain_holds : eq_prefix_chain_Spec := by
       rfl⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

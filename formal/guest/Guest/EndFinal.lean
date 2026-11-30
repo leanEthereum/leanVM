@@ -20,7 +20,7 @@ public import Guest.Facts.BytecodeShape
 `decode` reads, off a memory `L`, through the sorted table of its `2^κ` addresses
 (`Located.readTable`, `Extraction.Fast.powTable`, the extractor's binary search), the seed and
 the statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's cells,
-`mainValWith`) and the witness `B1.Main.decWitV` off `main`'s valuation, the memory and the
+`mainValWith`) and the witness `Functions.Main.decWitV` off `main`'s valuation, the memory and the
 **replayed** frame map (`Located.replayFrameV`): the run from `(g^0, 1)` stepped through the
 tables (`Located.statesTable`, the extractor's `stepTable`), each call given the valuation of the first frame at which the run
 entered its callee (the entries indexed once, `Located.frameVFast`), its precondition holding
@@ -36,9 +36,9 @@ choice (`Cost/Decoder/TopEq.lean`, `decTop_eq`). That it runs no verifier, only 
 
 * `guest_knowledge : MemoryGuestKnowledge guest decode`: every valid execution of the guest on a
   public input decodes to a statement of that input's digest under the decoded seed, and a witness
-  holding it (`NodeRelation`). B2 locates every call of `main` at a frame the run entered
+  holding it (`NodeRelation`). The bytecode level locates every call of `main` at a frame the run entered
   (`Check.EnteredAt`), so the located relation unfolds along the replayed frame map
-  (`Located.unfoldsV_replay`), and B1 applies to it.
+  (`Located.unfoldsV_replay`), and the function level applies to it.
 * `decode_eq`: on a memory of fewer than `2^64` words, `decode` is `decodeV`'s reading with the
   replayed frame map in place of `Located.frameV`.
 * `aggregate_sound_outer : MemoryAggregateSound guest decode` (`EndRpm.lean`): in the
@@ -52,8 +52,8 @@ choice (`Cost/Decoder/TopEq.lean`, `decTop_eq`). That it runs no verifier, only 
   `iv`, the public input's digest learns that the decoded seed and statement are `iv` and `s₀`,
   or holds an explicit Keccak-256 collision.
 
-They rest on B2 (`b2SoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
-the walks' obligations) and B1 (`B1.Main.main_sound_V_of_sub` with
+They rest on the bytecode level (`bytecodeSoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
+the walks' obligations) and the function level (`Functions.Main.main_sound_V_of_sub` with
 `VerifySub.verify_sub_sound_w`), with the walks' obligations proved (`endPending_proved`,
 `EndSound.lean`).
 -/
@@ -61,7 +61,7 @@ the walks' obligations) and B1 (`B1.Main.main_sound_V_of_sub` with
 namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Digest LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Digest LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open scoped ENNReal
 
 @[expose] public section
@@ -80,15 +80,15 @@ noncomputable def decode : MemoryDecoder := fun {κ} L ↦
   let states := Located.statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
     Located.replayFuel ⟨addressOfIndex 0, 1⟩
   let σ := mainValWith rd
-  ⟨B1.Main.decSeed σ, B1.Main.decStmt σ rd,
-    B1.Main.decWitV σ rd (Located.frameVFast (Located.preTest rd) states rd) VerifySub.vsPiOf⟩
+  ⟨Functions.Main.decSeed σ, Functions.Main.decStmt σ rd,
+    Functions.Main.decWitV σ rd (Located.frameVFast (Located.preTest rd) states rd) VerifySub.vsPiOf⟩
 
 /-- On a memory of fewer than `2^64` words, the decoder reads `main`'s frame and the memory as
 `decodeV` does, with the replayed frame map. -/
 theorem decode_eq {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
-    decode L = ⟨B1.Main.decSeed (valG L 1 (certOf 1)),
-      B1.Main.decStmt (valG L 1 (certOf 1)) L.read,
-      B1.Main.decWitV (valG L 1 (certOf 1)) L.read (Located.replayFrameV L) VerifySub.vsPiOf⟩ := by
+    decode L = ⟨Functions.Main.decSeed (valG L 1 (certOf 1)),
+      Functions.Main.decStmt (valG L 1 (certOf 1)) L.read,
+      Functions.Main.decWitV (valG L 1 (certOf 1)) L.read (Located.replayFrameV L) VerifySub.vsPiOf⟩ := by
   have hV : Located.frameVFast (Located.preTest L.read)
       (Located.statesIn (Extraction.powIndex κ) (Extraction.powIndex guestProgram.logSize) guestProgram L
         Located.replayFuel ⟨addressOfIndex 0, 1⟩) L.read = Located.replayFrameV L := by
@@ -107,12 +107,12 @@ theorem guest_knowledge : MemoryGuestKnowledge guestProgram decode := by
     omega
   show ExplainsPublicInput guestProgram input (decode t.memory)
   rw [decode_eq hκ]
-  obtain ⟨hb, h0, h1⟩ := mainBodyL_of (b2SoundL endPending_proved) hv hl
+  obtain ⟨hb, h0, h1⟩ := mainBodyL_of (bytecodeSoundL endPending_proved) hv hl
   have hm : MemOk t.memory.read :=
     ⟨t.logMemorySize, hl.1, hl.2.trans (by decide), t.memory, rfl⟩
-  exact B1.Main.main_sound_V_of_sub (B1.VerifySub.verify_sub_sound_w bytecode) bytecode_length
+  exact Functions.Main.main_sound_V_of_sub (Functions.VerifySub.verify_sub_sound_w bytecode) bytecode_length
     t.memory.read hm _ _
-    (Located.unfoldsV_replay (b2SoundL endPending_proved) hv hl) (Located.rlg_le_rel t.memory) _ _
+    (Located.unfoldsV_replay (bytecodeSoundL endPending_proved) hv hl) (Located.rlg_le_rel t.memory) _ _
     h0 h1 hb
 
 /-- **What a consumer learns**: a valid execution of the guest within leanVM's limits on the digest
@@ -137,8 +137,8 @@ theorem guest_sound (input : PublicInput) (t : Execution guestProgram)
     (hv : ValidExecution guestProgram input t) (hl : WithinLimits t) :
     ∃ seed s, statementDigest seed s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
       ∃ w, NodeRelation bytecode seed s w :=
-  guest_sound_of (soundHyps_of_sub (b2SoundL endPending_proved)
-    (B1.VerifySub.verify_sub_sound_w bytecode)) input t hv hl
+  guest_sound_of (soundHyps_of_sub (bytecodeSoundL endPending_proved)
+    (Functions.VerifySub.verify_sub_sound_w bytecode)) input t hv hl
 
 end
 end LeanVM.Guest.End

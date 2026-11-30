@@ -20,9 +20,9 @@ Both specializations are leaf bodies whose loads (by the kernel: `plain60_leafOk
 `R`, the relation loads from `R` (`keccak_plain_rounds_relIn`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
@@ -91,4 +91,4 @@ theorem keccak_plain_rounds_relIn {k0 : â„•} (hk : k0 < 2) {rd : Reader} {R : â„
       (plain41_complete rd args rets hpc hm)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

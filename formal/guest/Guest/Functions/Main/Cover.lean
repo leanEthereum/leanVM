@@ -32,11 +32,11 @@ For the decoders: `find_first` (the child whose segment holds a writer), `find_u
 holding a mark), `filter_perm` (a segment's slots in a region).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -356,4 +356,4 @@ theorem slot_raw {rd : Reader} {cover : E} {S : Segs} {X Y : ℕ} {sl : ℕ → 
   rw [← h, this]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

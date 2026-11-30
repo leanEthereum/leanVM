@@ -17,11 +17,11 @@ public import Guest.Data.NameStrings
 `mainGoalL3R`: `mainGoalL3B` by trees popping the raw leanXMSS signatures' entries in order (`rawX_loopP`, `completeAtDTBR_of_relAtInP_on`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
+open LeanVM.Guest.Functions (CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 
 @[expose] public section
 
@@ -59,4 +59,4 @@ theorem mainGoalL3R (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
   rfl
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

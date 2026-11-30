@@ -37,7 +37,7 @@ and `sp_from_bytes`'s (`sFromMarks_complete`), and the two stated here:
 The hints are free: the assembly picks them as `Guest/Hints.lean`'s `sphincsHints` pushes them.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -157,4 +157,4 @@ structure SphincsBlocksComplete : Prop where
   layer : HtLayerCompletes
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

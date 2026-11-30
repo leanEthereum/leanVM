@@ -23,16 +23,16 @@ public import Guest.Data.NameStrings
 * `ccPopsW`: the list's entries; `child_claim_list_digest_completeAtTBP_any`, `_mono`: the two walks with their pops.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDTB KidsDTBR
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDTB KidsDTBR
   kidsFromInT_of_kidsDTB kidsFromInT_of_kidsDTBR kidsBoundL Returns Kid DisjL Within regionsOk_of LowDef OutsOk
   OutsIn CallsMatch RegionsOk outRegion)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (exists_of_length_succ slEvs_holds)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (exists_of_length_succ slEvs_holds)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -200,7 +200,7 @@ noncomputable def lsPops (n : ℕ) : List Pop :=
 theorem cc_zero_popS : (ccdHead ++ (cc25Zero ++ ccdTail)).filterMap Main.Stmt.popS = [] := by decide +kernel
 
 /-- **A tree predicate on the declared returns.** -/
-theorem _root_.LeanVM.Guest.B1.CompleteAtDTBR.monoRet {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
+theorem _root_.LeanVM.Guest.Functions.CompleteAtDTBR.monoRet {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ}
     {f : FnId} {Lin : Main.Layout} {args R : List E} {B : ℕ} {T T' : Reader → Tree → Prop}
     (h : CompleteAtDTBR fs cert k f Lin args (Returns R) T B)
     (hT : ∀ rd t, t.name = f → t.Valid coreProgram rd args R → T rd t → T' rd t) :
@@ -291,9 +291,9 @@ theorem cc_emptyP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.La
       rw [hes, loadAddrs_append, show loadAddrs σ (.inK (.n (val% «child_claim_list_digest» "s1#1")) :: (cc25Zero.flatMap
         (Main.slEvs σ) ++ ccdTail.flatMap (Main.slEvs σ))) = loadAddrs σ (cc25Zero.flatMap
         (Main.slEvs σ) ++ ccdTail.flatMap (Main.slEvs σ)) from rfl, loadAddrs_append,
-        B1.loadAddrs_straight σ _ rfl, B1.loadAddrs_straight σ _ cc25Zero_straight,
-        B1.loadAddrs_straight σ _ rfl, z4] at hA
-      simp [ccdHead, ccdTail, B1.Stmt.loadS] at hA)
+        Functions.loadAddrs_straight σ _ rfl, Functions.loadAddrs_straight σ _ cc25Zero_straight,
+        Functions.loadAddrs_straight σ _ rfl, z4] at hA
+      simp [ccdHead, ccdTail, Functions.Stmt.loadS] at hA)
     (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
   have e4 : σ (.n (val% «child_claim_list_digest» "n_g")) = gen ^ 0 := by
     simp only [List.cons.injEq] at hpar; exact hpar.2.2.2.2.1
@@ -339,7 +339,7 @@ theorem child_claim_list_digest_completeAtTBP_any (fs : FnId → ℕ) (cert : Fn
   · have hcl : cells = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
     subst hcl
     refine ⟨fs fn_idx% «child_claim_list_digest», [], _, [], by simp [ccBM], ⟨rfl, rfl⟩,
-      fun q hq => by simp at hq, B1.disj_nil, fun rd _ _ => ?_⟩
+      fun q hq => by simp at hq, Functions.disj_nil, fun rd _ _ => ?_⟩
     exact (cc_emptyP fs cert fp rd).mono fun _ ht => ⟨ccHonestH_zero (nodeHonest_cc_eq 0 ▸ ht.1), by
       rw [ht.2]; rfl⟩
   have hok : KidsDTBR fs cert κ (ccKidsM Lin eP rg L n base (keccak256 (cellsBytes cells)) false)
@@ -377,7 +377,7 @@ theorem child_claim_list_digest_completeAtTBP_mono (fs : FnId → ℕ) (cert : F
   · have hcl : cells = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
     subst hcl
     refine ⟨fs fn_idx% «child_claim_list_digest», [], _, [], by simp [ccBM], ⟨rfl, rfl⟩,
-      fun q hq => by simp at hq, B1.disj_nil, fun rd _ _ => ?_⟩
+      fun q hq => by simp at hq, Functions.disj_nil, fun rd _ _ => ?_⟩
     exact (cc_emptyP fs cert fp rd).mono fun _ ht => ⟨ccHonestH_zero (nodeHonest_cc_eq 0 ▸ ht.1), by
       rw [ht.2]; rfl⟩
   have hok : KidsDTBR fs cert κ (ccKidsM Lin eP rg L n base (keccak256 (cellsBytes cells)) true)
@@ -397,4 +397,4 @@ theorem child_claim_list_digest_completeAtTBP_mono (fs : FnId → ℕ) (cert : F
   omega
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

@@ -16,7 +16,7 @@ high-part coefficients as the level's folds, and a final polynomial of at most
 `2^(logN − folds) + fold` coefficients, and as many levels as `levels` (`decLevelsP_shape`).
 -/
 
-namespace LeanVM.Extraction.AS
+namespace LeanVM.Extraction.AgreementSet
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
 open LeanVM.Protocol.EndToEnd.Sound
@@ -78,4 +78,4 @@ theorem decBodyL_shape {lay : Fast.LayoutLite} {ρ : ℕ} {h : List EvP} {tr : W
   exact ⟨config, hc, decLevelsP_shape _ 0 config hd⟩
 
 end
-end LeanVM.Extraction.AS
+end LeanVM.Extraction.AgreementSet

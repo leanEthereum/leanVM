@@ -1,7 +1,7 @@
 /-
   Guest.BytecodeLevel.Defs
 
-  The choices B2's completeness rests on: the certificate's cell of each core value, the frame
+  The choices the bytecode level's completeness rests on: the certificate's cell of each core value, the frame
   sizes, the header of each callee, the cells of each frame of the honest memory, and the
   instruction counts per call tree.
 -/
@@ -36,7 +36,7 @@ caller's frame, or, for a loop's tail call, the caller's own header.
 through its function's code runs (`pathMax`), plus the jump table's `SET`s.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -267,4 +267,4 @@ noncomputable def cnt (T : Tree) (op : Opcode) : ℕ := weightV (fun f σ ↦ pa
 noncomputable def nxOf (j : ℕ) : List ℕ := nextCells (certOf j).locs (fsN j) (tailArgs (coreOf j))
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

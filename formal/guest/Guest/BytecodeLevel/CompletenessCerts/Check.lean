@@ -40,7 +40,7 @@ offset's block is its run's, and each offset of tag `0` carries no obligation (n
 or the skeleton never passes it); each other one passes its rule (`instrOk`, `jumpOk`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -421,4 +421,4 @@ noncomputable def cutsCover (L : Local.Layout) : ℕ → List (ℕ × ℕ × ℕ
       cutsCover L (a + c.2.1) cs
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

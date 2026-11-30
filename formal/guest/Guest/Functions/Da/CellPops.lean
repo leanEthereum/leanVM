@@ -25,11 +25,11 @@ public import Guest.Data.NameStrings
 * `cell_pops`: a cell check pops the symbols its valuation holds.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -79,4 +79,4 @@ theorem cell_pops {rd : Reader} {σ : Val} {bufs : List ℕ} {kids : List Memory
   exact Tree.pops_of_prefix_leaf hv find_da_verify_cell hb hx h.2
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

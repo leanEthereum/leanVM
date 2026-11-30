@@ -2,7 +2,7 @@
   Guest.Budget.MvCount
 
   `main`'s `da_verify` and `claim_list_digest`, their instructions per opcode by their trees'
-  shapes (B1's `Da.dvNH`, `Main.clHonest`): each callee by its static count from the `V` count
+  shapes (the function level's `Da.dvNH`, `Main.clHonest`): each callee by its static count from the `V` count
   certificates (`Count/MvCountData`), each loop by its iterations.
 -/
 
@@ -64,12 +64,12 @@ theorem mvTab_parts (op : Opcode) :
       kvSBJ op (dvStJ.getD i 0) == (kcDvStT op).getD i 0) = true) ∧
     (∀ i < 2, (kvOkK op (dvLpJ.getD i 0) (dvLpNames.getD i 0) &&
       kvSKJ op (dvLpJ.getD i 0) == (kcDvLpT op).getD i 0) = true) ∧
-    (kvOkB op dlJ B1.Da.dlTop && kvSBJ op dlJ == kcDl op) = true ∧
+    (kvOkB op dlJ Functions.Da.dlTop && kvSBJ op dlJ == kcDl op) = true ∧
     (kvOkB op clTJ fn_idx% «claim_list_tail» && kvSBJ op clTJ == kcClT op) = true ∧
     (∀ i < 2, (kvOkK op (clLpJ.getD i 0) (clLpNames.getD i 0) &&
       kvSKJ op (clLpJ.getD i 0) == (kcClLpT op).getD i 0) = true) ∧
     (∀ i < 4, decide ((coreProgram[mvOmJ.getD i 0]?).map Fn.id = some (mvOmNames.getD i 0)) = true ∧
-      (B2C.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (B2C.opIdx op) 0 = (mvOmT op).getD i 0) := by
+      (BytecodeLevel.plumbOf (mvOmJ.getD i 0 + 1)).pmax.getD (BytecodeLevel.opIdx op) 0 = (mvOmT op).getD i 0) := by
   have h := mvTab_ok op
   simp only [mvTabOk, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
@@ -85,23 +85,23 @@ variable (op : Opcode)
 
 /-- **`da_verify`'s static callees** but the levels by `L`. -/
 theorem dvSt_weightLe {i : ℕ} (hi : i < 3) :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) (dvStNames.getD i 0)
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (dvStNames.getD i 0)
       fun _ => (kcDvStT op).getD i 0 :=
   weightLe_tab ((mvTab_parts op).1 i hi)
 
 /-- **`da_verify`'s blob loop and the padding loop, per iteration.** -/
 theorem dvLp_loop {i : ℕ} (hi : i < 2) :
-    LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (dvLpNames.getD i 0) ((kcDvLpT op).getD i 0) :=
+    LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (dvLpNames.getD i 0) ((kcDvLpT op).getD i 0) :=
   loopWeightLe_tab ((mvTab_parts op).2.1 i hi)
 
 /-- **The tree over the blob roots.** -/
 theorem dl_weightLe :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) B1.Da.dlTop fun _ => kcDl op :=
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) Functions.Da.dlTop fun _ => kcDl op :=
   weightLe_tab (mvTab_parts op).2.2.1
 
 /-- **`claim_list_tail`.** -/
 theorem cl_weightLe :
-    WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) fn_idx% «claim_list_tail» fun _ => kcClT op :=
+    WeightLe coreProgram (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) fn_idx% «claim_list_tail» fun _ => kcClT op :=
   weightLe_tab (mvTab_parts op).2.2.2.1
 
 /-- The claim lists' loops' instructions per iteration: `claim_list_chain_loop0` per `136` claims, `claim_list_chain_loop1`
@@ -112,16 +112,16 @@ def kcL15 : ℕ := (kcClLpT op).getD 0 0
 def kcL16 : ℕ := (kcClLpT op).getD 1 0
 
 /-- **`claim_list_chain_loop0`, per iteration.** -/
-theorem l15_loop : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% claim_list_chain_loop0) (kcL15 op) :=
+theorem l15_loop : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% claim_list_chain_loop0) (kcL15 op) :=
   loopWeightLe_tab (by simpa [clLpNames, kcL15] using (mvTab_parts op).2.2.2.2.1 0 (by norm_num))
 
 /-- **`claim_list_chain_loop1`, per iteration.** -/
-theorem l16_loop : LoopWeightLe (B2C.ωArm B2C.xmssArmC op) (fn_idx% claim_list_chain_loop1) (kcL16 op) :=
+theorem l16_loop : LoopWeightLe (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fn_idx% claim_list_chain_loop1) (kcL16 op) :=
   loopWeightLe_tab (by simpa [clLpNames, kcL16] using (mvTab_parts op).2.2.2.2.1 1 (by norm_num))
 
 /-- **The frame weights** of `mvOmNames`. -/
 theorem mvOm_eq {i : ℕ} (hi : i < 4) :
-    B2C.ωArm B2C.xmssArmC op (mvOmNames.getD i 0) = (mvOmT op).getD i 0 := by
+    BytecodeLevel.ωArm BytecodeLevel.xmssArmC op (mvOmNames.getD i 0) = (mvOmT op).getD i 0 := by
   obtain ⟨hn, hv⟩ := (mvTab_parts op).2.2.2.2.2 i hi
   rw [ωArm_idx (decide_eq_true_eq.mp hn) (by interval_cases i <;> decide), hv]
 
@@ -136,7 +136,7 @@ theorem loop_at {ω : FnId → ℕ} {f : FnId} {K : ℕ} (hL : LoopWeightLe ω f
 
 /-! ## The padding -/
 
-theorem pad_calls (σ : Val) : B1.flatCalls B1.Da.dpadBody.dropLast σ =
+theorem pad_calls (σ : Val) : Functions.flatCalls Functions.Da.dpadBody.dropLast σ =
     [Memory.mkCall σ (some (.n (val% «da_pad» "s0#1")), fn_idx% «da_pad_loop0», [.n (val% «da_pad» "s0#2"), .n (val% «da_pad» "gap_g"), .n (val% «da_pad» "roots"), .n (val% «da_pad» "n_blob_g")], [])] := rfl
 
 /-- The padding loop's instructions per iteration. -/
@@ -144,11 +144,11 @@ def kcPad : ℕ := (kcDvLpT op).getD 1 0
 
 /-- **`da_pad`'s instructions** at the gap `g^d`: its frame, its loop's `d` iterations. -/
 theorem pad_weight_le {d : ℕ} (hd : d ≤ 2047) {rd : Reader} {t : Tree} {args rets : List E}
-    (h : B1.Da.padNH d t) (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ (mvOmT op).getD 1 0 + d * kcPad op := by
+    (h : Functions.Da.padNH d t) (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ (mvOmT op).getD 1 0 + d * kcPad op := by
   obtain ⟨σ, ks, rfl, ⟨h2, h4, h5⟩, hc, hl, hT⟩ := h
   obtain ⟨hk, hbk⟩ := node_kids hv hb hc
-  have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) _ [fun _ => True] [d * kcPad op] ks hk hbk hT
+  have hk' := kids_weight_leL (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) _ [fun _ => True] [d * kcPad op] ks hk hbk hT
     (by simp [pad_calls])
     (by simp [pad_calls])
     (fun i hi _ _ ht t' rets' hn hv' hb' _ => by
@@ -160,13 +160,13 @@ theorem pad_weight_le {d : ℕ} (hd : d ≤ 2047) {rd : Reader} {t : Tree} {args
       have hg : d ≠ 0 := by
         have := of_decide_eq_true ht
         rw [h4] at this
-        exact (B1.Da.one_add_gen_ne_iff (by unfold B1.ordG; omega)).mp this
+        exact (Functions.Da.one_add_gen_ne_iff (by unfold Functions.ordG; omega)).mp this
       exact loop_at (dvLp_loop op (i := 1) (by norm_num)) hn hv' hb' (by simp [h5]) (by simp [h2])
         (by omega) (by omega))
   have hom := mvOm_eq op (i := 1) (by norm_num)
   rw [Tree.weight]
   simp only [List.sum_cons, List.sum_nil] at hk'
-  rw [show B2C.ωArm B2C.xmssArmC op fn_idx% «da_pad» = (mvOmT op).getD 1 0 from hom]
+  rw [show BytecodeLevel.ωArm BytecodeLevel.xmssArmC op fn_idx% «da_pad» = (mvOmT op).getD 1 0 from hom]
   omega
 
 /-! ## `da_verify` -/
@@ -181,22 +181,22 @@ def dvW (r L : ℕ) : ℕ :=
 /-- **`da_verify`'s instructions of `op`** on a tree of its honest shape `Da.dvNH r L`. -/
 theorem dv_weight_le {r L : ℕ} (hr : 0 < r) (hr' : r ≤ 1024) (hrL : r ≤ 2 ^ L)
     (hL : L = guest_const% DA_LOG_MAX_ROWS)
-    {rd : Reader} {t : Tree} {args rets : List E} (h : B1.Da.dvNH r L t)
+    {rd : Reader} {t : Tree} {args rets : List E} (h : Functions.Da.dvNH r L t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
-    t.weight (B2C.ωArm B2C.xmssArmC op) ≤ dvW op r L := by
+    t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ dvW op r L := by
   obtain ⟨σ, ks, rfl, ⟨h1, -, -, h13⟩, hc, hl, hT⟩ := h
   have h2L : 2 ^ L = 32 := by rw [hL]; rfl
-  rw [B1.Da.dv_flatCalls] at hc hl hT
+  rw [Functions.Da.dv_flatCalls] at hc hl hT
   obtain ⟨hk, hbk⟩ := node_kids hv hb hc
-  have hk' := kids_weight_leL (B2C.ωArm B2C.xmssArmC op) _ (B1.Da.dvTs r L)
+  have hk' := kids_weight_leL (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) _ (Functions.Da.dvTs r L)
     [(kcDvStT op).getD 0 0, (kcDvStT op).getD 1 0,
       (kcDvStT op).getD 2 0, r * (kcDvLpT op).getD 0 0,
       (mvOmT op).getD 1 0 + (2 ^ L - r) * kcPad op, kcDl op] ks hk hbk hT
-    (by simp [B1.Da.dvCallsS, B1.Da.dvTs]) (by simp [B1.Da.dvCallsS])
+    (by simp [Functions.Da.dvCallsS, Functions.Da.dvTs]) (by simp [Functions.Da.dvCallsS])
     (fun i hi _ _ ht t' rets' hn hv' hb' hT' => by
-      have hi6 : i < 6 := by simpa [B1.Da.dvCallsS] using hi
+      have hi6 : i < 6 := by simpa [Functions.Da.dvCallsS] using hi
       interval_cases i <;>
-        simp only [B1.Da.dvCallsS, B1.Da.dvTs, List.map_cons, List.map_nil, Memory.mkCall,
+        simp only [Functions.Da.dvCallsS, Functions.Da.dvTs, List.map_cons, List.map_nil, Memory.mkCall,
           List.getElem_cons_zero, List.getElem_cons_succ] at ht hn hv' hT' ⊢
       · exact dvSt_weightLe op (i := 0) (by norm_num) rd t' _ rets' hn hv' hb'
       · exact dvSt_weightLe op (i := 1) (by norm_num) rd t' _ rets' hn hv' hb'
@@ -208,7 +208,7 @@ theorem dv_weight_le {r L : ℕ} (hr : 0 < r) (hr' : r ≤ 1024) (hrL : r ≤ 2 
   have hom := mvOm_eq op (i := 0) (by norm_num)
   rw [Tree.weight]
   simp only [List.sum_cons, List.sum_nil] at hk'
-  rw [show B2C.ωArm B2C.xmssArmC op fn_idx% «da_verify» = (mvOmT op).getD 0 0 from hom]
+  rw [show BytecodeLevel.ωArm BytecodeLevel.xmssArmC op fn_idx% «da_verify» = (mvOmT op).getD 0 0 from hom]
   unfold dvW
   unfold kcPad at hk'
   omega
@@ -232,16 +232,16 @@ def chW (n : ℕ) : ℕ :=
 
 /-- **`claim_list_chain`'s instructions** on a tree of honest shape. -/
 theorem ch_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
-    {args rets : List E} (h : B1.Digest.chHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ chW op n := by
+    {args rets : List E} (h : Functions.Digest.chHonest n t) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) : t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ chW op n := by
   let W : Call → ℕ := fun c =>
     if c.f = (fn_idx% claim_list_chain_loop0) then n / 136 * kcL15 op
     else if c.f = (fn_idx% claim_list_chain_loop1) then n % 136 / 17 * kcL16 op else kcClT op
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem ht t' rets' hn' hv' hb' _
       obtain ⟨h23, h24, -, -, h50, h70⟩ := hQ
-      simp only [B1.Digest.chCalls, B1.Digest.chTs, List.zip_cons_cons,
+      simp only [Functions.Digest.chCalls, Functions.Digest.chTs, List.zip_cons_cons,
         List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · simp only [W, ↓reduceIte]
@@ -258,9 +258,9 @@ theorem ch_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tre
   simp only [mvOmNames, List.getD_cons_succ, List.getD_cons_zero] at hom
   rw [hom] at hle
   unfold chW
-  have hc : callsW W (B1.Digest.chCalls n σ) ≤
+  have hc : callsW W (Functions.Digest.chCalls n σ) ≤
       n / 136 * kcL15 op + n % 136 / 17 * kcL16 op + kcClT op := by
-    simp only [callsW, B1.Digest.chCalls, List.map_cons, List.map_nil,
+    simp only [callsW, Functions.Digest.chCalls, List.map_cons, List.map_nil,
       List.sum_cons, List.sum_nil, W, Nat.reduceEqDiff, ↓reduceIte]
     clear hle
     generalize n / 136 * kcL15 op = P
@@ -275,15 +275,15 @@ def clW (n : ℕ) : ℕ :=
 
 /-- **`claim_list_digest`'s instructions** on a tree of honest shape. -/
 theorem cl_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tree}
-    {args rets : List E} (h : B1.Main.clHonest n t) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) : t.weight (B2C.ωArm B2C.xmssArmC op) ≤ clW op n := by
+    {args rets : List E} (h : Functions.Main.clHonest n t) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) : t.weight (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) ≤ clW op n := by
   let W : Call → ℕ := fun c => if c.f = fn_idx% «list_split» then kcLs op else chW op n
-  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (B2C.ωArm B2C.xmssArmC op) (fun _ => W) h hv hb
+  obtain ⟨σ, -, hle⟩ := NodeHonest.weight_le (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) (fun _ => W) h hv hb
     (by
       intro σ hQ c T hmem _ t' rets' hn' hv' hb' hT
       by_cases h0 : n = 0
-      · simp [B1.Digest.clCalls, h0] at hmem
-      simp only [B1.Digest.clCalls, h0, ↓reduceIte, B1.Digest.clTs, List.zip_cons_cons,
+      · simp [Functions.Digest.clCalls, h0] at hmem
+      simp only [Functions.Digest.clCalls, h0, ↓reduceIte, Functions.Digest.clTs, List.zip_cons_cons,
         List.zip_nil_right, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
       rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · simp only [W, ↓reduceIte]
@@ -295,11 +295,11 @@ theorem cl_weight_le {n : ℕ} (hn : n / 17 < 2 ^ 64 - 1) {rd : Reader} {t : Tre
   rw [hom] at hle
   unfold clW
   by_cases h0 : n = 0
-  · have hc : callsW W (B1.Digest.clCalls n σ) = 0 := by simp [callsW, B1.Digest.clCalls, h0]
+  · have hc : callsW W (Functions.Digest.clCalls n σ) = 0 := by simp [callsW, Functions.Digest.clCalls, h0]
     simp only [h0, ↓reduceIte]
     omega
-  · have hc : callsW W (B1.Digest.clCalls n σ) = kcLs op + chW op n := by
-      simp [callsW, B1.Digest.clCalls, h0, W]
+  · have hc : callsW W (Functions.Digest.clCalls n σ) = kcLs op + chW op n := by
+      simp [callsW, Functions.Digest.clCalls, h0, W]
     simp only [h0, ↓reduceIte]
     omega
 
@@ -340,7 +340,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 /-- **The weights of `main`'s callees at `op`'s instructions**: the static ones' certificates,
 the claim lists and `da_verify` by their trees' shapes (`Budget.clW_le`, `Budget.dvW_le`). -/
 noncomputable def mainCounts (op : Opcode) :
-    Budget.MainCounts (B2C.ωArm B2C.xmssArmC op) B2C.fs where
+    Budget.MainCounts (BytecodeLevel.ωArm BytecodeLevel.xmssArmC op) BytecodeLevel.fs where
   kExp := kcExp op
   exp := kcExp_weightLe op
   kSd := kcSd op

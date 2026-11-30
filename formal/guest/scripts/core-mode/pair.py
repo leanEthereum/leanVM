@@ -416,7 +416,7 @@ def hints_defs(k, f):
             + ('List.flatten_singleton' if whole else 'by rfl') + '\n')
 
 
-LIT_TRIES = [('loc', 'ℕ'), ('stat', 'B2C.PC'), ('sites', 'B2C.Site'), ('arms', '(ℕ × ℕ)'), ('ents', 'FnId')]
+LIT_TRIES = [('loc', 'ℕ'), ('stat', 'BytecodeLevel.PC'), ('sites', 'BytecodeLevel.Site'), ('arms', '(ℕ × ℕ)'), ('ents', 'FnId')]
 # the fewest windows whose contexts are stated once (`ALit`, `Lit`): with fewer, the tries rebuilt cost less than the
 # two modules
 LIT_WINS = 3

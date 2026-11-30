@@ -14,11 +14,11 @@ public import Guest.Functions.Place.LqProofP
 `lqAtOP_of_EP`: `LqAtEP` gives `LqAtOP` at every words bound of its trees, frames below `2^32` (`lq_bound` on `LqAtEP.toE`). `level_queries_completeAtBP`: every entry of `lqTable`; `level_queries_completeAtOP`: at no bound.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 
@@ -55,4 +55,4 @@ theorem level_queries_completeAtOP (fs : FnId → ℕ) (cert : FnId → V → �
       capW flW r0 r1 hrl hhs hst hcaps hreg hmem).toOP fun _ h ↦ by cases h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

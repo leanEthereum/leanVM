@@ -29,7 +29,7 @@ valuation: a signature has a fixed shape, so its price is `a·S + b`:
 namespace LeanVM.Cost.Bounds.Guest
 
 open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.Fast
+open LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Fast
 
 public section
 
@@ -265,8 +265,8 @@ theorem beWordAt_cost (hP : Includes P Decoder.beWordAtC.costDeps) (w : ℕ) (hw
   omega
 
 omit hσ hS in
-theorem beWordAt_lt (w : ℕ) : LeanVM.Guest.B1.Sig.beWordAt 0 w < 2 ^ 32 := by
-  unfold LeanVM.Guest.B1.Sig.beWordAt; omega
+theorem beWordAt_lt (w : ℕ) : LeanVM.Guest.Functions.Sig.beWordAt 0 w < 2 ^ 32 := by
+  unfold LeanVM.Guest.Functions.Sig.beWordAt; omega
 
 omit hσ hS in
 theorem spForsBase_cost (hP : Includes P Decoder.spForsBaseC.costDeps) (c : ℕ) (hc : c < 24) :

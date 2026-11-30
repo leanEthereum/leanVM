@@ -27,7 +27,7 @@ elements (`DA_VHAT`, `DA_VHAT_COLUMN`, `crates/aggregation/src/placeholders.rs`'
 * `dualAt z b`: the product of the factors; `dualAt_eq`: it is `LeanDa.dualCodewordAt z b`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters
 
@@ -163,4 +163,4 @@ theorem dualAt_eq (z : E) (b : Fin (2 ^ 14)) : dualAt z b = LeanDa.dualCodewordA
   rfl
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

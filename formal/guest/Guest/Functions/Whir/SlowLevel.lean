@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.SlowLevel
 
-  B1 for `level_residual_slow`, `level_residual_sum` and its loops: a level's unfactored residual sum,
+  The function level for `level_residual_slow`, `level_residual_sum` and its loops: a level's unfactored residual sum,
   `0` at a zero flag.
 -/
 
@@ -29,9 +29,9 @@ by `acc ← acc + pw·w_k`, `pw ← pw·λ` (`lrsStep`), `w_k` the query weight 
 * `lrs_sound`: `level_residual_slow` returns `slowVal`: `0` at `z = 0`, else the sum.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -203,4 +203,4 @@ theorem lrs_sound {C : CallRel} {Q n vo : ℕ} {sum : FnId} {fo : Fn} (hpar : fo
     rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

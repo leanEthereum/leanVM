@@ -20,7 +20,7 @@ public import Guest.Functions.Sig.XmssScheme
 * `IsBit`, `isBit_cases`: a bit pinned Boolean is `0` or `1`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -81,4 +81,4 @@ theorem isBit_cases {x : E} (h : IsBit x) : x = 0 ∨ x = 1 := by
   · exact Or.inr (sub_eq_zero.mp h1)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

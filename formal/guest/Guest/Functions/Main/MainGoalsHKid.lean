@@ -21,14 +21,14 @@ their cells' (`xmssList_cells`, `sphincsList_cells`).
 `KidH`, whose statement digest (`hKid_pi`) is the child's statement's.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Hints (claimCells cellOfBytes cellsOfBytes)
-open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
+open LeanVM.Guest.Functions (CompleteAtD Returns bufL)
 
 @[expose] public section
 
@@ -181,4 +181,4 @@ theorem hKid_pi {c : ℕ} (hc : c < w.children.length) :
       (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl]
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

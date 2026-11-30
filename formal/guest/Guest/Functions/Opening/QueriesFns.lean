@@ -33,7 +33,7 @@ The statements over every entry (`QueriesAllW`, `QueriesPlacedAll`, `QueriesPlac
 these and apply their base's theorem.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -323,4 +323,4 @@ theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by
         oqFns_opening_queries__L0_L4_L16_L18_L3_L6_L12_L4_L1]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

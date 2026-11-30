@@ -1,7 +1,7 @@
 /-
   Guest.BytecodeLevel.Sound
 
-  B2's soundness for the deployed bytecode: every compiled function's contract from its checks,
+  The bytecode level's soundness for the deployed bytecode: every compiled function's contract from its checks,
   and `main`'s relation from a halting run of it.
 -/
 
@@ -15,14 +15,14 @@ import Guest.Data.ValNames.«verify_sub»
 public import Guest.Data.NameStrings
 
 /-!
-# B2 soundness
+# Bytecode-level soundness
 
 The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob L j` and
 `Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
 (`FunSpecLtReached`): each callee's body holds at its frame, its calls located at frames entered
 on that run (`Check.EnteredAt`).
 
-* `b2_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
+* `bytecode_step`: a function's contract for runs shorter than `n + 1`, given every contract for runs
   shorter than `n` (its `Emit.RunSound`, from the verified emitter's checks or its local check,
   `Emit.runSound_all`). Each window after the first takes its memory bounds and semantic tuples from the statements before it, the
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
@@ -31,14 +31,14 @@ on that run (`Check.EnteredAt`).
   `check_opening_terminal`, those and the bounds of the `8` entries of `kappa_base` from
   `VsKnown`, over the exponent table its precondition carries; in the windowed Merkle walks,
   `WalkKnown`.
-* `b2_mainL`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
+* `bytecode_mainL`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
   written. Its second window starts after `exponent_tables`, whose return it knows to be the
   table (`ExpTablesSound`).
 
 `VsDimsKnown`, `VsKnown` and `ExpTablesSound` are statements about the core IR alone
-(`coreProgram.Rel`), B1's to prove (`verify_sub`'s callees `verify_tables` and
+(`coreProgram.Rel`), the function level's to prove (`verify_sub`'s callees `verify_tables` and
 `certify_placement`, and `exponent_tables`);
-`WalkKnown` is stated at the certificates' cuts, B1's core IR facts on the walks read through
+`WalkKnown` is stated at the certificates' cuts, the function level's core IR facts on the walks read through
 the certificates' cells. The theorems here take them as hypotheses.
 
 Names are unique in `coreProgram` (`coreProgram_find_getElem`), and the jump table the checks
@@ -53,31 +53,31 @@ open LeanVM.Guest.Exec
 
 @[expose] public section
 
-/-! ## B1's obligations -/
+/-! ## The function level's obligations -/
 
-/-- **`verify_sub`'s obligation** (B1's): on every memory image, over the exponent table at
+/-- **`verify_sub`'s obligation** (the function level's): on every memory image, over the exponent table at
 `verify_sub`'s argument `4` (`g_squares`), its first `vsKbAt` statements, up to its call of
 `check_opening_terminal`, put entry `c < 8` of `kappa_base` (the value `vsKb`) among the powers
 `g^e`, `e < vsKbBound c`, which `check_opening_terminal` dispatches on. -/
 def VsKbKnown : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
-    B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) →
+    Functions.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) →
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsKbAt) True (fun _ ↦ True) →
       ∀ c < 8, ∃ e < vsKbBound c, LoadHolds L.read (σ (.n vsKb)) c (ofK (addressOfIndex e))
 
-/-- **`verify_sub`'s obligation at its dispatch to `open_stacked`** (B1's): over the window section
+/-- **`verify_sub`'s obligation at its dispatch to `open_stacked`** (the function level's): over the window section
 of the exponent table at its argument `4`, its first `vsTabsAt` statements, up to the dispatch, put
 the window table at `tabs` (the value `vsTabs`), which `open_stacked` assumes (`tagTabs`). -/
 def VsTabsKnown : Prop :=
   ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
-    B1.ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) →
+    Functions.ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) →
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsTabsAt) True (fun _ ↦ True) →
-      B1.WinTabs L.read (σ (.n vsTabs))
+      Functions.WinTabs L.read (σ (.n vsTabs))
 
 /-- **`verify_sub`'s obligations**: `kappa_base`'s bounds and the window table. -/
 def VsKnown : Prop := VsKbKnown ∧ VsTabsKnown
 
-/-- **`verify_sub`'s obligation at its call of `verify_tables`** (B1's; REC-GUEST-IFACE 'tool:
+/-- **`verify_sub`'s obligation at its call of `verify_tables`** (the function level's; REC-GUEST-IFACE 'tool:
 dims_g known', 'verifysub#7'): on every memory image, its first `vsDimsAt` statements, up to its call
 of `verify_tables`, put entry `0` of `dims_g` (the value `vsDims`, `g^logMem`) among the powers
 `g^e`, `e < 34`, which `verify_tables` dispatches on. -/
@@ -86,13 +86,13 @@ def VsDimsKnown : Prop :=
     Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsDimsAt) True (fun _ ↦ True) →
       ∃ e < 34, LoadHolds L.read (σ (.n vsDims)) 0 (ofK (addressOfIndex e))
 
-/-- **`exponent_tables`' relation** (B1's): its returned pointer holds the exponent table and its
+/-- **`exponent_tables`' relation** (the function level's): its returned pointer holds the exponent table and its
 window section. -/
 def ExpTablesSound : Prop :=
   ∀ (rd : Reader) (q : E), coreProgram.Rel rd fn_idx% «exponent_tables» [] [q] →
-    B1.ExpTables rd q ∧ B1.ExpWinTab rd q
+    Functions.ExpTables rd q ∧ Functions.ExpWinTab rd q
 
-/-- **B1's obligations at function `j`'s cuts**: on every memory image, from the semantic tuples
+/-- **The function level's obligations at function `j`'s cuts**: on every memory image, from the semantic tuples
 and memory bounds of `j`'s entry and the statements before each cut `i > 0` of `j`'s certificate,
 under its frame's valuation, the cut's memory bounds, conditional memory bounds and semantic
 tuples. They are `VsKnown` for `verify_sub`, the walks' (`WalkKnown`) for the windowed Merkle
@@ -126,8 +126,8 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
       ((coreOf (fn_idx% «verify_sub»)).body.take ((certOf (fn_idx% «verify_sub»)).cutAt i).start) True (fun _ ↦ True)) :
     MemKnown L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).known ∧ MemIf L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).knownIf ∧
       SemHolds glob L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).sems := by
-  have ht : B1.ExpTables L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) ∧
-      B1.ExpWinTab L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) := by
+  have ht : Functions.ExpTables L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) ∧
+      Functions.ExpWinTab L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) := by
     have := (semRel_exp _ _).mp (hsem (0, [6]) (by rw [vs_sem]; exact List.mem_singleton_self _))
     simp only [valG, vs_cells]
     exact this
@@ -169,14 +169,14 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
 
 /-! ## The walks' obligations -/
 
-/-- **The walks' obligations** (B1's: whir's `opening_queries*` and their loops, `level_queries`,
+/-- **The walks' obligations** (the function level's: whir's `opening_queries*` and their loops, `level_queries`,
 ostack's `open_stacked`): the cut obligations (`CutsKnown`) of every function the certificates hand
 something on at its cuts (`Checked.oblFns`) but `main` and `verify_sub`. Checker K hands on there the
 window bounds of the windowed Merkle walk (`knownIf`: a query's dispatch selector `L[w·g^i]` below
 `g^(2^width)`, from the walk along `opening_queries`' loop of the windows `decode_query_windows`'
 range checks in `open_stacked` give, read twice through the window pointers for a level-0
 specialization's odd first query) and the tuples at the calls (`sems`: the walk along the loop,
-keyed by the path depth); B1 proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
+keyed by the path depth); the function level proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
 certificates' cells (`WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`;
 `walkKnown_proved`). -/
 def WalkKnown : Prop :=
@@ -216,9 +216,9 @@ theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {fp :
 
 /-! ## The contracts -/
 
-/-- **B2's step**: each contract for runs shorter than `n + 1`, given all of them for runs
+/-- **The bytecode level's step**: each contract for runs shorter than `n + 1`, given all of them for runs
 shorter than `n`. -/
-theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
+theorem bytecode_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n,
       (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
         (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
@@ -243,10 +243,10 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
   rw [coreOf_id (by omega) hj.2] at hbody
   exact ⟨k', hk', r, hr, ⟨hbody, ⟨hin, j, rfl, hpre', hsafe.2, rfl, rfl⟩, hpost⟩, hs⟩
 
-/-- **B2 at `main`, located**: a halting run from `main`'s entry at `fp = 1`, the jump table
+/-- **The bytecode level at `main`, located**: a halting run from `main`'s entry at `fp = 1`, the jump table
 written and every contract holding for runs shorter than it, gives `main`'s body under its frame's
 valuation, its calls located. -/
-theorem b2_mainL (hexp : ExpTablesSound) :
+theorem bytecode_mainL (hexp : ExpTablesSound) :
     ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → JumpTables L → ∀ k,
       (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
         (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →

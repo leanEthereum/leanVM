@@ -1,7 +1,7 @@
 /-
   Guest.Functions.FiatShamir.TailRoundP
 
-  B1 for `opening_tail_round`: one round of a degree-two closing sumcheck, its meaning, the Spec
+  The function level for `opening_tail_round`: one round of a degree-two closing sumcheck, its meaning, the Spec
   run it is, and the proof that it computes it in every program that finds it. No guest data but
   its core module.
 -/
@@ -28,7 +28,7 @@ permutation (the challenge its first cell), the outputs. `vc` computes its condi
 meaning is rewritten to.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -82,4 +82,4 @@ theorem opening_tail_round_holdsP (P : Program)
     Nat.reduceLeDiff]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

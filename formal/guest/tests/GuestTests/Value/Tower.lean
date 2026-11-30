@@ -92,7 +92,7 @@ section
   past `len` in the last cell breaks it (the hypothesis `hz` is needed).
 * `padCells_bytes` on the same shapes; the `state=` continuation after a whole-block prefix.
 * The duplex step against the Spec's `duplex`, and a scalar's cells.
-* **Templates for B1**: `keccak_one` on a lowered `keccak(a, b, out)` and `keccak_duplex` on a
+* **Templates for the function level**: `keccak_one` on a lowered `keccak(a, b, out)` and `keccak_duplex` on a
   lowered `fs_pack` + `fs_perm`, the atoms' cells given as `cells13` lists, discharged by `simp`.
 * The axioms of the main theorems.
 -/

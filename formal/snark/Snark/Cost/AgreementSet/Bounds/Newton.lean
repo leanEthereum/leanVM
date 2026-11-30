@@ -16,9 +16,9 @@ import all Pcs.Whir.Sound.NewtonK
   10000`.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol.Whir.Sound.Newton
 
 public section
@@ -167,4 +167,4 @@ theorem decode1K_cost (hP : Includes P decode1KC.costDeps) (d : ℕ) (pts : List
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

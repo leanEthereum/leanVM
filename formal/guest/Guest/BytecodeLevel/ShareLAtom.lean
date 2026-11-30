@@ -20,7 +20,7 @@ earlier one (by `key`) that points back, every value without one being the head 
 list in `key` order; so a value's predecessor bounds every value of smaller key.
 -/
 
-namespace LeanVM.Guest.B2C.ShareL
+namespace LeanVM.Guest.BytecodeLevel.ShareL
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Local
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -206,4 +206,4 @@ theorem chain_order (hp : ∀ u, S u → prev u = 0 → u = h)
 end Chain
 
 end
-end LeanVM.Guest.B2C.ShareL
+end LeanVM.Guest.BytecodeLevel.ShareL

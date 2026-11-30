@@ -34,12 +34,12 @@ bump allocator's positions from `fp + fs fn_idx% «verify_bus_gkr»`, returned (
 is among them).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Memory
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -212,9 +212,9 @@ theorem vbg_run {depth κ : ℕ} (hd2 : 2 ≤ depth) (hd : depth ≤ 32) (hκ : 
       (ofK (addressOfIndex eP)) (ofK (addressOfIndex eO)) (ofK (addressOfIndex eB))
       (ofK (addressOfIndex eM)) (ofK (addressOfIndex eV)) with hW
   have hσe : vbgσ rd depth cap0 tabs stream ec ez eL eR eP eO eB eM eV eS =
-      B1.Val.ofArgs (ev rd W args vbgEvL) := rfl
+      Functions.Val.ofArgs (ev rd W args vbgEvL) := rfl
   rw [hσe]
-  set σ := B1.Val.ofArgs (ev rd W args vbgEvL) with hσ
+  set σ := Functions.Val.ofArgs (ev rd W args vbgEvL) with hσ
   have hl : args.length = 10 := by rw [hargs]; simp [hcl]
   obtain ⟨c', hc'⟩ := Option.isSome_iff_exists.mp vb_chk
   have hG : ∀ s ∈ vbgEvL, GoodS rd vbgS W σ s := by
@@ -569,4 +569,4 @@ def VbgOut (cap' : List E) (cur : E) (vals : List E) (rets : List E) (Lout : Lis
   ∃ b, rets = cap' ++ [cur, ofK (addressOfIndex b)] ∧ (b, vals) ∈ Lout
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

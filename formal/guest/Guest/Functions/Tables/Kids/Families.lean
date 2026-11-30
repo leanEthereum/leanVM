@@ -27,7 +27,7 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
 * `opening_tail_round`, `[f0, f1, f2, f3, f4, cur, claim, tabs]`: the cursor's `2` words.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 
@@ -140,4 +140,4 @@ theorem opening_tail_round_relIn {f0 f1 f2 f3 f4 cur claim tabs : E} {rets : Lis
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

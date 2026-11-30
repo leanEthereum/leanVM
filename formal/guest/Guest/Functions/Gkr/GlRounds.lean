@@ -22,7 +22,7 @@ challenges at `pt[42 ..]`, and end at the capacity `cap'` and the claim `claim'`
 * `glRun_of_out`, `glOut_of_run`: a run between two records (`TbGkrRoundsOut`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -186,4 +186,4 @@ theorem glOut_of_run {rd : Reader} {n s : ℕ} {rec pt cur claim claim' : E} {ca
   exact ⟨cap, cur, claim, cs, es, hc, hcur, hcl, hl, h4, hrd, hel, hes, hre, hc', hcur', hcl'⟩
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

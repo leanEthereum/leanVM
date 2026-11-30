@@ -8,7 +8,7 @@ module
 
 public import Guest.Functions.Whir.CHonNames
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -46,4 +46,4 @@ set_option maxRecDepth 100000 in
 theorem honNames_10_0 : HonNames (osCfgR 10 0) := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

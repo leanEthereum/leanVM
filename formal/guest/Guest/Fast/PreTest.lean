@@ -85,7 +85,7 @@ def smallPowBound : ℕ := 128
 /-- **`g^o`, read off the powers table `Pw`** at `34 + o` for `o < 128`, else by squaring
 (`gpowAt_genPows`: at `Pw = genPows` it is `gpow o`, on every input). -/
 def gpowAt (Pw : Array E) (o : ℕ) : K :=
-  if o < smallPowBound then (Pw.getD (B1.sizeBits + o) 0).limb 0 else addressOfIndex o
+  if o < smallPowBound then (Pw.getD (Functions.sizeBits + o) 0).limb 0 else addressOfIndex o
 
 /-- A known word's value (`Sym.val`), the powers read off `Pw`. -/
 def symValAt (Pw : Array E) (fp : K) : Sym → E
@@ -134,7 +134,7 @@ def powsFrom (y : K) : ℕ → List E
 `gen^(2^j)`, `j < 34`, by `34` squarings (the exponent tables' right column), then the powers
 `g^o`, `o < 128`, by `128` products (`gpowAt`). -/
 def genPows : Array E :=
-  (squaresFrom Protocol.Verifier.gen B1.sizeBits ++ powsFrom 1 smallPowBound).toArray
+  (squaresFrom Protocol.Verifier.gen Functions.sizeBits ++ powsFrom 1 smallPowBound).toArray
 
 /-- **A function's precondition at the frame `fp`**, from its entry of the table. -/
 def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (t : Option FnPre) :
@@ -175,7 +175,7 @@ theorem powsFrom_getD : ∀ (n : ℕ) (y : K) (o : ℕ), o < n →
 
 /-- **Entry `34 + o`, `o < 128`, of the powers table is `g^o`.** -/
 theorem genPows_getD_small {o : ℕ} (ho : o < smallPowBound) :
-    genPows.getD (B1.sizeBits + o) 0 = ofK (addressOfIndex o) := by
+    genPows.getD (Functions.sizeBits + o) 0 = ofK (addressOfIndex o) := by
   rw [genPows, Array.getD_eq_getD_getElem?, List.getElem?_toArray, ← List.getD_eq_getElem?_getD,
     List.getD_append_right _ _ _ _ (by rw [length_squaresFrom]; omega), length_squaresFrom,
     Nat.add_sub_cancel_left, powsFrom_getD _ _ _ ho, one_mul]

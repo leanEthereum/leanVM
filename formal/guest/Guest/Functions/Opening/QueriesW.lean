@@ -21,7 +21,7 @@ siblings give them. `oqQuery_sound_w`: one query is `QueryW` at its witness `oqQ
 hold at the frames `V f (g^j :: ps) []`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -319,4 +319,4 @@ theorem loopV_frames {C : CallRel} {V : FrameMap} (hU : UnfoldsVP P rd C V) {f :
   exact ⟨hp, hall⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

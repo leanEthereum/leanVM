@@ -10,7 +10,7 @@ module
 public import Guest.Functions.Place.ArmExactDef
 public import Guest.Functions.Place.ArmMuteDef
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 @[expose] public section
 
@@ -23,4 +23,4 @@ theorem armFreeE2 : armGrpOk exLoc exRootS 2 = true := armGrpOk_of exLocR_eq (fu
 theorem armFreeM2 : armGrpOk nwLoc lqRootS 2 = true := armGrpOk_of nwLocR_eq (fun h ↦ h) armFree2.2
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

@@ -34,7 +34,7 @@ A group's two checks (`ArmFree0` to `ArmFree5`) are one kernel evaluation: each 
 the recursors, and a root `k` tested by its id `k + 1`.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -226,4 +226,4 @@ theorem armGrpOk_of {loc loc' ex ex' : ℕ → Bool} (hl : ∀ j, loc' j = loc j
   exact fun k hk ↦ (h k hk).imp id he
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

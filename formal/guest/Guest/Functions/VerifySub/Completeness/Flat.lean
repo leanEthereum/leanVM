@@ -22,10 +22,10 @@ by a frame cell (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluat
 (`vs_chk'`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -45,4 +45,4 @@ theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by deci
 def vsEvL : List Stmt := (flatIte vsCPre).map fixNe
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

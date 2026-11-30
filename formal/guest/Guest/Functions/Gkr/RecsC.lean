@@ -16,7 +16,7 @@ import Guest.Functions.Tables.Basic
 on and the claim after the first `r` rounds of `gkrRun cs es claim s`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -32,4 +32,4 @@ def RecAt (rd : Reader) (rec cur : E) (cs : List (List E)) (es : List E) (claim 
     LoadHolds rd rec 6 (gkrRun (cs.take r) (es.take r) claim s).2.1
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -20,11 +20,11 @@ against `g^M`, `M = DA_MAX_ROWS`), and the returned `gap_g` with `gap_g · n_blo
 `gap_g = g^(M - r)`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -51,4 +51,4 @@ theorem da_padding_holds : da_padding_sound_Spec := by
   rw [hx', maxRows_eq]
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

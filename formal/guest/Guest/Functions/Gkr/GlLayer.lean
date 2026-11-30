@@ -24,7 +24,7 @@ to the slot of `L + 2`, its point in row `j + 2`: its `L` rounds are the head's 
 `8m` and the tail's `2 - o` (`glRun_append`), then the tail (`gl_tail`, renamed by `glRho p o`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -246,4 +246,4 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2)
 end Sem
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

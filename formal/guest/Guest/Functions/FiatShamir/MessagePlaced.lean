@@ -19,7 +19,7 @@ ws`, the stream words `ws` (the nonce last when `nonce = 1`) at the cursor, thei
 asks.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -63,4 +63,4 @@ theorem om_pin (n nonce : ℕ) (ws : List E) : ∀ args rets, ∀ q ∈ omSpec n
   · exact ⟨0, fun rd h => absurd h.1 hl⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -142,11 +142,11 @@ bytecode's group `2`), the exponent tables' rank key `g^(247 κ)` and square `g^
 `g^(len·2^κ)`, the group's statements hold: two reads, two stores.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -179,7 +179,7 @@ def main():
             '  interval_cases k\n' +
             ''.join(f'  · exact vtc_grp{gi} hl hkx hrk hsq hkey hsz\n' for gi in gis))
     with open(OUT, 'w') as f:
-        f.write(HDR.replace('section\nvariable', defs + 'section\nvariable', 1) + '\n\n'.join(out) + '\n\n' + disp + '\nend\n\nend\nend LeanVM.Guest.B1.Tables\n')
+        f.write(HDR.replace('section\nvariable', defs + 'section\nvariable', 1) + '\n\n'.join(out) + '\n\n' + disp + '\nend\n\nend\nend LeanVM.Guest.Functions.Tables\n')
     for d in data: print(d)
 
 

@@ -34,8 +34,8 @@ before the cut is atoms, calls, dispatches and matches of atoms (`flatD`).
 
 namespace LeanVM.Guest.End
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.B1
-open LeanVM.Guest.B1.Whir
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Guest.Functions
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 

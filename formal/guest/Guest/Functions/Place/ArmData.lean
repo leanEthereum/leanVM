@@ -22,10 +22,10 @@ public import Guest.Functions.Place.ArmDataLv1
 run one after another.
 -/
 
-namespace LeanVM.Guest.B1.Arm
+namespace LeanVM.Guest.Functions.Arm
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -49,4 +49,4 @@ theorem armLv_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
   armLv_all m hm ri hri
 
 end
-end LeanVM.Guest.B1.Arm
+end LeanVM.Guest.Functions.Arm

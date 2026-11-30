@@ -31,16 +31,16 @@ and, when `n ≠ 0`, `list_split`'s bound `SB fn_idx% «list_split»` and `chB`.
 (`TotalLe`, `TotalLeOn` on `LoopPre`). `list_split_completeAtDTB`: `list_split` within its bound.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB kidsBoundL
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB kidsBoundL
   Returns Kid DisjL Within disj_append completeAt_of_rel_pureB completeAt_of_rel_pureBat
   completeAtDTB_of_relIn regionsOk_of within_append bufL bufL_within bufL_disj bufL_region LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append iterK)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append iterK)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds exists_of_length_succ limb0_gen_pow_mul reads_of_memL
   regionL_of_mem relAtIn_atoms)
 open LeanVM.Guest.Budget (NodeHonest)
 
@@ -280,7 +280,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
       · show [σ (.n (val% «claim_list_chain» "last")), σ (.n (val% «claim_list_chain» "d0~9")), σ (.n (val% «claim_list_chain» "rest"))] = _; rw [hV.v76, hV.v84, hV.v25]
       · rw [(h3 rfl).1]; show [σ (.n (val% «claim_list_chain» "d0")), σ (.n (val% «claim_list_chain» "d1"))] = _; rw [hV.v85, hV.v86]; rfl
     · intro q hq
-      simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      simp only [Functions.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
         List.mem_append, or_assoc] at hq
       rcases hq with hq | hq | hq | hq | hq | hq <;> first | exact hLin' q hq | exact hmO q hq
     · simp only [ks, List.mem_cons, List.not_mem_nil, or_false] at hk
@@ -294,8 +294,8 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
           simp only [length_chainCells] at h2'
           exact Or.inl (Or.inr (hown i h1' h2'))
   · intro A hA
-    rw [hes, es3_loads, B1.loadAddrs_straight σ _ chP1_straight,
-      B1.loadAddrs_straight σ _ chPost_straight, chP1_loads, chPost_parts.2.2.2] at hA
+    rw [hes, es3_loads, Functions.loadAddrs_straight σ _ chP1_straight,
+      Functions.loadAddrs_straight σ _ chPost_straight, chP1_loads, chPost_parts.2.2.2] at hA
     simp only [List.map_nil, List.append_nil, List.map_map, List.mem_map, List.mem_range,
       Function.comp] at hA
     obtain ⟨c, hc13, rfl⟩ := hA
@@ -328,7 +328,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
   · -- the empty list
     have hcl : cells = [] := List.eq_nil_of_length_eq_zero (by simpa using hl)
     subst hcl
-    refine ⟨fs fn_idx% «claim_list_digest», [], _, [], by simp [clB], ⟨rfl, rfl⟩, fun q hq => by simp at hq, B1.disj_nil,
+    refine ⟨fs fn_idx% «claim_list_digest», [], _, [], by simp [clB], ⟨rfl, rfl⟩, fun q hq => by simp at hq, Functions.disj_nil,
       fun rd hlow hm => ?_⟩
     obtain ⟨hat, e0, e1, h30, h3, hret⟩ := clz_core (rd := rd) (gen ^ eP) (hlow.mono (by norm_num))
     set σ := clzσ rd (gen ^ eP) with hσ
@@ -392,9 +392,9 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
         rw [hes, loadAddrs_append, show loadAddrs σ (.inK (.n (val% «claim_list_digest» "s1#1")) :: (cl23Zero.flatMap
           (Main.slEvs σ) ++ clTail.flatMap (Main.slEvs σ))) = loadAddrs σ (cl23Zero.flatMap
           (Main.slEvs σ) ++ clTail.flatMap (Main.slEvs σ)) from rfl, loadAddrs_append,
-          B1.loadAddrs_straight σ _ clHead_straight, B1.loadAddrs_straight σ _ cl23Zero_straight,
-          B1.loadAddrs_straight σ _ clTail_straight, z4] at hA
-        simp [clHead, clTail, B1.Stmt.loadS] at hA)
+          Functions.loadAddrs_straight σ _ clHead_straight, Functions.loadAddrs_straight σ _ cl23Zero_straight,
+          Functions.loadAddrs_straight σ _ clTail_straight, z4] at hA
+        simp [clHead, clTail, Functions.Stmt.loadS] at hA)
       (fun i hi => by obtain ⟨q, hq, -⟩ := hi; simp at hq)
     have hce : calls es = [] := by
       rw [hes, calls_append, show calls (.inK (.n (val% «claim_list_digest» "s1#1")) :: (cl23Zero.flatMap (Main.slEvs σ) ++
@@ -508,4 +508,4 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
       simp [hes, cl23Else_eq, clHead, clTail, clSplitS, clChainS, loadAddrs, Main.slEvs, Ev.loadAddr?] at hA
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

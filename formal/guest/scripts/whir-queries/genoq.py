@@ -20,7 +20,7 @@ module
 
 %s
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -46,7 +46,7 @@ kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq fn_idx%% «%s»
 kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s
 ''' % (d['name'], gen.key_of(d['name']), gen.key_of(d['name']), sh, loop, loop, gen.key_of(d['name']), loop,
        loopT))
-    out.append('end\nend LeanVM.Guest.B1\n')
+    out.append('end\nend LeanVM.Guest.Functions\n')
     genfiles.write(D + 'QueriesBody%d.lean' % k, gen.wrap('\n'.join(out)))
 # QueriesFns.lean: from `MARK` on, each entry of `openingQueriesLoops` (in `gen.oq_specs`' order)
 # found with its functions and bodies, one theorem each, and `oqFns_all`.
@@ -76,7 +76,7 @@ theorem oqFns_all : ∀ p ∈ openingQueriesLoops, OqFns p := by
   exacts [%s]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions
 ''' % (len(sp), ',\n    '.join(', '.join('oqFns_%s' % gen.key_of(d['name']) for d in sp[r:r + 7])
                                   for r in range(0, len(sp), 7))))
 open(p, 'w').write(gen.wrap('\n'.join(out)))

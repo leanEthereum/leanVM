@@ -20,7 +20,7 @@ public import Guest.Data.NameStrings
 
 The point and its complements are the runs `(ept, p)`, `(ept1, p1)` (`stLin`); the buffer's base
 is `ese` (`256` words). The honest valuation `stVal` is the body evaluated on `layRd` of the point
-(`Fwd.ev`, the allocation answered by the base). The buffer's words (`stOwn`): at offset
+(`ForwardEval.ev`, the allocation answered by the base). The buffer's words (`stOwn`): at offset
 `o = 32j + selEqOff w + u`, `u` a multiple of `2^(3 - w)` (`stStored`), the value stored there
 (`stD o`, level `w`'s entry `u / 2^(3 - w)` of nibble `j`); the words between the strided entries
 are never written, `0`.
@@ -29,10 +29,10 @@ are never written, `0`.
 as return; the buffer then holds the opening point's tables (by soundness).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -44,7 +44,7 @@ def stW (ese : ℕ) : ℕ → E := fun _ => ofK (addressOfIndex ese)
 
 /-- **The honest valuation.** -/
 noncomputable def stVal (ept ept1 ese : ℕ) (p p1 : List E) : Val :=
-  B1.Val.ofArgs (ev (layRd (stLin ept ept1 p p1)) (stW ese)
+  Functions.Val.ofArgs (ev (layRd (stLin ept ept1 p p1)) (stW ese)
     [ofK (addressOfIndex ept), ofK (addressOfIndex ept1)] stPre)
 
 /-- The level of the buffer's offset `o`: past `16` in its nibble's row, level `3`; before it,
@@ -199,4 +199,4 @@ theorem st_holds (ept ept1 ese : ℕ) (p p1 : List E) (hl : p.length = 32)
   simp [e291]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

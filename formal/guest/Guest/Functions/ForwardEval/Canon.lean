@@ -20,7 +20,7 @@ import Guest.StmtsAppend
 * `holdsList_straight`: atoms and calls holding, then a `ret`, make the block hold.
 -/
 
-namespace LeanVM.Guest.B1.Fwd
+namespace LeanVM.Guest.Functions.ForwardEval
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -129,4 +129,4 @@ theorem holdsList_straight {C : CallRel} {σ : Val} :
     | _ => exact h0.elim
 
 end
-end LeanVM.Guest.B1.Fwd
+end LeanVM.Guest.Functions.ForwardEval

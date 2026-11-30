@@ -22,8 +22,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- `verify_bus_gkr`'s largest bound, at the lookups by index. -/
-kernel_lit vbgMaxV : ℕ := B1.Tables.vbgMaxOf fsFast
-  (B1.Tables.glsKL fsFast fun p o => wSKFast (B1.Tables.glLoopName p o) - fsFast (B1.Tables.glLoopName p o))
+kernel_lit vbgMaxV : ℕ := Functions.Tables.vbgMaxOf fsFast
+  (Functions.Tables.glsKL fsFast fun p o => wSKFast (Functions.Tables.glLoopName p o) - fsFast (Functions.Tables.glLoopName p o))
   (wSKFast (fn_idx% verify_bus_gkr_loop0) - fsFast (fn_idx% verify_bus_gkr_loop0))
 
 end

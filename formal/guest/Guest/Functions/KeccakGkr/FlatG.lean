@@ -27,10 +27,10 @@ pointers before it).
   callees' results, its statements holding with any calls' relation (the callees are placed apart).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -76,4 +76,4 @@ theorem regionsOk_mono {R R' : ℕ → Prop} (hR : ∀ i, R i → R' i) :
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

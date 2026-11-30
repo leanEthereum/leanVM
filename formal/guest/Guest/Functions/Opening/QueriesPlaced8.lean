@@ -19,7 +19,7 @@ the chain's first word), no `frameAddr`; `oqStart_allocSz`, `oqStart_callS`: its
 call.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -132,4 +132,4 @@ theorem oqStart_callS (s : Oq) (even : Bool) : (oqStartFlat s even).filterMap St
     exact callS_flat (oqMainA_flat hb)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

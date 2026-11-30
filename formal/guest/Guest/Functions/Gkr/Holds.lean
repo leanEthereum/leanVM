@@ -31,7 +31,7 @@ an odd depth, `rt_four` at an even one), the radix-four layers (`gkr_layers__L{d
 the trees' values into a buffer of three, and the return.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -462,4 +462,4 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32)
     ring
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -47,7 +47,7 @@ Past the prefix, a value of `p ≥ 1` sits `glD p = 78p + 6` on from `p = 0`'s. 
 their challenges at `nqrow·y^8`, then the record at `head·y^7·g^7`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -406,4 +406,4 @@ theorem glIs_loops : ∀ p < 4, ∀ o < 2,
   fun p hp o ho ↦ glIs_of_at (glIsAt_loops p hp o ho)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

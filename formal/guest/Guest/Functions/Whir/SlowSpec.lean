@@ -25,9 +25,9 @@ chain_t(x_k))` over its `Q` positions `x_k` (`slowVal`), and `0` on every other 
   positions and challenges read there, the value `slowVal`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -107,4 +107,4 @@ theorem coef_div_ne {b z : E} (h : (z = 0 ∧ b ≠ 0) ∨ z = 1) : b * (1 + z) 
   · rw [CharTwo.add_self_eq_zero, mul_zero, zero_add]; exact one_ne_zero
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

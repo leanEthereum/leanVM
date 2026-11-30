@@ -23,7 +23,7 @@ FORS key cell (`forsKeyCell`, whose value is the statement's FORS key, `sForsKey
 signature's FORS openings are hinted (`forsSecretCell`, `forsSibCell`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -180,4 +180,4 @@ theorem sBottom_complete (hB : SphincsBlocksComplete) (hm : MemOK rd 256) {bb : 
     ((fallPops_quiet σC rfl).append hf)) (by rw [List.nil_append]; rfl)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

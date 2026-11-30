@@ -25,7 +25,7 @@ the loop's products read them before the first `KECCAK` does. Unverified: a wron
 make the check fail. `cell_owners`: the hinted values own the names of the symbols.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -64,4 +64,4 @@ theorem cell_owners :
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

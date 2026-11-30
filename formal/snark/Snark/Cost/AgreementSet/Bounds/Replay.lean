@@ -34,10 +34,10 @@ import Pcs.ToMathlib.List
   (`≤ 1001400000`, whatever the events), **`decSizesL_cost`** (`80·n + 8·|bytecode| + 977124100`).
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Cost.Extractor
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet LeanVM.Cost.Extractor
 
 public section
 
@@ -1183,15 +1183,15 @@ theorem bitLength_cost' (hP : Includes P bitLengthC.costDeps) (n : ℕ) (hn : n 
     machineCost P bitLengthC.costIdx [encodeValue n] ≤ 771 := bitLength_cost P hP n hn
 
 /-- The largest height (`List.foldl max` with `skTablePhaseL.c461.lam0`): `18·|hs| + 3`. -/
-theorem foldlMax_cost (h1 : Includes P listFoldl.costDeps) (h2 : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costDeps)
+theorem foldlMax_cost (h1 : Includes P listFoldl.costDeps) (h2 : Includes P Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam0.costDeps)
     (hs : List ℕ) (h : ∀ x ∈ hs, x < 2 ^ 63) :
-    machineCost P listFoldl.costIdx [.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costIdx [], encodeValue 0,
+    machineCost P listFoldl.costIdx [.closure Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam0.costIdx [], encodeValue 0,
       encodeValue hs] ≤ 18 * hs.length + 3 := by
-  have := listFoldl_le P h1 (fun a b : ℕ ↦ max a b) (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costIdx [])
-    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costSpec P h2 a b)) 7
+  have := listFoldl_le P h1 (fun a b : ℕ ↦ max a b) (.closure Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam0.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam0.costSpec P h2 a b)) 7
     (fun acc ↦ acc < 2 ^ 63) hs 0 (by norm_num)
     (fun acc hacc b hb ↦ ⟨by have := h b hb; omega, by
-      rw [appCost_fn, List.nil_append, Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam0.costEq P h2,
+      rw [appCost_fn, List.nil_append, Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam0.costEq P h2,
         limbs_of_lt (by omega : acc < 2 ^ 64), limbs_of_lt (by have := h b hb; omega : b < 2 ^ 64)]
       simp⟩)
   omega
@@ -1219,14 +1219,14 @@ theorem kLen_cost (hP : Includes P kLen.c469.costDeps) (hs : List ℕ) (hl : hs.
   split_ifs <;> omega
 
 /-- The constant `tableWidthsL` (`tableWidthsL.c464`). -/
-theorem tableWidthsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costDeps) :
-    machineCost P Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costIdx [] ≤ 25 :=
-  (Auto.LeanVM.Extraction.AS.tableWidthsL.c464.costEq P hP).le
+theorem tableWidthsL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.tableWidthsL.c464.costDeps) :
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.tableWidthsL.c464.costIdx [] ≤ 25 :=
+  (Auto.LeanVM.Extraction.AgreementSet.tableWidthsL.c464.costEq P hP).le
 
 /-- The constant `pushCountsL` (`pushCountsL.c460`). -/
-theorem pushCountsL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushCountsL.c460.costDeps) :
-    machineCost P Auto.LeanVM.Extraction.AS.pushCountsL.c460.costIdx [] ≤ 25 :=
-  (Auto.LeanVM.Extraction.AS.pushCountsL.c460.costEq P hP).le
+theorem pushCountsL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.pushCountsL.c460.costDeps) :
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.pushCountsL.c460.costIdx [] ≤ 25 :=
+  (Auto.LeanVM.Extraction.AgreementSet.pushCountsL.c460.costEq P hP).le
 
 theorem length_skTablesL (k : ℕ) : (skTablesL k).length ≤ 153 := by
   rcases lt_or_ge k 6 with hk | hk
@@ -1244,9 +1244,9 @@ theorem length_skTablePhaseL (hs : List ℕ) : (skTablePhaseL hs).length ≤ 7 *
   omega
 
 /-- The table phase's skeleton (`skTablePhaseL.c461`), heights of at most `30`: at most `100000`. -/
-theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costDeps)
+theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.costDeps)
     (hs : List ℕ) (hl : hs.length ≤ 6) (h : ∀ x ∈ hs, x ≤ 30) :
-    machineCost P Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costIdx [encodeValue hs] ≤ 100000 := by
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.costIdx [encodeValue hs] ≤ 100000 := by
   obtain ⟨-, c2, -⟩ := skConsts
   have f := foldlMax_cost P (by includes) (by includes) hs (fun x hx ↦ by have := h x hx; omega)
   have hm := List.foldl_max_le 30 hs 0 (by omega) h
@@ -1256,11 +1256,11 @@ theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePha
   have hw : ∀ w ∈ List.take (min hs.length 6) tableWidthsL, w ≤ 92 := fun w hw ↦
     hw92 w (List.mem_of_mem_take hw)
   have hmap := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costIdx [])
-    (fun w ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam1.costIdx [])
+    (fun w ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam1.costSpec P
       (by includes) w)) 1388 _ (fun w hw' ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.lam1.costEq P (by includes)]
         have := replicate_cost P (by includes) Op.read w (by have := hw w hw'; omega)
         have := hw w hw'
         simp only [List.length_nil]
@@ -1271,7 +1271,7 @@ theorem skTablePhaseL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skTablePha
       obtain ⟨w, hw', rfl⟩ := List.mem_map.1 hl'
       simpa using hw w hw')
   have := length_skTablesL (min hs.length 6)
-  rw [Auto.LeanVM.Extraction.AS.skTablePhaseL.c461.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AgreementSet.skTablePhaseL.c461.costEq P hP]
   cost_calls [grindingBits_cost, skGrind_cost, skSum_cost, tableWidthsL_cost]
   len_facts [length_skGrind, length_skSum]
   simp only [List.length_map] at hfl
@@ -1315,11 +1315,11 @@ theorem pushDepthL_le (lm lb : ℕ) (hs : List ℕ) (hm : lm ≤ 40) (hb : lb �
   (stackOffsets_bounds _ (pushSizes_facts lm lb hs hm hb h).1 (pushSizes_facts lm lb hs hm hb h).2).2
 
 /-- The push side's depth (`pushDepthL.c457`): at most `973730000`. -/
-theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushDepthL.c457.costDeps)
+theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.costDeps)
     (lm lb : ℕ) (hs : List ℕ) (hm : lm ≤ 40) (hb : lb ≤ 40) (h : ∀ x ∈ hs, x ≤ 30) :
-    machineCost P Auto.LeanVM.Extraction.AS.pushDepthL.c457.costIdx [encodeValue lm, encodeValue lb,
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.costIdx [encodeValue lm, encodeValue lb,
       encodeValue hs] ≤ 973730000 := by
-  rw [Auto.LeanVM.Extraction.AS.pushDepthL.c457.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.costEq P hP]
   have hz : ∀ x ∈ hs.zip pushCountsL, x.1 ≤ 30 ∧ x.2 ≤ 28 := fun x hx ↦ by
     have h1 := h _ (List.of_mem_zip hx).1
     have h2 : ∀ c ∈ pushCountsL, c ≤ 28 := by decide
@@ -1327,18 +1327,18 @@ theorem pushDepthL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.pushDepthL.c4
   have hl : (hs.zip pushCountsL).length ≤ 6 := by simp [pushCountsL]
   have h1 := pushCountsL_cost P (by includes)
   have h2 := listZipWith_le P (by includes) (fun a b : ℕ ↦ (a, b))
-    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costIdx [])
-    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam1.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam1.costSpec P
       (by includes) a b)) 5 hs pushCountsL (fun a _ b _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam1.costEq P (by includes)]
         rfl)
   have h3 := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costIdx [])
-    (fun x ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costSpec P
+    (.closure Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam0.costIdx [])
+    (fun x ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam0.costSpec P
       (by includes) x)) 430 (hs.zip pushCountsL) (fun x hx ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.pushDepthL.c457.lam0.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AgreementSet.pushDepthL.c457.lam0.costEq P (by includes)]
         have := replicate_cost P (by includes) x.1 x.2 (by have := (hz x hx).2; omega)
         have := (hz x hx).2
         simp only [List.length_nil]
@@ -1810,9 +1810,9 @@ theorem skBodyL_cost (hP : Includes P skBodyLC.costDeps) (lay : LayoutLite) (ρ 
   omega
 
 /-- The body's skeleton before the opening's trace (`skBodyHeadL.c494`): at most `10^9`. -/
-theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costDeps)
+theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.skBodyHeadL.c494.costDeps)
     (lay : LayoutLite) (ρ : ℕ) (hl : LayOk lay) (hρ : ρ ≤ 4) :
-    machineCost P Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costIdx [encodeValue lay,
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.skBodyHeadL.c494.costIdx [encodeValue lay,
       encodeValue ρ] ≤ 1000000000 := by
   obtain ⟨h1, h2, h3, h4, h5⟩ := hl
   have hd := pushDepthL_le lay.logMemory lay.logBytecode lay.tableLogHeights (by omega) (by omega) h5
@@ -1833,7 +1833,7 @@ theorem skBodyHeadL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.skBodyHeadL.
   have l4 := length_skTablePhaseL lay.tableLogHeights
   have l5 := length_skKeccak (kLen lay.tableLogHeights)
   have l6 := length_skRing
-  rw [Auto.LeanVM.Extraction.AS.skBodyHeadL.c494.costEq P hP]
+  rw [Auto.LeanVM.Extraction.AgreementSet.skBodyHeadL.c494.costEq P hP]
   cost_calls []
   simp only [List.length_append, List.length_singleton] at *
   omega
@@ -2148,25 +2148,25 @@ theorem decBodyL_cost (hP : Includes P decBodyLC.costDeps) (lay : LayoutLite) (�
 
 /-- The sizes from the announced values (`sizesOfL.c437`): `26` per value, `8` per bytecode word,
 `977124000`. -/
-theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.sizesOfL.c437.costDeps)
+theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.costDeps)
     (bytecode : List K) (ann : List E) (hb : bytecode.length < 2 ^ 63) :
-    machineCost P Auto.LeanVM.Extraction.AS.sizesOfL.c437.costIdx [encodeValue bytecode,
+    machineCost P Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.costIdx [encodeValue bytecode,
       encodeValue ann] ≤ 26 * ann.length + 8 * bytecode.length + 977124000 := by
-  rw [Auto.LeanVM.Extraction.AS.sizesOfL.c437.costEq P hP, FastLib.tablesLength]
+  rw [Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.costEq P hP, FastLib.tablesLength]
   have hall := all_cost P (by includes) (fun value : E ↦ decide (value.limb 1 = 0))
-    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costIdx [])
-    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costSpec P
+    (.closure Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam0.costIdx [])
+    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam0.costSpec P
       (by includes) v)) 4 ann (fun v _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam0.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam0.costEq P (by includes)]
         rfl)
   have htl : (List.take 6 (List.drop 1 ann)).length ≤ 6 := List.length_take_le _ _
   have hm := map_cost P (by includes) (fun value : E ↦ LeanVM.Protocol.Verifier.kToNat (value.limb 0))
-    (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costIdx [])
-    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costSpec P
+    (.closure Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam1.costIdx [])
+    (fun v ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam1.costSpec P
       (by includes) v)) 2 (List.take 6 (List.drop 1 ann)) (fun v _ ↦ by
         rw [appCost_fn, List.nil_append,
-          Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam1.costEq P (by includes)]
+          Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam1.costEq P (by includes)]
         rfl)
   have hrv := reverseAux_cost P (by includes) ann []
   have hbl := buildLayoutLite_cost P (by includes) bytecode
@@ -2175,16 +2175,16 @@ theorem sizesOfL_cost (hP : Includes P Auto.LeanVM.Extraction.AS.sizesOfL.c437.c
       (List.take 6 (List.drop 1 ann))) hb (kToNat_lt _) (fun r hr' ↦ by
         obtain ⟨v, -, rfl⟩ := List.mem_map.1 hr'
         exact kToNat_lt _) (by simp only [List.length_map]; omega)
-  have hbd := bind_le P (by includes) _ (.closure Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costIdx
+  have hbd := bind_le P (by includes) _ (.closure Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam2.costIdx
       [encodeValue (LeanVM.Protocol.Verifier.kToNat ((ann.getLastD 0).limb 0))])
-    (fun L ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costSpec P
+    (fun L ↦ RunsApp.of_spec (Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam2.costSpec P
       (by includes) _ L))
     (buildLayoutLite bytecode (LeanVM.Protocol.Verifier.kToNat ((ann.headD 0).limb 0))
       (List.map (fun value ↦ LeanVM.Protocol.Verifier.kToNat (value.limb 0))
         (List.take 6 (List.drop 1 ann)))) 28 (fun L hL ↦ by
       have := buildLayoutLite_stackLog hL
       rw [appCost_fn, List.singleton_append,
-        Auto.LeanVM.Extraction.AS.sizesOfL.c437.lam2.costEq P (by includes),
+        Auto.LeanVM.Extraction.AgreementSet.sizesOfL.c437.lam2.costEq P (by includes),
         limbs_of_lt (by omega : L.stackLog < 2 ^ 64),
         limbs_of_lt (by simp [Whir.minLogStack]), limbs_of_lt (by simp [Whir.maxLogStack])]
       simp only [List.length_singleton]
@@ -2208,7 +2208,7 @@ theorem decSizesL_cost (hP : Includes P decSizesLC.costDeps) (bytecode : List K)
     (List.mapM (fun p : EvP ↦ p.1) h) (26 * h.length + 8 * bytecode.length + 977124004)
     (fun a ha ↦ by
       rw [appCost_fn, List.singleton_append, decSizesLC.lam0.costEq P (by includes)]
-      have hl := LeanVM.Extraction.AS.length_of_mapM ha
+      have hl := LeanVM.Extraction.AgreementSet.length_of_mapM ha
       have := sizesOfL_cost P (by includes) bytecode a hb
       rw [hl] at this
       simp only [List.length_singleton]
@@ -2219,4 +2219,4 @@ end Skeleton2
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

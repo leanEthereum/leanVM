@@ -24,11 +24,11 @@ returned); on every memory holding its squeeze run (`lpSqzW`: row `j ≥ 1` the 
 capacity in `lpN` words, the group placed by `os_sq_groupE`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
@@ -496,4 +496,4 @@ theorem lpTable_facts : ∀ e ∈ lpTable,
   decide +kernel
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

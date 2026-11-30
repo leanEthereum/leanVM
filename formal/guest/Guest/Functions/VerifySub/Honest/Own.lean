@@ -29,9 +29,9 @@ inlined grind's window the honest one of its word (`gw`: the out-of-domain grind
 map's).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -139,4 +139,4 @@ theorem vsW_win2 (gw : E × E) (bs : List ℕ) (outs : List (List E × Main.Layo
     show 653 ≤ 653 + j ∧ 653 + j ≤ 653 + gcW 13 by omega, and_self, Nat.add_sub_cancel_left]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

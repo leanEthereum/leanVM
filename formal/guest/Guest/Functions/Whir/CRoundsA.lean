@@ -25,9 +25,9 @@ the inline rounds (`osRound`, its core `osRoundCore`) as blocks at fixed values 
 agreeing with `rd0` below `2^11`, leaving the capacity and claim of `roundsTr`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -634,4 +634,4 @@ theorem osRounds_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) :
     · rw [ho.co, ro.co]; ring
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

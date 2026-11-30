@@ -18,7 +18,7 @@ deployed depth, against the map `capMap` (`CapMaps.lean`); with `capVerified` it
 `verify_merkle_cap_SpecP` in every program that finds the functions.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 
@@ -48,4 +48,4 @@ theorem verify_merkle_cap_of_linked (P : Program)
     args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

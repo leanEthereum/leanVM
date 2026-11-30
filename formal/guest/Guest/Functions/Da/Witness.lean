@@ -23,7 +23,7 @@ orthogonal to the dual codeword of `z`, cell by cell; `opens_eq`: the root it op
 `daRoot r (wLog w) (wSyms w)`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
@@ -122,4 +122,4 @@ theorem opens_eq {w : LeanVM.Da.MatrixWitness} {root : Digest} {z : E} (hw : w.O
   exact hw.2.2.2.1.symm.trans ho.2.2.2.1
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

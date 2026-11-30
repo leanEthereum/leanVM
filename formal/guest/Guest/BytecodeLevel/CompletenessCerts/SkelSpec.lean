@@ -20,7 +20,7 @@ jump), `call_spec`, `dispatch_spec`, `tail_spec`, `callIf_spec`, `ret_spec`; the
 and `closeArm_spec`.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 
@@ -317,4 +317,4 @@ theorem closeArm_spec {p : Pend} {ps : List Pend} (h : closeArm X st p ps = some
   cases hb : Nat.beq (sBlk (segR X.D st.si)) st.B <;> rw [hb] at h <;> exact h
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

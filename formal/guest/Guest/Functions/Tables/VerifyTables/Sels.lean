@@ -24,7 +24,7 @@ table block at its table's height) and `vtSizesC` (count). `vt_sels`: every push
 `blockSel (vtSizesC τ) |point| b point`, and the running sums are their sums.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -111,4 +111,4 @@ theorem vt_eqAbove_blockSel (sizes : List ℕ) (b : ℕ) (point : List E) :
   rfl
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

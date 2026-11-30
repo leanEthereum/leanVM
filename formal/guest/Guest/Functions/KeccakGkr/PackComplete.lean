@@ -18,18 +18,18 @@ import Guest.StmtsAppend
 # The pack rounds' loops, completely
 
 `packRound_complete`: a round (`packRoundT`) on a valuation satisfying its equations
-(`Fwd.Good`), its coordinate and words in memory and its challenge's slot holding the honest
+(`ForwardEval.Good`), its coordinate and words in memory and its challenge's slot holding the honest
 challenge, holds, and it is `eqRound` of them. `pack8Block_complete`: from an honest iteration of
-the eight-round loop at `x` (`Pack8Hon`: `Pack8Step`), the honest valuation (`Fwd.ev` of
+the eight-round loop at `x` (`Pack8Hon`: `Pack8Step`), the honest valuation (`ForwardEval.ev` of
 `pack8Pre` on `[x, N, rec, pp, pt, tabs]`) makes every atom of the block hold;
 `packRemBlock_complete` likewise for the remainder loop (`PackRemHon`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -211,7 +211,7 @@ def pack8S : List Atom :=
     .load (.n (valf% «keccak_layer» «_loop0» "nxt[11]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 34, .load (.n (valf% «keccak_layer» «_loop0» "nxt[12]@8")) (.n (valf% «keccak_layer» «_loop0» "rd")) 45, .load (.n (valf% «keccak_layer» «_loop0» "s9#1")) (.n (valf% «keccak_layer» «_loop0» "rd")) 56,
     .load (.n (valf% «keccak_layer» «_loop0» "run@9")) (.n (valf% «keccak_layer» «_loop0» "rd")) 67]
 
-theorem pack8_chk : Fwd.chk 6 pack8Pre = some 250 := by decide +kernel
+theorem pack8_chk : ForwardEval.chk 6 pack8Pre = some 250 := by decide +kernel
 
 theorem pack8_stores : storesOf 6 pack8Pre = pack8S := by decide +kernel
 
@@ -455,7 +455,7 @@ def packRemS : List Atom :=
     .load (.n (valf% «keccak_layer» «_loop1» "nxt[10]")) (.n (valf% «keccak_layer» «_loop1» "rd")) 23, .load (.n (valf% «keccak_layer» «_loop1» "nxt[11]")) (.n (valf% «keccak_layer» «_loop1» "rd")) 34, .load (.n (valf% «keccak_layer» «_loop1» "nxt[12]")) (.n (valf% «keccak_layer» «_loop1» "rd")) 45,
     .load (.n (valf% «keccak_layer» «_loop1» "s12#1")) (.n (valf% «keccak_layer» «_loop1» "rd")) 56, .load (.n (valf% «keccak_layer» «_loop1» "s13#6")) (.n (valf% «keccak_layer» «_loop1» "rd")) 67]
 
-theorem packRem_chk : Fwd.chk 6 packRemPre = some 55 := by decide +kernel
+theorem packRem_chk : ForwardEval.chk 6 packRemPre = some 55 := by decide +kernel
 
 theorem packRem_stores : storesOf 6 packRemPre = packRemS := by decide +kernel
 
@@ -634,4 +634,4 @@ theorem packRemBlock_complete {x N rec pp tb pt : E} (hs : PackRemHon rd rec pp 
     · exact holds_mul (by decide) (gT _ (by simp [remT]))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

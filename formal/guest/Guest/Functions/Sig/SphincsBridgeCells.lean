@@ -30,7 +30,7 @@ The statement's hashes of digests that are cells' values are the first cells of 
   digits reach the target sum, nothing otherwise.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
@@ -235,4 +235,4 @@ theorem otsLeaf_cells (pp msg : E) (layer : Sphincs.Layer) (tree : Sphincs.TreeI
   split_ifs <;> rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

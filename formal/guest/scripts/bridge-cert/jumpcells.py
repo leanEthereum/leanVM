@@ -71,10 +71,10 @@ def gen():
             imps.add(f'Guest.Bridge.JumpCells.{"H_" + k if size > LONG else "P_" + b}')
             pe, fq = f'Checked.plumbEq{j}', f'Checked.fsEq{j}'
             if not hp:
-                body.append(f'kernel_rfl plumbEq{j} : B2C.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
+                body.append(f'kernel_rfl plumbEq{j} : BytecodeLevel.plumbOf {j} = Fn.«{k}».plumb using Bridge.plumbOf_of_idx\n')
                 pe = f'plumbEq{j}'
             if j not in fe:
-                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
+                body.append(f'kernel_rfl fsEq{j} : BytecodeLevel.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fq = f'fsEq{j}'
             body.append(f'theorem jc{j} : Bridge.jcData {j} = true := Bridge.jcData_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} {fq} ProgAl.tab{j} Fn.«{k}».jcOk\n')

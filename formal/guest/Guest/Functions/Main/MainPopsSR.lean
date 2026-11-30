@@ -27,12 +27,12 @@ The honest entries, none depending on the memory (`mainPopsH`): `dupXPops`, `dup
 * `mainSegs_da`, `mainSegs_agg`: `MainSegs`' fields for `da_verify` popping `daPopsH` (`dv_pops`' entries on the honest columns) and `aggregate_claims` popping `batchPushes`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.Hints (claimCells)
-open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
+open LeanVM.Guest.Functions (LowDef CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 
 @[expose] public section
 
@@ -244,4 +244,4 @@ theorem mainSegs_agg {q : MainPops} (hq : ∀ rd, q.pa rd = Hints.batchPushes w.
   exact SameStreams.refl _
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

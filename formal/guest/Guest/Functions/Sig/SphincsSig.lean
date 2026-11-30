@@ -34,7 +34,7 @@ frame map `V`; it mentions no hash.
 The positions are the template's (`sBody`, `SphincsT`, `SphincsForsT`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
@@ -86,4 +86,4 @@ noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.Signature whe
   layers l := sLayerOf σ V l
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

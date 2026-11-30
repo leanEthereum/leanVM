@@ -28,7 +28,7 @@ table every arm closes to. `body_ret`: the body's statements before its return (
 call), then the tail call and the return; `cplRun_of`: what the checks give (`CplcOk`) is `CplRun`.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 open LeanVM.Guest.Check
@@ -1005,4 +1005,4 @@ theorem cplRun_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f j) :
   exact body_ret H F h.walk
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

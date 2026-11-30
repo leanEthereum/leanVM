@@ -23,7 +23,7 @@ namespace LeanVM.Guest.Budget
 
 open LeanVM.Guest LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (bytecode)
-open LeanVM.Guest.B1.VerifySub (vsTsAny vkBound)
+open LeanVM.Guest.Functions.VerifySub (vsTsAny vkBound)
 
 @[expose] public section
 
@@ -32,15 +32,15 @@ open LeanVM.Guest.B1.VerifySub (vsTsAny vkBound)
 child's announced stack log and rate (`vsTsAny`). -/
 def deployedVsT (w : NodeWitness) (c : ℕ) (t : Tree) : Prop :=
   ∀ hc : c < w.children.length,
-    (childShape bytecode w.children[c]).1 - B1.Whir.minOpenLog < B1.Whir.openArms ∧
+    (childShape bytecode w.children[c]).1 - Functions.Whir.minOpenLog < Functions.Whir.openArms ∧
       (20 ≤ (childShape bytecode w.children[c]).1 ∧ (childShape bytecode w.children[c]).1 ≤ 30 ∧
-        vsTsAny B2C.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
+        vsTsAny BytecodeLevel.fs Count.vsWordsOs vkBound (childShape bytecode w.children[c]).1
           (childShape bytecode w.children[c]).2 t)
 
 end
 end LeanVM.Guest.Budget
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node
@@ -52,36 +52,36 @@ def pvH (bc : List K) (seed : Digest) (w : NodeWitness) (c : ℕ) : List Pop :=
   (w.children[c]?.map fun ch => Hints.childHints bc seed ch).getD []
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main
 
 namespace LeanVM.Guest.Budget
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.End (bytecode)
-open LeanVM.Guest.B1.Main (xPlan sPlan MainPops pvH)
-open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
+open LeanVM.Guest.Functions.Main (xPlan sPlan MainPops pvH)
+open LeanVM.Guest.Functions.VerifySub (vsBoundAt vkBound)
 
 @[expose] public section
 
 /-- **`main`'s callees' honest entries**: the claim lists', the duplicates', the raw signatures', the DA check's,
 the children's (their claim lists' slots' pushes, `verify_sub`'s hints), the batching's. -/
 noncomputable def mainPopsD (seed : Digest) (s : NodeStatement) (w : NodeWitness) : MainPops :=
-  B1.Main.mainPopsH
+  Functions.Main.mainPopsH
     (fun _ => Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ Hints.claimCells c.1.root c.1.parameter c.2))
     (fun _ => Hints.listPushes "claims"
       (s.claims.sphincs.map fun c ↦ Hints.claimCells c.1.publicSeed c.1.root c.2))
-    (fun _ => B1.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
+    (fun _ => Functions.Main.l5PopsH (fun c => Hints.childSlotPushes ((xPlan s w).childSlots.getD c []))
       (fun c => Hints.childSlotPushes ((sPlan s w).childSlots.getD c [])) (pvH bytecode seed w) s w) s w
 
 /-- **The families still open, every node exact**: at the deployed instance, `main_loop2`, `main_loop3` and the children's loop
 complete by trees of their predicates whose every node is exact on the memory. -/
 def MainExactHyp : Prop :=
   ∀ seed s w, NodeRelation bytecode seed s w → GuestLimits s w → ChildrenOk bytecode seed w →
-    B1.Main.MainGoalsRE B2C.fs B2C.cert 0 seed s w Count.wSK
-      (B1.Main.mainPredsHP B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
+    Functions.Main.MainGoalsRE BytecodeLevel.fs BytecodeLevel.cert 0 seed s w Count.wSK
+      (Functions.Main.mainPredsHP BytecodeLevel.fs Count.wSB Count.wSK (Functions.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w)
         (deployedVsT w) s w (mainPopsD seed s w))
-      (B1.Main.mainBsH B2C.fs Count.wSB Count.wSK (B1.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
+      (Functions.Main.mainBsH BytecodeLevel.fs Count.wSB Count.wSK (Functions.Main.childBv (vsBoundAt Count.vsWordsOs vkBound) w) s w)
 
 end
 end LeanVM.Guest.Budget

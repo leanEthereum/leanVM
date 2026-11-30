@@ -23,7 +23,7 @@ The guest computes `Sphincs.verifyWithKeccak` in stages (`Id` over `keccakF1600`
   one reaching the key's root.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Semantics
 open HashSig HashSig.OverPermutation
@@ -142,4 +142,4 @@ theorem verifyWithKeccak_iff_stages (pk : Sphincs.PublicKey) (m : Message) (sig 
   rfl
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

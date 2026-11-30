@@ -23,16 +23,16 @@ The form `CompleteRelRegD` and its lift `completeRelRegD_of_iff` are in `Lift/Re
 
 **The leaves** (`OsCalleesRegD`, `osCalleesRegD_holds`): `opening_message__L{n}_L{nonce}`,
 `squeeze_point_from__L{n}`, `opening_tail_round`,
-`verify_merkle_cap__L{D}`, `fold_final_msg__L{n}`, `is_zero`, with their meanings (B1's `*_holds`) and the
+`verify_merkle_cap__L{D}`, `fold_final_msg__L{n}`, `is_zero`, with their meanings (the function level's `*_holds`) and the
 loads a kernel check of each body bounds (`*Spec`). The grinds and the fold rounds are inline in
 `open_stacked`'s body. `decode_query_windows`, which writes its own frame run, has its own form
 (`QwDecodeAtDE`, `Functions/Bits/QueryWindowsAt.lean`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Guest.Lift (anyAtom)
 
 @[expose] public section
@@ -117,4 +117,4 @@ theorem osCalleesRegD_holds (k : ℕ) : OsCalleesRegD fs cert k where
   iz := completeRelRegD_of_iff iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) k
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

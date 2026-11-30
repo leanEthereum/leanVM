@@ -15,13 +15,13 @@ public import Guest.Emit.Complete.Ite
 `AOk`: the arms' walk `ra` from arm `j0` on, on the path through the arm `k` the selector picks, records
 the arm's start `t` in the table obligations (slot `first + k`) and runs from `t` to the join `tJ`.
 `arm_cons`: from an arm's block and the next arms'. `stm_match`: a `match`'s, its header's slot read
-landing at `t` through the jump table (`JTHolds`, `B2C.tbl_armWord`).
+landing at `t` through the jump table (`JTHolds`, `BytecodeLevel.tbl_armWord`).
 -/
 
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

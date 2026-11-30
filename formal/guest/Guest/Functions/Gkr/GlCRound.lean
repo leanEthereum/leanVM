@@ -22,11 +22,11 @@ public import Guest.Functions.Sumcheck.Gkr
 * `glc_rounds`: `n` rounds (`glRounds`), likewise `gkrRun` of `n` rounds.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1 LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -217,4 +217,4 @@ theorem glc_rounds {B cur pt npt noff : ℕ} {claimV : V} {cap : List V} (hcl : 
         simp [glCap]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

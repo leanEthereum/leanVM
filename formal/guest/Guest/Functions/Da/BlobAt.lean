@@ -24,16 +24,16 @@ On a layout holding the weights at `g^bw` (`wtsCells q`, column `h`'s expansion 
 callees' static bounds, returning the blob's root.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen eOfNat)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Kid KidD kidsAt outsL KidsDepBP OutsOk RegionsOk CallsMatch
   Returns completeAt_flatDepRet flatCalls namedP)
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL iterK)
 
 @[expose] public section
 
@@ -55,7 +55,7 @@ theorem blob_params : (fn% «da_verify_blob»).params = [.n (val% «da_verify_bl
 
 theorem blob_allocs : blobPre.filterMap Main.Stmt.allocSz = [(.n (val% «da_verify_blob» "base"), .inl 641)] := rfl
 
-theorem blob_loads : blobPre.filterMap B1.Stmt.loadS = [(.n (val% «da_verify_blob» "base"), 512), (.n (val% «da_verify_blob» "base"), 640)] := rfl
+theorem blob_loads : blobPre.filterMap Functions.Stmt.loadS = [(.n (val% «da_verify_blob» "base"), 512), (.n (val% «da_verify_blob» "base"), 640)] := rfl
 
 theorem blob_flatCalls (σ : Val) : flatCalls blobPre σ =
     [Main.mkCall σ (none, fn_idx% «da_verify_blob_loop0», [.n (val% «da_verify_blob» "s2#0"), .n (val% «da_verify_blob» "weights"), .n (val% «da_verify_blob» "base")], []),
@@ -203,4 +203,4 @@ theorem blob_completeAtB {SB : FnId → ℕ}
     omega
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

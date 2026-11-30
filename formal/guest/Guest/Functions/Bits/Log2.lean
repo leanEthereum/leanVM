@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Bits.Log2
 
-  B1 for `log2_ceil_in_the_exponent`: the hinted `log2Ceil`, pinned by two small g-powers, at both
+  The function level for `log2_ceil_in_the_exponent`: the hinted `log2Ceil`, pinned by two small g-powers, at both
   floors the guest compiles.
 -/
 
@@ -27,7 +27,7 @@ Each specialization (`__L0_L34`, `__L16_L34`) is its forward condition `LcCond f
 (`lcBody`), which the placed run walks, is in `Log2Placed.lean`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -211,4 +211,4 @@ theorem log2_holds : log2_Spec :=
       (lc_L16_iff _ _ _ rets).trans (lc_iff 16 (by decide) hκ hκ6 Lm ht rets)⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -18,7 +18,7 @@ exactness (`Arm.armExact_every`) takes them from the honest valuation: `WinEx ss
 (`winEx_of_noWin`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
@@ -108,4 +108,4 @@ theorem noWin_match {x : V} {arms : List (List Stmt)} (h : ∀ arm ∈ arms, arm
   cases s <;> first | exact h1 | rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

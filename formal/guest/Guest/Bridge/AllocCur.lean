@@ -502,7 +502,7 @@ end
 
 end M
 
-theorem armTgtsOk_at {X : AlignCtx} {P : B2C.Plumb} {code : List OffsetInstruction} {fr : List (ℕ × Prover.Exec.Hint)}
+theorem armTgtsOk_at {X : AlignCtx} {P : BytecodeLevel.Plumb} {code : List OffsetInstruction} {fr : List (ℕ × Prover.Exec.Hint)}
     {x : V} {n : ℕ} (h : armTgtsOk X P code fr x n = true) {od : ℕ} {a : ℕ × ℕ} (ha : (od, a) ∈ armsOf P)
     (hax : a.1 = x.idx) {k t : ℕ} (hk : k < n) (ht : getF X.jt (a.2 + k) = some t) :
     pendIn code fr (t - X.entry) = false := by

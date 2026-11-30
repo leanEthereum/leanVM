@@ -25,9 +25,9 @@ out-of-domain sample, the bus's challenges, the tables, the Keccak reduction and
 level queries, `ladder_lastQ`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -357,4 +357,4 @@ theorem endsAny_whirOpen (μ r : ℕ) (target : E) : EndsAny (Whir.whirOpen μ r
     endsAny_whirLevelsOpen μ _ 0 levels _ (ladder_lastQ h)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

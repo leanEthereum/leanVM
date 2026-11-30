@@ -11,9 +11,9 @@ public import Guest.Functions.VerifySub.GroupOrderData
 public import Guest.Functions.Placement.CertifyComplete
 public import Guest.Functions.Terminal.Layout
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
+open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Functions.Tables
 
 @[expose] public section
 
@@ -66,4 +66,4 @@ theorem colGroupOrder_eq {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl : hs.l
   rw [colGroupOrder_eq_count hl hP, map_count_eq_gen fun n hn => by have := cpGOrd_lt n hn; omega]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

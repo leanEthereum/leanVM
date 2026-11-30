@@ -21,7 +21,7 @@ public import Guest.Data.NameStrings
 kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pureD`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -242,4 +242,4 @@ def vtKidS : List FnId := [
 theorem vt_kids_pure : coreProgram.PureIn vtKidS := pureIn_of_pureInB (by decide +kernel)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

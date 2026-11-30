@@ -1,7 +1,7 @@
 /-
   Guest.SoundFacts
 
-  The certificate facts B2's soundness reads off the kernel's checks of the deployed bytecode,
+  The certificate facts the bytecode level's soundness reads off the kernel's checks of the deployed bytecode,
   semantics-free: the windows' static checks and the powers of `g`.
 -/
 

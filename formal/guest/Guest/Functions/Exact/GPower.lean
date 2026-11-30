@@ -21,7 +21,7 @@ public import Guest.Data.NameStrings
 exact (`gpw_pathExact`), and `g_power_of_word` is in `ExactOk`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -70,4 +70,4 @@ theorem gpw_exactOk : ExactOk fn_idx% «g_power_of_word» :=
     exact List.not_mem_nil)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

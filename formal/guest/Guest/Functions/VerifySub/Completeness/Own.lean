@@ -28,9 +28,9 @@ Words fixed by the run alone (`vsStreamW`, `vsDimsW`, `vsKbW`): the stream padde
 tables' heights as `count`, `Hints.childHints`' `"table_logs"`), `kappa_base`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -61,4 +61,4 @@ noncomputable def vsKbW (logMem : ℕ) (heights : List ℕ) : List E :=
   1 :: gen ^ logMem :: heights.map Hints.count
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -26,7 +26,7 @@ big-endian word's low byte is its last byte: `beWordAt k w` is the number the wo
 * the types (`hash.rs`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest
 
@@ -57,4 +57,4 @@ def keyAdrsCells (layer tree leaf : Nat) : E × E :=
   (adrsCell0 layer tree, adrsCell1 adrsWotsHash leaf 0 0)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

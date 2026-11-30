@@ -25,11 +25,11 @@ the factors and shifts the callees read are `zs`' (`factorAt_congr`, `expandLeaf
 tree over the cell index has the top leaves (`topLeaf_eq`).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -164,4 +164,4 @@ theorem da_vector_val (hok : vecOk = true) (hfac : da_factors_sound_Spec)
     exact hO h hh j hj
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

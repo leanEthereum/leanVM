@@ -19,7 +19,7 @@ public import Guest.Data.NameStrings
 /-!
 # `da_factors`, placed
 
-The honest valuation is the body evaluated (`Fwd.ev`) from the powers' pointer `g^c`, the
+The honest valuation is the body evaluated (`ForwardEval.ev`) from the powers' pointer `g^c`, the
 `HeapBuf` the oracle's `g^b` at `b = fp + fs f`. Each depth loads its power `Z (top - d)`; each node
 computes `Z (top - d) · Ŵ + 1 = factorAt Z top n` (`fac_node_good`), which its store finds in the
 buffer holding `facCells Z top D`. `fac_completeAtB`: complete, placed, within `fs f + 128`,
@@ -27,13 +27,13 @@ returning the buffer (`facOut`); `facTop_completeAtB`, `facCell_completeAtB`: th
 specializations.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv noLoadIte)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB completeAt_flatOutDTB flatCalls flatMap_loadsEv noLoadIte)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -110,7 +110,7 @@ theorem fac_completeAtB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn
     intro fp outs ho rd _ hB hLin
     set b := fp + fs f with hbdef
     let w : ℕ → E := fun _ => ofK (addressOfIndex b)
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w [gen ^ c] fn.body) := ⟨_, rfl⟩
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd w [gen ^ c] fn.body) := ⟨_, rfl⟩
     obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body [gen ^ c] hchk
     rw [show [gen ^ c].length = 1 from rfl, hS, ← hσ] at hgs
     have hg : ∀ a ∈ facT top D, Good rd (facStores D) w σ a := fun a ha =>
@@ -230,4 +230,4 @@ theorem facCell_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}
     (by norm_num) hzs hzr
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

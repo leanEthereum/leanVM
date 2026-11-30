@@ -21,7 +21,7 @@ offset is `2^κ·V` for the bits' value `V` (`vt_offset_bits`), and the eq weigh
 specification's `eqAbove` of the placement `⟨κ, offset⟩` (`vt_eqAbove`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -134,4 +134,4 @@ theorem vt_offset_bits {κ n off : ℕ} {bs : List Bool} (hkn : κ + n ≤ 34) (
   exact (gen_pow_inj (by omega) (by omega) h).symm
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

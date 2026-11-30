@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Tables.Base
 
-  The vocabulary of the B1 lemmas of the bus, the tables, the selectors and the placement: runs of
+  The vocabulary of the function-level lemmas of the bus, the tables, the selectors and the placement: runs of
   the specification's programs on the duplex sponge that the guest carries between functions as
   its five capacity cells.
 -/
@@ -15,7 +15,7 @@ public import Guest.Value.Bits
 public import Snark.FiatShamir.WithHash
 
 /-!
-# B1 of the bus and the tables: vocabulary
+# The function level of the bus and the tables: vocabulary
 
 These are local to `Functions/{Gkr, Tables, Selectors, Placement}`; memory runs are `Functions/Common`'s
 `ReadsAt`.
@@ -28,7 +28,7 @@ These are local to `Functions/{Gkr, Tables, Selectors, Placement}`; memory runs 
   `point`, consuming nothing.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -51,4 +51,4 @@ def BytecodeAt (ev : List K → List E → E → VerifierProgram Unit) (words : 
 def gSquaresList : List E := (List.range 34).map fun j ↦ gen ^ 2 ^ j
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

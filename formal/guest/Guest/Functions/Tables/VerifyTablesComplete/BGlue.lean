@@ -18,10 +18,10 @@ stream read `fsNextT` of a word the memory holds holds, its word the memory's an
 `fsPackVals`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -64,4 +64,4 @@ theorem vtc_fsNext (hl : args.length = 21) {cur : V} {off b pos : ℕ}
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

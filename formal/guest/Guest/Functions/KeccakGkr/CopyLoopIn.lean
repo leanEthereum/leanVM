@@ -23,9 +23,9 @@ runs loading from `R` (`copyLoop_relIn`): per iteration the valuation is written
 (`copyStepσ`), one tree per iteration, the next one its only callee.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Guest.Memory LeanVM.Guest.Lift
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
@@ -47,7 +47,7 @@ theorem copy_calls (name : FnId) :
 
 /-- An iteration's valuation at `x`, copying `v`. -/
 noncomputable def copyStepσ (x N dst src v : E) : Val :=
-  B1.Val.ofArgs [x, N, dst, src, src * x, v, dst * x, word 2 0, x * word 2 0,
+  Functions.Val.ofArgs [x, N, dst, src, src * x, v, dst * x, word 2 0, x * word 2 0,
     x * word 2 0 + N, word 2 0, x * word 2 0]
 
 /-- **One iteration on its loads' region**, the next one (if any) given. -/
@@ -130,4 +130,4 @@ theorem copyLoop_relIn {name : FnId} {fn : Fn} (hf : coreProgram.find? name = so
     rwa [pow_zero] at this
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -25,12 +25,12 @@ next iteration's. `l15_relIn`: the loop's relation from every `g^k`, `1 ≤ k < 
 loading only those regions.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol.Verifier hiding gpow
 open LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -66,7 +66,7 @@ theorem l15_callS : l15Pre.filterMap Main.Stmt.callS =
 /-- `check_opening_terminal_loop0`'s evident valuation at `x`, the chain's word `a` and the point's
 `b`. -/
 noncomputable def l15σ (x N ch p a b : E) : Val :=
-  B1.Val.ofArgs [x, N, ch, p, ch * x, a, p * x, b, a * b, ch * x, word 2 0, x * word 2 0,
+  Functions.Val.ofArgs [x, N, ch, p, ch * x, a, p * x, b, a * b, ch * x, word 2 0, x * word 2 0,
     x * word 2 0 + N, word 2 0, x * word 2 0]
 
 theorem l15_addr (b c k : ℕ) : (ofK (addressOfIndex b) * gen ^ c).limb 0 * addressOfIndex k =
@@ -172,4 +172,4 @@ theorem l15_relIn {rd : Reader} {bc bp m : ℕ} {cs ps : List E} (hcl : cs.lengt
       fun _ ↦ ih (k + 1) (by omega) (by omega)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

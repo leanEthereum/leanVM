@@ -26,7 +26,7 @@ which `anyOk_of_parts` puts back together. Only definitions and the gluing, and 
 one record's atoms give, which `main`'s proofs read too.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -87,11 +87,11 @@ def ccPos (p0 j : ℕ) : ℕ := if j = 0 then p0 else p0 + 11 + 13 * (j - 1)
 /-- Claim `j`'s atoms: a window of thirteen from its hint (the kernel checks a record against its
 window, not the whole body, reached by `dropR`). -/
 noncomputable def ccWin (atoms : List Atom) (p0 j : ℕ) : List Atom :=
-  (B2C.dropR atoms (ccPos p0 j)).take 13
+  (BytecodeLevel.dropR atoms (ccPos p0 j)).take 13
 
 theorem ccWin_eq (atoms : List Atom) (p0 j : ℕ) :
     ccWin atoms p0 j = (atoms.drop (ccPos p0 j)).take 13 := by
-  rw [ccWin, B2C.dropR_eq]
+  rw [ccWin, BytecodeLevel.dropR_eq]
 
 /-- The records of `n` claims, claim `j`'s atoms from `ccPos p0 j`. -/
 noncomputable def recordsOk (atoms : List Atom) (P : ClaimVs) (o0 p0 n : ℕ) : Bool :=
@@ -240,4 +240,4 @@ theorem rcOf_sound {rd : Reader} {σ : Val} {atoms : List Atom} {x k : V}
   · exact absurd hs (by simp)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

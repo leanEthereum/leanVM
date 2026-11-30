@@ -18,7 +18,7 @@ the table's form on the side as the blocks' selectors times their values (`vtSid
 count side `β = 0` and `W = 1`. `vtBlockVal_eq` unfolds a block's value slot by slot.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -68,4 +68,4 @@ theorem vt_ofK_ofBits_zero : ofK (K.ofBits 0) = 0 := by rw [← vt_word_ofK, wor
 theorem vt_ofK_ofBits_one : ofK (K.ofBits 1) = 1 := by rw [← vt_word_ofK, word_one]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

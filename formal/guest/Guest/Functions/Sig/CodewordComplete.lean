@@ -17,7 +17,7 @@ public import Guest.Functions.Sig.Codeword
 * `groupD_load`: a group completes from any valuation, its digits and starts loaded.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
@@ -60,4 +60,4 @@ theorem groupD_load {W : WotsT} {B : Nat} {good : Val → Prop} (hW : StepShape 
     (fun σ' ⟨h1, h3, h4⟩ => ⟨h1, fun t ht => by rw [h3 t ht, hl3 t ht], h4⟩)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

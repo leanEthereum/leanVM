@@ -14,7 +14,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«da_verify_cell»
 import Guest.StmtsAppend
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -35,4 +35,4 @@ noncomputable def cellPOk : Bool :=
 theorem cellp_ok : cellPOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

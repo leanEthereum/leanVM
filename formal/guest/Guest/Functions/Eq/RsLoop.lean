@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Eq.RsLoop
 
-  B1 for `rs_eq_run_loop0`, the chunked loop of `rs_eq_run`, and `mul_range` loops whose body calls.
+  The function level for `rs_eq_run_loop0`, the chunked loop of `rs_eq_run`, and `mul_range` loops whose body calls.
 -/
 
 module
@@ -25,7 +25,7 @@ at depth `d + 1` giving it through the callee's relation at depth `d`, and the c
 relation itself (`rel_iff`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -155,4 +155,4 @@ theorem loop5_complete (rd : Reader) (N chain z p : E) (x : E) (hB : L5Body rd c
   exact ⟨r, hr, hK, hnext⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

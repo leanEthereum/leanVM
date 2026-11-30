@@ -23,13 +23,13 @@ import Guest.Data.ValNames.«da_verify»
 `r` blobs padded to `2^L`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (flatCalls)
+open LeanVM.Guest.Functions (flatCalls)
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -71,4 +71,4 @@ def dvNH (r L : ℕ) : Tree → Prop :=
   NodeHonest coreProgram fn_idx% «da_verify» (dvQ r L) (flatCalls dvP) (fun _ => dvSizes r L) (dvTs r L)
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

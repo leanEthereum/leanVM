@@ -21,16 +21,16 @@ public import Guest.Data.NameStrings
 bounds (`SB`, `SK`, the loops' counts); `mainGoalL1B` … `mainGoalStB` prove them.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
-open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
+open LeanVM.Guest.Functions.Da (reads_of_memL exists_of_length_succ wLog)
 
 @[expose] public section
 
@@ -74,7 +74,7 @@ def MainGoalStB : Prop :=
       (digestHalves (hm fs fp seed s w).xd).1, (digestHalves (hm fs fp seed s w).xd).2,
       (digestHalves (hm fs fp seed s w).sd).1, (digestHalves (hm fs fp seed s w).sd).2,
       (digestHalves (hm fs fp seed s w).dap).1, (digestHalves (hm fs fp seed s w).dap).2,
-      (hm fs fp seed s w).a417] (Returns (B1.Digest.digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
+      (hm fs fp seed s w).a417] (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sdg)) (fun _ => True)
     (SB fn_idx% «statement_digest»)
 
 variable {fs cert fp seed s w SB SK} {bytecode : List K}
@@ -143,4 +143,4 @@ theorem mainGoalL4B (hn : NodeRelation bytecode seed s w) (hl : GuestLimits s w)
   exact h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

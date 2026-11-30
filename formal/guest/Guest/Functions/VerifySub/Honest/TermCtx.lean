@@ -22,7 +22,7 @@ point has the low dimension `claimLowDim` the terminal derives from `kappa_base`
 sumcheck has at most `28` rounds.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -143,11 +143,11 @@ theorem vtH_tctx (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23
 end VtHonest
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
@@ -169,7 +169,7 @@ theorem nT_le (hbl : bytecode.length = 2 ^ 23) : S.nT ≤ 30 := by
 /-- **`verify_tables`' context on an honest child**, on a memory holding the bus point at `zeta`
 and `chi`'s words. -/
 theorem H_tctx (hbl : bytecode.length = 2 ^ 23) {rd : Reader} {zeta chi : E}
-    (hz : LeanVM.Guest.B1.ReadsAt rd zeta S.rG.2.1) (hc : LeanVM.Guest.B1.ReadsAt rd chi S.H.chiW) :
+    (hz : LeanVM.Guest.Functions.ReadsAt rd zeta S.rG.2.1) (hc : LeanVM.Guest.Functions.ReadsAt rd chi S.H.chiW) :
     Tables.TCtx rd S.layout S.bus S.claims [zeta, chi, S.H.rm, gen ^ S.d, gen ^ S.nT] := by
   obtain ⟨h, -, -, -⟩ := S.H_run hbl
   have hs := S.H_shape hbl
@@ -184,4 +184,4 @@ theorem H_tctx (hbl : bytecode.length = 2 ^ 23) {rd : Reader} {zeta chi : E}
 end ChildSegs
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -202,13 +202,13 @@ structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop w
   retc : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ k (hk : k < vs.length),
     Rd img fp (2 + Cf.fn.params.length + k) = some (σ vs[k])
   /-- A call's callee frame, at its site's cell: its header, its arguments and its returns. -/
-  kid : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : B2C.Site), (calls es)[i]? = some c →
+  kid : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : BytecodeLevel.Site), (calls es)[i]? = some c →
     c.taken = true → Cf.X.siteAt q c.args c.rets = some s → ∃ kfp, Rd img fp q = some (ofK (g ^ kfp)) ∧
       Rd img kfp 0 = some (ofK (g ^ s.r)) ∧ Rd img kfp 1 = some (ofK (g ^ fp)) ∧
       (∀ k (hk : k < c.args.length), Rd img kfp (2 + k) = some (σ c.args[k])) ∧
       ∀ k (hk : k < c.rets.length), Rd img kfp (2 + c.args.length + k) = some (σ c.rets[k])
   /-- A dispatch's target cell: the callee's entry, by the entries its context names. -/
-  tgt : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : B2C.Site), (calls es)[i]? = some c →
+  tgt : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call) q (s : BytecodeLevel.Site), (calls es)[i]? = some c →
     c.taken = true → Cf.X.siteAt q c.args c.rets = some s → s.tgt ≠ 0 → ∀ t, Cf.X.entOk t c.f = true →
     Rd img fp s.tgt = some (ofK (g ^ t))
   /-- What its jumps read. -/
@@ -1256,7 +1256,7 @@ noncomputable def dspSite (X : AlignCtx) (od of : ℕ) : Bool :=
 /-- A dispatch callee's entry `t`: a callee's (`ents`), outside the function, its mode signature there
 holding of its heap signature at the site (its counts evaluated first: the check is shared by the sites of a
 callee). -/
-noncomputable def dspPc (Cf : CFun) (s : B2C.Site) (t : ℕ) : Bool :=
+noncomputable def dspPc (Cf : CFun) (s : BytecodeLevel.Site) (t : ℕ) : Bool :=
   match getF Cf.X.ents t with
   | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) && decide (t < 2 ^ 30) &&
       match Cf.frame.sigs.get t with
@@ -1300,7 +1300,7 @@ noncomputable def slotsIn (E : Mode.Env) (b n : ℕ) : Bool :=
 /-- A dispatch's table read `DEREF o1 o2 o3` before its `JUMP` through call site `s`: every `dispatch` at
 that site (`dl`, `dspLens`) on the value at the pointer cell `o1`, its callees' slots from base `o2` in the
 environment's jump table. -/
-noncomputable def dspRd (Cf : CFun) (E : Mode.Env) (dl : List (V × ℕ × List ℕ × List ℕ)) (s : B2C.Site)
+noncomputable def dspRd (Cf : CFun) (E : Mode.Env) (dl : List (V × ℕ × List ℕ × List ℕ)) (s : BytecodeLevel.Site)
     (o1 o2 : ℕ) : Bool :=
   dl.all fun q ↦ !(q.2.2.1 == s.args && q.2.2.2 == s.rets) || (Nat.beq (Cf.X.locAt q.1.idx) o1 && slotsIn E o2 q.2.1)
 
@@ -1334,17 +1334,17 @@ trie once (`tgtT`) and reads each `DEREF`'s word cell there (`tgtInT`); it holds
 (`jtdT_of`). -/
 
 /-- The target cells of a trie's call sites. -/
-noncomputable def tgtsOf (t : Exec.Trie B2C.Site) : List ℕ :=
+noncomputable def tgtsOf (t : Exec.Trie BytecodeLevel.Site) : List ℕ :=
   Exec.Trie.rec (motive := fun _ ↦ List ℕ) [] (fun v _ _ al ar ↦ (match v with
     | some s => [s.tgt]
     | none => []) ++ al ++ ar) t
 
 /-- The call sites' target cells below the tries' depth, as a trie. -/
-noncomputable def tgtT (t : Exec.Trie B2C.Site) : Exec.Trie Unit :=
+noncomputable def tgtT (t : Exec.Trie BytecodeLevel.Site) : Exec.Trie Unit :=
   keysT ((tgtsOf t).filter fun k ↦ Nat.blt (k + 1) (2 ^ Exec.indexDepth)) .nil
 
 /-- `tgtIn o3 t`, read in `T` (`tgtT t`) where `o3` is below the tries' depth. -/
-noncomputable def tgtInT (T : Exec.Trie Unit) (o3 : ℕ) (t : Exec.Trie B2C.Site) : Bool :=
+noncomputable def tgtInT (T : Exec.Trie Unit) (o3 : ℕ) (t : Exec.Trie BytecodeLevel.Site) : Bool :=
   bif Nat.blt (o3 + 1) (2 ^ Exec.indexDepth) then (getF T o3).isSome else tgtIn o3 t
 
 /-- `jtd`, the call sites' target cells read in `T` (`tgtInT`). -/
@@ -1353,15 +1353,15 @@ noncomputable def jtdT (X : AlignCtx) (T : Exec.Trie Unit) (o1 o2 o3 : ℕ) : Bo
   | some a => Nat.beq a.2 o2 && Nat.beq (X.locAt a.1) o1
   | none => !Nat.beq o3 0 && tgtInT T o3 X.sites
 
-theorem tgtIn_node (o3 : ℕ) (v : Option B2C.Site) (l r : Exec.Trie B2C.Site) :
+theorem tgtIn_node (o3 : ℕ) (v : Option BytecodeLevel.Site) (l r : Exec.Trie BytecodeLevel.Site) :
     tgtIn o3 (.node v l r) = (siteTgt false o3 v || tgtIn o3 l || tgtIn o3 r) := rfl
 
-theorem tgtsOf_node (v : Option B2C.Site) (l r : Exec.Trie B2C.Site) :
+theorem tgtsOf_node (v : Option BytecodeLevel.Site) (l r : Exec.Trie BytecodeLevel.Site) :
     tgtsOf (.node v l r) = (match v with
       | some s => [s.tgt]
       | none => []) ++ tgtsOf l ++ tgtsOf r := rfl
 
-theorem mem_tgtsOf {o3 : ℕ} : ∀ {t : Exec.Trie B2C.Site}, tgtIn o3 t = true → o3 ∈ tgtsOf t
+theorem mem_tgtsOf {o3 : ℕ} : ∀ {t : Exec.Trie BytecodeLevel.Site}, tgtIn o3 t = true → o3 ∈ tgtsOf t
   | .nil, h => by cases h
   | .node v l r, h => by
     rw [tgtIn_node, Bool.or_eq_true, Bool.or_eq_true] at h
@@ -1376,7 +1376,7 @@ theorem mem_tgtsOf {o3 : ℕ} : ∀ {t : Exec.Trie B2C.Site}, tgtIn o3 t = true 
     · exact .inl (.inr (mem_tgtsOf h))
     · exact .inr (mem_tgtsOf h)
 
-theorem tgtInT_of {o3 : ℕ} {t : Exec.Trie B2C.Site} (h : tgtIn o3 t = true) : tgtInT (tgtT t) o3 t = true := by
+theorem tgtInT_of {o3 : ℕ} {t : Exec.Trie BytecodeLevel.Site} (h : tgtIn o3 t = true) : tgtInT (tgtT t) o3 t = true := by
   unfold tgtInT
   cases hb : Nat.blt (o3 + 1) (2 ^ Exec.indexDepth)
   · exact h

@@ -21,7 +21,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 @[expose] public section
 
 /-- `verify_tables`' largest bound, at the lookups by index. -/
-kernel_lit vtMaxV : ℕ := B1.Tables.vtMaxOf fsFast wSBFast
+kernel_lit vtMaxV : ℕ := Functions.Tables.vtMaxOf fsFast wSBFast
   (fsFast fn_idx% «shared_selector_tables» + (fsFast (fn_idx% shared_selector_tables_loop0) +
     15 * (wSKFast (fn_idx% shared_selector_tables_loop0) - fsFast (fn_idx% shared_selector_tables_loop0))) +
     max (max (wSBFast fn_idx% «sel_partial_nibble__L0») (wSBFast fn_idx% «sel_partial_nibble__L1»))

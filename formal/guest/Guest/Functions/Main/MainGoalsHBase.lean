@@ -21,11 +21,11 @@ there. `kid_shapes`: under `NodeRelation`, every child's two claims on the bytec
 `bytecodeVars` coordinates (the fresh one because the deferring verifier accepts its proof).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (bufL)
+open LeanVM.Guest.Functions (bufL)
 
 @[expose] public section
 
@@ -47,10 +47,10 @@ theorem mem_hLmain {i : ℕ} (hi : i < 10) :
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
-theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp seed s w)) {i : ℕ}
+theorem reads_hLmain {rd : Reader} (hM : Functions.Main.MemL rd (hLmain fs fp seed s w)) {i : ℕ}
     (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData seed s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn seed s w).getD i []) :=
-  B1.Da.reads_of_memL hM (mem_hLmain fs fp seed s w hi)
+  Functions.Da.reads_of_memL hM (mem_hLmain fs fp seed s w hi)
 
 variable {seed s w}
 
@@ -65,4 +65,4 @@ theorem kid_shapes {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVars
   exact ⟨hf.trans hlog, hsh.trans hlog⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

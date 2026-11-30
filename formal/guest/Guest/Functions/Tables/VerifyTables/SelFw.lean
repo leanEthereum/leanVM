@@ -19,7 +19,7 @@ The push side's framework blocks `0, 1, 2` (state, memory, bytecode) take their 
 `vt_fwblock`: the block's eq weight is `eqAbove ⟨κ, offset⟩` at the bus point.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -149,4 +149,4 @@ theorem vt_fwblock {σ : Val} (h : VtH Lm.read σ) {w b kv pos : ℕ} {prev : Op
 end
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

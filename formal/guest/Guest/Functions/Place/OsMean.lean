@@ -30,12 +30,12 @@ named callee's meaning and `X` (for the body, `OsXOk`: its loads fixed), `Sp` fo
 
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Whir (AllOk StmtOk)
+open LeanVM.Guest.Functions.Whir (AllOk StmtOk)
 
 @[expose] public section
 
@@ -218,4 +218,4 @@ memory holding `M`. -/
 def OsXOk (κ : ℕ) (M : Layout) (K : OsKind) (a : List E) : Prop := FixedReads κ K.spec a M
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

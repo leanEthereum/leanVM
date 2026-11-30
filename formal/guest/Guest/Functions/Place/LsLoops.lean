@@ -27,9 +27,9 @@ steps `acc ← acc + pw·w`, `pw ← pw·λ` (`lrsStep`), `w` the query weight `
   their `residual_query_slow`, which places nothing and calls nothing.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 
 @[expose] public section
@@ -196,4 +196,4 @@ theorem lrsLoop2_complete {name rq : FnId} (hfn : FnIs name (osParams 7) (lrsLoo
   exact ⟨hrq x, hp0.1, hp0.2, rfl, rfl, hp1.1, hp0.2, rfl, hp1.2⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

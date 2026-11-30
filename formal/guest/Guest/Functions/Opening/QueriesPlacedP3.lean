@@ -21,7 +21,7 @@ parts are those of the start with the branch taken (`oqStartFlat`), the loop's c
   tree of `fs name + (N + 1) + N·fs loop + fs (tailKey loop)` words.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -445,4 +445,4 @@ theorem oqMain0_placedP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId �
     · next h => exact absurd hne h
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

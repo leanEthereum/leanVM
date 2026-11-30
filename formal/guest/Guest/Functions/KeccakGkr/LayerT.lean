@@ -41,9 +41,9 @@ weight section; from the nonce's permutation on, `__L1`'s values are `__L0`'s pl
   `ι` can flip (`lflipT`, `slice_weight`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -617,4 +617,4 @@ def layerT (first : ℕ) : List Stmt :=
     tailT (layOff first) (weightEnd first (layOff first)) (weightVal first (layOff first))
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

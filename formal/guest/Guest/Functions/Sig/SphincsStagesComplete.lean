@@ -27,7 +27,7 @@ For a public key `pk`, a message `m` and a signature `sig`:
   `SpWotsCalls`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -196,4 +196,4 @@ theorem adrsCell1_enc (kp : Nat) : adrsCell1 0 kp 0 0 + lit (7 * 2 ^ 24) = adrsC
   exact adrsCell1_add_type (by norm_num)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -10,7 +10,7 @@ public import Guest.Functions.Gkr.VbgB
 public import Guest.Functions.Gkr.VbgWords
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -31,4 +31,4 @@ theorem verify_bus_gkr_completeAtW {κ depth : ℕ} (hd2 : 2 ≤ depth) (hd : de
     (vbgBound_le_vbgMax W hd)
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

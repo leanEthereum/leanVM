@@ -27,7 +27,7 @@ call of `sp_wots` (`sLayerCall`: `sp_wots(pp, a0, a1, enc)`), then its path
 around the three calls, then `return`; each block is atoms only (`sBlockA_atoms`, …).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -139,4 +139,4 @@ theorem sBlockC_atoms : atomsOnly sBlockC = true := by decide +kernel
 theorem sBlockD_atoms : atomsOnly sBlockD = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

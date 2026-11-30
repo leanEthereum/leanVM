@@ -22,7 +22,7 @@ layout (`Walked`), a taken block's parent is taken (`taken_par`), so every ances
 (`Taken.anc`), and a taken block's top-level statements run (`Taken.runs`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
   LeanVM.Guest.Local
@@ -427,13 +427,13 @@ theorem tabsOk_fs {X : SX} (h : tabsOk X = true) : X.fs ≤ 65536 := by
   simp only [Bool.and_eq_true, Nat.ble_eq] at h
   exact h.1.1.1.1.1.1.1.1
 
-theorem pcRec_eq (pc : B2C.PC) : B2C.PC.rec (motive := fun _ ↦ ℕ)
+theorem pcRec_eq (pc : BytecodeLevel.PC) : BytecodeLevel.PC.rec (motive := fun _ ↦ ℕ)
     (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2) (fun e ↦ Nat.add (Nat.mul 4 e) 1) pc =
     pcCode pc := by
   cases pc <;> rfl
 
 /-- **The fixed cells' table is `Plumb.stat`.** -/
-theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), statRun X k o ps = true →
+theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × BytecodeLevel.PC)), statRun X k o ps = true →
     ∀ o', o ≤ o' → o' < o + k → statC X.D o' = 0 ∨ ∃ p ∈ ps, p.1 = o' ∧ 2 ≤ o' ∧ statC X.D o' = pcCode p.2 ∧
       ∀ k0 k1, p.2 = .k k0 k1 → k0 < 2 ^ 64
   | 0, _, _, _, _, h1, h2 => absurd h2 (by omega)
@@ -442,9 +442,9 @@ theorem statRun_spec (X : SX) : ∀ (k o : ℕ) (ps : List (ℕ × B2C.PC)), sta
       List.rec (motive := fun _ ↦ Bool) (Nat.beq s 0 && statRun X k (Nat.add o 1) [])
         (fun p ps' _ ↦ bif Nat.beq p.1 o then
             Nat.beq s (bif Nat.ble 2 o then
-              B2C.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
+              BytecodeLevel.PC.rec (motive := fun _ ↦ ℕ) (fun k0 k1 ↦ Nat.add (Nat.mul 4 (Nat.add k0 (Nat.mul (Nat.pow 2 64) k1))) 2)
                 (fun e ↦ Nat.add (Nat.mul 4 e) 1) p.2 else 0) &&
-              B2C.PC.rec (motive := fun _ ↦ Bool) (fun k0 _ ↦ Nat.blt k0 18446744073709551616) (fun _ ↦ true) p.2 &&
+              BytecodeLevel.PC.rec (motive := fun _ ↦ Bool) (fun k0 _ ↦ Nat.blt k0 18446744073709551616) (fun _ ↦ true) p.2 &&
               statRun X k (Nat.add o 1) ps'
           else Nat.beq s 0 && statRun X k (Nat.add o 1) (p :: ps')) ps) := rfl
     rw [e, natSeq_eq] at h
@@ -540,11 +540,11 @@ theorem force_atom (hW : Walked X (coreOf j).body) (hok : X.D.L.ok = true) (hl :
     have hin := ev_in hq' (Taken.runs hW (fine_of_lastOkS hl) hw hT hq') hw (e := .atom a')
       fun _ ↦ List.mem_singleton_self _
     obtain ⟨hrec, hfr⟩ := atomRow_cells hv (hW.rows a a' c hq) h0
-    exact atomHolds_of hrec (B2C.locC_holds hF (locAll_ok j) hev hin (by rwa [hfs, hnx] at hfr))
+    exact atomHolds_of hrec (BytecodeLevel.locC_holds hF (locAll_ok j) hev hin (by rwa [hfs, hnx] at hfr))
   · exact absurd rfl (hn a')
 
 end Force
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

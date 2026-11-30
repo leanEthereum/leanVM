@@ -24,7 +24,7 @@ them (`emitFa`).
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 
@@ -47,7 +47,7 @@ theorem getF_foldl {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) (c : �
         · exact Or.inr h
 
 /-- `StatOk` from the plumbing data's fixed cells (`FrameHolds.stat`). -/
-theorem statOk_of {P : B2C.Plumb} {q : Q} (hq : q.stat = P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil)
+theorem statOk_of {P : BytecodeLevel.Plumb} {q : Q} (hq : q.stat = P.stat.foldl (fun t p ↦ setF p.2 indexDepth t p.1) .nil)
     (h : ∀ p ∈ P.stat, 2 ≤ p.1 → p.1 < q.fs → L.read (addressOfIndex (fp + p.1)) = some (p.2.word fp)) :
     StatOk q L fp := by
   intro c pc hc h2 hf

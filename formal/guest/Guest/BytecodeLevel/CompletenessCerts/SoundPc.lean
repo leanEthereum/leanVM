@@ -26,7 +26,7 @@ from the whole function's check; `offJust_of_cuts` from the checks of consecutiv
 (`pcRange`), each started from a state `cutsCover` checks against the layout.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Packed
 
@@ -234,7 +234,7 @@ theorem pcOk_sound (hL : D.L.ok = true) (h : pcOk D P f = true) : ∀ i < D.L.n,
 
 /-- A range's code is the code's slice. -/
 theorem codeRange_eq (hf : f.WellChunked) (a n : ℕ) : codeRange f a n = (f.chunks.flatten.drop a).take n := by
-  rw [B2C.drop_flatten_chunked (by decide) hf a]
+  rw [BytecodeLevel.drop_flatten_chunked (by decide) hf a]
   simp only [codeRange, Core.takeR_eq, Core.dropR_eq, Core.flatR_eq]; rfl
 
 /-- **A range's check justifies its offsets**, from a starting state at a multiple of `64` that
@@ -277,4 +277,4 @@ end Fn
 
 end
 
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

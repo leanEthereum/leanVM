@@ -22,7 +22,7 @@ With the valuation `σ` the honest values `d.val` on the query's range (`d.Hv σ
   their novel sum over the chain (`finEq`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -456,4 +456,4 @@ theorem oqFin_complete {x hs : V} (hf1 : 1 ≤ d.s.folds) (hfinal : d.s.final = 
 end QD
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

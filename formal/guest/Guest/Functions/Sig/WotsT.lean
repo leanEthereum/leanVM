@@ -30,7 +30,7 @@ values before the outputs, `size = 3`).
   group, each of whose arms sets its product to its power and its encoding to its literal.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -122,4 +122,4 @@ def groupD (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (d : Nat
     (groupArmsT W first n fold prodIn encIn b).2)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

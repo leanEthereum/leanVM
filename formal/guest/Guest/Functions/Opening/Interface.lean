@@ -42,7 +42,7 @@ level's queries of the stacked WHIR opening (`whirLevels`, `Pcs/Statement/Whir.l
 `novelEval folded (subspaceAt mu x)` when `hs` carries the normalizers.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -162,4 +162,4 @@ def MeaningOpeningQueriesW (sh : OqShape) (cd : ℕ) (rd : Reader) (ws : List QW
   | _, _ => False
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

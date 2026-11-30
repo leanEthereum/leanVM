@@ -32,11 +32,11 @@ For `r` blobs of cells `syms i h` (`128` symbols each) padded to `2^L`, the chal
   `runSum_full` (orthogonality).
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -148,4 +148,4 @@ theorem regionCells_sum {i h : ℕ} (hh : h ≤ 128) :
 end
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

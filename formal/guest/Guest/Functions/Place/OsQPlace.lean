@@ -21,13 +21,13 @@ group at `p`, for every `p`: query `k`'s window pointer (`qptrs`' slot) is decod
 `k % per` (`sqEb`, `sqEb_split`), its windows that run's words (`sqGroup_wins`), in its region (`sqGroup_region`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier hiding Layout
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -92,4 +92,4 @@ theorem sqGroup_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsL
     omega
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

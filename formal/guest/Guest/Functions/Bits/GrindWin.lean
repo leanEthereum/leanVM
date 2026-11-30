@@ -17,7 +17,7 @@ public import Guest.Exact.Defs
 above bit `b`, the executor's windows (`windowsExp`), and every other atom is no hint.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -76,4 +76,4 @@ theorem gcInline_exact_of_vals {rd0 : Reader} {σ : Val} {b o : ℕ} (hb : b ∈
       exact ⟨_, rfl, fun _ ↦ trivial⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

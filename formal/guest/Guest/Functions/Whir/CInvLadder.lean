@@ -15,7 +15,7 @@ public import Snark.Statement.Verifier.Lib
 queries; `ladderRunOk_all`: at every stack size `μ ∈ [20, 30]`, `r ∈ [1, 4]` (a kernel check).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters
 
@@ -40,4 +40,4 @@ theorem ladderRunOk_at {μ r : ℕ} (h1 : 20 ≤ μ) (h2 : μ ≤ 30) (h3 : 1 �
   rwa [show 20 + (μ - 20) = μ by omega, show 1 + (r - 1) = r by omega] at h'
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

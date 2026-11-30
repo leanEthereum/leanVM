@@ -31,7 +31,7 @@ Each control statement's step moves the run (`call_run`, `dispatch_run`, ...): i
 (`seg_used`), its exit jumps, a callee runs by `KidsRun` and returns to the next segment.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 open LeanVM.Guest.Check
@@ -769,4 +769,4 @@ theorem tail_run (H : RunH L X f j fp σ es vs kfps hdr ck) {st st' : SkSt} {q :
 end Ret
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

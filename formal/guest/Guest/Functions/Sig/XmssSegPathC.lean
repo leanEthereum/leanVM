@@ -33,7 +33,7 @@ import Guest.Data.ValNames.«main_loop2»
   `xFold` over the addresses `lxLayerA` and bits `lxLayerBit` of the index.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -1008,4 +1008,4 @@ theorem lxWindowsC : LxWindowsC := by
     exact (hs r hr).2
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

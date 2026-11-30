@@ -25,10 +25,10 @@ Keccak-256 through them (`hashM`, whose closure the extractor's seed and replays
 skeletons' replay and the decoders are compiled on demand by the top (`Cost/AgreementSet/Top.lean`).
 -/
 
-namespace LeanVM.Cost.AS
+namespace LeanVM.Cost.AgreementSet
 
 open LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Extraction.AS LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
+open LeanVM.Extraction.AgreementSet LeanVM.Protocol.EndToEnd.Sound LeanVM.Extraction.Fast LeanVM.Protocol.Verifier
 
 public section
 
@@ -66,4 +66,4 @@ cost_rewrite versionTag_eq
 
 end
 
-end LeanVM.Cost.AS
+end LeanVM.Cost.AgreementSet

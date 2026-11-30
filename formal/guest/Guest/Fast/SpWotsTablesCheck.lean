@@ -23,7 +23,7 @@ cache holds one group at a time. It imports the templates and the tables alone
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Sig
+open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Functions.Sig
 
 public section
 

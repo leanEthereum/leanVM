@@ -31,9 +31,9 @@ With `NovelEval.residual_high_eq` and `NovelEval.novelSum_eq_novelEval` these tu
 `novel_eval` into the verifier's `novelEval`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Guest.Functions
 
 @[expose] public section
 
@@ -103,4 +103,4 @@ theorem hsScale_final {m c : ℕ} (hm : m < ligNSizes) (_hc : c < (osCfg m).yrLe
   rw [ofBits_hsScale_norm h le_rfl, show K.ofBits 1 = 1 from rfl, one_mul]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

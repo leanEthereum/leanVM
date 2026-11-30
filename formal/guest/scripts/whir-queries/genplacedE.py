@@ -59,11 +59,11 @@ builds it from a tree whose size is shown equal to `n`. `oqMain1_completeAtE`,
 bounds. `OqCompleteDE`, `oqCompleteDE1`, `oqCompleteDE0`: `OqCompleteDB` and its two proofs, exact.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -83,5 +83,5 @@ for name in ['oqMain1_completeAtB', 'oqMain0_completeAtB']:
 out.append(exact(defn('QueriesPlacedD2.lean', 'OqCompleteDB')) + '\n')
 for name in ['oqCompleteDB1', 'oqCompleteDB0']:
     out.append(exact(theorem('QueriesPlacedD2.lean', name)) + '\n')
-out.append('end\nend LeanVM.Guest.B1\n')
+out.append('end\nend LeanVM.Guest.Functions\n')
 genfiles.write(D + 'QueriesPlacedE.lean', ''.join(out))

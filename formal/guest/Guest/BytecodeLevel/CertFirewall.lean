@@ -9,10 +9,10 @@ import Guest.Memory.Family
 /-! **The kernel-checked certificates of the guest program read its code and the checks alone.**
 The generated certificates (`Pack/*/Cplc*`, `BytecodeLevel/Shared`, `Checked`, `Memory/GuestCnt`) are most of
 `guest`'s kernel evaluation, and a module is rebuilt whenever what a module it
-imports exports changes. Each imports its family's bases (`B2C.Cplc.Skel`, `B2C.Cplc.Seg`, `B2C.ShareLSeg` and `B2C.ShareChecked`,
+imports exports changes. Each imports its family's bases (`BytecodeLevel.CompletenessCerts.Skel`, `BytecodeLevel.CompletenessCerts.Seg`, `BytecodeLevel.ShareLSeg` and `BytecodeLevel.ShareChecked`,
 `CheckWinC`, `Memory.Family`, and `Bridge.Idx`, the program's lists by index), and those import the guest program's code, its compiled form
 and the functions the checks evaluate (of the statement: the ISA, the field, the verifier's
-definitions and the bytecode), not the guest's statement, the program logic, B1's proofs, the
+definitions and the bytecode), not the guest's statement, the program logic, the function level's proofs, the
 protocol's, the verifier's facts, the schemes, LeanDA or `common`: an edit there rebuilds no
 certificate. This module, which imports the bases, fails to build if their imports reach any of
 those. -/

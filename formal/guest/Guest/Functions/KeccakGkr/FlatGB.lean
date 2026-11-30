@@ -23,10 +23,10 @@ import Guest.StmtsAppend
 
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -178,4 +178,4 @@ theorem completeAt_flatGB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some 
     (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq)
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

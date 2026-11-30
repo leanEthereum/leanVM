@@ -25,7 +25,7 @@ meta import Guest.Functions.Merkle.CapRef
 (`Guest.Ref.Elab`) and on `capRef d`. Nothing here is trusted: `CapLinks.lean` checks it.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Ref
 
@@ -61,4 +61,4 @@ noncomputable def capMap : ℕ → Map CapName
   | _ => ⟨[]⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

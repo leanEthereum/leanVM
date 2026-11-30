@@ -20,9 +20,9 @@ The callees' ids, bounds and predicates are `VerifySub/BoundsB`'s (`vsNames`, `v
 `vsPsR`: `verify_sub`'s callees' predicates of the memory, `certify_placement`'s `Pcp`, `verify_tables`' `Pvt` beside its weights, `open_stacked`'s `Pos`. `kidsDepBPR_of`: callees by position, each within its bound by a tree of its predicate. `vsQn`: `verify_sub`'s honest valuation, its own buffers held; `VsKidQ`, `vsNames_kidQ`, `kidsT_valid_mem`: its valid callees satisfying their predicates by id.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node LeanVM.Guest.Memory
 
@@ -189,4 +189,4 @@ def vsQn {bytecode : List K} {seed : Digest} {c : Child} (S : ChildSegs bytecode
     Main.MemL rd (bufL b (vsSizes) S.ownW)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

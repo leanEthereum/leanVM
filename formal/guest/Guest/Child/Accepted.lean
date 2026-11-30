@@ -112,7 +112,7 @@ theorem built_of_announced {bytecode : List K} {stream : List E} {layout : Layou
   exact run_of_allRet _ (allRet_readSizes_built bytecode) hrun
 
 /-- The guest's first four columns are committed: the memory's three and the bytecode's. -/
-theorem committedCols_take : (B1.Tables.committedCols 158).take 4 = [0, 1, 2, 3] := by
+theorem committedCols_take : (Functions.Tables.committedCols 158).take 4 = [0, 1, 2, 3] := by
   decide +kernel
 
 /-- **A layout of a bytecode of `2^23` words stacks more than `2^19` words**, so its stack log is
@@ -131,29 +131,29 @@ theorem stackLog_ge_of_buildLayout {bytecode : List K} (hbl : bytecode.length = 
     split_ifs at h' with hc
     · exact ⟨hc.2.1, hc.2.2.1, hc.2.2.2.1, hc.2.2.2.2.2⟩
   obtain ⟨hlm1, hlm30, hrows, hlen⟩ := hc
-  rw [B1.VerifySub.buildLayout_eq hbl hlm1 hlm30 (by rw [hlen]; rfl) (by simpa using hrows),
+  rw [Functions.VerifySub.buildLayout_eq hbl hlm1 hlm30 (by rw [hlen]; rfl) (by simpa using hrows),
     Option.some.injEq] at h
   subst h
-  rw [B1.VerifySub.stackLog_eq hbl]
+  rw [Functions.VerifySub.stackLog_eq hbl]
   refine le_trans ?_ (le_max_right _ _)
-  generalize B1.Tables.tableHeightsOf tableRows = hs
+  generalize Functions.Tables.tableHeightsOf tableRows = hs
   have hlen' : (columnKappas logMemory 19 hs).length = 158 := by
     simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
       List.length_flatMap, List.length_replicate]
     decide +kernel
-  have hcols : B1.Tables.committedCols 158 = [0, 1, 2, 3] ++ (B1.Tables.committedCols 158).drop 4 := by
-    conv_lhs => rw [← List.take_append_drop 4 (B1.Tables.committedCols 158)]
+  have hcols : Functions.Tables.committedCols 158 = [0, 1, 2, 3] ++ (Functions.Tables.committedCols 158).drop 4 := by
+    conv_lhs => rw [← List.take_append_drop 4 (Functions.Tables.committedCols 158)]
     rw [committedCols_take]
-  have htot : 2 ^ 19 < B1.Tables.stackTotal (columnKappas logMemory 19 hs) := by
-    unfold B1.Tables.stackTotal B1.Tables.committedKappas
+  have htot : 2 ^ 19 < Functions.Tables.stackTotal (columnKappas logMemory 19 hs) := by
+    unfold Functions.Tables.stackTotal Functions.Tables.committedKappas
     rw [hlen', hcols]
     simp only [List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons,
       List.sum_nil, columnKappas, List.cons_append, List.getD_cons_zero, List.getD_cons_succ]
     have := Nat.two_pow_pos logMemory
     omega
   by_contra hlt
-  have hle := B1.VerifySub.le_pow_of_log2Ceil
-    (r := B1.Tables.stackTotal (columnKappas logMemory 19 hs)) (k := 19)
+  have hle := Functions.VerifySub.le_pow_of_log2Ceil
+    (r := Functions.Tables.stackTotal (columnKappas logMemory 19 hs)) (k := 19)
     (by unfold Coverage.minChildStackLog at hlt; omega)
   omega
 

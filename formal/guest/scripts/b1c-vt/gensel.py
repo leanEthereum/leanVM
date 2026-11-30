@@ -84,7 +84,7 @@ returned `g`-power asserted to be the offset, and the running `selector_sum`. `v
 statement, the digits' buffer, table and the previous running sum.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.Verifier
@@ -126,6 +126,6 @@ theorem {name}_check : ∀ i < {name}.length,
       ((vtAt {r}.2.1).take (vtSelT {args}).length) = true := by
   decide +kernel
 '''
-    body += '\nend\nend LeanVM.Guest.B1.Tables\n'
+    body += '\nend\nend LeanVM.Guest.Functions.Tables\n'
     open(os.path.join(VT_LEAN, 'SelBlocks.lean'), 'w').write(body)
     print(len(push), len(count))

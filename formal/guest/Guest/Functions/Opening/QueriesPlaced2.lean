@@ -24,7 +24,7 @@ chain's word. `oqIter1_at`: its body holds statement by statement (`BlockOkC`, a
 tail's guard and arguments, its loads' pointers.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -318,4 +318,4 @@ theorem oqIter1_at {s : Oq} (hs : s.RowShape) (hfin : s.FinOk) {cd j : ℕ}
   · exact hG a ha
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

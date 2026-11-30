@@ -11,9 +11,9 @@ public import Guest.Functions.Common.Find
 import Guest.Functions.Digest.Lists
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -33,4 +33,4 @@ theorem find_c : coreProgram.find? fn_idx% «da_verify_blob_loop0» =
   c_idx
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

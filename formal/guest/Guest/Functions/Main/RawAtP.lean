@@ -23,11 +23,11 @@ public import Guest.Data.NameStrings
 * `rawX_loopP`: the loop from the counter `g^i` pops iterations `i ..< nrx`' entries in order.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtDP Returns disj_nil)
+open LeanVM.Guest.Functions (LowDef CompleteAtDP Returns disj_nil)
 
 @[expose] public section
 
@@ -218,4 +218,4 @@ theorem rawX_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrx X cv tb 
     exact h
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

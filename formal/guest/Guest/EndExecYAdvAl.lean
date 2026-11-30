@@ -33,7 +33,7 @@ theorem adviceOf_zero :
 
 theorem adviceOf_fns {j : ℕ} (hj : j < nFns) :
     Data.adviceFns[j]? = some (Bridge.adviceOf j) ∧ (Bridge.adviceOf j).2.1 = (fnOf j).code.length := by
-  rw [CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (B2C.fnOf_memC hj))]
+  rw [CompiledFunction.length_code (CompiledFunction.wellChunked_of_mem (BytecodeLevel.fnOf_memC hj))]
   rcases Nat.eq_zero_or_pos j with rfl | h1
   · exact adviceOf_zero
   · exact (Bridge.PairChk.pairJ_all j h1 (by have : nFns = fn_count% := rfl; omega)).2

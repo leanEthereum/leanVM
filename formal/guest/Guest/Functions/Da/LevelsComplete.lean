@@ -22,18 +22,18 @@ import Guest.Data.ValNames.«da_levels__L»
 * the tree: `treeLvl_succ`, `length_treeLvl`, `cellRoot_treeLvl` (the root is the last level's
   node);
 * `lvl_block`: a level loop's block holds at every node of its level, on the evaluated valuation
-  (`Fwd.ev`): its four loads read the level's cells, its pair hash is the next level's node
+  (`ForwardEval.ev`): its four loads read the level's cells, its pair hash is the next level's node
   (`chain_final`), which its two stores find in memory;
 * `dl_complete`: a specialization holds, its guarded loops running to their ends
   (`guard_complete`), its returns the root's cells;
 * `da_levels_complete : da_levels_complete_Spec`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -139,7 +139,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
   set A := atomsIn (loopPre fn) with hAdef
   set S := storesOf 3 fn.body
   let args : List E := [gen ^ p, gen ^ 2 ^ (k - lvl - 1), tree]
-  let σ : Val := B1.Val.ofArgs (ev rd (fun _ => 0) args fn.body)
+  let σ : Val := Functions.Val.ofArgs (ev rd (fun _ => 0) args fn.body)
   obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body args hchk
   have hg : ∀ a ∈ A, Good rd S (fun _ => 0) σ a := fun a ha =>
     hgs (.atom a) (loopPre_mem (atom_mem_of_atomsIn ha))
@@ -270,7 +270,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
     obtain ⟨⟨⟨⟨rfl, -⟩, hguards⟩, hr0⟩, hr1⟩ := hdl
     obtain ⟨hneeds, hcalls⟩ := hbody
     have hb := splitRet_eq hsr
-    let σ : Val := B1.Val.ofArgs (ev rd (fun _ => 0) [tree] fn.body)
+    let σ : Val := Functions.Val.ofArgs (ev rd (fun _ => 0) [tree] fn.body)
     obtain ⟨-, -, hgs⟩ := ev_spec rd (fun _ => 0) fn.body [tree] hchk
     rw [show [tree].length = 1 from rfl, hst] at hgs
     have hg : ∀ a ∈ atomsIn P, Good rd [] (fun _ => 0) σ a := fun a ha =>
@@ -367,4 +367,4 @@ theorem da_levels_complete : da_levels_complete_Spec := by
   · exact dl_complete (by omega) dl_ok7 dlc_ok7
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

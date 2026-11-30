@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Whir.SlowQuery
 
-  B1 for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.
+  The function level for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.
 -/
 
 module
@@ -22,9 +22,9 @@ from `11 t`), the product copied and returned. `rqs_sound`: a function of that b
 the product of the factors (`rqsFac`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -119,4 +119,4 @@ theorem rqs_sound {pre yr vo : ℕ} {f : Fn} (hpre : 1 ≤ pre) (hinv : vanishIn
   rw [← hret, hcp, hprod]
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

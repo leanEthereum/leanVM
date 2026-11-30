@@ -24,11 +24,11 @@ frame alone, every node exact (`gcPre_atom`). Its loads are the table reads `tab
 which lie in the caller's words (`forced_load_region`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen kToNat)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -160,4 +160,4 @@ theorem bus_grind_relAtInE {d : ℕ} (hd : d ∈ busGrindDeployed) {κ : ℕ} (h
     exact ⟨j, by rw [e6]; exact hj, Or.inr (Or.inl hr)⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

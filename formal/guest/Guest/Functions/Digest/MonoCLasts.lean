@@ -22,14 +22,14 @@ the digest of `pre` and their cells: the walk's end `region · g^(mStart o (s + 
 region is `g^(mStart o (s + k))`, range-checked against `limit = g^L` (reading below `L + 1`).
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Da (limb0_gen_pow_mul relAtIn_atoms)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns LowDef)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Da (limb0_gen_pow_mul relAtIn_atoms)
 
 @[expose] public section
 
@@ -163,7 +163,7 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
     set S := storesOf 4 fn.body with hSdef
     let args : List E := [rec, region, mark, limit]
     let w : ℕ → E := fun i => gen ^ mGap o (s + (i - 6) / 10)
-    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = B1.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
+    obtain ⟨σ, hσ⟩ : ∃ σ : Val, σ = Functions.Val.ofArgs (ev rd w args fn.body) := ⟨_, rfl⟩
     have hidx : ∀ v, σ v = σ (.n v.idx) := fun v => by rw [hσ]; rfl
     obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
     rw [show args.length = 4 from rfl, ← hσ] at hgs
@@ -321,4 +321,4 @@ theorem mlc_core {k : ℕ} (hk : k < 17) {rec region mark limit entries : E} {rP
   · exact absurd hok (by simp)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

@@ -11,7 +11,7 @@ public import Guest.Functions.Sig.SpWotsCompleteStmt
 public import Guest.Functions.Sig.SphincsComplete
 public import Guest.Functions.Sig.SphincsCompleteConv
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 @[expose] public section
 
@@ -25,4 +25,4 @@ theorem sphincs_complete_of (hB : SphincsBlocksComplete) : SphincsCompleteSpecs 
 theorem sphincs_complete : SphincsCompleteSpecs := sphincs_complete_of sphincsBlocksComplete
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

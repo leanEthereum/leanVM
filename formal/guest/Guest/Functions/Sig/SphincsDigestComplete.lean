@@ -23,7 +23,7 @@ import Guest.StmtsAppend
 * `sDigests_complete`: the randomizer and `H_msg`'s two calls on `R | PK.seed | PK.root | M | BE_32(i)`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
@@ -245,4 +245,4 @@ theorem sDigests_complete {Rho : E} (σ : Val) :
     exact d1
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

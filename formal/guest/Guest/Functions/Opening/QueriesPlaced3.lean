@@ -19,7 +19,7 @@ coefficients, the positions, the window pointers and windows, the flags, the cap
 chain; no `frameAddr`, no `HeapBuf`, no call.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -178,4 +178,4 @@ theorem oqLoop0A_ok (s : Oq) : AtomsOk (AtomKind (OqIt0L s) fun _ _ ↦ False) (
         (atomsOk_cons (Or.inr (Or.inr (Or.inr (Or.inr ⟨h, rfl, rfl⟩)))) atomsOk_nil)))))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

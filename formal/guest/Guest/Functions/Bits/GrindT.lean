@@ -33,7 +33,7 @@ them (`gcRen o w tabs`): the word to its operand `w`, the tables to `tabs`, valu
 to `.n (o + k - 2)`, its own values from `o` on (`gcInlineT b o w tabs`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest
 
@@ -119,4 +119,4 @@ theorem renameList_mem_inv {r : V → V} : ∀ {ss : List Stmt} {s : Stmt}, s �
       exact ⟨s0, List.mem_cons_of_mem _ hs0, e⟩
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

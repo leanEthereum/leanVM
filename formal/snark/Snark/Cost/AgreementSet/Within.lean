@@ -14,10 +14,10 @@ them, per query (`queryPart_le`) and per committed leaf or replayed operation (`
 `asBudget_le_statement`: within the statement's budget too.
 -/
 
-namespace LeanVM.Cost.Bounds.AS
+namespace LeanVM.Cost.Bounds.AgreementSet
 
-open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AS LeanVM.Cost.Library LeanVM.Parameters
-open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AS LeanVM.Extraction.Fast
+open LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.AgreementSet LeanVM.Cost.Library LeanVM.Parameters
+open LeanVM.Protocol.Whir.Sound LeanVM.Extraction.AgreementSet LeanVM.Extraction.Fast
 
 public section
 
@@ -142,4 +142,4 @@ theorem asPrice_le (N ℓ : ℕ) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
 
 end
 
-end LeanVM.Cost.Bounds.AS
+end LeanVM.Cost.Bounds.AgreementSet

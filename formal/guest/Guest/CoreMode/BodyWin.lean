@@ -69,7 +69,7 @@ theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
   | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk]
 
 /-- `cellsWinL` with the cells `c` (`valCell_cellJ`), each statement's tests in one dispatch (`cellWinK`). -/
-theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell c D)
     (Cf : CFun) (l : List Stmt) (ml : List (ℕ × ℕ)) :
     cellsWinL j Cf l ml = (stmtsAll (cellWinK c D Cf) l && l.all topOk && decide (matchLens l = ml)) := by
   rw [cellsWinL, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h,
@@ -77,7 +77,7 @@ theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cel
       from funext fun s ↦ (cellWinK_eq c D Cf s).symm]
 
 /-- `cellsB` with the cells `c` (`valCell_cellJ`). -/
-theorem cellsB_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
+theorem cellsB_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (BytecodeLevel.cellJ j) (FnV.of j) = valCell c D)
     (l : List Stmt) : cellsB j l = (stmtsAll (fun s ↦ ptrCellAt c D s && retCellAt c D s) l && l.all topOk) := by
   rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h]
 

@@ -18,11 +18,11 @@ public import Guest.Data.NameStrings
 `statement_completeAtB` from a `TotalLe` bound.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.B1 (CompleteAtDTB Returns completeAt_of_rel_pureBat)
+open LeanVM.Guest.Functions.Digest
+open LeanVM.Guest.Functions (CompleteAtDTB Returns completeAt_of_rel_pureBat)
 
 @[expose] public section
 
@@ -39,4 +39,4 @@ theorem statement_completeAtB {κ : ℕ} {Lin : Layout} {args rets : List E} (SB
     (fun rd t hn hv hb => hT rd t _ _ hn hv hb)).toDTB
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

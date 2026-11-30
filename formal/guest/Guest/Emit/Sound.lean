@@ -16,7 +16,7 @@ public import Guest.Emit.FaDefer
 
 `blockSim_body`: every block of a body whose calls name callees of their arity (`aritiesL`) and
 whose returns return `nret` words (`retsL`) has its claim (`BlockSim`), each statement's from its
-kind's lemma: B1's atoms (`stmtSim_atom`, a frame address's `blockSim_cons_fa`), B2's `ite` and
+kind's lemma: the function level's atoms (`stmtSim_atom`, a frame address's `blockSim_cons_fa`), the bytecode level's `ite` and
 `match` (`stmtSim_ite`, `stmtSim_match`), and the calls, conditional calls (`blockSim_cons_callIf`
 in place of `blockSim_cons`), dispatches and returns (`Emit/CallSim.lean`). What the claims read
 beyond the emitter's run is `BodyHyps`: the function's bounds, its callees' contracts by index and

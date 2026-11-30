@@ -36,7 +36,7 @@ chain indices (`lx_tags`, `.n 5` to `.n 55`); its body checks the raw index and 
 * `sDigest0`, `sDigest1`, `sLayer`, `xSeg`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -275,4 +275,4 @@ def l2Post : List Stmt :=
         .ret []]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

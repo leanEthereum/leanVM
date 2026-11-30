@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.Interface
 
-  The interface of B1 for `main` and `aggregate_claims`: what the batching of the children
+  The interface of the function level for `main` and `aggregate_claims`: what the batching of the children
   computes, what `main` asks of its callees, the decoders of the seed, the statement and the
   witness, and the statement that `main`'s run establishes `NodeRelation` of what they decode.
 -/
@@ -40,7 +40,7 @@ as `Sig.XmssOut` at its signer), a leanSPHINCS signature `wS p` (`verify_sig_lea
 a child's proof `wV args` (`verify_sub`: `verifyDeferred` of the child's public input under the
 seed, its fresh claim at the call's pointer, `VerifySubOut`), and the batching's hints
 `wA args` (`aggregate_claims`). The function's other callees are the deterministic functions
-whose `…_Spec`s are stated in `Digest/Interface`, `Da/Interface`, `Bits/Meaning` (B1-a's
+whose `…_Spec`s are stated in `Digest/Interface`, `Da/Interface`, `Bits/Meaning` (for
 `exponent_tables`) and here.
 
 **The decoders** read `main`'s valuation and the memory:
@@ -63,11 +63,11 @@ run of `main`'s body whose public input cells hold the digest `D` gives `stateme
 (decStmt σ rd) = D` and `NodeRelation bytecode (decSeed σ) (decStmt σ rd) (decWit …)`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -116,7 +116,7 @@ def ChildWordsAt (rd : Reader) (cpi cfresh ccarried : E) (c : ℕ) (cc : ChildCl
 
 /-! ## What `main` asks of its callees with a witness -/
 
-/-- **What a `verify_sub` call establishes for the proof `π`** (B1-d's `verify_sub`): its first four cells hold a public input and a seed, its sixth
+/-- **What a `verify_sub` call establishes for the proof `π`** (`Functions/VerifySub/`): its first four cells hold a public input and a seed, its sixth
 argument the child proof's claim on the bytecode (`23` coordinates, then the value), and the
 deferring verifier accepts `π` for the public input under the seed. -/
 def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) : Prop :=
@@ -279,4 +279,4 @@ theorem find_aggregate_claims : coreProgram.find? fn_idx% «aggregate_claims» =
   coreProgram_find?_at (j := idx% «aggregate_claims») rfl
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

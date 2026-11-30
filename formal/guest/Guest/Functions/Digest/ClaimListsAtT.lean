@@ -31,15 +31,15 @@ empty list; `list_split`, `child_claim_list_any`. `ccBufs n`: none (`child_claim
 the chain buffer). `ccTs n`: `child_claim_list_any`'s tree of honest shape `anyHonest n`.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT KidsDT Returns Kid DisjL Within
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT KidsDT Returns Kid DisjL Within
   regionsOk_of LowDef)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds exists_of_length_succ)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append)
+open LeanVM.Guest.Functions.Da (SlOk slEvs_holds exists_of_length_succ)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -81,7 +81,7 @@ theorem cc25Zero_straight : cc25Zero.all Main.Stmt.straight = true := by decide 
 set_option maxRecDepth 100000 in
 theorem cc25Zero_parts : cc25Zero.filterMap Main.Stmt.allocSz = [] ∧
     cc25Zero.filterMap Main.Stmt.addrS = [] ∧ cc25Zero.filterMap Main.Stmt.callS = [] ∧
-    cc25Zero.filterMap B1.Stmt.loadS = [] ∧ cc25Zero.all isAtomS = true := by decide +kernel
+    cc25Zero.filterMap Functions.Stmt.loadS = [] ∧ cc25Zero.all isAtomS = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem ccd_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by
@@ -123,7 +123,7 @@ theorem ccz_ok : cczOk = true := by decide +kernel
 
 /-- The empty list's valuation. -/
 noncomputable def cczσ (rd : Reader) (args : List E) : Val :=
-  B1.Val.ofArgs (ev rd (fun _ => 0) args ccZEval)
+  Functions.Val.ofArgs (ev rd (fun _ => 0) args ccZEval)
 
 variable {rd : Reader}
 
@@ -204,4 +204,4 @@ def ccBufs (_ : ℕ) (_ : Val) : List ℕ := []
 def ccTs (n : ℕ) : List (Tree → Prop) := [fun _ => True, anyHonest n]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

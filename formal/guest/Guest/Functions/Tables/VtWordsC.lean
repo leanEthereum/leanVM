@@ -11,10 +11,10 @@ public import Guest.Functions.Tables.VerifyTablesComplete.AWeight
 public import Guest.Functions.Tables.VtWords
 public import Guest.Data.NameStrings
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -48,4 +48,4 @@ theorem verify_tables_completeAtWWR {κ : ℕ} (hκ : 14 ≤ κ) {H : VtHonest} 
     Ww.hssw Ww.h10w).monoV (vt_bound_le W hμ hn) fun _ _ _ _ h ↦ h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

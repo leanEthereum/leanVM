@@ -18,7 +18,7 @@ digest's cells (`retOk`) returns the digest of the cells read (`straight_digest`
 function `j` (from `0`) found at its index `j + 1`; `find_run`: a run of them.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -140,4 +140,4 @@ theorem find_run {l : List FnId} {j0 n : ℕ} (h : (List.range n).all (fun k ↦
   exact find_of_idx (by omega)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

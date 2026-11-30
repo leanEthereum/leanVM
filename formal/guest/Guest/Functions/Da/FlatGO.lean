@@ -23,10 +23,10 @@ words depend on the callees' frame pointers), and returns its buffer and theirs 
   takenOuts …)`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -186,4 +186,4 @@ theorem completeAt_flatGOutB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
       exact Or.inr (Or.inr (outRegion_of_outsL ⟨q, hq, h1, h2⟩)))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

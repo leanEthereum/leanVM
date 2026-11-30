@@ -10,7 +10,7 @@ module
 public import Guest.BytecodeLevel.CompletenessCerts.SkelSpec
 public import Guest.BytecodeLevel.CompletenessCerts.SoundSegRun
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Parameters LeanVM.Semantics
 
@@ -126,4 +126,4 @@ theorem cnt_cOfL {l : List ℕ} (hl : ∀ x ∈ l, x < 2 ^ 24) (op : Opcode) : c
   cases op <;> rfl
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

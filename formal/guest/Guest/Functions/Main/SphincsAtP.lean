@@ -23,11 +23,11 @@ public import Guest.Data.NameStrings
   node's bit hints by `Sig.sNode_exact`, `sp_wots` for free; `verifySigP` without exactness.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (LowDef CompleteAtDP Returns)
+open LeanVM.Guest.Functions (LowDef CompleteAtDP Returns)
 
 @[expose] public section
 
@@ -139,4 +139,4 @@ theorem verifySigP (fs : FnId → ℕ) (cert : FnId → V → ℕ) :
   (verifySigPE fs cert).toP
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

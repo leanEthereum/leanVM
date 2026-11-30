@@ -40,7 +40,7 @@ type's low byte at bit `24` of limb `0`, the key pair's two low bytes at bits `4
   leaf by `sp_wots`, the path.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -284,4 +284,4 @@ def sHtLayer (pad : Nat) (pp a0 : V) (ac : Option E) (key signed ctr : V) (bit v
     p.1, p.2.1, p.2.2)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

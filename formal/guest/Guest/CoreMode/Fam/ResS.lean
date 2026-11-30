@@ -20,13 +20,13 @@ reference memory (`TopAt.events`: the tree is valid on any memory covering its w
 
 A nonzero divisor at a parameter (`nzB`) holds there (`nzPar_top`): the frame holds the
 parameter, a loop helper's counter is a power of `g` (`TopAt.ctr`, `Res.insts_ctr`), and a listed
-parameter is nonzero at every honest instance (`NzVal`, B1's).
+parameter is nonzero at every honest instance (`NzVal`, the function level's).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds fsN fn_of_idx cellJ namedOf)
 open LeanVM.Guest.Bridge (FnAl)
 open LeanVM.Guest.Res (allV allV_get)
 open LeanVM.Prover.Exec
@@ -83,8 +83,8 @@ theorem TopAt.ctr (t : TopAt A r K i e j) (hr : r.Ok) (hl : (coreOf j).loop = tr
   rw [hn] at hfi
   simp only [Tree.name] at hfi
   rw [hc] at hl ⊢
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
-  have hroot : Res.CtrOk coreProgram B2C.fs (r.T.total B2C.fs + 1) r.T := by
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
+  have hroot : Res.CtrOk coreProgram BytecodeLevel.fs (r.T.total BytecodeLevel.fs + 1) r.T := by
     intro f' σ' _ _ fn' hT' hg hl'
     have := (progOk_guest.loop f' fn' hg hl').1
     have hn' := hr.name
@@ -98,9 +98,9 @@ theorem TopAt.ctr (t : TopAt A r K i e j) (hr : r.Ok) (hl : (coreOf j).loop = tr
 
 end
 
-/-- **A value nonzero at every honest instance of a function** (B1's). -/
+/-- **A value nonzero at every honest instance of a function** (the function level's). -/
 def NzVal (f : FnId) (v : V) : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ σ bufs kids,
+  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ σ bufs kids,
     I.t = .node f σ bufs kids → σ v ≠ 0
 
 section

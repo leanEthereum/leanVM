@@ -21,10 +21,10 @@ public import Guest.Memory.Uniform
   reading `Lk`, `W l p` and the loop's buffers `S l p`; the positions `ps` are returned.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -169,4 +169,4 @@ theorem os_levels_kids (κ : ℕ) (σ : Val) (Lk : Layout) (W S : ℕ → ℕ �
         exact this) hR (fun l h1 h2 => hRW l (by omega) (by simp; omega))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

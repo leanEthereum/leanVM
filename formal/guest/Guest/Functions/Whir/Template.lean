@@ -40,7 +40,7 @@ into a helper specialized on that rate's row (`level_positions`, `level_queries`
 `Whir/Data*.lean` check every size's body equal to this by kernel evaluation.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Protocol
 
@@ -869,4 +869,4 @@ def sqLoopBody (lv : OsLv) (name : FnId) : List Stmt :=
     osLoopTail name 6 e
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

@@ -24,7 +24,7 @@ with `name i` and its parameters and body with the template (`ok i`); `coreRunB_
 each by its index (`coreProgram_find?_at`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Guest.Core
 
@@ -95,4 +95,4 @@ macro "core_find " fs:ident+ : command => do
 
 end
 
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

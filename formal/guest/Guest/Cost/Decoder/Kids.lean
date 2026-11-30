@@ -14,7 +14,7 @@ A child's statement, read off the coverage table (`kidStmt`), and the child itse
 proof by the reader `wV`); the coverage marks and counts (`markOf`, `countOf`, `slotOf`,
 `segCount`) and the regions' sizes (`lxSlots`, `lsSlots`).
 Each reads its logarithms by `gLogD D` (`Log.lean`), the logarithm's tables `D` given: `…D`
-restates `B1.Main`'s function so, and `…D_tables` is the equation at `D = discreteLogTables`.
+restates `Functions.Main`'s function so, and `…D_tables` is the equation at `D = discreteLogTables`.
 
 The searches are not compiled as written (a scan of a region per query, quadratic in the counts):
 tables built once by the caller (`Staged.lean`) answer them, on every input
@@ -32,7 +32,7 @@ tables built once by the caller (`Staged.lean`) answer them, on every input
 
 namespace LeanVM.Cost.Decoder
 
-open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main
+open LeanVM.Cost LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Functions LeanVM.Guest.Functions.Main
 open LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Extraction.Fast LeanVM.Guest.Fast
 
 @[expose] public section

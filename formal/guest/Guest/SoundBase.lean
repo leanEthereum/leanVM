@@ -1,7 +1,7 @@
 /-
   Guest.SoundBase
 
-  The certificate facts B2's soundness reads off the deployed bytecode and the certificates' data,
+  The certificate facts the bytecode level's soundness reads off the deployed bytecode and the certificates' data,
   before the kernel's checks: the functions' indices and their windows' hand-overs.
 -/
 
@@ -85,15 +85,15 @@ theorem known_of_plain {j : ℕ} (hp : Checked.Plain j) {κ : ℕ} {L : MemoryIm
   rw [hc, hall.1.1, hall.1.2, hall.2]
   exact ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, fun _ h ↦ by simp at h⟩
 
-/-- **The exponent table's tag**: tag `0` of `glob` on one word is `B1.ExpTables` with its
+/-- **The exponent table's tag**: tag `0` of `glob` on one word is `Functions.ExpTables` with its
 window section. -/
 theorem semRel_exp (rd : Reader) (ws : List E) :
-    SemRel glob 0 rd ws ↔ B1.ExpTables rd (ws.getD 0 0) ∧ B1.ExpWinTab rd (ws.getD 0 0) := by
+    SemRel glob 0 rd ws ↔ Functions.ExpTables rd (ws.getD 0 0) ∧ Functions.ExpWinTab rd (ws.getD 0 0) := by
   simp [SemRel, SemRel0, tagNe, glob, globSem]
 
-/-- **`open_stacked`'s window table's tag**: tag `tagTabs` of `glob` on one word is `B1.WinTabs`. -/
+/-- **`open_stacked`'s window table's tag**: tag `tagTabs` of `glob` on one word is `Functions.WinTabs`. -/
 theorem semRel_tabs (rd : Reader) (ws : List E) :
-    SemRel glob tagTabs rd ws ↔ B1.WinTabs rd (ws.getD 0 0) := by
+    SemRel glob tagTabs rd ws ↔ Functions.WinTabs rd (ws.getD 0 0) := by
   simp [SemRel, SemRel0, tagNe, glob, globSem, tagTabs]
 
 /-- Every function's semantic tuples are on its argument cells `2 ..< 2 + nargs`, decided over the

@@ -31,6 +31,6 @@ def fam(k, r):
         return r[1][1] in PACK and 32 <= r[2][1] < CAPE
     return r[0] == 'sub' and sub(k, r[1]) == r
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

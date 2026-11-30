@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Sumcheck.MeaningP
 
-  The interface of B1's sumcheck functions: what each computes on the carried sponge, and the
+  The interface of the function level's sumcheck functions: what each computes on the carried sponge, and the
   statement that its function in a program computes it (`Meaning.lean`: at `coreProgram`).
 -/
 
@@ -34,7 +34,7 @@ sponge's five capacity cells, a stream cursor and a claim in consecutive words (
 `fs_store` at stride `1`), the next record `7` words on.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -138,4 +138,4 @@ def batch_sumcheck_SpecP (P : Program) : Prop :=
     P.Rel rd fn_idx% «batch_sumcheck__L23» args rets ↔ MeaningBatchSumcheck 23 rd args rets
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

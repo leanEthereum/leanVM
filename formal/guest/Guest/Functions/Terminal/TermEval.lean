@@ -22,12 +22,12 @@ ring switch's weight at `1702`). On a valuation satisfying the evaluator's equat
 `head_complete`, `sel_complete`, `tail_complete`, as `zrT_complete` for the claims.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol.Verifier hiding gpow
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -93,7 +93,7 @@ theorem head_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
     (hpi : ReadsAt rd (ofK (addressOfIndex (b0 + 70))) (piW rm ps m))
     (api : ∀ k ≤ m, R (b0 + 70 + k))
     (hkb : ∀ i < 8, LoadHolds rd (σ (.n (val% «check_opening_terminal» "kappa_base"))) i (kbw.getD i 0)) (akb : ∀ i < 8, AddrIn R (σ (.n (val% «check_opening_terminal» "kappa_base"))) i) :
-    (∀ s ∈ termHeadT, Fwd.SHolds TrivC rd σ s) ∧
+    (∀ s ∈ termHeadT, ForwardEval.SHolds TrivC rd σ s) ∧
       (∀ q ∈ termHeadT.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (val% «check_opening_terminal» "zeta_eq_chain")) = ofK (addressOfIndex b0) ∧ σ (.n (val% «check_opening_terminal» "s1#0")) = word 1 0 ∧
       σ (.n (val% «check_opening_terminal» "chi_eq_chain")) = ofK (addressOfIndex (b0 + 35)) ∧ σ (.n (val% «check_opening_terminal» "s3#0")) = word 1 0 ∧
@@ -214,7 +214,7 @@ theorem sel_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Main
     {o κ : ℕ} (hκ : κ < 31)
     (hoff : LoadHolds rd (σ (.n (val% «check_opening_terminal» "col_offsets"))) c (gen ^ o)) (aoff : AddrIn R (σ (.n (val% «check_opening_terminal» "col_offsets"))) c)
     (hkap : σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c = gen ^ κ) :
-    (∀ s ∈ selBlockT c, Fwd.SHolds TrivC rd σ s) ∧ (∀ s ∈ selBlockT c, DispOk σ s) ∧
+    (∀ s ∈ selBlockT c, ForwardEval.SHolds TrivC rd σ s) ∧ (∀ s ∈ selBlockT c, DispOk σ s) ∧
       (∀ q ∈ (selBlockT c).filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (selStart c)) = gen ^ o ∧ σ (.n (selKap c).2.1) = gen ^ κ ∧
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 ∧
@@ -293,7 +293,7 @@ theorem tail_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
     (hch : LoadHolds rd (ofK (addressOfIndex (b0 + 105))) (τ + 6) v)
     (ach : R (b0 + 105 + (τ + 6)))
     (hod : LoadHolds rd (ofK (addressOfIndex (b0 + 146))) n v') (aod : R (b0 + 146 + n)) :
-    (σ (.n (val% «check_opening_terminal» "s29#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) → ∀ s ∈ termTailPre, Fwd.SHolds TrivC rd σ s) ∧
+    (σ (.n (val% «check_opening_terminal» "s29#3")) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) → ∀ s ∈ termTailPre, ForwardEval.SHolds TrivC rd σ s) ∧
       (∀ q ∈ termTailPre.filterMap Stmt.loadS, AddrIn R (σ q.1) q.2) ∧
       σ (.n (val% «check_opening_terminal» "out_eq_chain")) = ofK (addressOfIndex (b0 + 105)) ∧ σ (.n (val% «check_opening_terminal» "s24#0")) = word 1 0 ∧
       σ (.n (val% «check_opening_terminal» "s24#2")) = gen ^ τ * word 64 0 ∧ σ (.n (val% «check_opening_terminal» "rs_weight~2")) = σ (.n (val% «check_opening_terminal» "z_vals")) * word 549755813888 0 ∧
@@ -378,4 +378,4 @@ theorem tail_complete (hS : StoresAtPi S) {b0 : ℕ} {outs : List (List E × Mai
       rw [e19', e16, e19, ofK_gpow_mul_gen, Main.addr_ofK, Nat.add_zero]
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

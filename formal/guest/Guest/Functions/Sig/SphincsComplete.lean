@@ -28,7 +28,7 @@ table's (`listLoadsB` of `loadPtrs sPre`, `sBody_loads`). `sPre_complete_vals` a
 `sp_wots`, the honest ones (`SpCallsAt`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat)
@@ -221,4 +221,4 @@ theorem verify_sig_lean_sphincs_complete_loads_of (hB : SphincsBlocksComplete) :
       exact Or.inr ⟨v, hv256, by rw [e, ev, limb_mul_ofK (hbb 0 (by norm_num)).1]⟩
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -27,10 +27,10 @@ complete by trees of `exT` (`KidsGBT` for the latter, `kidsFromInT_of_kidsGBT` p
 `relAtInT_flat`'s, exact by `exactAt_of_walk` and `everyKids_of_kidsT`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -338,4 +338,4 @@ theorem completeAt_flatGBE {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some
   exact hTt
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

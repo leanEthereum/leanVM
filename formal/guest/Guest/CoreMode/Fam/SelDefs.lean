@@ -32,7 +32,7 @@ namespace LeanVM.Guest.Res
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec (Trie)
-open LeanVM.Guest.B2C (cellJ fsN)
+open LeanVM.Guest.BytecodeLevel (cellJ fsN)
 
 @[expose] public section
 

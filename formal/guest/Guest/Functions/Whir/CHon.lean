@@ -17,9 +17,9 @@ roots at its start, the words and phases from it on, its data (`LvD`). `lvsAt`: 
 next (`LvAt.NextStep`) and the final one's end (`LvAt.FinStep`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -173,4 +173,4 @@ theorem lvsAt_run (logN lane : ℕ) :
   | _ :: _ :: _, _, _, _, _, _, _, _, LvD.fin _ _ :: _, hD => by simp [LvsRunD] at hD
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

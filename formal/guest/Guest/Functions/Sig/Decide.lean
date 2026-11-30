@@ -17,7 +17,7 @@ by their limbs (`eDecEq`, scoped to `Dec`) and `Atom`'s equality is derived agai
 (`Dec.instDecidableEqAtom`), which the modules deciding atom lists by `decide +kernel` use.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -42,4 +42,4 @@ end Dec
 attribute [-instance] Dec.instDecidableEqAtom
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

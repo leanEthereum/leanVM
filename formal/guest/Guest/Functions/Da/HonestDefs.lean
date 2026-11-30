@@ -21,11 +21,11 @@ public import Guest.Functions.Da.AtBase
   held in the returned layout.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
 
 @[expose] public section
 
@@ -100,4 +100,4 @@ theorem outB_spec {α : Type} [Inhabited α] {P : α → List E → Layout → P
   exact Classical.choose_spec h
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

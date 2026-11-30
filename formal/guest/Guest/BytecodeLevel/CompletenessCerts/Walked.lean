@@ -21,7 +21,7 @@ body, or an arm its running branch picks. The facts a block cites are in force w
 (`Force.lean`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 
@@ -124,4 +124,4 @@ def Taken (L : Local.Layout) (σ : Val) (body : List Stmt) (B : ℕ) : Prop :=
     Local.RunsL σ 0 body (L.blk B).br ∧ Picks σ s (L.blk B).kind (L.blk B).arm)
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

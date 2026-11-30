@@ -23,11 +23,11 @@ iteration writing `DA_PAD_BLOB`'s cells at `roots·n_blob_g²·x²`. `pad_sound`
 every padding blob `j < d`'s cells.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -81,4 +81,4 @@ theorem pad_sound {roots nb : E} {d : ℕ} (hd : d < ordG)
       exact ⟨k1 _ _ _ rfl, k2⟩) hcall
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

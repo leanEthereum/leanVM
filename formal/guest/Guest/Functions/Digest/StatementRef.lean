@@ -20,7 +20,7 @@ a parameter into a cell is that parameter's word), the deferred cells are read a
 `StatementLink.lean` ties the compiled function to it.
 -/
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
@@ -114,4 +114,4 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
     · simp [sdRef, Tm.eval, sdVal, stmtBytes_eq, digestCells]
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

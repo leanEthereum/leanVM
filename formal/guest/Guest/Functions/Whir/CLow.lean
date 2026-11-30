@@ -17,7 +17,7 @@ witness (`rcWit_agree`) and so an inline `grind_check`'s honest values (`gcVals_
 same, so they can be fixed from `rd0` before the memory.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
@@ -82,4 +82,4 @@ theorem gcVals_agree (h : LowAgree rd rd0) {b : ℕ} (hb : b ∈ grindBitsDeploy
   simp only [e, gcIterVal_agree h]
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -23,7 +23,7 @@ temporaries, runs, call sites and table targets apart (`apart`, `Apart`); its li
 (`lists`). The lemmas below state each part as the proofs use it.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Exec LeanVM.Guest.Check
@@ -118,4 +118,4 @@ theorem stat_in (hS : ShareOk j) {q : ℕ × PC} (hq : q ∈ (plumbOf j).stat) :
   exact this
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

@@ -24,7 +24,7 @@ shifted and cut). So:
   position (`qw_pos_tS`), the positions and rest windows to the word (`qw_recon`).
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -130,4 +130,4 @@ theorem qw_recon {d cd : ℕ} (hs : QwShape d cd) (w : E) :
 /-! ## The hints as the interpreter computes them -/
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

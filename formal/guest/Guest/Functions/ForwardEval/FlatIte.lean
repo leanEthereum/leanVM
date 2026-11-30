@@ -22,10 +22,10 @@ the evaluator defines each branch's values; only the taken branch must hold). `f
 the list. `InBuf`, `LoadsInBuf`: loads inside buffers.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -152,4 +152,4 @@ def LoadsInBuf (σ : Val) (bufs : List (E × ℕ)) (blk : List Stmt) : Prop :=
   ∀ d p off, Stmt.atom (.load d p off) ∈ blk → InBuf σ bufs p off
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

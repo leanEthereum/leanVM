@@ -16,7 +16,7 @@ public import Guest.Functions.Placement.Common
 order are at least as large). `vtB_stack_lt`: it is below any `2^m` holding all the blocks.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -98,4 +98,4 @@ theorem vtB_stack_lt (sizes : List ℕ) {b : ℕ} (hb : b < sizes.length) {m : �
   omega
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

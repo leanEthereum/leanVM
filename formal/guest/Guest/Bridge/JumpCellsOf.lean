@@ -19,7 +19,7 @@ public import Guest.Data.NameStrings
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.BytecodeLevel
 open LeanVM.Guest.Check (getF getF_eq)
 
 @[expose] public section
@@ -28,12 +28,12 @@ variable {hdr : E × E} {rd rd0 : Reader} {T : Tree} {κ : ℕ} {L : MemoryImage
 
 /-- **The jump cells of the deployed guest**: the top frame of every state of the track against the
 run holds what its jumps read, on a memory covering the honest writes. -/
-theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram B2C.fs B2C.H B2C.C hdr T B2C.cert rd [] [])
-    (hL : Covers coreProgram B2C.fs B2C.H B2C.C hdr T L)
+theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C hdr T BytecodeLevel.cert rd [] [])
+    (hL : Covers coreProgram BytecodeLevel.fs BytecodeLevel.H BytecodeLevel.C hdr T L)
     (hD : ∀ j, 1 ≤ j → j < nFns → jcData j = true)
-    (hCh : ChainArm rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
+    (hCh : ChainArm rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H hdr T) T M alignA) {pc fp : ℕ} {done : List Pop}
     {e : Ent} {st : List Ent}
-    (h : RefOk coreProgram rd0 (honestInsts coreProgram B2C.fs B2C.H hdr T) T M (entOf alignA) (alOf alignA) pc fp
+    (h : RefOk coreProgram rd0 (honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H hdr T) T M (entOf alignA) (alOf alignA) pc fp
       (done, e :: st)) : JumpCells L alignA e pc := by
   obtain ⟨hIe, j, bufs, kids, vs, hj, ht, hcore, hw, hF⟩ := h.frames hT hH hL e List.mem_cons_self
   have hE := h.track.ents e List.mem_cons_self
@@ -55,7 +55,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
     refine ⟨hF.stat _ hm hb.1.1 hb.1.2, fun a b hw' ↦ ?_⟩
     subst hw'
     simpa only [Bool.and_eq_true, Nat.blt_eq] using hb.2
-  have hroot : ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H hdr T, I.t.name = fn_idx% «main» → I.fp = 0 := fun I hI hn ↦ by
+  have hroot : ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H hdr T, I.t.name = fn_idx% «main» → I.fp = 0 := fun I hI hn ↦ by
     rcases insts_main_or T _ hdr hH.toHonest.valid I hI with ⟨h0, -⟩ | h0
     · exact h0
     · exact absurd hn h0
@@ -68,9 +68,9 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
     simp only [alignPre, Bool.and_eq_true] at hpre
     rw [← locOkK_eq]
     exact hpre.1.1.1
-  have hfe : e.I.fp = 0 → e.I.Frame B2C.fs 0 := fun h0 ↦
+  have hfe : e.I.fp = 0 → e.I.Frame BytecodeLevel.fs 0 := fun h0 ↦
     ⟨by omega, by have := two_le_fsz e.I.t; omega⟩
-  have hf0 : ∀ {I : Inst}, I.t = T → I.fp = 0 → I.Frame B2C.fs 0 := fun {I} _ h0 ↦
+  have hf0 : ∀ {I : Inst}, I.t = T → I.fp = 0 → I.Frame BytecodeLevel.fs 0 := fun {I} _ h0 ↦
     ⟨by omega, by have := two_le_fsz I.t; omega⟩
   refine ⟨?zero, ?nz, ?self, ?pcw, ?cond, ?arm, ?site, ?tail, ?hdr, ?main, ?bot⟩
   case zero =>
@@ -233,7 +233,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
       dsimp only
       rw [ite_eq_left ⟨hl, hi⟩]
     refine ⟨fun h0 ↦ ?_, kfp, hkfp, ?_, ?_, ?_⟩
-    · obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
+    · obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := BytecodeLevel.fs) (H := BytecodeLevel.H) (hdr := hdr) (T := T)
       have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
       have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
       have := (idx_one_iff hj).mpr hn
@@ -251,7 +251,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
     exact hmain hm
   case bot =>
     intro h0
-    obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := B2C.fs) (H := B2C.H) (hdr := hdr) (T := T)
+    obtain ⟨I0, hI0, hI0t, hI0fp, -⟩ := root_inst (P := coreProgram) (fs := BytecodeLevel.fs) (H := BytecodeLevel.H) (hdr := hdr) (T := T)
     have := insts_same hIe hI0 (hfe h0) (hf0 hI0t hI0fp)
     have hn : e.I.t.name = fn_idx% «main» := by rw [this, hI0t, hT]
     have h01 : i0 + 1 = 1 := (idx_one_iff hj).mpr hn

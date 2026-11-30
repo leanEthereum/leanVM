@@ -22,9 +22,9 @@ from `chain[0] = chain[1] = 0`, `chain[2j], chain[2j + 1]` are the chains over t
 `bj` positions. `chain_mul_pow`: `λ^n` times a chain from `0` is `Σ_k λ^k d_k`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -238,4 +238,4 @@ theorem resChain {P H : E → E} {po : ℕ} {qpos chain mu : E} {n : ℕ} {Pos :
   resChainF (a0 := (0, 0)) hP h0 h1 hit
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

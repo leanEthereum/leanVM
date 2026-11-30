@@ -30,9 +30,9 @@ and the frame map `V`, reading words only.
   `oqsOf` with the cap's siblings, `toOpening`).
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -99,4 +99,4 @@ def open_stacked_osW (rd : Reader) (m r : ℕ) (σ : Val) (V : FrameMap) :
   (osReadN rd (σ (.n 9)) (osWordsLen c), osLevelsW rd V σ c 0 c.levels (osHead c).2)
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

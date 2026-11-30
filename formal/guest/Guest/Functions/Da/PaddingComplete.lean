@@ -24,11 +24,11 @@ On a memory image (its range check reads below `2^16`), `da_padding(g^r)` holds 
 (nonzero, `r ≠ 0`), the quotient `g^(LeanDa.maxRows - r)`, the range check within its bound.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.Main
 
 @[expose] public section
 
@@ -71,4 +71,4 @@ theorem da_padding_complete : da_padding_complete_Spec := by
   omega
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

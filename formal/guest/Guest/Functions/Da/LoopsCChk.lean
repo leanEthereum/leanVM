@@ -17,9 +17,9 @@ import Guest.Data.ValNames.«da_verify_blob_loop0»
 import Guest.Data.ValNames.«da_verify_loop0»
 import Guest.StmtsAppend
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -84,4 +84,4 @@ theorem dv_loops_shape :
   decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

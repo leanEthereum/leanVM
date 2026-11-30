@@ -32,7 +32,7 @@ writes `his[w + 1] · g^8 + k` (the top window `k`) where the hinted `his[w]` is
   `lx_tag`: each holds `i`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
@@ -259,4 +259,4 @@ theorem lx_tag {z : E} (hz : z = 0) {powers : Nat → E} (hpw : ∀ s < 6, power
       rw [hpw _ hlt, gen_pow_eq_eOfNat (by omega), e]
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -11,9 +11,9 @@ public import Guest.Functions.Da.Expand
 public import Guest.Functions.ForwardEval.Canon
 public import Guest.Functions.Tables.FlatAt
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
-open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -36,4 +36,4 @@ set_option maxRecDepth 100000 in
 theorem expTop_cok : expCOk 13 7 325 = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

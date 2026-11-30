@@ -18,7 +18,7 @@ the cursor, the three trees' values and the round position; the slot of point le
 of the point triangle (`gkr_pts·g^(40(j + 1))`), to the slot of `L + 2`, its point in row `j + 2`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -98,4 +98,4 @@ theorem ly_zero_rate {σ : Val} {z1 z2 z3 z4 : ℕ} (h1 : σ (.n z1) = 0) (h2 : 
     List.cons_append, tb_rateOf_nil_getD, h1, h2, h3, h4]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

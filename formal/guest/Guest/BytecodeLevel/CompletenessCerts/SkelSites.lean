@@ -21,7 +21,7 @@ path that falls through a block keep their sites apart (`Apart`) and set up in t
 `sitesApart_of`: the sites of a body's path are apart (`SitesApart`).
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Exec LeanVM.Guest.Memory
 
@@ -452,4 +452,4 @@ theorem sitesApart_of {X : SX} {f : CompiledFunction} {j : ℕ} (h : CplcOk X f 
       simp at hne
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

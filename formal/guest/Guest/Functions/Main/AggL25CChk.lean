@@ -11,9 +11,9 @@ public import Guest.Functions.Main.AggCLib
 import Guest.ValRef
 import Guest.Data.ValNames.«aggregate_claims_loop0»
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
-open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Digest
 
 @[expose] public section
 
@@ -89,4 +89,4 @@ set_option maxRecDepth 100000 in
 theorem l25d_ok : l25DOk = true := by decide +kernel
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

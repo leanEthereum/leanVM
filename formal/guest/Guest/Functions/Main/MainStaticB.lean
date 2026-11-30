@@ -27,13 +27,13 @@ a call site charges it once, `iterK fs SK g` words per iteration and `fs g` for 
 (`statement_completeAtB` is in `KidCoverAtB`).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (relAtIn_atoms RunIn SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul)
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Da (relAtIn_atoms RunIn SlOk slEvs_holds regionL_of_mem limb0_gen_pow_mul)
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append within_append LowDef
   completeAt_of_rel_pureD completeAt_of_rel_pureBat completeAtDTB_of_relIn)
 
 @[expose] public section
@@ -75,4 +75,4 @@ theorem rawS_completeAtB (hc : Sig.SphincsCompleteSpecs)
     fun rd hl hL => rawS_relIn hc D hY hnrs hl hL j hj
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

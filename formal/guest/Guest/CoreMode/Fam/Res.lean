@@ -33,7 +33,7 @@ reference's step gives the instruction (`ref_xor`, `ref_mul`).
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Mode LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.B2C (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
+open LeanVM.Guest.BytecodeLevel (idxOf entryOf FrameHolds plumbOf fsN fn_of_idx)
 open LeanVM.Guest.Bridge (FnAl ProgAl AtPc Ent entOf alOf)
 open LeanVM.Prover.Exec
 
@@ -44,7 +44,7 @@ along `r`'s run at offset `i` of `K`'s code, a `node` instance of `K`'s function
 path, its frame holding what the completeness check reads and within `2^62`, and the instruction at
 `i` holding on the reference at its frame. -/
 structure TopAt (A : FnId → FnAl) (r : Ref) (K : Mode.Cert) (i : ℕ) (e : Ent) (j : ℕ) : Prop where
-  inst : e.I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T
+  inst : e.I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T
   node : ∃ f bufs kids, e.I.t = .node f e.σ bufs kids
   idx : idxOf e.I.t.name = some j
   entry : entryOf e.I.t.name = K.F.entry
@@ -103,8 +103,8 @@ theorem res_of_top {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A : F
     obtain ⟨_, -, -, -, -, -, hfs, -⟩ := fn_of_idx hj
     have h2 := hH.cells.two_le e.I hI
     have hwi := honest_within_node hI hIt (by omega)
-    have hle := le_two_pow_logMem (r.T.total B2C.fs)
-    have h28 : 2 ^ logMem (r.T.total B2C.fs) ≤ 2 ^ 28 :=
+    have hle := le_two_pow_logMem (r.T.total BytecodeLevel.fs)
+    have h28 : 2 ^ logMem (r.T.total BytecodeLevel.fs) ≤ 2 ^ 28 :=
       Nat.pow_le_pow_right (by norm_num) (logMemorySize_le_28 (e := r.exec) hr.size)
     rw [hfs] at hwi
     have : (2 : ℕ) ^ 28 ≤ 2 ^ 62 := Nat.pow_le_pow_right (by norm_num) (by norm_num)
@@ -144,7 +144,7 @@ end
 loop's final, untaken tail call is a `phantom` instance whose frame holds its arguments, the counter
 at its bound, so the facts fail at every instance. -/
 def TermNode (Ks : List Mode.Cert) : Prop :=
-  ∀ r : Ref, r.Ok → ∀ K ∈ Ks, ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T,
+  ∀ r : Ref, r.Ok → ∀ K ∈ Ks, ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T,
     (∃ f σ bufs kids, I.t = .node f σ bufs kids) → entryOf I.t.name = K.F.entry → ∀ p ∈ K.F.sig.term,
       RIn (refMem r.img) I.fp (.lt p.1 p.2) → RRes (refMem r.img) I.fp (.lt p.1 p.2)
 
@@ -155,7 +155,7 @@ theorem entryNode_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {Y : 
     (hP : ProgAl guestProgram coreProgram A) (hmain : entOf A fn_idx% «main» = End.mainEntry) (hJ : JumpCellsAt A)
     (hL : AlLayout A) {r : Ref} (hr : r.Ok) {K : Mode.Cert} (hK : K ∈ Ks) {s : St} (hon : OnRun (XOf Y) r s)
     (hpc : s.pc = K.F.entry) :
-    ∃ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, (∃ f σ bufs kids, I.t = .node f σ bufs kids) ∧
+    ∃ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, (∃ f σ bufs kids, I.t = .node f σ bufs kids) ∧
       entryOf I.t.name = K.F.entry ∧ I.fp = s.fp := by
   obtain ⟨f, hf, -, hentry, -⟩ := certs.fn K hK
   have hfb := consecutive_bounds functions_consecutive f hf

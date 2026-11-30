@@ -21,7 +21,7 @@ from a state and from any state its arms close to, once it has a position (`fold
 first step closes them.
 -/
 
-namespace LeanVM.Guest.B2C.Cplc
+namespace LeanVM.Guest.BytecodeLevel.CompletenessCerts
 
 open LeanVM.Guest LeanVM.Guest.Core
 
@@ -192,4 +192,4 @@ theorem foldL_closes {p : ℕ} {A B : SkSt} (h : closeTo X p n A = closeTo X p n
 end Fold
 
 end
-end LeanVM.Guest.B2C.Cplc
+end LeanVM.Guest.BytecodeLevel.CompletenessCerts

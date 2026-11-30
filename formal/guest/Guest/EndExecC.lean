@@ -41,13 +41,13 @@ def HintsAl (A : FnId → FnAl) : Prop :=
 /-- **Each function's computed hints pass the data check**, its alignment's cell map the
 certificate's but at its hint-only cells. -/
 def PairOk (A : FnId → FnAl) : Prop :=
-  ∀ f fn j, coreProgram.find? f = some fn → B2C.idxOf f = some j →
-    Bridge.pairChk (A f).X.extra (certOf j).locs (B2C.fsN j) fn.body = true ∧
+  ∀ f fn j, coreProgram.find? f = some fn → BytecodeLevel.idxOf f = some j →
+    Bridge.pairChk (A f).X.extra (certOf j).locs (BytecodeLevel.fsN j) fn.body = true ∧
       ∀ i, (A f).X.extra.lookup i = none → i < 2 ^ 30 → (A f).X.locAt i = (certOf j).locs.getD i 0
 
 /-- **The reference holds each hint-only cell's value**, at each honest instance. -/
 def ExtraRef (A : FnId → FnAl) : Prop :=
-  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
+  ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ v ∈ (I.t.events coreProgram).flatMap Ev.uses, ∀ c,
       (A f).X.extra.lookup v.idx = some c → refMem r.img (I.fp + c) = σ v
 
@@ -107,7 +107,7 @@ theorem words_heap_getD {rd : Reader} {σ : Core.Val} {p : V} {off len k : ℕ} 
 
 /-- **A buffer allocated and written whole by a heap hint on an honest instance's path**: its
 pointer is `g^b`, `b < maxCells`, and the reference holds `rd0`'s words over it. -/
-theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Memory.Tree} (hIt : I.t = .node f σ bufs kids) {p : V}
     {len : ℕ} (hlen : len < 2 ^ 30) (hlen0 : 0 < len) (hp : p ∈ allocDsts (I.t.events coreProgram)) {a : Atom}
     (ha : Ev.atom a ∈ I.t.events coreProgram) (had : atomHeapDest? a = some (p, 0, len)) :
@@ -115,10 +115,10 @@ theorem buf_ref {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       refMem r.img (b + k) = (r.rd0 ((σ p).limb 0 * addressOfIndex (0 + k))).getD 0 := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨t, ν, hv, -, hpl, -, -, -, hTt⟩ := hr.tree
-  have hTp : r.T.Placed coreProgram B2C.fs B2C.cert (0, r.T.block B2C.fs coreProgram.loop) := by
+  have hTp : r.T.Placed coreProgram BytecodeLevel.fs BytecodeLevel.cert (0, r.T.block BytecodeLevel.fs coreProgram.loop) := by
     rw [hTt, block_retemp]
     exact placed_retemp coreProgram_fresh t _ hv hpl
-  have hI' : I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+  have hI' : I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
   have hIp := insts_placedAt r.T _ r.hdr hTp I hI'
   have hIP := insts_placed r.T _ r.hdr (by omega) I hI'
   -- the pointer: a buffer base
@@ -195,7 +195,7 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     obtain ⟨t, ν, hv, -, -, -, -, hex, hTt⟩ := hr.tree
     have hexT : r.T.Every (ExactAt coreProgram r.rd0) := by
       rw [hTt]; exact Bridge.every_exact_retemp coreProgram_fresh t _ hex
-    have hI' : e.I ∈ r.T.insts B2C.fs coreProgram.loop B2C.H (0, r.T.block B2C.fs coreProgram.loop) r.hdr := hI
+    have hI' : e.I ∈ r.T.insts BytecodeLevel.fs coreProgram.loop BytecodeLevel.H (0, r.T.block BytecodeLevel.fs coreProgram.loop) r.hdr := hI
     have hexI := Bridge.every_insts r.T _ r.hdr hexT e.I hI' _ _ bufs kids hIt
     have hevs : (Memory.Tree.node e.I.t.name e.σ [] []).events coreProgram = e.pre ++ e.es := events_node hE.find hw
     exact hexI _ (by rw [hevs]; exact hev)
@@ -204,17 +204,17 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
   obtain ⟨hframe, hbuf⟩ := Bridge.pairChk_sound hchk hw hev (compHint_of hcomp hna hnw)
   set loc := (A e.I.t.name).X.locAt with hloc
   have hfp1 : s1.fp = e.I.fp := hm.1.trans hfp.symm
-  obtain ⟨i, -, -, -, -, -, hfs, -⟩ := B2C.fn_of_idx hj
-  have hwithin : e.I.fp + B2C.fs e.I.t.name ≤ r.T.total B2C.fs :=
+  obtain ⟨i, -, -, -, -, -, hfs, -⟩ := BytecodeLevel.fn_of_idx hj
+  have hwithin : e.I.fp + BytecodeLevel.fs e.I.t.name ≤ r.T.total BytecodeLevel.fs :=
     honest_within_node hI hIt (by have := hHon.cells.two_le e.I hI; omega)
-  have h28 : r.T.total B2C.fs ≤ 2 ^ 28 :=
+  have h28 : r.T.total BytecodeLevel.fs ≤ 2 ^ 28 :=
     le_trans (le_two_pow_logMem _) (Nat.pow_le_pow_right (by norm_num) hκ)
   have h2k : 2 ^ r.κ ≤ maxCells := Nat.pow_le_pow_right (by norm_num) hκ
-  have hnamed : ∀ v ∈ hintUses hc, v ∈ B2C.namedOf (coreOf j).params (e.pre ++ e.es) vs := fun v hv ↦
+  have hnamed : ∀ v ∈ hintUses hc, v ∈ BytecodeLevel.namedOf (coreOf j).params (e.pre ++ e.es) vs := fun v hv ↦
     List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, hev, hv⟩))
   -- a value at its certificate cell
   have hcell : ∀ v ∈ hintUses hc, loc v.idx = (certOf j).locs.getD v.idx 0 → 2 ≤ (certOf j).locs.getD v.idx 0 →
-      (certOf j).locs.getD v.idx 0 < B2C.fsN j →
+      (certOf j).locs.getD v.idx 0 < BytecodeLevel.fsN j →
       s1.fp + loc v.idx < maxCells ∧ refMem r.img (s1.fp + loc v.idx) = e.σ v := by
     intro v hv hl h2 hlt
     have hrd := hFH.val v (hnamed v hv) h2 hlt

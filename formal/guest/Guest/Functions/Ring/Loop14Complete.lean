@@ -23,18 +23,18 @@ the sixteen challenges at `mc` (`g_0 .. g_7` the last eight, `gs`), and its chai
 `8j + p` (`j ≤ 8`, `p < 8`) holding chain `p` after the first `8j` images `Ψ(s_t)`: Horner in
 `w_p` from `0` (`rtHz`, `chainWords`).
 
-`l13_block`: at `x`, the evaluated valuation `l13σ` of the loop's body (`Fwd.ev`) satisfies every
+`l13_block`: at `x`, the evaluated valuation `l13σ` of the loop's body (`ForwardEval.ev`) satisfies every
 atom of the body: its loads read the challenges, the slices and row `j` of the chain, and its
 eight stores write row `j + 1`, which the honest chain holds (`Ψ` of the loaded slices by the
 soundness lemma `holds_psRowAt`, the Horner steps by `hz_steps`). `l13_relIn`: the loop holds from
 `g^j`, `j ≤ 7`.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd LeanVM.Guest.Memory
+open LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Memory
 
 @[expose] public section
 
@@ -221,7 +221,7 @@ theorem holds_hzPre {C : CallRel} {rd : Reader} {σ : Val} {p : ℕ} (hp : p < 8
 
 /-- The evaluated valuation of `ring_switch_target_loop0`'s body. -/
 noncomputable def l13σ (rd : Reader) (x mc sl cb : E) : Val :=
-  B1.Val.ofArgs (ev rd (fun _ => 0) [x, mc, sl, cb] loop13T)
+  Functions.Val.ofArgs (ev rd (fun _ => 0) [x, mc, sl, cb] loop13T)
 
 /-- **`ring_switch_target_loop0`'s block holds** on its evaluated valuation, at `x` over the honest
 row: the
@@ -534,4 +534,4 @@ theorem l13_relIn {rd : Reader} {bs bm bc : ℕ} {s chs : List E} (hs : s.length
   | succ t ih => exact fun j hj ↦ l13_iter hs hc hsl hmc hch hR (by omega) fun _ ↦ ih (j + 1) (by omega)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

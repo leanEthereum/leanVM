@@ -21,7 +21,7 @@ high priority from it, so that every `decide` of `a ∉ SL` uses it unchanged (`
 `VerifySub/Completeness/Hon.lean`).
 -/
 
-namespace LeanVM.Guest.B1.Fwd
+namespace LeanVM.Guest.Functions.ForwardEval
 
 open LeanVM.Guest.Core
 
@@ -71,4 +71,4 @@ theorem notStoredB_iff {ptrs : List ℕ} {SL : List Atom} (hp : SL.all (ptrInB p
   · exact decide_eq_true_iff
 
 end
-end LeanVM.Guest.B1.Fwd
+end LeanVM.Guest.Functions.ForwardEval

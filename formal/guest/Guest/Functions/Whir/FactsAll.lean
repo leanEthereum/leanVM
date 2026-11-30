@@ -18,7 +18,7 @@ public import Guest.Functions.Whir.Facts8
 public import Guest.Functions.Whir.Facts9
 public import Guest.Functions.Whir.Facts10
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
@@ -71,4 +71,4 @@ theorem candB_all (m ri : ℕ) (hm : m < ligNSizes) (hr : ri < 4) : candB m ri =
   · exact candB_10_3
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

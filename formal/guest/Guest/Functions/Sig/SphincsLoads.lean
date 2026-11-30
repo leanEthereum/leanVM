@@ -17,7 +17,7 @@ public import Guest.Functions.Sig.SphincsCompleteSpec
   loads only so; `loadAddrs_of_loadOk`, `loads_of_walk`: the addresses it loads from.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 open LeanVM.Guest.Memory
@@ -154,4 +154,4 @@ theorem limb_mul_ofK {bb : E} (hK : IsInK bb) (v : Nat) :
   simp
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

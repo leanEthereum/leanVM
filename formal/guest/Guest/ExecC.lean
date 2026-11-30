@@ -19,7 +19,7 @@ skips whole chunks first (`codeFrom`); for every guest function the two agree, t
 well chunked.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Guest LeanVM.Guest.Check LeanVM.Guest.Exec
 
@@ -47,4 +47,4 @@ theorem execWinCS_eq (j : ℕ) (F : Facts) (a : ℕ) (env : List (ℕ × Sym)) (
   execWinCS_eq_of (fnOf_wellChunked j) F a env seeds b
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

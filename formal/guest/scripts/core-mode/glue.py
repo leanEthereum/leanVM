@@ -96,11 +96,11 @@ def main(check=False):
                 c.append(f'theorem Fn.«{k}».code_mem : code ∈ Data.functions := Checked.code{j} ▸ End.fnOf_mem (by decide)\n')
             if tied(j):
                 c.append(f'theorem Fn.«{k}».tie : fnOf idx = code ∧ coreOf idx = core ∧ certOf idx = cert.withPows Data.powTree ∧ '
-                         f'B2C.plumbOf idx = plumb ∧ (Bridge.extraOf idx, Bridge.entsOf idx, Bridge.adviceOf idx) = '
+                         f'BytecodeLevel.plumbOf idx = plumb ∧ (Bridge.extraOf idx, Bridge.entsOf idx, Bridge.adviceOf idx) = '
                          f'({tab[j][1]}, {tab[j][2]}, advice) :=\n  ⟨Checked.code{j}, Checked.core{j}, Checked.cert{j}, '
                          f'{plumb[j][0]}.plumbEq{j}, Bridge.ProgAl.tab{j}⟩\n')
             if j in fseq:
-                c.append(f'theorem Fn.«{k}».fsEq : B2C.fsN idx = fs := Checked.fsEq{j}\n')
+                c.append(f'theorem Fn.«{k}».fsEq : BytecodeLevel.fsN idx = fs := Checked.fsEq{j}\n')
         a.append('\nend\n\nend LeanVM.Guest\n')
         c.append('\nend\n\nend LeanVM.Guest\n')
         want[os.path.join(GUEST, 'CoreMode', 'GlueA', pack + '.lean')] = ''.join(a)

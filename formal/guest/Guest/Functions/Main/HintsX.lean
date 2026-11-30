@@ -31,11 +31,11 @@ exponent times the slot's width into a `HeapBuf` of `main` as wide as all iterat
 heap hints there too.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest (atomsIn)
+open LeanVM.Guest.Functions.Digest (atomsIn)
 
 @[expose] public section
 
@@ -573,4 +573,4 @@ theorem main_hintsIn {κ : ℕ} (hκ : κ ≤ 30) {M : MemoryImage κ} {t : Tree
 end Main
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

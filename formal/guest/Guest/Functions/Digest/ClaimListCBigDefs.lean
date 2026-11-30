@@ -9,9 +9,9 @@ module
 
 public import Guest.Functions.Digest.ClaimListCChk
 
-namespace LeanVM.Guest.B1.Digest
+namespace LeanVM.Guest.Functions.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions.ForwardEval
 
 @[expose] public section
 
@@ -28,4 +28,4 @@ noncomputable def bigF : List Atom := (loopAtoms bigFn).filter fun a => decide (
 noncomputable def bigCSpec : ChainSpec := grpSpec 136 21 565 (loopAtoms bigFn)
 
 end
-end LeanVM.Guest.B1.Digest
+end LeanVM.Guest.Functions.Digest

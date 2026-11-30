@@ -19,7 +19,7 @@ its function's weight `ω op f`; `cnt_le_weight_arm`: at `ω := ωArm C`, the mo
 `main_loop2`'s arms within `C`.
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
@@ -156,4 +156,4 @@ theorem cnt_le_weight_arm (C : Opcode → ℕ)
     pathCountN_le_arm C hC op f σ bufs kids rd args rets hv
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

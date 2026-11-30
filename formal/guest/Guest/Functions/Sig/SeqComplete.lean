@@ -17,7 +17,7 @@ value from `b`, its inputs numbered below it, ending at `b'`. `seq_complete`: su
 an extension of any valuation on `b ..< b'`; `SeqOK.numBelow`: its values are numbered below `b'`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 
@@ -148,4 +148,4 @@ theorem seq_completes {b b' : Nat} {ss : List Stmt} (h : SeqOK b ss b') (σ : Va
   exact completes_atoms h.atoms he hh hh
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -27,25 +27,25 @@ public section
 
 /-- **`keccak_layer__L{first}` at an honest instance** (`LayQ`, `layer_cur`): its pack rounds' words, its last record's
 cursor `p + 48 + 2y` words into its stream, with room for `84 + 2y` words. -/
-theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
-    ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
-      σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
+    ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / Functions.VerifySub.krStep) ∧
+      σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % Functions.VerifySub.krStep) ∧ y < 32 ∧
       σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
-  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 807 := by
+  have hn : ∃ first < 2, fn.id = Functions.VerifySub.layerName first ∧ v = Functions.VerifySub.layOff first + 807 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
     · exact ⟨1, by decide, h1, (Option.some.inj hv).symm⟩
   obtain ⟨first, hfi, hname, rfl⟩ := hn
-  have hf' : f = B1.VerifySub.layerName first := by rw [← find_name' hf, hname]
+  have hf' : f = Functions.VerifySub.layerName first := by rw [← find_name' hf, hname]
   subst hf'
-  obtain ⟨fL, hfL, hbL, -⟩ := LeanVM.Guest.B1.VerifySub.layer_fn hfi
+  obtain ⟨fL, hfL, hbL, -⟩ := LeanVM.Guest.Functions.VerifySub.layer_fn hfi
   obtain rfl : fn = fL := Option.some.inj (hf.symm.trans hfL)
   obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := layQ_all hr I hI _ σ bufs kids ht first hfi rfl
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  have hfs : ∀ f', 1 ≤ BytecodeLevel.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
   obtain ⟨hcur, -⟩ := layer_cur hfi (fun _ _ _ h ↦ Res.KidRel.rel h) hy h9 h10 hbL hb
   refine ⟨p, y, h9, h10, hy, ?_, by omega⟩
@@ -55,7 +55,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
 /-- **`keccak_layer`'s family holds** at an honest instance (`layQC`): `LayQ` puts its cursor `p` words into its stream
 with room for `84 + 2y` words and its pack rounds' words below `32`, its last record's cursor `48 + 2y` words past it
 (`layer_cur`). -/
-theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.layQC fn x = true → x.Holds σ
   | .under gs r', h => fun _ ↦ layQC_inst hr hI ht hf r' h
@@ -78,12 +78,12 @@ theorem layQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
       Option.isSome_iff_exists] at h
     obtain ⟨⟨⟨⟨v, hv⟩, hx⟩, hn⟩, hnc⟩ := h
     obtain ⟨p, y, h9, h10, hy, -⟩ := layCur_inst hr hI ht hf hv
-    have hk : 0 < B1.VerifySub.krStep := by decide
-    have h8 : B1.VerifySub.krStep ≤ 32 := by decide
+    have hk : 0 < Functions.VerifySub.krStep := by decide
+    have h8 : Functions.VerifySub.krStep ≤ 32 := by decide
     rcases hx with rfl | rfl
-    · exact ltF_of_pow (e := y / B1.VerifySub.krStep) hnc (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
+    · exact ltF_of_pow (e := y / Functions.VerifySub.krStep) hnc (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
         (by rw [h9, Value.gen_pow_eq_ofK])
-    · exact ltF_of_pow (e := y % B1.VerifySub.krStep) hnc (by have := Nat.mod_lt y hk; omega)
+    · exact ltF_of_pow (e := y % Functions.VerifySub.krStep) hnc (by have := Nat.mod_lt y hk; omega)
         (by rw [h10, Value.gen_pow_eq_ofK])
   | .lt (.val _) (.val _), h | .lt (.val _) (.mono _), h | .lt (.num _) _, h | .lt (.mono _) _, h
   | .nz _, h | .subR _ _, h | .subP _ _, h => by simp [CoreMode.layQC] at h
@@ -98,7 +98,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 open LeanVM.Guest.CoreMode (CFun CRes stK stSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
-open LeanVM.Guest.B1 (loadHolds_unique)
+open LeanVM.Guest.Functions (loadHolds_unique)
 open LeanVM.Guest.Res (topAtoms)
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Prover.Exec
@@ -106,7 +106,7 @@ open LeanVM.Prover.Exec
 public section
 
 /-- **The keccak layer's loops' cursors** in the stream: `LoopQ` and the iteration's record and load. -/
-theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem st_keccak {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {first : ℕ} (hfi : first < 2) (rem : Bool) (hn : f = stLoop first rem) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «keccak_layer» "stream") < maxCells ∧

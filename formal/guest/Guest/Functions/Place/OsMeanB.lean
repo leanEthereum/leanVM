@@ -19,12 +19,12 @@ public import Guest.Budget.Bounded
 placed on its meaning and regions within `B`, by `completeRelRegDB_of_iff`.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL)
-open LeanVM.Guest.B1.Whir (AllOk StmtOk)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+open LeanVM.Guest.Functions.Whir (AllOk StmtOk)
 
 @[expose] public section
 
@@ -66,4 +66,4 @@ theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B)
     exact completeRelRegDB_of_iff iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) κ hb
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

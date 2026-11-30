@@ -497,7 +497,7 @@ def gen():
         np_ = len(re.findall(r'\.n \d+', re.search(r'params := ([^\n]*)', cores[k]).group(1)))
         nps[k] = np_
         lpn = name.startswith('__loop')
-        # `B2C.tailN`: the header, parameters and self cell, and the self frame pointer cells
+        # `BytecodeLevel.tailN`: the header, parameters and self cell, and the self frame pointer cells
         tail = max([np_ + 3] + [o + 1 for o in bund[k]['env']])
         byname[name] = (j, fss[k], lpn, lpn and fr_loop_tail(fbs[k], name, np_), lpn and fr_end_of(fbs[k], name, np_), tail)
     frd = {}
@@ -608,7 +608,7 @@ def gen():
             pe = f'Checked.plumbEq{j}' if hp else f'Bridge.ProgAl.plumbEq{j}'
             fe = f'Checked.fsEq{j}'
             if j not in fsq:
-                body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
+                body.append(f'kernel_rfl fsEq{j} : BytecodeLevel.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
             body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
                         f'Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».frOk\n')

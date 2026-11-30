@@ -26,9 +26,9 @@ stacked opening to the stream's and the openings' end. `opening_run`: the stacke
 claims' check, the batching challenge, then `Whir.whirOpen`, then the terminal's check.
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Verifier.Claims
 
@@ -171,4 +171,4 @@ theorem opening_run {μ r : ℕ} {cl : List StackClaim} {st t : VerifierProgramS
   · exact absurd h4 (by rintro ⟨⟩)
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

@@ -36,13 +36,13 @@ the certificate's cells, `get_set_eq` reading a trie exactly), so the walk is th
 the group's arms (`chkL_atoms_congr`); the arms' walks of the groups together are the window's
 `chkArms` (`armsThen_of_groups`, which `chkL_of_groups` and `chainL_of_groups` share).
 
-`checkWinSP` is a group's check from its window's common part (`B2C.winPre`), which the kernel
+`checkWinSP` is a group's check from its window's common part (`BytecodeLevel.winPre`), which the kernel
 checked once per window (`Checked/X{j}_{i}`): `checkWinS_of_pre` gives the group's `checkWinS`.
 -/
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.B2C
+open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.BytecodeLevel
 
 @[expose] public section
 

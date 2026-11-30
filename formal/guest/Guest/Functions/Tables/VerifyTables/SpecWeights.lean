@@ -19,9 +19,9 @@ the first `n - h` challenges (`cprod`) times the prefix weight `Π_{v<h} (r_v + 
 `vt_weight`.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (weightFactor getD_tableWeights)
 open Finset
@@ -85,4 +85,4 @@ theorem vt_weight (heights : List ℕ) (e pts : List E) {n t : ℕ} (hn : pts.le
     simp [weightFactor, mem_range.mp hv]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

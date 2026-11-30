@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Main.Loops
 
-  B1 for `main`'s loop helpers: the raw signatures (`main_loop2`, `main_loop3`) and the children
+  The function level for `main`'s loop helpers: the raw signatures (`main_loop2`, `main_loop3`) and the children
   (`main_loop4`), each body checked by evaluation.
 -/
 
@@ -34,11 +34,11 @@ Each helper's body (`loopPre`) is checked by evaluation (`l3Ok`, `l4Ok`, `l5Ok`)
   DA digest hinted at `da_digests · c^2`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.Functions.Digest LeanVM.Node
 
 @[expose] public section
 
@@ -207,4 +207,4 @@ theorem l5_idx : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.ge
   find_of_idx
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

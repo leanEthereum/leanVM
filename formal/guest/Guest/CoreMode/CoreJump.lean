@@ -102,7 +102,7 @@ theorem fwdOff_spec {X : AlignCtx} {i t o : ℕ} (h : X.fwdOff i t = some o) : X
   · rw [Exec.natSeq_eq] at h
     exact ⟨by simpa using h1, (Option.some.inj h).symm⟩
 
-theorem siteAt_spec {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site} (h : X.siteAt q args rets = some s) :
+theorem siteAt_spec {X : AlignCtx} {q : ℕ} {args rets : List V} {s : BytecodeLevel.Site} (h : X.siteAt q args rets = some s) :
     getF X.sites q = some s ∧ s.args.length = args.length ∧ s.rets.length = rets.length := by
   unfold AlignCtx.siteAt at h
   split at h
@@ -113,7 +113,7 @@ theorem siteAt_spec {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site}
     exact ⟨hs', by rw [hh.1]; simp, by rw [hh.2]; simp⟩
   · cases h
 
-theorem siteAt_eq {X : AlignCtx} {q : ℕ} {args rets : List V} {s : B2C.Site} (h : X.siteAt q args rets = some s) :
+theorem siteAt_eq {X : AlignCtx} {q : ℕ} {args rets : List V} {s : BytecodeLevel.Site} (h : X.siteAt q args rets = some s) :
     getF X.sites q = some s ∧ s.args = args.map (·.idx) ∧ s.rets = rets.map (·.idx) := by
   unfold AlignCtx.siteAt at h
   split at h
@@ -147,7 +147,7 @@ theorem jumpCallOk_spec {Cf : CFun} {oc od of t : ℕ} {f : FnId} (h : jumpCallO
 
 /-- **A `JUMP` through its call site's target cell** goes through no `0`, no pc, no table target cell,
 from a cell not the own frame's. -/
-theorem jumpCallOk_dsp {Cf : CFun} {oc od of : ℕ} (h : jumpCallOk Cf (.jump oc od of) = true) {s : B2C.Site}
+theorem jumpCallOk_dsp {Cf : CFun} {oc od of : ℕ} (h : jumpCallOk Cf (.jump oc od of) = true) {s : BytecodeLevel.Site}
     (hs : getF Cf.X.sites of = some s) (he : s.tgt = od) :
     od ≠ 0 ∧ Cf.X.pcAt od = none ∧ getF Cf.X.arms od = none ∧ Cf.X.selfAt of = false := by
   simp only [jumpCallOk, Bool.and_eq_true] at h
@@ -338,7 +338,7 @@ theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] {a : α} {b : β} :
     · exact List.mem_cons_of_mem _ (lookup_mem h)
 
 /-- A dispatch site's `JUMP`: what `dspSite` says. -/
-theorem dspSite_of {X : AlignCtx} {od of : ℕ} {args rets : List V} {s : B2C.Site} (hpc : X.pcAt od = none)
+theorem dspSite_of {X : AlignCtx} {od of : ℕ} {args rets : List V} {s : BytecodeLevel.Site} (hpc : X.pcAt od = none)
     (hsite : X.siteAt of args rets = some s) (htg : s.tgt = od) (hd0 : od ≠ 0) : dspSite X od of = true := by
   obtain ⟨hs, -, -⟩ := siteAt_spec hsite
   have h0 : Nat.beq od 0 = false := by cases h : Nat.beq od 0 <;> simp_all [Nat.beq_eq]
@@ -347,7 +347,7 @@ theorem dspSite_of {X : AlignCtx} {od of : ℕ} {args rets : List V} {s : B2C.Si
 /-- **A dispatch's `JUMP` the walk reads callees for**: its callees' entries `dspPc`, each callee of the
 dispatch at its site among them. -/
 theorem dsp_at {Cf : CFun} (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {k od of : ℕ} (hdj : dspJ Cf k od of = true) {x : V}
-    {fs : List FnId} {args rets : List V} {s : B2C.Site} (hst : Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body)
+    {fs : List FnId} {args rets : List V} {s : BytecodeLevel.Site} (hst : Stmt.dispatch x fs args rets ∈ stmtsOf Cf.fn.body)
     (hsite : Cf.X.siteAt of args rets = some s) :
     ∃ pcs, Cf.frame.calls.get k = some pcs ∧ Cf.frame.arms.get k = none ∧ Cf.X.selfAt of = false ∧
       Cf.X.nextAt of = false ∧ s.r < 2 ^ 30 ∧ s.tgt = od ∧ (∀ t ∈ pcs, dspPc Cf s t = true) ∧
@@ -374,7 +374,7 @@ theorem dsp_at {Cf : CFun} (hcb : (stmtsOf Cf.fn.body).all (dspB Cf) = true) {k 
 /-- **A dispatch's target cell holds the picked callee's entry**, by `HonF.tgt`, at a call on the path. -/
 theorem honF_dsp {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} (hσ : HonF img Cf fp σ) {f : FnId}
     {args rets : List V} {pre es : List Ev}
-    {vs : List V} (hb : walk σ Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs) {q : ℕ} {s : B2C.Site}
+    {vs : List V} (hb : walk σ Cf.fn.body = .ret (pre ++ Ev.call f args rets :: es) vs) {q : ℕ} {s : BytecodeLevel.Site}
     (hsite : Cf.X.siteAt q args rets = some s) (htg : s.tgt ≠ 0) {t : ℕ} (he : Cf.X.entOk t f = true) :
     Rd img fp s.tgt = some (ofK (g ^ t)) :=
   hσ.tgt _ _ hb (calls pre).length ⟨f, args, rets, true⟩ q s calls_mid rfl hsite htg t he
@@ -1855,7 +1855,7 @@ theorem entry_fitB {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : Mod
 call (`evs`), the call, atoms writing nothing and the rest (`hk`, the pairing's); the call's preconditions
 are written by the events before it (`hrw`); the callee frame holds the header and the call's words. -/
 theorem call_split {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {s s1 s' : St} {f : FnId} {args rets : List V}
-    {st : B2C.Site} {of : ℕ} {pos' : List Stmt} {as : List Atom} {σ : Val} {pre es : List Ev} {vs : List V}
+    {st : BytecodeLevel.Site} {of : ℕ} {pos' : List Stmt} {as : List Atom} {σ : Val} {pre es : List Ev} {vs : List V}
     {rd : Reader} (hm : Moves (refMem img) s s1) (sof : of < 2 ^ 28)
     (h1 : s1.mem.get (s1.fp + of) = some (ofK (g ^ s'.fp))) (hsite : Cf.X.siteAt of args rets = some st)
     (hσ : HonF img Cf s.fp σ) (hb : walk σ Cf.fn.body = .ret (pre ++ es) vs)

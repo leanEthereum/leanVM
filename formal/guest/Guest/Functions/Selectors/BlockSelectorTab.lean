@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.BlockSelectorTab
 
-  B1 for `block_selector_tab`: its 34 specializations read range-checked `g`-power digits and,
+  The function level for `block_selector_tab`: its 34 specializations read range-checked `g`-power digits and,
   off the shared nibble tables, return their bits' eq weight and `g`-power product.
 -/
 
@@ -26,7 +26,7 @@ The body of `block_selector_tab__L{n}` is `btPre n` (`btFound`, by kernel evalua
 from value `btC k` (`btNibT`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -343,4 +343,4 @@ theorem block_selector_tab_holds : block_selector_tab_Spec :=
   fun _ hn _ hμ Lm _ _ h => block_selector_tab_sound hn hμ Lm h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

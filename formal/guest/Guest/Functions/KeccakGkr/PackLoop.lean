@@ -1,7 +1,7 @@
 /-
   Guest.Functions.KeccakGkr.PackLoop
 
-  B1 of the pack rounds' loop helpers (`keccak_layer__L1_loop0` .. `keccak_layer__L0_loop1`, two per
+  The function level of the pack rounds' loop helpers (`keccak_layer__L1_loop0` .. `keccak_layer__L0_loop1`, two per
   `keccak_layer` specialization): eight equality-mode rounds an iteration, then one an iteration,
   from one round record to the next.
 -/
@@ -34,9 +34,9 @@ bits: `tabs` is passed along, never read.
 `EqChain`: rounds chained by `eqRound`, which `packRunF` runs (`packRunF_of_chain`).
 -/
 
-namespace LeanVM.Guest.B1.VerifySub
+namespace LeanVM.Guest.Functions.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -597,4 +597,4 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
     simpa [e'] using this
 
 end
-end LeanVM.Guest.B1.VerifySub
+end LeanVM.Guest.Functions.VerifySub

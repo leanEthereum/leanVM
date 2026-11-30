@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Opening.QueriesFns
 public import Guest.Functions.Opening.QueriesMainW
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier
@@ -30,4 +30,4 @@ theorem opening_queries_all_sound_w : opening_queries_all_sound_w_Spec := by
   · exact oqMain1_sound_w hs hfin hb1 hnf hfm hpm hbm hfl hpl (hbl.trans (oqLoopT_one hb1 _))
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

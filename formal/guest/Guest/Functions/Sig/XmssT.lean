@@ -17,7 +17,7 @@ public import Guest.Functions.Sig.WotsT
 * `xAddrOf layer l`: the constant of level `l`'s node address.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -36,4 +36,4 @@ def xStepAddrs (idx : V) (b : Nat) : List Stmt :=
 /-- The constant of layer `layer`'s level-`l` node address. -/
 def xAddrOf (layer l : Nat) : Nat := tw 3 + (l + 1) * hiMul + layer * lxTop
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

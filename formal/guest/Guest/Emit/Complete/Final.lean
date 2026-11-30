@@ -1,7 +1,7 @@
 /-
   Guest.Emit.Complete.Final
 
-  A function's completeness (`B2C.CplOk`) from the pack's one-run check `emitOkK2C`.
+  A function's completeness (`BytecodeLevel.CplOk`) from the pack's one-run check `emitOkK2C`.
 -/
 
 module
@@ -22,7 +22,7 @@ counts, at most `pmax`, and the path's call sites written fresh, so apart.
 namespace LeanVM.Guest.Emit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.Check
-open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
+open LeanVM.Guest.BytecodeLevel LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 
 @[expose] public section
 

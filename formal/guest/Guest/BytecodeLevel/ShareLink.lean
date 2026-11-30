@@ -19,7 +19,7 @@ the data a local sharing check holds on (`ShareChecked`), so `ShareOk j`: its pa
 certificate's lists its cells apart (`Apart`) and its temporaries and runs listed (`FnStatic`).
 -/
 
-namespace LeanVM.Guest.B2C
+namespace LeanVM.Guest.BytecodeLevel
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.Packed (fld fld_lt)
@@ -106,4 +106,4 @@ theorem shareOk_of_checked {j : ℕ} (hc : ShareChecked j) (ht : tailArgs (coreO
   rw [this] at hin; cases hin
 
 end
-end LeanVM.Guest.B2C
+end LeanVM.Guest.BytecodeLevel

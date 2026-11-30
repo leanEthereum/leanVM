@@ -24,9 +24,9 @@ the returns (`holdsList_flat_ret`). `AllOk σ ss` is that conjunction over a blo
 * `osMat_val`: a materialized pointer is the base times `gen ^ off`.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -322,4 +322,4 @@ theorem gcPre_isAtom (b : ℕ) : (gcPre b).all Stmt.isAtom = true := by
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

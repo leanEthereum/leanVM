@@ -14,7 +14,7 @@ public import Guest.WalkWindows
 
 A function's precondition names tuples of its frame cells in relations by tag (`Check.Sig.sem`):
 
-* `0`: the exponent table (`B1.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
+* `0`: the exponent table (`Functions.ExpTables`) at the tuple's one word (`verify_sub`, `main_loop4`);
 * `1` (`Check.tagNe`): the two words differ, the checker's own (a loop's `x ≠ N`);
 * `oqTag kind odd pd = walkTag kind odd pd 0`: the windows `opening_queries`' inline walk
   dispatches on, at path depth `pd` (`lean_ethereum.py`): `kind` `0` `WinWalkP` on `[t, x, N]` (a
@@ -59,10 +59,10 @@ def walkD (t : ℕ) : ℕ := (t - 2) / 512
 def walkSem (t : ℕ) (rd : Reader) (ws : List E) : Prop :=
   match walkKind t with
   | 0 => if walkOdd t = 1 then ws.getD 0 0 = 1 ∨ ws.getD 0 0 = gen
-    else B1.WinWalkP rd (walkD t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
-  | 1 => B1.WinWalk2P rd (walkD t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
-  | 2 => B1.WinWalkP rd (walkD t) (ws.getD 0 0) 1 (ws.getD 1 0)
-  | _ => B1.OqStartP rd (walkD t) (walkOdd t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
+    else Functions.WinWalkP rd (walkD t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
+  | 1 => Functions.WinWalk2P rd (walkD t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
+  | 2 => Functions.WinWalkP rd (walkD t) (ws.getD 0 0) 1 (ws.getD 1 0)
+  | _ => Functions.OqStartP rd (walkD t) (walkOdd t) (ws.getD 0 0) (ws.getD 1 0) (ws.getD 2 0)
 
 /-- The tag of an `opening_queries` walk relation at path depth `pd`. -/
 def oqTag (kind odd pd : ℕ) : ℕ := walkTag kind odd pd 0
@@ -84,7 +84,7 @@ def lqN (t : ℕ) : ℕ := (t - 2 ^ 21) / 2 ^ 16
 /-- **The relation of a `level_queries` tag** `t ≥ 2^21` on the words `ws`: its walk's
 `OqMainWins` at `g^n`. -/
 def lqSem (t : ℕ) (rd : Reader) (ws : List E) : Prop :=
-  B1.OqMainWins rd (walkD (lqWalk t)) (walkCd (lqWalk t)) (walkOdd (lqWalk t)) (walkKind (lqWalk t) - 2)
+  Functions.OqMainWins rd (walkD (lqWalk t)) (walkCd (lqWalk t)) (walkOdd (lqWalk t)) (walkKind (lqWalk t) - 2)
     (ws.getD 0 0) (gen ^ lqN t)
 
 /-- The tag of `WinTabs` (`ExpTables.lean`), above every walk tag and below every `level_queries` tag:

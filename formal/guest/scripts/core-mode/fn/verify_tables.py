@@ -332,7 +332,7 @@ COUNT_SHAPE = {'verify_tables': 'W'}
 
 
 def count_walk(C, k, n):
-    """Its instructions (`B1.VerifySub.vtWB` at `Count.vsWords`): its body, its rounds or copy loop `32` times."""
+    """Its instructions (`Functions.VerifySub.vtWB` at `Count.vsWords`): its body, its rounds or copy loop `32` times."""
     import vscount
     if n != vscount.L('verify_tables'):
         return None
@@ -363,10 +363,10 @@ def count_parts(g, OPS):
     import vscount
     C = vscount.cnt(g, 'V')
     return [dict(mod='VsCountData', key=3, tables=[vscount.opdef(
-        OPS, 'kcVtW', '`verify_tables`\' instructions (`B1.VerifySub.vtWB Count.vsWords`).',
+        OPS, 'kcVtW', '`verify_tables`\' instructions (`Functions.VerifySub.vtWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('verify_tables')))])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [
     'Guest/Functions/Tables/VtWords*.lean',

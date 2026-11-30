@@ -160,7 +160,7 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
   have hposE : e.pos = (as0 ++ as1 ++ []).map Stmt.atom ++ (.atom a :: (as2.map Stmt.atom ++ q)) := by
     rw [hpos0, hpos]; simp
   obtain ⟨e1, hm1, hI1, hfn1, hp1', -⟩ := moves_atoms (P := coreProgram) (rd := r.rd0)
-    (Is := honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (as0 ++ as1 ++ []) (done := done) (st := st') hposE
+    (Is := honestInsts coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T) (as0 ++ as1 ++ []) (done := done) (st := st') hposE
   have htr1 := htr.track.moves hm1
   have hE1 := htr1.ents e1 List.mem_cons_self
   have hσ1 : e1.σ = e.σ := by simp only [Ent.σ, hI1]
@@ -201,7 +201,7 @@ theorem witness_core {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
         refMem r.img (b + lo + k) = (r.rd0 (Parameters.g ^ (b + lo + k))).getD 0 := by
       intro k hk
       obtain ⟨f, bufs, kids, hIt⟩ := hE.node
-      have hA : Parameters.g ^ (b + lo + k) ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T := by
+      have hA : Parameters.g ^ (b + lo + k) ∈ hintWords coreProgram BytecodeLevel.fs BytecodeLevel.H r.hdr r.T := by
         refine List.mem_flatMap.mpr ⟨e.I, hE.mem, ?_⟩
         have hf : coreProgram.find? f = some e.fn := by have := hE.find; rwa [hIt] at this
         simp only [Inst.hintAddrs, hIt, events_node hf hwalk, heapHintAddrs]

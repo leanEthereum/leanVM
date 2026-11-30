@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Selectors.BlockSelector
 
-  B1 for `block_selector`: its 34 specializations read pinned bits and return their eq weight and
+  The function level for `block_selector`: its 34 specializations read pinned bits and return their eq weight and
   `g`-power product, a bit at a time.
 -/
 
@@ -24,7 +24,7 @@ bit `k`'s block from value `10k + 1` (`bsBlk`), the first without the products, 
 two last products (`bsFound`, by kernel evaluation for all `n < 34`).
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -232,4 +232,4 @@ theorem block_selector_sound {n : ℕ} (hn : n < 34) {rd : Reader} {args rets : 
 theorem block_selector_holds : block_selector_Spec := fun _ hn _ _ _ h => block_selector_sound hn h
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

@@ -18,7 +18,7 @@ evaluated in order. `SSA`: each atom defines values it does not read and that no
 names. `fwd_holds`: in single-assignment form, the evaluated block holds; `fwd_of_not_mem`: values no atom defines keep their words.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Guest.Value.Keccak
@@ -225,4 +225,4 @@ theorem fwd_completes {C : CallRel} {lo hi : Nat} {ss : List Stmt} (h : SSA ss)
       exact hv k h1 h2 rfl) rfl (fwd_holds ss σ h)
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

@@ -21,12 +21,12 @@ public import Guest.Data.NameStrings
 * `mainGoalClXR`, `mainGoalClSR`: `MainGoalsRR`'s `clx`, `cls`, given `q.px`, `q.ps` are the lists' pushes; `mainSegs_cx`, `mainSegs_cs`: `MainSegs`' `cx`, `cs`.
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtDTBR CompleteAtDTB Returns)
-open LeanVM.Guest.B1.Digest (claimPop cl_valid_pops claimBig bigFramesCap)
+open LeanVM.Guest.Functions (CompleteAtDTBR CompleteAtDTB Returns)
+open LeanVM.Guest.Functions.Digest (claimPop cl_valid_pops claimBig bigFramesCap)
 open LeanVM.Guest.Hints (claimCells)
 
 @[expose] public section
@@ -76,7 +76,7 @@ theorem mainGoalClXR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
     (hq : ∀ rd, q.px rd = Hints.listPushes "claims" (s.claims.xmss.map fun c ↦ claimCells c.1.root c.1.parameter c.2)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a77, gen ^ (hm fs fp seed s w).nlx]
-      (Returns (B1.Digest.digestCells (hm fs fp seed s w).xd)) (mainPredsHP fs SB SK Bv Pvs s w q).Px
+      (Returns (Functions.Digest.digestCells (hm fs fp seed s w).xd)) (mainPredsHP fs SB SK Bv Pvs s w q).Px
       (mainBsH fs SB SK Bv s w).Bx := by
   have hn := (Budget.claims_lt hL).1
   refine CompleteAtDTB.withPops (mainGoalClXTB fs cert fp seed s w hL hS.ls hS.l15 hS.l16 hS.cl).with_total
@@ -98,7 +98,7 @@ theorem mainGoalClSR (hL : GuestLimits s w) {SB SK : FnId → ℕ} {Bv : ℕ →
       (s.claims.sphincs.map fun c ↦ claimCells c.1.publicSeed c.1.root c.2)) :
     CompleteAtDTBR fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp seed s w)
       [(hm fs fp seed s w).a80, gen ^ (hm fs fp seed s w).nls]
-      (Returns (B1.Digest.digestCells (hm fs fp seed s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
+      (Returns (Functions.Digest.digestCells (hm fs fp seed s w).sd)) (mainPredsHP fs SB SK Bv Pvs s w q).Ps
       (mainBsH fs SB SK Bv s w).Bs := by
   have hn := (Budget.claims_lt hL).2
   refine CompleteAtDTB.withPops (mainGoalClSTB fs cert fp seed s w hL hS.ls hS.l15 hS.l16 hS.cl).with_total
@@ -128,4 +128,4 @@ theorem mainSegs_cs {q : MainPops}
   SameStreams.of_eq (hq rd)
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

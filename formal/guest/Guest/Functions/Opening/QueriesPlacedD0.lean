@@ -15,11 +15,11 @@ public import Guest.Functions.Opening.QueriesPlacedDP
 forgetting the pops and bounding the tree by its exact size.
 -/
 
-namespace LeanVM.Guest.B1
+namespace LeanVM.Guest.Functions
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Main (MemL RegionL)
+open LeanVM.Guest.Functions.Main (MemL RegionL)
 
 @[expose] public section
 
@@ -80,4 +80,4 @@ theorem oqMain0_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ 
   (oqMain0_completeAtEP fs cert κ hs hfin hb0 hcd hfm hpm hbm hfl hpl hbl hlp hN hrl hhl hst hreg hmem).toE.toB le_rfl
 
 end
-end LeanVM.Guest.B1
+end LeanVM.Guest.Functions

@@ -24,15 +24,15 @@ public import Guest.Data.NameStrings
 * `cellNH syms`: a cell check's node holding `syms`; `cell_placedF`, `cellNH_pops`.
 -/
 
-namespace LeanVM.Guest.B1.Da
+namespace LeanVM.Guest.Functions.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval
 open LeanVM.Guest.Budget (NodeHonest)
-open LeanVM.Guest.B1 (CompleteAtDTB Returns)
-open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append iterK)
+open LeanVM.Guest.Functions (CompleteAtDTB Returns)
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL memL_append iterK)
 
 @[expose] public section
 
@@ -124,7 +124,7 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
   intro fp
   refine ⟨fs fn_idx% «da_verify_cell», fun rd _ hm => ?_⟩
   obtain ⟨σ, e0, hsym, hh⟩ := da_verify_cell_complete_vals rd (gen ^ b) syms ws hsl hwl (hreads rd hm)
-  have hdo : ∀ s ∈ cellPre, B1.DispOk σ s := fun s hs => by
+  have hdo : ∀ s ∈ cellPre, Functions.DispOk σ s := fun s hs => by
     have := List.all_eq_true.mp hnd s hs
     cases s with
     | dispatch => simp [noDispatch] at this
@@ -134,13 +134,13 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
   have hmem : fn% «da_verify_cell» ∈ coreProgram := List.mem_of_find?_eq_some hf
   have hh1 := hh fun _ _ _ => True
   generalize fn% «da_verify_cell» = F at hf hpar hmem hh1 hb
-  have hw := B1.walk_flat σ [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]")] cellPre hflat hdo
+  have hw := Functions.walk_flat σ [.n (val% «da_verify_cell» "s6#0"), .n (val% «da_verify_cell» "s6#0[1]"), .n (val% «da_verify_cell» "s6#0[2]")] cellPre hflat hdo
   rw [← hb] at hw
   have hsat := walk_sat (P := coreProgram) _ (coreProgram_wf _ hmem) hh1
   rw [hw] at hsat
-  obtain ⟨i1, i2, i3, i4, i5⟩ := B1.flat_parts σ cellPre hflat
-  have hal : allocs σ (cellPre.flatMap (B1.flEvs σ)) = [] := by rw [i2, halloc]; rfl
-  have hcs : calls (cellPre.flatMap (B1.flEvs σ)) = [] := by
+  obtain ⟨i1, i2, i3, i4, i5⟩ := Functions.flat_parts σ cellPre hflat
+  have hal : allocs σ (cellPre.flatMap (Functions.flEvs σ)) = [] := by rw [i2, halloc]; rfl
+  have hcs : calls (cellPre.flatMap (Functions.flEvs σ)) = [] := by
     rw [i4, show cellPre.filterMap (Stmt.callSF σ) = [] by
       rw [← hcall]
       refine List.filterMap_congr fun s hs => ?_
@@ -161,11 +161,11 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
       σ, ks, he, hsym⟩
   · rw [i5] at hA
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
-    have hq' := B1.filterMap_of_loadsEv hni hq
+    have hq' := Functions.filterMap_of_loadsEv hni hq
     rw [hloads] at hq'
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hq'
     have he' := List.mem_range.mp he
     exact ⟨b + e, by rw [e0, limb0_gen_pow_mul], Or.inr (Or.inl (hreg e he'))⟩
 
 end
-end LeanVM.Guest.B1.Da
+end LeanVM.Guest.Functions.Da

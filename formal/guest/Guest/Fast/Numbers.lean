@@ -12,7 +12,7 @@ template's parameters, with no statement built: a codeword's arms, selectors and
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Guest.B1.Sig
+open LeanVM.Guest.Functions.Sig
 
 @[expose] public section
 

@@ -30,13 +30,13 @@ shape popping the batching's hints (`aggregate_claims_complete_pops` on its valu
 exact on the memory (its own inlined `grind_check` by `AggVals.gexact`, the callees for free).
 -/
 
-namespace LeanVM.Guest.B1.Main
+namespace LeanVM.Guest.Functions.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDT KidsDTB kidsBoundL Returns Kid
+open LeanVM.Guest.Functions.Digest LeanVM.Guest.Functions.ForwardEval LeanVM.Guest.Functions.Da LeanVM.Node
+open LeanVM.Guest.Functions (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR KidsDT KidsDTB kidsBoundL Returns Kid
   OutsOk CallsMatch RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromInT_of_kidsDTB
   completeAt_of_rel_pureBat CompleteRelB regionsOk_of within_append bufL bufL_within bufL_disj bufL_region)
 open LeanVM.Guest.Budget (NodeHonest)
@@ -289,7 +289,7 @@ theorem aggregate_claims_completeAtTBRE (fs : FnId → ℕ) (cert : FnId → V �
       · rw [(h5 rfl).1]; rfl
     · intro q hq
       apply hmK
-      simp only [B1.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+      simp only [Functions.Kid.lins, ks, List.flatMap_cons, List.flatMap_nil, List.append_nil,
         List.mem_append] at hq ⊢
       clear * - hq
       tauto
@@ -302,7 +302,7 @@ theorem aggregate_claims_completeAtTBRE (fs : FnId → ℕ) (cert : FnId → V �
       · exact Or.inl (Or.inl ⟨q, hq, hq1, hq2⟩)
   · intro A hA
     rw [hal]
-    rw [hes, B1.loadAddrs_straight σ _ aggP_straight] at hA
+    rw [hes, Functions.loadAddrs_straight σ _ aggP_straight] at hA
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
     have hq' := of_decide_eq_true (List.all_eq_true.mp aggP_loads q hq)
     have zl := agg_zip m b0
@@ -367,4 +367,4 @@ theorem aggregate_claims_completeAtTBRE (fs : FnId → ℕ) (cert : FnId → V �
       exact ⟨i, by show (σ p).limb 0 * addressOfIndex 0 = _; rw [hpe]; exact hi, Or.inr (Or.inl hR)⟩
 
 end
-end LeanVM.Guest.B1.Main
+end LeanVM.Guest.Functions.Main

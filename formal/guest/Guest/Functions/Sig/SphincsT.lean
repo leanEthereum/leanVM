@@ -34,7 +34,7 @@ import Guest.StmtsAppend
 * `sBody = sDigestBlock ++ sAfterDigest`.
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
@@ -134,4 +134,4 @@ def sAfterDigest : List Stmt :=
 def sBody : List Stmt := sDigestBlock ⧺ sAfterDigest
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

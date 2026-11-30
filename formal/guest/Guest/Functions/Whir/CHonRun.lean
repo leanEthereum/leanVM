@@ -19,9 +19,9 @@ public import Guest.Functions.Whir.Facts
 `lvsAt_suffix`: each level's words end the stream.
 -/
 
-namespace LeanVM.Guest.B1.Whir
+namespace LeanVM.Guest.Functions.Whir
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.Functions
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -109,4 +109,4 @@ theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : Whi
     exact ⟨p ++ (rw ++ W.words), by rw [hp, hx]; simp⟩
 
 end
-end LeanVM.Guest.B1.Whir
+end LeanVM.Guest.Functions.Whir

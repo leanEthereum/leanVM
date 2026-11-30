@@ -40,7 +40,7 @@ bytes each, and holds the address as two (`adrsCell0`, `adrsCell1`, `lean_ethere
   address cells (`hashDomainFields`, `wots.rs`, `scheme.rs`, `fors.rs`).
 -/
 
-namespace LeanVM.Guest.B1.Sig
+namespace LeanVM.Guest.Functions.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier LeanVM.Guest LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
@@ -439,4 +439,4 @@ theorem tweakableHash_sphincsCells (pp : E) (d : Sphincs.HashDomain) (vs : List 
   addressedHash_of_cells (hashDomain_cells d) vs
 
 end
-end LeanVM.Guest.B1.Sig
+end LeanVM.Guest.Functions.Sig

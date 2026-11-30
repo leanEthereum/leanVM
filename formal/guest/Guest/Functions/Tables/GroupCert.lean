@@ -21,7 +21,7 @@ ranked before it and its entries following at their size's stride, every entry's
 `stackOffsets`'.
 -/
 
-namespace LeanVM.Guest.B1.Tables
+namespace LeanVM.Guest.Functions.Tables
 
 open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 open Finset
@@ -265,4 +265,4 @@ theorem tb_group_offsets {n m : ℕ} (κs : List ℕ) (hlen : κs.length = n)
       rw [hκ y this.1, this.2]), Finset.sum_const, Nat.card_Ico, smul_eq_mul]
 
 end
-end LeanVM.Guest.B1.Tables
+end LeanVM.Guest.Functions.Tables

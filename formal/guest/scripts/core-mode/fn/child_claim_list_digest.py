@@ -21,7 +21,7 @@ def _lists():
 def cc_aff(C, k):
     """At the opcode index `k`: `Budget.ccA` and `Budget.ccS`, the children's claim lists' digests' constant and
     per-claim slope on either walk, the larger of `child_claim_list_any`'s and `child_claim_list_mono`'s
-    (`B1.Main.ccHonest`): the loop per `136` claims by the claims, the loop per `17` at most `7` times and the last
+    (`Functions.Main.ccHonest`): the loop per `136` claims by the claims, the loop per `17` at most `7` times and the last
     digest in the constant."""
     import fnrules, vscount
     L = vscount.L
@@ -59,19 +59,19 @@ def count_parts(g, OPS):
                      opdef(OPS, 'kcLs', '`list_split`\'s instructions.', lambda k: C.stat(k, 'list_split')),
                      opdefl(OPS, 'kcCcLpT', 'The instructions of `ccLpNames` per iteration.',
                             lambda k: [C.loop(k, n) for n in lp])],
-             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) (B1.Digest.cclNames.getD k 0) &&\n'
+             check=['  (List.range %d).all (fun k => kvOkB op (cclJ.getD k 0) (Functions.Digest.cclNames.getD k 0) &&\n'
                     '    kvSBJ op (cclJ.getD k 0) == (kcCclT op).getD k 0)' % len(ccl),
-                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) (B1.Digest.mlNames.getD k 0) &&\n'
+                    '  (List.range %d).all (fun k => kvOkB op (ccmJ.getD k 0) (Functions.Digest.mlNames.getD k 0) &&\n'
                     '    kvSBJ op (ccmJ.getD k 0) == (kcCcmT op).getD k 0)' % len(ccm),
                     '  kvOkB op lsJ %s && kvSBJ op lsJ == kcLs op' % fnrules.fn_ids(['list_split'])[1:-1],
                     '  (List.range %d).all (fun i => kvOkK op (ccLpJ.getD i 0) (ccLpNames.getD i 0) &&\n'
                     '    kvSKJ op (ccLpJ.getD i 0) == (kcCcLpT op).getD i 0)' % len(lp)])]
 
 
-# ---- its deployed words (`scripts/count/deployed.py`, `B1.Main.mainWords`)
+# ---- its deployed words (`scripts/count/deployed.py`, `Functions.Main.mainWords`)
 
 def deployed_value(W, name):
-    """A child's claim list (`B1.Main.ccC`, `ccS`), on either walk (the honest prover takes the gap walk when the
+    """A child's claim list (`Functions.Main.ccC`, `ccS`), on either walk (the honest prover takes the gap walk when the
     list's slots increase): `ccC`, the larger walk's frame, its chain's first record (`15` words at most), the larger
     loops' frames twice and the larger last digests' frames (`ccl`, `ccm`); `ccS`, per claim a record and the larger
     loops' frames per `136` and per `17` claims."""
@@ -95,8 +95,8 @@ def deployed_value(W, name):
 
 def deployed_parts(W):
     """`DeployedC`'s `ccC_eq`."""
-    return [dict(mod='DeployedC', key=1, items=[W.thm('ccC_eq', 'ccC B2C.fs wSB', W.v('ccC'))])]
+    return [dict(mod='DeployedC', key=1, items=[W.thm('ccC_eq', 'ccC BytecodeLevel.fs wSB', W.v('ccC'))])]
 
-# its own Lean files beside its B1 proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
+# its own Lean files beside its function-level proofs' `Functions/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []
