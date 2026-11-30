@@ -2,6 +2,8 @@ module
 
 public import X86.Pilot.ExecScalarsDec
 public import X86.Spec.CallFrame
+public import X86.Pilot.MemCell
+public import X86.Pilot.F128Inv
 
 /-!
 # `cpu::execute::execute_scalars`: the cuts and the steps
@@ -148,7 +150,8 @@ def gSpillW : BitVec 128 := BitVec.ofNat 64 14112292170975327407 ++ BitVec.ofNat
 
 /-- The read-only data the loop reads: the jump table, its six words the arms, data memory at the entry outside the
 window and the registry, apart from the program's bytes the fetch reads; `field::mul`'s table, `G_SPILL`, data memory
-at the entry outside the window and the registry, 16-byte aligned. -/
+at the entry outside the window and the registry, 16-byte aligned; `Cell::UNWRITTEN` (`Mem::cell` past the pages),
+24 zero bytes below `2 ^ 32`; `F128::inv`'s tables (`G_SPILL`, `F64::inv`'s `STEPS`). -/
 structure JtOk (m : MachineData) : Prop where
   jt : ∀ t < 6, word m.dmem (jtT + BitVec.ofNat 64 (8 * t)) = (Labels.label (armLab t)).toBitVec
   map : Mapped m.dmem jtT 48
@@ -163,6 +166,19 @@ structure JtOk (m : MachineData) : Prop where
   mulW : Apart mulT 16 (Wn m) nWn
   mulG : Apart mulT 16 base size
   mulB : word128 m.dmem mulT = gSpillW
+  lab : BytesAt m.dmem MemCell.lab (List.replicate 24 0)
+  lab32 : MemCell.lab.toNat + 24 ≤ 2 ^ 32
+  labW : Apart MemCell.lab 24 (Wn m) nWn
+  labG : Apart MemCell.lab 24 base size
+  gAt : BytesAt m.dmem F128Inv.G F128Inv.gBytes
+  gNw : NoWrap F128Inv.G 16
+  gAl : F128Inv.G.toNat % 16 = 0
+  gW : Apart F128Inv.G 16 (Wn m) nWn
+  gG : Apart F128Inv.G 16 base size
+  tAt : BytesAt m.dmem F64Inv.T F64Inv.stepBytes
+  tNw : NoWrap F64Inv.T 128
+  tW : Apart F64Inv.T 128 (Wn m) nWn
+  tG : Apart F64Inv.T 128 base size
 
 /-- **The loop head** (261) at state `s`, which does not halt. -/
 structure Head (k : Nat) (m : MachineData) (s : StW S.G) (st : MachineState) : Prop where

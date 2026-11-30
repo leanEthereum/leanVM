@@ -55,9 +55,14 @@ variable [AllocModel] in
 /-- **`JtOk` from the image**, the tables' placement facts given. -/
 theorem jtOk_of (h : ImageLoaded m) (nw : NoWrap jtT 48) (w : Apart jtT 48 (Wn m) nWn) (g : Apart jtT 48 base size)
     (hdr : Apart jtT 48 (progP m) 24) (recs : ∀ pc < (ctx m).nops, Apart jtT 48 (opA m pc) 40)
-    (mnw : NoWrap mulT 16) (mal : mulT.toNat % 16 = 0) (mw : Apart mulT 16 (Wn m) nWn) (mg : Apart mulT 16 base size) :
-    JtOk m :=
-  ⟨jt_words h, jt_map h, nw, w, g, hdr, recs, (fieldMul_table h).1, mnw, mal, mw, mg, (fieldMul_table h).2⟩
+    (mnw : NoWrap mulT 16) (mal : mulT.toNat % 16 = 0) (mw : Apart mulT 16 (Wn m) nWn) (mg : Apart mulT 16 base size)
+    (l32 : MemCell.lab.toNat + 24 ≤ 2 ^ 32) (lw : Apart MemCell.lab 24 (Wn m) nWn) (lg : Apart MemCell.lab 24 base size)
+    (gnw : NoWrap F128Inv.G 16) (gal : F128Inv.G.toNat % 16 = 0) (gw : Apart F128Inv.G 16 (Wn m) nWn)
+    (gg : Apart F128Inv.G 16 base size) (tnw : NoWrap F64Inv.T 128) (tw : Apart F64Inv.T 128 (Wn m) nWn)
+    (tg : Apart F64Inv.T 128 base size) : JtOk m :=
+  ⟨jt_words h, jt_map h, nw, w, g, hdr, recs, (fieldMul_table h).1, mnw, mal, mw, mg, (fieldMul_table h).2,
+    Loaded.bytesAt h (by decide +kernel), l32, lw, lg, Loaded.bytesAt h (by decide +kernel), gnw, gal, gw, gg,
+    Loaded.bytesAt h (by decide +kernel), tnw, tw, tg⟩
 
 end
 

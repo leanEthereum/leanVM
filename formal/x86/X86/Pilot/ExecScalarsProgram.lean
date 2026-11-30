@@ -7,6 +7,9 @@ public import X86.Pilot.ExecScalarsSetOk
 public import X86.Pilot.ExecScalarsRowOk
 public import X86.Pilot.ExecScalarsXorOk
 public import X86.Pilot.ExecScalarsMulOk
+public import X86.Pilot.ExecScalarsBackOk
+public import X86.Code.F.Cell
+public import X86.Code.F.Inv_2
 public import X86.Code.F.Field_mul
 public import X86.Pilot.SweepReadSProgram
 public import X86.Code.F.Grow_amortized_2
@@ -16,9 +19,9 @@ public import X86.Code.Placed
 # `cpu::execute::execute_scalars`' steps in the program
 
 The steps whose callees' contracts are proved, with them discharged: `SET`'s arm (`Mem::put` by `putSpec`,
-`bump_access_counts`), `XOR`'s (also `Mem::read` by `readSpec`), `MUL`'s (also `field::mul` by `fieldMul`; the
-back-solve's step and the product's law still taken) and the row (`grow_amortized`, `memcpy`), libc's allocator
-succeeding.
+`bump_access_counts`), `XOR`'s (also `Mem::read` by `readSpec`), `MUL`'s (also `field::mul` by `fieldMul`, and the
+back-solve's `Mem::cell` by `memCell`, `F128::inv` by `f128Inv`; the model's product and inverse laws taken) and the
+row (`grow_amortized`, `memcpy`), libc's allocator succeeding.
 -/
 
 namespace X86.Pilot.ExecScalarsProgram
@@ -49,14 +52,17 @@ theorem xorOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : 
   ExecScalarsXorOk.xorOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc) (putSpec h hlibc)
     (bumpAccessCounts h hlibc)
 
-/-- **`MUL`'s arm** in the program, given the back-solve's step and the model's product law. -/
+/-- **`MUL`'s arm** in the program, given the model's product and inverse laws (`Sem`'s instantiation). -/
 theorem mulOkP {S : Sem} (GR : GRep S) (h : Host.prog = X86.Code.prog) (hlibc : Alloc.Libc)
-    (hlaw : ExecScalarsMulDefs.MulLaw S)
-    (hback : ExecScalarsMulDefs.MulBackOk GR X86.Code.F.Execute_execute_scalars.offset) :
+    (hlaw : ExecScalarsMulDefs.MulLaw S) (hinv : ExecScalarsBack.InvLaw S) :
     MulOk GR X86.Code.F.Execute_execute_scalars.offset :=
+  have hfm := Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)
   ExecScalarsMulOk.mulOk GR (X86.Code.F.Execute_execute_scalars.placed h) (readSpec h hlibc) (putSpec h hlibc)
-    (bumpAccessCounts h hlibc)
-    (Spec.at_entry (X86.Code.F.Field_mul.placed h) X86.Code.F.Field_mul.entry_at (fieldMul h)) hlaw hback
+    (bumpAccessCounts h hlibc) hfm hlaw
+    (ExecScalarsBack.mulBack GR (X86.Code.F.Execute_execute_scalars.placed h)
+      (Spec.at_entry (X86.Code.F.Cell.placed h) X86.Code.F.Cell.entry_at (memCell h))
+      (Spec.at_entry (X86.Code.F.Inv_2.placed h) X86.Code.F.Inv_2.entry_at (f128Inv h)) hfm (putSpec h hlibc) hlaw
+      hinv)
 
 end
 
