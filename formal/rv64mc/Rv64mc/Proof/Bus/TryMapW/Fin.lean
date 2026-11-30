@@ -129,7 +129,7 @@ theorem claims_of_stores {env : Env} {m M : MachineState} {top a f n c1 q1 c2 q2
     ⟨by omega, fun h0 => hq c2 q2 h2 h0, hbytes c2 q2 h2, e2, e3⟩⟩
 
 -- the executor's run through the twelve stores and the return with `PostR`'s goals exceeds the default
-set_option maxHeartbeats 450000 in
+set_option maxHeartbeats 520000 in
 set_option rv_sym.heap true in
 /-- **The end**, from the clones made: `TryMapT.fin`'s steps to `PostR`. -/
 theorem fin {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
